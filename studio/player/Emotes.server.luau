@@ -10,9 +10,15 @@
 -- whether the player owns it or not (the clients dim one they may not use, through ProfileState).
 -- Its RemoteEvents (Kit.Emotes.Remote*) keep the server's picture of the players' dances (DanceSession): the client
 -- reports the dance it plays (Playing) and whether it wants the glowsticks (Sticks), and the server
---   puts the glowsticks in the hands of a player who toggles them on, over any dance or none, for everyone to see
---   (ClubDance.sticks, ServerScriptService.DalbitClub.ClubDance), setting the Player attribute
---   Kit.Emotes.SticksAttribute true while they are held, till the player toggles them off, dies or leaves;
+--   gives each player the club's glowsticks hotbar Tool for each character, once its Humanoid arrives
+--   (ClubStickTool.give, ServerScriptService.DalbitClub.ClubStickTool, found by ClubNames.Module.ClubStickTool);
+--   turns a Sticks toggle into equipping or unequipping that Tool (ClubStickTool.set), so the DANCE panel's switch
+--   and the hotbar drive one state, and equipping the sticks puts a drink away and the reverse (Roblox's one
+--   equipped tool);
+--   puts the glowsticks in the hands of a player whose Tool is equipped, over any dance or none, for everyone to see
+--   (ClubStickTool.changed, then ClubDance.sticks, ServerScriptService.DalbitClub.ClubDance), setting the Player
+--   attribute Kit.Emotes.SticksAttribute true while they are held, till the Tool is put away, the player dies or
+--   leaves;
 --   hands a throw (Sticks with EmoteNames.Sticks.Throw and an aim Vector3) from a living player holding the
 --   glowsticks to the club's owner API (ClubThrow.throw, ServerScriptService.DalbitClub, found by
 --   ReplicatedStorage.DalbitClub's ClubThrowNames), after ThrowRules' checks: a finite aim longer than
@@ -42,16 +48,21 @@ type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
 type ClubDanceT = typeof(require(ServerScriptService.DalbitClub.ClubDance))
 type ClubThrowNamesT = typeof(require(ReplicatedStorage.DalbitClub.ClubThrowNames))
 type ClubThrowT = typeof(require(ServerScriptService.DalbitClub.ClubThrow))
+type ClubNamesT = typeof(require(ReplicatedStorage.DalbitClub.ClubNames))
+type ClubStickToolT = typeof(require(ServerScriptService.DalbitClub.ClubStickTool))
 
 -- the club's folder (one name in ServerScriptService and ReplicatedStorage): ClubNames.Inst.DalbitClub, ClubNames
 -- required by its static path (ReplicatedStorage.DalbitClub.ClubNames; the server has the place's tree at start), nil
 -- (warned once where it is needed) when the club is not in the place. Its modules this script finds, by their own
--- names, written once here: ClubThrowNames names ClubThrow
-local clubLoaded, clubFolder = pcall(function(): string
-	return require(ReplicatedStorage.DalbitClub.ClubNames).Inst.DalbitClub
+-- names, written once here: ClubThrowNames names ClubThrow; ClubNames names ClubStickTool
+local clubLoaded, clubNames = pcall(function(): ClubNamesT
+	return require(ReplicatedStorage.DalbitClub.ClubNames)
 end)
-local CLUB: string? = if clubLoaded then clubFolder else nil
+local CLUB: string? = if clubLoaded then clubNames.Inst.DalbitClub else nil
+local STICK_TOOL: string? = if clubLoaded then clubNames.Module.ClubStickTool else nil
 local CLUB_DANCE, CLUB_THROW_NAMES = "ClubDance", "ClubThrowNames"
+-- the class the club's modules are (a Roblox class name, written once here for the ClubStickTool check)
+local MODULE_SCRIPT = "ModuleScript"
 
 -- the player system's folder in ReplicatedStorage and its names module, by their own names (written once here;
 -- PlayerNames.Folder owns the first)
@@ -254,14 +265,44 @@ playing.OnServerEvent:Connect(function(player: Player, key: unknown, pair: unkno
 	session:report(player, key, pair == true and key == pairKey)
 end)
 
--- the toggle: on needs a living character; off always goes through
+-- the club's glowsticks Tool (ClubStickTool), required once at start; nil (warned once) when the club or the module
+-- is missing or fails to load, and then the GLOWSTICKS switch and the hotbar do nothing
+local function stickToolModule(): ClubStickToolT?
+	local club = if CLUB ~= nil then ServerScriptService:FindFirstChild(CLUB) else nil
+	local module = if club ~= nil and STICK_TOOL ~= nil then club:FindFirstChild(STICK_TOOL) else nil
+	if module == nil or not module:IsA(MODULE_SCRIPT) then
+		warnOnce("no ServerScriptService.DalbitClub.ClubStickTool, so no glowsticks Tool and no glow sticks")
+		return nil
+	end
+	local ok, loaded = pcall(require, module)
+	if not ok then
+		warnOnce("ClubStickTool failed to load, so no glowsticks Tool and no glow sticks: " .. tostring(loaded))
+		return nil
+	end
+	return loaded :: ClubStickToolT
+end
+local stickTool = stickToolModule()
+
+-- the sticks follow the Tool: in hand on a living character, on; put away, dead or gone, off. The subscription lasts
+-- as long as the script
+if stickTool ~= nil then
+	stickTool.changed(function(player: Player, on: boolean)
+		session:sticks(player, on)
+	end)
+end
+
+-- the toggle equips or puts away the Tool: on needs a living character; off always goes through
 local function toggle(player: Player, on: boolean)
 	local who = humanoidOf(player)
 	if on and (who == nil or who.Health <= 0) then
 		warnOnce("a Sticks toggle on from a player with no living character is ignored")
 		return
 	end
-	session:sticks(player, on)
+	if stickTool == nil then
+		warnOnce("a Sticks toggle with no ClubStickTool is ignored")
+		return
+	end
+	stickTool.set(player, on)
 end
 
 -- the club's ClubThrow module, found by its names table at each throw (nil, warned once, while either is missing)
@@ -361,6 +402,9 @@ local function watch(player: Player)
 		w.died = (who :: Humanoid).Died:Once(function()
 			session:gone(player)
 		end)
+		if stickTool ~= nil then
+			stickTool.give(player)
+		end
 	end
 	table.insert(w.connections, player.CharacterAdded:Connect(bind))
 	table.insert(

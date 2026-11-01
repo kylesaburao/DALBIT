@@ -84,8 +84,11 @@
 -- Staff.remote with ("Cue", a sky cue), ("RainCue", a rain cue) or ("Teleport", a floor key of Panel.Teleports), and
 -- the chat commands (TextChatCommands under TextChatService, Staff.commands) "/sky
 -- sunrise|noon|golden|sunset|blue|night|cycle", "/rain auto|on|off|storm" and "/tp g|150|151|181", case-insensitive. A
--- request is dropped unless both are strings, it comes Staff.gap seconds or more after that player's last, the
--- player is staff and the value is one of that attribute's cues; then setCue, setRainCue or teleport.
+-- request is dropped unless both are strings, the player is staff and the value is one of that attribute's cues; then
+-- setCue, setRainCue or teleport. Each control (a request's attribute, with the action inside it for MUSIC: zone and verb; LIGHTS: FOG and CONFETTI each, the cue kinds together; VISIT: the chip's key; the rest one setting, so not its value) has its own
+-- limit, Staff.gap: a repeat of the same control within it waits and is applied when the gap ends (checked again), and
+-- a newer repeat replaces the waiting one, so at most one waits per control and none is dropped (StaffRules.press).
+-- Different controls never wait on each other.
 -- The teleport (to Kit.Lifts.Floors[key].teleport, on that floor's lift lobby floor just outside the west bank's
 -- doors) is refused while the player's Kit.Lifts.PlayerAttribute (LiftCar) is set, while their Humanoid is seated
 -- (SeatPart), without a living character, or while their last teleport is still under way. Otherwise the server fires
@@ -101,7 +104,8 @@
 -- (nothing where it is absent), ending the event mode first while it is on (StaffRules.crowd: what it kept is put
 -- back, with the crowd at that level), so the levels and the event are one choice; ("Banner", text) folds the text onto one line of at most Banner.Max characters,
 -- filters it for broadcast (TextService:FilterStringAsync, then GetNonChatStringForBroadcastAsync) and sets SkySync's
--- BannerText and BannerAt, which every client's Banner shows; a filter that fails refuses it. ("Event", On|Off) is the
+-- BannerText and BannerAt, which every client's Banner shows; a filter that fails refuses it. The sender is answered
+-- ("BannerAnswer", SkyNames.BannerAnswer's Taken or Refused), and their panel clears its field only for Taken. ("Event", On|Off) is the
 -- event mode (Kit.Atmosphere.Event): on, it keeps what is in force (the sky cue, the Kit.Sound.Party zones' lists, the
 -- crowd level and ServerStorage.<Kit.Npc.Event folder>'s Event) and sets the sky cue to Event.sky, those zones to
 -- their party lists, the crowd to Event.crowd and the club's Event true; off, it puts back what it kept. SkySync's
@@ -187,7 +191,7 @@ type Mode = StaffRules.Mode
 local A = Kit.Atmosphere
 local R = A.Rain
 local EN = A.EventNights
-local LIST_SEPARATOR = "," -- between the entries of a list Kit publishes as one string
+local LIST_SEPARATOR = N.ListSeparator -- between the entries of a list Kit publishes as one string
 
 -- ---------------------------------------------------------------- the published values
 local cycle = SkyValues.cycle(Kit)
@@ -510,10 +514,24 @@ local staff = SkyStaff.start(Kit, remote, function(): boolean
 end)
 connect(script.Destroying:Connect(staff.stop))
 local mark, teleport, floors = staff.mark, staff.teleport, staff.floors
--- each player's last request (os.clock), for Staff.gap
-local last: { [Player]: number } = {}
-connect(Players.PlayerRemoving:Connect(function(player: Player)
-	last[player] = nil
+-- each player's controls by attribute and control key (StaffRules.Control: next free time in os.clock, and the value
+-- waiting), and the threads of the repeats waiting
+type Turns = { controls: { [string]: { [string]: StaffRules.Control } }, waiting: { [thread]: true } }
+local turns: { [Player]: Turns } = {}
+local function forget(player: Player)
+	local t = turns[player]
+	turns[player] = nil
+	if t ~= nil then
+		for thread in t.waiting do
+			task.cancel(thread)
+		end
+	end
+end
+connect(Players.PlayerRemoving:Connect(forget))
+connect(script.Destroying:Connect(function()
+	for player in turns do
+		forget(player)
+	end
 end))
 
 -- ---------------------------------------------------------------- the staff's music, crowd, banner, event and visits
@@ -580,10 +598,12 @@ local function publishBanner(text: string)
 end
 
 -- The banner (request's entry point for "Banner"): the sender's text filtered for broadcast (TextService), then set on
--- SkySync with the time, for every client's Banner. A filter that fails refuses it. Yields.
+-- SkySync with the time, for every client's Banner. A filter that fails refuses it. The sender is answered with
+-- ("BannerAnswer", Taken or Refused), so their panel clears the field only for a banner that is up. Yields.
 local function banner(text: string, player: Player)
 	local line = StaffRules.banner(text, B.Max)
 	if line == nil then
+		remote:FireClient(player, REQ.BannerAnswer, N.BannerAnswer.Refused)
 		return -- not one line of at most Banner.Max characters: request's `ok` already refused it
 	end
 	local ok, shown = pcall(function(): string
@@ -592,9 +612,11 @@ local function banner(text: string, player: Player)
 	end)
 	if not ok or type(shown) ~= "string" or shown == "" then
 		warn("DalbitSky: the banner from " .. player.Name .. " could not be filtered; not shown")
+		remote:FireClient(player, REQ.BannerAnswer, N.BannerAnswer.Refused)
 		return
 	end
 	publishBanner(shown)
+	remote:FireClient(player, REQ.BannerAnswer, N.BannerAnswer.Taken)
 end
 
 -- the club's state folder (Kit.Npc.Event), the NPCs' servers': written here, never made
@@ -774,6 +796,8 @@ type Target = {
 	ok: (string) -> string?,
 	chat: (string) -> string?,
 	set: (string, Player) -> (),
+	-- what a request changes within its attribute (nil: the attribute is the one control)
+	control: ((string) -> string?)?,
 }
 -- a target taking one of `list`'s values, by itself or as a chat command's first word
 local function cues(list: { string }, set: (string, Player) -> ()): Target
@@ -785,7 +809,13 @@ local function cues(list: { string }, set: (string, Player) -> ()): Target
 			return StaffRules.word(list, rest)
 		end,
 		set = set,
+		control = nil,
 	}
+end
+-- LIGHTS: the cue kinds share one control; FOG and CONFETTI run on their own channels, one control each
+local lightsTarget = cues(LightsNames.KINDS, lights)
+lightsTarget.control = function(kind: string): string?
+	return if kind == LightsNames.Kind.Fog or kind == LightsNames.Kind.Confetti then kind else nil
 end
 local eventValues = { E.on, E.off }
 local droneValues = { DroneConfig.On, DroneConfig.Off }
@@ -794,9 +824,13 @@ local targets: { [string]: Target } = {
 	[REQ.RainCue] = cues(rainCues, setRainCue),
 	[REQ.Teleport] = cues(floors, teleport),
 	[REQ.Crowd] = cues(crowdLevels, crowd),
-	[REQ.Lights] = cues(LightsNames.KINDS, lights),
+	[REQ.Lights] = lightsTarget,
 	[REQ.Music] = {
 		set = music,
+		control = function(value: string): string?
+			local zone, verb = StaffRules.music(value, M.zones, M.verbs, listOf)
+			return if zone ~= nil and verb ~= nil then zone .. " " .. verb else nil
+		end,
 		ok = function(value: string): string?
 			return if StaffRules.music(value, M.zones, M.verbs, listOf) ~= nil then value else nil
 		end,
@@ -805,6 +839,7 @@ local targets: { [string]: Target } = {
 		end,
 	},
 	[REQ.Banner] = {
+		control = nil,
 		set = banner,
 		ok = function(value: string): string?
 			return StaffRules.banner(value, B.Max)
@@ -814,6 +849,7 @@ local targets: { [string]: Target } = {
 		end,
 	},
 	[REQ.Event] = {
+		control = nil,
 		set = event,
 		ok = function(value: string): string?
 			return StaffRules.cue(eventValues, value)
@@ -828,6 +864,9 @@ local targets: { [string]: Target } = {
 		end,
 	},
 	[REQ.Visit] = {
+		control = function(key: string): string?
+			return key -- each celebrity's chip is its own action
+		end,
 		set = visit,
 		ok = function(value: string): string?
 			return StaffRules.cue(visitKeys, value)
@@ -837,6 +876,7 @@ local targets: { [string]: Target } = {
 		end,
 	},
 	[REQ.Drones] = {
+		control = nil,
 		set = function(value: string)
 			local now = workspace:GetServerTimeNow()
 			if value == DroneConfig.Off then
@@ -856,10 +896,39 @@ local targets: { [string]: Target } = {
 	},
 }
 
+-- a request applied, now or at its turn: the player still here and staff, and not refused by an event night's lock
+local function applyRequest(player: Player, attribute: string, read: string)
+	if player.Parent ~= nil and mark(player) == true and StaffRules.refused(attribute, mode, EN) == nil then
+		targets[attribute].set(read, player)
+	end
+end
+
+-- a staff player's turns, and their controls for `attribute`, those free and waiting for nothing forgotten (so it holds
+-- only the busy ones: a banner's every text isn't kept)
+local function turnsOf(player: Player, attribute: string, now: number): (Turns, { [string]: StaffRules.Control })
+	local t = turns[player]
+	if t == nil then
+		t = { controls = {}, waiting = {} }
+		turns[player] = t
+	end
+	local controls = t.controls[attribute]
+	if controls == nil then
+		controls = {}
+		t.controls[attribute] = controls
+	end
+	for key, control in controls do
+		if control.free <= now and control.pending == nil then
+			controls[key] = nil
+		end
+	end
+	return t, controls
+end
+
 -- The one way a player's request is applied (the panel's remote and the chat commands): both values strings, the
--- attribute a target and the value one its `ok` reads, Staff.gap or more since the player's last request, and the
--- player staff, and the request not refused by an event night's lock (StaffRules.refused). Anything else is dropped
--- without a word: a client's malformed or unauthorised request is never the server's to report.
+-- attribute a target and the value one its `ok` reads, the player staff, then at the control's turn (StaffRules.press:
+-- now, or when Staff.gap ends for a repeat of the same control, the latest repeat winning) the player staff and the
+-- request not refused by an event night's lock (StaffRules.refused). Anything else is dropped without a word (a
+-- client's malformed or unauthorised request is never the server's to report).
 local function request(player: Player, attribute: unknown, value: unknown)
 	if type(attribute) ~= "string" or type(value) ~= "string" then
 		return
@@ -869,17 +938,38 @@ local function request(player: Player, attribute: unknown, value: unknown)
 		return
 	end
 	local read = target.ok(value)
-	if read == nil then
+	if read == nil or mark(player) ~= true then
 		return
 	end
 	local now = os.clock()
-	local previous = last[player]
-	if previous ~= nil and now - previous < A.Staff.gap then
-		return
+	local t, controls = turnsOf(player, attribute, now)
+	local key = attribute
+	if target.control ~= nil then
+		local sub = target.control(read)
+		if sub ~= nil then
+			key = sub
+		end
 	end
-	last[player] = now
-	if mark(player) == true and StaffRules.refused(attribute, mode, EN) == nil then
-		target.set(read, player)
+	local applyNow, wait, control = StaffRules.press(controls[key], now, A.Staff.gap, read)
+	controls[key] = control
+	if applyNow ~= nil then
+		applyRequest(player, attribute, applyNow)
+	elseif wait ~= nil then
+		local waiting = t.waiting
+		local thread: thread
+		thread = task.delay(wait, function()
+			waiting[thread] = nil
+			local waited = controls[key]
+			if waited == nil then
+				return -- a pending control is never cleared, so only a forgotten player lacks it
+			end
+			local due, after = StaffRules.release(waited, os.clock(), A.Staff.gap)
+			controls[key] = after
+			if due ~= nil then
+				applyRequest(player, attribute, due)
+			end
+		end)
+		waiting[thread] = true
 	end
 end
 connect(remote.OnServerEvent:Connect(request))
