@@ -598,7 +598,7 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   at an Open table `Tables.inReach`; on foot (seated nowhere) a Place or a PourBegin instead by `HandRules.mayUse`
   (an Open table, or your group's: `Tables.isMember`), a Place's spot within `Kit.Food.Eat.Reach` of the root (else
   `Reach`; a pour's glass is held to it by `Interact.check`); then `HandRules.check`: one thing in hand (Pick, Wrap
-  and Cut need an empty hand, Cut the scissors), the target exists (`Gone`) and isn't held (`Missed`), the spot accepts the item and has room
+  and Cut need an empty hand, Cut the scissors), the target exists (`Gone`; a Pick off a shared dish with no portion left is `Gone` too) and isn't held (`Missed`), the spot accepts the item and has room
   (`Spot`). A drink is held anywhere, so `Eat`, `Swig` and `Toast` with a drink need no table.
 - Reasons (`Hand.REASON`): `Missed` (someone took it first: the chopsticks snap on air, a click), `Spot` (not a valid
   spot or full: the soft tick), `Reach`, `Member`, `Rate`, `Busy` (hand full), `Gone`. Only `Missed` and `Spot` make a
