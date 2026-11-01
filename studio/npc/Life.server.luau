@@ -114,8 +114,10 @@
 -- set it walks a star away from its party, from any floor (its bodyguards following and holding where told; a Claims
 -- key held for the party where given), reports the walk, and brings it back to its party (HouseRules.rejoin: its
 -- seat, its club dancing, or its party's own newer walk) with the guards that followed it (Visit.away, Visit.arrived,
--- Visit.back). Its ECLIPSE leg dances on the VIP floor's spots, the bodyguards standing on theirs. For HEXA's guest set
--- (6b2 interfaces 15) the runtime walks the star from that leg to the club's hand-over point and lends its body to the
+-- Visit.back). Its ECLIPSE leg always lands while the club has room anywhere (Visit.clubSeek, HouseRules.clubRoom):
+-- its dancers on the VIP floor's free tiles, its bodyguards and the dancers left on the ledge's standing places beside
+-- them (Kit.Celeb.ClubStands), whoever is left in the pit; with too few even there it moves on, warned. For HEXA's
+-- guest set (6b2 interfaces 15) the runtime walks the star from that leg to the club's hand-over point and lends its body to the
 -- club there (Visit.lend: no wants started, no idle, the party's stay held) till the club gives it back. A visit sent home (the STAFF row) leaves as an early party does. Its fans and its
 -- photographer come up the main lift a visit's lobbyDelay after it leaves its lift (Celeb.leftLift, Celeb.fansDue) as
 -- their own party, outside the ceiling and the leavers as the event's dancers are: the fans on the main lift lobby's
@@ -526,11 +528,16 @@ end
 -- inside the club's flush door, half an aisle into the vestibule (HouseRules.regroupSpot)
 local spots = ClubSpots.spots(Plan, Kit.world, C)
 -- the dancing spot sets, each { spots, key (a spot's key in Claims) }: the pit's, and the VIP floor's (ClubSpots.vipSpots,
--- the dance inlay's tile centres, shared with ClubLife's VIP dancers) for the club event's VIP party
+-- the dance inlay's tile centres, shared with ClubLife's VIP dancers) for a VIP party (the club event's, a visit's);
+-- and the VIP ledge's standing places beside the inlay for a visit's party (Kit.Celeb.ClubStands, Visit.clubSeek)
 local PIT = { spots = spots, key = ClubSpots.key }
 local VIP = { spots = ClubSpots.vipSpots(Plan, Kit.world), key = ClubSpots.vipKey }
-local function spotSet(p)
-	return if p.vip then VIP else PIT
+Visit.STANDS = { spots = ClubSpots.vipSpots(Plan, Kit.world, CELEB.ClubStands.at), key = function(i)
+	return CELEB.ClubStands.key .. i
+end }
+-- a guest's spot set: its own where its party gave it one (a visit's, Visit.clubSeek), else its party's
+local function spotSet(p, r)
+	return if r and r.spotSet then r.spotSet elseif p.vip then VIP else PIT
 end
 local dj = Plan.DJ_CLUB
 local djAt = Kit.world((dj[1] + dj[3]) / 2, (dj[2] + dj[4]) / 2, Plan.Z_LOWER)
@@ -683,7 +690,7 @@ do
 		end
 	end
 end
-Visit.photoPost = place({ rect = Plan.HOST_DESK, side = CELEB.PhotoPost.side, gap = CELEB.PhotoPost.gap,
+Visit.photoPost = place({ rect = CELEB.PhotoPost.rect, side = CELEB.PhotoPost.side, gap = CELEB.PhotoPost.gap,
 	toward = greetAt, floor = Visit.lobbyFloor }, 1, 1)
 -- builder3's working service lift (ServerScriptService.DalbitLifts.ServiceLift), once it exists: its car takes a
 -- loaded tray and reports it arrived (Kitchen.arrive); until then Kitchen's ride timer stands in
@@ -1195,7 +1202,7 @@ end
 
 local function releaseSpot(r)
 	if r.spot then
-		Claims.release(spotSet(r.party).key(r.spot), r.party)
+		Claims.release(spotSet(r.party, r).key(r.spot), r.party)
 		r.spot = nil
 	end
 end
@@ -1210,7 +1217,7 @@ end
 local function dance(r, duration, want)
 	local npc = r.npc
 	local h = npc.humanoid
-	local spot = spotSet(r.party).spots[r.spot]
+	local spot = spotSet(r.party, r).spots[r.spot]
 	hold(npc, false)
 	h.AutoRotate = false
 	npc.align.CFrame = (facing(spot, djAt) * CFrame.Angles(0, math.rad(rng:NextNumber(-C.FaceJitter, C.FaceJitter)), 0))
@@ -1321,7 +1328,14 @@ local function clubCycle(r, want)
 	end
 	while r.want == want and alive and not r.dead and not r.lost and npc.model.Parent do
 		if not r.spot then
-			local set = spotSet(r.party)
+			local set = spotSet(r.party, r)
+			if r.party.visit then
+				-- a visit's dancer (back from a walk away, or between stints) takes the best place free now: a VIP tile,
+				-- else a standing place, else the pit (Visit.clubRoom); with none it keeps its set and waits
+				local room, sets = Visit.clubRoom({ r })
+				set = if room then sets[room[1]] else set
+				r.spotSet = set
+			end
 			local free = freeSpots(set)
 			if #free == 0 then
 				-- no spot to be had: wait where it stands, then try again
@@ -1727,7 +1741,7 @@ end
 -- a party whose people are given, not drawn (a celebrity visit's, or its fans and photographer: a.starParty, the party
 -- they go with, HouseRules.fansOf), each member from a.members' { look, role, star, guard, work, walkAnim, post }. A
 -- visit's party (a, the visit's record itself) counts a.size toward the ceiling, sits its first a.seated in a.zones,
--- is kept (never a leaver) and dances on the VIP floor in ECLIPSE; its fans' party counts nowhere (lobby) and goes
+-- is kept (never a leaver) and dances in ECLIPSE on the VIP floor first (Visit.clubSeek); its fans' party counts nowhere (lobby) and goes
 -- with its star party
 function Visit.newFixedParty(a, now)
 	local star = HouseRules.fansOf(a)
@@ -2373,21 +2387,17 @@ function Visit.lobbyStep(p)
 	end
 	p.standing = true
 	p.leaveFloor = Visit.lobbyFloor
-	local fans = 0
-	for _, m in p.members do
+	local posts, fans = {}, 0
+	for k, m in p.members do
+		posts[k] = m.post
 		if m.post ~= "Photo" then
 			fans += 1
 		end
 	end
-	local pts = lobbyPoints(p, fans)
-	local i = 0
-	setWants(p, function(m)
-		local at = Visit.photoPost.at
-		if m.post ~= "Photo" then
-			i += 1
-			at = pts[i]
-		end
-		return { kind = "Walk", points = { at }, reach = C.SpotReach, reset = true, face = Visit.greetFace, stand = true }
+	local places = HouseRules.lobbyPlaces(posts, lobbyPoints(p, fans), Visit.photoPost.at)
+	setWants(p, function(m, k)
+		return { kind = "Walk", points = { places[k] }, reach = C.SpotReach, reset = true, face = Visit.greetFace,
+			stand = true, what = m.post }
 	end)
 end
 
@@ -2565,6 +2575,42 @@ local function regroupStep(p, now)
 	return true
 end
 
+-- a celebrity visit's places in the club (HouseRules.clubRoom, in members' order: each { guard, star }): the set
+-- each takes, the free spots of each set by name, and the shortfall where even the pit has too few
+function Visit.clubRoom(members)
+	local sets = { Vip = VIP, Stand = Visit.STANDS, Pit = PIT }
+	local free, counts = {}, {}
+	for name, set in sets do
+		free[name] = freeSpots(set)
+		counts[name] = #free[name]
+	end
+	local room, short = HouseRules.clubRoom(members, counts)
+	return room, sets, free, short
+end
+
+-- a visit's party seeks its places in the club (its ECLIPSE leg always lands while the club has room anywhere): the
+-- dancers on the VIP floor's free tiles, the bodyguards and the dancers left on the ledge's standing places, whoever is
+-- left in the pit (Visit.clubRoom); each member keeps its set (m.spotSet). With too few even in the pit it moves on,
+-- warned (Visit.loss) with the counts
+function Visit.clubSeek(p, venue, now)
+	local room, sets, free, short = Visit.clubRoom(p.members)
+	if not room then
+		Visit.loss(p, string.format("no room in %s for %d members: %d VIP tiles, %d standing places, %d pit spots free"
+			.. " (%d short)", venue, #p.members, #free.Vip, #free.Stand, #free.Pit, short))
+		Machine.handle(p, "NoSeats", now, C, rng)
+		return
+	end
+	setWants(p, function(m, k)
+		local set = sets[room[k]]
+		local i = takeSpot(free[room[k]], false)
+		Claims.claim(set.key(i), p)
+		m.spot, m.spotSet = i, set
+		return { kind = "Walk", points = { set.spots[i] }, reach = C.SpotReach, reset = true, to = venue,
+			face = djAt, what = "Spot" }
+	end)
+	Machine.handle(p, "Found", now, C, rng)
+end
+
 local function seek(p, view, now)
 	if regroupStep(p, now) then
 		return
@@ -2572,6 +2618,10 @@ local function seek(p, view, now)
 	Claims.releaseAll(p)
 	p.group, p.area = nil, nil
 	local venue = Machine.venue(p)
+	if isClub(venue) and p.visit then
+		Visit.clubSeek(p, venue, now)
+		return
+	end
 	if isClub(venue) then
 		local set = spotSet(p)
 		local free = freeSpots(set)
@@ -2591,6 +2641,7 @@ local function seek(p, view, now)
 	end
 	local g = Seating.choose(view, venue, p.seated or p.size, C, rng, p.zones, p.visit and p.visit.seating)
 	if not g then
+		Visit.loss(p, "no table in " .. tostring(venue) .. " for " .. tostring(p.seated or p.size))
 		Machine.handle(p, "NoSeats", now, C, rng)
 		return
 	end
@@ -2668,6 +2719,9 @@ local function toSeatsStep(p, now)
 	local v = verdict(p, now, C.RegroupWait)
 	if not v then
 		return
+	end
+	if v == "Failed" then
+		Visit.loss(p, "nobody got to its places in " .. tostring(Machine.venue(p)))
 	end
 	if v == "Arrived" then
 		-- a guest who could not get to its seat is set onto it, so the party sits together
@@ -2960,7 +3014,7 @@ local function changed(p, before, now)
 		local venue = Machine.venue(p)
 		p.clubVenue = venue
 		clubberStay(p, now)
-		-- a visit's bodyguards stand on their spots on the VIP floor while the rest dance
+		-- a visit's bodyguards stand on their places (Visit.clubSeek) while the rest dance
 		setWants(p, function(m)
 			return if m.guard then { kind = "Stand", stand = true } else { kind = "Club" }
 		end)
@@ -4052,8 +4106,8 @@ local function pass()
 	popView.leaveScale = Population.settle(pop, crowdScale, popView, C)
 	local visit = Population.starArrival(pop, { visits = waiting, canSeat = function(venue, seated, zones, v)
 		if isClub(venue) then
-			-- the club places every member on a VIP floor spot, the bodyguards too
-			return #freeSpots(VIP) >= v.size
+			-- the club places every member: the VIP floor's tiles and standing places, else the pit (Visit.clubRoom)
+			return (Visit.clubRoom(v.members)) ~= nil
 		end
 		return Seating.choose(view, venue, seated, C, rng, zones, v.seating) ~= nil
 	end }, now, C)

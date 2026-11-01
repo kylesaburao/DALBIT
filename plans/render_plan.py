@@ -454,7 +454,10 @@ TELESCOPES = tuple((x, round(y, 2)) for x in TELESCOPE_X
                    for y in (BALUSTRADE_INSET + LEAN_D + PEDESTAL_W / 2, PLATE - BALUSTRADE_INSET - LEAN_D - PEDESTAL_W / 2))
 CART_Y = (BENCH_ROWS[0][1] + CLEAR_AISLE, PLANTER_Y[1][0])   # the terrace drinks cart's y range: an aisle off the south
                                             # bench to the planter break
-CART_STRIP = (PLANTER_X[0] - 3, CART_Y[0], PLANTER_X[0], CART_Y[1])   # bartender work strip, 3 wide against the planters
+CART_STRIP = (PLANTER_X[0] - 4.5, CART_Y[0], PLANTER_X[0], CART_Y[1])   # bartender work strip against the planters,
+                                            # 4.5 wide: room for the path agent (2 x Kit.Npc.AgentRadius) between the
+                                            # counter and the canopy frame's shoes at its ends (Service.cart asserts
+                                            # it; a literal here as this script has no Kit)
 CART_COUNTER = (CART_STRIP[0] - 4, CART_Y[0], CART_STRIP[0], CART_Y[1])   # counter, 4 deep, its long axis north-south
 CART_STOOL_X = CART_COUNTER[0] - BAR_STOOL_SET   # stool centres (x), standing off the counter's west face
 CART_RECT = (CART_STOOL_X - STOOL_HALF, CART_Y[0], PLANTER_X[0], CART_Y[1])   # whole footprint: stools, counter, strip

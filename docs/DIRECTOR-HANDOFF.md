@@ -66,7 +66,8 @@ The brief is `docs/prompts/31-6b3-hand-eating.md`: tasks 6b3-0 CONTRACTS, then 6
   PlayerDj (Hina steps aside), cheers on Hype_<zone>, and moves ClubShakeScale into Kit; builder1's HostDesk
   contract (29b). Two sound uploads (RISER, HYPE cheer) come later for USER_REQUIRED_ACTIONS. Assign
   these when the user starts 6c2.
-- **Open for the user:** the sign-spacing Build list (builder3's audit); the lift lag fix after the
+- **Closing work (the user: no hand-offs to the next session):** done and saved: builder4's turn 2 for the tower and CART_STRIP 4.5 (brief 23 item 12, sums adadfbb2); fixA and fixB's scripts (cab48263); builder1's DANCE and STAFF rest look (brief 27 item 4, f2cfb9ec). Still to do: builder2's SeatServe fixes, then the HEXA Play run on TestPlace4, then the shutdown.
+- **Open for the user:** none of the sign-spacing list (builder3's audit; the user declined a rebuild before this close, 2026-10-31); the lift lag fix after the
   measurement; Bloom if builder5's A/B shows it.
 - **Rules:** record answers in the brief file before messaging; rebase before committing on main
   (the auto-pull loop runs there); never restart a connected serve; Build code merges only at a turn;

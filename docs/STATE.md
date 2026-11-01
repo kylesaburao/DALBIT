@@ -73,6 +73,25 @@ design is in the place's `Workspace.README` (sections cited as §).
 
 Newest first. Older phases (0 to 4) are summarised in ROADMAP.
 
+### 6b2, the reach, the extras and celebrity visits (b4): live in MOONLIGHT
+
+Brief `docs/prompts/23-6b2-reach-and-celebrities.md`; DECISIONS b23-1 to b23-23 (open
+b23-q1 to q10); contracts `docs/detail-notes/6b2/interfaces.md` items 1-17; README
+"Celebrity visits", the terrace drinks cart, "Bar tablets", the service lift's 181 stop.
+In MOONLIGHT from builder4's turn: building.sums 43297638, four rows changed: (total)
+55138 / 153562654, Portal/Terrace 2194 (the cart's 156 parts, 3 lights, 2 stools),
+Portal/Terrace/Props 430, Lower/Umbra/Props 1191 (a tumbler off the tablet, Props.offTablet).
+Building 54105 parts, 6309 structural; Sky Garden 16538 parts, 50 lights, 16 seats (Core181's
+service door, the service pad, Jeongja_1 on the TeaTable); DalbitContext 38610. Scripts:
+`ServerScriptService.DalbitCeleb` (visits, prompts, photocards, CardGranted and ToastedWith),
+`DalbitBars` (tablet places' seat laying with builder2's SeatServe, the champagne tower) and
+its client TowerClient, the club's GuestSet and GlassHold, JeongjaRoute (the 181 route).
+Tablet places, each its own table on builder2's one menu: Cart_1 2, Cart_Garden 10,
+Cart_Lounge 8, GlassBar_1 7, GlassBar_Lounge 35, Umbra_1 82, Eclipse_1 72, Jeongja_1 4. Ten
+Celeb animations (`studio/anim/out/Celeb`, ids in Kit.Celeb). TestPlace4 Play passes 1 and 2
+are in DECISIONS b23. Follow-ups on 23-builder4-fixA and fixB go live as a scripts follow-up;
+HEXA's guest set is still to be seen in Play.
+
 ### 5q item 16, the ECLIPSE dances (b1): built on branch `dance`, goes live through Rojo
 
 Brief `docs/prompts/18-qol.md` §5 items 16, 20, 25, 27 and 28; DECISIONS "Item 16"
