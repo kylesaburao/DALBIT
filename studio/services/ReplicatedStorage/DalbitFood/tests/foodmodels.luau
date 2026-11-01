@@ -110,12 +110,14 @@ local function build1(label: string, fn: () -> any)
 end
 
 -- ---------------------------------------------------------------- the facade
-for _, mod in { "FoodMeat", "FoodDishes", "FoodDrinks", "FoodPot", "FoodDevices" } do
+-- FoodDishes' functions for the modules that compose it (FoodSides), not the facade's
+local COMPOSING = { bowl = true, pile = true, definePiece = true }
+for _, mod in { "FoodMeat", "FoodDishes", "FoodDrinks", "FoodPot", "FoodDevices", "FoodSides" } do
 	check(foodModules[mod] ~= nil, mod .. ": a source beside FoodModels")
 	local m = if foodModules[mod] ~= nil then requireModule(foodModules[mod]) else {}
 	local missing = {}
 	for name, fn in m do
-		if type(fn) == "function" and FoodModels[name] ~= fn then
+		if type(fn) == "function" and FoodModels[name] ~= fn and COMPOSING[name] == nil then
 			table.insert(missing, name)
 		end
 	end
@@ -185,13 +187,125 @@ if tablet ~= nil then
 	end
 end
 
+-- ---------------------------------------------------------------- 6b3-F's models (brief 31 F1)
+local NAME = FoodModels.NAME
+local function partCount(res): number
+	return if res ~= nil then #partsOf(res.model) else 0
+end
+local water = build1("waterBottle", function() return FoodModels.waterBottle(parent, 0, 0, 0, 0) end)
+fills("waterBottle", water)
+local wb = V.WaterBottle
+check(partCount(water) == 5 + wb.ShoulderSteps + #wb.Bands, "waterBottle: base, body, water, shoulder steps, neck, cap, bands")
+local empty = try("beerGlass empty", function() return FoodModels.beerGlass(parent, 0, 0, 0, 0, { fill = 0 }) end)
+check(empty ~= nil and methods.FindFirstChild(empty.model, FoodModels.PART.Liquid).Transparency == 1,
+	"beerGlass: fill 0 is an empty glass")
+local beer = try("beer", function() return FoodModels.beerGlass(parent, 0, 0, 0, 0) end)
+local somaek = try("somaek", function() return FoodModels.beerGlass(parent, 0, 0, 0, 0, { drink = FoodModels.DRINK.Somaek }) end)
+if beer ~= nil and somaek ~= nil then
+	local b = methods.FindFirstChild(beer.model, FoodModels.PART.Liquid).Color
+	local sm = methods.FindFirstChild(somaek.model, FoodModels.PART.Liquid).Color
+	check(sm.R + sm.G + sm.B > b.R + b.G + b.B, "beerGlass: somaek is paler than beer")
+end
+local garlic = build1(NAME.GarlicDish, function() return FoodModels.garlicDish(parent, 0, 0, 0, 0, { seed = 2 }) end)
+if garlic ~= nil then
+	check(garlic.model.Name == NAME.GarlicDish, "garlicDish: named by FoodModels.NAME")
+	local food = 0
+	for _, p in partsOf(garlic.model) do
+		food += if p:GetAttribute(FoodModels.ATTR.Keep) ~= nil then 1 else 0
+	end
+	local c = V.Pile.Counts.garlic
+	-- each slice is two parts (its disc and its core), plus the lining and the smear
+	check(food == 2 * (c.Mound + c.Layer + c.Little) + 2, "garlicDish: every slice and its core carry a level")
+end
+local scrap = build1(NAME.ScrapDish, function() return FoodModels.scrapDish(parent, 0, 0, 0, 0) end)
+check(partCount(scrap) == 2 + 2 * V.ScrapDish.WallN, "scrapDish: foot, floor, wall and lip blocks")
+local mushroom = build1(NAME.MushroomPlate, function() return FoodModels.mushroomPlate(parent, 0, 0, 0, 20) end)
+if mushroom ~= nil then
+	local mv = V.Mushroom
+	local slices = 0
+	for i = 1, mv.Count do
+		slices += if methods.FindFirstChild(mushroom.model, FoodModels.PART.Piece .. i) ~= nil then 1 else 0
+	end
+	check(slices == mv.Count and #mushroom.pieces == mv.Count, "mushroomPlate: " .. mv.Count .. " slices, Piece1..")
+	check(partCount(mushroom) == 2 + mv.Count * (2 + 2 * mv.Scores), "mushroomPlate: slab, inset and each slice's parts")
+end
+local leaf = build1(NAME.Leaf, function() return FoodModels.lettuceLeaf(parent, 0, 0, 0, 0, { seed = 3 }) end)
+check(partCount(leaf) == 2 + 2 * V.Leaf.Lobes, "lettuceLeaf: blade, rib and lobes")
+local wrap = build1(NAME.Wrap, function() return FoodModels.lettuceLeaf(parent, 0, 0, 0, 0, { wrap = true }) end)
+check(partCount(wrap) == V.Leaf.Wrap.Sides + 2 and wrap.model.Name == NAME.Wrap, "lettuceLeaf wrap: the roll, its fill and rib")
+local stand = build1("tabletStand", function() return FoodModels.tabletStand(parent, 0, 0, 0, 0) end)
+if stand ~= nil then
+	local ts = V.TabletStand
+	check(partCount(stand) == 3 and math.abs(stand.z - (ts.BaseT + ts.PostH + ts.TopT)) < 1e-9, "tabletStand: three brass parts, its top at .z")
+	local t = FoodModels.tablet(stand.model, 0, 0, stand.z, 0)
+	check(t ~= nil, "tabletStand: a tablet stands on its top")
+end
+for key in V.Plated do
+	build1("plated " .. key, function() return FoodModels.plated(parent, 0, 0, 0, 0, key, { seed = 1 }) end)
+end
+
+-- ---------------------------------------------------------------- item 48: every menu item's delivery shows its food
+-- What a delivered tray lays for each item (FoodRules.layPieces, the server's one rule), built by its recipe's full
+-- builder (FoodRecipes on TableDetail), must show food: a dish's food carries Keep (setLevel), a drink its Liquid, a meat
+-- or mushroom plate its Pieces, a pot its stew. A bare plate is the item 48 gap (hotteok arriving as an empty plate).
+do
+	local MenuData = requireModule(foodModules.MenuData)
+	local TableDetail = requireModule(foodModules.TableDetail)
+	local FoodRecipes = requireModule(foodModules.FoodRecipes)
+	local FoodRules = assert(loadstring(SOURCES["../services/ServerScriptService/DalbitFood/FoodRules.luau"], "FoodRules"))()
+	FoodRecipes.register(TableDetail)
+	local T, A = KitM.Food.Table, KitM.Food.Detail.Attr
+	local function showsFood(model): boolean
+		for _, d in methods.GetDescendants(model) do
+			if BASEPART[d.ClassName] and d.Transparency < 1 and (d:GetAttribute(FoodModels.ATTR.Keep) ~= nil
+				or d.Name == FoodModels.PART.Liquid or string.find(d.Name, "Stew", 1, true) == 1) then
+				return true
+			end
+			if d.ClassName == "Model" and string.find(d.Name, FoodModels.PART.Piece, 1, true) == 1 then
+				return true
+			end
+		end
+		return false
+	end
+	local gaps = {}
+	for _, it in MenuData.items do
+		local kitchen = T.KitchenClass[it.class]
+		if it.refill ~= true and kitchen ~= nil then
+			local tray = { payload = { basket = { [it.key] = 1 } }, items = { [kitchen] = 1 } }
+			local pieces = FoodRules.layPieces(tray, MenuData.items, KitM, false, function() return "Thick" end)
+			local ok = #pieces > 0
+			for _, piece in pieces do
+				local def = TableDetail.recipe(piece.recipe)
+				local attrs = table.clone(piece.attrs)
+				attrs[A.Pivot] = CFrame.new(0, 0, 0)
+				local built = if def ~= nil then def.full(new("Model"), attrs) else nil
+				ok = ok and built ~= nil and showsFood(built)
+			end
+			if not ok then
+				table.insert(gaps, it.key)
+			end
+		end
+	end
+	check(#gaps == 0, "every menu item's delivery shows its food" .. (if #gaps > 0 then " (not: " .. table.concat(gaps, ", ") .. ")" else ""))
+	-- the grill sides lay their own dish, once FoodRules lays by Kit.Food.Table.SideRecipe (item `grill`): each side's
+	-- recipe builds and shows its food
+	for _, it in MenuData.items do
+		if it.grill ~= nil then
+			local recipe = T.SideRecipe[it.grill]
+			local def = if recipe ~= nil then TableDetail.recipe(recipe) else nil
+			local built = if def ~= nil then def.full(new("Model"), { [A.Pivot] = CFrame.new(0, 0, 0), [A.FoodItem] = it.key }) else nil
+			check(built ~= nil and showsFood(built), it.key .. ": its side dish (" .. tostring(recipe) .. ") builds with its food")
+		end
+	end
+end
+
 -- ---------------------------------------------------------------- footprints
-for _, kind in { "StewPot", "Plate", "Banchan", "SojuBottle", "SojuGlass", "BeerGlass", "GiftCard" } do
+for _, kind in { "StewPot", "Plate", "Banchan", "SojuBottle", "SojuGlass", "BeerGlass", "GiftCard", "WaterBottle",
+	NAME.ScrapDish, NAME.GarlicDish, NAME.MushroomPlate, NAME.Leaf } do
 	local ok, r = pcall(FoodModels.footprint, kind)
 	check(ok and type(r) == "number" and r > 0, "footprint " .. kind)
 end
 check(FoodModels.footprint("MeatPlate", "thin", 4) > 0, "footprint MeatPlate")
-local _ = V
 
 if #failures > 0 then
 	error("FAILED: " .. table.concat(failures, "\n"))

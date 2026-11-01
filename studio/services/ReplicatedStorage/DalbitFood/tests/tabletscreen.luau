@@ -1,0 +1,107 @@
+--!strict
+-- Offline tests for the tablet's screen (ReplicatedStorage/DalbitFood/TabletScreen.luau; brief 22 item 44) and the grill
+-- sides on the menu (MenuData's GRILL_SIDE items, brief 31 F2). Run from the repo root:
+--     luau studio/services/ReplicatedStorage/DalbitFood/tests/tabletscreen.luau
+-- The words are the tests' own (not Kit's), so the expectations don't move when Kit is tuned. It prints one line per
+-- test and ends with the totals; it exits with an error when a test fails.
+local TabletScreen = require("../TabletScreen")
+local MenuData = require("../MenuData")
+
+local passed, failed = 0, {}
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("ok    " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+local function eq(actual: any, expected: any, what: string?)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+local function lines(got: { string }, want: { string }, what: string)
+	eq(#got, #want, what .. ": lines")
+	for i, w in want do
+		eq(got[i], w, what .. ": line " .. i)
+	end
+end
+
+local W = { TableFormat = "T-%s", Menu = "MNU", OnItsWay = "COMING", ThankYou = "THANKS" }
+local S = TabletScreen.SCREEN
+
+-- ---------------------------------------------------------------- the screen
+test("Menu: TABLE n over MENU, one row each", function()
+	lines(TabletScreen.lines(S.Menu, 12, W), { "T-12", "MNU" }, "table 12")
+	lines(TabletScreen.lines(S.Menu, "7", W), { "T-7", "MNU" }, "a number as text")
+end)
+
+test("Menu with no number: MENU alone", function()
+	lines(TabletScreen.lines(S.Menu, nil, W), { "MNU" }, "none")
+	lines(TabletScreen.lines(S.Menu, 0, W), { "MNU" }, "zero is no number")
+	lines(TabletScreen.lines(S.Menu, 2.5, W), { "MNU" }, "not a whole number")
+	lines(TabletScreen.lines(S.Menu, "", W), { "MNU" }, "an empty name")
+end)
+
+test("OnItsWay and ThankYou: one row, the number not shown", function()
+	lines(TabletScreen.lines(S.OnItsWay, 12, W), { "COMING" }, "on its way")
+	lines(TabletScreen.lines(S.ThankYou, 12, W), { "THANKS" }, "thank you")
+end)
+
+test("an unknown or missing screen shows Menu's", function()
+	lines(TabletScreen.lines(nil, 3, W), { "T-3", "MNU" }, "nil")
+	lines(TabletScreen.lines("Closed", nil, W), { "MNU" }, "not a screen")
+	eq(TabletScreen.isScreen("Closed"), false, "isScreen: not one")
+	eq(TabletScreen.isScreen(nil), false, "isScreen: nil")
+end)
+
+test("SCREEN and ATTR: the contract's names (interfaces.md C8)", function()
+	eq(S.Menu, "Menu")
+	eq(S.OnItsWay, "OnItsWay")
+	eq(S.ThankYou, "ThankYou")
+	for _, value in { S.Menu, S.OnItsWay, S.ThankYou } do
+		eq(TabletScreen.isScreen(value), true, "isScreen " .. value)
+	end
+	eq(TabletScreen.ATTR.Screen, "Screen")
+	eq(TabletScreen.ATTR.TableNumber, "TableNumber")
+end)
+
+-- ---------------------------------------------------------------- the grill sides on the menu
+local V = { Categories = "GRILL,PLATES", Classes = "Set,MeatThin", Places = "Grill,Trench", Steps = "Preparing" }
+
+test("GRILL: garlic and mushrooms, one item each, Set-class sides at the grill tables", function()
+	local found = {}
+	for _, it in MenuData.items do
+		if it.grill ~= nil then
+			eq(found[it.grill], nil, "one item per side " .. it.grill)
+			found[it.grill] = it
+			eq(it.category, "GRILL", it.key .. "'s tab")
+			eq(it.class, "Set", it.key .. "'s class: prepared raw on the line")
+			eq(it.meat, nil, it.key .. " is no meat")
+			eq(it.step, "Preparing", it.key .. "'s step")
+			eq(table.concat(it.places, ","), "Grill,Trench", it.key .. ": only where there is a grill")
+		end
+	end
+	eq(found[MenuData.GRILL_SIDE.Garlic] ~= nil, true, "a garlic item")
+	eq(found[MenuData.GRILL_SIDE.Mushroom] ~= nil, true, "a mushroom item")
+end)
+
+test("check: a grill side must be one of GRILL_SIDE", function()
+	local base = { key = "X", name = "X", english = "X", category = "GRILL", class = "Set", places = { "Grill" },
+		glyph = "grate", step = "Preparing" }
+	local good = table.clone(base) :: any
+	good.grill = MenuData.GRILL_SIDE.Mushroom
+	eq((MenuData.check(good, V)), true, "a known side")
+	local bad = table.clone(base) :: any
+	bad.grill = "Corn"
+	eq((MenuData.check(bad, V)), false, "an unknown side")
+	eq((MenuData.check(base, V)), true, "no side at all")
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("FAILED: " .. table.concat(failed, ", "))
+end

@@ -13,7 +13,8 @@ local Kit = K.Kit
 local S = K.state
 local ATTR = K.ATTR
 local Props = K.Props
-local props, newModel, seal, rot, disc, block, ball, boxIn, ring, coin, with, fin = K.props, K.newModel, K.seal, K.rot, K.disc, K.block, K.ball, K.boxIn, K.ring, K.coin, K.with, K.fin
+local props, newModel, seal, rot, disc, block, ball, boxIn, ring, coin, with, fin =
+	K.props, K.newModel, K.seal, K.rot, K.disc, K.block, K.ball, K.boxIn, K.ring, K.coin, K.with, K.fin
 
 local FoodPot = {}
 
@@ -50,7 +51,8 @@ function FoodPot.stewPot(parent: Instance, x: number, y: number, z: number, yaw:
 	local oil = with(Kit.Finish.Stew, Kit.tone(Kit.Finish.Stew[2], v.OilStep))
 	local stew = Kit.Finish.Stew
 	disc(m, "StewOil", x, y, zStew, ri, D.FOOT_H / 2, oil)
-	local surf = Kit.cylinder(m, "Stew", x, y, zStew, zStew + D.FOOT_H / 2 + D.COPLANAR_SET, ri * v.SurfaceR, stew, props())
+	local surf =
+		Kit.cylinder(m, "Stew", x, y, zStew, zStew + D.FOOT_H / 2 + D.COPLANAR_SET, ri * v.SurfaceR, stew, props())
 	local zs = zStew + D.FOOT_H / 2 + D.COPLANAR_SET
 	local reach = ri * v.Scatter
 	local function spot(): (number, number)
@@ -61,7 +63,16 @@ function FoodPot.stewPot(parent: Instance, x: number, y: number, z: number, yaw:
 	disc(m, "StewSheen", x, y, zs, ri * v.SurfaceR * v.SheenR, D.COPLANAR_SET, fin("Oil"))
 	for _ = 1, v.Spots do
 		local px, py = spot()
-		disc(m, "OilSpot", px, py, zs + D.COPLANAR_SET, v.SpotR[1] + rng:NextNumber() * (v.SpotR[2] - v.SpotR[1]), D.COPLANAR_SET, fin("OilSpot"))
+		disc(
+			m,
+			"OilSpot",
+			px,
+			py,
+			zs + D.COPLANAR_SET,
+			v.SpotR[1] + rng:NextNumber() * (v.SpotR[2] - v.SpotR[1]),
+			D.COPLANAR_SET,
+			fin("OilSpot")
+		)
 	end
 	-- tofu: a cube with a turned cube through it, so its corners are cut
 	for _ = 1, v.Tofu do
@@ -74,15 +85,33 @@ function FoodPot.stewPot(parent: Instance, x: number, y: number, z: number, yaw:
 	for _ = 1, v.Zucchini do
 		local px, py = spot()
 		local a = rng:NextNumber() * 360
-		local cf = CFrame.new(Kit.world(px, py, zs - v.ZucchiniR * v.ZucchiniSink)) * Kit.yaw(a) * CFrame.Angles(0, 0, math.rad(v.ZucchiniLean))
+		local cf = CFrame.new(Kit.world(px, py, zs - v.ZucchiniR * v.ZucchiniSink))
+			* Kit.yaw(a)
+			* CFrame.Angles(0, 0, math.rad(v.ZucchiniLean))
 		coin(m, "ZucchiniRind", cf, v.ZucchiniT, v.ZucchiniR, fin("Zucchini"))
-		coin(m, "ZucchiniFlesh", cf * CFrame.new((v.ZucchiniT + D.COPLANAR_SET) / 2, 0, 0), D.COPLANAR_SET, v.ZucchiniR * v.ZucchiniRind, fin("ZucchiniFlesh"))
+		coin(
+			m,
+			"ZucchiniFlesh",
+			cf * CFrame.new((v.ZucchiniT + D.COPLANAR_SET) / 2, 0, 0),
+			D.COPLANAR_SET,
+			v.ZucchiniR * v.ZucchiniRind,
+			fin("ZucchiniFlesh")
+		)
 	end
 	-- scallion rings lying on the stew: a green ring with a pale core
 	for _ = 1, v.Scallion do
 		local px, py = spot()
 		disc(m, "Scallion", px, py, zs - v.ScallionT / 2, v.ScallionR, v.ScallionT, fin("Scallion"))
-		disc(m, "ScallionCore", px, py, zs - v.ScallionT / 2 + D.COPLANAR_SET / 2, v.ScallionR * v.ScallionHole, v.ScallionT, fin("ScallionCore"))
+		disc(
+			m,
+			"ScallionCore",
+			px,
+			py,
+			zs - v.ScallionT / 2 + D.COPLANAR_SET / 2,
+			v.ScallionR * v.ScallionHole,
+			v.ScallionT,
+			fin("ScallionCore")
+		)
 	end
 	for _ = 1, v.Meat do
 		local px, py = spot()
@@ -97,7 +126,19 @@ function FoodPot.stewPot(parent: Instance, x: number, y: number, z: number, yaw:
 		local frame = CFrame.new(Kit.world(px, py, zs - h * v.Sink)) * Kit.yaw(rng:NextNumber() * 360)
 		boxIn(m, "StewKimchi", frame, 0, 0, h / 2, s, s * v.KimchiW, h, 0, finish)
 		local curl = s * v.KimchiTurn
-		boxIn(m, "StewKimchiCurl", frame * CFrame.new(s / 2 - curl, h, 0) * CFrame.Angles(0, 0, math.rad(v.KimchiCurl)), curl / 2, 0, h / 2, curl, s * v.KimchiCurlW, h, 0, finish)
+		boxIn(
+			m,
+			"StewKimchiCurl",
+			frame * CFrame.new(s / 2 - curl, h, 0) * CFrame.Angles(0, 0, math.rad(v.KimchiCurl)),
+			curl / 2,
+			0,
+			h / 2,
+			curl,
+			s * v.KimchiCurlW,
+			h,
+			0,
+			finish
+		)
 	end
 	-- bubbles: small balls on the surface the client swells and bursts
 	local bv = V.Bubble

@@ -4,8 +4,10 @@
 --
 --   FoodDevices.tray(parent, x, y, z, yaw, opts?)     the walnut tray with its brass edge and corners; opts.seed
 --   FoodDevices.tablet(parent, x, y, z, yaw)          the table tablet; .tablet (the slab), .screen for a SurfaceGui
---   FoodDevices.note(screen) -> SurfaceGui            the tablet's note on its screen; FoodDevices.setNote(note, lines?)
+--   FoodDevices.note(screen, name?, parent?) -> SurfaceGui   the tablet's note on its screen (with parent, a client's
+--                                                     own, adorned); FoodDevices.setNote(note, lines?)
 --   FoodDevices.giftCard(parent, x, y, z, yaw, name)  a folded paper tent card reading FROM over <NAME> on both faces
+--   FoodDevices.tabletStand(parent, x, y, z, yaw)     the tablet's brass stand where there's no grill table; .z its top
 -- ModuleScript at ReplicatedStorage.DalbitFood.FoodDevices. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/FoodDevices.luau in the project folder.
 local TextService = game:GetService("TextService")
@@ -15,7 +17,8 @@ local K = require(if script then script.Parent.FoodModelKit else "./FoodModelKit
 local Kit = K.Kit
 local S = K.state
 local PART = K.PART
-local props, newModel, seal, rot, disc, block, boxIn, with, fin = K.props, K.newModel, K.seal, K.rot, K.disc, K.block, K.boxIn, K.with, K.fin
+local props, newModel, seal, rot, disc, block, boxIn, with, fin =
+	K.props, K.newModel, K.seal, K.rot, K.disc, K.block, K.boxIn, K.with, K.fin
 
 local FoodDevices = {}
 
@@ -35,7 +38,18 @@ function FoodDevices.tray(parent: Instance, x: number, y: number, z: number, yaw
 	for i = 1, v.Planks do
 		local step = (i % 2 == 0 and 1 or -1) * v.PlankStep
 		local ox, oy = rot(0, (i - (v.Planks + 1) / 2) * pw, yaw)
-		block(m, "Plank", x + ox, y + oy, zb, v.L - 2 * v.Border, pw - D.SEAM_W, D.COPLANAR_SET, yaw, with(wal, Kit.tone(wal[2], step)))
+		block(
+			m,
+			"Plank",
+			x + ox,
+			y + oy,
+			zb,
+			v.L - 2 * v.Border,
+			pw - D.SEAM_W,
+			D.COPLANAR_SET,
+			yaw,
+			with(wal, Kit.tone(wal[2], step))
+		)
 	end
 	-- grain lines along the board, darker than it, lying on the planks
 	local g = v.Grain
@@ -44,7 +58,18 @@ function FoodDevices.tray(parent: Instance, x: number, y: number, z: number, yaw
 		local dx = (rng:NextNumber() - 0.5) * (v.L - 2 * v.Border - len)
 		local dy = (rng:NextNumber() - 0.5) * (inner - g.W)
 		local ox, oy = rot(dx, dy, yaw)
-		block(m, "Grain", x + ox, y + oy, zb + D.COPLANAR_SET, len, g.W, D.COPLANAR_SET, yaw, with(wal, Kit.tone(wal[2], g.Step)))
+		block(
+			m,
+			"Grain",
+			x + ox,
+			y + oy,
+			zb + D.COPLANAR_SET,
+			len,
+			g.W,
+			D.COPLANAR_SET,
+			yaw,
+			with(wal, Kit.tone(wal[2], g.Step))
+		)
 	end
 	-- the border: the long strips run the full length, the short ones between them
 	local zbt = zb + v.BorderH
@@ -90,7 +115,9 @@ function FoodDevices.tablet(parent: Instance, x: number, y: number, z: number, y
 	local zLow = f.T + v.Lip.H / 2
 	boxIn(m, "TabletLip", frame, 0, ly0 - v.Lip.T / 2, f.T + v.Lip.H / 2, v.W * v.Lip.Share, v.Lip.T, v.Lip.H, 0, brass)
 	-- the slab: its lower edge on the lip, leaning back by Tilt from lying flat
-	local slabCF = frame * CFrame.new(0, zLow + v.D / 2 * math.sin(alpha), -(ly0 + v.D / 2 * math.cos(alpha))) * CFrame.Angles(alpha, 0, 0)
+	local slabCF = frame
+		* CFrame.new(0, zLow + v.D / 2 * math.sin(alpha), -(ly0 + v.D / 2 * math.cos(alpha)))
+		* CFrame.Angles(alpha, 0, 0)
 	local slab = Kit.boxAt(m, "Tablet", 0, 0, 0, v.W, v.D, v.T, 0, fin("TabletGlass"), props())
 	slab.CFrame = slabCF
 	-- the strut: from the foot's back to the slab's back, two thirds up it (local -Z runs up the slab)
@@ -107,21 +134,49 @@ function FoodDevices.tablet(parent: Instance, x: number, y: number, z: number, y
 	local screen = Kit.boxAt(m, PART.Screen, 0, 0, 0, sw, sd, v.GlowT, 0, fin("Glow"), props())
 	screen.CFrame = slabCF * CFrame.new(0, (v.T + v.GlowT) / 2, 0)
 	for i = 1, v.Rows do
-		local row = Kit.boxAt(m, PART.ScreenRow, 0, 0, 0, sw * v.RowW[i], v.RowH, v.GlowT, 0, fin("Glow"), props({ Transparency = v.RowTransparency }))
+		local row = Kit.boxAt(
+			m,
+			PART.ScreenRow,
+			0,
+			0,
+			0,
+			sw * v.RowW[i],
+			v.RowH,
+			v.GlowT,
+			0,
+			fin("Glow"),
+			props({ Transparency = v.RowTransparency })
+		)
 		row.CFrame = slabCF * CFrame.new(0, (v.T + v.GlowT) / 2 + v.GlowT, -sd / 2 + v.RowGap * i)
 	end
 	seal(m, x, y, z, yaw)
 	return { model = m, z = zLow + v.D * math.sin(alpha), tablet = slab, screen = screen }
 end
 
+-- The tablet's brass stand (brief 22 item 44: the ordering device where there's no grill table): a round foot plate, a
+-- short post and a top plate the tablet's own foot stands on. Returns .z, the top plate's top, where FoodDevices.tablet
+-- goes (its foot centred, turned as its diners face).
+function FoodDevices.tabletStand(parent: Instance, x: number, y: number, z: number, yaw: number): any
+	local v = S.V.TabletStand
+	local brass = S.P.Brass
+	local m = newModel(parent, "TabletStand", x, y, z, yaw)
+	local zb = disc(m, "StandFoot", x, y, z, v.BaseR, v.BaseT, brass)
+	local zp = disc(m, "StandPost", x, y, zb, v.PostR, v.PostH, brass)
+	local zt = block(m, "StandTop", x, y, zp, v.TopW, v.TopD, v.TopT, yaw, brass)
+	seal(m, x, y, z, yaw)
+	return { model = m, z = zt }
+end
+
 -- The tablet's note (Kit.Food.Models.TabletNote): a SurfaceGui on the tablet's screen part (its Top face, the lit face)
 -- with a label for each of Lines lines, one row each in the house sign type at Line high (no scaling), Row tall, Gap
 -- apart, Margin in from the screen's edges; off until FoodDevices.setNote gives it lines. Returns the SurfaceGui.
-function FoodDevices.note(screen: BasePart): SurfaceGui
+-- With `parent` (a client's PlayerGui: the tablet's screen, Kit.Food.Tablet) it is that client's alone, named `name`,
+-- shown on the screen through its Adornee; without, it is the screen part's child, seen by everyone.
+function FoodDevices.note(screen: BasePart, name: string?, parent: Instance?): SurfaceGui
 	local D = S.D
 	local v = S.V.TabletNote
 	local gui = Instance.new("SurfaceGui")
-	gui.Name = v.Name
+	gui.Name = if name ~= nil then name else v.Name
 	gui.Face = Enum.NormalId.Top
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = v.Pps
@@ -141,7 +196,13 @@ function FoodDevices.note(screen: BasePart): SurfaceGui
 		line.Size = UDim2.new(1, -2 * v.Margin * v.Pps, 0, v.Row * v.Pps)
 		line.Parent = gui
 	end
-	gui.Parent = screen
+	if parent ~= nil then
+		gui.Adornee = screen
+		gui.ResetOnSpawn = false
+		gui.Parent = parent
+	else
+		gui.Parent = screen
+	end
 	return gui
 end
 
@@ -159,7 +220,7 @@ function FoodDevices.setNote(gui: SurfaceGui, lines: { string }?)
 		line.Position = UDim2.new(0.5, 0, 0.5, (-block / 2 + (i - 1) * (v.Row + v.Gap)) * v.Pps)
 	end
 	gui.Enabled = n > 0
-	local screen: any = gui.Parent
+	local screen: any = if gui.Adornee ~= nil then gui.Adornee else gui.Parent
 	local tablet: any = if screen ~= nil then screen.Parent else nil
 	for _, row in if tablet ~= nil then tablet:GetChildren() else {} do
 		if row.Name == PART.ScreenRow and row:IsA("BasePart") then
@@ -193,7 +254,9 @@ function FoodDevices.giftCard(parent: Instance, x: number, y: number, z: number,
 		local panel = Kit.boxAt(m, "CardPanel", 0, 0, 0, v.T, v.W, len, 0, paper, props())
 		panel.CFrame = frame * CFrame.new(side * half / 2, v.H / 2, 0) * CFrame.Angles(0, 0, side * lean)
 		local strip = Kit.boxAt(m, "CardTrim", 0, 0, 0, v.Trim.T, v.W, v.Trim.H, 0, brass, props())
-		strip.CFrame = frame * CFrame.new(side * (half - v.Trim.T / 2), v.Trim.H / 2, 0) * CFrame.Angles(0, 0, side * lean)
+		strip.CFrame = frame
+			* CFrame.new(side * (half - v.Trim.T / 2), v.Trim.H / 2, 0)
+			* CFrame.Angles(0, 0, side * lean)
 		local gui = Instance.new("SurfaceGui")
 		gui.Name = v.GuiName
 		gui.Face = if side > 0 then Enum.NormalId.Right else Enum.NormalId.Left
