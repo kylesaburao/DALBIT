@@ -242,6 +242,16 @@ test("rules: isActive and breathAlpha", function()
 	eq(Rules.breathAlpha(0.4, nil), 0, "no swell yet: full")
 end)
 
+test("rules: showThrow and throwReady", function()
+	eq(Rules.showThrow(true, true), true, "in the club with sticks")
+	eq(Rules.showThrow(true, false), false, "no sticks")
+	eq(Rules.showThrow(false, true), false, "outside the club")
+	eq(Rules.throwReady(nil, 5, 3), true, "never pressed")
+	eq(Rules.throwReady(10, 12, 3), false, "inside the gap")
+	eq(Rules.throwReady(10, 13, 3), true, "at the gap")
+	eq(Rules.throwReady(10, 11, nil), true, "no gap published")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("FAILED: " .. table.concat(failed, ", "))
