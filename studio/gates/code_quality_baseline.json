@@ -262,7 +262,7 @@
   "studio/services/ServerScriptService/DalbitFood/Toast.luau": {"strict": false, "literals": 2, "analyze": 1, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
   "studio/services/ServerScriptService/DalbitProfile/Displays.server.luau": {"strict": false, "literals": 6, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/services/ServerScriptService/DalbitProfile/Profile.server.luau": {"strict": false, "literals": 13, "analyze": 1, "selene_errors": 0, "selene_warnings": 2, "stylua_hunks": 9},
-  "studio/services/ServerScriptService/DoorWords.server.luau": {"strict": false, "literals": 2, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DoorWords.server.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/sky/Sky.server.luau": {"strict": false, "literals": 23, "analyze": 0, "selene_errors": 1, "selene_warnings": 1, "stylua_hunks": 15},
   "studio/sky/StaffRules.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 5},
   "studio/sky/client/Banner.client.luau": {"strict": false, "literals": 9, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
