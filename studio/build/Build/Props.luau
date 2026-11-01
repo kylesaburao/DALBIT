@@ -641,7 +641,8 @@ end
 -- The places of a table with geometry g (cx, cy, along, depth, zTop, places {a, sign}: Furniture.tableGeometry's, or
 -- any counter's), at points a along its axis from its centre and c across it. At each place: the plate PLATE_EDGE in
 -- from the long edge, the chopsticks across the table on a rest under their inner ends and the spoon beside them on
--- the diner's right, the rice bowl on the left, the water cup past the spoon.
+-- the diner's right, the rice bowl on the left, the water cup past the spoon and an empty shot glass beside the cup
+-- toward the diner (brief 31 F3: "every place's empty setting has its own shot glass beside the water cup").
 function Props.places(m, g)
 	local cx, cy, ux, uy = g.cx, g.cy, g.along[1], g.along[2]
 	local z = g.zTop
@@ -668,6 +669,9 @@ function Props.places(m, g)
 		Props.riceBowl(m, x, y, z)
 		x, y = at(p.a + r * o.cupAt, c)
 		Props.waterCup(m, x, y, z)
+		-- the place's empty shot glass beside the cup, toward the diner (inside the place's reach along the axis)
+		x, y = at(p.a + r * o.cupAt, c + p.sign * (D.CUP_R + D.CHOPSTICK_GAP + D.SHOT_R))
+		Props.disc(m, "Shot", x, y, z, D.SHOT_R, D.SHOT_H, P.Glass)
 	end
 	return m
 end
