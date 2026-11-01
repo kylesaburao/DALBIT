@@ -2,8 +2,9 @@
 -- The DANCE HUD's rules (DanceHud): pure Luau on plain values, so DanceHudLook and DanceHudDance decide with them and the
 -- offline test (studio/club/tests/dancehud.luau) drives them.
 --
---   DanceHudRules.chipState(active, ready, states) -> state
---       a chip's state (the shared HudChips states, passed in as `states`): Unavailable when not ready (a shop dance the
+--   DanceHudRules.ChipState.<s>  a chip's states, named as the shared HudNames.State's keys: Rest, Lit, Unavailable
+--   DanceHudRules.chipState(active, ready) -> ChipState
+--       a chip's state (the look takes HudNames.State's of that name): Unavailable when not ready (a shop dance the
 --       player may not use, RANDOM with nothing to pick, THROW in its cooldown), else Lit while active (the playing
 --       dance, random mode on), else Rest; a chip is filled with the accent exactly while Lit
 --   DanceHudRules.randomPool(slices) -> { Slice }   the dances random mode draws from: every solo anim dance (the pair
@@ -45,9 +46,16 @@ export type Slice = {
 	price: number?, -- a shop dance's price
 }
 export type Tab = { group: { key: string, name: string }, slices: { Slice } }
-export type States<S> = { Rest: S, Lit: S, Unavailable: S }
+-- a chip's state, by the shared HudChips states' names (HudNames.State's keys)
+export type ChipState = "Rest" | "Lit" | "Unavailable"
+DanceHudRules.ChipState = table.freeze({
+	Rest = "Rest" :: ChipState,
+	Lit = "Lit" :: ChipState,
+	Unavailable = "Unavailable" :: ChipState,
+})
 
-function DanceHudRules.chipState<S>(active: boolean, ready: boolean, states: States<S>): S
+function DanceHudRules.chipState(active: boolean, ready: boolean): ChipState
+	local states = DanceHudRules.ChipState
 	return if not ready then states.Unavailable elseif active then states.Lit else states.Rest
 end
 

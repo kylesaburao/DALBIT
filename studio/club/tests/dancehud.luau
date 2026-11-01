@@ -1,6 +1,7 @@
 --!strict
 -- Offline tests for the DANCE HUD's pure modules: DanceHudNames (studio/club/client/DanceHudNames.luau: its attribute
--- names against the real Kit), DanceHudLayout (the geometry) and DanceHudRules (the rules). Run from the repo root:
+-- names against the real Kit), DanceHudLayout (the geometry) and DanceHudRules (the rules; its chip states against the
+-- shared studio/player/client/HudNames.luau, pure Luau). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/dancehud.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim (beside this test) loads Kit behind those stubs.
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The geometry's
@@ -12,6 +13,7 @@ local Kit = require("./KitShim")(kitSrc, stubsHostSrc)
 local N = require("../client/DanceHudNames")
 local Layout = require("../client/DanceHudLayout")
 local Rules = require("../client/DanceHudRules")
+local HudNames = require("../../player/client/HudNames")
 
 -- a names table of DanceHudNames: each name keyed by itself
 type NameTable = { [string]: string }
@@ -224,13 +226,23 @@ test("layout: fractions and sameList", function()
 	eq(Layout.sameList(nil, { 1 }), false, "nil against notches")
 end)
 
-local states = { Rest = "R", Lit = "L", Unavailable = "U" }
-
-test("rules: chipState's three states", function()
-	eq(Rules.chipState(true, true, states), "L", "active: lit")
-	eq(Rules.chipState(false, true, states), "R", "resting")
-	eq(Rules.chipState(false, false, states), "U", "unavailable")
-	eq(Rules.chipState(true, false, states), "U", "unavailable wins over active")
+test("rules: chipState's three states, named as HudNames.State's", function()
+	local states = Rules.ChipState
+	eq(Rules.chipState(true, true), states.Lit, "active: lit")
+	eq(Rules.chipState(false, true), states.Rest, "resting")
+	eq(Rules.chipState(false, false), states.Unavailable, "unavailable")
+	eq(Rules.chipState(true, false), states.Unavailable, "unavailable wins over active")
+	assert(table.isfrozen(states), "ChipState is frozen")
+	local count = 0
+	for key, name in states do
+		count += 1
+		eq(HudNames.State[key], name, "HudNames.State." .. key)
+	end
+	local shared = 0
+	for _ in HudNames.State do
+		shared += 1
+	end
+	eq(count, shared, "one ChipState per HudNames.State")
 end)
 
 local function slice(name: string, fields: { [string]: any }?): Rules.Slice
