@@ -11,26 +11,28 @@ DALBIT group, and send the director each animation's name and id.
 
 ## Ready now
 
-Brief 34 animations (2026-10-31), in MOONLIGHT's `ServerStorage.DalbitAnims.features34` (from
-`studio/anim/out/features34`). Save each to Roblox under the DALBIT group and send the director its id:
-
-| Animation | Used by |
-|---|---|
-| SeatLeanBack | seated poses (players and NPC diners) |
-| SeatCrossLegs | seated poses |
-| SeatChinRest | seated poses |
-| SeatArmOverBack | seated poses |
-| OverarmThrow | the glowstick throw |
-| UmbrellaWalk | street walkers in the rain |
-| HandOverHeadWalk | street walkers in the rain |
-| GuitarStrum | the busker |
-| GriddleFlip | the market vendor |
+Nothing right now.
 
 ## Coming (not ready yet)
 
 Nothing right now.
 
 ## Done
+
+Brief 34 (2026-10-31; ids sent to b3, b4 and b5; Creator column in the user's export: a user account, not the
+DALBIT group).
+
+| Animation | Id |
+|---|---|
+| SeatLeanBack | 125056385163316 |
+| SeatCrossLegs | 79664252472524 |
+| SeatChinRest | 95661740797183 |
+| SeatArmOverBack | 124760329345704 |
+| OverarmThrow | 76378515140785 |
+| UmbrellaWalk | 98268915629432 |
+| HandOverHeadWalk | 131001265014413 |
+| GuitarStrum | 85258093236611 |
+| GriddleFlip | 123058126239449 |
 
 Food (2026-10-31; ids sent to builder2). LiftUnload was uploaded twice and both copies are identical (the director compared their keyframes); 90056434213127 is the one used and 85477088676797 is a spare.
 
