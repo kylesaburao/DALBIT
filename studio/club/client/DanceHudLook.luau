@@ -9,8 +9,10 @@
 -- glow (from the halo's own GlowMin on the ClubRig script in the Model named Rig, which streams in and out whole);
 -- elsewhere, or with no Rig streamed in, it stays full.
 --
---   DanceHudLook.new(env) -> Look   env: { player, config, view, state, randomChoices() }
---   look.refresh()                  every chip, tab, toggle and the disc by the state; the speed slider re-shown
+--   DanceHudLook.new(env) -> Look   env: { player, config, view, state, randomChoices(), throwReady() }
+--   look.refresh()                  every chip, tab, toggle and the disc by the state; the speed slider re-shown;
+--                                   THROW shown in ECLIPSE with glowsticks on (DanceHudRules.showThrow), dimmed
+--                                   while its cooldown runs (env.throwReady)
 --   look.showTab(i)                 opens tab i: its grid shown, the body scrolled to the top
 --   look.showPanel(show)            opens (on the tab of the dance playing, if any; fading in) or closes the panel
 --   look.breathe(on)                the rim's breath on (in ECLIPSE) or off
@@ -38,6 +40,7 @@ export type Env = {
 	state: DanceHudDance.State,
 	tabs: { DanceHudRules.Tab },
 	randomChoices: () -> { DanceHudRules.Slice },
+	throwReady: () -> boolean,
 }
 export type Look = {
 	refresh: () -> (),
@@ -153,7 +156,13 @@ function DanceHudLook.new(env: Env): Look
 		local canRandom = #env.randomChoices() > 0
 		view.random.button.Active = canRandom
 		pillState(view.random, s.randomOn, canRandom)
-		pillState(view.sticks, player:GetAttribute(c.sticksAttribute) == true, true)
+		local sticksOn = player:GetAttribute(c.sticksAttribute) == true
+		pillState(view.sticks, sticksOn, true)
+		local inClub = player:GetAttribute(c.inClubAttribute) == true
+		view.throw.button.Visible = DanceHudRules.showThrow(inClub, sticksOn)
+		local canThrow = env.throwReady()
+		view.throw.button.Active = canThrow
+		pillState(view.throw, false, canThrow)
 		toggleLook()
 		view.speed.show(player:GetAttribute(c.speedAttribute) :: number?)
 	end

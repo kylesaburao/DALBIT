@@ -6,13 +6,14 @@
 -- The panel: a CanvasGroup (so it fades whole) holding the glass sheet, inset by the hairline's thickness so the
 -- sheet's border stroke is not clipped; left of the disc, centred on it as far as the screen's margins allow. The glass
 -- holds the head, which stays (the tabs, side by side across the content's width; the RANDOM and GLOWSTICKS toggles;
+-- under them, RowGap down, the THROW pill across the content's width, shown only in ECLIPSE with glowsticks on;
 -- the speed slider, last, then an LED rule), and the body, which scrolls when the glass has no room for it (one grid of
 -- chips per tab, only the open tab's shown, then in ECLIPSE the camera-shake slider under a rule). PanelPadding inside
 -- the panel, SectionGap between its sections, RowGap between chips and rows (DanceHudWidgets).
--- The chips are as wide as the longest name (or RANDOM, GLOWSTICKS) at ChipTextSize, or a shop dance's name, RowGap and
--- its price at LabelTextSize on one row (MoonRules.pricedWidth), plus ChipPaddingX each side, rounded up to the Unit,
--- over every tab, so the panel keeps its width from tab to tab, and wide enough that the tab row fits across the
--- content (DanceHudLayout.chipWidth); MoveColumns of them, RowGap apart. A shop dance's chip shows its name, then
+-- The chips are as wide as the longest name (or RANDOM, GLOWSTICKS, THROW) at ChipTextSize, or a shop dance's name,
+-- RowGap and its price at LabelTextSize on one row (MoonRules.pricedWidth), plus ChipPaddingX each side, rounded up to
+-- the Unit, over every tab, so the panel keeps its width from tab to tab, and wide enough that the tab row fits across
+-- the content (DanceHudLayout.chipWidth); MoveColumns of them, RowGap apart. A shop dance's chip shows its name, then
 -- RowGap and its smaller price on the same row (the price shown while dimmed), the two centred together by a list.
 --
 --   DanceHudView.build(c, spec) -> View   spec: { player, tabs, slices, shakeValue, onShake(value), speedValue,
@@ -72,6 +73,7 @@ export type View = {
 	tabGrids: { Frame },
 	random: Chip,
 	sticks: Chip,
+	throw: Chip,
 	moveChips: { [Slice]: Chip },
 	shakeBox: Frame,
 	speed: DanceHudSlider.Slider,
@@ -82,7 +84,10 @@ export type View = {
 -- a dance chip's width over every tab (DanceHudLayout.chipWidth)
 local function chipWidth(c: Config, tabs: { DanceHudRules.Tab }, slices: { Slice }): number
 	local sizing = { ChipPaddingX = c.chipPadX, Unit = c.unit, RowGap = c.rowGap } -- MoonRules' chip sizing
-	local textW = math.max(HudText.width(N.Word.Random, N.Size.Chip), HudText.width(N.Word.Glowsticks, N.Size.Chip))
+	local textW = 0
+	for _, word in { N.Word.Random, N.Word.Glowsticks, N.Word.Throw } do
+		textW = math.max(textW, HudText.width(word, N.Size.Chip))
+	end
 	local pricedW = 0
 	for _, slice in slices do
 		local nameW = HudText.width(slice.name, N.Size.Chip)
@@ -273,11 +278,16 @@ function DanceHudView.build(c: Config, spec: Spec): View
 
 	local tabChips = tabRow(w, c, head, spec.tabs, contentW)
 	w.gapBetween(head, false)
-	local actions = w.grid(head) -- the toggles, under the tabs whatever the tab
+	-- the toggles, under the tabs whatever the tab, then THROW (hidden until DanceHudLook shows it), RowGap apart
+	local actionBox = w.section(head)
+	local actions = w.grid(actionBox)
 	local randomButton, randomStroke = w.pill(actions, N.Word.Random, UDim2.new())
 	randomButton.LayoutOrder = 1
 	local sticksButton, sticksStroke = w.pill(actions, N.Word.Glowsticks, UDim2.new())
 	sticksButton.LayoutOrder = 2
+	local throwButton, throwStroke = w.pill(actionBox, N.Word.Throw, UDim2.new(1, 0, 0, c.chipH))
+	throwButton.LayoutOrder = w.nextOrder()
+	throwButton.Visible = false
 	w.gapBetween(head, false)
 
 	local tabGrids, moveChips = grids(w, c, body, spec.tabs)
@@ -312,6 +322,7 @@ function DanceHudView.build(c: Config, spec: Spec): View
 		tabGrids = tabGrids,
 		random = { button = randomButton, stroke = randomStroke },
 		sticks = { button = sticksButton, stroke = sticksStroke },
+		throw = { button = throwButton, stroke = throwStroke },
 		moveChips = moveChips,
 		shakeBox = shakeBox,
 		speed = speed,

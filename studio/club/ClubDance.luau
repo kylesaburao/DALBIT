@@ -33,7 +33,7 @@
 --   ClubDance.stickChance(C, event, clubber) -- the chance a dancer picks the sticks up for a stint
 --   ClubDance.stickSwitch(C, from, to, clubber, holding) -- the chance a dancer in a stint takes the sticks up (or,
 --                             -- holding, puts them down) as the event mode changes from one to the other
---   ClubDance.sticks(character) -- a Neon stick welded in each hand; returns the function that removes them
+--   ClubDance.sticks(character) -- a Neon stick (ClubStick's) welded in each hand; returns the function that removes them
 --
 -- The draw: a dancer's kind of track is Hard on a key of ECLIPSE's Kit.Sound.Party list and Club otherwise; a hype DJ
 -- (an npc with a role, ClubLife's DJs) draws Hype. An experienced clubber (npc.clubber, set by ClubLife's spawn; about
@@ -73,7 +73,8 @@
 --   ClubDance.NAMES           -- the instances start() finds the ECLIPSE player by: the Building, its Sound folder and
 --                             -- a zone's folder prefix (Build's names: Sound_<zone>)
 -- Types: DanceCrowd's (Track, State, Npc, Tempo, Values, Env, Crowd), and start's Options: o.Kit as PlaceKit (Values and
--- the place's own Kit.ClubLife values, PlaceValues; Kit.Sound's lists; Kit.finish with a Finish) and o.NpcBody as Body.
+-- the place's own Kit.ClubLife values, PlaceValues; Kit.Sound's lists) and o.NpcBody as Body; StickKit, ClubStick's
+-- Kit, for the sticks.
 -- Warnings, each reason once per controller: a dancer with no loaded move for its kind of track (it stands), a moment
 -- or pair with no beat to time it, a pair partner's move that does not load, a cue that is not a table. start() warns
 -- on a missing SoundZone or DropSignal, each time the ECLIPSE player goes missing (the dancers then dance at speed 1
@@ -83,6 +84,10 @@ local ClubDance = {}
 
 -- the pure controller and its functions (re-exported below)
 local DanceCrowd = require("./DanceCrowd")
+-- one glowstick's look (the held sticks' and the thrown ones') and the rig's hands
+local ClubStick = require("./ClubStick")
+-- the Kit ClubStick builds from (the place's, as ClubDance.sticks requires it)
+type StickKit = ClubStick.Kit
 
 local WARN_PREFIX = "ClubDance: "
 
@@ -109,19 +114,11 @@ ClubDance.NAMES = table.freeze({
 })
 local NAMES = ClubDance.NAMES
 
--- the rig's hands, R15's then R6's, and the grip attachment in each (Roblox's names)
-local HANDS = table.freeze({
-	table.freeze({ hand = "RightHand", arm = "Right Arm", grip = "RightGripAttachment" }),
-	table.freeze({ hand = "LeftHand", arm = "Left Arm", grip = "LeftGripAttachment" }),
-})
-
 -- DanceTempo in the place: the controller's functions and the player's track
 type PlaceTempo = Tempo & { track: (Instance) -> (string?, number?) }
 
--- a Kit.Palette entry, as Kit.finish reads it: { material, colour }
-export type Finish = { Enum.Material | Color3 }
--- the Kit values the place's side reads: Kit.ClubLife's (the controller's and the sticks', start's and the env's) and
--- ECLIPSE's playlists, and Kit.finish for the sticks
+-- the Kit values the place's side reads: Kit.ClubLife's (the controller's, start's and the env's) and ECLIPSE's
+-- playlists (the sticks read the place's Kit through ClubStick)
 export type PlaceValues = DanceCrowd.Values & {
 	Anim: { [string]: number }, -- a move's animation id
 	Event: { event: string }, -- the club state's event attribute
@@ -130,18 +127,10 @@ export type PlaceValues = DanceCrowd.Values & {
 	Tick: number,
 	LockTick: number,
 	MovingSpeed: number,
-	StickName: string,
-	StickWidth: number,
-	StickLength: number,
-	StickFinish: Finish,
-	StickLightColor: Color3,
-	StickLightRange: number,
-	StickLightBrightness: number,
 }
 export type PlaceKit = {
 	ClubLife: PlaceValues,
 	Sound: { Party: { [string]: { string } }, Playlists: { [string]: { string } } },
-	finish: (BasePart, Finish, { decor: boolean, CastShadow: boolean }) -> (),
 }
 
 -- NpcBody's functions the env calls
@@ -161,16 +150,12 @@ export type Options = {
 	owner: Instance,
 }
 
--- one Neon stick welded in hand at its grip (the first lit)
-local function stickIn(Kit: PlaceKit, hand: BasePart, gripName: string, lit: boolean): BasePart
-	local C = Kit.ClubLife
+-- one Neon stick (ClubStick's) welded in hand at its grip (the first lit)
+local function stickIn(Kit: StickKit, hand: BasePart, gripName: string, lit: boolean): BasePart
 	local grip = hand:FindFirstChild(gripName)
 	-- through the fist at the grip, its length along the hand's front-to-back axis, as a held tool's handle
 	local at = if grip ~= nil and grip:IsA("Attachment") then CFrame.new(grip.Position) else CFrame.identity
-	local stick = Instance.new("Part")
-	stick.Name = C.StickName
-	stick.Size = Vector3.new(C.StickWidth, C.StickWidth, C.StickLength)
-	Kit.finish(stick, C.StickFinish, { decor = true, CastShadow = false })
+	local stick = ClubStick.new(Kit, lit)
 	stick.Anchored = false
 	stick.CanQuery = false
 	stick.Massless = true
@@ -178,20 +163,12 @@ local function stickIn(Kit: PlaceKit, hand: BasePart, gripName: string, lit: boo
 	local weld = Instance.new("Weld")
 	weld.Part0, weld.Part1, weld.C0 = hand, stick, at
 	weld.Parent = stick
-	if lit then
-		local light = Instance.new("PointLight")
-		light.Color = C.StickLightColor
-		light.Range = C.StickLightRange
-		light.Brightness = C.StickLightBrightness
-		light.Shadows = false
-		light.Parent = stick
-	end
 	return stick
 end
 
 function ClubDance.sticks(character: Model): () -> ()
 	local ServerStorage = game:GetService("ServerStorage")
-	local Kit: PlaceKit = require(ServerStorage.DalbitBuild.Kit)
+	local Kit: StickKit = require(ServerStorage.DalbitBuild.Kit)
 	local C = Kit.ClubLife
 	for _, old in character:GetChildren() do
 		if old.Name == C.StickName then
@@ -199,7 +176,7 @@ function ClubDance.sticks(character: Model): () -> ()
 		end
 	end
 	local made = {}
-	for _, side in HANDS do
+	for _, side in ClubStick.HANDS do
 		local hand = character:FindFirstChild(side.hand) or character:FindFirstChild(side.arm)
 		if hand ~= nil and hand:IsA("BasePart") then
 			local stick = stickIn(Kit, hand, side.grip, #made == 0)

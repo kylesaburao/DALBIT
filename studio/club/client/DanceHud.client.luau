@@ -11,7 +11,11 @@
 -- State (ProfileState.changed), and a dance the player can no longer use stops. Under the tabs, whatever the tab: a
 -- RANDOM chip for random mode, a GLOWSTICKS toggle (gear, not a dance: a stick in each hand over whatever dance plays,
 -- or none; it asks the server through Kit.Emotes.RemoteSticks and is lit while the server's Player attribute
--- Kit.Emotes.SticksAttribute is true; the sticks stay till toggled off, death or leaving) and a speed slider
+-- Kit.Emotes.SticksAttribute is true; the sticks stay till toggled off, death or leaving), in ECLIPSE with glowsticks
+-- on a THROW pill under them (the glowstick throw: a press sends Kit.Emotes.RemoteSticks the throw verb, the player
+-- system's EmoteNames.Sticks.Throw, and the camera's
+-- look, and the pill dims for the throw gap, the ThrowGap attribute of ClubThrow's floor folder; display only, the
+-- server keeps the real gap) and a speed slider
 -- (SliderMin..SliderMax: smooth, or in ECLIPSE notched, below). Below them the tab's dances scroll, and in ECLIPSE a
 -- camera-shake slider (ShakeSliderMin..ShakeSliderMax in ShakeSliderStep steps, starting at the local player's
 -- attribute ClubShakeScale or, unset, ShakeSliderDefault) that sets ClubShakeScale (a number; 0 is no shake; ClubShake
@@ -57,11 +61,15 @@ local DanceHudView = require("./DanceHudView")
 local DanceHudDance = require("./DanceHudDance")
 local DanceHudLook = require("./DanceHudLook")
 local DanceTempo = require("./DanceTempo")
+local ThrowNames = require("./ClubThrowNames")
 local playerFolder = ReplicatedStorage.DalbitPlayer
 local EdgeSlot = require(playerFolder.EdgeSlot)
 local DancePlay = require(playerFolder.DancePlay)
 local EmotePages = require(playerFolder.EmotePages)
 local ProfileState = require(playerFolder.ProfileState)
+-- the player system's names (the Sticks remote's verbs): its type from its fixed location (never run)
+type EmoteNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.EmoteNames))
+local EmoteNames = require(playerFolder:WaitForChild(N.Inst.EmoteNames)) :: EmoteNamesT
 
 type Slice = DanceHudRules.Slice
 
@@ -133,6 +141,25 @@ local dance = DancePlay.new({
 	loadWait = c.loadWait,
 })
 
+-- the THROW pill's cooldown (display only): the last press, and the gap ClubThrow publishes on its floor folder
+local lastThrow: number? = nil
+local gapWarned = false
+local function throwGap(): number?
+	local floor = workspace:FindFirstChild(ThrowNames.Inst.Floor)
+	local gap = if floor ~= nil then floor:GetAttribute(ThrowNames.Attr.Gap) else nil
+	if type(gap) == "number" then
+		return gap
+	end
+	if not gapWarned then
+		gapWarned = true
+		warn("DanceHud: no throw gap published (ClubThrow's floor folder is missing): THROW shows no cooldown")
+	end
+	return nil
+end
+local function throwReady(): boolean
+	return DanceHudRules.throwReady(lastThrow, os.clock(), throwGap())
+end
+
 local state = DanceHudDance.newState()
 local look: DanceHudLook.Look? = nil
 local function refresh()
@@ -181,8 +208,35 @@ local hud = DanceHudLook.new({
 	state = state,
 	tabs = TABS,
 	randomChoices = dancer.randomChoices,
+	throwReady = throwReady,
 })
 look = hud
+
+-- the HUD's lifetime: false once its GUI goes (its connections end, the club check and the cooldown's refresh stop)
+local alive = true
+
+-- THROW: the throw verb and the camera's look to the server, then the pill dims for the gap
+local function throw()
+	if not throwReady() then
+		return -- the pill is dimmed: its cooldown is running
+	end
+	local camera = workspace.CurrentCamera
+	if camera == nil then
+		warn("DanceHud: no camera to aim the throw with; it is not sent")
+		return
+	end
+	c.remotes.sticks:FireServer(EmoteNames.Sticks.Throw, camera.CFrame.LookVector)
+	lastThrow = os.clock()
+	refresh()
+	local gap = throwGap()
+	if gap ~= nil then
+		task.delay(gap, function()
+			if alive then
+				refresh()
+			end
+		end)
+	end
+end
 
 -- Input: the chips, the tabs, the toggles, the disc and the profile's State
 local function wireInput()
@@ -210,6 +264,7 @@ local function wireInput()
 		end)
 	)
 	table.insert(connections, player:GetAttributeChangedSignal(c.sticksAttribute):Connect(refresh))
+	table.insert(connections, view.throw.button.Activated:Connect(throw))
 	table.insert(
 		connections,
 		view.random.button.Activated:Connect(function()
@@ -280,12 +335,12 @@ local function clubChanged()
 	hud.breathe(here)
 	view.shakeBox.Visible = here
 	dancer.syncGlass()
+	refresh()
 end
 table.insert(connections, player:GetAttributeChangedSignal(c.inClubAttribute):Connect(clubChanged))
 clubChanged()
 
 -- the HUD's lifetime: its connections and the club check end with its GUI
-local alive = true
 table.insert(
 	connections,
 	view.gui.Destroying:Connect(function()
