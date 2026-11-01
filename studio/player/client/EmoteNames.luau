@@ -9,6 +9,7 @@
 --   EmoteNames.Module.<m>      -- the player system's modules they require by name
 --   EmoteNames.Character.<c>   -- a character's parts they find (Roblox's names; Humanoid is its class name too)
 --   EmoteNames.Gui.<g>         -- the instances EmoteWheel makes
+--   EmoteNames.Sticks.<v>      -- the Sticks remote's verbs besides the boolean toggle: Throw (then the aim, a Vector3)
 -- A script finds this module by its own name (and a server script the folder it is in), written once in that script.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.EmoteNames. Mirror of studio/player/client/EmoteNames.luau in the
 -- project folder.
@@ -84,6 +85,9 @@ local EmoteNames = table.freeze({
 		Wheel = "Wheel",
 		Hub = "Hub",
 		Button = "Button",
+	}),
+	Sticks = table.freeze({
+		Throw = "Throw",
 	}),
 })
 
