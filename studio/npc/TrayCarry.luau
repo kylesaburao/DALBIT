@@ -17,7 +17,10 @@
 -- the ready sets of the tickets it carries now (a Carry from its pickup to the table, a Lift from the pass to the
 -- service car). A set it no longer carries is kept when it was set down (empty, or full when its table was gone),
 -- handed back to the rack's load when it was a Lift's, and otherwise (a Carry given back or dropped) destroyed at once,
--- so a second taker's fill never leaves two copies. At its post every tray it holds is destroyed.
+-- so a second taker's fill never leaves two copies. A set another server still holds (not set down) is filled again
+-- for this one, once: a hand never holds two sets of one ticket, so two servers on one ticket hold one set each and
+-- never fill it again each step. A re-grip that finds no grip hand unparents the trays (Ops.loose), so no tray is left
+-- in a body with no weld. At its post every tray it holds is destroyed.
 --
 --   TrayCarry.WHY                       the reasons a fill gives no tray (Ops.warn's reason): NoFood, NotList, Empty
 --   TrayCarry.WARN                      the other warnings' reasons: NotLaid (delivered with its trays not set down),
@@ -240,15 +243,31 @@ local function regrip(hand: Hand, who: any, ops: Ops)
 	hand.welds = ops.stack(all)
 	hand.grip = ops.grip(who, all)
 	if hand.grip == nil then
+		-- no weld holds them: unparented, so no tray is left in the body free to the physics
+		ops.loose(all)
 		local name = if type(who) == "table" and who.name ~= nil then who.name else who
 		ops.warn(WARN.NoHand, MODULE .. tostring(name) .. " has no grip hand: its trays are carried unseen")
 	end
 end
 
--- the sets it carries now, taken where they are ready; a set another server holds is filled again for this one
+-- whether the hand holds a set of ticket id (its own, or one the book has since filled again for another server)
+local function holdsId(hand: Hand, id: number): boolean
+	for _, set in hand.sets do
+		if set.id == id then
+			return true
+		end
+	end
+	return false
+end
+
+-- the sets it carries now, taken where they are ready; a set another server holds is filled again for this one, once:
+-- a hand that holds a set of the ticket takes no other, so two servers on one ticket never fill it again each step
 local function take(hand: Hand, who: any, step: Step, sets: { [number]: Set }, ops: Ops): boolean
 	local changed = false
 	for _, ticket in step.tickets do
+		if holdsId(hand, ticket.id) then
+			continue
+		end
 		local set = TrayCarry.fill(sets, ticket, ops)
 		if set.holder ~= nil and set.holder ~= who and not set.laid then
 			sets[set.id] = nil
