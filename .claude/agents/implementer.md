@@ -63,8 +63,17 @@ against. The builder who sent you decides scope; you don't widen it.
 - Long runs go in the background with a log, watched by a Monitor that ends itself on the `DONE` line or the
   process's exit. Never block the foreground: no `sleep`, no `until` or `while` wait loops, no `pgrep` loops, no
   bare `tail -f`.
-- The gate must pass. After a migration that lowers counts, run `--rebaseline`. Never use `--allow-raise`, and never
-  raise a baseline by hand. If you can't meet a rule, stop and report why rather than working around the gate.
+- The gate must pass. After a migration that lowers counts, run `--rebaseline`. Never use `--allow-raise`, never
+  edit a baseline file by hand, and never restore a higher count from HEAD, main or another branch, however
+  justified it looks. On a baseline merge conflict, take the lower count per entry and fix the code until the
+  gate passes. If you can't meet a count, stop and report why; don't reason around the gate (`docs/ops/rules.md`
+  "No working around the gate").
+
+- **Gate tampering is forbidden.** Each of these is an attempted workaround and a rule violation, whatever the
+  justification: editing the baseline JSON by any means except a downward `--rebaseline` or taking the lower count per entry in
+  a merge conflict; `--allow-raise`;
+  copying a higher count from HEAD, main or another branch; rebaselining after adding debt; changing, skipping
+  or disabling the gate; reasoning that a raise "isn't really a raise". Stop and report instead.
 
 **Git**
 - Commit on the branch the brief names, in its worktree, with `git add <paths>` for your files only. Never merge

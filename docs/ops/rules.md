@@ -101,6 +101,21 @@ its own scope.
   rises above its recorded baseline. It fails any new `luau-analyze` error. Baselines only go down; a task
   that migrates a file lowers its baseline in the same commit
   (`python3 studio/gates/tests/code_quality_test.py --rebaseline`).
+- **No working around the gate (the user, 2026-10-31).** Gate tampering is forbidden. Circumventing, bypassing or working around the
+  code-quality gate is a rule violation, whoever does it (director, builder, implementer, any helper) and
+  whatever the justification. Each of these counts as an attempted workaround:
+  - editing `studio/gates/code_quality_baseline.json` by any means (Edit, Write, sed, python, jq) other than a
+    downward `--rebaseline` or taking the lower count per entry in a merge conflict;
+  - running `--allow-raise`, or "restoring" a higher count from HEAD, main or another branch;
+  - running `--rebaseline` after adding debt, so the new debt becomes the baseline;
+  - changing the gate script, its thresholds or its file list, skipping or disabling it, or marking a failure
+    "known" to get past it;
+  - reasoning that a raise "isn't really a raise", "only matches HEAD" or "is just noise".
+  If the code can't meet the count, stop and report it up; only the user can accept a raise. A baseline merge
+  conflict takes the lower count per entry, then the code is fixed.
+  A new file starts at 0 analyze diagnostics (the user, 2026-10-31: recording a new file's diagnostics counts as
+  adding debt). The gate gets Roblox type definitions so runtime scripts can reach 0 (task pending, after the
+  subagent pause); until then no new file's non-zero count is accepted as settled.
 - **Whole-codebase debt:** brief 32 (the read-only review) maps the debt when the user asks for it, and its
   findings feed migration tasks.
 
