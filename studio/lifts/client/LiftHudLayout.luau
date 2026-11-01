@@ -2,11 +2,13 @@
 -- The lift car HUD's layout (LiftHud draws it; brief 36 panel 14, docs/ui-spec/moonlight-hud/docs/panels/14-lift.md):
 -- pure Luau, plain numbers, so the offline test (studio/lifts/tests/hud.luau) measures it. Every size is in GUI units:
 -- px at Kit.Display.ReferenceHeight, which the HUD's UIScale (scale) turns into screen px.
--- The panel, Kit.Lifts.Hud.Width wide (wider only when the small layout's columns need it), PanelPadding in from its
--- edge, top to bottom: the title row TitleTextSize tall (the current floor, then SectionGap and the arrow's cell, or
--- LOADING in the floor's place); SectionGap, a rule Hairline thick, SectionGap; the floor buttons, ChipHeight tall,
--- RowGap apart, highest first, in FloorColumns columns (SmallColumns in the small layout) filling the content width;
--- SectionGap, a rule, SectionGap; the door discs, ButtonSize across, SectionGap apart, centred.
+-- The panel, Kit.Lifts.Hud.Width wide (wider only when the small layout's columns need it) with its edge line included:
+-- a glass sheet inset by its edge line's RingWidth (the line drawn outside the sheet fills that inset), so the content
+-- stands RingWidth + PanelPadding in from the panel's edge (the spec's 2 px edge and 20 px padding). Top to bottom
+-- inside the sheet's PanelPadding: the title row TitleTextSize tall (the current floor, then SectionGap and the arrow's
+-- cell, or LOADING in the floor's place); SectionGap, a rule Hairline thick, SectionGap; the floor buttons, ChipHeight
+-- tall, RowGap apart, highest first, in FloorColumns columns (SmallColumns in the small layout) filling the content
+-- width; SectionGap, a rule, SectionGap; the door discs, ButtonSize across, SectionGap apart, centred.
 -- The arrow: LiftGui's triangle ArrowInk of Kit.Lifts.Hud.ArrowSize tall, resting at its cell's centre; while it glides
 -- a two-step trail follows it, TrailNear and TrailFar behind it at TrailNearStrength and TrailFarStrength (trail).
 -- API:
@@ -47,6 +49,7 @@ export type Spec = {
 	SmallBottom: number,
 	Side: string,
 	-- Kit.Display's
+	RingWidth: number,
 	ButtonSize: number,
 	TitleTextSize: number,
 	Hairline: number,
@@ -57,9 +60,12 @@ export type Layout = {
 	rows: number, -- their rows
 	cellW: number, -- a floor button's width (every one's); its height is ChipHeight
 	contentW: number, -- the content's width inside PanelPadding: the title, the rules, the floors, the door row
-	panelW: number,
+	panelW: number, -- the panel's size, its edge line included
 	panelH: number,
-	titleY: number, -- the title row's top (from the panel's top) ...
+	ring: number, -- the edge line's width: the glass sheet stands this far in from the panel's edge on every side
+	sheetW: number, -- the glass sheet's size (the panel less its edge line each side); every y and x below is from the
+	sheetH: number, -- sheet's top left, the content PanelPadding in
+	titleY: number, -- the title row's top ...
 	titleH: number, -- ... and its height
 	ruleTopY: number, -- the rule over the floors
 	floorsY: number, -- the floors' block's top ...
@@ -116,9 +122,9 @@ function LiftHudLayout.layout(
 ): Layout
 	local columns = if small then s.SmallColumns else s.FloorColumns
 	local rows = math.ceil(floors / columns)
-	local pad, gap, section = d.PanelPadding, d.RowGap, d.SectionGap
+	local pad, gap, section, ring = d.PanelPadding, d.RowGap, d.SectionGap, s.RingWidth
 	local needW = onGrid(d.ChipPaddingX + labelW + d.ChipPaddingX, d)
-	local contentW = math.max(s.Width - 2 * pad, columns * needW + (columns - 1) * gap)
+	local contentW = math.max(s.Width - 2 * (ring + pad), columns * needW + (columns - 1) * gap)
 	local cellW = (contentW - (columns - 1) * gap) / columns
 	local floorsH = rows * d.ChipHeight + (rows - 1) * gap
 	local titleH = s.TitleTextSize
@@ -130,13 +136,17 @@ function LiftHudLayout.layout(
 	local discLeft = (contentW - (2 * disc + section)) / 2
 	local arrowH = LiftHudLayout.arrowHeight(s)
 	local arrowW = math.max(s.ArrowSize, LiftGui.width(arrowH, d))
+	local sheetW, sheetH = contentW + 2 * pad, doorsY + disc + pad
 	return {
 		columns = columns,
 		rows = rows,
 		cellW = cellW,
 		contentW = contentW,
-		panelW = contentW + 2 * pad,
-		panelH = doorsY + disc + pad,
+		panelW = sheetW + 2 * ring,
+		panelH = sheetH + 2 * ring,
+		ring = ring,
+		sheetW = sheetW,
+		sheetH = sheetH,
 		titleY = pad,
 		titleH = titleH,
 		ruleTopY = ruleTopY,

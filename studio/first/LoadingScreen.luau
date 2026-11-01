@@ -8,23 +8,29 @@
 -- client yet. The script draws a plain black sheet at once (black is no look at all: the absence of the world),
 -- removes Roblox's default loading screen under it, and only then waits for ReplicatedStorage.DalbitDisplay (Kit.Display)
 -- and its child Loading (Kit.Loading), which ServerScriptService.DalbitDisplay.Display publishes, and for the screen
--- text helper ReplicatedStorage.DalbitPlayer.HudText. When they arrive it
--- lays the glass over the black (Kit.Display's Glass at GlassTransparency) and fades the wordmark in. Kit stays the one
--- source of every value: nothing is copied into ReplicatedFirst, so there is no generated copy to drift.
+-- text helper ReplicatedStorage.DalbitPlayer.HudText. When they arrive it lays the glass over the black (Kit.Display's
+-- Glass at GlassTransparency) and fades the wordmark in. Kit stays the one source of every value: nothing is copied
+-- into ReplicatedFirst, so there is no generated copy to drift.
 -- The wait for them is bounded by game:IsLoaded(), not a time: once the first replication is done they are there or the
 -- server never published them, and without them the screen has nothing to show or hold for, so it goes at once, with a
 -- warning naming which is missing.
 -- Both waits poll each frame (task.wait()): this script runs before anything it could follow has replicated, and each
 -- wait is bounded (IsLoaded, MaxWait).
 --
--- The wordmark (the HUD spec's panel 18). Kit.Loading's Korean line over its Latin line, LineGap apart, both through
--- HudText: in HudText's face (the HUD face; the Hangul falls back to Roblox's built-in Korean face), in capitals, in
--- the Primary role, each line TextScaled into a band its text size tall (KoreanTextSize, LatinTextSize). Behind each
--- line its glow, a faint second layer: the same words in the Disabled role in a band KoreanGlow or LatinGlow taller,
--- centred on it. Sizes are px at Kit.Display.ReferenceHeight in a centred box MarkAspect wide; the box's UIScale is the
--- screen's height over ReferenceHeight, less when the screen is narrow so the box fits MarkWidth of its width, and
--- follows the screen's size. The screen is the viewport (IgnoreGuiInset, no screen insets). Everything in the box is
--- drawn at DrawScale and the UIScale makes up the rest (Roblox caps a text's size at 100 px).
+-- The wordmark (the HUD spec's panel 18; its geometry and glow in LoadingRules). Kit.Loading's Korean line over its
+-- Latin line, LineGap apart, both through HudText: in HudText's face (the HUD face; the Hangul falls back to Roblox's
+-- built-in Korean face), in capitals, in the Primary role, each line TextScaled into a band its text size tall
+-- (KoreanTextSize, LatinTextSize). Sizes are px at Kit.Loading.ReferenceHeight, the height the spec draws the whole
+-- screen at, so the wordmark takes the spec's share of the screen. Its box is MarkAspect wide, its middle on the
+-- screen's middle (AnchorPoint and Position), and its UIScale (about that middle) is the screen's height over
+-- ReferenceHeight, less when the screen is narrow so the box fits MarkWidth of its width, following the screen's size.
+-- The screen is the viewport (IgnoreGuiInset, no screen insets). Everything in the box is drawn at DrawScale and the
+-- UIScale makes up the rest (Roblox caps a text's size at 100 px). A GuiObject's AbsolutePosition in this ScreenGui
+-- reads the topbar's inset less than where it is drawn, so a measured box middle sits that inset above the screen's.
+-- The glow (brief 36 answer 14: a faint second ring, no blur): behind each line GlowLayers round plates in Kit.Display's
+-- TextPrimary colour, each a step wider, out to KoreanGlow or LatinGlow past the line's ink (its width read from the
+-- label's TextBounds), together KoreanGlowPeak or LatinGlowPeak opaque where they all overlap: a soft haze round the
+-- words at their own place, never a second copy of them.
 --
 -- Ready (LoadingRules.ready). The world has streamed in round the spawn when the game is loaded (game:IsLoaded()) and
 -- the local character's Humanoid stands on a floor (its FloorMaterial is not Air) or sits in a seat (its SeatPart is
@@ -37,57 +43,86 @@
 -- client's first frame and may remove the default loading screen: the project emits a .client.luau file as a Script
 -- with RunContext Client, so the LocalScript is a model file. Mirror of studio/first/LoadingScreen.luau in the project
 -- folder.
-return function()
-	local Players = game:GetService("Players")
-	local ReplicatedFirst = game:GetService("ReplicatedFirst")
-	local ReplicatedStorage = game:GetService("ReplicatedStorage")
-	local TweenService = game:GetService("TweenService")
-	type HudTextT = typeof(require(ReplicatedStorage.DalbitPlayer.HudText)) -- a type only, never run
-	local LoadingRules = require("./LoadingRules")
+local Players = game:GetService("Players")
+local ReplicatedFirst = game:GetService("ReplicatedFirst")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+type HudTextT = typeof(require(ReplicatedStorage.DalbitPlayer.HudText)) -- a type only, never run
+local LoadingRules = require("./LoadingRules")
 
-	local start = os.clock()
-	local player = Players.LocalPlayer
-	local DISPLAY, LOADING = "DalbitDisplay", "Loading" -- the Configurations ServerScriptService.DalbitDisplay.Display makes
-	local PLAYER, HUD_TEXT = "DalbitPlayer", "HudText" -- the folder holding the screen text helper, and the helper
-	-- Roblox's names this script finds by: ReplicatedFirst runs before any names module has replicated
-	local PLAYER_GUI, HUMANOID = "PlayerGui", "Humanoid"
-	local ABSOLUTE_SIZE = "AbsoluteSize" -- the ScreenGui's property the wordmark's scale follows
-	-- Kit.Loading's and Kit.Display's names this script reads (the attributes Display publishes, by Kit's keys)
-	local KEY = table.freeze({
-		Korean = "Korean",
-		Latin = "Latin",
-		FadeTime = "FadeTime",
-		HoldTime = "HoldTime",
-		MaxWait = "MaxWait",
-		DisplayOrder = "DisplayOrder",
-		KoreanTextSize = "KoreanTextSize",
-		LatinTextSize = "LatinTextSize",
-		LineGap = "LineGap",
-		MarkAspect = "MarkAspect",
-		MarkWidth = "MarkWidth",
-		KoreanGlow = "KoreanGlow",
-		LatinGlow = "LatinGlow",
-		DrawScale = "DrawScale",
-		Glass = "Glass",
-		GlassTransparency = "GlassTransparency",
-		ReferenceHeight = "ReferenceHeight",
-	})
+local MODULE = "LoadingScreen"
+local DISPLAY, LOADING = "DalbitDisplay", "Loading" -- the Configurations ServerScriptService.DalbitDisplay.Display makes
+local PLAYER, HUD_TEXT = "DalbitPlayer", "HudText" -- the folder holding the screen text helper, and the helper
+-- Roblox's names this script finds by and follows: ReplicatedFirst runs before any names module has replicated
+local PLAYER_GUI, HUMANOID = "PlayerGui", "Humanoid"
+local ABSOLUTE_SIZE, TEXT_BOUNDS = "AbsoluteSize", "TextBounds"
+-- the names of what this script makes
+local NAME = table.freeze({ Gui = "Loading", Black = "Black", Glass = "Glass", Wordmark = "Wordmark", Glow = "Glow" })
+-- Kit.Loading's and Kit.Display's names this script reads (the attributes Display publishes, by Kit's keys)
+local KEY = table.freeze({
+	Korean = "Korean",
+	Latin = "Latin",
+	FadeTime = "FadeTime",
+	HoldTime = "HoldTime",
+	MaxWait = "MaxWait",
+	DisplayOrder = "DisplayOrder",
+	ReferenceHeight = "ReferenceHeight",
+	KoreanTextSize = "KoreanTextSize",
+	LatinTextSize = "LatinTextSize",
+	LineGap = "LineGap",
+	MarkAspect = "MarkAspect",
+	MarkWidth = "MarkWidth",
+	KoreanGlow = "KoreanGlow",
+	LatinGlow = "LatinGlow",
+	KoreanGlowPeak = "KoreanGlowPeak",
+	LatinGlowPeak = "LatinGlowPeak",
+	GlowLayers = "GlowLayers",
+	DrawScale = "DrawScale",
+	Glass = "Glass",
+	GlassTransparency = "GlassTransparency",
+	TextPrimary = "TextPrimary",
+})
+local GLOW_Z, LINE_Z = 1, 2 -- the glow under its line
+local CENTRE = Vector2.new(0.5, 0.5) -- an AnchorPoint at a box's middle
+local ROUND = UDim.new(0.5, 0) -- a plate's corners: fully round on its shorter side
 
-	-- The first frame: a black sheet over the whole screen.
+-- One line of the wordmark and its glow's plates.
+type Line = {
+	label: TextLabel,
+	plates: { Frame },
+	band: number, -- its band's height, px at ReferenceHeight
+	reach: number, -- its glow's reach past its ink, px at ReferenceHeight
+	transparency: number, -- each plate's
+}
+
+-- What the wordmark reads: Kit.Loading's attributes (kit), Kit.Display's (look), and HudText.
+type Source = {
+	kit: (name: string) -> any,
+	look: (name: string) -> any,
+	HudText: HudTextT,
+}
+
+-- The first frame: a black sheet over the whole screen, in place of Roblox's default loading screen.
+local function firstFrame(player: Player): (ScreenGui, Frame)
 	local gui = Instance.new("ScreenGui")
-	gui.Name = "Loading"
+	gui.Name = NAME.Gui
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
 	gui.ScreenInsets = Enum.ScreenInsets.None
 	local black = Instance.new("Frame")
-	black.Name = "Black"
+	black.Name = NAME.Black
 	black.Size = UDim2.fromScale(1, 1)
 	black.BackgroundColor3 = Color3.new() -- black: the first frame's, before any Kit value is on the client
 	black.BorderSizePixel = 0
 	black.Parent = gui
 	gui.Parent = player:WaitForChild(PLAYER_GUI)
 	ReplicatedFirst:RemoveDefaultLoadingScreen()
+	return gui, black
+end
 
+-- Kit.Loading's Configuration and HudText once they have replicated, or nil (with a warning) when the game loaded
+-- without either.
+local function awaitKit(): (Instance?, ModuleScript?)
 	local function published(): Instance?
 		local ui = ReplicatedStorage:FindFirstChild(DISPLAY)
 		return if ui ~= nil then ui:FindFirstChild(LOADING) else nil
@@ -101,117 +136,193 @@ return function()
 		task.wait()
 		loading, hudText = published(), helper()
 	end
-	if loading == nil then
-		loading = published()
-	end
-	if hudText == nil then
-		hudText = helper()
-	end
-	if loading == nil or hudText == nil then
+	loading = if loading ~= nil then loading else published()
+	hudText = if hudText ~= nil then hudText else helper()
+	if loading == nil or hudText == nil or not hudText:IsA("ModuleScript") then
 		warn(
-			"LoadingScreen: the game loaded without ReplicatedStorage."
+			MODULE
+				.. ": the game loaded without ReplicatedStorage."
 				.. (if loading == nil then DISPLAY .. "." .. LOADING else PLAYER .. "." .. HUD_TEXT)
 				.. "; no wordmark, the screen goes at once"
 		)
+		return nil, nil
+	end
+	return loading, hudText :: ModuleScript
+end
+
+-- A line of the wordmark: `name`'s words TextScaled into a band `band` px high (at ReferenceHeight) centred on
+-- `centre` px down the box, and its glow's plates, all clear (faded in by the caller).
+local function line(
+	src: Source,
+	box: Frame,
+	name: string,
+	centre: number,
+	band: number,
+	glow: string,
+	peak: string
+): Line
+	local draw: number, layers: number = src.kit(KEY.DrawScale), src.kit(KEY.GlowLayers)
+	local at = UDim2.new(0.5, 0, 0, centre * draw)
+	local label =
+		src.HudText.new("TextLabel", nil, { text = src.kit(name), scaled = true, role = src.HudText.Role.Primary })
+	label.Name = name
+	label.AnchorPoint = CENTRE
+	label.Position = at
+	label.Size = UDim2.new(1, 0, 0, band * draw)
+	label.ZIndex = LINE_Z
+	src.HudText.show(label, false)
+	label.Parent = box
+	local plates: { Frame } = {}
+	for _ = 1, layers do
+		local plate = Instance.new("Frame")
+		plate.Name = NAME.Glow
+		plate.AnchorPoint = CENTRE
+		plate.Position = at
+		plate.BackgroundColor3 = src.look(KEY.TextPrimary)
+		plate.BackgroundTransparency = 1
+		plate.BorderSizePixel = 0
+		plate.ZIndex = GLOW_Z
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = ROUND
+		corner.Parent = plate
+		plate.Parent = box
+		table.insert(plates, plate)
+	end
+	local transparency = LoadingRules.glowTransparency(src.kit(peak), layers)
+	return { label = label, plates = plates, band = band, reach = src.kit(glow), transparency = transparency }
+end
+
+-- Sizes a line's plates round its ink, from its label's TextBounds.
+local function sizePlates(l: Line, draw: number)
+	local bounds = l.label.TextBounds
+	local ink = LoadingRules.inkWidth(bounds.X, bounds.Y, l.band)
+	for layer, plate in l.plates do
+		local w, h = LoadingRules.glowPlate(ink, l.band, l.reach, layer, #l.plates)
+		plate.Size = UDim2.fromOffset(w * draw, h * draw)
+	end
+end
+
+-- Fades a line and its glow in or out over `fade`.
+local function showLine(src: Source, l: Line, shown: boolean, fade: TweenInfo)
+	src.HudText.show(l.label, shown, fade)
+	local goal = { BackgroundTransparency = if shown then l.transparency else 1 }
+	for _, plate in l.plates do
+		TweenService:Create(plate, fade, goal):Play()
+	end
+end
+
+-- The wordmark on the glass: its box, centred and scaled to the screen, and its two lines with their glows. Returns
+-- the lines and the connections to drop when the screen goes.
+local function wordmark(src: Source, gui: ScreenGui, glass: Frame): ({ Line }, { RBXScriptConnection })
+	local marks: LoadingRules.Marks = {
+		korean = src.kit(KEY.KoreanTextSize),
+		latin = src.kit(KEY.LatinTextSize),
+		gap = src.kit(KEY.LineGap),
+		aspect = src.kit(KEY.MarkAspect),
+		markWidth = src.kit(KEY.MarkWidth),
+		referenceHeight = src.kit(KEY.ReferenceHeight),
+		drawScale = src.kit(KEY.DrawScale),
+	}
+	local boxW, boxH = LoadingRules.box(marks)
+	local box = Instance.new("Frame")
+	box.Name = NAME.Wordmark
+	box.AnchorPoint = CENTRE -- its middle on the screen's middle
+	box.Position = UDim2.fromScale(0.5, 0.5)
+	box.Size = UDim2.fromOffset(boxW * marks.drawScale, boxH * marks.drawScale)
+	box.BackgroundTransparency = 1
+	local scale = Instance.new("UIScale")
+	scale.Parent = box
+	box.Parent = glass
+
+	local function fit()
+		local s = LoadingRules.fit(marks, gui.AbsoluteSize.X, gui.AbsoluteSize.Y)
+		if s ~= nil then -- nil: not laid out yet; the size signal brings it back
+			scale.Scale = s
+		end
+	end
+	local connections = { gui:GetPropertyChangedSignal(ABSOLUTE_SIZE):Connect(fit) }
+	fit()
+
+	local koreanAt, latinAt = LoadingRules.lineCentres(marks)
+	local lines = {
+		line(src, box, KEY.Korean, koreanAt, marks.korean, KEY.KoreanGlow, KEY.KoreanGlowPeak),
+		line(src, box, KEY.Latin, latinAt, marks.latin, KEY.LatinGlow, KEY.LatinGlowPeak),
+	}
+	for _, l in lines do
+		table.insert(
+			connections,
+			l.label:GetPropertyChangedSignal(TEXT_BOUNDS):Connect(function()
+				sizePlates(l, marks.drawScale)
+			end)
+		)
+		sizePlates(l, marks.drawScale)
+	end
+	return lines, connections
+end
+
+-- Whether the world is in round the spawn (LoadingRules.ready on the local character).
+local function ready(player: Player): boolean
+	local character = player.Character
+	local humanoid = if character ~= nil then character:FindFirstChildOfClass(HUMANOID) :: Humanoid? else nil
+	return LoadingRules.ready({
+		loaded = game:IsLoaded(),
+		hasHumanoid = humanoid ~= nil,
+		onFloor = humanoid ~= nil and humanoid.FloorMaterial ~= Enum.Material.Air,
+		seated = humanoid ~= nil and humanoid.SeatPart ~= nil,
+	})
+end
+
+return function()
+	local start = os.clock()
+	local player = Players.LocalPlayer
+	local gui, black = firstFrame(player)
+	local loading, hudText = awaitKit()
+	if loading == nil or hudText == nil then
 		gui:Destroy()
 		return
 	end
-	local HudText = require(hudText :: ModuleScript) :: HudTextT
-	local ui = (loading :: Instance).Parent :: Instance
-	local kitLoading = loading :: Instance
-	local function look(name: string): any
-		return ui:GetAttribute(name)
-	end
-	local function kit(name: string): any
-		return kitLoading:GetAttribute(name)
-	end
-	local fade = TweenInfo.new(kit(KEY.FadeTime), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	gui.DisplayOrder = kit(KEY.DisplayOrder)
+	local ui = loading.Parent :: Instance
+	local src: Source = {
+		kit = function(name: string): any
+			return loading:GetAttribute(name)
+		end,
+		look = function(name: string): any
+			return ui:GetAttribute(name)
+		end,
+		HudText = require(hudText) :: HudTextT,
+	}
+	local fade = TweenInfo.new(src.kit(KEY.FadeTime), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	gui.DisplayOrder = src.kit(KEY.DisplayOrder)
 
-	-- The glass and the wordmark.
 	local glass = Instance.new("Frame")
-	glass.Name = "Glass"
+	glass.Name = NAME.Glass
 	glass.Size = UDim2.fromScale(1, 1)
-	glass.BackgroundColor3 = look(KEY.Glass)
-	glass.BackgroundTransparency = look(KEY.GlassTransparency)
+	glass.BackgroundColor3 = src.look(KEY.Glass)
+	glass.BackgroundTransparency = src.look(KEY.GlassTransparency)
 	glass.BorderSizePixel = 0
 	glass.Parent = black
-
-	local draw: number = kit(KEY.DrawScale)
-	local korean: number, latin: number, gap: number = kit(KEY.KoreanTextSize), kit(KEY.LatinTextSize), kit(KEY.LineGap)
-	local boxH = korean + gap + latin
-	local boxW = boxH * kit(KEY.MarkAspect)
-	local mark = Instance.new("Frame")
-	mark.Name = "Wordmark"
-	mark.AnchorPoint = Vector2.new(0.5, 0.5) -- centred on the screen
-	mark.Position = UDim2.fromScale(0.5, 0.5)
-	mark.Size = UDim2.fromOffset(boxW * draw, boxH * draw)
-	mark.BackgroundTransparency = 1
-	local scale = Instance.new("UIScale")
-	scale.Parent = mark
-	mark.Parent = glass
-
-	-- The box's scale on the screen: its height over ReferenceHeight, shrunk to fit MarkWidth of its width.
-	local referenceH: number, widest: number = look(KEY.ReferenceHeight), kit(KEY.MarkWidth)
-	local function fit()
-		local screen = gui.AbsoluteSize
-		if screen.X <= 0 or screen.Y <= 0 then
-			return -- not laid out yet; the size signal brings it back
-		end
-		scale.Scale = math.min(screen.Y / referenceH, widest * screen.X / boxW) / draw
-	end
-	local resize = gui:GetPropertyChangedSignal(ABSOLUTE_SIZE):Connect(fit)
-	fit()
-
-	local lines: { TextLabel } = {}
-	-- A text of the wordmark: `name`'s words TextScaled into a band `tall` px high (at ReferenceHeight) centred on
-	-- `centre` px down the box, in `role`, above the others by `z`.
-	local function band(name: string, centre: number, tall: number, role: string, z: number)
-		local l = HudText.new("TextLabel", nil, { text = kit(name), scaled = true, role = role })
-		l.Name = name
-		l.AnchorPoint = Vector2.new(0.5, 0.5)
-		l.Position = UDim2.new(0.5, 0, 0, centre * draw)
-		l.Size = UDim2.new(1, 0, 0, tall * draw)
-		l.ZIndex = z
-		HudText.show(l, false) -- faded in below
-		l.Parent = mark
-		table.insert(lines, l)
-	end
-	local GLOW_Z, LINE_Z = 1, 2 -- the glow under its line
-	local koreanAt, latinAt = korean / 2, korean + gap + latin / 2
-	band(KEY.Korean, koreanAt, korean + kit(KEY.KoreanGlow), HudText.Role.Disabled, GLOW_Z)
-	band(KEY.Latin, latinAt, latin + kit(KEY.LatinGlow), HudText.Role.Disabled, GLOW_Z)
-	band(KEY.Korean, koreanAt, korean, HudText.Role.Primary, LINE_Z)
-	band(KEY.Latin, latinAt, latin, HudText.Role.Primary, LINE_Z)
+	local lines, connections = wordmark(src, gui, glass)
 	for _, l in lines do
-		HudText.show(l, true, fade)
+		showLine(src, l, true, fade)
 	end
 
 	-- Ready and held (faded in, then held at full), or MaxWait.
-	local held = os.clock() + kit(KEY.FadeTime) + kit(KEY.HoldTime)
-	local deadline = start + kit(KEY.MaxWait)
-	local function ready(): boolean
-		local character = player.Character
-		local humanoid = if character ~= nil then character:FindFirstChildOfClass(HUMANOID) :: Humanoid? else nil
-		return LoadingRules.ready({
-			loaded = game:IsLoaded(),
-			hasHumanoid = humanoid ~= nil,
-			onFloor = humanoid ~= nil and humanoid.FloorMaterial ~= Enum.Material.Air,
-			seated = humanoid ~= nil and humanoid.SeatPart ~= nil,
-		})
-	end
-	while (not ready() or os.clock() < held) and os.clock() < deadline do
+	local held = os.clock() + src.kit(KEY.FadeTime) + src.kit(KEY.HoldTime)
+	local deadline = start + src.kit(KEY.MaxWait)
+	while (not ready(player) or os.clock() < held) and os.clock() < deadline do
 		task.wait()
 	end
 
 	-- Fade out, then go.
 	for _, l in lines do
-		HudText.show(l, false, fade)
+		showLine(src, l, false, fade)
 	end
 	TweenService:Create(glass, fade, { BackgroundTransparency = 1 }):Play()
 	local last = TweenService:Create(black, fade, { BackgroundTransparency = 1 })
 	last:Play()
 	last.Completed:Wait()
-	resize:Disconnect()
+	for _, c in connections do
+		c:Disconnect()
+	end
 	gui:Destroy()
 end

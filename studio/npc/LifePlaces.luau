@@ -47,6 +47,7 @@ local S = require(DalbitNpcs.LifeState) :: any
 local N = require(DalbitNpcs.LifeNames) :: any
 local LifeGeo = require(DalbitNpcs.LifeGeo) :: any
 local LifeLinks = require(DalbitNpcs.LifeLinks) :: any
+local PostSlots = require("./PostSlots")
 
 local Kit, Plan, Circulation, ClubSpots, HouseRules, NpcWalk, Lifts =
 	D.Kit, D.Plan, D.Circulation, D.ClubSpots, D.HouseRules, D.NpcWalk, D.Lifts
@@ -171,35 +172,25 @@ for _, bar in Kit.Bars.Places do
 		{ at = bar.pickup, toward = { (r[1] + r[3]) / 2, (r[2] + r[4]) / 2 }, floor = POSTS[bar.post].floor }
 end
 
--- the nearest spot along spec's side (spec.rect, length long) to slot base, in steps of StandRoom, whose place is clear
--- for room (NpcWalk.clear: a box room across; nil: not checked, by spacing alone) and at least room (StandRoom at
--- least) from every place in given; nil when none is
+-- the nearest spot along spec's side (spec.rect, length long) to slot base (PostSlots.pick: StandRoom steps from it,
+-- and the room left between the places given before), whose place is clear for room (NpcWalk.clear: a box room
+-- across; nil: not checked, by spacing alone) and at least room (StandRoom at least) from every place in given; nil
+-- when none is
 local function clearSlot(spec: PostSpec, base: number, length: number, room: number?, given: { { number } }): any?
-	local r, step = spec.rect, C.StandRoom / length
+	local r = spec.rect
+	local a = HouseRules.post(r, spec.side, spec.gap, 0).at
+	local b = HouseRules.post(r, spec.side, spec.gap, 1).at
 	local apart = if room ~= nil then math.max(room, C.StandRoom) else C.StandRoom
-	local function free(q: { number }): boolean
-		for _, t in given do
-			if Vector2.new(q[1] - t[1], q[2] - t[2]).Magnitude < apart then
-				return false
-			end
-		end
-		return true
+	local found = nil
+	local t = PostSlots.pick(a, b, base, apart, C.StandRoom / length, given, function(p: { number }): boolean
+		local qa = floorPoint(p, spec.floor)
+		found = qa
+		return room == nil or NpcWalk.clear(qa, S.cfg, room)
+	end)
+	if t == nil or found == nil then
+		return nil
 	end
-	for i = 0, math.floor(length / C.StandRoom) do
-		local slots: { number } = if i == 0 then { base } else { base + i * step, base - i * step }
-		for _, t in slots do
-			if t >= 0 and t <= 1 then
-				local q = HouseRules.post(r, spec.side, spec.gap, t)
-				if free(q.at) then
-					local qa = floorPoint(q.at, spec.floor)
-					if room == nil or NpcWalk.clear(qa, S.cfg, room) then
-						return { p = q, at = qa }
-					end
-				end
-			end
-		end
-	end
-	return nil
+	return { p = HouseRules.post(r, spec.side, spec.gap, t), at = found }
 end
 
 -- a post's slot k of n at plan point slot, with no clear room near it, stands there unchecked: warned once per who (the
@@ -225,7 +216,8 @@ end
 
 -- a post's place: { at (on the floor), face (the world point it faces), plan (its plan point) }; slot k of n along it
 -- (HouseRules.slotApart: places at least the path agent's room apart where the side is long enough, else in equal
--- shares). On a side (spec.rect) it is the nearest spot along that side, StandRoom steps from the slot, with room for
+-- shares). On a side (spec.rect) it is the nearest spot along that side to the slot (PostSlots.pick: StandRoom steps
+-- from it, and the room left between the places given before), with room for
 -- the path agent (a 2 * AgentRadius box clear and that far from the places given out before, so a walk from it finds a
 -- path; for a post at least AgentRadius off its side), else with room for a body alone (StandRoom), else the slot as it
 -- is, unchecked: warned once per who (the NPC it is for, when given) and slot. A work top's stand (HouseRules.postRooms:

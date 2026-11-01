@@ -1,5 +1,5 @@
 --!strict
--- The shared HUD components' geometry (docs/detail-notes/36/hud-components.md "HudLayout"; the spec's
+-- The shared HUD components' geometry and layering (docs/detail-notes/36/hud-components.md "HudLayout"; the spec's
 -- docs/ui-spec/moonlight-hud/docs/calculations.md): pure, no Roblox API, every size passed in (px at
 -- Kit.Display.ReferenceHeight, read by the caller from Kit.Display through HudLook). HudTracks and HudInputs place
 -- their parts from it, and the offline tests drive it (studio/player/tests/hud_layout.luau).
@@ -34,6 +34,14 @@
 --     height's inset at the left when off, at the right when on.
 --   HudLayout.hoverLabel(disc, gap) -> px from a disc's right edge to its hover label's right edge (the label stands
 --     `gap` left of the disc).
+--   HudLayout.discFace(size, ring) -> a disc's face across inside its ring, so the ring (a line `ring` wide drawn
+--     outside the face's border) ends at the disc's outer edge `size` across, as the spec draws a disc (its 64 px
+--     include the ring).
+--   HudLayout.fitText(width, room, px, minPx) -> (size, fits): the text size that keeps a one-row text inside `room`:
+--     `px` when its width there (`width`) fits, else shrunk just enough (a whole px), never below `minPx`; fits is
+--     whether the whole text fits at that size (false only at the floor).
+--   HudLayout.over(top, under) -> the transparency of a layer at `top` laid over one at `under` in the same colour, as
+--     one layer: a CSS border drawn over its own fill (the spec's cancel button) for a UIStroke drawn outside the face.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudLayout. Mirror of studio/player/client/HudLayout.luau in the
 -- project folder.
 local HudLayout = {}
@@ -188,6 +196,23 @@ end
 
 function HudLayout.hoverLabel(disc: number, gap: number): number
 	return disc + gap
+end
+
+function HudLayout.discFace(size: number, ring: number): number
+	return size - 2 * ring
+end
+
+function HudLayout.fitText(width: number, room: number, px: number, minPx: number): (number, boolean)
+	if width <= room then
+		return px, true
+	end
+	local size = math.max(minPx, math.floor(px * room / width))
+	return size, width * size / px <= room
+end
+
+-- each layer lets through its own transparency's share of what is under it
+function HudLayout.over(top: number, under: number): number
+	return top * under
 end
 
 return HudLayout

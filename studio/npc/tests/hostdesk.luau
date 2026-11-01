@@ -307,6 +307,40 @@ test("release: RELEASE or leaving frees the room for anyone, and the player may 
 	same({ HostRules.book(b, "A", "North2", ROOMS) }, { true }, "A books another")
 end)
 
+test("release: after BOOK then RELEASE the booker holds no table or place of the room; others keep theirs", function()
+	-- North1 has tables R1 and R2; A books it. A's party hold with C is at R1, A's join hold alone at R2, B's hold
+	-- (without A) at R2 too, and A's hold at X outside the room
+	local b = {}
+	HostRules.book(b, "A", "North1", ROOMS)
+	local shared = { key = "R1", members = { "A", "C" } }
+	local alone = { key = "R2", members = { "A" } }
+	local others = { key = "R2", members = { "B" } }
+	local away = { key = "X", members = { "A" } }
+	local holds = { shared, alone, others, away }
+	local dropped, unassigned = {}, {}
+	local function dropOut(h, empty: boolean)
+		table.insert(dropped, h.key .. ":" .. tostring(empty))
+		if empty then
+			table.remove(holds, table.find(holds, h))
+		end
+	end
+	local function unassign(key: string, who: any): boolean
+		table.insert(unassigned, key .. ":" .. tostring(who))
+		return true
+	end
+	local function membersAt(h): (string, { any })
+		return h.key, h.members
+	end
+	eq(HostRules.release(b, "A"), "North1", "A releases")
+	HostRules.clearRoom({ "R1", "R2" }, "A", holds, membersAt, dropOut, unassign)
+	same(dropped, { "R1:false", "R2:true" }, "A dropped at R1 (C keeps it) and at R2 (nobody left: it ends)")
+	same(shared.members, { "C" }, "C is still held for at R1")
+	same(others.members, { "B" }, "B's hold in the room is untouched")
+	same(holds, { shared, others, away }, "only the emptied hold went; B's and A's outside the room stay")
+	same(away.members, { "A" }, "A's hold outside the room is untouched")
+	same(unassigned, { "R1:A", "R2:A" }, "A's place goes at every table of the room, and nobody else's")
+end)
+
 test("door plate: a name that fits keeps the line; a wider one shrinks to fit; past the minimum it is cut", function()
 	-- line 12, minimum 9 (three quarters), room 100: a 90-wide name fits at 12
 	same({ HostRules.plateLine(90, 100, 12, 9) }, { 12, false }, "fits")

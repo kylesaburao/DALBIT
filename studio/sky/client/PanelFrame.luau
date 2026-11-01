@@ -2,24 +2,26 @@
 -- The STAFF panel's frame (README section 15): its ScreenGui (SkyPanel, ResetOnSpawn false, the Panel's DisplayOrder)
 -- with its UIScale, the disc that opens it, the black-glass panel with its heading (the Panel's Title) and the list
 -- that scrolls the sections, and their placement.
--- The disc: the dance disc's form at its place among the right-edge discs (Kit.Display.EdgeButtons, the Panel's
--- EdgeName, from ReplicatedStorage.DalbitPlayer.EdgeSlot among the discs present by Kit.Display.EdgePresence), in black
--- glass with HudText's ring; its label is the Title, one line; as every edge disc, its ring and its word rest (the Rest
--- ring, Secondary) and light while the panel is open (the Lit ring, Primary).
+-- The disc: the shared right-edge disc (ReplicatedStorage.DalbitPlayer.EdgeDisc, as every edge disc: the HUD spec's ID
+-- badge icon, HudIcons badge; the Title its hover label), at its place among the right-edge discs
+-- (Kit.Display.EdgeButtons, the Panel's EdgeName, from ReplicatedStorage.DalbitPlayer.EdgeSlot among the discs present
+-- by Kit.Display.EdgePresence); it rests, and lights while the panel is open (EdgeDisc.lit). It sits under the GUI's
+-- UIScale, so its root stays ButtonSize and EdgeSlot places it in the GUI's own units, as the dance disc.
 -- The panel: a CanvasGroup (so it fades whole) the Panel's Width wide, holding the glass sheet (HudText's Panel plate,
 -- CornerRadius, PanelPadding, ScrollPadding more on the right) inset by the hairline's thickness, left of the disc and
 -- centred on it as far as the screen's ScreenMargin allows; the heading STAFF alone on its row, HudLines' rule, then
 -- the list: a ScrollingFrame as tall as its content, at most the Panel's MaxHeight of the screen and never past
 -- ScreenMargin from the screen's top or bottom, its thin scroll bar (ScrollBarWidth) centred in the sheet's right
 -- padding (PanelLayout.scroll) so the sections keep the content width whether it shows or not.
---   PanelFrame.new(ui, player, edgeSlot) -> Shell
---     ui: PanelUi's kit; player: the local player; edgeSlot: ReplicatedStorage.DalbitPlayer.EdgeSlot.
---   frame.gui, frame.panel, frame.toggle   the ScreenGui, the CanvasGroup and the disc
+--   PanelFrame.new(ui, player, edge) -> Shell
+--     ui: PanelUi's kit; player: the local player; edge: ReplicatedStorage.DalbitPlayer's EdgeSlot, EdgeDisc and
+--     HudIcons (Edge).
+--   frame.gui, frame.panel, frame.toggle   the ScreenGui, the CanvasGroup and the disc's root (its press)
 --   frame.list                     where the sections go (ui.section(frame.list))
 --   frame.rescale()                the UIScale by the viewport's height and the disc's, the list's and the panel's places
---   frame.refreshDisc()            the disc's ring and word lit while the panel is open, at rest otherwise
+--   frame.refreshDisc()            the disc lit while the panel is open, at rest otherwise (EdgeDisc.lit)
 -- The ScreenGui and its connections (the list's content size, the GUI's size, EdgeSlot.watch) are added to ui.scope.
--- Types: Shell, EdgeSlotApi.
+-- Types: Shell, Edge, EdgeSlotApi, EdgeDiscApi, HudIconsApi.
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelFrame. Mirror of studio/sky/client/PanelFrame.luau in the project
 -- folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,9 +30,15 @@ local N = require("./SkyNames")
 local PanelUi = require("./PanelUi")
 local PanelLayout = require("./PanelLayout")
 
-local O, ROLE = N.Other, N.Role
+local O = N.Other
 
 export type EdgeSlotApi = typeof(require(ReplicatedStorage.DalbitPlayer.EdgeSlot))
+export type EdgeDiscApi = typeof(require(ReplicatedStorage.DalbitPlayer.EdgeDisc))
+export type HudIconsApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudIcons))
+-- the shared edge modules the frame places and draws its disc with
+export type Edge = { slot: EdgeSlotApi, disc: EdgeDiscApi, icons: HudIconsApi }
+-- a disc's handle, as EdgeDisc.new makes it
+type Disc = typeof(require(ReplicatedStorage.DalbitPlayer.EdgeDisc).new(nil, { name = "", icon = "", label = "" }))
 
 export type Shell = {
 	gui: ScreenGui,
@@ -43,20 +51,12 @@ export type Shell = {
 
 local PanelFrame = {}
 
--- The disc: its button, its ring (HudText's Rest ring) and its word, set at its place by rescale.
-local function disc(ui: PanelUi.Ui, gui: ScreenGui): (TextButton, UIStroke, TextLabel)
-	local k, size = ui.look, ui.values.ButtonSize
-	local toggle: TextButton = ui.hud.new(N.Class.TextButton, nil)
-	toggle.Size = UDim2.fromOffset(size, size)
-	toggle.AnchorPoint = Vector2.new(1, 0.5)
-	toggle.BackgroundColor3 = k.Glass
-	toggle.BackgroundTransparency = k.GlassTransparency
-	toggle.BorderSizePixel = 0
-	ui.corner(toggle, PanelUi.ROUND)
-	toggle.Parent = gui
-	local rim = ui.hud.ring(toggle, ui.hud.RingRole.Rest)
-	local word = ui.label(toggle, ui.values.Title, UDim2.fromScale(1, 1), ROLE.Secondary)
-	return toggle, rim, word
+-- The disc: the shared edge disc (the badge icon, the Title its hover label), set at its place by rescale.
+local function disc(ui: PanelUi.Ui, gui: ScreenGui, edge: Edge): Disc
+	local made =
+		edge.disc.new(gui, { name = ui.values.EdgeName, icon = edge.icons.Name.badge, label = ui.values.Title })
+	made.root.AnchorPoint = Vector2.new(1, 0.5)
+	return made
 end
 
 -- The panel and its glass sheet: the Panel's Width, inset by the hairline's thickness, PanelPadding inside and
@@ -130,7 +130,7 @@ local function listOf(
 	return list, holder, layout
 end
 
-function PanelFrame.new(ui: PanelUi.Ui, player: Player, edgeSlot: EdgeSlotApi): Shell
+function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 	local v, k = ui.values, ui.look
 	local gui = Instance.new("ScreenGui")
 	gui.Name = N.Inst.SkyPanel
@@ -142,7 +142,9 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edgeSlot: EdgeSlotApi): 
 	local uiScale = Instance.new("UIScale")
 	uiScale.Parent = gui
 
-	local toggle, rim, word = disc(ui, gui)
+	local edgeSlot = edge.slot
+	local staffDisc = disc(ui, gui, edge)
+	local toggle = staffDisc.root
 	local panel, sheet = sheetOf(ui, gui)
 	ui.row(ui.section(sheet), v.Title)
 	ui.rule(sheet)
@@ -185,9 +187,7 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edgeSlot: EdgeSlotApi): 
 	end
 
 	local function refreshDisc()
-		local open = panel.Visible
-		ui.hud.ringRole(rim, if open then ui.hud.RingRole.Lit else ui.hud.RingRole.Rest, ui.fade)
-		ui.hud.role(word, if open then ROLE.Primary else ROLE.Secondary, ui.fade)
+		edge.disc.lit(staffDisc, panel.Visible)
 	end
 	return { gui = gui, panel = panel, toggle = toggle, list = list, rescale = rescale, refreshDisc = refreshDisc }
 end

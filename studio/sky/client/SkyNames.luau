@@ -249,6 +249,8 @@ SkyNames.Other = table.freeze({
 	HudTracks = "HudTracks",
 	HudInputs = "HudInputs",
 	HudLines = "HudLines",
+	EdgeDisc = "EdgeDisc",
+	HudIcons = "HudIcons",
 })
 
 return table.freeze(SkyNames)
