@@ -120,9 +120,16 @@ test("click: the modifier with a glass in hand starts the toast (no local gestur
 	local i = Interact.click(seated({ held = "Glass", modifier = true }), { kind = "glass", ownHeld = true }, CFG)
 	eq(i.args[1], "toast")
 	eq(i.anim, nil)
-	-- the modifier with food does nothing special
-	local bite = Interact.click(seated({ held = "Food", modifier = true }), nil, CFG)
-	eq(if bite ~= nil then bite.args[1] else nil, "bite")
+end)
+
+test("click: the modifier starts the toast with any hand (brief 37 answer 32): food, a bottle, nothing", function()
+	local food = Interact.click(seated({ held = "Food", modifier = true }), nil, CFG)
+	eq(if food ~= nil then food.args[1] else nil, "toast", "food in hand")
+	local bottle = Interact.click(seated({ held = "Bottle", modifier = true }), { kind = "glass" }, CFG)
+	eq(if bottle ~= nil then bottle.args[1] else nil, "toast", "a bottle, even over a glass")
+	local empty = Interact.click({ seated = false, near = false, held = nil, modifier = true }, nil, CFG)
+	eq(if empty ~= nil then empty.args[1] else nil, "toast", "an empty hand, standing")
+	eq(if empty ~= nil then empty.anim else nil, nil, "no local gesture: it waits for the cue")
 end)
 
 -- ---------------------------------------------------------------- check

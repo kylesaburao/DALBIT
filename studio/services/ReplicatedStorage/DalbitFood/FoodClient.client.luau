@@ -21,12 +21,16 @@
 -- grill piece's slab or the meat on it (TableDetail.live.slabOf) finds the piece. A raw meat plate places a piece (Grill
 -- ("place", key, id)), a piece on the grill flips it, or takes it to the player's plate once both sides are done or it
 -- has burnt ("flip", "take"); a pick is the hand's alone (Remotes.Hand). Holding food or a glass, a click bites or sips; holding a
--- bottle, a click on another diner's glass pours. ToastModifier held with a glass in hand, a click starts the toast;
--- ToastKey does too; DropKey puts the held item back. The server checks every act; the gesture (Grill, Eat, Drink,
+-- bottle, a click on another diner's glass pours. ToastModifier held, a click starts the toast with any hand (brief 37
+-- answer 32); DropKey puts the held item back. ToastKey starts the toast with any hand, the hand client on or off: this
+-- script is its one sender. The server checks every act; the gesture (Grill, Eat, Drink,
 -- Pour) plays at once on the player's own Animator, seated or not, at AnimPriority, once; never while the hand is on
 -- (the IK hand is the motion, C2's keyed parts).
--- The toast. ToastCue (cueServerTime, centre, members, { anim, clink }): at the cue a player among the members plays
--- the Toast, and every client sounds the clink at the centre (an AudioPlayer wired to an AudioEmitter on a carrier part
+-- The toast. ToastCue (cueServerTime, centre, members, { anim, clink }): at the cue a player among the members raises
+-- with ToastRaise (ToastRaiseL LEFT-HANDED; ToolAnim.raisesOwn, played by ToolAnimPlayer at Kit.Food.Tools.UsePriority,
+-- above a tool's hold pose) for the house toast, or the cue's own gesture as sent (a visit's), and, standing still,
+-- turns to face the centre (brief 37 answer 96: the raise goes toward the middle; seated, the seat keeps its facing).
+-- Every client sounds the clink at the centre (an AudioPlayer wired to an AudioEmitter on a carrier part
 -- of its own, rolling off as a table's sizzle, kept Clink_life seconds).
 -- Script (RunContext Client) at ReplicatedStorage.DalbitFood.FoodClient. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/FoodClient.client.luau in the project folder.
@@ -48,7 +52,12 @@ local FoodTone = require(folder:WaitForChild("FoodTone"))
 local Interact = require(folder:WaitForChild("Interact"))
 local TableDetail = require(folder:WaitForChild("TableDetail"))
 local TableItems = require(folder:WaitForChild("TableItems"))
-local Detail = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit")).Food.Detail
+local ToolAnim = require("./ToolAnim")
+local ToolAnimPlayer = require("./ToolAnimPlayer")
+local Kit = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit"))
+local Detail = Kit.Food.Detail
+-- Roblox's own names: the character's parts this script finds
+local ROBLOX = table.freeze({ Humanoid = "Humanoid", Animator = "Animator", RootPart = "HumanoidRootPart" })
 local live = TableDetail.live
 
 local function cfg(name: string): any
@@ -344,8 +353,8 @@ end
 local function bind(character: Model)
 	table.clear(tracks)
 	animator = nil
-	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
-	animator = humanoid:WaitForChild("Animator") :: Animator
+	local humanoid = character:WaitForChild(ROBLOX.Humanoid) :: Humanoid
+	animator = humanoid:WaitForChild(ROBLOX.Animator) :: Animator
 end
 player.CharacterAdded:Connect(bind)
 player.CharacterRemoving:Connect(function()
@@ -371,7 +380,7 @@ local function held(): string?
 end
 
 local function rootOf(character: Model?): BasePart?
-	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return character and character:FindFirstChild(ROBLOX.RootPart) :: BasePart?
 end
 
 -- what a part under the pointer belongs to: the target Interact.click reads, and where it stands (.at)
@@ -395,8 +404,13 @@ local function classify(part: Instance, now: number)
 	end
 	if slab and slab:IsA("BasePart") and slab.Parent then
 		local piece = Grill.decode(slab:GetAttributes())
-		return { kind = "piece", key = slab.Parent.Name, pieceId = slab:GetAttribute(PIECE_ID),
-			pieceState = piece and Grill.state(piece, now, grillCfg), at = slab.Position }
+		return {
+			kind = "piece",
+			key = slab.Parent.Name,
+			pieceId = slab:GetAttribute(PIECE_ID),
+			pieceState = piece and Grill.state(piece, now, grillCfg),
+			at = slab.Position,
+		}
 	end
 	if not model then
 		return nil
@@ -406,8 +420,12 @@ local function classify(part: Instance, now: number)
 	if not item then
 		return nil
 	end
-	local target = { key = key, id = id, at = model:GetPivot().Position,
-		ownHeld = model.Name == HELD_NAME and model.Parent == player.Character }
+	local target = {
+		key = key,
+		id = id,
+		at = model:GetPivot().Position,
+		ownHeld = model.Name == HELD_NAME and model.Parent == player.Character,
+	}
 	local kind = item:GetAttribute(KIND)
 	if item:GetAttribute(PIECE_ID) ~= nil then
 		target.kind = "food" -- a taken piece on a plate
@@ -449,7 +467,7 @@ local function click(position: Vector2 | Vector3)
 	end
 	local character = player.Character
 	local camera = workspace.CurrentCamera
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local humanoid = character and character:FindFirstChildOfClass(ROBLOX.Humanoid)
 	if not character or not camera or not humanoid then
 		return
 	end
@@ -475,15 +493,21 @@ end
 
 local DROP, TOAST = Enum.KeyCode[cfg("DropKey")], Enum.KeyCode[cfg("ToastKey")]
 UserInputService.InputBegan:Connect(function(input, processed)
-	if processed or handOn() then
+	if processed then
+		return
+	end
+	-- the toast key: with any hand (brief 37 answer 32), the hand client on or off; the server joins whoever may
+	if input.KeyCode == TOAST then
+		send({ remote = "Act", args = { "toast" } })
+		return
+	end
+	if handOn() then
 		return
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then
 		click(input.Position)
 	elseif input.KeyCode == DROP and held() ~= nil then
 		send({ remote = "Act", args = { "drop" } })
-	elseif input.KeyCode == TOAST and held() == "Glass" then
-		send({ remote = "Act", args = { "toast" } })
 	end
 end)
 -- a tap (not a drag of the camera or the thumbstick) is a click
@@ -524,6 +548,27 @@ local function clinkAt(centre: Vector3, id: number?)
 	return sound
 end
 
+-- the player's raise at the cue: ToastRaise for the house toast, else the cue's own gesture; standing still, the
+-- character turns to face the centre first (a seated one keeps the seat's facing)
+local raise = ToolAnimPlayer.new(Kit)
+local function raiseAt(centre: Vector3, anim: number?)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass(ROBLOX.Humanoid)
+	local root = rootOf(character)
+	if humanoid ~= nil and root ~= nil and humanoid.SeatPart == nil and humanoid.MoveDirection.Magnitude == 0 then
+		local at = root.Position
+		local toward = Vector3.new(centre.X, at.Y, centre.Z)
+		if (toward - at).Magnitude > 0 then
+			root.CFrame = CFrame.lookAt(at, toward)
+		end
+	end
+	if not ToolAnim.raisesOwn(anim, cfg("Anim_toast")) then
+		playId(anim)
+	elseif character ~= nil then
+		raise:play(character, ToolAnim.USE.Toast)
+	end
+end
+
 toastCue.OnClientEvent:Connect(function(cue: number, centre: Vector3, members: { Model }, extra)
 	extra = extra or {}
 	local mine = table.find(members, player.Character) ~= nil
@@ -531,7 +576,7 @@ toastCue.OnClientEvent:Connect(function(cue: number, centre: Vector3, members: {
 	local sound = clinkAt(centre, extra.clink or cfg("Clink_id"))
 	task.delay(math.max(0, cue - workspace:GetServerTimeNow()), function()
 		if mine then
-			playId(extra.anim or cfg("Anim_toast"))
+			raiseAt(centre, extra.anim)
 		end
 		if sound and sound.Parent then
 			sound:Play()

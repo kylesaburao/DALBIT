@@ -11,6 +11,7 @@
 --       target { kind: "piece" | "meat" | "food" | "glass" | "bottle" | nil, key: GrillKey?, id (the TableItems
 --                entry's name), pieceId, pieceState (Grill.state), ownHeld: boolean (the clicker's own held model) }
 --       intent { remote: "Grill" | "Act", args: { ... } (the remote's arguments), anim: act key of cfg.Anims? }
+--       the modifier makes any click a toast, whatever the hand holds (brief 37 answer 32)
 --   Interact.check(act, facts, cfg)      -> true, or false and a reason: the server's test of an act
 --       facts { alive, seatKey (the diner's grill table, or nil), held (HeldKind?), tool (a carried tool is out, brief
 --               37), targetKey (the item's grill), targetKind (FoodKind or cfg.Piece), targetHeld (someone holds it),
@@ -104,8 +105,8 @@ end
 function Interact.click(state: State, clicked: Target?, _cfg: any?): Intent?
 	local target: Target = if clicked ~= nil then clicked else {}
 	local held = state.held
-	-- a toast: the modifier with a glass in hand (any click; the clicker's own held glass is the natural one)
-	if held == "Glass" and state.modifier then
+	-- a toast: the modifier with any hand, a drink, food or nothing (brief 37 answer 32), on any click
+	if state.modifier then
 		return { remote = "Act", args = { "toast" }, anim = nil }
 	end
 	local kind = target.kind

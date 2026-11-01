@@ -19,8 +19,10 @@
 -- clinks or taps (a pick-up, 33); a switch plays nothing.
 --   Keys of its own: Kit.Food.Tools.DropKey drops the tool out (11); the gamepad's Use (Kit.Food.Tools.Hotbar.Gamepad)
 -- takes a bite or sip (58). B is the hotbar's.
---   The hand's IK lets go of the arm while a gesture plays (pausedUntil); on foot it carries nothing while a tool is out
--- (holdsTool): the server's hold pose has the arm.
+--   The hand's IK lets go of the arm while a gesture plays (pausedUntil); seated or on foot it carries nothing while a
+-- tool is out (holdsTool) and plays only a click's reach: the server's hold pose has the arm.
+--   The pour glow (pourGlow, answers 55, 93): holding a bottle, another diner's held-out glass tool under the cursor that
+-- the bottle pours into (ToolHit.pours) is outlined, on the pourer's screen only.
 --
 --   HandTools.new(deps) -> Tools   deps: { Kit, play(soundKey), remote(name, class) -> Instance?, listen(name, class, fn),
 --       session (Scope) }
@@ -31,6 +33,12 @@
 --       ghost's model; with none, heldKind and heldModel back unchanged
 --   tools.press(sense?, diner?, input) -> handled, HandIntent.Intent?   sense nil: a press with no cursor (a key)
 --   tools.pausedUntil() -> number?                    the server time the use's gesture ends
+--   tools.dinerOf(part) -> Model?                     the character a part under the cursor belongs to (its own parts,
+--       or a Tool's or held model's in its hand), nil for none
+--   tools.overTable(sense) -> boolean                 the cursor is over a table top the hand uses (ToolIntent's own
+--       table: seated, the top under its point; on foot, a listed table's spot, item or top extent)
+--   tools.pourGlow(character, part) -> Instance?      holding a bottle, the held-out glass tool's model to outline under
+--       the cursor's ray hit (part), nil for none
 -- Types: Sense, Deps, Tools.
 -- ModuleScript at ReplicatedStorage.DalbitFood.HandTools. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/HandTools.luau.
@@ -85,10 +93,13 @@ export type Tools = {
 	hover: (sense: Sense, heldKind: string?, heldModel: Instance?) -> (string?, Instance?),
 	press: (sense: Sense?, diner: Model?, input: ToolIntent.Input) -> (boolean, HandIntent.Intent?),
 	pausedUntil: () -> number?,
+	dinerOf: (part: Instance?) -> Model?,
+	overTable: (sense: Sense) -> boolean,
+	pourGlow: (character: Model, part: Instance?) -> Instance?,
 }
 
 -- Roblox's own class names
-local ROBLOX = table.freeze({ Tool = "Tool", BasePart = "BasePart", Model = "Model" })
+local ROBLOX = table.freeze({ Tool = "Tool", BasePart = "BasePart", Model = "Model", Humanoid = "Humanoid" })
 -- the table top's outline among the hand's spot outlines: its id is Hand.ref(key, TOP), apart from every spot's
 local TOP = "Top"
 
@@ -206,6 +217,35 @@ function HandTools.new(deps: Deps): Tools
 			key = topUnder(scene, p)
 		end
 		return key ~= nil, key, at
+	end
+
+	function tools.overTable(s: Sense): boolean
+		return (under(s))
+	end
+
+	function tools.dinerOf(part: Instance?): Model?
+		local node: Instance? = if part ~= nil then part:FindFirstAncestorWhichIsA(ROBLOX.Model) else nil
+		while node ~= nil do
+			if node:IsA(ROBLOX.Model) and node:FindFirstChildOfClass(ROBLOX.Humanoid) ~= nil then
+				return node :: Model
+			end
+			node = node:FindFirstAncestorWhichIsA(ROBLOX.Model)
+		end
+		return nil
+	end
+
+	function tools.pourGlow(character: Model, part: Instance?): Instance?
+		local bottle = character:GetAttribute(Hand.ATTR.HeldKind)
+		if type(bottle) ~= "string" or HandTarget.POURS[bottle] ~= true or toolOf(character, A.Kind) ~= nil then
+			return nil
+		end
+		local diner = tools.dinerOf(part)
+		local t = if diner ~= nil and diner ~= character then toolOf(diner, A.Kind) else nil
+		local kind = if t ~= nil then t:GetAttribute(A.Kind) else nil
+		if t == nil or type(kind) ~= "string" or not ToolHit.pours(bottle, kind) then
+			return nil
+		end
+		return t:FindFirstChild(E.HeldName)
 	end
 
 	-- another diner's name and the drink tool they hold out

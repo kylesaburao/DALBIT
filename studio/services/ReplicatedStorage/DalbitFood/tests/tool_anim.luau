@@ -84,6 +84,15 @@ test(
 	end
 )
 
+test("the toast cue: a player raises with ToastRaise for the house toast, a visit's own gesture as sent", function()
+	local house = 112
+	eq(ToolAnim.raisesOwn(house, house), true, "the house toast's cue: the player's own raise")
+	eq(ToolAnim.raisesOwn(nil, house), true, "a cue naming no gesture: the player's own raise")
+	eq(ToolAnim.raisesOwn(999, house), false, "a visit's or the tower's own gesture plays as sent")
+	eq(ToolAnim.animKey(U.Toast, false, ANIMS), "ToastRaise")
+	eq(ToolAnim.animKey(U.Toast, true, ANIMS), "ToastRaiseL", "LEFT-HANDED")
+end)
+
 test("the uses' names are frozen", function()
 	eq(table.isfrozen(ToolAnim.USE), true)
 end)

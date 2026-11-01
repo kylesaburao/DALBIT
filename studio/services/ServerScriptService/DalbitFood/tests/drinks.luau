@@ -57,6 +57,7 @@ local POUR = {
 }
 local CFG = {
 	Reach = 10,
+	ToastRange = 10,
 	Piece = "Piece",
 	Gaps = {
 		pick = 0.5,

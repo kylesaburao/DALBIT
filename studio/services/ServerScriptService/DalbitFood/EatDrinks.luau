@@ -29,7 +29,8 @@
 --     toast(char)               the group toast (Toast runner; brief 37 answers 32, 88, 96): the toaster raises the
 --                               tool out, a drink or an empty hand; at its table every seated diner with a drink or a
 --                               tool out joins (Interact.toastMembers), NPC diners with a free hand picking their glass
---                               up; standing, the diners within cfg.Reach with one
+--                               up, and the standing players within cfg.ToastRange with one; standing, every diner
+--                               within cfg.ToastRange with one
 --     spillAt(at) -> boolean    a dropped drink's spill (brief 37 answers 50, 91, 133): a spill entry where it lands
 --                               (world.spillAt), its WipeSpill posted at the table spillAt names (none: no job, the
 --                               world clears it); never on the meal's spill record
@@ -43,7 +44,8 @@
 -- The optional world functions (PourRules.HOOK and the glue's) are nil-checked: an act that needs a missing one warns
 -- (world.warn, at most every cfg.Pour.WarnGap per reason) and does not stand, or goes on without that effect.
 -- Types: DrinkWorld, ToastRunner, DrinkActs, DrinkInfo, JobInfo, Hooks.
--- Values: cfg (Kit.Food.Eat) Sips (Interact.sipsFor), PourShots, Reach, ChaserWindow, and Pour (Kit.Food.Pour).
+-- Values: cfg (Kit.Food.Eat) Sips (Interact.sipsFor), PourShots, Reach, ToastRange, ChaserWindow, and Pour
+-- (Kit.Food.Pour).
 local EatHold = require("./EatHold")
 local EatNames = require("./EatNames")
 local PourRules = require("./PourRules")
@@ -67,7 +69,7 @@ type DrinkPour = PourRules.Cfg & {
 	WarnGap: number,
 }
 -- Kit.Food.Eat as the drinks read it: EatHold.Cfg with the chaser's window and Kit.Food.Pour
-type DrinkCfg = EatHold.Cfg & { ChaserWindow: number, Pour: DrinkPour, WaterSips: string? }
+type DrinkCfg = EatHold.Cfg & { ChaserWindow: number, Pour: DrinkPour, WaterSips: string?, ToastRange: number }
 
 -- C5's drink event, before the glue weighs it: the held kind, the drink's item, its servings (one serving weighs the
 -- item's Kit.Food.Tipsy.Shots: a sip's share of a full glass, by PourRules.measure, which counts a glass of straight
@@ -746,8 +748,10 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 					add(c, true)
 				end
 			end
-		else
-			for _, c in world.near(char, cfg.Reach) do
+		end
+		-- seated or not, the diners within ToastRange (answer 96): seated, the standing players near the table join too
+		for _, c in world.near(char, cfg.ToastRange) do
+			if key == nil or (world.isPlayer(c) and world.seatKey(c) == nil) then
 				add(c, false)
 			end
 		end

@@ -14,6 +14,7 @@ local ToolRules = require("../../../ReplicatedStorage/DalbitFood/ToolRules")
 local MAX = 3
 local CFG = {
 	Reach = 10,
+	ToastRange = 10,
 	Piece = "Piece",
 	Gaps = { pick = 0.5, bite = 1, sip = 1, pour = 1, toast = 5, drop = 0.5, grill = 0.3, pourBegin = 0.5 },
 	Sips = { SojuGlass = 1, BeerGlass = 3, WaterCup = 2, ChampagneTower = 3, Default = 3 },

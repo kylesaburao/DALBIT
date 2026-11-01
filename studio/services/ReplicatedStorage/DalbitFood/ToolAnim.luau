@@ -3,7 +3,9 @@
 -- second press is ignored (brief 37 answers 5, 25, 28, 33, 54, 82, 84). Pure Luau with no Roblox API: Kit's names and
 -- times are passed in, so the offline tests (tests/tool_anim.luau) drive it. ToolAnimPlayer plays what it picks.
 --   A use (useFor): a sip from a glass or a cup, a grimace for a burnt piece (answer 28), a bite for any other food. The
--- bottle's swig and the toast are uses too (Swig, Toast), named by the hand.
+-- bottle's swig and the toast are uses too (Swig, Toast), named by the hand. At a toast's cue a player raises with the
+-- Toast use (ToastRaise, ToastRaiseL LEFT-HANDED) when the cue carries the house toast's gesture or none (raisesOwn); a
+-- cue with a gesture of its own (a visit's, the tower's) plays that one as sent. NPCs play the cue's on the server.
 --   The animation (animKey): Kit.Food.Tools.UseAnims' Kit.Npc.Anim key for the use; LEFT-HANDED takes the use's Left key
 -- where one is named (answer 82), else the right-handed one.
 --   The pace (window): a press is ignored until the gesture ends, or the server's gap for that act if that is longer
@@ -18,6 +20,8 @@
 --   ToolAnim.window(length, gap) -> number     seconds a press stays ignored: the gesture's length or the gap, longer
 --   ToolAnim.soundFor(use, sounds) -> string?  sounds: Kit.Food.Tools.Sounds (Bite, Sip, Clink, Tap)
 --   ToolAnim.placeSound(kind, sounds) -> string
+--   ToolAnim.raisesOwn(cueAnim, houseAnim) -> boolean   cueAnim: the ToastCue's anim id (nil: none); houseAnim: the house
+--                                              toast's (Kit.Npc.Anim of Kit.Food.Eat.Anims.toast)
 -- Types: Use, Anims, Sounds, Gaps.
 -- ModuleScript at ReplicatedStorage.DalbitFood.ToolAnim. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/ToolAnim.luau.
@@ -91,6 +95,10 @@ end
 
 function ToolAnim.placeSound(kind: string, sounds: Sounds): string
 	return if HandTarget.GLASSES[kind] == true then sounds.Clink else sounds.Tap
+end
+
+function ToolAnim.raisesOwn(cueAnim: number?, houseAnim: number?): boolean
+	return cueAnim == nil or cueAnim == houseAnim
 end
 
 return table.freeze(ToolAnim)
