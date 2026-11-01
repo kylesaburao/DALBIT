@@ -92,12 +92,15 @@ end
 
 -- the tests' own words and sizes (Kit.MoonPanel's shape)
 local W = {
-	TotalFormat = "MOON %s", PriceFormat = "M%s", Thousands = ",", Owned = "OWNED", GiftFrom = "FROM %s",
+	PriceFormat = "M%s", Thousands = ",", Owned = "OWNED", GiftFrom = "FROM %s",
 	DateFormat = "!%Y-%m-%d", SetFormat = "%d/%d", Yes = "Y", No = "N", YesNoStats = "umbraFound",
 	Group_Table = "TABLE", Group_Work = "WORK", Group_Night = "NIGHT",
 	PulseBreaths = 2, PulsePeriod = 3, ToastSeconds = 3, ToastFade = 1, BannerHold = 8, BannerFade = 1,
 	Unit = 4, ChipPaddingX = 12, RowGap = 8, PanelPadding = 20, PanelWidth = 384, AlbumColumns = 3, CardAspect = 4 / 3,
 	ToastPaddingX = 24, ButtonGap = 16, ScreenMargin = 16,
+	ButtonText = "M", Unavailable = "NA", Tab_Shop = "SH", Tab_Owned = "OW", Tab_Events = "EV",
+	Buy = "B", Gift = "G", Equip = "E", Worn = "W", Send = "S", ForYou = "FY", ForSomeoneHere = "FS", ForStaff = "FT",
+	GiftHeading = "TO", NoPlayers = "NONE",
 }
 setmetatable(W, {
 	__index = function(_, k) -- a stat's label is its own name, so a line reads back as the stat it is
@@ -144,7 +147,6 @@ test("number: groups of three with the separator, whole, never negative", functi
 	eq(MoonRules.number(1234567, ","), "1,234,567", "1234567")
 	eq(MoonRules.number(12.9, ","), "12", "a fraction drops")
 	eq(MoonRules.number(-5, ","), "0", "never negative")
-	eq(MoonRules.total(1240, W), "MOON 1,240", "the total")
 	eq(MoonRules.price(1000, W), "M1,000", "a price")
 end)
 
@@ -641,6 +643,127 @@ test("state: GIFT toggles its picker, a card flips each tap, closing drops the s
 	eq(s.scrollItem, nil, "the scroll dropped")
 end)
 
+-- ---------------------------------------------------------------- the header, the tab track, the row actions
+test("header: MOON and the balance's figure, the warn mark while not saving; PROFILE UNAVAILABLE without a view", function()
+	local h = MoonRules.header(assert(MoonRules.state({ balance = 1240, saving = true })), W)
+	eq(h.label, "M", "the label")
+	eq(h.figure, "1,240", "the figure")
+	eq(h.unavailable, nil, "available")
+	eq(h.warn, false, "saving: no warn mark")
+	eq(MoonRules.header(assert(MoonRules.state({ saving = false })), W).warn, true, "not saving: the warn mark")
+	local none = MoonRules.header(nil, W)
+	eq(none.label, "M", "the label without a view")
+	eq(none.figure, nil, "no figure without a view")
+	eq(none.unavailable, "NA", "PROFILE UNAVAILABLE in its place")
+	eq(none.warn, false, "no warn mark without a view")
+end)
+
+test("track: labels in order, the shown tab selected, EVENTS alone enabled before a State", function()
+	local order = { "Shop", "Owned", "Events" }
+	local before = MoonRules.track("Shop", order, false, "Events", W)
+	eq(table.concat(before.labels, ","), "SH,OW,EV", "labels")
+	eq(table.concat(before.names, ","), "Shop,Owned,Events", "names")
+	eq(before.selected, 3, "EVENTS shown before a State")
+	eq(before.enabled[1], false, "SHOP off before a State")
+	eq(before.enabled[3], true, "EVENTS on")
+	local after = MoonRules.track("Owned", order, true, "Events", W)
+	eq(after.selected, 2, "the chosen tab")
+	eq(after.enabled[1], true, "every tab on after a State")
+	eq(MoonRules.track(nil, order, true, "Events", W).selected, 1, "the first tab when none is chosen")
+	eq(MoonRules.track(nil, {}, true, "Events", W).selected, nil, "no tabs: none selected")
+end)
+
+-- a SHOP item as MoonRules.shop gives it, with `over` written over it
+local function shopItem(over: { [string]: any })
+	local r = { item = "cup_a", name = "CUP A", slot = "CUP", price = 150, chip = "M150", owned = false, buy = true,
+		gift = true, equip = false, worn = false }
+	for k, v in over do
+		r[k] = v
+	end
+	return r
+end
+local ACT, LOOK = MoonRules.Act, MoonRules.Look
+
+test("opened: the price lit, FOR YOU with BUY, FOR SOMEONE HERE with GIFT; GIFT TO only while open", function()
+	local o = MoonRules.opened(shopItem({}), false, {}, W)
+	eq(o.title, "CUP A", "its name")
+	eq(o.price.text, "M150", "its price")
+	eq(o.price.look, LOOK.Lit, "the price lit")
+	eq(o.price.act, ACT.Close, "a tap on the price closes it")
+	eq(#o.lines, 2, "BUY and GIFT")
+	eq(o.lines[1].label, "FY", "FOR YOU")
+	eq(o.lines[1].action.act, ACT.Buy, "BUY")
+	eq(o.lines[1].action.look, LOOK.Rest, "BUY at rest")
+	eq(o.lines[2].label, "FS", "FOR SOMEONE HERE")
+	eq(o.lines[2].action.act, ACT.Gift, "GIFT")
+	eq(o.lines[2].action.look, LOOK.Rest, "GIFT at rest while closed")
+	eq(o.giftTo, nil, "no GIFT TO while closed")
+	local poor = MoonRules.opened(shopItem({ buy = false, gift = false }), true, {}, W)
+	eq(poor.lines[1].action.look, LOOK.Unavailable, "BUY unavailable")
+	eq(poor.lines[2].action.look, LOOK.Unavailable, "GIFT unavailable")
+	eq(poor.giftTo, nil, "no GIFT TO when it can't be given")
+	local owned = MoonRules.opened(shopItem({ owned = true, buy = false }), false, {}, W)
+	eq(owned.price.look, LOOK.Status, "OWNED as status in the price's place")
+	eq(owned.price.text, "OWNED", "OWNED")
+	eq(owned.lines[1].action.look, LOOK.Status, "OWNED as status beside FOR YOU")
+	eq(owned.lines[1].action.act, ACT.None, "OWNED does nothing")
+end)
+
+test("opened: GIFT lit with GIFT TO, each player with SEND to its id, NO ONE ELSE HERE alone; STAFF's EQUIP", function()
+	local o = MoonRules.opened(shopItem({}), true, { { id = 7, name = "Minji" }, { id = 9, name = "Haru" } }, W)
+	eq(o.lines[2].action.look, LOOK.Lit, "GIFT lit while open")
+	local to = assert(o.giftTo, "GIFT TO")
+	eq(to.heading, "TO", "its heading")
+	eq(to.empty, nil, "players to pick")
+	eq(#to.lines, 2, "a line each")
+	eq(to.lines[1].label, "Minji", "the name as typed")
+	eq(to.lines[1].typed, true, "a typed name")
+	eq(to.lines[1].action.act, ACT.Send, "SEND")
+	eq(to.lines[1].action.text, "S", "SEND's word")
+	eq(to.lines[1].action.target, 7, "to that player")
+	local alone = assert(MoonRules.opened(shopItem({}), true, {}, W).giftTo)
+	eq(#alone.lines, 0, "nobody to pick")
+	eq(alone.empty, "NONE", "NO ONE ELSE HERE")
+	local staff = MoonRules.opened(shopItem({ equip = true }), false, {}, W)
+	eq(#staff.lines, 3, "STAFF's row")
+	eq(staff.lines[3].label, "FT", "FOR STAFF")
+	eq(staff.lines[3].action.text, "E", "EQUIP")
+	eq(staff.lines[3].action.look, LOOK.Rest, "EQUIP at rest")
+	local worn = MoonRules.opened(shopItem({ equip = true, worn = true }), false, {}, W)
+	eq(worn.lines[3].action.text, "W", "WORN")
+	eq(worn.lines[3].action.look, LOOK.Lit, "WORN lit")
+end)
+
+test("ownedAction: WORN lit on what's worn, EQUIP otherwise, none in a played slot", function()
+	local base = { item = "cup_a", name = "CUP A", slot = "CUP", worn = false, equip = true, from = nil }
+	local equip = assert(MoonRules.ownedAction(base, W))
+	eq(equip.text, "E", "EQUIP")
+	eq(equip.look, LOOK.Rest, "at rest")
+	eq(equip.act, ACT.Equip, "a tap equips")
+	base.worn = true
+	local worn = assert(MoonRules.ownedAction(base, W))
+	eq(worn.text, "W", "WORN")
+	eq(worn.look, LOOK.Lit, "lit")
+	base.equip = false
+	eq(MoonRules.ownedAction(base, W), nil, "none in a played slot")
+end)
+
+test("disc: lit while open; still with reduce motion or open; pulse while something is new; else breathe", function()
+	local M = MoonRules.Motion
+	local lit, motion = MoonRules.disc(false, false, false, false)
+	eq(lit, false, "closed: not lit")
+	eq(motion, M.Breathe, "at rest: breathe")
+	lit, motion = MoonRules.disc(true, true, true, false)
+	eq(lit, true, "open: lit")
+	eq(motion, M.Still, "open: still")
+	_, motion = MoonRules.disc(false, true, false, false)
+	eq(motion, M.Pulse, "an event on: pulse")
+	_, motion = MoonRules.disc(false, false, true, false)
+	eq(motion, M.Pulse, "the welcome: pulse")
+	_, motion = MoonRules.disc(false, true, true, true)
+	eq(motion, M.Still, "reduce motion: still")
+end)
+
 -- ---------------------------------------------------------------- Kit.MoonPanel
 -- ---------------------------------------------------------------- names
 -- a names table: frozen, every name its own key
@@ -662,6 +785,10 @@ test("names: MoonNames' tables and MoonRules.Ring frozen, each name its key; rin
 	names(MoonNames.Tab, "Tab")
 	names(MoonNames.Module, "Module")
 	names(MoonRules.Ring, "Ring")
+	names(MoonRules.Motion, "Motion")
+	names(MoonRules.Act, "Act")
+	names(MoonRules.Look, "Look")
+	names(MoonRules.Request, "Request")
 	for _, open in { false, true } do
 		for _, live in { false, true } do
 			for _, welcome in { false, true } do
@@ -738,7 +865,12 @@ test("Kit: the words are upper-case English, no middle dot, every tab and stat h
 	for _, name in string.split(M.YesNoStats, ",") do
 		truthy(M["Stat_" .. name], "a yes-or-no stat is a stat: " .. name)
 	end
-	eq(MoonRules.total(1240, M), "MOON 1,240", "Kit's total")
+	eq(MoonRules.header(assert(MoonRules.state({ balance = 1240 })), M).label, M.ButtonText, "Kit's header label")
+	local o = MoonRules.opened(shopItem({ equip = true }), true, {}, M)
+	for _, l in o.lines do
+		truthy(type(l.label) == "string" and type(l.action.text) == "string", "Kit's words for an opened line")
+	end
+	truthy(type(assert(o.giftTo).empty) == "string", "Kit's NO ONE ELSE HERE")
 	eq(MoonRules.price(300, M), "MOON 300", "Kit's price chip")
 	eq(MoonRules.welcomeUntil(0, M), Kit.Profile.Client.PulseBreaths * Kit.Events.PulsePeriod, "Kit's welcome")
 	eq(MoonRules.bannerUntil(0, M), Kit.Atmosphere.Banner.Hold + Kit.Atmosphere.Banner.Fade, "Kit's banner")
