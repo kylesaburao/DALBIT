@@ -8,10 +8,12 @@
 --   SkyNames.Module.<m>     -- the sky's modules, by their names in that folder (RainLevel among them)
 --   SkyNames.Inst.<i>       -- instances the sky makes or finds by name: ReplicatedStorage.SkySync, its child
 --                           -- Configurations Rain, Banner and Panel, Panel's TrackTitles, the GUIs the clients make
---                           -- and a cloud carrier
+--                           -- and a cloud carrier; WeatherWorld (the weather's world heights and frame), a bolt's
+--                           -- piece and the street's rain carriers
 --   SkyNames.Attr.<a>       -- SkySync's attributes the server writes (Kit.Atmosphere.Attributes' keys and
 --                           -- Kit.Atmosphere.EventNights' CountAttribute, DarkAttribute and LockAttribute) and the Rain
---                           -- Configuration's inS and outS (Kit.Atmosphere.Rain's)
+--                           -- Configuration's inS and outS (Kit.Atmosphere.Rain's), and the weather's own
+--                           -- (WeatherConfig.Attributes: Storm, FlashStrength, FlashAt, MistNight)
 --   SkyNames.Request.<r>    -- the staff requests on SkySync's RemoteEvent (Kit.Atmosphere.Staff.remote): the first
 --                           -- argument a client fires, and Fade, the one the server fires back
 --   SkyNames.Fade.<f>       -- the teleport fade's ways (Out, In), Fade's second argument
@@ -46,6 +48,12 @@ SkyNames.Module = table.freeze({
 	SkyValues = "SkyValues",
 	SkyCarriers = "SkyCarriers",
 	SkyStaff = "SkyStaff",
+	SkyStorm = "SkyStorm",
+	WeatherConfig = "WeatherConfig",
+	StormPlan = "StormPlan",
+	DawnMist = "DawnMist",
+	Outdoors = "Outdoors",
+	RainParts = "RainParts",
 })
 
 SkyNames.Inst = table.freeze({
@@ -58,6 +66,10 @@ SkyNames.Inst = table.freeze({
 	SkyPanel = "SkyPanel",
 	TeleportFade = "TeleportFade",
 	Cloud = "Cloud",
+	WeatherWorld = "WeatherWorld",
+	Bolt = "Bolt",
+	StreetDrop = "StreetDrop",
+	StreetSplash = "StreetSplash",
 })
 
 SkyNames.Attr = table.freeze({
@@ -77,6 +89,10 @@ SkyNames.Attr = table.freeze({
 	NightCount = "NightCount",
 	NightDark = "NightDark",
 	EventLocked = "EventLocked",
+	Storm = "Storm",
+	FlashStrength = "FlashStrength",
+	FlashAt = "FlashAt",
+	MistNight = "MistNight",
 	inS = "inS",
 	outS = "outS",
 })

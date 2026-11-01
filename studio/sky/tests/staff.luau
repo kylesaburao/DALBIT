@@ -9,6 +9,7 @@
 local StaffRules = require("../StaffRules")
 local CrowdRow = require("../client/CrowdRow")
 local SkyNames = require("../client/SkyNames")
+local WeatherConfig = require("../client/WeatherConfig")
 local Shuffle = require("../../sound/Shuffle")
 
 local planSrc, kitSrc = ...
@@ -450,7 +451,9 @@ test("Kit: SkyNames names SkySync's attributes, the staff requests and the chat 
 		eq((SkyNames.Attr :: any)[name], name, "Attr." .. name)
 	end
 	for key, name in SkyNames.Attr do
-		eq(A.Attributes[name] ~= nil or A.Rain[name] ~= nil, true, "Attr." .. key .. " on SkySync or Rain")
+		local weather = WeatherConfig.Attributes[name] ~= nil
+		eq(A.Attributes[name] ~= nil or A.Rain[name] ~= nil or weather, true, "Attr." .. key .. " on SkySync or Rain")
+		eq(weather and A.Attributes[name] ~= nil, false, "Attr." .. key .. " not in both Kit and WeatherConfig")
 	end
 	eq(SkyNames.Attr.NightCount, EN.CountAttribute, "EventNights.CountAttribute")
 	eq(SkyNames.Attr.NightDark, EN.DarkAttribute, "EventNights.DarkAttribute")
@@ -468,6 +471,22 @@ test("Kit: SkyNames names SkySync's attributes, the staff requests and the chat 
 		eq(A.Staff.commands[key] ~= nil, true, "Kit.Atmosphere.Staff.commands." .. key)
 		eq((SkyNames.Request :: any)[request], request, "Command." .. key .. "'s request")
 	end
+end)
+
+test("Kit: the weather's storm cue, misty dawn keys and staff command fit Kit's sky", function()
+	local A = Kit.Atmosphere
+	local cue = WeatherConfig.Storm.cue
+	for _, c in A.Rain.Cues do
+		eq(c ~= cue, true, "the storm cue is not one of Kit's rain cues")
+	end
+	eq(A.Staff.commands.rain ~= nil, true, "/rain carries the storm cue")
+	eq(A.Keys[WeatherConfig.Mist.riseFrom] ~= nil, true, "Mist.riseFrom a key")
+	eq(A.Keys[WeatherConfig.Mist.fullAt] ~= nil, true, "Mist.fullAt a key")
+	local starts = false
+	for _, seg in A.Segments do
+		starts = starts or seg.from == WeatherConfig.Mist.fullAt
+	end
+	eq(starts, true, "Mist.fullAt starts a segment (the morning)")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

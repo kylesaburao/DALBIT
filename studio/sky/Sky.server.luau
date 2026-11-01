@@ -62,6 +62,12 @@
 -- Every Rain.tick seconds and on every cue the server reconciles RainStart and RainEnd with what should be falling,
 -- rewriting them only so the level carries on from where it is: a stop fades out from the level shown, a start
 -- fades in from it, and a shower still to come waits until the last has dried.
+-- Storm (brief 34; ReplicatedStorage.DalbitSky.WeatherConfig, SkyStorm): an automatic shower is a storm by
+-- SkyStorm.isStorm on CycleStart and the cycle's count (Storm.chance of them); the rain cue Storm.cue (the RAIN row's
+-- STORM chip, "/rain storm"), published after Kit's rain cues in the Panel's RainCues, is a storm from now with no
+-- end, as On is rain. At every reconcile SkyStorm follows the wanted shower: SkySync's Storm, the flashes (FlashStrength
+-- then FlashAt) and MistNight, the night whose dawn is misty. The weather's attributes are WeatherConfig.Attributes,
+-- which `put` accepts beside Kit's; its world heights and frame are the WeatherWorld Configuration (SkyStorm.world).
 --
 -- Staff (Kit.Atmosphere.Staff; SkyStaff): mark(player), the one check, passes the place's owner (game.CreatorId when a
 -- user created it; the group's owner when a group did) and any member of the community Staff.group
@@ -71,7 +77,7 @@
 -- stay. Two ways in, both through one `request(player, attribute, value)`: the panel fires SkySync's RemoteEvent
 -- Staff.remote with ("Cue", a sky cue), ("RainCue", a rain cue) or ("Teleport", a floor key of Panel.Teleports), and
 -- the chat commands (TextChatCommands under TextChatService, Staff.commands) "/sky
--- sunrise|noon|golden|sunset|blue|night|cycle", "/rain auto|on|off" and "/tp g|150|151|181", case-insensitive. A
+-- sunrise|noon|golden|sunset|blue|night|cycle", "/rain auto|on|off|storm" and "/tp g|150|151|181", case-insensitive. A
 -- request is dropped unless both are strings, it comes Staff.gap seconds or more after that player's last, the
 -- player is staff and the value is one of that attribute's cues; then setCue, setRainCue or teleport.
 -- The teleport (to Kit.Lifts.Floors[key].teleport, on that floor's lift lobby floor just outside the west bank's
@@ -134,6 +140,8 @@ local StaffRules = require("./StaffRules")
 local SkyValues = require("./SkyValues")
 local SkyCarriers = require("./SkyCarriers")
 local SkyStaff = require("./SkyStaff")
+local SkyStorm = require("./SkyStorm")
+local WeatherConfig = require(ReplicatedStorage.DalbitSky.WeatherConfig)
 local O, ATTR, REQ = N.Other, N.Attr, N.Request
 
 local DalbitBuild = ServerStorage:WaitForChild(O.DalbitBuild)
@@ -188,6 +196,9 @@ local function fill(c: Instance, tbl: { [any]: any })
 	end
 end
 fill(config, A.Client)
+-- the RAIN row's chips with the storm's (WeatherConfig.Storm.cue) after Kit's
+local panel: { [string]: any } = table.clone(A.Panel)
+panel.RainCues ..= LIST_SEPARATOR .. WeatherConfig.Storm.cue
 fill(config, {
 	Keys = A.Keys,
 	Segments = A.Segments,
@@ -195,18 +206,22 @@ fill(config, {
 	Clouds = clouds,
 	Rain = rain,
 	Cues = A.Cues,
-	Panel = A.Panel,
+	Panel = panel,
 	Moonrise = cycle.moonrise,
 	Moonset = cycle.moonset,
 	Sun = A.Sun,
 	DayNight = SkyValues.dayNight(Kit, CP),
 	Interiors = A.Interiors,
 	Banner = A.Banner,
+	[N.Inst.WeatherWorld] = SkyStorm.world(Kit, Plan, CP),
 })
 
--- the server's own attributes, each named in Kit.Atmosphere.Attributes
+-- the server's own attributes, each named in Kit.Atmosphere.Attributes or the weather's WeatherConfig.Attributes
 local function put(name: string, value: any)
-	assert(A.Attributes[name] ~= nil, "SkySync: " .. name .. " isn't in Kit.Atmosphere.Attributes")
+	assert(
+		A.Attributes[name] ~= nil or WeatherConfig.Attributes[name] ~= nil,
+		"SkySync: " .. name .. " isn't in Kit.Atmosphere.Attributes or WeatherConfig.Attributes"
+	)
 	config:SetAttribute(name, value)
 end
 -- world heights: only the plan z matters, so the plan x and y are the origin's
@@ -279,9 +294,11 @@ local function apply(cue: string)
 end
 
 -- ---------------------------------------------------------------- the showers
-type Shower = { s: number, e: number? } -- server times: its start and its end (nil: no end)
-type Planned = { from: number, to: number } -- seconds into the cycle
-local rainCues: { string } = { R.Cues.auto, R.Cues.on, R.Cues.off }
+-- server times: its start and its end (nil: no end), and whether it is a storm
+type Shower = { s: number, e: number?, storm: boolean }
+type Planned = { from: number, to: number, storm: boolean } -- seconds into the cycle
+local STORM = WeatherConfig.Storm
+local rainCues: { string } = { R.Cues.auto, R.Cues.on, R.Cues.off, STORM.cue }
 local rainCue: string = R.Cues.auto -- the rain cue in force
 local planned: Planned? = nil -- this cycle's shower, nil for a dry cycle (or none rolled yet)
 local plannedFor: string? = nil -- the cycle (start .. CYCLE_SEPARATOR .. its count) it was rolled for
@@ -295,15 +312,16 @@ local function cycleAt(now: number): (number, string)
 	return n, start .. CYCLE_SEPARATOR .. n
 end
 
--- this cycle's shower (rolled once per cycle): Rain.chance of one, Rain.length long, inside the night
-local function plannedIn(cycleKey: string): Planned?
+-- this cycle's shower (rolled once per cycle): Rain.chance of one, Rain.length long, inside the night; a storm by
+-- StormPlan.isStorm on the shared clock's start and the cycle `n` (WeatherConfig.Storm.chance of the showers)
+local function plannedIn(n: number, cycleKey: string): Planned?
 	if cycleKey ~= plannedFor then
 		plannedFor = cycleKey
 		planned = nil
 		if rng:NextNumber() < R.chance then
 			local len = rng:NextNumber(R.length.min, R.length.max)
 			local from = rng:NextNumber(cycle.rainFrom, cycle.rainBy - R.outS - len)
-			planned = { from = from, to = from + len }
+			planned = { from = from, to = from + len, storm = SkyStorm.isStorm(start, n) }
 		end
 	end
 	return planned
@@ -313,13 +331,13 @@ end
 local function wanted(now: number): Shower?
 	if rainCue == R.Cues.off then
 		return nil
-	elseif rainCue == R.Cues.on then
-		return { s = now, e = nil }
+	elseif rainCue == R.Cues.on or rainCue == STORM.cue then
+		return { s = now, e = nil, storm = rainCue == STORM.cue }
 	elseif holdAt ~= nil then
 		return nil
 	end
 	local n, cycleKey = cycleAt(now)
-	local shower = plannedIn(cycleKey)
+	local shower = plannedIn(n, cycleKey)
 	if shower == nil then
 		return nil
 	end
@@ -328,8 +346,18 @@ local function wanted(now: number): Shower?
 	if now >= e + R.outS then
 		return nil
 	end
-	return { s = s, e = e }
+	return { s = s, e = e, storm = shower.storm }
 end
+
+-- the storm, its flashes and the misty dawn's mark (SkyStorm), followed at every reconcile
+local storm = SkyStorm.start({
+	config = config,
+	put = put,
+	seed = start,
+	level = function(now: number): number
+		return rainLevel(config, now)
+	end,
+})
 
 -- bring RainStart and RainEnd to what should be falling, so the level carries on from where it is
 local function reconcile()
@@ -350,6 +378,7 @@ local function reconcile()
 		end
 	end
 	local want = wanted(now)
+	storm.follow(now, want, level)
 	if want ~= nil and S == want.s and E == want.e then
 		return -- in force already
 	end
@@ -430,6 +459,7 @@ connect(script.Destroying:Connect(function()
 	for _, c in connections do
 		c:Disconnect()
 	end
+	storm.stop()
 	config:Destroy()
 	for _, c in commands do
 		c:Destroy()

@@ -17,6 +17,16 @@
 -- every cue: a jump holds a key (never in a fade), and an ease through a bracket passes it softly.
 -- Rain: the rain level (RainLevel, 0..1) times the floor's weight takes the look by Rain.Shift (added) and
 -- Rain.Scale (multiplied at full rain), so a shower greys and dims the main floor and outside, never the club.
+-- The street (brief 34 items 11 and 13): the rain's and the storm's weight is the larger of the floor's weight and
+-- the street's share below the cloud deck (Outdoors, SkySync's WeatherWorld StreetTop and WeatherConfig.Street.band),
+-- so a shower greys and dims the street's sky too; the exposure keeps the floor's weight.
+-- The misty dawn (item 10): while SkySync's MistNight is its NightCount (DawnMist.armed), DawnMist's weight at the
+-- sky's place times the floor's weight takes the look by WeatherConfig.Mist.Shift (added) and Mist.Toward (colours
+-- eased toward), so fog rises round the tower through sunrise and clears by mid-morning.
+-- The storm's flash (item 8): StormPlan.envelope since SkySync's FlashAt, times FlashStrength (times
+-- WeatherConfig.Flash.calmScale while the local player's REDUCE MOTION is on, the attribute WeatherWorld's
+-- ReduceMotion names) and the rain's weight, takes the look by Flash.Shift and Flash.Toward and adds Flash.exposure to
+-- ExposureCompensation; it updates every frame while a flash lasts.
 -- Interiors (Kit.Atmosphere.Interiors): the parts tagged Interiors.Tag are zones, each naming its entry in its
 -- Interiors.Attribute. With the camera inside a zone's oriented box (the darkest entry where zones overlap; Interior
 -- picks it), Ambient and OutdoorAmbient are multiplied by the entry's AmbientScale and its Exposure is added to
@@ -35,6 +45,7 @@
 -- the project folder.
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -43,6 +54,13 @@ local read = require("./SkyRead")
 local rainLevel = require("./RainLevel")
 local Interior = require("./Interior")
 local SkyProps = require("./SkyProps")
+local WeatherConfig = require("./WeatherConfig")
+local StormPlan = require("./StormPlan")
+local DawnMist = require("./DawnMist")
+local Outdoors = require("./Outdoors")
+
+local FLASH, MIST, STREET = WeatherConfig.Flash, WeatherConfig.Mist, WeatherConfig.Street
+local player = Players.LocalPlayer
 
 local sync = ReplicatedStorage:WaitForChild(N.Inst.SkySync)
 local connections: { RBXScriptConnection } = {}
@@ -53,6 +71,21 @@ type Look = { [string]: any }
 type Segment = { from: string, to: string, seconds: number }
 local v: { [string]: any } -- SkySync's values
 local segments: { Segment }, period: number, DAY: number
+local mistMarks: DawnMist.Marks? -- the misty dawn's window in the cycle, from the keys' starts
+
+-- a WeatherConfig colour table (group -> property -> { r, g, b }) as Color3s
+type Rgb = { number }
+local function colors(groups: { [string]: { [string]: Rgb } }): { [string]: { [string]: Color3 } }
+	local out: { [string]: { [string]: Color3 } } = {}
+	for group, props in groups do
+		out[group] = {}
+		for prop, c in props do
+			out[group][prop] = Color3.fromRGB(c[1], c[2], c[3])
+		end
+	end
+	return out
+end
+local flashToward, mistToward = colors(FLASH.Toward), colors(MIST.Toward)
 
 -- every property the keys and the rain set has an accessor in SkyProps; errors naming the first that has none
 local function checkProps(where: string, groups: SkyProps.Groups)
@@ -60,6 +93,18 @@ local function checkProps(where: string, groups: SkyProps.Groups)
 	if missing ~= nil then
 		error(`SkyCycle: {where} sets {missing}, which SkyProps has no accessor for`)
 	end
+end
+-- a WeatherConfig group table's properties, for `checkProps`
+local function propsOf(t: { [string]: { [string]: any } }): SkyProps.Groups
+	local out: SkyProps.Groups = {}
+	for group, props in t do
+		local names: { [string]: unknown } = {}
+		for prop in props do
+			names[prop] = true
+		end
+		out[group] = names
+	end
+	return out
 end
 local function checkAllProps()
 	for name, key in v.Keys do
@@ -70,6 +115,10 @@ local function checkAllProps()
 		checkProps("Rain.Shift", rain.Shift)
 		checkProps("Rain.Scale", rain.Scale)
 	end
+	checkProps("WeatherConfig.Flash.Shift", propsOf(FLASH.Shift))
+	checkProps("WeatherConfig.Flash.Toward", propsOf(FLASH.Toward))
+	checkProps("WeatherConfig.Mist.Shift", propsOf(MIST.Shift))
+	checkProps("WeatherConfig.Mist.Toward", propsOf(MIST.Toward))
 end
 
 local function load()
@@ -77,12 +126,19 @@ local function load()
 	checkAllProps()
 	-- the Segments in order (their Configurations are named by index), and the period, their whole length
 	segments, period = {}, 0
+	local keyAt: { [string]: number }, seconds: { [string]: number } = {}, {}
 	while v.Segments[tostring(#segments + 1)] ~= nil do
 		local seg = v.Segments[tostring(#segments + 1)]
 		table.insert(segments, seg)
+		keyAt[seg.from], seconds[seg.from] = period, seg.seconds
 		period += seg.seconds
 	end
 	DAY = v.Sun.day
+	local morning = seconds[MIST.fullAt]
+	mistMarks = if morning ~= nil then DawnMist.marks(keyAt, morning, MIST) else nil
+	if mistMarks == nil then
+		warn(`SkyCycle: no sky key {MIST.riseFrom} or {MIST.fullAt} for the misty dawn; no fog at dawn`)
+	end
 end
 load()
 
@@ -199,8 +255,29 @@ local function scaled(base: any, f: number): any
 	return Color3.new(color.R * f, color.G * f, color.B * f)
 end
 
--- the look shown with the floor's weight w, the rain level r and the interior's ambient scale and exposure step
-local function apply(look: Look, w: number, r: number, scale: number, exposure: number)
+-- the weather's weights on the look: the rain (its level times its weight), the misty dawn's and the flash's
+type Weather = { rain: number, mist: number, flash: number }
+
+-- take out by a Shift (added) and a Toward (colours eased toward) at weight k
+local function shiftBy(
+	out: Look,
+	shift: { [string]: { [string]: any } },
+	toward: { [string]: { [string]: Color3 } },
+	k: number
+)
+	if k <= 0 then
+		return
+	end
+	each(out, shift, function(base: any, d: any): any
+		return base + d * k
+	end)
+	each(out, toward, function(base: any, c: any): any
+		return (base :: Color3):Lerp(c, k)
+	end)
+end
+
+-- the look shown with the floor's weight w, the weather's weights and the interior's ambient scale and exposure step
+local function apply(look: Look, w: number, weather: Weather, scale: number, exposure: number)
 	-- the look's groups, copied so the published tables are never written
 	local out: Look = {}
 	for group, props in look do
@@ -209,8 +286,8 @@ local function apply(look: Look, w: number, r: number, scale: number, exposure: 
 		end
 	end
 	local rain = v.Rain
-	if rain ~= nil and r * w > 0 then
-		local k = r * w
+	if rain ~= nil and weather.rain > 0 then
+		local k = weather.rain
 		each(out, rain.Shift, function(base: any, d: any): any
 			return base + d * k
 		end)
@@ -218,10 +295,12 @@ local function apply(look: Look, w: number, r: number, scale: number, exposure: 
 			return scaled(base, 1 + (s - 1) * k)
 		end)
 	end
+	shiftBy(out, MIST.Shift, mistToward, weather.mist)
+	shiftBy(out, FLASH.Shift, flashToward, weather.flash)
 	-- the interior: both ambients scaled (Ambient from its own value, as no key sets it)
 	each(out, { [Lighting.ClassName] = { Ambient = scale, OutdoorAmbient = scale } }, scaled)
 	local l = out[Lighting.ClassName]
-	l.ExposureCompensation = mix(v.LowerExposure, l.ExposureCompensation, w) + exposure
+	l.ExposureCompensation = mix(v.LowerExposure, l.ExposureCompensation, w) + exposure + FLASH.exposure * weather.flash
 	-- the moonrise and the moonset: the light's strength 0 across each switch, eased to and from it over `fade`
 	local c: number = look.ClockTime
 	for _, moon in { v.Moonrise, v.Moonset } do
@@ -247,6 +326,33 @@ local function floorWeight(): number
 	end
 	local lo, hi = v.LowerTop, v.MainEye
 	return math.clamp((camera.CFrame.Position.Y - lo) / (hi - lo), 0, 1)
+end
+
+-- the weather's weights at server time `now`, the sky's place t and the floor's weight w
+local function weatherAt(now: number, t: number, w: number): Weather
+	local camera = workspace.CurrentCamera
+	local world = v[N.Inst.WeatherWorld]
+	local outside = w
+	if camera ~= nil and world ~= nil then
+		outside = Outdoors.weight(w, camera.CFrame.Position.Y, world.StreetTop, STREET.band)
+	end
+	local mist = 0
+	if mistMarks ~= nil and DawnMist.armed(v[N.Attr.MistNight], v[N.Attr.NightCount]) then
+		mist = DawnMist.weight(t, mistMarks) * w
+	end
+	local flash = 0
+	local at, strength = v[N.Attr.FlashAt], v[N.Attr.FlashStrength]
+	if type(at) == "number" and type(strength) == "number" then
+		local calm = world ~= nil and player ~= nil and player:GetAttribute(world.ReduceMotion) == true
+		flash = StormPlan.envelope(now - at, FLASH) * strength * (if calm then FLASH.calmScale else 1) * outside
+	end
+	return { rain = rainLevel(sync, now) * outside, mist = mist, flash = flash }
+end
+
+-- whether a flash is lighting the sky at `now`, so the update runs every frame
+local function flashing(now: number): boolean
+	local at = v[N.Attr.FlashAt]
+	return type(at) == "number" and now >= at and now - at < FLASH.duration
 end
 
 -- ---------------------------------------------------------------- the interior zones
@@ -325,14 +431,14 @@ local function update(dt: number)
 	local w = floorWeight()
 	local scale, exposure = Interior.step(inside, interiorEntry(), dt, v.Interiors.EaseS)
 	local moved = w ~= lastW or scale ~= lastScale or exposure ~= lastExposure
-	if k ~= nil or moved or os.clock() - lastAt >= v.UpdateInterval then
+	if k ~= nil or moved or flashing(now) or os.clock() - lastAt >= v.UpdateInterval then
 		local look = lookAt(t)
 		if k ~= nil and easeFrom ~= nil then
 			local clock = nearer(easeFrom.ClockTime, look.ClockTime, k)
 			look = mix(easeFrom, look, k)
 			look.ClockTime = clock
 		end
-		apply(look, w, rainLevel(sync, now), scale, exposure)
+		apply(look, w, weatherAt(now, t, w), scale, exposure)
 		shown, lastW, lastAt = look, w, os.clock()
 		lastScale, lastExposure = scale, exposure
 	end
