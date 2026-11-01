@@ -1,8 +1,9 @@
 --!strict
--- The MOON panel's EVENTS tab (phase 5q, brief 18 section 5 item 19; brief 25 Answers 1; README section 30): the event
--- (EVENT, ON or OFF; while on STARTED BY over when it ends), the SCHEDULE (EVERY 3 NIGHTS, one row per event night:
--- EventsRules.schedule) and the SERVER (PLAYERS, TIME, WEATHER, CROWD), as Kit.Events words (EventsRules). Built once
--- into its tab box and updated in place.
+-- The MOON panel's EVENTS tab (phase 5q, brief 18 section 5 item 19; brief 25 Answers 1; README section 30; brief 36
+-- panel 08): the event (EVENT, ON or OFF; while on STARTED BY over ENDS), the SCHEDULE (EVERY 3 NIGHTS, one row per
+-- event night: EventsRules.schedule, tonight's night Primary) and the SERVER (PLAYERS, TIME, WEATHER, CROWD), as
+-- Kit.Events words (EventsRules): heading rows with their state Secondary, fact rows FactHeight tall
+-- (MoonStatsRows). Built once into its tab box and updated in place.
 --   MoonEventsTab.new(b, look, E, sync, rainLevel) -> Events
 --       b the tab's box, look MoonLook's, E Kit.Events read by name (its words, formats and cadence), sync
 --       ReplicatedStorage.SkySync (the event's state through ReplicatedStorage.DalbitSky.SkyEvent; the night count and
@@ -28,6 +29,7 @@ local SkyNames = require("../DalbitSky/SkyNames")
 local EventsRules = require("./EventsRules")
 local HudText = require("./HudText")
 local MoonLook = require("./MoonLook")
+local MoonStatsRows = require("./MoonStatsRows")
 
 type Look = MoonLook.Look
 
@@ -39,8 +41,8 @@ export type Events = {
 	connections: { RBXScriptConnection },
 }
 
-local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
 local SKY = SkyNames.Attr
+local ROLE = HudText.Role
 
 -- the rows' sources, read now
 local function sources(E: any, sync: Instance, rainLevel: (Instance, number) -> number)
@@ -127,28 +129,30 @@ function MoonEventsTab.new(
 	rainLevel: (Instance, number) -> number
 ): Events
 	local src = sources(E, sync, rainLevel)
-	-- EVENT: the state on the heading; STARTED BY over when it ends (a value alone on its row), both only while on
+	local factH = E.FactHeight
+	local function fact(parent: Instance, label: string, value: string): (Frame, TextLabel, TextLabel)
+		return MoonStatsRows.fact(look, parent, factH, label, value)
+	end
+	-- EVENT: the state on the heading; STARTED BY over ENDS, both only while on
 	local eventSection = look.box(b, look.rowGap)
 	local first = src.status()
 	local whileOn = EventsRules.status(true, true, E) -- the rows' words while off, hidden until an event is on
-	local _, eventState = look.line(eventSection, E.EventHeading, "Primary", first.state)
-	local sourceRow, sourceValue =
-		look.line(eventSection, E.SourceLabel, "Secondary", (first.source or whileOn.source) :: string)
-	local endsRow = look.row(eventSection, look.labelH)
-	local endsValue = look.label(endsRow, RIGHT, "Primary", (first.ends or whileOn.ends) :: string)
+	local _, eventState = MoonStatsRows.heading(look, eventSection, E.EventHeading, first.state)
+	local sourceRow, _, sourceValue = fact(eventSection, E.SourceLabel, (first.source or whileOn.source) :: string)
+	local endsRow, _, endsValue = fact(eventSection, E.EndsLabel, (first.ends or whileOn.ends) :: string)
 	-- SCHEDULE: the cadence on the heading; one row per event night, made with its words once the night count arrives
 	look.rule(b)
 	local scheduleSection = look.box(b, look.rowGap)
-	look.line(scheduleSection, E.ScheduleHeading, "Primary", string.format(E.Every, E.Cadence))
+	MoonStatsRows.heading(look, scheduleSection, E.ScheduleHeading, string.format(E.Every, E.Cadence))
 	local nights: { TextLabel }, whens: { TextLabel } = {}, {}
 	-- SERVER: the players, the time, the weather and the crowd as they stand now
 	look.rule(b)
 	local serverSection = look.box(b, look.rowGap)
-	look.note(serverSection, "Primary", E.ServerHeading)
-	local _, playersValue = look.line(serverSection, E.PlayersLabel, "Secondary", src.players())
-	local _, timeValue = look.line(serverSection, E.TimeLabel, "Secondary", src.clock())
-	local _, weatherValue = look.line(serverSection, E.WeatherLabel, "Secondary", src.weather())
-	local _, crowdValue = look.line(serverSection, E.CrowdLabel, "Secondary", src.crowd())
+	MoonStatsRows.heading(look, serverSection, E.ServerHeading)
+	local _, _, playersValue = fact(serverSection, E.PlayersLabel, src.players())
+	local _, _, timeValue = fact(serverSection, E.TimeLabel, src.clock())
+	local _, _, weatherValue = fact(serverSection, E.WeatherLabel, src.weather())
+	local _, _, crowdValue = fact(serverSection, E.CrowdLabel, src.crowd())
 
 	local events = { connections = {} } :: Events
 	local shown = false
@@ -156,7 +160,7 @@ function MoonEventsTab.new(
 
 	function events.refresh()
 		local now = src.status()
-		HudText.text(eventState, now.state)
+		HudText.text(eventState :: TextLabel, now.state)
 		sourceRow.Visible, endsRow.Visible = now.source ~= nil, now.ends ~= nil
 		if now.source ~= nil then
 			HudText.text(sourceValue, now.source)
@@ -172,10 +176,11 @@ function MoonEventsTab.new(
 					HudText.text(night, r.night)
 					HudText.text(whens[i], r.when)
 				else
-					local f = look.row(scheduleSection, look.labelH)
-					nights[i] = look.label(f, LEFT, "Secondary", r.night)
-					whens[i] = look.label(f, RIGHT, "Primary", r.when)
+					local _, made, when = fact(scheduleSection, r.night, r.when)
+					nights[i], whens[i] = made, when
+					night = made
 				end
+				HudText.role(night :: TextLabel, if r.ahead == 0 then ROLE.Primary else ROLE.Secondary)
 			end
 		end
 		HudText.text(playersValue, src.players())
