@@ -17,31 +17,35 @@ background with a log (docs/BUILDER.md):
     python3 studio/gates/run_suites.py [--only NAME ...] [--skip NAME ...] [--list] [--self-test-lock]
 --only and --skip match a name or part of it (run.luau matches every run.luau).
 
-A full run (no --only, no --list) first claims GATE_SLOTS slots of FULL_RUN_LOCK, the machine-wide lock: a budget of
-slots (two per CPU core) taken with fcntl.flock, so runs from several worktrees share the machine instead of all running
-at once. Runs whose claims fit run together; when a run's claim doesn't fit, it prints
-`waiting for lock <path> (<need> slots needed, <free> of <budget> free; held by <holders>)` and blocks, then prints
-`lock taken` and runs. The OS releases the slots when the process exits, so a killed run never leaves them held.
---only runs never touch it. The lock and take_lock live in machine_lock.py, which the code-quality gate's analyze step
-also claims; the run's suites inherit its hold (machine_lock.LOCK_HELD_ENV), so the gate run as a suite here doesn't
-claim again or wait on its own parent. --self-test-lock checks the budget on a temporary lock with a small budget in
-seconds and prints `PASS lock queue` or `FAIL lock queue`.
+Suites run in parallel, each suite process holding one slot of FULL_RUN_LOCK, the machine-wide pool of thread slots
+(machine_lock.py: the CPU cores minus machine_lock.ANALYZE_FREE_CORES, shared with every worktree's runs and gates,
+taken with fcntl.flock so a killed run frees its slots), with up to the pool's size running at once; --only runs use
+the pool too. Suites that run a shell script or read a generated copy (a GENERATED_SEGMENT path) share those copies, so
+they run one after another on one chain, beside the parallel ones. The PASS/FAIL lines print in discovery order
+whatever order the suites finish in. When no slot is free the run prints
+`waiting for lock <path> (<free> of <size> slots free; held by <holders>)` once, then `lock taken`. Each suite runs with
+machine_lock.LOCK_HELD_ENV set, so the code-quality gate run as a suite counts its parent's slot as its first worker and
+always progresses. --self-test-lock checks the pool on a temporary lock of SELF_TEST_POOL slots in seconds and prints
+`PASS lock queue` or `FAIL lock queue`.
 """
 import argparse
+import concurrent.futures
 import os
+import signal
 import re
 import subprocess
 import sys
 import tempfile
+import threading
 
-from machine_lock import (FULL_RUN_LOCK, GATE_SLOTS, LOCK_HELD_ENV, LOCK_HOLDER, LOCK_TAKEN, LOCK_WAITING, release_lock,
-                          take_lock)
+from machine_lock import (FULL_RUN_LOCK, LOCK_HELD_ENV, LOCK_HOLDER, LOCK_TAKEN, LOCK_WAITING, Pool, held_env,
+                          inherited_slots)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 STUDIO = "studio"
 TESTS_SEGMENT = "tests"
-GENERATED_SEGMENT = ".kitcheck"  # kit.sh's generated Kit copies
+GENERATED_SEGMENT = ".kitcheck"  # the shell suites' generated Kit copies
 SUITE_EXTS = (".luau", ".sh", ".py")
 HEADER_LINES = 60
 SUITE_TIMEOUT_S = 1800
@@ -51,9 +55,7 @@ FAIL_LINE = re.compile(r"^\s*FAIL\b")
 SELF_TEST_NAME = "lock queue"
 SELF_TEST_READY = "holding"
 SELF_TEST_LOCK_FILE = "full-suite.lock"
-SELF_TEST_BUDGET = 3  # the temporary lock's slots: claims of 1 and 2 fit together, a third claim of 2 waits
-SELF_TEST_SMALL = 1
-SELF_TEST_LARGE = 2
+SELF_TEST_POOL = 2  # the temporary pool's slots: two holders hold at once, a third and a fourth taker wait
 SELF_TEST_TIMEOUT_S = 30  # fails a hung self-test; never waited on when it passes
 
 TOOLS = r"(?:luau|sh|python3)"
@@ -122,9 +124,10 @@ def discover():
     return suites
 
 
-def run_suite(name, cmd):
+def run_suite(name, cmd, env):
+    """Runs one suite's command with env; returns (outcome, the lines to print): pass, fail or known."""
     try:
-        r = subprocess.run(["sh", "-c", cmd], capture_output=True, text=True, timeout=SUITE_TIMEOUT_S)
+        r = subprocess.run(["sh", "-c", cmd], capture_output=True, text=True, timeout=SUITE_TIMEOUT_S, env=env)
         lines = (r.stdout + r.stderr).rstrip().splitlines()
         ok = r.returncode == 0 and not any(FAIL_LINE.match(line) for line in lines)
         status = f"exit {r.returncode}"
@@ -133,82 +136,145 @@ def run_suite(name, cmd):
         ok, status = False, f"timed out after {SUITE_TIMEOUT_S} s"
     last = next((line.strip() for line in reversed(lines) if line.strip()), "")
     if ok:
-        print(f"PASS {name} ({last})", flush=True)
+        out = [f"PASS {name} ({last})"]
         if name in KNOWN:
-            print(f"     {name} passes: take it off run_suites.py's KNOWN", flush=True)
-        return "pass"
+            out.append(f"     {name} passes: take it off run_suites.py's KNOWN")
+        return "pass", out
     label = "KNOWN" if name in KNOWN else "FAIL"
-    print(f"{label} {name} ({status})" + (f" [known: {KNOWN[name]}]" if name in KNOWN else ""), flush=True)
-    for line in lines[-TAIL_LINES:]:
-        print("     " + line, flush=True)
-    return "known" if name in KNOWN else "fail"
+    out = [f"{label} {name} ({status})" + (f" [known: {KNOWN[name]}]" if name in KNOWN else "")]
+    out += ["     " + line for line in lines[-TAIL_LINES:]]
+    return ("known" if name in KNOWN else "fail"), out
 
 
-def lock_taker(path, ready_line, slots):
-    """A child process that claims slots slots of the lock on path (SELF_TEST_BUDGET slots) with take_lock, prints
-    ready_line, then holds them until stdin closes."""
-    code = (f"import sys; sys.path.insert(0, {HERE!r}); import run_suites; "
-            f"fd = run_suites.take_lock({path!r}, {slots!r}, {SELF_TEST_BUDGET!r}); print({ready_line!r}, flush=True); "
+def shares_generated(cmd):
+    """True when cmd runs a shell script or a script that reads a generated copy (GENERATED_SEGMENT): such suites
+    write or read the same copies, so they run one after another."""
+    for script in SCRIPT.findall(cmd):
+        if script.endswith(".sh"):
+            return True
+        if os.path.exists(script):
+            with open(script, encoding="utf-8", errors="replace") as f:
+                if GENERATED_SEGMENT in f.read():
+                    return True
+    return False
+
+
+def run_suites(suites, slots):
+    """Runs suites on slots (a machine_lock.Pool), the chained ones (shares_generated) one after another on one worker
+    and the rest in parallel, printing each suite's lines in the given order as soon as it and every suite before it
+    are done. Returns the outcomes in order."""
+    env = held_env(os.environ)
+
+    def run_one(name, cmd):
+        with slots.slot():
+            return run_suite(name, cmd, env)
+
+    futures = [concurrent.futures.Future() if shares_generated(cmd) else None for _, cmd in suites]
+    chain = [(i, name, cmd) for i, ((name, cmd), f) in enumerate(zip(suites, futures)) if f is not None]
+
+    def run_chain():
+        for i, name, cmd in chain:
+            try:
+                futures[i].set_result(run_one(name, cmd))
+            except BaseException as e:  # a crash on one chained suite reaches its line, not the chain's
+                futures[i].set_exception(e)
+
+    outcomes = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=slots.size) as pool:
+        if chain:
+            pool.submit(run_chain)
+        for i, (name, cmd) in enumerate(suites):
+            if futures[i] is None:
+                futures[i] = pool.submit(run_one, name, cmd)
+        for future in futures:
+            outcome, out = future.result()
+            for line in out:
+                print(line, flush=True)
+            outcomes.append(outcome)
+    return outcomes
+
+
+def lock_taker(path, ready_line):
+    """A child process that takes one slot of the temporary pool on path (SELF_TEST_POOL slots), prints ready_line,
+    then holds it until stdin closes."""
+    code = (f"import sys; sys.path.insert(0, {HERE!r}); import machine_lock; "
+            f"slot = machine_lock.Pool({path!r}, {SELF_TEST_POOL!r}).take(); print({ready_line!r}, flush=True); "
             f"sys.stdin.read()")
-    env = {k: v for k, v in os.environ.items() if k != LOCK_HELD_ENV}  # the taker queues even under a held lock
+    env = {k: v for k, v in os.environ.items() if k != LOCK_HELD_ENV}  # the taker queues even under a held slot
     return subprocess.Popen([sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
                             env=env)
 
 
-def holder_problems(name, taker):
-    """Problems when taker, whose claim is free, printed anything before SELF_TEST_READY."""
-    first = taker.stdout.readline().strip()
-    if first != SELF_TEST_READY:
-        return [f"{name}, whose claim is free, printed {first!r} before it held its slots"]
-    return []
-
-
-def waiter_problems(waiter, path, holders):
-    """Problems with the waiting line of waiter, a claim of SELF_TEST_LARGE that doesn't fit while holders hold."""
+def waiter_problems(name, waiter, path, holders):
+    """The waiting line waiter printed, and problems when it isn't the waiting line naming every holder."""
     waiting = waiter.stdout.readline().strip()
-    full = LOCK_WAITING.format(path=path, need=SELF_TEST_LARGE, free=0, budget=SELF_TEST_BUDGET, holders="")
+    full = LOCK_WAITING.format(path=path, free=0, size=SELF_TEST_POOL, holders="")
     prefix = full[:-1]  # the line up to the holders' details (drops the closing parenthesis)
-    problems = [] if waiting.startswith(prefix) else [f"the third taker printed {waiting!r}, not {prefix!r}..."]
+    problems = [] if waiting.startswith(prefix) else [f"{name} printed {waiting!r}, not {prefix!r}..."]
     for holder in holders:
         if LOCK_HOLDER.format(pid=holder.pid, cwd=os.getcwd(), start="") not in waiting:
-            problems.append(f"the waiting line {waiting!r} doesn't name holder pid {holder.pid}")
+            problems.append(f"{name}'s waiting line {waiting!r} doesn't name holder pid {holder.pid}")
     return waiting, problems
 
 
+def taken_problems(name, waiter):
+    """Problems when waiter, once a slot is freed, doesn't print LOCK_TAKEN then SELF_TEST_READY."""
+    got = [waiter.stdout.readline().strip(), waiter.stdout.readline().strip()]
+    return [] if got == [LOCK_TAKEN, SELF_TEST_READY] else [f"{name} printed {got!r} once a slot was freed"]
+
+
+def lock_scenario(path, takers):
+    """Two holders take both slots; a third taker waits until the first holder releases, and a fourth until the
+    second holder is killed. Returns (lines to show, problems)."""
+    problems = []
+    for name in ("the first holder", "the second holder"):
+        holder = lock_taker(path, SELF_TEST_READY)
+        takers.append(holder)
+        line = holder.stdout.readline().strip()
+        if line != SELF_TEST_READY:
+            problems.append(f"{name}, with a slot free, printed {line!r} before it held one")
+    first, second = takers
+    third = lock_taker(path, SELF_TEST_READY)
+    takers.append(third)
+    waiting3, found = waiter_problems("the third taker", third, path, (first, second))
+    problems += found
+    first.stdin.close()
+    problems += taken_problems("the third taker", third)
+    fourth = lock_taker(path, SELF_TEST_READY)
+    takers.append(fourth)
+    waiting4, found = waiter_problems("the fourth taker", fourth, path, (second, third))
+    problems += found
+    second.send_signal(signal.SIGKILL)
+    problems += taken_problems("the fourth taker", fourth)
+    for p in (first, third, fourth):
+        if p.stdin is not None and not p.stdin.closed:
+            p.stdin.close()
+        if p.wait(timeout=SELF_TEST_TIMEOUT_S) != 0:
+            problems.append(f"a taker exited {p.returncode}")
+    return [waiting3, waiting4], problems
+
+
 def self_test_lock():
-    """On a temporary lock of SELF_TEST_BUDGET slots: claims of SELF_TEST_SMALL and SELF_TEST_LARGE hold at once
-    without waiting; a third claim of SELF_TEST_LARGE prints the waiting line naming both holders, then takes the lock
-    once the larger holder exits. Waits on the children's output and exit, not on timers."""
+    """On a temporary pool of SELF_TEST_POOL slots: two holders hold at once without waiting; a third taker prints the
+    waiting line naming both, then takes a slot once the first releases; a fourth waits, then takes the slot the
+    SIGKILLed second holder held. Waits on the children's output and exit, not on timers; a hang trips the timeout."""
     takers = []
-    waiting, rest = "", ""
+    shown = []
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, SELF_TEST_LOCK_FILE)
+        watchdog = threading.Timer(SELF_TEST_TIMEOUT_S, lambda: [p.kill() for p in takers])
+        watchdog.start()
         try:
-            small = lock_taker(path, SELF_TEST_READY, SELF_TEST_SMALL)
-            takers.append(small)
-            problems = holder_problems("the first taker", small)
-            large = lock_taker(path, SELF_TEST_READY, SELF_TEST_LARGE)
-            takers.append(large)
-            problems += holder_problems("the second taker", large)
-            waiter = lock_taker(path, SELF_TEST_READY, SELF_TEST_LARGE)
-            takers.append(waiter)
-            waiting, found = waiter_problems(waiter, path, (small, large))
-            problems += found
-            large.stdin.close()
-            large.wait(timeout=SELF_TEST_TIMEOUT_S)
-            rest, _ = waiter.communicate(timeout=SELF_TEST_TIMEOUT_S)
-            if rest.splitlines() != [LOCK_TAKEN, SELF_TEST_READY]:
-                problems.append(f"after the second holder exited the third taker printed {rest.splitlines()!r}")
-            if waiter.returncode != 0:
-                problems.append(f"the third taker exited {waiter.returncode}")
-        except subprocess.TimeoutExpired as e:
-            problems = [f"a taker hung: {e}"]
+            shown, problems = lock_scenario(path, takers)
+        except (subprocess.TimeoutExpired, OSError, ValueError) as e:
+            problems = [f"a taker hung or failed: {e!r}"]
         finally:
+            watchdog.cancel()
             for p in takers:
                 if p.poll() is None:
                     p.kill()
                     p.wait()
-    for line in [waiting] + rest.splitlines():
+    for line in shown:
         print("     " + line, flush=True)
     if problems:
         print(f"FAIL {SELF_TEST_NAME}", flush=True)
@@ -223,7 +289,7 @@ def main():
     ap.add_argument("--only", action="append", default=[], metavar="NAME", help="run only suites matching NAME")
     ap.add_argument("--skip", action="append", default=[], metavar="NAME", help="skip suites matching NAME")
     ap.add_argument("--list", action="store_true", help="print the suites' names and commands")
-    ap.add_argument("--self-test-lock", action="store_true", help="check the machine lock's slot budget and exit")
+    ap.add_argument("--self-test-lock", action="store_true", help="check the machine pool of thread slots and exit")
     args = ap.parse_args()
     if args.self_test_lock:
         self_test_lock()
@@ -235,9 +301,7 @@ def main():
         for name, cmd in suites:
             print(f"{name}: {cmd}")
         return
-    lock_fd = None if args.only else take_lock(FULL_RUN_LOCK, GATE_SLOTS)  # held while the suites run
-    results = [run_suite(name, cmd) for name, cmd in suites]
-    release_lock(lock_fd)
+    results = run_suites(suites, Pool(FULL_RUN_LOCK, inherited=inherited_slots(os.environ)))
     known = results.count("known")
     print(f"DONE {results.count('pass')} passed, {results.count('fail')} failed"
           + (f", {known} known failures" if known else ""), flush=True)
