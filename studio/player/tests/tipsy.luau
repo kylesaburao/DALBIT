@@ -457,6 +457,100 @@ test(
 	end
 )
 
+-- the meter (Tipsy.amount) as the client reads it at `now`: the state's shots, level and next drop, the way the tracker
+-- publishes them. Settles the state to `now`
+local TOTAL = Tipsy.threshold(R, Tipsy.maxLevel(R))
+local EPS = 1e-3 -- seconds either side of a drop to sample the meter's continuity
+local function meter(s: Tipsy.State, now: number): number
+	local level = Tipsy.settle(s, R, now)
+	return Tipsy.amount(R, s.shots, level, Tipsy.nextDrop(s, R, now), now)
+end
+
+-- the meter at `now` on the shots, level and drop published at `at` (a client still reading the pre-drop attributes)
+local function meterAsOf(s: Tipsy.State, at: number, now: number): number
+	local copy = table.clone(s)
+	local level = Tipsy.settle(copy, R, at)
+	return Tipsy.amount(R, copy.shots, level, Tipsy.nextDrop(copy, R, at), now)
+end
+
+test("amount: 0 with no shots; rises at once by each counted drink's share of SPINNING's shots", function()
+	local s = Tipsy.new()
+	eq(meter(s, 0), 0, "sober, no shots: empty")
+	eq(Tipsy.amount(R, 0, 0, nil, 0), 0, "no shots: empty")
+	eq(Tipsy.amount(R, 0 / 0, 0, nil, 0), 0, "NaN shots: empty")
+	local t = 0
+	while s.shots < TOTAL do
+		Tipsy.settle(s, R, t)
+		local before = s.shots / TOTAL -- the undrained share: the drink restarts the clock
+		assert(meter(s, t) <= before, "the meter never above the shots' share")
+		local _, counted = drink(s, "Soju", t, nil, ROUND)
+		assert(counted > 0, "the drink counted")
+		near(meter(s, t), math.min(before + counted / TOTAL, 1), "up by the drink's share at " .. t)
+		near(meter(s, t), s.shots / TOTAL, "the shots' share right after the drink")
+		t += STEADY
+	end
+	near(meter(s, t - STEADY), 1, "full at SPINNING")
+end)
+
+test("amount: drains linearly to the shots the drop leaves, continuous across each drop", function()
+	local s = Tipsy.new()
+	local t = shotsSteady(s, Tipsy.threshold(R, 2), 0)
+	local level = Tipsy.settle(s, R, t)
+	local dropAt = Tipsy.nextDrop(s, R, t)
+	assert(dropAt ~= nil, "a drop to come")
+	local start = meter(s, t)
+	local after = table.clone(s)
+	Tipsy.settle(after, R, dropAt)
+	local finish = after.shots / TOTAL
+	assert(finish > 0 and finish < start, "the drop leaves shots under the level's")
+	near(meterAsOf(s, t, t + PERIOD / 4), start + (finish - start) / 4, "a quarter of the way")
+	near(meterAsOf(s, t, t + PERIOD / 2), (start + finish) / 2, "half way")
+	near(meterAsOf(s, t, dropAt), finish, "at the drop: the shots it leaves")
+	local beforeDrop = meterAsOf(s, t, dropAt - EPS)
+	local afterDrop = meterAsOf(s, dropAt, dropAt + EPS)
+	assert(math.abs(beforeDrop - afterDrop) < EPS / PERIOD, "no jump across the drop")
+	near(Tipsy.amount(R, s.shots, level, dropAt, dropAt - 2 * PERIOD), start, "a clock behind: never past the shots")
+	near(Tipsy.amount(R, s.shots, level, dropAt, dropAt + PERIOD), finish, "a clock ahead: never under the drop's")
+	near(Tipsy.amount(R, s.shots, level, nil, t + PERIOD / 2), start, "no drop to come: undrained")
+	near(Tipsy.amount(R, s.shots, level, 0 / 0, t + PERIOD / 2), start, "a NaN drop time: undrained")
+	near(Tipsy.amount(R, s.shots, level, dropAt, math.huge), start, "an infinite clock: undrained")
+end)
+
+test("amount: shots below TIPSY drain to 0 over SettlePeriod", function()
+	local s = Tipsy.new()
+	local t = shotsSteady(s, Tipsy.threshold(R, 1) - 1, 0)
+	eq(Tipsy.settle(s, R, t), 0, "below TIPSY")
+	local start = meter(s, t)
+	near(start, s.shots / TOTAL, "the shots' share")
+	eq(Tipsy.nextDrop(s, R, t), t + SETTLE, "settles a SettlePeriod on")
+	near(meterAsOf(s, t, t + SETTLE / 2), start / 2, "half drained half way")
+	near(meterAsOf(s, t, t + SETTLE - EPS), start * EPS / SETTLE, "nearly empty just before")
+	eq(meterAsOf(s, t, t + SETTLE), 0, "empty at the settle")
+	eq(meter(s, t + SETTLE), 0, "and empty after it")
+end)
+
+test("amount: SPINNING drains to 0 at exactly #Steps x DecayPeriod, continuous at every drop", function()
+	local s = Tipsy.new()
+	local t = shotsSteady(s, TOTAL, 0)
+	eq(Tipsy.settle(s, R, t), Tipsy.maxLevel(R), "SPINNING")
+	near(meter(s, t), 1, "full")
+	local at, drops, beforeDrop = t, 0, 1
+	local dropAt = Tipsy.nextDrop(s, R, at)
+	while dropAt ~= nil do
+		beforeDrop = meterAsOf(s, at, dropAt - EPS)
+		near(meterAsOf(s, at, dropAt), meterAsOf(s, dropAt, dropAt), "continuous at drop " .. drops + 1)
+		assert(math.abs(beforeDrop - meterAsOf(s, dropAt, dropAt + EPS)) < EPS / PERIOD, "no jump at a drop")
+		at = dropAt
+		Tipsy.settle(s, R, at)
+		drops += 1
+		dropAt = Tipsy.nextDrop(s, R, at)
+	end
+	eq(drops, Tipsy.maxLevel(R), "one drop per level")
+	eq(at, t + Tipsy.maxLevel(R) * PERIOD, "sober #Steps periods after the last drink")
+	eq(meter(s, at), 0, "empty when sober")
+	assert(beforeDrop > 0, "not empty just before")
+end)
+
 test("a drink between drops restarts the timer and is reported once", function()
 	local s = Tipsy.new()
 	local t = 0

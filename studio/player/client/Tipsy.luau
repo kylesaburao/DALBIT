@@ -2,8 +2,9 @@
 -- The tipsy level machine (6b3-D; brief 22 item 43, brief 31 6b3-D; contract C5,
 -- docs/detail-notes/6b/6b3-c5-tipsy.md): pure Luau on plain values, no Roblox API, every time passed in (server
 -- seconds). Its rules are Kit.Food.Tipsy (`rules` below), passed to each call. The server tracker keeps one State per
--- character Model (a player's or an NPC's) and writes the level to the model's Kit.Food.Tipsy.LevelAttribute and the
--- next drop's time to its DropAtAttribute; every client reads them and asks `effects` what to show. Driven by the
+-- character Model (a player's or an NPC's) and writes the level to the model's Kit.Food.Tipsy.LevelAttribute, the
+-- shots to its ShotsAttribute and the next drop's time to its DropAtAttribute; every client reads them and asks
+-- `effects` what to show, and the drinker's indicator ring asks `amount`. Driven by the
 -- offline tests (studio/player/tests/tipsy.luau).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.Tipsy. Mirror of studio/player/client/Tipsy.luau in the project folder.
 --
@@ -42,9 +43,14 @@
 --                                                        nil once no shots are left
 --   decayProgress(rules, level, dropAt, now) -> number   the share of the current level's DecayPeriod still left
 --                                                        before dropAt (nextDrop's time): 1 just after a drink or a
---                                                        drop, 0 at the drop; 0 when sober (the settle shows no
---                                                        ring) or with no drop to come.
---                                                        The indicator's draining ring (TipsyClient on the client)
+--                                                        drop, 0 at the drop; 0 when sober or with no drop to come
+--   amount(rules, shots, level, dropAt?, now) -> number  the tipsy meter, 0 (no shots) to 1 (SPINNING's threshold):
+--                                                        shots over threshold(maxLevel), moving linearly from now
+--                                                        to dropAt toward the shots that drop leaves (settle's), so it
+--                                                        rises at once on a drink, drains smoothly and is continuous
+--                                                        across each drop. With no dropAt, or a non-finite dropAt or
+--                                                        now, the undrained shots' share. The indicator's ring
+--                                                        (TipsyClient on the client)
 --   feed(state, rules, event) -> (level, changed, counted)   drink, and whether the level differs from the one last
 --                                                        reported (state.level, which it updates): the tracker writes
 --                                                        the level when changed
@@ -92,6 +98,7 @@ export type Rules = {
 	SettlePeriod: number,
 	DropMargin: number,
 	LevelAttribute: string,
+	ShotsAttribute: string,
 	DropAtAttribute: string,
 	Effects: Gates,
 	MotionEffects: { [string]: boolean },
@@ -166,6 +173,12 @@ local function periodAt(rules: Rules, level: number): number
 	return if level > 0 then rules.DecayPeriod else rules.SettlePeriod
 end
 
+-- the shots left once `level`'s period runs out: DropMargin under its threshold from level 2 up, none from TIPSY or
+-- below it
+local function afterDrop(rules: Rules, level: number): number
+	return if level > 1 then Tipsy.threshold(rules, level) - rules.DropMargin else 0
+end
+
 function Tipsy.settle(state: State, rules: Rules, now: number): number
 	local clock = state.clock
 	while clock ~= nil and state.shots > 0 do
@@ -174,7 +187,7 @@ function Tipsy.settle(state: State, rules: Rules, now: number): number
 		if now - clock < period then
 			break
 		end
-		state.shots = if level > 1 then Tipsy.threshold(rules, level) - rules.DropMargin else 0
+		state.shots = afterDrop(rules, level)
 		clock += period
 	end
 	state.clock = if state.shots > 0 then clock else nil
@@ -214,6 +227,20 @@ function Tipsy.decayProgress(rules: Rules, level: number, dropAt: number?, now: 
 		return 0
 	end
 	return math.clamp((dropAt - now) / rules.DecayPeriod, 0, 1)
+end
+
+function Tipsy.amount(rules: Rules, shots: number, level: number, dropAt: number?, now: number): number
+	local total = Tipsy.threshold(rules, Tipsy.maxLevel(rules))
+	if not finite(shots) or shots <= 0 or total <= 0 then
+		return 0
+	end
+	local period = periodAt(rules, level)
+	if dropAt == nil or not finite(dropAt) or not finite(now) or not finite(level) or period <= 0 then
+		return math.clamp(shots / total, 0, 1)
+	end
+	local after = math.min(afterDrop(rules, level), shots)
+	local left = math.clamp((dropAt - now) / period, 0, 1)
+	return math.clamp((after + (shots - after) * left) / total, 0, 1)
 end
 
 function Tipsy.feed(state: State, rules: Rules, event: Drink): (number, boolean, number)

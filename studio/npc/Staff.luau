@@ -46,8 +46,9 @@
 -- It acts for the job's duration, or cfg.ActTime[kind], finishes the job (a party's job sends the party its event;
 -- a ticket's step is seen finished by Kitchen) and walks back to its post. A walk that fails gives the job back for
 -- another taker, and this worker passes it over for cfg.JobCooldown seconds (when set), so a place it cannot reach
--- does not hold it from the newer jobs; a job gone meanwhile (its party moved on, its ticket dropped) is abandoned on
--- the way.
+-- does not hold it from the newer jobs; a job gone meanwhile (its party moved on, its ticket dropped, the queue
+-- replaced on a new Building) is abandoned on the way or in its act at a table or the lift, which ends then: a gone
+-- Carry's ticket id never reads as one this worker still carries.
 --   AtPost -> ToTable -> Acting -> Returning -> AtPost                 (Order, Bill, Visit)
 --   AtPost -> Riding -> ToTable -> Acting -> Returning -> AtPost       (a ride-along Bill, also turned to from a walk)
 --   AtPost -> ToPickup [-> AtPickup] -> ToTable -> Acting -> Returning -> AtPost     (Carry)
@@ -379,7 +380,8 @@ function Staff.update(s: Server, q: any, now: number, cfg: any): { party: any, e
 		end
 		return nil
 	end
-	if (WALKING[s.state] or s.state == STATE.AtPickup) and abandoned(s, q, now) then
+	-- an act away from the post (s.acts is empty here) is abandoned as a walk is
+	if (WALKING[s.state] or s.state == STATE.AtPickup or s.state == STATE.Acting) and abandoned(s, q, now) then
 		return nil
 	end
 	local better = preempt(s, q, now, cfg)
