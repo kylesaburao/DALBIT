@@ -24,6 +24,11 @@ local function sibling(name)
 	return require(script.Parent[name])
 end
 
+-- BuildNames (the Pivot attribute), required when first used, so the offline gates load this module with Kit alone
+local function buildNames()
+	return require(script.Parent.Parent.BuildNames)
+end
+
 -- Plan point at (u, v) in the frame of a piece centred on (cx, cy) facing plan yaw `yaw`: v along its facing,
 -- u to the right of someone facing that way.
 local function local2(cx, cy, yaw, u, v)
@@ -43,7 +48,7 @@ end
 -- a part's sway: the client motion script leans it about the plan point (x, y, z), as every part sharing that point
 local function sway(p, x, y, z)
 	p:AddTag(Kit.Motion.SwayTag)
-	p:SetAttribute("Pivot", CFrame.new(Kit.world(x, y, z)))
+	p:SetAttribute(buildNames().Motion.Pivot, CFrame.new(Kit.world(x, y, z)))
 	return p
 end
 
