@@ -162,12 +162,23 @@
 --     panel triggered by them. The NPCs' tickets call through Dispatch, not the prompts, so riders' calls alone are
 --     ignored.
 -- The geometry and rules on plain numbers (Lifts.at, Lifts.doors, Lifts.shaft, ... Lifts.toward) are LiftGeometry's,
--- re-exported here under the same names; the body queries are LiftBodies', the client values' publishing LiftConfig's;
+-- re-exported here under the same names; the runtime's decisions on plain values (the state attributes and their
+-- writes, the buttons, a rider's request, the NPC tickets' steps, a party call's bank and car) are LiftRules',
+-- re-exported as Lifts.Rules; the records handed out (ArriveTicket, DepartTicket, ServiceHandle, Slot) are LiftTypes',
+-- re-exported under the same names; the body queries are LiftBodies', the client values' publishing LiftConfig's;
 -- every name the lifts publish or find is ReplicatedStorage.DalbitLifts.LiftNames'.
 -- Mirror of studio/lifts/Lifts.luau in the project folder (ServerScriptService.DalbitLifts.Lifts).
 local LiftGeometry = require("./LiftGeometry")
+local LiftRules = require("./LiftRules")
+local LiftTypes = require("./LiftTypes")
 
 local Lifts = {}
+
+-- the records Lifts hands out (LiftTypes')
+export type ArriveTicket = LiftTypes.ArriveTicket
+export type DepartTicket = LiftTypes.DepartTicket
+export type ServiceHandle = LiftTypes.ServiceHandle
+export type Slot = LiftTypes.Slot
 
 -- ---------------------------------------------------------------- pure
 -- (LiftGeometry's: plain numbers, so the offline tests drive them)
@@ -193,6 +204,8 @@ Lifts.serviceShaft = LiftGeometry.serviceShaft
 Lifts.banks = LiftGeometry.banks
 Lifts.way = LiftGeometry.way
 Lifts.toward = LiftGeometry.toward
+-- (LiftRules': the runtime's decisions on plain values)
+Lifts.Rules = LiftRules
 
 -- ---------------------------------------------------------------- the runtime
 if not script then
@@ -265,7 +278,7 @@ type Car = {
 	chime: AudioPlayer,
 	buttons: LiftBuild.CarButtons,
 	doorways: { Doorway },
-	slots: { LiftBuild.Slot },
+	slots: { Slot },
 	bank: Bank,
 	doors: { [string]: Door },
 	shaft: LiftGeometry.Cab,
@@ -302,60 +315,6 @@ type Call = { key: string, bank: Bank, floor: string, dir: number, car: string?,
 -- a player carried by a ride's move: the car, the floor it carried them to and their root in its Cab's frame
 type Carried = { car: Car, floor: string, offset: CFrame }
 
--- the tickets Lifts.arrive and Lifts.depart return (the contract above)
-export type ArriveTicket = {
-	floor: string,
-	car: string,
-	spots: { CFrame },
-	ready: () -> boolean,
-	open: () -> boolean,
-	aboard: (Vector3) -> boolean,
-	done: () -> (),
-}
-export type DepartTicket = {
-	floor: string,
-	car: string,
-	spots: { CFrame },
-	exits: { CFrame },
-	holding: () -> boolean,
-	aboard: (Vector3) -> boolean,
-	inDoor: (BasePart) -> boolean,
-	release: () -> (),
-	gone: () -> boolean,
-	close: () -> (),
-	landed: (number) -> boolean,
-	exiting: () -> boolean,
-	out: () -> (),
-}
--- the service lift's handle (Lifts.service)
-export type ServiceHandle = {
-	floors: { string },
-	model: Model,
-	slots: { LiftBuild.Slot },
-	state: () -> State,
-	call: (string, number?) -> (),
-	send: (string) -> (),
-	opened: RBXScriptSignal,
-}
-
--- the car state attributes LiftClient reads, from Dispatch.state (a value nil there is no attribute)
-local function stateValues(s: State): { [string]: unknown }
-	return {
-		[ATTR.Floor] = s.floor,
-		[ATTR.Dir] = s.dir,
-		[ATTR.Riding] = s.riding,
-		[ATTR.RideFrom] = s.from,
-		[ATTR.RideTo] = s.to,
-		[ATTR.RideT0] = s.t0,
-		[ATTR.RideDuration] = s.duration,
-		[ATTR.DoorState] = s.doors,
-		[ATTR.DoorT0] = s.doorT0,
-		[ATTR.DoorFrom] = s.doorFrom,
-		[ATTR.DoorDuration] = s.doorDuration,
-		[ATTR.Loading] = s.loading,
-		[L.HeldAttribute] = s.held,
-	}
-end
 local started, ready = false, false
 local live: { [string]: boolean } = {} -- floor key -> true for the floors the lifts serve
 local banks: { Bank } = {}
@@ -365,12 +324,10 @@ local tickets: { [TicketRec]: boolean } = {} -- NPC ticket record -> true
 -- passenger bank, or on the service bank for its riders (Lifts.depart)
 local partyCalls: { [string]: Call } = {}
 
--- what joins a passenger party call's floor and way in its key
-local CALL_JOIN = "_"
 -- a party call's key: "<floor>_<Ways[dir]>" on the passenger banks (one call across both, Lifts.assignedCar's), the
 -- service bank's lamp name (Kit.Lifts.hallName) for its riders, which Lifts.assignedCar never reads
 local function callKey(service: Bank?, floor: string, dir: number): string
-	return if service ~= nil then L.hallName(service.name, floor, dir) else floor .. CALL_JOIN .. L.Ways[dir]
+	return if service ~= nil then L.hallName(service.name, floor, dir) else LiftRules.partyKey(floor, L.Ways[dir])
 end
 local halls: Configuration? = nil -- ReplicatedStorage.DalbitLifts' HallsName Configuration (clientSide)
 local carried: { [Player]: Carried } = {} -- player -> how a ride's move carried them
@@ -669,11 +626,8 @@ end
 -- the car panel's buttons from its state s: a floor's lit while it is one of the car's calls, open while the doors
 -- open, close while they close; each set only when it changes
 local function carButtons(car: Car, s: State)
-	local calls = {}
-	for _, key in s.calls do
-		calls[key] = true
-	end
-	local want = { [car.buttons.open] = s.doors == DOOR.Opening, [car.buttons.close] = s.doors == DOOR.Closing }
+	local open, close, calls = LiftRules.buttonsWant(s.calls, s.doors)
+	local want = { [car.buttons.open] = open, [car.buttons.close] = close }
 	for key, button in car.buttons.floors do
 		want[button] = calls[key] == true
 	end
@@ -692,25 +646,17 @@ local function publish(car: Car)
 	if not s.riding and s.floor ~= car.at then
 		moveTo(car, s.floor)
 	end
-	local values = stateValues(s)
+	local values = LiftRules.stateValues(s, ATTR, L.HeldAttribute)
 	values[ATTR.Calls] = table.concat(s.calls, N.Separator)
 	local arrival = car.arrival
 	values[ATTR.Ride] = if arrival ~= nil then arrival.ride else nil
 	if values[ATTR.Calls] ~= car.shown[ATTR.Calls] or values[ATTR.DoorState] ~= car.shown[ATTR.DoorState] then
 		carButtons(car, s)
 	end
-	for attr, value in values do
-		if car.shown[attr] ~= value then
-			car.shown[attr] = value
-			car.state:SetAttribute(attr, value)
-		end
-	end
-	-- the keys absent from values (a standing car's ride, a shut car's door times) are cleared
-	for attr in car.shown do
-		if values[attr] == nil then
-			car.shown[attr] = nil
-			car.state:SetAttribute(attr, nil)
-		end
+	-- each changed key written, and the keys absent from values (a standing car's ride, a shut car's door times) cleared
+	for _, change in LiftRules.changes(car.shown, values) do
+		car.shown[change.name] = change.value
+		car.state:SetAttribute(change.name, change.value)
 	end
 end
 
@@ -820,22 +766,25 @@ end
 -- whether a hold ticket's hold has ended: Dispatch has let it go (its time, or a rider's overrule), or it holds till the
 -- party is out and the party has stepped out (the Scan's NPC riders): the doors may close
 local function letGo(rec: TicketRec): boolean
-	return (rec.hold == true and not Dispatch.holding(rec.car.bank.d, rec.car.name, rec))
-		or (rec.untilEmpty == true and not rec.car.npcs)
+	return LiftRules.letGo(rec.hold, function(): boolean
+		return Dispatch.holding(rec.car.bank.d, rec.car.name, rec)
+	end, rec.untilEmpty, rec.car.npcs)
 end
 
 -- the NPC tickets: an arrival's reservation ends at its time, and its car held shut at the floor opens at its shut
 -- time (rec.shutUntil: SettleHold from ticket.open, at the latest the ticket's timeout and SettleHold past standing
 -- ready); a hold (Dispatch.hold: a boarding party's, BoardHold at most, or a landed party's, ExitHold at most) ends with
 -- Dispatch's (its time, or a rider's overrule), or once no NPC is left in the cab for a hold till the party is out
+local STEP = LiftRules.Step
 local function tend()
 	local clockNow = os.clock()
 	for rec in tickets do
-		local expires, shutUntil = rec.expires, rec.shutUntil
-		local expired = expires ~= nil and clockNow >= expires
-		if not expired and shutUntil ~= nil and clockNow >= shutUntil then
+		local step = LiftRules.ticketStep(rec.expires, rec.shutUntil, clockNow, function(): boolean
+			return letGo(rec)
+		end)
+		if step == STEP.Unshut then
 			rec.unshut()
-		elseif expired or letGo(rec) then
+		elseif step == STEP.Finish then
 			rec.finish()
 		end
 	end
@@ -885,11 +834,7 @@ local function shuffled(): { Bank }
 			table.insert(list, bank)
 		end
 	end
-	for i = #list, 2, -1 do
-		local j = math.random(i)
-		list[i], list[j] = list[j], list[i]
-	end
-	return list
+	return LiftRules.shuffle(list, math.random)
 end
 
 -- a client's request. Loaded (with a ride's number): the player's client has the ride's destination streamed in, taken
@@ -914,12 +859,13 @@ local function onRequest(player: Player, carName: unknown, action: unknown, floo
 		return
 	end
 	local d = car.bank.d
-	if action == ACTION.Floor and type(floor) == "string" and car.bank.serves[floor] then
+	local honoured = LiftRules.honoured(action, floor, car.bank.serves, ACTION)
+	if honoured == ACTION.Floor then
 		overrule(car)
-		Dispatch.car(d, car.name, floor, now())
-	elseif action == ACTION.Open then
+		Dispatch.car(d, car.name, floor :: string, now())
+	elseif honoured == ACTION.Open then
 		Dispatch.doorOpen(d, car.name, now())
-	elseif action == ACTION.Close then
+	elseif honoured == ACTION.Close then
 		overrule(car)
 		Dispatch.doorClose(d, car.name, now())
 	end
@@ -942,8 +888,8 @@ local function liveFloors(): ({ string }, { [string]: Instance })
 			table.insert(floors, key)
 		end
 	end
-	table.sort(floors, function(a: string, b: string): boolean
-		return L.Floors[a].z < L.Floors[b].z
+	LiftRules.byLevel(floors, function(key: string): number
+		return L.Floors[key].z
 	end)
 	return floors, lobbies
 end
@@ -1377,7 +1323,7 @@ end
 -- presses a party call's hall button on its bank, learning its car when the press locks it to one or a car takes it
 -- at once
 -- a hall call's lamp while lit and not yet locked to a car (Dispatch.hall's and Dispatch.lamp's)
-local UNASSIGNED = ""
+local UNASSIGNED = LiftRules.UNASSIGNED
 local function press(call: Call)
 	call.t0 = now()
 	local id = Dispatch.hall(call.bank.d, call.floor, call.dir, call.t0)
@@ -1398,21 +1344,16 @@ local function joinCall(floor: string, dir: number, service: Bank?): Call
 	if service ~= nil then
 		bank = service
 	else
-		local choices = shuffled()
-		bank = choices[1]
-		for _, b in choices do
+		bank = LiftRules.pickBank(shuffled(), function(b: Bank): boolean
 			for _, c in b.cars do
-				local s = stateOf(c)
-				if not s.reserved and not s.kept and not s.riding and s.floor == floor then
-					bank = b
+				if LiftRules.carFree(stateOf(c), floor) then
+					return true
 				end
 			end
-		end
-		for _, b in choices do
-			if Dispatch.lit(b.d, floor, dir) then
-				bank = b
-			end
-		end
+			return false
+		end, function(b: Bank): boolean
+			return Dispatch.lit(b.d, floor, dir)
+		end)
 	end
 	local call: Call = { key = key, bank = bank, floor = floor, dir = dir, car = nil, t0 = 0, parties = 1 }
 	partyCalls[key] = call
@@ -1432,21 +1373,17 @@ end
 -- call (the lamp no longer names it), that car standing open at the call's floor, not reserved or kept. Its car known
 -- from the lamp; one that has served the call but left, shut its doors there or is kept for a player has the call
 -- pressed again (that car again, or another).
+local BOARD = LiftRules.Board
 local function boardable(call: Call): Car?
 	local lamp = Dispatch.lamp(call.bank.d, call.floor, call.dir)
-	if call.car == nil and lamp ~= nil and lamp ~= UNASSIGNED then
-		call.car = lamp
-	end
+	call.car = LiftRules.lampCar(call.car, lamp)
 	local name = call.car
-	if name == nil or lamp == name then
-		return nil
-	end
-	local car = cars[name]
-	local s = stateOf(car)
-	local there = not s.riding and s.floor == call.floor and not s.reserved and not s.kept
-	if there and s.doors == DOOR.Open then
-		return car
-	elseif not (there and s.doors == DOOR.Opening) then
+	local step = LiftRules.boardStep(name, lamp, function(id: string): State
+		return stateOf(cars[id])
+	end, call.floor)
+	if step == BOARD.Board then
+		return cars[name :: string]
+	elseif step == BOARD.Press then
 		press(call)
 	end
 	return nil
@@ -1456,14 +1393,11 @@ end
 -- while a party still waits for it to open), nil while no party's call waits there or it has no car yet
 function Lifts.assignedCar(floor: string, dir: number): string?
 	local way = L.Ways[dir]
-	local call = if way ~= nil then partyCalls[floor .. CALL_JOIN .. way] else nil
+	local call = if way ~= nil then partyCalls[LiftRules.partyKey(floor, way)] else nil
 	if call == nil then
 		return nil
 	end
-	local lamp = Dispatch.lamp(call.bank.d, floor, dir)
-	if call.car == nil and lamp ~= nil and lamp ~= UNASSIGNED then
-		call.car = lamp
-	end
+	call.car = LiftRules.lampCar(call.car, Dispatch.lamp(call.bank.d, floor, dir))
 	local name = call.car
 	return if name ~= nil then L.Numbers[name] else nil
 end
