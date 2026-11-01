@@ -4,7 +4,7 @@
 -- grill piece lifted into a hand becomes a frozen Piece entry in the table's Tables/<key> folder, held.
 --
 --   EatHandWorld.install(world, m)   adds actor, entryOf, liftFacts, nearestFree, spotInfo, standing, landing, holdTool,
---       holdCarried (an entry carried whole on the utensil: Held, its holder EatHeldModel's, the morsel on the pair),
+--       holdCarried (an entry carried whole on the utensil: Held, its holder EatHeldModel's, the morsel on it),
 --       mintPiece, pieceOf, isHeld, moveEntry, settingKey, layEntry, setHand, positionOf and distanceTo (EatHand.HandWorld),
 --       and tablesFolder(key) -> Folder? (Tables/<key>, made when missing; the carried tools lay there); m: { V (Kit.Food.Eat),
 --       A (Kit.Food.Detail.Attr), Kit, Tables, Grill, TableItems, Hand, Spots, FoodModels }
@@ -23,7 +23,8 @@
 -- A point landing on a Plate spot stands on the plate's well (FoodModels.wellTop), on a Scrap spot on the scrap dish's
 -- floor (FoodModels.scrapFloor), not their foot (Spots.raise, which the hand's ghost shares).
 -- Values: Kit.Food.Eat (WorkspaceFolder, TablesFolder, Piece), Kit.Food.Table (SettingsFolder, SideGrillClass),
--- Kit.Food.Hand (Tools, KimchiBanchan), Kit.Food.Detail.Attr.
+-- Kit.Food.Hand.KimchiBanchan, Kit.Food.Detail.Attr. A held food's utensil is passed to EatHeldModel's holdFood by its
+-- Hand.UTENSIL, which builds it as that utensil (HeldUtensil).
 -- ModuleScript at ServerScriptService.DalbitFood.EatHandWorld. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/EatHandWorld.luau.
 local EatNames = require("./EatNames")
@@ -207,11 +208,11 @@ function EatHandWorld.install(world: any, m: any)
 	end
 
 	function world.holdTool(char: Inst, source: Inst, utensil: string): Inst?
-		return world.holdFood(char, source, H.Tools[utensil])
+		return world.holdFood(char, source, utensil)
 	end
 
 	function world.holdCarried(char: Inst, entry: Inst, utensil: string): Inst?
-		local model = world.holdFood(char, entry, H.Tools[utensil])
+		local model = world.holdFood(char, entry, utensil)
 		if model == nil then
 			return nil
 		end

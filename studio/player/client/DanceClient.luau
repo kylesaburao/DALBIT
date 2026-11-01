@@ -6,8 +6,9 @@
 --   DanceClient.read(get, decode) -> Published   pure: the published values through get(name) (an attribute's value)
 --                                                 and decode (JSON text to a value). The List, Groups and DanceTabs
 --                                                 decoded, and the Protocol: the Player attributes' names (speed,
---                                                 sticks), the pair's prompt name, the tempo prefixes, LoadWait and
---                                                 the remotes' names. A missing or mistyped value is an error naming
+--                                                 sticks), the pair's prompt name, the tempo prefixes, LoadWait,
+--                                                 the CHEERS TO ALL emote's key (cheersEmote) and the remotes'
+--                                                 names. A missing or mistyped value is an error naming
 --                                                 it, as the clients cannot run without it.
 --   DanceClient.number(get, name) / text(get, name)   pure: one published number or string, the same error otherwise
 --   DanceClient.open(folder) -> Client             runtime: waits for the Configuration under folder
@@ -40,7 +41,15 @@ export type Get = (name: string) -> unknown
 export type Decode = (text: string) -> unknown
 
 -- the remotes' names (the RemoteEvents under the Configuration)
-export type RemoteNames = { playing: string, start: string, solo: string, stop: string, sticks: string }
+export type RemoteNames = {
+	playing: string,
+	start: string,
+	solo: string,
+	stop: string,
+	sticks: string,
+	emote: string,
+	cheers: string,
+}
 export type Protocol = {
 	speedAttribute: string,
 	sticksAttribute: string,
@@ -48,6 +57,7 @@ export type Protocol = {
 	tempoPrefix: string,
 	cuePrefix: string,
 	loadWait: number,
+	cheersEmote: string,
 	remote: RemoteNames,
 }
 export type Published = {
@@ -62,6 +72,8 @@ export type Remotes = {
 	solo: RemoteEvent,
 	stop: RemoteEvent,
 	sticks: RemoteEvent,
+	emote: RemoteEvent,
+	cheers: RemoteEvent,
 }
 export type Client = {
 	config: Configuration,
@@ -124,12 +136,15 @@ function DanceClient.read(get: Get, decode: Decode): Published
 			tempoPrefix = text(ATTR.TempoPrefix),
 			cuePrefix = text(ATTR.CueMapPrefix),
 			loadWait = DanceClient.number(get, ATTR.LoadWait),
+			cheersEmote = text(ATTR.CheersEmote),
 			remote = {
 				playing = text(ATTR.RemotePlaying),
 				start = text(ATTR.RemoteStart),
 				solo = text(ATTR.RemoteSolo),
 				stop = text(ATTR.RemoteStop),
 				sticks = text(ATTR.RemoteSticks),
+				emote = text(ATTR.RemoteEmote),
+				cheers = text(ATTR.RemoteCheers),
 			},
 		},
 	}
@@ -181,6 +196,8 @@ function DanceClient.open(folder: Instance): Client
 					solo = remoteOf(config, names.solo),
 					stop = remoteOf(config, names.stop),
 					sticks = remoteOf(config, names.sticks),
+					emote = remoteOf(config, names.emote),
+					cheers = remoteOf(config, names.cheers),
 				}
 			end
 			return kept :: Remotes

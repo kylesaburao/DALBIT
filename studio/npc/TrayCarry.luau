@@ -10,21 +10,29 @@
 -- gives no tray (FoodBus.trayFor not filled, an error, nil or an empty list) is warned and marks the set missing: that
 -- ticket is delivered as before (Delivered with no carried), so nothing is lost.
 -- Two trays (or more, when a server carries two tickets) are stacked on the one weld point at the grip hand, each board
--- welded on the one below a rise clear of its pieces (TrayCarry.rise), the one-handed CarryTray animation holding the
--- bottom board. For the service car's rack, whose load takes one Model a ticket, two trays go into one holder Model
+-- welded on the one below (Ops.weld) a rise clear of the pieces on that lower tray now (TrayCarry.stack: Ops.measure
+-- each time it stacks, an emptied tray giving its board alone), never more than Ops.riseMax (a higher reading is warned
+-- and held at it), the one-handed CarryTray animation holding the bottom board. No weld goes live with a tray away
+-- from where it holds it: a grip places the bottom tray at the hand (Ops.placeHeld) first, the stack places each tray
+-- at its rise on the one below (Ops.placeOn) before its weld, and the grip's weld and the parenting come last, so every
+-- piece keeps the offset from its board it was built with (a tray's pieces are welded to its board by WeldConstraints
+-- made where it was built). For the service car's rack, whose load takes one Model a ticket, two trays go into one holder Model
 -- (PrimaryPart the bottom board) and come out of it as they come off the rack.
 -- A server's hand: the sets it holds, the stack's welds and the grip's weld. Each step (TrayCarry.handStep) it takes
--- the ready sets of the tickets it carries now (a Carry from its pickup to the table, a Lift from the pass to the
--- service car). A set it no longer carries is kept when it was set down (empty, or full when its table was gone),
--- handed back to the rack's load when it was a Lift's, and otherwise (a Carry given back or dropped) destroyed at once,
--- so a second taker's fill never leaves two copies. A set another server still holds (not set down) is filled again
+-- the ready sets of the tickets it carries now (a Carry from its pickup to the table and through its act, a Lift from
+-- the pass to the service car). A set whose ticket it no longer carries (its act ended, a new job, Returning, any other
+-- state) is let go that step: a Lift's not set down goes back for the rack's load; a set down one (empty, or full when
+-- its table was gone) is destroyed and stays in the book for the ticket's delivery (TrayCarry.finish); any other (a
+-- Carry given back or dropped) is destroyed and leaves the book at once, so a second taker's fill never leaves two
+-- copies. A set-down re-stacks the hand on its next step, so no board keeps a rise measured over food that has left. A set another server still holds (not set down) is filled again
 -- for this one, once: a hand never holds two sets of one ticket, so two servers on one ticket hold one set each and
 -- never fill it again each step. A re-grip that finds no grip hand unparents the trays (Ops.loose), so no tray is left
--- in a body with no weld. At its post every tray it holds is destroyed.
+-- in a body with no weld. At its post (the clock-in drop too) every tray it holds is destroyed.
 --
 --   TrayCarry.WHY                       the reasons a fill gives no tray (Ops.warn's reason): NoFood, NotList, Empty
 --   TrayCarry.WARN                      the other warnings' reasons: NotLaid (delivered with its trays not set down),
---                                       NoHand (a server with no grip hand)
+--                                       NoHand (a server with no grip hand), NoBoard (a tray with no board to stack on
+--                                       or by: that pair is not welded), TallStack (a rise over Ops.riseMax, held at it)
 --   TrayCarry.DELIVERY                  what Delivered does for a delivered ticket: Plain (fired as before, no carry),
 --                                       Carried (fired with carried = true), None (not fired: no tray was set down)
 --   TrayCarry.list(got) -> ({ Tray }?, why?)   trayFor's result as a list of trays, or nil and the reason
@@ -36,9 +44,11 @@
 --   TrayCarry.newHand() -> Hand
 --   TrayCarry.holds(hand) -> boolean    whether the hand holds any tray
 --   TrayCarry.handStep(hand, who, step, sets, ops)   step: { tickets (the ticket records it carries now), lift (they
---                                       are a Lift's), atPost }; the hand as above, re-gripped when it changed
+--                                       are a Lift's), atPost }; the hand as above, re-gripped (re-stacked) when it
+--                                       changed or a set in it was set down
 --   TrayCarry.setDown(hand, id, ops) -> boolean?    at TraySetDown, the held set of ticket id: Ops.setDown once per
---                                       tray; whether any returned true, or nil when the hand holds no such set
+--                                       tray, the hand marked to re-stack; whether any returned true, or nil when the
+--                                       hand holds no such set
 --   TrayCarry.delivery(set?) -> Delivery
 --   TrayCarry.finish(sets, id, ops) -> Delivery   the ticket was delivered: its set leaves the book, and a set never
 --                                       set down is warned and, when nobody holds it and it is off the rack, destroyed
@@ -50,8 +60,13 @@
 --                                       each set on or for the service car's rack handed to release(rack) first (true
 --                                       when it took the model off the car), then every set destroyed and the book
 --                                       left empty; the counts, for the caller's warning
---   TrayCarry.rise(top, gap, half) -> number   a stacked board's centre above the one below it: the lower tray's top
---                                       over its board's centre, the gap, the upper board's half thickness
+--   TrayCarry.stack(trays, ops) -> { Tray }   each tray placed (Ops.placeOn) and then welded (Ops.weld) on the one
+--                                       below it at TrayCarry.rise over Ops.measure's now; the welds
+--   TrayCarry.top(m) -> number          a measured tray's top over its board's centre: its highest piece on it, or its
+--                                       board's own top when it is empty
+--   TrayCarry.rise(top, gap, half, max) -> (number, boolean)   a stacked board's centre above the one below it: the
+--                                       lower tray's top, the gap, the upper board's half thickness, held at max; and
+--                                       whether it was held
 -- Mirror of studio/npc/TrayCarry.luau in the project folder.
 local TrayCarry = {}
 
@@ -63,15 +78,27 @@ export type Ops = {
 	fill: (ticket: any) -> any,
 	-- FoodBus.setDown(ticket, tray): true when its pieces are laid (an error is warned and false)
 	setDown: (ticket: any, tray: Tray) -> boolean,
-	-- welds each tray on the one below it (TrayCarry.rise); the welds
-	stack: (trays: { Tray }) -> { Tray },
+	-- a tray's board half thickness and the tops (over the board's centre) of the pieces on it now; nil with no board
+	measure: (tray: Tray) -> Measure?,
+	-- the tray moved whole (its board and every piece on it) so its board sits where the grip's weld holds it at who's
+	-- grip hand; nothing moved when who has no grip hand or the tray no board
+	placeHeld: (who: any, tray: Tray) -> (),
+	-- the upper tray moved whole so its board sits rise studs above lower's board's centre, where its weld holds it
+	placeOn: (lower: Tray, upper: Tray, rise: number) -> (),
+	-- upper's board welded on lower's board, rise studs above its centre (upper placed there first); the weld
+	weld: (lower: Tray, upper: Tray, rise: number) -> Tray,
+	-- the gap between a stacked board and the top of the tray below it, and the most a board may stand above the one
+	-- below it (Kit.Npc.TrayStackGap, TrayRiseMax)
+	gap: number,
+	riseMax: number,
 	-- destroys welds
 	unweld: (welds: { Tray }) -> (),
 	-- one Model holding the trays, PrimaryPart the bottom board
 	bundle: (trays: { Tray }) -> Tray,
 	-- the trays out of the holder (unparented), the holder destroyed
 	unbundle: (holder: Tray, trays: { Tray }) -> (),
-	-- the bottom tray welded at who's grip hand and every tray under its body; the weld, or nil (no hand: nothing moved)
+	-- the bottom tray welded at who's grip hand (placed there first) and every tray under its body; the weld, or nil
+	-- (no hand: nothing moved)
 	grip: (who: any, trays: { Tray }) -> Tray?,
 	-- the trays unparented
 	loose: (trays: { Tray }) -> (),
@@ -79,6 +106,8 @@ export type Ops = {
 	-- a rate-limited warning, by its reason
 	warn: (reason: string, message: string) -> (),
 }
+
+export type Measure = { half: number, tops: { number } }
 
 export type Set = {
 	ticket: any, -- Kitchen's ticket record (its key follows a move)
@@ -93,7 +122,8 @@ export type Set = {
 	carried: boolean, -- some setDown returned true
 }
 
-export type Hand = { sets: { Set }, welds: { Tray }, grip: Tray? }
+-- restack: a set in it was set down since its last grip, so its stack is measured again on the next step
+export type Hand = { sets: { Set }, welds: { Tray }, grip: Tray?, restack: boolean }
 
 export type Step = { tickets: { any }, lift: boolean, atPost: boolean }
 
@@ -116,7 +146,7 @@ TrayCarry.DELIVERY = table.freeze({
 })
 
 -- the warnings' reasons other than a fill's
-local WARN = table.freeze({ NotLaid = "NotLaid", NoHand = "NoHand" })
+local WARN = table.freeze({ NotLaid = "NotLaid", NoHand = "NoHand", NoBoard = "NoBoard", TallStack = "TallStack" })
 TrayCarry.WARN = WARN
 
 local MODULE = "TrayCarry: "
@@ -189,7 +219,7 @@ function TrayCarry.rackModel(set: Set, ops: Ops): Tray?
 		if #set.trays == 1 then
 			set.rack = set.trays[1]
 		else
-			set.welds = ops.stack(set.trays)
+			set.welds = TrayCarry.stack(set.trays, ops)
 			set.rack = ops.bundle(set.trays)
 		end
 	end
@@ -206,7 +236,7 @@ function TrayCarry.offRack(set: Set, model: Tray, ops: Ops)
 end
 
 function TrayCarry.newHand(): Hand
-	return { sets = {}, welds = {}, grip = nil }
+	return { sets = {}, welds = {}, grip = nil, restack = false }
 end
 
 function TrayCarry.holds(hand: Hand?): boolean
@@ -243,12 +273,15 @@ local function regrip(hand: Hand, who: any, ops: Ops)
 	if hand.grip ~= nil then
 		ops.unweld({ hand.grip })
 	end
-	hand.welds, hand.grip = {}, nil
+	hand.welds, hand.grip, hand.restack = {}, nil, false
 	local all = trays(hand)
 	if #all == 0 then
 		return
 	end
-	hand.welds = ops.stack(all)
+	-- every tray where its weld will hold it before any weld is made or any tray parented: the bottom at the hand, then
+	-- each one above at its rise on the one below (TrayCarry.stack), so every piece keeps its place on its board
+	ops.placeHeld(who, all[1])
+	hand.welds = TrayCarry.stack(all, ops)
 	hand.grip = ops.grip(who, all)
 	if hand.grip == nil then
 		-- no weld holds them: unparented, so no tray is left in the body free to the physics
@@ -291,7 +324,9 @@ local function take(hand: Hand, who: any, step: Step, sets: { [number]: Set }, o
 	return changed
 end
 
--- the sets it no longer carries: kept when set down, back for the rack when a Lift's, else destroyed; all at its post
+-- the sets whose tickets it no longer carries, and all at its post: a Lift's not set down back for the rack; a set down
+-- one destroyed but kept in the book for its delivery (TrayCarry.finish reads laid and carried there); else destroyed
+-- and out of the book
 local function drop(hand: Hand, step: Step, sets: { [number]: Set }, ops: Ops): boolean
 	local carrying: { [any]: boolean } = {}
 	for _, ticket in step.tickets do
@@ -300,7 +335,7 @@ local function drop(hand: Hand, step: Step, sets: { [number]: Set }, ops: Ops): 
 	local changed = false
 	for i = #hand.sets, 1, -1 do
 		local set = hand.sets[i]
-		if step.atPost or not (carrying[set.id] or set.laid) then
+		if step.atPost or not carrying[set.id] then
 			table.remove(hand.sets, i)
 			set.holder = nil
 			changed = true
@@ -308,7 +343,7 @@ local function drop(hand: Hand, step: Step, sets: { [number]: Set }, ops: Ops): 
 				ops.loose(set.trays)
 			else
 				destroySet(set, ops)
-				if sets[set.id] == set then
+				if sets[set.id] == set and not set.laid then
 					sets[set.id] = nil
 				end
 			end
@@ -320,7 +355,7 @@ end
 function TrayCarry.handStep(hand: Hand, who: any, step: Step, sets: { [number]: Set }, ops: Ops)
 	local dropped = drop(hand, step, sets, ops)
 	local taken = if step.atPost then false else take(hand, who, step, sets, ops)
-	if dropped or taken then
+	if dropped or taken or hand.restack then
 		regrip(hand, who, ops)
 	end
 end
@@ -330,6 +365,7 @@ function TrayCarry.setDown(hand: Hand, id: number, ops: Ops): boolean?
 		if set.id == id then
 			if not set.laid then
 				set.laid = true
+				hand.restack = true
 				for _, tray in set.trays do
 					if ops.setDown(set.ticket, tray) then
 						set.carried = true
@@ -394,7 +430,7 @@ local function empty(hand: Hand, sets: { [number]: Set }, ops: Ops): number
 	if hand.grip ~= nil then
 		ops.unweld({ hand.grip })
 	end
-	hand.sets, hand.welds, hand.grip = {}, {}, nil
+	hand.sets, hand.welds, hand.grip, hand.restack = {}, {}, nil, false
 	return held
 end
 
@@ -414,8 +450,41 @@ function TrayCarry.reset(sets: { [number]: Set }, hands: { Hand }, release: (rac
 	return out
 end
 
-function TrayCarry.rise(top: number, gap: number, half: number): number
-	return top + gap + half
+function TrayCarry.top(m: Measure): number
+	local top = m.half
+	for _, t in m.tops do
+		top = math.max(top, t)
+	end
+	return top
+end
+
+function TrayCarry.rise(top: number, gap: number, half: number, max: number): (number, boolean)
+	local rise = top + gap + half
+	if rise > max then
+		return max, true
+	end
+	return rise, false
+end
+
+function TrayCarry.stack(all: { Tray }, ops: Ops): { Tray }
+	local welds = {}
+	for i = 2, #all do
+		local lower, upper = ops.measure(all[i - 1]), ops.measure(all[i])
+		if lower == nil or upper == nil then
+			ops.warn(WARN.NoBoard, MODULE .. "a stacked tray has no board: that pair is not welded")
+			continue
+		end
+		local rise, held = TrayCarry.rise(TrayCarry.top(lower), ops.gap, upper.half, ops.riseMax)
+		if held then
+			ops.warn(
+				WARN.TallStack,
+				MODULE .. "a stacked board measured over the most a board may rise; it is held at that height"
+			)
+		end
+		ops.placeOn(all[i - 1], all[i], rise)
+		table.insert(welds, ops.weld(all[i - 1], all[i], rise))
+	end
+	return welds
 end
 
 return table.freeze(TrayCarry)

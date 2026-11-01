@@ -7,16 +7,24 @@
 --   NpcWalk.sidestep(npc, toward)    -- a step aside from the nearest player just ahead, or nil (none, or the step
 --                                    -- has no room: fits)
 --   NpcWalk.walkTo(npc, goal, reach, through, points, keep, direct, opts) -- walk to goal (a floor point); true on
---                                    -- arrival within reach, else false and why (NpcWalk.Why: NoPath, Stuck, or
---                                    -- Halted: keep() came false); through: arrive still walking; points: a kept path's
+--                                    -- arrival within reach, else false, why (NpcWalk.Why: NoPath, Stuck, or
+--                                    -- Halted: keep() came false) and, for NoPath or Stuck, its WalkFail.Fail
+--                                    -- record (for a quiet walk's caller); through: arrive still walking; points: a
+--                                    -- kept path's
 --                                    -- waypoints to goal, followed instead of planning one; keep: asked every update,
 --                                    -- the walk stops where it is once it answers false; direct: with no path, walk
 --                                    -- straight to goal instead of giving up (unplanned); opts (optional table):
 --                                    -- manners (default true; false for an exact scripted move: a booth slide's step,
 --                                    -- lift boarding, a DJ's booth sidestep), party (a NpcWalk.party handle: walk
---                                    -- in its formation, below) and legacy (true: walk as before brief 24, for an A/B
---                                    -- Play run: no manners, no sight gate, no room gate on a player sidestep, a new
---                                    -- waypoint counted as progress, no wider plan or step back)
+--                                    -- in its formation, below), quiet (true: warn no failure line; the caller
+--                                    -- tries again and warns one through reportFail once it gives up: LifeWalk.go)
+--                                    -- and legacy (true: walk as before brief 24, for an A/B Play run: no manners,
+--                                    -- no sight gate, no room gate on a player sidestep, a new waypoint counted as
+--                                    -- progress, no wider plan, step out or step back)
+--   NpcWalk.reportFail(npc, goal, arrived, why, fail, tries, stepOut) -- warn the failure line (WalkFail) for a walk
+--                                    -- that finally gave up after tries walkTo calls (WalkFail.outcome: nothing when
+--                                    -- the last arrived or halted); stepOut: whether the caller stepped it out of a
+--                                    -- pocket
 --   NpcWalk.party(members, opts)     -- a handle for one walk a party takes together: members (npc records, the first
 --                                    -- leads) each call walkTo with opts.party = it, from their own threads, to their
 --                                    -- own goals (one table's seats, one set of spots); opts: seed (a number: the
@@ -70,6 +78,9 @@
 --                                    -- the path agent's, 1 a body's, 0 none); the sides' points with room, the path
 --                                    -- agent's first, else the first ring's (ring(i), i = 1 to rings) with any, its
 --                                    -- first with the path agent's room or else its first with a body's
+--   NpcWalk.stepOut(npc)             -- out of a pocket narrower than the path agent to roomNear's point (stepOff),
+--                                    -- counted as stepOuts; true when it stepped, false when it had room or none is
+--                                    -- near
 --   NpcWalk.stepOff(npc, seat, point) -- off seat to point, the approach it walked up from (its first approach when
 --                                    -- nil): walked for StandTime, else set onto it
 --   NpcWalk.slide(npc, from, to, path) -- seated on from: slide along the bench to to (SeatGroups.bench) over
@@ -89,8 +100,9 @@
 -- off the navmesh) first steps back onto the last waypoint it passed, once a walk, and plans again (stepBacks). It
 -- gives up only when it is truly stuck: no path (a direct walk walks straight instead), or no progress for StuckTime
 -- (one clock across its re-plans). However long a walk takes, a walker making progress keeps walking;
--- nothing here moves an NPC without walking except setOnto, which callers use only after a walk gave up, and slide,
--- which moves a sitter along a bench. It steps AvoidStep aside from the nearest player within AvoidRadius ahead of it
+-- nothing here moves an NPC without walking except setOnto, which callers use only after a walk gave up and a step out
+-- of a pocket uses when its short walk does not get there (stepOff), and slide, which moves a sitter along a bench. It
+-- steps AvoidStep aside from the nearest player within AvoidRadius ahead of it
 -- (the dot product over AvoidCone) when that step fits (else counted as sidestepRefused). It updates every Tick seconds.
 --
 -- Manners (brief 24 item 5; cfg.Manners, Kit.Npc.Manners, its values; NpcManners, the rules): a walk with manners
@@ -115,15 +127,20 @@
 -- up on the open floor. So each member's walkTo returns as any walk does, for its own goal.
 --
 -- Seats (NpcApproach): floorBy's points are found once per seat, offset and cfg against the fixed geometry alone, and an
--- approach with room for the path agent is preferred to one with a body's room alone. A walker that found no path from
--- a pocket narrower than the agent steps out of it to roomNear's point (stepOff), counted as stepOuts, and plans again
--- from there. Waits that are meant (a curb, a lift lobby, a dancer's drift) happen outside walkTo, so they are never
--- counted slow.
+-- approach with room for the path agent is preferred to one with a body's room alone. A walk that plans its first
+-- path (no kept points, no waypoint passed yet) from a pocket narrower than the agent (roomNear finds a point: a
+-- stool's side, a chair's end against a rail) first steps out of it to that point (stepOut, stepOff: walked for
+-- StandTime, else set onto it, a step within StandRings of where it stood), counted as stepOuts, once a walk, so its
+-- first plan starts with the agent's room. Waits that are meant (a curb, a lift lobby, a dancer's drift) happen
+-- outside walkTo, so they are never counted slow.
 --
--- A walk that gives up Stuck or NoPath warns one line (WalkFail.report, at most once a cfg.WalkFail.Gap per walker, for
--- a cfg carrying WalkFail: Kit.Npc.WalkFail): the walker's plan point and the goal's, the waypoint it headed for (index,
--- count and plan point; none with no path), the bodies on its level within WalkFail.Near of that point (the goal with
--- no path; NpcSense.bodies) and whether it led a formation or walked its own way out of one.
+-- A walk that finally gives up Stuck or NoPath warns one line (WalkFail.report through reportFail, at most once a
+-- cfg.WalkFail.Gap per walker, for a cfg carrying WalkFail: Kit.Npc.WalkFail): the walker's plan point and the goal's,
+-- the waypoint it headed for (index, count and plan point; none with no path), the bodies on its level within
+-- WalkFail.Near of that point (the goal with no path; NpcSense.bodies), whether it led a formation or walked its own
+-- way out of one, its floor, its retries and whether it stepped out of a pocket. walkTo warns it as it returns, unless
+-- opts.quiet: a caller that tries again (LifeWalk.go) warns it through reportFail after its last try, so a walk its
+-- retry recovers warns nothing.
 --
 -- stats (WalkStats owns the table): walkTicks (walk updates) and slowTicks (those of them, after a path's first, with the walker under MovingSpeed
 -- short of its goal: stopped mid-walk, by a blocker or a stall), stuck and noPath (walks given up so), direct (plans
@@ -131,7 +148,7 @@
 -- per group, as <name>_<group>, for a body whose spawner set npc.group ("street", "club", "house" or
 -- "staff"); paths (ComputeAsync calls: a walk's first and each
 -- re-plan, and waypoints'), pathHits (walks begun on a kept path instead), stepOuts (steps out of a pocket to
--- roomNear's point, a caller's), raycasts (floorUnder's, floorBy's and roomNear's),
+-- roomNear's point, stepOut's), raycasts (floorUnder's, floorBy's and roomNear's),
 -- floorHits (floorBy calls answered from what was kept), overlaps (clear's box queries) and approaches (calls). The
 -- manners' and parties' (each also per group): sidesteps, yields and follows (a walker starting to step round a body,
 -- to give way to a carrier, or to slow behind a slower walker), crowd (senses in a crowd zone), plain (steering dropped
@@ -168,6 +185,9 @@ local NpcWalk = {}
 
 -- the instance names walking reads: the weld a Seat makes to its sitter
 local NAMES = table.freeze({ SeatWeld = "SeatWeld" })
+
+-- the count a step out of a pocket adds to (WalkStats.stats)
+local STEP_OUTS = "stepOuts"
 
 -- walkTo's reasons (false and why); Halted and Arrived are also a formation member's ends (NpcParty.End)
 local WHY = table.freeze({
@@ -555,6 +575,17 @@ function NpcWalk.unplanned(goal, direct)
 	return nil
 end
 
+-- out of a pocket to roomNear's point (the header's stepOut): a walk's before its first plan, and a caller's
+function NpcWalk.stepOut(npc): boolean
+	local room = NpcWalk.roomNear(npc)
+	if room == nil then
+		return false
+	end
+	NpcWalk.count(STEP_OUTS, npc.group)
+	NpcWalk.stepOff(npc, nil, room)
+	return true
+end
+
 local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 	local cfg = npc.cfg
 	local h = npc.humanoid
@@ -632,6 +663,8 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 	-- the last waypoint passed (on the navmesh), and whether the walk has stepped back onto one after a re-plan found no
 	-- path (NpcWalk.stepBack)
 	local lastOn, steppedBack = nil, false
+	-- whether the walk has looked for a way out of a pocket before its first plan, and whether it stepped out
+	local lookedOut, steppedOut = legacy, false
 	while true do
 		if keep and not keep() then
 			h:MoveTo(npc.root.Position)
@@ -639,6 +672,10 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 		end
 		-- the path whose Blocked event counts: one planned here, not a kept or a straight walk
 		local planned = nil
+		if points == nil and not lookedOut and lastOn == nil then
+			lookedOut = true
+			steppedOut = NpcWalk.stepOut(npc)
+		end
 		local start = npc.root.Position
 		if points then
 			NpcWalk.stats.pathHits += 1
@@ -677,7 +714,7 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 					end
 					NpcWalk.count("noPath", npc.group)
 					h:MoveTo(npc.root.Position)
-					return false, WHY.NoPath, { formation = formation }
+					return false, WHY.NoPath, { formation = formation, stepOut = steppedOut }
 				end
 				NpcWalk.count("direct", npc.group)
 			end
@@ -777,7 +814,13 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 				h:MoveTo(npc.root.Position)
 				return false,
 					WHY.Stuck,
-					{ index = index, count = #points, waypoint = points[index].Position, formation = formation }
+					{
+						index = index,
+						count = #points,
+						waypoint = points[index].Position,
+						formation = formation,
+						stepOut = steppedOut,
+					}
 			end
 			task.wait(cfg.Tick)
 		end
@@ -799,6 +842,21 @@ end
 -- the walk-failure lines' limit: once a cfg.WalkFail.Gap per walker
 local failLimit = WalkFail.limiter()
 
+function NpcWalk.reportFail(
+	npc,
+	goal,
+	arrived: boolean,
+	why: string?,
+	fail: WalkFail.Fail?,
+	tries: number,
+	stepOut: boolean
+)
+	local o = WalkFail.outcome(arrived, why, fail, tries, stepOut)
+	if o ~= nil then
+		WalkFail.report(npc, goal, o, NpcSense.bodies, failLimit)
+	end
+end
+
 function NpcWalk.walkTo(npc, goal, reach, through, points, keep, direct, opts)
 	local h = npc.humanoid
 	local base = NpcBody.walkSpeed(npc, h.WalkSpeed) -- the body's own speed (setWalkSpeed's), else as it stands
@@ -814,10 +872,10 @@ function NpcWalk.walkTo(npc, goal, reach, through, points, keep, direct, opts)
 	if not ok then
 		error(arrived, 0)
 	end
-	if fail ~= nil then
-		WalkFail.report(npc, goal, why, fail, NpcSense.bodies, failLimit)
+	if not (opts ~= nil and opts.quiet == true) then
+		NpcWalk.reportFail(npc, goal, arrived, why, fail, 1, false)
 	end
-	return arrived, why
+	return arrived, why, fail
 end
 
 function NpcWalk.publish(folder, period)

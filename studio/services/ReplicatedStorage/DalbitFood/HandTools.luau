@@ -4,21 +4,24 @@
 -- and sounds). HandClient makes one and calls it in a few places; every name is Kit's, ToolNames', Hand's or Spots'.
 --   The tool out (out): the character's equipped Tool carrying Kit.Food.Tools.ToolAttr.Kind of a food or drink kind; gear
 -- is none. While one is out the hand targets as empty-handed (the item under the cursor, for a fold, a mix or a
--- bottle's pick) and hover gives the glows: over your own table (seated: the cursor on its top; on foot: a listed
--- table's spot or item under the ray, else its top's extent) the table's top outline at GlowDim and its spots as for a held item, the landing
--- spot bright with a ghost of the Tool's model (its utensil left out, standing on its foot) where ToolIntent puts it
--- (answers 18, 73); off it nothing glows, since a click eats.
+-- bottle's pick) and hover gives the glows: over your own table (seated: the cursor on its top, HandScene's scene.top; on
+-- foot: a listed table's spot or item under the ray, else its top's extent) the table's top outline at GlowDim (the
+-- Spots/<key> folder's extent, or at a tablet place the found top's part, HandScene.topPart) and its spots as for a held
+-- item, the landing spot bright with a ghost of the Tool's model (its utensil left out, standing on its foot) where
+-- ToolIntent puts it (answers 18, 73, 141); off it nothing glows, since a click eats.
 --   A press (press: a click, a tap, the gamepad's trigger, Backspace): ToolIntent.press on the hit. Tools acts go out on
 -- Remotes.Tools (seq, act, ...) as ToolServer reads them: Use (), Drop (), PutBack, Grill, Scrap (key, spotId, at: the
 -- landing in the world), Fold (key, leafId), Mix (key, id). A Use plays its gesture and its bite or sip sound at once
 -- (answers 5, 54, 84); while it plays a press is ignored (25). A bottle's pick and a pour into a held-out glass go back
--- to the hand as a HandIntent (Remotes.Hand's Pick, PourBegin). A refusal ticks (Kit.Food.Hand.Sounds.Spot); a click on
--- nothing with a bottle is the hand's own.
+-- to the hand as a HandIntent (Remotes.Hand's Pick, PourBegin). An empty glass's sip and a bottle's mismatched pour tick
+-- (Kit.Food.Hand.Sounds.Spot); a full spot, or one that can't take the tool, plays nothing and sends nothing (Full,
+-- answers 138, 140, 143); a click on nothing with a bottle is the hand's own.
 --   Remotes.ToolsResult (seq, ok, reason): a refused Use stops its gesture (the server corrects, 84), a put back that
 -- landed clinks or taps (33), Spot ticks. A food or drink Tool that comes into your hand for the first time this session
 -- clinks or taps (a pick-up, 33); a switch plays nothing.
 --   Keys of its own: Kit.Food.Tools.DropKey drops the tool out (11); the gamepad's Use (Kit.Food.Tools.Hotbar.Gamepad)
--- takes a bite or sip (58). B is the hotbar's.
+-- takes a bite or sip (58). B is the hotbar's. Neither acts in photo mode (InputGate, Kit.PhotoMode.Attribute); the
+-- hand client gates its own presses and hover the same way.
 --   The hand's IK lets go of the arm while a gesture plays (pausedUntil); seated or on foot it carries nothing while a
 -- tool is out (holdsTool) and plays only a click's reach: the server's hold pose has the arm.
 --   The pour glow (pourGlow, answers 55, 93): holding a bottle, another diner's held-out glass tool under the cursor that
@@ -36,7 +39,7 @@
 --   tools.dinerOf(part) -> Model?                     the character a part under the cursor belongs to (its own parts,
 --       or a Tool's or held model's in its hand), nil for none
 --   tools.overTable(sense) -> boolean                 the cursor is over a table top the hand uses (ToolIntent's own
---       table: seated, the top under its point; on foot, a listed table's spot, item or top extent)
+--       table: seated, its point on the scene's top, HandAim.onTop; on foot, a listed table's spot, item or top extent)
 --   tools.pourGlow(character, part) -> Instance?      holding a bottle, the held-out glass tool's model to outline under
 --       the cursor's ray hit (part), nil for none
 -- Types: Sense, Deps, Tools.
@@ -53,6 +56,7 @@ local HandIntent = require("./HandIntent")
 local HandOutline = require("./HandOutline")
 local HandScene = require("./HandScene")
 local HandTarget = require("./HandTarget")
+local InputGate = require("./InputGate")
 local Interact = require("./Interact")
 local Scope = require("./Scope")
 local ToolAnim = require("./ToolAnim")
@@ -148,6 +152,7 @@ function HandTools.new(deps: Deps): Tools
 	local ghost: { tool: Tool?, model: Model? } = { tool = nil, model = nil }
 	local topId: string? = nil
 	local topOutline: HandOutline.Outline? = nil
+	local warnedTop: { [string]: boolean } = {}
 	local tools = {} :: Tools
 
 	function tools.out(character: Model): (ToolIntent.Tool?, Tool?)
@@ -201,8 +206,7 @@ function HandTools.new(deps: Deps): Tools
 	local function under(s: Sense): (boolean, string?, Spots.Point?)
 		local scene = s.scene
 		if not s.standing then
-			local _, _, inside = HandAim.clamp(scene.rect, s.input.x, s.input.z)
-			local on = s.input.hit and inside and not s.input.overUi
+			local on = s.input.hit and not s.input.overUi and HandAim.onTop(scene.top, s.input.x, s.input.z)
 			return on, scene.key, if on then { x = s.input.x, z = s.input.z } else nil
 		end
 		local p = s.rayPoint
@@ -285,7 +289,8 @@ function HandTools.new(deps: Deps): Tools
 		return ToolHit.hit(view)
 	end
 
-	-- the table top's faint outline under a tool (answer 73): the Spots/<key> folder's own Pivot and Size
+	-- the table top's faint outline under a tool (answers 73, 141): the Spots/<key> folder's own Pivot and Size, or seated
+	-- at a tablet place the found top's part
 	local function top(s: Sense, key: string?)
 		if s.outline ~= topOutline then
 			topOutline, topId = s.outline, nil -- a new hand: its outlines are new
@@ -296,10 +301,21 @@ function HandTools.new(deps: Deps): Tools
 		end
 		if topId ~= nil then
 			s.outline:spot(topId, nil, 0)
+			s.outline:top(nil, 0)
 		end
 		topId = id
-		if id ~= nil and key ~= nil then
-			s.outline:spot(id, folderOf(key), H.GlowDim)
+		if id == nil or key == nil then
+			return
+		end
+		local part = if s.standing then nil else s.scene.topPart
+		local folder = if part == nil then folderOf(key) else nil
+		if part ~= nil then
+			s.outline:top(part, H.GlowDim)
+		elseif folder ~= nil then
+			s.outline:spot(id, folder, H.GlowDim)
+		elseif warnedTop[key] ~= true then
+			warnedTop[key] = true
+			warn("HandTools: table " .. key .. " has no Spots folder and no found top: its top shows no outline")
 		end
 	end
 
@@ -406,7 +422,7 @@ function HandTools.new(deps: Deps): Tools
 		elseif name == N.Pick then
 			return true, handIntent(Hand.ACT.Pick, intent.key, intent.id, false)
 		elseif name == N.None then
-			if intent.why == W.Spot or intent.why == W.Mismatch or intent.why == W.Empty then
+			if intent.why == W.Mismatch or intent.why == W.Empty then
 				deps.play(H.Sounds.Spot)
 			end
 			return rec ~= nil or intent.why ~= W.Nothing, nil
@@ -473,8 +489,8 @@ function HandTools.new(deps: Deps): Tools
 		warn("HandTools: no Enum.KeyCode for Kit.Food.Tools.DropKey or Hotbar.Gamepad.Use: that key does nothing")
 	end
 	deps.session:add(UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
-		if processed then
-			return
+		if not InputGate.reaches(processed, player:GetAttribute(Kit.PhotoMode.Attribute)) then
+			return -- a UI or photo mode has it
 		end
 		if DROP ~= nil and input.KeyCode == DROP then
 			tools.press(nil, nil, I.Backspace)

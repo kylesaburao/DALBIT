@@ -13,13 +13,17 @@
 --       LASER SWEEP's end: cfg.SweepBars bars of barBeats at the track's bpm after at, else (no tempo) untilAt
 --   ClubLightsRules.step(latch, cue, now, track, cfg) -> (rigCue, kind)
 --       this frame: the rig's Cue to show (ClubLightsNames.RigCue: Music while no cue needs another) and the LIGHTS
---       kind running (nil once it is over, or for AUTO, CONFETTI or no cue). BLACKOUT DROP: Off from its At until track pos reaches its drop's time less lead and
+--       kind running (nil once it is over, or for AUTO, CONFETTI, FOG BLAST or no cue). BLACKOUT DROP: Off from its At
+--       until track pos reaches its drop's time less lead and
 --       cfg.DropMargin (the drop then fires everything at once under Music), or its Until with no drop (the give-up);
 --       a new track settles its drop again; once handed back it stays handed back. STROBE BURST: Strobe until Until.
---       LASER SWEEP: Music, to sweepEnd. FOG BLAST: Music, until Until.
+--       LASER SWEEP: Music, to sweepEnd.
 --   ClubLightsRules.confetti(seen, at, now, cfg) -> boolean
 --       whether to fire CONFETTI's burst for ConfettiAt `at` (its own channel, beside the running cue): a new at (not
 --       `seen`, the last one this client took) within cfg.ConfettiWindow after it
+--   ClubLightsRules.fog(at, now, cfg) -> number?
+--       FOG BLAST's puff for FogAt `at` (its own channel, beside the running cue): the seconds left while now is before
+--       at + cfg.FogSeconds, else nil (no FogAt, or the puff over); a later FogAt starts the puff again from it
 -- Flashes: STROBE BURST is ClubRig's own Strobe cue, which keeps the flash cap (FlashMaxRate, 3 a second) and shows
 -- reduce motion's steady glow instead; BLACKOUT DROP's drop is ClubRig's own drop. Nothing here flashes.
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubLightsRules. Mirror of studio/club/client/ClubLightsRules.luau in
@@ -109,8 +113,6 @@ local function running(
 	elseif kind == K.Strobe then
 		local on = now < untilAt
 		return if on then CUE.Strobe else CUE.Music, on
-	elseif kind == K.Fog then
-		return CUE.Music, now < untilAt
 	end
 	return CUE.Music, false
 end
@@ -130,6 +132,14 @@ end
 
 function ClubLightsRules.confetti(seen: number?, at: number?, now: number, cfg: Config): boolean
 	return at ~= nil and at ~= seen and now - at < cfg.ConfettiWindow
+end
+
+function ClubLightsRules.fog(at: number?, now: number, cfg: Config): number?
+	if at == nil then
+		return nil
+	end
+	local left = at + cfg.FogSeconds - now
+	return if left > 0 then left else nil
 end
 
 return table.freeze(ClubLightsRules)

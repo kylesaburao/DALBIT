@@ -18,7 +18,8 @@
 -- Each frame (RenderStepped), in order: the doors, the displays, the LEDs, the held strips, the HUD, the prompts, the
 -- rumble and the load. The session's connections (the tag watches, the HUD's buttons, the character watches, the
 -- arrivals' count and the frame) are held in one DalbitShared Scope for the script's life (the HUD has ResetOnSpawn
--- off); the character's death watch is the character's.
+-- off); the character's death watch is the character's, and each call panel's prompt watches are LiftPrompts', dropped
+-- as the panel leaves.
 -- Every attribute, child, tag-name entry and remote action it reads is ReplicatedStorage.DalbitLifts.LiftNames'.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitLifts.LiftClient. Mirror of studio/lifts/client/LiftClient.client.luau
 -- in the project folder.

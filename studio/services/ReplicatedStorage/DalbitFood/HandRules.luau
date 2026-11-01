@@ -1,6 +1,6 @@
 --!strict
--- HandRules: the server's rules for the hand's acts (phase 6b3-B2, brief 31; contract C2 and C3 in
--- docs/detail-notes/6b/interfaces.md "6b3"). Pure Luau with no Roblox API: facts are passed in, so the offline tests
+-- HandRules: the server's rules for the hand's acts, and the client's pickable resolver (phase 6b3-B2, brief 31;
+-- contract C2 and C3 in docs/detail-notes/6b/interfaces.md "6b3"). Pure Luau with no Roblox API: facts are passed in, so the offline tests
 -- (tests/hand_rules.luau) drive every rule, two diners at one table included. The server (HandServer, EatHand) builds
 -- the facts from the world; nothing here trusts a client value.
 --
@@ -40,8 +40,9 @@
 --   HandRules.check(act, facts) -> ok, reason?   the order every act is judged in: alive, the table's access (TABLE_ACTS,
 --                                      when facts.class is given; HandServer judges it before dispatch, an NPC is trusted),
 --                                      the hand (Pick and the scissors need it empty: Busy; the others need it full:
---                                      Gone), the target (gone: Gone; held by someone else: Missed), the spot (accepts the
---                                      held kind and has room: Spot)
+--                                      Gone), the target (gone: Gone; held by someone else: Missed; a Pick off a shared
+--                                      dish with no portion left, plate or stew alike: Gone, so nothing is lifted or
+--                                      carried, brief 37 answer 142), the spot (accepts the held kind and has room: Spot)
 --   HandRules.lift(target, cfg) -> Lift?        what picking an entry makes: the held kind, whether the entry lifts whole
 --                                      (your rice bowl, a drink, a taken piece, a leaf on a plate, a morsel laid on a
 --                                      plate) or one morsel, spoonful, strip or side comes off it (the dish stays), and the
@@ -51,6 +52,10 @@
 --                                      target.laid); nil: not pickable
 --   HandRules.grillLift(piece) -> ItemKind      a grill piece in the hand: a side is a Side; a piece that still needs the
 --                                      scissors, or is not done, is a Strip (tongs); a done, pickable piece is a Piece
+--   HandRules.pickableOf(chain, at, slabOf) -> P?   the hand client's pickable under a ray's hit (HandScene.pickableOf):
+--                                      chain is the hit and its ancestors, nearest first; each is looked up in `at` (the
+--                                      scene's read pickables by Model or slab), else through slabOf (a near grill piece's
+--                                      meat model to its slab, TableDetail.live.slabOf) in `at`; nil when none is
 -- Types: Facts, Target, Lift, LiftCfg, GrillFacts.
 -- ModuleScript at ReplicatedStorage.DalbitFood.HandRules. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/HandRules.luau.
@@ -72,6 +77,7 @@ export type Facts = {
 	inReach: boolean,
 	gone: boolean?, -- the target names nothing there
 	taken: boolean?, -- the target is in someone else's hand (a contested grab: the first click won)
+	portionsLeft: number?, -- a Pick's target's portions left when it is a shared dish (EatFood's count), else nil
 	spotKind: string?, -- a Place's spot kind
 	room: number?, -- a Place's room left on that spot
 }
@@ -198,6 +204,9 @@ function HandRules.check(act: string, f: Facts): (boolean, string?)
 	if f.taken == true then
 		return false, R.Missed
 	end
+	if act == A.Pick and f.portionsLeft ~= nil and f.portionsLeft <= 0 then
+		return false, R.Gone
+	end
 	if act == A.Place then
 		local kind, holding = f.spotKind, f.holding
 		if kind == nil or holding == nil or not Spots.accepts(kind :: Spots.Kind, holding) then
@@ -264,6 +273,21 @@ function HandRules.grillLift(p: GrillFacts): string
 		return I.Strip
 	end
 	return I.Piece
+end
+
+function HandRules.pickableOf<K, P>(chain: { K }, at: { [K]: P }, slabOf: (K) -> K?): P?
+	for _, node in chain do
+		local p = at[node]
+		if p ~= nil then
+			return p
+		end
+		local slab = slabOf(node)
+		local viaSlab = if slab ~= nil then at[slab] else nil
+		if viaSlab ~= nil then
+			return viaSlab
+		end
+	end
+	return nil
 end
 
 return table.freeze(HandRules)

@@ -12,9 +12,10 @@
 --   4. a full soju shot on a beer glass on your table, or one another diner holds out, mixes somaek (Mix, answer 63);
 --   5. on your own table (the whole top glows, answers 18, 73): a cooked piece on a leaf on your plate folds a wrap
 --      (Fold, 70); a cooked piece on the grill goes back on it (Grill, 71); any food on the scrap dish is scrapped (Scrap,
---      72; any food kind, past Spots.ACCEPTS); anything else is put back (PutBack, 18, 99) on the spot under the cursor
---      when it takes the tool and has room, else on the nearest free spot that takes it, never the grill or the scrap
---      dish (a put back is not a cook or a scrap); no such spot is Spot;
+--      72; any food kind, past Spots.ACCEPTS); off every spot (the bare top, or a top with no spots) it is step 6's
+--      bite or sip (answers 17, 140); on a spot that takes the tool and has room it is put back there (PutBack, 18, 99),
+--      never on the grill or the scrap dish (a put back is not a cook or a scrap); on a full spot, or a free one that
+--      can't take it, nothing happens (Full: no tick, nothing sent, never the nearest spot; answers 138, 140, 143);
 --   6. anywhere else, on nothing included, a bite or sip (Use, answers 2, 17, 27); an empty glass or cup has nothing to
 --      sip (Empty, answer 23).
 -- The grill's and the scrap dish's room is the server's to judge, as HandIntent's Place.
@@ -22,13 +23,14 @@
 --   ToolIntent.INTENT      the intents by name; each value is the act it sends: ToolNames.ACT's on Remotes.Tools (Use,
 --                          PutBack, Mix, Fold, Grill, Scrap, Drop), Hand.ACT's on Remotes.Hand (Pour: PourBegin; Pick: a
 --                          bottle, with stow set), and None
---   ToolIntent.WHY         why an intent is None: Busy, Spot (ToolNames.REASON's), Empty, Mismatch, Nothing
+--   ToolIntent.WHY         why an intent is None: Busy (ToolNames.REASON's), Full (a spot that is full or can't take the
+--                          tool: silent), Empty, Mismatch, Nothing
 --   ToolIntent.INPUT       the inputs: Click, Tap, Gamepad (the right trigger), Backspace
 --   ToolIntent.emptyHit() -> Hit                    a hit on nothing, for the caller to fill
 --   ToolIntent.press(held, hit, input) -> Intent    held { tool: Tool?, bottle, busy }
---   ToolIntent.landing(kind, spots, standing, spot, at) -> Spot?, Point?   where a put back of that kind lands (the glow's
---                          ghost, answer 73): the spot under the cursor if it takes the kind and has room, else the
---                          nearest such spot to `at`; never a Grill or Scrap spot; nil when none
+--   ToolIntent.landing(kind, standing, spot, at) -> Spot?, Point?   where a put back of that kind lands (the glow's ghost,
+--                          answer 73): the spot under the cursor when it takes the kind and has room, never a Grill or
+--                          Scrap spot; nil otherwise
 -- An Intent's fields are the act's arguments: key (a table's key, or Hand.TARGET.Held for a held-out glass), id (an entry,
 -- or the diner's name for a held-out glass), spot and at (the landing, for PutBack, Grill and Scrap), stow (a bottle's
 -- pick puts the tool away first).
@@ -45,7 +47,7 @@ local ToolRules = require("./ToolRules")
 local ToolIntent = {}
 
 export type IntentName = ToolNames.ToolAct | Hand.Act | "None"
-export type Why = Hand.Reason | "Empty" | "Mismatch" | "Nothing"
+export type Why = Hand.Reason | "Full" | "Empty" | "Mismatch" | "Nothing"
 export type Input = "Click" | "Tap" | "Gamepad" | "Backspace"
 
 -- The tool out: its Hand.ITEM kind, whether it is an empty glass or cup, and whether it is a full soju shot.
@@ -102,7 +104,7 @@ ToolIntent.INTENT = table.freeze({
 
 ToolIntent.WHY = table.freeze({
 	Busy = ToolNames.REASON.Busy :: Why,
-	Spot = ToolNames.REASON.Spot :: Why,
+	Full = "Full" :: Why,
 	Empty = "Empty" :: Why,
 	Mismatch = "Mismatch" :: Why,
 	Nothing = "Nothing" :: Why,
@@ -140,7 +142,6 @@ end
 
 function ToolIntent.landing(
 	kind: string,
-	spots: { Spots.Spot },
 	standing: { Spots.Standing },
 	spot: Spots.Spot?,
 	at: Spots.Point?
@@ -148,24 +149,7 @@ function ToolIntent.landing(
 	if spot ~= nil and takes(spot, kind, standing) then
 		return spot, Spots.landing(spot, at)
 	end
-	local from: Spots.Point? = at
-	if from == nil and spot ~= nil then
-		from = spot.centre
-	end
-	if from == nil then
-		return nil, nil
-	end
-	local candidates: { Spots.Spot } = {}
-	for _, s in spots do
-		if NOT_PUT_BACK[s.kind] ~= true then
-			table.insert(candidates, s)
-		end
-	end
-	local nearest = Spots.nearest(candidates, from, kind, standing)
-	if nearest == nil then
-		return nil, nil
-	end
-	return nearest, Spots.landing(nearest, from)
+	return nil, nil
 end
 
 -- an intent onto a spot on the table: the spot and its landing
@@ -207,7 +191,13 @@ local function mix(hit: Hit): Intent?
 	return nil
 end
 
--- on your own table: fold, grill, scrap or put back (answers 18, 70 to 73)
+-- off every spot: a bite or sip, or nothing to sip from an empty glass or cup
+local function useOrEmpty(tool: Tool): Intent
+	return if tool.empty then none(W.Empty) else make(N.Use)
+end
+
+-- on your own table: fold, grill, scrap, put back on the spot under the cursor, or a bite or sip off every spot
+-- (answers 18, 70 to 73, 140, 143)
 local function ownTable(tool: Tool, hit: Hit): Intent
 	local kind, spot = tool.kind, hit.spot
 	if kind == I.Piece and hit.itemKind == I.Leaf and hit.ownPlate and hit.item ~= nil then
@@ -221,9 +211,12 @@ local function ownTable(tool: Tool, hit: Hit): Intent
 	if spot ~= nil and spot.kind == K.Scrap and not Hand.isDrink(kind :: Hand.ItemKind) then
 		return onto(N.Scrap, hit, spot, Spots.landing(spot, hit.at))
 	end
-	local landed, at = ToolIntent.landing(kind, hit.spots, hit.standing, spot, hit.at)
+	if spot == nil then
+		return useOrEmpty(tool)
+	end
+	local landed, at = ToolIntent.landing(kind, hit.standing, spot, hit.at)
 	if landed == nil or at == nil then
-		return none(W.Spot)
+		return none(W.Full)
 	end
 	return onto(N.PutBack, hit, landed, at)
 end
@@ -246,10 +239,7 @@ local function withTool(tool: Tool, hit: Hit): Intent
 	if hit.ownTable then
 		return ownTable(tool, hit)
 	end
-	if tool.empty then
-		return none(W.Empty)
-	end
-	return make(N.Use)
+	return useOrEmpty(tool)
 end
 
 function ToolIntent.press(held: Held, hit: Hit, input: Input): Intent

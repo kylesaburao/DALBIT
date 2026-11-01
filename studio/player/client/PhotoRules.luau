@@ -21,6 +21,12 @@
 --   PhotoRules.topHeight(lines?, sizes)             the top plate's height: its padding, the controls row and, with a
 --                                                   hint's lines, a rule and the lines, all sizes fixed px, so the
 --                                                   plate is as tall as its content and never its screen's height
+-- The bookkeeping (PhotoHold holds the HUD by events with it):
+--   PhotoRules.holdOne(held, gui)                   a gui that is on turned off and held; an owner's gui turned on
+--                                                   mid photo mode, off again and still held
+--   PhotoRules.drop(held, gui)                      a gui that left PlayerGui, no longer held
+--   PhotoRules.release(held)                        every held gui back on; held emptied
+--   PhotoRules.save / restore, coreOff / coreBack   the camera's fields and the core UI, back as they were
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.PhotoRules. Mirror of studio/player/client/PhotoRules.luau in the
 -- project folder.
 local HudNames = require("./HudNames")
@@ -105,16 +111,18 @@ function PhotoRules.restore(obj, saved: { [string]: any }, fields: { string })
 	end
 end
 
--- every gui in guis that skip(gui) passes over and is Enabled turned off and added to held (gui -> true), so release
--- turns back on exactly those. skip comes first, so a child with no Enabled (a Folder, a script) is never read. Run
--- again while hidden, it takes a gui its owner turned back on too.
-function PhotoRules.hold(held: { [any]: boolean }, guis: { any }, skip: (any) -> boolean)
-	for _, gui in guis do
-		if not skip(gui) and gui.Enabled then
-			held[gui] = true
-			gui.Enabled = false
-		end
+-- one gui, when Enabled, turned off and added to held (gui -> true), so release turns back on exactly those; run again
+-- when its owner turns it back on mid photo mode, it is off again and still held
+function PhotoRules.holdOne(held: { [any]: boolean }, gui: any)
+	if gui.Enabled then
+		held[gui] = true
+		gui.Enabled = false
 	end
+end
+
+-- a gui that left (its owner took it out of PlayerGui or destroyed it) dropped from held: it is not turned back on
+function PhotoRules.drop(held: { [any]: boolean }, gui: any)
+	held[gui] = nil
 end
 
 -- every held gui turned back on; held emptied

@@ -5,7 +5,8 @@
 -- as its classes (FoodRules.classes) through FoodBus.order, with the basket as its payload and the table's place as its
 -- `place` (a gift's too); a refill item (MenuData's `refill`) fills the table's banchan dishes again when its tray
 -- arrives (FoodLay.lay). CHECK marks the meal checked, shows THANK YOU and 0 WON on the tablet and takes the table's
--- finished dishes away; a server brings it (FoodBus.bill). A gift goes to FoodBus.gift from a player seated at another
+-- finished dishes away; a server brings it (FoodBus.bill). Each acts on the player's record at that table, their meal
+-- or their tab (FoodState.mealAt). A gift goes to FoodBus.gift from a player seated at another
 -- table; its delivered items carry GiftFrom and GiftName, and GiftEvent fires with the table's seated players.
 -- No silent refusals (bug triage 2026-10-31, bug 1): a request the MENU refuses (MenuServer.hooks.onRefused) and an
 -- order that can't reach the kitchen (no kitchen running: FoodNotice.REASON.NoKitchen; no ticket taken, the table at no
@@ -15,7 +16,8 @@
 --       FoodBus, notice (FoodNotice's) }; world: FoodWorld's; st: FoodState's (its meals); lay: FoodLay's; meals:
 --       FoodMeals'; tablets: FoodTablets'
 --   install()                   sets MenuServer.hooks: mayOrderAt (Tables.mayOrder, C8), mayCheckAt, onOrder, placeOf,
---       whereOf, openOf, onOpen, onCheck, onGift, onRefused
+--       whereOf, openOf, onOpen, onCheck, onGift, onRefused. onOrder returns true only when the kitchen took a ticket
+--       (false for NoKitchen and NotServed), which MenuServer answers the panel with, so it puts a refused basket back
 --   sendGift(from, key, itemKey, payload) -> (ok, reason?)   FoodBus.sendGift: a ticket for a table with a seated party,
 --       at player priority, each gift its own ticket owner (FoodNames.GIFT)
 --   onDelivered(tray)           FoodBus.Delivered: the tray laid (FoodLay.lay, which marks a gift's entries), GiftEvent for
@@ -55,12 +57,13 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 		warn("FoodHooks: " .. why)
 	end
 
-	local function toKitchen(player: Inst, key: string, items: any, payload: any)
+	-- the order to the kitchen: true when it took a ticket, else false (the player is told why)
+	local function toKitchen(player: Inst, key: string, items: any, payload: any): boolean
 		local _, seat = seatOf(player)
 		if not FoodBus.order then
 			say("no kitchen running for " .. player.Name .. "'s order")
 			notice.tell(player, FoodNotice.REASON.NoKitchen)
-			return
+			return false
 		end
 		local tickets = FoodBus.order({
 			owner = player,
@@ -73,7 +76,9 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 		if not tickets then
 			say(key .. " is at no table the house serves: " .. player.Name .. "'s order is not made")
 			notice.tell(player, FoodNotice.REASON.NotServed)
+			return false
 		end
+		return true
 	end
 
 	local function install()
@@ -92,13 +97,13 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 		function hooks.mayCheckAt(player: Inst, key: string): boolean
 			return (seatOf(player)) == key or Setting.assigned(player, key)
 		end
-		function hooks.onOrder(player: Inst, key: string, basket: { [string]: number })
+		function hooks.onOrder(player: Inst, key: string, basket: { [string]: number }): boolean
 			-- an order at their place: a place re-taken after a CHECK holds again (item 41: Setting.ordered, when
 			-- Setting has it)
 			if Setting.ordered then
 				Setting.ordered(player, key)
 			end
-			toKitchen(player, key, FoodRules.classes(basket, menuItems, T), { basket = basket })
+			return toKitchen(player, key, FoodRules.classes(basket, menuItems, T), { basket = basket })
 		end
 		hooks.placeOf = tablets.placeOf
 		-- a refused order or check: the player sees why (the server's log keeps nothing: a refusal is the rules working)
@@ -119,19 +124,21 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 		function hooks.openOf(player: Inst, key: string)
 			return meals.openAt(player, key)
 		end
-		-- a panel opened: its orders and gifts go out again at the next pass
-		function hooks.onOpen(player: Inst, _key: string)
-			local meal = st.meals[player]
-			if meal then
+		-- a panel opened: the orders and gifts of the player's record there (their meal or tab, FoodState.mealAt) go out
+		-- again at the next pass
+		function hooks.onOpen(player: Inst, key: string)
+			local meal = FoodState.mealAt(st, player, key)
+			if meal ~= nil then
 				meal.sent, meal.giftSent = nil, nil
 			end
 		end
 		-- the check (decision 41), asked for once a sitting: the tablet and the panel show it at the next pass, and the
 		-- table is cleared; a server brings it (FoodBus.bill). A press while the bill is not yet posted (no server
-		-- covered the table, or the player had no seat) asks for it again
+		-- covered the table, or the player had no seat) asks for it again. It is the record's at that table
+		-- (FoodState.mealAt): at a tablet place beside a held grill place, the tab's alone, and the grill meal stays
 		function hooks.onCheck(player: Inst, key: string)
-			local meal = st.meals[player]
-			if not (meal and meal.key == key) then
+			local meal = FoodState.mealAt(st, player, key)
+			if meal == nil then
 				return
 			end
 			-- where the check is brought: their seat there, or, stood already, their place's seat (read before the

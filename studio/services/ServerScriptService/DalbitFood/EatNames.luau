@@ -9,7 +9,8 @@
 --   EatNames.ARG      the shapes of a hand act's arguments (Eat.HAND, HandServer)
 --   EatNames.WHY      the reasons Eat itself gives for an act that does not stand (Interact.check gives the rest)
 --   EatNames.PART     part and weld names: FoodModels' liquid and foam (on a glass's or bottle's copy), the
---                     chopsticks' parts, the held model's welds
+--                     held utensil's parts (the chopsticks', the tongs', the spoon's handle and bowl), the held
+--                     model's welds
 --   EatNames.RIG      the character's root part and Humanoid (a class name)
 --   EatNames.MODULE   the ModuleScripts and folders Eat.connect requires
 --   EatNames.CONFIG   the published Configuration's derived attribute names (Eat.publish; FoodClient reads them)
@@ -85,7 +86,10 @@ EatNames.WHY = table.freeze({
 EatNames.PART = table.freeze({
 	Liquid = "Liquid",
 	Foam = "Foam",
-	Chopstick = "Chopstick",
+	Chopstick = "Chopstick", -- each stick of the held chopsticks (HeldUtensil)
+	Tong = "Tong", -- each arm of the held tongs
+	SpoonHandle = "SpoonHandle", -- the held spoon's handle
+	SpoonBowl = "SpoonBowl", -- the held spoon's bowl at its tip
 	Morsel = "Morsel",
 	HeldWeld = "HeldWeld",
 	HeldGrip = "HeldGrip",
