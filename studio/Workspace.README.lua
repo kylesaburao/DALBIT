@@ -3255,8 +3255,8 @@ CROSS LEGS, CHIN ON HAND and ARM OVER BACK, played on the player's Animator
 (client modules SeatPoses, SeatPoseNames, SeatPoseRules, SeatPosePlayer). A pose
 holds until the player stands, picks another (picking the playing one stops it)
 or picks something up (Kit.Food.Eat's held attributes); poses show dimmed while
-holding something, and until their upload ids are set (SeatPoses.Ids, 0 until
-then). The NPC diners use the same ids (b1).
+holding something, or while a pose has no id (SeatPoses.Ids holds the four
+uploads). The NPC diners use the same ids (b1).
 Players' dances (brief 18 items 16 and 34): the DANCE panel's dances (on its tabs
 CLUB, HARD and MORE, a grouping apart from the crowd's Kit.ClubLife.Moves sets)
 play through ReplicatedStorage.DalbitPlayer.DancePlay, by the crowd's rule
