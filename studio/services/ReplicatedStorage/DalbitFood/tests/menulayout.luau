@@ -132,8 +132,7 @@ local MEASURED = {
 		["ABCDEFGHIJKLMNOPQRSTUVWXYZ"] = 221.5, ["0123456789"] = 71, ["'-,/:"] = 17.5,
 	},
 	Label = {
-		["STACKED COUPES FOR THE BOOTH"] = 190.5, ["SHARING BOARD, CUTS AND SSAM"] = 187,
-		["BOURBON, JUJUBE, BLACK SUGAR"] = 187, ["MELTING DOME, WARM CARAMEL"] = 182, ["UNBROKEN"] = 63.5,
+		["UNBROKEN"] = 63.5,
 		["TABLE 144 / 144"] = 82.5, ["CHEF'S PLATE"] = 75, ["NO TABLE SEATED TO SEND TO"] = 167.5,
 		["ABCDEFGHIJKLMNOPQRSTUVWXYZ"] = 193, ["0123456789"] = 61.5, ["'-,/:|"] = 18.5,
 	},
@@ -263,8 +262,9 @@ test("Kit.Food.Menu: every size on the Unit grid, the chips whole Units, the ord
 end)
 
 -- ---------------------------------------------------------------- the panel on the screen
--- brief 36 answer 22: the list aims for one whole card row (on desktop), else MinListRows rows (on a phone); YOUR
--- ORDERS' window shrinks first, a line at a time down to one, then the bar's rails fold
+-- brief 36 answers 22 and 24: the list aims for one whole card row (on desktop), else MinListRows rows (on a phone);
+-- YOUR ORDERS' window shrinks first, a line at a time down to one, then the bar's rails fold, then YOUR ORDERS folds to
+-- its heading
 local AIM = { [DESKTOP] = "card", [PHONE] = "rows" }
 for _, screen in SCREENS do
 	test(screen.name .. ": the panel inside the margins, clear of the edge discs, the list whole rows at its aim", function()
@@ -283,8 +283,9 @@ for _, screen in SCREENS do
 			eq(a.listH, L.list(a.rows), what .. " the list whole rows")
 			truthy(a.rows >= 1 and a.rows <= V.ListRows, what .. " one to ListRows rows")
 			eq(a.contentH % D.Unit, 0, what .. " the panel's height on the grid")
-			truthy(a.lines >= 1 and a.lines <= V.OrdersLines, what .. " one to OrdersLines lines of orders")
-			truthy(not a.folded or a.lines == 1, what .. " the rails fold only once the orders are down to one line")
+			truthy(a.lines >= 0 and a.lines <= V.OrdersLines, what .. " up to OrdersLines lines of orders")
+			truthy(not a.folded or a.lines <= 1, what .. " the rails fold only once the orders are down to one line")
+			truthy(a.lines > 0 or a.folded, what .. " YOUR ORDERS folds to its heading only after the rails")
 			if AIM[screen] == "card" then
 				truthy(a.listH >= L.cardH, string.format("%s the list (%.1f) holds a card row (%.1f)", what, a.listH, L.cardH))
 			else
@@ -314,6 +315,14 @@ test("the fit shrinks YOUR ORDERS before it folds the rails, and stops at its ai
 	eq(f.lines, 1, "one line")
 	eq(f.folded, true, "the rails folded")
 	eq(L.bar(true), OrderBarRules.layout(V, true).height, "the folded bar's height")
+	-- with room only once YOUR ORDERS folds to its heading: no lines, unless a tap opened it
+	local heading = L.fixed(headH, 0, true)
+	f = MenuLayout.fit(L, V, MOST_TABS, heading + L.list(cardRows))
+	eq(f.lines, 0, "folded to its heading")
+	eq(L.orders(0), V.LabelHeight, "the heading alone")
+	eq(L.window(0), 0, "no window")
+	f = MenuLayout.fit(L, V, MOST_TABS, heading + L.list(cardRows), true)
+	eq(f.lines, 1, "opened by a tap: one line")
 	truthy(L.bar(true) < L.bar(false), "folding saves the rails' room")
 end)
 
@@ -437,17 +446,18 @@ end
 local CARD = Kit.Food.Menu.Card
 local cardInnerW = MenuCardLayout.width(L.rowW - 2 * D.RingWidth, CARD.Columns, D) - 2 * D.RowGap
 
--- brief 36 answer 23: a name stays one row, shrunk to fit beside its tag down to NameMinTextSize; an English line stays
--- one row at the Label size. The test lists what still overflows at its floor.
+-- brief 36 answers 23 and 25: a name stays one row, shrunk to fit the card down to NameMinTextSize; an English line stays
+-- one row at the Label size; nothing overflows at its floor (the test lists any that does).
 test("the MENU cards: every name one row, shrunk to fit down to NameMinTextSize; every English line one row", function()
 	eq(V.NameMinTextSize, D.LabelTextSize, "the name's floor is the Label size")
 	local shrunk, over = {}, {}
 	for _, item in MenuData.items do
-		local tagW = if item.tag ~= nil then L.tagW(item.tag) else 0
-		local n = MenuCardText.name(measure(item.name, "Chip"), tagW, cardInnerW, gap, D.ChipTextSize, V.NameMinTextSize)
+		-- the tag stands on the picture's corner (answer 25), RowGap in from its edges: the name has the card's width
+		local n = MenuCardText.name(measure(item.name, "Chip"), 0, cardInnerW, gap, D.ChipTextSize, V.NameMinTextSize)
 		truthy(n.px <= D.ChipTextSize and n.px >= V.NameMinTextSize, item.name .. ": its size between floor and Chip")
 		if item.tag ~= nil then
-			truthy(n.tagX + tagW <= cardInnerW + EPS, item.name .. ": its tag inside the card")
+			truthy(L.tagW(item.tag) + 2 * gap <= cardInnerW + EPS, item.name .. ": its tag inside the picture")
+			truthy(D.TagHeight + 2 * gap <= Kit.Food.Menu.Card.PictureHeight, item.name .. ": its tag inside the picture")
 		end
 		if n.px < D.ChipTextSize then
 			table.insert(shrunk, string.format("%s %dpx", item.name, n.px))
@@ -464,6 +474,7 @@ test("the MENU cards: every name one row, shrunk to fit down to NameMinTextSize;
 	print(string.format("      the card's text %.1f wide; shrunk: %s", cardInnerW,
 		if #shrunk > 0 then table.concat(shrunk, ", ") else "none"))
 	print(string.format("      OVERFLOW at the floor: %s", if #over > 0 then table.concat(over, "; ") else "none"))
+	eq(#over, 0, "names and English lines overflowing at their floor")
 end)
 
 test("a name shrinks just enough, never below its floor; its tag a gap after it", function()

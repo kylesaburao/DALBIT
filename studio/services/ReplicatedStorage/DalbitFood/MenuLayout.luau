@@ -12,8 +12,9 @@
 --               MenuLayout.fit: the panel on a screen (brief 22 item 39, brief 36 answer 22): the item list as many
 --               whole rows (RowHeight, RowGap) as fit, one to ListRows, never a cut row. It aims for a list that holds
 --               one whole card row, else MinListRows rows; to reach it, YOUR ORDERS' window shrinks first, a line at a
---               time from OrdersLines down to one scrolling line, and then the order bar's rails fold into the
---               counters' words; the tabs stand in their grid, and in one row that scrolls across only when no step
+--               time from OrdersLines down to one scrolling line, then the order bar's rails fold into the counters'
+--               words, and last YOUR ORDERS folds down to its heading (answer 24: a tap on the heading opens it, and an
+--               open YOUR ORDERS never folds: fit's ordersOpen); the tabs stand in their grid, and in one row that scrolls across only when no step
 --               reaches the aim with the grid;
 --   the words   MenuLayout.where: the title row's TABLE 12 | SEAT 3 (Kit.Food.Place's formats); MenuLayout.orderLine:
 --               an open order's one row, its first item and +N MORE.
@@ -42,7 +43,7 @@ export type Layout = {
 }
 
 -- the panel on a screen (MenuLayout.fit): its height, its list's height and rows, whether the tabs scroll, the head's
--- height, YOUR ORDERS' lines and whether the bar's rails are folded
+-- height, YOUR ORDERS' lines (0: folded down to its heading) and whether the bar's rails are folded
 export type Fit = {
 	contentH: number,
 	listH: number,
@@ -97,12 +98,13 @@ function MenuLayout.new(V: any, measure: Measure, trackH: (rows: number) -> numb
 	function L.bar(folded: boolean): number
 		return OrderBarRules.layout(V, folded).height
 	end
-	-- YOUR ORDERS' window `lines` order rows tall, and the section: its heading, RowGap, the window
+	-- YOUR ORDERS' window `lines` order rows tall, and the section: its heading, RowGap, the window (0 lines: folded
+	-- down to its heading)
 	function L.window(lines: number): number
-		return lines * V.OrderRowHeight + (lines - 1) * gap
+		return if lines > 0 then lines * V.OrderRowHeight + (lines - 1) * gap else 0
 	end
 	function L.orders(lines: number): number
-		return V.LabelHeight + gap + L.window(lines)
+		return if lines > 0 then V.LabelHeight + gap + L.window(lines) else V.LabelHeight
 	end
 	-- the panel's height less its item list: PanelPadding over and under, the head, the bar and YOUR ORDERS, the four
 	-- sections SectionGap apart
@@ -113,10 +115,11 @@ function MenuLayout.new(V: any, measure: Measure, trackH: (rows: number) -> numb
 end
 
 -- The panel with `shown` tabs, at most `maxH` tall (the screen's height inside ScreenMargin, in GUI units), as the
--- header says: the first step (YOUR ORDERS at OrdersLines, then a line fewer at a time, then the rails folded) whose list
+-- header says: the first step (YOUR ORDERS at OrdersLines, then a line fewer at a time, then the rails folded, then
+-- YOUR ORDERS folded to its heading unless `ordersOpen`) whose list
 -- reaches one card row, with the tabs in their grid, else in one scrolling row; failing that, the first that reaches
 -- MinListRows rows the same way; failing that, the last step's. The height passes maxH only when one row does not fit.
-function MenuLayout.fit(L: Layout, V: any, shown: number, maxH: number): Fit
+function MenuLayout.fit(L: Layout, V: any, shown: number, maxH: number, ordersOpen: boolean?): Fit
 	local canScroll = L.head(shown) > 1
 	local function at(lines: number, folded: boolean, scroll: boolean): Fit
 		local _, headH = L.head(shown, scroll)
@@ -138,6 +141,9 @@ function MenuLayout.fit(L: Layout, V: any, shown: number, maxH: number): Fit
 		table.insert(steps, { lines = lines, folded = false })
 	end
 	table.insert(steps, { lines = 1, folded = true })
+	if ordersOpen ~= true then
+		table.insert(steps, { lines = 0, folded = true })
+	end
 	local function first(reaches: (f: Fit) -> boolean): Fit?
 		for _, scroll in { false, true } do
 			if scroll and not canScroll then

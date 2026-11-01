@@ -55,14 +55,8 @@ export type BarDeps = { chrome: MenuChrome.Chrome, V: any, look: (name: string) 
 
 function OrderBarDraw.bar(deps: BarDeps): Bar
 	local chrome, V, look = deps.chrome, deps.V, deps.look
-	local led: Color3?, litAlpha: number?, fillAlpha: number?, borderAlpha: number?, hairline: number? =
+	local led: Color3, litAlpha: number, fillAlpha: number, borderAlpha: number, hairline: number =
 		look(LOOK.Led), look(LOOK.Lit), look(LOOK.Fill), look(LOOK.Border), look(LOOK.Hairline)
-	if led == nil or litAlpha == nil or fillAlpha == nil or borderAlpha == nil or hairline == nil then
-		warn(
-			"OrderBarDraw: Kit.Display has no rail look yet (Led, RailFillTransparency, RailBorderTransparency, "
-				.. "Hairline); the counters' rails stay hidden"
-		)
-	end
 
 	local function footer(parent: Instance, text: string): Footer
 		local chip = HudChips.chip(parent, { text = text, kind = HudNames.ChipKind.Footer })
@@ -87,16 +81,12 @@ function OrderBarDraw.bar(deps: BarDeps): Bar
 		local fill = chrome.frame(track, UDim2.fromScale(0, 1), NAMES.Fill)
 		chrome.corner(track, chrome.round)
 		chrome.corner(fill, chrome.round)
-		if led ~= nil and litAlpha ~= nil and fillAlpha ~= nil and borderAlpha ~= nil and hairline ~= nil then
-			track.BackgroundColor3, track.BackgroundTransparency = led, fillAlpha
-			fill.BackgroundColor3, fill.BackgroundTransparency = led, litAlpha
-			local border = Instance.new("UIStroke")
-			border.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-			border.Color, border.Transparency, border.Thickness = led, borderAlpha, hairline
-			border.Parent = track
-		else
-			track.Visible = false
-		end
+		track.BackgroundColor3, track.BackgroundTransparency = led, fillAlpha
+		fill.BackgroundColor3, fill.BackgroundTransparency = led, litAlpha
+		local border = Instance.new("UIStroke")
+		border.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		border.Color, border.Transparency, border.Thickness = led, borderAlpha, hairline
+		border.Parent = track
 		local function set(fraction: number)
 			fill.Size = UDim2.fromScale(math.clamp(fraction, 0, 1), 1)
 		end

@@ -4,8 +4,9 @@
 -- Every shared component goes through deps.parts (MenuParts: the stepper, the row actions, the icons).
 --   the items as ordering cards (brief 31 6b3-F; deps.cards, a MenuCard set scrolling in the list), Kit.Food.Menu.Card's
 --     Columns a row in one grid: each the item's real model (deps.model: MenuCardFood's builder, the table's own recipe;
---     its glyph's icon for an item with none), its name on one row (at the Chip size, or shrunk to fit beside its tag
---     down to NameMinTextSize: MenuCardText.name) with its tag after it, and its English line on one row under it; then the
+--     its glyph's icon for an item with none) with its tag on the picture's top right corner, its name on one row across
+--     the card (at the Chip size, or shrunk to fit down to NameMinTextSize: MenuCardText.name), and its English line on
+--     one row under it; then the
 --     stepper, its count in the basket over MaxPerItem, centred in the footer; a tap on the picture adds one; the card's
 --     ring is Lit while the basket holds the item; while a gift's item is being picked a PICK row action stands in the
 --     stepper's place and a tap on the picture picks it too;
@@ -44,6 +45,7 @@ local MenuRows = {}
 
 local Ring, Role, Size = MenuChrome.Ring, MenuChrome.Role, MenuChrome.Size
 local Kind = MenuParts.Kind
+local TAG_Z = 2 -- a tag over the picture's model (its ViewportFrame)
 -- the rows' instance names
 local NAMES = table.freeze({
 	Table = "Table",
@@ -137,9 +139,8 @@ function MenuRows.new(deps: Deps): Rows
 
 	-- the item's name on one row in its card (MenuCardText.name): its text size, its width and where its tag stands
 	local function nameOf(item: MenuData.Item): MenuCardText.Name
-		local tagW = if item.tag ~= nil then L.tagW(item.tag) else 0
 		local nameW = HudText.width(item.name, MenuCardText.Size.Name)
-		return MenuCardText.name(nameW, tagW, box.innerW, rowGap, V.ChipTextSize, V.NameMinTextSize)
+		return MenuCardText.name(nameW, 0, box.innerW, rowGap, V.ChipTextSize, V.NameMinTextSize)
 	end
 
 	-- A card's footer: the stepper, or the PICK row action while a gift's item is picked, both centred; returns them and
@@ -198,8 +199,10 @@ function MenuRows.new(deps: Deps): Rows
 			end,
 		})
 		if item.tag ~= nil then
-			local tag = parts.tag(card.nameRow, item.tag)
-			tag.AnchorPoint, tag.Position = Vector2.new(0, 0.5), UDim2.new(0, n.tagX, 0.5, 0)
+			-- the tag on the picture's top right corner, RowGap in, over the model (brief 36 answer 25)
+			local tag = parts.tag(card.picture, item.tag)
+			tag.AnchorPoint, tag.Position = Vector2.new(1, 0), UDim2.new(1, -rowGap, 0, rowGap)
+			tag.ZIndex = TAG_Z
 		end
 		local stepper, pick, setShown = footer(card.footer, item.key)
 		return {

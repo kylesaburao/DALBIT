@@ -30,7 +30,8 @@
 --   Spec: key (the model's template key), name, order, build () -> Model? (the item's model, parented anywhere),
 --         tap () -> (), fallback ((picture: Frame) -> ())?, wholeCard boolean?, english string?, namePx number?,
 --         nameWidth number?, nameSize string? (a HudText size; Label without)
---   Card: frame, nameRow (the name's rows), name (its TextLabel), footer (the caller's), box, ring(role) (Kit.Display's
+--   Card: frame, picture (the caller may lay a mark on it), nameRow (the name's row), name (its TextLabel), footer (the
+--         caller's), box, ring(role) (Kit.Display's
 --         ring roles)
 --   cards.clear()                    every card's connections and pending pictures, ended when the list is made again
 --                                    (the caller destroys the frames); the templates stay
@@ -83,6 +84,7 @@ export type Spec = {
 
 export type Card = {
 	frame: Frame,
+	picture: Frame,
 	nameRow: Frame,
 	name: TextLabel,
 	footer: Frame,
@@ -359,6 +361,7 @@ function MenuCard.new(deps: Deps): Cards
 		queue()
 		return {
 			frame = frame,
+			picture = picture,
 			nameRow = nameRow,
 			name = name,
 			footer = footer,

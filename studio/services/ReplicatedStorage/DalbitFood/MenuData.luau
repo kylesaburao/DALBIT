@@ -240,7 +240,7 @@ MenuData.items = {
 	makeItem(
 		"WagyuFlight",
 		"CULTIVATED WAGYU FLIGHT",
-		"LAB-GROWN A5, THREE GRADES",
+		"LAB-GROWN A5, 3 GRADES",
 		"GRILL",
 		"MeatThin",
 		TABLE,
@@ -252,12 +252,12 @@ MenuData.items = {
 	makeItem("Saesongi", "SAESONGI", "SIX KING OYSTER SLICES", "GRILL", "Set", TABLE, "grate", MUSHROOM),
 
 	-- SETS: meat for the whole table
-	makeItem("MoonlightSet", "MOONLIGHT SET", "PORK AND BEEF FOR THE TABLE", "SETS", "Set", TABLE, "board"),
+	makeItem("MoonlightSet", "MOONLIGHT SET", "PORK AND BEEF TO SHARE", "SETS", "Set", TABLE, "board"),
 	makeItem("PorkSet", "PORK SET", "PORK CUTS FOR THE TABLE", "SETS", "Set", TABLE, "board", { meat = "Pork" }),
 	makeItem(
 		"SixHundredBoard",
 		"600 M BOARD",
-		"SHARING BOARD, CUTS AND SSAM",
+		"BOARD, CUTS AND SSAM",
 		"SETS",
 		"Set",
 		TABLE,
@@ -282,7 +282,7 @@ MenuData.items = {
 	makeItem(
 		"MidnightNaengmyeon",
 		"MIDNIGHT NAENGMYEON",
-		"BLACK BUCKWHEAT, ICE BROTH",
+		"BUCKWHEAT, ICE BROTH",
 		"PLATES",
 		"Plate",
 		COOKED,
@@ -304,7 +304,7 @@ MenuData.items = {
 	makeItem("BarleyTea", "BARLEY TEA", "ROASTED BARLEY TEA", "DRINKS", "Drink", DRINK, "glass"),
 	makeItem("Eclipse", "ECLIPSE", "BLACK SOJU, VIOLET CITRUS", "DRINKS", "Drink", DRINK, "glass"),
 	makeItem("FullMoon", "FULL MOON", "YUJA AND HONEY HIGHBALL", "DRINKS", "Drink", DRINK, "glass"),
-	makeItem("Halo", "HALO", "OMIJA AND PEAR, NO ALCOHOL", "DRINKS", "Drink", DRINK, "glass"),
+	makeItem("Halo", "HALO", "OMIJA AND PEAR, NO ABV", "DRINKS", "Drink", DRINK, "glass"),
 	makeItem(
 		"Moonwater",
 		"MOONWATER",
@@ -318,22 +318,14 @@ MenuData.items = {
 	makeItem(
 		"UmbraOldFashioned",
 		"UMBRA OLD FASHIONED",
-		"BOURBON, JUJUBE, BLACK SUGAR",
+		"BOURBON, JUJUBE, SUGAR",
 		"DRINKS",
 		"Drink",
 		UMBRA,
 		"glass",
 		{ also = AFTER_DARK }
 	),
-	makeItem(
-		"ChampagneTower",
-		"MOONLIGHT CHAMPAGNE TOWER",
-		"STACKED COUPES FOR THE BOOTH",
-		"DRINKS",
-		"Drink",
-		ECLIPSE,
-		"coupe"
-	),
+	makeItem("ChampagneTower", "CHAMPAGNE TOWER", "COUPES FOR THE BOOTH", "DRINKS", "Drink", ECLIPSE, "coupe"),
 
 	-- DESSERTS
 	makeItem("BlackSesameMoon", "BLACK SESAME MOON", "BLACK SESAME PUDDING", "DESSERTS", "Dessert", SWEET, "scoop"),
@@ -351,7 +343,7 @@ MenuData.items = {
 	makeItem(
 		"BlackoutChocolate",
 		"BLACKOUT CHOCOLATE",
-		"MELTING DOME, WARM CARAMEL",
+		"MELTING DOME, CARAMEL",
 		"DESSERTS",
 		"Dessert",
 		SWEET,
@@ -382,7 +374,7 @@ MenuData.items = {
 	makeItem(
 		"LightstickSoda",
 		"LIGHTSTICK SODA",
-		"GRAPEFRUIT SODA, GLOW STICK",
+		"GRAPEFRUIT, GLOW STICK",
 		"SIGNATURE",
 		"Drink",
 		DRINK,
