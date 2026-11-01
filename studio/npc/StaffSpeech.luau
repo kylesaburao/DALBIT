@@ -1,0 +1,93 @@
+--!strict
+-- The staff's chat-bubble route (brief 22 item 45, brief 31 6b3-E): the one way any NPC staff member says a line, for
+-- the house life (LifeSpeech) and for other systems' staff (DalbitClub's, by requiring this module). A line goes over
+-- the speaker's head (its root part where the body has none) on every client through the house's HostLine
+-- (ReplicatedStorage.DalbitHouse.HostLine, made by LifeSetup), and HouseClient shows it with
+-- TextChatService:DisplayBubble. StaffLines picks the line and holds the rules of the rate limit.
+--
+--   StaffSpeech.say(model, action, text?) -> boolean -- text, or a line of StaffLines' action (StaffSpeech.ACTION), over
+--                            -- model's head, when the rate limit allows: one line per speaker every Kit.Npc.Speech.Gap
+--                            -- seconds, and at most Max lines per Window on each floor (the main floor, the lower
+--                            -- floor; LifeGeo.floorAt of the head). Whether it was said. A removed model, a missing
+--                            -- HostLine, an action with no lines or a model with no part to speak from is warned about
+--                            -- (rate-limited, Kit.Npc.Speech.WarnGap) and skipped
+--   StaffSpeech.ACTION       -- StaffLines.ACTION, the actions a caller names
+-- State: this module owns the rate limit's book (StaffLines.newBook, speakers as weak keys), its warnings' book and
+-- its own Random; nothing else reads or writes them.
+-- Kit values: Kit.Npc.Speech (Gap, Window, Max, WarnGap).
+-- ModuleScript at ServerScriptService.DalbitNpcs.StaffSpeech. Mirror of studio/npc/StaffSpeech.luau in the project
+-- folder.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local DalbitNpcs = script.Parent
+local D = require(DalbitNpcs.LifeDeps) :: any
+local N = require(DalbitNpcs.LifeNames) :: any
+local LifeGeo = require(DalbitNpcs.LifeGeo) :: any
+local TableJobs = require(DalbitNpcs.TableJobs) :: any
+
+local StaffLines = D.StaffLines
+local SPEECH = D.Kit.Npc.Speech
+
+local StaffSpeech = {}
+StaffSpeech.ACTION = StaffLines.ACTION
+
+-- this module's own state (see the header)
+local book = StaffLines.newBook()
+local warned: { [string]: number } = {}
+local rng = Random.new()
+
+local function warnLimited(reason: string, message: string)
+	if TableJobs.warnDue(warned, reason, os.clock(), SPEECH.WarnGap) then
+		warn("StaffSpeech: " .. message)
+	end
+end
+
+-- the house's HostLine, or nil while the house life has not made it
+local function relay(): RemoteEvent?
+	local house = ReplicatedStorage:FindFirstChild(N.Inst.DalbitHouse)
+	local remote = if house ~= nil then house:FindFirstChild(N.Inst.HostLine) else nil
+	if remote ~= nil and remote:IsA("RemoteEvent") then
+		return remote
+	end
+	return nil
+end
+
+-- the part a line shows over: the head, else the root part
+local function speakingPart(model: Model): BasePart?
+	for _, name in { N.Inst.Head, N.Inst.HumanoidRootPart } do
+		local part = model:FindFirstChild(name)
+		if part ~= nil and part:IsA("BasePart") then
+			return part
+		end
+	end
+	return model.PrimaryPart
+end
+
+function StaffSpeech.say(model: Model, action: string, text: string?): boolean
+	if model.Parent == nil then
+		warnLimited("Gone:" .. model.Name, model.Name .. "'s line skipped: its body is gone")
+		return false
+	end
+	local remote = relay()
+	if remote == nil then
+		warnLimited("NoHostLine", "a staff line skipped: ReplicatedStorage.DalbitHouse has no HostLine")
+		return false
+	end
+	local line = if text ~= nil then text else StaffLines.line(action, rng)
+	if line == nil then
+		warnLimited("NoLine:" .. action, "no line for the action " .. action)
+		return false
+	end
+	local part = speakingPart(model)
+	if part == nil then
+		warnLimited("NoPart:" .. model.Name, model.Name .. "'s line skipped: it has no head or root part")
+		return false
+	end
+	if not StaffLines.allow(book, model, LifeGeo.floorAt(part.Position), os.clock(), SPEECH) then
+		return false
+	end
+	remote:FireAllClients(part, line)
+	return true
+end
+
+return table.freeze(StaffSpeech)

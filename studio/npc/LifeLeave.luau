@@ -6,7 +6,8 @@
 -- shut car) and the stragglers let that car go and call the next (LiftWait at most, LiftTries calls in all). The
 -- party carries leaveFloor, waitCar, calling, depart (its ticket), missed, missedAt, liftCalls, boarding.
 --
---   LifeLeave.leaveStep(p, now)  -- the Leave state's step (a club party regroups first: LifeSeek.regroupStep)
+--   LifeLeave.leaveStep(p, now)  -- the Leave state's step (a club party regroups first: LifeSeek.regroupStep); each pass
+--                                -- the party may hear its goodbye (LifeSpeech.farewellStep)
 --   LifeLeave.gather(p)          -- the party gathers on lobby spots claimed for it (LifeParties.lobbyPoints)
 --   LifeLeave.callLift(p), board(p, ticket, now), ride(p, leaving, ticket), setOut(handed, ticket) -- the call, the
 --                                -- doors' end of waiting, the ride down, and the set out of the car at the street
@@ -23,6 +24,7 @@ local LifePlaces = require(DalbitNpcs.LifePlaces) :: any
 local LifeWalk = require(DalbitNpcs.LifeWalk) :: any
 local LifeParties = require(DalbitNpcs.LifeParties) :: any
 local LifeSeek = require(DalbitNpcs.LifeSeek) :: any
+local LifeSpeech = require(DalbitNpcs.LifeSpeech) :: any
 
 local Kit, Machine = D.Kit, D.Machine
 local Claims, NpcWalk, HouseRules = D.Claims, D.NpcWalk, D.HouseRules
@@ -247,6 +249,7 @@ end
 -- rider's request), then close with whoever is aboard (board). Stragglers let that car go before they call the next
 -- (LiftWait at most), LiftTries calls in all
 local function leaveStep(p: Party, now: number)
+	LifeSpeech.farewellStep(p) -- a staff member near says goodbye, once
 	if not p.entered or regroupStep(p, now) then
 		return
 	end

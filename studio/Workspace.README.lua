@@ -2610,7 +2610,7 @@ like ECLIPSE LIFE's, not building geometry.
         contract (arrive and depart, their tickets; floors "151" main,
         "150" lower, "G" the street). The parties ride the real cars
         (section 22): from G up to their floor, and down to G.
-  ReplicatedStorage.DalbitNpcs     HouseClient: the host's chat bubble.
+  ReplicatedStorage.DalbitNpcs     HouseClient: the staff's chat bubbles.
         Crowd (Configuration, made by Life when missing): Level, "Low",
         "Normal" (the default) or "Busy", written by servers only (the
         staff's Crowd verb and event mode); an unknown value reads as
@@ -2619,7 +2619,10 @@ like ECLIPSE LIFE's, not building geometry.
         level. A rise brings arrivals at the usual gap; a drop only
         stops arrivals until the house has thinned, nobody sent home.
   ReplicatedStorage.DalbitHouse    Configuration: Kit.Npc.Client (the
-        host's line) and the RemoteEvent HostLine.
+        host's line) and the RemoteEvent HostLine (every staff
+        chat bubble: the host's greeting, and every line said through
+        DalbitNpcs.StaffSpeech from StaffLines' table, rate-limited
+        per speaker and per floor by Kit.Npc.Speech).
   Workspace.DalbitHouse            the customers and the 23 staff, scaled
         1.2x, no name tags, each tagged DalbitNpc (5d's footsteps). Up to
         47 customers, one fewer per player, at least 16; parties of 1-6

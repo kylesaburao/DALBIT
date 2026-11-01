@@ -7,8 +7,9 @@
 -- Workspace.DalbitHouse (outside the Building, so its snapshot is unchanged, and not DalbitCrowd, which ClubLife clears).
 --
 -- Client values: ReplicatedStorage.DalbitHouse (a Configuration) carries one attribute per Kit.Npc.Client entry and a
--- RemoteEvent HostLine, fired with the host's head at each greeting. Destroying this script removes both folders, frees
--- its parties' claims, lets go of the doors it holds open and hands back its lift tickets.
+-- RemoteEvent HostLine, fired with the host's head at each greeting and with a head and a line for every other staff
+-- chat bubble (StaffSpeech.say). Destroying this script removes both folders, frees its parties' claims, lets go of
+-- the doors it holds open and hands back its lift tickets.
 --
 -- A controller pass every ControlTick seconds, mirroring the offline evening (studio/npc/tests/run.luau): the seat
 -- groups' view (SeatGroups; a group an NPC party holds counts as the NPCs', ClubLife's dancers' seats do not), an
