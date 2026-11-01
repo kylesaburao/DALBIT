@@ -35,9 +35,9 @@
 --   SkyNames.Other.<o>      -- other systems' folders and modules the sky finds by name (the build data, the context,
 --                           -- the house UI kit and the shared HudLayout and Scope, the player's HUD helpers and the
 --                           -- shared HUD components the staff panel draws with (HudNames, HudChips, HudTracks,
---                           -- HudInputs, HudLines), and the
---                           -- EVENTS tab's words, the sound's playlists, the celebrity visits, the club's folder and
---                           -- its LIGHTS and client names, and the clients' copies of the build's data and names),
+--                           -- HudInputs, HudLines), and the EVENTS tab's words, the sound's playlists, the celebrity
+--                           -- visits, the club's folder with its LIGHTS names, client names, LIGHTS values and blasts'
+--                           -- values, and the clients' copies of the build's data and names),
 --                           -- until their owners export them
 -- A script finds this module by its own name, written once in that script.
 -- ModuleScript at ReplicatedStorage.DalbitSky.SkyNames. Mirror of studio/sky/client/SkyNames.luau in the project
@@ -244,6 +244,8 @@ SkyNames.Other = table.freeze({
 	DalbitClub = "DalbitClub",
 	ClubLightsNames = "ClubLightsNames",
 	ClubClientNames = "ClubClientNames",
+	ClubLightsConfig = "ClubLightsConfig",
+	ClubBlastsConfig = "ClubBlastsConfig",
 	HudNames = "HudNames",
 	HudChips = "HudChips",
 	HudTracks = "HudTracks",

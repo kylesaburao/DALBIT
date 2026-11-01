@@ -1,6 +1,6 @@
 -- Offline tests for the staff tools' rules (the pure module studio/sky/StaffRules.luau: the MUSIC, CROWD, BANNER and
 -- EVENT requests, /music's words, the VISIT press's answer and the LIGHTS request against the club's ClubLightsNames;
--- the VISIT row's looks, studio/sky/client/VisitRow.luau; the LIGHTS row's lit chip, studio/sky/client/LightsRow.luau) and the values Kit publishes for them (Kit.Sound.Staff, Party, PartyShare and
+-- the VISIT row's looks, studio/sky/client/VisitRow.luau; the LIGHTS row's lit chip and momentary windows, studio/sky/client/LightsRow.luau) and the values Kit publishes for them (Kit.Sound.Staff, Party, PartyShare and
 -- Rotation, with ECLIPSE's mix drawn by studio/sound/Shuffle.luau; Kit.Atmosphere.Event, Banner and the Panel's tool
 -- entries; SkyNames' SkySync attributes, requests and commands against Kit's). Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
 -- studio/lifts/tests/hud.luau's). Run from the repo root:
@@ -114,9 +114,13 @@ test("a MUSIC request: a staff zone, a verb, and a pick's key on the list in for
 	eq(StaffRules.music("Hwa Rewind", ZONES, VERBS, listOf), nil, "not a verb")
 	eq(StaffRules.music("Hwa Pause now", ZONES, VERBS, listOf), nil, "a word too many")
 	eq(StaffRules.music("Dj Pick", ZONES, VERBS, listOf), nil, "a pick with no key")
-	eq(StaffRules.music("Dj Pick", ZONES, VERBS, function()
-		return nil
-	end), nil, "no playlists running")
+	eq(
+		StaffRules.music("Dj Pick", ZONES, VERBS, function()
+			return nil
+		end),
+		nil,
+		"no playlists running"
+	)
 end)
 
 test("/music: the zone by key or label, the verb and a pick's title, any case", function()
@@ -146,7 +150,8 @@ end)
 test("the event: on keeps what is in force and sets the party; off puts it back", function()
 	local E = { sky = "Night", crowd = "Busy" }
 	local party = { Dj = { "ClubA" }, Eclipse = { "ClubA", "ClubB" } }
-	local before = { sky = "Golden", crowd = "Low", lists = { Dj = { "DjA", "DjB" }, Eclipse = { "ClubA" } }, club = false }
+	local before =
+		{ sky = "Golden", crowd = "Low", lists = { Dj = { "DjA", "DjB" }, Eclipse = { "ClubA" } }, club = false }
 	local target, kept = StaffRules.event(true, before, nil, E, party)
 	assert(target and kept, "on: a state and a copy kept")
 	eq(target.sky, "Night", "on: the sky")
@@ -236,29 +241,32 @@ test("the crowd row: EVENT from each level, each level from EVENT, one segment l
 	eq(lit(w), "Busy", "a level while the event is off: that level lit")
 end)
 
-test("the crowd row locked (an automatic event night): EVENT lit, the levels disabled and shut, the reason shown", function()
-	local levels, EVENT = { "Low", "Normal", "Busy" }, "Event"
-	for _, eventOn in { true, false } do
-		local r = CrowdRow.state(levels, EVENT, "Busy", eventOn, true)
-		eq(r.lit, EVENT, "EVENT lit")
-		eq(r.roles[EVENT], "Primary", "EVENT Primary")
-		eq(r.open[EVENT], false, "EVENT takes no press")
-		for _, level in levels do
-			eq(r.roles[level], "Disabled", level .. " Disabled")
-			eq(r.open[level], false, level .. " takes no press")
+test(
+	"the crowd row locked (an automatic event night): EVENT lit, the levels disabled and shut, the reason shown",
+	function()
+		local levels, EVENT = { "Low", "Normal", "Busy" }, "Event"
+		for _, eventOn in { true, false } do
+			local r = CrowdRow.state(levels, EVENT, "Busy", eventOn, true)
+			eq(r.lit, EVENT, "EVENT lit")
+			eq(r.roles[EVENT], "Primary", "EVENT Primary")
+			eq(r.open[EVENT], false, "EVENT takes no press")
+			for _, level in levels do
+				eq(r.roles[level], "Disabled", level .. " Disabled")
+				eq(r.open[level], false, level .. " takes no press")
+			end
+			eq(r.reason, true, "the reason line shown")
 		end
-		eq(r.reason, true, "the reason line shown")
+		local free = CrowdRow.state(levels, EVENT, "Low", false, false)
+		eq(free.reason, false, "unlocked: no reason line")
+		for _, segment in { "Low", "Normal", "Busy", EVENT } do
+			eq(free.open[segment], true, segment .. " takes a press unlocked")
+		end
+		local p = Kit.Atmosphere.Panel
+		assert(type(p.LockAttribute) == "string" and p.LockAttribute ~= "", "the lock's SkySync attribute named")
+		assert(type(p.LockReason) == "string" and p.LockReason ~= "", "the lock's reason line")
+		assert(not string.find(p.LockReason, "\u{B7}"), "no middle dot in the reason")
 	end
-	local free = CrowdRow.state(levels, EVENT, "Low", false, false)
-	eq(free.reason, false, "unlocked: no reason line")
-	for _, segment in { "Low", "Normal", "Busy", EVENT } do
-		eq(free.open[segment], true, segment .. " takes a press unlocked")
-	end
-	local p = Kit.Atmosphere.Panel
-	assert(type(p.LockAttribute) == "string" and p.LockAttribute ~= "", "the lock's SkySync attribute named")
-	assert(type(p.LockReason) == "string" and p.LockReason ~= "", "the lock's reason line")
-	assert(not string.find(p.LockReason, "\u{B7}"), "no middle dot in the reason")
-end)
+)
 
 -- ---------------------------------------------------------------- Kit's values for the tools
 test("Kit: the staff zones are the hall, HWA and ECLIPSE, each labelled", function()
@@ -273,9 +281,11 @@ end)
 
 test("Kit: the party lists (ECLIPSE's hard set, the hall's two), each pickable", function()
 	local P = Kit.Sound.Party
-	eq(table.concat(P.Eclipse, ","),
+	eq(
+		table.concat(P.Eclipse, ","),
 		"EclipseIndustrialHeartbeat,EclipseGravityPulse,EclipseDarkMatter,EclipseAcidWasteland,EclipseHardstyle",
-		"ECLIPSE (brief 18 §5 item 9)")
+		"ECLIPSE (brief 18 §5 item 9)"
+	)
 	assert(#P.Dj > 0, "the hall's party list is empty")
 	for zone, list in P do
 		assert(table.find(Kit.Sound.Staff.zones, zone), zone .. ": a party zone the staff can't control")
@@ -289,7 +299,11 @@ test("Kit: the party lists (ECLIPSE's hard set, the hall's two), each pickable",
 	for _, list in { Kit.Sound.Playlists.Eclipse, P.Eclipse } do
 		for _, key in list do
 			eq(Kit.ClubLife.Client["CueMap_" .. key], Kit.ClubLife.Cues[key] or "", key .. "'s published cue map")
-			eq(Kit.ClubLife.Client[Kit.ClubLife.TempoAttribute .. key], Kit.ClubLife.Tempo[key], key .. "'s published tempo")
+			eq(
+				Kit.ClubLife.Client[Kit.ClubLife.TempoAttribute .. key],
+				Kit.ClubLife.Tempo[key],
+				key .. "'s published tempo"
+			)
 		end
 	end
 end)
@@ -304,8 +318,11 @@ test("Kit: ECLIPSE's normal night mixes its hard set in at its share of the play
 	end
 	for _, zone in Kit.Sound.Staff.zones do
 		if not Kit.Sound.PartyShare[zone] then
-			eq(table.concat(Kit.Sound.Rotation[zone], ","), table.concat(Kit.Sound.Playlists[zone], ","),
-				zone .. ": a normal list with no share")
+			eq(
+				table.concat(Kit.Sound.Rotation[zone], ","),
+				table.concat(Kit.Sound.Playlists[zone], ","),
+				zone .. ": a normal list with no share"
+			)
 		end
 	end
 	math.randomseed(MIX_SEED)
@@ -322,18 +339,28 @@ test("Kit: ECLIPSE's normal night mixes its hard set in at its share of the play
 		for i, key in keys do
 			if table.find(hard, key) then
 				n += 1
-				assert(not table.find(hard, keys[i - 1] or last or ""), what .. ": two hard tracks running at draw " .. i)
+				assert(
+					not table.find(hard, keys[i - 1] or last or ""),
+					what .. ": two hard tracks running at draw " .. i
+				)
 			end
 		end
-		assert(math.abs(n / MIX_DRAWS - share) <= MIX_TOLERANCE,
-			string.format("%s: hard plays %.4f, the share %.2f", what, n / MIX_DRAWS, share))
+		assert(
+			math.abs(n / MIX_DRAWS - share) <= MIX_TOLERANCE,
+			string.format("%s: hard plays %.4f, the share %.2f", what, n / MIX_DRAWS, share)
+		)
 		return keys[#keys]
 	end
 	local last = mixed(rotation, nil, "the normal night")
 	-- the event mode on (StaffRules.event puts Kit.Sound.Party in force): the hard set alone; off: the normal list back
 	local E = Kit.Atmosphere.Event
-	local on, kept = StaffRules.event(true, { sky = E.sky, crowd = E.crowd, lists = { Eclipse = rotation }, club = false },
-		nil, E, Kit.Sound.Party)
+	local on, kept = StaffRules.event(
+		true,
+		{ sky = E.sky, crowd = E.crowd, lists = { Eclipse = rotation }, club = false },
+		nil,
+		E,
+		Kit.Sound.Party
+	)
 	assert(on and kept, "the event didn't turn on")
 	local keys = draws(on.lists.Eclipse, last)
 	for i, key in keys do
@@ -369,8 +396,10 @@ test("Kit: the crowd levels and the event's values", function()
 	assert(Kit.Npc.CrowdScale[levels[2]] < Kit.Npc.CrowdScale[levels[3]], "busiest last")
 	eq(Kit.Atmosphere.Event.crowd, "Busy", "the event's crowd")
 	eq(Kit.Atmosphere.Event.sky, "Night", "the event's sky")
-	assert(Kit.Atmosphere.Attributes.Event and Kit.Atmosphere.Attributes.BannerText and Kit.Atmosphere.Attributes.BannerAt,
-		"SkySync's new attributes are listed")
+	assert(
+		Kit.Atmosphere.Attributes.Event and Kit.Atmosphere.Attributes.BannerText and Kit.Atmosphere.Attributes.BannerAt,
+		"SkySync's new attributes are listed"
+	)
 end)
 
 test("Kit: the banner fits its limit on a phone and shows long enough to fade", function()
@@ -449,25 +478,28 @@ test("Kit: the VISIT row's chips (RANDOM, then each named act) and where the act
 	eq(Kit.Atmosphere.Staff.commands.visit, "/visit", "the chat command")
 end)
 
-test("a VISIT press's answer: \"\" for a press taken, Kit's reason for a refusal, nil for a reason without text", function()
-	local REASON, texts = CelebRules.REASON, Kit.Celeb.ReasonText
-	eq(StaffRules.visitAnswer(true, REASON.Started, texts), "", "a visit started")
-	eq(StaffRules.visitAnswer(true, REASON.SentHome, texts), "", "the one in sent home")
-	eq(StaffRules.visitAnswer(false, REASON.Full, texts), texts.Full, "every visit slot in use")
-	eq(StaffRules.visitAnswer(false, REASON.Unknown, texts), texts.Unknown, "no such guest")
-	eq(StaffRules.visitAnswer(false, REASON.Full, {}), nil, "a refusal with no text")
-	-- every reason the runtime gives has Kit's word, upper case, one line, no middle dot, and the Panel names where
-	-- the visits waiting for a table are kept
-	for key, reason in REASON do
-		local text = texts[reason]
-		eq(type(text), "string", "Kit.Celeb.ReasonText." .. key)
-		eq(text, string.upper(text), key .. " upper case")
-		eq(string.find(text, "\n", 1, true), nil, key .. " one line")
-		eq(string.find(text, "\u{00B7}", 1, true), nil, key .. " no middle dot")
+test(
+	"a VISIT press's answer: \"\" for a press taken, Kit's reason for a refusal, nil for a reason without text",
+	function()
+		local REASON, texts = CelebRules.REASON, Kit.Celeb.ReasonText
+		eq(StaffRules.visitAnswer(true, REASON.Started, texts), "", "a visit started")
+		eq(StaffRules.visitAnswer(true, REASON.SentHome, texts), "", "the one in sent home")
+		eq(StaffRules.visitAnswer(false, REASON.Full, texts), texts.Full, "every visit slot in use")
+		eq(StaffRules.visitAnswer(false, REASON.Unknown, texts), texts.Unknown, "no such guest")
+		eq(StaffRules.visitAnswer(false, REASON.Full, {}), nil, "a refusal with no text")
+		-- every reason the runtime gives has Kit's word, upper case, one line, no middle dot, and the Panel names where
+		-- the visits waiting for a table are kept
+		for key, reason in REASON do
+			local text = texts[reason]
+			eq(type(text), "string", "Kit.Celeb.ReasonText." .. key)
+			eq(text, string.upper(text), key .. " upper case")
+			eq(string.find(text, "\n", 1, true), nil, key .. " one line")
+			eq(string.find(text, "\u{00B7}", 1, true), nil, key .. " no middle dot")
+		end
+		eq(Kit.Atmosphere.Panel.WaitingAttribute, Kit.Celeb.State.waiting, "the Panel's WaitingAttribute")
+		eq(SkyNames.Request.VisitAnswer, "VisitAnswer", "the answer's verb")
 	end
-	eq(Kit.Atmosphere.Panel.WaitingAttribute, Kit.Celeb.State.waiting, "the Panel's WaitingAttribute")
-	eq(SkyNames.Request.VisitAnswer, "VisitAnswer", "the answer's verb")
-end)
+)
 
 test("the VISIT row's looks: waiting for a table, else in, else at rest; RANDOM waits for a VIP", function()
 	local keys = { "RANDOM", "UNBROKEN", "han_seoah", "oda_ryu" }
@@ -566,6 +598,18 @@ test("the LIGHTS row's lit chip: the cue while it runs, with its time left; else
 	eq((LightsRow.lit(nil, nil, 10, auto)), auto, "no cue: AUTO")
 	eq((LightsRow.lit(strobe, nil, 10, auto)), auto, "a kind without an Until: AUTO")
 	eq((LightsRow.lit(7, 14, 10, auto)), auto, "a kind that isn't a string: AUTO")
+end)
+
+test("the LIGHTS row's momentary actions: lit for their seconds from their own channel's stamp", function()
+	eq(LightsRow.window(10, 3, 10), 3, "lit for the whole window at its stamp")
+	eq(LightsRow.window(10, 3, 12), 1, "the seconds left")
+	eq(LightsRow.window(10, 3, 13), nil, "over at stamp + seconds")
+	eq(LightsRow.window(nil, 3, 10), nil, "no stamp: at rest")
+	eq(LightsRow.window("10", 3, 10), nil, "a stamp that isn't a number: at rest")
+	eq(LightsRow.soonest(nil, nil), nil, "nothing to wake for")
+	eq(LightsRow.soonest(4, nil), 4, "the cue's end alone")
+	eq(LightsRow.soonest(nil, 2), 2, "a window's end alone")
+	eq(LightsRow.soonest(4, 2), 2, "the sooner of the two")
 end)
 
 test("Kit: the weather's storm cue, misty dawn keys and staff command fit Kit's sky", function()
