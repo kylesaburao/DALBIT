@@ -41,16 +41,20 @@ local SettingSpots = {}
 
 -- ReplicatedStorage.DalbitFood.Spots, required when first needed (Setting's offline tests load without a game; the
 -- offline tests of this module hand it in as m.Spots)
-local spotsCache: any = nil
-local function spotsOf(m: Mods): any
+type Spots = typeof(require("../../ReplicatedStorage/DalbitFood/Spots")) -- a type only, never run from here
+local spotsCache: Spots? = nil
+local function spotsOf(m: Mods): Spots
 	if m.Spots ~= nil then
 		return m.Spots
 	end
-	if spotsCache == nil then
-		local shared = game:GetService("ReplicatedStorage"):WaitForChild(m.Kit.Food.Menu.Folder)
-		spotsCache = require(shared:WaitForChild(EatNames.MODULE.Spots)) :: any
+	local cached = spotsCache
+	if cached ~= nil then
+		return cached
 	end
-	return spotsCache
+	local shared = game:GetService("ReplicatedStorage"):WaitForChild(m.Kit.Food.Menu.Folder)
+	local found = require(shared:WaitForChild(EatNames.MODULE.Spots)) :: Spots
+	spotsCache = found
+	return found
 end
 
 -- the recipes of Setting's entries this module sizes (SettingModels.half's and FoodModels.footprint's kinds)
@@ -119,7 +123,7 @@ local function write(m: Mods, key: string, id: string, kind: string, pivot: any,
 		return
 	end
 	local SA = spotsOf(m).ATTR
-	local attrs = {
+	local attrs: { [string]: unknown } = {
 		[SA.Kind] = kind,
 		[SA.Pivot] = pivot,
 		[SA.Size] = size,

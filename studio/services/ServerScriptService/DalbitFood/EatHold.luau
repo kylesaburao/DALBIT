@@ -140,11 +140,14 @@ export type HoldActs = {
 
 local EatHold = {}
 
+-- the metatable of a weak-keyed table
+local WEAK = table.freeze({ __mode = "k" })
+
 function EatHold.new(world: HoldWorld, cfg: Cfg, Interact: InteractRules): Ctx
 	for _, act in ACT :: { [string]: string } do
 		assert(table.find(Interact.ACTS, act) ~= nil, "EatHold: EatNames.ACT." .. act .. " is not one of Interact.ACTS")
 	end
-	local held: { [Diner]: HeldRecord } = setmetatable({}, { __mode = "k" }) :: any
+	local held: { [Diner]: HeldRecord } = {}
 	local listeners: { Listener } = {}
 	local onHold: { HoldHook } = {}
 	local onRelease: { HoldHook } = {}
@@ -219,7 +222,7 @@ function EatHold.new(world: HoldWorld, cfg: Cfg, Interact: InteractRules): Ctx
 		end
 	end
 
-	return {
+	local ctx: Ctx = {
 		world = world,
 		cfg = cfg,
 		Interact = Interact,
@@ -235,6 +238,8 @@ function EatHold.new(world: HoldWorld, cfg: Cfg, Interact: InteractRules): Ctx
 		allowed = allowed,
 		gesture = gesture,
 	}
+	setmetatable(ctx.held, WEAK) -- weak-keyed, so a gone diner drops out
+	return ctx
 end
 
 function EatHold.pick(ctx: Ctx, char: Diner, model: Entry, forced: boolean?): (boolean, string?)
