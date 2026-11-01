@@ -369,6 +369,12 @@ The picture is the item's real model from FoodModels in a ViewportFrame, so a ne
   name, its MOON price and the same controls where an amount applies. b2 owns it with the C7 profile edits.
 Screen text stays upper case with Kit.Display spacing; card size, columns and the turn speed are Kit values.
 
+**6b3-D answers (the user, 2026-10-31, on b1's interpretations):**
+- Drink weights ("keep b1's weights?"): "Keep b1's weights": makgeolli counts like beer (double); cocktails,
+  highballs and champagne count single.
+- Wearing off ("when it drops you back a level, where does it restart?"): "Near the top of that level": one
+  more drink puts you straight back up.
+
 ### 6b3-L LIFE SPLIT (wave 0, first; blocks every NPC change)
 
 Owner: the NPC code's owner at dispatch.
