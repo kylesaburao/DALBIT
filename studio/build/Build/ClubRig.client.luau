@@ -89,9 +89,22 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 
-local ClubCues = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("ClubCues"))
-local raveBus = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("ClubRave")).bus -- rave hook
-local raveSlew = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("ClubRave")).slew -- rave hook
+-- the names: the club's (ReplicatedStorage.DalbitClub.ClubNames) and the build's (BuildNames.Rig, from
+-- ReplicatedStorage.DalbitShared.BuildNames)
+type ClubNames = typeof(require(ReplicatedStorage.DalbitClub.ClubNames))
+type BuildNames = typeof(require(ReplicatedStorage.DalbitShared.BuildNames))
+local ClubNames, BuildNames
+do
+	-- the names this script needs before it has the names: the club's module folder (ClubNames.Inst.DalbitClub) and
+	-- its names module, and the clients' shared folder (PlaceNames.Shared) and the build's names module in it
+	local CLUB, CLUB_NAMES, SHARED, BUILD_NAMES = "DalbitClub", "ClubNames", "DalbitShared", "BuildNames"
+	ClubNames = require(ReplicatedStorage:WaitForChild(CLUB):WaitForChild(CLUB_NAMES)) :: ClubNames
+	BuildNames = require(ReplicatedStorage:WaitForChild(SHARED):WaitForChild(BUILD_NAMES)) :: BuildNames
+end
+
+local ClubCues = require(ReplicatedStorage:WaitForChild(ClubNames.Inst.DalbitClub):WaitForChild("ClubCues"))
+local raveBus = require(ReplicatedStorage:WaitForChild(ClubNames.Inst.DalbitClub):WaitForChild("ClubRave")).bus -- rave hook
+local raveSlew = require(ReplicatedStorage:WaitForChild(ClubNames.Inst.DalbitClub):WaitForChild("ClubRave")).slew -- rave hook
 
 local TURN = 2 * math.pi -- a full turn, in radians
 local GOLDEN = (1 + math.sqrt(5)) / 2 -- the golden ratio: the haze patches' second axis, so a path never repeats -- rave hook
@@ -172,7 +185,7 @@ table.sort(heads, function(p, q)
 end)
 -- the floods (Kit.Detail.HALO_FLOODS: the last ClubLife RaveCone_Floods heads by number) leave the show while -- rave hook
 -- Kit.ClubLife.Rave.Cones.Enabled is off: dark (no light, no beams, the lens unlit at Dim) and still -- rave hook
-local clubLife = ReplicatedStorage:WaitForChild("ClubLife") -- rave hook
+local clubLife = ReplicatedStorage:WaitForChild(ClubNames.Inst.ClubLife) -- rave hook
 local floods = not clubLife:GetAttribute("RaveCone_Enabled") and clubLife:GetAttribute("RaveCone_Floods") or 0 -- rave hook
 for _ = 1, math.min(floods, #heads) do -- rave hook
 	local e = table.remove(heads) -- rave hook
@@ -277,7 +290,7 @@ local wash = rig:FindFirstChild("Wash")
 -- the silhouette haze (brief 18 item 50): each emitter's build rate kept (q[3]) beside the rate it runs at; the column -- rave hook
 -- over the pit (the tallest haze box), which the accent's patches drift through; the field's emitters and the patches, -- rave hook
 -- made on the first frame with its values and again when its shape changes; the colour and look they last took -- rave hook
-local hazeField = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("ClubRave")).hazeField -- rave hook
+local hazeField = require(ReplicatedStorage:WaitForChild(ClubNames.Inst.DalbitClub):WaitForChild("ClubRave")).hazeField -- rave hook
 local hazeBand, field, fieldShape, hazeLast, hazeLook, hazeEmission = nil, {}, nil, nil, nil, nil -- rave hook
 -- the white mist's emitters (Mist, 17o) with their build rate, brightness and colour, and the look they last took -- rave hook
 local mists, mistLast = {}, nil -- rave hook
@@ -382,7 +395,7 @@ RunService.RenderStepped:Connect(function(dt)
 	offset = offset or now - clock
 	offset += (now - clock - offset) * (1 - math.exp(-dt / resync))
 	local t = clock + offset
-	local cue = rig:GetAttribute("Cue") or "Music"
+	local cue = rig:GetAttribute(BuildNames.Rig.Cue) or BuildNames.Rig.CueDefault
 	-- the music
 	local level = analyzer.RmsLevel
 	peak = math.max(level, peak * (1 - fall) ^ dt)
@@ -403,9 +416,9 @@ RunService.RenderStepped:Connect(function(dt)
 	-- the track's cue map: the reader follows the player under every cue, so a return to "Music" fires nothing it
 	-- passed; its cues act under "Music" only, without the detector's settling and cooldowns (those guard its own
 	-- guesses; the flashes keep their FlashMaxRate cap)
-	local life = ReplicatedStorage:FindFirstChild("ClubLife")
+	local life = ReplicatedStorage:FindFirstChild(ClubNames.Inst.ClubLife)
 	-- reduce motion, this player's (the player attribute ClubLife's ReduceMotion names)
-	local calmName = life and life:GetAttribute("ReduceMotion")
+	local calmName = life and life:GetAttribute(ClubNames.Config.ReduceMotion)
 	local calm = calmName ~= nil and Players.LocalPlayer:GetAttribute(calmName) == true
 	-- ---- rave hook (begin) ----
 	-- The rave (README "ECLIPSE rave"): while ReplicatedStorage.DalbitClub.RaveRig asks for the rig (the rig attribute
@@ -448,14 +461,14 @@ RunService.RenderStepped:Connect(function(dt)
 	if music and music:GetAttribute("PausedAt") ~= nil then
 		-- the staff's pause: the reader is not stepped, so it fires nothing while the track holds and carries on from
 		-- the same place on the resume (a seek there re-indexes it, as any seek does)
-	elseif music and life and life:GetAttribute("CueLead") then
-		local track, pos, lead = music:GetAttribute("Track"), music.TimePosition, life:GetAttribute("CueLead")
+	elseif music and life and life:GetAttribute(ClubNames.Config.CueLead) then
+		local track, pos, lead = music:GetAttribute("Track"), music.TimePosition, life:GetAttribute(ClubNames.Config.CueLead)
 		local early, due
 		early, due, holdDrops, holdPeaks = ClubCues.step(cueReader, track,
 			track and life:GetAttribute("CueMap_" .. track), pos, cuePos, dt * music.PlaybackSpeed, lead,
-			life:GetAttribute("SeekJump"), life:GetAttribute("CuePeakWindow"))
+			life:GetAttribute(ClubNames.Config.SeekJump), life:GetAttribute("CuePeakWindow"))
 		cuePos = pos
-		if cue == "Music" then
+		if cue == BuildNames.Rig.CueDefault then
 			-- lead ahead, the ramps: a drop's burst rises until its time, a burst cue's peak starts
 			for _, kind in early do
 				if kind == "drop" then
@@ -478,18 +491,18 @@ RunService.RenderStepped:Connect(function(dt)
 	-- a drop may start, unless the track's cue map holds drops off, once the slow average has settled (joining mid-set is not a drop)
 	-- and after the cooldown
 	local settled = clock > dropSlow and clock > dropUntil + dropCool
-	if cue == "Music" and not holdDrops and settled and slow > quiet and fast > slow * dropRatio then
+	if cue == BuildNames.Rig.CueDefault and not holdDrops and settled and slow > quiet and fast > slow * dropRatio then
 		startDrop()
 	end
 	-- a peak may start, unless the track's cue map holds peaks off (near a burst cue), once the slow average has
 	-- settled and BurstCool after the last peak's burst ended
 	local peakReady = clock > dropSlow and clock > peakUntil + burstCool
-	if cue == "Music" and not holdPeaks and peakReady and fast > slow * burstRatio and swellLift > burstSwell then
+	if cue == BuildNames.Rig.CueDefault and not holdPeaks and peakReady and fast > slow * burstRatio and swellLift > burstSwell then
 		startPeak()
 	end
 	-- the burst: a drop (or a mapped drop's rise), or a peak (the lasers fire on it)
 	local burst = clock < dropUntil or clock < peakUntil or clock < rampUntil
-	local down = cue == "Strobe" or (cue == "Music" and clock < dropUntil)
+	local down = cue == ClubNames.Cue.Strobe or (cue == BuildNames.Rig.CueDefault and clock < dropUntil)
 	local ownDown = down -- rave hook
 	down = down or raveFlash and (clock - lastFlash >= flashGap or clock - lastFlash < flashOn) -- rave hook
 	local raveBoost = raveFlash and not ownDown and boostAt or 1 -- rave hook
@@ -499,12 +512,12 @@ RunService.RenderStepped:Connect(function(dt)
 		lastFlash = clock
 	end
 	local flashing = strobing and clock - lastFlash < flashOn
-	local off, hold = cue == "Off", cue == "Hold"
-	local glow = off and 0 or (hold or cue == "Scan") and 1 or lvl
+	local off, hold = cue == ClubNames.Cue.Off, cue == ClubNames.Cue.Hold
+	local glow = off and 0 or (hold or cue == ClubNames.Cue.Scan) and 1 or lvl
 	-- the lasers' fan (moved up from the lasers: the heads' beams and wash open with it): dark under "Off"; under
 	-- "Music" full through a burst, else dark; on under the other cues. It rises to full over a flash gap and
 	-- falls over laserFade, each a linear ramp shown through a cosine ease, so it never flashes
-	local fanOn = cue ~= "Music" or burst
+	local fanOn = cue ~= BuildNames.Rig.CueDefault or burst
 	fan = off and 0 or approach(fan, fanOn and 1 or 0, dt / (fanOn and not calm and flashGap or laserFade))
 	-- item 17: the burst's opening, eased as the lasers' fade is
 	local open = (1 - math.cos(TURN / 2 * fan)) / 2
@@ -522,7 +535,7 @@ RunService.RenderStepped:Connect(function(dt)
 	phraseAt = phraseAt or t
 	local dropping, bursting = clock < dropUntil, burst
 	local mixNow = washFrom + (washTo - washFrom) * math.clamp((t - fadeAt) / washFade, 0, 1)
-	if cue == "Music" then
+	if cue == BuildNames.Rig.CueDefault then
 		if dropping and not wasDrop and not calm then
 			-- cut to the colour the room is not mostly in now
 			washTo = mixNow < 1 / 2 and 1 or 0
@@ -538,13 +551,13 @@ RunService.RenderStepped:Connect(function(dt)
 	if raveAccent and raveAccentLens then washColor, lensColor = raveAccent, raveAccentLens end -- rave hook
 	if washColor ~= washLast then
 		-- the glowsticks' one source (StickColor): the wash, a client-local ClubLife attribute, any cue -- stick wash
-		clubLife:SetAttribute(clubLife:GetAttribute("StickWashAttribute"), washColor) -- stick wash
+		clubLife:SetAttribute(clubLife:GetAttribute(ClubNames.Config.StickWashAttribute), washColor) -- stick wash
 		washLast, washSeq = washColor, ColorSequence.new(washColor)
 	else
 		washSeq = nil
 	end
 	-- the heads
-	local steady = hold or cue == "Scan"
+	local steady = hold or cue == ClubNames.Cue.Scan
 	local energy = off and 0 or steady and 1 or move
 	local speed = steady and 1 or speedMin + (1 - speedMin) * move
 	local spread = spreadMin + (1 - spreadMin) * energy
@@ -737,7 +750,7 @@ RunService.RenderStepped:Connect(function(dt)
 	-- pit's column, drifting over it on the shared clock at about PatchDrift times Billow studs a second, each on its
 	-- own path; their puffs stay where they rise, so a patch trails a soft billow. The field's and the patches' puffs are
 	-- ParticleSize across at Opacity (fading in and out over Fade of their life). Made again when those values change
-	local lo, hi = life and life:GetAttribute("ClubMin"), life and life:GetAttribute("ClubMax")
+	local lo, hi = life and life:GetAttribute(ClubNames.Geometry.ClubMin), life and life:GetAttribute(ClubNames.Geometry.ClubMax)
 	local shape = hazeOn and hazeBand and lo and hi
 		and table.concat({ h("Cell"), h("Spread"), h("Patches"), h("PatchSize") }, " ") or nil
 	if shape ~= fieldShape then
@@ -747,7 +760,7 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 		table.clear(field)
 		if shape then
-			local vlo, vhi = life:GetAttribute("VestibuleMin"), life:GetAttribute("VestibuleMax")
+			local vlo, vhi = life:GetAttribute(ClubNames.Geometry.VestibuleMin), life:GetAttribute(ClubNames.Geometry.VestibuleMax)
 			local cells = hazeField(lo.X, lo.Z, hi.X, hi.Z, { pitMin.X, pitMin.Z, pitMax.X, pitMax.Z }, h("Cell"),
 				h("Spread"), vlo and vhi and { vlo.X, vlo.Z, vhi.X, vhi.Z } or nil)
 			local sum = 0
@@ -832,7 +845,7 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	local strobeBright = strobeBright * raveBoost -- rave hook
 	-- the strobes; with reduce motion on, dark, and under "Strobe" a steady glow at ClubLife's CalmFlash
-	local glowing = calm and cue == "Strobe" and life and life:GetAttribute("CalmFlash") or 0
+	local glowing = calm and cue == ClubNames.Cue.Strobe and life and life:GetAttribute("CalmFlash") or 0
 	for _, s in strobes do
 		local lit = flashing and not off
 		if s.light then
@@ -947,10 +960,10 @@ RunService.RenderStepped:Connect(function(dt)
 			beatEnv *= math.exp(-dt / life:GetAttribute("BeatDecay"))
 		end
 	end
-	rig:SetAttribute("Swell", swellLift)
-	rig:SetAttribute("Beat", beatEnv)
-	rig:SetAttribute("Burst", burst)
-	rig:SetAttribute("Drop", drops)
+	rig:SetAttribute(ClubNames.Signal.Swell, swellLift)
+	rig:SetAttribute(ClubNames.Signal.Beat, beatEnv)
+	rig:SetAttribute(ClubNames.Signal.Burst, burst)
+	rig:SetAttribute(ClubNames.Signal.Drop, drops)
 end)
 
 -- ---- VIP dance inlay (begin) ----
@@ -975,14 +988,14 @@ do
 	RunService.RenderStepped:Connect(function(dt)
 		danceClock += dt
 		local floor = danceRef and danceRef.Value
-		local life = ReplicatedStorage:FindFirstChild("ClubLife")
+		local life = ReplicatedStorage:FindFirstChild(ClubNames.Inst.ClubLife)
 		if not (floor and life and life:GetAttribute("VipDanceBase")) then
 			return
 		end
-		local dropCount, bursting = rig:GetAttribute("Drop") or 0, rig:GetAttribute("Burst") == true
+		local dropCount, bursting = rig:GetAttribute(ClubNames.Signal.Drop) or 0, rig:GetAttribute(ClubNames.Signal.Burst) == true
 		local dropStarts = danceDrops ~= nil and dropCount > danceDrops
 		if danceBurst == false and bursting and not dropStarts then
-			dancePending = danceClock + (life:GetAttribute("CueLead") or 0)
+			dancePending = danceClock + (life:GetAttribute(ClubNames.Config.CueLead) or 0)
 		end
 		if dropStarts or (dancePending and danceClock >= dancePending) then
 			dancePending = nil
@@ -992,20 +1005,20 @@ do
 		end
 		danceDrops, danceBurst = dropCount, bursting
 		danceFlash *= math.exp(-dt / life:GetAttribute("VipDanceDecay"))
-		local cue = rig:GetAttribute("Cue") or "Music"
-		local calmName = life:GetAttribute("ReduceMotion")
+		local cue = rig:GetAttribute(BuildNames.Rig.Cue) or BuildNames.Rig.CueDefault
+		local calmName = life:GetAttribute(ClubNames.Config.ReduceMotion)
 		local still = calmName ~= nil and Players.LocalPlayer:GetAttribute(calmName) == true
 		local base, swellShare, beatShare =
 			life:GetAttribute("VipDanceBase"), life:GetAttribute("VipDanceSwell"), life:GetAttribute("VipDanceBeat")
 		local danceGlow
-		if cue == "Off" then
+		if cue == ClubNames.Cue.Off then
 			danceGlow = 0
 		elseif still then
 			danceGlow = life:GetAttribute("VipDanceStill")
-		elseif cue == "Hold" then
+		elseif cue == ClubNames.Cue.Hold then
 			danceGlow = base + swellShare + beatShare
 		else
-			local breath = base + swellShare * (rig:GetAttribute("Swell") or 0) + beatShare * (rig:GetAttribute("Beat") or 0)
+			local breath = base + swellShare * (rig:GetAttribute(ClubNames.Signal.Swell) or 0) + beatShare * (rig:GetAttribute(ClubNames.Signal.Beat) or 0)
 			danceGlow = breath + (life:GetAttribute("VipDanceFlash") - breath) * danceFlash
 		end
 		for _, p in floor:GetChildren() do
