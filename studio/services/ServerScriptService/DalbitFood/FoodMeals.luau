@@ -7,11 +7,12 @@
 -- SWITCH (brief 22 item 38). A meal at a tablet place (no place) with orders open there follows the player to the
 -- table they sit at next (FoodFollow.follows; the move is the follow hook's, FoodMoves.followFromTablet) instead of
 -- ending. When it ends it drops the player's open tickets at its table and closes their panel, and fires MealComplete
--- (player, mealId, { items, bites, checked, chef }) if it had a served ticket and a bite or sip (FoodRules.mealComplete;
+-- (player, mealId, { items, bites, checked, chef, left }; left: when it ended, the server clock's seconds) if it had a served ticket and a bite or sip (FoodRules.mealComplete;
 -- a bite or sip is a change of the character's SipAt). A meal whose hold runs out while the player carries a food or
 -- drink tool from it (a Tool in their Backpack or character with Kit.Food.Tools.ToolAttr.MealKey its key, or carried
 -- entries in ServerStorage.<CarriedFolder>/<UserId> waiting for a respawn's Tools) is kept (MealMoon.keeps, brief 37
--- answers 79, 80): its table side ends on time and the hold is not lengthened, its MealComplete waits until no such
+-- answers 79, 80): its table side ends on time and the hold is not lengthened (MealComplete's `left` is then), its
+-- MealComplete waits until no such
 -- tool is left, the player begins another meal, or they leave. A bite or sip, spill or CHEF note goes to the eater's
 -- open meal, else their kept meal (MealMoon.creditOf; a taken drop's bites are the eater's, answer 132); a bite with
 -- neither warns once until their next meal. So bites of the meal's tools eaten at another table count toward the meal
@@ -69,7 +70,7 @@ type Inst = any
 local CLASS = table.freeze({ Tool = "Tool", Backpack = "Backpack" })
 
 -- an ended meal kept for its carried tools (MealMoon.keeps), with its MOON record
-type Kept = { meal: Meal, rec: MealMoon.Record? }
+type Kept = { meal: Meal, rec: MealMoon.Record?, left: number }
 
 export type Open = { player: number, table: number, seated: number }
 export type Follow = (player: Inst, fromKey: string, toKey: string, toSeat: Inst?) -> ()
@@ -145,14 +146,16 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		return keys, #m.TableItems.entries(mine) > tools
 	end
 
-	-- MealComplete for an ended meal, when it earned one
-	local function complete(player: Inst, meal: Meal, rec: MealMoon.Record?)
+	-- MealComplete for an ended meal, when it earned one; `left`: when its table side ended
+	local function complete(player: Inst, meal: Meal, rec: MealMoon.Record?, left: number)
 		if FoodRules.mealComplete(meal) then
-			world.mealEvent:Fire(
-				player,
-				FoodRules.mealId(meal.key, player.UserId, meal.startMs),
-				{ items = meal.items, bites = meal.bites, checked = meal.checked, chef = MealMoon.chef(rec) }
-			)
+			world.mealEvent:Fire(player, FoodRules.mealId(meal.key, player.UserId, meal.startMs), {
+				items = meal.items,
+				bites = meal.bites,
+				checked = meal.checked,
+				chef = MealMoon.chef(rec),
+				left = left,
+			})
 		end
 	end
 
@@ -161,7 +164,7 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		local k = kept[player]
 		if k ~= nil then
 			kept[player] = nil
-			complete(player, k.meal, k.rec)
+			complete(player, k.meal, k.rec, k.left)
 		end
 	end
 
@@ -177,10 +180,11 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		moon[player] = nil
 		warned[player] = nil
 		endKept(player)
+		local left = world.now()
 		if mayKeep and MealMoon.keeps(meal.key, carried(player)) then
-			kept[player] = { meal = meal, rec = rec }
+			kept[player] = { meal = meal, rec = rec, left = left }
 		else
-			complete(player, meal, rec)
+			complete(player, meal, rec, left)
 		end
 		if FoodBus.kitchen then
 			-- only the meal's table's: food orders left at another table by a move of their place are that table's

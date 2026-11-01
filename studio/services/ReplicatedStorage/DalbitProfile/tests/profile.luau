@@ -426,6 +426,31 @@ test("meal: bites and the seating", function()
 	refused("event", "no seat", ProfileRules.meal(s4, { id = "x" }, T0, R))
 end)
 
+test("meal: the sitting ends when the player left (ev.left), else now", function()
+	-- a kept meal (carried tools, brief 37 answer 80): left the seat at T0 + 600, its MealComplete late, at T0 + 720 as
+	-- they sit at the seat again; the next sitting there is a new seating 120 s after the real leave
+	local s = loaded(stored())
+	local ev = { id = "a:1:0", seat = "a", bites = 3, start = T0, left = T0 + 600 }
+	truthy(ProfileRules.meal(s, ev, T0 + 720, R), "the kept meal's MEAL")
+	truthy(meal(s, "a:1:720", "a", 4, T0 + 720, T0 + 1200), "120 s after the real leave: a second MEAL")
+	-- back 119 s after the real leave: the same seating
+	local s2 = loaded(stored())
+	ev = { id = "a:1:0", seat = "a", bites = 3, start = T0, left = T0 + 600 }
+	ProfileRules.meal(s2, ev, T0 + 719, R)
+	refused("seating", "back 119 s after the real leave", meal(s2, "a:1:719", "a", 4, T0 + 719, T0 + 1200))
+	-- no left: the sitting ends at the event (now), so the same late meal leaves no time away
+	local s3 = loaded(stored())
+	ProfileRules.meal(s3, { id = "a:1:0", seat = "a", bites = 3, start = T0 }, T0 + 720, R)
+	refused("seating", "no left: ended at the event", meal(s3, "a:1:720", "a", 4, T0 + 720, T0 + 1200))
+	-- a left after now, or not a number, is not trusted: now
+	local s4 = loaded(stored())
+	ProfileRules.meal(s4, { id = "a:1:0", seat = "a", bites = 3, start = T0, left = T0 + 9999 }, T0 + 720, R)
+	refused("seating", "a left in the future", meal(s4, "a:1:720", "a", 4, T0 + 720, T0 + 1200))
+	local s5 = loaded(stored())
+	ProfileRules.meal(s5, { id = "a:1:0", seat = "a", bites = 3, start = T0, left = "x" }, T0 + 720, R)
+	refused("seating", "a left that is not a number", meal(s5, "a:1:720", "a", 4, T0 + 720, T0 + 1200))
+end)
+
 local function chef(session, mealId, checked, grilled, burnt)
 	return ProfileRules.chef(session, { id = mealId, checked = checked, grilled = grilled, burnt = burnt }, T0, R)
 end
