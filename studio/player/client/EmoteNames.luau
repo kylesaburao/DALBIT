@@ -12,8 +12,10 @@
 --   EmoteNames.Module.<m>      -- the player system's modules they require by name (PlayerNames.Module)
 --   EmoteNames.Character.<c>   -- a character's parts they find (Roblox's names; Humanoid is its class name too;
 --                                 PlayerNames.Roblox)
---   EmoteNames.Gui.<g>         -- the instances EmoteWheel makes (its EMOTE disc is EdgeDisc's, named by its
---                                 Kit.Display.EdgeButtons name, Attr.EdgeSelf)
+--   EmoteNames.Gui.<g>         -- the instances EmoteWheel makes: its two ScreenGuis (Screen, the EMOTE disc's;
+--                                 SheetScreen, the open wheel's and its sheet's) and their pieces (its EMOTE disc is
+--                                 EdgeDisc's, named by its Kit.Display.EdgeButtons name, Attr.EdgeSelf)
+--   EmoteNames.Action.<a>      -- the ContextActionService actions EmoteWheel binds: Page (the page keys, while open)
 --   EmoteNames.Sticks.<v>      -- the Sticks remote's verbs besides the boolean toggle: Throw (then the aim, a Vector3)
 --   EmoteNames.Cheers.<v>      -- the Cheers remote's replies (CHEERS TO ALL, Kit.Emotes.RemoteCheers): Glass (the real
 --                                 glass is raised through the food's toast, so the client plays nothing) or Empty (the
@@ -91,6 +93,11 @@ local EmoteNames = table.freeze({
 		Sheet = "Sheet",
 		Wheel = "Wheel",
 		Hub = "Hub",
+		SheetScreen = "EmoteSheet",
+		PageHint = "PageHint",
+	}),
+	Action = table.freeze({
+		Page = "EmoteWheelPage",
 	}),
 	Sticks = table.freeze({
 		Throw = "Throw",

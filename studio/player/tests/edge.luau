@@ -2,12 +2,15 @@
 -- size (the ring inside it, HudLayout.discFace), on Kit's own
 -- values: Kit.Display.EdgeButtons and EdgePresence, Kit.Display's spacing and scale clamp,
 -- Kit.Atmosphere.Panel.EdgeName (the STAFF disc, only staff have it) and Kit.ClubLife.Client.EdgeName (the DANCE
--- disc, always present); a stand-in Player for the presence helpers. Plan.luau and Kit.luau are passed in as
--- source text and loaded in a shim environment (as studio/lifts/tests/hud.luau's). Run from the repo root:
+-- disc, always present); a stand-in Player for the presence helpers; and that every Settings Configuration attribute
+-- the gear's panel reads by name (studio/player/client/SettingsNames.luau's Attr) is a Kit.Settings.Client key.
+-- Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as studio/lifts/tests/hud.luau's).
+-- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/edge.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local EdgeSlot = require("../client/EdgeSlot")
 local HudLayout = require("../client/HudLayout")
+local SettingsNames = require("../client/SettingsNames")
 
 local planSrc, kitSrc = ...
 assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
@@ -566,6 +569,13 @@ test("the spacing system: every disc's inset, rise and size whole Units at scale
 	-- a half pitch (an even column count's centring) is whole Units too, at either gap
 	for _, gap in { P.ButtonGap, P.RowGap } do
 		near(((P.ButtonSize + gap) / 2) % P.Unit, 0, "half the pitch on the grid")
+	end
+end)
+
+test("SettingsNames.Attr: every name is a Kit.Settings.Client key, under its own name", function()
+	for key, name in SettingsNames.Attr do
+		truthy(key == name, "Attr." .. key .. " is its own key")
+		truthy(Kit.Settings.Client[name] ~= nil, "Kit.Settings.Client has no " .. name)
 	end
 end)
 

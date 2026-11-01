@@ -241,6 +241,12 @@ Kit.Display.HudFontWeight = "Medium"
 -- HudFont's line foot under its baseline, a share of TextSize (Montserrat hhea: descent 251 of 1219, ascent + descent;
 -- about 0.206): a text bottom-aligned in a box has its baseline this share of its size over the box's foot
 Kit.Display.HudFontDescent = 251 / 1219
+-- Measuring a screen text's width (HudText.width: TextService:GetTextBoundsAsync, which yields and can fail): tried
+-- this many times, then estimated as its characters times its text size times TextAdvanceEstimate, a share above
+-- HudFont's mean capital advance (about 0.62 of the size, studio/player/tests/text_width.luau's measured runs), so an
+-- estimated text is sized a little wide rather than cut
+Kit.Display.MeasureTries = 2
+Kit.Display.TextAdvanceEstimate = 0.7
 -- A button's face over a panel (brief 36 answer 13): the HUD spec's 85% glass, the panel's own, so a chip reads as
 -- glass by its ring, not by a darker fill
 Kit.Display.ButtonTransparency = Kit.Display.GlassTransparency
@@ -6374,6 +6380,16 @@ Kit.Emotes = {
 	-- discs (EdgeSlot)
 	-- the button's spacing and the viewport scaling are the house spacing system's (Kit.Display, copied in below)
 	DisplayOrder = Kit.House.HudDisplayOrder,
+	-- the open wheel and the full-screen sheet under it (which takes a press outside the wheel and closes it) stand in a
+	-- ScreenGui of their own one step under the house HUDs, so every other HUD's disc and panel is over the sheet and
+	-- takes its own press (another disc's panel opening closes the wheel)
+	SheetDisplayOrder = Kit.House.HudDisplayOrder - 1,
+	-- the open wheel's page keys (Enum.KeyCode names; brief 36 answer 7, the spec's "Q E TURNS THE PAGE"): back and next,
+	-- and the hint under the wheel that names them (their key caps, then PageHint), shown on a keyboard while the wheel
+	-- has more than one page
+	PageBackKey = "Q",
+	PageNextKey = "E",
+	PageHint = "Turns the page",
 	-- the wheel (the HUD spec's panel 06 and its calculations section 5): a round glass disc, centred, under the HUD's
 	-- UIScale (px at ReferenceHeight); MaxSlices slots stand round the hub, slot k (from 1) at -90 + (k - 1) x 360 /
 	-- MaxSlices degrees (straight up, then clockwise), with a hairline spoke between neighbours from SpokeInset past the
@@ -7429,6 +7445,8 @@ Kit.Lifts = {
 		TrailFar = 26, -- ... and the far copy
 		TrailNearStrength = 0.3, -- each copy's share of the way from the glass's colour to the Primary ink
 		TrailFarStrength = 0.12,
+		MeasureTries = 3, -- tries per floor chip or figure text the HUD measures (TextService) before it gives up
+		MeasureGap = 1, -- seconds between those tries, off the frame
 	},
 	-- the ride's camera rumble (LiftClient, studio/lifts/client/Rumble.luau): the local player's view only, while their root
 	-- is in a riding car; a few hundredths of a stud and a fraction of a degree, felt more than seen. The rumble's
