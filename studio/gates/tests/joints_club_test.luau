@@ -6,8 +6,8 @@
 -- the misfit each fix removes. No Roblox runtime: Plan, Kit, Club and Facade (the rails' shoe and
 -- glass, Facade.balustradeRuns) are passed in as source text and loaded under shims (as
 -- studio/gates/tests/joints_test.luau). Run from the repo root:
---   luau studio/gates/tests/joints_club_test.luau -a "$(cat studio/build/Plan.luau)" \
---     "$(python3 studio/gates/kit_source.py)" "$(cat studio/build/Build/Club.luau)" "$(cat studio/build/Build/Facade.luau)"
+--   python3 studio/gates/luau_bundle.py studio/gates/tests/joints_club_test.luau studio/build/Plan.luau \
+--     kit studio/build/Build/Club.luau studio/build/Build/Facade.luau
 -- Prints one line per check and "ALL PASS" or the failures; errors on a failure.
 local planSrc, kitSrc, clubSrc, facadeSrc = ...
 assert(planSrc and kitSrc and clubSrc and facadeSrc,

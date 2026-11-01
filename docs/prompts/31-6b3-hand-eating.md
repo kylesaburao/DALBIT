@@ -677,3 +677,6 @@ goal is MOONLIGHT ready for the user to publish and play:
 6b3-b2 → one full suite and the gate → TestPlace2 Play run → fixes → main (Rojo syncs the scripts into MOONLIGHT) →
 6b3-F's MOONLIGHT turn (a `moonlight-writer` the director releases) → the combined Play run → the director tells the
 user it's ready to save and publish.
+- **Scope for this publish (the user, 2026-11-01):** "Keep prompts for now": F5 (tap-a-device ordering on every
+  surface, removing the TABLET and seat MENU prompts) is deferred to a follow-up; the prompts stay. "Keep for this
+  publish": Somaek and Makgeolli keep laying the soju bottle and shot glasses; their own looks come later.

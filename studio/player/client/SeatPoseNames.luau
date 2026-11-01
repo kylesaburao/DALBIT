@@ -1,14 +1,20 @@
 --!strict
 -- The seated poses' names (brief 34, b3-features-design section 1): every string the pose modules use as a name, so
--- none writes one as a literal. Pure Luau, no Roblox API, no requires.
+-- none writes one as a literal. Pure Luau, no Roblox API; its one require is PlayerNames (the player system's shared
+-- names), whose names it re-exports under the keys its readers use.
 --   SeatPoseNames.Pose.<p>       -- the four poses' keys, the keys of SeatPoses' Ids and Labels
 --   SeatPoseNames.Upload.<p>     -- each pose's upload name (the Animation's name, docs/ops/rules.md "Asset names")
 --   SeatPoseNames.Decision.<d>   -- what SeatPoseRules.pick decides for a picked pose
---   SeatPoseNames.Module.<m>     -- the pose modules, by name, in ReplicatedStorage.DalbitPlayer
+--   SeatPoseNames.Module.<m>     -- the pose modules, by name, in ReplicatedStorage.DalbitPlayer (PlayerNames.Module)
 --   SeatPoseNames.PageKey        -- the emote wheel's pose page's group key
---   SeatPoseNames.Others.<o>     -- the names other systems own that the pose player finds (the shared Kit)
+--   SeatPoseNames.Others.<o>     -- the names other systems own that the pose player finds: the shared folder
+--                                -- (PlayerNames.Shared.Folder) and its Kit (PlaceNames.Kit, which the offline test
+--                                -- checks this against)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.SeatPoseNames. Mirror of studio/player/client/SeatPoseNames.luau in
 -- the project folder.
+
+local PlayerNames = require("./PlayerNames")
+local MODULE = PlayerNames.Module
 
 local Pose = table.freeze({
 	LeanBack = "LeanBack",
@@ -34,13 +40,13 @@ local SeatPoseNames = table.freeze({
 		Holding = "Holding", -- the character holds something
 	}),
 	Module = table.freeze({
-		SeatPoses = "SeatPoses",
-		SeatPoseRules = "SeatPoseRules",
-		SeatPosePlayer = "SeatPosePlayer",
+		SeatPoses = MODULE.SeatPoses,
+		SeatPoseRules = MODULE.SeatPoseRules,
+		SeatPosePlayer = MODULE.SeatPosePlayer,
 	}),
 	PageKey = "SeatPoses",
 	Others = table.freeze({
-		Shared = "DalbitShared",
+		Shared = PlayerNames.Shared.Folder,
 		Kit = "Kit",
 	}),
 })

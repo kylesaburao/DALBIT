@@ -16,6 +16,14 @@
 --   solo(player)            the pair ended; the player carries on alone, as the picker
 -- A player's role (DanceSession.role) is one of DanceSession.ROLE's: Offer (alone, offering the pair), First or Second
 -- (in a pair).
+-- The pair's placement, pure functions of numbers (studio units) that Emotes.server turns into its Vector3s:
+--   DanceSession.inReach(dx, dy, dz, range, slack) -- whether a joiner that far from the picker may join: the distance
+--                                                  -- at most range + slack (Kit.Emotes.PairRange, PairSlack)
+--   DanceSession.pairStand(ax, az, lookX, lookZ, by, gap) -- where the joiner stands and the point they face: gap
+--                                                  -- (Kit.Emotes.PairGap) in front of the picker at (ax, az) along
+--                                                  -- their flat look (lookX, lookZ; +Z when they look straight up or
+--                                                  -- down), at the joiner's own height by, facing the picker at that
+--                                                  -- height. Returns standX, standY, standZ, faceX, faceY, faceZ
 -- ModuleScript at ServerScriptService.DalbitPlayer.DanceSession. Mirror of studio/player/DanceSession.luau in the
 -- project folder.
 local DanceSession = {}
@@ -152,6 +160,29 @@ end
 function DanceSession.gone(self: Session, player: any)
 	self:leave(player)
 	self:sticks(player, false)
+end
+
+-- whether a joiner (dx, dy, dz) from the picker is within range + slack of them
+function DanceSession.inReach(dx: number, dy: number, dz: number, range: number, slack: number): boolean
+	return math.sqrt(dx * dx + dy * dy + dz * dz) <= range + slack
+end
+
+-- the joiner's stand point gap in front of the picker along their flat look, at the joiner's height by, and the point
+-- they face there: the picker at that height (the header has the details)
+function DanceSession.pairStand(
+	ax: number,
+	az: number,
+	lookX: number,
+	lookZ: number,
+	by: number,
+	gap: number
+): (number, number, number, number, number, number)
+	local length = math.sqrt(lookX * lookX + lookZ * lookZ)
+	local ux, uz = 0, 1
+	if length > 0 then
+		ux, uz = lookX / length, lookZ / length
+	end
+	return ax + ux * gap, by, az + uz * gap, ax, by, az
 end
 
 return DanceSession

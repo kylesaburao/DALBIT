@@ -28,11 +28,18 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+-- the shared modules' types from their static paths; the runtime requires below wait for them by name
+type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
+type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
+
 local folder = script.Parent
-local Names = require(folder:WaitForChild("UpdraftNames"))
-local Rules = require(folder:WaitForChild("UpdraftRules"))
+local PlayerNames = require("./PlayerNames")
+local Names = require("./UpdraftNames")
+local Rules = require("./UpdraftRules")
 local INSTANCE = Names.Instance
-local Kit = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit"))
+local SHARED = PlayerNames.Shared
+local P = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
+local Kit = require(ReplicatedStorage:WaitForChild(P.Shared):WaitForChild(P.Kit)) :: KitT
 local K = Kit.Updraft
 local KIND = Rules.Kind
 local config = folder:WaitForChild(K.Config)
