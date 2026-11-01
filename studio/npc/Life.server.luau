@@ -167,6 +167,7 @@
 --   LifeParties, LifeCelebParty, LifeWalkers -- the party records; a celebrity visit's party (Visit.x); the walkers
 --   LifeFood                            -- the food (Food.x), FoodBus' and StaffBus' fills
 --   LifeJobs                            -- the table jobs (FoodBus.postJob and JobDone), their spots and held props
+--   LifeTidy                            -- the servers' tidy: the empty glasses and cups collected on their rounds
 --   LifeArrive, LifeSeek, LifeLeave, LifePartyStep, LifeWarm -- a party's steps by state, its step, the warm start
 --   LifeStaff, LifeHost, LifeVisits     -- the staff, the host, visits, walla and doors
 --   LifeController                      -- the pass and the teardown
@@ -179,6 +180,7 @@ local LifeBuilding = require(DalbitNpcs.LifeBuilding) :: any
 local LifePlaces = require(DalbitNpcs.LifePlaces) :: any
 local LifeFood = require(DalbitNpcs.LifeFood) :: any
 local LifeJobs = require(DalbitNpcs.LifeJobs) :: any
+local LifeTidy = require(DalbitNpcs.LifeTidy)
 local LifeWarm = require(DalbitNpcs.LifeWarm) :: any
 local LifeStaff = require(DalbitNpcs.LifeStaff) :: any
 local LifeHost = require(DalbitNpcs.LifeHost) :: any
@@ -196,6 +198,8 @@ LifeFood.init()
 script.Destroying:Connect(LifeFood.teardown)
 -- the table jobs: FoodBus.postJob (cleared at the teardown)
 LifeJobs.init()
+-- the servers' tidy: the empty glasses and cups' tag (its connections go at the teardown)
+LifeTidy.init()
 
 -- ---------------------------------------------------------------- start
 local started, why = pcall(LifeBuilding.scan, S.building)

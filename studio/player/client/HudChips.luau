@@ -25,7 +25,8 @@
 --     its words centred on one line and cut short at the end when too long (TextTruncate AtEnd), so a long label never
 --     spills.
 --     States: Rest ring Rest, text Secondary; Lit ring Lit (or the accent), text Primary; Unavailable ring and text
---     Disabled, not Active or Interactable unless `pressable`. No hover change (the spec has none on chips). A key cap's ring follows the
+--     Disabled; it still sinks a press (Active), so the press never reaches the world under it, but fires onActivated
+--     only when `pressable`. No hover change (the spec has none on chips). A key cap's ring follows the
 --     state: Rest its own KeyRingTransparency ring, Lit the Lit ring (or the accent), Unavailable the Disabled ring;
 --     its label stays Primary.
 --   HudChips.state(chip, state, tween?), HudChips.fill(chip, on), HudChips.text(chip | pill, text).
@@ -220,8 +221,10 @@ function HudChips.state(chip: Chip, state: HudNames.State, tween: TweenInfo?)
 	assert(TEXT_ROLE[state] ~= nil, "HudChips: no state " .. tostring(state))
 	chip.state = state
 	local usable = state ~= State.Unavailable
-	chip.root.Active = usable or chip.pressable
-	chip.root.Interactable = usable or chip.pressable
+	-- no state touches the button's input (its Active, set once by HudChips.chip, and its Interactable, which a caller
+	-- may own: a drawn chip that takes none), so a press on an Unavailable chip is still sunk, never falling through to
+	-- the world under it (the food hand), and a refresh never touches a button's input between a press's down and up;
+	-- the Activated handler (HudChips.chip) acts only while usable or pressable
 	local cancel = chip.kind == ChipKind.Cancel
 	local role = if cancel and usable then HudText.Role.Primary else TEXT_ROLE[state]
 	HudText.role(chip.label, role, tween)
@@ -316,6 +319,7 @@ function HudChips.chip(parent: Instance?, opts: ChipOptions): Chip
 	local kind: HudNames.ChipKind = if opts.kind ~= nil then opts.kind else ChipKind.Chip
 	local root: TextButton = HudText.new("TextButton", nil, { text = "" })
 	root.BorderSizePixel = 0
+	root.Active = true -- it sinks every press in every state (HudChips.state)
 	shape(root, kind, if opts.height ~= nil then opts.height else HudLook.number(N.ChipHeight))
 	HudLook.corner(root)
 	local icon = iconOf(root, opts.icon, TEXT_ROLE[State.Rest])

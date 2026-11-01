@@ -14,6 +14,9 @@
 --   offer(player, on)       shows or hides the player's JOIN prompt
 --   start(first, second)    the two begin the pair together (Emotes.server sets the joiner in place and tells both)
 --   solo(player)            the pair ended; the player carries on alone, as the picker
+--   dancing(player, on)     the player began dancing (true) or stopped (false), once per change: a new dance over the
+--                           one playing, or a joiner's dance replaced by the pair, is no change (Emotes.server sets the
+--                           character's Kit.Food.Tools.StowFoodAttribute through EmoteFood)
 -- A player's role (DanceSession.role) is one of DanceSession.ROLE's: Offer (alone, offering the pair), First or Second
 -- (in a pair).
 -- The pair's placement, pure functions of numbers (studio units) that Emotes.server turns into its Vector3s:
@@ -42,6 +45,7 @@ export type Fx = {
 	offer: (player: any, on: boolean) -> (),
 	start: (first: any, second: any) -> (),
 	solo: (player: any) -> (),
+	dancing: (player: any, on: boolean) -> (),
 }
 export type State = { key: string, offering: boolean, partner: any?, first: boolean? }
 export type Session = typeof(setmetatable(
@@ -88,11 +92,11 @@ function DanceSession.paired(self: Session, into: { any }?): { any }
 	return list
 end
 
--- the player's dance ends: prompt hidden; a partner carries on alone (the sticks stay)
-function DanceSession.leave(self: Session, player: any)
+-- the player's dance ends as leave's does, without telling dancing; whether they were dancing
+local function drop(self: Session, player: any): boolean
 	local s = self.states[player]
 	if s == nil then
-		return
+		return false
 	end
 	self.states[player] = nil
 	if s.offering then
@@ -105,19 +109,33 @@ function DanceSession.leave(self: Session, player: any)
 		self.fx.offer(partner, true)
 		self.fx.solo(partner)
 	end
+	return true
+end
+
+-- the player's dance ends: prompt hidden; a partner carries on alone (the sticks stay)
+function DanceSession.leave(self: Session, player: any)
+	if drop(self, player) then
+		self.fx.dancing(player, false)
+	end
 end
 
 -- the client reports what it plays now (key nil: nothing), and whether that is the pair offered; it replaces whatever
 -- the player was dancing
 function DanceSession.report(self: Session, player: any, key: string?, pair: boolean?)
-	self:leave(player)
+	local was = drop(self, player)
 	if key == nil then
+		if was then
+			self.fx.dancing(player, false)
+		end
 		return
 	end
 	local s: State = { key = key, offering = pair == true }
 	self.states[player] = s
 	if s.offering then
 		self.fx.offer(player, true)
+	end
+	if not was then
+		self.fx.dancing(player, true)
 	end
 end
 
@@ -132,11 +150,14 @@ function DanceSession.join(self: Session, joiner: any, owner: any): boolean
 	if j ~= nil and j.partner ~= nil then
 		return false
 	end
-	self:leave(joiner)
+	local was = drop(self, joiner)
 	self.states[joiner] = { key = o.key, offering = false, partner = owner }
 	o.partner, o.first, o.offering = joiner, true, false
 	self.fx.offer(owner, false)
 	self.fx.start(owner, joiner)
+	if not was then
+		self.fx.dancing(joiner, true)
+	end
 	return true
 end
 

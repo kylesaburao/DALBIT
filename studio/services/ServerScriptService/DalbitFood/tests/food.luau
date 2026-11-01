@@ -762,7 +762,13 @@ test("seatSpots: the hall lounge's low table within reach takes the pieces; neve
 			truthy((spots[i].x - spots[j].x) ^ 2 + (spots[i].y - spots[j].y) ^ 2 >= 0.3 ^ 2, "apart")
 		end
 	end
-	eq(spots[1].x, 4, "the nearest lattice point whose footprint is on the top")
+	-- the biggest first: the 0.5 at the nearest Fine point whose footprint is on the top (x 3 + 0.5); the 0.3s at the
+	-- nearest clear of it (0.8 apart) along its edge, the one at lower y first
+	eq(spots[3].x, 3.5, "the biggest piece's x")
+	eq(spots[3].y, 0, "the biggest piece's y")
+	eq(spots[1].x, 3.5, "the first small piece's x")
+	eq(spots[1].y, -1, "the first small piece's y")
+	eq(spots[2].y, 1, "the second small piece's y")
 end)
 
 test("seatSpots: a lounger with nothing but the floor and a low base round it has no top", function()
@@ -816,6 +822,102 @@ test("seatSpots: a top found where no piece fits is no top, so the glass goes to
 	spots, top = FoodRules.seatSpots({ x = 0, y = 0, floor = 0 }, { 0.3, 2 }, pot, {}, cfg)
 	eq(top, h, "a top with a piece on it")
 	truthy(spots[1] ~= nil and spots[2] == nil, "the small piece laid, the big one not")
+end)
+
+-- the wind-portal loungers (Plan's): the first lounger of the first row at (sx, sy), its side tables each side of the
+-- next loungers as tops, the nearest of them its own, the floor at 0
+local function loungerRow()
+	local plan = modules.Plan
+	local row, half, h = plan.LOUNGER_ROWS[1], plan.LOUNGER_TABLE_HALF, plan.LOUNGE_TABLE_H
+	local sx, sy = plan.LOUNGER_X[1], (row[1] + row[2]) / 2
+	local tops = {}
+	for i, tx in plan.LOUNGER_TABLE_X do
+		tops[i] = { tx - half, sy - half, tx + half, sy + half, h }
+	end
+	local own = tops[1]
+	for _, t in tops do
+		if math.abs((t[1] + t[3]) / 2 - sx) < math.abs((own[1] + own[3]) / 2 - sx) then
+			own = t
+		end
+	end
+	return sx, sy, tops, own, h
+end
+
+-- whether a piece of radius r at spot lies wholly on the top t
+local function wholly(at, r: number, t): boolean
+	return at.x - r >= t[1] and at.x + r <= t[3] and at.y - r >= t[2] and at.y + r <= t[4]
+end
+
+test("seatSpots: a wind-portal lounger lays on its own side table, never on the next one along", function()
+	local cfg = Kit.Food.Table.SeatTop
+	local sx, sy, tops, own, h = loungerRow()
+	-- more pieces than one side table holds
+	local radii = {}
+	for i = 1, 20 do
+		radii[i] = 0.3
+	end
+	local spots, top = FoodRules.seatSpots({ x = sx, y = sy, floor = 0, lx = 1, ly = 0 }, radii, world(tops), {}, cfg)
+	eq(top, h, "the side table's top")
+	local laid = 0
+	for i, at in spots do
+		laid += 1
+		truthy(
+			at.x - radii[i] >= own[1]
+				and at.x + radii[i] <= own[3]
+				and at.y - radii[i] >= own[2]
+				and at.y + radii[i] <= own[4],
+			"piece " .. i .. " wholly on the lounger's own side table (at x " .. at.x .. ")"
+		)
+	end
+	truthy(laid > 0 and laid < #radii, "the side table holds some, the rest have no spot (" .. laid .. ")")
+end)
+
+test("seatSpots: a lounger's plates get its own side table round the umbrella's pole, with drinks", function()
+	local cfg, plan, D, V = Kit.Food.Table.SeatTop, modules.Plan, Kit.Detail, Kit.Food.Models
+	local sx, sy, tops, own = loungerRow()
+	-- the umbrella in the first gap stands through the own side table's middle: its pole hides from the seat what is
+	-- behind it (SeatServe's casts are in sight of the seat), and nothing else stands on the table
+	local px = (plan.LOUNGER_X[D.UMBRELLA_GAPS[1]] + plan.LOUNGER_X[D.UMBRELLA_GAPS[1] + 1]) / 2
+	local p = D.UMBRELLA_POLE / 2
+	truthy(px > own[1] and px < own[3], "the pole stands through the own side table")
+	local function hidden(x: number, y: number): boolean
+		-- the seat-to-point segment against the pole's square (slab clipping)
+		local t0, t1 = 0, 1
+		for _, axis in { { sx, x - sx, px - p, px + p }, { sy, y - sy, sy - p, sy + p } } do
+			local o, dir, lo, hi = axis[1], axis[2], axis[3], axis[4]
+			if dir == 0 then
+				if o < lo or o > hi then
+					return false
+				end
+			else
+				local a, b = (lo - o) / dir, (hi - o) / dir
+				t0, t1 = math.max(t0, math.min(a, b)), math.min(t1, math.max(a, b))
+			end
+		end
+		return t0 <= t1
+	end
+	local top = world(tops)
+	local function cast(x: number, y: number): number?
+		return if hidden(x, y) then nil else top(x, y)
+	end
+	-- FoodModels.footprint's radii for a soju bottle, its glass and a plate (japchae's)
+	local shot = V.Shot
+	local bottle, glass = V.Soju.R, math.max(shot.R * (1 + shot.FootR), shot.R + shot.LipR)
+	local plate = V.Plate.R + V.Plate.BeadT
+	local orders = { { bottle, glass, plate }, { bottle, glass, plate, bottle, glass, plate } }
+	for n, radii in orders do
+		local spots = FoodRules.seatSpots({ x = sx, y = sy, floor = 0, lx = 1, ly = 0 }, radii, cast, {}, cfg)
+		for i, r in radii do
+			local at = spots[i]
+			truthy(at ~= nil, "order " .. n .. ": piece " .. i .. " (radius " .. r .. ") has a spot")
+			truthy(wholly(at, r, own), "order " .. n .. ": piece " .. i .. " wholly on the own side table")
+			for j = 1, i - 1 do
+				local o = spots[j]
+				local apart = (at.x - o.x) ^ 2 + (at.y - o.y) ^ 2 >= (r + radii[j]) ^ 2
+				truthy(apart, "pieces " .. j .. " and " .. i .. " apart")
+			end
+		end
+	end
 end)
 
 test("seatSpots and SeatTop: a foot rail is no top, a counter, a table and a low lounge table are", function()

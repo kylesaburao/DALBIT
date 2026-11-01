@@ -25,6 +25,12 @@
 --     window, else the y that scrolls the least to bring it in (its top at the window's top from above, its bottom at
 --     the window's bottom from below), clamped to the canvas (0 to span). nil when nothing scrolls (span 0 or less, or
 --     every row fits) or `index` is no row. HudTracks.scrollTo places a row the same way.
+--   PanelLayout.bannerClears(text, sent, answer, taken) -> boolean
+--     whether BANNER's field clears on the server's answer: only when the answer is `taken` (the banner is up) and the
+--     field still holds the text sent (`sent`, nil when none waits), so a refused banner, or words typed since, stay
+--   PanelLayout.scrollNow(scrolled, selected) -> boolean
+--     whether a list box scrolls its selected row into view now: only when there is one and it isn't the row it last
+--     scrolled to (`scrolled`, nil after its items change), so a refresh never moves a list the staff are scrolling
 --   PanelLayout.visit(keys, labels, random, visiting, waiting, words) -> VisitView
 --     VISIT from DalbitCeleb's State (VisitRow.state): keys and labels the Panel's VisitKeys and VisitLabels, random
 --     RANDOM's key (the action above the list, not in it). The list's keys and items (ON STAGE on an act in, WAITING on
@@ -42,7 +48,8 @@ local VisitRow = require("./VisitRow")
 local PanelLayout = {}
 
 export type Scroll = { listW: number, left: number, right: number, barW: number }
-export type Item = { name: string, state: string? }
+-- a list box's option (HudTracks' Item): its name, its state, and its key (the track's or act's), which keeps its row
+export type Item = { name: string, state: string?, key: string? }
 -- a heading's state: its words, whether it is the alert (Primary), whether it is a track's title (its own case)
 export type Heading = { text: string, alert: boolean, track: boolean }
 export type MusicView = {
@@ -141,7 +148,7 @@ function PanelLayout.music(
 	local items: { Item } = {}
 	for _, key in keys do
 		local title = titles[key]
-		table.insert(items, { name = if title ~= nil then title else key })
+		table.insert(items, { name = if title ~= nil then title else key, key = key })
 	end
 	local selected = PanelLayout.index(keys, track)
 	local title = if selected ~= nil then items[selected].name else ""
@@ -155,6 +162,14 @@ function PanelLayout.music(
 		hold = if paused then resume else pause,
 		holdLit = paused,
 	}
+end
+
+function PanelLayout.bannerClears(text: string, sent: string?, answer: unknown, taken: string): boolean
+	return answer == taken and sent ~= nil and text == sent
+end
+
+function PanelLayout.scrollNow(scrolled: number?, selected: number?): boolean
+	return selected ~= nil and selected ~= scrolled
 end
 
 function PanelLayout.keepInView(index: number, rows: number, total: number, y: number, span: number): number?
@@ -189,7 +204,7 @@ function PanelLayout.visit(
 			table.insert(listKeys, key)
 			table.insert(labelOf, labels[i])
 			local state = if look == L.Lit then words.OnStage elseif look == L.Waiting then words.Waiting else nil
-			table.insert(items, { name = labels[i], state = state })
+			table.insert(items, { name = labels[i], state = state, key = key })
 			if look == L.Lit and firstIn == nil then
 				firstIn = #items
 			elseif look == L.Waiting then

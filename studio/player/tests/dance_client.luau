@@ -71,6 +71,9 @@ local function published(): { [string]: unknown }
 		[ATTR.RemoteSolo] = "O",
 		[ATTR.RemoteStop] = "S",
 		[ATTR.RemoteSticks] = "K",
+		[ATTR.RemoteEmote] = "E",
+		[ATTR.RemoteCheers] = "C",
+		[ATTR.CheersEmote] = "Toast",
 		[ATTR.MaxSlices] = 8,
 	}
 end
@@ -102,6 +105,9 @@ test("read: the protocol's names and LoadWait", function()
 	eq(p.remote.solo, "O", "Solo")
 	eq(p.remote.stop, "S", "Stop")
 	eq(p.remote.sticks, "K", "Sticks")
+	eq(p.remote.emote, "E", "Emote")
+	eq(p.remote.cheers, "C", "Cheers")
+	eq(p.cheersEmote, "Toast", "the CHEERS TO ALL key")
 end)
 
 test("read: a missing protocol value is an error naming it", function()

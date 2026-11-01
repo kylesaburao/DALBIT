@@ -6,7 +6,16 @@
 -- (Setting.placeOf), so it stays there while they sit in another table's chair on an offer or after KEEP, and follows a
 -- SWITCH (brief 22 item 38). A meal at a tablet place (no place) with orders open there follows the player to the
 -- table they sit at next (FoodFollow.follows; the move is the follow hook's, FoodMoves.followFromTablet) instead of
--- ending. When it ends it drops the player's open tickets at its table and closes their panel, and fires MealComplete
+-- ending. A player whose grill place holds and who sits at a tablet place opens a tab there beside the grill meal (bug 1,
+-- the user's decision B: FoodFollow.plan, State.tabs): the grill meal and its tickets stay, served at the grill, and
+-- last the place's hold; the tab has its own orders and CHECK (FoodHooks finds the record at the table by
+-- FoodState.mealAt), and the MENU's orders are the table's the player sits at, the tab's there and the grill meal's
+-- back at the grill. Back at the grill with orders open at the tab, the tab follows them (as a tablet place's meal
+-- does: FoodMoves.followFromTablet) and joins the grill meal (FoodState.fold); otherwise it lasts its own hold, then
+-- drops its tickets and joins the meal. When the grill meal ends first (its place released or run out), the tab becomes
+-- the meal. MOON: the meal alone earns it; a tab's served trays count toward the tab and join the meal with it, and
+-- every bite, sip, spill and CHEF note goes to the meal (creditMeal), so a tab beside a meal never completes one.
+-- When a meal ends it drops the player's open tickets at its table and closes their panel, and fires MealComplete
 -- (player, mealId, { items, bites, checked, chef, left }; left: when it ended, the server clock's seconds) if it had a served ticket and a bite or sip (FoodRules.mealComplete;
 -- a bite or sip is a change of the character's SipAt). A meal whose hold runs out while the player carries a food or
 -- drink tool from it (a Tool in their Backpack or character with Kit.Food.Tools.ToolAttr.MealKey its key, or carried
@@ -22,10 +31,11 @@
 -- and the tables a gift may go to, FoodRules.giftTargets).
 --
 --   FoodMeals.new(m, world, st) -> FoodMeals   m: { Kit, Tables, Setting, FoodRules, MenuServer, FoodBus, Kitchen };
---       world: FoodWorld's; st: FoodState's (its meals)
---   step(t) -> says             one pass over the players: meals begun, kept, ended, their orders and gifts sent;
---       returns key -> { onItsWay, checked } over the meals seated now (FoodTablets.notes)
---   endMeal(player)             ends the player's meal and its kept meal, if any (leaving)
+--       world: FoodWorld's; st: FoodState's (its meals and tabs)
+--   step(t) -> Says             one pass over the players: meals and tabs begun, kept, ended, the orders and gifts of
+--       the table each sits at sent; returns key -> { onItsWay, checked } over the records seated now
+--       (FoodTablets.notes)
+--   endMeal(player)             ends the player's tab, meal and kept meal, if any (leaving)
 --   openAt(player, key, tables?) -> { player, table, seated }   the open items at the table `key` (MenuData's Open;
 --       brief 22 item 46): what the table holds, the items of every player's orders there still in progress plus the
 --       delivered items on it not yet finished or cleared (TableHolds.count over Tables/<key>'s entries), the player's
@@ -33,7 +43,8 @@
 --       Kit.Food.Open.CapDiners (so its TABLE cap is one diner's); `tables` caches the table's count per key within
 --       one pass
 --   joined(player)              watches the player's characters' SipAt for the meal's bites and sips
---   served(tray)                a player's delivered tray counts toward their meal wherever it was laid
+--   served(tray)                a player's delivered tray counts toward their tab when laid at its table, else their
+--       meal wherever it was laid
 --   noteChef(actor, grilled, burnt) -> boolean   CHEF (brief 22 item 43, interfaces C7): `grilled` pieces taken off
 --       a grill done and `burnt` pieces burnt count for the player whose UserId `actor` is (a grill piece's actor, the
 --       last to place or flip it: GrillPiece.Actor), in their meal; FoodGrill calls it once per piece, at the moment
@@ -73,10 +84,16 @@ local CLASS = table.freeze({ Tool = "Tool", Backpack = "Backpack" })
 type Kept = { meal: Meal, rec: MealMoon.Record?, left: number }
 
 export type Open = { player: number, table: number, seated: number }
+-- what step returns: key -> { onItsWay, checked } over the records seated now
+export type Say = { onItsWay: boolean, checked: boolean }
+export type Says = { [string]: Say }
+-- one step's pass over the players: its Says, the grill rows (made once, when a record first needs them) and the
+-- tables' open counts (openAt's cache)
+type Pass = { says: Says, rows: { any }?, tables: { [string]: number } }
 export type Follow = (player: Inst, fromKey: string, toKey: string, toSeat: Inst?) -> ()
 
 export type FoodMeals = {
-	step: (t: number) -> { [string]: { onItsWay: boolean, checked: boolean } },
+	step: (t: number) -> Says,
 	endMeal: (player: Inst) -> (),
 	openAt: (player: Inst, key: string, tables: { [string]: number }?) -> Open,
 	joined: (player: Inst) -> (),
@@ -93,7 +110,8 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		m.Kit, m.Tables, m.Setting, m.FoodRules, m.MenuServer, m.FoodBus, m.Kitchen
 	local T, E = Kit.Food.Table, Kit.Food.Eat
 	local Players = game:GetService("Players")
-	local meals, menuItems = st.meals, world.menuItems
+	local meals, tabs, menuItems = st.meals, st.tabs, world.menuItems
+	local SLOT = FoodFollow.SLOT
 
 	-- each meal's MOON record (MealMoon), made with the meal and dropped with it; `warned` holds the players warned of
 	-- a CHEF or spill note with no meal, cleared when their next meal begins
@@ -168,9 +186,9 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		end
 	end
 
-	-- ends the player's meal: its tickets and panel at once, its MealComplete now or, `mayKeep` and a tool carried from
-	-- it, when the kept meal ends (MealMoon.keeps)
-	local function closeMeal(player: Inst, mayKeep: boolean)
+	-- ends the player's meal: its tickets and (unless keepPanel: the panel is their tab's) panel at once, its
+	-- MealComplete now or, `mayKeep` and a tool carried from it, when the kept meal ends (MealMoon.keeps)
+	local function closeMeal(player: Inst, mayKeep: boolean, keepPanel: boolean)
 		local meal = meals[player]
 		if meal == nil then
 			return
@@ -191,13 +209,34 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 			-- (item 38)
 			Kitchen.drop(FoodBus.kitchen, player, meal.key)
 		end
-		if player.Parent then
+		if player.Parent and not keepPanel then
+			MenuServer.showMenu(player, nil)
+		end
+	end
+
+	-- ends the player's tab: its tickets at its table and, unless keepPanel (the panel is their meal's), the panel; its
+	-- tally joins their meal (FoodState.fold)
+	local function closeTab(player: Inst, keepPanel: boolean)
+		local tab = tabs[player]
+		if tab == nil then
+			return
+		end
+		tabs[player] = nil
+		local meal = meals[player]
+		if meal ~= nil then
+			FoodState.fold(meal, tab)
+		end
+		if FoodBus.kitchen then
+			Kitchen.drop(FoodBus.kitchen, player, tab.key)
+		end
+		if player.Parent and not keepPanel then
 			MenuServer.showMenu(player, nil)
 		end
 	end
 
 	local function endMeal(player: Inst)
-		closeMeal(player, false)
+		closeTab(player, false)
+		closeMeal(player, false, false)
 		endKept(player)
 	end
 
@@ -367,51 +406,158 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		return meal.key == key
 	end
 
-	local function step(t: number): { [string]: { onItsWay: boolean, checked: boolean } }
-		local says, rows, tables = {}, nil, {}
-		for _, player in Players:GetPlayers() do
-			-- at a grill the meal is the player's place's (Setting.placeOf), so it follows a SWITCH and stays at their
-			-- table while they sit in another's chair on an offer or after KEEP (item 38); a tablet place keeps the
-			-- seated rule
-			local seatKey, seat = world.seatOf(player)
-			local key = if seatKey and not Tables.placeOf(seatKey) then Setting.placeOf(player) or seatKey else seatKey
-			local meal: Meal? = meals[player]
-			if key and meal and meal.key ~= key and not followed(player, meal, key, seatKey, seat) then
-				endMeal(player)
-				meal = nil
-			end
-			if key and not meal then
-				endKept(player)
-				meal = FoodState.newMeal(key, t)
-				meals[player] = meal
-				moon[player] = MealMoon.new()
-				warned[player] = nil
-			end
-			if meal then
-				if key == meal.key then
-					meal.lastAt = t
-					local onItsWay = openOrders(player, meal, openAt(player, key, tables))
-					rows = rows or grillRows()
-					openGifts(player, meal, rows :: { any })
-					local say = says[key] or { onItsWay = false, checked = false }
-					say.onItsWay, say.checked = say.onItsWay or onItsWay, say.checked or meal.checked
-					says[key] = say
-				else
-					-- the meal lasts while their place holds; a tablet place holds none, but its open orders hold the
-					-- meal as a place would, so it can follow the player to the table they walk to (FoodFollow.holdFor)
-					local isPlace = Tables.placeOf(meal.key) ~= nil
-					local open = if isPlace then openItems(player, meal.key) else 0
-					if t - meal.lastAt >= FoodFollow.holdFor(isPlace, open, T.SittingGrace, Kit.Food.Place.Hold) then
-						closeMeal(player, true)
-					end
-				end
-			end
-			local k = kept[player]
-			if k ~= nil and not MealMoon.keeps(k.meal.key, carried(player)) then
-				endKept(player)
+	-- whether the table `key` is a tablet place (Tables' places: no setting, no place held)
+	local function isPlace(key: string?): boolean
+		return key ~= nil and Tables.placeOf(key) ~= nil
+	end
+
+	-- whether the player's meal or tab at a table they are away from has run out: a place's hold; a tablet place's
+	-- grace, or the hold while their orders are open there, so it can follow them to the table they walk to
+	-- (FoodFollow.holdFor)
+	local function runOut(player: Inst, rec: Meal, t: number): boolean
+		local atPlace = isPlace(rec.key)
+		local open = if atPlace then openItems(player, rec.key) else 0
+		return t - rec.lastAt >= FoodFollow.holdFor(atPlace, open, T.SittingGrace, Kit.Food.Place.Hold)
+	end
+
+	-- the record at the table the player sits at: its orders and gifts go to their panel, and its tablet's note
+	local function here(player: Inst, rec: Meal, t: number, pass: Pass)
+		rec.lastAt = t
+		local onItsWay = openOrders(player, rec, openAt(player, rec.key, pass.tables))
+		local rows = pass.rows or grillRows()
+		pass.rows = rows
+		openGifts(player, rec, rows)
+		local was = pass.says[rec.key]
+		local say: Say = if was ~= nil then was else { onItsWay = false, checked = false }
+		say.onItsWay, say.checked = say.onItsWay or onItsWay, say.checked or rec.checked
+		pass.says[rec.key] = say
+	end
+
+	-- a meal begun at the table `key`
+	local function beginMeal(player: Inst, key: string, t: number): Meal
+		endKept(player)
+		local meal = FoodState.newMeal(key, t)
+		meals[player] = meal
+		moon[player] = MealMoon.new()
+		warned[player] = nil
+		return meal
+	end
+
+	-- the tab becomes the player's meal (FoodFollow.plan's promote): the meal beside it, if any, ends first as a seat
+	-- at another table ends it; a new meal begins, so a kept meal completes
+	local function promote(player: Inst, at: string?)
+		local tab = tabs[player]
+		if tab == nil then
+			return
+		end
+		tabs[player] = nil
+		closeMeal(player, false, at == tab.key)
+		endKept(player)
+		tab.sent, tab.giftSent = nil, nil
+		meals[player] = tab
+		moon[player] = MealMoon.new()
+		warned[player] = nil
+	end
+
+	-- the tab follows the player back to their meal's table `at` when its orders are open (FoodFollow.follows; the
+	-- drinks' tickets move with it) and joins the meal; otherwise it waits on its own hold
+	local function returnTab(player: Inst, at: string, seatKey: string?, seat: Inst?)
+		local tab, meal = tabs[player], meals[player]
+		if tab ~= nil and meal ~= nil and followed(player, tab, at, seatKey, seat) then
+			tabs[player] = nil
+			FoodState.fold(meal, tab)
+		end
+	end
+
+	-- the one-meal rule at the table `at` (FoodFollow.plan's Meal slot): the meal is there, follows the player there
+	-- from a tablet place, or ends and a new one begins; away, it lasts its hold. A tab beside it waits on its own hold
+	local function visitMeal(player: Inst, at: string?, seatKey: string?, seat: Inst?, t: number, pass: Pass)
+		local meal: Meal? = meals[player]
+		if at ~= nil and meal ~= nil and meal.key ~= at and not followed(player, meal, at, seatKey, seat) then
+			endMeal(player)
+			meal = nil
+		end
+		if at ~= nil and meal == nil then
+			meal = beginMeal(player, at, t)
+		end
+		if meal ~= nil then
+			if at == meal.key then
+				here(player, meal, t, pass)
+			elseif runOut(player, meal, t) then
+				closeMeal(player, true, tabs[player] ~= nil)
 			end
 		end
-		return says
+		local tab = tabs[player]
+		if tab ~= nil then
+			-- its orders go to the panel again when the player is back at its table
+			tab.sent, tab.giftSent = nil, nil
+			if runOut(player, tab, t) then
+				closeTab(player, at ~= nil)
+			end
+		end
+	end
+
+	-- the tab at the tablet place `at` (FoodFollow.plan's Tab slot), beside the grill meal while its place holds: the
+	-- tab there, followed there from another tablet place, or begun; the grill meal keeps its tickets, served at the
+	-- grill, and lasts its hold
+	local function visitTab(player: Inst, at: string, seatKey: string?, seat: Inst?, t: number, pass: Pass)
+		local was = tabs[player]
+		if was ~= nil and was.key ~= at and not followed(player, was, at, seatKey, seat) then
+			closeTab(player, false)
+		end
+		local tab = tabs[player]
+		if tab == nil then
+			tab = FoodState.newMeal(at, t)
+			tabs[player] = tab
+		end
+		here(player, tab, t, pass)
+		local meal = meals[player]
+		if meal ~= nil then
+			-- its orders go to the panel again when the player is back at the grill
+			meal.sent, meal.giftSent = nil, nil
+			if runOut(player, meal, t) then
+				closeMeal(player, true, true)
+			end
+		end
+	end
+
+	-- one player's pass: which of their records is the table they are at (FoodFollow.plan), then that record, the
+	-- other, and their kept meal
+	local function stepPlayer(player: Inst, t: number, pass: Pass)
+		local seatKey, seat = world.seatOf(player)
+		local placeKey = Setting.placeOf(player)
+		local at = FoodFollow.tableAt(seatKey, isPlace(seatKey), placeKey)
+		local meal = meals[player]
+		local plan = FoodFollow.plan({
+			at = at,
+			atIsPlace = isPlace(at),
+			placeKey = placeKey,
+			mealKey = if meal ~= nil then meal.key else nil,
+			mealIsPlace = meal ~= nil and isPlace(meal.key),
+			hasTab = tabs[player] ~= nil,
+		})
+		if plan.slot == SLOT.Tab and at ~= nil then
+			visitTab(player, at, seatKey, seat, t, pass)
+		else
+			if plan.promote then
+				promote(player, at)
+			elseif plan.tabReturns and at ~= nil then
+				returnTab(player, at, seatKey, seat)
+			end
+			visitMeal(player, at, seatKey, seat, t, pass)
+		end
+		local k = kept[player]
+		if k ~= nil and not MealMoon.keeps(k.meal.key, carried(player)) then
+			endKept(player)
+		end
+	end
+
+	local function step(t: number): Says
+		local pass: Pass = { says = {}, rows = nil, tables = {} }
+		for _, player in Players:GetPlayers() do
+			stepPlayer(player, t, pass)
+		end
+		return pass.says
 	end
 
 	-- a CHEF, spill or bite note for the player that is lost (`why`), warned once until their next meal
@@ -446,8 +592,16 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 
 	local function served(tray: any)
 		local player = tray.owner
-		local meal = if player ~= nil then meals[player] else nil -- a gift owner ("Gift:...") or nil has no meal
-		if meal then
+		if player == nil then
+			return -- nobody's tray
+		end
+		-- the record at the tray's table (their tab's at a tablet place), else their meal; a gift owner ("Gift:...")
+		-- has neither
+		local meal = if type(tray.key) == "string" then FoodState.mealAt(st, player, tray.key) else nil
+		if meal == nil then
+			meal = meals[player]
+		end
+		if meal ~= nil then
 			meal.served += 1
 			if type(tray.payload) == "table" and type(tray.payload.basket) == "table" then
 				for itemKey, n in FoodRules.basketOf(tray.payload.basket, menuItems, tray.items, T) do

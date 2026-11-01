@@ -241,6 +241,12 @@ Kit.Display.HudFontWeight = "Medium"
 -- HudFont's line foot under its baseline, a share of TextSize (Montserrat hhea: descent 251 of 1219, ascent + descent;
 -- about 0.206): a text bottom-aligned in a box has its baseline this share of its size over the box's foot
 Kit.Display.HudFontDescent = 251 / 1219
+-- Measuring a screen text's width (HudText.width: TextService:GetTextBoundsAsync, which yields and can fail): tried
+-- this many times, then estimated as its characters times its text size times TextAdvanceEstimate, a share above
+-- HudFont's mean capital advance (about 0.62 of the size, studio/player/tests/text_width.luau's measured runs), so an
+-- estimated text is sized a little wide rather than cut
+Kit.Display.MeasureTries = 2
+Kit.Display.TextAdvanceEstimate = 0.7
 -- A button's face over a panel (brief 36 answer 13): the HUD spec's 85% glass, the panel's own, so a chip reads as
 -- glass by its ring, not by a darker fill
 Kit.Display.ButtonTransparency = Kit.Display.GlassTransparency
@@ -1371,8 +1377,11 @@ Kit.Atmosphere.Staff = {
 	                                                 -- shows the sky panel; unset on anyone else
 	remote = "Request",                              -- the RemoteEvent under SkySync the panel fires; the server
 	                                                 -- fires it back at a teleporting player for the fade
-	gap = 0.5,                                       -- seconds: a request closer than this to the same player's last
-	                                                 -- is dropped, so a spammed chip can't thrash the cycle
+	gap = 0.5,                                       -- seconds: each control's own limit (a request's attribute, and
+	                                                 -- for MUSIC its zone): a repeat closer than this to the last
+	                                                 -- applied waits and is applied when the gap ends, a newer repeat
+	                                                 -- replacing the waiting one, so a spammed chip can't thrash the
+	                                                 -- cycle; different controls never wait on each other
 	retry = 30,                                      -- seconds between a joining player's group checks while the
 	                                                 -- group service fails
 }
@@ -1391,6 +1400,7 @@ Kit.Atmosphere.Panel = {
 	                 -- ScreenMargin clear): the whole panel on a desktop, its list scrolling on a phone
 	TeleportFadeOut = 0.5, -- seconds a staff teleport takes to fade the teleporter's screen to black before the move
 	TeleportFadeIn = 0.5,  -- seconds it takes to fade back in once they stand on the new floor
+	TeleportFadeColor = rgb(0, 0, 0), -- the full-screen sheet the teleport fades through: black
 	Width = 460, -- px at ReferenceHeight: the panel's fixed width (the HUD spec's 04 Staff), its hairline, its
 	             -- PanelPadding each side and ScrollPadding round its content
 	ScrollPadding = 2 * Kit.Display.Unit, -- px: the extra right padding the list's scroll bar stands in
@@ -6370,6 +6380,16 @@ Kit.Emotes = {
 	-- discs (EdgeSlot)
 	-- the button's spacing and the viewport scaling are the house spacing system's (Kit.Display, copied in below)
 	DisplayOrder = Kit.House.HudDisplayOrder,
+	-- the open wheel and the full-screen sheet under it (which takes a press outside the wheel and closes it) stand in a
+	-- ScreenGui of their own one step under the house HUDs, so every other HUD's disc and panel is over the sheet and
+	-- takes its own press (another disc's panel opening closes the wheel)
+	SheetDisplayOrder = Kit.House.HudDisplayOrder - 1,
+	-- the open wheel's page keys (Enum.KeyCode names; brief 36 answer 7, the spec's "Q E TURNS THE PAGE"): back and next,
+	-- and the hint under the wheel that names them (their key caps, then PageHint), shown on a keyboard while the wheel
+	-- has more than one page
+	PageBackKey = "Q",
+	PageNextKey = "E",
+	PageHint = "Turns the page",
 	-- the wheel (the HUD spec's panel 06 and its calculations section 5): a round glass disc, centred, under the HUD's
 	-- UIScale (px at ReferenceHeight); MaxSlices slots stand round the hub, slot k (from 1) at -90 + (k - 1) x 360 /
 	-- MaxSlices degrees (straight up, then clockwise), with a hairline spoke between neighbours from SpokeInset past the
@@ -6442,6 +6462,9 @@ Kit.Emotes = {
 	-- stay till toggled off, death or leaving. The server sets the boolean Player attribute SticksAttribute while they
 	-- are held, which lights the toggle
 	SticksAttribute = "Glowsticks",
+	-- seconds the DANCE panel waits after a GLOWSTICKS press before it sets the switch back to the attribute, for a
+	-- request the server ignores without changing it (no living character, no Tool to equip)
+	SticksSettle = 0.5,
 	-- the tempo's inputs, on ReplicatedStorage.ClubLife: a track's bpm is the number attribute TempoPrefix .. key and its
 	-- cue map the string CueMapPrefix .. key (the cue map's first cue is the track's first downbeat): Kit.ClubLife's
 	-- TempoAttribute and CueMapAttribute, for the clients
@@ -6468,6 +6491,16 @@ Kit.Emotes = {
 	RemoteSolo = "Solo",
 	RemoteStop = "Stop",
 	RemoteSticks = "Sticks",
+	-- the wheel's emotes and the food hand (brief 37 answers 22, 87, 88): Emote (client to server: the emote now playing,
+	-- a List slice's key or default emote, or nil when none), so the server sets Kit.Food.Tools.StowFoodAttribute while
+	-- an emote or a dance plays; Cheers (client to server: the wheel picked CheersEmote, the Kit.Profile.Emotes key of
+	-- CHEERS TO ALL; server to client: EmoteNames.Cheers' Glass, the real glass raised through the food's toast, or
+	-- Empty, the client plays the emote as it is). ReportGap: seconds a player's Emote starts, and their Cheers asks,
+	-- are apart at least
+	RemoteEmote = "Emote",
+	RemoteCheers = "Cheers",
+	CheersEmote = "CheersToAll",
+	ReportGap = 0.25,
 	-- the emote wheel's pages, in the hub's order: key and name. A page holds at most MaxSlices of the List. No dance is
 	-- on a wheel page
 	Groups = {
@@ -7412,6 +7445,8 @@ Kit.Lifts = {
 		TrailFar = 26, -- ... and the far copy
 		TrailNearStrength = 0.3, -- each copy's share of the way from the glass's colour to the Primary ink
 		TrailFarStrength = 0.12,
+		MeasureTries = 3, -- tries per floor chip or figure text the HUD measures (TextService) before it gives up
+		MeasureGap = 1, -- seconds between those tries, off the frame
 	},
 	-- the ride's camera rumble (LiftClient, studio/lifts/client/Rumble.luau): the local player's view only, while their root
 	-- is in a riding car; a few hundredths of a stud and a fraction of a degree, felt more than seen. The rumble's
@@ -8749,6 +8784,10 @@ Kit.Npc = {
 		SwigL = 99823929163811,
 		FeedTablemate = 127220326653335,
 		SpoonStew = 76536132034789,
+		-- the tools set (studio/anim/out/tools): the held food or drink's relaxed chest hold (brief 37 answer 94), the
+		-- Left one for LEFT-HANDED; both loop while a tool is out (Kit.Food.Tools.Anims)
+		HoldFoodChest = 107351782225926,
+		HoldFoodChestLeft = 89440505933468,
 	},
 	-- the once-off animations (studio/anim/README.md): played once per pick, from and back to the rest pose; the others
 	-- loop until the next pick
@@ -9451,6 +9490,14 @@ Kit.Npc.StaffAct.ReplaceWater = "TraySetDown"
 Kit.Npc.StaffAct.EmptyScrap = "PlateClear"
 Kit.Npc.StaffAct.ClearPot = "PlateClear"
 Kit.Npc.StaffAct.ClearOpenTable = "PlateClear"
+-- the servers' tidy (brief 37 answers 29 and 81; LifeTidy): an idle server posts a CollectEmpties job at the nearest
+-- table or place with empty glasses or cups on it (Kit.Food.Tools.EmptyTag) and collects them all there. Seconds acting
+-- (the same clearing gesture as a scrap dish's), and its tier: below a party's own jobs, so servers tidy only when no
+-- other job waits for them (Party stays 0, Service.post's default)
+Kit.Npc.ActTime.CollectEmpties = 3
+Kit.Npc.JobRoles.CollectEmpties = { Server = true }
+Kit.Npc.StaffAct.CollectEmpties = "PlateClear"
+Kit.Npc.Priority.Tidy = -1
 -- what a server holds on a table job (Staff.held; LifeJobs builds it in the grip hand, Kit.Food.Eat.GripPart): Fresh,
 -- from its pickup to the table (the clean grate, the full steel bottle); Used, back to its post (the sooty grate, the
 -- empty bottle, the scrap dish, the scorched pot). Each piece is a block: size and at (its centre in the hand's frame:
@@ -9478,9 +9525,14 @@ Kit.Npc.JobProps = {
 Kit.Npc.JobWarnGap = 30
 -- the visible tray a server carries (item 42; LifeJobs, TrayCarry): its bottom board's centre in the grip hand's frame
 -- (+x the hand's right, +y up, -z ahead) in studs, under the one-handed CarryTray animation; and the gap between a
--- stacked tray's board and the top of the tray below it (its tallest piece)
+-- stacked tray's board and the top of the tray below it (its tallest piece still on it)
 Kit.Npc.TrayHold = { 0, 0.2, -0.3 }
 Kit.Npc.TrayStackGap = 0.05
+-- the most a stacked tray's board stands above the board below it, in studs (TrayCarry.rise holds it there, warned): the
+-- tallest piece a tray carries (a bottle, Kit.Food.Models' BrownBottle) with the gap and both boards' halves fits
+-- under it with room to spare, so a higher reading is a mis-measure, and a board welded that high swings wide as the
+-- server walks
+Kit.Npc.TrayRiseMax = 1.5
 
 -- The ground pedestrians (phase 5o, b4's; studio/streets; brief 15 §1d): values only. Their routes, crossings, levels,
 -- signal schedule, walking speed and count are DistrictPlan's (studio/context/district_plan.py), read as they are; their
@@ -10503,8 +10555,9 @@ Kit.Food = {
 		MaxPerItem = 10,    -- one item at most this many in an order: a big table's round, never a flood
 		MaxLines = 8,       -- different items in one order
 		MaxPerOrder = 24,   -- all items in one order: a full round for a six-top with a few extra
-		-- open items (brief 22 item 30): an item is open from its order until its tray is delivered (sent, cooking, chef's
-		-- plate or on its way); an order fits only while the player's and the table's open items stay within these caps
+		-- open items (brief 22 items 30 and 46): what the table holds, an item from its order until it is finished or
+		-- cleared (in progress, then on the table: TableHolds); an order fits only while the player's and the table's open
+		-- items stay within these caps
 		MaxOpenPerPlayer = 24, -- one player's open items at their table
 		MaxOpenPerDiner = 24,  -- a table's open items per diner seated there now (its occupied seats): 144 at a full 6-top
 		MaxKeyLength = 64,  -- characters of a table's key; the keys are short names
@@ -10570,7 +10623,7 @@ Kit.Food = {
 		OpenPlayerFormat = "YOU %d / %d",  -- string.format with the player's open items and basket, and MaxOpenPerPlayer
 		OpenTableFormat = "TABLE %d / %d", -- string.format with the table's open items and basket, and its cap
 		-- why ORDER is held (MenuData.held's reason): the words ORDER shows instead
-		HeldWordPlayerFull = "WAIT FOR DELIVERY",
+		HeldWordPlayerFull = "YOUR SHARE IS FULL",
 		HeldWordTableFull = "TABLE FULL",
 		StateOnItsWay = "ON ITS WAY",
 		StateChefPlate = "CHEF'S PLATE",
@@ -10921,11 +10974,15 @@ Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
 -- studs from a toaster's root to the diners who join a toast beside its table's seats (brief 37 answer 96): a pick's reach
 Kit.Food.Eat.ToastRange = Kit.Food.Eat.Reach
 -- the shared dishes' portions (brief 22 item 43: "stew pot 8 spoonfuls for the table, a banchan dish 6 pieces"; "A
--- plate is 6 bites"; FoodActRules, EatFood): Dish, the morsels a shared dish gives by its FoodKind before it is empty (a
--- garlic dish, FoodKind Side, as a banchan dish). The bites each held morsel gives are Kit.Food.Eat.Bites; the stew's
--- spoonfuls are Kit.Food.Stew's
+-- plate is 6 bites"; brief 37 answer 142: "A pick takes one portion and the plate visibly shrinks a step every pick (6
+-- picks empty it); the stew pot gets a portion count"; FoodActRules, EatFood): Dish, the morsels a shared dish gives by
+-- its FoodKind before it is empty (a garlic dish, FoodKind Side, as a banchan dish), the stew pot's its full pot's
+-- spoonfuls (its live count is the Stew model's, Kit.Food.Stew: boiling and water move it). LeftAttribute: the share
+-- (0..1) of a dish's portions left, beside its Level, which the client's look steps by within the Level
+-- (FoodActRules.stepAt). The bites each held morsel gives are Kit.Food.Eat.Bites
 Kit.Food.Eat.Portions = {
-	Dish = { Banchan = 6, Plate = 6, Side = 6 },
+	Dish = { Banchan = 6, Plate = 6, Side = 6, Stew = Kit.Food.Stew.Spoonfuls },
+	LeftAttribute = "DishLeft",
 }
 -- A tablet place (Kit.Food.Table's TabletPlace names, docs/detail-notes/6b2/interfaces.md item 16) on `part`: an
 -- Attachment whose WorldCFrame is `cf` (the tablet's foot, turned as its diners face: a grill's TabletAt), carrying its
@@ -11359,7 +11416,7 @@ do
 		FlairId = "FlairId", -- the flair the piece wears (TableDetail.flairFor)
 		Cut = "Cut", Class = "Class",
 		Level = E.LevelAttribute, Fill = E.FillAttribute, FoodKind = E.KindAttribute, FoodItem = E.ItemAttribute,
-		MeatClass = E.MeatClassAttribute, Pieces = T.PiecesAttribute,
+		MeatClass = E.MeatClassAttribute, Pieces = T.PiecesAttribute, DishLeft = E.Portions.LeftAttribute,
 		GiftFrom = T.GiftFromAttribute, GiftName = T.GiftNameAttribute,
 		Centre = "Centre",     -- a table folder's centre (Vector3, world), its distance's point; a table whose folders
 		                       -- carry none (a tablet place's) is judged per entry, each by its own Pivot and floor
@@ -11437,12 +11494,15 @@ do
 	-- casts start Clear over its foot. A top stands at least Min over the floor under the seat (half way from a foot
 	-- rail's top, FOOTREST_Z, to the hall lounge's low table, the lowest a tray is laid on, so the floor, a rug, a base
 	-- or a foot rail is none), and a piece's footprint lies on it where every cast is within Tol of the top's height
-	-- (one flat face; an edge is off it). A spot is in sight of the seat by NpcWalk's sight rule (NpcWalk.sees), the
+	-- (one flat face; an edge is off it). A piece's spot on the found face is a point of a finer lattice, Fine apart
+	-- (a quarter of Step, so a plate finds room on a lounger's side table round the umbrella's pole in its middle,
+	-- beside the drinks). A spot is in sight of the seat by NpcWalk's sight rule (NpcWalk.sees), the
 	-- module Sight names: ServerScriptService.<Folder>.<Module>
 	local reach = Kit.Food.Eat.Reach
 	local highest = math.max(Plan.COUNTER_Z, Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T, Plan.LOUNGE_TABLE_H, Plan.SOBAN_Z)
 	local clear = Plan.TABLE_TOP_T
-	T.SeatTop = { Reach = reach, Over = highest + clear, Clear = clear, Step = 1,
+	local step = 1
+	T.SeatTop = { Reach = reach, Over = highest + clear, Clear = clear, Step = step, Fine = step / 4,
 		Min = (Plan.FOOTREST_Z + Plan.LOUNGE_TABLE_H) / 2, Tol = 0.05, Sight = { Folder = "DalbitNpcs", Module = "NpcWalk" } }
 end
 do
@@ -12091,7 +12151,8 @@ do
 		TopT = 0.02,
 	}
 	-- a plated dish (item 48: a Plate or Dessert item laid as a Plate entry): the house plate with the item's food piled
-	-- on its well (FoodDishes.pile), by the menu item's key (Kit.Food.Detail.Attr.FoodItem); an item not listed takes
+	-- on its well (FoodDishes.pile), by the menu item's key (Kit.Food.Detail.Attr.FoodItem); a morsel or spoonful of any
+	-- item (FoodSides.morsel: on a utensil or laid on a plate) is one piece of the same look; an item not listed takes
 	-- Default. Food: its finish; Kind: its pieces (Kit.Food.Models.Pieces). Each look is for the user to judge
 	Mo.Plated = {
 		Default = { Food = { Base = P.Ceramic, Toward = P.Oak, Mix = 0.5 }, Kind = "cube" },
@@ -12106,6 +12167,10 @@ do
 		Hotteok = { Food = { Base = P.Brass, Toward = P.Bark, Mix = 0.45 }, Kind = "round" },
 		BlackoutChocolate = { Food = { Base = P.Bark, Toward = P.Hood, Mix = 0.5 }, Kind = "round" },
 		PineCloudTeaSet = { Food = { Base = P.Oak, Toward = P.Bark, Mix = 0.4 }, Kind = "round" }, -- yakgwa
+		-- the stews (a spoonful carried or laid, brief 37 answer 145): the pot's own stew, chunks of tofu and potato in it
+		DoenjangJjigae = { Food = Kit.Finish.Stew, Kind = "cube" },
+		KimchiJjigae = { Food = Kit.Finish.Stew, Kind = "cube" },
+		GyeranJjim = { Food = { Base = P.Ceramic, Toward = P.Brass, Mix = 0.5 }, Kind = "round" }, -- soft steamed egg
 	}
 	-- the far looks (TableDetail's simple recipes)
 	local scrap = Mo.ScrapDish

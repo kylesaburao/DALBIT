@@ -29,21 +29,35 @@
 --                                  -- (Spots.ATTR)
 --   LifeJobs.MODULE.Spots          -- the name of ReplicatedStorage.<Kit.Food.Menu.Folder>.Spots, C1's names
 --   LifeJobs.NAME.Prop             -- the held prop's Model name
---   LifeJobs.postJob(kind, key, spotId?, opts?) -> id?  -- FoodBus.postJob
+--   LifeJobs.postJob(kind, key, spotId?, opts?) -> id?  -- FoodBus.postJob: resolve, then postAt firing FoodBus.JobDone;
+--                                  -- refuses the house's own kinds (CollectEmpties, LifeTidy's)
+--   LifeJobs.resolve(kind, key, spotId?) -> Placing?  -- where the job goes: { group, zone (nil: nobody covers the
+--                                  -- table), ride }; nil, warned (rate-limited), for a table with no seat or extent
+--   LifeJobs.postAt(kind, key, spotId?, at, priority, onDone) -> id?  -- posts (or keeps) the job there; onDone(done,
+--                                  -- taker) as it is finished (taker: the job's Staff id, a server's record); nil when
+--                                  -- at.zone is nil
+--   LifeJobs.dropJob(kind, key, spotId?)  -- an open job off the queue (its taker turns back), its table forgotten
 --   LifeJobs.spotAt(job) -> Vector3?  -- a table job's spot position, or nil (no spot, or not a table job)
 --   LifeJobs.holdStep(s, acted)    -- a server's held prop and its trays, after its machine's update (acted: the job it
 --                                  -- was acting on before that update; a Carry's that ended sets its trays down)
 --   LifeJobs.holdsTrays(s)         -- whether a server's hand holds any tray
 --   LifeJobs.trayOps               -- TrayCarry's Ops (S.trayOps from init): FoodBus.trayFor and setDown in a pcall,
---                                  -- the stack, the rack's holder (a Model named LifeJobs.NAME.TrayStack), the grip
+--                                  -- a tray's measure, its placing (the whole Model pivoted so its board sits at the
+--                                  -- hand's hold or at its rise on the board below), the stack's weld, the rack's
+--                                  -- holder (a Model named LifeJobs.NAME.TrayStack), the grip
 --   LifeJobs.init(), LifeJobs.teardown() -- FoodBus.postJob filled, and cleared
 -- Trays (item 42, the visible tray; TrayCarry has the rules): a server carries each Carry's trays (FoodBus.trayFor's)
 -- from its pickup to the table and a Lift's from the pass to the service car, the bottom board welded at the grip hand
 -- at Kit.Npc.TrayHold by the same weld as a prop's blocks (weldAt), every further tray stacked on the one below on that
--- one weld point (Kit.Npc.TrayStackGap clear of its pieces), held by the one-handed CarryTray animation. As a Carry's act
--- (TraySetDown) ends, FoodBus.setDown runs once per tray of that ticket; the trays go back with it to its post and are
--- destroyed there.
--- Kit values: Kit.Npc (JobProps, Priority.Party, JobWarnGap, TrayHold, TrayStackGap, ServeGap), Kit.Food.Eat
+-- one weld point (Kit.Npc.TrayStackGap clear of the pieces on the tray below now, measured part by part in its board's
+-- frame each time the hand re-stacks; never more than Kit.Npc.TrayRiseMax), held by the one-handed CarryTray animation.
+-- Every tray is pivoted whole to where its weld holds it (the bottom board at the hand's Kit.Npc.TrayHold, each one above
+-- at its rise) before any weld is made or the trays are parented under the body, so each piece keeps the offset from
+-- its board that FoodTray's WeldConstraints gave it where the tray was built.
+-- As a Carry's act (TraySetDown) ends, FoodBus.setDown runs once per tray of that ticket, and those emptied trays are
+-- destroyed as the server stops acting on that ticket (the same step: TrayCarry's handStep); the trays it still holds
+-- are re-stacked.
+-- Kit values: Kit.Npc (JobProps, Priority.Party, JobWarnGap, TrayHold, TrayStackGap, TrayRiseMax, ServeGap), Kit.Food.Eat
 -- (WorkspaceFolder, GripPart), Kit.Food.Kitchen.RideZone, Kit.Food.Hand.SpotsFolder, Kit.Food.Menu.Folder.
 -- Mirror of studio/npc/LifeJobs.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -65,6 +79,12 @@ local KIND, STATE = Service.KIND, Staff.STATE
 type Staffer = any
 
 local LifeJobs = {}
+
+-- where a table job goes (resolve): its table's seat group, the zone it is posted in (nil: nobody covers the table) and
+-- the floor its taker rides to first
+export type Placing = { group: any, zone: string?, ride: string? }
+-- the house's own table jobs (LifeTidy posts them through postAt), refused from FoodBus.postJob
+local HOUSE_KINDS: { [string]: boolean } = table.freeze({ [KIND.CollectEmpties] = true })
 
 LifeJobs.MODULE = table.freeze({ Spots = "Spots" })
 type SpotsT = typeof(require(ReplicatedStorage.DalbitFood.Spots)) -- a type only, never run
@@ -211,16 +231,11 @@ local function tableOf(key: string, spotId: string?): (any, string?, string?, an
 	return g, HouseRules.area(g.zone, y, C), floor, rides, nil
 end
 
-local function postJob(kind: string, key: string, spotId: string?, opts: { priority: number? }?): number?
-	if
-		type(kind) ~= "string"
-		or not Service.TABLE_KINDS[kind]
-		or type(key) ~= "string"
-		or (spotId ~= nil and type(spotId) ~= "string")
-	then
-		warn("LifeJobs: postJob refused a job that is not a table job: " .. tostring(kind) .. " at " .. tostring(key))
-		return nil
-	end
+-- where a job of kind at key goes: its table's group, and the zone and ride-along floor it is posted in (as an order
+-- there: the table's area where some server covers it, else for a job that does not fetch the ride-along area with the
+-- floor to ride to); nil, warned (rate-limited), when the table has neither a seat nor an extent. zone is nil when
+-- nobody covers the table
+local function resolve(kind: string, key: string, spotId: string?): Placing?
 	local g, area, floor, rides, why = tableOf(key, spotId)
 	if g == nil then
 		warnOnce(
@@ -235,27 +250,72 @@ local function postJob(kind: string, key: string, spotId: string?, opts: { prior
 	elseif rides and not Staff.fetches(kind) then
 		zone, ride = Food.FOOD.RideZone, floor
 	end
+	return { group = g, zone = zone, ride = ride }
+end
+
+-- posts (or keeps) the table job at the place resolve gave; onDone(done, taker) runs as it is finished, after its
+-- table and spot are forgotten. The job's id, or nil when nobody covers the table (at.zone nil)
+local function postAt(
+	kind: string,
+	key: string,
+	spotId: string?,
+	at: Placing,
+	priority: number,
+	onDone: (TableJobs.Done, any?) -> ()
+): number?
 	local party = TableJobs.party(kind, key, spotId)
 	local job = TableJobs.post(S.q, {
 		kind = kind,
 		key = key,
 		spot = spotId,
-		zone = zone,
+		zone = at.zone,
 		now = os.clock(),
-		priority = if opts ~= nil and opts.priority ~= nil then opts.priority else C.Priority.Party,
-		ride = ride,
-		onDone = function(done: any)
+		priority = priority,
+		ride = at.ride,
+		onDone = function(done: TableJobs.Done, taker: any?)
 			S.visitGroup[party] = nil
 			S.tableJobs[party] = nil
-			FoodBus.JobDone:Fire(done)
+			onDone(done, taker)
 		end,
 	})
 	if job == nil then
 		return nil
 	end
-	S.visitGroup[party] = g
+	S.visitGroup[party] = at.group
 	S.tableJobs[party] = { key = key, spot = spotId }
 	return job.id
+end
+
+-- an open table job taken off the queue (its taker, if any, turns back) and its table and spot forgotten
+local function dropJob(kind: string, key: string, spotId: string?)
+	local party = TableJobs.party(kind, key, spotId)
+	Service.drop(S.q, party)
+	S.visitGroup[party] = nil
+	S.tableJobs[party] = nil
+end
+
+-- FoodBus.JobDone fired for a food server's job as it is finished
+local function fireDone(done: TableJobs.Done)
+	FoodBus.JobDone:Fire(done)
+end
+
+local function postJob(kind: string, key: string, spotId: string?, opts: { priority: number? }?): number?
+	if
+		type(kind) ~= "string"
+		or not Service.TABLE_KINDS[kind]
+		or HOUSE_KINDS[kind]
+		or type(key) ~= "string"
+		or (spotId ~= nil and type(spotId) ~= "string")
+	then
+		warn("LifeJobs: postJob refused a job not the food's to post: " .. tostring(kind) .. " at " .. tostring(key))
+		return nil
+	end
+	local at = resolve(kind, key, spotId)
+	if at == nil then
+		return nil
+	end
+	local priority = if opts ~= nil and opts.priority ~= nil then opts.priority else C.Priority.Party
+	return postAt(kind, key, spotId, at, priority, fireDone)
 end
 
 function LifeJobs.spotAt(job: any): Vector3?
@@ -282,15 +342,31 @@ local function gripOf(npc: any): any
 	return if hand ~= nil and hand:IsA("BasePart") then hand else nil
 end
 
+-- an offset ({ x, y, z } studs) as a CFrame
+local function offset(at: { number }): CFrame
+	return CFrame.new(at[1], at[2], at[3])
+end
+
 -- part1 held in part0's frame at at ({ x, y, z } studs): a Weld under part1, the one way LifeJobs fixes a held thing (a
--- prop's block at the hand, a tray's board at the hand or on the board below)
+-- prop's block at the hand, a tray's board at the hand or on the board below). part1 is put there first (placeBoard for
+-- a tray), so the weld moves nothing as it goes live
 local function weldAt(part0: any, part1: any, at: { number }): any
 	local weld = Instance.new("Weld")
 	weld.Part0 = part0
 	weld.Part1 = part1
-	weld.C0 = CFrame.new(at[1], at[2], at[3])
+	weld.C0 = offset(at)
 	weld.Parent = part1
 	return weld
+end
+
+-- the whole tray Model pivoted so its board (PrimaryPart) sits at target: every piece moves with it and keeps its
+-- offset from the board (its WeldConstraints were made where it was built); nothing moved with no board
+local function placeBoard(tray: any, target: CFrame)
+	local board = tray.PrimaryPart
+	if board == nil then
+		return
+	end
+	tray:PivotTo(target * board.CFrame:ToObjectSpace(tray:GetPivot()))
 end
 
 local function newModel(name: string): any
@@ -318,15 +394,43 @@ local function buildProp(npc: any, pieces: { any }): Model?
 		p.CanCollide = false
 		p.CanQuery = false
 		p.CanTouch = false
-		p.CFrame = hand.CFrame * weldAt(hand, p, piece.at).C0
+		p.CFrame = hand.CFrame * offset(piece.at)
+		weldAt(hand, p, piece.at)
 		p.Parent = model
 	end
 	model.Parent = npc.model
 	return model
 end
 
--- the trays' acts for TrayCarry (its Ops): FoodBus.trayFor and setDown in a pcall, the stack and the grip by weldAt
-local trayOps = {
+-- a part's top over board's centre, along board's up: its centre's height and its box's reach on that axis
+local function topOver(board: BasePart, part: BasePart): number
+	local rel = board.CFrame:ToObjectSpace(part.CFrame)
+	local half = part.Size / 2
+	local reach = math.abs(rel.RightVector.Y) * half.X
+		+ math.abs(rel.UpVector.Y) * half.Y
+		+ math.abs(rel.LookVector.Y) * half.Z
+	return rel.Position.Y + reach
+end
+
+-- a tray as TrayCarry.Measure: its board's half thickness and the top of every other part under it now (the pieces
+-- still on it; a set-down takes a piece's models off the tray), each in the board's own frame; nil with no board
+local function measureTray(tray: any): TrayCarry.Measure?
+	local board = tray.PrimaryPart
+	if board == nil then
+		return nil
+	end
+	local tops = {}
+	for _, part in tray:GetDescendants() do
+		if part ~= board and part:IsA("BasePart") then
+			table.insert(tops, topOver(board, part))
+		end
+	end
+	return { half = board.Size.Y / 2, tops = tops }
+end
+
+-- the trays' acts for TrayCarry (its Ops): FoodBus.trayFor and setDown in a pcall, a tray's measure and the stack's and
+-- the grip's welds by weldAt
+local trayOps: TrayCarry.Ops = {
 	fill = function(ticket: any): any
 		local fn = FoodBus.trayFor
 		if fn == nil then
@@ -352,20 +456,24 @@ local trayOps = {
 		end
 		return laid == true
 	end,
-	stack = function(trays: { any }): { any }
-		local welds = {}
-		for i = 2, #trays do
-			local lower, upper = trays[i - 1], trays[i]
-			local base, board = lower.PrimaryPart, upper.PrimaryPart
-			if base ~= nil and board ~= nil then
-				local box, size = lower:GetBoundingBox()
-				local top = base.CFrame:PointToObjectSpace(box.Position).Y + size.Y / 2
-				local rise = TrayCarry.rise(top, C.TrayStackGap, board.Size.Y / 2)
-				table.insert(welds, weldAt(base, board, { 0, rise, 0 }))
-			end
+	measure = measureTray,
+	placeHeld = function(s: any, tray: any)
+		local hand = gripOf(s.npc)
+		if hand ~= nil then
+			placeBoard(tray, hand.CFrame * offset(C.TrayHold))
 		end
-		return welds
 	end,
+	placeOn = function(lower: any, upper: any, rise: number)
+		local below = lower.PrimaryPart
+		if below ~= nil then
+			placeBoard(upper, below.CFrame * offset({ 0, rise, 0 }))
+		end
+	end,
+	weld = function(lower: any, upper: any, rise: number): any
+		return weldAt(lower.PrimaryPart, upper.PrimaryPart, { 0, rise, 0 })
+	end,
+	gap = C.TrayStackGap,
+	riseMax = C.TrayRiseMax,
 	unweld = function(welds: { any })
 		for _, weld in welds do
 			weld:Destroy()
@@ -480,5 +588,8 @@ function LifeJobs.teardown()
 end
 
 LifeJobs.postJob = postJob
+LifeJobs.resolve = resolve
+LifeJobs.postAt = postAt
+LifeJobs.dropJob = dropJob
 
 return LifeJobs
