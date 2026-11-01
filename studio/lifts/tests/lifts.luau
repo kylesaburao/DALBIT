@@ -41,6 +41,7 @@ local PLAN = {
 	LIFTS_PER_BANK = 3,
 	CORE = { 44, 116, 92, 164 },
 	CORE_WALL = 2,
+	SVC_LIFT = { 46, 151, 62, 162 },
 }
 local CFG = {
 	CarGap = 0.1,
@@ -56,6 +57,8 @@ local CFG = {
 	RideNear = 4,
 	RideFar = 9,
 }
+-- the path agent's radius the cab's spots keep clear of the jambs (Kit.Npc.AgentRadius, as typed here)
+local RADIUS = 2
 local DOORS = Lifts.doors(PLAN)
 
 test("shaft: the west car fills its shaft from the lobby wall's back to the core wall, less the gap", function()
@@ -98,20 +101,22 @@ end)
 
 test("cab: rows of three from the door line inward, as many as fit before the back wall", function()
 	local s = Lifts.shaft(PLAN, DOORS[1], CFG)
-	-- inside 9.4 deep: rows at 2 and 5 from the door line; a third at 8 would stand 1.4 from the back wall, under Step
-	local six = Lifts.cab(DOORS[1], s, 6, CFG)
+	-- the first row clears the jambs: an outer spot 3 across passes a jamb (2.5 off the middle) 4 * 2.5 / 5 = 2 away
+	-- at 4 in, the agent's radius; inside 9.4 deep: rows at 4 and 7 from the door line; a third at 10 is past the back
+	-- wall less Step
+	local six = Lifts.cab(DOORS[1], s, 6, CFG, RADIUS)
 	eq(#six, 6, "a party of six")
-	near(six[1][1], 53.9, "first row 2 in from 55.9")
+	near(six[1][1], 51.9, "first row 4 in from 55.9")
 	near(six[1][2], 126, "across, out turned a quarter: the first spot is the northmost")
 	near(six[2][2], 123)
 	near(six[3][2], 120)
-	near(six[4][1], 50.9, "second row 3 further in")
-	eq(#Lifts.cab(DOORS[1], s, 8, CFG), 6, "eight: only the six spots that fit")
-	local four = Lifts.cab(DOORS[1], s, 4, CFG)
-	near(four[4][1], 50.9, "four: the odd one behind")
+	near(six[4][1], 48.9, "second row 3 further in, 2.4 clear of the back wall at 46.5")
+	eq(#Lifts.cab(DOORS[1], s, 8, CFG, RADIUS), 6, "eight: only the six spots that fit")
+	local four = Lifts.cab(DOORS[1], s, 4, CFG, RADIUS)
+	near(four[4][1], 48.9, "four: the odd one behind")
 	near(four[4][2], 123, "centred")
-	local east = Lifts.cab(DOORS[4], Lifts.shaft(PLAN, DOORS[4], CFG), 2, CFG)
-	near(east[1][1], 82.1, "east: 2 in from 80.1")
+	local east = Lifts.cab(DOORS[4], Lifts.shaft(PLAN, DOORS[4], CFG), 2, CFG, RADIUS)
+	near(east[1][1], 84.1, "east: 4 in from 80.1")
 	near(east[1][2], 121.5, "a couple, centred on 123")
 	near(east[2][2], 124.5)
 end)
@@ -123,6 +128,45 @@ test("depth: a passenger car's door line and back wall through its door, as its 
 		eq(out, s.out, "door " .. i .. ": out")
 		near(frontIn, s.frontIn, "door " .. i .. ": the door line")
 		near(backIn, s.backIn, "door " .. i .. ": the back wall")
+	end
+end)
+
+-- the least distance from point c to the segment a to b (plan points)
+local function toSegment(c, a, b): number
+	local dx, dy = b[1] - a[1], b[2] - a[2]
+	local t = math.clamp(((c[1] - a[1]) * dx + (c[2] - a[2]) * dy) / (dx * dx + dy * dy), 0, 1)
+	return math.sqrt((a[1] + t * dx - c[1]) ^ 2 + (a[2] + t * dy - c[2]) ^ 2)
+end
+
+-- every spot of spots stands in the cab s (its inner rect), and its straight way to the doorway's middle on door's
+-- line keeps RADIUS clear of both jambs (the opening's edges on the line)
+local function clearsJambs(door, s, spots, what: string)
+	local _, frontIn = Lifts.depth(door, s)
+	local middle = Lifts.at(door, frontIn, door.mid)
+	for _, p in spots do
+		if p[1] <= s.inner[1] or p[1] >= s.inner[3] or p[2] <= s.inner[2] or p[2] >= s.inner[4] then
+			error(string.format("%s: spot %.2f,%.2f is not in the cab", what, p[1], p[2]))
+		end
+		for _, a in { door.a0, door.a1 } do
+			local gap = toSegment(Lifts.at(door, frontIn, a), p, middle)
+			if gap < RADIUS - 1e-9 then
+				error(string.format("%s: spot %.2f,%.2f passes a jamb %.2f away", what, p[1], p[2], gap))
+			end
+		end
+	end
+end
+
+test("cab: every door's spots: the straight way to the doorway's middle clears the jambs by RADIUS", function()
+	for i, door in DOORS do
+		local s = Lifts.shaft(PLAN, door, CFG)
+		for n = 1, 6 do
+			local spots = Lifts.cab(door, s, n, CFG, RADIUS)
+			eq(#spots, n, "door " .. i .. ": a party of " .. n .. " all have spots")
+			clearsJambs(door, s, spots, "door " .. i .. ", " .. n)
+		end
+		-- a body at the cab's centre moves spots onto the fallback grid: those clear the jambs too
+		local centre = { (s.inner[1] + s.inner[3]) / 2, (s.inner[2] + s.inner[4]) / 2 }
+		clearsJambs(door, s, Lifts.board(door, s, 6, { centre }, CFG, RADIUS), "door " .. i .. ", board")
 	end
 end)
 
@@ -138,49 +182,56 @@ end
 test("board: with nobody in the car, the party's own spots", function()
 	local s = Lifts.shaft(PLAN, DOORS[1], CFG)
 	for n = 1, 6 do
-		eq(spotList(Lifts.board(DOORS[1], s, n, {}, CFG)), spotList(Lifts.cab(DOORS[1], s, n, CFG)), "a party of " .. n)
+		eq(
+			spotList(Lifts.board(DOORS[1], s, n, {}, CFG, RADIUS)),
+			spotList(Lifts.cab(DOORS[1], s, n, CFG, RADIUS)),
+			"a party of " .. n
+		)
 	end
 end)
 
-test("board: a player on a guest's spot (the Play repro: the cab's centre); each spot taken moves to the nearest clear point", function()
-	local s = Lifts.shaft(PLAN, DOORS[1], CFG)
-	-- a party of four: front row 126, 123, 120 at x 53.9, the fourth behind at 50.9, 123. The player at 51.2, 123 is
-	-- 0.3 from the fourth and 2.7 from the front centre; the front corners stand 4.04 away and stay. The front centre's
-	-- nearest clear grid point (x 53.9 to 49.4, y 120 to 126, every 1.5) is 50.9, 120 (4.24 away; 50.9, 126 ties and
-	-- comes later): 3.02 from the player, 3 from the corner 53.9, 120. The fourth's is then 50.9, 126, 3 away
-	local four = Lifts.board(DOORS[1], s, 4, { { 51.2, 123 } }, CFG)
-	eq(spotList(four), "53.9,126.0 50.9,120.0 53.9,120.0 50.9,126.0", "four spots, none under the player")
-	for _, p in four do
-		local d = math.sqrt((p[1] - 51.2) ^ 2 + (p[2] - 123) ^ 2)
-		if d < CFG.SpotGap then
-			error(string.format("spot %.1f,%.1f is %.2f from the player", p[1], p[2], d))
+test(
+	"board: a player on a guest's spot (the Play repro: the cab's centre); each spot taken moves to the nearest clear point",
+	function()
+		local s = Lifts.shaft(PLAN, DOORS[1], CFG)
+		-- a party of four: front row 126, 123, 120 at x 51.9, the fourth behind at 48.9, 123. The player at 51.2, 123 is
+		-- 0.7 from the front centre and 2.3 from the fourth; the front corners stand 3.08 away and stay. The front centre's
+		-- nearest clear grid point (x 51.9 to 48.9, y 120 to 126, every 1.5) is 48.9, 120 (4.24 away; 48.9, 126 ties and
+		-- comes later): 3.78 from the player, 3 from the corner 51.9, 120. The fourth's is then 48.9, 126, 3 away
+		local four = Lifts.board(DOORS[1], s, 4, { { 51.2, 123 } }, CFG, RADIUS)
+		eq(spotList(four), "51.9,126.0 48.9,120.0 51.9,120.0 48.9,126.0", "four spots, none under the player")
+		for _, p in four do
+			local d = math.sqrt((p[1] - 51.2) ^ 2 + (p[2] - 123) ^ 2)
+			if d < CFG.SpotGap then
+				error(string.format("spot %.1f,%.1f is %.2f from the player", p[1], p[2], d))
+			end
 		end
 	end
-end)
+)
 
 test("board: no clear point left for a spot: it is dropped (that guest takes the next car)", function()
 	local s = Lifts.shaft(PLAN, DOORS[1], CFG)
 	-- a party of six with the player at the centre: the four corners stay; the two centre spots find no point 3 clear
-	-- of the player and the corners (the back row 49.4 is 1.5 from the corners at 50.9), so four board
-	local six = Lifts.board(DOORS[1], s, 6, { { 51.2, 123 } }, CFG)
-	eq(spotList(six), "53.9,126.0 53.9,120.0 50.9,126.0 50.9,120.0", "four of six")
+	-- of the player and the corners (the middle row 50.4 is 1.5 from the corners' rows), so four board
+	local six = Lifts.board(DOORS[1], s, 6, { { 51.2, 123 } }, CFG, RADIUS)
+	eq(spotList(six), "51.9,126.0 51.9,120.0 48.9,126.0 48.9,120.0", "four of six")
 	-- a body on every grid point: nobody boards
 	local everywhere = {}
-	for x = 0, 3 do
+	for x = 0, 2 do
 		for y = 0, 4 do
-			table.insert(everywhere, { 53.9 - 1.5 * x, 120 + 1.5 * y })
+			table.insert(everywhere, { 51.9 - 1.5 * x, 120 + 1.5 * y })
 		end
 	end
-	eq(#Lifts.board(DOORS[1], s, 2, everywhere, CFG), 0, "a full car")
+	eq(#Lifts.board(DOORS[1], s, 2, everywhere, CFG, RADIUS), 0, "a full car")
 end)
 
 test("board: another party's spots count as taken", function()
 	local s = Lifts.shaft(PLAN, DOORS[1], CFG)
-	local first = Lifts.board(DOORS[1], s, 2, {}, CFG)
-	eq(spotList(first), "53.9,124.5 53.9,121.5", "a couple, centred")
+	local first = Lifts.board(DOORS[1], s, 2, {}, CFG, RADIUS)
+	eq(spotList(first), "51.9,124.5 51.9,121.5", "a couple, centred")
 	-- a second couple boarding the same car: its own spots are the first couple's, so each moves to the nearest grid
-	-- point 3 clear of both: straight behind it, 3 further in (the row at 52.4 is 2.12 or less from them)
-	eq(spotList(Lifts.board(DOORS[1], s, 2, first, CFG)), "50.9,124.5 50.9,121.5", "behind the first couple")
+	-- point 3 clear of both: straight behind it, 3 further in (the row at 50.4 is 2.12 or less from them)
+	eq(spotList(Lifts.board(DOORS[1], s, 2, first, CFG, RADIUS)), "48.9,124.5 48.9,121.5", "behind the first couple")
 end)
 
 test("front: the first row stands FrontStep in from the lobby wall's face, the next a spot gap further", function()
@@ -198,49 +249,74 @@ test("holdsDoor: a body in the doorway holds the doors unless its centre is in t
 	eq(Lifts.holdsDoor(false, true), false, "clear of the doorway (in the cab)")
 end)
 
-test("aboard: any part in the cab, or the root over the cab's floor within reach (mid-jump); no root inside needed", function()
-	local s = Lifts.shaft(PLAN, DOORS[1], CFG) -- the cab's floor x 46.5 to 55.9, y 118.4 to 127.6
-	local reach = 12 -- the tests' own
-	eq(Lifts.aboard(s, true, { 57.5, 123 }, 3.8, reach), true, "an arm in the cab, the root in the doorway: aboard")
-	eq(Lifts.aboard(s, false, { 50, 123 }, 3.8, reach), true, "standing in the cab")
-	eq(Lifts.aboard(s, false, { 50, 123 }, 11, reach), true, "the root at a jump's top, the body over the Cab")
-	eq(Lifts.aboard(s, false, { 50, 123 }, 12.5, reach), false, "past reach")
-	eq(Lifts.aboard(s, false, { 50, 123 }, -1, reach), false, "under the cab's floor")
-	eq(Lifts.aboard(s, false, { 57.5, 123 }, 3.8, reach), false, "in the doorway, nothing in the cab")
-	eq(Lifts.aboard(s, false, { 50, 128 }, 3.8, reach), false, "inside the side wall's line")
-end)
+test(
+	"aboard: any part in the cab, or the root over the cab's floor within reach (mid-jump); no root inside needed",
+	function()
+		local s = Lifts.shaft(PLAN, DOORS[1], CFG) -- the cab's floor x 46.5 to 55.9, y 118.4 to 127.6
+		local reach = 12 -- the tests' own
+		eq(Lifts.aboard(s, true, { 57.5, 123 }, 3.8, reach), true, "an arm in the cab, the root in the doorway: aboard")
+		eq(Lifts.aboard(s, false, { 50, 123 }, 3.8, reach), true, "standing in the cab")
+		eq(Lifts.aboard(s, false, { 50, 123 }, 11, reach), true, "the root at a jump's top, the body over the Cab")
+		eq(Lifts.aboard(s, false, { 50, 123 }, 12.5, reach), false, "past reach")
+		eq(Lifts.aboard(s, false, { 50, 123 }, -1, reach), false, "under the cab's floor")
+		eq(Lifts.aboard(s, false, { 57.5, 123 }, 3.8, reach), false, "in the doorway, nothing in the cab")
+		eq(Lifts.aboard(s, false, { 50, 128 }, 3.8, reach), false, "inside the side wall's line")
+	end
+)
 
-test("doorHold: a body in the doorway holds the doors max s from entering, then not till it leaves and comes back", function()
-	local since, max = {}, 30 -- the tests' own cap
-	eq(Lifts.doorHold(since, { "p" }, 0, max), true, "steps into the doorway: holds")
-	eq(Lifts.doorHold(since, { "p" }, 29.9, max), true, "still holds just under the cap")
-	eq(Lifts.doorHold(since, { "p" }, 30, max), false, "at the cap: no longer holds, though still there")
-	eq(Lifts.doorHold(since, { "p", "q" }, 31, max), true, "another body arriving holds them on its own count")
-	eq(Lifts.doorHold(since, { "p" }, 32, max), false, "q gone; p still capped")
-	eq(since.q, nil, "a body that left is forgotten")
-	eq(Lifts.doorHold(since, {}, 33, max), false, "p steps out")
-	eq(Lifts.doorHold(since, { "p" }, 34, max), true, "and back in: a fresh count")
-end)
+test(
+	"doorHold: a body in the doorway holds the doors max s from entering, then not till it leaves and comes back",
+	function()
+		local since, max = {}, 30 -- the tests' own cap
+		eq(Lifts.doorHold(since, { "p" }, 0, max), true, "steps into the doorway: holds")
+		eq(Lifts.doorHold(since, { "p" }, 29.9, max), true, "still holds just under the cap")
+		eq(Lifts.doorHold(since, { "p" }, 30, max), false, "at the cap: no longer holds, though still there")
+		eq(Lifts.doorHold(since, { "p", "q" }, 31, max), true, "another body arriving holds them on its own count")
+		eq(Lifts.doorHold(since, { "p" }, 32, max), false, "q gone; p still capped")
+		eq(since.q, nil, "a body that left is forgotten")
+		eq(Lifts.doorHold(since, {}, 33, max), false, "p steps out")
+		eq(Lifts.doorHold(since, { "p" }, 34, max), true, "and back in: a fresh count")
+	end
+)
 
-test("void: a root in a shaft with no cab at its level is in the void; in the cab, the doorway or the lobby it is not", function()
-	local s = Lifts.shaft(PLAN, DOORS[1], CFG) -- x 46.1 to 56.9, y 118 to 128
-	local reach = 12 -- the tests' own cab height
-	local carZ = 20 -- the car stands at the main floor
-	local levels, depth = { G = -2000, ["150"] = 0, ["151"] = 20, ["181"] = 692 }, 20 -- the tests' own
-	eq(Lifts.inShaft(s, { 50, 123 }), true, "the car's middle is in the shaft")
-	eq(Lifts.inShaft(s, { 56.5, 123 }), true, "on the car's sill, past the lobby wall")
-	eq(Lifts.inShaft(s, { 57.5, 123 }), false, "in the landing's doorway, inside the lobby wall")
-	eq(Lifts.inShaft(s, { 50, 129 }), false, "beside the shaft")
-	eq(Lifts.void(s, { 50, 123 }, 23.8, carZ, reach, levels, depth), false, "standing in the cab (root 3.8 over its floor)")
-	eq(Lifts.void(s, { 50, 123 }, 31, carZ, reach, levels, depth), false, "mid-jump in the cab, under its ceiling")
-	eq(Lifts.void(s, { 50, 123 }, 3.8, carZ, reach, levels, depth), true, "at the lower floor's level, the cab gone up to the main floor")
-	eq(Lifts.void(s, { 50, 123 }, 19, carZ, reach, levels, depth), true, "under the cab's floor: fell through")
-	eq(Lifts.void(s, { 64, 123 }, 3.8, carZ, reach, levels, depth), false, "in the lobby: never")
-	eq(Lifts.void(s, { 50, 123 }, 83.8, carZ, reach, levels, depth), false, "on a roof over the shaft between floors")
-	eq(Lifts.void(s, { 50, 123 }, 710, carZ, reach, levels, depth), false, "on the core's roof over the top floor")
-	eq(Lifts.void(s, { 50, 123 }, 680, carZ, reach, levels, depth), true, "under the top floor's landing, its cab gone")
-	eq(Lifts.void(s, { 50, 123 }, -2010, carZ, reach, levels, depth), true, "in the pit under the street's landing")
-end)
+test(
+	"void: a root in a shaft with no cab at its level is in the void; in the cab, the doorway or the lobby it is not",
+	function()
+		local s = Lifts.shaft(PLAN, DOORS[1], CFG) -- x 46.1 to 56.9, y 118 to 128
+		local reach = 12 -- the tests' own cab height
+		local carZ = 20 -- the car stands at the main floor
+		local levels, depth = { G = -2000, ["150"] = 0, ["151"] = 20, ["181"] = 692 }, 20 -- the tests' own
+		eq(Lifts.inShaft(s, { 50, 123 }), true, "the car's middle is in the shaft")
+		eq(Lifts.inShaft(s, { 56.5, 123 }), true, "on the car's sill, past the lobby wall")
+		eq(Lifts.inShaft(s, { 57.5, 123 }), false, "in the landing's doorway, inside the lobby wall")
+		eq(Lifts.inShaft(s, { 50, 129 }), false, "beside the shaft")
+		eq(
+			Lifts.void(s, { 50, 123 }, 23.8, carZ, reach, levels, depth),
+			false,
+			"standing in the cab (root 3.8 over its floor)"
+		)
+		eq(Lifts.void(s, { 50, 123 }, 31, carZ, reach, levels, depth), false, "mid-jump in the cab, under its ceiling")
+		eq(
+			Lifts.void(s, { 50, 123 }, 3.8, carZ, reach, levels, depth),
+			true,
+			"at the lower floor's level, the cab gone up to the main floor"
+		)
+		eq(Lifts.void(s, { 50, 123 }, 19, carZ, reach, levels, depth), true, "under the cab's floor: fell through")
+		eq(Lifts.void(s, { 64, 123 }, 3.8, carZ, reach, levels, depth), false, "in the lobby: never")
+		eq(
+			Lifts.void(s, { 50, 123 }, 83.8, carZ, reach, levels, depth),
+			false,
+			"on a roof over the shaft between floors"
+		)
+		eq(Lifts.void(s, { 50, 123 }, 710, carZ, reach, levels, depth), false, "on the core's roof over the top floor")
+		eq(
+			Lifts.void(s, { 50, 123 }, 680, carZ, reach, levels, depth),
+			true,
+			"under the top floor's landing, its cab gone"
+		)
+		eq(Lifts.void(s, { 50, 123 }, -2010, carZ, reach, levels, depth), true, "in the pit under the street's landing")
+	end
+)
 
 test("nearest: the floor whose level is nearest the root's, the lower on a tie", function()
 	local levels = { G = -2700, ["150"] = 0, ["151"] = 20, ["181"] = 600 }
@@ -259,17 +335,20 @@ test("ride: about 4 s between adjacent floors, about 9 s for the rest, either wa
 	eq(Lifts.ride(CFG, "181", "G"), 9)
 end)
 
-test("way: a departing party's call toward to, else down, up on the lowest floor; not live or equal to is absent", function()
-	local floors = { "G", "150", "151", "181" }
-	eq(Lifts.way(floors, "151", "G"), -1, "down to the street")
-	eq(Lifts.way(floors, "150", "181"), 1, "up to the Sky Garden")
-	eq(Lifts.way(floors, "151", nil), -1, "no to: down")
-	eq(Lifts.way(floors, "G", nil), 1, "the lowest floor: up")
-	eq(Lifts.way(floors, "151", "151"), -1, "to the same floor: as none")
-	eq(Lifts.way({ "150", "151" }, "151", "G"), -1, "to not live: as none")
-	eq(Lifts.way({ "150", "151" }, "150", "G"), 1, "to not live, on the lowest floor: up")
-	eq(pcall(Lifts.way, floors, "999", nil), false, "a floor not served is an error")
-end)
+test(
+	"way: a departing party's call toward to, else down, up on the lowest floor; not live or equal to is absent",
+	function()
+		local floors = { "G", "150", "151", "181" }
+		eq(Lifts.way(floors, "151", "G"), -1, "down to the street")
+		eq(Lifts.way(floors, "150", "181"), 1, "up to the Sky Garden")
+		eq(Lifts.way(floors, "151", nil), -1, "no to: down")
+		eq(Lifts.way(floors, "G", nil), 1, "the lowest floor: up")
+		eq(Lifts.way(floors, "151", "151"), -1, "to the same floor: as none")
+		eq(Lifts.way({ "150", "151" }, "151", "G"), -1, "to not live: as none")
+		eq(Lifts.way({ "150", "151" }, "150", "G"), 1, "to not live, on the lowest floor: up")
+		eq(pcall(Lifts.way, floors, "999", nil), false, "a floor not served is an error")
+	end
+)
 
 test("toward: the way toward the car; at the floor, either way it offers (up, down on the top floor)", function()
 	local floors = { "150", "151", "181" } -- the service lift's floors with 181

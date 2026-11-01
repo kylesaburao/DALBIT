@@ -40,6 +40,7 @@ FoodNames.MODULE = table.freeze({
 	Stew = "Stew",
 	FoodActRules = "FoodActRules",
 	MenuData = "MenuData",
+	Hand = "Hand",
 	-- ServerScriptService.DalbitNpcs and its modules
 	Npcs = "DalbitNpcs",
 	FoodBus = "FoodBus",

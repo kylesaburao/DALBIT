@@ -22,14 +22,19 @@
 --     on, with the table's key, while seated at any table (a grill's or a tablet place's, spots or none: the hand is the
 --     one way to pick what is served there); on foot, on with no key while an item you may pick (pickAccess) lies within
 --     Kit.Food.Eat.Reach (HandPresence.count, stopping at the first; once on, out to Kit.Food.Hand.StandOffMargin more,
---     HandRules.standingReach, so it doesn't flicker at the edge) or while you hold something (Hand.ATTR.HeldKind, or
---     the scissors as Hand.ATTR.Utensil), else off. A timer, not seat events: what lies in reach is sampled.
+--     HandRules.standingReach, so it doesn't flicker at the edge) or while you hold something of the hand's own
+--     (HandRules.holdsFood over Hand.ATTR.HeldKind and Hand.ATTR.Utensil: not a photocard), else off. A timer, not seat events: what lies in reach is sampled.
 --
 --   HandServer.connect(remotes, api, m) -> Server   remotes: ReplicatedStorage.DalbitFood.Remotes (the four made here
 --       when missing); api: Eat's live api (its calls by name); m: { Kit, Tables, Setting, TableItems, Hand, HandRules,
 --       Spots, Interact, rows (Eat.HAND), seatKey (EatWorld's), notice (FoodNotice.Notice?: without it a refusal
 --       that has a toast is warned once and not shown) }
 --   server.onTablet(fn)   fn(player, key) for each Tablet request that passes its checks
+--   server.mayAct(player, char, act, key, args) -> ok, why?   a table act's access as Remotes.Hand judges it (a Pick's
+--       HandRules.mayPick, an on-foot Place or PourBegin's HandRules.mayUse and reach, else HandRules.access), for the
+--       tools' acts on a table (ToolServer: a put back as a Place, a fold as a Wrap)
+--   server.target(char, v, id) -> (target?, key?)   a pour target decoded as Remotes.Hand decodes one: an entry by its
+--       table key and id, or (v Hand.TARGET.Held) a diner within reach by name, with the key of their seat
 --   HandServer.entryArg(key, id, Hand, find) -> (entry?, reason?)   the pure decode of an entry argument: find is
 --       TableItems.find; Hand.TARGET.Held, a bad name or an entry not there gives nil and Hand.REASON.Gone
 -- Connections: the remotes', Players' and each player's last as long as the server (this module is wired once).
@@ -47,7 +52,11 @@ local ARG, RIG = EatNames.ARG, EatNames.RIG
 type Inst = any
 
 export type Row = { call: string, args: { string } }
-export type Server = { onTablet: (fn: (player: Inst, key: string) -> ()) -> () }
+export type Server = {
+	onTablet: (fn: (player: Inst, key: string) -> ()) -> (),
+	mayAct: (player: Inst, char: Inst, act: string, key: string, args: { any }) -> (boolean, string?),
+	target: (char: Inst, v: any, id: any) -> (Inst?, string?),
+}
 
 local HandServer = {}
 
@@ -195,6 +204,16 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 		return true, nil
 	end
 
+	-- a table act's access: a Pick's, an on-foot Place or PourBegin's, else the seated access
+	local function mayAct(player: Inst, char: Inst, act: string, key: string, args: { any }): (boolean, string?)
+		if act == Hand.ACT.Pick then
+			return pickAccess(player, char, key)
+		elseif STANDING_ACTS[act] == true and m.seatKey(char) == nil then
+			return standAccess(player, char, act, key, args)
+		end
+		return access(player, char, key)
+	end
+
 	-- ------------------------------------------------------------ decoding a row's arguments
 	local function rootOf(char: Inst?): Inst?
 		return if char ~= nil then char.PrimaryPart else nil
@@ -209,6 +228,16 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 		local p = Players:FindFirstChild(who)
 		local c = if p ~= nil and p:IsA("Player") then p.Character else nil
 		return if c ~= nil and near(char, c) then c else nil
+	end
+	-- a pour target: a diner's held glass by the diner's name (the key their seat's), else an entry at its table
+	local function pourTarget(char: Inst, v: any, id: any): (Inst?, string?)
+		if not name(v) or not name(id) then
+			return nil, nil
+		elseif v == Hand.TARGET.Held then
+			local diner = dinerNamed(char, id)
+			return diner, if diner ~= nil then m.seatKey(diner) else nil
+		end
+		return TableItems.find(v, id), v
 	end
 
 	-- decodes values by shapes: the decoded arguments, the table key the act is at (or nil), and nil, or a refused
@@ -241,12 +270,7 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 				if not name(v) or not name(id) then
 					return out, key, R.Gone
 				end
-				if v == Hand.TARGET.Held then
-					v = dinerNamed(char, id)
-					key = if v ~= nil then m.seatKey(v) else nil
-				else
-					key, v = v, TableItems.find(v, id)
-				end
+				v, key = pourTarget(char, v, id)
 			elseif shape == ARG.Entry then
 				local id = values[i]
 				i += 1
@@ -310,14 +334,7 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 				answer(player, seq, false, R.Reach)
 				return
 			end
-			local allowed, why
-			if act == Hand.ACT.Pick then
-				allowed, why = pickAccess(player, char, key)
-			elseif STANDING_ACTS[act] == true and m.seatKey(char) == nil then
-				allowed, why = standAccess(player, char, act, key, args)
-			else
-				allowed, why = access(player, char, key)
-			end
+			local allowed, why = mayAct(player, char, act, key, args)
 			if not allowed then
 				answer(player, seq, false, why)
 				return
@@ -385,9 +402,14 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 	end)
 
 	-- ------------------------------------------------------------ HandOn and HandKey
-	-- on foot: whether the hand holds something (an item, or the scissors with nothing in hand)
+	-- on foot: whether the hand holds something of its own (HandRules.holdsFood: a hand item, not a photocard, or the
+	-- scissors with nothing in hand)
 	local function holding(char: Inst): boolean
-		return char:GetAttribute(ATTR.HeldKind) ~= nil or char:GetAttribute(ATTR.Utensil) == Hand.UTENSIL.Scissors
+		local kind, utensil = char:GetAttribute(ATTR.HeldKind), char:GetAttribute(ATTR.Utensil)
+		return HandRules.holdsFood(
+			if type(kind) == "string" then kind else nil,
+			if type(utensil) == "string" then utensil else nil
+		)
 	end
 	local D = Kit.Food.Detail.Attr
 	local presenceCfg: HandPresence.Cfg = {
@@ -445,6 +467,8 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 		onTablet = function(fn: (player: Inst, key: string) -> ())
 			table.insert(tabletFns, fn)
 		end,
+		mayAct = mayAct,
+		target = pourTarget,
 	}
 end
 

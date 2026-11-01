@@ -1,6 +1,6 @@
 -- Offline tests for brief 24 items 3, 4, 5 and 7: NpcManners (keep right, the wall buffer, avoidance, crowd mode),
--- NpcFormation (a walking party's slots) and NpcWalk's pure walking rules (the sight-gated lookahead, progress, the
--- room gate for a steered target). Run from the repo root:
+-- NpcFormation (a walking party's slots), NpcWalk's pure walking rules (the sight-gated lookahead, progress, the
+-- room gate for a steered target) and its counts (WalkStats). Run from the repo root:
 --     luau studio/npc/tests/steer.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The values below
 -- are the tests' own (not Kit's), and every expected value is worked by hand, so the expectations don't move when Kit
@@ -8,6 +8,7 @@
 local NpcManners = require("../NpcManners")
 local NpcFormation = require("../NpcFormation")
 local NpcWalk = require("../NpcWalk")
+local WalkStats = require("../WalkStats")
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -536,6 +537,15 @@ test("progressLegacy: the rule before brief 24: a new waypoint counts, as does P
 	eq(NpcWalk.progressLegacy(st, 3, 8, WALK), true, "a new waypoint")
 	eq(NpcWalk.progressLegacy(st, 3, 7.5, WALK), false, "half a stud")
 	eq(NpcWalk.progressLegacy(st, 3, 6.9, WALK), true, "1.1 closer")
+end)
+
+-- ---------------------------------------------------------------- WalkStats: NpcWalk's counts
+test("WalkStats: NpcWalk.stats is the one table; count bumps a name and its group's", function()
+	eq(NpcWalk.stats == WalkStats.stats, true, "the same table")
+	local before, grouped = NpcWalk.stats.stuck, NpcWalk.stats.stuck_house
+	NpcWalk.count("stuck", "house")
+	eq(WalkStats.stats.stuck, before + 1, "stuck")
+	eq(WalkStats.stats.stuck_house, (if grouped ~= nil then grouped else 0) + 1, "stuck_house")
 end)
 
 -- ---------------------------------------------------------------- totals
