@@ -22,13 +22,17 @@
 -- the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local PlayerNames = require("./PlayerNames")
 local N = require("./SeatPoseNames")
 local SeatPoses = require("./SeatPoses")
 local SeatPoseRules = require("./SeatPoseRules")
 
--- the shared Kit's type from its static path; the runtime require below waits for it by name
+-- the shared modules' types from their static paths; the runtime requires below wait for them by name
 type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
-local Kit = require(ReplicatedStorage:WaitForChild(N.Others.Shared):WaitForChild(N.Others.Kit)) :: KitT
+type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
+local SHARED = PlayerNames.Shared
+local P = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
+local Kit = require(ReplicatedStorage:WaitForChild(P.Shared):WaitForChild(P.Kit)) :: KitT
 local HELD_ITEM: string = Kit.Food.Eat.HeldItemAttribute
 local HELD_KIND: string = Kit.Food.Eat.HeldKindAttribute
 
