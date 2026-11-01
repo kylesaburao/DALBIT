@@ -6,7 +6,8 @@
 --
 --   MenuRemotes.new(remotes, V, connections) -> Remotes   remotes: the Remotes folder; V: Kit.Food.Menu; connections: the
 --                                    list the panel owns (every handler's connection goes in it)
---   sends:  order(key, basket)       ORDER: the basket sent for table `key`
+--   sends:  order(key, basket, seq)  ORDER: the basket sent for table `key`, with the number the server's answer echoes
+--                                    (MenuBasket.send's)
 --           check(key)               CHECK: the check asked for at table `key`
 --           gift(tableKey, itemKey)  SEND: a gift of the item to the table
 --   hears:  onOpen(fn(key?, place, where, from?))   OpenMenu: key (nil unless a string: the meal is over), the table's
@@ -19,6 +20,9 @@
 --                                    to (none unless a table)
 --           onGiftResult(fn(sent, reason?))   GiftResult: whether the gift went (true only for true), and why not (nil
 --                                    unless a string)
+--           onOrderResult(fn(seq, taken))   the server's answer on Order itself (MenuServer): the order sent with `seq`
+--                                    was taken (true only for true) or refused (the player's toast says why); dropped
+--                                    (one warning) unless seq is a whole number
 -- ModuleScript at ReplicatedStorage.DalbitFood.MenuRemotes. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/MenuRemotes.luau in the project folder.
 local MenuData = require("./MenuData")
@@ -27,13 +31,14 @@ local MenuState = require("./MenuState")
 local MenuRemotes = {}
 
 export type Remotes = {
-	order: (key: string, basket: MenuData.Basket) -> (),
+	order: (key: string, basket: MenuData.Basket, seq: number) -> (),
 	check: (key: string) -> (),
 	gift: (tableKey: string, itemKey: string) -> (),
 	onOpen: (fn: (key: string?, place: any, where: any, from: string?) -> ()) -> (),
 	onOrders: (fn: (key: string, orders: { MenuState.Entry }, checked: boolean, open: MenuData.Open?) -> ()) -> (),
 	onGifts: (fn: (on: boolean, targets: { MenuState.Target }) -> ()) -> (),
 	onGiftResult: (fn: (sent: boolean, reason: string?) -> ()) -> (),
+	onOrderResult: (fn: (seq: number, taken: boolean) -> ()) -> (),
 }
 
 local function stringOrNil(value: any): string?
@@ -61,8 +66,8 @@ function MenuRemotes.new(remotes: Instance, V: any, connections: { RBXScriptConn
 	end
 
 	return {
-		order = function(key: string, basket: MenuData.Basket)
-			Order:FireServer(key, basket)
+		order = function(key: string, basket: MenuData.Basket, seq: number)
+			Order:FireServer(key, basket, seq)
 		end,
 		check = function(key: string)
 			Check:FireServer(key)
@@ -92,6 +97,15 @@ function MenuRemotes.new(remotes: Instance, V: any, connections: { RBXScriptConn
 		onGiftResult = function(fn)
 			hear(GiftResult, function(sent: any, reason: any)
 				fn(sent == true, stringOrNil(reason))
+			end)
+		end,
+		onOrderResult = function(fn)
+			hear(Order, function(seq: any, taken: any)
+				if type(seq) == "number" and seq % 1 == 0 then
+					fn(seq, taken == true)
+				else
+					drop(V.RemoteOrder)
+				end
 			end)
 		end,
 	}
