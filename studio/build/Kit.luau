@@ -6347,19 +6347,42 @@ Kit.Emotes = {
 	                            -- discs (EdgeSlot)
 	-- the button's spacing and the viewport scaling are the house spacing system's (Kit.Display, copied in below)
 	DisplayOrder = Kit.House.HudDisplayOrder,
-	-- the wheel: a round glass disc, centred, WheelHeight of the usable screen's height across; the slices stand on a
-	-- ring round the hub, as shares of the disc's diameter. A pointer picks the slice by its angle, from the hub's edge
-	-- to the disc's edge, so a slice's whole wedge takes the tap, not just its chip
-	WheelHeight = 0.9,
-	HubShare = 0.28,            -- the hub: the page button at the centre
-	RingShare = 0.355,          -- the ring's radius: the slices' centres
-	ChipShare = 0.25,           -- a slice's chip diameter: at MaxSlices, 0.92 of the chord between neighbouring centres
-	MaxSlices = 8,              -- the most slices a page holds: its chips stay a thumb's width on a phone
-	LabelShare = 0.34,          -- a chip's one name line, a share of its height, centred; it scales to fit the chip's width
-	LabelPad = 0.14,            -- a chip's side padding, a share of its width, so the text stays inside its circle
-	HubPageGap = 0.02,          -- the hub's page line ("1/3", through HudText) stands this share of its height
-	HubPageShare = 0.12,        -- under the group's name, this tall (the two lines are centred together in the hub),
-	HubPagePad = 0.28,          -- and this share of its width in from each side
+	-- the wheel (the HUD spec's panel 06 and its calculations section 5): a round glass disc, centred, under the HUD's
+	-- UIScale (px at ReferenceHeight); MaxSlices slots stand round the hub, slot k (from 1) at -90 + (k - 1) x 360 /
+	-- MaxSlices degrees (straight up, then clockwise), with a hairline spoke between neighbours from SpokeInset past the
+	-- hub's edge to SpokeInset inside the rim. A page's slices fill its first slots; the rest are empty slots, a dashed
+	-- ring. A pointer picks the slot by its angle, from the hub's edge to the disc's edge, so a slot's whole wedge takes
+	-- the tap, not just its chip. Each wheel: Diameter (the disc), Hub (the page button at the centre), Slot (a chip's
+	-- diameter) and Radius (the slots' centres from the disc's centre), px
+	Wheel = { Diameter = 400, Hub = 124, Slot = 80, Radius = 134 },     -- the gestures and the POSES pages
+	ShopWheel = { Diameter = 320, Hub = 96, Slot = 72, Radius = 116 },  -- the MOON page (Kit.MoonPanel.EmotePage)
+	MaxSlices = 8,              -- the slots on a wheel, so the most slices a page holds
+	SpokeInset = 2,             -- px between a spoke's ends and the hub's edge and the rim
+	EmptyDashes = 28,           -- an empty slot's dashed ring: this many short arcs, RingWidth thick, in Led at
+	EmptyDashShare = 0.6,       -- Kit.Display's RuleTransparency, each this share of its step round the ring
+	ChipIconGap = 6,            -- px between a chip's line icon and its name (or a locked emote's price) under it
+	ChipLabelInset = 8,         -- px from each side of a chip to its name's box, whose words wrap inside it
+	HubLineGap = 4,             -- px between the hub's page name and its page counter under it
+	HubFillTransparency = 0.5,  -- the hub's face: Kit.Display's PlateSolid at this transparency, darker than the disc
+	HubRingTransparency = 0.7,  -- its ring, RingWidth wide in Led (the hovered hub's: Kit.Display's HoverRingTransparency)
+	PageFormat = "%d / %d",     -- the hub's page counter: the page and the pages (the POSES page: 1 / 1)
+	-- each wheel slice's line icon (a HUD icon name, HudIcons), by its anim key (a Kit.Npc.Anim or Kit.Profile.Emotes
+	-- key) or its default emote's name: the gestures and the shop's emotes
+	Icons = {
+		Toast = "toast", Bow = "bow", wave = "wave", point = "point", cheer = "cheer", laugh = "laugh",
+		FingerHeart = "heart", CapFlick = "sparkle", DeepBow = "bow", CheersToAll = "toast",
+	},
+	PoseIcon = "seat",          -- every seated pose's icon (the POSES page)
+	LockIcon = "lock",          -- a shop emote the player may not use: this icon over its price
+	ButtonIcon = "wave",        -- the EMOTE edge disc's icon
+	-- shares of a wheel's diameter, read only by studio/npc/tests/kit.luau's wheel test (the wheel draws from Wheel and
+	-- ShopWheel); they go with that test
+	HubShare = 0.28,
+	RingShare = 0.355,
+	ChipShare = 0.25,
+	LabelShare = 0.34,
+	HubPageGap = 0.02,
+	HubPageShare = 0.12,
 	FadeTime = 0.2,             -- seconds an emote's animation takes to blend in and out
 	Priority = "Action",        -- the AnimationPriority a custom emote plays at: above the walk and idle
 	StopSpeed = 1,              -- studs/s of flat root speed above which an emote ends: walking or running away
