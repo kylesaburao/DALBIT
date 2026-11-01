@@ -1031,7 +1031,13 @@ do
 	local food = new("Folder")
 	food.Name = "DalbitFood"
 	food.Parent = rs
-	module("FoodTone", "../services/ReplicatedStorage/DalbitFood/FoodTone.luau", food)
+	-- FoodModels' composed modules beside it (and FoodTone): every DalbitFood source the driver passed
+	for path in SOURCES do
+		local base = string.match(path, "^%.%./services/ReplicatedStorage/DalbitFood/(%w+)%.luau$")
+		if base ~= nil and base ~= "FoodModels" then
+			module(base, path, food)
+		end
+	end
 	local FoodModels = requireModule(module("FoodModels", "../services/ReplicatedStorage/DalbitFood/FoodModels.luau",
 		food))
 	local built = FoodModels.tablet(new("Model"), 0, 0, 0, 0)

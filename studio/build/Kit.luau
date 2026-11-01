@@ -10969,6 +10969,165 @@ Kit.Food.Setting = {
 		Basket = Kit.Palette.Greens,
 	},
 }
+-- ---- 6b3-F content and devices (brief 31; brief 22 items 43, 44 and 48): the new food models' sizes and finishes
+-- (FoodDishes, FoodSides, FoodDrinks, FoodDevices), the plated dishes, their far looks, the grill sides' laying and the
+-- tablet's screen words. Additive only: new keys in Kit.Food.Models, Kit.Food.Detail.Simple and Kit.Food.Table, and the
+-- new Kit.Food.Tablet, none read by a Build constructor.
+do
+	local Mo, P, Dt, Det = Kit.Food.Models, Kit.Palette, Kit.Detail, Kit.Food.Detail
+	local SF = Kit.Food.Setting.Finish
+	-- finishes (Kit.Food.Models.Finish's form: a Palette entry or a composition)
+	-- the water bottle and the scrap dish: the setting's stainless (its spoon and tongs)
+	Mo.Finish.Steel = P.Stainless
+	-- the bottle's cap and bands: a darker steel
+	Mo.Finish.SteelCap = { Base = P.Stainless, Toward = P.Hood, Mix = 0.45 }
+	-- the water inside the steel, unseen: it carries the bottle's Fill (setFill, ReplaceWater)
+	Mo.Finish.Water = { Base = P.Glass, Toward = P.Ceramic, Mix = 0.3, Material = P.Ceramic[1] }
+	-- somaek (item 43): Beer's amber (Mix 0.55) further toward Brass, paler
+	Mo.Finish.Somaek = { Base = P.BrownGlass, Toward = P.Brass, Mix = 0.75, Material = P.Ceramic[1] }
+	Mo.Finish.Garlic = SF.Garlic -- sliced garlic: the lettuce basket's
+	Mo.Finish.Lettuce = SF.Lettuce -- a lettuce leaf: the basket's
+	Mo.Finish.LettuceRib = { Base = P.Greens, Toward = P.Ceramic, Mix = 0.65 } -- its pale rib and stem
+	Mo.Finish.Mushroom = { Base = P.Ceramic, Toward = P.Oak, Mix = 0.3 } -- a king oyster slice's cream flesh
+	Mo.Finish.MushroomCap = { Base = P.Bark, Toward = P.Oak, Mix = 0.4 } -- its brown cap end
+	Mo.Finish.MushroomScore = { Base = P.Ceramic, Toward = P.Bark, Mix = 0.35 } -- the cross-hatch scored into its face
+	Mo.Finish.WrapFill = { Base = P.BeefDone, Toward = P.Hood, Mix = 0.2 } -- a wrap's open end: grilled meat
+
+	-- the steel water bottle (item 43: one on every table, poured like any bottle): a slim brushed-steel bottle a little
+	-- shorter than the soju bottle, a short shoulder and neck, a darker cap and two thin bands
+	local waterR = Dt.BOTTLE_R * 0.85 -- a body a little wider than the soju bottle's
+	Mo.WaterBottle = {
+		R = waterR,
+		H = (Dt.BOTTLE_H + Dt.NECK_H) * 0.9, -- a tenth lower than the soju bottle
+		BodyShare = 0.74, -- the body, base to the shoulder, as a fraction of H
+		ShoulderShare = 0.1, -- the shoulder, as a fraction of H
+		ShoulderSteps = 5, -- the shoulder's stacked discs
+		NeckR = 0.5, -- the neck's radius, a fraction of R: a wide pouring mouth
+		CapH = 0.06, -- the cap's height
+		CapR = 0.12, -- how far wider than the neck the cap is (a fraction)
+		BaseT = 0.02, -- the floor under the water
+		Wall = 0.012, -- the water is this much smaller in radius than the body
+		Fill = 0.92, -- full: the water's height as a fraction of the body above the base
+		Bands = { 0.12, 0.62 }, -- two thin darker bands: their heights, fractions of H
+		BandH = 0.014, -- a band's height
+		BandProud = 0.004, -- how far a band stands proud of the body
+	}
+	-- the scrap dish (item 43: burnt pieces and lettuce stems): a small low stainless bowl, a banchan dish's shape
+	Mo.ScrapDish = {
+		R = Dt.BANCHAN_R * 0.8, -- smaller than a banchan dish
+		H = Dt.BANCHAN_H * 0.7, -- and lower
+		FootR = 0.55, -- the foot ring, a fraction of R
+		FootH = 0.02,
+		FloorT = 0.02,
+		WallN = 14, -- chord blocks round the wall
+		WallT = 0.025,
+		Lip = { T = 0.04, H = 0.015 }, -- the rolled lip: its thickness and height
+	}
+	-- sliced garlic (a GRILL item, a banchan dish of it): thin pale rounds. R a slice's radius, T its thickness, H how
+	-- high one stands, Tilt the degrees it tips, Size its scale range; Core its paler core's radius (a fraction) and
+	-- CoreStep the core's tone step
+	Mo.Pieces.garlic = { R = 0.03, T = 0.01, H = 0.014, Tilt = 20, Size = { 0.75, 1.2 }, Core = 0.45, CoreStep = -18 }
+	Mo.Pile.Counts.garlic = { Mound = 14, Layer = 10, Little = 4 }
+	-- a plated dish's round pieces (pancake, hotteok, a dome): as garlic's, larger
+	Mo.Pieces.round = { R = 0.06, T = 0.025, H = 0.03, Tilt = 14, Size = { 0.8, 1.2 }, Core = 0.6, CoreStep = 10 }
+	Mo.Pile.Counts.round = { Mound = 5, Layer = 4, Little = 2 }
+	-- a plated dish's noodles: a bean sprout's strand (its sizes as sprout's), thinner, longer and more bent, in the
+	-- dish's own food (OwnFood) and with no head
+	Mo.Pieces.noodle = {
+		L = 0.3,
+		R = 0.008,
+		H = 0.03,
+		Lift = 10,
+		Size = { 0.8, 1.2 },
+		Split = 0.5,
+		Bend = { 25, 50 },
+		OwnFood = true,
+	}
+	Mo.Pile.Counts.noodle = { Mound = 10, Layer = 8, Little = 4 }
+	-- the king oyster mushroom plate (a GRILL item, 6 slices): slices cut lengthwise, a brown cap at one end, on the grey
+	-- stone plate in StonePlate's margins and gaps
+	Mo.Mushroom = {
+		L = 0.3, -- a slice's length
+		W = 0.11, -- its width
+		T = 0.03, -- its thickness
+		CapL = 0.07, -- the cap end's length
+		CapW = 1.2, -- the cap's width, a fraction of the slice's
+		CapT = 1.1, -- the cap's thickness, a fraction of the slice's
+		Scores = 3, -- the scored crosses on its face
+		ScoreW = 0.006, -- a score's width
+		ScoreT = 0.003, -- its depth
+		ScoreYaw = 40, -- the degrees each score of a cross turns off the slice's line
+		ScoreSpan = 0.8, -- the share of the slice's width a score spans
+		Count = 6, -- slices on a plate
+		Cols = 3, -- in rows of this many
+	}
+	-- a lettuce leaf (item 43: from the basket onto a plate, then folded into a wrap): a ruffled blade of overlapping
+	-- lobes with a pale rib; folded, a roll with the meat showing at one end
+	Mo.Leaf = {
+		L = 0.34, -- the blade's length
+		W = 0.28, -- its width
+		T = 0.01, -- its thickness
+		Lobes = 3, -- side lobes each side
+		LobeTurn = 28, -- the degrees they fan out
+		LobeShare = 0.7, -- their share of the blade
+		Ruffle = 8, -- the degrees each tips at most
+		LobeSpan = 0.8, -- the lobes spread over this share of L
+		LobeLength = 1.6, -- each this many times its share long, so neighbours overlap
+		RibW = 0.025, -- the rib's width
+		RibT = 0.006, -- its thickness
+		StemL = 0.06, -- the stem past the blade
+		Jitter = 10, -- each lobe's or roll blade's tone varies by up to this many steps
+		Wrap = { L = 0.2, R = 0.055, Sides = 6, Fill = 0.75 }, -- folded: the roll's length, radius, sides, fill radius
+	}
+	-- the tablet's brass stand (item 44: where there's no grill table): a round foot, a short post and a top plate the
+	-- tablet's own foot stands on
+	local tf = Mo.Tablet.Foot
+	Mo.TabletStand = {
+		BaseR = 0.2, -- the round foot's radius
+		BaseT = 0.02, -- its thickness
+		PostR = 0.03, -- the post's radius
+		PostH = 0.16, -- its height
+		TopW = tf.W + 0.06, -- the top plate: a rim round the tablet's foot
+		TopD = tf.D + 0.06,
+		TopT = 0.02,
+	}
+	-- a plated dish (item 48: a Plate or Dessert item laid as a Plate entry): the house plate with the item's food piled
+	-- on its well (FoodDishes.pile), by the menu item's key (Kit.Food.Detail.Attr.FoodItem); an item not listed takes
+	-- Default. Food: its finish; Kind: its pieces (Kit.Food.Models.Pieces). Each look is for the user to judge
+	Mo.Plated = {
+		Default = { Food = { Base = P.Ceramic, Toward = P.Oak, Mix = 0.5 }, Kind = "cube" },
+		MidnightNaengmyeon = { Food = { Base = P.Hood, Toward = P.Bark, Mix = 0.5 }, Kind = "noodle" }, -- buckwheat
+		Japchae = { Food = { Base = P.Bark, Toward = P.Brass, Mix = 0.35 }, Kind = "noodle" }, -- glass noodles in soy
+		KimchiFriedRice = { Food = { Base = P.Kimchi, Toward = P.Brass, Mix = 0.3 }, Kind = "cube" },
+		HaemulPajeon = { Food = { Base = P.Brass, Toward = P.Greens, Mix = 0.25 }, Kind = "round" }, -- pancake pieces
+		SteamedRice = { Food = P.Ceramic, Kind = "cube" },
+		StageCornDogs = { Food = { Base = P.Brass, Toward = P.Bark, Mix = 0.3 }, Kind = "cube" },
+		BlackSesameMoon = { Food = { Base = P.Hood, Toward = P.Ceramic, Mix = 0.2 }, Kind = "round" },
+		CloudlineBingsu = { Food = { Base = P.Ceramic, Toward = P.Oak, Mix = 0.15 }, Kind = "cube" }, -- shaved milk ice
+		Hotteok = { Food = { Base = P.Brass, Toward = P.Bark, Mix = 0.45 }, Kind = "round" },
+		BlackoutChocolate = { Food = { Base = P.Bark, Toward = P.Hood, Mix = 0.5 }, Kind = "round" },
+		PineCloudTeaSet = { Food = { Base = P.Oak, Toward = P.Bark, Mix = 0.4 }, Kind = "round" }, -- yakgwa
+	}
+	-- the far looks (TableDetail's simple recipes)
+	local scrap = Mo.ScrapDish
+	Det.Simple.WaterBottle = { R = waterR, H = Mo.WaterBottle.H, Finish = Mo.Finish.Steel }
+	Det.Simple.ScrapDish = { R = scrap.R + scrap.Lip.T - scrap.WallT, H = scrap.H, Finish = Mo.Finish.Steel }
+	Det.Simple.GarlicDish = Det.Simple.Banchan
+	Det.Simple.MushroomPlate = Det.Simple.MeatPlate
+	-- the grill sides (6b3-C's Grill v2 classes, by MenuData's `grill` field): what a delivered side lays, as the
+	-- recipe (FoodRecipes) of its dish
+	Kit.Food.Table.SideRecipe = { Garlic = "GarlicDish", Mushroom = "MushroomPlate" }
+	-- the tablet's screen (item 44; ReplicatedStorage.DalbitFood.TabletScreen): TABLE n over MENU, ON ITS WAY, THANK
+	-- YOU, each line one row of TabletNote's spacing (Kit.Display's, at the note's size)
+	Kit.Food.Tablet = {
+		TableFormat = Kit.Food.Menu.TableFormat, -- string.format with the table's number: TABLE 12
+		Menu = Kit.Food.Menu.Title, -- MENU
+		OnItsWay = Kit.Food.Menu.StateOnItsWay, -- ON ITS WAY
+		ThankYou = Kit.Food.Menu.CheckThanks, -- THANK YOU
+		GuiName = "TabletScreen", -- the client's SurfaceGui on the tablet's Screen part
+	}
+	assert(Mo.TabletNote.Lines >= 2, "Kit.Food.Tablet: TABLE n over MENU needs two of the note's lines")
+end
 do
 	-- each flair slot's house piece, its size (X along its length, Y up, Z across) for 6c's builders to match
 	local S, M = Kit.Food.Setting, Kit.Food.Models
