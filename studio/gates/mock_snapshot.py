@@ -11,8 +11,9 @@ Roots, in build order, in one luau run:
 Per root it prints the last line of Snapshot.take (the whole snapshot's count and checksum), Snapshot.rows (the shape
 of the .sums files) and a digest line. Snapshot's lines carry only parts, lights and audio, without names or
 hierarchy; the digest covers what they leave out: one line per descendant with its path below the root, its class,
-every property the mock records (Parent aside), its attributes, its tags and a checksum of a script's source, the
-lines sorted and hashed with SHA-1.
+every property the mock records (Parent aside), its attributes, its tags and whether a script has a source (not the
+source itself, so a migrated script template is no DIFF), the lines sorted and hashed with SHA-1. The digest is
+stricter than behaviour: a constructor that starts or stops setting a property to its default is a digest-only DIFF.
 
 With --ref <gitref> it also builds the same roots from that ref's sources (git archive of studio/ into a temporary
 folder; the mock and this harness stay the working tree's), prints SAME or DIFF per root, the first differing Snapshot
@@ -219,13 +220,6 @@ value = function(v, root, depth)
 	return kind .. ":" .. tostring(v)
 end
 
-local sourceSums = {}
-local function sourceSum(src)
-	if sourceSums[src] == nil then
-		sourceSums[src] = Snapshot.sum(src)
-	end
-	return sourceSums[src]
-end
 local function digestLine(root, d)
 	local props = {}
 	for k, v in rawget(d, "__props") do
@@ -235,10 +229,10 @@ local function digestLine(root, d)
 	end
 	local tags = m.GetTags(d)
 	table.sort(tags)
-	local src = rawget(d, "__source")
+	local src = rawget(d, "__source") -- a script's presence, not its text: the gates and suites check the code
 	return relPath(root, d) .. " | " .. d.ClassName .. " | props " .. sortedPairs(props, root, 0)
 		.. " | attr " .. sortedPairs(m.GetAttributes(d), root, 0) .. " | tags " .. table.concat(tags, ",")
-		.. " | src " .. (src ~= nil and tostring(sourceSum(src)) or "-")
+		.. " | src " .. (src ~= nil and "yes" or "-")
 end
 
 local function report(name, root, modelRows, t0)
