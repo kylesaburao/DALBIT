@@ -14,16 +14,11 @@
 --       Setting has it), each in a pcall that warns
 --   placeMoved(player, fromKey, toKey, toSeat, info)   / placeEnded(diner, key, seat?)
 -- Values: Kit.Food.Table, Kit.Food.Eat (HeldName, Piece), Kit.Food.Detail (Attr, SeatRef).
-local FoodNames = (require(if script then script.Parent.FoodNames else "./FoodNames") :: any) :: typeof(require(
-	"./FoodNames"
-))
-local FoodState = (require(if script then script.Parent.FoodState else "./FoodState") :: any) :: typeof(require(
-	"./FoodState"
-))
+local FoodNames = require("./FoodNames")
+local FoodState = require("./FoodState")
 
--- the shared state's types (FoodState's; a module's exported types reach only a plain require, which the place's
--- sibling require is not)
-type State = typeof(FoodState.new())
+-- the shared state's types (FoodState's)
+type State = FoodState.State
 
 local KIND = FoodNames.KIND
 
@@ -51,11 +46,12 @@ function FoodMovesModule.new(m: any, world: any, st: State, lay: any, grill: any
 		local k = FoodBus.kitchen
 		if k and FoodBus.move then
 			local place = tablets.placeOf(toKey)
-			for _, ticket in table.clone(k.tickets) do
+			local tickets: { { key: string } } = k.tickets
+			for _, ticket in table.clone(tickets) do
 				if ticket.key == fromKey then
 					local how, classes = FoodRules.ticketMove(ticket, player, shared, T)
 					if how then
-						(FoodBus.move :: any)(ticket, classes, toKey, toSeat, place)
+						FoodBus.move(ticket, classes, toKey, toSeat, place)
 					end
 				end
 			end
@@ -164,16 +160,14 @@ function FoodMovesModule.new(m: any, world: any, st: State, lay: any, grill: any
 	local function connect()
 		-- a place's end leaves its plate when Setting has no onEnded
 		if Setting.onEnded then
-			(Setting.onEnded :: any)(function(diner, key, seat)
-				local ok, err = pcall(placeEnded, diner, key, seat)
-				if not ok then
+			Setting.onEnded(function(diner, key, seat)
+				xpcall(placeEnded, function(err: any)
 					warn("FoodMoves: ending a place at " .. tostring(key) .. ": " .. tostring(err))
-				end
+				end, diner, key, seat)
 			end)
 		end
 		Setting.onMoved(function(player, fromKey, toKey, toSeat, info)
-			local ok, err = pcall(placeMoved, player, fromKey, toKey, toSeat, info)
-			if not ok then
+			xpcall(placeMoved, function(err: any)
 				warn(
 					"FoodMoves: moving "
 						.. tostring(player)
@@ -184,7 +178,7 @@ function FoodMovesModule.new(m: any, world: any, st: State, lay: any, grill: any
 						.. ": "
 						.. tostring(err)
 				)
-			end
+			end, player, fromKey, toKey, toSeat, info)
 		end)
 	end
 

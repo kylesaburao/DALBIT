@@ -70,7 +70,8 @@ function FoodGrillHand.new(m: any, world: any, mirrors: Mirrors): { [string]: an
 	local chef: Chef? = nil
 	local swapDue: ((key: string) -> ())? = nil
 	local warnedSwap = false
-	local burnCounted: { [Piece]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+	local burnCounted: { [Piece]: boolean } = {}
+	setmetatable(burnCounted, { __mode = "k" })
 	local function noteChef(piece: Piece, grilled: number, burnt: number)
 		local fn = chef
 		if fn == nil or piece.actor == nil or Grill.isSide(piece, G) then
@@ -104,10 +105,9 @@ function FoodGrillHand.new(m: any, world: any, mirrors: Mirrors): { [string]: an
 			end
 			return
 		end
-		local ok, err = pcall(fn, key)
-		if not ok then
+		xpcall(fn, function(err: any)
 			log("FoodGrillHand: SwapGrate at " .. key .. ": " .. tostring(err))
-		end
+		end, key)
 	end
 
 	-- the grill Part's flare and grate attributes (Grill.encodeGrill) at t

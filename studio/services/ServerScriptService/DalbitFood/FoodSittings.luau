@@ -10,13 +10,10 @@
 --       place per diner); while a player's place is held there (Setting.held) the sitting stays; once none has sat for
 --       Table.SittingGrace its sitting ends (Setting.clear, FoodGrill.clearTable); a table not yet tried gets its tablet
 -- Values: Kit.Food.Table (SettingPrefix, SettingReach, SittingGrace).
-local FoodState = (require(if script then script.Parent.FoodState else "./FoodState") :: any) :: typeof(require(
-	"./FoodState"
-))
+local FoodState = require("./FoodState")
 
--- the shared state's types (FoodState's; a module's exported types reach only a plain require, which the place's
--- sibling require is not)
-type State = typeof(FoodState.new())
+-- the shared state's types (FoodState's)
+type State = FoodState.State
 
 -- Instances (the building, its Models and parts), typed as any so the offline luau-analyze, which has no Roblox type
 -- definitions, reports only real problems

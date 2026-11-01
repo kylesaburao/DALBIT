@@ -43,8 +43,8 @@ local FoodNames = require("./FoodNames")
 local EatNames = require("./EatNames")
 
 -- the shared state's types (FoodState's)
-type State = typeof(FoodState.new())
-type Meal = typeof(FoodState.newMeal("", 0))
+type State = FoodState.State
+type Meal = FoodState.Meal
 
 -- Players and characters, typed as any so the offline luau-analyze, which has no Roblox type definitions, reports only
 -- real problems
@@ -177,9 +177,10 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 			for _, other in Players:GetPlayers() do
 				ordered += openItems(other, key)
 			end
-			all = ordered + heldAll
+			local total = ordered + heldAll
+			all = total
 			if tables ~= nil then
-				tables[key] = all
+				tables[key] = total
 			end
 		end
 		local seated = if Tables.classOf(key) == Kit.Food.Table.Class.Open
@@ -250,7 +251,7 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 			-- seated rule
 			local seatKey = world.seatOf(player)
 			local key = if seatKey and not Tables.placeOf(seatKey) then Setting.placeOf(player) or seatKey else seatKey
-			local meal = meals[player]
+			local meal: Meal? = meals[player]
 			if key and meal and meal.key ~= key then
 				endMeal(player)
 				meal = nil

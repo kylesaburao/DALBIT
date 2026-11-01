@@ -19,16 +19,11 @@
 --       a gift, the meal's tally (FoodMeals.served). A carried tray (tray.carried = true: Life's server set it down
 --       through FoodBus.setDown, FoodTray's, which laid it) lays nothing more; its GiftEvent and tally still run
 -- Values: Kit.Food.Table, Kit.Food.Menu.
-local FoodNames = (require(if script then script.Parent.FoodNames else "./FoodNames") :: any) :: typeof(require(
-	"./FoodNames"
-))
-local FoodState = (require(if script then script.Parent.FoodState else "./FoodState") :: any) :: typeof(require(
-	"./FoodState"
-))
+local FoodNames = require("./FoodNames")
+local FoodState = require("./FoodState")
 
--- the shared state's types (FoodState's; a module's exported types reach only a plain require, which the place's
--- sibling require is not)
-type State = typeof(FoodState.new())
+-- the shared state's types (FoodState's)
+type State = FoodState.State
 
 local GIFT = FoodNames.GIFT
 
@@ -61,7 +56,7 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 			say("no kitchen running for " .. player.Name .. "'s order")
 			return
 		end
-		local tickets = (FoodBus.order :: any)({
+		local tickets = FoodBus.order({
 			owner = player,
 			key = key,
 			seat = seat,
@@ -94,7 +89,7 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 			-- an order at their place: a place re-taken after a CHECK holds again (item 41: Setting.ordered, when
 			-- Setting has it)
 			if Setting.ordered then
-				(Setting.ordered :: any)(player, key)
+				Setting.ordered(player, key)
 			end
 			toKitchen(player, key, FoodRules.classes(basket, menuItems, T), { basket = basket })
 		end
@@ -142,7 +137,7 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 				lay.clearFinished(key)
 			end
 			if not meal.billed then
-				meal.billed = FoodBus.bill ~= nil and seat ~= nil and (FoodBus.bill :: any)(seat) == true
+				meal.billed = FoodBus.bill ~= nil and seat ~= nil and FoodBus.bill(seat) == true
 			end
 		end
 		-- a gift to another table's seated party (FoodBus.gift runs the rule 6c sets)
@@ -170,7 +165,7 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 			return false, GIFT.NotRunning
 		end
 		giftCount += 1
-		local tickets = (FoodBus.order :: any)({
+		local tickets = FoodBus.order({
 			owner = GIFT.OwnerPrefix .. from.UserId .. GIFT.OwnerSep .. giftCount,
 			key = key,
 			seat = seats[1],
