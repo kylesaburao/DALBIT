@@ -8,9 +8,16 @@
 -- (pick): the same footprint rule at a point, with the nearest within SnapRadius of a footprint's edge for a near miss
 -- (ties to the topmost). The spot under a point: Spots.nearest's for the held kind, when its landing is within
 -- SpotRadius of the point. The mouth: a point within MouthRadius of your head, or within MouthBand of the table's near
--- edge (the edge your root is beyond). HandClient targets with under, spotUnder and atNearEdge at the cursor.
+-- edge (the edge your root is beyond). HandClient targets with under, heldUnder and atNearEdge at the cursor.
+--   Holding something (heldUnder): a pourer (POURS) targets the glass under the cursor first (under's rule with only
+-- GLASSES counting: a ray hit on anything else falls through to the glasses' footprints); a glass found beats the spot
+-- under the point. Any other held kind targets no item, only the spot.
 --
---   HandTarget.under(list, rayPick, x, z, inside) -> Pickable?   rayPick: the ray's; inside: (x, z) is on the table
+--   HandTarget.POURS, HandTarget.GLASSES   the held kinds a pour comes from, and the kinds it goes into
+--   HandTarget.under(list, rayPick, x, z, inside, kinds?) -> Pickable?   rayPick: the ray's; inside: (x, z) is on the
+--                                          table; kinds: only pickables of those kinds count (nil: all)
+--   HandTarget.heldUnder(pickables, rayPick, x, z, inside, spots, standing, kind, radius) -> Pickable?, Spot?, Point?
+--                                          holding kind: the glass to pour into, or the spot and its landing
 --   HandTarget.pick(list, x, z, snap) -> Pickable?
 --   HandTarget.spotUnder(spots, at, itemKind, entries, radius) -> Spot?, Point?   the spot and the landing
 --   HandTarget.nearEdge(rect, rootX, rootZ) -> alongX, sign        the near edge: across x (alongX false) or z, and its side
@@ -20,10 +27,17 @@
 -- ModuleScript at ReplicatedStorage.DalbitFood.HandTarget. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/HandTarget.luau.
 
+local Hand = require("./Hand")
 local Spots = require("./Spots")
 local HandAim = require("./HandAim")
 
 local HandTarget = {}
+
+export type Kinds = { [string]: boolean }
+
+local I = Hand.ITEM
+HandTarget.POURS = table.freeze({ [I.Bottle] = true, [I.Water] = true } :: Kinds)
+HandTarget.GLASSES = table.freeze({ [I.Glass] = true, [I.Cup] = true } :: Kinds)
 
 -- A thing the hand can take: a TableItems entry (key, id) or a grill piece (key the grill's, pieceId), its footprint's
 -- centre (x, z) and radius, its top (over the table top), its kind (a Hand.ITEM value where known), and whether it
@@ -44,13 +58,22 @@ export type Point3 = { x: number, y: number, z: number }
 
 export type Tuning = { MouthRadius: number, MouthBand: number }
 
--- the topmost pickable whose footprint holds (x, z), ties to the nearer; nil when none does
-local function topmostAt(list: { Pickable }, x: number, z: number): Pickable?
+-- whether a pickable counts under a kinds filter (nil: every pickable does)
+local function counts(p: Pickable, kinds: Kinds?): boolean
+	if kinds == nil then
+		return true
+	end
+	local kind = p.kind
+	return kind ~= nil and kinds[kind] == true
+end
+
+-- the topmost pickable (of kinds, when given) whose footprint holds (x, z), ties to the nearer; nil when none does
+local function topmostAt(list: { Pickable }, x: number, z: number, kinds: Kinds?): Pickable?
 	local best: Pickable? = nil
 	local bestD = math.huge
 	for _, p in list do
 		local d = math.sqrt((p.x - x) ^ 2 + (p.z - z) ^ 2)
-		if d <= p.radius then
+		if d <= p.radius and counts(p, kinds) then
 			local b = best
 			if b == nil or p.top > b.top or (p.top == b.top and d < bestD) then
 				best, bestD = p, d
@@ -60,14 +83,21 @@ local function topmostAt(list: { Pickable }, x: number, z: number): Pickable?
 	return best
 end
 
-function HandTarget.under(list: { Pickable }, rayPick: Pickable?, x: number, z: number, inside: boolean): Pickable?
-	if rayPick ~= nil then
+function HandTarget.under(
+	list: { Pickable },
+	rayPick: Pickable?,
+	x: number,
+	z: number,
+	inside: boolean,
+	kinds: Kinds?
+): Pickable?
+	if rayPick ~= nil and counts(rayPick, kinds) then
 		return rayPick
 	end
 	if not inside then
 		return nil
 	end
-	return topmostAt(list, x, z)
+	return topmostAt(list, x, z, kinds)
 end
 
 function HandTarget.pick(list: { Pickable }, x: number, z: number, snap: number): Pickable?
@@ -105,6 +135,30 @@ function HandTarget.spotUnder(
 		return nil, nil
 	end
 	return spot, landing
+end
+
+function HandTarget.heldUnder(
+	pickables: { Pickable },
+	rayPick: Pickable?,
+	x: number,
+	z: number,
+	inside: boolean,
+	spots: { Spots.Spot },
+	standing: { Spots.Standing },
+	kind: string,
+	radius: number
+): (Pickable?, Spots.Spot?, Spots.Point?)
+	if HandTarget.POURS[kind] == true then
+		local glass = HandTarget.under(pickables, rayPick, x, z, inside, HandTarget.GLASSES)
+		if glass ~= nil then
+			return glass, nil, nil
+		end
+	end
+	if not inside then
+		return nil, nil, nil
+	end
+	local spot, landing = HandTarget.spotUnder(spots, { x = x, z = z }, kind, standing, radius)
+	return nil, spot, landing
 end
 
 function HandTarget.nearEdge(rect: HandAim.Rect, rootX: number, rootZ: number): (boolean, number)
