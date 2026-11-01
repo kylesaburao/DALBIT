@@ -687,8 +687,70 @@ end
 local CHANGED = {
 	["Kit.Detail.INLAY_STEP"] = "COPLANAR_SET: an inlay or a top's ring stands past COPLANAR_TOL (DECISIONS 5j-40)",
 }
-if baseSrc then
-	local Base = load(baseSrc, "KitBase", Plan)
+-- A table key (a Palette entry keying Kit.Food.Models.Banchan.Kind, say) is a different object in each load, so it
+-- matches the other Kit's one key whose contents are deep-equal; none or several is a difference, named by content.
+local function deepEq(x, y)
+	if type(x) ~= type(y) then
+		return false
+	end
+	if type(x) == "function" then
+		return true -- code: compared by the snapshots in Studio
+	end
+	if type(x) ~= "table" then
+		return x == y or (type(x) == "number" and x ~= x and y ~= y)
+	end
+	if x == y then
+		return true
+	end
+	local nx, ny = 0, 0
+	for _ in y do
+		ny += 1
+	end
+	for k, v in x do
+		nx += 1
+		if type(k) == "table" then
+			local found, other = 0, nil
+			for k2, v2 in y do
+				if type(k2) == "table" and deepEq(k, k2) then
+					found += 1
+					other = v2
+				end
+			end
+			if found ~= 1 or not deepEq(v, other) then
+				return false
+			end
+		elseif not deepEq(v, y[k]) then
+			return false
+		end
+	end
+	return nx == ny
+end
+local function keyMatches(k, t)
+	local found = {}
+	for k2 in t do
+		if type(k2) == "table" and deepEq(k, k2) then
+			table.insert(found, k2)
+		end
+	end
+	return found
+end
+local function keyName(k)
+	if type(k) ~= "table" then
+		return tostring(k)
+	end
+	local mt = getmetatable(k)
+	if mt ~= nil and mt.__tostring ~= nil then
+		return tostring(k)
+	end
+	local parts = {}
+	for kk, vv in k do
+		table.insert(parts, keyName(kk) .. "=" .. keyName(vv))
+	end
+	table.sort(parts)
+	return "{" .. table.concat(parts, ", ") .. "}"
+end
+-- the paths of the base Kit's values that differ in the Kit under test (values it adds are not compared)
+local function compareKits(base, kit, changed)
 	local diffs = {}
 	local function same(a, b, path, seen)
 		if type(a) ~= type(b) then
@@ -701,19 +763,52 @@ if baseSrc then
 			end
 			seen[a] = true
 			for k, v in a do
-				same(v, b[k], path .. "." .. tostring(k), seen)
+				if type(k) == "table" then
+					local mine, theirs = keyMatches(k, a), keyMatches(k, b)
+					local keyPath = path .. "." .. keyName(k)
+					if #mine ~= 1 or #theirs ~= 1 then
+						table.insert(diffs, keyPath)
+					else
+						same(v, b[theirs[1]], keyPath, seen)
+					end
+				else
+					same(v, b[k], path .. "." .. tostring(k), seen)
+				end
 			end
 		elseif type(a) == "function" then
 			return -- code: compared by the snapshots in Studio
-		elseif a ~= b and not (type(a) == "number" and a ~= a and b ~= b) and not CHANGED[path] then
+		elseif a ~= b and not (type(a) == "number" and a ~= a and b ~= b) and not changed[path] then
 			table.insert(diffs, path)
 		end
 	end
-	for k, v in Base do
+	for k, v in base do
 		if k ~= "Plan" then
-			same(v, Kit[k], "Kit." .. tostring(k), {})
+			same(v, kit[k], "Kit." .. tostring(k), {})
 		end
 	end
+	return diffs
+end
+
+-- the comparison's own checks, on small Kits keyed by table entries the way Banchan.Kind is
+do
+	local palette = "local P = { Red = { Enum.Material.SmoothPlastic, Color3.fromRGB(190, 70, 40) }, "
+		.. "Green = { Enum.Material.SmoothPlastic, Color3.fromRGB(110, 150, 70) } }\n"
+	local function synth(kind)
+		return load(palette .. "return { Palette = P, Kind = " .. kind .. " }", "KitSelfTest")
+	end
+	local equal = '{ [P.Red] = "leaf", [P.Green] = "heap" }'
+	local d = compareKits(synth(equal), synth(equal), {})
+	check(#d == 0, "compare: two loads of equal table-keyed data match (" .. #d .. " differ)")
+	d = compareKits(synth(equal), synth('{ [P.Red] = "cube", [P.Green] = "heap" }'), {})
+	check(#d == 1 and string.find(d[1], "table: ", 1, true) == nil,
+		"compare: a changed value under a table key differs, by a content path (" .. table.concat(d, ", ") .. ")")
+	d = compareKits(synth(equal), synth('{ [P.Red] = "leaf" }'), {})
+	check(#d == 1, "compare: a table key on one side only differs (" .. table.concat(d, ", ") .. ")")
+end
+
+if baseSrc then
+	local Base = load(baseSrc, "KitBase", Plan)
+	local diffs = compareKits(Base, Kit, CHANGED)
 	local added = {}
 	for k in Kit.Detail do
 		if Base.Detail[k] == nil then
