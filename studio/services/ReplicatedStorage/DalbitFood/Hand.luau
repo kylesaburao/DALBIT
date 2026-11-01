@@ -5,7 +5,8 @@
 -- Tuning values live in Kit.Food.Hand; this module holds names only.
 --
 --   Hand.ACT          the acts on Remotes.Hand: (seq, act, ...) as C2 lists them
---   Hand.REASON       why an act was refused, sent back on Remotes.HandResult (seq, ok, reason?)
+--   Hand.REASON       why an act was refused, sent back on Remotes.HandResult (seq, ok, reason?); HandsFull is a pick
+--                     or TAKE refused at Kit.Food.Tools.Max tools (brief 37; ToolNames.REASON reuses it)
 --   Hand.ITEM         the kinds a hand can hold (HeldKind's values)
 --   Hand.UTENSIL      the utensils (the Utensil attribute's values); Chopsticks is the resting default
 --   Hand.UTENSIL_FOR  the utensil each item kind is held with (None: the item itself, a glass or bottle)
@@ -42,7 +43,7 @@ export type Act =
 	| "Toast"
 	| "Wrap"
 
-export type Reason = "Missed" | "Spot" | "Reach" | "Member" | "Rate" | "Busy" | "Gone"
+export type Reason = "Missed" | "Spot" | "Reach" | "Member" | "Rate" | "Busy" | "Gone" | "HandsFull"
 
 export type ItemKind =
 	"Strip"
@@ -98,6 +99,7 @@ Hand.REASON = table.freeze({
 	Rate = "Rate" :: Reason,
 	Busy = "Busy" :: Reason,
 	Gone = "Gone" :: Reason,
+	HandsFull = "HandsFull" :: Reason,
 })
 
 Hand.ITEM = table.freeze({
