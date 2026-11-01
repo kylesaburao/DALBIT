@@ -4,6 +4,7 @@
 -- grill piece lifted into a hand becomes a frozen Piece entry in the table's Tables/<key> folder, held.
 --
 --   EatHandWorld.install(world, m)   adds actor, entryOf, liftFacts, nearestFree, spotInfo, standing, landing, holdTool,
+--       holdCarried (an entry carried whole on the utensil: Held, its holder EatHeldModel's, the morsel on the pair),
 --       mintPiece, pieceOf, isHeld, moveEntry, layEntry, setHand and positionOf (EatHand.HandWorld); m: { V (Kit.Food.Eat),
 --       A (Kit.Food.Detail.Attr), Kit, Tables, Grill, TableItems, Hand, Spots }
 -- An entry laid from a dish (a morsel, a side or a leaf on a plate) carries its Hand.ITEM kind as Hand.ENTRY.Item and
@@ -127,6 +128,16 @@ function EatHandWorld.install(world: any, m: any)
 
 	function world.holdTool(char: Inst, source: Inst, utensil: string): Inst?
 		return world.holdFood(char, source, H.Tools[utensil])
+	end
+
+	function world.holdCarried(char: Inst, entry: Inst, utensil: string): Inst?
+		local model = world.holdFood(char, entry, H.Tools[utensil])
+		if model == nil then
+			return nil
+		end
+		world.holders[entry] = char
+		TableItems.set(entry, { [A.Held] = true })
+		return model
 	end
 
 	function world.mintPiece(char: Inst, key: string, piece: any): Inst?

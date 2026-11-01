@@ -4,14 +4,17 @@
 -- acts that take or put back a held item: pick, drop and forget.
 --
 --   EatHold.new(world, cfg, Interact) -> Ctx   the shared act context the other act modules (EatFood, EatDrinks) use:
---       ctx.held[char] (the HeldRecord), ctx.emit(char, act, item), ctx.facts(char, target) (Interact.check's facts),
---       ctx.allowed(char, act, target, forced?) (the check, then the rate limit), ctx.finish(char) (the item goes back
---       and the character's attributes clear), ctx.gesture(char, act) (an NPC's gesture), ctx.limiter
+--       ctx.held[char] (the HeldRecord), ctx.hold(char, rec) (the record in hand, then each ctx.onHold hook: EatFood's
+--       sets the bites it gives), ctx.emit(char, act, item), ctx.facts(char, target) (Interact.check's facts),
+--       ctx.allowed(char, act, target, forced?) (the check, then the rate limit), ctx.finish(char) (each ctx.onRelease
+--       hook, EatFood's keeps a half-eaten food's bites on its entry; then the item goes back and the character's
+--       attributes clear, its bites left too), ctx.gesture(char, act) (an NPC's gesture),
+--       ctx.limiter
 --   EatHold.pick(ctx, char, model, forced?) -> ok, why?   picks up a dish's food (HeldKind Food), a glass or a bottle;
 --       forced skips the rate limit (an NPC's pick-up for a toast)
 --   EatHold.acts(ctx) -> HoldActs   { pick, drop, forget, heldOf, seatInfo, onAct }, Eat's API for them
 -- Types: Diner, Entry, HeldRecord, Facts, Cfg, Limiter, InteractRules, HoldWorld, Ctx, HoldActs.
--- Values: cfg is Kit.Food.Eat (Gaps, Piece, Reach) with Levels (Kit.Food.Models.Levels). The world's functions are
+-- Values: cfg is Kit.Food.Eat (Gaps, Piece, Reach, Bites) with Levels (Kit.Food.Models.Levels). The world's functions are
 -- Eat.core's (Eat.luau); the game's are EatWorld's and EatHeldModel's.
 local EatNames = require("./EatNames")
 
@@ -22,7 +25,8 @@ export type Diner = any
 -- a TableItems entry (or a held model), or a test's stand-in
 export type Entry = any
 -- what a diner holds: its HeldKind and HeldItem, the entry's recipe, the held model (the entry for a glass or a bottle,
--- the chopsticks for food), the entry it came from, and the bites taken of a piece
+-- the chopsticks for food), the entry it came from, the bites taken of it and the bites it gives in all (bitesTotal,
+-- Kit.Food.Eat.Bites, set by EatFood's hold hook; nil for a drink)
 -- The hand's fields (6b3, C3; EatHand writes them): its Hand.ITEM kind (the HeldKind attribute), the utensil, the
 -- return target (HeldFrom, a Hand.ref), whether the source entry itself is in the hand (whole), and a piece lifted off
 -- a grill (its grill key and frozen record)
@@ -33,10 +37,12 @@ export type HeldRecord = {
 	model: Entry,
 	source: Entry,
 	bites: number,
+	bitesTotal: number?,
 	hand: string?,
 	utensil: string?,
 	from: string?,
 	whole: boolean?,
+	laid: Entry?, -- the entry a Place laid off it (EatHand): where its bites left are kept
 	grill: { key: string, piece: any }?,
 	dipped: boolean?, -- C3's Dipped (EatFood's dip)
 	wrap: { string }?, -- C3's Wrap: the wrapped items' keys (EatFood's wrap)
@@ -102,8 +108,11 @@ export type HoldWorld = {
 	seatInfo: (seat: any) -> (string?, { any }?),
 	-- the hand's Utensil and HeldFrom (EatHeldModel's; cleared as an item goes back)
 	setHand: ((char: Diner, utensil: string?, from: string?) -> ())?,
+	-- C3's BitesLeft (EatHeldModel's; cleared as an item goes back)
+	setBitesLeft: ((char: Diner, left: number?) -> ())?,
 }
 export type Listener = (char: Diner, act: string, item: string?) -> ()
+export type HoldHook = (char: Diner, rec: HeldRecord) -> ()
 export type Ctx = {
 	world: HoldWorld,
 	cfg: Cfg,
@@ -111,6 +120,9 @@ export type Ctx = {
 	limiter: Limiter,
 	held: { [Diner]: HeldRecord },
 	listeners: { Listener },
+	onHold: { HoldHook },
+	onRelease: { HoldHook },
+	hold: (char: Diner, rec: HeldRecord) -> (),
 	emit: (char: Diner, act: string, item: string?) -> (),
 	facts: (char: Diner, target: Entry?) -> Facts,
 	finish: (char: Diner) -> (),
@@ -134,7 +146,17 @@ function EatHold.new(world: HoldWorld, cfg: Cfg, Interact: InteractRules): Ctx
 	end
 	local held: { [Diner]: HeldRecord } = setmetatable({}, { __mode = "k" }) :: any
 	local listeners: { Listener } = {}
+	local onHold: { HoldHook } = {}
+	local onRelease: { HoldHook } = {}
 	local limiter = Interact.limiter(cfg.Gaps)
+
+	-- the record in hand, then the hooks, at once (EatFood's sets the bites before the act is heard)
+	local function hold(char: Diner, rec: HeldRecord)
+		held[char] = rec
+		for _, fn in onHold do
+			fn(char, rec)
+		end
+	end
 
 	local function emit(char: Diner, act: string, item: string?)
 		for _, fn in listeners do
@@ -162,12 +184,19 @@ function EatHold.new(world: HoldWorld, cfg: Cfg, Interact: InteractRules): Ctx
 		local rec = held[char]
 		held[char] = nil
 		if rec ~= nil then
+			for _, fn in onRelease do
+				fn(char, rec)
+			end
 			world.release(char, rec)
 		end
 		world.setHeld(char, nil, nil)
 		local setHand = world.setHand
 		if setHand ~= nil then
 			setHand(char, nil, nil)
+		end
+		local setBitesLeft = world.setBitesLeft
+		if setBitesLeft ~= nil then
+			setBitesLeft(char, nil)
 		end
 	end
 
@@ -197,6 +226,9 @@ function EatHold.new(world: HoldWorld, cfg: Cfg, Interact: InteractRules): Ctx
 		limiter = limiter,
 		held = held,
 		listeners = listeners,
+		onHold = onHold,
+		onRelease = onRelease,
+		hold = hold,
 		emit = emit,
 		facts = facts,
 		finish = finish,
@@ -218,7 +250,7 @@ function EatHold.pick(ctx: Ctx, char: Diner, model: Entry, forced: boolean?): (b
 		return false, WHY.noHand
 	end
 	local rec: HeldRecord = { kind = kind, item = item, recipe = recipe, model = inHand, source = model, bites = 0 }
-	ctx.held[char] = rec
+	ctx.hold(char, rec)
 	world.setHeld(char, rec.item, kind)
 	ctx.emit(char, ACT.pick, rec.item)
 	return true, nil

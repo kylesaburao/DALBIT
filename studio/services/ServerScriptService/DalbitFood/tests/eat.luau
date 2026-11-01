@@ -5,8 +5,13 @@
 -- The values are the tests' own (not Kit's), so the expectations don't move when Kit is tuned. Exits with an error
 -- when a test fails.
 local Eat = require("../Eat")
+local EatFood = require("../EatFood")
 local Toast = require("../Toast")
 local Interact = require("../../../ReplicatedStorage/DalbitFood/Interact")
+local Hand = require("../../../ReplicatedStorage/DalbitFood/Hand")
+local Spots = require("../../../ReplicatedStorage/DalbitFood/Spots")
+local Stew = require("../../../ReplicatedStorage/DalbitFood/Stew")
+local Rules = require("../../../ReplicatedStorage/DalbitFood/FoodActRules")
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -32,7 +37,6 @@ local CFG = {
 	Reach = 10,
 	Piece = "Piece",
 	Gaps = { pick = 0.5, bite = 1, sip = 1, pour = 1, toast = 5, drop = 0.5, grill = 0.3 },
-	Bites = { Plate = 3, Stew = 3, Banchan = 2, Piece = 2 },
 	Sips = { SojuGlass = 2, BeerGlass = 5, Default = 3 },
 	PourShots = 7,
 	Levels = { "full", "half", "little", "empty" },
@@ -56,6 +60,23 @@ local CFG = {
 	},
 }
 local LEAD, SETTLE = 1.5, 3
+-- the food acts' Kit values (EatFood.deps: the bites every bite reads), the tests' own
+local KIT = {
+	Food = {
+		Eat = {
+			Piece = "Piece",
+			Bites = { Default = 2, Wrap = 3, Rice = 5 },
+			Portions = { Dish = { Banchan = 6, Plate = 6 } },
+		},
+		Hand = { Gaps = { Pick = 0.25, Eat = 1, Feed = 1, Dip = 0.4, Wrap = 0.5, Return = 0.25 } },
+		Stew = { Spoonfuls = 8, LossEvery = 60, WaterAdds = 2 },
+	},
+}
+local SHARED =
+	{ Hand = Hand, Spots = Spots, Stew = Stew, FoodActRules = Rules, FoodModels = { NAME = { Leaf = "Leaf" } } }
+local function bitesOf(kind: string): number
+	return Rules.bitesFor(kind, KIT.Food.Eat.Bites)
+end
 
 -- ---------------------------------------------------------------- the stand-in world
 -- a diner: { name, player, alive, seat (its table's key), pos }; an item is a TableItems entry's stand-in: { attrs (its
@@ -142,6 +163,30 @@ local function newWorld()
 	end
 	function world.setSipAt(c, t)
 		c.SipAt = t
+		c.mealBites = (c.mealBites or 0) + 1
+	end
+	-- the bites (EatHeldModel's in the game) and the hand's attributes EatFood clears
+	function world.setBitesLeft(c, left)
+		c.BitesLeft = left
+	end
+	function world.trimHeld(c, scale)
+		c.scale = scale
+		return true
+	end
+	function world.heldLevel(m, level)
+		m.heldLevel = level
+	end
+	function world.keepBites(m, left)
+		m.attrs[Hand.ATTR.EntryBitesLeft] = left
+	end
+	function world.keptBites(m)
+		return m.attrs[Hand.ATTR.EntryBitesLeft]
+	end
+	function world.setDipped(c, on)
+		c.Dipped = if on then true else nil
+	end
+	function world.setWrap(c, wrap)
+		c.Wrap = wrap
 	end
 	function world.play(c, act)
 		table.insert(w.plays, { c, act })
@@ -208,7 +253,10 @@ local function newWorld()
 	end
 	w.toast = Toast.new(tw)
 	w.toast.defaults = { anim = 42, clink = 7, lead = LEAD, settle = SETTLE }
-	w.api = Eat.core(world, CFG, Interact, w.toast)
+	local food = EatFood.deps(function(name)
+		return SHARED[name]
+	end, KIT, nil, function() end)
+	w.api = Eat.core(world, CFG, Interact, w.toast, { food = food })
 
 	function w.item(recipe, kind, key, pos, attrs)
 		local m = { attrs = attrs or {}, key = key, pos = pos or 0, Parent = true }
@@ -258,50 +306,61 @@ test("pick: a dish at the seat's table becomes held food with chopsticks; the at
 	eq(select(2, w.api.pick(me, w.item("Glass", "Glass", "T1", 1))), "handFull")
 end)
 
-test("pick: refused at another table, out of reach, empty or held by another; or too soon after one that stood", function()
-	local w = newWorld()
-	local me = w.diner("me", true, "T1", 0)
-	eq(select(2, w.api.pick(me, w.item("P", "Plate", "T2", 1, { Level = "full" }))), "otherTable")
-	w.advance(1)
-	eq(select(2, w.api.pick(me, w.item("P", "Plate", "T1", 50, { Level = "full" }))), "far")
-	w.advance(1)
-	eq(select(2, w.api.pick(me, w.item("P", "Plate", "T1", 1, { Level = "empty" }))), "empty")
-	w.advance(1)
-	local other = w.diner("other", true, "T1", 1)
-	local g = w.item("G", "Glass", "T1", 1)
-	w.api.pick(other, g)
-	eq(select(2, w.api.pick(me, g)), "taken")
-	-- a refused act spends no gap; one that stands does
-	local plate = w.item("P", "Plate", "T1", 1, { Level = "full" })
-	eq(w.api.pick(me, plate), true)
-	eq(w.api.drop(me), true)
-	eq(select(2, w.api.pick(me, plate)), "rate")
-end)
-
-test("bite: a plate empties a level every Bites bites; at empty the chopsticks go", function()
-	local w = newWorld()
-	local me = w.diner("me", true, "T1", 0)
-	local plate = w.item("Plate", "Plate", "T1", 2, { FoodItem = "RICE", Level = "full" })
-	w.api.pick(me, plate)
-	local chopsticks = nil
-	local seen = {}
-	for i = 1, 9 do
+test(
+	"pick: refused at another table, out of reach, empty or held by another; or too soon after one that stood",
+	function()
+		local w = newWorld()
+		local me = w.diner("me", true, "T1", 0)
+		eq(select(2, w.api.pick(me, w.item("P", "Plate", "T2", 1, { Level = "full" }))), "otherTable")
 		w.advance(1)
-		if i == 1 then
-			-- the held model is the chopsticks; remember it to see it go
-			chopsticks = true
-		end
-		eq(w.api.bite(me), true, "bite " .. i)
-		seen[i] = plate.attrs.Level
+		eq(select(2, w.api.pick(me, w.item("P", "Plate", "T1", 50, { Level = "full" }))), "far")
+		w.advance(1)
+		eq(select(2, w.api.pick(me, w.item("P", "Plate", "T1", 1, { Level = "empty" }))), "empty")
+		w.advance(1)
+		local other = w.diner("other", true, "T1", 1)
+		local g = w.item("G", "Glass", "T1", 1)
+		w.api.pick(other, g)
+		eq(select(2, w.api.pick(me, g)), "taken")
+		-- a refused act spends no gap; one that stands does
+		local plate = w.item("P", "Plate", "T1", 1, { Level = "full" })
+		eq(w.api.pick(me, plate), true)
+		eq(w.api.drop(me), true)
+		eq(select(2, w.api.pick(me, plate)), "rate")
 	end
-	eq(seen[2], "full")
-	eq(seen[3], "half")
-	eq(seen[6], "little")
-	eq(seen[9], "empty")
-	eq(me.HeldKind, nil, "released at empty")
-	eq(me.SipAt, w.clock, "SipAt is the last bite's time")
-	eq(chopsticks, true)
+)
+
+-- bites a second apart until the diner's hand is empty; the bites it took
+local function biteUp(w, c): number
+	local n = 0
+	while c.HeldKind ~= nil do
+		n += 1
+		assert(n <= 10, "the hand never empties")
+		w.advance(1)
+		eq(w.api.bite(c), true, "bite " .. n)
+	end
+	return n
+end
+
+test("bite: a plate's morsel goes in its bites; the plate shows a portion gone a morsel; at empty it stays", function()
+	local w = newWorld()
+	local me = w.diner("me", true, "T1", 0)
+	local plate = w.item("Plate", "Plate", "T1", 2, { FoodItem = "JAPCHAE", Level = "full" })
+	local seen = {}
+	for i = 1, 6 do
+		eq(w.api.pick(me, plate), true, "pick " .. i)
+		eq(me.BitesLeft, bitesOf(Hand.ITEM.Morsel))
+		eq(biteUp(w, me), bitesOf(Hand.ITEM.Morsel), "morsel " .. i)
+		eq(me.HeldKind, nil, "the chopsticks go with the morsel")
+		seen[i] = plate.attrs.Level
+		w.advance(1)
+	end
+	eq(seen[1], "full")
+	eq(seen[2], "half")
+	eq(seen[4], "little")
+	eq(seen[6], "empty")
+	eq(me.mealBites, 6 * bitesOf(Hand.ITEM.Morsel), "each bite one SipAt")
 	eq(#w.plays, 0, "a player's gesture is the client's")
+	eq(select(2, w.api.pick(me, plate)), "empty")
 end)
 
 test("bite: too soon is refused; a refilled dish counts from full again", function()
@@ -312,30 +371,31 @@ test("bite: too soon is refused; a refilled dish counts from full again", functi
 	w.advance(1)
 	eq(w.api.bite(me), true)
 	eq(select(2, w.api.bite(me)), "rate")
+	eq(me.BitesLeft, bitesOf(Hand.ITEM.Morsel) - 1, "the refused bite takes none")
+	biteUp(w, me)
 	w.advance(1)
-	eq(w.api.bite(me), true)
-	eq(banchan.attrs.Level, "half")
+	w.api.pick(me, banchan)
+	biteUp(w, me)
+	eq(banchan.attrs.Level, "half", "two of six")
 	banchan.attrs.Level = "full" -- the kitchen's refill
 	w.advance(1)
-	eq(w.api.bite(me), true)
-	eq(banchan.attrs.Level, "full", "one bite into a refilled dish")
-	w.advance(1)
-	w.api.bite(me)
-	eq(banchan.attrs.Level, "half")
+	w.api.pick(me, banchan)
+	biteUp(w, me)
+	eq(banchan.attrs.Level, "full", "one morsel into a refilled dish")
 end)
 
-test("bite: a dish another diner emptied ends the held food on the next bite", function()
+test("bite: a morsel in hand from a dish another diner emptied is still eaten in its bites", function()
 	local w = newWorld()
 	local me = w.diner("me", true, "T1", 0)
 	local plate = w.item("Plate", "Stew", "T1", 2, { Level = "little" })
 	w.api.pick(me, plate)
 	plate.attrs.Level = "empty"
-	w.advance(1)
-	eq(w.api.bite(me), true)
+	eq(biteUp(w, me), bitesOf(Hand.ITEM.Spoonful))
 	eq(me.HeldKind, nil)
+	eq(plate.attrs.Level, "empty")
 end)
 
-test("bite: a taken piece goes in its Piece bites and is gone", function()
+test("bite: a taken piece goes in its bites and is gone", function()
 	local w = newWorld()
 	local me = w.diner("me", true, "T1", 0)
 	local piece = w.item("Piece_3", nil, "T1", 1, { PieceId = 3, Frozen = true, Cut = "SAMGYEOPSAL" })
@@ -344,8 +404,8 @@ test("bite: a taken piece goes in its Piece bites and is gone", function()
 	w.advance(1)
 	w.api.bite(me)
 	eq(#w.consumed, 0)
-	w.advance(1)
-	w.api.bite(me)
+	eq(me.scale, (bitesOf(Hand.ITEM.Piece) - 1) / bitesOf(Hand.ITEM.Piece), "the held piece shows the bite")
+	eq(biteUp(w, me), bitesOf(Hand.ITEM.Piece) - 1)
 	eq(w.consumed[1], piece)
 	eq(me.HeldKind, nil)
 end)
@@ -374,20 +434,26 @@ test("sip: a soju glass goes in two sips; an empty glass stays in hand and refus
 	eq(me.HeldKind, "Glass")
 end)
 
-test("pick and sip at a tablet place: a drink laid under the place's Key, picked from its seat, no grill or setting", function()
-	local w = newWorld()
-	local me = w.diner("me", true, "GlassBar_1", 0)
-	local glass = w.item("SojuGlass", "Glass", "GlassBar_1", 1, { FoodItem = "SOJU", Fill = 1 })
-	eq(w.api.pick(me, glass), true)
-	eq(me.HeldKind, "Glass")
-	w.advance(1)
-	eq(w.api.sip(me), true)
-	eq(glass.attrs.Fill, 0.5)
-	local other = w.diner("other", true, "Umbra_1", 0)
-	w.advance(1)
-	eq(select(2, w.api.pick(other, w.item("SojuGlass", "Glass", "GlassBar_1", 1, { Fill = 1 }))), "otherTable",
-		"another bar's stool")
-end)
+test(
+	"pick and sip at a tablet place: a drink laid under the place's Key, picked from its seat, no grill or setting",
+	function()
+		local w = newWorld()
+		local me = w.diner("me", true, "GlassBar_1", 0)
+		local glass = w.item("SojuGlass", "Glass", "GlassBar_1", 1, { FoodItem = "SOJU", Fill = 1 })
+		eq(w.api.pick(me, glass), true)
+		eq(me.HeldKind, "Glass")
+		w.advance(1)
+		eq(w.api.sip(me), true)
+		eq(glass.attrs.Fill, 0.5)
+		local other = w.diner("other", true, "Umbra_1", 0)
+		w.advance(1)
+		eq(
+			select(2, w.api.pick(other, w.item("SojuGlass", "Glass", "GlassBar_1", 1, { Fill = 1 }))),
+			"otherTable",
+			"another bar's stool"
+		)
+	end
+)
 
 test("sip: a held drink goes on after standing up (decision 22)", function()
 	local w = newWorld()
