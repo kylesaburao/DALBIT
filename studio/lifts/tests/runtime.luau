@@ -20,8 +20,10 @@
 --     python3 studio/lifts/tests/runtime.py
 -- Then studio/lifts/client/LiftClient and its parts (LiftWorld, LiftDoors, LiftDisplays, LiftHud, ...) on the same world
 -- (the client below): the service doors rising where the
--- car stands open, the HUD's floor buttons from the car's Floors, the displays' car numbers, floor readout and arrow
--- (its glide and fade, still with reduce motion), the call LEDs from the Halls attributes, and a landing display's
+-- car stands open, the HUD's floor buttons from the car's Floors (after a failed first measure, measured again; re-laid
+-- from cached widths), the call panels' prompts (off while aboard, a prompt or panel arriving taking the state, one
+-- leaving no longer set), the displays' car numbers, floor readout and arrow (its glide and fade, still with reduce
+-- motion; a display's record dropped as it leaves), the call LEDs from the Halls attributes, and a landing display's
 -- car number pulsing while its car comes to a hall call there; and its Loaded: none till the car's landing at the
 -- destination is in, none while the stream arrives, once LoadQuiet after it (a background trickling on), once a ride.
 -- Prints one line per check and errors on the first failure. It does not cover real players (the void net, a lagging
@@ -643,6 +645,14 @@ local function clientNew(cls, parent)
 	end
 	return o
 end
+-- HudText.width's calls, all and by text; whether floor 150's texts throw; the client modules' warnings
+local measures, measuredText, fail150, warned = 0, {}, true, {}
+local function warnedOf(part)
+	for _, m in warned do
+		if string.find(m, part, 1, true) then return true end
+	end
+	return false
+end
 local HudText = {
 	new = function(cls, parent, opts)
 		local o = clientNew(cls, parent)
@@ -650,7 +660,15 @@ local HudText = {
 		return o
 	end,
 	text = function(label, text) label.Text = text end,
-	width = function(text) return #text end,
+	-- the first measure throws (as TextService can), so the HUD's build warns and measures again; floor 150's texts
+	-- (its chip's words and its figure) throw while fail150 is set, so the HUD gives them up after MeasureTries
+	width = function(text)
+		measures += 1
+		measuredText[text] = (measuredText[text] or 0) + 1
+		if measures == 1 then error("TextService unavailable") end
+		if fail150 and string.sub(text, 1, 3) == "150" then error("TextService unavailable") end
+		return #text
+	end,
 	role = noop,
 }
 HudText.Size = { Chip = "Chip", Title = "Title", Control = "Control" }
@@ -705,7 +723,8 @@ local function clientReq(m)
 	if clientLoaded[name] == nil then
 		local f = assert(loadstring(srcs[name], name))
 		setfenv(f, setmetatable({ script = { Parent = clientFolder }, game = clientGame, Instance = { new = clientNew },
-			require = clientReq, workspace = clientWorkspace }, { __index = env }))
+			require = clientReq, workspace = clientWorkspace, warn = function(m) table.insert(warned, m) end },
+			{ __index = env }))
 		clientLoaded[name] = f()
 	end
 	return clientLoaded[name]
@@ -729,6 +748,21 @@ for _, c in methods.GetChildren(cars) do
 		c:SetAttribute("Number", L.Numbers[c.Name])
 	end
 end
+-- a call panel's DescendantAdded and DescendantRemoving (the mock's parts have none), which a check fires as a prompt
+-- comes or goes under it; each panel gets a mock ProximityPrompt (the server's are plain tables, never parented), on
+local function panelSignals(panel)
+	panel.__props.DescendantAdded = signal()
+	panel.__props.DescendantRemoving = signal()
+end
+local panelPrompts = {}
+for _, panel in getTagged(L.CallTag) do
+	panelSignals(panel)
+	local prompt = realNew("ProximityPrompt")
+	prompt.Enabled = true
+	prompt.Parent = panel
+	table.insert(panelPrompts, prompt)
+end
+check(#panelPrompts > 0, "client: the call panels carry CallTag")
 local client = assert(loadstring(srcs.LiftClient, "LiftClient"))
 setfenv(client, setmetatable({ script = { Parent = clientFolder }, game = clientGame,
 	Instance = { new = clientNew }, require = clientReq, workspace = clientWorkspace }, { __index = env }))
@@ -803,14 +837,74 @@ stateAt("151", "Open", nil)
 check(hudGui.Enabled == false, "client: no HUD off the cars")
 player:SetAttribute(L.PlayerAttribute, "ServiceLift")
 frame()
-check(hudGui.Enabled == true and shownFloors() == st:GetAttribute("Floors"), "client: the service car's HUD shows its floors")
+local tries = L.Hud.MeasureTries
+check(hudGui.Enabled == true and shownFloors() == "", "client: the HUD shows no floors while 150's widths are missing")
+check(measuredText["150"] == tries and warnedOf("given up"),
+	"client: 150's figure tried MeasureTries times (" .. tostring(measuredText["150"]) .. "), then given up with a warning")
+check(warnedOf("keep the last floors"), "client: the held list warned")
+frame()
+check(measuredText["150"] == tries, "client: nothing measured again once given up, while the list stays")
 st:SetAttribute("Floors", "151")
 frame()
 check(shownFloors() == "151", "client: re-laid when the car's floors change (only 151)")
+check(measuredText["151"] ~= nil and measuredText["151"] >= 1, "client: the first failed measure (" .. tostring(measures)
+	.. " calls) was measured again, 151's widths in")
+fail150 = false
+st:SetAttribute("Floors", "150,151")
+frame()
+frame()
+check(shownFloors() == "150,151" and measuredText["150"] == tries + 1,
+	"client: a later change of the list tries 150's texts afresh, and the floors are served")
+local measured = measures
+st:SetAttribute("Floors", "151")
+frame()
+check(shownFloors() == "151" and measures == measured, "client: re-laid from the cached widths, nothing measured in the frame")
 st:SetAttribute("Floors", table.concat(S.Floors, ","))
 player:SetAttribute(L.PlayerAttribute, nil)
 frame()
 check(hudGui.Enabled == false, "client: the HUD hides when the player leaves the car")
+
+-- the call panels' prompts: off while the player is aboard, on again after; a prompt added under a panel, and a fresh
+-- panel streamed in, take the current state at once; a panel that left is no longer set
+local function allPrompts(on)
+	for _, prompt in panelPrompts do
+		if prompt.Enabled ~= on then return false end
+	end
+	return true
+end
+check(allPrompts(true), "client prompts: on while the player is in no car")
+player:SetAttribute(L.PlayerAttribute, "ServiceLift")
+frame()
+check(allPrompts(false), "client prompts: every call panel's prompts off while aboard")
+local onePanel = getTagged(L.CallTag)[1]
+local late = realNew("ProximityPrompt")
+late.Enabled = true
+late.Parent = onePanel
+onePanel.DescendantAdded.fire(late)
+check(late.Enabled == false, "client prompts: a prompt added under a panel while aboard is off at once")
+local fresh = realNew("Part")
+panelSignals(fresh)
+local freshPrompt = realNew("ProximityPrompt")
+freshPrompt.Enabled = true
+freshPrompt.Parent = fresh
+fresh.Parent = workspace
+fresh.__tags[L.CallTag] = true
+tagSignal(tagAdded, L.CallTag).fire(fresh)
+check(freshPrompt.Enabled == false, "client prompts: a panel streamed in while aboard takes the state at once")
+fresh.__tags[L.CallTag] = nil
+fresh.Parent = nil
+tagSignal(tagRemoved, L.CallTag).fire(fresh)
+player:SetAttribute(L.PlayerAttribute, nil)
+frame()
+check(allPrompts(true) and late.Enabled == true, "client prompts: on again once the player leaves the car")
+check(freshPrompt.Enabled == false, "client prompts: a panel that left is no longer set")
+onePanel.DescendantRemoving.fire(late)
+late.Parent = nil
+player:SetAttribute(L.PlayerAttribute, "ServiceLift")
+frame()
+check(late.Enabled == true, "client prompts: a prompt removed from its panel is no longer set")
+player:SetAttribute(L.PlayerAttribute, nil)
+frame()
 
 -- the displays: a landing display of car `name` at floor (or its car's own, floor nil), and its SurfaceGui's parts
 local function displayOf(name, floor)
@@ -914,6 +1008,21 @@ frame()
 clock += D.InvertFade
 frame()
 check(gui1.Field.BackgroundTransparency == 1 and same(gui1.Number.TextColor3, D.Led), "client: shut, back to Led")
+-- a display that leaves (its tag removed) drops its record, fade and all: back mid-fade, it takes the look at once
+lift1:SetAttribute("DoorState", "Open")
+frame()
+clock += D.InvertFade / 2
+frame()
+check(math.abs(gui1.Field.BackgroundTransparency - 0.5) < 1e-6, "client: halfway through the fade to the inverted look")
+tagSignal(tagRemoved, L.DisplayTag).fire(plate1)
+tagSignal(tagAdded, L.DisplayTag).fire(plate1)
+frame()
+check(gui1.Field.BackgroundTransparency == 0, "client: a display back after leaving starts anew, the look at once")
+standAt(lift1, "150")
+frame()
+clock += D.InvertFade
+frame()
+check(gui1.Field.BackgroundTransparency == 1, "client: and fades back to Led as before")
 
 -- the call LEDs: the West bank's at 150 (up only: the lowest floor)
 local function ledOf(bank, floor)

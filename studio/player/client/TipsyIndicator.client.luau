@@ -20,7 +20,7 @@
 -- ring is sampled each frame only while the indicator shows. As a dot lights or goes out the glass and ring brighten to
 -- full (Primary) over Indicator.BrightenEase, hold Indicator.Brighten and settle back, off under REDUCE MOTION (the
 -- player attribute Kit.Food.Tipsy.ReduceMotion). Not interactive: nothing in it takes input, and it has no label.
--- Hidden in photo mode like every HUD: photo mode turns its ScreenGui off with the rest (PhotoRules.hold), so this script
+-- Hidden in photo mode like every HUD: photo mode turns its ScreenGui off with the rest (PhotoHold), so this script
 -- never sets the gui's Enabled; it pauses its frame step while Kit.PhotoMode.Attribute is set on the LocalPlayer.
 -- Data: ReplicatedStorage.DalbitPlayer.TipsyClient (the tipsy area's): level() and changed() for the dots, amount()
 -- (the meter, 0 sober to 1 at SPINNING) for the ring and activeChanged() for its showing.
@@ -34,8 +34,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local PlayerNames = require("./PlayerNames")
 
+local ROBLOX = PlayerNames.Roblox
 local NAMES = table.freeze({
-	Kit = "Kit",
 	Gui = "TipsyIndicator",
 	Root = "Indicator",
 	Ring = "Ring",
@@ -44,13 +44,15 @@ local NAMES = table.freeze({
 	AbsolutePosition = "AbsolutePosition", -- the thumbstick's property the touch place follows
 	-- Roblox's touch thumbstick under PlayerGui.TouchGui (PlayerNames.Roblox.TouchGui): the dynamic thumbstick's resting
 	-- ring and the classic thumbstick's frame, first found first used
-	Thumbsticks = table.freeze({ "ThumbstickStart", "ThumbstickFrame" }),
+	Thumbsticks = table.freeze({ ROBLOX.ThumbstickStart, ROBLOX.ThumbstickFrame }),
 })
-local ROBLOX = PlayerNames.Roblox
--- the shared Kit's type from its static path; the runtime require below waits for it by name
+-- the shared modules' types from their static paths; the runtime requires below wait for them by name
 type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
+type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
 
-local Kit = require(ReplicatedStorage:WaitForChild(PlayerNames.Shared.Folder):WaitForChild(NAMES.Kit)) :: KitT
+local SHARED = ReplicatedStorage:WaitForChild(PlayerNames.Shared.Folder)
+local P = require(SHARED:WaitForChild(PlayerNames.Shared.PlaceNames)) :: PlaceNamesT
+local Kit = require(SHARED:WaitForChild(P.Kit)) :: KitT
 local HudIcons = require("./HudIcons")
 local HudIconShapes = require("./HudIconShapes")
 local HudLook = require("./HudLook")
