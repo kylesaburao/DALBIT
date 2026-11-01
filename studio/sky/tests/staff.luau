@@ -612,18 +612,13 @@ test("a LIGHTS request: one of the club's kinds as the panel sends it, /lights i
 	end
 end)
 
-test("the LIGHTS row's lit chip: the cue while it runs, with its time left; else AUTO", function()
+test("the LIGHTS row's lit chip: the cue the rig shows while it runs; else AUTO", function()
 	local auto = ClubLightsNames.Kind.Auto
-	local strobe = ClubLightsNames.Kind.Strobe
-	local lit, left = LightsRow.lit(strobe, 14, 10, auto)
-	eq(lit, strobe, "a running cue is lit")
-	eq(left, 4, "its seconds left")
-	lit, left = LightsRow.lit(strobe, 10, 10, auto)
-	eq(lit, auto, "a cue at its Until is over")
-	eq(left, nil, "nothing left")
-	eq((LightsRow.lit(nil, nil, 10, auto)), auto, "no cue: AUTO")
-	eq((LightsRow.lit(strobe, nil, 10, auto)), auto, "a kind without an Until: AUTO")
-	eq((LightsRow.lit(7, 14, 10, auto)), auto, "a kind that isn't a string: AUTO")
+	local blackout = ClubLightsNames.Kind.Blackout
+	eq(type(ClubLightsNames.Player.Running), "string", "the rig's Running attribute is named")
+	eq(LightsRow.lit(blackout, auto), blackout, "the rig's running cue is lit")
+	eq(LightsRow.lit(nil, auto), auto, "the rig shows none (its drop came, or no cue): AUTO")
+	eq(LightsRow.lit(7, auto), auto, "a value that isn't a kind: AUTO")
 end)
 
 test("the LIGHTS row's momentary actions: lit for their seconds from their own channel's stamp", function()
@@ -632,10 +627,6 @@ test("the LIGHTS row's momentary actions: lit for their seconds from their own c
 	eq(LightsRow.window(10, 3, 13), nil, "over at stamp + seconds")
 	eq(LightsRow.window(nil, 3, 10), nil, "no stamp: at rest")
 	eq(LightsRow.window("10", 3, 10), nil, "a stamp that isn't a number: at rest")
-	eq(LightsRow.soonest(nil, nil), nil, "nothing to wake for")
-	eq(LightsRow.soonest(4, nil), 4, "the cue's end alone")
-	eq(LightsRow.soonest(nil, 2), 2, "a window's end alone")
-	eq(LightsRow.soonest(4, 2), 2, "the sooner of the two")
 end)
 
 test("Kit: the weather's storm cue, misty dawn keys and staff command fit Kit's sky", function()

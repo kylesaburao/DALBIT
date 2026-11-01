@@ -14,7 +14,8 @@
 --   ClubLightsNames.RigCue.<c>  -- the rig's Cue values the LIGHTS cues set (ClubRig's, Build/ClubRig.client.luau):
 --                               -- Strobe and Off are ClubNames.Cue's, Music is RaveNames'
 --   ClubLightsNames.Player.<p>  -- the local player's attributes ClubLightsRig sets on its own client: Sweep (true while
---                               -- a LASER SWEEP runs; RaveRig reads it)
+--                               -- a LASER SWEEP runs; RaveRig reads it) and Running (the kind of the cue it shows while
+--                               -- one runs, unset otherwise; the STAFF panel's LIGHTS row reads it)
 --   ClubLightsNames.Life.<l>    -- ReplicatedStorage.ClubLife's attributes ClubLightsRig reads (Kit.ClubLife.Client's
 --                               -- CueLead, ClubNames.Config's)
 -- export type Kind: one of Kind's values.
@@ -54,7 +55,7 @@ local ClubLightsNames = table.freeze({
 	}),
 	Module = table.freeze({ ClubLights = "ClubLights", ClubBlasts = "ClubBlasts" }),
 	RigCue = table.freeze({ Music = RaveNames.MUSIC, Strobe = ClubNames.Cue.Strobe, Off = ClubNames.Cue.Off }),
-	Player = table.freeze({ Sweep = "ClubLightsSweep" }),
+	Player = table.freeze({ Sweep = "ClubLightsSweep", Running = "ClubLightsRunning" }),
 	Life = table.freeze({ CueLead = ClubNames.Config.CueLead }),
 })
 
