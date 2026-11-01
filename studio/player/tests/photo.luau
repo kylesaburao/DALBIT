@@ -244,14 +244,22 @@ test("only the ScreenGuis that were on come back on, the skipped ones untouched"
 		end,
 	})
 	local held = {}
-	PhotoRules.hold(held, guis, skip)
+	-- PhotoHold's pass over PlayerGui's children: skip first, so a Folder's Enabled is never read
+	local function holdAll()
+		for _, g in guis do
+			if not skip(g) then
+				PhotoRules.holdOne(held, g)
+			end
+		end
+	end
+	holdAll()
 	for _, g in guis do
 		if g.Name ~= "Folder" then
 			truthy(g.Enabled == skip(g), g.Name .. (if skip(g) then " left on" else " off while hidden"))
 		end
 	end
-	-- held again each frame: nothing doubles, nothing new
-	PhotoRules.hold(held, guis, skip)
+	-- held again (a second pass): nothing doubles, nothing new
+	holdAll()
 	PhotoRules.release(held)
 	truthy(next(held) == nil, "held emptied")
 	local on =
@@ -266,16 +274,32 @@ end)
 test("a ScreenGui its owner turns on while hidden is hidden again and back on after", function()
 	local hud = { Name = "LiftHud", Enabled = false }
 	local held = {}
-	local function skip()
-		return false
-	end
-	PhotoRules.hold(held, { hud }, skip)
+	PhotoRules.holdOne(held, hud)
 	truthy(not hud.Enabled, "off was left off")
-	hud.Enabled = true -- its owner, mid photo mode
-	PhotoRules.hold(held, { hud }, skip)
+	truthy(held[hud] == nil, "an off gui is not held")
+	hud.Enabled = true -- its owner, mid photo mode (PhotoHold hears its Enabled change)
+	PhotoRules.holdOne(held, hud)
 	truthy(not hud.Enabled, "hidden again")
 	PhotoRules.release(held)
 	truthy(hud.Enabled, "its owner's on comes back")
+end)
+
+test("a held gui that leaves PlayerGui is dropped and not turned back on", function()
+	local marker = { Name = "PartyMarker", Enabled = true }
+	local held = {}
+	PhotoRules.holdOne(held, marker)
+	truthy(not marker.Enabled, "held off")
+	PhotoRules.drop(held, marker)
+	PhotoRules.release(held)
+	truthy(not marker.Enabled, "left as its owner left it")
+	truthy(next(held) == nil, "held emptied")
+end)
+
+test("PhotoNames.Attr: every name is a Kit.PhotoMode key, under its own name", function()
+	for key, name in PhotoNames.Attr do
+		truthy(key == name, "Attr." .. key .. " is its own key")
+		truthy(M[name] ~= nil, "Kit.PhotoMode has no " .. name)
+	end
 end)
 
 test("each core UI type comes back as it was", function()
