@@ -1,3 +1,4 @@
+--!strict
 -- A table's setting and food as data (brief 22 items 22 and 25; docs/detail-notes/6b/interfaces.md, "Item 22:
 -- TableDetail"): the one writer and reader of the entries. An entry is a Configuration named by a unique id under a
 -- table folder, Workspace.DalbitFood/Tables/<key> (delivered food, the runtime's) or Settings/<key> (the live setting,
@@ -22,12 +23,32 @@
 --   TableItems.floorOf(position) -> floor key?              the Kit.Lifts floor nearest the position's height
 --   TableItems.pivot(x, y, z, yaw) -> CFrame                a plan point and yaw as a Pivot (FoodModels' foot)
 --   TableItems.planOf(pivot) -> x, y, z, yaw                a Pivot as the plan point and yaw the constructors take
+-- The spots (phase 6b3, contract C1; ReplicatedStorage.DalbitFood.Spots holds the rules and the attribute names): one
+-- Configuration per spot under Workspace.DalbitFood/<Kit.Food.Hand.SpotsFolder>/<key>/<spotId> carrying Spots.ATTR (Kind,
+-- Pivot, Size, Capacity, Class) and, for a diner's spot, an ObjectValue child Spots.ATTR.Seat; the Spots/<key> folder
+-- carries the table top's extent (Pivot, its centre with Y up; Size, its width and depth) and the table's Class.
+--   TableItems.spot(key, spotId, attrs) -> Configuration   writes (or rewrites) a spot; attrs by Spots.ATTR, the Seat
+--                                                           an Instance (written as the ObjectValue child)
+--   TableItems.spotsExtent(key, pivot, size, class?)        the table top's extent and class on the Spots/<key> folder
+--   TableItems.unspot(key, spotId?)                         a spot goes; with no spotId the table's every spot
+--   TableItems.spotsOf(key) -> { [spotId]: SpotInfo }       the table's spots (the NPC routine's lookup): a Spots.Spot
+--                                                           record in world studs (centre the Pivot's X and Z, size the
+--                                                           Size's X and Z) with its pivot, size3 and seat
+--   TableItems.seatSpot(seat, kind) -> spotId?, key?        the diner's spot of that kind (Plate, Drink, Rest)
 -- Pure (no Roblox API, the offline tests drive them):
 --   TableItems.nearestFloor(floors, y0, height) -> key?     floors { [key] = { z } } (plan heights over the datum y0)
 -- Kit (ReplicatedStorage.DalbitShared.Kit) is read when first needed, so the pure parts load without a game.
 -- ModuleScript at ReplicatedStorage.DalbitFood.TableItems. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/TableItems.luau in the project folder.
+local Spots = require("./Spots")
+
 local TableItems = {}
+local SA = Spots.ATTR
+
+-- Instances and Roblox values, typed as any so the offline luau-analyze, which has no Roblox type definitions, reports
+-- only real problems
+type Inst = any
+type Value = any -- a CFrame or a Vector3
 
 -- the value that clears an attribute in set (a table cannot hold nil)
 TableItems.NONE = table.freeze({})
@@ -35,8 +56,8 @@ TableItems.NONE = table.freeze({})
 -- ---------------------------------------------------------------- pure
 
 function TableItems.nearestFloor(floors: { [string]: { z: number } }, y0: number, height: number): string?
-	local best, bestD = nil, math.huge
-	local keys = {}
+	local best: string?, bestD = nil, math.huge
+	local keys: { string } = {}
 	for key in floors do
 		table.insert(keys, key)
 	end
@@ -52,7 +73,7 @@ end
 
 -- ---------------------------------------------------------------- the game's
 
-local kitCache
+local kitCache: any = nil
 local function Kit()
 	if not kitCache then
 		local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -67,7 +88,7 @@ end
 
 local nextId = 0
 
-function TableItems.add(folder: Instance, recipe: string, pivot: CFrame, attrs: { [string]: any }?): Configuration
+function TableItems.add(folder: Inst, recipe: string, pivot: Value, attrs: { [string]: any }?): Inst
 	local names = A()
 	nextId += 1
 	while folder:FindFirstChild(tostring(nextId)) do -- another require of this module (a command bar's) laid it
@@ -85,17 +106,17 @@ function TableItems.add(folder: Instance, recipe: string, pivot: CFrame, attrs: 
 	return entry
 end
 
-function TableItems.set(entry: Instance, attrs: { [string]: any })
+function TableItems.set(entry: Inst, attrs: { [string]: any })
 	for k, v in attrs do
 		entry:SetAttribute(k, if v == TableItems.NONE then nil else v)
 	end
 end
 
-function TableItems.remove(entry: Instance)
+function TableItems.remove(entry: Inst)
 	entry:Destroy()
 end
 
-function TableItems.read(entry: Instance): { [string]: any }
+function TableItems.read(entry: Inst): { [string]: any }
 	local attrs = entry:GetAttributes()
 	local ref = entry:FindFirstChild(Kit().Food.Detail.SeatRef)
 	if ref and ref:IsA("ObjectValue") then
@@ -104,7 +125,7 @@ function TableItems.read(entry: Instance): { [string]: any }
 	return attrs
 end
 
-function TableItems.entries(folder: Instance?): { Instance }
+function TableItems.entries(folder: Inst?): { Inst }
 	local out = {}
 	if not folder then
 		return out
@@ -118,7 +139,7 @@ function TableItems.entries(folder: Instance?): { Instance }
 	return out
 end
 
-function TableItems.seat(entry: Instance, seat: Instance)
+function TableItems.seat(entry: Inst, seat: Inst)
 	local name = Kit().Food.Detail.SeatRef
 	local ref = entry:FindFirstChild(name)
 	if not ref then
@@ -126,10 +147,10 @@ function TableItems.seat(entry: Instance, seat: Instance)
 		ref.Name = name
 		ref.Parent = entry
 	end
-	(ref :: ObjectValue).Value = seat
+	(ref :: Inst).Value = seat
 end
 
-function TableItems.find(key: string, id: string): Instance?
+function TableItems.find(key: string, id: string): Inst?
 	local K = Kit()
 	local root = workspace:FindFirstChild(K.Food.Eat.WorkspaceFolder)
 	if not root then
@@ -146,12 +167,12 @@ function TableItems.find(key: string, id: string): Instance?
 	return nil
 end
 
-function TableItems.floorOf(position: Vector3): string?
+function TableItems.floorOf(position: Value): string?
 	local K = Kit()
 	return TableItems.nearestFloor(K.Lifts.Floors, K.Y0, position.Y)
 end
 
-function TableItems.table(parent: Instance, key: string, centre: Vector3?): Folder
+function TableItems.table(parent: Inst, key: string, centre: Value?): Inst
 	local f = if parent.Name == key then parent else parent:FindFirstChild(key)
 	if not f then
 		f = Instance.new("Folder")
@@ -161,17 +182,155 @@ function TableItems.table(parent: Instance, key: string, centre: Vector3?): Fold
 	local names = A()
 	f:SetAttribute(names.Centre, centre)
 	f:SetAttribute(names.Floor, if centre then TableItems.floorOf(centre) else nil)
-	return f :: Folder
+	return f :: Inst
 end
 
-function TableItems.pivot(x: number, y: number, z: number, yaw: number): CFrame
+function TableItems.pivot(x: number, y: number, z: number, yaw: number): Value
 	local K = Kit()
 	return CFrame.new(K.world(x, y, z)) * K.yaw(yaw)
 end
 
-function TableItems.planOf(pivot: CFrame): (number, number, number, number)
+function TableItems.planOf(pivot: Value): (number, number, number, number)
 	local p, x = pivot.Position, pivot.XVector
 	return p.X, -p.Z, p.Y - Kit().Y0, math.deg(math.atan2(-x.Z, x.X))
+end
+
+-- ---------------------------------------------------------------- spots (C1)
+
+local function spotsRoot(make: boolean): Inst?
+	local K = Kit()
+	local food = workspace:FindFirstChild(K.Food.Eat.WorkspaceFolder)
+	if food == nil and make then
+		food = Instance.new("Folder")
+		food.Name = K.Food.Eat.WorkspaceFolder
+		food.Parent = workspace
+	end
+	if food == nil then
+		return nil
+	end
+	local root = food:FindFirstChild(K.Food.Hand.SpotsFolder)
+	if root == nil and make then
+		root = Instance.new("Folder")
+		root.Name = K.Food.Hand.SpotsFolder
+		root.Parent = food
+	end
+	return root
+end
+
+local function spotsFolder(key: string, make: boolean): Inst?
+	local root = spotsRoot(make)
+	if root == nil then
+		return nil
+	end
+	local f = root:FindFirstChild(key)
+	if f == nil and make then
+		f = Instance.new("Folder")
+		f.Name = key
+		f.Parent = root
+	end
+	return f
+end
+
+function TableItems.spot(key: string, spotId: string, attrs: { [string]: any }): Inst
+	local f = spotsFolder(key, true) :: Inst
+	local c = f:FindFirstChild(spotId)
+	local fresh = c == nil
+	if c == nil then
+		c = Instance.new("Configuration")
+		c.Name = spotId
+	end
+	for k, v in attrs do
+		if k == SA.Seat then
+			local ref = c:FindFirstChild(SA.Seat)
+			if ref == nil then
+				ref = Instance.new("ObjectValue")
+				ref.Name = SA.Seat
+				ref.Parent = c
+			end
+			(ref :: Inst).Value = v
+		else
+			c:SetAttribute(k, if v == TableItems.NONE then nil else v)
+		end
+	end
+	if fresh then
+		c.Parent = f
+	end
+	return c :: Inst
+end
+
+function TableItems.spotsExtent(key: string, pivot: Value, size: Value, class: string?)
+	local f = spotsFolder(key, true) :: Inst
+	f:SetAttribute(SA.Pivot, pivot)
+	f:SetAttribute(SA.Size, size)
+	f:SetAttribute(SA.Class, class)
+end
+
+function TableItems.unspot(key: string, spotId: string?)
+	local f = spotsFolder(key, false)
+	if f == nil then
+		return
+	end
+	if spotId == nil then
+		f:Destroy()
+		return
+	end
+	local c = f:FindFirstChild(spotId)
+	if c ~= nil then
+		c:Destroy()
+	end
+end
+
+-- typeof without its refinement (the offline analyzer has no Roblox types to refine to)
+local function isType(v: any, name: string): boolean
+	return typeof(v) == name
+end
+
+local function seatOf(c: Inst): Inst?
+	local ref = c:FindFirstChild(SA.Seat)
+	return if ref ~= nil and ref:IsA("ObjectValue") then (ref :: Inst).Value else nil
+end
+
+function TableItems.spotsOf(key: string): { [string]: any }
+	local out = {}
+	local f = spotsFolder(key, false)
+	if f == nil then
+		return out
+	end
+	for _, c in f:GetChildren() do
+		local pivot: Value, size: Value, kind = c:GetAttribute(SA.Pivot), c:GetAttribute(SA.Size), c:GetAttribute(SA.Kind)
+		if c:IsA("Configuration") and isType(pivot, "CFrame") and type(kind) == "string" then
+			local s3: Value = if isType(size, "Vector3") then size else nil
+			local sx, sz = if s3 ~= nil then s3.X else 0, if s3 ~= nil then s3.Z else 0
+			local capacity = c:GetAttribute(SA.Capacity)
+			out[c.Name] = {
+				id = c.Name,
+				kind = kind,
+				centre = { x = pivot.Position.X, z = pivot.Position.Z },
+				size = { x = sx, z = sz },
+				capacity = if type(capacity) == "number" then capacity else 0,
+				class = c:GetAttribute(SA.Class),
+				pivot = pivot,
+				size3 = s3,
+				seat = seatOf(c),
+			}
+		end
+	end
+	return out
+end
+
+function TableItems.seatSpot(seat: Inst, kind: string): (string?, string?)
+	local root = spotsRoot(false)
+	if root == nil then
+		return nil, nil
+	end
+	for _, f in root:GetChildren() do
+		for _, c in f:GetChildren() do
+			if c:GetAttribute(SA.Kind) == kind and seatOf(c) == seat then
+				return c.Name, f.Name
+			end
+		end
+	end
+	return nil, nil
 end
 
 return TableItems

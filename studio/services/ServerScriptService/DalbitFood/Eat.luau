@@ -28,6 +28,11 @@
 --                                copy's TableKey to that table); food goes back to the dish
 --   Eat.heldOf(model)            -> HeldKind?, HeldItem?
 --   Eat.onAct(fn)                fn(model, act, item) after every act that stands (the meal's bites and sips)
+--   The hand (6b3, C2 and C3): Eat.HAND is the dispatch (each Hand.ACT's api call and argument shapes) HandServer
+--   decodes Remotes.Hand by; Eat.handPick(model, key, id, pieceId?), handPlace(model, key, spotId, at?), handReturn(model)
+--   and handCut(model, key, pieceId, at) are EatHand's (the NPC routine calls them too); Eat.utensilOf(model);
+--   Eat.onTablet(fn) takes Remotes.Tablet's requests (fn(player, key)). The grill's hand acts reach EatHand through
+--   EatGrill (FoodGrill.new sets them); the game's side is EatHandWorld's.
 -- An NPC's gesture plays here (Toast.gesture); a player plays their own on their Animator (FoodClient) as they click.
 -- The rules are Interact's (ReplicatedStorage.DalbitFood.Interact); Eat.core(world, cfg, Interact, toast) -> Api is the
 -- logic on a world of functions, which the offline tests drive with stand-ins. It is composed from EatHold (the held
@@ -36,16 +41,14 @@
 -- Types: Api (the acts of EatHold, EatFood and EatDrinks; each module types the world it reads).
 -- ModuleScript at ServerScriptService.DalbitFood.Eat. Mirror of studio/services/ServerScriptService/DalbitFood/Eat.luau
 -- in the project folder.
-local EatHold = (require(if script then script.Parent.EatHold else "./EatHold") :: any) :: typeof(require("./EatHold"))
-local EatFood = (require(if script then script.Parent.EatFood else "./EatFood") :: any) :: typeof(require("./EatFood"))
-local EatDrinks = (require(if script then script.Parent.EatDrinks else "./EatDrinks") :: any) :: typeof(require(
-	"./EatDrinks"
-))
-local EatNames = (require(if script then script.Parent.EatNames else "./EatNames") :: any) :: typeof(require(
-	"./EatNames"
-))
+local EatHold = require("./EatHold")
+local EatFood = require("./EatFood")
+local EatDrinks = require("./EatDrinks")
+local EatNames = require("./EatNames")
+local EatHand = require("./EatHand")
+local EatGrill = require("./EatGrill")
 
-local ACT, RIG, MODULE, CONFIG = EatNames.ACT, EatNames.RIG, EatNames.MODULE, EatNames.CONFIG
+local ACT, RIG, MODULE, CONFIG, ARG = EatNames.ACT, EatNames.RIG, EatNames.MODULE, EatNames.CONFIG, EatNames.ARG
 -- seconds a new character's Humanoid is waited for before its held item is left to CharacterRemoving alone
 local HUMANOID_WAIT = 10
 
@@ -73,18 +76,48 @@ Eat.CALLS = table.freeze({
 	drop = true,
 	heldOf = true,
 	seatInfo = true,
+	handPick = true,
+	handPlace = true,
+	handReturn = true,
+	handCut = true,
 } :: { [string]: boolean })
+
+-- the hand's dispatch (6b3, C2): each Hand.ACT's api call and the shapes of its arguments (EatNames.ARG), which
+-- HandServer decodes from Remotes.Hand. Pick, Place, Return and Cut are EatHand's; the drinks' (B1's EatDrinks) and the
+-- food's (B3's EatFood) name the api functions their modules add to Eat.core; an act whose function is not there yet is
+-- refused (Gone) with a warning
+Eat.HAND = table.freeze({
+	Pick = EatHand.HAND.Pick,
+	Place = EatHand.HAND.Place,
+	Return = EatHand.HAND.Return,
+	Cut = EatHand.HAND.Cut,
+	PourBegin = { call = "pourBegin", args = { ARG.Target } },
+	PourEnd = { call = "pourEnd", args = {} },
+	Swig = { call = "swig", args = {} },
+	Eat = { call = "eatHeld", args = {} },
+	Feed = { call = "feed", args = { ARG.Diner } },
+	Dip = { call = "dip", args = { ARG.Key, ARG.Name } },
+	Wrap = { call = "wrap", args = { ARG.Key, ARG.Name } },
+	Toast = { call = "toast", args = {} },
+} :: { [string]: { call: string, args: { string } } })
 
 -- ---------------------------------------------------------------- the logic
 
 -- world: EatHold.HoldWorld, EatFood.FoodWorld and EatDrinks.DrinkWorld's functions, one table; cfg: EatHold.Cfg;
 -- Interact: EatHold.InteractRules; toast: a Toast runner (EatDrinks.ToastRunner). Each module types the part it reads.
-function Eat.core(world: any, cfg: any, Interact: any, toast: any): Api
+-- hand: EatHand's rules (Hand, HandRules, Spots, cfg, grill); without it the API has no hand acts (the legacy tests)
+function Eat.core(world: any, cfg: any, Interact: any, toast: any, hand: EatHand.Rules?): Api
 	local ctx = EatHold.new(world, cfg, Interact)
 	local hold = EatHold.acts(ctx)
 	local food = EatFood.acts(ctx, world)
 	local drinks = EatDrinks.acts(ctx, world, toast)
-	return {
+	local h: any = if hand ~= nil then EatHand.acts(ctx, world, hand) else {}
+	local api: any = {
+		handPick = h.handPick,
+		handPlace = h.handPlace,
+		handReturn = h.handReturn,
+		handCut = h.handCut,
+		utensilOf = h.utensilOf,
 		pick = hold.pick,
 		drop = hold.drop,
 		forget = hold.forget,
@@ -96,6 +129,7 @@ function Eat.core(world: any, cfg: any, Interact: any, toast: any): Api
 		pour = drinks.pour,
 		toast = drinks.toast,
 	}
+	return api :: Api
 end
 
 -- ---------------------------------------------------------------- publishing Kit.Food.Eat to the clients
@@ -141,6 +175,7 @@ end
 -- ---------------------------------------------------------------- the game's wiring
 
 local live: Api? = nil
+local hand: any = nil -- HandServer's, once connected
 
 function Eat.connect(remotes: any, Tables: any, Setting: any): Api
 	local Players = game:GetService("Players")
@@ -154,7 +189,8 @@ function Eat.connect(remotes: any, Tables: any, Setting: any): Api
 	local FoodModels = require(shared:WaitForChild(MODULE.FoodModels)) :: any
 	local TableItems = require(shared:WaitForChild(MODULE.TableItems)) :: any
 	local TableDetail = require(shared:WaitForChild(MODULE.TableDetail)) :: any
-	local Toast = require(script.Parent:WaitForChild(MODULE.Toast)) :: any
+	local here = script.Parent -- ServerScriptService.DalbitFood
+	local Toast = require(here:WaitForChild(MODULE.Toast)) :: any
 	-- the held copies are built from the food's full recipes
 	local FoodRecipes = require(shared:WaitForChild(MODULE.FoodRecipes)) :: any
 	FoodRecipes.register(TableDetail)
@@ -201,13 +237,47 @@ function Eat.connect(remotes: any, Tables: any, Setting: any): Api
 		TableItems = TableItems,
 		TableDetail = TableDetail,
 	}
-	local EatWorld = require(script.Parent:WaitForChild(MODULE.EatWorld)) :: any
-	local EatHeldModel = require(script.Parent:WaitForChild(MODULE.EatHeldModel)) :: any
+	local EatWorld = require(here:WaitForChild(MODULE.EatWorld)) :: any
+	local EatHeldModel = require(here:WaitForChild(MODULE.EatHeldModel)) :: any
 	local world = EatWorld.new(modules)
 	EatHeldModel.install(world, modules)
 	world.gesture = Toast.gesture
+	-- the hand (6b3): its world, rules and remotes
+	local handModules = {
+		Hand = require(shared:WaitForChild(MODULE.Hand)) :: any,
+		HandRules = require(shared:WaitForChild(MODULE.HandRules)) :: any,
+		Spots = require(shared:WaitForChild(MODULE.Spots)) :: any,
+	}
+	local EatHandWorld = require(here:WaitForChild(MODULE.EatHandWorld)) :: any
+	EatHandWorld.install(world, {
+		V = V,
+		A = modules.A,
+		Kit = Kit,
+		Tables = Tables,
+		Grill = Grill,
+		TableItems = TableItems,
+		Hand = handModules.Hand,
+		Spots = handModules.Spots,
+	})
+	local KIND, RECIPE = EatNames.KIND, EatNames.RECIPE
+	local handRules: EatHand.Rules = {
+		Hand = handModules.Hand,
+		HandRules = handModules.HandRules,
+		Spots = handModules.Spots,
+		cfg = {
+			lift = {
+				Piece = V.Piece,
+				SpoonItems = Kit.Food.Hand.SpoonItems,
+				Kind = KIND,
+				Recipe = RECIPE,
+			},
+			snap = Kit.Food.Hand.SnapRadius,
+			sideClass = Kit.Food.Table.SideGrillClass,
+		},
+		grill = EatGrill.get,
+	}
 	-- Setting is the contract's; the live setting's entries are found under Workspace.DalbitFood/Settings
-	local api = Eat.core(world, cfg, Interact, runner)
+	local api = Eat.core(world, cfg, Interact, runner, handRules)
 	live = api
 
 	-- a player's clicks: the act's name, and for pick and pour the entry it is on (its table's key and its id); the
@@ -276,7 +346,34 @@ function Eat.connect(remotes: any, Tables: any, Setting: any): Api
 		return calls[name](...)
 	end
 	bridge.Parent = serverFolder
+
+	-- the hand's remotes (C2): Hand, HandResult, HandAim and Tablet, their checks, HandOn and HandKey
+	if typeof(remotes) == "Instance" then
+		local HandServer = require(here:WaitForChild(MODULE.HandServer)) :: any
+		hand = HandServer.connect(remotes, api, {
+			Kit = Kit,
+			Tables = Tables,
+			Setting = Setting,
+			TableItems = TableItems,
+			Hand = handModules.Hand,
+			HandRules = handModules.HandRules,
+			Spots = handModules.Spots,
+			Interact = Interact,
+			rows = Eat.HAND,
+			seatKey = world.seatKey,
+		})
+	end
 	return api
+end
+
+-- fn(player, key) for each Remotes.Tablet request (C8: B4's FoodTablets opens the menu); false before connect
+function Eat.onTablet(fn: (player: any, key: string) -> ()): boolean
+	if hand == nil then
+		warn("Eat: onTablet before Eat.connect; the tablet's requests are not handled")
+		return false
+	end
+	hand.onTablet(fn)
+	return true
 end
 
 local function connected(): Api
@@ -301,6 +398,21 @@ function Eat.toast(model: Diner): (boolean, string?)
 end
 function Eat.drop(model: Diner): (boolean, string?)
 	return connected().drop(model)
+end
+function Eat.handPick(model: Diner, key: string, id: string, pieceId: string?): (boolean, string?)
+	return (connected() :: any).handPick(model, key, id, pieceId)
+end
+function Eat.handPlace(model: Diner, key: string, spotId: string, at: any?): (boolean, string?)
+	return (connected() :: any).handPlace(model, key, spotId, at)
+end
+function Eat.handReturn(model: Diner): (boolean, string?)
+	return (connected() :: any).handReturn(model)
+end
+function Eat.handCut(model: Diner, key: string, pieceId: string, at: number): (boolean, string?)
+	return (connected() :: any).handCut(model, key, pieceId, at)
+end
+function Eat.utensilOf(model: Diner): string
+	return (connected() :: any).utensilOf(model)
 end
 function Eat.heldOf(model: Diner): (string?, string?)
 	return connected().heldOf(model)

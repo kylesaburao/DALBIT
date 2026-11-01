@@ -13,9 +13,7 @@
 -- Types: Diner, Entry, HeldRecord, Facts, Cfg, Limiter, InteractRules, HoldWorld, Ctx, HoldActs.
 -- Values: cfg is Kit.Food.Eat (Gaps, Piece, Reach) with Levels (Kit.Food.Models.Levels). The world's functions are
 -- Eat.core's (Eat.luau); the game's are EatWorld's and EatHeldModel's.
-local EatNames = (
-	require(if script then script.Parent.EatNames else "./EatNames") :: any
-) :: typeof(require("./EatNames"))
+local EatNames = require("./EatNames")
 
 local ACT, HELD, WHY = EatNames.ACT, EatNames.HELD, EatNames.WHY
 
@@ -25,6 +23,9 @@ export type Diner = any
 export type Entry = any
 -- what a diner holds: its HeldKind and HeldItem, the entry's recipe, the held model (the entry for a glass or a bottle,
 -- the chopsticks for food), the entry it came from, and the bites taken of a piece
+-- The hand's fields (6b3, C3; EatHand writes them): its Hand.ITEM kind (the HeldKind attribute), the utensil, the
+-- return target (HeldFrom, a Hand.ref), whether the source entry itself is in the hand (whole), and a piece lifted off
+-- a grill (its grill key and frozen record)
 export type HeldRecord = {
 	kind: string?,
 	item: string?,
@@ -32,6 +33,11 @@ export type HeldRecord = {
 	model: Entry,
 	source: Entry,
 	bites: number,
+	hand: string?,
+	utensil: string?,
+	from: string?,
+	whole: boolean?,
+	grill: { key: string, piece: any }?,
 }
 -- Interact.check's facts
 export type Facts = {
@@ -92,6 +98,8 @@ export type HoldWorld = {
 	setHeld: (char: Diner, item: string?, kind: string?) -> (),
 	play: (char: Diner, act: string) -> (),
 	seatInfo: (seat: any) -> (string?, { any }?),
+	-- the hand's Utensil and HeldFrom (EatHeldModel's; cleared as an item goes back)
+	setHand: ((char: Diner, utensil: string?, from: string?) -> ())?,
 }
 export type Listener = (char: Diner, act: string, item: string?) -> ()
 export type Ctx = {
@@ -119,7 +127,7 @@ export type HoldActs = {
 local EatHold = {}
 
 function EatHold.new(world: HoldWorld, cfg: Cfg, Interact: InteractRules): Ctx
-	for _, act in ACT do
+	for _, act in ACT :: { [string]: string } do
 		assert(table.find(Interact.ACTS, act) ~= nil, "EatHold: EatNames.ACT." .. act .. " is not one of Interact.ACTS")
 	end
 	local held: { [Diner]: HeldRecord } = setmetatable({}, { __mode = "k" }) :: any
@@ -155,6 +163,10 @@ function EatHold.new(world: HoldWorld, cfg: Cfg, Interact: InteractRules): Ctx
 			world.release(char, rec)
 		end
 		world.setHeld(char, nil, nil)
+		local setHand = world.setHand
+		if setHand ~= nil then
+			setHand(char, nil, nil)
+		end
 	end
 
 	-- the act stands: Interact's check, then the rate limit (unless forced, as an NPC's toast pick-up), so only an act

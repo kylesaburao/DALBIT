@@ -1,0 +1,184 @@
+--!strict
+-- HandRules: the server's rules for the hand's acts (phase 6b3-B2, brief 31; contract C2 and C3 in
+-- docs/detail-notes/6b/interfaces.md "6b3"). Pure Luau with no Roblox API: facts are passed in, so the offline tests
+-- (tests/hand_rules.luau) drive every rule, two diners at one table included. The server (HandServer, EatHand) builds
+-- the facts from the world; nothing here trusts a client value.
+--
+--   HandRules.TABLE_ACTS[act]          true for the acts that need the table (C8's access): Pick, Place, Cut, Dip, Wrap,
+--                                      PourBegin and Feed; Eat, Swig, Toast, Return and PourEnd go anywhere
+--   HandRules.access(class, member, seatedHere, inReach) -> ok, reason?   an Assigned table: a member (Member) seated at
+--                                      it (Reach); an Open table: within reach (Reach)
+--   HandRules.check(act, facts) -> ok, reason?   the order every act is judged in: alive, the table's access (TABLE_ACTS,
+--                                      when facts.class is given; HandServer judges it before dispatch, an NPC is trusted),
+--                                      the hand (Pick and the scissors need it empty: Busy; the others need it full:
+--                                      Gone), the target (gone: Gone; held by someone else: Missed), the spot (accepts the
+--                                      held kind and has room: Spot)
+--   HandRules.lift(target, cfg) -> Lift?        what picking an entry makes: the held kind, whether the entry lifts whole
+--                                      (your rice bowl, a drink, a taken piece, a leaf on a plate) or one morsel,
+--                                      spoonful, strip or side comes off it (the dish stays), and the utensil (C3: the
+--                                      tool rest's scissors make Utensil Scissors with nothing held); nil: not pickable
+--   HandRules.grillLift(piece) -> ItemKind      a grill piece in the hand: a side is a Side; a piece that still needs the
+--                                      scissors, or is not done, is a Strip (tongs); a done, pickable piece is a Piece
+-- Types: Facts, Target, Lift, LiftCfg, GrillFacts.
+-- ModuleScript at ReplicatedStorage.DalbitFood.HandRules. Mirror of
+-- studio/services/ReplicatedStorage/DalbitFood/HandRules.luau.
+
+local Hand = require("./Hand")
+local Spots = require("./Spots")
+
+local HandRules = {}
+
+local A, R, I, U = Hand.ACT, Hand.REASON, Hand.ITEM, Hand.UTENSIL
+
+export type Facts = {
+	alive: boolean,
+	holding: string?, -- the held Hand.ITEM kind, nil for an empty hand
+	utensil: string?, -- the Utensil now
+	class: string?, -- the target table's Spots.CLASS, nil when the act names no table
+	member: boolean,
+	seatedHere: boolean,
+	inReach: boolean,
+	gone: boolean?, -- the target names nothing there
+	taken: boolean?, -- the target is in someone else's hand (a contested grab: the first click won)
+	spotKind: string?, -- a Place's spot kind
+	room: number?, -- a Place's room left on that spot
+}
+
+-- an entry as the server reads it for a pick
+export type Target = {
+	foodKind: string?,
+	recipe: string?,
+	item: string?,
+	frozenPiece: boolean, -- a taken grill piece (Grill-encoded, Frozen)
+	kimchi: boolean, -- a banchan dish of kimchi: its morsel is a grill side (item 43)
+}
+
+export type LiftCfg = {
+	Piece: string, -- Kit.Food.Eat.Piece
+	SpoonItems: { [string]: boolean }, -- Kit.Food.Hand.SpoonItems
+	Kind: { [string]: string }, -- the FoodKind values: Glass, Bottle, Meat, Banchan, Stew, Plate, Side, Rice
+	Recipe: { [string]: string }, -- the recipes: ToolRest, Basket, LettuceLeaf, WaterBottle
+}
+
+export type Lift = { kind: string?, whole: boolean, utensil: string }
+
+export type GrillFacts = { side: boolean, needsCut: boolean, done: boolean }
+
+HandRules.TABLE_ACTS = table.freeze({
+	[A.Pick] = true,
+	[A.Place] = true,
+	[A.Cut] = true,
+	[A.Dip] = true,
+	[A.Wrap] = true,
+	[A.PourBegin] = true,
+	[A.Feed] = true,
+} :: { [string]: boolean })
+
+-- the acts made with an empty hand (Cut holds the scissors, which are a utensil, not an item)
+local EMPTY_HAND = table.freeze({ [A.Pick] = true, [A.Wrap] = true, [A.Cut] = true } :: { [string]: boolean })
+-- the acts that need nothing in hand to stand (Toast raises an empty hand; Return puts the scissors back)
+local ANY_HAND = table.freeze({ [A.Toast] = true, [A.Return] = true, [A.PourEnd] = true } :: { [string]: boolean })
+
+function HandRules.access(class: string?, member: boolean, seatedHere: boolean, inReach: boolean): (boolean, string?)
+	if class == Spots.CLASS.Open then
+		return inReach, if inReach then nil else R.Reach
+	end
+	if not member then
+		return false, R.Member
+	end
+	if not seatedHere then
+		return false, R.Reach
+	end
+	return true, nil
+end
+
+function HandRules.check(act: string, f: Facts): (boolean, string?)
+	if not f.alive then
+		return false, R.Gone
+	end
+	if HandRules.TABLE_ACTS[act] == true and f.class ~= nil then
+		local ok, why = HandRules.access(f.class, f.member, f.seatedHere, f.inReach)
+		if not ok then
+			return false, why
+		end
+	end
+	if EMPTY_HAND[act] == true then
+		if f.holding ~= nil then
+			return false, R.Busy
+		end
+		if act == A.Cut and f.utensil ~= U.Scissors then
+			return false, R.Busy
+		end
+	elseif ANY_HAND[act] ~= true and f.holding == nil then
+		return false, R.Gone
+	end
+	if f.gone == true then
+		return false, R.Gone
+	end
+	if f.taken == true then
+		return false, R.Missed
+	end
+	if act == A.Place then
+		local kind, holding = f.spotKind, f.holding
+		if kind == nil or holding == nil or not Spots.accepts(kind :: Spots.Kind, holding) then
+			return false, R.Spot
+		end
+		if (f.room or 0) <= 0 then
+			return false, R.Spot
+		end
+	end
+	return true, nil
+end
+
+local function lift(kind: string?, whole: boolean, utensil: string?): Lift
+	return {
+		kind = kind,
+		whole = whole,
+		utensil = if utensil ~= nil then utensil else Hand.utensilFor((kind or I.Piece) :: Hand.ItemKind),
+	}
+end
+
+function HandRules.lift(t: Target, cfg: LiftCfg): Lift?
+	local K, RC = cfg.Kind, cfg.Recipe
+	if t.frozenPiece then
+		return lift(I.Piece, true)
+	end
+	local recipe, fk = t.recipe, t.foodKind
+	if recipe == RC.ToolRest then
+		return lift(nil, false, U.Scissors)
+	elseif recipe == RC.Basket then
+		return lift(I.Leaf, false)
+	elseif recipe == RC.LettuceLeaf then
+		return lift(I.Leaf, true)
+	elseif fk == K.Glass then
+		return lift(I.Glass, true)
+	elseif fk == K.Bottle then
+		return lift(if recipe == RC.WaterBottle then I.Water else I.Bottle, true)
+	elseif fk == K.Rice then
+		return lift(I.Rice, true)
+	elseif fk == K.Meat then
+		return lift(I.Strip, false)
+	elseif fk == K.Banchan then
+		return lift(if t.kimchi then I.Side else I.Morsel, false)
+	elseif fk == K.Stew then
+		return lift(I.Spoonful, false)
+	elseif fk == K.Side then
+		return lift(I.Side, false)
+	elseif fk == K.Plate then
+		local spoon = t.item ~= nil and cfg.SpoonItems[t.item] == true
+		return lift(if spoon then I.Spoonful else I.Morsel, false)
+	end
+	return nil
+end
+
+function HandRules.grillLift(p: GrillFacts): string
+	if p.side then
+		return I.Side
+	end
+	if p.needsCut or not p.done then
+		return I.Strip
+	end
+	return I.Piece
+end
+
+return table.freeze(HandRules)

@@ -7,7 +7,8 @@
 --
 --   EatHeldModel.install(world, m)   adds to EatWorld's world: copies ([entry] = its held copy), holders ([entry] = the
 --       character), holderOf(entry), setFill(entry, f) (the entry's Fill, shown on its copy), hold(char, entry) ->
---       entry?, holdFood(char, source) -> chopsticks Model?, release(char, record), consume(entry); m is EatWorld.new's
+--       entry?, holdFood(char, source, tool?) -> chopsticks (or tool's pair) Model?, release(char, record),
+--       consume(entry); m is EatWorld.new's
 -- Values: Kit.Food.Eat (GripPart, GripPartR6, GripDown, GripOut, HeldName, Piece, Chopsticks, Morsel),
 -- Kit.Food.Detail.Attr, Kit.Finish (Banchan, Stew), Kit.Food.Table.CutKind and Kit.Food.Grill.
 local EatNames = (require(script.Parent.EatNames) :: any) :: typeof(require("./EatNames"))
@@ -165,12 +166,13 @@ function EatHeldModel.install(world: any, m: any)
 		return food[1], food[2]
 	end
 
-	function world.holdFood(char: Diner, source: Entry): Entry?
+	-- the morsel on its utensil: tool, a pair's sizes ({ L, W, Gap, Finish }; Kit.Food.Hand.Tools'), the chopsticks when nil
+	function world.holdFood(char: Diner, source: Entry, tool: any?): Entry?
 		local grip = hand(char)
 		if grip == nil then
 			return nil
 		end
-		local C, M = V.Chopsticks, V.Morsel
+		local C, M = if tool ~= nil then tool else V.Chopsticks, V.Morsel
 		local model = Instance.new("Model")
 		local base = grip.CFrame * CFrame.new(0, 0, -V.GripOut)
 		local function part(name: string, size: any, at: any, material: any, color: any): Inst
