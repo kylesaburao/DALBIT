@@ -23,7 +23,10 @@
 --       a splash), nil when it is empty
 --   PourRules.servings(before, after) -> number     the share of a full glass one sip drank
 --   PourRules.isChaser(lastShotAt, now, window) -> boolean   a water sip within `window` seconds of an alcoholic one
--- Types: Cfg, Pour, PourState.
+--   PourRules.measure(item, glassRecipe, share, cfg) -> number   a sip's servings of its item, for C5's weighing
+--       (Tipsy.shotsFor): an item of cfg.Volume.ByVolume counts by volume, `share` of the glass's GlassShots over the
+--       shot glass's (cfg.Volume.ShotGlass), so a beer glass of soju is that many shots; any other item is `share`
+-- Types: Cfg, Volume, Pour, PourState.
 local PourRules = {}
 
 PourRules.ACT = table.freeze({
@@ -68,8 +71,15 @@ PourRules.MODULE = table.freeze({
 	Hand = "Hand",
 })
 
+-- Kit.Food.Pour.Volume: the glass recipe one shot fills, and the items that count by volume (MenuData's item ids)
+export type Volume = {
+	ShotGlass: string,
+	ByVolume: { [string]: boolean },
+}
+
 -- Kit.Food.Pour's values the rules read
 export type Cfg = {
+	Volume: Volume,
 	FillTime: { [string]: number },
 	SpillAfter: number,
 	GlassShots: { [string]: number },
@@ -183,6 +193,14 @@ end
 
 function PourRules.isChaser(lastShotAt: number?, now: number, window: number): boolean
 	return lastShotAt ~= nil and now - lastShotAt >= 0 and now - lastShotAt <= window
+end
+
+function PourRules.measure(item: string?, glassRecipe: string?, share: number, cfg: Cfg): number
+	if item == nil or cfg.Volume.ByVolume[item] ~= true then
+		return share
+	end
+	local shot = PourRules.byRecipe(cfg.GlassShots, cfg.Volume.ShotGlass)
+	return share * PourRules.byRecipe(cfg.GlassShots, glassRecipe) / shot
 end
 
 return table.freeze(PourRules)
