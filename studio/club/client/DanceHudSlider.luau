@@ -18,10 +18,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
-local N = require(script.Parent.DanceHudNames)
-local DanceHudConfig = require(script.Parent.DanceHudConfig)
-local DanceHudLayout = require(script.Parent.DanceHudLayout)
-local DanceHudWidgets = require(script.Parent.DanceHudWidgets)
+local N = require("./DanceHudNames")
+local DanceHudConfig = require("./DanceHudConfig")
+local DanceHudLayout = require("./DanceHudLayout")
+local DanceHudWidgets = require("./DanceHudWidgets")
 local HudText = require(ReplicatedStorage.DalbitPlayer.HudText) :: any
 local DancePlay = require(ReplicatedStorage.DalbitPlayer.DancePlay) :: any
 

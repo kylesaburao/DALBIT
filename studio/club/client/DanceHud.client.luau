@@ -44,20 +44,19 @@ local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
--- the modules below are in the place's first snapshot
+-- ReplicatedStorage.DalbitPlayer's modules, required by path below, are in the place's first snapshot
 if not game:IsLoaded() then
 	game.Loaded:Wait()
 end
 
-local folder = script.Parent
-local N = require(folder.DanceHudNames)
-local DanceHudConfig = require(folder.DanceHudConfig)
-local DanceHudLayout = require(folder.DanceHudLayout)
-local DanceHudRules = require(folder.DanceHudRules)
-local DanceHudView = require(folder.DanceHudView)
-local DanceHudDance = require(folder.DanceHudDance)
-local DanceHudLook = require(folder.DanceHudLook)
-local DanceTempo = require(folder.DanceTempo) :: any
+local N = require("./DanceHudNames")
+local DanceHudConfig = require("./DanceHudConfig")
+local DanceHudLayout = require("./DanceHudLayout")
+local DanceHudRules = require("./DanceHudRules")
+local DanceHudView = require("./DanceHudView")
+local DanceHudDance = require("./DanceHudDance")
+local DanceHudLook = require("./DanceHudLook")
+local DanceTempo = require("./DanceTempo") :: any
 local playerFolder = ReplicatedStorage.DalbitPlayer
 local EdgeSlot = require(playerFolder.EdgeSlot) :: any
 local DancePlay = require(playerFolder.DancePlay) :: any

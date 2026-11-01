@@ -15,7 +15,7 @@
 --                                           rest, Secondary until the look sets its state), ChipPaddingX clear of each end
 --   w.padding(inst, top, side, bottom)      a UIPadding
 --   w.stack(inst) -> UIListLayout           a list in LayoutOrder
---   w.section(parent) -> Frame              its rows stacked RowGap apart, its height following them
+--   w.section(parent) -> (Frame, UIListLayout)   its rows stacked RowGap apart (its list), its height following them
 --   w.gapBetween(parent, ruled)             the SectionGap between two sections, an LED hairline across its middle when
 --                                           ruled
 --   w.grid(parent) -> Frame                 a grid of chips, MoveColumns of chipW, RowGap apart
@@ -26,8 +26,8 @@
 -- the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local N = require(script.Parent.DanceHudNames)
-local DanceHudConfig = require(script.Parent.DanceHudConfig)
+local N = require("./DanceHudNames")
+local DanceHudConfig = require("./DanceHudConfig")
 local HudText = require(ReplicatedStorage.DalbitPlayer.HudText) :: any
 
 local DanceHudWidgets = {}
@@ -42,7 +42,7 @@ export type Widgets = {
 	pill: (parent: Instance, text: string, size: UDim2) -> (TextButton, UIStroke),
 	padding: (inst: Instance, top: number, side: number, bottom: number) -> (),
 	stack: (inst: Instance) -> UIListLayout,
-	section: (parent: Instance) -> Frame,
+	section: (parent: Instance) -> (Frame, UIListLayout),
 	gapBetween: (parent: Instance, ruled: boolean) -> (),
 	grid: (parent: Instance) -> Frame,
 	row: (
@@ -116,15 +116,16 @@ function DanceHudWidgets.new(config: DanceHudConfig.Config, chipW: number): Widg
 		return list
 	end
 
-	function w.section(parent: Instance): Frame
+	function w.section(parent: Instance): (Frame, UIListLayout)
 		local f = Instance.new("Frame")
 		f.BackgroundTransparency = 1
 		f.Size = UDim2.fromScale(1, 0)
 		f.AutomaticSize = Enum.AutomaticSize.Y
 		f.LayoutOrder = w.nextOrder()
-		w.stack(f).Padding = UDim.new(0, c.rowGap)
+		local list = w.stack(f)
+		list.Padding = UDim.new(0, c.rowGap)
 		f.Parent = parent
-		return f
+		return f, list
 	end
 
 	function w.gapBetween(parent: Instance, ruled: boolean)
