@@ -1,7 +1,7 @@
 --!strict
 -- The modules the club life uses (ClubLife, the club's crowd), required once here in the order ClubLife has always
 -- required them, so the ClubLife modules share one copy, and the types of theirs the ClubLife modules name. Owns
--- nothing else: no state, no instances. The club's own modules (siblings in ServerScriptService.DalbitClub) are
+-- nothing else but the staff speech's lookup (below): no other state, no instances. The club's own modules (siblings in ServerScriptService.DalbitClub) are
 -- required by string; the rest (Kit and Plan from ServerStorage.DalbitBuild, ReplicatedStorage.DalbitClub's shared
 -- ones, the sound's Transport, ServerScriptService.DalbitNpcs' shared NPC modules) are each waited for by name
 -- (ClubLifeNames.Module) and typed from their fixed location (a type only, never run). The first require of this
@@ -15,6 +15,13 @@
 --   ClubLifeDeps.Transport                           -- ReplicatedStorage.DalbitSound.Transport
 --   ClubLifeDeps.NpcBody, .NpcWalk, .Claims, .HouseRules, .ClubSpots, .SeatGroups, .Clubbers
 --                                                    -- ServerScriptService.DalbitNpcs'
+--   ClubLifeDeps.staffSpeech() -> StaffSpeech?       -- ServerScriptService.DalbitNpcs.StaffSpeech (the staff's chat
+--       -- bubbles), found on first use, not waited for, by the name the house life's LifeNames.Module gives it, and
+--       -- kept once found. nil while it is absent (looked for again at the next call; ClubLifeSpeech warns once) and
+--       -- for good once its require fails (warned once here, with the error, and not retried). Its first require waits
+--       -- on the folders the house life's LifeDeps waits on
+-- State: the staff speech's lookup (the module once found, whether its require failed); only staffSpeech reads or
+-- writes it.
 -- Types:
 --   ClubLifeDeps.ClubCfg     -- Kit.ClubLife's
 --   ClubLifeDeps.Clock       -- CueClock.Clock, a cue clock
@@ -28,7 +35,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
-local M = require("./ClubLifeNames").Module
+local Names = require("./ClubLifeNames")
+local M = Names.Module
 
 -- the other folders' modules: each one's type from its fixed location (never run)
 type Kit = typeof(require(ServerStorage.DalbitBuild.Kit))
@@ -47,6 +55,8 @@ type HouseRules = typeof(require(ServerScriptService.DalbitNpcs.HouseRules))
 type ClubSpots = typeof(require(ServerScriptService.DalbitNpcs.ClubSpots))
 type SeatGroups = typeof(require(ServerScriptService.DalbitNpcs.SeatGroups))
 type Clubbers = typeof(require(ServerScriptService.DalbitNpcs.Clubbers))
+type LifeNames = typeof(require(ServerScriptService.DalbitNpcs.LifeNames))
+type StaffSpeech = typeof(require(ServerScriptService.DalbitNpcs.StaffSpeech))
 
 local DalbitBuild = ServerStorage:WaitForChild(M.DalbitBuild)
 local Kit = require(DalbitBuild:WaitForChild(M.Kit)) :: Kit
@@ -75,6 +85,30 @@ local HouseRules = require(DalbitNpcs:WaitForChild(M.HouseRules)) :: HouseRules
 local ClubSpots = require(DalbitNpcs:WaitForChild(M.ClubSpots)) :: ClubSpots
 local SeatGroups = require(DalbitNpcs:WaitForChild(M.SeatGroups)) :: SeatGroups
 local Clubbers = require(DalbitNpcs:WaitForChild(M.Clubbers)) :: Clubbers
+local LifeNames = require(DalbitNpcs:WaitForChild(M.LifeNames)) :: LifeNames
+
+-- the staff speech's lookup (see the header)
+local speechFound: StaffSpeech? = nil
+local speechFailed = false
+
+-- the staff's speech, required on first use: nil while the module is absent, and for good once its require fails
+local function staffSpeech(): StaffSpeech?
+	if speechFound ~= nil or speechFailed then
+		return speechFound
+	end
+	local child = DalbitNpcs:FindFirstChild(LifeNames.Module.StaffSpeech)
+	if child == nil or not child:IsA(Names.Class.ModuleScript) then
+		return nil
+	end
+	local ok, result = pcall(require, child)
+	if not ok then
+		speechFailed = true
+		warn("ClubLifeDeps: the staff's speech failed to load, so the DJs say no lines: " .. tostring(result))
+		return nil
+	end
+	speechFound = result :: StaffSpeech
+	return speechFound
+end
 
 export type ClubCfg = typeof(Kit.ClubLife)
 export type Clock = CueClock.Clock
@@ -126,4 +160,5 @@ return table.freeze({
 	ClubSpots = ClubSpots,
 	SeatGroups = SeatGroups,
 	Clubbers = Clubbers,
+	staffSpeech = staffSpeech,
 })
