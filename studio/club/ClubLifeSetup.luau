@@ -12,7 +12,9 @@
 --       -- PitRadii) and one Anim_<Name> per Kit.ClubLife.Anim id; the crowd folder made; the thrown sticks' floor
 --       -- (ClubThrow.start)
 --   ClubLifeSetup.floorExclude()      -- S.cfg: Kit.ClubLife's values, with the floor raycast ignoring the crowd and
---       -- the house's NPCs (the Life script's Workspace.DalbitHouse, whenever it exists)
+--       -- the house's NPCs (the Life script's Workspace.DalbitHouse, whenever it exists), and Kit.Npc.WalkFail's, so a
+--       -- club walk that finally gives up warns its walk-failure line (NpcWalk.reportFail) as the house's and the
+--       -- streets' do
 --   ClubLifeSetup.event()             -- the club event's folder, S.eventOn and its changes (each counted in
 --       -- S.eventGen, each end in S.endGen, which starts ClubLifeBooth.eventEnded), the drop signal and the guest
 --       -- set's end
@@ -82,6 +84,7 @@ end
 function ClubLifeSetup.floorExclude()
 	local cfg: S.Cfg = table.clone(C)
 	cfg.FloorExclude = { S.crowd }
+	cfg.WalkFail = Kit.Npc.WalkFail
 	S.cfg = cfg
 	local function excludeHouse(child: Instance)
 		if child.Name == N.Inst.DalbitHouse and child:IsA(N.Class.Folder) then
