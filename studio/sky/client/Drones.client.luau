@@ -1,6 +1,6 @@
 --!strict
 -- The drone light show on each client (brief 34, docs/detail-notes/b5-features-design.md section 1): two mirrored
--- swarms of DroneConfig.Count neon spheres each (no lights), the south one about plan (-20, -720) and the north one
+-- swarms of DroneConfig.Count neon spheres each (no lights), the south one about plan (-20, -920) and the north one
 -- about plan (170, 900) (DroneConfig.Swarms), moved here from the server's clock so every player sees the same show.
 -- While SkySync's DronesStart <= now < DronesEnd (DroneShow.live) the swarms run DroneShow's timeline from
 -- DronesStart: they rise as scattered stars, form the full moon, the 달빛 MOONLIGHT wordmark, a grill table with three

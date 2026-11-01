@@ -2091,9 +2091,12 @@ Drones            ReplicatedStorage.DalbitSky's DroneConfig, DroneShow and
 (brief 34)        DroneFlight (pure), Drones (RunContext Client) and
                   ServerScriptService.DalbitSky.SkyDrones: two mirrored
                   swarms of 600 neon spheres each (no lights) over the city,
-                  the south one seen from the portal's south end and the
-                  Sky Garden, the north one from the portal's north end
-                  (DroneConfig.Swarms). A show rises as scattered stars,
+                  the south one about plan (-20, -920) at z 400, seen from
+                  the portal's south end and the Sky Garden, the north one
+                  about plan (170, 900) at z 800, seen from the portal's
+                  north end (DroneConfig.Swarms; the drones' tests keep
+                  each swarm's whole flight 40 studs or more from every
+                  tower and air-taxi route). A show rises as scattered stars,
                   forms the full moon, the 달빛 MOONLIGHT wordmark, a grill
                   table with rising wisps and a heart, then scatters into
                   stars and sinks away (DroneConfig.Sequence), each shape
