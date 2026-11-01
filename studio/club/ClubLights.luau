@@ -3,8 +3,9 @@
 -- every client's ClubLightsRig shows. The staff's LIGHTS row (the sky panel's, which checks the staff and rate-limits
 -- the player) calls request with a kind; this module publishes it on ReplicatedStorage.ClubLife and owns nothing else.
 --   ClubLights.request(kind) -> boolean
---       kind one of ClubLightsNames.KINDS. AUTO clears the cue (the show is the music's again); any other kind
---       replaces the cue now running: ClubLightsNames.Attr's Until (At + ClubLightsConfig.Span[kind]), Kind and At
+--       kind one of ClubLightsNames.KINDS. AUTO clears the cue (the show is the music's again); CONFETTI writes only
+--       ConfettiAt (workspace:GetServerTimeNow()), its own channel, so a burst never ends the cue running; any other
+--       kind replaces the cue now running: ClubLightsNames.Attr's Until (At + ClubLightsConfig.Span[kind]), Kind and At
 --       (workspace:GetServerTimeNow(), written last, so a client that sees a new At reads the cue whole). Works on
 --       event nights too. Returns false, with no warning, for a kind that isn't one (the panel shows its own refusal);
 --       false, with a warning, while ReplicatedStorage.ClubLife isn't there (ClubLife.server makes it).
@@ -60,6 +61,10 @@ function ClubLights.request(kind: string): boolean
 		return true
 	end
 	local at = workspace:GetServerTimeNow()
+	if kind == Names.Kind.Confetti then
+		life:SetAttribute(A.ConfettiAt, at)
+		return true
+	end
 	life:SetAttribute(A.Until, at + Config.Span[kind])
 	life:SetAttribute(A.Kind, kind)
 	life:SetAttribute(A.At, at)
