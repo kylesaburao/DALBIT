@@ -26,6 +26,12 @@ user asks the director to stop, or before the session ends or compacts.
 - **Subagent pause (the user, 2026-10-31):** "Please do not permit the builders to spawn any more subagents",
   then "Pause until I say". Builders start no new subagents; the ones already running finish and get merged,
   then the builders wait. Lift only on the user's word.
+  - Both builders idle, no subagents running (2026-10-31 late). b1: Life split, E2, D4 and the Dining anim ids
+    on main (e895f11c); next steps in b1.md. b2: 6b3-b2 at 4f1b4641 (wave 1 merged except B2); B2 done on
+    6b3-w1-b2 979f6edf, merge held (Eat.core conflict needs an implementer); next steps in b2.md (91d055df).
+    Today's answers in brief 31: soju by volume, all food multi-bite (replaces single bite), spot capacities.
+    Gate (main): --allow-raise prints a GATE TAMPERING WARNING; --rebaseline only lowers and refuses new-file
+    debt.
   - Pending after the pause (the user, 2026-10-31): new files start at 0 analyze diagnostics; the gate gets
     Roblox type definitions (gate-tool change, studio/gates, unowned), then every file is rebaselined down and
     this session's new files are fixed to 0 (b1: TipsyTracker 32, TipsyWalk 17, LifeJobs 20, TableJobs 2, the
