@@ -25,11 +25,12 @@
 --   HudChips.key(parent, key, opts?) -> Key: a key cap at least KeyCapSize square, KeyCapRadius corners, a ring at
 --     KeyRingTransparency (`strong`: the Strong ring role, over a busy scene), the label size in Primary.
 --   HudChips.destroy(handle).
--- Icons: drawn by HudIcons once it is wired here (b3); until then an `icon` warns once and is not drawn.
+-- Icons are HudIcons' at IconSize.S, before the label, in the label's text role (a pill's fades with it).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudChips. Mirror of studio/player/client/HudChips.luau in the project
 -- folder.
 local TweenService = game:GetService("TweenService")
 
+local HudIcons = require("./HudIcons")
 local HudLook = require("./HudLook")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
@@ -53,6 +54,7 @@ export type ChipOptions = {
 export type Chip = {
 	root: TextButton,
 	label: TextLabel,
+	icon: Frame?,
 	ring: UIStroke,
 	kind: HudNames.ChipKind,
 	state: HudNames.State,
@@ -69,7 +71,14 @@ export type PillOptions = {
 	keep: string?,
 }
 
-export type Pill = { root: Frame, label: TextLabel, ring: UIStroke, size: HudNames.PillSize, shown: boolean }
+export type Pill = {
+	root: Frame,
+	label: TextLabel,
+	icon: Frame?,
+	ring: UIStroke,
+	size: HudNames.PillSize,
+	shown: boolean,
+}
 
 export type Tag = { root: Frame, label: TextLabel, ring: UIStroke }
 
@@ -92,13 +101,14 @@ local RING_ROLE: { [HudNames.State]: string } = table.freeze({
 -- a face or line fully clear (a component hidden, a highlight off)
 local CLEAR = 1
 
--- an icon asked for before HudIcons is wired is warned of once
-local iconWarned = false
-local function iconSlot(name: string?)
-	if name ~= nil and not iconWarned then
-		iconWarned = true
-		warn("HudChips: icons are not wired to HudIcons yet; icon " .. name .. " is not drawn")
+-- the icon `name` (a HudIcons name) at IconSize.S in `role`, first in root's row; nil when no icon is asked for
+local function iconOf(root: GuiObject, name: string?, role: string): Frame?
+	if name == nil then
+		return nil
 	end
+	local icon = HudIcons.new(root, name, { size = HudNames.IconSize.S, role = role })
+	icon.LayoutOrder = 0
+	return icon
 end
 
 -- props tweened over `tween` when given, else `apply` (which writes the same values at once)
@@ -172,7 +182,11 @@ function HudChips.state(chip: Chip, state: HudNames.State, tween: TweenInfo?)
 	chip.root.Active = usable
 	chip.root.Interactable = usable
 	local cancel = chip.kind == ChipKind.Cancel
-	HudText.role(chip.label, if cancel and usable then HudText.Role.Primary else TEXT_ROLE[state], tween)
+	local role = if cancel and usable then HudText.Role.Primary else TEXT_ROLE[state]
+	HudText.role(chip.label, role, tween)
+	if chip.icon ~= nil then
+		HudIcons.tint(chip.icon, role, tween)
+	end
 	if cancel and usable then
 		paintRing(chip.ring, HudLook.color(N.Led), HudLook.number(N.CancelFillTransparency), tween)
 	elseif state == State.Lit and chip.accent ~= nil then
@@ -223,14 +237,16 @@ function HudChips.chip(parent: Instance?, opts: ChipOptions): Chip
 	root.BorderSizePixel = 0
 	shape(root, kind)
 	HudLook.corner(root)
-	iconSlot(opts.icon)
+	local icon = iconOf(root, opts.icon, TEXT_ROLE[State.Rest])
 	local onActivated = opts.onActivated
 	local words = label(root, { text = if opts.text ~= nil then opts.text else "", size = HudText.Size.Chip })
+	words.LayoutOrder = 1
 	words.Visible = kind ~= ChipKind.Square
 	local chip: Chip
 	chip = {
 		root = root,
 		label = words,
+		icon = icon,
 		ring = HudText.ring(root, HudText.RingRole.Rest),
 		kind = kind,
 		state = State.Rest,
@@ -281,16 +297,18 @@ function HudChips.pill(parent: Instance?, opts: PillOptions): Pill
 	root.AutomaticSize = Enum.AutomaticSize.X
 	HudLook.corner(root)
 	row(root, HudLook.number(if large then N.PillLargePaddingX else N.ChipPaddingX))
-	iconSlot(opts.icon)
+	local icon = iconOf(root, opts.icon, HudText.Role.Primary)
 	local keep = opts.keep
 	local words = label(root, {
 		text = opts.text,
 		size = if large then HudText.Size.Chip else HudText.Size.Label,
 		keep = keep,
 	})
+	words.LayoutOrder = 1
 	local pill: Pill = {
 		root = root,
 		label = words,
+		icon = icon,
 		ring = HudText.ring(root, HudText.RingRole.Rest),
 		size = opts.size,
 		shown = true,
@@ -309,6 +327,14 @@ function HudChips.show(pill: Pill, shown: boolean, tween: TweenInfo?)
 		paintRing(pill.ring, pill.ring.Color, CLEAR, tween)
 	end
 	HudText.show(pill.label, shown, tween)
+	if pill.icon ~= nil then
+		if shown then
+			HudIcons.tint(pill.icon, HudText.Role.Primary, tween)
+		else
+			local colour = HudLook.textLook(HudText.Role.Primary)
+			HudIcons.tint(pill.icon, colour, CLEAR, tween)
+		end
+	end
 end
 
 -- a clear Frame `height` tall, as wide as its content, inset padX each side
