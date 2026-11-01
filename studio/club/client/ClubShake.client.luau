@@ -1,3 +1,4 @@
+--!strict
 -- ECLIPSE's camera shake (phase 6e), on each client, from the club signal ClubRig sets on its Rig model (Swell,
 -- Beat, Drop). While the local character's root is in the club (the box ClubMin..ClubMax, not the vestibule
 -- VestibuleMin..VestibuleMax) the camera takes a small turn and shift each frame: ShakeAngle degrees and ShakeMove
@@ -17,78 +18,114 @@
 -- DjGearUntil attribute DjGear sets on the model, a server time), so the contact shows first. The hype DJs' drop move
 -- is the server's (ClubLife, on the club's drop signal).
 -- Values are ReplicatedStorage.ClubLife's attributes (Kit.ClubLife.Client and the club geometry), read each frame
--- so they can be tuned live. Script (RunContext Client) at ReplicatedStorage.DalbitClub.ClubShake. Mirror of
+-- so they can be tuned live; the strength and pulse are ShakeMath's, the club test ClubZone's, every name
+-- ClubClientNames'. Until ClubLife has published the values there is no shake, and a hands-up with no uploaded id or
+-- no Animator is skipped; each warns once.
+-- Script (RunContext Client) at ReplicatedStorage.DalbitClub.ClubShake. Mirror of
 -- studio/club/client/ClubShake.client.luau in the project folder.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local player = Players.LocalPlayer
-local life = ReplicatedStorage:WaitForChild("ClubLife")
-local building = workspace:WaitForChild("Dalbit"):WaitForChild("Building")
+local N = require("./ClubClientNames")
+local ClubZone = require("./ClubZone")
+local ShakeMath = require("./ShakeMath")
+local ClubWarn = require("./ClubWarn")
+local C, G, RIG = N.Config, N.Geometry, N.Rig
+local warnOnce = ClubWarn.new(script.Name, warn)
 
-local function a(name)
+-- the wandering direction's noise tracks: each axis its own, off the integer lattice (where math.noise is 0); they
+-- pick the noise field's samples, not a look, so they are not Kit values
+local NOISE = table.freeze({ moveX = 11.5, moveY = 23.5, turnX = 37.5, turnY = 41.5, turnZ = 53.5 })
+-- the two render steps round the camera's own update
+local BEFORE_CAMERA, AFTER_CAMERA = Enum.RenderPriority.Camera.Value - 1, Enum.RenderPriority.Camera.Value + 1
+
+local player = Players.LocalPlayer
+local life = ReplicatedStorage:WaitForChild(N.Inst.ClubLife)
+local building = workspace:WaitForChild(N.Inst.Dalbit):WaitForChild(N.Inst.Building)
+
+-- an attribute of ReplicatedStorage.ClubLife: any, as attributes are (numbers, strings, vectors by name)
+local function a(name: string): any
 	return life:GetAttribute(name)
 end
 
 -- the Rig: the Model named Rig holding the ClubRig script; it streams in and out whole
-local rig = nil
+local rig: Model? = nil
 local lastDrop = 0
-local function take(inst)
+local function take(inst: Instance)
 	local m = inst.Parent
-	if inst.Name == "ClubRig" and m and m:IsA("Model") and m.Name == "Rig" then
-		rig = m
+	if inst.Name == N.Inst.ClubRig and m ~= nil and m:IsA(N.Class.Model) and m.Name == N.Inst.Rig then
+		rig = m :: Model
 		-- a new Rig's drop count starts afresh: no jolt on first sight
-		lastDrop = m:GetAttribute("Drop") or 0
+		local drop = m:GetAttribute(RIG.Drop)
+		lastDrop = if type(drop) == "number" then drop else 0
 	end
 end
 for _, d in building:GetDescendants() do
 	take(d)
 end
-building.DescendantAdded:Connect(take)
-
-local function inBox(p, lo, hi)
-	return p.X >= lo.X and p.X <= hi.X and p.Y >= lo.Y and p.Y <= hi.Y and p.Z >= lo.Z and p.Z <= hi.Z
-end
+-- lives as long as this script (the player's session); undone with the render steps when the script goes
+local rigWatch = building.DescendantAdded:Connect(take)
 
 -- the primary's hands-up, its track loaded once per Animator, over the server's loops on it
-local loaded = setmetatable({}, { __mode = "k" }) -- Animator -> { [animation id] = track }
-local function playOn(model, id)
-	local animator = model:FindFirstChildWhichIsA("Animator", true)
-	if not id or id == 0 or not animator then
+local loaded: { [Animator]: { [number]: AnimationTrack } } = {}
+setmetatable(loaded, { __mode = "k" })
+local function trackOf(animator: Animator, id: number): AnimationTrack
+	local set = loaded[animator]
+	if set == nil then
+		set = {}
+		loaded[animator] = set
+	end
+	local known: AnimationTrack? = set[id]
+	if known ~= nil then
+		return known
+	end
+	local anim = Instance.new(N.Class.Animation) :: Animation
+	anim.AnimationId = N.AssetPrefix .. id
+	local track = animator:LoadAnimation(anim)
+	track.Looped = false
+	track.Priority = Enum.AnimationPriority.Action4
+	set[id] = track
+	return track
+end
+
+local function playOn(model: Model, id: number)
+	local animator = model:FindFirstChildWhichIsA(N.Class.Animator, true) :: Animator?
+	if animator == nil then
+		warnOnce("no Animator on the primary DJ: hands-up skipped", model.Name)
 		return
 	end
-	local set = loaded[animator] or {}
-	loaded[animator] = set
-	local track = set[id]
-	if not track then
-		local anim = Instance.new("Animation")
-		anim.AnimationId = "rbxassetid://" .. id
-		track = animator:LoadAnimation(anim)
-		track.Looped = false
-		track.Priority = Enum.AnimationPriority.Action4
-		set[id] = track
+	trackOf(animator, id):Play()
+end
+
+-- the hands-up's id: DjgHandsUp's, else DjHandsUp's while that is 0; nil when neither is uploaded
+local function handsUpId(): number?
+	for _, name in { N.Anim.DjgHandsUp, N.Anim.DjHandsUp } do
+		local id = a(N.AnimPrefix .. name)
+		if type(id) == "number" and id ~= 0 then
+			return id
+		end
 	end
-	track:Play()
+	return nil
 end
 
 local function djDrop()
-	local crowd = workspace:FindFirstChild("DalbitCrowd")
-	local roleName = a("DjRole")
-	if not (crowd and roleName) then
+	local crowd = workspace:FindFirstChild(a(C.CrowdFolder))
+	local roleName, primary = a(C.DjRole), a(C.DjPrimary)
+	if crowd == nil or roleName == nil then
 		return
 	end
 	for _, m in crowd:GetChildren() do
-		local role = m:GetAttribute(roleName)
-		if role == a("DjPrimary") then
-			local after = m:GetAttribute(a("DjGearUntil"))
-			local wait = if type(after) == "number" then after - workspace:GetServerTimeNow() else 0
-			local id = a("Anim_DjgHandsUp")
-			if type(id) ~= "number" or id == 0 then
-				id = a("Anim_DjHandsUp")
+		if m:IsA(N.Class.Model) and m:GetAttribute(roleName) == primary then
+			local id = handsUpId()
+			if id == nil then
+				warnOnce("no hands-up animation uploaded: skipped")
+				return
 			end
-			if wait > 0 then
-				task.delay(wait, playOn, m, id)
+			local after = m:GetAttribute(a(C.DjGearUntil))
+			local delay = if type(after) == "number" then after - workspace:GetServerTimeNow() else 0
+			if delay > 0 then
+				task.delay(delay, playOn, m, id)
 			else
 				playOn(m, id)
 			end
@@ -99,73 +136,95 @@ end
 local jolt, applied = 0, CFrame.identity
 local start = os.clock()
 
+-- the player's own scale: the HUD's shake slider, 0 with reduce motion on (the player attribute ReduceMotion names)
+local function playerScale(): number
+	local calm = a(C.ReduceMotion)
+	if calm ~= nil and player:GetAttribute(calm) == true then
+		return 0
+	end
+	local scale = player:GetAttribute(N.Player.ClubShakeScale)
+	return if type(scale) == "number" then scale else a(C.ShakeSliderDefault)
+end
+
+-- the Rig's beat and swell this frame, and a jolt (and the DJ's hands-up) on a new drop
+local function readRig(r: Model): (number, number)
+	local drop = r:GetAttribute(RIG.Drop)
+	if type(drop) == "number" then
+		if drop > lastDrop then
+			jolt = 1
+			djDrop()
+		end
+		lastDrop = drop
+	end
+	local beat, swell = r:GetAttribute(RIG.Beat), r:GetAttribute(RIG.Swell)
+	return if type(beat) == "number" then beat else 0, if type(swell) == "number" then swell else 0
+end
+
+-- this frame's offset for the shake at k (strength times pulse times scale)
+local function offset(k: number): CFrame
+	local t = (os.clock() - start) * a(C.ShakeFreq)
+	local angle, move = math.rad(a(C.ShakeAngle)) * k, a(C.ShakeMove) * k
+	return CFrame.new(math.noise(t, NOISE.moveX) * move, math.noise(t, NOISE.moveY) * move, 0)
+		* CFrame.Angles(
+			math.noise(t, NOISE.turnX) * angle,
+			math.noise(t, NOISE.turnY) * angle,
+			math.noise(t, NOISE.turnZ) * angle
+		)
+end
+
 -- before the camera's update: take last frame's offset back off
-RunService:BindToRenderStep("ClubShakeUndo", Enum.RenderPriority.Camera.Value - 1, function()
+RunService:BindToRenderStep(N.Bind.Undo, BEFORE_CAMERA, function()
 	local camera = workspace.CurrentCamera
-	if camera and applied ~= CFrame.identity then
+	if camera ~= nil and applied ~= CFrame.identity then
 		camera.CFrame *= applied:Inverse()
 	end
 	applied = CFrame.identity
 end)
 
 -- after the camera's update: lay this frame's offset on
-RunService:BindToRenderStep("ClubShake", Enum.RenderPriority.Camera.Value + 1, function(dt)
+RunService:BindToRenderStep(N.Bind.Apply, AFTER_CAMERA, function(dt: number)
 	local camera = workspace.CurrentCamera
 	-- the values come with the Configuration's attributes: none yet, no shake
-	if not a("ShakeDropDecay") then
+	local decay = a(C.ShakeDropDecay)
+	if decay == nil then
+		warnOnce("ClubLife's values not published yet: no shake")
 		return
 	end
-	if rig and not rig:IsDescendantOf(workspace) then
+	local r = rig
+	if r ~= nil and not r:IsDescendantOf(workspace) then
+		r = nil
 		rig = nil
 	end
-	jolt *= math.exp(-dt / a("ShakeDropDecay"))
+	jolt = ShakeMath.decay(jolt, dt, decay)
 	local beat, swell = 0, 0
-	if rig then
-		local drop = rig:GetAttribute("Drop") or lastDrop
-		if drop > lastDrop then
-			jolt = 1
-			djDrop()
-		end
-		lastDrop = drop
-		beat, swell = rig:GetAttribute("Beat") or 0, rig:GetAttribute("Swell") or 0
+	if r ~= nil then
+		beat, swell = readRig(r)
 	end
 	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	-- the player's own scale from the HUD's shake slider
-	local scale = player:GetAttribute("ClubShakeScale") or a("ShakeSliderDefault")
-	-- none with reduce motion on (the player attribute ReduceMotion names, Kit.Settings)
-	local calm = a("ReduceMotion")
-	if calm and player:GetAttribute(calm) == true then
-		scale = 0
-	end
-	if not (camera and rig and root and scale > 0) then
+	local root = if character ~= nil then character:FindFirstChild(N.Character.RootPart) else nil
+	local scale = playerScale()
+	if camera == nil or r == nil or root == nil or not root:IsA(N.Class.BasePart) or scale <= 0 then
 		return
 	end
-	local p = root.Position
-	if not inBox(p, a("ClubMin"), a("ClubMax")) or inBox(p, a("VestibuleMin"), a("VestibuleMax")) then
+	local p = (root :: BasePart).Position
+	if not ClubZone.inClub(p, a(G.ClubMin), a(G.ClubMax), a(G.VestibuleMin), a(G.VestibuleMax)) then
 		return
 	end
-	-- the strength: ShakeClub, rising to ShakePit inside the pit's oval and easing back over ShakeRim outside it
-	local club = a("ShakeClub")
-	local strength = club
-	if not (humanoid and humanoid.SeatPart) then
-		local c, r = a("PitCenter"), a("PitRadii")
-		local d = math.sqrt(((p.X - c.X) / r.X) ^ 2 + ((p.Z - c.Z) / r.Y) ^ 2)
-		local x = math.clamp((d - 1) / a("ShakeRim"), 0, 1)
-		local w = 1 - x * x * (3 - 2 * x)
-		strength = club + (a("ShakePit") - club) * w
-	end
-	local swellMin = a("ShakeSwellMin")
-	local pulse = beat * (swellMin + (1 - swellMin) * swell) + a("ShakeDrop") * jolt
+	local humanoid = (character :: Model):FindFirstChildOfClass(N.Class.Humanoid) :: Humanoid?
+	local seated = humanoid ~= nil and humanoid.SeatPart ~= nil
+	local strength =
+		ShakeMath.strength(p, seated, a(G.PitCenter), a(G.PitRadii), a(C.ShakeClub), a(C.ShakePit), a(C.ShakeRim))
+	local pulse = ShakeMath.pulse(beat, swell, jolt, a(C.ShakeSwellMin), a(C.ShakeDrop))
 	local k = strength * pulse * scale
 	if k <= 0 then
 		return
 	end
-	-- a wandering direction: each axis its own noise track (off the lattice, where math.noise is 0; it runs about -0.5..0.5)
-	local t = (os.clock() - start) * a("ShakeFreq")
-	local angle, move = math.rad(a("ShakeAngle")) * k, a("ShakeMove") * k
-	applied = CFrame.new(math.noise(t, 11.5) * move, math.noise(t, 23.5) * move, 0)
-		* CFrame.Angles(math.noise(t, 37.5) * angle, math.noise(t, 41.5) * angle, math.noise(t, 53.5) * angle)
+	applied = offset(k)
 	camera.CFrame *= applied
+end)
+
+script.Destroying:Connect(function()
+	rigWatch:Disconnect()
+	RunService:UnbindFromRenderStep(N.Bind.Undo)
+	RunService:UnbindFromRenderStep(N.Bind.Apply)
 end)
