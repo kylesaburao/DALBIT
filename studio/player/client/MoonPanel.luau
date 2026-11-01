@@ -1,6 +1,7 @@
 --!strict
 -- The MOON panel's shell (README section 30): the ScreenGui, the MOON disc, the panel beside it with its header (MOON
--- and the big figure at TitleTextSize on one baseline, or PROFILE UNAVAILABLE in the figure's place: MoonRules.header;
+-- and the big figure at TitleTextSize on one baseline, the Label-size words lifted by MoonRules.baselineLift on
+-- Kit.Display.HudFontDescent, or PROFILE UNAVAILABLE in the figure's place: MoonRules.header;
 -- the warn icon at the row's right end while saving is off: look.warn; the tab track, HudTracks.tabs), the edge line
 -- and the scrolling body with one box per tab; and their layout on the screen. MoonHud makes it once with new() and
 -- draws the tabs into its boxes.
@@ -154,19 +155,26 @@ function MoonPanel.new(V: any, D: any, look: Look, tabs: { string }, onTab: (nam
 	words.Size = UDim2.fromScale(1, 1)
 	look.list(words, look.sectionGap, true).VerticalAlignment = Enum.VerticalAlignment.Bottom
 	words.Parent = totalRow
-	local function word(size: string, role: string): TextLabel
+	-- the Label-size words' lift onto the figure's baseline (each bottom-aligned stands its size's descent over the foot)
+	local labelLift = MoonRules.baselineLift(D.HudFontDescent, V.TitleTextSize, V.LabelTextSize)
+	local function word(size: string, role: string, lift: number): TextLabel
 		local t = HudText.new("TextLabel", nil, { text = "", size = size, role = role }) :: TextLabel
 		t.AutomaticSize = Enum.AutomaticSize.X
 		t.Size = UDim2.fromScale(0, 1)
 		t.TextXAlignment = LEFT
 		t.TextYAlignment = Enum.TextYAlignment.Bottom
+		if lift > 0 then
+			local pad = Instance.new("UIPadding")
+			pad.PaddingBottom = UDim.new(0, lift)
+			pad.Parent = t
+		end
 		look.place(t, words)
 		return t
 	end
-	local labelWord = word(SIZE.Label, ROLE.Primary)
-	local figureWord = word(SIZE.Title, ROLE.Primary)
+	local labelWord = word(SIZE.Label, ROLE.Primary, labelLift)
+	local figureWord = word(SIZE.Title, ROLE.Primary, 0)
 	-- PROFILE UNAVAILABLE stands in the figure's place, so the header keeps its height when State arrives
-	local unavailableWord = word(SIZE.Label, ROLE.Disabled)
+	local unavailableWord = word(SIZE.Label, ROLE.Disabled, labelLift)
 	local warnMark = look.warn(totalRow)
 	warnMark.Visible = false
 	local track = makeTabs(V, look, header, tabs, onTab)
