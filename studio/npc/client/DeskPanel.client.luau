@@ -9,7 +9,9 @@
 -- One glass plate PanelWidth wide (the Panel plate role), PanelPadding inside: the title PRIVATE ROOMS, HudLines' rule,
 -- then a row per room (Kit.Party.Rooms) RoomRowHeight tall: HudIcons' door glyph (IconSize.M), the room's name over its
 -- status, and a HudChips RowAction at the right, as DeskRows says: FREE with BOOK (unavailable while the player has a booking: one per player), BOOKED |
--- YOU with RELEASE lit (the glyph and status at full strength), or BOOKED with BOOK unavailable. BOOK sends
+-- YOU with RELEASE lit (the glyph and status at full strength), or BOOKED with BOOK unavailable. An unavailable BOOK
+-- (DeskRows' faint) has its text and ring at Kit.Party.BookUnavailableTransparency, written on the chip's label and
+-- ring after HudChips.state draws the Unavailable look (each render redraws the state first). BOOK sends
 -- (Verbs.Book, id), RELEASE Verbs.Release; the rows follow the server's Configuration
 -- ReplicatedStorage.DalbitFood.<Kit.Party.RoomsConfig> (<id>: the booker's name, <id>By: their UserId).
 -- Lifetimes: every connection is in `session`, ended when the panel's GUI goes; a row action's press connection is on
@@ -185,6 +187,10 @@ local function render()
 		HudIcons.tint(r.glyph, role)
 		HudChips.text(r.chip, ACTION_TEXT[look.action])
 		HudChips.state(r.chip, look.state)
+		if look.faint then
+			r.chip.label.TextTransparency = P.BookUnavailableTransparency
+			r.chip.ring.Transparency = P.BookUnavailableTransparency
+		end
 	end
 end
 session:add(rooms.AttributeChanged:Connect(function()
