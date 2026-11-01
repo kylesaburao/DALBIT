@@ -17,6 +17,11 @@ local Plan, P, D, F = Kit.Plan, Kit.Palette, Kit.Detail, Kit.Finish
 
 local Hall = {}
 
+-- BuildNames (the Pivot attribute), required when first used, so the offline gates load this module with Kit alone
+local function buildNames()
+	return require(script.Parent.Parent.BuildNames)
+end
+
 local DECOR = { decor = true }
 local PROP = { decor = true, CastShadow = false }
 -- the plan normals out of the faces the wall runs lie on, and the plan directions a through member runs along
@@ -482,10 +487,10 @@ local function signGui(part, face, pps, color, labels)
 	return gui
 end
 
--- K3: part leans about pivot on each client (Kit.Motion.SwayTag, the "Pivot" attribute; Build/Ambient).
+-- K3: part leans about pivot on each client (Kit.Motion.SwayTag, BuildNames.Motion.Pivot; Build/Ambient).
 local function sway(p, pivot)
 	p:AddTag(Kit.Motion.SwayTag)
-	p:SetAttribute("Pivot", pivot)
+	p:SetAttribute(buildNames().Motion.Pivot, pivot)
 end
 
 -- The waiting lounge (item 8): the sofa and two armchairs (A13 rolled arms, A14 throws, A5 tufted backs) in the main
