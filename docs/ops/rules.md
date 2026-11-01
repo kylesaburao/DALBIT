@@ -103,7 +103,8 @@ its own scope.
   conditions) and StyLua (one formatting style, check mode), each with a per-file baseline. It fails a new
   file without `--!strict`. It fails any file whose count of literal-string accesses
   rises above its recorded baseline. It fails any rise in a file's `luau-lsp analyze` diagnostics (Roblox type definitions from
-  `tools/luau/globalTypes.None.d.luau`, a Rojo sourcemap of the project). Baselines only go down; a task
+  `tools/luau/globalTypes.None.d.luau`, a Rojo sourcemap of the project). It counts each file's `:: any` casts
+  (code only, not comments or strings), ratcheted down only; a new file starts at 0. Baselines only go down; a task
   that migrates a file lowers its baseline in the same commit
   (`python3 studio/gates/tests/code_quality_test.py --rebaseline`).
 - **No working around the gate (the user, 2026-10-31).** Gate tampering is forbidden. Circumventing, bypassing or working around the
@@ -195,7 +196,9 @@ I checked this with the gate's invocation (luau-lsp 1.70.1, `tools/luau/globalTy
 `Key 'thisDoesNotExist' not found in table 'NpcWalk'`. The cast typed `Night.at` and caught a wrong return type.
 The same `require(folder:WaitForChild(...))` without the cast reports `Unknown require: unsupported path`, which is
 why migrations reached for `:: any`. b1's `LifeCelebParty.luau:64` already uses the `typeof` form. A direct
-`require` of the fixed location is not used (Q5).
+`require` of the fixed location is not used (Q5). Always declare the `type` alias first: the inline form
+`require(...) :: typeof(require(<path>))` types the module as `any` under luau-lsp, so a probe `local _g: number = X`
+raises no error (b2's implementer, 2026-10-31 night), and the gate's `:: any` count can't see it.
 
 **P6. Shared state with a named owner.** One `State` module per system, made once by the script and handed to its
 modules; the header lists each field and its one writer module. No module-level mutable tables elsewhere.
