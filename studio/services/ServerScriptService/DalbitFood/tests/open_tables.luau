@@ -64,6 +64,16 @@ test("memberOf: anyone at an Open table; at an Assigned one a held place or a se
 	eq(Tables.memberOf(CLASS.Assigned, false, false), false, "assigned: neither")
 end)
 
+test("orderOf: a seat at an Assigned grill table orders there unless the player's place is held at another", function()
+	eq(Tables.orderOf(CLASS.Assigned, false, false, true, true), false, "seated here, place held elsewhere (KEEP)")
+	eq(Tables.orderOf(CLASS.Assigned, false, false, true, false), true, "seated here, no place elsewhere")
+	eq(Tables.orderOf(CLASS.Assigned, true, false, true, true), true, "a tablet place's seat, place elsewhere")
+	eq(Tables.orderOf(CLASS.Assigned, false, true, true, true), true, "assigned here (the host desk's lead)")
+	eq(Tables.orderOf(CLASS.Assigned, false, true, false, false), true, "assigned here, standing away")
+	eq(Tables.orderOf(CLASS.Assigned, false, false, false, false), false, "neither assigned nor seated")
+	eq(Tables.orderOf(CLASS.Open, false, false, false, true), true, "open")
+end)
+
 test("edgeDistance: 0 inside, the gap past an edge, the corner's diagonal, along a turned box", function()
 	-- a 4 by 2 top at (10, 20), its X along world X
 	local box = { cx = 10, cz = 20, ax = 1, az = 0, hx = 2, hz = 1 }
