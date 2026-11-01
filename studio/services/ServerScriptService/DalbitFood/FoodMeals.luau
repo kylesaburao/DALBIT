@@ -302,7 +302,7 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 
 	local function served(tray: any)
 		local player = tray.owner
-		local meal = if typeof(player) == "Instance" then meals[player] else nil
+		local meal = if player ~= nil then meals[player] else nil -- a gift owner ("Gift:...") or nil has no meal
 		if meal then
 			meal.served += 1
 			if type(tray.payload) == "table" and type(tray.payload.basket) == "table" then
