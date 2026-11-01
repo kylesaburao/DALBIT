@@ -56,8 +56,11 @@ export type Playing = {
 	paused: boolean,
 	length: number,
 	start: number,
-	nextStart: any,
+	nextStart: unknown, -- the NextStart attribute as published (the readers check it is a number)
 }
+
+-- the drop signal's payload (dropLoop)
+type DropCue = { track: string, kind: string, time: number, peak: boolean }
 
 local ClubLifeMusic = {}
 
@@ -73,24 +76,25 @@ function ClubLifeMusic.playing(): Playing?
 	if p == nil then
 		return nil
 	end
-	local key, start = p:GetAttribute(N.Music.Track), p:GetAttribute(N.Music.TrackStart)
-	if key == nil or start == nil then
+	local track, trackStart = p:GetAttribute(N.Music.Track), p:GetAttribute(N.Music.TrackStart)
+	if track == nil or trackStart == nil then
 		return nil
 	end
-	local paused = p:GetAttribute(N.Music.PausedAt)
+	-- the player's attributes as Playlists publishes them: Track a key, TrackStart and PausedAt server times
+	local key, start, paused = track :: string, trackStart :: number, p:GetAttribute(N.Music.PausedAt) :: number?
 	local now = workspace:GetServerTimeNow()
 	return {
-		key = key :: string,
+		key = key,
 		pos = Transport.at(start, paused, now),
 		now = now,
 		paused = paused ~= nil,
-		length = (p :: any).TimeLength,
-		start = start :: number,
+		length = (p :: Sound).TimeLength, -- the zone's player, a Sound named by its playlist's first key
+		start = start,
 		nextStart = p:GetAttribute(N.Music.NextStart),
 	}
 end
 
-function ClubLifeMusic.cuesOf(key: string): { any }
+function ClubLifeMusic.cuesOf(key: string): D.Cues
 	if S.cues[key] == nil then
 		S.cues[key] = (ClubCues.parse(C.Cues[key]))
 	end
@@ -145,7 +149,7 @@ function ClubLifeMusic.djSteer(track: AnimationTrack, moveName: string)
 end
 
 -- one tick of the drop signal: the cues passed, the player on air at a new track, the mix's end at a new start
-local function dropTick(clock: any, mixFor: number?): number?
+local function dropTick(clock: D.Clock, mixFor: number?): number?
 	local p = ClubLifeMusic.playing()
 	if p == nil then
 		return mixFor
@@ -190,13 +194,14 @@ local function playDrop(d: S.Npc, into: number?)
 	end
 end
 
-function ClubLifeMusic.onDrop(cue: any)
-	if type(cue) ~= "table" then
+function ClubLifeMusic.onDrop(payload: unknown)
+	if type(payload) ~= "table" then
 		if Rules.firstTime(S.warned, N.Warn.DropPayload) then
 			warn("ClubLifeMusic: a drop signal without its cue table: the DJs' drop moves skip it")
 		end
 		return
 	end
+	local cue = payload :: DropCue -- the drop signal's table, as dropTick fires it
 	if cue.kind ~= N.Cue.Drop then
 		return
 	end

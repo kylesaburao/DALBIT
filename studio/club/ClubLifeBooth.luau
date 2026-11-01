@@ -73,8 +73,8 @@ function ClubLifeBooth.markNext()
 end
 
 -- the handover's plan: each DJ's slot now and after, the next upcoming DJ, and the trader (it, when it changes side)
-local function handoverPlan(to: number): ({ any }, { any }, number, S.Npc?)
-	local slots = {}
+local function handoverPlan(to: number): ({ Rules.Slot }, { Rules.Slot }, number, S.Npc?)
+	local slots: { Rules.Slot } = {}
 	for i, d in S.djs do
 		slots[i] = d.slot
 	end
@@ -108,13 +108,13 @@ function ClubLifeBooth.handover(to: number)
 		table.insert(outPts, djSpot(into))
 	end
 	local walks: { Dj.Walk } = {
-		{ inc, { djSpot(wait), djSpot(deck) }, boothFacing },
-		{ out, outPts, boothFacing },
+		{ npc = inc, pts = { djSpot(wait), djSpot(deck) }, face = boothFacing },
+		{ npc = out, pts = outPts, face = boothFacing },
 	}
 	if trader ~= nil then
 		local from, to2 = B.Wait[slots[up]], B.Wait[after[up]]
 		local pts = { djSpot(from), djSpot({ B.Back, from[2] }), djSpot({ B.Back, to2[2] }), djSpot(to2) }
-		local w: Dj.Walk = { trader, pts, boothFacing }
+		local w: Dj.Walk = { npc = trader, pts = pts, face = boothFacing }
 		table.insert(walks, w)
 	end
 	Dj.djWalks(walks)
@@ -148,7 +148,7 @@ end
 
 -- every DJ but the lead to its waiting spot (after), each off its spot by the back line; the seconds until the deck's
 -- holder is clear of the deck
-local function clearDeck(slots: { any }, after: { any }, lead: S.Npc): number
+local function clearDeck(slots: { Rules.Slot }, after: { Rules.Slot }, lead: S.Npc): number
 	local clear = 0
 	local stay = if S.guest ~= nil then S.guest.npc else nil
 	for i, d in S.djs do

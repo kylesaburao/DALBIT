@@ -41,6 +41,7 @@ local Dj = require("./ClubLifeDj")
 local Booth = require("./ClubLifeBooth")
 local Trip = require("./ClubLifeTrip")
 local Guest = require("./ClubLifeGuest")
+local Cast = require("./ClubLifeCast")
 
 local Kit, B2B, CueClock, EarlyDjs, GuestSet, DjPlan, DjGearTimes =
 	D.Kit, D.B2B, D.CueClock, D.EarlyDjs, D.GuestSet, D.DjPlan, D.DjGearTimes
@@ -49,16 +50,25 @@ local CL = C.Client
 local B = C.B2B
 local HYPE = CL.DjHype
 local NORTH_SIDE = Geo.NorthSide
-local asideCfg = { stepGap = C.Gear.StepGap, phonesHold = C.Gear.PhonesHold } :: any -- the fields DjPlan.mix reads
+-- DjPlan.aside's cfg: the fields its DjPlan.mix reads (the rest of DjPlan.Cfg is the clients' DjGear's)
+local asideCfg = { stepGap = C.Gear.StepGap, phonesHold = C.Gear.PhonesHold } :: D.DjPlanCfg
+-- EarlyDjs.Rng, the one Random's NextNumber: its arguments passed on as given, so the draws are S.rng's own
+local earlyRng: D.EarlyRng = {
+	NextNumber = function(_, ...: number?): number
+		return S.rng:NextNumber(...)
+	end,
+}
+-- the sky's NightCount (ReplicatedStorage.DalbitSky.NightCount), found by name on first use: its type only here
+type NightCount = typeof(require(ReplicatedStorage.DalbitSky.NightCount))
 
 -- the playing track's schedule, and the controller's books
 type Track = { key: string, times: { number }?, base: number, n: number }
 type Loop = {
-	clock: any,
+	clock: D.Clock,
 	track: Track?,
 	handoverAt: number?,
 	asideFor: number?,
-	early: any,
+	early: D.EarlyState,
 }
 
 local ClubLifeB2BLoop = {}
@@ -70,7 +80,7 @@ local function warnNight(reason: string)
 end
 
 -- NightCount, required: nil (warned once) when it fails to load or lacks a rule
-local function nightCountModule(module: Instance): any
+local function nightCountModule(module: Instance): NightCount?
 	local ok, NightCount = pcall(require, module :: ModuleScript)
 	if not ok or type(NightCount) ~= "table" then
 		warnNight("NightCount failed to load: " .. tostring(NightCount))
@@ -167,7 +177,7 @@ local function standAside(nextStart: number)
 end
 
 -- a trip for each B2B DJ wanted in the club
-local function startTrips(b2bLooks: { any }, wants: { any })
+local function startTrips(b2bLooks: { Cast.DancerLook }, wants: { boolean })
 	for i, look in b2bLooks do
 		S.early[look] = wants[i]
 		if i < B.Djs and (S.eventOn or S.early[look]) and not S.trips[look] and not S.benched[look] then
@@ -237,11 +247,11 @@ local function offTick(l: Loop)
 end
 
 -- one Tick of the controller
-local function tick(l: Loop, b2bLooks: { any })
+local function tick(l: Loop, b2bLooks: { Cast.DancerLook })
 	-- early arrivals before an auto event night (EarlyDjs; a dark event night with no auto event running is
 	-- cancelled); a trip for each DJ wanted in the club
 	local left, locked = nightClock()
-	local wants = EarlyDjs.step(l.early, left, left == 0 and not locked, S.rng, B, #b2bLooks)
+	local wants = EarlyDjs.step(l.early, left, left == 0 and not locked, earlyRng, B, #b2bLooks)
 	Guest.step()
 	startTrips(b2bLooks, wants)
 	-- the north waiting DJ's stand-aside for each laptop load, whenever another DJ is in the booth
@@ -265,7 +275,7 @@ local function tick(l: Loop, b2bLooks: { any })
 	Booth.markNext()
 end
 
-function ClubLifeB2BLoop.run(b2bLooks: { any })
+function ClubLifeB2BLoop.run(b2bLooks: { Cast.DancerLook })
 	local l: Loop = {
 		clock = CueClock.new(), -- the drop signal's timing: its track changes are the B2B's
 		track = nil,

@@ -33,6 +33,7 @@
 --   ClubLifeRules.firstTime(book, reason) -> boolean   -- true (and booked) the first time reason comes: a warning
 --                                                      -- said once, for one that would repeat every tick
 --   ClubLifeRules.Action.<a>  -- tripAction's answers: Lounge, LeaveLounge, Booth, Hold, GiveBack, Exit, TryLounge, Leg
+--   ClubLifeRules.Slot        -- a DJ's slot: a waiting spot's side (a number) or the deck's (a string)
 -- Mirror of studio/club/ClubLifeRules.luau in the project folder.
 local Names = require("./ClubLifeNames")
 
@@ -41,6 +42,10 @@ local ClubLifeRules = {}
 export type Point = { x: number, z: number }
 export type Want = string
 export type Action = string
+-- a waiting spot's side (a number) or another slot (the deck's, Kit.ClubLife.Client.DjDeck)
+export type Slot = number | string
+-- Kit.ClubLife's values freeSpots reads
+export type SpotCfg = { SpotSpacing: number, DriftReach: { number } }
 export type TripState = {
 	lounging: boolean,
 	want: Want,
@@ -87,7 +92,7 @@ function ClubLifeRules.freeSpots(
 	players: { Point },
 	near: Point?,
 	first: { number }?,
-	cfg: any
+	cfg: SpotCfg
 ): { number }
 	local free, firsts = {}, {}
 	local room = cfg.SpotSpacing / 2
@@ -153,7 +158,7 @@ function ClubLifeRules.inward(want: Want, pos: number, vestibule: number): boole
 	return want == WANT.Booth or (want == WANT.Lounge and pos < vestibule)
 end
 
-function ClubLifeRules.heldSides(slots: { any }, pending: { number }): { [number]: boolean }
+function ClubLifeRules.heldSides(slots: { Slot }, pending: { number }): { [number]: boolean }
 	local held = {}
 	for _, slot in slots do
 		if type(slot) == "number" then

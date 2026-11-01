@@ -36,6 +36,8 @@ export type Stint = {
 	holding: boolean,
 }
 export type Action = string
+-- Kit.ClubLife's values step reads
+export type Cfg = { SpotReach: number, WalkBackReach: number, DriftTimeout: number, SettleTime: number }
 
 ClubLifeStint.Action = table.freeze({
 	WalkBack = "WalkBack",
@@ -79,7 +81,7 @@ function ClubLifeStint.moving(s: Stint, now: number)
 end
 
 -- a drift or shuffle under way
-local function stepMoving(s: Stint, movingSince: number, now: number, off: number, cfg: any): Action
+local function stepMoving(s: Stint, movingSince: number, now: number, off: number, cfg: Cfg): Action
 	if off <= cfg.SpotReach then
 		s.movingSince = nil
 		return ACTION.Arrive
@@ -90,7 +92,7 @@ local function stepMoving(s: Stint, movingSince: number, now: number, off: numbe
 	return ACTION.Steer
 end
 
-function ClubLifeStint.step(s: Stint, now: number, off: number, held: boolean, cfg: any): Action
+function ClubLifeStint.step(s: Stint, now: number, off: number, held: boolean, cfg: Cfg): Action
 	local movingSince = s.movingSince
 	if off > cfg.WalkBackReach then
 		s.movingSince, s.offSince = nil, nil

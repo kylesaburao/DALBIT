@@ -45,7 +45,7 @@ local CL = C.Client
 local B = C.B2B
 local HYPE, LEAVING = CL.DjHype, CL.DjLeaving
 
-export type Walk = { any }
+export type Walk = { npc: S.Npc, pts: { Vector3 }, face: Vector3? }
 type Act = {
 	loops: { [string]: AnimationTrack },
 	reacts: { [string]: AnimationTrack },
@@ -233,7 +233,7 @@ function ClubLifeDj.djWalks(walks: { Walk })
 	local left = #walks
 	for _, w in walks do
 		task.spawn(function()
-			ClubLifeDj.djWalk(w[1], w[2], w[3])
+			ClubLifeDj.djWalk(w.npc, w.pts, w.face)
 			left -= 1
 		end)
 	end

@@ -38,12 +38,17 @@
 --   warned                   -- reasons warned once (ClubLifeRules.firstTime)
 -- Mirror of studio/club/ClubLifeState.luau in the project folder.
 
+local D = require("./ClubLifeDeps")
+local Cast = require("./ClubLifeCast")
+
 -- An NPC: NpcBody's record (model, root, humanoid, animator, align, name, cfg, baseTracks...) with the club's fields:
 -- group, area, spot, seat, approach, clubber, dances, glass, dropTrack, role, slot, moving, aside, walkId, tween,
--- djStop, look
+-- djStop, look. A table keyed by name: NpcBody, NpcWalk and ClubDance, which add fields to it, export no record type.
 export type Npc = { [string]: any }
+-- a trip's key: a B2B DJ's look, or the guest's star key
+export type TripKey = Cast.DancerLook | string
 export type Guest = {
-	req: any,
+	req: D.Request,
 	key: string,
 	star: string,
 	tracks: number?,
@@ -51,21 +56,31 @@ export type Guest = {
 	changes: number,
 	side: number?,
 	npc: Npc?,
-	clock: any,
+	clock: D.Clock,
 }
 export type TripKind = { kind: string, star: string }
+-- Kit.ClubLife's, with the floor raycast's exclusions (FloorExclude) that ClubLifeSetup adds to its clone
+export type Cfg = D.ClubCfg
+-- ClubDance.start's crowd: its dancers, and the moves ClubLife asks of it
+export type Crowd = {
+	npcs: { Npc },
+	play: (Crowd, Npc) -> (),
+	held: (Crowd, Npc) -> boolean,
+	stint: (Crowd, Npc) -> (),
+	rest: (Crowd, Npc) -> (),
+}
 
 export type State = {
 	script: Script,
 	rng: Random,
-	cfg: { [string]: any },
+	cfg: Cfg,
 	config: Configuration,
 	crowd: Folder,
 	clubState: Folder,
 	dropSignal: BindableEvent,
 	guestEnded: BindableEvent,
 	dalbit: Instance,
-	clubDance: any,
+	clubDance: Crowd,
 	npcs: { Npc },
 	eventOn: boolean,
 	eventGen: number,
@@ -76,35 +91,36 @@ export type State = {
 	primary: number,
 	guest: Guest?,
 	onAir: string,
-	trips: { [any]: boolean },
-	bodies: { [any]: Npc },
-	tripSide: { [any]: number },
-	kinds: { [any]: TripKind },
-	benched: { [any]: boolean },
-	gapLegs: { [Npc]: { any } },
-	early: { [any]: boolean },
+	trips: { [TripKey]: boolean },
+	bodies: { [TripKey]: Npc },
+	tripSide: { [TripKey]: number },
+	kinds: { [TripKey]: TripKind },
+	benched: { [TripKey]: boolean },
+	gapLegs: { [Npc]: D.Leg },
+	early: { [TripKey]: boolean },
 	vipDancing: number,
 	lounging: number,
 	djDownbeats: { [string]: number },
-	cues: { [string]: { any } },
+	cues: { [string]: D.Cues },
 	connections: { RBXScriptConnection },
 	warned: { [string]: boolean },
 }
 
--- the instances and values ClubLifeSetup makes: unset (nil) until it runs, before any other module reads them
+-- the instances and values ClubLifeSetup makes: unset (nil) until it runs, before any other module reads them (typed
+-- as each field's own type, so the readers need no nil check for a value that is always there by then)
 local unset: any = nil
 
 local S: State = {
 	script = unset,
 	rng = Random.new(),
-	cfg = {},
+	cfg = unset,
 	config = unset,
 	crowd = unset,
 	clubState = unset,
 	dropSignal = unset,
 	guestEnded = unset,
 	dalbit = unset,
-	clubDance = nil,
+	clubDance = unset,
 	npcs = {},
 	eventOn = false,
 	eventGen = 0,
