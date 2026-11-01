@@ -1,0 +1,431 @@
+--!strict
+-- HandTools: the hand client's food and drink tools (brief 37 T9). Thin Roblox glue over ToolHit (what the cursor is
+-- on, as ToolIntent's records), ToolIntent (the act a press makes) and ToolAnim with ToolAnimPlayer (the use's gesture
+-- and sounds). HandClient makes one and calls it in a few places; every name is Kit's, ToolNames', Hand's or Spots'.
+--   The tool out (out): the character's equipped Tool carrying Kit.Food.Tools.ToolAttr.Kind of a food or drink kind; gear
+-- is none. While one is out the hand targets as empty-handed (the item under the cursor, for a fold, a mix or a
+-- bottle's pick) and hover gives the glows: over your own table (seated: the cursor on its top; on foot: a listed
+-- table's spot or item under the ray) the table's top outline at GlowDim and its spots as for a held item, the landing
+-- spot bright with a ghost of the Tool's model (its utensil left out, standing on its foot) where ToolIntent puts it
+-- (answers 18, 73); off it nothing glows, since a click eats.
+--   A press (press: a click, a tap, the gamepad's trigger, Backspace): ToolIntent.press on the hit. Tools acts go out on
+-- Remotes.Tools (seq, act, ...) as ToolServer reads them: Use (), Drop (), PutBack, Grill, Scrap (key, spotId, at: the
+-- landing in the world), Fold (key, leafId), Mix (key, id). A Use plays its gesture and its bite or sip sound at once
+-- (answers 5, 54, 84); while it plays a press is ignored (25). A bottle's pick and a pour into a held-out glass go back
+-- to the hand as a HandIntent (Remotes.Hand's Pick, PourBegin). A refusal ticks (Kit.Food.Hand.Sounds.Spot); a click on
+-- nothing with a bottle is the hand's own.
+--   Remotes.ToolsResult (seq, ok, reason): a refused Use stops its gesture (the server corrects, 84), a put back that
+-- landed clinks or taps (33), Spot ticks. A food or drink Tool that comes into your hand for the first time this session
+-- clinks or taps (a pick-up, 33); a switch plays nothing.
+--   Keys of its own: Kit.Food.Tools.DropKey drops the tool out (11); the gamepad's Use (Kit.Food.Tools.Hotbar.Gamepad)
+-- takes a bite or sip (58). B is the hotbar's.
+--   The hand's IK lets go of the arm while a gesture plays (pausedUntil); on foot it carries nothing while a tool is out
+-- (holdsTool): the server's hold pose has the arm.
+--
+--   HandTools.new(deps) -> Tools   deps: { Kit, play(soundKey), remote(name, class) -> Instance?, listen(name, class, fn),
+--       session (Scope) }
+--   tools.out(character) -> ToolIntent.Tool?, Tool?   the tool out
+--   tools.holdsTool(character) -> boolean             a food or drink Tool is out (no allocation: per frame)
+--   tools.isOut() -> boolean                          one was out at the last hover
+--   tools.hover(sense, heldKind, heldModel) -> glowKind?, ghostModel?   at each scan: with a tool out, sets
+--       sense.hovered and sense.landing (ToolIntent's) and the top glow; returns the kind the spots glow for and the
+--       ghost's model; with none, heldKind and heldModel back unchanged
+--   tools.press(sense?, diner?, input) -> handled, HandIntent.Intent?   sense nil: a press with no cursor (a key)
+--   tools.pausedUntil() -> number?                    the server time the use's gesture ends
+-- Types: Sense, Deps, Tools.
+-- ModuleScript at ReplicatedStorage.DalbitFood.HandTools. Mirror of
+-- studio/services/ReplicatedStorage/DalbitFood/HandTools.luau.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local Hand = require("./Hand")
+local Spots = require("./Spots")
+local HandAim = require("./HandAim")
+local HandIntent = require("./HandIntent")
+local HandOutline = require("./HandOutline")
+local HandScene = require("./HandScene")
+local HandTarget = require("./HandTarget")
+local Interact = require("./Interact")
+local Scope = require("./Scope")
+local ToolAnim = require("./ToolAnim")
+local ToolAnimPlayer = require("./ToolAnimPlayer")
+local ToolHit = require("./ToolHit")
+local ToolIntent = require("./ToolIntent")
+local ToolNames = require("./ToolNames")
+
+type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit)) -- a type only, never run
+
+local HandTools = {}
+
+-- What the hand client knows at a scan (HandClient's Life): the scene, the cursor (input: its point on the table top;
+-- rayPoint: the ray's hit), the item under it, and the hover and landing it shows.
+export type Sense = {
+	character: Model,
+	scene: HandScene.Scene,
+	standing: boolean,
+	input: HandAim.Input,
+	rayPoint: Vector3?,
+	pick: HandTarget.Pickable?,
+	hovered: Spots.Spot?,
+	landing: Spots.Point?,
+	outline: HandOutline.Outline,
+}
+
+export type Deps = {
+	Kit: KitT,
+	play: (key: string) -> (),
+	remote: (name: string, class: string) -> Instance?,
+	listen: (name: string, class: string, fn: (...any) -> ()) -> (),
+	session: Scope.Scope,
+}
+
+export type Tools = {
+	out: (character: Model) -> (ToolIntent.Tool?, Tool?),
+	holdsTool: (character: Model) -> boolean,
+	isOut: () -> boolean,
+	hover: (sense: Sense, heldKind: string?, heldModel: Instance?) -> (string?, Instance?),
+	press: (sense: Sense?, diner: Model?, input: ToolIntent.Input) -> (boolean, HandIntent.Intent?),
+	pausedUntil: () -> number?,
+}
+
+-- Roblox's own class names
+local ROBLOX = table.freeze({ Tool = "Tool", BasePart = "BasePart", Model = "Model" })
+-- the table top's outline among the hand's spot outlines: its id is Hand.ref(key, TOP), apart from every spot's
+local TOP = "Top"
+
+local I, N, W = ToolIntent.INPUT, ToolIntent.INTENT, ToolIntent.WHY
+local ACT = ToolNames.ACT
+-- the intents that go out on Remotes.Tools onto a spot of the table
+local ONTO = table.freeze({ [N.PutBack] = true, [N.Grill] = true, [N.Scrap] = true } :: { [string]: boolean })
+
+-- the equipped food or drink Tool of a character, or nil
+local function toolOf(character: Model, kindAttr: string): Tool?
+	local t = character:FindFirstChildOfClass(ROBLOX.Tool)
+	if t == nil or not t:IsA(ROBLOX.Tool) then
+		return nil
+	end
+	local kind = t:GetAttribute(kindAttr)
+	return if type(kind) == "string" and ToolNames.KINDS[kind] == true then t :: Tool else nil
+end
+
+-- the ghost's model: a copy of the Tool's, its utensil left out, its pivot at the foot of what is left
+local function ghostOf(tool: Tool, heldName: string, utensilAttr: string): Model?
+	local model = tool:FindFirstChild(heldName)
+	if model == nil or not model:IsA(ROBLOX.Model) then
+		return nil
+	end
+	local copy = (model :: Model):Clone()
+	for _, d in copy:GetDescendants() do
+		if d:IsA(ROBLOX.BasePart) and d:GetAttribute(utensilAttr) == true then
+			d:Destroy()
+		end
+	end
+	local box, size = copy:GetBoundingBox()
+	copy.WorldPivot = box * CFrame.new(0, -size.Y / 2, 0)
+	return copy
+end
+
+function HandTools.new(deps: Deps): Tools
+	local Kit = deps.Kit
+	local T, H, E = Kit.Food.Tools, Kit.Food.Hand, Kit.Food.Eat
+	local A = T.ToolAttr
+	local player = Players.LocalPlayer
+	local anim = ToolAnimPlayer.new(Kit)
+	local limiter = Interact.limiter(T.Gaps)
+	local seq = 0
+	local pending: { [number]: { act: string, kind: string } } = {}
+	local heard: { [string]: boolean } = {}
+	local wasOut = false
+	local ghost: { tool: Tool?, model: Model? } = { tool = nil, model = nil }
+	local topId: string? = nil
+	local topOutline: HandOutline.Outline? = nil
+	local tools = {} :: Tools
+
+	function tools.out(character: Model): (ToolIntent.Tool?, Tool?)
+		local t = toolOf(character, A.Kind)
+		if t == nil then
+			return nil, nil
+		end
+		local attrs: ToolHit.Attrs = {
+			kind = t:GetAttribute(A.Kind),
+			empty = t:GetAttribute(A.Empty),
+			fill = t:GetAttribute(A.Fill),
+			id = t:GetAttribute(A.Id),
+		}
+		return ToolHit.tool(attrs, Kit.Food.Pour.SomaekFrom), t
+	end
+
+	function tools.holdsTool(character: Model): boolean
+		return toolOf(character, A.Kind) ~= nil
+	end
+
+	function tools.isOut(): boolean
+		return wasOut
+	end
+
+	function tools.pausedUntil(): number?
+		return anim:pausedUntil()
+	end
+
+	-- the cursor's point (the table top's seated, the ray's on foot) and the table it is on
+	local function under(s: Sense): (boolean, string?, Spots.Point?)
+		local scene = s.scene
+		if not s.standing then
+			local _, _, inside = HandAim.clamp(scene.rect, s.input.x, s.input.z)
+			local on = s.input.hit and inside and not s.input.overUi
+			return on, scene.key, if on then { x = s.input.x, z = s.input.z } else nil
+		end
+		local p = s.rayPoint
+		local at: Spots.Point? = if p ~= nil then { x = p.X, z = p.Z } else nil
+		local spot = if at ~= nil then ToolHit.spotAt(scene.spots, at, H.SpotRadius) else nil
+		local key = if spot ~= nil then scene.spotKey[spot.id] else nil
+		local pick = s.pick
+		if key == nil and pick ~= nil and #ToolHit.forTable(scene.spots, scene.spotKey, pick.key) > 0 then
+			key = pick.key
+		end
+		return key ~= nil, key, at
+	end
+
+	-- another diner's name and the drink tool they hold out
+	local function dinerFacts(view: ToolHit.View, diner: Model?)
+		local t = if diner ~= nil then toolOf(diner, A.Kind) else nil
+		if diner == nil or t == nil then
+			return
+		end
+		local kind, item = t:GetAttribute(A.Kind), t:GetAttribute(A.Id)
+		view.dinerName = diner.Name
+		view.dinerKind = if type(kind) == "string" then kind else nil
+		view.dinerItem = if type(item) == "string" then item else nil
+	end
+
+	local function hitFor(s: Sense, diner: Model?): ToolIntent.Hit
+		local scene = s.scene
+		local own, key, at = under(s)
+		local pick = s.pick
+		local entry = if pick ~= nil then scene.entryOf[pick] else nil
+		local item = if entry ~= nil then entry:GetAttribute(Kit.Food.Detail.Attr.FoodItem) else nil
+		local bottle = s.character:GetAttribute(Hand.ATTR.HeldKind)
+		local view: ToolHit.View = {
+			ownTable = own,
+			key = key,
+			spots = if s.standing and key ~= nil
+				then ToolHit.forTable(scene.spots, scene.spotKey, key)
+				else scene.spots,
+			standing = scene.standing,
+			at = at,
+			radius = H.SpotRadius,
+			pick = pick,
+			pickItem = if type(item) == "string" then item else nil,
+			bottleKind = if type(bottle) == "string" then bottle else nil,
+			beerItem = Kit.Food.Pour.SomaekInto,
+		}
+		dinerFacts(view, diner)
+		return ToolHit.hit(view)
+	end
+
+	-- the table top's faint outline under a tool (answer 73): the Spots/<key> folder's own Pivot and Size
+	local function top(s: Sense, key: string?)
+		if s.outline ~= topOutline then
+			topOutline, topId = s.outline, nil -- a new hand: its outlines are new
+		end
+		local id = if key ~= nil then Hand.ref(key, TOP) else nil
+		if id == topId then
+			return
+		end
+		if topId ~= nil then
+			s.outline:spot(topId, nil, 0)
+		end
+		topId = id
+		local root = workspace:FindFirstChild(E.WorkspaceFolder)
+		local spots = if root ~= nil then root:FindFirstChild(H.SpotsFolder) else nil
+		local folder = if spots ~= nil and key ~= nil then spots:FindFirstChild(key) else nil
+		if id ~= nil then
+			s.outline:spot(id, folder, H.GlowDim)
+		end
+	end
+
+	local function ghostModel(tool: Tool): Model?
+		if ghost.tool ~= tool then
+			local old = ghost.model
+			if old ~= nil then
+				old:Destroy()
+			end
+			ghost.tool, ghost.model = tool, ghostOf(tool, E.HeldName, T.UtensilAttribute)
+		end
+		return ghost.model
+	end
+
+	function tools.hover(s: Sense, heldKind: string?, heldModel: Instance?): (string?, Instance?)
+		local rec, tool = tools.out(s.character)
+		wasOut = rec ~= nil
+		if rec == nil or tool == nil then
+			top(s, nil)
+			return heldKind, heldModel
+		end
+		local hit = hitFor(s, nil)
+		top(s, if hit.ownTable then hit.key else nil)
+		if not hit.ownTable then
+			return nil, nil
+		end
+		local intent = ToolIntent.press({ tool = rec, bottle = false, busy = false }, hit, I.Click)
+		if ONTO[intent.intent] == true then
+			s.hovered, s.landing = intent.spot, intent.at
+		end
+		return rec.kind, ghostModel(tool)
+	end
+
+	local function sendTool(act: string, kind: string, ...: any): boolean
+		if not limiter.allow(player, act, os.clock()) then
+			return false
+		end
+		local r = deps.remote(ToolNames.REMOTE.Tools, ToolNames.REMOTE_CLASS[ToolNames.REMOTE.Tools])
+		if r == nil or not r:IsA(ToolNames.REMOTE_CLASS[ToolNames.REMOTE.Tools]) then
+			return false
+		end
+		seq += 1
+		pending[seq] = { act = act, kind = kind }
+		(r :: RemoteEvent):FireServer(seq, act, ...)
+		return true
+	end
+
+	-- a bite or sip: its gesture and sound at once, then the act
+	local function use(character: Model, tool: Tool, kind: string)
+		local u: ToolAnim.Use = ToolAnim.useFor(kind, tool:GetAttribute(T.BurntAttribute) == true)
+		if not sendTool(ACT.Use, kind) then
+			return
+		end
+		anim:play(character, u)
+		local sound = ToolAnim.soundFor(u, T.Sounds)
+		if sound ~= nil then
+			deps.play(sound)
+		end
+	end
+
+	-- an act onto a spot of the table: its key, its own spot id and the landing in the world
+	local function onto(s: Sense, intent: ToolIntent.Intent, kind: string)
+		local spot, at, key = intent.spot, intent.at, intent.key
+		local id = ToolHit.wireSpot(spot, if s.standing then s.scene.spotId else nil)
+		if spot == nil or at == nil or key == nil or id == nil then
+			warn("HandTools: " .. intent.intent .. " with no spot to land on: not sent")
+			return
+		end
+		sendTool(intent.intent, kind, key, id, s.scene:landingWorld(spot, at))
+	end
+
+	local function handIntent(act: Hand.Act, key: string?, id: string?, pour: boolean): HandIntent.Intent
+		return { act = act, tick = false, pour = pour, key = key, id = id }
+	end
+
+	local function act(s: Sense?, intent: ToolIntent.Intent, rec: ToolIntent.Tool, tool: Tool, character: Model)
+		local name = intent.intent
+		if name == N.Use then
+			use(character, tool, rec.kind)
+		elseif name == N.Drop then
+			sendTool(ACT.Drop, rec.kind)
+		elseif ONTO[name] == true and s ~= nil then
+			onto(s, intent, rec.kind)
+		elseif (name == N.Fold or name == N.Mix) and intent.key ~= nil and intent.id ~= nil then
+			sendTool(name, rec.kind, intent.key, intent.id)
+		end
+	end
+
+	function tools.press(s: Sense?, diner: Model?, input: ToolIntent.Input): (boolean, HandIntent.Intent?)
+		local character = if s ~= nil then s.character else player.Character
+		if character == nil then
+			return false, nil
+		end
+		local rec, tool = tools.out(character)
+		local heldKind = character:GetAttribute(Hand.ATTR.HeldKind)
+		local bottle = rec == nil and type(heldKind) == "string" and HandTarget.POURS[heldKind] == true
+		if rec == nil and not bottle then
+			return false, nil
+		end
+		local hit = if s ~= nil then hitFor(s, diner) else ToolIntent.emptyHit()
+		local intent = ToolIntent.press({ tool = rec, bottle = bottle, busy = anim:busy() }, hit, input)
+		local name = intent.intent
+		if name == N.Pour then
+			return true, handIntent(Hand.ACT.PourBegin, intent.key, intent.id, true)
+		elseif name == N.Pick then
+			return true, handIntent(Hand.ACT.Pick, intent.key, intent.id, false)
+		elseif name == N.None then
+			if intent.why == W.Spot or intent.why == W.Mismatch or intent.why == W.Empty then
+				deps.play(H.Sounds.Spot)
+			end
+			return rec ~= nil or intent.why ~= W.Nothing, nil
+		end
+		if rec ~= nil and tool ~= nil then
+			act(s, intent, rec, tool, character)
+		end
+		return true, nil
+	end
+
+	-- the answers: a refused use's gesture stops; a landed put back sounds; Spot ticks
+	deps.listen(
+		ToolNames.REMOTE.ToolsResult,
+		ToolNames.REMOTE_CLASS[ToolNames.REMOTE.ToolsResult],
+		function(n: any, ok: any, why: any)
+			local sent = if type(n) == "number" then pending[n] else nil
+			if sent == nil then
+				return
+			end
+			pending[n] = nil
+			if ok == true then
+				if sent.act == ACT.PutBack then
+					deps.play(ToolAnim.placeSound(sent.kind, T.Sounds))
+				end
+				return
+			end
+			if sent.act == ACT.Use then
+				anim:stop()
+			end
+			if why == ToolNames.REASON.Spot then
+				deps.play(H.Sounds.Spot)
+			end
+		end
+	)
+
+	-- a food or drink Tool in hand for the first time this session: picked up (answer 33)
+	local charScope = Scope.new()
+	deps.session:add(function()
+		charScope:clean()
+	end)
+	local function watch(character: Model)
+		charScope:clean()
+		charScope:add(character.ChildAdded:Connect(function(child: Instance)
+			local t = if child:IsA(ROBLOX.Tool) then toolOf(character, A.Kind) else nil
+			if t == nil or t ~= child or heard[t.Name] == true then
+				return
+			end
+			heard[t.Name] = true
+			local kind = t:GetAttribute(A.Kind)
+			if type(kind) == "string" then
+				deps.play(ToolAnim.placeSound(kind, T.Sounds))
+			end
+		end))
+	end
+	deps.session:add(player.CharacterAdded:Connect(watch))
+	local now = player.Character
+	if now ~= nil then
+		watch(now)
+	end
+
+	-- the keys: the drop, and the gamepad's bite or sip
+	local DROP, USE = Enum.KeyCode:FromName(T.DropKey), Enum.KeyCode:FromName(T.Hotbar.Gamepad.Use)
+	if DROP == nil or USE == nil then
+		warn("HandTools: no Enum.KeyCode for Kit.Food.Tools.DropKey or Hotbar.Gamepad.Use: that key does nothing")
+	end
+	deps.session:add(UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if processed then
+			return
+		end
+		if DROP ~= nil and input.KeyCode == DROP then
+			tools.press(nil, nil, I.Backspace)
+		elseif USE ~= nil and input.KeyCode == USE then
+			tools.press(nil, nil, I.Gamepad)
+		end
+	end))
+	return tools
+end
+
+return table.freeze(HandTools)
