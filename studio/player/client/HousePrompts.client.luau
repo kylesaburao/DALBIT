@@ -4,9 +4,14 @@
 -- made it; the systems that make prompts change nothing, and a prompt's Enabled, RequiresLineOfSight,
 -- MaxActivationDistance, keys and hold stay its maker's.
 -- Which prompts (HousePromptRules.adopt): each found in the Workspace at start and on DescendantAdded (before it can
--- show) in Roblox's default style is set to Style Custom on this client; one already Custom when found (its maker
--- draws or hides it) or with HudNames.Attr.PromptOff true is left alone. A shown prompt is drawn while it is one this
--- script adopted, still Custom and without PromptOff (HousePromptRules.draws); PromptOff turning true hides it.
+-- show) in Roblox's default style is set to Style Custom on this client and marked adopted with the client-side
+-- attribute HudNames.Attr.PromptHouse (HousePromptRules.Mark.Adopted; the mark lives on the prompt, so it lasts as
+-- long as the prompt); one already Custom when found (its maker draws or hides it), with HudNames.Attr.PromptOff true
+-- or already marked is left alone. A shown prompt is drawn while it is marked adopted, still Custom and without
+-- PromptOff (HousePromptRules.draws); PromptOff turning true hides it.
+-- Failing open: a shown adopted prompt that can't be drawn (HousePromptRules.check: no part to stand on, no cap for the
+-- input; or an error while building the pill, caught) is put back to Style Default and marked
+-- HousePromptRules.Mark.Returned, with one warning naming the prompt and the reason, so Roblox draws it from then on.
 -- What (on ProximityPromptService.PromptShown, gone on PromptHidden and on the prompt's Destroying): a BillboardGui in
 -- the PlayerGui on the prompt's part (its parent, an Attachment or BasePart, or a Model's PrimaryPart), always on top,
 -- moved by the prompt's UIOffset, holding a glass pill (HudText.plate, fully round) at the HUD scale (SettingsRules
@@ -53,7 +58,11 @@ local playerGui = player:WaitForChild(PlayerNames.Roblox.PlayerGui)
 local N = HudLook.Name
 local Input = HousePromptRules.Input
 local OFF = HudNames.Attr.PromptOff
+local HOUSE = HudNames.Attr.PromptHouse
+local Mark = HousePromptRules.Mark
+local Parent = HousePromptRules.Parent
 local CUSTOM = Enum.ProximityPromptStyle.Custom
+local DEFAULT = Enum.ProximityPromptStyle.Default
 local CLEAR = 1 -- a fully clear face (Roblox's transparency scale)
 local INPUT: { [Enum.ProximityPromptInputType]: HousePromptRules.Input } = {
 	[Enum.ProximityPromptInputType.Keyboard] = Input.Keyboard,
@@ -66,15 +75,17 @@ local PRESS: { [Enum.UserInputType]: boolean } = {
 	[Enum.UserInputType.MouseButton1] = true,
 }
 
--- the prompts this script set Custom (weak: a destroyed prompt leaves), and the cleanup of each one drawn now (its
--- Scope's)
-local adopted = setmetatable({} :: { [ProximityPrompt]: boolean }, { __mode = "k" })
+-- the cleanup of each prompt drawn now (its Scope's); an entry leaves when the prompt hides or is destroyed
 local drawn: { [ProximityPrompt]: () -> () } = {}
--- prompts already warned of having no part to stand on (weak), so a prompt shown again doesn't warn again
-local warned = setmetatable({} :: { [ProximityPrompt]: boolean }, { __mode = "k" })
 
 local function isOff(prompt: ProximityPrompt): boolean
 	return prompt:GetAttribute(OFF) == true
+end
+
+-- the prompt's house mark: Mark.Adopted, Mark.Returned, or nil when this script hasn't marked it
+local function markOf(prompt: ProximityPrompt): boolean?
+	local mark = prompt:GetAttribute(HOUSE)
+	return if type(mark) == "boolean" then mark else nil
 end
 
 local function consider(inst: Instance)
@@ -82,23 +93,34 @@ local function consider(inst: Instance)
 		return
 	end
 	local prompt: ProximityPrompt = inst
-	if HousePromptRules.adopt(isOff(prompt), prompt.Style == CUSTOM) then
+	if HousePromptRules.adopt(isOff(prompt), prompt.Style == CUSTOM, markOf(prompt)) then
 		prompt.Style = CUSTOM
-		adopted[prompt] = true
+		prompt:SetAttribute(HOUSE, Mark.Adopted)
 	end
+end
+
+-- the kind of a prompt's parent, and whether it is a Model with a PrimaryPart
+local function parentOf(prompt: ProximityPrompt): (HousePromptRules.Parent, boolean)
+	local parent = prompt.Parent
+	if parent == nil then
+		return Parent.Other, false
+	elseif parent:IsA("Attachment") then
+		return Parent.Attachment, false
+	elseif parent:IsA("BasePart") then
+		return Parent.BasePart, false
+	elseif parent:IsA("Model") then
+		return Parent.Model, parent.PrimaryPart ~= nil
+	end
+	return Parent.Other, false
 end
 
 -- the part a prompt's billboard stands on: its parent Attachment or BasePart, or a Model's PrimaryPart
 local function partOf(prompt: ProximityPrompt): Instance?
 	local parent = prompt.Parent
-	if parent == nil then
-		return nil
-	elseif parent:IsA("Attachment") or parent:IsA("BasePart") then
-		return parent
-	elseif parent:IsA("Model") then
+	if parent ~= nil and parent:IsA("Model") then
 		return parent.PrimaryPart
 	end
-	return nil
+	return parent
 end
 
 local function hide(prompt: ProximityPrompt)
@@ -278,28 +300,22 @@ local function follow(prompt: ProximityPrompt, action: TextLabel, sub: TextLabel
 	end))
 end
 
-local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInputType)
+-- puts a prompt this script can't draw back to Roblox's default style, for good, so Roblox draws it; warns once, as
+-- the mark keeps the script from taking it again
+local function giveBack(prompt: ProximityPrompt, why: string)
 	hide(prompt)
-	if not HousePromptRules.draws(adopted[prompt] == true, isOff(prompt), prompt.Style == CUSTOM) then
-		return
-	end
-	local part = partOf(prompt)
-	if part == nil then
-		if warned[prompt] ~= true then
-			warned[prompt] = true
-			warn("HousePrompts: " .. prompt:GetFullName() .. " has no Attachment, BasePart or PrimaryPart; not drawn")
-		end
-		return
-	end
-	local input: HousePromptRules.Input? = INPUT[inputType]
-	if input == nil then
-		warn("HousePrompts: no cap for input " .. tostring(inputType) .. "; " .. prompt:GetFullName() .. " not drawn")
-		return
-	end
-	local scope = Scope.new()
-	drawn[prompt] = function()
-		scope:clean()
-	end
+	prompt.Style = DEFAULT
+	prompt:SetAttribute(HOUSE, Mark.Returned)
+	warn("HousePrompts: " .. prompt:GetFullName() .. " left to Roblox's own prompt: " .. why)
+end
+
+-- the prompt's billboard and pill on `part`, its Instances and connections in `scope`; returns the billboard
+local function build(
+	prompt: ProximityPrompt,
+	part: Instance,
+	input: HousePromptRules.Input,
+	scope: Scope.Scope
+): BillboardGui
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = HousePromptRules.Name.Billboard
 	billboard.Adornee = part
@@ -316,6 +332,30 @@ local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInpu
 	follow(prompt, action, sub, scope)
 	billboard.Parent = playerGui
 	fit(billboard, face, prompt, scope)
+	return billboard
+end
+
+local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInputType)
+	hide(prompt)
+	if not HousePromptRules.draws(markOf(prompt) == Mark.Adopted, isOff(prompt), prompt.Style == CUSTOM) then
+		return
+	end
+	local kind: HousePromptRules.Parent, hasPrimaryPart: boolean = parentOf(prompt)
+	local input: HousePromptRules.Input? = INPUT[inputType]
+	local reason = HousePromptRules.check(kind, hasPrimaryPart, input ~= nil)
+	local part = partOf(prompt)
+	if reason ~= nil or part == nil or input == nil then
+		giveBack(prompt, if reason ~= nil then reason else HousePromptRules.Reason.NoPart)
+		return
+	end
+	local scope = Scope.new()
+	drawn[prompt] = function()
+		scope:clean()
+	end
+	local ok, result = pcall(build, prompt, part, input, scope)
+	if not ok then
+		giveBack(prompt, "error building the pill: " .. tostring(result))
+	end
 end
 
 -- the script's own connections, for its lifetime

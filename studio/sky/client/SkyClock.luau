@@ -7,6 +7,9 @@
 -- Two places in the cycle, and the reader picks one by name:
 --   skyAt    the sky's place: HoldAt while a jump holds it, else the shared clock's (what the sky looks like now)
 --   clockAt  the shared clock's place, (now - CycleStart) % period, whatever holds the sky
+-- CycleStart is a server time at which the shared clock was at the cycle's start. The server re-bases it when a staff
+-- Cycle cue releases a hold (SkyClock.resume), so the clock carries on from the held place; every reader, a late
+-- joiner too, reads the one value.
 --   countAt  the night count's place: clockAt while onClock (a staff event holds its own sky, NightCount.onClock),
 --            else skyAt; the next event night is counted from it
 --   SkyClock.read(attrs, atmosphere, now) -> Clock?
@@ -30,6 +33,9 @@
 --   SkyClock.eventOn(attrs) -> boolean  -- SkySync's Event is true: an event is on
 --   SkyClock.skyAt(attrs, period, now) -> number?
 --       the sky's place without building a Clock (for a per-frame reader that has the period); nil with no CycleStart
+--   SkyClock.resume(cycleStart, holdAt, now, period) -> number
+--       the CycleStart that puts the shared clock at `holdAt` at server time `now`, in the same cycle count as
+--       `cycleStart` gives at `now` (so the cycle's planned shower stays the one planned)
 -- ModuleScript at ReplicatedStorage.DalbitSky.SkyClock, for the server and the clients. Mirror of
 -- studio/sky/client/SkyClock.luau in the project folder. Offline test: studio/sky/tests/skyclock.luau.
 local NightCount = require("./NightCount")
@@ -88,6 +94,11 @@ function SkyClock.skyAt(attrs: Attrs, period: number, now: number): number?
 		return nil
 	end
 	return NightCount.at(numberOf(attrs, ATTR.HoldAt), cycleStart, now, period)
+end
+
+function SkyClock.resume(cycleStart: number, holdAt: number, now: number, period: number): number
+	local cycles = (now - cycleStart) // period
+	return now - holdAt - cycles * period
 end
 
 -- the seconds of night left and how far into it, at `at`; both nil by day

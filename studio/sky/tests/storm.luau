@@ -1,6 +1,7 @@
 -- Offline tests for the weather's pure modules (brief 34): the storm plan (studio/sky/client/StormPlan.luau), the
--- misty dawn (studio/sky/client/DawnMist.luau), the street's weight (studio/sky/client/Outdoors.luau) and the values
--- they read (studio/sky/client/WeatherConfig.luau). Run from the repo root:
+-- misty dawn (studio/sky/client/DawnMist.luau), the street's weight (studio/sky/client/Outdoors.luau), the rain's fades
+-- (studio/sky/client/RainFade.luau), a staff Cycle out of a stormy night (with studio/sky/client/SkyClock.luau) and
+-- the values they read (studio/sky/client/WeatherConfig.luau). Run from the repo root:
 --     luau studio/sky/tests/storm.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The plan's tests
 -- use their own seeds and settings where a number is asserted, so they don't move when WeatherConfig is tuned.
@@ -9,6 +10,8 @@ local DawnMist = require("../client/DawnMist")
 local Outdoors = require("../client/Outdoors")
 local WeatherConfig = require("../client/WeatherConfig")
 local SkyNames = require("../client/SkyNames")
+local RainFade = require("../client/RainFade")
+local SkyClock = require("../client/SkyClock")
 
 local passed, failed = 0, {}
 
@@ -181,6 +184,67 @@ test("WeatherConfig: frozen, sane, its attributes named in SkyNames", function()
 	for name in WeatherConfig.Attributes do
 		eq((SkyNames.Attr :: any)[name], name, "SkyNames.Attr." .. name)
 	end
+end)
+
+-- the tests' own day for the misty dawn: night from 0, Dawn at 400, Sunrise at 500 and a 300 s morning, a 1000 s
+-- cycle; and their own rain fades
+local DAY_PERIOD, NIGHT_AT = 1000, 50
+local KEY_AT = { Night = 0, Dawn = 400, Sunrise = 500 }
+local MORNING = 300
+local IN_S, OUT_S = 40, 50
+local TOL = 1e-6
+
+test("the rain's fades: up over inS, down over outS, and a stop or rise carries on from the level shown", function()
+	near(RainFade.level(nil, nil, 10, IN_S, OUT_S), 0, "no shower")
+	near(RainFade.level(0, nil, IN_S / 2, IN_S, OUT_S), 0.5, "half way in")
+	near(RainFade.level(0, nil, 1e6, IN_S, OUT_S), 1, "a staff shower never ends")
+	near(RainFade.level(0, 100, 100 + OUT_S / 2, IN_S, OUT_S), 0.5, "half way out")
+	local s, e = RainFade.stop(0.4, 1000, IN_S, OUT_S)
+	near(RainFade.level(s, e, 1000, IN_S, OUT_S), 0.4, "a stop starts from the level shown")
+	near(RainFade.level(s, e, 1000 + 0.4 * OUT_S, IN_S, OUT_S), 0, "and is dry at outS's pace")
+	near(RainFade.level(RainFade.rise(0.4, 1000, IN_S), nil, 1000, IN_S, OUT_S), 0.4, "a rise starts from it")
+end)
+
+test("the fog follows the dawn's weight at most at the rain's fade pace", function()
+	eq(DawnMist.toward(nil, 0.7, 5, IN_S, OUT_S), 0.7, "a first look shows the weight")
+	near(DawnMist.toward(0, 1, IN_S / 4, IN_S, OUT_S), 0.25, "up at 1/inS")
+	near(DawnMist.toward(1, 0, OUT_S / 4, IN_S, OUT_S), 0.75, "down at 1/outS")
+	eq(DawnMist.toward(0.5, 0.52, 10, IN_S, OUT_S), 0.52, "never past the weight")
+	eq(DawnMist.toward(0.5, 0.2, -3, IN_S, OUT_S), 0.5, "no step back in time")
+	-- the dawn's own rise and clear, slower than the fades, pass unchanged
+	local marks = assert(DawnMist.marks(KEY_AT, MORNING, WeatherConfig.Mist))
+	local shown: number? = nil
+	for t = marks.rise - 5, marks.clear + 5, 0.1 do
+		local fog = DawnMist.toward(shown, DawnMist.weight(t, marks), 0.1, IN_S, OUT_S)
+		near(fog, DawnMist.weight(t, marks), "the dawn at " .. t)
+		shown = fog
+	end
+end)
+
+test("Cycle from a held stormy night: no clock jump, no dawn fog, the storm fades at its pace", function()
+	local marks = assert(DawnMist.marks(KEY_AT, MORNING, WeatherConfig.Mist))
+	local start = SEED
+	-- held at Night while the shared clock runs on to Sunrise, where the dawn's fog is full (the night armed it)
+	local now = start + 4 * DAY_PERIOD + KEY_AT.Sunrise
+	local held = { [SkyNames.Attr.CycleStart] = start, [SkyNames.Attr.HoldAt] = NIGHT_AT }
+	local before = assert(SkyClock.skyAt(held, DAY_PERIOD, now))
+	local clockAt = assert(SkyClock.skyAt({ [SkyNames.Attr.CycleStart] = start }, DAY_PERIOD, now))
+	eq(DawnMist.weight(clockAt, marks), 1, "the clock's own place is the dawn's full fog")
+	local cycling = { [SkyNames.Attr.CycleStart] = SkyClock.resume(start, NIGHT_AT, now, DAY_PERIOD) }
+	local after = assert(SkyClock.skyAt(cycling, DAY_PERIOD, now))
+	eq(math.abs(after - before) < TOL, true, "the time shown is the same (" .. before .. ", " .. after .. ")")
+	eq(DawnMist.weight(after, marks), 0, "no dawn fog in the night")
+	-- the fog shown eases to the new place's (none) at the fades' pace, never held
+	local fog = DawnMist.toward(0, DawnMist.weight(after, marks), 1, IN_S, OUT_S)
+	eq(fog, 0, "no fog after the cue")
+	-- the storm cue still on: its rain stays full, as it should
+	local s = now - 3 * IN_S
+	near(RainFade.level(s, nil, now + 600, IN_S, OUT_S), 1, "the storm holds while its cue is on")
+	-- the storm cue back to Auto in the night with no shower planned: down from full over outS, never held
+	local s2, e2 = RainFade.stop(RainFade.level(s, nil, now, IN_S, OUT_S), now, IN_S, OUT_S)
+	near(RainFade.level(s2, e2, now, IN_S, OUT_S), 1, "from the level shown")
+	near(RainFade.level(s2, e2, now + OUT_S / 2, IN_S, OUT_S), 0.5, "half way at outS / 2")
+	near(RainFade.level(s2, e2, now + OUT_S, IN_S, OUT_S), 0, "dry at outS")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
