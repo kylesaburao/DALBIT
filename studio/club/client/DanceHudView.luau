@@ -12,10 +12,11 @@
 -- ScrollGutter added on the right; SectionGap between its sections. The sheet holds the head, which stays: the tab
 -- track (HudTracks.tabs); the controls row (RANDOM, a HudChips RowAction, at the left; GLOWSTICKS and its
 -- HudInputs.switch at the right); the THROW chip across the row (a HudChips Footer), shown only in ECLIPSE with
--- glowsticks on; the speed slider (its rail's labels at each SpeedTickStep); in ECLIPSE the shake slider (labels at each
--- ShakeTickStep), both DanceHudSlider's; then the rule (HudLines.rule). Under it the body scrolls when the sheet has no
--- room for it: one grid per tab, only the open tab's shown, with its thin scrollbar (ScrollBarWidth at
--- ScrollBarTransparency) SectionGap right of the grid, in the panel's right padding.
+-- glowsticks on; the speed slider (its readout a multiple, its rail's labels at each SpeedTickStep); in ECLIPSE the
+-- shake slider (its readout a percent of the tuned shake, no rail labels), both DanceHudSlider's; then the rule
+-- (HudLines.rule). Under it the body scrolls when the sheet has no room for it: one grid per tab, only the open tab's
+-- shown, with its thin scrollbar (ScrollBarWidth at ScrollBarTransparency) SectionGap right of the grid, in the panel's
+-- right padding.
 -- A grid is MoveColumns equal columns RowGap apart (DanceHudLayout.columnWidth), each dance a HudChips Footer chip on the
 -- ink (ink = true) in a cell frame placed by placeChips (DanceHudLayout.cellBox: inset by the chip's outward ring): the
 -- single chips first, then each shop dance the player may not use on a row of its own after them, spanning it
@@ -254,7 +255,7 @@ local function grids(c: Config, body: ScrollingFrame, spec: Spec): ({ Frame }, {
 	return tabGrids, chips
 end
 
--- a slider's rail labels: min to max in steps, each in multiples
+-- the speed slider's rail labels: min to max in steps, each in multiples
 local function ticksOf(c: Config, min: number, max: number, step: number): { DanceHudSlider.Tick }
 	local out = {}
 	for _, v in DanceHudLayout.ticks(min, max, step) do
@@ -273,7 +274,9 @@ local function sliders(w: Widgets, c: Config, head: Frame, spec: Spec): (DanceHu
 		min = c.speed.min,
 		max = c.speed.max,
 		value = spec.speedValue,
-		decimals = c.decimals,
+		readout = function(v: number): string
+			return DanceHudRules.timesText(v, c.decimals, N.Word.Times)
+		end,
 		onChange = spec.onSpeed,
 		read = spec.readSpeed,
 		ticks = ticksOf(c, c.speed.min, c.speed.max, c.speedTickStep),
@@ -286,13 +289,14 @@ local function sliders(w: Widgets, c: Config, head: Frame, spec: Spec): (DanceHu
 		max = c.shake.max,
 		step = c.shake.step,
 		value = spec.shakeValue,
-		decimals = c.decimals,
+		readout = function(v: number): string
+			return DanceHudRules.percentText(v, N.Word.Percent)
+		end,
 		onChange = spec.onShake,
 		-- the value as it is (the default until set), with no notches
 		read = function(v: number?): (number, { number }?)
 			return if v ~= nil then v else c.shake.default, nil
 		end,
-		ticks = ticksOf(c, c.shake.min, c.shake.max, c.shakeTickStep),
 	})
 	shake.root.Visible = false
 	return speed, shake

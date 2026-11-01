@@ -5,7 +5,8 @@
 -- (plan: Kit.Plan's numbers; cfg: Kit.Lifts' values by those names), so the offline tests drive it
 -- (studio/lifts/tests/lifts.luau, service.luau, run.luau). Lifts (ServerScriptService.DalbitLifts.Lifts) re-exports
 -- every function under the same name (Lifts.at, Lifts.doors, ...), which is the API the house's NPCs and ServiceLift
--- call; its header has the contract.
+-- call; its header has the contract. A cab's spots (cab, board) stand deep enough that each one's straight way to the
+-- doorway's middle keeps the path agent's radius (Kit.Npc.AgentRadius, passed in) clear of both jambs.
 --   LiftGeometry.Axis.<a>   -- a door's axis: X ("x", its wall's normal along plan x) or Y ("y")
 --   LiftGeometry.Face.<f>   -- the core's outer faces (Core.floor's names; Kit.Lifts.Service.Landings' face)
 -- ModuleScript at ServerScriptService.DalbitLifts.LiftGeometry. Mirror of studio/lifts/LiftGeometry.luau in the
@@ -220,20 +221,35 @@ function LiftGeometry.depth(door: Door, s: Cab): (number, number, number)
 	return 1, lo, hi
 end
 
--- Up to n plan points inside the car s behind door (cfg: Step, SpotGap, SpotRow): rows across the car (along the
--- door's wall), the first Step in from the door line, each next row SpotGap further in, as many rows as stand Step
+-- Studs in from the cab's door line (its door wall's inner face) where the first row of up to SpotRow spots, SpotGap
+-- apart about the door's middle, stands (cfg: Step, SpotGap, SpotRow; radius: the path agent's, Kit.Npc.AgentRadius):
+-- Step at least, and deep enough that the straight way from the row's outermost spot to the doorway's middle on that
+-- line keeps radius clear of both jambs. A spot d in and o across passes a jamb (h, half the opening, off the middle)
+-- d * h / sqrt(d^2 + o^2) away, so d >= radius * o / sqrt(h^2 - radius^2). The opening must be wider than the agent.
+-- This is the spots' geometry, not a model of a walk: a guest still walks by its path from wherever it stands.
+local function firstRow(door: Door, cfg: SpotCfg, radius: number): number
+	local h = (door.a1 - door.a0) / 2
+	assert(h > radius, "LiftGeometry.cab: the door's opening is no wider than the path agent")
+	local o = (cfg.SpotRow - 1) / 2 * cfg.SpotGap
+	return math.max(cfg.Step, radius * o / math.sqrt(h * h - radius * radius))
+end
+
+-- Up to n plan points inside the car s behind door (cfg: Step, SpotGap, SpotRow; radius: the path agent's): rows
+-- across the car (along the door's wall), the first firstRow in from the door line (so every spot's straight
+-- way to the doorway's middle clears the jambs by radius), each next row SpotGap further in, as many rows as stand Step
 -- clear of the back wall; across, SpotGap apart about the door's middle.
-function LiftGeometry.cab(door: Door, s: Cab, n: number, cfg: SpotCfg): { Point }
+function LiftGeometry.cab(door: Door, s: Cab, n: number, cfg: SpotCfg, radius: number): { Point }
 	local out, frontIn, backIn = LiftGeometry.depth(door, s)
 	local depth = math.abs(backIn - frontIn)
-	local rows = math.max(1, (depth - 2 * cfg.Step) // cfg.SpotGap + 1)
+	local first = firstRow(door, cfg, radius)
+	local rows = math.max(1, (depth - first - cfg.Step) // cfg.SpotGap + 1)
 	n = math.min(n, rows * cfg.SpotRow)
 	local list = {}
 	for i = 1, n do
 		local row = (i - 1) // cfg.SpotRow
 		local inRow = math.min(cfg.SpotRow, n - row * cfg.SpotRow)
 		local col = (i - 1) % cfg.SpotRow
-		local u = frontIn + out * (cfg.Step + row * cfg.SpotGap)
+		local u = frontIn + out * (first + row * cfg.SpotGap)
 		local v = door.mid + out * (col - (inRow - 1) / 2) * cfg.SpotGap
 		table.insert(list, LiftGeometry.at(door, u, v))
 	end
@@ -242,12 +258,13 @@ end
 
 -- Up to n boarding spots (plan points) inside the car s behind door, each SpotGap clear of every body already there
 -- (taken: plan points, the cab's riders and other parties' spots) and of the spots chosen before it, as the party's
--- own spots stand apart (cfg: Step, SpotGap, SpotRow, BoardPitch). The party's own spots (LiftGeometry.cab, in order) are kept
--- where they are clear; each that is not gives way to the nearest clear point of the cab's floor grid (BoardPitch
--- apart, from the first spot row to Step short of the back wall, and across between the outermost spots); with no
--- clear point left a spot is dropped, so there are fewer than n.
-function LiftGeometry.board(door: Door, s: Cab, n: number, taken: { Point }, cfg: BoardCfg): { Point }
-	local own = LiftGeometry.cab(door, s, n, cfg)
+-- own spots stand apart (cfg: Step, SpotGap, SpotRow, BoardPitch; radius: the path agent's). The party's own spots
+-- (LiftGeometry.cab, in order) are kept where they are clear; each that is not gives way to the nearest clear point of
+-- the cab's floor grid (BoardPitch apart, from the first spot row, firstRow, to Step short of the back wall,
+-- and across between the outermost spots), so a moved spot clears the jambs as the party's own do; with no clear point
+-- left a spot is dropped, so there are fewer than n.
+function LiftGeometry.board(door: Door, s: Cab, n: number, taken: { Point }, cfg: BoardCfg, radius: number): { Point }
+	local own = LiftGeometry.cab(door, s, n, cfg, radius)
 	local chosen: { Point } = {}
 	-- floating-point slack only: points exactly SpotGap apart (the party's own spots) count as clear
 	local least = cfg.SpotGap - 1e-6
@@ -271,9 +288,10 @@ function LiftGeometry.board(door: Door, s: Cab, n: number, taken: { Point }, cfg
 	local out, frontIn, backIn = LiftGeometry.depth(door, s)
 	local depth = math.abs(backIn - frontIn)
 	local half = (cfg.SpotRow - 1) / 2 * cfg.SpotGap
+	local first = firstRow(door, cfg, radius)
 	local grid: { Point } = {}
-	for row = 0, math.max(0, (depth - 2 * cfg.Step) // cfg.BoardPitch) do
-		local u = frontIn + out * (cfg.Step + row * cfg.BoardPitch)
+	for row = 0, math.max(0, (depth - first - cfg.Step) // cfg.BoardPitch) do
+		local u = frontIn + out * (first + row * cfg.BoardPitch)
 		for col = 0, 2 * half // cfg.BoardPitch do
 			table.insert(grid, LiftGeometry.at(door, u, door.mid - half + col * cfg.BoardPitch))
 		end
