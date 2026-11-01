@@ -2,8 +2,9 @@
 -- 65) with the real Kit.Celeb: every star's card draws both faces in its style's colours and fonts, says what its
 -- decision says (UNBROKEN's wordmark, the member's name and role and a signature; ODA RYU's name, brush signature and
 -- seal), names no Moonlight, has no middle dot, keeps its shapes on the card and its type inside the margin, clear of
--- other type and of the motif's shapes; in the hand it stands up from the pinch with its front ahead. Run from the repo
--- root with studio/services/ServerScriptService/DalbitCeleb/tests/run.sh (it makes the stubbed Kit copy first).
+-- other type and of the motif's shapes; in the hand it hangs from the pinch in front of the hand with its front
+-- ahead. Run from the repo root with studio/services/ServerScriptService/DalbitCeleb/tests/run.sh (it makes the
+-- stubbed Kit copy first).
 local Kit = require("../../../../npc/tests/.kitcheck/Kit")
 local CelebCard = require("../CelebCard")
 
@@ -162,24 +163,35 @@ test("the type keeps the card's margin and stands clear of other type and of the
 	end
 end)
 
-test("the card in the hand: standing up from the pinch, its front ahead of the holder and turned up a little",
-	function()
-	-- CelebCard.grip's moves, worked in the hand's axes (x right, y up, z back: a Roblox part's, ahead is -z) the way
-	-- Celeb's attach applies them: out along -z, then the tilt about x (a CFrame.Angles x turn), then up along the
-	-- turned card's y. The card's front is its Front face (CelebCard.model), its normal the card's -z
-	local g = CelebCard.grip(C)
+-- hand depths (studs along the hand's z) the grip must clear: R6's right arm is 1 stud deep, an R15 hand a few tenths,
+-- and scaled avatars anywhere between
+local HAND_DEPTHS = { 0.2, 0.3, 0.5, 1 }
+
+test("the card in the hand: hanging from the pinch in front of the hand, clear of the arm, its front ahead", function()
+	-- CelebCard.grip's moves, worked in the hand's axes (x right, y up the forearm, z back: a Roblox part's, ahead is
+	-- -z) from the pinch (the hand's foot, so the hand spans y 0..its height and z -depth/2..depth/2) the way Celeb's
+	-- attach applies them: out along -z, then the tilt about x (a CFrame.Angles x turn), then down along the turned
+	-- card's -y. The card's front is its Front face (CelebCard.model), its normal the card's -z
 	local h, thick = C.Card.size[2], C.Card.thick
-	local c, s = math.cos(g.tilt), math.sin(g.tilt)
-	local cardY = { 0, c, s } -- the card's up after the tilt
-	local front = { 0, s, -c } -- its front's normal after the tilt
-	local centre = { 0, g.up * cardY[2], -g.out + g.up * cardY[3] }
-	check(front[3] < -math.cos(math.rad(45)), "the front faces ahead of the holder")
-	check(front[2] > 0, "the front turned up toward a standing viewer, not down to the floor")
-	check(cardY[2] > math.cos(math.rad(45)), "the card stands up, not lying flat or edge-on")
-	check(centre[2] > 0, "the card is held up, its centre above the fingers")
-	check(g.up < h / 2, "its lower edge inside the pinch")
-	check(g.up > h / 4, "most of the card above the pinch, its face clear of the hand")
-	check(g.out >= thick / 2, "its back clear of the fingers' point")
+	for _, depth in HAND_DEPTHS do
+		local g = CelebCard.grip(C, depth)
+		local c, s = math.cos(g.tilt), math.sin(g.tilt)
+		local cardY = { 0, c, s } -- the card's up after the tilt
+		local front = { 0, s, -c } -- its front's normal after the tilt
+		local centre = { 0, -g.down * cardY[2], -g.out - g.down * cardY[3] }
+		-- the card's back face at its top edge, the point nearest the hand and the arm above it
+		local topY = centre[2] + h / 2 * cardY[2] - thick / 2 * front[2]
+		local topZ = centre[3] + h / 2 * cardY[3] - thick / 2 * front[3]
+		check(front[3] < -math.cos(math.rad(45)), "the front faces ahead of the holder")
+		check(front[2] > 0, "the front turned up toward a standing viewer, not down to the floor")
+		check(cardY[2] > math.cos(math.rad(45)), "the card hangs upright, not lying flat or edge-on")
+		check(centre[2] < 0, "the card hangs below the fingers, away from the forearm")
+		check(g.down < h / 2, "its upper edge inside the pinch")
+		check(g.down > h / 4, "most of the card below the pinch, past the fingertips")
+		check(g.out > depth / 2, "pushed out past half the hand's depth")
+		check(topZ < -depth / 2, "its back clear of the hand's front at the pinch, depth " .. depth)
+		check(topY < h / 2, "its top edge near the pinch, short of the forearm")
+	end
 end)
 
 test("an unknown star is refused", function()
