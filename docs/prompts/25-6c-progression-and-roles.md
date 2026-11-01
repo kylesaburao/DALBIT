@@ -111,3 +111,19 @@ Answers (2026-10-31)
    left 7 small points: the lightstick grip, the cove glow, the mirrors without sheen, the 151 vitrine's
    floor pool, the scarf under a jacket, the room's overall darkness, and the wordmark breaking up at
    distance. None blocks 6c1. They are kept for a later polish pass, not fixed now.
+
+9. **Priority report: a shop item can be equipped without buying it (the user, 2026-10-31, in the published
+   game; logged at shutdown, not yet assigned).**
+   The likely explanation is that this is by design for STAFF. Brief 25 answer 3, the user's own request
+   ("STAFF use all shop items free"), lets a player with the sky's staff attribute equip and use every item
+   the shop sells without owning it. That's `ProfileRules.usable(p, id, staff)`
+   (studio/services/ReplicatedStorage/DalbitProfile/ProfileRules.luau:266-275) and Profile.server.luau's
+   header lines 35-37. Nothing is stored as owned and no MOON is spent. The place owner and the staff
+   group get the staff attribute.
+   First check: was the user's account STAFF in that server?
+   - If yes, it's working as designed. Decide with the user whether STAFF's free use should be visible as
+     such (for example, a STAFF tag on the item instead of EQUIP) so it doesn't look like a bug.
+   - If not, it's a real **priority bug**. The Equip request must refuse any item `usable` rejects, and
+     the client must show BUY rather than EQUIP for an unowned item. Check the server's Equip handler for a
+     path that skips `usable`, and the staff attribute being set for non-staff players.
+   Owner when assigned: builder5 (6c1). Repro on a test place with a scripted non-staff participant.
