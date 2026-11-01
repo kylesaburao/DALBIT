@@ -5599,8 +5599,6 @@ Kit.ClubLife = {
 		PanelTransparency = 0,        -- the panel's matte black ink: solid
 		PanelEdgeTransparency = 0.78, -- the ink panel's white edge line: faint
 		HairlineTransparency = Kit.Display.RingTransparency, -- a resting chip's or switch's ring
-		ActiveFillTransparency = 0.8, -- the faint violet fill of the playing move
-		                      -- (b5 Kit.Display AccentFillTransparency when it lands)
 		ScrollBarTransparency = 0.55, -- the dance grid's scrollbar thumb (Kit.Display.ScrollBarWidth wide): quieter than a
 		                      -- resting ring
 		NotchHeight = 6,      -- a speed notch's tick across the rail, under the knob's diameter

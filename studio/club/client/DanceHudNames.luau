@@ -51,7 +51,6 @@ DanceHudNames.Config = table.freeze({
 	InClubAttribute = "InClubAttribute",
 	DisabledTransparency = "DisabledTransparency",
 	HairlineTransparency = "HairlineTransparency",
-	ActiveFillTransparency = "ActiveFillTransparency",
 	FadeTime = "FadeTime",
 	DisplayOrder = "DisplayOrder",
 	PanelTransparency = "PanelTransparency",
@@ -106,6 +105,7 @@ DanceHudNames.Display = table.freeze({
 	TrackBorderTransparency = "TrackBorderTransparency",
 	RailFillTransparency = "RailFillTransparency",
 	RailBorderTransparency = "RailBorderTransparency",
+	AccentFillTransparency = "AccentFillTransparency",
 })
 
 DanceHudNames.Emotes = table.freeze({

@@ -3,7 +3,7 @@
 -- offline test (studio/club/tests/dancehud.luau) drives them.
 --
 --   DanceHudRules.pillLook(active, ready, roles, alphas) -> Look
---       a pill's look: active (the accent ring at full, its fill at ActiveFillTransparency, its words Primary), resting
+--       a pill's look: active (the accent ring at full, its fill at AccentFillTransparency, its words Primary), resting
 --       (the LED hairline at HairlineTransparency, no fill, Secondary) or unavailable (the hairline at
 --       DisabledTransparency, no fill, Disabled); `roles` names the three text roles, `alphas` the transparencies
 --   DanceHudRules.randomPool(slices) -> { Slice }   the dances random mode draws from: every solo anim dance (the pair

@@ -112,7 +112,9 @@ function DanceHudControls.setOn(switch: Switch, on: boolean, c: Config)
 	switch.on = on
 	local x = DanceHudLayout.thumbX(on, switch.innerW, switch.innerH, c.switchThumb)
 	local y = (switch.innerH - c.switchThumb) / 2
-	local ring = if on then { Color = switch.accent, Transparency = 0 } else { Color = c.ledColor, Transparency = c.hairAlpha }
+	local ring = if on
+		then { Color = switch.accent, Transparency = 0 }
+		else { Color = c.ledColor, Transparency = c.hairAlpha }
 	TweenService:Create(switch.ring, c.fade, ring):Play()
 	TweenService:Create(switch.thumb, c.fade, {
 		Position = UDim2.fromOffset(x, y),
