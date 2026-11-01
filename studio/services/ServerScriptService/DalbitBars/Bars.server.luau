@@ -16,11 +16,13 @@
 -- Model above the seat holding a Tower.PlaceName Attachment), or at the seat's place on its top elsewhere, with the POUR
 -- prompt for the Player who ordered it (tagged, its owner's UserId on it; TowerClient shows it to that player alone).
 -- The pour hands everyone seated there (the booth's Seats; elsewhere the place's Seats within Kit.Food.Eat.Reach) and the
--- orderer a coupe (BarModels.coupe welded in the right hand as Kit.Food.Eat's Held model, HeldItem Tower.Item, HeldKind
--- Kit.Bars.HeldKind, through a CelebHeld of its own), takes that many coupes off the tower, and starts builder2's toast
--- with them (Toast.start, kind Tower.Kind, key the seat's table key). A coupe goes when something else takes the hand,
--- on the player's put-back (the Act remote's "drop", which Eat refuses for a hand it did not fill) or with the
--- character. Every builder2 module is found when it is there; without the food runtime nothing here runs.
+-- orderer a coupe, takes that many coupes off the tower, and starts builder2's toast with them (Toast.start, kind
+-- Tower.Kind, key the seat's table key). A player's coupe is a full glass tool (brief 37 answer 65: Eat.give, recipe
+-- and FoodItem Tower.Item, FoodKind Kit.Bars.HeldKind, its look BarModels.coupe), sipped, toasted and carried as any
+-- glass tool, and not laid on a table (no table model draws it). An NPC's is BarModels.coupe welded in the right hand as
+-- Kit.Food.Eat's Held model (HeldItem Tower.Item, HeldKind Kit.Bars.HeldKind) through a CelebHeld of its own; it goes when
+-- something else takes the hand or with the character. Every builder2 module is found when it is there; without the
+-- food runtime nothing here runs.
 -- The jeongja's way (decision 27): FoodBus.setRoute(Kit.Lifts.GARDEN, fn) gives a server's walk on the Sky Garden floor
 -- between the 181 landing and Jeongja_1 as JeongjaRoute.path's points (ServerStorage.DalbitContext: the navmesh points
 -- to the pool landing, the stepping stones, the plinth, the maru's entry and the stand, then the walk's goal), bare
@@ -85,10 +87,13 @@ local function attach(character: Model, coupe: Model): boolean
 	return true
 end
 
+-- a coupe's model, loose: the NPC's in the hand, the player's tool's look
+local function coupeModel(): Model
+	return BarModels.coupe(nil :: any, E.HeldName, 0, 0, 0)
+end
+
 local coupes = CelebHeld.new(Kit.Celeb, {
-	card = function()
-		return BarModels.coupe(nil :: any, E.HeldName, 0, 0, 0)
-	end,
+	card = coupeModel,
 	attach = attach,
 	drop = function(character)
 		local eat = food("Eat")
@@ -98,15 +103,24 @@ local coupes = CelebHeld.new(Kit.Celeb, {
 	end,
 })
 
--- the player's put-back: Eat refuses it for a hand it did not fill, so the coupe goes here
-task.spawn(function()
-	local act = ReplicatedStorage:WaitForChild(E.WorkspaceFolder):WaitForChild(E.RemotesName):WaitForChild(E.RemoteAct)
-	act.OnServerEvent:Connect(function(player, what)
-		if what == "drop" and player.Character then
-			coupes.clear(player.Character, B.HeldKind)
-		end
-	end)
-end)
+-- a player's coupe: a full glass tool (Eat.give), refused at the carry limit (the hotbar shows HANDS FULL)
+local function giveTool(character: Model): boolean
+	local eat = food("Eat")
+	if not eat then
+		return false
+	end
+	local ok, given, why = pcall(eat.give, character, TW.Item, {
+		[A.FoodKind] = B.HeldKind,
+		[A.FoodItem] = TW.Item,
+	}, coupeModel)
+	if not ok then
+		warn("Bars: the tower's coupe for " .. character.Name .. ": " .. tostring(given))
+	end
+	if ok and given ~= true and why ~= nil then
+		warn("Bars: no coupe for " .. character.Name .. " (" .. tostring(why) .. ")")
+	end
+	return ok and given == true
+end
 
 -- ---------------------------------------------------------------- where at a seat
 local castParams = RaycastParams.new()
@@ -264,6 +278,9 @@ local towers = Tower.new(TW, {
 		return player.Character
 	end,
 	give = function(character: Model): boolean
+		if Players:GetPlayerFromCharacter(character) ~= nil then
+			return giveTool(character)
+		end
 		coupes.put(character, TW.Item, B.HeldKind)
 		return coupes.card(character) ~= nil
 	end,
@@ -331,7 +348,8 @@ local function lay(tray)
 			for k, v in piece.attrs do
 				attrs[k] = v
 			end
-			local entry = TableItems.add(folder, piece.recipe, TableItems.pivot(spot.x, spot.y, spot.z, spot.yaw), attrs)
+			local entry =
+				TableItems.add(folder, piece.recipe, TableItems.pivot(spot.x, spot.y, spot.z, spot.yaw), attrs)
 			TableItems.seat(entry, seat)
 			table.insert(laid, entry)
 		else

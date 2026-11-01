@@ -102,6 +102,22 @@ test("sips: a soju shot 1, beer and champagne 3, a water cup 2, any other glass 
 	eq(ToolRules.sipsFor(nil, SIPS), SIPS.Default, "no recipe")
 end)
 
+test("sips left: a glass's fill in whole sips of its total, as a sip steps it down (answers 35, 53)", function()
+	local Interact = require("../Interact")
+	for _, total in { 1, 2, 3 } do
+		eq(ToolRules.sipsLeft(1, total), total, "full: every sip")
+		eq(ToolRules.sipsLeft(0, total), 0, "empty: none")
+		local fill, left = 1, total
+		while fill > 0 do
+			fill = Interact.sip(fill, total)
+			left -= 1
+			eq(ToolRules.sipsLeft(fill, total), left, "a sip takes one")
+		end
+	end
+	eq(ToolRules.sipsLeft(1.5, 3), 3, "never past its total")
+	eq(ToolRules.sipsLeft(-1, 3), 0, "never below none")
+end)
+
 test("a dance or emote stows food tools; drinks stay out (answers 22, 87)", function()
 	for _, kind in { I.Piece, I.Wrap, I.Side, I.Morsel, I.Rice, I.Spoonful } do
 		eq(ToolRules.stows(kind, true), true, kind)
@@ -124,6 +140,24 @@ test("a Tool with the gear attribute is gear (answer 16)", function()
 	eq(ToolRules.isGear(GEAR), true)
 	eq(ToolRules.isGear(nil), false)
 	eq(ToolRules.isGear(""), false, "an empty value")
+end)
+
+test("a kind's name: a drink or not, and the utensil it rides on", function()
+	eq(ToolRules.isDrink(Hand.ITEM.Glass), true)
+	eq(ToolRules.isDrink(Hand.ITEM.Cup), true)
+	eq(ToolRules.isDrink(Hand.ITEM.Piece), false)
+	eq(ToolRules.isDrink("NoSuchKind"), false)
+	eq(ToolRules.utensilFor(Hand.ITEM.Spoonful), Hand.UTENSIL.Spoon)
+	eq(ToolRules.utensilFor(Hand.ITEM.Piece), Hand.UTENSIL.Chopsticks)
+	eq(ToolRules.utensilFor(Hand.ITEM.Glass), Hand.UTENSIL.None)
+	eq(ToolRules.utensilFor("NoSuchKind"), Hand.UTENSIL.Chopsticks)
+end)
+
+test("a carried spoonful's entry is made as a morsel; the other kinds as themselves", function()
+	eq(ToolRules.laysAs(Hand.ITEM.Spoonful), Hand.ITEM.Morsel)
+	for _, kind in { Hand.ITEM.Morsel, Hand.ITEM.Side, Hand.ITEM.Wrap, Hand.ITEM.Piece } do
+		eq(ToolRules.laysAs(kind), kind, kind)
+	end
 end)
 
 test("the tool acts and remotes are named once and frozen", function()

@@ -40,7 +40,8 @@
 -- goes out once per reason (FoodWire.sayOnce).
 -- FoodBus gets keyOf (Tables.grillKeyOf: a seat's grill key only; a party with none orders no raw meat), placeOf (a
 -- Seat's table key and menu place, a grill's or a tablet place's), trayFor, trayForJob and setDown (FoodTray's), hasFood,
--- npcGrill, help and sendGift. The kitchen's time is Life's os.clock(); grill time is FoodWorld.now.
+-- npcGrill, help and sendGift, and, once Eat has connected, collectEmpty (Eat.collectEmpty: the servers' tidy of an
+-- empty glass or cup laid back). The kitchen's time is Life's os.clock(); grill time is FoodWorld.now.
 -- Connections: the Grill remote, FoodBus.Delivered, FoodBus.JobDone (the grate's) and the Players events last as long
 -- as this script; each player's and character's last as long as that Instance; each prompt's as long as the prompt.
 -- Script at ServerScriptService.DalbitFood.Food. Mirror of studio/services/ServerScriptService/DalbitFood/Food.server.luau
@@ -246,8 +247,10 @@ if eatConnected then
 		stewWater = stewWater,
 		say = report,
 	}))
+	-- the servers' tidy (brief 37 answers 29, 81): an empty glass or cup laid back is theirs to collect
+	FoodBus.collectEmpty = Eat.collectEmpty
 else
-	report(MODULE.Eat, "Food: Eat is not connected: no drink hooks and no stew beat")
+	report(MODULE.Eat, "Food: Eat is not connected: no drink hooks, no stew beat and no tidy of empty glasses")
 end
 -- each live stew pot's beat (Eat.stewStep: its ClearPot once it has boiled dry), on the loop's tick
 local function stewBeat()

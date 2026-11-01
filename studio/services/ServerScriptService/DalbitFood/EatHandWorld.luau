@@ -5,7 +5,8 @@
 --
 --   EatHandWorld.install(world, m)   adds actor, entryOf, liftFacts, nearestFree, spotInfo, standing, landing, holdTool,
 --       holdCarried (an entry carried whole on the utensil: Held, its holder EatHeldModel's, the morsel on the pair),
---       mintPiece, pieceOf, isHeld, moveEntry, settingKey, layEntry, setHand, positionOf and distanceTo (EatHand.HandWorld); m: { V (Kit.Food.Eat),
+--       mintPiece, pieceOf, isHeld, moveEntry, settingKey, layEntry, setHand, positionOf and distanceTo (EatHand.HandWorld),
+--       and tablesFolder(key) -> Folder? (Tables/<key>, made when missing; the carried tools lay there); m: { V (Kit.Food.Eat),
 --       A (Kit.Food.Detail.Attr), Kit, Tables, Grill, TableItems, Hand, Spots, FoodModels }
 --   EatHandWorld.LAID                 what a lay becomes, by its Hand.ITEM kind: { recipe, carried, classed }
 --   EatHandWorld.laidAttrs(kind, source, spotId, names) -> recipe?, attrs?   pure: a lay's recipe and attributes (nil for
@@ -20,7 +21,7 @@
 -- spot it stands on; a morsel, a side and a wrap stand as FoodKind EatNames.KIND.Morsel (HandRules.lift carries one
 -- whole, so a laid one is lifted again itself, a wrap or side as its own kind: liftFacts' laid), a leaf as its own kind.
 -- A point landing on a Plate spot stands on the plate's well (FoodModels.wellTop), on a Scrap spot on the scrap dish's
--- floor (FoodModels.scrapFloor), not their foot.
+-- floor (FoodModels.scrapFloor), not their foot (Spots.raise, which the hand's ghost shares).
 -- Values: Kit.Food.Eat (WorkspaceFolder, TablesFolder, Piece), Kit.Food.Table (SettingsFolder, SideGrillClass),
 -- Kit.Food.Hand (Tools, KimchiBanchan), Kit.Food.Detail.Attr.
 -- ModuleScript at ServerScriptService.DalbitFood.EatHandWorld. Mirror of
@@ -83,11 +84,8 @@ function EatHandWorld.install(world: any, m: any)
 	local V, A, Kit, Tables, Grill, TableItems, Hand, Spots =
 		m.V, m.A, m.Kit, m.Tables, m.Grill, m.TableItems, m.Hand, m.Spots
 	local H, SA = Kit.Food.Hand, Spots.ATTR
-	-- what a point landing stands on, over its spot's Pivot (the dish's foot): a plate's well, the scrap dish's floor
-	local standOn: { [string]: number } = {
-		[Spots.KIND.Plate] = m.FoodModels.wellTop(),
-		[Spots.KIND.Scrap] = m.FoodModels.scrapFloor(),
-	}
+	-- what a point landing stands on, over its spot's Pivot (the dish's foot): Spots.raise, as the hand's ghost
+	local heights = { well = m.FoodModels.wellTop(), scrap = m.FoodModels.scrapFloor() }
 	local layNames: LayNames =
 		{ A = A, spot = SA.Spot, item = Hand.ENTRY.Item, sideClass = Kit.Food.Table.SideGrillClass }
 	local Players = game:GetService("Players")
@@ -121,6 +119,8 @@ function EatHandWorld.install(world: any, m: any)
 		local plane = Tables.plane(key)
 		return tables:FindFirstChild(key) or TableItems.table(tables, key, if plane ~= nil then plane.Position else nil)
 	end
+
+	world.tablesFolder = tablesFolder
 
 	function world.actor(char: Inst): any
 		local player = Players:GetPlayerFromCharacter(char)
@@ -194,7 +194,7 @@ function EatHandWorld.install(world: any, m: any)
 	-- floor); an area spot (Spots.AREA) at the hand's point clamped into its Size
 	function world.landing(spot: any, at: any): any
 		local pivot = spot.pivot
-		local lift = standOn[spot.kind]
+		local lift = Spots.raise(spot.kind, heights)
 		if lift ~= nil then
 			return pivot * CFrame.new(0, lift, 0)
 		end
