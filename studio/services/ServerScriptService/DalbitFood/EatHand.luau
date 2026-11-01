@@ -1,0 +1,332 @@
+--!strict
+-- The hand's pick, place, return and cut (part of Eat; phase 6b3-B2, brief 31; contracts C1 to C4): pure Luau on
+-- EatHold's act context and a world of functions, no Roblox API, so the offline tests (tests/hand.luau) drive every rule,
+-- a contested grab between two diners included. One thing in hand (C3): the held record is EatHold's, with the hand's
+-- fields (hand, utensil, from, grill); the utensil follows the item (Hand.UTENSIL_FOR: the auto-swap at the tool rest
+-- needs no act), and the scissors are a utensil held with nothing in hand.
+--   Pick: an entry (HandRules.lift: whole, or one morsel, spoonful, strip, side or leaf off a dish that stays) or a grill
+--     piece (HandRules.grillLift; it leaves the grill as a frozen Piece entry in the hand, HeldFrom its grill ref). A
+--     target someone else holds snaps to the nearest free one like it within Kit.Food.Hand.SnapRadius of it, else the
+--     grab misses (Missed).
+--   Place: onto a spot that accepts the held kind and has room (Spots.room over the entries standing there; the grill's
+--     room is its slots, C4): a whole item moves there (its Pivot the spot's landing, its Spot the spot); a morsel, side
+--     or leaf is laid there as a new entry; onto the Grill spot a strip off a platter goes on as a strip, a side as a
+--     side, and a held grill piece back on turned over (a pick and place is the flip, item 43).
+--   Return (right-click): back where it came from: a whole item's entry shows again where it stood, a dish's morsel goes
+--     back to the dish, a grill piece back on the grill where it lay, unturned; the scissors back on the rest.
+--   Cut: the scissors at `at` (0..1 along the strip) on a grill piece (Grill.cut through FoodGrillHand).
+--
+--   EatHand.HAND                      the hand dispatch's rows for these acts: { [Hand.ACT] = { call, args } } (Eat.HAND)
+--   EatHand.acts(ctx, world, rules) -> HandActs   { handPick, handPlace, handReturn, handCut, utensilOf }; rules:
+--       { Hand, HandRules, Spots, cfg = { lift (HandRules.LiftCfg), snap (Kit.Food.Hand.SnapRadius), sideClass
+--       (Kit.Food.Table.SideGrillClass) }, grill = () -> FoodGrillHand's acts? (EatGrill.get) }
+-- Every act returns ok and, refused, a Hand.REASON. Types: HandWorld, Rules, HandActs.
+-- ModuleScript at ServerScriptService.DalbitFood.EatHand. Mirror of
+-- studio/services/ServerScriptService/DalbitFood/EatHand.luau.
+local EatHold = require("./EatHold")
+local EatNames = require("./EatNames")
+
+local HELD = EatNames.HELD
+
+type Diner = any
+type Entry = any
+type Ctx = EatHold.Ctx
+type Rec = EatHold.HeldRecord
+
+-- a spot as the world reads it (TableItems.spotsOf's SpotInfo)
+export type SpotInfo = { id: string, kind: string, capacity: number, pivot: any, size3: any }
+
+export type HandWorld = {
+	actor: (char: Diner) -> any,
+	entryOf: (key: string, id: string) -> Entry?,
+	holderOf: (entry: Entry) -> Diner?,
+	liftFacts: (entry: Entry) -> any,
+	recipeOf: (entry: Entry) -> string?,
+	item: (entry: Entry) -> string?,
+	nearestFree: (entry: Entry, radius: number) -> Entry?,
+	spotOf: (key: string, spotId: string) -> SpotInfo?,
+	standing: (key: string, spotId: string) -> number,
+	landing: (spot: SpotInfo, at: any) -> any,
+	hold: (char: Diner, entry: Entry) -> Entry?,
+	holdTool: (char: Diner, source: Entry, utensil: string) -> Entry?,
+	mintPiece: (char: Diner, key: string, piece: any) -> Entry?,
+	pieceOf: (entry: Entry) -> any,
+	moveEntry: (entry: Entry, at: any, spotId: string) -> (),
+	layEntry: (key: string, kind: string, source: Entry, at: any, spotId: string) -> Entry?,
+	consume: (entry: Entry) -> (),
+	setHeld: (char: Diner, item: string?, kind: string?) -> (),
+	setHand: (char: Diner, utensil: string?, from: string?) -> (),
+	positionOf: (at: any) -> any,
+}
+
+export type Rules = {
+	Hand: any,
+	HandRules: any,
+	Spots: any,
+	cfg: { lift: any, snap: number, sideClass: { [string]: string } },
+	grill: () -> any?,
+}
+
+export type HandActs = {
+	handPick: (char: Diner, key: string, id: string, pieceId: string?) -> (boolean, string?),
+	handPlace: (char: Diner, key: string, spotId: string, at: any?) -> (boolean, string?),
+	handReturn: (char: Diner) -> (boolean, string?),
+	handCut: (char: Diner, key: string, pieceId: string, at: number) -> (boolean, string?),
+	utensilOf: (char: Diner) -> string,
+}
+
+local EatHand = {}
+
+-- the dispatch rows (Eat.HAND): the api function each act calls and the shapes of its arguments (HandServer decodes)
+local ARG = EatNames.ARG
+EatHand.HAND = table.freeze({
+	Pick = { call = "handPick", args = { ARG.Key, ARG.Name, ARG.OptName } },
+	Place = { call = "handPlace", args = { ARG.Key, ARG.Name, ARG.OptVector } },
+	Return = { call = "handReturn", args = {} },
+	Cut = { call = "handCut", args = { ARG.Key, ARG.Name, ARG.Number } },
+})
+
+function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules): HandActs
+	local Hand, HandRules, cfg = rules.Hand, rules.HandRules, rules.cfg
+	local A, R, I, U = Hand.ACT, Hand.REASON, Hand.ITEM, Hand.UTENSIL
+	local held = ctx.held
+	local scissors: { [Diner]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
+	local function legacy(kind: string): string
+		if kind == I.Glass or kind == I.Cup then
+			return HELD.Glass
+		elseif kind == I.Bottle or kind == I.Water then
+			return HELD.Bottle
+		end
+		return HELD.Food
+	end
+
+	local function utensilOf(char: Diner): string
+		local rec = held[char]
+		if rec ~= nil and rec.utensil ~= nil then
+			return rec.utensil
+		end
+		return if scissors[char] == true then U.Scissors else U.Chopsticks
+	end
+
+	local function facts(char: Diner): any
+		local rec = held[char]
+		return {
+			alive = ctx.world.alive(char),
+			holding = if rec ~= nil then rec.hand else nil,
+			utensil = utensilOf(char),
+			class = nil,
+			member = true,
+			seatedHere = true,
+			inReach = true,
+		}
+	end
+
+	local function take(char: Diner, rec: Rec)
+		scissors[char] = nil
+		held[char] = rec
+		world.setHeld(char, rec.item, rec.hand)
+		world.setHand(char, rec.utensil, rec.from)
+		ctx.emit(char, A.Pick, rec.item)
+	end
+
+	local function grillPick(char: Diner, key: string, pieceId: string): (boolean, string?)
+		local g, n = rules.grill(), tonumber(pieceId)
+		local f = facts(char)
+		local gf = if g ~= nil and n ~= nil then g.facts(key, n) else nil
+		f.taken = gf == nil -- the piece is off the grill: a tablemate took it a moment earlier
+		local ok, why = HandRules.check(A.Pick, f)
+		if not ok then
+			return false, why
+		end
+		local kind = HandRules.grillLift(gf)
+		local piece = (g :: any).lift(key, n, world.actor(char))
+		local entry = if piece ~= nil then world.mintPiece(char, key, piece) else nil
+		if entry == nil then
+			return false, R.Missed
+		end
+		take(char, {
+			kind = legacy(kind),
+			item = piece.cut,
+			recipe = world.recipeOf(entry),
+			model = entry,
+			source = entry,
+			bites = 0,
+			hand = kind,
+			utensil = Hand.utensilFor(kind),
+			from = Hand.ref(key, pieceId),
+			whole = true,
+			grill = { key = key, piece = piece },
+		})
+		return true, nil
+	end
+
+	local function handPick(char: Diner, key: string, id: string, pieceId: string?): (boolean, string?)
+		if pieceId ~= nil then
+			return grillPick(char, key, pieceId)
+		end
+		local f = facts(char)
+		local entry = world.entryOf(key, id)
+		if entry ~= nil and world.holderOf(entry) ~= nil and world.holderOf(entry) ~= char then
+			-- contested: the nearest free one like it, else a missed grab
+			local other = world.nearestFree(entry, cfg.snap)
+			f.taken = other == nil
+			entry = other or entry
+		end
+		f.gone = entry == nil
+		local ok, why = HandRules.check(A.Pick, f)
+		if not ok then
+			return false, why
+		end
+		local lift = HandRules.lift(world.liftFacts(entry), cfg.lift)
+		if lift == nil then
+			return false, R.Spot
+		end
+		if lift.kind == nil then
+			scissors[char] = true -- the scissors off the tool rest: a utensil, nothing held
+			world.setHand(char, U.Scissors, nil)
+			ctx.emit(char, A.Pick, nil)
+			return true, nil
+		end
+		local inHand = if lift.whole then world.hold(char, entry) else world.holdTool(char, entry, lift.utensil)
+		if inHand == nil then
+			return false, R.Gone
+		end
+		take(char, {
+			kind = legacy(lift.kind),
+			item = world.item(entry),
+			recipe = world.recipeOf(entry),
+			model = inHand,
+			source = entry,
+			bites = 0,
+			hand = lift.kind,
+			utensil = lift.utensil,
+			from = Hand.ref(key, id),
+			whole = lift.whole,
+		})
+		return true, nil
+	end
+
+	-- the room left on a spot for the held record: the grill's slots, else Capacity less what stands there
+	local function room(key: string, spot: SpotInfo, rec: Rec): number
+		if spot.kind == rules.Spots.KIND.Grill then
+			local g = rules.grill()
+			local slots = if rec.grill ~= nil then rec.grill.piece.slots else 1
+			return if g ~= nil and g.room(key, slots) then 1 else 0
+		end
+		return spot.capacity - world.standing(key, spot.id)
+	end
+
+	local function done(char: Diner, act: string, item: string?)
+		ctx.finish(char)
+		ctx.emit(char, act, item)
+	end
+
+	-- onto the grill: a held grill piece back on, turned; a taken piece (a plate's) back on; a strip off a platter; a side
+	local function onGrill(char: Diner, key: string, rec: Rec, at: any): (boolean, string?)
+		local g = rules.grill()
+		if g == nil then
+			return false, R.Gone
+		end
+		local actor, pos = world.actor(char), world.positionOf(at)
+		local ok, full
+		if rec.grill ~= nil or rec.whole == true then
+			local piece = if rec.grill ~= nil then rec.grill.piece else world.pieceOf(rec.source)
+			if piece == nil then
+				return false, R.Spot
+			end
+			ok, full = g.land(key, piece, pos, rec.grill ~= nil, actor)
+			if ok then
+				world.consume(rec.source)
+				rec.model, rec.grill = nil, nil
+			end
+		elseif rec.hand == I.Strip then
+			ok, full = g.placeStrip(key, rec.source, pos, actor)
+		else
+			local cls = cfg.sideClass[world.recipeOf(rec.source) or ""]
+			if cls == nil then
+				return false, R.Spot
+			end
+			ok, full = g.placeSide(key, rec.source, cls, pos, actor)
+		end
+		if not ok then
+			return false, if full then R.Spot else R.Gone
+		end
+		done(char, A.Place, rec.item)
+		return true, nil
+	end
+
+	local function handPlace(char: Diner, key: string, spotId: string, at: any?): (boolean, string?)
+		local f = facts(char)
+		local rec = held[char]
+		local spot = world.spotOf(key, spotId)
+		f.spotKind = if spot ~= nil then spot.kind else nil
+		f.room = if spot ~= nil and rec ~= nil then room(key, spot, rec) else 0
+		local ok, why = HandRules.check(A.Place, f)
+		if not ok or rec == nil or spot == nil then
+			return false, why or R.Spot
+		end
+		local landing = world.landing(spot, at)
+		if spot.kind == rules.Spots.KIND.Grill then
+			return onGrill(char, key, rec, landing)
+		end
+		if rec.whole == true then
+			world.moveEntry(rec.source, landing, spot.id)
+		elseif world.layEntry(key, rec.hand :: string, rec.source, landing, spot.id) == nil then
+			return false, R.Gone
+		end
+		rec.grill = nil
+		done(char, A.Place, rec.item)
+		return true, nil
+	end
+
+	local function handReturn(char: Diner): (boolean, string?)
+		local rec = held[char]
+		if rec == nil then
+			if scissors[char] == true then
+				scissors[char] = nil
+				world.setHand(char, nil, nil)
+				ctx.emit(char, A.Return, nil)
+				return true, nil
+			end
+			return false, R.Gone
+		end
+		local grill = rec.grill
+		if grill ~= nil then
+			local g = rules.grill()
+			if g == nil or not g.land(grill.key, grill.piece, nil, false, world.actor(char)) then
+				return false, R.Spot -- the grill filled since: the piece stays in hand
+			end
+			world.consume(rec.source)
+			rec.model = nil
+		end
+		done(char, A.Return, rec.item)
+		return true, nil
+	end
+
+	local function handCut(char: Diner, key: string, pieceId: string, at: number): (boolean, string?)
+		local f = facts(char)
+		local g, n = rules.grill(), tonumber(pieceId)
+		f.gone = g == nil or n == nil or g.facts(key, n) == nil
+		local ok, why = HandRules.check(A.Cut, f)
+		if not ok then
+			return false, why
+		end
+		local cut = (g :: any).cut(key, n, at, world.actor(char))
+		if not cut then
+			return false, R.Spot
+		end
+		ctx.emit(char, A.Cut, nil)
+		return true, nil
+	end
+
+	return {
+		handPick = handPick,
+		handPlace = handPlace,
+		handReturn = handReturn,
+		handCut = handCut,
+		utensilOf = utensilOf,
+	}
+end
+
+return table.freeze(EatHand)

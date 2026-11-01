@@ -7,7 +7,7 @@
 -- (Setting.plateOf's entry). Grill time is World.now().
 --
 --   FoodGrill.new(m, world, st) -> FoodGrill   m: { Kit, Tables, Setting, FoodRules, Grill, FoodModels,
---       TableItems }; world:
+--       TableItems }; puts its hand acts in EatGrill (EatHand's grill); world:
 --       FoodWorld's; st: FoodState's
 --   act.place(key, entryId) / act.flip(key, pieceId) / act.take(key, pieceId, seat?) -> piece?   the grill's three acts
 --       (FoodNames.GRILL_ACT), on its record and its mirrors: place takes a piece off the MeatPlate entry entryId
@@ -23,6 +23,21 @@
 --       piece on a seat's plate (FoodMoves moves a grill's pieces with them)
 --   clearTable(key)             every piece off the grill and every entry off the table (a sitting's end)
 --   reset()                     forgets the spots (a new Building)
+--   step(t)                     Grill v2's clock (C4), once a Table.Tick: Grill.step's flare-ups and SwapGrate on every
+--       grill, the grill Part's flare and grate (Grill.encodeGrill), each piece's boost re-encoded, a burn's CHEF count
+--       once per piece, and SwapGrate handed to onSwapGrate's fn
+--   onSwapGrate(fn)             fn(key) when a grill's grate is due a swap (the wiring posts C6's SwapGrate job:
+--       FoodBus.postJob(Service.KIND.SwapGrate, key)); the food side calls Grill.swapGrate at its JobDone
+--   setChef(fn)                 fn(actor, grilled, burnt) -> boolean, the CHEF tally (FoodMeals.noteChef): a Done
+--       piece lifted off the grill counts (actor, 1, 0), a piece's burn (actor, 0, 1) once; sides never count
+--   hand                        the hand's grill acts (6b3-B2, C2; FoodGrillHand's; EatHand reads them from EatGrill):
+--       facts(key, pieceId) -> { side, needsCut, done }?, lift(key, pieceId, actor) -> piece? (Grill.take, its slab
+--       gone), land(key, piece, at?, flip, actor) -> ok (Grill.adopt at the hand's point on the plane, turned over when
+--       flip), placeStrip(key, platter, at?, actor) -> ok (a strip off a MeatPlate entry: Kit.Food.Hand.StripPieces of
+--       its Pieces), placeSide(key, dish, cls, at?, actor) -> ok (a side: a mushroom plate's slice, a garlic dish's or
+--       a kimchi morsel), cut(key, pieceId, at, actor) -> ok (Grill.cut; at 0..1 along the strip), room(key, slots) ->
+--       boolean (Grill.fits), capacity(key) -> slots, douse(key) -> boolean (Grill.douse: water on a flare)
+-- Pieces lie at their own point on the plane when they have one (the hand's), else on the slot spots (spotsOf).
 -- Values: Kit.Food.Table (CutKind, GrillGap, NpcOnGrill, NpcPlaceGap), Kit.Food.Eat (Piece, Gaps), Kit.Food.Grill,
 -- Kit.Food.Models (Cuts, Plate), Kit.Food.Detail (Attr, SlabT).
 local FoodNames = (require(if script then script.Parent.FoodNames else "./FoodNames") :: any) :: typeof(require(
@@ -31,6 +46,8 @@ local FoodNames = (require(if script then script.Parent.FoodNames else "./FoodNa
 local FoodState = (require(if script then script.Parent.FoodState else "./FoodState") :: any) :: typeof(require(
 	"./FoodState"
 ))
+local FoodGrillHand = require("./FoodGrillHand")
+local EatGrill = require("./EatGrill")
 
 -- the shared state's types (FoodState's; a module's exported types reach only a plain require, which the place's
 -- sibling require is not)
@@ -63,6 +80,10 @@ export type FoodGrill = {
 	onPlate: (key: string, piece: Piece, seat: Inst?) -> (),
 	clearTable: (key: string) -> (),
 	reset: () -> (),
+	step: (t: number) -> (),
+	setChef: (fn: ((actor: any, grilled: number, burnt: number) -> boolean)?) -> (),
+	onSwapGrate: (fn: ((key: string) -> ())?) -> (),
+	hand: { [string]: any },
 }
 
 local FoodGrillModule = {}
@@ -76,6 +97,9 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 
 	local function stateOf(key: string): TableState
 		return FoodState.stateOf(st, key)
+	end
+	local function log(message: string)
+		warn(message)
 	end
 
 	-- ------------------------------------------------------------ the grill's mirrors
@@ -130,6 +154,13 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 	local function mirrorPlace(key: string, piece: Piece)
 		local s = stateOf(key)
 		local plane = Tables.plane(key)
+		local pos = piece.pos
+		if pos ~= nil then
+			local x, y, z = planOf(FoodGrillHand.onPlane(plane, pos))
+			s.pieces[piece.id] = buildPiece(world.grillFolder(key), piece, x, y, z, world.bearing(plane.RightVector))
+			s.shownDown[piece.id] = piece.down
+			return
+		end
 		local used = {}
 		for _, i in s.spots do
 			used[i] = true
@@ -255,9 +286,18 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 		end
 		local ok, err = pcall(acts[action], key, arg, seat)
 		if not ok then
-			warn("FoodGrill: grill " .. action .. " at " .. key .. ": " .. tostring(err))
+			log("FoodGrill: grill " .. action .. " at " .. key .. ": " .. tostring(err))
 		end
 	end
+
+	-- ------------------------------------------------------------ the hand's grill acts, Grill v2's clock and CHEF
+	local hand = FoodGrillHand.new(m, world, {
+		mirrorPlace = mirrorPlace,
+		mirrorUpdate = mirrorUpdate,
+		forget = forget,
+		log = log,
+	})
+	EatGrill.set(hand)
 
 	-- ------------------------------------------------------------ NPC diners and staff at the grill (Life calls these)
 	local function meatPlate(key: string): Inst?
@@ -277,13 +317,15 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 		local s, t, done = stateOf(key), now(), {}
 		if #rec.pieces < T.NpcOnGrill and t >= s.nextPlace then
 			local source = meatPlate(key)
-			if source and act.place(key, source.Name) then
+			if source and hand.placeStrip(key, source, nil, nil) then
 				table.insert(done, { kind = DONE.place })
 				s.nextPlace = t + r:NextNumber(T.NpcPlaceGap[1], T.NpcPlaceGap[2])
 			end
 		end
 		for _, a in Grill.npcStep(rec, t, r, G) do
 			if (a.kind == ACTION.Flip and act.flip(key, a.id)) or a.kind == ACTION.Burn then
+				table.insert(done, a)
+			elseif a.kind == ACTION.Cut and hand.cut(key, a.id, a.at or G.Strip.NpcCutAt, nil) then
 				table.insert(done, a)
 			elseif a.kind == ACTION.Take then
 				local seats = world.occupiedSeats(key)
@@ -338,6 +380,10 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 		reset = function()
 			table.clear(spotCache)
 		end,
+		step = hand.step,
+		setChef = hand.setChef,
+		onSwapGrate = hand.onSwapGrate,
+		hand = hand,
 	}
 end
 
