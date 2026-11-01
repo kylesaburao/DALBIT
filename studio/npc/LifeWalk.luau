@@ -361,7 +361,9 @@ end
 -- warning: Greet, Regroup, Spot, Gather, Board, Pickup, Post or Table), halt (the walk stops where it is once a newer
 -- want replaces it, never reset then; a step of a Ride want halts with that want, its parent), path (a route's
 -- waypoints to the first point: FoodBus.route), hops (the route's scripted points, FoodBus.route's: followRoute),
--- manners (false: an exact move, NpcWalk.walkTo's), party (the party's walk handle, setWants')
+-- manners (false: an exact move, NpcWalk.walkTo's), party (the party's walk handle, setWants'), hold (optional:
+-- { ready }, ready(waited) true once the walk may start, waited the seconds held; a visit's star at its greeting,
+-- LifeArrive: it stands where it is till then, and a newer want replacing this one ends it there, false)
 -- a route with scripted steps (FoodBus.route's hops, 6b2's stepping stones): its walked runs as one NpcWalk path each
 -- (go, along the run's points), each hop a scripted leg: the body's pivot moved every Heartbeat along the straight
 -- line from where it stands to the hop point, height included (a riser or a stone is climbed, never jumped), over the
@@ -430,7 +432,23 @@ local function endedShort(r: Walker, to: string?)
 	end
 end
 
+-- a want that holds first (want.hold): stand where it is until hold.ready(waited) says go (true), or a newer want
+-- replaces this one (false)
+local function holdFirst(r: Walker, want: WantRecord): boolean
+	local t0 = os.clock()
+	while not want.hold.ready(os.clock() - t0) do
+		if r.want ~= (want.parent or want) then
+			return false
+		end
+		task.wait(C.Tick)
+	end
+	return true
+end
+
 local function walkWant(r: Walker, want: WantRecord): boolean
+	if want.hold ~= nil and not holdFirst(r, want) then
+		return false
+	end
 	local ok, why = false, nil
 	local keep = if want.halt
 		then function()

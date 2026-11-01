@@ -9392,9 +9392,18 @@ Kit.Npc.StreetScripts = "DalbitStreets"
 -- the longest an arrival's shut car waits for its guests to enter before Life opens it (seconds): an entry is a parent,
 -- one frame and the base tracks' load, so this covers a busy server with room to spare
 Kit.Npc.ArriveEntryWait = 5
--- an arriving party not out of the lift by now (a lift call, its guests' entry, the doors' settle and a walk, each at
--- its longest) is failed and removed, so none waits in Arrive for ever (seconds)
-Kit.Npc.ArriveLimit = Kit.Npc.LiftWait + Kit.Npc.ArriveEntryWait + Kit.Lifts.SettleHold + Kit.Npc.WalkPatience
+-- the longest a visit's star holds by the door at its greeting while the rest of its party walks to their places
+-- (seconds; LifeArrive, FillOrder.starGoes): it walks to the front centre last, so nobody walks past it. A guest stuck
+-- on its way gives up after StuckTime and is set onto its place, and a party waits RegroupWait past its first arrival,
+-- so this covers the slowest of them; past it the star walks anyway
+Kit.Npc.StarHold = Kit.Npc.StuckTime + Kit.Npc.RegroupWait
+-- an arriving party not out of the lift by now (a lift call, its guests' entry, the doors' settle, a star's hold and a
+-- walk, each at its longest) is failed and removed, so none waits in Arrive for ever (seconds)
+Kit.Npc.ArriveLimit = Kit.Npc.LiftWait
+	+ Kit.Npc.ArriveEntryWait
+	+ Kit.Lifts.SettleHold
+	+ Kit.Npc.StarHold
+	+ Kit.Npc.WalkPatience
 -- the longest a leaving party gathers in its floor's lift hall before it calls a lift without the guests still on
 -- their way (seconds; LifeLeave, HouseRules.lateGuests): two walks' patience, from a table across the floor and through
 -- a crowd. The guests still walking at it stay where they are and are removed with the party
