@@ -8,11 +8,14 @@
 --   SkyNames.Module.<m>     -- the sky's modules, by their names in that folder (RainLevel among them)
 --   SkyNames.Inst.<i>       -- instances the sky makes or finds by name: ReplicatedStorage.SkySync, its child
 --                           -- Configurations Rain, Banner, Panel and Drones, Panel's TrackTitles, the GUIs the
---                           -- clients make, a cloud carrier, the drones' folder and a city screen's SurfaceGui
+--                           -- clients make, a cloud carrier, the drones' folder and a city screen's SurfaceGui;
+--                           -- WeatherWorld (the weather's world heights and frame), a bolt's piece and the street's
+--                           -- rain carriers
 --   SkyNames.Attr.<a>       -- SkySync's attributes the server writes (Kit.Atmosphere.Attributes' keys and
 --                           -- Kit.Atmosphere.EventNights' CountAttribute, DarkAttribute and LockAttribute) and the Rain
 --                           -- Configuration's inS and outS (Kit.Atmosphere.Rain's); the drone show's DronesStart and
---                           -- DronesEnd, and its Drones Configuration's (DroneConfig.Attributes)
+--                           -- DronesEnd, and its Drones Configuration's (DroneConfig.Attributes); and the weather's
+--                           -- own (WeatherConfig.Attributes: Storm, FlashStrength, FlashAt, MistNight)
 --   SkyNames.Request.<r>    -- the staff requests on SkySync's RemoteEvent (Kit.Atmosphere.Staff.remote): the first
 --                           -- argument a client fires, and Fade and VisitAnswer, the ones the server fires back
 --   SkyNames.Fade.<f>       -- the teleport fade's ways (Out, In), Fade's second argument
@@ -57,6 +60,12 @@ SkyNames.Module = table.freeze({
 	SkyDrones = "SkyDrones",
 	ScreenConfig = "ScreenConfig",
 	ScreenContent = "ScreenContent",
+	SkyStorm = "SkyStorm",
+	WeatherConfig = "WeatherConfig",
+	StormPlan = "StormPlan",
+	DawnMist = "DawnMist",
+	Outdoors = "Outdoors",
+	RainParts = "RainParts",
 })
 
 SkyNames.Inst = table.freeze({
@@ -71,6 +80,10 @@ SkyNames.Inst = table.freeze({
 	Cloud = "Cloud",
 	Drones = "Drones",
 	CityScreen = "CityScreen",
+	WeatherWorld = "WeatherWorld",
+	Bolt = "Bolt",
+	StreetDrop = "StreetDrop",
+	StreetSplash = "StreetSplash",
 })
 
 SkyNames.Attr = table.freeze({
@@ -98,6 +111,10 @@ SkyNames.Attr = table.freeze({
 	PlanX = "PlanX",
 	PlanY = "PlanY",
 	PlanZ = "PlanZ",
+	Storm = "Storm",
+	FlashStrength = "FlashStrength",
+	FlashAt = "FlashAt",
+	MistNight = "MistNight",
 	inS = "inS",
 	outS = "outS",
 })
