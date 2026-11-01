@@ -94,7 +94,7 @@ and NPCs, with no ordering prompts left. It's accepted when:
 
 Non-goals:
 - player staff shifts (6c2);
-- changes to the MENU panel's layout beyond what item 44 needs;
+- changes to the MENU panel's layout beyond what item 44 and the ordering cards (6b3-F) need;
 - palette and Lighting, which are frozen (ask the user);
 - performance checks (the user: none).
 
@@ -153,6 +153,9 @@ until a builder frees up (its seams S1 to S3 and T are not dispatched). Owners:
 - The 6b3 animations' folder (b1 asked; the user, 2026-10-31): `studio/anim/out/Dining`.
 - DalbitProfile (Profile.server, ProfileRules) for C7 (the director, 2026-10-31): b2 makes the CHEF and SPILL
   edits; 6c2 is not dispatched, and its owner rebases onto them later.
+- MenuPanel.client.luau and MenuLayout (the director, 2026-10-31): b2's for 6b3. Every ordering point opens
+  this one MENU panel, so the cards are one change there, with one shared card component that the MOON
+  shop also uses.
 - TableItems.luau (the director, 2026-10-31): owned by b2 with Setting and SettingLayout, since it carries
   C1's spots.
 - Each builder runs its own sub-tasks in parallel through subagents. Play runs: b1 on TestPlace, b2 on
