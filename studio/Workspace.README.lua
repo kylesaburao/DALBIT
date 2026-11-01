@@ -1927,6 +1927,30 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   drop, dark on the gap beat and full on the drop), never
                   under the level's DjFloor, in the accent only DjAccentBeats
                   from a drop; at Normal it stays as built.
+ECLIPSE blasts    CO2 jets and confetti, particles on each client only
+                  (b4 features item 2; ClubBlasts and ClubBlastsWire,
+                  RunContext Client, in ReplicatedStorage.DalbitClub;
+                  values ClubBlastsConfig). On every peak drop of the club
+                  set's cue map (ClubPeaks, the same once-on-its-time and
+                  skip-on-a-seek rule as ClubRig's cues, against the set's
+                  TimePosition), every night, Co2.Nozzles jets blast
+                  straight up for Co2.Seconds from invisible anchored parts
+                  on the lower floor just in front of the DJ console's pit
+                  face (Plan.DJ_CLUB's west face), in the club's LED white
+                  with the haze's texture. On an event night's peak drop
+                  (SkySync's Event) confetti also falls for
+                  Confetti.Seconds from just under the rig over the pit
+                  (Plan.DANCE less Confetti.Inset each side): tumbling
+                  squares in the LED white and in ClubRig's wash colour
+                  (violet, or red on a red peak; ClubLife's WashColor,
+                  followed as it changes), each piece vanishing before it
+                  reaches the pit floor, so nothing settles. The staff's
+                  CONFETTI cue fires the same fall on demand
+                  (ClubBlasts.confetti()). A track with no cue map has no
+                  blasts. With the player's reduce motion on every rate
+                  and the jets' speed run at ReduceShare; nothing flashes
+                  or emits light. Offline test:
+                  studio/club/tests/blasts.luau.
 City lights       CityLights (ReplicatedStorage.DalbitSky, RunContext
 (phase 5d)        Client; DECISIONS 5d-5, 5d-24) wakes the skyline's lit
                   floors (section 16) by the ClockTime SkyCycle shows, so
