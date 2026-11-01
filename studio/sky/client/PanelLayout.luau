@@ -19,6 +19,12 @@
 --     MusicResume). items (a title per key, the key where none), selected (the playing one's place), rowState (PLAYING
 --     or PAUSED on it), heading (PAUSED as the alert while paused, else the playing title in its own case), hold
 --     (pause, or resume while paused) and holdLit (resume lit).
+--   PanelLayout.keepInView(index, rows, total, y, span) -> number?
+--     a list box of `total` like rows, `rows` of them in its window, scrolled y down a range of span (y and span in the
+--     list's own scroll units, the range its canvas less its window): nil while row `index` stands wholly in the
+--     window, else the y that scrolls the least to bring it in (its top at the window's top from above, its bottom at
+--     the window's bottom from below), clamped to the canvas (0 to span). nil when nothing scrolls (span 0 or less, or
+--     every row fits) or `index` is no row. HudTracks.scrollTo places a row the same way.
 --   PanelLayout.visit(keys, labels, random, visiting, waiting, words) -> VisitView
 --     VISIT from DalbitCeleb's State (VisitRow.state): keys and labels the Panel's VisitKeys and VisitLabels, random
 --     RANDOM's key (the action above the list, not in it). The list's keys and items (ON STAGE on an act in, WAITING on
@@ -93,6 +99,8 @@ PanelLayout.ORDER = table.freeze({
 })
 
 local PAIR = 2 -- actions to a row
+-- the part of a row a scroll may leave hidden and still count it in view: absorbs the px rounding of a scroll range
+local IN_VIEW_SLACK = 0.01
 local STATE_SEPARATOR = "," -- between the rows' states in PanelLayout.states' key
 
 function PanelLayout.contentWidth(width: number, padding: number, ring: number, scrollPad: number): number
@@ -147,6 +155,19 @@ function PanelLayout.music(
 		hold = if paused then resume else pause,
 		holdLit = paused,
 	}
+end
+
+function PanelLayout.keepInView(index: number, rows: number, total: number, y: number, span: number): number?
+	local last = total - rows -- the last first row, less one
+	if span <= 0 or last <= 0 or index < 1 or index > total then
+		return nil
+	end
+	local first = 1 + math.clamp(y / span, 0, 1) * last
+	if index >= first - IN_VIEW_SLACK and index <= first + rows - 1 + IN_VIEW_SLACK then
+		return nil
+	end
+	local want = if index < first then index else index - rows + 1
+	return math.clamp((want - 1) / last, 0, 1) * span
 end
 
 function PanelLayout.visit(
