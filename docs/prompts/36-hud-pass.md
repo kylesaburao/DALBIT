@@ -57,6 +57,9 @@ copied per area. Shared components live in one place, b3's (below); others use t
     blur, glows as a faint second ring. No image uploads in this pass.
 15. **Proximity prompts: b3** builds one client script that draws every prompt in the spec's style
     (`Style = Custom`); the systems that make prompts don't change.
+16. **SHAKE (DANCE panel):** under SPEED as the spec draws it, shown only while the player is in ECLIPSE (the user,
+    2026-11-01, recommended). Its readout reads like speed's ("0.8X") with tick labels 0X, 1X, 2X under the rail, as
+    speed's (the director, from answer-free item "shown as its real 0 to 2X range, like speed").
 
 ## Order of work
 
@@ -107,7 +110,8 @@ deferred Play checklist (per panel, against its screenshot) in its `docs/builder
 - **12 Tablet and place (b2):** the tablet's screen content (answer 11), brass seat labels, switch cards with
   SWITCH lit (answer 9).
 - **13 Party and desk (b1):** invite card with JOIN lit and NOT NOW cancel (answer 9), the YOUR TABLE world marker
-  in brass, host desk rooms from Kit.Party.Rooms including SOBAN ROOM, the away timer stays.
+  in brass, host desk rooms from Kit.Party.Rooms including SOBAN ROOM. The away timer is b2's code (DalbitFood AwayTimer,
+  AwayRing, drawn round the way-back disc): b2 keeps and restyles it with panel 12.
 - **14 Lift (b5):** floor readout at 56 px, floor buttons, doors, LOADING.
 - **15 Photo (b3):** plates in the new palette near-black at 95% (answer 5), 24 px controls, key caps, EXIT as
   cancel fill.
