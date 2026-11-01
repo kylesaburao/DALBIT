@@ -4,7 +4,8 @@
 -- seconds of one loop as authored; beats, the beats in it; phase, the seconds into the loop where
 -- beat 0 (the move's hit) falls; airborne, whether it leaves the floor (AIRBORNE there). A move's
 -- base tempo is 60 * beats / period BPM.
-return table.freeze({
+export type Beat = { period: number, beats: number, phase: number, airborne: boolean }
+local beats: { [string]: Beat } = {
 	Bounce = { period = 1, beats = 2, phase = 0.25, airborne = false },
 	TwoStep = { period = 2, beats = 4, phase = 0, airborne = false },
 	ArmSway = { period = 2, beats = 4, phase = 0, airborne = false },
@@ -46,4 +47,5 @@ return table.freeze({
 	DjgWave = { period = 2, beats = 4, phase = 0, airborne = false },
 	DjgGroove = { period = 2, beats = 4, phase = 0, airborne = false },
 	DjgSway = { period = 2, beats = 4, phase = 0, airborne = false },
-})
+}
+return table.freeze(beats) :: { [string]: Beat }

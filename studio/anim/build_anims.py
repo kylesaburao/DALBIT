@@ -3022,14 +3022,15 @@ def dj_gear_times_luau(meta):
              "-- seconds as authored; hit, a one-shot's contact second (start it at the event's time minus hit, so the",
              "-- hand lands on the event); loop; beats, a loop's beats at the authored 120 BPM (DanceBeats has its",
              "-- phase, for the club's tempo rule).",
-             "return table.freeze({"]
+             "export type Time = { length: number, hit: number?, loop: boolean, beats: number? }",
+             "local times: { [string]: Time } = {"]
     for name in DJ_ANIMATIONS:
         length, loop, hit = meta[name]
         h = "nil" if hit is None else num(hit)
         b = DJ_BEATS[name]["beats"] if name in DJ_BEATS else "nil"
         lines.append(f"\t{name} = {{ length = {num(length)}, hit = {h}, loop = {'true' if loop else 'false'},"
                      f" beats = {b} }},")
-    return "\n".join(lines + ["})", ""])
+    return "\n".join(lines + ["}", "return table.freeze(times) :: { [string]: Time }", ""])
 
 
 # ---------------------------------------------------------------- 6b2: the Celeb set
@@ -3593,7 +3594,7 @@ def feed_tablemate():
     ready = add(GRILL_HAND, (0.0, 0.2, 0.55))
     pick = (GRILL_HAND[0], GRILL_HAND[1], GRILL_HAND[2] + 0.15)
     hint = arm(70, 0, 0, 30)
-    offer, offer_hint = Reach("root", FEED_REACH, arm(80, -20, 0, 60)), arm(80, -20, 0, 60)
+    offer_hint = arm(80, -20, 0, 60)
     cup = Reach("root", add(FEED_REACH, CUP_UNDER), arm(60, 10, 0, 90))
 
     def at(t, hand, wrist, waist=(-24, 0, 0), neck=(-15, 0, 0), left=LEFT_EDGE, lift=None):
@@ -3799,13 +3800,14 @@ def dance_beats_luau(periods):
              "-- seconds of one loop as authored; beats, the beats in it; phase, the seconds into the loop where",
              "-- beat 0 (the move's hit) falls; airborne, whether it leaves the floor (AIRBORNE there). A move's",
              "-- base tempo is 60 * beats / period BPM.",
-             "return table.freeze({"]
+             "export type Beat = { period: number, beats: number, phase: number, airborne: boolean }",
+             "local beats: { [string]: Beat } = {"]
     for name in list(ANIMATIONS) + list(DJ_BEATS):
         e = BEATS[name] if name in ANIMATIONS else DJ_BEATS[name]
         airborne = "true" if name in AIRBORNE else "false"
         lines.append(f"\t{name} = {{ period = {num(periods[name])}, beats = {e['beats']}, phase = {num(e['phase'])},"
                      f" airborne = {airborne} }},")
-    return "\n".join(lines + ["})", ""])
+    return "\n".join(lines + ["}", "return table.freeze(beats) :: { [string]: Beat }", ""])
 
 
 def self_test():

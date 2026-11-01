@@ -13,10 +13,9 @@
 --                                              -- rule the player's walk shares (pure)
 --   LifeDeps.DalbitNpcs                        -- the folder (ServerScriptService.DalbitNpcs) the Life modules live in
 -- Mirror of studio/npc/LifeDeps.luau in the project folder.
-local dataModel = game
-local ReplicatedStorage = dataModel:GetService("ReplicatedStorage")
-local ServerScriptService = dataModel:GetService("ServerScriptService")
-local ServerStorage = dataModel:GetService("ServerStorage")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local ServerStorage = game:GetService("ServerStorage")
 
 local DalbitNpcs = script.Parent
 local M = (require(DalbitNpcs.LifeNames) :: any).Module

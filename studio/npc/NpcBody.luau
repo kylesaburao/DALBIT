@@ -42,9 +42,41 @@
 -- Mirror of studio/npc/NpcBody.luau in the project folder.
 local NpcBody = {}
 
--- an npc record (the header) and a cfg table: loose records the callers fill
-export type Npc = any
-export type Cfg = any
+-- the values a body runs by (the header's cfg); a caller's cfg may carry more
+export type Cfg = {
+	NpcScale: number,
+	WalkSpeed: number,
+	NpcHeft: number,
+	FaceResponsiveness: number,
+	Default: { [string]: number },
+	Anim: { [string]: number },
+	Fade: number,
+	MovingSpeed: number,
+	WalkStride: number,
+	RunStride: number,
+	StrideHipHeight: number,
+	RunSpeed: number,
+	[string]: any,
+}
+
+-- an npc record (the header); the scripts that run it add their own fields
+export type Npc = {
+	name: string?,
+	model: Model,
+	humanoid: Humanoid,
+	root: BasePart,
+	animator: Animator,
+	baseTracks: { [string]: AnimationTrack? },
+	align: AlignOrientation,
+	cfg: Cfg,
+	walkTracks: { [number]: AnimationTrack? }?,
+	walkId: number?,
+	walkSpeed: number?,
+	base: string?,
+	action: AnimationTrack?,
+	acting: boolean?,
+	[string]: any,
+}
 
 local Track = table.freeze({ Walk = "Walk", Run = "Run", Idle = "Idle", Sit = "Sit" })
 NpcBody.Track = Track
@@ -60,15 +92,17 @@ local NAMES = table.freeze({
 	Facing = "Facing",
 })
 
--- the one warning channel of this module
-local say = warn
-
-local function flat(p: any): any
+local function flat(p: Vector3): Vector3
 	return Vector3.new(p.X, 0, p.Z)
 end
 
 -- ---------------------------------------------------------------- animation
-function NpcBody.loadTrack(animator: any, id: number?, priority: any, looped: boolean): any
+function NpcBody.loadTrack(
+	animator: Animator,
+	id: number?,
+	priority: Enum.AnimationPriority,
+	looped: boolean
+): AnimationTrack?
 	if id == nil or id == 0 then
 		return nil
 	end
@@ -76,7 +110,7 @@ function NpcBody.loadTrack(animator: any, id: number?, priority: any, looped: bo
 	anim.AnimationId = NAMES.AssetPrefix .. id
 	local ok, track = pcall(animator.LoadAnimation, animator, anim)
 	if not ok then
-		say("NpcBody: cannot load animation " .. id .. ": " .. tostring(track))
+		warn("NpcBody: cannot load animation " .. id .. ": " .. tostring(track))
 		return nil
 	end
 	track.Priority = priority
@@ -85,12 +119,17 @@ function NpcBody.loadTrack(animator: any, id: number?, priority: any, looped: bo
 end
 
 -- a base track (looped): the walk and run at Movement priority, idle and sit at Idle
-local function loadBase(npc: Npc, name: string, id: number?): any
+local function loadBase(npc: Npc, name: string, id: number?): AnimationTrack?
 	local priority = if MOVING[name] then Enum.AnimationPriority.Movement else Enum.AnimationPriority.Idle
 	return NpcBody.loadTrack(npc.animator, id, priority, true)
 end
 
-function NpcBody.loadSet(npc: Npc, names: { string }, priority: any, looped: boolean): { [string]: any }
+function NpcBody.loadSet(
+	npc: Npc,
+	names: { string },
+	priority: Enum.AnimationPriority,
+	looped: boolean
+): { [string]: AnimationTrack }
 	local out = {}
 	for _, name in names do
 		local t = NpcBody.loadTrack(npc.animator, npc.cfg.Anim[name], priority, looped)
@@ -120,7 +159,7 @@ function NpcBody.setBase(npc: Npc, name: string?)
 end
 
 -- the Walk base track becomes track, the old one handed over at once when the body is walking
-local function swapWalk(npc: Npc, track: any)
+local function swapWalk(npc: Npc, track: AnimationTrack)
 	local old = npc.baseTracks[Track.Walk]
 	if old == track then
 		return
@@ -144,15 +183,17 @@ function NpcBody.setWalk(npc: Npc, id: number?): boolean
 	if key == nil or key == 0 then
 		return false -- no animation to load
 	end
-	local track = tracks[key]
-	if track == nil then
-		track = loadBase(npc, Track.Walk, key)
-		if track == nil then
-			return false
-		end
-		tracks[key] = track
+	local kept = tracks[key]
+	if kept ~= nil then
+		swapWalk(npc, kept)
+		return true
 	end
-	swapWalk(npc, track)
+	local loaded = loadBase(npc, Track.Walk, key)
+	if loaded == nil then
+		return false
+	end
+	tracks[key] = loaded
+	swapWalk(npc, loaded)
 	return true
 end
 
@@ -199,7 +240,7 @@ function NpcBody.animate(npc: Npc)
 	end
 end
 
-function NpcBody.setAction(npc: Npc, track: any)
+function NpcBody.setAction(npc: Npc, track: AnimationTrack?)
 	if npc.action == track then
 		return
 	end
@@ -230,7 +271,7 @@ function NpcBody.hold(npc: Npc, anchored: boolean)
 	NpcBody.own(npc)
 end
 
-function NpcBody.facing(feet: any, toward: any): any
+function NpcBody.facing(feet: Vector3, toward: Vector3): CFrame
 	local t = Vector3.new(toward.X, feet.Y, toward.Z)
 	-- toward straight above or below feet gives no way to look (lookAt from a point to itself is NaN): unturned
 	if t == feet then
@@ -254,13 +295,13 @@ function NpcBody.unseat(npc: Npc)
 end
 
 -- seat it in seat deliberately, the only time seating is enabled
-function NpcBody.sitDown(npc: Npc, seat: any)
+function NpcBody.sitDown(npc: Npc, seat: Seat)
 	npc.humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
 	seat:Sit(npc.humanoid)
 end
 
 -- NpcHeft times each part's material density, its other properties the material's own
-local function weigh(model: any, heft: number)
+local function weigh(model: Model, heft: number)
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") then
 			local m = PhysicalProperties.new(p.Material)
@@ -271,7 +312,7 @@ local function weigh(model: any, heft: number)
 end
 
 -- the facing (on only while the caller enables it): root upright, turned to align.CFrame at FaceResponsiveness
-local function facingAlign(root: any, responsiveness: number): any
+local function facingAlign(root: BasePart, responsiveness: number): AlignOrientation
 	local attachment = Instance.new("Attachment")
 	attachment.Name = NAMES.Facing
 	attachment.Parent = root
@@ -329,7 +370,7 @@ end
 -- parent at cf (feet), then load the base tracks (an Animator loads only in the DataModel); the engine settles the
 -- rig a frame after it is parented, so nothing is anchored before then. The walk is the one setWalk chose, when it
 -- chose one before this
-function NpcBody.enter(npc: Npc, cf: any, parent: any)
+function NpcBody.enter(npc: Npc, cf: CFrame, parent: Instance)
 	npc.model:PivotTo(cf + Vector3.new(0, NpcBody.rootHeight(npc), 0))
 	npc.model.Parent = parent
 	task.wait()
@@ -340,7 +381,7 @@ function NpcBody.enter(npc: Npc, cf: any, parent: any)
 	local walk = npc.baseTracks[Track.Walk]
 	npc.walkTracks = if walk ~= nil then { [npc.cfg.Default[Track.Walk]] = walk } else {}
 	if npc.walkId ~= nil and not NpcBody.setWalk(npc, npc.walkId) then
-		say("NpcBody: " .. tostring(npc.name) .. "'s chosen walk did not load; it walks the default walk")
+		warn("NpcBody: " .. tostring(npc.name) .. "'s chosen walk did not load; it walks the default walk")
 	end
 end
 
