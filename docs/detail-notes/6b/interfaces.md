@@ -572,8 +572,13 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
     (the dish stays); a rice bowl, drinks, a taken piece and a leaf on a plate lift whole. A grill piece leaves the
     grill as a frozen Piece entry in the hand (HeldFrom its grill ref); placing it back on the grill turns it over
     (item 43's flip), Return lays it back unturned. A target someone else holds snaps to the nearest free one like it
-    within `Kit.Food.Hand.SnapRadius`, else `Missed`. The entry must lie within `Kit.Food.Eat.Reach` of the diner
-    (`HandRules.reaches`), else `Reach`: one tablet place key can span a zone, so its access alone doesn't bound a pick.
+    within `Kit.Food.Hand.SnapRadius`, else `Missed`. What a diner may pick (the user, 2026-11-01: "you can pick up
+    everything EXCEPT for items not part of your table group"): `HandRules.mayPick(group, class, member)`, the item's
+    table key its group; an item in no group, an Open table's, or one at a table `Tables.isMember` says is yours (the
+    client: its HandKey or its Dine place's key), else `Member`. A Pick is judged by it in place of `HandRules.access`;
+    the other table acts keep access. The entry must also lie within `Kit.Food.Eat.Reach` of the diner
+    (`HandRules.reaches`), else `Reach`: one tablet place key can span a zone, so its group alone doesn't bound a pick.
+    The client's hover takes the same two rules (`HandScene`), over every table's entries, not only the hand's table.
   - `Place, key, spotId, at?: Vector3`: at (a world point) only for area spots (Grill, Stand, Ledge); the server clamps
     it into the spot.
   - `Return`: back to where it came from (C3's HeldFrom); right-click.
