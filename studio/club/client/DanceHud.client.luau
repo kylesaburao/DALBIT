@@ -56,12 +56,12 @@ local DanceHudRules = require("./DanceHudRules")
 local DanceHudView = require("./DanceHudView")
 local DanceHudDance = require("./DanceHudDance")
 local DanceHudLook = require("./DanceHudLook")
-local DanceTempo = require("./DanceTempo") :: any
+local DanceTempo = require("./DanceTempo")
 local playerFolder = ReplicatedStorage.DalbitPlayer
-local EdgeSlot = require(playerFolder.EdgeSlot) :: any
-local DancePlay = require(playerFolder.DancePlay) :: any
-local EmotePages = require(playerFolder.EmotePages) :: any
-local ProfileState = require(playerFolder.ProfileState) :: any
+local EdgeSlot = require(playerFolder.EdgeSlot)
+local DancePlay = require(playerFolder.DancePlay)
+local EmotePages = require(playerFolder.EmotePages)
+local ProfileState = require(playerFolder.ProfileState)
 
 type Slice = DanceHudRules.Slice
 
@@ -72,15 +72,18 @@ player:SetAttribute(c.speedAttribute, nil) -- untouched: the slider's default no
 
 -- The tabs in order, each with its dances (EmotePages: the List's slices in its group, in the List's order): TABS
 -- holds each tab's group (key and name) and slices; SLICES is all of them; PAIR the pair entry, if it is uploaded.
-local TABS: { DanceHudRules.Tab } = EmotePages.split(
+local PAGES = EmotePages.split(
 	HttpService:JSONDecode(c.emotes:GetAttribute(N.Emotes.List) :: string),
 	HttpService:JSONDecode(c.emotes:GetAttribute(N.Emotes.DanceTabs) :: string)
 )
+-- any: the pages hold decoded JSON (Emotes.server's List, in the shape EmoteList documents), read as DanceHudRules' Tab
+local TABS = (PAGES :: any) :: { DanceHudRules.Tab }
 local SLICES: { Slice } = {}
 for _, tab in TABS do
 	table.move(tab.slices, 1, #tab.slices, #SLICES + 1, SLICES)
 end
-local PAIR: Slice? = EmotePages.pair(TABS)
+-- any: the same decoded JSON, the pair entry as DanceHudRules' Slice
+local PAIR = (EmotePages.pair(PAGES) :: any) :: Slice?
 
 local function inClub(): boolean
 	return player:GetAttribute(c.inClubAttribute) == true

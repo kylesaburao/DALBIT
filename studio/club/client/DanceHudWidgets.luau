@@ -28,7 +28,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local N = require("./DanceHudNames")
 local DanceHudConfig = require("./DanceHudConfig")
-local HudText = require(ReplicatedStorage.DalbitPlayer.HudText) :: any
+local HudText = require(ReplicatedStorage.DalbitPlayer.HudText)
 
 local DanceHudWidgets = {}
 

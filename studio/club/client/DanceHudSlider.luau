@@ -22,8 +22,8 @@ local N = require("./DanceHudNames")
 local DanceHudConfig = require("./DanceHudConfig")
 local DanceHudLayout = require("./DanceHudLayout")
 local DanceHudWidgets = require("./DanceHudWidgets")
-local HudText = require(ReplicatedStorage.DalbitPlayer.HudText) :: any
-local DancePlay = require(ReplicatedStorage.DalbitPlayer.DancePlay) :: any
+local HudText = require(ReplicatedStorage.DalbitPlayer.HudText)
+local DancePlay = require(ReplicatedStorage.DalbitPlayer.DancePlay)
 
 local DanceHudSlider = {}
 
