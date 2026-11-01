@@ -135,6 +135,7 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules): HandActs
 		local g, n = rules.grill(), tonumber(pieceId)
 		local f = facts(char)
 		local gf = if g ~= nil and n ~= nil then g.facts(key, n) else nil
+		f.gone = g == nil or n == nil -- no grill wired (EatGrill unset) or no piece id
 		f.taken = gf == nil -- the piece is off the grill: a tablemate took it a moment earlier
 		local ok, why = HandRules.check(A.Pick, f)
 		if not ok then

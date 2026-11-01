@@ -13,8 +13,9 @@
 --     on to every other player within ShowRadius as (character, target, lean, serverTime).
 --   Remotes.Tablet (key): a string key at most Gaps.Tablet apart per player, handed to onTablet's functions (B4's).
 --   HandOn and HandKey (Hand.ATTR) on each player's character, every Kit.Food.Hand.PresenceTick: on, with the table's
---     key, while seated at a table with spots (TableItems.spotsOf); standing still within reach of an Open table once
---     Tables.openNear (B4's) is there.
+--     key, while seated at a table with spots (TableItems.spotsOf), or standing still within reach of an Open tablet
+--     place (Tables.places, classOf and inReach, B4's C8, when present). A timer, not seat events: standing still is
+--     sampled.
 --
 --   HandServer.connect(remotes, api, m) -> Server   remotes: ReplicatedStorage.DalbitFood.Remotes (the four made here
 --       when missing); api: Eat's live api (its calls by name); m: { Kit, Tables, Setting, TableItems, Hand, HandRules,
@@ -41,6 +42,11 @@ local MAX_NAME = 64
 
 local function finite(n: any): boolean
 	return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge
+end
+
+-- calls an optional API function (B4's Tables C8 calls) after its nil check, without the analyzer's refinement of it
+local function callOptional(fn: any, ...: any): any
+	return fn(...)
 end
 
 local function isType(v: any, name: string): boolean
@@ -82,20 +88,21 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 	local function access(player: Inst, char: Inst, key: string): (boolean, string?)
 		local seatedHere = m.seatKey(char) == key
 		local class, member, reach
-		if Tables.classOf ~= nil then
-			class = Tables.classOf(key)
+		local classOf: any, isMember: any, inReach: any = Tables.classOf, Tables.isMember, Tables.inReach
+		if classOf ~= nil then
+			class = callOptional(classOf, key)
 		else
 			once("classOf")
 			class = Spots.CLASS.Assigned
 		end
-		if Tables.isMember ~= nil then
-			member = Tables.isMember(player, key)
+		if isMember ~= nil then
+			member = callOptional(isMember, player, key)
 		else
 			once("isMember")
 			member = Setting.assigned(player, key) or seatedHere
 		end
-		if Tables.inReach ~= nil then
-			reach = Tables.inReach(char, key)
+		if inReach ~= nil then
+			reach = callOptional(inReach, char, key)
 		else
 			once("inReach")
 			reach = seatedHere
@@ -270,8 +277,15 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 		if key ~= nil and next(TableItems.spotsOf(key)) == nil then
 			key = nil
 		end
-		if key == nil and Tables.openNear ~= nil then
-			key = Tables.openNear(char)
+		local classOf: any, inReach: any = Tables.classOf, Tables.inReach
+		if key == nil and classOf ~= nil and inReach ~= nil then
+			-- standing still within reach of an Open table (B4's C8)
+			for _, place in Tables.places() do
+				if callOptional(classOf, place) == Spots.CLASS.Open and callOptional(inReach, char, place) then
+					key = place
+					break
+				end
+			end
 		end
 		if char:GetAttribute(ATTR.HandKey) ~= key then
 			char:SetAttribute(ATTR.HandKey, key)

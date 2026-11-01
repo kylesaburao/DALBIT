@@ -10702,6 +10702,10 @@ Kit.Food.Spot = {
 }
 -- the grill class a side lifted off its dish cooks as (Kit.Food.Grill.Classes; item 43's sides), by the dish's recipe
 Kit.Food.Table.SideGrillClass = { GarlicDish = "Garlic", MushroomPlate = "Mushroom", Banchan = "Kimchi" }
+-- a side on the grill (or lifted off it) wears the thin cut's slab and model until 6b3-F's side looks land
+for _, cls in Kit.Food.Table.SideGrillClass do
+	Kit.Food.Table.CutKind[cls] = Kit.Food.Table.CutKind.Thin
+end
 -- the cart's bartender covers the cart's bar lane (Kit.Food.Kitchen.Bar: Prefix .. the cart's menu place)
 for _, e in Kit.Npc.Staff do
 	if e.post == "Cart" and e.role == Kit.Food.Kitchen.Bar.Role then
