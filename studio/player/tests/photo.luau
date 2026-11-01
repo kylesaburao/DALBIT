@@ -323,9 +323,26 @@ test("the overlay's text reads on a phone and its plate hides the scene", functi
 	truthy(D.PlateSolidTransparency <= 0.1, "the Solid plate near opaque")
 	truthy(D.PlateSolidTransparency < D.PlatePanelTransparency, "more opaque than a panel")
 	truthy(D.RingStrongTransparency < D.RingRestTransparency, "Strong rings brighter than the resting ring")
-	for _, gone in { "Faint", "TextSize", "HintTextSize", "TextStroke", "TextStrokeWidth", "TextStrokeTransparency",
-		"ExitWidth", "ReadoutWidth", "StepWidth", "FlyWidth", "PlateTransparency", "PlateEdgeTransparency",
-		"KeyRingTransparency", "DisabledTransparency", "MinusText", "PlusText" } do
+	for _, gone in
+		{
+			"Faint",
+			"TextSize",
+			"HintTextSize",
+			"TextStroke",
+			"TextStrokeWidth",
+			"TextStrokeTransparency",
+			"ExitWidth",
+			"ReadoutWidth",
+			"StepWidth",
+			"FlyWidth",
+			"PlateTransparency",
+			"PlateEdgeTransparency",
+			"KeyRingTransparency",
+			"DisabledTransparency",
+			"MinusText",
+			"PlusText",
+		}
+	do
 		truthy(M[gone] == nil, gone .. " is HudText's, Kit.Display's or measured now")
 	end
 end)
@@ -397,6 +414,35 @@ test("groups: SPEED and FOV parts as calculations section 11 lays them out", fun
 	near(PhotoRules.valueWidth(33, 12, 4), 60, "past it: up to the next Unit")
 end)
 
+test("the top plate is as tall as its content: padding, controls, a rule and two hint lines", function()
+	local D = Kit.Display
+	local sizes = {
+		pad = M.SectionGap,
+		controls = M.KeyHeight,
+		gap = M.SectionGap,
+		rule = D.Hairline,
+		lineGap = M.RowGap,
+		keyCap = M.KeyCapSize,
+		label = M.LabelHeight,
+	}
+	local lines = PhotoRules.hints(M.KeysHint, MARKS)
+	truthy(#lines == 2, "the keyboard's hint has two lines")
+	local line = math.max(M.KeyCapSize, M.LabelHeight) -- each line holds key caps
+	local heights = PhotoRules.lineHeights(lines, { keyCap = M.KeyCapSize, label = M.LabelHeight })
+	near(heights[1], line, "line 1 a key cap tall")
+	near(heights[2], line, "line 2 a key cap tall")
+	local want = 2 * M.SectionGap + M.KeyHeight + 2 * M.SectionGap + D.Hairline + 2 * line + M.RowGap
+	local h = PhotoRules.topHeight(lines, sizes)
+	near(h, want, "padding + controls + gap + rule + gap + two lines RowGap apart")
+	near(PhotoRules.topHeight(nil, sizes), 2 * M.SectionGap + M.KeyHeight, "without the hint: the controls row alone")
+	-- the spec's plate (panels/15-photo.md, inventory 1) adds its edge line each side
+	near(h + 2 * D.RingWidth, 181, "the spec's plate height")
+	truthy(h < D.ReferenceHeight / 3, "the plate is far smaller than the screen: " .. h)
+	local touch = PhotoRules.lineHeights(PhotoRules.hints(M.TouchHint, MARKS), sizes)
+	near(touch[1], M.LabelHeight, "a line without key caps is one label line tall")
+	near(PhotoRules.stack({}, M.RowGap, M.SectionGap), 2 * M.SectionGap, "an empty column is its padding")
+end)
+
 test("the ranges hold together", function()
 	truthy(M.Radius > 0, "Radius")
 	truthy(M.SpeedMin <= M.Speed and M.Speed <= M.SpeedMax, "Speed in range")
@@ -425,16 +471,19 @@ test("the disc is in the edge list", function()
 	truthy(table.find(order, M.EdgeSelf), M.EdgeSelf .. " in EdgeButtons")
 end)
 
-test("for a player without STAFF the disc moves half a pitch down as the column closes up over the absent disc", function()
-	local order = Kit.Display.EdgeButtons
-	local tall, s = 2000, 1 -- a screen tall enough for one column, at the reference scale
-	local function at(staff: boolean)
-		local slot = EdgeSlot.place(order, M.EdgeSelf, { [Kit.Atmosphere.Panel.EdgeName] = staff }, tall, s, M)
-		return assert(slot, "no place for " .. M.EdgeSelf)
+test(
+	"for a player without STAFF the disc moves half a pitch down as the column closes up over the absent disc",
+	function()
+		local order = Kit.Display.EdgeButtons
+		local tall, s = 2000, 1 -- a screen tall enough for one column, at the reference scale
+		local function at(staff: boolean)
+			local slot = EdgeSlot.place(order, M.EdgeSelf, { [Kit.Atmosphere.Panel.EdgeName] = staff }, tall, s, M)
+			return assert(slot, "no place for " .. M.EdgeSelf)
+		end
+		local with, without = at(true), at(false)
+		near(with.rise - without.rise, (M.ButtonSize + M.ButtonGap) / 2, "half a pitch higher while STAFF shows")
 	end
-	local with, without = at(true), at(false)
-	near(with.rise - without.rise, (M.ButtonSize + M.ButtonGap) / 2, "half a pitch higher while STAFF shows")
-end)
+)
 
 test("no middle dot and English only in the text", function()
 	for name, v in M do
