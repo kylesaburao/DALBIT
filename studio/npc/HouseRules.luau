@@ -29,7 +29,7 @@
 --       staff teleport's landing (kit.Lifts.Teleport, a point); lane, the span of the core door the hall is entered by
 --       (plan.CORE_DOOR)
 --   HouseRules.lobbySpots(hall, cfg) -- a lift hall's waiting spots, from its built geometry: { [door index] = {
---       toward (the door's middle on its face), spots = { { at, toward } }, behind (the same) } }, per lift door (hall.doors' order:
+--       toward (the door's middle on its face), spots = { { at, toward } } } }, one row per lift door (hall.doors' order:
 --       Lifts.doors', so door i is car i's), nearest the door's middle first. Each door is flanked (the user's choice,
 --       brief 24 item 8): two spots a step back from its wall (cfg.Back, or a piece's depth plus cfg.Clear when deeper:
 --       the deepest piece standing against that wall between its outermost doors, a bench on a pier), their centres on
@@ -40,17 +40,15 @@
 --       lane narrows), never past the middle. A spot within cfg.Clear of the hall's end walls or of a piece standing in
 --       it (hall.pieces: plan rects) is left out, its door keeping the other; none on a wall whose row would stand in
 --       the hall's middle walking line (hall.lane: the span across the hall its entry door takes, { u0, u1 } along the
---       doors' normal) or within cfg.Clear of the hall's far wall. Each door's behind is a second row like it, two
---       path agents' radii (2 * cfg.Clear) further from its wall on the same jamb lines and checked the same way: where
---       guests stand once the front rows are taken.
+--       doors' normal) or within cfg.Clear of the hall's far wall.
 --       hall: { rect (the hall inside its walls' faces, a plan rect), doors (Lifts.doors), at (Lifts.at), lane, pieces,
 --       panels }; cfg: Kit.Npc.Waiting.
---   HouseRules.waitSpots(byDoor, door, n, from, free) -- where a waiting party of n stands: up to n { door, k, row }
---       picks of byDoor (lobbySpots'; row 1 a door's spots, row 2 its behind), together, never one spot twice. Round
---       door (an index: its assigned car's), else round the door with room for all n (free(door, k, row) true) nearest
---       from (a plan point: the party; nil for any), else the one with the most room: that door's free spots, its front
---       row then the row behind it, then the free spots of the others by their distance from it, front rows first. Fewer
---       than n when the hall has too few free spots
+--   HouseRules.waitSpots(byDoor, door, n, from, free) -- where a waiting party of n stands: up to n { door, k } picks
+--       of byDoor (lobbySpots'), together, never one spot twice. Round door (an index: its assigned car's), else round
+--       the door with room for all n (free(door, k) true) nearest from (a plan point: the party; nil for any), else the
+--       one with the most room: that door's free spots, then the free spots of the others by their distance from it.
+--       Fewer than n when the hall has too few free spots: no spot is shared and there is no second row (the user,
+--       bug triage 2026-10-31 item 3), so the guests past the last wait where they are
 --   HouseRules.regroupSpot(plan, gap)  -- where a party leaving ECLIPSE gathers, and the way its rows step: inside the
 --       club's flush door (CLUB_DOOR, in the bar-lounge wall at INT_X), gap into the vestibule, rows stepping on east
 --   HouseRules.area(zone, y, cfg)      -- the service area of a table in zone whose centre is at plan y: cfg.Areas splits
@@ -339,7 +337,6 @@ function HouseRules.lobbySpots(
 	{
 		toward: { number },
 		spots: { { at: { number }, toward: { number } } },
-		behind: { { at: { number }, toward: { number } } },
 	}
 }
 	local out = {}
@@ -350,8 +347,6 @@ function HouseRules.lobbySpots(
 		out[i] = {
 			toward = toward,
 			spots = spotRow(hall, d, u, vs, toward, cfg),
-			-- the second row: two path agents' radii further back (2 * Clear), so its bodies keep clear of the first's
-			behind = spotRow(hall, d, u + d.inward * 2 * cfg.Clear, vs, toward, cfg),
 		}
 	end
 	return out
@@ -362,19 +357,13 @@ function HouseRules.waitSpots(
 	door: number?,
 	n: number,
 	from: { number }?,
-	free: (number, number, number) -> boolean
-): { { door: number, k: number, row: number } }
-	-- a door's spots in a row: its front row (1, spots) or the one behind it (2, behind)
-	local function rowOf(i: number, row: number): { any }
-		return if row == 1 then byDoor[i].spots else byDoor[i].behind or {}
-	end
+	free: (number, number) -> boolean
+): { { door: number, k: number } }
 	local function room(i: number): number
 		local c = 0
-		for row = 1, 2 do
-			for k in rowOf(i, row) do
-				if free(i, k, row) then
-					c += 1
-				end
+		for k in byDoor[i].spots do
+			if free(i, k) then
+				c += 1
 			end
 		end
 		return c
@@ -395,40 +384,35 @@ function HouseRules.waitSpots(
 	if home == nil then
 		return {}
 	end
-	-- every spot: the home door's front row then its row behind, in order; then the others' front rows by their
-	-- distance from the home door's middle, then their rows behind the same way
+	-- every spot: the home door's in order, then the others' by their distance from the home door's middle
 	local order = {}
-	for row = 1, 2 do
-		for k in rowOf(home, row) do
-			table.insert(order, { door = home, k = k, row = row })
-		end
+	for k in byDoor[home].spots do
+		table.insert(order, { door = home, k = k })
 	end
 	local doorAt = byDoor[home].toward
-	for row = 1, 2 do
-		local others = {}
-		for i in byDoor do
-			if i ~= home then
-				for k, sp in rowOf(i, row) do
-					table.insert(others, { door = i, k = k, row = row, d = dist(sp.at, doorAt) })
-				end
+	local others = {}
+	for i in byDoor do
+		if i ~= home then
+			for k, sp in byDoor[i].spots do
+				table.insert(others, { door = i, k = k, d = dist(sp.at, doorAt) })
 			end
 		end
-		table.sort(others, function(a, b)
-			if a.d ~= b.d then
-				return a.d < b.d
-			end
-			if a.door ~= b.door then
-				return a.door < b.door
-			end
-			return a.k < b.k
-		end)
-		for _, o in others do
-			table.insert(order, { door = o.door, k = o.k, row = o.row })
+	end
+	table.sort(others, function(a, b)
+		if a.d ~= b.d then
+			return a.d < b.d
 		end
+		if a.door ~= b.door then
+			return a.door < b.door
+		end
+		return a.k < b.k
+	end)
+	for _, o in others do
+		table.insert(order, { door = o.door, k = o.k })
 	end
 	local out = {}
 	for _, o in order do
-		if #out < n and free(o.door, o.k, o.row) then
+		if #out < n and free(o.door, o.k) then
 			table.insert(out, o)
 		end
 	end

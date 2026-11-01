@@ -545,11 +545,11 @@ test("lobbySpots: a bench on a pier moves its wall's row out; a piece within Cle
 	eq(count, 0, "every row in the walking line")
 end)
 
--- a pick list as text, door:k:row
+-- a pick list as text, door:k
 local function showPicks(list): string
 	local out = {}
 	for _, o in list do
-		table.insert(out, o.door .. ":" .. o.k .. ":" .. o.row)
+		table.insert(out, o.door .. ":" .. o.k)
 	end
 	return table.concat(out, " ")
 end
@@ -557,72 +557,53 @@ end
 test("waitSpots: round the assigned car's door, else the nearest door with room, then the nearest others; never shared", function()
 	local byDoor = HouseRules.lobbySpots(hall(), WAITING)
 	local taken = {}
-	local function free(door, k, row)
-		return not taken[door .. ":" .. k .. ":" .. row]
+	local function free(door, k)
+		return not taken[door .. ":" .. k]
 	end
 	-- car 3's door: its two, then by distance from its middle (58, 144): door 2's 136 (8.7), door 2's 131 (13.5),
-	-- door 6's 141.5 and 146.5 (16.7 each; the lower k first). No door has a row behind here (the next test)
-	eq(showPicks(HouseRules.waitSpots(byDoor, 3, 5, nil, free)), "3:1:1 3:2:1 2:2:1 2:1:1 6:1:1", "five round door 3")
+	-- door 6's 141.5 and 146.5 (16.7 each; the lower k first)
+	eq(showPicks(HouseRules.waitSpots(byDoor, 3, 5, nil, free)), "3:1 3:2 2:2 2:1 6:1", "five round door 3")
 	-- no car: the nearest door with room for all from the core door (68, 118): door 1 and door 4 tie on distance; the
 	-- lower index first
-	eq(showPicks(HouseRules.waitSpots(byDoor, nil, 2, { 68, 118 }, free)), "1:1:1 1:2:1", "two: door 1")
+	eq(showPicks(HouseRules.waitSpots(byDoor, nil, 2, { 68, 118 }, free)), "1:1 1:2", "two: door 1")
 	-- with one of door 1's taken, door 4 has the room
-	taken["1:1:1"] = true
-	eq(showPicks(HouseRules.waitSpots(byDoor, nil, 2, { 68, 118 }, free)), "4:1:1 4:2:1", "two: door 4, the one with room")
-	taken["1:1:1"] = nil
+	taken["1:1"] = true
+	eq(showPicks(HouseRules.waitSpots(byDoor, nil, 2, { 68, 118 }, free)), "4:1 4:2", "two: door 4, the one with room")
+	taken["1:1"] = nil
 	-- from the north end: door 3
-	eq(showPicks(HouseRules.waitSpots(byDoor, nil, 2, { 61, 149 }, free)), "3:1:1 3:2:1", "two from the north: door 3")
+	eq(showPicks(HouseRules.waitSpots(byDoor, nil, 2, { 61, 149 }, free)), "3:1 3:2", "two from the north: door 3")
 	-- taken spots are skipped
-	taken["3:1:1"] = true
-	eq(showPicks(HouseRules.waitSpots(byDoor, 3, 2, nil, free)), "3:2:1 2:2:1", "door 3 with its first taken")
-	for i, d in byDoor do
-		for k in d.spots do
-			taken[i .. ":" .. k .. ":1"] = true
-		end
-	end
-	taken["2:1:1"] = nil
-	-- with too few free, only the free ones: never a spot given twice
-	eq(showPicks(HouseRules.waitSpots(byDoor, 3, 3, nil, free)), "2:1:1", "one free: it alone")
+	taken["3:1"] = true
+	eq(showPicks(HouseRules.waitSpots(byDoor, 3, 2, nil, free)), "3:2 2:2", "door 3 with its first taken")
 end)
 
-test("lobbySpots: no row behind in the lift hall, whose middle walking line starts just past the front rows", function()
-	-- the west wall's front row stands at x 61.5 (58 + Back 3.5), a row behind it 2 * Clear further at 65.5: inside the
-	-- core door's span 62..74; the east wall's the same mirrored (74.5, 70.5)
-	for i, d in HouseRules.lobbySpots(hall(), WAITING) do
-		eq(#d.behind, 0, "door " .. i .. ": no row behind in the walking line")
+test("lobbySpots and waitSpots: one row per door; no spot shared; overflow returns fewer", function()
+	-- the lift hall's six doors, two spots each: twelve spots, and nothing past them (no second row)
+	local byDoor = HouseRules.lobbySpots(hall(), WAITING)
+	local total = 0
+	for _, d in byDoor do
+		total += #d.spots
 	end
-end)
-
-test("lobbySpots and waitSpots: a row behind where the walking line leaves room; picked after its door's front row", function()
-	-- the same hall with a walking line 66..70: the rows behind at x 65.5 and 70.5 stand clear of it
-	local narrow = hall()
-	narrow.lane = { 66, 70 }
-	local byDoor = HouseRules.lobbySpots(narrow, WAITING)
-	for i, d in byDoor do
-		eq(#d.behind, #d.spots, "door " .. i .. ": a spot behind each")
-		for k, sp in d.spots do
-			local back = d.behind[k].at
-			near(math.abs(back[1] - sp.at[1]), 2 * WAITING.Clear, "door " .. i .. " spot " .. k .. ": 2 * Clear further back")
-			near(back[2], sp.at[2], "door " .. i .. " spot " .. k .. ": on the same jamb line")
-			eq(math.abs(back[1] - 68) > math.abs(sp.at[1] - 68), false, "door " .. i .. ": nearer the hall's middle")
-		end
-	end
+	eq(total, 12, "two spots per door")
+	-- a party of 20 in an empty hall: every spot once, then no more
 	local taken = {}
-	local function free(door, k, row)
-		return not taken[door .. ":" .. k .. ":" .. row]
+	local function free(door, k)
+		return not taken[door .. ":" .. k]
 	end
-	-- door 3's front row, its row behind, then the nearest other front row (door 2's)
-	eq(showPicks(HouseRules.waitSpots(byDoor, 3, 5, nil, free)), "3:1:1 3:2:1 3:1:2 3:2:2 2:2:1", "five round door 3")
-	-- every spot of the hall taken but one row-behind spot: that one alone, nothing given twice
-	for i, d in byDoor do
-		for row, list in { d.spots, d.behind } do
-			for k in list do
-				taken[i .. ":" .. k .. ":" .. row] = true
-			end
-		end
+	local picks = HouseRules.waitSpots(byDoor, 3, 20, nil, free)
+	eq(#picks, total, "20 guests: as many picks as spots")
+	local seen = {}
+	for _, o in picks do
+		local id = o.door .. ":" .. o.k
+		eq(seen[id], nil, "spot " .. id .. " picked once")
+		seen[id] = true
+		taken[id] = true
 	end
-	taken["5:1:2"] = nil
-	eq(showPicks(HouseRules.waitSpots(byDoor, 3, 4, nil, free)), "5:1:2", "one free: it alone")
+	-- the next party finds the hall full: none for it
+	eq(#HouseRules.waitSpots(byDoor, nil, 3, { 68, 118 }, free), 0, "a full hall: no picks")
+	-- one spot freed: that one alone, though three want one
+	taken["2:1"] = nil
+	eq(showPicks(HouseRules.waitSpots(byDoor, 3, 3, nil, free)), "2:1", "one free: it alone")
 end)
 
 test("Lifts.front: every spot of every door inside the lobby, for parties of 1 to 6", function()

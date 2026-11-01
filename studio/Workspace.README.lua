@@ -2686,10 +2686,9 @@ like ECLIPSE LIFE's, not building geometry.
         the opening less a body; a jamb whose body would stand in front
         of a call panel or the directory board moves just clear toward
         the middle; a spot within Clear of a hall piece or an end wall is
-        left out, its door keeping the other; a second row two Clears
-        further back where the hall's middle walking line leaves room,
-        none in today's halls; never two guests on one spot, and a guest
-        with no free spot stands where it is, warned;
+        left out, its door keeping the other; one row per door, no
+        second row; never two guests on one spot, and a guest with no
+        free spot stands where it is, warned;
         Kit.Npc.Waiting.Trace on the stats folder prints them) and calls
         a lift only once
         everyone is there; once its call has a car (Lifts.assignedCar) it
