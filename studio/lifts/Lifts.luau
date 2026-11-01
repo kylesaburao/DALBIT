@@ -23,6 +23,9 @@
 --     floor: the street, where the party came in), the car is summoned to from instead and given a car call to floor,
 --     so it rides up shut, its displays counting, and lands shut at floor (a reserved car does: Dispatch). Either way
 --     the car then stands at floor with its doors shut, held there for the party: it never opens by itself.
+--     Players win: until the car so stands, a player's hall call that finds no car free may take it (Dispatch's
+--     Unreserved); the ticket then summons another the same way within ticket.ready's wait (ticket.car names the car
+--     it has), and once the car stands ready its reservation is firm (Dispatch.firm) and no call takes it.
 --     ticket.ready() yields until the car so stands (at most timeout) and returns whether it does; ticket.spots = up to
 --     n CFrames inside the car, on floor, facing its doors, clear of anyone in the car (Lifts.board; fewer when there is
 --     no room), valid from then on (empty when ready fails: the car is then let go). The caller sets its guests at the
@@ -126,7 +129,7 @@
 -- button per way while its bank's hall call that way waits at its floor; a car panel's floor button while that floor
 -- is one of the car's calls (a player's or an NPC ticket's), its open button while the doors open and its close button
 -- while they close. Each call panel has a ProximityPrompt per way (LiftBuild's panel.prompts[way]): Dispatch.hall that
--- way.
+-- way as a player's call (Dispatch's Players win: with no car free it takes an arriving party's car).
 --
 -- To the clients (ReplicatedStorage.DalbitLifts; the cars stream, so their state is not on their models):
 --   Config (Configuration): Floors (the live floor keys, lowest first, comma-separated), N_<key>, Ko_<key>, En_<key>
@@ -316,6 +319,7 @@ type TicketRec = {
 	hold: boolean?,
 	untilEmpty: boolean?,
 	spots: { Point }?,
+	lost: boolean?, -- an arrival's car was taken by a player's hall call (Dispatch's Unreserved): it is not this one's
 	finish: () -> (),
 	unshut: () -> (),
 }
@@ -624,6 +628,13 @@ local function onEvent(e: Event)
 		car.chime:Play()
 	elseif e.kind == EVENT.Strand then
 		setOut(car, e.floor)
+	elseif e.kind == EVENT.Unreserved then
+		-- a player's hall call took an arrival's car before it stood ready: that ticket waits for another (Lifts.arrive)
+		for rec in tickets do
+			if rec.car == car then
+				rec.lost = true
+			end
+		end
 	elseif e.kind == EVENT.HallServed then
 		-- a party call's car, when it was locked and served in one input (the lamp never named it)
 		local rec = partyCalls[callKey(if car.bank.service then car.bank else nil, e.floor, e.dir)]
@@ -803,7 +814,7 @@ end
 -- a rider's request (a floor, or close): every NPC ticket's hold on the car ends now, an arrival's reservation too
 local function overrule(car: Car)
 	for rec in tickets do
-		if rec.car == car then
+		if rec.car == car and rec.lost ~= true then
 			rec.finish()
 		end
 	end
@@ -1035,7 +1046,7 @@ local function startBank(
 			-- the prompt's: it ends with the prompt (a rebuild destroys the panels)
 			prompt.Triggered:Connect(function(player: Player)
 				if player:GetAttribute(L.PlayerAttribute) == nil then
-					Dispatch.hall(bank.d, floor, way, now())
+					Dispatch.hall(bank.d, floor, way, now(), true) -- a player's call: it may take a reserved car
 				end
 			end)
 		end
@@ -1232,6 +1243,24 @@ end
 
 -- ---------------------------------------------------------------- 6a's tickets
 
+-- an arriving party's car: summoned at start on a bank the tickets ride (moved there at once, behind its shut doors),
+-- given a car call to floor when start is another floor (the ride up, shut; reserved, it lands shut at floor); nil
+-- while no bank has one free
+local function summonCar(start: string, floor: string): Car?
+	for _, bank in shuffled() do
+		local id = Dispatch.summon(bank.d, start, now())
+		if id ~= nil then
+			local car = cars[id]
+			publish(car)
+			if start ~= floor then
+				Dispatch.car(bank.d, car.name, floor, now())
+			end
+			return car
+		end
+	end
+	return nil
+end
+
 function Lifts.arrive(floor: string, n: number, timeout: number, from: string?): ArriveTicket?
 	local deadline = os.clock() + timeout
 	if not waitFor(function()
@@ -1243,23 +1272,14 @@ function Lifts.arrive(floor: string, n: number, timeout: number, from: string?):
 	local start = if from ~= nil and from ~= floor and live[from] then from else floor
 	local summoned: Car? = nil
 	waitFor(function()
-		for _, bank in shuffled() do
-			local id = Dispatch.summon(bank.d, start, now())
-			if id ~= nil then
-				summoned = cars[id]
-				return true
-			end
-		end
-		return false
+		summoned = summonCar(start, floor)
+		return summoned ~= nil
 	end, deadline)
 	if summoned == nil then
 		return nil
 	end
+	-- the ticket's car: another one when a player's hall call takes it before it stands ready (standReady)
 	local car: Car = summoned
-	publish(car) -- moved to start at once, behind its shut doors
-	if start ~= floor then
-		Dispatch.car(car.bank.d, car.name, floor, now()) -- the ride up, shut; reserved, it lands shut at floor
-	end
 	-- the reservation; shutUntil, once the car stands ready, when it opens (tend); unshut opens it
 	local rec: TicketRec
 	local function unshut()
@@ -1275,6 +1295,9 @@ function Lifts.arrive(floor: string, n: number, timeout: number, from: string?):
 		finish = function()
 			if tickets[rec] then
 				tickets[rec] = nil
+				if rec.lost == true then
+					return -- its car went to a player's call, and no other came: there is nothing to let go
+				end
 				if rec.shutUntil ~= nil then
 					unshut() -- a car held shut for its party never ends shut with it
 				end
@@ -1290,8 +1313,20 @@ function Lifts.arrive(floor: string, n: number, timeout: number, from: string?):
 			return true
 		end
 		isReady = waitFor(function()
+			if tickets[rec] == nil then
+				return true
+			end
 			local s = stateOf(car)
-			return tickets[rec] == nil or (not s.riding and s.floor == floor and s.doors == DOOR.Closed)
+			if rec.lost == true or not s.reserved then
+				-- taken by a player's hall call (its Unreserved maybe not yet heard): the party waits for another car
+				rec.lost = true
+				local again = summonCar(start, floor)
+				if again ~= nil then
+					car, rec.car, rec.lost, ticket.car = again, again, nil, again.name
+				end
+				return false
+			end
+			return not s.riding and s.floor == floor and s.doors == DOOR.Closed
 		end, os.clock() + timeout) and tickets[rec] ~= nil
 		if not isReady then
 			-- the car never stood at floor for the party (or the ticket ended first): no spots, and the car is let go
@@ -1299,7 +1334,9 @@ function Lifts.arrive(floor: string, n: number, timeout: number, from: string?):
 			rec.finish()
 			return false
 		end
-		-- held shut till open, the ticket's timeout at most (then it opens as if open were called)
+		-- firm: no player's hall call takes the car now the party is set in it; held shut till open, the ticket's timeout
+		-- at most (then it opens as if open were called)
+		Dispatch.firm(car.bank.d, car.name, now())
 		rec.shutUntil = os.clock() + timeout + L.SettleHold
 		ticket.spots = spots(car, floor, n, true)
 		return true
