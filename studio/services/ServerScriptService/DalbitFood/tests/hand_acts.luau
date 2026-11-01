@@ -5,6 +5,8 @@
 -- The values are the tests' own (not Kit's). Exits with an error when a test fails.
 local Eat = require("../Eat")
 local EatFood = require("../EatFood")
+local EatHandWorld = require("../EatHandWorld")
+local EatNames = require("../EatNames")
 local Stew = require("../../../ReplicatedStorage/DalbitFood/Stew")
 local Rules = require("../../../ReplicatedStorage/DalbitFood/FoodActRules")
 local Interact = require("../../../ReplicatedStorage/DalbitFood/Interact")
@@ -57,6 +59,13 @@ local CFG = {
 	},
 }
 local KEY = "G1"
+-- the names a lay writes (EatHandWorld.laidAttrs): Kit.Food.Detail.Attr's shape, the tests' own values
+local LAY_NAMES = {
+	A = { FoodKind = "FoodKind", FoodItem = "FoodItem", Food = "Food", Class = "Class" },
+	spot = Spots.ATTR.Spot,
+	item = Hand.ENTRY.Item,
+	sideClass = { GarlicDish = "Garlic", MushroomPlate = "Mushroom", Banchan = "Kimchi" },
+}
 -- the food acts' Kit values (EatFood.deps), the tests' own
 local KIT = {
 	Food = {
@@ -262,13 +271,45 @@ local function newWorld()
 	function world.pieceOf(e)
 		return e.piece
 	end
-	function world.moveEntry(e, at, spotId)
-		e.attrs.Spot, e.landed = spotId, at
+	function world.moveEntry(key, e, at, spotId)
+		e.attrs.Spot, e.landed, e.key = spotId, at, key
 	end
+	-- the game's rule for what a lay becomes (EatHandWorld.laidAttrs), at the spot's key
 	function world.layEntry(key, kind, source, at, spotId)
-		local e = w.entry(kind, kind, { Spot = spotId, FoodItem = source.attrs.FoodItem })
+		local recipe, attrs = EatHandWorld.laidAttrs(kind, {
+			item = source.attrs.FoodItem,
+			food = source.attrs.Food,
+			recipe = source.attrs.Recipe,
+		}, spotId, LAY_NAMES)
+		if recipe == nil or attrs == nil then
+			return nil
+		end
+		local e = w.entry(recipe, attrs.FoodKind, attrs)
+		e.key, e.landed = key, at
 		table.insert(w.laid, e)
 		return e
+	end
+	-- the wrap's (EatFoodWorld's in the game)
+	function world.entriesOf(key)
+		local out = {}
+		for _, e in w.entries do
+			if e.key == key and not e.gone then
+				table.insert(out, e)
+			end
+		end
+		return out
+	end
+	function world.idOf(e)
+		return e.Name
+	end
+	function world.spotOf(e)
+		return e.attrs.Spot
+	end
+	function world.hide(e, hidden)
+		e.attrs.Held = if hidden then true else nil
+	end
+	function world.hidden(e)
+		return e.attrs.Held == true
 	end
 	function world.positionOf(at)
 		return at
@@ -825,6 +866,109 @@ test("a bitten morsel laid on a plate keeps its bites; lifted again it resumes",
 	eq(eatUp(w, me), total - 1)
 	eq(laid.gone, true)
 	eq(me.mealBites, total)
+end)
+
+-- ---------------------------------------------------------------- brief 37: the plate (any table, any food)
+test(
+	"a lay's entry: a morsel, a side and a wrap stand as a carried Morsel with their own recipe; a leaf as itself",
+	function()
+		local K, RECIPE = EatNames.KIND, EatNames.RECIPE
+		local src = { item = "SPINACH", food = 2, recipe = "Banchan" }
+		for kind, recipe in { [I.Morsel] = RECIPE.Morsel, [I.Side] = RECIPE.Side, [I.Wrap] = RECIPE.Wrap } do
+			local r, attrs = EatHandWorld.laidAttrs(kind, src, "Plate_1", LAY_NAMES)
+			eq(r, recipe, kind .. "'s recipe")
+			assert(attrs ~= nil, kind .. " lays")
+			eq(attrs.FoodKind, K.Morsel, kind .. " lifts again carried")
+			eq(attrs[Hand.ENTRY.Item], kind, kind .. " keeps its hand kind")
+			eq(attrs[Spots.ATTR.Spot], "Plate_1")
+			eq(attrs.FoodItem, "SPINACH")
+			eq(attrs.Food, 2)
+		end
+		local r, attrs = EatHandWorld.laidAttrs(I.Leaf, src, "Plate_1", LAY_NAMES)
+		eq(r, RECIPE.Leaf)
+		eq(attrs and attrs.FoodKind, I.Leaf, "a leaf keeps its kind (lifted whole by its recipe)")
+		local _, side = EatHandWorld.laidAttrs(I.Side, { item = "GARLIC", recipe = "GarlicDish" }, "Plate_1", LAY_NAMES)
+		eq(side and side.Class, "Garlic", "a side carries its grill class")
+		local _, morsel = EatHandWorld.laidAttrs(I.Morsel, src, "Plate_1", LAY_NAMES)
+		eq(morsel and morsel.Class, nil, "a morsel carries none")
+		eq(EatHandWorld.laidAttrs(I.Spoonful, src, "Plate_1", LAY_NAMES), nil, "a spoonful lays as nothing")
+		for kind in EatHandWorld.LAID do
+			local known = false
+			for _, value in RECIPE do
+				known = known or value == EatHandWorld.LAID[kind].recipe
+			end
+			eq(known, true, kind .. "'s recipe is an EatNames.RECIPE value")
+		end
+	end
+)
+
+test("a kimchi side laid on a plate is lifted again itself and moves to another plate; no second side", function()
+	local w = newWorld()
+	local me = diner("a")
+	w.spot("Plate_1", K.Plate, 6)
+	w.spot("Plate_2", K.Plate, 6)
+	local kimchi = w.entry("Banchan", "Banchan", { Kimchi = true, Food = 1, FoodItem = "KIMCHI", Level = "full" })
+	eq(w.api.handPick(me, KEY, kimchi.Name), true)
+	eq(me.HeldKind, I.Side)
+	w.clock += 1
+	eq(w.api.handPlace(me, KEY, "Plate_1"), true)
+	eq(#w.laid, 1)
+	local laid = w.laid[1]
+	eq(laid.attrs.Recipe, EatNames.RECIPE.Side, "drawn as a side")
+	eq(laid.attrs.Class, "Kimchi")
+	w.clock += 1
+	eq(w.api.handPick(me, KEY, laid.Name), true)
+	eq(laid.holder, me, "the laid side itself is in hand")
+	w.clock += 1
+	eq(w.api.handPlace(me, KEY, "Plate_2"), true)
+	eq(#w.laid, 1, "no second side")
+	eq(laid.attrs.Spot, "Plate_2")
+end)
+
+test("a wrap is placed on a plate as one Wrap entry; its leaf and contents go with it", function()
+	local w = newWorld()
+	local me = diner("a")
+	w.spot("Plate_1", K.Plate, 6)
+	w.spot("Plate_2", K.Plate, 6)
+	local leaf = w.entry("Leaf", nil, { Spot = "Plate_1", FoodItem = "LETTUCE" })
+	local piece = w.entry("Piece", "Piece", { Spot = "Plate_1", Frozen = true, FoodItem = "GALBI" })
+	eq(w.api.wrap(me, leaf), true)
+	eq(me.HeldKind, I.Wrap)
+	w.clock += 1
+	eq(w.api.handPlace(me, KEY, "Plate_2"), true, "the wrap goes down")
+	eq(me.HeldKind, nil)
+	eq(me.Wrap, nil)
+	eq(#w.laid, 1)
+	local laid = w.laid[1]
+	eq(laid.attrs.Recipe, EatNames.RECIPE.Wrap, "drawn as a wrap")
+	eq(laid.attrs.Spot, "Plate_2")
+	eq(laid.key, KEY)
+	eq(leaf.gone, true, "the leaf is in the wrap on the plate, not back where it lay")
+	eq(piece.gone, true, "and its contents")
+	w.clock += 1
+	eq(w.api.handPick(me, KEY, laid.Name), true, "the laid wrap is lifted again")
+	eq(laid.holder, me)
+end)
+
+test("any table: a morsel off another table's dish lays at the spot's table; a glass from there moves to it", function()
+	local w = newWorld()
+	local me = diner("a")
+	w.spot("Plate_1", K.Plate, 6)
+	w.spot("Drink_1", K.Drink, 2)
+	local open = "Open_1"
+	local dish = w.entry("Banchan", "Banchan", { FoodItem = "SPINACH", Level = "full" })
+	local glass = w.entry("SojuGlass", "Glass")
+	dish.key, glass.key = open, open
+	eq(w.api.handPick(me, open, dish.Name), true)
+	w.clock += 1
+	eq(w.api.handPlace(me, KEY, "Plate_1"), true)
+	eq(w.laid[1].key, KEY, "laid at the plate's table")
+	w.clock += 1
+	eq(w.api.handPick(me, open, glass.Name), true)
+	w.clock += 1
+	eq(w.api.handPlace(me, KEY, "Drink_1"), true)
+	eq(glass.key, KEY, "moved to the spot's table")
+	eq(glass.attrs.Spot, "Drink_1")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

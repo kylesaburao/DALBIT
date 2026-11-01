@@ -9,12 +9,12 @@
 -- each re-exported here under the same name:
 --   FoodModelKit  the shared state (Kit.Food.Models, the Palette, the cached ramp), part and attribute names, builders
 --   FoodMeat      tones, publishTones, tone, fatTone, recolour, meat, slab
---   FoodDishes    plate, plateSize, platePieceAt, plateTop, meatPlate, banchan, setLevel
+--   FoodDishes    plate, plateSize, platePieceAt, plateTop, meatPlate, banchan, setLevel, wellTop
 --   FoodDrinks    setFill, sojuGlass, beerGlass, sojuBottle, brownBottle, spill, waterBottle
 --   FoodPot       stewPot
 --   FoodDevices   tray, tablet, note, setNote, giftCard, tabletStand
---   FoodSides     6b3-F's dishes: garlicDish, scrapDish, mushroom, mushroomPlate, lettuceLeaf, plated (on FoodDishes'
---                 bowl and pile)
+--   FoodSides     6b3-F's dishes: garlicDish, scrapDish, mushroom, mushroomPlate, lettuceLeaf, plated, morsel, side (on
+--                 FoodDishes' bowl, pile and piece)
 --
 --   FoodModels.meat(parent, x, y, z, yaw, cutKind, opts)    cutKind "thin" or "thick"; .top / .bottom = { tone, fat, sear, glaze }
 --                                                           opts: class, seed, name, sear (default true), glaze (a marinade's gloss)
@@ -39,6 +39,9 @@
 --   FoodModels.mushroomPlate(parent, x, y, z, yaw)          6 king oyster slices (Piece1..) on stone; mushroom(...) one slice
 --   FoodModels.lettuceLeaf(parent, x, y, z, yaw, opts)      a leaf, or opts.wrap the folded wrap
 --   FoodModels.plated(parent, x, y, z, yaw, item, opts)     a plate with a menu item's food on it (Kit.Food.Models.Plated)
+--   FoodModels.morsel(parent, x, y, z, yaw, opts)           one morsel off a dish on its own (opts.food, item, seed)
+--   FoodModels.side(parent, x, y, z, yaw, class, opts)      one grill side on its own, by its grill class
+--   FoodModels.wellTop()                                    the plate's well over its foot: where food set on it stands
 --   FoodModels.tabletStand(parent, x, y, z, yaw)            the tablet's brass stand; .z where the tablet stands
 --   FoodModels.brownBottle(parent, x, y, z, yaw, opts)      the brown bottle a beer order brings (setFill): .beads
 --   FoodModels.spill(parent, x, y, z, yaw, opts)            a spill's thin wet puddle (Kit.Food.Pour.SpillRecipe)
@@ -101,6 +104,8 @@ FoodModels.mushroom, FoodModels.mushroomPlate = FoodSides.mushroom, FoodSides.mu
 FoodModels.mushroomPlateSize, FoodModels.mushroomAt = FoodSides.mushroomPlateSize, FoodSides.mushroomAt
 FoodModels.tabletStand = FoodDevices.tabletStand
 FoodModels.brownBottle, FoodModels.spill = FoodDrinks.brownBottle, FoodDrinks.spill
+-- a laid morsel, side and the plate's well (brief 37)
+FoodModels.morsel, FoodModels.side, FoodModels.wellTop = FoodSides.morsel, FoodSides.side, FoodDishes.wellTop
 
 -- ----------------------------------------------------------------------------------------- footprints
 -- The radius a model of a kind takes on the table top, from the values its constructor builds with (Setting.spot
