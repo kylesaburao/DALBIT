@@ -77,7 +77,7 @@ local Config: Config = {
 	Thunder = {
 		near = 72113341430811, -- WX_Thunder_Rolling_01: a long close roll
 		far = 138412364654043, -- WX_Thunder_Muffled_02: thunder through walls, for a far or muffled roll
-		fallback = 9113169432, -- a Pro Sound Effects thunder from the library: a plain roll, the safe stand-in
+		fallback = 9113169432, -- the brief's Pro Sound Effects library thunder, in case either take fails to load
 		loadTimeout = 10,
 		volume = 1,
 		nearStrength = 0.5,
@@ -113,7 +113,7 @@ local Config: Config = {
 
 	-- The busker's guitar (b5 note item 14): heard within about 40 studs
 	Busker = {
-		asset = 1842181512, -- Lakeside Reflection: a gentle acoustic guitar piece
+		asset = 1842181512, -- Lakeside Reflection: the brief's library guitar track for the busker
 		volume = 0.6,
 		roll = { near = 10, far = 40 },
 	},
