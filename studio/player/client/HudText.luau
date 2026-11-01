@@ -1,39 +1,42 @@
 --!strict
 -- Every screen text (docs/ops/rules.md "Screen UI"; README section 15, "House UI kit"): the one way a screen UI client
 -- makes a TextLabel, TextButton or TextBox and sets its words and its look, from ReplicatedStorage.DalbitDisplay
--- (Kit.Display): every word in LabelFont at LabelFontWeight (Regular, with a warning, where Roblox has no weight of that
--- name), in capitals, at one of the spacing system's text sizes, in one of the text
+-- (Kit.Display): every word in the HUD face, HudFont at HudFontWeight (Regular, with a warning, where Roblox has no
+-- weight of that name), in capitals, at one of the spacing system's text sizes, in one of the text
 -- roles (Primary, Secondary, Disabled, Inverted: Kit.Display's Text<Role> colour and Text<Role>Transparency).
 -- A text keeps its own case only when it is marked with one of Keep's reasons: words a player typed (the staff's
 -- banner box and the banner they send) and a track's title. Nothing else in a client sets a text's words, font,
--- colour, transparency, size or line height (studio/gates/tests/screen_text_test.py checks it); the 3D displays
--- (SurfaceGuis) are not screen UI and keep their own. The rings and glass plates round screen text take their roles
+-- colour, transparency, size or line height (studio/gates/tests/screen_text_test.py checks it). The 3D displays
+-- (SurfaceGuis) are not screen UI and keep the world face, LabelFont at LabelFontWeight: one that draws its texts
+-- through HudText makes them with `face` World. The rings and glass plates round screen text take their roles
 -- here too (Kit.Display's ring and plate roles).
 -- API:
 --   HudText.new(class, parent, opts) -> the instance: class "TextLabel", "TextButton" or "TextBox"; opts (all
 --     optional): text, role (default "Primary"), size ("Chip", "Label", "Title", "Message" or "Control": Kit.Display's <size>TextSize;
 --     default "Chip"), scaled (true: TextScaled to its box instead of a size), lines (true: several lines, its height
---     following them, AutomaticSize Y, at Kit.Display.LineHeight), keep (a Keep reason). A TextLabel's background is
+--     following them, AutomaticSize Y, at Kit.Display.LineHeight), keep (a Keep reason), face (a Face: Hud, the
+--     default, or World for an in-world SurfaceGui's text). A TextLabel's background is
 --     clear; a button's or box's is its caller's.
 --   HudText.scale(inst, s): its size at the HUD scale `s` (a text whose parent has no UIScale: an edge disc's word).
 --   HudText.text(inst, text): its words, in capitals unless it was made with `keep`.
 --   HudText.role(inst, role, tween?): its role's colour and transparency, faded over TweenInfo `tween` when given.
 --   HudText.show(inst, shown, tween?): its role's transparency or fully clear (a text fading in or out whole).
 --   HudText.placeholder(box, text): a TextBox's hint, in capitals, in the Secondary role over the glass.
---   HudText.width(text, size, keep?): the px width of `text` as shown at a size name (in capitals, or in its own case
---     with a Keep reason), for sizing a chip.
+--   HudText.width(text, size, keep?, face?): the px width of `text` as shown at a size name (in capitals, or in its own
+--     case with a Keep reason) in a Face (default Hud), for sizing a chip or a display's row.
 --   HudText.upper(text): the capitals a text is shown in.
 --   HudText.ring(parent, role) -> a UIStroke round parent's border, RingWidth wide, in a ring role (Rest, Lit, Strong,
 --     Disabled: Kit.Display's Ring<Role> colour and Ring<Role>Transparency).
 --   HudText.ringRole(ring, role, tween?): its ring role, faded over TweenInfo `tween` when given.
---   HudText.plate(frame, role) -> frame as a glass plate in a plate role (Panel, Solid: Glass at
+--   HudText.plate(frame, role) -> frame as a glass plate in a plate role (Panel, Solid: Plate<Role> at
 --     Plate<Role>Transparency), its GlassEdge line (a UIStroke, returned) at Plate<Role>EdgeTransparency.
 -- Names (frozen tables, for callers to pass instead of writing a name out; a plain string naming one still works):
 --   HudText.Role.<r>: the text roles (Primary, Secondary, Disabled, Inverted);
 --   HudText.Size.<s>: the text sizes (Chip, Label, Title, Message, Control);
 --   HudText.RingRole.<r>: the ring roles (Rest, Lit, Strong, Disabled);
 --   HudText.PlateRole.<r>: the plate roles (Panel, Solid);
---   HudText.Keep.<k>: the reasons a text keeps its own case (Typed, Track).
+--   HudText.Keep.<k>: the reasons a text keeps its own case (Typed, Track);
+--   HudText.Face.<f>: the faces (Hud: every screen text; World: an in-world SurfaceGui's text).
 -- text, role and show take a TextLabel, TextButton or TextBox and error naming anything else.
 -- Each role name is checked against Kit.Display's TextRoles, RingRoles and PlateRoles when the module loads (a warning
 -- names any Kit doesn't list).
@@ -43,6 +46,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
+local HudLook = require("./HudLook")
 local PlayerNames = require("./PlayerNames")
 
 -- the shared PlaceNames' type from its static path; the runtime require below waits for it by name
@@ -93,6 +97,13 @@ HudText.PlateRole = table.freeze({
 	Solid = "Solid",
 })
 
+-- the faces: Hud (Kit.Display's HudFont, every screen text) and World (LabelFont, an in-world SurfaceGui's text)
+export type Face = "Hud" | "World"
+HudText.Face = table.freeze({
+	Hud = "Hud" :: Face,
+	World = "World" :: Face,
+})
+
 -- HudText.new's options (all optional; see the header)
 export type Options = {
 	text: string?,
@@ -101,20 +112,28 @@ export type Options = {
 	scaled: boolean?,
 	lines: boolean?,
 	keep: string?,
+	face: Face?,
 }
 
--- the Enum.FontWeight Kit.Display names; a name Roblox has no weight for warns and falls back to Roblox's default
--- weight (Regular)
-local function fontWeight(name: string): Enum.FontWeight
-	local weight = Enum.FontWeight:FromName(name)
-	if weight == nil then
-		warn("HudText: Kit.Display's LabelFontWeight " .. tostring(name) .. " is no Enum.FontWeight; texts are Regular")
-		return Enum.FontWeight.Regular
+-- a face from Kit.Display's family and weight names; a weight Roblox has no Enum.FontWeight for warns and falls back to
+-- Roblox's default weight (Regular)
+local function fontOf(family: string, weight: string): Font
+	local name = HudLook.text(weight)
+	local fontWeight = Enum.FontWeight:FromName(name)
+	if fontWeight == nil then
+		warn(
+			"HudText: Kit.Display's " .. weight .. " " .. tostring(name) .. " is no Enum.FontWeight; texts are Regular"
+		)
+		fontWeight = Enum.FontWeight.Regular
 	end
-	return weight
+	return Font.new(HudLook.text(family), fontWeight)
 end
 
-local FACE = Font.new(kit("LabelFont"), fontWeight(kit("LabelFontWeight")))
+local FACES: { [Face]: Font } = table.freeze({
+	[HudText.Face.Hud] = fontOf(HudLook.Name.HudFont, HudLook.Name.HudFontWeight),
+	[HudText.Face.World] = fontOf(HudLook.Name.LabelFont, HudLook.Name.LabelFontWeight),
+})
+local FACE = FACES[HudText.Face.Hud]
 -- the instance attributes holding its role, its keep reason and its size's name
 local ROLE, KEEP, SIZE = "HudTextRole", "HudTextKeep", "HudTextSize"
 -- the text role and size a text takes when its caller names none, and a TextBox hint's role
@@ -264,8 +283,11 @@ function HudText.new(class: string, parent: Instance?, opts: Options?): any
 	if o.keep ~= nil then
 		assert(HudText.Keep[o.keep] == o.keep, "HudText: keep needs one of HudText.Keep's reasons")
 	end
+	local faceName: Face = if o.face ~= nil then o.face else HudText.Face.Hud
+	local font: Font? = FACES[faceName]
+	assert(font ~= nil, "HudText: face needs one of HudText.Face's names")
 	local t: any = Instance.new(class)
-	t.FontFace = FACE
+	t.FontFace = font
 	t.TextWrapped = false
 	if o.scaled == true then
 		t.TextScaled = true
@@ -328,7 +350,7 @@ end
 
 function HudText.plate(frame: Frame, role: string): UIStroke
 	assert(PLATE_ROLES[role], "HudText: no plate role " .. tostring(role))
-	frame.BackgroundColor3 = kit("Glass")
+	frame.BackgroundColor3 = kit("Plate" .. role)
 	frame.BackgroundTransparency = kit("Plate" .. role .. "Transparency")
 	frame.BorderSizePixel = 0
 	local edge = line(frame)
@@ -340,7 +362,10 @@ end
 local bounds = Instance.new("GetTextBoundsParams")
 bounds.Font = FACE
 
-function HudText.width(text: string, size: string, keep: string?): number
+function HudText.width(text: string, size: string, keep: string?, face: Face?): number
+	local font: Font? = FACES[if face ~= nil then face else HudText.Face.Hud]
+	assert(font ~= nil, "HudText.width: face needs one of HudText.Face's names")
+	bounds.Font = font
 	bounds.Size = sizeOf(size)
 	bounds.Text = if keep ~= nil then text else HudText.upper(text)
 	return TextService:GetTextBoundsAsync(bounds).X

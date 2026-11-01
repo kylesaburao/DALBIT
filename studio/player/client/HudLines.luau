@@ -14,8 +14,8 @@
 --     fill shown or clear.
 --   HudLines.strip(parent, opts?) -> Strip: the LED announcement strip, StripHeight tall and as wide as its words
 --     (StripPaddingX each side), Glass at GlassTransparency with no ring, a Hairline bottom line in Led at
---     RingLitTransparency and a faint second line under it as its glow (StripGlowTransparency); the label size in
---     Primary; opts `text?`, `keep?` (a HudText.Keep reason: Typed for the staff banner). HudLines.text(strip, text).
+--     RingLitTransparency and a faint second line beside it inside the strip as its glow (StripGlowTransparency); the
+--     label size in Primary, one line truncated at its end (`strip.label`; a UISizeConstraint on root cuts it); opts `text?`, `keep?` (a HudText.Keep reason: Typed for the staff banner). HudLines.text(strip, text).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudLines. Mirror of studio/player/client/HudLines.luau in the project
 -- folder.
 local HudLook = require("./HudLook")
@@ -92,6 +92,7 @@ function HudLines.strip(parent: Instance?, opts: StripOptions?): Strip
 	})
 	words.Size = UDim2.fromScale(0, 1)
 	words.AutomaticSize = Enum.AutomaticSize.X
+	words.TextTruncate = Enum.TextTruncate.AtEnd -- one line: a size limit on root cuts long words with an ellipsis
 	local inset = Instance.new("UIPadding") -- the words' inset; the lines below span the whole strip
 	inset.PaddingLeft = UDim.new(0, HudLook.number(N.StripPaddingX))
 	inset.PaddingRight = UDim.new(0, HudLook.number(N.StripPaddingX))
@@ -104,7 +105,7 @@ function HudLines.strip(parent: Instance?, opts: StripOptions?): Strip
 	line.Parent = root
 	local glow = fill(led, HudLook.number(N.StripGlowTransparency))
 	glow.Size = UDim2.new(1, 0, 0, hair)
-	glow.Position = UDim2.fromScale(0, 1)
+	glow.Position = UDim2.new(0, 0, 1, -2 * hair) -- just above the line, inside root (a clipping CanvasGroup keeps it)
 	glow.Parent = root
 	root.Parent = parent
 	return { root = root, label = words, line = line, glow = glow }
