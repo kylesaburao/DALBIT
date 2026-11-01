@@ -134,17 +134,31 @@ test("approach: eases toward the target, never past it; no ease is instant", fun
 	eq(Fx.approach(0.3, 1, 1 / 60, 0), 1, "no ease")
 end)
 
-test("edge: nil below the Blur gate, EdgeTransparency at it, EdgeStep darker each level, within 0..1", function()
-	for level = 0, E.Blur - 1 do
-		eq(Fx.edge(R, level), nil, "edge at " .. level)
-	end
-	near(Fx.edge(R, E.Blur) :: number, FX.EdgeTransparency, "at the gate")
-	local last = FX.EdgeTransparency
-	for level = E.Blur + 1, TOP do
+test("edge: nil while sober; each level's EdgePeak as a transparency and its EdgeDepth, the top's past it", function()
+	eq(Fx.edge(R, 0), nil, "edge sober")
+	eq(Fx.edgeDepth(R, 0), nil, "depth sober")
+	local lastT, lastD = math.huge, 0
+	for level = 1, TOP do
 		local t = Fx.edge(R, level) :: number
-		near(t, FX.EdgeTransparency - FX.EdgeStep * (level - E.Blur), "at " .. level)
-		assert(t < last and t >= 0, "darker and in range at " .. level)
-		last = t
+		local d = Fx.edgeDepth(R, level) :: number
+		near(t, 1 - FX.EdgePeak[level], "transparency at " .. level)
+		eq(d, FX.EdgeDepth[level], "depth at " .. level)
+		assert(t >= 0 and t <= 1, "in range at " .. level)
+		assert(t < lastT and d > lastD, "darker and deeper than the level before at " .. level)
+		lastT, lastD = t, d
+	end
+	near(Fx.edge(R, TOP + 2) :: number, 1 - FX.EdgePeak[TOP], "past the top")
+	eq(Fx.edgeDepth(R, TOP + 2), FX.EdgeDepth[TOP], "depth past the top")
+end)
+
+test("edge: shown exactly where Tipsy.effects shows the Blur, never under REDUCE MOTION", function()
+	for level = 0, TOP do
+		local shown = Tipsy.effects(R, level, false).Blur
+		eq(shown, level >= E.Blur, "blur at " .. level)
+		eq(Tipsy.effects(R, level, true).Blur, false, "reduce motion at " .. level)
+		if shown then
+			assert(Fx.edge(R, level) ~= nil and Fx.edgeDepth(R, level) ~= nil, "a look at " .. level)
+		end
 	end
 end)
 

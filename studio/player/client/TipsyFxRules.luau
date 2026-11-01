@@ -14,8 +14,11 @@
 --   approach(current, target, dt, ease) -> number     one frame's ease toward target (exponential, ease seconds)
 --   angles(rules, sway, swirl, t) -> (pitch, yaw, roll)      the camera's turn in radians at time t (seconds) for
 --                                                     amounts sway and swirl (targets' units, eased)
---   edge(rules, level) -> number?                     the edge bands' transparency at the screen edge; nil below the
---                                                     Blur gate
+--   edge(rules, level) -> number?                     the edge bands' transparency at the screen's edge at `level`
+--                                                     (one minus Fx.EdgePeak's); nil while sober. Whether the edge
+--                                                     shows at all is Tipsy.effects' Blur
+--   edgeDepth(rules, level) -> number?                the edge bands' depth at `level`, px at Kit.Display's
+--                                                     ReferenceHeight (Fx.EdgeDepth's); nil while sober
 --   cheeks(rules, level) -> number?                   each cheek layer's transparency; nil below the Cheeks gate
 local TipsyFxRules = {}
 
@@ -30,8 +33,8 @@ export type Fx = {
 	SwirlRollPeriod: number,
 	Grow: number,
 	Ease: number,
-	EdgeTransparency: number,
-	EdgeStep: number,
+	EdgeDepth: { number },
+	EdgePeak: { number },
 }
 
 export type Look = { Transparency: number, Step: number }
@@ -84,9 +87,21 @@ local function stepped(gate: number, level: number, top: number, at: number, ste
 	return math.clamp(at - step * (math.min(level, top) - gate), 0, 1)
 end
 
+-- the level's entry in a per-level list (levels past the top read the top's); nil while sober
+local function perLevel(rules: Rules, list: { number }, level: number): number?
+	if level < 1 then
+		return nil
+	end
+	return list[math.min(math.floor(level), #rules.Steps)]
+end
+
 function TipsyFxRules.edge(rules: Rules, level: number): number?
-	local fx = rules.Fx
-	return stepped(rules.Effects.Blur, level, #rules.Steps, fx.EdgeTransparency, fx.EdgeStep)
+	local peak = perLevel(rules, rules.Fx.EdgePeak, level)
+	return if peak ~= nil then math.clamp(1 - peak, 0, 1) else nil
+end
+
+function TipsyFxRules.edgeDepth(rules: Rules, level: number): number?
+	return perLevel(rules, rules.Fx.EdgeDepth, level)
 end
 
 function TipsyFxRules.cheeks(rules: Rules, level: number): number?
