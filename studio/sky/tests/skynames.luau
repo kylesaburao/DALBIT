@@ -24,11 +24,38 @@ local function eq(actual, expected, what: string)
 	end
 end
 
-local GROUPS =
-	{ "Module", "Inst", "Attr", "Request", "Fade", "Kind", "Command", "DaySound", "Class", "Role", "Size", "Other", "Shape" }
+local GROUPS = {
+	"Module",
+	"Inst",
+	"Attr",
+	"Request",
+	"Fade",
+	"Kind",
+	"Command",
+	"DaySound",
+	"Class",
+	"Role",
+	"Size",
+	"Other",
+	"Shape",
+	"Slot",
+}
 -- the groups whose names are keyed by themselves (Command maps a command to its request)
-local SELF_KEYED =
-	{ "Module", "Inst", "Attr", "Request", "Fade", "Kind", "DaySound", "Class", "Role", "Size", "Other", "Shape" }
+local SELF_KEYED = {
+	"Module",
+	"Inst",
+	"Attr",
+	"Request",
+	"Fade",
+	"Kind",
+	"DaySound",
+	"Class",
+	"Role",
+	"Size",
+	"Other",
+	"Shape",
+	"Slot",
+}
 
 test("the module and each group are frozen tables of strings", function()
 	eq(table.isfrozen(SkyNames), true, "SkyNames frozen")
