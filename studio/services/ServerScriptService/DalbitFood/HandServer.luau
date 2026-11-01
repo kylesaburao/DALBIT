@@ -9,15 +9,19 @@
 --     table act (HandRules.TABLE_ACTS) the table's access (HandRules.access over Tables.classOf, isMember and inReach,
 --     or this module's stand-ins until B4's land: Setting.assigned or seated there, and seated there), except a Pick:
 --     HandRules.mayPick over the item's table key, its class and Tables.isMember (anything but another table group's;
---     EatHand.handPick holds it to Kit.Food.Eat.Reach); then the api's call. Every act answers on Remotes.HandResult (seq, ok, reason?), a refused one with a Hand.REASON.
+--     EatHand.handPick holds it to Kit.Food.Eat.Reach); on foot (seated nowhere), a Place or a PourBegin: HandRules.mayUse
+--     (an Open table, or your group's), a Place's spot within Kit.Food.Eat.Reach of the root (else Reach; a pour's glass is
+--     held to it by Interact.check); then the api's call. Every act answers on Remotes.HandResult (seq, ok, reason?), a refused one with a Hand.REASON.
 --   Remotes.HandAim (target, lean), unreliable: dropped unless the character's HandOn is set, the target is a finite
 --     Vector3 within Kit.Food.Hand.ArmReach of the root, lean a finite number, and at most SendRate a second; then sent
 --     on to every other player within ShowRadius as (character, target, lean, serverTime).
 --   Remotes.Tablet (key): a string key at most Gaps.Tablet apart per player, handed to onTablet's functions (B4's).
---   HandOn and HandKey (Hand.ATTR) on each player's character, every Kit.Food.Hand.PresenceTick, by HandRules.handKey:
+--   HandOn and HandKey (Hand.ATTR) on each player's character, every Kit.Food.Hand.PresenceTick, by HandRules.presence:
 --     on, with the table's key, while seated at any table (a grill's or a tablet place's, spots or none: the hand is the
---     one way to pick what is served there), or standing still within reach of an Open tablet place (Tables.places,
---     classOf and inReach, B4's C8, when present). A timer, not seat events: standing still is sampled.
+--     one way to pick what is served there); on foot, on with no key while an item you may pick (pickAccess) lies within
+--     Kit.Food.Eat.Reach (HandPresence.count, stopping at the first; once on, out to Kit.Food.Hand.StandOffMargin more,
+--     HandRules.standingReach, so it doesn't flicker at the edge) or while you hold something (Hand.ATTR.HeldKind, or
+--     the scissors as Hand.ATTR.Utensil), else off. A timer, not seat events: what lies in reach is sampled.
 --
 --   HandServer.connect(remotes, api, m) -> Server   remotes: ReplicatedStorage.DalbitFood.Remotes (the four made here
 --       when missing); api: Eat's live api (its calls by name); m: { Kit, Tables, Setting, TableItems, Hand, HandRules,
@@ -26,11 +30,13 @@
 --   HandServer.entryArg(key, id, Hand, find) -> (entry?, reason?)   the pure decode of an entry argument: find is
 --       TableItems.find; Hand.TARGET.Held, a bad name or an entry not there gives nil and Hand.REASON.Gone
 -- Connections: the remotes', Players' and each player's last as long as the server (this module is wired once).
--- Values: Kit.Food.Hand (Gaps, SendRate, ArmReach, ShowRadius, PresenceTick), Kit.Food.Eat.Reach.
+-- Values: Kit.Food.Hand (Gaps, SendRate, ArmReach, ShowRadius, PresenceTick, StandOffMargin, SpotsFolder), Kit.Food.Eat (Reach,
+-- WorkspaceFolder, TablesFolder), Kit.Food.Table.SettingsFolder, Kit.Food.Detail.Attr (Pivot, Held).
 -- ModuleScript at ServerScriptService.DalbitFood.HandServer. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/HandServer.luau.
 
 local EatNames = require("./EatNames")
+local HandPresence = require("./HandPresence")
 
 local ARG, RIG = EatNames.ARG, EatNames.RIG
 
@@ -153,6 +159,38 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 		return HandRules.mayPick(key, class, member == true)
 	end
 
+	-- on foot (seated nowhere): a Place or a PourBegin at a table you may use (HandRules.mayUse: Open, or your group's),
+	-- a Place's spot within Kit.Food.Eat.Reach of the root; seated, access as ever
+	local STANDING_ACTS =
+		table.freeze({ [Hand.ACT.Place] = true, [Hand.ACT.PourBegin] = true } :: { [string]: boolean })
+	local function standAccess(player: Inst, char: Inst, act: string, key: string, args: { any }): (boolean, string?)
+		local classOf: any, isMember: any = Tables.classOf, Tables.isMember
+		local class = Spots.CLASS.Assigned
+		if classOf ~= nil then
+			class = callOptional(classOf, key)
+		else
+			once("classOf")
+		end
+		local member
+		if isMember ~= nil then
+			member = callOptional(isMember, player, key)
+		else
+			once("isMember")
+			member = Setting.assigned(player, key)
+		end
+		local ok, why = HandRules.mayUse(class, member == true)
+		if not ok or act ~= Hand.ACT.Place then
+			return ok, why
+		end
+		local spot = TableItems.spotsOf(key)[args[2]]
+		local root = char.PrimaryPart
+		local d = if spot ~= nil and root ~= nil then (spot.pivot.Position - root.Position).Magnitude else nil
+		if not HandRules.reaches(d, E.Reach) then
+			return false, R.Reach
+		end
+		return true, nil
+	end
+
 	-- ------------------------------------------------------------ decoding a row's arguments
 	local function rootOf(char: Inst?): Inst?
 		return if char ~= nil then char.PrimaryPart else nil
@@ -258,6 +296,8 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 			local allowed, why
 			if act == Hand.ACT.Pick then
 				allowed, why = pickAccess(player, char, key)
+			elseif STANDING_ACTS[act] == true and m.seatKey(char) == nil then
+				allowed, why = standAccess(player, char, act, key, args)
 			else
 				allowed, why = access(player, char, key)
 			end
@@ -328,27 +368,42 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 	end)
 
 	-- ------------------------------------------------------------ HandOn and HandKey
-	-- the Open table the character stands still within reach of (B4's C8), or nil
-	local function openInReach(char: Inst): string?
-		local classOf: any, inReach: any = Tables.classOf, Tables.inReach
-		if classOf == nil or inReach == nil then
-			return nil
-		end
-		for _, place in Tables.places() do
-			if callOptional(classOf, place) == Spots.CLASS.Open and callOptional(inReach, char, place) then
-				return place
-			end
-		end
-		return nil
+	-- on foot: whether the hand holds something (an item, or the scissors with nothing in hand)
+	local function holding(char: Inst): boolean
+		return char:GetAttribute(ATTR.HeldKind) ~= nil or char:GetAttribute(ATTR.Utensil) == Hand.UTENSIL.Scissors
 	end
-	local function presence(char: Inst)
+	local D = Kit.Food.Detail.Attr
+	local presenceCfg: HandPresence.Cfg = {
+		WorkspaceFolder = E.WorkspaceFolder,
+		Roots = { E.TablesFolder, Kit.Food.Table.SettingsFolder },
+		SpotsFolder = H.SpotsFolder,
+		PivotAttr = D.Pivot,
+		HeldAttr = D.Held,
+		Reach = E.Reach,
+	}
+	local presenceRules: HandPresence.Rules = { HandRules = HandRules, Spots = Spots }
+	-- the items on foot within reach that you may pick (HandPresence.count; one is enough), none while holding
+	local function itemsInReach(player: Inst, char: Inst, held: boolean): number
+		local root = rootOf(char)
+		if held or root == nil then
+			return 0
+		end
+		local function mayPick(key: string): boolean
+			return (pickAccess(player, char, key))
+		end
+		local reach = HandRules.standingReach(char:GetAttribute(ATTR.HandOn) == true, E.Reach, H.StandOffMargin)
+		return HandPresence.count(root.Position, mayPick, 1, presenceCfg, presenceRules, reach)
+	end
+	local function presence(player: Inst, char: Inst)
 		local seated = m.seatKey(char)
-		local key = HandRules.handKey(seated, if seated == nil then openInReach(char) else nil)
+		local held = seated == nil and holding(char)
+		local n = if seated == nil then itemsInReach(player, char, held) else 0
+		local on, key = HandRules.presence(seated, n, held)
 		if char:GetAttribute(ATTR.HandKey) ~= key then
 			char:SetAttribute(ATTR.HandKey, key)
 		end
-		if char:GetAttribute(ATTR.HandOn) ~= (key ~= nil) then
-			char:SetAttribute(ATTR.HandOn, key ~= nil)
+		if char:GetAttribute(ATTR.HandOn) ~= on then
+			char:SetAttribute(ATTR.HandOn, on)
 		end
 	end
 	Players.PlayerRemoving:Connect(function(player: Inst)
@@ -359,7 +414,7 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 			for _, player in Players:GetPlayers() do
 				local char = player.Character
 				if char ~= nil then
-					local ok: boolean, err: unknown = pcall(presence, char)
+					local ok: boolean, err: unknown = pcall(presence, player, char)
 					if not ok then
 						warn("HandServer: HandOn for " .. player.Name .. ": " .. tostring(err))
 					end
