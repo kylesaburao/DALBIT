@@ -42,6 +42,14 @@ The spec is the user's interview of 2026-10-31, recorded in `docs/prompts/22-6b1
        upper floor.
     4. Club staff (ECLIPSE) and posted workers such as the coat check get lines too ("Give them lines too"): b1
        drafts the lines for the user's approval; b4 wires the club staff through b1's bubble route.
+    5. The posted-worker and club lines, approved with one fix ("Approve, with the VIP fix", 2026-10-31). Each
+       posted worker speaks once per guest per visit when a guest comes near its post. CoatCheck: "Coat check's
+       right here" / "I can hold that for you" / "Enjoy your night". Security: "Welcome to ECLIPSE" / "Have a good
+       night" / "Enjoy the music". VipHost (the VIP ledge's host stand): "Right this way" / "Your booth is ready" /
+       "Welcome to VIP". HallDj: "Any requests" / "This one's for you" / "Thanks for listening". Bartender, to a
+       guest arriving at a bar or cart: "What can I make you" / "Welcome to the bar". Club DJs (Hina, the NPC DJ,
+       the B2B and early DJs), DjHype at a peak or crowd moment: "Make some noise" / "Hands up, ECLIPSE" / "Here we
+       go"; DjSetEnd when the set changes: "Thank you, ECLIPSE" / "Stay with us" / "One more round".
 - **Item 44:** ordering by tapping a device on the table, with no prompts; the table classes Assigned
   and Open, and every surface's class.
 
@@ -189,6 +197,8 @@ until a builder frees up (its seams S1 to S3 and T are not dispatched). Owners:
 - 6b3-D tipsy walk speed (the user, 2026-10-31): "Much slower". At levels 3 (WOBBLY) and 4 (SPINNING) the
   player's WalkSpeed drops far enough that the wobbly walk plays at its natural rate with planted feet: a
   clear stagger. The speed is derived from the animation's stride (a Kit value), restored when the level drops.
+  NPCs follow the same stride rule (the user, 2026-10-31, "Keep the stride rule"): about 7.7 studs/s against their
+  stroll of 8; the stagger shows the level, not the speed.
 - 6b3-F MOON shop cards (the user, 2026-10-31): "Tap card, actions below". A shop card shows the item's model
   (turning on hover), its name, the MOON price, and an OWNED or WORN mark when true; no − count + (items are
   owned once). Tapping a card opens the BUY / GIFT (EQUIP for staff) row under the card grid, as today.
