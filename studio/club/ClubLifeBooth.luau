@@ -1,0 +1,204 @@
+--!strict
+-- The DJ booth's rotation (ClubLife's B2B, brief 18 item 14; the schedule is B2B's): who is primary, who is upcoming,
+-- and the scripted handovers between the booth's spots (Kit.ClubLife.B2B, from Plan, on the DJ_PLINTH: the deck's
+-- centre, Hina's spot; a waiting spot each side of it, shoulder to shoulder; the back line a DJ sidesteps along behind
+-- the others; the lane further back). State in ClubLifeState (S.djs: djs[1] is Hina, then the B2B DJs in rotation
+-- order, each with its slot, Kit.ClubLife.Client.DjDeck or the index of its waiting spot, B.Wait; S.primary; S.guest).
+--
+--   ClubLifeBooth.guestIndex() -> number? -- the guest DJ's index in S.djs while it is in the booth for its set
+--                                         -- (walking in, or at the deck), else nil
+--   ClubLifeBooth.guestOn() -> boolean    -- whether a guest set holds the booth: its guest on the way in or in it for
+--                                         -- the set (the rotation holds meanwhile)
+--   ClubLifeBooth.freeSide() -> number    -- the waiting spot's side beside the player that is free (not on air):
+--                                         -- side i stands by ClubLifeMusic.PLAYERS[i]
+--   ClubLifeBooth.markNext()              -- the upcoming DJ (B2B.upcoming: the next in the rotation, none when solo)
+--                                         -- carries DjNext for the clients' prep
+--   ClubLifeBooth.handover(to)
+--       -- hands the deck to S.djs[to], a short sidestep (B2B.handoverSlots): the outgoing DJ steps back to the back
+--       -- line, then the incoming one sidesteps from its waiting spot to the deck while the outgoing one sidesteps along
+--       -- the back line and in to the waiting spot just freed, all facing the crowd. The next upcoming DJ takes the
+--       -- waiting spot beside the free player: when it stands on the other, it trades with the outgoing DJ,
+--       -- sidestepping along the back line while the outgoing one steps back further, to the lane, and goes along that
+--       -- to the spot it left. The event ending under it stops it where it is (eventEnded takes over)
+--   ClubLifeBooth.eventEnded()
+--       -- the event ends (B2B.primaryFor, B2B.eventOff): Hina is primary at once, whatever the rotation was, unless a
+--       -- guest DJ holds the deck for its set (it keeps it, and Hina hypes); any handover under way stops where it is;
+--       -- the B2B DJs are Leaving (a guest is not: its set runs on). Each DJ off its spot steps back to the back line
+--       -- and sidesteps along it to its waiting spot, facing the crowd, while the one taking the deck sidesteps to it
+--       -- once the deck's holder is clear of it; then the B2B DJs' trips take them out
+-- Mirror of studio/club/ClubLifeBooth.luau in the project folder.
+local DalbitClub = script.Parent
+local D = require(DalbitClub.ClubLifeDeps)
+local N = require(DalbitClub.ClubLifeNames)
+local S = require(DalbitClub.ClubLifeState)
+local Rules = require(DalbitClub.ClubLifeRules)
+local Geo = require(DalbitClub.ClubLifeGeo)
+local Music = require(DalbitClub.ClubLifeMusic)
+local Dj = require(DalbitClub.ClubLifeDj)
+
+local Kit, NpcBody, B2B = D.Kit, D.NpcBody, D.B2B
+local C = Kit.ClubLife
+local CL = C.Client
+local B = C.B2B
+local PRIMARY, HYPE, LEAVING, DECK = CL.DjPrimary, CL.DjHype, CL.DjLeaving, CL.DjDeck
+local PHASE = N.Phase
+local djSpot, boothFacing = Geo.djSpot, Geo.boothFacing
+
+local ClubLifeBooth = {}
+
+function ClubLifeBooth.guestIndex(): number?
+	local g = S.guest
+	if g == nil or g.npc == nil or not (g.phase == PHASE.In or g.phase == PHASE.Deck) then
+		return nil
+	end
+	return table.find(S.djs, g.npc)
+end
+
+function ClubLifeBooth.guestOn(): boolean
+	local g = S.guest
+	return g ~= nil and (g.phase == PHASE.In or g.phase == PHASE.Deck)
+end
+
+function ClubLifeBooth.freeSide(): number
+	return Rules.freeSide(Music.PLAYERS, S.onAir)
+end
+
+function ClubLifeBooth.markNext()
+	local up = B2B.upcoming(S.eventOn, S.primary, #S.djs, ClubLifeBooth.guestIndex())
+	for i, d in S.djs do
+		local want = if i == up then true else nil
+		if d.model:GetAttribute(CL.DjNext) ~= want then
+			d.model:SetAttribute(CL.DjNext, want)
+		end
+	end
+end
+
+-- the handover's plan: each DJ's slot now and after, the next upcoming DJ, and the trader (it, when it changes side)
+local function handoverPlan(to: number): ({ any }, { any }, number, S.Npc?)
+	local slots = {}
+	for i, d in S.djs do
+		slots[i] = d.slot
+	end
+	local up = B2B.nextPrimary(to, #S.djs)
+	local after = B2B.handoverSlots(slots, to, S.primary, up, ClubLifeBooth.freeSide(), DECK)
+	local trader = if up ~= to and up ~= S.primary and after[up] ~= slots[up] then S.djs[up] else nil
+	return slots, after, up, trader
+end
+
+function ClubLifeBooth.handover(to: number)
+	local inc, out = S.djs[to], S.djs[S.primary]
+	if inc == nil or inc == out then
+		return
+	end
+	local gen = S.endGen
+	local slots, after, up, trader = handoverPlan(to)
+	local deck, wait = B.Deck, B.Wait[slots[to]]
+	local line = if trader ~= nil then B.Lane else B.Back
+	local into = B.Wait[after[S.primary]]
+	-- the slots first: each DJ's DjSlot shows its new one as its walk ends
+	for i, d in S.djs do
+		d.slot = after[i]
+	end
+	Dj.djWalk(out, { djSpot(deck), djSpot({ line, deck[2] }) }, boothFacing)
+	if gen ~= S.endGen then
+		return -- the event ended under it (eventEnded takes over)
+	end
+	-- a trading outgoing DJ waits on the lane for the trader to clear the back line, then steps forward
+	local outPts = { djSpot({ line, deck[2] }), djSpot({ line, into[2] }) }
+	if trader == nil then
+		table.insert(outPts, djSpot(into))
+	end
+	local walks: { Dj.Walk } = {
+		{ inc, { djSpot(wait), djSpot(deck) }, boothFacing },
+		{ out, outPts, boothFacing },
+	}
+	if trader ~= nil then
+		local from, to2 = B.Wait[slots[up]], B.Wait[after[up]]
+		local pts = { djSpot(from), djSpot({ B.Back, from[2] }), djSpot({ B.Back, to2[2] }), djSpot(to2) }
+		local w: Dj.Walk = { trader, pts, boothFacing }
+		table.insert(walks, w)
+	end
+	Dj.djWalks(walks)
+	if gen ~= S.endGen then
+		return
+	end
+	if trader ~= nil then
+		Dj.djWalk(out, { djSpot({ line, into[2] }), djSpot(into) }, boothFacing)
+		if gen ~= S.endGen then
+			return
+		end
+	end
+	Dj.setRole(inc, PRIMARY)
+	Dj.setRole(out, HYPE)
+	S.primary = to
+	ClubLifeBooth.markNext()
+end
+
+-- a DJ's feet now, as plan (x, y)
+local function feetPlan(npc: S.Npc): { number }
+	local x, y = Geo.planOf(npc.root.Position)
+	return { x, y }
+end
+
+-- a DJ already on its spot: idle there
+local function standStill(d: S.Npc)
+	NpcBody.setBase(d, N.Base.Idle)
+	d.moving = false
+	Dj.showSlot(d)
+end
+
+-- every DJ but the lead to its waiting spot (after), each off its spot by the back line; the seconds until the deck's
+-- holder is clear of the deck
+local function clearDeck(slots: { any }, after: { any }, lead: S.Npc): number
+	local clear = 0
+	local stay = if S.guest ~= nil then S.guest.npc else nil
+	for i, d in S.djs do
+		if d ~= lead then
+			Dj.setRole(d, if i > 1 and d ~= stay then LEAVING else HYPE)
+			local at, wait = feetPlan(d), B.Wait[after[i]]
+			if slots[i] == DECK then
+				clear = math.abs(B.Back - at[1]) / C.WalkSpeed
+			end
+			d.slot = after[i]
+			if math.abs(at[1] - wait[1]) + math.abs(at[2] - wait[2]) > 0 then
+				local pts = { djSpot(at), djSpot({ B.Back, at[2] }), djSpot({ B.Back, wait[2] }), djSpot(wait) }
+				task.spawn(Dj.djWalk, d, pts, boothFacing)
+			else
+				standStill(d)
+			end
+		end
+	end
+	return clear
+end
+
+function ClubLifeBooth.eventEnded()
+	if #S.djs == 0 then
+		return
+	end
+	local slots = {}
+	for i, d in S.djs do
+		slots[i] = d.slot
+		Dj.cancelWalk(d)
+	end
+	local keep = ClubLifeBooth.guestIndex()
+	if keep ~= nil and slots[keep] ~= DECK then
+		keep = nil
+	end
+	local after = B2B.eventOff(slots, DECK, keep)
+	S.primary = B2B.primaryFor(false, S.primary, #S.djs, keep)
+	local lead = S.djs[S.primary]
+	Dj.setRole(lead, PRIMARY)
+	local clear = clearDeck(slots, after, lead)
+	ClubLifeBooth.markNext()
+	lead.slot = DECK
+	local at = feetPlan(lead)
+	if math.abs(at[1] - B.Deck[1]) + math.abs(at[2] - B.Deck[2]) > 0 then
+		lead.moving = true
+		task.wait(clear)
+		Dj.djWalk(lead, { djSpot(at), djSpot(B.Deck) }, boothFacing)
+	else
+		standStill(lead)
+	end
+end
+
+return table.freeze(ClubLifeBooth)
