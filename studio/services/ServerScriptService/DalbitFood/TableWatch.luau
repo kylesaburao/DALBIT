@@ -13,12 +13,16 @@
 --       one pass: true exactly once when the table has held food with nobody near for `after` seconds
 --       (Kit.Food.Open.ClearAfter), the moment to post the job; food gone or someone near starts the wait again
 --   TableWatch.retry(rec, now)       a post that went nowhere: the wait starts again from now (tried again after `after`)
+--   TableWatch.orderLines(baskets, items) -> { { count, name } }   the coming orders' items at a table, for the tablet's
+--       order line (MenuLayout.orderLine): every basket ({ [itemKey] = count }) summed, in the menu's order (`items`,
+--       MenuData.items: key and name); an item the menu doesn't list is left out
 -- ModuleScript at ServerScriptService.DalbitFood.TableWatch. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/TableWatch.luau in the project folder.
 local TableWatch = {}
 
 export type Screens<S = string> = { Menu: S, OnItsWay: S, ThankYou: S }
 export type Clear = { since: number?, posted: boolean }
+export type Line = { count: number, name: string }
 
 function TableWatch.screenFor<S>(coming: boolean, checked: boolean, SCREEN: Screens<S>): S
 	if checked then
@@ -52,6 +56,23 @@ end
 
 function TableWatch.retry(rec: Clear, now: number)
 	rec.since, rec.posted = now, false
+end
+
+function TableWatch.orderLines(baskets: { { [string]: number } }, items: { { key: string, name: string } }): { Line }
+	local sums: { [string]: number } = {}
+	for _, basket in baskets do
+		for key, n in basket do
+			sums[key] = (sums[key] or 0) + n
+		end
+	end
+	local lines: { Line } = {}
+	for _, item in items do
+		local n = sums[item.key]
+		if n ~= nil and n > 0 then
+			table.insert(lines, { count = n, name = item.name })
+		end
+	end
+	return lines
 end
 
 return table.freeze(TableWatch)

@@ -10,11 +10,13 @@
 --                                          -- through a dusk counts a night.
 --   EventsRules.schedule(count, dark, cadence, rows, T)
 --                                          -- the next `rows` event nights (every number a multiple of cadence; the
---                                          -- count starts at 1, so none is 0) from tonight's on: { night, when },
---                                          -- `night` its NightNumber and `when` Tonight, Tomorrow or InNights
+--                                          -- count starts at 1, so none is 0) from tonight's on: { night, when,
+--                                          -- ahead }, `night` its NightNumber, `when` Tonight, Tomorrow or InNights
+--                                          -- and `ahead` the nights after tonight's (0: tonight)
 --   EventsRules.status(on, locked, T)      -- the EVENT section: { state, source?, ends? }: Off alone while SkySync's
 --                                          -- Event is off; on and locked (the event night's own) Automatic and
 --                                          -- EndsAutomatic; on and not locked, Staff and EndsStaff
+--                                          -- (`ends` the value of the tab's EndsLabel row)
 --   EventsRules.clock(clockTime, T)        -- Lighting.ClockTime (hours, 0..24) as ClockFormat's hour and minute
 --   EventsRules.weather(level, T)          -- the rain level (0..1) as Rain over RainAbove, else Clear
 --   EventsRules.crowd(level, levels, fallback)
@@ -29,7 +31,7 @@ local HOURS = 24 -- hours in Lighting.ClockTime's day (Roblox's, 0..24)
 
 -- Kit.Events (or a test's own table of its shape), read by name
 export type Words = { [string]: any }
-export type Row = { night: string, when: string }
+export type Row = { night: string, when: string, ahead: number }
 export type Status = { state: string, source: string?, ends: string? }
 
 function EventsRules.tonight(count: number, dark: boolean): number
@@ -47,7 +49,7 @@ function EventsRules.schedule(count: number, dark: boolean, cadence: number, row
 			then T.Tonight
 			elseif ahead == 1 then T.Tomorrow
 			else string.format(T.InNights, ahead)
-		table.insert(out, { night = string.format(T.NightNumber, night), when = when })
+		table.insert(out, { night = string.format(T.NightNumber, night), when = when, ahead = ahead })
 	end
 	return out
 end

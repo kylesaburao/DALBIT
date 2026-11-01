@@ -10,11 +10,11 @@
 -- seated, and it writes only while the WalkSpeed is still the value it last set or the spawn base (SprintRules.write),
 -- so a lift, seat or cutscene that set its own keeps it until it puts one of those back. Bound again on each spawn; its
 -- connections last one character. NPCs are untouched: only the LocalPlayer's character.
--- The touch disc (phase 5q, README section 29): on a touch screen whose last input was a touch, a disc in the house UI
--- kit's look (ReplicatedStorage.DalbitDisplay, Kit.Display: black glass, a ring lit while on, its word SprintLabel
--- through HudText, Primary while on and Secondary at rest)
--- stands SprintDiscGap of the jump button's size left of Roblox's jump button (PlayerGui.TouchGui's JumpButton),
--- centred on it, SprintDiscShare of its size across; with no jump button to measure, where Roblox's small-screen one
+-- The touch disc (phase 5q, README section 29; the HUD spec's panel 16): on a touch screen whose last input was a
+-- touch, the house icon disc (EdgeDisc: the glass face, a ring, the run icon, icon-only; SprintLabel is its hover
+-- label), lit while sprint is on, Kit.Display.ButtonSize across at the HUD scale (SettingsRules.scale of the screen's
+-- height), stands SprintDiscGap of the jump button's size left of Roblox's jump button (PlayerGui.TouchGui's
+-- JumpButton, which stays Roblox's), centred on it; with no jump button to measure, where Roblox's small-screen one
 -- stands (SprintJumpSize, SprintJumpRight, SprintJumpBottom). A tap turns sprint on or off as a held Shift does, by
 -- the same start and stop and the same seated rule; a respawn turns it off. Hidden on keyboards, mice and gamepads.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Sprint. Mirror of
@@ -129,52 +129,34 @@ local function bind(character: Model)
 end
 
 -- ---------------------------------------------------------------- the touch disc
-local look = ReplicatedStorage:WaitForChild(P.Display) -- Kit.Display, the house UI kit
-local HudText = require("./HudText")
-local function kit(name: string): any
-	return look:GetAttribute(name)
-end
+local EdgeDisc = require("./EdgeDisc")
+local HudIcons = require("./HudIcons")
+local HudLook = require("./HudLook")
+local SettingsRules = require("./SettingsRules")
 local gui = Instance.new("ScreenGui")
 gui.Name = NAMES.Gui.Screen
 gui.ResetOnSpawn = false
 gui.ScreenInsets = Enum.ScreenInsets.None -- screen px; the jump button is placed from AbsolutePositions
 gui.Enabled = false
--- its word through HudText, scaled to the disc (sized from the jump button in screen px, not the spacing system)
-local disc = HudText.new("TextButton", nil, { text = cfg("SprintLabel"), scaled = true })
-disc.Name = NAMES.Gui.Disc
-disc.AnchorPoint = Vector2.new(1, 0.5)
-disc.BackgroundColor3 = kit("Glass")
-disc.BackgroundTransparency = kit("GlassTransparency")
-disc.BorderSizePixel = 0
-local round = Instance.new("UICorner")
-round.CornerRadius = UDim.new(0.5, 0)
-round.Parent = disc
-local textPad = Instance.new("UIPadding") -- the word clear of the round edge
-local inset = UDim.new(1 - cfg("SprintDiscShare"), 0)
-textPad.PaddingLeft, textPad.PaddingRight, textPad.PaddingTop, textPad.PaddingBottom = inset, inset, inset, inset
-textPad.Parent = disc
-local ring = Instance.new("UIStroke")
-ring.Thickness = kit("RingWidth")
-ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-ring.Parent = disc
-disc.Parent = gui
+-- the run icon disc, lit while sprint is on; sized in screen px by place
+local disc = EdgeDisc.new(gui, {
+	name = NAMES.Gui.Disc,
+	icon = HudIcons.Name.run,
+	label = cfg("SprintLabel"),
+	onActivated = function()
+		if toggleTouch ~= nil then
+			toggleTouch()
+		end
+	end,
+})
+disc.root.AnchorPoint = Vector2.new(1, 0.5)
 showTouch = function(on: boolean)
-	ring.Color = if on then kit("RingLit") else kit("Ring")
-	ring.Transparency = if on then 0 else kit("RingTransparency")
-	HudText.role(disc, if on then "Primary" else "Secondary")
+	EdgeDisc.lit(disc, on)
 end
 showTouch(false)
 
 -- the script's own connections: they last as long as the LocalPlayer does
 local scriptConnections: { RBXScriptConnection } = {}
-table.insert(
-	scriptConnections,
-	disc.Activated:Connect(function()
-		if toggleTouch ~= nil then
-			toggleTouch()
-		end
-	end)
-)
 
 -- the jump button, once the touch controls have made it
 local function jumpButton(): GuiObject?
@@ -209,9 +191,9 @@ local function place()
 		right = screen.X - cfg("SprintJumpRight") - size
 		middle = screen.Y - cfg("SprintJumpBottom") - size / 2
 	end
-	local d = size * cfg("SprintDiscShare")
-	disc.Size = UDim2.fromOffset(d, d)
-	disc.Position = UDim2.fromOffset(right - size * cfg("SprintDiscGap"), middle)
+	local d = HudLook.number(HudLook.Name.ButtonSize) * SettingsRules.scale(gui.AbsoluteSize.Y, Kit.Display)
+	disc.root.Size = UDim2.fromOffset(d, d)
+	disc.root.Position = UDim2.fromOffset(right - size * cfg("SprintDiscGap"), middle)
 end
 
 -- shown on a touch screen while the last input is a touch
