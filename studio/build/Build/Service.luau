@@ -1487,6 +1487,9 @@ function Service.cart(m)
 	local R, _, zRidge, xR = Runs.cartFrame()
 	local h = D.CART_POST / 2
 	local s = h + D.COLLAR_D
+	-- the work strip holds the path agent between the counter and the east shoes (Plan.CART_STRIP's width)
+	assert(R[3] - h - s - cc[3] >= 2 * Kit.Npc.AgentRadius,
+		"Service.cart: the frame's shoes pinch the work strip under the path agent's width")
 	local zc = zM + D.CART_COLLAR_Z
 	for _, x in { R[1] + h, R[3] - h } do
 		for _, y in Runs.cartGableYs() do
