@@ -1,65 +1,92 @@
--- The grill model (phase 6b1, decisions 2, 5, 6, 17, 42 of docs/detail-notes/6b-design.md). Pure Luau: no Roblox API,
--- no waiting, no requires. The server runs it authoritatively (one grill record per grill, mutated by place, flip and
--- take); the clients read pieces decoded from a Part's attributes and colour the meat with stage and tone. Time is
--- passed in (now, seconds; use one clock the server and the clients share, e.g. workspace:GetServerTimeNow()) and
--- randomness through rng (Random's NextNumber), so the offline tests drive it exactly. Every number is in cfg
--- (Kit.Food.Grill); the module never requires Kit.
+--!strict
+-- The grill model (phase 6b1, decisions 2, 5, 6, 17, 42 of docs/detail-notes/6b-design.md; v2 in 6b3-C, brief 22 item
+-- 43, contract C4 in docs/detail-notes/6b/6b3-c4-grill.md). Pure Luau: no Roblox API, no waiting. The server runs it
+-- authoritatively (one grill record per grill, mutated by place, flip, cut and take); the clients read pieces decoded
+-- from a Part's attributes and colour the meat with stage and tone. Time is passed in (now, seconds; use one clock the
+-- server and the clients share, e.g. workspace:GetServerTimeNow()) and randomness through rng (Random's NextNumber),
+-- so the offline tests drive it exactly. Every number is in cfg (Kit.Food.Grill); the modules never require Kit.
 --
--- A piece has two sides; the side facing down cooks. State is analytic, not ticked: a piece stores which side is down
--- (down, 1 or 2), when it went down (downAt) and the seconds each side had before that (secs[1], secs[2]), so any
--- reader computes a side's seconds at any now. A side goes raw, browning, done, burnt by its seconds against its
--- class's times (cfg.Classes[cls]). Nothing locks a piece: no function takes an actor, so anyone places, flips or
--- takes any piece; a taken piece is returned to the caller (who owns plates), frozen at the moment it was taken.
+-- Grill is the facade over small modules, each with its own contract in its header: GrillPiece (the record's types,
+-- the constants, reading a piece: stages, state, look, sizzle), GrillCuts (strips, cuts, grate room), GrillFlare
+-- (flare-ups), GrillGrate (grate dirt) and GrillChef (CHEF accounting). Nothing locks a piece: anyone places, flips,
+-- cuts or takes any piece; a taken piece is returned to the caller (who owns plates), frozen at the moment it was
+-- taken. An actor (a player's UserId or an NPC's key; 0 or nil for nobody) is stored as the piece's actor by place and
+-- placeStrip, and by flip and adopt when given (nil there keeps the piece's actor; 0 clears it); a cut stores its
+-- actor as cutBy.
 --
--- A side's seconds s, with D = DoneAt, W = DoneWindow, C = CharDelay, burntAt = D + W + C:
---   raw      s < BrowningAt                 fraction 0..1 across the stage
---   browning BrowningAt <= s < D            fraction 0..1 across the stage
---   done     D <= s < burntAt               fraction 0 through the window, then 0..1 over the C seconds it chars
---   burnt    s >= burntAt                   fraction 0..1 over BurntDeepen, then 1 (still edible, no penalty)
---
---   Grill.new(size, cfg)                      -- an empty grill record { size, cap, pieces, nextId }; size is a key of cfg.Capacity
---   Grill.place(grill, cut, cls, now)         -- a new raw piece, side 1 down; piece, or nil and "full" at capacity
---   Grill.flip(grill, id, now)                -- turns the piece over (the other side cooks); the piece, or nil if absent
---   Grill.take(grill, id, now)                -- removes the piece, frozen as of now, and returns it; nil if absent
---   Grill.adopt(grill, piece, now)            -- a piece taken from another grill cooks on here (brief 22 item 38: a
---                                             -- table's grill pieces follow its last diner): a new id, its sides'
---                                             -- seconds kept, the down side cooking from now; nil and "full" at capacity
---   Grill.find(grill, id)                     -- the piece, or nil
---   Grill.full(grill)                         -- true when no more pieces fit
---   Grill.times(cls, cfg)                     -- { browning, done, burnt }: the seconds a side reaches each stage
---   Grill.sideSeconds(piece, side, now)       -- the seconds a side has cooked at now
---   Grill.stage(piece, side, now, cfg)        -- "raw" | "browning" | "done" | "burnt", fraction 0..1 (above)
---   Grill.tone(piece, side, now, cfg)         -- one continuous number 0..4: stage index (raw 0 .. burnt 3) plus fraction
---   Grill.state(piece, now, cfg)              -- "raw" | "cooking" | "done" (both sides done) | "burnt" (any side burnt)
---   Grill.smoke(pieces, now, cfg)             -- the grill's smoke level 0..1 (the thickest piece); pieces is an array
---   Grill.sizzle(pieces, now, cfg)            -- the grill's sizzle level 0..1, the same way
---   Grill.encode(piece)                       -- { [Grill.ATTR.x] = number | string | boolean } for Part:SetAttribute
---   Grill.decode(attrs)                       -- the piece from such a table (Part:GetAttributes()), or nil if it has none
---   Grill.npcStep(grill, now, rng, cfg)       -- the actions an NPC diner takes now: { kind = "flip" | "take" | "burn", id, side? }
---   Grill.helpStep(grill, now, cfg)           -- the flip a passing server or cook gives a neglected piece, or nil
--- Actions are data: the caller applies "flip" and "take" through Grill.flip and Grill.take, and acts on "burn" (a
--- puff of smoke, a laugh; sent once per piece, the first step that sees any side burnt). npcStep keeps its random
--- draws on the pieces (piece.plan, piece.distracted), so repeated calls agree whatever their spacing; those fields are
--- server-local and never encoded.
+--   Grill.new(size, cfg)                       -- an empty grill record; size is a key of cfg.Capacity. The record keeps
+--                                              -- cfg for its own bookkeeping (flare-ups, dirt, strip room)
+--   Grill.place(grill, cut, cls, now, actor?, pos?) -- a new raw whole piece (one slot), side 1 down; the piece, or nil
+--                                              -- and REASON.Full when no slot is free
+--   Grill.placeStrip(grill, cut, cls, now, actor?, pos?, axis?) -- a new raw strip (cfg.Strip.Pieces slots): the
+--                                              -- piece, or nil and REASON.Full
+--   Grill.flip(grill, id, now, actor?, pos?)   -- turns the piece over (the other side cooks), laid at pos if given;
+--                                              -- the piece, or nil if absent
+--   Grill.cut(grill, id, at, now, actor?)      -- scissors at `at` (0..1 along the piece, GrillCuts): the new piece, or
+--                                              -- nil and a REASON (Whole: not a strip's; Short: too near an end)
+--   Grill.take(grill, id, now)                 -- removes the piece, frozen as of now, and returns it; nil if absent
+--   Grill.adopt(grill, piece, now, actor?, pos?) -- a piece taken from another grill cooks on here (brief 22 item 38): a
+--                                              -- new id (and a new strip id for a strip's piece), its sides' seconds
+--                                              -- kept, the down side cooking from now; nil and REASON.Full without room
+--   Grill.find(grill, id)                      -- the piece, or nil
+--   Grill.full(grill)                          -- true when not one more slot is free
+--   Grill.used(grill)                          -- the slots taken
+--   Grill.fits(grill, slots)                   -- true when slots more fit (a strip: cfg.Strip.Pieces)
+--   Grill.needsCut(piece, cfg), Grill.pickable(piece, cfg) -- scissors first / chopsticks may take it
+--   Grill.times(cls, cfg), Grill.sideSeconds(piece, side, now), Grill.stage(piece, side, now, cfg),
+--   Grill.tone(piece, side, now, cfg), Grill.state(piece, now, cfg), Grill.look(piece, now, cfg),
+--   Grill.isSide(piece, cfg)                   -- GrillPiece's readings
+--   Grill.smoke(pieces, now, cfg)              -- the grill's smoke level 0..1 (the thickest piece); pieces is an array
+--   Grill.sizzle(pieces, now, cfg)             -- the grill's sizzle level 0..1, the same way
+--   Grill.step(grill, now, rng)                -- { Event }: flare-ups starting and dying (GrillFlare), SwapGrate due
+--                                              -- (GrillGrate); call it as often as npcStep
+--   Grill.douse(grill, now)                    -- water on the grill: the live flare goes out; true if there was one
+--   Grill.flare(grill, now)                    -- the live flare, or nil
+--   Grill.dirt(grill, now), Grill.grime(grill, now), Grill.needsSwap(grill, now) -- the grate's dirt (GrillGrate)
+--   Grill.swapGrate(grill, now)                -- a clean grate
+--   Grill.chefTally(pieces, now, cfg)          -- { [actor] = { grilled, burnt } } (GrillChef)
+--   Grill.chefEarns(entry, minGrilled)         -- that tally earns CHEF
+--   Grill.encode(piece)                        -- { [Grill.ATTR.x] = number | string | boolean } for Part:SetAttribute
+--                                              -- (every key always present, so a re-encode clears an old value)
+--   Grill.decode(attrs)                        -- the piece from such a table (Part:GetAttributes()), or nil if it has none
+--   Grill.encodeGrill(grill, now)              -- { [Grill.GRILL_ATTR.x] = ... }: the flare and the grate for the grill Part
+--   Grill.decodeGrill(attrs)                   -- { flare: Flare?, grime, needsSwap } from such a table
+--   Grill.npcStep(grill, now, rng, cfg)        -- the actions an NPC diner takes now: { kind = ACTION.x, id, side?, at? }
+--   Grill.helpStep(grill, now, cfg)            -- the flip a passing server or cook gives a neglected piece, or nil
+-- Actions are data: the caller applies Flip, Take and Cut through Grill.flip, Grill.take and Grill.cut (a Cut's `at`),
+-- with the NPC's key as the actor, and acts on Burn (a puff of smoke, a laugh; sent once per piece, the first step
+-- that sees any side burnt). npcStep keeps its random draws on the pieces (piece.plan, piece.distracted), so repeated
+-- calls agree whatever their spacing; those fields are server-local and never encoded.
+local GrillPiece = require("./GrillPiece")
+local GrillCuts = require("./GrillCuts")
+local GrillFlare = require("./GrillFlare")
+local GrillGrate = require("./GrillGrate")
+local GrillChef = require("./GrillChef")
+
 local Grill = {}
 
-export type Piece = {
-	id: number,
-	cut: string, -- the menu item's name, for the meat's model
-	cls: string, -- a key of cfg.Classes
-	down: number, -- 1 or 2: the side facing down
-	downAt: number, -- when that side went down
-	secs: { number }, -- each side's seconds as of downAt
-	frozen: boolean, -- taken off the grill: nothing cooks any more
-	plan: any?,
-	distracted: boolean?,
-	burnSeen: boolean?,
-}
-export type GrillRecord = { size: string, cap: number, pieces: { Piece }, nextId: number }
-export type Rng = { NextNumber: (any, number?, number?) -> number }
-export type Action = { kind: string, id: number, side: number? }
+export type Piece = GrillPiece.Piece
+export type GrillRecord = GrillPiece.GrillRecord
+export type Config = GrillPiece.Config
+export type Flare = GrillPiece.Flare
+export type Look = GrillPiece.Look
+export type Event = GrillPiece.Event
+export type Actor = GrillPiece.Actor
+export type Pos = GrillPiece.Pos
+export type Axis = GrillPiece.Axis
+export type Rng = GrillPiece.Rng
+export type Action = { kind: string, id: number, side: number?, at: number? }
+export type GrillView = { flare: Flare?, grime: number, needsSwap: boolean }
+export type ChefEntry = GrillChef.Entry
 
-Grill.STAGES = table.freeze({ "raw", "browning", "done", "burnt" })
+Grill.STAGES = GrillPiece.STAGES
+Grill.STAGE = GrillPiece.STAGE
+Grill.STATE = GrillPiece.STATE
+Grill.KIND = GrillPiece.KIND
+Grill.LOOK = GrillPiece.LOOK
+Grill.EVENT = GrillPiece.EVENT
+Grill.REASON = GrillCuts.REASON
+Grill.ACTION = table.freeze({ Flip = "flip", Take = "take", Burn = "burn", Cut = "cut" })
 
 -- the attribute names a piece is replicated under (the server sets them on a Part, the clients read them)
 Grill.ATTR = table.freeze({
@@ -71,30 +98,61 @@ Grill.ATTR = table.freeze({
 	Secs1 = "Secs1",
 	Secs2 = "Secs2",
 	Frozen = "Frozen",
+	Strip = "StripId",
+	CutIndex = "CutIndex",
+	Length = "PieceLen",
+	Slots = "PieceSlots",
+	Actor = "GrillActor",
+	CutBy = "GrillCutBy",
+	BoostFrom = "BoostFrom",
+	BoostUntil = "BoostUntil",
+	BoostRate = "BoostRate",
 })
 
-local STAGE_INDEX = table.freeze({ raw = 0, browning = 1, done = 2, burnt = 3 })
+-- the attribute names a grill's flare and grate are replicated under (on the grill Part)
+Grill.GRILL_ATTR = table.freeze({
+	FlareFrom = "FlareFrom",
+	FlareUntil = "FlareUntil",
+	FlareSpot = "FlareSpot",
+	FlareX = "FlareX",
+	FlareZ = "FlareZ",
+	FlareRadius = "FlareRadius",
+	Grime = "Grime",
+	NeedsSwap = "NeedsSwap",
+})
 
-local function class(cfg, cls: string)
-	local c = cfg.Classes[cls]
-	assert(c, "Grill: unknown class " .. tostring(cls))
-	return c
-end
-
-local function span(range: { number }, rng: Rng): number
-	return rng:NextNumber(range[1], range[2])
-end
+local STAGE, ACTION, REASON = GrillPiece.STAGE, Grill.ACTION, GrillCuts.REASON
+local NOBODY = 0 -- the encoded actor for nobody (Grill's contract: 0 or nil)
+local UNBOOSTED = 1 -- the encoded boost rate when no flare is over a piece: the normal pace
 
 -- ---------------------------------------------------------------- the grill record
 
-function Grill.new(size: string, cfg): GrillRecord
+function Grill.new(size: string, cfg: Config): GrillRecord
 	local cap = cfg.Capacity[size]
-	assert(cap, "Grill: no capacity for size " .. tostring(size))
-	return { size = size, cap = cap, pieces = {}, nextId = 1 }
+	assert(cap ~= nil, "Grill: no capacity for size " .. tostring(size))
+	return {
+		size = size,
+		cap = cap,
+		pieces = {},
+		nextId = 1,
+		cfg = cfg,
+		nextStrip = 1,
+		stripCuts = {},
+		fatSecs = 0,
+		fatAt = -math.huge,
+		fatOn = false,
+		flareIn = nil,
+		flare = nil,
+		dirt = 0,
+		swapRaised = false,
+	}
 end
 
+Grill.used = GrillCuts.used
+Grill.fits = GrillCuts.fits
+
 function Grill.full(grill: GrillRecord): boolean
-	return #grill.pieces >= grill.cap
+	return not GrillCuts.fits(grill, 1)
 end
 
 function Grill.find(grill: GrillRecord, id: number): Piece?
@@ -106,9 +164,28 @@ function Grill.find(grill: GrillRecord, id: number): Piece?
 	return nil
 end
 
-function Grill.place(grill: GrillRecord, cut: string, cls: string, now: number): (Piece?, string?)
+local function copyPos(pos: Pos?): Pos?
+	return if pos ~= nil then { x = pos.x, z = pos.z } else nil
+end
+
+-- a new piece goes on: it takes the flare it lands in, and the fat count notes it
+local function lay(grill: GrillRecord, piece: Piece, now: number): Piece
+	table.insert(grill.pieces, piece)
+	GrillFlare.enter(grill, piece, now)
+	GrillFlare.touch(grill, now)
+	return piece
+end
+
+function Grill.place(
+	grill: GrillRecord,
+	cut: string,
+	cls: string,
+	now: number,
+	actor: Actor?,
+	pos: Pos?
+): (Piece?, string?)
 	if Grill.full(grill) then
-		return nil, "full"
+		return nil, REASON.Full
 	end
 	local piece: Piece = {
 		id = grill.nextId,
@@ -118,48 +195,92 @@ function Grill.place(grill: GrillRecord, cut: string, cls: string, now: number):
 		downAt = now,
 		secs = { 0, 0 },
 		frozen = false,
+		strip = 0,
+		cutIndex = 0,
+		len = 1,
+		slots = 1,
+		actor = GrillCuts.actorOf(actor),
+		pos = copyPos(pos),
 	}
 	grill.nextId += 1
-	table.insert(grill.pieces, piece)
-	return piece
+	return lay(grill, piece, now), nil
 end
 
-function Grill.sideSeconds(piece: Piece, side: number, now: number): number
-	local s = piece.secs[side]
-	if side == piece.down and not piece.frozen then
-		s += math.max(0, now - piece.downAt)
+function Grill.placeStrip(
+	grill: GrillRecord,
+	cut: string,
+	cls: string,
+	now: number,
+	actor: Actor?,
+	pos: Pos?,
+	axis: Axis?
+): (Piece?, string?)
+	if not GrillCuts.fits(grill, grill.cfg.Strip.Pieces) then
+		return nil, REASON.Full
 	end
-	return s
+	return lay(grill, GrillCuts.strip(grill, cut, cls, now, actor, pos, axis), now), nil
 end
 
-function Grill.flip(grill: GrillRecord, id: number, now: number): Piece?
+local function setActor(piece: Piece, actor: Actor?)
+	if actor ~= nil then
+		piece.actor = GrillCuts.actorOf(actor)
+	end
+end
+
+function Grill.flip(grill: GrillRecord, id: number, now: number, actor: Actor?, pos: Pos?): Piece?
 	local piece = Grill.find(grill, id)
-	if not piece then
+	if piece == nil then
 		return nil
 	end
-	piece.secs[piece.down] = Grill.sideSeconds(piece, piece.down, now)
+	piece.secs[piece.down] = GrillPiece.sideSeconds(piece, piece.down, now)
 	piece.down = 3 - piece.down
 	piece.downAt = now
+	setActor(piece, actor)
+	if pos ~= nil then
+		piece.pos = copyPos(pos)
+	end
+	GrillFlare.enter(grill, piece, now)
 	return piece
+end
+
+function Grill.cut(grill: GrillRecord, id: number, at: number, now: number, actor: Actor?): (Piece?, string?)
+	local piece = Grill.find(grill, id)
+	if piece == nil then
+		return nil, nil
+	end
+	local other, why = GrillCuts.cut(grill, piece, at, actor)
+	if other ~= nil then
+		GrillFlare.touch(grill, now)
+	end
+	return other, why
 end
 
 function Grill.take(grill: GrillRecord, id: number, now: number): Piece?
 	for i, p in grill.pieces do
 		if p.id == id then
-			p.secs[p.down] = Grill.sideSeconds(p, p.down, now)
+			p.secs[p.down] = GrillPiece.sideSeconds(p, p.down, now)
 			p.downAt = now
 			p.frozen = true
+			GrillGrate.taken(grill, p, now)
 			table.remove(grill.pieces, i)
+			GrillFlare.touch(grill, now)
 			return p
 		end
 	end
 	return nil
 end
 
-function Grill.adopt(grill: GrillRecord, piece: Piece, now: number): (Piece?, string?)
-	if Grill.full(grill) then
-		return nil, "full"
+function Grill.adopt(grill: GrillRecord, piece: Piece, now: number, actor: Actor?, pos: Pos?): (Piece?, string?)
+	if not GrillCuts.fits(grill, piece.slots) then
+		return nil, REASON.Full
 	end
+	local strip = 0
+	if piece.strip ~= 0 then
+		strip = grill.nextStrip
+		grill.nextStrip += 1
+		grill.stripCuts[strip] = 0
+	end
+	local axis = piece.axis
 	local adopted: Piece = {
 		id = grill.nextId,
 		cut = piece.cut,
@@ -168,103 +289,73 @@ function Grill.adopt(grill: GrillRecord, piece: Piece, now: number): (Piece?, st
 		downAt = now,
 		secs = { piece.secs[1], piece.secs[2] },
 		frozen = false,
+		strip = strip,
+		cutIndex = piece.cutIndex,
+		len = piece.len,
+		slots = piece.slots,
+		actor = piece.actor,
+		cutBy = piece.cutBy,
+		pos = copyPos(pos),
+		axis = if axis ~= nil then { x = axis.x, z = axis.z, length = axis.length } else nil,
+		clean = piece.clean,
 	}
+	setActor(adopted, actor)
 	grill.nextId += 1
-	table.insert(grill.pieces, adopted)
-	return adopted
+	return lay(grill, adopted, now), nil
 end
 
 -- ---------------------------------------------------------------- reading a piece
 
-function Grill.times(cls: string, cfg): { [string]: number }
-	local c = class(cfg, cls)
-	return { browning = c.BrowningAt, done = c.DoneAt, burnt = c.DoneAt + c.DoneWindow + cfg.CharDelay }
-end
+Grill.times = GrillPiece.times
+Grill.sideSeconds = GrillPiece.sideSeconds
+Grill.stage = GrillPiece.stage
+Grill.tone = GrillPiece.tone
+Grill.state = GrillPiece.state
+Grill.look = GrillPiece.look
+Grill.isSide = GrillPiece.isSide
+Grill.needsCut = GrillPiece.needsCut
+Grill.pickable = GrillPiece.pickable
 
-function Grill.stage(piece: Piece, side: number, now: number, cfg): (string, number)
-	local t = Grill.times(piece.cls, cfg)
-	local s = Grill.sideSeconds(piece, side, now)
-	if s < t.browning then
-		return "raw", s / t.browning
-	elseif s < t.done then
-		return "browning", (s - t.browning) / (t.done - t.browning)
-	elseif s < t.burnt then
-		local windowEnd = t.burnt - cfg.CharDelay
-		return "done", math.max(0, s - windowEnd) / cfg.CharDelay
-	end
-	return "burnt", math.min(1, (s - t.burnt) / cfg.BurntDeepen)
-end
-
-function Grill.tone(piece: Piece, side: number, now: number, cfg): number
-	local stage, fraction = Grill.stage(piece, side, now, cfg)
-	return STAGE_INDEX[stage] + fraction
-end
-
-function Grill.state(piece: Piece, now: number, cfg): string
-	local a = Grill.stage(piece, 1, now, cfg)
-	local b = Grill.stage(piece, 2, now, cfg)
-	if a == "burnt" or b == "burnt" then
-		return "burnt"
-	elseif a == "done" and b == "done" then
-		return "done"
-	elseif a == "raw" and b == "raw" then
-		return "raw"
-	end
-	return "cooking"
-end
-
--- one piece's smoke: none while raw, rising through browning to cfg.SmokeDone at done, holding through the window,
--- then rising to 1 as it chars; only the side facing down smokes, and a taken piece does not
-local function pieceSmoke(piece: Piece, now: number, cfg): number
-	if piece.frozen then
-		return 0
-	end
-	local stage, f = Grill.stage(piece, piece.down, now, cfg)
-	if stage == "raw" then
-		return 0
-	elseif stage == "browning" then
-		return cfg.SmokeDone * f
-	elseif stage == "done" then
-		return cfg.SmokeDone + (1 - cfg.SmokeDone) * f
-	end
-	return 1
-end
-
--- one piece's sizzle: loud from the moment it lands (cfg.SizzleRaw), rising to full at done, which it keeps through
--- the window and the charring; a burnt side has dried out (cfg.SizzleBurnt)
-local function pieceSizzle(piece: Piece, now: number, cfg): number
-	if piece.frozen then
-		return 0
-	end
-	local stage = Grill.stage(piece, piece.down, now, cfg)
-	if stage == "burnt" then
-		return cfg.SizzleBurnt
-	end
-	local t = Grill.times(piece.cls, cfg)
-	local progress = math.min(1, Grill.sideSeconds(piece, piece.down, now) / t.done)
-	return cfg.SizzleRaw + (1 - cfg.SizzleRaw) * progress
-end
-
-function Grill.smoke(pieces: { Piece }, now: number, cfg): number
+function Grill.smoke(pieces: { Piece }, now: number, cfg: Config): number
 	local level = 0
 	for _, p in pieces do
-		level = math.max(level, pieceSmoke(p, now, cfg))
+		level = math.max(level, GrillPiece.smoke(p, now, cfg))
 	end
 	return level
 end
 
-function Grill.sizzle(pieces: { Piece }, now: number, cfg): number
+function Grill.sizzle(pieces: { Piece }, now: number, cfg: Config): number
 	local level = 0
 	for _, p in pieces do
-		level = math.max(level, pieceSizzle(p, now, cfg))
+		level = math.max(level, GrillPiece.sizzle(p, now, cfg))
 	end
 	return level
 end
+
+-- ---------------------------------------------------------------- flare-ups, the grate, CHEF
+
+function Grill.step(grill: GrillRecord, now: number, rng: Rng): { Event }
+	local events = GrillFlare.step(grill, now, rng)
+	for _, e in GrillGrate.step(grill, now) do
+		table.insert(events, e)
+	end
+	return events
+end
+
+Grill.douse = GrillFlare.douse
+Grill.flare = GrillFlare.active
+Grill.dirt = GrillGrate.dirt
+Grill.grime = GrillGrate.grime
+Grill.needsSwap = GrillGrate.needsSwap
+Grill.swapGrate = GrillGrate.swap
+Grill.chefTally = GrillChef.tally
+Grill.chefEarns = GrillChef.earns
 
 -- ---------------------------------------------------------------- replication
 
 function Grill.encode(piece: Piece): { [string]: any }
 	local A = Grill.ATTR
+	local b = piece.boost
 	return {
 		[A.Id] = piece.id,
 		[A.Cut] = piece.cut,
@@ -274,7 +365,27 @@ function Grill.encode(piece: Piece): { [string]: any }
 		[A.Secs1] = piece.secs[1],
 		[A.Secs2] = piece.secs[2],
 		[A.Frozen] = piece.frozen,
+		[A.Strip] = piece.strip,
+		[A.CutIndex] = piece.cutIndex,
+		[A.Length] = piece.len,
+		[A.Slots] = piece.slots,
+		[A.Actor] = if piece.actor ~= nil then piece.actor else NOBODY,
+		[A.CutBy] = if piece.cutBy ~= nil then piece.cutBy else NOBODY,
+		[A.BoostFrom] = if b ~= nil then b.from else 0,
+		[A.BoostUntil] = if b ~= nil then b.untilAt else 0,
+		[A.BoostRate] = if b ~= nil then b.rate else UNBOOSTED,
 	}
+end
+
+local function num(v: any, default: number): number
+	return if type(v) == "number" then v else default
+end
+
+local function actorFrom(v: any): Actor?
+	if (type(v) == "number" and v ~= NOBODY) or (type(v) == "string" and v ~= "") then
+		return v
+	end
+	return nil
 end
 
 function Grill.decode(attrs: { [string]: any }): Piece?
@@ -282,18 +393,68 @@ function Grill.decode(attrs: { [string]: any }): Piece?
 	if type(attrs[A.Class]) ~= "string" or type(attrs[A.DownAt]) ~= "number" then
 		return nil
 	end
+	local rate = num(attrs[A.BoostRate], UNBOOSTED)
+	local boost = nil
+	if rate ~= UNBOOSTED then
+		boost = { from = num(attrs[A.BoostFrom], 0), untilAt = num(attrs[A.BoostUntil], 0), rate = rate }
+	end
 	return {
-		id = attrs[A.Id] or 0,
-		cut = attrs[A.Cut] or "",
+		id = num(attrs[A.Id], 0),
+		cut = if type(attrs[A.Cut]) == "string" then attrs[A.Cut] else "",
 		cls = attrs[A.Class],
-		down = attrs[A.Down] or 1,
+		down = num(attrs[A.Down], 1),
 		downAt = attrs[A.DownAt],
-		secs = { attrs[A.Secs1] or 0, attrs[A.Secs2] or 0 },
+		secs = { num(attrs[A.Secs1], 0), num(attrs[A.Secs2], 0) },
 		frozen = attrs[A.Frozen] == true,
+		strip = num(attrs[A.Strip], 0),
+		cutIndex = num(attrs[A.CutIndex], 0),
+		len = num(attrs[A.Length], 1),
+		slots = num(attrs[A.Slots], 1),
+		actor = actorFrom(attrs[A.Actor]),
+		cutBy = actorFrom(attrs[A.CutBy]),
+		boost = boost,
 	}
 end
 
+function Grill.encodeGrill(grill: GrillRecord, now: number): { [string]: any }
+	local G = Grill.GRILL_ATTR
+	local flare = GrillFlare.active(grill, now)
+	local pos = if flare ~= nil then flare.pos else nil
+	return {
+		[G.FlareFrom] = if flare ~= nil then flare.from else 0,
+		[G.FlareUntil] = if flare ~= nil then flare.untilAt else 0,
+		[G.FlareSpot] = pos ~= nil,
+		[G.FlareX] = if pos ~= nil then pos.x else 0,
+		[G.FlareZ] = if pos ~= nil then pos.z else 0,
+		[G.FlareRadius] = if flare ~= nil then flare.radius else 0,
+		[G.Grime] = GrillGrate.grime(grill, now),
+		[G.NeedsSwap] = GrillGrate.needsSwap(grill, now),
+	}
+end
+
+function Grill.decodeGrill(attrs: { [string]: any }): GrillView
+	local G = Grill.GRILL_ATTR
+	local from, untilAt = num(attrs[G.FlareFrom], 0), num(attrs[G.FlareUntil], 0)
+	local flare: Flare? = nil
+	if untilAt > from then
+		flare = {
+			from = from,
+			untilAt = untilAt,
+			pos = if attrs[G.FlareSpot] == true
+				then { x = num(attrs[G.FlareX], 0), z = num(attrs[G.FlareZ], 0) }
+				else nil,
+			radius = num(attrs[G.FlareRadius], 0),
+			seed = 0,
+		}
+	end
+	return { flare = flare, grime = num(attrs[G.Grime], 0), needsSwap = attrs[G.NeedsSwap] == true }
+end
+
 -- ---------------------------------------------------------------- NPC diners and staff
+
+local function span(range: { number }, rng: Rng): number
+	return rng:NextNumber(range[1], range[2])
+end
 
 -- when the piece's down side reached the stage's seconds (its downAt when it was already past them)
 local function reachedAt(piece: Piece, seconds: number): number
@@ -303,12 +464,12 @@ end
 -- the NPC diners' plan for the piece's current down side: the moment they act on it. Drawn once, the first time the
 -- side is seen done, and kept on the piece. A distracted diner (cfg.NpcDistractChance, rolled once per piece, for its
 -- first side) misses the side until it has burnt, then reacts after cfg.NpcLateReact; the rest after cfg.NpcReact.
-local function planFor(piece: Piece, rng: Rng, cfg)
+local function planFor(piece: Piece, rng: Rng, cfg: Config)
 	local plan = piece.plan
-	if plan and plan.downAt == piece.downAt and plan.down == piece.down then
+	if plan ~= nil and plan.downAt == piece.downAt and plan.down == piece.down then
 		return plan
 	end
-	local t = Grill.times(piece.cls, cfg)
+	local t = GrillPiece.times(piece.cls, cfg)
 	local readyAt
 	if piece.distracted == nil then
 		piece.distracted = rng:NextNumber() < cfg.NpcDistractChance
@@ -324,22 +485,36 @@ local function planFor(piece: Piece, rng: Rng, cfg)
 	return plan
 end
 
-function Grill.npcStep(grill: GrillRecord, now: number, rng: Rng, cfg): { Action }
+local function cooked(stage: string): boolean
+	return stage == STAGE.Done or stage == STAGE.Burnt
+end
+
+-- what a diner does with a piece whose plan is due: a strip's long piece is cut first; a one-sided side, or a piece
+-- done on both sides, is taken; else it is flipped
+local function dueAction(piece: Piece, now: number, cfg: Config): Action
+	local flips = GrillPiece.class(cfg, piece.cls).Flip
+	local other = GrillPiece.stage(piece, 3 - piece.down, now, cfg)
+	if flips and not cooked(other) then
+		return { kind = ACTION.Flip, id = piece.id }
+	elseif GrillPiece.needsCut(piece, cfg) then
+		return { kind = ACTION.Cut, id = piece.id, at = cfg.Strip.NpcCutAt }
+	end
+	return { kind = ACTION.Take, id = piece.id }
+end
+
+function Grill.npcStep(grill: GrillRecord, now: number, rng: Rng, cfg: Config): { Action }
 	local actions: { Action } = {}
 	for _, piece in grill.pieces do
 		for side = 1, 2 do
-			if not piece.burnSeen and (Grill.stage(piece, side, now, cfg)) == "burnt" then
+			if not piece.burnSeen and (GrillPiece.stage(piece, side, now, cfg)) == STAGE.Burnt then
 				piece.burnSeen = true
-				table.insert(actions, { kind = "burn", id = piece.id, side = side })
+				table.insert(actions, { kind = ACTION.Burn, id = piece.id, side = side })
 			end
 		end
-		local stage = Grill.stage(piece, piece.down, now, cfg)
-		if stage == "done" or stage == "burnt" then
+		if cooked((GrillPiece.stage(piece, piece.down, now, cfg))) then
 			local plan = planFor(piece, rng, cfg)
 			if now >= plan.readyAt then
-				local other = Grill.stage(piece, 3 - piece.down, now, cfg)
-				local kind = if other == "done" or other == "burnt" then "take" else "flip"
-				table.insert(actions, { kind = kind, id = piece.id })
+				table.insert(actions, dueAction(piece, now, cfg))
 			end
 		end
 	end
@@ -347,22 +522,23 @@ function Grill.npcStep(grill: GrillRecord, now: number, rng: Rng, cfg): { Action
 end
 
 -- the piece a passing server or cook flips: its down side has been done for cfg.HelpAfter seconds and is not yet
--- burnt, and the other side still needs cooking; the most neglected first. Nobody is locked out of a piece.
-function Grill.helpStep(grill: GrillRecord, now: number, cfg): Action?
+-- burnt, and the other side still needs cooking; the most neglected first. One-sided classes need no flip. Nobody is
+-- locked out of a piece.
+function Grill.helpStep(grill: GrillRecord, now: number, cfg: Config): Action?
 	local best, bestOver = nil, -1
 	for _, piece in grill.pieces do
-		local stage = Grill.stage(piece, piece.down, now, cfg)
-		local other = Grill.stage(piece, 3 - piece.down, now, cfg)
-		if stage == "done" and (other == "raw" or other == "browning") then
-			local t = Grill.times(piece.cls, cfg)
-			local over = Grill.sideSeconds(piece, piece.down, now) - t.done
+		local stage = GrillPiece.stage(piece, piece.down, now, cfg)
+		local other = GrillPiece.stage(piece, 3 - piece.down, now, cfg)
+		if GrillPiece.class(cfg, piece.cls).Flip and stage == STAGE.Done and not cooked(other) then
+			local t = GrillPiece.times(piece.cls, cfg)
+			local over = GrillPiece.sideSeconds(piece, piece.down, now) - t.done
 			if over >= cfg.HelpAfter and over > bestOver then
 				best, bestOver = piece, over
 			end
 		end
 	end
-	if best then
-		return { kind = "flip", id = best.id }
+	if best ~= nil then
+		return { kind = ACTION.Flip, id = best.id }
 	end
 	return nil
 end

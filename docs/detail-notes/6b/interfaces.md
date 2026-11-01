@@ -584,7 +584,20 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   {Glass, Cup, Bottle}. 6c2's player bartender hands a drink through `Eat.give(model, recipe, attrs)` (B adds it),
   never by writing the attributes.
 
-### C4 Grill v2 piece record (drafted by 6b3-C; folded in from `6b3-c4-grill.md` when it lands)
+### C4 Grill v2 piece record (6b3-C; the full contract is `6b3-c4-grill.md` beside this file)
+- `Grill` is the facade over GrillPiece, GrillCuts, GrillFlare, GrillGrate and GrillChef, with Stew beside it, all pure
+  and taking cfg (Kit.Food.Grill, Kit.Food.Stew).
+- Strips: an order lays 2 strips, each taking 4 grate slots, and its cuts share them. `Grill.cut(grill, id, at, now,
+  actor?)` cuts at `at`, a 0..1 fraction along the piece. A piece is pickable at most 0.4 of a strip long
+  (`Grill.pickable`).
+- Actors: place, flip and adopt take an optional actor (a UserId or NPC key); `chefTally(pieces, now, cfg)` gives
+  `{ [actor] = { grilled, burnt } }`, and sides don't count.
+- Flare-ups and grate: `Grill.step(grill, now, rng)` returns events FlareStart, FlareOut and SwapGrate. Also
+  `douse(grill, now)`, `needsSwap` and `swapGrate(grill, now)`.
+- Look: `Grill.look(piece, now, cfg)` gives the top, edge, wisp and sizzle. `encodeGrill` and `decodeGrill` replicate
+  the grill's state.
+- Stew: `Stew.new`, `spoon`, `water`, `state` (Simmering, Off, Empty, Scorched), and `step`, which returns ClearPot
+  once.
 
 ### C5 Tipsy (b1's, 6b3-D; draft `6b3-c5-tipsy.md` on 31-b1-tipsy a8fd702d)
 - The pure machine is `ReplicatedStorage.DalbitPlayer.Tipsy` (studio/player/client/Tipsy.luau; its header is the full
