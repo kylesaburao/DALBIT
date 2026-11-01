@@ -4,55 +4,40 @@ The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
-**Last updated:** 2026-10-31 night, before the director's compaction (main at or after f24166a2).
+**Last updated:** 2026-11-01, closing up at the user's word ("Start closing up").
 
-## Live state (2026-10-31 night): read this first
+## Live state (2026-11-01): read this first
 
-- **Builders restarted after the user's accidental stop (2026-10-31 night):** six new `builder` subagents b1 to b6
-  were started after compaction from their files plus the in-flight list below, and each has the others' new ids.
-  b2's Setting.unassign is committed on b2-unassign (worktree 43c2d29d; origin 64c71302), for b2 to reconcile.
-- **Running in the director's session (background, keep alive, never restart a connected serve):** Rojo 34872 main →
-  MOONLIGHT, 34874 TestPlace (checkout `../k-bbq-roblox-testplace` at 5bd48f71), 34873 TestPlace2 (fcfd84dd), 34875
-  TestPlace3 (3437898c), 34876 TestPlace4 (0b415495), 34877 TestPlace5 (54889d73), plus the main auto-pull loop. Restarted
-  2026-10-31 night under the current director session (the old serves were orphaned and stopped by the user); the
-  user reconnected all six. Logs: `/private/tmp/claude-501/rojo/<port>.log`. If this session ends, these die and the
-  places lose Rojo: a new director restarts them and asks the user to reconnect.
-- **Builders: six `builder` subagents of this session** (ids for SendMessage; peers know them). Each area's state is
-  in `docs/builders/<name>.md`; `docs/builders/README.md` has the map.
-  - b1 `a56d0f174bfb59178` TestPlace: NPCs, staff, animation, tipsy, celebrities. In flight: Open-table fix on
-    31-b1-tray (goes to b2), 31-b1-celeb (bugs 7 and 8), wobble rebase and merge. Queued: bug 6 (calls b2's
-    Setting.unassign), bug 3 (with b4 for the pit), Life deps retyping, brief 34 (NPC seated poses; generates all
-    nine animations into `studio/anim/out/features34`), its section-4 steps.
-  - b2 `a2e1d33bd80a3294b` TestPlace2 : food, ordering, MOON shop,
-    bars. 6b3-b2 at 6862de3f plus bites2, soju, trayjob and unassign implementers. Next: merge them, b1's tray, main
-    after b3's stage 2, new files to 0, TestPlace2 run, bugs 1, 4 and 5, scripts to main after each owner's OK
-    (b1 FoodBus, b3 settings files, b6 Kit), then its section-4 steps.
-  - b3 `a5e3f78be0de5136f` TestPlace3: player features and sound. Stage 2: sound and emotes merged; settings
-    8ce49772, moon c31524f9 and the any-fix go as one combined sha → the director moves TestPlace3 → Play smoke
-    (incl. client string requires) → main. Then brief 34, then section 4.
-  - b4 `a31c9beb9be690121` TestPlace4: the ECLIPSE club. Wave 2 (server, clientsmall, rig, clublife, dancehud) stacks
-    into one branch → full suite → TestPlace4 Play run → main. Then brief 34, the StaffSpeech wiring, section 4.
-  - b5 `ac451968dafee8359` TestPlace5: lifts, sky, streets, display. Streets any-fix merges alone; then a combined
-    sky+lifts sha → the director moves TestPlace5 → Play run → main. Then brief 34, bug 8's panel reason, section 4.
-  - b6 `ad51bf0f06404b6d6` no test place: building code, gate tools, loose service scripts. In flight: the gate's
-    `:: any` count, C2, C5 (redirected to BuildNames), generator strict headers, the shared Kit loader, the lounger
-    side tables (bug 2, with Plan list spacing). Queued: section-4 step 1 (DalbitShared helpers, BuildNames),
-    rave.sh throughput, brief 34's LED surfaces, the remaining chunks. Building-code changes ride the integration
-    branch b6-cq to one MOONLIGHT turn at the end (a `moonlight-writer`, released by the director).
-- **Other sessions:** d2 (bug triage, then feature design: both done, stopped) and d3 (architecture proposal: done,
-  stopped). Reach a session with SendMessage to its name; the director's session name was k-bbq-roblox-51.
-- **Decided today (the user), all recorded:** subagent pause lifted, cap of five per builder (shared with a
-  replacement during a handover); builder handover trial at 400k `subagent_tokens` (likely a running total, not the
-  context); luau-lsp gate with Roblox types (CLAUDE.md); the `:: any` ban and its gate count; joints_test guard
-  narrowed to Kit.Detail and Kit.Joint; brief 33 (architecture) approved, its pattern guide in `docs/ops/rules.md`;
-  brief 34 (area features from d2's notes); the nine bugs ruled (`docs/reviews/bug-triage-2026-10-31.md`).
-- **Process rules added today (docs/BUILDER.md):** report to `main` whoever woke you; arm a self-wake (end or FAIL
-  lines only) before handing back with helpers running; unique b<n>- log names; targeted suites while working and
-  one full run before merge; Play on the test place before main for runtime restructures. Implementer hand-backs
-  often reach the director: relay them to the owning builder.
-- **For the user:** save MOONLIGHT when convenient (script syncs: chat bubbles, cleanup merges). Uploads: the nine
-  brief 34 animations go into USER_REQUIRED_ACTIONS as b1 merges each.
-- **Open:** D1 (one beat grid for the club, a later club brief).
+- **Closing up:** the user asked to close up. Each builder was told to start nothing new, let running helpers
+  finish, commit and push, update `docs/builders/<name>.md`, send a final report and stop. A new director restarts
+  each builder from its file; each file is the area's state.
+- **Running in the director's session (keep alive; never restart a connected serve):** Rojo 34872 main → MOONLIGHT,
+  34874 TestPlace (`../k-bbq-roblox-testplace` at 93d34d87), 34873 TestPlace2 (fcfd84dd), 34875 TestPlace3 (21e9d27e),
+  34876 TestPlace4 (13c19c35), 34877 TestPlace5 (fb7930b3), plus the main auto-pull. Logs in
+  `/private/tmp/claude-501/rojo/`. If this session ends they die, and a new director restarts them and asks the user to
+  reconnect (AskUserQuestion, then wait).
+- **Brief 31 (the priority; the user wants MOONLIGHT publish-ready, with our Play runs kept):** b2's 6b3-b2 at or after
+  8492803b (with P1 merged). Next integration pass: b1's LifeJobs fix a93754f3, main 08a469d7 or later, the Soban
+  setting fix (BuildNames.GrillTables.SobanSetting) and FoodMeat's two FromName lines; then the gate, a downward
+  rebaseline, the sha to the director → TestPlace2 move → a Play run alongside the full suite → fixes → main → b2's
+  6b3-F MOONLIGHT turn (F3 shot glasses 155f4ce2; expected diff in b2.md) → the combined Play run → tell the user it's
+  ready to save and publish. Scope (the user): F5 deferred, prompts stay; somaek and makgeolli keep the soju look.
+- **Per builder (details in each file):**
+  - b1: wave2 (bug 3 follow-ups, Crowd, NPC seated poses, NpcNames, tipsy types, the party-size fix) at 5d126fb8 with
+    pose fixes; 31-b1-leave dfd098de (visit leave and restart) not merged or played. Next: merge leave, move TestPlace,
+    one Play run, full suite, main. Bug 6 (31-b1-release) and step 2 wait on 6b3-b2 reaching main.
+  - b3: brief 34 and section-4 steps 1, 2, 3, 7 and 8 on main (21e9d27e); idle. Rest of section 4 waits on b2 and b5.
+  - b4: TestPlace4 is at 13c19c35 (wave 2 plus brief 34); its Play run is the next step, then main.
+  - b5: lifts/sky/streets on main (83f12362); brief 34 and bug 8's panel on b5-34 a7eda1f6 (gated); next: TestPlace5
+    move, Play, main.
+  - b6: on main: the lock, kit_source, the any-cast count, BuildNames, DalbitShared helpers, the mirror gate fix,
+    luau_bundle.py. b6-cq (city screens, C2, C5, lounger tables) waits for its MOONLIGHT turn after b2's.
+- **Open questions for the user:** the gate's worker headroom (cores minus 4 and low priority;
+  `docs/reviews/machine-contention-2026-10-31.md`).
+- **For the user:** save MOONLIGHT (script syncs from today's merges).
+- **Decided 2026-10-31/11-01 (all recorded):** brief 34 ownership rulings and city screens; bug 1, 3 follow-ups;
+  type-only studio/build edits may land with their code; the machine-wide lock covers the gate's analyze; merge main
+  before a gate run; the DALBIT group's creator name in asset exports.
 
 ## Where things stand
 
