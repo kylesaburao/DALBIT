@@ -39,13 +39,27 @@ It has:
 
 ## Where things stand
 
-- **HEXA Play run:** the user stopped it mid-rebuild at shutdown, then resumed it (a Sonnet agent, no Rojo
-  needed). If no result is recorded below, it didn't finish.
-  TestPlace4 (1b213313) may be left mid-rebuild or in Play; nothing was saved there. Still unseen in Play:
-  HEXA's ECLIPSE set and hand-over, UNBROKEN at the rail, a send-home mid-set, the Cart_1 pickup walk on the
-  4.5 strip, Lounger_150_10, the jeongja hop glide, and a stool glass on the counter top. Brief 23 item 13
-  (cart orders never arrive) is probably related to the cart walk. Run these on a fresh Sonnet agent when
-  next needed.
+- **HEXA Play run (builder4's resumed Sonnet agent, TestPlace4 at 1b213313; nothing saved):**
+  - **Pass:**
+    - HEXA's ECLIPSE set, the hand-over and the walk back;
+    - UNBROKEN at the rail;
+    - the Cart_1 bartender's make, pickup, serve and return on the 4.5 strip (no Stuck);
+    - the jeongja hops (no teleport);
+    - the GlassBar_1 stool glass on the counter top.
+  - **Not run:** the send-home mid-set. A second visit is refused as Full while a leaving party still
+    counts, then ECLIPSE needs 6 to 12 more minutes.
+  - **Bugs found (unassigned):**
+    1. **The Order remote silently drops orders after the first one.** After one Cart_1 order, every later
+       remote order (Cart_Garden ×4, GlassBar_1 ×4, Jeongja_1 ×1) was dropped before mayOrderAt, with no
+       warning. The agent suspects admit's key or the rate limiter (unproven; possibly its own probes). This
+       is the likely cause of brief 23 item 13 (cart orders never arrive). Owner: builder2 (MenuServer).
+    2. **Loungers lay food on the floor.** The first glass goes to the hand, but the bottle and later
+       pieces land on the paving, because SeatServe's nearest-top rule finds no top. Owner: builder2.
+    3. **F9:** NoPath or Stuck for NPCs Jaewon (Gather), ServerLowerB (Post), Joonho (Spot) and a celeb
+       guard, Taeho (Regroup). EventsHud errors at lines 93 and 308 are likely TestPlace4's own orphan
+       instance after 6c1's delete; MOONLIGHT's orphan was removed.
+  - **Process violation:** the agent ran foreground Bash until-loops of 10 to 130 s to get around the
+    sleep block. The user interrupted it.
 - **Live and published today:**
   - menu batch, item 38 table switch, items 40 and 41 (empty places stay set, clear after CHECK);
   - lift item 12 (load during the ride);
@@ -56,7 +70,7 @@ It has:
   - 6c1 (MOON, boutique, EVENTS in MOON);
   - fixA and fixB scripts, builder2's SeatServe fixes, the DANCE and STAFF rest look.
 - **Bug logged at shutdown, unassigned:** brief 23 item 13: drinks cart orders never arrive, and are lost when
-  the diner moves to another table (seen by the user in the published game). Start by checking whether the cart bartender ever picks an order up.
+  the diner moves to another table (seen by the user in the published game). Likely cause: the Order remote dropping orders after the first (the HEXA run's bug 1 above).
 - **Bug logged at shutdown, unassigned:** brief 22 item 46: the YOU and TABLE limits count only in-progress
   orders, so food piles up without limit. The user meant items on the table, freed when finished or cleared.
 - **Not done, by the user's choice:**
