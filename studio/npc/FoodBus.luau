@@ -54,10 +54,19 @@
 --                                   -- unparented walnut trays (the food side decides the split) with PrimaryPart Board,
 --                                   -- every part welded to it, unanchored and massless, carrying the order's own pieces,
 --                                   -- each tagged with the spot kind it lands on (DalbitFood.FoodTray)
+--   FoodBus.trayForJob(kind, key, spotId?) -- a table job's tray (C6; SwapGrate and ReplaceWater have no ticket):
+--                                   -- { Model }, one tray as trayFor's carrying the clean grate (SwapGrate, tagged for
+--                                   -- the Grill spot) or the full steel water bottle (ReplaceWater, for the Bottle
+--                                   -- spot); {} and a warning for a kind that carries nothing (DalbitFood.FoodTray)
 --   FoodBus.setDown(ticket, tray)   -- at TraySetDown, once per tray (the ticket's id and key are read): its pieces
 --                                   -- laid at the ticket's table (the delivery's entries and marks) and gone from the
 --                                   -- tray; true. False, warned, when the table is
---                                   -- gone (the tray keeps its pieces) or the tray is not one trayFor filled
+--                                   -- gone (the tray keeps its pieces) or the tray is not one trayFor filled.
+--                                   -- For a trayForJob tray, setDown(job, tray) takes the job record in place of the
+--                                   -- ticket (JobDone's { kind, key, spot, id }; Service's job, which carries only its
+--                                   -- kind, is matched by kind): the load leaves the tray and the table is unchanged
+--                                   -- (the job's end is JobDone's); true. False, warned, when the record is another
+--                                   -- job's or the table is gone
 --   FoodBus.help(key)               -- a passing staff's Grill.helpStep at that grill, applied; the action, or nil
 --   FoodBus.sendGift(from, key, itemKey, payload) -- a gift's ticket for a table with a seated party (NPC parties
 --                                   -- count): true, or false and a reason

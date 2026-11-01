@@ -691,7 +691,18 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   - After the last setDown that returned true, Life fires `Delivered` with `carried = true`, and the food side lays
     nothing more for that ticket. If none returned true, Life fires nothing. Gifts and anything not carried still lay
     on `Delivered` as before.
-  - Refills, a water bottle and a swapped grate go through the same pair, keyed by the job's ticket.
+  - Refills go through the same pair, keyed by their ticket.
+  - SwapGrate and ReplaceWater have no ticket: `FoodBus.trayForJob(kind, key, spotId?) -> { Model }` (b1 and b2,
+    2026-10-31) gives one tray as `trayFor`'s (PrimaryPart `Board`, welded, unanchored, massless) carrying the job's
+    load at the board's centre, tagged with the spot kind it lands on: SwapGrate the clean grate (built from
+    `Kit.Npc.JobProps.SwapGrate.Fresh`, as the server holds it) for `Grill`, ReplaceWater the full steel water bottle
+    (its recipe's full model, filled) for `Bottle`. Any other kind gets `{}` and a warning. The pure part is
+    `TrayRules.jobLoad`.
+  - `FoodBus.setDown(job, tray)` takes the job record for such a tray: JobDone's `{ kind, key, spot, id }`, or
+    Service's job (it carries only its kind, so the tray's own key is used; `TrayRules.jobMatches`). The load leaves
+    the tray and nothing on the table changes at the set-down: the job's end is JobDone's (SwapGrate's
+    `Grill.swapGrate`; ReplaceWater's Fill reset is `EatDrinks.jobDone` on the table's existing bottle entry). It
+    returns false, and warns, when the record is another job's or the table is gone.
 
 ### C7 MOON hooks (6c1's profile; the Profile edit needs its owner, see below)
 - CHEF: `MealComplete`'s payload gains `chef = { grilled = n, burnt = n }` for that player's meal: the grill

@@ -14,7 +14,8 @@
 --   FoodSittings  the grill tables' empty settings (matched at a new Building) and each tick's sittings
 --   FoodMeals     the players' meals, their open orders and gift state on the panel, MealComplete
 --   FoodHooks     MenuServer.hooks, FoodBus.sendGift and the delivered trays (FoodBus.Delivered)
---   FoodTray      the visible tray: FoodBus.trayFor (a ticket's pieces on one or two trays) and FoodBus.setDown
+--   FoodTray      the visible tray: FoodBus.trayFor (a ticket's pieces on one or two trays), FoodBus.trayForJob (a
+--                 SwapGrate's or ReplaceWater's load on one) and FoodBus.setDown
 --   FoodMoves     a place moved to another table (Setting.onMoved) or ended (Setting.onEnded)
 --   FoodWire      the 6b3 hooks' pure side: the drinks' hooks (Eat.drinkHooks) and the stew's water
 --
@@ -30,8 +31,8 @@
 -- for a player's character; an NPC's is skipped) and stewWater (Stew.water on the table's pot). MenuServer's mayOrderAt
 -- is Tables.mayOrder (FoodHooks). Every warning goes out once per reason (FoodWire.sayOnce).
 -- FoodBus gets keyOf (Tables.grillKeyOf: a seat's grill key only; a party with none orders no raw meat), placeOf (a
--- Seat's table key and menu place, a grill's or a tablet place's), trayFor and setDown (FoodTray's), hasFood, npcGrill,
--- help and sendGift. The kitchen's time is Life's os.clock(); grill time is FoodWorld.now.
+-- Seat's table key and menu place, a grill's or a tablet place's), trayFor, trayForJob and setDown (FoodTray's), hasFood,
+-- npcGrill, help and sendGift. The kitchen's time is Life's os.clock(); grill time is FoodWorld.now.
 -- Connections: the Grill remote, FoodBus.Delivered and the Players events last as long as this script; each player's
 -- and character's last as long as that Instance; each prompt's as long as the prompt.
 -- Script at ServerScriptService.DalbitFood.Food. Mirror of studio/services/ServerScriptService/DalbitFood/Food.server.luau
@@ -66,6 +67,7 @@ local m = {
 	FoodBus = require(npcs:WaitForChild(MODULE.FoodBus)) :: any,
 	Kitchen = require(npcs:WaitForChild(MODULE.Kitchen)) :: any,
 	shared = shared,
+	npcs = npcs,
 }
 local Tables, Setting, FoodBus = m.Tables, m.Setting, m.FoodBus
 
@@ -211,6 +213,7 @@ end
 local FoodTray = (require(here.FoodTray) :: any) :: typeof(require("./FoodTray"))
 local foodTray = FoodTray.new(m, lay)
 FoodBus.trayFor = foodTray.trayFor
+FoodBus.trayForJob = foodTray.trayForJob
 FoodBus.setDown = foodTray.setDown
 FoodBus.hasFood = world.hasFood
 FoodBus.npcGrill = grill.npcGrill
