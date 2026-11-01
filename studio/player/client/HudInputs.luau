@@ -12,11 +12,12 @@
 --   HudInputs.switch(parent, opts: SwitchOptions) -> Switch: SwitchWidth x SwitchHeight with a SwitchThumb thumb
 --     (HudLayout.switchThumb); off: the resting ring and the thumb at the resting text strength; on: the lit ring (or
 --     `accent`), the thumb full and right. onChange(on) on a press. HudInputs.setOn(switch, on).
---   HudInputs.slider(parent, opts: SliderOptions) -> Slider: a label row (the label left, readout(value) right), a
---     SliderHitHeight band holding a RailHeight rail (RailFill, a Hairline RailBorder line), an Led (or `accent`) fill
---     and a KnobSize knob (glass, a lit ring) that end at HudLayout.knob; notches (0..1) on the rail and tick labels
---     under it (HudLayout.tick: first pinned left, last pinned right, the rest on their notch). Drag by mouse or
---     touch, or tap anywhere along the band; while dragged the value snaps to the nearest of `snaps`.
+--   HudInputs.slider(parent, opts: SliderOptions) -> Slider: a label row in the Primary role (the label left,
+--     readout(value) right), a SliderHitHeight band holding a RailHeight rail (RailFill, a Hairline RailBorder line),
+--     an Led (or `accent`) fill and a KnobSize knob (glass, a lit ring) that end at HudLayout.knob; notches (0..1)
+--     on the rail and tick labels under it (HudLayout.tick: first pinned left, last pinned right, the rest on their
+--     notch). Drag by mouse or touch, or tap anywhere along the band; while dragged the value snaps to the nearest
+--     of `snaps`.
 --     onChange(value, final): final false while dragging, true once on release; never for a value set by code.
 --     Width is yours (root.Size X). HudInputs.setValue(slider, value).
 --   HudInputs.field(parent, opts: FieldOptions) -> Field: a ChipHeight pill (glass, a FieldRing ring), its TextBox
@@ -408,11 +409,7 @@ function HudInputs.slider(parent: Instance?, opts: SliderOptions): Slider
 	row.BackgroundTransparency = 1
 	row.Size = UDim2.new(1, 0, 0, rowH)
 	row.Parent = root
-	label(
-		row,
-		{ text = opts.label, size = HudText.Size.Label, role = HudText.Role.Secondary },
-		Enum.TextXAlignment.Left
-	)
+	label(row, { text = opts.label, size = HudText.Size.Label, role = HudText.Role.Primary }, Enum.TextXAlignment.Left)
 	local readoutText = label(row, { size = HudText.Size.Label }, Enum.TextXAlignment.Right)
 	local band: TextButton = HudText.new("TextButton", nil)
 	band.BackgroundTransparency = 1
