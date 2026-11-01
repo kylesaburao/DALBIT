@@ -11,14 +11,19 @@
 --                                    Gone (no such table: the tray stays with its carrier)
 --   TrayRules.FOOD_KIND              the FoodKind values (Kit.Food.Detail.Attr.FoodKind, FoodRules.layPieces') that land
 --                                    on a C1 spot of their own
---   TrayRules.split(radii, board, gap, maxTrays) -> Split
---                                    radii: each piece's footprint radius (FoodModels.footprint), by the piece's index;
---                                    board: the board's usable top { l, w } (inside its border); gap: between pieces and
---                                    rows. Shelf packing, largest first (ties by index), each piece on the first tray
---                                    with room, at most maxTrays trays and always at least one. A piece is a square of
---                                    side 2 * radius; its slot's x (along l) and y (along w) are its centre from the
---                                    board's centre. Split.trays[i] lists the slots by index; Split.overflow the indices
---                                    no tray held (the caller lays them with the last tray and warns)
+--   TrayRules.split(sizes, board, gap, maxTrays) -> Split
+--                                    sizes: each piece's footprint on the top by the piece's index, a Size { l, w } (its
+--                                    extents along its own x and y at no turn; a round piece's is TrayRules.round(r));
+--                                    board: the board's usable top { l, w } (inside its border, l its long side); gap:
+--                                    between pieces and rows. Each piece lies with its longer extent along the board's l
+--                                    (turned a quarter turn when its w is the longer), or the other way when only that
+--                                    fits. Shelf packing, largest first by the extent across the board (ties by index),
+--                                    each piece on the first tray with room, at most maxTrays trays and always at least
+--                                    one. A slot's x (along l) and y (along w) are its centre from the board's centre, and
+--                                    turned whether it lies a quarter turn from its own axes. Split.trays[i] lists the
+--                                    slots by index; Split.overflow the indices no tray held (the caller lays them with
+--                                    the last tray and warns)
+--   TrayRules.round(r) -> Size       a round piece of footprint radius r (FoodModels.footprint) as the square it takes
 --   TrayRules.spotKind(foodKind, kinds) -> string?   the C1 spot kind a piece of that FoodKind goes to (kinds: Spots.KIND):
 --                                    a glass to Drink, a bottle to Bottle, a stew to Bowl; nil for the dishes that take
 --                                    a free spot on the top (Setting.spot)
@@ -40,7 +45,8 @@ local TrayRules = {}
 
 export type Target = "Lay" | "Seat" | "Table" | "Gone"
 export type Board = { l: number, w: number }
-export type Slot = { index: number, x: number, y: number }
+export type Size = { l: number, w: number }
+export type Slot = { index: number, x: number, y: number, turned: boolean }
 export type Split = { trays: { { Slot } }, overflow: { number } }
 export type SpotKinds = { Drink: string, Bottle: string, Bowl: string }
 export type Load = "Grate" | "WaterBottle"
@@ -66,60 +72,98 @@ local FIT_EPSILON = 1e-6
 
 type Row = { y0: number, h: number, used: number }
 type Tray = { rows: { Row }, used: number, slots: { Slot } }
+-- a piece as it lies on the board: its extent along the board's l (len) and across it (h), and whether it is turned
+type Lie = { len: number, h: number, turned: boolean }
 
--- puts a piece of side d on the tray (first row with room, else a new row); its slot, or nil when it has no room
-local function place(tray: Tray, index: number, d: number, board: Board, gap: number): Slot?
-	if d > board.l + FIT_EPSILON or d > board.w + FIT_EPSILON then
+-- the ways a piece may lie, the preferred first: its longer extent along the board's l, then the other way
+local function liesOf(size: Size): { Lie }
+	local along: Lie = { len = size.l, h = size.w, turned = false }
+	local across: Lie = { len = size.w, h = size.l, turned = true }
+	if size.w > size.l then
+		return { across, along }
+	end
+	return { along, across }
+end
+
+-- puts a piece lying as lie on the tray (first row with room, else a new row); its slot, or nil when it has no room
+local function place(tray: Tray, index: number, lie: Lie, board: Board, gap: number): Slot?
+	local len, h = lie.len, lie.h
+	if len > board.l + FIT_EPSILON or h > board.w + FIT_EPSILON then
 		return nil
 	end
 	local row: Row? = nil
 	for _, r in tray.rows do
-		if d <= r.h + FIT_EPSILON and r.used + d <= board.l + FIT_EPSILON then
+		if h <= r.h + FIT_EPSILON and r.used + len <= board.l + FIT_EPSILON then
 			row = r
 			break
 		end
 	end
 	if row == nil then
-		if tray.used + d > board.w + FIT_EPSILON then
+		if tray.used + h > board.w + FIT_EPSILON then
 			return nil
 		end
-		local new: Row = { y0 = tray.used, h = d, used = 0 }
-		tray.used += d + gap
+		local new: Row = { y0 = tray.used, h = h, used = 0 }
+		tray.used += h + gap
 		table.insert(tray.rows, new)
 		row = new
 	end
 	local r = row :: Row
-	local slot = { index = index, x = -board.l / 2 + r.used + d / 2, y = -board.w / 2 + r.y0 + d / 2 }
-	r.used += d + gap
+	local slot = {
+		index = index,
+		x = -board.l / 2 + r.used + len / 2,
+		y = -board.w / 2 + r.y0 + h / 2,
+		turned = lie.turned,
+	}
+	r.used += len + gap
 	table.insert(tray.slots, slot)
 	return slot
 end
 
-function TrayRules.split(radii: { number }, board: Board, gap: number, maxTrays: number): Split
+-- puts a piece on the tray in the first way it lies that has room
+local function placeAny(tray: Tray, index: number, lies: { Lie }, board: Board, gap: number): boolean
+	for _, lie in lies do
+		if place(tray, index, lie, board, gap) ~= nil then
+			return true
+		end
+	end
+	return false
+end
+
+function TrayRules.round(r: number): Size
+	return { l = 2 * r, w = 2 * r }
+end
+
+-- the extent across the board a piece takes lying the preferred way: the order pieces are packed in
+local function across(size: Size): number
+	return math.min(size.l, size.w)
+end
+
+function TrayRules.split(sizes: { Size }, board: Board, gap: number, maxTrays: number): Split
 	local order: { number } = {}
-	for i = 1, #radii do
+	for i = 1, #sizes do
 		table.insert(order, i)
 	end
 	table.sort(order, function(a: number, b: number): boolean
-		if radii[a] ~= radii[b] then
-			return radii[a] > radii[b]
+		local ha, hb = across(sizes[a]), across(sizes[b])
+		if ha ~= hb then
+			return ha > hb
 		end
 		return a < b
 	end)
 	local trays: { Tray } = { { rows = {}, used = 0, slots = {} } }
 	local overflow = {}
 	for _, i in order do
-		local d = 2 * radii[i]
+		local lies = liesOf(sizes[i])
 		local placed = false
 		for _, tray in trays do
-			if place(tray, i, d, board, gap) ~= nil then
+			if placeAny(tray, i, lies, board, gap) then
 				placed = true
 				break
 			end
 		end
 		if not placed and #trays < maxTrays then
 			local tray: Tray = { rows = {}, used = 0, slots = {} }
-			if place(tray, i, d, board, gap) ~= nil then
+			if placeAny(tray, i, lies, board, gap) then
 				table.insert(trays, tray)
 				placed = true
 			end
