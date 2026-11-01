@@ -64,13 +64,11 @@ local ACTION_TEXT: { [string]: string } = {
 local innerW = PartyLayout.inner(P.PanelWidth, D.RingWidth, D.PanelPadding)
 local nameH = D.ChipTextSize + D.Unit
 local listH = PartyLayout.stack(table.create(#P.Rooms, P.RoomRowHeight), D.RowGap)
-local contentH = PartyLayout.frame(
-	PartyLayout.stack({ D.LabelHeight, PartyLook.LOOK.Hairline, listH }, D.SectionGap),
-	D.PanelPadding
-)
-local glyphW = PartyLook.LOOK.IconMedium
+local contentH =
+	PartyLayout.frame(PartyLayout.stack({ D.LabelHeight, D.Hairline, listH }, D.SectionGap), D.PanelPadding)
+local glyphW = D.IconMedium
 local textX = glyphW + D.RowGap
-local textW = innerW - textX - PartyLook.LOOK.RowActionWidth - D.SectionGap
+local textW = innerW - textX - D.RowActionWidth - D.SectionGap
 
 local gui = Instance.new("ScreenGui")
 gui.Name = INST.Desk

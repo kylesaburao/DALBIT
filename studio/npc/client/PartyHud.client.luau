@@ -159,7 +159,7 @@ local function showMarker(key: string, at: Vector3, words: string)
 	holder.Size = UDim2.fromOffset(designW, tallH)
 	holder.Parent = board
 	PartyLook.brassLabel(holder, words, ICON.table, designH)
-	local chevron = PartyLook.chevron(holder, PL.FrameColor)
+	local chevron = PartyLook.chevron(holder, D.LabelFrame)
 	chevron.AnchorPoint = Vector2.new(0.5, 0)
 	chevron.Position = UDim2.new(0.5, 0, 0, designH)
 	local scale = Instance.new("UIScale")
@@ -310,7 +310,7 @@ local function playerGrid(list: { Player }): number
 	scroller.CanvasSize = UDim2.new()
 	scroller.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroller.ScrollingDirection = Enum.ScrollingDirection.Y
-	scroller.ScrollBarThickness = if grid.scrolls then D.RingWidth else 0
+	scroller.ScrollBarThickness = if grid.scrolls then D.ScrollBarWidth else 0
 	scroller.ScrollBarImageColor3 = D.Ring
 	scroller.ScrollBarImageTransparency = D.RingTransparency
 	local layout = Instance.new("UIGridLayout")

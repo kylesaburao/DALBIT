@@ -20,13 +20,12 @@
 --   PartyLook.tint(icon, role)                    HudIcons.tint
 --   PartyLook.rule(parent, width) -> Frame        HudLines.rule: a Hairline at RuleTransparency
 --   PartyLook.brassLabel(parent, words, icon, height) -> Frame   the in-world label (design-system 5.17): glass at
---       LabelGlassTransparency in a Hairline brass frame (Kit.Food.Place.FrameColor), CornerRadius, the icon S then
+--       LabelGlassTransparency in a Hairline brass frame (LabelFrame), CornerRadius, the icon S then
 --       the words, centred; height design px tall, as wide as its parent
 --   PartyLook.chevron(parent, colour) -> Frame    the marker's chevron pointing down, Kit.Party.ChevronWidth by
 --       ChevronHeight design px, its line ChevronStroke
---   PartyLook.LOOK                                the Kit.Display values this kit reads by name (below)
--- Values: Kit.Display; Kit.Party (the chevron); Kit.Food.Place.FrameColor (the brass). Values the spec draws that
--- Kit.Display doesn't name yet sit in PENDING under b5's names, the one place that names them.
+-- Values: Kit.Display (RowActionWidth, CancelFillTransparency, RuleTransparency, Hairline, LabelGlassTransparency,
+-- LabelFrame, IconSmall, IconMedium, IconStroke and the spacing system); Kit.Party (the chevron).
 -- Types: Chip.
 -- ModuleScript at ReplicatedStorage.DalbitNpcs.PartyLook. Mirror of studio/npc/client/PartyLook.luau in the project
 -- folder.
@@ -43,21 +42,7 @@ local STATE, KIND, ICON, SIZE, INST =
 	PartyNames.State, PartyNames.ChipKind, PartyNames.Icon, PartyNames.IconSize, PartyNames.Inst
 local ROLE, RING = HudText.Role, HudText.RingRole
 
--- pending Kit.Display names from b5 (brief 36 order of work 1): the HUD spec's values under the names b5 settled,
--- read from Kit.Display once they land there
-local PENDING = table.freeze({
-	RowActionWidth = 120, -- pending Kit.Display name from b5: a row action's width
-	CancelFillTransparency = 0.84, -- pending Kit.Display name from b5: the cancel fill and border (Led at 16%)
-	RuleTransparency = 0.82, -- pending Kit.Display name from b5: a divider (Led at 18%)
-	Hairline = 1, -- pending Kit.Display name from b5: a divider's and a brass frame's line
-	LabelGlassTransparency = 0.1, -- pending Kit.Display name from b5: an in-world label's glass (90%)
-	IconSmall = 18, -- pending Kit.Display name from b5: the small icon
-	IconMedium = 22, -- pending Kit.Display name from b5: the medium icon
-	IconStroke = 1.6, -- pending Kit.Display name from b5: an icon's line on its grid
-})
-
 local PartyLook = {}
-PartyLook.LOOK = PENDING
 
 -- the spec's icon grid: every glyph's coordinates are on a 24 unit square
 local ICON_GRID = 24
@@ -89,7 +74,7 @@ local SHAPES: { [string]: Shape } = {
 		rings = {},
 	},
 }
-local SIZES: { [string]: number } = { [SIZE.S] = PENDING.IconSmall, [SIZE.M] = PENDING.IconMedium }
+local SIZES: { [string]: number } = { [SIZE.S] = D.IconSmall, [SIZE.M] = D.IconMedium }
 -- the chevron: two strokes on its own ChevronWidth by ChevronHeight grid, a stroke's half in from its edges
 local CHEVRON: { { number } } = {
 	{ P.ChevronStroke, P.ChevronStroke, P.ChevronWidth / 2, P.ChevronHeight - P.ChevronStroke },
@@ -166,7 +151,7 @@ function PartyLook.icon(parent: Instance, name: string, size: string, role: stri
 	assert(shape ~= nil and px ~= nil, "PartyLook.icon: no icon " .. tostring(name) .. " at " .. tostring(size))
 	local colour, alpha = roleLook(role)
 	local scale = px / ICON_GRID
-	local width = PENDING.IconStroke * scale
+	local width = D.IconStroke * scale
 	local root = clear(parent, INST.Glyph, UDim2.fromOffset(px, px))
 	for _, l in shape.lines do
 		bar(root, l, scale, width, colour, alpha)
@@ -201,9 +186,9 @@ end
 function PartyLook.rule(parent: Instance, width: number): Frame
 	local f = Instance.new("Frame")
 	f.Name = INST.Rule
-	f.Size = UDim2.fromOffset(width, PENDING.Hairline)
+	f.Size = UDim2.fromOffset(width, D.Hairline)
 	f.BackgroundColor3 = D.Led
-	f.BackgroundTransparency = PENDING.RuleTransparency
+	f.BackgroundTransparency = D.RuleTransparency
 	f.BorderSizePixel = 0
 	f.Parent = parent
 	return f
@@ -241,7 +226,7 @@ function PartyLook.state(chip: Chip, state: string)
 	end
 	if cancel then
 		chip.ring.Color = D.Led
-		chip.ring.Transparency = PENDING.CancelFillTransparency
+		chip.ring.Transparency = D.CancelFillTransparency
 	else
 		HudText.ringRole(
 			chip.ring,
@@ -268,12 +253,12 @@ function PartyLook.chip(parent: Instance, opts: ChipOptions): Chip
 	local kind = if opts.kind ~= nil then opts.kind else KIND.Chip
 	local button: TextButton = HudText.new("TextButton", nil, { text = "" })
 	button.Size = if kind == KIND.RowAction
-		then UDim2.fromOffset(PENDING.RowActionWidth, D.ChipHeight)
+		then UDim2.fromOffset(D.RowActionWidth, D.ChipHeight)
 		else UDim2.new(1, 0, 0, D.ChipHeight)
 	button.BorderSizePixel = 0
 	if kind == KIND.Cancel then
 		button.BackgroundColor3 = D.Led
-		button.BackgroundTransparency = PENDING.CancelFillTransparency
+		button.BackgroundTransparency = D.CancelFillTransparency
 	else
 		button.BackgroundColor3 = D.Button
 		button.BackgroundTransparency = D.ButtonTransparency
@@ -297,7 +282,7 @@ function PartyLook.chip(parent: Instance, opts: ChipOptions): Chip
 	local words: TextLabel = HudText.new("TextLabel", button, { text = "", size = HudText.Size.Chip })
 	words.LayoutOrder = 2
 	words.TextTruncate = Enum.TextTruncate.AtEnd
-	local width = if kind == KIND.RowAction then PENDING.RowActionWidth else opts.width
+	local width = if kind == KIND.RowAction then D.RowActionWidth else opts.width
 	local room = if width ~= nil then width - 2 * inset - (if icon ~= nil then SIZES[SIZE.S] + D.RowGap else 0) else nil
 	local chip: Chip =
 		{ root = button, ring = HudText.ring(button, RING.Rest), words = words, icon = icon, kind = kind, room = room }
@@ -329,10 +314,10 @@ end
 function PartyLook.brassLabel(parent: Instance, words: string, icon: string, height: number): Frame
 	local box = clear(parent, INST.Canvas, UDim2.new(1, 0, 0, height))
 	local edge = HudText.plate(box, HudText.PlateRole.Panel)
-	box.BackgroundTransparency = PENDING.LabelGlassTransparency
-	edge.Color = Kit.Food.Place.FrameColor
+	box.BackgroundTransparency = D.LabelGlassTransparency
+	edge.Color = D.LabelFrame
 	edge.Transparency = 0
-	edge.Thickness = PENDING.Hairline
+	edge.Thickness = D.Hairline
 	HudLayout.corner(box, UDim.new(0, D.CornerRadius))
 	HudLayout.pad(box, D.SectionGap, 0)
 	local row = Instance.new("UIListLayout")
