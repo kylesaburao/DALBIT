@@ -191,7 +191,12 @@ function MoonRules.state(raw: any): View?
 	for _, r in records(raw.owned) do
 		if isString(r.id) then
 			v.owned[r.id] = true
-			v.gifts[r.id] = isString(r.from)
+			local from = isString(r.from)
+			if from ~= nil then
+				v.gifts[r.id] = from
+			else
+				v.gifts[r.id] = nil -- no ribbon: none kept from an earlier record of the item
+			end
 		end
 	end
 	for _, r in records(raw.equipped) do
@@ -231,8 +236,11 @@ function MoonRules.catalogue(raw: any): Catalogue?
 		return nil
 	end
 	local played: { [string]: boolean } = {}
-	for _, slot in strings(raw.played) or {} do
-		played[slot] = true
+	local playedSlots = strings(raw.played)
+	if playedSlots ~= nil then
+		for _, slot in playedSlots do
+			played[slot] = true
+		end
 	end
 	local list: { Item }, byId: { [string]: Item } = {}, {}
 	for _, item in records(raw.items) do
