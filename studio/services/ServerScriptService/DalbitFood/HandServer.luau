@@ -40,6 +40,9 @@ export type Server = { onTablet: (fn: (player: Inst, key: string) -> ()) -> () }
 
 local HandServer = {}
 
+-- the metatable of a weak-keyed table
+local WEAK = table.freeze({ __mode = "k" })
+
 -- the longest key, id or name a client may send (a table key, an entry id, a character's name)
 local MAX_NAME = 64
 
@@ -258,7 +261,8 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 	handRemote.OnServerEvent:Connect(onHand)
 
 	-- ------------------------------------------------------------ Remotes.HandAim
-	local lastAim: { [Inst]: number } = setmetatable({}, { __mode = "k" }) :: any
+	local lastAim: { [Inst]: number } = {}
+	setmetatable(lastAim, WEAK) -- weak-keyed, so a gone player drops out
 	local aimGap = 1 / H.SendRate
 	aimRemote.OnServerEvent:Connect(function(player: Inst, target: any, lean: any)
 		local char = player.Character
@@ -329,7 +333,7 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 			for _, player in Players:GetPlayers() do
 				local char = player.Character
 				if char ~= nil then
-					local ok, err = pcall(presence, char)
+					local ok: boolean, err: unknown = pcall(presence, char)
 					if not ok then
 						warn("HandServer: HandOn for " .. player.Name .. ": " .. tostring(err))
 					end

@@ -11,7 +11,7 @@
 --       Eat.connect
 -- Values: Kit.Food.Eat (WorkspaceFolder, TablesFolder, Piece, Reach, the held attributes, Anims), Kit.Food.Table
 -- .SettingsFolder, Kit.Food.Detail.Attr, Kit.Npc.Anim and Kit.Npc.Tag.
-local EatNames = (require(script.Parent.EatNames) :: any) :: typeof(require("./EatNames"))
+local EatNames = require("./EatNames")
 
 local KIND, RIG = EatNames.KIND, EatNames.RIG
 

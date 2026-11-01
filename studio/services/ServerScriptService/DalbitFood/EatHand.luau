@@ -81,6 +81,9 @@ export type HandActs = {
 
 local EatHand = {}
 
+-- the metatable of a weak-keyed table
+local WEAK = table.freeze({ __mode = "k" })
+
 -- the dispatch rows (Eat.HAND): the api function each act calls and the shapes of its arguments (HandServer decodes)
 local ARG = EatNames.ARG
 EatHand.HAND = table.freeze({
@@ -94,7 +97,8 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules): HandActs
 	local Hand, HandRules, cfg = rules.Hand, rules.HandRules, rules.cfg
 	local A, R, I, U = Hand.ACT, Hand.REASON, Hand.ITEM, Hand.UTENSIL
 	local held = ctx.held
-	local scissors: { [Diner]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+	local scissors: { [Diner]: boolean } = {}
+	setmetatable(scissors, WEAK) -- weak-keyed, so a gone diner drops out
 
 	local function legacy(kind: string): string
 		if kind == I.Glass or kind == I.Cup then
@@ -144,8 +148,11 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules): HandActs
 		if not ok then
 			return false, why
 		end
+		if g == nil or n == nil then
+			return false, R.Gone -- HandRules.check refuses this as gone first
+		end
 		local kind = HandRules.grillLift(gf)
-		local piece = (g :: any).lift(key, n, world.actor(char))
+		local piece = g.lift(key, n, world.actor(char))
 		local entry = if piece ~= nil then world.mintPiece(char, key, piece) else nil
 		if entry == nil then
 			return false, R.Missed
@@ -329,7 +336,10 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules): HandActs
 		if not ok then
 			return false, why
 		end
-		local cut = (g :: any).cut(key, n, at, world.actor(char))
+		if g == nil or n == nil then
+			return false, R.Gone -- HandRules.check refuses this as gone first
+		end
+		local cut = g.cut(key, n, at, world.actor(char))
 		if not cut then
 			return false, R.Spot
 		end

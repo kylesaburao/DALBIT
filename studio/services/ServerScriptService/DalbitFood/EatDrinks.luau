@@ -39,13 +39,23 @@ local PourRules = require("./PourRules")
 local ACT, HELD, WHY = EatNames.ACT, EatNames.HELD, EatNames.WHY
 local PACT, JOB, PWHY, HOOK = PourRules.ACT, PourRules.JOB, PourRules.WHY, PourRules.HOOK
 
--- EatHold's types, by these names (a module's exported types reach only a plain require, which the place's sibling
--- require is not)
-type Diner = any -- EatHold.Diner
-type Entry = any -- EatHold.Entry
-type Ctx = typeof(EatHold.new(nil :: any, nil :: any, nil :: any))
-type Pour = typeof(PourRules.start(0, 0, 0, nil, nil, nil :: any))
-type PourState = typeof(PourRules.at(nil :: any, 0, nil :: any))
+type Diner = EatHold.Diner
+type Entry = EatHold.Entry
+type Ctx = EatHold.Ctx
+type Pour = PourRules.Pour
+type PourState = PourRules.PourState
+-- Kit.Food.Pour: PourRules.Cfg and the acts' own values
+type DrinkPour = PourRules.Cfg & {
+	Tick: number,
+	SwigShots: number,
+	DouseShots: number,
+	StewShots: number,
+	WaterBottle: string,
+	WaterItem: string,
+	WarnGap: number,
+}
+-- Kit.Food.Eat as the drinks read it: EatHold.Cfg with the chaser's window and Kit.Food.Pour
+type DrinkCfg = EatHold.Cfg & { ChaserWindow: number, Pour: DrinkPour }
 
 -- C5's drink event, before the glue weighs it: the held kind, the drink's item, its servings (one serving weighs the
 -- item's Kit.Food.Tipsy.Shots: a sip's share of a full glass, by PourRules.measure, which counts a glass of straight
@@ -129,17 +139,27 @@ type Job = { kind: string, entries: { Entry } }
 
 local EatDrinks = {}
 
-function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkActs
-	local cfg, Interact, held = ctx.cfg, ctx.Interact, ctx.held
-	local P: any = (cfg :: any).Pour -- Kit.Food.Pour (PourRules.Cfg and the acts' values)
-	assert(P ~= nil, "EatDrinks: cfg.Pour (Kit.Food.Pour) is missing")
-	local chaserWindow: number = (cfg :: any).ChaserWindow
+-- the metatable of a weak-keyed table
+local WEAK = table.freeze({ __mode = "k" })
 
-	local running: { [Diner]: Running } = setmetatable({}, { __mode = "k" }) :: any
-	local pours: { [Entry]: number } = setmetatable({}, { __mode = "k" }) :: any -- each glass's fills so far
-	local mixed: { [Entry]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- glasses not straight (isStraight)
-	local lastShot: { [Diner]: number } = setmetatable({}, { __mode = "k" }) :: any
-	local waterJob: { [Entry]: string } = setmetatable({}, { __mode = "k" }) :: any
+function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkActs
+	local cfg = ctx.cfg :: DrinkCfg
+	local Interact, held = ctx.Interact, ctx.held
+	local P = cfg.Pour
+	assert(P ~= nil, "EatDrinks: cfg.Pour (Kit.Food.Pour) is missing")
+	local chaserWindow = cfg.ChaserWindow
+
+	-- weak-keyed, so a gone diner or entry drops out
+	local running: { [Diner]: Running } = {}
+	local pours: { [Entry]: number } = {} -- each glass's fills so far
+	local mixed: { [Entry]: boolean } = {} -- glasses not straight (isStraight)
+	local lastShot: { [Diner]: number } = {}
+	local waterJob: { [Entry]: string } = {}
+	setmetatable(running, WEAK)
+	setmetatable(pours, WEAK)
+	setmetatable(mixed, WEAK)
+	setmetatable(lastShot, WEAK)
+	setmetatable(waterJob, WEAK)
 	local jobs: { [string]: Job } = {}
 	local lastWarn: { [string]: number } = {}
 	local gens = 0
@@ -275,7 +295,11 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 	-- still straight
 	local function mixInto(glass: Entry, glassItem: string?, glassFill: number, bottleItem: string?)
 		local straight = PourRules.isStraight(mixed[glass] ~= true, glassItem, glassFill, bottleItem)
-		mixed[glass] = if straight then nil else true
+		if straight then
+			mixed[glass] = nil
+		else
+			mixed[glass] = true
+		end
 		local item = PourRules.mix(glassItem, glassFill, bottleItem, P)
 		if item == nil or item == glassItem then
 			return
@@ -593,18 +617,22 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 		return true
 	end
 
+	local hookNames: { [string]: string } = HOOK
 	local function setHooks(hooks: Hooks)
-		local from, to, names = hooks :: any, world :: any, HOOK :: any
-		for name in from do
-			if names[name] == nil then
+		for name in hooks do
+			if type(name) ~= "string" or hookNames[name] == nil then
 				say(tostring(name), "setHooks: no hook " .. tostring(name))
 			end
 		end
-		for _, name in names do
-			if from[name] ~= nil then
-				to[name] = from[name]
-			end
-		end
+		-- each of PourRules.HOOK's, when given
+		world.postJob = if hooks.postJob ~= nil then hooks.postJob else world.postJob
+		world.noteSpill = if hooks.noteSpill ~= nil then hooks.noteSpill else world.noteSpill
+		world.douse = if hooks.douse ~= nil then hooks.douse else world.douse
+		world.stewWater = if hooks.stewWater ~= nil then hooks.stewWater else world.stewWater
+		world.laySpill = if hooks.laySpill ~= nil then hooks.laySpill else world.laySpill
+		world.clearSpill = if hooks.clearSpill ~= nil then hooks.clearSpill else world.clearSpill
+		world.drink = if hooks.drink ~= nil then hooks.drink else world.drink
+		world.chaser = if hooks.chaser ~= nil then hooks.chaser else world.chaser
 	end
 
 	-- ---------------------------------------------------------------- the toast
