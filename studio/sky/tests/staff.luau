@@ -527,6 +527,15 @@ test("Kit: SkyNames names SkySync's attributes, the staff requests and the chat 
 	end
 end)
 
+test("a DRONES request: On or Off as the panel sends them, /drones off in any case", function()
+	local values = { DroneConfig.On, DroneConfig.Off }
+	eq(StaffRules.cue(values, DroneConfig.On), DroneConfig.On, "START's On")
+	eq(StaffRules.cue(values, DroneConfig.Off), DroneConfig.Off, "STOP's Off")
+	eq(StaffRules.cue(values, "Later"), nil, "anything else dropped")
+	eq(StaffRules.word(values, " " .. string.upper(DroneConfig.Off)), DroneConfig.Off, "/drones off, upper case")
+	eq(StaffRules.word(values, ""), nil, "/drones alone: no word (the server starts one)")
+end)
+
 test("a LIGHTS request: one of the club's kinds as the panel sends it, /lights in any case; never locked", function()
 	local kinds = ClubLightsNames.KINDS
 	for _, kind in kinds do

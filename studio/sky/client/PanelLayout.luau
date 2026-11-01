@@ -25,7 +25,8 @@
 --     one waiting for a table), selected (the first act in, else the first waiting), rowState, heading (the selected
 --     act's label while one is in, WAITING while only waits stand, else "") and randomLit (RANDOM's VIP waiting).
 --   PanelLayout.states(items) -> string   the rows' states as one key, to tell when a list's items need setting
---   PanelLayout.drones(live, words) -> Drones   STOP and LIVE while a show is live, else START
+--   PanelLayout.drones(live, words, on, off) -> Drones   while a show is live STOP asking for off and LIVE in the
+--     heading, else START asking for on (on and off: DroneConfig's request values)
 --   PanelLayout.bannerLeft(at, now, hold, fade) -> number?   seconds the banner sent at `at` still shows, nil if none
 -- Types: Scroll, Item, Heading, MusicView, VisitView, Drones, Words.
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelLayout. Mirror of studio/sky/client/PanelLayout.luau in the project
@@ -54,7 +55,7 @@ export type VisitView = {
 	heading: string,
 	randomLit: boolean,
 }
-export type Drones = { text: string, heading: string, open: boolean }
+export type Drones = { text: string, heading: string, value: string }
 -- the panel's words these states show
 export type Words = {
 	Paused: string,
@@ -195,11 +196,11 @@ function PanelLayout.states(items: { Item }): string
 	return table.concat(parts, STATE_SEPARATOR)
 end
 
-function PanelLayout.drones(live: boolean, words: Words): Drones
+function PanelLayout.drones(live: boolean, words: Words, on: string, off: string): Drones
 	if live then
-		return { text = words.Stop, heading = words.Live, open = false }
+		return { text = words.Stop, heading = words.Live, value = off }
 	end
-	return { text = words.Start, heading = "", open = true }
+	return { text = words.Start, heading = "", value = on }
 end
 
 function PanelLayout.bannerLeft(at: unknown, now: number, hold: number, fade: number): number?

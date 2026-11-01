@@ -2103,7 +2103,10 @@ Drones            ReplicatedStorage.DalbitSky's DroneConfig and DroneShow
                   them, DroneShow.live), one at a time: the server starts
                   one so its middle is each event night's middle
                   (DroneShow.slot and due), and staff start one from the
-                  DRONES chip or /drones (section 15). Each client makes
+                  DRONES action or /drones and end the live one early from
+                  its STOP or /drones off (SkyDrones.stop: DronesEnd moved
+                  to now, DroneShow.cut; a stopped event night's show
+                  stays shown) (section 15). Each client makes
                   the parts once, anchored and non-colliding, in a folder
                   that stands in the Workspace only while a show is live,
                   and moves them all with one BulkMoveTo a frame from
@@ -3313,9 +3316,9 @@ tab track (HudTracks.tabs) of the jumps (Kit.Atmosphere.Panel.Keys) and
 CYCLE, three to a row: SUNRISE NOON GOLDEN over SUNSET BLUE NIGHT over
 CYCLE; RAIN: a track of ON OFF AUTO STORM in one row (STORM,
 WeatherConfig.Storm.cue, is a thunderstorm from now with no end, as ON is
-rain; section 9); DRONES: one full-width card-footer action, START at rest
-and, while a drone light show is live, STOP Unavailable (the server has no
-stop request) with LIVE in the heading; the staff tools (below); TELEPORT,
+rain; section 9); DRONES: one full-width card-footer action at rest, START
+and, while a drone light show is live, STOP (it ends the show now) with
+LIVE in the heading; the staff tools (below); TELEPORT,
 an action per lift floor lowest first, two to a row in an equal grid: G
 STREET 150 LOWER over 151 MOONLIGHT 181 SKY GARDEN (Panel.Teleports and
 TeleportLabels, from Kit.Lifts.Floors' keys and English names, as the lift
@@ -3329,10 +3332,12 @@ selected, read from SkySync's Cue and RainCue (the selection follows the
 state, never the tap); the disc's ring lights while the panel is open. A tap fires
 ReplicatedStorage.SkySync.Request with ("Cue", a time), ("RainCue", a rain
 cue), ("Drones", On) (a show from now; nothing while one is live; section
-13) or ("Teleport", a floor key); the server drops any request that isn't
+13), ("Drones", Off) (ends the live show now; nothing while none is) or
+("Teleport", a floor key); the server drops any request that isn't
 a known cue or floor, comes within 0.5 s of the same player's last, or
 isn't from staff. The chat commands /sky (a time or cycle), /rain (on, off,
-auto or storm), /drones (DroneConfig.Commands) and /tp (g, 150, 151 or
+auto or storm), /drones (DroneConfig.Commands; /drones off ends the live
+show) and /tp (g, 150, 151 or
 181, any case) are the backup for the
 same people, through the same check (server-side TextChatCommands).
 A teleport lands on that floor's lift lobby floor, FrontStep (3.5) in from
