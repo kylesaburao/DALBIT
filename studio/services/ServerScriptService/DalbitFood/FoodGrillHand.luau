@@ -18,7 +18,8 @@
 --                                                    Pieces (the mushroom plate) gives one
 --   hand.cut(key, pieceId, at, actor) -> ok, full?   Grill.cut at a 0..1 fraction along the strip; both pieces re-shown
 --   hand.room(key, slots) -> boolean, hand.capacity(key) -> number   Grill.fits and the record's slots
---   hand.douse(key) -> boolean                        Grill.douse: water puts out the live flare
+--   hand.douse(key) -> boolean                        Grill.douse: water puts out the live flare (the Part's
+--                                                    flare attributes rewritten at once)
 --   hand.step(t), hand.setChef(fn), hand.onSwapGrate(fn)   FoodGrill's step, setChef and onSwapGrate (its header)
 --   FoodGrillHand.onPlane(plane, pos) -> Vector3       a plane point as a world point
 -- A refused act returns false and whether the grill was full (true) or the grill, piece or meat is gone (false).
@@ -46,7 +47,6 @@ export type Chef = (actor: any, grilled: number, burnt: number) -> boolean
 function FoodGrillHand.onPlane(plane: any, pos: { x: number, z: number }): any
 	return plane.Position + plane.XVector * pos.x + plane.ZVector * pos.z
 end
-
 
 function FoodGrillHand.new(m: any, world: any, mirrors: Mirrors): { [string]: any }
 	local Kit, Tables, Grill, TableItems = m.Kit, m.Tables, m.Grill, m.TableItems
@@ -95,7 +95,11 @@ function FoodGrillHand.new(m: any, world: any, mirrors: Mirrors): { [string]: an
 		if fn == nil then
 			if not warnedSwap then
 				warnedSwap = true
-				log("FoodGrillHand: a grate is due a swap at " .. key .. " but nothing posts the job (onSwapGrate unset)")
+				log(
+					"FoodGrillHand: a grate is due a swap at "
+						.. key
+						.. " but nothing posts the job (onSwapGrate unset)"
+				)
 			end
 			return
 		end
@@ -249,9 +253,20 @@ function FoodGrillHand.new(m: any, world: any, mirrors: Mirrors): { [string]: an
 		return if rec ~= nil then rec.cap else 0
 	end
 
+	-- water on the grill: the live flare goes out, and the grill Part shows it at once
 	function hand.douse(key: string): boolean
 		local rec = Tables.grillOf(key)
-		return rec ~= nil and Grill.douse(rec, now()) == true
+		local t = now()
+		if rec == nil or Grill.douse(rec, t) ~= true then
+			return false
+		end
+		local part = Tables.partOf(key)
+		if part ~= nil then
+			for k, v in Grill.encodeGrill(rec, t) do
+				part:SetAttribute(k, v)
+			end
+		end
+		return true
 	end
 
 	return hand

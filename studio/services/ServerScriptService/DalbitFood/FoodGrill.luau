@@ -323,9 +323,8 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 			end
 		end
 		for _, a in Grill.npcStep(rec, t, r, G) do
-			if (a.kind == ACTION.Flip and act.flip(key, a.id)) or a.kind == ACTION.Burn then
-				table.insert(done, a)
-			elseif a.kind == ACTION.Cut and hand.cut(key, a.id, a.at or G.Strip.NpcCutAt, nil) then
+			local cut = a.kind == ACTION.Cut and hand.cut(key, a.id, a.at or G.Strip.NpcCutAt, nil)
+			if (a.kind == ACTION.Flip and act.flip(key, a.id)) or a.kind == ACTION.Burn or cut then
 				table.insert(done, a)
 			elseif a.kind == ACTION.Take then
 				local seats = world.occupiedSeats(key)

@@ -297,7 +297,8 @@ function TableItems.spotsOf(key: string): { [string]: any }
 		return out
 	end
 	for _, c in f:GetChildren() do
-		local pivot: Value, size: Value, kind = c:GetAttribute(SA.Pivot), c:GetAttribute(SA.Size), c:GetAttribute(SA.Kind)
+		local pivot: Value, size: Value, kind =
+			c:GetAttribute(SA.Pivot), c:GetAttribute(SA.Size), c:GetAttribute(SA.Kind)
 		if c:IsA("Configuration") and isType(pivot, "CFrame") and type(kind) == "string" then
 			local s3: Value = if isType(size, "Vector3") then size else nil
 			local sx, sz = if s3 ~= nil then s3.X else 0, if s3 ~= nil then s3.Z else 0
