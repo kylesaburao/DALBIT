@@ -53,7 +53,8 @@ user asks the director to stop, or before the session ends or compacts.
   Sonnet playtest agent), full suite 114/114, gate pass. Now on section-4 branches.
 - **b2 (brief 31):** 6b3-b2 on main at c305a18e (hand and IK arm, pick-up at tables, trays, grill clock, tablets,
   per-table isolation; second TestPlace2 Play run passed; full suite 162/0; mock 5 same). **6b3-F MOONLIGHT turn
-  RELEASED to b2** (F3 shot glasses, +352 parts, Building only; expected diff at 946cac14 checked by the director: 53
+  DONE** (writer a1fb8b80; F3 on main fa122310; +352 Shot parts exactly as expected; Building 55,476, sums bbc80eb4;
+  locks and joints pass; backup deleted). Was released to b2 (F3 shot glasses, +352 parts, Building only; expected diff at 946cac14 checked by the director: 53
   commits, none missing). Then b6's turn, then the combined Play run, then the publish-ready notification.
   Deferred: tablets at the Soban and eight grill tables show MENU (no number plate; a build change).
 - **Brief 31 (the priority; the user wants MOONLIGHT publish-ready, with our Play runs kept):** b2's 6b3-b2 at 8492803b
