@@ -1,14 +1,15 @@
 --!strict
 -- HandOutline: the glows and the ghost on this client (phase 6b3-A, sub-task A2). Thin Roblox glue over HandGlow's
--- levels: a thin outline in Kit.Food.Hand.GlowColor (the house brass) with no fill. The pick target and your head take
--- a Highlight each (two in all, well under a client's Highlight limit); a spot, which has no geometry of its own (a
--- Configuration), takes a SelectionBox round a local proxy Part laid at its Pivot and Size, made when the spot first
--- glows and kept until the hand goes. The ghost is a see-through copy of the held model at the landing. All of it is
--- local to this client, under one folder.
+-- levels: a thin outline in Kit.Food.Hand.GlowColor (the house brass) with no fill. The pick target, your head and a
+-- tablet place's found top (HandScene.topPart) take a Highlight each (three in all, well under a client's Highlight
+-- limit); a spot, which has no geometry of its own (a Configuration), takes a SelectionBox round a local proxy Part laid
+-- at its Pivot and Size, made when the spot first glows and kept until the hand goes. The ghost is a see-through copy of
+-- the held model at the landing. All of it is local to this client, under one folder.
 --
 --   HandOutline.new(t) -> Outline
 --   outline:pick(target: Instance?, level)        the pick target's outline at a level (0: none)
 --   outline:mouth(head: Instance?, level)
+--   outline:top(part: Instance?, level)           a tablet place's table top's outline (its found part; 0: none)
 --   outline:spot(id, config, level)               a spot's outline (its proxy made on first use)
 --   outline:ghost(held: Model?, at: CFrame?)      the ghost of the held model at a landing (nil: none)
 --   outline:destroy()
@@ -36,6 +37,7 @@ type Fields = {
 	folder: Folder,
 	pickLight: Highlight,
 	mouthLight: Highlight,
+	topLight: Highlight,
 	proxies: { [string]: Proxy },
 	ghostOf: Model?,
 	ghostModel: Model?,
@@ -64,6 +66,7 @@ function HandOutline.new(t: Tuning): Outline
 		folder = folder,
 		pickLight = highlight(t, folder),
 		mouthLight = highlight(t, folder),
+		topLight = highlight(t, folder),
 		proxies = {},
 		ghostOf = nil,
 		ghostModel = nil,
@@ -89,6 +92,10 @@ end
 
 function HandOutline.mouth(self: Outline, head: Instance?, level: number)
 	show(self.mouthLight, head, level)
+end
+
+function HandOutline.top(self: Outline, part: Instance?, level: number)
+	show(self.topLight, part, level)
 end
 
 local function proxyFor(self: Outline, id: string, config: Instance): Proxy?

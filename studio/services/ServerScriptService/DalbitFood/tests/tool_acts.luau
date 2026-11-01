@@ -8,6 +8,7 @@
 local Eat = require("../Eat")
 local Hand = require("../../../ReplicatedStorage/DalbitFood/Hand")
 local Spots = require("../../../ReplicatedStorage/DalbitFood/Spots")
+local Stew = require("../../../ReplicatedStorage/DalbitFood/Stew")
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
@@ -75,6 +76,76 @@ test("a spoonful off a dish is carried as a morsel entry of its food, on the spo
 	eq(c.utensil, Hand.UTENSIL.Spoon)
 	eq(c.entry.attrs.FoodKind, "Morsel")
 	eq(c.entry.attrs.FoodItem, "Bingsu")
+end)
+
+test("a plate's every pick steps its look down; the sixth empties it and a seventh carries nothing", function()
+	local w = newWorld()
+	local plate = w.entry("Plate", "Plate", { FoodItem = "Tteok", Level = "full" })
+	local shown: { [string]: boolean } = {}
+	for n = 1, 6 do
+		local me = player("p" .. n)
+		eq(w.api.handPick(me, KEY, plate.Name), true, "pick " .. n)
+		assert(carried(w, me) ~= nil, "pick " .. n .. " carries a morsel")
+		local step = tostring(plate.attrs.Level) .. "/" .. tostring(plate.attrs.DishLeft)
+		eq(shown[step], nil, "pick " .. n .. " shows a step of its own")
+		shown[step] = true
+		w.clock += 1
+	end
+	eq(plate.attrs.Level, "empty", "six picks empty it")
+	eq(plate.attrs.DishLeft, 0)
+	local late = player("late")
+	w.api.handPick(late, KEY, plate.Name)
+	eq(carried(w, late), nil, "an empty plate gives no morsel")
+	eq(plate.attrs.Level, "empty")
+	eq(plate.Parent, true, "the empty stays for the servers")
+end)
+
+test("a spoonful off the stew pot takes one of its spoonfuls; the emptied pot gives no more", function()
+	local w = newWorld()
+	local pot = w.entry("StewPot", "Stew", { FoodItem = "Doenjang", Level = "full", Spot = "B1" })
+	local me = player("a")
+	eq(w.api.handPick(me, KEY, pot.Name), true)
+	local c = carried(w, me)
+	assert(c ~= nil, "a spoonful tool")
+	eq(c.kind, I.Spoonful)
+	eq(pot.attrs[Stew.ATTR.Level], 7, "8 less one")
+	for n = 2, 8 do
+		w.clock += 1
+		local other = player("s" .. n)
+		eq(w.api.handPick(other, KEY, pot.Name), true, "spoonful " .. n)
+		assert(carried(w, other) ~= nil, "spoonful " .. n .. " carried")
+	end
+	-- the pot's clock: its level as of its last write, boiling on since (Stew.level)
+	eq(pot.attrs[Stew.ATTR.Level] <= 0, true, "eight spoonfuls empty it")
+	w.clock += 1
+	local late = player("late")
+	w.api.handPick(late, KEY, pot.Name)
+	eq(carried(w, late), nil, "an empty pot gives no spoonful")
+end)
+
+test("one portion an adopt: a morsel tool eaten up takes no more of its dish", function()
+	local w = newWorld()
+	local me = player("a")
+	local plate = w.entry("Plate", "Plate", { FoodItem = "Tteok", Level = "full" })
+	eq(w.api.handPick(me, KEY, plate.Name), true)
+	local left = plate.attrs.DishLeft
+	eq(left, 5 / 6, "one of six")
+	for _ = 1, 4 do
+		w.clock += 2
+		toolsOf(w).use(me)
+	end
+	eq(plate.attrs.DishLeft, left, "its bites take nothing more")
+	toolsOf(w).reissue(me.owner)
+	eq(plate.attrs.DishLeft, left, "a respawn's reissue takes nothing")
+end)
+
+test("a mushroom slice off its plate takes one of the plate's pieces", function()
+	local w = newWorld()
+	local me = player("a")
+	local plate = w.entry("MushroomPlate", "Side", { FoodItem = "Mushroom", Pieces = 3 })
+	eq(w.api.handPick(me, KEY, plate.Name), true)
+	assert(carried(w, me) ~= nil, "a side tool")
+	eq(plate.attrs.Pieces, 2, "a slice gone")
 end)
 
 test(
