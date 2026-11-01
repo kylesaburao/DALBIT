@@ -11128,6 +11128,22 @@ do
 	}
 	assert(Mo.TabletNote.Lines >= 2, "Kit.Food.Tablet: TABLE n over MENU needs two of the note's lines")
 end
+-- ---- 6b3-B the table classes and the Open tables (brief 31 B4; brief 22 items 44 and 46; docs/detail-notes/6b/
+-- interfaces.md "6b3" C8). Gameplay values only, none read by a Build or context constructor.
+-- A table's class (ServerScriptService.DalbitFood.Tables.CLASS re-exports it): Assigned (the grill tables and the bar
+-- lounge's horseshoe booths: only a member orders) or Open (open seating, side and standing tables: anyone within
+-- Kit.Food.Open.Reach orders and the food is shared). ClassAttribute carries it on a tablet place's Attachment (one of
+-- Class; a tablet place without it is Assigned) and on the tablet Model.
+Kit.Food.Table.Class = { Assigned = "Assigned", Open = "Open" }
+Kit.Food.Table.ClassAttribute = "Class"
+Kit.Food.Open = {
+	Reach = 4,        -- studs from the surface's edge (its footprint, flattened) within which a player orders and shares
+	StillSpeed = 1,   -- studs a second: a root slower than this stands still (the hand's reach at an Open table)
+	ClearAfter = 180, -- seconds an Open table holds food with nobody within Reach before a server is sent to clear it
+	-- the diners an Open table's TABLE cap counts as (MenuData.caps: Kit.Food.Menu.MaxOpenPerDiner each): one, so TABLE
+	-- is one diner's cap (item 44) however many stand or sit there
+	CapDiners = 1,
+}
 do
 	-- each flair slot's house piece, its size (X along its length, Y up, Z across) for 6c's builders to match
 	local S, M = Kit.Food.Setting, Kit.Food.Models
