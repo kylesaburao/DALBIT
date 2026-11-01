@@ -42,7 +42,9 @@ ratchet over every `.luau` file under `studio/` that git tracks (test files
 excluded). `studio/gates/code_quality_baseline.json` records each file's
 `--!strict` first line, its literal-string name accesses (`GetAttribute("X")`,
 `WaitForChild("X")`, `FindFirstChild`, tags, `.Name == "X"`; comments and
-strings don't count), its `luau-analyze` diagnostics (or `too-complex`), its
+strings don't count), its `luau-lsp analyze` diagnostics on the file's own lines
+(Roblox type definitions from `tools/luau/globalTypes.None.d.luau`, a sourcemap
+from `rojo sourcemap default.project.json` written once per run; or `too-complex`), its
 selene errors and warnings (`selene.toml`: the Roblox standard library in
 `roblox.yml` plus the rule's deprecated globals in `moonlight.yml`) and its
 StyLua check hunks (`stylua.toml`, check mode only). It fails a file missing

@@ -1,3 +1,4 @@
+--!strict
 -- The player's values for the clients: ReplicatedStorage.DalbitPlayer.Config (a Configuration) carries one attribute
 -- per Kit.Player entry (SprintScale and the touch sprint disc's, read by Sprint, the client script); its child Settings
 -- one per Kit.Settings.Client entry (read by the panel and the Mixer on the clients), and Settings' child Groups the
@@ -7,31 +8,34 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
-local folder = ReplicatedStorage:WaitForChild("DalbitPlayer")
+local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit")) :: any
+-- the player system's folder in ReplicatedStorage and the names module in it, by their own names (written once here)
+local FOLDER, NAMES_MODULE = "DalbitPlayer", "SprintNames"
+local folder = ReplicatedStorage:WaitForChild(FOLDER)
+local NAMES = require(folder:WaitForChild(NAMES_MODULE)) :: any
 local S = Kit.Settings
 local C = S.Client
 
-local old = folder:FindFirstChild("Config")
-if old then
+local old = folder:FindFirstChild(NAMES.Config)
+if old ~= nil then
 	old:Destroy()
 end
 
 local config = Instance.new("Configuration")
-config.Name = "Config"
+config.Name = NAMES.Config
 for name, value in Kit.Player do
 	config:SetAttribute(name, value)
 end
 local settings = Instance.new("Configuration")
-settings.Name = "Settings"
+settings.Name = NAMES.Settings
 for name, value in C do
 	settings:SetAttribute(name, value)
 end
 local groups = Instance.new("Configuration")
-groups.Name = "Groups"
+groups.Name = NAMES.Groups
 for group, keys in S.Groups do
 	for _, key in keys do
-		groups:SetAttribute("Asset" .. Kit.Sound.Assets[key].id, group)
+		groups:SetAttribute(NAMES.AssetPrefix .. Kit.Sound.Assets[key].id, group)
 	end
 end
 groups.Parent = settings

@@ -1,3 +1,4 @@
+--!strict
 -- How a dance's animation runs on the local player, for the DANCE panel (Kit.Emotes), by the rule every dancer in the
 -- club plays by (DanceTempo, brief 18 item 33). In ECLIPSE a move with a beat plays at one of DanceTempo.scales'
 -- steps (Kit.ClubLife.SliderSteps: 0.5x, 1x, 1.5x and, for a double-time move, 2x) times the move's own beats at the
@@ -56,12 +57,12 @@ function DancePlay.plan(
 	seconds: number?,
 	downbeat: number?
 ): (number, number?, number?)
-	if not inClub or not tempo.base(name) then
-		return slider or default, nil, nil
+	if not inClub or tempo.base(name) == nil then
+		return if slider ~= nil then slider else default, nil, nil
 	end
 	local scale = tempo.scale(name, bpm, slider, hyped)
 	local speed = tempo.rate(name, bpm, hyped, scale)
-	if not bpm or not seconds or not downbeat then
+	if bpm == nil or seconds == nil or downbeat == nil then
 		return speed, nil, scale
 	end
 	return speed, tempo.position(name, bpm, seconds, downbeat, hyped, scale), scale
@@ -94,8 +95,8 @@ end
 -- whether a track's animation has loaded (its Length over 0) within `bound` seconds: `wait` (task.wait's contract: it
 -- yields and returns the seconds it took; task.wait when nil) is called until the Length is known or the waits add up
 -- to bound
-function DancePlay.loaded(track: { Length: number }, bound: number, wait: (() -> number)?): boolean
-	local step = wait or task.wait
+function DancePlay.loaded(track: AnimationTrack | { Length: number }, bound: number, wait: (() -> number)?): boolean
+	local step: () -> number = if wait ~= nil then wait else task.wait
 	local waited = 0
 	while track.Length <= 0 and waited < bound do
 		waited += step()
@@ -107,7 +108,11 @@ end
 -- life's EventAttribute (Kit.ClubLife.Client)
 function DancePlay.eventOf(life: Instance): (() -> boolean, RBXScriptSignal)
 	local sync = game:GetService("ReplicatedStorage"):WaitForChild("SkySync")
-	local attribute: string = life:GetAttribute("EventAttribute")
+	local attribute = life:GetAttribute("EventAttribute")
+	assert(
+		type(attribute) == "string",
+		"DancePlay: ReplicatedStorage.ClubLife has no EventAttribute, so no event state"
+	)
 	return function()
 		return sync:GetAttribute(attribute) == true
 	end, sync:GetAttributeChangedSignal(attribute)
@@ -122,49 +127,92 @@ function DancePlay.position(startedAt: number, now: number, speed: number, lengt
 end
 
 -- The ECLIPSE set's AudioPlayer: the Music value of the ClubRig script in the Model named Rig under
--- Workspace.Dalbit.Building (it streams in and out whole), found on the first call and kept; nil while it is not there
+-- Workspace.Dalbit.Building (it streams in and out whole), found on the first call and kept; nil while it is not there.
+-- The Building it watches is kept with its DescendantAdded connection, which is disconnected when that Building leaves
+-- the workspace (the next call finds the Building there then)
 function DancePlay.musicOf(): () -> Instance?
 	local rig: Instance? = nil
-	local watching = false
+	local watched: Instance? = nil
+	local added: RBXScriptConnection? = nil
 	local function take(d: Instance)
 		local m = d.Parent
-		if d.Name == "ClubRig" and m and m:IsA("Model") and m.Name == "Rig" then
+		if d.Name == "ClubRig" and m ~= nil and m:IsA("Model") and m.Name == "Rig" then
 			rig = d
 		end
 	end
 	return function()
-		if not watching then
+		if watched ~= nil and not watched:IsDescendantOf(workspace) then
+			watched = nil
+			if added ~= nil then
+				added:Disconnect()
+				added = nil
+			end
+		end
+		if watched == nil then
 			local dalbit = workspace:FindFirstChild("Dalbit")
-			local building = dalbit and dalbit:FindFirstChild("Building")
-			if not building then
+			local building = if dalbit ~= nil then dalbit:FindFirstChild("Building") else nil
+			if building == nil then
 				return nil
 			end
-			watching = true
+			watched = building
 			for _, d in building:GetDescendants() do
 				take(d)
 			end
-			building.DescendantAdded:Connect(take)
+			added = building.DescendantAdded:Connect(take)
 		end
-		if rig and not rig:IsDescendantOf(workspace) then
+		if rig ~= nil and not rig:IsDescendantOf(workspace) then
 			rig = nil
 		end
-		local value = rig and rig:FindFirstChild("Music")
-		return value and (value :: ObjectValue).Value
+		local value = if rig ~= nil then rig:FindFirstChild("Music") else nil
+		return if value ~= nil then (value :: ObjectValue).Value else nil
 	end
 end
 
 export type Sync = { startedAt: number?, position: number? }
 export type Handle = { stop: () -> () }
+-- new()'s place (the header lists each field)
+export type Env = {
+	tempo: any,
+	life: Instance,
+	player: Player,
+	music: () -> Instance?,
+	inClub: () -> boolean,
+	clubChanged: RBXScriptSignal,
+	eventOn: () -> boolean,
+	eventChanged: RBXScriptSignal,
+	now: () -> number,
+	every: ((seconds: number, fn: () -> ()) -> () -> ())?,
+	speedAttribute: string,
+	speedDefault: number,
+	tempoPrefix: string,
+	cuePrefix: string,
+	loadWait: number,
+	wait: (() -> number)?,
+	spawn: ((fn: () -> ()) -> any)?,
+}
+export type Dance = {
+	follow: (track: AnimationTrack, name: string, sync: Sync?) -> Handle,
+	reading: (name: string?, value: number?) -> (number, { number }?),
+}
 
-function DancePlay.new(env: any)
+function DancePlay.new(env: Env): Dance
+	-- a warning naming the module, once per reason
+	local warned: { [string]: boolean } = {}
+	local function warnOnce(reason: string)
+		if warned[reason] == nil then
+			warned[reason] = true
+			warn("DancePlay: " .. reason)
+		end
+	end
+
 	-- the playing track's key, bpm, time and first downbeat; nil each when unknown
 	local function context(): (string?, number?, number?, number?)
 		local audio = env.music()
-		if not audio then
+		if audio == nil then
 			return nil, nil, nil, nil
 		end
 		local key, seconds = env.tempo.track(audio)
-		if not key then
+		if key == nil then
 			return nil, nil, nil, nil
 		end
 		local bpm = env.life:GetAttribute(env.tempoPrefix .. key)
@@ -175,7 +223,10 @@ function DancePlay.new(env: any)
 
 	-- the slider's value, nil while untouched and for a pair's dance (its default)
 	local function slider(sync: Sync?): number?
-		return if sync and sync.startedAt then nil else env.player:GetAttribute(env.speedAttribute)
+		if sync ~= nil and sync.startedAt ~= nil then
+			return nil
+		end
+		return env.player:GetAttribute(env.speedAttribute) :: number?
 	end
 
 	-- Sets the track's speed for the dance `name` and, with `place`, its position (the beat's, else sync's)
@@ -189,25 +240,25 @@ function DancePlay.new(env: any)
 		if not place then
 			return
 		end
-		if offset == nil and sync then
-			if sync.position then
+		if offset == nil and sync ~= nil then
+			if sync.position ~= nil then
 				offset = sync.position
-			elseif sync.startedAt then
+			elseif sync.startedAt ~= nil then
 				offset = DancePlay.position(sync.startedAt, env.now(), speed, track.Length)
 			end
 		end
-		if offset then
+		if offset ~= nil then
 			track.TimePosition = offset
 		end
 	end
 
 	-- the phase lock: in the club while hyped, a dance with a beat has its speed nudged back onto the beat at its step
 	local function lock(track: AnimationTrack, name: string, sync: Sync?)
-		if not env.inClub() or not env.tempo.base(name) then
+		if not env.inClub() or env.tempo.base(name) == nil then
 			return
 		end
 		local key, bpm, seconds, downbeat = context()
-		if downbeat and env.tempo.hyped(env.eventOn(), key) then
+		if downbeat ~= nil and env.tempo.hyped(env.eventOn(), key) then
 			local scale = env.tempo.scale(name, bpm, slider(sync), true)
 			env.tempo.steer(track, name, bpm, seconds, downbeat, true, scale)
 		end
@@ -221,31 +272,50 @@ function DancePlay.new(env: any)
 		apply(track, name, true, sync)
 		local held = true
 		if track.Length <= 0 then
-			(env.spawn or task.spawn)(function()
-				if DancePlay.loaded(track, env.loadWait, env.wait) and held then
+			local spawn: (() -> ()) -> any = if env.spawn ~= nil then env.spawn else task.spawn
+			spawn(function()
+				local isLoaded = DancePlay.loaded(track, env.loadWait, env.wait)
+				if not held then
+					return
+				elseif isLoaded then
 					apply(track, name, true, sync)
+				else
+					warnOnce(name .. "'s animation did not load within LoadWait, so it is not placed on its beat again")
 				end
 			end)
 		end
 		local connections = {}
-		table.insert(connections, env.player:GetAttributeChangedSignal(env.speedAttribute):Connect(function()
-			apply(track, name, env.inClub(), sync)
-		end))
-		table.insert(connections, env.clubChanged:Connect(function()
-			apply(track, name, false, sync)
-		end))
-		table.insert(connections, env.eventChanged:Connect(function()
-			apply(track, name, true, sync)
-		end))
+		table.insert(
+			connections,
+			env.player:GetAttributeChangedSignal(env.speedAttribute):Connect(function()
+				apply(track, name, env.inClub(), sync)
+			end)
+		)
+		table.insert(
+			connections,
+			env.clubChanged:Connect(function()
+				apply(track, name, false, sync)
+			end)
+		)
+		table.insert(
+			connections,
+			env.eventChanged:Connect(function()
+				apply(track, name, true, sync)
+			end)
+		)
 		local audio = env.music()
-		if audio then
+		if audio ~= nil then
 			for _, attribute in { "Track", "TrackStart" } do
-				table.insert(connections, audio:GetAttributeChangedSignal(attribute):Connect(function()
-					apply(track, name, true, sync)
-				end))
+				table.insert(
+					connections,
+					audio:GetAttributeChangedSignal(attribute):Connect(function()
+						apply(track, name, true, sync)
+					end)
+				)
 			end
 		end
-		local stopLock = (env.every or DancePlay.every)(env.life:GetAttribute("LockTick"), function()
+		local every: (number, () -> ()) -> () -> () = if env.every ~= nil then env.every else DancePlay.every
+		local stopLock = every(env.life:GetAttribute("LockTick") :: number, function()
 			lock(track, name, sync)
 		end)
 		return {
@@ -263,12 +333,14 @@ function DancePlay.new(env: any)
 	-- what the speed slider shows at `value` (the slider's attribute when nil) for move name: the step and the steps in
 	-- ECLIPSE for a move with a beat, else the value (SpeedDefault when unset) and no steps
 	local function reading(name: string?, value: number?): (number, { number }?)
-		value = value or slider(nil)
+		if value == nil then
+			value = slider(nil)
+		end
 		local key, bpm = context()
-		if name and env.inClub() and env.tempo.base(name) then
+		if name ~= nil and env.inClub() and env.tempo.base(name) ~= nil then
 			return env.tempo.scale(name, bpm, value, env.tempo.hyped(env.eventOn(), key)), env.tempo.scales(name, bpm)
 		end
-		return value or env.speedDefault, nil
+		return if value ~= nil then value else env.speedDefault, nil
 	end
 
 	return { follow = follow, reading = reading }

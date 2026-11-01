@@ -1,3 +1,4 @@
+--!strict
 -- The experienced clubbers' looks as data (phase 5q, brief 18 item 25): a character class of their own, mostly in
 -- ECLIPSE (about Kit.ClubLife.ClubberShare of its crowd, mixed with ClubLookData's upscale looks), a few in UMBRA and
 -- on the street at night. Worn through ClubLooks.build (NpcLooks and the Part garments, the Chain among them). The
@@ -31,79 +32,162 @@ ClubberLookData.CLUBBER = "Clubber"
 ClubberLookData.FEMALE = "Female"
 ClubberLookData.MALE = "Male"
 
--- a skin colour: Color3 in Roblox, its channels off it (the offline tests)
-local rgb = if Color3
-	then Color3.fromRGB
-	else function(r: number, g: number, b: number)
-		return table.freeze({ R = r / 255, G = g / 255, B = b / 255 })
-	end
+-- A skin colour's channels (Color3's in Roblox, a plain stand-in off it).
+export type Rgb = { R: number, G: number, B: number }
+-- A Roblox-made catalogue item: its asset id, catalogue name and slot kind (KIND).
+export type Item = { id: number, name: string, kind: string }
+-- A layered shoe pair: its left and right assets.
+export type Shoes = { left: Item, right: Item }
+-- The six body scales (depth follows width).
+export type Scales = {
+	height: number,
+	width: number,
+	depth: number,
+	head: number,
+	proportion: number,
+	bodyType: number,
+}
+export type Body = { Torso: Item, LeftArm: Item, RightArm: Item, LeftLeg: Item, RightLeg: Item }
+-- A presentation's head and body.
+export type Build = {
+	gender: string,
+	head: Item,
+	body: Body,
+}
+-- A look (NpcLooks' Look shape, with its role and intent).
+export type Look = {
+	name: string,
+	role: string,
+	gender: string, -- FEMALE or MALE, from its build
+	chain: boolean, -- wears the Chain Part garment
+	cap: boolean, -- wears the black baseball cap
+	longHair: boolean, -- its hair is one of LONG_HAIR
+	skin: Rgb,
+	scales: Scales,
+	head: Item,
+	body: Body,
+	face: Item,
+	layered: { Item },
+	hair: Item,
+	accessories: { Item },
+	shoes: Shoes?,
+	garments: { string },
+	intent: string,
+}
 
-local function item(id: number, name: string, kind: string)
-	return table.freeze({ id = id, name = name, kind = kind })
+-- A look as written below (look() adds its build's head and body, role, gender and accent flags).
+export type Spec = {
+	name: string,
+	skin: Rgb,
+	scales: Scales,
+	face: Item,
+	layered: { Item },
+	hair: Item,
+	accessories: { Item }?,
+	shoes: Shoes?,
+	garments: { string }?,
+	intent: string,
+}
+
+-- a skin colour: Color3 in Roblox, its channels off it (the offline tests). Which one depends on where it runs, so
+-- the cast names the shape both share (Rgb's channels).
+local rgb = (
+	if Color3 ~= nil
+		then Color3.fromRGB
+		else function(r: number, g: number, b: number): Rgb
+			return table.freeze({ R = r / 255, G = g / 255, B = b / 255 }) :: Rgb
+		end
+) :: (number, number, number) -> Rgb
+
+-- The item kinds the looks use (NpcLooks' slot kinds: its classic head, face, pants and hair, the body parts' and
+-- the layered and rigid accessories' kinds).
+local KIND = table.freeze({
+	CLASSIC_FACE = "ClassicFace",
+	CLASSIC_HEAD = "ClassicHead",
+	DRESS_SKIRT = "DressSkirt",
+	HAIR = "Hair",
+	HAT = "Hat",
+	JACKET = "Jacket",
+	LEFT_ARM = "LeftArm",
+	LEFT_LEG = "LeftLeg",
+	LEFT_SHOE = "LeftShoe",
+	PANTS = "Pants",
+	RIGHT_ARM = "RightArm",
+	RIGHT_LEG = "RightLeg",
+	RIGHT_SHOE = "RightShoe",
+	SWEATER = "Sweater",
+	T_SHIRT = "TShirt",
+	TORSO = "Torso",
+})
+
+-- The constructors cast each frozen record back to its declared type: luau-analyze reads a frozen table's fields as
+-- read-only, and the declared types stay plain so every analyzer reads them.
+local function item(id: number, name: string, kind: string): Item
+	return table.freeze({ id = id, name = name, kind = kind }) :: Item
 end
 
 -- The catalogue items the looks use, all made by Roblox, by catalogue name.
 local ITEMS = table.freeze({
 	-- Classic heads: non-dynamic, so the classic face decal applies.
-	WOMAN_HEAD = item(86498113, "Woman Head", "ClassicHead"),
-	MAN_HEAD = item(86498048, "Man Head", "ClassicHead"),
+	WOMAN_HEAD = item(86498113, "Woman Head", KIND.CLASSIC_HEAD),
+	MAN_HEAD = item(86498048, "Man Head", KIND.CLASSIC_HEAD),
 	-- Roblox's Woman body (R15 parts), for the female looks.
-	WOMAN_TORSO = item(86499666, "Woman Torso", "Torso"),
-	WOMAN_RIGHT_ARM = item(86499698, "Woman Right Arm", "RightArm"),
-	WOMAN_LEFT_ARM = item(86499716, "Woman Left Arm", "LeftArm"),
-	WOMAN_LEFT_LEG = item(86499753, "Woman Left Leg", "LeftLeg"),
-	WOMAN_RIGHT_LEG = item(86499793, "Woman Right Leg", "RightLeg"),
+	WOMAN_TORSO = item(86499666, "Woman Torso", KIND.TORSO),
+	WOMAN_RIGHT_ARM = item(86499698, "Woman Right Arm", KIND.RIGHT_ARM),
+	WOMAN_LEFT_ARM = item(86499716, "Woman Left Arm", KIND.LEFT_ARM),
+	WOMAN_LEFT_LEG = item(86499753, "Woman Left Leg", KIND.LEFT_LEG),
+	WOMAN_RIGHT_LEG = item(86499793, "Woman Right Leg", KIND.RIGHT_LEG),
 	-- Roblox's Man body (R15 parts), for the male looks.
-	MAN_TORSO = item(86500008, "Man Torso", "Torso"),
-	MAN_RIGHT_ARM = item(86500036, "Man Right Arm", "RightArm"),
-	MAN_LEFT_ARM = item(86500054, "Man Left Arm", "LeftArm"),
-	MAN_LEFT_LEG = item(86500064, "Man Left Leg", "LeftLeg"),
-	MAN_RIGHT_LEG = item(86500078, "Man Right Leg", "RightLeg"),
+	MAN_TORSO = item(86500008, "Man Torso", KIND.TORSO),
+	MAN_RIGHT_ARM = item(86500036, "Man Right Arm", KIND.RIGHT_ARM),
+	MAN_LEFT_ARM = item(86500054, "Man Left Arm", KIND.LEFT_ARM),
+	MAN_LEFT_LEG = item(86500064, "Man Left Leg", KIND.LEFT_LEG),
+	MAN_RIGHT_LEG = item(86500078, "Man Right Leg", KIND.RIGHT_LEG),
 	-- Classic faces.
-	WOMAN_FACE = item(86487766, "Woman Face", "ClassicFace"),
-	CLASSIC_FEMALE_FACE = item(4018627046, "Classic Female - Face", "ClassicFace"),
-	SMILING_GIRL = item(209994875, "Smiling Girl", "ClassicFace"),
-	JOYFUL_SMILE = item(209995366, "Joyful Smile", "ClassicFace"),
-	GOOD_INTENTIONED = item(7317793, "Good Intentioned", "ClassicFace"),
-	MISSY_FACE = item(86485779, "Missy Face", "ClassicFace"),
-	KATE_FACE_86487722 = item(86487722, "Kate Face", "ClassicFace"),
-	MAN_FACE = item(86487700, "Man Face", "ClassicFace"),
-	SMILE = item(144075659, "Smile", "ClassicFace"),
-	CHILL = item(7074764, "Chill", "ClassicFace"),
-	CHECK_IT = item(7074786, "Check It", "ClassicFace"),
-	MAX_FACE = item(86485370, "Max Face", "ClassicFace"),
+	WOMAN_FACE = item(86487766, "Woman Face", KIND.CLASSIC_FACE),
+	CLASSIC_FEMALE_FACE = item(4018627046, "Classic Female - Face", KIND.CLASSIC_FACE),
+	SMILING_GIRL = item(209994875, "Smiling Girl", KIND.CLASSIC_FACE),
+	JOYFUL_SMILE = item(209995366, "Joyful Smile", KIND.CLASSIC_FACE),
+	GOOD_INTENTIONED = item(7317793, "Good Intentioned", KIND.CLASSIC_FACE),
+	MISSY_FACE = item(86485779, "Missy Face", KIND.CLASSIC_FACE),
+	KATE_FACE_86487722 = item(86487722, "Kate Face", KIND.CLASSIC_FACE),
+	MAN_FACE = item(86487700, "Man Face", KIND.CLASSIC_FACE),
+	SMILE = item(144075659, "Smile", KIND.CLASSIC_FACE),
+	CHILL = item(7074764, "Chill", KIND.CLASSIC_FACE),
+	CHECK_IT = item(7074786, "Check It", KIND.CLASSIC_FACE),
+	MAX_FACE = item(86485370, "Max Face", KIND.CLASSIC_FACE),
 	-- Hair: the very long ones first (LONG_HAIR below).
-	BLACK_LONG_STRAIGHT = item(1772372988, "Black Long and Straight Hair", "Hair"), -- straight, well past the shoulders
-	BLACK_ACTION_PONYTAIL = item(1708329071, "Black Action Ponytail", "Hair"), -- a long ponytail down the back
-	BLACK_MESSY_BUN = item(80922251, "Black Messy Bun", "Hair"),
-	BLACK_SYMMETRICAL_BOB = item(80922343, "Black Symmetrical Bob", "Hair"),
-	BLACK_BUN = item(77800029, "Black Bun", "Hair"),
-	PONY_TAIL_BLACK = item(7193442167, "Pony Tail - Black", "Hair"),
-	WAVY_MIDDLE_PART_BLACK = item(9244111257, "Wavy Middle Part - Black", "Hair"),
-	STRAIGHT_BANGS_BLACK = item(6993754725, "Straight Bangs - Black", "Hair"),
-	SHORT_SLEEK_BLACK = item(9243992729, "Short and Sleek - Black", "Hair"),
-	SHORT_CURLS_BLACK = item(7193452166, "Short Curls - Black", "Hair"),
-	SHORT_FRINGE_BLACK = item(7193401217, "Short Fringe - Black", "Hair"),
-	SIDE_PART_BLACK = item(9244021842, "Side Part - Black", "Hair"),
-	CURLY_FADE_BLACK = item(7193405096, "Curly Fade - Black", "Hair"),
+	BLACK_LONG_STRAIGHT = item(1772372988, "Black Long and Straight Hair", KIND.HAIR), -- straight, well past the shoulders
+	BLACK_ACTION_PONYTAIL = item(1708329071, "Black Action Ponytail", KIND.HAIR), -- a long ponytail down the back
+	BLACK_MESSY_BUN = item(80922251, "Black Messy Bun", KIND.HAIR),
+	BLACK_SYMMETRICAL_BOB = item(80922343, "Black Symmetrical Bob", KIND.HAIR),
+	BLACK_BUN = item(77800029, "Black Bun", KIND.HAIR),
+	PONY_TAIL_BLACK = item(7193442167, "Pony Tail - Black", KIND.HAIR),
+	WAVY_MIDDLE_PART_BLACK = item(9244111257, "Wavy Middle Part - Black", KIND.HAIR),
+	STRAIGHT_BANGS_BLACK = item(6993754725, "Straight Bangs - Black", KIND.HAIR),
+	SHORT_SLEEK_BLACK = item(9243992729, "Short and Sleek - Black", KIND.HAIR),
+	SHORT_CURLS_BLACK = item(7193452166, "Short Curls - Black", KIND.HAIR),
+	SHORT_FRINGE_BLACK = item(7193401217, "Short Fringe - Black", KIND.HAIR),
+	SIDE_PART_BLACK = item(9244021842, "Side Part - Black", KIND.HAIR),
+	CURLY_FADE_BLACK = item(7193405096, "Curly Fade - Black", KIND.HAIR),
 	-- The cap (HatAccessory): a plain black baseball cap, worn back to front.
-	BLACK_CAP = item(3210191970, "Buddy's Black Cap", "Hat"),
+	BLACK_CAP = item(3210191970, "Buddy's Black Cap", KIND.HAT),
 	-- Layered clothing: tees and tanks.
-	BLACK_TSHIRT = item(9118511264, "Basic T-Shirt - Black", "TShirt"),
-	BLACK_TANK = item(11625093004, "Tank Top - Gray", "TShirt"), -- renders black despite its name
+	BLACK_TSHIRT = item(9118511264, "Basic T-Shirt - Black", KIND.T_SHIRT),
+	BLACK_TANK = item(11625093004, "Tank Top - Gray", KIND.T_SHIRT), -- renders black despite its name
 	-- Layered clothing: knitwear.
-	BLACK_KNIT_SWEATER = item(9240757332, "Knit Sweater - Black", "Sweater"),
+	BLACK_KNIT_SWEATER = item(9240757332, "Knit Sweater - Black", KIND.SWEATER),
 	-- Layered clothing: the jacket.
-	BLACK_LEATHER_JACKET = item(7192549218, "Leather Jacket - Black", "Jacket"),
+	BLACK_LEATHER_JACKET = item(7192549218, "Leather Jacket - Black", KIND.JACKET),
 	-- Layered clothing: trousers and leggings.
-	BLACK_STRAIGHT_LEG = item(7272465495, "Pants-StraightLeg-Black", "Pants"),
-	BLACK_SLIM_TROUSERS = item(8721962419, "Motorcycle Pants - Black", "Pants"),
-	BLACK_WETSUIT_PANTS = item(9120251003, "Wetsuit Pants -  Black", "Pants"), -- sleek black leggings
+	BLACK_STRAIGHT_LEG = item(7272465495, "Pants-StraightLeg-Black", KIND.PANTS),
+	BLACK_SLIM_TROUSERS = item(8721962419, "Motorcycle Pants - Black", KIND.PANTS),
+	BLACK_WETSUIT_PANTS = item(9120251003, "Wetsuit Pants -  Black", KIND.PANTS), -- sleek black leggings
 	-- Layered clothing: skirts.
-	LONG_BLACK_SKIRT = item(9274510026, "Chiffon Skirt - Black", "DressSkirt"),
-	BLACK_RUFFLE_SKIRT = item(7192695838, "Skirt-MediumRuffled-Black", "DressSkirt"),
-	BLACK_DENIM_MINI = item(9284483200, "Skirt-Jean-Black", "DressSkirt"),
-	BLACK_CHECK_MINI = item(7192693221, "Checkered Skirt - Black", "DressSkirt"),
+	LONG_BLACK_SKIRT = item(9274510026, "Chiffon Skirt - Black", KIND.DRESS_SKIRT),
+	BLACK_RUFFLE_SKIRT = item(7192695838, "Skirt-MediumRuffled-Black", KIND.DRESS_SKIRT),
+	BLACK_DENIM_MINI = item(9284483200, "Skirt-Jean-Black", KIND.DRESS_SKIRT),
+	BLACK_CHECK_MINI = item(7192693221, "Checkered Skirt - Black", KIND.DRESS_SKIRT),
 })
 
 -- The very long hair (the user: "Occasionally Very long hair for women").
@@ -113,20 +197,20 @@ ClubberLookData.LONG_HAIR = table.freeze({
 })
 
 -- Layered shoe pairs, by bundle: its left and right assets.
-local function shoes(left, right)
-	return table.freeze({ left = left, right = right })
+local function shoes(left: Item, right: Item): Shoes
+	return table.freeze({ left = left, right = right }) :: Shoes
 end
 
 local SHOES = table.freeze({
 	-- bundle 930, Military Boots - Black: black lace-up combat boots
 	MILITARY_BOOTS_BLACK = shoes(
-		item(9614836327, "Military Boots - Black - Left", "LeftShoe"),
-		item(9614841343, "Military Boots - Black - Right", "RightShoe")
+		item(9614836327, "Military Boots - Black - Left", KIND.LEFT_SHOE),
+		item(9614841343, "Military Boots - Black - Right", KIND.RIGHT_SHOE)
 	),
 	-- bundle 907, Dress Shoes - Black
 	DRESS_BLACK = shoes(
-		item(8044843668, "Dress Shoes - Black - Left", "LeftShoe"),
-		item(8044852814, "Dress Shoes - Black - Right", "RightShoe")
+		item(8044843668, "Dress Shoes - Black - Left", KIND.LEFT_SHOE),
+		item(8044852814, "Dress Shoes - Black - Right", KIND.RIGHT_SHOE)
 	),
 })
 
@@ -160,8 +244,8 @@ local FEMALE_BUILD = table.freeze({
 		RightArm = ITEMS.WOMAN_RIGHT_ARM,
 		LeftLeg = ITEMS.WOMAN_LEFT_LEG,
 		RightLeg = ITEMS.WOMAN_RIGHT_LEG,
-	}),
-})
+	}) :: Body,
+}) :: Build
 local MALE_BUILD = table.freeze({
 	gender = ClubberLookData.MALE,
 	head = ITEMS.MAN_HEAD,
@@ -171,10 +255,10 @@ local MALE_BUILD = table.freeze({
 		RightArm = ITEMS.MAN_RIGHT_ARM,
 		LeftLeg = ITEMS.MAN_LEFT_LEG,
 		RightLeg = ITEMS.MAN_RIGHT_LEG,
-	}),
-})
+	}) :: Body,
+}) :: Build
 
-local function scales(height: number, width: number, head: number, proportion: number, bodyType: number)
+local function scales(height: number, width: number, head: number, proportion: number, bodyType: number): Scales
 	return table.freeze({
 		height = height,
 		width = width,
@@ -182,14 +266,14 @@ local function scales(height: number, width: number, head: number, proportion: n
 		head = head,
 		proportion = proportion,
 		bodyType = bodyType,
-	})
+	}) :: Scales
 end
 
 local function wears(list: { any }, x: any): boolean
 	return table.find(list, x) ~= nil
 end
 
-local function look(build, spec)
+local function look(build: Build, spec: Spec): Look
 	local accessories = spec.accessories or {}
 	local garments = spec.garments or {}
 	return table.freeze({
@@ -201,16 +285,16 @@ local function look(build, spec)
 		head = build.head,
 		body = build.body,
 		face = spec.face,
-		layered = table.freeze(spec.layered),
+		layered = table.freeze(spec.layered) :: { Item },
 		hair = spec.hair,
-		accessories = table.freeze(accessories),
+		accessories = table.freeze(accessories) :: { Item },
 		shoes = spec.shoes,
-		garments = table.freeze(garments),
+		garments = table.freeze(garments) :: { string },
 		chain = wears(garments, CHAIN),
 		cap = wears(accessories, ITEMS.BLACK_CAP),
 		longHair = ClubberLookData.LONG_HAIR[spec.hair.id] == true,
 		intent = spec.intent,
-	})
+	}) :: Look
 end
 
 -- The clubbers: 10 women, then 5 men. None wears classic pants: every look has layered shoes.

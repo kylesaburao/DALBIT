@@ -9,7 +9,7 @@
 --     setting's latest applies then.
 --   Save: UpdateAsync of { v = Version, ... } SaveDelay seconds after a player's last change, and on leaving and at
 --     shutdown (BindToClose), when there is anything unsaved; a failed save stays unsaved for the next.
--- The rules (SettingsRules) are the panel's own, from ReplicatedStorage.DalbitPlayer.
+-- The rules (SettingsRules) are the panel's own, from ReplicatedStorage.DalbitPlayer; the names, SettingsNames.
 -- Script (RunContext Legacy) at ServerScriptService.DalbitPlayer.Settings. Mirror of studio/player/Settings.server.luau
 -- in the project folder.
 local DataStoreService = game:GetService("DataStoreService")
@@ -17,9 +17,13 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
+-- the player folder and the names module: the two names read before SettingsNames is (its folder, its own name)
+local BOOT = table.freeze({ Folder = "DalbitPlayer", Names = "SettingsNames" })
+
 local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
-local folder = ReplicatedStorage:WaitForChild("DalbitPlayer")
-local SettingsRules = require(folder:WaitForChild("SettingsRules"))
+local folder = ReplicatedStorage:WaitForChild(BOOT.Folder)
+local Names = require(folder:WaitForChild(BOOT.Names))
+local SettingsRules = require(folder:WaitForChild(Names.Module.Rules))
 local S = Kit.Settings
 local C = S.Client
 
@@ -28,7 +32,7 @@ local rules = SettingsRules.fromConfig(function(name)
 end)
 
 local old = folder:FindFirstChild(C.Remote)
-if old then
+if old ~= nil then
 	old:Destroy()
 end
 local remote = Instance.new("RemoteEvent")
@@ -51,7 +55,7 @@ local function keyOf(player: Player): string
 end
 
 local function save(player: Player, s)
-	if not (store and s.canSave and s.dirty) then
+	if store == nil or not (s.canSave and s.dirty) then
 		return
 	end
 	s.dirty = false
@@ -87,14 +91,22 @@ local function flush(player: Player, s)
 end
 
 local function load(player: Player)
-	if states[player] then
+	if states[player] ~= nil then
 		return
 	end
-	local s = { values = table.clone(rules.defaults), canSave = false, loaded = false, pending = {}, waiting = false,
-		last = -math.huge, dirty = false, token = 0 }
+	local s = {
+		values = table.clone(rules.defaults),
+		canSave = false,
+		loaded = false,
+		pending = {},
+		waiting = false,
+		last = -math.huge,
+		dirty = false,
+		token = 0,
+	}
 	states[player] = s
 	local ok, stored = false, nil
-	if store then
+	if store ~= nil then
 		for try = 1, S.LoadTries do
 			ok, stored = pcall(store.GetAsync, store, keyOf(player))
 			if ok or try == S.LoadTries then
@@ -110,8 +122,13 @@ local function load(player: Player)
 		s.values = SettingsRules.decode(rules, stored, S.Version)
 		s.canSave = true
 	else
-		warn("DalbitPlayer: settings of " .. player.Name .. " not loaded (" .. tostring(stored or "no DataStore")
-			.. "): the defaults, unsaved this session")
+		warn(
+			"DalbitPlayer: settings of "
+				.. player.Name
+				.. " not loaded ("
+				.. tostring(stored or "no DataStore")
+				.. "): the defaults, unsaved this session"
+		)
 	end
 	for name, v in s.values do
 		player:SetAttribute(C.Prefix .. name, v)
@@ -121,7 +138,7 @@ end
 
 remote.OnServerEvent:Connect(function(player, name, value)
 	local s = states[player]
-	if not (s and s.loaded) then
+	if s == nil or not s.loaded then
 		return
 	end
 	local ok, v = SettingsRules.check(rules, name, value)
@@ -154,7 +171,7 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	local s = states[player]
 	states[player] = nil
-	if s then
+	if s ~= nil then
 		flush(player, s)
 		save(player, s)
 	end

@@ -1,6 +1,7 @@
+--!strict
 -- The MOON panel's rules (phase 6c1; docs/detail-notes/6c-design.md decisions 17, 20, 21, 22, 26, 28 and 29; README
 -- section 30): pure Luau on plain values, so MoonHud draws from it and the offline tests (studio/player/tests/moon.luau)
--- drive it. `T` is Kit.MoonPanel (read by name: its words, formats and the spacing system).
+-- drive it. `T` is Kit.MoonPanel (read by name: its words, formats and the spacing system; the type Words).
 --   MoonRules.number(n, sep)               -- a whole number with `sep` between its groups of three digits ("1,240")
 --   MoonRules.total(balance, T)            -- the total at the top: TotalFormat with the balance ("MOON 1,240")
 --   MoonRules.price(price, T)              -- a price chip's words: PriceFormat with the price ("MOON 300")
@@ -45,7 +46,7 @@
 --   MoonRules.ring(open, live, welcome, still)
 --                                          -- the disc's ring: "Lit" while the panel is open, or an event is on or the
 --                                          -- welcome pulse runs with `still` (reduce motion); "Pulse" while either
---                                          -- runs; else "Rest"
+--                                          -- runs; else "Rest" (MoonRules.Ring's names)
 --   MoonRules.welcomeUntil(now, T)         -- when the welcome pulse ends: PulseBreaths breaths of PulsePeriod
 --   MoonRules.queue(), MoonRules.push(q, words, now, busy, T)
 --                                          -- the points toasts, one at a time: each starts when the one before has
@@ -89,6 +90,12 @@ local MoonRules = {}
 
 local GROUP = 3 -- digits between a number's separators
 
+-- Kit.MoonPanel (or a test's own table of its shape), read by name
+export type Words = { [string]: any }
+
+-- the disc's ring states (MoonRules.ring)
+MoonRules.Ring = table.freeze({ Lit = "Lit", Pulse = "Pulse", Rest = "Rest" })
+
 -- ---------------------------------------------------------------- numbers
 
 function MoonRules.number(n: number, sep: string): string
@@ -104,11 +111,11 @@ function MoonRules.number(n: number, sep: string): string
 	return table.concat(parts, sep)
 end
 
-function MoonRules.total(balance: number, T): string
+function MoonRules.total(balance: number, T: Words): string
 	return string.format(T.TotalFormat, MoonRules.number(balance, T.Thousands))
 end
 
-function MoonRules.price(price: number, T): string
+function MoonRules.price(price: number, T: Words): string
 	return string.format(T.PriceFormat, MoonRules.number(price, T.Thousands))
 end
 
@@ -129,7 +136,7 @@ local function strings(raw: any): { string }?
 	if type(raw) ~= "table" then
 		return nil
 	end
-	local out = {}
+	local out: { string } = {}
 	for _, v in ipairs(raw) do
 		if type(v) ~= "string" then
 			return nil
@@ -139,13 +146,15 @@ local function strings(raw: any): { string }?
 	return out
 end
 
+export type StatRow = { group: string, name: string, value: number }
+
 export type View = {
 	balance: number,
 	owned: { [string]: boolean },
 	gifts: { [string]: string },
 	equipped: { [string]: string },
 	album: { [string]: number }, -- star -> the card's time
-	statRows: { { group: string, name: string, value: number } },
+	statRows: { StatRow },
 	saving: boolean,
 	welcome: boolean,
 	staff: boolean,
@@ -153,9 +162,9 @@ export type View = {
 
 -- the tables of a JSON array, in order
 local function records(raw: any): { { [string]: any } }
-	local out = {}
+	local out: { { [string]: any } } = {}
 	if type(raw) == "table" then
-		for _, r in ipairs(raw) do
+		for _, r: any in ipairs(raw) do
 			if type(r) == "table" then
 				table.insert(out, r)
 			end
@@ -182,7 +191,12 @@ function MoonRules.state(raw: any): View?
 	for _, r in records(raw.owned) do
 		if isString(r.id) then
 			v.owned[r.id] = true
-			v.gifts[r.id] = isString(r.from)
+			local from = isString(r.from)
+			if from ~= nil then
+				v.gifts[r.id] = from
+			else
+				v.gifts[r.id] = nil -- no ribbon: none kept from an earlier record of the item
+			end
 		end
 	end
 	for _, r in records(raw.equipped) do
@@ -218,17 +232,20 @@ function MoonRules.catalogue(raw: any): Catalogue?
 		return nil
 	end
 	local slots = strings(raw.slots)
-	if not slots or type(raw.items) ~= "table" then
+	if slots == nil or type(raw.items) ~= "table" then
 		return nil
 	end
-	local played = {}
-	for _, slot in strings(raw.played) or {} do
-		played[slot] = true
+	local played: { [string]: boolean } = {}
+	local playedSlots = strings(raw.played)
+	if playedSlots ~= nil then
+		for _, slot in playedSlots do
+			played[slot] = true
+		end
 	end
-	local list, byId = {}, {}
+	local list: { Item }, byId: { [string]: Item } = {}, {}
 	for _, item in records(raw.items) do
 		if isString(item.id) and isString(item.name) and isString(item.slot) then
-			local it = { id = item.id, name = item.name, slot = item.slot, price = count(item.price) }
+			local it: Item = { id = item.id, name = item.name, slot = item.slot, price = count(item.price) }
 			table.insert(list, it)
 			byId[it.id] = it
 		end
@@ -239,7 +256,7 @@ end
 export type Star = { name: string, group: string? }
 
 function MoonRules.stars(raw: any): { [string]: Star }
-	local out = {}
+	local out: { [string]: Star } = {}
 	for _, star in records(raw) do
 		if isString(star.id) and isString(star.name) then
 			out[star.id] = { name = star.name, group = isString(star.group) }
@@ -250,8 +267,10 @@ end
 
 -- ---------------------------------------------------------------- the tabs
 
-function MoonRules.tabs(order: { string }, ready: boolean, always: string): { { name: string, enabled: boolean } }
-	local out = {}
+export type Tab = { name: string, enabled: boolean }
+
+function MoonRules.tabs(order: { string }, ready: boolean, always: string): { Tab }
+	local out: { Tab } = {}
 	for _, name in order do
 		table.insert(out, { name = name, enabled = ready or name == always })
 	end
@@ -259,7 +278,7 @@ function MoonRules.tabs(order: { string }, ready: boolean, always: string): { { 
 end
 
 function MoonRules.tab(chosen: string?, order: { string }, ready: boolean, always: string): string?
-	local first = nil
+	local first: string? = nil
 	for _, t in MoonRules.tabs(order, ready, always) do
 		if t.enabled then
 			if t.name == chosen then
@@ -281,24 +300,40 @@ function MoonRules.playable(view: View?, slice: { item: string?, price: number? 
 	return slice.item == nil or MoonRules.usable(view, slice.item, slice.price ~= nil)
 end
 
-function MoonRules.shop(cat: Catalogue, view: View, T)
-	local rows = {}
+export type Heading = { heading: string }
+export type ShopItem = {
+	item: string,
+	name: string,
+	slot: string,
+	price: number,
+	chip: string,
+	owned: boolean,
+	buy: boolean,
+	gift: boolean,
+	equip: boolean,
+	worn: boolean,
+}
+export type ShopRow = Heading | ShopItem
+
+function MoonRules.shop(cat: Catalogue, view: View, T: Words): { ShopRow }
+	local rows: { ShopRow } = {}
 	for _, slot in cat.slots do
 		local headed = false
 		for _, item in cat.list do
-			if item.slot == slot and item.price then
+			local price = item.price
+			if item.slot == slot and price ~= nil then
 				if not headed then
 					table.insert(rows, { heading = slot })
 					headed = true
 				end
 				local owned = view.owned[item.id] == true
-				local affordable = view.balance >= item.price
+				local affordable = view.balance >= price
 				table.insert(rows, {
 					item = item.id,
 					name = item.name,
 					slot = slot,
-					price = item.price,
-					chip = if owned then T.Owned else MoonRules.price(item.price, T),
+					price = price,
+					chip = if owned then T.Owned else MoonRules.price(price, T),
 					owned = owned,
 					buy = affordable and not owned,
 					gift = affordable,
@@ -311,8 +346,11 @@ function MoonRules.shop(cat: Catalogue, view: View, T)
 	return rows
 end
 
-function MoonRules.owned(cat: Catalogue, view: View, T)
-	local rows = {}
+export type OwnedItem = { item: string, name: string, slot: string, worn: boolean, equip: boolean, from: string? }
+export type OwnedRow = Heading | OwnedItem
+
+function MoonRules.owned(cat: Catalogue, view: View, T: Words): { OwnedRow }
+	local rows: { OwnedRow } = {}
 	for _, slot in cat.slots do
 		local headed = false
 		for _, item in cat.list do
@@ -328,7 +366,7 @@ function MoonRules.owned(cat: Catalogue, view: View, T)
 					slot = slot,
 					worn = view.equipped[slot] == item.id,
 					equip = not cat.played[slot],
-					from = if from then string.format(T.GiftFrom, from) else nil,
+					from = if from ~= nil then string.format(T.GiftFrom, from) else nil,
 				})
 			end
 		end
@@ -338,48 +376,62 @@ end
 
 -- ---------------------------------------------------------------- ALBUM
 
-local function card(id: string, star: Star, view: View, held: string?, T)
+export type Card = {
+	id: string,
+	name: string,
+	group: string?,
+	collected: boolean,
+	date: string?,
+	held: boolean,
+}
+export type AlbumSection = { group: string?, set: string?, cards: { Card } }
+
+local function card(id: string, star: Star, view: View, held: string?, T: Words): Card
 	local at = view.album[id]
+	local date: string? = if at ~= nil then os.date(T.DateFormat :: string, at) else nil
 	return {
 		id = id,
 		name = star.name,
 		group = star.group,
 		collected = at ~= nil,
-		date = if at then os.date(T.DateFormat, at) else nil,
+		date = date,
 		held = at ~= nil and held == id,
 	}
 end
-local function byName(a, b)
+local function byName(a: Card, b: Card): boolean
 	if a.name ~= b.name then
 		return a.name < b.name
 	end
 	return a.id < b.id
 end
 
-function MoonRules.heldCard(kind: any, item: any, T): string?
+function MoonRules.heldCard(kind: any, item: any, T: Words): string?
 	if kind == T.HeldCard and type(item) == "string" then
 		return item
 	end
 	return nil
 end
 
-function MoonRules.album(stars: { [string]: Star }, view: View, held: string?, T)
-	local solo, groups, names = {}, {}, {}
+function MoonRules.album(stars: { [string]: Star }, view: View, held: string?, T: Words): { AlbumSection }
+	local solo: { Card }, groups: { [string]: { Card } }, names: { string } = {}, {}, {}
 	for id, star in stars do
 		local c = card(id, star, view, held, T)
-		if star.group then
-			if not groups[star.group] then
-				groups[star.group] = {}
-				table.insert(names, star.group)
+		local group = star.group
+		if group ~= nil then
+			local members = groups[group]
+			if members == nil then
+				members = {}
+				groups[group] = members
+				table.insert(names, group)
 			end
-			table.insert(groups[star.group], c)
+			table.insert(members, c)
 		else
 			table.insert(solo, c)
 		end
 	end
 	table.sort(solo, byName)
 	table.sort(names)
-	local sections = {}
+	local sections: { AlbumSection } = {}
 	if #solo > 0 then
 		table.insert(sections, { cards = solo })
 	end
@@ -397,19 +449,22 @@ end
 
 -- ---------------------------------------------------------------- STATS
 
-function MoonRules.stats(rows: { { group: string, name: string, value: number } }, T)
-	local yesNo = {}
+export type StatLine = { heading: string } | { label: string, value: string }
+
+function MoonRules.stats(rows: { StatRow }, T: Words): { StatLine }
+	local yesNo: { [string]: boolean } = {}
 	for _, name in string.split(T.YesNoStats, ",") do
 		yesNo[name] = true
 	end
-	local lines, group = {}, nil
+	local lines: { StatLine }, group: string? = {}, nil
 	for _, r in rows do
 		if r.group ~= group then
 			group = r.group
 			table.insert(lines, { heading = T["Group_" .. r.group] })
 		end
-		local value = if yesNo[r.name] then (if r.value > 0 then T.Yes else T.No) else MoonRules.number(r.value,
-			T.Thousands)
+		local value = if yesNo[r.name]
+			then (if r.value > 0 then T.Yes else T.No)
+			else MoonRules.number(r.value, T.Thousands)
 		table.insert(lines, { label = T["Stat_" .. r.name], value = value })
 	end
 	return lines
@@ -420,14 +475,14 @@ end
 function MoonRules.ring(open: boolean, live: boolean, welcome: boolean, still: boolean): string
 	local running = live or welcome
 	if open or (running and still) then
-		return "Lit"
+		return MoonRules.Ring.Lit
 	elseif running then
-		return "Pulse"
+		return MoonRules.Ring.Pulse
 	end
-	return "Rest"
+	return MoonRules.Ring.Rest
 end
 
-function MoonRules.welcomeUntil(now: number, T): number
+function MoonRules.welcomeUntil(now: number, T: Words): number
 	return now + T.PulseBreaths * T.PulsePeriod
 end
 
@@ -438,7 +493,7 @@ function MoonRules.queue(): Queue
 	return { free = -math.huge }
 end
 
-function MoonRules.push(q: Queue, words: string, now: number, busy: number, T): Toast
+function MoonRules.push(q: Queue, words: string, now: number, busy: number, T: Words): Toast
 	local start = math.max(now, q.free, busy)
 	local hide = start + T.ToastSeconds
 	local gone = hide + T.ToastFade
@@ -446,7 +501,7 @@ function MoonRules.push(q: Queue, words: string, now: number, busy: number, T): 
 	return { words = words, start = start, hide = hide, gone = gone }
 end
 
-function MoonRules.bannerUntil(at: any, T): number
+function MoonRules.bannerUntil(at: any, T: Words): number
 	if type(at) ~= "number" then
 		return 0
 	end
@@ -455,40 +510,42 @@ end
 
 -- ---------------------------------------------------------------- layout
 
-function MoonRules.chipWidth(textW: number, T): number
+function MoonRules.chipWidth(textW: number, T: Words): number
 	return math.ceil((textW + 2 * T.ChipPaddingX) / T.Unit) * T.Unit
 end
 
-function MoonRules.panelWidth(chipW: number, n: number, T): number
+function MoonRules.panelWidth(chipW: number, n: number, T: Words): number
 	return math.max(T.PanelWidth, n * chipW + (n - 1) * T.RowGap + 2 * T.PanelPadding)
 end
 
-function MoonRules.grid(contentW: number, T): (number, number, number)
+function MoonRules.grid(contentW: number, T: Words): (number, number, number)
 	local cols = T.AlbumColumns
 	local w = math.floor((contentW - (cols - 1) * T.RowGap) / cols / T.Unit) * T.Unit
 	local h = math.floor(w * T.CardAspect / T.Unit) * T.Unit
 	return w, h, cols * w + (cols - 1) * T.RowGap
 end
 
-function MoonRules.toastWidth(textW: number, T): number
+function MoonRules.toastWidth(textW: number, T: Words): number
 	return MoonRules.chipWidth(textW, T) + 2 * (T.ToastPaddingX - T.ChipPaddingX)
 end
 
-function MoonRules.toastX(screenW: number, w: number, panelLeft: number?, s: number, T): number
-	if not panelLeft then
+function MoonRules.toastX(screenW: number, w: number, panelLeft: number?, s: number, T: Words): number
+	if panelLeft == nil then
 		return screenW / 2
 	end
 	return math.max((panelLeft - T.ButtonGap * s) / 2, T.ScreenMargin * s + w / 2)
 end
 
-function MoonRules.giftTargets(players: { { id: number, name: string } }, self: number)
-	local out = {}
+export type Target = { id: number, name: string }
+
+function MoonRules.giftTargets(players: { Target }, self: number): { Target }
+	local out: { Target } = {}
 	for _, p in players do
 		if p.id ~= self then
 			table.insert(out, p)
 		end
 	end
-	table.sort(out, function(a, b)
+	table.sort(out, function(a: Target, b: Target): boolean
 		if a.name ~= b.name then
 			return a.name < b.name
 		end
@@ -508,7 +565,7 @@ function MoonRules.settled(was: Reading?, now: Reading): boolean
 	return was ~= nil and was.at == now.at and was.canvas == now.canvas and was.window == now.window
 end
 
-function MoonRules.pricedWidth(nameW: number, priceW: number, T): number
+function MoonRules.pricedWidth(nameW: number, priceW: number, T: Words): number
 	return MoonRules.chipWidth(nameW + T.RowGap + priceW, T)
 end
 

@@ -1,3 +1,4 @@
+--!strict
 -- The loading screen (phase 5q; Kit.Loading): the 달빛 MOONLIGHT wordmark in LED on a full-screen sheet of black glass,
 -- over the whole screen and above every house GUI, from the client's first frame until the world has streamed in round
 -- the spawn and the wordmark has held at full for Kit.Loading.HoldTime; then it fades out over Kit.Loading.FadeTime and
@@ -11,7 +12,10 @@
 -- lays the glass over the black (Kit.Display's Glass at GlassTransparency) and fades the wordmark in. Kit stays the one
 -- source of every value: nothing is copied into ReplicatedFirst, so there is no generated copy to drift.
 -- The wait for them is bounded by game:IsLoaded(), not a time: once the first replication is done they are there or the
--- server never published them, and without them the screen has nothing to show or hold for, so it goes at once.
+-- server never published them, and without them the screen has nothing to show or hold for, so it goes at once, with a
+-- warning naming which is missing.
+-- Both waits poll each frame (task.wait()): this script runs before anything it could follow has replicated, and each
+-- wait is bounded (IsLoaded, MaxWait).
 --
 -- The wordmark. Kit.Loading's Korean line over its Latin line, both through HudText: in Kit.Display's LabelFont (the
 -- house's one UI typeface; the Hangul falls back to Roblox's Korean face), in capitals, in the Primary role, each
@@ -40,6 +44,8 @@ return function()
 	local player = Players.LocalPlayer
 	local DISPLAY, LOADING = "DalbitDisplay", "Loading" -- the Configurations ServerScriptService.DalbitDisplay.Display makes
 	local PLAYER, HUD_TEXT = "DalbitPlayer", "HudText" -- the folder holding the screen text helper, and the helper
+	-- Roblox's names this script finds by: ReplicatedFirst runs before any names module has replicated
+	local PLAYER_GUI, HUMANOID = "PlayerGui", "Humanoid"
 
 	-- The first frame: a black sheet over the whole screen.
 	local gui = Instance.new("ScreenGui")
@@ -53,34 +59,45 @@ return function()
 	black.BackgroundColor3 = Color3.new() -- black: the first frame's, before any Kit value is on the client
 	black.BorderSizePixel = 0
 	black.Parent = gui
-	gui.Parent = player:WaitForChild("PlayerGui")
+	gui.Parent = player:WaitForChild(PLAYER_GUI)
 	ReplicatedFirst:RemoveDefaultLoadingScreen()
 
 	local function published(): Instance?
 		local ui = ReplicatedStorage:FindFirstChild(DISPLAY)
-		return ui and ui:FindFirstChild(LOADING)
+		return if ui ~= nil then ui:FindFirstChild(LOADING) else nil
 	end
 	local function helper(): Instance?
 		local folder = ReplicatedStorage:FindFirstChild(PLAYER)
-		return folder and folder:FindFirstChild(HUD_TEXT)
+		return if folder ~= nil then folder:FindFirstChild(HUD_TEXT) else nil
 	end
 	local loading, hudText = published(), helper()
-	while not (loading and hudText) and not game:IsLoaded() do
+	while (loading == nil or hudText == nil) and not game:IsLoaded() do
 		task.wait()
 		loading, hudText = published(), helper()
 	end
-	loading, hudText = loading or published(), hudText or helper()
-	if not (loading and hudText) then
+	if loading == nil then
+		loading = published()
+	end
+	if hudText == nil then
+		hudText = helper()
+	end
+	if loading == nil or hudText == nil then
+		warn(
+			"LoadingScreen: the game loaded without ReplicatedStorage."
+				.. (if loading == nil then DISPLAY .. "." .. LOADING else PLAYER .. "." .. HUD_TEXT)
+				.. "; no wordmark, the screen goes at once"
+		)
 		gui:Destroy()
 		return
 	end
-	local HudText = require(hudText :: ModuleScript)
-	local ui = loading.Parent :: Instance
+	local HudText = require(hudText :: ModuleScript) :: typeof(require(ReplicatedStorage.DalbitPlayer.HudText))
+	local ui = (loading :: Instance).Parent :: Instance
+	local kitLoading = loading :: Instance
 	local function look(name: string): any
 		return ui:GetAttribute(name)
 	end
 	local function kit(name: string): any
-		return loading:GetAttribute(name)
+		return kitLoading:GetAttribute(name)
 	end
 	local fade = TweenInfo.new(kit("FadeTime"), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	gui.DisplayOrder = kit("DisplayOrder")
@@ -106,7 +123,7 @@ return function()
 	aspect.AspectType = Enum.AspectType.FitWithinMaxSize
 	aspect.Parent = mark
 
-	local lines = {}
+	local lines: { TextLabel } = {}
 	-- A line of the wordmark: text TextScaled into a band of the box, share tall, top down from the box's top (shares).
 	local function line(name: string, top: number, share: number)
 		local l = HudText.new("TextLabel", nil, { text = kit(name), scaled = true })
@@ -131,7 +148,7 @@ return function()
 			return false
 		end
 		local character = player.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local humanoid = if character ~= nil then character:FindFirstChildOfClass(HUMANOID) :: Humanoid? else nil
 		return humanoid ~= nil and humanoid.FloorMaterial ~= Enum.Material.Air
 	end
 	while (not standing() or os.clock() < held) and os.clock() < deadline do

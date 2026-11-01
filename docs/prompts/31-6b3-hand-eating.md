@@ -22,6 +22,34 @@ The spec is the user's interview of 2026-10-31, recorded in `docs/prompts/22-6b1
 - **Item 46:** the order limits count what the table holds (delivered food counts until finished or cleared), not
   only orders in progress. Fold it into 6b3-B with the empties.
 - **Item 45:** all NPC staff speak in chat bubbles (English sentence case, exempt from upper case).
+  - The user approved b1's line table as written (2026-10-31, "Approve as written"; 31-b1-speech 030a33a5). One line
+    at random per action, no closing full stop; {items} is the order in words ("samgyeopsal, japchae and two soju").
+    Order: "Ready to order" / "What can I get for you" / "Let me take your order". Bill: "Here's your bill, thank
+    you" / "Your bill, thank you for coming" / "Here's the bill, thanks for dining with us". Visit: "How is
+    everything" / "Anything else for the table". Plate: "Order up" / "Tray's ready". Carry: "Your {items}" /
+    "{items} for you" / "{items}, enjoy". CarryHot: "{items}, careful, it's hot" / "Your {items}, careful, it's
+    hot". CarryPlain: "Here you go" / "Your order, enjoy". WipeSpill: "Let me wipe that up" / "I'll clean that for
+    you". SwapGrate: "I'll change your grill" / "A fresh grill for you". ReplaceWater: "More water for you" /
+    "Here's fresh water". EmptyScrap: "Let me take these" / "I'll clear those for you". ClearPot: "I'll take the
+    pot" / "Let me clear the pot". ClearOpenTable: "I'll clear the table" / "Let me tidy up here". Goodbye (host):
+    "Thank you, come again" / "Thanks for coming, take care" / "Goodbye, see you soon". The host's greeting is
+    unchanged and also shows as a bubble.
+  - b1's follow-up questions, the user's answers (2026-10-31):
+    1. The host's greeting stays bilingual, "어서 오세요 / Welcome to MOONLIGHT" ("Keep it bilingual").
+    2. The bubble cap is per floor (main floor, lower floor), not house-wide ("Cap per floor").
+    3. Every leaving party gets a goodbye: the host if the party passes its post, otherwise a nearby server, for
+       example on the lower floor ("Every party, nearest staff"). There are two floors, main and lower; there is no
+       upper floor.
+    4. Club staff (ECLIPSE) and posted workers such as the coat check get lines too ("Give them lines too"): b1
+       drafts the lines for the user's approval; b4 wires the club staff through b1's bubble route.
+    5. The posted-worker and club lines, approved with one fix ("Approve, with the VIP fix", 2026-10-31). Each
+       posted worker speaks once per guest per visit when a guest comes near its post. CoatCheck: "Coat check's
+       right here" / "I can hold that for you" / "Enjoy your night". Security: "Welcome to ECLIPSE" / "Have a good
+       night" / "Enjoy the music". VipHost (the VIP ledge's host stand): "Right this way" / "Your booth is ready" /
+       "Welcome to VIP". HallDj: "Any requests" / "This one's for you" / "Thanks for listening". Bartender, to a
+       guest arriving at a bar or cart: "What can I make you" / "Welcome to the bar". Club DJs (Hina, the NPC DJ,
+       the B2B and early DJs), DjHype at a peak or crowd moment: "Make some noise" / "Hands up, ECLIPSE" / "Here we
+       go"; DjSetEnd when the set changes: "Thank you, ECLIPSE" / "Stay with us" / "One more round".
 - **Item 44:** ordering by tapping a device on the table, with no prompts; the table classes Assigned
   and Open, and every surface's class.
 
@@ -169,9 +197,19 @@ until a builder frees up (its seams S1 to S3 and T are not dispatched). Owners:
 - 6b3-D tipsy walk speed (the user, 2026-10-31): "Much slower". At levels 3 (WOBBLY) and 4 (SPINNING) the
   player's WalkSpeed drops far enough that the wobbly walk plays at its natural rate with planted feet: a
   clear stagger. The speed is derived from the animation's stride (a Kit value), restored when the level drops.
+  NPCs follow the same stride rule (the user, 2026-10-31, "Keep the stride rule"): about 7.7 studs/s against their
+  stroll of 8; the stagger shows the level, not the speed.
 - 6b3-F MOON shop cards (the user, 2026-10-31): "Tap card, actions below". A shop card shows the item's model
   (turning on hover), its name, the MOON price, and an OWNED or WORN mark when true; no − count + (items are
   owned once). Tapping a card opens the BUY / GIFT (EQUIP for staff) row under the card grid, as today.
+- 6b3-D soju in a beer glass (the user, 2026-10-31): "By volume". A glass of straight soju counts toward Tipsy
+  as its volume in shots (from Kit, the glass's volume over the shot's).
+- 6b3-B bites (the user, 2026-10-31): "I want all food to support multi bite". Every food item, a lettuce wrap
+  included, takes several bites and empties in visible steps, each bite one Act "bite" (one SipAt, one
+  MealComplete bite). The count per item comes from Kit (Kit.Food.Eat.Bites, per item where they differ); no
+  single-bite path remains. This replaces the user's earlier "Single bite" answer.
+- 6b3-B spot capacities (the user, 2026-10-31): b2's numbers accepted. Kit.Food.Spot.Capacity: Bottle 3,
+  Lettuce 6, Stand 8, Ledge 4, beside C1's Plate 6, Drink 1, Bowl 1, Scrap 12.
 
 1. Confirm with the user the split below and that tasks run in parallel. Assign an owner per task; this
    brief names no builders on purpose (the user). Give each builder the others' socket names and roles.
@@ -263,7 +301,7 @@ The work:
 - dip;
 - the scrap dish;
 - food back on stand; drinks stay (and still dance in ECLIPSE);
-- bite and sip portions (item 43);
+- bite and sip portions (item 43): every food item is multi-bite (the user; "Before dispatch");
 - the water bottle's uses: fill, flare-up (calls Grill v2), stew (calls the stew model) and the chaser
   window;
 - the toast raising what you hold;

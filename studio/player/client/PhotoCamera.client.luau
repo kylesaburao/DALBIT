@@ -35,7 +35,8 @@
 -- screen (moving under TapSlop, within TapTime) shows or hides it; the mouse pointer shows only with it. Sizes are px
 -- at ReferenceHeight under a UIScale of the HUD scale (the viewport's height over ReferenceHeight, clamped to
 -- MinScale..MaxScale).
--- Values: ReplicatedStorage.DalbitPlayer.PhotoMode (Kit.PhotoMode); the look: ReplicatedStorage.DalbitDisplay.
+-- Values: ReplicatedStorage.DalbitPlayer.PhotoMode (Kit.PhotoMode); the look: ReplicatedStorage.DalbitDisplay; the
+-- names: PhotoNames.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.PhotoCamera. Mirror of
 -- studio/player/client/PhotoCamera.client.luau in the project folder.
 local Players = game:GetService("Players")
@@ -45,14 +46,17 @@ local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
+local NAMES = "PhotoNames" -- the names module's own name: the one name read before it is
+
 local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
 local folder = script.Parent
-local config = folder:WaitForChild("PhotoMode")
+local Names = require(folder:WaitForChild(NAMES))
+local playerGui = player:WaitForChild(Names.Roblox.PlayerGui)
+local config = folder:WaitForChild(Names.Config)
 local display = ReplicatedStorage:WaitForChild("DalbitDisplay")
-local PhotoRules = require(folder:WaitForChild("PhotoRules"))
-local EdgeSlot = require(folder:WaitForChild("EdgeSlot"))
-local HudText = require(folder:WaitForChild("HudText"))
+local PhotoRules = require(folder:WaitForChild(Names.Module.Rules))
+local EdgeSlot = require(folder:WaitForChild(Names.Module.EdgeSlot))
+local HudText = require(folder:WaitForChild(Names.Module.HudText))
 
 local function cfg(name: string): any
 	return config:GetAttribute(name)
@@ -74,7 +78,6 @@ local PAD_UP, PAD_DOWN = Enum.KeyCode[cfg("PadUp")], Enum.KeyCode[cfg("PadDown")
 local ATTRIBUTE, LIFT = cfg("Attribute"), cfg("LiftAttribute")
 local PRESENCE = look("EdgePresence")
 local RADIUS, PITCH_MAX = cfg("Radius"), math.rad(cfg("PitchMax"))
-local STEP_NAME = "PhotoCamera" -- the render step binding's name
 local KEEP = {}
 for _, name in string.split(cfg("Keep"), ",") do
 	KEEP[name] = true
@@ -142,7 +145,7 @@ end
 
 -- ---------------------------------------------------------------- the GUI
 local gui = Instance.new("ScreenGui")
-gui.Name = "PhotoMode"
+gui.Name = Names.Inst.Gui
 gui.ResetOnSpawn = false
 gui.DisplayOrder = cfg("DisplayOrder")
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -150,7 +153,7 @@ gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 -- the PHOTO disc: black glass, a ring, its word through HudText at LabelTextSize (times the HUD scale, as the other
 -- discs' words), in the Secondary role at rest as theirs
 local disc = HudText.new("TextButton")
-disc.Name = "Disc"
+disc.Name = Names.Inst.Disc
 disc.AnchorPoint = Vector2.new(1, 0.5)
 disc.BackgroundColor3 = look("Glass")
 disc.BackgroundTransparency = look("GlassTransparency")
@@ -180,7 +183,7 @@ dim()
 
 -- the overlay: each piece on the black glass plate, at the HUD scale
 local overlay = Instance.new("Frame")
-overlay.Name = "Overlay"
+overlay.Name = Names.Inst.Overlay
 overlay.Size = UDim2.fromScale(1, 1)
 overlay.BackgroundTransparency = 1
 overlay.Visible = false
@@ -224,10 +227,10 @@ local function plate(parent: Instance, name: string, order: number, direction: E
 end
 
 -- the top: one plate at the top middle, the controls row over the hint
-local top, topScale = holder("Top", Vector2.new(0.5, 0))
-local topPlate = plate(top, "Plate", 1, Enum.FillDirection.Vertical)
+local top, topScale = holder(Names.Inst.Top, Vector2.new(0.5, 0))
+local topPlate = plate(top, Names.Inst.Plate, 1, Enum.FillDirection.Vertical)
 local bar = Instance.new("Frame")
-bar.Name = "Controls"
+bar.Name = Names.Inst.Controls
 bar.LayoutOrder = 1
 bar.AutomaticSize = Enum.AutomaticSize.XY
 bar.BackgroundTransparency = 1
@@ -263,14 +266,14 @@ local fovUp = key(bar, cfg("PlusText"), STEP_W, 7)
 
 -- the hint: one or two lines (the keyboard's), as wide as its longest
 local hint = HudText.new("TextLabel", topPlate, { role = ROLE, size = SIZE, lines = true })
-hint.Name = "Hint"
+hint.Name = Names.Inst.Hint
 hint.LayoutOrder = 2
 hint.Size = UDim2.new()
 hint.AutomaticSize = Enum.AutomaticSize.XY
 
 -- on touch: UP over DOWN at the bottom right, as wide as the wider word
-local flyPad, padScale = holder("Fly", Vector2.new(1, 1))
-local flyPlate = plate(flyPad, "Keys", 1, Enum.FillDirection.Vertical)
+local flyPad, padScale = holder(Names.Inst.Fly, Vector2.new(1, 1))
+local flyPlate = plate(flyPad, Names.Inst.Keys, 1, Enum.FillDirection.Vertical)
 local FLY_W = widthFor({ cfg("UpText"), cfg("DownText") }, KEY_H)
 local upKey = key(flyPlate, cfg("UpText"), FLY_W, 1)
 local downKey = key(flyPlate, cfg("DownText"), FLY_W, 2)
@@ -288,10 +291,10 @@ local active = false
 
 local function place()
 	local s = hudScale()
-	local slot = EdgeSlot.place(look("EdgeButtons"), cfg("EdgeSelf"), EdgeSlot.shown(player, PRESENCE), gui.AbsoluteSize.Y,
-		s, P)
+	local slot =
+		EdgeSlot.place(look("EdgeButtons"), cfg("EdgeSelf"), EdgeSlot.shown(player, PRESENCE), gui.AbsoluteSize.Y, s, P)
 	disc.Visible = slot ~= nil and not active
-	if slot then
+	if slot ~= nil then
 		disc.Size = UDim2.fromOffset(slot.size, slot.size)
 		disc.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
 	end
@@ -305,7 +308,7 @@ EdgeSlot.watch(player, PRESENCE, place)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 local function watchViewport()
 	local camera = workspace.CurrentCamera
-	if camera then
+	if camera ~= nil then
 		camera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
 	end
 	place()
@@ -343,8 +346,8 @@ end
 -- the living character's Humanoid and its root, or nil
 local function bodyOf(): (Humanoid?, BasePart?)
 	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if humanoid and humanoid.Health > 0 and humanoid.RootPart then
+	local humanoid = if character ~= nil then character:FindFirstChildOfClass(Names.Roblox.Humanoid) else nil
+	if humanoid ~= nil and humanoid.Health > 0 and humanoid.RootPart ~= nil then
 		return humanoid, humanoid.RootPart
 	end
 	return nil, nil
@@ -353,7 +356,7 @@ end
 -- the vertical flight from the keys, a gamepad and the touch keys: 1 up, -1 down, 0 none
 local function vertical(): number
 	local v = 0
-	if not UserInputService:GetFocusedTextBox() then
+	if UserInputService:GetFocusedTextBox() == nil then
 		if UserInputService:IsKeyDown(UP) then
 			v += 1
 		end
@@ -394,7 +397,7 @@ end
 local leave: (boolean) -> ()
 -- photo mode is one of the edge panels, one open at a time (EdgeSlot.panel, set below): turning it on closes another
 -- disc's panel, and another disc's panel opening turns it off
-local edge: EdgeSlot.Panel
+local edge
 
 local function frame(dt: number)
 	local camera = workspace.CurrentCamera
@@ -457,7 +460,7 @@ local function enter()
 	readouts()
 	place()
 	showOverlay(true)
-	RunService:BindToRenderStep(STEP_NAME, Enum.RenderPriority.Camera.Value + cfg("RenderAfter"), frame)
+	RunService:BindToRenderStep(Names.RenderStep, Enum.RenderPriority.Camera.Value + cfg("RenderAfter"), frame)
 	edge.open()
 end
 
@@ -467,8 +470,8 @@ leave = function(restoreCamera: boolean)
 		return
 	end
 	active = false
-	RunService:UnbindFromRenderStep(STEP_NAME)
-	if cameraWatch then
+	RunService:UnbindFromRenderStep(Names.RenderStep)
+	if cameraWatch ~= nil then
 		cameraWatch:Disconnect()
 		cameraWatch = nil
 	end
@@ -482,20 +485,20 @@ leave = function(restoreCamera: boolean)
 	UserInputService.MouseBehavior = mouseWas
 	showOverlay(false)
 	UserInputService.MouseIconEnabled = iconWas
-	if heldRoot then
+	if heldRoot ~= nil then
 		heldRoot.Anchored = anchoredWas
 		heldRoot = nil
 	end
-	if jumper then
+	if jumper ~= nil then
 		jumper:SetStateEnabled(Enum.HumanoidStateType.Jumping, jumpWas)
 		jumper = nil
 	end
 	player:SetAttribute(ATTRIBUTE, nil)
 	local camera = workspace.CurrentCamera
-	if restoreCamera and camera then
+	if restoreCamera and camera ~= nil then
 		-- a subject that has left the game (a respawn) is not put back, nor the view it was seen in
 		local subject = saved.CameraSubject
-		if subject and not subject:IsDescendantOf(game) then
+		if subject ~= nil and not subject:IsDescendantOf(game) then
 			saved.CameraSubject, saved.CFrame, saved.Focus = nil, nil, nil
 		end
 		PhotoRules.restore(camera, saved, CAMERA)
@@ -553,7 +556,7 @@ for _, entry in { { k = upKey, d = 1 }, { k = downKey, d = -1 } } do
 	end)
 end
 local function released(input: InputObject)
-	if flying[input] then
+	if flying[input] ~= nil then
 		local d = flying[input]
 		flying[input] = nil
 		local still = false
@@ -582,7 +585,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		local by = if input.KeyCode == FASTER then cfg("SpeedStep") else -cfg("SpeedStep")
 		speed = PhotoRules.step(speed, by, cfg("SpeedMin"), cfg("SpeedMax"))
 		readouts()
-	elseif isPress(input.UserInputType) and not drag then
+	elseif isPress(input.UserInputType) and drag == nil then
 		local mouse = input.UserInputType ~= Enum.UserInputType.Touch
 		drag = { input = input, mouse = mouse, at = os.clock(), moved = 0 }
 		if mouse then
@@ -600,7 +603,7 @@ UserInputService.InputChanged:Connect(function(input, processed)
 		local by = if input.Position.Z > 0 then -cfg("FovStep") else cfg("FovStep") -- wheel up narrows the view
 		fov = PhotoRules.step(fov, by, cfg("FovMin"), cfg("FovMax"))
 		readouts()
-	elseif drag and ((drag.mouse and t == Enum.UserInputType.MouseMovement) or input == drag.input) then
+	elseif drag ~= nil and ((drag.mouse and t == Enum.UserInputType.MouseMovement) or input == drag.input) then
 		local d = input.Delta
 		drag.moved += d.Magnitude
 		local k = rate(cfg(if drag.mouse then "MouseLook" else "TouchLook"))
@@ -610,7 +613,7 @@ end)
 
 UserInputService.InputEnded:Connect(function(input)
 	released(input)
-	if not (active and drag) then
+	if not active or drag == nil then
 		return
 	end
 	local ends = if drag.mouse then input.UserInputType == drag.input.UserInputType else input == drag.input
@@ -635,7 +638,7 @@ player:GetAttributeChangedSignal(LIFT):Connect(function()
 end)
 local function watchCharacter(character: Model)
 	leave(true)
-	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+	local humanoid = character:WaitForChild(Names.Roblox.Humanoid) :: Humanoid
 	humanoid.Died:Connect(function()
 		leave(true)
 	end)
@@ -644,7 +647,7 @@ player.CharacterAdded:Connect(watchCharacter)
 player.CharacterRemoving:Connect(function()
 	leave(true)
 end)
-if player.Character then
+if player.Character ~= nil then
 	task.spawn(watchCharacter, player.Character)
 end
 workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()

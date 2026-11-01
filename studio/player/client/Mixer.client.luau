@@ -16,18 +16,21 @@
 -- taxis). Chains that start elsewhere (voice chat's microphones, the listener) are left alone. Every legacy Sound
 -- (the classic character sounds) with no SoundGroup goes in a local SoundGroup at LegacyGroup's volume.
 -- It follows Workspace and SoundService as instances arrive (streamed carriers, the clients' own taxis, street cars and
--- NPC footsteps), and a Wire whose ends change. Nothing it makes or sets replicates.
+-- NPC footsteps), and a Wire whose ends change. Nothing it makes or sets replicates. Its names: SettingsNames.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Mixer. Mirror of
 -- studio/player/client/Mixer.client.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 
+local NAMES = "SettingsNames" -- the names module's own name: the one name read before it is
+
 local folder = script.Parent
-local MixerGraph = require(folder:WaitForChild("MixerGraph"))
-local SettingsRules = require(folder:WaitForChild("SettingsRules"))
-local settings = folder:WaitForChild("Config"):WaitForChild("Settings")
-local groups = settings:WaitForChild("Groups")
+local Names = require(folder:WaitForChild(NAMES))
+local MixerGraph = require(folder:WaitForChild(Names.Module.Graph))
+local SettingsRules = require(folder:WaitForChild(Names.Module.Rules))
+local settings = folder:WaitForChild(Names.Config.Player):WaitForChild(Names.Config.Settings)
+local groups = settings:WaitForChild(Names.Config.Groups)
 local function cfg(name: string): any
 	return settings:GetAttribute(name)
 end
@@ -49,8 +52,8 @@ local SOURCES = { AudioListener = true, AudioDeviceInput = true } -- chains that
 -- in a model with a Humanoid, at any depth: a character's or an NPC's
 local function inCharacter(inst: Instance): boolean
 	local m = inst:FindFirstAncestorWhichIsA("Model")
-	while m do
-		if m:FindFirstChildOfClass("Humanoid") then
+	while m ~= nil do
+		if m:FindFirstChildOfClass(Names.Roblox.Humanoid) ~= nil then
 			return true
 		end
 		m = m:FindFirstAncestorWhichIsA("Model")
@@ -58,17 +61,18 @@ local function inCharacter(inst: Instance): boolean
 	return false
 end
 
+local KIND = MixerGraph.KIND
 local graph = MixerGraph.new({
 	kind = function(inst: Instance): string
 		local class = inst.ClassName
 		if class == "AudioPlayer" then
-			return "player"
+			return KIND.Player
 		elseif OUTPUTS[class] then
-			return "output"
+			return KIND.Output
 		elseif not SOURCES[class] and string.sub(class, 1, #"Audio") == "Audio" then
-			return "node"
+			return KIND.Node
 		end
-		return "other"
+		return KIND.Other
 	end,
 	source = function(w: Wire): Instance?
 		return w.SourceInstance
@@ -84,12 +88,12 @@ local graph = MixerGraph.new({
 		return MixerGraph.classify({
 			tagged = CollectionService:HasTag(p, MUSIC_TAG),
 			character = inCharacter(p),
-			assetGroup = id and groups:GetAttribute("Asset" .. id),
+			assetGroup = if id ~= nil then groups:GetAttribute("Asset" .. id) else nil,
 		}, MAP)
 	end,
 	fader = function(source: Instance, group: string)
 		local f = Instance.new("AudioFader")
-		f.Name = "Mixer" .. group
+		f.Name = Names.FaderPrefix .. group
 		f.Parent = source
 		local w = Instance.new("Wire")
 		w.SourceInstance = source
@@ -104,7 +108,7 @@ local graph = MixerGraph.new({
 
 -- the legacy Sounds' group
 local legacy = Instance.new("SoundGroup")
-legacy.Name = "Mixer" .. LEGACY
+legacy.Name = Names.FaderPrefix .. LEGACY
 legacy.Parent = SoundService
 
 -- waiting Wires are tried again once, after the arrivals of the moment
@@ -129,7 +133,7 @@ local function take(inst: Instance)
 	local class = inst.ClassName
 	if class == "Wire" then
 		local w = inst :: Wire
-		if not watched[w] then
+		if watched[w] == nil then
 			watched[w] = true
 			w:GetPropertyChangedSignal("SourceInstance"):Connect(function()
 				consider(w)
@@ -141,7 +145,7 @@ local function take(inst: Instance)
 		consider(w)
 	elseif class == "Sound" then
 		local s = inst :: Sound
-		if not s.SoundGroup then
+		if s.SoundGroup == nil then
 			s.SoundGroup = legacy
 		end
 	end
@@ -159,7 +163,7 @@ local function apply(name: string)
 	end
 end
 for name, kind in rules.kinds do
-	if kind == "number" then
+	if kind == SettingsRules.KIND.Slider then
 		player:GetAttributeChangedSignal(PREFIX .. name):Connect(function()
 			apply(name)
 		end)

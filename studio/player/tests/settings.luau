@@ -1,5 +1,5 @@
--- Offline tests for the player settings (phase 5q: the pure modules studio/player/client/SettingsRules.luau and
--- studio/player/client/MixerGraph.luau). Run from the repo root:
+-- Offline tests for the player settings (phase 5q: the pure modules studio/player/client/SettingsRules.luau,
+-- studio/player/client/MixerGraph.luau and studio/player/client/SettingsNames.luau). Run from the repo root:
 --     luau studio/player/tests/settings.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The settings'
 -- values below are the tests' own (Kit.Settings.Client's shape, not its numbers), except the HUD geometry, which takes
@@ -7,6 +7,7 @@
 local SettingsRules = require("../client/SettingsRules")
 local EdgeSlot = require("../client/EdgeSlot")
 local MixerGraph = require("../client/MixerGraph")
+local SettingsNames = require("../client/SettingsNames")
 
 local passed, failed = 0, {}
 
@@ -51,8 +52,9 @@ local VERSION = 1
 
 -- ---------------------------------------------------------------- the rules
 test("rules: the names, kinds and order from the config", function()
-	truthy(R.kinds.Music == "number" and R.kinds.Effects == "number", "sliders are numbers")
-	truthy(R.kinds.ReduceMotion == "boolean", "toggles are booleans")
+	local K = SettingsRules.KIND
+	truthy(R.kinds.Music == K.Slider and R.kinds.Effects == K.Slider, "sliders are numbers")
+	truthy(R.kinds.ReduceMotion == SettingsRules.KIND.Toggle, "toggles are booleans")
 	truthy(table.concat(R.order, ",") == "Music,Ambience,Effects,ReduceMotion", "sliders then toggles")
 	truthy(R.defaults.Music == 1 and R.defaults.ReduceMotion == false, "defaults")
 end)
@@ -236,11 +238,12 @@ end)
 -- a mock audio tree: instances are tables { class, name, group (a player's) }; Wires { class = "Wire", from, to }
 local function mock()
 	local made = { faders = {}, wires = {} }
-	local KIND = { AudioPlayer = "player", AudioEmitter = "output", AudioDeviceOutput = "output",
-		AudioFader = "node", AudioFilter = "node" }
+	local K = MixerGraph.KIND
+	local KIND = { AudioPlayer = K.Player, AudioEmitter = K.Output, AudioDeviceOutput = K.Output,
+		AudioFader = K.Node, AudioFilter = K.Node }
 	local api = {
 		kind = function(inst)
-			return KIND[inst.class] or "other"
+			return KIND[inst.class] or K.Other
 		end,
 		source = function(w)
 			return w.from
@@ -317,8 +320,8 @@ test("mixer: idempotent", function()
 	local g = MixerGraph.new(api)
 	local p, e = inst("AudioPlayer", { group = "Effects" }), inst("AudioEmitter")
 	local w = wire(p, e)
-	truthy(g:consider(w) == "done", "inserted")
-	truthy(g:consider(w) == "done", "again: nothing to do")
+	truthy(g:consider(w) == MixerGraph.RESULT.Done, "inserted")
+	truthy(g:consider(w) == MixerGraph.RESULT.Done, "again: nothing to do")
 	g:consider(made.wires[1])
 	g:retry()
 	truthy(#made.faders == 1 and w.from == made.faders[1], "still one fader, still in place")
@@ -364,34 +367,55 @@ test("mixer: waits for streamed ends and chains, leaves foreign chains and other
 	local g = MixerGraph.new(api)
 	local p, e = inst("AudioPlayer", { group = "Effects" }), inst("AudioEmitter")
 	local w = wire(nil, e)
-	truthy(g:consider(w) == "pending", "no source yet")
+	truthy(g:consider(w) == MixerGraph.RESULT.Pending, "no source yet")
 	w.from = p
 	g:retry()
 	truthy(w.from == made.faders[1], "inserted once the source resolved")
 	-- a sizzle-style chain whose input wire comes later
 	local tableFader, e2 = inst("AudioFader"), inst("AudioEmitter")
 	local w2 = wire(tableFader, e2)
-	truthy(g:consider(w2) == "pending", "the chain is incomplete")
+	truthy(g:consider(w2) == MixerGraph.RESULT.Pending, "the chain is incomplete")
 	g:consider(wire(p, tableFader))
 	g:retry()
 	truthy(w2.from == made.faders[2] and made.faders[2].parent == tableFader, "inserted once the chain arrived")
 	-- voice chat: a microphone's chain is not the Mixer's
 	local mic = inst("AudioDeviceInput")
 	local w3 = wire(mic, inst("AudioEmitter"))
-	truthy(g:consider(w3) == "skip" and w3.from == mic, "a microphone's wire is left")
+	truthy(g:consider(w3) == MixerGraph.RESULT.Skip and w3.from == mic, "a microphone's wire is left")
 	-- the listener's output stays
 	local listener, out = inst("AudioListener"), inst("AudioDeviceOutput")
 	local w4 = wire(listener, out)
-	truthy(g:consider(w4) == "skip" and w4.from == listener, "the listener's output is left")
+	truthy(g:consider(w4) == MixerGraph.RESULT.Skip and w4.from == listener, "the listener's output is left")
 	-- a player wired straight to a device output (a UI sound) is grouped
 	local ui = inst("AudioPlayer", { group = "Effects" })
 	local w5 = wire(ui, out)
-	truthy(g:consider(w5) == "done" and w5.from ~= ui, "a non-spatial player is grouped")
+	truthy(g:consider(w5) == MixerGraph.RESULT.Done and w5.from ~= ui, "a non-spatial player is grouped")
 	-- a loop of wires between processors ends
 	local a, b = inst("AudioFader"), inst("AudioFader")
 	g:consider(wire(a, b))
 	g:consider(wire(b, a))
-	truthy(g:consider(wire(a, inst("AudioEmitter"))) == "skip", "a loop with no player ends, left alone")
+	truthy(g:consider(wire(a, inst("AudioEmitter"))) == MixerGraph.RESULT.Skip, "a loop with no player ends, left alone")
+end)
+
+-- every name a non-empty string, every table frozen
+test("names: frozen names, each a non-empty string", function()
+	local function walk(t, path: string)
+		truthy(table.isfrozen(t), path .. " is frozen")
+		for k, v in t do
+			if type(v) == "table" then
+				walk(v, path .. "." .. k)
+			else
+				truthy(type(v) == "string" and #v > 0, path .. "." .. k .. " is a name")
+			end
+		end
+	end
+	walk(SettingsNames, "SettingsNames")
+end)
+
+-- a setting's kind is the type of its value
+test("kinds: the types of the values", function()
+	truthy(type(0) == SettingsRules.KIND.Slider, "a volume is a number")
+	truthy(type(false) == SettingsRules.KIND.Toggle, "a switch is a boolean")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

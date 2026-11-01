@@ -122,12 +122,14 @@ class Floor:
         self.r, self.level, self.start = r, level, start
         self.step = r.WALK_STEP
         self.n = int(r.PLATE / self.step)
-        rects, circles = r.walk_obstacles(level)
+        rects, circles, sectors = r.walk_obstacles(level)
         kept = [o for o in r.OBST if o[0] == level and o[2] not in ("room", "raised")]
-        n_perim = len(rects) - 2 - len(kept)
+        n_perim = len(rects) - 2 - len(kept)   # rects: the perimeter, the cross's two arms, then the kept OBST
         names = ["perimeter wall/glass"] * n_perim + ["cross column"] * 2 + [o[1] for o in kept]
         cnames = [f"column ({x:g}, {y:g})" for (x, y) in r.COLS]
         cnames += ["club column ring"] * (len(circles) - len(cnames))
+        snames = [s[1] for s in r.SECTORS if s[0] == level and s[2] not in ("room", "raised")]   # parallel to sectors
+        assert len(snames) == len(sectors), "walk_obstacles' sector filter changed: update snames"
         self.cap = cap                      # clearances are capped here (render_plan: half the largest target width)
         bucket = self.bucket = 8
         P = r.PLATE
@@ -135,21 +137,28 @@ class Floor:
         for k, (x0, y0, x1, y1) in enumerate(rects):
             for i in range(max(0, int((x0 - cap) // bucket)), min(P // bucket, int((x1 + cap) // bucket)) + 1):
                 for j in range(max(0, int((y0 - cap) // bucket)), min(P // bucket, int((y1 + cap) // bucket)) + 1):
-                    grid.setdefault((i, j), ([], []))[0].append(((x0, y0, x1, y1), names[k]))
+                    grid.setdefault((i, j), ([], [], []))[0].append(((x0, y0, x1, y1), names[k]))
         for k, (x, y, rr) in enumerate(circles):
             for i in range(int((x - rr - cap) // bucket), int((x + rr + cap) // bucket) + 1):
                 for j in range(int((y - rr - cap) // bucket), int((y + rr + cap) // bucket) + 1):
-                    grid.setdefault((i, j), ([], []))[1].append(((x, y, rr), cnames[k]))
+                    grid.setdefault((i, j), ([], [], []))[1].append(((x, y, rr), cnames[k]))
+        for k, sec in enumerate(sectors):
+            x, y, rr = sec[0], sec[1], sec[3]
+            for i in range(int((x - rr - cap) // bucket), int((x + rr + cap) // bucket) + 1):
+                for j in range(int((y - rr - cap) // bucket), int((y + rr + cap) // bucket) + 1):
+                    grid.setdefault((i, j), ([], [], []))[2].append((sec, snames[k]))
         self.grid, self.cache = grid, {}
 
     def dists(self, x, y):
-        rs, cs = self.grid.get((int(x // self.bucket), int(y // self.bucket)), ((), ()))
+        rs, cs, ss = self.grid.get((int(x // self.bucket), int(y // self.bucket)), ((), (), ()))
         out = []
         for (x0, y0, x1, y1), nm in rs:
             dx, dy = max(x0 - x, 0, x - x1), max(y0 - y, 0, y - y1)
             out.append((math.hypot(dx, dy), nm, (x0, y0, x1, y1)))
         for (cx, cy, rr), nm in cs:
             out.append((max(0.0, math.hypot(x - cx, y - cy) - rr), nm, (cx, cy, rr)))
+        for sec, nm in ss:
+            out.append((self.r.sector_dist(x, y, sec), nm, sec))
         return out
 
     def clearance(self, i, j):

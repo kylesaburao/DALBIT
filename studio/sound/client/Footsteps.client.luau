@@ -1,3 +1,4 @@
+--!strict
 -- Footsteps by floor material (phase 5d, DECISIONS 5d-9; README section 14), on each client, for every player's
 -- character and every model tagged NpcTag (6a's NPCs). The footstep is Roblox's own: a player's is the Running sound
 -- RbxCharacterSounds makes in its root part on each client (a Sound, or an AudioPlayer under the new character
@@ -8,41 +9,67 @@
 -- own. A tagged NPC has no RbxCharacterSounds, so it gets its own Running AudioPlayer from the engine's footstep file
 -- (NpcAsset, NpcVolume, NpcSpeed) on an emitter in its root part (NpcMode, NpcNear, NpcFar), played while it moves
 -- faster than NpcMoving over a floor and isn't seated. Nothing it sets replicates. Values: Kit.Sound.Footsteps,
--- published by the server (Ambience).
+-- published by the server (Ambience). It reads every Interval seconds (Kit's cadence: FloorMaterial reads Air
+-- in flight, and an NPC's moving needs its speed, so it samples rather than follows events); a published value that
+-- isn't a number stops it with a warning.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitSound.Footsteps. Mirror of
 -- studio/sound/client/Footsteps.client.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local config = ReplicatedStorage:WaitForChild("SoundSync"):WaitForChild("Footsteps")
-local materials = config:WaitForChild("Materials")
-local groups = config:WaitForChild("Groups")
-local interval = config:GetAttribute("Interval")
-local probe = config:GetAttribute("Probe")
-local tag = config:GetAttribute("NpcTag")
-local moving = config:GetAttribute("NpcMoving")
+-- the names module's own name: the one name this script needs before it has the names
+local SOUND_NAMES = "SoundNames"
+local N = require((script.Parent :: Instance):WaitForChild(SOUND_NAMES)) :: typeof(require(script.Parent.SoundNames))
+
+local config = ReplicatedStorage:WaitForChild(N.Inst.SoundSync):WaitForChild(N.Inst.Footsteps)
+local materials = config:WaitForChild(N.Inst.Materials)
+local groups = config:WaitForChild(N.Inst.Groups)
+local interval = config:GetAttribute(N.Attr.Interval)
+local probe = config:GetAttribute(N.Attr.Probe)
+local tag = config:GetAttribute(N.Attr.NpcTag)
+local moving = config:GetAttribute(N.Attr.NpcMoving)
+if type(interval) ~= "number" or type(probe) ~= "number" or type(tag) ~= "string" or type(moving) ~= "number" then
+	warn(
+		"DalbitSound.Footsteps: SoundSync.Footsteps lacks its Interval, Probe, NpcTag or NpcMoving; no footstep sounds"
+	)
+	return
+end
 
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
 
--- per character model: its humanoid, root, footstep sound, the sound's own volume and speed, its group, and whether
--- the sound is this script's (an NPC's)
-local states = setmetatable({}, { __mode = "k" })
+-- one character model's footsteps: its humanoid, root, footstep sound (a player's Sound or AudioPlayer from
+-- RbxCharacterSounds, or an NPC's own AudioPlayer: typed any, as the two classes share Volume and PlaybackSpeed but
+-- not one type), the sound's own volume and speed, its group, and whether the sound is this script's (an NPC's)
+type Follow = {
+	model: Model,
+	humanoid: Humanoid,
+	root: BasePart,
+	own: boolean,
+	sound: any,
+	volume: number,
+	speed: number,
+	group: string?,
+}
+
+-- per character model, weak, so a model gone is dropped with it
+local states: { [Model]: Follow } = setmetatable({}, { __mode = "k" }) :: any
 
 -- an NPC's own running sound, wired to an emitter in its root part
-local function npcSound(root)
+local function npcSound(root: BasePart): AudioPlayer
 	local player = Instance.new("AudioPlayer")
-	player.Name = "Running"
-	player.Asset = config:GetAttribute("NpcAsset")
-	player.Volume = config:GetAttribute("NpcVolume")
-	player.PlaybackSpeed = config:GetAttribute("NpcSpeed")
+	player.Name = N.Inst.Running
+	player.Asset = config:GetAttribute(N.Attr.NpcAsset)
+	player.Volume = config:GetAttribute(N.Attr.NpcVolume)
+	player.PlaybackSpeed = config:GetAttribute(N.Attr.NpcSpeed)
 	player.Looping = true
 	player.Parent = root
 	local e = Instance.new("AudioEmitter")
-	e.Name = "RunningEmitter"
-	e.DistanceAttenuationMode = Enum.DistanceAttenuationMode[config:GetAttribute("NpcMode")]
-	e.DistanceAttenuationBounds = NumberRange.new(config:GetAttribute("NpcNear"), config:GetAttribute("NpcFar"))
+	e.Name = N.Inst.RunningEmitter
+	e.DistanceAttenuationMode = (Enum.DistanceAttenuationMode :: any)[config:GetAttribute(N.Attr.NpcMode)]
+	e.DistanceAttenuationBounds =
+		NumberRange.new(config:GetAttribute(N.Attr.NpcNear), config:GetAttribute(N.Attr.NpcFar))
 	e.Parent = root
 	local w = Instance.new("Wire")
 	w.SourceInstance = player
@@ -51,29 +78,42 @@ local function npcSound(root)
 	return player
 end
 
-local function follow(model, own)
-	local humanoid = model:FindFirstChildOfClass("Humanoid")
-	local root = humanoid and humanoid.RootPart
-	if not root then
-		return nil
+local function follow(model: Model, own: boolean): Follow?
+	local humanoid = model:FindFirstChildOfClass(N.Class.Humanoid) :: Humanoid?
+	local root = if humanoid ~= nil then humanoid.RootPart else nil
+	if humanoid == nil or root == nil then
+		return nil -- not spawned yet, or a model without a body: nothing to follow until it has one
 	end
 	local c = states[model]
-	if not c or c.root ~= root then
-		c = { model = model, humanoid = humanoid, root = root, own = own }
+	if c == nil or c.root ~= root then
+		c = {
+			model = model,
+			humanoid = humanoid,
+			root = root,
+			own = own,
+			sound = nil,
+			volume = 1,
+			speed = 1,
+			group = nil,
+		}
 		states[model] = c
 	end
-	if not (c.sound and c.sound.Parent == root) then
+	local f = c :: Follow
+	if not (f.sound ~= nil and f.sound.Parent == root) then
 		-- RbxCharacterSounds makes a player's after the character spawns, and makes it again on a rebind
-		c.sound, c.group = nil, nil
-		local s = root:FindFirstChild("Running") or (own and npcSound(root))
-		if s then
-			c.sound, c.volume, c.speed = s, s.Volume, s.PlaybackSpeed
+		f.sound, f.group = nil, nil
+		local s: any = root:FindFirstChild(N.Inst.Running)
+		if s == nil and own then
+			s = npcSound(root)
+		end
+		if s ~= nil then
+			f.sound, f.volume, f.speed = s, s.Volume, s.PlaybackSpeed
 		end
 	end
-	return c.sound and c
+	return if f.sound ~= nil then f else nil
 end
 
-local function floorMaterial(c)
+local function floorMaterial(c: Follow): Enum.Material?
 	local m = c.humanoid.FloorMaterial
 	if m ~= Enum.Material.Air then
 		return m
@@ -81,24 +121,28 @@ local function floorMaterial(c)
 	params.FilterDescendantsInstances = { c.model }
 	local reach = c.humanoid.HipHeight + c.root.Size.Y / 2 + probe
 	local hit = workspace:Raycast(c.root.Position, Vector3.new(0, -reach, 0), params)
-	return hit and hit.Material
+	return if hit ~= nil then hit.Material else nil
 end
 
-local function step(c)
+local function step(c: Follow)
 	local m = floorMaterial(c)
-	if m then
-		local group = materials:GetAttribute(m.Name)
+	if m ~= nil then
+		local found = materials:GetAttribute(m.Name)
+		local group = if type(found) == "string" then found else nil
 		if group ~= c.group then
 			c.group = group
-			local g = group and groups:FindFirstChild(group)
+			local g = if group ~= nil then groups:FindFirstChild(group) else nil
 			-- no group: the sound's own (a multiple of 1)
-			c.sound.Volume = c.volume * (g and g:GetAttribute("Volume") or 1)
-			c.sound.PlaybackSpeed = c.speed * (g and g:GetAttribute("Speed") or 1)
+			local volume = if g ~= nil then g:GetAttribute(N.Attr.Volume) else nil
+			local speed = if g ~= nil then g:GetAttribute(N.Attr.Speed) else nil
+			c.sound.Volume = c.volume * (if volume ~= nil then volume else 1)
+			c.sound.PlaybackSpeed = c.speed * (if speed ~= nil then speed else 1)
 		end
 	end
 	if c.own then
 		local v = c.root.AssemblyLinearVelocity
-		local walking = m ~= nil and not c.humanoid.Sit and Vector3.new(v.X, 0, v.Z).Magnitude > moving
+		-- the horizontal speed, squared on both sides: no allocation per check
+		local walking = m ~= nil and not c.humanoid.Sit and v.X * v.X + v.Z * v.Z > moving * moving
 		if walking and not c.sound.IsPlaying then
 			c.sound:Play()
 		elseif not walking and c.sound.IsPlaying then
@@ -109,14 +153,15 @@ end
 
 while true do
 	for _, player in Players:GetPlayers() do
-		local c = player.Character and follow(player.Character, false)
-		if c then
+		local character = player.Character
+		local c = if character ~= nil then follow(character, false) else nil
+		if c ~= nil then
 			step(c)
 		end
 	end
 	for _, model in CollectionService:GetTagged(tag) do
-		local c = model:IsA("Model") and follow(model, true)
-		if c then
+		local c = if model:IsA("Model") then follow(model, true) else nil
+		if c ~= nil then
 			step(c)
 		end
 	end

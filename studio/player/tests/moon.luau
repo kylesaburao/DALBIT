@@ -1,15 +1,16 @@
 -- Offline tests for the MOON panel (phase 6c1; docs/detail-notes/6c-design.md decisions 17, 20, 21, 22, 26, 28 and
 -- 29): the pure module studio/player/client/MoonRules.luau (numbers, the decoding of State and Config in the profile
 -- server's shapes, the tabs, SHOP's and OWNED's rows with STAFF use, the ALBUM's sets, STATS' lines, the disc's ring,
--- the toast queue and the layout arithmetic, the use of the shop's dances and emotes outside the panel (usable,
--- playable; EmoteList.shop on the house catalogue) and Kit.MoonPanel as published. Plan.luau and Kit.luau are passed
--- in as source text and loaded in a shim
+-- the toast queue and the layout arithmetic, the names (MoonNames, MoonRules.Ring), the use of the shop's dances and
+-- emotes outside the panel (usable, playable; EmoteList.shop on the house catalogue) and Kit.MoonPanel as published.
+-- Plan.luau and Kit.luau are passed in as source text and loaded in a shim
 -- environment (as studio/player/tests/events.luau's). Run from the repo root:
 --     luau studio/player/tests/moon.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The rules' tests use
 -- their own words and sizes (W, Kit's shape) where a value is worked by hand, so the expectations don't move when
 -- Kit's are tuned; Kit's own are checked at the end.
 local MoonRules = require("../client/MoonRules")
+local MoonNames = require("../client/MoonNames")
 local Catalogue = require("../../build/Catalogue")
 local EmoteList = require("../EmoteList")
 
@@ -566,6 +567,35 @@ test("gift targets: everyone in the server but the giver, by name", function()
 end)
 
 -- ---------------------------------------------------------------- Kit.MoonPanel
+-- ---------------------------------------------------------------- names
+-- a names table: frozen, every name its own key
+local function names(t, what: string)
+	truthy(table.isfrozen(t), what .. " frozen")
+	local n = 0
+	for k, v in t do
+		eq(v, k, what .. "." .. k)
+		n += 1
+	end
+	truthy(n > 0, what .. " not empty")
+end
+
+test("names: MoonNames' tables and MoonRules.Ring frozen, each name its key; ring gives only Ring's", function()
+	truthy(table.isfrozen(MoonNames), "MoonNames frozen")
+	names(MoonNames.Config, "Config")
+	names(MoonNames.Roblox, "Roblox")
+	names(MoonRules.Ring, "Ring")
+	for _, open in { false, true } do
+		for _, live in { false, true } do
+			for _, welcome in { false, true } do
+				for _, still in { false, true } do
+					local state = MoonRules.ring(open, live, welcome, still)
+					eq(MoonRules.Ring[state], state, "ring state " .. state)
+				end
+			end
+		end
+	end
+end)
+
 test("Kit: every entry publishes as an attribute, the spacing system is Kit.Display's, the contract Kit.Profile's", function()
 	for name, value in M do
 		local t = type(value)

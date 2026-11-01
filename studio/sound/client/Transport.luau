@@ -1,3 +1,4 @@
+--!strict
 -- The playlist music's transport (phase 5q, the staff's pause; README section 14): pure Luau, plain numbers, so the
 -- server's Playlists and every client's MusicSync share one rule and the offline tests (studio/sound/tests/transport.luau)
 -- drive it. A track is placed on the server clock by its start (the player's TrackStart attribute, a server time);
@@ -27,7 +28,7 @@
 local Transport = {}
 
 function Transport.at(start: number, pausedAt: number?, now: number): number
-	return pausedAt or now - start
+	return if pausedAt ~= nil then pausedAt else now - start
 end
 
 function Transport.pause(start: number, now: number, length: number): number
@@ -79,7 +80,7 @@ function Transport.client(s: State): (boolean, boolean, number?)
 	end
 	local at = Transport.at(s.start, s.pausedAt, s.now)
 	local seek = if math.abs(s.position - at) > s.tolerance then at else nil
-	if s.pausedAt then
+	if s.pausedAt ~= nil then
 		return s.playing, false, seek
 	end
 	-- inside the track: from its start to its end (TimeLength is 0 until it is known)

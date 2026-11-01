@@ -1,5 +1,5 @@
--- Offline tests for the updraft (brief 30: the pure module studio/player/client/UpdraftRules.luau, on the repo's Plan,
--- SkyGardenPlan and Kit.Updraft). Run from the repo root:
+-- Offline tests for the updraft (brief 30: the pure module studio/player/client/UpdraftRules.luau and its names,
+-- UpdraftNames, on the repo's Plan, SkyGardenPlan and Kit.Updraft). Run from the repo root:
 --     sh studio/player/tests/updraft.sh
 -- (it rebuilds the stubbed Kit copy this file requires, then runs it). It prints one line per test, the carries'
 -- measured peaks and times, and the totals; it exits with an error when a test fails.
@@ -8,6 +8,7 @@
 local Kit = require("./.kitcheck/Kit")
 local SkyGardenPlan = require("../../context/SkyGardenPlan")
 local Rules = require("../client/UpdraftRules")
+local Names = require("../client/UpdraftNames")
 
 local Plan = Kit.Plan
 local K = Kit.Updraft
@@ -438,6 +439,24 @@ test("a streak fades in and out, faint at its most", function()
 	local rl, tl = Rules.streak(K.StreakLife, K)
 	near(rl, K.StreakSpeed * K.StreakLife, "risen")
 	near(tl, 1, "gone at the end", 1e-9)
+end)
+
+test("names: UpdraftNames' and UpdraftRules' tables frozen; the owners Kit.Updraft's keys", function()
+	truthy(table.isfrozen(Names), "UpdraftNames frozen")
+	for what, t in { Attr = Names.Attr, Class = Names.Class, Kind = Rules.Kind } do
+		truthy(table.isfrozen(t), what .. " frozen")
+		for k, v in t do
+			truthy(v == k, what .. "." .. k .. " is its key")
+		end
+	end
+	truthy(table.isfrozen(Rules.Owner) and table.isfrozen(Rules.Axis), "Owner and Axis frozen")
+	for _, key in Rules.Owner do
+		truthy(type(K[key]) == "string", "Kit.Updraft." .. key .. " names an owner's path")
+	end
+	for _, e in edges do
+		truthy(table.find({ Rules.Axis.X, Rules.Axis.Y }, e.axis) ~= nil, e.name .. ": an Axis")
+		truthy(K[e.owner] ~= nil, e.name .. ": an Owner")
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

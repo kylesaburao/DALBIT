@@ -1,3 +1,4 @@
+--!strict
 -- The DJs' gear schedule (brief 18 items 52 to 57; the contract's mix sequence): pure Luau, plain numbers and tables,
 -- so each client's DjGear plays it on the DJ models and the offline tests (studio/club/tests/djplan.luau) drive it.
 -- Every time is a server time (workspace:GetServerTimeNow()); a step's contact lands on its event: a one-shot starts
@@ -77,6 +78,8 @@
 -- ModuleScript at ReplicatedStorage.DalbitClub.DjPlan. Mirror of studio/club/client/DjPlan.luau in the project folder.
 local DjPlan = {}
 
+-- a cue of the track's map (ClubCues.parse's; peak set on a drop flagged peak)
+export type Cue = { t: number, kind: string, peak: boolean? }
 export type Time = { length: number, hit: number?, loop: boolean, beats: number? }
 export type Times = { [string]: Time }
 export type IdleEntry = { club: number, hyped: number, beats: { number } }
@@ -110,47 +113,75 @@ local SECONDS_A_MINUTE = 60 -- a BPM's minute
 
 -- the priority of overlapping steps: a drop action over the mix, the mix over a build's filter, that over the blend,
 -- the blend over the crate dig, that over the idle
-DjPlan.PRIO = { idle = -1, dig = 0, blend = 1, build = 2, mix = 3, drop = 4 }
+DjPlan.PRIO = table.freeze({ idle = -1, dig = 0, blend = 1, build = 2, mix = 3, drop = 4 })
 -- the shared controls a step holds
 DjPlan.LAPTOP, DjPlan.MIXER, DjPlan.PHONES = "laptop", "mixer", "phones"
 
+-- the gear animations' base names (DjGearTimes' names, less a player's A/B variant)
+local ANIM = table.freeze({
+	load = "DjgLoad",
+	mixCue = "DjgMixCue",
+	phonesUp = "DjgPhonesUp",
+	jogFind = "DjgJogFind",
+	cue = "DjgCue",
+	play = "DjgPlay",
+	nudge = "DjgNudge",
+	fader = "DjgFader",
+	eqSwap = "DjgEqSwap",
+	filter = "DjgFilter",
+	dropSlam = "DjgDropSlam",
+})
+-- the cue kinds the plan reads (ClubCues.KIND's names)
+local CUE_KIND = table.freeze({ drop = "drop", build = "build" })
+-- the hash keys' separators: a draw's key and its time (the drop action, an idle slot's entry), an idle slot's length
+local DRAW_SEPARATOR, LENGTH_SEPARATOR = "@", "#"
+local TIME_FORMAT = "%.2f" -- a time as the cue map writes it (two decimals)
+local KEY_SEPARATOR = "@" -- between a step's name and its start in DjPlan.key
+
 -- the mix sequence's steps before PLAY, in order, and the control each holds (PLAYER: the incoming player)
 local PLAYER = "player"
-local BEFORE = {
-	{ "DjgLoad", DjPlan.LAPTOP },
-	{ "DjgMixCue", DjPlan.MIXER },
-	{ "DjgPhonesUp", DjPlan.PHONES },
-	{ "DjgJogFind", PLAYER },
-	{ "DjgCue", PLAYER },
-}
-local PLAY, NUDGE = "DjgPlay", "DjgNudge"
-local KEPT = { DjgCue = true, [PLAY] = true } -- the mix's steps never skipped late
-local BLEND = { "DjgFader", "DjgEqSwap" }
-local FILTER = "DjgFilter"
-local SLAM = "DjgDropSlam" -- the drop action on PLAY, the incoming player's
+local BEFORE: { { string } } = table.freeze({
+	table.freeze({ ANIM.load, DjPlan.LAPTOP }),
+	table.freeze({ ANIM.mixCue, DjPlan.MIXER }),
+	table.freeze({ ANIM.phonesUp, DjPlan.PHONES }),
+	table.freeze({ ANIM.jogFind, PLAYER }),
+	table.freeze({ ANIM.cue, PLAYER }),
+})
+local PLAY, NUDGE = ANIM.play, ANIM.nudge
+local KEPT = table.freeze({ [ANIM.cue] = true, [PLAY] = true }) -- the mix's steps never skipped late
+local BLEND = table.freeze({ ANIM.fader, ANIM.eqSwap })
+local FILTER = ANIM.filter
+local SLAM = ANIM.dropSlam -- the drop action on PLAY, the incoming player's
 
 function DjPlan.other(players: { string }, onAir: string): string
 	return if onAir == players[1] then players[2] else players[1]
 end
 
 function DjPlan.variant(times: Times, name: string, player: string?): string?
-	if player and times[name .. player] then
+	if player ~= nil and times[name .. player] ~= nil then
 		return name .. player
 	end
-	return if times[name] then name else nil
+	return if times[name] ~= nil then name else nil
 end
 
-local function step(times: Times, name: string, player: string?, start: number?, prio: number,
-	control: string?, length: number?): Step?
+local function step(
+	times: Times,
+	name: string,
+	player: string?,
+	start: number?,
+	prio: number,
+	control: string?,
+	length: number?
+): Step?
 	local v = DjPlan.variant(times, name, player)
-	if not v then
+	if v == nil then
 		return nil
 	end
 	local t = times[v]
 	return {
 		name = v,
-		start = start or 0,
-		length = length or t.length,
+		start = if start ~= nil then start else 0,
+		length = if length ~= nil then length else t.length,
 		hit = t.hit,
 		loop = t.loop,
 		prio = prio,
@@ -158,24 +189,27 @@ local function step(times: Times, name: string, player: string?, start: number?,
 	}
 end
 
+-- a step's contact second, 0 for none
+local function hitOf(s: Step): number
+	return if s.hit ~= nil then s.hit else 0
+end
+
 function DjPlan.mix(nextStart: number, incoming: string, times: Times, cfg: Cfg): { Step }
-	local out = {}
+	local out: { Step } = {}
 	local play = step(times, PLAY, incoming, nil, DjPlan.PRIO.mix, incoming)
-	if play then
-		play.keep = true
-	end
 	-- the chain's next start: PLAY's, or the start itself when PLAY is missing
 	local nextAt = nextStart
-	if play then
-		play.start = nextStart - (play.hit or 0)
+	if play ~= nil then
+		play.keep = true
+		play.start = nextStart - hitOf(play)
 		nextAt = play.start
 	end
 	for i = #BEFORE, 1, -1 do
 		local name, control = BEFORE[i][1], BEFORE[i][2]
-		local held = if name == "DjgPhonesUp" then cfg.phonesHold else nil
-		local s = step(times, name, incoming, nil, DjPlan.PRIO.mix, if control == PLAYER then incoming else control,
-			held)
-		if s then
+		local held = if name == ANIM.phonesUp then cfg.phonesHold else nil
+		local s =
+			step(times, name, incoming, nil, DjPlan.PRIO.mix, if control == PLAYER then incoming else control, held)
+		if s ~= nil then
 			s.start = nextAt - cfg.stepGap - s.length
 			s.keep = KEPT[name]
 			nextAt = s.start
@@ -183,24 +217,24 @@ function DjPlan.mix(nextStart: number, incoming: string, times: Times, cfg: Cfg)
 		end
 	end
 	local after = nextStart
-	if play then
+	if play ~= nil then
 		table.insert(out, play)
 		after = play.start + play.length
 	end
 	local nudge = step(times, NUDGE, incoming, after + cfg.stepGap, DjPlan.PRIO.mix, incoming)
-	if nudge then
+	if nudge ~= nil then
 		table.insert(out, nudge)
 	end
 	return out
 end
 
 function DjPlan.blend(from: number, mixEnd: number, incoming: string, times: Times, cfg: Cfg): { Step }
-	local out = {}
+	local out: { Step } = {}
 	local at, i, missed = from, 0, 0
 	while missed < #BLEND do
 		local s = step(times, BLEND[i % #BLEND + 1], incoming, at, DjPlan.PRIO.blend, DjPlan.MIXER)
 		i += 1
-		if not s then
+		if s == nil then
 			missed += 1
 		elseif at + s.length > mixEnd then
 			break
@@ -229,14 +263,14 @@ function DjPlan.dropAction(key: string, t: number, peak: boolean, cfg: Cfg): str
 	if peak then
 		return cfg.peakDrop
 	end
-	local names, total = {}, 0
+	local names: { string }, total = {}, 0
 	for name, w in cfg.dropWeights do
 		table.insert(names, name)
 		total += w
 	end
 	table.sort(names) -- the same order on every client
 	-- the cue's time as the map writes it (two decimals), so float noise never changes the draw
-	local u = hash(key .. "@" .. string.format("%.2f", t)) / TWO_32 * total
+	local u = hash(key .. DRAW_SEPARATOR .. string.format(TIME_FORMAT, t)) / TWO_32 * total
 	for _, name in names do
 		u -= cfg.dropWeights[name]
 		if u < 0 then
@@ -249,20 +283,20 @@ end
 function DjPlan.drop(key: string, t: number, peak: boolean, incoming: string, times: Times, cfg: Cfg): Step?
 	local name = DjPlan.dropAction(key, t, peak, cfg)
 	local s = step(times, name, incoming, nil, DjPlan.PRIO.drop, if name == SLAM then incoming else DjPlan.MIXER)
-	if s then
-		s.start = t - (s.hit or 0)
+	if s ~= nil then
+		s.start = t - hitOf(s)
 	end
 	return s
 end
 
-function DjPlan.builds(cues: { { t: number, kind: string } }, trackStart: number, times: Times): { Step }
-	local out = {}
+function DjPlan.builds(cues: { Cue }, trackStart: number, times: Times): { Step }
+	local out: { Step } = {}
 	for i, c in cues do
-		if c.kind == "build" then
+		if c.kind == CUE_KIND.build then
 			local s = step(times, FILTER, nil, trackStart + c.t, DjPlan.PRIO.build, DjPlan.MIXER)
-			if s then
+			if s ~= nil then
 				for j = i + 1, #cues do
-					if cues[j].kind == "drop" then
+					if cues[j].kind == CUE_KIND.drop then
 						s.length = cues[j].t - c.t
 						break
 					end
@@ -282,45 +316,50 @@ export type DeckState = {
 	into: string?,
 	players: { string },
 	key: string?,
-	cues: { { t: number, kind: string, peak: boolean? } },
+	cues: { Cue },
 	times: Times,
 	cfg: Cfg,
 }
 
 function DjPlan.deck(s: DeckState): { Step }
-	local out = {}
-	local function add(list)
+	local out: { Step } = {}
+	local function add(list: { Step })
 		for _, x in list do
 			table.insert(out, x)
 		end
 	end
 	-- the mix after the last start: from the nudge's end (its player, now on air) until the mix completes
-	if s.trackStart and s.mixEnd then
+	local trackStart, mixEnd = s.trackStart, s.mixEnd
+	if trackStart ~= nil and mixEnd ~= nil then
 		local intoAir = s.onAir
-		local before = DjPlan.mix(s.trackStart, intoAir, s.times, s.cfg)
+		local before = DjPlan.mix(trackStart, intoAir, s.times, s.cfg)
 		local last = before[#before]
-		local from = if last and last.start + last.length > s.trackStart then last.start + last.length else s.trackStart
+		local from = if last ~= nil and last.start + last.length > trackStart
+			then last.start + last.length
+			else trackStart
 		add(before)
-		add(DjPlan.blend(from + s.cfg.stepGap, s.mixEnd, intoAir, s.times, s.cfg))
+		add(DjPlan.blend(from + s.cfg.stepGap, mixEnd, intoAir, s.times, s.cfg))
 	end
 	-- the next mix, its PLAY on nextStart, into s.into (the player not on air when not given)
 	-- the next mix's first kept step (CUE, else PLAY): no drop action reaches past it
 	local guard = math.huge
-	if s.nextStart then
-		for _, x in DjPlan.mix(s.nextStart, s.into or DjPlan.other(s.players, s.onAir), s.times, s.cfg) do
+	if s.nextStart ~= nil then
+		local into = if s.into ~= nil then s.into else DjPlan.other(s.players, s.onAir)
+		for _, x in DjPlan.mix(s.nextStart, into, s.times, s.cfg) do
 			table.insert(out, x)
 			if x.keep then
 				guard = math.min(guard, x.start)
 			end
 		end
 	end
-	if s.trackStart and s.key then
-		add(DjPlan.builds(s.cues, s.trackStart, s.times))
+	local key = s.key
+	if trackStart ~= nil and key ~= nil then
+		add(DjPlan.builds(s.cues, trackStart, s.times))
 		for _, c in s.cues do
-			if c.kind == "drop" then
-				local d = DjPlan.drop(s.key, s.trackStart + c.t, c.peak == true, DjPlan.other(s.players, s.onAir),
-					s.times, s.cfg)
-				if d and d.start < guard then
+			if c.kind == CUE_KIND.drop then
+				local d =
+					DjPlan.drop(key, trackStart + c.t, c.peak == true, DjPlan.other(s.players, s.onAir), s.times, s.cfg)
+				if d ~= nil and d.start < guard then
 					d.length = math.min(d.length, guard - d.start)
 					table.insert(out, d)
 				end
@@ -337,7 +376,7 @@ export type IdleState = {
 	downbeat: number,
 	bpm: number?,
 	key: string?,
-	cues: { { t: number, kind: string, peak: boolean? } },
+	cues: { Cue },
 	onAir: string,
 	players: { string },
 	hyped: boolean,
@@ -346,37 +385,37 @@ export type IdleState = {
 	cfg: Cfg,
 }
 
-DjPlan.FREE_DECK = "DjgJogFind" -- the idle entry that preps the free deck: these steps on it, in turn
-local FREE_STEPS = { "DjgJogFind", "DjgCue" }
+DjPlan.FREE_DECK = ANIM.jogFind -- the idle entry that preps the free deck: these steps on it, in turn
+local FREE_STEPS = table.freeze({ ANIM.jogFind, ANIM.cue })
 local DIG = BEFORE[1][1] -- the crate dig: the mix's laptop load, mid-track
 local function stamp(t: number): string
-	return string.format("%.2f", t) -- a server time as every client writes it, so float noise never changes a draw
+	return string.format(TIME_FORMAT, t) -- a server time as every client writes it, so float noise never changes a draw
 end
 
 function DjPlan.dig(s: IdleState): Step?
 	local cfg = s.cfg
-	if s.company or not (s.trackStart and s.nextStart and s.bpm and s.bpm > 0) then
+	local trackStart, nextStart, bpm = s.trackStart, s.nextStart, s.bpm
+	if s.company or trackStart == nil or nextStart == nil or bpm == nil or not (bpm > 0) then
 		return nil
 	end
-	local trackStart, nextStart = s.trackStart :: number, s.nextStart :: number
-	local beat = SECONDS_A_MINUTE / (s.bpm :: number)
+	local beat = SECONDS_A_MINUTE / bpm
 	local bar = cfg.barBeats * beat
 	local origin = trackStart + s.downbeat
 	local load = step(s.times, DIG, nil, nil, DjPlan.PRIO.dig, DjPlan.LAPTOP)
-	if not load then
+	if load == nil then
 		return nil
 	end
 	-- after the mix completes, ending before the next mix's first step
-	local from = s.mixEnd or (trackStart + cfg.mixPhrases * cfg.phraseBeats * beat)
+	local from = if s.mixEnd ~= nil then s.mixEnd else trackStart + cfg.mixPhrases * cfg.phraseBeats * beat
 	local to = nextStart
 	local mix = DjPlan.mix(nextStart, DjPlan.other(s.players, s.onAir), s.times, cfg)
-	if mix[1] then
+	if mix[1] ~= nil then
 		to = mix[1].start
 	end
 	local clear = cfg.dropClear * beat
-	local blocked = {}
+	local blocked: { { number } } = {}
 	for _, c in s.cues do
-		if c.kind == "drop" then
+		if c.kind == CUE_KIND.drop then
 			table.insert(blocked, { trackStart + c.t - clear, trackStart + c.t + clear })
 		end
 	end
@@ -397,7 +436,8 @@ function DjPlan.dig(s: IdleState): Step?
 	local mid = math.floor(((trackStart + nextStart) / 2 - origin) / bar + 0.5)
 	local reach = math.ceil((nextStart - trackStart) / bar)
 	for d = 0, reach do
-		for _, k in (if d == 0 then { mid } else { mid - d, mid + d }) do
+		local bars: { number } = if d == 0 then { mid } else { mid - d, mid + d }
+		for _, k in bars do
 			local at = origin + k * bar
 			if fits(at) then
 				load.start = at
@@ -411,14 +451,14 @@ end
 
 function DjPlan.idle(s: IdleState): { Step }
 	local cfg = s.cfg
-	local out = {}
-	if not (s.trackStart and s.nextStart and s.key and s.bpm and s.bpm > 0) then
+	local out: { Step } = {}
+	local trackStart, nextStart, key, bpm = s.trackStart, s.nextStart, s.key, s.bpm
+	if trackStart == nil or nextStart == nil or key == nil or bpm == nil or not (bpm > 0) then
 		return out
 	end
-	local key, nextStart = s.key :: string, s.nextStart :: number
-	local beat = SECONDS_A_MINUTE / (s.bpm :: number)
+	local beat = SECONDS_A_MINUTE / bpm
 	local bar = cfg.barBeats * beat
-	local origin = (s.trackStart :: number) + s.downbeat
+	local origin = trackStart + s.downbeat
 	local free = DjPlan.other(s.players, s.onAir)
 	local function listed(name: string): boolean
 		if name == DjPlan.FREE_DECK then
@@ -426,14 +466,14 @@ function DjPlan.idle(s: IdleState): { Step }
 				return false
 			end
 			for _, n in FREE_STEPS do
-				if not DjPlan.variant(s.times, n, free) then
+				if DjPlan.variant(s.times, n, free) == nil then
 					return false
 				end
 			end
 		end
 		return true
 	end
-	local names = {}
+	local names: { string } = {}
 	for name, e in cfg.idle do
 		if (if s.hyped then e.hyped else e.club) > 0 and listed(name) then
 			table.insert(names, name)
@@ -445,7 +485,7 @@ function DjPlan.idle(s: IdleState): { Step }
 	end
 	-- the entry for a slot at t, never `last` (unless it is the only one) nor `skip`
 	local function draw(t: number, last: string?, skip: string?): string?
-		local pick, total = {}, 0
+		local pick: { string }, total = {}, 0
 		for _, name in names do
 			if (name ~= last or #names == 1) and name ~= skip then
 				local e = cfg.idle[name]
@@ -453,7 +493,7 @@ function DjPlan.idle(s: IdleState): { Step }
 				total += if s.hyped then e.hyped else e.club
 			end
 		end
-		local u = hash(key .. "@" .. stamp(t)) / TWO_32 * total
+		local u = hash(key .. DRAW_SEPARATOR .. stamp(t)) / TWO_32 * total
 		for _, name in pick do
 			local e = cfg.idle[name]
 			u -= if s.hyped then e.hyped else e.club
@@ -466,33 +506,34 @@ function DjPlan.idle(s: IdleState): { Step }
 	-- a slot's end: its drawn length in whole bars, on the next bar line from the first downbeat
 	local function ending(t: number, name: string): number
 		local lo, hi = cfg.idle[name].beats[1], cfg.idle[name].beats[2]
-		local bars = math.floor(hash(key .. "#" .. stamp(t)) / TWO_32 * ((hi - lo) / cfg.barBeats + 1))
+		local bars = math.floor(hash(key .. LENGTH_SEPARATOR .. stamp(t)) / TWO_32 * ((hi - lo) / cfg.barBeats + 1))
 		local want = t + (lo + bars * cfg.barBeats) * beat
 		return math.min(origin + math.ceil((want - origin) / bar) * bar, nextStart)
 	end
 	local dig = DjPlan.dig(s)
-	local t, last = s.trackStart :: number, nil
+	local t: number, last: string? = trackStart, nil
 	while t < nextStart do
-		if dig and t >= dig.start then
+		if dig ~= nil and t >= dig.start then
 			table.insert(out, dig)
 			t = dig.start + dig.length
 			dig = nil
 			continue
 		end
-		local name = draw(t, last)
-		if not name then
+		local drawn = draw(t, last)
+		if drawn == nil then
 			break
 		end
+		local name: string = drawn
 		local e = ending(t, name)
-		if dig and dig.start < e then
+		if dig ~= nil and dig.start < e then
 			e = dig.start
 		end
 		if name == DjPlan.FREE_DECK then
 			-- JogFind and CUE in turn on the free player, as many as fit; none fitting, another entry
-			local steps, at, i = {}, t, 0
+			local steps: { Step }, at, i = {}, t, 0
 			while true do
 				local x = step(s.times, FREE_STEPS[i % #FREE_STEPS + 1], free, at, DjPlan.PRIO.idle, free)
-				if not x or at + x.length > e then
+				if x == nil or at + x.length > e then
 					break
 				end
 				x.entry = name
@@ -502,7 +543,7 @@ function DjPlan.idle(s: IdleState): { Step }
 			end
 			if #steps < #FREE_STEPS then
 				name = draw(t, last, DjPlan.FREE_DECK) :: string
-				e = math.min(ending(t, name), if dig then dig.start else nextStart)
+				e = math.min(ending(t, name), if dig ~= nil then dig.start else nextStart)
 			else
 				for _, x in steps do
 					table.insert(out, x)
@@ -512,7 +553,7 @@ function DjPlan.idle(s: IdleState): { Step }
 			end
 		end
 		local times = s.times[name]
-		local control = if name == "DjgPhonesUp" then DjPlan.PHONES elseif times then DjPlan.MIXER else nil
+		local control = if name == ANIM.phonesUp then DjPlan.PHONES elseif times ~= nil then DjPlan.MIXER else nil
 		table.insert(out, {
 			name = name,
 			start = t,
@@ -531,7 +572,7 @@ export type Mixed = { into: string, start: number }
 
 function DjPlan.onAirFor(mixes: { Mixed }, trackStart: number?, onAir: string, tolerance: number): string
 	for _, mixed in mixes do
-		if trackStart and math.abs(trackStart - mixed.start) <= tolerance then
+		if trackStart ~= nil and math.abs(trackStart - mixed.start) <= tolerance then
 			return mixed.into
 		end
 	end
@@ -540,7 +581,7 @@ end
 
 function DjPlan.intoFor(mixes: { Mixed }, nextStart: number?, onAir: string, players: { string }): string
 	for _, mixed in mixes do
-		if nextStart and mixed.start == nextStart then
+		if nextStart ~= nil and mixed.start == nextStart then
 			return mixed.into
 		end
 	end
@@ -557,22 +598,22 @@ function DjPlan.aside(nextStart: number, into: string, times: Times, cfg: Cfg, w
 end
 
 function DjPlan.at(steps: { Step }, now: number): (Step?, number)
-	local best = nil
+	local best: Step? = nil
 	for _, x in steps do
 		if now >= x.start and now < x.start + x.length then
-			if not best or x.prio > best.prio or (x.prio == best.prio and x.start < best.start) then
+			if best == nil or x.prio > best.prio or (x.prio == best.prio and x.start < best.start) then
 				best = x
 			end
 		end
 	end
-	return best, if best then now - best.start else 0
+	return best, if best ~= nil then now - best.start else 0
 end
 
 function DjPlan.late(s: Step, elapsed: number, cfg: Cfg): boolean
 	if s.loop or s.keep then
 		return false
 	end
-	return elapsed > (s.hit or cfg.lateShare * s.length)
+	return elapsed > (if s.hit ~= nil then s.hit else cfg.lateShare * s.length)
 end
 
 function DjPlan.busy(steps: { Step }, control: string, now: number): boolean
@@ -585,7 +626,7 @@ function DjPlan.busy(steps: { Step }, control: string, now: number): boolean
 end
 
 function DjPlan.key(s: Step): string
-	return s.name .. "@" .. s.start
+	return s.name .. KEY_SEPARATOR .. s.start
 end
 
 function DjPlan.has(steps: { Step }, key: string): boolean
@@ -610,14 +651,15 @@ export type PrepState = {
 }
 
 local SOUTH = 1
-DjPlan.PREP = {
-	south = { player = "DjgPrepJogA", phones = "DjgPrepPhonesS" },
-	north = { laptop = "DjgPrepLaptop", player = "DjgPrepJogB", phones = "DjgPrepPhonesN" },
-}
+DjPlan.PREP = table.freeze({
+	south = table.freeze({ player = "DjgPrepJogA", phones = "DjgPrepPhonesS" }),
+	north = table.freeze({ laptop = "DjgPrepLaptop", player = "DjgPrepJogB", phones = "DjgPrepPhonesN" }),
+})
 
 function DjPlan.prep(s: PrepState): string?
 	local now, cfg = s.now, s.cfg
-	local beat = if s.bpm and s.bpm > 0 then SECONDS_A_MINUTE / s.bpm else 0
+	local bpm = s.bpm
+	local beat = if bpm ~= nil and bpm > 0 then SECONDS_A_MINUTE / bpm else 0
 	for _, d in s.drops do
 		if now >= d - cfg.prepYield and now < d + cfg.hypeBeats * beat then
 			return nil
@@ -627,11 +669,11 @@ function DjPlan.prep(s: PrepState): string?
 		return control ~= s.onAir and not DjPlan.busy(s.deckSteps, control, now)
 	end
 	local function listed(name: string): string?
-		return if s.times[name] then name else nil
+		return if s.times[name] ~= nil then name else nil
 	end
 	if s.side == SOUTH then
 		local a = s.players[1]
-		if free(a) and listed(DjPlan.PREP.south.player) then
+		if free(a) and listed(DjPlan.PREP.south.player) ~= nil then
 			return DjPlan.PREP.south.player
 		end
 		if free(DjPlan.PHONES) then
@@ -640,10 +682,10 @@ function DjPlan.prep(s: PrepState): string?
 		return nil
 	end
 	local b = s.players[2]
-	if free(DjPlan.LAPTOP) and listed(DjPlan.PREP.north.laptop) then
+	if free(DjPlan.LAPTOP) and listed(DjPlan.PREP.north.laptop) ~= nil then
 		return DjPlan.PREP.north.laptop
 	end
-	if free(b) and listed(DjPlan.PREP.north.player) then
+	if free(b) and listed(DjPlan.PREP.north.player) ~= nil then
 		return DjPlan.PREP.north.player
 	end
 	return listed(DjPlan.PREP.north.phones)

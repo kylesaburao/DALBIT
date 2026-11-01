@@ -1,3 +1,4 @@
+--!strict
 -- A visiting DJ's guest set in ECLIPSE (6b2, docs/detail-notes/6b-design.md decisions 56 and 72): the celebrity visits'
 -- way in to the club's booth, and the guest set's rules. Pure Luau, plain tables, so ClubLife (which plays the set) and
 -- the celebrity runtime (ServerScriptService.DalbitCeleb's Celeb, which asks for it through a thin adapter) share one
@@ -69,9 +70,11 @@ local function asked(star: string): (Request?, number?)
 end
 
 function GuestSet.start(body: any, star: string, opts: { [string]: any }?): boolean
-	assert(type(body) == "table" and body.model ~= nil and type(star) == "string",
-		"GuestSet.start: the star's body (the house's NPC) and a star key")
-	if asked(star) then
+	assert(
+		type(body) == "table" and body.model ~= nil and type(star) == "string",
+		"GuestSet.start: the star's body (the house's NPC) and a star key"
+	)
+	if asked(star) ~= nil then
 		return false
 	end
 	table.insert(board.list, { body = body, star = star, opts = opts or {}, stopped = false, taken = false })
@@ -81,11 +84,11 @@ end
 
 function GuestSet.stop(star: string): boolean
 	local r, i = asked(star)
-	if not r then
+	if r == nil then
 		return false
 	end
 	r.stopped = true
-	if not r.taken then
+	if r.taken == false then
 		table.remove(board.list, i) -- the club never took it up: nothing to end, its body given back where it stands
 		board.shown[star] = nil
 	end
@@ -98,19 +101,23 @@ end
 
 function GuestSet.next(): Request?
 	local r = board.list[1] -- the oldest: a stopped one the club took is still its own until it finishes it
-	if r then
+	if r ~= nil then
 		r.taken = true
 	end
 	return r
 end
 
 function GuestSet.show(star: string, on: boolean)
-	board.shown[star] = if on then true else nil
+	if on then
+		board.shown[star] = true
+	else
+		board.shown[star] = nil
+	end
 end
 
 function GuestSet.finish(req: Request)
 	local i = table.find(board.list, req)
-	if i then
+	if i ~= nil then
 		table.remove(board.list, i)
 	end
 end
@@ -132,11 +139,11 @@ function GuestSet.replaced(primary: number, n: number): number?
 end
 
 function GuestSet.freeSide(held: { [number]: boolean }, preferred: number, sides: number): number?
-	if not held[preferred] then
+	if held[preferred] ~= true then
 		return preferred
 	end
 	for s = 1, sides do
-		if not held[s] then
+		if held[s] ~= true then
 			return s
 		end
 	end

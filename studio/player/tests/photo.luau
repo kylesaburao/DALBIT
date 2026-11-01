@@ -1,11 +1,13 @@
--- Offline tests for photo mode (phase 5q): the pure module studio/player/client/PhotoRules.luau (the camera's sphere
--- clamp, the speed and FOV steps, the look, the tap, and the bookkeeping that puts the camera, the ScreenGuis and the
--- core UI back as they were) on stand-ins, and Kit.PhotoMode as published. Plan.luau and Kit.luau are passed in as
--- source text and loaded in a shim environment (as studio/player/tests/edge.luau's). Run from the repo root:
+-- Offline tests for photo mode (phase 5q): its names (studio/player/client/PhotoNames.luau) and the pure module
+-- studio/player/client/PhotoRules.luau (the camera's sphere clamp, the speed and FOV steps, the look, the tap, and the
+-- bookkeeping that puts the camera, the ScreenGuis and the core UI back as they were) on stand-ins, and Kit.PhotoMode
+-- as published. Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
+-- studio/player/tests/edge.luau's). Run from the repo root:
 --     luau studio/player/tests/photo.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local PhotoRules = require("../client/PhotoRules")
 local EdgeSlot = require("../client/EdgeSlot")
+local PhotoNames = require("../client/PhotoNames")
 
 local planSrc, kitSrc = ...
 assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
@@ -375,6 +377,21 @@ test("no middle dot and English only in the text", function()
 			end
 		end
 	end
+end)
+
+-- every name a non-empty string, every table frozen
+test("names: frozen names, each a non-empty string", function()
+	local function walk(t, path: string)
+		truthy(table.isfrozen(t), path .. " is frozen")
+		for k, v in t do
+			if type(v) == "table" then
+				walk(v, path .. "." .. k)
+			else
+				truthy(type(v) == "string" and #v > 0, path .. "." .. k .. " is a name")
+			end
+		end
+	end
+	walk(PhotoNames, "PhotoNames")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

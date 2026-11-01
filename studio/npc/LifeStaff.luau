@@ -35,6 +35,7 @@ local LifeWalk = require(DalbitNpcs.LifeWalk) :: any
 local LifeWalkers = require(DalbitNpcs.LifeWalkers) :: any
 local Food = require(DalbitNpcs.LifeFood) :: any
 local LifeJobs = require(DalbitNpcs.LifeJobs) :: any
+local LifeSpeech = require(DalbitNpcs.LifeSpeech) :: any
 
 local Kit, Machine, Staff, HouseLooks = D.Kit, D.Machine, D.Staff, D.HouseLooks
 local NpcBody, NpcWalk, HouseRules = D.NpcBody, D.NpcWalk, D.HouseRules
@@ -273,6 +274,7 @@ local function serverStep(s: Staffer, now: number)
 			end
 		end
 		s.prevState = s.m.state
+		LifeSpeech.speakJob(s) -- the job's line in a chat bubble, as it begins acting on it
 		local goal = Staff.goal(s.m)
 		s.want = goal and serverWant(s, goal) or nil
 		if s.want then

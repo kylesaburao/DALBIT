@@ -65,6 +65,7 @@ local Clubbers = require("../Clubbers")
 local ClubSpots = require("../ClubSpots")
 local Garments = require("../Garments")
 local SeatPrompt = require("../SeatPrompt")
+local StaffLines = require("../StaffLines")
 local DjGearTimes = require("../../club/client/DjGearTimes")
 
 local okKit, Kit = pcall(require, "./.kitcheck/Kit")
@@ -1183,6 +1184,18 @@ test("Kit.Party: five private rooms (the north four and the soban room), the glo
 end)
 
 -- ---------------------------------------------------------------- totals
+test("Kit.Npc.Speech.Greeters: roster roles saying StaffLines actions that have lines", function()
+	local roles = {}
+	for _, e in N.Staff do
+		roles[e.role] = true
+	end
+	for role, action in N.Speech.Greeters do
+		truthy(roles[role] ~= nil, "Greeters names role '" .. role .. "', which no Kit.Npc.Staff entry has")
+		truthy(StaffLines.ACTION[action] ~= nil, "Greeters." .. role .. " says '" .. action .. "', not a StaffLines action")
+		truthy(StaffLines.LINES[action] ~= nil and #StaffLines.LINES[action] > 0, action .. " has no lines")
+	end
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "), 0)
