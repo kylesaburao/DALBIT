@@ -113,6 +113,20 @@ test("picked and hold: Unavailable with nothing tapped, Rest when tapped, Lit wh
 	eq(MoonAlbumFace.hold(MoonAlbumFace.picked(album("seoah"), "ira")), STATE.Rest, "another card in hand")
 end)
 
+test("living: side by flip, only the tapped card moves, none when missing or unknown", function()
+	local ira = find(album(nil), "ira")
+	local front = MoonAlbumFace.living(ira, false, nil, true)
+	eq(front and front.back, false, "face up: the front")
+	eq(front and front.live, false, "untapped: still")
+	local back = MoonAlbumFace.living(ira, true, "ira", true)
+	eq(back and back.back, true, "flipped: the back")
+	eq(back and back.live, true, "the tapped card moves")
+	local other = MoonAlbumFace.living(find(album(nil), "seoah"), false, "ira", true)
+	eq(other and other.live, false, "another card tapped: still")
+	eq(MoonAlbumFace.living(find(album(nil), "suzu"), false, "suzu", true), nil, "a missing card: none")
+	eq(MoonAlbumFace.living(ira, false, "ira", false), nil, "a star LivingCard doesn't know: none")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("FAILED: " .. table.concat(failed, ", "))

@@ -10,6 +10,10 @@
 --       the tapped card `id` (MoonHudState's pickedCard) among the album's collected cards; nil when none
 --   MoonAlbumFace.hold(picked) -> HudNames.State
 --       HOLD's state: Unavailable with no collected card tapped, Lit while the tapped card is in hand, else Rest
+--   MoonAlbumFace.living(card, flipped, pickedId, known) -> Living?
+--       a collected card's living photocard (LivingCard, the user's answers 7 and 15): { back, live }, its painted back
+--       shown while flipped (else its front) and live (the person moves) for the tapped card alone; nil for a missing
+--       card or a star LivingCard doesn't know (`known` false), which keep the face's words
 -- A card's and HOLD's states are HudNames.State's. Names (frozen): MoonAlbumFace.Kind (Missing, Front, Back) and the
 -- HudText text role names a face uses (.Role), written here so the module stays free of the Roblox API.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonAlbumFace. Mirror of studio/player/client/MoonAlbumFace.luau in
@@ -27,6 +31,8 @@ export type Words = { [string]: any }
 export type Card = MoonRules.Card
 -- one line of a card's words: its role, and `large` for the missing card's one glyph
 export type Line = { words: string, role: string, large: boolean }
+-- a collected card's living photocard: the side shown and whether the person moves
+export type Living = { back: boolean, live: boolean }
 export type Face = {
 	kind: string,
 	state: HudNames.State, -- its ring's strength
@@ -87,6 +93,13 @@ function MoonAlbumFace.hold(picked: Card?): HudNames.State
 		return STATE.Unavailable
 	end
 	return if picked.held then STATE.Lit else STATE.Rest
+end
+
+function MoonAlbumFace.living(card: Card, flipped: boolean, pickedId: string?, known: boolean): Living?
+	if not card.collected or not known then
+		return nil
+	end
+	return { back = flipped, live = card.id == pickedId }
 end
 
 return table.freeze(MoonAlbumFace)
