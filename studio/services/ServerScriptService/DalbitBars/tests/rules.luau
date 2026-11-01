@@ -44,16 +44,17 @@ local function truthy(v, what: string)
 	end
 end
 
--- a cast over plan tops { x0, y0, x1, y1, z }: the highest under `from` (the first surface straight down), else nil
+-- a cast over plan tops { x0, y0, x1, y1, z, own? }: the highest under `from` (the first surface straight down) and
+-- whether it is the seat's own (own true), else nil
 local function caster(tops, from: number)
-	return function(x: number, y: number): number?
-		local best
+	return function(x: number, y: number): (number?, boolean?)
+		local best, own
 		for _, t in tops do
 			if x >= t[1] and x <= t[3] and y >= t[2] and y <= t[4] and t[5] <= from and (best == nil or t[5] > best) then
-				best = t[5]
+				best, own = t[5], t[6] == true
 			end
 		end
-		return best
+		return best, own
 	end
 end
 
@@ -164,6 +165,70 @@ test("spots: a seat with no top in front gets false for every piece (SeatServe.l
 	eq(spots[2], false, "no top for the second either")
 end)
 
+-- a U booth's corner seat facing north, its table off to its right (east) and ahead: nothing straight ahead (the
+-- table's west edge a stud east of the seat, its south edge an arm's depth ahead)
+local corner = { x = 0, y = 0, z = Plan.SEAT_Z, lx = 0, ly = 1 }
+local h = Plan.BOOTH_TABLE_HALF
+local cx, cy = h + 1, h + Plan.BOOTH_ARM
+local boothTop = Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T
+local function onRect(s, r, radius: number): boolean
+	return s.x - radius >= r[1] - 1e-9 and s.x + radius <= r[3] + 1e-9 and s.y - radius >= r[2] - 1e-9
+		and s.y + radius <= r[4] + 1e-9
+end
+
+test("spots: a corner seat with nothing straight ahead turns to its table; the pieces stand wholly on it", function()
+	local tableTop = { cx - h, cy - h, cx + h, cy + h, boothTop, true }
+	local radii = { 0.25, 0.15, 0.15 }
+	local spots = BarRules.spots(corner, radii, caster({ tableTop }, corner.z + L.Over), {}, L)
+	for i, s in spots do
+		truthy(s, "spot " .. i)
+		near(s.z, boothTop, "on the table's top")
+		truthy(onRect(s, tableTop, radii[i]), "spot " .. i .. " wholly on the table")
+		truthy(math.abs(s.yaw - BarRules.yawOf(corner.lx, corner.ly)) > 1e-6, "turned from the facing toward the table")
+	end
+end)
+
+test("spots: of the ways turned, the seat's own table before a nearer, higher rail's cap that takes the item", function()
+	local tableTop = { cx - h, cy - h, cx + h, cy + h, boothTop, true }
+	local r = 0.25
+	-- a glass rail at the seat's left (west), nearer than the table's corner and higher, its cap as wide as the item
+	local rail = { -0.8, 0.3, -0.8 + 2 * r, L.Reach, corner.z + L.Over - 0.1 }
+	local spot = BarRules.spots(corner, { r }, caster({ tableTop, rail }, corner.z + L.Over), {}, L)[1]
+	truthy(spot, "a place")
+	near(spot.z, boothTop, "on the table, not the rail")
+end)
+
+test("spots: of the ways turned onto no top of the seat's own, a nearer rail's cap too narrow for the item is none", function()
+	local tableTop = { cx - h, cy - h, cx + h, cy + h, boothTop }
+	local r = 0.25
+	local rail = { -0.8, 0.3, -0.8 + r, L.Reach, corner.z + L.Over - 0.1 }
+	local spot = BarRules.spots(corner, { r }, caster({ tableTop, rail }, corner.z + L.Over), {}, L)[1]
+	truthy(spot, "a place")
+	near(spot.z, boothTop, "on the table, not the rail")
+end)
+
+test("spots: on a profiled top (a field over its edge band) the pieces stand on the field", function()
+	local band = 0.3
+	local edge = { cx - h, cy - h, cx + h, cy + h, boothTop - 0.04, true }
+	local field = { cx - h + band, cy - h + band, cx + h - band, cy + h - band, boothTop, true }
+	local radii = { 0.25, 0.15 }
+	local spots = BarRules.spots(corner, radii, caster({ edge, field }, corner.z + L.Over), {}, L)
+	for i, s in spots do
+		truthy(s, "spot " .. i)
+		near(s.z, boothTop, "on the field's height")
+		truthy(onRect(s, field, radii[i]), "spot " .. i .. " wholly on the field")
+	end
+end)
+
+test("spots: past the first thing above the seat, what stands beyond (a chair's arm across the table) is no top", function()
+	local seat = { x = 0, y = 0, z = Plan.SEAT_Z, lx = 1, ly = 0 }
+	local low = { 2, -1, 4, 1, Plan.LOUNGE_TABLE_H }
+	local arm = { 5, -1, 5.5, 1, Plan.SEAT_Z + 0.6 }
+	local spot = BarRules.spots(seat, { 0.1 }, caster({ low, arm }, seat.z + L.Over), {}, L)[1]
+	truthy(spot, "a place")
+	near(spot.z, Plan.LOUNGE_TABLE_H, "on the low table, not the higher arm past it")
+end)
+
 test("yaw: a facing's plan yaw is the build's FACE_* convention", function()
 	near(BarRules.yawOf(0, 1), Plan.FACE_N, "north")
 	near(BarRules.yawOf(-1, 0), Plan.FACE_W, "west")
@@ -193,8 +258,9 @@ test("tower: tiers of n x n coupes, top first, each tier a coupe's height up on 
 		end
 	end
 	near(t.height, TW.Tiers * h, "its height")
-	-- a VIP booth's table takes it, tray and all
-	truthy(t.trayR + TW.Tray.Margin + TW.Tray.Rim <= Plan.BOOTH_TABLE_HALF, "on a VIP booth's table")
+	-- its footprint is Kit's (the Build keeps a VIP booth table's props off it), and a VIP booth's table takes it
+	near(t.trayR + TW.Tray.Margin + TW.Tray.Rim, TW.Footprint, "Kit.Bars.Tower.Footprint: the tray's rim")
+	truthy(TW.Footprint <= Plan.BOOTH_TABLE_HALF, "on a VIP booth's table")
 end)
 
 -- ---------------------------------------------------------------- totals

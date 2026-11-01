@@ -1,11 +1,14 @@
 -- Offline cross-reference tests for the celebrity visits' data (phase 6b2): Kit.Celeb in the real Kit against
--- CelebLookData, CelebRules, Kit.Npc and Kit.Palette; CelebLookData against HouseLookData's catalogue items and skins,
--- Garments' kinds and every other look pool (no twins); and no U+00B7 in either. Run from the repo root with
+-- CelebLookData, CelebRules, Kit.Npc, Kit.Palette and Plan (the photographer's post); CelebLookData against
+-- HouseLookData's catalogue items and skins, Garments' kinds and every other look pool (no twins); and no U+00B7 in
+-- either. Run from the repo root with
 -- studio/services/ServerScriptService/DalbitCeleb/tests/run.sh, which first makes the stubbed Kit copy this file loads
 -- (studio/npc/tests/kit.sh's step one; studio/npc/tests/kit.luau's header says why Kit needs it offline).
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local Kit = require("../../../../npc/tests/.kitcheck/Kit")
+local Plan = require("../../../../npc/tests/.kitcheck/Plan")
 local CelebLookData = require("../CelebLookData")
+local HouseRules = require("../../../../npc/HouseRules")
 local CelebRules = require("../CelebRules")
 local CelebPrompts = require("../CelebPrompts")
 local HouseLookData = require("../../../../npc/HouseLookData")
@@ -265,6 +268,74 @@ test("HEXA's guest set (56): every visit's itinerary reaches the club's venue", 
 	end
 end)
 
+test("the photographer's post (49): clear of the host desk, its neighbours and the desk's approach", function()
+	local P = Plan
+	local pp = C.PhotoPost
+	local at = HouseRules.post(pp.rect, pp.side, pp.gap).at
+	-- a path agent's room round it (Life's place looks for a clear box of 2 * AgentRadius there)
+	local room = Kit.Npc.AgentRadius
+	local function gap(r)
+		local dx = math.max(r[1] - at[1], 0, at[1] - r[3])
+		local dy = math.max(r[2] - at[2], 0, at[2] - r[4])
+		return math.sqrt(dx * dx + dy * dy)
+	end
+	for _, name in { "HOST_DESK", "MEAT_FRIDGE", "CORE" } do
+		check(gap(P[name]) >= room, string.format("the post (%.1f, %.1f) is within the agent's room of %s", at[1],
+			at[2], name))
+	end
+	check(pp.gap >= room, "the post stands nearer its side than the agent's room")
+	-- off the core door's lane to the hall and the host desk's primary approach (Plan.TARGETS' "host desk")
+	check(at[1] - room > P.CORE_DOOR[2] or at[1] + room < P.CORE_DOOR[1], "the post stands in the core door's lane")
+	local desk
+	for _, t in P.TARGETS do
+		if t.level == "main" and t.name == "host desk" then
+			desk = t
+		end
+	end
+	check(desk, "no Plan target host desk")
+	local d = desk.points[1]
+	check(math.abs(at[1] - d[1]) - room >= desk.width / 2 or math.abs(at[2] - d[2]) - room >= desk.width / 2,
+		"the post stands on the host desk's approach")
+end)
+
+test("the ECLIPSE leg's standing places: on the VIP ledge, off the tiles and the rail spots; a set's party fits",
+	function()
+	local P, CL = Plan, Kit.ClubLife
+	local st = C.ClubStands
+	local room, spacing = CL.GuestSet.Room, CL.SpotSpacing
+	local L = P.VIP_LEDGE
+	local function dist(a, b)
+		return math.sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2)
+	end
+	check(#st.at > 0, "no standing place")
+	for i, p in st.at do
+		check(p[1] - room >= L[1] and p[1] + room <= L[3] and p[2] - room >= L[2] and p[2] + room <= L[4],
+			"place " .. i .. " off the VIP ledge")
+		for _, q in P.CLUB_VIP_DANCE_SPOTS do
+			check(dist(p, q) >= spacing, "place " .. i .. " crowds a dance tile")
+		end
+		-- the rail group's spots (UNBROKEN's members walk there for HEXA's set, claimed apart): never crowded
+		for j, q in CL.GuestSet.Rail do
+			check(dist(p, q) >= spacing, "place " .. i .. " crowds rail spot " .. j)
+		end
+		for j = i + 1, #st.at do
+			check(dist(p, st.at[j]) >= spacing, "places " .. i .. " and " .. j .. " crowd each other")
+		end
+	end
+	-- the largest party a guest set's star brings (the star, the most of each entourage role) on the ledge outside the
+	-- club event: the tiles ClubLife leaves (VipMax at most taken) and the standing places
+	local most = 1
+	for _, range in C.Entourage do
+		most += range[2]
+	end
+	local ledge = #P.CLUB_VIP_DANCE_SPOTS - CL.VipMax + #st.at
+	for star, s in C.Stars do
+		if s.guestSet then
+			check(ledge >= most, string.format("%s's party of %d has %d places on the ledge", star, most, ledge))
+		end
+	end
+end)
+
 -- a colour as Kit's offline stub makes it (Color3: { R, G, B } in 0..1)
 local function isColour(v): boolean
 	return type(v) == "table" and type(v.R) == "number" and type(v.G) == "number" and type(v.B) == "number"
@@ -379,6 +450,44 @@ test("animations: every Celeb animation in Kit.Npc.Anim with its id; the once-of
 	end
 	for _, name in { C.ArriveAnim, C.ToastAnim, C.WalkAnims.Manager } do
 		check(Kit.Npc.Anim[name], tostring(name) .. " is no animation")
+	end
+end)
+
+-- items the captures showed rendering against an intent (the catalogue names are the tests' own): the Business Coat
+-- in plain Gray renders light greige, never a black suit; Top Knot - Black is a thin flat slice on the Woman Head
+-- (docs/detail-notes/6a/catalog.md)
+local LIGHT_COAT, TOP_KNOT, WOMAN_HEAD = "Business Coat - Gray", "Top Knot - Black", "Woman Head"
+
+test("the look-check's fixes: dark suits on the bodyguards and managers; no top knot on a Woman Head", function()
+	for _, role in { "Bodyguard", "Manager" } do
+		for _, l in CelebLookData.ENTOURAGE[role] do
+			for _, it in l.layered do
+				check(it.name ~= LIGHT_COAT, l.name .. " wears the light grey coat, not a dark suit")
+			end
+		end
+	end
+	for _, e in celebLooks() do
+		check(not (e.look.head.name == WOMAN_HEAD and e.look.hair.name == TOP_KNOT), e.where .. ": the top knot on a "
+			.. "Woman Head reads as a flat slice")
+	end
+end)
+
+test("a chain or a harness is never worn under a jacket; MARA JUNG is the tallest star with her chain", function()
+	for _, e in celebLooks() do
+		local l = e.look
+		if table.find(l.garments, "Chain") or table.find(l.garments, "Harness") then
+			for _, it in l.layered do
+				check(it.kind ~= "Jacket", e.where .. ": a chain or harness under " .. it.name)
+			end
+		end
+	end
+	local mara = CelebLookData.STARS[C.Stars.mara_jung.look]
+	check(table.find(mara.garments, "Chain"), "MARA JUNG's steel chain")
+	for id, star in C.Stars do
+		if id ~= "mara_jung" then
+			local other = CelebLookData.STARS[star.look]
+			check(mara.scales.height > other.scales.height, "MARA JUNG not taller than " .. id)
+		end
 	end
 end)
 

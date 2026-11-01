@@ -11,10 +11,14 @@
 --                                 -- text: text, font (an Enum.Font name), ink, align ("Left", "Center", "Right") }
 --   CelebCard.texts(faces)        -- pure: every word on a card's faces, in order
 --   CelebCard.Margin              -- the type's inset from every edge, a share of the face's width
+--   CelebCard.grip(cfg)           -- pure: the card in the hand (cfg.Card.grip) as moves from the fingers' point in
+--                                 -- the hand's own axes (x right, y up, z back): { out (studs along -z), tilt
+--                                 -- (radians about x, its top leaning toward +z), up (studs along the turned card's
+--                                 -- y to its centre) }, applied in that order, so the tilt pivots at the pinch
 --   CelebCard.model(starId, cfg)  -- the card in the place: a Model holding the Part "Card" with both SurfaceGuis,
 --                                 -- its PrimaryPart the card, unanchored, weightless and with no collisions (the hand
 --                                 -- that holds it welds it)
--- The offline tests (tests/card.luau) drive faces and texts with the real Kit.Celeb.
+-- The offline tests (tests/card.luau) drive faces, texts and grip with the real Kit.Celeb.
 local CelebCard = {}
 
 -- a node's shapes, all in shares of the face: x and y from the top left, w and h its size
@@ -290,6 +294,11 @@ local function paint(parent: Instance, nodes, width: number)
 		g.ZIndex = i
 		g.Parent = parent
 	end
+end
+
+function CelebCard.grip(cfg): { out: number, tilt: number, up: number }
+	local g = cfg.Card.grip
+	return { out = g.out, tilt = math.rad(g.tilt), up = cfg.Card.size[2] * g.up }
 end
 
 function CelebCard.model(starId: string, cfg): Model
