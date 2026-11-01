@@ -8,7 +8,10 @@
 --     and one stud along each plan axis, so a client turns DroneShow's plan points into world points).
 --     drones.tick(night, at, now): an event night's own show (DroneShow.due: the night's middle, by the count's place
 --       `at` in the cycle), once per night; none while a show is live (that night counts as shown).
---     drones.begin(now): a show from now (the staff's DRONES chip and /drones); nothing while one is live.
+--     drones.begin(now): a show from now (the staff's DRONES START and /drones); nothing while one is live.
+--     drones.stop(now): ends the live show now (the staff's DRONES STOP and /drones off): DronesEnd set to now
+--       (DroneShow.cut), so every client's Drones, hum and screens see it end; nothing while none is live. An event
+--       night whose show is stopped stays shown.
 --     drones.length: the show's seconds (DroneShow.timeline).
 -- A show is SkySync's DronesStart and DronesEnd (server times); it is live while DronesStart <= now < DronesEnd. Each
 -- new show writes DronesEnd first and DronesStart second, in the same frame (b3's swarm hum wakes on either and runs
@@ -28,6 +31,7 @@ type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
 export type Drones = {
 	tick: (DroneShow.Night, number, number) -> (),
 	begin: (number) -> (),
+	stop: (number) -> (),
 	length: number,
 }
 
@@ -69,7 +73,15 @@ function SkyDrones.start(Kit: KitApi, sync: Instance, period: number, dusk: numb
 		end
 	end
 
-	return { tick = tick, begin = begin, length = length }
+	-- the live show ends now: only DronesEnd moves (to now), so it is no longer live for anyone
+	local function stop(now: number)
+		local finish = DroneShow.cut(now, sync:GetAttribute(ATTR.DronesStart), sync:GetAttribute(ATTR.DronesEnd))
+		if finish ~= nil then
+			sync:SetAttribute(ATTR.DronesEnd, finish)
+		end
+	end
+
+	return { tick = tick, begin = begin, stop = stop, length = length }
 end
 
 return table.freeze(SkyDrones)

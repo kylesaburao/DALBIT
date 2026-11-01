@@ -125,7 +125,8 @@
 -- attribute and LockReason on its Panel (EventNights' LockAttribute and LockReason). Sky cues are never locked.
 -- The drone light show (SkyDrones, brief 34): every EventNights.tick the server hands the night and the count's place
 -- to SkyDrones, which starts an event night's own show at the night's middle (SkyNames.Attr's DronesStart and
--- DronesEnd); ("Drones", On), the panel's DRONES chip, and "/drones" (DroneConfig.Commands) start one now.
+-- DronesEnd); ("Drones", On), the panel's DRONES START, and "/drones" (DroneConfig.Commands) start one now;
+-- ("Drones", Off), the panel's DRONES STOP, and "/drones off" end the live one now (SkyDrones.stop).
 -- ECLIPSE's LIGHTS cues (b4 features design section 1): ("Lights", kind), the panel's LIGHTS row, and "/lights <kind>"
 -- (LightsRow.Commands; any case), kind one of ReplicatedStorage.DalbitClub.ClubLightsNames.KINDS, go to the club's
 -- ServerScriptService.DalbitClub.ClubLights.request; never locked, so event nights take them too.
@@ -771,7 +772,7 @@ local function cues(list: { string }, set: (string, Player) -> ()): Target
 	}
 end
 local eventValues = { E.on, E.off }
-local droneValues = { DroneConfig.On }
+local droneValues = { DroneConfig.On, DroneConfig.Off }
 local targets: { [string]: Target } = {
 	[REQ.Cue] = cues(skyCues, setCue),
 	[REQ.RainCue] = cues(rainCues, setRainCue),
@@ -820,13 +821,18 @@ local targets: { [string]: Target } = {
 		end,
 	},
 	[REQ.Drones] = {
-		set = function()
-			drones.begin(workspace:GetServerTimeNow())
+		set = function(value: string)
+			local now = workspace:GetServerTimeNow()
+			if value == DroneConfig.Off then
+				drones.stop(now)
+			else
+				drones.begin(now)
+			end
 		end,
 		ok = function(value: string): string?
 			return StaffRules.cue(droneValues, value)
 		end,
-		-- "/drones" alone starts one
+		-- "/drones" alone starts one; "/drones off" ends the live one
 		chat = function(rest: string): string?
 			local word = StaffRules.word(droneValues, rest)
 			return if word ~= nil then word else DroneConfig.On

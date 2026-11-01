@@ -28,6 +28,9 @@
 --   DroneShow.live(now, start, finish)
 --                                   -- whether a show is live at server time `now`: start <= now < finish, both numbers
 --                                   -- (SkySync's DronesStart and DronesEnd)
+--   DroneShow.cut(now, start, finish) -> number?
+--                                   -- the DronesEnd that ends the live show at `now` (now itself), nil when no show
+--                                   -- is live (nothing to end)
 -- ModuleScript at ReplicatedStorage.DalbitSky.DroneShow. Mirror of studio/sky/client/DroneShow.luau in the project
 -- folder.
 local N = require("./SkyNames")
@@ -316,6 +319,10 @@ end
 
 function DroneShow.live(now: number, start: unknown, finish: unknown): boolean
 	return type(start) == "number" and type(finish) == "number" and start <= now and now < finish
+end
+
+function DroneShow.cut(now: number, start: unknown, finish: unknown): number?
+	return if DroneShow.live(now, start, finish) then now else nil
 end
 
 return table.freeze(DroneShow)

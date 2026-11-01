@@ -17,8 +17,10 @@
 --                             MouseLeave, so its hover is cleared instead)
 --   EdgeDiscRules.period(motion, breathe, pulse) -> number?: seconds of one glow cycle for a motion (breathe for Breathe,
 --                             pulse for Pulse; nil for Still), with Kit.Display's BreathePeriod and PulsePeriod passed in
---   EdgeDiscRules.driven(state, hovered, reduce) -> boolean: whether an outside level (EdgeDisc.level) drives the glow
---                             now: only where a motion would run (at rest, not hovered, reduce off)
+--   EdgeDiscRules.driven(state, hovered, reduce) -> boolean: whether an outside level (EdgeDisc.level) drives the ring
+--                             and glow now: at rest or lit, not hovered, reduce off (never unavailable)
+--   EdgeDiscRules.ringFloor(state, rest, dim) -> number: the main ring's transparency at level 0: `rest` (its resting
+--                             look) at rest, `dim` (a dimmer lit ring) while lit; with Kit.Display's strengths passed in
 --   EdgeDiscRules.glowAt(level, rest, lit, clear, peak) -> (ring, glow): the main ring's and the glow ring's
 --                             transparency for a level 0..1 (held to 0..1): the ring from `rest` (0) to `lit` (1), the
 --                             glow from `clear` (0) to `peak` (1), with Kit.Display's strengths passed in
@@ -71,7 +73,11 @@ function EdgeDiscRules.period(motion: HudNames.Motion, breathe: number, pulse: n
 end
 
 function EdgeDiscRules.driven(state: HudNames.State, hovered: boolean, reduce: boolean): boolean
-	return state == State.Rest and not hovered and not reduce
+	return (state == State.Rest or state == State.Lit) and not hovered and not reduce
+end
+
+function EdgeDiscRules.ringFloor(state: HudNames.State, rest: number, dim: number): number
+	return if state == State.Lit then dim else rest
 end
 
 function EdgeDiscRules.glowAt(level: number, rest: number, lit: number, clear: number, peak: number): (number, number)

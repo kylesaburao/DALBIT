@@ -25,6 +25,7 @@
 --   DroneConfig.Wordmark       -- 달빛 MOONLIGHT as stroked glyphs: each glyph's advance and strokes in a cell
 --                              -- one unit tall (u right, v up), gap between glyphs; fit to Width, centred
 --   DroneConfig.On             -- the staff request's value (SkyNames.Request.Drones): start a show now
+--   DroneConfig.Off            -- the staff request's other value: end the live show now
 --   DroneConfig.Commands       -- the staff chat commands whose alias the sky keeps here, by SkyNames.Command key
 --   DroneConfig.Attributes     -- what each attribute the show adds to SkySync (and its Drones Configuration) holds
 -- ModuleScript at ReplicatedStorage.DalbitSky.DroneConfig. Mirror of studio/sky/client/DroneConfig.luau in the
@@ -160,8 +161,10 @@ DroneConfig.Wordmark = table.freeze({
 })
 
 DroneConfig.On = "On"
+DroneConfig.Off = "Off"
 
-DroneConfig.Commands = table.freeze({ drones = "/drones" }) -- "/drones" starts a show now
+DroneConfig.Commands = table.freeze({ drones = "/drones" }) -- "/drones" (or "/drones on") starts a show now,
+-- "/drones off" ends the live one
 
 DroneConfig.Attributes = table.freeze({
 	[N.Attr.DronesStart] = "the server time the show in force started; written after DronesEnd, in the same frame",
