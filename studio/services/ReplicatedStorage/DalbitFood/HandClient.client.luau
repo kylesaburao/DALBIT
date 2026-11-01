@@ -5,7 +5,8 @@
 -- (the phone), HandInterp (others' hands), HandArm (which arm, the lean, a pause), and the glue modules HandScene (the
 -- table read from the place), HandRig (the IK arm) and HandOutline (the glows and the ghost). Every value is
 -- Kit.Food.Hand's; every name Hand's, Spots' or Kit's.
---   On while the character's Hand.ATTR.HandOn is true (the server sets it from the seat or an Open table's reach). Then:
+--   On while the character's Hand.ATTR.HandOn is true (the server sets it from the seat at any table, spots or none, or
+-- an Open table's reach), on the table Hand.ATTR.HandKey names (started again when it changes). Then:
 -- the cursor decides what is hovered and clicked: the item its ray is on (HandTarget.under: the ray's hit, else the
 -- topmost footprint at its point on the table, else nothing), or holding something (HandTarget.heldUnder) the glass
 -- under it while the held kind pours (outlined, and a click pours into it), else the spot under its point, and your
@@ -527,7 +528,7 @@ local function start(character: Model)
 		warnOnce("nokey", "HandOn with no table's spots near (C1): the hand stays off")
 		return
 	end
-	local scene = HandScene.new(key, T)
+	local scene = HandScene.new(key, humanoid.SeatPart, T)
 	local rig = HandRig.new(character, HandArm.chain(T.Arm, player:GetAttribute(T.LeftHandedAttr)), T)
 	if scene == nil or rig == nil then
 		return
@@ -596,6 +597,8 @@ local function watch(character: Model)
 		end
 	end
 	charScope:add(character:GetAttributeChangedSignal(ATTR.HandOn):Connect(update))
+	-- another table while the hand stays on (from an Open table to a seat): the hand again on that table
+	charScope:add(character:GetAttributeChangedSignal(ATTR.HandKey):Connect(update))
 	-- LEFT-HANDED switched: the rig again on the other arm
 	charScope:add(player:GetAttributeChangedSignal(T.LeftHandedAttr):Connect(update))
 	charScope:add(character.AncestryChanged:Connect(function(_, parent)

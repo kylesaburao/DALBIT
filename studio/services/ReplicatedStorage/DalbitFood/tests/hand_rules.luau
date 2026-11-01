@@ -178,6 +178,43 @@ test("itemKind: a Hand.ITEM kind by its name, nil for any other string", functio
 	eq(Hand.itemKind(I.Glass .. Hand.SEP), nil, "not a kind")
 end)
 
+-- ---------------------------------------------------------------- the table the hand is on, per serving path
+-- The hand is the one way to pick (Interact.click picks nothing), so every place food is served has to turn it on: the
+-- table you sit at, whatever lies or is written there, else an Open table you stand still at.
+test("handKey: a grill table you sit at is the hand's table", function()
+	eq(HandRules.handKey("GrillTable_3", nil), "GrillTable_3")
+end)
+
+test(
+	"handKey: a tablet place you sit at with no spots (a bar stool, an ECLIPSE or UMBRA seat, the cart, the jeongja)",
+	function()
+		-- a tablet place has no setting, so no spot is ever written there; its seat alone turns the hand on
+		for _, key in { "GlassBar_1", "Eclipse_1", "Umbra_1", "Cart_1", "Jeongja_1" } do
+			eq(HandRules.handKey(key, nil), key, key)
+		end
+	end
+)
+
+test("handKey: a seat group with no tablet (the bar lounge, the loungers, the hall lounge)", function()
+	for _, key in { "GlassBar_Lounge", "Cart_Garden", "Cart_Lounge" } do
+		eq(HandRules.handKey(key, nil), key, key)
+	end
+end)
+
+test("handKey: standing still at an Open table; your seat beats an Open table beside it; else none", function()
+	eq(HandRules.handKey(nil, "Hall_2"), "Hall_2", "standing at an Open table")
+	eq(HandRules.handKey("Umbra_1", "Hall_2"), "Umbra_1", "seated: the seat's table")
+	eq(HandRules.handKey(nil, nil), nil, "nowhere")
+end)
+
+test("handKey then access: a seated diner at a spotless tablet place may pick there", function()
+	local key = HandRules.handKey("Eclipse_1", nil)
+	eq(key, "Eclipse_1", "the hand's table")
+	-- Tables.isMember is true for a diner seated on one of its seats, and seatedHere is the seat's key == key
+	eq(HandRules.access(C.Assigned, true, true, false), true, "an Assigned place's seated diner")
+	eq(HandRules.check(A.Pick, facts({ class = C.Assigned, member = true, seatedHere = true })), true, "the pick")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("hand_rules: " .. table.concat(failed, ", "))

@@ -8,6 +8,9 @@
 --                                      PourBegin and Feed; Eat, Swig, Toast, Return and PourEnd go anywhere
 --   HandRules.access(class, member, seatedHere, inReach) -> ok, reason?   an Assigned table: a member (Member) seated at
 --                                      it (Reach); an Open table: within reach (Reach)
+--   HandRules.handKey(seated, open) -> key?    the table the hand is on (C2's HandOn and HandKey): the table you sit at
+--                                      (a grill's or a tablet place's key, spots or none), else an Open table you stand
+--                                      still within reach of, else none
 --   HandRules.check(act, facts) -> ok, reason?   the order every act is judged in: alive, the table's access (TABLE_ACTS,
 --                                      when facts.class is given; HandServer judges it before dispatch, an NPC is trusted),
 --                                      the hand (Pick and the scissors need it empty: Busy; the others need it full:
@@ -92,6 +95,13 @@ function HandRules.access(class: string?, member: boolean, seatedHere: boolean, 
 		return false, R.Reach
 	end
 	return true, nil
+end
+
+function HandRules.handKey(seated: string?, open: string?): string?
+	if seated ~= nil then
+		return seated
+	end
+	return open
 end
 
 function HandRules.check(act: string, f: Facts): (boolean, string?)
