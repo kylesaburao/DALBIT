@@ -7,12 +7,15 @@
 -- arrives (FoodLay.lay). CHECK marks the meal checked, shows THANK YOU and 0 WON on the tablet and takes the table's
 -- finished dishes away; a server brings it (FoodBus.bill). A gift goes to FoodBus.gift from a player seated at another
 -- table; its delivered items carry GiftFrom and GiftName, and GiftEvent fires with the table's seated players.
+-- No silent refusals (bug triage 2026-10-31, bug 1): a request the MENU refuses (MenuServer.hooks.onRefused) and an
+-- order that can't reach the kitchen (no kitchen running: FoodNotice.REASON.NoKitchen; no ticket taken, the table at no
+-- place the house serves: NotServed) show the player a toast (m.notice, FoodNotice's) besides the server's warning.
 --
 --   FoodHooks.new(m, world, st, lay, meals, tablets) -> FoodHooks   m: { Kit, Tables, Setting, FoodRules, MenuServer,
---       FoodBus }; world: FoodWorld's; st: FoodState's (its meals); lay: FoodLay's; meals: FoodMeals'; tablets:
---       FoodTablets'
---   install()                   sets MenuServer.hooks: mayOrderAt (Tables.mayOrder, C8), mayCheckAt, onOrder, placeOf, whereOf, openOf,
---       onOpen, onCheck, onGift
+--       FoodBus, notice (FoodNotice's) }; world: FoodWorld's; st: FoodState's (its meals); lay: FoodLay's; meals:
+--       FoodMeals'; tablets: FoodTablets'
+--   install()                   sets MenuServer.hooks: mayOrderAt (Tables.mayOrder, C8), mayCheckAt, onOrder, placeOf,
+--       whereOf, openOf, onOpen, onCheck, onGift, onRefused
 --   sendGift(from, key, itemKey, payload) -> (ok, reason?)   FoodBus.sendGift: a ticket for a table with a seated party,
 --       at player priority, each gift its own ticket owner (FoodNames.GIFT)
 --   onDelivered(tray)           FoodBus.Delivered: the tray laid (FoodLay.lay, which marks a gift's entries), GiftEvent for
@@ -21,6 +24,7 @@
 -- Values: Kit.Food.Table, Kit.Food.Menu.
 local FoodNames = require("./FoodNames")
 local FoodState = require("./FoodState")
+local FoodNotice = require("./FoodNotice")
 
 -- the shared state's types (FoodState's)
 type State = FoodState.State
@@ -44,6 +48,7 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 		m.Kit, m.Tables, m.Setting, m.FoodRules, m.MenuServer, m.FoodBus
 	local T = Kit.Food.Table
 	local seatOf, menuItems = world.seatOf, world.menuItems
+	local notice: FoodNotice.Notice = m.notice
 	local giftCount = 0 -- gifts sent: each its own ticket owner
 	-- every warning of this module goes out here
 	local function say(why: string)
@@ -54,6 +59,7 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 		local _, seat = seatOf(player)
 		if not FoodBus.order then
 			say("no kitchen running for " .. player.Name .. "'s order")
+			notice.tell(player, FoodNotice.REASON.NoKitchen)
 			return
 		end
 		local tickets = FoodBus.order({
@@ -65,7 +71,8 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 			place = tablets.placeOf(key),
 		})
 		if not tickets then
-			say(key .. " is at no table the house serves")
+			say(key .. " is at no table the house serves: " .. player.Name .. "'s order is not made")
+			notice.tell(player, FoodNotice.REASON.NotServed)
 		end
 	end
 
@@ -94,6 +101,10 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 			toKitchen(player, key, FoodRules.classes(basket, menuItems, T), { basket = basket })
 		end
 		hooks.placeOf = tablets.placeOf
+		-- a refused order or check: the player sees why (the server's log keeps nothing: a refusal is the rules working)
+		function hooks.onRefused(player: Inst, _kind: string, reason: string)
+			notice.tell(player, reason)
+		end
 		-- the panel's title row at a tablet place (OpenMenu's where): its own words or its place's, and the player's
 		-- seat's number among its seats; nil at a grill (the panel reads the player's Dine there)
 		function hooks.whereOf(player: Inst, key: string)

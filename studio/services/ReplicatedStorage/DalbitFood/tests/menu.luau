@@ -916,6 +916,27 @@ test("Kit: the open-items caps (24 a player, 24 a diner: 144 at a full 6-top)", 
 		MenuRules.Reason.PlayerFull, "over the cap")
 end)
 
+test("Kit: the toast's words (no silent refusals): every request refusal has words, in capitals, no middle dot", function()
+	local words = K.Notice
+	truthy(type(words.Refused) == "string", "the fallback")
+	for _, reason in { "TooSoon", "NotHere", "Locked", "WrongPlace", "PlayerFull", "TableFull" } do
+		truthy(type(words[MenuRules.Reason[reason]]) == "string", "words for " .. reason)
+	end
+	eq(words.TooSoon, K.GiftWordTooSoon, "a gift too soon reads as an order too soon")
+	eq(words.PlayerFull, K.HeldWordPlayerFull, "the panel's own words")
+	for key, reason in MenuRules.Reason do
+		eq(reason, key, "a reason is its own key")
+	end
+	for reason, text in words do
+		eq(text, string.upper(text), reason .. " in capitals")
+		truthy(not string.find(text, "\u{00B7}", 1, true), reason .. " has no middle dot")
+	end
+	eq(K.NoticeGap, Kit.Profile.Client.ToastSeconds, "quiet as long as a toast shows")
+	for _, kind in MenuRules.KIND do
+		truthy(type(K[kind .. "Gap"]) == "number", "the limiter's " .. kind .. " has a gap")
+	end
+end)
+
 -- ---------------------------------------------------------------- the kept basket (brief 22 item 35)
 test("the kept basket: kept over a close, shown again at its table, emptied at another or at the meal's end", function()
 	local kept = MenuData.kept()
