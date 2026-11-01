@@ -1,6 +1,7 @@
 --!strict
 -- ECLIPSE's LIGHTS cues (README "ECLIPSE LIGHTS", b4 features design item 1), on each client: shows the cue the server's
--- ClubLights publishes on ReplicatedStorage.ClubLife (ClubLightsNames.Attr: Kind, At, Until). It is the only runtime
+-- ClubLights publishes on ReplicatedStorage.ClubLife (ClubLightsNames.Attr: Kind, At, Until, and CONFETTI's own
+-- ConfettiAt). It is the only runtime
 -- writer of the rig's Cue attribute on the client (Build sets Music; ClubRig reads it each frame), and it writes it only
 -- while a LIGHTS cue runs, handing the rig back to Music when the cue ends. What each kind shows (ClubLightsRules
 -- decides when, on server time and the set's track time):
@@ -11,7 +12,8 @@
 --                  runs at Rave at least with every laser group in unison (reduce motion keeps RaveRig's Normal);
 --   FOG BLAST      each haze machine's nozzle emitter (ClubFixtures.machineOf) blows ClubLightsConfig.FogRate at
 --                  FogSpeed for its span, then its own rate and speed again; a machine streaming in meanwhile joins;
---   CONFETTI       the confetti burst, once per cue, through the hook below;
+--   CONFETTI       the confetti burst, once per new ConfettiAt within ClubLightsConfig.ConfettiWindow
+--                  (ClubLightsRules.confetti), through the hook below; the running cue goes on;
 --   AUTO           nothing: the cue is cleared and the show is the music's.
 -- While a cue runs it steps each Heartbeat and writes only what changed, so a rig streaming back in (with Build's
 -- Music) takes the cue again on the next frame; with no cue it is idle. The set's track (its key, TimePosition, cue
@@ -39,7 +41,7 @@ local WARN_PREFIX = "ClubLightsRig: "
 
 -- CONFETTI's burst: ClubBlasts.confetti() (ReplicatedStorage.DalbitClub, ClubLightsNames.Module.ClubBlasts; no
 -- arguments, it handles reduce motion and the wash colour itself), set here as require("./ClubBlasts").confetti once
--- that module is on this branch; until then a CONFETTI cue warns once
+-- that module is on this branch; until then a CONFETTI burst warns once
 type Burst = () -> ()
 local confettiBurst: Burst? = nil
 
@@ -67,7 +69,8 @@ local mapText: string? = nil -- the cue map track.cues was parsed from
 local rig: Model? = nil
 local machines: { [ParticleEmitter]: true } = {}
 local fogged: { [ParticleEmitter]: Held } = {}
-local show = { fog = false, sweep = false, cue = false } -- cue: whether this script has set the rig's Cue
+-- cue: whether this script has set the rig's Cue; confetti: the last ConfettiAt this client took
+local show = { fog = false, sweep = false, cue = false, confetti = nil :: number? }
 local life: Instance? = nil
 local lifeConn: RBXScriptConnection? = nil
 local stepping: RBXScriptConnection? = nil
@@ -209,13 +212,10 @@ end
 
 -- one frame of the running cue
 local function step()
-	local shown, kind, fresh = Rules.step(latch, published, workspace:GetServerTimeNow(), trackNow(), Config)
+	local shown, kind = Rules.step(latch, published, workspace:GetServerTimeNow(), trackNow(), Config)
 	cue(shown)
 	sweep(kind == K.Sweep)
 	fog(kind == K.Fog)
-	if fresh and kind == K.Confetti then
-		burst()
-	end
 	if kind == nil then
 		stop()
 	end
@@ -236,6 +236,17 @@ local function read()
 	step()
 end
 
+-- CONFETTI's channel read again: a new ConfettiAt within its window fires the burst once
+local function readConfetti()
+	local lf = life
+	local value = if lf ~= nil then lf:GetAttribute(A.ConfettiAt) else nil
+	local at = if type(value) == "number" then value else nil
+	if Rules.confetti(show.confetti, at, workspace:GetServerTimeNow(), Config) then
+		burst()
+	end
+	show.confetti = at
+end
+
 -- ClubLife (made again when ClubLife.server restarts): its cue attributes followed
 local function hookLife(inst: Instance)
 	if inst.Name ~= ClubClientNames.Inst.ClubLife or inst == life then
@@ -248,9 +259,12 @@ local function hookLife(inst: Instance)
 	lifeConn = inst.AttributeChanged:Connect(function(name: string)
 		if name == A.Kind or name == A.At or name == A.Until then
 			read()
+		elseif name == A.ConfettiAt then
+			readConfetti()
 		end
 	end)
 	read()
+	readConfetti()
 end
 
 for _, d in building:GetDescendants() do

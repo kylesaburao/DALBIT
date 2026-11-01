@@ -5,8 +5,9 @@
 --   ClubLightsNames.KINDS       -- the same kinds in the row's order
 --   ClubLightsNames.Label[kind] -- each kind's chip text (screen text: upper case)
 --   ClubLightsNames.Attr.<a>    -- the attributes ClubLights publishes on ReplicatedStorage.ClubLife: the cue's Kind,
---                               -- its start At and its end Until (both workspace:GetServerTimeNow() seconds); none
---                               -- while the show is the music's (AUTO)
+--                               -- its start At and its end Until (both workspace:GetServerTimeNow() seconds; none
+--                               -- while the show is the music's, AUTO), and ConfettiAt, CONFETTI's own channel (the
+--                               -- server time of the last burst asked for), which leaves the running cue alone
 --   ClubLightsNames.Module.<m>  -- modules found by name: ClubLights (ServerScriptService.DalbitClub, the server's
 --                               -- request API) and ClubBlasts (ReplicatedStorage.DalbitClub, the confetti burst)
 --   ClubLightsNames.RigCue.<c>  -- the rig's Cue values the LIGHTS cues set (ClubRig's, Build/ClubRig.client.luau,
@@ -42,7 +43,12 @@ local ClubLightsNames = table.freeze({
 		[Kind.Auto] = "AUTO",
 		[Kind.Confetti] = "CONFETTI",
 	}) :: { [Kind]: string },
-	Attr = table.freeze({ Kind = "LightsKind", At = "LightsAt", Until = "LightsUntil" }),
+	Attr = table.freeze({
+		Kind = "LightsKind",
+		At = "LightsAt",
+		Until = "LightsUntil",
+		ConfettiAt = "LightsConfettiAt",
+	}),
 	Module = table.freeze({ ClubLights = "ClubLights", ClubBlasts = "ClubBlasts" }),
 	RigCue = table.freeze({ Music = RaveNames.MUSIC, Strobe = "Strobe", Off = "Off" }),
 	Player = table.freeze({ Sweep = "ClubLightsSweep" }),

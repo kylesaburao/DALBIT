@@ -11,13 +11,15 @@
 --       its lead is left to the music, and BLACKOUT DROP waits for the one after it
 --   ClubLightsRules.sweepEnd(at, untilAt, bpm, barBeats, cfg) -> number
 --       LASER SWEEP's end: cfg.SweepBars bars of barBeats at the track's bpm after at, else (no tempo) untilAt
---   ClubLightsRules.step(latch, cue, now, track, cfg) -> (rigCue, kind, fresh)
---       this frame: the rig's Cue to show (ClubLightsNames.RigCue: Music while no cue needs another), the LIGHTS kind
---       running (nil once it is over, or for AUTO or no cue) and whether this is the first step of its At (CONFETTI
---       fires on it). BLACKOUT DROP: Off from its At until track pos reaches its drop's time less lead and
+--   ClubLightsRules.step(latch, cue, now, track, cfg) -> (rigCue, kind)
+--       this frame: the rig's Cue to show (ClubLightsNames.RigCue: Music while no cue needs another) and the LIGHTS
+--       kind running (nil once it is over, or for AUTO, CONFETTI or no cue). BLACKOUT DROP: Off from its At until track pos reaches its drop's time less lead and
 --       cfg.DropMargin (the drop then fires everything at once under Music), or its Until with no drop (the give-up);
 --       a new track settles its drop again; once handed back it stays handed back. STROBE BURST: Strobe until Until.
---       LASER SWEEP: Music, to sweepEnd. FOG BLAST and CONFETTI: Music, until Until.
+--       LASER SWEEP: Music, to sweepEnd. FOG BLAST: Music, until Until.
+--   ClubLightsRules.confetti(seen, at, now, cfg) -> boolean
+--       whether to fire CONFETTI's burst for ConfettiAt `at` (its own channel, beside the running cue): a new at (not
+--       `seen`, the last one this client took) within cfg.ConfettiWindow after it
 -- Flashes: STROBE BURST is ClubRig's own Strobe cue, which keeps the flash cap (FlashMaxRate, 3 a second) and shows
 -- reduce motion's steady glow instead; BLACKOUT DROP's drop is ClubRig's own drop. Nothing here flashes.
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubLightsRules. Mirror of studio/club/client/ClubLightsRules.luau in
@@ -107,30 +109,27 @@ local function running(
 	elseif kind == K.Strobe then
 		local on = now < untilAt
 		return if on then CUE.Strobe else CUE.Music, on
-	elseif kind == K.Fog or kind == K.Confetti then
+	elseif kind == K.Fog then
 		return CUE.Music, now < untilAt
 	end
 	return CUE.Music, false
 end
 
-function ClubLightsRules.step(
-	l: Latch,
-	p: Published,
-	now: number,
-	track: Track?,
-	cfg: Config
-): (string, string?, boolean)
+function ClubLightsRules.step(l: Latch, p: Published, now: number, track: Track?, cfg: Config): (string, string?)
 	local kind, at, untilAt = p.kind, p.at, p.untilAt
 	if kind == nil or at == nil or untilAt == nil or kind == K.Auto then
 		l.at, l.track, l.drop, l.done, l.ends = nil, nil, nil, false, nil
-		return CUE.Music, nil, false
+		return CUE.Music, nil
 	end
-	local fresh = at ~= l.at
-	if fresh then
+	if at ~= l.at then
 		l.at, l.track, l.drop, l.done, l.ends = at, nil, nil, false, nil
 	end
 	local cue, on = running(l, kind, at, untilAt, now, track, cfg)
-	return cue, if on then kind else nil, fresh and on
+	return cue, if on then kind else nil
+end
+
+function ClubLightsRules.confetti(seen: number?, at: number?, now: number, cfg: Config): boolean
+	return at ~= nil and at ~= seen and now - at < cfg.ConfettiWindow
 end
 
 return table.freeze(ClubLightsRules)

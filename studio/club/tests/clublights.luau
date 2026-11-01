@@ -58,14 +58,15 @@ test("names: the six kinds in the row's order, each labelled upper case, and the
 	end
 	truthy(Names.Label.Blackout == "BLACKOUT DROP" and Names.Label.Confetti == "CONFETTI", "labels")
 	truthy(Names.Attr.Kind ~= nil and Names.Attr.At ~= nil and Names.Attr.Until ~= nil, "attributes")
+	truthy(Names.Attr.ConfettiAt ~= nil, "CONFETTI's own channel")
 	truthy(Names.RigCue.Music == RaveNames.MUSIC, "Music is RaveNames'")
 end)
 
-test("config: every kind but AUTO has a span; the design's lengths", function()
+test("config: every kind but AUTO and CONFETTI has a span; the design's lengths", function()
 	for _, kind in Names.KINDS do
 		local span = Config.Span[kind]
-		if kind == K.Auto then
-			truthy(span == nil, "AUTO has no span")
+		if kind == K.Auto or kind == K.Confetti then
+			truthy(span == nil, kind .. " has no span")
 		else
 			truthy(type(span) == "number" and span > 0, "span of " .. kind)
 		end
@@ -74,12 +75,13 @@ test("config: every kind but AUTO has a span; the design's lengths", function()
 	near(Config.Span[K.Strobe], 4, "strobe 4 s")
 	near(Config.Span[K.Fog], 6, "fog 6 s")
 	truthy(Config.SweepBars == 8, "sweep 8 bars")
+	truthy(Config.ConfettiWindow > 0, "confetti window")
 end)
 
 test("no cue, AUTO and an unknown kind: Music and nothing running", function()
 	local l = Rules.newLatch()
-	local cue, kind, fresh = Rules.step(l, {}, 0, trackAt(0), Config)
-	truthy(cue == CUE.Music and kind == nil and not fresh, "no cue")
+	local cue, kind = Rules.step(l, {}, 0, trackAt(0), Config)
+	truthy(cue == CUE.Music and kind == nil, "no cue")
 	cue, kind = Rules.step(l, { kind = K.Auto, at = 0, untilAt = 0 }, 0, trackAt(0), Config)
 	truthy(cue == CUE.Music and kind == nil, "AUTO")
 	cue, kind = Rules.step(l, { kind = "Spin", at = 0, untilAt = 10 }, 1, trackAt(0), Config)
@@ -90,13 +92,13 @@ test("blackout: Off until the next drop's lead less the margin, then Music for g
 	local l = Rules.newLatch()
 	local p = published(K.Blackout, 100)
 	-- requested at track 10 s: the drop at 20 s
-	local cue, kind, fresh = Rules.step(l, p, 100, trackAt(10), Config)
-	truthy(cue == CUE.Off and kind == K.Blackout and fresh, "dark at once")
+	local cue, kind = Rules.step(l, p, 100, trackAt(10), Config)
+	truthy(cue == CUE.Off and kind == K.Blackout, "dark at once")
 	local handBack = 20 - LEAD - Config.DropMargin
 	cue = Rules.step(l, p, 109, trackAt(handBack - 0.01), Config)
 	truthy(cue == CUE.Off, "dark just before the lead")
-	cue, kind, fresh = Rules.step(l, p, 109.5, trackAt(handBack), Config)
-	truthy(cue == CUE.Music and kind == nil and not fresh, "Music at the lead less the margin")
+	cue, kind = Rules.step(l, p, 109.5, trackAt(handBack), Config)
+	truthy(cue == CUE.Music and kind == nil, "Music at the lead less the margin")
 	-- past the drop the next one is ahead, but the blackout is over
 	cue = Rules.step(l, p, 111, trackAt(21), Config)
 	truthy(cue == CUE.Music, "stays handed back")
@@ -143,7 +145,7 @@ test("blackout: a seek past the drop hands back; a new track settles its own dro
 	truthy(l.drop == 20 and l.track == "B", "track B's drop")
 end)
 
-test("strobe: Strobe for its span, then Music; fog and confetti Music while they run", function()
+test("strobe: Strobe for its span, then Music; fog Music while it runs", function()
 	local l = Rules.newLatch()
 	local p = published(K.Strobe, 5)
 	local cue, kind = Rules.step(l, p, 5, trackAt(0), Config)
@@ -158,18 +160,21 @@ test("strobe: Strobe for its span, then Music; fog and confetti Music while they
 	truthy(kind == nil, "fog over")
 end)
 
-test("confetti: fresh once per At, and not for a client that sees it after its window", function()
+test("confetti: its own channel, fired once per new ConfettiAt within its window; the running cue goes on", function()
+	local W = Config.ConfettiWindow
+	truthy(Rules.confetti(nil, 10, 10.1, Config), "a new burst fires")
+	truthy(not Rules.confetti(10, 10, 10.2, Config), "not again")
+	truthy(Rules.confetti(10, 11, 11.1, Config), "a new ConfettiAt fires again")
+	truthy(not Rules.confetti(nil, 10, 10 + W, Config), "late: nothing")
+	truthy(not Rules.confetti(10, nil, 10.1, Config), "none")
+	-- a blackout running is not touched: CONFETTI is not a cue
 	local l = Rules.newLatch()
-	local p = published(K.Confetti, 0)
-	local _, kind, fresh = Rules.step(l, p, 0.1, trackAt(0), Config)
-	truthy(kind == K.Confetti and fresh, "fresh on the first step")
-	_, kind, fresh = Rules.step(l, p, 0.2, trackAt(0), Config)
-	truthy(kind == K.Confetti and not fresh, "not again")
-	_, _, fresh = Rules.step(l, published(K.Confetti, 1), 1.1, trackAt(0), Config)
-	truthy(fresh, "a new At fires again")
-	l = Rules.newLatch()
-	_, kind, fresh = Rules.step(l, published(K.Confetti, 0), Config.Span[K.Confetti], trackAt(0), Config)
-	truthy(kind == nil and not fresh, "late: nothing")
+	local p = published(K.Blackout, 0)
+	truthy(Rules.step(l, p, 0, trackAt(10), Config) == CUE.Off, "dark")
+	truthy(Rules.confetti(nil, 0.5, 0.6, Config), "a burst during it")
+	truthy(Rules.step(l, p, 0.6, trackAt(10.6), Config) == CUE.Off, "still dark after the burst")
+	local cue, kind = Rules.step(Rules.newLatch(), { kind = K.Confetti, at = 0, untilAt = 1 }, 0.1, nil, Config)
+	truthy(cue == CUE.Music and kind == nil, "CONFETTI as a cue runs nothing")
 end)
 
 test("sweep: 8 bars at the track's tempo, else its fallback span; settled once", function()
@@ -189,8 +194,8 @@ end)
 test("a new cue replaces the one running", function()
 	local l = Rules.newLatch()
 	Rules.step(l, published(K.Blackout, 0), 0, trackAt(10), Config)
-	local cue, kind, fresh = Rules.step(l, published(K.Strobe, 1), 1, trackAt(11), Config)
-	truthy(cue == CUE.Strobe and kind == K.Strobe and fresh, "strobe over the blackout")
+	local cue, kind = Rules.step(l, published(K.Strobe, 1), 1, trackAt(11), Config)
+	truthy(cue == CUE.Strobe and kind == K.Strobe, "strobe over the blackout")
 	cue, kind = Rules.step(l, {}, 2, trackAt(12), Config)
 	truthy(cue == CUE.Music and kind == nil, "AUTO clears")
 end)

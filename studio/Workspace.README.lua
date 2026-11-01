@@ -1937,7 +1937,9 @@ ECLIPSE LIGHTS    The staff's LIGHTS cues (b4 features design item 1),
                   publishes the cue on ReplicatedStorage.ClubLife as
                   LightsKind, LightsAt and LightsUntil (server time; Until
                   is At plus ClubLightsConfig.Span); a new cue replaces the
-                  one running and AUTO clears it. A kind that isn't one is
+                  one running and AUTO clears it. CONFETTI has its own
+                  channel, LightsConfettiAt (server time), and leaves the
+                  running cue alone. A kind that isn't one is
                   refused (false, no warning). On each client ClubLightsRig
                   (ReplicatedStorage.DalbitClub, RunContext Client) shows it
                   through ClubLightsRules, and is the only runtime writer of
@@ -1955,9 +1957,9 @@ ECLIPSE LIGHTS    The staff's LIGHTS cues (b4 features design item 1),
                   at Normal. FOG BLAST blows each haze machine's nozzle
                   emitter at FogRate 30 a second, FogSpeed 4 studs a second,
                   for 6 s, then its own rate again. CONFETTI fires the
-                  confetti burst once (within 1 s of its At) through
-                  ClubLightsRig's burst hook, which ClubBlasts fills; until
-                  then it warns once. When a cue ends the rig's Cue goes
+                  confetti burst once per new LightsConfettiAt (within
+                  ConfettiWindow, 1 s) through ClubLightsRig's burst hook,
+                  which ClubBlasts.confetti fills; until then it warns once. When a cue ends the rig's Cue goes
                   back to Music; a rig streaming back in takes the running
                   cue again on the next frame.
 City lights       CityLights (ReplicatedStorage.DalbitSky, RunContext
