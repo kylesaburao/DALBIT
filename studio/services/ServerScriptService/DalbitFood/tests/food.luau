@@ -6,7 +6,7 @@
 -- 22 item 38: shared, personal, ticketMove, footprintOf, Grill.adopt's fit and overflow), and Kit.Food.Table
 -- against the vocabularies it maps between. Kit and Plan are passed in as source text and loaded in a shim environment (as
 -- tests/../../../ReplicatedStorage/DalbitFood/tests/menu.luau does). Run from the repo root:
---     luau studio/services/ServerScriptService/DalbitFood/tests/food.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
+--     luau studio/services/ServerScriptService/DalbitFood/tests/food.luau -a "$(cat studio/build/Plan.luau)" "$(python3 studio/gates/kit_source.py)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The expectations are
 -- worked out by hand from the stand-ins, not computed by the code under test.
 local FoodRules = require("../FoodRules")

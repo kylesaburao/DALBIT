@@ -6,6 +6,9 @@
 -- Roblox API, so the offline tests read it (studio/player/tests/updraft.luau).
 --   UpdraftNames.Attr.<a>    -- attributes on the published Configuration (Kit.Updraft.Config): NetBottom
 --   UpdraftNames.Class.<c>   -- the classes the scripts find a character's children by (FindFirstChildOfClass)
+--   UpdraftNames.Instance.<i> -- the names the scripts give their own instances: the carry's attachment and its
+--                             -- LinearVelocity (Updraft), the gust's AudioPlayer and AudioEmitter, a streak, and the
+--                             -- prefix of an edge's piece Configurations (Piece1, Piece2, ...)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.UpdraftNames. Mirror of studio/player/client/UpdraftNames.luau in the
 -- project folder.
 local UpdraftNames = {}
@@ -16,6 +19,15 @@ UpdraftNames.Attr = table.freeze({
 
 UpdraftNames.Class = table.freeze({
 	Humanoid = "Humanoid",
+})
+
+UpdraftNames.Instance = table.freeze({
+	UpdraftAttachment = "UpdraftAttachment",
+	Updraft = "Updraft",
+	UpdraftGust = "UpdraftGust",
+	UpdraftGustEmitter = "UpdraftGustEmitter",
+	Streak = "Streak",
+	Piece = "Piece",
 })
 
 return table.freeze(UpdraftNames)
