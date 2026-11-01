@@ -7,11 +7,17 @@
 --   FoodLay.new(m, world) -> Lay   m: { Kit, Tables, Setting, FoodRules, FoodModels, TableItems }; world: FoodWorld's
 --   Lay.spotFor(key, kind, cutKind?, n?) -> x, y, z, yaw   the next spot on the table for a model of a kind
 --   Lay.banchanOf(key)          the table's banchan dishes: the setting's (Settings/<key>) and any laid (Tables/<key>)
---   Lay.lay(tray) -> { entry }  a delivered tray at its grill table: FoodRules.layPieces' pieces (each with a Seed) at the
---                               setting's spots, and the table's banchan dishes full again when it says so; a gift's card
---                               (a GiftCard entry with GiftFrom and GiftName) on the spot after its first item's; a
---                               player's tray's entries carry Owner (their UserId). Returns the entries it laid; lays
---                               nothing for a key with no grill (a tablet place's tray, which 6b2 lays at the seat)
+--   Lay.plan(tray) -> Plan      what a tray lays, decided once: FoodRules.layPieces' pieces (each with its Seed), whether
+--                               the table's banchan dishes fill again, the gift (a payload with giftFrom) and the owner (a
+--                               player's tray: the Player). For a tray with no string key, a plan with nothing in it
+--   Lay.place(key, plan, indices?) -> { entry }   the plan's pieces (those indices, else all) laid at key's grill table
+--                               at the setting's spots; the first place of a plan fills the banchan dishes again when it
+--                               says so; a gift's entries carry GiftFrom and GiftName, and its card (a GiftCard entry) goes
+--                               on the spot after the plan's first piece; a player's entries carry Owner (their UserId).
+--                               Returns the entries it laid; lays nothing for a key with no grill (a tablet place's
+--                               tray, which DalbitBars lays at the seat)
+--   Lay.lay(tray) -> { entry }  a delivered tray at its grill table: place(tray.key, plan(tray)); nothing for a key with
+--                               no grill
 --   Lay.relayEntry(entry, toKey)   an entry laid again under toKey's Tables folder at the spot its footprint gets
 --                               (FoodRules.footprintOf), its Pivot there; one with no footprint stays, with a warning
 --   Lay.clearFinished(key)      the finished dishes, glasses and plates on a table go (FoodRules.finished)
@@ -26,9 +32,21 @@ local KIND, RECIPE = FoodNames.KIND, FoodNames.RECIPE
 -- real problems
 type Entry = any
 
+-- one of FoodRules.layPieces' pieces, its attrs carrying the Seed it is laid and shown with
+export type Planned = { recipe: string, kind: string, cutKind: string?, count: number?, attrs: { [string]: any } }
+export type Plan = {
+	pieces: { Planned },
+	refill: boolean, -- the table's banchan dishes fill again
+	refilled: boolean, -- a place of this plan has filled them
+	gift: any?, -- the gift's payload ({ giftFrom, giftName }), else nil
+	owner: any?, -- the Player of a player's tray, else nil
+}
+
 export type Lay = {
 	spotFor: (key: string, kind: string, cutKind: string?, n: number?) -> (number, number, number, number),
 	banchanOf: (key: string) -> { Entry },
+	plan: (tray: any) -> Plan,
+	place: (key: string, plan: Plan, indices: { number }?) -> { Entry },
 	lay: (tray: any) -> { Entry },
 	relayEntry: (entry: Entry, toKey: string) -> (),
 	clearFinished: (key: string) -> (),
@@ -46,26 +64,27 @@ function FoodLay.new(m: any, world: any): Lay
 		return Setting.spot(key, FoodModels.footprint(kind, cutKind, n))
 	end
 
-	-- lays one of FoodRules.layPieces' pieces at the next spot for its footprint (FoodModels.footprint's kind, cutKind
-	-- and count), with its attrs and a seed, into `laid`; a gift's card stands on the spot after its first item's
-	local function layEntry(key: string, piece: any, laid: { Entry }, gift: any?): Entry
+	-- lays one planned piece at the next spot for its footprint (FoodModels.footprint's kind, cutKind and count), with its
+	-- attrs (its Seed among them)
+	local function layEntry(key: string, piece: Planned): Entry
 		local x, y, z, yaw = spotFor(key, piece.kind, piece.cutKind, piece.count)
-		local all = { [A.Seed] = rng:NextInteger(1, 1e6) }
-		for k, v in piece.attrs do
-			all[k] = v
-		end
-		local entry = TableItems.add(world.tableFolder(key), piece.recipe, TableItems.pivot(x, y, z, yaw), all)
-		table.insert(laid, entry)
-		if gift ~= nil and #laid == 1 then
-			local cx, cy, cz, cyaw = spotFor(key, KIND.GiftCard)
-			TableItems.add(
-				world.tableFolder(key),
-				RECIPE.GiftCard,
-				TableItems.pivot(cx, cy, cz, cyaw),
-				{ [A.GiftFrom] = gift.giftFrom, [A.GiftName] = gift.giftName }
-			)
-		end
-		return entry
+		return TableItems.add(
+			world.tableFolder(key),
+			piece.recipe,
+			TableItems.pivot(x, y, z, yaw),
+			table.clone(piece.attrs)
+		)
+	end
+
+	-- a gift's card on the spot after its first item's
+	local function layGiftCard(key: string, gift: any)
+		local x, y, z, yaw = spotFor(key, KIND.GiftCard)
+		TableItems.add(
+			world.tableFolder(key),
+			RECIPE.GiftCard,
+			TableItems.pivot(x, y, z, yaw),
+			{ [A.GiftFrom] = gift.giftFrom, [A.GiftName] = gift.giftName }
+		)
 	end
 
 	-- weighted key of { [key] = weight } (FoodRules.layPieces' pick)
@@ -98,35 +117,85 @@ function FoodLay.new(m: any, world: any): Lay
 		return out
 	end
 
-	local function lay(tray: any): { Entry }
-		local laid: { Entry } = {}
+	local function plan(tray: any): Plan
+		local out: Plan = { pieces = {}, refill = false, refilled = false, gift = nil, owner = nil }
 		local key = tray.key
-		if type(key) ~= "string" or not Tables.grillOf(key) then
-			return laid
+		if type(key) ~= "string" then
+			return out
 		end
 		local payload = tray.payload
-		local gift = if type(payload) == "table" and payload.giftFrom ~= nil then payload else nil
-		local dishes = banchanOf(key)
-		local pieces, refill, unknown = FoodRules.layPieces(tray, world.menuItems, Kit, #dishes > 0, pick)
+		out.gift = if type(payload) == "table" and payload.giftFrom ~= nil then payload else nil
+		local owner = tray.owner
+		out.owner = if typeof(owner) == "Instance" and owner:IsA("Player") then owner else nil
+		local pieces, refill, unknown = FoodRules.layPieces(tray, world.menuItems, Kit, #banchanOf(key) > 0, pick)
 		if #unknown > 0 then
 			warn("FoodLay: no laying rule for " .. table.concat(unknown, ", ") .. " at " .. key)
 		end
-		if refill then
-			for _, entry in dishes do
+		out.refill = refill
+		for _, piece in pieces do
+			local attrs = { [A.Seed] = rng:NextInteger(1, 1e6) }
+			for k, v in piece.attrs do
+				attrs[k] = v
+			end
+			table.insert(out.pieces, {
+				recipe = piece.recipe,
+				kind = piece.kind,
+				cutKind = piece.cutKind,
+				count = piece.count,
+				attrs = attrs,
+			})
+		end
+		return out
+	end
+
+	local function place(key: string, p: Plan, indices: { number }?): { Entry }
+		local laid: { Entry } = {}
+		if not Tables.grillOf(key) then
+			return laid
+		end
+		if p.refill and not p.refilled then
+			p.refilled = true
+			for _, entry in banchanOf(key) do
 				TableItems.set(entry, { [A.Level] = MODELS.Levels[1] })
 			end
 		end
-		for _, piece in pieces do
-			layEntry(key, piece, laid, gift)
+		local gift = p.gift
+		local marks: { [string]: any } = {}
+		if gift ~= nil then
+			marks[A.GiftFrom], marks[A.GiftName] = gift.giftFrom, gift.giftName
 		end
 		-- a player's tray: each entry carries its orderer's UserId (their own drinks follow them to another table)
-		local owner = tray.owner
-		if typeof(owner) == "Instance" and owner:IsA("Player") then
-			for _, entry in laid do
-				TableItems.set(entry, { [A.Owner] = owner.UserId })
+		if p.owner ~= nil then
+			marks[A.Owner] = p.owner.UserId
+		end
+		local function layOne(i: number)
+			local entry = layEntry(key, p.pieces[i])
+			if next(marks) ~= nil then
+				TableItems.set(entry, marks)
+			end
+			table.insert(laid, entry)
+			if gift ~= nil and i == 1 then
+				layGiftCard(key, gift)
+			end
+		end
+		if indices ~= nil then
+			for _, i in indices do
+				layOne(i)
+			end
+		else
+			for i = 1, #p.pieces do
+				layOne(i)
 			end
 		end
 		return laid
+	end
+
+	local function lay(tray: any): { Entry }
+		local key = tray.key
+		if type(key) ~= "string" or not Tables.grillOf(key) then
+			return {}
+		end
+		return place(key, plan(tray))
 	end
 
 	local function relayEntry(entry: Entry, toKey: string)
@@ -160,6 +229,8 @@ function FoodLay.new(m: any, world: any): Lay
 	return {
 		spotFor = spotFor,
 		banchanOf = banchanOf,
+		plan = plan,
+		place = place,
 		lay = lay,
 		relayEntry = relayEntry,
 		clearFinished = clearFinished,

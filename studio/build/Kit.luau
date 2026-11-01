@@ -10743,6 +10743,13 @@ for _, e in Kit.Npc.Staff do
 end
 -- raw pieces on a delivered meat plate: two of the stone plate's rows
 Kit.Food.Table.PlatePieces = 2 * Kit.Food.Models.StonePlate.Cols
+-- The visible tray (brief 22 item 42; interfaces.md C6): a server carries a ticket's actual pieces on the walnut tray
+-- (Kit.Food.Models.Tray, its board inside the border), on at most Trays boards, the pieces Gap studs apart (the stone
+-- plate's own gap between pieces). Gameplay values only (FoodTray, TrayRules).
+Kit.Food.Tray = {
+	Trays = 2,
+	Gap = Kit.Food.Models.StonePlate.Gap,
+}
 -- the away timer's screen copy stands among the right-edge discs (EdgeSlot), the last one up the column, present only
 -- while its LocalPlayer attribute is true (Kit.Food.Place.EdgeShownAttribute)
 Kit.Display.EdgeButtons = Kit.Display.EdgeButtons .. "," .. Kit.Food.Place.EdgeName
