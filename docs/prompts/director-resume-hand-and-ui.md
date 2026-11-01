@@ -37,8 +37,9 @@ Job 2: the HUD recreation and improvement pass (new task).
   - the palette: the spec says its palette is closed; check every colour against Kit.Palette and Kit.Display, and
     ask me about any that differs (Palette and Lighting are frozen without my yes);
   - fonts and the 40 drawn glyphs: how they reach Roblox (built-in fonts, or images I upload with plain names);
-  - the wordmark: the spec records my words "The loading screen and all DALBIT text should say MOONLIGHT. Keep the
-    Hangeul." (so 달빛 MOONLIGHT); confirm, and update the rules and memory if so;
+  - nothing about the name: it is always MOONLIGHT (wordmark 달빛 MOONLIGHT), never DALBIT, and there is no DALBIT
+    wordmark rule (the user, 2026-11-01). In-game text that still reads DALBIT (the loading screen, the champagne
+    tower sign, the moon formation text) becomes MOONLIGHT within this pass; code identifiers like DalbitFood stay;
   - which copy in docs/placeholders.md is placeholder and what replaces it;
   - in-world displays (tablets, lift displays, seat labels) that are built at Edit time and need a MOONLIGHT turn.
 - Split by owner: b3 the disc column, settings, emote wheel, photo, banner and toasts, tipsy edge, loading screen,
@@ -48,7 +49,8 @@ Job 2: the HUD recreation and improvement pass (new task).
 - Every panel gets a Play check against its spec screenshot; I judge the look, so send me captures only when a
   panel is done.
 
-Standing rules: no gate tampering, no `:: any`, plain asset names, no middle dot in any game text, one row with
+Standing rules: no gate tampering, no `:: any`, plain asset names, the name is always MOONLIGHT, no middle dot in
+any game text, one row with
 margin and padding from Kit.Display for every label, no new symlinks under mapped paths, no FPS checks, no time
 estimates, never change HttpEnabled or load code over HTTP, and the director doesn't build. Keep
 DIRECTOR-HANDOFF.md current at each milestone.
