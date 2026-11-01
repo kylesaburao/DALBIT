@@ -36,6 +36,24 @@ local CFG = {
 	Sips = { SojuGlass = 2, BeerGlass = 5, Default = 3 },
 	PourShots = 7,
 	Levels = { "full", "half", "little", "empty" },
+	ChaserWindow = 5,
+	-- the drinks' values (Kit.Food.Pour; EatDrinks' held pour, tests/drinks.luau)
+	Pour = {
+		FillTime = { Default = 1 },
+		SpillAfter = 0.5,
+		Tick = 0.1,
+		GlassShots = { Default = 1 },
+		BottleShots = { Default = 7 },
+		SwigShots = 1,
+		WaterBottle = "WaterBottle",
+		WaterItem = "Water",
+		DouseShots = 1,
+		StewShots = 1,
+		SomaekFrom = { Soju = true },
+		SomaekInto = "Beer",
+		SomaekItem = "Somaek",
+		WarnGap = 30,
+	},
 }
 local LEAD, SETTLE = 1.5, 3
 

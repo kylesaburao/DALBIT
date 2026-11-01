@@ -10525,8 +10525,8 @@ Kit.Food = {
 		-- gives its Piece bites in all: a plate or a stew lasts, a banchan dish is a few bites, a piece of meat two
 		Bites = { Plate = 3, Stew = 3, Banchan = 2, Piece = 2 },
 		-- sips a full glass gives, by its model's name (FoodModels: SojuGlass, BeerGlass); Default for any other glass:
-		-- a soju shot goes in two, a beer in five
-		Sips = { SojuGlass = 2, BeerGlass = 5, Default = 3 },
+		-- item 43's portions, a shot in one sip and a beer glass (beer or somaek) in three
+		Sips = { SojuGlass = 1, BeerGlass = 3, Default = 3 },
 		PourShots = 7,   -- glasses a full soju bottle pours: 360 ml into about 50 ml shots
 		ToastLead = 1.5, -- seconds from the toast's start to its cue: the cue reaches every client, and an NPC picks
 		                 -- up its glass, before anyone raises one
@@ -10667,6 +10667,54 @@ Kit.Food.Hand = {
 	Sounds = { Missed = "HandMissed", Spot = "HandTick" },
 }
 Kit.Food.Hand.Delay = 1.5 / Kit.Food.Hand.SendRate
+-- the tipsy tracker's drink source (C5): the BindableEvents Eat makes in ServerStorage.<Kit.Food.Eat.ServerFolder>.
+-- Set into Kit.Food.Tipsy (b1's table, its rules and names) without replacing it, whichever is defined first
+if Kit.Food.Tipsy == nil then
+	Kit.Food.Tipsy = {}
+end
+Kit.Food.Tipsy.DrinkEvent = "Drink"
+Kit.Food.Tipsy.ChaserEvent = "Chaser"
+-- Pouring and spills, the swig and the steel water bottle (brief 22 item 43; ServerScriptService.DalbitFood.EatDrinks and
+-- its pure rules PourRules). Times in seconds; a draw is in a bottle's own pours (a full bottle pours BottleShots of
+-- them). Gameplay values only.
+Kit.Food.Pour = {
+	-- a held pour fills an empty glass in FillTime, by the glass's recipe: "a shot glass in about 1 s, a beer glass in
+	-- about 2 s"; Default for any other glass
+	FillTime = { SojuGlass = 1, BeerGlass = 2, Default = 1.5 },
+	SpillAfter = 0.5, -- seconds of pouring past full that spill: "holding about 0.5 s past full spills"
+	Tick = 0.1, -- seconds between the server's fill updates while a pour runs, so everyone sees the glass rise
+	-- what a full glass draws from a bottle, in that bottle's pours, by the glass's recipe: a shot glass is one shot,
+	-- a beer glass a long pour
+	GlassShots = { SojuGlass = 1, BeerGlass = 5, Default = 1 },
+	-- pours a full bottle gives, by its recipe: the soju bottle's shots, the steel bottle's cups
+	BottleShots = { SojuBottle = Kit.Food.Eat.PourShots, WaterBottle = 8, Default = Kit.Food.Eat.PourShots },
+	SwigShots = 1, -- a swig from the bottle uses one shot (item 43)
+	-- the steel water bottle (its recipe) and what it pours (the item a glass of it holds; no menu item, never
+	-- alcoholic); a splash on a flare-up or into the stew draws DouseShots and StewShots of its cups
+	WaterBottle = "WaterBottle",
+	WaterItem = "Water",
+	DouseShots = 1,
+	StewShots = 1,
+	-- somaek: a pour from a bottle of one of SomaekFrom into a glass holding SomaekInto makes it SomaekItem (MenuData's
+	-- item ids)
+	SomaekFrom = { Soju = true },
+	SomaekInto = "Beer",
+	SomaekItem = "Somaek",
+	-- a spill: a TableItems entry of SpillRecipe and FoodKind SpillKind laid where the glass stands, until the WipeSpill
+	-- job's taker wipes it
+	SpillRecipe = "Spill",
+	SpillKind = "Spill",
+	WarnGap = 30, -- seconds between repeats of one warning
+}
+-- the drinks acts' rate gaps (Interact.limiter on Kit.Food.Eat.Gaps; EatDrinks' PourRules.ACT names): the hand's
+Kit.Food.Eat.Gaps.pourBegin = Kit.Food.Hand.Gaps.PourBegin
+Kit.Food.Eat.Gaps.pourEnd = Kit.Food.Hand.Gaps.PourEnd
+Kit.Food.Eat.Gaps.swig = Kit.Food.Hand.Gaps.Swig
+Kit.Food.Eat.Gaps.douse = Kit.Food.Hand.Gaps.PourBegin
+Kit.Food.Eat.Gaps.stewWater = Kit.Food.Hand.Gaps.PourBegin
+-- the chaser (C5): a water sip within ChaserWindow seconds of an alcoholic sip or swig ("within about 5 s of a soju
+-- shot") plays the relief
+Kit.Food.Eat.ChaserWindow = 5
 -- the cart's bartender covers the cart's bar lane (Kit.Food.Kitchen.Bar: Prefix .. the cart's menu place)
 for _, e in Kit.Npc.Staff do
 	if e.post == "Cart" and e.role == Kit.Food.Kitchen.Bar.Role then
