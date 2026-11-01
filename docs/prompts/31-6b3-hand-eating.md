@@ -163,6 +163,9 @@ until a builder frees up (its seams S1 to S3 and T are not dispatched). Owners:
   C1's spots.
 - Each builder runs its own sub-tasks in parallel through subagents. Play runs: b1 on TestPlace, b2 on
   TestPlace2; the combined run on TestPlace.
+- 6b3-F gate raise (the user, 2026-10-31): the 6b3-f helper's `--allow-raise` of +8 analyze diagnostics
+  (FoodDevices, FoodDishes, FoodDrinks, FoodModels) is not accepted: "Fix them, no raise". b2 types the
+  modules until the baseline is back at its count before the raise; 6b3-f merges only then.
 
 1. Confirm with the user the split below and that tasks run in parallel. Assign an owner per task; this
    brief names no builders on purpose (the user). Give each builder the others' socket names and roles.
