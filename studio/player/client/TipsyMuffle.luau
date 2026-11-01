@@ -4,8 +4,8 @@
 -- instance here is local.
 --   - New audio API: in front of each AudioDeviceOutput, one chain (TipsyMuffleChains), a low-pass AudioFilter
 --     (Kit.Sound.Muffle.filter, the walls' slope) into an AudioEcho into the output, parented under the output so it
---     goes with it. Every Wire into the output is re-pointed to the filter: the listener's (so every emitter and voice
---     chat), and chains wired straight to an output (the thunder).
+--     goes with it. Every Wire into the output is re-pointed to the filter: the listener's (so every emitter, and voice
+--     chat when it runs on the audio API), and chains wired straight to an output (the thunder).
 --   - Legacy Sounds (the bite and sip, the hiccup, the classic character sounds: the Mixer's local SoundGroup): an
 --     EqualizerSoundEffect whose band gains follow the cutoff's slope, and an EchoSoundEffect, both under that group.
 -- Each frame while muffled or easing: TipsyMuffleRules.step toward the level's target (TipsyClient's level; clear under
@@ -87,6 +87,41 @@ local function wire(name: string, from: Instance, to: Instance, parent: Instance
 	return w
 end
 
+-- the chains' instance API (TipsyMuffleChains.Api); `onBuild` sets a new chain's filter and echo before it is wired in
+local function chainApi(onBuild: (filter: AudioFilter, echo: AudioEcho) -> ()): TipsyMuffleChains.Api<Instance>
+	return {
+		isOutput = function(inst: Instance): boolean
+			return inst:IsA("AudioDeviceOutput")
+		end,
+		target = function(w: Instance): Instance?
+			return if w:IsA("Wire") then w.TargetInstance else nil
+		end,
+		setTarget = function(w: Instance, inst: Instance)
+			if w:IsA("Wire") then
+				w.TargetInstance = inst
+			end
+		end,
+		build = function(output: Instance): (Instance, { Instance })
+			local filter = Instance.new("AudioFilter")
+			filter.Name = NAMES.Filter
+			filter.FilterType = FILTER
+			local echo = Instance.new("AudioEcho")
+			echo.Name = NAMES.Echo
+			onBuild(filter, echo)
+			local inner = wire(NAMES.Wire, filter, echo, echo)
+			local out = wire(NAMES.Wire, echo, output, echo)
+			return filter, { filter, echo, inner, out }
+		end,
+		attach = function(output: Instance, made: { Instance })
+			for _, inst in made do
+				if inst.Parent == nil then
+					inst.Parent = output
+				end
+			end
+		end,
+	}
+end
+
 function TipsyMuffle.start(group: SoundGroup): Muffle
 	local player = Players.LocalPlayer
 	local legacy = legacyEffects(group)
@@ -129,38 +164,10 @@ function TipsyMuffle.start(group: SoundGroup): Muffle
 		legacy.echo.WetLevel = if shownDb ~= nil then shownDb else ENGINE.MinDb
 	end
 
-	local chains = TipsyMuffleChains.new({
-		isOutput = function(inst: Instance): boolean
-			return inst:IsA("AudioDeviceOutput")
-		end,
-		target = function(w: Instance): Instance?
-			return if w:IsA("Wire") then w.TargetInstance else nil
-		end,
-		setTarget = function(w: Instance, inst: Instance)
-			if w:IsA("Wire") then
-				w.TargetInstance = inst
-			end
-		end,
-		build = function(output: Instance): (Instance, { Instance })
-			local filter = Instance.new("AudioFilter")
-			filter.Name = NAMES.Filter
-			filter.FilterType = FILTER
-			local echo = Instance.new("AudioEcho")
-			echo.Name = NAMES.Echo
-			setChain(filter, echo)
-			chainsShown[filter] = echo
-			local inner = wire(NAMES.Wire, filter, echo, echo)
-			local out = wire(NAMES.Wire, echo, output, echo)
-			return filter, { filter, echo, inner, out }
-		end,
-		attach = function(output: Instance, made: { Instance })
-			for _, inst in made do
-				if inst.Parent == nil then
-					inst.Parent = output
-				end
-			end
-		end,
-	})
+	local chains = TipsyMuffleChains.new(chainApi(function(filter: AudioFilter, echo: AudioEcho)
+		setChain(filter, echo)
+		chainsShown[filter] = echo
+	end))
 
 	local heartbeat: RBXScriptConnection? = nil
 	local function unbind()

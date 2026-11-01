@@ -18,10 +18,10 @@
 -- (the classic character sounds) with no SoundGroup goes in a local SoundGroup at LegacyGroup's volume.
 -- Tipsy's muffle (brief 37 answers 105 to 115; TipsyMuffle) is started here and fed every Wire after the graph: each
 -- AudioDeviceOutput gets one local low-pass and echo chain in front of it, every Wire into the output re-pointed to the
--- chain's input (the listener's, so every emitter and voice chat, and chains wired straight to an output), and the
--- legacy SoundGroup carries an equalizer and an echo. The graph takes a chain's input for an output (a Wire into it
--- gets its group fader as into the output) and leaves the rest of the chain alone, so the fader stays before the muffle
--- in whatever order the two see a Wire.
+-- chain's input (the listener's, so every emitter and audio-API voice chat, and chains wired straight to an output),
+-- and the legacy SoundGroup carries an equalizer and an echo. The graph takes a chain's input for an output (a Wire
+-- into it gets its group fader as into the output) and leaves the rest of the chain alone, so the fader stays before
+-- the muffle in whatever order the two see a Wire.
 -- It follows Workspace and SoundService as instances arrive (streamed carriers, the clients' own taxis, street cars and
 -- NPC footsteps), and a Wire whose ends change. Nothing it makes or sets replicates. Its names: SettingsNames.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Mixer. Mirror of

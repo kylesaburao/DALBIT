@@ -5566,11 +5566,11 @@ Tipsy muffle  The Mixer also starts TipsyMuffle (brief 37 answers 105 to
               each level, with a soft echo at SPINNING. In front of each
               AudioDeviceOutput sits one local low-pass AudioFilter into an
               AudioEcho, and every Wire into the output is re-pointed to the
-              filter: the listener's (every emitter and voice chat) and
-              chains wired straight to an output (the thunder). The legacy
-              SoundGroup (the bite and sip, the hiccup, character sounds)
-              carries an EqualizerSoundEffect following the cutoff's slope
-              and an EchoSoundEffect. Each change eases over Kit.Food.Tipsy.
+              filter: the listener's (every emitter, and voice chat on
+              the audio API) and chains wired straight to an output (the
+              thunder). The legacy SoundGroup (the bite and sip, the
+              hiccup, character sounds) carries an EqualizerSoundEffect
+              following the cutoff's slope and an EchoSoundEffect. Each change eases over Kit.Food.Tipsy.
               Muffle.Ease and breathes with the screen sway; REDUCE MOTION
               and photo mode clear it. Sober and settled, nothing runs per
               frame. Offline tests: studio/player/tests/tipsy_muffle*.luau.

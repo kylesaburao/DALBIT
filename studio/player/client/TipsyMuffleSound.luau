@@ -3,7 +3,8 @@
 -- passed in. TipsyMuffleRules says how muffled the drinker hears (a low-pass cutoff in Hz and an echo's wet share,
 -- 0 to 1); this turns those into what the effects take: an echo's wet level in dB, and for the legacy Sounds, which
 -- have no low-pass, the three band gains of an EqualizerSoundEffect that follow the cutoff's slope. The applier is
--- ReplicatedStorage.DalbitPlayer.TipsyMuffle. Driven by the offline tests (studio/player/tests/tipsy_muffle_sound.luau).
+-- ReplicatedStorage.DalbitPlayer.TipsyMuffle. Driven by the offline tests
+-- (studio/player/tests/tipsy_muffle_sound.luau).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.TipsyMuffleSound. Mirror of studio/player/client/TipsyMuffleSound.luau
 -- in the project folder.
 --
