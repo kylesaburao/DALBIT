@@ -557,9 +557,18 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   rebroadcasts `(character, target, lean)` on `HandAim` to clients within `Kit.Food.Hand.ShowRadius`; they
   interpolate with a `Kit.Food.Hand.Delay` buffer. Never per frame. Hand on or off: the character attribute
   `Hand.ATTR.HandOn` (server-set from the seat or standing reach; the client stops sending when it's false).
-- Keyed parts (b1, 6b3-G): while HandOn, the IK arm owns the hand side's UpperArm, LowerArm and Hand. New player
-  animations don't key them; the food set's one-arm moves play on NPCs, or with HandOn false. b1's list
-  (animation -> parts keyed) is appended here.
+- Keyed parts (b1, 6b3-G; the list per animation: `6b3-g-keyed-parts.md`): while HandOn, the IK arm owns the hand
+  side's UpperArm, LowerArm and Hand.
+  - HiccupHop, ChaserRelief and TipsySway key no arm, so they play with the hand active.
+  - ToastRaise and Swig (ToastRaiseL and SwigL for LEFT-HANDED) key the hand-side arm. The hand client pauses the IK
+    for their length (the character attribute `Hand.ATTR.HandPause`, a server time it pauses until, set by Eat when
+    it plays them).
+  - Every food-set move, FeedTablemate, SpoonStew and the 6a set (CarryTray aside) key both arms: NPC-only, or with
+    HandOn false.
+  - Today's player gestures in Kit.Food.Eat.Anims (TongsPlace, TongsFlip, Eat, Drink, PourTwoHanded, Toast) key the
+    hand-side arm. Eat v2 doesn't play them on a player while HandOn; the IK hand is the motion.
+  - CarryTray keys the left arm, and GlassHold the right. Neither plays on a player's hand side while HandOn.
+    WobblyWalk keys the whole body and plays only while walking, when the hand is off.
 
 ### C3 Held state (one model: the pour, 6c2's bartender and a drink on the dance floor)
 - Eat (its hold module) is the one writer. Character attributes (`Hand.ATTR`): `HeldItem` and `HeldKind` (as today;
