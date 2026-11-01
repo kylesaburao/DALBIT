@@ -20,6 +20,11 @@ local Plan, P, D, F = Kit.Plan, Kit.Palette, Kit.Detail, Kit.Finish
 
 local Club = {}
 
+-- BuildNames (the Pivot attribute), required when first used, so the offline gates load this module with Kit alone
+local function buildNames()
+	return require(script.Parent.Parent.BuildNames)
+end
+
 local TURN = 2 * math.pi -- a full turn, in radians
 local CYLINDER = Enum.PartType.Cylinder
 -- A cylinder's axis is its local X: ALONG turns it onto CFrame.lookAt's forward (local -Z), which is
@@ -175,7 +180,7 @@ function Club.movingHead(name, x, y, zUnder, yaw, mount)
 	post(m, "PanBearing", cf, 0, 0, zB - D.HEAD_BEARING_H / 2, D.HEAD_BEARING_H, D.HEAD_BEARING_R, F.ClubMetal)
 	local zY = zB - D.HEAD_BEARING_H
 	local pan = model("Pan")
-	pan:SetAttribute("Pivot", at(cf, 0, 0, zY))
+	pan:SetAttribute(buildNames().Motion.Pivot, at(cf, 0, 0, zY))
 	local yt, aw = D.HEAD_YOKE_T, D.HEAD_ARM_W
 	local armA = D.HEAD_BODY_L / 2 + D.HEAD_GAP + yt / 2
 	block(pan, "YokeBar", cf, 0, 0, zY - yt / 2, 2 * armA + yt, aw, yt, F.ClubFixture)
@@ -187,7 +192,7 @@ function Club.movingHead(name, x, y, zUnder, yaw, mount)
 			F.ClubMetal)
 	end
 	local tilt = model("Tilt")
-	tilt:SetAttribute("Pivot", at(cf, 0, 0, zAxis))
+	tilt:SetAttribute(buildNames().Motion.Pivot, at(cf, 0, 0, zAxis))
 	local hl, hd, hh = D.HEAD_BODY_L, D.HEAD_BODY_D, D.HEAD_BODY_H
 	block(tilt, "Head", cf, 0, 0, zAxis, hl, hd, hh, F.ClubFixture)
 	rod(tilt, "Axle", at(cf, 0, 0, zAxis), hl + 2 * D.HEAD_GAP, D.HEAD_HUB_R / 2, F.ClubMetal)
