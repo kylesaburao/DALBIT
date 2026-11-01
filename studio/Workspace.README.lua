@@ -2094,18 +2094,32 @@ Street rain       StreetRain (ReplicatedStorage.DalbitSky, RunContext
                   two carriers under the camera, their rates scaled by the
                   level, the street's share and, in a storm,
                   Storm.rainScale. The walkers' umbrellas are section 23.
-Drones            ReplicatedStorage.DalbitSky's DroneConfig and DroneShow
-(brief 34)        (pure), Drones (RunContext Client) and ServerScriptService
-                  .DalbitSky.SkyDrones: two mirrored swarms of neon spheres
-                  (no lights) over the city, the south one seen from the
-                  portal's south end and the Sky Garden, the north one from
-                  the portal's north end (DroneConfig.Swarms). A show rises
-                  as scattered stars, forms the full moon, the 달빛
-                  MOONLIGHT wordmark, a grill table with rising wisps and a heart,
-                  then scatters into stars and sinks away
-                  (DroneConfig.Sequence): LED white, warm gold in the moon
-                  and the embers, fading in as it rises and out as it
-                  sinks. A show is SkySync's DronesStart and DronesEnd
+Drones            ReplicatedStorage.DalbitSky's DroneConfig, DroneShow and
+(brief 34)        DroneFlight (pure), Drones (RunContext Client) and
+                  ServerScriptService.DalbitSky.SkyDrones: two mirrored
+                  swarms of 600 neon spheres each (no lights) over the city,
+                  the south one about plan (-20, -920) at z 400, seen from
+                  the portal's south end and the Sky Garden, the north one
+                  about plan (170, 900) at z 800, seen from the portal's
+                  north end (DroneConfig.Swarms; the drones' tests keep
+                  each swarm's whole flight 40 studs or more from every
+                  tower and air-taxi route). A show rises as scattered stars,
+                  forms the full moon, the 달빛 MOONLIGHT wordmark, a grill
+                  table with rising wisps and a heart, then scatters into
+                  stars and sinks away (DroneConfig.Sequence), each shape
+                  up to 1,440 studs across and 800 tall (DroneConfig.Scale
+                  times the base box): LED white, warm gold in the moon and
+                  the embers, fading in as it rises and out as it sinks.
+                  Each sphere is 8 studs with a soft self-lit glow facing
+                  the camera (a BillboardGui with the engine's smoke puff,
+                  DroneConfig.Glow). Each drone flies its own way
+                  (DroneFlight): in a 6 s move it takes off at its own
+                  moment, flies a gentle curve, passes its place a little
+                  and brakes back; it drifts all the time on its own small
+                  wobble, a shared breeze and gusts that sweep across the
+                  shape as a wave, its glow twinkling faintly as a gust
+                  passes. Reduce motion changes nothing in the show.
+                  A show is SkySync's DronesStart and DronesEnd
                   (server times, DronesEnd written first; live between
                   them, DroneShow.live), one at a time: the server starts
                   one so its middle is each event night's middle
@@ -2117,8 +2131,10 @@ Drones            ReplicatedStorage.DalbitSky's DroneConfig and DroneShow
                   the parts once, anchored and non-colliding, in a folder
                   that stands in the Workspace only while a show is live,
                   and moves them all with one BulkMoveTo a frame from
-                  DronesStart, so every player sees the same show; nothing
-                  runs between shows.
+                  DronesStart; every drone's flight and drift come from
+                  its index, the config's seeds and the show's clock, so
+                  every player sees the same show; nothing runs between
+                  shows.
 City screens      CityScreens (ReplicatedStorage.DalbitSky, RunContext
 (brief 34)        Client; ScreenConfig and ScreenContent, pure): the LED
                   screens on the city's towers are the context build's
@@ -2263,7 +2279,11 @@ length, library and title; the user's Play review is the audition.
 Staff music controls (phase 5q, DECISIONS 5q-b3-1): the hall DJ, HWA and
 ECLIPSE (Kit.Sound.Staff; not the dining rooms or UMBRA) take skip, pause
 and resume, and pick a track, server-wide, from the STAFF panel or /music
-(section 15). A pause sets the player's PausedAt (the seconds reached) and
+(section 15). A skip plays the track after the one playing in the zone's
+list as the STAFF panel shows it, wrapping at the end (presses in a row
+walk the list); between tracks the shuffle carries on from it, never
+replaying it straight after (Shuffle.after and Shuffle.played). A pause
+sets the player's PausedAt (the seconds reached) and
 stops it, and calls off the next track's preload; every client holds its
 copy there. A resume sets TrackStart that far before now and clears
 PausedAt, so every copy plays on in step, and the next track loads on time
