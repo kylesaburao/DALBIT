@@ -504,14 +504,15 @@ local function segmentGap(p: Segment, q: Segment): number
 	return math.min(toSegment(p.a, q), toSegment(p.b, q), toSegment(q.a, p), toSegment(q.b, p))
 end
 
--- the Hangul's height at least this many Latin cap heights, so 달빛 reads as clearly as MOONLIGHT
+-- the design's floor for the Hangul's height in Latin cap heights, so 달빛 reads as clearly as MOONLIGHT: the tests' own
+-- guard, apart from DroneConfig's scale, so a smaller Hangul fails here rather than passing by its own value
 local HANGUL_RATIO = 1.3
 -- the drones along a Hangul stroke at most this share of the gap to the nearest other stroke apart (two drone
 -- spacings of open sky between strokes at the least)
 local SPACING_SHARE = 0.5
 -- studs where two segments touch (a joint) rather than stand apart
 local TOUCH = 1e-6
--- the Latin's drones at most this many sphere widths apart: MOONLIGHT's spheres an eighth of one apart at the most
+-- the Latin's drones at most this many sphere widths apart, so MOONLIGHT reads about as it did with spheres touching
 local LATIN_LOOSEST = 9 / 8
 
 local strokes, fit, length, wordStep = wordmarkLayout()
@@ -590,6 +591,14 @@ test("the Hangul's strokes are lines of drones, denser than the Latin's, with op
 		string.format("Latin drones %.2f studs apart", latinSpacing)
 	)
 	eq(WOBBLE <= 0.4 * hangulSpacing, true, "each drone's own wobble under 0.4 of the Hangul's spacing")
+	print(
+		string.format(
+			"      Hangul strokes %.1f studs apart at the least (%.1f spacings), wobble %.2f of a spacing",
+			least,
+			least / hangulSpacing,
+			WOBBLE / hangulSpacing
+		)
+	)
 end)
 
 test("the sampler gives the Hangul its weighted share of the drones", function()
