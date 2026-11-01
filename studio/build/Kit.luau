@@ -2984,7 +2984,7 @@ do
 	d.UMBRELLA_CROWN = 1.2     -- the crown's side over the canopy
 	d.UMBRELLA_CROWN_H = 0.6   -- its height
 	d.UMBRELLA_FINIAL = 0.25   -- the finial's height
-	-- a lounger side table (Plan.LOUNGER_TABLES, Fitout.loungeTable on legs): its legs' sabots stand clear of an
+	-- a lounger side table (Plan.LOUNGER_TABLE_X, Fitout.loungeTable on legs): its legs' sabots stand clear of an
 	-- umbrella's stone base round the pole through its middle, and the table inside its gap between two loungers
 	assert(Plan.LOUNGER_TABLE_HALF - d.TABLE_BASE_INSET - (d.STOOL_LEG_FOOT / 2 + d.COLLAR_D) > d.UMBRELLA_BASE / 2,
 		"Plan.LOUNGER_TABLE_HALF: the side table's legs stand on an umbrella's base")
