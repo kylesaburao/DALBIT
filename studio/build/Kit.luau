@@ -6446,6 +6446,9 @@ Kit.Emotes = {
 	-- stay till toggled off, death or leaving. The server sets the boolean Player attribute SticksAttribute while they
 	-- are held, which lights the toggle
 	SticksAttribute = "Glowsticks",
+	-- seconds the DANCE panel waits after a GLOWSTICKS press before it sets the switch back to the attribute, for a
+	-- request the server ignores without changing it (no living character, no Tool to equip)
+	SticksSettle = 0.5,
 	-- the tempo's inputs, on ReplicatedStorage.ClubLife: a track's bpm is the number attribute TempoPrefix .. key and its
 	-- cue map the string CueMapPrefix .. key (the cue map's first cue is the track's first downbeat): Kit.ClubLife's
 	-- TempoAttribute and CueMapAttribute, for the clients
