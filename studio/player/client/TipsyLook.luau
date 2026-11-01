@@ -14,12 +14,13 @@
 --   apply(character, level)      shows, updates or removes the cheeks on character for level (0 sober to #Steps)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local NAMES = table.freeze({ Shared = "DalbitShared", Kit = "Kit", Tipsy = "Tipsy", Rules = "TipsyFxRules" })
+local NAMES = table.freeze({ Shared = "DalbitShared", Kit = "Kit" })
+-- the shared Kit's type from its static path; the runtime require below waits for it by name
+type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
 
-local folder = script.Parent :: Instance
-local Kit = require(ReplicatedStorage:WaitForChild(NAMES.Shared):WaitForChild(NAMES.Kit)) :: any
-local Tipsy = require(folder:WaitForChild(NAMES.Tipsy)) :: any
-local TipsyFxRules = require(folder:WaitForChild(NAMES.Rules)) :: any
+local Kit = require(ReplicatedStorage:WaitForChild(NAMES.Shared):WaitForChild(NAMES.Kit)) :: KitT
+local Tipsy = require("./Tipsy")
+local TipsyFxRules = require("./TipsyFxRules")
 
 local RULES = Kit.Food.Tipsy
 local LOOK = RULES.Look
