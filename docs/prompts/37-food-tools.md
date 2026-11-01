@@ -92,11 +92,32 @@ plate."
 33. **Sounds:** the game's existing soft sounds: a clink for glasses and cups, a tap for food on pick-up and put-back,
     nothing on a switch.
 
+## Tool UI interview (the user, 2026-11-01)
+
+The hotbar of answers 9 and 26, in the HUD spec's look (brief 36's components and Kit.Display values):
+
+34. **Slots are 56 px rounded squares** of the house glass with 12 px corners (not the edge column's round discs).
+35. **Bites left: a ring that empties.** The slot's 2 px ring is split into one segment per bite or sip; eaten
+    ones drop to 20%.
+36. **Key labels:** a small 12 px number (1 to 0) at the slot's top edge on keyboard; hidden on phone and gamepad.
+37. **The name on hover**, as the discs: a 28 px glass pill above the slot on hover, and above the equipped slot for
+    2 s after a switch.
+38. **The equipped slot:** its remaining segments lit to full white; no movement, no fill. Others rest at 40%.
+39. **An empty glass or cup:** the model at half strength, every segment at 20%, and a small EMPTY under it.
+40. **No count readout:** nothing shows how many of the 10 are carried; only the HANDS FULL toast at 10.
+41. **No control hints** while a food or drink is out.
+42. **The model turns on hover only:** a still three-quarter view, turning while the cursor or a finger is over it,
+    as the menu cards do.
+43. **Order:** a new item takes the first free slot from the left; dragging a slot onto another swaps them.
+44. **Gear:** glowsticks' slot ring is the DANCE violet; other gear the plain ring; gear has no bite segments.
+45. **Phone:** the same 56 px, scaled by the HUD's usual UIScale; the bar shows as many slots as fit and scrolls
+    sideways for the rest.
+
 ## Items
 
 1. Picking a tool item (answer 1) through the cursor hand gives the player a Tool for it and equips it; the
    hand is empty again.
-2. Answers 2 to 33 as written (a later answer replaces an earlier one where they differ).
+2. Answers 2 to 45 as written (a later answer replaces an earlier one where they differ).
 3. The plate bug: find why a held food clicked onto the table doesn't appear on the plate, fix it, and add an
    offline test that fails before the fix.
 4. Server owns the tools (create, count, bites, return to table); the client never makes one.
