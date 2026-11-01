@@ -57,9 +57,7 @@
 --
 -- cfg: CrossLevel (the level crossings are on), WalkPhase (the signal phase walkers cross in).
 -- Mirror of studio/streets/StreetRoute.luau in the project folder.
--- the signal rule: by instance in the place, by path in the offline tests
-local folder: any = if script ~= nil then script.Parent else nil
-local StreetSignal = require(if folder ~= nil then folder.StreetSignal else "./StreetSignal") :: any
+local StreetSignal = require("./StreetSignal")
 
 local StreetRoute = {}
 
@@ -80,9 +78,8 @@ export type Plan = {
 -- StandRoom; each function names the ones it reads)
 export type Cfg = { CrossLevel: string, WalkPhase: string, [string]: any }
 export type DirectCfg = { AgentRadius: number, StandRoom: number, [string]: any }
--- the signal schedule advance passes to StreetSignal.waitFor: StreetSignal.Signals' shape, written here because a
--- require that works both in the place and offline is untyped
-export type Signals = { cycle: number, phases: { { name: string, green: number, amber: number, allred: number } } }
+-- the signal schedule advance passes to StreetSignal.waitFor
+type Signals = StreetSignal.Signals
 -- a body's lane at a crossing: the crossing's key, the lane's index and its offset (studs to the right)
 export type Lane = { key: string, i: number, off: number }
 

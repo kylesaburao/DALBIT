@@ -9,8 +9,19 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
-local NAME = "DalbitDisplay"
+-- where the place's names module sits (ServerStorage.DalbitBuild.PlaceNames): the two names needed to find it, before
+-- it can be read
+local BOOT = table.freeze({
+	Build = "DalbitBuild",
+	PlaceNames = "PlaceNames",
+})
+-- the modules' types, from their fixed paths (types only, never run)
+type PlaceNamesApi = typeof(require(ServerStorage.DalbitBuild.PlaceNames))
+type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
+local DalbitBuild = ServerStorage:WaitForChild(BOOT.Build)
+local PlaceNames = require(DalbitBuild:WaitForChild(BOOT.PlaceNames)) :: PlaceNamesApi
+local Kit = require(DalbitBuild:WaitForChild(PlaceNames.Kit)) :: KitApi
+local NAME = PlaceNames.Display
 
 local old = ReplicatedStorage:FindFirstChild(NAME)
 if old ~= nil then
@@ -23,7 +34,7 @@ for name, value in Kit.Display do
 	config:SetAttribute(name, value)
 end
 local loading = Instance.new("Configuration")
-loading.Name = "Loading"
+loading.Name = PlaceNames.DisplayLoading
 for name, value in Kit.Loading do
 	loading:SetAttribute(name, value)
 end
