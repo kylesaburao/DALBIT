@@ -1,16 +1,18 @@
 --!strict
--- The STAFF panel's VISIT section (README section 15; phase 6b2, decision 70): RANDOM then a chip per named act (the
--- Panel's VisitKeys and VisitLabels, Kit.Celeb.StaffChips), KeyColumns to a row. A chip asks for ("Visit", its key),
--- which starts that visit or sends the one in home, and clears the last answer's reason line. A visiting act's chip is
--- lit (ReplicatedStorage.DalbitCeleb.State's Visiting, the Panel's VisitFolder, VisitName and VisitAttribute) and a
--- chip whose visit waits for a table half lit, its ring lit and its label at rest (State's WaitingTable, the Panel's
--- WaitingAttribute; RANDOM's for a VIP's; VisitRow.state). The server answers each press with ("VisitAnswer", text): a
+-- The STAFF panel's VISIT section (README section 15; phase 6b2, decision 70; the HUD spec's 04 Staff): RANDOM as a
+-- card-footer action across the row (the Panel's VisitRandom), then a list box (HudTracks.list, 3 rows) of the named
+-- acts (the Panel's VisitKeys and VisitLabels, Kit.Celeb.StaffChips, less RANDOM). RANDOM or a row asks for ("Visit",
+-- its key), which starts that visit or sends the one in home, and clears the last answer's reason line. From
+-- ReplicatedStorage.DalbitCeleb.State (the Panel's VisitFolder, VisitName, VisitAttribute and WaitingAttribute;
+-- PanelLayout.visit over VisitRow.state): an act in shows ON STAGE on its row and one waiting for a table WAITING; the
+-- first act in (else the first waiting) is the selected row, and the heading names the act in on its right, or WAITING;
+-- RANDOM is lit while a VIP's visit waits for a table. The server answers each press with ("VisitAnswer", text): a
 -- refusal's reason (Kit.Celeb.ReasonText) stands on one line under the heading in the Disabled role until the next
--- VISIT press or the next change of the visits' state; "" (a press it took) clears it. RANDOM lights for nothing.
+-- VISIT press or the next change of the visits' state; "" (a press it took) clears it.
 --   PanelVisit.new(ui, parent, changed) -> Visit
---     ui: PanelUi's kit; parent: the panel's list; changed: the panel's refresh, called when the visits' state arrives
---     and on each change of it (its connections in ui.scope).
---   visit.refresh()                the chips' looks from the visits' state
+--     ui: PanelUi's kit; parent: the panel's list; changed: the panel's refresh, called when the visits' state arrives,
+--     on each change of it and after a press (its connections in ui.scope).
+--   visit.refresh()                the list, RANDOM and the heading from the visits' state
 --   visit.answer(text)             the reason line: a refused press's reason, or hidden ("")
 -- Types: Visit.
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelVisit. Mirror of studio/sky/client/PanelVisit.luau in the project
@@ -19,36 +21,63 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local N = require("./SkyNames")
 local PanelUi = require("./PanelUi")
-local VisitRow = require("./VisitRow")
+local PanelLayout = require("./PanelLayout")
 
 local PanelVisit = {}
 
 export type Visit = { refresh: () -> (), answer: (text: string) -> () }
 
-function PanelVisit.new(ui: PanelUi.Ui, parent: Instance, changed: () -> ()): Visit
-	local v, hud = ui.values, ui.hud
-	local keys = PanelUi.split(v.VisitKeys)
-	local VISITING, WAITING = v.VisitAttribute, v.WaitingAttribute
-	local box = ui.section(parent)
-	ui.row(box, PanelUi.WORDS.Visit)
-	local reason = ui.label(box, "", UDim2.new(1, 0, 0, v.LabelHeight), N.Role.Disabled)
+-- the reason line under the heading, hidden until a refusal
+local function reasonOf(ui: PanelUi.Ui, box: Frame): TextLabel
+	local reason = ui.label(box, "", UDim2.new(1, 0, 0, ui.values.LabelHeight), N.Role.Disabled)
 	reason.TextXAlignment = Enum.TextXAlignment.Left
 	reason.LayoutOrder = ui.nextOrder()
 	reason.Visible = false
+	return reason
+end
+
+function PanelVisit.new(ui: PanelUi.Ui, parent: Instance, changed: () -> ()): Visit
+	local v, hud, W = ui.values, ui.hud, PanelUi.WORDS
+	local keys, labels, random = PanelUi.split(v.VisitKeys), PanelUi.split(v.VisitLabels), v.VisitRandom
+	local VISITING, WAITING = v.VisitAttribute, v.WaitingAttribute
+	local box = ui.section(parent)
+	local now = ui.row(box, W.Visit)
+	local reason = reasonOf(ui, box)
 	local function answer(text: string)
 		hud.text(reason, text)
 		reason.Visible = text ~= ""
 	end
-	local chips = ui.chips(box, keys, v.KeyColumns, function(key: string): (string?, string?)
+	local function press(key: string)
 		answer("")
-		return N.Request.Visit, key
-	end, PanelUi.split(v.VisitLabels))
+		ui.ask(N.Request.Visit, key)
+		changed()
+	end
+	local randomAt = table.find(keys, random)
+	local randomChip = ui.hudChips.chip(box, {
+		text = if randomAt ~= nil then labels[randomAt] else random,
+		kind = ui.names.ChipKind.Footer,
+		onActivated = function()
+			press(random)
+		end,
+	})
+	ui.place(randomChip.root)
+	local first = PanelLayout.visit(keys, labels, random, nil, nil, W)
+	local list = ui.hudTracks.list(box, {
+		items = first.items,
+		onSelect = function(index: number)
+			local key = first.keys[index]
+			if key ~= nil then
+				press(key)
+			end
+		end,
+	})
+	ui.place(list.root)
 
 	local visitCfg: Instance? = nil -- the celebrity visits' state, once it is here
 	task.spawn(function()
 		local found = ReplicatedStorage:WaitForChild(v.VisitFolder):WaitForChild(v.VisitName)
 		visitCfg = found
-		-- a change of the visits' state lights the chips and clears the last answer's reason
+		-- a change of the visits' state shows in the list and clears the last answer's reason
 		local function visitsChanged()
 			answer("")
 			changed()
@@ -58,20 +87,27 @@ function PanelVisit.new(ui: PanelUi.Ui, parent: Instance, changed: () -> ()): Vi
 		changed()
 	end)
 
-	-- each chip's look (VisitRow.LOOK): Lit as a lit pill, Rest at rest, Waiting half lit (the ring lit, the label at
-	-- rest)
+	local shown = PanelLayout.states(first.items) -- the rows' states the list box shows
 	local function refresh()
 		local visiting = if visitCfg ~= nil then visitCfg:GetAttribute(VISITING) else nil
 		local waiting = if visitCfg ~= nil then visitCfg:GetAttribute(WAITING) else nil
-		local looks = VisitRow.state(
+		local view = PanelLayout.visit(
 			keys,
+			labels,
+			random,
 			if type(visiting) == "string" then visiting else nil,
-			if type(waiting) == "string" then waiting else nil
+			if type(waiting) == "string" then waiting else nil,
+			W
 		)
-		for key, chip in chips do
-			local look = looks[key]
-			ui.light(chip, look ~= VisitRow.LOOK.Rest, look == VisitRow.LOOK.Lit)
+		local states = PanelLayout.states(view.items)
+		if states ~= shown then
+			ui.hudTracks.items(list, view.items)
+			shown = states
 		end
+		ui.hudTracks.choose(list, view.selected, view.rowState)
+		local State = ui.names.State
+		ui.hudChips.state(randomChip, if view.randomLit then State.Lit else State.Rest, ui.fade)
+		ui.state(now, view.heading, false)
 	end
 	return { refresh = refresh, answer = answer }
 end

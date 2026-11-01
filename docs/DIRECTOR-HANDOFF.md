@@ -88,6 +88,22 @@ user asks the director to stop, or before the session ends or compacts.
   glowstick must be created already in the colour the in-ECLIPSE rules give a held glowstick at that moment, with no
   default colour frame first. Offline test: a thrown stick's first colour equals the held rule's colour.
 
+- **To verify next session (the user, 2026-11-01: "drone feature still reads \"DALBIT\", when it should've said
+  \"MOONLIGHT\""), sky area:** the drone show's wordmark is already 달빛 MOONLIGHT on main (b5, efef9c15,
+  `studio/sky/client/DroneConfig.luau` Wordmark glyphs) and Rojo carried it to MOONLIGHT; the published game shows
+  DALBIT until MOONLIGHT is published again. Play-check the show in MOONLIGHT; if it still reads DALBIT there, it's a
+  bug (another source of the strokes or a stale client copy).
+
+- **Feature for next session (the user, 2026-11-01), sky area (the drone show, `studio/sky` SkyDrones and
+  DroneConfig):** "drone feature should be 4x larger, and have some individual movement between drones. They should
+  not immediately snap into position and should look like drone entities flying in the wind". Clarified: "The
+  shape/show is 4x bigger, individual light is 2x bigger with bloom/flare so it doesn't read as a point dot".
+  1. Every shape (moon, wordmark, grill, heart) spans 4 times as wide and tall in the sky.
+  2. Each drone's light is 2 times bigger, with a bloom or flare so it reads as a light, not a point.
+  3. Each drone flies to its next place over time instead of snapping, and drifts individually as if in wind, while
+     the shape still reads. Interview the user on the rest (how far they drift, how long a move takes) before
+     briefing.
+
 ## Previous live state (2026-11-01, end of the unattended session)
 
 - **Closed out.** All six builders sent FINAL; nothing of theirs is running. Each `docs/builders/<name>.md` is the

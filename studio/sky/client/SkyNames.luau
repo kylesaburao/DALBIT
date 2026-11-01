@@ -34,6 +34,8 @@
 --   SkyNames.Size.<s>   -- the HudText text sizes they use (Kit.Display's <size>TextSize)
 --   SkyNames.Other.<o>      -- other systems' folders and modules the sky finds by name (the build data, the context,
 --                           -- the house UI kit and the shared HudLayout and Scope, the player's HUD helpers and the
+--                           -- shared HUD components the staff panel draws with (HudNames, HudChips, HudTracks,
+--                           -- HudInputs, HudLines), and the
 --                           -- EVENTS tab's words, the sound's playlists, the celebrity visits, the club's folder and
 --                           -- its LIGHTS and client names, and the clients' copies of the build's data and names),
 --                           -- until their owners export them
@@ -242,6 +244,11 @@ SkyNames.Other = table.freeze({
 	DalbitClub = "DalbitClub",
 	ClubLightsNames = "ClubLightsNames",
 	ClubClientNames = "ClubClientNames",
+	HudNames = "HudNames",
+	HudChips = "HudChips",
+	HudTracks = "HudTracks",
+	HudInputs = "HudInputs",
+	HudLines = "HudLines",
 })
 
 return table.freeze(SkyNames)
