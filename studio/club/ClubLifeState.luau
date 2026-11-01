@@ -64,6 +64,9 @@ export type TripKind = { kind: string, star: string }
 export type Cfg = D.ClubCfg
 -- ClubDance.start's crowd: its dancers (npcs), and the moves ClubLife asks of it (play, held, stint, rest)
 export type Crowd = ClubDance.Crowd
+-- a dancer and its track as ClubDance types them (its Body seam, ClubLifeSetup.startDance)
+export type DanceNpc = ClubDance.Npc
+export type DanceTrack = ClubDance.Track
 
 export type State = {
 	script: Script,
