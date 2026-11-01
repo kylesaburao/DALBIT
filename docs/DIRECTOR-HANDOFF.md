@@ -53,6 +53,9 @@ It has:
     CART_STRIP to 4.5);
   - 6c1 (MOON, boutique, EVENTS in MOON);
   - fixA and fixB scripts, builder2's SeatServe fixes, the DANCE and STAFF rest look.
+- **Bug logged at shutdown, unassigned:** brief 23 item 13: drinks cart orders never arrive, and are lost when
+  the diner moves to another table (seen by the user in the published game). Read builder4's HEXA run cart
+  result first.
 - **Not done, by the user's choice:**
   - the sign-spacing rebuild (builder3's list, DECISIONS da-2, Held);
   - builder2's two decor items (the piano bench laying on a potted tree; overlap with non-colliding decor);
