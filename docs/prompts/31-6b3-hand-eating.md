@@ -375,6 +375,19 @@ Screen text stays upper case with Kit.Display spacing; card size, columns and th
 - Wearing off ("when it drops you back a level, where does it restart?"): "Near the top of that level": one
   more drink puts you straight back up.
 
+**6b3 item: the away timer (the user, 2026-10-31).** "Also add a timer UI component to the seat indicator
+when a player leaves their seat, that communicates how long until their seat is unassigned automatically
+from the timeout. Such as a semicircle (moon concept) that renders from full circumference and closes to 0
+circumferences like some clock." Answers:
+- Look ("which look do you mean?"): "Clock-wipe ring": a thin brass ring round the way-back disc
+  (Kit.Food.Place DiscSize) that starts as a full circle and sweeps shut clockwise to nothing over
+  Kit.Food.Place.Hold.
+- Where ("where should the countdown show?"): "Chair disc and screen": the ring on the chair's disc in the
+  world, plus a small copy at the screen edge (the shared EdgeSlot helper) so it reads with the chair out
+  of view. Both go when the player sits back down or the place is released.
+Owner: b2 (PlaceClient, Setting). The ring's width, colour (Kit.Food.Place.FrameColor) and the screen copy's
+size are Kit values; the time comes from the server's away start, so every client's ring agrees.
+
 ### 6b3-L LIFE SPLIT (wave 0, first; blocks every NPC change)
 
 Owner: the NPC code's owner at dispatch.
