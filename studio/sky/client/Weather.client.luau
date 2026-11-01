@@ -12,6 +12,8 @@
 -- carriers emit only within Rain.range of the camera (to the nearest point of the carrier). Streak and Portal
 -- carriers emit at any distance. A Terrain.Clouds overhead, made here unless the place has its own, takes
 -- Rain.Overcast's Density and its Cover times the level.
+-- Storm (brief 34): while SkySync's Storm is true every rain carrier emits WeatherConfig.Storm.rainScale times its
+-- rate, and the overcast's Cover is Storm.cover times the level. The carriers are RainParts'.
 -- It updates every UpdateInterval seconds.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitSky.Weather. Mirror of studio/sky/client/Weather.client.luau in the
 -- project folder.
@@ -22,10 +24,13 @@ local RunService = game:GetService("RunService")
 local N = require("./SkyNames")
 local read = require("./SkyRead")
 local rainLevel = require("./RainLevel")
+local RainParts = require("./RainParts")
+local WeatherConfig = require("./WeatherConfig")
 
 local sync = ReplicatedStorage:WaitForChild(N.Inst.SkySync)
 local v = read(sync)
 local clouds, rain = v.Clouds, v.Rain
+local STORM = WeatherConfig.Storm
 local connections: { RBXScriptConnection } = {}
 
 local folder = Instance.new("Folder")
@@ -39,8 +44,6 @@ table.insert(
 )
 
 -- ---------------------------------------------------------------- values
-type Range = { min: number, max: number }
-
 -- a list published with its entries named by index, in order
 local function list(t: { [string]: any }): { any }
 	local out = {}
@@ -49,37 +52,9 @@ local function list(t: { [string]: any }): { any }
 	end
 	return out
 end
-
--- a {min, max} as a range, and as a size that varies between them per particle
-local function range(r: Range): NumberRange
-	return NumberRange.new(r.min, r.max)
-end
-local function spread(r: Range): NumberSequence
-	local mid, half = (r.min + r.max) / 2, (r.max - r.min) / 2
-	return NumberSequence.new({ NumberSequenceKeypoint.new(0, mid, half), NumberSequenceKeypoint.new(1, mid, half) })
-end
-
--- ---------------------------------------------------------------- carriers
--- an invisible carrier part at c.CFrame of c.Size, its emitter filling it and emitting nothing yet
-local function carrier(c: { CFrame: CFrame, Size: Vector3 }, name: string): (Part, ParticleEmitter)
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.CastShadow = false
-	p.Transparency = 1 -- invisible: only its particles show
-	p.Size = c.Size
-	p.CFrame = c.CFrame
-	local e = Instance.new("ParticleEmitter")
-	e.Shape = Enum.ParticleEmitterShape.Box
-	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
-	e.EmissionDirection = Enum.NormalId.Front
-	e.Rate = 0
-	e.Parent = p
-	p.Parent = folder
-	return p, e
+local range, spread = RainParts.range, RainParts.spread
+local function carrier(c: RainParts.Frame, name: string): (Part, ParticleEmitter)
+	return RainParts.carrier(folder, c, name)
 end
 
 -- the cloud deck's banks
@@ -132,13 +107,7 @@ type Shower = { emitter: ParticleEmitter, rate: number, near: Part?, shown: numb
 local showers: { Shower } = {}
 local Dr, St = rain.Drop, rain.Streak
 local function streaks(e: ParticleEmitter)
-	e.Texture = St.Texture
-	e.Size = spread(St.size)
-	e.Squash = NumberSequence.new(St.squash)
-	e.Transparency = NumberSequence.new(St.Transparency)
-	e.LightInfluence = St.LightInfluence
-	e.Color = ColorSequence.new(St.Color)
-	e.Orientation = Enum.ParticleOrientation.VelocityParallel
+	RainParts.streaks(e, St)
 end
 for _, c in list(rain.Carriers) do
 	local p, e = carrier(c, c.kind)
@@ -203,10 +172,12 @@ local function update()
 		end
 	end
 	local r = rainLevel(sync, workspace:GetServerTimeNow())
+	local storm = sync:GetAttribute(N.Attr.Storm) == true
+	local heavy = if storm then STORM.rainScale else 1
 	local camera = workspace.CurrentCamera
 	local eye = if camera ~= nil then camera.CFrame.Position else nil
 	for _, s in showers do
-		local rate = s.rate * r
+		local rate = s.rate * r * heavy
 		local near = s.near
 		if near ~= nil and not (eye ~= nil and distance(near, eye) <= rain.range) then
 			rate = 0
@@ -217,7 +188,7 @@ local function update()
 		end
 	end
 	if overcast ~= nil then
-		overcast.Cover = rain.Overcast.Cover * r
+		overcast.Cover = (if storm then STORM.cover else rain.Overcast.Cover) * r
 	end
 end
 table.insert(connections, RunService.Heartbeat:Connect(update))

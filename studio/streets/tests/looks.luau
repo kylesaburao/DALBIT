@@ -1,4 +1,4 @@
--- Offline tests for the street's looks (phases 5o and 5q): StreetLookData's 32 pedestrians and 7 shopkeepers, checked
+-- Offline tests for the street's looks (phases 5o, 5q and brief 34): StreetLookData's 32 pedestrians, 7 shopkeepers and 2 performers, checked
 -- against what NpcLooks can wear, the house's looks (HouseLookData) and ECLIPSE's looks (ClubLookData and the
 -- experienced clubbers' ClubberLookData). Run from the repo root:
 --     luau studio/streets/tests/looks.luau
@@ -129,6 +129,10 @@ local function streetLooks()
 		local l = SHOPKEEPERS[kind]
 		table.insert(out, { look = l, where = `shopkeeper {kind} {tostring(l and l.name)}` })
 	end
+	for _, role in { "busker", "vendor" } do
+		local l = (StreetLookData.PERFORMERS :: any)[role]
+		table.insert(out, { look = l, where = `performer {role} {tostring(l and l.name)}` })
+	end
 	return out
 end
 
@@ -223,6 +227,13 @@ test("there are seven shopkeepers, one per shop kind, the kinds exactly District
 	for _, kind in SHOP_KINDS do
 		check(SHOPKEEPERS[kind], "no shopkeeper for " .. kind)
 	end
+end)
+
+test("the street life has a busker (a man) and a vendor (a woman in the apron)", function()
+	local P = StreetLookData.PERFORMERS
+	eq(P.busker.body.Torso.name, "Man Torso", "the busker's body")
+	eq(P.vendor.body.Torso.name, "Woman Torso", "the vendor's body")
+	check(table.find(P.vendor.garments, "Apron"), "the vendor wears the apron")
 end)
 
 test("the shopkeepers are four women and three men", function()
