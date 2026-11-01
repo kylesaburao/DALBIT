@@ -5,7 +5,8 @@
 -- same inputs give the same storm, flash and bolt on every machine.
 --   StormPlan.hash(a, b, salt)              -- a number in [0, 1) from two numbers (each taken to the millisecond) and
 --                                           -- a salt
---   StormPlan.isStorm(seed, cycle, chance)  -- whether cycle `cycle`'s shower is a storm: seed is SkySync's CycleStart
+--   StormPlan.isStorm(seed, cycle, chance)  -- whether cycle `cycle`'s shower is a storm: seed is the server's first
+--                                           -- CycleStart
 --   StormPlan.flashes(seed, from, to, cfg)  -- the flashes in server times [from, to), in order: { at, strength }.
 --                                           -- Time is cut into cfg.slot-second slots from 0; each slot has a flash
 --                                           -- with cfg.slotChance, somewhere in it, of a strength in cfg.strength
