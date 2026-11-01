@@ -67,6 +67,12 @@ The brief is `docs/prompts/31-6b3-hand-eating.md`: tasks 6b3-0 CONTRACTS, then 6
   contract (29b). Two sound uploads (RISER, HYPE cheer) come later for USER_REQUIRED_ACTIONS. Assign
   these when the user starts 6c2.
 - **Closing work (the user: no hand-offs to the next session):** done and saved: builder4's turn 2 for the tower and CART_STRIP 4.5 (brief 23 item 12, sums adadfbb2); fixA and fixB's scripts (cab48263); builder1's DANCE and STAFF rest look (brief 27 item 4, f2cfb9ec). builder2's SeatServe and jeongja-hop fixes (1b213313). The user **published** again with main at 1b213313, with every fix in. Still to do: builder4's HEXA Play run on TestPlace4 (at 1b213313, serve restarted as b02869jgj), builder3's code-quality gate, then the shutdown. builder2's two decor items (the piano bench laying on a potted tree, and overlap with non-colliding decor) were dropped when the user stopped scope growth; they aren't done.
+- **Code-quality gate** (builder3, bef91b48; `docs/ops/rules.md` "Code quality", `studio/gates/run_suites.py`).
+  Baselines at main: 0 of 235 files strict, 1,294 literal-string accesses, 4,978 analyze diagnostics (mostly
+  missing Roblox type definitions), selene 11 errors and 233 warnings, StyLua 4,207 hunks. A file missing from
+  the baseline fails a normal run. Left by the user's choice: joints_test is broken on macOS (argument list
+  too long), there's a stray tracked file studio/npc/tests/studio/npc/tests/.kitcheck/Kit.luau, and the
+  Roblox type definitions for luau-analyze are "not now".
 - **Open for the user:** none of the sign-spacing list (builder3's audit; the user declined a rebuild before this close, 2026-10-31); the lift lag fix after the
   measurement; Bloom if builder5's A/B shows it.
 - **Rules:** record answers in the brief file before messaging; rebase before committing on main
