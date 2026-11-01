@@ -4,9 +4,10 @@
 --
 --   FoodWire.sayOnce(warn) -> Say          say(reason, message): warns the first time a reason comes, then stays quiet
 --       for that reason (the loop's errors use their message as the reason)
+--   FoodWire.poster(bus, say) -> Post   post(kind, key, spot?) -> id?: FoodBus.postJob read at each call (Life sets it
+--       after the food server starts), its id as a string; while unset, nil and a warning once
 --   FoodWire.drinkHooks(d: DrinkDeps) -> Hooks   EatDrinks.Hooks for Eat.drinkHooks:
---     postJob(kind, key, spot?) -> id?   FoodBus.postJob read at each call (Life sets it after the food server
---         starts), its id as a string; while unset, nil and a warning once
+--     postJob(kind, key, spot?) -> id?   FoodWire.poster's
 --     noteSpill(char)          the spill on the player's meal (FoodMeals.noteSpill) for a player's character; an NPC's
 --         model (no player) is skipped
 --     stewWater(key) -> boolean   d.stewWater
@@ -14,7 +15,17 @@
 --       at key (d.potsAt), its Stew state read (a pot with none is full as of now, as EatFood reads it), Stew.water,
 --       and the state written back with the Level its fill shows (levelFor over levels); false with no pot or a
 --       scorched one
--- Types: Say, DrinkDeps, Hooks, StewDeps.
+--   FoodWire.grateSwap(d: GrateDeps) -> GrateSwap   the grate's job (C6 SwapGrate, C4's Grill.needsSwap); it keeps the
+--       id of the last job it posted per grill until that job's JobDone:
+--     due(key)                 FoodGrill.onSwapGrate's fn (once per dirty grate, Grill.step): posts d.kind at key's
+--         Grill spot (d.spotId) through d.post and keeps the id it returns (Life's postJob: one open job per grill, a
+--         repost replaces one not yet taken); a later due replaces the kept id. Nobody to take it: no job kept and a
+--         warning once
+--     done(job) -> boolean     FoodBus.JobDone's: a job of d.kind whose key and id are the open job's gets
+--         d.swap(key) (Grill.swapGrate on that grill at server time, re-encoded) and closes it; true when the grate was
+--         swapped. Another kind is not the grate's (false, quietly); a SwapGrate this did not post, or a grill that is
+--         gone, warns once per reason
+-- Types: Say, Post, DrinkDeps, Hooks, StewDeps, GrateDeps, GrateSwap.
 local FoodWire = {}
 
 -- a character, a Player or a TableItems entry: Instances, typed as any so the offline luau-analyze reports only real
@@ -27,6 +38,9 @@ export type Say = (reason: string, message: string) -> ()
 local REASON = table.freeze({
 	postJob = "FoodWire.postJob",
 	noteSpill = "FoodWire.noteSpill",
+	grateTaker = "FoodWire.grateSwap.taker",
+	grateUnknown = "FoodWire.grateSwap.unknown",
+	grateGone = "FoodWire.grateSwap.gone",
 })
 
 function FoodWire.sayOnce(warn: (message: string) -> ()): Say
@@ -39,8 +53,23 @@ function FoodWire.sayOnce(warn: (message: string) -> ()): Say
 	end
 end
 
+export type Post = (kind: string, key: string, spot: string?) -> string?
+export type Bus = { postJob: ((kind: string, key: string, spotId: string?, opts: any) -> any)? } -- FoodBus
+
+function FoodWire.poster(bus: Bus, say: Say): Post
+	return function(kind: string, key: string, spot: string?): string?
+		local post = bus.postJob
+		if post == nil then
+			say(REASON.postJob, "FoodWire: FoodBus.postJob is not set (is Life running?): table jobs are not posted")
+			return nil
+		end
+		local id = post(kind, key, spot, nil)
+		return if id ~= nil then tostring(id) else nil
+	end
+end
+
 export type DrinkDeps = {
-	bus: { postJob: ((kind: string, key: string, spotId: string?, opts: any) -> any)? }, -- FoodBus
+	bus: Bus,
 	playerOf: (char: Inst) -> Inst?, -- Players:GetPlayerFromCharacter
 	noteSpill: ((player: Inst) -> number?)?, -- FoodMeals' noteSpill
 	stewWater: (key: string) -> boolean,
@@ -53,15 +82,7 @@ export type Hooks = {
 }
 
 function FoodWire.drinkHooks(d: DrinkDeps): Hooks
-	local function postJob(kind: string, key: string, spot: string?): string?
-		local post = d.bus.postJob
-		if post == nil then
-			d.say(REASON.postJob, "FoodWire: FoodBus.postJob is not set (is Life running?): drink jobs are not posted")
-			return nil
-		end
-		local id = post(kind, key, spot, nil)
-		return if id ~= nil then tostring(id) else nil
-	end
+	local postJob = FoodWire.poster(d.bus, d.say)
 	local function noteSpill(char: Inst)
 		local player = d.playerOf(char)
 		if player == nil then
@@ -108,6 +129,47 @@ function FoodWire.stewWater(d: StewDeps): (key: string) -> boolean
 		d.write(pot, attrs)
 		return true
 	end
+end
+
+export type GrateDeps = {
+	post: Post, -- FoodWire.poster over FoodBus
+	kind: string, -- Service.KIND.SwapGrate
+	spotId: string, -- the table's Grill spot id (Spots.KIND.Grill: a table's one spot is named by its kind)
+	swap: (key: string) -> boolean, -- FoodGrill.swapGrate
+	say: Say,
+}
+export type GrateSwap = {
+	due: (key: string) -> (),
+	done: (job: any) -> boolean,
+}
+
+function FoodWire.grateSwap(d: GrateDeps): GrateSwap
+	local open: { [string]: string } = {} -- grill key -> the id of its last posted SwapGrate
+	local function due(key: string)
+		local id = d.post(d.kind, key, d.spotId)
+		open[key] = id
+		if id == nil then
+			d.say(REASON.grateTaker, "FoodWire: a SwapGrate at " .. key .. " was not posted: its grate stays dirty")
+			return
+		end
+	end
+	local function done(job: any): boolean
+		if type(job) ~= "table" or job.kind ~= d.kind then
+			return false
+		end
+		local key = job.key
+		if type(key) ~= "string" or job.id == nil or open[key] ~= tostring(job.id) then
+			d.say(REASON.grateUnknown, "FoodWire: a SwapGrate finished that was not posted here: no grate swapped")
+			return false
+		end
+		open[key] = nil
+		if not d.swap(key) then
+			d.say(REASON.grateGone, "FoodWire: a SwapGrate finished at " .. key .. ", which has no grill")
+			return false
+		end
+		return true
+	end
+	return { due = due, done = done }
 end
 
 return table.freeze(FoodWire)

@@ -26,8 +26,10 @@
 --   step(t)                     Grill v2's clock (C4), once a Table.Tick: Grill.step's flare-ups and SwapGrate on every
 --       grill, the grill Part's flare and grate (Grill.encodeGrill), each piece's boost re-encoded, a burn's CHEF count
 --       once per piece, and SwapGrate handed to onSwapGrate's fn
---   onSwapGrate(fn)             fn(key) when a grill's grate is due a swap (the wiring posts C6's SwapGrate job:
---       FoodBus.postJob(Service.KIND.SwapGrate, key)); the food side calls Grill.swapGrate at its JobDone
+--   onSwapGrate(fn)             fn(key) when a grill's grate is due a swap (Food.server's wiring, FoodWire.grateSwap,
+--       posts C6's SwapGrate job at the table's Grill spot)
+--   swapGrate(key) -> boolean   the SwapGrate job's end (FoodBus.JobDone, FoodWire.grateSwap): Grill.swapGrate on key's
+--       grill at server time, its Part re-encoded so the grate look cleans; false when key has no grill
 --   setChef(fn)                 fn(actor, grilled, burnt) -> boolean, the CHEF tally (FoodMeals.noteChef): a Done
 --       piece lifted off the grill counts (actor, 1, 0), a piece's burn (actor, 0, 1) once; sides never count
 --   hand                        the hand's grill acts (6b3-B2, C2; FoodGrillHand's; EatHand reads them from EatGrill):
@@ -83,6 +85,7 @@ export type FoodGrill = {
 	step: (t: number) -> (),
 	setChef: (fn: ((actor: any, grilled: number, burnt: number) -> boolean)?) -> (),
 	onSwapGrate: (fn: ((key: string) -> ())?) -> (),
+	swapGrate: (key: string) -> boolean,
 	hand: { [string]: any },
 }
 
@@ -382,6 +385,7 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 		step = hand.step,
 		setChef = hand.setChef,
 		onSwapGrate = hand.onSwapGrate,
+		swapGrate = hand.swapGrate,
 		hand = hand,
 	}
 end

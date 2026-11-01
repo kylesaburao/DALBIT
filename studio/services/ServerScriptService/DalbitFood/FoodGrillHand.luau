@@ -20,7 +20,8 @@
 --   hand.room(key, slots) -> boolean, hand.capacity(key) -> number   Grill.fits and the record's slots
 --   hand.douse(key) -> boolean                        Grill.douse: water puts out the live flare (the Part's
 --                                                    flare attributes rewritten at once)
---   hand.step(t), hand.setChef(fn), hand.onSwapGrate(fn)   FoodGrill's step, setChef and onSwapGrate (its header)
+--   hand.step(t), hand.setChef(fn), hand.onSwapGrate(fn), hand.swapGrate(key)   FoodGrill's step, setChef, onSwapGrate
+--                                                    and swapGrate (its header)
 --   FoodGrillHand.onPlane(plane, pos) -> Vector3       a plane point as a world point
 -- A refused act returns false and whether the grill was full (true) or the grill, piece or meat is gone (false).
 -- Values: Kit.Food.Grill, Kit.Food.Detail.Attr, Kit.Food.Hand.StripPieces.
@@ -109,6 +110,29 @@ function FoodGrillHand.new(m: any, world: any, mirrors: Mirrors): { [string]: an
 		end
 	end
 
+	-- the grill Part's flare and grate attributes (Grill.encodeGrill) at t
+	local function encode(key: string, rec: any, t: number)
+		local part = Tables.partOf(key)
+		if part ~= nil then
+			for k, v in Grill.encodeGrill(rec, t) do
+				part:SetAttribute(k, v)
+			end
+		end
+	end
+
+	-- a clean grate at key's grill (C6 SwapGrate's end): Grill.swapGrate at server time, the Part re-encoded so the
+	-- grate look cleans at once; false when key has no grill
+	function hand.swapGrate(key: string): boolean
+		local rec = Tables.grillOf(key)
+		if rec == nil then
+			return false
+		end
+		local t = now()
+		Grill.swapGrate(rec, t)
+		encode(key, rec, t)
+		return true
+	end
+
 	-- Grill v2's clock on every grill: flare-ups and the grate (Grill.step), the grill Part's attributes, each piece
 	-- re-encoded (its boost), a burn's CHEF once per piece
 	function hand.step(t: number)
@@ -120,12 +144,7 @@ function FoodGrillHand.new(m: any, world: any, mirrors: Mirrors): { [string]: an
 						swapGrate(key)
 					end
 				end
-				local part = Tables.partOf(key)
-				if part ~= nil then
-					for k, v in Grill.encodeGrill(rec, t) do
-						part:SetAttribute(k, v)
-					end
-				end
+				encode(key, rec, t)
 				for _, piece in rec.pieces do
 					mirrors.mirrorUpdate(key, piece)
 					if burnCounted[piece] ~= true and Grill.state(piece, t, G) == Grill.STATE.Burnt then

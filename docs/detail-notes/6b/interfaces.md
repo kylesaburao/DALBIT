@@ -671,7 +671,11 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   - WipeSpill: a spill entry laid (B); at the spill's spot; the entry removed.
   - SwapGrate: `Grill.needsSwap` turns true (C4); at the grill; the taker fetches a clean grate at the pickup (held
     visibly), swaps it and walks back with the dirty one. JobDone fires after the swap; the food side calls
-    `Grill.swapGrate` and the grate look cleans.
+    `Grill.swapGrate` and the grate look cleans. Wiring (Food.server): `FoodGrill.onSwapGrate` hands the due key to
+    `FoodWire.grateSwap`'s `due` (once per dirty grate), which posts at the table's `Spots.KIND.Grill` spot and keeps
+    the last id per grill until its JobDone; its `done` (on `FoodBus.JobDone`) swaps only a SwapGrate whose key and
+    id it posted (`FoodGrill.swapGrate(key)`: Grill.swapGrate at server time, the grill Part re-encoded) and warns
+    once for one it did not post. A post that returns nil warns once and leaves the grate dirty.
   - ReplaceWater: the water bottle's Fill reaches 0; at its Bottle spot; the taker brings a full bottle (held
     visibly), sets it on the spot and takes the empty back. JobDone fires once it's set down; the food side resets Fill.
   - EmptyScrap: the scrap dish full, or at a visit with any scrap; at the Scrap spot; its entries removed.
