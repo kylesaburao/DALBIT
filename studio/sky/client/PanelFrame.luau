@@ -4,13 +4,14 @@
 -- that scrolls the sections, and their placement.
 -- The disc: the dance disc's form at its place among the right-edge discs (Kit.Display.EdgeButtons, the Panel's
 -- EdgeName, from ReplicatedStorage.DalbitPlayer.EdgeSlot among the discs present by Kit.Display.EdgePresence), in black
--- glass with a ring; its label is the Title, one line; as every edge disc, its ring and its word rest (Ring, Secondary)
--- and light while the panel is open (RingLit, Primary).
--- The panel: a CanvasGroup (so it fades whole) holding the glass sheet (GlassEdge hairline, CornerRadius, PanelPadding)
--- inset by the hairline's thickness, left of the disc and centred on it as far as the screen's ScreenMargin allows;
--- the heading, its rule, then the list: a ScrollingFrame as tall as its content, at most the Panel's MaxHeight of the
--- screen and never past ScreenMargin from the screen's top or bottom, its scroll bar (Unit wide) in the sheet's right
--- padding so the chips keep the content width whether it shows or not.
+-- glass with HudText's ring; its label is the Title, one line; as every edge disc, its ring and its word rest (the Rest
+-- ring, Secondary) and light while the panel is open (the Lit ring, Primary).
+-- The panel: a CanvasGroup (so it fades whole) the Panel's Width wide, holding the glass sheet (HudText's Panel plate,
+-- CornerRadius, PanelPadding, ScrollPadding more on the right) inset by the hairline's thickness, left of the disc and
+-- centred on it as far as the screen's ScreenMargin allows; the heading STAFF alone on its row, HudLines' rule, then
+-- the list: a ScrollingFrame as tall as its content, at most the Panel's MaxHeight of the screen and never past
+-- ScreenMargin from the screen's top or bottom, its thin scroll bar (Unit wide) centred in the sheet's right padding
+-- (PanelLayout.scroll) so the sections keep the content width whether it shows or not.
 --   PanelFrame.new(ui, player, edgeSlot) -> Shell
 --     ui: PanelUi's kit; player: the local player; edgeSlot: ReplicatedStorage.DalbitPlayer.EdgeSlot.
 --   frame.gui, frame.panel, frame.toggle   the ScreenGui, the CanvasGroup and the disc
@@ -25,6 +26,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local N = require("./SkyNames")
 local PanelUi = require("./PanelUi")
+local PanelLayout = require("./PanelLayout")
 
 local O, ROLE = N.Other, N.Role
 
@@ -41,7 +43,7 @@ export type Shell = {
 
 local PanelFrame = {}
 
--- The disc: its button, its ring and its word, set at its place by rescale.
+-- The disc: its button, its ring (HudText's Rest ring) and its word, set at its place by rescale.
 local function disc(ui: PanelUi.Ui, gui: ScreenGui): (TextButton, UIStroke, TextLabel)
 	local k, size = ui.look, ui.values.ButtonSize
 	local toggle: TextButton = ui.hud.new(N.Class.TextButton, nil)
@@ -52,17 +54,18 @@ local function disc(ui: PanelUi.Ui, gui: ScreenGui): (TextButton, UIStroke, Text
 	toggle.BorderSizePixel = 0
 	ui.corner(toggle, PanelUi.ROUND)
 	toggle.Parent = gui
-	local rim = ui.hairline(toggle, k.Ring, k.RingTransparency)
+	local rim = ui.hud.ring(toggle, ui.hud.RingRole.Rest)
 	local word = ui.label(toggle, ui.values.Title, UDim2.fromScale(1, 1), ROLE.Secondary)
 	return toggle, rim, word
 end
 
--- The panel and its glass sheet: inset by the hairline's thickness, PanelPadding inside, its children listed.
+-- The panel and its glass sheet: the Panel's Width, inset by the hairline's thickness, PanelPadding inside and
+-- ScrollPadding more on the right, its children listed.
 local function sheetOf(ui: PanelUi.Ui, gui: ScreenGui): (CanvasGroup, Frame)
 	local v, k = ui.values, ui.look
 	local stroke = k.RingWidth
 	local panel = Instance.new("CanvasGroup")
-	panel.Size = UDim2.fromOffset(ui.contentW + (v.PanelPadding + stroke) * 2, 0)
+	panel.Size = UDim2.fromOffset(v.Width, 0)
 	panel.AutomaticSize = Enum.AutomaticSize.Y
 	panel.AnchorPoint = Vector2.new(1, 0.5)
 	panel.BackgroundTransparency = 1
@@ -72,13 +75,16 @@ local function sheetOf(ui: PanelUi.Ui, gui: ScreenGui): (CanvasGroup, Frame)
 	local sheet = Instance.new("Frame")
 	sheet.Size = UDim2.fromScale(1, 0)
 	sheet.AutomaticSize = Enum.AutomaticSize.Y
-	sheet.BackgroundColor3 = k.Glass
-	sheet.BackgroundTransparency = k.GlassTransparency
 	sheet.BorderSizePixel = 0
+	ui.hud.plate(sheet, ui.hud.PlateRole.Panel)
 	ui.corner(sheet, UDim.new(0, v.CornerRadius))
-	ui.hairline(sheet, k.GlassEdge, k.GlassEdgeTransparency)
 	sheet.Parent = panel
-	ui.pad(sheet, v.PanelPadding, v.PanelPadding)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, v.PanelPadding)
+	pad.PaddingRight = UDim.new(0, v.PanelPadding + v.ScrollPadding)
+	pad.PaddingTop = UDim.new(0, v.PanelPadding)
+	pad.PaddingBottom = UDim.new(0, v.PanelPadding)
+	pad.Parent = sheet
 	local sheetList = Instance.new("UIListLayout")
 	sheetList.SortOrder = Enum.SortOrder.LayoutOrder
 	sheetList.Parent = sheet
@@ -88,8 +94,13 @@ end
 -- The list in `sheet`. The frame clips what it holds, and a chip's hairline is drawn outside the chip, so the frame
 -- reaches `clip` px past the content on every side (into the sheet's padding) and pads it back in: the hairline's
 -- thickness, whole pixels, and one more for its antialiased edge. The sheet's list layout places `holder` (the
--- content's width), and the frame stands in it clip px to the left.
-local function listOf(ui: PanelUi.Ui, sheet: Frame, clip: number): (ScrollingFrame, Frame, UIListLayout)
+-- content's width), and the frame stands in it clip px to the left, PanelLayout.scroll's width and side paddings.
+local function listOf(
+	ui: PanelUi.Ui,
+	sheet: Frame,
+	clip: number,
+	geo: PanelLayout.Scroll
+): (ScrollingFrame, Frame, UIListLayout)
 	local k = ui.look
 	local list = Instance.new("ScrollingFrame")
 	list.BackgroundTransparency = 1
@@ -98,7 +109,7 @@ local function listOf(ui: PanelUi.Ui, sheet: Frame, clip: number): (ScrollingFra
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	list.ScrollingDirection = Enum.ScrollingDirection.Y
 	list.VerticalScrollBarInset = Enum.ScrollBarInset.Always
-	list.ScrollBarThickness = ui.values.Unit
+	list.ScrollBarThickness = geo.barW
 	list.ScrollBarImageColor3 = k.Ring
 	list.ScrollBarImageTransparency = k.RingTransparency
 	list.Position = UDim2.fromOffset(-clip, 0)
@@ -107,7 +118,12 @@ local function listOf(ui: PanelUi.Ui, sheet: Frame, clip: number): (ScrollingFra
 	holder.LayoutOrder = ui.nextOrder()
 	holder.Parent = sheet
 	list.Parent = holder
-	ui.pad(list, clip, clip)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, geo.left)
+	pad.PaddingRight = UDim.new(0, geo.right)
+	pad.PaddingTop = UDim.new(0, clip)
+	pad.PaddingBottom = UDim.new(0, clip)
+	pad.Parent = list
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = list
@@ -131,7 +147,8 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edgeSlot: EdgeSlotApi): 
 	ui.row(ui.section(sheet), v.Title)
 	ui.rule(sheet)
 	local barW, clip = v.Unit, math.ceil(k.RingWidth) + 1
-	local list, holder, layout = listOf(ui, sheet, clip)
+	local geo = PanelLayout.scroll(ui.contentW, v.PanelPadding, v.ScrollPadding, barW, clip)
+	local list, holder, layout = listOf(ui, sheet, clip, geo)
 
 	-- The panel round the list: the hairline inset and PanelPadding top and bottom, the heading and its rule.
 	local chrome = (k.RingWidth + v.PanelPadding) * 2 + v.LabelHeight + v.SectionGap
@@ -155,7 +172,7 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edgeSlot: EdgeSlotApi): 
 		local contentH = layout.AbsoluteContentSize.Y / uiScale.Scale + clip * 2
 		local h = math.max(0, math.min(contentH, panelMax - chrome))
 		holder.Size = UDim2.new(1, 0, 0, h)
-		list.Size = UDim2.new(1, barW + clip * 2, 0, h)
+		list.Size = UDim2.fromOffset(geo.listW, h)
 		-- how far the panel's centre may stand off the middle
 		local room = math.max(0, screenH / 2 - v.ScreenMargin - (h + chrome) / 2)
 		local x = -(slot.inset + slot.size + v.ButtonGap)
@@ -169,8 +186,7 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edgeSlot: EdgeSlotApi): 
 
 	local function refreshDisc()
 		local open = panel.Visible
-		rim.Color = if open then k.RingLit else k.Ring
-		rim.Transparency = if open then 0 else k.RingTransparency
+		ui.hud.ringRole(rim, if open then ui.hud.RingRole.Lit else ui.hud.RingRole.Rest, ui.fade)
 		ui.hud.role(word, if open then ROLE.Primary else ROLE.Secondary, ui.fade)
 	end
 	return { gui = gui, panel = panel, toggle = toggle, list = list, rescale = rescale, refreshDisc = refreshDisc }
