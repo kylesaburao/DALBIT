@@ -343,6 +343,13 @@ local function newWorld()
 		c.equipped = tool
 		return true
 	end
+	-- a Tool out on the character: equipped there and not destroyed; a destroyed one is gone
+	function world.toolOut(c, tool)
+		return c.equipped == tool and tool.gone ~= true
+	end
+	function world.toolAlive(tool)
+		return tool.gone ~= true
+	end
 	function world.stowFood(c)
 		return c.StowFood == true
 	end
