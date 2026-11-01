@@ -83,12 +83,18 @@ plate."
     existing animation or expression; no upload); they can still go in the scrap dish.
 29. **Servers tidy:** NPC servers collect empty glasses and cups left on tables on their rounds (b1's Service);
     dropped items still clear after 2 minutes on their own.
+30. **No giving:** to share, a player drops a tool near someone, who picks it up; there's no give action.
+31. **A drop over any table** lands as a loose item (the E prompt, cleared after 2 minutes), never as that table's
+    food.
+32. **Toast:** the player raises whatever tool is out, even an empty glass or food; with nothing out, an empty hand.
+33. **Sounds:** the game's existing soft sounds: a clink for glasses and cups, a tap for food on pick-up and put-back,
+    nothing on a switch.
 
 ## Items
 
 1. Picking a tool item (answer 1) through the cursor hand gives the player a Tool for it and equips it; the
    hand is empty again.
-2. Answers 2 to 29 as written (a later answer replaces an earlier one where they differ).
+2. Answers 2 to 33 as written (a later answer replaces an earlier one where they differ).
 3. The plate bug: find why a held food clicked onto the table doesn't appear on the plate, fix it, and add an
    offline test that fails before the fix.
 4. Server owns the tools (create, count, bites, return to table); the client never makes one.
