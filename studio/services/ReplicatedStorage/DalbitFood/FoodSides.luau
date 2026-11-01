@@ -13,8 +13,12 @@
 --   FoodSides.NAME, FoodSides.KIND                       the models' names; the piece kinds it adds to FoodDishes
 -- ModuleScript at ReplicatedStorage.DalbitFood.FoodSides. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/FoodSides.luau in the project folder.
-local K = require(if script then script.Parent.FoodModelKit else "./FoodModelKit")
-local FoodDishes = require(if script then script.Parent.FoodDishes else "./FoodDishes")
+local K = (
+	require(if script then script.Parent.FoodModelKit else "./FoodModelKit") :: any
+) :: typeof(require("./FoodModelKit"))
+local FoodDishes = (
+	require(if script then script.Parent.FoodDishes else "./FoodDishes") :: any
+) :: typeof(require("./FoodDishes"))
 
 local Kit = K.Kit
 local S = K.state
@@ -104,7 +108,7 @@ end
 function FoodSides.mushroom(parent: Instance, x: number, y: number, z: number, yaw: number, name: string?): any
 	local v = S.V.Mushroom
 	local m = newModel(parent, if name ~= nil then name else NAME.Mushroom, x, y, z, yaw)
-	local frame = CFrame.new(Kit.world(x, y, z)) * Kit.yaw(yaw)
+	local frame = K.frame(x, y, z, yaw)
 	local stemL = v.L - v.CapL
 	boxIn(m, "Flesh", frame, -v.CapL / 2, 0, v.T / 2, stemL, v.W, v.T, 0, fin("Mushroom"))
 	boxIn(m, "Cap", frame, stemL / 2, 0, v.T * v.CapT / 2, v.CapL, v.W * v.CapW, v.T * v.CapT, 0, fin("MushroomCap"))
@@ -176,7 +180,7 @@ function FoodSides.lettuceLeaf(parent: Instance, x: number, y: number, z: number
 	local rng = Random.new(if opts.seed ~= nil then opts.seed else 1)
 	local leafy, rib = fin("Lettuce"), fin("LettuceRib")
 	local m = newModel(parent, if opts.wrap == true then NAME.Wrap else NAME.Leaf, x, y, z, yaw)
-	local frame = CFrame.new(Kit.world(x, y, z)) * Kit.yaw(yaw)
+	local frame = K.frame(x, y, z, yaw)
 	local top
 	if opts.wrap == true then
 		local w = v.Wrap

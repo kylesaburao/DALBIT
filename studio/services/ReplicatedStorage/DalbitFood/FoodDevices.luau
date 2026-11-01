@@ -12,7 +12,9 @@
 -- studio/services/ReplicatedStorage/DalbitFood/FoodDevices.luau in the project folder.
 local TextService = game:GetService("TextService")
 
-local K = require(if script then script.Parent.FoodModelKit else "./FoodModelKit")
+local K = (
+	require(if script then script.Parent.FoodModelKit else "./FoodModelKit") :: any
+) :: typeof(require("./FoodModelKit"))
 
 local Kit = K.Kit
 local S = K.state
@@ -107,7 +109,7 @@ function FoodDevices.tablet(parent: Instance, x: number, y: number, z: number, y
 	local v = S.V.Tablet
 	local m = newModel(parent, "Tablet", x, y, z, yaw)
 	local brass = S.P.Brass
-	local frame = CFrame.new(Kit.world(x, y, z)) * Kit.yaw(yaw)
+	local frame = K.frame(x, y, z, yaw)
 	local f = v.Foot
 	boxIn(m, "TabletFoot", frame, 0, 0, f.T / 2, f.W, f.D, f.T, 0, brass)
 	local alpha = math.rad(v.Tilt)
@@ -238,7 +240,7 @@ function FoodDevices.giftCard(parent: Instance, x: number, y: number, z: number,
 	local v = S.V.GiftCard
 	local m = newModel(parent, "GiftCard", x, y, z, yaw)
 	local paper, brass = with(v.Paper), with(v.Brass)
-	local frame = CFrame.new(Kit.world(x, y, z)) * Kit.yaw(yaw)
+	local frame = K.frame(x, y, z, yaw)
 	local half = v.Base / 2
 	local len = math.sqrt(v.H * v.H + half * half) -- a panel's slope length
 	local lean = math.atan2(half, v.H) -- how far a panel tips off vertical

@@ -10,8 +10,12 @@
 --                                                                 or "empty"
 -- ModuleScript at ReplicatedStorage.DalbitFood.FoodDishes. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/FoodDishes.luau in the project folder.
-local K = require(if script then script.Parent.FoodModelKit else "./FoodModelKit")
-local FoodMeat = require(if script then script.Parent.FoodMeat else "./FoodMeat")
+local K = (
+	require(if script then script.Parent.FoodModelKit else "./FoodModelKit") :: any
+) :: typeof(require("./FoodModelKit"))
+local FoodMeat = (
+	require(if script then script.Parent.FoodMeat else "./FoodMeat") :: any
+) :: typeof(require("./FoodMeat"))
 
 local Kit = K.Kit
 local S = K.state

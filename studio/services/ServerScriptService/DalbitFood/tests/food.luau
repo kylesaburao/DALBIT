@@ -13,6 +13,7 @@ local FoodRules = require("../FoodRules")
 local Grill = require("../../../ReplicatedStorage/DalbitFood/Grill")
 local Tables = require("../Tables")
 local Setting = require("../Setting")
+local MenuData = require("../../../ReplicatedStorage/DalbitFood/MenuData")
 local FoodBus = require("../../../../npc/FoodBus")
 local KitchenModule = require("../../../../npc/Kitchen")
 
@@ -255,6 +256,40 @@ test("layPieces: a party's tray by its classes, its meat cut picked from NpcCuts
 	eq(pieces[3].attrs[KA.Class], cut)
 	eq(pieces[3].attrs[KA.MeatClass], nil, "a party's meat takes its cut's ramp")
 	eq(refill, false)
+end)
+
+test("layPieces: a grill side lays its SideRecipe dish, full; a meat item on the same tray still a MeatPlate", function()
+	local garlic = assert(MenuData.find(MenuData.items, "Maneul"), "MenuData's garlic side")
+	local mushroom = assert(MenuData.find(MenuData.items, "Saesongi"), "MenuData's king oyster side")
+	eq(garlic.grill, MenuData.GRILL_SIDE.Garlic, "the garlic is a grill side")
+	eq(mushroom.grill, MenuData.GRILL_SIDE.Mushroom, "the king oyster is a grill side")
+	eq(KT.KitchenClass[garlic.class], "MeatSet", "a side's class is a meat set's (so the side rule must come first)")
+	local items = table.clone(LAY_ITEMS)
+	table.insert(items, garlic)
+	table.insert(items, mushroom)
+	local basket = { [garlic.key] = 1, [mushroom.key] = 2, Samgyeopsal = 1 }
+	local pieces, refill, unknown = FoodRules.layPieces({ items = { MeatSet = 4 }, payload = { basket = basket } }, items,
+		Kit, false, noPick)
+	local garlicDish = KT.SideRecipe[MenuData.GRILL_SIDE.Garlic]
+	local mushroomPlate = KT.SideRecipe[MenuData.GRILL_SIDE.Mushroom]
+	eq(recipes(pieces), garlicDish .. ":Maneul," .. rep(mushroomPlate .. ":Saesongi", 2) .. ",MeatPlate:Samgyeopsal",
+		"the basket's items by key")
+	eq(refill, false)
+	eq(#unknown, 0, "every item has a rule")
+	local dish, plate, meat = pieces[1], pieces[2], pieces[4]
+	eq(dish.kind, garlicDish, "the garlic dish's footprint")
+	eq(dish.attrs[KA.FoodKind], FoodRules.KIND.Side)
+	eq(dish.attrs[KA.Level], FIRST_LEVEL, "a full dish")
+	eq(dish.attrs[KA.Pieces], nil)
+	eq(dish.attrs[KA.Class], nil, "no grill cut")
+	eq(plate.kind, mushroomPlate, "the mushroom plate's footprint")
+	eq(plate.attrs[KA.FoodKind], FoodRules.KIND.Side)
+	eq(plate.attrs[KA.Pieces], Kit.Food.Models.Mushroom.Count, "every slice")
+	eq(plate.attrs[KA.Level], nil)
+	eq(plate.cutKind, nil, "no cut")
+	eq(meat.attrs[KA.FoodKind], "Meat", "the meat item still lays meat")
+	eq(meat.attrs[KA.Class], KT.GrillClass.MeatThick)
+	eq(meat.attrs[KA.Pieces], KT.PlatePieces)
 end)
 
 -- ---------------------------------------------------------------- gifts, the check and the tablet's note
