@@ -58,7 +58,8 @@ its own scope.
   states. The exception is a string that appears exactly once and is that name's single definition.
 - **Types.** New modules start with `--!strict` and type their public API (exported types for records
   like a party, a piece or a held item). Changed modules move to `--!strict` when the task owns the file.
-  `luau-analyze` on every new or changed file is clean, with no new warnings.
+  `luau-lsp analyze` (the gate's invocation, with the Roblox definitions in `tools/luau/`) on every new or
+  changed file is clean, with no new warnings.
 - **Compose behaviours and modules.**
   - one module, one responsibility;
   - pure logic (no Roblox API, values passed in) apart from thin runtime glue, so tests drive it offline;
@@ -98,7 +99,8 @@ its own scope.
   suite. It runs selene (Roblox standard library: deprecated APIs, unused and shadowed variables, suspicious
   conditions) and StyLua (one formatting style, check mode), each with a per-file baseline. It fails a new
   file without `--!strict`. It fails any file whose count of literal-string accesses
-  rises above its recorded baseline. It fails any new `luau-analyze` error. Baselines only go down; a task
+  rises above its recorded baseline. It fails any rise in a file's `luau-lsp analyze` diagnostics (Roblox type definitions from
+  `tools/luau/globalTypes.None.d.luau`, a Rojo sourcemap of the project). Baselines only go down; a task
   that migrates a file lowers its baseline in the same commit
   (`python3 studio/gates/tests/code_quality_test.py --rebaseline`).
 - **No working around the gate (the user, 2026-10-31).** Gate tampering is forbidden. Circumventing, bypassing or working around the
