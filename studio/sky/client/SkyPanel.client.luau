@@ -4,17 +4,17 @@
 -- staff tools, shown only while the local player's staff attribute (Kit.Atmosphere.Staff.attribute, the Panel's
 -- StaffAttribute) is true, which ServerScriptService.DalbitSky.Sky sets for the place's owner and the members of the
 -- staff community. Nothing is built for anyone else. The server checks every request again; this panel only asks.
--- This script is the panel's wiring. It waits for staff, reads SkySync's Panel Configuration (Kit.Atmosphere.Panel
--- with the staff tools', the dance HUD's spacing and the EventNights lock's) and the house UI kit
+-- This script is the panel's wiring. It waits for staff, reads SkySync's Panel Configuration (Kit.Atmosphere.Panel with
+-- the staff tools', the dance HUD's spacing and the EventNights lock's) and the house UI kit
 -- (ReplicatedStorage.DalbitDisplay, Kit.Display), requires the shared HUD components (ReplicatedStorage.DalbitPlayer's
--- HudNames, HudChips, HudTracks, HudInputs and HudLines, by SkyNames.Other's names), takes the content width from the
--- Panel's fixed Width (PanelLayout.contentWidth), makes the kit (PanelUi) and the frame (PanelFrame: the disc, the
--- panel, its heading STAFF and the scrolling list), then the sections in PanelLayout.ORDER with a rule between each:
--- TIME (PanelTime), RAIN (PanelRain), DRONES (PanelDrones), a MUSIC section per staff zone (PanelMusic), CROWD
--- (PanelCrowd), LIGHTS (PanelLights: ECLIPSE's LIGHTS cues, the club's names from ReplicatedStorage.DalbitClub), BANNER
--- (PanelBanner), VISIT (PanelVisit) and TELEPORT with the teleport's fade (PanelTeleport). Each control fires
--- SkySync's RemoteEvent Request (the Panel's Remote, Kit.Atmosphere.Staff.remote) with (request, value); each
--- section's module names its requests.
+-- HudNames, HudChips, HudTracks, HudInputs and HudLines, and EdgeSlot, EdgeDisc and HudIcons for the disc, by
+-- SkyNames.Other's names), takes the content width from the Panel's fixed Width (PanelLayout.contentWidth), makes the
+-- kit (PanelUi) and the frame (PanelFrame: the disc, the panel, its heading STAFF and the scrolling list), then the
+-- sections in PanelLayout.ORDER with a rule between each: TIME (PanelTime), RAIN (PanelRain), DRONES (PanelDrones), a
+-- MUSIC section per staff zone (PanelMusic), CROWD (PanelCrowd), LIGHTS (PanelLights: ECLIPSE's LIGHTS cues, the club's
+-- names from ReplicatedStorage.DalbitClub), BANNER (PanelBanner), VISIT (PanelVisit) and TELEPORT with the teleport's
+-- fade (PanelTeleport). Each control fires SkySync's RemoteEvent Request (the Panel's Remote,
+-- Kit.Atmosphere.Staff.remote) with (request, value); each section's module names its requests.
 -- Every section's selections and heading states follow the state, never the tap: any change one section watches calls
 -- the panel's refresh, which refreshes every section and the disc. This script owns Request's one client connection
 -- and hands the server's ("VisitAnswer", text) to VISIT and ("Fade", way) to TELEPORT. Every word is English
@@ -59,6 +59,11 @@ local titles = panelCfg:WaitForChild(N.Inst.TrackTitles) -- each track's title, 
 local playerFolder = ReplicatedStorage:WaitForChild(O.DalbitPlayer)
 local HudText = require(playerFolder:WaitForChild(O.HudText)) :: PanelUi.HudTextApi
 local EdgeSlot = require(playerFolder:WaitForChild(O.EdgeSlot)) :: PanelFrame.EdgeSlotApi
+local edgeParts: PanelFrame.Edge = {
+	slot = EdgeSlot,
+	disc = require(playerFolder:WaitForChild(O.EdgeDisc)) :: PanelFrame.EdgeDiscApi,
+	icons = require(playerFolder:WaitForChild(O.HudIcons)) :: PanelFrame.HudIconsApi,
+}
 local comps: PanelUi.Comps = {
 	names = require(playerFolder:WaitForChild(O.HudNames)) :: PanelUi.HudNamesApi,
 	chips = require(playerFolder:WaitForChild(O.HudChips)) :: PanelUi.HudChipsApi,
@@ -70,7 +75,7 @@ local club = PanelLights.club(ReplicatedStorage:WaitForChild(O.DalbitClub))
 
 local contentW = PanelLayout.contentWidth(P.Width, P.PanelPadding, K.RingWidth, P.ScrollPadding)
 local ui = PanelUi.new(P, K, HudText, comps, remote, contentW)
-local frame = PanelFrame.new(ui, player, EdgeSlot)
+local frame = PanelFrame.new(ui, player, edgeParts)
 local list = frame.list
 
 -- every section, in the panel's order; refresh shows each from the state in force, then the disc

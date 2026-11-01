@@ -39,8 +39,11 @@
 --   DroneConfig.CurveSteps     -- segments a curve is drawn in before it is sampled
 --   DroneConfig.Grill          -- the grill table: its top, legs and ember dome (warm), and three rising wisps
 --   DroneConfig.Heart          -- the heart: its outline and an inner outline at inner of its size
---   DroneConfig.Wordmark       -- 달빛 MOONLIGHT as stroked glyphs: each glyph's advance and strokes in a cell
---                              -- one unit tall (u right, v up), gap between glyphs; fit to Width, centred
+--   DroneConfig.Wordmark       -- 달빛 MOONLIGHT on one line as stroked glyphs: each glyph's advance and strokes in
+--                              -- a cell one unit tall (u right, v up) and its style, gap after each glyph (in its
+--                              -- own cell's units); the line fit to Width and centred. A style's scale is its
+--                              -- glyphs' height in Latin cap heights (the Hangul taller, centred on the Latin's
+--                              -- middle) and its weight its drones per stud against the Latin's (the Hangul denser)
 --   DroneConfig.On             -- the staff request's value (SkyNames.Request.Drones): start a show now
 --   DroneConfig.Off            -- the staff request's other value: end the live show now
 --   DroneConfig.Commands       -- the staff chat commands whose alias the sky keeps here, by SkyNames.Command key
@@ -51,7 +54,8 @@ local N = require("./SkyNames")
 local S = N.Shape
 
 export type Stroke = { { number } } -- a polyline's points, each { u, v }
-export type Glyph = { advance: number, strokes: { Stroke } }
+export type Style = { scale: number, weight: number }
+export type Glyph = { advance: number, strokes: { Stroke }, style: Style }
 export type Swarm = { x: number, y: number, z: number, toward: number }
 
 local DroneConfig = {}
@@ -145,8 +149,14 @@ DroneConfig.Grill = table.freeze({
 -- the heart's outline (the classic curve, scaled into half-heights) and an inner copy
 DroneConfig.Heart = table.freeze({ scale = 0.055, inner = 0.55, lift = 0.1 })
 
-local function glyph(advance: number, strokes: { Stroke }): Glyph
-	return table.freeze({ advance = advance, strokes = strokes })
+-- the Latin letters set the cap height; the Hangul stands taller and is drawn denser, so 달빛 reads as clearly as
+-- MOONLIGHT (studio/sky/tests/drones.luau checks the height, the spacing along the Hangul's strokes and the open space
+-- between them)
+local LATIN: Style = table.freeze({ scale = 1, weight = 1 })
+local HANGUL: Style = table.freeze({ scale = 1.3, weight = 1.2 })
+
+local function glyph(advance: number, strokes: { Stroke }, style: Style): Glyph
+	return table.freeze({ advance = advance, strokes = strokes, style = style })
 end
 
 -- O, a local because the word draws it twice
@@ -162,40 +172,41 @@ local letterO: Glyph = glyph(0.6, {
 		{ 0, 0.25 },
 		{ 0.2, 0 },
 	},
-})
+}, LATIN)
 
 DroneConfig.Wordmark = table.freeze({
 	gap = 0.15,
+	latin = LATIN,
+	hangul = HANGUL,
 	glyphs = table.freeze({
-		-- 달: ㄷ top left, ㅏ right, ㄹ below
-		glyph(1, {
-			{ { 0.45, 0.95 }, { 0.05, 0.95 }, { 0.05, 0.6 }, { 0.45, 0.6 } },
-			{ { 0.65, 1 }, { 0.65, 0.5 } },
-			{ { 0.65, 0.77 }, { 0.85, 0.77 } },
-			{ { 0.1, 0.4 }, { 0.8, 0.4 }, { 0.8, 0.22 }, { 0.1, 0.22 }, { 0.1, 0.02 }, { 0.85, 0.02 } },
-		}),
-		-- 빛: ㅂ top left, ㅣ right, ㅊ below
-		glyph(1, {
-			{ { 0.08, 0.98 }, { 0.08, 0.55 }, { 0.45, 0.55 }, { 0.45, 0.98 } },
-			{ { 0.08, 0.77 }, { 0.45, 0.77 } },
-			{ { 0.7, 1 }, { 0.7, 0.5 } },
-			{ { 0.45, 0.44 }, { 0.45, 0.36 } },
-			{ { 0.2, 0.33 }, { 0.7, 0.33 } },
-			{ { 0.45, 0.33 }, { 0.15, 0.02 } },
-			{ { 0.45, 0.22 }, { 0.75, 0.02 } },
-		}),
+		-- 달: ㄷ top left, ㅏ right, ㄹ below, each jamo apart from the next by open sky
+		glyph(0.76, {
+			{ { 0.38, 1 }, { 0.02, 1 }, { 0.02, 0.66 }, { 0.38, 0.66 } },
+			{ { 0.6, 1 }, { 0.6, 0.6 } },
+			{ { 0.6, 0.8 }, { 0.76, 0.8 } },
+			{ { 0.04, 0.42 }, { 0.7, 0.42 }, { 0.7, 0.21 }, { 0.04, 0.21 }, { 0.04, 0 }, { 0.72, 0 } },
+		}, HANGUL),
+		-- 빛: ㅂ top left, ㅣ right, ㅊ below (its tick, its bar and its two legs)
+		glyph(0.72, {
+			{ { 0.04, 1 }, { 0.04, 0.64 }, { 0.4, 0.64 }, { 0.4, 1 } },
+			{ { 0.04, 0.82 }, { 0.4, 0.82 } },
+			{ { 0.64, 1 }, { 0.64, 0.5 } },
+			{ { 0.36, 0.5 }, { 0.36, 0.41 } },
+			{ { 0.1, 0.31 }, { 0.62, 0.31 } },
+			{ { 0.12, 0 }, { 0.36, 0.31 }, { 0.6, 0 } },
+		}, HANGUL),
 		-- the space between 달빛 and MOONLIGHT
-		glyph(0.25, {}),
+		glyph(0.25, {}, LATIN),
 		-- M
-		glyph(0.65, { { { 0, 0 }, { 0, 1 }, { 0.325, 0.45 }, { 0.65, 1 }, { 0.65, 0 } } }),
+		glyph(0.65, { { { 0, 0 }, { 0, 1 }, { 0.325, 0.45 }, { 0.65, 1 }, { 0.65, 0 } } }, LATIN),
 		letterO,
 		letterO,
 		-- N
-		glyph(0.55, { { { 0, 0 }, { 0, 1 }, { 0.55, 0 }, { 0.55, 1 } } }),
+		glyph(0.55, { { { 0, 0 }, { 0, 1 }, { 0.55, 0 }, { 0.55, 1 } } }, LATIN),
 		-- L
-		glyph(0.5, { { { 0, 1 }, { 0, 0 }, { 0.5, 0 } } }),
+		glyph(0.5, { { { 0, 1 }, { 0, 0 }, { 0.5, 0 } } }, LATIN),
 		-- I
-		glyph(0.3, { { { 0, 1 }, { 0.3, 1 } }, { { 0.15, 1 }, { 0.15, 0 } }, { { 0, 0 }, { 0.3, 0 } } }),
+		glyph(0.3, { { { 0, 1 }, { 0.3, 1 } }, { { 0.15, 1 }, { 0.15, 0 } }, { { 0, 0 }, { 0.3, 0 } } }, LATIN),
 		-- G: the O open at the right above its bar
 		glyph(0.6, {
 			{
@@ -210,11 +221,11 @@ DroneConfig.Wordmark = table.freeze({
 				{ 0.6, 0.45 },
 				{ 0.32, 0.45 },
 			},
-		}),
+		}, LATIN),
 		-- H
-		glyph(0.55, { { { 0, 0 }, { 0, 1 } }, { { 0.55, 0 }, { 0.55, 1 } }, { { 0, 0.5 }, { 0.55, 0.5 } } }),
+		glyph(0.55, { { { 0, 0 }, { 0, 1 } }, { { 0.55, 0 }, { 0.55, 1 } }, { { 0, 0.5 }, { 0.55, 0.5 } } }, LATIN),
 		-- T
-		glyph(0.6, { { { 0, 1 }, { 0.6, 1 } }, { { 0.3, 1 }, { 0.3, 0 } } }),
+		glyph(0.6, { { { 0, 1 }, { 0.6, 1 } }, { { 0.3, 1 }, { 0.3, 0 } } }, LATIN),
 	}),
 })
 
