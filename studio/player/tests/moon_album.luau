@@ -127,6 +127,18 @@ test("living: side by flip, only the tapped card moves, none when missing or unk
 	eq(MoonAlbumFace.living(ira, false, "ira", false), nil, "a star LivingCard doesn't know: none")
 end)
 
+test("kept and dropped: the collected known stars stay cached, the rest go", function()
+	local kept = MoonAlbumFace.kept(album(nil), { seoah = true, suzu = true })
+	eq(kept.seoah, true, "a collected known star is kept")
+	eq(kept.ira, nil, "a star LivingCard doesn't know is not")
+	eq(kept.suzu, nil, "a missing card is not")
+	local dropped = MoonAlbumFace.dropped({ seoah = 1, ira = 2, gone = 3 }, kept)
+	eq(#dropped, 2, "two dropped")
+	eq(dropped[1], "gone", "a card off the roster")
+	eq(dropped[2], "ira", "a card no longer kept")
+	eq(#MoonAlbumFace.dropped({}, kept), 0, "nothing cached")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("FAILED: " .. table.concat(failed, ", "))

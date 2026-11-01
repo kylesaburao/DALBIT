@@ -9,12 +9,18 @@
 -- width, for the tapped card (lit while the character holds it: its HeldKind and HeldItem attributes, Kit.Profile.Held,
 -- MoonRules.heldCard), a tap on it putting the card away, dimmed with no collected card tapped; NOTHING YET with no
 -- cards.
---   MoonAlbumTab.render(b, draw)   tab box b drawn from draw.state (b already cleared)
--- The living cards: one LivingCard per render, a holder Frame per collected card mounted in the card button. The
--- holders go with the tab box's rows when MoonHud clears it (look.clear destroys them), and each handle ends with its
--- holder (LivingCard's parent.Destroying), so nothing outlives the drawn tab. A collected star LivingCard doesn't know
--- (no Kit.Celeb.Stars entry) keeps the drawn words: its name over its group, or COLLECTED and its day on its back,
--- warned.
+--   MoonAlbumTab.new(look, player) -> Album   once per panel (MoonHud), for player's living cards
+--   album.render(b, draw)   tab box b drawn from draw.state (b already cleared by look.clear)
+--   album.hide()            the tab is off screen (the panel closed or another tab shown): every living card still and
+--                           out of the box, so no view runs hidden
+--   album.destroy()         the living cards and their holders gone, the box's beforeClear disconnected (the HUD's GUI
+--                           going)
+-- The living cards: one LivingCard for the album's life and one holder Frame per collected star, kept across draws
+-- (MoonAlbumFace.kept); each draw puts the holder in that star's new card button and sets its side and live. Before
+-- MoonHud clears the box (look.beforeClear) the holders are taken out of it, so they outlive the rows; a star no longer
+-- collected has its card and holder destroyed (MoonAlbumFace.dropped). A collected star LivingCard doesn't know (no
+-- Kit.Celeb.Stars entry) keeps the drawn words, its name over its group or COLLECTED and its day on its back, warned
+-- once per star.
 -- HOLD sends the profile server's Hold action (the card's id, or nil to put it away) through draw.send. The footer
 -- and the icons are MoonAlbumParts' (the shared components' seam).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonAlbumTab. Mirror of studio/player/client/MoonAlbumTab.luau in
@@ -36,8 +42,22 @@ local MoonStatsRows = require("./MoonStatsRows")
 type Draw = MoonLook.Draw
 type Look = MoonLook.Look
 type Parts = MoonAlbumParts.Parts
-type Living = LivingCard.Living
 type Alive = MoonAlbumFace.Living
+type Held = { holder: Frame, handle: LivingCard.Handle }
+export type Album = {
+	render: (b: Frame, draw: Draw) -> (),
+	hide: () -> (),
+	destroy: () -> (),
+}
+-- the album's living cards across draws: one holder and handle per collected star
+type Cards = {
+	place: (card: TextButton, starId: string, alive: Alive) -> (),
+	keep: (sections: { MoonRules.AlbumSection }) -> (),
+	known: (c: MoonRules.Card) -> boolean,
+	watch: (b: Frame) -> (),
+	hide: () -> (),
+	destroy: () -> (),
+}
 
 local MoonAlbumTab = {}
 
@@ -104,35 +124,91 @@ local function cardWords(look: Look, parts: Parts, card: TextButton, face: MoonA
 	end
 end
 
--- a collected card's living photocard in a holder filling the card inside its padding. Neither the holder nor
--- anything LivingCard paints in it (Frames, TextLabels, a ViewportFrame) is a button or Active, so a tap falls through
--- to the card's Activated, while the cursor's MouseEnter, MouseMoved and MouseLeave reach the holder for the hover turn
-local function livingFace(card: TextButton, living: Living, starId: string, alive: Alive)
+-- a holder for a star's living card, filling the card inside its padding. Neither the holder nor anything LivingCard
+-- paints in it (Frames, TextLabels, a ViewportFrame) is a button or Active, so a tap falls through to the card's
+-- Activated, while the cursor's MouseEnter, MouseMoved and MouseLeave reach the holder for the hover turn
+local function newHolder(): Frame
 	local holder = Instance.new("Frame")
 	holder.BackgroundTransparency = 1
 	holder.BorderSizePixel = 0
 	holder.Active = false
 	holder.Size = UDim2.fromScale(1, 1)
-	holder.Parent = card
-	local handle = living.mount(holder, starId, { side = if alive.back then SIDE.Back else SIDE.Front, hover = true })
-	handle.setLive(alive.live)
+	return holder
 end
 
--- a collected card's living photocard as MoonAlbumFace.living gives it; nil (warned) for a star LivingCard doesn't know
-local function aliveOf(c: MoonRules.Card, flipped: boolean, state: MoonHudState.State): Alive?
-	local known = Kit.Celeb.Stars[c.id] ~= nil
-	if c.collected and not known then
-		warn("MoonAlbumTab: no Kit.Celeb.Stars entry for " .. c.id .. "; its album card shows its words")
+local function sideOf(alive: Alive): CelebNames.Side
+	return if alive.back then SIDE.Back else SIDE.Front
+end
+
+-- the album's living cards for player: one LivingCard, a holder per collected star kept across draws
+local function newCards(look: Look, player: Player): Cards
+	local living = LivingCard.new({ Kit = Kit, player = player })
+	local held: { [string]: Held } = {}
+	local warned: { [string]: true } = {}
+	local unwatch: (() -> ())? = nil
+	local cards = {} :: Cards
+	-- every holder out of the box and still (before a clear, or with the tab off screen)
+	local function takeOut()
+		for _, h in held do
+			h.handle.setLive(false)
+			h.holder.Parent = nil
+		end
 	end
-	return MoonAlbumFace.living(c, flipped, state.pickedCard, known)
+	function cards.place(card: TextButton, starId: string, alive: Alive)
+		local h = held[starId]
+		if h == nil then
+			local holder = newHolder()
+			holder.Parent = card -- in the card first, so the paint reads its size
+			h = { holder = holder, handle = living.mount(holder, starId, { side = sideOf(alive), hover = true }) }
+			held[starId] = h
+		else
+			h.holder.Parent = card
+			h.handle.setSide(sideOf(alive))
+		end
+		h.handle.setLive(alive.live)
+	end
+	function cards.keep(sections: { MoonRules.AlbumSection })
+		for _, id in MoonAlbumFace.dropped(held, MoonAlbumFace.kept(sections, Kit.Celeb.Stars)) do
+			held[id].handle.destroy()
+			held[id].holder:Destroy()
+			held[id] = nil
+		end
+	end
+	function cards.known(c: MoonRules.Card): boolean
+		local known = Kit.Celeb.Stars[c.id] ~= nil
+		if c.collected and not known and warned[c.id] == nil then
+			warned[c.id] = true
+			warn("MoonAlbumTab: no Kit.Celeb.Stars entry for " .. c.id .. "; its album card shows its words")
+		end
+		return known
+	end
+	-- the box's clears take the holders out first (one watch, on the box the album is drawn in)
+	function cards.watch(b: Frame)
+		if unwatch == nil then
+			unwatch = look.beforeClear(b, takeOut)
+		end
+	end
+	cards.hide = takeOut
+	function cards.destroy()
+		if unwatch ~= nil then
+			unwatch()
+			unwatch = nil
+		end
+		living.destroy()
+		for _, h in held do
+			h.holder:Destroy()
+		end
+		table.clear(held)
+	end
+	return cards
 end
 
 -- one card in the grid as MoonAlbumFace draws it, a tap flipping a collected one
-local function cardButton(b: Frame, into: Frame, c: MoonRules.Card, parts: Parts, draw: Draw, living: Living)
+local function cardButton(b: Frame, into: Frame, c: MoonRules.Card, parts: Parts, draw: Draw, cards: Cards)
 	local look, state, D = draw.look, draw.state, draw.D
 	local flipped = state.flipped[c.id] == true
 	local face = MoonAlbumFace.face(c, flipped, draw.V)
-	local alive = aliveOf(c, flipped, state)
+	local alive = MoonAlbumFace.living(c, flipped, state.pickedCard, cards.known(c))
 	local card = HudText.new("TextButton", nil, { text = "" }) :: TextButton
 	card.BackgroundColor3 = D.Button
 	card.BackgroundTransparency = if face.glass then D.ButtonTransparency else 1 -- a missing card: its ring alone
@@ -150,7 +226,7 @@ local function cardButton(b: Frame, into: Frame, c: MoonRules.Card, parts: Parts
 	end
 	look.place(card, into)
 	if alive ~= nil then
-		livingFace(card, living, c.id, alive) -- once the card is in the grid, so the paint reads its size
+		cards.place(card, c.id, alive) -- once the card is in the grid, so the paint reads its size
 	end
 	look.connect(
 		b,
@@ -173,20 +249,22 @@ local function holdRow(b: Frame, parts: Parts, picked: MoonRules.Card?, draw: Dr
 	end)
 end
 
-function MoonAlbumTab.render(b: Frame, draw: Draw)
+-- the tab drawn into box b from draw.state, the living cards from `cards`
+local function render(b: Frame, draw: Draw, cards: Cards)
 	local look, state, V = draw.look, draw.state, draw.V
+	cards.watch(b)
 	local view = state.view
 	if view == nil then
 		look.note(b, ROLE.Disabled, V.Unavailable)
 		return
 	end
 	local album = MoonRules.album(state.stars, view, heldCard(V), V)
+	cards.keep(album)
 	if #album == 0 then
 		look.note(b, ROLE.Secondary, V.NothingOwned)
 		return
 	end
 	local parts = MoonAlbumParts.new(look)
-	local living = LivingCard.new({ Kit = Kit, player = Players.LocalPlayer }) -- its cards end with their holders
 	local cardW, cardH = MoonRules.grid(state.panelW - 2 * look.panelPad, V) -- centred, any slack split either side
 	local nextSection = look.sections(b)
 	for _, s in album do
@@ -196,10 +274,21 @@ function MoonAlbumTab.render(b: Frame, draw: Draw)
 		end
 		local into = grid(look, sec, cardW, cardH, V.AlbumColumns)
 		for _, c in s.cards do
-			cardButton(b, into, c, parts, draw, living)
+			cardButton(b, into, c, parts, draw, cards)
 		end
 	end
 	holdRow(b, parts, MoonAlbumFace.picked(album, state.pickedCard), draw)
+end
+
+function MoonAlbumTab.new(look: Look, player: Player): Album
+	local cards = newCards(look, player)
+	return {
+		render = function(b: Frame, draw: Draw)
+			render(b, draw, cards)
+		end,
+		hide = cards.hide,
+		destroy = cards.destroy,
+	}
 end
 
 return table.freeze(MoonAlbumTab)
