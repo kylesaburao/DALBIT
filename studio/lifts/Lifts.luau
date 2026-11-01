@@ -150,7 +150,9 @@
 --   LiftRequest (RemoteEvent): client -> server (car, action, floor), action "Floor" (with floor, one of its bank's),
 --     "Open" or "Close", honoured only while the player is aboard that car; or (car, "Loaded", ride): the player's
 --     client has that ride's destination streamed in (LiftClient), taken only while the car's arrival waits on that
---     ride and that player.
+--     ride and that player. Each player's Floor, Open and Close go through DalbitShared.Limiter, one per action per
+--     Kit.Lifts.RequestGap seconds; Loaded is taken at most once per player and ride, so it needs no limit. A malformed,
+--     refused or too-quick request is dropped without a word (a client's bad request is never the server's to report).
 --   Leaves and their seam strips (tagged LeafTag): LiftCar, LiftSlide (the world offset fully open: sideways for the
 --     passenger leaves, straight up for the service lift's, LiftBuild.rise), and LiftFloor (a landing's) or LiftShut (a
 --     car's: its shut CFrame in its Cab's frame); a service car gate and its stiffeners also LiftServes (the floors
@@ -227,11 +229,19 @@ local Dispatch = require("./Dispatch")
 local LiftBuild = require("./LiftBuild")
 local LiftBodies = require("./LiftBodies")
 local LiftConfig = require("./LiftConfig")
+-- the shared limiter and its warning, from their fixed paths (types only, never run)
+type LimiterApi = typeof(require(ReplicatedStorage.DalbitShared.Limiter))
+type SayOnceApi = typeof(require(ReplicatedStorage.DalbitShared.SayOnce))
+local shared = ReplicatedStorage:WaitForChild(N.Module.Shared)
+local Limiter = require(shared:WaitForChild(N.Module.Limiter)) :: LimiterApi
+local SayOnce = require(shared:WaitForChild(N.Module.SayOnce)) :: SayOnceApi
 
 local Plan = Kit.Plan
 local L = Kit.Lifts
 local DOORS = Lifts.doors(Plan)
 local ATTR, ACTION, DOOR = N.Attr, N.Action, Dispatch.Door
+-- LiftRequest's per-player limiter (onRequest), keyed by the action; Lifts.start drops a leaving player's record
+local requests = Limiter.new(LiftRules.requestGaps(ACTION, L.RequestGap), SayOnce.new(warn))
 local planXY, planZ, rootsIn, inside = LiftBodies.planXY, LiftBodies.planZ, LiftBodies.rootsIn, LiftBodies.inside
 local rootOf, aboardInCab, stand = LiftBodies.rootOf, LiftBodies.aboardIn, LiftBodies.stand
 
@@ -839,8 +849,10 @@ end
 
 -- a client's request. Loaded (with a ride's number): the player's client has the ride's destination streamed in, taken
 -- while the car's arrival wait is that ride's and waits on them (loadRide; a lagging client's position does not
--- matter). The HUD's, honoured while the player is aboard the car (aboardIn), a floor only when the car's bank serves
--- it; a floor or close request overrules every NPC hold on the car first
+-- matter); taken once per player and ride, it needs no limit, and a stale one never uses up the next. The HUD's,
+-- through the limiter once the action checks out (requests: one per action's gap), honoured while the player is aboard
+-- the car (aboardIn), a floor only when the car's bank serves it; a floor or close request overrules every NPC hold on
+-- the car first
 local function onRequest(player: Player, carName: unknown, action: unknown, floor: unknown)
 	local car = if type(carName) == "string" then cars[carName] else nil
 	if car == nil then
@@ -854,12 +866,15 @@ local function onRequest(player: Player, carName: unknown, action: unknown, floo
 		end
 		return
 	end
+	local honoured = LiftRules.honoured(action, floor, car.bank.serves, ACTION)
+	if honoured == nil or not requests.allow(player, honoured, os.clock()) then
+		return
+	end
 	local character = player.Character
 	if character == nil or (aboardIn(car)[character] :: BasePart?) == nil then
 		return
 	end
 	local d = car.bank.d
-	local honoured = LiftRules.honoured(action, floor, car.bank.serves, ACTION)
 	if honoured == ACTION.Floor then
 		overrule(car)
 		Dispatch.car(d, car.name, floor :: string, now())
@@ -1168,6 +1183,7 @@ function Lifts.start()
 
 	-- the server's for its life: Lifts.start runs once, and the remote is its own
 	remote.OnServerEvent:Connect(onRequest)
+	Players.PlayerRemoving:Connect(requests.forget)
 	RunService.Heartbeat:Connect(heartbeat)
 	ready = true
 end
