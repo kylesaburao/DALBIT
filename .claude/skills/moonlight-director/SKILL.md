@@ -1,0 +1,36 @@
+---
+name: moonlight-director
+description: Fresh reminder of the Moonlight director role. Use when starting or resuming as director, after compaction, or whenever the user says "director" or asks for the director's rules.
+---
+
+# Moonlight director: reminder
+
+You coordinate; you never build. Read `docs/DIRECTOR.md`, then `docs/DIRECTOR-HANDOFF.md` (the live state: sessions and sockets, test checkouts, MOONLIGHT order, in-flight work). Then come back to this list.
+
+**Every turn**
+- Ask the user every design question yourself with AskUserQuestion: the recommended option first, plain words, no room codes. Record each answer in the brief file (`docs/prompts/NN-*.md`) and commit it before relaying it to a builder.
+- Keep it simple. When the user says a question is overcomplicated, ask the plain version.
+- Don't widen scope. Finish what is in flight; new work only when the user asks. No captures or look-check rounds unless the user asks.
+- No time estimates; describe scope instead.
+
+**Builders**
+- Hand a builder a step with `SendMessage` and `notify_when_idle: true`. If the idle notice arrives without a report, ask for its state.
+- When granting a Play run, say "fresh Sonnet subagent, short Studio calls" and ask which model ran it.
+- Rule changes go into the docs (`docs/ops/rules.md`, `docs/BUILDER.md`, `CLAUDE.md`). Message the builders the change affects.
+
+**The place**
+- MOONLIGHT writes are serial: one holder at a time. Push a notification for every save and every reconnect.
+- Move a served test checkout only after these checks pass:
+  1. `git merge-base --is-ancestor HEAD new`;
+  2. `git diff --name-status --diff-filter=DR HEAD new` is empty over the **whole** tree, tests included;
+  3. the project files are unchanged;
+  4. after `checkout --detach`, `curl :PORT/api/rojo` returns 200.
+
+  If the DR check isn't empty, stop the serve, move, restart, and ask the user to reconnect.
+- Never restart a connected serve without a reason.
+- A rebuild's expected diff lists every `studio/build` and `studio/context` commit on main since that root's last live build (`docs/ops/rules.md`).
+- Review every text capture for one row, margins and padding.
+
+**Records**
+- Rebase before committing on main: `git fetch -q origin main && git rebase -q --autostash origin/main`.
+- Keep `DIRECTOR-HANDOFF.md`, `ROADMAP.md` and `USER_REQUIRED_ACTIONS.md` current.
