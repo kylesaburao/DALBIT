@@ -5,12 +5,13 @@
 --
 --   LifeSetup.init()        -- in order: the old folders cleared (ReplicatedStorage.DalbitHouse, Workspace.DalbitHouse,
 --                           -- ServerStorage.<Kit.Npc.StatsFolder>); ReplicatedStorage.DalbitHouse (a Configuration with
---                           -- one attribute per Kit.Npc.Client entry and the RemoteEvent HostLine), Workspace.DalbitHouse
---                           -- (the NPCs' folder) and the stats folder (NpcWalk.publish every StatsTick); S.cfg and
+--                           -- one attribute per Kit.Npc.Client entry and the RemoteEvent HostLine, every staff chat
+--                           -- bubble's), Workspace.DalbitHouse (the NPCs' folder) and the stats folder (NpcWalk.publish every StatsTick); S.cfg and
 --                           -- S.narrowCfg; the service queue, the kitchen on it (FoodBus.kitchen), the staff book, the
---                           -- arrivals' books and the host's machine; then it waits for Workspace.Dalbit.Building. Then
---                           -- the crowd level: ReplicatedStorage.<Crowd.folder>.<Crowd.name>'s attribute, made with the
---                           -- default when missing (it outlives the house: only servers write it, the staff's verb and
+--                           -- staff's speech book (StaffLines.newBook), the arrivals' books and the host's machine; then
+--                           -- it waits for Workspace.Dalbit.Building. Then the crowd level:
+--                           -- ReplicatedStorage.<Crowd.folder>.<Crowd.name>'s attribute, made with the default when
+--                           -- missing (it outlives the house: only servers write it, the staff's verb and
 --                           -- event mode too); its factor (Population.crowdScale, an unknown value as the default's) read
 --                           -- now and on each change. Then the club event: ServerStorage.<Event.folder>'s attributes, made
 --                           -- when missing (Event false), its dancers' count 0; S.eventOn read now and on each change
@@ -26,8 +27,8 @@ local D = require(DalbitNpcs.LifeDeps) :: any
 local S = require(DalbitNpcs.LifeState) :: any
 local N = require(DalbitNpcs.LifeNames) :: any
 
-local Kit, Service, Population, Staff, NpcWalk, Kitchen, FoodBus, StaffBus =
-	D.Kit, D.Service, D.Population, D.Staff, D.NpcWalk, D.Kitchen, D.FoodBus, D.StaffBus
+local Kit, Service, Population, Staff, NpcWalk, Kitchen, FoodBus, StaffBus, StaffLines =
+	D.Kit, D.Service, D.Population, D.Staff, D.NpcWalk, D.Kitchen, D.FoodBus, D.StaffBus, D.StaffLines
 local C = Kit.Npc
 
 local LifeSetup = {}
@@ -76,13 +77,14 @@ local function values()
 	S.narrowCfg.AgentRadius = C.AgentRadiusUmbra
 end
 
--- the books: the service queue, the food's tickets on the same queue, the NPCs players stand in for, the arrivals and
--- the host's machine
+-- the books: the service queue, the food's tickets on the same queue, the NPCs players stand in for, the staff's
+-- speech, the arrivals and the host's machine
 local function books()
 	S.q = Service.new()
 	S.kitchen = Kitchen.new(S.q, Kit.Food.Kitchen)
 	FoodBus.kitchen = S.kitchen
 	S.staffBook = StaffBus.new()
+	S.speech = StaffLines.newBook()
 	S.pop = Population.new(os.clock())
 	S.host = { m = Staff.newHost(os.clock()), npc = nil, greeting = nil }
 end

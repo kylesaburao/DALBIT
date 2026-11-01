@@ -8,7 +8,9 @@
 --                            -- (StaffBus.clockOut); the host desk's lead set (a host desk that fails to load is warned
 --                            -- about and the house runs on without the lead)
 --   LifeHost.hostStep(now)   -- the host's step in the pass: players stepping out of the core queued (one out of
---                            -- GreetReach skipped), the greeting's end (its party Greeted), a new greeting's bow and line
+--                            -- GreetReach skipped), the greeting's end (its party Greeted), a new greeting's bow and line,
+--                            -- and a goodbye (LifeStaff.speak, StaffLines' Goodbye) to each party walking out past the
+--                            -- host's post on its floor (within GreetReach), once
 -- Kit values: Kit.Npc (GreetReach, TargetTries, SitReach, SpotReach), Kit.Party.LeadPause.
 -- Mirror of studio/npc/LifeHost.luau in the project folder.
 local Players = game:GetService("Players")
@@ -21,17 +23,43 @@ local LifeGeo = require(DalbitNpcs.LifeGeo) :: any
 local LifePlaces = require(DalbitNpcs.LifePlaces) :: any
 local LifeBodies = require(DalbitNpcs.LifeBodies) :: any
 local LifeWalk = require(DalbitNpcs.LifeWalk) :: any
+local LifeStaff = require(DalbitNpcs.LifeStaff) :: any
 
 local Kit, Machine, Staff, SeatGroups, NpcBody, NpcWalk, StaffBus =
 	D.Kit, D.Machine, D.Staff, D.SeatGroups, D.NpcBody, D.NpcWalk, D.StaffBus
 local C = Kit.Npc
 local What, Event = N.What, N.Event
+local GOODBYE = D.StaffLines.ACTION.Goodbye
 local hold, animate = NpcBody.hold, NpcBody.animate
 local flat, within = LifeGeo.flat, LifeGeo.within
 local overlay = LifeBodies.overlay
 local go, setOnto, face = LifeWalk.go, LifeWalk.setOnto, LifeWalk.face
 
 local LifeHost = {}
+
+-- a party walking out (Leave) within GreetReach of the host's post on its floor hears the host's goodbye
+-- (LifeStaff.speak), once: a party the rate limit holds back is tried again on the next pass while it is still there
+local function farewellStep()
+	local npc = S.host.npc
+	if npc == nil or S.host.leading then
+		return
+	end
+	local post, floor = S.hostPost.at, LifeGeo.floorAt(S.hostPost.at)
+	for _, p in S.parties do
+		local m = if p.members ~= nil then p.members[1] else nil
+		local root = if m ~= nil and m.npc ~= nil then m.npc.root else nil
+		if
+			p.state == N.State.Leave
+			and p.farewell == nil
+			and root ~= nil
+			and LifeGeo.floorAt(root.Position) == floor
+			and (flat(root.Position) - flat(post)).Magnitude <= C.GreetReach
+			and LifeStaff.speak(S.host, npc, GOODBYE)
+		then
+			p.farewell = true
+		end
+	end
+end
 
 local function hostStep(now: number)
 	-- a player stepping out of the main lift core onto the hall is queued; one who walked on out of reach is skipped
@@ -67,6 +95,7 @@ local function hostStep(now: number)
 		end
 	end
 	S.host.greeting = current
+	farewellStep()
 end
 
 function LifeHost.init()

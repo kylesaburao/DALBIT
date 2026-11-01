@@ -18,9 +18,14 @@
 --                                 -- spot first, LifeJobs.spotAt), and its animation (CarryTray with a table job's thing
 --                                 -- in hand, StaffAct[kind] acting)
 --   LifeStaff.workLoop(r), staffMain(r, look), zoneSet(list) -- a posted worker's loop, a staff member's thread, a set
+--   LifeStaff.speak(who, npc, action, text?) -- a staff member's chat bubble (brief 22 item 45): text, or a line of
+--                                 -- StaffLines' action, over npc's head on every client through the house's HostLine,
+--                                 -- when the rate limit (StaffLines.allow, Kit.Npc.Speech; who its key) allows; whether
+--                                 -- it was said. A server says its job's line as it begins acting on it (a delivery
+--                                 -- names what it brings: StaffLines.carry)
 -- Kit values: Kit.Npc (Staff, Work, Errands, JobRoles, StaffAct, ActTime, CarryAttribute, BusyAttribute, Once,
--- ServeGap, StandStep, NarrowVenues, SpotReach, SitReach, SpawnGap), Kit.Food.Kitchen (Bar.Role, Zone, Slots,
--- CarryTrays), Kit.Food.Table.HelpChance.
+-- ServeGap, StandStep, NarrowVenues, SpotReach, SitReach, SpawnGap, Speech), Kit.Food.Kitchen (Bar.Role, Zone, Slots,
+-- CarryTrays), Kit.Food.Table (HelpChance, KitchenClass).
 -- Mirror of studio/npc/LifeStaff.luau in the project folder.
 
 local DalbitNpcs = script.Parent
@@ -38,7 +43,7 @@ local LifeJobs = require(DalbitNpcs.LifeJobs) :: any
 
 local Kit, Machine, Staff, HouseLooks = D.Kit, D.Machine, D.Staff, D.HouseLooks
 local NpcBody, NpcWalk, HouseRules = D.NpcBody, D.NpcWalk, D.HouseRules
-local Kitchen, FoodBus = D.Kitchen, D.FoodBus
+local Kitchen, FoodBus, StaffLines = D.Kitchen, D.FoodBus, D.StaffLines
 local C = Kit.Npc
 local MAIN = Kit.Lifts.MAIN
 local Want, What = N.Want, N.What
@@ -72,6 +77,50 @@ local function jobGroup(job: any): any
 		return job.party.group
 	end
 	return (job.ticket and S.ticketGroup[job.ticket]) or S.visitGroup[job.party]
+end
+
+-- a job kind's line (StaffLines' action named after it; Cook and Lift have none)
+local JOB_ACTION = StaffLines.jobActions(N.Job)
+
+-- a staff member's line over its head (its root where the body has none) on every client, through the house's HostLine
+-- (HouseClient shows it as a chat bubble); text, or else a line of the action's (StaffLines.line). Said only when
+-- StaffLines' rate limit (Kit.Npc.Speech) allows; whether it was said
+local function speak(who: any, npc: any, action: string, text: string?): boolean
+	if npc == nil or npc.model.Parent == nil or S.hostLine == nil then
+		return false
+	end
+	local line = if text ~= nil then text else StaffLines.line(action, S.rng)
+	if line == nil or not StaffLines.allow(S.speech, who, os.clock(), C.Speech) then
+		return false
+	end
+	local head = npc.model:FindFirstChild(N.Inst.Head)
+	S.hostLine:FireAllClients(if head ~= nil then head else npc.root, line)
+	return true
+end
+
+-- what a delivery names (StaffLines.carry): a player's basket by the menu's names (LifeLinks.menuItem), else (a
+-- party's ticket, or no menu) the ticket's kitchen classes; a plain line when the ticket is gone
+local function carryLine(job: any): string
+	local t = if job.ticket ~= nil then Kitchen.get(S.kitchen, job.ticket) else nil
+	local items = if t ~= nil then t.items else {}
+	local payload = if t ~= nil then t.payload else nil
+	local entries = {}
+	if type(payload) == "table" and type(payload.basket) == "table" then
+		entries = StaffLines.menuEntries(payload.basket, items, LifeLinks.menuItem, Kit.Food.Table.KitchenClass)
+	end
+	if #entries == 0 then
+		entries = StaffLines.classEntries(items)
+	end
+	return StaffLines.carry(entries, C.Speech.MaxItems, S.rng)
+end
+
+-- a server that has just begun acting on its job says the job's line (a delivery names what it brings)
+local function speakJob(s: Staffer)
+	local job = s.m.job
+	local action = if s.m.state == N.Server.Acting and job ~= nil then JOB_ACTION[job.kind] else nil
+	if action ~= nil then
+		speak(s, s.npc, action, if action == StaffLines.ACTION.Carry then carryLine(job) else nil)
+	end
 end
 
 -- a server's walk for its state's goal; every one halts (walkWant's halt) once a newer want replaces it, which happens
@@ -273,6 +322,7 @@ local function serverStep(s: Staffer, now: number)
 			end
 		end
 		s.prevState = s.m.state
+		speakJob(s)
 		local goal = Staff.goal(s.m)
 		s.want = goal and serverWant(s, goal) or nil
 		if s.want then
@@ -492,6 +542,7 @@ local function spawnStaff()
 end
 
 LifeStaff.jobGroup = jobGroup
+LifeStaff.speak = speak
 LifeStaff.serverWant = serverWant
 LifeStaff.serverAnim = serverAnim
 LifeStaff.serverStep = serverStep

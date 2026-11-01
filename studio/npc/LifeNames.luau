@@ -122,6 +122,7 @@ LifeNames.Module = keyed({
 	"FoodBus",
 	"StaffBus",
 	"HostDesk",
+	"StaffLines",
 	-- the other systems', found on first use
 	"DalbitLifts",
 	"Lifts",
@@ -137,6 +138,7 @@ LifeNames.Module = keyed({
 	"StreetGuests",
 	"DalbitFood",
 	"Eat",
+	"MenuData",
 })
 LifeNames.Class = keyed({ "Humanoid" })
 LifeNames.Post = keyed({ "Photo" })
