@@ -270,6 +270,14 @@ Second round (the user, 2026-11-01, all recommended):
      with glowsticks off.
 136. **Swigging a held bottle** (the user, 2026-11-01): bottles stay hand-held, so with the head click gone, a click
      on nothing while holding a bottle takes a swig; a click on a glass still pours; other empty clicks stay silent.
+137. **The seated "drink that isn't a tool" was a bottle** (the user, 2026-11-01, reporting "when I pick up a drink,
+     it doesn't become a tool but my character is holding it ... I also can't interact with anything else on the
+     table. I have to reset my character", in the published game, seated at their own table). Bottles stay hand-held
+     (answer 1); the fix is the recovery so a held record without its Tool or hold can never lock the table.
+138. **A held glass or bottle clicked onto a full spot: nothing happens** (the user, 2026-11-01: "Nothing happens -
+     no refusal, no placement, no UI hint"). No tick, no auto-return, no hint.
+139. **Letting go of a held bottle stays as is** (the user, 2026-11-01): a quick right-click puts it back; no R key,
+     no new hint.
 
 ## Tipsy timing (the user, 2026-11-01: "Explain the tipsy level durations I think it's too long right now")
 
