@@ -9256,6 +9256,9 @@ Kit.Npc.GrillActTime = 3
 Kit.Npc.GrillAnim = { place = "TongsPlace", flip = "TongsFlip", take = "ScissorsCut", burn = { "BurnLaugh", "FanSmoke" } }
 Kit.Npc.FedEat = { "Eat", "SsamWrap", "ChopsticksPick" }
 Kit.Npc.FirstBite = "FirstBiteNod"
+-- a seated diner's poses between bites (brief 34, b3's SeatPoses; DinerPoses, LifePoses): at an activity pick the
+-- chance (0..1) it falls into a pose instead, and the seconds { min, max } it holds one before the next pick
+Kit.Npc.SeatPose = { Chance = 0.3, Hold = { 8, 16 } }
 Kit.Npc.StaffAct = { Order = "Tablet", Visit = "Tablet", Bill = "CheckPresent", Carry = "TraySetDown", Lift = "LiftLoad",
 	Unload = "LiftUnload" }
 -- the table's own jobs (6b3 contract C6; Service.TABLE_KINDS, posted through FoodBus.postJob): servers take them at the
