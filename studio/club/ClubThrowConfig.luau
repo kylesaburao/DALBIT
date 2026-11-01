@@ -12,9 +12,12 @@ return table.freeze({
 	Arc = 14, -- studs a second added straight up, so it arcs over the crowd's heads rather than flying flat
 	Spin = 10, -- radians a second the stick tumbles end over end as it flies
 	HandOffset = 1.2, -- studs ahead of the hand along the aim where it appears, clear of the thrower's own body
-	-- the OverarmThrow animation's id; 0 until the user uploads it, and with 0 the stick leaves the hand at once
-	AnimId = 0,
-	ReleaseTime = 0.45, -- seconds into the throw where its Release marker sits: the stick leaves then if no marker fires
+	-- the OverarmThrow animation's id (the user's upload, b1's studio/anim/out/features34); 0 would mean none, and the
+	-- stick would leave the hand at once
+	AnimId = 76378515140785,
+	-- seconds into the throw where its Release marker sits: the stick leaves then if no marker fires first, or if the
+	-- animation does not load
+	ReleaseTime = 0.45,
 	NpcThrows = { min = 2, max = 4 }, -- pit dancers holding sticks who throw one on a peak drop
 	NpcSpread = math.rad(25), -- radians either side of the line to the pit's centre an NPC's throw may stray
 	NpcLift = 0.35, -- an NPC's aim rises this much per stud ahead (a camera look vector does the same for a player)
