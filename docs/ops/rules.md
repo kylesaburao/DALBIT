@@ -58,6 +58,9 @@ its own scope.
   states. The exception is a string that appears exactly once and is that name's single definition.
 - **Types.** New modules start with `--!strict` and type their public API (exported types for records
   like a party, a piece or a held item). Changed modules move to `--!strict` when the task owns the file.
+  `any` only where a value really is dynamic: no `:: any` on a require, a deps table or a returned module to
+  quiet the checker, since strict then checks nothing across modules. Require siblings with the string form
+  (`require("./X")`), which keeps their types; a `:: any` added to reach 0 is a workaround, like any other.
   `luau-lsp analyze` (the gate's invocation, with the Roblox definitions in `tools/luau/`) on every new or
   changed file is clean, with no new warnings.
 - **Compose behaviours and modules.**
