@@ -20,8 +20,10 @@
 -- The chips' and figures' widths (HudText.width, a yielding TextService call) are measured once at build, outside the
 -- frame and each under pcall, for every text any served list can need (LiftHudLayout.texts); the frame step reads the
 -- cached widths only (LiftHudLayout.widths) and never yields. A text whose measure fails is warned once (SayOnce) and
--- measured again off the frame (task.spawn, one try at a time, started by the frame step while a list waits for it);
--- until every width a new list needs is in, the chips keep the last list's floors, with a warning once per list.
+-- measured again off the frame (task.spawn, one thread at a time, started by the frame step while a list waits for
+-- it), Kit.Lifts.Hud.MeasureGap seconds apart, up to MeasureTries tries a text; a text that has used its tries is
+-- given up with a warning once; a list that waits after a different one was served or waited starts its texts' tries
+-- afresh. Until every width a new list needs is in, the chips keep the last list's floors (a warning once per list).
 --
 --   LiftHud.new(world) -> Hud   builds the HUD (ResetOnSpawn off) into the player's PlayerGui
 --   hud.step(current, s, t, still)   each frame: current, the car PlayerAttribute names (the buttons' car); s, its
@@ -67,8 +69,10 @@ type Arrow = { holder: Frame, trail: { Frame } }
 -- the HUD's instances and its state: the car the buttons send for (current), the floors served (served: the list as
 -- given; shownCount, labelW and figureW of its floors), the last layout's key (laidFor), the title's arrows (1 up, -1
 -- down) and their transparency at full (lit); the texts to measure (chipTexts at ChipTextSize, titleTexts at
--- TitleTextSize), their measured widths (chipW, titleW), whether a measure runs off the frame (measuring), the floors'
--- numbers and English names (numberOf, enOf) and the warnings (say)
+-- TitleTextSize), their measured widths (chipW, titleW), the tries each text has used (tried, by its measure reason),
+-- the last list served or waiting for its widths (waiting), whether a measure runs off the frame (measuring), the
+-- tries a text gets and their gap (Kit.Lifts.Hud.MeasureTries and MeasureGap), the floors' numbers and English names
+-- (numberOf, enOf) and the warnings (say)
 type Parts = {
 	w: World,
 	ui: Shared,
@@ -99,7 +103,11 @@ type Parts = {
 	titleTexts: { string },
 	chipW: { [string]: number },
 	titleW: { [string]: number },
+	tried: { [string]: number },
+	waiting: string?,
 	measuring: boolean,
+	tries: number,
+	gap: number,
 	numberOf: (string) -> number,
 	enOf: (string) -> string,
 	say: Say,
@@ -113,7 +121,8 @@ local FIT_KEY = "%g %g %g %s"
 -- the warnings: a text's measure failed (its words and the error), a list held back (the list); their SayOnce reasons
 local WARN_MEASURE = "LiftHud: measuring %q failed (%s); it is measured again off the frame"
 local WARN_HELD = "LiftHud: the floor chips keep the last floors until every width of the list %q is measured"
-local REASON_MEASURE, REASON_HELD = "measure %s %s", "held %s"
+local WARN_GIVE_UP = "LiftHud: measuring %q failed %d times (%s); given up until the floors list changes"
+local REASON_MEASURE, REASON_HELD, REASON_GIVE_UP = "measure %s %s", "held %s", "give up %s"
 
 local function shared(): Shared
 	local folder = ReplicatedStorage:WaitForChild(M.Player)
@@ -295,20 +304,36 @@ local function doorButtonsOf(p: Parts)
 	end
 end
 
--- words' width at size into cache, under pcall, unless it is there; a failure warned once and left for the next try
-local function measureOne(p: Parts, cache: { [string]: number }, words: string, size: string)
+-- whether words at size is unmeasured in cache with tries left
+local function left(p: Parts, cache: { [string]: number }, words: string, size: string): boolean
 	if cache[words] ~= nil then
+		return false
+	end
+	local used = p.tried[string.format(REASON_MEASURE, size, words)]
+	return used == nil or used < p.tries
+end
+
+-- words' width at size into cache, under pcall, while it is missing with tries left; a failure warned once and left for
+-- the next try, and the last failed try warned once as given up
+local function measureOne(p: Parts, cache: { [string]: number }, words: string, size: string)
+	if not left(p, cache, words, size) then
 		return
 	end
+	local reason = string.format(REASON_MEASURE, size, words)
+	local before = p.tried[reason]
+	local used = (if before ~= nil then before else 0) + 1
+	p.tried[reason] = used
 	local ok, result = pcall(p.ui.text.width, words, size)
 	if ok then
 		cache[words] = result
+	elseif used >= p.tries then
+		p.say(string.format(REASON_GIVE_UP, reason), string.format(WARN_GIVE_UP, words, used, tostring(result)))
 	else
-		p.say(string.format(REASON_MEASURE, size, words), string.format(WARN_MEASURE, words, tostring(result)))
+		p.say(reason, string.format(WARN_MEASURE, words, tostring(result)))
 	end
 end
 
--- every text the HUD can need, measured unless cached (it yields: never from the frame step)
+-- every text the HUD can need, measured while missing with tries left (it yields: never from the frame step)
 local function measure(p: Parts)
 	local size = p.ui.text.Size
 	for _, words in p.chipTexts do
@@ -319,14 +344,33 @@ local function measure(p: Parts)
 	end
 end
 
--- the missing widths measured again in their own thread, one try at a time
+-- whether any text is missing with tries left
+local function pending(p: Parts): boolean
+	local size = p.ui.text.Size
+	for _, words in p.chipTexts do
+		if left(p, p.chipW, words, size.Chip) then
+			return true
+		end
+	end
+	for _, figure in p.titleTexts do
+		if left(p, p.titleW, figure, size.Title) then
+			return true
+		end
+	end
+	return false
+end
+
+-- the missing widths measured again in their own thread, gap seconds apart, until none is missing with tries left
 local function remeasure(p: Parts)
-	if p.measuring then
+	if p.measuring or not pending(p) then
 		return
 	end
 	p.measuring = true
 	task.spawn(function()
-		measure(p)
+		while pending(p) do
+			task.wait(p.gap)
+			measure(p)
+		end
 		p.measuring = false
 	end)
 end
@@ -348,10 +392,15 @@ local function serve(p: Parts, list: string)
 	end
 	local labelW, figureW, complete = LiftHudLayout.widths(keys, p.numberOf, p.enOf, p.chipW, p.titleW)
 	if not complete then
+		if list ~= p.waiting then
+			p.waiting = list -- a different list than the last one served or waiting: its texts' tries start afresh
+			table.clear(p.tried)
+		end
 		p.say(string.format(REASON_HELD, list), string.format(WARN_HELD, list))
 		remeasure(p)
 		return
 	end
+	p.waiting = list
 	p.served = list
 	p.labelW, p.figureW = labelW, figureW
 	for key, entry in p.floorButtons do
@@ -514,15 +563,21 @@ function LiftHud.new(w: World): Hud
 		titleTexts = titleTexts,
 		chipW = {},
 		titleW = {},
+		tried = {},
+		waiting = nil,
 		measuring = false,
+		tries = w.cfg(CONFIG.MeasureTries),
+		gap = w.cfg(CONFIG.MeasureGap),
 		numberOf = numberOf,
 		enOf = enOf,
 		say = sayOf(),
 	}
 	arrowsOf(p)
 	floorButtonsOf(p)
+	local floors = w.cfg(CONFIG.Floors)
+	p.waiting = floors -- the build's tries count toward the first list's
 	measure(p) -- at build, outside the frame
-	serve(p, w.cfg(CONFIG.Floors))
+	serve(p, floors)
 	doorButtonsOf(p)
 	gui.Parent = w.player:WaitForChild(N.Inst.PlayerGui)
 	return {
