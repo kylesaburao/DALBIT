@@ -151,11 +151,23 @@ The hotbar of answers 9 and 26, in the HUD spec's look (brief 36's components an
 68. **NPC diners use tools too,** with the same animations, so the room reads alike (the NPCs area).
 69. **No staff spawning:** staff order and pick like everyone.
 
+70. **Wraps:** with a cooked meat tool out, a click on a lettuce leaf on the player's plate folds them into a wrap,
+    which becomes the equipped tool (3 bites) in the same slot.
+71. **The grill takes a piece back:** with a cooked piece out, a click on the grill puts it back on; it carries on
+    cooking and can burn.
+72. **The scrap dish takes any food tool** clicked on it, which leaves the hotbar.
+73. **The table glow:** with a tool out and the cursor over the table, the whole table top shows a faint outline and
+    the spot where it will land glows bright with its ghost, as the hand does now.
+74. **Sips:** a soju shot 1, a beer, somaek or champagne glass 3, a water cup 2.
+75. **After CHECK** the player keeps carried tools; CHECK only clears the table.
+76. **Standing up:** food left on the table's spots stays there; only picked tools come along.
+77. **Leaving the game:** carried tools are lost and nothing is saved (as answer 19).
+
 ## Items
 
 1. Picking a tool item (answer 1) through the cursor hand gives the player a Tool for it and equips it; the
    hand is empty again.
-2. Answers 2 to 69 as written (a later answer replaces an earlier one where they differ).
+2. Answers 2 to 77 as written (a later answer replaces an earlier one where they differ).
 3. The plate bug: find why a held food clicked onto the table doesn't appear on the plate, fix it, and add an
    offline test that fails before the fix.
 4. Server owns the tools (create, count, bites, return to table); the client never makes one.
