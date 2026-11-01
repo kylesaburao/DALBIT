@@ -168,7 +168,8 @@ local function tween(inst, goal)
 end
 
 -- The disc: the dance disc's form at its EdgeSlot place (set by rescale), in black glass. Its label is the panel's
--- first heading (TITLE) in the heading's style, one line, in full Led; its ring lights while the panel is open.
+-- first heading (TITLE), one line; as every edge disc, its ring and its word rest (the ring Ring, the word Secondary)
+-- and light while the panel is open (RingLit, Primary; brief 27 item 4).
 local toggle = HudText.new("TextButton", nil)
 toggle.Size = UDim2.fromOffset(buttonSize, buttonSize)
 toggle.AnchorPoint = Vector2.new(1, 0.5)
@@ -178,7 +179,7 @@ toggle.BorderSizePixel = 0
 corner(toggle, ROUND)
 toggle.Parent = gui
 local rim = hairline(toggle, ringColor, ringAlpha)
-label(toggle, TITLE, UDim2.fromScale(1, 1), "Primary")
+local toggleWord = label(toggle, TITLE, UDim2.fromScale(1, 1), "Secondary")
 
 -- Each set's columns: the jumps and the teleports KeyColumns to a row; the other sky cues one row, as the rain cues.
 local keyCols: number = panelCfg:GetAttribute("KeyColumns")
@@ -622,6 +623,7 @@ local function refresh()
 	HudText.text(crowdNow, tostring(crowd.lit or ""))
 	rim.Color = if panel.Visible then ringLit else ringColor
 	rim.Transparency = if panel.Visible then 0 else ringAlpha
+	HudText.role(toggleWord, if panel.Visible then "Primary" else "Secondary", fade)
 end
 sync:GetAttributeChangedSignal("Cue"):Connect(refresh)
 sync:GetAttributeChangedSignal("RainCue"):Connect(refresh)

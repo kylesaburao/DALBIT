@@ -40,9 +40,11 @@
 -- LedWhite hairlines like the halo's glow lines and the door's LED frame, every word through HudText
 -- (studio/player/client/HudText.luau: the house UI kit's LabelFont, in capitals, in one of Kit.Display's text
 -- roles: Primary lit, active or a value, Secondary at rest, Disabled while no dance can play), and UvViolet as the one
--- accent, for the active state only (the open tab, the playing dance). The button is an eclipse: a dark disc with a
--- bright rim (the edge discs' RingWidth) that, in ECLIPSE, breathes with the club's Swell like the halo's glow (from the
--- halo's own GlowMin on the ClubRig script); elsewhere, or with no Rig streamed in, it stays full.
+-- accent, for the active state only (the open tab, the playing dance). The button is an eclipse: a dark disc whose
+-- ring rests as every edge disc's does (HudText's Rest ring role, its word Secondary) and lights, the accent at full
+-- with its word Primary, only while active: its panel open, a dance playing or glowsticks on (brief 27 item 4). While
+-- active in ECLIPSE the lit rim breathes with the club's Swell like the halo's glow (from the halo's own GlowMin on the
+-- ClubRig script); elsewhere, or with no Rig streamed in, it stays full.
 -- Place: the disc DANCE (EdgeName) at its place among the right-edge discs, from
 -- ReplicatedStorage.DalbitPlayer.EdgeSlot as every edge disc is placed (Kit.Display.EdgeButtons, the discs present
 -- by Kit.Display.EdgePresence; DANCE is always present), re-placed when the screen or a disc's presence changes; its
@@ -205,8 +207,8 @@ local function stack(inst: Instance): UIListLayout
 end
 
 -- The eclipse button: at its EdgeSlot place on the right edge (set by rescale), clear of the thumbstick
--- (bottom left) and the jump button (bottom right). A dark disc, "DANCE" centred by a list, a bright rim (the
--- corona) as wide as the other edge discs' rings.
+-- (bottom left) and the jump button (bottom right). A dark disc, "DANCE" centred by a list, a ring (the corona) in
+-- the edge discs' Rest role until the disc is active (refresh, toggleLook).
 local toggle = HudText.new("TextButton")
 toggle.Size = UDim2.fromOffset(buttonSize, buttonSize)
 toggle.AnchorPoint = Vector2.new(1, 0.5)
@@ -215,15 +217,13 @@ toggle.BackgroundTransparency = cfg("PanelTransparency")
 toggle.BorderSizePixel = 0
 corner(toggle, ROUND)
 toggle.Parent = gui
-local rim = hairline(toggle)
-rim.Thickness = kit("RingWidth")
-rim.Transparency = 0
+local rim = HudText.ring(toggle, "Rest")
 local toggleList = Instance.new("UIListLayout")
 toggleList.HorizontalAlignment = Enum.HorizontalAlignment.Center
 toggleList.VerticalAlignment = Enum.VerticalAlignment.Center
 toggleList.SortOrder = Enum.SortOrder.LayoutOrder
 toggleList.Parent = toggle
-local toggleEn = label(toggle, "Dance", UDim2.new(), "Primary")
+local toggleEn = label(toggle, "Dance", UDim2.new(), "Secondary")
 toggleEn.AutomaticSize = Enum.AutomaticSize.XY
 
 -- The chips' width: the longest dance name (or RANDOM, GLOWSTICKS) as shown at ChipTextSize, or a shop dance's name,
@@ -655,6 +655,21 @@ local function pillState(b: TextButton, s: UIStroke, active: boolean, ready: boo
 	end
 end
 
+-- The disc's look: lit (the accent at full, DANCE Primary) while active, else the edge discs' resting ring and
+-- Secondary word; the breath (below) dims a lit rim with the club's swell
+local function active(): boolean
+	return panel.Visible or playing ~= nil or player:GetAttribute(STICKS) == true
+end
+local function toggleLook()
+	if active() then
+		rim.Color, rim.Transparency = accent, 0
+		HudText.role(toggleEn, "Primary", fade)
+	else
+		HudText.ringRole(rim, "Rest", fade)
+		HudText.role(toggleEn, "Secondary", fade)
+	end
+end
+
 local function refresh()
 	for slice, entry in moveButtons do
 		local ready = playable(slice)
@@ -670,7 +685,7 @@ local function refresh()
 	randomButton.Active = canRandom
 	pillState(randomButton, randomStroke, randomOn, canRandom)
 	pillState(sticksButton, sticksStroke, player:GetAttribute(STICKS) == true, true)
-	rim.Color = (panel.Visible or playing ~= nil) and accent or ledColor
+	toggleLook()
 	if showSpeed then
 		showSpeed(player:GetAttribute(SPEED_ATTRIBUTE))
 	end
@@ -1036,9 +1051,12 @@ local function breathe(on: boolean)
 		breath:Disconnect()
 		breath = nil
 	end
-	rim.Transparency = 0
+	toggleLook()
 	if on then
 		breath = RunService.Heartbeat:Connect(function()
+			if not active() then
+				return -- at rest the ring keeps the edge discs' Rest look
+			end
 			local s = clubRig
 			if s and not s:IsDescendantOf(workspace) then
 				clubRig, s = nil, nil
