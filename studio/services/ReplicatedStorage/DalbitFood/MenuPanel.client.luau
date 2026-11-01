@@ -4,12 +4,13 @@
 -- lifetime; each part's header is its contract:
 --   MenuShell    the GUI: the glass plate, the head (title row, category chips), the item list's box, the ORDER bar and
 --                YOUR ORDERS' box, and the panel's size and place on the screen;
---   MenuRows     the item list's rows (an item's row is the seam an ordering card takes over), and a gift's table rows;
+--   MenuRows     the item list's ordering cards (MenuCard: each item's model, name and count), and a gift's table rows;
 --   MenuOrders   YOUR ORDERS' lines;
 --   MenuBasket   the unsent basket and its limits (pure);
 --   MenuState    which table the panel is open at, its mode and what the server last sent (pure);
 --   MenuRemotes  the seven remotes, with the server's messages checked for their shape;
 --   MenuChrome, MenuGlyphs   the building blocks (frames, labels, chips) and the item glyphs and tags;
+--   MenuCard, MenuCardFood   the ordering card (the shared card, with the MOON panel's SHOP) and an item's model for it;
 --   MenuLayout   every box's arithmetic (pure); MenuData   the menu's data and rules (pure).
 -- It opens when the server sends OpenMenu with a table's key and place (the tablet's prompt at the table; ServerScriptService.
 -- DalbitFood.Menu, with where the player sits for a tablet place) and closes when the player leaves the seat they opened
@@ -27,7 +28,7 @@
 --   the category chips (Kit.Food.Menu's Categories, the chosen one lit): a chip is shown only while its tab has something
 --   to list for this table's place and this player (MenuData.tabShown), so a gated tab (AFTER DARK, MenuData.tabs) appears
 --   and goes with its player attribute (the local player's GetAttributeChangedSignal);
---   the chosen category's items (MenuData.visible), each a MenuRows item row;
+--   the chosen category's items (MenuData.visible), each a MenuRows ordering card;
 --   the ORDER bar: YOU and TABLE, the player's and the table's open items with the basket over their caps
 --   (OpenPlayerFormat and OpenTableFormat on MenuData.caps, from the open items the server sends with Orders), each lit
 --   (the Primary role) at its cap; then ORDER with the basket's count (it sends the basket and empties it; Disabled while
@@ -69,6 +70,8 @@ local NAMES = table.freeze({
 	MenuChrome = "MenuChrome",
 	MenuGlyphs = "MenuGlyphs",
 	MenuRows = "MenuRows",
+	MenuCard = "MenuCard",
+	MenuCardFood = "MenuCardFood",
 	MenuOrders = "MenuOrders",
 	MenuRemotes = "MenuRemotes",
 	MenuShell = "MenuShell",
@@ -91,13 +94,16 @@ local MenuState = module(NAMES.MenuState)
 local MenuChrome = module(NAMES.MenuChrome)
 local MenuGlyphs = module(NAMES.MenuGlyphs)
 local MenuRows = module(NAMES.MenuRows)
+local MenuCard = module(NAMES.MenuCard)
+local MenuCardFood = module(NAMES.MenuCardFood)
 local MenuOrders = module(NAMES.MenuOrders)
 local MenuRemotes = module(NAMES.MenuRemotes)
 local MenuShell = module(NAMES.MenuShell)
 local EdgeSlot = require(playerFolder:WaitForChild(NAMES.EdgeSlot)) :: any
 local HudText = require(playerFolder:WaitForChild(NAMES.HudText)) :: any
 local SettingsRules = require(playerFolder:WaitForChild(NAMES.SettingsRules)) :: any
-local PLACE = (require(ReplicatedStorage:WaitForChild(NAMES.Shared):WaitForChild(NAMES.Kit)) :: any).Food.Place
+local Kit = require(ReplicatedStorage:WaitForChild(NAMES.Shared):WaitForChild(NAMES.Kit)) :: any
+local PLACE = Kit.Food.Place
 
 local function look(name: string): any
 	return display:GetAttribute(name)
@@ -199,6 +205,9 @@ rows = MenuRows.new({
 	V = V,
 	L = L,
 	list = shell.list,
+	cards = MenuCard.new({ HudText = HudText, look = look, Kit = Kit, scroller = shell.list, player = player }),
+	model = MenuCardFood.new(Kit),
+	columns = Kit.Food.Menu.Card.Columns,
 	actions = {
 		change = change,
 		pickGift = function(key: string)

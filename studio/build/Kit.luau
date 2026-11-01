@@ -9601,7 +9601,8 @@ Kit.MoonPanel = {
 	Unavailable = "PROFILE UNAVAILABLE", -- in place of the total until the first State arrives; the profile tabs
 	                                -- are Disabled until then
 	-- SHOP (decisions 26 and 28): the items by slot, each with its price chip; a tapped item shows BUY and GIFT
-	Owned = "OWNED",                -- an owned item's price chip
+	Owned = "OWNED",                -- an owned item's price chip, and the mark on its card
+	Worn = "WORN",                  -- the mark on a card of the item worn in its slot
 	Buy = "BUY",
 	Gift = "GIFT",
 	GiftHeading = "GIFT TO",        -- over the picker of the other players in this server
@@ -11128,6 +11129,30 @@ do
 	}
 	assert(Mo.TabletNote.Lines >= 2, "Kit.Food.Tablet: TABLE n over MENU needs two of the note's lines")
 end
+-- The ordering cards (brief 31 6b3-F "ordering cards"; ReplicatedStorage.DalbitFood.MenuCard, MenuCardLayout and
+-- MenuCardModel): every ordering screen (the MENU panel) and the MOON panel's SHOP show each item as a card, its real
+-- model in a ViewportFrame over its name and the panel's controls. Read by the clients from ReplicatedStorage.
+-- DalbitShared.Kit (a table, so the MENU panel's Configuration does not carry it); no Build or context constructor reads
+-- it.
+Kit.Food.Menu.Card = {
+	Columns = 2, -- the MENU panel's cards a row: the widest name and the - count + group fit a card
+	ShopColumns = 2, -- the MOON panel's SHOP cards a row: a name and its price fit a card
+	-- the picture's height: two cards a column, RowGap apart, fill the item list's ListRows on a tall screen
+	-- (studio/services/ReplicatedStorage/DalbitFood/tests/menucard.luau)
+	PictureHeight = 19 * Kit.Display.Unit,
+	-- the view: still at a three-quarter view from slightly above; while the cursor or a finger is over the card it
+	-- turns, and it is back at the still view when it leaves (still for a player with reduce motion on)
+	Yaw = 35, -- degrees round from the model's front
+	Pitch = 25, -- degrees above level
+	TurnSpeed = 90, -- degrees a second while hovered: one turn in four seconds
+	FieldOfView = 30, -- the card camera's vertical field of view, degrees: a long lens, little distortion
+	Fill = 0.9, -- the share of the view's narrower half-angle the sphere round the model takes
+	-- the recipe (FoodRecipes) a card builds for an item (MenuCardModel), by its kitchen class (Kit.Food.Table.KitchenClass)
+	Recipes = { MeatSet = "MeatPlate", Stew = "StewPot", Plate = "Plate", Drink = "BeerGlass", Banchan = "Banchan" },
+	GlyphRecipes = { bottle = "SojuBottle" }, -- an item of this glyph (MenuData) shows this recipe instead
+	-- glyphs whose items show the glyph, not a model: the champagne tower's coupes and the lightstick are server parts
+	GlyphOnly = { coupe = true, lightstick = true },
+}
 do
 	-- each flair slot's house piece, its size (X along its length, Y up, Z across) for 6c's builders to match
 	local S, M = Kit.Food.Setting, Kit.Food.Models
