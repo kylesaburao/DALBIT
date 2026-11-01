@@ -1,0 +1,77 @@
+-- Offline tests for the local player's WalkSpeed rule (the pure module studio/player/client/SprintRules.luau, with the
+-- tipsy walk speed from studio/player/client/Tipsy.luau on the repo's Kit; contract C5,
+-- docs/detail-notes/6b/6b3-c5-tipsy.md). Run from the repo root:
+--     sh studio/player/tests/tipsy.sh
+-- (it rebuilds the stubbed Kit copy this file requires, then runs the tipsy tests and this file). It prints one line per
+-- test and the totals; it exits with an error when a test fails. Every expectation is derived from Kit's values.
+local Kit = require("./.kitcheck/Kit")
+local Tipsy = require("../client/Tipsy")
+local SprintRules = require("../client/SprintRules")
+
+local R = Kit.Food.Tipsy
+local SCALE = Kit.Player.SprintScale
+local SPAWN = 2 * Tipsy.walkSpeed(R) -- a spawn base faster than the tipsy walk, as Roblox's default is
+local TIPSY = Tipsy.walkSpeed(R)
+
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(a: any, b: any, what: string)
+	if a ~= b then
+		error(what .. ": " .. tostring(a) .. " ~= " .. tostring(b), 2)
+	end
+end
+
+local function near(a: number, b: number, what: string)
+	if math.abs(a - b) > 1e-9 then
+		error(what .. ": " .. tostring(a) .. " ~= " .. tostring(b), 2)
+	end
+end
+
+test("sober: the spawn base, times SprintScale while sprinting (sprint unchanged)", function()
+	eq(SprintRules.target(SPAWN, nil, false, SCALE), SPAWN, "walking")
+	near(SprintRules.target(SPAWN, nil, true, SCALE), SPAWN * SCALE, "sprinting")
+end)
+
+test("wobbly: the tipsy walk speed is the base, and sprint scales it", function()
+	eq(SprintRules.base(SPAWN, TIPSY), TIPSY, "the slower tipsy speed")
+	eq(SprintRules.target(SPAWN, TIPSY, false, SCALE), TIPSY, "walking: rate 1's speed")
+	near(SprintRules.target(SPAWN, TIPSY, true, SCALE), TIPSY * SCALE, "sprinting: scaled")
+	near(Tipsy.walkRate(R, SprintRules.target(SPAWN, TIPSY, true, SCALE)), SCALE, "the walk's rate scales alike")
+	eq(SprintRules.base(TIPSY / 2, TIPSY), TIPSY / 2, "a spawn base already slower stays")
+end)
+
+test("the gate: only the levels that show the walk slow it", function()
+	for level = 0, Tipsy.maxLevel(R) do
+		local walks = Tipsy.effects(R, level, false).Walk
+		eq(walks, level >= R.Effects.Walk, "level " .. level .. " walk gate")
+		local tipsy = if walks then TIPSY else nil
+		eq(SprintRules.target(SPAWN, tipsy, false, SCALE) < SPAWN, walks, "level " .. level .. " slower")
+	end
+	eq(Tipsy.effects(R, R.Effects.Walk, true).Walk, true, "REDUCE MOTION keeps the walk (and its speed)")
+end)
+
+test("write: only while the WalkSpeed is sprint's own, and only a change", function()
+	eq(SprintRules.write(SPAWN, SPAWN, SPAWN, SPAWN * SCALE), SPAWN * SCALE, "from the spawn base")
+	eq(SprintRules.write(SPAWN * SCALE, SPAWN * SCALE, SPAWN, SPAWN), SPAWN, "back from sprint's own value")
+	eq(SprintRules.write(TIPSY, TIPSY, SPAWN, SPAWN), SPAWN, "the level drops: restored")
+	eq(SprintRules.write(0, TIPSY, SPAWN, SPAWN), nil, "a lift's 0 is kept")
+	eq(SprintRules.write(SPAWN / 3, SPAWN, SPAWN, SPAWN * SCALE), nil, "a cutscene's value is kept")
+	eq(SprintRules.write(TIPSY, TIPSY, SPAWN, TIPSY), nil, "no change, no write")
+	eq(SprintRules.write(SPAWN, TIPSY, SPAWN, TIPSY), TIPSY, "a system putting the spawn base back hands it over")
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("sprint tests failed: " .. table.concat(failed, "; "))
+end

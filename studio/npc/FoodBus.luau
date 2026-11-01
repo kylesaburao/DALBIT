@@ -1,3 +1,4 @@
+--!strict
 -- The food loop's shared references (phase 6b1; docs/detail-notes/6b/interfaces.md, "FoodBus"): one ModuleScript the
 -- house (DalbitNpcs.Life) and the food runtime (ServerScriptService.DalbitFood.Food) both require, so neither requires
 -- the other. Each side fills its own fields at start; a field still nil means that side is not running, and every
@@ -25,7 +26,16 @@
 --                                   -- moves it whole), then re-keyed to key and seat with the area and floor an order
 --                                   -- there gets (Kitchen.rekey), its Carry walking there (a server already walking it
 --                                   -- turns); returns the moved ticket, or nil when it stays
+--   FoodBus.postJob(kind, key, spotId?, opts?) -- a table's own job (contract C6; a Service.KIND table kind: WipeSpill,
+--                                   -- SwapGrate, ReplaceWater, EmptyScrap, ClearPot, ClearOpenTable) at the table with
+--                                   -- that key (a grill key or a TabletPlace Key) and spot (a C1 spot id; nil: the whole
+--                                   -- table). Returns the job's id, or nil when nobody covers that table's area (the
+--                                   -- food side warns). One open job per (kind, key, spotId): a repost replaces one
+--                                   -- not yet taken, and returns the id of one a taker is already on. opts.priority
+--                                   -- (default Kit.Npc.Priority.Party). LifeJobs fills it
 -- and fires:
+--   FoodBus.JobDone                 -- (BindableEvent) a table job's taker finished it (an NPC or a clocked-in player):
+--                                   -- { kind, key, spot, id }, spot the spotId or nil
 --   FoodBus.Delivered               -- (BindableEvent) each tray Kitchen.update delivers: { owner, key, ticket, batch,
 --                                   -- isPlayer, items, payload, born, lift, lane, place, seat, times, complete }; owner is
 --                                   -- the Player for a player's tray and nil for a party's (a party record does not cross
@@ -71,13 +81,13 @@ function FoodBus.setRoute(floor: string, fn)
 end
 
 function FoodBus.route(floor: string?, npc: any, from: Vector3, to: Vector3): ({ Vector3 }?, { [number]: boolean }?)
-	local fn = floor and FoodBus.routes[floor]
-	if not fn then
+	local fn: any = if floor ~= nil then FoodBus.routes[floor] else nil
+	if fn == nil then
 		return nil, nil
 	end
 	local ok, points, hops = pcall(fn, npc, from, to)
 	if not ok then
-		local say = warn or print -- offline (the tests) there is no warn
+		local say: any = warn or print -- offline (the tests) there is no warn
 		say("FoodBus: the route on " .. tostring(floor) .. ": " .. tostring(points))
 		return nil, nil
 	end
@@ -117,24 +127,34 @@ FoodBus.placeOf = nil :: ((seat: any) -> (string?, string?))?
 FoodBus.hasFood = nil :: ((key: string) -> boolean)?
 FoodBus.npcGrill = nil :: ((key: string, rng: any) -> { any })?
 FoodBus.help = nil :: ((key: string) -> any?)?
+FoodBus.postJob = nil :: ((kind: string, key: string, spotId: string?, opts: { priority: number? }?) -> number?)?
+
+-- the events' names (each BindableEvent's Name)
+FoodBus.EVENT = table.freeze({ Delivered = "Delivered", JobDone = "JobDone" })
 
 -- a BindableEvent where the game has one; offline (the tests) a stand-in with Fire and Event:Connect
-if Instance then
-	local e = Instance.new("BindableEvent")
-	e.Name = "Delivered"
-	FoodBus.Delivered = e
-else
+local function event(name: string): any
+	if Instance then
+		local e = Instance.new("BindableEvent")
+		e.Name = name
+		return e
+	end
 	local handlers = {}
-	FoodBus.Delivered = {
+	return {
 		Fire = function(_, ...)
 			for _, h in handlers do
 				h(...)
 			end
 		end,
-		Event = { Connect = function(_, h)
-			table.insert(handlers, h)
-		end },
+		Event = {
+			Connect = function(_, h)
+				table.insert(handlers, h)
+			end,
+		},
 	}
 end
+
+FoodBus.Delivered = event(FoodBus.EVENT.Delivered)
+FoodBus.JobDone = event(FoodBus.EVENT.JobDone)
 
 return FoodBus

@@ -17,7 +17,8 @@
 --   LifeNames.Why.<r>      -- a walk's reasons (NpcWalk.walkTo's NoPath, LifeWalk's Halted and error)
 --   LifeNames.Goal.<g>, LifeNames.StaffEvent.<e>, LifeNames.Server.<s> -- Staff's goals, the events a server's walk
 --                          -- reports (Staff.handle) and its states
---   LifeNames.Job.<k>, LifeNames.Role.<r> -- Service's job kinds, the roster's roles Life tells apart
+--   LifeNames.Job.<k>, LifeNames.Role.<r> -- Service's job kinds (Service.KIND itself), the roster's roles Life tells
+--                          -- apart
 --   LifeNames.Side.<s>     -- a counter's side (HouseRules.post): N, S, E, W
 --   LifeNames.Key.<k>      -- Claims and service-queue key prefixes: Lobby, Bill, Visit and their separator
 --   LifeNames.Set.<s>      -- the club's spot sets (HouseRules.clubRoom): Vip, Stand, Pit
@@ -34,8 +35,10 @@
 --   LifeNames.GuestName    -- a plain guest's name prefix (GuestName .. party id .. GuestSep .. index)
 -- Mirror of studio/npc/LifeNames.luau in the project folder.
 
--- the machine: by instance in the place, by path in the offline tests
-local Machine = require(if script then script.Parent.Machine else "./Machine") :: any
+-- the machine and the queue: by instance in the place, by path in the offline tests
+local folder: any = if script then script.Parent else nil
+local Machine = require(if folder then folder.Machine else "./Machine") :: any
+local Service = require(if folder then folder.Service else "./Service") :: any
 
 local LifeNames = {}
 
@@ -70,7 +73,7 @@ LifeNames.Why = table.freeze({ NoPath = "NoPath", Halted = "Halted", Error = "er
 LifeNames.Goal = keyed({ "Pickup", "Ride", "Post", "Lift" })
 LifeNames.StaffEvent = keyed({ "Arrived", "Failed" })
 LifeNames.Server = keyed({ "AtPost", "ToLift", "Acting", "ToTable", "ToPickup", "AtPickup", "Riding" })
-LifeNames.Job = keyed({ "Carry", "Lift", "Plate", "Cook", "Bill", "Visit" })
+LifeNames.Job = Service.KIND
 LifeNames.Role = keyed({ "Server", "Host" })
 
 LifeNames.Side = keyed({ "N", "S", "E", "W" })

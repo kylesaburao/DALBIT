@@ -1,10 +1,14 @@
--- Sprint on the local player's character: while LeftShift or RightShift is held, or the touch disc is on, the
--- Humanoid's WalkSpeed is the base times SprintScale (Kit.Player.SprintScale, published by the server script on
--- ReplicatedStorage.DalbitPlayer.Config). The base is the WalkSpeed the Humanoid has at spawn. It yields to other
--- systems: a Shift the chat or a TextBox took is ignored, sprint doesn't start (or ends) while seated, and the release
--- restores the base only if WalkSpeed is still the value sprint set, so a lift, seat or cutscene that set its own keeps
--- it. Bound again on each spawn; its connections last one character. NPCs are untouched: only the LocalPlayer's
--- character.
+-- Sprint on the local player's character, the one writer of its Humanoid's WalkSpeed: while LeftShift or RightShift is
+-- held, or the touch disc is on, the WalkSpeed is the base times SprintScale (Kit.Player.SprintScale, published by the
+-- server script on ReplicatedStorage.DalbitPlayer.Config), and the base otherwise (SprintRules.target). The base is the
+-- WalkSpeed the Humanoid has at spawn; while the character's Kit.Food.Tipsy.LevelAttribute shows the wobbly walk
+-- (Tipsy.effects' Walk, contract C5) it is the wobbly walk's speed for the rig's height (Tipsy.walkSpeed), so the walk
+-- staggers with its feet planted and sprint scales it as it scales the base (TipsyWalk plays the walk at the rate the
+-- actual WalkSpeed gives). The level's attribute signal, the inputs, sitting and the WalkSpeed's own signal recompute
+-- it. It yields to other systems: a Shift the chat or a TextBox took is ignored, sprint doesn't start (or ends) while
+-- seated, and it writes only while the WalkSpeed is still the value it last set or the spawn base (SprintRules.write),
+-- so a lift, seat or cutscene that set its own keeps it until it puts one of those back. Bound again on each spawn; its
+-- connections last one character. NPCs are untouched: only the LocalPlayer's character.
 -- The touch disc (phase 5q, README section 29): on a touch screen whose last input was a touch, a disc in the house UI
 -- kit's look (ReplicatedStorage.DalbitDisplay, Kit.Display: black glass, a ring lit while on, its word SprintLabel
 -- through HudText, Primary while on and Secondary at rest)
@@ -18,12 +22,35 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local NAMES = table.freeze({
+	Config = "Config", -- Sprint.server's Configuration
+	Shared = "DalbitShared",
+	Kit = "Kit",
+	Tipsy = "Tipsy",
+	Rules = "SprintRules",
+	HudText = "HudText",
+	Display = "DalbitDisplay",
+	Humanoid = "Humanoid",
+	PlayerGui = "PlayerGui",
+	TouchGui = "TouchGui",
+	JumpButton = "JumpButton",
+	Gui = "SprintTouch",
+	Disc = "Sprint",
+})
+
+local this = script
+local folder = this.Parent
 local player = Players.LocalPlayer
-local config = script.Parent:WaitForChild("Config")
+local config = folder:WaitForChild(NAMES.Config)
 local function cfg(name: string): any
 	return config:GetAttribute(name)
 end
 local scale: number = cfg("SprintScale")
+local Kit = require(ReplicatedStorage:WaitForChild(NAMES.Shared):WaitForChild(NAMES.Kit)) :: any
+local Tipsy = require(folder:WaitForChild(NAMES.Tipsy)) :: any
+local SprintRules = require(folder:WaitForChild(NAMES.Rules)) :: any
+local TIPSY = Kit.Food.Tipsy
+local LEVEL: string = TIPSY.LevelAttribute
 
 local KEYS = { Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift }
 local TOUCH = "Touch" -- the touch disc's entry among the held keys while it is on
@@ -40,84 +67,86 @@ local function unbind()
 	showTouch(false)
 end
 
+-- the wobbly walk's speed for a rig of hipHeight while `level` (the attribute's value) shows it, else nil
+local function tipsySpeed(value: any, hipHeight: number): number?
+	local level = if type(value) == "number" then value else 0
+	if not Tipsy.effects(TIPSY, level, false).Walk then
+		return nil
+	end
+	return Tipsy.walkSpeed(TIPSY, Tipsy.heightScale(TIPSY, hipHeight))
+end
+
 local function bind(character: Model)
 	unbind()
-	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
-	local base = humanoid.WalkSpeed
-	local sprinting: number? = nil -- the WalkSpeed sprint set, as the Humanoid reads it back; nil when not sprinting
-	local down = {}
+	local humanoid = character:WaitForChild(NAMES.Humanoid) :: Humanoid
+	local spawnBase = humanoid.WalkSpeed
+	local lastSet = spawnBase -- the WalkSpeed sprint last set, as the Humanoid reads it back
+	local down: { [any]: boolean } = {}
 
-	local function start()
-		-- only from the base: a WalkSpeed another system set isn't sprint's to scale
-		if sprinting or humanoid.SeatPart or humanoid.WalkSpeed ~= base then
-			return
+	-- the one write: the target for the inputs, the seat and the level, if the WalkSpeed is still sprint's
+	local function apply()
+		local sprinting = next(down) ~= nil and humanoid.SeatPart == nil
+		local tipsy = tipsySpeed(character:GetAttribute(LEVEL), humanoid.HipHeight)
+		local target = SprintRules.target(spawnBase, tipsy, sprinting, scale)
+		local value = SprintRules.write(humanoid.WalkSpeed, lastSet, spawnBase, target)
+		if value ~= nil then
+			humanoid.WalkSpeed = value
+			lastSet = humanoid.WalkSpeed
 		end
-		humanoid.WalkSpeed = base * scale
-		sprinting = humanoid.WalkSpeed
-	end
-	local function stop()
-		if sprinting and humanoid.WalkSpeed == sprinting then
-			humanoid.WalkSpeed = base
-		end
-		sprinting = nil
 	end
 	local function clear()
 		table.clear(down)
-		stop()
+		apply()
 		showTouch(false)
 	end
 	toggleTouch = function()
-		if down[TOUCH] then
-			down[TOUCH] = nil
-			if next(down) == nil then
-				stop()
-			end
-		else
-			down[TOUCH] = true
-			start()
-		end
+		down[TOUCH] = if down[TOUCH] == true then nil else true
+		apply()
 		showTouch(down[TOUCH] == true)
 	end
 
-	table.insert(connections, UserInputService.InputBegan:Connect(function(input, processed)
-		if not processed and table.find(KEYS, input.KeyCode) then
-			down[input.KeyCode] = true
-			start()
-		end
-	end))
-	table.insert(connections, UserInputService.InputEnded:Connect(function(input)
-		if down[input.KeyCode] then
-			down[input.KeyCode] = nil
-			if next(down) == nil then
-				stop()
+	table.insert(
+		connections,
+		UserInputService.InputBegan:Connect(function(input, processed)
+			if not processed and table.find(KEYS, input.KeyCode) ~= nil then
+				down[input.KeyCode] = true
+				apply()
 			end
-		end
-	end))
+		end)
+	)
+	table.insert(
+		connections,
+		UserInputService.InputEnded:Connect(function(input)
+			if down[input.KeyCode] == true then
+				down[input.KeyCode] = nil
+				apply()
+			end
+		end)
+	)
 	table.insert(connections, UserInputService.WindowFocusReleased:Connect(clear))
-	table.insert(connections, humanoid.Seated:Connect(function(active)
-		if active then
-			stop()
-		elseif next(down) ~= nil then
-			start()
-		end
-	end))
+	table.insert(connections, humanoid.Seated:Connect(apply))
 	table.insert(connections, humanoid.Died:Connect(clear))
+	table.insert(connections, character:GetAttributeChangedSignal(LEVEL):Connect(apply))
+	-- another system putting sprint's value (or the spawn base) back hands the WalkSpeed back to sprint
+	table.insert(connections, humanoid:GetPropertyChangedSignal("WalkSpeed"):Connect(apply))
+	table.insert(connections, humanoid:GetPropertyChangedSignal("HipHeight"):Connect(apply))
+	apply()
 end
 
 -- ---------------------------------------------------------------- the touch disc
-local look = ReplicatedStorage:WaitForChild("DalbitDisplay") -- Kit.Display, the house UI kit
-local HudText = require(script.Parent:WaitForChild("HudText"))
+local look = ReplicatedStorage:WaitForChild(NAMES.Display) -- Kit.Display, the house UI kit
+local HudText = require(folder:WaitForChild(NAMES.HudText)) :: any
 local function kit(name: string): any
 	return look:GetAttribute(name)
 end
 local gui = Instance.new("ScreenGui")
-gui.Name = "SprintTouch"
+gui.Name = NAMES.Gui
 gui.ResetOnSpawn = false
 gui.ScreenInsets = Enum.ScreenInsets.None -- screen px; the jump button is placed from AbsolutePositions
 gui.Enabled = false
 -- its word through HudText, scaled to the disc (sized from the jump button in screen px, not the spacing system)
 local disc = HudText.new("TextButton", nil, { text = cfg("SprintLabel"), scaled = true })
-disc.Name = "Sprint"
+disc.Name = NAMES.Disc
 disc.AnchorPoint = Vector2.new(1, 0.5)
 disc.BackgroundColor3 = kit("Glass")
 disc.BackgroundTransparency = kit("GlassTransparency")
@@ -140,33 +169,44 @@ showTouch = function(on: boolean)
 	HudText.role(disc, if on then "Primary" else "Secondary")
 end
 showTouch(false)
-disc.Activated:Connect(function()
-	if toggleTouch then
-		toggleTouch()
-	end
-end)
+
+-- the script's own connections: they last as long as the LocalPlayer does
+local scriptConnections = {}
+table.insert(
+	scriptConnections,
+	disc.Activated:Connect(function()
+		if toggleTouch ~= nil then
+			toggleTouch()
+		end
+	end)
+)
 
 -- the jump button, once the touch controls have made it
 local function jumpButton(): GuiObject?
-	local playerGui = player:FindFirstChildOfClass("PlayerGui")
-	local touch = playerGui and playerGui:FindFirstChild("TouchGui")
-	local button = touch and touch:FindFirstChild("JumpButton", true)
-	return if button and button:IsA("GuiObject") then button else nil
+	local playerGui = player:FindFirstChildOfClass(NAMES.PlayerGui)
+	local touch = if playerGui ~= nil then playerGui:FindFirstChild(NAMES.TouchGui) else nil
+	local button = if touch ~= nil then touch:FindFirstChild(NAMES.JumpButton, true) else nil
+	return if button ~= nil and button:IsA("GuiObject") then button else nil
 end
 
 -- beside the jump button: left of it by SprintDiscGap of its size, centred on it
 local watchedJump: GuiObject? = nil
+local jumpConnections = {}
 local function place()
 	local jump = jumpButton()
 	local size, right, middle
-	if jump then
+	if jump ~= nil then
 		size = jump.AbsoluteSize.Y
 		local at = jump.AbsolutePosition - gui.AbsolutePosition
 		right, middle = at.X, at.Y + size / 2
 		if jump ~= watchedJump then
 			watchedJump = jump
-			jump:GetPropertyChangedSignal("AbsolutePosition"):Connect(place)
-			jump:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+			for _, c in jumpConnections do
+				c:Disconnect()
+			end
+			table.clear(jumpConnections)
+			table.insert(jumpConnections, jump:GetPropertyChangedSignal("AbsolutePosition"):Connect(place))
+			table.insert(jumpConnections, jump:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
 		end
 	else
 		local screen = gui.AbsoluteSize
@@ -187,18 +227,35 @@ local function visible()
 	end
 	gui.Enabled = touching
 end
-UserInputService.LastInputTypeChanged:Connect(visible)
-gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(visible)
-gui.Parent = player:WaitForChild("PlayerGui")
-gui.Parent.DescendantAdded:Connect(function(inst)
-	if inst.Name == "JumpButton" then
-		visible()
-	end
-end)
+local playerGui = player:WaitForChild(NAMES.PlayerGui)
+gui.Parent = playerGui
+table.insert(scriptConnections, UserInputService.LastInputTypeChanged:Connect(visible))
+table.insert(scriptConnections, gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(visible))
+table.insert(
+	scriptConnections,
+	playerGui.DescendantAdded:Connect(function(inst)
+		if inst.Name == NAMES.JumpButton then
+			visible()
+		end
+	end)
+)
 visible()
 
-player.CharacterAdded:Connect(bind)
-player.CharacterRemoving:Connect(unbind)
-if player.Character then
-	task.spawn(bind, player.Character)
+table.insert(scriptConnections, player.CharacterAdded:Connect(bind))
+table.insert(scriptConnections, player.CharacterRemoving:Connect(unbind))
+table.insert(
+	scriptConnections,
+	this.Destroying:Connect(function()
+		for _, c in scriptConnections do
+			c:Disconnect()
+		end
+		for _, c in jumpConnections do
+			c:Disconnect()
+		end
+		unbind()
+	end)
+)
+local character = player.Character
+if character ~= nil then
+	task.spawn(bind, character)
 end

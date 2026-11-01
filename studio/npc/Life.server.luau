@@ -165,6 +165,7 @@
 --   LifeWalk, LifeClub                  -- doors and walking; the club
 --   LifeParties, LifeCelebParty, LifeWalkers -- the party records; a celebrity visit's party (Visit.x); the walkers
 --   LifeFood                            -- the food (Food.x), FoodBus' and StaffBus' fills
+--   LifeJobs                            -- the table jobs (FoodBus.postJob and JobDone), their spots and held props
 --   LifeArrive, LifeSeek, LifeLeave, LifePartyStep, LifeWarm -- a party's steps by state, its step, the warm start
 --   LifeStaff, LifeHost, LifeVisits     -- the staff, the host, visits, walla and doors
 --   LifeController                      -- the pass and the teardown
@@ -176,6 +177,7 @@ local LifeSetup = require(DalbitNpcs.LifeSetup) :: any
 local LifeBuilding = require(DalbitNpcs.LifeBuilding) :: any
 local LifePlaces = require(DalbitNpcs.LifePlaces) :: any
 local LifeFood = require(DalbitNpcs.LifeFood) :: any
+local LifeJobs = require(DalbitNpcs.LifeJobs) :: any
 local LifeWarm = require(DalbitNpcs.LifeWarm) :: any
 local LifeStaff = require(DalbitNpcs.LifeStaff) :: any
 local LifeHost = require(DalbitNpcs.LifeHost) :: any
@@ -191,6 +193,8 @@ LifeHost.init()
 -- the food: a player's orders, moves and CHECKs, the parked folder, clocking in and out
 LifeFood.init()
 script.Destroying:Connect(LifeFood.teardown)
+-- the table jobs: FoodBus.postJob (cleared at the teardown)
+LifeJobs.init()
 
 -- ---------------------------------------------------------------- start
 local started, why = pcall(LifeBuilding.scan, S.building)

@@ -9259,6 +9259,52 @@ Kit.Npc.FedEat = { "Eat", "SsamWrap", "ChopsticksPick" }
 Kit.Npc.FirstBite = "FirstBiteNod"
 Kit.Npc.StaffAct = { Order = "Tablet", Visit = "Tablet", Bill = "CheckPresent", Carry = "TraySetDown", Lift = "LiftLoad",
 	Unload = "LiftUnload" }
+-- the table's own jobs (6b3 contract C6; Service.TABLE_KINDS, posted through FoodBus.postJob): servers take them at the
+-- party tier. Seconds acting at the spot: a spill wiped, a grate swapped on the grill, a water bottle set down, the
+-- scrap dish emptied, a scorched pot lifted off, a left Open table cleared of everything on it
+Kit.Npc.ActTime.WipeSpill = 4
+Kit.Npc.ActTime.SwapGrate = 5
+Kit.Npc.ActTime.ReplaceWater = 3
+Kit.Npc.ActTime.EmptyScrap = 4
+Kit.Npc.ActTime.ClearPot = 4
+Kit.Npc.ActTime.ClearOpenTable = 6
+Kit.Npc.JobRoles.WipeSpill = { Server = true }
+Kit.Npc.JobRoles.SwapGrate = { Server = true }
+Kit.Npc.JobRoles.ReplaceWater = { Server = true }
+Kit.Npc.JobRoles.EmptyScrap = { Server = true }
+Kit.Npc.JobRoles.ClearPot = { Server = true }
+Kit.Npc.JobRoles.ClearOpenTable = { Server = true }
+Kit.Npc.StaffAct.WipeSpill = "PlateClear"
+Kit.Npc.StaffAct.SwapGrate = "GrateSwap"
+Kit.Npc.StaffAct.ReplaceWater = "TraySetDown"
+Kit.Npc.StaffAct.EmptyScrap = "PlateClear"
+Kit.Npc.StaffAct.ClearPot = "PlateClear"
+Kit.Npc.StaffAct.ClearOpenTable = "PlateClear"
+-- what a server holds on a table job (Staff.held; LifeJobs builds it in the grip hand, Kit.Food.Eat.GripPart): Fresh,
+-- from its pickup to the table (the clean grate, the full steel bottle); Used, back to its post (the sooty grate, the
+-- empty bottle, the scrap dish, the scorched pot). Each piece is a block: size and at (its centre in the hand's frame:
+-- +x the hand's right, +y up, -z ahead) in studs, look a Kit.Palette entry
+Kit.Npc.JobProps = {
+	SwapGrate = {
+		Fresh = { { size = { 1.3, 0.08, 1.3 }, at = { 0, -0.15, -0.75 }, look = Kit.Palette.Stainless } },
+		Used = { { size = { 1.3, 0.08, 1.3 }, at = { 0, -0.15, -0.75 }, look = Kit.Palette.Grate } },
+	},
+	ReplaceWater = {
+		Fresh = { { size = { 0.32, 0.95, 0.32 }, at = { 0, 0.1, -0.2 }, look = Kit.Palette.Stainless } },
+		Used = { { size = { 0.32, 0.95, 0.32 }, at = { 0, 0.1, -0.2 }, look = Kit.Palette.Stainless } },
+	},
+	EmptyScrap = {
+		Used = {
+			{ size = { 0.8, 0.12, 0.8 }, at = { 0, -0.15, -0.5 }, look = Kit.Palette.Ceramic },
+			{ size = { 0.6, 0.08, 0.6 }, at = { 0, -0.05, -0.5 }, look = Kit.Palette.Hood },
+		},
+	},
+	ClearPot = {
+		Used = { { size = { 0.85, 0.55, 0.85 }, at = { 0, -0.1, -0.5 }, look = Kit.Palette.Hood } },
+	},
+}
+-- seconds between two warnings of one kind about one table job (LifeJobs: a table with no seat, a spot not found)
+Kit.Npc.JobWarnGap = 30
 
 -- The ground pedestrians (phase 5o, b4's; studio/streets; brief 15 §1d): values only. Their routes, crossings, levels,
 -- signal schedule, walking speed and count are DistrictPlan's (studio/context/district_plan.py), read as they are; their
@@ -10895,6 +10941,153 @@ do
 		end
 		V.Pace[class] = rank
 	end
+end
+
+-- Tipsy (6b3-D; brief 22 item 43, brief 31 6b3-D; contract C5, docs/detail-notes/6b/6b3-c5-tipsy.md): the level
+-- machine's rules, read by the pure module ReplicatedStorage.DalbitPlayer.Tipsy on the server tracker, every client and
+-- the NPC code. Under Kit.Food because its events are the food loop's drink acts and its weights sit beside
+-- Kit.Food.Eat.Sips. Seconds are of server time; a shot is one soju shot.
+Kit.Food.Tipsy = {
+	-- shots each level takes on top of the one before (the user's words: "level 1 takes 3 shots, level 2 two more,
+	-- level 3 two more, level 4 one more"); never beyond the last
+	Steps = { 3, 2, 2, 1 },
+	Names = { "TIPSY", "MERRY", "WOBBLY", "SPINNING" }, -- each level's name, in order (no label shows them in game)
+	-- shots one drink counts, by its menu item (MenuData's item ids, their one definition; as Eat.Sips keys model
+	-- names): a soju shot 1, a beer or somaek 2 (the user); makgeolli a glass like a beer; every cocktail, highball and
+	-- champagne coupe one shot (the builder's). An item not listed (water, barley tea and the soft drinks) is not
+	-- alcoholic and counts nothing. The senders weigh with it (Eat splits a drink over its sips; Tipsy.shotsFor);
+	-- Tipsy trusts an event's shots
+	Shots = {
+		Soju = 1,
+		GrapefruitSoju = 1,
+		YujaSoju = 1,
+		Beer = 2,
+		Somaek = 2,
+		Makgeolli = 2,
+		Eclipse = 1,
+		FullMoon = 1,
+		UmbraOldFashioned = 1,
+		ChampagneTower = 1,
+		OxbloodNegroni = 1,
+		WalnutSmoke = 1,
+		Gramophone = 1,
+		BlueHour = 1,
+	},
+	-- seconds: a drink starting this soon after the last one's last sip counts QuickFactor times (the user)
+	QuickWindow = 30,
+	QuickFactor = 1.5,
+	DecayPeriod = 180, -- seconds without a counted drink that lower one level (the user: "each 3 min")
+	-- a drop to level L leaves the shots this far under level L + 1's threshold ("near the top of that level", the
+	-- user), so one more drink is straight back up; under the smallest drink's Shots (asserted below)
+	DropMargin = 0.5,
+	-- the level on the character Model (a player's character or an NPC's model) that every client reads: 0 sober to
+	-- #Steps; the server tracker is its one writer
+	LevelAttribute = "TipsyLevel",
+	-- the lowest level each effect shows at (the user's, brief 22 item 43)
+	Effects = { Cheeks = 1, Hiccups = 2, Sway = 2, Blur = 3, Walk = 3, Swirl = 4 },
+	-- the effects REDUCE MOTION turns off (the screen's: the camera sway, the edge blur, the swirl); the cheeks, the
+	-- hiccups and the walk stay
+	MotionEffects = { Sway = true, Blur = true, Swirl = true },
+	ReduceMotion = Kit.Motion.ReduceMotion, -- the viewer's reduce motion attribute (Kit.Settings)
+	-- the drinker's own screen (ReplicatedStorage.DalbitPlayer.TipsyFx, its maths TipsyFxRules): the camera sway, the
+	-- dark screen edge and the swirl. Angles in degrees at an effect's gate level; each level above the gate adds Grow
+	-- of that amount. A change of level eases in and out over Ease seconds
+	Fx = {
+		-- the sway: a slow roll side to side, the gaze drifting with it and dipping twice a cycle (a lazy figure eight)
+		SwayRoll = 1.6,
+		SwayYaw = 0.8,
+		SwayPitch = 0.4,
+		SwayPeriod = 6, -- seconds of one sway and back
+		-- the swirl (level 4): the gaze circling SwirlCircle degrees off centre each SwirlPeriod, over a slower roll
+		SwirlCircle = 1.4,
+		SwirlPeriod = 8,
+		SwirlRoll = 3,
+		SwirlRollPeriod = 13,
+		Grow = 0.35,
+		Ease = 1.5,
+		-- the edge: four bands fading from the screen's edges toward its centre, EdgeShare of the screen deep, in the
+		-- panels' dark glass, at EdgeTransparency at the Blur gate and EdgeStep darker each level above; the centre
+		-- stays clear and sharp
+		EdgeShare = 0.2,
+		EdgeColor = Kit.Display.Glass,
+		EdgeTransparency = 0.6,
+		EdgeStep = 0.15,
+		DisplayOrder = -1, -- under every house GUI (the default GUIs are at 0)
+		GuiName = "TipsyEdge",
+		-- the camera offset's two render steps: taken off this far before Enum.RenderPriority.Camera and laid on this
+		-- far after it, outside the lift rumble's and ECLIPSE's shake (one each side), so the offsets nest and undo
+		-- exactly; photo mode's camera (Kit.PhotoMode.RenderAfter) shares the after slot, and the offset is off while
+		-- the camera is Scriptable
+		RenderUndo = 2,
+		RenderApply = 2,
+		UndoStep = "TipsyCameraUndo",
+		ApplyStep = "TipsyCamera",
+	},
+	-- the rosy cheeks everyone sees (ReplicatedStorage.DalbitPlayer.TipsyLook, applied by the server tracker): a
+	-- SurfaceGui on the Head's front face holding two soft ovals, each Layers nested ovals Shrink of the one round it,
+	-- so the colour deepens toward the middle. Sizes are shares of the face: an oval Width by Height, its centre
+	-- Across off the face's middle either side and Down from its top. Each layer at Transparency at the Cheeks gate,
+	-- Step less each level above
+	Look = {
+		Head = "Head", -- the character's head part (an R15 rig's, a player's and an NPC's alike)
+		GuiName = "TipsyCheeks",
+		Color = Color3.fromRGB(226, 104, 112),
+		Width = 0.2,
+		Height = 0.12,
+		Across = 0.24,
+		Down = 0.62,
+		Layers = 3,
+		Shrink = 0.62,
+		Transparency = 0.82,
+		Step = 0.04,
+	},
+	-- the drink source (C5, docs/detail-notes/6b/6b3-c5-tipsy.md): BindableEvents in ServerStorage.<Folder> that the
+	-- food runtime makes and fires and the server tracker (ServerScriptService.DalbitPlayer.TipsyTracker) listens to:
+	-- DrinkEvent (model, Tipsy.Drink) on every alcoholic sip or swig, ChaserEvent (model) on a water chaser
+	Folder = Kit.Food.Eat.ServerFolder,
+	DrinkEvent = "Drink",
+	ChaserEvent = "Chaser",
+	-- seconds between two warnings of one kind from the tracker and the walk (a bad event, a missing animation)
+	WarnGap = 30,
+	-- the wobbly walk (levels from Effects.Walk; ReplicatedStorage.DalbitPlayer.TipsyWalk on the drinker's client): the
+	-- uploaded loop WobblyWalk at Action priority over the walk while moving faster than Moving, blended over Fade.
+	-- Cycle and Stride come from studio/anim/build_anims.py's wobbly_walk() keys: one stride (a step of each foot) lasts
+	-- WOBBLY_CYCLE seconds at rate 1, and the planted foot slides back at WALK_STRIDE, which is Kit.ClubLife.WalkStride
+	-- on that file's rig (STAND_HIP, equal to StrideHipHeight), so a stride covers WalkStride x Cycle studs (Stride, set
+	-- below). Tipsy.walkSpeed is Stride / Cycle times the rig's height scale (its HipHeight over Hip): the WalkSpeed
+	-- (Sprint.client sets it) at which rate 1 keeps the feet planted, a clear stagger
+	Walk = {
+		Anim = Kit.Npc.Anim.WobblyWalk,
+		Cycle = 0.6,
+		Hip = Kit.ClubLife.StrideHipHeight,
+		Moving = Kit.ClubLife.MovingSpeed,
+		Fade = Kit.Emotes.FadeTime,
+	},
+	-- the hiccups (levels from Effects.Hiccups; played by the server tracker on any tipsy model, a player's or an NPC's):
+	-- the uploaded once-off HiccupHop at Action priority and the hiccup sound from the head (Sound: a stand-in id of 0,
+	-- skipped with a warning, until the user's upload), one every MinGap to MaxGap seconds at random
+	Hiccup = {
+		Anim = Kit.Npc.Anim.HiccupHop,
+		Sound = 0,
+		Volume = 0.5,
+		SoundName = "TipsyHiccup",
+		MinGap = 8,
+		MaxGap = 20,
+	},
+	-- the chaser relief: the uploaded once-off ChaserRelief at Action priority, played by the tracker on ChaserEvent
+	Chaser = {
+		Anim = Kit.Npc.Anim.ChaserRelief,
+	},
+}
+Kit.Food.Tipsy.Walk.Stride = Kit.ClubLife.WalkStride * Kit.Food.Tipsy.Walk.Cycle
+for item, shots in Kit.Food.Tipsy.Shots do
+	assert(Kit.Food.Tipsy.DropMargin < shots, "Kit.Food.Tipsy.DropMargin: not under " .. item .. "'s shots")
+end
+do
+	local T = Kit.Food.Tipsy
+	local over = #T.Steps
+	assert(T.Fx.EdgeTransparency - T.Fx.EdgeStep * (over - T.Effects.Blur) >= 0, "Kit.Food.Tipsy.Fx: edge past opaque")
+	assert(T.Look.Transparency - T.Look.Step * (over - T.Effects.Cheeks) >= 0, "Kit.Food.Tipsy.Look: past opaque")
 end
 
 -- The live table setting (phase 6b1, decisions 7 and 43; brief 22 A5, builder1; ServerScriptService.DalbitFood:
