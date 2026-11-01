@@ -17,12 +17,14 @@
 -- Both waits poll each frame (task.wait()): this script runs before anything it could follow has replicated, and each
 -- wait is bounded (IsLoaded, MaxWait).
 --
--- The wordmark. Kit.Loading's Korean line over its Latin line, both through HudText: in Kit.Display's LabelFont (the
--- house's one UI typeface; the Hangul falls back to Roblox's Korean face), in capitals, in the Primary role, each
--- line TextScaled to its share of
--- a centred box. The box is MarkHeight of the screen's height and MarkAspect wide, shrunk to fit MarkWidth of the
--- screen's width when the screen is narrow (FitWithinMaxSize). The screen is the viewport (IgnoreGuiInset, no screen
--- insets), so the wordmark scales with the viewport on every device as the house HUDs' UIScale by height does.
+-- The wordmark (the HUD spec's panel 18). Kit.Loading's Korean line over its Latin line, LineGap apart, both through
+-- HudText: in HudText's face (the HUD face; the Hangul falls back to Roblox's built-in Korean face), in capitals, in
+-- the Primary role, each line TextScaled into a band its text size tall (KoreanTextSize, LatinTextSize). Behind each
+-- line its glow, a faint second layer: the same words in the Disabled role in a band KoreanGlow or LatinGlow taller,
+-- centred on it. Sizes are px at Kit.Display.ReferenceHeight in a centred box MarkAspect wide; the box's UIScale is the
+-- screen's height over ReferenceHeight, less when the screen is narrow so the box fits MarkWidth of its width, and
+-- follows the screen's size. The screen is the viewport (IgnoreGuiInset, no screen insets). Everything in the box is
+-- drawn at DrawScale and the UIScale makes up the rest (Roblox caps a text's size at 100 px).
 --
 -- Ready. The world has streamed in round the spawn when the game is loaded (game:IsLoaded()) and the local character
 -- stands on a floor (its Humanoid's FloorMaterial is not Air). Workspace.StreamingEnabled is on (README section 20):
@@ -47,6 +49,27 @@ return function()
 	local PLAYER, HUD_TEXT = "DalbitPlayer", "HudText" -- the folder holding the screen text helper, and the helper
 	-- Roblox's names this script finds by: ReplicatedFirst runs before any names module has replicated
 	local PLAYER_GUI, HUMANOID = "PlayerGui", "Humanoid"
+	local ABSOLUTE_SIZE = "AbsoluteSize" -- the ScreenGui's property the wordmark's scale follows
+	-- Kit.Loading's and Kit.Display's names this script reads (the attributes Display publishes, by Kit's keys)
+	local KEY = table.freeze({
+		Korean = "Korean",
+		Latin = "Latin",
+		FadeTime = "FadeTime",
+		HoldTime = "HoldTime",
+		MaxWait = "MaxWait",
+		DisplayOrder = "DisplayOrder",
+		KoreanTextSize = "KoreanTextSize",
+		LatinTextSize = "LatinTextSize",
+		LineGap = "LineGap",
+		MarkAspect = "MarkAspect",
+		MarkWidth = "MarkWidth",
+		KoreanGlow = "KoreanGlow",
+		LatinGlow = "LatinGlow",
+		DrawScale = "DrawScale",
+		Glass = "Glass",
+		GlassTransparency = "GlassTransparency",
+		ReferenceHeight = "ReferenceHeight",
+	})
 
 	-- The first frame: a black sheet over the whole screen.
 	local gui = Instance.new("ScreenGui")
@@ -100,50 +123,71 @@ return function()
 	local function kit(name: string): any
 		return kitLoading:GetAttribute(name)
 	end
-	local fade = TweenInfo.new(kit("FadeTime"), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	gui.DisplayOrder = kit("DisplayOrder")
+	local fade = TweenInfo.new(kit(KEY.FadeTime), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	gui.DisplayOrder = kit(KEY.DisplayOrder)
 
 	-- The glass and the wordmark.
 	local glass = Instance.new("Frame")
 	glass.Name = "Glass"
 	glass.Size = UDim2.fromScale(1, 1)
-	glass.BackgroundColor3 = look("Glass")
-	glass.BackgroundTransparency = look("GlassTransparency")
+	glass.BackgroundColor3 = look(KEY.Glass)
+	glass.BackgroundTransparency = look(KEY.GlassTransparency)
 	glass.BorderSizePixel = 0
 	glass.Parent = black
 
+	local draw: number = kit(KEY.DrawScale)
+	local korean: number, latin: number, gap: number = kit(KEY.KoreanTextSize), kit(KEY.LatinTextSize), kit(KEY.LineGap)
+	local boxH = korean + gap + latin
+	local boxW = boxH * kit(KEY.MarkAspect)
 	local mark = Instance.new("Frame")
 	mark.Name = "Wordmark"
 	mark.AnchorPoint = Vector2.new(0.5, 0.5) -- centred on the screen
 	mark.Position = UDim2.fromScale(0.5, 0.5)
-	mark.Size = UDim2.fromScale(kit("MarkWidth"), kit("MarkHeight"))
+	mark.Size = UDim2.fromOffset(boxW * draw, boxH * draw)
 	mark.BackgroundTransparency = 1
+	local scale = Instance.new("UIScale")
+	scale.Parent = mark
 	mark.Parent = glass
-	local aspect = Instance.new("UIAspectRatioConstraint")
-	aspect.AspectRatio = kit("MarkAspect")
-	aspect.AspectType = Enum.AspectType.FitWithinMaxSize
-	aspect.Parent = mark
+
+	-- The box's scale on the screen: its height over ReferenceHeight, shrunk to fit MarkWidth of its width.
+	local referenceH: number, widest: number = look(KEY.ReferenceHeight), kit(KEY.MarkWidth)
+	local function fit()
+		local screen = gui.AbsoluteSize
+		if screen.X <= 0 or screen.Y <= 0 then
+			return -- not laid out yet; the size signal brings it back
+		end
+		scale.Scale = math.min(screen.Y / referenceH, widest * screen.X / boxW) / draw
+	end
+	local resize = gui:GetPropertyChangedSignal(ABSOLUTE_SIZE):Connect(fit)
+	fit()
 
 	local lines: { TextLabel } = {}
-	-- A line of the wordmark: text TextScaled into a band of the box, share tall, top down from the box's top (shares).
-	local function line(name: string, top: number, share: number)
-		local l = HudText.new("TextLabel", nil, { text = kit(name), scaled = true })
+	-- A text of the wordmark: `name`'s words TextScaled into a band `tall` px high (at ReferenceHeight) centred on
+	-- `centre` px down the box, in `role`, above the others by `z`.
+	local function band(name: string, centre: number, tall: number, role: string, z: number)
+		local l = HudText.new("TextLabel", nil, { text = kit(name), scaled = true, role = role })
 		l.Name = name
-		l.Position = UDim2.fromScale(0, top)
-		l.Size = UDim2.fromScale(1, share)
+		l.AnchorPoint = Vector2.new(0.5, 0.5)
+		l.Position = UDim2.new(0.5, 0, 0, centre * draw)
+		l.Size = UDim2.new(1, 0, 0, tall * draw)
+		l.ZIndex = z
 		HudText.show(l, false) -- faded in below
 		l.Parent = mark
 		table.insert(lines, l)
 	end
-	line("Korean", 0, kit("KoreanShare"))
-	line("Latin", 1 - kit("LatinShare"), kit("LatinShare"))
+	local GLOW_Z, LINE_Z = 1, 2 -- the glow under its line
+	local koreanAt, latinAt = korean / 2, korean + gap + latin / 2
+	band(KEY.Korean, koreanAt, korean + kit(KEY.KoreanGlow), HudText.Role.Disabled, GLOW_Z)
+	band(KEY.Latin, latinAt, latin + kit(KEY.LatinGlow), HudText.Role.Disabled, GLOW_Z)
+	band(KEY.Korean, koreanAt, korean, HudText.Role.Primary, LINE_Z)
+	band(KEY.Latin, latinAt, latin, HudText.Role.Primary, LINE_Z)
 	for _, l in lines do
 		HudText.show(l, true, fade)
 	end
 
 	-- Ready and held (faded in, then held at full), or MaxWait.
-	local held = os.clock() + kit("FadeTime") + kit("HoldTime")
-	local deadline = start + kit("MaxWait")
+	local held = os.clock() + kit(KEY.FadeTime) + kit(KEY.HoldTime)
+	local deadline = start + kit(KEY.MaxWait)
 	local function standing(): boolean
 		if not game:IsLoaded() then
 			return false
@@ -164,5 +208,6 @@ return function()
 	local last = TweenService:Create(black, fade, { BackgroundTransparency = 1 })
 	last:Play()
 	last.Completed:Wait()
+	resize:Disconnect()
 	gui:Destroy()
 end
