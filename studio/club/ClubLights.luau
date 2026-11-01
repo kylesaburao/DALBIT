@@ -9,20 +9,22 @@
 --       (workspace:GetServerTimeNow(), written last, so a client that sees a new At reads the cue whole). Works on
 --       event nights too. Returns false, with no warning, for a kind that isn't one (the panel shows its own refusal);
 --       false, with a warning, while ReplicatedStorage.ClubLife isn't there (ClubLife.server makes it).
--- The names and values are ReplicatedStorage.DalbitClub's ClubLightsNames and ClubLightsConfig, each found by
--- ClubLifeNames.Module's name and typed from its fixed location (a type only, never run); the first require of this
--- module yields until both are there.
+-- The names and values are ReplicatedStorage.DalbitClub's ClubNames (ClubLife's folder), ClubLightsNames and
+-- ClubLightsConfig, each found by ClubLifeNames.Module's name and typed from its fixed location (a type only, never
+-- run); the first require of this module yields until all three are there.
 -- ModuleScript at ServerScriptService.DalbitClub.ClubLights. Mirror of studio/club/ClubLights.luau in the project
 -- folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local LifeNames = require("./ClubLifeNames")
 
+type ClubNames = typeof(require(ReplicatedStorage.DalbitClub.ClubNames))
 type ClubLightsNames = typeof(require(ReplicatedStorage.DalbitClub.ClubLightsNames))
 type ClubLightsConfig = typeof(require(ReplicatedStorage.DalbitClub.ClubLightsConfig))
 
 local M = LifeNames.Module
 local Shared = ReplicatedStorage:WaitForChild(M.DalbitClub)
+local ClubNames = require(Shared:WaitForChild(M.ClubNames)) :: ClubNames
 local Names = require(Shared:WaitForChild(M.ClubLightsNames)) :: ClubLightsNames
 local Config = require(Shared:WaitForChild(M.ClubLightsConfig)) :: ClubLightsConfig
 
@@ -45,11 +47,11 @@ function ClubLights.request(kind: string): boolean
 	if isKind[kind] ~= true then
 		return false
 	end
-	local life = ReplicatedStorage:FindFirstChild(LifeNames.Inst.ClubLife)
+	local life = ReplicatedStorage:FindFirstChild(ClubNames.Inst.ClubLife)
 	if life == nil then
 		if not missingWarned then
 			missingWarned = true
-			warn(WARN_PREFIX .. kind .. " not shown: ReplicatedStorage." .. LifeNames.Inst.ClubLife .. " is missing")
+			warn(WARN_PREFIX .. kind .. " not shown: ReplicatedStorage." .. ClubNames.Inst.ClubLife .. " is missing")
 		end
 		return false
 	end

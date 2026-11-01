@@ -39,7 +39,8 @@ local ClubThrow = require("./ClubThrow")
 local Kit, Claims, ClubDance, NpcBody = D.Kit, D.Claims, D.ClubDance, D.NpcBody
 local C = Kit.ClubLife
 local EVENT = C.Event
-local ATTR = N.Attr
+local SHARED = D.ClubNames
+local GEOMETRY = SHARED.Geometry
 
 local ClubLifeSetup = {}
 
@@ -53,21 +54,21 @@ end
 function ClubLifeSetup.publish(owner: Script)
 	S.script = owner
 	S.onAir = Music.PLAYERS[1]
-	cleanOld(ReplicatedStorage, N.Inst.ClubLife)
+	cleanOld(ReplicatedStorage, SHARED.Inst.ClubLife)
 	cleanOld(workspace, C.CrowdFolder)
 	local config = Instance.new(N.Class.Configuration) :: Configuration
-	config.Name = N.Inst.ClubLife
+	config.Name = SHARED.Inst.ClubLife
 	for name, value in C.Client do
 		config:SetAttribute(name, value)
 	end
-	config:SetAttribute(ATTR.ClubMin, Geo.clubMin)
-	config:SetAttribute(ATTR.ClubMax, Geo.clubMax)
-	config:SetAttribute(ATTR.VestibuleMin, Geo.vestMin)
-	config:SetAttribute(ATTR.VestibuleMax, Geo.vestMax)
-	config:SetAttribute(ATTR.PitCenter, Geo.pitCenter)
-	config:SetAttribute(ATTR.PitRadii, Geo.pitRadii)
+	config:SetAttribute(GEOMETRY.ClubMin, Geo.clubMin)
+	config:SetAttribute(GEOMETRY.ClubMax, Geo.clubMax)
+	config:SetAttribute(GEOMETRY.VestibuleMin, Geo.vestMin)
+	config:SetAttribute(GEOMETRY.VestibuleMax, Geo.vestMax)
+	config:SetAttribute(GEOMETRY.PitCenter, Geo.pitCenter)
+	config:SetAttribute(GEOMETRY.PitRadii, Geo.pitRadii)
 	for name, id in C.Anim do
-		config:SetAttribute(ATTR.AnimPrefix .. name, id)
+		config:SetAttribute(SHARED.AnimPrefix .. name, id)
 	end
 	config.Parent = ReplicatedStorage
 	S.config = config

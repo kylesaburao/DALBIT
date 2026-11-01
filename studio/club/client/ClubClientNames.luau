@@ -1,7 +1,8 @@
 --!strict
--- The names ECLIPSE's small client scripts (ClubShake, DanceBounce, StickColor) and DanceTempo use, written here once
--- so none of them writes a name as a literal. Pure Luau: no Roblox API, so the offline test
--- (studio/club/tests/clubclient.luau) reads it and checks Config, Anim and Emotes against Kit.
+-- The names ECLIPSE's small client scripts (ClubShake, DanceBounce, StickColor) and DanceTempo use, so none of them
+-- writes a name as a literal. The names other club files use too are ClubNames' (studio/club/client/ClubNames.luau),
+-- re-exported here under this table's field names; the rest are written here once. Pure Luau: no Roblox API, so the
+-- offline test (studio/club/tests/clubclient.luau) reads it and checks Config, Anim and Emotes against Kit.
 --   ClubClientNames.Config.<n>    -- attributes of ReplicatedStorage.ClubLife: Kit.ClubLife.Client's keys (ClubLife
 --                                 -- publishes them, same name and value)
 --   ClubClientNames.Geometry.<n>  -- attributes of ReplicatedStorage.ClubLife that ClubLife.server sets itself: the
@@ -22,6 +23,9 @@
 -- (Track, TrackStart, PausedAt) are SoundNames.Attr's (studio/sound), which DanceTempo reads from that module.
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubClientNames. Mirror of studio/club/client/ClubClientNames.luau in
 -- the project folder.
+local ClubNames = require("./ClubNames")
+
+local Shared = ClubNames.Config
 local ClubClientNames = {}
 
 ClubClientNames.Config = table.freeze({
@@ -35,15 +39,15 @@ ClubClientNames.Config = table.freeze({
 	ShakeSwellMin = "ShakeSwellMin",
 	ShakeDrop = "ShakeDrop",
 	ShakeDropDecay = "ShakeDropDecay",
-	ShakeSliderDefault = "ShakeSliderDefault",
+	ShakeSliderDefault = Shared.ShakeSliderDefault,
 	-- the DJs' roles and the drop hands-up (ClubShake)
-	DjRole = "DjRole",
-	DjPrimary = "DjPrimary",
-	DjGearUntil = "DjGearUntil",
+	DjRole = Shared.DjRole,
+	DjPrimary = Shared.DjPrimary,
+	DjGearUntil = Shared.DjGearUntil,
 	-- the player's reduce motion setting: the player attribute it names
-	ReduceMotion = "ReduceMotion",
+	ReduceMotion = Shared.ReduceMotion,
 	-- ClubLife's bodies
-	CrowdFolder = "CrowdFolder",
+	CrowdFolder = Shared.CrowdFolder,
 	-- the bounce (DanceBounce)
 	BounceScan = "BounceScan",
 	-- the glowsticks (StickColor)
@@ -52,14 +56,14 @@ ClubClientNames.Config = table.freeze({
 	StickFade = "StickFade",
 	StickColor = "StickColor",
 	StickLightColor = "StickLightColor",
-	StickWashAttribute = "StickWashAttribute",
+	StickWashAttribute = Shared.StickWashAttribute,
 	-- the dances' tempo (DanceTempo)
 	TempoFoldMin = "TempoFoldMin",
 	TempoFoldMax = "TempoFoldMax",
 	HardTracks = "HardTracks",
 	HardCycle = "HardCycle",
 	MaxRate = "MaxRate",
-	BarBeats = "BarBeats",
+	BarBeats = Shared.BarBeats,
 	SliderSteps = "SliderSteps",
 	DoubleStep = "DoubleStep",
 	LockGain = "LockGain",
@@ -71,28 +75,21 @@ ClubClientNames.Config = table.freeze({
 	BounceSkip = "BounceSkip",
 })
 
-ClubClientNames.Geometry = table.freeze({
-	ClubMin = "ClubMin",
-	ClubMax = "ClubMax",
-	VestibuleMin = "VestibuleMin",
-	VestibuleMax = "VestibuleMax",
-	PitCenter = "PitCenter",
-	PitRadii = "PitRadii",
-})
+ClubClientNames.Geometry = ClubNames.Geometry
 
-ClubClientNames.AnimPrefix = "Anim_"
+ClubClientNames.AnimPrefix = ClubNames.AnimPrefix
 ClubClientNames.Anim = table.freeze({
 	DjgHandsUp = "DjgHandsUp",
 	DjHandsUp = "DjHandsUp",
 })
 
 ClubClientNames.Rig = table.freeze({
-	Drop = "Drop",
-	Beat = "Beat",
-	Swell = "Swell",
+	Drop = ClubNames.Signal.Drop,
+	Beat = ClubNames.Signal.Beat,
+	Swell = ClubNames.Signal.Swell,
 })
 
-ClubClientNames.Player = table.freeze({ ClubShakeScale = "ClubShakeScale" })
+ClubClientNames.Player = ClubNames.Player
 
 ClubClientNames.Emotes = table.freeze({
 	TempoPrefix = "TempoPrefix",
@@ -100,7 +97,7 @@ ClubClientNames.Emotes = table.freeze({
 })
 
 ClubClientNames.Inst = table.freeze({
-	ClubLife = "ClubLife",
+	ClubLife = ClubNames.Inst.ClubLife,
 	Dalbit = "Dalbit",
 	Building = "Building",
 	Rig = "Rig",
@@ -136,7 +133,7 @@ ClubClientNames.Bind = table.freeze({
 })
 
 ClubClientNames.AssetPrefix = "rbxassetid://"
-ClubClientNames.ListSep = ","
-ClubClientNames.PairSep = "="
+ClubClientNames.ListSep = ClubNames.ListSep
+ClubClientNames.PairSep = ClubNames.PairSep
 
 return table.freeze(ClubClientNames)

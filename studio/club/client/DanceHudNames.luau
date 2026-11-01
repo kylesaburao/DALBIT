@@ -1,7 +1,8 @@
 --!strict
--- The DANCE HUD's names (DanceHud and its DanceHud* modules): every string they use as a name, written here once, so
--- no DanceHud module writes one as a literal. Pure Luau: no Roblox API, so the offline test
--- (studio/club/tests/dancehud.luau) reads it and checks Config, Display and Emotes against Kit.
+-- The DANCE HUD's names (DanceHud and its DanceHud* modules): every string they use as a name, so no DanceHud module
+-- writes one as a literal. The names other club files use too are ClubNames' (studio/club/client/ClubNames.luau),
+-- re-exported here under this table's field names; the rest are written here once. Pure Luau: no Roblox API, so the
+-- offline test (studio/club/tests/dancehud.luau) reads it and checks Config, Display and Emotes against Kit.
 --
 --   DanceHudNames.Config.<n>  -- attributes of ReplicatedStorage.ClubLife: Kit.ClubLife.Client's keys (ClubLife
 --                             -- publishes them)
@@ -20,13 +21,15 @@
 --   DanceHudNames.AssetPrefix -- an uploaded animation's id prefix
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceHudNames. Mirror of studio/club/client/DanceHudNames.luau in the
 -- project folder.
+local ClubNames = require("./ClubNames")
+
 local DanceHudNames = {}
 
 DanceHudNames.Geometry = table.freeze({
-	ClubMin = "ClubMin",
-	ClubMax = "ClubMax",
-	VestibuleMin = "VestibuleMin",
-	VestibuleMax = "VestibuleMax",
+	ClubMin = ClubNames.Geometry.ClubMin,
+	ClubMax = ClubNames.Geometry.ClubMax,
+	VestibuleMin = ClubNames.Geometry.VestibuleMin,
+	VestibuleMax = ClubNames.Geometry.VestibuleMax,
 })
 
 DanceHudNames.Config = table.freeze({
@@ -62,7 +65,7 @@ DanceHudNames.Config = table.freeze({
 	ShakeSliderMin = "ShakeSliderMin",
 	ShakeSliderMax = "ShakeSliderMax",
 	ShakeSliderStep = "ShakeSliderStep",
-	ShakeSliderDefault = "ShakeSliderDefault",
+	ShakeSliderDefault = ClubNames.Config.ShakeSliderDefault,
 	SliderMin = "SliderMin",
 	SliderMax = "SliderMax",
 	SliderDefault = "SliderDefault",
@@ -94,13 +97,13 @@ DanceHudNames.Emotes = table.freeze({
 })
 
 DanceHudNames.Attr = table.freeze({
-	ClubShakeScale = "ClubShakeScale",
+	ClubShakeScale = ClubNames.Player.ClubShakeScale,
 	GlowMin = "GlowMin",
-	Swell = "Swell",
+	Swell = ClubNames.Signal.Swell,
 })
 
 DanceHudNames.Inst = table.freeze({
-	ClubLife = "ClubLife",
+	ClubLife = ClubNames.Inst.ClubLife,
 	Dalbit = "Dalbit",
 	Building = "Building",
 	DalbitDisplay = "DalbitDisplay",
