@@ -199,7 +199,9 @@ function ToolDrop.install(world: any, m: Deps): Drops
 	local function toss(model: Model, primary: BasePart, from: CFrame, root: BasePart?)
 		model:PivotTo(from)
 		model.Parent = folder(workspace, T.DropsFolder)
-		local ok, why = pcall(primary.SetNetworkOwner, primary, nil)
+		local assembly = primary.AssemblyRootPart
+		local rootPart = if assembly ~= nil then assembly else primary
+		local ok, why = pcall(rootPart.SetNetworkOwner, rootPart, nil)
 		if not ok then
 			warnOnce("owner", "a dropped item stays with Roblox's physics owner: " .. tostring(why))
 		end

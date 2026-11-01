@@ -371,7 +371,7 @@ local function carriedSpill(w, standBy)
 	eq(w.api.pourBegin(me, you), true)
 	w.advance(3)
 	eq(#w.spills, 1, "one spill laid")
-	eq(w.spills[1].by, me, "laid by the pour's world for the pourer")
+	eq(w.spills[1].by, you, "laid at the glass holder's feet, not the pourer's")
 	eq(w.noted[1], me, "a pour's spill stays on the record")
 	return w
 end

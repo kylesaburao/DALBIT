@@ -16,7 +16,7 @@
 --                               it is (the hand's dispatch passes the diner for Hand.TARGET.Held). The fill runs on the
 --                               server (world.delay every cfg.Pour.Tick) until pourEnd, the bottle running dry, or
 --                               cfg.Pour.SpillAfter past full, which spills: a spill entry (world.laySpill) where the
---                               glass stands (a carried glass's at the holder's feet), the WipeSpill job posted
+--                               glass stands (a carried glass's at its holder's feet), the WipeSpill job posted
 --                               (world.postJob) at the table laySpill names (none named: no job, the world clears it),
 --                               and world.noteSpill(char)
 --     pourEnd(char)             the running pour stops where it is
@@ -102,6 +102,7 @@ export type DrinkWorld = {
 	glassFor: (key: string, char: Diner) -> Entry?,
 	bottleFor: (key: string, char: Diner) -> Entry?,
 	near: (char: Diner, radius: number) -> { Diner },
+	holderOf: (entry: Entry) -> Diner?, -- the character holding a glass (EatHold's)
 	-- the drinks' glue (EatDrinkWorld), each optional
 	delay: ((seconds: number, fn: () -> ()) -> ())?,
 	warn: ((message: string) -> ())?,
@@ -390,7 +391,9 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 		local lay = world.laySpill
 		local entry, key = nil, nil
 		if lay ~= nil then
-			entry, key = lay(r.glass, char)
+			-- a carried glass spills at its holder's feet: the holder, else the pourer
+			local holder = world.holderOf(r.glass)
+			entry, key = lay(r.glass, if holder ~= nil then holder else char)
 		end
 		if lay == nil then
 			say(HOOK.laySpill, "no laySpill hook: a spill shows nothing")
