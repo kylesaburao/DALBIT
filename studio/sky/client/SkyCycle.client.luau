@@ -25,8 +25,10 @@
 -- Cues: when CueAt changes, the look eases from the one shown to the new one over Ease seconds (ClockTime the
 -- shorter way round the day); a client that joins during an ease starts it from the look at CueFrom.
 -- Each group of values is set on the instance of its name's class, the Lighting service or Lighting's first child
--- of that class; one that is missing is left alone. A property the rain changes that no key sets would rest at
--- the instance's own value, read before the first write.
+-- of that class, through SkyProps' typed accessor for each property; an instance that is missing is left alone.
+-- Each time SkySync is read, every key's and the rain's properties must have an accessor in SkyProps, or it errors
+-- naming the property. A property the rain changes that no key sets would rest at the instance's own value, read
+-- before the first write.
 -- It updates every UpdateInterval seconds, and every frame while an ease runs, the camera moves between the
 -- floors or an interior's ease runs. SkySync's values are read again after any of its attributes changes.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitSky.SkyCycle. Mirror of studio/sky/client/SkyCycle.client.luau in
@@ -40,6 +42,7 @@ local N = require("./SkyNames")
 local read = require("./SkyRead")
 local rainLevel = require("./RainLevel")
 local Interior = require("./Interior")
+local SkyProps = require("./SkyProps")
 
 local sync = ReplicatedStorage:WaitForChild(N.Inst.SkySync)
 local connections: { RBXScriptConnection } = {}
@@ -50,8 +53,28 @@ type Look = { [string]: any }
 type Segment = { from: string, to: string, seconds: number }
 local v: { [string]: any } -- SkySync's values
 local segments: { Segment }, period: number, DAY: number
+
+-- every property the keys and the rain set has an accessor in SkyProps; errors naming the first that has none
+local function checkProps(where: string, groups: SkyProps.Groups)
+	local missing = SkyProps.missing(groups)
+	if missing ~= nil then
+		error(`SkyCycle: {where} sets {missing}, which SkyProps has no accessor for`)
+	end
+end
+local function checkAllProps()
+	for name, key in v.Keys do
+		checkProps(`Keys.{name}`, key)
+	end
+	local rain = v.Rain
+	if rain ~= nil then
+		checkProps("Rain.Shift", rain.Shift)
+		checkProps("Rain.Scale", rain.Scale)
+	end
+end
+
 local function load()
 	v = read(sync)
+	checkAllProps()
 	-- the Segments in order (their Configurations are named by index), and the period, their whole length
 	segments, period = {}, 0
 	while v.Segments[tostring(#segments + 1)] ~= nil do
@@ -132,18 +155,20 @@ local function target(group: string): Instance?
 end
 
 -- instance -> property -> its own value, read before this script first writes it
-local rest: { [Instance]: { [string]: any } } = {}
+local rest: { [Instance]: { [string]: SkyProps.Value } } = {}
 setmetatable(rest, { __mode = "k" })
-local function restOf(inst: Instance, prop: string): any
+local function restOf(inst: Instance, group: string, prop: string): SkyProps.Value
 	local r = rest[inst]
 	if r == nil then
 		r = {}
 		rest[inst] = r
 	end
-	if r[prop] == nil then
-		r[prop] = (inst :: any)[prop]
+	local value = r[prop]
+	if value == nil then
+		value = SkyProps.GROUPS[group][prop].get(inst)
+		r[prop] = value
 	end
-	return r[prop]
+	return value
 end
 
 -- take out's values (group -> property -> value) by `changes` (group -> property -> change) with how(value,
@@ -157,7 +182,7 @@ local function each(out: Look, changes: { [string]: { [string]: any } }, how: (a
 			for prop, change in props do
 				local base = values[prop]
 				if base == nil then
-					base = restOf(inst, prop)
+					base = restOf(inst, group, prop)
 				end
 				values[prop] = how(base, change)
 			end
@@ -173,8 +198,6 @@ local function scaled(base: any, f: number): any
 	local color = base :: Color3
 	return Color3.new(color.R * f, color.G * f, color.B * f)
 end
-
-local WHOLE_STARS = "StarCount" -- Sky's integer property: whole stars
 
 -- the look shown with the floor's weight w, the rain level r and the interior's ambient scale and exposure step
 local function apply(look: Look, w: number, r: number, scale: number, exposure: number)
@@ -208,11 +231,9 @@ local function apply(look: Look, w: number, r: number, scale: number, exposure: 
 	for group, props in out do
 		local inst = target(group)
 		if inst ~= nil then
+			local accessors = SkyProps.GROUPS[group]
 			for prop, value in props do
-				if prop == WHOLE_STARS then
-					value = math.round(value)
-				end
-				(inst :: any)[prop] = value
+				accessors[prop].set(inst, value) -- StarCount's setter rounds to whole stars
 			end
 		end
 	end
