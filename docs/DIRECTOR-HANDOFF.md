@@ -6,23 +6,23 @@ user asks the director to stop, or before the session ends or compacts.
 
 **Last updated:** 2026-10-31 late, before the director's compaction (main at or after 363d2032).
 
-## Live state (2026-10-31 late, before the director's compaction): read this first
+## Live state (2026-10-31 late): read this first
 
 - **Serving (the director's session, background):** Rojo 34872 main → MOONLIGHT, 34874 TestPlace checkout,
   34873 TestPlace2 checkout, plus the main auto-pull loop (fetch + ff-only every 15 s). The user reconnected all
   three. Both test checkouts are detached at 1bcc0243 (main at dispatch); move them only by the safe
   fast-forward checks in the director skill.
-- **Process change in flight:** builders are moving from separate sessions to the director's `builder`
-  subagents that own topic areas (CLAUDE.md "Builders and subagent roles", `docs/builders/README.md`).
-  - Old session **b1** (uds:/tmp/cc-socks/46905.sock): winding down. It waits for its helpers (6b3-L Life split
-    on worktree 31-b1-life; D2/D3 tipsy effects and rosy cheeks on 31-b1-tipsy), then writes
-    `docs/builders/b1.md` to main and sends the sha. Not received yet.
-  - Old session **b2** (47558.sock): handoff on main as `docs/builders/b2.md`; waiting on its last helper,
-    6b3-f (F content + item 48 hotteok; FoodModels split in at 601d0aef), then updates b2.md and sends the final
-    sha.
-  - **Next:** when each sha arrives, start a new `builder` subagent named b1 (TestPlace, area NPCs/staff/
-    animation/tipsy/celebrities) or b2 (TestPlace2, area food/ordering/MOON shop) from its file and brief 31,
-    give each the other's name, and tell the user to close the old session.
+- **Builders (subagents of the director's session since 2026-10-31):** the old b1 and b2 sessions handed off
+  (`docs/builders/b1.md` 20ecd361, `b2.md` 5455476c) and closed. New `builder` subagents b1 (TestPlace 34874,
+  NPCs/staff/animation/tipsy/celebrities) and b2 (TestPlace2 34873, food/ordering/MOON shop/Bars/Profile) run
+  in the background; if this session is lost, start new ones of the same names from their files.
+  - b2: 6b3-away merged into 6b3-b2 (7fd2cfc4); 6b3-f continues on 6b3-f2 (merge blockers: the +8 analyze
+    raise fixed with no raise, the user's ruling; garlic and mushrooms laid by SideRecipe); HandClient's +1
+    raise removed the same way; Food.server split (6b3-foodsplit) and MenuPanel split (6b3-menusplit) before
+    B1 to B3 and the cards. Grill v2 Kit values merge with its scripts (no constructor reads them).
+  - b1: first step is 31-b1-life 4fbe0080 (6b3-L) rebase, then the director's TestPlace move and the smoke
+    run; 31-b1-tipsy 38b0ef65 (D1 to D3) merges with D4; then E1 to E4, D4, item 45, E's Play run. Tipsy
+    levels 3-4 walk much slower (the user, brief 31).
 - **6b3 (brief 31) state:** contracts C1 to C8 all signed off (b2's interfaces.md "6b3" on 6b3-b2; b1's C5 and
   keyed-parts list). b1: 6b3-G merged (10 Dining animations, main bb2454de); Tipsy D1 done on 31-b1-tipsy
   189b0699 (not merged). b2: B0 Eat split and Grill v2 on 6b3-b2 988dda07, held off main until B1 to B3 and one
