@@ -29,6 +29,13 @@ local ctx, SRC = ...
 local env, methods, requireModule, kit, root = ctx.env, ctx.methods, ctx.requireModule, ctx.kit, ctx.root
 local srcs = assert(loadstring(SRC))()
 local game, workspace = env.game, env.workspace
+-- the mock's Enum has no FromName: LiftParts looks its font weights and prompt keys up by name, as Roblox's
+-- Enum.FontWeight:FromName and Enum.KeyCode:FromName
+local function fromName(enum, name)
+	return enum[name]
+end
+rawset(env.Enum.FontWeight, "FromName", fromName)
+rawset(env.Enum.KeyCode, "FromName", fromName)
 local function signal()
 	local fns = {}
 	return { Connect = function(_, f) table.insert(fns, f); return { Disconnect = function() end } end,

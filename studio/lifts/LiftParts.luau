@@ -55,11 +55,35 @@ export type CallPanel = {
 	led: BasePart,
 }
 
+-- a part's finish as Kit.finish reads it: its material, its colour, and its Transparency and Reflectance if any
+export type Finish = { [number]: Enum.Material | Color3, Transparency: number?, Reflectance: number? }
+-- a faceplate's own look: its plate's finish and its bezel's
+export type PanelLook = { plate: Finish, bezel: Finish }
+-- the options Kit.box passes to Kit.finish that the lifts use
+type BoxOpts = { decor: boolean? }
+
+-- the Enum.FontWeight Kit names (a font's weight), an error naming it where Roblox has none
+local function fontWeight(name: string): Enum.FontWeight
+	local weight = Enum.FontWeight:FromName(name)
+	if weight == nil then
+		error("LiftParts: Kit names a font weight Roblox does not have: " .. name)
+	end
+	return weight
+end
+-- the Enum.KeyCode Kit names (a call prompt's key), an error naming it where Roblox has none
+local function keyCode(name: string): Enum.KeyCode
+	local key = Enum.KeyCode:FromName(name)
+	if key == nil then
+		error("LiftParts: Kit names a key Roblox does not have: " .. name)
+	end
+	return key
+end
+
 local UI = Kit.Display
 -- Kit.Display's label face as a FontFace: every lift text (floor numbers, names, key labels), Hangul included
-local FACE = Font.new(UI.LabelFont, (Enum.FontWeight :: any)[UI.LabelFontWeight])
+local FACE = Font.new(UI.LabelFont, fontWeight(UI.LabelFontWeight))
 -- the call LED's car numbers: the same face at Kit.Lifts.CallPanel.led's numberWeight
-local LED_FACE = Font.new(UI.LabelFont, (Enum.FontWeight :: any)[L.CallPanel.led.numberWeight])
+local LED_FACE = Font.new(UI.LabelFont, fontWeight(L.CallPanel.led.numberWeight))
 -- Kit.Display's dot bitmaps as rows, top to bottom: the door symbols
 local DOOR_OPEN, DOOR_CLOSE = string.split(UI.DoorOpen, N.Separator), string.split(UI.DoorClose, N.Separator)
 -- the ways a call panel may offer (Kit.Lifts.Ways' count): a panel's outline is the one with every way's button
@@ -81,16 +105,18 @@ function LiftParts.measure(text: string, font: Font): number
 	end
 	if cache[text] == nil then
 		local dp = L.Display
-		local ok, size: any = false, nil
+		local width: number? = nil
 		if not measureFails then
-			ok, size = pcall(function(): Vector2
+			local ok, size = pcall(function(): Vector2
 				local params = Instance.new("GetTextBoundsParams")
 				params.Text = text
 				params.Font = font
 				params.Size = dp.textMax
 				return TextService:GetTextBoundsAsync(params)
 			end)
-			if not ok then
+			if ok then
+				width = size.X / dp.textMax
+			else
 				measureFails = true
 				warn(
 					"LiftBuild: TextService cannot measure the lift texts ("
@@ -99,7 +125,7 @@ function LiftParts.measure(text: string, font: Font): number
 				)
 			end
 		end
-		cache[text] = if ok then size.X / dp.textMax else LiftGui.estimate(text, dp.estimate)
+		cache[text] = if width ~= nil then width else LiftGui.estimate(text, dp.estimate)
 	end
 	return cache[text]
 end
@@ -143,8 +169,8 @@ local function wallBox(
 	u1: number,
 	v1: number,
 	z1: number,
-	finish: any,
-	opts: any?
+	finish: Finish,
+	opts: BoxOpts?
 ): BasePart
 	local x0, y0 = onAxis(axis, u0, v0)
 	local x1, y1 = onAxis(axis, u1, v1)
@@ -166,7 +192,7 @@ local function faceplate(
 	h: number,
 	t: number,
 	axis: string?,
-	look: { plate: any, bezel: any }?
+	look: PanelLook?
 ): (BasePart, number)
 	local a = axis or Axis.X
 	local bz, d = L.Bezel, t + D.COPLANAR_SET
@@ -484,7 +510,7 @@ local function carPanel(
 	c: number,
 	z: number,
 	floors: { string },
-	look: { plate: any, bezel: any }?
+	look: PanelLook?
 ): CarButtons
 	local cp, pitch = L.CarPanel, L.Button.pitch
 	local cols = cp.columns
@@ -630,8 +656,8 @@ local function callPanel(
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.ActionText = L.PromptText
 		prompt.ObjectText = L.WayWords[way]
-		prompt.KeyboardKeyCode = (Enum.KeyCode :: any)[L.CallKeys[way].key]
-		prompt.GamepadKeyCode = (Enum.KeyCode :: any)[L.CallKeys[way].pad]
+		prompt.KeyboardKeyCode = keyCode(L.CallKeys[way].key)
+		prompt.GamepadKeyCode = keyCode(L.CallKeys[way].pad)
 		prompt.MaxActivationDistance = L.CallDistance
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = a

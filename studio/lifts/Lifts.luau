@@ -270,7 +270,7 @@ type Car = {
 	doors: { [string]: Door },
 	shaft: LiftGeometry.Cab,
 	state: Configuration,
-	shown: { [string]: any },
+	shown: { [string]: unknown },
 	at: string,
 	landing: { [string]: { BasePart } },
 	lit: { [LiftBuild.Button]: boolean },
@@ -280,7 +280,7 @@ type Car = {
 	focus: Focus?,
 	boarded: { [Model]: CFrame }?,
 	npcs: boolean,
-	doorSince: { [any]: number },
+	doorSince: { [Model]: number },
 }
 -- an NPC ticket's record (tend, overrule, spots): its car and floor, and as it applies: expires (an arrival's
 -- reservation's end), shutUntil (when a car held shut opens) and unshut, hold (a hold on the doors, Dispatch.hold's
@@ -339,7 +339,7 @@ export type ServiceHandle = {
 }
 
 -- the car state attributes LiftClient reads, from Dispatch.state (a value nil there is no attribute)
-local function stateValues(s: State): { [string]: any }
+local function stateValues(s: State): { [string]: unknown }
 	return {
 		[ATTR.Floor] = s.floor,
 		[ATTR.Dir] = s.dir,
@@ -797,7 +797,7 @@ local function scan()
 		end
 		Dispatch.aboard(car.bank.d, car.name, players, now())
 		-- the doorway's bodies whatever the doors do, so a reopen or a shutting never restarts a body's count
-		local present = {}
+		local present: { Model } = {}
 		for model, root in inDoorway(car) do
 			if Lifts.holdsDoor(true, inside(car.cab, root.Position)) then
 				table.insert(present, model)
@@ -1046,7 +1046,8 @@ local function startBank(
 		for _, key in spec.floors do
 			doors[key] = svc.doors[key]
 		end
-		local record = (builtService :: { car: LiftBuild.CarRecord, landings: any }).car
+		assert(builtService ~= nil, "Lifts: the service bank has no service car built")
+		local record = builtService.car
 		table.insert(bank.cars, carRecord(record, bank, spec.home, doors, svc.shaft, states))
 		bank.opened = Instance.new("BindableEvent")
 	else
