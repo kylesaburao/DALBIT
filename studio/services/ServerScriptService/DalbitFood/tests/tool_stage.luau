@@ -4,6 +4,7 @@
 local Eat = require("../Eat")
 local EatFood = require("../EatFood")
 local EatHandWorld = require("../EatHandWorld")
+local PourRules = require("../PourRules")
 local Stew = require("../../../ReplicatedStorage/DalbitFood/Stew")
 local Rules = require("../../../ReplicatedStorage/DalbitFood/FoodActRules")
 local Interact = require("../../../ReplicatedStorage/DalbitFood/Interact")
@@ -125,6 +126,11 @@ local function newWorld()
 	end
 	function world.recipeOf(e)
 		return e.attrs.Recipe
+	end
+	-- ToolWorld's: the sips a full glass of the entry's drink gives
+	function world.sipsOf(e)
+		local key = PourRules.sipsKey(e.attrs.Recipe, e.attrs.FoodItem, CFG.Pour.WaterItem, CFG.WaterSips)
+		return ToolRules.sipsFor(key, CFG.Sips)
 	end
 	function world.refOf(e)
 		return e.Name

@@ -102,6 +102,22 @@ test("sips: a soju shot 1, beer and champagne 3, a water cup 2, any other glass 
 	eq(ToolRules.sipsFor(nil, SIPS), SIPS.Default, "no recipe")
 end)
 
+test("sips left: a glass's fill in whole sips of its total, as a sip steps it down (answers 35, 53)", function()
+	local Interact = require("../Interact")
+	for _, total in { 1, 2, 3 } do
+		eq(ToolRules.sipsLeft(1, total), total, "full: every sip")
+		eq(ToolRules.sipsLeft(0, total), 0, "empty: none")
+		local fill, left = 1, total
+		while fill > 0 do
+			fill = Interact.sip(fill, total)
+			left -= 1
+			eq(ToolRules.sipsLeft(fill, total), left, "a sip takes one")
+		end
+	end
+	eq(ToolRules.sipsLeft(1.5, 3), 3, "never past its total")
+	eq(ToolRules.sipsLeft(-1, 3), 0, "never below none")
+end)
+
 test("a dance or emote stows food tools; drinks stay out (answers 22, 87)", function()
 	for _, kind in { I.Piece, I.Wrap, I.Side, I.Morsel, I.Rice, I.Spoonful } do
 		eq(ToolRules.stows(kind, true), true, kind)

@@ -11768,6 +11768,9 @@ Kit.Food.Tools = table.freeze({
 	LooseSpillKey = "LooseSpills",
 	-- boolean attribute on a food Tool's utensil parts (its chopsticks or spoon): the hotbar's model leaves them out
 	UtensilAttribute = "ToolUtensil",
+	-- CFrame attribute on a food or drink Tool's visible copy: where the copy sits on the hand (EatHeldModel), kept on the
+	-- copy itself so it lasts as long as the copy does
+	GripAttribute = "ToolGrip",
 	-- the Kit.Food.Eat.Sips key a cup holding water sips by (answer 74): the place's cup is a SojuGlass model, so its
 	-- sips follow what it holds, not its model
 	WaterSips = "WaterCup",

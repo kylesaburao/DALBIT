@@ -17,14 +17,16 @@
 --       holder's Hand.ATTR.Fill (HeldFill, C3)
 --   The tools' (brief 37): toolModel(entry, utensil?) -> Model? (a carried item's visible copy, built loose for its
 --       Tool: the entry's recipe's full, or with a utensil the morsel on that pair; named Eat.HeldName, unanchored and
---       weightless, not yet in a hand); gripModel(char, entry, model) -> boolean (that copy welded at the hand where it is,
---       in the Tool, and the entry held by the character as hold's copy is); letGo(char, entry) (the copy off the hand
---       and the entry no longer held, the copy kept for the Tool); toolLook(model) -> Model? (a model built elsewhere, a
---       given drink's, made ready as toolModel's copy). Whichever model the character holds, a Tool's or one
---       under the character, is the one trimHeld trims (heldModel). A utensil's parts carry
---       Kit.Food.Tools.UtensilAttribute, so the hotbar's picture leaves them out.
+--       weightless, not yet in a hand; where it sits on the hand kept on it as Kit.Food.Tools.GripAttribute);
+--       gripModel(char, entry, model) -> boolean (that copy welded at the hand where it is, in the Tool, and the entry
+--       held by the character as hold's copy is; false, warned, with no hand, PrimaryPart or GripAttribute);
+--       letGo(char, entry) (the copy off the hand and the entry no longer held, the copy kept for the Tool);
+--       toolLook(model) -> Model? (a model built elsewhere, a given drink's, made ready as toolModel's copy). Whichever
+--       model the character holds, a Tool's or one under the character, is the one trimHeld trims (heldModel). A
+--       utensil's parts carry Kit.Food.Tools.UtensilAttribute, so the hotbar's picture leaves them out.
 -- Values: Kit.Food.Eat (GripPart, GripPartR6, GripDown, GripOut, HeldName, Piece, Chopsticks, Morsel),
--- Kit.Food.Detail.Attr, Kit.Finish (Banchan, Stew), Kit.Food.Table.CutKind and Kit.Food.Grill.
+-- Kit.Food.Detail.Attr, Kit.Food.Tools (UtensilAttribute, GripAttribute), Kit.Finish (Banchan, Stew),
+-- Kit.Food.Table.CutKind and Kit.Food.Grill.
 local EatNames = require("./EatNames")
 
 local KIND, PART = EatNames.KIND, EatNames.PART
@@ -75,16 +77,16 @@ function EatHeldModel.install(world: any, m: any)
 		m.V, m.A, m.Kit, m.FoodModels, m.Grill, m.TableItems, m.TableDetail
 
 	-- [entry] = its held copy (a Model under the holder, or in its Tool); [entry] = the character holding it; [char] =
-	-- the model in its hand; [model] = where a tool's copy sits on the hand, from the grip
+	-- the model in its hand. Where a tool's copy sits on the hand is an attribute on the copy itself (gripAttr): a weak
+	-- table keyed by the copy would lose it once nothing in Luau holds the copy's wrapper, though the copy lives on
 	local copies: { [Entry]: Inst } = {}
 	local holders: { [Entry]: Diner } = {}
 	local heldModel: { [Diner]: Inst } = {}
-	local gripAt: { [Inst]: any } = {}
 	setmetatable(copies, WEAK)
 	setmetatable(holders, WEAK)
 	setmetatable(heldModel, WEAK)
-	setmetatable(gripAt, WEAK)
 	local utensilAttr = Kit.Food.Tools.UtensilAttribute
+	local gripAttr = Kit.Food.Tools.GripAttribute
 	world.copies, world.holders = copies, holders
 
 	function world.holderOf(entry: Entry): Diner?
@@ -305,7 +307,7 @@ function EatHeldModel.install(world: any, m: any)
 			local tools = Kit.Food.Hand.Tools
 			local model, primary = utensilModel(entry, tools[utensil], CFrame.identity)
 			weldParts(model, primary)
-			gripAt[model] = CFrame.new(0, 0, -V.GripOut)
+			model:SetAttribute(gripAttr, CFrame.new(0, 0, -V.GripOut))
 			return model
 		end
 		local copy, primary, at = copyOf(entry)
@@ -313,7 +315,7 @@ function EatHeldModel.install(world: any, m: any)
 			return nil
 		end
 		weldParts(copy, primary)
-		gripAt[copy] = at
+		copy:SetAttribute(gripAttr, at)
 		return copy
 	end
 
@@ -325,16 +327,24 @@ function EatHeldModel.install(world: any, m: any)
 			return nil
 		end
 		weldParts(copy, primary)
-		gripAt[copy] = at
+		copy:SetAttribute(gripAttr, at)
 		return copy
 	end
 
-	-- a Tool's copy welded at the character's hand, where it stays in its Tool; the entry held as hold's copy is
+	-- a Tool's copy welded at the character's hand, where it stays in its Tool; the entry held as hold's copy is. False
+	-- (warned once per reason) when the character has no hand, the copy no PrimaryPart or no grip offset
 	function world.gripModel(char: Diner, entry: Entry, model: Inst): boolean
 		local grip = hand(char)
 		local primary = model.PrimaryPart
-		local at = gripAt[model]
-		if grip == nil or primary == nil or at == nil then
+		local at = model:GetAttribute(gripAttr)
+		if grip == nil then
+			warnOnce("gripHand", "a character has no " .. V.GripPart .. " for a tool's copy: it stays in the Backpack")
+			return false
+		elseif primary == nil then
+			warnOnce("gripPrimary", "a tool's copy has no PrimaryPart: it stays in the Backpack")
+			return false
+		elseif typeof(at) ~= "CFrame" then
+			warnOnce("gripAt", "a tool's copy has no " .. gripAttr .. " CFrame: it stays in the Backpack")
 			return false
 		end
 		local old = primary:FindFirstChild(PART.HeldGrip)

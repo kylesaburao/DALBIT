@@ -14,6 +14,8 @@
 --   ToolRules.afterLast(kind) -> After?          a glass or cup stays as an empty tool (answer 23); food vanishes, a rice
 --       bowl with it (answer 64); nil for a kind that is no tool
 --   ToolRules.sipsFor(recipe, sips) -> number    the sips a full glass of that recipe gives (Interact.sipsFor; answer 74)
+--   ToolRules.sipsLeft(fill, sips) -> number      the whole sips a glass at that fill (0..1) has left of `sips` from full:
+--       a sip steps the fill down by 1/sips (Interact.sip), so a drink tool's ring counts them (answers 35, 53)
 --   ToolRules.stows(kind, stowFood) -> boolean   a food tool goes back to the hotbar while StowFood is set; drinks stay
 --       out (answers 22, 87)
 --   ToolRules.oneThing(holdingBottle, toolOut, picked) -> One   answer 61: picking a bottle puts the tool away, equipping
@@ -88,6 +90,10 @@ end
 
 function ToolRules.sipsFor(recipe: string?, sips: Sips): number
 	return Interact.sipsFor(recipe, { Sips = sips })
+end
+
+function ToolRules.sipsLeft(fill: number, sips: number): number
+	return math.clamp(math.round(fill * sips), 0, sips)
 end
 
 function ToolRules.stows(kind: string, stowFood: boolean): boolean

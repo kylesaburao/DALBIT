@@ -23,8 +23,11 @@
 --   ToolWorld.install(world, m) -> Hooks   m: { Kit, Hand, Grill, MenuData, Scope, ToolRules, items (CarriedItems'),
 --       result (the ToolsResult RemoteEvent) }; world.pieceOf (EatHandWorld's) reads a piece entry's Grill attributes
 --   hooks.equipped(char, tool) / hooks.unequipped(char, tool)   set by ToolServer: a Tool's Equipped and Unequipped
+--   hooks.sync(carried)   set by ToolServer: the hold's sync, run when a carried drink's entry changes its Fill, item or
+--       recipe (a sip, a pour into it, a shot making it somaek)
+--   world.sipsOf(entry) -> number   the sips a full glass of the entry's drink gives (PourRules.sipsKey, ToolRules.sipsFor)
 -- Values: Kit.Food.Tools (ToolAttr, UtensilAttribute, EmptyTag, SpotKeyAttribute, StowFoodAttribute, Anims,
--- HoldPriority, BurntAttribute), Kit.Food.Grill, Kit.Food.Eat (HeldName, TablesFolder, WorkspaceFolder), Kit.Food.Detail.Attr.Fill, Kit.Npc.Anim,
+-- HoldPriority, BurntAttribute, WaterSips), Kit.Food.Eat.Sips, Kit.Food.Pour.WaterItem, Kit.Food.Grill, Kit.Food.Eat (HeldName, TablesFolder, WorkspaceFolder), Kit.Food.Detail.Attr.Fill, Kit.Npc.Anim,
 -- Kit.Food.Hand.LeftHandedAttr.
 -- ModuleScript at ServerScriptService.DalbitFood.ToolWorld. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/ToolWorld.luau.
@@ -32,6 +35,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 
 local CarriedItems = require("./CarriedItems")
+local PourRules = require("./PourRules")
 local ToolStore = require("./ToolStore")
 
 type KitT = typeof(require(game.ServerStorage.DalbitBuild.Kit))
@@ -56,6 +60,8 @@ export type Deps = {
 export type Hooks = {
 	equipped: ((char: Model, tool: Tool) -> ())?,
 	unequipped: ((char: Model, tool: Tool) -> ())?,
+	-- the hold's sync (ToolHold): a carried drink's Tool attributes from its entry, the attributes' one writer
+	sync: ((carried: Carried) -> ())?,
 }
 
 local ToolWorld = {}
@@ -181,6 +187,11 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 		return char:GetAttribute(T.StowFoodAttribute) == true
 	end
 
+	function world.sipsOf(entry: Instance): number
+		local key = PourRules.sipsKey(world.recipeOf(entry), world.item(entry), Kit.Food.Pour.WaterItem, T.WaterSips)
+		return m.ToolRules.sipsFor(key, Kit.Food.Eat.Sips)
+	end
+
 	function world.syncTool(carried: Carried, left: number?, total: number?, fill: number?, empty: boolean)
 		local tool = carried.tool
 		if tool ~= nil and tool.Parent ~= nil then
@@ -225,7 +236,8 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 	end
 
 	-- a drink's Tool follows its entry: a pour into it while it is out (answers 13, 93) fills it again, a shot dropped in
-	-- makes it somaek (63); one connection a Tool, for the entry it carries now
+	-- makes it somaek (63); its numbers through the hold's sync (hooks.sync); one connection a Tool, for the entry it
+	-- carries now
 	local follows: { [Tool]: RBXScriptConnection } = {}
 	setmetatable(follows, WEAK)
 	local function follow(tool: Tool, carried: Carried)
@@ -237,15 +249,19 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 		if not m.ToolRules.isDrink(carried.kind) then
 			return
 		end
-		local N = T.ToolAttr
 		follows[tool] = carried.entry.AttributeChanged:Connect(function(attr: string)
-			if attr == A.Fill then
-				local fill = world.fill(carried.entry)
-				tool:SetAttribute(N.Fill, fill)
-				tool:SetAttribute(N.Empty, fill <= 0)
-			elseif attr == A.FoodItem then
+			if attr ~= A.Fill and attr ~= A.FoodItem and attr ~= A.Recipe then
+				return
+			end
+			if attr == A.FoodItem then
 				name(tool, carried)
 			end
+			local sync = hooks.sync
+			if sync == nil then
+				warnOnce("noSync", "no hooks.sync yet: a drink Tool's fill and sips stay as they were")
+				return
+			end
+			sync(carried)
 		end)
 	end
 
