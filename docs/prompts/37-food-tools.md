@@ -169,11 +169,17 @@ The hotbar of answers 9 and 26, in the HUD spec's look (brief 36's components an
 81. **Servers tidy everywhere food is served:** grill tables, bars, carts, lounges and the Sky Garden (extends
     answer 29).
 
+82. **LEFT-HANDED:** tools and their animations mirror to the left hand, as the reaching arm does now.
+83. **Reduce motion:** hotbar models don't turn on hover and the tipsy drink sway is off; bite animations still play.
+84. **Instant bites:** the click plays the bite at once on the player's screen; the server checks and corrects in
+    the rare case it refuses.
+85. **The plate bug is general:** treat it as any table and any food; the fix covers all.
+
 ## Items
 
 1. Picking a tool item (answer 1) through the cursor hand gives the player a Tool for it and equips it; the
    hand is empty again.
-2. Answers 2 to 81 as written (a later answer replaces an earlier one where they differ).
+2. Answers 2 to 85 as written (a later answer replaces an earlier one where they differ).
 3. The plate bug: find why a held food clicked onto the table doesn't appear on the plate, fix it, and add an
    offline test that fails before the fix.
 4. Server owns the tools (create, count, bites, return to table); the client never makes one.
