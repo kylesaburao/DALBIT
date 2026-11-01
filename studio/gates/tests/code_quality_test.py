@@ -66,6 +66,7 @@ SELENE_TOOL = "selene"
 SELENE_CONFIG = "selene.toml"
 SELENE_ERROR_SEVERITY = "Error"
 SELENE_DIAGNOSTIC = "Diagnostic"
+SELENE_PARSE_ERROR = "parse_error"
 STYLUA_TOOL = "stylua"
 STYLUA_CONFIG = "stylua.toml"
 TOOL_TIMEOUT_S = 600  # selene's and StyLua's one run over every file
@@ -269,10 +270,11 @@ def analyze(paths):
 
 
 def selene(paths):
-    """{path: (errors, warnings)} from one selene run over every file."""
+    """{path: [errors, warnings]} from one selene run over every file, and {path: parse error}."""
     r = subprocess.run([SELENE_TOOL, "--config", SELENE_CONFIG, "--display-style=Json2", "--no-summary", *paths],
                        capture_output=True, text=True, timeout=TOOL_TIMEOUT_S)
     out = {p: [0, 0] for p in paths}
+    unparsed = {}
     for line in r.stdout.splitlines():
         try:
             d = json.loads(line)
@@ -281,34 +283,48 @@ def selene(paths):
         if d.get("type") != SELENE_DIAGNOSTIC:
             continue
         path = d["primary_label"]["filename"]
-        if path in out:
+        if d.get("code") == SELENE_PARSE_ERROR:
+            unparsed[path] = f"selene: {d['message']} at line {d['primary_label']['span']['start_line'] + 1}"
+        elif path in out:
             out[path][0 if d["severity"] == SELENE_ERROR_SEVERITY else 1] += 1
-    return out
+    return out, unparsed
 
 
 def stylua(paths):
-    """{path: hunks} from one StyLua check over every file (check mode only: it never writes)."""
+    """{path: hunks} from one StyLua check over every file (check mode only: it never writes), {path: parse error}
+    and its other errors."""
     r = subprocess.run([STYLUA_TOOL, "--config-path", STYLUA_CONFIG, "--check", "--output-format=Json", *paths],
                        capture_output=True, text=True, timeout=TOOL_TIMEOUT_S)
     out = {p: 0 for p in paths}
-    errors = []
-    for line in r.stdout.splitlines():
+    unparsed, errors = {}, []
+    for line in (r.stdout + "\n" + r.stderr).splitlines():
         try:
             d = json.loads(line)
         except json.JSONDecodeError:
+            if line.strip():
+                errors.append(line.strip())
             continue
         if "file" in d and d["file"] in out:
             out[d["file"]] = len(d.get("mismatches", []))
+        elif isinstance(d, list):
+            for e in d:
+                where = e.get("filename")
+                if where in out:
+                    unparsed[where] = f"stylua: {e.get('message')} at line {e.get('location', {}).get('start_line')}"
+                else:
+                    errors.append(json.dumps(e))
         elif d.get("type") == "error":
             errors.append(d.get("message", line))
-    return out, errors + [l for l in r.stderr.splitlines() if l.strip()]
+    return out, unparsed, errors
 
 
 def measure(paths):
-    """{path: record} for the tree as it is."""
+    """{path: record} for the tree as it is, {path: why it doesn't parse} (its counts are then partial) and the
+    tools' other errors."""
     analyzed = analyze(paths)
-    linted = selene(paths)
-    formatted, stylua_errors = stylua(paths)
+    linted, unparsed = selene(paths)
+    formatted, unformatted, stylua_errors = stylua(paths)
+    unparsed.update(unformatted)
     out = {}
     for p in paths:
         with open(p, "rb") as f:
@@ -321,7 +337,7 @@ def measure(paths):
             SELENE_WARNINGS: linted[p][1],
             STYLUA_HUNKS: formatted[p],
         }
-    return out, stylua_errors
+    return out, unparsed, stylua_errors
 
 
 def worse(key, now, old):
@@ -377,12 +393,17 @@ def run(rebaseline, allow_raise):
     paths = scope()
     print(f"{len(paths)} files in scope")
     base = load_baseline()
-    now, tool_errors = measure(paths)
+    now, unparsed, tool_errors = measure(paths)
     failures = [f"FAIL stylua {e}" for e in tool_errors]
     notes = []
     written = {}
     for p in paths:
         rec = now[p]
+        if p in unparsed:
+            failures.append(f"FAIL parse {p}: {unparsed[p]} (its baseline is kept)")
+            if p in base:
+                written[p] = base[p]
+            continue
         if p not in base:
             if not rec[STRICT] and not allow_raise:
                 failures.append(f"FAIL strict {p}: new file does not start with {STRICT_DIRECTIVE}")
