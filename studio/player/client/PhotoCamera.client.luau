@@ -24,18 +24,18 @@
 -- FovStep; Slower and Faster, or the overlay's minus and plus, step the speed by SpeedStep. No collision.
 -- The UI (docs/ui-spec/moonlight-hud/docs/panels/15-photo.md), in the house UI kit's look (Kit.Display) with the shared
 -- HUD components (docs/detail-notes/36/hud-components.md), every text through HudText. The PHOTO disc on the right
--- edge, its word in the Secondary role at LabelTextSize as the other discs', its place among the discs this player has
--- from ReplicatedStorage.DalbitPlayer.EdgeSlot, re-placed when the screen changes or a disc comes or goes
--- (Kit.Display.EdgePresence); hidden while photo mode is on; while the player is in a lift car
--- (LiftAttribute set) it stays in place dimmed, its word and its ring Disabled (Kit.Display's text and ring roles), and
--- takes no press until they leave the car. While photo mode is on, one overlay: a plate in the Solid plate role
--- (Kit.Display.PlateSolid, near opaque) ScreenMargin under the top middle, SectionGap inside and between its rows: the
--- controls row (EXIT a HudChips cancel chip; SPEED and FOV each a group on the track fill holding its label, a HudIcons
--- minus chip, its value and a plus chip at PhotoRules.group's places; HudLines vertical rules between), a rule, and the
--- keyboard's hint (PhotoRules.hints: units of HudChips key caps, a gesture word in Primary and an action in Secondary,
--- split by vertical rules). On a touch screen, UP over DOWN (HudChips, lit while held) on a plate at the bottom right;
--- on one without a keyboard the touch hint on a plate under them takes the keyboard's hint's place. The controls' words
--- are at HudText's Control size, each control in a KeyHeight slot; the hints' at its Label size. A tap on empty screen
+-- edge is an EdgeDisc (HudIcons' camera, its hover label ButtonText), its place among the discs this player has from
+-- ReplicatedStorage.DalbitPlayer.EdgeSlot, re-placed when the screen changes or a disc comes or goes
+-- (Kit.Display.EdgePresence); hidden while photo mode is on; while the player is in a lift car (LiftAttribute set) it
+-- stays in place Unavailable (dimmed, EdgeDisc.state) and takes no press until they leave the car. While photo mode is
+-- on, one overlay: a plate in the Solid plate role (Kit.Display.PlateSolid, near opaque) ScreenMargin under the top
+-- middle, SectionGap inside and between its rows: the controls row (EXIT a HudChips cancel chip; SPEED and FOV each a
+-- group on the track fill holding its label, a HudIcons minus chip, its value and a plus chip at PhotoRules.group's
+-- places; HudLines vertical rules between), a rule, and the keyboard's hint (PhotoRules.hints: units of HudChips key
+-- caps, a gesture word in Primary and an action in Secondary, split by vertical rules). On a touch screen, UP over DOWN
+-- (HudChips, each with its key's cap, Up and Down; lit while held) on a plate at the bottom right; on one without a
+-- keyboard the touch hint on a plate under them takes the keyboard's hint's place. Every control is KeyHeight tall in
+-- its slot with its words at HudText's Control size; the hints' words are at its Label size. A tap on empty screen
 -- (moving under TapSlop, within TapTime) shows or hides the overlay; the mouse pointer shows only with it. Sizes are px
 -- at ReferenceHeight under a UIScale of the HUD scale (the viewport's height over ReferenceHeight, clamped to
 -- MinScale..MaxScale).
@@ -72,6 +72,7 @@ local HudNames = require("./HudNames")
 local HudChips = require("./HudChips")
 local HudLines = require("./HudLines")
 local HudIcons = require("./HudIcons")
+local EdgeDisc = require("./EdgeDisc")
 
 local function cfg(name: string): any
 	return config:GetAttribute(name)
@@ -167,8 +168,9 @@ local function padding(parent: Instance, x: number, y: number)
 	pad.Parent = parent
 end
 
--- A control's slot: a clear Frame `width` x CONTROL_H at `order` in its row, the chip (HudChips) centred in it, so the
--- row's geometry (PhotoRules.group, calculations section 11) holds whatever height the chip draws at.
+-- A control's slot: a clear Frame `width` x CONTROL_H at `order` in its row, the chip (HudChips) centred in it,
+-- CONTROL_H tall with its words at the Control size, so the row's geometry (PhotoRules.group, calculations section 11)
+-- holds.
 local function control(
 	parent: Instance,
 	width: number,
@@ -177,6 +179,7 @@ local function control(
 ): (HudChips.Chip, Frame)
 	local slot = box(parent, nil, UDim2.fromOffset(width, CONTROL_H), Enum.AutomaticSize.None)
 	slot.LayoutOrder = order
+	opts.height, opts.size = CONTROL_H, CONTROL
 	local chip = HudChips.chip(slot, opts)
 	chip.root.AnchorPoint = Vector2.new(0.5, 0.5)
 	chip.root.Position = UDim2.fromScale(0.5, 0.5)
@@ -194,34 +197,14 @@ gui.ResetOnSpawn = false
 gui.DisplayOrder = cfg("DisplayOrder")
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
--- the PHOTO disc: black glass, a ring, its word through HudText at LabelTextSize (times the HUD scale, as the other
--- discs' words), in the Secondary role at rest as theirs
-local disc = HudText.new("TextButton")
-disc.Name = Names.Inst.Disc
-disc.AnchorPoint = Vector2.new(1, 0.5)
-disc.BackgroundColor3 = look("Glass")
-disc.BackgroundTransparency = look("GlassTransparency")
-disc.BorderSizePixel = 0
-local discWord = HudText.new("TextLabel", disc, { text = cfg("ButtonText"), role = "Secondary", size = "Label" })
-discWord.Size = UDim2.fromScale(1, 1)
-do
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0.5, 0)
-	c.Parent = disc
-end
-local discRing = HudText.ring(disc, "Rest")
-disc.Parent = gui
+-- the PHOTO disc (EdgeDisc: the camera icon, its hover label ButtonText), sized in screen px by place; its press is
+-- connected with the other inputs (below)
+local disc = EdgeDisc.new(gui, { name = cfg("EdgeSelf"), icon = HudIcons.Name.camera, label = cfg("ButtonText") })
+disc.root.AnchorPoint = Vector2.new(1, 0.5)
 
--- the disc dimmed and unresponsive in a lift car (its word and its ring Disabled), at rest elsewhere
+-- the disc Unavailable (dimmed, no press) in a lift car, at rest elsewhere
 local function dim()
-	local role, ring, responds = PhotoRules.disc(
-		player:GetAttribute(LIFT) ~= nil,
-		{ role = "Secondary", ring = "Rest" },
-		{ role = "Disabled", ring = "Disabled" }
-	)
-	HudText.role(discWord, role)
-	HudText.ringRole(discRing, ring)
-	disc.Interactable = responds
+	EdgeDisc.state(disc, if player:GetAttribute(LIFT) ~= nil then HudNames.State.Unavailable else HudNames.State.Rest)
 end
 dim()
 
@@ -396,9 +379,13 @@ local flyPad, padScale = holder(Names.Inst.Fly, Vector2.new(1, 1), Enum.Horizont
 local flyPlate = plate(flyPad, Names.Inst.Keys, 1, SECTION_GAP, SECTION_GAP)
 list(flyPlate, Enum.FillDirection.Vertical, ROW_GAP)
 local upKey: HudChips.Chip =
-	control(flyPlate, cfg("FlyKeyWidth"), 1, { text = cfg("UpText"), kind = HudNames.ChipKind.Footer })
-local downKey: HudChips.Chip =
-	control(flyPlate, cfg("FlyKeyWidth"), 2, { text = cfg("DownText"), kind = HudNames.ChipKind.Footer })
+	control(flyPlate, cfg("FlyKeyWidth"), 1, { text = cfg("UpText"), kind = HudNames.ChipKind.Footer, key = cfg("Up") })
+local downKey: HudChips.Chip = control(
+	flyPlate,
+	cfg("FlyKeyWidth"),
+	2,
+	{ text = cfg("DownText"), kind = HudNames.ChipKind.Footer, key = cfg("Down") }
+)
 -- a fly key lit while it is held, at rest otherwise
 local function lit(k: HudChips.Chip, on: boolean)
 	HudChips.state(k, if on then HudNames.State.Lit else HudNames.State.Rest)
@@ -421,12 +408,11 @@ local function place()
 	local s = hudScale()
 	local slot =
 		EdgeSlot.place(look("EdgeButtons"), cfg("EdgeSelf"), EdgeSlot.shown(player, PRESENCE), gui.AbsoluteSize.Y, s, P)
-	disc.Visible = slot ~= nil and not active
+	disc.root.Visible = slot ~= nil and not active
 	if slot ~= nil then
-		disc.Size = UDim2.fromOffset(slot.size, slot.size)
-		disc.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
+		disc.root.Size = UDim2.fromOffset(slot.size, slot.size)
+		disc.root.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
 	end
-	HudText.scale(discWord, s)
 	local margin = cfg("ScreenMargin") * s
 	topScale.Scale, padScale.Scale = s, s
 	top.Position = UDim2.new(0.5, 0, 0, margin)
@@ -672,7 +658,7 @@ end
 
 -- ---------------------------------------------------------------- input
 -- Every input connection is script-lifetime: its GUI (ResetOnSpawn off) and UserInputService last the whole session.
-disc.Activated:Connect(enter)
+disc.root.Activated:Connect(enter)
 -- UP and DOWN fly while a touch (or the mouse) holds them, lit meanwhile
 for _, entry in { { k = upKey, d = 1 }, { k = downKey, d = -1 } } do
 	entry.k.root.InputBegan:Connect(function(input: InputObject)

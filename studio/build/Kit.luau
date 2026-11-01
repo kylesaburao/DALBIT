@@ -6342,7 +6342,7 @@ end
 -- as JSON, each anim key resolved to its id). The wheel's look is Kit.Display's.
 Kit.Emotes = {
 	Key = "B",                  -- the Enum.KeyCode that opens and closes the wheel
-	ButtonLabel = "Emote",      -- the on-screen button's label
+	ButtonLabel = "Emote",      -- the EMOTE edge disc's hover label
 	EdgeSelf = "Emote",         -- the button's name in Kit.Display.EdgeButtons, which places it among the right-edge
 	                            -- discs (EdgeSlot)
 	-- the button's spacing and the viewport scaling are the house spacing system's (Kit.Display, copied in below)
