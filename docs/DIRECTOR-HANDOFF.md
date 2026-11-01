@@ -227,6 +227,13 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   (spec 188), the YOUR TABLE marker's outline and pointer, the MOON balance alignment, names beside UNBROKEN 14 px
   (spec 12), SHAKE as "1X" (spec %), faint disabled BOOK, the MOON disc not breathing; the loading screen's sizes, glow
   and ghost copy; the drone show's 달빛 too small and sparse.
+  Loading size (the user, 2026-11-01): match the spec image's proportion (달빛 about 22% of screen height, read at
+  a 518 reference; the wordmark about 39% larger); every other panel stays at the 720 reference.
+  Menu tabs (the user, 2026-11-01): AFTER DARK is hidden until UMBRA is found (2 rows until then, 3 after).
+  Faint BOOK (the user, 2026-11-01): the host desk's unavailable BOOK shows at 40%; every other disabled chip stays
+  at the spec's 20%.
+  Emote wheel names (the user, 2026-11-01): shorter names on the wheel only (CHEERS, HEART, ARM BACK, CHIN REST for
+  CHEERS TO ALL, FINGER HEART, ARM OVER BACK, CHIN ON HAND); the shop keeps the full names.
 
 ## Previous live state (2026-11-01, end of the unattended session)
 

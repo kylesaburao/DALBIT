@@ -11622,6 +11622,25 @@ Kit.Food.Tipsy = {
 		Breathe = 0.06,
 		Ease = 1.2,
 	},
+	-- the tipsy indicator (brief 37 answers 116, 117, 120 to 123 and 127 to 129; ReplicatedStorage.DalbitPlayer.
+	-- TipsyIndicator, its geometry TipsyIndicatorRules): the HUD icon set's glass at Kit.Display.IconSmall in the screen's
+	-- bottom-left corner, ScreenMargin in, inside a thin ring that is the tipsy meter (empty sober, full at SPINNING), and a
+	-- row of one dot per level under it. Sizes are px at Kit.Display.ReferenceHeight under the HUD scale. No Build or
+	-- context constructor reads it
+	Indicator = {
+		RingGap = Kit.Display.Unit, -- from the glyph's box to the ring's line: the glass never touches its ring
+		Segments = 48, -- the ring is drawn as this many short round-ended bars, so its fill reads as one smooth line
+		Dot = 4, -- a level dot's diameter (the user's 4 px)
+		DotGap = Kit.Display.Unit, -- between two dots
+		DotsGap = Kit.Display.Unit, -- from the ring's outer edge down to the dots
+		Fade = 0.6, -- seconds the indicator takes to appear at the first counted drink and to fade out when sober
+		Brighten = 1, -- seconds the glass and ring hold at full when a dot lights or goes out (the user's "a second")
+		BrightenEase = 0.2, -- seconds of the brighten's rise and of its fall back to rest
+		-- screen px from the bottom to the top of Roblox's touch thumbstick, used on a touch screen only until its
+		-- controls exist to measure (PlayerGui.TouchGui is made after the player's scripts start): about where the small-
+		-- screen dynamic thumbstick's resting ring tops out in Roblox's own layout, so the indicator never starts under it
+		TouchClear = 128,
+	},
 }
 -- each level's low-pass cutoff in Hz, TIPSY to SPINNING (answer 105): TIPSY none; MERRY a slight dulling (the
 -- top air gone); WOBBLY clearly muffled (speech's upper band gone); SPINNING heavily muffled, through a wall, but

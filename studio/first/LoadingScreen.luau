@@ -26,9 +26,10 @@
 -- follows the screen's size. The screen is the viewport (IgnoreGuiInset, no screen insets). Everything in the box is
 -- drawn at DrawScale and the UIScale makes up the rest (Roblox caps a text's size at 100 px).
 --
--- Ready. The world has streamed in round the spawn when the game is loaded (game:IsLoaded()) and the local character
--- stands on a floor (its Humanoid's FloorMaterial is not Air). Workspace.StreamingEnabled is on (README section 20):
--- a part streams to the client before the character can stand on it, so standing means the floor round the spawn is
+-- Ready (LoadingRules.ready). The world has streamed in round the spawn when the game is loaded (game:IsLoaded()) and
+-- the local character's Humanoid stands on a floor (its FloorMaterial is not Air) or sits in a seat (its SeatPart is
+-- set; a seated Humanoid's FloorMaterial reads Air). Workspace.StreamingEnabled is on (README section 20): a part
+-- streams to the client before the character can stand or sit on it, so either means the floor round the spawn is
 -- in. At most Kit.Loading.MaxWait seconds from this script's start: past it the screen fades whatever has streamed.
 -- However soon it is ready, the wordmark first fades in and holds at full for Kit.Loading.HoldTime.
 -- ModuleScript at ReplicatedFirst.LoadingScreen, returning the screen's run function; the LocalScript
@@ -42,6 +43,7 @@ return function()
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local TweenService = game:GetService("TweenService")
 	type HudTextT = typeof(require(ReplicatedStorage.DalbitPlayer.HudText)) -- a type only, never run
+	local LoadingRules = require("./LoadingRules")
 
 	local start = os.clock()
 	local player = Players.LocalPlayer
@@ -188,15 +190,17 @@ return function()
 	-- Ready and held (faded in, then held at full), or MaxWait.
 	local held = os.clock() + kit(KEY.FadeTime) + kit(KEY.HoldTime)
 	local deadline = start + kit(KEY.MaxWait)
-	local function standing(): boolean
-		if not game:IsLoaded() then
-			return false
-		end
+	local function ready(): boolean
 		local character = player.Character
 		local humanoid = if character ~= nil then character:FindFirstChildOfClass(HUMANOID) :: Humanoid? else nil
-		return humanoid ~= nil and humanoid.FloorMaterial ~= Enum.Material.Air
+		return LoadingRules.ready({
+			loaded = game:IsLoaded(),
+			hasHumanoid = humanoid ~= nil,
+			onFloor = humanoid ~= nil and humanoid.FloorMaterial ~= Enum.Material.Air,
+			seated = humanoid ~= nil and humanoid.SeatPart ~= nil,
+		})
 	end
-	while (not standing() or os.clock() < held) and os.clock() < deadline do
+	while (not ready() or os.clock() < held) and os.clock() < deadline do
 		task.wait()
 	end
 
