@@ -265,14 +265,19 @@ local function clubGuest(name: string): (...unknown) -> unknown
 end
 local guestSet = { start = clubGuest("start"), stop = clubGuest("stop"), showing = clubGuest("showing") }
 
--- the star prompts' presses go to the runtime made below
-local Celeb
-local prompts = CelebPrompts.new(C, function(player, starId, action)
-	Celeb.interact(player, starId, action)
+-- the star prompts' presses go to the runtime made below (its interact, set once it is made)
+type Interact = (player: Player, starId: string, action: string) -> unknown
+local interact: Interact? = nil
+local prompts = CelebPrompts.new(C, function(player: Player, starId: string, action: string)
+	if interact == nil then
+		warn("Celeb: a star prompt's " .. action .. " on " .. starId .. " came before the runtime was made")
+		return
+	end
+	interact(player, starId, action)
 end)
 
 local random = Random.new()
-Celeb = CelebRuntime.new({
+local Celeb = CelebRuntime.new({
 	cfg = C,
 	rules = CelebRules,
 	looks = CelebLookData,
@@ -286,5 +291,6 @@ Celeb = CelebRuntime.new({
 	kitchen = kitchen,
 	guestSet = guestSet,
 })
+interact = Celeb.interact
 
 return Celeb
