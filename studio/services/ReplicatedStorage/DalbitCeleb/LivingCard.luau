@@ -12,7 +12,9 @@
 --       moves: the pose's first frame only). Where parent already holds a painted front (a child named
 --       CelebNames.Node.Screen: the server's card) the portrait goes into that screen; otherwise the card's side is
 --       painted into a frame filling parent at the card's shape (CelebCardFaces, CelebCardPaint). A star whose
---       template has not arrived shows the drawn silhouette until it does
+--       template has not arrived shows the drawn silhouette until it does. A painted side follows parent's width
+--       (CelebNames.Prop.AbsoluteSize): it paints on parent's first real width (none while parent is 0 wide, before
+--       its layout) and its rings rescale when the width changes (LivingFrame.resized)
 --   living.destroy()   every handle's and the templates' watchers ended
 --   Handle:
 --     handle.setSide(side)     the painted side shown (a card mounted on a painted parent keeps the front, warned)
@@ -22,6 +24,7 @@
 --     handle.setLive(live)     the person moves (the pose looped, the blink) while live or hovered, unless still or
 --                              reduce motion; otherwise the pose holds its first frame
 --     handle.destroy()         its paint, view and connections gone (also when parent is destroyed)
+--   A hovered album card whose parent leaves its place (AncestryChanged, never a MouseLeave) stops: no hover, tilt 0.
 -- Values: Kit.Celeb.Living, Kit.Celeb.Card, Kit.Celeb.CardStyles. Templates: ReplicatedStorage.<Kit.Celeb.State.folder>.
 -- <CelebNames.Inst.Portraits>.<star id> (CelebPortraits on the server).
 -- ModuleScript at ReplicatedStorage.DalbitCeleb.LivingCard. Mirror of
@@ -51,7 +54,7 @@ export type Living = {
 	destroy: () -> (),
 }
 
-local FACE, N = CelebNames.Face, CelebNames.Inst
+local FACE, N, CLASS = CelebNames.Face, CelebNames.Inst, CelebNames.Class
 local CENTRE = Vector2.new(0.5, 0.5)
 
 -- a card's mount: what it shows and why
@@ -67,6 +70,8 @@ type Card = {
 	view: LivingView.View?,
 	scope: Scope.Scope, -- the handle's life: its connections
 	face: Scope.Scope, -- the side shown: its paint, view and template watch
+	frame: Frame?, -- the side's own paint, nil before parent has a width or on a painted parent
+	width: number, -- the px width the own paint is laid out at (0: not painted)
 }
 
 -- fn(child) once parent has a Model or Folder named name: now, or when it is added (the watch kept in scope)
@@ -120,8 +125,9 @@ function LivingCard.new(deps: Deps): Living
 		return b.w * C.Card.size[1] / (b.h * C.Card.size[2])
 	end
 
-	-- the card's side painted into a frame filling parent at the card's shape; its screen, nil on the back
-	local function paintSide(card: Card): GuiObject?
+	-- the card's side painted into a frame filling parent at the card's shape, `width` px wide; its screen, nil on the
+	-- back
+	local function paintSide(card: Card, width: number): GuiObject?
 		local frame = Instance.new("Frame")
 		frame.Name = N.Face
 		frame.BackgroundTransparency = 1
@@ -133,21 +139,26 @@ function LivingCard.new(deps: Deps): Living
 		shape.AspectRatio = C.Card.size[1] / C.Card.size[2]
 		shape.Parent = frame
 		card.face:add(frame)
+		card.face:add(function()
+			card.frame = nil
+			card.width = 0
+		end)
 		local faces = CelebCardFaces.faces(card.starId, C)
 		local nodes = if card.side == FACE.Front then faces.front else faces.back
-		local width = card.parent.AbsoluteSize.X
-		local made = CelebCardPaint.paint(frame, nodes, if width > 0 then width else C.Card.canvas)
+		local made = CelebCardPaint.paint(frame, nodes, width)
 		frame.Parent = card.parent
+		card.frame = frame
+		card.width = width
 		return made[CelebNames.Node.Screen]
 	end
 
-	-- the drawn head and shoulders in the screen while the star's template is missing: its shapes
-	local function silhouette(card: Card, screen: GuiObject): { GuiObject }
+	-- the drawn head and shoulders in the screen (`width` px wide) while the star's template is missing: its shapes
+	local function silhouette(card: Card, screen: GuiObject, width: number): { GuiObject }
 		local style = C.CardStyles[C.Stars[card.starId].card]
 		local box = { x = 0, y = 0, w = 1, h = 1 }
 		local nodes = CelebCardFaces.silhouette(box, style.ink, aspectOf(card.starId), L.silhouette)
 		local shapes = {}
-		for _, g in CelebCardPaint.paint(screen, nodes, screen.AbsoluteSize.X, screen.ZIndex) do
+		for _, g in CelebCardPaint.paint(screen, nodes, width, screen.ZIndex) do
 			card.face:add(g)
 			table.insert(shapes, g)
 		end
@@ -170,12 +181,12 @@ function LivingCard.new(deps: Deps): Living
 		end
 	end
 
-	-- the portrait in the screen: the view once the template is there, the silhouette until then
-	local function fill(card: Card, screen: GuiObject)
+	-- the portrait in the screen (`width` px wide): the view once the template is there, the silhouette until then
+	local function fill(card: Card, screen: GuiObject, width: number)
 		local shown: { GuiObject } = {}
 		if not present(card.starId) then
 			warnOnce(card.starId, card.starId .. "'s portrait template isn't here yet; its card shows a silhouette")
-			shown = silhouette(card, screen)
+			shown = silhouette(card, screen, width)
 		end
 		template(card.starId, card.face, function(model: Model)
 			for _, g in shown do
@@ -198,19 +209,45 @@ function LivingCard.new(deps: Deps): Living
 		end)
 	end
 
-	-- the side shown, made again: the server's painted screen where parent holds one, else its own paint
+	-- the side shown, made again: the server's painted screen where parent holds one, else its own paint at parent's
+	-- width (none while parent is 0 wide: its first real width paints it, in follow)
 	local function show(card: Card)
 		card.face:clean()
 		local painted = card.parent:FindFirstChild(CelebNames.Node.Screen)
-		local screen: GuiObject? = nil
 		if painted ~= nil and painted:IsA("GuiObject") then
-			screen = painted
-		else
-			screen = paintSide(card)
+			fill(card, painted, painted.AbsoluteSize.X)
+			return
 		end
+		local width = card.parent.AbsoluteSize.X
+		if width <= 0 then
+			return
+		end
+		local screen = paintSide(card, width)
 		if screen ~= nil then
-			fill(card, screen)
+			fill(card, screen, width * CelebCardFaces.screen(card.starId, C).w)
 		end
+	end
+
+	-- the own paint kept to parent's width: painted on the first real width, its rings (the only px sizes in it)
+	-- rescaled on a later change; a width of 0 (parent out of its layout) keeps the paint as it is
+	local function follow(card: Card)
+		local width = card.parent.AbsoluteSize.X
+		if not LivingFrame.resized(card.width, width) then
+			return
+		end
+		local frame = card.frame
+		if frame == nil then
+			show(card)
+			return
+		end
+		local scale = width / card.width
+		for _, d in frame:GetDescendants() do
+			if d:IsA(CLASS.UIStroke) then
+				local stroke = d :: UIStroke
+				stroke.Thickness *= scale
+			end
+		end
+		card.width = width
 	end
 
 	-- the cursor across an album card: the tilt follows it, and the person moves while it is over the card
@@ -228,10 +265,17 @@ function LivingCard.new(deps: Deps): Living
 			at(x)
 			apply(card)
 		end))
-		card.scope:add(target.MouseLeave:Connect(function()
+		local function leave()
 			card.hovered = false
 			card.tilt = 0
 			apply(card)
+		end
+		card.scope:add(target.MouseLeave:Connect(leave))
+		-- taken out of its place (the album re-rendering) under the cursor: no MouseLeave comes
+		card.scope:add(target.AncestryChanged:Connect(function()
+			if card.hovered then
+				leave()
+			end
 		end))
 	end
 
@@ -249,6 +293,8 @@ function LivingCard.new(deps: Deps): Living
 			view = nil,
 			scope = Scope.new(),
 			face = Scope.new(),
+			frame = nil,
+			width = 0,
 		}
 		local prePainted = parent:FindFirstChild(CelebNames.Node.Screen) ~= nil
 		local handle: Handle
@@ -270,6 +316,11 @@ function LivingCard.new(deps: Deps): Living
 					"LivingCard: hover needs a GuiObject parent; " .. parent:GetFullName() .. " turns with setTilt only"
 				)
 			end
+		end
+		if not prePainted then
+			card.scope:add(parent:GetPropertyChangedSignal(CelebNames.Prop.AbsoluteSize):Connect(function()
+				follow(card)
+			end))
 		end
 		handles[card] = destroy
 		show(card)
