@@ -810,7 +810,7 @@ listen(Hand.REMOTE.HandResult, REMOTE_EVENT, function(answered: any, ok: any, re
 		end
 	elseif reason == REASON.Spot and l ~= nil and answered == l.placeSeq then
 		-- a click's Place onto a spot the server found full: nothing happens (answer 138)
-		warnOnce(ACT.Place .. REASON.Spot, "a click's Place was refused Spot (the spot was full): no tick")
+		warnOnce("fullSpot", "a click's Place was refused Spot (the spot was full): no tick")
 	elseif reason == REASON.Spot then
 		play(T.Sounds.Spot)
 	end
