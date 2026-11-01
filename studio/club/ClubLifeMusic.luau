@@ -32,7 +32,7 @@
 --   ClubLifeMusic.onDrop(cue)
 --       -- the drop signal's listener: a hype DJ plays its drop move on each drop, from the drop's beat plus its own
 --       -- lag (ClubDance.lag, as a moment's dancers): still to come, it waits for it; passed, it starts that far into
---       -- the move
+--       -- the move, and says its hype line as the move plays (ClubLifeSpeech.hype)
 --   ClubLifeMusic.PLAYERS                    -- the two players (Kit.ClubLife.Client.DjPlayers): [1] the south's, A;
 --                                            -- [2] the north's, B
 -- Mirror of studio/club/ClubLifeMusic.luau in the project folder.
@@ -40,6 +40,7 @@ local D = require("./ClubLifeDeps")
 local N = require("./ClubLifeNames")
 local S = require("./ClubLifeState")
 local Rules = require("./ClubLifeRules")
+local Speech = require("./ClubLifeSpeech")
 
 local Kit, CueClock, B2B, ClubCues, Transport, ClubDance, DanceTempo =
 	D.Kit, D.CueClock, D.B2B, D.ClubCues, D.Transport, D.ClubDance, D.DanceTempo
@@ -191,6 +192,7 @@ local function playDrop(d: S.Npc, into: number?)
 		if into ~= nil then
 			d.dropTrack.TimePosition = into * rate
 		end
+		Speech.hype(d)
 	end
 end
 

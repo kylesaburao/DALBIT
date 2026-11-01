@@ -15,6 +15,12 @@
 --   ClubLifeDeps.Transport                           -- ReplicatedStorage.DalbitSound.Transport
 --   ClubLifeDeps.NpcBody, .NpcWalk, .Claims, .HouseRules, .ClubSpots, .SeatGroups, .Clubbers
 --                                                    -- ServerScriptService.DalbitNpcs'
+--   ClubLifeDeps.StaffSpeech                         -- ServerScriptService.DalbitNpcs.StaffSpeech (the staff's chat
+--                                                    -- bubbles), or nil: found, not waited for, by the name the house
+--                                                    -- life's LifeNames.Module gives it; nil when it is absent or its
+--                                                    -- require fails (warned here with the error; ClubLifeSpeech warns
+--                                                    -- once when a line is skipped). Its require waits on the folders
+--                                                    -- the house life's LifeDeps waits on
 -- Types:
 --   ClubLifeDeps.ClubCfg     -- Kit.ClubLife's
 --   ClubLifeDeps.Clock       -- CueClock.Clock, a cue clock
@@ -28,7 +34,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
-local M = require("./ClubLifeNames").Module
+local Names = require("./ClubLifeNames")
+local M = Names.Module
 
 -- the other folders' modules: each one's type from its fixed location (never run)
 type Kit = typeof(require(ServerStorage.DalbitBuild.Kit))
@@ -47,6 +54,8 @@ type HouseRules = typeof(require(ServerScriptService.DalbitNpcs.HouseRules))
 type ClubSpots = typeof(require(ServerScriptService.DalbitNpcs.ClubSpots))
 type SeatGroups = typeof(require(ServerScriptService.DalbitNpcs.SeatGroups))
 type Clubbers = typeof(require(ServerScriptService.DalbitNpcs.Clubbers))
+type LifeNames = typeof(require(ServerScriptService.DalbitNpcs.LifeNames))
+type StaffSpeech = typeof(require(ServerScriptService.DalbitNpcs.StaffSpeech))
 
 local DalbitBuild = ServerStorage:WaitForChild(M.DalbitBuild)
 local Kit = require(DalbitBuild:WaitForChild(M.Kit)) :: Kit
@@ -75,6 +84,22 @@ local HouseRules = require(DalbitNpcs:WaitForChild(M.HouseRules)) :: HouseRules
 local ClubSpots = require(DalbitNpcs:WaitForChild(M.ClubSpots)) :: ClubSpots
 local SeatGroups = require(DalbitNpcs:WaitForChild(M.SeatGroups)) :: SeatGroups
 local Clubbers = require(DalbitNpcs:WaitForChild(M.Clubbers)) :: Clubbers
+local LifeNames = require(DalbitNpcs:WaitForChild(M.LifeNames)) :: LifeNames
+
+-- the staff's speech, optional: nil when the module is absent or fails to load
+local function findStaffSpeech(): StaffSpeech?
+	local child = DalbitNpcs:FindFirstChild(LifeNames.Module.StaffSpeech)
+	if child == nil or not child:IsA(Names.Class.ModuleScript) then
+		return nil
+	end
+	local ok, result = pcall(require, child)
+	if not ok then
+		warn("ClubLifeDeps: the staff's speech failed to load, so the DJs say no lines: " .. tostring(result))
+		return nil
+	end
+	return result :: StaffSpeech
+end
+local StaffSpeech = findStaffSpeech()
 
 export type ClubCfg = typeof(Kit.ClubLife)
 export type Clock = CueClock.Clock
@@ -126,4 +151,5 @@ return table.freeze({
 	ClubSpots = ClubSpots,
 	SeatGroups = SeatGroups,
 	Clubbers = Clubbers,
+	StaffSpeech = StaffSpeech,
 })
