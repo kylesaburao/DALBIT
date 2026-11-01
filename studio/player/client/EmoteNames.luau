@@ -12,8 +12,10 @@
 --   EmoteNames.Module.<m>      -- the player system's modules they require by name (PlayerNames.Module)
 --   EmoteNames.Character.<c>   -- a character's parts they find (Roblox's names; Humanoid is its class name too;
 --                                 PlayerNames.Roblox)
---   EmoteNames.Gui.<g>         -- the instances EmoteWheel makes (its EMOTE disc is EdgeDisc's, named by its
---                                 Kit.Display.EdgeButtons name, Attr.EdgeSelf)
+--   EmoteNames.Gui.<g>         -- the instances EmoteWheel makes: its two ScreenGuis (Screen, the EMOTE disc's; SheetScreen,
+--                                 the open wheel's and its sheet's) and their pieces (its EMOTE disc is EdgeDisc's, named
+--                                 by its Kit.Display.EdgeButtons name, Attr.EdgeSelf)
+--   EmoteNames.Action.<a>      -- the ContextActionService actions EmoteWheel binds: Page (the page keys, while open)
 --   EmoteNames.Sticks.<v>      -- the Sticks remote's verbs besides the boolean toggle: Throw (then the aim, a Vector3)
 -- Other systems' names (the club's, the sky's, the sound's, the build's) are their owners'; DancePlay reads them there.
 -- A script finds this module by its own name (and a server script the folder it is in), written once in that script.
@@ -85,6 +87,11 @@ local EmoteNames = table.freeze({
 		Sheet = "Sheet",
 		Wheel = "Wheel",
 		Hub = "Hub",
+		SheetScreen = "EmoteSheet",
+		PageHint = "PageHint",
+	}),
+	Action = table.freeze({
+		Page = "EmoteWheelPage",
 	}),
 	Sticks = table.freeze({
 		Throw = "Throw",
