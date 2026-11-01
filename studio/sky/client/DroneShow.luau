@@ -18,7 +18,9 @@
 --                                   -- Move), each shape held (Hold; the stars StarHold), Move between shapes, and the
 --                                   -- sink (Rise down, fading out over Move)
 --   DroneShow.at(timeline, t)       -- the swarm t seconds into the show: the shapes it moves from and to (indices of
---                                   -- config.Sequence), how far (0 to 1, eased), the drop and how lit (0 to 1)
+--                                   -- config.Sequence), how far into the step (0 to 1, not eased: each drone eases its
+--                                   -- own flight, DroneFlight.progress), the step's drop from and to, and how lit (0
+--                                   -- to 1, eased)
 --   DroneShow.slot(period, dusk, dawn, length)
 --                                   -- seconds into the cycle a show starts so its middle is the night's middle
 --   DroneShow.due(night, at, shown, slot, length, period)
@@ -291,7 +293,7 @@ local function ease(f: number): number
 	return x * x * (3 - 2 * x)
 end
 
-function DroneShow.at(timeline: Timeline, t: number): (number, number, number, number, number)
+function DroneShow.at(timeline: Timeline, t: number): (number, number, number, number, number, number)
 	local steps = timeline.steps
 	local step = steps[#steps]
 	for _, s in steps do
@@ -300,13 +302,8 @@ function DroneShow.at(timeline: Timeline, t: number): (number, number, number, n
 			break
 		end
 	end
-	local e = ease((t - step.start) / step.seconds)
-	local alpha = if step.from ~= step.to then e else 0
-	return step.from,
-		step.to,
-		alpha,
-		step.dropFrom + (step.dropTo - step.dropFrom) * e,
-		step.litFrom + (step.litTo - step.litFrom) * e
+	local f = math.clamp((t - step.start) / step.seconds, 0, 1)
+	return step.from, step.to, f, step.dropFrom, step.dropTo, step.litFrom + (step.litTo - step.litFrom) * ease(f)
 end
 
 function DroneShow.slot(period: number, dusk: number, dawn: number, length: number): number
