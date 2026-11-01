@@ -3,8 +3,8 @@
 -- every part of the panel reads, the panel's own words, and the sections, headings, edge lines, rows and pill chips its
 -- parts are made of, in the house look (Kit.Display, published on ReplicatedStorage.DalbitDisplay) at the Panel
 -- Configuration's spacing (Kit.Atmosphere.Panel on SkySync's Panel). SkyPanel makes one Ui with new() and hands it to
--- PanelFrame and to each section's module (PanelTime, PanelRain, PanelDrones, PanelMusic, PanelCrowd, PanelBanner,
--- PanelVisit, PanelTeleport).
+-- PanelFrame and to each section's module (PanelTime, PanelRain, PanelDrones, PanelMusic, PanelCrowd, PanelLights,
+-- PanelBanner, PanelVisit, PanelTeleport).
 --   PanelUi.new(values, look, hud, remote, contentW) -> Ui
 --     values: the Panel Configuration's attributes; look: ReplicatedStorage.DalbitDisplay's; hud: DalbitPlayer.HudText;
 --     remote: SkySync's Request RemoteEvent (the Panel's Remote, Kit.Atmosphere.Staff.remote); contentW: the panel's
@@ -179,6 +179,7 @@ PanelUi.WORDS = table.freeze({
 	Drones = "Drones",
 	Start = "Start",
 	Live = "Live",
+	Lights = "Lights",
 })
 
 function PanelUi.split(list: string): { string }
