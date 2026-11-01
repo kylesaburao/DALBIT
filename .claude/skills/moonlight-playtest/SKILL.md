@@ -9,7 +9,8 @@ Read `docs/ops/studio-mcp.md` (picking the instance, Play control, the Server an
 checklist in the brief that asked for this run. Then follow this list.
 
 **Before the run**
-- **The runner is a fresh Sonnet subagent with a short brief.** Never continue an earlier prep or
+- **The runner is a new `playtest` subagent** (`subagent_type: "playtest"`, `.claude/agents/playtest.md`,
+  pinned to Sonnet), one per run, with a short brief. Never continue an earlier prep or
   investigation agent, and never use Opus for a Play run. The brief holds the checklist, the test place, and any
   prepared chunk files to load.
 - **Is a Play run worth it?** Only for what offline tests can't show: client feel, replication, NPC paths in
