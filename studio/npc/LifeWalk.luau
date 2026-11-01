@@ -277,9 +277,10 @@ local function standUp(r: Walker)
 	overlay(npc, nil)
 	local seat = npc.humanoid.SeatPart
 	-- a bench seat is left the way it was taken: along the bench to the seat it is taken from, once no one sits in the
-	-- way (RegroupWait at most, else straight off it); the sitting's lookup (benchOf), forgotten as it stands
-	local bench = if seat ~= nil then benchOf(r, seat, false) else nil
-	if r.benchMemo ~= nil then
+	-- way (RegroupWait at most, else straight off it); the sitting's lookup (benchOf), forgotten as it stands from it
+	local bench = nil
+	if seat ~= nil then
+		bench = benchOf(r, seat, false)
 		BenchMemo.forget(r.benchMemo)
 	end
 	if bench then
