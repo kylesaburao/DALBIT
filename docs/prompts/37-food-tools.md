@@ -258,7 +258,8 @@ indicator. The ring shows the level of tipsy which degrades with time or increas
 
 Second round (the user, 2026-11-01, all recommended):
 
-130. **Hold pose:** a new keyframed hold animation, HoldFoodChest, in `studio/anim` for the user to upload.
+130. **Hold pose:** a new keyframed hold animation, HoldFoodChest (and HoldFoodChestLeft for LEFT-HANDED), in
+     `studio/anim/out/tools` (the folder the user named) for the user to upload.
 131. **Glowsticks become tools** (the ECLIPSE club's work, after the hotbar lands) so they show in the hotbar with the
      violet DANCE ring.
 132. **Taken food:** bites of another player's dropped food count toward the eater's MOON meal.
