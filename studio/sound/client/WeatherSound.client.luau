@@ -6,13 +6,14 @@
 -- (ServerScriptService.DalbitSound.WeatherSound) through WeatherPlace; it waits for them, warning once after
 -- Config.PublishWait seconds. The listener is the character's root (SoundService.DefaultListenerLocation is the
 -- character), else the camera. Every part lives as long as the client. The wet footsteps are the Footsteps script's
--- (WetSteps). Values: WeatherSoundConfig; names: WeatherSoundNames.
+-- (WetSteps). Values: WeatherSoundConfig; names: WeatherSoundNames, and the sky's SkySync from SkyNames.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitSound.WeatherSound. Mirror of
 -- studio/sound/client/WeatherSound.client.luau in the project folder.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
+local SkyNames = require("../DalbitSky/SkyNames")
 local Config = require("./WeatherSoundConfig")
 local N = require("./WeatherSoundNames")
 local WeatherPlace = require("./WeatherPlace")
@@ -43,7 +44,7 @@ end
 -- the busker needs nothing published
 BuskerSound.start({ folder = folder })
 
-local skySync = ReplicatedStorage:WaitForChild(N.Sky.Sync)
+local skySync = ReplicatedStorage:WaitForChild(SkyNames.Inst.SkySync)
 local soundSync = ReplicatedStorage:WaitForChild(SN.Inst.SoundSync)
 local place = WeatherPlace.new(soundSync)
 ThunderSound.start({ sync = skySync, folder = folder, areaAt = place.areaAt, listener = listener })

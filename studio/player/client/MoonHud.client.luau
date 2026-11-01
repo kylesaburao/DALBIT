@@ -39,7 +39,7 @@
 -- character's replaced with them, and all of them (the modules' too) end when the HUD's GUI is destroyed (it never
 -- resets); a tab's rows' are MoonLook's, ended when the tab is drawn anew.
 -- Values: ReplicatedStorage.DalbitPlayer.Moon (Kit.MoonPanel) and .Events (Kit.Events); the look:
--- ReplicatedStorage.DalbitDisplay. Names: MoonNames.
+-- ReplicatedStorage.DalbitDisplay. Names: MoonNames; the sky's (its folder, SkySync, RainLevel): SkyNames.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.MoonHud. Mirror of
 -- studio/player/client/MoonHud.client.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -48,8 +48,10 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
--- the shared PlaceNames' type from its static path; the runtime require below waits for it by name
+-- the shared PlaceNames' and the sky's RainLevel's types from their static paths; the runtime requires below wait for
+-- them by name
 type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
+type RainLevelT = typeof(require(ReplicatedStorage.DalbitSky.RainLevel))
 
 local player = Players.LocalPlayer
 local folder = script.Parent
@@ -76,15 +78,16 @@ local MoonStatsTab = require("./MoonStatsTab")
 local MoonToast = require("./MoonToast")
 local ProfileState = require("./ProfileState")
 local SettingsRules = require("./SettingsRules")
+local SkyNames = require("../DalbitSky/SkyNames")
 
 local config = folder:WaitForChild(PlayerNames.Config.Moon)
 local events = folder:WaitForChild(PlayerNames.Config.Events)
 local SHARED = PlayerNames.Shared
 local P = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
 local display = ReplicatedStorage:WaitForChild(P.Display)
-local skyFolder = ReplicatedStorage:WaitForChild("DalbitSky")
-local sync = ReplicatedStorage:WaitForChild("SkySync")
-local rainLevel = require(skyFolder:WaitForChild("RainLevel"))
+local skyFolder = ReplicatedStorage:WaitForChild(SkyNames.Folder)
+local sync = ReplicatedStorage:WaitForChild(SkyNames.Inst.SkySync)
+local rainLevel = require(skyFolder:WaitForChild(SkyNames.Module.RainLevel)) :: RainLevelT
 
 -- a Configuration's attributes read by name, as a table (V.Buy is the Buy attribute)
 local function attributes(inst: Instance): any
@@ -113,7 +116,7 @@ local look = MoonLook.new(V, D)
 local panel = MoonPanel.new(V, D, look, TABS)
 local requests = MoonRequests.new(V.RequestGap)
 local eventsTab = MoonEventsTab.new(panel.tabBoxes[ALWAYS], look, E, sync, rainLevel)
-local ring = MoonRing.new(panel.discRing, state, V, sync, E.EventAttribute, player)
+local ring = MoonRing.new(panel.discRing, state, V, sync, player)
 local scroll = MoonScroll.new(state, panel.body, panel.tabBoxes, V.ScrollSettleFrames)
 local toast = MoonToast.new(panel.gui, look, state, V, sync, function(): number?
 	return panel.left(state)

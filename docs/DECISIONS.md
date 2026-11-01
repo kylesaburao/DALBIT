@@ -2206,3 +2206,11 @@ Open (fixes on 23-builder4-fixA and 23-builder4-fixB; the user's rules: no captu
 - b23-q8 (fixB): the jeongja risers pop (each 1-stud riser taken in one frame on the scripted legs).
 - b23-q9 (fixB): the cart bartender stuck once behind the planters and was reset.
 - b23-q10 (builder2): SeatServe at a lounger: a top is found near it, so the glass doesn't reach the hand, and the bottle and plate find no place.
+
+## Architecture section 4, b5 steps 7 and 8 (2026-11-01, b5)
+
+- arch-b5-7-8: the user approved b5's section-4 steps 7 and 8, relayed by the director: "Step 7 and Step 8 approved."
+  Step 7: SkyDerive (Atmosphere checks and carrier geometry, pure) and SkyRain (shower planning, pure); NightGlow read
+  from the build's values (the NightGlow move in studio/context is b6's). Step 8: Lifts split into LiftState, LiftCalls
+  (pure) and LiftTickets with Lifts staying the facade, and LiftBuild.light to LiftButtons. Constraints: add files and
+  move code only; no renames, deletes or new symlinks; behaviour unchanged; a Play run before main for each.
