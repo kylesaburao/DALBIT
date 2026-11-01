@@ -13,10 +13,9 @@ brief 31 6b3-D. Values: `Kit.Food.Tipsy`. Pure machine: `ReplicatedStorage.Dalbi
     splits a glass over its sips (`Kit.Food.Eat.Sips`), so a soju glass is 2 events of 0.5. **Tipsy trusts `shots`
     as sent**; the weights table is Kit's for the senders to read.
   - `at`: server time (`workspace:GetServerTimeNow()`).
-  - `drink` (the one addition to b2's shape): an id the sips of one drink share, unique per fill (for example the
-    glass's `Hand.ref(key, id)` plus its pour count). Tipsy decides the quick factor at a drink's first sip and keeps
-    it for its other sips, so a beer in five sips counts 2, not 1 + 4 x 1.5. A swig from the bottle is one shot and
-    sends no id: an event without one is a whole drink of its own.
+  - `drink` (b2, agreed): each sip carries `Hand.ref(key, id)` plus the glass's pour count, so the id is unique per
+    fill; a swig sends none. Tipsy decides the quick factor at a drink's first sip and keeps it for its other sips,
+    so a beer in five sips counts 2, not 1 + 4 x 1.5. An event without an id is a whole drink of its own.
 - Non-alcoholic drinks and water never fire `Drink`. The chaser (water within `Kit.Food.Eat.ChaserWindow` s of a
   shot) fires `ServerStorage.DalbitFood.Chaser (model)`: the tracker plays the chaser relief on that model. It
   never lowers the level and doesn't touch the decay clock.
@@ -36,7 +35,9 @@ brief 31 6b3-D. Values: `Kit.Food.Tipsy`. Pure machine: `ReplicatedStorage.Dalbi
 - Quick: a drink whose first sip comes at most `QuickWindow` (30) s after the previous drink's last sip counts
   `QuickFactor` (1.5) for all its sips.
 - Decay: each `DecayPeriod` (180) s without a `Drink` event lowers one level; each drop starts the next period.
-  A drop sets the shots to the new level's threshold (progress toward the next level is lost; below TIPSY to 0).
+  A drop to level L leaves the shots `DropMargin` (0.5, under the smallest drink's shots, asserted in Kit) under
+  level L + 1's threshold ("near the top of that level", the user), so one more drink is straight back up. A drop
+  from TIPSY leaves 2.5 shots (sober); one more period sober clears them to 0.
 
 ## Readers
 - Every client reads `TipsyLevel` on any character (absent = 0) and asks
