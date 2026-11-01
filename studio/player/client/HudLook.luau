@@ -38,6 +38,7 @@ HudLook.Name = table.freeze({
 	Led = "Led",
 	Glass = "Glass",
 	Button = "Button",
+	Ring = "Ring",
 	InvertInk = "InvertInk",
 	PlatePanel = "PlatePanel",
 	PlateSolid = "PlateSolid",

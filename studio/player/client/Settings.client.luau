@@ -23,7 +23,7 @@
 -- RemoteEvent Remote, at most once each ChangeGap seconds per setting and always ending on the last value. The panel is
 -- the truth for its own settings from then on: an attribute the server sets to an older value on its way to the latest
 -- is set back locally.
--- Names: SettingsNames.
+-- Names: SettingsNames (Attr the Configuration's attributes), Kit.Display's HudLook.Name.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Settings. Mirror of
 -- studio/player/client/Settings.client.luau in the project folder.
 local Players = game:GetService("Players")
@@ -47,6 +47,7 @@ local EdgeDisc = require("./EdgeDisc")
 local HudIcons = require("./HudIcons")
 local HudNames = require("./HudNames")
 local CONFIG, SHARED = PlayerNames.Config, PlayerNames.Shared
+local A, LOOK = Names.Attr, HudLook.Name
 local PLACE = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
 local settings = folder:WaitForChild(CONFIG.Player):WaitForChild(CONFIG.Settings)
 local look = ReplicatedStorage:WaitForChild(PLACE.Display) -- Kit.Display, the house UI kit
@@ -59,28 +60,27 @@ end
 -- the sizes SettingsRules' and EdgeSlot's layout read (Sprint.server publishes them once, before the Configuration's
 -- Parent)
 local P: SettingsRules.Sizes & EdgeSlot.Spacing = table.freeze({
-	ReferenceHeight = cfg("ReferenceHeight"),
-	MinScale = cfg("MinScale"),
-	MaxScale = cfg("MaxScale"),
-	ScreenMargin = cfg("ScreenMargin"),
-	ButtonSize = cfg("ButtonSize"),
-	ButtonGap = cfg("ButtonGap"),
-	RowGap = cfg("RowGap"),
+	ReferenceHeight = cfg(A.ReferenceHeight),
+	MinScale = cfg(A.MinScale),
+	MaxScale = cfg(A.MaxScale),
+	ScreenMargin = cfg(A.ScreenMargin),
+	ButtonSize = cfg(A.ButtonSize),
+	ButtonGap = cfg(A.ButtonGap),
+	RowGap = cfg(A.RowGap),
 })
 
 local player = Players.LocalPlayer
 local rules = SettingsRules.fromConfig(cfg)
-local PREFIX: string = cfg("Prefix")
-local remote = folder:WaitForChild(cfg("Remote")) :: RemoteEvent
-local gap: number = cfg("ChangeGap")
+local PREFIX: string = cfg(A.Prefix)
+local remote = folder:WaitForChild(cfg(A.Remote)) :: RemoteEvent
+local gap: number = cfg(A.ChangeGap)
 
-local ringColor, ringAlpha = kit("Ring"), kit("RingTransparency")
-local stroke: number = kit("RingWidth")
+local ringColor, ringAlpha = kit(LOOK.Ring), kit(LOOK.RingTransparency)
+local stroke: number = kit(LOOK.RingWidth)
 
-local LOOK = HudLook.Name
-local panelPad: number, sectionGap: number, rowGap: number = cfg("PanelPadding"), cfg("SectionGap"), cfg("RowGap")
-local labelH: number = cfg("LabelHeight")
-local READOUT: string = cfg("ReadoutFormat")
+local panelPad: number, sectionGap: number, rowGap: number = cfg(A.PanelPadding), cfg(A.SectionGap), cfg(A.RowGap)
+local labelH: number = cfg(A.LabelHeight)
+local READOUT: string = cfg(A.ReadoutFormat)
 local SNAPS = SettingsRules.snaps(rules) -- a slider's steps as shares of its rail
 
 -- ---------------------------------------------------------------- the GUI
@@ -88,18 +88,18 @@ local gui = Instance.new("ScreenGui")
 gui.Name = Names.Inst.Gui
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = false -- the screen under the topbar, as the other edge discs' GUIs
-gui.DisplayOrder = cfg("DisplayOrder")
+gui.DisplayOrder = cfg(A.DisplayOrder)
 gui.Parent = player:WaitForChild(PlayerNames.Roblox.PlayerGui)
 
 -- the panel, under the gear, at the HUD scale: a glass plate in the Panel plate role, CornerRadius corners
 local panel = Instance.new("Frame")
 panel.Name = Names.Inst.Panel
 panel.AnchorPoint = Vector2.new(1, 0)
-panel.Size = UDim2.fromOffset(cfg("PanelWidth"), 0)
+panel.Size = UDim2.fromOffset(cfg(A.PanelWidth), 0)
 panel.AutomaticSize = Enum.AutomaticSize.Y
 panel.Visible = false
 local panelEdge = HudText.plate(panel, HudText.PlateRole.Panel) -- its edge line, drawn outside the panel's frame
-HudLook.corner(panel, cfg("CornerRadius"))
+HudLook.corner(panel, cfg(A.CornerRadius))
 panel.Parent = gui
 local scale = Instance.new("UIScale")
 scale.Parent = panel
@@ -133,7 +133,7 @@ local function nextOrder(): number
 	return order
 end
 
-local heading = HudText.new("TextLabel", list, { text = cfg("Title"), size = HudText.Size.Label })
+local heading = HudText.new("TextLabel", list, { text = cfg(A.Title), size = HudText.Size.Label })
 heading.Size = UDim2.new(1, 0, 0, labelH)
 heading.TextXAlignment = Enum.TextXAlignment.Left
 heading.LayoutOrder = nextOrder()
@@ -254,7 +254,7 @@ for _, name in rules.order do
 end
 
 -- ---------------------------------------------------------------- open and close
-local EDGE: string, PRESENCE: string, SELF: string = kit("EdgeButtons"), kit("EdgePresence"), cfg("EdgeSelf")
+local EDGE: string, PRESENCE: string, SELF: string = kit(LOOK.EdgeButtons), kit(LOOK.EdgePresence), cfg(A.EdgeSelf)
 local STATE = HudNames.State
 -- the one edge panel open at a time (EdgeSlot.panel, set below): the disc toggles it, another disc's panel closes it
 local edge: EdgeSlot.Panel
@@ -262,7 +262,7 @@ local edge: EdgeSlot.Panel
 local disc = EdgeDisc.new(gui, {
 	name = SELF,
 	icon = HudIcons.Name.gear,
-	label = cfg("Title"),
+	label = cfg(A.Title),
 	onActivated = function()
 		if ready then
 			edge.toggle()
@@ -281,14 +281,14 @@ local function show(open: boolean)
 	panel.Visible = open
 	discState()
 end
-edge = EdgeSlot.panel(player, kit("EdgeOpenAttribute"), PRESENCE, SELF, show)
+edge = EdgeSlot.panel(player, kit(LOOK.EdgeOpenAttribute), PRESENCE, SELF, show)
 
 -- ---------------------------------------------------------------- the layout
 
 local function place()
 	local camera = workspace.CurrentCamera
 	local screen = gui.AbsoluteSize
-	local s = SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else cfg("ReferenceHeight"), P)
+	local s = SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else P.ReferenceHeight, P)
 	local slot = EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), screen.Y, s, P)
 	if slot == nil then
 		warnOnce("the gear has no place: EdgeSelf " .. SELF .. " is not in EdgeButtons")
