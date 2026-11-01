@@ -63,3 +63,7 @@ The design note's screen spots were each tower's bounding square, not a real fac
   a vertical ribbon. No new frame.
 Contract (b5 and b6): tag CityScreen, Screen/Width/Height attributes, Front face, no SurfaceGui; names in
 BuildNames.CityScreens.
+- **Lotus Star text (the user, 2026-10-31 night, "Stacked letters, short words"):** upright letters one per line,
+  like a Korean vertical sign. The strip shows a short word per slot (MOONLIGHT, 달빛, RAIN, DRONES and the like)
+  instead of the landscape screens' full line. Faces as built by b6: far south 44.4 x 38, far north 56.4 x 38, Lotus
+  Star 12.2 x 177.

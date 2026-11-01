@@ -41,8 +41,8 @@ moon's lightness in Kit.Moon):
   - "Moon jar. 18thC.Joseon Dynasty.British Museum.jpg" (CC BY-SA 4.0): a cool pooled grey-white, 0.98 : 1.01 :
     1.01 (Pool), crackle and a lopsided join; the British Museum's record (1999,0302.1) names clear, pale white glaze
     with crackles, and halves that sag in the firing into a unique asymmetrical shape
-Values come read-only from studio/build/Kit.luau (Kit.Moon; Kit.Detail.MOON_D and the Fabric palette entry for the
-previews). Needs numpy and Pillow.
+Values come read-only from Kit, read through studio/gates/kit_source.py (Kit.Moon; Kit.Detail.MOON_D and the Fabric
+palette entry for the previews). Needs numpy and Pillow.
 """
 import hashlib
 import math
@@ -54,7 +54,9 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 HERE = Path(__file__).resolve().parent
-KIT_TEXT = (HERE / "Kit.luau").read_text()
+sys.path.insert(0, str(HERE.parent / "gates"))
+from kit_source import kit_text  # noqa: E402
+KIT_TEXT = kit_text()
 PLAN_OUT = HERE / "MoonPlan.luau"
 
 SOURCE_URL = "https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/lroc_color_2k.jpg"
