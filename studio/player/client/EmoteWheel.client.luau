@@ -44,6 +44,10 @@
 -- runs whole), so every emote ends the same way (Humanoid:PlayEmote only knows the HumanoidDescription's emotes, so the
 -- default ones are not played by it). One emote at a time. It ends when the character's flat root speed is over
 -- StopSpeed, when its Humanoid enters a StopStates state, when it finishes, or at respawn.
+-- The server is told the emote playing (DanceClient's Emote remote: its anim key or default emote, nil when none, once
+-- per change; a pick over a playing emote reports the new one only), so it puts food away meanwhile (brief 37 answer
+-- 87). CHEERS TO ALL (the published CheersEmote) asks the server first (Cheers): reply Glass, a drink is out and the
+-- food's toast raises the real glass, so nothing plays here; Empty, the emote plays as above (answer 88).
 -- Seated poses (brief 34). While the character sits on any seat the wheel shows the pose page instead of the emote
 -- pages (the hub names it, reads "1 / 1" and doesn't step): ReplicatedStorage.DalbitPlayer.SeatPosePlayer's page, its
 -- poses played and ended by it (SeatPoseRules), apart from the emotes; a pose not uploaded yet (id 0) or picked while
@@ -442,6 +446,20 @@ local function playable(slice: Slice): boolean
 	return ProfileState.playable(slice)
 end
 
+-- the server's Emote and Cheers remotes (Kit.Emotes.RemoteEmote, RemoteCheers) and CHEERS TO ALL's key (CheersEmote)
+local remotes = dance.remotes()
+local CHEERS_EMOTE = dance.protocol.cheersEmote
+local reported: string? = nil -- the emote last reported playing, nil when none
+
+-- tells the server (Emote) the emote now playing, its anim key or default emote, or nil when none, on each change: it
+-- puts food away while one plays
+local function report(key: string?)
+	if key ~= reported then
+		reported = key
+		remotes.emote:FireServer(key)
+	end
+end
+
 -- the page's chips, by slot (a slot with no slice has none), and the wheel the page is drawn on
 local chips: { [number]: Chip } = {}
 local geometry: Wheel.Geometry = E.Wheel
@@ -458,13 +476,20 @@ local function refresh()
 	end
 end
 
--- ends the emote
-local function stopEmote()
+-- stops the emote's track without telling the server: a new pick reports what follows it, so food stays put away
+-- from one emote to the next
+local function stopTrack()
 	local track = current
 	current, playing = nil, nil
 	if track ~= nil then
 		track:Stop(FADE)
 	end
+end
+
+-- ends the emote
+local function stopEmote()
+	stopTrack()
+	report(nil)
 	refresh()
 end
 
@@ -514,26 +539,35 @@ end
 
 local latest: {}? = nil -- the newest play call's token: an older call that yielded (LoadAnimation, the load's wait) in
 -- between gives up
+local asked: Slice? = nil -- CHEERS TO ALL waiting on the server's Cheers reply; a newer pick or a respawn clears it
 
--- plays a slice
+-- plays a slice; the one before it stops. One that doesn't play (warned) reports no emote; one a newer pick or a
+-- respawn took over reports nothing, as the newer one does
 local function play(slice: Slice)
-	stopEmote()
+	asked = nil
+	stopTrack()
+	refresh()
 	local who, loader = humanoid, animator
 	local character = if who ~= nil then who.Parent else nil
 	if who == nil or loader == nil or character == nil then
 		warnOnce("an emote picked with no character bound doesn't play")
+		report(nil)
 		return
 	end
 	-- no emote while seated, jumping, falling or dead: the states that end one
 	if STOP_STATES[who:GetState()] == true then
 		warnOnce("an emote picked while seated, jumping, falling or dead doesn't play")
+		report(nil)
 		return
 	end
 	local token = {}
 	latest = token
 	local track = trackOf(slice, character, loader)
 	-- a newer pick or a respawn while it loaded takes over: this one is no longer wanted
-	if track == nil or latest ~= token or humanoid ~= who then
+	if latest ~= token or humanoid ~= who then
+		return
+	elseif track == nil then
+		report(nil) -- no animation for it (animationOf warned)
 		return
 	end
 	if not DancePlay.loaded(track, LOAD_WAIT) then
@@ -544,10 +578,12 @@ local function play(slice: Slice)
 	end
 	if STOP_STATES[who:GetState()] == true then
 		warnOnce("an emote whose character sat, jumped, fell or died while it loaded doesn't play")
+		report(nil)
 		return
 	end
 	track:Play(FADE)
 	current, playing = track, slice
+	report(if slice.key ~= nil then slice.key else slice.emote)
 	-- fires once, when this track stops (stopEmote, its end or the character's Animator going)
 	track.Stopped:Once(function()
 		if current == track then
@@ -558,7 +594,7 @@ local function play(slice: Slice)
 end
 
 local function unbind()
-	latest = nil
+	latest, asked = nil, nil
 	stopEmote()
 	poses.unbind()
 	for _, c in connections do
@@ -602,6 +638,30 @@ end
 -- ---------------------------------------------------------------- the wheel
 -- a slice's icon: a locked shop emote's lock, a pose's, or Kit.Emotes.Icons' by its anim key or default emote (nil,
 -- warned, when Kit names none)
+-- CHEERS TO ALL asks the server first (Cheers): with a drink out the real glass is raised through the food's toast
+-- (reply Glass: nothing plays here, the toast plays the raise), else the emote plays as it is (Empty), the empty-hand
+-- version. Only the newest ask's reply plays
+local function askCheers(slice: Slice)
+	latest = nil
+	stopTrack()
+	refresh()
+	asked = slice
+	remotes.cheers:FireServer()
+end
+keep(remotes.cheers.OnClientEvent:Connect(function(reply: unknown)
+	local slice = asked
+	asked = nil
+	if slice == nil then
+		return -- a newer pick or a respawn took over since the ask: nothing of this one is wanted
+	elseif reply == N.Cheers.Empty then
+		task.spawn(play, slice)
+		return
+	elseif reply ~= N.Cheers.Glass then
+		warnOnce("a Cheers reply that is neither Glass nor Empty plays nothing")
+	end
+	report(nil) -- the toast raises the glass, no emote: a drink stays in hand anyway
+end))
+
 local function iconOf(slice: Slice, locked: boolean): string?
 	if locked then
 		return E.LockIcon
@@ -773,6 +833,8 @@ keep(sheet.InputBegan:Connect(function(input)
 			ProfileState.openShop(slice.item)
 		elseif slice == playing then
 			stopEmote()
+		elseif slice.key == CHEERS_EMOTE then
+			askCheers(slice)
 		else
 			task.spawn(play, slice)
 		end

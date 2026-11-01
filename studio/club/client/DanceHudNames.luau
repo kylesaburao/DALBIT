@@ -87,6 +87,7 @@ DanceHudNames.Emotes = table.freeze({
 	DanceTabs = "DanceTabs",
 	SpeedAttribute = "SpeedAttribute",
 	SticksAttribute = "SticksAttribute",
+	SticksSettle = "SticksSettle",
 	PairPromptName = "PairPromptName",
 	RemotePlaying = "RemotePlaying",
 	RemoteSticks = "RemoteSticks",

@@ -1,6 +1,7 @@
 -- Offline tests for the food loop's shared state and names (ServerScriptService/DalbitFood/FoodState.luau and
 -- FoodNames.luau): a table's record made once and only by stateOf, dropped and reset (meals kept), a new meal's
--- fields, and the name tables frozen. Run from the repo root:
+-- fields, the player's record at a table (mealAt: their meal or their tab, so CHECK at the tab leaves the meal), a
+-- tab joining the meal (fold), and the name tables frozen. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/food_state.luau
 -- The expectations are worked out by hand. Exits with an error when a test fails.
 local FoodState = require("../FoodState")
@@ -66,6 +67,42 @@ test("newMeal starts empty at the table, its start in ms", function()
 	eq(meal.billed, false, "billed")
 	eq(meal.sent, nil, "sent")
 	eq(next(meal.items), nil, "items")
+end)
+
+test("mealAt: the grill meal or the tab at that table; CHECK at the tab leaves the grill meal", function()
+	local st = FoodState.new()
+	local player = {}
+	eq(FoodState.mealAt(st, player, "G1"), nil, "no meal")
+	local meal = FoodState.newMeal("G1", 1)
+	local tab = FoodState.newMeal("Cart_1", 2)
+	st.meals[player] = meal
+	st.tabs[player] = tab
+	eq(FoodState.mealAt(st, player, "G1"), meal, "the grill's")
+	eq(FoodState.mealAt(st, player, "Cart_1"), tab, "the cart's")
+	eq(FoodState.mealAt(st, player, "GlassBar_1"), nil, "nothing at another table")
+	-- CHECK at the cart marks the record at the cart, the tab
+	local checked = FoodState.mealAt(st, player, "Cart_1")
+	if checked ~= nil then
+		checked.checked = true
+	end
+	eq(tab.checked, true, "the tab is checked")
+	eq(meal.checked, false, "the grill meal is not")
+	eq(st.meals[player], meal, "the grill meal stays")
+end)
+
+test("fold: a tab's served trays and items join the meal; its panel signatures go", function()
+	local meal = FoodState.newMeal("G1", 1)
+	meal.served, meal.items.Soju, meal.sent, meal.giftSent = 1, 1, "x", "y"
+	local tab = FoodState.newMeal("Cart_1", 2)
+	tab.served, tab.items.Soju, tab.items.Coffee, tab.bites = 2, 2, 1, 1
+	FoodState.fold(meal, tab)
+	eq(meal.served, 3, "served")
+	eq(meal.items.Soju, 3, "Soju")
+	eq(meal.items.Coffee, 1, "Coffee")
+	eq(meal.bites, 1, "bites")
+	eq(meal.sent, nil, "orders sent again")
+	eq(meal.giftSent, nil, "gifts sent again")
+	eq(meal.key, "G1", "the meal's table")
 end)
 
 test("the name tables are frozen", function()

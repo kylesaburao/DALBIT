@@ -3401,8 +3401,15 @@ components only (ReplicatedStorage.DalbitPlayer's HudChips, HudTracks,
 HudInputs and HudLines; brief 36): a black-glass panel Panel.Width (460)
 wide, its content 408 (the hairline and PanelPadding each side, and
 Panel.ScrollPadding more on the right where the thin scroll bar stands;
-PanelLayout.contentWidth and scroll). The heading STAFF stands alone, then
-one list of sections in PanelLayout.ORDER, a 1 px rule (HudLines.rule)
+PanelLayout.contentWidth and scroll). The heading STAFF stands on its row,
+with the build version at the row's right end in small dim text (the
+Disabled role at LabelTextSize): BUILD <count>  <sha8>, the number of
+commits on main and the commit's first 8 characters, from the StringValue
+ReplicatedStorage.DalbitSky.BuildVersion that Rojo syncs from the
+director's gitignored studio/sky/client/BuildVersion.txt (one line
+"<count> <sha8>"; VersionText parses it, PanelVersion shows it and follows
+its Changed, so a sync updates an open panel); nothing shows while the
+value is missing, empty or malformed. Then one list of sections in PanelLayout.ORDER, a 1 px rule (HudLines.rule)
 between each; every section heading carries the state in force on its
 right (Secondary; PAUSED alone at full strength, as the alert). TIME: one
 tab track (HudTracks.tabs) of the jumps (Kit.Atmosphere.Panel.Keys) and
@@ -3580,6 +3587,21 @@ time. It ends on walking (flat root speed over Kit.Emotes.StopSpeed), jumping,
 falling, sitting, death or respawn. A second page, MOON, holds the shop's
 uploaded emotes (section 30's "Shop dances and emotes"): one the player may not
 use shows dimmed, a lock over its price, and a press opens the MOON shop at it.
+Emotes and the food hand (brief 37 answers 22, 87, 88): the wheel reports the
+emote it plays to the server (the Emote RemoteEvent under the Emotes
+Configuration, Kit.Emotes.RemoteEmote: its key or default emote, nil when it
+ends), and the server (Emotes, through the pure EmoteFood, offline tests
+studio/player/tests/emote_food.luau) sets the character attribute
+Kit.Food.Tools.StowFoodAttribute true while an emote or a DANCE-panel dance
+plays, clearing it only when neither does, and on death, respawn or leaving.
+DalbitFood puts an equipped food tool away while it is set and gives it back
+after; a drink stays in hand. CHEERS TO ALL (Kit.Emotes.CheersEmote) asks the
+server first (the Cheers RemoteEvent): with a drink out (the character's
+Kit.Food.Eat.HeldKindAttribute, a kind of DalbitFood's Hand.DRINKS) the server
+starts the food's toast (Eat.toast), which raises the real glass, and the wheel
+plays nothing (reply Glass); otherwise, or when the toast is refused (a toast
+needs a Glass), the reply is Empty and the wheel plays the emote as it is, the
+empty-hand version.
 Client scripts: ReplicatedStorage.DalbitPlayer.EmoteWheel, Wheel (the slots',
 spokes' and dashes' geometry) and EmotePages (the List split into the wheel's
 pages and the DANCE panel's tabs); ServerScriptService.DalbitPlayer.Emotes
@@ -3617,12 +3639,24 @@ LockTick. Elsewhere the slider is smooth from SliderMin to SliderMax (0.5x to
 default dances (dance, dance2, dance3) have no beat data, so they play at the
 slider's value everywhere, with no beat start, no lock and no bounce. Each client reports the dance it plays
 (the Playing RemoteEvent under the Emotes Configuration; an anim dance only) to the server's
-DanceSession (ServerScriptService.DalbitPlayer.DanceSession, run by Emotes). The
-glowsticks are gear, not a dance (brief 18 item 27): the DANCE panel's GLOWSTICKS
-toggle asks the server (the Sticks RemoteEvent) to put a stick in each hand
-(ClubDance.sticks, seen by everyone) over whatever the player dances, or none;
-they stay till toggled off, death or leaving, and the toggle is lit while the
-server's Player attribute Kit.Emotes.SticksAttribute is true. The crowd's dancers pick them up as a dancing stint starts
+DanceSession (ServerScriptService.DalbitPlayer.DanceSession, run by Emotes),
+which tells Emotes as a dance begins and ends, for the StowFood attribute (the
+emote wheel's paragraph). The
+glowsticks are gear, not a dance (brief 18 item 27): each player carries them as
+a hotbar Tool (brief 37 answers 16, 44, 131, 135; ClubStickTool in
+ServerScriptService.DalbitClub, pure rules ClubStickToolRules, offline tests
+studio/club/tests/sticktool.luau), named ClubNames.Tool.Glowsticks, given for
+each character in the Backpack (one only), with no Handle and not droppable, and
+marked as DANCE gear (Kit.Food.Tools.GearAttribute = GearDance), so the hotbar
+rings it violet and never counts it toward Kit.Food.Tools.Max. Equipping it puts
+a stick in each hand (ClubDance.sticks, seen by everyone) over whatever the
+player dances, or none; it is Roblox's one equipped tool, so equipping the
+sticks puts a drink away and equipping a drink puts the sticks away. The DANCE
+panel's GLOWSTICKS toggle asks the server (the Sticks RemoteEvent), which
+equips or puts away the same Tool (ClubStickTool.set), so the switch and the
+hotbar drive one state. The sticks stay till the Tool is put away, death or
+leaving, and the toggle is lit while the server's Player attribute
+Kit.Emotes.SticksAttribute is true. The crowd's dancers pick them up as a dancing stint starts
 (Kit.ClubLife.StickShare, more in the event, StickClubber times as likely for a
 clubber, never a hype DJ) and keep them for the stint, drawn again when the event
 mode changes mid-stint so the share follows the mode at once. Inside ECLIPSE (the
