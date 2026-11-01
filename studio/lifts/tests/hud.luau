@@ -5,7 +5,7 @@
 -- clear of its parent's edges, every spacing value on the grid; every display row and LED line, for every live floor,
 -- every figure a ride passes and every car number, clear of the frame, the rule and every other text by the base unit. Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
 -- architecture_test.luau's). Run from the repo root:
---     luau studio/lifts/tests/hud.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
+--     luau studio/lifts/tests/hud.luau -a "$(cat studio/build/Plan.luau)" "$(python3 studio/gates/kit_source.py)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local LiftGui = require("../client/LiftGui")
 

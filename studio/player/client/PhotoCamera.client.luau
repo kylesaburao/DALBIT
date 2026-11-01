@@ -1,3 +1,4 @@
+--!strict
 -- Photo mode (phase 5q, README section 28), on each client: a free camera for shots, with every screen UI hidden.
 -- On and off. Kit.PhotoMode.Key or the PHOTO disc turns it on; the Key again or the overlay's EXIT turns it off, and so
 -- do a death, the character leaving or a new one, the player boarding a lift (the LiftAttribute set; it can't start
@@ -46,17 +47,17 @@ local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
-local NAMES = "PhotoNames" -- the names module's own name: the one name read before it is
+local WARN = "DalbitPlayer.PhotoCamera: " -- this script's warnings start with its name
 
 local player = Players.LocalPlayer
 local folder = script.Parent
-local Names = require(folder:WaitForChild(NAMES))
+local Names = require("./PhotoNames")
 local playerGui = player:WaitForChild(Names.Roblox.PlayerGui)
 local config = folder:WaitForChild(Names.Config)
 local display = ReplicatedStorage:WaitForChild("DalbitDisplay")
-local PhotoRules = require(folder:WaitForChild(Names.Module.Rules))
-local EdgeSlot = require(folder:WaitForChild(Names.Module.EdgeSlot))
-local HudText = require(folder:WaitForChild(Names.Module.HudText))
+local PhotoRules = require("./PhotoRules")
+local EdgeSlot = require("./EdgeSlot")
+local HudText = require("./HudText")
 
 local function cfg(name: string): any
 	return config:GetAttribute(name)
@@ -64,34 +65,46 @@ end
 local function look(name: string): any
 	return display:GetAttribute(name)
 end
--- the values EdgeSlot reads by name (ScreenMargin, ButtonSize, ButtonGap, RowGap)
-local P = setmetatable({}, {
-	__index = function(_, name)
-		return cfg(name)
-	end,
+-- the values EdgeSlot reads (PhotoMode.server publishes them once, before the Configuration's Parent)
+local P: EdgeSlot.Spacing = table.freeze({
+	ScreenMargin = cfg("ScreenMargin"),
+	ButtonSize = cfg("ButtonSize"),
+	ButtonGap = cfg("ButtonGap"),
+	RowGap = cfg("RowGap"),
 })
 
-local KEY = Enum.KeyCode[cfg("Key")]
-local UP, DOWN = Enum.KeyCode[cfg("Up")], Enum.KeyCode[cfg("Down")]
-local SLOWER, FASTER = Enum.KeyCode[cfg("Slower")], Enum.KeyCode[cfg("Faster")]
-local PAD_UP, PAD_DOWN = Enum.KeyCode[cfg("PadUp")], Enum.KeyCode[cfg("PadDown")]
-local ATTRIBUTE, LIFT = cfg("Attribute"), cfg("LiftAttribute")
-local PRESENCE = look("EdgePresence")
-local RADIUS, PITCH_MAX = cfg("Radius"), math.rad(cfg("PitchMax"))
-local KEEP = {}
+-- the key Kit.PhotoMode names under `field`; a name that is no key stops the script, naming the field
+local function keyCode(field: string): Enum.KeyCode
+	local name = cfg(field)
+	local code = Enum.KeyCode:FromName(name)
+	if code == nil then
+		error(WARN .. field .. " " .. tostring(name) .. " is not a KeyCode")
+	end
+	return code
+end
+local KEY = keyCode("Key")
+local UP, DOWN = keyCode("Up"), keyCode("Down")
+local SLOWER, FASTER = keyCode("Slower"), keyCode("Faster")
+local PAD_UP, PAD_DOWN = keyCode("PadUp"), keyCode("PadDown")
+local ATTRIBUTE: string, LIFT: string = cfg("Attribute"), cfg("LiftAttribute")
+local PRESENCE: string = look("EdgePresence")
+local RADIUS: number, PITCH_MAX: number = cfg("Radius"), math.rad(cfg("PitchMax"))
+local KEEP: { [string]: boolean } = {}
 for _, name in string.split(cfg("Keep"), ",") do
 	KEEP[name] = true
 end
+table.freeze(KEEP)
 -- the camera's fields photo mode records, in the order they are put back: CameraType last, so the camera's own
 -- control starts from the recorded CFrame
-local CAMERA = { "FieldOfView", "Focus", "CFrame", "CameraSubject", "CameraType" }
+local CAMERA = table.freeze({ "FieldOfView", "Focus", "CFrame", "CameraSubject", "CameraType" })
 -- every core UI type but All
-local CORE = {}
+local CORE: { Enum.CoreGuiType } = {}
 for _, t in Enum.CoreGuiType:GetEnumItems() do
 	if t ~= Enum.CoreGuiType.All then
 		table.insert(CORE, t)
 	end
 end
+table.freeze(CORE)
 local function setCore(t: Enum.CoreGuiType, on: boolean)
 	StarterGui:SetCoreGuiEnabled(t, on)
 end
@@ -283,7 +296,7 @@ gui.Parent = playerGui
 -- ---------------------------------------------------------------- the layout
 local function hudScale(): number
 	local camera = workspace.CurrentCamera
-	local viewH = if camera then camera.ViewportSize.Y else cfg("ReferenceHeight")
+	local viewH = if camera ~= nil then camera.ViewportSize.Y else cfg("ReferenceHeight")
 	return math.clamp(viewH / cfg("ReferenceHeight"), cfg("MinScale"), cfg("MaxScale"))
 end
 
@@ -304,21 +317,27 @@ local function place()
 	top.Position = UDim2.new(0.5, 0, 0, margin)
 	flyPad.Position = UDim2.new(1, -margin, 1, -margin)
 end
+-- script-lifetime: the presence attributes and this script's own GUI (ResetOnSpawn off) live for the whole session
 EdgeSlot.watch(player, PRESENCE, place)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+local viewportWatch: RBXScriptConnection? = nil -- the current camera's, replaced with the camera
 local function watchViewport()
+	if viewportWatch ~= nil then
+		viewportWatch:Disconnect()
+		viewportWatch = nil
+	end
 	local camera = workspace.CurrentCamera
 	if camera ~= nil then
-		camera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
+		viewportWatch = camera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
 	end
 	place()
 end
 watchViewport()
 
 -- ---------------------------------------------------------------- state
-local saved = {} -- the camera's recorded fields
-local held = {} -- ScreenGui -> true: the ones photo mode turned off
-local coreWas = {} -- CoreGuiType -> on
+local saved: { [string]: any } = {} -- the camera's recorded fields, by name
+local held: { [ScreenGui]: boolean } = {} -- the ones photo mode turned off
+local coreWas: { [Enum.CoreGuiType]: boolean } = {} -- each core UI type: on
 local promptsWere, mouseWas, iconWas = true, Enum.MouseBehavior.Default, true
 local heldRoot: BasePart? = nil -- the root photo mode anchored, and how it was
 local anchoredWas = false
@@ -326,8 +345,19 @@ local jumper: Humanoid? = nil -- the Humanoid whose jump photo mode turned off, 
 local jumpWas = true
 local cameraWatch: RBXScriptConnection? = nil
 local pos, yaw, pitch, fov, speed = Vector3.zero, 0, 0, 0, 0
-local drag = nil -- the press turning the view: { input, mouse, at, moved }
-local flying = {} -- InputObject -> 1 or -1: touches holding UP or DOWN
+-- the press turning the view: the input, whether it is the mouse's, when it began and how far it has moved
+type Drag = { input: InputObject, mouse: boolean, at: number, moved: number }
+local drag: Drag? = nil
+local flying: { [InputObject]: number } = {} -- 1 or -1: touches holding UP or DOWN
+
+-- a reason photo mode couldn't start, warned once each
+local warned: { [string]: boolean } = {}
+local function warnOnce(reason: string)
+	if warned[reason] == nil then
+		warned[reason] = true
+		warn(WARN .. reason)
+	end
+end
 
 local function skip(g: Instance): boolean
 	return g == gui or not g:IsA("ScreenGui") or KEEP[g.Name] == true
@@ -397,17 +427,18 @@ end
 local leave: (boolean) -> ()
 -- photo mode is one of the edge panels, one open at a time (EdgeSlot.panel, set below): turning it on closes another
 -- disc's panel, and another disc's panel opening turns it off
-local edge
+local edge: EdgeSlot.Panel
 
 local function frame(dt: number)
 	local camera = workspace.CurrentCamera
 	local humanoid, root = bodyOf()
-	if not (camera and humanoid and root) then
+	if camera == nil or humanoid == nil or root == nil then
+		-- the character dead or gone (its own events end photo mode too) or no camera: photo mode ends
 		leave(true)
 		return
 	end
 	local stick = rightStick()
-	if stick then
+	if stick ~= nil then
 		yaw, pitch = PhotoRules.look(yaw, pitch, stick.X * dt, -stick.Y * dt, rate(cfg("PadLook")), PITCH_MAX)
 	end
 	local turn = CFrame.fromEulerAnglesYXZ(pitch, yaw, 0)
@@ -424,7 +455,12 @@ end
 local function enter()
 	local camera = workspace.CurrentCamera
 	local humanoid, root = bodyOf()
-	if active or not (camera and humanoid and root) or player:GetAttribute(LIFT) ~= nil then
+	-- already on, or in a lift car (its disc dimmed, by design): nothing to start
+	if active or player:GetAttribute(LIFT) ~= nil then
+		return
+	end
+	if camera == nil or humanoid == nil or root == nil then
+		warnOnce("photo mode needs a camera and a living character")
 		return
 	end
 	active = true
@@ -497,7 +533,7 @@ leave = function(restoreCamera: boolean)
 	local camera = workspace.CurrentCamera
 	if restoreCamera and camera ~= nil then
 		-- a subject that has left the game (a respawn) is not put back, nor the view it was seen in
-		local subject = saved.CameraSubject
+		local subject: Instance? = saved.CameraSubject
 		if subject ~= nil and not subject:IsDescendantOf(game) then
 			saved.CameraSubject, saved.CFrame, saved.Focus = nil, nil, nil
 		end
@@ -523,6 +559,7 @@ local function toggle()
 end
 
 -- ---------------------------------------------------------------- input
+-- Every input connection is script-lifetime: its GUI (ResetOnSpawn off) and UserInputService last the whole session.
 disc.Activated:Connect(enter)
 exitKey.button.Activated:Connect(function()
 	leave(true)
@@ -547,7 +584,7 @@ stepper(fovUp, function()
 end)
 -- UP and DOWN fly while a touch (or the mouse) holds them, lit meanwhile
 for _, entry in { { k = upKey, d = 1 }, { k = downKey, d = -1 } } do
-	entry.k.button.InputBegan:Connect(function(input)
+	entry.k.button.InputBegan:Connect(function(input: InputObject)
 		local t = input.UserInputType
 		if active and (t == Enum.UserInputType.Touch or t == Enum.UserInputType.MouseButton1) then
 			flying[input] = entry.d
@@ -556,8 +593,8 @@ for _, entry in { { k = upKey, d = 1 }, { k = downKey, d = -1 } } do
 	end)
 end
 local function released(input: InputObject)
-	if flying[input] ~= nil then
-		local d = flying[input]
+	local d = flying[input]
+	if d ~= nil then
 		flying[input] = nil
 		local still = false
 		for _, other in flying do
@@ -573,7 +610,7 @@ local function isPress(t: Enum.UserInputType): boolean
 	return t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.MouseButton2 or t == Enum.UserInputType.Touch
 end
 
-UserInputService.InputBegan:Connect(function(input, processed)
+UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
 	if processed then
 		return
 	end
@@ -594,32 +631,34 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 end)
 
-UserInputService.InputChanged:Connect(function(input, processed)
+UserInputService.InputChanged:Connect(function(input: InputObject, processed: boolean)
 	if not active then
 		return
 	end
+	local turning = drag
 	local t = input.UserInputType
 	if t == Enum.UserInputType.MouseWheel and not processed then
 		local by = if input.Position.Z > 0 then -cfg("FovStep") else cfg("FovStep") -- wheel up narrows the view
 		fov = PhotoRules.step(fov, by, cfg("FovMin"), cfg("FovMax"))
 		readouts()
-	elseif drag ~= nil and ((drag.mouse and t == Enum.UserInputType.MouseMovement) or input == drag.input) then
+	elseif turning ~= nil and ((turning.mouse and t == Enum.UserInputType.MouseMovement) or input == turning.input) then
 		local d = input.Delta
-		drag.moved += d.Magnitude
-		local k = rate(cfg(if drag.mouse then "MouseLook" else "TouchLook"))
+		turning.moved += d.Magnitude
+		local k = rate(cfg(if turning.mouse then "MouseLook" else "TouchLook"))
 		yaw, pitch = PhotoRules.look(yaw, pitch, d.X, d.Y, k, PITCH_MAX)
 	end
 end)
 
-UserInputService.InputEnded:Connect(function(input)
+UserInputService.InputEnded:Connect(function(input: InputObject)
 	released(input)
-	if not active or drag == nil then
+	local turning = drag
+	if not active or turning == nil then
 		return
 	end
-	local ends = if drag.mouse then input.UserInputType == drag.input.UserInputType else input == drag.input
+	local ends = if turning.mouse then input.UserInputType == turning.input.UserInputType else input == turning.input
 	if ends then
-		local tap = PhotoRules.isTap(drag.moved, os.clock() - drag.at, cfg("TapSlop"), cfg("TapTime"))
-		if drag.mouse then
+		local tap = PhotoRules.isTap(turning.moved, os.clock() - turning.at, cfg("TapSlop"), cfg("TapTime"))
+		if turning.mouse then
 			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		end
 		drag = nil
@@ -630,6 +669,7 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 
 -- ---------------------------------------------------------------- what ends it
+-- script-lifetime, as the player's and the workspace's signals below; a Humanoid's Died ends with its character
 player:GetAttributeChangedSignal(LIFT):Connect(function()
 	if player:GetAttribute(LIFT) ~= nil then
 		leave(true)
