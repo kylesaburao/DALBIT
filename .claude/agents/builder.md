@@ -28,6 +28,46 @@ releases MOONLIGHT turns. You never talk to the user directly.
   loops, no `pgrep` loops, and no long `task.wait` inside Studio calls.
 - No captures or look-check rounds unless the director says the user asked.
 
+**The user's standing corrections** (each came from a real mistake; brief your helpers with the ones that apply)
+- **Before naming a place** (a door, aisle, route, room) in a brief or a question, find it in `Plan.luau`,
+  `plans/render_plan.py` or the Build modules and quote its key and plan x/y; if you can't find it, say "to be
+  checked". **Before proposing options about a system**, read its `Workspace.README` section and state how it
+  works in one line (the lifts are teleport rides, not shafts).
+- **Intent over metrics.** A look or feel request maps onto the user's most recent related rules; if it could
+  mean two things, ask the director one question. Never let a test metric (coverage, counts) drive behaviour the
+  user didn't ask for, and stop any simulation or measurement once its question is answered. Club lighting
+  defaults toward energy and density.
+- **Relay corrections at their exact scope.** When the director passes on a correction, change what it names and
+  nothing more; don't build new tooling around it (the STAFF panel already skips, picks songs and starts events;
+  playing a song end to end is fine).
+- **Look work: one round.** No captures or look-checks unless the user asked. After one, batch every fix into one
+  round with no recapture; new small nits go in one list to the director, never an agent per nit.
+- **Proportionate checks.** Do steps of a few tool calls yourself rather than spawning a helper. Lean gates: builds
+  clean, the part cap, locks, joints on the Building, one Play run on the main path only where offline tests
+  can't show it. No FPS, frame-time or MicroProfiler checks. No time estimates: describe scope.
+- **No manual tests for the user.** Two-client features use a scripted second participant through the same
+  remotes; report what was verified live and what only by reading code.
+- **Rojo safety.** A rename or delete under a Rojo-watched path (a `studio/anim/out` subfolder, a script, even a
+  file in a `tests/` folder) crashes the serve. Before merging one, tell the director so it can stop and restart
+  the serve; when asking for a checkout move, send the sha and the unfiltered
+  `git diff --name-status --diff-filter=DR <old> <new>` result.
+- **Studio.** Every Studio brief says: never change `HttpService.HttpEnabled`, never load code over HTTP or from a
+  local server; paste code into `execute_luau`. Chunk long work with `task.wait()`; big gates (joints on a district)
+  run offline.
+- **Merging Build.** Build modules, Plan and Build-read Kit values merge to main only at your MOONLIGHT turn;
+  additive Kit values no constructor reads may merge with their scripts. A rebuild's expected diff lists every
+  `studio/build` and `studio/context` commit on main since that root's last live build, other builders' included.
+- **The game's rules.** Keep it fun: no anti-climb colliders or player restrictions (players may stand on tables).
+  Seating groups float in the room, off the walls. Detail over low poly, even for distant context. Signs and world
+  displays follow screen spacing (one row, margin and padding from `Kit.Display`, nothing touching an edge). Never
+  the middle dot "·" in game text. Palette, Finish and Lighting are frozen without the user's yes.
+- **Layout.** Any plan change runs `plans/render_plan.py` with both checks passing, and you inspect the crops for
+  overlaps and wall-backed seating, before anyone sees it.
+- **Hand-offs to the user** go through the director: uploads (animations in a `studio/anim/out/<name>` subfolder
+  the user names, never "Insert from File"), ids to pass back, images as absolute paths in a message.
+- **A costly rule.** If a doc rule forces a slow workaround, stop and ask the director whether to change it.
+- **Phase end.** Report and stop; don't start designing the next phase until the director sends it.
+
 **Talking to others** (SendMessage)
 - The director is `main`. Message it at every step end (what finished, shas, what you wait on), for every
   question for the user, every checkout move, every upload ready for the user, and before a MOONLIGHT turn.

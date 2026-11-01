@@ -41,6 +41,12 @@ against. The builder who sent you decides scope; you don't widen it.
   `Parent` last. Prefer events and attribute signals to polling loops, and allocate nothing per frame.
 - **Screen text** is upper case with spacing from `Kit.Display` (NPC chat bubbles are sentence case). Never use
   the middle dot "·" in any game text.
+- **World displays and signs** follow the same spacing as screen UI: one row unless designed otherwise, a
+  margin inside the frame and padding inside sections, all from `Kit.Display`; nothing touches an edge,
+  divider or other text.
+- **Keep it fun.** No colliders or checks that restrict players for realism (players may climb and stand on
+  tables). No FPS or frame-time instrumentation.
+- **Studio safety in code.** Never turn on `HttpService.HttpEnabled` or load code over HTTP.
 - **Comments** say what is true now, with no history ("was X", "previously").
 - **Guidance:** functions of about 60 lines or fewer, nesting at most about 4 deep; PascalCase for modules and
   types, camelCase for functions and locals, UPPER_CASE for constants; constant tables `table.freeze`d; clients
@@ -64,6 +70,10 @@ against. The builder who sent you decides scope; you don't widen it.
 - Commit on the branch the brief names, in its worktree, with `git add <paths>` for your files only. Never merge
   into main, push, rebase shared branches or force anything, unless the brief says so.
 - Never edit `default.project.json`, the roadmap, the briefs or the director's docs.
+- Renaming or deleting a file or folder under a Rojo-mapped path crashes the director's serve when it reaches
+  main. Avoid it where you can, and list every rename and delete in your report so the builder warns the
+  director before merging.
+- Do what the brief asks, at its scope. Don't add tooling, options or tests the brief didn't ask for.
 
 **Report** (your final message), short:
 - what changed: the files, the public API added or changed, and the new Kit keys;

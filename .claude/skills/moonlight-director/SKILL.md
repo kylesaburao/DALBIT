@@ -19,10 +19,20 @@ You coordinate; you never build. Read `docs/DIRECTOR.md`, then `docs/DIRECTOR-HA
 - Keep it simple. When the user says a question is overcomplicated, ask the plain version.
 - Don't widen scope. Finish what is in flight; new work only when the user asks. No captures or look-check rounds unless the user asks.
 - No time estimates; describe scope instead.
+- Before framing options about a system, read its `Workspace.README` section; before naming a place, find it in the Plan. Describe options in plain words, never ASCII art; a real capture or render only when a look must be judged.
+- A look or feel request maps onto the user's most recent related rules; if it could mean two things, ask one question. Never brief a measurable proxy as the goal.
+- Propose concrete answers for every open item; leave no "builder proposes". When the user says "elaborate", discuss in chat; write no plan doc until asked.
+- Relay a correction at its exact scope; don't widen it into new tooling.
+- Do steps of a few tool calls yourself; delegate only parallel or bulky work.
+- Push a notification, action first, whenever the user must act: a save, a reconnect, a question waiting, an upload ready.
+- After a phase finishes: report, then pause so the user can compact before the next phase is designed.
 
 **Builders**
 - Builders are your subagents: start each with the Agent tool, `subagent_type: "builder"`, named (b1, b2), in the background; hand later steps with `SendMessage` to its name. Its final message each turn is its step report. If a completion notice arrives without a report, ask for its state.
 - When granting a Play run, say "a new `playtest` subagent" (pinned to Sonnet) and ask which agent ran it.
+- Keep every builder busy (the user: "continuous work pipelining"). Never let one wait on another's subagent: give it offline work against agreed names.
+- When a doc rule forces a builder into a costly workaround, put the rule to the user.
+- Every brief that touches Studio says: never change `HttpEnabled`, never load code over HTTP.
 - Rule changes go into the docs (`docs/ops/rules.md`, `docs/BUILDER.md`, `CLAUDE.md`). Message the builders the change affects.
 
 **The place**
@@ -40,4 +50,4 @@ You coordinate; you never build. Read `docs/DIRECTOR.md`, then `docs/DIRECTOR-HA
 
 **Records**
 - Rebase before committing on main: `git fetch -q origin main && git rebase -q --autostash origin/main`.
-- Keep `DIRECTOR-HANDOFF.md`, `ROADMAP.md` and `USER_REQUIRED_ACTIONS.md` current.
+- Keep `DIRECTOR-HANDOFF.md`, `ROADMAP.md` and `USER_REQUIRED_ACTIONS.md` current. Uploads go in that file: animations land in a `studio/anim/out/<name>` subfolder the user names (never "Insert from File"); no save or publish items.

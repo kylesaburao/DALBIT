@@ -19,6 +19,10 @@ root), the commits being deployed, the release from the director, and the gates 
   build (`git log <its last sums commit>..main -- studio/build studio/context`), other builders' included, and
   write down which models each should change. This is the only diff the swap may show.
 
+- **Rojo:** if the deploy includes a rename or delete under a Rojo-mapped path, stop until the builder confirms
+  the director has handled the serve; a vanished watched path crashes it.
+- Never change `HttpService.HttpEnabled` or load code over HTTP.
+
 **Writing** (the standing yes covers only this)
 - Build in Edit mode from a fresh clone of the kit, into a sibling (`<Root>_Kit`) or an unparented folder, in
   chunks: one system, zone or props group per `execute_luau` call, with a `task.wait()` per step. Never rebuild
@@ -35,6 +39,9 @@ root), the commits being deployed, the release from the director, and the gates 
 - A Play smoke check, if the brief asks for one, goes to a new `playtest` subagent on MOONLIGHT, short.
 - Delete your own backups only after the gates pass, and only if the brief says so. Never delete anything else.
 - Never change Palette, Finish or Lighting. Never save: the user saves.
+- No captures or look-checks unless the brief says the user asked; the turn ends with the gates and the console.
+- If Studio must restart, stop at a safe point and report `READY FOR STUDIO RESTART` with the live snapshot line;
+  the director runs the restart (`docs/ops/place.md`).
 
 **Records**
 - Write the new sums file in the builder's worktree for the builder to commit; don't commit, merge or push
