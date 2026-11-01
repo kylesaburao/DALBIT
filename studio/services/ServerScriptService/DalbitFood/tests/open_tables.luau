@@ -1,5 +1,5 @@
 -- Offline tests for the table classes and the Open tables (brief 31 B4; brief 22 items 44 and 46; interfaces.md "6b3"
--- C6 and C8): Tables' classes (classOf from the registry, memberOf, edgeDistance, reachOf), TableHolds (what a table
+-- C6 and C8): Tables' classes (classOf from the registry, memberOf, orderOf, edgeDistance, reachOf), TableHolds (what a table
 -- holds, as the order limits count it) and TableWatch (the tablet's screen, the Open table's clearing timer). Run from
 -- the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/open_tables.luau
