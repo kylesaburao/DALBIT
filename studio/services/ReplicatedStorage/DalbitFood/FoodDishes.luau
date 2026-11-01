@@ -6,8 +6,9 @@
 --   FoodDishes.plateSize(cutKind, n), platePieceAt(cutKind, n, i), plateTop()   the stone plate's layout
 --   FoodDishes.meatPlate(parent, x, y, z, yaw, cutKind, n, opts?) .pieces (FoodMeat.meat), .length, .width
 --   FoodDishes.banchan(parent, x, y, z, yaw, food, opts?)         a dish of `food` (a Kit.Finish.Banchan entry), full
---   FoodDishes.setLevel(model, stage)                             shows a model's contents at "full", "half", "little"
---                                                                 or "empty"
+--   FoodDishes.setLevel(model, stage, at?)                        shows a model's contents at "full", "half", "little"
+--                                                                 or "empty"; `at` (FoodActRules.stepAt: a shared
+--                                                                 dish's share left) steps it within the stage
 --   FoodDishes.piece(parent, x, y, z, yaw, food, kind, name, opts?)   one pile piece of `kind` on its own (a laid morsel)
 --   FoodDishes.wellTop()                                          the plate's well over its foot: where food on it stands
 -- ModuleScript at ReplicatedStorage.DalbitFood.FoodDishes. Mirror of
@@ -323,22 +324,50 @@ local function pile(m: Instance, x: number, y: number, zFloor: number, ri: numbe
 	end
 end
 
--- Show a model's contents at `stage` ("full", "half", "little" or "empty"): parts carrying Keep show while their
--- Keep is at least the stage's index, and hide (Transparency 1) otherwise.
-function FoodDishes.setLevel(model: Instance, stage: string)
+-- whether part a shows before part b goes: the higher first (the top of a pile goes first), then by place, so every
+-- client hides the same parts
+local function goesFirst(a: BasePart, b: BasePart): boolean
+	local pa, pb = a.Position, b.Position
+	if pa.Y ~= pb.Y then
+		return pa.Y > pb.Y
+	elseif pa.X ~= pb.X then
+		return pa.X < pb.X
+	end
+	return pa.Z < pb.Z
+end
+
+-- Show a model's contents at `stage` ("full", "half", "little" or "empty"): parts carrying Keep k form band k, shown
+-- while the stage's index is at most k. `at` (the place on the stages' scale FoodActRules.stepAt gives a shared dish's
+-- share left, from the stage's index to the next's) hides that much of the band being eaten, its top parts first.
+function FoodDishes.setLevel(model: Instance, stage: string, step: number?)
 	local idx = table.find(S.V.Levels, stage)
 	assert(idx, "FoodDishes.setLevel: no stage " .. tostring(stage))
+	local at = if step ~= nil then math.clamp(step, idx, idx + 1) else idx
 	model:SetAttribute(ATTR.Level, stage)
+	local bands: { [number]: { BasePart } } = {}
 	for _, p in model:GetDescendants() do
 		local k = p:GetAttribute(ATTR.Keep)
 		if k ~= nil then
 			-- keep() marks only parts, with their own transparency beside the index
-			local t0 = p:GetAttribute(ATTR.T0)
 			assert(
-				p:IsA("BasePart") and type(k) == "number" and type(t0) == "number",
+				p:IsA("BasePart") and type(k) == "number" and type(p:GetAttribute(ATTR.T0)) == "number",
 				"FoodDishes.setLevel: a Keep without its part's T0"
 			)
-			p.Transparency = if idx <= k then t0 else 1
+			local band = bands[k]
+			if band == nil then
+				band = {}
+				bands[k] = band
+			end
+			table.insert(band, p)
+		end
+	end
+	for k, parts in bands do
+		local gone = math.clamp(math.floor((at - k) * #parts + 0.5), 0, #parts)
+		if gone > 0 and gone < #parts then
+			table.sort(parts, goesFirst)
+		end
+		for i, p in parts do
+			p.Transparency = if i <= gone then 1 else p:GetAttribute(ATTR.T0) :: number
 		end
 	end
 end
