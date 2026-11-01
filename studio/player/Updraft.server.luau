@@ -1,3 +1,4 @@
+--!strict
 -- The updraft (brief 30, README section 32), on the server. It publishes the fall edges and Kit.Updraft for the
 -- clients, announces every carry's gust, and keeps the net.
 --   Publish: ReplicatedStorage.DalbitPlayer.UpdraftConfig (Kit.Updraft.Config), a Configuration with NetBottom (the
@@ -14,7 +15,10 @@
 --   The net: a root still in the net NetGrace after it got there (NetLatency for one too far for a gust: Direct),
 --   which its client would have lifted out by then, and NetLatency past the end of its gust's carry (never while
 --   its client may still carry it), is set down by the server at its set-down point, standing and facing in, with a
---   Direct gust. A scan that errors is warned once per message and the next scan runs.
+--   Direct gust. A scan that errors is warned once per message and the next scan runs; a set-down whose streaming
+--   request fails is warned once per message (the body is set down all the same).
+-- Connections: the GustRequest and PlayerRemoving last the script's lifetime (the published Configuration never
+-- changes).
 -- Script (RunContext Legacy) at ServerScriptService.DalbitPlayer.Updraft. Mirror of studio/player/Updraft.server.luau
 -- in the project folder.
 local Players = game:GetService("Players")
@@ -61,7 +65,7 @@ for _, e in edges do
 	end
 	for i, q in e.pieces do
 		local pc = Instance.new("Configuration")
-		pc.Name = "Piece" .. i
+		pc.Name = Names.Instance.Piece .. i
 		for _, k in Rules.PIECE do
 			pc:SetAttribute(k, q[k])
 		end
@@ -105,18 +109,29 @@ local function gust(model: Model, kind: string)
 end
 
 -- the server's set-down: standing on zone z's set-down point, facing in (as the client's Direct)
-local function stand(p: Player, model: Model, humanoid: Humanoid, root: BasePart, z)
+local streamWarned: { [string]: boolean } = {}
+local function streamAround(p: Player, at: Vector3)
+	local ok, err = pcall(p.RequestStreamAroundAsync, p, at)
+	local msg = tostring(err)
+	if not ok and not streamWarned[msg] then
+		streamWarned[msg] = true
+		warn("Updraft: a set-down's streaming request failed: " .. msg)
+	end
+end
+local function stand(p: Player, model: Model, humanoid: Humanoid, root: BasePart, z: Rules.Zone)
 	local e = z.edge
 	local at = Kit.world(Rules.toPlan(e, z.ra, z.ro, z.rh + humanoid.HipHeight + root.Size.Y / 2))
 	local inward = Kit.world(Rules.vecPlan(e, 0, -1, 0)) - ORIGIN
 	model:PivotTo(CFrame.lookAt(at, at + inward) * root.CFrame:ToObjectSpace(model:GetPivot()))
 	root.AssemblyLinearVelocity = Vector3.zero
-	task.spawn(pcall, p.RequestStreamAroundAsync, p, at)
+	task.spawn(streamAround, p, at)
 end
 
-local state = {} -- player -> { inZone, busyUntil (its gust's end: UpdraftRules.announce), netSince }
+-- a player's scan state: inside a zone, its gust's end (UpdraftRules.announce), since when it is in the net
+type Scan = { inZone: boolean, busyUntil: number, netSince: number? }
+local state: { [Player]: Scan } = {}
 
-local function stateOf(p: Player)
+local function stateOf(p: Player): Scan
 	local s = state[p]
 	if s == nil then
 		s = { inZone = false, busyUntil = 0 }
@@ -130,7 +145,7 @@ local function scan()
 	local now = os.clock()
 	for _, p in Players:GetPlayers() do
 		local model = p.Character
-		local humanoid = if model ~= nil then model:FindFirstChildOfClass(Names.Class.Humanoid) else nil
+		local humanoid = if model ~= nil then model:FindFirstChildOfClass(Names.Class.Humanoid) :: Humanoid? else nil
 		local root = if humanoid ~= nil then humanoid.RootPart else nil
 		if model == nil or humanoid == nil or root == nil or humanoid.Health <= 0 then
 			state[p] = nil
@@ -151,9 +166,10 @@ local function scan()
 			s.netSince = nil
 			continue
 		end
-		s.netSince = s.netSince or now
+		local since = if s.netSince ~= nil then s.netSince else now
+		s.netSince = since
 		local grace = if zone.kind == KIND.Direct then U.NetLatency else U.NetGrace
-		if now - s.netSince >= grace and now >= s.busyUntil + U.NetLatency then
+		if now - since >= grace and now >= s.busyUntil + U.NetLatency then
 			stand(p, model, humanoid, root, zone)
 			if Rules.announce(s, KIND.Direct, now, U) then
 				gust(model, KIND.Direct)
@@ -163,10 +179,10 @@ local function scan()
 	end
 end
 
--- a client's own Direct set-down: its gust, once per carry like any other
+-- a client's own Direct set-down: its gust, once per carry like any other (for the script's lifetime)
 request.OnServerEvent:Connect(function(p: Player)
 	local model = p.Character
-	local humanoid = if model ~= nil then model:FindFirstChildOfClass(Names.Class.Humanoid) else nil
+	local humanoid = if model ~= nil then model:FindFirstChildOfClass(Names.Class.Humanoid) :: Humanoid? else nil
 	if
 		model ~= nil
 		and humanoid ~= nil
@@ -177,16 +193,23 @@ request.OnServerEvent:Connect(function(p: Player)
 	end
 end)
 
-Players.PlayerRemoving:Connect(function(p)
+-- for the script's lifetime
+Players.PlayerRemoving:Connect(function(p: Player)
 	state[p] = nil
 end)
 
-local warned = {}
+-- every Scan; a scan that errors is warned once per message
+local warned: { [string]: boolean } = {}
+local failure: string? = nil
+local function caught(err: any)
+	failure = tostring(err)
+end
 while true do
 	task.wait(U.Scan)
-	local ok, err = pcall(scan)
-	local msg = tostring(err)
-	if not ok and not warned[msg] then
+	failure = nil
+	xpcall(scan, caught)
+	local msg = failure
+	if msg ~= nil and not warned[msg] then
 		warned[msg] = true
 		warn("Updraft scan: " .. msg)
 	end
