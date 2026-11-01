@@ -20,8 +20,15 @@
 -- ModuleScript at ServerScriptService.DalbitSky.SkyCarriers. Mirror of studio/sky/SkyCarriers.luau in the project
 -- folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
 local N = require(ReplicatedStorage.DalbitSky.SkyNames)
+
+-- the modules passed in, typed from their fixed places (types only; Sky requires them)
+type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
+type Streak = typeof(require(ServerStorage.DalbitBuild.Kit).Atmosphere.Rain.Streak)
+type PlanApi = typeof(require(ServerStorage.DalbitBuild.Plan))
+type ContextPlanApi = typeof(require(ServerStorage.DalbitContext.ContextPlan))
 
 local SkyCarriers = {}
 
@@ -42,7 +49,7 @@ type Frames = {
 	down: Vector3,
 }
 
-local function frames(Kit: any): Frames
+local function frames(Kit: KitApi): Frames
 	local origin: Vector3 = Kit.world(0, 0, 0)
 	local function worldDir(x: number, y: number, z: number): Vector3
 		return (Kit.world(x, y, z) - origin).Unit
@@ -95,7 +102,7 @@ end
 -- exactly on the line, and Vector3 and CFrame hold float32 (about 3e-5 at the plate's coordinates)
 local EPS = 1e-3
 
-function SkyCarriers.clouds(Kit: any, Plan: any, CP: any): { Carrier }
+function SkyCarriers.clouds(Kit: KitApi, Plan: PlanApi, CP: ContextPlanApi): { Carrier }
 	local f = frames(Kit)
 	local C = CP.CLOUDS
 	local out: { Carrier } = {}
@@ -118,7 +125,7 @@ function SkyCarriers.clouds(Kit: any, Plan: any, CP: any): { Carrier }
 end
 
 -- Drop carriers outside the main floor's glass and the lower floor's tinted runs
-local function drops(Kit: any, Plan: any, f: Frames, out: { Carrier })
+local function drops(Kit: KitApi, Plan: PlanApi, f: Frames, out: { Carrier })
 	local Dr = Kit.Atmosphere.Rain.Drop
 	local PLATE, G = Plan.PLATE, Plan.GLASS_IN
 	local w = PLATE - G
@@ -178,7 +185,7 @@ type Edge = { n: { number }, along: Vector3, rise: number, inset: number }
 -- for which the box's worst corner, at its start and where it reaches Plan.Z_DECK_BOT, stays on or outside the plate's
 -- edge (asserted after). Below the deck bottom the own tower's curtain wall (Context.ownTower, opaque) hides any that
 -- drift on into it.
-local function solveEdge(name: string, e: Edge, St: any, Plan: any, f: Frames, fall: Vector3, lean: number)
+local function solveEdge(name: string, e: Edge, St: Streak, Plan: PlanApi, f: Frames, fall: Vector3, lean: number)
 	local o = St.out
 	local largest = Vector3.new(St.run, o, St.depth)
 	local rot = frame(Vector3.zero, fall, e.along)
@@ -199,7 +206,7 @@ local function solveEdge(name: string, e: Edge, St: any, Plan: any, f: Frames, f
 end
 
 -- no streak's start, nor where it reaches the deck bottom, is over the plate: on one side of it, both are outside
-local function assertStreaksClear(Kit: any, Plan: any, out: { Carrier }, fall: Vector3)
+local function assertStreaksClear(Kit: KitApi, Plan: PlanApi, out: { Carrier }, fall: Vector3)
 	local PLATE = Plan.PLATE
 	local bottomY = Kit.world(0, 0, Plan.Z_DECK_BOT).Y
 	local function outside(p: Vector3): { number }
@@ -221,7 +228,7 @@ local function assertStreaksClear(Kit: any, Plan: any, out: { Carrier }, fall: V
 end
 
 -- Streak strips round the plate's edge, cut along the edge into pieces of at most St.run
-local function streaks(Kit: any, Plan: any, f: Frames, out: { Carrier })
+local function streaks(Kit: KitApi, Plan: PlanApi, f: Frames, out: { Carrier })
 	local St = Kit.Atmosphere.Rain.Streak
 	local PLATE = Plan.PLATE
 	local alongX, alongY = f.worldDir(1, 0, 0), f.worldDir(0, 1, 0)
@@ -267,7 +274,7 @@ end
 -- A strip outside each open end of the portal, its box's top at the soffit, slanting in: a streak falling the
 -- floor-to-soffit `height` travels Po.reach in, and lives that fall, so each ends on the floor or within the main
 -- slab below it (asserted).
-local function portals(Kit: any, Plan: any, f: Frames, out: { Carrier })
+local function portals(Kit: KitApi, Plan: PlanApi, f: Frames, out: { Carrier })
 	local Po, St = Kit.Atmosphere.Rain.Portal, Kit.Atmosphere.Rain.Streak
 	local PLATE = Plan.PLATE
 	local alongX = f.worldDir(1, 0, 0)
@@ -299,7 +306,7 @@ local function portals(Kit: any, Plan: any, f: Frames, out: { Carrier })
 	end
 end
 
-function SkyCarriers.rain(Kit: any, Plan: any): { Carrier }
+function SkyCarriers.rain(Kit: KitApi, Plan: PlanApi): { Carrier }
 	local f = frames(Kit)
 	local out: { Carrier } = {}
 	drops(Kit, Plan, f, out)

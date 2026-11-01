@@ -45,8 +45,10 @@ local NightCount = {}
 
 export type Night = { number: number, event: boolean, dark: boolean }
 export type Count = { count: number, seen: number, clock: boolean }
+-- the part of a Kit.Atmosphere that cycle reads
+export type Cycle = { Segments: { { from: string, seconds: number } }, Night: { from: string, to: string } }
 
-function NightCount.cycle(atmosphere: any): (number, number, number)
+function NightCount.cycle(atmosphere: Cycle): (number, number, number)
 	local startOf: { [string]: number }, period = {}, 0
 	for _, seg in atmosphere.Segments do
 		startOf[seg.from] = period
