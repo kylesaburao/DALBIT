@@ -9,7 +9,8 @@
 --       -- deck, counting the tracks it mixes in), Out (handed back, walking out to the hand-over point; the request
 --       -- leaves the board once it has left the booth and its trip is over: the body given back). In the event, a
 --       -- B2B DJ heading for a waiting spot Hina or the guest holds stays out (the event started mid-set); the benched
---       -- B2B DJs walk back in once the guest has left the booth
+--       -- B2B DJs walk back in once the guest has left the booth. The guest DJ says its set's end line at its hand-back
+--       -- (ClubLifeSpeech.setEnd; ClubLifeBooth.handover leaves the guest's to it)
 --   ClubLifeGuest.heldSides() -> { [number]: boolean }
 --       -- the waiting spots' sides held: by a DJ in the booth standing on one, or by a booth-bound trip not yet in it
 -- Mirror of studio/club/ClubLifeGuest.luau in the project folder.
@@ -20,6 +21,7 @@ local Rules = require("./ClubLifeRules")
 local Music = require("./ClubLifeMusic")
 local Booth = require("./ClubLifeBooth")
 local Trip = require("./ClubLifeTrip")
+local Speech = require("./ClubLifeSpeech")
 
 local Kit, B2B, CueClock, GuestSet = D.Kit, D.B2B, D.CueClock, D.GuestSet
 local C = Kit.ClubLife
@@ -177,6 +179,9 @@ local function stepDeck(g: S.Guest)
 	end
 	local taker = S.djs[if S.eventOn then B2B.nextPrimary(i, #S.djs) else 1]
 	if over and taker ~= nil and not taker.moving and not taker.aside then
+		if body ~= nil then
+			Speech.setEnd(body)
+		end
 		Booth.handover(table.find(S.djs, taker) :: number)
 		if S.djs[S.primary] ~= g.npc then
 			endGuest(g, not g.req.stopped)
