@@ -338,9 +338,8 @@ end)
 -- ---------------------------------------------------------------- CHEERS TO ALL and the food's toast
 -- DalbitFood's names (FoodNames, required by its static path, as ClubNames is above), its server folder (FoodNames'
 -- own) and the two modules CHEERS TO ALL needs: Eat (Eat.toast, the toast path) and ReplicatedStorage.DalbitFood's
--- Hand (Hand.itemKind, Hand.isDrink: which held kinds are drinks). FoodNames names no Hand, so its name is written once
--- here. Found at the first CHEERS, nil (warned once) while any is missing or fails to load
-local FOOD_HAND = "Hand"
+-- Hand (Hand.itemKind, Hand.isDrink: which held kinds are drinks; FoodNames.MODULE.Hand). Found at the first CHEERS, nil
+-- (warned once) while any is missing or fails to load
 type Food = { eat: EatT, hand: HandT }
 local food: Food? = nil
 
@@ -354,7 +353,7 @@ local function foodModules(): Food?
 		local server = namesModule.Parent :: Instance
 		local eatModule = server:FindFirstChild(names.MODULE.Eat)
 		local shared = ReplicatedStorage:FindFirstChild(names.MODULE.Shared)
-		local handModule = if shared ~= nil then shared:FindFirstChild(FOOD_HAND) else nil
+		local handModule = if shared ~= nil then shared:FindFirstChild(names.MODULE.Hand) else nil
 		assert(eatModule ~= nil and eatModule:IsA(MODULE_SCRIPT), "no ServerScriptService.DalbitFood.Eat")
 		assert(handModule ~= nil and handModule:IsA(MODULE_SCRIPT), "no ReplicatedStorage.DalbitFood.Hand")
 		return { eat = require(eatModule) :: EatT, hand = require(handModule) :: HandT }
