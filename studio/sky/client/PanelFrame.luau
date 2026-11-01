@@ -10,8 +10,8 @@
 -- CornerRadius, PanelPadding, ScrollPadding more on the right) inset by the hairline's thickness, left of the disc and
 -- centred on it as far as the screen's ScreenMargin allows; the heading STAFF alone on its row, HudLines' rule, then
 -- the list: a ScrollingFrame as tall as its content, at most the Panel's MaxHeight of the screen and never past
--- ScreenMargin from the screen's top or bottom, its thin scroll bar (Unit wide) centred in the sheet's right padding
--- (PanelLayout.scroll) so the sections keep the content width whether it shows or not.
+-- ScreenMargin from the screen's top or bottom, its thin scroll bar (ScrollBarWidth) centred in the sheet's right
+-- padding (PanelLayout.scroll) so the sections keep the content width whether it shows or not.
 --   PanelFrame.new(ui, player, edgeSlot) -> Shell
 --     ui: PanelUi's kit; player: the local player; edgeSlot: ReplicatedStorage.DalbitPlayer.EdgeSlot.
 --   frame.gui, frame.panel, frame.toggle   the ScreenGui, the CanvasGroup and the disc
@@ -146,7 +146,7 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edgeSlot: EdgeSlotApi): 
 	local panel, sheet = sheetOf(ui, gui)
 	ui.row(ui.section(sheet), v.Title)
 	ui.rule(sheet)
-	local barW, clip = v.Unit, math.ceil(k.RingWidth) + 1
+	local barW, clip = v.ScrollBarWidth, math.ceil(k.RingWidth) + 1
 	local geo = PanelLayout.scroll(ui.contentW, v.PanelPadding, v.ScrollPadding, barW, clip)
 	local list, holder, layout = listOf(ui, sheet, clip, geo)
 
