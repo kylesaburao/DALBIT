@@ -1,0 +1,360 @@
+--!strict
+-- The visible tray's carry, Life's side (brief 22 item 42; docs/detail-notes/6b/interfaces.md "6b3" C6 "The visible
+-- tray"): which trays a server holds, when they are set down, and what FoodBus.Delivered says afterwards. Pure Luau with
+-- no requires and no Roblox API: every instance is opaque and every act on one goes through the Ops the runtime passes
+-- in (LifeJobs fills them), so the offline test (tests/traycarry.luau) drives it.
+--
+-- A tray set is one Kitchen ticket's trays (FoodBus.trayFor's list, bottom first), kept in the sets book by ticket id
+-- (LifeState's trays) from the moment they are filled until the ticket is delivered (TrayCarry.finish). It is filled
+-- once: at a Carry's pickup, or for a tray that rides the service car when its runner takes the Lift job. A fill that
+-- gives no tray (FoodBus.trayFor not filled, an error, nil or an empty list) is warned and marks the set missing: that
+-- ticket is delivered as before (Delivered with no carried), so nothing is lost.
+-- Two trays (or more, when a server carries two tickets) are stacked on the one weld point at the grip hand, each board
+-- welded on the one below a rise clear of its pieces (TrayCarry.rise), the one-handed CarryTray animation holding the
+-- bottom board. For the service car's rack, whose load takes one Model a ticket, two trays go into one holder Model
+-- (PrimaryPart the bottom board) and come out of it as they come off the rack.
+-- A server's hand: the sets it holds, the stack's welds and the grip's weld. Each step (TrayCarry.handStep) it takes
+-- the ready sets of the tickets it carries now (a Carry from its pickup to the table, a Lift from the pass to the
+-- service car). A set it no longer carries is kept when it was set down (empty, or full when its table was gone),
+-- handed back to the rack's load when it was a Lift's, and otherwise (a Carry given back or dropped) destroyed at once,
+-- so a second taker's fill never leaves two copies. At its post every tray it holds is destroyed.
+--
+--   TrayCarry.WHY                       the reasons a fill gives no tray (Ops.warn's reason): NoFood, NotList, Empty
+--   TrayCarry.WARN                      the other warnings' reasons: NotLaid (delivered with its trays not set down),
+--                                       NoHand (a server with no grip hand)
+--   TrayCarry.DELIVERY                  what Delivered does for a delivered ticket: Plain (fired as before, no carry),
+--                                       Carried (fired with carried = true), None (not fired: no tray was set down)
+--   TrayCarry.list(got) -> ({ Tray }?, why?)   trayFor's result as a list of trays, or nil and the reason
+--   TrayCarry.fill(sets, ticket, ops) -> Set   the ticket's set (its id's in the book, else filled now)
+--   TrayCarry.ready(set) -> boolean     whether a server may take it: trays, not on the rack, nobody holding it
+--   TrayCarry.rackModel(set, ops) -> Tray?     the one Model for the rack (the tray, or a holder of the stack); nil
+--                                       for a missing set
+--   TrayCarry.offRack(set, model, ops)  the rack's model back as the set's trays (a holder emptied and destroyed)
+--   TrayCarry.newHand() -> Hand
+--   TrayCarry.holds(hand) -> boolean    whether the hand holds any tray
+--   TrayCarry.handStep(hand, who, step, sets, ops)   step: { tickets (the ticket records it carries now), lift (they
+--                                       are a Lift's), atPost }; the hand as above, re-gripped when it changed
+--   TrayCarry.setDown(hand, id, ops) -> boolean?    at TraySetDown, the held set of ticket id: Ops.setDown once per
+--                                       tray; whether any returned true, or nil when the hand holds no such set
+--   TrayCarry.delivery(set?) -> Delivery
+--   TrayCarry.finish(sets, id, ops) -> Delivery   the ticket was delivered: its set leaves the book, and a set never
+--                                       set down is warned and, when nobody holds it and it is off the rack, destroyed
+--   TrayCarry.prune(sets, alive, ops)   destroys the sets of tickets gone (alive(id) false) that nobody holds and that
+--                                       are off the rack
+--   TrayCarry.clear(sets, ops)          destroys every set in the book (the house going)
+--   TrayCarry.rise(top, gap, half) -> number   a stacked board's centre above the one below it: the lower tray's top
+--                                       over its board's centre, the gap, the upper board's half thickness
+-- Mirror of studio/npc/TrayCarry.luau in the project folder.
+local TrayCarry = {}
+
+-- an instance the runtime made (a tray Model, a holder, a weld): opaque here
+export type Tray = any
+
+export type Ops = {
+	-- FoodBus.trayFor(ticket)'s result, or nil when the food side is not running (an error is warned and nil)
+	fill: (ticket: any) -> any,
+	-- FoodBus.setDown(ticket, tray): true when its pieces are laid (an error is warned and false)
+	setDown: (ticket: any, tray: Tray) -> boolean,
+	-- welds each tray on the one below it (TrayCarry.rise); the welds
+	stack: (trays: { Tray }) -> { Tray },
+	-- destroys welds
+	unweld: (welds: { Tray }) -> (),
+	-- one Model holding the trays, PrimaryPart the bottom board
+	bundle: (trays: { Tray }) -> Tray,
+	-- the trays out of the holder (unparented), the holder destroyed
+	unbundle: (holder: Tray, trays: { Tray }) -> (),
+	-- the bottom tray welded at who's grip hand and every tray under its body; the weld, or nil (no hand: nothing moved)
+	grip: (who: any, trays: { Tray }) -> Tray?,
+	-- the trays unparented
+	loose: (trays: { Tray }) -> (),
+	destroy: (tray: Tray) -> (),
+	-- a rate-limited warning, by its reason
+	warn: (reason: string, message: string) -> (),
+}
+
+export type Set = {
+	ticket: any, -- Kitchen's ticket record (its key follows a move)
+	id: number,
+	trays: { Tray },
+	missing: boolean,
+	holder: any?, -- the server whose hand has it
+	lift: boolean, -- taken for a Lift: it goes back for the rack's load
+	rack: Tray?, -- the Model on (or for) the service car's rack
+	welds: { Tray }, -- the stack's welds while it is bundled for the rack
+	laid: boolean, -- set down (TrayCarry.setDown ran)
+	carried: boolean, -- some setDown returned true
+}
+
+export type Hand = { sets: { Set }, welds: { Tray }, grip: Tray? }
+
+export type Step = { tickets: { any }, lift: boolean, atPost: boolean }
+
+export type Why = "NoFood" | "NotList" | "Empty"
+export type Delivery = "Plain" | "Carried" | "None"
+
+TrayCarry.WHY = table.freeze({
+	NoFood = "NoFood" :: Why,
+	NotList = "NotList" :: Why,
+	Empty = "Empty" :: Why,
+})
+
+TrayCarry.DELIVERY = table.freeze({
+	Plain = "Plain" :: Delivery,
+	Carried = "Carried" :: Delivery,
+	None = "None" :: Delivery,
+})
+
+-- the warnings' reasons other than a fill's
+local WARN = table.freeze({ NotLaid = "NotLaid", NoHand = "NoHand" })
+TrayCarry.WARN = WARN
+
+local MODULE = "TrayCarry: "
+
+local function ticketName(ticket: any): string
+	return "ticket " .. tostring(if type(ticket) == "table" then ticket.id else ticket)
+end
+
+function TrayCarry.list(got: any): ({ Tray }?, Why?)
+	if got == nil then
+		return nil, TrayCarry.WHY.NoFood
+	end
+	if type(got) ~= "table" then
+		return nil, TrayCarry.WHY.NotList
+	end
+	local out = {}
+	for _, tray in ipairs(got) do
+		if tray ~= nil then
+			table.insert(out, tray)
+		end
+	end
+	if #out == 0 then
+		return nil, TrayCarry.WHY.Empty
+	end
+	return out, nil
+end
+
+function TrayCarry.fill(sets: { [number]: Set }, ticket: any, ops: Ops): Set
+	local id = ticket.id
+	local have = sets[id]
+	if have ~= nil then
+		return have
+	end
+	local trays, why = TrayCarry.list(ops.fill(ticket))
+	if trays == nil then
+		ops.warn(
+			tostring(why),
+			MODULE
+				.. ticketName(ticket)
+				.. ": FoodBus.trayFor gave no tray ("
+				.. tostring(why)
+				.. "); it is delivered as before, not carried"
+		)
+	end
+	local set: Set = {
+		ticket = ticket,
+		id = id,
+		trays = if trays ~= nil then trays else {},
+		missing = trays == nil,
+		holder = nil,
+		lift = false,
+		rack = nil,
+		welds = {},
+		laid = false,
+		carried = false,
+	}
+	sets[id] = set
+	return set
+end
+
+function TrayCarry.ready(set: Set): boolean
+	return not set.missing and set.rack == nil and set.holder == nil and not set.laid
+end
+
+function TrayCarry.rackModel(set: Set, ops: Ops): Tray?
+	if set.missing or #set.trays == 0 then
+		return nil
+	end
+	if set.rack == nil then
+		if #set.trays == 1 then
+			set.rack = set.trays[1]
+		else
+			set.welds = ops.stack(set.trays)
+			set.rack = ops.bundle(set.trays)
+		end
+	end
+	return set.rack
+end
+
+function TrayCarry.offRack(set: Set, model: Tray, ops: Ops)
+	if model ~= set.trays[1] then
+		ops.unbundle(model, set.trays)
+	end
+	ops.unweld(set.welds)
+	set.welds = {}
+	set.rack = nil
+end
+
+function TrayCarry.newHand(): Hand
+	return { sets = {}, welds = {}, grip = nil }
+end
+
+function TrayCarry.holds(hand: Hand?): boolean
+	return hand ~= nil and #hand.sets > 0
+end
+
+local function destroySet(set: Set, ops: Ops)
+	ops.unweld(set.welds)
+	set.welds = {}
+	if set.rack ~= nil and set.rack ~= set.trays[1] then
+		ops.destroy(set.rack)
+	end
+	set.rack = nil
+	for _, tray in set.trays do
+		ops.destroy(tray)
+	end
+	set.trays = {}
+end
+
+-- the hand's trays, bottom first: its sets' in the order it took them
+local function trays(hand: Hand): { Tray }
+	local out = {}
+	for _, set in hand.sets do
+		for _, tray in set.trays do
+			table.insert(out, tray)
+		end
+	end
+	return out
+end
+
+-- the stack and the grip made again over the hand's trays
+local function regrip(hand: Hand, who: any, ops: Ops)
+	ops.unweld(hand.welds)
+	if hand.grip ~= nil then
+		ops.unweld({ hand.grip })
+	end
+	hand.welds, hand.grip = {}, nil
+	local all = trays(hand)
+	if #all == 0 then
+		return
+	end
+	hand.welds = ops.stack(all)
+	hand.grip = ops.grip(who, all)
+	if hand.grip == nil then
+		local name = if type(who) == "table" and who.name ~= nil then who.name else who
+		ops.warn(WARN.NoHand, MODULE .. tostring(name) .. " has no grip hand: its trays are carried unseen")
+	end
+end
+
+-- the sets it carries now, taken where they are ready; a set another server holds is filled again for this one
+local function take(hand: Hand, who: any, step: Step, sets: { [number]: Set }, ops: Ops): boolean
+	local changed = false
+	for _, ticket in step.tickets do
+		local set = TrayCarry.fill(sets, ticket, ops)
+		if set.holder ~= nil and set.holder ~= who and not set.laid then
+			sets[set.id] = nil
+			set = TrayCarry.fill(sets, ticket, ops)
+		end
+		if set.holder == nil and TrayCarry.ready(set) then
+			set.holder = who
+			set.lift = step.lift
+			table.insert(hand.sets, set)
+			changed = true
+		end
+	end
+	return changed
+end
+
+-- the sets it no longer carries: kept when set down, back for the rack when a Lift's, else destroyed; all at its post
+local function drop(hand: Hand, step: Step, sets: { [number]: Set }, ops: Ops): boolean
+	local carrying: { [any]: boolean } = {}
+	for _, ticket in step.tickets do
+		carrying[ticket.id] = true
+	end
+	local changed = false
+	for i = #hand.sets, 1, -1 do
+		local set = hand.sets[i]
+		if step.atPost or not (carrying[set.id] or set.laid) then
+			table.remove(hand.sets, i)
+			set.holder = nil
+			changed = true
+			if set.lift and not step.atPost and not set.laid then
+				ops.loose(set.trays)
+			else
+				destroySet(set, ops)
+				if sets[set.id] == set then
+					sets[set.id] = nil
+				end
+			end
+		end
+	end
+	return changed
+end
+
+function TrayCarry.handStep(hand: Hand, who: any, step: Step, sets: { [number]: Set }, ops: Ops)
+	local dropped = drop(hand, step, sets, ops)
+	local taken = if step.atPost then false else take(hand, who, step, sets, ops)
+	if dropped or taken then
+		regrip(hand, who, ops)
+	end
+end
+
+function TrayCarry.setDown(hand: Hand, id: number, ops: Ops): boolean?
+	for _, set in hand.sets do
+		if set.id == id then
+			if not set.laid then
+				set.laid = true
+				for _, tray in set.trays do
+					if ops.setDown(set.ticket, tray) then
+						set.carried = true
+					end
+				end
+			end
+			return set.carried
+		end
+	end
+	return nil
+end
+
+function TrayCarry.delivery(set: Set?): Delivery
+	if set == nil or set.missing or not set.laid then
+		return TrayCarry.DELIVERY.Plain
+	end
+	return if set.carried then TrayCarry.DELIVERY.Carried else TrayCarry.DELIVERY.None
+end
+
+function TrayCarry.finish(sets: { [number]: Set }, id: number, ops: Ops): Delivery
+	local set = sets[id]
+	sets[id] = nil
+	if set ~= nil and not set.missing and not set.laid then
+		ops.warn(
+			WARN.NotLaid,
+			MODULE .. ticketName(set.ticket) .. " was delivered without its trays set down; it is laid as before"
+		)
+		if set.holder == nil and set.rack == nil then
+			destroySet(set, ops)
+		end
+	end
+	return TrayCarry.delivery(set)
+end
+
+function TrayCarry.prune(sets: { [number]: Set }, alive: (id: number) -> boolean, ops: Ops)
+	for id, set in sets do
+		if set.holder == nil and set.rack == nil and not alive(id) then
+			sets[id] = nil
+			destroySet(set, ops)
+		end
+	end
+end
+
+function TrayCarry.clear(sets: { [number]: Set }, ops: Ops)
+	for id, set in sets do
+		sets[id] = nil
+		destroySet(set, ops)
+	end
+end
+
+function TrayCarry.rise(top: number, gap: number, half: number): number
+	return top + gap + half
+end
+
+return table.freeze(TrayCarry)

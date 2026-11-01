@@ -1,3 +1,4 @@
+--!strict
 -- What the server accepts from the MENU panel's remotes (phase 6b1; Kit.Food.Menu): pure Luau on plain values, driven by
 -- the offline tests (studio/services/ReplicatedStorage/DalbitFood/tests/menu.luau). Nothing a client sends is trusted:
 -- a table's key must be a short string, a basket must name known items with whole counts inside the limits, the
@@ -24,8 +25,27 @@ MenuRules.Reason = {
 	BadOrders = "BadOrders", -- an orders list that is not { id, items, state } entries
 	PlayerFull = "PlayerFull", -- the player's open items would pass MaxOpenPerPlayer (MenuData.Reason's)
 	TableFull = "TableFull", -- the table's open items would pass MaxOpenPerDiner times its seated diners (MenuData.Reason's)
+	TooSoon = "TooSoon", -- a request inside its kind's gap of the player's last (the limiter)
+	NotAGift = "NotAGift", -- a free refill sent as a gift (MenuServer's Gift)
+	NoRule = "NoRule", -- a gift while the runtime has set no gift rule (MenuServer's default onGift)
+	NotHere = "NotHere", -- a table the player may not order at or ask the check of (MenuServer's mayOrderAt, mayCheckAt)
 }
 local Reason = MenuRules.Reason
+
+-- the kinds of request the limiter rates, each held to V[kind .. "Gap"]
+MenuRules.KIND = table.freeze({ Order = "Order", Check = "Check", Gift = "Gift" })
+
+-- MenuData's type (a type only, never run: MenuRules.new takes the module)
+type MenuDataT = typeof(require(game.ReplicatedStorage.DalbitFood.MenuData))
+-- Kit.Food.Menu's values MenuRules reads, by name; the <Kind>Gap seconds by the indexer
+export type Values = {
+	States: string,
+	MaxKeyLength: number,
+	MaxLines: number,
+	MaxPerItem: number,
+	MaxPerOrder: number,
+	[string]: any,
+}
 
 export type Limiter = {
 	allow: (player: any, kind: string, now: number) -> boolean,
@@ -33,7 +53,12 @@ export type Limiter = {
 }
 export type Rules = {
 	tableKey: (key: any) -> (string?, string?),
-	basket: (basket: any, place: string?, attribute: ((name: string) -> any)?, open: any?) -> ({ [string]: number }?, string?),
+	basket: (
+		basket: any,
+		place: string?,
+		attribute: ((name: string) -> any)?,
+		open: any?
+	) -> ({ [string]: number }?, string?),
 	unlocked: (item: any, attribute: ((name: string) -> any)?) -> boolean,
 	orders: (list: any) -> ({ any }?, string?),
 	limiter: () -> Limiter,
@@ -45,7 +70,7 @@ function MenuRules.wait(last: number, now: number, gap: number): number
 	return math.max(0, last + gap - now)
 end
 
-function MenuRules.new(data, items: { any }, V): Rules
+function MenuRules.new(data: MenuDataT, items: { any }, V: Values): Rules
 	local rules = {} :: Rules
 	local states = {}
 	for _, state in string.split(V.States, ",") do
@@ -70,7 +95,12 @@ function MenuRules.new(data, items: { any }, V): Rules
 	-- given every item served there, every item (and its category's tab) unlocked for the player `attribute` reads
 	-- (Locked otherwise), and when `open` is given ({ player, table, seated }: the open items now, MenuData) its items
 	-- within the open-items caps (MenuData.full: PlayerFull, TableFull).
-	function rules.basket(basket: any, place: string?, attribute: ((name: string) -> any)?, open: any?): ({ [string]: number }?, string?)
+	function rules.basket(
+		basket: any,
+		place: string?,
+		attribute: ((name: string) -> any)?,
+		open: any?
+	): ({ [string]: number }?, string?)
 		local clean, reason = data.basket(items, basket)
 		if not clean then
 			return nil, reason
@@ -86,6 +116,9 @@ function MenuRules.new(data, items: { any }, V): Rules
 				return nil, Reason.TooMany
 			end
 			local item = data.find(items, key)
+			if item == nil then
+				return nil, data.Reason.UnknownItem -- data.basket keeps known items only
+			end
 			if place ~= nil and not table.find(item.places, place) then
 				return nil, Reason.WrongPlace
 			end

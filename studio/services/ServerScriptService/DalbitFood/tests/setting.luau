@@ -468,6 +468,40 @@ test("Setting without a game: no plate for an unknown table; equip with no sitti
 	eq(Setting.flairOf(p), nil, "cleared")
 end)
 
+test("Setting.unassign without a game: ends the desk's hold at that table only; false when nothing was held", function()
+	local p = {}
+	eq(Setting.unassign("Nowhere", p), false, "nothing held")
+	Setting.lead(p, "Booked")
+	eq(Setting.assigned(p, "Booked"), true, "held by the desk")
+	eq(Setting.unassign("Elsewhere", p), false, "another table")
+	eq(Setting.assigned(p, "Booked"), true, "hold kept")
+	eq(Setting.unassign("Booked", p), true, "released")
+	eq(Setting.assigned(p, "Booked"), false, "hold gone")
+	eq(Setting.unassign("Booked", p), false, "released once")
+end)
+
+test("Setting.forgetAt: the player's move offer to that table and its published Seats folder go; others stay", function()
+	local p, q = {}, {}
+	local seat = {}
+	local offers = { [p] = { key = "Booked", seat = seat }, [q] = { key = "Booked", seat = seat } }
+	local published = { [p] = "Booked", [q] = "Booked" }
+	eq(Setting.forgetAt("Elsewhere", p, offers, published), false, "another table: no offer ended")
+	eq(offers[p] ~= nil, true, "offer kept")
+	eq(published[p], "Booked", "published kept")
+	eq(Setting.forgetAt("Booked", p, offers, published), true, "offer ended")
+	eq(offers[p], nil, "offer gone")
+	eq(published[p], nil, "published gone")
+	eq(offers[q] ~= nil, true, "another player's offer kept")
+	eq(published[q], "Booked", "another player's published kept")
+	eq(Setting.forgetAt("Booked", p, offers, published), false, "ended once")
+	-- a place published at the table with no offer there: the folder goes, no offer ended
+	published[p] = "Booked"
+	offers[p] = { key = "Elsewhere", seat = seat }
+	eq(Setting.forgetAt("Booked", p, offers, published), false, "offer elsewhere kept")
+	eq(published[p], nil, "published gone without an offer")
+	eq(offers[p].key, "Elsewhere", "offer elsewhere untouched")
+end)
+
 test("Setting.supports: the field and the border band under it count as the top; the edge and a raised face do not", function()
 	-- a stand-in cfg: TopTolerance 0.03, TopStep 0.04 (the border band two 0.02 steps under the field), Level 0.9
 	local c = { TopTolerance = 0.03, TopStep = 0.04, Level = 0.9 }
