@@ -128,8 +128,30 @@ end
 function methods.PivotTo(self, cf)
 	unwrap(self).pivot = cf
 end
+-- a model's `height` when a test set one (a look standing for its real build), else its parts' bounding box
 function methods.GetExtentsSize(self)
-	return Vector3.new(1, unwrap(self).height or 1, 1)
+	local r = unwrap(self)
+	if r.height ~= nil then
+		return Vector3.new(1, r.height, 1)
+	end
+	local lo, hi = nil, nil
+	for _, d in methods.GetDescendants(self) do
+		local p = unwrap(d)
+		if p.ClassName == "Part" then
+			local c, h = p.CFrame, p.Size * 0.5
+			local a = { c.x - h.X, c.y - h.Y, c.z - h.Z }
+			local b = { c.x + h.X, c.y + h.Y, c.z + h.Z }
+			lo = lo or table.clone(a)
+			hi = hi or table.clone(b)
+			for i = 1, 3 do
+				lo[i], hi[i] = math.min(lo[i], a[i]), math.max(hi[i], b[i])
+			end
+		end
+	end
+	if lo == nil then
+		return Vector3.new(0, 0, 0)
+	end
+	return Vector3.new(hi[1] - lo[1], hi[2] - lo[2], hi[3] - lo[3])
 end
 function methods.Destroy(self)
 	wrap(unwrap(self)).Parent = nil

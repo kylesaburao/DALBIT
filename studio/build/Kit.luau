@@ -12104,7 +12104,8 @@ do
 		TopT = 0.02,
 	}
 	-- a plated dish (item 48: a Plate or Dessert item laid as a Plate entry): the house plate with the item's food piled
-	-- on its well (FoodDishes.pile), by the menu item's key (Kit.Food.Detail.Attr.FoodItem); an item not listed takes
+	-- on its well (FoodDishes.pile), by the menu item's key (Kit.Food.Detail.Attr.FoodItem); a morsel or spoonful of any
+	-- item (FoodSides.morsel: on a utensil or laid on a plate) is one piece of the same look; an item not listed takes
 	-- Default. Food: its finish; Kind: its pieces (Kit.Food.Models.Pieces). Each look is for the user to judge
 	Mo.Plated = {
 		Default = { Food = { Base = P.Ceramic, Toward = P.Oak, Mix = 0.5 }, Kind = "cube" },
@@ -12119,6 +12120,10 @@ do
 		Hotteok = { Food = { Base = P.Brass, Toward = P.Bark, Mix = 0.45 }, Kind = "round" },
 		BlackoutChocolate = { Food = { Base = P.Bark, Toward = P.Hood, Mix = 0.5 }, Kind = "round" },
 		PineCloudTeaSet = { Food = { Base = P.Oak, Toward = P.Bark, Mix = 0.4 }, Kind = "round" }, -- yakgwa
+		-- the stews (a spoonful carried or laid, brief 37 answer 145): the pot's own stew, chunks of tofu and potato in it
+		DoenjangJjigae = { Food = Kit.Finish.Stew, Kind = "cube" },
+		KimchiJjigae = { Food = Kit.Finish.Stew, Kind = "cube" },
+		GyeranJjim = { Food = { Base = P.Ceramic, Toward = P.Brass, Mix = 0.5 }, Kind = "round" }, -- soft steamed egg
 	}
 	-- the far looks (TableDetail's simple recipes)
 	local scrap = Mo.ScrapDish
