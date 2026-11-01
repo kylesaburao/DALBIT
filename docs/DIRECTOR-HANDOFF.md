@@ -82,6 +82,12 @@ user asks the director to stop, or before the session ends or compacts.
   10. No rarity: one card per celebrity or member, all equal.
   11. Reduce motion: the person still and no tilt shimmer.
 
+- **Bug deferred to next session (the user, 2026-11-01), the ECLIPSE club area (`studio/club`, glowsticks):**
+  "thrown glowstick inside Eclipse club does not spawn with the club color, it seems to spawn with a default purple
+  then transitions to club. It should immediately follow the same rules with in-eclipse glowstick colors". A thrown
+  glowstick must be created already in the colour the in-ECLIPSE rules give a held glowstick at that moment, with no
+  default colour frame first. Offline test: a thrown stick's first colour equals the held rule's colour.
+
 ## Previous live state (2026-11-01, end of the unattended session)
 
 - **Closed out.** All six builders sent FINAL; nothing of theirs is running. Each `docs/builders/<name>.md` is the
