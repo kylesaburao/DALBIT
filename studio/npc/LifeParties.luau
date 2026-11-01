@@ -19,7 +19,8 @@
 --   LifeParties.despawn(m), handOver(m, guests) -- a guest gone (its claims, held food and look freed), or handed to
 --                             -- the street (StreetGuests.hand)
 --   LifeParties.setWants(p, make, together) -- a new walk for every guest (make(m, k) its want); together: in formation
---                             -- (NpcWalk.party, the party's id the seed)
+--                             -- (NpcWalk.party, the party's id the seed), but a want that holds first (want.hold)
+--                             -- walks alone
 --   LifeParties.results(p)    -- each guest's end of the party's walk: index -> { ok, at } once done (HouseRules.regroup's)
 --   LifeParties.verdict(p, now, wait) -- the walk's verdict (HouseRules.regroup), wait seconds after the first got there
 --   LifeParties.prune(p)      -- guests whose build failed, whose body is gone, lost or off every floor leave
@@ -290,7 +291,8 @@ end
 
 -- a new walk for every guest: make(m, k) gives guest k's want. together: the party walks it together, in formation
 -- (brief 24 item 7, NpcWalk.party; the first member walking with manners leads, the party's id seeds its jitter): every
--- Walk or Seat want with manners shares one handle, the party's walk
+-- Walk or Seat want with manners shares one handle, the party's walk; a want that holds before it walks (want.hold, a
+-- visit's star at its greeting: LifeWalk.walkWant) walks alone, so the rest form up without it
 local function setWants(p: Party, make: (Member, number) -> WantRecord, together: boolean?)
 	p.epoch += 1
 	local walkers, wants = {}, {}
@@ -298,7 +300,13 @@ local function setWants(p: Party, make: (Member, number) -> WantRecord, together
 		local w = make(m, k)
 		w.epoch = p.epoch
 		m.want = w
-		if together and m.npc and (w.kind == Want.Walk or w.kind == Want.Seat) and w.manners ~= false then
+		if
+			together
+			and m.npc
+			and (w.kind == Want.Walk or w.kind == Want.Seat)
+			and w.manners ~= false
+			and w.hold == nil
+		then
 			table.insert(walkers, m.npc)
 			table.insert(wants, w)
 		end

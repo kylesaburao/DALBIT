@@ -1,8 +1,9 @@
 -- Offline tests for where the house's walkers are sent: a post's stand along its side (PostSlots), an arriving party's
 -- lift cars and spots (ArriveSpots), a stand moved off a spot with no room (StandSearch), the lift door passage a
 -- guard walks out through (the lifts' pure door formulas, studio/lifts/Lifts.luau) and its exit point in the hall
--- (GuardExits), the order a party takes its greeting places in (FillOrder), when a leaving party starts its gather
--- (WaitHold), and the line a walk that gives up warns (WalkFail). Run from the repo root:
+-- (GuardExits), the order a party takes its greeting places in and when a visit's star walks to its own (FillOrder),
+-- when a leaving party starts its gather (WaitHold), and the line a walk that gives up warns (WalkFail). Run from the
+-- repo root:
 --     luau studio/npc/tests/walkplaces.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The plan numbers are
 -- Plan's, typed here as the tests' own, and every expected value is worked out by hand from them.
@@ -486,18 +487,70 @@ test("FillOrder.byGroup: the farthest places first, nobody walks through a stand
 	near(places[1][2], 108, "the leader's y")
 end)
 
-test("FillOrder.byGroup: a visit's guards behind the rest, arriving with the leader, then its guests", function()
-	-- a star, two bodyguards (they walk in with it) and three guests; the guards' rows stand behind the guests'
-	local guards = { false, true, true, false, false, false }
-	local places = FillOrder.byGroup(
+-- a visit's places with its star (member 1) at the front centre, and every member's way in clear of the places taken
+-- before it, the star walking last (its guards first: their rows are farthest, then its guests, farthest first)
+local function visitPlaces(guards: { boolean }): { { number } }
+	return FillOrder.byGroup(
 		HouseRules.guardsBehind(guards, GREET_AT, GREET_DIR, PARTY_GAP, PARTY_ROW),
 		guards,
-		GREET_FROM
+		GREET_FROM,
+		1,
+		GREET_AT
 	)
-	eq(#walledIn(places, { 2, 3, 1, 4, 5, 6 }), 0, "walled in")
+end
+
+-- the members in arrival order: the guards, then the guests, then the star (member 1)
+local function starLast(guards: { boolean }): { number }
+	local out = {}
+	for _, which in { true, false } do
+		for k = 2, #guards do
+			if guards[k] == which then
+				table.insert(out, k)
+			end
+		end
+	end
+	table.insert(out, 1)
+	return out
+end
+
+test("FillOrder.byGroup: a visit's star at the front centre, walking last; no way in meets a standing body", function()
+	-- a star, two bodyguards and three guests: the guards' rows stand behind the guests'
+	local guards = { false, true, true, false, false, false }
+	local places = visitPlaces(guards)
+	near(places[1][1], 73.5, "the star's x (the front centre)")
+	near(places[1][2], 111, "the star's y (the front row)")
+	eq(#walledIn(places, starLast(guards)), 0, "walled in (the star included)")
 	for _, k in { 2, 3 } do
 		eq(places[k][2] < 108 + EPS, true, "guard " .. k .. " behind the guests' row")
 	end
+	-- the star's way from the door (68, 116) to (73.5, 111) passes the front row's door-side place (70.5, 111) 2.02
+	-- off, past StandRoom (2)
+	eq(segDist({ 70.5, 111 }, GREET_FROM, places[1]) >= STAND_ROOM, true, "the star clears (70.5, 111)")
+end)
+
+test("FillOrder.byGroup: smaller visits: the star at the front centre, last, nobody walled in", function()
+	-- a star, one guard and two guests; a star and two guards; a star and one guest (an even row: the centre's tie goes
+	-- to the place nearer the door)
+	for _, case in
+		{
+			{ guards = { false, true, false, false }, at = { 73.5, 111 } },
+			{ guards = { false, true, true }, at = { 73.5, 111 } },
+			{ guards = { false, false }, at = { 72, 111 } },
+		}
+	do
+		local places = visitPlaces(case.guards)
+		local what = #case.guards .. " members"
+		near(places[1][1], case.at[1], what .. ": the star's x")
+		near(places[1][2], case.at[2], what .. ": the star's y")
+		eq(#walledIn(places, starLast(case.guards)), 0, what .. ": walled in")
+	end
+end)
+
+test("FillOrder.starGoes: a held star goes once the rest stand, or at its limit", function()
+	eq(FillOrder.starGoes({ true, true, true }, 0, 12), true, "all done")
+	eq(FillOrder.starGoes({ true, false, true }, 3, 12), false, "one still walking")
+	eq(FillOrder.starGoes({ true, false, true }, 12, 12), true, "the limit")
+	eq(FillOrder.starGoes({}, 0, 12), true, "nobody else")
 end)
 
 test("FillOrder.farFirst: ties keep the lower index first", function()
