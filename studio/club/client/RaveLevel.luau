@@ -48,7 +48,8 @@ function RaveLevel.scope(level: string, P: Params): string?
 	return P.OwnAll
 end
 
-function RaveLevel.drive(scope: string?, answer: any, asked: number, hookWait: number, P: Params): string
+-- answer is ClubRig's answer attribute as read, of any kind: only compared with the scope
+function RaveLevel.drive(scope: string?, answer: unknown, asked: number, hookWait: number, P: Params): string
 	if scope == nil then
 		return N.DRIVE.NONE
 	elseif answer == scope then

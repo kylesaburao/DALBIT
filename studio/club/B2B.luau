@@ -105,8 +105,8 @@ export type RouteCfg = {
 -- Plan's walk targets (route reads TARGETS: { name, points })
 export type PlanTargets = { TARGETS: { { name: string, points: { { number } } } } }
 export type Point = { x: number, y: number, walk: boolean, face: { number }?, gap: number? }
--- a leg under way (gapBusy): { route, from, to }
-export type Leg = { any }
+-- a leg under way (gapBusy): its route, and the points it walks from and to
+export type Leg = { route: { Point }, from: number, to: number }
 
 local SECONDS = 60 -- seconds a minute, for BPM
 local TIE = 1e-9 -- a boundary this close to the mix's end is at it (float rounding of phrases added up)
@@ -396,7 +396,7 @@ end
 
 function B2B.gapBusy(legs: { Leg }): boolean
 	for _, leg in legs do
-		if B2B.inGap(leg[1], leg[2], leg[3]) then
+		if B2B.inGap(leg.route, leg.from, leg.to) then
 			return true
 		end
 	end

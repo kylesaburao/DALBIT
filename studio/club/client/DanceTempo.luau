@@ -309,7 +309,7 @@ function DanceTempo.correct(current: number, target: number, rate: number, lengt
 end
 
 function DanceTempo.steer(
-	track: any, -- an AnimationTrack in the place, a stand-in table offline: only Looped, TimePosition, Speed, AdjustSpeed
+	track: AnimationTrack, -- a stand-in table offline (the tests): only Looped, TimePosition, Speed, AdjustSpeed
 	name: string,
 	bpm: number?,
 	seconds: number?,

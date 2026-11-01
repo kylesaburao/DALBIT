@@ -258,7 +258,7 @@ local function nextLeg(t: Trip, want: string, booth: number?)
 	end
 	local to, walk, face = B2B.leg(t.route, t.pos, Rules.inward(want, t.pos, ROUTE.Vestibule))
 	if to ~= nil and not (B2B.inGap(t.route, t.pos, to) and B2B.gapBusy(gapLegsBut(t.npc))) then
-		S.gapLegs[t.npc] = { t.route, t.pos, to } -- taken before any yield, so two arriving together take turns
+		S.gapLegs[t.npc] = { route = t.route, from = t.pos, to = to } -- taken before any yield, so two arriving together take turns
 		goLeg(t.npc, t.route[t.pos], t.route[to], walk, face)
 		S.gapLegs[t.npc] = nil
 		t.pos = to
