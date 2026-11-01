@@ -44,7 +44,6 @@ DanceHudNames.Config = table.freeze({
 	ChipPaddingX = "ChipPaddingX",
 	LabelHeight = "LabelHeight",
 	InClubAttribute = "InClubAttribute",
-	HairlineTransparency = "HairlineTransparency",
 	FadeTime = "FadeTime",
 	DisplayOrder = "DisplayOrder",
 	PanelTransparency = "PanelTransparency",

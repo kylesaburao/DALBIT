@@ -10,7 +10,7 @@
 --   DanceHudWidgets.new(config) -> Widgets
 --   w.nextOrder() -> number                 the next LayoutOrder
 --   w.corner(inst, radius)                  a UICorner
---   w.hairline(inst) -> UIStroke            a resting LED ring round inst (BorderThickness at HairlineTransparency)
+--   w.hairline(inst, alpha) -> UIStroke     an LED line round inst, BorderThickness wide at transparency alpha
 --   w.label(parent, text, size, role) -> TextLabel   a label at LabelTextSize in `role`, on one line at a fixed size, so
 --                                           labels share a baseline and nothing wraps or shrinks
 --   w.padding(inst, top, left, bottom, right?)   a UIPadding (right as left when not given)
@@ -28,7 +28,7 @@ local DanceHudWidgets = {}
 export type Widgets = {
 	nextOrder: () -> number,
 	corner: (inst: GuiObject, radius: UDim) -> (),
-	hairline: (inst: GuiObject) -> UIStroke,
+	hairline: (inst: GuiObject, alpha: number) -> UIStroke,
 	label: (parent: Instance, text: string, size: UDim2, role: string) -> TextLabel,
 	padding: (inst: Instance, top: number, left: number, bottom: number, right: number?) -> (),
 	stack: (inst: Instance) -> UIListLayout,
@@ -50,11 +50,11 @@ function DanceHudWidgets.new(config: DanceHudConfig.Config): Widgets
 		corner.Parent = inst
 	end
 
-	function w.hairline(inst: GuiObject): UIStroke
+	function w.hairline(inst: GuiObject, alpha: number): UIStroke
 		local s = Instance.new("UIStroke")
 		s.Color = c.ledColor
 		s.Thickness = c.border
-		s.Transparency = c.hairAlpha
+		s.Transparency = alpha
 		s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		s.Parent = inst
 		return s
