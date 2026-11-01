@@ -159,10 +159,12 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   expanding across the whole screen". Capture: `docs/bug-captures/2026-11-01-photo-mode-plate-full-height.png`: the
   near-black plate (PlateSolid) runs from the top control row (EXIT, SPEED - 8 +, FOV - 70 +) down past the bottom of
   the screen, darkening the whole view; the hint row (WASD FLY, E Q UP DOWN, DRAG TO LOOK, WHEEL FOV) floats mid-screen
-  inside it. The spec (`docs/ui-spec/moonlight-hud/docs/panels/15-photo.md`, screenshot 15-photo.png) draws two thin
-  plates: the controls at the top and the hints at the bottom, the scene clear between. Likely a size or AutomaticSize
-  on the plate's frame (a full-height frame, or both rows in one container). Fix with a layout test that the plates'
-  heights are their rows' heights; this is new code from this session, so check its Play checklist item too.
+  inside it, and the second hint line ([Z][X] SPEED, CLICK TO HIDE, [P] EXIT) is missing. The spec
+  (`docs/ui-spec/moonlight-hud/docs/panels/15-photo.md` "Top-centre plate", screenshot 15-photo.png) draws one
+  compact top-centre plate sized to its content (16 px padding): the 48 px controls row, a rule, then the two hint
+  lines 8 px apart; plus small bottom-right plates (UP and DOWN, 168 x 48, the touch hint), the scene clear between.
+  Likely the plate's height (a full-screen size or a stretched AutomaticSize). Fix with a layout test that the plate's
+  height is its content's; this is new code from this session, so check its Play checklist item too.
 
 ## Previous live state (2026-11-01, end of the unattended session)
 
