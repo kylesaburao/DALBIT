@@ -24,8 +24,27 @@ user asks the director to stop, or before the session ends or compacts.
 - **Subagent budget (the user):** 20 at once: b2 7, b3 6, b5 4, b4 2, b1 1 (b1 lent one to b2).
 - **New rules this session:** heavy runs once per merge candidate, implementers run none (BUILDER.md "Heavy runs");
   builders are ephemeral, future briefs name areas (DIRECTOR.md); Screen UI rules follow the HUD spec (rules.md).
-- **Next session:** brief 37 (food and drinks as tools, the plate bug; 33 answers), every deferred Play check
-  (each builder's file), and the HUD look review with captures for the user.
+- **Next session:** brief 37 (food and drinks as tools, the plate bug; 101 answers), every deferred Play check
+  (each builder file), and the HUD look review with captures for the user.
+- **Bug deferred to next session, first before brief 37 (the user, 2026-11-01: "No, defer for next session";
+  "Generalize the cannot pick up bug"; fix it "First, on its own"), food and ordering area (DalbitFood):** served
+  food or drink can't be picked up and shows no hover outline. Treat it as general, not one place: every item the
+  hand should target, at every serving spot (grill tables, the main floor's outdoor terrace tables, ECLIPSE, bars,
+  lounges, carts, the Sky Garden), and every item kind. The user's reports: "at the outdoor hallway in main floor, I
+  ordered cloudline bingsu but I'm unable to pick it up, and there's no hover animation over it" (capture: a terrace
+  table under a slatted canopy, the bingsu on a white plate at the centre, no outline) and "I saw the same issue in
+  ECLIPSE club where I ordered a drink, but I can't pick it up". Suspects: brief 35's cursor targeting (main
+  62b54e60: HandTarget.under, HandScene.pickableOf), how served items register as hand targets outside the grill
+  tables (TableItems entries, DalbitBars SeatServe), and brief 22 item 48 (Sky Garden hotteok arriving as empty
+  plates). The fix comes with an offline test per serving path that fails before it.
+
+- **Bug deferred to next session (the user, 2026-11-01), NPCs and staff area (`studio/npc`) with food
+  (DalbitFood):** "I'm seeing a server's tray flying around the map \"spazzing out\"". A server's tray moves wildly
+  across the map instead of riding in the server's hands. Code to start from: `studio/npc/TrayCarry.luau` (open
+  item in the NPCs builder file: TrayCarry checks), `FoodBus.trayFor`, `LifeJobs`, and DalbitFood's `FoodTray`.
+  Suspects: the tray's weld or attachment to the server breaking (a physics-simulated tray left unanchored and
+  unowned), the tray outliving its server or job, or network ownership of the tray. The fix comes with an offline
+  test of the carry and hand-off states.
 
 ## Previous live state (2026-11-01, end of the unattended session)
 
