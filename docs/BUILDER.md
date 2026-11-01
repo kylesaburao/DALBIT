@@ -33,6 +33,11 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
   3. Each builder has at most two heavy runs queued or running at once, across all its worktrees.
   4. Before starting a heavy run that contains another branch's code, stop that branch's heavy run first: a run whose code is in another run is redundant. Whoever started a run stops it with TaskStop on its task (an implementer that hands back stops its own heavy Monitor first); never kill by pid. If a run can't be stopped that way, report it to the director with its pids.
   5. A failed heavy run is fixed and rerun on the same candidate, never started again on each sub-branch.
+  6. **A green run stays valid when main gains only other files** (the user, 2026-11-01, after a builder reran its
+     full suite three times as other merges landed: "Merge if no shared files"). If main moved after the candidate's
+     green heavy run, merge main in; if the merge is clean and main's new commits change no file the candidate also
+     changes, rerun only the candidate's own suites (`run_suites.py --only`) and fast-forward. A full heavy run again
+     only when main changed a file the candidate also changed, or the merge had conflicts.
 - **One machine-wide pool of cores minus 2 slots** (the user, 2026-11-01: "What I intended was MAX_CPU_CORES - 2
   parallel "threads" could be happening at the same time, instead of an insane 1 thread at a given time"): every
   gate luau-lsp worker and every suite process takes one slot from `studio/gates/machine_lock.py`'s pool, shared by
