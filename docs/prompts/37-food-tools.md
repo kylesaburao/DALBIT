@@ -65,11 +65,21 @@ plate."
     becomes a tool, by the same rules.
 21. **Unchanged:** sips still feed Tipsy, and tool bites and sips count toward the MOON meal (Kit.Food.Meal).
 
+## Third interview (the user, 2026-11-01)
+
+22. **Dancing:** a glass or cup stays in hand while dancing (the DANCE panel or ECLIPSE); food goes back to the
+    hotbar until the dance ends.
+23. **An emptied glass or cup stays as an empty tool** in the hotbar until it's refilled from a bottle (answer 13),
+    put back on a table or dropped; at the player's table it can go straight back. This replaces answer 2's "goes
+    back on the player's table".
+24. **Bottles and the water bottle** (hand-held, not tools) go back on the table when the player stands.
+25. **Pace:** one bite or sip per animation; a click during one is ignored, the next is taken once it ends.
+
 ## Items
 
 1. Picking a tool item (answer 1) through the cursor hand gives the player a Tool for it and equips it; the
    hand is empty again.
-2. Answers 2 to 21 as written.
+2. Answers 2 to 25 as written (a later answer replaces an earlier one where they differ).
 3. The plate bug: find why a held food clicked onto the table doesn't appear on the plate, fix it, and add an
    offline test that fails before the fix.
 4. Server owns the tools (create, count, bites, return to table); the client never makes one.
