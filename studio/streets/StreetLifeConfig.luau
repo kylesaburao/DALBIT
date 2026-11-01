@@ -5,8 +5,8 @@
 -- and sizes the plan owns (the stall, the counter, the moon ring, the levels) are DistrictPlan's and are read from it,
 -- not copied here; colours are Kit.Palette's, picked in StreetProps.
 --
---   StreetLifeConfig.Anim    -- the four uploads' animation ids, 0 until the user uploads them (USER_REQUIRED_ACTIONS):
---                            -- with 0 the props still show and the body walks or stands on its own animations
+--   StreetLifeConfig.Anim    -- the four uploads' animation ids (the user's uploads); a slot set to 0 is treated as not
+--                            -- uploaded: the props still show and the body walks or stands on its own animations
 --   StreetLifeConfig.Rain    -- who opens an umbrella, from what rain level, how much faster the rest walk; the umbrella
 --   StreetLifeConfig.Busker  -- where the busker stands, who stops to watch and for how long; the guitar
 --   StreetLifeConfig.Vendor  -- the vendor's stall and stand, how often it flips, the flip's timing, the food, the
@@ -18,10 +18,10 @@ local StreetLifeConfig = {}
 
 -- the uploads (plain names, docs/ops/rules.md "Asset names"); b1 generates them under studio/anim/out/features34
 StreetLifeConfig.Anim = table.freeze({
-	UmbrellaWalk = 0, -- a walking loop (2 s): the right fist holds the pole upright in front, over the default walk
-	HandOverHeadWalk = 0, -- a walking loop (0.8 s): the left hand over the head, over the default walk
-	GuitarStrum = 0, -- a standing loop (2 s), the whole body: four strums
-	GriddleFlip = 0, -- once (1.6 s), the upper body: the wind-up, the flick (FlipAt to FlipAt + FlipUp + FlipDown), a hold
+	UmbrellaWalk = 98268915629432, -- a walking loop (2 s): the right fist holds the pole upright in front, over the default walk
+	HandOverHeadWalk = 131001265014413, -- a walking loop (0.8 s): the left hand over the head, over the default walk
+	GuitarStrum = 85258093236611, -- a standing loop (2 s), the whole body: four strums
+	GriddleFlip = 123058126239449, -- once (1.6 s), the upper body: the wind-up, the flick (FlipAt to FlipAt + FlipUp + FlipDown), a hold
 })
 
 StreetLifeConfig.Rain = table.freeze({
