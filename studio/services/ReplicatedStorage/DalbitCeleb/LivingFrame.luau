@@ -19,6 +19,8 @@
 --   LivingFrame.pointerTilt(u, L) -> number   the tilt for a cursor `u` across an album card (0 its left edge, 1 its
 --       right): the view swings to the side the cursor is on, L.tilt at either edge
 --   LivingFrame.blinkGap(u, L) -> number   seconds to the next blink for a draw `u` in 0..1 (L.blink.every's range)
+--   LivingFrame.resized(painted, width) -> boolean   whether a painted side laid out `painted` px wide (0: not painted
+--       yet) paints or rescales for its holder's new `width`: only a real width (> 0) that differs
 -- ModuleScript at ReplicatedStorage.DalbitCeleb.LivingFrame. Mirror of
 -- studio/services/ReplicatedStorage/DalbitCeleb/LivingFrame.luau in the project folder.
 local MenuCardLayout = require("../DalbitFood/MenuCardLayout")
@@ -69,6 +71,10 @@ end
 function LivingFrame.blinkGap(u: number, L: any): number
 	local every = L.blink.every
 	return every[1] + math.clamp(u, 0, 1) * (every[2] - every[1])
+end
+
+function LivingFrame.resized(painted: number, width: number): boolean
+	return width > 0 and width ~= painted
 end
 
 return table.freeze(LivingFrame)
