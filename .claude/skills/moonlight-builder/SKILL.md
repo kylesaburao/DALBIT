@@ -11,6 +11,7 @@ Read `docs/HANDOFF.md`, then `docs/BUILDER.md` (its process rules override every
 - Work in your own worktree. Never start, stop or repoint Rojo, and never check out a served test checkout; ask the director to move it.
 - Orchestrate, and keep your own context lean. Studio runs, Play tests, investigations and code changes go to subagents, and you keep their conclusions.
 - **Play tests run on a fresh Sonnet subagent with a short brief**, never a continued prep or Opus agent.
+  Brief it to invoke `/moonlight-playtest` first.
 - Run a Play test only where offline tests can't show the result.
 - No captures or look-check rounds unless the user asks.
 - Never block. Long suites and gates run in the background with a log and Monitor. No inline `sleep` and no `pgrep` loops. In Studio, no long `task.wait` inside `execute_luau`: record over time and read back with short calls.
