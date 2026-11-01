@@ -1,0 +1,495 @@
+#!/usr/bin/env python3
+"""The code-quality gate (docs/ops/rules.md, "Code quality"): a per-file ratchet over every Luau file Rojo serves.
+
+Scope: every .luau file under studio/ that git tracks, except a path with a `tests` directory segment (Rojo ignores
+those). The baseline, studio/gates/code_quality_baseline.json, records per file:
+  - strict:          the file starts with `--!strict` on its first line (a BOM or a blank line before it doesn't count);
+  - literals:        literal-string name accesses: GetAttribute, SetAttribute, GetAttributeChangedSignal, WaitForChild,
+                     FindFirstChild, FindFirstChildOfClass and the CollectionService tag calls (GetTagged, HasTag,
+                     AddTag, RemoveTag, GetInstanceAddedSignal, GetInstanceRemovedSignal) whose name argument is a
+                     quoted string, and `.Name == "x"` / `~=` either way round; comments and string contents don't count;
+  - analyze:         luau-analyze's diagnostics (one per line of its plain formatter), or "too-complex" when it reports
+                     the file too complex to typecheck (its count is then partial and not ratcheted);
+  - selene_errors, selene_warnings: selene's diagnostics with the repo's selene.toml (moonlight.yml, the Roblox
+                     standard library with the rule's deprecated globals);
+  - stylua_hunks:    the hunks StyLua's check mode would change with the repo's stylua.toml (hunks, not lines: one
+                     reflowed call is one hunk however many lines it becomes). StyLua never runs in write mode here.
+
+A normal run fails on: a file not in the baseline (record it with --rebaseline; it must be strict); a file recorded
+strict that isn't; any count above its baseline; a file with a numeric analyze count that becomes too complex; a
+missing tool. Baselines only go down: a task that migrates a file runs --rebaseline in the same commit.
+
+    python3 studio/gates/tests/code_quality_test.py
+    python3 studio/gates/tests/code_quality_test.py --rebaseline   [--allow-raise]
+    python3 studio/gates/tests/code_quality_test.py --self-test
+
+--rebaseline writes the baseline from the tree: counts only go down and strict only goes from false to true; a count
+that rose keeps its old value and fails. New files are added (a new file must be strict); deleted files are removed.
+--allow-raise (only with --rebaseline) records the tree as it is, raises and non-strict new files included. Run from
+the repo root.
+"""
+import argparse
+import concurrent.futures
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+
+SCOPE_ROOT = "studio"
+SCOPE_EXT = ".luau"
+EXCLUDED_SEGMENT = "tests"
+BASELINE = os.path.join("studio", "gates", "code_quality_baseline.json")
+STRICT_DIRECTIVE = "--!strict"
+
+STRICT = "strict"
+LITERALS = "literals"
+ANALYZE = "analyze"
+SELENE_ERRORS = "selene_errors"
+SELENE_WARNINGS = "selene_warnings"
+STYLUA_HUNKS = "stylua_hunks"
+COUNTS = (LITERALS, ANALYZE, SELENE_ERRORS, SELENE_WARNINGS, STYLUA_HUNKS)
+TOO_COMPLEX = "too-complex"
+
+ANALYZE_TOOL = "luau-analyze"
+ANALYZE_ARGS = ["--formatter=plain"]
+ANALYZE_TIMEOUT_S = 120  # per file; the largest file (Fitout) takes a few seconds
+ANALYZE_WORKERS = os.cpu_count() or 1
+ANALYZE_LINE = re.compile(r"^.*?:\d+:\d+(?:-\d+)?: \([EW]\d+\) ")
+ANALYZE_TOO_COMPLEX = "too complex to typecheck"
+
+SELENE_TOOL = "selene"
+SELENE_CONFIG = "selene.toml"
+SELENE_ERROR_SEVERITY = "Error"
+SELENE_DIAGNOSTIC = "Diagnostic"
+STYLUA_TOOL = "stylua"
+STYLUA_CONFIG = "stylua.toml"
+TOOL_TIMEOUT_S = 600  # selene's and StyLua's one run over every file
+
+INSTALL = {
+    ANALYZE_TOOL: "install Luau's CLI (brew install luau), which provides luau-analyze",
+    SELENE_TOOL: "install selene (brew install selene)",
+    STYLUA_TOOL: "install StyLua (brew install stylua)",
+}
+
+# Methods whose first argument is a name (an attribute, a child, a class or a tag).
+NAME_METHODS = {
+    "GetAttribute", "SetAttribute", "GetAttributeChangedSignal",
+    "WaitForChild", "FindFirstChild", "FindFirstChildOfClass",
+    "GetTagged", "GetInstanceAddedSignal", "GetInstanceRemovedSignal",
+}
+# Tag methods called both ways: inst:HasTag("T") and CollectionService:HasTag(inst, "T").
+TAG_METHODS = {"HasTag", "AddTag", "RemoveTag"}
+NAME_FIELD = "Name"
+COMPARISONS = {"==", "~="}
+
+# token kinds
+NAME, STRING, LONG, OTHER = "name", "string", "long", "other"
+
+
+def long_bracket(src, i):
+    """The level of a long bracket opening at i ([[, [=[, ...), or -1."""
+    if src[i] != "[":
+        return -1
+    j = i + 1
+    while j < len(src) and src[j] == "=":
+        j += 1
+    return j - i - 1 if j < len(src) and src[j] == "[" else -1
+
+
+def skip_long(src, i, level):
+    """The index after the long bracket opening at i with this level closes (or the end)."""
+    close = "]" + "=" * level + "]"
+    end = src.find(close, i + level + 2)
+    return len(src) if end < 0 else end + len(close)
+
+
+def tokens(src):
+    """Luau tokens as (kind, text): names, quoted strings (their contents), long strings, and every other symbol.
+    Comments and whitespace are dropped; an interpolated `string` is one LONG token (its contents never count)."""
+    out = []
+    i, n = 0, len(src)
+    while i < n:
+        c = src[i]
+        if c.isspace():
+            i += 1
+        elif src.startswith("--", i):
+            level = long_bracket(src, i + 2) if i + 2 < n else -1
+            if level >= 0:
+                i = skip_long(src, i + 2, level)
+            else:
+                end = src.find("\n", i)
+                i = n if end < 0 else end
+        elif c == "[" and long_bracket(src, i) >= 0:
+            j = skip_long(src, i, long_bracket(src, i))
+            out.append((LONG, src[i:j]))
+            i = j
+        elif c in "\"'`":
+            j = i + 1
+            text = []
+            while j < n and src[j] != c and (c == "`" or src[j] != "\n"):
+                if src[j] == "\\" and j + 1 < n:
+                    text.append(src[j:j + 2])
+                    j += 2
+                else:
+                    text.append(src[j])
+                    j += 1
+            out.append((LONG if c == "`" else STRING, "".join(text)))
+            i = j + 1
+        elif c.isalpha() or c == "_":
+            j = i + 1
+            while j < n and (src[j].isalnum() or src[j] == "_"):
+                j += 1
+            out.append((NAME, src[i:j]))
+            i = j
+        elif c.isdigit() or (c == "." and i + 1 < n and src[i + 1].isdigit()):
+            j = i + 1
+            while j < n and (src[j].isalnum() or src[j] in "._" or (src[j] in "+-" and src[j - 1] in "eEpP")):
+                j += 1
+            out.append((OTHER, src[i:j]))
+            i = j
+        else:
+            for op in ("...", "..", "==", "~=", "<=", ">=", "::", "->", "//"):
+                if src.startswith(op, i):
+                    out.append((OTHER, op))
+                    i += len(op)
+                    break
+            else:
+                out.append((OTHER, c))
+                i += 1
+    return out
+
+
+def second_argument(toks, i):
+    """The token starting the second argument of the call whose '(' is at i, or None."""
+    depth = 0
+    for j in range(i, len(toks)):
+        kind, text = toks[j]
+        if kind != OTHER:
+            continue
+        if text in "([{":
+            depth += 1
+        elif text in ")]}":
+            depth -= 1
+            if depth == 0:
+                return None
+        elif text == "," and depth == 1:
+            return toks[j + 1] if j + 1 < len(toks) else None
+    return None
+
+
+def chain_ends_in_name(toks, j):
+    """Whether the expression starting at token j is a name chain (a.b[c].Name) whose last field is Name."""
+    if j >= len(toks) or toks[j][0] != NAME:
+        return False
+    last = toks[j][1]
+    j += 1
+    while j < len(toks):
+        kind, text = toks[j]
+        if text == "." and kind == OTHER and j + 1 < len(toks) and toks[j + 1][0] == NAME:
+            last = toks[j + 1][1]
+            j += 2
+        elif text == "[" and kind == OTHER:
+            depth = 0
+            while j < len(toks):
+                if toks[j] == (OTHER, "["):
+                    depth += 1
+                elif toks[j] == (OTHER, "]"):
+                    depth -= 1
+                    if depth == 0:
+                        break
+                j += 1
+            last = None
+            j += 1
+        else:
+            break
+    following = toks[j][1] if j < len(toks) and toks[j][0] == OTHER else None
+    return last == NAME_FIELD and following not in (":", "(")
+
+
+def count_literals(src):
+    """The file's literal-string name accesses (the module docstring lists them)."""
+    toks = tokens(src)
+    count = 0
+    for i, (kind, text) in enumerate(toks):
+        if kind == NAME and i >= 1 and toks[i - 1] == (OTHER, ":") and (text in NAME_METHODS or text in TAG_METHODS):
+            nxt = toks[i + 1] if i + 1 < len(toks) else None
+            if nxt is not None and nxt[0] == STRING:  # inst:WaitForChild"X"
+                count += 1
+            elif nxt == (OTHER, "("):
+                first = toks[i + 2] if i + 2 < len(toks) else None
+                if first is not None and first[0] == STRING:
+                    count += 1
+                elif text in TAG_METHODS:
+                    second = second_argument(toks, i + 1)
+                    if second is not None and second[0] == STRING:
+                        count += 1
+        elif kind == OTHER and text in COMPARISONS and i >= 1:
+            left = toks[i - 1]
+            right = toks[i + 1] if i + 1 < len(toks) else None
+            if right is not None and right[0] == STRING and left == (NAME, NAME_FIELD) and i >= 2 \
+                    and toks[i - 2] == (OTHER, "."):
+                count += 1
+            elif left[0] == STRING and chain_ends_in_name(toks, i + 1):
+                count += 1
+    return count
+
+
+def is_strict(raw):
+    """Whether the file's first line is the strict directive (bytes as read; a BOM in front means it isn't)."""
+    first = raw.split(b"\n", 1)[0].rstrip()
+    return first == STRICT_DIRECTIVE.encode()
+
+
+def scope():
+    out = subprocess.run(["git", "ls-files", "--", SCOPE_ROOT], capture_output=True, text=True, check=True).stdout
+    return sorted(p for p in out.splitlines()
+                  if p.endswith(SCOPE_EXT) and EXCLUDED_SEGMENT not in p.split("/")[:-1])
+
+
+def analyze_one(path):
+    try:
+        r = subprocess.run([ANALYZE_TOOL, *ANALYZE_ARGS, path], capture_output=True, text=True,
+                           timeout=ANALYZE_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        return path, None
+    lines = (r.stdout + r.stderr).splitlines()
+    if any(ANALYZE_TOO_COMPLEX in line for line in lines):
+        return path, TOO_COMPLEX
+    return path, sum(1 for line in lines if ANALYZE_LINE.match(line))
+
+
+def analyze(paths):
+    with concurrent.futures.ThreadPoolExecutor(max_workers=ANALYZE_WORKERS) as pool:
+        return dict(pool.map(analyze_one, paths))
+
+
+def selene(paths):
+    """{path: (errors, warnings)} from one selene run over every file."""
+    r = subprocess.run([SELENE_TOOL, "--config", SELENE_CONFIG, "--display-style=Json2", "--no-summary", *paths],
+                       capture_output=True, text=True, timeout=TOOL_TIMEOUT_S)
+    out = {p: [0, 0] for p in paths}
+    for line in r.stdout.splitlines():
+        try:
+            d = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if d.get("type") != SELENE_DIAGNOSTIC:
+            continue
+        path = d["primary_label"]["filename"]
+        if path in out:
+            out[path][0 if d["severity"] == SELENE_ERROR_SEVERITY else 1] += 1
+    return out
+
+
+def stylua(paths):
+    """{path: hunks} from one StyLua check over every file (check mode only: it never writes)."""
+    r = subprocess.run([STYLUA_TOOL, "--config-path", STYLUA_CONFIG, "--check", "--output-format=Json", *paths],
+                       capture_output=True, text=True, timeout=TOOL_TIMEOUT_S)
+    out = {p: 0 for p in paths}
+    errors = []
+    for line in r.stdout.splitlines():
+        try:
+            d = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if "file" in d and d["file"] in out:
+            out[d["file"]] = len(d.get("mismatches", []))
+        elif d.get("type") == "error":
+            errors.append(d.get("message", line))
+    return out, errors + [l for l in r.stderr.splitlines() if l.strip()]
+
+
+def measure(paths):
+    """{path: record} for the tree as it is."""
+    analyzed = analyze(paths)
+    linted = selene(paths)
+    formatted, stylua_errors = stylua(paths)
+    out = {}
+    for p in paths:
+        with open(p, "rb") as f:
+            raw = f.read()
+        out[p] = {
+            STRICT: is_strict(raw),
+            LITERALS: count_literals(raw.decode("utf-8", errors="replace")),
+            ANALYZE: analyzed[p],
+            SELENE_ERRORS: linted[p][0],
+            SELENE_WARNINGS: linted[p][1],
+            STYLUA_HUNKS: formatted[p],
+        }
+    return out, stylua_errors
+
+
+def worse(key, now, old):
+    """Why now is worse than old for this key, or None."""
+    if key == STRICT:
+        return "no longer --!strict" if old and not now else None
+    if now is None:
+        return f"{key} timed out"
+    if key == ANALYZE and now == TOO_COMPLEX:
+        return None if old == TOO_COMPLEX else f"analyze {old} -> too complex to typecheck"
+    if key == ANALYZE and old == TOO_COMPLEX:
+        return None
+    return f"{key} {now} > baseline {old}" if now > old else None
+
+
+def totals(records):
+    vals = list(records.values())
+    numeric = [v[ANALYZE] for v in vals if isinstance(v[ANALYZE], int)]
+    return (f"{sum(v[STRICT] for v in vals)} of {len(vals)} files strict, {sum(v[LITERALS] for v in vals)} literal "
+            f"accesses, {sum(numeric)} analyze diagnostics, {sum(v[ANALYZE] == TOO_COMPLEX for v in vals)} too-complex "
+            f"files, {sum(v[SELENE_ERRORS] for v in vals)} selene errors, {sum(v[SELENE_WARNINGS] for v in vals)} "
+            f"selene warnings, {sum(v[STYLUA_HUNKS] for v in vals)} stylua hunks")
+
+
+def load_baseline():
+    if not os.path.exists(BASELINE):
+        return {}
+    with open(BASELINE, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def write_baseline(records):
+    with open(BASELINE, "w", encoding="utf-8") as f:
+        f.write("{\n")
+        rows = sorted(records.items())
+        for k, (path, rec) in enumerate(rows):
+            fields = ", ".join(f"{json.dumps(key)}: {json.dumps(rec[key])}" for key in (STRICT, *COUNTS))
+            f.write(f"  {json.dumps(path)}: {{{fields}}}{',' if k + 1 < len(rows) else ''}\n")
+        f.write("}\n")
+
+
+def missing_tools():
+    return [f"FAIL tool {tool} not found: {INSTALL[tool]}" for tool in (ANALYZE_TOOL, SELENE_TOOL, STYLUA_TOOL)
+            if shutil.which(tool) is None]
+
+
+def run(rebaseline, allow_raise):
+    os.chdir(REPO)
+    missing = missing_tools()
+    if missing:
+        print("\n".join(missing))
+        sys.exit(1)
+    paths = scope()
+    print(f"{len(paths)} files in scope")
+    base = load_baseline()
+    now, tool_errors = measure(paths)
+    failures = [f"FAIL stylua {e}" for e in tool_errors]
+    notes = []
+    written = {}
+    for p in paths:
+        rec = now[p]
+        if p not in base:
+            if not rec[STRICT] and not allow_raise:
+                failures.append(f"FAIL strict {p}: new file does not start with {STRICT_DIRECTIVE}")
+            elif rebaseline:
+                written[p] = rec
+                notes.append(f"ADDED {p}")
+            else:
+                failures.append(f"FAIL new {p}: not in the baseline (record it with --rebaseline)")
+            continue
+        old = base[p]
+        kept = dict(rec)
+        for key in (STRICT, *COUNTS):
+            why = worse(key, rec[key], old.get(key))
+            if why is None:
+                continue
+            if rebaseline and allow_raise:
+                notes.append(f"RAISED {p}: {why}")
+            else:
+                failures.append(f"FAIL {key} {p}: {why}")
+                kept[key] = old.get(key)
+        written[p] = kept
+    for p in sorted(set(base) - set(paths)):
+        notes.append(f"{'REMOVED' if rebaseline else 'STALE'} {p} (no longer in scope)")
+    for line in notes + failures:
+        print(line)
+    if rebaseline:
+        write_baseline(written)
+        print(f"wrote {BASELINE}")
+    print("totals: " + totals(now))
+    if failures:
+        print(f"{len(failures)} failures")
+        sys.exit(1)
+    print("ALL PASS")
+
+
+SELF_TEST_COUNTS = [
+    ('x:GetAttribute("A")', 1),
+    ("x:SetAttribute('A', 1)", 1),
+    ('x:GetAttributeChangedSignal("A"):Connect(f)', 1),
+    ('x:WaitForChild("A")', 1),
+    ('x:WaitForChild("A", 5)', 1),
+    ('x:FindFirstChild("A")', 1),
+    ('x:FindFirstChild("A", true)', 1),
+    ('x:FindFirstChildOfClass("Humanoid")', 1),
+    ('CollectionService:GetTagged("T")', 1),
+    ('CollectionService:HasTag(x, "T")', 1),
+    ('x:HasTag("T")', 1),
+    ('CollectionService:AddTag(x, "T")', 1),
+    ('x:AddTag("T")', 1),
+    ('x:WaitForChild"A"', 1),
+    ('if x.Name == "A" then end', 1),
+    ("if x.Name ~= 'A' then end", 1),
+    ('if "A" == x.Name then end', 1),
+    ('if "A" ~= a.b[1].Name then end', 1),
+    ('x:GetAttribute(ATTR.X)', 0),
+    ('x:GetAttribute(name)', 0),
+    ('CollectionService:HasTag(x, TAG)', 0),
+    ('x:FindFirstChild([[A]])', 0),
+    ('x:FindFirstChild(`A{n}`)', 0),
+    ('-- x:GetAttribute("A")', 0),
+    ('--[[ x:GetAttribute("A")\nx.Name == "A" ]]', 0),
+    ('--[==[ x:GetAttribute("A") ]] x.Name == "A" ]==]', 0),
+    ('local s = \'x:GetAttribute("A")\'', 0),
+    ('local s = "x.Name == \\"A\\""', 0),
+    ('local s = [[x:WaitForChild("A")]]', 0),
+    ('if "A" == x.Name:lower() then end', 0),
+    ('local v = (y :: any):GetAttribute("A") -- and a comment x:GetAttribute("B")', 1),
+]
+SELF_TEST_STRICT = [
+    (b"--!strict\nlocal x = 1\n", True),
+    (b"--!strict\r\nlocal x = 1\n", True),
+    (b"\n--!strict\nlocal x = 1\n", False),
+    (b"\xef\xbb\xbf--!strict\n", False),
+    (b"--!nonstrict\n", False),
+    (b"local x = 1 --!strict\n", False),
+]
+
+
+def self_test():
+    failed = 0
+    for src, want in SELF_TEST_COUNTS:
+        got = count_literals(src)
+        ok = got == want
+        failed += not ok
+        print(f"{'PASS' if ok else 'FAIL'} count {want} {src!r}" + ("" if ok else f" (counted {got})"))
+    for raw, want in SELF_TEST_STRICT:
+        got = is_strict(raw)
+        ok = got == want
+        failed += not ok
+        print(f"{'PASS' if ok else 'FAIL'} strict {want} {raw!r}")
+    total = len(SELF_TEST_COUNTS) + len(SELF_TEST_STRICT)
+    print(f"{total - failed} passed, {failed} failed")
+    sys.exit(1 if failed else 0)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="The code-quality ratchet (see the module docstring).")
+    ap.add_argument("--rebaseline", action="store_true", help="write the baseline from the tree (counts only go down)")
+    ap.add_argument("--allow-raise", action="store_true", help="with --rebaseline: record raises and non-strict new files")
+    ap.add_argument("--self-test", action="store_true", help="test the counter and the strict check on fixtures")
+    args = ap.parse_args()
+    if args.allow_raise and not args.rebaseline:
+        ap.error("--allow-raise is allowed only with --rebaseline")
+    if args.self_test:
+        self_test()
+    run(args.rebaseline, args.allow_raise)
+
+
+if __name__ == "__main__":
+    main()

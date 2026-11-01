@@ -1,0 +1,8 @@
+# selene for the code-quality gate (studio/gates/tests/code_quality_test.py; docs/ops/rules.md, Code quality).
+# moonlight.yml is the Roblox standard library (roblox.yml) with the rule's deprecated globals added.
+std = "moonlight"
+
+[lints]
+# The Catalogue's piece rows ({ "cyl", "StandNeck", d = 0.5, ... }) and Kit's records mix list and named fields by
+# design; the rule has no requirement on table shape.
+mixed_table = "allow"

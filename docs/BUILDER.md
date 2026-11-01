@@ -56,7 +56,9 @@ Details: [`ops/subagents.md`](ops/subagents.md).
    your brief. Layout goes through `render_plan.py` first, with both checks
    passing.
 2. **Build offline** in your worktree: code against `Plan` and `Kit`, with
-   unparented and offline tests.
+   unparented and offline tests. Before merging, run
+   `python3 studio/gates/run_suites.py` in the background with a log (every
+   offline suite and the code-quality gate; it ends `DONE` with counts).
 3. **Take the place slot** when the director gives it (one holder at a time).
    Merge into main; the director's Rojo syncs it into the place. Build a
    sibling, gate it, swap it in, tell the user to save.

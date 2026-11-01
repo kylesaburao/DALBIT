@@ -21,6 +21,48 @@ What runs when:
 - No FPS, frame-time or MicroProfiler checks (the process rules). F9 for
   script errors and the part cap still apply.
 
+## Every offline suite: `studio/gates/run_suites.py`
+
+`python3 studio/gates/run_suites.py` (from the repo root, in the background
+with a log, before every merge) runs every offline suite in turn: each test
+file under a `tests` directory whose header names its command
+(`-- luau studio/...`, `# sh studio/...`, an indented `python3 studio/...` in
+a docstring, or "Run from the repo root: <command>"). A new suite joins by
+writing its command in its header. It prints `PASS <name> (<last line>)` or
+`FAIL <name>` with the tail of the output, then `DONE <n> passed, <m> failed`,
+and exits nonzero on a failure. `--list` names the suites; `--only` and
+`--skip` pick them by name or part of it. A suite that fails on main for a
+reason outside the task goes in the script's `KNOWN` table with the reason
+(printed `KNOWN`, not failing the run) until its fix lands.
+
+## Code quality: `studio/gates/tests/code_quality_test.py`
+
+The enforcement of the Code quality rule ([rules.md](rules.md)): a per-file
+ratchet over every `.luau` file under `studio/` that git tracks (test files
+excluded). `studio/gates/code_quality_baseline.json` records each file's
+`--!strict` first line, its literal-string name accesses (`GetAttribute("X")`,
+`WaitForChild("X")`, `FindFirstChild`, tags, `.Name == "X"`; comments and
+strings don't count), its `luau-analyze` diagnostics (or `too-complex`), its
+selene errors and warnings (`selene.toml`: the Roblox standard library in
+`roblox.yml` plus the rule's deprecated globals in `moonlight.yml`) and its
+StyLua check hunks (`stylua.toml`, check mode only). It fails a file missing
+from the baseline (a new file must be strict), a strict file that isn't, any
+count above its baseline, a file that becomes too complex to typecheck, and a
+missing tool (`brew install luau selene stylua`). `--self-test` checks the
+counter and the strict check on fixtures.
+
+After migrating a file, or adding one, record it in the same commit:
+
+```
+python3 studio/gates/tests/code_quality_test.py --rebaseline
+```
+
+Counts only go down and `strict` only goes from false to true: a count that
+rose keeps its old value and fails. `--allow-raise` (with `--rebaseline` only)
+records a rise, and a new file that isn't strict; use it only with the
+director's yes. Regenerate `roblox.yml` (`selene generate-roblox-std`) only in
+its own commit with a rebaseline, since a new API dump moves the selene counts.
+
 ## Snapshots: prove two builds are the same
 
 Gates call `Snapshot.rows` and `Snapshot.diff` in Studio, so only numbers and
