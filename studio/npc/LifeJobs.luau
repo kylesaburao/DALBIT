@@ -42,15 +42,18 @@
 --                                  -- was acting on before that update; a Carry's that ended sets its trays down)
 --   LifeJobs.holdsTrays(s)         -- whether a server's hand holds any tray
 --   LifeJobs.trayOps               -- TrayCarry's Ops (S.trayOps from init): FoodBus.trayFor and setDown in a pcall,
---                                  -- the stack, the rack's holder (a Model named LifeJobs.NAME.TrayStack), the grip
+--                                  -- a tray's measure, the stack's weld, the rack's holder (a Model named
+--                                  -- LifeJobs.NAME.TrayStack), the grip
 --   LifeJobs.init(), LifeJobs.teardown() -- FoodBus.postJob filled, and cleared
 -- Trays (item 42, the visible tray; TrayCarry has the rules): a server carries each Carry's trays (FoodBus.trayFor's)
 -- from its pickup to the table and a Lift's from the pass to the service car, the bottom board welded at the grip hand
 -- at Kit.Npc.TrayHold by the same weld as a prop's blocks (weldAt), every further tray stacked on the one below on that
--- one weld point (Kit.Npc.TrayStackGap clear of its pieces), held by the one-handed CarryTray animation. As a Carry's act
--- (TraySetDown) ends, FoodBus.setDown runs once per tray of that ticket; the trays go back with it to its post and are
--- destroyed there.
--- Kit values: Kit.Npc (JobProps, Priority.Party, JobWarnGap, TrayHold, TrayStackGap, ServeGap), Kit.Food.Eat
+-- one weld point (Kit.Npc.TrayStackGap clear of the pieces on the tray below now, measured part by part in its board's
+-- frame each time the hand re-stacks; never more than Kit.Npc.TrayRiseMax), held by the one-handed CarryTray animation.
+-- As a Carry's act (TraySetDown) ends, FoodBus.setDown runs once per tray of that ticket, and those emptied trays are
+-- destroyed as the server stops acting on that ticket (the same step: TrayCarry's handStep); the trays it still holds
+-- are re-stacked.
+-- Kit values: Kit.Npc (JobProps, Priority.Party, JobWarnGap, TrayHold, TrayStackGap, TrayRiseMax, ServeGap), Kit.Food.Eat
 -- (WorkspaceFolder, GripPart), Kit.Food.Kitchen.RideZone, Kit.Food.Hand.SpotsFolder, Kit.Food.Menu.Folder.
 -- Mirror of studio/npc/LifeJobs.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -378,8 +381,35 @@ local function buildProp(npc: any, pieces: { any }): Model?
 	return model
 end
 
--- the trays' acts for TrayCarry (its Ops): FoodBus.trayFor and setDown in a pcall, the stack and the grip by weldAt
-local trayOps = {
+-- a part's top over board's centre, along board's up: its centre's height and its box's reach on that axis
+local function topOver(board: BasePart, part: BasePart): number
+	local rel = board.CFrame:ToObjectSpace(part.CFrame)
+	local half = part.Size / 2
+	local reach = math.abs(rel.RightVector.Y) * half.X
+		+ math.abs(rel.UpVector.Y) * half.Y
+		+ math.abs(rel.LookVector.Y) * half.Z
+	return rel.Position.Y + reach
+end
+
+-- a tray as TrayCarry.Measure: its board's half thickness and the top of every other part under it now (the pieces
+-- still on it; a set-down takes a piece's models off the tray), each in the board's own frame; nil with no board
+local function measureTray(tray: any): TrayCarry.Measure?
+	local board = tray.PrimaryPart
+	if board == nil then
+		return nil
+	end
+	local tops = {}
+	for _, part in tray:GetDescendants() do
+		if part ~= board and part:IsA("BasePart") then
+			table.insert(tops, topOver(board, part))
+		end
+	end
+	return { half = board.Size.Y / 2, tops = tops }
+end
+
+-- the trays' acts for TrayCarry (its Ops): FoodBus.trayFor and setDown in a pcall, a tray's measure and the stack's and
+-- the grip's welds by weldAt
+local trayOps: TrayCarry.Ops = {
 	fill = function(ticket: any): any
 		local fn = FoodBus.trayFor
 		if fn == nil then
@@ -405,20 +435,12 @@ local trayOps = {
 		end
 		return laid == true
 	end,
-	stack = function(trays: { any }): { any }
-		local welds = {}
-		for i = 2, #trays do
-			local lower, upper = trays[i - 1], trays[i]
-			local base, board = lower.PrimaryPart, upper.PrimaryPart
-			if base ~= nil and board ~= nil then
-				local box, size = lower:GetBoundingBox()
-				local top = base.CFrame:PointToObjectSpace(box.Position).Y + size.Y / 2
-				local rise = TrayCarry.rise(top, C.TrayStackGap, board.Size.Y / 2)
-				table.insert(welds, weldAt(base, board, { 0, rise, 0 }))
-			end
-		end
-		return welds
+	measure = measureTray,
+	weld = function(lower: any, upper: any, rise: number): any
+		return weldAt(lower.PrimaryPart, upper.PrimaryPart, { 0, rise, 0 })
 	end,
+	gap = C.TrayStackGap,
+	riseMax = C.TrayRiseMax,
 	unweld = function(welds: { any })
 		for _, weld in welds do
 			weld:Destroy()

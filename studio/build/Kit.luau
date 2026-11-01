@@ -9483,9 +9483,14 @@ Kit.Npc.JobProps = {
 Kit.Npc.JobWarnGap = 30
 -- the visible tray a server carries (item 42; LifeJobs, TrayCarry): its bottom board's centre in the grip hand's frame
 -- (+x the hand's right, +y up, -z ahead) in studs, under the one-handed CarryTray animation; and the gap between a
--- stacked tray's board and the top of the tray below it (its tallest piece)
+-- stacked tray's board and the top of the tray below it (its tallest piece still on it)
 Kit.Npc.TrayHold = { 0, 0.2, -0.3 }
 Kit.Npc.TrayStackGap = 0.05
+-- the most a stacked tray's board stands above the board below it, in studs (TrayCarry.rise holds it there, warned): the
+-- tallest piece a tray carries (a bottle, Kit.Food.Models' BrownBottle) with the gap and both boards' halves fits
+-- under it with room to spare, so a higher reading is a mis-measure, and a board welded that high swings wide as the
+-- server walks
+Kit.Npc.TrayRiseMax = 1.5
 
 -- The ground pedestrians (phase 5o, b4's; studio/streets; brief 15 §1d): values only. Their routes, crossings, levels,
 -- signal schedule, walking speed and count are DistrictPlan's (studio/context/district_plan.py), read as they are; their
