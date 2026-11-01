@@ -419,6 +419,34 @@ test("intent: grill, pour, feed, dip, cut, wrap and return", function()
 	eq(HandIntent.toast().act, A.Toast, "the toast key")
 end)
 
+test("target: the cursor decides, never the arm", function()
+	local plate, piece = pk("plate", 0, 0, 0.1, 1), pk("piece", 0.2, 0, 0.3, 0.3)
+	local bottle, far = pk("bottle", -1.5, 1, 2, 0.3), pk("far", 2, -1.5, 0.1, 0.4)
+	local list = { plate, piece, bottle, far }
+	-- the arm eased to far's place while the cursor is over the piece on the plate
+	local s = HandAim.new()
+	HandAim.step(s, input(2, -1.5), RECT, FRAME, T)
+	truthy(s.x == 2 and s.z == -1.5, "the arm sits over far")
+	local hovered = HandTarget.under(list, nil, 0.1, 0, true)
+	eq(hovered, piece, "the hovered item is the one under the cursor")
+	local i = HandIntent.press({ kind = nil, utensil = U.Chopsticks }, hitOn(hovered, nil))
+	truthy(i.act == A.Pick and i.id == "piece", "and the click picks it")
+	eq(HandTarget.under(list, bottle, 0.1, 0, true), bottle, "a ray hit on a tall bottle's side wins over the plate")
+	eq(HandTarget.under(list, bottle, 4, 0, false), bottle, "even with the cursor's point off the table behind it")
+end)
+
+test("target: over empty table or off it, nothing (no snap)", function()
+	local a = pk("a", 0, 0, 0.1, 0.2)
+	eq(HandTarget.under({ a }, nil, 0.4, 0, true), nil, "a near miss is not on it")
+	eq(HandTarget.under({ a }, nil, 1.5, 1, true), nil, "empty table")
+	eq(HandTarget.under({ a }, nil, 0, 0, false), nil, "a point off the table counts for nothing")
+	local none = HandTarget.under({ a }, nil, 1.5, 1, true)
+	local i = HandIntent.press({ kind = nil, utensil = U.Chopsticks }, hitOn(none, nil))
+	eq(i.act, nil, "a click on nothing sends nothing")
+	local held = HandIntent.press({ kind = I.Piece, utensil = U.Chopsticks }, HandIntent.emptyHit())
+	eq(held.act, nil, "holding something, a click on nothing sends nothing")
+end)
+
 -- ---------------------------------------------------------------- HandArm and Scope
 test("arm: LEFT-HANDED swaps the chain", function()
 	local arms = {
