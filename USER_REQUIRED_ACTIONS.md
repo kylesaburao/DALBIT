@@ -11,10 +11,7 @@ DALBIT group, and send the director each animation's name and id.
 
 ## Ready now
 
-- **6b3 animations, 10** (b1, brief 31 6b3-G; on main at bb2454de). In MOONLIGHT's
-  `ServerStorage.DalbitAnims.Dining`, Save to Roblox each KeyframeSequence and send the director the ids by
-  name: HiccupHop, ChaserRelief, TipsySway, WobblyWalk, ToastRaise, ToastRaiseL, Swig, SwigL, FeedTablemate,
-  SpoonStew. Stand-ins (0) sit in Kit.Npc.Anim until then.
+Nothing right now.
 
 ## Coming (not ready yet)
 

@@ -104,6 +104,18 @@ its own scope.
 - **Whole-codebase debt:** brief 32 (the read-only review) maps the debt when the user asks for it, and its
   findings feed migration tasks.
 
+## Asset names (the user, 2026-10-31)
+
+Every asset the user uploads (an animation's KeyframeSequence, a sound, an image, a mesh) and its file under
+`studio/anim/out/` or elsewhere gets a name no safety classifier could read as a violation. Roblox's name
+filter rejected "TipsySway" (the user uploaded it as "CannotWalk"), so:
+- name the motion or the object ("Sway", "Stagger", "RaiseCup", "BottleGreen"), never the state or theme
+  behind it;
+- no words for intoxication, alcohol or drink brands, drugs, violence or injury, body parts, romance, slang or
+  insults, in any language, and no numbers or spellings that read as them;
+- the Kit key or code name may stay descriptive (`TipsySway`); only the uploaded asset's name must be plain.
+  When the two differ, the upload item in `USER_REQUIRED_ACTIONS.md` lists both.
+
 ## Materials and geometry
 
 - **Built-in Roblox materials only, Parts and unions only** (no custom meshes,

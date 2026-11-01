@@ -8619,22 +8619,22 @@ Kit.Npc = {
 		BurnLaugh = 97728678585902,
 		FanSmoke = 80964402853649,
 		FirstBiteNod = 116969496419219,
-		-- the 6b3 Dining set (studio/anim/out/Dining, Priority Action): stand-in ids of 0 (skipped) until the user's
-		-- upload. The tipsy looks key only the UpperTorso and Head (HiccupHop, ChaserRelief once; TipsySway loops);
+		-- the 6b3 Dining set (studio/anim/out/Dining, Priority Action; TipsySway's uploaded asset is named
+		-- "CannotWalk" for Roblox's naming rules). The tipsy looks key only the UpperTorso and Head (HiccupHop, ChaserRelief once; TipsySway loops);
 		-- WobblyWalk is a whole-body walk loop at the default walk's stride (Kit.ClubLife.WalkStride at rate 1);
 		-- ToastRaise and Swig key the waist, neck and right arm (the L ones the left arm, for LEFT-HANDED) and play
-		-- with the hand's IK paused; FeedTablemate and SpoonStew are NPC diners' (both arms). Their once-offs (all but
-		-- TipsySway and WobblyWalk) stay out of Once while their ids are 0: the kit test asks every Once name for one
-		HiccupHop = 0,
-		ChaserRelief = 0,
-		TipsySway = 0,
-		WobblyWalk = 0,
-		ToastRaise = 0,
-		ToastRaiseL = 0,
-		Swig = 0,
-		SwigL = 0,
-		FeedTablemate = 0,
-		SpoonStew = 0,
+		-- with the hand's IK paused; FeedTablemate and SpoonStew are NPC diners' (both arms). All but TipsySway and
+		-- WobblyWalk are once-offs (Once)
+		HiccupHop = 103692844181269,
+		ChaserRelief = 87552319929275,
+		TipsySway = 128200430794859,
+		WobblyWalk = 86981688120780,
+		ToastRaise = 85855322625689,
+		ToastRaiseL = 76691295909864,
+		Swig = 82720210183985,
+		SwigL = 99823929163811,
+		FeedTablemate = 127220326653335,
+		SpoonStew = 76536132034789,
 	},
 	-- the once-off animations (studio/anim/README.md): played once per pick, from and back to the rest pose; the others
 	-- loop until the next pick
@@ -8643,6 +8643,8 @@ Kit.Npc = {
 		TongsPlace = true, TongsFlip = true, ScissorsCut = true, SsamWrap = true, ChopsticksPick = true,
 		TraySetDown = true, PlateClear = true, GrateSwap = true, CheckPresent = true, PourTwoHanded = true,
 		LiftLoad = true, LiftUnload = true, BurnLaugh = true, FanSmoke = true, FirstBiteNod = true,
+		HiccupHop = true, ChaserRelief = true, ToastRaise = true, ToastRaiseL = true, Swig = true, SwigL = true,
+		FeedTablemate = true, SpoonStew = true,
 	},
 	-- a group standing together (a party at the host desk, the club's regroup at its door): spaced as at the lifts
 	PartyGap = Kit.Lifts.SpotGap,
