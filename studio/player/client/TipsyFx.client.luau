@@ -4,7 +4,7 @@
 -- player attribute Kit.Food.Tipsy.ReduceMotion names) go through Tipsy.effects, and this script draws three of them:
 --   - the sway (level 2 up): the camera's slow roll and drifting gaze (TipsyFxRules.angles);
 --   - the swirl (level 4): the gaze circling over a slower roll, on top of the sway;
---   - the edge (the HUD spec's panel 17; whenever Tipsy.effects shows the Blur): four bands in the panels' dark glass
+--   - the edge (the HUD spec's panel 17; from Fx.EdgeFrom, its own gate): four bands in the panels' dark glass
 --     fading from the screen's edges to clear toward the centre, which stays clear, each level's depth and peak
 --     opacity (TipsyFxRules.edgeDepth and edge: px at Kit.Display.ReferenceHeight times the HUD scale,
 --     SettingsRules.scale of the screen's height), tweened over Fx.Ease; a ScreenGui (Fx.GuiName) under every house
@@ -186,7 +186,10 @@ local function refresh()
 	if swayTarget > 0 or swirlTarget > 0 then
 		bindCamera()
 	end
-	local edge = if effects.Blur then TipsyFxRules.edge(RULES, level) else nil
+	-- the edge has its own level gate (Fx.EdgeFrom, in TipsyFxRules); REDUCE MOTION's switch for it is Tipsy.effects'
+	-- Blur at the top level, where every gate is open and only the setting decides
+	local edgeAllowed = Tipsy.effects(RULES, #RULES.Steps, reduceMotion).Blur
+	local edge = if edgeAllowed then TipsyFxRules.edge(RULES, level) else nil
 	local depth = if edge ~= nil then TipsyFxRules.edgeDepth(RULES, level) else nil
 	if edge ~= shownEdge or depth ~= shownDepth then
 		shownEdge, shownDepth = edge, depth
