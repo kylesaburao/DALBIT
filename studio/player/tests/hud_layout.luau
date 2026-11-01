@@ -264,6 +264,12 @@ test(
 	end
 )
 
+test("estimateWidth: characters times the size times the advance, counting a Hangul syllable as one", function()
+	near(HudLayout.estimateWidth("EXIT", 10, 0.5), 20, "four letters")
+	near(HudLayout.estimateWidth("", 10, 0.5), 0, "nothing")
+	near(HudLayout.estimateWidth("달빛", 10, 0.5), 10, "two syllables, not six bytes")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "), 0)

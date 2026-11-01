@@ -241,6 +241,12 @@ Kit.Display.HudFontWeight = "Medium"
 -- HudFont's line foot under its baseline, a share of TextSize (Montserrat hhea: descent 251 of 1219, ascent + descent;
 -- about 0.206): a text bottom-aligned in a box has its baseline this share of its size over the box's foot
 Kit.Display.HudFontDescent = 251 / 1219
+-- Measuring a screen text's width (HudText.width: TextService:GetTextBoundsAsync, which yields and can fail): tried
+-- this many times, then estimated as its characters times its text size times TextAdvanceEstimate, a share above
+-- HudFont's mean capital advance (about 0.62 of the size, studio/player/tests/text_width.luau's measured runs), so an
+-- estimated text is sized a little wide rather than cut
+Kit.Display.MeasureTries = 2
+Kit.Display.TextAdvanceEstimate = 0.7
 -- A button's face over a panel (brief 36 answer 13): the HUD spec's 85% glass, the panel's own, so a chip reads as
 -- glass by its ring, not by a darker fill
 Kit.Display.ButtonTransparency = Kit.Display.GlassTransparency
