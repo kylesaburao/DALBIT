@@ -280,6 +280,11 @@ Second round (the user, 2026-11-01, all recommended):
      no new hint.
 140. **A food or drink tool clicked onto a full spot of your own table: nothing happens** (the user, 2026-11-01: "Both
      do nothing"), for food and drink alike; not moved to the nearest free spot. To eat, click away from the table.
+141. **The table shows the hover highlight while you hold food or a drink** (the user, 2026-11-01: "to make it clear
+     that you should not click on the table when eating/drinking, the table should have the same highlight effect. The
+     issue at least right now for the circle table downstairs is it never seems to have a visual indicator"). Hovering
+     a table's spot or top while holding a tool highlights it the same way as other hover targets, at every table,
+     the lower floor's circular table included.
 
 ## Tipsy timing (the user, 2026-11-01: "Explain the tipsy level durations I think it's too long right now")
 
