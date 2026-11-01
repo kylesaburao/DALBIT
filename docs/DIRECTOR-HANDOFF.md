@@ -34,6 +34,7 @@ user asks the director to stop, or before the session ends or compacts.
   the arm) and 15 (STAFF VISIT chips do nothing), brief 29 item 9 (RELEASE keeps the booker's table), brief 22
   item 47 (communal seats repeat SEAT 1 to 4); item 48 (hotteok empty plates) is in b2's 6b3-F. Brief 25 item 9
   closed (the user was STAFF).
+  Also seen in b1's Life smoke on TestPlace: EventsHud nil errors at lines 93 and 308 (player area, unowned).
 - **Open suggestions to the user, unanswered:** one bug list per area in the builder files; clean the stale
   `.claude/worktrees/agent-*` and give each builder a fixed worktree.
 
