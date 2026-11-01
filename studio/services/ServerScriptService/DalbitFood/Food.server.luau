@@ -69,12 +69,7 @@ type TableItemsT = typeof(require(game.ReplicatedStorage.DalbitFood.TableItems))
 type StewT = typeof(require(game.ReplicatedStorage.DalbitFood.Stew))
 type FoodActRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.FoodActRules))
 type KitchenT = typeof(require(game.ServerScriptService.DalbitNpcs.Kitchen))
--- FoodBus with the tray hooks this script fills (FoodTray's; FoodBus's header names them, its table does not declare them)
-type FoodBusT = typeof(require(game.ServerScriptService.DalbitNpcs.FoodBus)) & {
-	trayFor: ((ticket: any) -> { any })?,
-	trayForJob: ((kind: string, key: string, spotId: string?) -> { any })?,
-	setDown: ((ticket: any, tray: any) -> boolean)?,
-}
+type FoodBusT = typeof(require(game.ServerScriptService.DalbitNpcs.FoodBus))
 type EatT = typeof(require("./Eat"))
 type SpotsT = typeof(require(game.ReplicatedStorage.DalbitFood.Spots))
 type ServiceT = typeof(require(game.ServerScriptService.DalbitNpcs.Service))
