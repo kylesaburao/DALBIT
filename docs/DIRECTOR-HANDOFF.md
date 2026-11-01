@@ -35,9 +35,9 @@ user asks the director to stop, or before the session ends or compacts.
     move, Play, main.
   - b6: on main: the lock, kit_source, the any-cast count, BuildNames, DalbitShared helpers, the mirror gate fix,
     luau_bundle.py. b6-cq (city screens, C2, C5, lounger tables) waits for its MOONLIGHT turn after b2's.
-- **Open questions for the user:** the gate's worker headroom (cores minus 4 and low priority;
-  `docs/reviews/machine-contention-2026-10-31.md`).
-- **For the user:** save MOONLIGHT (script syncs from today's merges).
+- **Gate headroom (the user, 2026-11-01):** "gate leaves 2 cores free". b6 sets ANALYZE_WORKERS to cores minus 2 as its
+  first item (b6.md). MOONLIGHT is saved (the user, 2026-11-01).
+- **Open, for later:** whether pit dancers may take VIP ledge seats, once b4's Play run confirms the pit NoPath cause.
 - **Decided 2026-10-31/11-01 (all recorded):** brief 34 ownership rulings and city screens; bug 1, 3 follow-ups;
   type-only studio/build edits may land with their code; the machine-wide lock covers the gate's analyze; merge main
   before a gate run; the DALBIT group's creator name in asset exports.
