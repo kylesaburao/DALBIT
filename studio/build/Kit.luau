@@ -5500,11 +5500,23 @@ Kit.ClubLife = {
 		ShakeSliderDefault = 1, -- the shake as tuned above; also ClubShake's value while ClubShakeScale is unset
 		CheckInterval = 0.25, -- seconds between the in-ECLIPSE checks: a dance's tempo follows within a quarter second
 		DisplayOrder = Kit.House.HudDisplayOrder, -- the house HUDs' order (Kit.House)
-		MoveColumns = 2,      -- a tab's grid's columns: two chips fit the panel's width
-		StrokeThickness = 1,  -- the LED hairlines
-		PanelTransparency = 0.25,     -- the panel's near-black glass
-		HairlineTransparency = 0.55,  -- a resting LED hairline
+		MoveColumns = 2,      -- a tab's grid's columns, equal widths across the panel's content
+		PanelWidth = 100 * Kit.Display.Unit, -- the panel's fixed outer width, its edge line included
+		ScrollGutter = 2 * Kit.Display.Unit, -- added to PanelPadding on the panel's right: the dance grid's scrollbar
+		                      -- stands in it, SectionGap right of the grid
+		StrokeThickness = 1,  -- the LED hairlines: the rule, the speed and shake rails' edge
+		BorderThickness = Kit.Display.RingWidth, -- the panel's edge line and every chip's, switch's and track's ring
+		PanelTransparency = 0,        -- the panel's matte black ink: solid
+		PanelEdgeTransparency = 0.78, -- the ink panel's white edge line: faint
+		HairlineTransparency = Kit.Display.RingTransparency, -- a resting chip's or switch's ring
 		ActiveFillTransparency = 0.8, -- the faint violet fill of the playing move
+		ScrollBarThickness = Kit.Display.RingWidth, -- the dance grid's thin scrollbar
+		ScrollBarTransparency = 0.55, -- its thumb: quieter than a resting ring
+		NotchHeight = 6,      -- a speed notch's tick across the rail, under the knob's diameter
+		NotchTransparency = 0.65, -- a notch's tick: plain on the rail, under the lit fill
+		ThumbRestTransparency = Kit.Display.LedDim, -- the GLOWSTICKS switch's thumb while off
+		ReadoutDecimals = 2,  -- a slider's readout to the hundredth at most, trailing zeros dropped ("1X", "1.5X")
+		ShakeTickStep = 1,    -- the shake rail's labels: one at each whole multiple from ShakeSliderMin to ShakeSliderMax
 		FadeTime = 0.15,      -- seconds; ECLIPSE's UI motion stays under 0.2 s
 		PanelColor = Kit.Palette.Black[2],    -- ECLIPSE's matte black
 		LedColor = Kit.Palette.LedWhite[2],   -- the club's LED lines (hairlines); its text takes Kit.Display's roles
@@ -5739,6 +5751,8 @@ Kit.ClubLife.MaxRate = 2 * Kit.ClubLife.TempoFold[2]
 -- own beats; at 1.5 three loops take two cycles, so the loop's start realigns with the beat every 2 cycles: within a
 -- bar for cycles up to BarBeats / 2 beats, in two bars for a 4-beat move; 2 is DoubleStep's. Ascending, within the slider's SliderMin..SliderMax (each step is a notch at its value)
 Kit.ClubLife.SliderSteps = { 0.5, 1, 1.5, 2 }
+-- the speed rail's labels (DanceHud): one at each SliderStep, SliderMin to SliderMax, evenly spaced
+Kit.ClubLife.Client.SpeedTickStep = Kit.ClubLife.SliderSteps[2] - Kit.ClubLife.SliderSteps[1]
 -- the step only a double-time move (HardCycle under its own beats) is offered: its HardCycle (half its beats, so twice
 -- its own beats' rate; studio/club/tests/dance.luau checks), and so its default notch while hyped, where the crowd
 -- dances it. A move on its own beats never goes frantic for a player either

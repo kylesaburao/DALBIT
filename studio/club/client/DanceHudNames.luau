@@ -12,7 +12,8 @@
 --   DanceHudNames.Emotes.<n>  -- attributes of ReplicatedStorage.DalbitPlayer.Emotes: Kit.Emotes' keys (Emotes.server
 --                             -- publishes them)
 --   DanceHudNames.Attr.<n>    -- attributes other scripts own: ClubShakeScale (the local player's, ClubShake reads it),
---                             -- GlowMin (the ClubRig script's) and Swell (the Rig model's, ClubRig writes it)
+--                             -- GlowMin (the ClubRig script's), Swell (the Rig model's, ClubRig writes it) and
+--                             -- PromptOff (the house prompt look's, set on the player's own pair prompt)
 --   DanceHudNames.Inst.<n>    -- instances found or made by name: the folders, the character's parts, the club's rig,
 --                             -- the GUI
 --   DanceHudNames.Class.<n>   -- class names the HUD makes text instances of or tells children apart by
@@ -72,6 +73,18 @@ DanceHudNames.Config = table.freeze({
 	RandomMin = "RandomMin",
 	RandomMax = "RandomMax",
 	CheckInterval = "CheckInterval",
+	PanelWidth = "PanelWidth",
+	ScrollGutter = "ScrollGutter",
+	BorderThickness = "BorderThickness",
+	PanelEdgeTransparency = "PanelEdgeTransparency",
+	ScrollBarThickness = "ScrollBarThickness",
+	ScrollBarTransparency = "ScrollBarTransparency",
+	NotchHeight = "NotchHeight",
+	NotchTransparency = "NotchTransparency",
+	ThumbRestTransparency = "ThumbRestTransparency",
+	ReadoutDecimals = "ReadoutDecimals",
+	SpeedTickStep = "SpeedTickStep",
+	ShakeTickStep = "ShakeTickStep",
 })
 
 DanceHudNames.Display = table.freeze({
@@ -100,6 +113,9 @@ DanceHudNames.Attr = table.freeze({
 	ClubShakeScale = ClubNames.Player.ClubShakeScale,
 	GlowMin = "GlowMin",
 	Swell = ClubNames.Signal.Swell,
+	-- a ProximityPrompt's: true leaves it to its maker, not the house prompt look (b3's HudNames.Attr.PromptOff; read
+	-- it from HudNames when that lands)
+	PromptOff = "PromptOff",
 })
 
 DanceHudNames.Inst = table.freeze({
@@ -150,6 +166,7 @@ DanceHudNames.Word = table.freeze({
 	Speed = "Speed",
 	Shake = "Shake",
 	Throw = "Throw",
+	Times = "X", -- after a slider's readout and its rail's labels: a plain capital X
 })
 
 DanceHudNames.AssetPrefix = "rbxassetid://"

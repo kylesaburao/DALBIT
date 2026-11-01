@@ -1,16 +1,18 @@
 --!strict
 -- The DANCE HUD's look by its state (DanceHud): the chips, the tabs and the disc, redrawn from DanceHudDance's state.
--- UvViolet (the AccentColor) is the one accent, for the active state only (the open tab, the playing dance). A pill is
--- active (violet, its text Primary), resting (LED hairline, its text Secondary) or unavailable (its ring dimmed to the
--- Disabled role's transparency, its text Disabled; a shop dance the player may not use, its price showing):
--- DanceHudRules.pillLook. The disc's ring rests as every edge disc's does (HudText's Rest ring role, its word
+-- UvViolet (the AccentColor) is the one accent, for the active state only (the open tab, the playing dance, glowsticks
+-- on). A chip is active (violet ring and fill, its text Primary), resting (its resting ring, its text Secondary) or
+-- unavailable (its ring dimmed to the Disabled role's transparency, its text Disabled; a shop dance the player may not
+-- use, spanning its row with its lock and price showing): DanceHudRules.pillLook. The open tab is solid violet in the
+-- track and the GLOWSTICKS switch follows the server's attribute (DanceHudControls.select and setOn). The disc's ring rests as every edge disc's does (HudText's Rest ring role, its word
 -- Secondary) and lights, the accent at full with its word Primary, only while active: its panel open, a dance playing
 -- or glowsticks on (brief 27 item 4). While active in ECLIPSE the lit rim breathes with the club's Swell like the halo's
 -- glow (from the halo's own GlowMin on the ClubRig script in the Model named Rig, which streams in and out whole);
 -- elsewhere, or with no Rig streamed in, it stays full.
 --
 --   DanceHudLook.new(env) -> Look   env: { player, config, view, state, randomChoices(), throwReady() }
---   look.refresh()                  every chip, tab, toggle and the disc by the state; the speed slider re-shown;
+--   look.refresh()                  every chip (placed: DanceHudView.placeChips), tab, control and the disc by the
+--                                   state; the speed slider re-shown;
 --                                   THROW shown in ECLIPSE with glowsticks on (DanceHudRules.showThrow), dimmed
 --                                   while its cooldown runs (env.throwReady)
 --   look.showTab(i)                 opens tab i: its grid shown, the body scrolled to the top
@@ -27,6 +29,7 @@ local N = require("./DanceHudNames")
 local DanceHudConfig = require("./DanceHudConfig")
 local DanceHudRules = require("./DanceHudRules")
 local DanceHudView = require("./DanceHudView")
+local DanceHudControls = require("./DanceHudControls")
 local DanceHudDance = require("./DanceHudDance")
 local HudText = require(ReplicatedStorage.DalbitPlayer.HudText)
 local ProfileState = require(ReplicatedStorage.DalbitPlayer.ProfileState)
@@ -142,7 +145,9 @@ function DanceHudLook.new(env: Env): Look
 		end
 	end
 
+	local shownTab: number? = nil -- the tab the track shows selected
 	function look.refresh()
+		DanceHudView.placeChips(view, c, ProfileState.playable)
 		for slice, chip in view.moveChips do
 			local ready = ProfileState.playable(slice)
 			pillState(chip, s.playing == slice and not s.randomOn, ready)
@@ -150,16 +155,19 @@ function DanceHudLook.new(env: Env): Look
 				chip.price.Visible = not ready
 			end
 		end
-		for i, chip in view.tabChips do
-			pillState(chip, i == s.tabIndex, true)
+		if shownTab ~= s.tabIndex then
+			shownTab = s.tabIndex
+			DanceHudControls.select(view.tabTrack, s.tabIndex, c)
 		end
 		local canRandom = #env.randomChoices() > 0
 		view.random.button.Active = canRandom
 		pillState(view.random, s.randomOn, canRandom)
 		local sticksOn = player:GetAttribute(c.sticksAttribute) == true
-		pillState(view.sticks, sticksOn, true)
+		if view.sticks.on ~= sticksOn then
+			DanceHudControls.setOn(view.sticks, sticksOn, c)
+		end
 		local inClub = player:GetAttribute(c.inClubAttribute) == true
-		view.throw.button.Visible = DanceHudRules.showThrow(inClub, sticksOn)
+		view.throwBox.Visible = DanceHudRules.showThrow(inClub, sticksOn)
 		local canThrow = env.throwReady()
 		view.throw.button.Active = canThrow
 		pillState(view.throw, false, canThrow)
