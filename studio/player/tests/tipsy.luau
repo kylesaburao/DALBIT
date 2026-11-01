@@ -1,3 +1,4 @@
+--!strict
 -- Offline tests for the tipsy level machine (6b3-D: the pure module studio/player/client/Tipsy.luau on the repo's
 -- Kit.Food.Tipsy; contract C5, docs/detail-notes/6b/6b3-c5-tipsy.md). Kit comes in as source text with the stubs'
 -- host (studio/npc/tests/kitload.luau loads it), Plan straight from studio/build. Run from the repo root:
@@ -24,7 +25,7 @@ local KIND = "Glass" -- the held kind on an event (not read by Tipsy)
 
 local passed, failed = 0, {}
 
-local function test(name: string, fn: () -> ())
+local function test(name: string, fn: () -> ...unknown)
 	local ok, err = pcall(fn)
 	if ok then
 		passed += 1
