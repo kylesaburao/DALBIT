@@ -3591,8 +3591,9 @@ ReferenceHeight scaled by the viewport's height and shrunk to MarkWidth
 (0.8) of its width on a narrow screen; behind each line a faint glow, the
 same words in the Disabled text role a few px taller. It sits
 above every house GUI (DisplayOrder) and over the topbar's inset. It holds
-until the game is loaded and the local character stands on a floor (the
-floor round the spawn has streamed in) and the wordmark has held at full
+until the game is loaded and the local character stands on a floor or sits
+in a seat (the floor round the spawn has streamed in; LoadingRules, test
+studio/first/tests/loading_rules.luau) and the wordmark has held at full
 for HoldTime (2 s) after its fade in, at most MaxWait (30 s) from the
 start, then fades out over FadeTime (1 s) and is destroyed. Nothing is
 copied into ReplicatedFirst: if the Kit values are not there once the
