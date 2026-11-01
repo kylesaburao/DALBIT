@@ -141,7 +141,11 @@ function AwayTimer.new(deps: Deps): Timer
 		deps.brassGlass(plate)
 		deps.corner(plate, UDim.new(CENTRE, 0))
 		plate.Parent = cell
-		local words = HudText.new("TextLabel", plate, { text = tostring(n), size = "Title", role = "Primary" })
+		local words = HudText.new(
+			"TextLabel",
+			plate,
+			{ text = tostring(n), size = HudText.Size.Title, role = HudText.Role.Primary }
+		)
 		words.Size = UDim2.fromScale(1, 1)
 		words.TextXAlignment = Enum.TextXAlignment.Center
 		local screen = AwayRingGui.build(cell, P.AwayScreenSize, P.AwayRingWidth, P.FrameColor)
