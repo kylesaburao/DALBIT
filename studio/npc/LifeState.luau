@@ -52,7 +52,8 @@
 --                             -- (LifeJobs; its table is S.visitGroup[party])
 --   jobWarned                 -- LifeJobs' and LifeTidy's rate-limited warnings: reason -> when last warned
 --                             -- (TableJobs.warnDue)
---   empties                   -- the empty glasses and cups (Models tagged Kit.Food.Tools.EmptyTag) -> true, kept by
+--   empties                   -- the empty glasses and cups (TableItems Configurations tagged Kit.Food.Tools.EmptyTag)
+--                             -- -> true, kept by
 --                             -- LifeTidy from the tag's signals
 --   placeWarned               -- LifePlaces.place's warnings: an NPC's unchecked slot -> true once warned
 --   connections               -- the house's connections on instances it does not own, disconnected at teardown
@@ -118,7 +119,7 @@ export type State = {
 	menuItems: any,
 	tableJobs: { [string]: { key: string, spot: string? } },
 	jobWarned: { [string]: number },
-	empties: { [Model]: boolean },
+	empties: { [Configuration]: boolean },
 	placeWarned: { [string]: boolean },
 	connections: { any },
 }

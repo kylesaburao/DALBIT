@@ -3,9 +3,14 @@
 -- left there, and the collection once it acts. Pure Luau, no Roblox API and no Kit, so the offline tests drive it
 -- (studio/npc/tests/tidyrules.luau); LifeTidy is its runtime.
 --
--- An entry is one empty vessel: the item (the runtime's Model), the key of the table or place it sits at, and where it
--- is. Entries group by key, so one trip collects every vessel at that table.
+-- An entry is one empty vessel: the item (the runtime's TableItems Configuration), the key of the table or place it
+-- sits at, and where it is (the runtime reads its Pivot attribute's position). Entries group by key, so one trip
+-- collects every vessel at that table.
 --
+--   TidyRules.entry(item, key, at?) -> (Entry?, why?)  -- the vessel's entry from its key attribute's value (any type)
+--                                                      -- and its place (nil when its Pivot is missing or not a
+--                                                      -- CFrame); nil and WHY.NoKey when key is not a string, nil and
+--                                                      -- WHY.NoPivot when at is nil (the vessel is left out)
 --   TidyRules.group(entries) -> { [key]: { Entry } }   -- the entries by key, each list in the order given
 --   TidyRules.nearest(groups, from, skip) -> key?      -- the key whose nearest entry is closest to from (straight
 --                                                      -- distance), passing over the keys skip(key) is true for (one
@@ -25,7 +30,17 @@ export type Point = { x: number, y: number, z: number }
 export type Entry<T> = { item: T, key: string, at: Point }
 export type Outcome = { removed: number, skipped: number, why: string?, err: string? }
 
-TidyRules.WHY = table.freeze({ NoCollect = "NoCollect", Failed = "Failed" })
+TidyRules.WHY = table.freeze({ NoCollect = "NoCollect", Failed = "Failed", NoKey = "NoKey", NoPivot = "NoPivot" })
+
+function TidyRules.entry<T>(item: T, key: unknown, at: Point?): (Entry<T>?, string?)
+	if type(key) ~= "string" then
+		return nil, TidyRules.WHY.NoKey
+	end
+	if at == nil then
+		return nil, TidyRules.WHY.NoPivot
+	end
+	return { item = item, key = key, at = at }, nil
+end
 
 function TidyRules.group<T>(entries: { Entry<T> }): { [string]: { Entry<T> } }
 	local out: { [string]: { Entry<T> } } = {}
