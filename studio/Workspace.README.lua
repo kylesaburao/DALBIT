@@ -2748,27 +2748,37 @@ does not build them, so the Building snapshot is unchanged.
         its place among the edge discs (Kit.ClubLife.Client.EdgeName in
         Kit.Display.EdgeButtons, always present, placed by EdgeSlot,
         section 29), the panel opening to its left with no close button
-        (the disc toggles it, one edge panel open at a time). The panel has
-        three tabs, CLUB, HARD and MORE (Kit.Emotes.DanceTabs: CLUB
-        Jacking, Cutting shapes, Berlin sway, Liquid; HARD Hakken,
-        Jumpstyle, Jumpstyle pair, Running man, T-step, Stomp; MORE the
-        original eight and Roblox's three default dances, Classic 1 to 3),
-        with the shop's six dances after their tab's own, Tutting, Waacking,
-        Heel turn and Steel stomp on CLUB, Shuffle kick and Hardstyle kick
-        on HARD (section 30's "Shop dances and emotes"); under them,
-        whatever the tab, RANDOM (random dances, changing as
-        often as the NPCs do), the GLOWSTICKS toggle, in ECLIPSE with
-        GLOWSTICKS on a THROW pill under them (the glowstick throw, dimmed
-        for the throw gap after a press) and the speed slider
-        (smooth; in ECLIPSE notched at the move's on-beat steps) stay put while the open tab's dances scroll below on a short
-        screen. In ECLIPSE (the LocalPlayer attribute InEclipse,
-        Kit.ClubLife.Client.InClubAttribute, which DanceHud keeps from the
-        club box) the dances follow the music, the disc's rim breathes
-        with the club and the panel adds the SHAKE slider (0x-2x, the
-        player attribute ClubShakeScale), which scales the camera shake.
-        The dances play as section 15's "Players' dances" says; every word
-        in Kit.Display's LabelFont and the disc's rim RingWidth wide, in
-        ECLIPSE's own colours.
+        (the disc toggles it, one edge panel open at a time). The panel is
+        an ink panel 400 wide (Kit.ClubLife.Client.PanelWidth, ECLIPSE's
+        matte black with a faint edge line), drawn to the HUD spec's dance
+        panel (brief 36 panel 05). Its head stays put: the tab track CLUB,
+        HARD and MORE (Kit.Emotes.DanceTabs: CLUB Jacking, Cutting shapes,
+        Berlin sway, Liquid; HARD Hakken, Jumpstyle, Jumpstyle pair,
+        Running man, T-step, Stomp; MORE the original eight and Roblox's
+        three default dances, Classic 1 to 3), the open tab a solid violet
+        fill; a row with RANDOM at the left (a row action: random dances,
+        changing as often as the NPCs do) and the GLOWSTICKS switch at the
+        right; in ECLIPSE with glowsticks on, THROW across the row under it
+        (the glowstick throw, dimmed for the throw gap after a press);
+        SPEED with its readout in X ("1X", "1.5X"), its rail labelled 0.5X,
+        1X, 1.5X and 2X and notched only at the stops (in ECLIPSE the
+        move's on-beat steps, where a drag snaps; smooth outside); in
+        ECLIPSE only, SHAKE under SPEED, labelled 0X, 1X and 2X (the player
+        attribute ClubShakeScale, which scales the camera shake); then a
+        rule. Under it the open tab's dances sit in a two-column grid, and
+        only the grid scrolls when the screen is short. The shop's six
+        dances come after their tab's own, Tutting, Waacking, Heel turn and
+        Steel stomp on CLUB, Shuffle kick and Hardstyle kick on HARD
+        (section 30's "Shop dances and emotes"): one the player doesn't
+        own spans both columns on a row of its own after the tab's single
+        chips, with its name, a lock and its price, and a tap on it opens
+        the MOON panel's SHOP at it. In ECLIPSE (the LocalPlayer attribute
+        InEclipse, Kit.ClubLife.Client.InClubAttribute, which DanceHud
+        keeps from the club box) the dances follow the music and the disc's
+        rim breathes with the club. The dances play as section 15's
+        "Players' dances" says; every word goes through HudText, in
+        ECLIPSE's own colours with the violet accent for the active state
+        only.
   Rig signal   ClubRig sets client-local attributes on the Rig model: Swell
         (0..1), Beat (0..1 bass envelope), Burst (boolean) and Drop (+1 per
         drop); ClubShake reads them. The shake is club-only (not the

@@ -5587,14 +5587,14 @@ Kit.ClubLife = {
 		PanelWidth = 100 * Kit.Display.Unit, -- the panel's fixed outer width, its edge line included
 		ScrollGutter = 2 * Kit.Display.Unit, -- added to PanelPadding on the panel's right: the dance grid's scrollbar
 		                      -- stands in it, SectionGap right of the grid
-		StrokeThickness = 1,  -- the LED hairlines: the rule, the speed and shake rails' edge
 		BorderThickness = Kit.Display.RingWidth, -- the panel's edge line and every chip's, switch's and track's ring
 		PanelTransparency = 0,        -- the panel's matte black ink: solid
 		PanelEdgeTransparency = 0.78, -- the ink panel's white edge line: faint
 		HairlineTransparency = Kit.Display.RingTransparency, -- a resting chip's or switch's ring
 		ActiveFillTransparency = 0.8, -- the faint violet fill of the playing move
-		ScrollBarThickness = Kit.Display.RingWidth, -- the dance grid's thin scrollbar
-		ScrollBarTransparency = 0.55, -- its thumb: quieter than a resting ring
+		                      -- (b5 Kit.Display AccentFillTransparency when it lands)
+		ScrollBarTransparency = 0.55, -- the dance grid's scrollbar thumb (Kit.Display.ScrollBarWidth wide): quieter than a
+		                      -- resting ring
 		NotchHeight = 6,      -- a speed notch's tick across the rail, under the knob's diameter
 		NotchTransparency = 0.65, -- a notch's tick: plain on the rail, under the lit fill
 		ThumbRestTransparency = Kit.Display.LedDim, -- the GLOWSTICKS switch's thumb while off

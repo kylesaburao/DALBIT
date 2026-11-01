@@ -5,8 +5,8 @@
 -- this module: replace each with the b3 shared component named on it. Sizes and strengths are DanceHudConfig's.
 --
 --   DanceHudControls.tabs(w, c, parent, width, opts) -> Tabs
---       a tab track `width` wide (LED fill and ring at the track's strengths, fully round, TrackPadding inside and
---       between tabs), equal tabs TabHeight tall with no ring, labels at LabelTextSize; opts { labels, selected?,
+--       a tab track `width` wide (LED fill and ring at the track's strengths, TrackRadius corners, TrackPadding inside
+--       and between tabs), equal tabs TabHeight tall with no ring, labels at LabelTextSize; opts { labels, selected?,
 --       accent, onSelect(index, label) }. Replace with b3 shared HudTracks.tabs when it lands.
 --   DanceHudControls.select(tabs, index, c)  the selected tab solid accent with Primary text, the rest clear with
 --       Secondary text. Replace with b3 shared HudTracks.select when it lands.
@@ -24,7 +24,7 @@
 --       transparency, its body filled with the panel's ink over the shackle's lower half. Replace with b3 shared
 --       HudIcons.new(parent, HudIcons.Name.lock, { size = HudNames.IconSize.S }) when it lands.
 --   DanceHudControls.rule(w, c, parent) -> Frame
---       a StrokeThickness line across its parent at RuleTransparency. Replace with b3 shared HudLines.rule when it
+--       a Hairline line across its parent at RuleTransparency. Replace with b3 shared HudLines.rule when it
 --       lands.
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceHudControls. Mirror of studio/club/client/DanceHudControls.luau in
 -- the project folder.
@@ -75,7 +75,7 @@ function DanceHudControls.tabs(w: Widgets, c: Config, parent: Instance, width: n
 	local holder, track = w.ringed(parent, UDim2.fromOffset(width, height))
 	track.BackgroundColor3 = c.ledColor
 	track.BackgroundTransparency = c.trackFillAlpha
-	w.corner(track, DanceHudWidgets.ROUND)
+	w.corner(track, UDim.new(0, c.trackRadius))
 	local ring = w.hairline(track)
 	ring.Transparency = c.trackEdgeAlpha
 	w.padding(track, c.trackPad, c.trackPad, c.trackPad)

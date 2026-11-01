@@ -12,11 +12,11 @@
 -- at the right); the THROW chip across the row, shown only in ECLIPSE with glowsticks on; the speed slider (its rail's
 -- labels at each SpeedTickStep); in ECLIPSE the shake slider (labels at each ShakeTickStep); then the rule. Under it the
 -- body scrolls when the sheet has no room for it: one grid per tab, only the open tab's shown, with its thin scrollbar
--- (ScrollBarThickness at ScrollBarTransparency) SectionGap right of the grid, in the panel's right padding.
+-- (ScrollBarWidth at ScrollBarTransparency) SectionGap right of the grid, in the panel's right padding.
 -- A grid is MoveColumns equal columns RowGap apart (DanceHudLayout.columnWidth), its chips ChipHeight tall and placed by
--- placeChips: a shop dance the player may not use spans its row (DanceHudRules.spans, DanceHudLayout.flow), its name,
--- then its lock and price (ProfileState.price) on one row, ChipPaddingX between the name and the lock, RowGap between
--- the lock and the price.
+-- placeChips: the single chips first, then each shop dance the player may not use on a row of its own after them,
+-- spanning it (DanceHudRules.spans, DanceHudLayout.flow), its name, then its lock and price (ProfileState.price) on one
+-- row, ChipPaddingX between the name and the lock, RowGap between the lock and the price.
 --
 --   DanceHudView.build(c, spec) -> View   spec: { player, tabs, slices, shakeValue, onShake(value), speedValue,
 --                                          onSpeed(value), readSpeed(value?), onTab(index), onSticks(on) }
