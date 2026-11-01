@@ -1,14 +1,14 @@
 -- Offline tests for ECLIPSE's dancing: DanceTempo (studio/club/client/DanceTempo.luau) and ClubDance's controller
--- (studio/club/ClubDance.luau) against the real Kit.ClubLife. Run from the repo root, after the Kit copy is built:
---     sh studio/npc/tests/kit.sh && luau studio/club/tests/dance.luau
--- kit.sh writes studio/npc/tests/.kitcheck/Kit.luau (the current Kit with its Roblox stubs; see that test's header),
--- which this test requires. It prints one line per test and ends with the totals; it exits with an error when a test
--- fails.
+-- (studio/club/ClubDance.luau) against the real Kit.ClubLife. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/club/tests/dance.luau kit
+-- The runner passes Kit's source in as `...`, and KitShim (beside this test) loads it with its Roblox stand-ins. It
+-- prints one line per test and ends with the totals; it exits with an error when a test fails.
 -- DanceTempo's tests use their own beats and fold (Kit's shape, not its numbers), so a Kit tune doesn't move the
 -- hand-worked answers; the controller's use Kit.ClubLife's values, the placeholder or generated DanceBeats, tempos of
 -- their own (Kit.ClubLife.Tempo is b3's) and fakes for the npcs, the music and the clock. A seeded math.random stands
 -- in for Roblox's Random. Not covered: ClubDance.start's wiring in the place and ClubDance.sticks' parts.
-local Kit = require("../../npc/tests/.kitcheck/Kit")
+local kitSrc = ...
+local Kit = require("./KitShim")(kitSrc)
 local DanceTempo = require("../client/DanceTempo")
 local ClubDance = require("../ClubDance")
 local DanceBeats = require("../client/DanceBeats")
