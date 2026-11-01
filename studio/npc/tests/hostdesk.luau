@@ -307,17 +307,20 @@ test("release: RELEASE or leaving frees the room for anyone, and the player may 
 	same({ HostRules.book(b, "A", "North2", ROOMS) }, { true }, "A books another")
 end)
 
-test("release: RELEASE ends the booker's holds and place at each of the room's tables, nothing elsewhere", function()
-	-- the room has tables R1 and R2; A booked it. A's party hold is at R1, B's (without A) at R2, A's join hold at X
-	-- (outside the room)
-	local mine = { key = "R1", members = { "A", "C" } }
+test("release: RELEASE drops the booker from the room tables' holds and ends their place there", function()
+	-- the room has tables R1 and R2; A booked it. A's party hold with C is at R1, A's join hold alone at R2, B's hold
+	-- (without A) at R2 too, and A's hold at X outside the room
+	local shared = { key = "R1", members = { "A", "C" } }
+	local alone = { key = "R2", members = { "A" } }
 	local others = { key = "R2", members = { "B" } }
 	local away = { key = "X", members = { "A" } }
-	local holds = { mine, others, away }
-	local ended, unassigned = {}, {}
-	local function endHold(h)
-		table.insert(ended, h)
-		table.remove(holds, table.find(holds, h))
+	local holds = { shared, alone, others, away }
+	local dropped, unassigned = {}, {}
+	local function dropOut(h, empty: boolean)
+		table.insert(dropped, h.key .. ":" .. tostring(empty))
+		if empty then
+			table.remove(holds, table.find(holds, h))
+		end
 	end
 	local function unassign(key: string, who: any): boolean
 		table.insert(unassigned, key .. ":" .. tostring(who))
@@ -326,9 +329,11 @@ test("release: RELEASE ends the booker's holds and place at each of the room's t
 	local function holdAt(h): (string, { any })
 		return h.key, h.members
 	end
-	HostRules.clearRoom({ "R1", "R2" }, "A", holds, holdAt, endHold, unassign)
-	same(ended, { mine }, "only A's hold in the room ended (the whole hold: C too is no longer led)")
-	same(holds, { others, away }, "B's hold in the room and A's hold outside it stay")
+	HostRules.clearRoom({ "R1", "R2" }, "A", holds, holdAt, dropOut, unassign)
+	same(dropped, { "R1:false", "R2:true" }, "A dropped at R1 (C keeps it) and at R2 (nobody left: it ends)")
+	same(shared.members, { "C" }, "C is still held for at R1")
+	same(holds, { shared, others, away }, "only the emptied hold went; B's and A's outside the room stay")
+	same(away.members, { "A" }, "A's hold outside the room is untouched")
 	same(unassigned, { "R1:A", "R2:A" }, "A's place goes at every table of the room, and nobody else's")
 end)
 

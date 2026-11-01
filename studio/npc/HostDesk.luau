@@ -62,9 +62,9 @@
 -- washed by a Plate.WashLight on an Attachment Plate.WashOut in front of its face; none: nothing to write) and lights
 -- the room's screens warm (the
 -- occupancy glow, LS12: a Kit.Light GlowLight on each GlowParts part of the room's screens chunk, shining toward the
--- corridor). RELEASE, or the booker leaving the server, ends it and destroys exactly what it added; RELEASE also ends
--- every hold the booker is a member of at the room's tables and their place there (Setting.unassign, no CHECK mark),
--- as if they had never sat there (bug 6, the user's "Release clears it"). The room's state is
+-- corridor). RELEASE, or the booker leaving the server, ends it and destroys exactly what it added; RELEASE also drops
+-- the booker from every hold at the room's tables (a hold nobody is left in ends) and ends their place there
+-- (Setting.unassign, no CHECK mark), as if they had never sat there (bug 6, the user's "Release clears it"). The room's state is
 -- published on ReplicatedStorage.DalbitFood.<RoomsConfig> (<id>: the booker's name or "", <id>By: their UserId or 0).
 -- The command bar's bridge: ServerStorage.<ServerFolder>.<CallName>, Invoke(name, ...) runs HostDesk.CALLS[name] (a
 -- command-bar require is not the game's module), players named by UserId: request, pending, freeTables, assign, picker,
@@ -313,12 +313,17 @@ local function heldFor(player: Player, key: string?)
 	setAttr(player, P.LedAttribute, key)
 end
 
+-- a member who dropped out of a hold, or whose hold ended, is no longer held for
+local function letGo(player: Player)
+	heldFor(player, nil)
+	busy[player] = nil
+	send(player, "lead")
+end
+
 local function endHold(h: Hold, why: string)
 	Claims.releaseAll(h.owner)
 	for _, player in h.members do
-		heldFor(player, nil)
-		busy[player] = nil
-		send(player, "lead")
+		letGo(player)
 	end
 	local i = table.find(holds, h)
 	if i then
@@ -758,9 +763,12 @@ function HostDesk.release(player: Player): string?
 			bookedSeat[seat] = nil
 		end
 	end
-	-- bug 6 ("Release clears it"): the booker's holds and place at the room's tables end
-	HostRules.clearRoom(roomTables(roomById[id]), player, holds, holdAt, function(h: Hold)
-		endHold(h, "released")
+	-- bug 6 ("Release clears it"): the booker leaves the holds at the room's tables and their place there ends
+	HostRules.clearRoom(roomTables(roomById[id]), player, holds, holdAt, function(h: Hold, empty: boolean)
+		letGo(player)
+		if empty then
+			endHold(h, "released")
+		end
 	end, unassign)
 	unlook(id)
 	publishRoom(id)
@@ -828,9 +836,7 @@ local function stepHolds(now: number)
 		-- a member who dropped out is no longer held for
 		for _, player in before do
 			if not table.find(h.members, player) then
-				heldFor(player, nil)
-				busy[player] = nil
-				send(player, "lead")
+				letGo(player)
 			end
 		end
 		if why then
