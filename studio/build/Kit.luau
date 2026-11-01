@@ -10491,7 +10491,8 @@ Kit.Food = {
 		RemotesName = "Remotes",
 		RemoteOpen = "OpenMenu",     -- server to client: the table's key, its place and where, or nil to close; a fourth
 		                             -- value, the table a moved place left, re-points an open panel (MenuServer.follow)
-		RemoteOrder = "Order",       -- client to server: the table's key and the basket
+		RemoteOrder = "Order",       -- client to server: the table's key, the basket and the client's number for it (seq);
+		                             -- server to client, its answer: that seq and whether the order was taken
 		RemoteCheck = "Check",       -- client to server: the table's key
 		RemoteOrders = "Orders",     -- server to client: the table's key, its open orders, whether the check was asked for
 		                             -- and its open items ({ player, table, seated }: MenuData.held's counts)
