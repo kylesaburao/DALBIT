@@ -1,0 +1,441 @@
+--!strict
+-- The tablets (part of the food loop, Food.server): one per grill (FoodModels.tablet, attributes Kit.Grills.Key and
+-- Kit.Food.Menu.PlaceAttribute), at the grill Part's TabletAt CFrame or else at the table's unseated end, with a
+-- ProximityPrompt that opens the MENU panel (MenuServer.showMenu) for a player whose place is at that table
+-- (Setting.assigned, brief 22 item 32; their client alone shows it); and one at each tablet place's Attachment
+-- (Tables.syncPlaces; its WorldCFrame), its key the place's key and its Place the place's menu place, with the same
+-- prompt for a player seated on one of its seats; built again when the Attachment, its place or its
+-- Table.TabletPlaceTabletAttribute changes (none where that is false, Tables.hasTablet), destroyed when it goes. Every
+-- seat of a tablet place also carries its own MENU prompt (the tablet prompt's words and look, tagged
+-- Table.SeatPromptTag, shown to its occupant alone by ReplicatedStorage.DalbitFood.SeatMenuClient): its occupant's
+-- press opens MENU for the seat's key.
+-- Each tablet Model carries (6b3 C8) Table.ClassAttribute (Tables.classOf), TabletScreen.ATTR.TableNumber (a grill's
+-- Setting.numberOf; none at a tablet place) and TabletScreen.ATTR.Screen (TableWatch.screenFor: MENU, ON ITS WAY while
+-- an order to the table is in progress, THANK YOU once a meal there asked for the check), which each client's
+-- TabletScreenClient draws; the server writes no note on the screen.
+-- Open tables (Tables.classOf Open) get their Spots/<key> extent (SettingSpots.open: Pivot, Size, Class) as their place
+-- is registered or changes, and lose their Spots folder when the place goes, stops being Open, or at reset.
+-- Open tables: one that holds food (an entry under Tables/<key> not in a hand) with no player
+-- Tables.near for Kit.Food.Open.ClearAfter posts FoodBus.postJob(Service.KIND.ClearOpenTable, key) (TableWatch.
+-- clearStep); on FoodBus.JobDone for it every entry there not in a hand goes (a drink carried off stays its holder's).
+-- With no FoodBus.postJob or JobDone (Life not running) or no Service.KIND.ClearOpenTable it warns once and posts
+-- nothing; a post that returns nil (no server covers the table) warns once per table and tries again after ClearAfter.
+--
+--   FoodTablets.new(m, world, st) -> FoodTablets   m: { Kit, Tables, Setting, FoodRules, FoodModels, MenuServer,
+--       FoodBus, Kitchen, TableItems, shared }; world: FoodWorld's; st: FoodState's
+--   placeTablet(key)            a grill's tablet at its spot (tabletSpot), listing the default place's menu; marks the
+--       key's tablet tried (false) first, so a table with no spot gets none
+--   syncPlaceTablets()          the tablet places' tablets and every tablet place seat's MENU prompt, made to match
+--       Tables.syncPlaces
+--   placeOf(key) -> string      the place a table serves: a tablet place's own, else its tablet's, else the default
+--   notes(says)                 one pass: each tablet's Screen (and a TableNumber not yet known), then the Open tables'
+--       clearing; says: key -> { onItsWay, checked } over the meals seated now (only checked is read)
+--   reset()                     forgets the tablet places' records and the Open tables' clearing (a new Building)
+-- Values: Kit.Food.Table (PromptName, ActionText, ObjectText, HoldDuration, Distance, Reach, SeatPromptTag,
+-- TabletInset, ClassAttribute), Kit.Food.Menu (DefaultPlace, PlaceAttribute), Kit.Grills (Key, Tag, TabletAt),
+-- Kit.Detail.GRATE_DROP, Kit.Food.Open.ClearAfter, Kit.Food.Detail.Attr.Held.
+local FoodNames = require("./FoodNames")
+local FoodState = require("./FoodState")
+local TableWatch = require("./TableWatch")
+local SettingSpots = require("./SettingSpots")
+
+-- the shared state's types (FoodState's)
+type State = FoodState.State
+type Clear = typeof(TableWatch.newClear())
+
+local RIG, PREFIX, MODULE = FoodNames.RIG, FoodNames.PREFIX, FoodNames.MODULE
+
+-- the modules found here that FoodNames does not name: the tablet's screen names (ReplicatedStorage.DalbitFood) and the
+-- NPC runtime's job kinds (ServerScriptService.DalbitNpcs)
+local NAMES = table.freeze({ TabletScreen = "TabletScreen", Service = "Service" })
+-- their types, from their fixed places (a type only, never run)
+type TabletScreen = typeof(require(game.ReplicatedStorage.DalbitFood.TabletScreen))
+type Service = typeof(require(game.ServerScriptService.DalbitNpcs.Service))
+
+-- Instances and CFrames, typed as any so the offline luau-analyze, which has no Roblox type definitions, reports only
+-- real problems
+type Inst = any
+
+export type Says = { [string]: { onItsWay: boolean, checked: boolean } }
+
+export type FoodTablets = {
+	placeTablet: (key: string) -> (),
+	syncPlaceTablets: () -> (),
+	placeOf: (key: string) -> string,
+	notes: (says: Says) -> (),
+	reset: () -> (),
+}
+
+local FoodTabletsModule = {}
+
+function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
+	local Kit, Tables, Setting, FoodRules, FoodModels, MenuServer =
+		m.Kit, m.Tables, m.Setting, m.FoodRules, m.FoodModels, m.MenuServer
+	local FoodBus, Kitchen, TableItems = m.FoodBus, m.Kitchen, m.TableItems
+	local T, N, A = Kit.Food.Table, Kit.Grills, Kit.Food.Detail.Attr
+	local TabletScreen = require(m.shared:WaitForChild(NAMES.TabletScreen)) :: TabletScreen
+	local SCREEN, SCREEN_ATTR = TabletScreen.SCREEN, TabletScreen.ATTR
+	local DataModel = game
+	local Players, ServerScriptService = DataModel:GetService("Players"), DataModel:GetService("ServerScriptService")
+	-- every warning of this module goes out here
+	local function report(why: string)
+		warn("FoodTablets: " .. why)
+	end
+
+	-- where the tablet's foot stands, turned as the diners face (a world CFrame): the grill Part's TabletAt, else the
+	-- table's unseated end: the long axis is the one its seats spread less across; the end is the top's furthest reach
+	-- along it (the parts whose top is the table top), TabletInset in, turned as a diner facing that end
+	local function tabletSpot(key: string): Inst?
+		local part = Tables.partOf(key)
+		local at = part and part:GetAttribute(N.TabletAt)
+		if typeof(at) == "CFrame" then
+			return at
+		end
+		local model = Tables.modelOf(key)
+		local plane = Tables.plane(key)
+		if not model or not plane then
+			return nil
+		end
+		local centre = plane.Position
+		local topY = centre.Y + Kit.Detail.GRATE_DROP
+		local sx, sz = 0, 0
+		for _, seat in Tables.seatsOf(key) do
+			local d = seat.Position - centre
+			sx += math.abs(d.X)
+			sz += math.abs(d.Z)
+		end
+		local along = if sx > sz then Vector3.zAxis else Vector3.xAxis
+		local reach = 0
+		for _, p in model:GetDescendants() do
+			if p:IsA("BasePart") and p.Name ~= N.Tag then
+				local cf, size = p.CFrame, p.Size
+				local half = Vector3.new(
+					math.abs(cf.XVector.X) * size.X + math.abs(cf.YVector.X) * size.Y + math.abs(cf.ZVector.X) * size.Z,
+					math.abs(cf.XVector.Y) * size.X + math.abs(cf.YVector.Y) * size.Y + math.abs(cf.ZVector.Y) * size.Z,
+					math.abs(cf.XVector.Z) * size.X + math.abs(cf.YVector.Z) * size.Y + math.abs(cf.ZVector.Z) * size.Z
+				) / 2
+				if math.abs(p.Position.Y + half.Y - topY) <= Kit.Detail.GRATE_DROP / 2 then
+					reach = math.max(reach, math.abs((p.Position - centre):Dot(along)) + math.abs(half:Dot(along)))
+				end
+			end
+		end
+		if reach <= T.TabletInset then
+			return nil
+		end
+		local mid = Vector3.new(centre.X, topY, centre.Z)
+		local spot = mid + along * (reach - T.TabletInset)
+		return CFrame.lookAt(spot, spot + (spot - mid))
+	end
+
+	-- a MENU prompt with the tablet's words and look, unparented (its Triggered dies with it)
+	local function menuPrompt(): Inst
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = T.PromptName
+		prompt.ActionText = T.ActionText
+		prompt.ObjectText = T.ObjectText
+		prompt.HoldDuration = T.HoldDuration
+		prompt.MaxActivationDistance = T.Distance
+		prompt.RequiresLineOfSight = false
+		return prompt
+	end
+
+	-- a table's tablet at `at` (its foot, turned as its diners face), carrying the table's key (Kit.Grills.Key) and its
+	-- menu place, with its note and its MENU prompt; it becomes the key's state's tablet
+	local function buildTablet(key: string, at: Inst, place: string)
+		local s = FoodState.stateOf(st, key)
+		-- built unturned at its spot, then pivoted onto the CFrame (its pivot is its foot)
+		local x, y, z = world.planOf(at.Position)
+		local built = FoodModels.tablet(world.tabletsRoot, x, y, z, 0)
+		built.model:PivotTo(at)
+		built.model.Name = PREFIX.Tablet .. key
+		built.model:SetAttribute(N.Key, key)
+		built.model:SetAttribute(Kit.Food.Menu.PlaceAttribute, place)
+		-- what its screen shows (TabletScreenClient draws it): its class, its number and MENU until the next pass
+		built.model:SetAttribute(T.ClassAttribute, Tables.classOf(key))
+		built.model:SetAttribute(SCREEN_ATTR.TableNumber, if Tables.placeOf(key) then nil else Setting.numberOf(key))
+		built.model:SetAttribute(SCREEN_ATTR.Screen, SCREEN.Menu)
+		local prompt = menuPrompt()
+		prompt.Parent = built.tablet
+		prompt.Triggered:Connect(function(player: Inst)
+			local character = player.Character
+			local rootPart = character and character:FindFirstChild(RIG.Root)
+			-- only the table's diners (item 32: their place is there, seated or away within its hold), or at a tablet
+			-- place (which holds no place) a player seated on its seats; the clients hide it from everyone else
+			-- (PlaceClient)
+			local mine = if Tables.placeOf(key) then world.seatOf(player) == key else Setting.assigned(player, key)
+			if mine and rootPart and (rootPart.Position - built.tablet.Position).Magnitude <= T.Distance + T.Reach then
+				MenuServer.showMenu(player, key)
+			end
+		end)
+		s.tablet = built.model
+	end
+
+	local function placeTablet(key: string)
+		FoodState.stateOf(st, key).tablet = false -- tried: a table with no spot gets none
+		local at = tabletSpot(key)
+		if at then
+			buildTablet(key, at, Kit.Food.Menu.DefaultPlace)
+		end
+	end
+
+	-- the tablet places' records: what each tablet was built for (tried once: a failed build is not retried every pass)
+	local placeTablets: { [string]: { anchor: Inst, place: string, tablet: boolean, class: string? } } = {}
+	-- every tablet place seat's MENU prompt: a press by the seat's occupant opens MENU for the key it was made for
+	-- while the seat is still that key's. Seat -> { prompt, key }
+	local seatPrompts: { [Inst]: { prompt: Inst, key: string } } = {}
+	local function seatPrompt(seat: Inst, key: string): Inst
+		local prompt = menuPrompt()
+		prompt:AddTag(T.SeatPromptTag)
+		prompt.Triggered:Connect(function(player: Inst)
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass(RIG.Humanoid)
+			if humanoid and seat.Occupant == humanoid and Tables.ofSeat(seat) == key then
+				MenuServer.showMenu(player, key)
+			end
+		end)
+		prompt.Parent = seat
+		return prompt
+	end
+
+	local function syncSeatPrompts()
+		local want: { [Inst]: string } = {}
+		for _, key in Tables.places() do
+			for _, seat in Tables.seatsOf(key) do
+				if Tables.ofSeat(seat) == key then
+					want[seat] = key
+				end
+			end
+		end
+		for seat, rec in seatPrompts do
+			if want[seat] ~= rec.key or rec.prompt.Parent ~= seat then
+				rec.prompt:Destroy()
+				seatPrompts[seat] = nil
+			end
+		end
+		for seat, key in want do
+			if not seatPrompts[seat] and seat.Parent then
+				seatPrompts[seat] = { prompt = seatPrompt(seat, key), key = key }
+			end
+		end
+	end
+
+	local function dropTablet(key: string)
+		local s = st.tables[key]
+		if s and s.tablet then
+			s.tablet:Destroy()
+		end
+		FoodState.drop(st, key)
+	end
+
+	-- an Open table's extent on its Spots/<key> folder (C1, SettingSpots.open), written as the place is registered or
+	-- changes; a place no longer Open loses its Spots folder
+	local function syncExtent(key: string, class: string?, wasOpen: boolean)
+		if class == Tables.CLASS.Open then
+			local ok, why = SettingSpots.open(m, key)
+			if not ok then
+				report(tostring(why))
+			end
+		elseif wasOpen then
+			TableItems.unspot(key, nil)
+		end
+	end
+
+	local function syncPlaceTablets()
+		Tables.syncPlaces()
+		local live = {}
+		for _, key in Tables.places() do
+			live[key] = true
+			local anchor, place = Tables.anchorOf(key), Tables.placeOf(key)
+			local tablet, class = Tables.hasTablet(key), Tables.classOf(key)
+			local had = placeTablets[key]
+			if not had or had.anchor ~= anchor or had.place ~= place or had.tablet ~= tablet or had.class ~= class then
+				dropTablet(key)
+				placeTablets[key] = { anchor = anchor, place = place, tablet = tablet, class = class }
+				syncExtent(key, class, had ~= nil and had.class == Tables.CLASS.Open)
+				if tablet then
+					xpcall(buildTablet, function(err: any)
+						report("the tablet at " .. key .. ": " .. tostring(err))
+					end, key, anchor.WorldCFrame, place)
+				end
+			end
+		end
+		syncSeatPrompts()
+		for key, had in placeTablets do
+			if not live[key] then
+				dropTablet(key)
+				syncExtent(key, nil, had.class == Tables.CLASS.Open)
+				placeTablets[key] = nil
+			end
+		end
+	end
+
+	local function placeOf(key: string): string
+		local s = st.tables[key]
+		local tablet: any = if s ~= nil then s.tablet else nil
+		local fromTablet = if tablet then tablet:GetAttribute(Kit.Food.Menu.PlaceAttribute) else nil
+		return Tables.placeOf(key) or fromTablet or Kit.Food.Menu.DefaultPlace
+	end
+
+	-- the keys with an order in progress (a ticket the panel lists: sent, cooking, the chef's plate or on its way), over
+	-- every player's tickets
+	local function comingKeys(): { [string]: boolean }
+		local coming: { [string]: boolean } = {}
+		local kitchen = FoodBus.kitchen
+		if kitchen == nil then
+			return coming
+		end
+		for _, player in Players:GetPlayers() do
+			for _, ticket in Kitchen.of(kitchen, player) do
+				if type(ticket.key) == "string" and FoodRules.stateWord(ticket.state, T, ticket.chefPlate) ~= nil then
+					coming[ticket.key] = true
+				end
+			end
+		end
+		return coming
+	end
+
+	-- each tablet's Screen, written when it changes; a grill's TableNumber once its number plate is known
+	local function screens(says: Says)
+		local coming = comingKeys()
+		for key, s in st.tables do
+			local tablet: Inst = s.tablet
+			if tablet then
+				local say = says[key]
+				local screen = TableWatch.screenFor(coming[key] == true, say ~= nil and say.checked, SCREEN)
+				if tablet:GetAttribute(SCREEN_ATTR.Screen) ~= screen then
+					tablet:SetAttribute(SCREEN_ATTR.Screen, screen)
+				end
+				if tablet:GetAttribute(SCREEN_ATTR.TableNumber) == nil and not Tables.placeOf(key) then
+					tablet:SetAttribute(SCREEN_ATTR.TableNumber, Setting.numberOf(key))
+				end
+			end
+		end
+	end
+
+	-- ---------------------------------------------------------------- the Open tables' clearing (C6 ClearOpenTable)
+	local clears: { [string]: Clear } = {}
+	local warned: { [string]: boolean } = {}
+	local jobDone: Inst? = nil -- FoodBus.JobDone's connection, once there is one
+	local function warnOnce(id: string, why: string)
+		if warned[id] == nil then
+			warned[id] = true
+			report(why)
+		end
+	end
+
+	-- the ClearOpenTable kind (the NPC runtime's Service.KIND), or nil
+	local function clearKind(): string?
+		local npcs = ServerScriptService:FindFirstChild(MODULE.Npcs)
+		local module = if npcs ~= nil then npcs:FindFirstChild(NAMES.Service) else nil
+		local Service = if module ~= nil then require(module) :: Service else nil
+		local kinds = if Service ~= nil then Service.KIND else nil
+		return if kinds ~= nil then kinds.ClearOpenTable else nil
+	end
+
+	-- the entries on the table not in a hand
+	local function loose(key: string): { Inst }
+		local out = {}
+		for _, entry in TableItems.entries(world.tablesRoot:FindFirstChild(key)) do
+			if entry:GetAttribute(A.Held) ~= true then
+				table.insert(out, entry)
+			end
+		end
+		return out
+	end
+
+	local function anyoneNear(key: string): boolean
+		for _, player in Players:GetPlayers() do
+			if player.Character ~= nil and Tables.near(player.Character, key) then
+				return true
+			end
+		end
+		return false
+	end
+
+	-- a finished ClearOpenTable job: the table's loose entries go
+	local function onJobDone(kind: string, done: any)
+		if type(done) ~= "table" or done.kind ~= kind or type(done.key) ~= "string" or done.spot ~= nil then
+			return
+		end
+		for _, entry in loose(done.key) do
+			TableItems.remove(entry)
+		end
+		local rec = clears[done.key]
+		if rec ~= nil then
+			rec.since, rec.posted = nil, false
+		end
+	end
+
+	local function post(kind: string, key: string, rec: Clear, now: number)
+		local id = FoodBus.postJob(kind, key, nil, nil)
+		if id == nil then
+			TableWatch.retry(rec, now)
+			warnOnce(
+				"post" .. key,
+				"nobody can clear the Open table " .. key .. " (FoodBus.postJob found no server or seat)"
+			)
+		else
+			warned["post" .. key] = nil
+		end
+	end
+
+	local function clearOpen(now: number)
+		local open: { string } = {}
+		for _, key in Tables.places() do
+			if Tables.classOf(key) == Tables.CLASS.Open then
+				table.insert(open, key)
+			end
+		end
+		for key in clears do
+			if not table.find(open, key) then
+				clears[key] = nil
+			end
+		end
+		if #open == 0 then
+			return
+		end
+		local kind = clearKind()
+		if FoodBus.postJob == nil or FoodBus.JobDone == nil or kind == nil then
+			warnOnce(
+				"life",
+				"Open tables are not cleared while FoodBus.postJob, FoodBus.JobDone or the ClearOpenTable kind is missing (is Life running?)"
+			)
+			return
+		end
+		if jobDone == nil then
+			-- lasts as long as this script, as FoodBus.Delivered's connection does
+			jobDone = FoodBus.JobDone.Event:Connect(function(done: any)
+				onJobDone(kind :: string, done)
+			end)
+		end
+		for _, key in open do
+			local rec = clears[key] or TableWatch.newClear()
+			clears[key] = rec
+			local hasFood = #loose(key) > 0
+			if TableWatch.clearStep(rec, hasFood, hasFood and anyoneNear(key), now, Kit.Food.Open.ClearAfter) then
+				post(kind :: string, key, rec, now)
+			end
+		end
+	end
+
+	local function notes(says: Says)
+		screens(says)
+		clearOpen(world.now())
+	end
+
+	return {
+		placeTablet = placeTablet,
+		syncPlaceTablets = syncPlaceTablets,
+		placeOf = placeOf,
+		notes = notes,
+		reset = function()
+			for key, had in placeTablets do
+				syncExtent(key, nil, had.class == Tables.CLASS.Open)
+			end
+			table.clear(placeTablets)
+			table.clear(clears)
+		end,
+	}
+end
+
+return table.freeze(FoodTabletsModule)

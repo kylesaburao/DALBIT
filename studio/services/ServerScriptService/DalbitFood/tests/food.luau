@@ -3,8 +3,8 @@
 -- words, the meal's id and its rule, a tablet place's record, what a delivered tray lays), Tables' registry with plain
 -- stand-ins (seat lookup, sizes, a key taken twice, the tablet places beside the grills), Setting's hide and restore
 -- bookkeeping and the flair store, FoodBus' gift (refused without a rule, the payload it sends), moving a place (brief
--- 22 item 38: shared, personal, ticketMove, footprintOf, Grill.adopt's fit and overflow), and Kit.Food.Table
--- against the vocabularies it maps between. Kit and Plan are passed in as source text and loaded in a shim environment (as
+-- 22 item 38: shared, personal, ticketMove, footprintOf, Grill.adopt's fit and overflow), Kit.Food.Table against the
+-- vocabularies it maps between, and Kit.Food.Menu.Notice's words for every reason the toast tells. Kit and Plan are passed in as source text and loaded in a shim environment (as
 -- tests/../../../ReplicatedStorage/DalbitFood/tests/menu.luau does). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitFood/tests/food.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The expectations are
@@ -13,6 +13,9 @@ local FoodRules = require("../FoodRules")
 local Grill = require("../../../ReplicatedStorage/DalbitFood/Grill")
 local Tables = require("../Tables")
 local Setting = require("../Setting")
+local MenuData = require("../../../ReplicatedStorage/DalbitFood/MenuData")
+local MenuRules = require("../MenuRules")
+local FoodNotice = require("../FoodNotice")
 local FoodBus = require("../../../../npc/FoodBus")
 local KitchenModule = require("../../../../npc/Kitchen")
 
@@ -255,6 +258,40 @@ test("layPieces: a party's tray by its classes, its meat cut picked from NpcCuts
 	eq(pieces[3].attrs[KA.Class], cut)
 	eq(pieces[3].attrs[KA.MeatClass], nil, "a party's meat takes its cut's ramp")
 	eq(refill, false)
+end)
+
+test("layPieces: a grill side lays its SideRecipe dish, full; a meat item on the same tray still a MeatPlate", function()
+	local garlic = assert(MenuData.find(MenuData.items, "Maneul"), "MenuData's garlic side")
+	local mushroom = assert(MenuData.find(MenuData.items, "Saesongi"), "MenuData's king oyster side")
+	eq(garlic.grill, MenuData.GRILL_SIDE.Garlic, "the garlic is a grill side")
+	eq(mushroom.grill, MenuData.GRILL_SIDE.Mushroom, "the king oyster is a grill side")
+	eq(KT.KitchenClass[garlic.class], "MeatSet", "a side's class is a meat set's (so the side rule must come first)")
+	local items = table.clone(LAY_ITEMS)
+	table.insert(items, garlic)
+	table.insert(items, mushroom)
+	local basket = { [garlic.key] = 1, [mushroom.key] = 2, Samgyeopsal = 1 }
+	local pieces, refill, unknown = FoodRules.layPieces({ items = { MeatSet = 4 }, payload = { basket = basket } }, items,
+		Kit, false, noPick)
+	local garlicDish = KT.SideRecipe[MenuData.GRILL_SIDE.Garlic]
+	local mushroomPlate = KT.SideRecipe[MenuData.GRILL_SIDE.Mushroom]
+	eq(recipes(pieces), garlicDish .. ":Maneul," .. rep(mushroomPlate .. ":Saesongi", 2) .. ",MeatPlate:Samgyeopsal",
+		"the basket's items by key")
+	eq(refill, false)
+	eq(#unknown, 0, "every item has a rule")
+	local dish, plate, meat = pieces[1], pieces[2], pieces[4]
+	eq(dish.kind, garlicDish, "the garlic dish's footprint")
+	eq(dish.attrs[KA.FoodKind], FoodRules.KIND.Side)
+	eq(dish.attrs[KA.Level], FIRST_LEVEL, "a full dish")
+	eq(dish.attrs[KA.Pieces], nil)
+	eq(dish.attrs[KA.Class], nil, "no grill cut")
+	eq(plate.kind, mushroomPlate, "the mushroom plate's footprint")
+	eq(plate.attrs[KA.FoodKind], FoodRules.KIND.Side)
+	eq(plate.attrs[KA.Pieces], Kit.Food.Models.Mushroom.Count, "every slice")
+	eq(plate.attrs[KA.Level], nil)
+	eq(plate.cutKind, nil, "no cut")
+	eq(meat.attrs[KA.FoodKind], "Meat", "the meat item still lays meat")
+	eq(meat.attrs[KA.Class], KT.GrillClass.MeatThick)
+	eq(meat.attrs[KA.Pieces], KT.PlatePieces)
 end)
 
 -- ---------------------------------------------------------------- gifts, the check and the tablet's note
@@ -961,7 +998,10 @@ test("footprintOf: a meat plate by its cut and a full plate, anything else by it
 end)
 
 test("Grill.adopt: the old grill's pieces fit the new one up to its cap, cooking on; the rest are refused", function()
-	local cfg = { Capacity = { Small = 3, Large = 6 } }
+	-- the real grill values (v2's record reads its classes, flare and dirt values as pieces come and go) with the
+	-- test's own capacities
+	local cfg = table.clone(Kit.Food.Grill)
+	cfg.Capacity = { Small = 3, Large = 6 }
 	local from, to = Grill.new("Large", cfg), Grill.new("Small", cfg)
 	Grill.place(to, "Brisket", "Thin", 0)
 	for i = 1, 3 do
@@ -998,6 +1038,23 @@ test("Kit: PersonalClasses are kitchen classes, and Owner is an entry attribute"
 		truthy(Kit.Food.Kitchen.Classes[class], class .. " is no kitchen class")
 	end
 	eq(Kit.Food.Detail.Attr.Owner, "Owner")
+end)
+
+-- the reasons that never reach the player's toast (MenuServer's onRefused): the menu's own checks of its item list
+-- (MenuData's BadItem, DuplicateKey, BadTabs), the published orders' check (BadOrders) and the gift's refusals, which go
+-- back on GiftResult for the panel's GiftWord<Reason> (NotAGift, NoRule)
+local NOT_TOLD = { BadItem = true, DuplicateKey = true, BadTabs = true, BadOrders = true, NotAGift = true, NoRule = true }
+test("Kit: Menu.Notice has words for every reason an order, a check or a move can tell the player", function()
+	local words = Kit.Food.Menu.Notice
+	truthy(words[FoodNotice.FALLBACK], "the fallback " .. FoodNotice.FALLBACK .. " has words")
+	for _, reasons in { MenuData.Reason, MenuRules.Reason, FoodNotice.REASON } do
+		for _, reason in reasons do
+			if NOT_TOLD[reason] == nil then
+				eq(type(words[reason]), "string", reason .. "'s words")
+				eq(string.upper(words[reason]), words[reason], reason .. "'s words in upper case")
+			end
+		end
+	end
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

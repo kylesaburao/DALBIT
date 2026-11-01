@@ -1,0 +1,216 @@
+--!strict
+-- The MENU panel's hooks, gifts and delivered trays (part of the food loop, Food.server). A player orders and asks for
+-- the check only at the table they sit at (a grill's or a tablet place's); the panel and the Order remote take the
+-- table's place (a tablet place's own, else its tablet's: FoodTablets.placeOf); an order's basket goes to the kitchen
+-- as its classes (FoodRules.classes) through FoodBus.order, with the basket as its payload and the table's place as its
+-- `place` (a gift's too); a refill item (MenuData's `refill`) fills the table's banchan dishes again when its tray
+-- arrives (FoodLay.lay). CHECK marks the meal checked, shows THANK YOU and 0 WON on the tablet and takes the table's
+-- finished dishes away; a server brings it (FoodBus.bill). A gift goes to FoodBus.gift from a player seated at another
+-- table; its delivered items carry GiftFrom and GiftName, and GiftEvent fires with the table's seated players.
+-- No silent refusals (bug triage 2026-10-31, bug 1): a request the MENU refuses (MenuServer.hooks.onRefused) and an
+-- order that can't reach the kitchen (no kitchen running: FoodNotice.REASON.NoKitchen; no ticket taken, the table at no
+-- place the house serves: NotServed) show the player a toast (m.notice, FoodNotice's) besides the server's warning.
+--
+--   FoodHooks.new(m, world, st, lay, meals, tablets) -> FoodHooks   m: { Kit, Tables, Setting, FoodRules, MenuServer,
+--       FoodBus, notice (FoodNotice's) }; world: FoodWorld's; st: FoodState's (its meals); lay: FoodLay's; meals:
+--       FoodMeals'; tablets: FoodTablets'
+--   install()                   sets MenuServer.hooks: mayOrderAt (Tables.mayOrder, C8), mayCheckAt, onOrder, placeOf,
+--       whereOf, openOf, onOpen, onCheck, onGift, onRefused
+--   sendGift(from, key, itemKey, payload) -> (ok, reason?)   FoodBus.sendGift: a ticket for a table with a seated party,
+--       at player priority, each gift its own ticket owner (FoodNames.GIFT)
+--   onDelivered(tray)           FoodBus.Delivered: the tray laid (FoodLay.lay, which marks a gift's entries), GiftEvent for
+--       a gift, the meal's tally (FoodMeals.served). A carried tray (tray.carried = true: Life's server set it down
+--       through FoodBus.setDown, FoodTray's, which laid it) lays nothing more; its GiftEvent and tally still run
+-- Values: Kit.Food.Table, Kit.Food.Menu.
+local FoodNames = require("./FoodNames")
+local FoodState = require("./FoodState")
+local FoodNotice = require("./FoodNotice")
+
+-- the shared state's types (FoodState's)
+type State = FoodState.State
+
+local GIFT = FoodNames.GIFT
+
+-- Players and Seats, typed as any so the offline luau-analyze, which has no Roblox type definitions, reports only real
+-- problems
+type Inst = any
+
+export type FoodHooks = {
+	install: () -> (),
+	sendGift: (from: Inst, key: string, itemKey: string, payload: any) -> (boolean, string?),
+	onDelivered: (tray: any) -> (),
+}
+
+local FoodHooksModule = {}
+
+function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any, tablets: any): FoodHooks
+	local Kit, Tables, Setting, FoodRules, MenuServer, FoodBus =
+		m.Kit, m.Tables, m.Setting, m.FoodRules, m.MenuServer, m.FoodBus
+	local T = Kit.Food.Table
+	local seatOf, menuItems = world.seatOf, world.menuItems
+	local notice: FoodNotice.Notice = m.notice
+	local giftCount = 0 -- gifts sent: each its own ticket owner
+	-- every warning of this module goes out here
+	local function say(why: string)
+		warn("FoodHooks: " .. why)
+	end
+
+	local function toKitchen(player: Inst, key: string, items: any, payload: any)
+		local _, seat = seatOf(player)
+		if not FoodBus.order then
+			say("no kitchen running for " .. player.Name .. "'s order")
+			notice.tell(player, FoodNotice.REASON.NoKitchen)
+			return
+		end
+		local tickets = FoodBus.order({
+			owner = player,
+			key = key,
+			seat = seat,
+			items = items,
+			payload = payload,
+			place = tablets.placeOf(key),
+		})
+		if not tickets then
+			say(key .. " is at no table the house serves: " .. player.Name .. "'s order is not made")
+			notice.tell(player, FoodNotice.REASON.NotServed)
+		end
+	end
+
+	local function install()
+		local hooks = MenuServer.hooks
+		-- who may order at a table (C8): Tables.mayOrder (Assigned: a member; Open: near it); without it, seated there
+		if type(Tables.mayOrder) == "function" then
+			hooks.mayOrderAt = Tables.mayOrder
+		else
+			say("Tables has no mayOrder: only a diner seated at a table orders there (a standing table takes none)")
+			function hooks.mayOrderAt(player: Inst, key: string): boolean
+				return (seatOf(player)) == key
+			end
+		end
+		-- the check: seated there, or their place is there (a CHECK the server takes just after its diner stood still
+		-- reaches the meal, item 41)
+		function hooks.mayCheckAt(player: Inst, key: string): boolean
+			return (seatOf(player)) == key or Setting.assigned(player, key)
+		end
+		function hooks.onOrder(player: Inst, key: string, basket: { [string]: number })
+			-- an order at their place: a place re-taken after a CHECK holds again (item 41: Setting.ordered, when
+			-- Setting has it)
+			if Setting.ordered then
+				Setting.ordered(player, key)
+			end
+			toKitchen(player, key, FoodRules.classes(basket, menuItems, T), { basket = basket })
+		end
+		hooks.placeOf = tablets.placeOf
+		-- a refused order or check: the player sees why (the server's log keeps nothing: a refusal is the rules working)
+		function hooks.onRefused(player: Inst, _kind: string, reason: string)
+			notice.tell(player, reason)
+		end
+		-- the panel's title row at a tablet place (OpenMenu's where): its own words or its place's, and the player's
+		-- seat's number among its seats; nil at a grill (the panel reads the player's Dine there)
+		function hooks.whereOf(player: Inst, key: string)
+			local place = Tables.placeOf(key)
+			if not place then
+				return nil
+			end
+			local _, seat = seatOf(player)
+			return FoodRules.where(Tables.titleOf(key), place, Tables.seatsOf(key), seat, Kit.Food.Menu)
+		end
+		-- the open items an order is held to (MenuData.full): counted now, so the player's last order is in them
+		function hooks.openOf(player: Inst, key: string)
+			return meals.openAt(player, key)
+		end
+		-- a panel opened: its orders and gifts go out again at the next pass
+		function hooks.onOpen(player: Inst, _key: string)
+			local meal = st.meals[player]
+			if meal then
+				meal.sent, meal.giftSent = nil, nil
+			end
+		end
+		-- the check (decision 41), asked for once a sitting: the tablet and the panel show it at the next pass, and the
+		-- table is cleared; a server brings it (FoodBus.bill). A press while the bill is not yet posted (no server
+		-- covered the table, or the player had no seat) asks for it again
+		function hooks.onCheck(player: Inst, key: string)
+			local meal = st.meals[player]
+			if not (meal and meal.key == key) then
+				return
+			end
+			-- where the check is brought: their seat there, or, stood already, their place's seat (read before the
+			-- release)
+			local seatKey, seat = seatOf(player)
+			if seatKey ~= key then
+				local placeKey, placeSeat = Setting.placeOf(player)
+				seat = if placeKey == key then placeSeat else nil
+			end
+			if not meal.checked then
+				meal.checked = true
+				meal.sent = nil
+				Setting.release(key, player) -- their place is no longer theirs (item 27)
+				lay.clearFinished(key)
+			end
+			if not meal.billed then
+				meal.billed = FoodBus.bill ~= nil and seat ~= nil and FoodBus.bill(seat) == true
+			end
+		end
+		-- a gift to another table's seated party (FoodBus.gift runs the rule 6c sets)
+		function hooks.onGift(player: Inst, toKey: string, itemKey: string): (boolean, string?)
+			local reason = FoodRules.giftRefusal((seatOf(player)), toKey)
+			if reason then
+				return false, reason
+			end
+			return FoodBus.gift(player, toKey, itemKey)
+		end
+	end
+
+	local function sendGift(from: Inst, key: string, itemKey: string, payload: any): (boolean, string?)
+		if not Tables.grillOf(key) then
+			return false, GIFT.NotATable
+		end
+		local seats = world.occupiedSeats(key)
+		if #seats == 0 then
+			return false, GIFT.NobodySeated
+		end
+		if not world.menuItem(itemKey) then
+			return false, GIFT.UnknownItem
+		end
+		if not FoodBus.order then
+			return false, GIFT.NotRunning
+		end
+		giftCount += 1
+		local tickets = FoodBus.order({
+			owner = GIFT.OwnerPrefix .. from.UserId .. GIFT.OwnerSep .. giftCount,
+			key = key,
+			seat = seats[1],
+			items = FoodRules.classes({ [itemKey] = 1 }, menuItems, T),
+			payload = payload,
+			isPlayer = true,
+			place = tablets.placeOf(key),
+		})
+		return tickets ~= nil, if tickets then nil else GIFT.NotServed
+	end
+
+	local function onDelivered(tray: any)
+		local laidOk = true
+		if tray.carried ~= true then
+			local ok, err = pcall(lay.lay, tray)
+			if not ok then
+				laidOk = false
+				say("laying a tray at " .. tostring(tray.key) .. ": " .. tostring(err))
+			end
+		end
+		local payload = tray.payload
+		if laidOk and type(payload) == "table" and payload.giftFrom ~= nil then
+			local itemKey = type(payload.basket) == "table" and next(payload.basket)
+			world.giftEvent:Fire(payload.giftFrom, tray.key, itemKey, world.seatedPlayers(tray.key))
+		end
+		-- a player's tray counts toward their meal wherever it was laid (an order left at the old table after a move)
+		meals.served(tray)
+	end
+
+	return {
+		install = install,
+		sendGift = sendGift,
+		onDelivered = onDelivered,
+	}
+end
+
+return table.freeze(FoodHooksModule)

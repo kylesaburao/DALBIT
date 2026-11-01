@@ -15,8 +15,11 @@
 --   Food.barPlace(place)          -- a place whose bar lane a bartender covers (Kitchen.lane), else nil
 --   Food.seatGroup(seat, g)       -- a one-seat table for a seat (a bar ticket's walk, a seat in no seat group)
 --   Food.orderAt(seat, specPlace) -- where an order or a CHECK from a seat goes: group, area, floor, rides, bar place
---   Food.deliver(tray, now, warm), Food.kitchenStep(now) -- the pass's trays to the food runtime; the kitchen's step
---                                 -- (Kitchen.update, a warm party's meal laid, the service car's rack)
+--   Food.deliver(tray, now, warm), Food.kitchenStep(now) -- the pass's trays to the food runtime (FoodBus.Delivered:
+--                                 -- carried = true for a ticket a server set down on its trays, nothing when none was
+--                                 -- laid, as before for one with no trays; TrayCarry.finish); the kitchen's step
+--                                 -- (Kitchen.update, a warm party's meal laid, the service car's rack with the
+--                                 -- tickets' visible trays, TrayCarry's sets)
 --   Food.grillStep()              -- the seated parties at a grill grill: a guest gestures each act (Kit.Npc.GrillAnim)
 --   Food.doorOf(r), Food.freshMachine(r) -- a server's service door on its post's floor; a new Staff machine for it
 --   Food.init()                   -- at start: FoodBus.order, move and bill; the parked folder; StaffBus.clockIn and
@@ -35,6 +38,7 @@ local LifeGeo = require(DalbitNpcs.LifeGeo) :: any
 local LifeLinks = require(DalbitNpcs.LifeLinks) :: any
 local LifePlaces = require(DalbitNpcs.LifePlaces) :: any
 local LifeBodies = require(DalbitNpcs.LifeBodies) :: any
+local TrayCarry = require(DalbitNpcs.TrayCarry) :: any
 
 local Kit, Machine, Service, Staff, NpcBody, HouseRules, Kitchen, FoodBus, StaffBus =
 	D.Kit, D.Machine, D.Service, D.Staff, D.NpcBody, D.HouseRules, D.Kitchen, D.FoodBus, D.StaffBus
@@ -232,7 +236,9 @@ local function bill(seat: any): boolean
 end
 
 -- the kitchen's pass: delivered trays to the food runtime (a party record does not cross the event), an order's last
--- tray sends its party Served; loads that ended go into the service lift's car where there is one
+-- tray sends its party Served; loads that ended go into the service lift's car where there is one. A ticket a server
+-- carried on its trays (TrayCarry.finish) fires Delivered with carried = true when some tray was set down (the food
+-- side laid it then), and fires nothing when none was; one with no trays fires as before
 function Food.deliver(tray: any, now: number, warm: boolean)
 	local owner = tray.owner
 	if S.partySet[owner] then
@@ -242,9 +248,14 @@ function Food.deliver(tray: any, now: number, warm: boolean)
 		end
 	end
 	S.ticketGroup[tray.ticket] = nil
+	local delivery = TrayCarry.finish(S.trays, tray.ticket, S.trayOps)
+	if delivery == TrayCarry.DELIVERY.None then
+		return -- every tray's table was gone: its server walks them back
+	end
 	local out = table.clone(tray)
 	local ownerKind = typeof(owner)
 	out.owner = if ownerKind == "Instance" then owner else nil
+	out.carried = if delivery == TrayCarry.DELIVERY.Carried then true else nil
 	FoodBus.Delivered:Fire(out)
 end
 
@@ -268,9 +279,11 @@ function Food.kitchenStep(now: number)
 			end
 		end
 	end
-	-- the service car (ServiceLift): a loaded tray goes on its rack, tried each step (load calls the car to the
-	-- kitchen until it stands open there; the ride is timed from boarding), and comes off at the pickup the same way;
-	-- a tray the ride timer arrived first, or one whose party left, comes off when the car next opens there
+	-- the service car (ServiceLift): a loaded ticket's trays (TrayCarry: the ones its runner carried from the pass, else
+	-- filled now; two in one holder) go on its rack, tried each step (load calls the car to the kitchen until it stands
+	-- open there; the ride is timed from boarding), and come off at the pickup the same way, back into the ticket's set
+	-- for the server who carries them on; a tray the ride timer arrived first, or one whose party left, comes off when
+	-- the car next opens there. A ticket with no tray is not loaded: the ride timer arrives it
 	local lift = LifeLinks.liftCar()
 	if lift then
 		for _, t in loaded do
@@ -280,15 +293,24 @@ function Food.kitchenStep(now: number)
 			local t = Kitchen.get(S.kitchen, id)
 			if not t or t.stage ~= N.Stage.Ride then
 				S.toLoad[id], S.rideLoad[id] = nil, nil
+				local set = S.trays[id]
+				if set ~= nil and set.rack ~= nil then
+					TrayCarry.offRack(set, set.rack, S.trayOps) -- bundled but never aboard: carried on from here
+				end
 			elseif t.rider ~= nil and not S.rideLoad[id] then
 				-- a ride-along tray waits for its rider's car (LifeWalkers.ride), so both ride in it
 				continue
 			else
-				local tray = S.trays[id] or (FoodBus.trayFor and (FoodBus.trayFor :: any)(id))
-				S.trays[id] = tray
-				local ok, on = pcall(lift.load, MAIN, floor, tray, tostring(id))
+				local set = TrayCarry.fill(S.trays, t, S.trayOps)
+				local model = if set.holder == nil then TrayCarry.rackModel(set, S.trayOps) else nil
+				local ok, on = false, false
+				if model ~= nil then
+					ok, on = pcall(lift.load, MAIN, floor, model, tostring(id))
+				elseif set.missing then
+					S.toLoad[id], S.rideLoad[id] = nil, nil -- nothing to load (warned at the fill)
+				end
 				if ok and on then
-					S.toLoad[id], S.trays[id], S.rideLoad[id] = nil, nil, nil
+					S.toLoad[id], S.rideLoad[id] = nil, nil
 					S.aboard[id] = true
 					Kitchen.boarded(S.kitchen, id, now)
 				end
@@ -300,19 +322,22 @@ function Food.kitchenStep(now: number)
 			end
 		end
 		for id in table.clone(S.toUnload) do
-			local ok, tray = pcall(lift.unload, tostring(id))
-			if ok and tray then
-				tray:Destroy()
+			local ok, model = pcall(lift.unload, tostring(id))
+			if ok and model then
+				local set = S.trays[id]
+				if set ~= nil and set.rack == model then
+					TrayCarry.offRack(set, model, S.trayOps)
+				else
+					S.trayOps.destroy(model) -- its ticket is gone
+				end
 				S.toUnload[id], S.aboard[id] = nil, nil
 			end
 		end
 	end
-	for id, tray in table.clone(S.trays) do
-		if not S.toLoad[id] then
-			tray:Destroy()
-			S.trays[id] = nil
-		end
-	end
+	-- the trays of tickets gone (a party left) that nobody holds and that are off the rack
+	TrayCarry.prune(S.trays, function(id: number): boolean
+		return Kitchen.get(S.kitchen, id) ~= nil
+	end, S.trayOps)
 end
 
 -- the seated parties at a grill grill (FoodBus.npcGrill): a guest gestures each act, a laugh at a burn

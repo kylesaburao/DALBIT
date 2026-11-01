@@ -77,21 +77,11 @@ test("click: grilling needs a seat and the reach", function()
 	eq(Interact.click(seated({ near = false }), { kind = "piece", key = "T1", pieceState = "raw" }, CFG), nil, "far")
 end)
 
-test("click: an empty hand picks up food, a glass, a bottle, by its table's key and its entry id", function()
+test("click: an empty hand picks nothing by a click on the world (the hand picks), seated or holding a photocard", function()
 	for _, kind in { "food", "glass", "bottle" } do
-		local i = Interact.click(seated(), { kind = kind, key = "T1", id = "7" }, CFG)
-		eq(i.remote, "Act", kind)
-		eq(i.args[1], "pick", kind)
-		eq(i.args[2], "T1", kind)
-		eq(i.args[3], "7", kind)
-		eq(i.anim, nil, kind)
+		eq(Interact.click(seated(), { kind = kind, key = "T1", id = "7" }, CFG), nil, kind)
+		eq(Interact.click(seated({ held = "Card" }), { kind = kind, key = "T1", id = "3" }, CFG), nil, "card " .. kind)
 	end
-end)
-
-test("click: a hand holding another system's item (a photocard) picks up as an empty one, and clicks nothing else", function()
-	local i = Interact.click(seated({ held = "Card" }), { kind = "glass", key = "T1", id = "3" }, CFG)
-	eq(i.args[1], "pick")
-	eq(i.args[3], "3")
 	eq(Interact.click(seated({ held = "Card" }), nil, CFG), nil, "no target: nothing")
 end)
 
