@@ -14,6 +14,8 @@
 --               an open order's one row, its first item and +N MORE.
 -- ModuleScript at ReplicatedStorage.DalbitFood.MenuLayout. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/MenuLayout.luau in the project folder.
+local OrderBarRules = require("./OrderBarRules")
+
 local MenuLayout = {}
 
 export type Measure = (text: string, size: string) -> number
@@ -22,23 +24,10 @@ export type Layout = {
 	innerW: number, -- the panel's width inside PanelPadding: every section's width
 	rowW: number, -- a scrolling list's row: innerW less the RowGap margin its scroll bar stands in
 	cellW: number, -- a category chip: ChipColumns of them a row, RowGap apart, across innerW
-	sendW: number, -- the SEND chip at the title row's right
-	buttonW: number, -- CHECK and JOIN in the order bar, one size: the wider word's chip
-	countW: number, -- an item row's count between its - and + chips: as wide as MaxPerItem of MaxPerItem
-	groupW: number, -- the - chip, the count and the + chip, RowGap apart (and the PICK chip in their place)
-	textX: number, -- an item row's name and English line: after the glyph and a RowGap
-	textW: number, -- their width: to a RowGap short of the count's group
-	toW: number, -- a gift table row's SEND chip
-	targetW: number, -- a gift table row's name and seated count: to a RowGap short of its chip
-	counterW: number, -- each half of the counters' line (YOU at the left, TABLE at the right), RowGap apart
 	stateW: number, -- the widest state or step word at an open order's right
-	barH: number, -- the order bar: the counters' line, RowGap, the buttons
+	barH: number, -- the order bar (OrderBarRules.layout's height)
 	ordersBoxH: number, -- YOUR ORDERS: its heading, RowGap, the window of OrdersHeight
-	chipWidth: (...string) -> number,
-	orderW: (join: boolean) -> number,
 	tagW: (text: string) -> number,
-	name: (name: string, tag: string?) -> (number, number),
-	title: (giftsOn: boolean, where: string?) -> (number, number, number),
 	head: (shown: number, scroll: boolean?) -> (number, number),
 	chipsW: (shown: number) -> number,
 	list: (rows: number) -> number,
@@ -56,23 +45,6 @@ function MenuLayout.new(V: any, measure: Measure): Layout
 	L.innerW = V.PanelWidth - 2 * V.PanelPadding
 	L.rowW = L.innerW - gap
 	L.cellW = (L.innerW - (V.ChipColumns - 1) * gap) / V.ChipColumns
-	-- a chip's width for its longest text: the text and ChipPaddingX either side, whole Units
-	function L.chipWidth(...: string): number
-		local w = 0
-		for _, text in { ... } do
-			w = math.max(w, measure(text, "Chip"))
-		end
-		return onGrid(w + 2 * V.ChipPaddingX, U)
-	end
-	L.sendW = L.chipWidth(V.SendText)
-	L.buttonW = L.chipWidth(V.CheckText, V.JoinText)
-	L.countW = onGrid(measure(string.format(V.CountFormat, V.MaxPerItem, V.MaxPerItem), "Chip"), U)
-	L.groupW = 2 * chipH + L.countW + 2 * gap
-	L.textX = V.GlyphSize + gap
-	L.textW = L.rowW - L.textX - L.groupW - gap
-	L.toW = L.chipWidth(V.GiftToText)
-	L.targetW = L.rowW - L.toW - gap
-	L.counterW = (L.innerW - gap) / 2
 	local stateW = 0
 	for _, state in string.split(V.States, ",") do
 		if state ~= V.StepState then
@@ -83,29 +55,11 @@ function MenuLayout.new(V: any, measure: Measure): Layout
 		stateW = math.max(stateW, measure(V["Step" .. step], "Label"))
 	end
 	L.stateW = onGrid(stateW, U)
-	L.barH = V.LabelHeight + gap + chipH
+	L.barH = OrderBarRules.layout(V).height
 	L.ordersBoxH = V.LabelHeight + gap + V.OrdersHeight
-	-- ORDER: what CHECK (and JOIN while it shows) leave of the bar, each RowGap apart
-	function L.orderW(join: boolean): number
-		return L.innerW - L.buttonW - gap - (if join then L.buttonW + gap else 0)
-	end
 	-- an item's tag: a ringed wordmark, its text and RowGap either side
 	function L.tagW(text: string): number
 		return measure(text, "Label") + 2 * gap
-	end
-	-- an item's name's width (its text's, cut to what its tag leaves of textW) and its tag's x, RowGap after the name
-	function L.name(name: string, tag: string?): (number, number)
-		local tagRoom = if tag then L.tagW(tag) + gap else 0
-		local w = math.min(measure(name, "Chip"), L.textW - tagRoom)
-		return w, w + gap
-	end
-	-- The title row: the title's width, the TABLE | SEAT label's width (whole Units; 0 without one) and its right edge's
-	-- inset from the row's right. SEND stands at the right while gift orders are on; the label RowGap left of it; the
-	-- title takes the rest, a RowGap short of the label.
-	function L.title(giftsOn: boolean, where: string?): (number, number, number)
-		local right = if giftsOn then L.sendW + gap else 0
-		local whereW = if where then onGrid(measure(where, "Label"), U) else 0
-		return L.innerW - right - (if where then whereW + gap else 0), whereW, right
 	end
 	-- The head (the title row, RowGap, the category chips) for `shown` chips, in their grid or (scroll) one row: the
 	-- chips' rows and the head's height.

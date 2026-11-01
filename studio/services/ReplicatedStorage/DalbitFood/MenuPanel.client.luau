@@ -2,9 +2,12 @@
 -- The MENU panel (phase 6b1, decisions 3, 38, 41 and 67; README section 15 "House UI kit"): where a diner at a table picks
 -- what to order, on each client, in the lift HUD's language. This script wires the panel's parts together and holds its
 -- lifetime; each part's header is its contract:
---   MenuShell    the GUI: the glass plate, the head (title row, category chips), the item list's box, the ORDER bar and
---                YOUR ORDERS' box, and the panel's size and place on the screen;
---   MenuRows     the item list's ordering cards (MenuCard: each item's model, name and count), and a gift's table rows;
+--   MenuShell    the GUI: the glass plate, the head (title row, the tab track's box), the item list's box, the ORDER bar
+--                and YOUR ORDERS' box, and the panel's size and place on the screen;
+--   MenuRows     the item list's ordering cards (MenuCard: each item's model, name, English line and stepper), a gift's
+--                table rows and the sent gift's row;
+--   MenuTabs     the category tab track with its ghost tabs (pure); MenuSend   the title row and send mode (pure);
+--   MenuParts    the drawing seam for the shared HUD components (today's stand-in);
 --   MenuOrders   YOUR ORDERS' lines;
 --   MenuBasket   the unsent basket and its limits (pure);
 --   MenuState    which table the panel is open at, its mode and what the server last sent (pure);
@@ -20,28 +23,27 @@
 -- Kit.Display.EdgeOpenAttribute, under its own name, Kit.Food.Menu's EdgeSelf), and when the server sends the key it is
 -- open at again (the prompt pressed twice: no edge panel has a close button). It has no disc.
 -- What it shows:
---   the title MENU, and the SEND chip at its right while gift orders are on (the server's Gifts); right-aligned on the
---   same row, left of the SEND chip when it shows, in the Secondary role, where the player sits (brief 22 item 28, brief 23
---   answer 11: one ordering menu at every order point): at a grill table their Dine folder's table and seat (Kit.Food.Place,
---   TABLE 12 | SEAT 3, or SEAT 3 at a table with no number), else the place OpenMenu names (its `where`: GLASS BAR | SEAT
---   3, or the name alone); not while a gift is being picked or a note holds the title;
---   the category chips (Kit.Food.Menu's Categories, the chosen one lit): a chip is shown only while its tab has something
---   to list for this table's place and this player (MenuData.tabShown), so a gated tab (AFTER DARK, MenuData.tabs) appears
---   and goes with its player attribute (the local player's GetAttributeChangedSignal);
+--   the title row (MenuSend.title): MENU, and SEND as a row action at its right while gift orders are on (the server's
+--   Gifts); right-aligned on the same row, left of SEND when it shows, in the Secondary role, where the player sits (brief
+--   22 item 28, brief 23 answer 11: one ordering menu at every order point): at a grill table their Dine folder's table and
+--   seat (Kit.Food.Place, TABLE 12 | SEAT 3, or SEAT 3 at a table with no number), else the place OpenMenu names (its
+--   `where`: GLASS BAR | SEAT 3, or the name alone); not while a gift is being picked or a note holds the title;
+--   the category tab track (MenuTabs.track, Kit.Food.Menu's Categories, the chosen one selected): the tabs with something
+--   to list for this table's place and this player (MenuData.tabShown), and a gated tab (AFTER DARK, MenuData.tabs) as a
+--   ghost until its player attribute holds (the local player's GetAttributeChangedSignal draws it again);
 --   the chosen category's items (MenuData.visible), each a MenuRows ordering card;
---   the ORDER bar: YOU and TABLE, the player's and the table's open items with the basket over their caps
---   (OpenPlayerFormat and OpenTableFormat on MenuData.caps, from the open items the server sends with Orders), each lit
---   (the Primary role) at its cap; then ORDER with the basket's count (it sends the basket and empties it; Disabled while
---   empty), CHECK (lit for FlashSeconds after a press; Disabled once the check was asked for) and JOIN (CHECK's size, brief
---   29: shown at a grill table, Kit.Food.Menu's JoinPlaces, while builder1's JoinModule is there; a press calls its
---   openJoin()), ORDER taking the width they leave. While the open-items caps hold the order (MenuData.held: the basket
---   does not fit, or nothing more fits) ORDER is Disabled and says why (HeldWord<Reason>: WAIT FOR DELIVERY, TABLE FULL).
+--   the ORDER bar (OrderBar, shell.bar): YOU and TABLE over their rails, ORDER across (it sends the basket and empties
+--   it; Disabled while empty or while the open-items caps hold the order, MenuData.held, saying why), then CHECK (lit for
+--   FlashSeconds after a press; Disabled once the check was asked for) and JOIN (brief 29: shown at a grill table,
+--   Kit.Food.Menu's JoinPlaces, while builder1's JoinModule is there; a press calls its openJoin());
 --   A free refill is an item in the PLATES list;
 --   YOUR ORDERS (MenuOrders).
--- SEND (a gift order, 6c-design 28): the chip turns the list into a pick of one item (each row a PICK chip in place of its
--- count), then of one of the tables the server lists (a TABLE row with its seated count and a SEND chip); the server's
--- GiftResult shows GIFT SENT or why not in the title for NoteSeconds. The chip, lit, cancels. The gift goes over Gift as the
--- table's key and the item's key; the server holds it to the same rules as an order.
+-- SEND (a gift order, 6c-design 28; brief 36 panel 11): SEND turns the list into a pick of one item (each card a PICK row
+-- action in place of its stepper), then of one of the tables the server lists (a TABLE row with its seated count and a
+-- SEND row action); while picking, the title's action is the grey CANCEL. The server's GiftResult holds the title for
+-- NoteSeconds: GIFT SENT with the check glyph and the sent gift's row (SENT), or a refusal's strip with CANCEL, which
+-- clears it at once (MenuSend). The gift goes over Gift as the table's key and the item's key; the server holds it to the
+-- same rules as an order.
 -- Every connection the panel and its parts make goes in `connections`, which lives as long as this script.
 -- Values: ReplicatedStorage.DalbitFood.Menu (Kit.Food.Menu, items as JSON); the look: ReplicatedStorage.DalbitDisplay.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitFood.MenuPanel. Mirror of
@@ -75,8 +77,11 @@ local NAMES = table.freeze({
 	MenuOrders = "MenuOrders",
 	MenuRemotes = "MenuRemotes",
 	MenuShell = "MenuShell",
+	MenuParts = "MenuParts",
+	MenuSend = "MenuSend",
+	MenuTabs = "MenuTabs",
 })
-local HELD_PREFIX, GIFT_WORD_PREFIX = "HeldWord", "GiftWord" -- Kit.Food.Menu's HeldWord<Reason> and GiftWord<Reason>
+local GIFT_WORD_PREFIX = "GiftWord" -- Kit.Food.Menu's GiftWord<Reason>
 local LIST_SEPARATOR = "," -- Kit.Food.Menu's JoinPlaces list
 
 local player = Players.LocalPlayer
@@ -99,16 +104,20 @@ local MenuCardFood = module(NAMES.MenuCardFood)
 local MenuOrders = module(NAMES.MenuOrders)
 local MenuRemotes = module(NAMES.MenuRemotes)
 local MenuShell = module(NAMES.MenuShell)
+local MenuSend = module(NAMES.MenuSend)
+local MenuTabs = module(NAMES.MenuTabs)
 type EdgeSlotT = typeof(require(game.ReplicatedStorage.DalbitPlayer.EdgeSlot))
 type HudTextT = typeof(require(game.ReplicatedStorage.DalbitPlayer.HudText))
 type SettingsRulesT = typeof(require(game.ReplicatedStorage.DalbitPlayer.SettingsRules))
 type KitT = typeof(require(game.ReplicatedStorage.DalbitShared.Kit))
+type MenuPartsT = typeof(require(game.ReplicatedStorage.DalbitFood.MenuParts))
 -- the JOIN module's one call this panel makes (Kit.Food.Menu.JoinModule, placed beside it at run time)
 type JoinModuleT = { openJoin: () -> () }
 local EdgeSlot = require(playerFolder:WaitForChild(NAMES.EdgeSlot)) :: EdgeSlotT
 local HudText = require(playerFolder:WaitForChild(NAMES.HudText)) :: HudTextT
 local SettingsRules = require(playerFolder:WaitForChild(NAMES.SettingsRules)) :: SettingsRulesT
 local Kit = require(ReplicatedStorage:WaitForChild(NAMES.Shared):WaitForChild(NAMES.Kit)) :: KitT
+local MenuParts = require(folder:WaitForChild(NAMES.MenuParts)) :: MenuPartsT
 local PLACE = Kit.Food.Place
 
 local function look(name: string): any
@@ -130,36 +139,44 @@ local function own(connection: RBXScriptConnection)
 	connections[#connections + 1] = connection
 end
 
-local Mode = MenuState.Mode
 local Ring = MenuChrome.Ring
-local Role = MenuChrome.Role
+local Size = MenuChrome.Size
 local items: { any } = HttpService:JSONDecode(V[V.ItemsAttribute])
 local categories: { string } = MenuData.categories(V)
 local EDGE_OPEN: string, PRESENCE: string, SELF: string = look("EdgeOpenAttribute"), look("EdgePresence"), V.EdgeSelf
 local JOIN_PLACES = string.split(V.JoinPlaces, LIST_SEPARATOR)
-local chipH: number, chipCols: number = V.ChipHeight, V.ChipColumns
+local chipCols: number = V.ChipColumns
+-- the Kit.Display sizes the panel reads (b5's names)
+local LOOK = table.freeze({ RowActionWidth = "RowActionWidth", IconRegular = "IconRegular" })
+local ACTION_W: number, ICON_W: number = look(LOOK.RowActionWidth), look(LOOK.IconRegular)
 
 -- ---------------------------------------------------------------- the parts
 local remotes = MenuRemotes.new(folder:WaitForChild(NAMES.Remotes), V, connections)
 local L = MenuLayout.new(V, HudText.width) -- the panel's boxes (MenuLayout)
 local chrome = MenuChrome.new({ HudText = HudText, V = V, look = look, connections = connections })
 local glyphs = MenuGlyphs.new({ chrome = chrome, HudText = HudText, V = V, look = look, L = L })
-local shell =
-	MenuShell.new({ chrome = chrome, HudText = HudText, V = V, L = L, look = look, SettingsRules = SettingsRules })
+-- the shared HUD components (MenuParts' seam): today's stand-in
+local parts = MenuParts.standIn({ chrome = chrome, glyphs = glyphs, HudText = HudText, V = V, look = look })
+local shell = MenuShell.new({
+	chrome = chrome,
+	parts = parts,
+	checkW = ICON_W,
+	HudText = HudText,
+	V = V,
+	L = L,
+	look = look,
+	SettingsRules = SettingsRules,
+})
 local orders =
 	MenuOrders.new({ chrome = chrome, HudText = HudText, V = V, L = L, items = items, list = shell.orderList })
 local S = MenuState.new(V.DefaultPlace, categories[1])
 local basket = MenuBasket.new(V) -- the unsent basket, kept for the sitting at its table
 local panel = shell.panel
 
-local categoryChips: { [string]: any } = {}
-local shownChips = chipCols -- the category chips shown now (refreshTabs)
+local tabs: { root: Frame, show: (index: number) -> () }? = nil -- the tab track as drawn (MenuParts' Tabs)
+local drawnTabs = "" -- its labels, ghosts and columns as drawn: a change draws it again (refreshTabs)
+local shownTabs = chipCols -- the tabs on the track now (refreshTabs)
 local render: () -> () -- the whole panel made again for the state (below)
-
--- Whether one more of the item `key` fits the basket's limits and the open-items caps.
-local function canAdd(key: string): boolean
-	return basket.canAdd(key, MenuState.openHere(S))
-end
 
 -- the counters (the open items with the basket over their caps, each lit at its cap), and ORDER: the basket's count, or
 -- why the caps hold it
@@ -167,34 +184,18 @@ local function refreshBar()
 	local n = basket.total()
 	local open = MenuState.openHere(S)
 	local held = basket.held(open)
-	-- the counters' line keeps its place, empty until the server has sent the open items
-	if open ~= nil then
-		local mine, all = MenuData.caps(open.seated, V)
-		HudText.text(shell.youText, string.format(V.OpenPlayerFormat, open.player + n, mine))
-		HudText.text(shell.tableText, string.format(V.OpenTableFormat, open.table + n, all))
-		HudText.role(shell.youText, if open.player + n >= mine then Role.Primary else Role.Secondary)
-		HudText.role(shell.tableText, if open.table + n >= all then Role.Primary else Role.Secondary)
-	else
-		HudText.text(shell.youText, "")
-		HudText.text(shell.tableText, "")
-	end
-	HudText.text(
-		shell.orderChip.button,
-		if held ~= nil then V[HELD_PREFIX .. held] else string.format(V.OrderFormat, n)
-	)
 	shell.orderChip.set(if n > 0 and held == nil then Ring.Lit else Ring.Disabled)
 	shell.checkChip.set(if S.tableKey ~= nil and S.checkedAt[S.tableKey] then Ring.Disabled else Ring.Rest)
-	-- JOIN at a grill table while builder1's module is there; ORDER takes what CHECK and JOIN leave
+	-- JOIN at a grill table while builder1's module is there
 	local join = table.find(JOIN_PLACES, S.place) ~= nil and folder:FindFirstChild(V.JoinModule) ~= nil
 	shell.joinChip.button.Visible = join
-	shell.orderChip.button.Size = UDim2.fromOffset(L.orderW(join), chipH)
 	shell.bar.refresh(open, n, held) -- the counters' words and rails and ORDER's words (OrderBar)
 end
 
 -- the item list's rows (MenuRows): a - or + changes the basket, PICK and a table's SEND carry a gift on
 local rows: any -- made below, once the actions it calls are
 local function refreshRows()
-	rows.refresh(basket.count, canAdd, S.mode)
+	rows.refresh(basket.count, S.mode)
 end
 
 local function change(key: string, by: number)
@@ -208,10 +209,13 @@ end
 rows = MenuRows.new({
 	chrome = chrome,
 	glyphs = glyphs,
+	parts = parts,
 	HudText = HudText,
 	V = V,
 	L = L,
 	list = shell.list,
+	actionW = ACTION_W,
+	iconSize = ICON_W,
 	cards = MenuCard.new({ HudText = HudText, look = look, Kit = Kit, scroller = shell.list, player = player }),
 	model = MenuCardFood.new(Kit),
 	columns = Kit.Food.Menu.Card.Columns,
@@ -222,10 +226,10 @@ rows = MenuRows.new({
 			render()
 		end,
 		sendGift = function(target)
-			if S.giftItem ~= nil then
-				remotes.gift(target.key, S.giftItem)
+			local item = MenuState.sendGift(S, target)
+			if item ~= nil then
+				remotes.gift(target.key, item)
 			end
-			MenuState.endGift(S)
 			render()
 		end,
 	},
@@ -241,32 +245,33 @@ local function whereNow(): string?
 	return S.where
 end
 
--- the title: a held note, else the mode's words; where the player sits while ordering with no note; the SEND chip while
--- gift orders are on, lit while a gift is being picked
+-- the title row (MenuSend.title): its words, the check glyph on GIFT SENT, SEND or CANCEL, and where the player sits
 local function refreshTitle()
-	local words: string? = S.note
-	if words == nil then
-		if S.mode == Mode.GiftItem then
-			words = V.GiftTitleItem
-		elseif S.mode == Mode.GiftTable then
-			local item = if S.giftItem ~= nil then MenuData.find(items, S.giftItem) else nil
-			words = string.format(V.GiftTitleTable, if item ~= nil then item.name else "")
-		else
-			words = V.Title
-		end
-	end
-	HudText.text(shell.titleText, words :: string)
-	shell.sendChip.button.Visible = S.giftsOn
-	shell.sendChip.set(if S.mode == Mode.Order then Ring.Rest else Ring.Lit)
-	local where = if S.mode == Mode.Order and S.note == nil then whereNow() else nil
-	local titleW, whereW, right = L.title(S.giftsOn, where)
+	local picked = if S.giftItem ~= nil then MenuData.find(items, S.giftItem) else nil
+	local t = MenuSend.title(S, if picked ~= nil then picked.name else nil, V)
+	HudText.text(shell.titleText, t.words)
+	shell.check.Visible = t.check
+	shell.sendAction.root.Visible = t.actionShown and t.action == MenuSend.Action.Send
+	shell.cancelAction.root.Visible = t.actionShown and t.action == MenuSend.Action.Cancel
+	local where = if t.where then whereNow() else nil
+	local b = MenuSend.titleBox(
+		L.innerW,
+		ACTION_W,
+		V.RowGap,
+		V.Unit,
+		t,
+		if where ~= nil then HudText.width(where, Size.Label) else 0,
+		ICON_W
+	)
 	shell.dineText.Visible = where ~= nil
 	if where ~= nil then
 		HudText.text(shell.dineText, where)
-		shell.dineText.Size = UDim2.new(0, whereW, 1, 0)
-		shell.dineText.Position = UDim2.new(1, -right, 0, 0)
+		shell.dineText.Size = UDim2.new(0, b.whereW, 1, 0)
+		shell.dineText.AnchorPoint = Vector2.zero
+		shell.dineText.Position = UDim2.fromOffset(b.whereX, 0)
 	end
-	shell.titleText.Size = UDim2.new(0, titleW, 1, 0)
+	shell.titleText.Position = UDim2.fromOffset(b.titleX, 0)
+	shell.titleText.Size = UDim2.new(0, b.titleW, 1, 0)
 end
 -- the title follows the Dine folder (its seat after a SWITCH, gone when the place ends)
 local function watchDine(d: Instance)
@@ -288,20 +293,26 @@ if existingDine ~= nil then
 	task.defer(watchDine, existingDine)
 end
 
--- a note in the title for NoteSeconds
-local function holdNote(words: string)
-	local token = MenuState.note(S, words)
-	refreshTitle()
+-- a gift's result holds the title for NoteSeconds (a refusal's CANCEL clears it sooner); the panel is made again when
+-- it goes, since GIFT SENT shows the sent gift's row
+local function holdResult(sent: boolean, words: string)
+	local token = MenuState.giftResult(S, sent, words)
+	render()
 	task.delay(V.NoteSeconds, function()
-		if MenuState.clearNote(S, token) then
-			refreshTitle()
+		if MenuState.clearNote(S, token) and panel.Visible then
+			render()
 		end
 	end)
 end
 
--- the chosen category's rows, or the tables of a gift
+-- the list (MenuSend.list): the chosen category's cards, a gift's tables, or the sent gift's row
 local function showList()
-	if S.mode == Mode.GiftTable then
+	local content = MenuSend.list(S)
+	local sent = S.sent
+	local sentItem = if sent ~= nil then MenuData.find(items, sent.item) else nil
+	if content == MenuSend.List.Sent and sent ~= nil and sentItem ~= nil then
+		rows.showSent(sentItem, sent)
+	elseif content == MenuSend.List.Targets then
 		rows.showTargets(S.targets)
 	else
 		rows.showItems(MenuData.visible(items, S.category, S.place, attribute))
@@ -309,33 +320,55 @@ local function showList()
 	refreshRows()
 end
 
--- the panel's size and the list's (MenuShell.place) for the category chips shown now
+-- the panel's size and the list's (MenuShell.place) for the tabs on the track now; the track drawn again when it
+-- changes between its grid and one scrolling row
 local function place()
-	shell.place(shownChips)
+	local scroll = shell.place(shownTabs)
+	local columns = if scroll then math.max(1, shownTabs) else chipCols
+	local frame = if tabs ~= nil then tabs.root else nil
+	if frame ~= nil then
+		frame.Size = if scroll then UDim2.fromOffset(L.chipsW(shownTabs), V.ChipHeight) else UDim2.fromScale(1, 1)
+	end
+	return columns
 end
 
--- Shows the category chips of the tabs that have something to list here for this player (MenuData.tabShown), in rows of
--- ChipColumns (a short last row stands to the left) or one scrolling row (MenuShell.place); the chosen category moves to
--- the first shown when its tab goes.
+-- The tab track (MenuTabs.track): the tabs with something to list here for this player and the gated ones still to
+-- find as ghosts, ChipColumns a row or one scrolling row; drawn again only when its tabs or columns change, else its
+-- chosen tab is selected.
 local function refreshTabs()
-	local shownCount, first = 0, nil
-	for _, name in categories do
-		local shown = MenuData.tabShown(items, name, S.place, attribute)
-		categoryChips[name].button.Visible = shown
-		if shown then
-			shownCount += 1
-			if first == nil then
-				first = name
-			end
+	local track = MenuTabs.track(items, categories, S.place, attribute, S.category)
+	S.category = track.chosen
+	shownTabs = #track.labels
+	local columns = place()
+	local ghosts = {}
+	for _, label in track.labels do
+		table.insert(ghosts, if track.ghost[label] == true then label else "")
+	end
+	local key = table.concat(track.labels, LIST_SEPARATOR) .. table.concat(ghosts, LIST_SEPARATOR) .. columns
+	local current = tabs
+	if current ~= nil and key == drawnTabs then
+		if track.selected ~= nil then
+			parts.select(current, track.selected)
 		end
+		return
 	end
-	if first ~= nil and not MenuData.tabShown(items, S.category, S.place, attribute) then
-		S.category = first
+	if current ~= nil then
+		current.root:Destroy()
 	end
-	for name, c in categoryChips do
-		c.set(if name == S.category then Ring.Lit else Ring.Rest)
-	end
-	shownChips = shownCount
+	drawnTabs = key
+	tabs = parts.tabs(shell.chipScroll, {
+		labels = track.labels,
+		selected = track.selected,
+		columns = columns,
+		ghost = track.ghost,
+		onSelect = function(index: number)
+			local chosen = MenuTabs.choose(track, index)
+			if chosen ~= nil then
+				MenuState.chooseCategory(S, chosen)
+				render()
+			end
+		end,
+	})
 	place()
 end
 
@@ -344,16 +377,6 @@ function render()
 	refreshTitle()
 	showList()
 	refreshBar()
-end
-
-for i, name in categories do
-	local c = chrome.chip(shell.chipScroll, name, UDim2.new())
-	c.button.LayoutOrder = i
-	own(c.button.Activated:Connect(function()
-		MenuState.chooseCategory(S, name)
-		render()
-	end))
-	categoryChips[name] = c
 end
 
 -- YOUR ORDERS for the table the panel is open at (MenuOrders)
@@ -365,11 +388,19 @@ end
 shell.gui.Parent = player:WaitForChild(NAMES.PlayerGui)
 
 -- ---------------------------------------------------------------- the layout
-own(shell.gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
+-- a new screen size: the panel placed again, and the track drawn again if it changes between its grid and one row
+local function relayout()
+	if panel.Visible then
+		refreshTabs()
+	else
+		place()
+	end
+end
+own(shell.gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(relayout))
 local function watchCamera()
 	local camera = workspace.CurrentCamera
 	if camera ~= nil then
-		own(camera:GetPropertyChangedSignal("ViewportSize"):Connect(place))
+		own(camera:GetPropertyChangedSignal("ViewportSize"):Connect(relayout))
 	end
 	place()
 end
@@ -500,7 +531,7 @@ end)
 -- a gift's result: GIFT SENT, or the reason's words (GiftWord<Reason>), else GIFT REFUSED
 remotes.onGiftResult(function(sent: boolean, reason: string?)
 	local words = if sent then V.GiftSent elseif reason ~= nil then V[GIFT_WORD_PREFIX .. reason] else nil
-	holdNote(if words ~= nil then words else V.GiftRefused)
+	holdResult(sent, if words ~= nil then words else V.GiftRefused)
 end)
 
 -- ---------------------------------------------------------------- the bar and SEND
@@ -532,8 +563,17 @@ own(shell.joinChip.button.Activated:Connect(function()
 	end
 end))
 
--- SEND: starts picking a gift's item; lit, it cancels
-own(shell.sendChip.button.Activated:Connect(function()
+-- SEND: starts picking a gift's item (and ends a GIFT SENT note)
+own(shell.sendAction.root.Activated:Connect(function()
 	MenuState.toggleSend(S)
+	render()
+end))
+-- CANCEL: clears a refusal's strip at once, or leaves send mode
+own(shell.cancelAction.root.Activated:Connect(function()
+	if S.note ~= nil then
+		MenuState.clearNote(S, S.noteToken)
+	else
+		MenuState.toggleSend(S)
+	end
 	render()
 end))
