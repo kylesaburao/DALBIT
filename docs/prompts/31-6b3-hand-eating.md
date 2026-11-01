@@ -19,7 +19,7 @@ The spec is the user's interview of 2026-10-31, recorded in `docs/prompts/22-6b1
   wraps, dipping, sharing, feeding, pouring and spills, glasses, somaek, portions, water and its uses,
   flare-ups, stew, grill sides, the toast, tipsy levels, NPC diners, CHEF and SPILL MOON, empties,
   the scrap dish, and the hand's behaviour off the table and over UI.
-- **Item 45:** servers and the host speak in chat bubbles (English sentence case, exempt from upper case).
+- **Item 45:** all NPC staff speak in chat bubbles (English sentence case, exempt from upper case).
 - **Item 44:** ordering by tapping a device on the table, with no prompts; the table classes Assigned
   and Open, and every surface's class.
 
@@ -287,8 +287,8 @@ The work:
 - the visible tray carry (item 42): a tray in hand from the pickup to the table with the order's dishes,
   set down, walking back empty; two trays a trip and the lower floor's ride-along included;
 - the new jobs: WipeSpill, SwapGrate, ReplaceWater, EmptyScrap, ClearPot, ClearOpenTable.
-- servers and the host speak in chat bubbles (brief 22 item 45): what they bring, service moments,
-  greetings and goodbyes, in English sentence case, one per action, rate-limited, with lines from a data
+- all NPC staff speak in chat bubbles (brief 22 item 45): what they bring, service moments,
+  greetings and goodbyes, in English sentence case with no closing full stop, one per action, rate-limited, with lines from a data
   table.
 
 Play check: an evening's NPC parties at grill tables; the tray carried in hand; each job triggered once;
