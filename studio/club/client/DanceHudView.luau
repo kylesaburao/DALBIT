@@ -21,7 +21,9 @@
 -- single chips first, then each shop dance the player may not use on a row of its own after them, spanning it
 -- (DanceHudRules.spans, DanceHudLayout.flow). A shop dance's chip shows its name, then its lock (HudIcons lock at
 -- IconSize S) and price (ProfileState.price) on one row in the Disabled role, ChipPaddingX between the name and the lock,
--- RowGap between the lock and the price; the lock and price show only while the player may not use it.
+-- RowGap between the lock and the price; the lock and price show only while the player may not use it. A shop dance's
+-- chip is pressable (HudChips): Unavailable in look, it still takes a tap, which opens the MOON panel's SHOP at it
+-- (spec.onChoose: DanceHudDance.choose, ProfileState.openShop).
 --
 --   DanceHudView.build(c, spec) -> View   spec: { player, tabs, slices, shakeValue, onShake(value), speedValue,
 --                                          onSpeed(value), readSpeed(value?), onTab(index), onSticks(on), onRandom(),
@@ -213,7 +215,8 @@ local function priceRow(c: Config, chip: HudChips.Chip, amount: number?, name: s
 	return row
 end
 
--- a dance's cell and its chip: Footer-shaped on the ink, the accent for the playing dance, a tap to choose it
+-- a dance's cell and its chip: Footer-shaped on the ink, the accent for the playing dance, a tap to choose it (a shop
+-- dance's chip takes the tap while Unavailable too, so it opens the MOON panel's SHOP at it: HudChips' pressable)
 local function danceChip(c: Config, grid: Frame, slice: Slice, spec: Spec): Chip
 	local cell = Instance.new("Frame")
 	cell.BackgroundTransparency = 1
@@ -224,6 +227,7 @@ local function danceChip(c: Config, grid: Frame, slice: Slice, spec: Spec): Chip
 		ink = true,
 		accent = c.accent,
 		height = c.chipH - 2 * c.border, -- the cell's height inside the chip's outward ring (DanceHudLayout.cellBox)
+		pressable = slice.item ~= nil,
 		onActivated = function()
 			spec.onChoose(slice)
 		end,
