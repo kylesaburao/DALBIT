@@ -1,3 +1,4 @@
+--!strict
 -- The menu's data (phase 6b1, decisions 3, 30 to 33, 36, 38 and 66 to 67; 6c-design 11 and 31; Kit.Food.Menu): pure Luau on
 -- plain values, shared by the server (ServerScriptService.DalbitFood.Menu publishes the items; MenuRules holds a client's
 -- order to them) and the MENU panel (ReplicatedStorage.DalbitFood.MenuPanel), and driven by the offline tests
@@ -116,14 +117,38 @@ local JEONGJA = { "Jeongja" }
 
 -- an item's kitchen step by its class (the user, brief 22 item 31): drinks are poured; raw cuts and sets are prepared for
 -- the table's grill, as are desserts and the banchan; hot plates and stews are cooked
-local STEP = { Drink = "Pouring", Banchan = "Preparing", MeatThin = "Preparing", MeatThick = "Preparing", Set = "Preparing",
-	Dessert = "Preparing", Plate = "Cooking", Stew = "Cooking" }
+local STEP = {
+	Drink = "Pouring",
+	Banchan = "Preparing",
+	MeatThin = "Preparing",
+	MeatThick = "Preparing",
+	Set = "Preparing",
+	Dessert = "Preparing",
+	Plate = "Cooking",
+	Stew = "Cooking",
+}
 
--- one item, its step its class's (STEP); `extra` adds the optional fields (meat, also, tag, unlock) or names its own step
-local function item(key: string, name: string, english: string, category: string, class: string, places: { string },
-	glyph: string, extra: { [string]: any }?): Item
-	local it = { key = key, name = name, english = english, category = category, class = class, places = table.clone(places),
-		glyph = glyph, step = STEP[class] }
+-- one item (makeItem), its step its class's (STEP); `extra` adds the optional fields (meat, also, tag, unlock) or names its own step
+local function makeItem(
+	key: string,
+	name: string,
+	english: string,
+	category: string,
+	class: string,
+	places: { string },
+	glyph: string,
+	extra: { [string]: any }?
+): Item
+	local it = {
+		key = key,
+		name = name,
+		english = english,
+		category = category,
+		class = class,
+		places = table.clone(places),
+		glyph = glyph,
+		step = STEP[class],
+	}
 	if extra ~= nil then
 		for field, value in extra do
 			it[field] = if type(value) == "table" then table.clone(value) else value
@@ -138,70 +163,275 @@ local GARLIC, MUSHROOM = { grill = GRILL_SIDE.Garlic }, { grill = GRILL_SIDE.Mus
 -- The items, in the order the panel lists each category.
 MenuData.items = {
 	-- GRILL: raw cuts for the table grill (decision 31)
-	item("Samgyeopsal", "SAMGYEOPSAL", "PORK BELLY", "GRILL", "MeatThick", TABLE, "grate", { meat = "Pork" }),
-	item("Moksal", "MOKSAL", "PORK NECK", "GRILL", "MeatThick", TABLE, "grate", { meat = "Pork" }),
-	item("Hangjeongsal", "HANGJEONGSAL", "PORK JOWL", "GRILL", "MeatThick", TABLE, "grate", { meat = "Pork" }),
-	item("Chadolbaegi", "CHADOLBAEGI", "THIN-SLICED BRISKET", "GRILL", "MeatThin", TABLE, "grate", { meat = "Beef" }),
-	item("HanwooRibeye", "HANWOO RIBEYE", "KOREAN BEEF RIBEYE", "GRILL", "MeatThick", TABLE, "grate", { meat = "Beef" }),
-	item("HanwooGalbi", "HANWOO GALBI", "KOREAN BEEF SHORT RIB", "GRILL", "MeatThick", TABLE, "grate", { meat = "Beef" }),
-	item("YangnyeomGalbi", "YANGNYEOM GALBI", "MARINATED SHORT RIB", "GRILL", "MeatThick", TABLE, "grate", { meat = "Beef" }),
-	item("Bulgogi", "BULGOGI", "SOY-MARINATED BEEF", "GRILL", "MeatThin", TABLE, "grate", { meat = "Beef" }),
-	item("BeefTongue", "BEEF TONGUE", "SLICED THIN FOR THE GRILL", "GRILL", "MeatThin", TABLE, "grate", { meat = "Beef" }),
-	item("MoonriseCut", "MOONRISE CUT", "SOY-PEAR GLAZED SHORT RIB", "GRILL", "MeatThick", TABLE, "crescent", { meat = "Beef", also = SIGNATURE }),
-	item("HanwooOmakase", "HANWOO OMAKASE", "CHEF'S FIVE BEEF CUTS", "GRILL", "Set", TABLE, "crescent", { meat = "Beef", also = SIGNATURE }),
-	item("WagyuFlight", "CULTIVATED WAGYU FLIGHT", "LAB-GROWN A5, THREE GRADES", "GRILL", "MeatThin", TABLE, "crescent", { meat = "Beef", also = SIGNATURE }),
+	makeItem("Samgyeopsal", "SAMGYEOPSAL", "PORK BELLY", "GRILL", "MeatThick", TABLE, "grate", { meat = "Pork" }),
+	makeItem("Moksal", "MOKSAL", "PORK NECK", "GRILL", "MeatThick", TABLE, "grate", { meat = "Pork" }),
+	makeItem("Hangjeongsal", "HANGJEONGSAL", "PORK JOWL", "GRILL", "MeatThick", TABLE, "grate", { meat = "Pork" }),
+	makeItem(
+		"Chadolbaegi",
+		"CHADOLBAEGI",
+		"THIN-SLICED BRISKET",
+		"GRILL",
+		"MeatThin",
+		TABLE,
+		"grate",
+		{ meat = "Beef" }
+	),
+	makeItem(
+		"HanwooRibeye",
+		"HANWOO RIBEYE",
+		"KOREAN BEEF RIBEYE",
+		"GRILL",
+		"MeatThick",
+		TABLE,
+		"grate",
+		{ meat = "Beef" }
+	),
+	makeItem(
+		"HanwooGalbi",
+		"HANWOO GALBI",
+		"KOREAN BEEF SHORT RIB",
+		"GRILL",
+		"MeatThick",
+		TABLE,
+		"grate",
+		{ meat = "Beef" }
+	),
+	makeItem(
+		"YangnyeomGalbi",
+		"YANGNYEOM GALBI",
+		"MARINATED SHORT RIB",
+		"GRILL",
+		"MeatThick",
+		TABLE,
+		"grate",
+		{ meat = "Beef" }
+	),
+	makeItem("Bulgogi", "BULGOGI", "SOY-MARINATED BEEF", "GRILL", "MeatThin", TABLE, "grate", { meat = "Beef" }),
+	makeItem(
+		"BeefTongue",
+		"BEEF TONGUE",
+		"SLICED THIN FOR THE GRILL",
+		"GRILL",
+		"MeatThin",
+		TABLE,
+		"grate",
+		{ meat = "Beef" }
+	),
+	makeItem(
+		"MoonriseCut",
+		"MOONRISE CUT",
+		"SOY-PEAR GLAZED SHORT RIB",
+		"GRILL",
+		"MeatThick",
+		TABLE,
+		"crescent",
+		{ meat = "Beef", also = SIGNATURE }
+	),
+	makeItem(
+		"HanwooOmakase",
+		"HANWOO OMAKASE",
+		"CHEF'S FIVE BEEF CUTS",
+		"GRILL",
+		"Set",
+		TABLE,
+		"crescent",
+		{ meat = "Beef", also = SIGNATURE }
+	),
+	makeItem(
+		"WagyuFlight",
+		"CULTIVATED WAGYU FLIGHT",
+		"LAB-GROWN A5, THREE GRADES",
+		"GRILL",
+		"MeatThin",
+		TABLE,
+		"crescent",
+		{ meat = "Beef", also = SIGNATURE }
+	),
 	-- the grill sides (item 43): a dish of sliced garlic, a plate of 6 king oyster slices
-	item("Maneul", "MANEUL", "SLICED GARLIC FOR THE GRILL", "GRILL", "Set", TABLE, "grate", GARLIC),
-	item("Saesongi", "SAESONGI", "SIX KING OYSTER SLICES", "GRILL", "Set", TABLE, "grate", MUSHROOM),
+	makeItem("Maneul", "MANEUL", "SLICED GARLIC FOR THE GRILL", "GRILL", "Set", TABLE, "grate", GARLIC),
+	makeItem("Saesongi", "SAESONGI", "SIX KING OYSTER SLICES", "GRILL", "Set", TABLE, "grate", MUSHROOM),
 
 	-- SETS: meat for the whole table
-	item("MoonlightSet", "MOONLIGHT SET", "PORK AND BEEF FOR THE TABLE", "SETS", "Set", TABLE, "board"),
-	item("PorkSet", "PORK SET", "PORK CUTS FOR THE TABLE", "SETS", "Set", TABLE, "board", { meat = "Pork" }),
-	item("SixHundredBoard", "600 M BOARD", "SHARING BOARD, CUTS AND SSAM", "SETS", "Set", TABLE, "crescent", { also = SIGNATURE }),
+	makeItem("MoonlightSet", "MOONLIGHT SET", "PORK AND BEEF FOR THE TABLE", "SETS", "Set", TABLE, "board"),
+	makeItem("PorkSet", "PORK SET", "PORK CUTS FOR THE TABLE", "SETS", "Set", TABLE, "board", { meat = "Pork" }),
+	makeItem(
+		"SixHundredBoard",
+		"600 M BOARD",
+		"SHARING BOARD, CUTS AND SSAM",
+		"SETS",
+		"Set",
+		TABLE,
+		"crescent",
+		{ also = SIGNATURE }
+	),
 
 	-- PLATES: the free banchan refill first, then cooked plates and stews
-	item("RefillBanchan", "REFILL BANCHAN", "MORE SIDES, ON THE HOUSE", "PLATES", "Banchan", TABLE, "plate", { refill = true }),
-	item("DoenjangJjigae", "DOENJANG JJIGAE", "SOYBEAN PASTE STEW", "PLATES", "Stew", COOKED, "pot"),
-	item("KimchiJjigae", "KIMCHI JJIGAE", "SPICY KIMCHI STEW", "PLATES", "Stew", COOKED, "pot"),
-	item("GyeranJjim", "GYERAN-JJIM", "FLUFFY STEAMED EGG", "PLATES", "Stew", COOKED, "pot"),
-	item("MidnightNaengmyeon", "MIDNIGHT NAENGMYEON", "BLACK BUCKWHEAT, ICE BROTH", "PLATES", "Plate", COOKED, "crescent", { also = SIGNATURE }),
-	item("Japchae", "JAPCHAE", "GLASS NOODLES, VEGETABLES", "PLATES", "Plate", COOKED, "plate"),
-	item("KimchiFriedRice", "KIMCHI FRIED RICE", "WOK-FRIED RICE, KIMCHI", "PLATES", "Plate", COOKED, "plate"),
-	item("HaemulPajeon", "HAEMUL PAJEON", "SEAFOOD SCALLION PANCAKE", "PLATES", "Plate", COOKED, "plate"),
-	item("SteamedRice", "STEAMED RICE", "BOWL OF WHITE RICE", "PLATES", "Plate", COOKED, "plate"),
+	makeItem(
+		"RefillBanchan",
+		"REFILL BANCHAN",
+		"MORE SIDES, ON THE HOUSE",
+		"PLATES",
+		"Banchan",
+		TABLE,
+		"plate",
+		{ refill = true }
+	),
+	makeItem("DoenjangJjigae", "DOENJANG JJIGAE", "SOYBEAN PASTE STEW", "PLATES", "Stew", COOKED, "pot"),
+	makeItem("KimchiJjigae", "KIMCHI JJIGAE", "SPICY KIMCHI STEW", "PLATES", "Stew", COOKED, "pot"),
+	makeItem("GyeranJjim", "GYERAN-JJIM", "FLUFFY STEAMED EGG", "PLATES", "Stew", COOKED, "pot"),
+	makeItem(
+		"MidnightNaengmyeon",
+		"MIDNIGHT NAENGMYEON",
+		"BLACK BUCKWHEAT, ICE BROTH",
+		"PLATES",
+		"Plate",
+		COOKED,
+		"crescent",
+		{ also = SIGNATURE }
+	),
+	makeItem("Japchae", "JAPCHAE", "GLASS NOODLES, VEGETABLES", "PLATES", "Plate", COOKED, "plate"),
+	makeItem("KimchiFriedRice", "KIMCHI FRIED RICE", "WOK-FRIED RICE, KIMCHI", "PLATES", "Plate", COOKED, "plate"),
+	makeItem("HaemulPajeon", "HAEMUL PAJEON", "SEAFOOD SCALLION PANCAKE", "PLATES", "Plate", COOKED, "plate"),
+	makeItem("SteamedRice", "STEAMED RICE", "BOWL OF WHITE RICE", "PLATES", "Plate", COOKED, "plate"),
 
 	-- DRINKS: real drinks (decision 35); the bars make them (6c-design 11)
-	item("Soju", "SOJU", "ORIGINAL, SERVED ICE COLD", "DRINKS", "Drink", DRINK, "bottle"),
-	item("GrapefruitSoju", "GRAPEFRUIT SOJU", "SOJU AND FRESH GRAPEFRUIT", "DRINKS", "Drink", DRINK, "bottle"),
-	item("YujaSoju", "YUJA SOJU", "SOJU AND YUJA CITRUS", "DRINKS", "Drink", DRINK, "bottle"),
-	item("Beer", "BEER", "COLD DRAFT LAGER", "DRINKS", "Drink", DRINK, "glass"),
-	item("Somaek", "SOMAEK", "SOJU STIRRED INTO BEER", "DRINKS", "Drink", DRINK, "glass"),
-	item("Makgeolli", "MAKGEOLLI", "MILKY RICE WINE", "DRINKS", "Drink", DRINK, "glass"),
-	item("BarleyTea", "BARLEY TEA", "ROASTED BARLEY TEA", "DRINKS", "Drink", DRINK, "glass"),
-	item("Eclipse", "ECLIPSE", "BLACK SOJU, VIOLET CITRUS", "DRINKS", "Drink", DRINK, "glass"),
-	item("FullMoon", "FULL MOON", "YUJA AND HONEY HIGHBALL", "DRINKS", "Drink", DRINK, "glass"),
-	item("Halo", "HALO", "OMIJA AND PEAR, NO ALCOHOL", "DRINKS", "Drink", DRINK, "glass"),
-	item("Moonwater", "MOONWATER", "YUJA SODA, BLUE TO VIOLET", "DRINKS", "Drink", DRINK, "crescent", { also = SIGNATURE }),
-	item("UmbraOldFashioned", "UMBRA OLD FASHIONED", "BOURBON, JUJUBE, BLACK SUGAR", "DRINKS", "Drink", UMBRA, "glass", { also = AFTER_DARK }),
-	item("ChampagneTower", "DALBIT CHAMPAGNE TOWER", "STACKED COUPES FOR THE BOOTH", "DRINKS", "Drink", ECLIPSE, "coupe"),
+	makeItem("Soju", "SOJU", "ORIGINAL, SERVED ICE COLD", "DRINKS", "Drink", DRINK, "bottle"),
+	makeItem("GrapefruitSoju", "GRAPEFRUIT SOJU", "SOJU AND FRESH GRAPEFRUIT", "DRINKS", "Drink", DRINK, "bottle"),
+	makeItem("YujaSoju", "YUJA SOJU", "SOJU AND YUJA CITRUS", "DRINKS", "Drink", DRINK, "bottle"),
+	makeItem("Beer", "BEER", "COLD DRAFT LAGER", "DRINKS", "Drink", DRINK, "glass"),
+	makeItem("Somaek", "SOMAEK", "SOJU STIRRED INTO BEER", "DRINKS", "Drink", DRINK, "glass"),
+	makeItem("Makgeolli", "MAKGEOLLI", "MILKY RICE WINE", "DRINKS", "Drink", DRINK, "glass"),
+	makeItem("BarleyTea", "BARLEY TEA", "ROASTED BARLEY TEA", "DRINKS", "Drink", DRINK, "glass"),
+	makeItem("Eclipse", "ECLIPSE", "BLACK SOJU, VIOLET CITRUS", "DRINKS", "Drink", DRINK, "glass"),
+	makeItem("FullMoon", "FULL MOON", "YUJA AND HONEY HIGHBALL", "DRINKS", "Drink", DRINK, "glass"),
+	makeItem("Halo", "HALO", "OMIJA AND PEAR, NO ALCOHOL", "DRINKS", "Drink", DRINK, "glass"),
+	makeItem(
+		"Moonwater",
+		"MOONWATER",
+		"YUJA SODA, BLUE TO VIOLET",
+		"DRINKS",
+		"Drink",
+		DRINK,
+		"crescent",
+		{ also = SIGNATURE }
+	),
+	makeItem(
+		"UmbraOldFashioned",
+		"UMBRA OLD FASHIONED",
+		"BOURBON, JUJUBE, BLACK SUGAR",
+		"DRINKS",
+		"Drink",
+		UMBRA,
+		"glass",
+		{ also = AFTER_DARK }
+	),
+	makeItem(
+		"ChampagneTower",
+		"MOONLIGHT CHAMPAGNE TOWER",
+		"STACKED COUPES FOR THE BOOTH",
+		"DRINKS",
+		"Drink",
+		ECLIPSE,
+		"coupe"
+	),
 
 	-- DESSERTS
-	item("BlackSesameMoon", "BLACK SESAME MOON", "BLACK SESAME PUDDING", "DESSERTS", "Dessert", SWEET, "scoop"),
-	item("CloudlineBingsu", "CLOUDLINE BINGSU", "SHAVED MILK ICE, INJEOLMI", "DESSERTS", "Dessert", SWEET, "crescent", { also = SIGNATURE }),
-	item("Hotteok", "HOTTEOK", "FILLED SWEET PANCAKE", "DESSERTS", "Dessert", SWEET, "scoop"),
-	item("BlackoutChocolate", "BLACKOUT CHOCOLATE", "MELTING DOME, WARM CARAMEL", "DESSERTS", "Dessert", SWEET, "crescent", { also = SIGNATURE }),
-	item("PineCloudTeaSet", "PINE CLOUD TEA SET", "PINE-NEEDLE TEA, YAKGWA", "DESSERTS", "Dessert", JEONGJA, "scoop"),
+	makeItem("BlackSesameMoon", "BLACK SESAME MOON", "BLACK SESAME PUDDING", "DESSERTS", "Dessert", SWEET, "scoop"),
+	makeItem(
+		"CloudlineBingsu",
+		"CLOUDLINE BINGSU",
+		"SHAVED MILK ICE, INJEOLMI",
+		"DESSERTS",
+		"Dessert",
+		SWEET,
+		"crescent",
+		{ also = SIGNATURE }
+	),
+	makeItem("Hotteok", "HOTTEOK", "FILLED SWEET PANCAKE", "DESSERTS", "Dessert", SWEET, "scoop"),
+	makeItem(
+		"BlackoutChocolate",
+		"BLACKOUT CHOCOLATE",
+		"MELTING DOME, WARM CARAMEL",
+		"DESSERTS",
+		"Dessert",
+		SWEET,
+		"crescent",
+		{ also = SIGNATURE }
+	),
+	makeItem(
+		"PineCloudTeaSet",
+		"PINE CLOUD TEA SET",
+		"PINE-NEEDLE TEA, YAKGWA",
+		"DESSERTS",
+		"Dessert",
+		JEONGJA,
+		"scoop"
+	),
 
 	-- SIGNATURE: the K-pop items of UNBROKEN (decisions 36, 37 and 66); the house showpieces above are listed here too
-	item("StageCornDogs", "STAGE CORN DOGS", "FIVE MOZZARELLA CORN DOGS", "SIGNATURE", "Plate", COOKED, "crescent", { tag = "UNBROKEN" }),
-	item("LightstickSoda", "LIGHTSTICK SODA", "GRAPEFRUIT SODA, GLOW STICK", "SIGNATURE", "Drink", DRINK, "lightstick", { tag = "UNBROKEN" }),
+	makeItem(
+		"StageCornDogs",
+		"STAGE CORN DOGS",
+		"FIVE MOZZARELLA CORN DOGS",
+		"SIGNATURE",
+		"Plate",
+		COOKED,
+		"crescent",
+		{ tag = "UNBROKEN" }
+	),
+	makeItem(
+		"LightstickSoda",
+		"LIGHTSTICK SODA",
+		"GRAPEFRUIT SODA, GLOW STICK",
+		"SIGNATURE",
+		"Drink",
+		DRINK,
+		"lightstick",
+		{ tag = "UNBROKEN" }
+	),
 
 	-- AFTER DARK: UMBRA's secret list (6c-design 11 and 31), shown once the UMBRA FOUND badge is held; the OLD FASHIONED
 	-- above is on the regular UMBRA menu and listed here too
-	item("OxbloodNegroni", "OXBLOOD NEGRONI", "GIN, CAMPARI, OMIJA", "AFTER DARK", "Drink", UMBRA, "glass", { unlock = UMBRA_FOUND }),
-	item("WalnutSmoke", "WALNUT SMOKE", "BOURBON, WALNUT, SMOKE", "AFTER DARK", "Drink", UMBRA, "glass", { unlock = UMBRA_FOUND }),
-	item("Gramophone", "GRAMOPHONE", "RUM, BLACK SESAME, CREAM", "AFTER DARK", "Drink", UMBRA, "glass", { unlock = UMBRA_FOUND }),
-	item("BlueHour", "BLUE HOUR", "GIN, YUJA, BUTTERFLY PEA", "AFTER DARK", "Drink", UMBRA, "glass", { unlock = UMBRA_FOUND }),
+	makeItem(
+		"OxbloodNegroni",
+		"OXBLOOD NEGRONI",
+		"GIN, CAMPARI, OMIJA",
+		"AFTER DARK",
+		"Drink",
+		UMBRA,
+		"glass",
+		{ unlock = UMBRA_FOUND }
+	),
+	makeItem(
+		"WalnutSmoke",
+		"WALNUT SMOKE",
+		"BOURBON, WALNUT, SMOKE",
+		"AFTER DARK",
+		"Drink",
+		UMBRA,
+		"glass",
+		{ unlock = UMBRA_FOUND }
+	),
+	makeItem(
+		"Gramophone",
+		"GRAMOPHONE",
+		"RUM, BLACK SESAME, CREAM",
+		"AFTER DARK",
+		"Drink",
+		UMBRA,
+		"glass",
+		{ unlock = UMBRA_FOUND }
+	),
+	makeItem(
+		"BlueHour",
+		"BLUE HOUR",
+		"GIN, YUJA, BUTTERFLY PEA",
+		"AFTER DARK",
+		"Drink",
+		UMBRA,
+		"glass",
+		{ unlock = UMBRA_FOUND }
+	),
 } :: { Item }
 
 -- the words of a comma-separated list of the vocabulary (Categories, Classes, Places) as a set, and as a list
@@ -229,7 +459,7 @@ local function shown(text: any): boolean
 end
 
 -- Whether `item` is an item of `V`'s vocabulary, and the reason when not (BadItem).
-function MenuData.check(item: any, V): (boolean, string?)
+function MenuData.check(item: any, V: any): (boolean, string?)
 	if type(item) ~= "table" then
 		return false, Reason.BadItem
 	end
@@ -237,10 +467,14 @@ function MenuData.check(item: any, V): (boolean, string?)
 	local _, classes = words(V.Classes)
 	local _, places = words(V.Places)
 	local _, steps = words(V.Steps)
-	local ok = type(item.key) == "string" and item.key ~= ""
-		and shown(item.name) and shown(item.english)
-		and categories[item.category] == true and classes[item.class] == true
-		and type(item.places) == "table" and #item.places > 0
+	local ok = type(item.key) == "string"
+		and item.key ~= ""
+		and shown(item.name)
+		and shown(item.english)
+		and categories[item.category] == true
+		and classes[item.class] == true
+		and type(item.places) == "table"
+		and #item.places > 0
 		and glyphs[item.glyph] == true
 		and steps[item.step] == true
 		and (item.meat == nil or (type(item.meat) == "string" and item.meat ~= ""))
@@ -262,7 +496,7 @@ end
 
 -- Whether `tabs` (MenuData.tabs) names only categories of `V` and gives each an attribute name to wait for; the reason
 -- (BadTabs) and the first fault's tab when not.
-function MenuData.checkTabs(tabs: any, V): (boolean, string?, any?)
+function MenuData.checkTabs(tabs: any, V: any): (boolean, string?, any?)
 	local _, categories = words(V.Categories)
 	for name, tab in tabs do
 		if categories[name] ~= true or type(tab) ~= "table" or type(tab.unlock) ~= "string" or tab.unlock == "" then
@@ -274,7 +508,7 @@ end
 
 -- Whether every item of `items` passes check and no two share a key; the reason, and the first fault's key or place in
 -- the list, when not.
-function MenuData.checkAll(items: { any }, V): (boolean, string?, any?)
+function MenuData.checkAll(items: { any }, V: any): (boolean, string?, any?)
 	local seen = {}
 	for i, item in items do
 		local ok, reason = MenuData.check(item, V)
@@ -302,7 +536,7 @@ end
 -- Whether `place`'s bar makes `item` (decisions 19 and 24): the place has a bar (V.BarPlaces) and the item is of a class a
 -- bar makes (V.BarClasses, the drinks), or the place's bar makes every item on its menu (V.BarAllPlaces, the cart;
 -- answer 19). Everything else ordered there comes from the kitchen.
-function MenuData.barMakes(item: Item, place: string?, V): boolean
+function MenuData.barMakes(item: Item, place: string?, V: any): boolean
 	if place == nil then
 		return false
 	end
@@ -393,13 +627,12 @@ function MenuData.basket(items: { Item }, basket: any): (Basket?, string?)
 	return clean, nil
 end
 
-
 -- The step an order's line names while it is in V.StepState (brief 22 item 31): the step of its slowest item, the one the
 -- kitchen finishes last, by V.Pace (Kit.Food.Menu.Pace, server only: each menu class's rank in the kitchen's finishing
 -- order, the cooked lane after the fast lane, then the longer cook, then the longer plating); between items the kitchen
 -- finishes together (a dessert and a hot plate are both its Plate), the later step in V.Steps (COOKING over PREPARING over
 -- POURING). Nil for an empty basket.
-function MenuData.step(items: { Item }, basket: Basket, V): string?
+function MenuData.step(items: { Item }, basket: Basket, V: any): string?
 	local order = words(V.Steps)
 	local best, bestPace, bestAt = nil, -math.huge, 0
 	for key in basket do
@@ -416,7 +649,7 @@ end
 
 -- The caps on a table's open items with `seated` diners: the player's (V.MaxOpenPerPlayer) and the table's
 -- (V.MaxOpenPerDiner for each diner seated).
-function MenuData.caps(seated: number, V): (number, number)
+function MenuData.caps(seated: number, V: any): (number, number)
 	return V.MaxOpenPerPlayer, V.MaxOpenPerDiner * seated
 end
 
@@ -437,7 +670,7 @@ end
 -- Why `n` more items do not fit the open-items caps, nil when they do: PlayerFull when the player's open items would pass
 -- V.MaxOpenPerPlayer, else TableFull when the table's would pass its cap (MenuData.caps). An item counts from its order
 -- until it is delivered, so both free up as trays arrive.
-function MenuData.full(n: number, open: Open, V): string?
+function MenuData.full(n: number, open: Open, V: any): string?
 	local mine, all = MenuData.caps(open.seated, V)
 	if open.player + n > mine then
 		return Reason.PlayerFull
@@ -450,7 +683,7 @@ end
 
 -- Why ORDER is held for `basket`, nil when it may go: MenuData.full for the basket's items, or for one item while the
 -- basket is empty (nothing more can be added: ORDER says why).
-function MenuData.held(basket: Basket, open: Open, V): string?
+function MenuData.held(basket: Basket, open: Open, V: any): string?
 	return MenuData.full(math.max(MenuData.total(basket), 1), open, V)
 end
 
