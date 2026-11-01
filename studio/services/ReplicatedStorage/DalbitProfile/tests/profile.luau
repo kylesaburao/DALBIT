@@ -2,7 +2,7 @@
 -- studio/services/ReplicatedStorage/DalbitProfile/ProfileRules.luau, the catalogue studio/build/Catalogue.luau and
 -- Kit.Profile as published. Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
 -- studio/player/tests/events.luau's). Run from the repo root:
---     luau studio/services/ReplicatedStorage/DalbitProfile/tests/profile.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
+--     luau studio/services/ReplicatedStorage/DalbitProfile/tests/profile.luau -a "$(cat studio/build/Plan.luau)" "$(python3 studio/gates/kit_source.py)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The rules' tests run
 -- on their own copy of the design's values (K: decisions 17 and 18), the real catalogue (its prices are the user's)
 -- and a stand-in star roster with builder4's ids; every expected number is worked by hand from those. Kit.Profile is
