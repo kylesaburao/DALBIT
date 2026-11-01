@@ -295,7 +295,8 @@ function LifeController.teardown()
 		if p.depart then
 			pcall(p.depart.release)
 		end
-		-- a visit's party is gone with the house: the runtime frees its place under Overlap
+		-- a visit's party is gone with the house: the runtime forgets the visit (its Overlap slot was freed already, once it
+		-- was sent home or its party began to leave)
 		if p.visit and S.celebModule then
 			pcall(S.celebModule.gone, p.visit)
 		end
