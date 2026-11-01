@@ -1,0 +1,291 @@
+--!strict
+-- The lift client's shared context (LiftClient's parts: LiftDoors, LiftDisplays, LiftHud, LiftRide, LiftPrompts,
+-- LiftLoad): what the server publishes in ReplicatedStorage.DalbitLifts (Config, the car states under Cars, Halls,
+-- LiftRequest; Lifts' header has the contract), the house UI kit's values (ReplicatedStorage.DalbitDisplay, Kit.Display)
+-- and the lifts' tagged parts as they stream in and out. Made once by LiftClient (LiftWorld.new) and handed to every
+-- part; it reads only.
+--
+--   LiftWorld.new(folder, player, own) -> World   folder: ReplicatedStorage.DalbitLifts; own: takes each connection
+--       for the session's cleanup (LiftClient's Scope)
+-- The World's fields:
+--   config, cars, request, player, own       the published folders, the remote, the local player, the cleanup
+--   cfg(name), attr(o, name), kit(name)      Config's attribute, an instance's attribute, Kit.Display's entry by name
+--   floors, number, label                    the live floor keys (lowest first), key -> counter number, number -> key
+--   names(key) -> (ko, en)                   a floor's Korean and English names, empty for none
+--   listed(list, key)                        whether key is one of list's keys (LiftNames.Separator)
+--   carOf(part), standsAt(s, floor)          a tagged part's car state (its LiftCar); whether car state s stands (not
+--                                            riding) at floor
+--   doorFrac(s, t), shown(s, t)              how far car state s's doors are open at server time t; what its counter
+--                                            shows then (the floor label, and the floor whose names go with it: during
+--                                            a ride the number runs from the start floor's to the destination's)
+--   halls()                                  the Halls Configuration (the lit hall calls), or nil while none is published
+--   aboardName(), aboard(), riding()         the car the player's PlayerAttribute names, its state; that state while it
+--                                            rides and the character is alive with a root
+--   calm()                                   whether the player has reduce motion on (Config's ReduceMotion attribute)
+--   look, glide, period                      Kit.Display's spacing, glide, arrow and pulse values (LiftGui.Look), and
+--                                            the arrow's ArrowGlide and ArrowPeriod
+--   leaves, displays, strips, callPanels, leds   the tagged parts present now (LeafTag: leaf -> the CFrame it was first
+--                                            seen at; DisplayTag, HeldTag, CallTag, CallLedTag: part -> true); written
+--                                            only by this module's tag watch
+-- Types: World, Own.
+-- ModuleScript at ReplicatedStorage.DalbitLifts.LiftWorld. Mirror of studio/lifts/client/LiftWorld.luau in the project
+-- folder.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+
+local N = require("./LiftNames")
+local LiftGui = require("./LiftGui")
+local LiftRead = require("./LiftRead")
+
+local ATTR, CONFIG, LOOK = N.Attr, N.Config, N.Look
+
+local LiftWorld = {}
+
+export type Own = (RBXScriptConnection) -> ()
+export type World = {
+	config: Instance,
+	cars: Instance,
+	request: RemoteEvent,
+	player: Player,
+	own: Own,
+	cfg: (string) -> any,
+	attr: (Instance, string) -> any,
+	kit: (string) -> any,
+	floors: { string },
+	number: { [string]: number },
+	label: { [number]: string },
+	names: (string?) -> (string, string),
+	listed: (string, string?) -> boolean,
+	carOf: (Instance) -> Instance?,
+	standsAt: (Instance, string) -> boolean,
+	doorFrac: (Instance, number) -> number,
+	shown: (Instance, number) -> (string, string?),
+	halls: () -> Instance?,
+	aboardName: () -> string?,
+	aboard: () -> Instance?,
+	riding: () -> Instance?,
+	calm: () -> boolean,
+	look: LiftGui.Look,
+	glide: number,
+	period: number,
+	leaves: { [BasePart]: CFrame },
+	displays: { [BasePart]: boolean },
+	strips: { [BasePart]: boolean },
+	callPanels: { [BasePart]: boolean },
+	leds: { [BasePart]: boolean },
+}
+
+local NO_TEXT = ""
+
+-- tag's parts kept in into (part -> value(part)) as they stream in and out; each connection the session's
+local function watch<T>(own: Own, tag: string, into: { [BasePart]: T }, value: (BasePart) -> T)
+	local function add(part: Instance)
+		if part:IsA(N.Class.BasePart) then
+			local p = part :: BasePart
+			into[p] = value(p)
+		end
+	end
+	own(CollectionService:GetInstanceAddedSignal(tag):Connect(add))
+	own(CollectionService:GetInstanceRemovedSignal(tag):Connect(function(part: Instance)
+		into[part :: BasePart] = nil
+	end))
+	for _, part in CollectionService:GetTagged(tag) do
+		add(part)
+	end
+end
+
+local function present(): boolean
+	return true
+end
+
+-- Kit.Display's spacing system, glide, arrow and pulse, read by name, for LiftGui
+local function lookOf(kit: (string) -> any): LiftGui.Look
+	return {
+		ReferenceHeight = kit(LOOK.ReferenceHeight),
+		MinScale = kit(LOOK.MinScale),
+		MaxScale = kit(LOOK.MaxScale),
+		Unit = kit(LOOK.Unit),
+		ChipPaddingX = kit(LOOK.ChipPaddingX),
+		ChipHeight = kit(LOOK.ChipHeight),
+		RowGap = kit(LOOK.RowGap),
+		PanelPadding = kit(LOOK.PanelPadding),
+		SectionGap = kit(LOOK.SectionGap),
+		ScreenMargin = kit(LOOK.ScreenMargin),
+		ArrowGlide = kit(LOOK.ArrowGlide),
+		ArrowAspect = kit(LOOK.ArrowAspect),
+		ArrowRound = kit(LOOK.ArrowRound),
+		CarPulse = kit(LOOK.CarPulse),
+		CarPulseDim = kit(LOOK.CarPulseDim),
+	}
+end
+
+-- the tag watches: every tagged part the client draws or toggles
+local function watchAll(w: World)
+	local cfg = w.cfg
+	watch(w.own, cfg(CONFIG.LeafTag), w.leaves, function(part: BasePart): CFrame
+		return part.CFrame
+	end)
+	watch(w.own, cfg(CONFIG.DisplayTag), w.displays, present)
+	watch(w.own, cfg(CONFIG.CallTag), w.callPanels, present)
+	watch(w.own, cfg(CONFIG.HeldTag), w.strips, present)
+	local ledTag = cfg(CONFIG.CallLedTag) -- Lifts' Config publishes it (Kit.Lifts)
+	if ledTag ~= nil then
+		watch(w.own, ledTag, w.leds, present)
+	end
+end
+
+-- the floors' tables from Config: the live keys (lowest first), key -> counter number, number -> the key shown for it
+local function floorsOf(cfg: (string) -> any): ({ string }, { [string]: number }, { [number]: string })
+	local floors = string.split(cfg(CONFIG.Floors), N.Separator)
+	local number: { [string]: number }, label: { [number]: string } = {}, {}
+	for _, key in floors do
+		number[key] = cfg(N.Prefix.Number .. key)
+		label[number[key]] = key
+	end
+	return floors, number, label
+end
+
+-- an instance's attribute (a car state's, ReplicatedStorage.DalbitLifts.Cars.<car>, or a tagged part's), as read
+local function attr(o: Instance, name: string): any
+	return o:GetAttribute(name)
+end
+
+-- the Korean and English names of floor key (Config's), empty for none
+local function namesOf(cfg: (string) -> any, key: string?): (string, string)
+	if key == nil then
+		return NO_TEXT, NO_TEXT
+	end
+	local ko, en = cfg(N.Prefix.Ko .. key), cfg(N.Prefix.En .. key)
+	return if ko ~= nil then ko else NO_TEXT, if en ~= nil then en else NO_TEXT
+end
+
+-- the car state under cars a tagged part names (its LiftCar), or nil
+local function carIn(cars: Instance, part: Instance): Instance?
+	local name = attr(part, ATTR.LiftCar)
+	return if name ~= nil then cars:FindFirstChild(name) else nil
+end
+
+local function standsAt(s: Instance, floor: string): boolean
+	return attr(s, ATTR.Floor) == floor and not attr(s, ATTR.Riding)
+end
+
+local function doorFrac(s: Instance, t: number): number
+	return LiftRead.doorFrac(
+		attr(s, ATTR.DoorState),
+		attr(s, ATTR.DoorFrom),
+		attr(s, ATTR.DoorT0),
+		attr(s, ATTR.DoorDuration),
+		t,
+		N.Door
+	)
+end
+
+-- what car state s's counter shows at time t, by the floors' numbers (number) and the keys shown for them (label)
+local function shownOf(
+	number: { [string]: number },
+	label: { [number]: string },
+	s: Instance,
+	t: number
+): (string, string?)
+	if attr(s, ATTR.Riding) then
+		local a, b = attr(s, ATTR.RideFrom), attr(s, ATTR.RideTo)
+		local na, nb = number[a], number[b]
+		local t0, d = attr(s, ATTR.RideT0), attr(s, ATTR.RideDuration)
+		if na ~= nil and nb ~= nil and t0 ~= nil and d ~= nil and d > 0 then
+			local n = LiftRead.rideNumber(na, nb, t0, d, t)
+			local text = label[n]
+			return if text ~= nil then text else tostring(n), b
+		end
+	end
+	local floor = attr(s, ATTR.Floor)
+	return if floor ~= nil then floor else NO_TEXT, floor
+end
+
+-- car state s while it rides and player's character is alive with a root, else nil
+local function ridingOf(s: Instance?, player: Player): Instance?
+	local character = player.Character
+	local humanoid = if character ~= nil then character:FindFirstChildOfClass(N.Class.Humanoid) :: Humanoid? else nil
+	if
+		s ~= nil
+		and attr(s, ATTR.Riding)
+		and humanoid ~= nil
+		and humanoid.Health > 0
+		and (humanoid.RootPart :: BasePart?) ~= nil
+	then
+		return s
+	end
+	return nil
+end
+
+function LiftWorld.new(folder: Instance, player: Player, own: Own): World
+	local config = folder:WaitForChild(N.Inst.Config)
+	local cars = folder:WaitForChild(N.Inst.Cars)
+	local request = folder:WaitForChild(N.Inst.Request) :: RemoteEvent
+	local display = ReplicatedStorage:WaitForChild(N.Module.Display) -- Kit.Display, the house UI kit
+	local function cfg(name: string): any
+		return config:GetAttribute(name)
+	end
+	local function kit(name: string): any
+		return display:GetAttribute(name)
+	end
+	local floors, number, label = floorsOf(cfg)
+	local hallsName = cfg(CONFIG.HallsName) -- Lifts' Config publishes it (Kit.Lifts)
+	local function aboardName(): string?
+		return attr(player, cfg(CONFIG.PlayerAttribute))
+	end
+	local function aboard(): Instance?
+		local name = aboardName()
+		return if name ~= nil then cars:FindFirstChild(name) else nil
+	end
+	local w: World = {
+		config = config,
+		cars = cars,
+		request = request,
+		player = player,
+		own = own,
+		cfg = cfg,
+		attr = attr,
+		kit = kit,
+		floors = floors,
+		number = number,
+		label = label,
+		names = function(key: string?): (string, string)
+			return namesOf(cfg, key)
+		end,
+		listed = function(list: string, key: string?): boolean
+			return LiftRead.listed(list, key, N.Separator)
+		end,
+		carOf = function(part: Instance): Instance?
+			return carIn(cars, part)
+		end,
+		standsAt = standsAt,
+		doorFrac = doorFrac,
+		shown = function(s: Instance, t: number): (string, string?)
+			return shownOf(number, label, s, t)
+		end,
+		halls = function(): Instance?
+			return if hallsName ~= nil then folder:FindFirstChild(hallsName) else nil
+		end,
+		aboardName = aboardName,
+		aboard = aboard,
+		riding = function(): Instance?
+			return ridingOf(aboard(), player)
+		end,
+		calm = function(): boolean
+			local name = cfg(CONFIG.ReduceMotion)
+			return name ~= nil and attr(player, name) == true
+		end,
+		look = lookOf(kit),
+		glide = kit(LOOK.ArrowGlide),
+		period = kit(LOOK.ArrowPeriod),
+		leaves = {},
+		displays = {},
+		strips = {},
+		callPanels = {},
+		leds = {},
+	}
+	watchAll(w)
+	return w
+end
+
+return table.freeze(LiftWorld)
