@@ -35,6 +35,12 @@ Shared look values live in one place, Kit.Display (b5 owns the additions; others
 6. **The name** (the user, 2026-11-01): always MOONLIGHT, wordmark 달빛 MOONLIGHT, never DALBIT, and no DALBIT wordmark
    rule. In-game text that still reads DALBIT (the loading screen, the champagne tower sign, the moon formation
    text) becomes MOONLIGHT in this pass; code identifiers like DalbitFood stay.
+7. **Placeholders:** lists show live game data (the real tracks, visiting acts, rooms, players and catalogue). The
+   invented shop items (ECLIPSE SPIN, HEART, SHINE) are left out: no new items. The short hints (WAY BACK, TAP TO
+   ORDER, Q E TURNS THE PAGE, FOR YOU, FOR SOMEONE HERE, PLAYING, PAUSED, ON STAGE) are kept as written.
+8. **Resting text at 55%**, not the spec's 50% (`rgba(222,228,236,.55)`, the spec's own recommendation, passes AA).
+9. **Lit means primary** on SWITCH (seat) and JOIN (party): those are lit; the other choice is the grey cancel fill.
+10. **HOLD stays** as a button under a photocard in the album.
 
 ## Panels
 
