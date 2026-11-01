@@ -68,10 +68,36 @@ its own scope.
     local registers, is split before more is added (as 6b3-L does for Life.server);
   - no `_G` or `shared`, and no hidden module-level mutable state. Shared state lives in one explicit
     module that names its owner.
+- **Explicit nil checks.** Write `x ~= nil` for any value that can be a table, `false` or `0`; never test
+  such a value by truthiness. Never use `a and b or c` where `b` can be falsy. (Builder4's celebrity bug:
+  a lobby list is a table, so it's always truthy.)
+- **No silent failures.** Every early return, skip or fallback that loses work, or changes what the player
+  sees, warns, naming the module and the reason, rate-limited where it can repeat.
+- **Connection lifetimes.** Every `:Connect` is stored and disconnected, or registered with its system's
+  cleanup helper (one small Janitor-style module, shared), so nothing outlives the NPC, table, HUD or
+  session it belongs to.
+- **Remotes trust nothing.** Each remote is defined in one module that names it. The server checks every
+  argument's type and range, rate-limits per player, and never takes the client's word for positions,
+  ownership, prices or points.
+- **Yields and external calls** (DataStore, asset loads, HTTP, MarketplaceService) run in `pcall` with a
+  bounded retry. Nothing yields inside a per-frame callback.
+- **No deprecated APIs.** Use `task.wait`, `task.spawn` and `task.delay`, never `wait`, `spawn` or
+  `delay`. `Instance.new(class)` gets its properties first and its `Parent` last.
+- **Events over polling.** Use `Changed`, attribute signals and events rather than `while ... task.wait()`
+  loops, and allocate nothing per frame in hot loops.
+- **Guidance**, checked by reviews (brief 32) rather than the gate:
+  - the client/server boundary: clients never require server-only modules, and ReplicatedStorage holds only
+    what clients need;
+  - functions at roughly 60 lines or fewer, with nesting about 4 deep at most;
+  - naming: PascalCase for modules and types, camelCase for locals and functions, UPPER_CASE for constants,
+    `is`/`has`/`can` for booleans; constant tables `table.freeze`d;
+  - every new pure module ships with an offline test.
 - **No duplicated helpers.** Before writing a helper, search for an existing one (HudText, EdgeSlot,
   NpcWalk, Kit's builders) and reuse or extend it.
 - **Enforcement:** the code-quality gate (`studio/gates/tests/code_quality_test.py`) runs with every
-  suite. It fails a new file without `--!strict`. It fails any file whose count of literal-string accesses
+  suite. It runs selene (Roblox standard library: deprecated APIs, unused and shadowed variables, suspicious
+  conditions) and StyLua (one formatting style, check mode), each with a per-file baseline. It fails a new
+  file without `--!strict`. It fails any file whose count of literal-string accesses
   rises above its recorded baseline. It fails any new `luau-analyze` error. Baselines only go down; a task
   that migrates a file lowers its baseline in the same commit.
 - **Whole-codebase debt:** brief 32 (the read-only review) maps the debt when the user asks for it, and its
