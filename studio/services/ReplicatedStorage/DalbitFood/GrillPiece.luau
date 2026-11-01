@@ -112,7 +112,7 @@ export type Config = {
 	HelpAfter: number,
 	Strip: { Pieces: number, BiteMax: number, MinPiece: number, NpcCutAt: number },
 	Flare: { Every: { number }, Lasts: number, Radius: number, Rate: number },
-	Dirt: { PerBurnt: number, SwapAt: number },
+	Dirt: { PerBurnt: number, SwapAt: number, RetryAfter: number },
 }
 
 -- what the client draws and plays for one piece: the look, its top (the side up) and edges (the side down, showing at
@@ -150,9 +150,10 @@ export type GrillRecord = {
 	fatOn: boolean,
 	flareIn: number?,
 	flare: Flare?,
-	-- grate dirt (GrillGrate): counted dirt (burnt pieces taken off since the last swap), whether SwapGrate was raised
+	-- grate dirt (GrillGrate): counted dirt (burnt pieces taken off since the last swap), when SwapGrate was last raised
+	-- since the last swap (nil: not raised)
 	dirt: number,
-	swapRaised: boolean,
+	swapRaisedAt: number?,
 }
 
 local STAGE, STATE, LOOK = GrillPiece.STAGE, GrillPiece.STATE, GrillPiece.LOOK

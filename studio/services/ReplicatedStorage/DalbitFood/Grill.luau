@@ -144,7 +144,7 @@ function Grill.new(size: string, cfg: Config): GrillRecord
 		flareIn = nil,
 		flare = nil,
 		dirt = 0,
-		swapRaised = false,
+		swapRaisedAt = nil,
 	}
 end
 

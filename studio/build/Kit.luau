@@ -9866,6 +9866,7 @@ Kit.Food = {
 		Dirt = {
 			PerBurnt = 1, -- dirt one burnt piece adds
 			SwapAt = 3, -- dirt at which SwapGrate is posted: "a few burnt pieces"
+			RetryAfter = 60, -- seconds before a grate still dirty posts SwapGrate again (a job Life dropped)
 		},
 		SmokeDone = 0.3, -- smoke level at done: a thin wisp, so smoke reads as "nearly ready" before it reads as "burning"
 		SizzleRaw = 0.4, -- sizzle level the moment a piece lands: raw meat on a hot grate is already loud

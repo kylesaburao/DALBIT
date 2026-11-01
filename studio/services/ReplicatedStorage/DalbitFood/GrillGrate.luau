@@ -13,7 +13,9 @@
 --   GrillGrate.taken(grill, piece, now) -- a piece leaves the grate: its burn, if any, joins grill.dirt
 --   GrillGrate.markClean(grill, piece, now) -- a burnt piece's burn is not counted on this grate
 --   GrillGrate.swap(grill, now)        -- a clean grate: dirt 0, the burnt pieces on it no longer count
---   GrillGrate.step(grill, now)        -- { Event }: SwapGrate once when the grate first needs a swap
+--   GrillGrate.step(grill, now)        -- { Event }: SwapGrate when the grate first needs a swap, and again each
+--                                      -- cfg.Dirt.RetryAfter seconds while it still does (a job dropped before the
+--                                      -- swap is posted anew); none after a swap until it needs one again
 local GrillPiece = require("./GrillPiece")
 
 type Piece = GrillPiece.Piece
@@ -62,14 +64,18 @@ function GrillGrate.swap(grill: GrillRecord, now: number)
 		GrillGrate.markClean(grill, p, now)
 	end
 	grill.dirt = 0
-	grill.swapRaised = false
+	grill.swapRaisedAt = nil
 end
 
 function GrillGrate.step(grill: GrillRecord, now: number): { Event }
-	if grill.swapRaised or not GrillGrate.needsSwap(grill, now) then
+	local raisedAt = grill.swapRaisedAt
+	if raisedAt ~= nil and now - raisedAt < grill.cfg.Dirt.RetryAfter then
 		return {}
 	end
-	grill.swapRaised = true
+	if not GrillGrate.needsSwap(grill, now) then
+		return {}
+	end
+	grill.swapRaisedAt = now
 	return { { kind = GrillPiece.EVENT.SwapGrate, at = now } }
 end
 
