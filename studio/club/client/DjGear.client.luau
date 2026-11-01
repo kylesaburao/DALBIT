@@ -23,16 +23,20 @@
 -- leaves these alone (they are character animations). A failed preload, or an upcoming DJ whose DjSlot is no side,
 -- warns once.
 -- Values are ReplicatedStorage.ClubLife's attributes (Kit.ClubLife.Client: the Gear* ones from Kit.ClubLife.Gear), read
--- by the names in LIFE below; the music player's attributes are SoundNames', the Emotes configuration's EmoteNames'.
+-- by the names in LIFE below (those other club files use too are ClubNames'); the music player's attributes are
+-- SoundNames', the Emotes configuration's EmoteNames'.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitClub.DjGear. Mirror of studio/club/client/DjGear.client.luau
 -- in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ContentProvider = game:GetService("ContentProvider")
 
+local ClubNames = require("./ClubNames")
+local Config = ClubNames.Config
+
 -- the folders and modules found outside this script's own folder, and ReplicatedStorage.ClubLife
 local PLACE = table.freeze({
-	Life = "ClubLife",
+	Life = ClubNames.Inst.ClubLife,
 	PlayerFolder = "DalbitPlayer",
 	EmoteNames = "EmoteNames",
 	SoundFolder = "DalbitSound",
@@ -43,36 +47,36 @@ local LIFE = table.freeze({
 	Players = "DjPlayers",
 	DropWeights = "GearDropWeights",
 	Idle = "GearIdle",
-	AnimPrefix = "Anim_",
+	AnimPrefix = ClubNames.AnimPrefix,
 	StepGap = "GearStepGap",
 	PhonesHold = "GearPhonesHold",
 	MixPhrases = "GearMixPhrases",
 	PeakDrop = "GearPeakDrop",
 	DropClear = "GearDropClear",
-	PhraseBeats = "PhraseBeats",
-	BarBeats = "BarBeats",
+	PhraseBeats = Config.PhraseBeats,
+	BarBeats = Config.BarBeats,
 	PrepYield = "GearPrepYield",
 	HypeBeats = "GearHypeBeats",
 	LateShare = "GearLateShare",
 	Fade = "GearFade",
 	IdleRest = "GearIdleRest",
 	OnAir = "DjOnAir",
-	SeekJump = "SeekJump",
+	SeekJump = Config.SeekJump,
 	MixEnd = "DjMixEnd",
-	GearUntil = "DjGearUntil",
-	CrowdFolder = "CrowdFolder",
+	GearUntil = Config.DjGearUntil,
+	CrowdFolder = Config.CrowdFolder,
 	Slot = "DjSlot",
-	Role = "DjRole",
-	Primary = "DjPrimary",
+	Role = Config.DjRole,
+	Primary = Config.DjPrimary,
 	Deck = "DjDeck",
 	Next = "DjNext",
 	Scan = "GearScan",
-	LockTick = "LockTick",
+	LockTick = Config.LockTick,
 })
 -- the Emotes configuration's attributes (Kit.Emotes' keys): the prefixes of a track's tempo and cue map on ClubLife
 local EMOTES = table.freeze({ TempoPrefix = "TempoPrefix", CueMapPrefix = "CueMapPrefix" })
 -- how ClubLife joins its lists: entries, a name from its value, an idle entry's values (club/hyped/low/high)
-local SEP = table.freeze({ List = ",", Pair = "=", Values = "/" })
+local SEP = table.freeze({ List = ClubNames.ListSep, Pair = ClubNames.PairSep, Values = "/" })
 local ASSET_PREFIX = "rbxassetid://"
 
 local DanceTempo = require("./DanceTempo")

@@ -1,8 +1,9 @@
 --!strict
 -- ECLIPSE's names (Architecture pattern P2): the club's one frozen table of the names more than one club file uses,
--- each written here once. The per-file tables (ClubClientNames, ClubLifeNames, DanceHudNames, RaveRigNames, RaveNames,
--- DjGear's own) keep the names only their files use, and re-export these from here. Pure Luau, no Roblox API, so the
--- offline test (studio/club/tests/clubnames.luau) reads it and checks Config against Kit.ClubLife.Client.
+-- each written here once. The client tables (ClubClientNames, DanceHudNames, RaveRigNames, DjGear's own) keep the names
+-- only their files use and re-export these from here; ClubLifeNames (ServerScriptService) keeps its own copies, which
+-- the offline test (studio/club/tests/clubnames.luau) checks are spelled the same. Pure Luau, no Roblox API, so that
+-- test reads it and checks Config against Kit.ClubLife.Client.
 --   ClubNames.Inst.ClubLife    -- ReplicatedStorage.ClubLife, the Configuration ClubLife.server publishes the club's
 --                              -- client values on (Kit.ClubLife.Client, Geometry, the Anim_ ids)
 --   ClubNames.Inst.DalbitClub  -- the club's module folders (ReplicatedStorage.DalbitClub, ServerScriptService.DalbitClub);

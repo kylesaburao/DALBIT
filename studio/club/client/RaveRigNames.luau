@@ -1,6 +1,8 @@
 --!strict
 -- ECLIPSE's rave (README "ECLIPSE rave"): every instance and attribute name RaveRig reads off the place that no other
--- module exports, in one frozen table, so RaveRig writes none as a literal. Pure Luau, no Roblox API. The rave's own
+-- module exports, in one frozen table, so RaveRig writes none as a literal; the names other club files use too are
+-- ClubNames' (studio/club/client/ClubNames.luau), re-exported here under this table's field names. Pure Luau, no
+-- Roblox API. The rave's own
 -- names (levels, scopes, drive modes, the Rave_ values) are RaveNames'; the music player's attributes SoundNames'; the
 -- loop's rings HaloShow.RINGS.
 --   RaveRigNames.Place.<p>   -- the building's root folders in Workspace (Build's)
@@ -20,14 +22,16 @@
 -- ModuleScript at ReplicatedStorage.DalbitClub.RaveRigNames. Mirror of studio/club/client/RaveRigNames.luau in the
 -- project folder.
 
+local ClubNames = require("./ClubNames")
+
 local RaveRigNames = table.freeze({
 	Place = table.freeze({ Root = "Dalbit", Building = "Building" }),
 	Module = table.freeze({ SoundFolder = "DalbitSound", SoundNames = "SoundNames" }),
 	Sky = table.freeze({ Sync = "SkySync" }),
 	Life = table.freeze({
-		Folder = "ClubLife",
-		EventAttribute = "EventAttribute",
-		ReduceMotion = "ReduceMotion",
+		Folder = ClubNames.Inst.ClubLife,
+		EventAttribute = ClubNames.Config.EventAttribute,
+		ReduceMotion = ClubNames.Config.ReduceMotion,
 		CueMapPrefix = "CueMap_",
 		TempoPrefix = "Tempo_",
 	}),
@@ -86,7 +90,13 @@ local RaveRigNames = table.freeze({
 		VipPeriod = "VipPeriod",
 	}),
 	PartAttr = table.freeze({ Index = "Index", Pivot = "Pivot", VipLo = "VipLo" }),
-	Live = table.freeze({ Cue = "Cue", Beat = "Beat", Drop = "Drop", Burst = "Burst", Swell = "Swell" }),
+	Live = table.freeze({
+		Cue = "Cue",
+		Beat = ClubNames.Signal.Beat,
+		Drop = ClubNames.Signal.Drop,
+		Burst = ClubNames.Signal.Burst,
+		Swell = ClubNames.Signal.Swell,
+	}),
 	Made = table.freeze({ Puff = "Puff" }),
 })
 

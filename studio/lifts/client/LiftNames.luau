@@ -5,7 +5,8 @@
 -- (LiftClient) and the offline tests (studio/lifts/tests/liftnames.luau) read one table. Kit.Lifts keeps the names it
 -- already owns (Folder, CarName, DoorName, the tags, PlayerAttribute, HeldAttribute, HallsName, Ways).
 --   LiftNames.Module.<m>   -- the modules and the folders they are found in (another system's where the lifts read it:
---                          -- DalbitBuild.Kit, DalbitPlayer.HudText, DalbitDisplay)
+--                          -- DalbitBuild.Kit, DalbitPlayer.HudText, DalbitDisplay, DalbitShared.Scope), and the
+--                          -- client's parts beside LiftClient
 --   LiftNames.Inst.<i>     -- instances found or made by name: ReplicatedStorage.DalbitLifts' Config, Cars and
 --                          -- LiftRequest, Workspace.Dalbit.Building, a core's Doors model, the HUD's frames
 --   LiftNames.Class.<c>    -- Roblox class names the scripts find children by or test with IsA
@@ -35,6 +36,17 @@ LiftNames.Module = table.freeze({
 	Player = "DalbitPlayer",
 	HudText = "HudText",
 	Display = "DalbitDisplay",
+	Shared = "DalbitShared",
+	Scope = "Scope",
+	-- the client's parts beside LiftClient (each waited for by name, then required)
+	Read = "LiftRead",
+	World = "LiftWorld",
+	Doors = "LiftDoors",
+	Displays = "LiftDisplays",
+	Hud = "LiftHud",
+	Ride = "LiftRide",
+	Prompts = "LiftPrompts",
+	Load = "LiftLoad",
 })
 
 LiftNames.Inst = table.freeze({
