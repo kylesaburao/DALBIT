@@ -44,7 +44,8 @@ local ClubDance = require("./ClubDance")
 
 -- An NPC: NpcBody's record (model, root, humanoid, animator, align, name, cfg, baseTracks...) with the club's fields:
 -- group, area, spot, seat, approach, clubber, dances, glass, dropTrack, role, slot, moving, aside, walkId, tween,
--- djStop, look. A table keyed by name: NpcBody, NpcWalk and ClubDance, which add fields to it, export no record type.
+-- djStop, look. A table keyed by name, its values any: a typed record (NpcBody's fields and these) would check every
+-- read, and ClubLifeDancer reads area, spot and glass with no nil check and hands the record to ClubDance as its Npc.
 export type Npc = { [string]: any }
 -- a trip's key: a B2B DJ's look, or the guest's star key
 export type TripKey = Cast.DancerLook | string
@@ -104,21 +105,12 @@ export type State = {
 	warned: { [string]: boolean },
 }
 
--- the instances and values ClubLifeSetup makes: unset (nil) until it runs, before any other module reads them (typed
--- as each field's own type, so the readers need no nil check for a value that is always there by then)
-local unset: any = nil
-
-local S: State = {
-	script = unset,
+-- the state's starting values. The instances and values ClubLifeSetup makes (script, cfg, config, crowd, clubState,
+-- dropSignal, guestEnded, dalbit, clubDance) are left out until it runs, before any other module reads them: the cast
+-- to State says so, keeping each field's own type (the readers need no nil check for a value always there by then)
+-- while still checking the fields given here
+local S = {
 	rng = Random.new(),
-	cfg = unset,
-	config = unset,
-	crowd = unset,
-	clubState = unset,
-	dropSignal = unset,
-	guestEnded = unset,
-	dalbit = unset,
-	clubDance = unset,
 	npcs = {},
 	eventOn = false,
 	eventGen = 0,
@@ -142,6 +134,6 @@ local S: State = {
 	cues = {},
 	connections = {},
 	warned = {},
-}
+} :: State
 
 return S

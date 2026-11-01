@@ -13,10 +13,10 @@
 export type Bus = {
 	active: boolean,
 	heads: { [number]: number },
-	aim: { [number]: any },
+	aim: { [number]: Vector3 },
 	headWhite: { [number]: boolean },
-	pars: { [any]: number },
-	parWhite: { [any]: boolean },
+	pars: { [BasePart]: number },
+	parWhite: { [BasePart]: boolean },
 	shaft: number,
 	speed: number?, -- nil: ClubRig uses its own
 	open: number?, -- nil: ClubRig uses its own
