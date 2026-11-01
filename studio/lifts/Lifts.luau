@@ -839,7 +839,7 @@ local function spots(car: Car, floor: string, n: number, out: boolean): ({ CFram
 	local door = car.doors[floor]
 	local o = Lifts.outward(door)
 	local toward = if out then 1 else -1
-	local points = Lifts.board(door, car.shaft, n, taken, L)
+	local points = Lifts.board(door, car.shaft, n, taken, L, Kit.Npc.AgentRadius)
 	local list: { CFrame } = {}
 	for k, p in points do
 		list[k] = CFrame.lookAt(Kit.world(p[1], p[2], z), Kit.world(p[1] + toward * o[1], p[2] + toward * o[2], z))
