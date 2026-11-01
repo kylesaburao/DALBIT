@@ -13,6 +13,7 @@ mkdir -p "$TMP/club/tests" "$TMP/sound"
 cp -R studio/club/client "$TMP/club/client"
 cp -R studio/sound/client "$TMP/sound/client"
 git show $BASE:studio/build/Build/ClubRig.client.luau > "$TMP/base.luau"
+python3 studio/gates/kit_source.py > "$TMP/Kit.luau"
 python3 - "$TMP" <<'EOF'
 import os, sys
 sys.path.insert(0, os.path.join("studio", "gates", "tests"))
@@ -21,7 +22,7 @@ from build_mock_test import long_string
 tmp = sys.argv[1]
 sources = [
     "studio/build/Plan.luau",
-    "studio/build/Kit.luau",
+    os.path.join(tmp, "Kit.luau"),
     "studio/build/Build/ClubRig.client.luau",
     os.path.join(tmp, "base.luau"),
     "studio/club/client/RaveRig.client.luau",

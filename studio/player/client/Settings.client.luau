@@ -1,3 +1,4 @@
+--!strict
 -- The player's settings panel (phase 5q, README section 29), on each client: a gear disc on the screen's right edge
 -- opens a panel to its left: the heading SETTINGS, a slider per volume (MUSIC, AMBIENCE, EFFECTS: drag or tap anywhere
 -- along it, by mouse or touch, snapping to Step; its LED fill and its percent, as "100%", show the value) and a chip
@@ -25,13 +26,13 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
-local NAMES = "SettingsNames" -- the names module's own name: the one name read before it is
+local WARN = "DalbitPlayer.Settings: " -- this script's warnings start with its name
 
 local folder = script.Parent
-local Names = require(folder:WaitForChild(NAMES))
-local SettingsRules = require(folder:WaitForChild(Names.Module.Rules))
-local HudText = require(folder:WaitForChild(Names.Module.HudText))
-local EdgeSlot = require(folder:WaitForChild(Names.Module.EdgeSlot))
+local Names = require("./SettingsNames")
+local SettingsRules = require("./SettingsRules")
+local HudText = require("./HudText")
+local EdgeSlot = require("./EdgeSlot")
 local settings = folder:WaitForChild(Names.Config.Player):WaitForChild(Names.Config.Settings)
 local look = ReplicatedStorage:WaitForChild("DalbitDisplay") -- Kit.Display, the house UI kit
 local function cfg(name: string): any
@@ -40,10 +41,16 @@ end
 local function kit(name: string): any
 	return look:GetAttribute(name)
 end
-local P = setmetatable({}, { -- the sizes, read by name for SettingsRules' and EdgeSlot's layout
-	__index = function(_, name)
-		return cfg(name)
-	end,
+-- the sizes SettingsRules' and EdgeSlot's layout read (Sprint.server publishes them once, before the Configuration's
+-- Parent)
+local P: SettingsRules.Sizes & EdgeSlot.Spacing = table.freeze({
+	ReferenceHeight = cfg("ReferenceHeight"),
+	MinScale = cfg("MinScale"),
+	MaxScale = cfg("MaxScale"),
+	ScreenMargin = cfg("ScreenMargin"),
+	ButtonSize = cfg("ButtonSize"),
+	ButtonGap = cfg("ButtonGap"),
+	RowGap = cfg("RowGap"),
 })
 
 local player = Players.LocalPlayer
@@ -107,7 +114,7 @@ gearArt.BackgroundTransparency = 1
 gearArt.Parent = gear
 local gearScale = Instance.new("UIScale")
 gearScale.Parent = gearArt
-local gearParts = {} -- the gear's ring stroke and its teeth, recoloured by its role
+local gearParts: { Instance } = {} -- the gear's ring stroke and its teeth, recoloured by its role
 do
 	local weight: number = kit("GlyphWeight")
 	local art = SettingsRules.gear(
@@ -147,7 +154,7 @@ local function gearRole(role: string)
 	for _, part in gearParts do
 		if part:IsA("UIStroke") then
 			part.Color, part.Transparency = colour, alpha
-		else
+		elseif part:IsA("GuiObject") then
 			part.BackgroundColor3, part.BackgroundTransparency = colour, alpha
 		end
 	end
@@ -220,14 +227,24 @@ heading.LayoutOrder = nextOrder()
 -- ---------------------------------------------------------------- the state
 local want = {} -- a setting's value here: what the panel shows and the attribute holds
 local ready = false -- the server's values have arrived
-local shows = {} -- a setting's name -> its control's show(value)
-local sentAt, trailing = {}, {} -- per setting: when it was last sent, and whether a send waits for the gap
+local shows: { [string]: (any) -> () } = {} -- a setting's name -> its control's show(value)
+-- per setting: when it was last sent, and whether a send waits for the gap
+local sentAt: { [string]: number }, trailing: { [string]: boolean } = {}, {}
+local warned: { [string]: boolean } = {} -- the reasons already warned about, once each
+
+local function warnOnce(reason: string)
+	if warned[reason] == nil then
+		warned[reason] = true
+		warn(WARN .. reason)
+	end
+end
 
 local function send(name: string)
-	if trailing[name] then
-		return
+	if trailing[name] == true then
+		return -- a send already waits for the gap's end, and it sends the latest value
 	end
-	local due = SettingsRules.wait(sentAt[name] or -math.huge, os.clock(), gap)
+	local last = sentAt[name]
+	local due = SettingsRules.wait(if last ~= nil then last else -math.huge, os.clock(), gap)
 	if due == 0 then
 		sentAt[name] = os.clock()
 		remote:FireServer(name, want[name])
@@ -242,7 +259,11 @@ end
 
 -- a setting changes here: shown, applied locally at once, and sent
 local function set(name: string, v: any)
-	if not ready or want[name] == v then
+	if not ready then
+		warnOnce("a change before the server's values arrived is not applied")
+		return
+	end
+	if want[name] == v then
 		return
 	end
 	want[name] = v
@@ -252,6 +273,8 @@ local function set(name: string, v: any)
 end
 
 -- ---------------------------------------------------------------- the controls
+-- A control's connections end with its GUI (destroyed with it); UserInputService's are script-lifetime, as the panel
+-- (ResetOnSpawn off) lives for the whole session.
 local function isPointer(input: InputObject): boolean
 	return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
 end
@@ -301,27 +324,28 @@ local function slider(name: string)
 	local function dragTo(x: number)
 		set(name, SettingsRules.fromPointer(rules, x, rail.AbsolutePosition.X, rail.AbsoluteSize.X))
 	end
-	track.InputBegan:Connect(function(input)
+	track.InputBegan:Connect(function(input: InputObject)
 		if isPointer(input) then
 			dragging = input
 			dragTo(input.Position.X)
 		end
 	end)
-	UserInputService.InputChanged:Connect(function(input)
-		if dragging == nil then
+	UserInputService.InputChanged:Connect(function(input: InputObject)
+		local held = dragging
+		if held == nil then
 			return
 		end
 		if
-			input == dragging
+			input == held
 			or (
-				dragging.UserInputType == Enum.UserInputType.MouseButton1
+				held.UserInputType == Enum.UserInputType.MouseButton1
 				and input.UserInputType == Enum.UserInputType.MouseMovement
 			)
 		then
 			dragTo(input.Position.X)
 		end
 	end)
-	UserInputService.InputEnded:Connect(function(input)
+	UserInputService.InputEnded:Connect(function(input: InputObject)
 		if
 			input == dragging
 			or (
@@ -381,6 +405,8 @@ local edge = EdgeSlot.panel(player, kit("EdgeOpenAttribute"), kit("EdgePresence"
 gear.Activated:Connect(function()
 	if ready then
 		edge.toggle()
+	else
+		warnOnce("the gear opens once the server's values arrive")
 	end
 end)
 
@@ -392,6 +418,10 @@ local function place()
 	local screen = gui.AbsoluteSize
 	local s = SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else cfg("ReferenceHeight"), P)
 	local slot = EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), screen.Y, s, P)
+	if slot == nil then
+		warnOnce("the gear has no place: EdgeSelf " .. SELF .. " is not in EdgeButtons")
+		return
+	end
 	local right, centre, size = screen.X - slot.inset, screen.Y / 2 - slot.rise, slot.size
 	gear.Position = UDim2.fromOffset(right, centre)
 	gear.Size = UDim2.fromOffset(size, size)
@@ -404,17 +434,23 @@ local function place()
 	list.Size = UDim2.new(1, 0, 0, h / s)
 	list.ScrollBarThickness = if cut then stroke else 0
 end
+-- script-lifetime: the presence attributes and the panel's own GUI live for the whole session
 EdgeSlot.watch(player, PRESENCE, place)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(place)
+local viewportWatch: RBXScriptConnection? = nil -- the current camera's, replaced with the camera
 local function watchCamera()
+	if viewportWatch ~= nil then
+		viewportWatch:Disconnect()
+		viewportWatch = nil
+	end
 	local camera = workspace.CurrentCamera
 	if camera ~= nil then
-		camera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
+		viewportWatch = camera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
 	end
 	place()
 end
-workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera) -- script-lifetime
 watchCamera()
 
 -- ---------------------------------------------------------------- the server's values
@@ -444,6 +480,7 @@ local function follow(name: string)
 	end
 end
 for name in rules.kinds do
+	-- script-lifetime: the player's settings for as long as they play
 	player:GetAttributeChangedSignal(PREFIX .. name):Connect(function()
 		follow(name)
 	end)

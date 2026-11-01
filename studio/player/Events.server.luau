@@ -1,3 +1,4 @@
+--!strict
 -- The EVENTS tab's values for the clients (Kit.Events): ReplicatedStorage.DalbitPlayer.Events (a Configuration,
 -- MoonNames.Config.Events) carries one attribute per Kit.Events entry; MoonHud, the client script, reads it for the
 -- MOON panel's EVENTS tab.
