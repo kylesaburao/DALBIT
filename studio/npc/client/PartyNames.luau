@@ -1,7 +1,7 @@
 --!strict
--- The party HUD's, the DESK panel's and the booking trail's names (PartyHud, DeskPanel, PartyLook, DeskRows, HostTrail,
--- TrailClient): the row action's states for the pure DeskRows, the instances the two HUD clients make, and the classes
--- the trail makes or tells apart. It owns the names only. Plain data that requires nothing,
+-- The party HUD's, the DESK panel's, the booking trail's and the seat client's names (PartyHud, DeskPanel, PartyLook,
+-- DeskRows, HostTrail, TrailClient, SeatClient): the row action's states for the pure DeskRows, the instances the two HUD
+-- clients make, the classes the trail and the seat client make, find or tell apart, and the properties they watch. It owns the names only. Plain data that requires nothing,
 -- so the clients and the offline tests (studio/npc/tests/deskrows.luau) read it alike. The clients draw through the
 -- shared HUD components and take every other component name from HudNames (docs/detail-notes/36/hud-components.md).
 --   PartyNames.State.<s>     Rest, Lit, Unavailable: a row action's state. DeskRows is pure and can't reach HudNames in
@@ -10,8 +10,10 @@
 --   PartyNames.Inst.<i>      the clients' instances: the PlayerGui, their ScreenGuis, the card and panel, the
 --                            picker's grid (Players) and its scroller, the pair of buttons, the marker's parts and
 --                            the chevron's strokes (Bar)
---   PartyNames.Class.<c>     the Roblox classes the booking trail (HostTrail, TrailClient) makes or tells apart: Player,
---                            Humanoid, BasePart, Part, Folder, RemoteEvent, BindableEvent
+--   PartyNames.Class.<c>     the Roblox classes the booking trail (HostTrail, TrailClient) and the seat client
+--                            (SeatClient) make, find or tell apart: Player, Humanoid, BasePart, Part, Folder, RemoteEvent,
+--                            BindableEvent, ProximityPrompt
+--   PartyNames.Prop.<p>      the Roblox properties watched by name: SeatPart (a Humanoid's seat, SeatClient)
 -- Types: State.
 -- ModuleScript at ReplicatedStorage.DalbitNpcs.PartyNames. Mirror of studio/npc/client/PartyNames.luau in the project
 -- folder.
@@ -43,6 +45,10 @@ export type PartyNames = {
 		Folder: string,
 		RemoteEvent: string,
 		BindableEvent: string,
+		ProximityPrompt: string,
+	},
+	Prop: {
+		SeatPart: string,
 	},
 }
 
@@ -71,6 +77,10 @@ local PartyNames: PartyNames = table.freeze({
 		Folder = "Folder",
 		RemoteEvent = "RemoteEvent",
 		BindableEvent = "BindableEvent",
+		ProximityPrompt = "ProximityPrompt",
+	}),
+	Prop = table.freeze({
+		SeatPart = "SeatPart",
 	}),
 })
 
