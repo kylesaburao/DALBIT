@@ -25,7 +25,8 @@
 -- once (a plain Frame, no fade, so its controls take the pointer at once). The GUI is shown while the player is staff and
 -- closed if they stop being; when photo mode ends (Kit.PhotoMode.Attribute, the LocalPlayer's, clears) it is put back as
 -- the staff attribute says, since photo mode's hold (ReplicatedStorage.DalbitPlayer.PhotoHold) can't see this script
--- turning it off while held. Everything the panel makes is in the kit's scope, cleaned when this script goes.
+-- turning it off while held. While the panel shows it publishes its box (ReplicatedStorage.DalbitPlayer.EdgeBox), so
+-- the tools' hotbar keeps clear of it. Everything the panel makes is in the kit's scope, cleaned when this script goes.
 -- The GUI is built in code (ResetOnSpawn false). Mirror of studio/sky/client/SkyPanel.client.luau in the project folder;
 -- Rojo maps it to ReplicatedStorage.DalbitSky.SkyPanel (a Script, RunContext Client).
 local Players = game:GetService("Players")
@@ -48,6 +49,7 @@ local PanelVersion = require("./PanelVersion")
 local O, R, S = N.Other, N.Request, PanelLayout.Section
 
 type KitApi = typeof(require(ReplicatedStorage.DalbitShared.Kit))
+type EdgeBoxApi = typeof(require(ReplicatedStorage.DalbitPlayer.EdgeBox))
 
 local player = Players.LocalPlayer :: Player
 local sync = ReplicatedStorage:WaitForChild(N.Inst.SkySync)
@@ -68,6 +70,7 @@ local titles = panelCfg:WaitForChild(N.Inst.TrackTitles) -- each track's title, 
 local playerFolder = ReplicatedStorage:WaitForChild(O.DalbitPlayer)
 local HudText = require(playerFolder:WaitForChild(O.HudText)) :: PanelUi.HudTextApi
 local EdgeSlot = require(playerFolder:WaitForChild(O.EdgeSlot)) :: PanelFrame.EdgeSlotApi
+local EdgeBox = require(playerFolder:WaitForChild(O.EdgeBox)) :: EdgeBoxApi
 local edgeParts: PanelFrame.Edge = {
 	slot = EdgeSlot,
 	disc = require(playerFolder:WaitForChild(O.EdgeDisc)) :: PanelFrame.EdgeDiscApi,
@@ -168,6 +171,10 @@ end
 -- the one edge panel open at a time (EdgeSlot.panel): the disc toggles it, another disc's panel closes it
 local edge = EdgeSlot.panel(player, K.EdgeOpenAttribute, K.EdgePresence, P.EdgeName, showPanel)
 for _, c in edge.connections do
+	ui.scope:add(c)
+end
+-- its box while it shows, for the HUD that keeps clear of it (EdgeBox: the tools' hotbar)
+for _, c in EdgeBox.publish(player, panel, EdgeBox.name(Kit.Display.EdgeBoxAttribute, P.EdgeName)) do
 	ui.scope:add(c)
 end
 ui.scope:add(frame.toggle.Activated:Connect(edge.toggle))
