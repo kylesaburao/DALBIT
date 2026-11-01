@@ -17,8 +17,14 @@
 --                             MouseLeave, so its hover is cleared instead)
 --   EdgeDiscRules.period(motion, breathe, pulse) -> number?: seconds of one glow cycle for a motion (breathe for Breathe,
 --                             pulse for Pulse; nil for Still), with Kit.Display's BreathePeriod and PulsePeriod passed in
+--   EdgeDiscRules.driven(state, hovered, reduce) -> boolean: whether an outside level (EdgeDisc.level) drives the glow
+--                             now: only where a motion would run (at rest, not hovered, reduce off)
+--   EdgeDiscRules.glowAt(level, rest, lit, clear, peak) -> (ring, glow): the main ring's and the glow ring's
+--                             transparency for a level 0..1 (held to 0..1): the ring from `rest` (0) to `lit` (1), the
+--                             glow from `clear` (0) to `peak` (1), with Kit.Display's strengths passed in
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.EdgeDiscRules. Mirror of studio/player/client/EdgeDiscRules.luau in
 -- the project folder.
+local HudLayout = require("./HudLayout")
 local HudNames = require("./HudNames")
 
 local Motion = HudNames.Motion
@@ -62,6 +68,15 @@ function EdgeDiscRules.period(motion: HudNames.Motion, breathe: number, pulse: n
 		return pulse
 	end
 	return nil
+end
+
+function EdgeDiscRules.driven(state: HudNames.State, hovered: boolean, reduce: boolean): boolean
+	return state == State.Rest and not hovered and not reduce
+end
+
+function EdgeDiscRules.glowAt(level: number, rest: number, lit: number, clear: number, peak: number): (number, number)
+	local v = HudLayout.clamp01(level)
+	return rest + (lit - rest) * v, clear + (peak - clear) * v
 end
 
 return table.freeze(EdgeDiscRules)

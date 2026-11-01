@@ -57,12 +57,14 @@ local HudChips = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForC
   `maxWidth?` (px, Chip only: the chip fits its words up to maxWidth, then stays that wide and its label is cut short at the end; b1's invite picker, b2's GIFT chips),
   `size?` (the label's HudText.Size, default Chip; photo's Control), `key?` (a key cap after the label, RowGap apart:
   photo's UP [E]), `face?` (the label's `HudText.Face`, default Hud; World for an in-world chip such as the tablet's MENU
-  button; the key cap and icon are unchanged), `onActivated?`. `root` is a TextButton; `icon` and `key` are the drawn
+  button; the key cap and icon are unchanged), `pressable?` (true: an Unavailable chip keeps its look but still fires
+  onActivated, an unowned shop dance or locked item that opens the shop; default false), `onActivated?`. `root` is a TextButton; `icon` and `key` are the drawn
   icon and cap (or nil).
-  Corners stay fully round. The cap's ring follows the chip's state (Rest its own key ring, Lit the lit ring or
+  On RowAction, Footer and Cancel a long label is cut short at its end inside the chip's width (one line, the room
+  between ChipPaddingX each side, the icon and the key cap); `maxWidth` stays Chip-only. Corners stay fully round. The cap's ring follows the chip's state (Rest its own key ring, Lit the lit ring or
   accent, Unavailable the disabled ring); its label stays Primary.
   - `HudChips.state(chip, state, tween?)`, `HudChips.text(chip, text)`, `HudChips.fill(chip, on)`.
-  - Lit = ring and text 100% (or the accent); Rest = ring 40%, text 55%; Unavailable = 20%, not clickable.
+  - Lit = ring and text 100% (or the accent); Rest = ring 40%, text 55%; Unavailable = 20%, not clickable (unless `pressable`).
 - `HudChips.pair(parent, optsA, optsB) -> (Chip, Chip, Frame)`: two Footer or Cancel chips in equal halves, 8 apart
   (JOIN and NOT NOW, SWITCH and KEEP).
 - `HudChips.pill(parent, opts) -> Pill`: `text`, `size` (PillSize), `icon?`, `keep?` (HudText.Keep). Glass 85%,
@@ -97,7 +99,8 @@ local HudChips = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForC
   `ticks: {{ text: string, at: number }}?` (first pinned left, last pinned right, the rest centred on their
   notch), `accent?`, `onChange(value, final: boolean)` (final on release). Label row (label left, readout right, both Primary),
   12 px rail with 1 px border, LED fill, 20 px knob; knob and fill end at 10 + (width - 20) x value. Width is yours.
-  `HudInputs.setValue(slider, value)`.
+  `HudInputs.setValue(slider, value)`. `HudInputs.setNotches(slider, notches?, snaps?, ticks?)` redraws the notches and
+  ticks and replaces the snap list in place, no rebuild (nil = none, as at construction; the height follows the ticks).
 - `HudInputs.field(parent, opts) -> Field`: `text?`, `placeholder?`, `keep?` (default HudText.Keep.Typed),
   `onSubmit(text)`. 36 px pill, ring 30%; `field.box` is the TextBox. Width is yours.
 
@@ -117,6 +120,10 @@ local HudChips = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForC
   - `EdgeDisc.lit(disc, on)` (panel open: full ring and icon), `EdgeDisc.motion(disc, motion)` (HudNames.Motion:
     MOON breathes at rest and pulses when something is new; still under reduce motion).
   - `EdgeDisc.state(disc, state)` (a HudNames.State: ring, icon and label at that state's strength).
+  - `EdgeDisc.level(disc, level?)`: an outside level 0..1 drives the glow at rest each call instead of the motion
+    (DANCE breathing with the club's Swell): the faint second ring clear to RuleTransparency, the ring RingTransparency
+    to RingLitTransparency. Lit, hovered, unavailable or under reduce motion it holds that look still; nil hands the
+    glow back to `EdgeDisc.motion`.
   - The "something new" signal is b2's (MoonRing / MoonHudState): b2 calls `EdgeDisc.motion(disc, Pulse)`.
 
 ### HudLook and HudLayout (internal; usable)
