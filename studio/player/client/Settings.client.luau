@@ -1,30 +1,30 @@
 --!strict
--- The player's settings panel (phase 5q, README section 29), on each client: a gear disc on the screen's right edge
--- opens a panel to its left: the heading SETTINGS, a slider per volume (MUSIC, AMBIENCE, EFFECTS: drag or tap anywhere
--- along it, by mouse or touch, snapping to Step; its LED fill and its percent, as "100%", show the value) and a chip
--- per switch (REDUCE MOTION, lit while on). The gear toggles the panel and its ring lights while it is open.
+-- The player's settings panel (phase 5q, README section 29; docs/ui-spec/moonlight-hud/docs/panels/03-settings.md), on
+-- each client: a gear disc on the screen's right edge opens a panel to its left, drawn with the shared HUD components
+-- (docs/detail-notes/36/hud-components.md): the heading SETTINGS, a HudInputs.slider per volume (MUSIC, AMBIENCE,
+-- EFFECTS: drag or tap anywhere along it, by mouse or touch, snapping to Step; its readout the percent, as "80%"), a
+-- HudLines.rule, then a switch row per toggle (REDUCE MOTION, LEFT-HANDED: its label at the left, HudInputs.switch at
+-- the right). The gear toggles the panel and its ring lights while it is open.
 -- Place: the edge discs' form (ButtonSize), at its step among the right-edge discs this player has (Kit.Display.
 -- EdgeButtons, the column centred on the edge's middle, the discs present by Kit.Display.EdgePresence; EdgeSlot.place):
--- first in the list, so lowest in the column, clear of the lift HUD on the left. The panel stands beside it, centred
--- on it inside the screen's margins, and scrolls when the screen is shorter than it, so on a phone every control stays
--- in reach. Everything at the house HUDs' scale (its share of
+-- first in the list, so lowest in the column, clear of the lift HUD on the left. The panel (PanelWidth, a glass plate
+-- in the Panel plate role) stands beside it, centred on it inside the screen's margins, and scrolls when the screen is
+-- shorter than it, so on a phone every control stays in reach. Everything at the house HUDs' scale (its share of
 -- ReferenceHeight by the viewport's height).
--- Values and sizes: ReplicatedStorage.DalbitPlayer.Config.Settings (Kit.Settings.Client); the look:
--- ReplicatedStorage.DalbitDisplay (Kit.Display): black glass, LED type, flush buttons with thin rings, the active
--- option lit; every word through ReplicatedStorage.DalbitPlayer.HudText (LabelFont, capitals, a text role); the gear
--- a ring and its square-ended teeth (SettingsRules.gear). Spacing: Kit.Display's spacing system (copied into
--- Kit.Settings.Client).
+-- Values and sizes: ReplicatedStorage.DalbitPlayer.Config.Settings (Kit.Settings.Client, with Kit.Display's spacing
+-- system copied in); the look: ReplicatedStorage.DalbitDisplay (Kit.Display) through HudText, HudLook and the
+-- components; the gear a ring and its square-ended teeth (SettingsRules.gear).
 -- State: the server sets the player attributes Prefix .. name once it has loaded them; until then the gear is in the
--- Secondary role and it doesn't open. Then a change applies here at once (the attribute set locally, which the Mixer, LiftClient,
--- ClubShake and ClubRig read) and goes to the server through the RemoteEvent Remote, at most once each ChangeGap
--- seconds per setting and always ending on the last value. The panel is the truth for its own settings from then
--- on: an attribute the server sets to an older value on its way to the latest is set back locally.
+-- Secondary role, it doesn't open and a control moved meanwhile goes back. Then a change applies here at once (the
+-- attribute set locally, which the Mixer, LiftClient, ClubShake and ClubRig read) and goes to the server through the
+-- RemoteEvent Remote, at most once each ChangeGap seconds per setting and always ending on the last value. The panel is
+-- the truth for its own settings from then on: an attribute the server sets to an older value on its way to the latest
+-- is set back locally.
 -- Names: SettingsNames.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Settings. Mirror of
 -- studio/player/client/Settings.client.luau in the project folder.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
 
 -- the shared PlaceNames' type from its static path; the runtime require below waits for it by name
 type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
@@ -36,6 +36,9 @@ local PlayerNames = require("./PlayerNames")
 local Names = require("./SettingsNames")
 local SettingsRules = require("./SettingsRules")
 local HudText = require("./HudText")
+local HudLook = require("./HudLook")
+local HudInputs = require("./HudInputs")
+local HudLines = require("./HudLines")
 local EdgeSlot = require("./EdgeSlot")
 local CONFIG, SHARED = PlayerNames.Config, PlayerNames.Shared
 local PLACE = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
@@ -67,15 +70,14 @@ local gap: number = cfg("ChangeGap")
 
 local glass, glassAlpha = kit("Glass"), kit("GlassTransparency")
 local ringColor, ringAlpha, ringLit = kit("Ring"), kit("RingTransparency"), kit("RingLit")
-local edgeColor, edgeAlpha = kit("GlassEdge"), kit("GlassEdgeTransparency")
-local buttonColor, buttonAlpha = kit("Button"), kit("ButtonTransparency")
 local stroke: number = kit("RingWidth")
 local ROUND = UDim.new(0.5, 0) -- a full round: discs, pills and rails
 
+local LOOK = HudLook.Name
 local panelPad: number, sectionGap: number, rowGap: number = cfg("PanelPadding"), cfg("SectionGap"), cfg("RowGap")
 local labelH: number = cfg("LabelHeight")
-local chipH: number, chipPadX: number = cfg("ChipHeight"), cfg("ChipPaddingX")
-local hitH: number, railH: number = cfg("SliderHitHeight"), cfg("RailHeight")
+local READOUT: string = cfg("ReadoutFormat")
+local SNAPS = SettingsRules.snaps(rules) -- a slider's steps as shares of its rail
 
 -- ---------------------------------------------------------------- the GUI
 local gui = Instance.new("ScreenGui")
@@ -167,22 +169,20 @@ local function gearRole(role: string)
 end
 gearRole("Secondary")
 
--- the panel, under the gear, at the HUD scale
+-- the panel, under the gear, at the HUD scale: a glass plate in the Panel plate role, CornerRadius corners
 local panel = Instance.new("Frame")
 panel.Name = Names.Inst.Panel
 panel.AnchorPoint = Vector2.new(1, 0)
 panel.Size = UDim2.fromOffset(cfg("PanelWidth"), 0)
 panel.AutomaticSize = Enum.AutomaticSize.Y
-panel.BackgroundColor3 = glass
-panel.BackgroundTransparency = glassAlpha
-panel.BorderSizePixel = 0
 panel.Visible = false
-corner(panel, UDim.new(0, cfg("CornerRadius")))
-line(panel, edgeColor, edgeAlpha)
+HudText.plate(panel, HudText.PlateRole.Panel)
+HudLook.corner(panel, cfg("CornerRadius"))
 panel.Parent = gui
 local scale = Instance.new("UIScale")
 scale.Parent = panel
 
+-- the list: PanelPadding inside, SectionGap between the heading, each slider, the rule and each switch row
 local list = Instance.new("ScrollingFrame")
 list.Name = Names.Inst.List
 list.BackgroundTransparency = 1
@@ -211,21 +211,7 @@ local function nextOrder(): number
 	return order
 end
 
-local function section(): Frame
-	local f = Instance.new("Frame")
-	f.BackgroundTransparency = 1
-	f.Size = UDim2.fromScale(1, 0)
-	f.AutomaticSize = Enum.AutomaticSize.Y
-	f.LayoutOrder = nextOrder()
-	local l = Instance.new("UIListLayout")
-	l.SortOrder = Enum.SortOrder.LayoutOrder
-	l.Padding = UDim.new(0, rowGap)
-	l.Parent = f
-	f.Parent = list
-	return f
-end
-
-local heading = HudText.new("TextLabel", list, { text = cfg("Title"), size = "Label" })
+local heading = HudText.new("TextLabel", list, { text = cfg("Title"), size = HudText.Size.Label })
 heading.Size = UDim2.new(1, 0, 0, labelH)
 heading.TextXAlignment = Enum.TextXAlignment.Left
 heading.LayoutOrder = nextOrder()
@@ -267,6 +253,7 @@ end
 local function set(name: string, v: any)
 	if not ready then
 		warnOnce("a change before the server's values arrived is not applied")
+		shows[name](want[name]) -- the control back on the value it holds
 		return
 	end
 	if want[name] == v then
@@ -279,123 +266,66 @@ local function set(name: string, v: any)
 end
 
 -- ---------------------------------------------------------------- the controls
--- A control's connections end with its GUI (destroyed with it); UserInputService's are script-lifetime, as the panel
--- (ResetOnSpawn off) lives for the whole session.
-local function isPointer(input: InputObject): boolean
-	return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+-- Each control is a shared component (HudInputs) whose connections end with its own GUI, which lives for the whole
+-- session (ResetOnSpawn off).
+
+-- A volume: HudInputs.slider (its label and readout over the rail), snapping to Step, its readout the percent.
+local function slider(name: string)
+	local s = HudInputs.slider(list, {
+		label = SettingsRules.labelOf(rules, name),
+		value = SettingsRules.share(rules, want[name]),
+		readout = function(v: number): string
+			return SettingsRules.readout(rules, SettingsRules.fromShare(rules, v), READOUT)
+		end,
+		snaps = SNAPS,
+		onChange = function(v: number)
+			set(name, SettingsRules.fromShare(rules, v))
+		end,
+	})
+	s.root.LayoutOrder = nextOrder()
+	shows[name] = function(v: number)
+		HudInputs.setValue(s, SettingsRules.share(rules, v))
+	end
 end
 
--- A volume: its label and percent over a glass rail with a ring and an LED fill, in a SliderHitHeight touch area.
-local function slider(name: string)
-	local box = section()
+-- A switch row: its label at the left in the Secondary role, HudInputs.switch at the right, RowGap clear of it.
+local function toggle(name: string)
+	local switchW: number = HudLook.number(LOOK.SwitchWidth)
 	local row = Instance.new("Frame")
 	row.BackgroundTransparency = 1
-	row.Size = UDim2.new(1, 0, 0, labelH)
-	row.Parent = box
-	-- the label at the left and the percent at the right, each across the row
-	local l =
-		HudText.new("TextLabel", row, { text = SettingsRules.labelOf(rules, name), size = "Label", role = "Secondary" })
-	l.Size = UDim2.fromScale(1, 1)
+	row.Size = UDim2.new(1, 0, 0, HudLook.number(LOOK.SwitchHeight))
+	row.LayoutOrder = nextOrder()
+	local l = HudText.new(
+		"TextLabel",
+		row,
+		{ text = SettingsRules.labelOf(rules, name), size = HudText.Size.Label, role = HudText.Role.Secondary }
+	)
+	l.Size = UDim2.new(1, -(switchW + rowGap), 1, 0)
 	l.TextXAlignment = Enum.TextXAlignment.Left
-	local readout = HudText.new("TextLabel", row, { size = "Label" })
-	readout.Size = UDim2.fromScale(1, 1)
-	readout.TextXAlignment = Enum.TextXAlignment.Right
-
-	local track = HudText.new("TextButton", nil) :: TextButton
-	track.BackgroundTransparency = 1
-	track.Size = UDim2.new(1, 0, 0, hitH)
-	track.LayoutOrder = 1
-	track.Parent = box
-	local rail = Instance.new("Frame")
-	rail.AnchorPoint = Vector2.new(0, 0.5)
-	rail.Position = UDim2.fromScale(0, 0.5)
-	rail.Size = UDim2.new(1, 0, 0, railH)
-	rail.BackgroundColor3 = buttonColor
-	rail.BackgroundTransparency = buttonAlpha
-	rail.BorderSizePixel = 0
-	corner(rail, ROUND)
-	line(rail, ringColor, ringAlpha)
-	rail.Parent = track
-	local fill = Instance.new("Frame")
-	fill.BackgroundColor3 = kit("Led")
-	fill.BorderSizePixel = 0
-	corner(fill, ROUND)
-	fill.Parent = rail
-
-	shows[name] = function(v: number)
-		fill.Size = UDim2.fromScale(SettingsRules.share(rules, v), 1)
-		HudText.text(readout, string.format("%d%%", SettingsRules.percent(rules, v)))
-	end
-
-	local dragging: InputObject? = nil -- the touch or the mouse button dragging it
-	local function dragTo(x: number)
-		set(name, SettingsRules.fromPointer(rules, x, rail.AbsolutePosition.X, rail.AbsoluteSize.X))
-	end
-	track.InputBegan:Connect(function(input: InputObject)
-		if isPointer(input) then
-			dragging = input
-			dragTo(input.Position.X)
-		end
-	end)
-	UserInputService.InputChanged:Connect(function(input: InputObject)
-		local held = dragging
-		if held == nil then
-			return
-		end
-		if
-			input == held
-			or (
-				held.UserInputType == Enum.UserInputType.MouseButton1
-				and input.UserInputType == Enum.UserInputType.MouseMovement
-			)
-		then
-			dragTo(input.Position.X)
-		end
-	end)
-	UserInputService.InputEnded:Connect(function(input: InputObject)
-		if
-			input == dragging
-			or (
-				dragging ~= nil
-				and input.UserInputType == dragging.UserInputType
-				and input.UserInputType == Enum.UserInputType.MouseButton1
-			)
-		then
-			dragging = nil
-		end
-	end)
-end
-
--- A switch: a full-width pill chip with its label, lit (RingLit, Primary) while on, at rest (Ring, Secondary) while
--- off.
-local function toggle(name: string)
-	local box = section()
-	local chip = HudText.new("TextButton", nil, { text = SettingsRules.labelOf(rules, name) }) :: TextButton
-	chip.Size = UDim2.new(1, 0, 0, chipH)
-	chip.BackgroundColor3 = buttonColor
-	chip.BackgroundTransparency = buttonAlpha
-	chip.BorderSizePixel = 0
-	corner(chip, ROUND)
-	local cpad = Instance.new("UIPadding")
-	cpad.PaddingLeft, cpad.PaddingRight = UDim.new(0, chipPadX), UDim.new(0, chipPadX)
-	cpad.Parent = chip
-	local ring = line(chip, ringColor, ringAlpha)
-	chip.Parent = box
+	local sw = HudInputs.switch(row, {
+		on = want[name] == true,
+		onChange = function(on: boolean)
+			set(name, on)
+		end,
+	})
+	sw.root.AnchorPoint = Vector2.new(1, 0.5)
+	sw.root.Position = UDim2.fromScale(1, 0.5)
+	row.Parent = list
 	shows[name] = function(on: boolean)
-		ring.Color = if on then ringLit else ringColor
-		ring.Transparency = if on then 0 else ringAlpha
-		HudText.role(chip, if on then "Primary" else "Secondary")
+		HudInputs.setOn(sw, on)
 	end
-	chip.Activated:Connect(function()
-		set(name, not want[name])
-	end)
 end
 
+local ruled = false -- the rule stands once, between the sliders and the switches
 for _, name in rules.order do
 	want[name] = rules.defaults[name]
 	if rules.kinds[name] == SettingsRules.KIND.Slider then
 		slider(name)
 	else
+		if not ruled then
+			ruled = true
+			HudLines.rule(list).LayoutOrder = nextOrder()
+		end
 		toggle(name)
 	end
 	shows[name](want[name])
