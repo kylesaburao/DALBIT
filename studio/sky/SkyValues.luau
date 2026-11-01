@@ -23,8 +23,15 @@
 --     Kit.Detail.HAZE_TEXTURE.
 -- ModuleScript at ServerScriptService.DalbitSky.SkyValues. Mirror of studio/sky/SkyValues.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
 local NightCount = require(ReplicatedStorage.DalbitSky.NightCount)
+
+-- the modules passed in, typed from their fixed places (types only; Sky requires them)
+type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
+type Atmosphere = typeof(require(ServerStorage.DalbitBuild.Kit).Atmosphere)
+type ContextPlanApi = typeof(require(ServerStorage.DalbitContext.ContextPlan))
+type ContextApi = typeof(require(ServerStorage.DalbitContext.Context))
 
 local SkyValues = {}
 
@@ -55,7 +62,7 @@ local function sameShape(a: { [string]: any }, b: { [string]: any }, name: strin
 end
 
 -- each segment's start by its `from` key, and the period; the segments loop and go once round the day
-local function segments(A: any): ({ [string]: number }, number)
+local function segments(A: Atmosphere): ({ [string]: number }, number)
 	local DAY = A.Sun.day
 	local keyAt: { [string]: number }, period = {}, 0
 	for i, seg in A.Segments do
@@ -74,7 +81,7 @@ local function segments(A: any): ({ [string]: number }, number)
 end
 
 -- the bracket from ClockTime early to late, with its fade in ClockTime, inside the one segment it falls in
-local function bracket(A: any, name: string, early: number, late: number): Bracket
+local function bracket(A: Atmosphere, name: string, early: number, late: number): Bracket
 	local DAY = A.Sun.day
 	-- the hours from ClockTime a forward to b, through midnight
 	local function ahead(a: number, b: number): number
@@ -102,7 +109,7 @@ local function bracket(A: any, name: string, early: number, late: number): Brack
 	error("Kit.Atmosphere.Moonrise: the " .. name .. "'s bracket falls in no one segment")
 end
 
-function SkyValues.cycle(Kit: any): Cycle
+function SkyValues.cycle(Kit: KitApi): Cycle
 	local A = Kit.Atmosphere
 	local R = A.Rain
 	local golden = A.Keys[A.Segments[1].from]
@@ -150,7 +157,7 @@ function SkyValues.cycle(Kit: any): Cycle
 	}
 end
 
-function SkyValues.city(Kit: any, CP: any, Context: any): { [string]: any }
+function SkyValues.city(Kit: KitApi, CP: ContextPlanApi, Context: ContextApi): { [string]: any }
 	local A = Kit.Atmosphere
 	local city: { [string]: any } = table.clone(CP.CITY)
 	local fullBy = A.Keys[city.full_by]
@@ -158,7 +165,7 @@ function SkyValues.city(Kit: any, CP: any, Context: any): { [string]: any }
 	for tier, w in city.windows do
 		assert(w.last <= fullBy.ClockTime, "ContextPlan.CITY.windows." .. tier .. " ends after " .. city.full_by)
 	end
-	local towers: { [string]: { tier: any } } = {}
+	local towers: { [string]: { tier: string } } = {}
 	for _, t in CP.TOWERS do
 		towers[t.name] = { tier = t.tier }
 	end
@@ -174,7 +181,7 @@ function SkyValues.city(Kit: any, CP: any, Context: any): { [string]: any }
 	return city
 end
 
-function SkyValues.dayNight(Kit: any, CP: any): { [string]: any }
+function SkyValues.dayNight(Kit: KitApi, CP: ContextPlanApi): { [string]: any }
 	local A = Kit.Atmosphere
 	local DN = A.DayNight
 	local fullByKey = CP.CITY.full_by
@@ -197,11 +204,12 @@ function SkyValues.dayNight(Kit: any, CP: any): { [string]: any }
 	}
 end
 
-function SkyValues.clouds(Kit: any, CP: any): { [string]: any }
+function SkyValues.clouds(Kit: KitApi, CP: ContextPlanApi): { [string]: any }
 	local A = Kit.Atmosphere
 	local C = CP.CLOUDS
 	local colors: { [string]: Color3 } = {}
-	for key, c in C.colors do
+	local byKey: { [string]: { number } } = C.colors
+	for key, c in byKey do
 		assert(A.Keys[key] ~= nil, "ContextPlan.CLOUDS.colors: no sky key " .. key)
 		colors[key] = Color3.fromRGB(c[1], c[2], c[3])
 	end
@@ -216,7 +224,7 @@ function SkyValues.clouds(Kit: any, CP: any): { [string]: any }
 	}
 end
 
-function SkyValues.rain(Kit: any): { [string]: any }
+function SkyValues.rain(Kit: KitApi): { [string]: any }
 	local R = Kit.Atmosphere.Rain
 	local rain: { [string]: any } = table.clone(R)
 	local drop = table.clone(R.Drop)

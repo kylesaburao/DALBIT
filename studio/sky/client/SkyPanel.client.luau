@@ -430,7 +430,7 @@ local function chips(
 ): { [string]: Chip }
 	local cellW = (contentW - rowGap * (columns - 1)) / columns
 	local out: { [string]: Chip } = {}
-	local line: Frame = parent :: any
+	local line: Instance = parent -- the chips' row, made at each row's first chip
 	for i, cue in cues do
 		if (i - 1) % columns == 0 then
 			line = chipRow(parent)

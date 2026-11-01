@@ -13,7 +13,7 @@
 local Interior = {}
 
 -- anything with X, Y and Z: a Vector3 in the client, a plain table in the tests
-export type Vec = { X: number, Y: number, Z: number }
+export type Vec = Vector3 | { X: number, Y: number, Z: number }
 -- an entry: Kit.Atmosphere.Interiors.Entries'
 export type Entry = { AmbientScale: number, Exposure: number }
 -- a zone: an oriented box and its entry's name

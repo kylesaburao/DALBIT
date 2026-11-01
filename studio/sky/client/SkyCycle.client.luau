@@ -132,7 +132,8 @@ local function target(group: string): Instance?
 end
 
 -- instance -> property -> its own value, read before this script first writes it
-local rest: { [Instance]: { [string]: any } } = setmetatable({}, { __mode = "k" }) :: any
+local rest: { [Instance]: { [string]: any } } = {}
+setmetatable(rest, { __mode = "k" })
 local function restOf(inst: Instance, prop: string): any
 	local r = rest[inst]
 	if r == nil then
@@ -253,12 +254,11 @@ local function interiorEntry(): typeof(Interior.OUTSIDE)?
 		return nil
 	end
 	local I = v.Interiors
-	local list: { any } = {} -- Interior.Zone records
+	local list: { Interior.Zone } = {}
 	for part in zones do
 		local cf = part.CFrame
 		local name = part:GetAttribute(I.Attribute)
-		-- a Vector3 has the X, Y and Z an Interior.Vec reads
-		local zone: any = {
+		local zone: Interior.Zone = {
 			pos = cf.Position,
 			x = cf.XVector,
 			y = cf.YVector,
@@ -268,8 +268,7 @@ local function interiorEntry(): typeof(Interior.OUTSIDE)?
 		}
 		table.insert(list, zone)
 	end
-	local eye: any = camera.CFrame.Position
-	return Interior.pick(eye, list, I.Entries)
+	return Interior.pick(camera.CFrame.Position, list, I.Entries)
 end
 local inside = Interior.new()
 

@@ -61,9 +61,11 @@ type Item = { at: number, parts: { BasePart }, on: boolean }
 type Line = { bottom: number, item: Item }
 local items: { Item } = {}
 local lines: { [string]: { Line } } = {} -- a tower's name, LINE_SEPARATOR and a City.key_step bucket of the bottom
-local rest: { [BasePart]: number } = setmetatable({}, { __mode = "k" }) :: any -- part -> its own Transparency
+local rest: { [BasePart]: number } = {} -- part -> its own Transparency, weak keys
+setmetatable(rest, { __mode = "k" })
 local glow = city.Glow
-local own: { [BasePart]: Color3 } = setmetatable({}, { __mode = "k" }) :: any -- lit panel -> its own Color
+local own: { [BasePart]: Color3 } = {} -- lit panel -> its own Color, weak keys
+setmetatable(own, { __mode = "k" })
 local glowStep: number? = nil -- the night glow's step last applied, 0..glow.steps
 
 -- the night glow's step at ClockTime t (a morning hour by its dusk mirror)
@@ -178,7 +180,7 @@ local function update()
 	local step = stepAt(t)
 	if step ~= glowStep then
 		glowStep = step
-		for part in own do
+		for part in pairs(own) do
 			tint(part, step)
 		end
 	end

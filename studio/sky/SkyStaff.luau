@@ -22,8 +22,14 @@
 local GroupService = game:GetService("GroupService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
 local N = require(ReplicatedStorage.DalbitSky.SkyNames)
+
+-- Kit as passed in, typed from its fixed place (a type only; Sky requires it)
+type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
+-- the part of GroupService:GetGroupInfoAsync's answer read here
+type GroupInfo = { Owner: { Id: number }? }
 
 local SkyStaff = {}
 
@@ -41,7 +47,7 @@ local function readOwner(): number?
 	if game.CreatorType == Enum.CreatorType.User then
 		return game.CreatorId
 	end
-	local ok, info = pcall(function(): any
+	local ok, info = pcall(function(): GroupInfo
 		return GroupService:GetGroupInfoAsync(game.CreatorId)
 	end)
 	if ok and info ~= nil and info.Owner ~= nil then
@@ -71,7 +77,7 @@ local function free(player: Player, liftAttribute: string): (Humanoid?, BasePart
 	return humanoid, root
 end
 
-function SkyStaff.start(Kit: any, remote: RemoteEvent, running: () -> boolean): Staff
+function SkyStaff.start(Kit: KitApi, remote: RemoteEvent, running: () -> boolean): Staff
 	local A, L = Kit.Atmosphere, Kit.Lifts
 	local ownerId = readOwner()
 	local into: Vector3 = Kit.world(L.Teleport.toward, 0, 0) - Kit.world(0, 0, 0) -- the way a landed teleporter faces
