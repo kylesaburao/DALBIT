@@ -495,9 +495,11 @@ test("target: holding a bottle, only glasses count", function()
 	local item, spot = HandTarget.heldUnder(list, dish, 2, 0, true, spots, {}, I.Bottle, 1)
 	eq(item, glass, "a ray on a dish falls through to the glass's footprint")
 	item, spot = HandTarget.heldUnder(list, dish, 0, 0, true, spots, {}, I.Bottle, 1)
+	truthy(item == nil and spot == nil, "over the dish: no item, and a plate spot doesn't take a bottle")
+	local i0 = HandIntent.press({ kind = I.Bottle, utensil = U.None }, hitFrom(item, spot, nil))
 	truthy(
-		item == nil and spot ~= nil and spot.id == "d1",
-		"over the dish: no glass, and the plate doesn't take a bottle: the nearest spot that does"
+		i0.act == nil and not i0.tick,
+		"a pourer that misses its glass stays in hand, silent (no table-top fallback)"
 	)
 	item, spot = HandTarget.heldUnder(list, nil, -2, 1, true, spots, {}, I.Bottle, 1)
 	truthy(item == nil and spot ~= nil and spot.id == "b1", "a spot with no glass: the spot")

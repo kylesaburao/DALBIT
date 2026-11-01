@@ -129,6 +129,20 @@ test("lift: a morsel laid on a plate is carried whole on chopsticks; nothing els
 	eq((HandRules.lift(target("Glass", "SojuGlass"), CFG) :: HandRules.Lift).carried, false, "a glass is held itself")
 end)
 
+test("lift: a wrap or a side the hand laid is carried as itself; a laid morsel as a morsel", function()
+	for _, kind in { I.Wrap, I.Side, I.Morsel } do
+		local t = target("Morsel", kind)
+		t.laid = kind
+		local l = HandRules.lift(t, CFG) :: HandRules.Lift
+		eq(l.kind, kind, kind .. " keeps its kind")
+		eq(l.whole and l.carried, true, kind .. " is carried whole")
+		eq(l.utensil, U.Chopsticks)
+	end
+	local t = target("Morsel", "Morsel")
+	t.laid = I.Glass
+	eq((HandRules.lift(t, CFG) :: HandRules.Lift).kind, I.Morsel, "any other laid kind lifts as a morsel")
+end)
+
 test("lift: the utensil follows the item (the auto-swap): tongs, chopsticks, spoon, the glass itself", function()
 	local function lift(t: HandRules.Target): (string?, string?)
 		local l = HandRules.lift(t, CFG) :: HandRules.Lift

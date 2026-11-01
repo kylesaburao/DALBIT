@@ -407,7 +407,8 @@ end
 
 -- ---------------------------------------------------------------- footprints
 for _, kind in { "StewPot", "Plate", "Banchan", "SojuBottle", "SojuGlass", "BeerGlass", "GiftCard", "WaterBottle",
-	NAME.ScrapDish, NAME.GarlicDish, NAME.MushroomPlate, NAME.Leaf, "BrownBottle", KitM.Food.Pour.SpillRecipe } do
+	NAME.ScrapDish, NAME.GarlicDish, NAME.MushroomPlate, NAME.Leaf, "BrownBottle", KitM.Food.Pour.SpillRecipe,
+	NAME.Morsel, NAME.Side, NAME.Wrap } do
 	local ok, r = pcall(FoodModels.footprint, kind)
 	check(ok and type(r) == "number" and r > 0, "footprint " .. kind)
 end

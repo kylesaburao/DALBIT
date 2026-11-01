@@ -5,7 +5,7 @@
 --
 --   EatHandWorld.install(world, m)   adds actor, entryOf, liftFacts, nearestFree, spotInfo, standing, landing, holdTool,
 --       holdCarried (an entry carried whole on the utensil: Held, its holder EatHeldModel's, the morsel on the pair),
---       mintPiece, pieceOf, isHeld, moveEntry, layEntry, setHand, positionOf and distanceTo (EatHand.HandWorld); m: { V (Kit.Food.Eat),
+--       mintPiece, pieceOf, isHeld, moveEntry, settingKey, layEntry, setHand, positionOf and distanceTo (EatHand.HandWorld); m: { V (Kit.Food.Eat),
 --       A (Kit.Food.Detail.Attr), Kit, Tables, Grill, TableItems, Hand, Spots, FoodModels }
 --   EatHandWorld.LAID                 what a lay becomes, by its Hand.ITEM kind: { recipe, carried, classed }
 --   EatHandWorld.laidAttrs(kind, source, spotId, names) -> recipe?, attrs?   pure: a lay's recipe and attributes (nil for
@@ -14,12 +14,13 @@
 --       (Kit.Food.Table.SideGrillClass) }
 -- Any table, any food (brief 37): every entry the hand sets down is at the spot's table. A lay (a morsel, a side, a wrap
 -- or a leaf set down as a new entry) goes in Tables/<the spot's key>; a whole entry from another key's Tables folder
--- moves there with it (a Settings entry stays Setting's, at its new Pivot and spot). The Tables/<key> folder is the one
+-- moves there with it (a Settings entry goes down at its own table only: EatHand refuses another's spot). The Tables/<key> folder is the one
 -- there, else made with the grill plane's centre (FoodWorld's), so a lift or a lay never clears a table's Centre. A laid
 -- entry carries its Hand.ITEM kind as Hand.ENTRY.Item, its dish's FoodItem and Food (a side its grill Class), and the
 -- spot it stands on; a morsel, a side and a wrap stand as FoodKind EatNames.KIND.Morsel (HandRules.lift carries one
--- whole, so a laid one is lifted again itself), a leaf as its own kind. A point landing on a Plate spot stands on the
--- plate's well (FoodModels.wellTop), not its foot.
+-- whole, so a laid one is lifted again itself, a wrap or side as its own kind: liftFacts' laid), a leaf as its own kind.
+-- A point landing on a Plate spot stands on the plate's well (FoodModels.wellTop), on a Scrap spot on the scrap dish's
+-- floor (FoodModels.scrapFloor), not their foot.
 -- Values: Kit.Food.Eat (WorkspaceFolder, TablesFolder, Piece), Kit.Food.Table (SettingsFolder, SideGrillClass),
 -- Kit.Food.Hand (Tools, KimchiBanchan), Kit.Food.Detail.Attr.
 -- ModuleScript at ServerScriptService.DalbitFood.EatHandWorld. Mirror of
@@ -82,7 +83,11 @@ function EatHandWorld.install(world: any, m: any)
 	local V, A, Kit, Tables, Grill, TableItems, Hand, Spots =
 		m.V, m.A, m.Kit, m.Tables, m.Grill, m.TableItems, m.Hand, m.Spots
 	local H, SA = Kit.Food.Hand, Spots.ATTR
-	local wellTop: number = m.FoodModels.wellTop()
+	-- what a point landing stands on, over its spot's Pivot (the dish's foot): a plate's well, the scrap dish's floor
+	local standOn: { [string]: number } = {
+		[Spots.KIND.Plate] = m.FoodModels.wellTop(),
+		[Spots.KIND.Scrap] = m.FoodModels.scrapFloor(),
+	}
 	local layNames: LayNames =
 		{ A = A, spot = SA.Spot, item = Hand.ENTRY.Item, sideClass = Kit.Food.Table.SideGrillClass }
 	local Players = game:GetService("Players")
@@ -138,6 +143,7 @@ function EatHandWorld.install(world: any, m: any)
 			item = world.item(entry),
 			frozenPiece = entry:GetAttribute(Grill.ATTR.Id) ~= nil and entry:GetAttribute(Grill.ATTR.Frozen) == true,
 			kimchi = kind == EatNames.KIND.Banchan and entry:GetAttribute(A.Food) == H.KimchiBanchan,
+			laid = entry:GetAttribute(Hand.ENTRY.Item),
 		}
 	end
 
@@ -184,12 +190,13 @@ function EatHandWorld.install(world: any, m: any)
 		return n
 	end
 
-	-- a point spot lands at its Pivot (a Plate spot's, the plate's foot: on its well); an area spot (Spots.AREA) at the
-	-- hand's point clamped into its Size
+	-- a point spot lands at its Pivot (a Plate's or Scrap's, its dish's foot: on the plate's well, the scrap dish's
+	-- floor); an area spot (Spots.AREA) at the hand's point clamped into its Size
 	function world.landing(spot: any, at: any): any
 		local pivot = spot.pivot
-		if spot.kind == Spots.KIND.Plate then
-			return pivot * CFrame.new(0, wellTop, 0)
+		local lift = standOn[spot.kind]
+		if lift ~= nil then
+			return pivot * CFrame.new(0, lift, 0)
 		end
 		if not isType(at, "Vector3") or Spots.AREA[spot.kind] ~= true then
 			return pivot
@@ -244,6 +251,12 @@ function EatHandWorld.install(world: any, m: any)
 			return
 		end
 		entry.Parent = home
+	end
+
+	function world.settingKey(entry: Inst): string?
+		local f = entry.Parent
+		local root = if f ~= nil then f.Parent else nil
+		return if root ~= nil and root.Name == Kit.Food.Table.SettingsFolder then f.Name else nil
 	end
 
 	function world.layEntry(key: string, kind: string, source: Inst, at: any, spotId: string): Inst?

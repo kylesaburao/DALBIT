@@ -223,6 +223,7 @@ local function newWorld()
 			item = e.attrs.FoodItem,
 			frozenPiece = e.attrs.Frozen == true,
 			kimchi = e.attrs.Kimchi == true,
+			laid = e.attrs[Hand.ENTRY.Item],
 		}
 	end
 	function world.nearestFree(e, radius)
@@ -288,6 +289,9 @@ local function newWorld()
 		e.key, e.landed = key, at
 		table.insert(w.laid, e)
 		return e
+	end
+	function world.settingKey(e)
+		return e.setting
 	end
 	-- the wrap's (EatFoodWorld's in the game)
 	function world.entriesOf(key)
@@ -919,6 +923,8 @@ test("a kimchi side laid on a plate is lifted again itself and moves to another 
 	w.clock += 1
 	eq(w.api.handPick(me, KEY, laid.Name), true)
 	eq(laid.holder, me, "the laid side itself is in hand")
+	eq(me.HeldKind, I.Side, "held as a side")
+	eq(me.BitesLeft, Rules.bitesFor(I.Side, BITES), "with a side's bites")
 	w.clock += 1
 	eq(w.api.handPlace(me, KEY, "Plate_2"), true)
 	eq(#w.laid, 1, "no second side")
@@ -948,6 +954,11 @@ test("a wrap is placed on a plate as one Wrap entry; its leaf and contents go wi
 	w.clock += 1
 	eq(w.api.handPick(me, KEY, laid.Name), true, "the laid wrap is lifted again")
 	eq(laid.holder, me)
+	eq(me.HeldKind, I.Wrap, "held as a wrap")
+	eq(me.BitesLeft, Rules.bitesFor(I.Wrap, BITES), "with a wrap's bites")
+	w.spot("Dip_1", K.Dip, 1)
+	w.clock += 1
+	eq(w.api.dip(me, KEY, "Dip_1"), true, "and it dips")
 end)
 
 test("any table: a morsel off another table's dish lays at the spot's table; a glass from there moves to it", function()
@@ -969,6 +980,24 @@ test("any table: a morsel off another table's dish lays at the spot's table; a g
 	eq(w.api.handPlace(me, KEY, "Drink_1"), true)
 	eq(glass.key, KEY, "moved to the spot's table")
 	eq(glass.attrs.Spot, "Drink_1")
+end)
+
+test("a setting's glass goes down at its own table only; another table's spot is the tick", function()
+	local w = newWorld()
+	local me = diner("a")
+	w.spot("Drink_1", K.Drink, 2)
+	local glass = w.entry("SojuGlass", "Glass")
+	glass.setting = "G2"
+	eq(w.api.handPick(me, KEY, glass.Name), true)
+	w.clock += 1
+	local ok, why = w.api.handPlace(me, KEY, "Drink_1")
+	eq(ok, false, "G1's spot refuses G2's place glass")
+	eq(why, R.Spot)
+	eq(me.HeldKind, I.Glass, "it stays in hand")
+	eq(glass.attrs.Spot, nil, "not moved")
+	glass.setting = KEY
+	w.clock += 1
+	eq(w.api.handPlace(me, KEY, "Drink_1"), true, "at its own table it goes down")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

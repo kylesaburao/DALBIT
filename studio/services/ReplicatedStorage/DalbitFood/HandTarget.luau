@@ -12,15 +12,15 @@
 --   Holding something (heldUnder): a pourer (POURS) targets the glass under the cursor first (under's rule with only
 -- GLASSES counting: a ray hit on anything else falls through to the glasses' footprints); a glass found beats the spot
 -- under the point. Any other held kind targets no item, only the spot: the spot under the point, else, with the point on
--- the table top, the nearest spot that takes it and has room (a click anywhere on the table sets it down; off the table,
--- nothing).
+-- the table top and a kind that does not pour, the nearest spot that takes it and has room (a click anywhere on the
+-- table sets it down; off the table, nothing).
 --
 --   HandTarget.POURS, HandTarget.GLASSES   the held kinds a pour comes from, and the kinds it goes into
 --   HandTarget.under(list, rayPick, x, z, inside, kinds?) -> Pickable?   rayPick: the ray's; inside: (x, z) is on the
 --                                          table; kinds: only pickables of those kinds count (nil: all)
 --   HandTarget.heldUnder(pickables, rayPick, x, z, inside, spots, standing, kind, radius) -> Pickable?, Spot?, Point?
---                                          holding kind: the glass to pour into, or the spot and its landing (inside:
---                                          the nearest accepting spot with room when none is under the point)
+--                                          holding kind: the glass to pour into, or the spot and its landing (inside,
+--                                          not a pourer: the nearest accepting spot with room when none is under it)
 --   HandTarget.pick(list, x, z, snap) -> Pickable?
 --   HandTarget.spotUnder(spots, at, itemKind, entries, radius) -> Spot?, Point?   the spot and the landing
 --   HandTarget.nearEdge(rect, rootX, rootZ) -> alongX, sign        the near edge: across x (alongX false) or z, and its side
@@ -162,8 +162,9 @@ function HandTarget.heldUnder(
 	end
 	local at = { x = x, z = z }
 	local spot, landing = HandTarget.spotUnder(spots, at, kind, standing, radius)
-	if spot == nil then
-		-- on the table top but near no spot that takes it: the nearest one that does, with room (brief 37)
+	if spot == nil and HandTarget.POURS[kind] ~= true then
+		-- on the table top but near no spot that takes it: the nearest one that does, with room (brief 37); a pourer
+		-- that misses its glass stays in hand (brief 35 item 8)
 		spot = Spots.nearest(spots, at, kind, standing)
 		landing = if spot ~= nil then Spots.landing(spot, at) else nil
 	end
