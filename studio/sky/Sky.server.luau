@@ -38,15 +38,18 @@
 --     Color and its Reflectance; the street's hour is checked to be no earlier than City's full_by key, so the city wakes down to the
 --     street.
 --
--- The clock: CycleStart is workspace:GetServerTimeNow() at start (the cycle at Golden, its first key), so a client's
--- place in the day is the server time since CycleStart, modulo the period (the Segments' seconds, which loop with
--- no break): the same for every player and a late joiner, with nothing sent per frame. The segments are asserted
--- to loop and their keys' ClockTimes to go once round the day.
+-- The clock: CycleStart is a server time at which the cycle was at Golden (its first key), workspace:GetServerTimeNow()
+-- at start, so a client's place in the day is the server time since CycleStart, modulo the period (the Segments'
+-- seconds, which loop with no break): the same for every player and a late joiner, with nothing sent per frame. The
+-- segments are asserted to loop and their keys' ClockTimes to go once round the day.
 --
--- Cues: the Cue attribute is the staff override. The server turns each new value into the clock attribute HoldAt,
--- which with CycleStart is all SkyCycle reads for the clock:
---   Cycle (the default): the automatic day on the shared clock from CycleStart; from a jump, back to where the
---     cycle stands now. CycleStart is set once, at start, so every Cycle rejoins the same clock.
+-- Cues: the Cue attribute is the staff override. The server turns each new value into the clock attributes HoldAt
+-- and CycleStart, which are all SkyCycle reads for the clock:
+--   Cycle (the default): the automatic day on the shared clock from CycleStart. From a staff jump's hold it carries on
+--     from the held place: CycleStart is re-based (SkyClock.resume, the cycle's count kept) so the clock stands where
+--     the hold did, and the time shown before and after is the same. From a staff event's own hold (the count ran on
+--     the clock beneath it, NightCount.onClock) it rejoins the clock where it stands, so the event nights stay on the
+--     clock's nights. Cycle from Cycle changes nothing.
 --   Sunrise, Noon, Golden, Sunset, Blue, Night (Kit.Atmosphere.Jumps, each a key): go to that key and hold it
 --     (HoldAt, the key's start in the cycle) until the next cue.
 -- Each applied cue sets CueFrom (where the cycle stood just before it) and CueAt (the server time), and each client
@@ -54,19 +57,22 @@
 --
 -- Rain: RainStart and RainEnd (server times) are the shower in force; ReplicatedStorage.DalbitSky.RainLevel turns
 -- them into the level every reader uses. RainCue (Rain.Cues) is the staff's rain override:
---   Auto (the default): at each cycle's start the server rolls Rain.chance; a shower lasts Rain.length, starts
---     fading in no earlier than the Rain.night `from` key and is dry (RainEnd + outS) by its `to` key, so it falls
---     only at night (the longest is asserted to fit). While a jump holds the sky none falls.
+--   Auto (the default): once per cycle (keyed on the server's first CycleStart and the cycle's count, which a
+--     re-base keeps, so a re-base never rolls it again) the server rolls Rain.chance; a shower lasts Rain.length,
+--     starts fading in no earlier than the Rain.night `from` key and is dry (RainEnd + outS) by its `to` key, so it
+--     falls only at night (the longest is asserted to fit). While a jump holds the sky none falls.
 --   On: rain from now, with no end, held or not, until another rain cue.
 --   Off: dry, and this cycle's planned shower is dropped.
 -- Every Rain.tick seconds and on every cue the server reconciles RainStart and RainEnd with what should be falling,
--- rewriting them only so the level carries on from where it is: a stop fades out from the level shown, a start
--- fades in from it, and a shower still to come waits until the last has dried.
+-- rewriting them only so the level carries on from where it is (ReplicatedStorage.DalbitSky.RainFade): a stop fades
+-- out from the level shown over Rain.outS's pace, a start fades in from it, and a shower still to come waits until
+-- the last has dried.
 -- Storm (brief 34; ReplicatedStorage.DalbitSky.WeatherConfig, SkyStorm): an automatic shower is a storm by
--- SkyStorm.isStorm on CycleStart and the cycle's count (Storm.chance of them); the rain cue Storm.cue (the RAIN row's
--- STORM chip, "/rain storm"), published after Kit's rain cues in the Panel's RainCues, is a storm from now with no
--- end, as On is rain. At every reconcile SkyStorm follows the wanted shower: SkySync's Storm, the flashes (FlashStrength
--- then FlashAt) and MistNight, the night whose dawn is misty. The weather's attributes are WeatherConfig.Attributes,
+-- SkyStorm.isStorm on the server's first CycleStart (the storm plan's seed, fixed) and the cycle's count (Storm.chance
+-- of them); the rain cue Storm.cue (the RAIN row's STORM chip, "/rain storm"), published after Kit's rain cues in
+-- the Panel's RainCues, is a storm from now with no end, as On is rain. At every reconcile SkyStorm follows the
+-- wanted shower: SkySync's Storm, the flashes (FlashStrength then FlashAt) and MistNight, the night whose dawn is
+-- misty. The weather's attributes are WeatherConfig.Attributes,
 -- which `put` accepts beside Kit's; its world heights and frame are the WeatherWorld Configuration (SkyStorm.world).
 --
 -- Staff (Kit.Atmosphere.Staff; SkyStaff): mark(player), the one check, passes the place's owner (game.CreatorId when a
@@ -152,6 +158,8 @@ local SkyStaff = require("./SkyStaff")
 local SkyDrones = require("./SkyDrones")
 local DroneConfig = require(ReplicatedStorage.DalbitSky.DroneConfig)
 local SkyStorm = require("./SkyStorm")
+local SkyClock = require(ReplicatedStorage.DalbitSky.SkyClock)
+local RainFade = require(ReplicatedStorage.DalbitSky.RainFade)
 local WeatherConfig = require(ReplicatedStorage.DalbitSky.WeatherConfig)
 local LightsRow = require(ReplicatedStorage.DalbitSky.LightsRow)
 local O, ATTR, REQ = N.Other, N.Attr, N.Request
@@ -245,9 +253,11 @@ put(ATTR.LowerTop, Kit.world(0, 0, Plan.Z_LOWER_CEIL).Y)
 put(ATTR.MainEye, Kit.world(0, 0, Plan.Z_MAIN + Plan.AVATAR_H).Y)
 
 -- ---------------------------------------------------------------- the clock and the cues
-local start = workspace:GetServerTimeNow() -- fixed: the shared clock every Cycle runs on
+local seed = workspace:GetServerTimeNow() -- fixed: the shower and storm plans' seed, the first CycleStart
+local start = seed -- CycleStart: the shared clock, re-based when Cycle releases a staff jump's hold
 local holdAt: number? = nil -- seconds into the cycle while a jump holds it
 local applied: string = A.Cues.cycle -- the cue in force
+local rejoin = false -- whether the hold in force is a staff event's own, the count on the clock beneath it
 put(ATTR.CycleStart, start)
 put(ATTR.Cue, applied)
 
@@ -298,11 +308,17 @@ local function apply(cue: string)
 	follow(now) -- the cycle's running up to the jump
 	local from = position(now)
 	if cue == A.Cues.cycle then
+		if holdAt ~= nil and not rejoin then
+			-- carry on from the held place: the clock re-based to stand there now, the cycle's count kept
+			start = SkyClock.resume(start, holdAt, now, period)
+			put(ATTR.CycleStart, start)
+		end
 		holdAt = nil
 	else
 		holdAt = keyAt[cue]
 	end
 	applied = cue
+	rejoin = holdAt ~= nil and onClock()
 	put(ATTR.HoldAt, holdAt)
 	put(ATTR.CueFrom, from)
 	put(ATTR.CueAt, now)
@@ -317,19 +333,19 @@ local STORM = WeatherConfig.Storm
 local rainCues: { string } = { R.Cues.auto, R.Cues.on, R.Cues.off, STORM.cue }
 local rainCue: string = R.Cues.auto -- the rain cue in force
 local planned: Planned? = nil -- this cycle's shower, nil for a dry cycle (or none rolled yet)
-local plannedFor: string? = nil -- the cycle (start .. CYCLE_SEPARATOR .. its count) it was rolled for
+local plannedFor: string? = nil -- the cycle (seed .. CYCLE_SEPARATOR .. its count) it was rolled for
 local CYCLE_SEPARATOR = ":"
 local rng = Random.new()
 put(ATTR.RainCue, rainCue)
 
--- the cycle running at `now`: its count since CycleStart, and its key for plannedFor
+-- the cycle running at `now`: its count since CycleStart (which a re-base keeps), and its key for plannedFor
 local function cycleAt(now: number): (number, string)
 	local n = (now - start) // period
-	return n, start .. CYCLE_SEPARATOR .. n
+	return n, seed .. CYCLE_SEPARATOR .. n
 end
 
 -- this cycle's shower (rolled once per cycle): Rain.chance of one, Rain.length long, inside the night; a storm by
--- StormPlan.isStorm on the shared clock's start and the cycle `n` (WeatherConfig.Storm.chance of the showers)
+-- StormPlan.isStorm on the plans' seed and the cycle `n` (WeatherConfig.Storm.chance of the showers)
 local function plannedIn(n: number, cycleKey: string): Planned?
 	if cycleKey ~= plannedFor then
 		plannedFor = cycleKey
@@ -337,7 +353,7 @@ local function plannedIn(n: number, cycleKey: string): Planned?
 		if rng:NextNumber() < R.chance then
 			local len = rng:NextNumber(R.length.min, R.length.max)
 			local from = rng:NextNumber(cycle.rainFrom, cycle.rainBy - R.outS - len)
-			planned = { from = from, to = from + len, storm = SkyStorm.isStorm(start, n) }
+			planned = { from = from, to = from + len, storm = SkyStorm.isStorm(seed, n) }
 		end
 	end
 	return planned
@@ -369,7 +385,7 @@ end
 local storm = SkyStorm.start({
 	config = config,
 	put = put,
-	seed = start,
+	seed = seed,
 	level = function(now: number): number
 		return rainLevel(config, now)
 	end,
@@ -390,7 +406,7 @@ local function reconcile()
 		if level <= 0 then
 			publish(nil, nil)
 		elseif not fading then
-			publish(now - level * R.inS, now - (1 - level) * R.outS)
+			publish(RainFade.stop(level, now, R.inS, R.outS))
 		end
 	end
 	local want = wanted(now)
@@ -409,7 +425,7 @@ local function reconcile()
 		end
 	elseif not (E == want.e and type(S) == "number" and S <= now and not fading) then
 		-- it should be raining: rise from the level shown to the shower's end (unless already rising to it)
-		publish(now - level * R.inS, want.e)
+		publish(RainFade.rise(level, now, R.inS), want.e)
 	end
 end
 
