@@ -18,7 +18,8 @@
 -- doors waiting for a Loaded after it), a player dying mid-ride holding nothing.
 -- Run from the repo root:
 --     python3 studio/lifts/tests/runtime.py
--- Then studio/lifts/client/LiftClient on the same world (the client below): the service doors rising where the
+-- Then studio/lifts/client/LiftClient and its parts (LiftWorld, LiftDoors, LiftDisplays, LiftHud, ...) on the same world
+-- (the client below): the service doors rising where the
 -- car stands open, the HUD's floor buttons from the car's Floors, the displays' car numbers, floor readout and arrow
 -- (its glide and fade, still with reduce motion), the call LEDs from the Halls attributes, and a landing display's
 -- car number pulsing while its car comes to a hall call there; and its Loaded: none till the car's landing at the
@@ -626,6 +627,8 @@ local clientServices = {
 			return { WaitForChild = function() return { __module = "HudText" } end }
 		elseif name == "DalbitDisplay" then
 			return look
+		elseif name == "DalbitShared" then -- DalbitShared's modules the client requires (Scope), from the bundle
+			return { WaitForChild = function(_, n) return { __module = n } end }
 		end
 		return methods.WaitForChild(rs, name)
 	end },
@@ -652,7 +655,7 @@ local HudText = {
 }
 local fired = {} -- the client's LiftRequest sends, each packed
 local clientFolder = { WaitForChild = function(_, name)
-	if name == "LiftGui" or name == "Rumble" or name == "LiftNames" then
+	if srcs[name] ~= nil and name ~= "LiftClient" then -- a sibling module (LiftGui, LiftNames, LiftWorld, ...)
 		return { __module = name }
 	elseif name == "LiftRequest" then -- the server's is a plain signal here (InstanceProxy): its sends recorded
 		return { FireServer = function(_, ...) table.insert(fired, table.pack(...)) end }
@@ -676,7 +679,8 @@ local function clientReq(m)
 	local name = m.__module
 	if clientLoaded[name] == nil then
 		local f = assert(loadstring(srcs[name], name))
-		setfenv(f, setmetatable({ script = { Parent = clientFolder } }, { __index = env }))
+		setfenv(f, setmetatable({ script = { Parent = clientFolder }, game = clientGame, Instance = { new = clientNew },
+			require = clientReq, workspace = clientWorkspace }, { __index = env }))
 		clientLoaded[name] = f()
 	end
 	return clientLoaded[name]

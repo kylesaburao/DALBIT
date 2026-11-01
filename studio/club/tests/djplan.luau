@@ -1,12 +1,13 @@
 -- Offline tests for the DJs at the gear (brief 18 items 52 to 57): DjPlan's schedule (studio/club/client/DjPlan.luau),
 -- the B2B swap after the mix (studio/club/B2B.luau), the timed track start (studio/sound/client/Transport.luau) and the
--- DJ spots against the real Kit. Run from the repo root, after the Kit copy is built:
---     sh studio/npc/tests/kit.sh && luau studio/club/tests/djplan.luau
--- It prints one line per test and ends with the totals; it exits with an error when a test fails. The animation times,
+-- DJ spots against the real Kit and Plan. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/club/tests/djplan.luau kit
+-- The runner passes Kit's source in as `...`, and KitShim (beside this test) loads it with its Roblox stand-ins and
+-- gives back studio/build/Plan.luau, the Plan Kit requires. It prints one line per test and ends with the totals; it exits with an error when a test fails. The animation times,
 -- the gaps and the tempo are the tests' own (DjGearTimes' and Kit.ClubLife.Gear's shape, not their numbers), so a
 -- regenerated DjGearTimes or a Kit tune doesn't move the hand-worked answers.
-local Kit = require("../../npc/tests/.kitcheck/Kit")
-local Plan = require("../../npc/tests/.kitcheck/Plan")
+local kitSrc = ...
+local Kit, Plan = require("./KitShim")(kitSrc)
 local DjPlan = require("../client/DjPlan")
 local B2B = require("../B2B")
 local ClubCues = require("../client/ClubCues")

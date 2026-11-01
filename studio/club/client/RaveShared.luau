@@ -40,8 +40,9 @@ function RaveShared.tri(x: number): number
 	return if f < 1 / 2 then 4 * f - 1 else 3 - 4 * f
 end
 
--- a step's pulse at level values L: full on the step, falling over PulseBeats beats
-function RaveShared.pulse(L: { [string]: any }, since: number): number
+-- a step's pulse at level values L (a level's, of which it reads PulseBeats): full on the step, falling over PulseBeats
+-- beats
+function RaveShared.pulse(L: { PulseBeats: number }, since: number): number
 	return math.exp(-since / L.PulseBeats)
 end
 

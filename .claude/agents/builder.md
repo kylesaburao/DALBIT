@@ -42,6 +42,7 @@ tells you to reach a safe point and update the file; a new builder then takes yo
   never write to MOONLIGHT outside a turn the director has released.
 - Never block: long runs go in the background with a log and a Monitor that ends itself. No `sleep`, no wait
   loops, no `pgrep` loops, and no long `task.wait` inside Studio calls.
+- A Monitor runs its own job (`<job> 2>&1 | tee <log> | grep --line-buffered -E 'FAIL|DONE|Traceback|Error'`), never tails a log another process writes, and has the shortest timeout that covers the run. No hand-back while a Monitor or background task you started is armed. Report a held lock or a run needing a stop to your parent with its pids at once (docs/BUILDER.md "A Monitor runs its own job").
 - No captures or look-check rounds unless the director says the user asked.
 
 **The user's standing corrections** (each came from a real mistake; brief your helpers with the ones that apply)
