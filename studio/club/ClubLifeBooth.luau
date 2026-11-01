@@ -19,13 +19,16 @@
 --       -- the back line and in to the waiting spot just freed, all facing the crowd. The next upcoming DJ takes the
 --       -- waiting spot beside the free player: when it stands on the other, it trades with the outgoing DJ,
 --       -- sidestepping along the back line while the outgoing one steps back further, to the lane, and goes along that
---       -- to the spot it left. The event ending under it stops it where it is (eventEnded takes over)
+--       -- to the spot it left. The event ending under it stops it where it is (eventEnded takes over). The outgoing DJ
+--       -- says its set's end line as it steps back (ClubLifeSpeech.setEnd), unless it is the guest DJ (ClubLifeGuest
+--       -- says the guest's at its hand-back)
 --   ClubLifeBooth.eventEnded()
 --       -- the event ends (B2B.primaryFor, B2B.eventOff): Hina is primary at once, whatever the rotation was, unless a
 --       -- guest DJ holds the deck for its set (it keeps it, and Hina hypes); any handover under way stops where it is;
 --       -- the B2B DJs are Leaving (a guest is not: its set runs on). Each DJ off its spot steps back to the back line
 --       -- and sidesteps along it to its waiting spot, facing the crowd, while the one taking the deck sidesteps to it
---       -- once the deck's holder is clear of it; then the B2B DJs' trips take them out
+--       -- once the deck's holder is clear of it, the deck's holder saying its set's end line (ClubLifeSpeech.setEnd);
+--       -- then the B2B DJs' trips take them out
 -- Mirror of studio/club/ClubLifeBooth.luau in the project folder.
 local D = require("./ClubLifeDeps")
 local N = require("./ClubLifeNames")
@@ -34,6 +37,7 @@ local Rules = require("./ClubLifeRules")
 local Geo = require("./ClubLifeGeo")
 local Music = require("./ClubLifeMusic")
 local Dj = require("./ClubLifeDj")
+local Speech = require("./ClubLifeSpeech")
 
 local Kit, NpcBody, B2B = D.Kit, D.NpcBody, D.B2B
 local C = Kit.ClubLife
@@ -88,6 +92,9 @@ function ClubLifeBooth.handover(to: number)
 	local inc, out = S.djs[to], S.djs[S.primary]
 	if inc == nil or inc == out then
 		return
+	end
+	if S.primary ~= ClubLifeBooth.guestIndex() then
+		Speech.setEnd(out)
 	end
 	local gen = S.endGen
 	local slots, after, up, trader = handoverPlan(to)
@@ -157,6 +164,7 @@ local function clearDeck(slots: { Rules.Slot }, after: { Rules.Slot }, lead: S.N
 			local at, wait = feetPlan(d), B.Wait[after[i]]
 			if slots[i] == DECK then
 				clear = math.abs(B.Back - at[1]) / C.WalkSpeed
+				Speech.setEnd(d)
 			end
 			d.slot = after[i]
 			if math.abs(at[1] - wait[1]) + math.abs(at[2] - wait[2]) > 0 then
