@@ -257,6 +257,7 @@ local function refreshTitle()
 		L.innerW,
 		ACTION_W,
 		V.RowGap,
+		V.SectionGap,
 		V.Unit,
 		t,
 		if where ~= nil then HudText.width(where, Size.Label) else 0,

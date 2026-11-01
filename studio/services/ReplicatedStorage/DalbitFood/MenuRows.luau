@@ -5,7 +5,8 @@
 --   the items as ordering cards (brief 31 6b3-F; deps.cards, a MenuCard set scrolling in the list), Kit.Food.Menu.Card's
 --     Columns a row in one grid: each the item's real model (deps.model: MenuCardFood's builder, the table's own recipe;
 --     its glyph's icon for an item with none) with its tag on the picture's top right corner, its name on one row across
---     the card (at the Chip size, or shrunk to fit down to NameMinTextSize: MenuCardText.name), and its English line on
+--     the card (at the Chip size, or shrunk to fit down to NameMinTextSize, at NameMinTextSize on a card with a tag:
+--     MenuCardText.name), and its English line on
 --     one row under it; then the
 --     stepper, its count in the basket over MaxPerItem, centred in the footer; a tap on the picture adds one; the card's
 --     ring is Lit while the basket holds the item; while a gift's item is being picked a PICK row action stands in the
@@ -140,7 +141,7 @@ function MenuRows.new(deps: Deps): Rows
 	-- the item's name on one row in its card (MenuCardText.name): its text size, its width and where its tag stands
 	local function nameOf(item: MenuData.Item): MenuCardText.Name
 		local nameW = HudText.width(item.name, MenuCardText.Size.Name)
-		return MenuCardText.name(nameW, 0, box.innerW, rowGap, V.ChipTextSize, V.NameMinTextSize)
+		return MenuCardText.name(nameW, 0, box.innerW, rowGap, V.ChipTextSize, V.NameMinTextSize, item.tag ~= nil)
 	end
 
 	-- A card's footer: the stepper, or the PICK row action while a gift's item is picked, both centred; returns them and

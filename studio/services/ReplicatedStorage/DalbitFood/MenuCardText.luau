@@ -3,13 +3,15 @@
 -- numbers, so the offline test (studio/services/ReplicatedStorage/DalbitFood/tests/menulayout.luau) measures every item.
 -- Under the card's picture the item's name on one row, never wrapped: at the Chip size, or shrunk just enough to fit the
 -- card's inner width, never below Kit.Food.Menu.NameMinTextSize (an item's tag stands on the picture, so the name has
--- the card's width: tagW 0; a tag on the name's row would follow it, RowGap after it).
+-- the card's width: tagW 0; a tag on the name's row would follow it, RowGap after it). A card that shows a tag (UNBROKEN)
+-- sets its name at NameMinTextSize (`tagged`), so the name sits a step under the tag's wordmark.
 -- Under the name its English line, one row at the Label size. A name or English line that still overflows at its floor
 -- is cut at its end (the test lists them).
 --
 --   MenuCardText.Size                the HudText size names the card uses: Name (Chip), English (Label)
---   MenuCardText.name(nameW, tagW, innerW, gap, px, minPx) -> Name   the name's text size and width: nameW is its width
---                                    at the Chip size `px`, tagW its tag's (0 without one)
+--   MenuCardText.name(nameW, tagW, innerW, gap, px, minPx, tagged?) -> Name   the name's text size and width: nameW is
+--                                    its width at the Chip size `px`, tagW its tag's on the name's row (0 without one),
+--                                    tagged whether the card shows a tag (its name at minPx)
 --   MenuCardText.block(V) -> Block   the card's text block for MenuCardLayout.box: the name's row (NameHeight) over the
 --                                    English line's (LabelHeight)
 -- ModuleScript at ReplicatedStorage.DalbitFood.MenuCardText. Mirror of
@@ -24,10 +26,20 @@ export type Name = { px: number, width: number, room: number, tagX: number, fits
 -- MenuCardLayout.Text's shape
 export type Block = { nameRows: number, nameRowH: number, englishRows: number, englishRowH: number }
 
-function MenuCardText.name(nameW: number, tagW: number, innerW: number, gap: number, px: number, minPx: number): Name
+function MenuCardText.name(
+	nameW: number,
+	tagW: number,
+	innerW: number,
+	gap: number,
+	px: number,
+	minPx: number,
+	tagged: boolean?
+): Name
 	local room = innerW - (if tagW > 0 then tagW + gap else 0)
 	local size = px
-	if nameW > room and nameW > 0 then
+	if tagged == true then
+		size = minPx
+	elseif nameW > room and nameW > 0 then
 		size = math.max(minPx, math.floor(px * room / nameW))
 	end
 	local width = nameW * size / px
