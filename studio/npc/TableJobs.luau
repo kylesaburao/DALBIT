@@ -8,12 +8,14 @@
 -- the whole table). Its party is TableJobs.party(kind, key, spot), so there is one open job per (kind, key, spot):
 -- Service.post's "a new one replaces the old" is the repost. A repost while a taker is already on the job keeps that job
 -- (its taker is not turned back) and returns it. Whoever finishes the job (Staff, or a clocked-in player through
--- Service.finish) calls its onDone with the payload { kind, key, spot, id }.
+-- Service.finish) calls its onDone with the payload { kind, key, spot, id } and the job's taker (job.staff: a server's
+-- Staff id, its staff record in the house).
 --
 --   TableJobs.party(kind, key, spot?) -> string    -- the job's party key: PREFIX .. kind .. SEP .. key .. SEP .. spot
 --   TableJobs.post(q, spec) -> Job?                 -- posts (or keeps) the job; nil when spec.zone is nil (nobody
 --                                                   -- covers the table's area). spec { kind, key, spot?, zone?, now,
---                                                   -- priority?, ride? (Service.post's opts.ride), onDone(done) }
+--                                                   -- priority?, ride? (Service.post's opts.ride), onDone(done,
+--                                                   -- taker) }
 --   TableJobs.payload(kind, key, spot?, id) -> Done -- the finished job's record, as FoodBus.JobDone fires it
 --   TableJobs.warnDue(book, reason, now, gap) -> boolean -- a rate-limited warning's gate: true (and booked) when reason
 --                                                   -- was last warned gap seconds ago or never
@@ -40,7 +42,7 @@ export type Spec = {
 	now: number,
 	priority: number?,
 	ride: (boolean | string)?,
-	onDone: (Done) -> (),
+	onDone: (Done, any?) -> (),
 }
 
 -- the party key's prefix and separator (a table job's party is a string, as a Bill's "Bill:<table>")
@@ -71,7 +73,7 @@ function TableJobs.post(q: any, spec: Spec): any
 		priority = spec.priority,
 		ride = spec.ride,
 		onDone = function(job: any)
-			onDone(TableJobs.payload(kind, key, spot, job.id))
+			onDone(TableJobs.payload(kind, key, spot, job.id), job.staff)
 		end,
 	})
 end

@@ -6,9 +6,9 @@
 -- event's count written on the club state), a waiting celebrity visit brought in (Population.starArrival, its handle
 -- given to the runtime; one whose party can't be made is warned about and dropped), an arrival (Population.arrival), an event dancer's party (Population.eventArrival), early
 -- leavers for players' tables (Population.leavers, Seating.evictions), a visit sent home, its fans let in and out, the
--- event's dancers sent out once it is over; then each server's step, the kitchen, the grills, the host, the posted
--- staff's greetings (LifeSpeech.postStep), each party's step (one that errors is warned about and sent out of the
--- house), visits and walla, and the doors. Each step runs in a pcall, so one that errors is warned about and the rest
+-- event's dancers sent out once it is over; then each server's step, the kitchen, the servers' tidy (LifeTidy.step),
+-- the grills, the host, the posted staff's greetings (LifeSpeech.postStep), each party's step (one that errors is
+-- warned about and sent out of the house), visits and walla, and the doors. Each step runs in a pcall, so one that errors is warned about and the rest
 -- go on.
 --
 --   LifeController.pass()        -- one controller pass
@@ -43,6 +43,7 @@ local LifeHost = require(DalbitNpcs.LifeHost) :: any
 local LifeSpeech = require(DalbitNpcs.LifeSpeech) :: any
 local LifeVisits = require(DalbitNpcs.LifeVisits) :: any
 local LifeJobs = require(DalbitNpcs.LifeJobs) :: any
+local LifeTidy = require(DalbitNpcs.LifeTidy)
 
 local Kit, Machine, Service, Seating, Population = D.Kit, D.Machine, D.Service, D.Seating, D.Population
 local Claims, SeatGroups = D.Claims, D.SeatGroups
@@ -260,6 +261,10 @@ local function pass()
 	local ok, err = pcall(Food.kitchenStep, now)
 	if not ok then
 		warn("Life: kitchen: " .. tostring(err))
+	end
+	ok, err = pcall(LifeTidy.step)
+	if not ok then
+		warn("Life: tidy: " .. tostring(err))
 	end
 	ok, err = pcall(Food.grillStep)
 	if not ok then

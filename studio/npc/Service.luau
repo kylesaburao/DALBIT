@@ -18,12 +18,14 @@
 -- A table's own jobs (6b3, contract C6; posted by the food server through FoodBus.postJob, TableJobs): WipeSpill,
 -- SwapGrate, ReplaceWater, EmptyScrap, ClearPot and ClearOpenTable, each one open per (kind, table key, spot), keyed by
 -- its party (TableJobs.party). They send no party event; whoever finishes one (an NPC or a clocked-in player) calls
--- Service.finish, which calls the job's onDone.
+-- Service.finish, which calls the job's onDone. CollectEmpties is the house's own table job (LifeTidy posts it, never the
+-- food server): a server collects the empty glasses and cups at a table.
 --
 --   Service.JOB[state]              -- the job a party's state raises: Order -> Order, Pay -> Bill (Wait raises none:
 --                                   -- its food is the tickets')
 --   Service.KIND.<k>                -- each job kind's name: Order, Bill, Visit, Cook, Plate, Lift, Carry, and the table
---                                   -- jobs WipeSpill, SwapGrate, ReplaceWater, EmptyScrap, ClearPot, ClearOpenTable
+--                                   -- jobs WipeSpill, SwapGrate, ReplaceWater, EmptyScrap, ClearPot, ClearOpenTable,
+--                                   -- CollectEmpties
 --   Service.KINDS                   -- the job kinds as a set
 --   Service.TICKET_KINDS            -- the kinds a ticket posts: Cook, Plate, Lift, Carry
 --   Service.TABLE_KINDS             -- the table jobs (C6), as a set
@@ -113,6 +115,7 @@ local KIND = keyed({
 	"EmptyScrap",
 	"ClearPot",
 	"ClearOpenTable",
+	"CollectEmpties",
 })
 Service.KIND = KIND
 Service.JOB = table.freeze({ Order = KIND.Order, Pay = KIND.Bill }) :: { [string]: string }
@@ -130,10 +133,18 @@ Service.KINDS = setOf({
 	KIND.EmptyScrap,
 	KIND.ClearPot,
 	KIND.ClearOpenTable,
+	KIND.CollectEmpties,
 })
 Service.TICKET_KINDS = setOf({ KIND.Cook, KIND.Plate, KIND.Lift, KIND.Carry })
-Service.TABLE_KINDS =
-	setOf({ KIND.WipeSpill, KIND.SwapGrate, KIND.ReplaceWater, KIND.EmptyScrap, KIND.ClearPot, KIND.ClearOpenTable })
+Service.TABLE_KINDS = setOf({
+	KIND.WipeSpill,
+	KIND.SwapGrate,
+	KIND.ReplaceWater,
+	KIND.EmptyScrap,
+	KIND.ClearPot,
+	KIND.ClearOpenTable,
+	KIND.CollectEmpties,
+})
 Service.EVENT = table.freeze({ [KIND.Order] = "OrderTaken", [KIND.Bill] = "Billed" }) :: { [string]: string }
 
 function Service.new(): Queue
