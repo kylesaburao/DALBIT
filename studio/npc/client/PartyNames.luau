@@ -1,0 +1,53 @@
+--!strict
+-- The party HUD's and the DESK panel's names (PartyHud, DeskPanel, PartyLook, DeskRows): the row action's states for
+-- the pure DeskRows, and the instances the two clients make. It owns the names only. Plain data that requires nothing,
+-- so the clients and the offline tests (studio/npc/tests/deskrows.luau) read it alike. The clients draw through the
+-- shared HUD components and take every other component name from HudNames (docs/detail-notes/36/hud-components.md).
+--   PartyNames.State.<s>     Rest, Lit, Unavailable: a row action's state. DeskRows is pure and can't reach HudNames in
+--                            the place, so it names its states here; the State type is HudNames.State's, so a state
+--                            passes to HudChips.state as it is
+--   PartyNames.Inst.<i>      the clients' instances: the PlayerGui, their ScreenGuis, the card and panel, the pair
+--                            of buttons, the marker's parts and the chevron's strokes (Bar)
+-- Types: State.
+-- ModuleScript at ReplicatedStorage.DalbitNpcs.PartyNames. Mirror of studio/npc/client/PartyNames.luau in the project
+-- folder.
+
+export type State = "Rest" | "Lit" | "Unavailable"
+
+export type PartyNames = {
+	State: { Rest: State, Lit: State, Unavailable: State },
+	Inst: {
+		PlayerGui: string,
+		PartyCard: string,
+		Card: string,
+		Players: string,
+		Buttons: string,
+		Marker: string,
+		Canvas: string,
+		Chevron: string,
+		Desk: string,
+		Panel: string,
+		Rooms: string,
+		Bar: string,
+	},
+}
+
+local PartyNames: PartyNames = table.freeze({
+	State = table.freeze({ Rest = "Rest" :: State, Lit = "Lit" :: State, Unavailable = "Unavailable" :: State }),
+	Inst = table.freeze({
+		PlayerGui = "PlayerGui",
+		PartyCard = "DalbitPartyCard",
+		Card = "Card",
+		Players = "Players",
+		Buttons = "Buttons",
+		Marker = "DalbitPartyMarker",
+		Canvas = "Canvas",
+		Chevron = "Chevron",
+		Desk = "DalbitDesk",
+		Panel = "Panel",
+		Rooms = "Rooms",
+		Bar = "Bar",
+	}),
+})
+
+return PartyNames

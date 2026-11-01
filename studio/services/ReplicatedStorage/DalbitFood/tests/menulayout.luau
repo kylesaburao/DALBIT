@@ -10,8 +10,15 @@
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitFood/tests/menulayout.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The title row's
 -- TABLE | SEAT label needs Kit.Food.Place's formats: without them its test prints SKIP.
+local MenuCardLayout = require("../MenuCardLayout")
+local MenuCardText = require("../MenuCardText")
 local MenuData = require("../MenuData")
 local MenuLayout = require("../MenuLayout")
+local MenuSend = require("../MenuSend")
+local MenuState = require("../MenuState")
+local MenuTabs = require("../MenuTabs")
+local OrderBarRules = require("../OrderBarRules")
+local HudLayout = require("../../../../player/client/HudLayout")
 local SettingsRules = require("../../../../player/client/SettingsRules")
 
 local planSrc, kitSrc = ...
@@ -118,15 +125,14 @@ end
 local FIXTURE_AT = { Chip = 14, Label = 12 }
 local MEASURED = {
 	Chip = {
-		["CULTIVATED WAGYU FLIGHT"] = 173.5, ["DALBIT CHAMPAGNE TOWER"] = 177.5, ["MIDNIGHT NAENGMYEON"] = 157.5,
+		["CULTIVATED WAGYU FLIGHT"] = 173.5, ["MIDNIGHT NAENGMYEON"] = 157.5,
 		["UMBRA OLD FASHIONED"] = 153.5, ["BLACKOUT CHOCOLATE"] = 148, ["STAGE CORN DOGS"] = 118.5,
 		["LIGHTSTICK SODA"] = 109.5, ["10 / 10"] = 35, ["CHECK"] = 43, ["JOIN"] = 29, ["SEND"] = 35, ["PICK"] = 29,
 		["WAIT FOR DELIVERY"] = 125, ["TABLE FULL"] = 73, ["ORDER 24"] = 62.5, ["AFTER DARK"] = 77.5, ["SIGNATURE"] = 71,
 		["ABCDEFGHIJKLMNOPQRSTUVWXYZ"] = 221.5, ["0123456789"] = 71, ["'-,/:"] = 17.5,
 	},
 	Label = {
-		["STACKED COUPES FOR THE BOOTH"] = 190.5, ["SHARING BOARD, CUTS AND SSAM"] = 187,
-		["BOURBON, JUJUBE, BLACK SUGAR"] = 187, ["MELTING DOME, WARM CARAMEL"] = 182, ["UNBROKEN"] = 63.5,
+		["UNBROKEN"] = 63.5,
 		["TABLE 144 / 144"] = 82.5, ["CHEF'S PLATE"] = 75, ["NO TABLE SEATED TO SEND TO"] = 167.5,
 		["ABCDEFGHIJKLMNOPQRSTUVWXYZ"] = 193, ["0123456789"] = 61.5, ["'-,/:|"] = 18.5,
 	},
@@ -199,23 +205,28 @@ local PHONE = { name = "844 x 390", width = 844, view = 390 }
 local DESKTOP = { name = "1920 x 1080", width = 1920, view = 1080 }
 local SCREENS = { PHONE, DESKTOP }
 
-local L = MenuLayout.new(V, measure)
+-- the tab track's height (HudLayout.tabsHeight, as HudTracks draws it) and a MENU card's height (one card row)
+local function trackH(rows: number): number
+	return HudLayout.tabsHeight(rows, D.TabHeight, D.TrackPadding, D.TrackPadding, D.RingWidth)
+end
+local CARD_H = MenuCardLayout.box(0, D.ChipHeight, Kit.Food.Menu.Card, D, MenuCardText.block(V)).height
+local L = MenuLayout.new(V, measure, trackH, CARD_H)
 local chipPad, gap, chipH = V.ChipPaddingX, V.RowGap, V.ChipHeight
 
--- the most category chips any place shows (every unlock held)
+-- the most tabs any place's track shows (MenuTabs.track): every unlock held, or none (the gated tabs as ghosts)
 local function mostTabs(): number
 	local most = 0
 	local function held()
 		return true
 	end
+	local function none(): any
+		return nil
+	end
 	for _, place in string.split(V.Places, ",") do
-		local n = 0
-		for _, name in MenuData.categories(V) do
-			if MenuData.tabShown(MenuData.items, name, place, held) then
-				n += 1
-			end
+		for _, attribute in { held, none } do
+			local track = MenuTabs.track(MenuData.items, MenuData.categories(V), place, attribute, "")
+			most = math.max(most, #track.labels)
 		end
-		most = math.max(most, n)
 	end
 	return most
 end
@@ -226,13 +237,13 @@ local MOST_TABS = mostTabs()
 local function at(screen, tabs: number)
 	local s = SettingsRules.scale(screen.view, V)
 	local sw, sh = screen.width, screen.view - TOPBAR
-	local contentH, listH, rows, scroll, headH = MenuLayout.fit(L, V, tabs, sh / s - 2 * V.ScreenMargin)
+	local f = MenuLayout.fit(L, V, tabs, sh / s - 2 * V.ScreenMargin)
 	local discRight = sw - V.ScreenMargin * s
-	local right, top, h = SettingsRules.panel(discRight, sh / 2, V.ButtonSize * s, contentH * s, sh, s, V)
+	local right, top, h = SettingsRules.panel(discRight, sh / 2, V.ButtonSize * s, f.contentH * s, sh, s, V)
 	return {
 		s = s, sw = sw, sh = sh, x = right - V.PanelWidth * s, y = top, w = V.PanelWidth * s, h = h,
-		contentH = contentH, listH = listH, rows = rows, scroll = scroll, headH = headH,
-		discLeft = discRight - V.ButtonSize * s,
+		contentH = f.contentH, listH = f.listH, rows = f.rows, scroll = f.scroll, headH = f.headH,
+		lines = f.lines, folded = f.folded, discLeft = discRight - V.ButtonSize * s,
 	}
 end
 
@@ -242,7 +253,7 @@ test("Kit.Food.Menu: every size on the Unit grid, the chips whole Units, the ord
 		eq(V[name] % D.Unit, 0, name .. " on the grid")
 	end
 	eq(L.cellW % D.Unit, 0, "a category chip's width")
-	eq(V.OrdersHeight, V.OrdersLines * V.LabelHeight + (V.OrdersLines - 1) * V.RowGap, "OrdersHeight: whole lines")
+	eq(V.OrdersHeight, V.OrdersLines * V.OrderRowHeight + (V.OrdersLines - 1) * V.RowGap, "OrdersHeight: whole rows")
 	for _, name in Kit.DisplaySpacing do
 		eq(V[name], D[name], name .. " copied from Kit.Display")
 	end
@@ -251,11 +262,18 @@ test("Kit.Food.Menu: every size on the Unit grid, the chips whole Units, the ord
 end)
 
 -- ---------------------------------------------------------------- the panel on the screen
+-- brief 36 answers 22 and 24: the list aims for one whole card row (on desktop), else MinListRows rows (on a phone);
+-- YOUR ORDERS' window shrinks first, a line at a time down to one, then the bar's rails fold, then YOUR ORDERS folds to
+-- its heading
+local AIM = { [DESKTOP] = "card", [PHONE] = "rows" }
 for _, screen in SCREENS do
-	test(screen.name .. ": the panel inside the margins, ButtonGap clear of the edge discs, the list whole rows", function()
+	test(screen.name .. ": the panel inside the margins, clear of the edge discs, the list whole rows at its aim", function()
 		for tabs = 1, MOST_TABS do
 			local a = at(screen, tabs)
-			local what = string.format("%s, %d chips:", screen.name, tabs)
+			local what = string.format("%s, %d tabs:", screen.name, tabs)
+			print(string.format("      %s scale %.2f, panel %.1f x %.1f px, %d item rows, %d order lines%s, tabs %s", what,
+				a.s, a.w, a.contentH * a.s, a.rows, a.lines, if a.folded then ", rails folded" else "",
+				if a.scroll then "in one scrolling row" else "in their grid"))
 			truthy(a.contentH * a.s <= a.sh - 2 * V.ScreenMargin * a.s + EPS,
 				string.format("%s the panel (%.1f px) inside the screen's margins (%.1f px)", what, a.contentH * a.s,
 					a.sh - 2 * V.ScreenMargin * a.s))
@@ -265,27 +283,54 @@ for _, screen in SCREENS do
 			eq(a.listH, L.list(a.rows), what .. " the list whole rows")
 			truthy(a.rows >= 1 and a.rows <= V.ListRows, what .. " one to ListRows rows")
 			eq(a.contentH % D.Unit, 0, what .. " the panel's height on the grid")
-			truthy(a.rows >= V.MinListRows, string.format("%s %d item rows, under MinListRows", what, a.rows))
-			print(string.format("      %s scale %.2f, panel %.1f x %.1f px, %d item rows, chips %s", what, a.s, a.w, a.h,
-				a.rows, if a.scroll then "in one scrolling row" else "in their grid"))
+			truthy(a.lines >= 0 and a.lines <= V.OrdersLines, what .. " up to OrdersLines lines of orders")
+			truthy(not a.folded or a.lines <= 1, what .. " the rails fold only once the orders are down to one line")
+			truthy(a.lines > 0 or a.folded, what .. " YOUR ORDERS folds to its heading only after the rails")
+			if AIM[screen] == "card" then
+				truthy(a.listH >= L.cardH, string.format("%s the list (%.1f) holds a card row (%.1f)", what, a.listH, L.cardH))
+			else
+				truthy(a.rows >= V.MinListRows, string.format("%s %d item rows, under MinListRows", what, a.rows))
+			end
 		end
 	end)
 end
 
-test("1920 x 1080: the list shows ListRows whole rows, the chips in their grid", function()
-	local a = at(DESKTOP, MOST_TABS)
-	eq(a.rows, V.ListRows, "rows")
-	eq(a.scroll, false, "a tall screen keeps the grid")
+test("the fit shrinks YOUR ORDERS before it folds the rails, and stops at its aim", function()
+	-- the most room: every order line, the rails shown
+	local big = MenuLayout.fit(L, V, MOST_TABS, math.huge)
+	eq(big.lines, V.OrdersLines, "a tall screen keeps every order line")
+	eq(big.folded, false, "and the rails")
+	eq(big.rows, V.ListRows, "and ListRows rows")
+	-- a screen with just room for a card row at one line fewer: the orders give that line, the rails stay
+	local _, headH = L.head(MOST_TABS)
+	local oneFewer = L.fixed(headH, V.OrdersLines - 1, false)
+	local cardRows = math.ceil((L.cardH + gap) / (V.RowHeight + gap))
+	local f = MenuLayout.fit(L, V, MOST_TABS, oneFewer + L.list(cardRows))
+	eq(f.lines, V.OrdersLines - 1, "one line fewer")
+	eq(f.folded, false, "the rails stay")
+	truthy(f.listH >= L.cardH, "a card row")
+	-- with room only once the rails fold: one line, folded
+	local folded = L.fixed(headH, 1, true)
+	f = MenuLayout.fit(L, V, MOST_TABS, folded + L.list(cardRows))
+	eq(f.lines, 1, "one line")
+	eq(f.folded, true, "the rails folded")
+	eq(L.bar(true), OrderBarRules.layout(V, true).height, "the folded bar's height")
+	-- with room only once YOUR ORDERS folds to its heading: no lines, unless a tap opened it
+	local heading = L.fixed(headH, 0, true)
+	f = MenuLayout.fit(L, V, MOST_TABS, heading + L.list(cardRows))
+	eq(f.lines, 0, "folded to its heading")
+	eq(L.orders(0), V.LabelHeight, "the heading alone")
+	eq(L.window(0), 0, "no window")
+	f = MenuLayout.fit(L, V, MOST_TABS, heading + L.list(cardRows), true)
+	eq(f.lines, 1, "opened by a tap: one line")
+	truthy(L.bar(true) < L.bar(false), "folding saves the rails' room")
 end)
 
-test("844 x 390: the chips in one scrolling row of the grid's chips, RowGap apart, once the grid would cost a row", function()
-	local a = at(PHONE, MOST_TABS)
-	eq(a.scroll, true, "the phone's chips scroll")
-	eq(select(2, L.head(MOST_TABS, true)), a.headH, "the head: the title row and one row of chips")
-	eq(L.chipsW(MOST_TABS), MOST_TABS * L.cellW + (MOST_TABS - 1) * gap, "the row's width: the grid's chips RowGap apart")
+test("844 x 390: the tabs' one scrolling row is the grid's cells, RowGap apart; one row of tabs keeps the grid", function()
+	eq(select(2, L.head(MOST_TABS, true)), V.ChipHeight + gap + trackH(1), "the head: the title row and one track row")
+	eq(L.chipsW(MOST_TABS), MOST_TABS * L.cellW + (MOST_TABS - 1) * gap, "the row's width: the grid's cells RowGap apart")
 	truthy(L.chipsW(MOST_TABS) > L.innerW, "it runs past the panel: it scrolls")
-	-- a grid of one row is the scrolling row's height: no switch is needed
-	eq(select(4, MenuLayout.fit(L, V, V.ChipColumns, PHONE.view)), false, "one row of chips keeps the grid")
+	eq(MenuLayout.fit(L, V, V.ChipColumns, PHONE.view).scroll, false, "one row of tabs keeps the grid")
 end)
 
 -- the sections down the panel (GUI units): each SectionGap from the next, PanelPadding from the panel's edges
@@ -293,7 +338,7 @@ test("both screens: the sections PanelPadding inside the panel and SectionGap ap
 	for _, screen in SCREENS do
 		local a = at(screen, MOST_TABS)
 		local spans, y = {}, V.PanelPadding
-		for _, h in { a.headH, a.listH, L.barH, L.ordersBoxH } do
+		for _, h in { a.headH, a.listH, L.bar(a.folded), L.orders(a.lines) } do
 			table.insert(spans, { y, y + h })
 			y += h + V.SectionGap
 		end
@@ -320,55 +365,76 @@ test("the category chips: every word one row inside its chip", function()
 	eq(L.cellW * V.ChipColumns + (V.ChipColumns - 1) * gap, L.innerW, "ChipColumns chips RowGap apart fill the width")
 end)
 
-test("the title row: MENU, the gift titles and notes inside the title, clear of SEND", function()
-	inChip(measure(V.SendText, "Chip"), L.sendW, "SEND")
-	local longest = ""
-	for _, item in MenuData.items do
-		if measure(item.name, "Label") > measure(longest, "Label") then
-			longest = item.name
-		end
+-- the title row's states (MenuSend.title's): ordering with gift orders off and on, picking, GIFT SENT, a refusal
+local function titles(longest: string): { { t: any, words: { string } } }
+	local S = MenuState.new(V.DefaultPlace, "")
+	local out = {}
+	local function add(words: { string })
+		table.insert(out, { t = MenuSend.title(S, longest, V), words = words })
 	end
-	local words = { V.Title, V.GiftTitleItem, string.format(V.GiftTitleTable, longest), V.GiftSent, V.GiftRefused }
+	add({ V.Title })
+	MenuState.gifts(S, true, {})
+	add({ V.Title })
+	MenuState.toggleSend(S)
+	add({ V.GiftTitleItem })
+	MenuState.pickGift(S, "")
+	add({ string.format(V.GiftTitleTable, longest) })
+	MenuState.giftResult(S, true, V.GiftSent)
+	add({ V.GiftSent })
+	local refusals = { V.GiftRefused }
 	for k, w in V do
 		if type(k) == "string" and string.sub(k, 1, 8) == "GiftWord" then
-			table.insert(words, w)
+			table.insert(refusals, w)
 		end
 	end
-	for _, giftsOn in { false, true } do
-		local titleW, _, right = L.title(giftsOn, nil)
-		for _, text in words do
-			truthy(measure(text, "Label") <= titleW + EPS, string.format("%s (%.1f) in the title (%.1f)", text,
-				measure(text, "Label"), titleW))
-		end
-		if giftsOn then
-			apart(0, titleW, L.innerW - L.sendW, L.innerW, gap, "the title and SEND")
-			eq(right, L.sendW + gap, "SEND's inset")
-		end
-	end
-end)
+	MenuState.giftResult(S, false, V.GiftRefused)
+	add(refusals)
+	return out
+end
 
-if PLACE then
-	test("the title row: MENU, TABLE | SEAT (a WhereNameMax name) and SEND one row, RowGap apart", function()
+if D.RowActionWidth ~= nil and D.IconRegular ~= nil then
+	test("the title row: every state's words inside the title, a gap from the check, where and the row action", function()
+		local actionW, checkW = D.RowActionWidth, D.IconRegular
+		inChip(measure(V.SendText, "Chip"), actionW, "SEND")
+		inChip(measure(V.CancelText, "Chip"), actionW, "CANCEL")
+		local longest = ""
+		for _, item in MenuData.items do
+			if measure(item.name, "Label") > measure(longest, "Label") then
+				longest = item.name
+			end
+		end
 		-- a WhereNameMax name in the letters of a real one, and a two-digit seat in the widest digit
 		local seed = "SKY GARDEN LOUNGE "
 		local name = string.sub(string.rep(seed, math.ceil(V.WhereNameMax / #seed)), 1, V.WhereNameMax)
-		local seat = tonumber(widest(2, "Label")) :: number
-		for _, where in { MenuLayout.where(PLACE, name, seat) :: string, MenuLayout.where(PLACE, "", seat) :: string,
-			MenuLayout.where(PLACE, name, nil) :: string } do
-			for _, giftsOn in { false, true } do
-				local titleW, whereW, right = L.title(giftsOn, where)
-				local what = string.format("%s%s:", where, if giftsOn then " with SEND" else "")
-				truthy(measure(where, "Label") <= whereW + EPS, what .. " in its box")
-				truthy(measure(V.Title, "Label") <= titleW + EPS, string.format("%s %s (%.1f) in the title (%.1f)",
-					what, V.Title, measure(V.Title, "Label"), titleW))
-				local whereX = L.innerW - right - whereW
-				within(whereX, whereX + whereW, 0, L.innerW, 0, what .. " the label in the row")
-				apart(0, titleW, whereX, whereX + whereW, gap, what .. " the title and the label")
-				if giftsOn then
-					apart(whereX, whereX + whereW, L.innerW - L.sendW, L.innerW, gap, what .. " the label and SEND")
-				end
+		local where = if PLACE then MenuLayout.where(PLACE, name, tonumber(widest(2, "Label"))) :: string else name
+		for _, case in titles(longest) do
+			local b = MenuSend.titleBox(L.innerW, actionW, gap, D.Unit, case.t, measure(where, "Label"), checkW)
+			for _, text in case.words do
+				truthy(measure(text, "Label") <= b.titleW + EPS, string.format("%s (%.1f) in the title (%.1f)", text,
+					measure(text, "Label"), b.titleW))
+			end
+			within(b.titleX, b.titleX + b.titleW, 0, L.innerW, 0, case.words[1] .. ": the title in the row")
+			if case.t.check then
+				eq(b.titleX, checkW + gap, "the title a gap after the check")
+			end
+			if b.whereW > 0 then
+				truthy(measure(where, "Label") <= b.whereW + EPS, "where in its box")
+				apart(b.titleX, b.titleX + b.titleW, b.whereX, b.whereX + b.whereW, gap, "the title and where")
+			end
+			if case.t.actionShown then
+				local right = math.max(b.titleX + b.titleW, b.whereX + b.whereW)
+				apart(0, right, L.innerW - actionW, L.innerW, gap, case.words[1] .. ": the words and the action")
 			end
 		end
+	end)
+else
+	skip("the title row's words beside the row action", "Kit.Display.RowActionWidth is not in this Kit (b5's names)")
+end
+
+if PLACE then
+	test("the title row's TABLE | SEAT words: a table and seat, a seat alone, a place alone, or none", function()
+		truthy(MenuLayout.where(PLACE, "T", 3) ~= nil and MenuLayout.where(PLACE, "", 3) ~= nil, "with a seat")
+		eq(MenuLayout.where(PLACE, "T", nil), "T", "a place's name alone")
 		eq(MenuLayout.where(PLACE, nil, nil), nil, "no name, no seat: no label")
 	end)
 else
@@ -376,77 +442,108 @@ else
 end
 
 -- ---------------------------------------------------------------- the item rows
-test("the item rows: glyph, name over English line, tag and the count's chips one row each, RowGap apart", function()
-	-- across: the glyph, the text, the count's group, each RowGap from the next, inside the list's row
-	local glyph, text, group = { 0, V.GlyphSize }, { L.textX, L.textX + L.textW }, { L.rowW - L.groupW, L.rowW }
-	apart(glyph[1], glyph[2], text[1], text[2], gap, "the glyph and the text")
-	apart(text[1], text[2], group[1], group[2], gap, "the text and the count")
-	within(group[1], group[2], 0, L.rowW, 0, "the count in the row")
-	-- down: each centred in RowHeight, inside it
-	for _, h in { V.GlyphSize, V.NameHeight + V.LabelHeight, chipH } do
-		truthy(h <= V.RowHeight, "a part inside the row's height")
-	end
-	-- inside the group: -, the count, +, RowGap apart; their words inside them
-	local minus, count, plus = { 0, chipH }, { chipH + gap, chipH + gap + L.countW }, { L.groupW - chipH, L.groupW }
-	apart(minus[1], minus[2], count[1], count[2], gap, "- and the count")
-	apart(count[1], count[2], plus[1], plus[2], gap, "the count and +")
-	truthy(measure(string.format(V.CountFormat, V.MaxPerItem, V.MaxPerItem), "Chip") <= L.countW + EPS, "10 / 10")
-	inChip(measure(V.MinusText, "Chip"), chipH, "-")
-	inChip(measure(V.PlusText, "Chip"), chipH, "+")
-	inChip(measure(V.GiftPickText, "Chip"), L.groupW, "PICK")
-	-- every item: its name whole (no cut) with its tag RowGap after it, inside the text's width; its English line too
+-- the MENU card's inner width, as MenuCard.box makes it in the item list (RingWidth in from each side, Card.Columns a row)
+local CARD = Kit.Food.Menu.Card
+local cardInnerW = MenuCardLayout.width(L.rowW - 2 * D.RingWidth, CARD.Columns, D) - 2 * D.RowGap
+
+-- brief 36 answers 23 and 25: a name stays one row, shrunk to fit the card down to NameMinTextSize; an English line stays
+-- one row at the Label size; nothing overflows at its floor (the test lists any that does).
+test("the MENU cards: every name one row, shrunk to fit down to NameMinTextSize; every English line one row", function()
+	eq(V.NameMinTextSize, D.LabelTextSize, "the name's floor is the Label size")
+	local shrunk, over = {}, {}
 	for _, item in MenuData.items do
-		local nameW, tagX = L.name(item.name, item.tag)
-		local full = measure(item.name, "Chip")
-		truthy(full <= nameW + EPS, string.format("%s (%.1f) cut to %.1f", item.name, full, nameW))
-		if item.tag then
-			local tagW = L.tagW(item.tag)
-			eq(tagX, nameW + gap, item.name .. ": its tag RowGap after the name")
-			truthy(tagX + tagW <= L.textW + EPS, string.format("%s: its tag ends at %.1f past %.1f", item.name,
-				tagX + tagW, L.textW))
-			truthy(measure(item.tag, "Label") + 2 * gap <= tagW + EPS, item.tag .. ": RowGap inside its ring")
+		-- the tag stands on the picture's corner (answer 25), RowGap in from its edges: the name has the card's width
+		local n = MenuCardText.name(measure(item.name, "Chip"), 0, cardInnerW, gap, D.ChipTextSize, V.NameMinTextSize)
+		truthy(n.px <= D.ChipTextSize and n.px >= V.NameMinTextSize, item.name .. ": its size between floor and Chip")
+		if item.tag ~= nil then
+			truthy(L.tagW(item.tag) + 2 * gap <= cardInnerW + EPS, item.name .. ": its tag inside the picture")
+			truthy(D.TagHeight + 2 * gap <= Kit.Food.Menu.Card.PictureHeight, item.name .. ": its tag inside the picture")
+		end
+		if n.px < D.ChipTextSize then
+			table.insert(shrunk, string.format("%s %dpx", item.name, n.px))
+		end
+		if not n.fits then
+			table.insert(over, string.format("name %s (%.1f in %.1f at %dpx)", item.name,
+				measure(item.name, "Chip") * n.px / D.ChipTextSize, n.room, n.px))
 		end
 		local english = measure(item.english, "Label")
-		truthy(english <= L.textW + EPS, string.format("%s's English (%.1f) past the text's %.1f", item.name, english,
-			L.textW))
+		if english > cardInnerW + EPS then
+			table.insert(over, string.format("English %s (%.1f in %.1f)", item.english, english, cardInnerW))
+		end
 	end
-	print(string.format("      the text column %.1f", L.textW))
+	print(string.format("      the card's text %.1f wide; shrunk: %s", cardInnerW,
+		if #shrunk > 0 then table.concat(shrunk, ", ") else "none"))
+	print(string.format("      OVERFLOW at the floor: %s", if #over > 0 then table.concat(over, "; ") else "none"))
+	eq(#over, 0, "names and English lines overflowing at their floor")
 end)
 
-test("the gift table rows and the list's notes: one row each, clear of the SEND chip", function()
-	inChip(measure(V.GiftToText, "Chip"), L.toW, "a table's SEND")
-	apart(0, L.targetW, L.rowW - L.toW, L.rowW, gap, "a table's words and its SEND")
-	truthy(measure(string.format(V.TableFormat, widest(3, "Chip")), "Chip") <= L.targetW, "a table's name")
-	truthy(measure(string.format(V.SeatedFormat, tonumber(widest(2, "Label"))), "Label") <= L.targetW, "its seated count")
+test("a name shrinks just enough, never below its floor; its tag a gap after it", function()
+	local n = MenuCardText.name(100, 0, 200, 8, 14, 12)
+	eq(n.px, 14, "a name that fits keeps the Chip size")
+	eq(n.tagX, 100 + 8, "the tag a gap after it")
+	n = MenuCardText.name(140, 30, 160, 8, 14, 12)
+	eq(n.px, 12, "shrunk to fit beside the tag")
+	truthy(n.fits and n.width <= n.room, "and it fits")
+	n = MenuCardText.name(300, 0, 160, 8, 14, 12)
+	eq(n.px, 12, "never below the floor")
+	eq(n.fits, false, "and still too wide")
+	eq(n.width, 160, "cut to the room")
+	local b = MenuCardText.block(V)
+	eq(b.nameRows + b.englishRows, 2, "one row each")
+end)
+
+if D.RowActionWidth ~= nil then
+	test("the MENU cards: the stepper and PICK (RowActionWidth) inside a card's footer", function()
+		truthy(D.RowActionWidth <= cardInnerW + EPS, string.format("%.1f in %.1f", D.RowActionWidth, cardInnerW))
+		truthy(measure(V.GiftPickText, "Chip") + 2 * chipPad <= D.RowActionWidth + EPS, "PICK in its action")
+	end)
+else
+	skip("the MENU cards' stepper and PICK", "Kit.Display.RowActionWidth is not in this Kit (b5's names)")
+end
+
+if D.RowActionWidth ~= nil and D.IconRegular ~= nil then
+	test("the gift rows: the icon, a table's name over its seated count, and SEND, a gap apart", function()
+		local actionW, iconW = D.RowActionWidth, D.IconRegular
+		inChip(measure(V.GiftToText, "Chip"), actionW, "a table's SEND")
+		local textX = iconW + gap
+		local textW = L.rowW - textX - actionW - gap
+		apart(0, iconW, textX, textX + textW, gap, "the icon and the words")
+		apart(textX, textX + textW, L.rowW - actionW, L.rowW, gap, "the words and SEND")
+		truthy(measure(string.format(V.TableFormat, widest(3, "Chip")), "Chip") <= textW, "a table's name")
+		truthy(measure(string.format(V.SeatedFormat, tonumber(widest(2, "Label"))), "Label") <= textW, "its seated count")
+		truthy(measure(V.GiftSentStatus, "Label") <= actionW, "SENT in the action's column")
+		for _, item in MenuData.items do
+			truthy(measure(item.name, "Chip") <= textW + EPS, item.name .. " on the sent gift's row")
+		end
+		truthy(measure(string.format(V.GiftSentToFormat, string.format(V.TableFormat, widest(3, "Label"))), "Label")
+			<= textW, "TO TABLE on the sent gift's row")
+		truthy(iconW <= V.RowHeight, "the icon inside the row")
+	end)
+else
+	skip("the gift rows", "Kit.Display.RowActionWidth is not in this Kit (b5's names)")
+end
+
+test("the list's notes: one row each", function()
 	for _, words in { V.GiftNoTables, V.NoItems } do
 		truthy(measure(words, "Label") <= L.rowW, words .. " in the list")
 	end
 end)
 
 -- ---------------------------------------------------------------- the order bar and YOUR ORDERS
-test("the counters: YOU and TABLE at their widest, one row each, RowGap apart", function()
+test("the order bar (OrderBarRules): YOU and TABLE at their widest in their columns; ORDER, CHECK and JOIN in theirs", function()
+	local B = OrderBarRules.layout(V)
+	eq(L.bar(false), B.height, "the panel's bar section is the bar's height")
 	local you = string.format(V.OpenPlayerFormat, V.MaxOpenPerPlayer, V.MaxOpenPerPlayer)
 	local three = tonumber(widest(3, "Label"))
-	local tableW = string.format(V.OpenTableFormat, three, three)
-	for _, text in { you, tableW } do
-		truthy(measure(text, "Label") <= L.counterW + EPS, string.format("%s (%.1f) in %.1f", text, measure(text,
-			"Label"), L.counterW))
+	for _, text in { you, string.format(V.OpenTableFormat, three, three) } do
+		truthy(measure(text, "Label") <= B.columnW + EPS, string.format("%s (%.1f) in %.1f", text, measure(text,
+			"Label"), B.columnW))
 	end
-	eq(2 * L.counterW + gap, L.innerW, "the two halves RowGap apart across the bar")
-end)
-
-test("ORDER, CHECK and JOIN: one row each, RowGap apart, filling the bar; ORDER whole Units", function()
-	for _, join in { false, true } do
-		local orderW = L.orderW(join)
-		local total = orderW + gap + L.buttonW + (if join then gap + L.buttonW else 0)
-		eq(total, L.innerW, "the bar's width" .. (if join then " with JOIN" else ""))
-		eq(orderW % D.Unit, 0, "ORDER's width on the grid")
-		for _, words in { string.format(V.OrderFormat, V.MaxPerOrder), V.HeldWordPlayerFull, V.HeldWordTableFull } do
-			inChip(measure(words, "Chip"), orderW, words .. (if join then " beside JOIN" else ""))
-		end
+	for _, words in { string.format(V.OrderItemsFormat, V.MaxPerOrder), V.HeldWordPlayerFull, V.HeldWordTableFull } do
+		inChip(measure(words, "Chip"), B.innerW, words)
 	end
-	inChip(measure(V.CheckText, "Chip"), L.buttonW, "CHECK")
-	inChip(measure(V.JoinText, "Chip"), L.buttonW, "JOIN")
+	inChip(measure(V.CheckText, "Chip"), B.halfW, "CHECK")
+	inChip(measure(V.JoinText, "Chip"), B.halfW, "JOIN")
 end)
 
 test("an open order's line: its first item, then +N MORE for its other kinds", function()
@@ -475,7 +572,7 @@ test("YOUR ORDERS: the heading, the words and the state one row each, the state 
 	end
 	local wordsW = L.rowW - L.stateW - gap
 	truthy(measure(V.CheckThanks, "Label") <= wordsW, "THANK YOU in the words' column")
-	-- the longest first item at MaxPerItem, and +9 MORE: one row beside the state
+	-- the longest first item at MaxPerItem, and +9 MORE: one row of Chip text beside the state
 	local longest = ""
 	for _, item in MenuData.items do
 		if measure(item.name, "Label") > measure(longest, "Label") then
@@ -485,11 +582,11 @@ test("YOUR ORDERS: the heading, the words and the state one row each, the state 
 	local more = tonumber(widest(1, "Label")) :: number
 	local line = string.format(V.OrderLineFormat, V.MaxPerItem, longest) .. V.OrderLineSeparator
 		.. string.format(V.MoreFormat, more)
-	truthy(measure(line, "Label") <= wordsW + EPS, string.format("%s (%.1f) in the words' %.1f", line,
-		measure(line, "Label"), wordsW))
+	truthy(measure(line, "Chip") <= wordsW + EPS, string.format("%s (%.1f) in the words' %.1f", line,
+		measure(line, "Chip"), wordsW))
 	apart(0, wordsW, L.rowW - L.stateW, L.rowW, gap, "the words and the state")
-	eq(L.ordersBoxH, V.LabelHeight + gap + V.OrdersLines * V.LabelHeight + (V.OrdersLines - 1) * gap,
-		"the heading over OrdersLines whole lines")
+	eq(L.orders(V.OrdersLines), V.LabelHeight + gap + V.OrdersHeight, "the heading over OrdersLines whole rows")
+	eq(L.window(1), V.OrderRowHeight, "one scrolling line")
 end)
 
 -- ---------------------------------------------------------------- the world text

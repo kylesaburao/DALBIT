@@ -15,11 +15,17 @@
 --   MenuState.toggleSend(S)          the SEND chip: starts picking a gift's item, or cancels a gift being picked
 --   MenuState.pickGift(S, key)       a gift's item picked: on to its table
 --   MenuState.endGift(S)             back to ordering (a gift sent, or gift orders gone off)
+--   MenuState.sendGift(S, target) -> string?   a gift table's SEND: the picked item's key (nil with none), kept with the
+--                                    table's name until the server's GiftResult; back to ordering
+--   MenuState.giftResult(S, sent, words) -> number   the server's GiftResult: a note of kind Sent (the gift that went is
+--                                    `sent` until the note goes) or Refused, holding the title; returns its token
 --   MenuState.gifts(S, on, targets)  the server's Gifts: whether gift orders are on and the tables a gift may go to; a
 --                                    gift being picked ends when they go off
---   MenuState.note(S, words) -> number   a note holds the title; returns its token, so an older note's timer does not
---                                    clear a newer one (MenuState.clearNote)
---   MenuState.clearNote(S, token) -> boolean   the note of `token` goes, unless a newer one holds the title (false)
+--   MenuState.Note                   a note's kinds: Sent (GIFT SENT), Refused (a refusal's strip)
+--   MenuState.note(S, words, kind?) -> number   a note (Refused when no kind) holds the title; returns its token, so an
+--                                    older note's timer does not clear a newer one (MenuState.clearNote)
+--   MenuState.clearNote(S, token) -> boolean   the note of `token` goes (and the gift it reports), unless a newer one
+--                                    holds the title (false); a refusal's CANCEL passes S.noteToken
 -- ModuleScript at ReplicatedStorage.DalbitFood.MenuState. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/MenuState.luau in the project folder.
 local MenuData = require("./MenuData")
@@ -32,10 +38,17 @@ MenuState.Mode = table.freeze({
 	GiftTable = "GiftTable",
 })
 
+MenuState.Note = table.freeze({
+	Sent = "Sent",
+	Refused = "Refused",
+})
+
 -- a table a gift may go to, as the server's Gifts lists it
 export type Target = { key: string, name: string, seated: number }
 -- an open order as the server's Orders sends it (MenuServer)
 export type Entry = { id: number, items: { [string]: number }, state: string, step: string? }
+-- a gift sent: its item's key and the name of the table it went to
+export type Gift = { item: string, target: string }
 
 export type State = {
 	tableKey: string?, -- the table the panel is open at
@@ -46,6 +59,9 @@ export type State = {
 	giftsOn: boolean, -- whether the server has gift orders on
 	targets: { Target }, -- the tables a gift may go to
 	note: string?, -- a message holding the title (a gift's result)
+	noteKind: string?, -- the note's kind (one of MenuState.Note)
+	pending: Gift?, -- the gift sent to the server, until its GiftResult
+	sent: Gift?, -- the gift the server took, while its GIFT SENT note holds the title
 	where: string?, -- where the player sits as OpenMenu named it, for a place with no Dine folder
 	noteToken: number, -- counts notes
 	ordersAt: { [string]: { Entry } }, -- table key -> its open orders as last sent
@@ -64,6 +80,9 @@ function MenuState.new(place: string, category: string): State
 		giftsOn = false,
 		targets = {},
 		note = nil,
+		noteKind = nil,
+		pending = nil,
+		sent = nil,
 		where = nil,
 		noteToken = 0,
 		ordersAt = {},
@@ -74,12 +93,14 @@ function MenuState.new(place: string, category: string): State
 end
 
 function MenuState.openAt(S: State, key: string, place: string, where: string?)
-	S.tableKey, S.mode, S.giftItem, S.note = key, MenuState.Mode.Order, nil, nil
+	S.tableKey, S.mode, S.giftItem = key, MenuState.Mode.Order, nil
+	S.note, S.noteKind, S.sent = nil, nil, nil
 	S.place, S.where = place, where
 end
 
 function MenuState.close(S: State)
-	S.tableKey, S.mode, S.giftItem, S.note = nil, MenuState.Mode.Order, nil, nil
+	S.tableKey, S.mode, S.giftItem = nil, MenuState.Mode.Order, nil
+	S.note, S.noteKind, S.sent = nil, nil, nil
 end
 
 function MenuState.openHere(S: State): MenuData.Open?
@@ -101,7 +122,8 @@ end
 
 function MenuState.toggleSend(S: State)
 	S.mode = if S.mode == MenuState.Mode.Order then MenuState.Mode.GiftItem else MenuState.Mode.Order
-	S.giftItem, S.note = nil, nil
+	S.giftItem = nil
+	S.note, S.noteKind, S.sent = nil, nil, nil
 end
 
 function MenuState.pickGift(S: State, key: string)
@@ -112,6 +134,13 @@ function MenuState.endGift(S: State)
 	S.mode, S.giftItem = MenuState.Mode.Order, nil
 end
 
+function MenuState.sendGift(S: State, target: Target): string?
+	local item = S.giftItem
+	S.pending = if item ~= nil then { item = item, target = target.name } else nil
+	MenuState.endGift(S)
+	return item
+end
+
 function MenuState.gifts(S: State, on: boolean, targets: { Target })
 	S.giftsOn = on
 	S.targets = targets
@@ -120,17 +149,24 @@ function MenuState.gifts(S: State, on: boolean, targets: { Target })
 	end
 end
 
-function MenuState.note(S: State, words: string): number
+function MenuState.note(S: State, words: string, kind: string?): number
 	S.noteToken += 1
 	S.note = words
+	S.noteKind = if kind ~= nil then kind else MenuState.Note.Refused
 	return S.noteToken
+end
+
+function MenuState.giftResult(S: State, sent: boolean, words: string): number
+	S.sent = if sent then S.pending else nil
+	S.pending = nil
+	return MenuState.note(S, words, if sent then MenuState.Note.Sent else MenuState.Note.Refused)
 end
 
 function MenuState.clearNote(S: State, token: number): boolean
 	if S.noteToken ~= token then
 		return false
 	end
-	S.note = nil
+	S.note, S.noteKind, S.sent = nil, nil, nil
 	return true
 end
 

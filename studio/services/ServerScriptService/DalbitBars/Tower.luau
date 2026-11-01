@@ -1,4 +1,4 @@
--- The DALBIT CHAMPAGNE TOWER's life (phase 6b2, decisions 34, 73; Kit.Bars.Tower): delivered, it stands at its booth
+-- The CHAMPAGNE TOWER's life (phase 6b2, decisions 34, 73; Kit.Bars.Tower): delivered, it stands at its booth
 -- with a POUR prompt for the guest who ordered it; the pour hands a coupe to everyone seated there and to the orderer
 -- and starts their group toast (builder2's Toast.start, kind Kind); it goes once its seats have stood empty for Clear
 -- seconds, or when another comes to the same booth. The logic runs on a world of functions, so the offline tests
