@@ -3,7 +3,8 @@
 -- EatHold's act context and a world of functions, no Roblox API, so the offline tests (tests/hand.luau) drive every rule,
 -- a contested grab between two diners included. One thing in hand (C3): the held record is EatHold's, with the hand's
 -- fields (hand, utensil, from, grill); the utensil follows the item (Hand.UTENSIL_FOR: the auto-swap at the tool rest
--- needs no act), and the scissors are a utensil held with nothing in hand.
+-- needs no act), and the scissors are a utensil held with nothing in hand. A lift goes into the hand through ctx.hold, so
+-- EatFood's hook gives held food its bites (Kit.Food.Eat.Bites); a morsel's portion leaves its dish on the first bite.
 --   Pick: an entry (HandRules.lift: whole, or one morsel, spoonful, strip, side or leaf off a dish that stays) or a grill
 --     piece (HandRules.grillLift; it leaves the grill as a frozen Piece entry in the hand, HeldFrom its grill ref). A
 --     target someone else holds snaps to the nearest free one like it within Kit.Food.Hand.SnapRadius of it, else the
@@ -125,7 +126,7 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules): HandActs
 
 	local function take(char: Diner, rec: Rec)
 		scissors[char] = nil
-		held[char] = rec
+		ctx.hold(char, rec)
 		world.setHeld(char, rec.item, rec.hand)
 		world.setHand(char, rec.utensil, rec.from)
 		ctx.emit(char, A.Pick, rec.item)

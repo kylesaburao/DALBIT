@@ -1,8 +1,8 @@
 --!strict
 -- The food acts' rules (phase 6b3-B3, brief 31; brief 22 item 43; docs/detail-notes/6b/interfaces.md "6b3" C1, C2, C3
 -- and C6): eating to your own mouth and feeding another diner, the lettuce wrap built on a plate, the dip, the jobs
--- the scrap dish and the stew pot post, food back on the table when a diner stands, and the portions a held item or a shared dish gives. Pure Luau with
--- no Roblox API: facts and values are passed in, so Eat's server side (EatFood) and the offline tests share one set of
+-- the scrap dish and the stew pot post, food back on the table when a diner stands, the bites a held food gives and the
+-- portions a shared dish gives. Pure Luau with no Roblox API: facts and values are passed in, so Eat's server side (EatFood) and the offline tests share one set of
 -- rules. Item kinds are Hand.ITEM's, reasons Hand.REASON's (and WHY's own); the caller reads spot kinds (Spots.KIND)
 -- and a spot's room (Spots.room).
 --
@@ -12,12 +12,21 @@
 --   FoodActRules.WHY                     the reasons beside Hand.REASON: Drink (a drink's Eat is a sip, EatDrinks')
 --   FoodActRules.JOB                     the job kinds the food acts post (C6's Service.KIND names): EmptyScrap, ClearPot
 --   FoodActRules.FOOD / DIPPABLE / WRAPPABLE   sets of Hand.ITEM kinds: eaten by mouth; dipped; folded into a wrap
+--   FoodActRules.WHOLE / VESSEL          sets of Hand.ITEM kinds: always the whole entry in hand (a piece, a wrap: gone
+--       on the last bite); eaten from the dish held in hand (a rice bowl: its Level shows the bites, it goes back empty)
+--   FoodActRules.BITES                   Kit.Food.Eat.Bites' key beside the kinds: Default
 --   FoodActRules.heldKind(recordKind, sourceKind, names) -> ItemKind?   the Hand.ITEM a held record is: its own kind when
 --       it is one, else the held kind Eat's hold gives (names.Food, Glass, Bottle) read with the dish it came from
 --       (names.Piece a taken grill piece, names.Stew a spoonful, names.Dish the dishes a morsel comes from)
 --   FoodActRules.entryKind(entry, names) -> ItemKind?   the Hand.ITEM an entry is when picked whole: a leaf by its
 --       recipe, a taken piece, a glass or a bottle; nil for a shared dish (a morsel or a spoonful comes off it)
---   FoodActRules.bitesFor(kind, portions) -> number     the bites a held item gives (portions.Bites, 1 when unnamed)
+--   FoodActRules.checkBites(bites) -> ok, why?          Kit.Food.Eat.Bites is usable: a Default and every count a whole
+--       number of at least 1
+--   FoodActRules.bitesFor(kind, bites) -> number         the bites a held food gives (bites[kind], else bites.Default)
+--   FoodActRules.biteStep(f) -> BiteStep                 what one bite does (every bite of every food is one): the bites
+--       left, whether the hand is then empty, a portion off the dish (the first bite of a morsel lifted off a shared
+--       dish), the whole entry gone (the last bite of a WHOLE or wholly held item), the share eaten a VESSEL shows, or
+--       the scale (left / total) the held food shows
 --   FoodActRules.dishPortions(foodKind, portions) -> number?   the morsels a shared dish gives (portions.Dish)
 --   FoodActRules.levelFor(levels, eaten) -> level       the level a dish shows with that share (0..1) eaten: the last
 --       level only when all is gone
@@ -27,8 +36,9 @@
 --   FoodActRules.joinWrap(keys) -> string / splitWrap(s) -> { string }    the Wrap attribute (Hand.SEP between keys)
 --   FoodActRules.backOnStand(kind) -> boolean           a held item that goes back when its holder stands (food, not a
 --       drink, C3)
--- Types: ItemKind, Portions, Names, EntryFacts, EatFacts, FeedFacts, DipFacts, WrapFacts, SpoonFacts, Candidate.
--- Values: Kit.Food.Eat.Portions (passed in as portions), Kit.Food.Models.Levels (levels).
+-- Types: ItemKind, Bites, Portions, BiteFacts, BiteStep, Names, EntryFacts, EatFacts, FeedFacts, DipFacts, WrapFacts,
+-- SpoonFacts, Candidate.
+-- Values: Kit.Food.Eat.Bites (bites), Kit.Food.Eat.Portions (portions), Kit.Food.Models.Levels (levels).
 -- ModuleScript at ReplicatedStorage.DalbitFood.FoodActRules. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/FoodActRules.luau.
 
@@ -38,8 +48,24 @@ local FoodActRules = {}
 
 -- a Hand.ITEM value, kept as a string so the type resolves under both requires
 export type ItemKind = string
--- Kit.Food.Eat.Portions: bites by held kind, morsels by shared dish (FoodKind)
-export type Portions = { Bites: { [string]: number }, Dish: { [string]: number } }
+-- Kit.Food.Eat.Bites: bites by held Hand.ITEM kind, and BITES.Default for a kind not named
+export type Bites = { [string]: number }
+-- Kit.Food.Eat.Portions: morsels by shared dish (FoodKind)
+export type Portions = { Dish: { [string]: number } }
+-- one bite of a held food: its Hand.ITEM kind, whether its entry itself is in hand (EatHand's whole), the bites taken
+-- with this one and the bites it gives
+export type BiteFacts = { kind: ItemKind, whole: boolean, taken: number, total: number }
+-- left: bites left; done: the hand is empty; portion: take one portion off the dish it came from; consume: the entry is
+-- eaten; eaten: the share (0..1) a VESSEL shows, else nil; scale: the held food's size (left / total), nil for a VESSEL
+-- or once done
+export type BiteStep = {
+	left: number,
+	done: boolean,
+	portion: boolean,
+	consume: boolean,
+	eaten: number?,
+	scale: number?,
+}
 -- the names the legacy hold and the entries use (Kit.Food.Eat.Piece, EatNames.HELD and KIND, FoodModels.NAME.Leaf)
 export type Names = {
 	Piece: string,
@@ -98,6 +124,12 @@ end
 FoodActRules.FOOD = set({ I.Piece, I.Side, I.Morsel, I.Spoonful, I.Wrap, I.Rice, I.Leaf })
 FoodActRules.DIPPABLE = set({ I.Piece, I.Wrap })
 FoodActRules.WRAPPABLE = set({ I.Piece, I.Side, I.Morsel })
+FoodActRules.WHOLE = set({ I.Piece, I.Wrap })
+FoodActRules.VESSEL = set({ I.Rice })
+
+FoodActRules.BITES = table.freeze({
+	Default = "Default",
+})
 
 local function isItem(kind: string): boolean
 	return (I :: any)[kind] == kind
@@ -138,9 +170,43 @@ function FoodActRules.entryKind(entry: EntryFacts, names: Names): ItemKind?
 	return nil
 end
 
-function FoodActRules.bitesFor(kind: ItemKind, portions: Portions): number
-	local n = portions.Bites[kind]
-	return if n ~= nil and n >= 1 then n else 1
+local function isCount(n: unknown): boolean
+	return type(n) == "number" and n >= 1 and n == math.floor(n)
+end
+
+function FoodActRules.checkBites(bites: Bites): (boolean, string?)
+	if not isCount(bites[FoodActRules.BITES.Default]) then
+		return false, "no " .. FoodActRules.BITES.Default .. " count"
+	end
+	for kind, n in bites do
+		if not isCount(n) then
+			return false, kind .. " is not a whole number of bites"
+		end
+	end
+	return true, nil
+end
+
+function FoodActRules.bitesFor(kind: ItemKind, bites: Bites): number
+	local n = bites[kind]
+	if n ~= nil then
+		return n
+	end
+	return bites[FoodActRules.BITES.Default]
+end
+
+function FoodActRules.biteStep(f: BiteFacts): BiteStep
+	local left = math.max(0, f.total - f.taken)
+	local done = left == 0
+	local vessel = FoodActRules.VESSEL[f.kind] == true
+	local whole = f.whole or FoodActRules.WHOLE[f.kind] == true
+	return {
+		left = left,
+		done = done,
+		portion = f.taken == 1 and not whole,
+		consume = done and whole and not vessel,
+		eaten = if vessel then math.min(1, f.taken / f.total) else nil,
+		scale = if vessel or done then nil else left / f.total,
+	}
 end
 
 function FoodActRules.dishPortions(foodKind: string?, portions: Portions): number?

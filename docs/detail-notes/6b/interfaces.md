@@ -618,9 +618,16 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
 - Eat (its hold module) is the one writer. Character attributes (`Hand.ATTR`): `HeldItem` and `HeldKind` (as today;
   kinds `Hand.ITEM`: Strip, Piece, Side, Morsel, Spoonful, Wrap, Leaf, Rice, Glass, Cup, Bottle, Water, Dish, Card),
   `Utensil` (`Hand.UTENSIL`: Chopsticks, Tongs, Spoon, Scissors, None; the resting default is Chopsticks), `HeldFrom`
-  (`Hand.ref(key, id)`, the return target, or the spot it was lifted from), `HeldFill` (0..1, a held glass or bottle), `Dipped`
-  (boolean), `Wrap` (the wrapped item keys joined by `Hand.SEP`), `Pouring` (the target glass's ref while a pour
+  (`Hand.ref(key, id)`, the return target, or the spot it was lifted from), `HeldFill` (0..1, a held glass or bottle),
+  `HeldBitesLeft` (`Hand.ATTR.BitesLeft`: the bites a held food has left, `Kit.Food.Eat.Bites` by its kind at the pick,
+  one less per bite; unset for a drink and once the hand is empty), `Dipped` (boolean), `Wrap` (the wrapped item keys joined by `Hand.SEP`), `Pouring` (the target glass's ref while a pour
   runs, else unset), `SipAt` (as today). The welded Model `Held` shows it.
+- Bites: every food is several bites (brief 31, the user: "I want all food to support multi bite"; no single-bite path).
+  Each bite is one Act bite (the Hand remote's Eat or Feed, or the Act remote's bite): one `SipAt` on the eater (so one
+  MealComplete bite), `HeldBitesLeft` one lower, and the `Held` model trimmed to left / total of its full size (a rice
+  bowl shows its Level instead). The last bite empties the hand: a piece, a side or leaf held whole, and a wrap with all
+  it holds, are eaten; a morsel's portion leaves its shared dish on its first bite. Feeding another diner is the same
+  bite, its SipAt on the diner fed.
 - The utensil follows the item (`Hand.UTENSIL_FOR[itemKind]`): Strip -> Tongs, Piece, Side, Morsel, Rice, Wrap ->
   Chopsticks, Spoonful (stew, bingsu, soups, rice dishes) -> Spoon, drinks -> None (the glass itself). Picking up the
   scissors from the rest makes Utensil Scissors with nothing held; a swap happens at the rest with no extra act.
