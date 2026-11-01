@@ -17,6 +17,8 @@
 --   CONFETTI       the confetti burst, once per new ConfettiAt within ClubLightsConfig.ConfettiWindow
 --                  (ClubLightsRules.confetti), through the hook below; the running cue goes on;
 --   AUTO           nothing: the cue is cleared and the show is the music's.
+-- It sets the local player's ClubLightsNames.Player.Running to the kind it shows while a cue runs (unset when it ends:
+-- BLACKOUT DROP at its drop, LASER SWEEP after its bars), so the STAFF panel lights what the rig shows.
 -- While a cue runs it steps each Heartbeat and writes only what changed, so a rig streaming back in (with Build's
 -- Music) takes the cue again on the next frame; with no cue it is idle. The set's track (its key, TimePosition, cue
 -- map, tempo) is ClubRig's ObjectValue Music's player, its cue map and tempo ClubLife's CueMap_ and Tempo_ attributes.
@@ -70,8 +72,9 @@ local mapText: string? = nil -- the cue map track.cues was parsed from
 local rig: Model? = nil
 local machines: { [ParticleEmitter]: true } = {}
 local fogged: { [ParticleEmitter]: Held } = {}
--- cue: whether this script has set the rig's Cue; confetti: the last ConfettiAt this client took
-local show = { fog = false, sweep = false, cue = false, confetti = nil :: number? }
+-- cue: whether this script has set the rig's Cue; confetti: the last ConfettiAt this client took; running: the kind
+-- published on the local player (Player.Running)
+local show = { fog = false, sweep = false, cue = false, confetti = nil :: number?, running = nil :: string? }
 local life: Instance? = nil
 local lifeConn: RBXScriptConnection? = nil
 local stepping: RBXScriptConnection? = nil
@@ -108,6 +111,14 @@ local function sweep(on: boolean)
 	if on ~= show.sweep then
 		show.sweep = on
 		player:SetAttribute(Names.Player.Sweep, if on then true else nil)
+	end
+end
+
+-- the kind running, published on the local player when it changes
+local function running(kind: string?)
+	if kind ~= show.running then
+		show.running = kind
+		player:SetAttribute(Names.Player.Running, kind)
 	end
 end
 
@@ -201,6 +212,7 @@ end
 -- hands the rig back and goes idle (a FOG BLAST puff, its own channel, blows on)
 local function stop()
 	sweep(false)
+	running(nil)
 	if show.cue then
 		cue(CUE.Music)
 		show.cue = false
@@ -216,6 +228,7 @@ local function step()
 	local shown, kind = Rules.step(latch, published, workspace:GetServerTimeNow(), trackNow(), Config)
 	cue(shown)
 	sweep(kind == K.Sweep)
+	running(kind)
 	if kind == nil then
 		stop()
 	end

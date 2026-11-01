@@ -4,8 +4,9 @@
 -- ReplicatedStorage.DalbitClub's ClubLightsNames (KINDS, in its order, each showing its Label: BLACKOUT DROP, STROBE
 -- BURST, LASER SWEEP, FOG BLAST, AUTO, CONFETTI), two to a row in an equal grid (ui.actions, as TELEPORT: the longer
 -- labels don't fit a third of the row). An action asks for ("Lights", its kind); the server hands it to the club's
--- ClubLights.request. It works on event nights too (no lock). The cue running (ReplicatedStorage.ClubLife's Kind and
--- Until, ClubLightsNames.Attr; LightsRow.lit) is lit, else AUTO, and the heading names it on the right. FOG BLAST and
+-- ClubLights.request. It works on event nights too (no lock). The cue this client's ClubLightsRig shows (the local
+-- player's ClubLightsNames.Player.Running, the rig's own end: BLACKOUT DROP at its drop, LASER SWEEP after its bars;
+-- LightsRow.lit) is lit, else AUTO, and the heading names it on the right. FOG BLAST and
 -- CONFETTI are momentary actions beside the cue, each on its own channel: lit from its time stamp (FogAt, ConfettiAt)
 -- for its length (ClubLightsConfig.FogSeconds, ClubBlastsConfig.Confetti.Seconds; LightsRow.window), then at rest. It
 -- follows the state, never the tap.
@@ -15,10 +16,11 @@
 --   PanelLights.labels(club) -> { string }   the actions' labels, in KINDS' order
 --   PanelLights.new(ui, parent, club, changed) -> PanelUi.Section
 --     ui: PanelUi's kit; parent: the panel's list; club: PanelLights.club's; changed: the panel's refresh, called when
---     ClubLife arrives, when its Kind, Until, FogAt or ConfettiAt changes, and when the running cue or a momentary
---     action's window ends (its connections and its one wake in ui.scope).
+--     ClubLife arrives, when its FogAt or ConfettiAt or the player's Running changes, and when a momentary action's
+--     window ends (its connections, its finder and its one wake in ui.scope).
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelLights. Mirror of studio/sky/client/PanelLights.luau in the project
 -- folder.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local N = require("./SkyNames")
@@ -66,18 +68,18 @@ function PanelLights.new(ui: PanelUi.Ui, parent: Instance, club: Club, changed: 
 		ui.ask(N.Request.Lights, names.KINDS[index])
 	end)
 
+	local player = Players.LocalPlayer
+	local RUNNING = names.Player.Running
 	local life: Instance? = nil -- ReplicatedStorage.ClubLife, once it is here
-	local wake: thread? = nil -- the refresh when the running cue or a momentary action's window next ends
+	local wake: thread? = nil -- the refresh when a momentary action's window next ends
 	local function stopWake()
 		if wake ~= nil then
 			task.cancel(wake)
 			wake = nil
 		end
 	end
-	local function read(): (string, number?)
-		local kind = if life ~= nil then life:GetAttribute(A.Kind) else nil
-		local untilAt = if life ~= nil then life:GetAttribute(A.Until) else nil
-		return LightsRow.lit(kind, untilAt, workspace:GetServerTimeNow(), AUTO)
+	local function read(): string
+		return LightsRow.lit(player:GetAttribute(RUNNING), AUTO)
 	end
 	-- a momentary action's seconds left lit, or nil
 	local function momentLeft(m: Moment): number?
@@ -86,9 +88,12 @@ function PanelLights.new(ui: PanelUi.Ui, parent: Instance, club: Club, changed: 
 	end
 	local function stateChanged()
 		stopWake()
-		local _, left = read()
+		local left: number? = nil
 		for _, m in moments do
-			left = LightsRow.soonest(left, momentLeft(m))
+			local l = momentLeft(m)
+			if l ~= nil and (left == nil or l < left) then
+				left = l
+			end
 		end
 		if left ~= nil then
 			wake = task.delay(left, function()
@@ -99,10 +104,11 @@ function PanelLights.new(ui: PanelUi.Ui, parent: Instance, club: Club, changed: 
 		changed()
 	end
 	ui.scope:add(stopWake)
+	ui.scope:add(player:GetAttributeChangedSignal(RUNNING):Connect(stateChanged))
 	local finder = task.spawn(function()
 		local found = ReplicatedStorage:WaitForChild(club.life)
 		life = found
-		for _, attr in { A.Kind, A.Until, A.FogAt, A.ConfettiAt } do
+		for _, attr in { A.FogAt, A.ConfettiAt } do
 			ui.scope:add(found:GetAttributeChangedSignal(attr):Connect(stateChanged))
 		end
 		stateChanged()
