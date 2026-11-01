@@ -285,6 +285,12 @@ Second round (the user, 2026-11-01, all recommended):
      issue at least right now for the circle table downstairs is it never seems to have a visual indicator"). Hovering
      a table's spot or top while holding a tool highlights it the same way as other hover targets, at every table,
      the lower floor's circular table included.
+142. **A plate or dessert is picked a portion at a time, visibly** (the user, 2026-11-01): each pick takes one
+     portion and the plate visibly shrinks one step every pick (6 picks empty it); a stew pot gets a portion count so
+     it runs out too.
+143. **A tool clicked onto a free spot that can't take it does nothing** (the user, 2026-11-01), like a full spot.
+144. **Seated food not appearing in the hand is general** (the user, 2026-11-01: "jjigae food item also doesn't appear
+     in hand when seated, so it's a general issue"), with bingsu.
 
 ## Tipsy timing (the user, 2026-11-01: "Explain the tipsy level durations I think it's too long right now")
 
