@@ -1,12 +1,15 @@
 -- Offline tests for the visible tray (brief 22 item 42; interfaces.md C6): TrayRules' split of a ticket's pieces over
 -- one or two boards (a small order on one, a big order on two, the overflow past two, a piece wider than the board, an
--- empty plan), the C1 spot kind of a piece, the set-down's target, and FoodTray.setDown refusing a ticket whose table is
--- gone or a tray it did not fill (plain stand-ins; no Instance is made on those paths). Run from the repo root:
+-- empty plan), the C1 spot kind of a piece, the set-down's target, FoodTray.setDown refusing a ticket whose table is
+-- gone or a tray it did not fill, a table job's load and record match (TrayRules.jobLoad, jobMatches), and
+-- FoodTray.trayForJob with its set-down (plain stand-ins for the tray, the grate's builder and the tables; no Instance
+-- is made). Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/tray.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The expectations are
 -- worked out by hand from the stand-ins, not computed by the code under test.
 local TrayRules = require("../TrayRules")
 local FoodTray = require("../FoodTray")
+local FoodNames = require("../FoodNames")
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
@@ -158,6 +161,131 @@ end)
 test("setDown returns false for a record that is not a ticket", function()
 	eq(tray.setDown(nil, {}), false, "no ticket")
 	eq(tray.setDown({ id = 9 }, {}), false, "no key")
+end)
+
+-- ---------------------------------------------------------------- table jobs (SwapGrate, ReplaceWater)
+local JOBS = { SwapGrate = "SwapGrate", ReplaceWater = "ReplaceWater" }
+local SPOTS = { Grill = "GrillSpot", Bottle = "BottleSpot" }
+
+test("a table job's load and the spot kind it lands on", function()
+	local L = TrayRules.LOAD
+	local grate = TrayRules.jobLoad("SwapGrate", JOBS, SPOTS)
+	eq(grate ~= nil and grate.load, L.Grate, "SwapGrate's load")
+	eq(grate ~= nil and grate.spotKind, "GrillSpot", "the grate lands on the Grill spot")
+	local water = TrayRules.jobLoad("ReplaceWater", JOBS, SPOTS)
+	eq(water ~= nil and water.load, L.WaterBottle, "ReplaceWater's load")
+	eq(water ~= nil and water.spotKind, "BottleSpot", "the bottle lands on the Bottle spot")
+	eq(TrayRules.jobLoad("WipeSpill", JOBS, SPOTS), nil, "a job that carries nothing")
+	eq(TrayRules.jobLoad(nil, JOBS, SPOTS), nil, "no kind")
+end)
+
+test("a set-down's job record matches the job its tray was filled for", function()
+	eq(
+		TrayRules.jobMatches({ kind = "SwapGrate", key = "G1", spot = "Grill", id = 3 }, "SwapGrate", "G1"),
+		true,
+		"Done"
+	)
+	eq(TrayRules.jobMatches({ kind = "SwapGrate", id = 3, party = "p" }, "SwapGrate", "G1"), true, "Service's job")
+	eq(TrayRules.jobMatches({ kind = "ReplaceWater", key = "G1" }, "SwapGrate", "G1"), false, "another kind")
+	eq(TrayRules.jobMatches({ kind = "SwapGrate", key = "G2" }, "SwapGrate", "G1"), false, "another table")
+	eq(TrayRules.jobMatches(nil, "SwapGrate", "G1"), false, "no record")
+end)
+
+-- stand-ins for a tray: a model whose only part is its board (so no weld is made), and a grate builder that records
+local destroyed = 0
+local function fakeTray(): any
+	local board = {
+		IsA = function()
+			return true
+		end,
+	}
+	return {
+		GetDescendants = function()
+			return { board }
+		end,
+		FindFirstChild = function(_, name: string)
+			return if name == FoodNames.TRAY.Base then board else nil
+		end,
+		Destroying = {
+			Connect = function()
+				return { Disconnect = function() end }
+			end,
+		},
+		Destroy = function() end,
+	}
+end
+local grateAttrs = {}
+local fakeKit = {
+	newModel = function()
+		return {
+			SetAttribute = function(_, k: string, v: any)
+				grateAttrs[k] = v
+			end,
+			Destroy = function()
+				destroyed += 1
+			end,
+		}
+	end,
+	block = function() end,
+	seal = function() end,
+}
+local m2 = {
+	Kit = {
+		Food = {
+			Detail = { Attr = { Fill = "Fill", Pivot = "Pivot" } },
+			Tray = { Trays = TRAYS, Gap = GAP },
+			Models = { Tray = { L = 2.8, W = 1.8, Border = 0.1 } },
+			Pour = { WaterBottle = "WaterBottle" },
+		},
+		Npc = { JobProps = { SwapGrate = { Fresh = { { size = { 1, 0.1, 1 }, at = { 0, 0, 0 }, look = {} } } } } },
+	},
+	Tables = m.Tables,
+	FoodModels = {
+		tray = function()
+			return { model = fakeTray(), z = 0.1 }
+		end,
+	},
+	TableItems = {
+		pivot = function()
+			return 0
+		end,
+	},
+}
+local jobSpots = { KIND = { Grill = "GrillSpot", Bottle = "BottleSpot" }, ATTR = { Kind = "SpotKind" } }
+-- no recipe offline: the water bottle rides unseen, warned
+local noRecipes = {
+	recipe = function()
+		return nil
+	end,
+}
+local jobTray =
+	FoodTray.new(m2, lay, { TableDetail = noRecipes, Spots = jobSpots, FoodModelKit = fakeKit, JobKinds = JOBS })
+
+test("trayForJob refuses a job that carries nothing, a bad key and no job kinds", function()
+	eq(#jobTray.trayForJob("WipeSpill", "G1"), 0, "WipeSpill")
+	eq(#jobTray.trayForJob("SwapGrate", (nil :: any) :: string), 0, "no key")
+	eq(#tray.trayForJob("SwapGrate", "G1"), 0, "no job kinds")
+end)
+
+test("SwapGrate's tray carries the grate tagged for the Grill spot; its set-down leaves the table alone", function()
+	local trays = jobTray.trayForJob("SwapGrate", "G1", "Grill")
+	eq(#trays, 1, "one tray")
+	eq(trays[1].PrimaryPart ~= nil, true, "PrimaryPart Board")
+	eq(grateAttrs.SpotKind, "GrillSpot", "the grate's spot kind")
+	local before = placed
+	eq(jobTray.setDown({ kind = "SwapGrate", key = "G2", id = 1 }, trays[1]), false, "another table's job")
+	eq(destroyed, 0, "the grate stays on the refused tray")
+	eq(jobTray.setDown({ kind = "SwapGrate", key = "G1", spot = "Grill", id = 1 }, trays[1]), true, "set down")
+	eq(destroyed, 1, "the grate left the tray")
+	eq(placed, before, "nothing laid at the table")
+	eq(jobTray.setDown({ kind = "SwapGrate", key = "G1", id = 1 }, trays[1]), false, "only once")
+end)
+
+test("ReplaceWater's set-down at a table that is gone keeps the tray", function()
+	local trays = jobTray.trayForJob("ReplaceWater", "Gone1", "Bottle")
+	eq(#trays, 1, "one tray")
+	eq(jobTray.setDown({ kind = "ReplaceWater", key = "Gone1", id = 2 }, trays[1]), false, "the table is gone")
+	eq(jobTray.setDown({ kind = "ReplaceWater", id = 2 }, trays[1]), false, "still gone")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

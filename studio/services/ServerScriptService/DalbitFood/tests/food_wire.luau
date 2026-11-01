@@ -1,5 +1,6 @@
 -- Offline tests for the food server's 6b3 hooks (interfaces.md "6b3" C1, C6, C7): FoodWire (sayOnce, the drinks' hooks
--- with the late FoodBus.postJob and the player-only spill, the stew's water) and SettingSpots' extents (an Open
+-- with the late FoodBus.postJob and the player-only spill, the stew's water, the grate's SwapGrate job: a due grate
+-- posts a job at its Grill spot and keeps its id, its JobDone swaps the grate; a job it did not post is ignored) and SettingSpots' extents (an Open
 -- table's Spots folder gets its class, Pivot and Size; a grill table's class comes from Tables). Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/food_wire.luau
 -- The values are the tests' own (not Kit's), worked out by hand. It prints one line per test and ends with the totals;
@@ -114,6 +115,82 @@ test("postJob: read at each call; unset warns once; the id is a string", functio
 	eq(got[1][1], "WipeSpill", "kind")
 	eq(got[1][2], "T1", "key")
 	eq(got[1][3], "Drink_1", "spot")
+end)
+
+-- ---------------------------------------------------------------- the grate's job (SwapGrate)
+local function grateWorld(ids: { [string]: number? })
+	local said, warn = recorder()
+	local posted, swapped = {}, {}
+	local bus: any = {
+		postJob = function(k: string, key: string, spot: string?, _opts: any): number?
+			table.insert(posted, { k, key, spot })
+			return ids[key]
+		end,
+	}
+	local say = FoodWire.sayOnce(warn)
+	local g = FoodWire.grateSwap({
+		post = FoodWire.poster(bus, say),
+		kind = "SwapGrate",
+		spotId = "GrillSpot",
+		swap = function(key: string): boolean
+			table.insert(swapped, key)
+			return key ~= "Gone"
+		end,
+		say = say,
+	})
+	return g, posted, swapped, said
+end
+
+test("grateSwap: a due grate posts a SwapGrate at its Grill spot; a repost keeps the new id", function()
+	local ids: { [string]: number? } = { G1 = 4 }
+	local g, posted, swapped, said = grateWorld(ids)
+	g.due("G1")
+	eq(#posted, 1, "one post")
+	eq(posted[1][1], "SwapGrate", "kind")
+	eq(posted[1][2], "G1", "key")
+	eq(posted[1][3], "GrillSpot", "the Grill spot")
+	ids.G1 = 6 -- Life dropped job 4; the next dirty grate posts job 6
+	g.due("G1")
+	eq(#posted, 2, "posted again")
+	eq(g.done({ kind = "SwapGrate", key = "G1", spot = "GrillSpot", id = 4 }), false, "the dropped job is not open")
+	eq(g.done({ kind = "SwapGrate", key = "G1", spot = "GrillSpot", id = 6 }), true, "the new job swaps")
+	eq(#swapped, 1, "one swap")
+	eq(#said, 1, "the dropped job's end warned")
+end)
+
+test("grateSwap: JobDone for its SwapGrate swaps that grill's grate; another kind does not", function()
+	local g, _, swapped, said = grateWorld({ G1 = 4 })
+	g.due("G1")
+	eq(g.done({ kind = "ReplaceWater", key = "G1", spot = "Bottle", id = 4 }), false, "not the grate's")
+	eq(g.done(nil), false, "no record")
+	eq(#said, 0, "another kind is quiet")
+	eq(g.done({ kind = "SwapGrate", key = "G1", spot = "GrillSpot", id = 4 }), true, "swapped")
+	eq(swapped[1], "G1", "at its grill")
+	eq(g.done({ kind = "SwapGrate", key = "G1", spot = "GrillSpot", id = 4 }), false, "closed: not twice")
+	eq(#swapped, 1, "only the open SwapGrate")
+end)
+
+test("grateSwap: a SwapGrate it did not post is ignored, warned once", function()
+	local g, _, swapped, said = grateWorld({ G1 = 4 })
+	g.due("G1")
+	eq(g.done({ kind = "SwapGrate", key = "G2", id = 9 }), false, "unknown key")
+	eq(g.done({ kind = "SwapGrate", key = "G1", id = 7 }), false, "another id")
+	eq(#swapped, 0, "nothing swapped")
+	eq(#said, 1, "one warning")
+	eq(g.done({ kind = "SwapGrate", key = "G1", id = 4 }), true, "its own still swaps")
+end)
+
+test("grateSwap: nobody to take it, or a gone grill, each warn once", function()
+	local g, posted, _, said = grateWorld({ Gone = 2 })
+	g.due("G1")
+	g.due("G1")
+	eq(#posted, 2, "tried each time")
+	eq(#said, 1, "nobody took it: warned once")
+	eq(g.done({ kind = "SwapGrate", key = "G1", id = 1 }), false, "no job kept")
+	eq(#said, 2, "an unknown job warned")
+	g.due("Gone")
+	eq(g.done({ kind = "SwapGrate", key = "Gone", id = 2 }), false, "a gone grill")
+	eq(#said, 3, "warned")
 end)
 
 -- ---------------------------------------------------------------- the stew's water
