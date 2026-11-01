@@ -7,6 +7,8 @@
 --   HudLook.number(name)      a number attribute (a px size at ReferenceHeight, a transparency or seconds)
 --   HudLook.color(name)       a Color3 attribute
 --   HudLook.text(name)        a string attribute
+--   HudLook.textLook(role)    a text role's colour and transparency (Kit.Display's Text<Role> and
+--                             Text<Role>Transparency; a HudText.Role name)
 --   HudLook.corner(gui, radiusPx?) -> UICorner: radiusPx px corners, or fully round when nil
 --   HudLook.stroke(gui, colour, transparency, width) -> UIStroke round gui's border (never round its text)
 --   HudLook.iconPx(size) -> px: an icon size (HudNames.IconSize: S IconSmall, M IconMedium, Default IconRegular,
@@ -58,15 +60,14 @@ HudLook.Name = table.freeze({
 	FieldRingTransparency = "FieldRingTransparency",
 	RailFillTransparency = "RailFillTransparency",
 	RailBorderTransparency = "RailBorderTransparency",
-	-- an accent's fill inside a chip (HudChips.fill); requested from Kit.Display's owner (b5), not in Kit yet
+	-- an accent's fill inside a chip (HudChips.fill)
 	AccentFillTransparency = "AccentFillTransparency",
-	-- Spec values Kit.Display has no name of its own for yet (requested from its owner, b5): each reads the Kit value
-	-- of the same size and nearest meaning until b5 names it, and changes here alone when it does
-	TagPaddingX = "RowGap", -- a tag's label inset (the spacing system's small step)
-	KeyPaddingX = "RowGap", -- a key cap's label inset past its minimum width
-	PillLargePaddingX = "SectionGap", -- a Large pill's label inset (the spacing system's medium step)
-	StripPaddingX = "PanelPadding", -- the LED strip's label inset (a panel's padding)
-	StripGlowTransparency = "RuleTransparency", -- the LED strip's faint glow line, as faint as a divider
+	StripGlowTransparency = "StripGlowTransparency", -- the LED strip's faint glow line
+	-- label insets
+	TagPaddingX = "TagPaddingX",
+	KeyPaddingX = "KeyPaddingX",
+	PillLargePaddingX = "PillLargePaddingX",
+	StripPaddingX = "StripPaddingX",
 	-- line widths
 	RingWidth = "RingWidth",
 	Hairline = "Hairline",
@@ -129,6 +130,14 @@ end
 
 function HudLook.text(name: string): string
 	return read(name, "string")
+end
+
+-- a text role's attributes: Text<Role> (the colour) and Text<Role>Transparency
+local TEXT_ROLE = table.freeze({ Prefix = "Text", Transparency = "Transparency" })
+
+function HudLook.textLook(role: string): (Color3, number)
+	local name = TEXT_ROLE.Prefix .. role
+	return HudLook.color(name), HudLook.number(name .. TEXT_ROLE.Transparency)
 end
 
 -- a fully round corner: half the shorter side (UDim's scale is a share of it)
