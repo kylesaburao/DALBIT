@@ -172,39 +172,75 @@ local function dance(npc: S.Npc, duration: number)
 end
 
 -- no path from a pocket narrower than the path agent (a stool's side, where a dancer steps off its seat): step out of
--- it once (NpcWalk.roomNear, stepOff)
-local function stepOut(npc: S.Npc)
+-- it (NpcWalk.roomNear, stepOff). True when it walked out, false when stepOff set it out, nil when its feet had room
+-- (no step)
+local function stepOut(npc: S.Npc): boolean?
 	local p = NpcWalk.roomNear(npc)
-	if p ~= nil then
-		NpcWalk.count(N.Stat.StepOuts, npc.group)
-		NpcWalk.stepOff(npc, nil, p)
+	if p == nil then
+		return nil
 	end
+	NpcWalk.count(N.Stat.StepOuts, npc.group)
+	return NpcWalk.stepOff(npc, nil, p)
 end
 
--- walk to a free spot in its area (TargetTries spots), else (stuck on every try) reset onto one, the reason warned;
--- true when standing on a spot. A walk that finds no path from a pocket steps out of it once (stepOut) before the
--- next try.
+-- how goDance's warning names the last stepOut: none tried, its feet had room, walked out, set out
+local STEP_OUT_TEXT =
+	table.freeze({ none = "no step out", room = "room at its feet", walked = "walked out", set = "set out" })
+local function stepOutText(tried: boolean, stepped: boolean?): string
+	if not tried then
+		return STEP_OUT_TEXT.none
+	elseif stepped == nil then
+		return STEP_OUT_TEXT.room
+	end
+	return if stepped then STEP_OUT_TEXT.walked else STEP_OUT_TEXT.set
+end
+
+-- the warning as goDance sets npc onto a spot: why, the last spot it walked to and where it stood before that walk,
+-- and the last stepOut after a NoPath
+local function warnSetOnto(npc: S.Npc, why: string, from: Vector3, to: Vector3, tried: boolean, stepped: boolean?)
+	warn(
+		string.format(
+			"ClubLifeDancer: %s set onto a dancing spot: %s (walked from %.0f,%.0f,%.0f to %.0f,%.0f,%.0f; %s)",
+			tostring(npc.name),
+			why,
+			from.X,
+			from.Y,
+			from.Z,
+			to.X,
+			to.Y,
+			to.Z,
+			stepOutText(tried, stepped)
+		)
+	)
+end
+
+-- walk to a free spot in its area (TargetTries spots), else (stuck on every try) reset onto one, the reason warned
+-- with the last spot tried and where that walk started; true when standing on a spot. A walk that finds no path from
+-- a pocket steps out of it (stepOut) before the next try, and the last one before the reset.
 local function goDance(npc: S.Npc): boolean
 	if npc.humanoid.SeatPart ~= nil then
 		Spots.standUp(npc)
 	end
 	local spots = npc.area.spots
-	local why: string?, out = nil, false
-	for try = 1, C.TargetTries do
+	local why: string? = nil
+	local from: Vector3?, to: Vector3? = nil, nil -- the last walk's start and spot
+	local tried, stepped = false, nil :: boolean?
+	for _ = 1, C.TargetTries do
 		local i = Spots.freeSpot(npc)
 		if i == nil then
 			break
 		end
 		npc.spot = i
+		from, to = npc.root.Position, spots[i]
+		tried, stepped = false, nil
 		local arrived
 		arrived, why = NpcWalk.walkTo(npc, spots[i], C.SpotReach)
 		if arrived then
 			return true
 		end
 		Spots.release(npc)
-		if why == N.Why.NoPath and not out and try < C.TargetTries then
-			out = true
-			stepOut(npc)
+		if why == N.Why.NoPath then
+			tried, stepped = true, stepOut(npc)
 		end
 	end
 	local i = Spots.freeSpot(npc)
@@ -212,21 +248,8 @@ local function goDance(npc: S.Npc): boolean
 		return false
 	end
 	npc.spot = i
-	if why ~= nil then
-		local p, s = npc.root.Position, spots[i]
-		warn(
-			string.format(
-				"ClubLifeDancer: %s set onto a dancing spot: %s (from %.0f,%.0f,%.0f to %.0f,%.0f,%.0f)",
-				tostring(npc.name),
-				tostring(why),
-				p.X,
-				p.Y,
-				p.Z,
-				s.X,
-				s.Y,
-				s.Z
-			)
-		)
+	if why ~= nil and from ~= nil and to ~= nil then
+		warnSetOnto(npc, why, from, to, tried, stepped)
 	end
 	NpcWalk.setOnto(npc, spots[i], Spots.danceFacing(spots[i]).Rotation)
 	return true
