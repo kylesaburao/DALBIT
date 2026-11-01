@@ -29,6 +29,8 @@
 --   HostDesk.invite(from, to) / accept(player, id) / decline(player, id) -- JOIN MY TABLE (below)
 --   HostDesk.isPlayerHold(owner)          -- HostRules.isPlayerHold
 --   HostDesk.start()                      -- the runtime, once
+-- The booking trail (brief 38): HostTrail, started by start, runs as the pass's last phase; it reads bookings,
+-- bookedSeat and holds (written here alone) and draws each booking party member's way to the room on their client.
 --
 -- Who may ask (decision 32): every Tick, the players at the desk (within DeskReach, flat, of the desk point, on its
 -- floor) who are not already waiting or held for, each with when they reached it, are grouped by HostRules.groups:
@@ -82,6 +84,7 @@ local Kit = require(build:WaitForChild("Kit"))
 local Plan = require(build:WaitForChild("Plan"))
 local Claims = require(script.Parent:WaitForChild("Claims"))
 local HostRules = require(script.Parent:WaitForChild("HostRules"))
+local HostTrail = require("./HostTrail")
 
 local P = Kit.Party
 local HostDesk = {}
@@ -1052,6 +1055,20 @@ function HostDesk.start()
 		r.Parent = remotes
 	end
 	remote = r :: RemoteEvent
+	-- the booking trail (HostTrail): its step runs last in each pass, reading the bookings, seats and holds above
+	local trailStep = HostTrail.start({
+		remotes = remotes,
+		bookings = bookings,
+		bookedSeat = bookedSeat,
+		holds = holds,
+		membersAt = function(h: Hold)
+			return h.key, h.members
+		end,
+		roomTables = function(id: string)
+			return roomTables(roomById[id])
+		end,
+	})
+	table.insert(PHASES, { "trail", trailStep })
 	r.OnServerEvent:Connect(function(player, action, arg)
 		local ok, err = pcall(onMessage, player, action, arg)
 		if not ok then
