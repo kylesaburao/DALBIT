@@ -59,7 +59,9 @@ copied per area. Shared components live in one place, b3's (below); others use t
     (`Style = Custom`); the systems that make prompts don't change.
 16. **SHAKE (DANCE panel):** under SPEED as the spec draws it, shown only while the player is in ECLIPSE (the user,
     2026-11-01, recommended). Its readout reads like speed's ("0.8X") with tick labels 0X, 1X, 2X under the rail, as
-    speed's (the director, from answer-free item "shown as its real 0 to 2X range, like speed").
+    speed's (the director, from the brief's item "shown as its real 0 to 2X range, like speed").
+17. **Menu and MOON shop keep today's 3D cards** (the user, 2026-11-01): the 2-column cards with turning 3D previews
+    stay, restyled in the spec's look (glass, rings, type, row actions, steppers); not the spec's glyph rows.
 
 ## Order of work
 
