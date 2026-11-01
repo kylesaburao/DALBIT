@@ -10,7 +10,7 @@ materials.
   phases and delegates them to builders): `docs/DIRECTOR.md`, then
   `docs/DIRECTOR-HANDOFF.md` (the live state). Update the latter when asked
   to stop or before compacting.
-- **Builder** (given a phase brief): `docs/HANDOFF.md`, then
+- **Builder** (the director's subagent, `.claude/agents/builder.md`, given a phase brief): `docs/HANDOFF.md`, then
   `docs/BUILDER.md`, then your brief.
 - **Anyone else**: `docs/HANDOFF.md`.
 
