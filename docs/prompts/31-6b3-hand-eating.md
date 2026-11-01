@@ -172,6 +172,10 @@ until a builder frees up (its seams S1 to S3 and T are not dispatched). Owners:
 - 6b3-F MOON shop cards (the user, 2026-10-31): "Tap card, actions below". A shop card shows the item's model
   (turning on hover), its name, the MOON price, and an OWNED or WORN mark when true; no − count + (items are
   owned once). Tapping a card opens the BUY / GIFT (EQUIP for staff) row under the card grid, as today.
+- 6b3-D soju in a beer glass (the user, 2026-10-31): "By volume". A glass of straight soju counts toward Tipsy
+  as its volume in shots (from Kit, the glass's volume over the shot's).
+- 6b3-B bites (the user, 2026-10-31): "Single bite". All food follows item 43's single bite; the older
+  multi-bite value (Kit.Food.Eat.Bites) is retired from use (its key stays until a cleanup the user approves).
 
 1. Confirm with the user the split below and that tasks run in parallel. Assign an owner per task; this
    brief names no builders on purpose (the user). Give each builder the others' socket names and roles.
