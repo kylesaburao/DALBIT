@@ -22,8 +22,8 @@
 --     on, with the table's key, while seated at any table (a grill's or a tablet place's, spots or none: the hand is the
 --     one way to pick what is served there); on foot, on with no key while an item you may pick (pickAccess) lies within
 --     Kit.Food.Eat.Reach (HandPresence.count, stopping at the first; once on, out to Kit.Food.Hand.StandOffMargin more,
---     HandRules.standingReach, so it doesn't flicker at the edge) or while you hold something (Hand.ATTR.HeldKind, or
---     the scissors as Hand.ATTR.Utensil), else off. A timer, not seat events: what lies in reach is sampled.
+--     HandRules.standingReach, so it doesn't flicker at the edge) or while you hold something of the hand's own
+--     (HandRules.holdsFood over Hand.ATTR.HeldKind and Hand.ATTR.Utensil: not a photocard), else off. A timer, not seat events: what lies in reach is sampled.
 --
 --   HandServer.connect(remotes, api, m) -> Server   remotes: ReplicatedStorage.DalbitFood.Remotes (the four made here
 --       when missing); api: Eat's live api (its calls by name); m: { Kit, Tables, Setting, TableItems, Hand, HandRules,
@@ -385,9 +385,14 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 	end)
 
 	-- ------------------------------------------------------------ HandOn and HandKey
-	-- on foot: whether the hand holds something (an item, or the scissors with nothing in hand)
+	-- on foot: whether the hand holds something of its own (HandRules.holdsFood: a hand item, not a photocard, or the
+	-- scissors with nothing in hand)
 	local function holding(char: Inst): boolean
-		return char:GetAttribute(ATTR.HeldKind) ~= nil or char:GetAttribute(ATTR.Utensil) == Hand.UTENSIL.Scissors
+		local kind, utensil = char:GetAttribute(ATTR.HeldKind), char:GetAttribute(ATTR.Utensil)
+		return HandRules.holdsFood(
+			if type(kind) == "string" then kind else nil,
+			if type(utensil) == "string" then utensil else nil
+		)
 	end
 	local D = Kit.Food.Detail.Attr
 	local presenceCfg: HandPresence.Cfg = {
