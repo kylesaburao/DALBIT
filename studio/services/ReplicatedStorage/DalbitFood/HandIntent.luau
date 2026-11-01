@@ -1,0 +1,161 @@
+--!strict
+-- HandIntent: the act a click or a tap makes (phase 6b3-A, sub-tasks A2 and A3; contract C2's acts). Pure Luau with no
+-- Roblox API: the hit (what the hand or tap is on) and the held state are passed in, so the offline tests drive it.
+-- The server checks every act; this only picks which one to ask for.
+--   Holding something: at your mouth, a bottle is a Swig and anything else Eat; a bottle (or the water bottle) on a
+-- glass entry or on a diner holding a glass begins a pour (PourBegin; the release is PourEnd); food on another diner
+-- feeds them; a Piece or a Wrap on a dipping dish's spot is a Dip; on a spot that takes it, Place (with the landing for
+-- an area spot); on nothing valid, no act and the soft tick. Empty-handed: holding the scissors, a grill piece is cut
+-- where the hand is (Cut); a leaf on your own plate folds into a Wrap; any other pickable is a Pick; nothing is nothing.
+-- A right click (Return) sends the held item, or the scissors, back.
+--
+--   HandIntent.emptyHit() -> Hit                 a hit on nothing, for the caller to fill
+--   HandIntent.press(held, hit) -> Intent        held { kind: Hand.ITEM?, utensil: Hand.UTENSIL? }
+--   HandIntent.release(pouring) -> Intent        the press's end: PourEnd while a pour runs
+--   HandIntent.back(held) -> Intent              a right click
+--   HandIntent.toast() -> Intent                 the toast key: raise what you hold
+-- An Intent's act is nil for no act (tick: the wrong-spot tick); its fields are the act's arguments in C2's order:
+-- key, id (an entry, a spot, a glass, a leaf; for a held glass Hand.TARGET.Held's diner's name), pieceId, at (a
+-- landing in the table's frame, the client converts it), cut (0..1), diner.
+-- ModuleScript at ReplicatedStorage.DalbitFood.HandIntent. Mirror of
+-- studio/services/ReplicatedStorage/DalbitFood/HandIntent.luau.
+
+local Hand = require(if script then script.Parent.Hand else "./Hand")
+local Spots = require(if script then script.Parent.Spots else "./Spots")
+local HandTarget = require(if script then script.Parent.HandTarget else "./HandTarget")
+
+local HandIntent = {}
+
+local A, I, U = Hand.ACT, Hand.ITEM, Hand.UTENSIL
+
+export type HeldState = { kind: string?, utensil: string? }
+
+-- What the hand or the tap is on. diner is another diner's character (any: a Model on the client); dinerGlass is true
+-- when that diner holds a glass; glass is true when the pickable is a glass entry; cut is 0..1 along a grill piece.
+export type Hit = {
+	key: string?,
+	item: HandTarget.Pickable?,
+	glass: boolean,
+	spot: Spots.Spot?,
+	at: Spots.Point?,
+	mouth: boolean,
+	diner: any?,
+	dinerName: string?,
+	dinerGlass: boolean,
+	cut: number,
+}
+
+export type Intent = {
+	act: Hand.Act?,
+	tick: boolean,
+	pour: boolean,
+	key: string?,
+	id: string?,
+	pieceId: string?,
+	at: Spots.Point?,
+	cut: number?,
+	diner: any?,
+}
+
+local function none(tick: boolean): Intent
+	return { act = nil, tick = tick, pour = false }
+end
+
+local function act(a: Hand.Act): Intent
+	return { act = a, tick = false, pour = false }
+end
+
+-- the held kinds a pour comes from
+local POURS = table.freeze({ [I.Bottle] = true, [I.Water] = true } :: { [string]: boolean })
+-- the held kinds a dip takes
+local DIPS = table.freeze({ [I.Piece] = true, [I.Wrap] = true } :: { [string]: boolean })
+
+function HandIntent.emptyHit(): Hit
+	return { glass = false, mouth = false, dinerGlass = false, cut = 0.5 }
+end
+
+local function holding(kind: string, hit: Hit): Intent
+	if hit.mouth then
+		return act(if kind == I.Bottle then A.Swig else A.Eat)
+	end
+	if POURS[kind] == true then
+		local item = hit.item
+		if hit.glass and item ~= nil then
+			local i = act(A.PourBegin)
+			i.key, i.id, i.pour = item.key, item.id, true
+			return i
+		elseif hit.diner ~= nil and hit.dinerGlass and hit.dinerName ~= nil then
+			local i = act(A.PourBegin)
+			i.key, i.id, i.pour = Hand.TARGET.Held, hit.dinerName, true
+			return i
+		end
+	end
+	if hit.diner ~= nil and not Hand.isDrink(kind :: Hand.ItemKind) then
+		local i = act(A.Feed)
+		i.diner = hit.diner
+		return i
+	end
+	local spot = hit.spot
+	if spot ~= nil and spot.kind == Spots.KIND.Dip and DIPS[kind] == true then
+		local i = act(A.Dip)
+		i.key, i.id = hit.key, spot.id
+		return i
+	end
+	if spot ~= nil and Spots.accepts(spot.kind, kind) then
+		local i = act(A.Place)
+		i.key, i.id = hit.key, spot.id
+		if Spots.AREA[spot.kind] == true then
+			i.at = hit.at
+		end
+		return i
+	end
+	return none(true)
+end
+
+local function empty(utensil: string?, hit: Hit): Intent
+	local item = hit.item
+	if item == nil then
+		return none(false)
+	end
+	if utensil == U.Scissors then
+		if item.pieceId == nil then
+			return none(true)
+		end
+		local i = act(A.Cut)
+		i.key, i.pieceId, i.cut = item.key, item.pieceId, hit.cut
+		return i
+	end
+	if item.kind == I.Leaf and item.ownPlate then
+		local i = act(A.Wrap)
+		i.key, i.id = item.key, item.id
+		return i
+	end
+	local i = act(A.Pick)
+	i.key, i.id, i.pieceId = item.key, item.id, item.pieceId
+	return i
+end
+
+function HandIntent.press(held: HeldState, hit: Hit): Intent
+	local kind = held.kind
+	if kind ~= nil then
+		return holding(kind, hit)
+	end
+	return empty(held.utensil, hit)
+end
+
+function HandIntent.release(pouring: boolean): Intent
+	return if pouring then act(A.PourEnd) else none(false)
+end
+
+function HandIntent.toast(): Intent
+	return act(A.Toast)
+end
+
+function HandIntent.back(held: HeldState): Intent
+	if held.kind ~= nil or held.utensil == U.Scissors then
+		return act(A.Return)
+	end
+	return none(false)
+end
+
+return table.freeze(HandIntent)

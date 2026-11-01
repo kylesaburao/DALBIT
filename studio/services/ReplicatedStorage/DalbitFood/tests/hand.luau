@@ -1,0 +1,467 @@
+--!strict
+-- Offline tests for the hand client's pure helpers (phase 6b3-A: HandAim, HandTarget, HandGlow, HandInterp, HandTap,
+-- HandIntent, HandArm) and the cleanup helper Scope. Run from the repo root:
+--     luau studio/services/ReplicatedStorage/DalbitFood/tests/hand.luau
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. The tuning below is
+-- the tests' own (Kit.Food.Hand's shape, not its numbers), so a Kit change never breaks a rule's test.
+local Hand = require("../Hand")
+local Spots = require("../Spots")
+local HandAim = require("../HandAim")
+local HandTarget = require("../HandTarget")
+local HandGlow = require("../HandGlow")
+local HandInterp = require("../HandInterp")
+local HandTap = require("../HandTap")
+local HandIntent = require("../HandIntent")
+local HandArm = require("../HandArm")
+local Scope = require("../Scope")
+
+local passed, failed = 0, {}
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("ok    " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+local function eq(actual: any, expected: any, what: string?)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+local function near(actual: number, expected: number, tol: number, what: string)
+	if math.abs(actual - expected) > tol then
+		error(
+			string.format(
+				"%s: expected %s (within %s), got %s",
+				what,
+				tostring(expected),
+				tostring(tol),
+				tostring(actual)
+			),
+			2
+		)
+	end
+end
+local function truthy(v: any, what: string)
+	if not v then
+		error(what, 2)
+	end
+end
+
+local T = {
+	EaseTime = 0.1,
+	EaseLeft = 0.05,
+	HoverLift = 0.25,
+	MaxLift = 3,
+	DipDepth = 0.2,
+	DipTime = 0.2,
+	LeanStart = 2,
+	LeanFull = 4,
+	MouthRadius = 1,
+	MouthBand = 0.5,
+	GlowDim = 0.35,
+	GlowBright = 1,
+	GlowFade = 0.15,
+	TapHead = 1,
+	TapBody = 1.3,
+}
+local RECT: HandAim.Rect = { cx = 0, cz = 0, hx = 3, hz = 2 }
+local FRAME = 1 / 60
+local K, I, A, U = Spots.KIND, Hand.ITEM, Hand.ACT, Hand.UTENSIL
+
+local function input(x: number, z: number): HandAim.Input
+	return { hit = true, x = x, z = z, overUi = false, under = 0, sx = 0, sz = 0 }
+end
+
+-- ---------------------------------------------------------------- HandAim
+test("aim: the ray meets the table top ahead only", function()
+	local hit, x, z = HandAim.planeHit(0, 10, 0, 0.6, -0.8, 0)
+	truthy(hit, "a downward ray hits")
+	near(x, 7.5, 1e-9, "x")
+	near(z, 0, 1e-9, "z")
+	truthy(not (HandAim.planeHit(0, 10, 0, 0, 1, 0)), "an upward ray misses")
+	truthy(not (HandAim.planeHit(0, 10, 0, 1, 0, 0)), "a level ray misses")
+end)
+
+test("aim: the ease converges on the cursor in about EaseTime, frame-rate free", function()
+	local s = HandAim.new()
+	HandAim.step(s, input(0, 0), RECT, FRAME, T)
+	eq(s.x, 0, "the first frame places the hand")
+	local inp = input(2, 1)
+	local t = 0
+	while t < T.EaseTime - 1e-9 do
+		HandAim.step(s, inp, RECT, FRAME, T)
+		t += FRAME
+	end
+	near(s.x, 2 * (1 - T.EaseLeft), 0.02, "EaseLeft of the gap left at EaseTime")
+	for _ = 1, 60 do
+		HandAim.step(s, inp, RECT, FRAME, T)
+	end
+	near(s.x, 2, 1e-3, "converged x")
+	near(s.z, 1, 1e-3, "converged z")
+	-- one 0.1 s step lands where six frames do
+	local a1 = HandAim.alpha(T.EaseTime, T)
+	local left = 1
+	for _ = 1, 6 do
+		left *= 1 - HandAim.alpha(T.EaseTime / 6, T)
+	end
+	near(1 - a1, left, 1e-9, "frame-rate free")
+	eq(HandAim.alpha(0, T), 0, "no time, no move")
+end)
+
+test("aim: off the table the hand waits at the edge", function()
+	local s = HandAim.new()
+	HandAim.step(s, input(10, 0.5), RECT, FRAME, T)
+	eq(s.tx, 3, "clamped to the edge")
+	eq(s.tz, 0.5, "along it")
+	truthy(not s.onTable, "waiting off the table")
+	local x, z, inside = HandAim.clamp(RECT, 1, -1)
+	truthy(inside and x == 1 and z == -1, "inside is unchanged")
+	HandAim.step(s, input(1, 1), RECT, FRAME, T)
+	truthy(s.onTable, "back over the table")
+	-- a ray that misses the plane leaves the target where it was
+	local miss = input(0, 0)
+	miss.hit = false
+	HandAim.step(s, miss, RECT, FRAME, T)
+	eq(s.tx, 1, "kept")
+end)
+
+test("aim: over UI the hand freezes where it was", function()
+	local s = HandAim.new()
+	HandAim.step(s, input(1, 1), RECT, FRAME, T)
+	local x, y, z = s.x, s.y, s.z
+	local ui = input(-2, -1)
+	ui.overUi = true
+	for _ = 1, 30 do
+		HandAim.step(s, ui, RECT, FRAME, T)
+	end
+	truthy(s.frozen, "frozen")
+	truthy(s.x == x and s.y == y and s.z == z, "not moved")
+	eq(s.tx, 1, "target kept")
+	HandAim.step(s, input(-2, -1), RECT, FRAME, T)
+	truthy(not s.frozen, "thawed")
+	truthy(s.x < x, "moving again")
+end)
+
+test("aim: hovers over what is under it, lifts at most MaxLift, dips to pick", function()
+	near(HandAim.hoverY(0, 0, T), T.HoverLift, 1e-9, "over the bare top")
+	near(HandAim.hoverY(1.2, 0, T), 1.2 + T.HoverLift, 1e-9, "over a bottle")
+	near(HandAim.hoverY(9, 0, T), T.MaxLift + T.HoverLift, 1e-9, "never over a lamp")
+	near(HandAim.hoverY(-1, 0, T), T.HoverLift, 1e-9, "never under the top")
+	near(HandAim.dipOffset(T.DipTime / 2, T), T.DipDepth, 1e-9, "deepest halfway")
+	eq(HandAim.dipOffset(0, T), 0, "done")
+	local s = HandAim.new()
+	HandAim.step(s, input(0, 0), RECT, FRAME, T)
+	HandAim.dip(s, T)
+	local low = math.huge
+	for _ = 1, 30 do
+		HandAim.step(s, input(0, 0), RECT, FRAME, T)
+		low = math.min(low, s.ty)
+	end
+	truthy(low < T.HoverLift - T.DipDepth * 0.9, "the target dips")
+	near(s.ty, T.HoverLift, 1e-9, "and comes back")
+end)
+
+test("aim: the lean grows with the reach", function()
+	eq(HandAim.leanOf(1, T), 0, "a near reach")
+	near(HandAim.leanOf(3, T), 0.5, 1e-9, "halfway")
+	eq(HandAim.leanOf(9, T), 1, "full")
+	local s = HandAim.new()
+	HandAim.step(s, input(3, 0), RECT, FRAME, T)
+	near(s.lean, 0.5, 1e-9, "from the shoulder")
+end)
+
+-- ---------------------------------------------------------------- HandTarget
+local function pk(id: string, x: number, z: number, top: number, radius: number): HandTarget.Pickable
+	return { key = "G1", id = id, x = x, z = z, top = top, radius = radius, ownPlate = false }
+end
+
+test("target: the topmost under the hand first", function()
+	local plate, piece = pk("plate", 0, 0, 0.1, 1), pk("piece", 0.2, 0, 0.3, 0.3)
+	eq(HandTarget.pick({ plate, piece }, 0.1, 0, 0.5), piece, "the piece on the plate")
+	eq(HandTarget.pick({ piece, plate }, 0.1, 0, 0.5), piece, "in either order")
+	eq(HandTarget.pick({ plate, piece }, -0.8, 0, 0.5), plate, "the plate's rim, clear of the piece")
+end)
+
+test("target: a near miss snaps to the nearest within the radius", function()
+	local a, b = pk("a", 0, 0, 0.1, 0.2), pk("b", 1, 0, 0.1, 0.2)
+	eq(HandTarget.pick({ a, b }, 0.6, 0, 0.5), b, "nearer b's edge")
+	eq(HandTarget.pick({ a, b }, 0.3, 0, 0.5), a, "nearer a's edge")
+	eq(HandTarget.pick({ a, b }, 5, 0, 0.5), nil, "nothing past the snap")
+	local low, high = pk("low", 0, 0, 0.1, 0.2), pk("high", 1, 0, 0.5, 0.2)
+	eq(HandTarget.pick({ low, high }, 0.5, 0, 0.5), high, "a tie goes to the topmost")
+end)
+
+test("target: the spot under the hand", function()
+	local spots: { Spots.Spot } = {
+		{ id = "p1", kind = K.Plate, centre = { x = 0, z = 0 }, size = { x = 1, z = 1 }, capacity = 2 },
+		{ id = "g", kind = K.Grill, centre = { x = 3, z = 0 }, size = { x = 2, z = 2 }, capacity = 8 },
+	}
+	local s, landing = HandTarget.spotUnder(spots, { x = 0.3, z = 0 }, I.Piece, {}, 1)
+	eq(s and s.id, "p1", "the plate")
+	eq(landing and landing.x, 0, "a point spot lands at its centre")
+	s, landing = HandTarget.spotUnder(spots, { x = 3.5, z = 0.4 }, I.Strip, {}, 1)
+	eq(s and s.id, "g", "the grill takes a strip")
+	eq(landing and landing.x, 3.5, "an area spot lands at the hand")
+	s = HandTarget.spotUnder(spots, { x = 1.6, z = 1.8 }, I.Piece, {}, 0.5)
+	eq(s, nil, "too far from any landing")
+	s = HandTarget.spotUnder(spots, { x = 0, z = 0 }, I.Piece, { { spot = "p1" }, { spot = "p1" } }, 2.5)
+	eq(s and s.id, "g", "a full plate is passed over")
+end)
+
+test("target: the mouth is your head, or the table's near edge", function()
+	local head = { x = 0, y = 2, z = 4 }
+	-- the diner sits beyond the +z edge (hz 2)
+	truthy(HandTarget.mouth({ x = 0, y = 1.5, z = 3.5 }, head, RECT, 0, 3, T), "at the head")
+	truthy(HandTarget.mouth({ x = 1, y = 0.25, z = 1.7 }, head, RECT, 0, 3, T), "at the near edge")
+	truthy(not HandTarget.mouth({ x = 1, y = 0.25, z = 0 }, head, RECT, 0, 3, T), "mid-table")
+	truthy(not HandTarget.mouth({ x = 1, y = 0.25, z = -1.8 }, head, RECT, 0, 3, T), "the far edge")
+	local acrossX, sign = HandTarget.nearEdge(RECT, -5, 0.5)
+	truthy(acrossX and sign == -1, "a diner at the -x end")
+	truthy(HandTarget.atNearEdge(RECT, -5, 0.5, -2.8, 0, 0.5), "that end's edge counts")
+end)
+
+test("target: a cut's place along the strip", function()
+	eq(HandTarget.along(0, 2), 0.5, "the middle")
+	eq(HandTarget.along(-1, 2), 0, "one end")
+	eq(HandTarget.along(5, 2), 1, "clamped")
+	eq(HandTarget.along(1, 0), 0.5, "no length")
+end)
+
+-- ---------------------------------------------------------------- HandGlow
+test("glow: empty-handed, only the pick target", function()
+	local out: HandGlow.Levels = { stale = 1 }
+	local spots: { Spots.Spot } =
+		{ { id = "p1", kind = K.Plate, centre = { x = 0, z = 0 }, size = { x = 1, z = 1 }, capacity = 1 } }
+	HandGlow.spots(out, nil, spots, nil, {}, T)
+	eq(next(out), nil, "no spot glows, the old ones cleared")
+	eq(HandGlow.pickLevel(false, true, T), T.GlowBright, "the pick target bright")
+	eq(HandGlow.pickLevel(false, false, T), 0, "no target, no glow")
+	eq(HandGlow.pickLevel(true, true, T), 0, "holding: no pick glow")
+end)
+
+test("glow: holding, every valid spot dim and the hovered bright; full spots dark", function()
+	local spots: { Spots.Spot } = {
+		{ id = "p1", kind = K.Plate, centre = { x = 0, z = 0 }, size = { x = 1, z = 1 }, capacity = 1 },
+		{ id = "p2", kind = K.Plate, centre = { x = 2, z = 0 }, size = { x = 1, z = 1 }, capacity = 1 },
+		{ id = "d1", kind = K.Drink, centre = { x = 4, z = 0 }, size = { x = 1, z = 1 }, capacity = 1 },
+		{ id = "p3", kind = K.Plate, centre = { x = 6, z = 0 }, size = { x = 1, z = 1 }, capacity = 1 },
+	}
+	local out: HandGlow.Levels = {}
+	HandGlow.spots(out, I.Piece, spots, spots[2], { { spot = "p3" } }, T)
+	eq(out.p1, T.GlowDim, "a valid spot dim")
+	eq(out.p2, T.GlowBright, "the hovered bright")
+	eq(out.d1, nil, "a drink spot takes no piece")
+	eq(out.p3, nil, "a full plate stops glowing")
+	eq(HandGlow.mouthLevel(true, true, T), T.GlowBright, "the head at the mouth")
+	eq(HandGlow.mouthLevel(false, true, T), 0, "nothing held, no mouth")
+end)
+
+test("glow: fades in over GlowFade, then holds with no pulse", function()
+	local v, t = 0, 0
+	while v < T.GlowBright do
+		v = HandGlow.fade(v, T.GlowBright, FRAME, T)
+		t += FRAME
+		truthy(t < 1, "never arrives")
+	end
+	near(t, T.GlowFade, FRAME + 1e-9, "in about GlowFade")
+	for _ = 1, 120 do
+		eq(HandGlow.fade(v, T.GlowBright, FRAME, T), T.GlowBright, "holds")
+	end
+	near(
+		HandGlow.fade(T.GlowBright, T.GlowDim, FRAME, T),
+		T.GlowBright - T.GlowBright / T.GlowFade * FRAME,
+		1e-9,
+		"dims"
+	)
+	eq(HandGlow.fade(0.5, 0.35, 1, T), 0.35, "never past its level")
+	eq(HandGlow.transparency(T.GlowBright), 0, "bright is opaque")
+	eq(HandGlow.transparency(0), 1, "off is clear")
+end)
+
+-- ---------------------------------------------------------------- HandInterp
+test("interp: the sender keeps to the rate and sends only when moved", function()
+	local s = HandInterp.newSender()
+	local rate, move = 10, 0.05
+	truthy(HandInterp.shouldSend(s, 0, 0, 0, 0, 0, rate, move), "the first")
+	truthy(not HandInterp.shouldSend(s, 0.05, 1, 0, 0, 0, rate, move), "within the period")
+	truthy(HandInterp.shouldSend(s, 0.1, 1, 0, 0, 0, rate, move), "moved, after the period")
+	truthy(not HandInterp.shouldSend(s, 0.5, 1.01, 0, 0, 0, rate, move), "still: nothing")
+	truthy(HandInterp.shouldSend(s, 0.6, 1.01, 0, 0, 0.5, rate, move), "a lean change")
+	local sent = 0
+	for f = 1, 60 do
+		if HandInterp.shouldSend(s, 1 + f * FRAME, f, 0, 0, 0, rate, move) then
+			sent += 1
+		end
+	end
+	truthy(sent >= 9 and sent <= 10, "about SendRate in a second of moving frames: " .. sent)
+end)
+
+test("interp: plays Delay behind, between samples, holding at the ends", function()
+	local b = HandInterp.newBuffer(4)
+	local ok = HandInterp.sample(b, 0, 0.15)
+	truthy(not ok, "nothing yet")
+	HandInterp.push(b, 1.0, 0, 0, 0, 0)
+	HandInterp.push(b, 1.1, 1, 0, 0, 1)
+	local _, x, _, _, lean = HandInterp.sample(b, 1.2, 0.15)
+	near(x, 0.5, 1e-9, "halfway between")
+	near(lean, 0.5, 1e-9, "the lean too")
+	_, x = HandInterp.sample(b, 0.5, 0.15)
+	eq(x, 0, "before the first: the oldest")
+	_, x = HandInterp.sample(b, 9, 0.15)
+	eq(x, 1, "past the last: the newest")
+	for k = 2, 6 do
+		HandInterp.push(b, 1 + k * 0.1, k, 0, 0, 0)
+	end
+	eq(b.n, 4, "the ring holds its capacity")
+	_, x = HandInterp.sample(b, 1.55 + 0.15, 0.15)
+	near(x, 5.5, 1e-9, "after wrapping")
+	_, x = HandInterp.sample(b, 0, 0.15)
+	eq(x, 3, "the oldest kept")
+	HandInterp.clear(b)
+	truthy(not (HandInterp.sample(b, 2, 0.15)), "cleared")
+end)
+
+-- ---------------------------------------------------------------- HandTap and HandIntent
+test("tap: on yourself is the head or upper body", function()
+	local head, torso = { x = 0, y = 5, z = 0 }, { x = 0, y = 3.5, z = 0 }
+	local ray = { ox = 0, oy = 5, oz = 10, dx = 0, dy = 0, dz = -1 }
+	truthy(HandTap.onSelf(ray, head, torso, T), "through the head")
+	ray.oy = 3.2
+	truthy(HandTap.onSelf(ray, head, torso, T), "through the chest")
+	ray.oy = 1
+	truthy(not HandTap.onSelf(ray, head, torso, T), "the legs don't count")
+	ray.oy, ray.dz = 5, 1
+	truthy(not HandTap.onSelf(ray, head, torso, T), "behind the camera")
+	truthy(not HandTap.onSelf(ray, nil, nil, T), "no character")
+end)
+
+test("tap: the hand jumps to the tap", function()
+	local s = HandAim.new()
+	HandAim.step(s, input(-2, -1), RECT, FRAME, T)
+	HandTap.land(s, 1, 1, 0.5, T)
+	truthy(s.x == 1 and s.z == 1, "there at once")
+	near(s.y, 0.5 + T.HoverLift, 1e-9, "at its hover")
+	truthy(s.onTable, "over the table")
+	HandAim.step(s, input(1, 1), RECT, FRAME, T)
+	near(s.x, 1, 1e-9, "no ease back")
+end)
+
+local function hitOn(item: HandTarget.Pickable?, spot: Spots.Spot?): HandIntent.Hit
+	local h = HandIntent.emptyHit()
+	h.key, h.item, h.spot = "G1", item, spot
+	return h
+end
+
+test("intent: the phone flow, tap an item, tap a spot, tap yourself", function()
+	local beef = pk("beef", 0, 0, 0.1, 0.5)
+	local plate: Spots.Spot =
+		{ id = "p1", kind = K.Plate, centre = { x = 0, z = 0 }, size = { x = 1, z = 1 }, capacity = 6 }
+	local i = HandIntent.press({ kind = nil, utensil = U.Chopsticks }, hitOn(beef, nil))
+	truthy(i.act == A.Pick and i.key == "G1" and i.id == "beef", "tap an item: pick")
+	i = HandIntent.press({ kind = I.Piece, utensil = U.Chopsticks }, hitOn(nil, plate))
+	truthy(i.act == A.Place and i.id == "p1" and i.at == nil, "tap a spot: place, no landing for a point spot")
+	local me = HandIntent.emptyHit()
+	me.mouth = true
+	eq(HandIntent.press({ kind = I.Piece, utensil = U.Chopsticks }, me).act, A.Eat, "tap yourself: eat")
+	eq(HandIntent.press({ kind = I.Bottle, utensil = U.None }, me).act, A.Swig, "a bottle: a swig")
+	local miss = HandIntent.press({ kind = I.Glass, utensil = U.None }, hitOn(nil, plate))
+	truthy(miss.act == nil and miss.tick, "a glass on a plate: nothing, the tick")
+	local nothing = HandIntent.press({ kind = nil, utensil = U.Chopsticks }, hitOn(nil, nil))
+	truthy(nothing.act == nil and not nothing.tick, "empty on nothing: silent")
+end)
+
+test("intent: grill, pour, feed, dip, cut, wrap and return", function()
+	local grill: Spots.Spot =
+		{ id = "g", kind = K.Grill, centre = { x = 0, z = 0 }, size = { x = 2, z = 2 }, capacity = 8 }
+	local h = hitOn(nil, grill)
+	h.at = { x = 0.4, z = -0.2 }
+	local i = HandIntent.press({ kind = I.Strip, utensil = U.Tongs }, h)
+	truthy(i.act == A.Place and i.at ~= nil and i.at.x == 0.4, "an area spot takes the landing")
+	local glass = pk("shot", 0, 0, 0.2, 0.2)
+	local g = hitOn(glass, nil)
+	g.glass = true
+	i = HandIntent.press({ kind = I.Bottle, utensil = U.None }, g)
+	truthy(i.act == A.PourBegin and i.id == "shot" and i.pour, "a bottle on a glass: pour")
+	eq(HandIntent.release(true).act, A.PourEnd, "the release ends it")
+	eq(HandIntent.release(false).act, nil, "no pour, no end")
+	local other = HandIntent.emptyHit()
+	other.diner, other.dinerName, other.dinerGlass = {}, "Mina", true
+	i = HandIntent.press({ kind = I.Water, utensil = U.None }, other)
+	truthy(i.act == A.PourBegin and i.key == Hand.TARGET.Held and i.id == "Mina", "into a diner's held glass")
+	i = HandIntent.press({ kind = I.Piece, utensil = U.Chopsticks }, other)
+	truthy(i.act == A.Feed and i.diner == other.diner, "food on a diner: feed")
+	other.dinerGlass = false
+	eq(HandIntent.press({ kind = I.Glass, utensil = U.None }, other).tick, true, "a glass on a diner: nothing")
+	local dip: Spots.Spot =
+		{ id = "dip1", kind = K.Dip, centre = { x = 0, z = 0 }, size = { x = 1, z = 1 }, capacity = 1 }
+	i = HandIntent.press({ kind = I.Wrap, utensil = U.Chopsticks }, hitOn(nil, dip))
+	truthy(i.act == A.Dip and i.id == "dip1", "a wrap in the dip")
+	eq(HandIntent.press({ kind = I.Rice, utensil = U.Chopsticks }, hitOn(nil, dip)).tick, true, "rice can't dip")
+	local strip = pk("Piece_1", 0, 0, 0.1, 1)
+	strip.pieceId = "1"
+	local c = hitOn(strip, nil)
+	c.cut = 0.25
+	i = HandIntent.press({ kind = nil, utensil = U.Scissors }, c)
+	truthy(i.act == A.Cut and i.pieceId == "1" and i.cut == 0.25, "scissors on a strip: cut there")
+	eq(HandIntent.press({ kind = nil, utensil = U.Scissors }, hitOn(glass, nil)).tick, true, "scissors on a glass")
+	local leaf = pk("leaf", 0, 0, 0.05, 0.5)
+	leaf.kind, leaf.ownPlate = I.Leaf, true
+	eq(HandIntent.press({ kind = nil, utensil = U.Chopsticks }, hitOn(leaf, nil)).act, A.Wrap, "own plate's leaf: wrap")
+	leaf.ownPlate = false
+	eq(HandIntent.press({ kind = nil, utensil = U.Chopsticks }, hitOn(leaf, nil)).act, A.Pick, "the basket's: pick")
+	eq(HandIntent.back({ kind = I.Piece, utensil = U.Chopsticks }).act, A.Return, "right click returns")
+	eq(HandIntent.back({ kind = nil, utensil = U.Scissors }).act, A.Return, "and the scissors")
+	eq(HandIntent.back({ kind = nil, utensil = U.Chopsticks }).act, nil, "nothing to return")
+	eq(HandIntent.toast().act, A.Toast, "the toast key")
+end)
+
+-- ---------------------------------------------------------------- HandArm and Scope
+test("arm: LEFT-HANDED swaps the chain", function()
+	local arms = {
+		Right = { Upper = "RU", Lower = "RL", Hand = "RH" },
+		Left = { Upper = "LU", Lower = "LL", Hand = "LH" },
+	}
+	eq(HandArm.chain(arms, nil).Hand, "RH", "unset: the right")
+	eq(HandArm.chain(arms, false).Upper, "RU", "off: the right")
+	eq(HandArm.chain(arms, true).Hand, "LH", "on: the left")
+	near(HandArm.leanAngle(0.5, 20), math.rad(10), 1e-9, "half the lean")
+	near(HandArm.leanAngle(3, 20), math.rad(20), 1e-9, "clamped")
+	eq(HandArm.pauseWeight(10, nil, 0.2), 1, "no pause: the IK on")
+	eq(HandArm.pauseWeight(10, 11, 0.2), 0, "paused: the animation has the arm")
+	near(HandArm.pauseWeight(11.1, 11, 0.2), 0.5, 1e-9, "easing back in")
+	eq(HandArm.pauseWeight(12, 11, 0.2), 1, "back")
+end)
+
+test("scope: everything released once, newest first", function()
+	local order = {}
+	local s = Scope.new()
+	local conn = s:add({
+		Disconnect = function(_self)
+			table.insert(order, "conn")
+		end,
+	})
+	s:add({
+		Destroy = function(_self)
+			table.insert(order, "inst")
+		end,
+	})
+	s:add(function()
+		table.insert(order, "fn")
+	end)
+	truthy(conn ~= nil, "add hands the item back")
+	eq(s:size(), 3, "three held")
+	s:clean()
+	eq(table.concat(order, ","), "fn,inst,conn", "newest first")
+	s:clean()
+	eq(#order, 3, "only once")
+	eq(s:size(), 0, "empty after")
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("hand tests failed: " .. table.concat(failed, ", "))
+end
