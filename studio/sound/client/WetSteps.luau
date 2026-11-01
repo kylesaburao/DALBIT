@@ -7,7 +7,7 @@
 -- CanCollide, so the camera's rain carriers and other no-collide parts aren't roofs), checked every
 -- Config.Wet.roofEvery seconds per character. The splash bed (an AudioPlayer and an emitter in the root, made the
 -- first time it plays) plays only within Config.Wet.reach of the camera. Until the server has published the places
--- no floor is wet, warned once while it rains.
+-- no floor is wet, warned once while it rains; without ReplicatedStorage.SkySync (SkyNames) none is, warned once.
 --   WetSteps.new(soundSync) -> Wet
 --   WetSteps.state() -> State        a character's wet record, kept in its footstep record
 --   wet.begin()                      reads the rain level and the camera's place once per round
@@ -18,6 +18,7 @@
 -- folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local SkyNames = require("../DalbitSky/SkyNames")
 local Config = require("./WeatherSoundConfig")
 local N = require("./WeatherSoundNames")
 local Rules = require("./WeatherSoundRules")
@@ -26,7 +27,8 @@ local WeatherPlace = require("./WeatherPlace")
 
 -- the sky's rain level's type from its static path; the runtime require below waits for it by name
 type RainLevelT = typeof(require(ReplicatedStorage.DalbitSky.RainLevel))
-local rainLevel = require(ReplicatedStorage:WaitForChild(N.Sky.Folder):WaitForChild(N.Sky.RainLevel)) :: RainLevelT
+local rainLevel =
+	require(ReplicatedStorage:WaitForChild(SkyNames.Folder):WaitForChild(SkyNames.Module.RainLevel)) :: RainLevelT
 
 local W = Config.Wet
 local UP = Vector3.new(0, W.roof, 0)
@@ -61,9 +63,14 @@ function WetSteps.new(soundSync: Instance): Wet
 	local level = 0
 	local eye: Vector3? = nil
 	local warned = false
+	local skyMissing = false
 
 	local function begin()
-		local sky = ReplicatedStorage:FindFirstChild(N.Sky.Sync)
+		local sky = ReplicatedStorage:FindFirstChild(SkyNames.Inst.SkySync)
+		if sky == nil and not skyMissing then
+			skyMissing = true
+			warn("DalbitSound.WetSteps: no ReplicatedStorage.SkySync; no floor is wet until it is there")
+		end
 		level = if sky ~= nil then rainLevel(sky, workspace:GetServerTimeNow()) else 0
 		local camera = workspace.CurrentCamera
 		eye = if camera ~= nil then camera.CFrame.Position else nil
