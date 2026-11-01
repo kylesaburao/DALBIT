@@ -1,6 +1,7 @@
 # Brief 36: the HUD recreation and improvement pass
 
-Status: questions in progress (the director, 2026-11-01). Builders start when this says "Answered".
+Status: Answered (2026-11-01). The director's survey of spec against code, panel by panel, with every file, gap and
+icon: `docs/detail-notes/36/hud-survey.md` (a read-only helper wrote it; check its claims against the code).
 
 The spec is `docs/ui-spec/moonlight-hud/` (zip beside it as `docs/ui-spec/moonlight-hud.zip`), a required
 refinement (the user, 2026-11-01): recreate every HUD panel to match it. Read its `README.md`,
@@ -12,12 +13,14 @@ refinement (the user, 2026-11-01): recreate every HUD panel to match it. Read it
 | Builder | Test place (port) | Panels |
 |---|---|---|
 | b1 | TestPlace (34874) | 13 party and desk (the party HUD, host desk) |
-| b2 | TestPlace2 (34873) | 09 menu, 10 your orders, 11 send, 12 tablet and place, 07 MOON shop, 08 MOON album, stats, events |
-| b3 | TestPlace3 (34875) | 01 hero, 02 right-edge column, 03 settings, 06 emote, 15 photo, 16 banner and toast, 17 tipsy edge, 18 loading; `HudText`, `EdgeSlot` |
+| b2 | TestPlace2 (34873) | 09 menu, 10 your orders, 11 send, 12 tablet and place, 07 MOON shop, 08 MOON album, stats, events, toasts (`MoonToast`); brief 35 items 7 and 8 first |
+| b3 | TestPlace3 (34875) | 01 hero, 02 right-edge column, 03 settings, 06 emote, 15 photo, 16 prompts, run and jump, 17 tipsy edge, 18 loading; `HudText`, `EdgeSlot`, the shared HUD components (below) and the shared prompt style |
 | b4 | TestPlace4 (34876) | 05 dance |
-| b5 | none (offline) | 14 lift, 04 staff (the sky panel), Kit.Display and `studio/display` |
+| b5 | none (offline) | 14 lift, 04 staff (the sky panel), the staff banner (`studio/sky/client/Banner.client.luau`), Kit.Display and `studio/display`, the palette entry (answer 5) |
 
-Shared look values live in one place, Kit.Display (b5 owns the additions; others ask b5), never copied per area.
+Each file keeps its one owner: the banner's code is in b5's folder, so b5 restyles it; the toast is b2's
+`MoonToast`. Shared look values live in one place, Kit.Display (b5 owns the additions; others message b5), never
+copied per area. Shared components live in one place, b3's (below); others use them, never re-draw them.
 
 ## The user's answers (2026-11-01)
 
@@ -37,14 +40,84 @@ Shared look values live in one place, Kit.Display (b5 owns the additions; others
    text) becomes MOONLIGHT in this pass; code identifiers like DalbitFood stay.
 7. **Placeholders:** lists show live game data (the real tracks, visiting acts, rooms, players and catalogue). The
    invented shop items (ECLIPSE SPIN, HEART, SHINE) are left out: no new items. The short hints (WAY BACK, TAP TO
-   ORDER, Q E TURNS THE PAGE, FOR YOU, FOR SOMEONE HERE, PLAYING, PAUSED, ON STAGE) are kept as written.
+   ORDER, FOR YOU, FOR SOMEONE HERE, PLAYING, PAUSED, ON STAGE) are kept as written; a key hint always names the
+   real keys (the spec's "Q E TURNS THE PAGE" shows the keys that actually turn the page).
 8. **Resting text at 55%**, not the spec's 50% (`rgba(222,228,236,.55)`, the spec's own recommendation, passes AA).
 9. **Lit means primary** on SWITCH (seat) and JOIN (party): those are lit; the other choice is the grey cancel fill.
 10. **HOLD stays** as a button under a photocard in the album.
+11. **New features: build all the spec draws except two.** Build: hover labels on the discs, MOON's breathing glow at
+    rest and its pulse when something is new, the house look for every proximity prompt, the English line under
+    menu dishes, progress rails on orders, the tablet's screen content. Not built: a custom touch jump button
+    (Roblox's stays) and new photocard art (cards keep their current art in the new frame).
+12. **Controls the spec doesn't draw stay**, redrawn with the spec's components: LEFT-HANDED, STORM, the staff LIGHTS
+    section, THROW, the POSES page, shop titles, SOBAN ROOM, the away timer.
+13. **The spec wins where it differs from today's Kit values:** the big figure 56 px (TitleTextSize, read only by
+    the lift HUD), button fill the 85% glass, inner dividers 18%, icon strokes 1.6 px. Changed in one place.
+14. **Roblox's limits: the closest look, no tricks.** Plain text spacing (no letter tracking), the 85% glass without
+    blur, glows as a faint second ring. No image uploads in this pass.
+15. **Proximity prompts: b3** builds one client script that draws every prompt in the spec's style
+    (`Style = Custom`); the systems that make prompts don't change.
 
-## Panels
+## Order of work
 
-(to follow)
+1. **b5 first, small:** the Kit.Display additions every panel needs, named in Kit.Display (or a list beside it,
+   like Kit.DisplaySpacing): the spec's strengths (rule 18%, track fill 6% and border 10%, cancel fill 16%,
+   highlight row 8%, hover ring 75%, key-cap ring 50%, field ring 30%, unavailable 20%, resting text 55%), sizes (tab
+   28, list option 32 and 3 rows, stepper and row action 120, small pill 28, key cap 28 with radius 6, tag 20, switch
+   44 by 24, LED strip 28, big figure 56), radii (20, 18), icon sizes (18, 22, 26, 34) and stroke 1.6, and the HUD
+   face (`Montserrat`, Medium) as its own value beside LabelFont (which stays Gotham for in-world displays). Add the
+   palette entry (answer 5). Values a Build or context constructor reads keep their values (in-world displays
+   keep their look); an HUD-only change of one is a new name. Kit values no constructor reads merge with their
+   scripts (`docs/ops/rules.md` "When studio/build merges"). Message every builder the names as soon as they're
+   settled.
+2. **b3 next:** the shared HUD components in `studio/player/client` beside HudText and EdgeSlot, one small module
+   each where it helps: chip, row action, card-footer action, cancel, tab track (with the ghost tab), list box,
+   stepper, switch, slider, field, tag, key cap, small and large pill, LED strip, highlight row, rule, disc with its
+   hover label and breathing or pulse, and the drawn icon set (answer 4: GUI shapes, the spec's glyphs from
+   `source/generator/kit.py` ICONS). Message every builder the module names and APIs as soon as they're settled,
+   before they're finished, so others build against them.
+3. **Everyone in parallel** from the start: read the spec and the survey, and lay out your panels against the
+   agreed names, then switch to the real modules as they land. Never wait idle on another builder.
+4. Each builder merges its runtime work to main (Rojo carries it to MOONLIGHT). No MOONLIGHT build turn is
+   expected: every panel is runtime (the survey: the in-world parts of 12, 13 and 16 are made at runtime). A
+   builder that finds an Edit-time part tells the director before any build.
+
+## Panels (items; the spec's panel doc is the detail)
+
+Every panel: match its `docs/panels/NN-*.md` and screenshot (layout, components, states, sizes, copy), with the
+answers above. Offline tests for any layout or rule logic; the gate; merge to main. Each builder records its
+deferred Play checklist (per panel, against its screenshot) in its `docs/builders/<name>.md` for next session.
+
+- **01 Hero, 02 right-edge column (b3):** discs 64 px, 16 apart, hover-only labels (28 px pill 8 px left), lit,
+  breathing and pulsing MOON (answer 11), violet Dance disc; each owner's disc goes through EdgeSlot's shared disc.
+- **03 Settings (b3):** sliders, reduce motion switch; LEFT-HANDED stays (answer 12).
+- **04 Staff (b5):** tab tracks for time, rain, crowd; list boxes (3 rows, no count) for tracks and acts with live
+  data (answer 7); teleports; banner field; STORM and LIGHTS stay (answer 12). b5 owns the panel file and draws
+  every section with the shared components; it asks b1 (crowd), b3 (music) and b4 (lights) only for behaviour.
+- **05 Dance (b4):** CLUB, HARD, MORE tabs (violet), speed and shake (shake shown as its real 0 to 2X range, like
+  speed), glowsticks switch, shop rows from Catalogue only (no ECLIPSE SPIN), THROW stays.
+- **06 Emote (b3):** wheel and the MOON page of bought emotes from Catalogue (no HEART or SHINE); POSES stays.
+- **07 MOON shop, 08 album, stats, events (b2):** big figure 56, the saving-off warning glyph, tabs SHOP, OWNED,
+  ALBUM, STATS, EVENTS, 120 px row actions, GIFT with live player names, HOLD stays (answer 10), shop titles stay.
+- **09 Menu (b2):** category tab track with the AFTER DARK ghost tab, the English line under dishes (answer 11),
+  steppers in the row-action column, ORDER N ITEMS footer; the item "DALBIT CHAMPAGNE TOWER" in MenuData reads
+  MOONLIGHT (answer 6).
+- **10 Your orders (b2):** order bar, states, progress rails (answer 11), the check, the highlight row.
+- **11 Send (b2):** send mode, table list with seated counts, refusals, cancel fill.
+- **12 Tablet and place (b2):** the tablet's screen content (answer 11), brass seat labels, switch cards with
+  SWITCH lit (answer 9).
+- **13 Party and desk (b1):** invite card with JOIN lit and NOT NOW cancel (answer 9), the YOUR TABLE world marker
+  in brass, host desk rooms from Kit.Party.Rooms including SOBAN ROOM, the away timer stays.
+- **14 Lift (b5):** floor readout at 56 px, floor buttons, doors, LOADING.
+- **15 Photo (b3):** plates in the new palette near-black at 95% (answer 5), 24 px controls, key caps, EXIT as
+  cancel fill.
+- **16 Banner and toast:** the staff banner as the LED strip (b5); toasts as pills (b2, `MoonToast`); prompts in the
+  house look (b3, answer 15); run and jump as drawn, but Roblox's touch jump stays (answer 11).
+- **17 Tipsy edge (b3):** levels 1 to 4 as drawn (the tipsy effect's code is b1's; b3 owns only the edge HUD, and
+  asks b1 if the level source must change).
+- **18 Loading (b3):** the wordmark exactly 달빛 MOONLIGHT (the 달빛 in the built-in Hangul fallback face; Roblox has no
+  Noto Sans KR 500).
+- **The drone show's wordmark (b5):** `sky/client/DroneConfig.luau` reads MOONLIGHT (answer 6).
 
 ## Standing rules
 
