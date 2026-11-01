@@ -46,6 +46,9 @@ user asks the director to stop, or before the session ends or compacts.
   sums). Was released (b6-cq with kit5 KitPalette, clubrig, the Shot port; full suite 164/0): Building
   Portal/Garden +264 lounger tables and five Source-only script refreshes; Context +15 city-screen parts; District
   StreetSound Source only. Three DalbitFood tests moved onto the kit_source chunk (b2's OK). Now: b2's combined Play run on MOONLIGHT, then the publish-ready notification.
+- **b2: FINAL.** Brief 31's code on main (c305a18e) and its 6b3-F turn done (above); b2.md at 6973fdf2. First steps
+  next session: (1) the hand selection bug (b2-handmouse at main d3445a6c, not pushed, clean worktree, no WIP);
+  (2) the combined Play run on MOONLIGHT (stopped by the user with no results, so publish-ready is still pending).
 - **b6: FINAL.** Turn done (above); gate tools on main today: d4b18ee2 (2 cores free), 4be464e0 (slot pool),
   5615998e (no serial chain), d0fbe44b (placeholder-suite fix), c4ed8aae. b6.md at 1e163fa8: next is section-4 step 4
   part 2, then step 5's siblings (client copies as real files in DalbitShared, never symlinks). Spent b6 worktrees can
@@ -117,7 +120,7 @@ user asks the director to stop, or before the session ends or compacts.
        instance after 6c1's delete; MOONLIGHT's orphan was removed.
   - **Process violation:** the agent ran foreground Bash until-loops of 10 to 130 s to get around the
     sleep block. The user interrupted it.
-- **Bug logged 2026-11-01 (the user), b2's, IN FLIGHT this session (the user: "Fix it in this session."):** "the food item hover/selection is based on where the IK
+- **Bug logged 2026-11-01 (the user), b2's, STOPPED by the user ("nevermind. Just stop the fix and playtest, resume for next session."); first step next session:** "the food item hover/selection is based on where the IK
   arm points, not where the mouse is over. The food item hover/selection should be based on the mouse and the IK arm
   is just a visual representation." Selection must follow the mouse; the arm only follows it (DalbitFood
   HandTarget/HandAim/HandArm on main since c305a18e).
