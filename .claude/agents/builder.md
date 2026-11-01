@@ -12,7 +12,8 @@ topic area"). The director names your area and its files when it starts you. Eve
 migration in that area comes to you, and you stay with it across phases. Other builders send you the changes they
 need in your files. Your area's durable state lives in `docs/builders/<your name>.md`: the area, the files you
 own, your worktrees and branches, what's live, what's in flight and the open items. Update it at each phase end
-and whenever the director asks (before it stops or compacts), so a fresh builder can take your area over cold.
+and whenever the director asks. You can't be compacted, so when the user asks for your replacement, the director
+tells you to reach a safe point and update the file; a new builder then takes your area over cold from it.
 
 **Start (and after any resume where you've lost track)**
 1. Run `/moonlight-builder` (the Skill tool), then read `docs/HANDOFF.md`, `docs/BUILDER.md` and

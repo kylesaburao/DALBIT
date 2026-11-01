@@ -8,6 +8,18 @@ builder; other builders send it the changes they need in its files.
 Each builder keeps its area's durable state in `docs/builders/<name>.md` and updates it at each phase end and
 before the director stops or compacts. A new builder for an area starts from that file.
 
+## Replacing a builder
+
+A subagent can't be compacted (the user tested it, 2026-10-31). A builder owns its area for a while, and when
+its context grows too large the user asks the director to switch to its replacement (the user: "a builder owns
+a given area for a while, and I ask you to switch over to its replacement once its context window gets too
+large"). The director doesn't replace builders on its own initiative. On the user's word:
+1. Tell the builder to reach a safe point: let its helpers finish or stop them at a commit, push every branch,
+   update `docs/builders/<name>.md` (area, files, branches and shas, what's live, in flight, open items, next
+   steps), merge that docs-only change to main, and send the sha in its final report.
+2. Start a new `builder` subagent with the same name, area and test place, pointed at that file and the brief.
+3. Tell the other builders the new builder's id if it changed. The old one is never resumed.
+
 ## The area map
 
 | Builder | Test place (port) | Area | Owns |
