@@ -1,7 +1,8 @@
 -- Offline tests for the MOON panel (phase 6c1; docs/detail-notes/6c-design.md decisions 17, 20, 21, 22, 26, 28 and
 -- 29): the pure module studio/player/client/MoonRules.luau (numbers, the decoding of State and Config in the profile
 -- server's shapes, the tabs, SHOP's and OWNED's rows with STAFF use, the ALBUM's sets, STATS' lines, the disc's ring,
--- the toast queue and the layout arithmetic, the names (MoonNames, MoonRules.Ring), the use of the shop's dances and
+-- the toast queue and the layout arithmetic, the panel's state and its transitions (MoonHudState), the names
+-- (MoonNames, MoonRules.Ring), the use of the shop's dances and
 -- emotes outside the panel (usable, playable; EmoteList.shop on the house catalogue) and Kit.MoonPanel as published.
 -- Plan.luau and Kit.luau are passed in as source text and loaded in a shim
 -- environment (as studio/player/tests/events.luau's). Run from the repo root:
@@ -11,6 +12,7 @@
 -- Kit's are tuned; Kit's own are checked at the end.
 local MoonRules = require("../client/MoonRules")
 local MoonNames = require("../client/MoonNames")
+local MoonHudState = require("../client/MoonHudState")
 local Catalogue = require("../../build/Catalogue")
 local EmoteList = require("../EmoteList")
 
@@ -566,6 +568,79 @@ test("gift targets: everyone in the server but the giver, by name", function()
 	eq(#MoonRules.giftTargets({ { id = 3, name = "ME" } }, 3), 0, "alone")
 end)
 
+-- ---------------------------------------------------------------- the panel's state (MoonHudState)
+test("state: new is closed with nothing picked, no profile, PanelWidth wide at scale 1", function()
+	local s = MoonHudState.new(320)
+	eq(s.open, false, "closed")
+	eq(s.view, nil, "no view")
+	eq(s.catalogue, nil, "no catalogue")
+	eq(next(s.stars), nil, "no stars")
+	eq(s.chosen, nil, "no tab chosen")
+	eq(s.pickedItem, nil, "no item")
+	eq(s.scrollItem, nil, "no scroll")
+	eq(s.giftFor, nil, "no gift picker")
+	eq(s.actionW, nil, "action chips unmeasured")
+	eq(s.priceW, nil, "price chips unmeasured")
+	eq(s.panelW, 320, "the width given")
+	eq(s.hudScale, 1, "scale 1")
+	truthy(MoonHudState.new(320).flipped ~= s.flipped, "each its own flipped set")
+end)
+
+test("state: a tab tap changes the tab only when enabled and not shown, and drops the scroll", function()
+	local s = MoonHudState.new(320)
+	s.shown, s.scrollItem = "Events", "a"
+	eq(MoonHudState.chooseTab(s, "Shop", "Events"), false, "SHOP without a profile")
+	eq(s.chosen, nil, "nothing chosen")
+	eq(s.scrollItem, "a", "the scroll stands")
+	eq(MoonHudState.chooseTab(s, "Events", "Events"), false, "the tab shown")
+	s.view = {} :: any
+	eq(MoonHudState.chooseTab(s, "Shop", "Events"), true, "SHOP with a profile")
+	eq(s.chosen, "Shop", "SHOP chosen")
+	eq(s.scrollItem, nil, "the scroll dropped")
+end)
+
+test("state: a shop request picks and scrolls to its item; a tap toggles an item and drops gift and scroll", function()
+	local s = MoonHudState.new(320)
+	s.giftFor = "x"
+	MoonHudState.askShop(s, "a", "Shop")
+	eq(s.chosen, "Shop", "SHOP")
+	eq(s.pickedItem, "a", "picked")
+	eq(s.scrollItem, "a", "scrolled to")
+	eq(s.giftFor, nil, "gift picker closed")
+	MoonHudState.askShop(s, nil, "Shop")
+	eq(s.pickedItem, nil, "no item: the top")
+	eq(s.scrollItem, nil, "no scroll")
+	s.giftFor, s.scrollItem = "b", "b"
+	MoonHudState.pickItem(s, "b")
+	eq(s.pickedItem, "b", "tapped")
+	eq(s.giftFor, nil, "gift dropped")
+	eq(s.scrollItem, nil, "scroll dropped")
+	MoonHudState.pickItem(s, "b")
+	eq(s.pickedItem, nil, "untapped")
+end)
+
+test("state: GIFT toggles its picker, a card flips each tap, closing drops the scroll", function()
+	local s = MoonHudState.new(320)
+	MoonHudState.toggleGift(s, "a")
+	eq(s.giftFor, "a", "open")
+	MoonHudState.toggleGift(s, "b")
+	eq(s.giftFor, "b", "moved")
+	MoonHudState.toggleGift(s, "b")
+	eq(s.giftFor, nil, "closed")
+	MoonHudState.flipCard(s, "c1")
+	eq(s.flipped.c1, true, "flipped")
+	eq(s.pickedCard, "c1", "tapped")
+	MoonHudState.flipCard(s, "c1")
+	eq(s.flipped.c1, false, "back")
+	MoonHudState.setOpen(s, true)
+	s.scrollItem = "a"
+	eq(s.open, true, "open")
+	eq(s.scrollItem, "a", "the scroll stands while open")
+	MoonHudState.setOpen(s, false)
+	eq(s.open, false, "closed")
+	eq(s.scrollItem, nil, "the scroll dropped")
+end)
+
 -- ---------------------------------------------------------------- Kit.MoonPanel
 -- ---------------------------------------------------------------- names
 -- a names table: frozen, every name its own key
@@ -583,6 +658,9 @@ test("names: MoonNames' tables and MoonRules.Ring frozen, each name its key; rin
 	truthy(table.isfrozen(MoonNames), "MoonNames frozen")
 	names(MoonNames.Config, "Config")
 	names(MoonNames.Roblox, "Roblox")
+	names(MoonNames.Gui, "Gui")
+	names(MoonNames.Tab, "Tab")
+	names(MoonNames.Module, "Module")
 	names(MoonRules.Ring, "Ring")
 	for _, open in { false, true } do
 		for _, live in { false, true } do
@@ -612,6 +690,16 @@ test("Kit: every entry publishes as an attribute, the spacing system is Kit.Disp
 	end
 	eq(M.EdgeSelf, P.EdgeName, "the disc")
 	eq(M.Tabs, table.concat(P.Tabs, ","), "the tabs")
+	for _, tab in P.Tabs do
+		eq(MoonNames.Tab[tab], tab, "MoonNames.Tab." .. tab)
+	end
+	local tabNames = 0
+	for _ in MoonNames.Tab do
+		tabNames += 1
+	end
+	eq(tabNames, #P.Tabs, "MoonNames.Tab is Kit's tabs")
+	eq(MoonNames.Tab[M.ShopTab], M.ShopTab, "SHOP among MoonNames.Tab")
+	eq(MoonNames.Tab[M.EventsTab], M.EventsTab, "EVENTS among MoonNames.Tab")
 	eq(M.PulsePeriod, Kit.Events.PulsePeriod, "the event's breath")
 	eq(M.ReduceMotion, Kit.ClubLife.Client.ReduceMotion, "reduce motion's attribute")
 	eq(M.ToastPaddingX, Kit.Atmosphere.Banner.PaddingX, "the toast's inset is the banner's")
