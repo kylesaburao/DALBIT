@@ -2,7 +2,7 @@
 """Driver for studio/gates/tests/circulation_build_test.luau: the module sources it takes in order outgrow the
 command line (luau -a "$(cat ...)" fails with "Argument list too long" once Kit is large), so this passes them as
 long strings to the test wrapped in a function, in one chunk run with luau, and exits with its status. Optional
-argument: another Kit's path, whose Kit.Joint audits the parts instead (the test's tenth argument). Run from the repo
+argument: another Kit's path, whose Kit.Joint audits the parts instead (the test's argument after the module sources). Run from the repo
 root:
     python3 studio/gates/tests/circulation_build_test.py [other Kit.luau]
 """
@@ -21,7 +21,7 @@ import kit_source  # noqa: E402
 # the test's NAMES, in its argument order; KIT is read through kit_source
 KIT = "Kit.luau"
 SOURCES = ["Plan.luau", KIT, "Build/Walls.luau", "Build/Surfaces.luau", "Build/Fitout.luau",
-           "Build/Furniture.luau", "Build/Facade.luau", "Build/Stair.luau", "Build/Circulation.luau"]
+           "Build/Furniture.luau", "Build/Facade.luau", "Build/Stair.luau", "Build/Circulation.luau", "BuildNames.luau"]
 
 
 def read(path):

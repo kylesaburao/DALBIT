@@ -679,7 +679,7 @@ STOREYS = {2: (4, 6), 1: (3, 5), 0: (3, 4), "edge": (3, 4)}
 # Context.stack) ---------------------------------------------------------------------------------
 # The walkers' clearance (5g, shared): a leg of WALK.routes is walked straight (MoveTo, no pathfinding), so
 # every solid footprint keeps this clear of each leg and of the G hall door's exit line: the walkers' path
-# agent radius, Kit.ClubLife.AgentRadius.
+# agent radius, Kit.House.AgentRadius.
 WALK_CLEAR = float(re.search(r"^\tAgentRadius = (-?[\d.]+),", kit_text(), re.M).group(1))
 # The room a solid street piece (street furniture, trees, shop-front pieces) aims to keep off a walker's leg: a
 # standing body's clearance box, Kit.ClubLife.StandRoom across, is centred on the line the walker is set back onto,

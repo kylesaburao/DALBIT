@@ -614,6 +614,14 @@
 <rect x="912.30" y="1289.00" width="14.40" height="36.00" fill="#e4cda8" stroke="#25221f" stroke-width="0.8"/>
 <rect x="943.80" y="335.00" width="14.40" height="36.00" fill="#e4cda8" stroke="#25221f" stroke-width="0.8"/>
 <rect x="943.80" y="1289.00" width="14.40" height="36.00" fill="#e4cda8" stroke="#25221f" stroke-width="0.8"/>
+<rect x="834.00" y="346.25" width="13.50" height="13.50" fill="#c39a62" stroke="#25221f" stroke-width="0.8"/>
+<rect x="865.50" y="346.25" width="13.50" height="13.50" fill="#c39a62" stroke="#25221f" stroke-width="0.8"/>
+<rect x="897.00" y="346.25" width="13.50" height="13.50" fill="#c39a62" stroke="#25221f" stroke-width="0.8"/>
+<rect x="928.50" y="346.25" width="13.50" height="13.50" fill="#c39a62" stroke="#25221f" stroke-width="0.8"/>
+<rect x="834.00" y="1300.25" width="13.50" height="13.50" fill="#c39a62" stroke="#25221f" stroke-width="0.8"/>
+<rect x="865.50" y="1300.25" width="13.50" height="13.50" fill="#c39a62" stroke="#25221f" stroke-width="0.8"/>
+<rect x="897.00" y="1300.25" width="13.50" height="13.50" fill="#c39a62" stroke="#25221f" stroke-width="0.8"/>
+<rect x="928.50" y="1300.25" width="13.50" height="13.50" fill="#c39a62" stroke="#25221f" stroke-width="0.8"/>
 <rect x="852.00" y="1235.00" width="126.00" height="18.00" fill="#cfc6b6" stroke="#25221f" stroke-width="0.8"/>
 <rect x="852.00" y="407.00" width="126.00" height="18.00" fill="#cfc6b6" stroke="#25221f" stroke-width="0.8"/>
 <path d="M870.0,1397.0 L870.0,1347.5" stroke="#5f97ab" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arr_faint)"/>

@@ -5,7 +5,7 @@ player's arrival waiting for their client's Loaded). Bundles build_mock_test.py'
 the list) with the test and the sources of studio/lifts/Lifts.luau and the modules it requires (LiftGeometry,
 LiftBodies, LiftConfig, LiftBuild, LiftParts, ServiceBuild, Dispatch, LiftRules, LiftTypes), ServiceLift.luau and of the client's
 LiftClient.client.luau and its parts (LiftGui, LiftNames, Rumble, LiftRead, LiftWorld, LiftDoors, LiftDisplays, LiftHud,
-LiftRide, LiftPrompts, LiftLoad, and DalbitShared's Scope), runs the chunk with luau and exits with its
+LiftRide, LiftPrompts, LiftLoad, and DalbitShared's Scope; Limiter and SayOnce for Lifts), runs the chunk with luau and exits with its
 status. The harness runs after PROLOGUE, which stands LiftGui and LiftNames where Rojo puts them in the place
 (ReplicatedStorage.DalbitLifts: the server's modules require both) before Lifts loads. Run from the repo root (a few
 seconds):
@@ -36,6 +36,17 @@ do
 		rawset(m, "__source", loadstring(SRC)()[name])
 		m.Parent = lifts
 	end
+	-- ReplicatedStorage.DalbitShared's Limiter and SayOnce, which Lifts requires: markers the harness's require loads
+	-- from the bundle
+	local shared = ctx.env.Instance.new("Folder")
+	shared.Name = "DalbitShared"
+	shared.Parent = ctx.methods.GetService(ctx.env.game, "ReplicatedStorage")
+	for _, name in { "Limiter", "SayOnce" } do
+		local m = ctx.env.Instance.new("ModuleScript")
+		m.Name = name
+		rawset(m, "__module", name)
+		m.Parent = shared
+	end
 end
 """
 
@@ -54,7 +65,8 @@ def main():
     paths.update({name: "studio/lifts/client/" + name + ".luau"
                   for name in ("LiftGui", "LiftNames", "Rumble", "LiftRead", "LiftWorld", "LiftDoors", "LiftDisplays",
                                "LiftHud", "LiftRide", "LiftPrompts", "LiftLoad")})
-    paths["Scope"] = "studio/services/ReplicatedStorage/DalbitShared/Scope.luau"
+    for name in ("Scope", "Limiter", "SayOnce"):
+        paths[name] = "studio/services/ReplicatedStorage/DalbitShared/" + name + ".luau"
     paths["LiftClient"] = "studio/lifts/client/LiftClient.client.luau"
     sources = "return { %s }" % ", ".join("%s = %s" % (name, source(path)) for name, path in paths.items())
     return bmt.run(bmt.bundle({"harness": harness, "gate": sources}), ["-O2"])

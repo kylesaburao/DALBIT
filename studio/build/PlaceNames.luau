@@ -12,6 +12,8 @@ export type PlaceNames = {
 	Build: string,
 	-- the kit's named values
 	Kit: string,
+	-- Kit.Palette's module: in Shared beside the clients' Kit, and its forwarder beside the servers' Kit in Build
+	KitPalette: string,
 	-- the layout data
 	Plan: string,
 	-- the MOON shop's catalogue
@@ -39,6 +41,7 @@ export type PlaceNames = {
 local PlaceNames: PlaceNames = table.freeze({
 	Build = "DalbitBuild",
 	Kit = "Kit",
+	KitPalette = "KitPalette",
 	Plan = "Plan",
 	Catalogue = "Catalogue",
 	Root = "Dalbit",
