@@ -20,9 +20,10 @@
 --                                 -- (the club's GuestSet, 56 and 72, 6b2 interfaces 15: the set star's own body lent
 --                                 -- to the club at its hand-over point; showing nil where there is no club)
 -- A runtime R:
---   R.visit(key)                  -- the STAFF row (70): key a star's id, a group's key or cfg.Random: "Start" (a visit
---                                 -- waits to come in), "Home" (it was in or waiting: sent home), "Full" (Overlap
---                                 -- parties in already) or "Unknown"
+--   R.visit(key)                  -- the STAFF row (70): key a star's id, a group's key or cfg.Random. Returns (ok,
+--                                 -- reason), reason a CelebRules.REASON: Started (a visit waits to come in) or
+--                                 -- SentHome (it was in or waiting), ok true; Full (Overlap parties in already, not
+--                                 -- counting those sent home or leaving) or Unknown (no chip has that key), ok false
 --   R.sendHome(key)               -- every visit of that act (or with that star) goes home: true when one did
 --   R.grant(player, starId, opts) -- the session's card: player attribute cfg.CardPrefix .. starId set, CardGranted
 --                                 -- fired with (player, starId) the first time, never with opts.restore (interfaces 9)
@@ -35,6 +36,8 @@
 --                                 -- ToastedWith per star id). Returns the action, or "Soon" (the same player and star
 --                                 -- within cfg.Prompts.Gap), "Refused" (a toast from elsewhere) or "Gone"
 --   R.visiting()                  -- the STAFF chips' keys of the named acts in or waiting, not sent home, in order
+--   R.waitingKeys()               -- the STAFF chips' keys of the visits not yet brought in and not sent home (waiting
+--                                 -- for a table): a star's act, cfg.Random for a VIP, each once, in order
 --   R.leftLift(visit, now)        -- the house: the visit's party is out of its lift (the fans' delay starts)
 --   R.fansDue(visit, now)         -- whether its fans come up now: lobbyDelay since it left the lift
 --   R.active()                    -- the visits in the house or waiting, in order
@@ -61,7 +64,8 @@
 -- walk that does not get there sends him back to his seat.
 -- A member (visit.members, CelebRules.cast's): { role, star, look, guard, work (cfg.Work[role]), walkAnim
 -- (cfg.WalkAnims[role]) }; a lobby member: { role, look, post ("Photo" for the photographer, else "Lobby"), work }.
--- A handle (the house's): seated() (at its table), walking() (on its way somewhere), leaderAt() (plan point or nil),
+-- A handle (the house's): seated() (at its table), walking() (on its way somewhere), leaving() (on its way out of the
+-- house: its slot under Overlap is free), leaderAt() (plan point or nil),
 -- seatPoints() (its table's seats, plan, or nil), tableKey() (its table's GrillKey, else its seat group's key),
 -- stars() ({ { id, model } }), playersNear() (the players seated at its table or the next: decision 52),
 -- play(name, starId?) (an animation over that star, or all its stars), pose(starId, name, seconds) (that star
@@ -82,6 +86,7 @@ local CHEF = "Chef:" -- with the star's id: the chef's taker key on the service 
 
 function CelebRuntime.new(deps)
 	local cfg, rules = deps.cfg, deps.rules
+	local ACTION, REASON = rules.ACTION, rules.REASON
 	local R = {}
 	local visits = {} -- every visit in the house or waiting, in order
 	local toasted = {} -- the pairs of acts that have toasted (CelebRules.toastKey), while both are in
@@ -190,18 +195,20 @@ function CelebRuntime.new(deps)
 		return any
 	end
 
-	function R.visit(key: string): string
+	function R.visit(key: string): (boolean, string)
 		local chip = chipFor(key)
-		if not chip then
-			return "Unknown"
+		if chip == nil then
+			return false, REASON.Unknown
 		end
 		local res = rules.press(chip, visits, cfg, deps.rng)
-		if res.action == "Start" then
+		if res.action == ACTION.Start then
 			start(res.who)
-		elseif res.action == "Home" then
+			return true, REASON.Started
+		elseif res.action == ACTION.Home then
 			R.sendHome(res.party.act)
+			return true, REASON.SentHome
 		end
-		return res.action
+		return false, REASON.Full
 	end
 
 	function R.grant(player, starId: string, opts): boolean
@@ -428,6 +435,19 @@ function CelebRuntime.new(deps)
 		for _, v in visits do
 			if v.kind == STAR and not v.home and not table.find(out, v.act) then
 				table.insert(out, v.act)
+			end
+		end
+		return out
+	end
+
+	function R.waitingKeys(): { string }
+		local out = {}
+		for _, v in visits do
+			if v.handle == nil and not v.home then
+				local key = if v.kind == STAR then v.act else cfg.Random
+				if not table.find(out, key) then
+					table.insert(out, key)
+				end
 			end
 		end
 		return out

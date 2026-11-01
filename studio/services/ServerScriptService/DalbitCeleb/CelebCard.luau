@@ -11,10 +11,12 @@
 --                                 -- text: text, font (an Enum.Font name), ink, align ("Left", "Center", "Right") }
 --   CelebCard.texts(faces)        -- pure: every word on a card's faces, in order
 --   CelebCard.Margin              -- the type's inset from every edge, a share of the face's width
---   CelebCard.grip(cfg)           -- pure: the card in the hand (cfg.Card.grip) as moves from the fingers' point in
---                                 -- the hand's own axes (x right, y up, z back): { out (studs along -z), tilt
---                                 -- (radians about x, its top leaning toward +z), up (studs along the turned card's
---                                 -- y to its centre) }, applied in that order, so the tilt pivots at the pinch
+--   CelebCard.grip(cfg, handDepth) -- pure: the card in the hand (cfg.Card.grip) as moves from the fingers' point in
+--                                 -- the hand's own axes (x right, y up the forearm, z back): { out (studs along -z:
+--                                 -- half handDepth, the hand's size along z, half the card's thickness and grip.gap,
+--                                 -- so the card's back clears the hand's front), tilt (radians about x, its top
+--                                 -- leaning toward +z), down (studs along the turned card's -y to its centre, away
+--                                 -- from the arm) }, applied in that order, so the tilt pivots at the pinch
 --   CelebCard.model(starId, cfg)  -- the card in the place: a Model holding the Part "Card" with both SurfaceGuis,
 --                                 -- its PrimaryPart the card, unanchored, weightless and with no collisions (the hand
 --                                 -- that holds it welds it)
@@ -296,9 +298,15 @@ local function paint(parent: Instance, nodes, width: number)
 	end
 end
 
-function CelebCard.grip(cfg): { out: number, tilt: number, up: number }
+export type Grip = { out: number, tilt: number, down: number }
+
+function CelebCard.grip(cfg, handDepth: number): Grip
 	local g = cfg.Card.grip
-	return { out = g.out, tilt = math.rad(g.tilt), up = cfg.Card.size[2] * g.up }
+	return {
+		out = handDepth / 2 + cfg.Card.thick / 2 + g.gap,
+		tilt = math.rad(g.tilt),
+		down = cfg.Card.size[2] * g.down,
+	}
 end
 
 function CelebCard.model(starId: string, cfg): Model

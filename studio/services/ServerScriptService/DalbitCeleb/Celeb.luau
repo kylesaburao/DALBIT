@@ -5,11 +5,14 @@
 -- ServerStorage.<Kit.Celeb.Folder> (made when missing, its events kept when there, so a listener stays connected)
 -- holds the BindableEvents CardGranted (player, starId) and ToastedWith (player, starId) (6b2 interfaces 9, 11).
 --
---   Celeb.visit(key) / Celeb.sendHome(key)   -- the STAFF VISIT row (70): a star's id, "UNBROKEN" or "RANDOM"
+--   Celeb.visit(key) / Celeb.sendHome(key)   -- the STAFF VISIT row (70): a star's id, a group's key or Kit.Celeb.Random;
+--                                            -- visit returns (ok, reason), reason a CelebRules.REASON
 --   Celeb.grant(player, starId, opts)        -- the session's card (interfaces 9)
 --   Celeb.hold(player, starId | nil)         -- a card in the hand, or put away (interfaces 10)
 --   Celeb.interact(player, starId, action)  -- a star prompt's press (52; CelebPrompts makes the prompts)
 --   Celeb.visiting()                         -- the STAFF chips' keys of the acts in (CelebPass publishes them)
+--   Celeb.waitingKeys()                      -- the STAFF chips' keys of the visits waiting for a table (CelebPass
+--                                            -- publishes them)
 --   Celeb.active(), and for the house: waiting, entered, gone, follow, stands, leftLift, fansDue; Celeb.step (the
 --   CelebPass script's pass)
 -- (CelebRuntime's header has each.)
@@ -98,8 +101,8 @@ local function eatDrop(character: Model)
 	end
 end
 
--- the card welded to the character's right hand, pinched at the fingers and shown ahead (Kit.Celeb.Card.grip,
--- CelebCard.grip); false with no hand
+-- the card welded to the character's right hand, pinched at the fingers and hanging in front of the hand, clear of the
+-- arm (Kit.Celeb.Card.grip, CelebCard.grip with the hand's depth); false with no hand
 local function attach(character: Model, card: Model): boolean
 	local G = C.Card.grip
 	local hand = character:FindFirstChild(G.part) or character:FindFirstChild(G.r6)
@@ -111,9 +114,9 @@ local function attach(character: Model, card: Model): boolean
 	local grip = hand:FindFirstChild(G.attachment)
 	local at = if grip and grip:IsA("Attachment") then grip.WorldPosition
 		else (hand.CFrame * CFrame.new(0, -hand.Size.Y / 2, 0)).Position
-	local g = CelebCard.grip(C)
+	local g = CelebCard.grip(C, hand.Size.Z)
 	part.CFrame = CFrame.new(at) * hand.CFrame.Rotation * CFrame.new(0, 0, -g.out) * CFrame.Angles(g.tilt, 0, 0)
-		* CFrame.new(0, g.up, 0)
+		* CFrame.new(0, -g.down, 0)
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0, weld.Part1 = hand, part
 	weld.Parent = part

@@ -7,8 +7,9 @@
 -- nil by day). With no sky running it passes no night, so no visit comes on its own; the STAFF row's still do. The
 -- runtime then starts the night's visits when due, runs the meetings and offers the stars' prompts. The house
 -- (ServerScriptService.DalbitNpcs' Life) brings the waiting visits in. Each pass it also publishes the acts in
--- (Celeb.visiting) for the STAFF panel's VISIT chips: ReplicatedStorage.<Kit.Celeb.State.folder>.<name> (a
--- Configuration, made when missing) carries them comma-joined as its <visiting> attribute.
+-- (Celeb.visiting) and the visits waiting for a table (Celeb.waitingKeys) for the STAFF panel's VISIT chips:
+-- ReplicatedStorage.<Kit.Celeb.State.folder>.<name> (a Configuration, made when missing) carries each comma-joined,
+-- as its <visiting> and <waiting> attributes.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -64,11 +65,16 @@ if not state then
 	state.Name = STATE.name
 	state.Parent = stateFolder
 end
-local function publish()
-	local visiting = table.concat(Celeb.visiting(), ",")
-	if state:GetAttribute(STATE.visiting) ~= visiting then
-		state:SetAttribute(STATE.visiting, visiting)
+-- one attribute of the chips' state, keys comma-joined, set when it changed
+local function publishKeys(attribute: string, keys: { string })
+	local joined = table.concat(keys, ",")
+	if state:GetAttribute(attribute) ~= joined then
+		state:SetAttribute(attribute, joined)
 	end
+end
+local function publish()
+	publishKeys(STATE.visiting, Celeb.visiting())
+	publishKeys(STATE.waiting, Celeb.waitingKeys())
 end
 
 local alive = true
