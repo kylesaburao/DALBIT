@@ -10,12 +10,8 @@
 --                                                                 or "empty"
 -- ModuleScript at ReplicatedStorage.DalbitFood.FoodDishes. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/FoodDishes.luau in the project folder.
-local K = (
-	require(if script then script.Parent.FoodModelKit else "./FoodModelKit") :: any
-) :: typeof(require("./FoodModelKit"))
-local FoodMeat = (
-	require(if script then script.Parent.FoodMeat else "./FoodMeat") :: any
-) :: typeof(require("./FoodMeat"))
+local K = require("./FoodModelKit")
+local FoodMeat = require("./FoodMeat")
 
 local Kit = K.Kit
 local S = K.state
@@ -334,7 +330,13 @@ function FoodDishes.setLevel(model: Instance, stage: string)
 	for _, p in model:GetDescendants() do
 		local k = p:GetAttribute(ATTR.Keep)
 		if k ~= nil then
-			p.Transparency = if idx <= k then p:GetAttribute(ATTR.T0) else 1
+			-- keep() marks only parts, with their own transparency beside the index
+			local t0 = p:GetAttribute(ATTR.T0)
+			assert(
+				p:IsA("BasePart") and type(k) == "number" and type(t0) == "number",
+				"FoodDishes.setLevel: a Keep without its part's T0"
+			)
+			p.Transparency = if idx <= k then t0 else 1
 		end
 	end
 end
