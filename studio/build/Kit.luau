@@ -1371,8 +1371,11 @@ Kit.Atmosphere.Staff = {
 	                                                 -- shows the sky panel; unset on anyone else
 	remote = "Request",                              -- the RemoteEvent under SkySync the panel fires; the server
 	                                                 -- fires it back at a teleporting player for the fade
-	gap = 0.5,                                       -- seconds: a request closer than this to the same player's last
-	                                                 -- is dropped, so a spammed chip can't thrash the cycle
+	gap = 0.5,                                       -- seconds: each control's own limit (a request's attribute, and
+	                                                 -- for MUSIC its zone): a repeat closer than this to the last
+	                                                 -- applied waits and is applied when the gap ends, a newer repeat
+	                                                 -- replacing the waiting one, so a spammed chip can't thrash the
+	                                                 -- cycle; different controls never wait on each other
 	retry = 30,                                      -- seconds between a joining player's group checks while the
 	                                                 -- group service fails
 }
@@ -1391,6 +1394,7 @@ Kit.Atmosphere.Panel = {
 	                 -- ScreenMargin clear): the whole panel on a desktop, its list scrolling on a phone
 	TeleportFadeOut = 0.5, -- seconds a staff teleport takes to fade the teleporter's screen to black before the move
 	TeleportFadeIn = 0.5,  -- seconds it takes to fade back in once they stand on the new floor
+	TeleportFadeColor = rgb(0, 0, 0), -- the full-screen sheet the teleport fades through: black
 	Width = 460, -- px at ReferenceHeight: the panel's fixed width (the HUD spec's 04 Staff), its hairline, its
 	             -- PanelPadding each side and ScrollPadding round its content
 	ScrollPadding = 2 * Kit.Display.Unit, -- px: the extra right padding the list's scroll bar stands in
