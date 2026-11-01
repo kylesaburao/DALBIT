@@ -1,8 +1,9 @@
 --!strict
 -- ECLIPSE's rave (README "ECLIPSE rave"): the rave's level and who drives the rig at it.
---   RaveLevel.level(track, hard, event, cue, calm)
+--   RaveLevel.level(track, hard, event, cue, calm, forced)
 --                               -- Normal, Club, Rave or Event: Normal under a cue other than Music or with reduce
---                               -- motion on, Event while the event mode is on, Rave for a hard track, else Club
+--                               -- motion on, Event while the event mode is on, Rave for a hard track or while forced
+--                               -- (the staff's LASER SWEEP, ClubLightsNames.Player.Sweep), else Club
 --   RaveLevel.scope(level, P)   -- what RaveRig asks ClubRig for at a level: nothing at Normal, the loop alone at Club
 --                               -- (P.OwnLoop), the loop and the lasers with the beat flashes at Rave and Event (P.OwnAll)
 --   RaveLevel.drive(scope, answer, asked, hookWait, P)
@@ -25,13 +26,14 @@ function RaveLevel.level(
 	hard: { [string]: boolean },
 	event: boolean,
 	cue: string?,
-	calm: boolean
+	calm: boolean,
+	forced: boolean?
 ): string
 	if (cue ~= nil and cue ~= N.MUSIC) or calm then
 		return N.NORMAL
 	elseif event then
 		return N.EVENT
-	elseif track ~= nil and hard[track] then
+	elseif forced == true or (track ~= nil and hard[track]) then
 		return N.RAVE
 	end
 	return N.CLUB

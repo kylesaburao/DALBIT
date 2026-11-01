@@ -19,7 +19,8 @@
 --   ClubLifeNames.Class.<c>   -- class names made or checked (IsA)
 --   ClubLifeNames.Module.<m>  -- the other folders' modules ClubLifeDeps waits for by name, and their folders; the
 --                             -- sky's NightCount, found by name on first use (ClubLifeB2BLoop); ClubZone and
---                             -- ClubThrowNames, which ClubThrow waits for
+--                             -- ClubThrowNames, which ClubThrow waits for; the LIGHTS cues' names and values,
+--                             -- which ClubLights waits for
 --   ClubLifeNames.Phase.<p>   -- the guest set's phases: Wait, In, Deck, Out (ClubLifeGuest)
 --   ClubLifeNames.Want.<w>    -- where a trip's body is wanted: Booth, Lounge, Gone (ClubLifeRules.wanted)
 --   ClubLifeNames.TripKind.Guest -- a trip key's kind for the guest set's lent body
@@ -86,6 +87,8 @@ ClubLifeNames.Module = keyed({
 	"DjGearTimes",
 	"ClubZone",
 	"ClubThrowNames",
+	"ClubLightsNames",
+	"ClubLightsConfig",
 	-- the sound's
 	"DalbitSound",
 	"Transport",
