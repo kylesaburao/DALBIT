@@ -1,3 +1,4 @@
+--!strict
 -- The player's volumes (phase 5q, README section 29), on each client: every sound the player hears runs through its
 -- group's local fader, set to the player's setting for that group (the attribute Prefix .. group, Setting_Music and so
 -- on; the panel sets it locally at once and the server keeps it). The new audio API takes no SoundGroups, so the
@@ -10,7 +11,7 @@
 -- the sizzle set theirs), so the mix's own values are never touched, and after the player, so ClubRig's analyzer,
 -- wired off the set's player, follows the music at any volume.
 -- The groups (Config.Settings, Kit.Settings): a player tagged MusicTag is MusicGroup; one in a model with a Humanoid (a
--- character's sounds, an NPC's footsteps) CharacterGroup; one whose asset has an attribute Asset<id> in
+-- character's sounds, an NPC's footsteps) CharacterGroup; one whose asset has an attribute AssetPrefix .. <id> in
 -- Settings.Groups that group (the playlists' tracks, and the effects: the sizzle, the kitchen, the lift dings, the
 -- doors, the cars' hum and chime); anything else DefaultGroup (the walla, rain, wind, the street, the garden, the
 -- taxis). Chains that start elsewhere (voice chat's microphones, the listener) are left alone. Every legacy Sound
@@ -23,12 +24,10 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 
-local NAMES = "SettingsNames" -- the names module's own name: the one name read before it is
-
 local folder = script.Parent
-local Names = require(folder:WaitForChild(NAMES))
-local MixerGraph = require(folder:WaitForChild(Names.Module.Graph))
-local SettingsRules = require(folder:WaitForChild(Names.Module.Rules))
+local Names = require("./SettingsNames")
+local MixerGraph = require("./MixerGraph")
+local SettingsRules = require("./SettingsRules")
 local settings = folder:WaitForChild(Names.Config.Player):WaitForChild(Names.Config.Settings)
 local groups = settings:WaitForChild(Names.Config.Groups)
 local function cfg(name: string): any
@@ -38,16 +37,21 @@ end
 local player = Players.LocalPlayer
 local rules = SettingsRules.fromConfig(cfg)
 local PREFIX: string = cfg("Prefix")
-local MAP = {
+local MAP = table.freeze({
 	MusicGroup = cfg("MusicGroup"),
 	CharacterGroup = cfg("CharacterGroup"),
 	DefaultGroup = cfg("DefaultGroup"),
-}
+})
 local MUSIC_TAG: string = cfg("MusicTag")
 local LEGACY: string = cfg("LegacyGroup")
 
-local OUTPUTS = { AudioEmitter = true, AudioDeviceOutput = true }
-local SOURCES = { AudioListener = true, AudioDeviceInput = true } -- chains that start elsewhere than a player
+-- Roblox's audio classes as the graph sorts them: the player, the outputs, the chains that start elsewhere than a
+-- player, and the class prefix every other audio processor shares
+local PLAYER_CLASS = "AudioPlayer"
+local OUTPUTS = table.freeze({ AudioEmitter = true, AudioDeviceOutput = true })
+local SOURCES = table.freeze({ AudioListener = true, AudioDeviceInput = true })
+local AUDIO_PREFIX = "Audio"
+local ASSET_ID = "^rbxassetid://(%d+)$" -- an AudioPlayer's Asset: its id
 
 -- in a model with a Humanoid, at any depth: a character's or an NPC's
 local function inCharacter(inst: Instance): boolean
@@ -65,11 +69,11 @@ local KIND = MixerGraph.KIND
 local graph = MixerGraph.new({
 	kind = function(inst: Instance): string
 		local class = inst.ClassName
-		if class == "AudioPlayer" then
+		if class == PLAYER_CLASS then
 			return KIND.Player
-		elseif OUTPUTS[class] then
+		elseif OUTPUTS[class] == true then
 			return KIND.Output
-		elseif not SOURCES[class] and string.sub(class, 1, #"Audio") == "Audio" then
+		elseif SOURCES[class] == nil and string.sub(class, 1, #AUDIO_PREFIX) == AUDIO_PREFIX then
 			return KIND.Node
 		end
 		return KIND.Other
@@ -84,14 +88,14 @@ local graph = MixerGraph.new({
 		w.SourceInstance = inst
 	end,
 	classify = function(p: AudioPlayer): string
-		local id = string.match(p.Asset, "^rbxassetid://(%d+)$")
+		local id = string.match(p.Asset, ASSET_ID)
 		return MixerGraph.classify({
 			tagged = CollectionService:HasTag(p, MUSIC_TAG),
 			character = inCharacter(p),
-			assetGroup = if id ~= nil then groups:GetAttribute("Asset" .. id) else nil,
+			assetGroup = if id ~= nil then groups:GetAttribute(Names.AssetPrefix .. id) else nil,
 		}, MAP)
 	end,
-	fader = function(source: Instance, group: string)
+	fader = function(source: Instance, group: string): (AudioFader, Wire)
 		local f = Instance.new("AudioFader")
 		f.Name = Names.FaderPrefix .. group
 		f.Parent = source
@@ -123,30 +127,42 @@ local function retrySoon()
 	end
 end
 
-local watched = setmetatable({}, { __mode = "k" }) -- Wires whose ends are followed
+-- Wires whose ends are followed: each one's connections, which end with it (disconnected as it is destroyed)
+local watched = setmetatable({} :: { [Wire]: { RBXScriptConnection } }, { __mode = "k" })
 local function consider(w: Wire)
 	graph:consider(w)
 	retrySoon()
 end
 
-local function take(inst: Instance)
-	local class = inst.ClassName
-	if class == "Wire" then
-		local w = inst :: Wire
-		if watched[w] == nil then
-			watched[w] = true
-			w:GetPropertyChangedSignal("SourceInstance"):Connect(function()
-				consider(w)
-			end)
-			w:GetPropertyChangedSignal("TargetInstance"):Connect(function()
-				consider(w)
-			end)
-		end
+local function watch(w: Wire)
+	local function changed()
 		consider(w)
-	elseif class == "Sound" then
-		local s = inst :: Sound
-		if s.SoundGroup == nil then
-			s.SoundGroup = legacy
+	end
+	local connections = {
+		w:GetPropertyChangedSignal("SourceInstance"):Connect(changed),
+		w:GetPropertyChangedSignal("TargetInstance"):Connect(changed),
+	}
+	watched[w] = connections
+	table.insert(
+		connections,
+		w.Destroying:Connect(function()
+			for _, connection in connections do
+				connection:Disconnect()
+			end
+			watched[w] = nil
+		end)
+	)
+end
+
+local function take(inst: Instance)
+	if inst:IsA("Wire") then
+		if watched[inst] == nil then
+			watch(inst)
+		end
+		consider(inst)
+	elseif inst:IsA("Sound") then
+		if inst.SoundGroup == nil then
+			inst.SoundGroup = legacy
 		end
 	end
 end
@@ -164,6 +180,7 @@ local function apply(name: string)
 end
 for name, kind in rules.kinds do
 	if kind == SettingsRules.KIND.Slider then
+		-- script-lifetime: the player's settings for as long as they play
 		player:GetAttributeChangedSignal(PREFIX .. name):Connect(function()
 			apply(name)
 		end)
@@ -171,8 +188,8 @@ for name, kind in rules.kinds do
 	end
 end
 
-for _, root in { workspace, SoundService } do
-	root.DescendantAdded:Connect(take)
+for _, root: Instance in { workspace, SoundService } do
+	root.DescendantAdded:Connect(take) -- script-lifetime: the client's whole session
 	for _, inst in root:GetDescendants() do
 		take(inst)
 	end
