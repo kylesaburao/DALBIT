@@ -1,0 +1,149 @@
+-- Offline tests for the shared HUD components' geometry (studio/player/client/HudLayout.luau) against the spec's worked
+-- numbers in docs/ui-spec/moonlight-hud/docs/calculations.md: each test's inputs and expected results are that doc's
+-- figures (sections named per test), so the literals here are the spec's examples, not the game's values (those are
+-- Kit.Display's, read by the components). Run from the repo root:
+--     luau studio/player/tests/hud_layout.luau
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+local HudLayout = require("../client/HudLayout")
+
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function near(actual: number, expected: number, what: string, tolerance: number?)
+	if math.abs(actual - expected) > (if tolerance ~= nil then tolerance else 1e-9) then
+		error(string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)), 2)
+	end
+end
+
+-- calculations section 3: options 32 px, 4 px apart, 4 px padding, 2 px border
+local OPTION, GAP, PADDING, BORDER = 32, 4, 4, 2
+-- the thumb's minimum share (the spec's 12%)
+local THUMB_MIN = 0.12
+-- calculations section 6: a 20 px knob
+local KNOB = 20
+
+test("list box: 3 rows of 32 with 4 padding and 2 border is 116 px", function()
+	near(HudLayout.listHeight(3, OPTION, GAP, PADDING, BORDER), 116, "height")
+end)
+
+test("scrollbar thumb: the spec's table", function()
+	local h, t = HudLayout.thumb(3, 6, 1, THUMB_MIN)
+	near(h, 0.5, "MUSIC HALL height")
+	near(t, 0, "MUSIC HALL top")
+	h, t = HudLayout.thumb(3, 9, 1, THUMB_MIN)
+	near(h, 1 / 3, "MUSIC HWA height")
+	near(t, 0, "MUSIC HWA top")
+	h, t = HudLayout.thumb(3, 20, 12, THUMB_MIN)
+	near(h, 0.15, "MUSIC ECLIPSE height")
+	near(t, 0.55, "MUSIC ECLIPSE top")
+	h, t = HudLayout.thumb(3, 12, 1, THUMB_MIN)
+	near(h, 0.25, "VISIT height")
+	near(t, 0, "VISIT top")
+end)
+
+test("scrollbar thumb: the minimum share holds on a long list; a list that fits is a full thumb", function()
+	local h, t = HudLayout.thumb(3, 100, 98, THUMB_MIN)
+	near(h, THUMB_MIN, "long list height")
+	near(t, 1 - THUMB_MIN, "long list at its end")
+	h, t = HudLayout.thumb(3, 2, 1, THUMB_MIN)
+	near(h, 1, "short list height")
+	near(t, 0, "short list top")
+end)
+
+test("scrollTo keeps the row in view", function()
+	near(HudLayout.firstFor(12, 1, 3, 20), 10, "down to row 12")
+	near(HudLayout.firstFor(2, 10, 3, 20), 2, "up to row 2")
+	near(HudLayout.firstFor(11, 10, 3, 20), 10, "already in view")
+	near(HudLayout.firstFor(5, 1, 3, 4), 2, "held at the last full page")
+	near(HudLayout.listOffset(3, OPTION, GAP), 72, "two rows scrolled")
+end)
+
+test("slider knob stays inside the rail at v = 0 and v = 1", function()
+	for _, width in { 196, 340, 100 } do
+		local at0, at1 = HudLayout.knob(width, KNOB, 0), HudLayout.knob(width, KNOB, 1)
+		near(at0 - KNOB / 2, 0, "left edge at 0 on " .. width)
+		near(at1 + KNOB / 2, width, "right edge at 1 on " .. width)
+		near(HudLayout.knob(width, KNOB, -1), at0, "held at 0")
+		near(HudLayout.knob(width, KNOB, 2), at1, "held at 1")
+	end
+end)
+
+test("slider: a pointer maps back to its value, held to 0..1", function()
+	local width = 196
+	for _, v in { 0, 0.25, 0.5, 1 } do
+		near(HudLayout.valueAt(HudLayout.knob(width, KNOB, v), width, KNOB), v, "round trip " .. v)
+	end
+	near(HudLayout.valueAt(-50, width, KNOB), 0, "left of the rail")
+	near(HudLayout.valueAt(width + 50, width, KNOB), 1, "right of the rail")
+end)
+
+test("speed notches 0.5X..2X in 0.25 steps map to v = (x - 0.5) / 1.5 and snap", function()
+	local expected = { 0, 1 / 6, 1 / 3, 0.5, 2 / 3, 5 / 6, 1 }
+	local snaps = {}
+	for i = 0, 6 do
+		local x = 0.5 + 0.25 * i
+		local v = HudLayout.share(x, 0.5, 2)
+		near(v, expected[i + 1], string.format("%.2fX", x))
+		table.insert(snaps, v)
+	end
+	near(HudLayout.snap(0.3, snaps), 1 / 3, "0.3 snaps to 1X")
+	near(HudLayout.snap(0.95, snaps), 1, "0.95 snaps to 2X")
+	near(HudLayout.snap(0.42), 0.42, "no snaps")
+end)
+
+test("tick labels: first pinned left, last pinned right, middle centred on their notch", function()
+	local width = 196
+	local x, a = HudLayout.tick(1, 4, 0, width, KNOB)
+	near(x, 0, "first x")
+	near(a, 0, "first anchor")
+	x, a = HudLayout.tick(2, 4, 1 / 3, width, KNOB)
+	near(x, HudLayout.knob(width, KNOB, 1 / 3), "1X on its notch")
+	near(a, 0.5, "1X centred")
+	x, a = HudLayout.tick(4, 4, 1, width, KNOB)
+	near(x, width, "last x")
+	near(a, 1, "last anchor")
+end)
+
+test("stepper: 120 px leaves a 52 px readout (2 ring, 2 padding, 30 px buttons)", function()
+	local s = HudLayout.stepper(120, 2, 2, 30)
+	near(s.readout, 52, "readout")
+	near(s.minusX, 4, "minus")
+	near(s.readoutX, 34, "readout left")
+	near(s.plusX, 86, "plus")
+	near(s.plusX + s.button + 4, 120, "plus ends inside the ring and padding")
+end)
+
+test("tab tracks: the spec's cell widths and rows", function()
+	near(HudLayout.tabCell(340, 5, BORDER, PADDING, GAP), 62.4, "MOON 5 tabs", 1e-6)
+	near(HudLayout.tabCell(396, 3, BORDER, PADDING, GAP), 376 / 3, "menu 3 columns", 1e-6)
+	near(HudLayout.tabCell(408, 4, BORDER, PADDING, GAP), 96, "staff 4 tabs", 1e-6)
+	local rows, cols = HudLayout.tabRows(5)
+	near(rows, 1, "one row by default")
+	near(cols, 5, "all in one row")
+	rows, cols = HudLayout.tabRows(5, 3)
+	near(rows, 2, "5 labels in 3 columns")
+	near(cols, 3, "3 columns")
+	local x, y = HudLayout.tabPlace(4, 3, 100, 28, GAP)
+	near(x, 0, "4th tab starts row 2")
+	near(y, 32, "row 2 is one tab and a gap down")
+	near(HudLayout.tabsHeight(2, 28, GAP, PADDING, BORDER), 72, "2 rows tall")
+end)
+
+test("hover label: its right edge 72 px from the disc's right edge (64 disc, 8 gap)", function()
+	near(HudLayout.hoverLabel(64, 8), 72, "offset")
+end)
+
+print(string.format("\n%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("failed: " .. table.concat(failed, "; "), 0)
+end
