@@ -59,7 +59,8 @@ function Tower.new(cfg, world)
 		if player ~= rec.owner then
 			return false, "notOwner"
 		end
-		local members, seen = {}, {}
+		local members: { any } = {}
+		local seen: { [any]: boolean } = {}
 		local function offer(character)
 			if character and not seen[character] then
 				seen[character] = true

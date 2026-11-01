@@ -29,21 +29,21 @@ local PlaceRules = {}
 export type Owner = { seat: any, lastAt: number, at: number?, checked: boolean? }
 
 function PlaceRules.claim(owners: { [any]: Owner }, seated: { [any]: any }, now: number, holdOf: (any) -> number,
-	present: { [any]: boolean }?, checked: { [any]: boolean }?)
+	present: { [any]: boolean }?, checked: { [any]: boolean? }?)
 	local claims, dropped = {}, {}
-	local here = table.clone(present or {})
-	checked = checked or {}
+	local here = if present ~= nil then table.clone(present) else {}
+	local marks: { [any]: boolean? } = if checked ~= nil then checked else {}
 	for seat, diner in seated do
 		here[diner] = true
-		if not owners[diner] then
-			owners[diner] = { seat = seat, lastAt = now, checked = checked[diner] }
-			checked[diner] = nil
+		if owners[diner] == nil then
+			owners[diner] = { seat = seat, lastAt = now, checked = marks[diner] }
+			marks[diner] = nil
 			table.insert(claims, { diner = diner, seat = seat })
 		end
 	end
-	for diner in checked do
+	for diner in marks do
 		if not here[diner] then
-			checked[diner] = nil
+			marks[diner] = nil
 		end
 	end
 	for diner, o in owners do
@@ -57,10 +57,10 @@ function PlaceRules.claim(owners: { [any]: Owner }, seated: { [any]: any }, now:
 	return claims, dropped
 end
 
-function PlaceRules.ordered(owners: { [any]: Owner }, checked: { [any]: boolean }, diner: any)
+function PlaceRules.ordered(owners: { [any]: Owner }, checked: { [any]: boolean? }, diner: any)
 	checked[diner] = nil
 	local o = owners[diner]
-	if o then
+	if o ~= nil then
 		o.checked = nil
 	end
 end

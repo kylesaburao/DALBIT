@@ -108,8 +108,10 @@ local function item(key: string, name: string, english: string, category: string
 	glyph: string, extra: { [string]: any }?): Item
 	local it = { key = key, name = name, english = english, category = category, class = class, places = table.clone(places),
 		glyph = glyph, step = STEP[class] }
-	for field, value in extra or {} do
-		it[field] = if type(value) == "table" then table.clone(value) else value
+	if extra ~= nil then
+		for field, value in extra do
+			it[field] = if type(value) == "table" then table.clone(value) else value
+		end
 	end
 	return it
 end
