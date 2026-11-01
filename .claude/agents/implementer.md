@@ -57,14 +57,17 @@ against. The builder who sent you decides scope; you don't widen it.
 **Tests and the gate**
 - Every new pure module ships with an offline test under its folder's `tests/`, whose header names its run command
   (see `studio/gates/run_suites.py`). Changed behaviour gets a test change.
-- Run the code-quality gate, `python3 studio/gates/tests/code_quality_test.py`, and the affected suites
-  (`python3 studio/gates/run_suites.py --only <name>`), from the worktree's root. Run all suites before you report
-  if your change crosses folders.
+- **No heavy runs** (docs/BUILDER.md "Heavy runs"): never run the code-quality gate (any mode, `--rebaseline`
+  included) or the full suite; your builder runs both once per merge candidate. Run only the affected suites
+  (`python3 studio/gates/run_suites.py --only <name>`) from the worktree's root, and check each file you changed with
+  the gate's per-file tools: `luau-lsp analyze --formatter=plain --defs=<repo>/tools/luau/globalTypes.None.d.luau
+  <file>`, `selene <file>` and `stylua --check <file>`. They must show no new diagnostic; a new file shows none.
 - Long runs go in the background with a log, watched by a Monitor that ends itself on the `DONE` line or the
   process's exit. Never block the foreground: no `sleep`, no `until` or `while` wait loops, no `pgrep` loops, no
   bare `tail -f`.
 - A Monitor runs its own job (`<job> 2>&1 | tee <log> | grep --line-buffered -E 'FAIL|DONE|Traceback|Error'`), never tails a log another process writes, and has the shortest timeout that covers the run. A Monitor that runs its own job may stay armed across a hand-back (it ends with the job): never stop a run just to hand back; stop only Monitors or tasks whose job has ended or was killed. Report a held lock or a run needing a stop to your parent with its pids at once (docs/BUILDER.md "A Monitor runs its own job").
-- The gate must pass. After a migration that lowers counts, run `--rebaseline`. Never use `--allow-raise`, never
+- Your builder's gate run must pass on your code: if it fails, you fix the code. Lowered counts are recorded by
+  the builder's one downward `--rebaseline`. Never use `--allow-raise`, never
   edit a baseline file by hand, and never restore a higher count from HEAD, main or another branch, however
   justified it looks. On a baseline merge conflict, take the lower count per entry and fix the code until the
   gate passes. If you can't meet a count, stop and report why; don't reason around the gate (`docs/ops/rules.md`
@@ -88,6 +91,6 @@ against. The builder who sent you decides scope; you don't widen it.
 **Report** (your final message), short:
 - what changed: the files, the public API added or changed, and the new Kit keys;
 - the commit sha and branch;
-- the gate result and each suite's `PASS`/`FAIL` line, with the baseline changes;
+- each suite's `PASS`/`FAIL` line and the per-file check results for the files you changed;
 - anything you needed from another owner's file, any rule you couldn't meet and why, and any open question for the
   builder.
