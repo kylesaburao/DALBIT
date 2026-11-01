@@ -165,6 +165,41 @@ test("a shot sipped empty stays as an empty tool; another sip is refused; a wate
 	eq(cup.attrs.Fill, 0)
 end)
 
+test("a drink tool's ring: its sips left and in all follow each sip and a refill (answers 35, 39, 53, 74)", function()
+	local w = newWorld()
+	local me = player("a")
+	local function ring(c)
+		return tostring(c.tool.attrs.left) .. "/" .. tostring(c.tool.attrs.total)
+	end
+	local beer = w.entry("BeerGlass", "Glass", { FoodItem = "Beer", Fill = 1 })
+	eq(w.api.handPick(me, KEY, beer.Name), true)
+	local c = carried(w, me)
+	eq(ring(c), "3/3", "a full beer: three sips")
+	eq(toolsOf(w).use(me), true)
+	eq(ring(c), "2/3", "one sip down")
+	w.clock += 2
+	eq(toolsOf(w).use(me), true)
+	eq(ring(c), "1/3")
+	-- a pour fills it again while it is out: ToolWorld's follow runs the hold's sync on the entry's Fill
+	beer.attrs.Fill = 1
+	toolsOf(w).hold.sync(c)
+	eq(ring(c), "3/3", "a refill restores every sip")
+	for _ = 1, 3 do
+		w.clock += 2
+		eq(toolsOf(w).use(me), true)
+	end
+	eq(ring(c), "0/3", "an empty glass keeps its three segments (answer 39)")
+	eq(c.tool.attrs.empty, true)
+	w.clock += 2
+	local cup = w.entry("SojuGlass", "Glass", { FoodItem = "Water", Fill = 1 })
+	eq(w.api.handPick(me, KEY, cup.Name), true)
+	eq(ring(carried(w, me)), "2/2", "a water cup: two sips (Kit.Food.Tools.WaterSips)")
+	w.clock += 2
+	local shot = w.entry("SojuGlass", "Glass", { FoodItem = "Soju", Fill = 1 })
+	eq(w.api.handPick(me, KEY, shot.Name), true)
+	eq(ring(carried(w, me)), "1/1", "a soju shot: one sip")
+end)
+
 test("the toast raises whatever tool is out, even an emptied glass or food; with nothing out, an empty hand", function()
 	local w = newWorld()
 	local me, friend, idle = player("a"), player("b"), player("c")

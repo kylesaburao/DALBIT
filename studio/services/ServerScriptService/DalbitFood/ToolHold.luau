@@ -18,7 +18,8 @@
 --   hold.putAway(char) -> Carried?          the tool out put away now (an act that takes it, StowFood, a bottle's pick);
 --                                           the Tool's own Unequipped then finds nothing to do
 --   hold.out(char) -> Carried?              the carried item whose tool is out
---   hold.sync(carried)                      its Tool's attributes from its entry and the hand (world.syncTool)
+--   hold.sync(carried)                      its Tool's attributes from its entry and the hand (world.syncTool): a
+--                                           food's bites, a drink's fill and its sips left and in all (answer 35)
 --   hold.isDrink(kind), hold.utensilFor(kind)   ToolRules', on a kind's name
 -- Types: World, Deps, Hold.
 -- ModuleScript at ServerScriptService.DalbitFood.ToolHold. Mirror of
@@ -46,6 +47,9 @@ export type World = {
 	item: (entry: Entry) -> string?,
 	recipeOf: (entry: Entry) -> string?,
 	fill: (entry: Entry) -> number,
+	-- the sips a full glass of the entry's drink gives (Kit.Food.Eat.Sips by PourRules.sipsKey: a cup of water sips as
+	-- Kit.Food.Tools.WaterSips)
+	sipsOf: (entry: Entry) -> number,
 	-- a half-eaten food's bites left on its entry (Hand.ATTR.EntryBitesLeft), nil when whole
 	keptBites: (entry: Entry) -> number?,
 	setHeld: (char: Diner, item: string?, kind: string?) -> (),
@@ -111,7 +115,8 @@ function ToolHold.new(ctx: Ctx, world: World, deps: Deps): Hold
 		return store.byEntry(owner, rec.source)
 	end
 
-	-- the Tool's numbers: a food's bites left and in all (the hand's while out, else kept on its entry), a drink's fill
+	-- the Tool's numbers: a food's bites left and in all (the hand's while out, else kept on its entry); a drink's fill
+	-- and its sips left and in all, both from its entry's Fill (ToolRules.sipsLeft), so a sip and a refill move them
 	local function sync(carried: Carried)
 		local entry = carried.entry
 		if entry == nil or entry.Parent == nil then
@@ -119,8 +124,10 @@ function ToolHold.new(ctx: Ctx, world: World, deps: Deps): Hold
 		end
 		if isDrink(carried.kind) then
 			local fill = world.fill(entry)
+			local sips = world.sipsOf(entry)
 			local afterLast = ToolRules.afterLast(carried.kind)
-			world.syncTool(carried, nil, nil, fill, fill <= 0 and afterLast == ToolRules.AFTER.Empty)
+			local empty = fill <= 0 and afterLast == ToolRules.AFTER.Empty
+			world.syncTool(carried, ToolRules.sipsLeft(fill, sips), sips, fill, empty)
 			return
 		end
 		local total = deps.bitesFor(carried.kind)
@@ -192,7 +199,9 @@ function ToolHold.new(ctx: Ctx, world: World, deps: Deps): Hold
 		end
 		freeHand(char)
 		if not world.grip(char, carried) then
-			world.warn("ToolHold: " .. tostring(world.item(carried.entry)) .. " has no hand to go in")
+			world.warn(
+				"ToolHold: " .. tostring(world.item(carried.entry)) .. " can't be gripped: it stays in the Backpack"
+			)
 			world.unequip(char)
 			return false, Hand.REASON.Gone
 		end
