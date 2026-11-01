@@ -152,6 +152,19 @@ for i, finish in KitM.Finish.Banchan do
 		local empty = shown()
 		FoodModels.setLevel(res.model, "full")
 		check(full > half and half > empty and shown() == full, "banchan " .. i .. ": levels hide its food and full brings it back")
+		-- a shared dish's portions step its look between the levels (FoodActRules.stepAt's halves for 6 portions over
+		-- 4 levels): every step hides more, and the last is empty's
+		local levels = KitM.Food.Models.Levels
+		local last = full
+		for twice = 3, 2 * #levels do
+			local at = twice / 2
+			FoodModels.setLevel(res.model, levels[math.floor(at)], at)
+			local now = shown()
+			check(now < last, "banchan " .. i .. ": the step at " .. at .. " hides more")
+			last = now
+		end
+		check(last == empty, "banchan " .. i .. ": the last step is empty")
+		FoodModels.setLevel(res.model, "full")
 	end
 end
 local function fills(label: string, res)
