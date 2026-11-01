@@ -32,7 +32,7 @@
 --   ClubDance.stickChance(C, event, clubber) -- the chance a dancer picks the sticks up for a stint
 --   ClubDance.stickSwitch(C, from, to, clubber, holding) -- the chance a dancer in a stint takes the sticks up (or,
 --                             -- holding, puts them down) as the event mode changes from one to the other
---   ClubDance.sticks(character) -- a Neon stick welded in each hand; returns the function that removes them
+--   ClubDance.sticks(character) -- a Neon stick (ClubStick's) welded in each hand; returns the function that removes them
 --
 -- The draw: a dancer's kind of track is Hard on a key of ECLIPSE's Kit.Sound.Party list and Club otherwise; a hype DJ
 -- (an npc with a role, ClubLife's DJs) draws Hype. An experienced clubber (npc.clubber, set by ClubLife's spawn; about
@@ -77,11 +77,6 @@ local SEED_TIME = "%.3f" -- a cue's time to the millisecond in the seed (the cue
 -- the kinds of track and the move set the drop lifts (Kit.ClubLife.Mix's and Moves' keys)
 local HARD, CLUB, HYPE = "Hard", "Club", "Hype"
 local MOMENT, PAIR = "moment", "pair"
--- the rig's hands, R15's then R6's, and the grip attachment in each (Roblox's names)
-local HANDS = {
-	{ hand = "RightHand", arm = "Right Arm", grip = "RightGripAttachment" },
-	{ hand = "LeftHand", arm = "Left Arm", grip = "LeftGripAttachment" },
-}
 
 function ClubDance.weights(C, kind: string, boosted: boolean, clubber: boolean): { [string]: number }
 	local row = C.Mix[kind]
@@ -519,7 +514,9 @@ function Crowd:rest(npc)
 end
 
 function ClubDance.sticks(character: Model): () -> ()
-	local Kit = require(game:GetService("ServerStorage"):WaitForChild("DalbitBuild"):WaitForChild("Kit"))
+	local M = require("./ClubLifeNames").Module
+	local ClubStick = require("./ClubStick")
+	local Kit = require(game:GetService("ServerStorage"):WaitForChild(M.DalbitBuild):WaitForChild(M.Kit))
 	local C = Kit.ClubLife
 	for _, old in character:GetChildren() do
 		if old.Name == C.StickName then
@@ -527,16 +524,13 @@ function ClubDance.sticks(character: Model): () -> ()
 		end
 	end
 	local made = {}
-	for _, side in HANDS do
+	for _, side in ClubStick.HANDS do
 		local hand = character:FindFirstChild(side.hand) or character:FindFirstChild(side.arm)
 		if hand and hand:IsA("BasePart") then
 			local grip = hand:FindFirstChild(side.grip)
 			-- through the fist at the grip, its length along the hand's front-to-back axis, as a held tool's handle
 			local at = if grip and grip:IsA("Attachment") then CFrame.new(grip.Position) else CFrame.identity
-			local stick = Instance.new("Part")
-			stick.Name = C.StickName
-			stick.Size = Vector3.new(C.StickWidth, C.StickWidth, C.StickLength)
-			Kit.finish(stick, C.StickFinish, { decor = true, CastShadow = false })
+			local stick = ClubStick.new(Kit, #made == 0) -- the light in the right-hand stick
 			stick.Anchored = false
 			stick.CanQuery = false
 			stick.Massless = true
@@ -544,14 +538,6 @@ function ClubDance.sticks(character: Model): () -> ()
 			local weld = Instance.new("Weld")
 			weld.Part0, weld.Part1, weld.C0 = hand, stick, at
 			weld.Parent = stick
-			if #made == 0 then
-				local light = Instance.new("PointLight")
-				light.Color = C.StickLightColor
-				light.Range = C.StickLightRange
-				light.Brightness = C.StickLightBrightness
-				light.Shadows = false
-				light.Parent = stick
-			end
 			stick.Parent = character
 			table.insert(made, stick)
 		end
@@ -567,7 +553,8 @@ end
 function ClubDance.start(o)
 	local Kit, NpcBody = o.Kit, o.NpcBody
 	local C = Kit.ClubLife
-	local DanceTempo = require(game:GetService("ReplicatedStorage"):WaitForChild("DalbitClub"):WaitForChild("DanceTempo"))
+	local DanceTempo =
+		require(game:GetService("ReplicatedStorage"):WaitForChild("DalbitClub"):WaitForChild("DanceTempo"))
 	local zone = C.SoundZone
 	-- the ECLIPSE set's player: Sound_<zone>'s AudioPlayer named by its playlist's first key, found again after a
 	-- Building swap; none without a SoundZone (the dancers then dance at speed 1 from their loops' starts)
@@ -624,9 +611,12 @@ function ClubDance.start(o)
 	local connections = {}
 	local function hear(child)
 		if child.Name == C.DropSignal and child:IsA("BindableEvent") then
-			table.insert(connections, child.Event:Connect(function(cue)
-				crowd:cue(cue)
-			end))
+			table.insert(
+				connections,
+				child.Event:Connect(function(cue)
+					crowd:cue(cue)
+				end)
+			)
 		end
 	end
 	-- without a DropSignal name there are no cues: no drop boost and no moments

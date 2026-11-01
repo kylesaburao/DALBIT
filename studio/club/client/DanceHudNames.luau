@@ -18,6 +18,10 @@
 --   DanceHudNames.Role, .Ring, .Size -- HudText's words: Kit.Display's text roles, its ring roles and its text sizes
 --   DanceHudNames.Word.<n>    -- the HUD's own words (HudText shows them in capitals)
 --   DanceHudNames.AssetPrefix -- an uploaded animation's id prefix
+--   DanceHudNames.Pending.<n> -- PENDING names another system owns that are not on this branch yet: ThrowVerb, the
+--                             -- sticks remote's throw verb, is b3's EmoteNames.Sticks.Throw
+--                             -- (ReplicatedStorage.DalbitPlayer.EmoteNames, b3-34-throw); once that lands it is read
+--                             -- from EmoteNames (a typed require) and this entry goes
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceHudNames. Mirror of studio/club/client/DanceHudNames.luau in the
 -- project folder.
 local DanceHudNames = {}
@@ -145,8 +149,14 @@ DanceHudNames.Word = table.freeze({
 	Glowsticks = "Glowsticks",
 	Speed = "Speed",
 	Shake = "Shake",
+	Throw = "Throw",
 })
 
 DanceHudNames.AssetPrefix = "rbxassetid://"
+
+-- PENDING: b3's EmoteNames.Sticks.Throw, retyped here until it lands on this branch (see the header)
+DanceHudNames.Pending = table.freeze({
+	ThrowVerb = "Throw",
+})
 
 return table.freeze(DanceHudNames)

@@ -17,6 +17,10 @@
 --                                                   dance's emote
 --   DanceHudRules.isActive(panelOpen, dancing, sticksOn) -> boolean   the disc is lit: its panel open, a dance playing
 --                                                   or glowsticks on
+--   DanceHudRules.showThrow(inClub, sticksOn) -> boolean   the THROW pill shows: in the club with glowsticks on
+--   DanceHudRules.throwReady(lastPress, now, gap) -> boolean   the THROW pill is ready (display only; the server keeps
+--                                                   the real gap): never pressed, or gap seconds or more since; ready
+--                                                   when the gap is unknown (nil)
 --   DanceHudRules.breathAlpha(glowMin, swell) -> number   the lit rim's transparency with the club's swell: the halo's
 --                                                   GlowMin of full at no swell, full at full swell; full (0) while
 --                                                   either is unknown
@@ -103,6 +107,14 @@ end
 
 function DanceHudRules.isActive(panelOpen: boolean, dancing: boolean, sticksOn: boolean): boolean
 	return panelOpen or dancing or sticksOn
+end
+
+function DanceHudRules.showThrow(inClub: boolean, sticksOn: boolean): boolean
+	return inClub and sticksOn
+end
+
+function DanceHudRules.throwReady(lastPress: number?, now: number, gap: number?): boolean
+	return lastPress == nil or gap == nil or now - lastPress >= gap
 end
 
 function DanceHudRules.breathAlpha(glowMin: number?, swell: number?): number

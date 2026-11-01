@@ -9,18 +9,20 @@
 --   ClubLifeSetup.publish(owner)      -- S.script = owner (the ClubLife Script); the old client values and crowd
 --       -- removed; ReplicatedStorage.ClubLife made with one attribute per Kit.ClubLife.Client entry (same name and
 --       -- value), the club's geometry (ClubMin and ClubMax: the club box; VestibuleMin and VestibuleMax; PitCenter;
---       -- PitRadii) and one Anim_<Name> per Kit.ClubLife.Anim id; the crowd folder made
+--       -- PitRadii) and one Anim_<Name> per Kit.ClubLife.Anim id; the crowd folder made; the thrown sticks' floor
+--       -- (ClubThrow.start)
 --   ClubLifeSetup.floorExclude()      -- S.cfg: Kit.ClubLife's values, with the floor raycast ignoring the crowd and
 --       -- the house's NPCs (the Life script's Workspace.DalbitHouse, whenever it exists)
 --   ClubLifeSetup.event()             -- the club event's folder, S.eventOn and its changes (each counted in
 --       -- S.eventGen, each end in S.endGen, which starts ClubLifeBooth.eventEnded), the drop signal and the guest
 --       -- set's end
 --   ClubLifeSetup.teardown()          -- the Script is going: the crowd and the client values removed, its NPCs'
---       -- seats and spots freed, its connections disconnected
+--       -- seats and spots freed, its connections disconnected, the thrown sticks taken down (ClubThrow.stop)
 --   ClubLifeSetup.findBuilding()      -- waits for Workspace.Dalbit.Building.Lower.Eclipse; S.dalbit
 --   ClubLifeSetup.startDance()        -- S.clubDance (ClubDance.start: the moves, crowd moments, pairs and glowsticks;
 --       -- it hears the drop signal)
---   ClubLifeSetup.listenDrops()       -- the DJs' drop moves on the drop signal (ClubLifeMusic.onDrop)
+--   ClubLifeSetup.listenDrops()       -- the DJs' drop moves on the drop signal (ClubLifeMusic.onDrop) and the pit's
+--       -- glowstick throws on a peak (ClubLifeDancer.throwOnDrop)
 -- Mirror of studio/club/ClubLifeSetup.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -31,6 +33,8 @@ local S = require("./ClubLifeState")
 local Geo = require("./ClubLifeGeo")
 local Music = require("./ClubLifeMusic")
 local Booth = require("./ClubLifeBooth")
+local Dancer = require("./ClubLifeDancer")
+local ClubThrow = require("./ClubThrow")
 
 local Kit, Claims, ClubDance, NpcBody = D.Kit, D.Claims, D.ClubDance, D.NpcBody
 local C = Kit.ClubLife
@@ -71,6 +75,7 @@ function ClubLifeSetup.publish(owner: Script)
 	crowd.Name = C.CrowdFolder
 	crowd.Parent = workspace
 	S.crowd = crowd
+	ClubThrow.start()
 end
 
 function ClubLifeSetup.floorExclude()
@@ -151,6 +156,7 @@ function ClubLifeSetup.teardown()
 		c:Disconnect()
 	end
 	table.clear(S.connections)
+	ClubThrow.stop()
 end
 
 function ClubLifeSetup.findBuilding()
@@ -172,6 +178,7 @@ end
 
 function ClubLifeSetup.listenDrops()
 	table.insert(S.connections, S.dropSignal.Event:Connect(Music.onDrop))
+	table.insert(S.connections, S.dropSignal.Event:Connect(Dancer.throwOnDrop))
 end
 
 return table.freeze(ClubLifeSetup)
