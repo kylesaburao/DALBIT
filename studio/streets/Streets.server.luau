@@ -443,7 +443,11 @@ local function walkBody(wk: Walker, gen: number)
 			-- a piece in a crossing's lane, or to its spot at a curb, walks without manners (NpcWalk.walkTo's opts): the
 			-- lanes are the street's own keep-right (StreetRoute.lanes, the right-hand halves), and a curb spot is exact
 			local exact = laneIndex ~= nil or not through
-			npc.humanoid.WalkSpeed = umbrellas:pace(SPEED, wk.carries == true)
+			local carries = wk.carries
+			if carries ~= nil then
+				-- a pedestrian in rain (a handed-over guest keeps its own pace)
+				npc.humanoid.WalkSpeed = umbrellas:pace(SPEED, carries)
+			end
 			local ok, arrived, why = pcall(
 				NpcWalk.walkTo,
 				npc,
