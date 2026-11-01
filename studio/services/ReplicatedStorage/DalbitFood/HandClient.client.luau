@@ -23,7 +23,9 @@
 -- toward the cursor: it hovers over what is under it, waits at the table's edge when the cursor is off it and freezes
 -- over UI. While Hand.ATTR.HandPause (a server time) is ahead, an animation has the arm: the IK lets go and the target
 -- holds, then eases back in over PauseEase. Clicks and taps send Remotes.Hand (seq, act, ...);
--- Remotes.HandResult (seq, ok, reason) answers, Missed with the chopsticks' snap and its click, Spot with the soft tick.
+-- Remotes.HandResult (seq, ok, reason) answers, Missed with the chopsticks' snap and its click, Spot with the soft tick,
+-- except a click's Place onto a spot: a held item clicked onto a full spot does nothing (brief 37 answer 138), so a
+-- spot the client knows is full sends nothing (HandIntent, hit.full) and a click's Place refused Spot plays nothing.
 -- A click on nothing sends nothing and plays nothing, except a bottle's swig (HandIntent, brief 37 answer 136). Holding a
 -- bottle, another diner's held-out glass tool it pours into glows (HandTools.pourGlow, answer 55). The toast key is
 -- FoodClient's alone (one sender).
@@ -202,6 +204,7 @@ type Life = {
 	reachLeft: number, -- on foot: the click's reach's seconds to go
 	reachTo: Vector3, -- and where it reaches
 	putBackSeq: number?, -- on foot: the seq of the right click's Place waiting on its HandResult (HandStand.retry)
+	placeSeq: number?, -- the seq of the last click's Place: refused Spot, it plays no tick (answer 138)
 }
 
 local life: Life? = nil
@@ -511,6 +514,7 @@ local function hitHere(l: Life, at: Vector2): HandIntent.Hit
 		dinerAt(l, at, hit)
 	end
 	local spot = hit.spot
+	hit.full = spot ~= nil and Spots.room(spot, l.scene.standing) <= 0
 	if l.standing and spot ~= nil then
 		-- on foot a spot is listed by Hand.ref(key, spotId): the act names its table and its own id
 		local own = table.clone(spot)
@@ -548,7 +552,10 @@ local function press(l: Life, at: Vector2, input: ToolIntent.Input)
 	if intent == nil then
 		return
 	end
-	send(l, intent)
+	local sent = send(l, intent)
+	if intent.act == ACT.Place then
+		l.placeSeq = sent
+	end
 	if (l.standing or tools.holdsTool(l.character)) and intent.act ~= nil then
 		reach(l, reachPoint(l))
 	end
@@ -801,6 +808,9 @@ listen(Hand.REMOTE.HandResult, REMOTE_EVENT, function(answered: any, ok: any, re
 		if l ~= nil then
 			HandAim.dip(l.aim, T) -- the chopsticks snap shut on air
 		end
+	elseif reason == REASON.Spot and l ~= nil and answered == l.placeSeq then
+		-- a click's Place onto a spot the server found full: nothing happens (answer 138)
+		warnOnce(ACT.Place .. REASON.Spot, "a click's Place was refused Spot (the spot was full): no tick")
 	elseif reason == REASON.Spot then
 		play(T.Sounds.Spot)
 	end
