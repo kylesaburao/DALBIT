@@ -384,10 +384,9 @@ LOUNGER_ROWS = ((222, 230), (10, 18))       # north and south lounger rows (y ra
 LOUNGER_HALF = 1.6                          # lounger half-width
 LOUNGER_TABLE_HALF = 1.5                    # a lounger side table's half side (square, top at LOUNGE_TABLE_H): wide enough
                                             # that its legs stand clear of an umbrella's stone base (Kit asserts it)
-LOUNGER_TABLES = tuple(((LOUNGER_X[g] + LOUNGER_X[g + 1]) / 2, (a + b) / 2)
-                       for (a, b) in LOUNGER_ROWS for g in range(len(LOUNGER_X) - 1))
-                                            # side tables' centres: one in each gap between loungers, level with the
-                                            # loungers' middles, so an umbrella gap's pole stands through its centre
+LOUNGER_TABLE_X = tuple((LOUNGER_X[g] + LOUNGER_X[g + 1]) / 2 for g in range(len(LOUNGER_X) - 1))
+                                            # side tables' centre x: one in each gap between loungers, in each row at
+                                            # the row's middle y, so an umbrella gap's pole stands through its centre
 TERRACE_Y = (64, 84, 124, 144, 164, 184)
 CABANA_Y = (66, 120, 174)
 CABANA = 12                                 # cabana footprint side and height
@@ -2543,13 +2542,14 @@ def main_plan(v):
     for (a, b) in LOUNGER_ROWS:
         reg("main", "loungers", LOUNGER_X[0] - LOUNGER_HALF, a, LOUNGER_X[-1] + LOUNGER_HALF, b)
     th = LOUNGER_TABLE_HALF
-    for (tx, ty) in LOUNGER_TABLES:
-        out.append(v.rect(tx - th, ty - th, tx + th, ty + th, fill=OAK, stroke=INK, stroke_width=0.8))
-        reg("main", "lounger side table", tx - th, ty - th, tx + th, ty + th)
+    for (a, b) in LOUNGER_ROWS:
+        ty = (a + b) / 2
         # approached from the garden side of its row (the row's edge toward the plate's middle)
-        row = next(r for r in LOUNGER_ROWS if r[0] < ty < r[1])
-        edge = row[1] + CLEAR_AISLE / 2 if ty < PLATE / 2 else row[0] - CLEAR_AISLE / 2
-        target("main", "lounger side table", [(tx, edge)])
+        edge = b + CLEAR_AISLE / 2 if ty < PLATE / 2 else a - CLEAR_AISLE / 2
+        for tx in LOUNGER_TABLE_X:
+            out.append(v.rect(tx - th, ty - th, tx + th, ty + th, fill=OAK, stroke=INK, stroke_width=0.8))
+            reg("main", "lounger side table", tx - th, ty - th, tx + th, ty + th)
+            target("main", "lounger side table", [(tx, edge)])
     for (a, b) in BENCH_ROWS:
         out.append(v.rect(BENCH_X[0], a, BENCH_X[1], b, fill="#cfc6b6", stroke=INK, stroke_width=0.8))
     for (a, b) in BENCH_ROWS:
