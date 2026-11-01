@@ -103,7 +103,8 @@ its own scope.
   conditions) and StyLua (one formatting style, check mode), each with a per-file baseline. It fails a new
   file without `--!strict`. It fails any file whose count of literal-string accesses
   rises above its recorded baseline. It fails any rise in a file's `luau-lsp analyze` diagnostics (Roblox type definitions from
-  `tools/luau/globalTypes.None.d.luau`, a Rojo sourcemap of the project). Baselines only go down; a task
+  `tools/luau/globalTypes.None.d.luau`, a Rojo sourcemap of the project). It counts each file's `:: any` casts
+  (code only, not comments or strings), ratcheted down only; a new file starts at 0. Baselines only go down; a task
   that migrates a file lowers its baseline in the same commit
   (`python3 studio/gates/tests/code_quality_test.py --rebaseline`).
 - **No working around the gate (the user, 2026-10-31).** Gate tampering is forbidden. Circumventing, bypassing or working around the
