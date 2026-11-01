@@ -18,7 +18,8 @@ then start builders for the areas below from `docs/builders/README.md` and the a
    its spec screenshot (each area file's "Deferred Play checklist"); the drone wordmark reads MOONLIGHT in
    MOONLIGHT, and drone STOP. Then the HUD look review: captures to the user, one round.
 2. **The bugs below, the pick-up bug first:** served food or drink can't be picked up anywhere; a drink that never
-   empties; tipsy never wears off; a server's tray flying around; a thrown glowstick starting purple. Each entry
+   empties; tipsy never wears off; a server's tray flying around; a thrown glowstick starting purple; storm fog
+   left behind when the staff panel switches to CYCLE. Each entry
    below has the user's words, the area and where to start.
 3. **Brief 37** (`docs/prompts/37-food-tools.md`, answered, 125 answers): food and drinks as tools with the hotbar,
    the plate bug, tipsy muffling audio, the tipsy indicator, tipsy wearing off in 30 s per level.
@@ -139,6 +140,15 @@ Then stop: update this file, report to the user, and pause for compaction before
   8. 600 drones a swarm (DroneConfig.Count, today 300), about 1,200 in all.
   9. Lights steady, with a faint twinkle as a gust passes.
   10. Reduce motion changes nothing in the show (the user's choice).
+
+- **Bug deferred to next session (the user, 2026-11-01), sky area (`studio/sky`: the day's clock, weather, the staff
+  sky panel):** "In staff panel set time to night, turned on storm for a few minutes, then clicked cycle. The time
+  snapped to sunrise and left behind this extreme fog everywhere. It took a few minutes for the time to hit 09:00 and
+  for the storm fog to roll off." Capture: `docs/bug-captures/2026-11-01-storm-fog-after-cycle.png` (the hall in a
+  thick pale-blue fog, far tables and the garden barely visible). Two parts: (a) switching to CYCLE snaps the clock
+  to sunrise instead of carrying on from the time shown (or easing to the cycle's time); (b) the storm's fog stays
+  at full and takes minutes to clear after the change, where weather should ease to the new state's look on its own
+  timing. Offline test: from NIGHT plus STORM, CYCLE gives no clock jump and the fog eases to the new state.
 
 ## Previous live state (2026-11-01, end of the unattended session)
 
