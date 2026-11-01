@@ -1,56 +1,24 @@
--- Kit for the club's offline tests, loaded from source text in a shim environment. A test run through
--- studio/gates/luau_bundle.py with the source `kit` reads Kit's text as its `...` and hands it here:
---     local Kit, Plan = require("./KitShim")(kitSrc)
--- Kit touches Roblox at load, so its chunk runs with stand-ins: Enum, CFrame, Instance and task inexhaustible tables
--- (any index or call gives another), Color3 and Vector3 plain tables of their arguments, and `script.Parent.Plan`
--- served by a `require` that returns studio/build/Plan.luau, the same table this returns, so a test and Kit hold one
+--!strict
+-- Kit and Plan for the club's offline tests: a thin wrapper over studio/npc/tests/kitload.luau, which loads Kit's
+-- source behind the Roblox stubs of studio/npc/tests/kit.luau (their one source). A test run through
+-- studio/gates/luau_bundle.py with the sources `kit studio/npc/tests/kit.luau` reads Kit's text and the stubs' host
+-- as its `...` and hands both here:
+--     local kitSrc, stubsHostSrc = ...
+--     local Kit, Plan = require("./KitShim")(kitSrc, stubsHostSrc)
+-- Plan is studio/build/Plan.luau, the table Kit's `require(script.Parent.Plan)` returns, so a test and Kit hold one
 -- Plan. Not a suite: the tests that require it name their own run commands.
+local KitLoad = require("../../npc/tests/kitload")
 local Plan = require("../../build/Plan")
 
-local PLAN_KEY = "Plan"
-local KIT_CHUNK = "Kit"
+local MODULE = "KitShim"
 
-local function anything()
-	return setmetatable({}, {
-		__index = function()
-			return anything()
-		end,
-		__call = function()
-			return anything()
-		end,
-	})
-end
-
-local modules = { [PLAN_KEY] = Plan }
-
-local function load(kitSrc: string)
-	assert(type(kitSrc) == "string", "pass Kit's source (luau_bundle.py's `kit`; see the test's header)")
-	local env = setmetatable({
-		script = { Parent = { [PLAN_KEY] = PLAN_KEY } },
-		require = function(name)
-			return assert(modules[name], "KitShim: no module " .. tostring(name))
-		end,
-		Enum = anything(),
-		CFrame = anything(),
-		Instance = anything(),
-		task = anything(),
-		Color3 = {
-			fromRGB = function(r, g, b)
-				return { R = r / 255, G = g / 255, B = b / 255 }
-			end,
-			new = function(r, g, b)
-				return { R = r, G = g, B = b }
-			end,
-		},
-		Vector3 = {
-			new = function(x, y, z)
-				return { X = x, Y = y, Z = z }
-			end,
-		},
-	}, { __index = _G })
-	local f = assert(loadstring(kitSrc, KIT_CHUNK))
-	setfenv(f, env)
-	return f(), Plan
+local function load(kitSrc: string, stubsHostSrc: string): (any, any)
+	assert(type(kitSrc) == "string", MODULE .. ": pass Kit's source (luau_bundle.py's `kit`; see the test's header)")
+	assert(
+		type(stubsHostSrc) == "string",
+		MODULE .. ": pass studio/npc/tests/kit.luau's text (a luau_bundle.py source; see the test's header)"
+	)
+	return KitLoad.load(kitSrc, stubsHostSrc, Plan), Plan
 end
 
 return load
