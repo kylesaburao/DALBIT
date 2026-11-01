@@ -130,6 +130,9 @@ local function newWorld()
 		end
 		if m.tool then
 			m.destroyed = true
+			if rec.whole and rec.source ~= nil and rec.source.holder == c then
+				rec.source.holder = nil
+			end
 			return
 		end
 		m.holder = nil
@@ -164,6 +167,20 @@ local function newWorld()
 	end
 	function world.heldLevel(e, level)
 		e.heldLevel = level
+	end
+	function world.keepBites(e, left)
+		e.attrs[Hand.ATTR.EntryBitesLeft] = left
+	end
+	function world.keptBites(e)
+		return e.attrs[Hand.ATTR.EntryBitesLeft]
+	end
+	-- the dip's (EatFoodWorld's in the game)
+	function world.spot(key, id)
+		local sp = w.spots[id]
+		return if sp ~= nil then { id = id, kind = sp.kind, capacity = sp.capacity } else nil
+	end
+	function world.atTable(c, key)
+		return c.seat == key
 	end
 	function world.setDipped(c, on)
 		c.Dipped = if on then true else nil
@@ -226,6 +243,11 @@ local function newWorld()
 	end
 	function world.holdTool(c, source, utensil)
 		return { tool = true, utensil = utensil, holder = c, source = source }
+	end
+	-- a laid entry carried whole on the utensil: the entry is held, the pair is the model
+	function world.holdCarried(c, e, utensil)
+		e.holder = c
+		return { tool = true, utensil = utensil, holder = c, source = e }
 	end
 	function world.mintPiece(c, key, piece)
 		local e = w.entry("Piece", "Piece", { Frozen = true, FoodItem = piece.cut })
@@ -339,6 +361,7 @@ local function newWorld()
 						Plate = "Plate",
 						Side = "Side",
 						Rice = "Rice",
+						Morsel = "Morsel",
 					},
 					Recipe = {
 						ToolRest = "ToolRest",
@@ -652,6 +675,102 @@ test("a leaf off the basket is eaten in its bites; the basket stays", function()
 	w.clock += 1
 	eq(eatUp(w, me), Rules.bitesFor(I.Leaf, BITES))
 	eq(basket.gone, nil)
+end)
+
+-- ---------------------------------------------------------------- half-eaten food, the put-backs, a laid morsel
+local KEPT = Hand.ATTR.EntryBitesLeft
+
+test("a half-eaten leaf returned keeps its bites left; picked again it resumes from them, trimmed", function()
+	local w = newWorld()
+	local me = diner("a")
+	local leaf = w.entry("Leaf", nil, {})
+	local total = Rules.bitesFor(I.Leaf, BITES)
+	eq(w.api.handPick(me, KEY, leaf.Name), true)
+	eq(leaf.attrs[KEPT], nil, "a whole leaf keeps nothing")
+	w.clock += 1
+	eq(w.api.eatHeld(me), true)
+	w.clock += 1
+	eq(w.api.handReturn(me), true)
+	eq(leaf.attrs[KEPT], total - 1, "the bites left stay on the leaf")
+	eq(leaf.holder, nil)
+	eq(me.BitesLeft, nil, "the hand is empty")
+	w.clock += 1
+	eq(w.api.handPick(me, KEY, leaf.Name), true)
+	eq(me.BitesLeft, total - 1, "resumed")
+	eq(me.scale, (total - 1) / total, "the held leaf shows the bite taken before")
+	w.clock += 1
+	eq(eatUp(w, me), total - 1)
+	eq(leaf.gone, true)
+	eq(me.mealBites, total, "every bite counted once")
+end)
+
+test("a Place clears Dipped; a bitten piece placed on a plate keeps its bites", function()
+	local w = newWorld()
+	local me = diner("a")
+	w.spot("Dip_1", K.Dip, 1)
+	w.spot("Plate_1", K.Plate, 6)
+	w.piece(5, { done = true })
+	eq(w.api.handPick(me, KEY, "x", "5"), true)
+	local piece = w.entries[#w.entries]
+	w.clock += 1
+	eq(w.api.dip(me, KEY, "Dip_1"), true)
+	eq(me.Dipped, true)
+	w.clock += 1
+	eq(w.api.eatHeld(me), true)
+	w.clock += 1
+	eq(w.api.handPlace(me, KEY, "Plate_1"), true)
+	eq(me.Dipped, nil, "the dip ends with the Place")
+	eq(me.Wrap, nil)
+	eq(piece.attrs.Spot, "Plate_1")
+	eq(piece.attrs[KEPT], Rules.bitesFor(I.Piece, BITES) - 1)
+end)
+
+test("a morsel laid on a plate is lifted again on chopsticks and eaten; its dish gives one portion for it", function()
+	local w = newWorld()
+	local me = diner("a")
+	w.spot("Plate_1", K.Plate, 6)
+	local dish = w.entry("Banchan", "Banchan", { FoodItem = "SPINACH", Level = "full" })
+	for _ = 1, 2 do
+		eq(w.api.handPick(me, KEY, dish.Name), true)
+		w.clock += 1
+		eq(w.api.handPlace(me, KEY, "Plate_1"), true)
+		w.clock += 1
+	end
+	eq(dish.attrs.Level, "half", "two morsels laid: two of six portions")
+	local laid = w.laid[1]
+	eq(laid.attrs.FoodKind, I.Morsel)
+	eq(laid.attrs[KEPT], nil, "laid whole")
+	eq(w.api.handPick(me, KEY, laid.Name), true)
+	eq(me.HeldKind, I.Morsel)
+	eq(me.Utensil, U.Chopsticks)
+	eq(laid.holder, me, "the laid morsel itself is in hand")
+	eq(me.BitesLeft, Rules.bitesFor(I.Morsel, BITES))
+	w.clock += 1
+	eq(eatUp(w, me), Rules.bitesFor(I.Morsel, BITES))
+	eq(laid.gone, true, "eaten")
+	eq(dish.attrs.Level, "half", "no second portion off the dish")
+end)
+
+test("a bitten morsel laid on a plate keeps its bites; lifted again it resumes", function()
+	local w = newWorld()
+	local me = diner("a")
+	w.spot("Plate_1", K.Plate, 6)
+	local dish = w.entry("Banchan", "Banchan", { FoodItem = "SPINACH", Level = "full" })
+	local total = Rules.bitesFor(I.Morsel, BITES)
+	eq(w.api.handPick(me, KEY, dish.Name), true)
+	w.clock += 1
+	eq(w.api.eatHeld(me), true)
+	w.clock += 1
+	eq(w.api.handPlace(me, KEY, "Plate_1"), true)
+	local laid = w.laid[1]
+	eq(laid.attrs[KEPT], total - 1)
+	w.clock += 1
+	eq(w.api.handPick(me, KEY, laid.Name), true)
+	eq(me.BitesLeft, total - 1)
+	w.clock += 1
+	eq(eatUp(w, me), total - 1)
+	eq(laid.gone, true)
+	eq(me.mealBites, total)
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

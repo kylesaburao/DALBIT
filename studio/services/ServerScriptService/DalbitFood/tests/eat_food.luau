@@ -164,6 +164,12 @@ local function newWorld(withBus: boolean?)
 	function world.heldLevel(m, level)
 		m.heldLevel = level
 	end
+	function world.keepBites(m, left)
+		m.attrs[Hand.ATTR.EntryBitesLeft] = left
+	end
+	function world.keptBites(m)
+		return m.attrs[Hand.ATTR.EntryBitesLeft]
+	end
 	function world.play() end
 	function world.seats()
 		return {}

@@ -75,6 +75,17 @@ test("checkBites: a Default and whole counts of at least 1", function()
 	eq(Rules.checkBites({ Default = 2.5 }), false, "a fraction")
 end)
 
+test("keptAfter and takenFrom: a half-eaten food keeps its bites left and resumes from them", function()
+	eq(Rules.keptAfter(3, 0), nil, "whole")
+	eq(Rules.keptAfter(3, 1), 2)
+	eq(Rules.keptAfter(3, 3), nil, "eaten up")
+	eq(Rules.takenFrom(3, nil), 0, "whole")
+	eq(Rules.takenFrom(3, 2), 1)
+	eq(Rules.takenFrom(3, Rules.keptAfter(3, 2)), 2, "the round trip")
+	eq(Rules.takenFrom(3, 5), 0, "more than it gives")
+	eq(Rules.takenFrom(3, 0.5), 0, "not a count")
+end)
+
 -- every bite of a held food, through biteStep, as EatFood takes them
 local function bitesOf(kind: string, whole: boolean): { Rules.BiteStep }
 	local total = Rules.bitesFor(kind, BITES)

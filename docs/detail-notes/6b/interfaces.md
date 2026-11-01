@@ -626,8 +626,13 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   Each bite is one Act bite (the Hand remote's Eat or Feed, or the Act remote's bite): one `SipAt` on the eater (so one
   MealComplete bite), `HeldBitesLeft` one lower, and the `Held` model trimmed to left / total of its full size (a rice
   bowl shows its Level instead). The last bite empties the hand: a piece, a side or leaf held whole, and a wrap with all
-  it holds, are eaten; a morsel's portion leaves its shared dish on its first bite. Feeding another diner is the same
-  bite, its SipAt on the diner fed.
+  it holds, are eaten; a morsel's portion leaves its shared dish on its first bite (or as it is laid on a plate
+  unbitten). Feeding another diner is the same bite, its SipAt on the diner fed.
+- Half-eaten: food put back with bites left (Place, Return, drop, standing) keeps them on the entry it lands as, the
+  TableItems attribute `EntryBitesLeft` (`Hand.ATTR.EntryBitesLeft`; unset when whole): a laid morsel, side or leaf, or
+  the item's own entry when it was held whole. The next pick resumes from it and trims `Held` to match. A morsel off a
+  dish returned to the dish keeps nothing. A morsel laid on a plate (FoodKind Morsel) is lifted again whole on the
+  chopsticks (`HandRules.lift`'s carried). A Place clears `Dipped` and `Wrap`, as a drop and a Return do.
 - The utensil follows the item (`Hand.UTENSIL_FOR[itemKind]`): Strip -> Tongs, Piece, Side, Morsel, Rice, Wrap ->
   Chopsticks, Spoonful (stew, bingsu, soups, rice dishes) -> Spoon, drinks -> None (the glass itself). Picking up the
   scissors from the rest makes Utensil Scissors with nothing held; a swap happens at the rest with no extra act.
