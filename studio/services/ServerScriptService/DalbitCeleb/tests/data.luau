@@ -1,12 +1,16 @@
 -- Offline cross-reference tests for the celebrity visits' data (phase 6b2): Kit.Celeb in the real Kit against
 -- CelebLookData, CelebRules, Kit.Npc, Kit.Palette and Plan (the photographer's post); CelebLookData against
 -- HouseLookData's catalogue items and skins, Garments' kinds and every other look pool (no twins); and no U+00B7 in
--- either. Run from the repo root with
--- studio/services/ServerScriptService/DalbitCeleb/tests/run.sh, which first makes the stubbed Kit copy this file loads
--- (studio/npc/tests/kit.sh's step one; studio/npc/tests/kit.luau's header says why Kit needs it offline).
+-- either. Kit comes in as source text with the stubs' host (studio/npc/tests/kitload.luau loads it; kit.luau's header
+-- says why Kit needs them offline), Plan straight from studio/build. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitCeleb/tests/data.luau \
+--       kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
-local Kit = require("../../../../npc/tests/.kitcheck/Kit")
-local Plan = require("../../../../npc/tests/.kitcheck/Plan")
+local kitSrc, stubsHostSrc = ...
+assert(kitSrc ~= nil and stubsHostSrc ~= nil, "pass Kit's source and studio/npc/tests/kit.luau's (see the header)")
+local KitLoad = require("../../../../npc/tests/kitload")
+local Plan = require("../../../../build/Plan")
+local Kit = KitLoad.load(kitSrc, stubsHostSrc, Plan)
 local CelebLookData = require("../CelebLookData")
 local HouseRules = require("../../../../npc/HouseRules")
 local CelebRules = require("../CelebRules")

@@ -37,8 +37,17 @@
 --   every           (seconds, fn) -> stop: runs fn every `seconds` until stop() (DancePlay.every when nil)
 --   speedAttribute, speedDefault, tempoPrefix, cuePrefix, loadWait   Kit.Emotes'
 --   wait, spawn     task.wait's and task.spawn's contracts (task.wait and task.spawn when nil)
+-- Names: the club's, sky's and sound's from EmoteNames.Club; the Building's (Root, Building) from PlaceNames, which
+-- musicOf waits for in ReplicatedStorage.DalbitShared (PlayerNames.Shared).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.DancePlay. Mirror of studio/player/client/DancePlay.luau in the
 -- project folder.
+local EmoteNames = require("./EmoteNames")
+local PlayerNames = require("./PlayerNames")
+
+-- the shared PlaceNames' type from its static path; musicOf waits for it by name at run time
+type PlaceNamesT = typeof(require(game:GetService("ReplicatedStorage").DalbitShared.PlaceNames))
+local CLUB = EmoteNames.Club
+
 local DancePlay = {}
 
 -- the speed, start position (the animation's own seconds, or nil to start where it is) and step (nil outside ECLIPSE
@@ -107,8 +116,8 @@ end
 -- the event's state for DancePlay.new: eventOn() and eventChanged from ReplicatedStorage.SkySync's attribute named by
 -- life's EventAttribute (Kit.ClubLife.Client)
 function DancePlay.eventOf(life: Instance): (() -> boolean, RBXScriptSignal)
-	local sync = game:GetService("ReplicatedStorage"):WaitForChild("SkySync")
-	local attribute = life:GetAttribute("EventAttribute")
+	local sync = game:GetService("ReplicatedStorage"):WaitForChild(CLUB.SkySync)
+	local attribute = life:GetAttribute(CLUB.EventAttribute)
 	assert(
 		type(attribute) == "string",
 		"DancePlay: ReplicatedStorage.ClubLife has no EventAttribute, so no event state"
@@ -131,12 +140,15 @@ end
 -- The Building it watches is kept with its DescendantAdded connection, which is disconnected when that Building leaves
 -- the workspace (the next call finds the Building there then)
 function DancePlay.musicOf(): () -> Instance?
+	local SHARED = PlayerNames.Shared
+	local shared = game:GetService("ReplicatedStorage"):WaitForChild(SHARED.Folder)
+	local P = require(shared:WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
 	local rig: Instance? = nil
 	local watched: Instance? = nil
 	local added: RBXScriptConnection? = nil
 	local function take(d: Instance)
 		local m = d.Parent
-		if d.Name == "ClubRig" and m ~= nil and m:IsA("Model") and m.Name == "Rig" then
+		if d.Name == CLUB.ClubRig and m ~= nil and m:IsA("Model") and m.Name == CLUB.Rig then
 			rig = d
 		end
 	end
@@ -149,8 +161,8 @@ function DancePlay.musicOf(): () -> Instance?
 			end
 		end
 		if watched == nil then
-			local dalbit = workspace:FindFirstChild("Dalbit")
-			local building = if dalbit ~= nil then dalbit:FindFirstChild("Building") else nil
+			local dalbit = workspace:FindFirstChild(P.Root)
+			local building = if dalbit ~= nil then dalbit:FindFirstChild(P.Building) else nil
 			if building == nil then
 				return nil
 			end
@@ -163,7 +175,7 @@ function DancePlay.musicOf(): () -> Instance?
 		if rig ~= nil and not rig:IsDescendantOf(workspace) then
 			rig = nil
 		end
-		local value = if rig ~= nil then rig:FindFirstChild("Music") else nil
+		local value = if rig ~= nil then rig:FindFirstChild(CLUB.Music) else nil
 		return if value ~= nil then (value :: ObjectValue).Value else nil
 	end
 end
@@ -305,7 +317,7 @@ function DancePlay.new(env: Env): Dance
 		)
 		local audio = env.music()
 		if audio ~= nil then
-			for _, attribute in { "Track", "TrackStart" } do
+			for _, attribute in { CLUB.Track, CLUB.TrackStart } do
 				table.insert(
 					connections,
 					audio:GetAttributeChangedSignal(attribute):Connect(function()
@@ -315,7 +327,7 @@ function DancePlay.new(env: Env): Dance
 			end
 		end
 		local every: (number, () -> ()) -> () -> () = if env.every ~= nil then env.every else DancePlay.every
-		local stopLock = every(env.life:GetAttribute("LockTick") :: number, function()
+		local stopLock = every(env.life:GetAttribute(CLUB.LockTick) :: number, function()
 			lock(track, name, sync)
 		end)
 		return {

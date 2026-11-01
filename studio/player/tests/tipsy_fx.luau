@@ -1,10 +1,13 @@
 -- Offline tests for Tipsy's effects as numbers (6b3-D D2 and D3: the pure module studio/player/client/TipsyFxRules.luau
 -- on the repo's Kit.Food.Tipsy, with Tipsy.effects for the REDUCE MOTION switch; contract C5,
--- docs/detail-notes/6b/6b3-c5-tipsy.md). Run from the repo root:
---     sh studio/player/tests/tipsy.sh
--- (it rebuilds the stubbed Kit copy this file requires, then runs tipsy.luau and this file). It prints one line per test
--- and the totals; it exits with an error when a test fails. Every expectation is derived from Kit's values.
-local Kit = require("./.kitcheck/Kit")
+-- docs/detail-notes/6b/6b3-c5-tipsy.md). Kit comes in as source text with the stubs' host (studio/npc/tests/kitload.luau
+-- loads it), Plan straight from studio/build. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/player/tests/tipsy_fx.luau kit studio/npc/tests/kit.luau
+-- It prints one line per test and the totals; it exits with an error when a test fails. Every expectation is derived from Kit's values.
+local kitSrc, stubsHostSrc = ...
+assert(kitSrc ~= nil and stubsHostSrc ~= nil, "pass Kit's source and studio/npc/tests/kit.luau's (see the header)")
+local KitLoad = require("../../npc/tests/kitload")
+local Kit = KitLoad.load(kitSrc, stubsHostSrc, require("../../build/Plan"))
 local Tipsy = require("../client/Tipsy")
 local Fx = require("../client/TipsyFxRules")
 

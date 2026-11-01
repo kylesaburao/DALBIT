@@ -7,7 +7,14 @@ local ServerStorage = game:GetService("ServerStorage")
 local N = require(ReplicatedStorage.DalbitSound.SoundNames)
 local StreetNames = require(ReplicatedStorage.DalbitSound.StreetSoundNames)
 local folder = script.Parent :: Instance
+-- the names this script needs before it has PlaceNames: the kit's folder (PlaceNames.Build owns it) and PlaceNames
+local BOOT = table.freeze({
+	Build = "DalbitBuild",
+	PlaceNames = "PlaceNames",
+})
 
+type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
+type PlaceNamesT = typeof(require(ServerStorage.DalbitBuild.PlaceNames))
 type PlaylistsT = typeof(require(script.Parent.Playlists))
 type AmbienceT = typeof(require(script.Parent.Ambience))
 type StreetAmbienceT = typeof(require(script.Parent.StreetAmbience))
@@ -19,7 +26,9 @@ Playlists.start()
 -- (Playlists.seek: seconds in, or from the end when negative), and the attribute is cleared; one holding anything but a
 -- number is left as it is, with a warning
 do
-	local prefix = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit")).Sound.Staff.SeekAttribute
+	local build = ServerStorage:WaitForChild(BOOT.Build)
+	local P = require(build:WaitForChild(BOOT.PlaceNames)) :: PlaceNamesT
+	local prefix = (require(build:WaitForChild(P.Kit)) :: KitT).Sound.Staff.SeekAttribute
 	local config = ReplicatedStorage:WaitForChild(N.Inst.SoundSync)
 	-- the server's lifetime: the hook stays as long as SoundSync does
 	config.AttributeChanged:Connect(function(name: string)

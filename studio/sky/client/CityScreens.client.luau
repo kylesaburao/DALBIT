@@ -14,8 +14,8 @@
 -- stacked one a line like a Korean vertical sign, scaled to the section.
 -- Content: every screen shows the same slot at once, ScreenConfig.Period seconds each on the server's clock
 -- (ScreenContent): the time and the weather (the EVENTS tab's words: EventsRules on Kit.Events, Lighting.ClockTime and
--- RainLevel), the next event night counting down (NightCount.untilEvent on SkySync's night count, the sky's place by
--- CycleStart and HoldAt, on the clock under a staff event's own hold as NightCount.onClock says), the drone show while
+-- RainLevel), the next event night counting down (SkyClock.read's untilEvent on SkySync: the count's place, on the
+-- clock under a staff event's own hold), whether an event is on (SkyClock's eventOn), the drone show while
 -- one is live (DroneShow.live on SkySync's DronesStart and DronesEnd), and ads (ScreenConfig.Ads). It redraws every
 -- ScreenConfig.Refresh seconds while any screen is streamed in, and not at all while none is.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitSky.CityScreens. Mirror of
@@ -25,7 +25,7 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local N = require("./SkyNames")
-local NightCount = require("./NightCount")
+local SkyClock = require("./SkyClock")
 local DroneShow = require("./DroneShow")
 local rainLevel = require("./RainLevel")
 local ScreenConfig = require("./ScreenConfig")
@@ -51,8 +51,7 @@ type Look = { Unit: number, Glass: Color3, PlateSolidTransparency: number, Label
 local K = ReplicatedStorage:WaitForChild(O.DalbitDisplay):GetAttributes() :: Look
 local margin, pad = ScreenConfig.MarginUnits * K.Unit, ScreenConfig.PadUnits * K.Unit
 
-local A, EN = Kit.Atmosphere, Kit.Atmosphere.EventNights
-local period, dusk, dawn = NightCount.cycle(A)
+local A = Kit.Atmosphere
 local E = Kit.Events
 local TEXT_MAX = Kit.Lifts.Display.textMax -- px: the engine's largest TextSize
 
@@ -69,31 +68,15 @@ for _, key in CS.Screens do
 	end
 end
 
--- the seconds of running sky to the next event night's dusk, or nil while SkySync has no night count or clock yet
-local function eventIn(now: number): number?
-	local count, cycleStart = sync:GetAttribute(ATTR.NightCount), sync:GetAttribute(ATTR.CycleStart)
-	if type(count) ~= "number" or type(cycleStart) ~= "number" then
-		return nil
-	end
-	local cue = sync:GetAttribute(ATTR.Cue)
-	local onClock = NightCount.onClock(
-		sync:GetAttribute(ATTR.Event) == true,
-		sync:GetAttribute(ATTR.EventLocked) == true,
-		if type(cue) == "string" then cue else nil,
-		A.Event.sky
-	)
-	local hold = sync:GetAttribute(ATTR.HoldAt)
-	local holdAt = if not onClock and type(hold) == "number" then hold else nil
-	return NightCount.untilEvent(count, NightCount.at(holdAt, cycleStart, now, period), period, dusk, dawn, EN.Cadence)
-end
-
--- the sky's state now, as ScreenContent reads it
+-- the sky's state now, as ScreenContent reads it: the countdown nil while SkySync has no night count or clock yet
 local function facts(now: number): ScreenContent.Facts
+	local attrs = sync:GetAttributes()
+	local clock = SkyClock.read(attrs, A, now)
 	return {
 		clock = EventsRules.clock(Lighting.ClockTime, E),
 		weather = EventsRules.weather(rainLevel(sync, now), E),
-		eventIn = eventIn(now),
-		eventOn = sync:GetAttribute(ATTR.Event) == true,
+		eventIn = if clock ~= nil then clock.untilEvent else nil,
+		eventOn = SkyClock.eventOn(attrs),
 		drones = DroneShow.live(now, sync:GetAttribute(ATTR.DronesStart), sync:GetAttribute(ATTR.DronesEnd)),
 	}
 end
