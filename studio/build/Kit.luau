@@ -801,7 +801,7 @@ Kit.Sound.Footsteps = {
 	interval = 0.1,   -- seconds between checks of each character's floor: a stride is about 0.3 s
 	probe = 2.5,      -- studs a ray reaches below HipHeight and the root's half height for the floor when FloorMaterial
 	                  -- reads Air: an R6's 2-stud legs (its HipHeight is 0) and a step
-	npcTag = "DalbitNpc",
+	npcTag = "DalbitNpc", -- the same name as NpcNames.Tag.Npc, which owns it
 	Groups = {
 		-- stone, slate and marble: crisp
 		Crisp = { volume = 1, speed = 1.1, materials = { "Slate", "Marble", "Limestone", "Concrete", "Granite",
@@ -8557,7 +8557,9 @@ Kit.Npc = {
 	Doors = { FlushDoorLeaf = "Eclipse", Bookcase_Hwa = "Umbra", Bookcase_Eclipse = "Umbra" },
 	DoorSettle = 1,             -- seconds more, after a held door's swing, before the walk through it: the margin the
 	                            -- pathfinding gate gives the navmesh to take the opened doorway (docs/TOOLING.md)
-	Tag = "DalbitNpc",          -- the CollectionService tag on every house NPC (agreed with b3 for 5d's NPC footsteps)
+	-- the CollectionService tag on every house NPC (agreed with b3 for 5d's NPC footsteps); the same name as
+	-- NpcNames.Tag.Npc, which owns it
+	Tag = "DalbitNpc",
 	BusyAttribute = "NpcBusy",  -- true on a house NPC while it works in place (a server acting at a table, a cook at
 	                            -- the line, a posted worker): the walkers' manners treat it as a standing obstacle
 	CarryAttribute = "NpcCarry", -- true on a server or runner while a tray is in hand: the others give it way
@@ -9472,8 +9474,7 @@ Kit.Seats = {
 	Roots = { "Dalbit.Building", "DalbitDistrict", "DalbitContext.SkyGarden" },
 	Name = "SitPrompt",         -- the prompt's name in its seat, and its CollectionService tag (the clients find the
 	                            -- prompts by it: SeatClient)
-	-- the attribute of ReplicatedStorage.DalbitNpcs that SeatPrompts publishes Name in, for SeatClient (brief 28): a
-	-- seated player sees no sit prompt
+	-- unread: SeatPrompts and SeatClient take this attribute's name from NpcNames.Attr.SitPromptName
 	ClientAttribute = "SitPromptName",
 	ActionText = "SIT",
 	HoldDuration = 0,           -- seconds: a press, as the doors' and the lift call's prompts
@@ -9493,9 +9494,7 @@ Kit.Seats = {
 	-- seconds between SeatPrompts' looks at the roots for a swap, and the least between one player's presses (a press
 	-- sooner is ignored)
 	Tick = 0.5,
-	-- the Workspace folders of the NPCs' bodies (Life's house, ClubLife's crowd, the street's walkers): left out, with
-	-- every player's character, when the bench slide looks for room to stand by a seat (NpcWalk.clear), so a body in
-	-- the way does not hide a bench's open end
+	-- unread by the runtime: SeatPrompts' BODY_FOLDERS, with the house's from NpcNames.Inst.DalbitHouse
 	BodyFolders = { "DalbitHouse", Kit.ClubLife.CrowdFolder, Kit.Streets.Folder },
 }
 -- studs from a lift call panel's prompt (the panels tagged Kit.Lifts.CallTag) within which a seat's prompt point gets no
