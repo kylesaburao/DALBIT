@@ -55,10 +55,13 @@ context, or one resumed after compaction. To take it on, read this file and
    are open, and which, and check each by placeId (the ports table in [`ops/rojo.md`](ops/rojo.md)).
 4. Restart Rojo and the auto-pull loop from the main checkout at once, and a serve for each test place named
    ([`ops/rojo.md`](ops/rojo.md)); the user reconnects each.
-5. **One builder per test place.** Builders are subagents of this session ("Builders are the director's
-   subagents" above): start one `builder` subagent per available test place, named b1, b2 and on, each
-   holding its own test place. Split the live work across them (ask the user the split when the brief doesn't
-   settle it), give each the brief pointer, its test place and port, the other builders' names and roles,
+5. **One builder per test place, each owning a topic area.** Builders are subagents of this session ("Builders
+   are the director's subagents" above) and long-term orchestrators of a topic area (the user, 2026-10-31:
+   "builders act as long term persistent orchestrators that own a topic area"). Start one `builder` subagent per
+   available test place, named b1, b2 and on, each holding its own test place and one area from
+   `docs/builders/README.md` (the area map; ask the user when areas must be merged or split to match the number
+   of places). Route every new item, bug or migration to its area's builder. Start each builder from its
+   `docs/builders/<name>.md`, give each the brief pointer, its test place and port, the other builders' names and roles,
    and the handoff notes. Record the builders and their places in `DIRECTOR-HANDOFF.md`. When the number of
    test places changes, add or wind down builders to match.
 6. Don't change the place or the plan to orient. Studio reads are fine,
