@@ -11735,8 +11735,9 @@ Kit.Food.Tools = table.freeze({
 	HoldPriority = "Action2",
 	-- a use's gesture on the player's own screen at once (answers 5, 28, 82, 84; ReplicatedStorage.DalbitFood.ToolAnim):
 	-- Kit.Npc.Anim keys, upper body only, so a seated player plays it as one on foot does (answers 59, 101): the bite
-	-- and the sip the diners' own (Kit.Food.Eat.Anims), a burnt piece the burnt-piece reaction, the bottle's swig and the
-	-- toast's raise with their LEFT-HANDED ones. Played at UsePriority, above the hold pose
+	-- and the sip the diners' own (Kit.Food.Eat.Anims), a burnt piece the burnt-piece reaction; played at UsePriority,
+	-- above the hold pose. The bottle's swig and the toast's raise, with their LEFT-HANDED ones, are named for ToolAnim
+	-- but no press plays them: the toast plays its cue's gesture (FoodClient)
 	UseAnims = table.freeze({
 		Bite = Kit.Food.Eat.Anims.bite,
 		Sip = Kit.Food.Eat.Anims.sip,
