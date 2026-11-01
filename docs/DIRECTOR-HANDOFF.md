@@ -4,82 +4,51 @@ The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
-**Last updated:** 2026-10-31 late, before the director's compaction (main at or after 363d2032).
+**Last updated:** 2026-10-31 night, before the director's compaction (main at or after f24166a2).
 
-## Resume attempt (2026-10-31, later; the user restarted Claude before builders started): read this first
+## Live state (2026-10-31 night): read this first
 
-- The user: "MOONLIGHT roblox studio MCP is the published game. All the other TestPlace from MCP query are
-  available for use on MCP and [Rojo]." All six places were listed in the MCP: MOONLIGHT and TestPlace 1 to 5.
-- At the user's word ("Please kill the prior ROJO servers and restart for all of them") the director stopped the
-  old serves and the auto-pull, then started six serves from its session: 34872 main → MOONLIGHT, 34874
-  `../k-bbq-roblox-testplace` (still at 5bd48f71, b1's 6b3-L test commit), 34873 `../k-bbq-roblox-testplace2`
-  (still at fcfd84dd, b2's), 34875/34876/34877 TestPlace3/4/5 checkouts, moved to main 060fb73b before their
-  serves started. The user answered "All six connected". Then, at the user's word ("shutdown the rojo
-  to[o]"), the director stopped all six serves and the auto-pull: nothing is serving. A new director starts
-  all six serves and the auto-pull (`docs/ops/rojo.md`), and asks the user to reconnect every place.
-- **Builder split for five test places (the user's answer, the recommended option):** b1 TestPlace (34874)
-  NPCs, staff, animation, tipsy, celebrities; b2 TestPlace2 (34873) food, ordering, MOON shop, bars;
-  b3 TestPlace3 (34875) player features (sprint, emotes, settings, photo mode, events, updraft, HUD helpers)
-  and sound; b4 TestPlace4 (34876) the ECLIPSE club; b5 TestPlace5 (34877) lifts, sky, streets, and the
-  building and city build code (`studio/build`, `studio/context`). b3 to b5 need new `docs/builders/<name>.md`
-  files and rows in `docs/builders/README.md`. No builders were started.
-- **Pending question:** whether to lift the subagent pause. The user wanted to clarify it before answering; ask
-  what they want to clarify first.
-
-## Live state (2026-10-31, closed up at the user's word)
-
-- **Closed up:** the director session ended with both builder subagents idle and their state on main
-  (`docs/builders/b1.md`, `b2.md`); the builders' subagent pause is still in force. A new director: take the
-  role, restart Rojo and the auto-pull, ask the user to reconnect the places, start b1 and b2 from their files,
-  and ask the user whether to lift the pause.
-- **Serving (the director's session, background):** Rojo 34872 main → MOONLIGHT, 34874 TestPlace checkout,
-  34873 TestPlace2 checkout, plus the main auto-pull loop (fetch + ff-only every 15 s). The user reconnected all
-  three. Both test checkouts are detached at 1bcc0243 (main at dispatch); move them only by the safe
-  fast-forward checks in the director skill.
-- **Builders (subagents of the director's session since 2026-10-31):** the old b1 and b2 sessions handed off
-  (`docs/builders/b1.md` 20ecd361, `b2.md` 5455476c) and closed. New `builder` subagents b1 (TestPlace 34874,
-  NPCs/staff/animation/tipsy/celebrities) and b2 (TestPlace2 34873, food/ordering/MOON shop/Bars/Profile) run
-  in the background; if this session is lost, start new ones of the same names from their files.
-  - b2: 6b3-away merged into 6b3-b2 (7fd2cfc4); 6b3-f continues on 6b3-f2 (merge blockers: the +8 analyze
-    raise fixed with no raise, the user's ruling; garlic and mushrooms laid by SideRecipe); HandClient's +1
-    raise removed the same way; Food.server split (6b3-foodsplit) and MenuPanel split (6b3-menusplit) before
-    B1 to B3 and the cards. Grill v2 Kit values merge with its scripts (no constructor reads them).
-  - b1: first step is 31-b1-life 4fbe0080 (6b3-L) rebase, then the director's TestPlace move and the smoke
-    run; 31-b1-tipsy 38b0ef65 (D1 to D3) merges with D4; then E1 to E4, D4, item 45, E's Play run. Tipsy
-    levels 3-4 walk much slower (the user, brief 31).
-- **Subagent pause (the user, 2026-10-31):** "Please do not permit the builders to spawn any more subagents",
-  then "Pause until I say". Builders start no new subagents; the ones already running finish and get merged,
-  then the builders wait. Lift only on the user's word.
-  - Both builders idle, no subagents running (2026-10-31 late). b1: Life split, E2, D4 and the Dining anim ids
-    on main (e895f11c); next steps in b1.md. b2: 6b3-b2 at 4f1b4641 (wave 1 merged except B2); B2 done on
-    6b3-w1-b2 979f6edf, merge held (Eat.core conflict needs an implementer); next steps in b2.md (91d055df).
-    Today's answers in brief 31: soju by volume, all food multi-bite (replaces single bite), spot capacities.
-    Gate (main): --allow-raise prints a GATE TAMPERING WARNING; --rebaseline only lowers and refuses new-file
-    debt.
-  - Pending after the pause (the user, 2026-10-31): new files start at 0 analyze diagnostics; the gate gets
-    Roblox type definitions (gate-tool change, studio/gates, unowned), then every file is rebaselined down and
-    this session's new files are fixed to 0 (b1: TipsyTracker 32, TipsyWalk 17, LifeJobs 20, TableJobs 2, the
-    Life* modules; b2: its new Food*/Menu* modules).
-  - b1 at the pause: D4 ready on 31-b1-tipsy2 378c8490 (not merged; rebase onto main first, its diff vs main
-    shows the pre-split Life files as D). It touches studio/player/client/Sprint.client.luau (player area,
-    unowned; the director allowed it as the single WalkSpeed writer). Hiccup sound is a stand-in id 0: a
-    library sound, not a user upload, when work resumes. b2 must add the Drink and Chaser BindableEvents in
-    ServerStorage.DalbitFood. E2 done on 31-b1-jobs2 6899fad6 (rebased on main, no DR, 94/0, not merged);
-    LifeJobs.SPOT copies b2's spot names until 6b3-b2 merges. b1 has no subagents running.
-- **6b3 (brief 31) state:** contracts C1 to C8 all signed off (b2's interfaces.md "6b3" on 6b3-b2; b1's C5 and
-  keyed-parts list). b1: 6b3-G merged (10 Dining animations, main bb2454de); Tipsy D1 done on 31-b1-tipsy
-  189b0699 (not merged). b2: B0 Eat split and Grill v2 on 6b3-b2 988dda07, held off main until B1 to B3 and one
-  TestPlace2 run; hand groundwork 6b3-a, away timer 6b3-away. New items added today, all in brief 31: ordering
-  cards on every ordering screen and the MOON shop (b2 owns MenuPanel/MenuLayout), the away timer ring, the
-  tipsy answers, TableItems and DalbitProfile (C7) to b2.
-- **User to-do:** upload the 10 Dining animations (USER_REQUIRED_ACTIONS "Ready now"); sounds need no uploads.
-- **Bugs logged today, after 6b3 (the user: "6b3 only, bugs later"):** brief 23 items 14 (photocard clips into
-  the arm) and 15 (STAFF VISIT chips do nothing), brief 29 item 9 (RELEASE keeps the booker's table), brief 22
-  item 47 (communal seats repeat SEAT 1 to 4); item 48 (hotteok empty plates) is in b2's 6b3-F. Brief 25 item 9
-  closed (the user was STAFF).
-  Also seen in b1's Life smoke on TestPlace: EventsHud nil errors at lines 93 and 308 (player area, unowned).
-- **Open suggestions to the user, unanswered:** one bug list per area in the builder files; clean the stale
-  `.claude/worktrees/agent-*` and give each builder a fixed worktree.
+- **Running in the director's session (background, keep alive, never restart a connected serve):** Rojo 34872 main →
+  MOONLIGHT, 34874 TestPlace (checkout `../k-bbq-roblox-testplace` at 5bd48f71), 34873 TestPlace2 (fcfd84dd), 34875
+  TestPlace3 (3437898c), 34876 TestPlace4 (0b415495), 34877 TestPlace5 (54889d73), plus the main auto-pull loop. The
+  user connected all six. Logs: `/private/tmp/claude-501/rojo/<port>.log`. If this session ends, these die and the
+  places lose Rojo: a new director restarts them and asks the user to reconnect.
+- **Builders: six `builder` subagents of this session** (ids for SendMessage; peers know them). Each area's state is
+  in `docs/builders/<name>.md`; `docs/builders/README.md` has the map.
+  - b1 `a2ad878f56d24b89a` TestPlace: NPCs, staff, animation, tipsy, celebrities. In flight: Open-table fix on
+    31-b1-tray (goes to b2), 31-b1-celeb (bugs 7 and 8), wobble rebase and merge. Queued: bug 6 (calls b2's
+    Setting.unassign), bug 3 (with b4 for the pit), Life deps retyping, brief 34 (NPC seated poses; generates all
+    nine animations into `studio/anim/out/features34`), its section-4 steps.
+  - b2 `a6009c97705683366` TestPlace2 (replaced today; the old b2 is never resumed): food, ordering, MOON shop,
+    bars. 6b3-b2 at 6862de3f plus bites2, soju, trayjob and unassign implementers. Next: merge them, b1's tray, main
+    after b3's stage 2, new files to 0, TestPlace2 run, bugs 1, 4 and 5, scripts to main after each owner's OK
+    (b1 FoodBus, b3 settings files, b6 Kit), then its section-4 steps.
+  - b3 `a63eea006d635805e` TestPlace3: player features and sound. Stage 2: sound and emotes merged; settings
+    8ce49772, moon c31524f9 and the any-fix go as one combined sha → the director moves TestPlace3 → Play smoke
+    (incl. client string requires) → main. Then brief 34, then section 4.
+  - b4 `ae4f49e80757ba4ab` TestPlace4: the ECLIPSE club. Wave 2 (server, clientsmall, rig, clublife, dancehud) stacks
+    into one branch → full suite → TestPlace4 Play run → main. Then brief 34, the StaffSpeech wiring, section 4.
+  - b5 `af953fac68ae583d3` TestPlace5: lifts, sky, streets, display. Streets any-fix merges alone; then a combined
+    sky+lifts sha → the director moves TestPlace5 → Play run → main. Then brief 34, bug 8's panel reason, section 4.
+  - b6 `a0ab1b55a674bdfb2` no test place: building code, gate tools, loose service scripts. In flight: the gate's
+    `:: any` count, C2, C5 (redirected to BuildNames), generator strict headers, the shared Kit loader, the lounger
+    side tables (bug 2, with Plan list spacing). Queued: section-4 step 1 (DalbitShared helpers, BuildNames),
+    rave.sh throughput, brief 34's LED surfaces, the remaining chunks. Building-code changes ride the integration
+    branch b6-cq to one MOONLIGHT turn at the end (a `moonlight-writer`, released by the director).
+- **Other sessions:** d2 (bug triage, then feature design: both done, stopped) and d3 (architecture proposal: done,
+  stopped). Reach a session with SendMessage to its name; the director's session name was k-bbq-roblox-51.
+- **Decided today (the user), all recorded:** subagent pause lifted, cap of five per builder (shared with a
+  replacement during a handover); builder handover trial at 400k `subagent_tokens` (likely a running total, not the
+  context); luau-lsp gate with Roblox types (CLAUDE.md); the `:: any` ban and its gate count; joints_test guard
+  narrowed to Kit.Detail and Kit.Joint; brief 33 (architecture) approved, its pattern guide in `docs/ops/rules.md`;
+  brief 34 (area features from d2's notes); the nine bugs ruled (`docs/reviews/bug-triage-2026-10-31.md`).
+- **Process rules added today (docs/BUILDER.md):** report to `main` whoever woke you; arm a self-wake (end or FAIL
+  lines only) before handing back with helpers running; unique b<n>- log names; targeted suites while working and
+  one full run before merge; Play on the test place before main for runtime restructures. Implementer hand-backs
+  often reach the director: relay them to the owning builder.
+- **For the user:** save MOONLIGHT when convenient (script syncs: chat bubbles, cleanup merges). Uploads: the nine
+  brief 34 animations go into USER_REQUIRED_ACTIONS as b1 merges each.
+- **Open:** D1 (one beat grid for the club, a later club brief).
 
 ## Where things stand
 
