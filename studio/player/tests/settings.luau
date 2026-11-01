@@ -155,6 +155,26 @@ test("slider: pointer to value and back", function()
 	truthy(SettingsRules.percent(R, SettingsRules.snap(R, 0.35)) == 35, "the readout")
 end)
 
+test("slider: share to volume, its snaps and its readout (HudInputs.slider)", function()
+	near(SettingsRules.fromShare(R, 0), 0, "the left end: silent")
+	near(SettingsRules.fromShare(R, 1), 1, "the right end: as built")
+	near(SettingsRules.fromShare(R, 0.79), 0.8, "a share between steps lands on the nearest")
+	near(SettingsRules.fromShare(R, -0.5), 0, "left of the rail")
+	near(SettingsRules.fromShare(R, 1.5), 1, "right of the rail")
+	local snaps = SettingsRules.snaps(R)
+	truthy(#snaps == math.round((R.max - R.min) / R.step) + 1, "a snap per step, both ends included")
+	near(snaps[1], 0, "the first snap at the left end")
+	near(snaps[#snaps], 1, "the last at the right end")
+	for i = 2, #snaps do
+		truthy(snaps[i] > snaps[i - 1], "snaps in order")
+		near(SettingsRules.fromShare(R, snaps[i]), SettingsRules.snap(R, R.min + (i - 1) * R.step), "snap " .. i)
+	end
+	local FORMAT = "%d%%" -- the tests' own: Kit.Settings.Client.ReadoutFormat's shape
+	truthy(SettingsRules.readout(R, 0.8, FORMAT) == "80%", "the readout: 80%")
+	truthy(SettingsRules.readout(R, 1, FORMAT) == "100%", "100%")
+	truthy(SettingsRules.readout(R, 0, FORMAT) == "0%", "0%")
+end)
+
 test("the change gap", function()
 	truthy(SettingsRules.wait(0, 10, 0.25) == 0, "long after: now")
 	near(SettingsRules.wait(10, 10.1, 0.25), 0.15, "inside the gap: its rest")
