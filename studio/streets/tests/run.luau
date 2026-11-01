@@ -13,6 +13,7 @@ local StreetLookData = require("../StreetLookData")
 local NpcWalk = require("../../npc/NpcWalk")
 local Clubbers = require("../../npc/Clubbers")
 local NightCount = require("../../sky/client/NightCount")
+local SkyClock = require("../../sky/client/SkyClock")
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -546,7 +547,8 @@ test("the night's clubber walkers: a fixed, even subset of the walker indices, w
 		end
 	end
 	eq(table.concat(picked, ","), "4,12,20,28", "one on every other route")
-	-- night by the sky's own rule (NightCount): Blue (150 s into the cycle) to Dawn (570 s), the tests' own day of 1200 s
+	-- night by the sky's clock (SkyClock.read's untilDawn, as Streets reads it): Blue (150 s into the cycle) to Dawn
+	-- (570 s), the tests' own day of 1200 s; the seconds left agree with Clubbers.nightLeft on NightCount
 	local atmosphere = {
 		Segments = {
 			{ from = "Golden", to = "Blue", seconds = 150 },
@@ -554,10 +556,16 @@ test("the night's clubber walkers: a fixed, even subset of the walker indices, w
 			{ from = "Dawn", to = "Golden", seconds = 630 },
 		},
 		Night = { from = "Blue", to = "Dawn" },
+		Event = { sky = "Night" },
+		EventNights = { Cadence = 3 },
 	}
 	local function at(serverNow, attrs)
-		return Clubbers.nightLeft(NightCount, attrs, serverNow, atmosphere) ~= nil
+		local clock = SkyClock.read(attrs, atmosphere, serverNow)
+		local left = if clock ~= nil then clock.untilDawn else nil
+		eq(left, Clubbers.nightLeft(NightCount, attrs, serverNow, atmosphere), "SkyClock and Clubbers agree")
+		return left ~= nil
 	end
+	eq(SkyClock.read({ CycleStart = 0 }, atmosphere, 300).untilDawn, 270, "the night's seconds left at 300 s")
 	truthy(not at(100, { CycleStart = 0 }), "golden hour: no clubbers")
 	truthy(at(300, { CycleStart = 0 }), "the night: clubbers")
 	truthy(not at(1200 + 600, { CycleStart = 0 }), "the next morning: none")
