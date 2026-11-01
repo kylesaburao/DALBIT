@@ -29,9 +29,10 @@
 --                       ticket was dropped on the way) it goes home
 --   Cook, Plate         acts at its post and stays there (a cook at the line, the pass at the pass), up to its
 --                       slots at once (a line cook works several pans; Staff.new's slots, 1 by default)
---   WipeSpill, EmptyScrap, ClearPot, ClearOpenTable  the table's own jobs (C6): straight to the table (the runtime walks
---                       to the job's spot there), and as an Order; a ride-along one (job.ride) rides first as a Bill.
---                       EmptyScrap and ClearPot walk back to the post holding what they took away (s.held, used)
+--   WipeSpill, EmptyScrap, ClearPot, ClearOpenTable, CollectEmpties  the table's own jobs (C6): straight to the table
+--                       (the runtime walks to the job's spot there), and as an Order; a ride-along one (job.ride)
+--                       rides first as a Bill. EmptyScrap and ClearPot walk back to the post holding what they took
+--                       away (s.held, used)
 --   SwapGrate, ReplaceWater  first to its pickup, where it takes the clean grate or the full bottle (s.held, fresh),
 --                       then to the table, acting there (the swap, the bottle set down), then back to its post holding
 --                       the old one (s.held, used), put down at its post
@@ -54,7 +55,8 @@
 --   AtPost -> ToLift -> Acting -> Returning -> AtPost                  (Lift)
 --   AtPost -> ToLift -> Acting -> Riding -> ToTable -> Acting -> Returning -> AtPost    (a ride-along Lift)
 --   AtPost -> Acting -> AtPost                                         (Cook, Plate)
---   AtPost -> ToTable -> Acting -> Returning -> AtPost                 (WipeSpill, EmptyScrap, ClearPot, ClearOpenTable)
+--   AtPost -> ToTable -> Acting -> Returning -> AtPost                 (WipeSpill, EmptyScrap, ClearPot, ClearOpenTable,
+--                                                                      CollectEmpties)
 --   AtPost -> ToPickup -> ToTable -> Acting -> Returning -> AtPost     (SwapGrate, ReplaceWater)
 --
 -- The host keeps a queue of arrivals (parties and, by the user's round 3, possibly players) at the host desk and

@@ -29,7 +29,14 @@
 --                                  -- (Spots.ATTR)
 --   LifeJobs.MODULE.Spots          -- the name of ReplicatedStorage.<Kit.Food.Menu.Folder>.Spots, C1's names
 --   LifeJobs.NAME.Prop             -- the held prop's Model name
---   LifeJobs.postJob(kind, key, spotId?, opts?) -> id?  -- FoodBus.postJob
+--   LifeJobs.postJob(kind, key, spotId?, opts?) -> id?  -- FoodBus.postJob: resolve, then postAt firing FoodBus.JobDone;
+--                                  -- refuses the house's own kinds (CollectEmpties, LifeTidy's)
+--   LifeJobs.resolve(kind, key, spotId?) -> Placing?  -- where the job goes: { group, zone (nil: nobody covers the
+--                                  -- table), ride }; nil, warned (rate-limited), for a table with no seat or extent
+--   LifeJobs.postAt(kind, key, spotId?, at, priority, onDone) -> id?  -- posts (or keeps) the job there; onDone(done,
+--                                  -- taker) as it is finished (taker: the job's Staff id, a server's record); nil when
+--                                  -- at.zone is nil
+--   LifeJobs.dropJob(kind, key, spotId?)  -- an open job off the queue (its taker turns back), its table forgotten
 --   LifeJobs.spotAt(job) -> Vector3?  -- a table job's spot position, or nil (no spot, or not a table job)
 --   LifeJobs.holdStep(s, acted)    -- a server's held prop and its trays, after its machine's update (acted: the job it
 --                                  -- was acting on before that update; a Carry's that ended sets its trays down)
@@ -65,6 +72,12 @@ local KIND, STATE = Service.KIND, Staff.STATE
 type Staffer = any
 
 local LifeJobs = {}
+
+-- where a table job goes (resolve): its table's seat group, the zone it is posted in (nil: nobody covers the table) and
+-- the floor its taker rides to first
+export type Placing = { group: any, zone: string?, ride: string? }
+-- the house's own table jobs (LifeTidy posts them through postAt), refused from FoodBus.postJob
+local HOUSE_KINDS: { [string]: boolean } = table.freeze({ [KIND.CollectEmpties] = true })
 
 LifeJobs.MODULE = table.freeze({ Spots = "Spots" })
 type SpotsT = typeof(require(ReplicatedStorage.DalbitFood.Spots)) -- a type only, never run
@@ -211,16 +224,11 @@ local function tableOf(key: string, spotId: string?): (any, string?, string?, an
 	return g, HouseRules.area(g.zone, y, C), floor, rides, nil
 end
 
-local function postJob(kind: string, key: string, spotId: string?, opts: { priority: number? }?): number?
-	if
-		type(kind) ~= "string"
-		or not Service.TABLE_KINDS[kind]
-		or type(key) ~= "string"
-		or (spotId ~= nil and type(spotId) ~= "string")
-	then
-		warn("LifeJobs: postJob refused a job that is not a table job: " .. tostring(kind) .. " at " .. tostring(key))
-		return nil
-	end
+-- where a job of kind at key goes: its table's group, and the zone and ride-along floor it is posted in (as an order
+-- there: the table's area where some server covers it, else for a job that does not fetch the ride-along area with the
+-- floor to ride to); nil, warned (rate-limited), when the table has neither a seat nor an extent. zone is nil when
+-- nobody covers the table
+local function resolve(kind: string, key: string, spotId: string?): Placing?
 	local g, area, floor, rides, why = tableOf(key, spotId)
 	if g == nil then
 		warnOnce(
@@ -235,27 +243,72 @@ local function postJob(kind: string, key: string, spotId: string?, opts: { prior
 	elseif rides and not Staff.fetches(kind) then
 		zone, ride = Food.FOOD.RideZone, floor
 	end
+	return { group = g, zone = zone, ride = ride }
+end
+
+-- posts (or keeps) the table job at the place resolve gave; onDone(done, taker) runs as it is finished, after its
+-- table and spot are forgotten. The job's id, or nil when nobody covers the table (at.zone nil)
+local function postAt(
+	kind: string,
+	key: string,
+	spotId: string?,
+	at: Placing,
+	priority: number,
+	onDone: (TableJobs.Done, any?) -> ()
+): number?
 	local party = TableJobs.party(kind, key, spotId)
 	local job = TableJobs.post(S.q, {
 		kind = kind,
 		key = key,
 		spot = spotId,
-		zone = zone,
+		zone = at.zone,
 		now = os.clock(),
-		priority = if opts ~= nil and opts.priority ~= nil then opts.priority else C.Priority.Party,
-		ride = ride,
-		onDone = function(done: any)
+		priority = priority,
+		ride = at.ride,
+		onDone = function(done: TableJobs.Done, taker: any?)
 			S.visitGroup[party] = nil
 			S.tableJobs[party] = nil
-			FoodBus.JobDone:Fire(done)
+			onDone(done, taker)
 		end,
 	})
 	if job == nil then
 		return nil
 	end
-	S.visitGroup[party] = g
+	S.visitGroup[party] = at.group
 	S.tableJobs[party] = { key = key, spot = spotId }
 	return job.id
+end
+
+-- an open table job taken off the queue (its taker, if any, turns back) and its table and spot forgotten
+local function dropJob(kind: string, key: string, spotId: string?)
+	local party = TableJobs.party(kind, key, spotId)
+	Service.drop(S.q, party)
+	S.visitGroup[party] = nil
+	S.tableJobs[party] = nil
+end
+
+-- FoodBus.JobDone fired for a food server's job as it is finished
+local function fireDone(done: TableJobs.Done)
+	FoodBus.JobDone:Fire(done)
+end
+
+local function postJob(kind: string, key: string, spotId: string?, opts: { priority: number? }?): number?
+	if
+		type(kind) ~= "string"
+		or not Service.TABLE_KINDS[kind]
+		or HOUSE_KINDS[kind]
+		or type(key) ~= "string"
+		or (spotId ~= nil and type(spotId) ~= "string")
+	then
+		warn("LifeJobs: postJob refused a job not the food's to post: " .. tostring(kind) .. " at " .. tostring(key))
+		return nil
+	end
+	local at = resolve(kind, key, spotId)
+	if at == nil then
+		return nil
+	end
+	local priority = if opts ~= nil and opts.priority ~= nil then opts.priority else C.Priority.Party
+	return postAt(kind, key, spotId, at, priority, fireDone)
 end
 
 function LifeJobs.spotAt(job: any): Vector3?
@@ -480,5 +533,8 @@ function LifeJobs.teardown()
 end
 
 LifeJobs.postJob = postJob
+LifeJobs.resolve = resolve
+LifeJobs.postAt = postAt
+LifeJobs.dropJob = dropJob
 
 return LifeJobs
