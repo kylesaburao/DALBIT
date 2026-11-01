@@ -11,15 +11,19 @@ DALBIT group, and send the director each animation's name and id.
 
 ## Ready now
 
-Nothing right now.
+- **6b3 sounds, four the library lacks** (b2, brief 31 6b3-F; the other 14 are library picks, listed in
+  `docs/detail-notes/6b/6b3-sounds.md`). Upload one audio file for each, or name a Creator Store id, and send
+  the director the ids:
+  1. a chaser exhale: an "ahh" after a strong drink;
+  2. a soft wrong-spot tick: subtle, not a buzzer;
+  3. a tiny chopstick click: two wooden sticks snapping shut;
+  4. a water hiss on a hot grill.
 
 ## Coming (not ready yet)
 
 - **6b3 animations** (b1, brief 31 6b3-G), folder `ServerStorage.DalbitAnims.Dining` (the user, 2026-10-31):
   HiccupHop, ChaserRelief, TipsySway, WobblyWalk, ToastRaise, Swig, FeedTablemate, SpoonStew, and possibly
   ToastRaiseL and SwigL for left-handed. Ready when b1 merges them.
-- **6b3 sounds** (b2, brief 31 6b3-F): b2 is sourcing all 18 from the Creator Store library (as with
-  Kit.Sound.Assets); only the ones it can't find will come here to upload. Expected to be few or none.
 
 ## Done
 
