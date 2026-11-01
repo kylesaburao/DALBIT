@@ -1,0 +1,28 @@
+--!strict
+-- HandArm: which arm reaches and how far the body leans (phase 6b3-A, sub-tasks A1 and A5). Pure Luau with no Roblox
+-- API, so the offline tests drive it. The right arm reaches by default; LEFT-HANDED in SETTINGS (the player attribute
+-- Kit.Food.Hand.LeftHandedAttr) swaps it to the left. The lean (HandAim's 0..1) pitches the waist forward up to LeanMax
+-- degrees.
+--
+--   HandArm.chain(arms, leftHanded) -> Chain       arms Kit.Food.Hand.Arm; leftHanded the setting's value (nil: right)
+--   HandArm.leanAngle(lean, maxDegrees) -> number  radians of forward pitch
+-- ModuleScript at ReplicatedStorage.DalbitFood.HandArm. Mirror of studio/services/ReplicatedStorage/DalbitFood/HandArm.luau.
+
+local HandArm = {}
+
+-- An IK chain's part names: from the upper arm (the chain's root) to the hand (its end).
+export type Chain = { Upper: string, Lower: string, Hand: string }
+export type Arms = { Right: Chain, Left: Chain }
+
+function HandArm.chain(arms: Arms, leftHanded: any): Chain
+	if leftHanded == true then
+		return arms.Left
+	end
+	return arms.Right
+end
+
+function HandArm.leanAngle(lean: number, maxDegrees: number): number
+	return math.rad(math.clamp(lean, 0, 1) * maxDegrees)
+end
+
+return table.freeze(HandArm)

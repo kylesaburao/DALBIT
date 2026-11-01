@@ -1,0 +1,163 @@
+--!strict
+-- HandAim: where the hand is, frame by frame (phase 6b3-A, sub-task A1; brief 22 item 43's hand round). Pure Luau with no
+-- Roblox API: every value is passed in, in the table's frame (the surface's own axes, studs, y up from the table top),
+-- so the offline tests drive it. HandClient converts the mouse ray into that frame and back.
+--   The target is where the mouse ray meets the table top, clamped into the table's area: off the table the hand waits
+-- at the edge, holding what it has. Its height is HoverLift over what is under it (the probe's top, at most MaxLift),
+-- less a dip of DipDepth over DipTime to pick or place. Over UI the hand freezes where it was. The hand closes on its
+-- target with a frame-rate-free ease (EaseLeft of the gap left after EaseTime), and leans 0..1 for far reaches
+-- (LeanStart to LeanFull from the shoulder). step writes into the State it is given: nothing is made per frame.
+--
+--   HandAim.new() -> State
+--   HandAim.planeHit(ox, oy, oz, dx, dy, dz) -> hit, x, z     the ray's point on the table top (y = 0), ahead only
+--   HandAim.clamp(rect, x, z) -> x, z, inside                 the point clamped into the table's area
+--   HandAim.alpha(dt, t) -> number                            the share of the gap one step of dt closes
+--   HandAim.dipOffset(left, t) -> number                      the dip's depth with `left` seconds of it to go
+--   HandAim.hoverY(under, dipLeft, t) -> number               the hand's height over what is under it
+--   HandAim.leanOf(reach, t) -> number                        0..1: the lean for a reach (studs, flat, from the shoulder)
+--   HandAim.dip(state, t)                                     a dip starts (a pick or place)
+--   HandAim.jump(state, x, y, z)                              the hand is there at once (a phone tap)
+--   HandAim.step(state, input, rect, dt, t)                   one frame
+-- t is Kit.Food.Hand (EaseTime, EaseLeft, HoverLift, MaxLift, DipDepth, DipTime, LeanStart, LeanFull).
+-- ModuleScript at ReplicatedStorage.DalbitFood.HandAim. Mirror of studio/services/ReplicatedStorage/DalbitFood/HandAim.luau.
+
+local HandAim = {}
+
+-- The table's area in its frame: centre (cx, cz) and half extents (hx, hz).
+export type Rect = { cx: number, cz: number, hx: number, hz: number }
+
+export type Tuning = {
+	EaseTime: number,
+	EaseLeft: number,
+	HoverLift: number,
+	MaxLift: number,
+	DipDepth: number,
+	DipTime: number,
+	LeanStart: number,
+	LeanFull: number,
+}
+
+-- One frame's facts: whether the mouse ray met the table top (hit) and where (x, z); whether the pointer is over UI;
+-- the top of what is under the hand (under, over the table top); the shoulder (sx, sz) the reach is measured from.
+export type Input = {
+	hit: boolean,
+	x: number,
+	z: number,
+	overUi: boolean,
+	under: number,
+	sx: number,
+	sz: number,
+}
+
+-- The hand: where it is (x, y, z), where it is going (tx, ty, tz), its lean, whether its target is over the table
+-- (onTable: false while it waits at the edge), whether it is frozen (over UI), whether it has a place yet (placed), and
+-- the dip's seconds to go.
+export type State = {
+	x: number,
+	y: number,
+	z: number,
+	tx: number,
+	ty: number,
+	tz: number,
+	lean: number,
+	onTable: boolean,
+	frozen: boolean,
+	placed: boolean,
+	dipLeft: number,
+}
+
+function HandAim.new(): State
+	return {
+		x = 0,
+		y = 0,
+		z = 0,
+		tx = 0,
+		ty = 0,
+		tz = 0,
+		lean = 0,
+		onTable = false,
+		frozen = false,
+		placed = false,
+		dipLeft = 0,
+	}
+end
+
+function HandAim.planeHit(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): (boolean, number, number)
+	if dy == 0 then
+		return false, 0, 0
+	end
+	local along = -oy / dy
+	if along < 0 then
+		return false, 0, 0
+	end
+	return true, ox + dx * along, oz + dz * along
+end
+
+function HandAim.clamp(rect: Rect, x: number, z: number): (number, number, boolean)
+	local cx = math.clamp(x, rect.cx - rect.hx, rect.cx + rect.hx)
+	local cz = math.clamp(z, rect.cz - rect.hz, rect.cz + rect.hz)
+	return cx, cz, cx == x and cz == z
+end
+
+function HandAim.alpha(dt: number, t: Tuning): number
+	if dt <= 0 then
+		return 0
+	end
+	return 1 - t.EaseLeft ^ (dt / t.EaseTime)
+end
+
+function HandAim.dipOffset(left: number, t: Tuning): number
+	if left <= 0 or t.DipTime <= 0 then
+		return 0
+	end
+	local done = 1 - math.min(left, t.DipTime) / t.DipTime
+	return t.DipDepth * math.sin(math.pi * done)
+end
+
+function HandAim.hoverY(under: number, dipLeft: number, t: Tuning): number
+	return math.clamp(under, 0, t.MaxLift) + t.HoverLift - HandAim.dipOffset(dipLeft, t)
+end
+
+function HandAim.leanOf(reach: number, t: Tuning): number
+	if t.LeanFull <= t.LeanStart then
+		return if reach >= t.LeanStart then 1 else 0
+	end
+	return math.clamp((reach - t.LeanStart) / (t.LeanFull - t.LeanStart), 0, 1)
+end
+
+function HandAim.dip(state: State, t: Tuning)
+	state.dipLeft = t.DipTime
+end
+
+function HandAim.jump(state: State, x: number, y: number, z: number)
+	state.x, state.y, state.z = x, y, z
+	state.tx, state.ty, state.tz = x, y, z
+	state.placed = true
+end
+
+function HandAim.step(state: State, input: Input, rect: Rect, dt: number, t: Tuning)
+	if input.overUi then
+		state.frozen = true
+		return
+	end
+	state.frozen = false
+	if input.hit then
+		local x, z, inside = HandAim.clamp(rect, input.x, input.z)
+		state.tx, state.tz, state.onTable = x, z, inside
+	end
+	state.dipLeft = math.max(0, state.dipLeft - dt)
+	state.ty = HandAim.hoverY(input.under, state.dipLeft, t)
+	if not state.placed then
+		state.x, state.y, state.z = state.tx, state.ty, state.tz
+		state.placed = true
+	else
+		local a = HandAim.alpha(dt, t)
+		state.x += (state.tx - state.x) * a
+		state.y += (state.ty - state.y) * a
+		state.z += (state.tz - state.z) * a
+	end
+	local rx, rz = state.x - input.sx, state.z - input.sz
+	state.lean = HandAim.leanOf(math.sqrt(rx * rx + rz * rz), t)
+end
+
+return table.freeze(HandAim)

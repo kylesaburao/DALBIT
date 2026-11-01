@@ -7967,8 +7967,9 @@ Kit.Sound.CarHum = {
 }
 
 -- Player settings (phase 5q, docs/prompts/18-qol.md item 1; README section 29): each player's volume for three sound
--- groups and reduce motion. ServerScriptService.DalbitPlayer.Settings keeps them per player in the DataStore Store
--- (key KeyPrefix .. UserId, the value { v = Version, music, ambience, effects, reduceMotion }: each name with its first
+-- groups, reduce motion and left-handed (6b3-A). ServerScriptService.DalbitPlayer.Settings keeps them per player in the
+-- DataStore Store (key KeyPrefix .. UserId, the value { v = Version, music, ambience, effects, reduceMotion,
+-- leftHanded }: each name with its first
 -- letter lower-cased) and carries them as the player attributes Client.Prefix .. name (Setting_Music and so on); a
 -- client asks to change one through the RemoteEvent ReplicatedStorage.DalbitPlayer.<Client.Remote> (name, value).
 -- ServerScriptService.DalbitPlayer.Sprint publishes Client as the attributes of ReplicatedStorage.DalbitPlayer.Config.
@@ -7985,9 +7986,12 @@ Kit.Settings = {
 	                      -- clear of the DataStore's limit of one write to a key each 6 s
 	-- each setting's default: a number is a group's volume (Client.Min..Client.Max, its faders' Volume on the client),
 	-- a boolean a switch; a new player hears every group as built and sees every motion
-	Defaults = { Music = 1, Ambience = 1, Effects = 1, ReduceMotion = false },
+	Defaults = { Music = 1, Ambience = 1, Effects = 1, ReduceMotion = false, LeftHanded = false },
 	Sliders = { "Music", "Ambience", "Effects" }, -- the panel's sliders in order, each also its sound group's name
-	Toggles = { "ReduceMotion" },                -- its switches, under the sliders
+	-- its switches, under the sliders (LeftHanded: the hand reaches with the left arm, Kit.Food.Hand)
+	Toggles = { "ReduceMotion", "LeftHanded" },
+	-- a setting's label where its name's words in capitals are not its words (SettingsRules.labelOf)
+	Labels = { LeftHanded = "LEFT-HANDED" },
 	Client = {
 		Prefix = "Setting_",       -- a setting's player attribute: Prefix .. its name
 		Remote = "SettingsChange", -- the RemoteEvent under ReplicatedStorage.DalbitPlayer
@@ -8030,6 +8034,9 @@ do
 	end
 	C.Sliders = table.concat(S.Sliders, ",")
 	C.Toggles = table.concat(S.Toggles, ",")
+	for name, label in S.Labels do
+		C["Label_" .. name] = label
+	end
 	-- the house spacing system (Kit.Display): every HUD sits on one grid and scales by the viewport's height
 	-- together; it fades and draws in order as the dance HUD
 	Kit.displaySpacing(C)
@@ -10491,6 +10498,100 @@ Kit.Food = {
 	},
 }
 Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
+-- The hand (phase 6b3-A, brief 22 item 43's hand round; docs/detail-notes/6b/interfaces.md "6b3" C2): the client's IK
+-- arm following the mouse over the table (ReplicatedStorage.DalbitFood.HandClient and its pure helpers HandAim,
+-- HandTarget, HandGlow, HandInterp, HandTap, HandIntent), and the server's checks of its acts and aims. Distances in
+-- studs, times in seconds. Gameplay values only.
+Kit.Food.Hand = {
+	-- replication (C2): the smoothed target goes out at most SendRate a second, only once it has moved MinMove; the
+	-- server drops a target past ArmReach from the root (the whole table, as a pick reaches) and shows it to clients
+	-- within ShowRadius, who play it Delay behind (set below: one and a half send periods) from a Buffer of samples
+	SendRate = 10,
+	MinMove = 0.05,
+	ArmReach = Kit.Food.Eat.Reach,
+	ShowRadius = 60,
+	Buffer = 8,
+	-- the reach (A1): the hand closes on the cursor in about EaseTime, EaseLeft of the gap left by then (a slight ease,
+	-- frame-rate free)
+	EaseTime = 0.1,
+	EaseLeft = 0.05,
+	-- the hover: HoverLift over whatever is under the hand (its top found by a probe from ProbeHeight over the table, at
+	-- most MaxLift over the top: bowls and bottles, never a lamp), dipping DipDepth over DipTime to pick or place
+	HoverLift = 0.25,
+	MaxLift = 3,
+	ProbeHeight = 4,
+	DipDepth = 0.2,
+	DipTime = 0.18,
+	-- the table's area: the union of its spots, EdgeMargin wider; off it the hand waits at its edge
+	EdgeMargin = 0.25,
+	-- the lean: none until the hand is LeanStart from the shoulder (flat), the full LeanMax degrees at LeanFull
+	LeanStart = 2.5,
+	LeanFull = 5,
+	LeanMax = 15,
+	-- targeting (A2): the nearest pickable within SnapRadius of the hand, topmost first; a spot is under the hand within
+	-- SpotRadius of its landing; the mouth within MouthRadius of your head, or within MouthBand of the near edge
+	SnapRadius = 0.6,
+	SpotRadius = 1,
+	MouthRadius = 1.2,
+	MouthBand = 0.5,
+	-- what glows, and how: a thin outline (GlowLine thick) in the house brass, no fill, on a proxy GlowProxy thick for a
+	-- spot; its opacity fades to GlowDim (every valid spot) or GlowBright (the pick target, the spot under the hand, the
+	-- mouth) over GlowFade, then holds; the ghost of the held item at its landing, GhostTransparency see-through
+	GlowColor = Kit.Palette.Brass[2],
+	GlowLine = 0.03,
+	GlowProxy = 0.05,
+	GlowDim = 0.35,
+	GlowBright = 1,
+	GlowFade = 0.15,
+	GhostTransparency = 0.7,
+	-- the candidates (pickables, spots, the probe) are found again ScanRate a second, and on a click; the per-frame step
+	-- only eases
+	ScanRate = 15,
+	-- a right click returns the held item: released within ReturnClickTime and ReturnClickMove px of its press (a right
+	-- drag turns the camera)
+	ReturnClickTime = 0.3,
+	ReturnClickMove = 6,
+	-- the phone (A3): a tap within TapHead of your head or TapBody of your upper torso is a tap on yourself
+	TapHead = 1,
+	TapBody = 1.3,
+	-- seconds between one diner's acts of a kind (Interact.limiter, server and client), by Hand.ACT
+	Gaps = {
+		Pick = 0.25,
+		Place = 0.25,
+		Return = 0.25,
+		Eat = Kit.Food.Eat.Gaps.bite,
+		Feed = Kit.Food.Eat.Gaps.bite,
+		PourBegin = 0.5,
+		PourEnd = 0,
+		Cut = 0.3,
+		Dip = 0.4,
+		Swig = Kit.Food.Eat.Gaps.sip,
+		Toast = Kit.Food.Eat.Gaps.toast,
+		Wrap = 0.5,
+	},
+	-- the R15 parts (C2's keyed parts): the IK chain from the upper arm to the hand on each side, and the waist the lean
+	-- turns
+	Arm = {
+		Right = { Upper = "RightUpperArm", Lower = "RightLowerArm", Hand = Kit.Food.Eat.GripPart },
+		Left = { Upper = "LeftUpperArm", Lower = "LeftLowerArm", Hand = "LeftHand" },
+	},
+	UpperTorso = "UpperTorso",
+	Waist = "Waist",
+	Head = "Head",
+	Root = "HumanoidRootPart",
+	-- the client's own instances: the IKControl and its target Attachment, and the folder of glow proxies and the ghost
+	IkName = "HandIK",
+	TargetName = "HandTarget",
+	LocalFolder = "DalbitHand",
+	-- the spot folder under Workspace.DalbitFood (C1: Spots/<key>/<spotId>)
+	SpotsFolder = "Spots",
+	-- the player attribute of the LEFT-HANDED setting (Kit.Settings)
+	LeftHandedAttr = Kit.Settings.Client.Prefix .. "LeftHanded",
+	-- the result sounds, Kit.Sound.Assets keys (6b3-F wires the assets): Missed, the chopsticks snapping shut on air;
+	-- Spot, the soft tick of a wrong spot
+	Sounds = { Missed = "HandMissed", Spot = "HandTick" },
+}
+Kit.Food.Hand.Delay = 1.5 / Kit.Food.Hand.SendRate
 -- the cart's bartender covers the cart's bar lane (Kit.Food.Kitchen.Bar: Prefix .. the cart's menu place)
 for _, e in Kit.Npc.Staff do
 	if e.post == "Cart" and e.role == Kit.Food.Kitchen.Bar.Role then
