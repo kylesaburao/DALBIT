@@ -16,13 +16,10 @@ user asks the director to stop, or before the session ends or compacts.
   `testplace.project.json` (placeId pinned). If the session ends, these background shells stop with it.
 - **Builders b1 to b6 running** as the director's background `builder` subagents, restarted from their
   `docs/builders/<name>.md`, with the unattended rules and each other's ids. A new director starts fresh ones.
-- **Held for the user:**
-  1. **b5's architecture steps 7 and 8** (`docs/reviews/architecture-proposal.md` section 4, marked "approval for the
-     cut"). Step 7: new pure `SkyDerive` (atmosphere checks, carrier geometry) and `SkyRain` (shower planning)
-     modules, and `NightGlow` read from the build's values (b6 moves it). Step 8: split Lifts into `LiftState`,
-     `LiftCalls` (pure) and `LiftTickets`, with Lifts staying the facade, and `LiftBuild.light` moving to
-     `LiftButtons`. Both add files only, with no renames, deletes or behaviour change. Options: approve both;
-     approve one; hold. Recommendation: approve both (they serve "clear ownership, then testability").
+- **Held for the user:** none.
+- **b5's architecture steps 7 and 8 approved (the user, 2026-11-01: "Step 7 and Step 8 approved."):** SkyDerive and
+  SkyRain (b6 moves NightGlow), and the Lifts split (LiftState, LiftCalls, LiftTickets; LiftBuild.light to
+  LiftButtons). Add files only; no renames or deletes. Sent to b5.
 - **Machine lock becomes a thread pool (the user, 2026-11-01: "What I intended was MAX_CPU_CORES - 2 parallel
   "threads" could be happening at the same time, instead of an insane 1 thread at a given time"; it corrects their
   earlier "Increase machine gate lock to 2x cpu cores"):** sent to b6. One machine-wide pool of cores − 2 slots
