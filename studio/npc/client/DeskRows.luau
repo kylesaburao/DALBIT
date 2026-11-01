@@ -23,7 +23,7 @@ DeskRows.Action = table.freeze({ Book = "Book", Release = "Release" })
 export type Row = {
 	status: string, -- a DeskRows.Status name
 	action: string, -- a DeskRows.Action name: the row action's words
-	state: string, -- a PartyNames.State name: the row action's look
+	state: PartyNames.State, -- the row action's look
 	strong: boolean, -- the glyph and the status at full strength (the player's own booking)
 	send: string?, -- a DeskRows.Action name: what a press asks the server for; nil when the press does nothing
 }

@@ -1,6 +1,7 @@
 --!strict
 -- Party seating and JOIN MY TABLE on each client (brief 29; 6c-design decision 32; HostDesk's header), drawn to the HUD
--- spec's party panel (docs/ui-spec/moonlight-hud/docs/panels/13-party-and-desk.md) through PartyLook:
+-- spec's party panel (docs/ui-spec/moonlight-hud/docs/panels/13-party-and-desk.md) with the shared HUD components
+-- (HudChips, HudIcons; docs/detail-notes/36/hud-components.md) and PartyLook's marker:
 --   TABLE FOR N: while the server offers the local player a table (the Player attribute Kit.Party.OfferAttribute, the
 --     group's size), a ProximityPrompt made on this client alone in the host desk's point (the Attachment tagged
 --     DeskTag) reads TABLE FOR N on its own key (TableKey, TableGamepad; AlwaysShow, beside the desk's DESK prompt);
@@ -11,17 +12,18 @@
 --     below, the two centred on the point); it goes on (Verbs.Lead) with nothing, or once the player's place is at that
 --     table (their Dine folder's Key, watched by its attribute signal);
 --   the JOIN picker (PartyClient.openJoin, the MENU panel's JOIN chip): a card PanelWidth wide at the bottom centre (the
---     switch card's place) titled INVITE TO YOUR TABLE, a button with the person glyph per other player in the server
---     in an equal PickerColumns grid across the card's content width (PickerRows of them shown, the rest scroll; NO ONE
---     ELSE HERE when alone) and CANCEL across the same width in the cancel fill; a name sends (Verbs.Invite, userId)
---     and closes it; openJoin again closes it;
---   the invitee's card: the server's (Verbs.Invite, id, words) shows the words at the message size, then JOIN (lit) and
---     NOT NOW (the cancel fill) in equal halves; JOIN sends (Verbs.Join, id), NOT NOW (or CardTimeout with no choice)
+--     switch card's place) titled INVITE TO YOUR TABLE, a Footer chip with the user glyph per other player in the
+--     server in an equal PickerColumns grid across the card's content width (PickerRows of them shown, the rest scroll;
+--     NO ONE ELSE HERE when alone; a name too wide for its chip is cut to fit) and a Cancel chip (CANCEL) across the
+--     same width; a name sends (Verbs.Invite, userId) and closes it; openJoin again closes it;
+--   the invitee's card: the server's (Verbs.Invite, id, words) shows the words at the message size, then HudChips.pair:
+--     JOIN (a lit Footer) and NOT NOW (Cancel); JOIN sends (Verbs.Join, id), NOT NOW (or CardTimeout with no choice)
 --     (Verbs.Decline, id). It replaces the picker and stands InviteBottom up, over PlaceClient's switch card, so the two
 --     never overlap.
--- Lifetimes: the script's connections are in `session`, ended when its card GUI goes; a card's in `cardScope`, ended
--- when the card is cleared; the marker's in `markerScope`, ended when it goes.
--- Values: Kit.Party, Kit.Food.Place, Kit.Display. Names: PartyNames.
+-- Lifetimes: the script's connections are in `session`, ended when its card GUI goes; a card's instances in
+-- `cardScope`, destroyed when the card is cleared (a chip's press connection is on its own button and goes with it); the
+-- marker's in `markerScope`, ended when it goes.
+-- Values: Kit.Party, Kit.Food.Place, Kit.Display. Names: PartyNames, HudNames, HudIcons.Name.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitNpcs.PartyHud. Mirror of studio/npc/client/PartyHud.client.luau
 -- in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -37,6 +39,9 @@ local Kit = require(ReplicatedStorage.DalbitShared.Kit)
 local HudLayout = require(ReplicatedStorage.DalbitShared.HudLayout)
 local Scope = require(ReplicatedStorage.DalbitShared.Scope)
 local HudText = require(ReplicatedStorage.DalbitPlayer.HudText)
+local HudNames = require(ReplicatedStorage.DalbitPlayer.HudNames)
+local HudChips = require(ReplicatedStorage.DalbitPlayer.HudChips)
+local HudIcons = require(ReplicatedStorage.DalbitPlayer.HudIcons)
 local PartyClient = require(ReplicatedStorage.DalbitFood.PartyClient)
 local PartyNames = require("./PartyNames")
 local PartyLayout = require("./PartyLayout")
@@ -44,7 +49,7 @@ local PartyLook = require("./PartyLook")
 
 local player = Players.LocalPlayer
 local P, PL, D = Kit.Party, Kit.Food.Place, Kit.Display
-local V, INST, STATE, KIND, ICON = P.Verbs, PartyNames.Inst, PartyNames.State, PartyNames.ChipKind, PartyNames.Icon
+local V, INST, STATE, KIND, ICON = P.Verbs, PartyNames.Inst, HudNames.State, HudNames.ChipKind, HudIcons.Name
 local remotes = ReplicatedStorage.DalbitFood:WaitForChild(Kit.Food.Eat.RemotesName)
 local remote = remotes:WaitForChild(P.Remote) :: RemoteEvent
 local playerGui = player:WaitForChild(INST.PlayerGui)
@@ -258,28 +263,32 @@ local function showInvite(id: number, words: string)
 	cardScope:clean()
 	local inner = math.max(INNER, PartyLayout.units(HudText.width(words, HudText.Size.Message), D.Unit))
 	line(words, HudText.Size.Message, HudText.Role.Primary, MESSAGE_H, inner, 1)
-	local join, later, row = PartyLook.pair(
-		card,
-		{ text = P.JoinText, kind = KIND.Footer, state = STATE.Lit },
-		{ text = P.NotNowText, kind = KIND.Cancel },
-		inner
-	)
-	row.LayoutOrder = 2
-	cardScope:add(row)
-	local mine = show(INVITE, id, inner, { MESSAGE_H, D.ChipHeight })
 	-- the card's answer, once: a later press or the timeout finds another card (or none) open and does nothing
+	local mine: Open? = nil
 	local function answer(verb: string)
-		if open == mine then
+		if mine ~= nil and open == mine then
 			closeCard()
 			remote:FireServer(verb, id)
 		end
 	end
-	cardScope:add(join.root.Activated:Connect(function()
-		answer(V.Join)
-	end))
-	cardScope:add(later.root.Activated:Connect(function()
-		answer(V.Decline)
-	end))
+	local _, _, row = HudChips.pair(card, {
+		text = P.JoinText,
+		kind = KIND.Footer,
+		state = STATE.Lit,
+		onActivated = function()
+			answer(V.Join)
+		end,
+	}, {
+		text = P.NotNowText,
+		kind = KIND.Cancel,
+		onActivated = function()
+			answer(V.Decline)
+		end,
+	})
+	row.Name = INST.Buttons
+	row.LayoutOrder = 2
+	cardScope:add(row)
+	mine = show(INVITE, id, inner, { MESSAGE_H, D.ChipHeight })
 	task.delay(P.CardTimeout, answer, V.Decline)
 end
 
@@ -295,6 +304,21 @@ local function others(): { Player }
 		return string.upper(a.DisplayName) < string.upper(b.DisplayName)
 	end)
 	return list
+end
+
+-- a player's name cut to the px a Footer chip's words may take beside the user glyph (HudChips' words take their own
+-- width), so a long name stays inside its chip
+local function fitName(name: string, room: number): string
+	local cut = name
+	while #cut > 0 and HudText.width(cut, HudText.Size.Chip) > room do
+		local last = utf8.offset(cut, -1)
+		if last == nil then
+			warn("PartyHud: a player's name is not UTF-8; its chip shows it uncut")
+			return name
+		end
+		cut = string.sub(cut, 1, last - 1)
+	end
+	return cut
 end
 
 -- the picker's grid of player buttons in a scrolling frame; returns its height
@@ -319,17 +343,19 @@ local function playerGrid(list: { Player }): number
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = scroller
 	scroller.Parent = card
+	local room = grid.cellWidth - 2 * D.ChipPaddingX - D.IconSmall - D.RowGap
 	for i, p in list do
 		local userId = p.UserId
-		local chip = PartyLook.chip(
-			scroller,
-			{ text = p.DisplayName, icon = ICON.user, kind = KIND.Footer, width = grid.cellWidth }
-		)
+		local chip = HudChips.chip(scroller, {
+			text = fitName(p.DisplayName, room),
+			icon = ICON.user,
+			kind = KIND.Footer,
+			onActivated = function()
+				closeCard()
+				remote:FireServer(V.Invite, userId)
+			end,
+		})
 		chip.root.LayoutOrder = i
-		cardScope:add(chip.root.Activated:Connect(function()
-			closeCard()
-			remote:FireServer(V.Invite, userId)
-		end))
 	end
 	return h
 end
@@ -346,11 +372,9 @@ local function showPicker()
 	else
 		bodyH = playerGrid(list)
 	end
-	local cancel = PartyLook.chip(card, { text = P.CancelText, kind = KIND.Cancel, width = INNER })
+	local cancel = HudChips.chip(card, { text = P.CancelText, kind = KIND.Cancel, onActivated = closeCard })
 	cancel.root.LayoutOrder = 3
-	cancel.root.Size = UDim2.fromOffset(INNER, D.ChipHeight)
 	cardScope:add(cancel.root)
-	cardScope:add(cancel.root.Activated:Connect(closeCard))
 	show(PICKER, nil, INNER, { HEADING_H, bodyH, D.ChipHeight })
 end
 
