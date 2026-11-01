@@ -1343,15 +1343,16 @@ end
 -- The staff's announcement banner (phase 5q, brief 18 §1 item 3): text sent from the STAFF panel or /banner, filtered
 -- by the server through TextService for broadcast, shown to every player as an LED strip at the top centre (the
 -- Banner client, ReplicatedStorage.DalbitSky.Banner), published on SkySync as the Banner Configuration. Its look is
--- the house UI kit's (Kit.Display); its sizes are px at the dance HUD's ReferenceHeight, scaled as the panel is
+-- the HUD spec's LED strip (HudLines.strip, Kit.Display's); its sizes are px at the dance HUD's ReferenceHeight, scaled
+-- as the panel is
 Kit.Atmosphere.Banner = {
-	Max = 100,          -- characters at most: a sentence, two lines of the strip on a phone
+	Max = 100,          -- characters at most: a sentence on the strip's one line
 	Hold = 8,           -- seconds shown at full: time to read the longest at an unhurried pace
 	Fade = 1,           -- seconds it takes to fade in, and again to fade out after Hold
 	Top = Kit.Display.ScreenMargin,     -- from the top of the screen under the core UI's top bar
-	PaddingX = 6 * Kit.Display.Unit,    -- between its words and its ends: a pill's round end and ChipPaddingX more
-	PaddingY = 3 * Kit.Display.Unit,    -- above and below its words
-	MaxWidth = 0.8,     -- its width at most, a share of the screen's: wraps onto a second line past that
+	PaddingX = 6 * Kit.Display.Unit,    -- a MOON toast's words from its ends (Kit.MoonPanel's ToastPaddingX): a pill's
+	                                    -- round end and ChipPaddingX more
+	MaxWidth = 0.8,     -- the strip's width at most, a share of the screen's: one line, never wrapped
 }
 -- The staff's event mode (phase 5q, brief 18 §1 item 3, §5 items 1 and 3): one button or /event. On, the server keeps
 -- what is in force (the sky cue, the Party zones' playlists, the crowd level, the club's Event attribute) and sets
