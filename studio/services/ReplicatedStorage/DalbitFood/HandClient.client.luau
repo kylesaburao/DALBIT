@@ -118,12 +118,15 @@ local function soundFor(key: string): Sound?
 	end
 	local asset = Kit.Sound.Assets[key]
 	if asset == nil then
-		warnOnce(key, "no Kit.Sound.Assets." .. key .. " yet (6b3-F wires it): silent")
+		warnOnce(key, "no Kit.Sound.Assets." .. key .. ": silent")
 		return nil
 	end
 	local s = Instance.new("Sound")
 	s.SoundId = "rbxassetid://" .. asset.id
 	s.Volume = asset.volume
+	if asset.speed ~= nil then
+		s.PlaybackSpeed = asset.speed
+	end
 	s.Parent = SoundService
 	sounds[key] = s
 	session:add(s)

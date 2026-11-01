@@ -10,7 +10,7 @@
 --   FoodModelKit  the shared state (Kit.Food.Models, the Palette, the cached ramp), part and attribute names, builders
 --   FoodMeat      tones, publishTones, tone, fatTone, recolour, meat, slab
 --   FoodDishes    plate, plateSize, platePieceAt, plateTop, meatPlate, banchan, setLevel
---   FoodDrinks    setFill, sojuGlass, beerGlass, sojuBottle, waterBottle
+--   FoodDrinks    setFill, sojuGlass, beerGlass, sojuBottle, brownBottle, spill, waterBottle
 --   FoodPot       stewPot
 --   FoodDevices   tray, tablet, note, setNote, giftCard, tabletStand
 --   FoodSides     6b3-F's dishes: garlicDish, scrapDish, mushroom, mushroomPlate, lettuceLeaf, plated (on FoodDishes'
@@ -40,6 +40,8 @@
 --   FoodModels.lettuceLeaf(parent, x, y, z, yaw, opts)      a leaf, or opts.wrap the folded wrap
 --   FoodModels.plated(parent, x, y, z, yaw, item, opts)     a plate with a menu item's food on it (Kit.Food.Models.Plated)
 --   FoodModels.tabletStand(parent, x, y, z, yaw)            the tablet's brass stand; .z where the tablet stands
+--   FoodModels.brownBottle(parent, x, y, z, yaw, opts)      the brown bottle a beer order brings (setFill): .beads
+--   FoodModels.spill(parent, x, y, z, yaw, opts)            a spill's thin wet puddle (Kit.Food.Pour.SpillRecipe)
 --   FoodModels.NAME                                         the new models' names (FoodSides')
 --   FoodModels.footprint(kind, cutKind?, n?)                the radius a model of a kind takes on the table top
 --   FoodModels.resolve(finish)                              a Kit.Food.Models finish (a Palette entry or a composition)
@@ -98,6 +100,7 @@ FoodModels.lettuceLeaf, FoodModels.plated, FoodModels.NAME = FoodSides.lettuceLe
 FoodModels.mushroom, FoodModels.mushroomPlate = FoodSides.mushroom, FoodSides.mushroomPlate
 FoodModels.mushroomPlateSize, FoodModels.mushroomAt = FoodSides.mushroomPlateSize, FoodSides.mushroomAt
 FoodModels.tabletStand = FoodDevices.tabletStand
+FoodModels.brownBottle, FoodModels.spill = FoodDrinks.brownBottle, FoodDrinks.spill
 
 -- ----------------------------------------------------------------------------------------- footprints
 -- The radius a model of a kind takes on the table top, from the values its constructor builds with (Setting.spot
@@ -122,6 +125,10 @@ function FoodModels.footprint(kind: string, cutKind: string?, n: number?): numbe
 		return math.max(v.R * (1 + v.FootR), v.R + v.LipR)
 	elseif kind == "BeerGlass" then
 		return V.BeerGlass.R + V.BeerGlass.LipR
+	elseif kind == "BrownBottle" then
+		return V.BrownBottle.R + V.BrownBottle.LabelProud
+	elseif kind == K.Kit.Food.Pour.SpillRecipe then
+		return V.Spill.R * V.Spill.DropOut[2] + V.Spill.DropR[2]
 	elseif kind == "WaterBottle" then
 		return V.WaterBottle.R + V.WaterBottle.BandProud
 	elseif kind == FoodSides.NAME.ScrapDish then
