@@ -67,9 +67,11 @@ function DanceSession.partner(self: Session, player: any): any?
 	return if s ~= nil then s.partner else nil
 end
 
--- the players with a pair to keep an eye on: offering or paired
-function DanceSession.paired(self: Session): { any }
-	local list = {}
+-- the players with a pair to keep an eye on: offering or paired. With `into` the list is written there (cleared first)
+-- and returned, so a caller that asks every frame reuses one table; else a new list
+function DanceSession.paired(self: Session, into: { any }?): { any }
+	local list = if into ~= nil then into else {}
+	table.clear(list)
 	for player, s in self.states do
 		if s.offering or s.partner ~= nil then
 			table.insert(list, player)
