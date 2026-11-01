@@ -1,7 +1,10 @@
 # Brief 37: food and drinks as tools, and the plate bug (next session)
 
-Status: answered, for the NEXT director session (the user, 2026-11-01: "Document pivot for next session"). Owner:
-b2 (DalbitFood: Hand, Eat, EatDrinks, TableItems, the hand client). Not started.
+Status: answered, for the NEXT director session (the user, 2026-11-01: "Document pivot for next session"). Areas
+(the next session's director routes them to whichever builders own these areas then): food and ordering
+(DalbitFood: Hand, Eat, EatDrinks, TableItems, the hand client), the main part; NPCs and staff (`studio/npc`
+Service) for the servers' tidying (answer 29); the ECLIPSE club and dance sessions for the dance hand-off (answer
+22). Not started.
 
 ## The pivot (the user, 2026-11-01)
 
@@ -26,12 +29,11 @@ plate."
 3. **Leaving the table:** tools come with the player anywhere in the building (walk around eating and drinking).
 4. **The limit:** at most 10 food and drink tools. Picking an 11th is refused with a short toast, HANDS FULL;
    eat something or put one back first.
-5. **Animations** (the user: "Use whatever makes sense. Combine our animations with roblox animations"): the
-   director's proposal, to confirm at the start of next session: a food bite plays Roblox's own free eat animation
+5. **Animations** (the user: "Use whatever makes sense. Combine our animations with roblox animations"; the mix
+   below confirmed in the second interview): a food bite plays Roblox's own free eat animation
    (by id, no upload; Roblox-owned, nothing for the user to upload); a sip from a glass or cup plays Roblox's free
    drink animation; the game's Swig stays for the bottle; the game's ToastRaise is the toast.
-6. **Put back:** yes. At the player's table, with a tool out, the cursor hand shows the spots that take it (the
-   brief 35 cursor rules) and a click sets it down there; the tool leaves the backpack.
+6. **Put back:** yes, superseded in its detail by answer 18.
 7. **Feeding and the toast:** toast only. The toast (T) raises whatever tool is out. Feeding another diner is
    removed.
 8. **The head click goes:** picking ready food or drink equips it as a tool at once; eating is the tool's click.
@@ -40,11 +42,82 @@ plate."
    bottom, each with the item's turning 3D model (the MenuCard model path) and its bites left, keys 1 to 0;
    Roblox's default backpack is hidden.
 
+## Second interview (the user, 2026-11-01)
+
+10. **Respawn:** tools are kept through a reset, fall or respawn.
+11. **Drop:** a food or drink tool can be dropped anywhere (Roblox's Backspace drop).
+12. **A dropped item:** anyone can walk up and pick it up as their own tool (an E prompt, the house prompt look);
+    left alone it's tidied away after 2 minutes.
+13. **Pour into a held glass:** anyone holding a bottle at the table can click a diner's held-out glass tool to pour
+    into it, as with a held glass today; an empty glass tool refills this way.
+14. **Order limits:** carried tools don't count toward the YOU or TABLE limits; once picked up an item no longer
+    counts.
+15. **In hand:** with its utensil, as the hand holds them today: a piece, wrap, side or rice in chopsticks, a
+    spoonful on a spoon, a glass or cup in the hand.
+16. **One hotbar for all gear:** glowsticks and any other tools sit in the same glass hotbar (answer 9); only food
+    and drink count toward the 10.
+17. **The click with a tool out:** every click eats or drinks, except on the player's own table (answer 18). To
+    pick another item with the hand, put the tool away first (its hotbar key or slot).
+18. **Put back** (the user: "Exception to back on the table. Tool out can click on the table, and the table itself
+    does the glow effect"): with a tool out, the cursor over the player's table makes the table glow (the hand's
+    outline glow, brief 35), and a click there puts the tool back on a free spot that takes it, the one under the
+    cursor or else the nearest; the tool leaves the backpack.
+19. **Never goes off:** carried food and drinks keep until eaten, put back or dropped; they're lost only when the
+    player leaves the game.
+20. **Everywhere:** ready food or a drink picked anywhere (grill tables, bars, lounges, carts, the Sky Garden)
+    becomes a tool, by the same rules.
+21. **Unchanged:** sips still feed Tipsy, and tool bites and sips count toward the MOON meal (Kit.Food.Meal).
+
+## Third interview (the user, 2026-11-01)
+
+22. **Dancing:** a glass or cup stays in hand while dancing (the DANCE panel or ECLIPSE); food goes back to the
+    hotbar until the dance ends.
+23. **An emptied glass or cup stays as an empty tool** in the hotbar until it's refilled from a bottle (answer 13),
+    put back on a table or dropped; at the player's table it can go straight back. This replaces answer 2's "goes
+    back on the player's table".
+24. **Bottles and the water bottle** (hand-held, not tools) go back on the table when the player stands.
+25. **Pace:** one bite or sip per animation; a click during one is ignored, the next is taken once it ends.
+26. **The hotbar shows only while the player carries something:** it appears with the first tool at the bottom
+    centre and hides with none; it sits above the order bar when that's open, never over it.
+27. **Phone:** a tap anywhere takes a bite or sip, except on the player's table, where it puts the tool back
+    (answer 18); a tap on a hotbar slot switches or puts away.
+28. **Burnt pieces** become tools like any piece, eaten with a grimace reaction instead of the usual bite (an
+    existing animation or expression; no upload); they can still go in the scrap dish.
+29. **Servers tidy:** NPC servers collect empty glasses and cups left on tables on their rounds (`studio/npc` Service);
+    dropped items still clear after 2 minutes on their own.
+30. **No giving:** to share, a player drops a tool near someone, who picks it up; there's no give action.
+31. **A drop over any table** lands as a loose item (the E prompt, cleared after 2 minutes), never as that table's
+    food.
+32. **Toast:** the player raises whatever tool is out, even an empty glass or food; with nothing out, an empty hand.
+33. **Sounds:** the game's existing soft sounds: a clink for glasses and cups, a tap for food on pick-up and put-back,
+    nothing on a switch.
+
+## Tool UI interview (the user, 2026-11-01)
+
+The hotbar of answers 9 and 26, in the HUD spec's look (brief 36's components and Kit.Display values):
+
+34. **Slots are 56 px rounded squares** of the house glass with 12 px corners (not the edge column's round discs).
+35. **Bites left: a ring that empties.** The slot's 2 px ring is split into one segment per bite or sip; eaten
+    ones drop to 20%.
+36. **Key labels:** a small 12 px number (1 to 0) at the slot's top edge on keyboard; hidden on phone and gamepad.
+37. **The name on hover**, as the discs: a 28 px glass pill above the slot on hover, and above the equipped slot for
+    2 s after a switch.
+38. **The equipped slot:** its remaining segments lit to full white; no movement, no fill. Others rest at 40%.
+39. **An empty glass or cup:** the model at half strength, every segment at 20%, and a small EMPTY under it.
+40. **No count readout:** nothing shows how many of the 10 are carried; only the HANDS FULL toast at 10.
+41. **No control hints** while a food or drink is out.
+42. **The model turns on hover only:** a still three-quarter view, turning while the cursor or a finger is over it,
+    as the menu cards do.
+43. **Order:** a new item takes the first free slot from the left; dragging a slot onto another swaps them.
+44. **Gear:** glowsticks' slot ring is the DANCE violet; other gear the plain ring; gear has no bite segments.
+45. **Phone:** the same 56 px, scaled by the HUD's usual UIScale; the bar shows as many slots as fit and scrolls
+    sideways for the rest.
+
 ## Items
 
 1. Picking a tool item (answer 1) through the cursor hand gives the player a Tool for it and equips it; the
    hand is empty again.
-2. Answers 2 to 9 as written.
+2. Answers 2 to 45 as written (a later answer replaces an earlier one where they differ).
 3. The plate bug: find why a held food clicked onto the table doesn't appear on the plate, fix it, and add an
    offline test that fails before the fix.
 4. Server owns the tools (create, count, bites, return to table); the client never makes one.
