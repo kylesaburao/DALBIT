@@ -56,6 +56,8 @@ It has:
 - **Bug logged at shutdown, unassigned:** brief 23 item 13: drinks cart orders never arrive, and are lost when
   the diner moves to another table (seen by the user in the published game). Read builder4's HEXA run cart
   result first.
+- **Bug logged at shutdown, unassigned:** brief 22 item 46: the YOU and TABLE limits count only in-progress
+  orders, so food piles up without limit. The user meant items on the table, freed when finished or cleared.
 - **Not done, by the user's choice:**
   - the sign-spacing rebuild (builder3's list, DECISIONS da-2, Held);
   - builder2's two decor items (the piano bench laying on a potted tree; overlap with non-colliding decor);

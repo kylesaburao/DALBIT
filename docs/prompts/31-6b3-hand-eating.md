@@ -19,6 +19,8 @@ The spec is the user's interview of 2026-10-31, recorded in `docs/prompts/22-6b1
   wraps, dipping, sharing, feeding, pouring and spills, glasses, somaek, portions, water and its uses,
   flare-ups, stew, grill sides, the toast, tipsy levels, NPC diners, CHEF and SPILL MOON, empties,
   the scrap dish, and the hand's behaviour off the table and over UI.
+- **Item 46:** the order limits count what the table holds (delivered food counts until finished or cleared), not
+  only orders in progress. Fold it into 6b3-B with the empties.
 - **Item 45:** all NPC staff speak in chat bubbles (English sentence case, exempt from upper case).
 - **Item 44:** ordering by tapping a device on the table, with no prompts; the table classes Assigned
   and Open, and every surface's class.
