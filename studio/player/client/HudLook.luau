@@ -40,7 +40,9 @@ HudLook.Name = table.freeze({
 	PlatePanel = "PlatePanel",
 	PlateSolid = "PlateSolid",
 	-- strengths (transparencies)
+	GlassTransparency = "GlassTransparency",
 	ButtonTransparency = "ButtonTransparency",
+	RingLitTransparency = "RingLitTransparency",
 	RingTransparency = "RingTransparency",
 	RingDisabledTransparency = "RingDisabledTransparency",
 	TextSecondaryTransparency = "TextSecondaryTransparency",
@@ -58,6 +60,13 @@ HudLook.Name = table.freeze({
 	RailBorderTransparency = "RailBorderTransparency",
 	-- an accent's fill inside a chip (HudChips.fill); requested from Kit.Display's owner (b5), not in Kit yet
 	AccentFillTransparency = "AccentFillTransparency",
+	-- Spec values Kit.Display has no name of its own for yet (requested from its owner, b5): each reads the Kit value
+	-- of the same size and nearest meaning until b5 names it, and changes here alone when it does
+	TagPaddingX = "RowGap", -- a tag's label inset (the spacing system's small step)
+	KeyPaddingX = "RowGap", -- a key cap's label inset past its minimum width
+	PillLargePaddingX = "SectionGap", -- a Large pill's label inset (the spacing system's medium step)
+	StripPaddingX = "PanelPadding", -- the LED strip's label inset (a panel's padding)
+	StripGlowTransparency = "RuleTransparency", -- the LED strip's faint glow line, as faint as a divider
 	-- line widths
 	RingWidth = "RingWidth",
 	Hairline = "Hairline",
