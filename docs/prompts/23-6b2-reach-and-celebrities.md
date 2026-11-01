@@ -92,3 +92,22 @@ Answers (2026-10-31, the user, both as builder4 recommended)
     approved the widening, which moves the cart counter and its stools 1.5 studs west. One builder4 MOONLIGHT
     turn rebuilds Lower/Eclipse and the terrace cart, trial-diffed. It goes after fixA, fixB and builder2's
     SeatServe fixes reach main, and before the HEXA Play run.
+
+13. **Bug: drinks cart orders never arrive, and are lost on moving (the user, 2026-10-31, in the published
+    game; logged at shutdown, not yet assigned).** At the terrace drinks cart in the main floor's open-air
+    portal (Cart_1, its stools at CART_RECT), the user ordered and the order never seemed to come. Then the
+    user sat at another table, and the cart order and its progress were lost.
+    Expected:
+    - a cart order is made by the cart bartender and laid at the orderer's cart seat;
+    - per brief 22 item 38, a move shows the switch card, and the mover's drinks in flight follow them;
+    - nothing is silently dropped. A cart order is drinks, so it's personal and follows the diner.
+
+    To check first:
+    - whether the cart bartender ever picks the order up (the CART_BAR_PICKUP and POST walk; builder4's
+      turn 2 widened CART_STRIP to 4.5, and its Play run saw no cart order);
+    - whether Cart_1's tablet place key is covered by FoodRules.ticketMove and Setting's move rule (item
+      38), and if not, why the ticket is dropped instead of moved;
+    - whether a missing delivery warns (the no-silent-failures rule).
+
+    Owners when assigned: builder4 (the cart, Bars) with builder2 (FoodRules, Setting). Builder4's HEXA run
+    included one Cart_1 order. Read its result first.
