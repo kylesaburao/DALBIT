@@ -111,3 +111,11 @@ Answers (2026-10-31, the user, both as builder4 recommended)
 
     Owners when assigned: builder4 (the cart, Bars) with builder2 (FoodRules, Setting). Builder4's HEXA run
     included one Cart_1 order. Read its result first.
+
+14. **Bug: a held photocard clips into the arm (the user, 2026-10-31: "holding a photo card clips it the wrong
+    way into the arm, rather than holding it out"; logged, unassigned; after 6b3 per the user's "6b3 only,
+    bugs later").**
+    Expected: the card is held out in front of the hand, face toward the viewer, clear of the arm.
+    To check first: `CelebCard.grip(cfg)` and `Kit.Celeb.Card.grip` (out, tilt, up), and the weld that
+    attaches the card to the hand (its axis or sign may be flipped, so the card points back along the arm).
+    Owner when assigned: the DalbitCeleb owner.
