@@ -5,7 +5,8 @@
 -- rule of what a tray lays; its attrs and a Seed) a TableItems entry under Workspace.DalbitFood/Tables/<key> (a folder
 -- with no Centre and no Floor, TableItems.table's, so each client judges every entry by its own Pivot) at a place
 -- BarRules.spots finds on the top in front of the seat (a ray cast straight down, past everything that does not collide
--- and every character), spaced by FoodModels.footprint, each entry naming its seat. The pieces with no place there (a
+-- and every character; turned to the seat's own furniture's table where none is squarely ahead), spaced by
+-- FoodModels.footprint, each entry naming its seat. The pieces with no place there (a
 -- lounger, a sofa: no top in front) go to builder2's ServerScriptService.DalbitFood.SeatServe.lay, the one owner of
 -- laying away from the top in front: the nearest top within reach, the first glass handed to the diner, the rest at
 -- its place's tablet; what it leaves is warned about. So Eat's pick, sip, pour and toast reach them as they do a grill
@@ -124,17 +125,35 @@ local function refreshCast(seat: Seat)
 	castParams.FilterDescendantsInstances = skip
 end
 
--- a seat as BarRules takes it: its plan point, its top and the way its sitter faces; and its cast
+-- a seat's furniture: its outermost Model (the Building's holder, as Build.placeSeats names it: a booth, a banquette
+-- run with its tables, a cluster, a lounge group), or nil
+local function holderOf(seat: Seat): Model?
+	local holder, node = nil, seat.Parent
+	while node and node ~= workspace do
+		if node:IsA("Model") then
+			holder = node
+		end
+		node = node.Parent
+	end
+	return holder
+end
+
+-- a seat as BarRules takes it: its plan point, its top and the way its sitter faces; and its cast, which says whether
+-- the surface it meets is the seat's own furniture's
 local function seatOf(seat: Seat)
 	local cf = seat.CFrame
 	local look = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z).Unit
 	local top = cf.Position.Y + seat.Size.Y / 2 - Kit.Y0
 	local s = { x = cf.Position.X, y = -cf.Position.Z, z = top, lx = look.X, ly = -look.Z }
 	refreshCast(seat)
-	local function cast(x: number, y: number): number?
+	local holder = holderOf(seat)
+	local function cast(x: number, y: number): (number?, boolean?)
 		local from = Kit.world(x, y, top + L.Over)
 		local hit = workspace:Raycast(from, Vector3.new(0, -(top + L.Over), 0), castParams)
-		return hit and hit.Position.Y - Kit.Y0
+		if not hit then
+			return nil, nil
+		end
+		return hit.Position.Y - Kit.Y0, holder ~= nil and hit.Instance:IsDescendantOf(holder)
 	end
 	return s, cast
 end
