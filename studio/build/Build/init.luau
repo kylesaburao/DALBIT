@@ -4475,7 +4475,7 @@ end
 local Props = Build.Props
 local PropZones = { Main = {}, EastWing = {}, Portal = {}, Lower = {} } -- PropZones[system][zone](folder)
 
-local SOBAN_SETTING = "SobanSetting" -- the soban's setting chunk's name (PropZones.Lower.Rooms)
+local SOBAN_SETTING = BuildNames.GrillTables.SobanSetting -- the soban's setting chunk's name (PropZones.Lower.Rooms)
 
 -- The name of the setting chunk of the grill table centred on {tx, ty}.
 local function settingName(t)
