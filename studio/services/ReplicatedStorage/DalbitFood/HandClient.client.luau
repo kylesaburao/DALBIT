@@ -1,0 +1,628 @@
+--!strict
+-- The hand on each client (phase 6b3-A, sub-tasks A1 to A4; brief 22 item 43's hand round; contract
+-- docs/detail-notes/6b/interfaces.md "6b3" C1 to C3). Thin wiring over the pure helpers: HandAim (where the hand is),
+-- HandTarget (what it would take or touch), HandGlow (what glows), HandIntent (the act a click or tap makes), HandTap
+-- (the phone), HandInterp (others' hands), HandArm (which arm, the lean, a pause), and the glue modules HandScene (the
+-- table read from the place), HandRig (the IK arm) and HandOutline (the glows and the ghost). Every value is
+-- Kit.Food.Hand's; every name Hand's, Spots' or Kit's.
+--   On while the character's Hand.ATTR.HandOn is true (the server sets it from the seat or an Open table's reach). Then:
+-- an IKControl on the right arm (LEFT-HANDED in SETTINGS: the left) follows the mouse over the table, hovering over
+-- what is under it, waiting at the table's edge when the mouse is off it, frozen over UI with the arrow shown; over the
+-- table the mouse icon hides. While Hand.ATTR.HandPause (a server time) is ahead, an animation has the arm: the IK lets
+-- go and the target holds, then eases back in over PauseEase. Clicks and taps send Remotes.Hand (seq, act, ...);
+-- Remotes.HandResult (seq, ok, reason) answers, Missed with the chopsticks' snap and its click, Spot with the soft tick.
+-- The smoothed target goes out on the unreliable Remotes.HandAim at SendRate, only when moved; others' hands come
+-- back on it (character, target, lean) and play Delay behind on their own local IK arm.
+--   The server side of these remotes is 6b3-B's: until it exists each remote's absence warns once and nothing errors.
+-- Script (RunContext Client) at ReplicatedStorage.DalbitFood.HandClient. Mirror of
+-- studio/services/ReplicatedStorage/DalbitFood/HandClient.client.luau.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+local UserInputService = game:GetService("UserInputService")
+
+-- the modules beside this script, in ReplicatedStorage.DalbitFood with it; the casts let luau-analyze type them offline
+-- from the files beside this one (Spots stays a plain require: only its types are named here, so the cast form
+-- reads as unused)
+local folder = script.Parent
+local Hand = (require(folder.Hand) :: any) :: typeof(require("./Hand"))
+local Spots = require(folder.Spots)
+local HandAim = (require(folder.HandAim) :: any) :: typeof(require("./HandAim"))
+local HandTarget = (require(folder.HandTarget) :: any) :: typeof(require("./HandTarget"))
+local HandGlow = (require(folder.HandGlow) :: any) :: typeof(require("./HandGlow"))
+local HandIntent = (require(folder.HandIntent) :: any) :: typeof(require("./HandIntent"))
+local HandTap = (require(folder.HandTap) :: any) :: typeof(require("./HandTap"))
+local HandInterp = (require(folder.HandInterp) :: any) :: typeof(require("./HandInterp"))
+local HandArm = (require(folder.HandArm) :: any) :: typeof(require("./HandArm"))
+local HandScene = (require(folder.HandScene) :: any) :: typeof(require("./HandScene"))
+local HandRig = (require(folder.HandRig) :: any) :: typeof(require("./HandRig"))
+local HandOutline = (require(folder.HandOutline) :: any) :: typeof(require("./HandOutline"))
+local Interact = (require(folder.Interact) :: any) :: typeof(require("./Interact"))
+local Scope = (require(folder.Scope) :: any) :: typeof(require("./Scope"))
+local Kit = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit"))
+
+local T = Kit.Food.Hand
+local E = Kit.Food.Eat
+local ATTR, ACT, REASON, ITEM = Hand.ATTR, Hand.ACT, Hand.REASON, Hand.ITEM
+local player = Players.LocalPlayer
+
+local HUMANOID, SEAT_PART = "Humanoid", "SeatPart" -- the class and the property the hand's table follows
+local REMOTE_EVENT, UNRELIABLE = "RemoteEvent", "UnreliableRemoteEvent"
+
+-- ---------------------------------------------------------------- remotes, guarded until 6b3-B's server lands
+
+local session = Scope.new() -- the script's own lifetime
+local warned: { [string]: boolean } = {}
+local function warnOnce(key: string, why: string)
+	if warned[key] ~= true then
+		warned[key] = true
+		warn("HandClient: " .. why)
+	end
+end
+
+local function remote(name: string, class: string): Instance?
+	local remotes = folder:FindFirstChild(E.RemotesName)
+	local r = if remotes ~= nil then remotes:FindFirstChild(name) else nil
+	if r == nil or not r:IsA(class) then
+		warnOnce(name, "no Remotes." .. name .. " (" .. class .. ") yet: the hand's server side is 6b3-B's")
+		return nil
+	end
+	return r
+end
+
+-- connects fn to the remote's OnClientEvent once the remote is there (now, or when the server makes it)
+local function listen(name: string, class: string, fn: (...any) -> ())
+	local function try(): boolean
+		local remotes = folder:FindFirstChild(E.RemotesName)
+		local r = if remotes ~= nil then remotes:FindFirstChild(name) else nil
+		if r ~= nil and r:IsA(class) then
+			session:add((r :: any).OnClientEvent:Connect(fn))
+			return true
+		end
+		return false
+	end
+	if try() then
+		return
+	end
+	warnOnce(name, "no Remotes." .. name .. " (" .. class .. ") yet: listening for it")
+	local watch: RBXScriptConnection? = nil
+	watch = session:add(folder.DescendantAdded:Connect(function(d)
+		if d.Name == name and try() and watch ~= nil then
+			watch:Disconnect()
+		end
+	end))
+end
+
+-- ---------------------------------------------------------------- sounds (named Kit.Sound.Assets entries)
+
+local sounds: { [string]: Sound } = {}
+local function play(key: string)
+	local s = sounds[key]
+	if s == nil then
+		local asset = Kit.Sound.Assets[key]
+		if asset == nil then
+			warnOnce(key, "no Kit.Sound.Assets." .. key .. " yet (6b3-F wires it): silent")
+			return
+		end
+		s = Instance.new("Sound")
+		s.SoundId = "rbxassetid://" .. asset.id
+		s.Volume = asset.volume
+		s.Parent = SoundService
+		sounds[key] = s
+		session:add(s)
+	end
+	SoundService:PlayLocalSound(s)
+end
+
+-- ---------------------------------------------------------------- the own hand
+
+type Life = {
+	scope: Scope.Scope,
+	character: Model,
+	humanoid: Humanoid,
+	root: BasePart,
+	scene: HandScene.Scene,
+	rig: HandRig.Rig,
+	outline: HandOutline.Outline,
+	aim: HandAim.State,
+	input: HandAim.Input,
+	sender: HandInterp.Sender,
+	levels: HandGlow.Levels, -- the spots' levels to fade toward
+	shown: HandGlow.Levels, -- the spots' levels shown now
+	pick: HandTarget.Pickable?,
+	pickShown: number,
+	hovered: Spots.Spot?,
+	landing: Spots.Point?,
+	atMouth: boolean,
+	mouthShown: number,
+	pouring: boolean,
+	scanDue: number,
+	rightAt: number,
+	rightFrom: Vector2,
+	iconHidden: boolean,
+}
+
+local life: Life? = nil
+local seq = 0
+local limiter = Interact.limiter(T.Gaps)
+local touchOnly = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+
+local function heldState(l: Life): HandIntent.HeldState
+	local kind, utensil = l.character:GetAttribute(ATTR.HeldKind), l.character:GetAttribute(ATTR.Utensil)
+	return {
+		kind = if type(kind) == "string" then kind else nil,
+		utensil = if type(utensil) == "string" then utensil else nil,
+	}
+end
+
+local function part(model: Model, name: string): BasePart?
+	local p = model:FindFirstChild(name)
+	return if p ~= nil and p:IsA("BasePart") then p else nil
+end
+
+local raycast = RaycastParams.new()
+raycast.FilterType = Enum.RaycastFilterType.Exclude
+
+-- the mouse ray at a screen point onto the table top (input.hit, x, z), in the table's frame
+local function aimAt(l: Life, at: Vector2)
+	local camera = workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	local ray = camera:ViewportPointToRay(at.X, at.Y)
+	local ox, oy, oz = l.scene:toLocal(ray.Origin)
+	local d = l.scene.frame:VectorToObjectSpace(ray.Direction)
+	local hit, x, z = HandAim.planeHit(ox, oy, oz, d.X, d.Y, d.Z)
+	l.input.hit, l.input.x, l.input.z = hit, x, z
+end
+
+-- the top of what is under the hand's target (over the table top, 0 for the bare top)
+local function probe(l: Life): number
+	raycast.FilterDescendantsInstances = { l.character, l.outline.folder }
+	local from = l.scene:toWorld(l.aim.tx, T.ProbeHeight, l.aim.tz)
+	local result = workspace:Raycast(from, l.scene.frame.UpVector * -(T.ProbeHeight + T.MaxLift), raycast)
+	if result == nil then
+		return 0
+	end
+	local _, y = l.scene:toLocal(result.Position)
+	return y
+end
+
+local function headPoint(l: Life): HandTarget.Point3?
+	local head = part(l.character, T.Head)
+	if head == nil then
+		return nil
+	end
+	local x, y, z = l.scene:toLocal(head.Position)
+	return { x = x, y = y, z = z }
+end
+
+-- what the hand would take or touch now, and the glows' levels for it
+local function scan(l: Life)
+	local seat = l.humanoid.SeatPart
+	l.scene:refresh(l.character, seat)
+	if not touchOnly then
+		aimAt(l, UserInputService:GetMouseLocation()) -- a phone keeps its last tap's point
+	end
+	l.input.under = probe(l)
+	local sx, _, sz = l.scene:toLocal(l.root.Position)
+	l.input.sx, l.input.sz = sx, sz
+	local held = heldState(l)
+	local at = { x = l.aim.x, z = l.aim.z }
+	l.pick, l.hovered, l.landing, l.atMouth = nil, nil, nil, false
+	if held.kind == nil then
+		l.pick = HandTarget.pick(l.scene.pickables, at.x, at.z, T.SnapRadius)
+	else
+		l.hovered, l.landing = HandTarget.spotUnder(l.scene.spots, at, held.kind, l.scene.standing, T.SpotRadius)
+		local head = headPoint(l)
+		if head ~= nil then
+			l.atMouth = HandTarget.mouth({ x = l.aim.x, y = l.aim.y, z = l.aim.z }, head, l.scene.rect, sx, sz, T)
+		end
+	end
+	HandGlow.spots(l.levels, if touchOnly then nil else held.kind, l.scene.spots, l.hovered, l.scene.standing, T)
+	local heldModel = l.character:FindFirstChild(E.HeldName)
+	local landing = l.landing
+	l.outline:ghost(
+		if heldModel ~= nil and heldModel:IsA("Model") and not touchOnly then heldModel else nil,
+		if landing ~= nil then CFrame.new(l.scene:toWorld(landing.x, 0, landing.z)) else nil
+	)
+end
+
+-- the glows' fades, each frame (no allocation: the levels' tables are reused)
+local function fadeGlows(l: Life, dt: number)
+	local held = l.character:GetAttribute(ATTR.HeldKind) ~= nil
+	local pickTarget = HandGlow.pickLevel(held, l.pick ~= nil and not touchOnly, T)
+	l.pickShown = HandGlow.fade(l.pickShown, pickTarget, dt, T)
+	local p = l.pick
+	l.outline:pick(if p ~= nil then l.scene.modelOf[p] else nil, l.pickShown)
+	l.mouthShown = HandGlow.fade(l.mouthShown, HandGlow.mouthLevel(held, l.atMouth and not touchOnly, T), dt, T)
+	l.outline:mouth(part(l.character, T.Head), l.mouthShown)
+	for id, shown in l.shown do
+		local v = HandGlow.fade(shown, l.levels[id] or 0, dt, T)
+		l.shown[id] = v
+		l.outline:spot(id, l.scene.spotConfig[id], v)
+	end
+	for id, level in l.levels do
+		if l.shown[id] == nil then
+			l.shown[id] = 0
+			l.outline:spot(id, l.scene.spotConfig[id], HandGlow.fade(0, level, dt, T))
+		end
+	end
+end
+
+local function hideIcon(l: Life, hide: boolean)
+	if l.iconHidden ~= hide then
+		l.iconHidden = hide
+		UserInputService.MouseIconEnabled = not hide
+	end
+end
+
+local function frame(l: Life, dt: number)
+	local now = workspace:GetServerTimeNow()
+	local w = HandArm.pauseWeight(now, l.character:GetAttribute(ATTR.HandPause), T.PauseEase)
+	l.rig:weight(w)
+	if w >= 1 then
+		HandAim.step(l.aim, l.input, l.scene.rect, dt, T)
+	end
+	local world = l.scene:toWorld(l.aim.x, l.aim.y, l.aim.z)
+	l.rig:set(world, l.aim.lean)
+	fadeGlows(l, dt)
+	hideIcon(l, not touchOnly and l.aim.onTable and not l.input.overUi)
+	if HandInterp.shouldSend(l.sender, os.clock(), world.X, world.Y, world.Z, l.aim.lean, T.SendRate, T.MinMove) then
+		local r = remote(Hand.REMOTE.HandAim, UNRELIABLE)
+		if r ~= nil then
+			(r :: UnreliableRemoteEvent):FireServer(world, l.aim.lean)
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- acts
+
+local function send(l: Life, intent: HandIntent.Intent)
+	local act = intent.act
+	if act == nil then
+		if intent.tick then
+			play(T.Sounds.Spot)
+		end
+		return
+	end
+	-- the act's gap (Kit.Food.Hand.Gaps): a double click never sends twice; the server holds the same gaps
+	if not limiter.allow(player, act, os.clock()) then
+		return
+	end
+	local r = remote(Hand.REMOTE.Hand, REMOTE_EVENT)
+	if r == nil then
+		return
+	end
+	seq += 1
+	local ev = r :: RemoteEvent
+	if act == ACT.Pick then
+		ev:FireServer(seq, act, intent.key, intent.id, intent.pieceId)
+	elseif act == ACT.Place then
+		local at = intent.at
+		ev:FireServer(seq, act, intent.key, intent.id, if at ~= nil then l.scene:toWorld(at.x, 0, at.z) else nil)
+	elseif act == ACT.Feed then
+		ev:FireServer(seq, act, intent.diner)
+	elseif act == ACT.Cut then
+		ev:FireServer(seq, act, intent.key, intent.pieceId, intent.cut)
+	elseif act == ACT.PourBegin or act == ACT.Dip or act == ACT.Wrap then
+		ev:FireServer(seq, act, intent.key, intent.id)
+	else
+		ev:FireServer(seq, act)
+	end
+	if act == ACT.Pick or act == ACT.Place then
+		HandAim.dip(l.aim, T)
+	end
+	l.pouring = intent.pour or (l.pouring and act ~= ACT.PourEnd)
+end
+
+-- another diner under a screen point: their character, name, and whether they hold a glass
+local function dinerAt(l: Life, at: Vector2, hit: HandIntent.Hit)
+	local camera = workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	local ray = camera:ViewportPointToRay(at.X, at.Y)
+	raycast.FilterDescendantsInstances = { l.character, l.outline.folder }
+	local result = workspace:Raycast(ray.Origin, ray.Direction * E.ClickRange, raycast)
+	local model = if result ~= nil then result.Instance:FindFirstAncestorWhichIsA("Model") else nil
+	if model == nil or model:FindFirstChildOfClass(HUMANOID) == nil then
+		return
+	end
+	local kind = model:GetAttribute(ATTR.HeldKind)
+	hit.diner, hit.dinerName = model, model.Name
+	hit.dinerGlass = kind == ITEM.Glass or kind == ITEM.Cup
+end
+
+-- the hit for the hand where it is now (after a fresh scan)
+local function hitHere(l: Life, at: Vector2): HandIntent.Hit
+	scan(l)
+	local hit = HandIntent.emptyHit()
+	hit.key, hit.item, hit.spot, hit.at, hit.mouth = l.scene.key, l.pick, l.hovered, l.landing, l.atMouth
+	local item = l.pick
+	if item ~= nil then
+		hit.glass = item.kind == ITEM.Glass or item.kind == ITEM.Cup
+		local slab = l.scene.modelOf[item]
+		if item.pieceId ~= nil and slab ~= nil and slab:IsA("BasePart") then
+			local offset = slab.CFrame:PointToObjectSpace(l.scene:toWorld(l.aim.x, l.aim.y, l.aim.z)).X
+			hit.cut = HandTarget.along(offset, slab.Size.X)
+		end
+	end
+	if not hit.mouth and hit.spot == nil then
+		dinerAt(l, at, hit)
+	end
+	return hit
+end
+
+local function press(l: Life, at: Vector2)
+	send(l, HandIntent.press(heldState(l), hitHere(l, at)))
+end
+
+-- a phone tap: on yourself, or the hand jumps to the tapped point and acts there
+local function tap(l: Life, at: Vector2)
+	if l.pouring then
+		send(l, HandIntent.release(true))
+		return
+	end
+	local camera = workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	local ray = camera:ViewportPointToRay(at.X, at.Y)
+	local head, torso = part(l.character, T.Head), part(l.character, T.UpperTorso)
+	local function p3(b: BasePart?): HandTap.Point3?
+		return if b ~= nil then { x = b.Position.X, y = b.Position.Y, z = b.Position.Z } else nil
+	end
+	local o, d = ray.Origin, ray.Direction.Unit
+	local onSelf =
+		HandTap.onSelf({ ox = o.X, oy = o.Y, oz = o.Z, dx = d.X, dy = d.Y, dz = d.Z }, p3(head), p3(torso), T)
+	if onSelf then
+		local hit = HandIntent.emptyHit()
+		hit.key, hit.mouth = l.scene.key, true
+		send(l, HandIntent.press(heldState(l), hit))
+		return
+	end
+	aimAt(l, at)
+	if l.input.hit then
+		local x, z = HandAim.clamp(l.scene.rect, l.input.x, l.input.z)
+		HandTap.land(l.aim, x, z, l.input.under, T)
+	end
+	press(l, at)
+end
+
+-- ---------------------------------------------------------------- input
+
+local function onInput(l: Life)
+	l.scope:add(UserInputService.InputChanged:Connect(function(input, processed)
+		if input.UserInputType == Enum.UserInputType.MouseMovement then
+			l.input.overUi = processed
+			if not processed then
+				aimAt(l, Vector2.new(input.Position.X, input.Position.Y))
+			end
+		end
+	end))
+	l.scope:add(UserInputService.InputBegan:Connect(function(input, processed)
+		if processed then
+			return
+		end
+		local at = Vector2.new(input.Position.X, input.Position.Y)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			press(l, at)
+		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+			l.rightAt, l.rightFrom = os.clock(), at
+		elseif input.KeyCode == Enum.KeyCode[E.ToastKey] then
+			send(l, HandIntent.toast())
+		end
+	end))
+	l.scope:add(UserInputService.InputEnded:Connect(function(input)
+		local at = Vector2.new(input.Position.X, input.Position.Y)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			send(l, HandIntent.release(l.pouring))
+		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+			local quick = os.clock() - l.rightAt <= T.ReturnClickTime
+			if quick and (at - l.rightFrom).Magnitude <= T.ReturnClickMove then
+				send(l, HandIntent.back(heldState(l)))
+			end
+		end
+	end))
+	l.scope:add(UserInputService.TouchTap:Connect(function(positions, processed)
+		if not processed and positions[1] ~= nil then
+			tap(l, Vector2.new(positions[1].X, positions[1].Y))
+		end
+	end))
+end
+
+-- ---------------------------------------------------------------- the hand's lifetime
+
+local function stop()
+	local l = life
+	if l == nil then
+		return
+	end
+	life = nil
+	l.scope:clean()
+	UserInputService.MouseIconEnabled = true
+end
+
+local function start(character: Model)
+	stop()
+	local humanoid = character:FindFirstChildOfClass(HUMANOID)
+	local root = part(character, T.Root)
+	if humanoid == nil or root == nil then
+		return
+	end
+	local key = HandScene.keyFor(root, humanoid.SeatPart, T)
+	if key == nil then
+		warnOnce("nokey", "HandOn with no table's spots near (C1): the hand stays off")
+		return
+	end
+	local scene = HandScene.new(key, T)
+	local rig = HandRig.new(character, HandArm.chain(T.Arm, player:GetAttribute(T.LeftHandedAttr)), T)
+	if scene == nil or rig == nil then
+		return
+	end
+	local scope = Scope.new()
+	scope:add(function()
+		rig:destroy()
+	end)
+	local outline = HandOutline.new(T)
+	scope:add(function()
+		outline:destroy()
+	end)
+	local l: Life = {
+		scope = scope,
+		character = character,
+		humanoid = humanoid,
+		root = root,
+		scene = scene,
+		rig = rig,
+		outline = outline,
+		aim = HandAim.new(),
+		input = { hit = false, x = 0, z = 0, overUi = false, under = 0, sx = 0, sz = 0 },
+		sender = HandInterp.newSender(),
+		levels = {},
+		shown = {},
+		pick = nil,
+		pickShown = 0,
+		hovered = nil,
+		landing = nil,
+		atMouth = false,
+		mouthShown = 0,
+		pouring = false,
+		scanDue = 0,
+		rightAt = -math.huge,
+		rightFrom = Vector2.zero,
+		iconHidden = false,
+	}
+	life = l
+	scan(l)
+	onInput(l)
+	scope:add(RunService.RenderStepped:Connect(function(dt)
+		frame(l, dt)
+	end))
+	scope:add(RunService.Heartbeat:Connect(function()
+		local now = os.clock()
+		if now >= l.scanDue then
+			l.scanDue = now + 1 / T.ScanRate
+			scan(l)
+		end
+	end))
+	-- a new seat is a new table
+	scope:add(humanoid:GetPropertyChangedSignal(SEAT_PART):Connect(function()
+		start(character)
+	end))
+end
+
+local function watch(character: Model)
+	local charScope = Scope.new()
+	local function update()
+		if character:GetAttribute(ATTR.HandOn) == true then
+			start(character)
+		else
+			stop()
+		end
+	end
+	charScope:add(character:GetAttributeChangedSignal(ATTR.HandOn):Connect(update))
+	-- LEFT-HANDED switched: the rig again on the other arm
+	charScope:add(player:GetAttributeChangedSignal(T.LeftHandedAttr):Connect(update))
+	charScope:add(character.AncestryChanged:Connect(function(_, parent)
+		if parent == nil then
+			stop()
+			charScope:clean()
+		end
+	end))
+	update()
+end
+
+session:add(player.CharacterAdded:Connect(watch))
+if player.Character ~= nil then
+	task.spawn(watch, player.Character)
+end
+
+-- ---------------------------------------------------------------- results
+
+listen(Hand.REMOTE.HandResult, REMOTE_EVENT, function(_seq: any, ok: any, reason: any)
+	if ok == true then
+		return
+	end
+	local l = life
+	if reason == REASON.Missed then
+		play(T.Sounds.Missed)
+		if l ~= nil then
+			HandAim.dip(l.aim, T) -- the chopsticks snap shut on air
+		end
+	elseif reason == REASON.Spot then
+		play(T.Sounds.Spot)
+	end
+end)
+
+-- ---------------------------------------------------------------- others' hands
+
+type Other = { buffer: HandInterp.Buffer, rig: HandRig.Rig?, scope: Scope.Scope }
+local others: { [Model]: Other } = {}
+
+local function drop(character: Model)
+	local o = others[character]
+	if o ~= nil then
+		others[character] = nil
+		o.scope:clean()
+	end
+end
+
+local function otherOf(character: Model): Other?
+	local o = others[character]
+	if o ~= nil then
+		return o
+	end
+	local owner = Players:GetPlayerFromCharacter(character)
+	local left = if owner ~= nil then owner:GetAttribute(T.LeftHandedAttr) else nil
+	local rig = HandRig.new(character, HandArm.chain(T.Arm, left), T)
+	local scope = Scope.new()
+	if rig ~= nil then
+		scope:add(function()
+			rig:destroy()
+		end)
+	end
+	o = { buffer = HandInterp.newBuffer(T.Buffer), rig = rig, scope = scope }
+	others[character] = o
+	scope:add(character:GetAttributeChangedSignal(ATTR.HandOn):Connect(function()
+		if character:GetAttribute(ATTR.HandOn) ~= true then
+			drop(character)
+		end
+	end))
+	scope:add(character.AncestryChanged:Connect(function(_, parent)
+		if parent == nil then
+			drop(character)
+		end
+	end))
+	return o
+end
+
+listen(Hand.REMOTE.HandAim, UNRELIABLE, function(character: any, target: any, lean: any)
+	if typeof(character) ~= "Instance" or not character:IsA("Model") or character == player.Character then
+		return
+	end
+	if typeof(target) ~= "Vector3" or type(lean) ~= "number" or character:GetAttribute(ATTR.HandOn) ~= true then
+		return
+	end
+	local o = otherOf(character)
+	if o ~= nil then
+		HandInterp.push(o.buffer, os.clock(), target.X, target.Y, target.Z, lean)
+	end
+end)
+
+session:add(RunService.RenderStepped:Connect(function()
+	local now, serverNow = os.clock(), workspace:GetServerTimeNow()
+	for character, o in others do
+		local rig = o.rig
+		if rig ~= nil then
+			local ok, x, y, z, lean = HandInterp.sample(o.buffer, now, T.Delay)
+			if ok then
+				rig:weight(HandArm.pauseWeight(serverNow, character:GetAttribute(ATTR.HandPause), T.PauseEase))
+				rig:set(Vector3.new(x, y, z), lean)
+			end
+		end
+	end
+end))

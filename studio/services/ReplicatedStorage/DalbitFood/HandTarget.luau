@@ -1,0 +1,139 @@
+--!strict
+-- HandTarget: what the hand would take or touch (phase 6b3-A, sub-task A2; brief 22 item 43's hand round). Pure Luau
+-- with no Roblox API: values are passed in, in the table's frame (HandAim's: studs, y up from the table top), so the
+-- offline tests drive it.
+--   The pick: of the pickables whose footprint is under the hand, the topmost (a piece on a plate before the plate;
+-- ties to the nearer); with none under it, the nearest within SnapRadius of a footprint's edge (ties to the topmost),
+-- so a near miss takes the one you meant. The spot under the hand: Spots.nearest's for the held kind, when its landing
+-- is within SpotRadius of the hand. The mouth: the hand within MouthRadius of your head, or within MouthBand of the
+-- table's near edge (the edge your root is beyond).
+--
+--   HandTarget.pick(list, x, z, snap) -> Pickable?
+--   HandTarget.spotUnder(spots, at, itemKind, entries, radius) -> Spot?, Point?   the spot and the landing
+--   HandTarget.nearEdge(rect, rootX, rootZ) -> alongX, sign        the near edge: across x (alongX false) or z, and its side
+--   HandTarget.atNearEdge(rect, rootX, rootZ, x, z, band) -> boolean
+--   HandTarget.mouth(hand, head, rect, rootX, rootZ, t) -> boolean      hand and head { x, y, z }; t Kit.Food.Hand
+--   HandTarget.along(offset, length) -> number     0..1 along a strip (a Cut's at): offset from its centre on its length
+-- ModuleScript at ReplicatedStorage.DalbitFood.HandTarget. Mirror of
+-- studio/services/ReplicatedStorage/DalbitFood/HandTarget.luau.
+
+local Spots = require(if script then script.Parent.Spots else "./Spots")
+local HandAim = require(if script then script.Parent.HandAim else "./HandAim")
+
+local HandTarget = {}
+
+-- A thing the hand can take: a TableItems entry (key, id) or a grill piece (key the grill's, pieceId), its footprint's
+-- centre (x, z) and radius, its top (over the table top), its kind (a Hand.ITEM value where known), and whether it
+-- lies on the diner's own plate (a leaf there is a Wrap's).
+export type Pickable = {
+	key: string,
+	id: string,
+	pieceId: string?,
+	kind: string?,
+	x: number,
+	z: number,
+	top: number,
+	radius: number,
+	ownPlate: boolean,
+}
+
+export type Point3 = { x: number, y: number, z: number }
+
+export type Tuning = { MouthRadius: number, MouthBand: number }
+
+function HandTarget.pick(list: { Pickable }, x: number, z: number, snap: number): Pickable?
+	local best: Pickable? = nil
+	local bestD = math.huge
+	-- under the hand: the topmost
+	for _, p in list do
+		local d = math.sqrt((p.x - x) ^ 2 + (p.z - z) ^ 2)
+		if d <= p.radius then
+			local b = best
+			if b == nil or p.top > b.top or (p.top == b.top and d < bestD) then
+				best, bestD = p, d
+			end
+		end
+	end
+	if best ~= nil then
+		return best
+	end
+	-- a near miss: the nearest edge within the snap
+	for _, p in list do
+		local gap = math.sqrt((p.x - x) ^ 2 + (p.z - z) ^ 2) - p.radius
+		if gap <= snap then
+			local b = best
+			if b == nil or gap < bestD or (gap == bestD and p.top > b.top) then
+				best, bestD = p, gap
+			end
+		end
+	end
+	return best
+end
+
+function HandTarget.spotUnder(
+	spots: { Spots.Spot },
+	at: Spots.Point,
+	itemKind: string,
+	entries: { Spots.Standing },
+	radius: number
+): (Spots.Spot?, Spots.Point?)
+	local spot = Spots.nearest(spots, at, itemKind, entries)
+	if spot == nil then
+		return nil, nil
+	end
+	local landing = Spots.landing(spot, at)
+	if math.sqrt((landing.x - at.x) ^ 2 + (landing.z - at.z) ^ 2) > radius then
+		return nil, nil
+	end
+	return spot, landing
+end
+
+function HandTarget.nearEdge(rect: HandAim.Rect, rootX: number, rootZ: number): (boolean, number)
+	local ox, oz = rootX - rect.cx, rootZ - rect.cz
+	-- the side the root is farthest beyond, as a share of the half extent (a root inside: the nearer side)
+	local ex = math.abs(ox) / math.max(rect.hx, 1e-6)
+	local ez = math.abs(oz) / math.max(rect.hz, 1e-6)
+	if ex >= ez then
+		return true, if ox >= 0 then 1 else -1
+	end
+	return false, if oz >= 0 then 1 else -1
+end
+
+function HandTarget.atNearEdge(
+	rect: HandAim.Rect,
+	rootX: number,
+	rootZ: number,
+	x: number,
+	z: number,
+	band: number
+): boolean
+	local acrossX, sign = HandTarget.nearEdge(rect, rootX, rootZ)
+	if acrossX then
+		return sign * (x - rect.cx) >= rect.hx - band
+	end
+	return sign * (z - rect.cz) >= rect.hz - band
+end
+
+function HandTarget.mouth(
+	hand: Point3,
+	head: Point3,
+	rect: HandAim.Rect,
+	rootX: number,
+	rootZ: number,
+	t: Tuning
+): boolean
+	local d = math.sqrt((hand.x - head.x) ^ 2 + (hand.y - head.y) ^ 2 + (hand.z - head.z) ^ 2)
+	if d <= t.MouthRadius then
+		return true
+	end
+	return HandTarget.atNearEdge(rect, rootX, rootZ, hand.x, hand.z, t.MouthBand)
+end
+
+function HandTarget.along(offset: number, length: number): number
+	if length <= 0 then
+		return 0.5
+	end
+	return math.clamp(offset / length + 0.5, 0, 1)
+end
+
+return table.freeze(HandTarget)
