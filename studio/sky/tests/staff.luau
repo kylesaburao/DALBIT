@@ -568,30 +568,44 @@ test("a DRONES request: On or Off as the panel sends them, /drones off in any ca
 	eq(StaffRules.word(values, ""), nil, "/drones alone: no word (the server starts one)")
 end)
 
-test("each control's own limit: a repeat waits its turn, never dropped until the queue is full", function()
-	local S = Kit.Atmosphere.Staff
-	local gap, queue = S.gap, S.queue
+test("each control's own limit: a repeat waits for the gap, the latest wins, one pending at most", function()
+	local gap = Kit.Atmosphere.Staff.gap
 	eq(type(gap) == "number" and gap > 0, true, "Staff.gap")
-	eq(type(queue) == "number" and queue >= 1, true, "Staff.queue")
-	-- a free control applies now
-	local wait, free = StaffRules.slot(nil, 10, gap, queue)
-	eq(wait, 0, "free: now")
-	eq(free, 10 + gap, "then busy for gap")
-	-- a repeat at once waits its turn, and each repeat after it one gap more
-	local t = free
-	for i = 1, queue do
-		wait, t = StaffRules.slot(t, 10, gap, queue)
-		eq(wait, gap * i, "repeat " .. i .. " waits its turn")
-	end
-	-- one more past the queue is dropped, the control's turn kept
-	local dropped, kept = StaffRules.slot(t, 10, gap, queue)
-	eq(dropped, nil, "past the queue: dropped")
-	eq(kept, t, "its next free time kept")
-	-- once its turn has passed the control is free again
-	wait = StaffRules.slot(10 + gap, 10 + gap, gap, queue)
-	eq(wait, 0, "at its turn: now")
-	wait = StaffRules.slot(10 + gap, 20, gap, queue)
-	eq(wait, 0, "long after: now")
+	eq(Kit.Atmosphere.Staff.queue, nil, "no queue cap")
+	-- a free control applies now and is busy for the gap
+	local apply, wait, c = StaffRules.press(nil, 10, gap, "a")
+	eq(apply, "a", "free: now")
+	eq(wait, nil, "nothing to wait for")
+	eq(c.free, 10 + gap, "busy for gap")
+	-- a repeat inside the gap waits until the gap ends
+	apply, wait, c = StaffRules.press(c, 10.1, gap, "b")
+	eq(apply, nil, "not applied inside the gap")
+	eq(wait, 10 + gap - 10.1, "waits for the gap's end")
+	eq(c.pending, "b", "pending")
+	-- later repeats replace it and set no second wait
+	apply, wait, c = StaffRules.press(c, 10.2, gap, "c")
+	eq(apply, nil, "still waiting")
+	eq(wait, nil, "one wait only")
+	apply, wait, c = StaffRules.press(c, 10.3, gap, "d")
+	eq(c.pending, "d", "latest wins")
+	eq(c.free, 10 + gap, "gap unchanged")
+	-- the gap's end applies the pending value and restarts the gap
+	local due, after = StaffRules.release(c, 10 + gap, gap)
+	eq(due, "d", "applied after the gap")
+	eq(after.pending, nil, "nothing pending")
+	eq(after.free, 10 + 2 * gap, "gap restarts")
+	local none, same = StaffRules.release(after, 10 + gap, gap)
+	eq(none, nil, "nothing to release")
+	eq(same, after, "state kept")
+	-- long after, a press applies now
+	apply = StaffRules.press(after, 20, gap, "e")
+	eq(apply, "e", "free again")
+	-- different controls are independent
+	local _, _, other = StaffRules.press(nil, 10, gap, "x")
+	apply = StaffRules.press(other, 10.1, gap, "y")
+	eq(apply, nil, "the same control waits")
+	apply = StaffRules.press(nil, 10.1, gap, "z")
+	eq(apply, "z", "another control (its own state) applies at once")
 end)
 
 test("a LIGHTS request: one of the club's kinds as the panel sends it, /lights in any case; never locked", function()
