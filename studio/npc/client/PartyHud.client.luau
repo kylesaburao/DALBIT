@@ -21,10 +21,10 @@
 --     panel is open (the LocalPlayer's EdgeOpenAttribute names Kit.Food.Menu.EdgeSelf) so it stands ButtonGap clear of
 --     the panel's left edge (PartyLayout.cardX; the panel's place is MenuShell's SettingsRules.panel), drawn smaller
 --     than the HUD scale where the room left of the panel is narrower (PartyLayout.cardScale, MinScale at least; a
---     screen too narrow even then warns once), titled INVITE TO YOUR TABLE, a Footer chip with the user glyph per other player in
---     the server in an equal PickerColumns grid across the card's content width (PickerRows of them shown, the rest
---     scroll, the scroller reaching RingWidth past the grid so the rings show whole; NO ONE ELSE HERE when alone; a
---     name too wide for its chip is cut to fit) and a Cancel chip (CANCEL) across the same width; a name sends
+--     screen too narrow even then warns once), titled INVITE TO YOUR TABLE, a Footer chip with the user glyph per other
+--     player in the server in an equal PickerColumns grid across the card's content width (PickerRows of them shown,
+--     the rest scroll, the scroller reaching RingWidth past the grid so the rings show whole; NO ONE ELSE HERE when
+--     alone; a name too wide for its chip is cut to fit) and a Cancel chip (CANCEL) across the same width; a name sends
 --     (Verbs.Invite, userId) and closes it; openJoin again closes it;
 --   the invitee's card: the server's (Verbs.Invite, id, words) shows the words at the message size, then HudChips.pair:
 --     JOIN (a lit Footer) and NOT NOW (Cancel); JOIN sends (Verbs.Join, id), NOT NOW (or CardTimeout with no choice)
@@ -215,8 +215,12 @@ local function showMarker(key: string, at: Vector3, words: string)
 	local scale = Instance.new("UIScale")
 	scale.Parent = holder
 	local function fit()
-		scale.Scale = board.AbsoluteSize.X / designW
-		PartyLook.weigh(label, chevron, scale.Scale)
+		local now = board.AbsoluteSize.X / designW
+		if now == scale.Scale then
+			return
+		end
+		scale.Scale = now
+		PartyLook.weigh(label, chevron, now)
 	end
 	markerScope:add(board:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit))
 	fit()
@@ -295,7 +299,8 @@ local function placeCard()
 		warn("PartyHud: the screen is too narrow for the party card beside the MENU panel; the card overlaps it")
 	end
 	cramped = not clear
-	card.Position = UDim2.new(0, x, 1, -bottom * cs)
+	-- the bottom edge at the HUD scale, as the switch card's, so InviteBottom keeps clearing it
+	card.Position = UDim2.new(0, x, 1, -bottom * s)
 	liftPrompts()
 end
 session:add(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeCard))
