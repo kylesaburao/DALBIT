@@ -11,8 +11,7 @@ user asks the director to stop, or before the session ends or compacts.
 - **Closed.** The user shut the session down. Every 2026-10-31 turn is saved, and the user **published** with
   main at 1b213313, with every fix in.
 - **Nothing serves.** All Rojo serves (34872 MOONLIGHT, 34873 to 34877 test places), the main auto-pull and
-  the test-place regen loop are stopped, except TestPlace4's serve on 34876, which stayed up only for
-  builder4's HEXA run (task b02869jgj) and stops with this session.
+  the test-place regen loop are stopped, TestPlace4's serve (34876) included.
 - **To restart** (the next director):
   1. `rojo serve default.project.json` from the main checkout (34872), and restart the main auto-pull
      loop (`git fetch && git merge --ff-only` every 15 s);
@@ -25,7 +24,7 @@ user asks the director to stop, or before the session ends or compacts.
   serve, then a checkout, then a restart.
 - **Sessions:** builder1 uds:/tmp/cc-socks/1829.sock (TestPlace, 34874), builder2 1999.sock (TestPlace2,
   34873), builder3 2157.sock (TestPlace3, 34875), builder4 66899.sock (TestPlace4, 34876), builder5
-  75525.sock (TestPlace5, 34877). All are idle and done, except builder4's HEXA run (below).
+  75525.sock (TestPlace5, 34877). All are idle and done.
 
 ## First task for the next session (the user, 2026-10-31)
 
@@ -40,10 +39,12 @@ It has:
 
 ## Where things stand
 
-- **HEXA Play run** (builder4, TestPlace4 at 1b213313, a fresh Sonnet agent): it was running at shutdown,
-  covering HEXA's ECLIPSE set and hand-over, UNBROKEN at the rail, a send-home mid-set, one Cart_1 order on
-  the 4.5 strip, Lounger_150_10, the jeongja hop glide, and a stool glass on the counter top. **If it
-  fails, the result is documented below** (the user: "document again if the playtest fails").
+- **HEXA Play run: not run.** The user stopped it mid-rebuild at shutdown, and no results came back.
+  TestPlace4 (1b213313) may be left mid-rebuild or in Play; nothing was saved there. Still unseen in Play:
+  HEXA's ECLIPSE set and hand-over, UNBROKEN at the rail, a send-home mid-set, the Cart_1 pickup walk on the
+  4.5 strip, Lounger_150_10, the jeongja hop glide, and a stool glass on the counter top. Brief 23 item 13
+  (cart orders never arrive) is probably related to the cart walk. Run these on a fresh Sonnet agent when
+  next needed.
 - **Live and published today:**
   - menu batch, item 38 table switch, items 40 and 41 (empty places stay set, clear after CHECK);
   - lift item 12 (load during the ride);
