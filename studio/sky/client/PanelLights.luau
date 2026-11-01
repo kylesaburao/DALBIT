@@ -105,16 +105,13 @@ function PanelLights.new(ui: PanelUi.Ui, parent: Instance, club: Club, changed: 
 	end
 	ui.scope:add(stopWake)
 	ui.scope:add(player:GetAttributeChangedSignal(RUNNING):Connect(stateChanged))
-	local finder = task.spawn(function()
+	ui.spawn(function()
 		local found = ReplicatedStorage:WaitForChild(club.life)
 		life = found
 		for _, attr in { A.FogAt, A.ConfettiAt } do
 			ui.scope:add(found:GetAttributeChangedSignal(attr):Connect(stateChanged))
 		end
 		stateChanged()
-	end)
-	ui.scope:add(function() -- a wait for ClubLife still under way ends with the panel (a finished one: no-op)
-		task.cancel(finder)
 	end)
 
 	local function refresh()

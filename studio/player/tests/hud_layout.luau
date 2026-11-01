@@ -223,6 +223,47 @@ test(
 	end
 )
 
+-- (the list box's press and row rules are the components' own, not the spec's figures: these keys are the test's)
+test("list press: an option not selected always reaches onSelect; the selected one only with repress", function()
+	local function is(actual: boolean, expected: boolean, what: string)
+		if actual ~= expected then
+			error(what .. ": " .. tostring(actual), 2)
+		end
+	end
+	is(HudLayout.listPress(2, 3, false), true, "another option")
+	is(HudLayout.listPress(nil, 1, false), true, "nothing selected")
+	is(HudLayout.listPress(2, 2, false), false, "the selected option, no repress: swallowed")
+	is(HudLayout.listPress(2, 2, true), true, "the selected option with repress (VISIT's act on stage)")
+end)
+
+test(
+	"row plan: a refresh with the same keys keeps every row; changed keys add and remove only the difference",
+	function()
+		local function same(plan: { [number]: number }, want: { [number]: number }, what: string)
+			for i, o in want do
+				if plan[i] ~= o then
+					error(what .. ": option " .. i .. " keeps " .. tostring(plan[i]) .. ", not " .. o, 2)
+				end
+			end
+			for i in plan do
+				if want[i] == nil then
+					error(what .. ": option " .. i .. " keeps a row it shouldn't", 2)
+				end
+			end
+		end
+		same(HudLayout.rowPlan({ "a", "b", "c" }, { "a", "b", "c" }), { 1, 2, 3 }, "same keys: every row kept")
+		same(HudLayout.rowPlan({ "a", "b", "c" }, { "a", "c" }), { [1] = 1, [2] = 3 }, "b removed: its row alone goes")
+		same(
+			HudLayout.rowPlan({ "a", "c" }, { "a", "b", "c" }),
+			{ [1] = 1, [3] = 2 },
+			"b added: a new row for it alone"
+		)
+		same(HudLayout.rowPlan({ "a", "b" }, { "b", "a" }), { [1] = 2, [2] = 1 }, "reordered: each row follows its key")
+		same(HudLayout.rowPlan({ "x", "x" }, { "x" }), { [1] = 1 }, "a repeated key: each row kept once")
+		same(HudLayout.rowPlan({}, { "a" }), {}, "a first fill: all new")
+	end
+)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "), 0)
