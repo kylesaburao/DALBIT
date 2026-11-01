@@ -1,19 +1,20 @@
 --!strict
 -- The DESK panel (brief 29; 6c-design decision 33): the host desk tablet's list of the private rooms, on each client,
--- drawn to the HUD spec's host desk panel (docs/ui-spec/moonlight-hud/docs/panels/13-party-and-desk.md) through
--- PartyLook. The server's Verbs.Desk, sent when a player who is not the player host presses the desk tablet's DESK
+-- drawn to the HUD spec's host desk panel (docs/ui-spec/moonlight-hud/docs/panels/13-party-and-desk.md) with the shared
+-- HUD components (HudChips, HudIcons, HudLines; docs/detail-notes/36/hud-components.md). The server's Verbs.Desk, sent when a player who is not the player host presses the desk tablet's DESK
 -- prompt (HostDesk), opens it, and again closes it; it also closes when the player walks off past the prompt's reach
 -- (PromptDistance + PromptReach from the desk point, checked each Tick while it is open) and when another edge panel
 -- opens (EdgeSlot.panel under Kit.Party.EdgeSelf: one panel at a time, so it has no close button). It stands where the
 -- MENU panel does: centred on the right, clear of the column of edge discs (SettingsRules.panel).
--- One glass plate PanelWidth wide (the Panel plate role), PanelPadding inside: the title PRIVATE ROOMS, a rule, then a
--- row per room (Kit.Party.Rooms) RoomRowHeight tall: the door glyph, the room's name over its status, and a row action
--- at the right, as DeskRows says: FREE with BOOK (unavailable while the player has a booking: one per player), BOOKED |
+-- One glass plate PanelWidth wide (the Panel plate role), PanelPadding inside: the title PRIVATE ROOMS, HudLines' rule,
+-- then a row per room (Kit.Party.Rooms) RoomRowHeight tall: HudIcons' door glyph (IconSize.M), the room's name over its
+-- status, and a HudChips RowAction at the right, as DeskRows says: FREE with BOOK (unavailable while the player has a booking: one per player), BOOKED |
 -- YOU with RELEASE lit (the glyph and status at full strength), or BOOKED with BOOK unavailable. BOOK sends
 -- (Verbs.Book, id), RELEASE Verbs.Release; the rows follow the server's Configuration
 -- ReplicatedStorage.DalbitFood.<Kit.Party.RoomsConfig> (<id>: the booker's name, <id>By: their UserId).
--- Lifetimes: every connection is in `session`, ended when the panel's GUI goes.
--- Values: Kit.Party, Kit.Display. Names: PartyNames.
+-- Lifetimes: every connection is in `session`, ended when the panel's GUI goes; a row action's press connection is on
+-- its own button and goes with the GUI.
+-- Values: Kit.Party, Kit.Display. Names: PartyNames, HudNames, HudIcons.Name.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitNpcs.DeskPanel. Mirror of studio/npc/client/DeskPanel.client.luau
 -- in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -31,14 +32,17 @@ local Scope = require(ReplicatedStorage.DalbitShared.Scope)
 local HudText = require(ReplicatedStorage.DalbitPlayer.HudText)
 local SettingsRules = require(ReplicatedStorage.DalbitPlayer.SettingsRules)
 local EdgeSlot = require(ReplicatedStorage.DalbitPlayer.EdgeSlot)
+local HudNames = require(ReplicatedStorage.DalbitPlayer.HudNames)
+local HudChips = require(ReplicatedStorage.DalbitPlayer.HudChips)
+local HudIcons = require(ReplicatedStorage.DalbitPlayer.HudIcons)
+local HudLines = require(ReplicatedStorage.DalbitPlayer.HudLines)
 local DeskRows = require("./DeskRows")
 local PartyNames = require("./PartyNames")
 local PartyLayout = require("./PartyLayout")
-local PartyLook = require("./PartyLook")
 
 local player = Players.LocalPlayer
 local P, D = Kit.Party, Kit.Display
-local V, INST, KIND, ICON, SIZE = P.Verbs, PartyNames.Inst, PartyNames.ChipKind, PartyNames.Icon, PartyNames.IconSize
+local V, INST, KIND, ICON, SIZE = P.Verbs, PartyNames.Inst, HudNames.ChipKind, HudIcons.Name, HudNames.IconSize
 local food = ReplicatedStorage.DalbitFood
 local remote = food:WaitForChild(Kit.Food.Eat.RemotesName):WaitForChild(P.Remote) :: RemoteEvent
 local rooms = food:WaitForChild(P.RoomsConfig) :: Configuration
@@ -96,7 +100,7 @@ local title: TextLabel = HudText.new("TextLabel", panel, { text = P.DeskTitle, s
 title.LayoutOrder = 1
 title.Size = UDim2.fromOffset(innerW, D.LabelHeight)
 title.TextXAlignment = Enum.TextXAlignment.Left
-PartyLook.rule(panel, innerW).LayoutOrder = 2
+HudLines.rule(panel).LayoutOrder = 2
 
 local list = Instance.new("Frame")
 list.Name = INST.Rooms
@@ -122,7 +126,7 @@ local function holding(): boolean
 	return DeskRows.holds(bys, player.UserId)
 end
 
-type Row = { id: string, glyph: Frame, status: TextLabel, chip: PartyLook.Chip }
+type Row = { id: string, glyph: Frame, status: TextLabel, chip: HudChips.Chip }
 local rows: { Row } = {}
 
 -- a press on a row's action: what DeskRows says the room's row sends now
@@ -142,7 +146,7 @@ local function makeRow(i: number, id: string, name: string)
 	row.Size = UDim2.fromOffset(innerW, P.RoomRowHeight)
 	row.LayoutOrder = i
 	row.Parent = list
-	local glyph = PartyLook.icon(row, ICON.door, SIZE.M, HudText.Role.Secondary)
+	local glyph = HudIcons.new(row, ICON.door, { size = SIZE.M, role = HudText.Role.Secondary })
 	glyph.AnchorPoint = Vector2.new(0, 0.5)
 	glyph.Position = UDim2.fromScale(0, 0.5)
 	local top = (P.RoomRowHeight - nameH - D.Unit - D.LabelHeight) / 2
@@ -155,12 +159,15 @@ local function makeRow(i: number, id: string, name: string)
 	status.Position = UDim2.fromOffset(textX, top + nameH + D.Unit)
 	status.Size = UDim2.fromOffset(textW, D.LabelHeight)
 	status.TextXAlignment = Enum.TextXAlignment.Left
-	local chip = PartyLook.chip(row, { text = P.BookText, kind = KIND.RowAction })
+	local chip = HudChips.chip(row, {
+		text = P.BookText,
+		kind = KIND.RowAction,
+		onActivated = function()
+			press(id)
+		end,
+	})
 	chip.root.AnchorPoint = Vector2.new(1, 0.5)
 	chip.root.Position = UDim2.fromScale(1, 0.5)
-	session:add(chip.root.Activated:Connect(function()
-		press(id)
-	end))
 	table.insert(rows, { id = id, glyph = glyph, status = status, chip = chip })
 end
 for i, room in P.Rooms do
@@ -175,9 +182,9 @@ local function render()
 		local role = if look.strong then HudText.Role.Primary else HudText.Role.Secondary
 		HudText.text(r.status, STATUS_TEXT[look.status])
 		HudText.role(r.status, role)
-		PartyLook.tint(r.glyph, role)
-		PartyLook.text(r.chip, ACTION_TEXT[look.action])
-		PartyLook.state(r.chip, look.state)
+		HudIcons.tint(r.glyph, role)
+		HudChips.text(r.chip, ACTION_TEXT[look.action])
+		HudChips.state(r.chip, look.state)
 	end
 end
 session:add(rooms.AttributeChanged:Connect(function()
