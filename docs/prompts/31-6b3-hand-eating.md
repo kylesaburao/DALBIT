@@ -435,7 +435,7 @@ Two refactors come first, because file ownership is itself a chokepoint:
   drinks, placing and food acts, with no behaviour change and every existing test passing. B1 to B4 can
   then run in parallel files.
 - **E0 (W0): split Life.server.luau** (the user, 2026-10-31: "there should be a task to split up that super
-  file"). See task 6b3-L below. It runs first, before any 6b3 or 6c2 work touches NPC code.
+  file"). See task 6b3-L above. It runs first, before any 6b3 or 6c2 work touches NPC code.
 
 | Sub-task | Scope | Wave | Waits on |
 |---|---|---|---|
@@ -462,7 +462,7 @@ Two refactors come first, because file ownership is itself a chokepoint:
 | D2 | Screen effects: sway, edge blur, swirl, REDUCE MOTION; driven by a test level attribute | W0 | nothing |
 | D3 | Avatar look: rosy cheeks | W0 | nothing |
 | D4 | Server tracker fed by drink events | W1 | C5, B1 |
-| E0 | 6b3-L LIFE SPLIT: Life.server split into modules (below) | W0, first | nothing |
+| E0 | 6b3-L LIFE SPLIT: Life.server split into modules (above) | W0, first | nothing |
 | E1 | Item 42: a tray model in a carrying server's hand (CarryTray exists), with two trays and the ride-along | W0 | nothing (the existing Carry job) |
 | E2 | The new job kinds and their triggers | W1 | C6 |
 | E3 | The dining routine through the B and C APIs, with burns | W1 | E0, B2, B3, Ca |
