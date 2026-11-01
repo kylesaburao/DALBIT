@@ -12,7 +12,7 @@ user asks the director to stop, or before the session ends or compacts.
   are open in the MCP (MOONLIGHT, TestPlace, TestPlace2 to 5); none missing.
 - **Rojo is running and connected (the user confirmed all six):** 34872 main → MOONLIGHT, 34874 TestPlace
   `../k-bbq-roblox-testplace` at 57706425 (b1 skyswitch, moved this session), 34873 TestPlace2 b2356a66 (6b3-b2 with Play fixes, moved this session), 34875 TestPlace3 d230a5ee (b6-kit5 rework, Play 6/6; back with b3; it may only move FORWARD to a commit that keeps both KitPalette paths, i.e. main after b6's turn), 34876 TestPlace4
-  4a08ea40 (b4-staffspeech, moved this session), 34877 TestPlace5 d845644a (b5-s5, moved this session); plus the main auto-pull. Each test checkout serves its untracked
+  db26c566 (b6-clubrig-main for b4's clubrig Play run), 34877 TestPlace5 d845644a (b5-s5, moved this session); plus the main auto-pull. Each test checkout serves its untracked
   `testplace.project.json` (placeId pinned). If the session ends, these background shells stop with it.
 - **Builders b1 to b6 running** as the director's background `builder` subagents, restarted from their
   `docs/builders/<name>.md`, with the unattended rules and each other's ids. A new director starts fresh ones.
