@@ -2,7 +2,9 @@
 -- part helpers. The Build module and build code run through execute_luau require this
 -- module; plan coordinates come from the sibling Plan module (generated from
 -- render_plan.py), and the palette from the sibling KitPalette module, which Kit
--- re-exports as Kit.Palette.
+-- re-exports as Kit.Palette. The values live in ReplicatedStorage.DalbitShared.KitPalette,
+-- the module the clients' copy of Kit finds as its sibling; the server's and Edit's copy
+-- (ServerStorage.DalbitBuild.Kit) finds the forwarder DalbitBuild.KitPalette, which returns it.
 -- Mirror of studio/build/Kit.luau in the project folder.
 local Plan = require(script.Parent.Plan)
 
