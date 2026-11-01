@@ -50,6 +50,9 @@ export type World = {
 	keptBites: (entry: Entry) -> number?,
 	setHeld: (char: Diner, item: string?, kind: string?) -> (),
 	setHand: (char: Diner, utensil: string?, from: string?) -> (),
+	-- C3's Dipped and Wrap (EatFoodWorld's): cleared as a tool is put away
+	setDipped: (char: Diner, dipped: boolean) -> (),
+	setWrap: (char: Diner, wrap: string?) -> (),
 	-- the Tool's copy welded at the hand, the entry held (EatHeldModel's grip); off the hand again (letGo)
 	grip: (char: Diner, carried: Carried) -> boolean,
 	letGo: (char: Diner, entry: Entry) -> (),
@@ -132,12 +135,19 @@ function ToolHold.new(ctx: Ctx, world: World, deps: Deps): Hold
 		world.syncTool(carried, left, total, nil, false)
 	end
 
+	-- the record out of the hand, kept carried: its dip and wrap marks cleared, as a put back clears them
+	local function stow(char: Diner)
+		ctx.stow(char)
+		world.setDipped(char, false)
+		world.setWrap(char, nil)
+	end
+
 	local function putAway(char: Diner): Carried?
 		local carried = out(char)
 		if carried == nil then
 			return nil
 		end
-		ctx.stow(char)
+		stow(char)
 		world.letGo(char, carried.entry)
 		world.holdPose(char, false)
 		world.unequip(char)
@@ -153,7 +163,7 @@ function ToolHold.new(ctx: Ctx, world: World, deps: Deps): Hold
 		elseif rec.tool == true then
 			local carried = out(char)
 			if carried ~= nil then
-				ctx.stow(char)
+				stow(char)
 				world.letGo(char, carried.entry)
 				sync(carried)
 			end
@@ -212,7 +222,7 @@ function ToolHold.new(ctx: Ctx, world: World, deps: Deps): Hold
 		if rec == nil or rec.tool ~= true or rec.source ~= carried.entry then
 			return
 		end
-		ctx.stow(char)
+		stow(char)
 		world.letGo(char, carried.entry)
 		world.holdPose(char, false)
 		sync(carried)

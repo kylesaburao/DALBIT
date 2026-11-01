@@ -205,6 +205,7 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 			return false
 		end
 		carried.tool = tool
+		hold.sync(carried)
 		world.equip(char, tool)
 		hold.equip(char, carried)
 		return true
@@ -488,6 +489,8 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 			if carried.tool == nil then
 				warnOnce("reissue", "a carried " .. carried.kind .. " got no Tool after a respawn: it is lost")
 				finished(carried)
+			else
+				hold.sync(carried)
 			end
 		end
 	end
