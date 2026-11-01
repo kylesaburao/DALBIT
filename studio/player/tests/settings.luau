@@ -110,6 +110,29 @@ test("labels", function()
 	truthy(SettingsRules.label("Music") == "MUSIC", "one word")
 	truthy(SettingsRules.label("ReduceMotion") == "REDUCE MOTION", "two words")
 	truthy(SettingsRules.storeKey("ReduceMotion") == "reduceMotion", "the store key")
+	truthy(SettingsRules.labelOf(R, "ReduceMotion") == "REDUCE MOTION", "no own label: its name's words")
+end)
+
+test("left-handed: a toggle with its own label, off by default, stored and read back", function()
+	local client = table.clone(CLIENT)
+	client.Toggles = "ReduceMotion,LeftHanded"
+	client.Default_LeftHanded = false
+	client.Label_LeftHanded = "LEFT-HANDED"
+	local r = SettingsRules.fromConfig(function(name)
+		return client[name]
+	end)
+	truthy(r.kinds.LeftHanded == "boolean", "a toggle")
+	truthy(r.order[#r.order] == "LeftHanded", "after reduce motion")
+	truthy(r.defaults.LeftHanded == false, "right-handed by default")
+	truthy(SettingsRules.labelOf(r, "LeftHanded") == "LEFT-HANDED", "its own label, hyphen kept")
+	truthy(SettingsRules.labelOf(r, "Music") == "MUSIC", "the others keep their names' words")
+	local ok, v = SettingsRules.check(r, "LeftHanded", true)
+	truthy(ok and v == true, "may be switched on")
+	local stored = SettingsRules.encode(r, { Music = 1, Ambience = 1, Effects = 1, ReduceMotion = false, LeftHanded = true }, VERSION)
+	truthy(stored.leftHanded == true, "stored as leftHanded")
+	truthy(SettingsRules.decode(r, stored, VERSION).LeftHanded == true, "read back")
+	-- a stored table from before the setting: the default
+	truthy(SettingsRules.decode(r, { v = VERSION, music = 1 }, VERSION).LeftHanded == false, "older stores: off")
 end)
 
 -- ---------------------------------------------------------------- the slider
