@@ -162,7 +162,14 @@ end
 function ClubLifeSetup.startDance()
 	S.clubDance = ClubDance.start({
 		Kit = Kit,
-		NpcBody = NpcBody,
+		NpcBody = {
+			-- ClubDance's dancers are ClubLife's NPCs (S.Npc): NpcBody's records, whose action setAction plays
+			setAction = function(npc: S.DanceNpc, track: S.DanceTrack?)
+				NpcBody.setAction(npc :: S.Npc, track)
+			end,
+			loadTrack = NpcBody.loadTrack,
+			facing = NpcBody.facing,
+		},
 		clubState = S.clubState,
 		dalbit = S.dalbit,
 		rng = S.rng,
