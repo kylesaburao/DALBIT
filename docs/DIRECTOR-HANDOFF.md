@@ -8,12 +8,9 @@ user asks the director to stop, or before the session ends or compacts.
 
 ## Live state (2026-10-31 night): read this first
 
-- **All builders and their helpers were stopped by the user (2026-10-31 night), mid-step; the user then said "RESUME" and chose "Compact first, then start": after compaction the director starts six new `builder` subagents b1 to b6 (stopped agents can't be resumed, so the ids below are dead; tell each new builder the others' new ids).** Rojo and the auto-pull
-  still run in the director's session. A resuming director restarts each builder (same name and area) from its
-  `docs/builders/<name>.md` plus the in-flight list below. A builder's file may be behind its last report, so check
-  each named branch and worktree for commits and uncommitted work before redoing anything. b2's
-  Setting.unassign implementer finished just before the stop; its report wasn't read, so check main and branch
-  b2-unassign.
+- **Builders restarted after the user's accidental stop (2026-10-31 night):** six new `builder` subagents b1 to b6
+  were started after compaction from their files plus the in-flight list below, and each has the others' new ids.
+  b2's Setting.unassign is committed on b2-unassign (worktree 43c2d29d; origin 64c71302), for b2 to reconcile.
 - **Running in the director's session (background, keep alive, never restart a connected serve):** Rojo 34872 main →
   MOONLIGHT, 34874 TestPlace (checkout `../k-bbq-roblox-testplace` at 5bd48f71), 34873 TestPlace2 (fcfd84dd), 34875
   TestPlace3 (3437898c), 34876 TestPlace4 (0b415495), 34877 TestPlace5 (54889d73), plus the main auto-pull loop. The
@@ -21,22 +18,22 @@ user asks the director to stop, or before the session ends or compacts.
   places lose Rojo: a new director restarts them and asks the user to reconnect.
 - **Builders: six `builder` subagents of this session** (ids for SendMessage; peers know them). Each area's state is
   in `docs/builders/<name>.md`; `docs/builders/README.md` has the map.
-  - b1 `a2ad878f56d24b89a` TestPlace: NPCs, staff, animation, tipsy, celebrities. In flight: Open-table fix on
+  - b1 `a56d0f174bfb59178` TestPlace: NPCs, staff, animation, tipsy, celebrities. In flight: Open-table fix on
     31-b1-tray (goes to b2), 31-b1-celeb (bugs 7 and 8), wobble rebase and merge. Queued: bug 6 (calls b2's
     Setting.unassign), bug 3 (with b4 for the pit), Life deps retyping, brief 34 (NPC seated poses; generates all
     nine animations into `studio/anim/out/features34`), its section-4 steps.
-  - b2 `a6009c97705683366` TestPlace2 (replaced today; the old b2 is never resumed): food, ordering, MOON shop,
+  - b2 `a2e1d33bd80a3294b` TestPlace2 : food, ordering, MOON shop,
     bars. 6b3-b2 at 6862de3f plus bites2, soju, trayjob and unassign implementers. Next: merge them, b1's tray, main
     after b3's stage 2, new files to 0, TestPlace2 run, bugs 1, 4 and 5, scripts to main after each owner's OK
     (b1 FoodBus, b3 settings files, b6 Kit), then its section-4 steps.
-  - b3 `a63eea006d635805e` TestPlace3: player features and sound. Stage 2: sound and emotes merged; settings
+  - b3 `a5e3f78be0de5136f` TestPlace3: player features and sound. Stage 2: sound and emotes merged; settings
     8ce49772, moon c31524f9 and the any-fix go as one combined sha → the director moves TestPlace3 → Play smoke
     (incl. client string requires) → main. Then brief 34, then section 4.
-  - b4 `ae4f49e80757ba4ab` TestPlace4: the ECLIPSE club. Wave 2 (server, clientsmall, rig, clublife, dancehud) stacks
+  - b4 `a31c9beb9be690121` TestPlace4: the ECLIPSE club. Wave 2 (server, clientsmall, rig, clublife, dancehud) stacks
     into one branch → full suite → TestPlace4 Play run → main. Then brief 34, the StaffSpeech wiring, section 4.
-  - b5 `af953fac68ae583d3` TestPlace5: lifts, sky, streets, display. Streets any-fix merges alone; then a combined
+  - b5 `ac451968dafee8359` TestPlace5: lifts, sky, streets, display. Streets any-fix merges alone; then a combined
     sky+lifts sha → the director moves TestPlace5 → Play run → main. Then brief 34, bug 8's panel reason, section 4.
-  - b6 `a0ab1b55a674bdfb2` no test place: building code, gate tools, loose service scripts. In flight: the gate's
+  - b6 `ad51bf0f06404b6d6` no test place: building code, gate tools, loose service scripts. In flight: the gate's
     `:: any` count, C2, C5 (redirected to BuildNames), generator strict headers, the shared Kit loader, the lounger
     side tables (bug 2, with Plan list spacing). Queued: section-4 step 1 (DalbitShared helpers, BuildNames),
     rave.sh throughput, brief 34's LED surfaces, the remaining chunks. Building-code changes ride the integration
