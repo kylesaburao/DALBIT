@@ -54,6 +54,7 @@ local HudChips = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForC
 - `HudChips.chip(parent, opts) -> Chip`: opts `text?`, `icon?` (HudIcons name, `IconSize.S`), `kind` (ChipKind,
   default Chip), `state` (default Rest), `accent?`, `fill?` (true: the accent at 20% inside, b4's playing dance),
   `ink?` (true: an ink #121212 face instead of the 85% glass), `height?` (px, default ChipHeight; photo's 48),
+  `maxWidth?` (px, Chip only: the chip fits its words up to maxWidth, then stays that wide and its label is cut short at the end; b1's invite picker, b2's GIFT chips),
   `size?` (the label's HudText.Size, default Chip; photo's Control), `key?` (a key cap after the label, RowGap apart:
   photo's UP [E]), `face?` (the label's `HudText.Face`, default Hud; World for an in-world chip such as the tablet's MENU
   button; the key cap and icon are unchanged), `onActivated?`. `root` is a TextButton; `icon` and `key` are the drawn

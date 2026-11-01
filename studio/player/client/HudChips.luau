@@ -11,6 +11,8 @@
 --     of the glass), `height?` (px; default ChipHeight), `size?` (the label's HudText.Size; default Chip), `key?` (a
 --     HudChips.key cap after the label, RowGap apart: photo mode's UP [E]), `face?` (the label's HudText.Face; default
 --     Hud; World for an in-world chip, the tablet's MENU button; the key cap and icon keep theirs), `onActivated?`.
+--     `maxWidth?` (px, a Chip only): the chip grows to fit its words up to maxWidth, past which it stays maxWidth wide and
+--     its label is cut short at its end (one line, TextTruncate AtEnd), the side padding, icon and key cap kept inside.
 --     `root` is a TextButton; `icon` and `key` are the drawn icon and cap when asked for. Corners fully round.
 --     Shapes: Chip `height` tall, ChipPaddingX each side of its label, as wide as its content (AutomaticSize X);
 --     RowAction RowActionWidth wide, label centred; Footer and Cancel its parent's width, label centred (Cancel: the CancelFill face and a matching
@@ -57,6 +59,7 @@ export type ChipOptions = {
 	size: string?,
 	key: string?,
 	face: HudText.Face?,
+	maxWidth: number?,
 	onActivated: (() -> ())?,
 }
 
@@ -258,6 +261,27 @@ local function shape(root: TextButton, kind: HudNames.ChipKind, h: number)
 	end
 end
 
+-- caps a Chip at `maxWidth` px: the root's MaxSize, and the label's MaxSize the room left beside the padding, icon, key
+-- cap (at least KeyCapSize) and the gaps, its text cut at the end
+local function capWidth(chip: Chip, maxWidth: number)
+	local cap = Instance.new("UISizeConstraint")
+	cap.MaxSize = Vector2.new(maxWidth, math.huge)
+	cap.Parent = chip.root
+	local gap = HudLook.number(N.RowGap)
+	local room = maxWidth - 2 * HudLook.number(N.ChipPaddingX)
+	if chip.icon ~= nil then
+		room -= HudLook.iconPx(HudNames.IconSize.S) + gap
+	end
+	if chip.key ~= nil then
+		room -= HudLook.number(N.KeyCapSize) + gap
+	end
+	local fit = Instance.new("UISizeConstraint")
+	fit.MaxSize = Vector2.new(math.max(room, 0), math.huge)
+	fit.Parent = chip.label
+	chip.label.TextWrapped = false
+	chip.label.TextTruncate = Enum.TextTruncate.AtEnd
+end
+
 function HudChips.chip(parent: Instance?, opts: ChipOptions): Chip
 	local kind: HudNames.ChipKind = if opts.kind ~= nil then opts.kind else ChipKind.Chip
 	local root: TextButton = HudText.new("TextButton", nil, { text = "" })
@@ -298,6 +322,13 @@ function HudChips.chip(parent: Instance?, opts: ChipOptions): Chip
 	}
 	if chip.filled and chip.accent == nil then
 		warn("HudChips.chip: fill without an accent; its face stays the glass")
+	end
+	if opts.maxWidth ~= nil then
+		if kind == ChipKind.Chip then
+			capWidth(chip, opts.maxWidth)
+		else
+			warn("HudChips.chip: maxWidth applies to a Chip only; this kind keeps its own width")
+		end
 	end
 	HudChips.state(chip, if opts.state ~= nil then opts.state else State.Rest)
 	root.Parent = parent
