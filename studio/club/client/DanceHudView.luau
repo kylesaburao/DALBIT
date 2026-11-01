@@ -6,8 +6,9 @@
 -- The disc: EdgeDisc (the note icon, the hover label DANCE, the violet ring while lit), at its EdgeSlot place on the
 -- right edge, clear of the thumbstick (bottom left) and the jump button (bottom right). It sits under the GUI's UIScale,
 -- so its root stays ButtonSize and EdgeSlot places it in the GUI's own units.
--- The panel: a CanvasGroup PanelWidth wide (so it fades whole) holding the ink sheet (PanelColor at PanelTransparency,
--- its BorderThickness edge line at PanelEdgeTransparency, CornerRadius), inset by the edge line so it is not clipped;
+-- The panel: a plain transparent Frame (no CanvasGroup, so its controls take the pointer at once) PanelWidth wide,
+-- shown at once, holding the ink sheet (PanelColor at PanelTransparency, its BorderThickness edge line at
+-- PanelEdgeTransparency, CornerRadius), inset by the edge line;
 -- left of the disc, centred on it as far as the screen's margins allow. PanelPadding inside the sheet, with the
 -- ScrollGutter added on the right; SectionGap between its sections. The sheet holds the head, which stays: the tab
 -- track (HudTracks.tabs); the controls row (RANDOM, a HudChips RowAction, at the left; GLOWSTICKS and its
@@ -88,7 +89,7 @@ export type View = {
 	gui: ScreenGui,
 	uiScale: UIScale,
 	disc: EdgeDisc.Disc,
-	panel: CanvasGroup,
+	panel: Frame,
 	glass: Frame,
 	head: Frame,
 	body: ScrollingFrame,
@@ -107,8 +108,8 @@ export type View = {
 }
 
 -- the panel, its ink sheet, the head and the body
-local function sheet(w: Widgets, c: Config): (CanvasGroup, Frame, Frame, ScrollingFrame, UIListLayout)
-	local panel = Instance.new("CanvasGroup")
+local function sheet(w: Widgets, c: Config): (Frame, Frame, Frame, ScrollingFrame, UIListLayout)
+	local panel = Instance.new("Frame")
 	panel.Size = UDim2.fromOffset(c.panelW, 0)
 	panel.AutomaticSize = Enum.AutomaticSize.Y
 	panel.AnchorPoint = Vector2.new(1, 0.5)

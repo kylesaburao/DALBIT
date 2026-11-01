@@ -38,8 +38,10 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
   6. **A green run stays valid when main gains only other files** (the user, 2026-11-01, after a builder reran its
      full suite three times as other merges landed: "Merge if no shared files"). If main moved after the candidate's
      green heavy run, merge main in; if the merge is clean and main's new commits change no file the candidate also
-     changes, rerun only the candidate's own suites (`run_suites.py --only`) and fast-forward. A full heavy run again
-     only when main changed a file the candidate also changed, or the merge had conflicts.
+     changes, rerun only the candidate's own suites (`run_suites.py --only`) and fast-forward. A shared file whose
+     merge is clean and where main changed no line or entry the candidate itself changed (for example other entries
+     in Kit.luau) counts as not shared (the user, 2026-11-01: "Yes, relax it"). A full heavy run again only when the
+     merge had conflicts, or main changed a line or entry the candidate also changed.
 - **One machine-wide pool of cores minus 2 slots** (the user, 2026-11-01: "What I intended was MAX_CPU_CORES - 2
   parallel "threads" could be happening at the same time, instead of an insane 1 thread at a given time"): every
   gate luau-lsp worker and every suite process takes one slot from `studio/gates/machine_lock.py`'s pool, shared by

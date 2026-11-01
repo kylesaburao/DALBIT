@@ -48,6 +48,8 @@
 --   HudLayout.listPress(selected, index, repress) -> whether a press on a list box's option `index` reaches its
 --     onSelect: always for an option not selected; for the selected one only when the list takes a re-press
 --     (`repress`, a list whose selected option is also a live action, as VISIT's act on stage).
+--   HudLayout.estimateWidth(text, px, advance) -> a one-row text's width when it can't be measured: its characters
+--     (UTF-8; bytes when not valid UTF-8) times its text size `px` times `advance` (Kit.Display.TextAdvanceEstimate).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudLayout. Mirror of studio/player/client/HudLayout.luau in the
 -- project folder.
 local HudLayout = {}
@@ -244,6 +246,11 @@ end
 
 function HudLayout.listPress(selected: number?, index: number, repress: boolean): boolean
 	return selected ~= index or repress
+end
+
+function HudLayout.estimateWidth(text: string, px: number, advance: number): number
+	local chars = utf8.len(text)
+	return (if chars ~= nil then chars else #text) * px * advance
 end
 
 return HudLayout

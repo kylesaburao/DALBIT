@@ -26,7 +26,8 @@
 -- the gamepad button's on a gamepad, and Kit.Player.PromptTapWord as a word (the label size, Secondary) on touch. A
 -- prompt's ActionText and ObjectText are followed while it is shown.
 -- Input: a Custom prompt has no Roblox button, so while ClickablePrompt is on the pill is a button: a touch or a click
--- on it holds the prompt (InputHoldBegin) until released (InputHoldEnd). Keys and gamepad buttons stay Roblox's.
+-- on it holds the prompt (InputHoldBegin) until that input is released, on the pill or off it (InputHoldEnd). Keys and
+-- gamepad buttons stay Roblox's.
 -- A prompt with a HoldDuration shows its hold as a fill (Led at HighlightTransparency) growing across the pill over
 -- HoldDuration from PromptButtonHoldBegan, cleared on PromptButtonHoldEnded and Triggered.
 -- Every Instance and connection of a drawn prompt lives in its Scope, cleaned when it hides; the script's own end with
@@ -37,6 +38,7 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local HousePromptRules = require("./HousePromptRules")
@@ -250,7 +252,8 @@ local function wordsOf(prompt: ProximityPrompt, action: TextLabel, sub: TextLabe
 	HudText.text(sub, if line ~= nil then line else "")
 end
 
--- a touch or click on the pill holds the prompt until released, while ClickablePrompt is on
+-- a touch or click on the pill holds the prompt until that input is released, on the pill or anywhere else
+-- (UserInputService.InputEnded, connected only while held, as HudInputs' drag), while ClickablePrompt is on
 local function press(face: Frame, prompt: ProximityPrompt, scope: Scope.Scope)
 	local button = Instance.new("ImageButton")
 	button.Size = UDim2.fromScale(1, 1)
@@ -260,22 +263,32 @@ local function press(face: Frame, prompt: ProximityPrompt, scope: Scope.Scope)
 	button.Active = prompt.ClickablePrompt
 	button.ZIndex = face.ZIndex + 1
 	button.Parent = face
-	local held = false
+	local held: InputObject? = nil -- the touch or mouse button holding the prompt
+	local ended: RBXScriptConnection? = nil
 	local function release()
-		if held then
-			held = false
+		if ended ~= nil then
+			ended:Disconnect()
+			ended = nil
+		end
+		if held ~= nil then
+			held = nil
 			prompt:InputHoldEnd()
 		end
 	end
 	scope:add(button.InputBegan:Connect(function(input: InputObject)
-		if PRESS[input.UserInputType] == true and prompt.ClickablePrompt and not held then
-			held = true
+		if PRESS[input.UserInputType] == true and prompt.ClickablePrompt and held == nil then
+			held = input
+			ended = UserInputService.InputEnded:Connect(function(over: InputObject)
+				local by = held
+				local mouse = Enum.UserInputType.MouseButton1
+				if
+					by ~= nil
+					and HousePromptRules.endsHold(over == by, by.UserInputType == mouse, over.UserInputType == mouse)
+				then
+					release()
+				end
+			end)
 			prompt:InputHoldBegin()
-		end
-	end))
-	scope:add(button.InputEnded:Connect(function(input: InputObject)
-		if PRESS[input.UserInputType] == true then
-			release()
 		end
 	end))
 	scope:add(release)

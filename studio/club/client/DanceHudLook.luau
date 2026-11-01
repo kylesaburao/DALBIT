@@ -21,14 +21,13 @@
 --                                   THROW shown in ECLIPSE with glowsticks on (DanceHudRules.showThrow), Unavailable
 --                                   while its cooldown runs (env.throwReady)
 --   look.showTab(i)                 opens tab i: its grid shown, the body scrolled to the top
---   look.showPanel(show)            opens (on the tab of the dance playing, if any; fading in) or closes the panel
+--   look.showPanel(show)            opens (on the tab of the dance playing, if any; at once) or closes the panel
 --   look.watchRig() -> { RBXScriptConnection }   finds the Rig in the Building, now and as it streams in; the caller
 --                                   holds the Building's watch and ends it with the HUD; the Rig's own connections
 --                                   (its stream-out watch, its Swell) drop on the GUI's Destroying
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceHudLook. Mirror of studio/club/client/DanceHudLook.luau in the
 -- project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 
 local N = require("./DanceHudNames")
 local DanceHudConfig = require("./DanceHudConfig")
@@ -219,10 +218,8 @@ function DanceHudLook.new(env: Env): Look
 			if i ~= nil then
 				look.showTab(i)
 			end
-			view.panel.GroupTransparency = 1
 			view.panel.Visible = true
 			DanceHudView.rescale(view, c, player)
-			TweenService:Create(view.panel, c.fade, { GroupTransparency = 0 }):Play()
 		else
 			view.panel.Visible = false
 		end

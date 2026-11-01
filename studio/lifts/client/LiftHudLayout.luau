@@ -20,6 +20,13 @@
 --   LiftHudLayout.place(viewH, usable, width, floors, labelW, figureW, s, d) -> Placement
 --   LiftHudLayout.trail(dir, s) -> { Step }: the arrow's copies, farthest first, the arrow itself last
 --   LiftHudLayout.label(key, en) -> a floor button's words: its number and its English name
+--   LiftHudLayout.texts(floors, numberOf, enOf) -> (chips, figures): every text the HUD can measure for any list of
+--       floors (keys among floors): each floor's chip words (label) and every figure LiftGui.figures can give for one
+--       (each floor's key, and each number from the lowest floor's to the highest's), each once
+--   LiftHudLayout.widths(keys, numberOf, enOf, chipW, titleW) -> (labelW, figureW, complete): the widest chip words of
+--       keys and the widest figure a ride among them shows, from measured widths (chipW: chip words -> px at
+--       ChipTextSize; titleW: figure -> px at TitleTextSize); complete is false while any of them is unmeasured (its
+--       width counts 0)
 -- `s` is a Spec (Kit.Lifts.Hud's values and the Kit.Display values LiftGui.Look lacks, by those names); `d` is
 -- LiftGui.Look (Kit.Display's spacing system and arrow).
 -- Types: Spec, Layout, Placement, Step.
@@ -209,6 +216,61 @@ function LiftHudLayout.label(key: string, en: string): string
 		return key
 	end
 	return key .. LABEL_JOIN .. en
+end
+
+-- text into out unless seen has it
+local function once(out: { string }, seen: { [string]: boolean }, text: string)
+	if seen[text] == nil then
+		seen[text] = true
+		table.insert(out, text)
+	end
+end
+
+function LiftHudLayout.texts(
+	floors: { string },
+	numberOf: (string) -> number,
+	enOf: (string) -> string
+): ({ string }, { string })
+	local chips, figures = {}, {}
+	local chipSeen, figureSeen = {}, {}
+	local lo, hi = math.huge, -math.huge
+	for _, key in floors do
+		once(chips, chipSeen, LiftHudLayout.label(key, enOf(key)))
+		once(figures, figureSeen, key)
+		local n = numberOf(key)
+		lo, hi = math.min(lo, n), math.max(hi, n)
+	end
+	for n = lo, hi do
+		once(figures, figureSeen, tostring(n))
+	end
+	return chips, figures
+end
+
+function LiftHudLayout.widths(
+	keys: { string },
+	numberOf: (string) -> number,
+	enOf: (string) -> string,
+	chipW: { [string]: number },
+	titleW: { [string]: number }
+): (number, number, boolean)
+	local labelW, figureW, complete = 0, 0, true
+	for _, key in keys do
+		local width = chipW[LiftHudLayout.label(key, enOf(key))]
+		if width ~= nil then
+			labelW = math.max(labelW, width)
+		else
+			complete = false
+		end
+	end
+	for _, figure in LiftGui.figures(keys, numberOf) do
+		local width = titleW[figure]
+		if width ~= nil then
+			figureW = math.max(figureW, width)
+		else
+			complete = false
+		end
+	end
+	return labelW, figureW, complete
 end
 
 return table.freeze(LiftHudLayout)
