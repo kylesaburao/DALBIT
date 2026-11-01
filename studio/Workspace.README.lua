@@ -3601,17 +3601,22 @@ Loading arrive (ServerScriptService.DalbitDisplay.Display publishes
 Kit.Display and Kit.Loading there), Kit.Display's black glass lies over it
 and the wordmark fades in (the HUD spec's panel 18): 달빛 over MOONLIGHT,
 both through HudText in the HUD face (the Hangul in Roblox's built-in
-Korean fallback), in LED white, 달빛 at KoreanTextSize (112) over MOONLIGHT
-at LatinTextSize (48), LineGap (12) apart, px at Kit.Display's
-ReferenceHeight scaled by the viewport's height and shrunk to MarkWidth
-(0.8) of its width on a narrow screen; behind each line a faint glow, the
-same words in the Disabled text role a few px taller. It sits
-above every house GUI (DisplayOrder) and over the topbar's inset. It holds
+Korean fallback), in LED white, 달빛 at KoreanTextSize over MOONLIGHT
+at LatinTextSize, LineGap apart, px at Kit.Loading's ReferenceHeight (the
+height the spec draws the whole screen at, so the wordmark keeps the spec's
+share of the screen), scaled by the viewport's height and shrunk to
+MarkWidth of its width on a narrow screen, its middle on the screen's
+middle (LoadingRules holds the geometry). Behind each line a soft glow, no
+copy of the words: GlowLayers round plates in the LED colour, each a step
+wider, out to KoreanGlow or LatinGlow past the line's ink and together
+KoreanGlowPeak or LatinGlowPeak opaque. It sits
+above every house GUI (DisplayOrder) and over the topbar's inset (so a
+GuiObject's AbsolutePosition there reads the inset above where it is drawn). It holds
 until the game is loaded and the local character stands on a floor or sits
 in a seat (the floor round the spawn has streamed in; LoadingRules, test
 studio/first/tests/loading_rules.luau) and the wordmark has held at full
-for HoldTime (2 s) after its fade in, at most MaxWait (30 s) from the
-start, then fades out over FadeTime (1 s) and is destroyed. Nothing is
+for HoldTime after its fade in, at most MaxWait from the start, then fades
+out over FadeTime and is destroyed. Nothing is
 copied into ReplicatedFirst: if the Kit values are not there once the
 game has loaded, the black sheet goes at once.
 No middle dot (U+00B7) anywhere in the game: no sign, label, UI text or
