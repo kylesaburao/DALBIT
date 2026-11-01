@@ -167,7 +167,7 @@
   "studio/player/client/HudText.luau": {"strict": false, "literals": 1, "analyze": 29, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/player/client/Mixer.client.luau": {"strict": false, "literals": 7, "analyze": 24, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/player/client/MixerGraph.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
-  "studio/player/client/MoonHud.client.luau": {"strict": false, "literals": 12, "analyze": 172, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/player/client/MoonHud.client.luau": {"strict": false, "literals": 11, "analyze": 172, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/player/client/MoonNames.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/player/client/MoonRules.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/player/client/PhotoCamera.client.luau": {"strict": false, "literals": 8, "analyze": 119, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},

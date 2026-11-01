@@ -719,7 +719,7 @@ local function refreshEvents()
 end
 refreshEvents()
 
-gui.Parent = player:WaitForChild("PlayerGui")
+gui.Parent = player:WaitForChild(MoonNames.Roblox.PlayerGui)
 
 -- ---------------------------------------------------------------- the header and the shown tab
 local function drawHeader()
