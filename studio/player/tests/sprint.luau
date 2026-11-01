@@ -1,12 +1,14 @@
 -- Offline tests for the local player's WalkSpeed rule (the pure module studio/player/client/SprintRules.luau, with the
 -- tipsy walk speed from studio/player/client/Tipsy.luau on the repo's Kit; contract C5,
--- docs/detail-notes/6b/6b3-c5-tipsy.md). Run from the repo root:
+-- docs/detail-notes/6b/6b3-c5-tipsy.md), and that every Config attribute name Sprint.client reads
+-- (studio/player/client/SprintNames.luau's Attr) is a Kit.Player key. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/sprint.luau kit studio/npc/tests/kit.luau
 -- (Kit's source and the stubs' host are its arguments, loaded by kit_arg.luau beside this file). It prints one line
 -- per test and the totals; it exits with an error when a test fails. Every expectation is derived from Kit's values.
 local Kit = require("./kit_arg").load(...)
 local Tipsy = require("../client/Tipsy")
 local SprintRules = require("../client/SprintRules")
+local SprintNames = require("../client/SprintNames")
 
 local R = Kit.Food.Tipsy
 local SCALE = Kit.Player.SprintScale
@@ -69,6 +71,13 @@ test("write: only while the WalkSpeed is sprint's own, and only a change", funct
 	eq(SprintRules.write(SPAWN / 3, SPAWN, SPAWN, SPAWN * SCALE), nil, "a cutscene's value is kept")
 	eq(SprintRules.write(TIPSY, TIPSY, SPAWN, TIPSY), nil, "no change, no write")
 	eq(SprintRules.write(SPAWN, TIPSY, SPAWN, TIPSY), TIPSY, "a system putting the spawn base back hands it over")
+end)
+
+test("SprintNames.Attr: each name is a Kit.Player key, as Sprint.server publishes it", function()
+	for key, name in SprintNames.Attr do
+		eq(key, name, "Attr." .. key .. " is its own key")
+		assert(Kit.Player[name] ~= nil, "Kit.Player has no " .. name)
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
