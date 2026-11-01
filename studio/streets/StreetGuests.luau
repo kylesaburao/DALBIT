@@ -1,3 +1,4 @@
+--!strict
 -- The hand-off of the house's leaving guests to the street (phase 5o, b4's; brief 14 §5 and the director's call: a
 -- leaving party rides down, steps out at the street floor and walks off, so nobody despawns in view). One table shared
 -- by its two users on the server: Life (6a) hands a guest's body over once its car has opened at the street; the
@@ -14,15 +15,27 @@
 -- Mirror of studio/streets/StreetGuests.luau in the project folder.
 local ServerStorage = game:GetService("ServerStorage")
 
-local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
+local N = require(script.Parent.StreetNames)
+-- found by name, so untyped here (as LifeDeps reads it)
+local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.Kit)) :: any
 
-local StreetGuests = { pending = {}, count = 0, ready = false }
+-- an NpcBody record (NpcBody.spawn's), as Life hands it over: the fields the Streets script reads and sets
+export type Guest = {
+	model: Model,
+	root: BasePart,
+	humanoid: Humanoid,
+	align: AlignOrientation,
+	cfg: any,
+	group: string?,
+}
+
+local StreetGuests = { pending = {} :: { Guest }, count = 0, ready = false }
 
 function StreetGuests.room(n: number): boolean
 	return StreetGuests.ready and StreetGuests.count + n <= Kit.Streets.GuestMax
 end
 
-function StreetGuests.hand(npc)
+function StreetGuests.hand(npc: Guest)
 	StreetGuests.count += 1
 	table.insert(StreetGuests.pending, npc)
 end

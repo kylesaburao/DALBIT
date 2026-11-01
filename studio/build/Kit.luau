@@ -2984,6 +2984,12 @@ do
 	d.UMBRELLA_CROWN = 1.2     -- the crown's side over the canopy
 	d.UMBRELLA_CROWN_H = 0.6   -- its height
 	d.UMBRELLA_FINIAL = 0.25   -- the finial's height
+	-- a lounger side table (Plan.LOUNGER_TABLE_X, Fitout.loungeTable on legs): its legs' sabots stand clear of an
+	-- umbrella's stone base round the pole through its middle, and the table inside its gap between two loungers
+	assert(Plan.LOUNGER_TABLE_HALF - d.TABLE_BASE_INSET - (d.STOOL_LEG_FOOT / 2 + d.COLLAR_D) > d.UMBRELLA_BASE / 2,
+		"Plan.LOUNGER_TABLE_HALF: the side table's legs stand on an umbrella's base")
+	assert(Plan.LOUNGER_TABLE_HALF < (Plan.LOUNGER_X[2] - Plan.LOUNGER_X[1]) / 2 - Plan.LOUNGER_HALF,
+		"Plan.LOUNGER_TABLE_HALF: the side table is wider than the gap between loungers")
 	d.VALANCE_T = d.FABRIC_T   -- the valance: the fabric's thickness
 	d.VALANCE_H = 0.5          -- its drop
 	d.PINE_H = 14              -- a pine's height over the grass (the angular trees' PLANTER_TREE_H, less)
@@ -9445,6 +9451,20 @@ Kit.Detail.SKY_SPILL_REACH = 0.75
 -- Brightness times the wake (0 by day). Range: the engine's most.
 Kit.Light.SkySpill = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = 0.8, Range = 60, Angle = 120,
 	Shadows = false }
+
+-- ======== brief 34: the city screens on the skyline towers (docs/detail-notes/b5-features-design.md item 18) ========
+-- Each screen (studio/context's CityScreens, at ContextPlan.SCREENS' rectangles) is a dark LED backing inside a closed
+-- trim frame in its tower's own finish, standing off the tower's face past its slab edges. The screen client draws on
+-- the backing's Front face (BuildNames.CityScreens); the build gives it no light and no SurfaceGui.
+Kit.CityScreen = {
+	-- the unlit backing: matte black, a built-in material
+	Backing = Kit.Palette.Hood,
+	-- the frame members: width in the face plane and depth out from the face
+	Frame = 1,
+	Depth = 1,
+	-- the backing's front face sits this far behind the frame's front face, a reveal seen from afar
+	Inset = 0.25,
+}
 
 -- The food loop's grills (phase 6b1, brief 22 item 7; docs/detail-notes/6b/interfaces.md): the names the Build gives a
 -- grill Part and the food runtime (ServerScriptService.DalbitFood: Tables, Setting) reads. A grill is a Part tagged Tag,

@@ -3,8 +3,9 @@
 -- source text and loaded in a shim environment (plain stand-ins for script, require, Color3, Enum,
 -- Vector3; the part helpers are never called). Run from the repo root:
 --   python3 studio/gates/tests/joints_test.py
--- The third argument (optional) is another Kit to compare against: every value it defines must be
--- unchanged in the Kit under test (the helper is opt-in: nothing that exists changes).
+-- The third argument (optional) is the Kit at the branch's fork point: every value it defines in Kit.Detail and
+-- Kit.Joint, the values the joint helper can affect, must be unchanged in the Kit under test (the helper is opt-in:
+-- nothing that exists changes). Other Kit sections are reviewed through their briefs.
 -- Prints one line per check and "ALL PASS" or the failures; errors on a failure.
 local planSrc, kitSrc, baseSrc = ...
 assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source as arguments (see the header)")
@@ -682,7 +683,9 @@ do
 	check(#J.coplanar({ wall, sign }).overlaps == 0, "faces across a swing door's boundary are not compared")
 end
 
--- 9. Kit is otherwise unchanged (the helper is opt-in) -------------------------------------------
+-- 9. Kit's joint values are otherwise unchanged (the helper is opt-in) -----------------------------
+-- the Kit sections the base-Kit guard compares: the values the joint helper can affect
+local GUARDED = { "Detail", "Joint" }
 -- values changed on purpose, each with its DECISIONS row
 local CHANGED = {
 	["Kit.Detail.INLAY_STEP"] = "COPLANAR_SET: an inlay or a top's ring stands past COPLANAR_TOL (DECISIONS 5j-40)",
@@ -749,8 +752,9 @@ local function keyName(k)
 	table.sort(parts)
 	return "{" .. table.concat(parts, ", ") .. "}"
 end
--- the paths of the base Kit's values that differ in the Kit under test (values it adds are not compared)
-local function compareKits(base, kit, changed)
+-- the paths of the base Kit's values in the named sections that differ in the Kit under test (values it adds are not
+-- compared)
+local function compareKits(base, kit, changed, sections)
 	local diffs = {}
 	local function same(a, b, path, seen)
 		if type(a) ~= type(b) then
@@ -781,10 +785,8 @@ local function compareKits(base, kit, changed)
 			table.insert(diffs, path)
 		end
 	end
-	for k, v in base do
-		if k ~= "Plan" then
-			same(v, kit[k], "Kit." .. tostring(k), {})
-		end
+	for _, k in sections do
+		same(base[k], kit[k], "Kit." .. k, {})
 	end
 	return diffs
 end
@@ -797,18 +799,34 @@ do
 		return load(palette .. "return { Palette = P, Kind = " .. kind .. " }", "KitSelfTest")
 	end
 	local equal = '{ [P.Red] = "leaf", [P.Green] = "heap" }'
-	local d = compareKits(synth(equal), synth(equal), {})
+	local sections = { "Palette", "Kind" }
+	local d = compareKits(synth(equal), synth(equal), {}, sections)
 	check(#d == 0, "compare: two loads of equal table-keyed data match (" .. #d .. " differ)")
-	d = compareKits(synth(equal), synth('{ [P.Red] = "cube", [P.Green] = "heap" }'), {})
+	d = compareKits(synth(equal), synth('{ [P.Red] = "cube", [P.Green] = "heap" }'), {}, sections)
 	check(#d == 1 and string.find(d[1], "table: ", 1, true) == nil,
 		"compare: a changed value under a table key differs, by a content path (" .. table.concat(d, ", ") .. ")")
-	d = compareKits(synth(equal), synth('{ [P.Red] = "leaf" }'), {})
+	d = compareKits(synth(equal), synth('{ [P.Red] = "leaf" }'), {}, sections)
 	check(#d == 1, "compare: a table key on one side only differs (" .. table.concat(d, ", ") .. ")")
+end
+
+-- the guard's scope, on small Kits with a guarded section each and one outside them
+do
+	local function synth(detail, joint, celeb)
+		return load(string.format("return { Detail = { STEP = %s }, Joint = { GAP = %s }, Celeb = { CAP = %s } }",
+			detail, joint, celeb), "KitScopeTest")
+	end
+	local base = synth("1", "2", "3")
+	local d = compareKits(base, synth("5", "2", "3"), {}, GUARDED)
+	check(#d == 1, "compare: a changed Kit.Detail value differs (" .. table.concat(d, ", ") .. ")")
+	d = compareKits(base, synth("1", "5", "3"), {}, GUARDED)
+	check(#d == 1, "compare: a changed Kit.Joint value differs (" .. table.concat(d, ", ") .. ")")
+	d = compareKits(base, synth("1", "2", "5"), {}, GUARDED)
+	check(#d == 0, "compare: a changed Kit.Celeb value is outside the guard (" .. #d .. " differ)")
 end
 
 if baseSrc then
 	local Base = load(baseSrc, "KitBase", Plan)
-	local diffs = compareKits(Base, Kit, CHANGED)
+	local diffs = compareKits(Base, Kit, CHANGED, GUARDED)
 	local added = {}
 	for k in Kit.Detail do
 		if Base.Detail[k] == nil then
@@ -816,7 +834,7 @@ if baseSrc then
 		end
 	end
 	table.sort(added)
-	check(#diffs == 0, "every value of the base Kit is unchanged (" .. #diffs .. " differ" ..
+	check(#diffs == 0, "every Kit.Detail and Kit.Joint value of the base Kit is unchanged (" .. #diffs .. " differ" ..
 		(#diffs > 0 and (": " .. table.concat(diffs, ", ")) or "") .. "); new Detail: " .. table.concat(added, ", "))
 end
 

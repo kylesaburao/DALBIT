@@ -1,3 +1,4 @@
+--!strict
 -- The moon as a moon jar (dalhangari; brief 15 item 33): a Joseon white porcelain jar seen face on, glowing, its milky
 -- glaze drifting between ivory and milk-white, cool where it pools, with a faint crackle, kiln blush, a join round the
 -- belly and the maria as soft shadows in the porcelain; a mosaic of tiles on two base discs, the jar's halves, whose
@@ -35,17 +36,20 @@ local K, D = Kit.Moon, Kit.Detail
 local Moon = {}
 Moon.Plan = MoonPlan
 
+-- A moon's use (Kit.Moon.Hall, Kit.Moon.LiftHall): its plan's cells across the disc and its colour scale.
+export type Use = { Cells: number, Scale: number }
+
 local OPTS = { decor = true, CastShadow = false }
 local HALVES = { K.Upper, K.Lower }
 
 -- tone k's finish at colour scale s
-local function finish(k, s)
+local function finish(k: number, s: number)
 	local t = MoonPlan.TONES[k]
 	return { K.Material, Color3.fromRGB(math.round(t[1] * s), math.round(t[2] * s), math.round(t[3] * s)) }
 end
 
-function Moon.build(parent, centre, radius, facing, front, use)
-	use = use or K.Hall
+function Moon.build(parent: Instance, centre: { number }, radius: number, facing: number, front: number, useOpt: Use?)
+	local use: Use = if useOpt ~= nil then useOpt else K.Hall
 	local plan = MoonPlan.PLANS[use.Cells]
 	assert(plan, "Moon.build: MoonPlan has no plan of " .. tostring(use.Cells) .. " cells: re-run moon_plan.py")
 	for h, half in HALVES do
@@ -60,26 +64,50 @@ function Moon.build(parent, centre, radius, facing, front, use)
 	local set = D.COPLANAR_SET
 	assert(K.BezelD > set, "Moon.build: the bezel's face must stand behind the lower base's")
 	assert(facing * (yBase - yBack) > 2 * (K.BezelD + set), "Moon.build: the disc is too shallow for its parts")
-	local s = K.Material == Enum.Material.Neon and use.Scale or 1
+	local s = if K.Material == Enum.Material.Neon then use.Scale else 1
 	local model = Instance.new("Model")
 	model.Name = "MoonDisc"
 	-- a point u across the unit disc in plan x: from the viewer's left, so against facing
-	local function px(u)
+	local function px(u: number): number
 		return x - facing * u * radius
 	end
 	local carrier
 	for h, half in HALVES do
 		local inset = (h - 1) * set * facing
 		local u, v = half[1], half[2]
-		local base = Kit.tube(model, "MoonBase", px(u), yBack + inset, z + v * radius, px(u), yBase - inset,
-			z + v * radius, half[3] * radius, finish(plan.BASES[h], s), OPTS)
-		carrier = carrier or base
+		local base = Kit.tube(
+			model,
+			"MoonBase",
+			px(u),
+			yBack + inset,
+			z + v * radius,
+			px(u),
+			yBase - inset,
+			z + v * radius,
+			half[3] * radius,
+			finish(plan.BASES[h], s),
+			OPTS
+		)
+		if carrier == nil then
+			carrier = base
+		end
 	end
 	for h, half in HALVES do
 		local inset = (K.BezelD + (h - 1) * set) * facing
 		local u, v = half[1], half[2]
-		Kit.tube(model, "MoonBezel", px(u), yBack + inset, z + v * radius, px(u), yBase - inset, z + v * radius,
-			half[3] * radius + K.BezelW, Kit.Finish.MoonBezel, { decor = true })
+		Kit.tube(
+			model,
+			"MoonBezel",
+			px(u),
+			yBack + inset,
+			z + v * radius,
+			px(u),
+			yBase - inset,
+			z + v * radius,
+			half[3] * radius + K.BezelW,
+			Kit.Finish.MoonBezel,
+			{ decor = true }
+		)
 	end
 	local finishes = {}
 	for k in MoonPlan.TONES do
@@ -88,8 +116,18 @@ function Moon.build(parent, centre, radius, facing, front, use)
 	-- cell edge e (0 to Cells) at the unit disc's -1 + 2e / Cells
 	local cells = use.Cells
 	for _, r in plan.RECTS do
-		Kit.box(model, "MoonTile", px(2 * r[1] / cells - 1), yBase, z + (2 * r[2] / cells - 1) * radius,
-			px(2 * r[3] / cells - 1), front, z + (2 * r[4] / cells - 1) * radius, finishes[r[5]], OPTS)
+		Kit.box(
+			model,
+			"MoonTile",
+			px(2 * r[1] / cells - 1),
+			yBase,
+			z + (2 * r[2] / cells - 1) * radius,
+			px(2 * r[3] / cells - 1),
+			front,
+			z + (2 * r[4] / cells - 1) * radius,
+			finishes[r[5]],
+			OPTS
+		)
 	end
 	model.Parent = parent
 	return carrier, model

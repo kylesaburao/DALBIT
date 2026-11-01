@@ -6,6 +6,7 @@
 local DalbitBuild = require(script.Parent.BuildRoot)
 local Kit = require(DalbitBuild.Kit)
 local CP = require(script.Parent.ContextPlan)
+local CityScreens = require(script.Parent.CityScreens) -- the city screens on their towers' faces
 local DP = require(script.Parent.DistrictPlan) -- the ground district: the players' reach on the tower bases
 local TaxiMotion = script.Parent.TaxiMotion   -- Script template (RunContext Client), cloned by Context.taxis
 local Plan = Kit.Plan
@@ -1868,6 +1869,7 @@ function Context.tower(folder, t)
 	k.open("Shaft")
 	designs[t.design](k, D)
 	k.flush()
+	CityScreens.build(model, t.name, OPT)
 	-- the base, from the ground to the players' reach from the district's deck (DistrictPlan.REACH), collides
 	reach(model, CP.GROUND_Z + DP.REACH)
 	return Kit.structural(model)
