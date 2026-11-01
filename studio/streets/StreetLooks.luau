@@ -6,6 +6,7 @@
 --
 --   StreetLooks.PEDESTRIANS -- { Look }: the street pool; the k-th walker wears the k-th look, round again past it
 --   StreetLooks.SHOPKEEPERS -- { [kind] = Look }: one per enterable shop, by its DistrictPlan SHOPS kind
+--   StreetLooks.PERFORMERS -- { busker, vendor }: the street life's two posted NPCs (brief 34)
 --   StreetLooks.wear(look)  -- a data look (StreetLookData's or ClubberLookData's) as a Look: NpcLooks' shape, its
 --                           -- skin a Color3
 --   StreetLooks.build(look) -- a fresh character, unparented, at rest pose (NpcLooks.build over NpcLooks.BASE_LAYER),
@@ -94,6 +95,11 @@ for kind, look in StreetLookData.SHOPKEEPERS do
 	shopkeepers[kind] = StreetLooks.wear(look)
 end
 StreetLooks.SHOPKEEPERS = table.freeze(shopkeepers)
+
+StreetLooks.PERFORMERS = table.freeze({
+	busker = StreetLooks.wear(StreetLookData.PERFORMERS.busker),
+	vendor = StreetLooks.wear(StreetLookData.PERFORMERS.vendor),
+})
 
 function StreetLooks.build(look: Look): Model
 	local model = NpcLooks.build(look, NpcLooks.BASE_LAYER)
