@@ -4,10 +4,10 @@
 -- the day stands and sets Lighting, its Atmosphere, Sky and SunRaysEffect locally, so nothing replicates and the
 -- saved place stays at Golden.
 --
--- Where the day stands: the server time since CycleStart, modulo the period (the Segments' seconds, which loop), or
--- HoldAt while a jump holds it. In a segment, every value is its `from` key's interpolated into its `to` key's by
--- how far the segment has run (numbers linearly, colours by Color3:Lerp; ClockTime with them, forward through
--- midnight, so it is the same as interpolating by ClockTime).
+-- Where the day stands (SkyClock.skyAt): the server time since CycleStart, modulo the period (the Segments' seconds,
+-- which loop), or HoldAt while a jump holds it. In a segment, every value is its `from` key's interpolated into its
+-- `to` key's by how far the segment has run (numbers linearly, colours by Color3:Lerp; ClockTime with them, forward
+-- through midnight, so it is the same as interpolating by ClockTime).
 -- The floor: the camera's height gives a weight from 0 below LowerTop (the lower floor) to 1 above MainEye (the
 -- main floor and outside); with no camera it is 1. ExposureCompensation runs from LowerExposure to the look's by
 -- it, so the lower floor keeps its tuned exposure at every hour and the stair blends the two.
@@ -58,6 +58,7 @@ local WeatherConfig = require("./WeatherConfig")
 local StormPlan = require("./StormPlan")
 local DawnMist = require("./DawnMist")
 local Outdoors = require("./Outdoors")
+local SkyClock = require("./SkyClock")
 
 local FLASH, MIST, STREET = WeatherConfig.Flash, WeatherConfig.Mist, WeatherConfig.Street
 local player = Players.LocalPlayer
@@ -406,6 +407,7 @@ local shown: Look? = nil -- the look last applied, before the floor's weight
 local easeAt: number?, easeFrom: Look? = nil, nil -- the CueAt being eased from, and the look the ease starts at
 local lastAt, lastW = -math.huge, nil :: number?
 local lastScale: number?, lastExposure: number? = nil, nil
+local warnedClock = false -- a SkySync without CycleStart is warned of once
 
 -- the ease toward the latest cue's look at `now`: its weight while it runs (nil once it is done or with no cue)
 local function easeWeight(now: number): number?
@@ -427,8 +429,14 @@ local function update(dt: number)
 		load()
 	end
 	local now = workspace:GetServerTimeNow()
-	local hold = v.HoldAt
-	local t = if type(hold) == "number" then hold else (now - v.CycleStart) % period
+	local t = SkyClock.skyAt(v, period, now)
+	if t == nil then
+		if not warnedClock then
+			warnedClock = true
+			warn("SkyCycle: SkySync has no CycleStart; the sky keeps its look until it has")
+		end
+		return
+	end
 	local k = easeWeight(now)
 	local w = floorWeight()
 	local scale, exposure = Interior.step(inside, interiorEntry(), dt, v.Interiors.EaseS)
