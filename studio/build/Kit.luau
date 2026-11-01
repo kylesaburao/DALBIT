@@ -11771,6 +11771,10 @@ Kit.Food.Tools = table.freeze({
 	-- CFrame attribute on a food or drink Tool's visible copy: where the copy sits on the hand (EatHeldModel), kept on the
 	-- copy itself so it lasts as long as the copy does
 	GripAttribute = "ToolGrip",
+	-- Vector3 and CFrame attributes on each part of a held copy (a Tool's or one in the hand) as first trimmed: its full
+	-- size and its place on the copy's PrimaryPart, so every bite scales from the full copy (EatHeldModel.trimHeld)
+	FullSizeAttribute = "HeldFullSize",
+	FullAtAttribute = "HeldFullAt",
 	-- the Kit.Food.Eat.Sips key a cup holding water sips by (answer 74): the place's cup is a SojuGlass model, so its
 	-- sips follow what it holds, not its model
 	WaterSips = "WaterCup",
