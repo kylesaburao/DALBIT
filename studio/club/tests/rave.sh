@@ -1,17 +1,18 @@
 #!/bin/sh
-# Runs studio/club/tests/rave.luau with the sources it needs: Plan, Kit, ClubRig (with its rave hook), today's ClubRig
-# (the template at BASE, before the hook) and RaveRig. Run from the repo root: sh studio/club/tests/rave.sh
+# Runs studio/club/tests/rave.luau with the sources it needs: Plan, Kit, ClubRig (with its rave hook), ClubRig at BASE
+# (the test strips its hook lines to make the template) and RaveRig. Run from the repo root: sh studio/club/tests/rave.sh
 # The sources go in through a bundle file (the test wrapped in a function called with them as long strings), not as
 # command-line arguments, which together pass macOS's argument limit. The bundle sits in a temporary club/tests/ folder
-# beside copies of studio/club/client and studio/sound/client laid out as in studio/, so the test's relative requires
-# (../client/..., ../../sound/client/...) resolve as they do in the repo.
+# beside copies of studio/club/client, studio/sound/client and studio/build/BuildNames.luau laid out as in studio/, so
+# the test's relative requires (../client/..., ../../sound/client/..., ../../build/BuildNames) resolve as in the repo.
 set -e
-BASE=14bd855
+BASE=0d54a523
 TMP=$(mktemp -d)
 trap 'rm -r "$TMP"' EXIT
-mkdir -p "$TMP/club/tests" "$TMP/sound"
+mkdir -p "$TMP/club/tests" "$TMP/sound" "$TMP/build"
 cp -R studio/club/client "$TMP/club/client"
 cp -R studio/sound/client "$TMP/sound/client"
+cp studio/build/BuildNames.luau "$TMP/build/BuildNames.luau"
 git show $BASE:studio/build/Build/ClubRig.client.luau > "$TMP/base.luau"
 python3 studio/gates/kit_source.py > "$TMP/Kit.luau"
 python3 - "$TMP" <<'EOF'
