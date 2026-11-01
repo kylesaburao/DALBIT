@@ -66,10 +66,7 @@ The brief is `docs/prompts/31-6b3-hand-eating.md`: tasks 6b3-0 CONTRACTS, then 6
   PlayerDj (Hina steps aside), cheers on Hype_<zone>, and moves ClubShakeScale into Kit; builder1's HostDesk
   contract (29b). Two sound uploads (RISER, HYPE cheer) come later for USER_REQUIRED_ACTIONS. Assign
   these when the user starts 6c2.
-- **Deferred from 6b2's fixB (next session):** the champagne tower's placement (origin/23-builder4-tower
-  e019e33f, the Build fix with its build_mock check; merge it at that turn: bottle service back, TowerAt toward the VIP table's open end; needs a Lower/Eclipse rebuild at a
-  MOONLIGHT turn); the cart bartender sticking because CART_STRIP is 3 wide (builder4 proposes 4.5, which
-  passes the plan checks but moves the cart counter and stools 1.5 west; ask the user, then a turn).
+- **Closing work (the user: no hand-offs to the next session):** builder4's turn for the tower and CART_STRIP 4.5 (brief 23 item 12); builder2's SeatServe fixes; builder1's DANCE rim (brief 27 item 4); then the HEXA Play run, the save, and the shutdown.
 - **Open for the user:** the sign-spacing Build list (builder3's audit); the lift lag fix after the
   measurement; Bloom if builder5's A/B shows it.
 - **Rules:** record answers in the brief file before messaging; rebase before committing on main
