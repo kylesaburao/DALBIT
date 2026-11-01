@@ -879,8 +879,29 @@ local function applyRequest(player: Player, attribute: string, read: string)
 	end
 end
 
+-- a staff player's turns, and their controls' next free times for `attribute`, those already free forgotten (so it
+-- holds only the busy ones: a banner's every text isn't kept)
+local function turnsOf(player: Player, attribute: string, now: number): (Turns, { [string]: number })
+	local t = turns[player]
+	if t == nil then
+		t = { free = {}, waiting = {}, warned = nil }
+		turns[player] = t
+	end
+	local free = t.free[attribute]
+	if free == nil then
+		free = {}
+		t.free[attribute] = free
+	end
+	for key, at in free do
+		if at <= now then
+			free[key] = nil
+		end
+	end
+	return t, free
+end
+
 -- The one way a player's request is applied (the panel's remote and the chat commands): both values strings, the
--- attribute a target and the value one its `ok` reads, then at the control's turn (StaffRules.slot: now, or after
+-- attribute a target and the value one its `ok` reads, the player staff, then at the control's turn (StaffRules.slot: now, or after
 -- Staff.gap for a repeat of the same attribute and value) the player staff and the request not refused by an event
 -- night's lock (StaffRules.refused). Anything else is dropped without a word (a client's malformed or unauthorised
 -- request is never the server's to report), but for a repeat past Staff.queue, which warns.
@@ -893,20 +914,11 @@ local function request(player: Player, attribute: unknown, value: unknown)
 		return
 	end
 	local read = target.ok(value)
-	if read == nil then
+	if read == nil or mark(player) ~= true then
 		return
 	end
-	local t = turns[player]
-	if t == nil then
-		t = { free = {}, waiting = {}, warned = nil }
-		turns[player] = t
-	end
-	local free = t.free[attribute]
-	if free == nil then
-		free = {}
-		t.free[attribute] = free
-	end
 	local now = os.clock()
+	local t, free = turnsOf(player, attribute, now)
 	local wait, nextFree = StaffRules.slot(free[read], now, A.Staff.gap, A.Staff.queue)
 	free[read] = nextFree
 	if wait == nil then
