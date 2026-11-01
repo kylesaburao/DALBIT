@@ -7523,6 +7523,7 @@ Kit.PhotoMode = {
 	ExitText = "EXIT",
 	SpeedText = "SPEED",
 	FovText = "FOV",
+	ValueFormat = "%g",         -- a group's value (the speed in studs/s, the FieldOfView in whole degrees)
 	UpText = "UP",
 	DownText = "DOWN",
 	-- a hint's text (PhotoRules.hints): lines split at HintLine, units split at HintUnit (drawn with a vertical rule
