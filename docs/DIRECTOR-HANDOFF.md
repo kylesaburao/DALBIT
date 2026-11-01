@@ -11,18 +11,23 @@ user asks the director to stop, or before the session ends or compacts.
 - **Session resumed 2026-11-01 in unattended mode** (`docs/prompts/director-resume-unattended.md`). All six places
   are open in the MCP (MOONLIGHT, TestPlace, TestPlace2 to 5); none missing.
 - **Rojo is running and connected (the user confirmed all six):** 34872 main → MOONLIGHT, 34874 TestPlace
-  `../k-bbq-roblox-testplace` at e233f3f2 (b1 wave3, moved this session), 34873 TestPlace2 e77093e5 (6b3-b2 integration pass, moved this session), 34875 TestPlace3 670386f7 (b6-kit5, lent to b6 for one Play run), 34876 TestPlace4
-  9ddc0554 (b4-cq-callers, moved this session), 34877 TestPlace5 a64a2c7a (b5-s4, moved this session); plus the main auto-pull. Each test checkout serves its untracked
+  `../k-bbq-roblox-testplace` at 57706425 (b1 skyswitch, moved this session), 34873 TestPlace2 b2356a66 (6b3-b2 with Play fixes, moved this session), 34875 TestPlace3 d230a5ee (b6-kit5 rework, Play 6/6; back with b3; it may only move FORWARD to a commit that keeps both KitPalette paths, i.e. main after b6's turn), 34876 TestPlace4
+  4a08ea40 (b4-staffspeech, moved this session), 34877 TestPlace5 76c0247e (b3-skyclock; back with b5); plus the main auto-pull. Each test checkout serves its untracked
   `testplace.project.json` (placeId pinned). If the session ends, these background shells stop with it.
 - **Builders b1 to b6 running** as the director's background `builder` subagents, restarted from their
   `docs/builders/<name>.md`, with the unattended rules and each other's ids. A new director starts fresh ones.
-- **Held for the user:**
-  1. **b5's architecture steps 7 and 8** (`docs/reviews/architecture-proposal.md` section 4, marked "approval for the
-     cut"). Step 7: new pure `SkyDerive` (atmosphere checks, carrier geometry) and `SkyRain` (shower planning)
-     modules, and `NightGlow` read from the build's values (b6 moves it). Step 8: split Lifts into `LiftState`,
-     `LiftCalls` (pure) and `LiftTickets`, with Lifts staying the facade, and `LiftBuild.light` moving to
-     `LiftButtons`. Both add files only, with no renames, deletes or behaviour change. Options: approve both;
-     approve one; hold. Recommendation: approve both (they serve "clear ownership, then testability").
+- **Close-out (the user, 2026-11-01: "Stop with Brief 31 done and MOONLIGHT in publishable state. Get all other
+  work in-flight done as well, naturaly with no early exit or speed up."):** every builder finishes its in-flight
+  items normally and starts nothing new (`closeout.txt` rules, copied here): MOONLIGHT order b2's 6b3-F turn, then
+  b6's turn (b6-cq, plus kit5 and clubrig only if Play-checked), then one combined Play run, then the user is told
+  it's ready to publish. Each builder updates its file and sends "FINAL <name>".
+- **No step 7 or 8 this session (the user, 2026-11-01: "Do not start the step 7 or step 8 architecture work in
+  this session").** The approval stands for later. b5's two started branches are unmerged: uncommitted files in worktrees
+  `k-bbq-roblox-b5-s7-sky` (SkyRain) and `k-bbq-roblox-b5-s8-lifts` (LiftButtons, LiftCalls); nothing on main.
+- **Held for the user:** none.
+- **b5's architecture steps 7 and 8 approved (the user, 2026-11-01: "Step 7 and Step 8 approved."):** SkyDerive and
+  SkyRain (b6 moves NightGlow), and the Lifts split (LiftState, LiftCalls, LiftTickets; LiftBuild.light to
+  LiftButtons). Add files only; no renames or deletes. Sent to b5.
 - **Machine lock becomes a thread pool (the user, 2026-11-01: "What I intended was MAX_CPU_CORES - 2 parallel
   "threads" could be happening at the same time, instead of an insane 1 thread at a given time"; it corrects their
   earlier "Increase machine gate lock to 2x cpu cores"):** sent to b6. One machine-wide pool of cores − 2 slots
@@ -35,7 +40,7 @@ user asks the director to stop, or before the session ends or compacts.
   b1 (npc, tipsy, celeb tests), b2 (grill, bars), b3 (sprint, updraft), b4 (club), b6 (prompt_text_test, then
   removes the serial chain from run_suites.py and runs one full suite). The pool lock is on main (4be464e0). All
   four owners' parts are on main (b2 c78b8317, b4 b6b5ba0e and 87bba37c, b1 with b3 bfedc2a8; kit.sh writes no
-  copy); one stub source, b1's `studio/npc/tests/kitload.luau` (b3 and b4 wrap it next). b6-nochain lands next.
+  copy); one stub source, b1's `studio/npc/tests/kitload.luau` (b3 and b4 wrap it next). b6-nochain is on main (5615998e): no serial chain, every suite in parallel; full suite 134/0 in 235 s.
 - **b1:** wave3 on main at c3b3b657 (wave2, visit leave, pose runaway fix, celeb guard fixes, walla, StaffSpeech
   optional action; TestPlace Play run by playtest a34beb2d; full suite 137/0). Open from Play: long Greet walks from
   the lift get Stuck on a second visit; a 1.7 s pose/action overlap. Bug 6 and step 2 wait on 6b3-b2.

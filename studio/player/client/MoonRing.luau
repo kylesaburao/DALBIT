@@ -1,19 +1,21 @@
 --!strict
 -- The MOON disc's ring (README section 30; MoonRules.ring), in Kit.Display's ring roles: Lit while the panel is open;
--- while an event is on (SkySync's Event) or the welcome runs (State's welcome, once a session: PulseBreaths breaths),
--- Lit and breathing, its transparency easing from RingLitTransparency to PulseDepth (Kit.Events' own depth, between the
--- Lit and Rest roles' transparencies) and back over PulsePeriod on a sine (a looping tween, so it never flickers), or
--- Lit and still with the player's reduce motion on (Kit.Settings' ReduceMotion attribute); Rest otherwise.
---   MoonRing.new(ring, state, V, sync, eventAttribute, player) -> Ring
+-- while an event is on (ReplicatedStorage.DalbitSky.SkyEvent on SkySync) or the welcome runs (State's welcome, once a
+-- session: PulseBreaths breaths), Lit and breathing, its transparency easing from RingLitTransparency to PulseDepth
+-- (Kit.Events' own depth, between the Lit and Rest roles' transparencies) and back over PulsePeriod on a sine (a
+-- looping tween, so it never flickers), or Lit and still with the player's reduce motion on (Kit.Settings' ReduceMotion
+-- attribute); Rest otherwise.
+--   MoonRing.new(ring, state, V, sync, player) -> Ring
 --       ring the disc's UIStroke, state MoonHudState's (its open), V Kit.MoonPanel by name, sync ReplicatedStorage.SkySync
---       and eventAttribute its Event attribute (Kit.Events.EventAttribute), player the LocalPlayer
+--       (SkyEvent reads whether an event is on from it), player the LocalPlayer
 --   ring.update()       the ring's state now (on the panel's opening and closing)
 --   ring.welcome()      the welcome's breaths, once a session
---   ring.connections    its signal connections (the event's attribute, reduce motion), for the script's lifetime
+--   ring.connections    its signal connections (SkyEvent.changed, reduce motion), for the script's lifetime
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonRing. Mirror of studio/player/client/MoonRing.luau in the project
 -- folder.
 local TweenService = game:GetService("TweenService")
 
+local SkyEvent = require("../DalbitSky/SkyEvent")
 local HudText = require("./HudText")
 local MoonHudState = require("./MoonHudState")
 local MoonRules = require("./MoonRules")
@@ -28,14 +30,7 @@ export type Ring = {
 
 local RING = MoonRules.Ring
 
-function MoonRing.new(
-	ring: UIStroke,
-	state: MoonHudState.State,
-	V: any,
-	sync: Instance,
-	eventAttribute: string,
-	player: Player
-): Ring
+function MoonRing.new(ring: UIStroke, state: MoonHudState.State, V: any, sync: Instance, player: Player): Ring
 	local breath = TweenInfo.new(V.PulsePeriod / 2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
 	local pulse: Tween? = nil
 	local shown: string? = nil
@@ -46,7 +41,7 @@ function MoonRing.new(
 	function r.update()
 		local now = MoonRules.ring(
 			state.open,
-			sync:GetAttribute(eventAttribute) == true,
+			SkyEvent.on(sync),
 			os.clock() < welcomeEnds,
 			player:GetAttribute(V.ReduceMotion) == true
 		)
@@ -76,7 +71,7 @@ function MoonRing.new(
 		r.update()
 	end
 	r.connections = {
-		sync:GetAttributeChangedSignal(eventAttribute):Connect(r.update),
+		SkyEvent.changed(sync, r.update),
 		player:GetAttributeChangedSignal(V.ReduceMotion):Connect(r.update),
 	}
 	r.update()
