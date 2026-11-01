@@ -6,8 +6,9 @@
 --   PartyNames.State.<s>     Rest, Lit, Unavailable: a row action's state. DeskRows is pure and can't reach HudNames in
 --                            the place, so it names its states here; the State type is HudNames.State's, so a state
 --                            passes to HudChips.state as it is
---   PartyNames.Inst.<i>      the clients' instances: the PlayerGui, their ScreenGuis, the card and panel, the pair
---                            of buttons, the marker's parts and the chevron's strokes (Bar)
+--   PartyNames.Inst.<i>      the clients' instances: the PlayerGui, their ScreenGuis, the card and panel, the
+--                            picker's grid (Players) and its scroller, the pair of buttons, the marker's parts and
+--                            the chevron's strokes (Bar)
 -- Types: State.
 -- ModuleScript at ReplicatedStorage.DalbitNpcs.PartyNames. Mirror of studio/npc/client/PartyNames.luau in the project
 -- folder.
@@ -21,6 +22,7 @@ export type PartyNames = {
 		PartyCard: string,
 		Card: string,
 		Players: string,
+		Scroller: string,
 		Buttons: string,
 		Marker: string,
 		Canvas: string,
@@ -39,6 +41,7 @@ local PartyNames: PartyNames = table.freeze({
 		PartyCard = "DalbitPartyCard",
 		Card = "Card",
 		Players = "Players",
+		Scroller = "Scroller",
 		Buttons = "Buttons",
 		Marker = "DalbitPartyMarker",
 		Canvas = "Canvas",

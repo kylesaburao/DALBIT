@@ -2110,6 +2110,12 @@ Drones            ReplicatedStorage.DalbitSky's DroneConfig, DroneShow and
                   up to 1,440 studs across and 800 tall (DroneConfig.Scale
                   times the base box): LED white, warm gold in the moon and
                   the embers, fading in as it rises and out as it sinks.
+                  The wordmark is one line: 달빛 stands taller than the
+                  MOONLIGHT cap height (centred on its middle) in plain
+                  jamo with open sky between strokes, and its strokes
+                  carry more drones per stud than the Latin's
+                  (DroneConfig.Wordmark's styles), so the Hangul reads
+                  as lines.
                   Each sphere is 8 studs with a soft self-lit glow facing
                   the camera (a BillboardGui with the engine's smoke puff,
                   DroneConfig.Glow). Each drone flies its own way
@@ -2799,8 +2805,10 @@ does not build them, so the Building snapshot is unchanged.
         SPEED with its readout in X ("1X", "1.5X"), its rail labelled 0.5X,
         1X, 1.5X and 2X and notched only at the stops (in ECLIPSE the
         move's on-beat steps, where a drag snaps; smooth outside); in
-        ECLIPSE only, SHAKE under SPEED, labelled 0X, 1X and 2X (the player
-        attribute ClubShakeScale, which scales the camera shake); then a
+        ECLIPSE only, SHAKE under SPEED, its readout a whole percent of
+        the tuned shake ("40%", 0% to 200%) and no rail labels, as the
+        spec draws it (the player attribute ClubShakeScale, which scales
+        the camera shake); then a
         rule. Under it the open tab's dances sit in a two-column grid, and
         only the grid scrolls when the screen is short. The shop's six
         dances come after their tab's own, Tutting, Waacking, Heel turn and
@@ -3369,7 +3377,8 @@ The server asks Player:IsInGroup once per player and keeps the answer for the
 session (a failed check passes no one and is retried every 30 s), and sets
 the Player attribute SkyStaff on staff, so only their clients build the
 panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc
-labelled STAFF (Kit.Atmosphere.Panel.Title) sits on the right edge
+(the shared EdgeDisc, section 29: the HUD spec's ID badge icon, STAFF,
+Kit.Atmosphere.Panel.Title, its hover label) sits on the right edge
 (right on top of the settings gear; its place is EdgeSlot's, section 29)
 and opens the panel to its left, drawn to the HUD spec's 04 Staff
 (docs/ui-spec/moonlight-hud/docs/panels/04-staff.md) with the shared HUD
@@ -3523,7 +3532,12 @@ straight up and the rest clockwise, with hairline spokes between them
 (Kit.Emotes.Wheel's disc, hub, chip and ring sizes; the MOON page's smaller
 Kit.Emotes.ShopWheel). A page's emotes fill its
 first slots, each a round chip with a line icon over its name
-(Kit.Emotes.Icons); the other slots are dashed empty rings. The hub reads the
+(Kit.Emotes.Icons) on one row: its wheel name (EmotePages.wheelName: a MOON
+emote's short name from Kit.Emotes.ShortNames, HEART and CHEERS, while the shop
+keeps the full ones; a pose's from SeatPoses.Short) at the Label size, a name
+still too long shrunk just enough to fit (never below
+Kit.Emotes.ChipNameMinTextSize; HudLayout.fitText); the other slots are dashed
+empty rings. The hub reads the
 page's name over its counter ("1 / 2"); a press on it steps the page (no key
 turns the page). It holds the non-dance emotes only (brief 18 item 34: every
 dance is the DANCE panel's): the List's entries on its first page, Gestures
@@ -3545,7 +3559,8 @@ EmoteList.shop).
 Seated poses (brief 34): while seated on any seat, B or the EMOTE disc opens the
 wheel on the POSES page instead (the hub names it, reads 1 / 1 and doesn't step;
 each chip the seat icon over its name): LEAN BACK,
-CROSS LEGS, CHIN ON HAND and ARM OVER BACK, played on the player's Animator
+CROSS LEGS, CHIN ON HAND and ARM OVER BACK (on the chips CHIN REST and ARM
+BACK, SeatPoses.Short), played on the player's Animator
 (client modules SeatPoses, SeatPoseNames, SeatPoseRules, SeatPosePlayer). A pose
 holds until the player stands, picks another (picking the playing one stops it)
 or picks something up (Kit.Food.Eat's held attributes); poses show dimmed while
@@ -3601,17 +3616,22 @@ Loading arrive (ServerScriptService.DalbitDisplay.Display publishes
 Kit.Display and Kit.Loading there), Kit.Display's black glass lies over it
 and the wordmark fades in (the HUD spec's panel 18): 달빛 over MOONLIGHT,
 both through HudText in the HUD face (the Hangul in Roblox's built-in
-Korean fallback), in LED white, 달빛 at KoreanTextSize (112) over MOONLIGHT
-at LatinTextSize (48), LineGap (12) apart, px at Kit.Display's
-ReferenceHeight scaled by the viewport's height and shrunk to MarkWidth
-(0.8) of its width on a narrow screen; behind each line a faint glow, the
-same words in the Disabled text role a few px taller. It sits
-above every house GUI (DisplayOrder) and over the topbar's inset. It holds
+Korean fallback), in LED white, 달빛 at KoreanTextSize over MOONLIGHT
+at LatinTextSize, LineGap apart, px at Kit.Loading's ReferenceHeight (the
+height the spec draws the whole screen at, so the wordmark keeps the spec's
+share of the screen), scaled by the viewport's height and shrunk to
+MarkWidth of its width on a narrow screen, its middle on the screen's
+middle (LoadingRules holds the geometry). Behind each line a soft glow, no
+copy of the words: GlowLayers round plates in the LED colour, each a step
+wider, out to KoreanGlow or LatinGlow past the line's ink and together
+KoreanGlowPeak or LatinGlowPeak opaque. It sits
+above every house GUI (DisplayOrder) and over the topbar's inset (so a
+GuiObject's AbsolutePosition there reads the inset above where it is drawn). It holds
 until the game is loaded and the local character stands on a floor or sits
 in a seat (the floor round the spawn has streamed in; LoadingRules, test
 studio/first/tests/loading_rules.luau) and the wordmark has held at full
-for HoldTime (2 s) after its fade in, at most MaxWait (30 s) from the
-start, then fades out over FadeTime (1 s) and is destroyed. Nothing is
+for HoldTime after its fade in, at most MaxWait from the start, then fades
+out over FadeTime and is destroyed. Nothing is
 copied into ReplicatedFirst: if the Kit values are not there once the
 game has loaded, the black sheet goes at once.
 No middle dot (U+00B7) anywhere in the game: no sign, label, UI text or
@@ -4843,7 +4863,10 @@ HUD             A panel ScreenMargin in from the screen's left
                 player's attribute LiftCar names a car, in the HUD spec's
                 look (brief 36 panel 14; Kit.Display and the shared HUD
                 components, section 15): a glass panel Hud.Width (232)
-                wide; the title row TitleTextSize (56) tall: the current
+                wide, its edge line included, its content 188 (the edge
+                line's RingWidth and PanelPadding in from each side, as
+                the spec's 2 px edge and 20 px padding); the title row
+                TitleTextSize (56) tall: the current
                 floor, then the lift arrow (the rounded triangle,
                 Landings above; Hud.ArrowInk of a 36 px box, faded by a
                 CanvasGroup), which glides ArrowGlide of its height in
@@ -4859,7 +4882,7 @@ HUD             A panel ScreenMargin in from the screen's left
                 lit while called, a rule, and two door discs (door open,
                 door close: ButtonSize, the drawn dooropen and doorclose
                 icons), SectionGap between the sections, PanelPadding
-                round them. Under Hud.SmallBelow (420 px of usable
+                round them inside the edge line. Under Hud.SmallBelow (420 px of usable
                 height: a phone) the small layout: the floors in 2
                 columns (the panel widens to fit them), its bottom 0.35
                 of the height up, or ScreenMargin under the top where
@@ -5631,10 +5654,13 @@ Touch sprint  On a touch screen whose last input was a touch, a RUN disc
               as Shift does; a respawn turns it off. Roblox's jump button
               stays as it is (brief 36 answer 11).
 Edge discs    EdgeDisc (ReplicatedStorage.DalbitPlayer) draws the HUD spec's
-              icon disc for any client: glass, a ring, a drawn icon; lit
-              while its panel is open (an accent colour for DANCE); on mouse
-              hover its label as a small pill left of it and a brighter
-              ring; at rest a faint second ring breathing (BreathePeriod)
+              icon disc for any client: glass, a ring, a drawn icon, the
+              ring inside the disc (its outer edge ButtonSize across, as
+              the spec's 64 px disc includes its ring); lit while its panel
+              is open (an accent colour for DANCE); on mouse hover at rest
+              its label as a small pill RowGap left of it and a brighter
+              ring (no label while lit, so it never covers the open
+              panel); at rest a faint second ring breathing (BreathePeriod)
               or pulsing (PulsePeriod), still with REDUCE MOTION on. Rules in
               EdgeDiscRules; offline test studio/player/tests/edge_disc.luau.
 House prompts HousePrompts (RunContext Client, ReplicatedStorage.DalbitPlayer)
