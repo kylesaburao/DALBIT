@@ -17,8 +17,10 @@ requires Kit. Each module's header comment is the full contract; this note colle
 | `GrillChef` | The CHEF tally. |
 | `Stew` | The stew pot. |
 
-The modules require each other with relative string requires (`require("./GrillPiece")`). That works offline, and in
-Roblox through require-by-string relative to the script.
+The modules require each other with relative string requires (`require("./GrillPiece")`). That works offline. Roblox's
+require-by-string should resolve it relative to the script, but that's unverified in this place: confirm it on the
+first Rojo sync. If it fails, the fallback is `require(if script then script.Parent:WaitForChild(name) else "./" ..
+name)` (as Tables does), which costs luau-analyze warnings.
 
 ## The piece record (`Grill.Piece`)
 
