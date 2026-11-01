@@ -42,6 +42,7 @@ local UserInputService = game:GetService("UserInputService")
 local folder = script.Parent
 local Hand = require("./Hand")
 local Spots = require("./Spots")
+local HandRules = require("./HandRules")
 local HandAim = require("./HandAim")
 local HandTarget = require("./HandTarget")
 local HandGlow = require("./HandGlow")
@@ -208,9 +209,14 @@ local function part(model: Model, name: string): BasePart?
 	return if p ~= nil and p:IsA("BasePart") then p else nil
 end
 
--- whether a character's hand holds something: an item, or the scissors with nothing in hand
+-- whether a character's hand holds something of its own (HandRules.holdsFood: a hand item, not a photocard, or the
+-- scissors with nothing in hand)
 local function holds(character: Model): boolean
-	return character:GetAttribute(ATTR.HeldKind) ~= nil or character:GetAttribute(ATTR.Utensil) == Hand.UTENSIL.Scissors
+	local kind, utensil = character:GetAttribute(ATTR.HeldKind), character:GetAttribute(ATTR.Utensil)
+	return HandRules.holdsFood(
+		if type(kind) == "string" then kind else nil,
+		if type(utensil) == "string" then utensil else nil
+	)
 end
 
 -- on foot: where a held item rides, at the chest on the hand's side (Kit.Food.Hand.Carry)
