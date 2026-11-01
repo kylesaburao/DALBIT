@@ -3,10 +3,13 @@
 -- ECLIPSE's floor. A player's throw comes through the player system's sticks remote (Kit.Emotes.RemoteSticks, which
 -- checks the verb, the aim, its own limiter, the Glowsticks attribute and a live character, then calls throw); the
 -- crowd's come from ClubLifeDancer on a peak drop (throwFrom). Values ClubThrowConfig; rules ClubThrowRules; names
--- ClubThrowNames (ReplicatedStorage.DalbitClub); the stick's look ClubStick, the held sticks' own.
+-- ClubThrowNames (ReplicatedStorage.DalbitClub); the stick's look ClubStick, the held sticks' own. It requires none of
+-- the ClubLife graph (ClubLifeDeps waits for the NPC and sound modules): Kit by a typed require, the club's boxes from
+-- ClubLife's published attributes (ClubLifeNames.Attr), read at each throw.
 --
 --   ClubThrow.throw(player, aim) -> boolean   a player's throw along aim (a unit vector): false, and nothing thrown,
---       -- with no character root, outside the club (ClubLifeGeo's club box less its vestibule, ClubZone.inClub), within
+--       -- with no character root, outside the club (the club box less its vestibule, ClubZone.inClub, from the boxes
+--       -- ClubLife publishes on ReplicatedStorage.ClubLife; none published, no throw), within
 --       -- Gap seconds of that player's last throw, or with a throw already in hand; else true
 --   ClubThrow.throwFrom(model, aim) -> boolean -- any body's throw (a character or a crowd NPC), no zone or gap check:
 --       -- false with a throw already in its hand. The OverarmThrow animation (AnimId) plays on its Animator and the
@@ -29,28 +32,37 @@
 -- ModuleScript at ServerScriptService.DalbitClub.ClubThrow. Mirror of studio/club/ClubThrow.luau in the project folder.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 local TweenService = game:GetService("TweenService")
 
-local D = require("./ClubLifeDeps")
-local M = require("./ClubLifeNames").Module
-local Geo = require("./ClubLifeGeo")
+local LifeNames = require("./ClubLifeNames")
 local ClubStick = require("./ClubStick")
 local Config = require("./ClubThrowConfig")
 local Rules = require("./ClubThrowRules")
 
--- ReplicatedStorage.DalbitClub's modules: each one's type from its fixed location (never run)
+local M, ATTR = LifeNames.Module, LifeNames.Attr
+-- the other folders' modules: each one's type from its fixed location (never run)
+type Kit = typeof(require(ServerStorage.DalbitBuild.Kit))
 type ThrowNames = typeof(require(ReplicatedStorage.DalbitClub.ClubThrowNames))
 type ClubZone = typeof(require(ReplicatedStorage.DalbitClub.ClubZone))
 local Shared = ReplicatedStorage:WaitForChild(M.DalbitClub)
 local Names = require(Shared:WaitForChild(M.ClubThrowNames)) :: ThrowNames
 local ClubZone = require(Shared:WaitForChild(M.ClubZone)) :: ClubZone
 
-local Kit = D.Kit
+local Kit = require(ServerStorage:WaitForChild(M.DalbitBuild):WaitForChild(M.Kit)) :: Kit
 local CLASS = Names.Class
 local RIGHT = ClubStick.HANDS[1]
 local MIN_AIM = 1e-3 -- an aim shorter than this has no direction
 -- the warnings' reasons (keys of state.warned)
-local WHY = table.freeze({ Body = "body", Zone = "zone", Gap = "gap", Busy = "busy", Hand = "hand", Anim = "anim" })
+local WHY = table.freeze({
+	Body = "body",
+	Boxes = "boxes",
+	Zone = "zone",
+	Gap = "gap",
+	Busy = "busy",
+	Hand = "hand",
+	Anim = "anim",
+})
 
 local ClubThrow = {}
 
@@ -212,6 +224,20 @@ local function playThrow(model: Model): AnimationTrack?
 	return track
 end
 
+-- whether p is in the club (less its vestibule), by the boxes ClubLife publishes; nil while none are published
+local function inClub(p: Vector3): boolean?
+	local config = ReplicatedStorage:FindFirstChild(LifeNames.Inst.ClubLife)
+	if config == nil then
+		return nil
+	end
+	local lo, hi = config:GetAttribute(ATTR.ClubMin), config:GetAttribute(ATTR.ClubMax)
+	local vLo, vHi = config:GetAttribute(ATTR.VestibuleMin), config:GetAttribute(ATTR.VestibuleMax)
+	if typeof(lo) ~= "Vector3" or typeof(hi) ~= "Vector3" or typeof(vLo) ~= "Vector3" or typeof(vHi) ~= "Vector3" then
+		return nil
+	end
+	return ClubZone.inClub(p, lo, hi, vLo, vHi)
+end
+
 function ClubThrow.throwFrom(model: Model, aim: Vector3): boolean
 	if state.pending[model] ~= nil then
 		say(WHY.Busy, model.Name .. " already has a throw in hand: this one is refused")
@@ -263,7 +289,15 @@ function ClubThrow.throw(player: Player, aim: Vector3): boolean
 		say(WHY.Body, player.Name .. "'s throw has no character root or no aim: refused")
 		return false
 	end
-	if not ClubZone.inClub(root.Position, Geo.clubMin, Geo.clubMax, Geo.vestMin, Geo.vestMax) then
+	local here = inClub(root.Position)
+	if here == nil then
+		say(
+			WHY.Boxes,
+			"ReplicatedStorage.ClubLife has no club boxes (ClubLife not running): " .. player.Name .. "'s throw refused"
+		)
+		return false
+	end
+	if not here then
 		say(WHY.Zone, player.Name .. " threw outside the club: refused")
 		return false
 	end
