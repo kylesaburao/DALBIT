@@ -74,7 +74,6 @@ DanceHudNames.Config = table.freeze({
 	ScrollBarTransparency = "ScrollBarTransparency",
 	ReadoutDecimals = "ReadoutDecimals",
 	SpeedTickStep = "SpeedTickStep",
-	ShakeTickStep = "ShakeTickStep",
 })
 
 DanceHudNames.Display = table.freeze({
@@ -147,7 +146,8 @@ DanceHudNames.Word = table.freeze({
 	Speed = "Speed",
 	Shake = "Shake",
 	Throw = "Throw",
-	Times = "X", -- after a slider's readout and its rail's labels: a plain capital X
+	Times = "X", -- after the speed slider's readout and its rail's labels: a plain capital X
+	Percent = "%", -- after the shake slider's readout: its share of the tuned shake
 })
 
 DanceHudNames.AssetPrefix = "rbxassetid://"
