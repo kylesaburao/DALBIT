@@ -11,13 +11,10 @@
 --   DanceHudNames.Display.<n> -- attributes of ReplicatedStorage.DalbitDisplay: Kit.Display's keys
 --   DanceHudNames.Emotes.<n>  -- attributes of ReplicatedStorage.DalbitPlayer.Emotes: Kit.Emotes' keys (Emotes.server
 --                             -- publishes them)
---   DanceHudNames.Attr.<n>    -- attributes other scripts own: ClubShakeScale (the local player's, ClubShake reads it),
---                             -- GlowMin (the ClubRig script's), Swell (the Rig model's, ClubRig writes it) and
---                             -- PromptOff (the house prompt look's, set on the player's own pair prompt)
---   DanceHudNames.Inst.<n>    -- instances found or made by name: the folders, the character's parts, the club's rig,
---                             -- the GUI
+--   DanceHudNames.Attr.<n>    -- attributes other scripts own: ClubShakeScale (the local player's, ClubShake reads it)
+--   DanceHudNames.Inst.<n>    -- instances found or made by name: the folders, the character's parts, the GUI
 --   DanceHudNames.Class.<n>   -- class names the HUD makes text instances of or tells children apart by
---   DanceHudNames.Role, .Ring, .Size -- HudText's words: Kit.Display's text roles, its ring roles and its text sizes
+--   DanceHudNames.Role, .Size -- HudText's words: Kit.Display's text roles and its text sizes
 --   DanceHudNames.Word.<n>    -- the HUD's own words (HudText shows them in capitals)
 --   DanceHudNames.AssetPrefix -- an uploaded animation's id prefix
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceHudNames. Mirror of studio/club/client/DanceHudNames.luau in the
@@ -46,16 +43,12 @@ DanceHudNames.Config = table.freeze({
 	ChipHeight = "ChipHeight",
 	ChipPaddingX = "ChipPaddingX",
 	LabelHeight = "LabelHeight",
-	KnobSize = "KnobSize",
-	SliderHitHeight = "SliderHitHeight",
 	InClubAttribute = "InClubAttribute",
-	DisabledTransparency = "DisabledTransparency",
 	HairlineTransparency = "HairlineTransparency",
 	FadeTime = "FadeTime",
 	DisplayOrder = "DisplayOrder",
 	PanelTransparency = "PanelTransparency",
 	MoveColumns = "MoveColumns",
-	Unit = "Unit",
 	CornerRadius = "CornerRadius",
 	EdgeName = "EdgeName",
 	ReferenceHeight = "ReferenceHeight",
@@ -77,35 +70,15 @@ DanceHudNames.Config = table.freeze({
 	PanelEdgeTransparency = "PanelEdgeTransparency",
 	ScrollBarWidth = "ScrollBarWidth",
 	ScrollBarTransparency = "ScrollBarTransparency",
-	NotchHeight = "NotchHeight",
-	NotchTransparency = "NotchTransparency",
-	ThumbRestTransparency = "ThumbRestTransparency",
 	ReadoutDecimals = "ReadoutDecimals",
 	SpeedTickStep = "SpeedTickStep",
 	ShakeTickStep = "ShakeTickStep",
-	TabHeight = "TabHeight",
-	TrackPadding = "TrackPadding",
-	TrackRadius = "TrackRadius",
-	RowActionWidth = "RowActionWidth",
-	SwitchWidth = "SwitchWidth",
-	SwitchHeight = "SwitchHeight",
-	SwitchThumb = "SwitchThumb",
-	RailHeight = "RailHeight",
-	IconSmall = "IconSmall",
-	IconStroke = "IconStroke",
 })
 
 DanceHudNames.Display = table.freeze({
 	EdgeButtons = "EdgeButtons",
 	EdgePresence = "EdgePresence",
 	EdgeOpenAttribute = "EdgeOpenAttribute",
-	Hairline = "Hairline",
-	RuleTransparency = "RuleTransparency",
-	TrackFillTransparency = "TrackFillTransparency",
-	TrackBorderTransparency = "TrackBorderTransparency",
-	RailFillTransparency = "RailFillTransparency",
-	RailBorderTransparency = "RailBorderTransparency",
-	AccentFillTransparency = "AccentFillTransparency",
 })
 
 DanceHudNames.Emotes = table.freeze({
@@ -126,17 +99,10 @@ DanceHudNames.Emotes = table.freeze({
 
 DanceHudNames.Attr = table.freeze({
 	ClubShakeScale = ClubNames.Player.ClubShakeScale,
-	GlowMin = "GlowMin",
-	Swell = ClubNames.Signal.Swell,
-	-- a ProximityPrompt's: true leaves it to its maker, not the house prompt look (b3's HudNames.Attr.PromptOff; read
-	-- it from HudNames when that lands)
-	PromptOff = "PromptOff",
 })
 
 DanceHudNames.Inst = table.freeze({
 	ClubLife = ClubNames.Inst.ClubLife,
-	Dalbit = "Dalbit",
-	Building = "Building",
 	DalbitDisplay = "DalbitDisplay",
 	DalbitPlayer = "DalbitPlayer",
 	Emotes = "Emotes",
@@ -146,27 +112,18 @@ DanceHudNames.Inst = table.freeze({
 	Animator = "Animator",
 	Animate = "Animate",
 	HumanoidRootPart = "HumanoidRootPart",
-	ClubRig = "ClubRig",
-	Rig = "Rig",
 	Gui = "DanceHud",
 })
 
 DanceHudNames.Class = table.freeze({
 	TextLabel = "TextLabel",
-	TextButton = "TextButton",
 	Animation = "Animation",
 	ProximityPrompt = "ProximityPrompt",
-	Model = "Model",
 })
 
 DanceHudNames.Role = table.freeze({
 	Primary = "Primary",
-	Secondary = "Secondary",
 	Disabled = "Disabled",
-})
-
-DanceHudNames.Ring = table.freeze({
-	Rest = "Rest",
 })
 
 DanceHudNames.Size = table.freeze({

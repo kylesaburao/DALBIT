@@ -2,10 +2,10 @@
 -- The DANCE HUD's rules (DanceHud): pure Luau on plain values, so DanceHudLook and DanceHudDance decide with them and the
 -- offline test (studio/club/tests/dancehud.luau) drives them.
 --
---   DanceHudRules.pillLook(active, ready, roles, alphas) -> Look
---       a pill's look: active (the accent ring at full, its fill at AccentFillTransparency, its words Primary), resting
---       (the LED hairline at HairlineTransparency, no fill, Secondary) or unavailable (the hairline at
---       DisabledTransparency, no fill, Disabled); `roles` names the three text roles, `alphas` the transparencies
+--   DanceHudRules.chipState(active, ready, states) -> state
+--       a chip's state (the shared HudChips states, passed in as `states`): Unavailable when not ready (a shop dance the
+--       player may not use, RANDOM with nothing to pick, THROW in its cooldown), else Lit while active (the playing
+--       dance, random mode on), else Rest; a chip is filled with the accent exactly while Lit
 --   DanceHudRules.randomPool(slices) -> { Slice }   the dances random mode draws from: every solo anim dance (the pair
 --                                                   needs a partner)
 --   DanceHudRules.choices(pool, playable) -> { Slice }   those of the pool the player may play
@@ -21,9 +21,6 @@
 --   DanceHudRules.throwReady(lastPress, now, gap) -> boolean   the THROW pill is ready (display only; the server keeps
 --                                                   the real gap): never pressed, or gap seconds or more since; ready
 --                                                   when the gap is unknown (nil)
---   DanceHudRules.breathAlpha(glowMin, swell) -> number   the lit rim's transparency with the club's swell: the halo's
---                                                   GlowMin of full at no swell, full at full swell; full (0) while
---                                                   either is unknown
 --   DanceHudRules.timesText(value, decimals, suffix) -> string   a slider's readout or rail label: the value to
 --                                                   `decimals` places at most, trailing zeros and a bare point dropped,
 --                                                   then suffix ("0X", "0.8X", "1X", "1.5X")
@@ -48,19 +45,10 @@ export type Slice = {
 	price: number?, -- a shop dance's price
 }
 export type Tab = { group: { key: string, name: string }, slices: { Slice } }
-export type Roles = { Primary: string, Secondary: string, Disabled: string }
-export type Alphas = { hairline: number, disabled: number, activeFill: number }
-export type Look = { lit: boolean, ringAlpha: number, fillAlpha: number, role: string }
+export type States<S> = { Rest: S, Lit: S, Unavailable: S }
 
-function DanceHudRules.pillLook(active: boolean, ready: boolean, roles: Roles, alphas: Alphas): Look
-	local ringAlpha = if active then 0 elseif ready then alphas.hairline else alphas.disabled
-	local role = if not ready then roles.Disabled elseif active then roles.Primary else roles.Secondary
-	return {
-		lit = active,
-		ringAlpha = ringAlpha,
-		fillAlpha = if active then alphas.activeFill else 1,
-		role = role,
-	}
+function DanceHudRules.chipState<S>(active: boolean, ready: boolean, states: States<S>): S
+	return if not ready then states.Unavailable elseif active then states.Lit else states.Rest
 end
 
 function DanceHudRules.randomPool(slices: { Slice }): { Slice }
@@ -120,13 +108,6 @@ end
 
 function DanceHudRules.throwReady(lastPress: number?, now: number, gap: number?): boolean
 	return lastPress == nil or gap == nil or now - lastPress >= gap
-end
-
-function DanceHudRules.breathAlpha(glowMin: number?, swell: number?): number
-	if glowMin ~= nil and swell ~= nil then
-		return (1 - glowMin) * (1 - swell)
-	end
-	return 0
 end
 
 function DanceHudRules.timesText(value: number, decimals: number, suffix: string): string

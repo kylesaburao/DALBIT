@@ -2744,14 +2744,19 @@ does not build them, so the Building snapshot is unchanged.
         plays the picked dance on the player's own character (it
         replicates); walking and jumping keep it playing. Every chip
         toggles: tapping the playing dance (or RANDOM) stops it, and so do
-        sitting, dying or respawning. Its disc DANCE shows everywhere, at
+        sitting, dying or respawning. Its disc DANCE (the shared EdgeDisc:
+        the note icon, a violet ring while lit) shows everywhere, at
         its place among the edge discs (Kit.ClubLife.Client.EdgeName in
         Kit.Display.EdgeButtons, always present, placed by EdgeSlot,
         section 29), the panel opening to its left with no close button
         (the disc toggles it, one edge panel open at a time). The panel is
         an ink panel 400 wide (Kit.ClubLife.Client.PanelWidth, ECLIPSE's
         matte black with a faint edge line), drawn to the HUD spec's dance
-        panel (brief 36 panel 05). Its head stays put: the tab track CLUB,
+        panel (brief 36 panel 05) from the shared HUD components
+        (HudTracks, HudChips, HudInputs, HudLines, HudIcons in
+        ReplicatedStorage.DalbitPlayer; docs/detail-notes/36/
+        hud-components.md), violet as their accent. Its head stays put: the
+        tab track CLUB,
         HARD and MORE (Kit.Emotes.DanceTabs: CLUB Jacking, Cutting shapes,
         Berlin sway, Liquid; HARD Hakken, Jumpstyle, Jumpstyle pair,
         Running man, T-step, Stomp; MORE the original eight and Roblox's
@@ -2759,7 +2764,7 @@ does not build them, so the Building snapshot is unchanged.
         fill; a row with RANDOM at the left (a row action: random dances,
         changing as often as the NPCs do) and the GLOWSTICKS switch at the
         right; in ECLIPSE with glowsticks on, THROW across the row under it
-        (the glowstick throw, dimmed for the throw gap after a press);
+        (the glowstick throw, unavailable for the throw gap after a press);
         SPEED with its readout in X ("1X", "1.5X"), its rail labelled 0.5X,
         1X, 1.5X and 2X and notched only at the stops (in ECLIPSE the
         move's on-beat steps, where a drag snaps; smooth outside); in
@@ -2771,11 +2776,13 @@ does not build them, so the Building snapshot is unchanged.
         Steel stomp on CLUB, Shuffle kick and Hardstyle kick on HARD
         (section 30's "Shop dances and emotes"): one the player doesn't
         own spans both columns on a row of its own after the tab's single
-        chips, with its name, a lock and its price, and a tap on it opens
-        the MOON panel's SHOP at it. In ECLIPSE (the LocalPlayer attribute
-        InEclipse, Kit.ClubLife.Client.InClubAttribute, which DanceHud
-        keeps from the club box) the dances follow the music and the disc's
-        rim breathes with the club. The dances play as section 15's
+        chips, with its name, a lock and its price, unavailable (its chip
+        takes no press, so it opens no SHOP). In ECLIPSE (the LocalPlayer
+        attribute InEclipse, Kit.ClubLife.Client.InClubAttribute, which
+        DanceHud keeps from the club box) the dances follow the music. The
+        player's own JOIN prompt for the pair is marked PromptOff
+        (HudNames.Attr) as it arrives, so the house prompt look leaves it
+        undrawn. The dances play as section 15's
         "Players' dances" says; every word goes through HudText, in
         ECLIPSE's own colours with the violet accent for the active state
         only.

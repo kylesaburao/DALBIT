@@ -5,8 +5,8 @@
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim (beside this test) loads Kit behind those stubs.
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The geometry's
 -- answers are hand-worked from the test's own numbers, not Kit's, so a Kit tune doesn't move them.
--- Not covered: the runtime modules (DanceHudConfig, DanceHudWidgets, DanceHudControls, DanceHudSlider, DanceHudView,
--- DanceHudDance, DanceHudLook) and DanceHud's wiring, which need the place.
+-- Not covered: the runtime modules (DanceHudConfig, DanceHudWidgets, DanceHudSlider, DanceHudView, DanceHudDance,
+-- DanceHudLook; DanceHudControls is unused) and DanceHud's wiring, which need the place.
 local kitSrc, stubsHostSrc = ...
 local Kit = require("./KitShim")(kitSrc, stubsHostSrc)
 local N = require("../client/DanceHudNames")
@@ -65,14 +65,10 @@ test("names: Emotes are Kit.Emotes' keys", function()
 	owned(N.Emotes, Kit.Emotes, "Kit.Emotes")
 end)
 
-test("names: HudText's roles and ring roles are Kit.Display's", function()
+test("names: HudText's roles and sizes are Kit.Display's", function()
 	local roles = string.split(Kit.Display.TextRoles, ",")
 	for _, role in (N.Role :: NameTable) do
 		assert(table.find(roles, role) ~= nil, "Kit.Display.TextRoles has no " .. role)
-	end
-	local rings = string.split(Kit.Display.RingRoles, ",")
-	for _, role in (N.Ring :: NameTable) do
-		assert(table.find(rings, role) ~= nil, "Kit.Display.RingRoles has no " .. role)
 	end
 	for _, size in (N.Size :: NameTable) do
 		assert(Kit.Display[size .. "TextSize"] ~= nil, "Kit.Display has no " .. size .. "TextSize")
@@ -108,14 +104,11 @@ test("layout: inClub leaves out the vestibule", function()
 	eq(Layout.inClub(11, 1, 5, club), false, "outside")
 end)
 
-test("layout: a 400 px panel's content, columns and tabs", function()
+test("layout: a 400 px panel's content and columns", function()
 	-- 400 less a 2 px edge each side, 20 padding each side and an 8 px gutter: 348 (the spec's measured content)
 	local content = Layout.contentWidth(400, 2, 20, 8)
 	eq(content, 348, "content")
 	eq(Layout.columnWidth(content, 2, 8), 170, "two columns 8 apart")
-	-- a 348 track: its 2 px ring and 4 padding each side, 4 between three tabs: (348 - 12 - 8) / 3
-	near(Layout.tabWidth(content, 2, 4, 3, 4), 328 / 3, "three tabs in the track")
-	eq(Layout.trackHeight(28, 2, 4), 40, "the track's height")
 	-- the scrollbar: 2 wide, 16 right of the content, in the 28 right padding: the body ends 10 in
 	eq(Layout.scrollBarInset(28, 16, 2), 10, "the body's inset")
 end)
@@ -180,16 +173,6 @@ test("layout: cellBox insets by the ring; gridHeight", function()
 	eq(Layout.gridHeight(0, 36, 8), 0, "no rows")
 end)
 
-test("layout: along keeps the knob inside the rail; railFraction inverts it", function()
-	local scale, offset = Layout.along(0, 20)
-	eq(scale, 0, "at 0: scale")
-	eq(offset, 10, "at 0: the knob's radius in")
-	scale, offset = Layout.along(1, 20)
-	near(scale * 348 + offset, 348 - 10, "at 1: the knob's radius in from the right of a 348 rail")
-	near(Layout.railFraction(100 + 10 + 0.25 * 328, 100, 348, 20), 0.25, "a quarter along the knob's travel")
-	eq(Layout.railFraction(100, 100, 348, 20), 0, "before the knob's travel")
-end)
-
 test("layout: ticks run min to max in steps", function()
 	local speed = Layout.ticks(0.5, 2, 0.5)
 	eq(#speed, 4, "four speed labels")
@@ -197,36 +180,6 @@ test("layout: ticks run min to max in steps", function()
 	local shake = Layout.ticks(0, 2, 1)
 	eq(#shake, 3, "three shake labels")
 	eq(#Layout.ticks(0, 2, 0.1), 21, "float steps keep the last")
-end)
-
-test("layout: tickPlace pins the ends and centres the rest", function()
-	local first = Layout.tickPlace(1, 4, 0, 20)
-	eq(first.scale, 0, "first: left")
-	eq(first.anchor, 0, "first: its left edge")
-	local last = Layout.tickPlace(4, 4, 1, 20)
-	eq(last.scale, 1, "last: right")
-	eq(last.anchor, 1, "last: its right edge")
-	local mid = Layout.tickPlace(2, 4, 1 / 3, 20)
-	near(mid.scale, 1 / 3, "1X: on its value")
-	near(mid.offset, 10 - 20 / 3, "1X: on the knob's centre")
-	eq(mid.anchor, 0.5, "1X: centred")
-end)
-
-test("layout: thumbX insets the thumb as far from its side as from the top", function()
-	-- a 44 x 24 switch in a 2 px ring: 40 x 20 inside, a 14 thumb 3 in
-	eq(Layout.thumbX(false, 40, 20, 14), 3, "off: left")
-	eq(Layout.thumbX(true, 40, 20, 14), 23, "on: right")
-end)
-
-test("layout: lockParts scales the lock glyph", function()
-	local parts = Layout.lockParts(18)
-	near(parts.body.x, 5.5 * 0.75, "body x")
-	near(parts.body.w, 13 * 0.75, "body width")
-	near(parts.shackle.r, 3.5 * 0.75, "shackle radius")
-	near(parts.shackle.w, parts.shackle.r * 2, "the shackle rounds to its half width")
-	assert(table.isfrozen(Layout.LOCK), "the glyph is frozen")
-	near(parts.shackle.y + parts.shackle.h, 14 * 0.75, "the shackle's foot under the body's top")
-	assert(parts.shackle.y + parts.shackle.h > parts.body.y, "its foot hidden behind the body")
 end)
 
 test("layout: scale clamps", function()
@@ -250,13 +203,6 @@ test("layout: panelRise keeps the panel inside the margins", function()
 	eq(Layout.panelRise(600, 10, 700, 50), 0, "taller than the screen: centred")
 end)
 
-test("layout: fraction clamps along the rail", function()
-	eq(Layout.fraction(150, 100, 200), 0.25, "a quarter")
-	eq(Layout.fraction(50, 100, 200), 0, "before the rail")
-	eq(Layout.fraction(400, 100, 200), 1, "past the rail")
-	eq(Layout.fraction(100.5, 100, 0), 0.5, "a rail with no width counts as 1 wide")
-end)
-
 test("layout: valueAt snaps to the step within min..max", function()
 	near(Layout.valueAt(0.5, 0, 2, nil), 1, "smooth")
 	near(Layout.valueAt(0.3, 0, 2, 0.25), 0.5, "0.6 snaps to 0.5")
@@ -265,24 +211,26 @@ test("layout: valueAt snaps to the step within min..max", function()
 	near(Layout.fractionOf(1.5, 0.5, 2.5), 0.5, "fractionOf")
 end)
 
-local roles = { Primary = "P", Secondary = "S", Disabled = "D" }
-local alphas = { hairline = 0.4, disabled = 0.7, activeFill = 0.6 }
+test("layout: fractions and sameList", function()
+	local at = Layout.fractions({ 0.5, 1, 2 }, 0.5, 2)
+	eq(#at, 3, "one place per value")
+	near(at[1], 0, "min at the left")
+	near(at[2], 1 / 3, "1X a third along")
+	near(at[3], 1, "max at the right")
+	eq(Layout.sameList({ 1, 2 }, { 1, 2 }), true, "equal lists")
+	eq(Layout.sameList({ 1, 2 }, { 1, 3 }), false, "an entry differs")
+	eq(Layout.sameList({ 1 }, { 1, 2 }), false, "lengths differ")
+	eq(Layout.sameList(nil, {}), true, "nil is empty")
+	eq(Layout.sameList(nil, { 1 }), false, "nil against notches")
+end)
 
-test("rules: pillLook's three looks", function()
-	local active = Rules.pillLook(true, true, roles, alphas)
-	eq(active.lit, true, "active lit")
-	eq(active.ringAlpha, 0, "active ring")
-	eq(active.fillAlpha, 0.6, "active fill")
-	eq(active.role, "P", "active role")
-	local rest = Rules.pillLook(false, true, roles, alphas)
-	eq(rest.lit, false, "rest lit")
-	eq(rest.ringAlpha, 0.4, "rest ring")
-	eq(rest.fillAlpha, 1, "rest fill")
-	eq(rest.role, "S", "rest role")
-	local off = Rules.pillLook(false, false, roles, alphas)
-	eq(off.ringAlpha, 0.7, "unavailable ring")
-	eq(off.role, "D", "unavailable role")
-	eq(Rules.pillLook(true, false, roles, alphas).role, "D", "unavailable wins over active")
+local states = { Rest = "R", Lit = "L", Unavailable = "U" }
+
+test("rules: chipState's three states", function()
+	eq(Rules.chipState(true, true, states), "L", "active: lit")
+	eq(Rules.chipState(false, true, states), "R", "resting")
+	eq(Rules.chipState(false, false, states), "U", "unavailable")
+	eq(Rules.chipState(true, false, states), "U", "unavailable wins over active")
 end)
 
 local function slice(name: string, fields: { [string]: any }?): Rules.Slice
@@ -336,15 +284,11 @@ test("rules: nameOf", function()
 	eq(Rules.nameOf(default, false), "dance", "a default dance's emote")
 end)
 
-test("rules: isActive and breathAlpha", function()
+test("rules: isActive", function()
 	eq(Rules.isActive(false, false, false), false, "at rest")
 	eq(Rules.isActive(true, false, false), true, "panel open")
 	eq(Rules.isActive(false, true, false), true, "dancing")
 	eq(Rules.isActive(false, false, true), true, "sticks on")
-	near(Rules.breathAlpha(0.4, 0), 0.6, "no swell: GlowMin of full")
-	near(Rules.breathAlpha(0.4, 1), 0, "full swell: full")
-	eq(Rules.breathAlpha(nil, 0.5), 0, "no rig: full")
-	eq(Rules.breathAlpha(0.4, nil), 0, "no swell yet: full")
 end)
 
 test("rules: timesText", function()
