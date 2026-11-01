@@ -90,7 +90,7 @@ StreetLifeConfig.Vendor = table.freeze({
 	FoodWidth = 0.55,
 	FoodThick = 0.12,
 	-- the sizzle: a library sound's id, 0 while none is chosen (no sound, one warning)
-	SizzleId = 0,
+	SizzleId = 9114542880, -- "Fry Or Sizzle 2": the per-flip hit, distinct from b3's stall loop ("Fry Or Sizzle 1")
 	SizzleVolume = 0.5,
 	SizzleReach = 30,
 	-- the spatula, from the fist along the hand's -Y: a handle, then a flat blade
