@@ -1,3 +1,4 @@
+--!strict
 -- The player's profile on this client (phase 6c1; docs/detail-notes/6c-design.md decisions 25 and 26): the one
 -- listener of the profile server's State (ReplicatedStorage.<Folder>.<State>, Kit.Profile.Client's names as
 -- Kit.MoonPanel copies them), decoded once by MoonRules.state, for every client that shows what the player may use:
@@ -19,32 +20,38 @@
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
--- the names it finds beside it: Moon.server's Configuration (Kit.MoonPanel, published) and the rules module
-local NAMES = table.freeze({ Config = "Moon", Rules = "MoonRules" })
+local WARN = "DalbitPlayer.ProfileState: " -- this module's warnings start with its name
 
-local folder = script.Parent
-local config = folder:WaitForChild(NAMES.Config)
-local MoonRules = require(folder:WaitForChild(NAMES.Rules))
+local MoonNames = require("./MoonNames")
+local MoonRules = require("./MoonRules")
+-- Moon.server's Configuration (Kit.MoonPanel, published)
+local config = script.Parent:WaitForChild(MoonNames.Config.Moon)
 
 local function cfg(name: string): any
 	return config:GetAttribute(name)
 end
--- Kit.MoonPanel read by name (MoonRules.price's format and separator)
-local V = setmetatable({}, {
-	__index = function(_, name)
-		return cfg(name)
-	end,
-})
+-- Kit.MoonPanel by name (MoonRules.price's format and separator): Moon.server publishes them once, before the
+-- Configuration's Parent, so they are all here
+local V: MoonRules.Words = config:GetAttributes()
+
+-- a State's warning, once per reason (the server sends one each change)
+local warned: { [string]: boolean } = {}
+local function warnOnce(reason: string)
+	if warned[reason] == nil then
+		warned[reason] = true
+		warn(WARN .. "a State dropped: " .. reason)
+	end
+end
 
 local ProfileState = {}
 
-local view = nil -- a MoonRules.View once a State arrives
+local view: MoonRules.View? = nil -- the latest State, once one arrives
 local changedEvent = Instance.new("BindableEvent")
 local shopEvent = Instance.new("BindableEvent")
 ProfileState.changed = changedEvent.Event
 ProfileState.shopAsked = shopEvent.Event
 
-function ProfileState.view()
+function ProfileState.view(): MoonRules.View?
 	return view
 end
 
@@ -67,22 +74,36 @@ end
 -- ---------------------------------------------------------------- State, once
 local function onState(json: any)
 	if type(json) ~= "string" then
+		warnOnce("not a JSON string")
 		return
 	end
 	local ok, raw = pcall(HttpService.JSONDecode, HttpService, json)
-	local v = if ok then MoonRules.state(raw) else nil
-	if v ~= nil then
-		view = v
-		changedEvent:Fire()
+	if not ok then
+		warnOnce("its JSON does not decode")
+		return
 	end
+	local v = MoonRules.state(raw)
+	if v == nil then
+		warnOnce("not a State MoonRules reads")
+		return
+	end
+	view = v
+	changedEvent:Fire()
 end
 
+-- The profile server's folder, once: its State remote's connection ends with the remote, and the folder's ChildAdded
+-- is module-lifetime (the folder lives for the session). The wait for the folder ends when it arrives.
 local attached = false
+local folderWatch: RBXScriptConnection? = nil
 local function attach(profile: Instance)
 	if attached then
 		return
 	end
 	attached = true
+	if folderWatch ~= nil then
+		folderWatch:Disconnect()
+		folderWatch = nil
+	end
 	local function child(c: Instance)
 		if c.Name == cfg("State") and c:IsA("RemoteEvent") then
 			c.OnClientEvent:Connect(onState)
@@ -96,11 +117,12 @@ end
 local profile = ReplicatedStorage:FindFirstChild(cfg("Folder"))
 if profile ~= nil then
 	attach(profile)
+else
+	folderWatch = ReplicatedStorage.ChildAdded:Connect(function(c: Instance)
+		if c.Name == cfg("Folder") then
+			attach(c)
+		end
+	end)
 end
-ReplicatedStorage.ChildAdded:Connect(function(c)
-	if c.Name == cfg("Folder") then
-		attach(c)
-	end
-end)
 
 return ProfileState

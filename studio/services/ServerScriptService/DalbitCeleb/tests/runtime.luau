@@ -31,6 +31,14 @@ local function eq(actual, expected, what: string?)
 	end
 end
 
+-- a STAFF press: its reason, and ok true exactly for a start or a send-home
+local REASON = CelebRules.REASON
+local function visited(R, key: string, reason: string, what: string?)
+	local ok, got = R.visit(key)
+	eq(got, reason, what or key)
+	eq(ok, reason == REASON.Started or reason == REASON.SentHome, (what or key) .. ": ok")
+end
+
 local function truthy(v, what: string)
 	if not v then
 		error(what, 2)
@@ -112,11 +120,15 @@ local function runtime(opts)
 	return R, events, toasts, clock, offered
 end
 
--- a house handle for a visit: seated at a table of seats at points, or walking with its leader at `at`
+-- a house handle for a visit: seated at a table of seats at points, or walking with its leader at `at`; on its way
+-- out with spec.leaving
 local function handle(spec)
 	local h = { played = {} }
 	function h.seated()
 		return spec.seats ~= nil
+	end
+	function h.leaving()
+		return spec.leaving == true
 	end
 	function h.walking()
 		return spec.at ~= nil
@@ -153,7 +165,7 @@ end
 -- ---------------------------------------------------------------- the STAFF row
 test("visit: a star's id starts a visit waiting to come in; the second press sends it home", function()
 	local R = runtime()
-	eq(R.visit("han_seoah"), "Start", "first press")
+	visited(R, "han_seoah", REASON.Started, "first press")
 	local w = R.waiting()
 	eq(#w, 1, "one waiting")
 	local v = w[1]
@@ -174,33 +186,77 @@ test("visit: a star's id starts a visit waiting to come in; the second press sen
 		photographers += if m.role == "Photographer" then 1 else 0
 	end
 	eq(photographers, 1, "one photographer")
-	eq(R.visit("han_seoah"), "Home", "second press")
+	visited(R, "han_seoah", REASON.SentHome, "second press")
 	eq(#R.waiting(), 0, "a waiting visit sent home is gone at once")
 	eq(#R.active(), 0, "and not active")
-	eq(R.visit("nobody"), "Unknown", "an unknown key")
+	visited(R, "nobody", REASON.Unknown, "an unknown key")
 end)
 
-test("visit: Overlap parties at most; a visit in the house is sent home, not removed, till the house says gone", function()
+-- the waiting visit of act
+local function waitingOf(R, act: string)
+	for _, w in R.waiting() do
+		if w.act == act then
+			return w
+		end
+	end
+	error("no waiting visit of " .. act, 2)
+end
+
+test("visit: Overlap parties at most; one sent home or leaving frees its slot at once, gone only when the house says", function()
+	eq(C.Overlap, 3, "Kit.Celeb.Overlap")
 	local R = runtime()
-	eq(R.visit("hexa"), "Start")
-	eq(R.visit("lena_kwon"), "Start")
-	eq(R.visit("mara_jung"), "Full", "two in already (57)")
-	local hexa = R.waiting()[1]
+	visited(R, "hexa", REASON.Started)
+	visited(R, "lena_kwon", REASON.Started)
+	visited(R, "mara_jung", REASON.Started)
+	visited(R, "glitch_moon", REASON.Full, "three in already (57)")
+	local hexa = waitingOf(R, "hexa")
 	R.entered(hexa, handle({ stars = { "hexa" } }))
-	eq(#R.waiting(), 1, "an entered visit no longer waits")
-	eq(R.visit("hexa"), "Home", "HEXA's chip again")
+	eq(#R.waiting(), 2, "an entered visit no longer waits")
+	visited(R, "hexa", REASON.SentHome, "HEXA's chip again")
 	eq(hexa.home, true, "marked home: the house sends its party out")
-	eq(#R.active(), 2, "still in till the house says gone")
+	eq(#R.active(), 3, "still in till the house says gone")
+	visited(R, "glitch_moon", REASON.Started, "HEXA sent home: its slot is free at once")
+	visited(R, "oda_ryu", REASON.Full, "three counted again")
+	local lena = waitingOf(R, "lena_kwon")
+	R.entered(lena, handle({ stars = { "lena_kwon" }, leaving = true }))
+	visited(R, "RANDOM", REASON.Started, "LENA leaving: her slot is free")
 	R.gone(hexa)
-	eq(#R.active(), 1, "gone")
-	eq(R.visit("RANDOM"), "Start", "RANDOM draws while there is room")
+	eq(#R.active(), 4, "gone")
+end)
+
+test("waitingKeys: the visits not yet in and not sent home, a VIP as Random; reasons all have panel text", function()
+	local R = runtime()
+	R.visit("hexa")
+	R.visit("UNBROKEN")
+	eq(table.concat(R.waitingKeys(), ","), "hexa,UNBROKEN", "both wait for a table")
+	R.entered(waitingOf(R, "hexa"), handle({ stars = { "hexa" } }))
+	eq(table.concat(R.waitingKeys(), ","), "UNBROKEN", "brought in: no longer waiting")
+	R.sendHome("UNBROKEN")
+	eq(#R.waitingKeys(), 0, "sent home: not waiting")
+	R.gone(R.active()[1])
+	-- a VIP's visit waits under the draw chip's key
+	for _ = 1, 40 do
+		R.visit("RANDOM")
+		local w = R.waiting()
+		if #w > 0 and w[1].kind ~= "Star" then
+			break
+		end
+		R.sendHome(w[1].act)
+	end
+	local w = R.waiting()
+	truthy(#w == 1 and w[1].kind ~= "Star", "a VIP drawn")
+	eq(table.concat(R.waitingKeys(), ","), C.Random, "a VIP waits as the draw chip")
+	for _, reason in CelebRules.REASON do
+		truthy(type(C.ReasonText[reason]) == "string", "Kit.Celeb.ReasonText." .. reason)
+		truthy(not string.find(C.ReasonText[reason], "\u{00B7}"), reason .. "'s text: no middle dot")
+	end
 end)
 
 test("visit: the house takes a visit's record as the visit's own party, never its fans' (HouseRules.fansOf)", function()
 	-- the record carries lobby, its fans' members: a table, empty or not, so it is never what tells the two apart
 	local R = runtime({ seed = 5 })
 	for _, key in { "hexa", "UNBROKEN" } do
-		eq(R.visit(key), "Start", key)
+		visited(R, key, REASON.Started, key)
 	end
 	for _, v in R.waiting() do
 		eq(type(v.lobby), "table", v.act .. "'s record carries its fans' members as lobby")
@@ -215,7 +271,7 @@ end)
 
 test("visit: UNBROKEN's chip brings members of the group; their fans carry the lightstick", function()
 	local R = runtime({ seed = 5 })
-	eq(R.visit("UNBROKEN"), "Start")
+	visited(R, "UNBROKEN", REASON.Started)
 	local v = R.waiting()[1]
 	eq(v.act, "UNBROKEN", "the group's act")
 	truthy(#v.stars >= 1, "members came")
@@ -379,7 +435,7 @@ end)
 -- ---------------------------------------------------------------- the players' prompts (52)
 -- a visit of `act` in the house, seated at a table with these players near
 local function inHouse(R, act, spec)
-	eq(R.visit(act), "Start", act .. " starts")
+	visited(R, act, REASON.Started, act .. " starts")
 	local v
 	for _, w in R.waiting() do
 		if w.act == act then
@@ -591,7 +647,7 @@ local function walker(spec)
 end
 
 local function inClubHouse(R, act, spec)
-	eq(R.visit(act), "Start", act .. " starts")
+	visited(R, act, REASON.Started, act .. " starts")
 	local v
 	for _, w in R.waiting() do
 		if w.act == act then
