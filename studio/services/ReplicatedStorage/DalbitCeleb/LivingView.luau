@@ -7,13 +7,16 @@
 -- of hover, sides or reduce motion beyond the state it is given.
 --
 --   LivingView.new(screen, template, starId, aspect, L) -> View   the view in `screen` (a GuiObject; the view fills it,
---       at its ZIndex), `aspect` the screen's width over height (studs), L Kit.Celeb.Living. Unparented until made
+--       at its ZIndex), `aspect` the screen's width over height (studs), L Kit.Celeb.Living. The viewport goes into
+--       `screen` before the pose loads, so the clone's Animator loads and plays it in the DataModel
 --   view.motion(moving)             moving: the pose plays and the blink runs; otherwise the pose holds its first frame
 --       and the face is open. A call that changes nothing does nothing
 --   view.tilt(tilt, still)          the camera's swing and the shimmer for a tilt in degrees (LivingFrame's sign);
 --       still (reduce motion): the still view and no shimmer. Cheap: a held card's script calls it every frame
 --   view.destroy()                  the viewport, its clone, its track and its timers gone
--- A pose whose id is 0 (not uploaded) stands at the rest pose; LivingCard warns once per pose.
+-- A pose whose id is 0 (not uploaded) stands at the rest pose; LivingCard warns once per pose. Exactly one pose track
+-- plays on the clone's Animator: it is loaded and played once per view, and a track of the same animation already
+-- playing there as it loads is stopped and destroyed first, with a warning.
 -- ModuleScript at ReplicatedStorage.DalbitCeleb.LivingView. Mirror of
 -- studio/services/ReplicatedStorage/DalbitCeleb/LivingView.luau in the project folder.
 local CelebNames = require("./CelebNames")
@@ -124,6 +127,17 @@ local function viewport(screen: GuiObject, L: any): (ViewportFrame, Camera, Worl
 	return v, camera, world
 end
 
+-- any track of `animationId` already playing on the Animator stopped and destroyed, so the pose plays alone
+local function clearPlaying(animator: Animator, animationId: string, starId: string)
+	for _, t in animator:GetPlayingAnimationTracks() do
+		if t.Animation.AnimationId == animationId then
+			warn("LivingView: " .. starId .. "'s Animator already played its pose; that track is stopped")
+			t:Stop(0)
+			t:Destroy()
+		end
+	end
+end
+
 -- the pose's track on the clone's Animator, looped; nil without an id or an Animator
 local function track(humanoid: Humanoid?, starId: string, L: any, scope: Scope.Scope): AnimationTrack?
 	local name: string? = L.Portraits[starId]
@@ -136,6 +150,7 @@ local function track(humanoid: Humanoid?, starId: string, L: any, scope: Scope.S
 	anim.Name = N.Animation
 	anim.AnimationId = CelebNames.AssetPrefix .. tostring(id)
 	scope:add(anim)
+	clearPlaying(animator, anim.AnimationId, starId)
 	local ok, res = pcall(animator.LoadAnimation, animator, anim)
 	if not ok then
 		warn("LivingView: " .. starId .. "'s pose didn't load (" .. tostring(res) .. "); it stands at rest")
@@ -198,14 +213,15 @@ function LivingView.new(screen: GuiObject, template: Model, starId: string, aspe
 		centre, distance = box, MenuCardLayout.distance(size.X, size.Y, size.Z, aspect, L)
 	end
 	local aim = aimer(camera, centre :: CFrame, distance, L)
-	local pose = track(humanoid, starId, L, scope)
 	local blink = blinker(model, L)
 	local band, gradient = shimmer(v, L)
+	-- in the DataModel before the pose loads: the Animator loads and plays it there, once
+	v.Parent = screen
+	local pose = track(humanoid, starId, L, scope)
 	if pose ~= nil then
 		pose:Play(0)
 		pose:AdjustSpeed(0)
 	end
-	v.Parent = screen
 	local moving = false
 	local view: View
 	view = {
