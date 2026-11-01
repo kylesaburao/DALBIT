@@ -219,6 +219,15 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   2026-11-01: "Keep shuffling"); only SKIP follows the list, and after a SKIP the shuffle carries on from the track
   SKIP chose. Offline test: SKIP from track n plays track n + 1.
 
+- **Look round, brief 36 (the user, 2026-11-01):** fix "Clear defects", "Loading screen" and "Drone 달빛 legibility";
+  the menu, shop and send keep their tile grids (not picked). Captures in `docs/hud-captures/`. Defects: the picker over
+  the open MENU, the desk and TABLE FOR prompts overlapping, the SETTINGS hover label over a slider, the YOUR ORDERS
+  state cut off (row 15 px too wide), the MENU header cramped, menu tabs wrapping to three rows, emote names wrapping,
+  settings and DANCE panels flush to the disc column, photo SPEED/FOV spans 164 px (spec 104/120), lift content 192
+  (spec 188), the YOUR TABLE marker's outline and pointer, the MOON balance alignment, names beside UNBROKEN 14 px
+  (spec 12), SHAKE as "1X" (spec %), faint disabled BOOK, the MOON disc not breathing; the loading screen's sizes, glow
+  and ghost copy; the drone show's 달빛 too small and sparse.
+
 ## Previous live state (2026-11-01, end of the unattended session)
 
 - **Closed out.** All six builders sent FINAL; nothing of theirs is running. Each `docs/builders/<name>.md` is the
