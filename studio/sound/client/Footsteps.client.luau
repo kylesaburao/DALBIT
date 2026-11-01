@@ -8,7 +8,8 @@
 -- to that group's Volume and Speed times the sound's own, as first seen; a material in no group keeps the sound's
 -- own. A tagged NPC has no RbxCharacterSounds, so it gets its own Running AudioPlayer from the engine's footstep file
 -- (NpcAsset, NpcVolume, NpcSpeed) on an emitter in its root part (NpcMode, NpcNear, NpcFar), played while it moves
--- faster than NpcMoving over a floor and isn't seated. Nothing it sets replicates. Values: Kit.Sound.Footsteps,
+-- faster than NpcMoving over a floor and isn't seated (NpcMode is read on each NPC sound; a name Roblox has no mode for
+-- warns once and keeps the emitter's default). Nothing it sets replicates. Values: Kit.Sound.Footsteps,
 -- published by the server (Ambience). It reads every Interval seconds (Kit's cadence: FloorMaterial reads Air
 -- in flight, and an NPC's moving needs its speed, so it samples rather than follows events); a published value that
 -- isn't a number stops it with a warning.
@@ -62,7 +63,25 @@ type Follow = {
 }
 
 -- per character model, weak, so a model gone is dropped with it
-local states: { [Model]: Follow } = setmetatable({}, { __mode = "k" }) :: any
+local states: { [Model]: Follow } = {}
+setmetatable(states, { __mode = "k" })
+
+-- the emitter's attenuation mode NpcMode names, read on each NPC sound so the Configuration can be tuned live; a name
+-- Roblox lacks warns once and leaves the emitter's own default mode
+local modeWarned = false
+local function npcMode(): Enum.DistanceAttenuationMode?
+	local name = config:GetAttribute(N.Attr.NpcMode)
+	local mode = if type(name) == "string" then Enum.DistanceAttenuationMode:FromName(name) else nil
+	if mode == nil and not modeWarned then
+		modeWarned = true
+		warn(
+			"DalbitSound.Footsteps: SoundSync.Footsteps' NpcMode "
+				.. tostring(name)
+				.. " is no DistanceAttenuationMode; NPC footsteps keep the emitter's default"
+		)
+	end
+	return mode
+end
 
 -- an NPC's own running sound, wired to an emitter in its root part
 local function npcSound(root: BasePart): AudioPlayer
@@ -75,7 +94,10 @@ local function npcSound(root: BasePart): AudioPlayer
 	player.Parent = root
 	local e = Instance.new("AudioEmitter")
 	e.Name = N.Inst.RunningEmitter
-	e.DistanceAttenuationMode = (Enum.DistanceAttenuationMode :: any)[config:GetAttribute(N.Attr.NpcMode)]
+	local mode = npcMode()
+	if mode ~= nil then
+		e.DistanceAttenuationMode = mode
+	end
 	e.DistanceAttenuationBounds =
 		NumberRange.new(config:GetAttribute(N.Attr.NpcNear), config:GetAttribute(N.Attr.NpcFar))
 	e.Parent = root
