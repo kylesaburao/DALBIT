@@ -26,9 +26,10 @@ local LifePlaces = require(DalbitNpcs.LifePlaces) :: any
 local LifeClub = require(DalbitNpcs.LifeClub) :: any
 local LifeParties = require(DalbitNpcs.LifeParties) :: any
 local Visit = require(DalbitNpcs.LifeCelebParty) :: any
+local LifeWalk = require("./LifeWalk")
 
 local Kit, Machine, Seating = D.Kit, D.Machine, D.Seating
-local Claims, SeatGroups, NpcWalk, HouseRules = D.Claims, D.SeatGroups, D.NpcWalk, D.HouseRules
+local Claims, SeatGroups, HouseRules = D.Claims, D.SeatGroups, D.HouseRules
 local C = Kit.Npc
 local Want, What, Event = N.Want, N.What, N.Event
 local planOf = LifeGeo.planOf
@@ -140,10 +141,11 @@ local function seek(p: Party, view: any, now: number)
 	p.area = HouseRules.area(group.zone, y, C)
 	local seats = SeatGroups.seats(group)
 	-- together to the table; a bench seat taken from the bench's open end (SeatGroups.bench, then the slide) is an
-	-- exact move, without manners or the formation
+	-- exact move, without manners or the formation. The bench lookup is the sitting's (LifeWalk.benchOf), found here
+	-- once and read again as the guest takes the seat and stands up
 	local function seatWant(m, seat)
 		m.seatTarget, m.forcedSeat = seat, nil
-		local bench = SeatGroups.bench(seat, S.cfg, NpcWalk.approaches)
+		local bench = LifeWalk.benchOf(m, seat, true)
 		return { kind = Want.Seat, seat = seat, to = venue, manners = if bench then false else nil }
 	end
 	if not p.visit then
