@@ -15,7 +15,7 @@
 --                              -- (Kit.Celeb.Sidestep); true while it is stepping or back from it
 --   Visit.withGuards(p, make, final) -- a visit's walk: its guards follow the leader, each ending at final(m)
 --   Visit.standsAt(p, group, venue) -- member index -> a Walk want onto its stand at the table of group (what Post);
---                              -- a stand with no clear floor (a booth's bench, past glass) is left out, warned
+--                              -- a guard's stand with no clear floor (a booth's bench, past glass) is left out, warned
 --   Visit.gesture(p, name, starId, weight), Visit.pose(p, starId, name, seconds) -- an animation over its stars, a pose
 --   Visit.tableKeyOf(group), Visit.playersNear(group) -- a table's key for its toasts (builder2's GrillKey, else the
 --                              -- group's), the players seated at it or the nearest other table
@@ -71,12 +71,17 @@ type TablesApi = typeof(require(ServerScriptService.DalbitFood.Tables))
 
 local Visit = {}
 
--- a guard of a Follow want (want) still in its party's arrival car while its leader is out of it: one walk on a path to
--- the leader's feet (halted once another want replaces want), warned when it does not get there
-local function leaveCar(r: Member, want: WantRecord)
+-- a guard of a Follow want (want) still in its party's arrival car once its leader is out of it: one walk on a path to
+-- the leader's feet (halted once another want replaces want), warned when it does not get there. True once there is
+-- nothing more to do (no arrival car, the guard out of it, or its walk out made); false while the leader is still in
+-- the car with it, to be asked again next Tick
+local function leaveCar(r: Member, want: WantRecord): boolean
 	local ticket, lnpc = r.party.arrival, want.leader.npc
-	if ticket == nil or lnpc == nil or not ticket.aboard(r.npc.root.Position) or ticket.aboard(lnpc.root.Position) then
-		return
+	if ticket == nil or lnpc == nil or not ticket.aboard(r.npc.root.Position) then
+		return true
+	end
+	if ticket.aboard(lnpc.root.Position) then
+		return false
 	end
 	local feet = lnpc.root.Position - Vector3.new(0, rootHeight(lnpc), 0)
 	local ok, why = go(r, feet, C.SpotReach, nil, function()
@@ -90,6 +95,7 @@ local function leaveCar(r: Member, want: WantRecord)
 				.. tostring(why)
 		)
 	end
+	return true
 end
 
 -- a Follow want (a visit's bodyguard while its leader walks, decision 48): { leader (the member it guards), slot (its
@@ -104,7 +110,7 @@ function Visit.followWant(r: Member, want: WantRecord): boolean
 	local leaderWant = leader.want
 	-- unheld and owned by the server, as a dancer's walk is: this walk drives the humanoid itself
 	hold(npc, false)
-	leaveCar(r, want)
+	local outOfCar = false
 	while cm and visit and r.want == want and S.alive and not r.dead and npc.model.Parent do
 		local lnpc = leader.npc
 		if
@@ -115,6 +121,9 @@ function Visit.followWant(r: Member, want: WantRecord): boolean
 			or (leaderWant and leaderWant.done)
 		then
 			break
+		end
+		if not outOfCar then
+			outOfCar = leaveCar(r, want)
 		end
 		local root = lnpc.root
 		local feet = root.Position - Vector3.new(0, rootHeight(lnpc), 0)
@@ -203,9 +212,10 @@ function Visit.withGuards(
 end
 
 -- whether a stand (a floor point) at the table of group is on clear floor: a floor under it, a body's room clear
--- (NpcWalk.clear: no bench or chair there) and nothing tall between it and the table's nearest seat (no glass)
+-- (NpcWalk.clear, past the players: no bench or chair there) and nothing tall between it and the table's nearest seat
+-- (no glass)
 local function clearStand(group: any, at: any): boolean
-	if NpcWalk.floorUnder(at, SNAP_ABOVE, S.cfg) == nil or not NpcWalk.clear(at, S.cfg, C.StandRoom) then
+	if NpcWalk.floorUnder(at, SNAP_ABOVE, S.cfg) == nil or not NpcWalk.clear(at, S.cfg, C.StandRoom, true) then
 		return false
 	end
 	local nearest, best = nil, math.huge
@@ -219,8 +229,9 @@ local function clearStand(group: any, at: any): boolean
 end
 
 -- a visit's stands at the table of group (Celeb.stands, decision 48): member index -> a Walk want onto it (what Post),
--- facing as the visit's rules say, ending standing (stand). A stand with no clear floor (clearStand: a booth's bench, a
--- point past the glass) is left out, warned: its member (a guard following its leader) stops near the table
+-- facing as the visit's rules say, ending standing (stand). A bodyguard's stand with no clear floor (clearStand: a
+-- booth's bench, a point past the glass) is left out, warned: the guard, following its leader, stops near the table.
+-- A follower's stand is kept (its walk's reset sets it there), as a follower with no stand would not walk at all
 function Visit.standsAt(p: Party, group: any, venue: string?): { [number]: WantRecord }
 	local cm = celeb()
 	local out = {}
@@ -236,15 +247,16 @@ function Visit.standsAt(p: Party, group: any, venue: string?): { [number]: WantR
 	local floor = HouseRules.floorAt(z, FLOORS)
 	local placed = {}
 	for k, st in cm.stands(p.visit, pts) do
-		placed[k] = { at = floorPoint(st.at, floor), face = st.face }
+		local vm = p.visit.members[k]
+		placed[k] = { at = floorPoint(st.at, floor), face = st.face, guard = vm ~= nil and vm.guard == true }
 	end
 	local kept, dropped = HouseRules.clearStands(placed, function(st)
-		return clearStand(group, st.at)
+		return not st.guard or clearStand(group, st.at)
 	end)
 	if #dropped > 0 then
 		warn(
 			string.format(
-				"LifeCelebParty: party %s's stands for members %s at table %s have no clear floor; they stop near it",
+				"LifeCelebParty: party %s's guard stands %s at table %s have no clear floor; the guards stop near it",
 				tostring(p.id),
 				table.concat(dropped, ","),
 				tostring(group.key)
