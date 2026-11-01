@@ -10,7 +10,8 @@
 --       Kit.Party.ChevronWidth by ChevronHeight design px, its line ChevronStroke, round ended
 --   PartyLook.weigh(label, chevron, scale)   the brass frame's and the chevron's lines under a UIScale of scale: their
 --       design widths (Hairline, ChevronStroke), or wider so each draws at least RingWidth screen px
---       (PartyLayout.stroke), so the frame and the chevron read at every distance
+--       (PartyLayout.stroke; the chevron's bars in whole design px, PartyLayout.barPx, as a Frame's offset is an
+--       integer), so the frame and the chevron read at every distance
 -- Types: Label, Chevron.
 -- Values: Kit.Display (LabelGlassTransparency, LabelFrame, Hairline, RingWidth, CornerRadius and the spacing system);
 -- Kit.Party (the chevron).
@@ -50,7 +51,8 @@ local function clear(parent: Instance, name: string, size: UDim2): Frame
 	return f
 end
 
--- a stroke `length` px long and `width` thick, round ended: its box (the round ends reach half a width past each end)
+-- a stroke `length` px long and `width` thick, round ended: its box (the round ends reach half a width past each end);
+-- width is whole px (the offset truncates), and the bar's centre AnchorPoint keeps it on its axis at any width
 local function barSize(length: number, width: number): UDim2
 	return UDim2.fromOffset(length + width, width)
 end
@@ -84,7 +86,7 @@ end
 
 function PartyLook.weigh(label: Label, chevron: Chevron, scale: number)
 	label.edge.Thickness = PartyLayout.stroke(D.Hairline, D.RingWidth, scale)
-	local width = PartyLayout.stroke(P.ChevronStroke, D.RingWidth, scale)
+	local width = PartyLayout.barPx(P.ChevronStroke, D.RingWidth, scale)
 	for _, b in chevron.bars do
 		b.frame.Size = barSize(b.length, width)
 	end
