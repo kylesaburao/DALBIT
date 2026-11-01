@@ -185,6 +185,9 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   8. 600 drones a swarm (DroneConfig.Count, today 300), about 1,200 in all.
   9. Lights steady, with a faint twinkle as a gust passes.
   10. Reduce motion changes nothing in the show (the user's choice).
+  11. Placement at 4x (the user, 2026-11-01): move both swarms clear: South farther out (-20, -920, 400), clear of the
+      towers and taxis; North raised to (170, 900, 800), 100 studs above the air-taxi route.
+  12. The show runs about 102 s with 6 s moves (the user: keep it).
 
 - **Bug deferred to next session (the user, 2026-11-01), sky area (`studio/sky`: the day's clock, weather, the staff
   sky panel):** "In staff panel set time to night, turned on storm for a few minutes, then clicked cycle. The time
