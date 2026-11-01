@@ -10619,7 +10619,8 @@ Kit.Food = {
 		OfferHeldAttribute = "OfferHeld",
 		OfferMatAttribute = "OfferMat",
 		OfferMatSizeAttribute = "OfferMatSize",
-		Remote = "Place",           -- Remotes.<Remote>: the client's ("switch", seat)
+		Remote = "Place",           -- Remotes.<Remote>: the client's (SwitchAction, seat)
+		SwitchAction = "switch",    -- the remote's one action: move the place to that seat
 		MatMargin = 0.1,            -- studs the mat reaches past its pieces' footprints
 		-- the in-world label (the user: in-world, not a screen banner): a black-glass label in a brass hairline frame,
 		-- cool-white type, one row, over the near edge of the place, facing the camera
@@ -10669,6 +10670,14 @@ Kit.Food = {
 		JoinText = "JOIN",                           -- the card's yes at a table where others sit (JoinFormat)
 		KeepFormat = "KEEP SEAT %d",                 -- KEEP names their current place
 		KeepTableFormat = "KEEP %s, SEAT %d",        -- with its table's name, when the move is to another table
+		-- the card's look (brief 36 panel 12): the question in MessageTextSize on a row AskHeight px tall, the two
+		-- choices in equal halves, the card at least CardMinWidth px wide (the spec's switch card)
+		AskHeight = 6 * Kit.Display.Unit,
+		CardMinWidth = 130 * Kit.Display.Unit,
+		-- the caption under the way-back disc, and the brass hairline that joins the place label to its mat (FrameColor,
+		-- HairlineWidth thick) at this transparency: a quiet tie, under the label's frame
+		WayBackText = "WAY BACK",
+		LinkTransparency = 0.4,
 		DisplayOrder = Kit.House.HudDisplayOrder, -- the HUDs' order
 	},
 	-- Eating, pouring and the toast (decisions 8, 9, 22, e; ServerScriptService.DalbitFood.Eat and Toast, the pure rules
@@ -11753,14 +11762,33 @@ do
 	-- the grill sides (6b3-C's Grill v2 classes, by MenuData's `grill` field): what a delivered side lays, as the
 	-- recipe (FoodRecipes) of its dish
 	Kit.Food.Table.SideRecipe = { Garlic = "GarlicDish", Mushroom = "MushroomPlate" }
-	-- the tablet's screen (item 44; ReplicatedStorage.DalbitFood.TabletScreen): TABLE n over MENU, ON ITS WAY, THANK
-	-- YOU, each line one row of TabletNote's spacing (Kit.Display's, at the note's size)
+	-- the tablet's screen (item 44, brief 36 panel 12; ReplicatedStorage.DalbitFood.TabletScreen, TabletLayout,
+	-- TabletDraw): inside a brass frame, the header row (the house wordmark, TABLE n), then the glyph beside the menu
+	-- prompt (the meat glyph, the lit MENU button, TAP TO ORDER), an order on its way (the cloche, ORDER ON ITS WAY, the
+	-- order's line) or the thank-you (THANK YOU over the figure 0 WON). In-world type: Kit.Display.LabelFont, the
+	-- spacing system's px on the screen
+	local Dp = Kit.Display
 	Kit.Food.Tablet = {
 		TableFormat = Kit.Food.Menu.TableFormat, -- string.format with the table's number: TABLE 12
-		Menu = Kit.Food.Menu.Title, -- MENU
-		OnItsWay = Kit.Food.Menu.StateOnItsWay, -- ON ITS WAY
+		Menu = Kit.Food.Menu.Title, -- MENU, the lit button
+		OnItsWay = Kit.Food.Menu.TabletOnItsWay, -- the menu's word for the tablet's on-its-way screen (its one owner)
 		ThankYou = Kit.Food.Menu.CheckThanks, -- THANK YOU
+		Total = Kit.Food.Menu.CheckTotal, -- the figure under THANK YOU
+		Wordmark = Kit.Venues.Title, -- the header row's left: the house's wordmark
+		TapToOrder = "TAP TO ORDER", -- the quiet line under MENU
 		GuiName = "TabletScreen", -- the client's SurfaceGui on the tablet's Screen part
+		-- design px on the screen (TabletLayout's sizes; brief 36 answer 18: laid out across the landscape screen): the
+		-- brass frame (FrameColor, RingWidth thick, FrameRadius round) FrameInset in from the screen's edge, the content
+		-- FramePadding inside it, the gap between the screen's parts
+		FrameColor = Kit.Food.Place.FrameColor,
+		FrameInset = Dp.RowGap,
+		FrameRadius = 22, -- the spec's tablet bezel radius
+		FramePadding = 3 * Dp.Unit,
+		Gap = 3 * Dp.Unit,
+		-- the figure under THANK YOU, px: under the HUD's big figure, so 0 WON clears the screen's edge (the spec)
+		FigureSize = 48,
+		FigureHeight = 12 * Dp.Unit, -- its row
+		MessageHeight = 6 * Dp.Unit, -- a MessageTextSize row: ORDER ON ITS WAY, THANK YOU
 	}
 	assert(Mo.TabletNote.Lines >= 2, "Kit.Food.Tablet: TABLE n over MENU needs two of the note's lines")
 end
