@@ -40,8 +40,9 @@
 --   HandRules.check(act, facts) -> ok, reason?   the order every act is judged in: alive, the table's access (TABLE_ACTS,
 --                                      when facts.class is given; HandServer judges it before dispatch, an NPC is trusted),
 --                                      the hand (Pick and the scissors need it empty: Busy; the others need it full:
---                                      Gone), the target (gone: Gone; held by someone else: Missed), the spot (accepts the
---                                      held kind and has room: Spot)
+--                                      Gone), the target (gone: Gone; held by someone else: Missed; a Pick off a shared
+--                                      dish with no portion left, plate or stew alike: Gone, so nothing is lifted or
+--                                      carried, brief 37 answer 142), the spot (accepts the held kind and has room: Spot)
 --   HandRules.lift(target, cfg) -> Lift?        what picking an entry makes: the held kind, whether the entry lifts whole
 --                                      (your rice bowl, a drink, a taken piece, a leaf on a plate, a morsel laid on a
 --                                      plate) or one morsel, spoonful, strip or side comes off it (the dish stays), and the
@@ -76,6 +77,7 @@ export type Facts = {
 	inReach: boolean,
 	gone: boolean?, -- the target names nothing there
 	taken: boolean?, -- the target is in someone else's hand (a contested grab: the first click won)
+	portionsLeft: number?, -- a Pick's target's portions left when it is a shared dish (EatFood's count), else nil
 	spotKind: string?, -- a Place's spot kind
 	room: number?, -- a Place's room left on that spot
 }
@@ -201,6 +203,9 @@ function HandRules.check(act: string, f: Facts): (boolean, string?)
 	end
 	if f.taken == true then
 		return false, R.Missed
+	end
+	if act == A.Pick and f.portionsLeft ~= nil and f.portionsLeft <= 0 then
+		return false, R.Gone
 	end
 	if act == A.Place then
 		local kind, holding = f.spotKind, f.holding

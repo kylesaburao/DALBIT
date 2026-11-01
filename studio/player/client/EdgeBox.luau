@@ -1,0 +1,80 @@
+--!strict
+-- An open edge panel's box on the screen, published for the HUD that keeps clear of it (the tools' hotbar,
+-- ReplicatedStorage.DalbitFood.Hotbar, sits beside or above it): the one owner of that contract. Offline tests:
+-- studio/player/tests/edge_box.luau.
+-- The contract. Each edge panel (EdgeSlot.panel, one open at a time by Kit.Display.EdgeOpenAttribute) publishes its own
+-- box in its own LocalPlayer attribute, named Kit.Display.EdgeBoxAttribute followed by its EdgeSlot.panel name
+-- (EdgeBox.name: EdgeBoxMenu, EdgeBoxMoon). The value is a Rect of the panel's plate frame in Roblox's absolute GUI px
+-- (its AbsolutePosition to AbsolutePosition + AbsoluteSize), set locally by the panel's client and never by the server,
+-- while the frame is Visible, again whenever its AbsolutePosition or AbsoluteSize changes, and cleared (nil) when the
+-- frame hides. Each panel writes only its own attribute, so one opening as another closes never clears the other's.
+-- A panel shows its frame inside its EdgeSlot.panel apply callback, which runs before EdgeSlot names it in the
+-- EdgeOpenAttribute, so its box is there when a reader looks for it.
+-- A reader takes the box of the panel the EdgeOpenAttribute names (EdgeBox.read), relative to its own GUI's
+-- AbsolutePosition, so each side's IgnoreGuiInset doesn't matter. A panel opts in with one call where its client makes
+-- the panel, keeping the connections it returns for the panel's lifetime:
+--   EdgeBox.publish(player, frame, EdgeBox.name(prefix, panelName)) -> { RBXScriptConnection }
+-- Today the MENU (ReplicatedStorage.DalbitFood.MenuPanel), MOON (MoonHud), DANCE
+-- (ReplicatedStorage.DalbitClub.DanceHud), settings (Settings), emote wheel (EmoteWheel: the wheel's disc) and STAFF
+-- (ReplicatedStorage.DalbitSky.SkyPanel) panels publish; another edge panel (DESK) does the same with its own frame and
+-- name. The hotbar warns, once per panel, when an open panel publishes no box.
+--   EdgeBox.name(prefix, panel) -> string          the attribute a panel's box is in
+--   EdgeBox.isName(prefix, attribute) -> boolean   an attribute is some panel's box (a reader's change filter)
+--   EdgeBox.box(minX, minY, maxX, maxY, originX, originY) -> Box?   a published box in a reader's px (nil when empty)
+--   EdgeBox.publish(player, frame, attribute) -> { RBXScriptConnection }   publishes `frame`'s box as above
+--   EdgeBox.read(player, attribute, origin) -> Box?   the box in `attribute` relative to `origin` (a GUI's
+--                                                     AbsolutePosition); nil when none is published
+-- ModuleScript at ReplicatedStorage.DalbitPlayer.EdgeBox. Mirror of studio/player/client/EdgeBox.luau in the project
+-- folder.
+local EdgeBox = {}
+
+-- a box in a reader's px: x and y from its GUI's top left, w and h across and down
+export type Box = { x: number, y: number, w: number, h: number }
+
+-- the frame's properties that move or size its box, and the one that shows it
+local PROPS = table.freeze({ "AbsolutePosition", "AbsoluteSize", "Visible" })
+local RECT = "Rect" -- the attribute's value type (typeof)
+
+function EdgeBox.name(prefix: string, panel: string): string
+	return prefix .. panel
+end
+
+function EdgeBox.isName(prefix: string, attribute: string): boolean
+	return #attribute > #prefix and string.sub(attribute, 1, #prefix) == prefix
+end
+
+function EdgeBox.box(minX: number, minY: number, maxX: number, maxY: number, originX: number, originY: number): Box?
+	local w, h = maxX - minX, maxY - minY
+	if w <= 0 or h <= 0 then
+		return nil
+	end
+	return { x = minX - originX, y = minY - originY, w = w, h = h }
+end
+
+function EdgeBox.publish(player: Player, frame: GuiObject, attribute: string): { RBXScriptConnection }
+	local function write()
+		if frame.Visible then
+			local at, size = frame.AbsolutePosition, frame.AbsoluteSize
+			player:SetAttribute(attribute, Rect.new(at.X, at.Y, at.X + size.X, at.Y + size.Y))
+		else
+			player:SetAttribute(attribute, nil)
+		end
+	end
+	local connections: { RBXScriptConnection } = {}
+	for _, prop in PROPS do
+		table.insert(connections, frame:GetPropertyChangedSignal(prop):Connect(write))
+	end
+	write()
+	return connections
+end
+
+function EdgeBox.read(player: Player, attribute: string, origin: Vector2): Box?
+	local value = player:GetAttribute(attribute)
+	if typeof(value) ~= RECT then
+		return nil
+	end
+	local r = value :: Rect
+	return EdgeBox.box(r.Min.X, r.Min.Y, r.Max.X, r.Max.Y, origin.X, origin.Y)
+end
+
+return EdgeBox

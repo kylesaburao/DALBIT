@@ -16,7 +16,8 @@
 --       FoodBus, notice (FoodNotice's) }; world: FoodWorld's; st: FoodState's (its meals); lay: FoodLay's; meals:
 --       FoodMeals'; tablets: FoodTablets'
 --   install()                   sets MenuServer.hooks: mayOrderAt (Tables.mayOrder, C8), mayCheckAt, onOrder, placeOf,
---       whereOf, openOf, onOpen, onCheck, onGift, onRefused
+--       whereOf, openOf, onOpen, onCheck, onGift, onRefused. onOrder returns true only when the kitchen took a ticket
+--       (false for NoKitchen and NotServed), which MenuServer answers the panel with, so it puts a refused basket back
 --   sendGift(from, key, itemKey, payload) -> (ok, reason?)   FoodBus.sendGift: a ticket for a table with a seated party,
 --       at player priority, each gift its own ticket owner (FoodNames.GIFT)
 --   onDelivered(tray)           FoodBus.Delivered: the tray laid (FoodLay.lay, which marks a gift's entries), GiftEvent for
@@ -56,12 +57,13 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 		warn("FoodHooks: " .. why)
 	end
 
-	local function toKitchen(player: Inst, key: string, items: any, payload: any)
+	-- the order to the kitchen: true when it took a ticket, else false (the player is told why)
+	local function toKitchen(player: Inst, key: string, items: any, payload: any): boolean
 		local _, seat = seatOf(player)
 		if not FoodBus.order then
 			say("no kitchen running for " .. player.Name .. "'s order")
 			notice.tell(player, FoodNotice.REASON.NoKitchen)
-			return
+			return false
 		end
 		local tickets = FoodBus.order({
 			owner = player,
@@ -74,7 +76,9 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 		if not tickets then
 			say(key .. " is at no table the house serves: " .. player.Name .. "'s order is not made")
 			notice.tell(player, FoodNotice.REASON.NotServed)
+			return false
 		end
+		return true
 	end
 
 	local function install()
@@ -93,13 +97,13 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 		function hooks.mayCheckAt(player: Inst, key: string): boolean
 			return (seatOf(player)) == key or Setting.assigned(player, key)
 		end
-		function hooks.onOrder(player: Inst, key: string, basket: { [string]: number })
+		function hooks.onOrder(player: Inst, key: string, basket: { [string]: number }): boolean
 			-- an order at their place: a place re-taken after a CHECK holds again (item 41: Setting.ordered, when
 			-- Setting has it)
 			if Setting.ordered then
 				Setting.ordered(player, key)
 			end
-			toKitchen(player, key, FoodRules.classes(basket, menuItems, T), { basket = basket })
+			return toKitchen(player, key, FoodRules.classes(basket, menuItems, T), { basket = basket })
 		end
 		hooks.placeOf = tablets.placeOf
 		-- a refused order or check: the player sees why (the server's log keeps nothing: a refusal is the rules working)

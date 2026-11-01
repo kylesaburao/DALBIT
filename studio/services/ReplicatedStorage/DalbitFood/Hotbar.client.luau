@@ -21,8 +21,12 @@
 -- the bar with the soft refusal tick (Kit.Food.Hand.Sounds.Spot) when Remotes.ToolsResult reports
 -- ToolNames.REASON.HandsFull, shown as long as a switch's name (V.NameSeconds), the name pill hidden meanwhile.
 --   Remotes.ToolsResult (seq, ok, reason) is the tools' server's; until it exists the bar listens for it (a warning,
--- once) and nothing errors. An open panel's box isn't published to the bar yet (HotbarRules.layout's obstacles stay
--- empty; a warning, once, when an edge panel first opens).
+-- once) and nothing errors.
+--   An open edge panel: the bar keeps clear of it (answer 56). The panel the LocalPlayer's Kit.Display.EdgeOpenAttribute
+-- names publishes its box (ReplicatedStorage.DalbitPlayer.EdgeBox, whose header is the contract and lists who does), and
+-- that box is HotbarRules.layout's obstacle: the bar sits above it, or beside it when it is as tall as the screen. An
+-- open panel with no box published leaves the bar at the bottom (a warning, once per panel); so does a box with no room
+-- beside it (HotbarRules' covered: a warning, once).
 -- Script (RunContext Client) at ReplicatedStorage.DalbitFood.Hotbar. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/Hotbar.client.luau.
 
@@ -53,6 +57,7 @@ local PLAYER = table.freeze({
 	HudIcons = "HudIcons",
 	HudNames = "HudNames",
 	SettingsRules = "SettingsRules",
+	EdgeBox = "EdgeBox",
 })
 type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
 type HudTextT = typeof(require(ReplicatedStorage.DalbitPlayer.HudText))
@@ -61,6 +66,7 @@ type HudChipsT = typeof(require(ReplicatedStorage.DalbitPlayer.HudChips))
 type HudIconsT = typeof(require(ReplicatedStorage.DalbitPlayer.HudIcons))
 type HudNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.HudNames))
 type SettingsRulesT = typeof(require(ReplicatedStorage.DalbitPlayer.SettingsRules))
+type EdgeBoxT = typeof(require(ReplicatedStorage.DalbitPlayer.EdgeBox))
 local Kit = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.Kit)) :: KitT
 local playerFolder = ReplicatedStorage:WaitForChild(PLAYER.Folder)
 local HudText = require(playerFolder:WaitForChild(PLAYER.HudText)) :: HudTextT
@@ -69,6 +75,7 @@ local HudChips = require(playerFolder:WaitForChild(PLAYER.HudChips)) :: HudChips
 local HudIcons = require(playerFolder:WaitForChild(PLAYER.HudIcons)) :: HudIconsT
 local HudNames = require(playerFolder:WaitForChild(PLAYER.HudNames)) :: HudNamesT
 local SettingsRules = require(playerFolder:WaitForChild(PLAYER.SettingsRules)) :: SettingsRulesT
+local EdgeBox = require(playerFolder:WaitForChild(PLAYER.EdgeBox)) :: EdgeBoxT
 
 local T = Kit.Food.Tools
 local V = T.Hotbar
@@ -269,12 +276,19 @@ local function names()
 	namePill.root.Visible = true
 end
 
--- the open panel's box, for the bar to sit above: not published to the bar yet
+-- the open edge panel's published box (EdgeBox), in the GUI's px, for the bar to keep clear of; none while no panel is
+-- open (or in photo mode, which hides the bar)
 local function obstacles(): { HotbarRules.Rect }
-	if player:GetAttribute(D.EdgeOpenAttribute) ~= nil then
-		warnOnce(D.EdgeOpenAttribute, "an open panel's box isn't published to the bar: it stays at the screen's bottom")
+	local open = player:GetAttribute(D.EdgeOpenAttribute)
+	if type(open) ~= "string" or photo then
+		return {}
 	end
-	return {}
+	local box = EdgeBox.read(player, EdgeBox.name(D.EdgeBoxAttribute, open), gui.AbsolutePosition)
+	if box == nil then
+		warnOnce(open, "the open " .. open .. " panel publishes no box (EdgeBox): the bar stays at the screen's bottom")
+		return {}
+	end
+	return { box }
 end
 
 local function place()
@@ -287,6 +301,9 @@ local function place()
 	root.Size = UDim2.fromOffset(size.X / scale, size.Y / scale)
 	local span = HotbarRules.span(slots)
 	local l = HotbarRules.layout(V, span, size.X, size.Y, scale, obstacles())
+	if l.covered then
+		warnOnce(NAMES.Bar, "no room beside the open panel: the bar stands over it")
+	end
 	layout = l
 	bar.Position = UDim2.fromOffset(l.x, l.y)
 	bar.Size = UDim2.fromOffset(l.width, l.height)
@@ -605,7 +622,11 @@ session:add(player:GetAttributeChangedSignal(Kit.PhotoMode.Attribute):Connect(fu
 	end
 	place()
 end))
-session:add(player:GetAttributeChangedSignal(D.EdgeOpenAttribute):Connect(place))
+session:add(player.AttributeChanged:Connect(function(name: string)
+	if name == D.EdgeOpenAttribute or EdgeBox.isName(D.EdgeBoxAttribute, name) then
+		place()
+	end
+end))
 session:add(gui:GetPropertyChangedSignal(PROPS.AbsoluteSize):Connect(place))
 session:add(bar:GetPropertyChangedSignal(PROPS.CanvasPosition):Connect(names))
 session:add(namePill.root:GetPropertyChangedSignal(PROPS.AbsoluteSize):Connect(names))

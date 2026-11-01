@@ -12,7 +12,9 @@
 --     carried lift (a morsel laid on a plate) is the entry itself on the utensil (holdCarried), Held while in hand. A
 --     target someone else holds snaps to the nearest free one like it within Kit.Food.Hand.SnapRadius of it, else the
 --     grab misses (Missed). The entry must be within Kit.Food.Eat.Reach of the diner (HandRules.reaches), else Reach:
---     a tablet place's key can span a zone (ECLIPSE's booths), so a seat there reaches only what lies near it.
+--     a tablet place's key can span a zone (ECLIPSE's booths), so a seat there reaches only what lies near it. A shared
+--     dish with no portion left (dishes.portionsLeft 0: a plate after its portions, a stew pot out of spoonfuls) is
+--     refused Gone by HandRules.check before anything is lifted (brief 37 answer 142).
 --   Place: onto a spot that accepts the held kind and has room (Spots.room over the entries standing there; the grill's
 --     room is its slots, C4), at any table, whatever table the item came from (a setting's item, Settings/<key>, at its
 --     own table only, else Spot): a whole item moves there (its Pivot the
@@ -24,10 +26,11 @@
 --   Cut: the scissors at `at` (0..1 along the strip) on a grill piece (Grill.cut through FoodGrillHand).
 --
 --   EatHand.HAND                      the hand dispatch's rows for these acts: { [Hand.ACT] = { call, args } } (Eat.HAND)
---   EatHand.acts(ctx, world, rules) -> HandActs   { handPick, handPlace, handReturn, handCut, utensilOf }; rules:
---       { Hand, HandRules, Spots, cfg = { lift (HandRules.LiftCfg), snap (Kit.Food.Hand.SnapRadius), sideClass
---       (Kit.Food.Table.SideGrillClass) }, grill = () -> FoodGrillHand's acts? (EatGrill.get) }
--- Every act returns ok and, refused, a Hand.REASON. Types: HandWorld, Rules, HandActs.
+--   EatHand.acts(ctx, world, rules, dishes?) -> HandActs   { handPick, handPlace, handReturn, handCut, utensilOf };
+--       rules: { Hand, HandRules, Spots, cfg = { lift (HandRules.LiftCfg), snap (Kit.Food.Hand.SnapRadius), sideClass
+--       (Kit.Food.Table.SideGrillClass) }, grill = () -> FoodGrillHand's acts? (EatGrill.get) }; dishes: EatFood's
+--       portionsLeft (without it no dish is judged empty at the pick)
+-- Every act returns ok and, refused, a Hand.REASON. Types: HandWorld, Rules, Dishes, HandActs.
 -- ModuleScript at ServerScriptService.DalbitFood.EatHand. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/EatHand.luau.
 local EatHold = require("./EatHold")
@@ -78,6 +81,9 @@ export type Rules = {
 	grill: () -> any?,
 }
 
+-- the shared dishes' portion count (EatFood's FoodActs.portionsLeft): nil for an entry that is no shared dish
+export type Dishes = { portionsLeft: (dish: Entry) -> number? }
+
 export type HandActs = {
 	handPick: (char: Diner, key: string, id: string, pieceId: string?) -> (boolean, string?),
 	handPlace: (char: Diner, key: string, spotId: string, at: any?) -> (boolean, string?),
@@ -100,7 +106,7 @@ EatHand.HAND = table.freeze({
 	Cut = { call = "handCut", args = { ARG.Key, ARG.Name, ARG.Number } },
 })
 
-function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules): HandActs
+function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules, dishes: Dishes?): HandActs
 	local Hand, HandRules, cfg = rules.Hand, rules.HandRules, rules.cfg
 	local A, R, I, U = Hand.ACT, Hand.REASON, Hand.ITEM, Hand.UTENSIL
 	local held = ctx.held
@@ -202,6 +208,7 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules): HandActs
 			entry = other or entry
 		end
 		f.gone = entry == nil
+		f.portionsLeft = if entry ~= nil and dishes ~= nil then dishes.portionsLeft(entry) else nil
 		local ok, why = HandRules.check(A.Pick, f)
 		if not ok then
 			return false, why

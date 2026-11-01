@@ -121,6 +121,7 @@ local function plate(deps: Deps): (ScreenGui, Frame, UIScale, Frame)
 	panel.AnchorPoint = Vector2.new(1, 0)
 	panel.Size = UDim2.fromOffset(V.PanelWidth, MenuLayout.fit(L, V, V.ChipColumns, math.huge).contentH)
 	panel.Visible = false
+	panel.Active = true -- the plate sinks input: a press or hover on it never reaches the hand or a tool behind it
 	deps.HudText.plate(panel, PANEL_PLATE)
 	chrome.corner(panel, UDim.new(0, V.CornerRadius))
 	panel.Parent = gui
