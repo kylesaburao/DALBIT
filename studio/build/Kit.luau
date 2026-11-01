@@ -10367,8 +10367,8 @@ Kit.Food = {
 		-- MenuData.Reason, FoodNotice.REASON); a reason with none here shows Refused. TooSoon, Locked, PlayerFull and
 		-- TableFull are the panel's own words, set below the Kit.Food table
 		Notice = {
-			Refused = "ORDER NOT SENT",
-			NotHere = "ORDER FROM YOUR OWN TABLE",
+			Refused = "NOT SENT",
+			NotHere = "ONLY AT YOUR OWN TABLE",
 			WrongPlace = "NOT SERVED HERE",
 			NoKitchen = "KITCHEN CLOSED",
 			NotServed = "NOBODY SERVES HERE NOW",

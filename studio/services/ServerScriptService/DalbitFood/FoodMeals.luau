@@ -1,7 +1,8 @@
 --!strict
 -- The players' meals and open orders (part of the food loop, Food.server). A meal is a player's sitting at a grill
 -- table, from their first sit there to Kit.Food.Place.Hold after they last sat there (their place's hold;
--- Table.SittingGrace at a tablet place, which holds no place); seated at any grill, the meal is their place's table
+-- Table.SittingGrace at a tablet place, which holds no place, or the place's hold while orders are open there:
+-- FoodFollow.holdFor); seated at any grill, the meal is their place's table
 -- (Setting.placeOf), so it stays there while they sit in another table's chair on an offer or after KEEP, and follows a
 -- SWITCH (brief 22 item 38). A meal at a tablet place (no place) with orders open there follows the player to the
 -- table they sit at next (FoodFollow.follows; the move is the follow hook's, FoodMoves.followFromTablet) instead of
@@ -307,11 +308,14 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 					local say = says[key] or { onItsWay = false, checked = false }
 					say.onItsWay, say.checked = say.onItsWay or onItsWay, say.checked or meal.checked
 					says[key] = say
-				elseif
-					t - meal.lastAt >= (if Tables.placeOf(meal.key) then T.SittingGrace else Kit.Food.Place.Hold)
-				then
-					-- the meal lasts while their place holds (a tablet place holds none)
-					endMeal(player)
+				else
+					-- the meal lasts while their place holds; a tablet place holds none, but its open orders hold the
+					-- meal as a place would, so it can follow the player to the table they walk to (FoodFollow.holdFor)
+					local isPlace = Tables.placeOf(meal.key) ~= nil
+					local open = if isPlace then openItems(player, meal.key) else 0
+					if t - meal.lastAt >= FoodFollow.holdFor(isPlace, open, T.SittingGrace, Kit.Food.Place.Hold) then
+						endMeal(player)
+					end
 				end
 			end
 		end
