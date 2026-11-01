@@ -12,6 +12,14 @@
 --               meat's tones, Seed), showing its Pieces left. simple: one slab and one slab per piece left
 --   StewPot     full: FoodModels.stewPot, Seed. simple: one cylinder
 --   GiftCard    full: FoodModels.giftCard reading FROM <GiftName>. simple: nothing
+--   Plate with a FoodItem (a delivered dish, brief 22 item 48): full: FoodModels.plated, the item's food on the plate at
+--               its Level (Kit.Food.Models.Plated). simple: one disc
+--   BeerGlass   its FoodItem Somaek fills it paler (FoodModels.DRINK)
+--   WaterBottle full: FoodModels.waterBottle at its Fill. simple: one cylinder
+--   ScrapDish   full: FoodModels.scrapDish. simple: one cylinder
+--   GarlicDish  full: FoodModels.garlicDish, Seed, at its Level. simple: one disc
+--   MushroomPlate  full: FoodModels.mushroomPlate showing its Pieces left. simple: one slab
+--   Leaf        full: FoodModels.lettuceLeaf, Seed. simple: nothing
 --   Piece       a grill piece taken onto a plate (Grill.encode's attributes, Frozen): full: FoodModels.meat cooked as
 --               it was taken, its Down side down. simple: one slab in its up side's tone
 -- Updates on a full model: Level (Banchan; the others show none), Fill (the glasses and the bottle), Pieces (MeatPlate);
@@ -34,6 +42,7 @@ local FoodRecipes = {}
 local D, M, T = Kit.Food.Detail, Kit.Food.Models, Kit.Food.Table
 local A, S = D.Attr, D.Simple
 local PROP = { decor = true, CastShadow = false }
+local NAME = FoodModels.NAME
 
 -- ---------------------------------------------------------------- the simple parts
 local function holder(parent: Instance, name: string, pivot: CFrame): Model
@@ -52,6 +61,18 @@ local function cylinder(parent: Instance, name: string, pivot: CFrame, s): Model
 	p.Shape = Enum.PartType.Cylinder
 	p.Size = Vector3.new(s.H, 2 * s.R, 2 * s.R)
 	p.CFrame = pivot * CFrame.new(0, s.H / 2, 0) * CFrame.Angles(0, 0, math.pi / 2)
+	Kit.finish(p, FoodModels.resolve(s.Finish), PROP)
+	p.Parent = m
+	return m
+end
+
+-- a stone plate's far look: one slab L by W, `s.T` thick, standing on the pivot, in a Model of its own
+local function stoneSlab(parent, name: string, pivot, L: number, W: number, s)
+	local m = holder(parent, name, pivot)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = Vector3.new(L, s.T, W)
+	p.CFrame = pivot * CFrame.new(0, s.T / 2, 0)
 	Kit.finish(p, FoodModels.resolve(s.Finish), PROP)
 	p.Parent = m
 	return m
@@ -105,14 +126,18 @@ function FoodRecipes.onSlab(parent: Instance, slab: BasePart): Model?
 	return built.model
 end
 
--- the meat plate's raw pieces past `left` go (the last laid first, as the grill takes them)
-local function trim(model: Model, left: number)
-	for i = left + 1, T.PlatePieces do
-		local p = model:FindFirstChild("Piece" .. i)
+-- a plate's raw pieces (Piece1..Piece<count>) past `left` go (the last laid first, as the grill takes them)
+local function trimTo(model, left: number, count: number)
+	for i = left + 1, count do
+		local p = model:FindFirstChild(FoodModels.PART.Piece .. i)
 		if p then
 			p:Destroy()
 		end
 	end
+end
+-- the meat plate's
+local function trim(model: Model, left: number)
+	trimTo(model, left, T.PlatePieces)
 end
 
 -- ---------------------------------------------------------------- the recipes
@@ -122,6 +147,25 @@ local function recipes(TableDetail)
 	R.Plate = {
 		full = function(parent, attrs)
 			local x, y, z, yaw = TableItems.planOf(attrs[A.Pivot])
+			if attrs[A.FoodItem] ~= nil then
+				-- a delivered dish (item 48): the plate with its item's food, at its level
+				local model = FoodModels.plated(parent, x, y, z, yaw, attrs[A.FoodItem], { seed = attrs[A.Seed] }).model
+				if attrs[A.Level] ~= nil then
+					FoodModels.setLevel(model, attrs[A.Level])
+				end
+				local flair = TableDetail.wear(D.PlateSlot, attrs[A.FlairId], attrs)
+				if flair then
+					-- the flair stands in for the plate; the food stays (the parts setLevel shows and hides)
+					for _, p in model:GetChildren() do
+						if p:IsA("BasePart") and p:GetAttribute(FoodModels.ATTR.Keep) == nil then
+							p:Destroy()
+						end
+					end
+					flair:PivotTo(model:GetPivot())
+					flair.Parent = model
+				end
+				return model
+			end
 			local model = FoodModels.plate(parent, x, y, z, yaw).model
 			local flair = TableDetail.wear(D.PlateSlot, attrs[A.FlairId], attrs)
 			if flair then
@@ -135,8 +179,15 @@ local function recipes(TableDetail)
 		simple = function(parent, attrs)
 			return cylinder(parent, "Plate", attrs[A.Pivot], S.Plate)
 		end,
-		update = function(_model, _attrs, name)
-			return name == A.Level -- a plate shows no level
+		update = function(model, attrs, name)
+			if name ~= A.Level then
+				return false
+			end
+			-- a delivered dish shows its level; the setting's bare plate has none
+			if attrs[A.FoodItem] ~= nil and attrs[A.Level] ~= nil then
+				FoodModels.setLevel(model, attrs[A.Level])
+			end
+			return true
 		end,
 	}
 
@@ -197,7 +248,8 @@ local function recipes(TableDetail)
 	R.BeerGlass = {
 		full = function(parent, attrs)
 			local x, y, z, yaw = TableItems.planOf(attrs[A.Pivot])
-			return FoodModels.beerGlass(parent, x, y, z, yaw, { fill = attrs[A.Fill] or 1 }).model
+			-- somaek is a beer glass of its own paler fill (item 43); every other item's is beer
+			return FoodModels.beerGlass(parent, x, y, z, yaw, { fill = attrs[A.Fill] or 1, drink = attrs[A.FoodItem] }).model
 		end,
 		simple = function(parent, attrs)
 			return cylinder(parent, "BeerGlass", attrs[A.Pivot], S.BeerGlass)
@@ -230,14 +282,8 @@ local function recipes(TableDetail)
 		simple = function(parent, attrs)
 			local pivot = attrs[A.Pivot]
 			local cutKind = T.CutKind[attrs[A.Class]]
-			local m = holder(parent, "MeatPlate", pivot)
 			local L, W = FoodModels.plateSize(cutKind, T.PlatePieces)
-			local p = Instance.new("Part")
-			p.Name = "MeatPlate"
-			p.Size = Vector3.new(L, S.MeatPlate.T, W)
-			p.CFrame = pivot * CFrame.new(0, S.MeatPlate.T / 2, 0)
-			Kit.finish(p, FoodModels.resolve(S.MeatPlate.Finish), PROP)
-			p.Parent = m
+			local m = stoneSlab(parent, "MeatPlate", pivot, L, W, S.MeatPlate)
 			local top = FoodModels.plateTop() + D.SlabT[cutKind] / 2
 			for i = 1, attrs[A.Pieces] or T.PlatePieces do
 				local dx, dy = FoodModels.platePieceAt(cutKind, T.PlatePieces, i)
@@ -266,6 +312,73 @@ local function recipes(TableDetail)
 			return cylinder(parent, "StewPot", attrs[A.Pivot], S.StewPot)
 		end,
 		update = noLevel,
+	}
+
+	-- 6b3-F (brief 31 F1; brief 22 item 43)
+	R.WaterBottle = {
+		full = function(parent, attrs)
+			local x, y, z, yaw = TableItems.planOf(attrs[A.Pivot])
+			return FoodModels.waterBottle(parent, x, y, z, yaw, { fill = attrs[A.Fill] or 1 }).model
+		end,
+		simple = function(parent, attrs)
+			return cylinder(parent, "WaterBottle", attrs[A.Pivot], S.WaterBottle)
+		end,
+		update = fills,
+	}
+
+	R[NAME.ScrapDish] = {
+		full = function(parent, attrs)
+			local x, y, z, yaw = TableItems.planOf(attrs[A.Pivot])
+			return FoodModels.scrapDish(parent, x, y, z, yaw).model
+		end,
+		simple = function(parent, attrs)
+			return cylinder(parent, NAME.ScrapDish, attrs[A.Pivot], S.ScrapDish)
+		end,
+		update = function(_model, _attrs, name)
+			return name == A.Level -- what lies in it is its own entries
+		end,
+	}
+
+	R[NAME.GarlicDish] = {
+		full = function(parent, attrs)
+			local x, y, z, yaw = TableItems.planOf(attrs[A.Pivot])
+			local model = FoodModels.garlicDish(parent, x, y, z, yaw, { seed = attrs[A.Seed] }).model
+			if attrs[A.Level] then
+				FoodModels.setLevel(model, attrs[A.Level])
+			end
+			return model
+		end,
+		simple = function(parent, attrs)
+			return cylinder(parent, NAME.GarlicDish, attrs[A.Pivot], S.GarlicDish)
+		end,
+		update = R.Banchan.update,
+	}
+
+	R[NAME.MushroomPlate] = {
+		full = function(parent, attrs)
+			local x, y, z, yaw = TableItems.planOf(attrs[A.Pivot])
+			local model = FoodModels.mushroomPlate(parent, x, y, z, yaw).model
+			trimTo(model, attrs[A.Pieces] or M.Mushroom.Count, M.Mushroom.Count)
+			return model
+		end,
+		simple = function(parent, attrs)
+			local L, W = FoodModels.mushroomPlateSize()
+			return stoneSlab(parent, NAME.MushroomPlate, attrs[A.Pivot], L, W, S.MushroomPlate)
+		end,
+		update = function(model, attrs, name)
+			if name == A.Pieces then
+				trimTo(model, attrs[A.Pieces] or 0, M.Mushroom.Count)
+				return true
+			end
+			return false
+		end,
+	}
+
+	R[NAME.Leaf] = {
+		full = function(parent, attrs)
+			local x, y, z, yaw = TableItems.planOf(attrs[A.Pivot])
+			return FoodModels.lettuceLeaf(parent, x, y, z, yaw, { seed = attrs[A.Seed] }).model
+		end,
 	}
 
 	R.GiftCard = {

@@ -3,6 +3,7 @@
 -- offline tests (tests/food.luau) drive it; every number and map comes in as `T`, Kit.Food.Table (layPieces takes
 -- the whole Kit).
 --
+--   FoodRules.KIND                               -- the FoodKind values only layPieces names (Side)
 --   FoodRules.sizeOf(seats, T)                   -- a grill table's GrillSize (a Kit.Food.Grill.Capacity key) by its seats
 --   FoodRules.settingName(modelName, T)          -- the empty setting chunk's name for a grill table's model, or nil when
 --                                                -- its name carries no <x>_<y> (a singleton: matched by distance)
@@ -21,7 +22,11 @@
 --                                                -- TableItems entry each (recipe its Recipe; kind, cutKind and count
 --                                                -- FoodModels.footprint's; attrs by Kit.Food.Detail.Attr's names, with
 --                                                -- FoodItem and FoodKind, no Seed): per meat item a MeatPlate (Class,
---                                                -- Pieces T.PlatePieces, MeatClass when the item names one), per stew a
+--                                                -- Pieces T.PlatePieces, MeatClass when the item names one), per grill
+--                                                -- side (an item with `grill`, before its Set class) its dish
+--                                                -- T.SideRecipe[grill] (FoodKind FoodRules.KIND.Side; the mushroom
+--                                                -- plate with Kit.Food.Models.Mushroom.Count Pieces, any other at the
+--                                                -- first Level), per stew a
 --                                                -- StewPot, per plate or dessert a Plate (both at the first Level), per
 --                                                -- T.GlassesPerBottle drinks a SojuBottle then per drink a SojuGlass
 --                                                -- (Fill 1), per banchan item T.BanchanPer Banchan dishes (Food cycling
@@ -93,6 +98,11 @@
 --                                                -- layPieces gives them, for Setting.spot at the new table
 -- Mirror of studio/services/ServerScriptService/DalbitFood/FoodRules.luau in the project folder.
 local FoodRules = {}
+
+-- the FoodKind values layPieces gives that no other table names: Side, a grill side's dish
+FoodRules.KIND = table.freeze({
+	Side = "Side",
+})
 
 function FoodRules.sizeOf(seats: number, T): string
 	return if seats >= T.LargeSeats then "Large" else "Small"
@@ -386,6 +396,21 @@ function FoodRules.layPieces(tray, items, Kit, hasBanchan: boolean, pick: ({ [st
 			piece("SojuGlass", "SojuGlass", item, "Glass", { [A.Fill] = 1 })
 		end
 	end
+	-- a grill side (MenuData's `grill`): its side dish T.SideRecipe[grill], full: the mushroom plate with all its
+	-- slices (Kit.Food.Models.Mushroom.Count Pieces), any other side's dish at the first Level; a side with no recipe
+	-- is unknown
+	function LAY.Side(item: string, n: number, grill: string)
+		local recipe: string? = T.SideRecipe[grill]
+		if recipe == nil then
+			table.insert(unknown, item)
+			return
+		end
+		local slices = recipe == T.SideRecipe.Mushroom
+		for _ = 1, n do
+			local attrs = if slices then { [A.Pieces] = Kit.Food.Models.Mushroom.Count } else { [A.Level] = levels[1] }
+			piece(recipe, recipe, item, FoodRules.KIND.Side, attrs)
+		end
+	end
 	-- banchan: the table's dishes full again where it has some (laid by this tray too), else new ones
 	function LAY.Banchan(item: string, n: number)
 		if hasBanchan then
@@ -407,6 +432,8 @@ function FoodRules.layPieces(tray, items, Kit, hasBanchan: boolean, pick: ({ [st
 			local class = T.KitchenClass[item.class]
 			if item.refill then
 				refill = true
+			elseif item.grill ~= nil then
+				LAY.Side(key, n, item.grill)
 			elseif class == "MeatSet" then
 				LAY.MeatSet(key, n, T.GrillClass[item.class], item.meat)
 			elseif LAY[class] then
