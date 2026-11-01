@@ -5,11 +5,12 @@
 --
 -- At each of a seated diner's activity picks:
 --   posing        -> Leave: the pose stops, and the next pick waits the pose's fade (so it is gone before a bite)
+--   left          -> Skip, with no draw: the pick right after a Leave is the usual activity
 --   busy          -> Skip: a once-off (a bite, a toast, a hand action) is still playing; the activity goes on as usual
 --   none ready    -> Skip, with no draw (no pose uploaded: the house's draws stay as they are)
 --   else          -> one draw against cfg.Chance; a hit picks a pose none of its tablemates holds now and not its own
 --                    last one (Skip when every ready pose is taken), held for a draw in cfg.Hold seconds
--- So a pose never follows a pose, and the pick after one is always an activity.
+-- So a pose never follows a pose: the pick after one is always an activity.
 --
 --   DinerPoses.Decision.<d>                    -- Pose, Leave or Skip
 --   DinerPoses.ready(order, ids) -> (ready, unready) -- order's poses split by whether their id is uploaded (not 0)
@@ -28,6 +29,7 @@ export type Input = {
 	ready: { string }, -- the poses with an uploaded animation, in SeatPoses.Order
 	posing: string?, -- the pose the diner holds now, if any
 	busy: boolean, -- a once-off animation is still playing over the sit
+	left: boolean, -- the diner's last pick left a pose
 	taken: { [string]: boolean }, -- the poses its tablemates hold now
 	last: string?, -- the diner's own last pose
 }
@@ -73,7 +75,7 @@ function DinerPoses.decide(input: Input, cfg: Cfg, fade: number, rng: Rng): Resu
 	if input.posing ~= nil then
 		return { kind = DinerPoses.Decision.Leave, pose = input.posing, seconds = fade }
 	end
-	if input.busy or #input.ready == 0 then
+	if input.left or input.busy or #input.ready == 0 then
 		return SKIP
 	end
 	if rng:NextNumber() >= cfg.Chance then
