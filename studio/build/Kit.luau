@@ -263,6 +263,10 @@ do
 	-- a slider's rail: its fill at 8% and its border at 22%, a quiet track under the lit fill and knob
 	D.RailFillTransparency = 0.92
 	D.RailBorderTransparency = 0.78
+	-- a chip's accent fill at 20% (the DANCE panel's playing dance): marks the chip as active under its lit ring
+	D.AccentFillTransparency = 0.8
+	-- an LED strip's glow line at 10% (brief 36 answer 14): fainter than RuleTransparency, a glow, never a divider
+	D.StripGlowTransparency = 0.9
 	-- a list box's scrollbar thumb: its smallest share of the track (the spec's calculations, section 3), so a long
 	-- list's thumb stays a grabbable size
 	D.ScrollThumbMin = 0.12
@@ -324,7 +328,6 @@ do
 	D.TabHeight = 7 * U -- a tab in its track: shorter than a chip, so the track and its padding stay a chip's height
 	D.TrackPadding = U -- inside a tab track or list box, and between its tabs: one step
 	D.OptionHeight = 8 * U -- a list box's option row: a usable touch target, tighter than a chip
-	D.ScrollBarWidth = U -- a list box's scrollbar: one step, thin beside the rows
 	D.RowActionWidth = 30 * U -- a row's action button and a stepper: room for the longest action word
 	D.PillSmallHeight = 7 * U -- a small pill (a tag-sized action): a tab's height
 	D.KeyCapSize = 7 * U -- a key cap's side: a tab's height, so a key hint sits in a row of tabs
@@ -334,8 +337,13 @@ do
 	D.StripHeight = 7 * U -- an LED strip (a one-line readout): a tab's height
 	D.RailHeight = 3 * U -- a progress or slider rail: a bar that reads at a glance
 	D.TrackRadius = 5 * U -- a tab track's corners: fully round at TabHeight plus its padding
+	D.TagPaddingX = 2 * U -- a tag's text inset from its round ends: tighter than a chip's, as a tag is shorter
+	D.KeyPaddingX = 2 * U -- a key cap's text inset from its sides, for a key wider than KeyCapSize
+	D.PillLargePaddingX = 4 * U -- a large pill's (a toast's) text inset from its round ends: a step past a chip's
+	D.StripPaddingX = 6 * U -- an LED strip's side padding: its readout well in from the strip's ends
 	-- the HUD spec's components, off the grid: a count, the spec's own px and its radii and icons
 	D.OptionRows = 3 -- the rows a list box shows before it scrolls
+	D.ScrollBarWidth = 2 -- px of a list box's scrollbar: the spec's hairline, thin beside the rows
 	D.StepperButtonWidth = 30 -- px of a stepper's minus and plus: the spec's, a touch target inside RowActionWidth
 	D.KeyCapRadius = 6 -- px of a key cap's corners: a key, not a pill
 	D.SwitchThumb = 14 -- px of a switch's thumb: the spec's, inset inside SwitchHeight
@@ -367,13 +375,13 @@ Kit.DisplaySpacing = {
 	"TabHeight", "TrackPadding", "OptionHeight", "ScrollBarWidth", "RowActionWidth", "PillSmallHeight", "KeyCapSize",
 	"TagHeight", "SwitchWidth", "SwitchHeight", "StripHeight", "RailHeight", "TrackRadius", "OptionRows",
 	"StepperButtonWidth", "KeyCapRadius", "SwitchThumb", "ListRadius", "IconSmall", "IconMedium", "IconRegular",
-	"IconLarge", "IconStroke",
+	"IconLarge", "IconStroke", "TagPaddingX", "KeyPaddingX", "PillLargePaddingX", "StripPaddingX",
 }
 Kit.DisplayGrid = {
 	"ScreenMargin", "ButtonSize", "ButtonGap", "PanelPadding", "SectionGap", "RowGap", "ChipHeight", "ChipPaddingX",
 	"LabelHeight", "SliderHitHeight", "KnobSize", "CornerRadius", "GlyphWeight", "TabHeight", "TrackPadding",
-	"OptionHeight", "ScrollBarWidth", "RowActionWidth", "PillSmallHeight", "KeyCapSize", "TagHeight", "SwitchWidth",
-	"SwitchHeight", "StripHeight", "RailHeight", "TrackRadius",
+	"OptionHeight", "RowActionWidth", "PillSmallHeight", "KeyCapSize", "TagHeight", "SwitchWidth", "SwitchHeight",
+	"StripHeight", "RailHeight", "TrackRadius", "TagPaddingX", "KeyPaddingX", "PillLargePaddingX", "StripPaddingX",
 }
 -- copies the spacing system into a client's Kit block `t`; returns t
 function Kit.displaySpacing(t)
@@ -539,13 +547,15 @@ Kit.Motion = {
 }
 
 -- The player's movement (studio/player; the client script Sprint reads it from ReplicatedStorage.DalbitPlayer.Config).
--- On a touch screen a disc beside Roblox's jump button (PlayerGui.TouchGui's JumpButton) toggles sprint.
+-- On a touch screen an icon disc (EdgeDisc, Kit.Display.ButtonSize at the HUD scale) beside Roblox's jump button
+-- (PlayerGui.TouchGui's JumpButton) toggles sprint. The house prompt look (HousePrompts) reads PromptTapWord.
 Kit.Player = {
 	SprintScale = 1.33,     -- WalkSpeed while Shift is held (or the touch disc is on), as a multiple of the
 	                        -- character's spawn WalkSpeed
-	SprintLabel = "Run",    -- the touch disc's word, in capitals
-	SprintDiscShare = 0.7,  -- the disc's diameter, a share of the jump button's: smaller, so the jump stays the main key
+	SprintLabel = "Run",    -- the touch disc's hover label (the disc itself is icon-only), in capitals
 	SprintDiscGap = 0.2,    -- its gap left of the jump button, a share of the jump button's size: clear of a thumb on it
+	PromptTapWord = "Tap",  -- a house prompt's cue on a touch screen, in the key cap's place: a gesture is a word, never
+	                        -- drawn as a key (the HUD spec's design-system 5.9)
 	-- the jump button's size and its right and bottom offsets (px) where the TouchGui has none to measure: Roblox's
 	-- own small-screen layout (the TouchJump control module)
 	SprintJumpSize = 70,
@@ -9617,12 +9627,12 @@ do
 	Kit.displaySpacing(Kit.Atmosphere.Banner)
 	Kit.Atmosphere.Banner.DisplayOrder = Kit.House.HudDisplayOrder
 end
--- The loading screen (phase 5q; ReplicatedFirst.Loading, studio/first/LoadingScreen.luau, run by the LocalScript Loading): the 달빛 MOONLIGHT wordmark
--- in LED on a full-screen sheet of black glass, in Kit.Display's look, until the world has streamed in round the
--- spawn. ServerScriptService.DalbitDisplay.Display publishes these as the attributes of
--- ReplicatedStorage.DalbitDisplay.Loading (a Configuration), so every value is a number or a string. Sizes are shares
--- of the screen, which is the viewport, so the wordmark scales with it on every device as the house HUDs' UIScale
--- does.
+-- The loading screen (phase 5q; the HUD spec's panel 18; ReplicatedFirst.Loading, studio/first/LoadingScreen.luau,
+-- run by the LocalScript Loading): the 달빛 MOONLIGHT wordmark in LED on a full-screen sheet of black glass, in
+-- Kit.Display's look, until the world has streamed in round the spawn. ServerScriptService.DalbitDisplay.Display
+-- publishes these as the attributes of ReplicatedStorage.DalbitDisplay.Loading (a Configuration), so every value is a
+-- number or a string. Sizes are px at Kit.Display.ReferenceHeight, scaled by the viewport's height over it (unclamped:
+-- the wordmark is the screen's one subject on every device).
 Kit.Loading = {
 	Korean = "달빛",   -- the wordmark's top line: the house's wordmark (README section 15), Korean over Latin
 	Latin = "MOONLIGHT",   -- its line below
@@ -9631,11 +9641,18 @@ Kit.Loading = {
 	FadeTime = 1,       -- seconds of the wordmark's fade in and of the screen's fade out: a calm dissolve into the room
 	HoldTime = 2,       -- seconds the wordmark stays at full after its fade in, however soon the world is in: long enough
 	                    -- to read, so the screen never flashes past
-	MarkHeight = 0.3,   -- the wordmark's box, a share of the screen's height: the screen's one subject, centred
-	MarkWidth = 0.8,    -- the box's widest, a share of the screen's width: a narrow screen shrinks the box to this
-	MarkAspect = 2,     -- the box's width over its height: room for both lines at their heights below
-	KoreanShare = 0.58, -- 달빛's line, a share of the box's height: the larger line, as on the house's signs
-	LatinShare = 0.3,   -- MOONLIGHT's line under it; the rest of the box is the gap between them
+	KoreanTextSize = 112, -- 달빛's line (the spec's), px at ReferenceHeight: the larger line, as on the house's signs
+	LatinTextSize = 48, -- MOONLIGHT's line under it
+	LineGap = 12,       -- px between the two lines
+	MarkAspect = 2,     -- the wordmark's box, its width over its height (the two lines and the gap): room for MOONLIGHT
+	MarkWidth = 0.8,    -- the box's widest, a share of the screen's width: a narrow screen shrinks the wordmark to it
+	-- the glow (answer 14: a faint second layer, no blur): behind each line the same words in the Disabled text role,
+	-- this many px taller (at ReferenceHeight) and centred on it; MOONLIGHT's softer than 달빛's
+	KoreanGlow = 8,
+	LatinGlow = 4,
+	-- the wordmark is drawn at this share of its size and its UIScale makes up the rest: Roblox caps a text's size at
+	-- 100 px, under 달빛's size on most screens
+	DrawScale = 0.5,
 }
 -- Above every house GUI: the HUDs (the dance HUD's and the lift HUD's DisplayOrder) and the teleport's fade sheet one
 -- above them (SkyPanel), so nothing the house draws shows over the loading screen.
@@ -9660,7 +9677,8 @@ Kit.Events = {
 	SourceLabel = "STARTED BY",
 	Automatic = "AUTOMATIC",        -- the event night's own (SkySync's EventLocked)
 	Staff = "STAFF",                -- a staff event (Event without the lock)
-	EndsAutomatic = "ENDS AT DAWN", -- the event night's own ends at its dawn (Kit.Atmosphere.Night's `to`)
+	EndsLabel = "ENDS",             -- the row under STARTED BY: when the event ends, as its value
+	EndsAutomatic = "AT DAWN",      -- the event night's own ends at its dawn (Kit.Atmosphere.Night's `to`)
 	EndsStaff = "UNTIL STAFF END IT", -- a staff event runs until staff end it, past dawn
 	-- SCHEDULE: its heading names the cadence on its right; one row per event night, its number and when
 	ScheduleHeading = "SCHEDULE",
@@ -9711,8 +9729,9 @@ end
 -- The MOON disc and panel (phase 6c1; docs/detail-notes/6c-design.md decisions 17, 20, 22, 26, 28 and 29; brief 25
 -- Answers 1; README section 30; studio/player/client/MoonHud.client.luau), for every player: the MOON disc on the right
 -- edge (Kit.Display.EdgeButtons' Moon, between EMOTE and PHOTO, placed by EdgeSlot) opens one black-glass panel in the
--- lift HUD's look beside it, every text through HudText: the total large at the top ("MOON 1,240"), SAVING OFF while
--- the profile can't save, then the tabs (Kit.Profile.Client.Tabs): SHOP, OWNED, ALBUM, STATS and EVENTS (Kit.Events).
+-- lift HUD's look beside it, every text through HudText: MOON and the balance's big figure at the top ("1,240" at
+-- TitleTextSize), the warn mark while the profile can't save, then the tabs (Kit.Profile.Client.Tabs): SHOP, OWNED,
+-- ALBUM, STATS and EVENTS (Kit.Events).
 -- The points toast is a small black-glass pill under the top bar. The profile's own values and the server's contract
 -- are Kit.Profile.Client's (copied here, so the disc, the panel and its EVENTS tab stand without the profile server);
 -- the catalogue and the star roster arrive from the server on ReplicatedStorage.<Folder>.<Config>, the player's view
@@ -9723,10 +9742,10 @@ end
 -- Its own name: Kit.Moon is the moon jar's (Build/Moon).
 Kit.MoonPanel = {
 	ButtonText = "MOON",            -- the edge disc's word
-	TotalFormat = "MOON %s",        -- the total at the top: string.format with the balance as MoonRules.number gives it
 	PriceFormat = "MOON %s",        -- a SHOP item's price chip, the same way
 	Thousands = ",",                -- between a number's groups of three digits ("1,240")
-	SavingOff = "SAVING OFF",       -- under the total while State says the profile isn't saving (decision 22)
+	SavingOff = "SAVING OFF",       -- the header's saving-off mark at its right end while State says the profile
+	                                -- isn't saving (decision 22): the warn icon's name (MoonLook.warn)
 	Unavailable = "PROFILE UNAVAILABLE", -- in place of the total until the first State arrives; the profile tabs
 	                                -- are Disabled until then
 	-- SHOP (decisions 26 and 28): the items by slot, each with its price chip; a tapped item shows BUY and GIFT
@@ -9736,6 +9755,12 @@ Kit.MoonPanel = {
 	Gift = "GIFT",
 	GiftHeading = "GIFT TO",        -- over the picker of the other players in this server
 	NoPlayers = "NO ONE ELSE HERE", -- the picker with nobody to pick
+	-- the opened item's rows (a highlight row under its slot's cards), each label beside its row action: BUY, GIFT,
+	-- and for STAFF EQUIP; under GIFT TO each other player's name beside SEND
+	ForYou = "FOR YOU",
+	ForSomeoneHere = "FOR SOMEONE HERE",
+	ForStaff = "FOR STAFF",
+	Send = "SEND",
 	-- a shop request's scroll (ProfileState.openShop) waits for the layout to read alike two frames running, at most
 	-- this many frames with its row drawn: the panel's automatic sizes settle within a few, and past it the scroll
 	-- still lands with the canvas as it stands
@@ -9753,6 +9778,9 @@ Kit.MoonPanel = {
 	Missing = "?",                  -- a silhouette's one glyph
 	AlbumColumns = 3,               -- cards across the panel
 	CardAspect = 4 / 3,             -- a card's height over its width: a portrait photocard
+	-- STATS' and EVENTS' label-and-value rows (a heading row is LabelHeight): the spec's fact row, a little taller than
+	-- its one line of LabelTextSize so a long group of them reads as a list
+	FactHeight = 6 * Kit.Display.Unit,
 	-- STATS (decision 21): State's statRows as plain rows in Kit.Profile.StatGroups' order; a yes-or-no stat reads YES
 	-- or NO
 	Yes = "YES",
@@ -9807,6 +9835,8 @@ do
 	-- the card in hand: the character's attributes (Kit.Profile.Held) and HeldKind's value for a photocard
 	local H = Kit.Profile.Held
 	V.HeldItemAttribute, V.HeldKindAttribute, V.HeldCard = H.item, H.kind, H.card
+	-- the EVENTS tab's fact rows are STATS' (MoonEventsTab reads Kit.Events)
+	Kit.Events.FactHeight = V.FactHeight
 	-- STATS' words: each group's heading and each stat's label (Kit.Profile.Stats)
 	local groups = { Table = "AT THE TABLE", Work = "ON SHIFT", Night = "OUT AND ABOUT" }
 	local stats = {
@@ -10593,7 +10623,8 @@ Kit.Food = {
 		OfferHeldAttribute = "OfferHeld",
 		OfferMatAttribute = "OfferMat",
 		OfferMatSizeAttribute = "OfferMatSize",
-		Remote = "Place",           -- Remotes.<Remote>: the client's ("switch", seat)
+		Remote = "Place",           -- Remotes.<Remote>: the client's (SwitchAction, seat)
+		SwitchAction = "switch",    -- the remote's one action: move the place to that seat
 		MatMargin = 0.1,            -- studs the mat reaches past its pieces' footprints
 		-- the in-world label (the user: in-world, not a screen banner): a black-glass label in a brass hairline frame,
 		-- cool-white type, one row, over the near edge of the place, facing the camera
@@ -10643,6 +10674,14 @@ Kit.Food = {
 		JoinText = "JOIN",                           -- the card's yes at a table where others sit (JoinFormat)
 		KeepFormat = "KEEP SEAT %d",                 -- KEEP names their current place
 		KeepTableFormat = "KEEP %s, SEAT %d",        -- with its table's name, when the move is to another table
+		-- the card's look (brief 36 panel 12): the question in MessageTextSize on a row AskHeight px tall, the two
+		-- choices in equal halves, the card at least CardMinWidth px wide (the spec's switch card)
+		AskHeight = 6 * Kit.Display.Unit,
+		CardMinWidth = 130 * Kit.Display.Unit,
+		-- the caption under the way-back disc, and the brass hairline that joins the place label to its mat (FrameColor,
+		-- HairlineWidth thick) at this transparency: a quiet tie, under the label's frame
+		WayBackText = "WAY BACK",
+		LinkTransparency = 0.4,
 		DisplayOrder = Kit.House.HudDisplayOrder, -- the HUDs' order
 	},
 	-- Eating, pouring and the toast (decisions 8, 9, 22, e; ServerScriptService.DalbitFood.Eat and Toast, the pure rules
@@ -11394,13 +11433,15 @@ Kit.Food.Tipsy = {
 		SwirlRollPeriod = 13,
 		Grow = 0.35,
 		Ease = 1.5,
-		-- the edge: four bands fading from the screen's edges toward its centre, EdgeShare of the screen deep, in the
-		-- panels' dark glass, at EdgeTransparency at the Blur gate and EdgeStep darker each level above; the centre
-		-- stays clear and sharp
-		EdgeShare = 0.2,
+		-- the edge (the HUD spec's panel 17): four bands in the panels' dark glass fading from the screen's edges to
+		-- clear toward its centre, which stays clear and sharp. From level EdgeFrom (its own gate, apart from the
+		-- camera's Effects.Blur; off under REDUCE MOTION, as MotionEffects.Blur says), per level: EdgeDepth, a band's
+		-- depth in px at Kit.Display.ReferenceHeight under the HUD scale, and EdgePeak, its opacity at the screen's
+		-- edge; both step with the level, so each level reads apart from the one before
+		EdgeFrom = 1,
+		EdgeDepth = { 24, 48, 72, 96 },
+		EdgePeak = { 0.6, 0.75, 0.85, 0.95 },
 		EdgeColor = Kit.Display.Glass,
-		EdgeTransparency = 0.6,
-		EdgeStep = 0.15,
 		DisplayOrder = -1, -- under every house GUI (the default GUIs are at 0)
 		GuiName = "TipsyEdge",
 		-- the camera offset's two render steps: taken off this far before Enum.RenderPriority.Camera and laid on this
@@ -11475,7 +11516,13 @@ end
 do
 	local T = Kit.Food.Tipsy
 	local over = #T.Steps
-	assert(T.Fx.EdgeTransparency - T.Fx.EdgeStep * (over - T.Effects.Blur) >= 0, "Kit.Food.Tipsy.Fx: edge past opaque")
+	assert(#T.Fx.EdgeDepth == over and #T.Fx.EdgePeak == over, "Kit.Food.Tipsy.Fx: an edge depth and peak per level")
+	assert(T.Fx.EdgeFrom >= 1 and T.Fx.EdgeFrom <= over, "Kit.Food.Tipsy.Fx.EdgeFrom: not a level")
+	for i = 1, over do
+		assert(T.Fx.EdgeDepth[i] > 0, "Kit.Food.Tipsy.Fx.EdgeDepth: not positive at level " .. i)
+		local peak = T.Fx.EdgePeak[i]
+		assert(peak > 0 and peak <= 1, "Kit.Food.Tipsy.Fx.EdgePeak: not in (0, 1] at level " .. i)
+	end
 	assert(T.Look.Transparency - T.Look.Step * (over - T.Effects.Cheeks) >= 0, "Kit.Food.Tipsy.Look: past opaque")
 end
 
@@ -11719,14 +11766,33 @@ do
 	-- the grill sides (6b3-C's Grill v2 classes, by MenuData's `grill` field): what a delivered side lays, as the
 	-- recipe (FoodRecipes) of its dish
 	Kit.Food.Table.SideRecipe = { Garlic = "GarlicDish", Mushroom = "MushroomPlate" }
-	-- the tablet's screen (item 44; ReplicatedStorage.DalbitFood.TabletScreen): TABLE n over MENU, ON ITS WAY, THANK
-	-- YOU, each line one row of TabletNote's spacing (Kit.Display's, at the note's size)
+	-- the tablet's screen (item 44, brief 36 panel 12; ReplicatedStorage.DalbitFood.TabletScreen, TabletLayout,
+	-- TabletDraw): inside a brass frame, the header row (the house wordmark, TABLE n), then the glyph beside the menu
+	-- prompt (the meat glyph, the lit MENU button, TAP TO ORDER), an order on its way (the cloche, ORDER ON ITS WAY, the
+	-- order's line) or the thank-you (THANK YOU over the figure 0 WON). In-world type: Kit.Display.LabelFont, the
+	-- spacing system's px on the screen
+	local Dp = Kit.Display
 	Kit.Food.Tablet = {
 		TableFormat = Kit.Food.Menu.TableFormat, -- string.format with the table's number: TABLE 12
-		Menu = Kit.Food.Menu.Title, -- MENU
-		OnItsWay = Kit.Food.Menu.StateOnItsWay, -- ON ITS WAY
+		Menu = Kit.Food.Menu.Title, -- MENU, the lit button
+		OnItsWay = Kit.Food.Menu.TabletOnItsWay, -- the menu's word for the tablet's on-its-way screen (its one owner)
 		ThankYou = Kit.Food.Menu.CheckThanks, -- THANK YOU
+		Total = Kit.Food.Menu.CheckTotal, -- the figure under THANK YOU
+		Wordmark = Kit.Venues.Title, -- the header row's left: the house's wordmark
+		TapToOrder = "TAP TO ORDER", -- the quiet line under MENU
 		GuiName = "TabletScreen", -- the client's SurfaceGui on the tablet's Screen part
+		-- design px on the screen (TabletLayout's sizes; brief 36 answer 18: laid out across the landscape screen): the
+		-- brass frame (FrameColor, RingWidth thick, FrameRadius round) FrameInset in from the screen's edge, the content
+		-- FramePadding inside it, the gap between the screen's parts
+		FrameColor = Kit.Food.Place.FrameColor,
+		FrameInset = Dp.RowGap,
+		FrameRadius = 22, -- the spec's tablet bezel radius
+		FramePadding = 3 * Dp.Unit,
+		Gap = 3 * Dp.Unit,
+		-- the figure under THANK YOU, px: under the HUD's big figure, so 0 WON clears the screen's edge (the spec)
+		FigureSize = 48,
+		FigureHeight = 12 * Dp.Unit, -- its row
+		MessageHeight = 6 * Dp.Unit, -- a MessageTextSize row: ORDER ON ITS WAY, THANK YOU
 	}
 	assert(Mo.TabletNote.Lines >= 2, "Kit.Food.Tablet: TABLE n over MENU needs two of the note's lines")
 end
