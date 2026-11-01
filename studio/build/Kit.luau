@@ -10557,6 +10557,10 @@ Kit.Food = {
 			Followed = "YOUR DRINKS FOLLOW YOU",
 			FoodStays = "YOUR FOOD STAYS WHERE YOU ORDERED",
 			NotFollowed = "AN ORDER STAYED WHERE YOU ORDERED",
+			-- a held glass or bottle with nothing left (FoodNotice.forHand): it stays in hand, and the hand puts it back
+			-- by a right click or a tap on its spot (HandIntent.back, HandIntent's Place); EmptyBottle's are the same,
+			-- set below the Kit.Food table
+			EmptyGlass = "EMPTY  RIGHT-CLICK OR TAP ITS SPOT TO PUT IT BACK",
 		},
 		-- seconds one reason stays quiet for one player after it shows: a held tap shows it once, for as long as a
 		-- toast holds the screen
@@ -10853,6 +10857,7 @@ do
 	menu.Notice.Locked = menu.GiftWordLocked
 	menu.Notice.PlayerFull = menu.HeldWordPlayerFull
 	menu.Notice.TableFull = menu.HeldWordTableFull
+	menu.Notice.EmptyBottle = menu.Notice.EmptyGlass
 end
 Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
 -- the shared dishes' portions (brief 22 item 43: "stew pot 8 spoonfuls for the table, a banchan dish 6 pieces"; "A
