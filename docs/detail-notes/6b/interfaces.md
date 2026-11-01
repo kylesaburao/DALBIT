@@ -512,6 +512,10 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   plate entry id; each names its Seat; the place glass stands on its Drink spot). Still to write, by their owners'
   callers through `TableItems.spot`: `Bowl` (with the rice and stew entries, the tray's FoodLay), `Scrap`, `Bottle`
   (6b3-F's scrap dish and water bottle, once laid), `Stand` and `Ledge` (B4's and F's anchors).
+  - Open item: `Stand` and `Ledge` spots hang off each surface's own `SetDown` anchor (C8), never a tablet place's
+    anchor. One place key can span a zone's surfaces (`Eclipse_1`'s anchor is on the service bar counter while its
+    seats are the whole club and its booths; `GlassBar_Lounge` and the cart's serves are anchored on a Seat), so a
+    Stand at the place anchor would glow at the bar from a booth and land a glass far from its diner. No code yet.
 - An entry carries its hand kind as `Hand.ENTRY.Item` (a `Hand.ITEM` value) where FoodKind doesn't say it (a laid
   morsel, side or leaf); the client reads it before FoodKind.
 - A wrap's contents (`FoodActRules.wrapContents`) are every wrappable entry (`FoodActRules.WRAPPABLE`: a Piece, a
@@ -568,7 +572,8 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
     (the dish stays); a rice bowl, drinks, a taken piece and a leaf on a plate lift whole. A grill piece leaves the
     grill as a frozen Piece entry in the hand (HeldFrom its grill ref); placing it back on the grill turns it over
     (item 43's flip), Return lays it back unturned. A target someone else holds snaps to the nearest free one like it
-    within `Kit.Food.Hand.SnapRadius`, else `Missed`.
+    within `Kit.Food.Hand.SnapRadius`, else `Missed`. The entry must lie within `Kit.Food.Eat.Reach` of the diner
+    (`HandRules.reaches`), else `Reach`: one tablet place key can span a zone, so its access alone doesn't bound a pick.
   - `Place, key, spotId, at?: Vector3`: at (a world point) only for area spots (Grill, Stand, Ledge); the server clamps
     it into the spot.
   - `Return`: back to where it came from (C3's HeldFrom); right-click.
@@ -597,8 +602,11 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   1/SendRate after the last, and rebroadcasts `(character, target, lean, serverTime)` on `HandAim` to clients within
   `Kit.Food.Hand.ShowRadius`; they interpolate by serverTime with a `Kit.Food.Hand.Delay` buffer. Never per frame.
   Hand on or off: the character attributes `Hand.ATTR.HandOn` and `Hand.ATTR.HandKey` (the table it is on), set by
-  HandServer every `Kit.Food.Hand.PresenceTick` from the seat (a table with spots) or standing reach of an Open table;
-  the client stops sending when HandOn is false and reads HandKey for its table.
+  HandServer every `Kit.Food.Hand.PresenceTick` (`HandRules.handKey`): the hand is on from the seat at any table (a
+  grill's or a tablet place's key, with spots or none: the hand is the one way to pick), else standing still within
+  reach of an Open table. The client stops sending when HandOn is false, reads HandKey for its table and starts again
+  when HandKey changes; at a table with no spots and no extent its frame is the seat's and its area the arm's reach
+  (`HandScene`, `HandAim.area`).
 - `Remotes.Tablet (key)` (client -> server): a string key, `Gaps.Tablet` apart per player, handed to the functions
   registered with `Eat.onTablet(fn)` (B4's FoodTablets).
 - Keyed parts (b1, 6b3-G; the list per animation: `6b3-g-keyed-parts.md`): while HandOn, the IK arm owns the hand

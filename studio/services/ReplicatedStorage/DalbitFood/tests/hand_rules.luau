@@ -215,6 +215,13 @@ test("handKey then access: a seated diner at a spotless tablet place may pick th
 	eq(HandRules.check(A.Pick, facts({ class = C.Assigned, member = true, seatedHere = true })), true, "the pick")
 end)
 
+test("reaches: a pick within reach of the diner; beyond it, or with no distance, out of reach", function()
+	eq(HandRules.reaches(2, 10), true, "your own booth")
+	eq(HandRules.reaches(10, 10), true, "at the edge")
+	eq(HandRules.reaches(15, 10), false, "another booth under the same zone key")
+	eq(HandRules.reaches(nil, 10), false, "no root or no place")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("hand_rules: " .. table.concat(failed, ", "))
