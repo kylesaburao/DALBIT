@@ -5309,6 +5309,13 @@ function Kit.Audio.chain(parent, key, zone)
 	return player, out
 end
 
+-- The house-wide values several sections share (the clubbers, the NPCs, the HUDs, the motion settings). ReduceMotion
+-- is set with Kit.Settings, whose attribute prefix names it.
+Kit.House = {
+	NpcScale = 1.2, -- every NPC scaled up whole (the user: "Make them 20% taller from baseline")
+	HudDisplayOrder = 5, -- the house HUDs' DisplayOrder: above the default GUIs, under the core UI
+}
+
 -- ECLIPSE life (phase 6e, README section 14 "ECLIPSE LIFE"): the club's NPCs, camera shake and
 -- player dancing. ServerScriptService.DalbitClub.ClubLife reads this table at run time and
 -- publishes Client (and Anim as Anim_<Name>) as attributes of ReplicatedStorage.ClubLife.
@@ -5402,15 +5409,15 @@ Kit.ClubLife = {
 	ClubberShare = 1 / 3,       -- the experienced clubbers' share of the ECLIPSE crowd (brief 18 item 25: about a third,
 	                            -- mixed with the upscale looks), in ClubberLookData.LOOKS' looks: for the clubbers'
 	                            -- behaviour in ClubLife
-	NpcScale = 1.2,             -- every NPC scaled up whole (the user: "Make them 20% taller from baseline")
-	DanceTime = { 120, 240 },   -- seconds per dance stint (the user: 2 to 4 minutes)
-	SitTime = { 60, 120 },      -- seconds per sit (the user: 1 to 2 minutes)
-	StartDancing = 2 / 3,       -- the share dancing at start (the user: about two thirds)
-	StartMin = 10,              -- seconds left at least at start, so nobody leaves at once
-	SpotSpacing = 4,            -- the grid between pit spots: a body width (about 2) plus elbow room
-	SpotInset = 2,              -- pit spots keep this far in from the pit floor's edge
-	SpotReach = 1.5,            -- arrived at a spot within this
-	AgentRadius = 2,            -- the path agent (at most 5, G1): fits the VIP ledge's 6-wide gap on 4-stud voxels
+	NpcScale = Kit.House.NpcScale, -- every NPC's scale (Kit.House)
+	DanceTime = { 120, 240 }, -- seconds per dance stint (the user: 2 to 4 minutes)
+	SitTime = { 60, 120 }, -- seconds per sit (the user: 1 to 2 minutes)
+	StartDancing = 2 / 3, -- the share dancing at start (the user: about two thirds)
+	StartMin = 10, -- seconds left at least at start, so nobody leaves at once
+	SpotSpacing = 4, -- the grid between pit spots: a body width (about 2) plus elbow room
+	SpotInset = 2, -- pit spots keep this far in from the pit floor's edge
+	SpotReach = 1.5, -- arrived at a spot within this
+	AgentRadius = 2, -- the path agent (at most 5, G1): fits the VIP ledge's 6-wide gap on 4-stud voxels
 	AgentHeight = Plan.AVATAR_H, -- the path agent's height, and NpcWalk's clearance and sight heights: a standing body
 	WalkSpeed = 8,              -- a stroll, slower than a player
 	MovingSpeed = 0.5,          -- above this speed the walk plays
@@ -5590,7 +5597,7 @@ Kit.ClubLife = {
 		ShakeSliderStep = 0.1, -- fine enough to tune by feel, coarse enough to land on round values
 		ShakeSliderDefault = 1, -- the shake as tuned above; also ClubShake's value while ClubShakeScale is unset
 		CheckInterval = 0.25, -- seconds between the in-ECLIPSE checks: a dance's tempo follows within a quarter second
-		DisplayOrder = 5,     -- above the default GUIs, under the core UI
+		DisplayOrder = Kit.House.HudDisplayOrder, -- the house HUDs' order (Kit.House)
 		MoveColumns = 2,      -- a tab's grid's columns: two chips fit the panel's width
 		StrokeThickness = 1,  -- the LED hairlines
 		PanelTransparency = 0.25,     -- the panel's near-black glass
@@ -5728,7 +5735,7 @@ end
 -- fade and draw order the dance HUD's, as its disc stands in the same edge column and its panel opens the same way
 Kit.displaySpacing(Kit.Atmosphere.Panel)
 Kit.Atmosphere.Panel.FadeTime = Kit.ClubLife.Client.FadeTime
-Kit.Atmosphere.Panel.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
+Kit.Atmosphere.Panel.DisplayOrder = Kit.House.HudDisplayOrder
 -- ECLIPSE's cue maps (docs/detail-notes/eclipse-cues/README.md): per track ECLIPSE plays (its Kit.Sound.Playlists list
 -- and its Kit.Sound.Party list), by its Kit.Sound.Assets key, the times ClubRig fires its looks at, read by ReplicatedStorage.DalbitClub.ClubCues:
 -- "t kind, t kind", t in seconds of the track's TimePosition (two decimals), kind drop, break, build or burst; a drop
@@ -5928,8 +5935,8 @@ Kit.ClubLife.B2B = {
 	DropMove = "Jump",        -- the hype DJs' move on each drop (one of Dances)
 	-- a standing DJ's footprint at NpcScale, the widest it can be: R15's shoulder span at width scale 1 is 4 (the
 	-- UpperTorso's 2 and an arm's 1 each side) and its depth 1 (the UpperTorso's); every DJ look's width is under 1
-	BodySpan = 4 * Kit.ClubLife.NpcScale,
-	BodyDepth = 1 * Kit.ClubLife.NpcScale,
+	BodySpan = 4 * Kit.House.NpcScale,
+	BodyDepth = 1 * Kit.House.NpcScale,
 	-- the booth end both B2B DJs step in at, sidestepping through the gap between the console's end and that end's
 	-- speaker stack (1 south, 2 north): the south, the side they come from (the service lift is south of the club's
 	-- axis; the club's door is on it)
@@ -6349,7 +6356,7 @@ Kit.Emotes = {
 	EdgeSelf = "Emote",         -- the button's name in Kit.Display.EdgeButtons, which places it among the right-edge
 	                            -- discs (EdgeSlot)
 	-- the button's spacing and the viewport scaling are the house spacing system's (Kit.Display, copied in below)
-	DisplayOrder = Kit.ClubLife.Client.DisplayOrder,
+	DisplayOrder = Kit.House.HudDisplayOrder,
 	-- the wheel: a round glass disc, centred, WheelHeight of the usable screen's height across; the slices stand on a
 	-- ring round the hub, as shares of the disc's diameter. A pointer picks the slice by its angle, from the hub's edge
 	-- to the disc's edge, so a slice's whole wedge takes the tap, not just its chip
@@ -6529,7 +6536,7 @@ Kit.ClubLife.Client.VipDanceFlash = 0.7   -- a drop's or a burst's flash: over t
 Kit.ClubLife.Client.VipDanceDecay = 60 / Kit.Detail.WASH_BPM   -- seconds: the flash's fall time constant, one beat at
                                           -- the set's nominal tempo
 Kit.ClubLife.Client.VipDanceStill = Kit.ClubLife.Client.VipDanceBase   -- reduce motion (the player
-                                          -- attribute ClubLife's ReduceMotion names): a steady glow at the inlay's rest, no pulse
+                                          -- attribute Kit.House.ReduceMotion names): a steady glow at the inlay's rest, no pulse
 assert(Kit.ClubLife.Client.VipDanceFlash > Kit.ClubLife.Client.VipDanceBase + Kit.ClubLife.Client.VipDanceSwell
 	+ Kit.ClubLife.Client.VipDanceBeat, "Kit.ClubLife.Client.VipDanceFlash: no brighter than the inlay's breath")
 assert(Kit.ClubLife.Client.VipDanceFlash > Kit.Detail.LED_PEAK and Kit.ClubLife.Client.VipDanceFlash < 1,
@@ -7626,7 +7633,7 @@ Kit.PhotoMode = {
 -- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
 Kit.displaySpacing(Kit.PhotoMode)
 -- shared with the dance HUD (Kit.ClubLife.Client): its DisplayOrder
-Kit.PhotoMode.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
+Kit.PhotoMode.DisplayOrder = Kit.House.HudDisplayOrder
 Kit.PhotoMode.LiftAttribute = Kit.Lifts.PlayerAttribute -- set while the character is in a car: no photo mode there
 -- the keyboard's hint under the bar, on two lines, from the keys above (W, A, S and D are Roblox's own walk keys)
 Kit.PhotoMode.KeysHint = string.format("WASD FLY   %s %s UP DOWN   DRAG TO LOOK   WHEEL FOV\n%s %s SPEED   "
@@ -8049,7 +8056,7 @@ do
 	-- the house spacing system (Kit.Display): every HUD sits on one grid and scales by the viewport's height
 	-- together; it fades and draws in order as the dance HUD
 	Kit.displaySpacing(C)
-	C.FadeTime, C.DisplayOrder = Kit.ClubLife.Client.FadeTime, Kit.ClubLife.Client.DisplayOrder
+	C.FadeTime, C.DisplayOrder = Kit.ClubLife.Client.FadeTime, Kit.House.HudDisplayOrder
 	-- the assets each group plays by name (the rest are DefaultGroup): the playlists' tracks are Music; Effects are the
 	-- grills' sizzle, the kitchen's bustle, the lobby's lift ding, the doors, and the cars' hum and chime. There are no
 	-- UI sounds.
@@ -8079,9 +8086,10 @@ do
 	-- reduce motion's player attribute, for the scripts that read their values elsewhere: ClubShake and ClubRig (from
 	-- ReplicatedStorage.ClubLife), LiftClient (from ReplicatedStorage.DalbitLifts.Config, with the rumble's values) and
 	-- the Building's Ambient script (from its attributes, Kit.Motion)
-	Kit.ClubLife.Client.ReduceMotion = C.Prefix .. "ReduceMotion"
-	Kit.Motion.ReduceMotion = Kit.ClubLife.Client.ReduceMotion
-	Kit.Lifts.Rumble.ReduceMotion = Kit.ClubLife.Client.ReduceMotion
+	Kit.House.ReduceMotion = C.Prefix .. "ReduceMotion"
+	Kit.ClubLife.Client.ReduceMotion = Kit.House.ReduceMotion
+	Kit.Motion.ReduceMotion = Kit.House.ReduceMotion
+	Kit.Lifts.Rumble.ReduceMotion = Kit.House.ReduceMotion
 end
 -- the strobes' steady glow under the "Strobe" cue for a player with reduce motion on, a share of StrobeBrightness
 -- (and of a lit strobe lens): dim enough to read as a cue, not a light show, and never a flash (ClubRig)
@@ -8649,7 +8657,7 @@ Kit.Npc = {
 	                            -- bow, clear of the core door and the host desk
 	GreetReach = 24,            -- a player is still greeted within this of the host: the hall in front of the desk
 	-- where staff stand, in studs out from an edge to the root
-	CounterGap = 0.3 + 0.5 * Kit.ClubLife.NpcScale, -- at a work top or desk: the animations' stand
+	CounterGap = 0.3 + 0.5 * Kit.House.NpcScale, -- at a work top or desk: the animations' stand
 	                            -- (studio/anim/build_anims.py: COUNTER_STAND_GAP 0.3 from the torso's front, which is
 	                            -- half a rig stud ahead of the root, at NpcScale); tuned in Play
 	AisleGap = Plan.CLEAR_AISLE / 2, -- at a pickup or a server's station: half an aisle out, where the plan's
@@ -9140,7 +9148,7 @@ end
 -- (section end: NPC walking manners and party formations)
 -- ======================================================================================================
 -- the body, walking, seating and dancing values are ECLIPSE's (Kit.ClubLife): one source for every NPC on the server
-Kit.Npc.NpcScale = Kit.ClubLife.NpcScale
+Kit.Npc.NpcScale = Kit.House.NpcScale
 Kit.Npc.Default = Kit.ClubLife.Default
 Kit.Npc.NpcHeft = Kit.ClubLife.NpcHeft
 Kit.Npc.FaceResponsiveness = Kit.ClubLife.FaceResponsiveness
@@ -9577,7 +9585,7 @@ do
 	P.BannerMax = Kit.Atmosphere.Banner.Max
 	-- the banner's scale by the viewport's height and its text size: the spacing system's; its draw order the panel's
 	Kit.displaySpacing(Kit.Atmosphere.Banner)
-	Kit.Atmosphere.Banner.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
+	Kit.Atmosphere.Banner.DisplayOrder = Kit.House.HudDisplayOrder
 end
 -- The loading screen (phase 5q; ReplicatedFirst.Loading, studio/first/LoadingScreen.luau, run by the LocalScript Loading): the 달빛 MOONLIGHT wordmark
 -- in LED on a full-screen sheet of black glass, in Kit.Display's look, until the world has streamed in round the
@@ -9601,7 +9609,7 @@ Kit.Loading = {
 }
 -- Above every house GUI: the HUDs (the dance HUD's and the lift HUD's DisplayOrder) and the teleport's fade sheet one
 -- above them (SkyPanel), so nothing the house draws shows over the loading screen.
-Kit.Loading.DisplayOrder = math.max(Kit.ClubLife.Client.DisplayOrder, Kit.Lifts.Hud.DisplayOrder) + 2
+Kit.Loading.DisplayOrder = math.max(Kit.House.HudDisplayOrder, Kit.Lifts.Hud.DisplayOrder) + 2
 
 -- The MOON panel's EVENTS tab (phase 5q, brief 18 §5 item 19; brief 25 Answers 1; README section 30), for every
 -- player: EVENT (on or off; if on, AUTOMATIC or STAFF and when it ends), SCHEDULE (the next ScheduleCount event nights
@@ -9734,7 +9742,7 @@ do
 	local V, P = Kit.MoonPanel, Kit.Profile.Client
 	-- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
 	Kit.displaySpacing(V)
-	V.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
+	V.DisplayOrder = Kit.House.HudDisplayOrder
 	-- the disc, the tabs and the server's contract (Kit.Profile.Client)
 	V.EdgeSelf = P.EdgeName
 	assert(table.find(string.split(Kit.Display.EdgeButtons, ","), V.EdgeSelf),
@@ -9786,7 +9794,7 @@ do
 	end
 	-- the disc's ring: Kit.Events' breath, held lit and still with the player's reduce motion on (Kit.Settings)
 	V.PulsePeriod, V.PulseDepth = Kit.Events.PulsePeriod, Kit.Events.PulseDepth
-	V.ReduceMotion = Kit.ClubLife.Client.ReduceMotion
+	V.ReduceMotion = Kit.House.ReduceMotion
 	-- the toast fades as the staff's banner does, its words as far in from its round ends (PaddingX), and waits while
 	-- a banner holds the top of the screen (SkySync's BannerAt, shown Hold then faded over Fade)
 	local B = Kit.Atmosphere.Banner
@@ -10519,7 +10527,7 @@ Kit.Food = {
 		JoinText = "JOIN",                           -- the card's yes at a table where others sit (JoinFormat)
 		KeepFormat = "KEEP SEAT %d",                 -- KEEP names their current place
 		KeepTableFormat = "KEEP %s, SEAT %d",        -- with its table's name, when the move is to another table
-		DisplayOrder = Kit.ClubLife.Client.DisplayOrder, -- the HUDs' order
+		DisplayOrder = Kit.House.HudDisplayOrder, -- the HUDs' order
 	},
 	-- Eating, pouring and the toast (decisions 8, 9, 22, e; ServerScriptService.DalbitFood.Eat and Toast, the pure rules
 	-- ReplicatedStorage.DalbitFood.Interact, the client ReplicatedStorage.DalbitFood.FoodClient). Eat publishes these on
@@ -10745,7 +10753,7 @@ do
 	local V, D = Kit.Food.Menu, Kit.Display
 	-- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
 	Kit.displaySpacing(V)
-	V.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
+	V.DisplayOrder = Kit.House.HudDisplayOrder
 	-- the panel's name in the one-open rule (EdgeSlot.panel): it opens from a tablet, so it has no disc of its own
 	V.EdgeSelf = "Menu"
 	assert(not table.find(string.split(D.EdgeButtons, ","), V.EdgeSelf), "Kit.Food.Menu: " .. V.EdgeSelf .. " is a disc")
@@ -10848,7 +10856,7 @@ Kit.Food.Tipsy = {
 	-- the effects REDUCE MOTION turns off (the screen's: the camera sway, the edge blur, the swirl); the cheeks, the
 	-- hiccups and the walk stay
 	MotionEffects = { Sway = true, Blur = true, Swirl = true },
-	ReduceMotion = Kit.Motion.ReduceMotion, -- the viewer's reduce motion attribute (Kit.Settings)
+	ReduceMotion = Kit.House.ReduceMotion, -- the viewer's reduce motion attribute (Kit.House, set with Kit.Settings)
 	-- the drinker's own screen (ReplicatedStorage.DalbitPlayer.TipsyFx, its maths TipsyFxRules): the camera sway, the
 	-- dark screen edge and the swirl. Angles in degrees at an effect's gate level; each level above the gate adds Grow
 	-- of that amount. A change of level eases in and out over Ease seconds
@@ -12037,7 +12045,7 @@ Kit.Updraft = {
 	-- Sky Garden has no Sky Garden edges)
 	OwnerBuilding = "Dalbit.Building",
 	OwnerSkyGarden = "DalbitContext.SkyGarden",
-	ReduceMotion = Kit.Motion.ReduceMotion, -- the viewer's reduce motion attribute (Kit.Settings)
+	ReduceMotion = Kit.House.ReduceMotion, -- the viewer's reduce motion attribute (Kit.House, set with Kit.Settings)
 }
 do
 	local U = Kit.Updraft
