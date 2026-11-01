@@ -18,6 +18,8 @@
 --       out (answers 22, 87)
 --   ToolRules.oneThing(holdingBottle, toolOut, picked) -> One   answer 61: picking a bottle puts the tool away, equipping
 --       a tool sets the held bottle back on the table
+--   ToolRules.laysAs(kind) -> string             the Hand.ITEM kind a carried item's entry is made as, the hand's lay's
+--       rows (EatHandWorld.LAID): a spoonful as a morsel of its food (no spot takes a spoonful), any other as itself
 --   ToolRules.isGear(gear) -> boolean            a Tool whose Kit.Food.Tools.GearAttribute is set is gear: it never
 --       counts toward the limit and has no bites (answer 16)
 -- Types: After, Picked, One, Sips.
@@ -103,6 +105,10 @@ function ToolRules.oneThing(holdingBottle: boolean, toolOut: boolean, picked: Pi
 		return ToolRules.ONE.ReturnBottle
 	end
 	return ToolRules.ONE.Keep
+end
+
+function ToolRules.laysAs(kind: string): string
+	return if kind == ToolNames.KIND.Spoonful then ToolNames.KIND.Morsel else kind
 end
 
 function ToolRules.isGear(gear: string?): boolean

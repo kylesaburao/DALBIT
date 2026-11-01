@@ -126,6 +126,13 @@ test("a Tool with the gear attribute is gear (answer 16)", function()
 	eq(ToolRules.isGear(""), false, "an empty value")
 end)
 
+test("a carried spoonful's entry is made as a morsel; the other kinds as themselves", function()
+	eq(ToolRules.laysAs(Hand.ITEM.Spoonful), Hand.ITEM.Morsel)
+	for _, kind in { Hand.ITEM.Morsel, Hand.ITEM.Side, Hand.ITEM.Wrap, Hand.ITEM.Piece } do
+		eq(ToolRules.laysAs(kind), kind, kind)
+	end
+end)
+
 test("the tool acts and remotes are named once and frozen", function()
 	for name: string, act: string in pairs(ToolNames.ACT) do
 		eq(act, name, "ACT." .. name)

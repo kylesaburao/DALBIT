@@ -8,8 +8,10 @@
 --       sets the bites it gives), ctx.emit(char, act, item), ctx.facts(char, target) (Interact.check's facts),
 --       ctx.allowed(char, act, target, forced?) (the check, then the rate limit), ctx.finish(char) (each ctx.onRelease
 --       hook, EatFood's keeps a half-eaten food's bites on its entry; then the item goes back and the character's
---       attributes clear, its bites left too), ctx.gesture(char, act) (an NPC's gesture),
---       ctx.limiter
+--       attributes clear, its bites left too), ctx.stow(char) (a carried tool put away, brief 37: each ctx.onRelease
+--       hook, then the character's attributes clear; the item does not go back, its model stays the caller's),
+--       ctx.mayHold(char, kind) -> ok, why? (each ctx.gates rule on a Hand.ITEM kind about to go into the hand, before
+--       anything is lifted: the tools' carry limit), ctx.gesture(char, act) (an NPC's gesture), ctx.limiter
 --   EatHold.pick(ctx, char, model, forced?) -> ok, why?   picks up a dish's food (HeldKind Food), a glass or a bottle;
 --       forced skips the rate limit (an NPC's pick-up for a toast)
 --   EatHold.acts(ctx) -> HoldActs   { pick, drop, forget, heldOf, seatInfo, onAct }, Eat's API for them
@@ -46,6 +48,7 @@ export type HeldRecord = {
 	grill: { key: string, piece: any }?,
 	dipped: boolean?, -- C3's Dipped (EatFood's dip)
 	wrap: { string }?, -- C3's Wrap: the wrapped items' keys (EatFood's wrap)
+	tool: boolean?, -- a carried food or drink tool out (brief 37, ToolHold's): its source is the carried entry
 }
 -- Interact.check's facts
 export type Facts = {
@@ -113,6 +116,8 @@ export type HoldWorld = {
 }
 export type Listener = (char: Diner, act: string, item: string?) -> ()
 export type HoldHook = (char: Diner, rec: HeldRecord) -> ()
+-- a rule on a Hand.ITEM kind about to go into a diner's hand: ok, or false and a Hand.REASON
+export type Gate = (char: Diner, kind: string) -> (boolean, string?)
 export type Ctx = {
 	world: HoldWorld,
 	cfg: Cfg,
@@ -122,7 +127,10 @@ export type Ctx = {
 	listeners: { Listener },
 	onHold: { HoldHook },
 	onRelease: { HoldHook },
+	gates: { Gate },
 	hold: (char: Diner, rec: HeldRecord) -> (),
+	stow: (char: Diner) -> (),
+	mayHold: (char: Diner, kind: string) -> (boolean, string?),
 	emit: (char: Diner, act: string, item: string?) -> (),
 	facts: (char: Diner, target: Entry?) -> Facts,
 	finish: (char: Diner) -> (),
@@ -151,6 +159,7 @@ function EatHold.new(world: HoldWorld, cfg: Cfg, Interact: InteractRules): Ctx
 	local listeners: { Listener } = {}
 	local onHold: { HoldHook } = {}
 	local onRelease: { HoldHook } = {}
+	local gates: { Gate } = {}
 	local limiter = Interact.limiter(cfg.Gaps)
 
 	-- the record in hand, then the hooks, at once (EatFood's sets the bites before the act is heard)
@@ -183,15 +192,8 @@ function EatHold.new(world: HoldWorld, cfg: Cfg, Interact: InteractRules): Ctx
 		}
 	end
 
-	local function finish(char: Diner)
-		local rec = held[char]
-		held[char] = nil
-		if rec ~= nil then
-			for _, fn in onRelease do
-				fn(char, rec)
-			end
-			world.release(char, rec)
-		end
+	-- the hand empty: the character's attributes clear (its utensil and bites left too)
+	local function emptied(char: Diner)
 		world.setHeld(char, nil, nil)
 		local setHand = world.setHand
 		if setHand ~= nil then
@@ -201,6 +203,42 @@ function EatHold.new(world: HoldWorld, cfg: Cfg, Interact: InteractRules): Ctx
 		if setBitesLeft ~= nil then
 			setBitesLeft(char, nil)
 		end
+	end
+
+	-- the record out of the hand, each release hook run on it; nil when the hand was empty
+	local function takeOut(char: Diner): HeldRecord?
+		local rec = held[char]
+		held[char] = nil
+		if rec ~= nil then
+			for _, fn in onRelease do
+				fn(char, rec)
+			end
+		end
+		return rec
+	end
+
+	local function finish(char: Diner)
+		local rec = takeOut(char)
+		if rec ~= nil then
+			world.release(char, rec)
+		end
+		emptied(char)
+	end
+
+	-- a carried tool put away: out of the hand without going back anywhere (ToolHold keeps its model)
+	local function stow(char: Diner)
+		takeOut(char)
+		emptied(char)
+	end
+
+	local function mayHold(char: Diner, kind: string): (boolean, string?)
+		for _, gate in gates do
+			local ok, why = gate(char, kind)
+			if not ok then
+				return false, why
+			end
+		end
+		return true, nil
 	end
 
 	-- the act stands: Interact's check, then the rate limit (unless forced, as an NPC's toast pick-up), so only an act
@@ -231,7 +269,10 @@ function EatHold.new(world: HoldWorld, cfg: Cfg, Interact: InteractRules): Ctx
 		listeners = listeners,
 		onHold = onHold,
 		onRelease = onRelease,
+		gates = gates,
 		hold = hold,
+		stow = stow,
+		mayHold = mayHold,
 		emit = emit,
 		facts = facts,
 		finish = finish,

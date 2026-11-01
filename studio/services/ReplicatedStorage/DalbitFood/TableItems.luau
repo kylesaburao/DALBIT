@@ -11,6 +11,11 @@
 --                                                           the entry's id number is its seed)
 --   TableItems.set(entry, attrs)                            writes attributes; TableItems.NONE clears one
 --   TableItems.remove(entry)                                the entry goes
+--   TableItems.rehome(entry, folder) -> boolean             the entry moves, whole, into another folder (a table folder,
+--                                                           or a player's carried folder, brief 37) under the same name
+--                                                           when free there, else the next free id; false, warned, for a
+--                                                           live setting's entry (Settings/<key>: Setting moves and
+--                                                           clears it) or a gone one
 --   TableItems.read(entry) -> attrs                         its attributes, and Seat (the Seat it names) when it has one
 --   TableItems.entries(folder) -> { entry }                 a table folder's entries
 --   TableItems.seat(entry, seat)                            names the entry's diner's Seat (its "Seat" ObjectValue)
@@ -114,6 +119,30 @@ end
 
 function TableItems.remove(entry: Inst)
 	entry:Destroy()
+end
+
+function TableItems.rehome(entry: Inst, folder: Inst): boolean
+	local from = entry.Parent
+	local root = if from ~= nil then from.Parent else nil
+	if from == nil then
+		warn("TableItems.rehome: " .. entry.Name .. " is gone: it does not move")
+		return false
+	elseif root ~= nil and root.Name == Kit().Food.Table.SettingsFolder then
+		warn("TableItems.rehome: " .. entry:GetFullName() .. " is a live setting's (Setting moves and clears it)")
+		return false
+	end
+	if from == folder then
+		return true
+	end
+	if folder:FindFirstChild(entry.Name) ~= nil then
+		nextId += 1
+		while folder:FindFirstChild(tostring(nextId)) do
+			nextId += 1
+		end
+		entry.Name = tostring(nextId)
+	end
+	entry.Parent = folder
+	return true
 end
 
 function TableItems.read(entry: Inst): { [string]: any }

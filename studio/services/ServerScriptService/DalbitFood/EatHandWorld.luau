@@ -5,7 +5,8 @@
 --
 --   EatHandWorld.install(world, m)   adds actor, entryOf, liftFacts, nearestFree, spotInfo, standing, landing, holdTool,
 --       holdCarried (an entry carried whole on the utensil: Held, its holder EatHeldModel's, the morsel on the pair),
---       mintPiece, pieceOf, isHeld, moveEntry, settingKey, layEntry, setHand, positionOf and distanceTo (EatHand.HandWorld); m: { V (Kit.Food.Eat),
+--       mintPiece, pieceOf, isHeld, moveEntry, settingKey, layEntry, setHand, positionOf and distanceTo (EatHand.HandWorld),
+--       and tablesFolder(key) -> Folder? (Tables/<key>, made when missing; the carried tools lay there); m: { V (Kit.Food.Eat),
 --       A (Kit.Food.Detail.Attr), Kit, Tables, Grill, TableItems, Hand, Spots, FoodModels }
 --   EatHandWorld.LAID                 what a lay becomes, by its Hand.ITEM kind: { recipe, carried, classed }
 --   EatHandWorld.laidAttrs(kind, source, spotId, names) -> recipe?, attrs?   pure: a lay's recipe and attributes (nil for
@@ -121,6 +122,8 @@ function EatHandWorld.install(world: any, m: any)
 		local plane = Tables.plane(key)
 		return tables:FindFirstChild(key) or TableItems.table(tables, key, if plane ~= nil then plane.Position else nil)
 	end
+
+	world.tablesFolder = tablesFolder
 
 	function world.actor(char: Inst): any
 		local player = Players:GetPlayerFromCharacter(char)

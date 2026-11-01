@@ -1,0 +1,552 @@
+--!strict
+-- The food and drink tools' acts on the server (brief 37): pure Luau on EatHold's act context, ToolHold and a world of
+-- functions, no Roblox API, so the offline tests (tests/tool_acts.luau) drive every rule on stand-in worlds. The server
+-- owns the tools (item 4): the client asks, ToolServer checks, these act.
+--   Taking (answers 1, 4, 20, 60): a player's hand act that would put a tool kind (ToolRules.isTool) in the hand first
+-- passes the gate (ctx.gates): at Kit.Food.Tools.Max carried it is refused Hand.REASON.HandsFull, also sent on
+-- Remotes.ToolsResult (seq nil) for the hotbar's HANDS FULL. After the act, adopt turns what is in the hand into a
+-- carried item: a whole item's own entry moves to the player's carried folder (a live setting's is copied there and the
+-- setting's own stays hidden, as Setting moves and clears it); a morsel, side, spoonful or wrap is made there as a laid
+-- entry is (its dish's portion taken now, a wrap's leaf and contents gone into it); then a Tool is made for it and
+-- equipped (ToolHold). Carried tools don't count toward the order limits (answer 14) and never go off (19).
+--   Use (answers 2, 17, 21, 23, 25, 64, 74): a bite (EatFood's eat) or a sip (EatDrinks' sip), as the hand's Eat did:
+-- Kit.Food.Eat's bites and sips and gaps, SipAt on the eater (the MOON meal's bite, answer 79), Tipsy's drink event. The
+-- last bite eats it up: the entry and the Tool go (a rice bowl too, answer 64). An emptied glass or cup stays as an empty
+-- tool (23) until a pour refills it (13, 93: EatDrinks' held-glass pour), it is put back, or dropped.
+--   PutBack (answers 18, 76, 99): onto a spot of a table that takes its kind and has room, appearing at once; an empty
+-- vessel is tagged for the servers' tidy (world.tagEmpty: Kit.Food.Tools.EmptyTag and SpotKeyAttribute, answers 29, 81).
+-- A look no recipe makes (the tower's coupe) can't be laid: refused Spot.
+--   Grill (71): a cooked piece back on the grill at the spot, cooking on. Scrap (72): any food into the scrap dish (room
+-- by its capacity; a full one posts EmptyScrap). Fold (70): the piece goes onto the leaf's plate spot and the leaf folds
+-- it into a wrap, equipped in the piece's own Tool (its slot). Mix (63): a full soju shot into a beer glass makes somaek;
+-- the shot glass stays as an empty tool. Drop is the later drops' piece (T7): refused Gone, warned once.
+--   StowFood (22, 87): set, the food tool out goes back to the hotbar and food can't come out; cleared, it comes back.
+--   Respawn (10, 100): every carried item gets a new Tool in the new Backpack (reissue); gear is not here (its owner
+-- gives it). Leaving (77): every carried entry and Tool goes (forget). CHECK (75) clears tables only: carried items stay.
+--   give(char, recipe, attrs, build?) (65; C3's Eat.give): a full drink handed to a player as a glass tool, the tower's
+-- coupe with its own look (build).
+--
+--   ToolActs.new(ctx, world, deps) -> Tools   every act returns ok and, refused, a Hand.REASON (or the inner act's why)
+--   tools.gate(char, kind) -> ok, why?        the carry limit (ctx.gates)
+--   tools.adopt(char, into?) -> boolean       the hand's tool kind made a carried tool (into: an existing Tool to reuse)
+--   tools.equip(char, tool) / tools.unequip(char, tool)   a Tool's Equipped and Unequipped
+--   tools.use(char), putBack(char, key, spotId, at?), grill(char, key, spotId, at?), scrap(char, key, spotId, at?),
+--   fold(char, leaf), mix(char, target), drop(char)
+--   tools.putAway(char) -> boolean            the tool out put away (a bottle's pick, answer 61)
+--   tools.stowFood(char, on)  tools.reissue(owner)  tools.forget(owner)
+--   tools.give(char, recipe, attrs, build?) -> ok, why?
+--   tools.collectEmpty(npc, vessel) -> boolean   FoodBus.collectEmpty (answers 29, 81): an NPC server takes an empty
+--                                             vessel laid back (tagged): untagged and gone, its spot free; false when it
+--                                             is gone or no longer tagged
+--   tools.hold                                the ToolHold
+-- Types: World, Deps, Food, Drinks, Tools.
+-- ModuleScript at ServerScriptService.DalbitFood.ToolActs. Mirror of
+-- studio/services/ServerScriptService/DalbitFood/ToolActs.luau.
+local EatHold = require("./EatHold")
+local ToolHold = require("./ToolHold")
+local ToolStore = require("./ToolStore")
+local Hand = require("../../ReplicatedStorage/DalbitFood/Hand")
+local Spots = require("../../ReplicatedStorage/DalbitFood/Spots")
+local ToolRules = require("../../ReplicatedStorage/DalbitFood/ToolRules")
+
+type Diner = EatHold.Diner
+type Entry = EatHold.Entry
+type Ctx = EatHold.Ctx
+type Carried = ToolStore.Carried
+type Act = (char: Diner) -> (boolean, string?)
+
+-- a spot as the world reads it (TableItems.spotsOf's SpotInfo, EatHand's)
+export type SpotInfo = { id: string, kind: string, capacity: number, pivot: any, size3: any }
+
+export type World = ToolHold.World & {
+	-- the carried folder: a whole entry moved there (a live setting's copied, its own left hidden); a laid-style entry
+	-- made there from its source (a dish, a leaf) for a hand kind; a given drink made there
+	carry: (owner: any, entry: Entry) -> Entry?,
+	mint: (owner: any, kind: string, source: Entry) -> Entry?,
+	mintGiven: (owner: any, recipe: string, attrs: { [string]: any }) -> Entry?,
+	-- a carried entry onto a table's spot (Tables/<key>, its Pivot and Spot), held no more
+	lay: (entry: Entry, key: string, at: any, spotId: string) -> boolean,
+	tagEmpty: (entry: Entry, key: string) -> (),
+	-- an empty vessel still laid and tagged; its tag taken off
+	isEmptyVessel: (vessel: any) -> boolean,
+	untagEmpty: (vessel: any) -> (),
+	consume: (entry: Entry) -> (),
+	tableOf: (entry: Entry) -> string?,
+	spotOf: (entry: Entry) -> string?,
+	-- the Tool: made in the owner's Backpack, its look and numbers replaced (a fold keeps the slot), destroyed, equipped
+	makeTool: (carried: Carried) -> any?,
+	retool: (tool: any, carried: Carried) -> boolean,
+	dropTool: (tool: any) -> (),
+	equip: (char: Diner, tool: any) -> boolean,
+	-- the table's spots (EatHand's world)
+	spotInfo: (key: string, spotId: string) -> SpotInfo?,
+	standing: (key: string, spotId: string) -> number,
+	landing: (spot: SpotInfo, at: any) -> any,
+	positionOf: (at: any) -> any,
+	pieceOf: (entry: Entry) -> any,
+	actor: (char: Diner) -> any,
+}
+
+-- EatFood's acts the tools use
+export type Food = {
+	eat: Act,
+	wrap: (char: Diner, leaf: Entry) -> (boolean, string?),
+	takeWrap: (char: Diner) -> { Entry }?,
+	takePortion: (dish: Entry) -> (),
+	scrapped: (key: string, spotId: string) -> boolean,
+}
+-- EatDrinks' acts the tools use
+export type Drinks = {
+	sip: Act,
+	mix: (char: Diner, target: Entry) -> (boolean, string?),
+}
+
+export type Deps = ToolHold.Deps & {
+	max: number, -- Kit.Food.Tools.Max
+	food: Food,
+	drinks: Drinks,
+	-- FoodGrillHand's acts (EatGrill.get): land(key, piece, at, flip, actor) -> ok, full
+	grill: () -> any?,
+}
+
+export type Tools = {
+	gate: (char: Diner, kind: string) -> (boolean, string?),
+	adopt: (char: Diner, into: any?) -> boolean,
+	equip: (char: Diner, tool: any) -> (boolean, string?),
+	unequip: (char: Diner, tool: any) -> (),
+	use: Act,
+	putBack: (char: Diner, key: string, spotId: string, at: any?) -> (boolean, string?),
+	grill: (char: Diner, key: string, spotId: string, at: any?) -> (boolean, string?),
+	scrap: (char: Diner, key: string, spotId: string, at: any?) -> (boolean, string?),
+	fold: (char: Diner, leaf: Entry) -> (boolean, string?),
+	mix: (char: Diner, target: Entry) -> (boolean, string?),
+	drop: Act,
+	putAway: (char: Diner) -> boolean,
+	stowFood: (char: Diner, on: boolean) -> (),
+	reissue: (owner: any) -> (),
+	forget: (owner: any) -> (),
+	give: (char: Diner, recipe: string, attrs: { [string]: any }, build: (() -> any?)?) -> (boolean, string?),
+	collectEmpty: (npc: any, vessel: any) -> boolean,
+	hold: ToolHold.Hold,
+}
+
+local ToolActs = {}
+
+local R, I, K = Hand.REASON, Hand.ITEM, Spots.KIND
+
+local function isFood(kind: string): boolean
+	return not Hand.isDrink(kind :: Hand.ItemKind)
+end
+
+function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
+	local store = deps.store
+	local hold = ToolHold.new(ctx, world, deps)
+	local warned: { [string]: boolean } = {}
+	local function warnOnce(key: string, message: string)
+		if warned[key] ~= true then
+			warned[key] = true
+			world.warn("ToolActs: " .. message)
+		end
+	end
+
+	-- the carried item leaves: its Tool goes and it is no longer carried
+	local function letGo(carried: Carried)
+		store.remove(carried.owner, carried)
+		local tool = carried.tool
+		carried.tool = nil
+		if tool ~= nil then
+			world.dropTool(tool)
+		end
+	end
+
+	local function refuse(owner: any, why: string): (boolean, string?)
+		world.result(owner, nil, false, why)
+		return false, why
+	end
+
+	local function gate(char: Diner, kind: string): (boolean, string?)
+		local owner = world.ownerOf(char)
+		if owner == nil or not ToolRules.isTool(kind) then
+			return true, nil
+		end
+		local ok, why = ToolRules.mayTake(store.count(owner), deps.max)
+		if not ok then
+			return refuse(owner, why or R.HandsFull)
+		end
+		return true, nil
+	end
+	table.insert(ctx.gates, gate)
+
+	-- a carried record made, its Tool made (or an existing one given its look) and equipped
+	local function carry(char: Diner, owner: any, carried: Carried, into: any?): boolean
+		store.add(owner, carried)
+		local tool = into
+		if tool ~= nil and not world.retool(tool, carried) then
+			world.dropTool(tool)
+			tool = nil
+		end
+		if tool == nil then
+			tool = world.makeTool(carried)
+		end
+		if tool == nil then
+			warnOnce("makeTool", "no Tool could be made for " .. tostring(world.item(carried.entry)) .. ": it is lost")
+			store.remove(owner, carried)
+			world.consume(carried.entry)
+			return false
+		end
+		carried.tool = tool
+		world.equip(char, tool)
+		hold.equip(char, carried)
+		return true
+	end
+
+	-- the entry a held record becomes: a whole item's own (moved, or a setting's copied); a wrap folded in the hand made
+	-- of its leaf and contents (both go); else made from its dish, whose portion it takes now
+	local function carriedEntry(owner: any, kind: string, whole: boolean, source: Entry, wrapped: { Entry }?): Entry?
+		if whole then
+			return world.carry(owner, source)
+		elseif wrapped ~= nil then
+			local entry = world.mint(owner, kind, source)
+			for _, e in wrapped do
+				world.consume(e)
+			end
+			world.consume(source)
+			return entry
+		end
+		deps.food.takePortion(source)
+		return world.mint(owner, kind, source)
+	end
+
+	local function adopt(char: Diner, into: any?): boolean
+		local owner = world.ownerOf(char)
+		local rec = ctx.held[char]
+		local kind = if rec ~= nil then rec.hand else nil
+		if owner == nil or rec == nil or rec.tool == true or kind == nil or not ToolRules.isTool(kind) then
+			return false
+		end
+		local source = rec.source
+		local whole = rec.whole == true
+		local copy = whole and rec.model == source
+		local utensil = if copy
+			then nil
+			elseif rec.utensil ~= nil then rec.utensil
+			else Hand.utensilFor(kind :: Hand.ItemKind)
+		local mealKey = world.tableOf(source)
+		-- a wrap's contents are given up before the hand empties, so they don't show again on the plate
+		local wrapped = if kind == I.Wrap and not whole then deps.food.takeWrap(char) else nil
+		ctx.finish(char)
+		local entry = carriedEntry(owner, kind, whole, source, wrapped)
+		if entry == nil then
+			warnOnce("carry" .. kind, "a " .. kind .. " could not be carried: it stays where it was")
+			return false
+		end
+		return carry(
+			char,
+			owner,
+			{ owner = owner, entry = entry, kind = kind, utensil = utensil, mealKey = mealKey },
+			into
+		)
+	end
+
+	-- the tool out, or why there is none
+	local function outOf(char: Diner): (Carried?, string?)
+		if world.ownerOf(char) == nil then
+			return nil, R.Gone
+		end
+		local carried = hold.out(char)
+		if carried == nil then
+			return nil, R.Gone
+		end
+		return carried, nil
+	end
+
+	-- the item eaten up or drunk to nothing that leaves no empty: its entry and its Tool go
+	local function finished(carried: Carried)
+		local entry = carried.entry
+		if entry ~= nil and entry.Parent ~= nil then
+			world.consume(entry)
+		end
+		letGo(carried)
+	end
+
+	local function use(char: Diner): (boolean, string?)
+		local carried, why = outOf(char)
+		if carried == nil then
+			return false, why
+		end
+		if isFood(carried.kind) then
+			local ok, refused = deps.food.eat(char)
+			if not ok then
+				return false, refused
+			end
+			if hold.out(char) ~= carried then
+				world.holdPose(char, false)
+				finished(carried)
+			else
+				hold.sync(carried)
+			end
+			return true, nil
+		end
+		local ok, refused = deps.drinks.sip(char)
+		hold.sync(carried)
+		return ok, refused
+	end
+
+	-- the spot an act on a table lands on: it exists and is of that kind (any kind but the grill's and the scrap
+	-- dish's for a put back), takes the item and has room
+	local function spotFor(key: string, spotId: string, kind: string, want: string?): (SpotInfo?, string?)
+		local spot = world.spotInfo(key, spotId)
+		if spot == nil then
+			return nil, R.Spot
+		end
+		local isWanted = if want ~= nil then spot.kind == want else spot.kind ~= K.Grill and spot.kind ~= K.Scrap
+		local takes = want == K.Scrap or Spots.accepts(spot.kind :: Spots.Kind, kind)
+		if not isWanted or not takes then
+			return nil, R.Spot
+		end
+		if want ~= K.Grill and spot.capacity - world.standing(key, spotId) <= 0 then
+			return nil, R.Spot
+		end
+		return spot, nil
+	end
+
+	local function putBack(char: Diner, key: string, spotId: string, at: any?): (boolean, string?)
+		local carried, why = outOf(char)
+		if carried == nil then
+			return false, why
+		end
+		if carried.build ~= nil then
+			warnOnce("build" .. carried.kind, "a " .. carried.kind .. " with its own look has no table model to lay")
+			return false, R.Spot
+		end
+		local spot, refused = spotFor(key, spotId, carried.kind, nil)
+		if spot == nil then
+			return false, refused
+		end
+		local empty = not isFood(carried.kind) and world.fill(carried.entry) <= 0
+		hold.putAway(char)
+		if not world.lay(carried.entry, key, world.landing(spot, at), spotId) then
+			return false, R.Gone
+		end
+		if empty then
+			world.tagEmpty(carried.entry, key)
+		end
+		letGo(carried)
+		return true, nil
+	end
+
+	local function grill(char: Diner, key: string, spotId: string, at: any?): (boolean, string?)
+		local carried, why = outOf(char)
+		if carried == nil then
+			return false, why
+		end
+		local g = deps.grill()
+		local piece = if carried.kind == I.Piece then world.pieceOf(carried.entry) else nil
+		local spot = if piece ~= nil then spotFor(key, spotId, carried.kind, K.Grill) else nil
+		if g == nil or spot == nil then
+			return false, R.Spot
+		end
+		local ok, full = g.land(key, piece, world.positionOf(world.landing(spot, at)), false, world.actor(char))
+		if not ok then
+			return false, if full then R.Spot else R.Gone
+		end
+		hold.putAway(char)
+		finished(carried)
+		return true, nil
+	end
+
+	local function scrap(char: Diner, key: string, spotId: string, at: any?): (boolean, string?)
+		local carried, why = outOf(char)
+		if carried == nil then
+			return false, why
+		end
+		if not isFood(carried.kind) then
+			return false, R.Spot
+		end
+		local spot, refused = spotFor(key, spotId, carried.kind, K.Scrap)
+		if spot == nil then
+			return false, refused
+		end
+		hold.putAway(char)
+		if not world.lay(carried.entry, key, world.landing(spot, at), spotId) then
+			return false, R.Gone
+		end
+		letGo(carried)
+		deps.food.scrapped(key, spotId)
+		return true, nil
+	end
+
+	local function fold(char: Diner, leaf: Entry): (boolean, string?)
+		local carried, why = outOf(char)
+		if carried == nil then
+			return false, why
+		elseif carried.kind ~= I.Piece or leaf == nil then
+			return false, R.Spot
+		end
+		local key, spotId = world.tableOf(leaf), world.spotOf(leaf)
+		local spot = if key ~= nil and spotId ~= nil then world.spotInfo(key, spotId) else nil
+		if key == nil or spotId == nil or spot == nil or spot.kind ~= K.Plate then
+			return false, R.Spot
+		end
+		hold.putAway(char)
+		if not world.lay(carried.entry, key, world.landing(spot, nil), spotId) then
+			return false, R.Gone
+		end
+		local tool = carried.tool
+		carried.tool = nil
+		store.remove(carried.owner, carried)
+		local ok, refused = deps.food.wrap(char, leaf)
+		if not ok then
+			-- the piece stays on the plate, where the fold laid it
+			if tool ~= nil then
+				world.dropTool(tool)
+			end
+			return false, refused
+		end
+		if not adopt(char, tool) then
+			return false, R.Gone
+		end
+		return true, nil
+	end
+
+	local function mix(char: Diner, target: Entry): (boolean, string?)
+		local carried, why = outOf(char)
+		if carried == nil then
+			return false, why
+		end
+		local ok, refused = deps.drinks.mix(char, target)
+		hold.sync(carried)
+		return ok, refused
+	end
+
+	local function drop(_char: Diner): (boolean, string?)
+		warnOnce("drop", "dropping a tool is not built yet (brief 37 T7): refused")
+		return false, R.Gone
+	end
+
+	local function putAway(char: Diner): boolean
+		return hold.putAway(char) ~= nil
+	end
+
+	local function equip(char: Diner, tool: any): (boolean, string?)
+		local owner = world.ownerOf(char)
+		local carried = if owner ~= nil then store.byTool(owner, tool) else nil
+		if owner == nil or carried == nil then
+			return false, R.Gone
+		end
+		local ok, why = hold.equip(char, carried)
+		if not ok and why ~= nil then
+			world.result(owner, nil, false, why)
+		end
+		return ok, why
+	end
+
+	local function unequip(char: Diner, tool: any)
+		local owner = world.ownerOf(char)
+		local carried = if owner ~= nil then store.byTool(owner, tool) else nil
+		if carried ~= nil then
+			hold.unequip(char, carried)
+		end
+	end
+
+	local function stowFood(char: Diner, on: boolean)
+		local owner = world.ownerOf(char)
+		if owner == nil then
+			return
+		end
+		if on then
+			local carried = hold.out(char)
+			if carried ~= nil and ToolRules.stows(carried.kind, true) then
+				hold.putAway(char)
+				store.setStowed(owner, carried)
+			end
+			return
+		end
+		local stowed = store.stowed(owner)
+		store.setStowed(owner, nil)
+		if
+			stowed ~= nil
+			and stowed.tool ~= nil
+			and ctx.held[char] == nil
+			and store.byEntry(owner, stowed.entry) == stowed
+		then
+			world.equip(char, stowed.tool)
+			hold.equip(char, stowed)
+		end
+	end
+
+	local function reissue(owner: any)
+		for _, carried in store.list(owner) do
+			carried.tool = world.makeTool(carried)
+			if carried.tool == nil then
+				warnOnce("reissue", "a carried " .. carried.kind .. " got no Tool after a respawn: it is lost")
+				finished(carried)
+			end
+		end
+	end
+
+	local function forget(owner: any)
+		for _, carried in store.forget(owner) do
+			local tool = carried.tool
+			carried.tool = nil
+			if tool ~= nil then
+				world.dropTool(tool)
+			end
+			if carried.entry ~= nil and carried.entry.Parent ~= nil then
+				world.consume(carried.entry)
+			end
+		end
+	end
+
+	local function give(char: Diner, recipe: string, attrs: { [string]: any }, build: (() -> any?)?): (boolean, string?)
+		local owner = world.ownerOf(char)
+		if owner == nil then
+			return false, R.Gone
+		end
+		local ok, why = gate(char, I.Glass)
+		if not ok then
+			return false, why
+		end
+		local entry = world.mintGiven(owner, recipe, attrs)
+		if entry == nil then
+			return false, R.Gone
+		end
+		local carried: Carried = { owner = owner, entry = entry, kind = I.Glass, build = build }
+		if not carry(char, owner, carried, nil) then
+			return false, R.Gone
+		end
+		return true, nil
+	end
+
+	local function collectEmpty(_npc: any, vessel: any): boolean
+		if vessel == nil or not world.isEmptyVessel(vessel) then
+			return false
+		end
+		world.untagEmpty(vessel)
+		world.consume(vessel)
+		return true
+	end
+
+	return {
+		gate = gate,
+		adopt = adopt,
+		equip = equip,
+		unequip = unequip,
+		use = use,
+		putBack = putBack,
+		grill = grill,
+		scrap = scrap,
+		fold = fold,
+		mix = mix,
+		drop = drop,
+		putAway = putAway,
+		stowFood = stowFood,
+		reissue = reissue,
+		forget = forget,
+		give = give,
+		collectEmpty = collectEmpty,
+		hold = hold,
+	}
+end
+
+return table.freeze(ToolActs)

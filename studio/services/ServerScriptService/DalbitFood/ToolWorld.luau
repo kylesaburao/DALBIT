@@ -1,0 +1,292 @@
+--!strict
+-- The tools' world on Roblox (brief 37): the functions ToolActs and ToolHold read (ToolActs.World), added to Eat's world
+-- beside EatHeldModel's held model, EatHandWorld's spots and CarriedItems' entries.
+--   A carried item's Tool (item 4: the server makes every one) is made in its owner's Backpack: RequiresHandle false (no
+-- Handle, so Roblox's own straight-arm tool pose never plays), CanBeDropped false (drops are the later T7's),
+-- ManualActivationOnly true (a bite is the Tools remote's Use, never the Tool's own click); its Name the item's key, its
+-- ToolTip the menu's name for it (MenuData, the hotbar's name pill); Kit.Food.Tools.ToolAttr's attributes (Id, Kind,
+-- BitesLeft, BitesTotal, Fill, Empty, MealKey) for the hotbar; and its visible copy as a child Model named
+-- Kit.Food.Eat.HeldName (EatHeldModel.toolModel, or a given drink's own builder), utensil parts marked
+-- Kit.Food.Tools.UtensilAttribute. Equipped, the copy is welded at the hand where it is (EatHeldModel.gripModel), so
+-- others see it in hand (answer 46). Each Tool's Equipped and Unequipped call the hooks ToolServer sets; their
+-- connections go with the Tool.
+--   The hold pose (answers 94, 130, 82): Kit.Food.Tools.Anims' Hold (HoldLeft for a LEFT-HANDED player,
+-- Kit.Food.Hand.LeftHandedAttr) from Kit.Npc.Anim at Kit.Food.Tools.HoldPriority, looped while a tool is out; an id not
+-- uploaded yet is skipped, warned once.
+--   The servers' empties (answers 29, 81): a laid-back empty vessel's entry carries the CollectionService tag
+-- Kit.Food.Tools.EmptyTag and Kit.Food.Tools.SpotKeyAttribute (its table's key); one counts while it lies in a table
+-- folder still empty.
+--   ToolsResult (seq, ok, reason) on the Remotes ToolServer makes: a refusal the hotbar hears (HANDS FULL).
+--
+--   ToolWorld.install(world, m) -> Hooks   m: { Kit, Hand, MenuData, items (CarriedItems'), result (the
+--       ToolsResult RemoteEvent) }
+--   hooks.equipped(char, tool) / hooks.unequipped(char, tool)   set by ToolServer: a Tool's Equipped and Unequipped
+-- Values: Kit.Food.Tools (ToolAttr, UtensilAttribute, EmptyTag, SpotKeyAttribute, StowFoodAttribute, Anims,
+-- HoldPriority), Kit.Food.Eat (HeldName, TablesFolder, WorkspaceFolder), Kit.Food.Detail.Attr.Fill, Kit.Npc.Anim,
+-- Kit.Food.Hand.LeftHandedAttr.
+-- ModuleScript at ServerScriptService.DalbitFood.ToolWorld. Mirror of
+-- studio/services/ServerScriptService/DalbitFood/ToolWorld.luau.
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+
+local CarriedItems = require("./CarriedItems")
+local Scope = require("../../ReplicatedStorage/DalbitFood/Scope")
+local ToolStore = require("./ToolStore")
+
+type KitT = typeof(require(game.ServerStorage.DalbitBuild.Kit))
+type HandT = typeof(require(game.ReplicatedStorage.DalbitFood.Hand))
+type MenuDataT = typeof(require(game.ReplicatedStorage.DalbitFood.MenuData))
+type Carried = ToolStore.Carried
+
+export type Deps = {
+	Kit: KitT,
+	Hand: HandT,
+	MenuData: MenuDataT,
+	items: CarriedItems.Items,
+	result: RemoteEvent,
+}
+
+export type Hooks = {
+	equipped: ((char: Model, tool: Tool) -> ())?,
+	unequipped: ((char: Model, tool: Tool) -> ())?,
+}
+
+local ToolWorld = {}
+
+-- Roblox's own names: the classes found on a character and a player
+local ROBLOX = table.freeze({
+	Humanoid = "Humanoid",
+	Animator = "Animator",
+	Backpack = "Backpack",
+	Tool = "Tool",
+	Model = "Model",
+	Player = "Player",
+})
+local ASSET = "rbxassetid://" -- an animation id's content prefix
+
+-- the metatable of a weak-keyed table
+local WEAK = table.freeze({ __mode = "k" })
+
+-- the tool attributes (ToolAttr) a carried item shows, by name
+local function numbers(T: any, tool: Tool, left: number?, total: number?, fill: number?, empty: boolean)
+	local N = T.ToolAttr
+	tool:SetAttribute(N.BitesLeft, left)
+	tool:SetAttribute(N.BitesTotal, total)
+	tool:SetAttribute(N.Fill, fill)
+	tool:SetAttribute(N.Empty, empty)
+end
+
+function ToolWorld.install(world: any, m: Deps): Hooks
+	local Kit, items = m.Kit, m.items
+	local T, E, A = Kit.Food.Tools, Kit.Food.Eat, Kit.Food.Detail.Attr
+	local hooks: Hooks = {}
+	local poses: { [Model]: AnimationTrack } = {}
+	setmetatable(poses, WEAK)
+	local warned: { [string]: boolean } = {}
+	local function warnOnce(key: string, message: string)
+		if warned[key] ~= true then
+			warned[key] = true
+			warn("ToolWorld: " .. message)
+		end
+	end
+
+	local function humanoid(char: Model?): Humanoid?
+		local h = if char ~= nil then char:FindFirstChildOfClass(ROBLOX.Humanoid) else nil
+		return if h ~= nil and h:IsA(ROBLOX.Humanoid) then h :: Humanoid else nil
+	end
+
+	function world.ownerOf(char: Model?): Player?
+		return if char ~= nil then Players:GetPlayerFromCharacter(char) else nil
+	end
+	function world.characterOf(owner: Player): Model?
+		return owner.Character
+	end
+
+	-- the Tool's visible copy, welded at the hand
+	function world.grip(char: Model, carried: Carried): boolean
+		local tool = carried.tool
+		local model = if tool ~= nil then tool:FindFirstChild(E.HeldName) else nil
+		if model == nil or not model:IsA(ROBLOX.Model) then
+			warnOnce("noCopy", "a Tool has no " .. E.HeldName .. " copy: nothing shows in hand")
+			return false
+		end
+		return world.gripModel(char, carried.entry, model)
+	end
+
+	function world.holdPose(char: Model, on: boolean)
+		local track: AnimationTrack? = poses[char]
+		if not on then
+			if track ~= nil then
+				track:Stop()
+			end
+			return
+		end
+		local owner = world.ownerOf(char)
+		local left = owner ~= nil and owner:GetAttribute(Kit.Food.Hand.LeftHandedAttr) == true
+		local key = if left then T.Anims.HoldLeft else T.Anims.Hold
+		local id = (Kit.Npc.Anim :: { [string]: number })[key]
+		if id == nil or id == 0 then
+			warnOnce(key, "no Kit.Npc.Anim." .. key .. " yet (an upload): the hold pose is skipped")
+			return
+		end
+		if track == nil then
+			local h = humanoid(char)
+			local found = if h ~= nil then h:FindFirstChildOfClass(ROBLOX.Animator) else nil
+			if found == nil or not found:IsA(ROBLOX.Animator) then
+				return
+			end
+			local animator = found :: Animator
+			local animation = Instance.new("Animation")
+			animation.AnimationId = ASSET .. id
+			local ok, loaded = pcall(animator.LoadAnimation, animator, animation)
+			if not ok then
+				warnOnce(key .. "load", "the hold pose did not load: " .. tostring(loaded))
+				return
+			end
+			track = loaded
+			local priority = Enum.AnimationPriority:FromName(T.HoldPriority)
+			if priority == nil then
+				warnOnce(T.HoldPriority, "no Enum.AnimationPriority." .. T.HoldPriority .. ": the hold pose is skipped")
+				return
+			end
+			loaded.Priority = priority
+			loaded.Looped = true
+			poses[char] = loaded
+		end
+		(track :: AnimationTrack):Play()
+	end
+
+	function world.unequip(char: Model)
+		local h = humanoid(char)
+		if h ~= nil then
+			h:UnequipTools()
+		end
+	end
+	function world.equip(char: Model, tool: Tool): boolean
+		local h = humanoid(char)
+		if h == nil or tool.Parent == nil then
+			return false
+		end
+		h:EquipTool(tool)
+		return true
+	end
+	function world.stowFood(char: Model): boolean
+		return char:GetAttribute(T.StowFoodAttribute) == true
+	end
+
+	function world.syncTool(carried: Carried, left: number?, total: number?, fill: number?, empty: boolean)
+		local tool = carried.tool
+		if tool ~= nil and tool.Parent ~= nil then
+			numbers(T, tool, left, total, fill, empty)
+		end
+	end
+
+	function world.result(owner: Player, seq: number?, ok: boolean, why: string?)
+		m.result:FireClient(owner, seq, ok, why)
+	end
+
+	world.carry = items.carry
+	world.mint = items.mint
+	world.mintGiven = items.mintGiven
+	world.lay = items.lay
+
+	function world.tagEmpty(entry: Instance, key: string)
+		entry:SetAttribute(T.SpotKeyAttribute, key)
+		CollectionService:AddTag(entry, T.EmptyTag)
+	end
+	-- a tagged vessel still lying empty in a table folder (not taken back into a hand)
+	function world.isEmptyVessel(vessel: Instance): boolean
+		local folder = vessel.Parent
+		local tables = if folder ~= nil then folder.Parent else nil
+		local fill = vessel:GetAttribute(A.Fill)
+		return CollectionService:HasTag(vessel, T.EmptyTag)
+			and tables ~= nil
+			and tables.Name == E.TablesFolder
+			and (type(fill) ~= "number" or fill <= 0)
+	end
+	function world.untagEmpty(vessel: Instance)
+		CollectionService:RemoveTag(vessel, T.EmptyTag)
+		vessel:SetAttribute(T.SpotKeyAttribute, nil)
+	end
+
+	-- the Tool's name, its look and its numbers for a carried item
+	local function dress(tool: Tool, carried: Carried): boolean
+		local entry = carried.entry
+		local build = carried.build
+		local built = if build ~= nil then build() else nil
+		local model = if build ~= nil
+			then (if built ~= nil then world.toolLook(built) else nil)
+			else world.toolModel(entry, carried.utensil)
+		if model == nil then
+			return false
+		end
+		local old = tool:FindFirstChild(E.HeldName)
+		if old ~= nil then
+			old:Destroy()
+		end
+		model.Name = E.HeldName
+		local item = world.item(entry)
+		local found = if type(item) == "string" then m.MenuData.find(m.MenuData.items, item) else nil
+		tool.Name = if type(item) == "string" then item else carried.kind
+		tool.ToolTip = if found ~= nil then found.name else ""
+		local N = T.ToolAttr
+		tool:SetAttribute(N.Id, entry.Name)
+		tool:SetAttribute(N.Kind, carried.kind)
+		tool:SetAttribute(N.MealKey, carried.mealKey)
+		model.Parent = tool
+		return true
+	end
+
+	-- the Tool's Equipped and Unequipped, to ToolServer's hooks; gone with the Tool
+	local function watch(tool: Tool)
+		local scope = Scope.new()
+		scope:add(tool.Equipped:Connect(function()
+			local char = tool.Parent
+			local fn = hooks.equipped
+			if fn ~= nil and char ~= nil and char:IsA(ROBLOX.Model) then
+				fn(char :: Model, tool)
+			end
+		end))
+		scope:add(tool.Unequipped:Connect(function()
+			local owner = tool:FindFirstAncestorOfClass(ROBLOX.Player)
+			local char = if owner ~= nil and owner:IsA(ROBLOX.Player) then (owner :: Player).Character else nil
+			local fn = hooks.unequipped
+			if fn ~= nil and char ~= nil then
+				fn(char, tool)
+			end
+		end))
+		scope:add(tool.Destroying:Connect(function()
+			scope:clean()
+		end))
+	end
+
+	function world.makeTool(carried: Carried): Tool?
+		local owner: Player = carried.owner
+		local backpack = owner:FindFirstChildOfClass(ROBLOX.Backpack)
+		if backpack == nil then
+			warnOnce("backpack", owner.Name .. " has no Backpack: a carried item has no Tool")
+			return nil
+		end
+		local tool = Instance.new("Tool")
+		tool.RequiresHandle = false
+		tool.CanBeDropped = false
+		tool.ManualActivationOnly = true
+		if not dress(tool, carried) then
+			tool:Destroy()
+			return nil
+		end
+		watch(tool)
+		tool.Parent = backpack
+		return tool
+	end
+	function world.retool(tool: Tool, carried: Carried): boolean
+		return tool.Parent ~= nil and dress(tool, carried)
+	end
+	function world.dropTool(tool: Tool)
+		tool:Destroy()
+	end
+
+	return hooks
+end
+
+return table.freeze(ToolWorld)
