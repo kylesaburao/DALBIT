@@ -7,8 +7,9 @@
 -- grid (MoonRules.opened; HudLines' highlight row and HudChips row actions through look.highlight and look.action): its name with its price lit (a
 -- tap closes it; OWNED as status when owned), FOR YOU with BUY, FOR SOMEONE HERE with GIFT (lit while open), for STAFF
 -- (State's staff: every sold item usable without buying) FOR STAFF with EQUIP or WORN (lit); while GIFT is open GIFT TO
--- with each other player in this server (MoonRules.giftTargets; each its DisplayName in its own case,
--- HudText.Keep.Typed) beside SEND, which sends the gift, or NO ONE ELSE HERE. Every action sits in the row actions' one
+-- with each other player in this server (MoonRules.giftTargets; each its DisplayName as a name chip through
+-- look.nameChip, in look.nameKeep's case, as wide as the row less SEND's column) beside SEND, which sends the gift, or
+-- NO ONE ELSE HERE. Every action sits in the row actions' one
 -- column at the row's right end. The card of the item a shop request asked for (state.scrollItem) is recorded in
 -- state.scrollRow for MoonScroll. Until the catalogue is here it shows PROFILE UNAVAILABLE, Disabled.
 --   MoonShopTab.render(b, draw)   tab box b drawn from draw.state (b already cleared)
@@ -128,7 +129,8 @@ local function tapFor(a: MoonRules.Action, r: MoonRules.ShopItem, draw: Draw): (
 	return nil
 end
 
--- a row of the opened item: its words at the left in `role`, its action in the row actions' column
+-- a row of the opened item: its words at the left in `role` (typed: a player's name, as a name chip as wide as the row
+-- less the row actions' column), its action in the row actions' column
 local function openedRow(
 	into: Frame,
 	words: string,
@@ -140,7 +142,12 @@ local function openedRow(
 )
 	local look = draw.look
 	local f = look.row(into, look.chipH)
-	look.label(f, LEFT, role, words, look.actionW + look.rowGap, if typed then HudText.Keep.Typed else nil)
+	local room = look.actionW + look.rowGap
+	if typed then
+		look.nameChip(f, words, draw.state.panelW - 2 * look.panelPad - room)
+	else
+		look.label(f, LEFT, role, words, room)
+	end
 	look.action(f, a, tapFor(a, r, draw))
 end
 
