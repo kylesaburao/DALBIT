@@ -7,8 +7,8 @@
 --     short screen one row that scrolls across (MenuLayout.fit), its scroller reaching RingWidth past the box all round,
 --     padded by as much, so it never clips the chips' rings;
 --   the item list (a MenuChrome scroller; MenuRows fills it);
---   the ORDER bar: the counters' line (YOU at its left, TABLE at its right), RowGap, then ORDER, CHECK and JOIN in a row
---     (JOIN hidden until the panel shows it);
+--   the ORDER bar (OrderBar, drawn through OrderBarDraw): the counters with their rails, then ORDER across the bar and
+--     CHECK and JOIN in equal halves under it (JOIN hidden until the panel shows it);
 --   YOUR ORDERS: its heading, RowGap, a window OrdersHeight tall (a MenuChrome scroller; MenuOrders fills it).
 -- The GUI is made unparented and hidden; the panel parents it. It stands centred on the right, clear of the column of
 -- edge discs (SettingsRules.panel, as if a disc stood in the column's place), within the screen's margins and the
@@ -18,11 +18,13 @@
 --                                    (Kit.Display by name), SettingsRules (ReplicatedStorage.DalbitPlayer.SettingsRules)
 --   shell.place(shown)               the panel's size and place on the screen now, with `shown` category chips: the
 --                                    list as many whole rows as fit inside the screen's margins (MenuLayout.fit)
---   shell's fields                   the boxes, texts and chips the panel fills (Shell's type)
+--   shell's fields                   the boxes, texts and chips the panel fills (Shell's type); shell.bar the ORDER bar
 -- ModuleScript at ReplicatedStorage.DalbitFood.MenuShell. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/MenuShell.luau in the project folder.
 local MenuChrome = require("./MenuChrome")
 local MenuLayout = require("./MenuLayout")
+local OrderBar = require("./OrderBar")
+local OrderBarDraw = require("./OrderBarDraw")
 
 local MenuShell = {}
 
@@ -38,9 +40,6 @@ local NAMES = table.freeze({
 	Categories = "Categories",
 	Scroll = "Scroll",
 	Items = "Items",
-	Bar = "Bar",
-	Counters = "Counters",
-	Buttons = "Buttons",
 	Orders = "Orders",
 	Heading = "Heading",
 	Open = "Open",
@@ -82,6 +81,7 @@ export type Shell = {
 	orderChip: MenuChrome.Chip,
 	checkChip: MenuChrome.Chip,
 	joinChip: MenuChrome.Chip,
+	bar: OrderBar.Bar,
 	orderList: ScrollingFrame,
 	place: (shown: number) -> (),
 }
@@ -137,32 +137,17 @@ local function categories(deps: Deps, head: Frame, ringWidth: number): (Frame, S
 	return grid, chipScroll, cells
 end
 
--- the ORDER bar: the counters' line, then ORDER, CHECK and JOIN in a row
-local function bar(deps: Deps, body: Frame): (TextLabel, TextLabel, MenuChrome.Chip, MenuChrome.Chip, MenuChrome.Chip)
-	local chrome, V, L = deps.chrome, deps.V, deps.L
-	local chipH, rowGap = V.ChipHeight, V.RowGap
-	local barBox = chrome.frame(body, UDim2.new(1, 0, 0, L.barH), NAMES.Bar)
-	barBox.LayoutOrder = 3
-	chrome.vertical(barBox, rowGap)
-	local countersLine = chrome.frame(barBox, UDim2.new(1, 0, 0, V.LabelHeight), NAMES.Counters)
-	countersLine.LayoutOrder = 1
-	local youText = chrome.label(countersLine, "", Size.Label, Role.Secondary)
-	local tableText = chrome.label(countersLine, "", Size.Label, Role.Secondary, Enum.TextXAlignment.Right)
-	youText.Size, tableText.Size = UDim2.new(0, L.counterW, 1, 0), UDim2.new(0, L.counterW, 1, 0)
-	tableText.AnchorPoint, tableText.Position = Vector2.new(1, 0), UDim2.fromScale(1, 0)
-	local barFrame = chrome.frame(barBox, UDim2.new(1, 0, 0, chipH), NAMES.Buttons)
-	barFrame.LayoutOrder = 2
-	local l = Instance.new("UIListLayout")
-	l.FillDirection = Enum.FillDirection.Horizontal
-	l.SortOrder = Enum.SortOrder.LayoutOrder
-	l.Padding = UDim.new(0, rowGap)
-	l.Parent = barFrame
-	local orderChip = chrome.chip(barFrame, string.format(V.OrderFormat, 0), UDim2.fromOffset(L.orderW(false), chipH))
-	local checkChip = chrome.chip(barFrame, V.CheckText, UDim2.fromOffset(L.buttonW, chipH))
-	local joinChip = chrome.chip(barFrame, V.JoinText, UDim2.fromOffset(L.buttonW, chipH))
-	orderChip.button.LayoutOrder, checkChip.button.LayoutOrder, joinChip.button.LayoutOrder = 1, 2, 3
-	joinChip.button.Visible = false
-	return youText, tableText, orderChip, checkChip, joinChip
+-- the ORDER bar (OrderBar), third of the body's sections
+local function bar(deps: Deps, body: Frame): OrderBar.Bar
+	local draw = OrderBarDraw.bar({ chrome = deps.chrome, V = deps.V, look = deps.look })
+	return OrderBar.new({
+		chrome = deps.chrome,
+		HudText = deps.HudText,
+		V = deps.V,
+		draw = draw,
+		parent = body,
+		order = 3,
+	})
 end
 
 -- YOUR ORDERS: its heading and the window of open orders
@@ -204,7 +189,7 @@ function MenuShell.new(deps: Deps): Shell
 
 	local list = chrome.scroller(body, NAMES.Items)
 	list.LayoutOrder = 2
-	local youText, tableText, orderChip, checkChip, joinChip = bar(deps, body)
+	local orderBar = bar(deps, body)
 	local orderList = orders(deps, body)
 
 	local referenceH: number, screenMargin: number = V.ReferenceHeight, V.ScreenMargin
@@ -246,11 +231,12 @@ function MenuShell.new(deps: Deps): Shell
 		sendChip = sendChip,
 		chipScroll = chipScroll,
 		list = list,
-		youText = youText,
-		tableText = tableText,
-		orderChip = orderChip,
-		checkChip = checkChip,
-		joinChip = joinChip,
+		youText = orderBar.youText,
+		tableText = orderBar.tableText,
+		orderChip = orderBar.orderChip,
+		checkChip = orderBar.checkChip,
+		joinChip = orderBar.joinChip,
+		bar = orderBar,
 		orderList = orderList,
 		place = place,
 	}

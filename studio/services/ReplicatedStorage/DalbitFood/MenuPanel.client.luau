@@ -188,6 +188,7 @@ local function refreshBar()
 	local join = table.find(JOIN_PLACES, S.place) ~= nil and folder:FindFirstChild(V.JoinModule) ~= nil
 	shell.joinChip.button.Visible = join
 	shell.orderChip.button.Size = UDim2.fromOffset(L.orderW(join), chipH)
+	shell.bar.refresh(open, n, held) -- the counters' words and rails and ORDER's words (OrderBar)
 end
 
 -- the item list's rows (MenuRows): a - or + changes the basket, PICK and a table's SEND carry a gift on
