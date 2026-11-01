@@ -137,11 +137,25 @@ The hotbar of answers 9 and 26, in the HUD spec's look (brief 36's components an
 61. **One thing at a time:** picking a bottle puts any tool away; equipping a tool sets a held bottle back on the
     table.
 
+## Sixth interview (the user, 2026-11-01)
+
+62. **Cosmetics:** tools use the player's equipped MOON chopsticks and cup cosmetics; everyone sees them.
+63. **Somaek:** with a full soju shot out, a click on a beer glass on the player's table, or one another diner holds
+    out, drops the shot in and makes somaek; the empty shot glass stays in the hotbar. (An exception to answer 18:
+    on a beer glass the click mixes rather than puts back.)
+64. **Rice:** the tool is the whole bowl, carried with chopsticks, 5 bites; the empty bowl vanishes.
+65. **Champagne tower:** a glass taken from the tower is a glass tool, full; the tower shows the gap.
+66. **Falling off:** a dropped item that rolls off the junction falls all the way and lies on the ground district
+    street, cleared after 2 minutes like any drop.
+67. **Drop limit:** at most 10 dropped items per player lying around; an 11th removes that player's oldest.
+68. **NPC diners use tools too,** with the same animations, so the room reads alike (the NPCs area).
+69. **No staff spawning:** staff order and pick like everyone.
+
 ## Items
 
 1. Picking a tool item (answer 1) through the cursor hand gives the player a Tool for it and equips it; the
    hand is empty again.
-2. Answers 2 to 61 as written (a later answer replaces an earlier one where they differ).
+2. Answers 2 to 69 as written (a later answer replaces an earlier one where they differ).
 3. The plate bug: find why a held food clicked onto the table doesn't appear on the plate, fix it, and add an
    offline test that fails before the fix.
 4. Server owns the tools (create, count, bites, return to table); the client never makes one.
