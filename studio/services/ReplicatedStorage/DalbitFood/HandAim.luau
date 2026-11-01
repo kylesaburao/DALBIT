@@ -10,6 +10,11 @@
 --
 --   HandAim.new() -> State
 --   HandAim.planeHit(ox, oy, oz, dx, dy, dz) -> hit, x, z     the ray's point on the table top (y = 0), ahead only
+--   HandAim.area(own, spots, margin, reach) -> Rect           the table's area: its own extent (own: its width x and
+--                                                             depth z, centred on the frame) EdgeMargin wider; else its
+--                                                             spots' union, EdgeMargin wider; else (a table with
+--                                                             neither: a tablet place's seat) the arm's reach round the
+--                                                             frame's origin
 --   HandAim.clamp(rect, x, z) -> x, z, inside                 the point clamped into the table's area
 --   HandAim.alpha(dt, t) -> number                            the share of the gap one step of dt closes
 --   HandAim.dipOffset(left, t) -> number                      the dip's depth with `left` seconds of it to go
@@ -20,6 +25,8 @@
 --   HandAim.step(state, input, rect, dt, t)                   one frame
 -- t is Kit.Food.Hand (EaseTime, EaseLeft, HoverLift, MaxLift, DipDepth, DipTime, LeanStart, LeanFull).
 -- ModuleScript at ReplicatedStorage.DalbitFood.HandAim. Mirror of studio/services/ReplicatedStorage/DalbitFood/HandAim.luau.
+
+local Spots = require("./Spots")
 
 local HandAim = {}
 
@@ -98,6 +105,24 @@ function HandAim.planeHit(
 		return false, 0, 0
 	end
 	return true, ox + dx * along, oz + dz * along
+end
+
+-- a width (x) and depth (z) on the frame's axes
+export type Size2 = { x: number, z: number }
+
+function HandAim.area(own: Size2?, spots: { Spots.Spot }, margin: number, reach: number): Rect
+	if own ~= nil then
+		return { cx = 0, cz = 0, hx = own.x / 2 + margin, hz = own.z / 2 + margin }
+	end
+	if #spots == 0 then
+		return { cx = 0, cz = 0, hx = reach, hz = reach }
+	end
+	local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+	for _, s in spots do
+		x0, x1 = math.min(x0, s.centre.x - s.size.x / 2), math.max(x1, s.centre.x + s.size.x / 2)
+		z0, z1 = math.min(z0, s.centre.z - s.size.z / 2), math.max(z1, s.centre.z + s.size.z / 2)
+	end
+	return { cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hx = (x1 - x0) / 2 + margin, hz = (z1 - z0) / 2 + margin }
 end
 
 function HandAim.clamp(rect: Rect, x: number, z: number): (number, number, boolean)
