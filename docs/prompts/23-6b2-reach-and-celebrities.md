@@ -119,3 +119,12 @@ Answers (2026-10-31, the user, both as builder4 recommended)
     To check first: `CelebCard.grip(cfg)` and `Kit.Celeb.Card.grip` (out, tilt, up), and the weld that
     attaches the card to the hand (its axis or sign may be flipped, so the card points back along the arm).
     Owner when assigned: the DalbitCeleb owner.
+
+15. **Bug: the STAFF panel's VISIT chips do nothing (the user, 2026-10-31: "in staff menu, summoning visits
+    doesn't seem to work. I click and nothing happens"; logged, unassigned; after 6b3).**
+    Expected: a chip starts that act's visit (RANDOM picks one), or sends a visiting act home, and the chip
+    lights while the act is in. A refused request says why on the panel (no silent failures).
+    To check first: whether SkyPanel's ("Visit", key) request reaches the server and Celeb's start
+    (Sky.server's handler, CelebRuntime); whether the visit is refused as Full (builder4's HEXA run saw a
+    second visit refused as Full while a leaving party still counted), and whether the refusal is silent.
+    Owner when assigned: the DalbitCeleb owner with the sky panel's owner.
