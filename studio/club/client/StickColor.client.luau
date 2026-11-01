@@ -8,10 +8,14 @@
 -- the last wash under the "Off" cue, and are their own colour until ClubRig has published one. Across the boundary the
 -- colour blends over StickFade seconds (StickTone.step), at once with reduce motion on (the player attribute
 -- ClubLife's ReduceMotion names).
--- Which sticks: every StickScan seconds, the parts named StickName in the players' characters, in the models of
--- Workspace.<CrowdFolder> (ClubDance.sticks makes them there) and on the club floor, Workspace.<ClubThrowNames.Inst.Floor>
--- (the thrown sticks, ClubThrow's). Colours are set here alone, on this client; nothing is sent to the server. Every
--- name is ClubClientNames' or ClubThrowNames'.
+-- Which sticks: a thrown stick, ClubThrow's, is registered the moment it lands in the club floor folder,
+-- Workspace.<ClubThrowNames.Inst.Floor> (ChildAdded on the folder, hooked again whenever the folder is made), and painted
+-- in that handler at StickTone.birth's mix, the mix a held stick settles at where it is, so it shows the club's colour
+-- from its first frame; a light that arrives after its stick is painted as it arrives. Every StickScan seconds a scan
+-- finds the rest: the parts named StickName in the players' characters, in the models of Workspace.<CrowdFolder>
+-- (ClubDance.sticks makes them there) and on the club floor; a stick first seen by the scan starts at birth's mix too.
+-- Colours are set here alone, on this client; nothing is sent to the server. Every name is ClubClientNames' or
+-- ClubThrowNames'. Every connection is dropped when this script is destroyed.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitClub.StickColor. Mirror of
 -- studio/club/client/StickColor.client.luau in the project folder.
 local Players = game:GetService("Players")
@@ -35,14 +39,23 @@ local sticks: { Stick } = {}
 local mixOf: { [BasePart]: number } = {} -- kept across scans, gone with the part
 setmetatable(mixOf, { __mode = "k" })
 
+-- the stick record for child, or nil when child is not a stick
+local function stickOf(child: Instance, name: string): Stick?
+	if child.Name ~= name or not child:IsA(CLASS.BasePart) then
+		return nil
+	end
+	local light = child:FindFirstChildOfClass(CLASS.PointLight) :: PointLight?
+	return { part = child :: BasePart, light = light }
+end
+
 local function scan()
 	local name = cfg(C.StickName)
 	local found: { Stick } = {}
 	local function add(body: Instance)
 		for _, child in body:GetChildren() do
-			if child.Name == name and child:IsA(CLASS.BasePart) then
-				local light = child:FindFirstChildOfClass(CLASS.PointLight) :: PointLight?
-				table.insert(found, { part = child :: BasePart, light = light })
+			local s = stickOf(child, name)
+			if s ~= nil then
+				table.insert(found, s)
 			end
 		end
 	end
@@ -65,15 +78,6 @@ local function scan()
 	sticks = found
 end
 
--- the scan runs every StickScan seconds while this script lives
-local alive = true
-task.spawn(function()
-	while alive do
-		scan()
-		task.wait(cfg(C.StickScan))
-	end
-end)
-
 -- one stick's colour and its light's at this frame's mix
 local function paint(s: Stick, mix: number, wash: Color3?, own: Color3, ownLight: Color3)
 	local part = s.part
@@ -90,6 +94,88 @@ local function paint(s: Stick, mix: number, wash: Color3?, own: Color3, ownLight
 	end
 end
 
+-- one stick painted now, outside the frame loop: a new stick at birth's mix, a known one at its own
+local function paintNow(s: Stick)
+	local part = s.part
+	local mix = mixOf[part]
+	if mix == nil then
+		mix = StickTone.birth(StickTone.inside(part.Position, cfg(G.ClubMin), cfg(G.ClubMax)))
+		mixOf[part] = mix
+	end
+	paint(s, mix, cfg(cfg(C.StickWashAttribute)), cfg(C.StickColor), cfg(C.StickLightColor))
+end
+
+-- a stick's light that arrives after the stick: one wait per stick, dropped when the light comes, at each scan once
+-- the stick is gone, and with the script
+local lightWaits: { [Stick]: RBXScriptConnection } = {}
+local function awaitLight(s: Stick)
+	local hook: RBXScriptConnection
+	hook = s.part.ChildAdded:Connect(function(child: Instance)
+		if child:IsA(CLASS.PointLight) then
+			hook:Disconnect()
+			lightWaits[s] = nil
+			s.light = child :: PointLight
+			paintNow(s)
+		end
+	end)
+	lightWaits[s] = hook
+end
+
+local function dropGoneWaits()
+	for s, hook in lightWaits do
+		if s.part.Parent == nil then
+			hook:Disconnect()
+			lightWaits[s] = nil
+		end
+	end
+end
+
+-- a stick that has just arrived: painted at once, then kept for the frame loop until the next scan (one already known,
+-- moved here, stays with the scan)
+local function register(child: Instance)
+	local s = stickOf(child, cfg(C.StickName))
+	if s == nil or mixOf[s.part] ~= nil then
+		return
+	end
+	paintNow(s)
+	table.insert(sticks, s)
+	if s.light == nil then
+		awaitLight(s)
+	end
+end
+
+-- the club floor folder: its sticks as they land (and any it already holds when it appears)
+local floorAdded: RBXScriptConnection? = nil
+local function hookFloor(folder: Instance)
+	if floorAdded ~= nil then
+		floorAdded:Disconnect()
+	end
+	floorAdded = folder.ChildAdded:Connect(register)
+	for _, child in folder:GetChildren() do
+		register(child)
+	end
+end
+
+local existingFloor = workspace:FindFirstChild(ThrowNames.Inst.Floor)
+if existingFloor ~= nil then
+	hookFloor(existingFloor)
+end
+local floorMade = workspace.ChildAdded:Connect(function(child: Instance)
+	if child.Name == ThrowNames.Inst.Floor and child:IsA(ThrowNames.Class.Folder) then
+		hookFloor(child)
+	end
+end)
+
+-- the scan runs every StickScan seconds while this script lives
+local alive = true
+task.spawn(function()
+	while alive do
+		scan()
+		dropGoneWaits()
+		task.wait(cfg(C.StickScan))
+	end
+end)
+
 local rendered = RunService.RenderStepped:Connect(function(dt: number)
 	if #sticks == 0 then
 		return
@@ -104,7 +190,7 @@ local rendered = RunService.RenderStepped:Connect(function(dt: number)
 		if part.Parent ~= nil then
 			local inside = StickTone.inside(part.Position, lo, hi)
 			local last = mixOf[part]
-			local mix = StickTone.step(if last ~= nil then last elseif inside then 1 else 0, inside, dt, fade, calm)
+			local mix = if last ~= nil then StickTone.step(last, inside, dt, fade, calm) else StickTone.birth(inside)
 			mixOf[part] = mix
 			paint(s, mix, wash, own, ownLight)
 		end
@@ -114,4 +200,12 @@ end)
 script.Destroying:Connect(function()
 	alive = false
 	rendered:Disconnect()
+	floorMade:Disconnect()
+	if floorAdded ~= nil then
+		floorAdded:Disconnect()
+	end
+	for _, hook in lightWaits do
+		hook:Disconnect()
+	end
+	table.clear(lightWaits)
 end)

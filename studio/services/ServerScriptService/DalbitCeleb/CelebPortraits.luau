@@ -61,10 +61,10 @@ local function prepare(model: Model, look: Blinking)
 			d.Anchored = true
 		end
 	end
-	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	local humanoid = model:FindFirstChildOfClass(CelebNames.Class.Humanoid)
 	if humanoid == nil then
 		warn("CelebPortraits: " .. model.Name .. " has no Humanoid, so its card's portrait can't move")
-	elseif humanoid:FindFirstChildOfClass("Animator") == nil then
+	elseif humanoid:FindFirstChildOfClass(CelebNames.Class.Animator) == nil then
 		Instance.new("Animator").Parent = humanoid
 	end
 	if look.closedFace ~= nil then

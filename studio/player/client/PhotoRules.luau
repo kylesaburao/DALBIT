@@ -11,6 +11,13 @@
 --   PhotoRules.valueWidth(widest, padX, unit)       a readout's width: its widest value's text with padX each side,
 --                                                   rounded up to the grid
 --   PhotoRules.group(labelW, valueW, sizes)         a SPEED or FOV group's parts: its label, minus, value and plus
+--   PhotoRules.stack(sizes, gap, pad)               a run's length: its parts' sizes `gap` apart, `pad` at each end (a
+--                                                   column's height, a row's width)
+--   PhotoRules.lineHeights(lines, sizes)            each hint line's height: a key cap's (KeyCapSize) on a line with
+--                                                   keys, else one label line's (LabelHeight)
+--   PhotoRules.topHeight(lines?, sizes)             the top plate's height: its padding, the controls row and, with a
+--                                                   hint's lines, a rule and the lines, all sizes fixed px, so the
+--                                                   plate is as tall as its content and never its screen's height
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.PhotoRules. Mirror of studio/player/client/PhotoRules.luau in the
 -- project folder.
 local PhotoRules = {}
@@ -202,6 +209,56 @@ function PhotoRules.group(labelW: number, valueW: number, s: GroupSizes): Group
 	local valueX = minusX + s.button + s.gap
 	local plusX = valueX + valueW + s.gap
 	return { labelX = s.padLeft, minusX = minusX, valueX = valueX, plusX = plusX, width = plusX + s.button }
+end
+
+-- the length of a run of parts `sizes` long (a column's rows, a row's parts), `gap` apart, with `pad` before the first
+-- and after the last
+function PhotoRules.stack(sizes: { number }, gap: number, pad: number): number
+	local total = 2 * pad
+	for i, size in sizes do
+		total += size
+		if i > 1 then
+			total += gap
+		end
+	end
+	return total
+end
+
+-- A hint line's sizes: a key cap's side and one label line's height.
+export type LineSizes = { keyCap: number, label: number }
+
+function PhotoRules.lineHeights(lines: { { Hint } }, s: LineSizes): { number }
+	local heights = {}
+	for _, units in lines do
+		local h = s.label
+		for _, u in units do
+			if #u.keys > 0 then
+				h = math.max(s.keyCap, s.label)
+			end
+		end
+		table.insert(heights, h)
+	end
+	return heights
+end
+
+-- The top plate's sizes: its padding above and below, the controls row's height, the gap between its sections, the
+-- rule's thickness, the gap between hint lines and a hint line's sizes.
+export type PlateSizes = {
+	pad: number,
+	controls: number,
+	gap: number,
+	rule: number,
+	lineGap: number,
+	keyCap: number,
+	label: number,
+}
+
+function PhotoRules.topHeight(lines: { { Hint } }?, s: PlateSizes): number
+	if lines == nil then
+		return PhotoRules.stack({ s.controls }, s.gap, s.pad)
+	end
+	local hint = PhotoRules.stack(PhotoRules.lineHeights(lines, { keyCap = s.keyCap, label = s.label }), s.lineGap, 0)
+	return PhotoRules.stack({ s.controls, s.rule, hint }, s.gap, s.pad)
 end
 
 return PhotoRules

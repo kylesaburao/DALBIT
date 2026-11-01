@@ -7,16 +7,17 @@
 --     or diner within Kit.Food.Eat.Reach of the player; an entry is a TableItems entry by key and id, never
 --     Hand.TARGET.Held's diner, else refused Gone (HandServer.entryArg)); the act's rate (Kit.Food.Hand.Gaps, Interact.limiter, per player); for a
 --     table act (HandRules.TABLE_ACTS) the table's access (HandRules.access over Tables.classOf, isMember and inReach,
---     or this module's stand-ins until B4's land: Setting.assigned or seated there, and seated there); then the api's
---     call. Every act answers on Remotes.HandResult (seq, ok, reason?), a refused one with a Hand.REASON.
+--     or this module's stand-ins until B4's land: Setting.assigned or seated there, and seated there), except a Pick:
+--     HandRules.mayPick over the item's table key, its class and Tables.isMember (anything but another table group's;
+--     EatHand.handPick holds it to Kit.Food.Eat.Reach); then the api's call. Every act answers on Remotes.HandResult (seq, ok, reason?), a refused one with a Hand.REASON.
 --   Remotes.HandAim (target, lean), unreliable: dropped unless the character's HandOn is set, the target is a finite
 --     Vector3 within Kit.Food.Hand.ArmReach of the root, lean a finite number, and at most SendRate a second; then sent
 --     on to every other player within ShowRadius as (character, target, lean, serverTime).
 --   Remotes.Tablet (key): a string key at most Gaps.Tablet apart per player, handed to onTablet's functions (B4's).
---   HandOn and HandKey (Hand.ATTR) on each player's character, every Kit.Food.Hand.PresenceTick: on, with the table's
---     key, while seated at a table with spots (TableItems.spotsOf), or standing still within reach of an Open tablet
---     place (Tables.places, classOf and inReach, B4's C8, when present). A timer, not seat events: standing still is
---     sampled.
+--   HandOn and HandKey (Hand.ATTR) on each player's character, every Kit.Food.Hand.PresenceTick, by HandRules.handKey:
+--     on, with the table's key, while seated at any table (a grill's or a tablet place's, spots or none: the hand is the
+--     one way to pick what is served there), or standing still within reach of an Open tablet place (Tables.places,
+--     classOf and inReach, B4's C8, when present). A timer, not seat events: standing still is sampled.
 --
 --   HandServer.connect(remotes, api, m) -> Server   remotes: ReplicatedStorage.DalbitFood.Remotes (the four made here
 --       when missing); api: Eat's live api (its calls by name); m: { Kit, Tables, Setting, TableItems, Hand, HandRules,
@@ -132,6 +133,25 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 		end
 		return HandRules.access(class, member, seatedHere, reach)
 	end
+	-- a Pick's access: HandRules.mayPick over the item's table key (its group), the table's class and Tables.isMember
+	-- (the stand-ins as access's); EatHand.handPick then holds it to Kit.Food.Eat.Reach
+	local function pickAccess(player: Inst, char: Inst, key: string): (boolean, string?)
+		local classOf: any, isMember: any = Tables.classOf, Tables.isMember
+		local class = Spots.CLASS.Assigned
+		if classOf ~= nil then
+			class = callOptional(classOf, key)
+		else
+			once("classOf")
+		end
+		local member
+		if isMember ~= nil then
+			member = callOptional(isMember, player, key)
+		else
+			once("isMember")
+			member = Setting.assigned(player, key) or m.seatKey(char) == key
+		end
+		return HandRules.mayPick(key, class, member == true)
+	end
 
 	-- ------------------------------------------------------------ decoding a row's arguments
 	local function rootOf(char: Inst?): Inst?
@@ -235,7 +255,12 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 				answer(player, seq, false, R.Reach)
 				return
 			end
-			local allowed, why = access(player, char, key)
+			local allowed, why
+			if act == Hand.ACT.Pick then
+				allowed, why = pickAccess(player, char, key)
+			else
+				allowed, why = access(player, char, key)
+			end
 			if not allowed then
 				answer(player, seq, false, why)
 				return
@@ -303,21 +328,22 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 	end)
 
 	-- ------------------------------------------------------------ HandOn and HandKey
-	local function presence(char: Inst)
-		local key = m.seatKey(char)
-		if key ~= nil and next(TableItems.spotsOf(key)) == nil then
-			key = nil
-		end
+	-- the Open table the character stands still within reach of (B4's C8), or nil
+	local function openInReach(char: Inst): string?
 		local classOf: any, inReach: any = Tables.classOf, Tables.inReach
-		if key == nil and classOf ~= nil and inReach ~= nil then
-			-- standing still within reach of an Open table (B4's C8)
-			for _, place in Tables.places() do
-				if callOptional(classOf, place) == Spots.CLASS.Open and callOptional(inReach, char, place) then
-					key = place
-					break
-				end
+		if classOf == nil or inReach == nil then
+			return nil
+		end
+		for _, place in Tables.places() do
+			if callOptional(classOf, place) == Spots.CLASS.Open and callOptional(inReach, char, place) then
+				return place
 			end
 		end
+		return nil
+	end
+	local function presence(char: Inst)
+		local seated = m.seatKey(char)
+		local key = HandRules.handKey(seated, if seated == nil then openInReach(char) else nil)
 		if char:GetAttribute(ATTR.HandKey) ~= key then
 			char:SetAttribute(ATTR.HandKey, key)
 		end

@@ -15,6 +15,9 @@
 --                         -- 3D portrait goes)
 --   CelebNames.Attr.<a>   -- ClosedFace (on a template: the closed-eye face decal's texture for the blink, absent when
 --                         -- the look has none)
+--   CelebNames.Class.<c>  -- Roblox class names the cards find children by (FindFirstChildOfClass): Humanoid,
+--                         -- Animator (the portrait's), Decal (its face), UIStroke (a painted ring)
+--   CelebNames.Prop.<p>   -- Roblox property names the living card watches: AbsoluteSize (its holder's size)
 --   CelebNames.AssetPrefix -- an asset id's content prefix (an Animation's AnimationId)
 -- ModuleScript at ReplicatedStorage.DalbitCeleb.CelebNames. Mirror of
 -- studio/services/ReplicatedStorage/DalbitCeleb/CelebNames.luau in the project folder.
@@ -35,6 +38,8 @@ export type CelebNames = {
 	},
 	Node: { Screen: string },
 	Attr: { ClosedFace: string },
+	Class: { Humanoid: string, Animator: string, Decal: string, UIStroke: string },
+	Prop: { AbsoluteSize: string },
 	AssetPrefix: string,
 }
 
@@ -52,6 +57,8 @@ local CelebNames: CelebNames = table.freeze({
 	}),
 	Node = table.freeze({ Screen = "Screen" }),
 	Attr = table.freeze({ ClosedFace = "ClosedFace" }),
+	Class = table.freeze({ Humanoid = "Humanoid", Animator = "Animator", Decal = "Decal", UIStroke = "UIStroke" }),
+	Prop = table.freeze({ AbsoluteSize = "AbsoluteSize" }),
 	AssetPrefix = "rbxassetid://",
 })
 

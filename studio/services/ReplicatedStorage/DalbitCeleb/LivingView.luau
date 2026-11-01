@@ -30,7 +30,7 @@ export type View = {
 	hasPose: boolean,
 }
 
-local N = CelebNames.Inst
+local N, CLASS = CelebNames.Inst, CelebNames.Class
 local HEAD, TORSO = "Head", "UpperTorso" -- the R15 rig's parts the crop reads (Roblox's names)
 
 -- the clone's parts unanchored but its root (the template's PrimaryPart, which NpcLooks sets; the Humanoid's RootPart
@@ -128,7 +128,7 @@ end
 local function track(humanoid: Humanoid?, starId: string, L: any, scope: Scope.Scope): AnimationTrack?
 	local name: string? = L.Portraits[starId]
 	local id: number? = if name ~= nil then L.Anim[name] else nil
-	local animator = if humanoid ~= nil then humanoid:FindFirstChildOfClass("Animator") else nil
+	local animator = if humanoid ~= nil then humanoid:FindFirstChildOfClass(CLASS.Animator) :: Animator? else nil
 	if id == nil or id == 0 or animator == nil then
 		return nil
 	end
@@ -155,7 +155,7 @@ end
 local function blinker(model: Model, L: any): ((on: boolean) -> ())?
 	local closed = model:GetAttribute(CelebNames.Attr.ClosedFace)
 	local head = model:FindFirstChild(HEAD)
-	local decal = if head ~= nil then head:FindFirstChildOfClass("Decal") else nil
+	local decal = if head ~= nil then head:FindFirstChildOfClass(CLASS.Decal) :: Decal? else nil
 	if type(closed) ~= "string" or decal == nil then
 		return nil
 	end
@@ -188,7 +188,7 @@ function LivingView.new(screen: GuiObject, template: Model, starId: string, aspe
 	local v, camera, world = viewport(screen, L)
 	scope:add(v)
 	local model = template:Clone()
-	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	local humanoid = model:FindFirstChildOfClass(CLASS.Humanoid) :: Humanoid?
 	loosen(model, humanoid)
 	model.Parent = world
 	local centre, distance = crop(model, aspect, L)

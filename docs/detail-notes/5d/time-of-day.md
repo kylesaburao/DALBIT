@@ -365,7 +365,7 @@ The deck values go in **ContextPlan.CLOUDS** (context_plan.py). It is part of th
 - **What it does:**
   - It requires Kit (ServerStorage, as ClubLife does).
   - It copies Kit.Atmosphere onto `ReplicatedStorage.DalbitSky`: one `Configuration` per keyframe whose attributes are the keyframe's values (numbers and Color3 are attribute types; tables aren't), plus the day's segment lengths, the rain values and the Plan heights the client needs. This is the pattern ClubShake reads (ClubShake.client.luau:14).
-- **Shared start time:** it writes `CycleStart = workspace:GetServerTimeNow()` once at server start. Every client computes `t = (GetServerTimeNow() − CycleStart) % period` and from it the ClockTime and every value.
+- **Shared start time:** it writes `CycleStart = workspace:GetServerTimeNow()` at server start, and re-bases it when CYCLE resumes a staff jump (DECISIONS 5d-37). Every client computes `t = (GetServerTimeNow() − CycleStart) % period` and from it the ClockTime and every value.
   - So every player sees the same sky. A late joiner lands on the same moment. Nothing is sent per frame.
   - This is TaxiMotion's clock (TaxiMotion.client.luau:80).
 - **The server never sets Lighting itself.** The saved place keeps every frozen value at Golden. A gate (read-only) checks that the Lighting service equals `Kit.Atmosphere.Keys.Golden`, so Kit becomes the single source of truth for values that today live only in the place.
@@ -380,7 +380,7 @@ The deck values go in **ContextPlan.CLOUDS** (context_plan.py). It is part of th
 ### Staff override
 
 - **The cue:** a `Cue` attribute on `ReplicatedStorage.DalbitSky`, written only by the server, as ClubRig's Cue is the hook for phase 6 control (README:788–790). Values:
-  - `Cycle`: the default, the automatic 20-minute day on the shared clock. From a jump it eases back to where that clock stands now (CycleStart is set once, at the server's start).
+  - `Cycle`: the default, the automatic 20-minute day on the shared clock. From a staff jump it carries on from the time shown (the server re-bases CycleStart); from a staff event's hold it rejoins the clock where it stands (DECISIONS 5d-37).
   - `Sunrise`, `Noon`, `Golden`, `Sunset`, `Blue`, `Night` (Kit.Atmosphere.Jumps): ease to that key over Kit.Atmosphere.Client.Ease (20 s), then hold that time (the server writes `HoldAt`) until the next cue.
   - There is no separate hold or resume (DECISIONS 5d-31): a jump holds, and Cycle rejoins the clock.
 - **Rain:** a second attribute, `RainCue` (`Auto`, `On`, `Off`).
@@ -510,7 +510,7 @@ Written offline on branch 5d (no Studio calls), on top of the engine (Kit.Atmosp
 
 **The day (DECISIONS 5d-21 to 5d-29).**
 - **The clock.** 24 h of ClockTime in 20 minutes, continuously, from Golden (§2's keys and real-time map). DalbitSky asserts the segments loop and their ClockTimes go once round the day; SkyCycle interpolates ClockTime forward through midnight. There is no skip: the day runs on through dawn.
-- **Cues.** A jump (`Kit.Atmosphere.Jumps`: Sunrise, Noon, Golden, Sunset, Blue, Night) eases there over 20 s and holds; the ease takes ClockTime the shorter way round the day (Night to Sunrise runs forward through midnight; Night to Golden runs back 1.6 h). Cycle returns to the shared clock where it stands now, which never moves (CycleStart is set once, at the server's start). Only the Jumps and Cycle are cues: NightEnd and Dawn are keys but no chips. There is no Hold or Resume (DECISIONS 5d-31).
+- **Cues.** A jump (`Kit.Atmosphere.Jumps`: Sunrise, Noon, Golden, Sunset, Blue, Night) eases there over 20 s and holds; the ease takes ClockTime the shorter way round the day (Night to Sunrise runs forward through midnight; Night to Golden runs back 1.6 h). Cycle from a staff jump carries on from the time shown (CycleStart re-based), and from a staff event's hold rejoins the clock where it stands (DECISIONS 5d-37). Only the Jumps and Cycle are cues: NightEnd and Dawn are keys but no chips. There is no Hold or Resume (DECISIONS 5d-31).
 - **The moonrise and the moonset.** `Kit.Atmosphere.Moonrise = { early = 19.20, late = 19.23, fadeS = 3 }`, the measured bracket of the moon's switch; the moonset is its mirror, 4.77 to 4.80 (to confirm). DalbitSky turns fadeS into ClockTime at the pace of the segment each bracket falls in (Blue to Night and NightEnd to Dawn: 0.016 h each) and asserts the fades stay inside it; it publishes `Moonrise` and `Moonset` (early, late, fade). SkyCycle multiplies Lighting.Brightness by smoothstep(distance of the shown ClockTime outside early..late / fade) for each: 0 across the bracket, whenever in it the engine switches. Under cues: a jump lands on a key, never in a fade (Night at 19.25 is past the moonrise's 19.246); an ease through a bracket dims and brightens through it instead of popping; a jump holds only at a key, so never inside a bracket. Rain's Brightness scale multiplies on top.
 - **The sun's disc.** `Sky.SunAngularSize` in every key: 21 at Sunrise, Noon, Golden and Sunset, 0 at Blue, Night, NightEnd and Dawn. So it shrinks from 17.95 to 18.45 and grows from 5.55 to 6.05, hidden while the sun is below the horizon. Only the client writes it; the saved place keeps 21.
 - **Stars.** 2000 at Night and NightEnd, ramping in from Blue and out by Dawn.

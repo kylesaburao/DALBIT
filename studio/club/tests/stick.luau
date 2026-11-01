@@ -10,11 +10,16 @@ local function vec(x, y, z)
 	return { X = x, Y = y, Z = z }
 end
 -- the module's own environment gets the Color3 stand-in (a module's globals are its own)
-getfenv(StickTone.colour).Color3 = {
+local env = getfenv(StickTone.colour)
+env.Color3 = {
 	new = function(r, g, b)
 		return { R = r, G = g, B = b }
 	end,
 }
+-- a colour stand-in, made by the same constructor the module uses
+local function rgb(r: number, g: number, b: number)
+	return env.Color3.new(r, g, b)
+end
 
 local passed, failed = 0, {}
 
@@ -137,7 +142,7 @@ test("step: a crossing keeps the mix continuous (no pop), turning round mid-fade
 end)
 
 -- ---------------------------------------------------------------- the colour
-local BASE, WASH = { R = 0.5, G = 0.25, B = 1 }, { R = 1, G = 0.5, B = 0 }
+local BASE, WASH = rgb(0.5, 0.25, 1), rgb(1, 0.5, 0)
 
 test("colour: the stick's own at mix 0, the wash at 1, the average at 0.5", function()
 	nearColour(StickTone.colour(BASE, WASH, 0), 0.5, 0.25, 1, "mix 0")
@@ -163,6 +168,36 @@ test("colour through a crossing: the stick's own to the wash, step by step, with
 		last = c
 	end
 	nearColour(last, 1, 0.5, 0, "arrives at the wash")
+end)
+
+-- ---------------------------------------------------------------- a new stick (a thrown one, or one first seen)
+test("birth: a new stick starts at the held rule's settled mix, 1 inside and 0 outside", function()
+	local fade, dt = 0.6, 0.1
+	eq(StickTone.birth(true), 1, "inside")
+	eq(StickTone.birth(false), 0, "outside")
+	-- settled: a held stick that stays where it is keeps that mix
+	eq(StickTone.step(StickTone.birth(true), true, dt, fade, false), StickTone.birth(true), "settled inside")
+	eq(StickTone.step(StickTone.birth(false), false, dt, fade, false), StickTone.birth(false), "settled outside")
+	-- a held stick long inside (or long outside) has reached the same mix
+	local held = 0
+	for _ = 1, 10 do
+		held = StickTone.step(held, true, dt, fade, false)
+	end
+	eq(StickTone.birth(true), held, "a held stick settled inside")
+	for _ = 1, 10 do
+		held = StickTone.step(held, false, dt, fade, false)
+	end
+	eq(StickTone.birth(false), held, "a held stick settled outside")
+end)
+
+test("birth colour: a thrown stick's first colour is the one a settled held stick shows", function()
+	local fade, dt = 0.6, 0.1
+	local heldIn = StickTone.colour(BASE, WASH, StickTone.step(1, true, dt, fade, false))
+	nearColour(StickTone.colour(BASE, WASH, StickTone.birth(true)), heldIn.R, heldIn.G, heldIn.B, "inside")
+	nearColour(StickTone.colour(BASE, WASH, StickTone.birth(true)), 1, 0.5, 0, "inside is the wash")
+	nearColour(StickTone.colour(BASE, WASH, StickTone.birth(false)), 0.5, 0.25, 1, "outside is its own")
+	eq(StickTone.colour(BASE, nil, StickTone.birth(true)), BASE, "no wash yet: its own, inside")
+	eq(StickTone.colour(BASE, nil, StickTone.birth(false)), BASE, "no wash yet: its own, outside")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

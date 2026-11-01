@@ -1476,14 +1476,21 @@ Misty dawn        (brief 34; WeatherConfig.Mist, DawnMist, pure.) While it
                   to the night count; while MistNight is the count shown
                   (DawnMist.armed), the dawn rises into fog round the tower,
                   full at sunrise and cleared by mid-morning (Mist's keys
-                  and shares), on the main floor and outside.
+                  and shares), on the main floor and outside. A cue that
+                  moves the sky into or out of the dawn fades the fog at
+                  the rain's pace (Rain.inS up, Rain.outS down;
+                  DawnMist.toward).
 Staff cues       The place's owner and the members of group 802018614
                   set the hour and the rain from the sky panel or by chat
                   command (section 15); the server checks every request.
                   A time cue (Kit.Atmosphere.Jumps) eases to that key
-                  over 20 s and holds it; Cycle eases back to the
-                  automatic day on the shared clock, which is set once
-                  at the server's start (DECISIONS 5d-31).
+                  over 20 s and holds it; Cycle carries the automatic day
+                  on from the time held, with no jump: the server re-bases
+                  the shared clock's CycleStart (SkyClock.resume, keeping
+                  the cycle's count, so the night's planned shower and
+                  storm stay the ones planned). Releasing a staff event's
+                  own hold rejoins the clock where it stands instead, as
+                  the night count ran on it.
 Event nights      Every third night the sky passes into (nights 3, 6,
                   9 ..., counted from the server's start, a hold stopping
                   the count; Kit.Atmosphere.EventNights) is an event night,
@@ -2087,18 +2094,32 @@ Street rain       StreetRain (ReplicatedStorage.DalbitSky, RunContext
                   two carriers under the camera, their rates scaled by the
                   level, the street's share and, in a storm,
                   Storm.rainScale. The walkers' umbrellas are section 23.
-Drones            ReplicatedStorage.DalbitSky's DroneConfig and DroneShow
-(brief 34)        (pure), Drones (RunContext Client) and ServerScriptService
-                  .DalbitSky.SkyDrones: two mirrored swarms of neon spheres
-                  (no lights) over the city, the south one seen from the
-                  portal's south end and the Sky Garden, the north one from
-                  the portal's north end (DroneConfig.Swarms). A show rises
-                  as scattered stars, forms the full moon, the 달빛
-                  MOONLIGHT wordmark, a grill table with rising wisps and a heart,
-                  then scatters into stars and sinks away
-                  (DroneConfig.Sequence): LED white, warm gold in the moon
-                  and the embers, fading in as it rises and out as it
-                  sinks. A show is SkySync's DronesStart and DronesEnd
+Drones            ReplicatedStorage.DalbitSky's DroneConfig, DroneShow and
+(brief 34)        DroneFlight (pure), Drones (RunContext Client) and
+                  ServerScriptService.DalbitSky.SkyDrones: two mirrored
+                  swarms of 600 neon spheres each (no lights) over the city,
+                  the south one about plan (-20, -920) at z 400, seen from
+                  the portal's south end and the Sky Garden, the north one
+                  about plan (170, 900) at z 800, seen from the portal's
+                  north end (DroneConfig.Swarms; the drones' tests keep
+                  each swarm's whole flight 40 studs or more from every
+                  tower and air-taxi route). A show rises as scattered stars,
+                  forms the full moon, the 달빛 MOONLIGHT wordmark, a grill
+                  table with rising wisps and a heart, then scatters into
+                  stars and sinks away (DroneConfig.Sequence), each shape
+                  up to 1,440 studs across and 800 tall (DroneConfig.Scale
+                  times the base box): LED white, warm gold in the moon and
+                  the embers, fading in as it rises and out as it sinks.
+                  Each sphere is 8 studs with a soft self-lit glow facing
+                  the camera (a BillboardGui with the engine's smoke puff,
+                  DroneConfig.Glow). Each drone flies its own way
+                  (DroneFlight): in a 6 s move it takes off at its own
+                  moment, flies a gentle curve, passes its place a little
+                  and brakes back; it drifts all the time on its own small
+                  wobble, a shared breeze and gusts that sweep across the
+                  shape as a wave, its glow twinkling faintly as a gust
+                  passes. Reduce motion changes nothing in the show.
+                  A show is SkySync's DronesStart and DronesEnd
                   (server times, DronesEnd written first; live between
                   them, DroneShow.live), one at a time: the server starts
                   one so its middle is each event night's middle
@@ -2110,8 +2131,10 @@ Drones            ReplicatedStorage.DalbitSky's DroneConfig and DroneShow
                   the parts once, anchored and non-colliding, in a folder
                   that stands in the Workspace only while a show is live,
                   and moves them all with one BulkMoveTo a frame from
-                  DronesStart, so every player sees the same show; nothing
-                  runs between shows.
+                  DronesStart; every drone's flight and drift come from
+                  its index, the config's seeds and the show's clock, so
+                  every player sees the same show; nothing runs between
+                  shows.
 City screens      CityScreens (ReplicatedStorage.DalbitSky, RunContext
 (brief 34)        Client; ScreenConfig and ScreenContent, pure): the LED
                   screens on the city's towers are the context build's
@@ -2256,7 +2279,11 @@ length, library and title; the user's Play review is the audition.
 Staff music controls (phase 5q, DECISIONS 5q-b3-1): the hall DJ, HWA and
 ECLIPSE (Kit.Sound.Staff; not the dining rooms or UMBRA) take skip, pause
 and resume, and pick a track, server-wide, from the STAFF panel or /music
-(section 15). A pause sets the player's PausedAt (the seconds reached) and
+(section 15). A skip plays the track after the one playing in the zone's
+list as the STAFF panel shows it, wrapping at the end (presses in a row
+walk the list); between tracks the shuffle carries on from it, never
+replaying it straight after (Shuffle.after and Shuffle.played). A pause
+sets the player's PausedAt (the seconds reached) and
 stops it, and calls off the next track's preload; every client holds its
 copy there. A resume sets TrackStart that far before now and clears
 PausedAt, so every copy plays on in step, and the next track loads on time
@@ -3351,8 +3378,8 @@ TeleportLabels, from Kit.Lifts.Floors' keys and English names, as the lift
 HUD shows each floor). The list stands at most Panel.MaxHeight (0.65) of
 the screen, never past its top, and scrolls beyond that, so on a phone
 TIME shows and the rest scroll up. A
-time tab jumps to that time and holds it; CYCLE returns to the automatic
-20-minute day on the shared clock, where it stands now. TIME's heading
+time tab jumps to that time and holds it; CYCLE runs the automatic
+20-minute day on from the time held, with no jump. TIME's heading
 shows the held time's name, or Cycle; the tabs of the cues in force are
 selected, read from SkySync's Cue and RainCue (the selection follows the
 state, never the tap); the disc's ring lights while the panel is open. A tap fires
@@ -5585,7 +5612,12 @@ House prompts HousePrompts (RunContext Client, ReplicatedStorage.DalbitPlayer)
               the ObjectText under it, a fill across it while a hold runs. On
               touch or click the pill holds the prompt. A prompt already
               Custom when found, or with the attribute PromptOff true, is left
-              to its maker. Prompt makers change nothing. Rules in
+              to its maker. Each prompt it takes carries the client-side
+              attribute PromptHouse (true). One it can't draw (no part to
+              stand on, no cap for the input, an error building the pill) is
+              put back to Roblox's default style with PromptHouse false and
+              one warning, so Roblox draws it: no prompt is left unseen.
+              Prompt makers change nothing. Rules in
               HousePromptRules; offline test
               studio/player/tests/house_prompts.luau.
 
