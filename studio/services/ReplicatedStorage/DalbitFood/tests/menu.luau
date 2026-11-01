@@ -5,7 +5,7 @@
 -- as published (brief 22 items 30 and 31: the open-items caps and the step words). Plan.luau and Kit.luau are
 -- passed in as source text and loaded in a shim environment (as studio/player/tests/events.luau's). Run from the repo
 -- root:
---     luau studio/services/ReplicatedStorage/DalbitFood/tests/menu.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
+--     luau studio/services/ReplicatedStorage/DalbitFood/tests/menu.luau -a "$(cat studio/build/Plan.luau)" "$(python3 studio/gates/kit_source.py)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The rules' tests use
 -- their own vocabulary and limits (V, ITEMS), so the expectations don't move when Kit's are tuned; Kit's own are
 -- checked at the end.
