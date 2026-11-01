@@ -23,7 +23,7 @@
 --   LifeParties.prune(p)      -- guests whose build failed, whose body is gone, lost or off every floor leave
 --   LifeParties.loss(p, why)  -- a celebrity visit's party losing members or leaving other than by its walk out: warned
 --   LifeParties.standing(at, dir, n, floor) -- standing places for n guests round a plan point (HouseRules.spread)
---   LifeParties.lobbyPoints(p, n) -- n waiting spots in its floor's lift hall, claimed for it (HouseRules.waitSpots)
+--   LifeParties.lobbyPoints(p, n) -- up to n waiting spots in its floor's lift hall, claimed for it (HouseRules.waitSpots)
 --   LifeParties.floorOf(p)    -- the floor the party stands on now: its first guest's, else its venue's arrival floor
 --   LifeParties.offFloors(m), vipWorn() -- whether a guest's body is off every floor (FloorBand); the event looks
 --                             -- ClubLife's VIP dancers wear now (Kit.Npc.VipLookAttribute)
@@ -352,14 +352,15 @@ local function standing(at: { number }, dir: { number }, n: number, floor: strin
 	return out
 end
 
--- the waiting spots a leaving party gathers on, n of them in its floor's lift hall (p.leaveFloor), together by the door
--- of the car assigned to its call (assignedCar; p.waitCar, nil before one is), else by the nearest door with room
--- (HouseRules.waitSpots): free ones, claimed for the party (Claims) till its lift comes, so two parties never head for
--- one spot; with too few free, the rest shared. Each { at, face } (world points)
+-- the waiting spots a leaving party gathers on, up to n of them in its floor's lift hall (p.leaveFloor), together by
+-- the door of the car assigned to its call (assignedCar; p.waitCar, nil before one is), else by the nearest door with
+-- room (HouseRules.waitSpots): free ones, a door's front row then the row behind it, claimed for the party (Claims) till
+-- its lift comes, so two parties never head for one spot. Each { at, face } (world points); fewer than n when the hall
+-- has too few free (warned): the guests past the last stand where they are
 local function lobbyPoints(p: Party, n: number): { { at: any, face: any } }
 	local byDoor = lobbySpots[p.leaveFloor]
-	local function key(door: number, k: number): string
-		return N.Key.Lobby .. p.leaveFloor .. N.Key.Sep .. door .. N.Key.Sep .. k
+	local function key(door: number, k: number, row: number): string
+		return N.Key.Lobby .. p.leaveFloor .. N.Key.Sep .. door .. N.Key.Sep .. k .. N.Key.Sep .. row
 	end
 	local from = nil
 	for _, m in p.members do
@@ -371,14 +372,26 @@ local function lobbyPoints(p: Party, n: number): { { at: any, face: any } }
 	end
 	local out, trace = {}, {}
 	for _, pick in
-		HouseRules.waitSpots(byDoor, if p.waitCar then tonumber(p.waitCar) else nil, n, from, function(door, k)
-			return Claims.isFree(key(door, k))
+		HouseRules.waitSpots(byDoor, if p.waitCar then tonumber(p.waitCar) else nil, n, from, function(door, k, row)
+			return Claims.isFree(key(door, k, row))
 		end)
 	do
-		Claims.claim(key(pick.door, pick.k), p)
-		local s = byDoor[pick.door].spots[pick.k]
+		Claims.claim(key(pick.door, pick.k, pick.row), p)
+		local d = byDoor[pick.door]
+		local s = if pick.row == 1 then d.spots[pick.k] else d.behind[pick.k]
 		table.insert(out, { at = floorPoint(s.at, p.leaveFloor), face = floorPoint(s.toward, p.leaveFloor) })
-		table.insert(trace, string.format("door %d at %.1f,%.1f", pick.door, s.at[1], s.at[2]))
+		table.insert(trace, string.format("door %d row %d at %.1f,%.1f", pick.door, pick.row, s.at[1], s.at[2]))
+	end
+	if #out < n then
+		warn(
+			string.format(
+				"Life: party %s: %d of %d have no free waiting spot on %s; they stand where they are",
+				tostring(p.id),
+				n - #out,
+				n,
+				tostring(p.leaveFloor)
+			)
+		)
 	end
 	if tracing() then
 		print(

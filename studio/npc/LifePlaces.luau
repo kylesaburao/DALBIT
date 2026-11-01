@@ -26,7 +26,8 @@
 --   LifePlaces.POSTS, PICKUPS -- the staff posts (Kit.Npc.Staff's post keys) and the servers' pickups: each { rect, side,
 --                         -- gap } beside a counter or desk, or { at, toward }, with its floor; the cart's where Plan
 --                         -- has CART_BAR_POST and CART_BAR_PICKUP, the lower bars' pickups (Kit.Bars.Places)
---   LifePlaces.place(spec, k, n, taken) -- a post's place: { at (on the floor), face (the world point it faces), plan }
+--   LifePlaces.place(spec, k, n, taken, who) -- a post's place: { at (on the floor), face (the world point it faces),
+--                         -- plan }; one that falls back to its unchecked slot warns, once per who and slot
 --   LifePlaces.init()      -- the places found on the floor at start: S.hostPost (the host's), S.photoPost (a visit's
 --                         -- photographer's, beside the host desk, Kit.Celeb.PhotoPost)
 --   LifePlaces.lobbyFloor, lobbyVenue, greetFace -- a visit's fans' floor (Kit.Celeb.LobbyFloor), the venue whose guests
@@ -170,57 +171,90 @@ for _, bar in Kit.Bars.Places do
 		{ at = bar.pickup, toward = { (r[1] + r[3]) / 2, (r[2] + r[4]) / 2 }, floor = POSTS[bar.post].floor }
 end
 
--- a post's place: { at (on the floor), face (the world point it faces), plan (its plan point) }; slot k of n along it.
--- On a side (spec.rect) it is the nearest spot along that side, StandRoom steps from the slot, with room for the path
--- agent (a 2 * AgentRadius box clear, so a walk from it finds a path; for a post at least AgentRadius off its side),
--- else with room for a body alone (StandRoom), else the slot as it is; never within StandRoom of a place given out
--- before on the same post key (taken: their plan points, the new one added)
-local function place(spec: PostSpec, k: number, n: number, taken: { { number } }?): Place
-	local p = if spec.rect
-		then HouseRules.post(spec.rect, spec.side, spec.gap, HouseRules.slot(k, n))
-		else { at = spec.at, toward = spec.toward }
-	local at = floorPoint(p.at, spec.floor)
+-- the nearest spot along spec's side (spec.rect, length long) to slot base, in steps of StandRoom, whose place is clear
+-- for room (NpcWalk.clear: a box room across) and at least room (StandRoom at least) from every place in given; nil
+-- when none is
+local function clearSlot(spec: PostSpec, base: number, length: number, room: number, given: { { number } }): any?
+	local r, step, apart = spec.rect, C.StandRoom / length, math.max(room, C.StandRoom)
+	local function free(q: { number }): boolean
+		for _, t in given do
+			if Vector2.new(q[1] - t[1], q[2] - t[2]).Magnitude < apart then
+				return false
+			end
+		end
+		return true
+	end
+	for i = 0, math.floor(length / C.StandRoom) do
+		local slots: { number } = if i == 0 then { base } else { base + i * step, base - i * step }
+		for _, t in slots do
+			if t >= 0 and t <= 1 then
+				local q = HouseRules.post(r, spec.side, spec.gap, t)
+				if free(q.at) then
+					local qa = floorPoint(q.at, spec.floor)
+					if NpcWalk.clear(qa, S.cfg, room) then
+						return { p = q, at = qa }
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
+-- a post's slot k of n at plan point slot, with no clear room near it, stands there unchecked: warned once per who (the
+-- NPC it is for) and slot
+local function warnUnchecked(slot: { number }, k: number, n: number, who: string?)
+	-- the slot by its plan point, so two posts' slot k never share a warning
+	local key = tostring(who) .. N.Key.Sep .. slot[1] .. N.Key.Sep .. slot[2]
+	if S.placeWarned[key] then
+		return
+	end
+	S.placeWarned[key] = true
+	warn(
+		string.format(
+			"LifePlaces: %s's place %d of %d has no clear room; it stands on its slot unchecked (plan %.1f,%.1f)",
+			tostring(who),
+			k,
+			n,
+			slot[1],
+			slot[2]
+		)
+	)
+end
+
+-- a post's place: { at (on the floor), face (the world point it faces), plan (its plan point) }; slot k of n along it
+-- (HouseRules.slotApart: places at least the path agent's room apart where the side is long enough, else in equal
+-- shares). On a side (spec.rect) it is the nearest spot along that side, StandRoom steps from the slot, with room for
+-- the path agent (a 2 * AgentRadius box clear and that far from the places given out before, so a walk from it finds a
+-- path; for a post at least AgentRadius off its side), else with room for a body alone (StandRoom), else the slot as it
+-- is, unchecked: warned once per who (the NPC it is for, when given) and slot. Never within StandRoom of a place given
+-- out before on the same post key (taken: their plan points, the new one added)
+local function place(spec: PostSpec, k: number, n: number, taken: { { number } }?, who: string?): Place
+	local p: { at: { number }, toward: { number } } = { at = spec.at, toward = spec.toward }
+	local at = nil
 	if spec.rect then
 		local r = spec.rect
 		local length = if spec.side == N.Side.N or spec.side == N.Side.S then r[3] - r[1] else r[4] - r[2]
-		local step, base = C.StandRoom / length, HouseRules.slot(k, n)
-		local given: { { number } } = if taken ~= nil then taken else {}
-		local function free(q: { number }): boolean
-			for _, t in given do
-				if Vector2.new(q[1] - t[1], q[2] - t[2]).Magnitude < C.StandRoom then
-					return false
-				end
-			end
-			return true
-		end
 		-- a post nearer its side than the agent's radius (a work top's stand) never has the agent's room
 		local rooms: { number } = if spec.gap >= C.AgentRadius
 			then { 2 * C.AgentRadius, C.StandRoom }
 			else { C.StandRoom }
-		local found = false
+		local base = HouseRules.slotApart(k, n, length, rooms[1])
+		local given: { { number } } = if taken ~= nil then taken else {}
 		for _, room in rooms do
-			for i = 0, math.floor(length / C.StandRoom) do
-				local slots: { number } = if i == 0 then { base } else { base + i * step, base - i * step }
-				for _, t in slots do
-					if t >= 0 and t <= 1 then
-						local q = HouseRules.post(r, spec.side, spec.gap, t)
-						if free(q.at) then
-							local qa = floorPoint(q.at, spec.floor)
-							if NpcWalk.clear(qa, S.cfg, room) then
-								p, at, found = q, qa, true
-								break
-							end
-						end
-					end
-				end
-				if found then
-					break
-				end
-			end
-			if found then
+			local found = clearSlot(spec, base, length, room, given)
+			if found ~= nil then
+				p, at = found.p, found.at
 				break
 			end
 		end
+		if at == nil then
+			p = HouseRules.post(r, spec.side, spec.gap, base)
+			warnUnchecked(p.at, k, n, who)
+		end
+	end
+	if at == nil then
+		at = floorPoint(p.at, spec.floor)
 	end
 	if taken then
 		table.insert(taken, p.at)

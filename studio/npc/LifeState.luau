@@ -49,6 +49,7 @@
 --   tableJobs                 -- a table job's party (TableJobs.party) -> { key, spot } while it is on the queue
 --                             -- (LifeJobs; its table is S.visitGroup[party])
 --   jobWarned                 -- LifeJobs' rate-limited warnings: reason -> when last warned (TableJobs.warnDue)
+--   placeWarned               -- LifePlaces.place's warnings: an NPC's unchecked slot -> true once warned
 --   connections               -- the house's connections on instances it does not own, disconnected at teardown
 -- Mirror of studio/npc/LifeState.luau in the project folder.
 
@@ -113,6 +114,7 @@ export type State = {
 	menuItems: any,
 	tableJobs: { [string]: { key: string, spot: string? } },
 	jobWarned: { [string]: number },
+	placeWarned: { [string]: boolean },
 	connections: { any },
 }
 
@@ -175,6 +177,7 @@ local S: State = {
 	menuItems = nil,
 	tableJobs = {},
 	jobWarned = {},
+	placeWarned = {},
 	connections = {},
 }
 
