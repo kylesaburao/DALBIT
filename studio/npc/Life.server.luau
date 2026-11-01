@@ -155,301 +155,57 @@
 -- Mirror of studio/npc/Life.server.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
-local DalbitBuild = ServerStorage:WaitForChild("DalbitBuild")
-local Kit = require(DalbitBuild:WaitForChild("Kit"))
-local Plan = require(DalbitBuild:WaitForChild("Plan"))
-local Circulation = require(DalbitBuild:WaitForChild("Build"):WaitForChild("Circulation"))
 local DalbitNpcs = script.Parent
-local Machine = require(DalbitNpcs:WaitForChild("Machine"))
-local Service = require(DalbitNpcs:WaitForChild("Service"))
-local Seating = require(DalbitNpcs:WaitForChild("Seating"))
-local Population = require(DalbitNpcs:WaitForChild("Population"))
-local Staff = require(DalbitNpcs:WaitForChild("Staff"))
-local Claims = require(DalbitNpcs:WaitForChild("Claims"))
-local SeatGroups = require(DalbitNpcs:WaitForChild("SeatGroups"))
-local NpcBody = require(DalbitNpcs:WaitForChild("NpcBody"))
-local NpcWalk = require(DalbitNpcs:WaitForChild("NpcWalk"))
-local NpcLooks = require(DalbitNpcs:WaitForChild("NpcLooks"))
-local HouseLooks = require(DalbitNpcs:WaitForChild("HouseLooks"))
-local ClubSpots = require(DalbitNpcs:WaitForChild("ClubSpots"))
-local HouseRules = require(DalbitNpcs:WaitForChild("HouseRules"))
-local Clubbers = require(DalbitNpcs:WaitForChild("Clubbers"))
-local Lifts = require(ServerScriptService:WaitForChild("DalbitLifts"):WaitForChild("Lifts"))
-local Kitchen = require(DalbitNpcs:WaitForChild("Kitchen"))
-local FoodBus = require(DalbitNpcs:WaitForChild("FoodBus"))
-local StaffBus = require(DalbitNpcs:WaitForChild("StaffBus"))
--- the food loop's state and helpers (phase 6b1), one table: Life's main chunk stays inside Luau's 200 locals
+local D = require(DalbitNpcs.LifeDeps)
+local S = require(DalbitNpcs.LifeState)
+local N = require(DalbitNpcs.LifeNames)
+local LifeGeo = require(DalbitNpcs.LifeGeo)
+local LifeSetup = require(DalbitNpcs.LifeSetup)
+local LifeLinks = require(DalbitNpcs.LifeLinks)
+local Kit, Plan, Circulation, Machine, Service, Seating, Population, Staff, Claims, SeatGroups, NpcBody, NpcWalk =
+	D.Kit,
+	D.Plan,
+	D.Circulation,
+	D.Machine,
+	D.Service,
+	D.Seating,
+	D.Population,
+	D.Staff,
+	D.Claims,
+	D.SeatGroups,
+	D.NpcBody,
+	D.NpcWalk
+local NpcLooks, HouseLooks, ClubSpots, HouseRules, Clubbers, Lifts, Kitchen, FoodBus, StaffBus =
+	D.NpcLooks, D.HouseLooks, D.ClubSpots, D.HouseRules, D.Clubbers, D.Lifts, D.Kitchen, D.FoodBus, D.StaffBus
+-- the food loop's helpers (phase 6b1), one table: Life's main chunk stays inside Luau's 200 locals
 local Food = {}
-Food.toLoad = {} -- ticket id -> the floor its tray rides to, waiting for the service car at the kitchen
-Food.aboard = {} -- ticket ids whose tray is on the service car's rack
-Food.toUnload = {} -- ticket ids whose tray a server came for at the pickup, waiting for the car to open there
-Food.trays = {} -- ticket id -> the tray Model made for its load
-Food.rideLoad = {} -- ride-along ticket ids whose tray may go on the car now (its rider aboard, or riding without it)
-Food.landings = {} -- floor -> where a server stands at the service lift's door there (Food.landing)
 Food.FOOD = Kit.Food.Kitchen
 
 local C = Kit.Npc
+local CLUB_EVENT = C.Event
+local Want, What, State, Event = N.Want, N.What, N.State, N.Event
 local FLOORS, MAIN, LOWER = Kit.Lifts.Floors, Kit.Lifts.MAIN, Kit.Lifts.LOWER
-local rng = Random.new()
 
 local hold, facing, unseat, sitDown, rootHeight = NpcBody.hold, NpcBody.facing, NpcBody.unseat, NpcBody.sitDown,
 	NpcBody.rootHeight
 local animate, setAction = NpcBody.animate, NpcBody.setAction
 
--- ---------------------------------------------------------------- geometry
--- plan coordinates of a world point (Kit.world's axes)
-local ORIGIN = Kit.world(0, 0, 0)
-local EAST, NORTH, UP = Kit.world(1, 0, 0) - ORIGIN, Kit.world(0, 1, 0) - ORIGIN, Kit.world(0, 0, 1) - ORIGIN
-local function planOf(v)
-	local d = v - ORIGIN
-	return d:Dot(EAST), d:Dot(NORTH), d:Dot(UP)
-end
+local EAST, NORTH = LifeGeo.EAST, LifeGeo.NORTH
+local planOf, flat, box, within, find = LifeGeo.planOf, LifeGeo.flat, LifeGeo.box, LifeGeo.within, LifeGeo.find
+local SNAP_ABOVE, snap, floorPoint = LifeGeo.SNAP_ABOVE, LifeGeo.snap, LifeGeo.floorPoint
+local tracing = LifeSetup.tracing
+local eventLookList, clubberLookList, clubberStay, celeb =
+	LifeLinks.eventLookList, LifeLinks.clubberLookList, LifeLinks.clubberStay, LifeLinks.celeb
 
-local function flat(p)
-	return Vector3.new(p.X, 0, p.Z)
-end
-
-local function box(x0, y0, z0, x1, y1, z1)
-	local a, b = Kit.world(x0, y0, z0), Kit.world(x1, y1, z1)
-	return a:Min(b), a:Max(b)
-end
-
-local function within(p, lo, hi)
-	return p.X >= lo.X and p.X <= hi.X and p.Y >= lo.Y and p.Y <= hi.Y and p.Z >= lo.Z and p.Z <= hi.Z
-end
-
--- an instance under root by a dotted path ("Core.CoreMain.LiftLobby"), or nil
-local function find(root, path)
-	local node = root
-	for _, name in string.split(path, ".") do
-		node = node and node:FindFirstChild(name)
-	end
-	return node
-end
-
--- ---------------------------------------------------------------- client values and folders
-local function cleanOld(parent, name)
-	local old = parent:FindFirstChild(name)
-	if old then
-		old:Destroy()
-	end
-end
-
-cleanOld(ReplicatedStorage, "DalbitHouse")
-cleanOld(workspace, "DalbitHouse")
-cleanOld(ServerStorage, C.StatsFolder)
-
-local config = Instance.new("Configuration")
-config.Name = "DalbitHouse"
-for name, value in C.Client do
-	config:SetAttribute(name, value)
-end
-local hostLine = Instance.new("RemoteEvent")
-hostLine.Name = "HostLine"
-hostLine.Parent = config
-config.Parent = ReplicatedStorage
-
-local house = Instance.new("Folder")
-house.Name = "DalbitHouse"
-house.Parent = workspace
-
--- every NPC's walking counts (NpcWalk.stats: the house's, ClubLife's and the pedestrians' walks), for the Play run
-local stats = Instance.new("Folder")
-stats.Name = C.StatsFolder
-stats.Parent = ServerStorage
-NpcWalk.publish(stats, C.StatsTick)
--- whether the waiting trace is on: Kit.Npc.Waiting.Trace true on the stats folder (a Play run's switch, off unless set)
-local function tracing(): boolean
-	return stats:GetAttribute(C.Waiting.Trace) == true
-end
-
--- the modules' values: Kit.Npc's, with the floor raycast ignoring the NPCs (the house's and
--- ClubLife's crowd, set each pass); narrowCfg for walks into or out of a narrow venue
-local cfg = table.clone(C)
-cfg.FloorExclude = { house }
-local narrowCfg = table.clone(cfg)
-narrowCfg.AgentRadius = C.AgentRadiusUmbra
-
--- a post or a standing place found on the floor from half an avatar above its floor's height: over any plinth or ledge
--- it stands on, under any hood
-local SNAP_ABOVE = Plan.AVATAR_H / 2
-local function snap(v)
-	return NpcWalk.floorUnder(v, SNAP_ABOVE, cfg) or v
-end
-
-local function floorPoint(p, floor)
-	return snap(Kit.world(p[1], p[2], FLOORS[floor].z))
-end
-
--- ---------------------------------------------------------------- state
-local alive = true
-local parties = {} -- the party records (Machine) in the house, in arrival order
-local partySet = {} -- party -> true
-local staff = {} -- every staff record
-local servers = {} -- the servers' records, once built
-local q = Service.new()
-Food.kitchen = Kitchen.new(q, Food.FOOD) -- the food's tickets, on the same queue
-FoodBus.kitchen = Food.kitchen
-Food.ticketGroup = {} -- a player's ticket id -> its table's seat group, or for a bar's ticket its seat's (the Carry's walk)
-Food.staffBook = StaffBus.new() -- the NPCs players stand in for
--- Food.orderFood (p, now): a seated party's order to the kitchen
--- Food.jobGroup (job): the seat group a job is at
-local pop = Population.new(os.clock())
-local nextId = 0
-local lookUses = {} -- customer look index -> how many NPCs wear it now (HouseRules.takeLook)
-local clubberUses = {} -- the same for the clubbers' looks
-local eventUses = {} -- event look index -> how many event dancers wear it now
-local held = {} -- swing door -> true while this script holds it open
-local visitOpen, visitGroup = {}, {} -- the tables a player sits at (HouseRules.visits), and each visit key's group
-local host = { m = Staff.newHost(os.clock()), npc = nil, greeting = nil }
-
-local dalbit = workspace:WaitForChild("Dalbit")
-local building = dalbit:WaitForChild("Building")
-
--- ---------------------------------------------------------------- the crowd level and the club event
--- the crowd level: ReplicatedStorage.<Crowd.folder>.<Crowd.name>'s attribute, made with the default when missing (it
--- outlives this script: only servers write it, the staff's verb and event mode too); its factor is read once here and
--- again on each change, an unknown value as the default's (Population.crowdScale)
-local CROWD = C.Crowd
-local crowdFolder = ReplicatedStorage:FindFirstChild(CROWD.folder)
-if not crowdFolder then
-	crowdFolder = Instance.new("Folder")
-	crowdFolder.Name = CROWD.folder
-	crowdFolder.Parent = ReplicatedStorage
-end
-local crowdConfig = crowdFolder:FindFirstChild(CROWD.name)
-if not crowdConfig then
-	crowdConfig = Instance.new("Configuration")
-	crowdConfig.Name = CROWD.name
-	crowdConfig.Parent = crowdFolder
-end
-if crowdConfig:GetAttribute(CROWD.attribute) == nil then
-	crowdConfig:SetAttribute(CROWD.attribute, CROWD.default)
-end
-local crowdScale = Population.crowdScale(crowdConfig:GetAttribute(CROWD.attribute), C)
-crowdConfig:GetAttributeChangedSignal(CROWD.attribute):Connect(function()
-	crowdScale = Population.crowdScale(crowdConfig:GetAttribute(CROWD.attribute), C)
-end)
-
--- the club event: ServerStorage.<Event.folder>'s attributes, made when missing (false, and no dancers); the staff's
--- event mode sets Event, this script writes the count of its event-only dancers alive
-local EVENT = C.Event
-local clubState = ServerStorage:FindFirstChild(EVENT.folder)
-if not clubState then
-	clubState = Instance.new("Folder")
-	clubState.Name = EVENT.folder
-	clubState.Parent = ServerStorage
-end
-if clubState:GetAttribute(EVENT.event) == nil then
-	clubState:SetAttribute(EVENT.event, false)
-end
-clubState:SetAttribute(EVENT.count, 0)
-local eventOn = clubState:GetAttribute(EVENT.event) == true
-clubState:GetAttributeChangedSignal(EVENT.event):Connect(function()
-	eventOn = clubState:GetAttribute(EVENT.event) == true
-end)
-
--- the event dancers' looks (ServerScriptService.DalbitClub.EventLooks), found on first use; none where it is absent,
--- and its dancers are then built plain
-local eventLooks = nil
-local function eventLookList()
-	if eventLooks == nil then
-		local club = ServerScriptService:FindFirstChild("DalbitClub")
-		local module = club and club:FindFirstChild("EventLooks")
-		local ok, looks = false, nil
-		if module then
-			ok, looks = pcall(require, module)
-		end
-		eventLooks = if ok and looks then looks.LOOKS else {}
-	end
-	return eventLooks
-end
-
--- the experienced clubbers' looks the house's clubber guests wear (ServerScriptService.DalbitClub.ClubberLookData,
--- built by its ClubLooks.build): the guests' part of them (Clubbers.partition, past the C.ClubberDancerLooks
--- ClubLife's clubber dancers wear), found on first use; none where they are absent, and the guests then wear the
--- customers' looks
-local clubberLooks, clubberBuild = nil, nil
-local function clubberLookList()
-	if clubberLooks == nil then
-		local club = ServerScriptService:FindFirstChild("DalbitClub")
-		local data = club and club:FindFirstChild("ClubberLookData")
-		local looks = club and club:FindFirstChild("ClubLooks")
-		local ok, d, l = false, nil, nil
-		if data and looks then
-			ok, d = pcall(require, data)
-			if ok then
-				ok, l = pcall(require, looks)
-			end
-		end
-		clubberLooks = {}
-		if ok and d and l then
-			local _, guests = Clubbers.partition(d.LOOKS, C.ClubberDancerLooks)
-			clubberLooks = guests
-		end
-		clubberBuild = if ok and l then l.build else nil
-	end
-	return clubberLooks
-end
-
--- the sky's own night rule (ReplicatedStorage.DalbitSky.NightCount, b2's), found on first use; nil where it is absent,
--- and then it is never night
-local nightCount, nightCountLooked = nil, false
-local function nightRule()
-	if not nightCountLooked then
-		local sky = ReplicatedStorage:FindFirstChild("DalbitSky")
-		local module = sky and sky:FindFirstChild("NightCount")
-		if module then
-			nightCountLooked = true
-			local ok, m = pcall(require, module)
-			nightCount = if ok then m else nil
-		end
-	end
-	return nightCount
-end
-
--- the seconds left of the sky's night now (Clubbers.nightLeft, by ReplicatedStorage.SkySync's clock attributes); nil
--- by day, or with no sky running
-local function nightLeft()
-	local sync = ReplicatedStorage:FindFirstChild("SkySync")
-	if not sync then
-		return nil
-	end
-	return Clubbers.nightLeft(nightRule(), sync:GetAttributes(), workspace:GetServerTimeNow(), Kit.Atmosphere)
-end
-
--- a clubber party in the club stays through the night: its stay's deadline at least the night's end (Clubbers.stay)
-local function clubberStay(p, now)
-	if p.clubber and p.deadline then
-		p.deadline = now + Clubbers.stay(p.deadline - now, nightLeft())
-	end
-end
+-- the client values and folders, the modules' values, the books, the Building, the crowd level and the club event
+LifeSetup.init()
 
 -- The celebrity visits' helpers, values and the runtime's handle (Visit.handleFor), in one table: this script's top
 -- level is near Luau's 200 locals
 local Visit = {}
-
--- the celebrity visits' runtime (ServerScriptService.DalbitCeleb.Celeb), found on first use (Visit.module, once
--- Visit.looked); nil where it is absent, and then no visit comes in
-local function celeb()
-	if not Visit.looked then
-		local folder = ServerScriptService:FindFirstChild("DalbitCeleb")
-		local module = folder and folder:FindFirstChild("Celeb")
-		if module and module:IsA("ModuleScript") then
-			Visit.looked = true
-			local ok, m = pcall(require, module)
-			if not ok then
-				warn("Life: the celebrity visits: " .. tostring(m))
-			end
-			Visit.module = if ok then m else nil
-		end
-	end
-	return Visit.module
-end
 local CELEB = Kit.Celeb
 
 -- hand a lift ticket back (the party is out, or gone): ticket.done for an arrival
@@ -462,11 +218,14 @@ local function finishArrival(p)
 end
 
 script.Destroying:Connect(function()
-	alive = false
-	for door in held do
-		pcall(door.SetAttribute, door, "HoldOpen", nil)
+	S.alive = false
+	for _, connection in S.connections do
+		connection:Disconnect()
 	end
-	for _, p in parties do
+	for door in S.held do
+		pcall(door.SetAttribute, door, N.Attr.HoldOpen, nil)
+	end
+	for _, p in S.parties do
 		Claims.releaseAll(p)
 		for _, m in p.members do
 			Claims.releaseAll(m)
@@ -476,18 +235,17 @@ script.Destroying:Connect(function()
 			pcall(p.depart.release)
 		end
 		-- a visit's party is gone with the house: the runtime frees its place under Overlap
-		if p.visit and Visit.module then
-			pcall(Visit.module.gone, p.visit)
+		if p.visit and S.celebModule then
+			pcall(S.celebModule.gone, p.visit)
 		end
 	end
-	house:Destroy()
-	config:Destroy()
-	stats:Destroy()
-	clubState:SetAttribute(EVENT.count, 0)
+	S.house:Destroy()
+	S.config:Destroy()
+	S.stats:Destroy()
+	S.clubState:SetAttribute(CLUB_EVENT.count, 0)
 end)
 
 -- ---------------------------------------------------------------- the Building's tables and doors
-local groups, seatsByZone, seatsTotal, clubSeats, doors = {}, {}, 0, {}, {}
 local doorVenue = {} -- venue -> true when it has swing doors
 for _, venue in C.Doors do
 	doorVenue[venue] = true
@@ -499,26 +257,26 @@ local function isClub(venue)
 end
 
 local function scan(b)
-	groups = SeatGroups.scan(b, C)
-	seatsByZone, seatsTotal, clubSeats, doors = {}, 0, {}, {}
-	for _, g in groups do
+	S.groups = SeatGroups.scan(b, C)
+	S.seatsByZone, S.seatsTotal, S.clubSeats, S.doors = {}, 0, {}, {}
+	for _, g in S.groups do
 		-- the private room a table stands in (Kit.Npc.PrivateRooms), for a whole celebrity group's room pair
 		if g.zone == C.PrivateRooms.zone then
 			local x, y = planOf(g.centre)
 			g.room = HouseRules.roomAt({ x, y }, C.PrivateRooms.rooms)
 		end
-		seatsByZone[g.zone] = (seatsByZone[g.zone] or 0) + g.capacity
-		seatsTotal += g.capacity
+		S.seatsByZone[g.zone] = (S.seatsByZone[g.zone] or 0) + g.capacity
+		S.seatsTotal += g.capacity
 		if isClub(g.venue) then
 			for _, s in g.seats do
-				table.insert(clubSeats, s)
+				table.insert(S.clubSeats, s)
 			end
 		end
 	end
 	for name, venue in C.Doors do
 		local d = b:FindFirstChild(name, true)
 		if d then
-			doors[d] = venue
+			S.doors[d] = venue
 		end
 	end
 end
@@ -572,7 +330,7 @@ local CLUB_FLOOR = LOWER
 
 -- the host's post (south of the desk, which stands against the core) and where an arriving party stops for its bow,
 -- between the post and the core door the guests come out of (HouseRules.greetSpot); the host faces it
-local hostPlan = HouseRules.post(Plan.HOST_DESK, "S", C.CounterGap).at
+local hostPlan = HouseRules.post(Plan.HOST_DESK, N.Side.S, C.CounterGap).at
 local greetAt, greetDir = HouseRules.greetSpot(Plan, hostPlan, C.GreetGap)
 
 -- staff posts (Kit.Npc.Staff's post keys): beside a counter or desk (rect, side, gap), staff sharing one spread along
@@ -582,27 +340,31 @@ local greetAt, greetDir = HouseRules.greetSpot(Plan, hostPlan, C.GreetGap)
 local serviceLift = { Plan.SVC_DOOR_LOWER[2], Plan.CORE[4], Plan.FIRE_DOOR_LOWER[1] - C.AisleGap, Plan.CORE[4] }
 local serviceDoor = { Plan.SVC_DOOR_LOWER[1], Plan.CORE[4], Plan.SVC_DOOR_LOWER[2], Plan.CORE[4] }
 local POSTS = {
-	HostDesk = { rect = Plan.HOST_DESK, side = "S", gap = C.CounterGap, toward = greetAt, floor = MAIN },
-	KitchenLine = { rect = Plan.KITCHEN_WEST, side = "E", gap = C.CounterGap, floor = MAIN },
-	Pass = { rect = Plan.KITCHEN_PASS, side = "S", gap = C.CounterGap, floor = MAIN },
-	GlassBar = { rect = Plan.BAR_COUNTER, side = "S", gap = C.CounterGap, floor = LOWER },
-	UmbraBar = { rect = Plan.UMBRA_BAR, side = "N", gap = C.CounterGap, floor = LOWER },
-	ServiceBar = { rect = Plan.SERVICE_BAR, side = "W", gap = C.CounterGap, floor = LOWER },
+	HostDesk = { rect = Plan.HOST_DESK, side = N.Side.S, gap = C.CounterGap, toward = greetAt, floor = MAIN },
+	KitchenLine = { rect = Plan.KITCHEN_WEST, side = N.Side.E, gap = C.CounterGap, floor = MAIN },
+	Pass = { rect = Plan.KITCHEN_PASS, side = N.Side.S, gap = C.CounterGap, floor = MAIN },
+	GlassBar = { rect = Plan.BAR_COUNTER, side = N.Side.S, gap = C.CounterGap, floor = LOWER },
+	UmbraBar = { rect = Plan.UMBRA_BAR, side = N.Side.N, gap = C.CounterGap, floor = LOWER },
+	ServiceBar = { rect = Plan.SERVICE_BAR, side = N.Side.W, gap = C.CounterGap, floor = LOWER },
 	HallDj = { at = Plan.DJ_SPOT, toward = Plan.DJ_FRONT, floor = MAIN },
-	CoatCheck = { rect = Plan.COAT_CHECK, side = "N", gap = C.CounterGap, floor = LOWER },
-	Podium = { rect = Plan.SECURITY_PODIUM, side = "W", gap = C.CounterGap, floor = LOWER },
-	VipStand = { rect = Plan.VIP_HOST_STAND, side = "S", gap = C.CounterGap, floor = LOWER },
+	CoatCheck = { rect = Plan.COAT_CHECK, side = N.Side.N, gap = C.CounterGap, floor = LOWER },
+	Podium = { rect = Plan.SECURITY_PODIUM, side = N.Side.W, gap = C.CounterGap, floor = LOWER },
+	VipStand = { rect = Plan.VIP_HOST_STAND, side = N.Side.S, gap = C.CounterGap, floor = LOWER },
 	-- the servers' stations: the pass's dining side upstairs, along the service lift east of its door downstairs
-	Station = { rect = Plan.KITCHEN_PASS, side = "N", gap = C.AisleGap, floor = MAIN },
-	ServiceLift = { rect = serviceLift, side = "N", gap = C.AisleGap, floor = LOWER },
+	Station = { rect = Plan.KITCHEN_PASS, side = N.Side.N, gap = C.AisleGap, floor = MAIN },
+	ServiceLift = { rect = serviceLift, side = N.Side.N, gap = C.AisleGap, floor = LOWER },
 }
 -- the servers' pickups: the kitchen pass's dining side, in front of the lower service lift door
 local PICKUPS = {
-	Pass = { rect = Plan.KITCHEN_PASS, side = "N", gap = C.AisleGap, floor = MAIN },
-	ServiceLift = { rect = serviceDoor, side = "N", gap = C.AisleGap, floor = LOWER },
+	Pass = { rect = Plan.KITCHEN_PASS, side = N.Side.N, gap = C.AisleGap, floor = MAIN },
+	ServiceLift = { rect = serviceDoor, side = N.Side.N, gap = C.AisleGap, floor = LOWER },
 	-- where a Lift job loads the service lift on 151: in front of its door on the core's west face, the kitchen side
-	LiftLoad = { rect = { Plan.CORE[1], Plan.SVC_DOOR_MAIN[1], Plan.CORE[1], Plan.SVC_DOOR_MAIN[2] }, side = "W",
-		gap = C.AisleGap, floor = MAIN },
+	LiftLoad = {
+		rect = { Plan.CORE[1], Plan.SVC_DOOR_MAIN[1], Plan.CORE[1], Plan.SVC_DOOR_MAIN[2] },
+		side = N.Side.W,
+		gap = C.AisleGap,
+		floor = MAIN,
+	},
 }
 -- the terrace drinks cart (6b2), where Plan has it: its bartender's post behind the counter ({ x, y, yaw }), facing the
 -- way its yaw turns (HouseRules.ahead), and its pickup, facing the post; without them the Cart post is missing
@@ -629,7 +391,7 @@ local function place(spec, k, n, taken)
 	local at = floorPoint(p.at, spec.floor)
 	if spec.rect then
 		local r = spec.rect
-		local length = if spec.side == "N" or spec.side == "S" then r[3] - r[1] else r[4] - r[2]
+		local length = if spec.side == N.Side.N or spec.side == N.Side.S then r[3] - r[1] else r[4] - r[2]
 		local step, base = C.StandRoom / length, HouseRules.slot(k, n)
 		local function free(q)
 			for _, t in taken or {} do
@@ -649,7 +411,7 @@ local function place(spec, k, n, taken)
 						local q = HouseRules.post(r, spec.side, spec.gap, t)
 						if free(q.at) then
 							local qa = floorPoint(q.at, spec.floor)
-							if NpcWalk.clear(qa, cfg, room) then
+							if NpcWalk.clear(qa, S.cfg, room) then
 								p, at, found = q, qa, true
 								break
 							end
@@ -692,47 +454,24 @@ do
 end
 Visit.photoPost = place({ rect = CELEB.PhotoPost.rect, side = CELEB.PhotoPost.side, gap = CELEB.PhotoPost.gap,
 	toward = greetAt, floor = Visit.lobbyFloor }, 1, 1)
--- builder3's working service lift (ServerScriptService.DalbitLifts.ServiceLift), once it exists: its car takes a
--- loaded tray and reports it arrived (Kitchen.arrive); until then Kitchen's ride timer stands in
-function Food.liftCar()
-	if Food.liftModule == nil then
-		local m = ServerScriptService.DalbitLifts:FindFirstChild("ServiceLift")
-		local ok, lift = false, nil
-		if m then
-			ok, lift = pcall(require, m)
-		end
-		Food.liftModule = if ok and lift then lift else false
-		if Food.liftModule then
-			-- Arrived: a signal, or a BindableEvent's
-			local arrived = Food.liftModule.Arrived
-			pcall(function()
-				(if typeof(arrived) == "Instance" then arrived.Event else arrived):Connect(function(id)
-					local n = tonumber(id)
-					if n then
-						Kitchen.arrive(Food.kitchen, n, os.clock())
-					end
-				end)
-			end)
-		end
-	end
-	return Food.liftModule or nil
-end
 -- where a server stands at the service lift's door on floor (ServiceLift.stand): the 151 load point, the 150 pickup, the
 -- 181 landing; without the car, the floor's own pickup (LiftLoad, ServiceLift), else its lift lobby's teleport spot
 -- (Kit.Lifts.Floors), else nil
 Food.STAND = { [MAIN] = PICKUPS.LiftLoad, [LOWER] = PICKUPS.ServiceLift }
 function Food.landing(floor)
-	if not Food.landings[floor] then
-		local lift = Food.liftCar()
+	if not S.landings[floor] then
+		local lift = LifeLinks.liftCar()
 		local ok, at = false, nil
 		if lift then
 			ok, at = pcall(lift.stand, floor)
 		end
 		local own = Food.STAND[floor]
-		Food.landings[floor] = if ok and at then at.Position elseif own then place(own, 1, 1).at
+		S.landings[floor] = if ok and at
+			then at.Position
+			elseif own then place(own, 1, 1).at
 			else FLOORS[floor] and FLOORS[floor].teleport
 	end
-	return Food.landings[floor]
+	return S.landings[floor]
 end
 function Food.liftLoad()
 	return Food.landing(MAIN)
@@ -748,11 +487,11 @@ local coreMin, coreMax = box(Plan.CORE[1], Plan.CORE[2], FLOORS[MAIN].z, Plan.CO
 local function makeBody(look, name, group, build)
 	local npc, err
 	if look then
-		npc, err = NpcBody.spawn(look, build or HouseLooks.build, cfg)
+		npc, err = NpcBody.spawn(look, build or HouseLooks.build, S.cfg)
 	else
 		npc, err = NpcBody.spawn({ name = name }, function(l)
 			return NpcLooks.plain(l.name)
-		end, cfg)
+		end, S.cfg)
 	end
 	if not npc then
 		warn("Life: skipping " .. tostring(name) .. ": " .. tostring(err))
@@ -823,14 +562,14 @@ end
 -- hold those venues' doors open now, and wait for any that was shut to swing open (its own SwingTime) and settle
 local function holdDoors(venues)
 	local wait = 0
-	for door, venue in doors do
+	for door, venue in S.doors do
 		if venues[venue] and door.Parent then
-			if not door:GetAttribute("Open") then
-				wait = math.max(wait, door:GetAttribute("SwingTime") or 0)
+			if not door:GetAttribute(N.Attr.Open) then
+				wait = math.max(wait, door:GetAttribute(N.Attr.SwingTime) or 0)
 			end
-			if not held[door] then
-				held[door] = true
-				door:SetAttribute("HoldOpen", true)
+			if not S.held[door] then
+				S.held[door] = true
+				door:SetAttribute(N.Attr.HoldOpen, true)
 			end
 		end
 	end
@@ -869,7 +608,7 @@ local function go(r, goal, reach, to, keep, opts, path, direct)
 	if venues then
 		holdDoors(venues)
 	end
-	npc.cfg = if C.NarrowVenues[r.at] or C.NarrowVenues[to] then narrowCfg else cfg
+	npc.cfg = if C.NarrowVenues[r.at] or C.NarrowVenues[to] then S.narrowCfg else S.cfg
 	local waypoints = nil
 	if path then
 		waypoints = { { Position = npc.root.Position - Vector3.new(0, rootHeight(npc), 0) } }
@@ -886,29 +625,29 @@ local function go(r, goal, reach, to, keep, opts, path, direct)
 		ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, nil, waypoints, keep, direct, opts)
 		tries += 1
 		opts = alone(opts)
-		if not ok or arrived or why ~= "NoPath" then
+		if not ok or arrived or why ~= N.Why.NoPath then
 			break
 		end
-		if not out and alive and npc.model.Parent and (not keep or keep()) then
+		if not out and S.alive and npc.model.Parent and (not keep or keep()) then
 			out = true
 			local room = NpcWalk.roomNear(npc)
 			if room then
-				NpcWalk.count("stepOuts", npc.group)
+				NpcWalk.count(N.Stat.StepOuts, npc.group)
 				NpcWalk.stepOff(npc, nil, room)
 				continue
 			end
 		end
 		local wait = HouseRules.retryWait(tries, os.clock() - since, C)
-		if not wait or not alive or npc.model.Parent == nil or (keep and not keep()) then
+		if not wait or not S.alive or npc.model.Parent == nil or (keep and not keep()) then
 			break
 		end
 		task.wait(wait)
 	end
-	npc.cfg = cfg
+	npc.cfg = S.cfg
 	r.walking, r.doorVenues = false, nil
 	if not ok then
 		warn("Life: " .. tostring(r.name) .. " could not walk: " .. tostring(arrived))
-		return false, "error"
+		return false, N.Why.Error
 	end
 	return arrived, why
 end
@@ -966,7 +705,7 @@ local function standUp(r)
 	local seat = npc.humanoid.SeatPart
 	-- a bench seat is left the way it was taken: along the bench to the seat it is taken from, once no one sits in the
 	-- way (RegroupWait at most, else straight off it)
-	local bench = seat and SeatGroups.bench(seat, cfg, NpcWalk.approaches)
+	local bench = seat and SeatGroups.bench(seat, S.cfg, NpcWalk.approaches)
 	if bench then
 		local stop = os.clock() + C.RegroupWait
 		while not SeatGroups.clear(bench, npc.humanoid) and os.clock() < stop do
@@ -993,8 +732,16 @@ local function behind(r, seat)
 	for _, m in (r.party and r.party.members or {}) do
 		local b = m ~= r and m.bench
 		local w = m.want
-		if b and b.seat ~= seat and table.find(b.path, seat) and w and w.kind == "Seat" and w.seat == b.seat
-			and not w.done and m.npc and m.npc.humanoid.SeatPart ~= b.seat
+		if
+			b
+			and b.seat ~= seat
+			and table.find(b.path, seat)
+			and w
+			and w.kind == Want.Seat
+			and w.seat == b.seat
+			and not w.done
+			and m.npc
+			and m.npc.humanoid.SeatPart ~= b.seat
 		then
 			return true
 		end
@@ -1012,10 +759,10 @@ local function takeSeat(r, seat, force, to, opts)
 	if not seat.Parent then
 		return false
 	end
-	local bench = SeatGroups.bench(seat, cfg, NpcWalk.approaches)
+	local bench = SeatGroups.bench(seat, S.cfg, NpcWalk.approaches)
 	r.bench = bench
 	local first = if bench then bench.from else seat
-	local points = if bench then bench.points else SeatGroups.approaches(seat, cfg, NpcWalk.approaches)
+	local points = if bench then bench.points else SeatGroups.approaches(seat, S.cfg, NpcWalk.approaches)
 	local at = nil
 	if not force then
 		for k = 1, math.min(#points, C.TargetTries) do
@@ -1115,7 +862,7 @@ function Food.followRoute(r, points, hops, keep)
 				t += heartbeat:Wait()
 				if keep and not keep() then
 					npc.root.AssemblyLinearVelocity = still
-					return false, "Halted"
+					return false, N.Why.Halted
 				end
 				npc.model:PivotTo(turn + feet + leg * math.min(t / span, 1) + up)
 				npc.root.AssemblyLinearVelocity = leg / span
@@ -1141,15 +888,15 @@ local function walkWant(r, want)
 		ok, why = Food.followRoute(r, path, want.hops, keep)
 		path = nil
 	end
-	for k = 1, if why == "Halted" then 0 else math.min(#want.points, C.TargetTries) do
+	for k = 1, if why == N.Why.Halted then 0 else math.min(#want.points, C.TargetTries) do
 		ok, why = go(r, want.points[k], want.reach, want.to, keep, opts, if k == 1 then path else nil)
-		if ok or why == "Halted" then
+		if ok or why == N.Why.Halted then
 			break
 		end
 		opts = alone(opts)
 	end
-	if why == "Halted" then
-		if want.what == "Board" and tracing() then
+	if why == N.Why.Halted then
+		if want.what == What.Board and tracing() then
 			local x, y = planOf(r.npc.root.Position)
 			local tx, ty = planOf(want.points[1])
 			print(string.format("Life: %s's Board walk halted at plan %.1f,%.1f (to plan %.1f,%.1f)", tostring(r.name),
@@ -1195,7 +942,7 @@ end
 local PIT_NEAR = ClubSpots.nearBooth(Plan, C, C.ClubberBooth)
 local function takeSpot(free, clubber)
 	local choices = if clubber then Clubbers.prefer(free, PIT_NEAR) else free
-	local i = choices[rng:NextInteger(1, #choices)]
+	local i = choices[S.rng:NextInteger(1, #choices)]
 	table.remove(free, table.find(free, i) :: number)
 	return i
 end
@@ -1220,28 +967,38 @@ local function dance(r, duration, want)
 	local spot = spotSet(r.party, r).spots[r.spot]
 	hold(npc, false)
 	h.AutoRotate = false
-	npc.align.CFrame = (facing(spot, djAt) * CFrame.Angles(0, math.rad(rng:NextNumber(-C.FaceJitter, C.FaceJitter)), 0))
-		.Rotation
+	npc.align.CFrame = (facing(spot, djAt) * CFrame.Angles(
+		0,
+		math.rad(S.rng:NextNumber(-C.FaceJitter, C.FaceJitter)),
+		0
+	)).Rotation
 	npc.align.Enabled = true
 	local stop, nextMove, offSince, holding = os.clock() + duration, 0, nil, false
 	local backAt, setAt = -math.huge, -math.huge
-	while (os.clock() < stop or eventOn) and r.want == want and alive and not r.dead and not r.lost and npc.model.Parent do
+	while
+		(os.clock() < stop or S.eventOn)
+		and r.want == want
+		and S.alive
+		and not r.dead
+		and not r.lost
+		and npc.model.Parent
+	do
 		-- the club event holds the stint; when it ends the stint runs on part-way through a new one, so the guests
 		-- leave the floor one at a time
-		if eventOn then
+		if S.eventOn then
 			holding = true
 		elseif holding then
 			holding = false
-			stop = math.max(stop, os.clock() + rng:NextNumber(C.StartMin, C.ClubDanceTime[2]))
+			stop = math.max(stop, os.clock() + S.rng:NextNumber(C.StartMin, C.ClubDanceTime[2]))
 		end
 		if os.clock() >= nextMove then
 			local names = r.danceNames
-			local t = if #names > 0 then r.dances[names[rng:NextInteger(1, #names)]] else nil
+			local t = if #names > 0 then r.dances[names[S.rng:NextInteger(1, #names)]] else nil
 			setAction(npc, t)
 			if t then
-				t:AdjustSpeed(rng:NextNumber(C.DanceSpeed[1], C.DanceSpeed[2]))
+				t:AdjustSpeed(S.rng:NextNumber(C.DanceSpeed[1], C.DanceSpeed[2]))
 			end
-			nextMove = os.clock() + rng:NextNumber(C.MoveChange[1], C.MoveChange[2])
+			nextMove = os.clock() + S.rng:NextNumber(C.MoveChange[1], C.MoveChange[2])
 		end
 		local off, now = (flat(npc.root.Position) - flat(spot)).Magnitude, os.clock()
 		if HouseRules.walkBack(off, if offSince then now - offSince else nil, now - backAt, C) then
@@ -1285,7 +1042,7 @@ end
 local function clubSit(r, want)
 	local pos = r.npc.root.Position
 	local candidates = {}
-	for _, s in clubSeats do
+	for _, s in S.clubSeats do
 		if Claims.isFree(s) and not s.Occupant and not s.Disabled and s.Parent then
 			table.insert(candidates, s)
 		end
@@ -1296,12 +1053,12 @@ local function clubSit(r, want)
 	local tries = 0
 	while #candidates > 0 and tries < C.TargetTries and r.want == want do
 		tries += 1
-		local seat = table.remove(candidates, rng:NextInteger(1, math.min(C.SeatChoice, #candidates)))
+		local seat = table.remove(candidates, S.rng:NextInteger(1, math.min(C.SeatChoice, #candidates)))
 		if Claims.isFree(seat) and not seat.Occupant and Claims.claim(seat, r) then
 			if takeSeat(r, seat, false, r.at) then
 				r.clubSeat = true
-				local stop = os.clock() + rng:NextNumber(C.ClubSitTime[1], C.ClubSitTime[2])
-				while os.clock() < stop and r.want == want and r.npc.humanoid.SeatPart and not eventOn do
+				local stop = os.clock() + S.rng:NextNumber(C.ClubSitTime[1], C.ClubSitTime[2])
+				while os.clock() < stop and r.want == want and r.npc.humanoid.SeatPart and not S.eventOn do
 					task.wait(C.Tick)
 					animate(r.npc)
 				end
@@ -1326,7 +1083,7 @@ local function clubCycle(r, want)
 			end
 		end
 	end
-	while r.want == want and alive and not r.dead and not r.lost and npc.model.Parent do
+	while r.want == want and S.alive and not r.dead and not r.lost and npc.model.Parent do
 		if not r.spot then
 			local set = spotSet(r.party, r)
 			if r.party.visit then
@@ -1342,17 +1099,17 @@ local function clubCycle(r, want)
 				task.wait(C.BlockedTime)
 				continue
 			end
-			local i = free[rng:NextInteger(1, #free)]
+			local i = free[S.rng:NextInteger(1, #free)]
 			Claims.claim(set.key(i), r.party)
 			r.spot = i
 			local arrived, why = go(r, set.spots[i], C.SpotReach, r.at)
-			if not arrived and not setOnto(r, set.spots[i], djAt, why, "Spot") then
+			if not arrived and not setOnto(r, set.spots[i], djAt, why, What.Spot) then
 				break
 			end
 		end
-		dance(r, rng:NextNumber(C.ClubDanceTime[1], C.ClubDanceTime[2]), want)
+		dance(r, S.rng:NextNumber(C.ClubDanceTime[1], C.ClubDanceTime[2]), want)
 		releaseSpot(r)
-		if r.want == want and not eventOn and rng:NextNumber() < C.ClubSitChance then
+		if r.want == want and not S.eventOn and S.rng:NextNumber() < C.ClubSitChance then
 			clubSit(r, want)
 		end
 	end
@@ -1370,7 +1127,7 @@ function Visit.followWant(r, want)
 	local leaderWant = leader.want
 	-- unheld and owned by the server, as a dancer's walk is: this walk drives the humanoid itself
 	hold(npc, false)
-	while cm and visit and r.want == want and alive and not r.dead and npc.model.Parent do
+	while cm and visit and r.want == want and S.alive and not r.dead and npc.model.Parent do
 		local lnpc = leader.npc
 		if leader.dead or not lnpc or not lnpc.model.Parent or leader.want ~= leaderWant
 			or (leaderWant and leaderWant.done) then
@@ -1406,13 +1163,25 @@ end
 function Food.ride(r, want)
 	local from, to = want.from, want.to
 	local function keep()
-		return alive and r.want == want and r.npc.model.Parent ~= nil
+		return S.alive and r.want == want and r.npc.model.Parent ~= nil
 	end
 	if (want.home or want.landing) and from then
 		local landing = Food.landing(from)
 		local path, hops = FoodBus.route(from, r.npc, r.npc.root.Position, landing)
-		walkWant(r, { kind = "Walk", points = { landing }, reach = C.SpotReach, reset = true, what = "Landing",
-			halt = true, parent = want, path = path, hops = hops })
+		walkWant(
+			r,
+			{
+				kind = Want.Walk,
+				points = { landing },
+				reach = C.SpotReach,
+				reset = true,
+				what = What.Landing,
+				halt = true,
+				parent = want,
+				path = path,
+				hops = hops,
+			}
+		)
 	end
 	if not keep() then
 		return false
@@ -1436,11 +1205,11 @@ function Food.ride(r, want)
 		end)
 		if ticket.aboard(r.npc.root.Position) then
 			-- aboard: the tray goes on during the hold, then the doors close on both
-			if want.ticket and Food.toLoad[want.ticket] then
-				Food.rideLoad[want.ticket] = true
+			if want.ticket and S.toLoad[want.ticket] then
+				S.rideLoad[want.ticket] = true
 			end
 			-- toLoad clears once it is on, or once the ride timer arrived it without the car
-			while keep() and ticket.holding() and want.ticket and Food.toLoad[want.ticket] do
+			while keep() and ticket.holding() and want.ticket and S.toLoad[want.ticket] do
 				task.wait(C.Tick)
 			end
 			pcall(ticket.close)
@@ -1451,8 +1220,13 @@ function Food.ride(r, want)
 				local feet = snap(exit.Position)
 				go(r, feet, C.SpotReach, nil, ticket.exiting)
 				if ticket.aboard(r.npc.root.Position) then
-					setOnto(r, feet, exit.Position + exit.LookVector, "still in the service car as it stopped waiting",
-						"Exit")
+					setOnto(
+						r,
+						feet,
+						exit.Position + exit.LookVector,
+						"still in the service car as it stopped waiting",
+						What.Exit
+					)
 				end
 			end
 			pcall(ticket.out)
@@ -1460,8 +1234,8 @@ function Food.ride(r, want)
 			pcall(ticket.release)
 		end
 	end
-	if want.ticket and Food.toLoad[want.ticket] then
-		Food.rideLoad[want.ticket] = true -- not loaded yet: it rides without its server
+	if want.ticket and S.toLoad[want.ticket] then
+		S.rideLoad[want.ticket] = true -- not loaded yet: it rides without its server
 	end
 	if not rode then
 		-- the fallback only (no rider ticket, or no landing at to): set onto the landing's pickup in front of the service
@@ -1472,13 +1246,24 @@ function Food.ride(r, want)
 			warn("Life: " .. tostring(r.name) .. " has no landing on " .. tostring(to))
 			return false
 		end
-		if not setOnto(r, landing, nil, "no ride on the service lift", "Ride") then
+		if not setOnto(r, landing, nil, "no ride on the service lift", What.Ride) then
 			return false
 		end
 	end
 	if want.home then
-		return walkWant(r, { kind = "Walk", points = { r.post.at }, reach = C.SpotReach, reset = true, face = r.post.face,
-			what = "Post", halt = true, parent = want })
+		return walkWant(
+			r,
+			{
+				kind = Want.Walk,
+				points = { r.post.at },
+				reach = C.SpotReach,
+				reset = true,
+				face = r.post.face,
+				what = What.Post,
+				halt = true,
+				parent = want,
+			}
+		)
 	end
 	return true
 end
@@ -1491,18 +1276,18 @@ local function runWant(r, want)
 	if r.npc.humanoid.SeatPart or r.seat then
 		standUp(r)
 	end
-	if want.kind == "Walk" then
+	if want.kind == Want.Walk then
 		return walkWant(r, want)
-	elseif want.kind == "Follow" then
+	elseif want.kind == Want.Follow then
 		return Visit.followWant(r, want)
-	elseif want.kind == "Ride" then
+	elseif want.kind == Want.Ride then
 		return Food.ride(r, want)
-	elseif want.kind == "Seat" then
+	elseif want.kind == Want.Seat then
 		return takeSeat(r, want.seat, want.force, want.to, walkOpts(want))
-	elseif want.kind == "Club" then
+	elseif want.kind == Want.Club then
 		clubCycle(r, want)
 		return true
-	elseif want.kind == "Stand" then
+	elseif want.kind == Want.Stand then
 		return true
 	end
 	return false
@@ -1510,7 +1295,7 @@ end
 
 -- one thread per NPC: it carries out its newest want, one at a time, and idles between (idle(r), every Tick)
 local function walkerLoop(r, idle)
-	while alive and not r.dead and r.npc.model.Parent do
+	while S.alive and not r.dead and r.npc.model.Parent do
 		local want = r.want
 		if r.lent then
 			task.wait(C.Tick) -- lent to the club (Visit.lend): its wants wait till it is back
@@ -1545,7 +1330,7 @@ end
 -- player's line to the star (Celeb.sidestep, never nearer the player than its clear), GuardScan, a hold, and back to
 -- the post (Kit.Celeb.Sidestep); true while it is stepping or back from it
 function Visit.guardStep(m, w)
-	local S, npc, now = CELEB.Sidestep, m.npc, os.clock()
+	local SIDESTEP, npc, now = CELEB.Sidestep, m.npc, os.clock()
 	if m.stepBack then
 		if now >= m.stepBack then
 			m.stepBack = nil
@@ -1560,14 +1345,14 @@ function Visit.guardStep(m, w)
 	local px, py, pz = planOf(w.points[1])
 	local sx, sy = planOf(leader.npc.root.Position)
 	for _, player in Players:GetPlayers() do
-		local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local r = player.Character and player.Character:FindFirstChild(N.Inst.HumanoidRootPart)
 		if r then
 			local x, y = planOf(r.Position)
 			local at = cm.sidestep({ px, py }, { sx, sy }, { x, y })
 			if at then
 				npc.humanoid:MoveTo(Kit.world(at[1], at[2], pz))
-				overlay(npc, S.anim)
-				m.stepBack, m.nextStep = now + S.hold, now + S.gap
+				overlay(npc, SIDESTEP.anim)
+				m.stepBack, m.nextStep = now + SIDESTEP.hold, now + SIDESTEP.gap
 				return true
 			end
 		end
@@ -1582,28 +1367,28 @@ end
 local function guestIdle(m)
 	local npc, p = m.npc, m.party
 	local w = m.want
-	if m.guard and w and w.stand and w.done and w.kind == "Walk" and Machine.seated(p) and Visit.guardStep(m, w) then
+	if m.guard and w and w.stand and w.done and w.kind == Want.Walk and Machine.seated(p) and Visit.guardStep(m, w) then
 		animate(npc)
 	elseif npc.humanoid.SeatPart and Machine.seated(p) then
 		if os.clock() >= (m.nextActivity or 0) then
-			local a = Machine.activity(p, C, rng)
+			local a = Machine.activity(p, C, S.rng)
 			local fed = if p.grillKey and FoodBus.hasFood then FoodBus.hasFood(p.grillKey) else p.fed
 			local anim = a.anim
-			if anim == "Eat" and FoodBus.hasFood and not fed then
+			if anim == N.Anim.Eat and FoodBus.hasFood and not fed then
 				anim = C.NoFoodAnim
-			elseif anim == "Eat" and not m.firstBite then
+			elseif anim == N.Anim.Eat and not m.firstBite then
 				m.firstBite = true
 				anim = C.FirstBite
-			elseif anim == "Eat" then
-				anim = C.FedEat[rng:NextInteger(1, #C.FedEat)]
+			elseif anim == N.Anim.Eat then
+				anim = C.FedEat[S.rng:NextInteger(1, #C.FedEat)]
 			end
 			overlay(npc, anim)
 			m.nextActivity = os.clock() + a.duration
 		end
 	elseif m.work and w and w.stand and w.done then
 		if os.clock() >= (m.nextActivity or 0) then
-			overlay(npc, Machine.pick(m.work.anims, rng))
-			m.nextActivity = os.clock() + rng:NextNumber(m.work.gap[1], m.work.gap[2])
+			overlay(npc, Machine.pick(m.work.anims, S.rng))
+			m.nextActivity = os.clock() + S.rng:NextNumber(m.work.gap[1], m.work.gap[2])
 		end
 	elseif m.walkAnim and not npc.humanoid.SeatPart then
 		overlay(npc, m.walkAnim)
@@ -1618,17 +1403,6 @@ local function animateOnly(r)
 end
 
 -- ---------------------------------------------------------------- guests and parties
--- the street's hand-off (ServerScriptService.<Kit.Npc.StreetScripts>.StreetGuests, 5o's), or nil where the street
--- does not run
-local function streetGuests()
-	local folder = ServerScriptService:FindFirstChild(C.StreetScripts)
-	local module = folder and folder:FindFirstChild("StreetGuests")
-	if not module then
-		return nil
-	end
-	local ok, guests = pcall(require, module)
-	return if ok then guests else nil
-end
 
 -- hand a guest's body to the street (its car open at the street floor): the street walks it off and removes it out of
 -- sight; here the guest is done (despawn then frees its claims and look, and leaves the body alone)
@@ -1645,22 +1419,12 @@ local function handOver(m, guests): boolean
 	return true
 end
 
--- a diner's held glass or food goes back to the table (ServerScriptService.DalbitFood.Eat.drop, where it runs)
-function Food.eatDrop(m)
-	local food = ServerScriptService:FindFirstChild("DalbitFood")
-	local module = food and food:FindFirstChild("Eat")
-	if module and m.npc then
-		pcall(function()
-			require(module).drop(m.npc.model)
-		end)
-	end
-end
 
 local function despawn(m)
 	m.dead = true
 	Claims.releaseAll(m)
 	if m.npc then
-		Food.eatDrop(m)
+		LifeLinks.eatDrop(m)
 		m.npc.model:Destroy()
 	end
 	if m.lookIndex then
@@ -1672,27 +1436,27 @@ end
 
 -- a guest's thread: build, wait for its place (the lift's or its seat's), enter, then walk its wants
 local function guestMain(m)
-	local npc = makeBody(m.look, m.name, "house", if m.clubber then clubberBuild else nil)
+	local npc = makeBody(m.look, m.name, N.Group.House, if m.clubber then S.clubberBuild else nil)
 	if not npc then
 		m.failed = "no body built"
 		return
 	end
 	-- a clubber's moves are weighted by it (b1's ClubDance)
 	npc.clubber = m.clubber == true
-	if m.dead or not alive then
+	if m.dead or not S.alive then
 		npc.model:Destroy()
 		return
 	end
 	m.npc = npc
 	m.built = true
-	while alive and not m.dead and not m.enterAt do
+	while S.alive and not m.dead and not m.enterAt do
 		task.wait(C.Tick)
 	end
-	if m.dead or not alive then
+	if m.dead or not S.alive then
 		npc.model:Destroy()
 		return
 	end
-	local ok, err = pcall(NpcBody.enter, npc, m.enterAt, house)
+	local ok, err = pcall(NpcBody.enter, npc, m.enterAt, S.house)
 	if not ok then
 		warn("Life: " .. tostring(m.name) .. " could not enter: " .. tostring(err))
 		m.failed = "could not enter"
@@ -1745,7 +1509,7 @@ end
 -- with its star party
 function Visit.newFixedParty(a, now)
 	local star = HouseRules.fansOf(a)
-	local p = Machine.new(nextId, if star then #a.members else a.seated, a.itinerary, now, C)
+	local p = Machine.new(S.nextId, if star then #a.members else a.seated, a.itinerary, now, C)
 	p.members, p.epoch, p.event, p.vip = {}, 0, false, star == nil
 	if star then
 		p.lobby, p.starParty = true, star
@@ -1756,8 +1520,8 @@ function Visit.newFixedParty(a, now)
 		table.insert(p.members, { party = p, look = c.look, name = c.look.name, role = c.role, star = c.star,
 			guard = c.guard == true, work = c.work, walkAnim = c.walkAnim, post = c.post, index = k })
 	end
-	partySet[p] = true
-	table.insert(parties, p)
+	S.partySet[p] = true
+	table.insert(S.parties, p)
 	return p
 end
 
@@ -1765,11 +1529,11 @@ end
 -- HouseLooks.CUSTOMERS; each pool with its own wear counts, the least-worn look taken: HouseRules.takeLook); a party
 -- with its people given (a.members) is Visit.newFixedParty's
 local function newParty(a, now, event)
-	nextId += 1
+	S.nextId += 1
 	if a.members then
 		return Visit.newFixedParty(a, now)
 	end
-	local p = Machine.new(nextId, a.size, a.itinerary, now, C)
+	local p = Machine.new(S.nextId, a.size, a.itinerary, now, C)
 	p.members, p.epoch, p.event, p.vip = {}, 0, event == true, a.vip == true
 	-- the experienced clubbers (Population's clubber parties, and UMBRA's few: Clubbers.umbraClubber per guest) wear
 	-- the guests' part of ClubberLookData's looks, with their own wear counts
@@ -1777,7 +1541,7 @@ local function newParty(a, now, event)
 	p.clubber = a.clubber == true and #clubberPool > 0
 	local clubberNear = {}
 	local pool = if event then eventLookList() else HouseLooks.CUSTOMERS
-	local uses = if event then eventUses else lookUses
+	local uses = if event then S.eventUses else S.lookUses
 	-- the looks of this pool worn in the party's first venue now: a look worn again goes to another venue while one is
 	-- left
 	local near = {}
@@ -1789,8 +1553,8 @@ local function newParty(a, now, event)
 			near[k] = 1
 		end
 	end
-	for _, other in parties do
-		if other.state ~= "Gone" and Machine.venue(other) == a.itinerary[1] then
+	for _, other in S.parties do
+		if other.state ~= State.Gone and Machine.venue(other) == a.itinerary[1] then
 			for _, m in other.members do
 				if m.lookIndex and m.lookUse == uses and not m.dead then
 					near[m.lookIndex] = 1
@@ -1799,10 +1563,10 @@ local function newParty(a, now, event)
 		end
 	end
 	if #clubberPool > 0 then
-		for _, other in parties do
-			if other.state ~= "Gone" and Machine.venue(other) == a.itinerary[1] then
+		for _, other in S.parties do
+			if other.state ~= State.Gone and Machine.venue(other) == a.itinerary[1] then
 				for _, m in other.members do
-					if m.lookIndex and m.lookUse == clubberUses and not m.dead then
+					if m.lookIndex and m.lookUse == S.clubberUses and not m.dead then
 						clubberNear[m.lookIndex] = 1
 					end
 				end
@@ -1810,16 +1574,20 @@ local function newParty(a, now, event)
 		end
 	end
 	for i = 1, a.size do
-		if #clubberPool > 0 and (p.clubber or Clubbers.umbraClubber(a.itinerary, rng:NextNumber(), C.ClubberUmbra)) then
-			local k = HouseRules.takeLook(#clubberPool, clubberUses, rng, clubberNear) :: number
-			clubberUses[k] = (clubberUses[k] or 0) + 1
+		if
+			#clubberPool > 0 and (p.clubber or Clubbers.umbraClubber(a.itinerary, S.rng:NextNumber(), C.ClubberUmbra))
+		then
+			local k = HouseRules.takeLook(#clubberPool, S.clubberUses, S.rng, clubberNear) :: number
+			S.clubberUses[k] = (S.clubberUses[k] or 0) + 1
 			clubberNear[k] = 1
 			local look = clubberPool[k]
-			table.insert(p.members, { party = p, look = look, lookIndex = k, lookUse = clubberUses, clubber = true,
-				name = look.name })
+			table.insert(
+				p.members,
+				{ party = p, look = look, lookIndex = k, lookUse = S.clubberUses, clubber = true, name = look.name }
+			)
 			continue
 		end
-		local k = HouseRules.takeLook(#pool, pick, rng, near)
+		local k = HouseRules.takeLook(#pool, pick, S.rng, near)
 		if k then
 			uses[k] = (uses[k] or 0) + 1
 			if pick ~= uses then
@@ -1828,11 +1596,19 @@ local function newParty(a, now, event)
 			near[k] = 1
 		end
 		local look = k and pool[k]
-		table.insert(p.members, { party = p, look = look, lookIndex = k, lookUse = uses,
-			name = if look then look.name else "Guest" .. nextId .. "_" .. i })
+		table.insert(
+			p.members,
+			{
+				party = p,
+				look = look,
+				lookIndex = k,
+				lookUse = uses,
+				name = if look then look.name else N.GuestName .. S.nextId .. N.GuestSep .. i,
+			}
+		)
 	end
-	partySet[p] = true
-	table.insert(parties, p)
+	S.partySet[p] = true
+	table.insert(S.parties, p)
 	return p
 end
 
@@ -1848,11 +1624,6 @@ function Food.foodFloor(g)
 	local key = HouseRules.floorAt(z, Food.SERVICE)
 	return if key ~= MAIN then key else nil
 end
--- the Kit.Lifts floor nearest a world point's height
-function Food.floorAt(p)
-	local _, _, z = planOf(p)
-	return HouseRules.floorAt(z, FLOORS)
-end
 
 -- a seated party's order (Kitchen.partyOrder), keyed by its grill (FoodBus.keyOf), its tablet's place
 -- (FoodBus.placeOf) or its table; no raw meat where there is no grill (decision 30), a drink each instead when that
@@ -1867,7 +1638,7 @@ function Food.foodSpec(p)
 	if FoodBus.placeOf then
 		placeKey, place = FoodBus.placeOf(g.seats[1])
 	end
-	local items = Kitchen.partyOrder(Food.FOOD, p.size, rng)
+	local items = Kitchen.partyOrder(Food.FOOD, p.size, S.rng)
 	if not p.grillKey then
 		items.MeatSet = nil
 		if next(items) == nil then
@@ -1882,31 +1653,31 @@ end
 Food.orderFood = function(p, now)
 	local spec = Food.foodSpec(p)
 	if spec then
-		Kitchen.order(Food.kitchen, spec, now)
+		Kitchen.order(S.kitchen, spec, now)
 	end
 end
 
 -- the party leaves the house's books: claims, jobs, the host's queue and its lift tickets (an arrival's, or a hold on a
 -- car it was boarding); its guests go too unless a lift takes them
 local function removeParty(p, keepGuests)
-	if not partySet[p] then
+	if not S.partySet[p] then
 		return
 	end
-	partySet[p] = nil
-	local i = table.find(parties, p)
+	S.partySet[p] = nil
+	local i = table.find(S.parties, p)
 	if i then
-		table.remove(parties, i)
+		table.remove(S.parties, i)
 	end
 	Claims.releaseAll(p)
-	Service.drop(q, p)
-	Kitchen.drop(Food.kitchen, p)
-	Staff.leave(host.m, p)
+	Service.drop(S.q, p)
+	Kitchen.drop(S.kitchen, p)
+	Staff.leave(S.host.m, p)
 	finishArrival(p)
 	if p.depart then
 		pcall(p.depart.release)
 		p.depart = nil
 	end
-	if p.state ~= "Gone" then
+	if p.state ~= State.Gone then
 		Visit.loss(p, "removed from the house in " .. p.state)
 	end
 	local cm = p.visit and celeb()
@@ -1933,7 +1704,7 @@ local function setWants(p, make, together)
 		local w = make(m, k)
 		w.epoch = p.epoch
 		m.want = w
-		if together and m.npc and (w.kind == "Walk" or w.kind == "Seat") and w.manners ~= false then
+		if together and m.npc and (w.kind == Want.Walk or w.kind == Want.Seat) and w.manners ~= false then
 			table.insert(walkers, m.npc)
 			table.insert(wants, w)
 		end
@@ -1999,7 +1770,7 @@ end
 local function lobbyPoints(p, n)
 	local byDoor = lobbySpots[p.leaveFloor]
 	local function key(door, k)
-		return "Lobby:" .. p.leaveFloor .. ":" .. door .. ":" .. k
+		return N.Key.Lobby .. p.leaveFloor .. N.Key.Sep .. door .. N.Key.Sep .. k
 	end
 	local from = nil
 	for _, m in p.members do
@@ -2054,7 +1825,7 @@ function Visit.withGuards(p, make, final)
 		if m.guard then
 			slot += 1
 			local f = final and final(m)
-			return { kind = "Follow", leader = leader, slot = slot, final = f, stand = f ~= nil and f.stand }
+			return { kind = Want.Follow, leader = leader, slot = slot, final = f, stand = f ~= nil and f.stand }
 		end
 		return make(m, k)
 	end
@@ -2076,8 +1847,15 @@ function Visit.standsAt(p, group, venue)
 	local _, _, z = planOf(group.centre)
 	local floor = HouseRules.floorAt(z, FLOORS)
 	for k, st in cm.stands(p.visit, pts) do
-		out[k] = { kind = "Walk", points = { floorPoint(st.at, floor) }, reach = C.SpotReach, reset = true,
-			face = Kit.world(st.face[1], st.face[2], FLOORS[floor].z), to = venue, stand = true }
+		out[k] = {
+			kind = Want.Walk,
+			points = { floorPoint(st.at, floor) },
+			reach = C.SpotReach,
+			reset = true,
+			face = Kit.world(st.face[1], st.face[2], FLOORS[floor].z),
+			to = venue,
+			stand = true,
+		}
 	end
 	return out
 end
@@ -2147,7 +1925,7 @@ function Visit.playersNear(group)
 		own[t] = true
 	end
 	local nearest, best = nil, math.huge
-	for _, g in groups do
+	for _, g in S.groups do
 		local d = (g.centre - group.centre).Magnitude
 		if not own[g] and d < best then
 			nearest, best = g, d
@@ -2160,7 +1938,7 @@ function Visit.playersNear(group)
 		end
 	end
 	for _, player in Players:GetPlayers() do
-		local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		local h = player.Character and player.Character:FindFirstChildOfClass(N.Class.Humanoid)
 		if h and h.SeatPart and seats[h.SeatPart] then
 			table.insert(out, player)
 		end
@@ -2202,8 +1980,15 @@ function Visit.away(p, starId, spot, floor, holds, opts)
 	end
 	local venue = opts.venue or Machine.venue(p)
 	local function walk(s, stand)
-		return { kind = "Walk", points = { floorPoint(s.at, floor) }, reach = C.SpotReach,
-			face = s.face and Kit.world(s.face[1], s.face[2], F.z), to = venue, stand = stand, epoch = p.epoch }
+		return {
+			kind = Want.Walk,
+			points = { floorPoint(s.at, floor) },
+			reach = C.SpotReach,
+			face = s.face and Kit.world(s.face[1], s.face[2], F.z),
+			to = venue,
+			stand = stand,
+			epoch = p.epoch,
+		}
 	end
 	-- halt only on the star's own want (a guard's final runs under its Follow, so it is never the guard's want)
 	local want = walk(spot, false)
@@ -2216,7 +2001,14 @@ function Visit.away(p, starId, spot, floor, holds, opts)
 			slot += 1
 			local h = holds and holds[slot]
 			if h and not g.dead then
-				g.want = { kind = "Follow", leader = m, slot = slot, final = walk(h, true), stand = true, epoch = p.epoch }
+				g.want = {
+					kind = Want.Follow,
+					leader = m,
+					slot = slot,
+					final = walk(h, true),
+					stand = true,
+					epoch = p.epoch,
+				}
 			end
 		end
 	end
@@ -2255,27 +2047,33 @@ function Visit.back(p, starId)
 	local how = HouseRules.rejoin(mine, Machine.seated(p) and p.group ~= nil and m.seatTarget ~= nil,
 		Visit.inClub(p))
 	local venue = Machine.venue(p)
-	if how == "Seat" then
+	if how == N.Rejoin.Seat then
 		m.forcedSeat = nil
-		m.want = { kind = "Seat", seat = m.seatTarget, to = venue, epoch = p.epoch }
-	elseif how == "Club" then
-		m.want = { kind = "Club", epoch = p.epoch }
-	elseif how == "Stand" then
-		m.want = { kind = "Stand", epoch = p.epoch }
+		m.want = { kind = Want.Seat, seat = m.seatTarget, to = venue, epoch = p.epoch }
+	elseif how == N.Rejoin.Club then
+		m.want = { kind = Want.Club, epoch = p.epoch }
+	elseif how == N.Rejoin.Stand then
+		m.want = { kind = Want.Stand, epoch = p.epoch }
 	end
-	if how == "Party" then
+	if how == N.Rejoin.Party then
 		return
 	end
-	local stands = if how == "Seat" then Visit.standsAt(p, p.group, venue) else {}
+	local stands = if how == N.Rejoin.Seat then Visit.standsAt(p, p.group, venue) else {}
 	local slot = 0
 	for k, g in p.members do
 		if g.guard then
 			slot += 1
 			local gw = g.want
-			if not g.dead and gw and gw.kind == "Follow" and gw.leader == m then
+			if not g.dead and gw and gw.kind == Want.Follow and gw.leader == m then
 				local f = stands[k]
-				g.want = { kind = "Follow", leader = m, slot = slot, final = f, stand = f ~= nil and f.stand,
-					epoch = p.epoch }
+				g.want = {
+					kind = Want.Follow,
+					leader = m,
+					slot = slot,
+					final = f,
+					stand = f ~= nil and f.stand,
+					epoch = p.epoch,
+				}
 			end
 		end
 	end
@@ -2283,7 +2081,7 @@ end
 
 -- the party staying in its ECLIPSE leg (dancing there, not gathering to leave)
 function Visit.inClub(p)
-	return partySet[p] == true and p.state == "Stay" and p.clubVenue ~= nil and not p.regroup
+	return S.partySet[p] == true and p.state == State.Stay and p.clubVenue ~= nil and not p.regroup
 end
 
 -- the star's body lent to the club (GuestSet, 6b2 interfaces 15): the house stops driving it (no wants started, no
@@ -2313,11 +2111,11 @@ end
 function Visit.handleFor(p)
 	return {
 		seated = function()
-			return partySet[p] == true and Machine.seated(p) and p.group ~= nil
+			return S.partySet[p] == true and Machine.seated(p) and p.group ~= nil
 		end,
 		walking = function()
 			local st = p.state
-			return partySet[p] == true and (st == "Seek" or st == "ToSeats" or st == "Leave")
+			return S.partySet[p] == true and (st == State.Seek or st == State.ToSeats or st == State.Leave)
 		end,
 		leaderAt = function()
 			local m = Visit.leaderOf(p)
@@ -2390,14 +2188,21 @@ function Visit.lobbyStep(p)
 	local posts, fans = {}, 0
 	for k, m in p.members do
 		posts[k] = m.post
-		if m.post ~= "Photo" then
+		if m.post ~= N.Post.Photo then
 			fans += 1
 		end
 	end
 	local places = HouseRules.lobbyPlaces(posts, lobbyPoints(p, fans), Visit.photoPost.at)
 	setWants(p, function(m, k)
-		return { kind = "Walk", points = { places[k] }, reach = C.SpotReach, reset = true, face = Visit.greetFace,
-			stand = true, what = m.post }
+		return {
+			kind = Want.Walk,
+			points = { places[k] },
+			reach = C.SpotReach,
+			reset = true,
+			face = Visit.greetFace,
+			stand = true,
+			what = m.post,
+		}
 	end)
 end
 
@@ -2407,7 +2212,7 @@ local function arrive(p)
 	for _, m in p.members do
 		task.spawn(guestThread, m)
 	end
-	while alive and partySet[p] do
+	while S.alive and S.partySet[p] do
 		local waiting = false
 		for _, m in p.members do
 			if not m.built and not m.failed then
@@ -2419,7 +2224,7 @@ local function arrive(p)
 		end
 		task.wait(C.Tick)
 	end
-	if not alive or not partySet[p] then
+	if not S.alive or not S.partySet[p] then
 		return
 	end
 	local ready = {}
@@ -2444,7 +2249,7 @@ local function arrive(p)
 			warn("Life: party " .. p.id .. " could not call a lift: " .. tostring(res))
 		end
 	end
-	if not alive or not partySet[p] then
+	if not S.alive or not S.partySet[p] then
 		-- removed (or the script stopped) while its lift came, before it held the ticket: the ticket goes back here
 		finishArrival(p)
 		return
@@ -2454,7 +2259,7 @@ local function arrive(p)
 			-- up to n spots: a guest past the last shares one, round again. A spot with no floor under it (the car is
 			-- not there: its doors did not open at the floor within LiftWait) fails its guest, who never enters
 			local spot = ticket.spots[(k - 1) % #ticket.spots + 1]
-			local feet = NpcWalk.floorUnder(spot.Position, SNAP_ABOVE, cfg)
+			local feet = NpcWalk.floorUnder(spot.Position, SNAP_ABOVE, S.cfg)
 			if feet then
 				m.enterAt = CFrame.new(feet) * spot.Rotation
 			else
@@ -2471,7 +2276,7 @@ local function arrive(p)
 		-- car anyway at its own cap, and ArriveEntryWait bounds the wait here
 		local deadline = os.clock() + C.ArriveEntryWait
 		local waiting = true
-		while waiting and alive and os.clock() < deadline do
+		while waiting and S.alive and os.clock() < deadline do
 			waiting = false
 			for _, m in ready do
 				if not (m.entered or m.failed or m.dead) then
@@ -2505,7 +2310,7 @@ local function arriveStep(p, now)
 	-- not out of the lift by ArriveLimit (Arrive is the party's first state, so since is its start): failed and removed
 	if now - p.since >= C.ArriveLimit then
 		warn("Life: party " .. p.id .. " never came out of the lift; removed")
-		Machine.handle(p, "Failed", now, C, rng)
+		Machine.handle(p, Event.Failed, now, C, S.rng)
 		return
 	end
 	if not p.entered then
@@ -2513,7 +2318,7 @@ local function arriveStep(p, now)
 	end
 	if #p.members == 0 then
 		Visit.loss(p, "nobody came out of the lift")
-		Machine.handle(p, "Failed", now, C, rng)
+		Machine.handle(p, Event.Failed, now, C, S.rng)
 		return
 	end
 	-- out of the lift only once every guest is in the house (each enters or fails)
@@ -2529,26 +2334,36 @@ local function arriveStep(p, now)
 	end
 	if p.lobby then
 		-- the fans skip the host: straight to their places (Seek, Visit.lobbyStep)
-		Machine.handle(p, "Arrived", now, C, rng)
-		Machine.handle(p, "Greeted", now, C, rng)
+		Machine.handle(p, Event.Arrived, now, C, S.rng)
+		Machine.handle(p, Event.Greeted, now, C, S.rng)
 		return
 	end
 	if not C.Venues[Machine.venue(p)].host then
-		Machine.handle(p, "Arrived", now, C, rng)
+		Machine.handle(p, Event.Arrived, now, C, S.rng)
 		return
 	end
 	if not p.greetWalk then
 		p.greetWalk = true
 		local pts = standing(greetAt, greetDir, #p.members, POSTS.HostDesk.floor)
-		setWants(p, Visit.withGuards(p, function(_, k)
-			return { kind = "Walk", points = { pts[k] }, reach = C.SpotReach, reset = true, face = hostPost.at,
-				what = "Greet" }
-		end), true)
+		setWants(
+			p,
+			Visit.withGuards(p, function(_, k)
+				return {
+					kind = Want.Walk,
+					points = { pts[k] },
+					reach = C.SpotReach,
+					reset = true,
+					face = hostPost.at,
+					what = What.Greet,
+				}
+			end),
+			true
+		)
 		return
 	end
 	local v = verdict(p, now, C.RegroupWait)
 	if v then
-		Machine.handle(p, v, now, C, rng)
+		Machine.handle(p, v, now, C, S.rng)
 	end
 end
 
@@ -2562,8 +2377,14 @@ local function regroupStep(p, now)
 		local pts = standing(regroupAt, regroupDir, #p.members, CLUB_FLOOR)
 		local venue = p.clubVenue
 		setWants(p, function(_, k)
-			return { kind = "Walk", points = { pts[k] }, reach = C.SpotReach, reset = true, to = venue,
-				what = "Regroup" }
+			return {
+				kind = Want.Walk,
+				points = { pts[k] },
+				reach = C.SpotReach,
+				reset = true,
+				to = venue,
+				what = What.Regroup,
+			}
 		end)
 		return true
 	end
@@ -2597,7 +2418,7 @@ function Visit.clubSeek(p, venue, now)
 	if not room then
 		Visit.loss(p, string.format("no room in %s for %d members: %d VIP tiles, %d standing places, %d pit spots free"
 			.. " (%d short)", venue, #p.members, #free.Vip, #free.Stand, #free.Pit, short))
-		Machine.handle(p, "NoSeats", now, C, rng)
+		Machine.handle(p, Event.NoSeats, now, C, S.rng)
 		return
 	end
 	setWants(p, function(m, k)
@@ -2605,10 +2426,17 @@ function Visit.clubSeek(p, venue, now)
 		local i = takeSpot(free[room[k]], false)
 		Claims.claim(set.key(i), p)
 		m.spot, m.spotSet = i, set
-		return { kind = "Walk", points = { set.spots[i] }, reach = C.SpotReach, reset = true, to = venue,
-			face = djAt, what = "Spot" }
+		return {
+			kind = Want.Walk,
+			points = { set.spots[i] },
+			reach = C.SpotReach,
+			reset = true,
+			to = venue,
+			face = djAt,
+			what = What.Spot,
+		}
 	end)
-	Machine.handle(p, "Found", now, C, rng)
+	Machine.handle(p, Event.Found, now, C, S.rng)
 end
 
 local function seek(p, view, now)
@@ -2626,23 +2454,30 @@ local function seek(p, view, now)
 		local set = spotSet(p)
 		local free = freeSpots(set)
 		if #free < #p.members then
-			Machine.handle(p, "NoSeats", now, C, rng)
+			Machine.handle(p, Event.NoSeats, now, C, S.rng)
 			return
 		end
 		setWants(p, function(m)
 			local i = takeSpot(free, m.clubber and set == PIT)
 			Claims.claim(set.key(i), p)
 			m.spot = i
-			return { kind = "Walk", points = { set.spots[i] }, reach = C.SpotReach, reset = true, to = venue,
-				face = djAt, what = "Spot" }
+			return {
+				kind = Want.Walk,
+				points = { set.spots[i] },
+				reach = C.SpotReach,
+				reset = true,
+				to = venue,
+				face = djAt,
+				what = What.Spot,
+			}
 		end)
-		Machine.handle(p, "Found", now, C, rng)
+		Machine.handle(p, Event.Found, now, C, S.rng)
 		return
 	end
-	local g = Seating.choose(view, venue, p.seated or p.size, C, rng, p.zones, p.visit and p.visit.seating)
+	local g = Seating.choose(view, venue, p.seated or p.size, C, S.rng, p.zones, p.visit and p.visit.seating)
 	if not g then
 		Visit.loss(p, "no table in " .. tostring(venue) .. " for " .. tostring(p.seated or p.size))
-		Machine.handle(p, "NoSeats", now, C, rng)
+		Machine.handle(p, Event.NoSeats, now, C, S.rng)
 		return
 	end
 	-- the whole table is the party's (a room's two, for a whole celebrity group: one group joined from both); the
@@ -2668,14 +2503,14 @@ local function seek(p, view, now)
 	-- exact move, without manners or the formation
 	local function seatWant(m, seat)
 		m.seatTarget, m.forcedSeat = seat, nil
-		local bench = SeatGroups.bench(seat, cfg, NpcWalk.approaches)
-		return { kind = "Seat", seat = seat, to = venue, manners = if bench then false else nil }
+		local bench = SeatGroups.bench(seat, S.cfg, NpcWalk.approaches)
+		return { kind = Want.Seat, seat = seat, to = venue, manners = if bench then false else nil }
 	end
 	if not p.visit then
 		setWants(p, function(m, k)
 			return seatWant(m, seats[k])
 		end, true)
-		Machine.handle(p, "Found", now, C, rng)
+		Machine.handle(p, Event.Found, now, C, S.rng)
 		return
 	end
 	-- a visit: its first seated members who are no bodyguards sit, the rest stand at the table's posts (the bodyguards
@@ -2683,7 +2518,7 @@ local function seek(p, view, now)
 	local stands = Visit.standsAt(p, group, venue)
 	local sat = 0
 	local function standWant(m)
-		return stands[m.index] or { kind = "Stand", stand = true }
+		return stands[m.index] or { kind = Want.Stand, stand = true }
 	end
 	setWants(p, Visit.withGuards(p, function(m)
 		if not m.guard and sat < math.min(p.seated, #seats) then
@@ -2693,7 +2528,7 @@ local function seek(p, view, now)
 		m.seatTarget = nil
 		return standWant(m)
 	end, standWant), true)
-	Machine.handle(p, "Found", now, C, rng)
+	Machine.handle(p, Event.Found, now, C, S.rng)
 end
 
 local function toSeatsStep(p, now)
@@ -2712,7 +2547,7 @@ local function toSeatsStep(p, now)
 		if Seating.taken(seats, p, function(h)
 			return mine[h] == true
 		end) then
-			Machine.handle(p, "Taken", now, C, rng)
+			Machine.handle(p, Event.Taken, now, C, S.rng)
 			return
 		end
 	end
@@ -2720,20 +2555,20 @@ local function toSeatsStep(p, now)
 	if not v then
 		return
 	end
-	if v == "Failed" then
+	if v == Event.Failed then
 		Visit.loss(p, "nobody got to its places in " .. tostring(Machine.venue(p)))
 	end
-	if v == "Arrived" then
+	if v == Event.Arrived then
 		-- a guest who could not get to its seat is set onto it, so the party sits together
 		for _, m in p.members do
 			local w = m.want
-			if w and w.epoch == p.epoch and w.done and not w.ok and w.kind == "Seat" then
+			if w and w.epoch == p.epoch and w.done and not w.ok and w.kind == Want.Seat then
 				m.forcedSeat = w.seat
-				m.want = { kind = "Seat", seat = w.seat, force = true, to = w.to }
+				m.want = { kind = Want.Seat, seat = w.seat, force = true, to = w.to }
 			end
 		end
 	end
-	Machine.handle(p, v, now, C, rng)
+	Machine.handle(p, v, now, C, S.rng)
 end
 
 -- a guest of a seated party who is not in its seat once its walk is over (a straggler whose walk ended badly after the
@@ -2747,7 +2582,7 @@ local function seatStragglers(p)
 		if seat and m.entered and m.forcedSeat ~= seat and w and w.done and not w.away and not m.npc.humanoid.SeatPart
 		then
 			m.forcedSeat = seat
-			m.want = { kind = "Seat", seat = seat, force = true, to = Machine.venue(p) }
+			m.want = { kind = Want.Seat, seat = seat, force = true, to = Machine.venue(p) }
 		end
 	end
 end
@@ -2757,8 +2592,14 @@ local function gather(p)
 	p.waitCar = assignedCar(p.leaveFloor, leaveDir(p.leaveFloor))
 	local pts = lobbyPoints(p, #p.members)
 	setWants(p, function(_, k)
-		return { kind = "Walk", points = { pts[k].at }, reach = C.SpotReach, reset = true, face = pts[k].face,
-			what = "Gather" }
+		return {
+			kind = Want.Walk,
+			points = { pts[k].at },
+			reach = C.SpotReach,
+			reset = true,
+			face = pts[k].face,
+			what = What.Gather,
+		}
 	end, true)
 end
 
@@ -2772,7 +2613,7 @@ local function callLift(p)
 		warn("Life: party " .. p.id .. " could not call a lift: " .. tostring(ticket))
 		ticket = nil
 	end
-	if not partySet[p] then
+	if not S.partySet[p] then
 		if ticket then
 			pcall(ticket.release)
 		end
@@ -2793,10 +2634,17 @@ local function callLift(p)
 	setWants(p, function(_, k)
 		local spot = ticket.spots[k]
 		if not spot then
-			return { kind = "Stand" }
+			return { kind = Want.Stand }
 		end
-		return { kind = "Walk", points = { snap(spot.Position) }, reach = C.SpotReach, halt = true, manners = false,
-			face = spot.Position + spot.LookVector, what = "Board" }
+		return {
+			kind = Want.Walk,
+			points = { snap(spot.Position) },
+			reach = C.SpotReach,
+			halt = true,
+			manners = false,
+			face = spot.Position + spot.LookVector,
+			what = What.Board,
+		}
 	end)
 end
 
@@ -2805,18 +2653,18 @@ end
 -- point in front of its doors (the ticket's exits), warned, so none rides on with the car, a player's ride included
 local function setOut(handed, ticket)
 	local deadline = os.clock() + C.LiftWait
-	while alive and ticket.exiting() and os.clock() < deadline do
+	while S.alive and ticket.exiting() and os.clock() < deadline do
 		task.wait(C.Tick)
 	end
 	local exits = ticket.exits
-	if not alive or #exits == 0 then
+	if not S.alive or #exits == 0 then
 		return
 	end
 	for k, h in handed do
 		local npc = h.npc
 		if npc.model.Parent and ticket.aboard(npc.root.Position) then
 			local spot = exits[(k - 1) % #exits + 1]
-			local feet = NpcWalk.floorUnder(spot.Position, SNAP_ABOVE, cfg) or spot.Position
+			local feet = NpcWalk.floorUnder(spot.Position, SNAP_ABOVE, S.cfg) or spot.Position
 			warn("Life: " .. tostring(h.name) .. " set out of the lift at the street: still in the car as its doors closed")
 			NpcWalk.setOnto(npc, feet, spot.Rotation)
 		end
@@ -2828,18 +2676,18 @@ end
 -- set out (setOut); else they are removed in the car. Any of the party's stragglers (p.members) found in the shut car
 -- after all rides with them
 local function ride(p, leaving, ticket)
-	local guests = if ticket.landed then streetGuests() else nil
+	local guests = if ticket.landed then LifeLinks.streetGuests() else nil
 	task.spawn(function()
 		local ok, err = pcall(ticket.close)
 		if not ok then
 			warn("Life: party " .. p.id .. "'s lift would not close: " .. tostring(err))
 		end
-		if partySet[p] and ticket.gone() then
+		if S.partySet[p] and ticket.gone() then
 			for i = #p.members, 1, -1 do
 				local m = p.members[i]
 				if m.npc and m.npc.model.Parent and ticket.aboard(m.npc.root.Position) then
 					table.remove(p.members, i)
-					m.want = { kind = "Stand" }
+					m.want = { kind = Want.Stand }
 					table.insert(leaving, m)
 				end
 			end
@@ -2887,7 +2735,7 @@ local function board(p, ticket, now)
 		if npc and npc.model.Parent then
 			local fix = HouseRules.unblock(ticket.inDoor(npc.root), ticket.aboard(npc.root.Position))
 			local spot = ticket.spots[k]
-			if fix == "Cab" and spot then
+			if fix == N.Unblock.Cab and spot then
 				warn("Life: " .. tostring(m.name) .. " set onto its lift spot: in the doorway as the doors stopped waiting")
 				NpcWalk.setOnto(npc, snap(spot.Position), spot.Rotation)
 			elseif fix then
@@ -2898,7 +2746,7 @@ local function board(p, ticket, now)
 	local aboard, left = {}, {}
 	for _, m in p.members do
 		if m.npc and m.npc.model.Parent and ticket.aboard(m.npc.root.Position) then
-			m.want = { kind = "Stand" }
+			m.want = { kind = Want.Stand }
 			table.insert(aboard, m)
 		else
 			table.insert(left, m)
@@ -2913,7 +2761,7 @@ local function board(p, ticket, now)
 	end
 	if #left == 0 then
 		p.boarding = true
-		Machine.handle(p, "Arrived", now, C, rng)
+		Machine.handle(p, Event.Arrived, now, C, S.rng)
 		return
 	end
 	p.missed, p.missedAt = ticket, now
@@ -2937,7 +2785,7 @@ local function leaveStep(p, now)
 	end
 	if #p.members == 0 and not p.calling and not p.depart then
 		-- nobody left to take: no lift needed
-		Machine.handle(p, "Arrived", now, C, rng)
+		Machine.handle(p, Event.Arrived, now, C, S.rng)
 		return
 	end
 	if not p.depart then
@@ -2967,7 +2815,7 @@ local function leaveStep(p, now)
 		if (p.liftCalls or 0) >= C.LiftTries then
 			-- no lift took it: the last resort, out of the house where it stands
 			warn("Life: no lift took party " .. p.id .. "; removed where it stood")
-			Machine.handle(p, "Failed", now, C, rng)
+			Machine.handle(p, Event.Failed, now, C, S.rng)
 			return
 		end
 		p.calling = true
@@ -2984,44 +2832,44 @@ end
 -- what changes with the party's state: the host's queue, the service queue, the club's guests, removal
 local function changed(p, before, now)
 	p.seen = p.state
-	if before == "Greet" then
-		Staff.leave(host.m, p)
+	if before == State.Greet then
+		Staff.leave(S.host.m, p)
 	end
-	Service.drop(q, p)
+	Service.drop(S.q, p)
 	local kind = Service.JOB[p.state]
 	if kind and p.area then
-		Service.post(q, kind, p, p.area, now)
+		Service.post(S.q, kind, p, p.area, now)
 	end
 	-- the food: ordered on entering Wait; its tickets dropped once the party is past its meal, and what its guests
 	-- hold put back as they leave
-	if p.state == "Wait" and before ~= "Wait" then
+	if p.state == State.Wait and before ~= State.Wait then
 		Food.orderFood(p, now)
-	elseif (before == "Wait" or before == "Stay") and p.state ~= "Wait" and p.state ~= "Stay" then
-		Kitchen.drop(Food.kitchen, p)
+	elseif (before == State.Wait or before == State.Stay) and p.state ~= State.Wait and p.state ~= State.Stay then
+		Kitchen.drop(S.kitchen, p)
 	end
-	if p.state == "Leave" then
+	if p.state == State.Leave then
 		for _, m in p.members do
-			Food.eatDrop(m)
+			LifeLinks.eatDrop(m)
 		end
 	end
-	if before == "Stay" and p.clubVenue then
+	if before == State.Stay and p.clubVenue then
 		p.regroup, p.regrouping = true, false
 	end
-	if p.state == "Greet" and p.visit then
+	if p.state == State.Greet and p.visit then
 		Visit.gesture(p, CELEB.ArriveAnim)
 	end
-	if p.state == "Stay" and isClub(Machine.venue(p)) then
+	if p.state == State.Stay and isClub(Machine.venue(p)) then
 		local venue = Machine.venue(p)
 		p.clubVenue = venue
 		clubberStay(p, now)
 		-- a visit's bodyguards stand on their places (Visit.clubSeek) while the rest dance
 		setWants(p, function(m)
-			return if m.guard then { kind = "Stand", stand = true } else { kind = "Club" }
+			return if m.guard then { kind = Want.Stand, stand = true } else { kind = Want.Club }
 		end)
-	elseif p.state ~= "Stay" and not p.regroup then
+	elseif p.state ~= State.Stay and not p.regroup then
 		p.clubVenue = nil
 	end
-	if p.state == "Gone" then
+	if p.state == State.Gone then
 		removeParty(p, p.boarding)
 	end
 end
@@ -3042,39 +2890,49 @@ local function stepParty(p, view, now)
 	prune(p)
 	-- the party has moved on from the lift and none of its guests is still in the car: its doors may close (the
 	-- ticket's OpenHold lets the car go regardless)
-	if p.arrival and p.state ~= "Arrive" and not inArrivalCar(p) then
+	if p.arrival and p.state ~= State.Arrive and not inArrivalCar(p) then
 		finishArrival(p)
 	end
 	-- a state changed outside this step (an early leave) is caught up first
-	if p.state ~= (p.seen or "Arrive") then
-		changed(p, p.seen or "Arrive", now)
+	if p.state ~= (p.seen or State.Arrive) then
+		changed(p, p.seen or State.Arrive, now)
 	end
-	if p.entered and #p.members == 0 and p.state ~= "Arrive" and p.state ~= "Leave" and p.state ~= "Gone" then
-		Machine.handle(p, "Leave", now, C, rng)
+	if
+		p.entered
+		and #p.members == 0
+		and p.state ~= State.Arrive
+		and p.state ~= State.Leave
+		and p.state ~= State.Gone
+	then
+		Machine.handle(p, Event.Leave, now, C, S.rng)
 		if p.state ~= p.seen then
 			changed(p, p.seen, now)
 		end
 	end
 	local before = p.state
-	if before == "Arrive" then
+	if before == State.Arrive then
 		arriveStep(p, now)
-	elseif before == "Greet" then
-		Staff.arrive(host.m, p, p)
-		Machine.tick(p, now, C, rng)
-	elseif before == "Seek" then
+	elseif before == State.Greet then
+		Staff.arrive(S.host.m, p, p)
+		Machine.tick(p, now, C, S.rng)
+	elseif before == State.Seek then
 		if p.lobby then
 			Visit.lobbyStep(p)
 		else
 			seek(p, view, now)
 		end
-	elseif before == "ToSeats" then
+	elseif before == State.ToSeats then
 		toSeatsStep(p, now)
-	elseif before == "Leave" then
+	elseif before == State.Leave then
 		leaveStep(p, now)
-	elseif before ~= "Gone" and not (p.event and before == "Stay") and not (before == "Stay" and Visit.lent(p)) then
+	elseif
+		before ~= State.Gone
+		and not (p.event and before == State.Stay)
+		and not (before == State.Stay and Visit.lent(p))
+	then
 		-- an event party stays till the event ends (the controller then sends it out); a celebrity party while the club
 		-- has its star's body (the guest set) till it is back
-		Machine.tick(p, now, C, rng)
+		Machine.tick(p, now, C, S.rng)
 	end
 	if p.state ~= before then
 		changed(p, before, now)
@@ -3085,28 +2943,28 @@ end
 -- ---------------------------------------------------------------- warm start
 -- the house fills at once, each party in its seats (or on its pit spots) part-way through its stay, without walking
 local function warm(now)
-	local view = SeatGroups.view(groups, Players:GetPlayers(), function(owner)
-		return partySet[owner] == true
+	local view = SeatGroups.view(S.groups, Players:GetPlayers(), function(owner)
+		return S.partySet[owner] == true
 	end, C)
 	local starts = {}
 	-- at most the level's Cap parties fit (each holds a guest at least); a draw that can't be placed is another try
-	for _ = 1, Population.customersMax(0, seatsTotal, C, crowdScale) do
+	for _ = 1, Population.customersMax(0, S.seatsTotal, C, S.crowdScale) do
 		local customers = 0
-		for _, p in parties do
+		for _, p in S.parties do
 			customers += p.size
 		end
-		local a = Population.arrival(pop, {
+		local a = Population.arrival(S.pop, {
 			players = #Players:GetPlayers(),
 			customers = customers,
-			seats = seatsTotal,
+			seats = S.seatsTotal,
 			canSeat = function(venue, size)
 				if isClub(venue) then
 					return #freeSpots() >= size
 				end
-				return Seating.choose(view, venue, size, C, rng) ~= nil
+				return Seating.choose(view, venue, size, C, S.rng) ~= nil
 			end,
-			scale = crowdScale,
-		}, now, C, rng, true)
+			scale = S.crowdScale,
+		}, now, C, S.rng, true)
 		if a then
 			local p = newParty(a, now)
 			local venue = a.itinerary[1]
@@ -3123,7 +2981,7 @@ local function warm(now)
 					placed = true
 				end
 			else
-				local g = Seating.choose(view, venue, p.size, C, rng)
+				local g = Seating.choose(view, venue, p.size, C, S.rng)
 				if g then
 					g.npc, g.free = true, 0
 					for _, s in g.group.seats do
@@ -3135,29 +2993,29 @@ local function warm(now)
 					local seats = SeatGroups.seats(g.group)
 					for k, m in p.members do
 						local seat = seats[k]
-						local at = SeatGroups.approaches(seat, cfg, NpcWalk.approaches)[1]
+						local at = SeatGroups.approaches(seat, S.cfg, NpcWalk.approaches)[1]
 							or (seat.Position - Vector3.new(0, seat.Size.Y / 2, 0))
 						m.enterAt = facing(at, seat.Position)
 						m.at = venue
 						m.seatTarget, m.forcedSeat = seat, seat
-						m.want = { kind = "Seat", seat = seat, force = true, to = venue }
+						m.want = { kind = Want.Seat, seat = seat, force = true, to = venue }
 					end
 					placed = true
 				end
 			end
 			if placed then
-				HouseRules.warm(p, now, C, rng)
+				HouseRules.warm(p, now, C, S.rng)
 				p.entered, p.seen = true, p.state
-				if p.state == "Wait" then
+				if p.state == State.Wait then
 					Food.orderFood(p, now)
-				elseif p.state == "Stay" then
+				elseif p.state == State.Stay then
 					p.warmServe = true -- its food is laid by kitchenStep once the food runtime is up (FoodBus.keyOf)
 				end
 				if isClub(venue) then
 					p.clubVenue = venue
 					clubberStay(p, now)
 					setWants(p, function()
-						return { kind = "Club" }
+						return { kind = Want.Club }
 					end)
 				end
 				for _, m in p.members do
@@ -3171,7 +3029,7 @@ local function warm(now)
 	-- the guests' builds, spread out
 	task.spawn(function()
 		for _, m in starts do
-			if not alive then
+			if not S.alive then
 				return
 			end
 			task.spawn(guestThread, m)
@@ -3186,30 +3044,42 @@ Food.jobGroup = function(job)
 	if type(job.party) == "table" then
 		return job.party.group
 	end
-	return (job.ticket and Food.ticketGroup[job.ticket]) or visitGroup[job.party]
+	return (job.ticket and S.ticketGroup[job.ticket]) or S.visitGroup[job.party]
 end
 
 -- a server's walk for its state's goal; every one halts (walkWant's halt) once a newer want replaces it, which happens
 -- only when the server's state changes, so a server turning for a bill (Staff's preemption) leaves its walk at once
 local function serverWant(s, goal)
 	local postFloor = POSTS[s.entry.post].floor
-	if goal == "Pickup" then
-		return { kind = "Walk", points = { s.pickup }, reach = C.SpotReach, what = "Pickup", halt = true }
-	elseif goal == "Ride" then
+	if goal == N.Goal.Pickup then
+		return { kind = Want.Walk, points = { s.pickup }, reach = C.SpotReach, what = What.Pickup, halt = true }
+	elseif goal == N.Goal.Ride then
 		-- up from the kitchen's floor: with a ride-along tray (s.m.ride its ticket) from the lift, where it loaded, to the
 		-- tray's floor; for a ride-along Bill (no ticket) by the landing, to the bill's floor (job.ride)
-		local t = s.m.ride and Kitchen.get(Food.kitchen, s.m.ride)
+		local t = s.m.ride and Kitchen.get(S.kitchen, s.m.ride)
 		local to = if s.m.ride then t and t.floor else s.m.job and s.m.job.ride
-		return { kind = "Ride", from = MAIN, to = to or Food.floorAt(s.npc.root.Position), ticket = s.m.ride,
-			landing = s.m.ride == nil }
-	elseif goal == "Post" and s.m.away and Food.floorAt(s.npc.root.Position) ~= postFloor then
+		return {
+			kind = Want.Ride,
+			from = MAIN,
+			to = to or LifeGeo.floorAt(s.npc.root.Position),
+			ticket = s.m.ride,
+			landing = s.m.ride == nil,
+		}
+	elseif goal == N.Goal.Post and s.m.away and LifeGeo.floorAt(s.npc.root.Position) ~= postFloor then
 		-- home from the floor it rode to
-		return { kind = "Ride", from = Food.floorAt(s.npc.root.Position), to = postFloor, home = true }
-	elseif goal == "Post" then
-		return { kind = "Walk", points = { s.post.at }, reach = C.SpotReach, reset = true, face = s.post.face,
-			what = "Post", halt = true }
-	elseif goal == "Lift" then
-		return { kind = "Walk", points = { Food.liftLoad() }, reach = C.SpotReach, what = "Lift", halt = true }
+		return { kind = Want.Ride, from = LifeGeo.floorAt(s.npc.root.Position), to = postFloor, home = true }
+	elseif goal == N.Goal.Post then
+		return {
+			kind = Want.Walk,
+			points = { s.post.at },
+			reach = C.SpotReach,
+			reset = true,
+			face = s.post.face,
+			what = What.Post,
+			halt = true,
+		}
+	elseif goal == N.Goal.Lift then
+		return { kind = Want.Walk, points = { Food.liftLoad() }, reach = C.SpotReach, what = What.Lift, halt = true }
 	end
 	-- the table, the job's party's or the visited one: behind its seats (ServeGap past each back edge, where a body
 	-- fits: NpcWalk.floorBy and clear), by turns with the seats' own approaches (a wall-backed booth or bench has no
@@ -3224,7 +3094,7 @@ local function serverWant(s, goal)
 		for _, seat in group.seats do
 			local back = flat(seat.CFrame.LookVector)
 			if back.Magnitude > 1e-3 and seat.Parent then
-				local near = NpcWalk.approaches(seat, cfg)
+				local near = NpcWalk.approaches(seat, S.cfg)
 				local level = -math.huge
 				for _, a in near do
 					level = math.max(level, a.Y)
@@ -3232,8 +3102,8 @@ local function serverWant(s, goal)
 				local function onLevel(p)
 					return p.Y >= level - C.StandStep
 				end
-				local p = NpcWalk.floorBy(seat, -back.Unit * (seat.Size.Z / 2 + C.ServeGap), cfg)
-				if p and onLevel(p) and NpcWalk.clear(p, cfg) then
+				local p = NpcWalk.floorBy(seat, -back.Unit * (seat.Size.Z / 2 + C.ServeGap), S.cfg)
+				if p and onLevel(p) and NpcWalk.clear(p, S.cfg) then
 					table.insert(behind, p)
 				end
 				for _, a in near do
@@ -3250,11 +3120,11 @@ local function serverWant(s, goal)
 		table.sort(behind, nearer)
 		table.sort(beside, nearer)
 	end
-	local wide = 2 * (if group and C.NarrowVenues[group.venue] then narrowCfg else cfg).AgentRadius
+	local wide = 2 * (if group and C.NarrowVenues[group.venue] then S.narrowCfg else S.cfg).AgentRadius
 	local function split(list)
 		local roomy, tight = {}, {}
 		for _, p in list do
-			table.insert(if NpcWalk.clear(p, cfg, wide) then roomy else tight, p)
+			table.insert(if NpcWalk.clear(p, S.cfg, wide) then roomy else tight, p)
 		end
 		return roomy, tight
 	end
@@ -3266,34 +3136,44 @@ local function serverWant(s, goal)
 	end
 	-- on a floor with a route (FoodBus.setRoute) the walk follows it; off its post's floor (a rider) a walk that gives
 	-- up is set onto its first point, so a ridden tray is always served
-	local here = Food.floorAt(s.npc.root.Position)
+	local here = LifeGeo.floorAt(s.npc.root.Position)
 	local path, hops = nil, nil
 	if points[1] then
 		path, hops = FoodBus.route(here, s.npc, s.npc.root.Position, points[1])
 	end
-	return { kind = "Walk", points = points, reach = C.SitReach, to = group and group.venue,
-		face = group and group.centre, what = "Table", halt = true, reset = here ~= postFloor or nil,
-		path = path, hops = hops }
+	return {
+		kind = Want.Walk,
+		points = points,
+		reach = C.SitReach,
+		to = group and group.venue,
+		face = group and group.centre,
+		what = What.Table,
+		halt = true,
+		reset = here ~= postFloor or nil,
+		path = path,
+		hops = hops,
+	}
 end
 
 -- the animation over a server's walk or stand: the tray from the pickup to the table, the tablet while acting
 local function serverAnim(s)
 	local job = s.m.job
-	if s.kitchen or (s.bar and (s.m.state == "AtPost" or Staff.acting(s.m) == "Plate")) then
+	if s.kitchen or (s.bar and (s.m.state == N.Server.AtPost or Staff.acting(s.m) == N.Job.Plate)) then
 		-- a cook and the pass: what they act on, the tray to the lift, else their Work loop as the idle fill; a
 		-- bartender the same at its post (its Plate is the make); walking a drink out it animates as a server
 		local acting, work = Staff.acting(s.m), C.Work[s.entry.work]
-		if acting == "Plate" and s.plateSince ~= s.m.since then
-			s.plateSince, s.plateAnim = s.m.since, Machine.pick(work.anims, rng)
+		if acting == N.Job.Plate and s.plateSince ~= s.m.since then
+			s.plateSince, s.plateAnim = s.m.since, Machine.pick(work.anims, S.rng)
 		end
-		if acting == "Cook" or acting == "Plate" then
-			return if acting == "Cook" then "Cook" else s.plateAnim
-		elseif acting == "Lift" then
+		if acting == N.Job.Cook or acting == N.Job.Plate then
+			return if acting == N.Job.Cook then N.Anim.Cook else s.plateAnim
+		elseif acting == N.Job.Lift then
 			return C.StaffAct.Lift
-		elseif s.m.state == "ToLift" then
-			return "CarryTray"
+		elseif s.m.state == N.Server.ToLift then
+			return N.Anim.CarryTray
 		elseif os.clock() >= (s.fillUntil or 0) then
-			s.fillAnim, s.fillUntil = Machine.pick(work.anims, rng), os.clock() + rng:NextNumber(work.gap[1], work.gap[2])
+			s.fillAnim, s.fillUntil =
+				Machine.pick(work.anims, S.rng), os.clock() + S.rng:NextNumber(work.gap[1], work.gap[2])
 		end
 		return s.fillAnim
 	end
@@ -3302,10 +3182,10 @@ local function serverAnim(s)
 	end
 	if os.clock() < (s.unloadUntil or 0) then
 		return C.StaffAct.Unload -- taking its tray off the service car at the pickup
-	elseif s.m.state == "Acting" then
+	elseif s.m.state == N.Server.Acting then
 		return C.StaffAct[job.kind]
-	elseif job.kind == "Carry" or job.kind == "Lift" then
-		return if s.m.state == "ToTable" or s.m.state == "ToLift" then "CarryTray" else nil
+	elseif job.kind == N.Job.Carry or job.kind == N.Job.Lift then
+		return if s.m.state == N.Server.ToTable or s.m.state == N.Server.ToLift then N.Anim.CarryTray else nil
 	end
 	return nil
 end
@@ -3315,16 +3195,16 @@ local function serverStep(s, now)
 	local w = s.want
 	if w and w.done and w.since == s.m.since then
 		s.want = nil
-		Staff.handle(s.m, if w.ok then "Arrived" else "Failed", now, q, C)
+		Staff.handle(s.m, if w.ok then N.StaffEvent.Arrived else N.StaffEvent.Failed, now, S.q, C)
 	end
-	local done = Staff.update(s.m, q, now, C)
-	if done and partySet[done.party] then
-		Machine.handle(done.party, done.event, now, C, rng)
+	local done = Staff.update(s.m, S.q, now, C)
+	if done and S.partySet[done.party] then
+		Machine.handle(done.party, done.event, now, C, S.rng)
 	end
 	-- the machine moved on: a new walk to its goal, if it has one
 	if s.m.since ~= s.since then
 		s.since = s.m.since
-		if s.m.state == "ToTable" and #s.m.carry > 1 then
+		if s.m.state == N.Server.ToTable and #s.m.carry > 1 then
 			-- two trays: the nearer table's first
 			local best, bestD = nil, math.huge
 			for _, j in s.m.carry do
@@ -3340,14 +3220,17 @@ local function serverStep(s, now)
 		end
 		-- at the pickup (waiting there for the car, or leaving it with the trays): a tray on the car's rack is asked off,
 		-- and the unload plays as the server leaves with a lower-floor tray
-		if (s.prevState == "ToPickup" or s.prevState == "AtPickup" or s.prevState == "Riding") and Food.liftCar() then
+		if
+			(s.prevState == N.Server.ToPickup or s.prevState == N.Server.AtPickup or s.prevState == N.Server.Riding)
+			and LifeLinks.liftCar()
+		then
 			for _, j in s.m.carry do
-				local t = j.ticket and Kitchen.get(Food.kitchen, j.ticket)
-				if t and t.lift and s.m.state == "ToTable" then
+				local t = j.ticket and Kitchen.get(S.kitchen, j.ticket)
+				if t and t.lift and s.m.state == N.Server.ToTable then
 					s.unloadUntil = os.clock() + C.ActTime.Lift
 				end
-				if t and Food.aboard[t.id] then
-					Food.toUnload[t.id] = true -- kitchenStep takes it off the rack, calling the car till it can
+				if t and S.aboard[t.id] then
+					S.toUnload[t.id] = true -- kitchenStep takes it off the rack, calling the car till it can
 				end
 			end
 		end
@@ -3359,26 +3242,32 @@ local function serverStep(s, now)
 		end
 	end
 	-- a server acting at a grill table now and then flips a neglected piece there (decision 5)
-	if FoodBus.help and not s.kitchen and s.m.state == "Acting" and s.m.job and s.m.job.kind ~= "Lift"
-		and s.m.job.kind ~= "Plate"
+	if
+		FoodBus.help
+		and not s.kitchen
+		and s.m.state == N.Server.Acting
+		and s.m.job
+		and s.m.job.kind ~= N.Job.Lift
+		and s.m.job.kind ~= N.Job.Plate
 		and s.helped ~= s.m.since then
 		s.helped = s.m.since
 		local g = s.m.job and Food.jobGroup(s.m.job)
 		local key = g and FoodBus.keyOf(g.seats[1])
-		if key and rng:NextNumber() < Kit.Food.Table.HelpChance then
+		if key and S.rng:NextNumber() < Kit.Food.Table.HelpChance then
 			FoodBus.help(key)
 		end
 	end
 	-- a once-off act plays once per state (overlay replays a once-off it is handed again)
 	local anim = serverAnim(s)
-	local key = if anim and C.Once[anim] then anim .. ":" .. tostring(s.m.since) else nil
+	local key = if anim and C.Once[anim] then anim .. N.Key.Sep .. tostring(s.m.since) else nil
 	if not key or key ~= s.onceKey then
 		s.onceKey = key
 		overlay(s.npc, anim)
 	end
 	-- a tray in hand, from the job (a Carry walked to its table, a tray walked to the lift), whatever the animation (the
 	-- unload's plays as it leaves the pickup): right of way among the walkers
-	local carrying = (s.m.state == "ToTable" and #s.m.carry > 0) or (s.m.state == "ToLift" and s.m.job ~= nil)
+	local carrying = (s.m.state == N.Server.ToTable and #s.m.carry > 0)
+		or (s.m.state == N.Server.ToLift and s.m.job ~= nil)
 	s.npc.model:SetAttribute(C.CarryAttribute, if carrying then true else nil)
 	-- a server acting at a table, a cook at the line, the pass at its counter: a standing obstacle to the walkers
 	s.npc.model:SetAttribute(C.BusyAttribute, if Staff.acting(s.m) ~= nil then true else nil)
@@ -3386,7 +3275,7 @@ end
 
 -- the roles that work the kitchen's line and pass (Kit.Npc.JobRoles' Cook and Plate takers but the bars' own)
 Food.KITCHEN_ROLES = {}
-for _, kind in { "Cook", "Plate" } do
+for _, kind in { N.Job.Cook, N.Job.Plate } do
 	for role in C.JobRoles[kind] do
 		Food.KITCHEN_ROLES[role] = role ~= Food.FOOD.Bar.Role or nil
 	end
@@ -3415,8 +3304,8 @@ local function workLoop(r)
 	-- pickup and to the post (set onto it if that walk gives up), held there again. The legs between the post and the
 	-- pickup walk straight where no path is found (the cart's strip is narrower than the path agent)
 	local function errandWalk()
-		local t = errand.targets[rng:NextInteger(1, #errand.targets)]
-		local folder = find(building, t.zone)
+		local t = errand.targets[S.rng:NextInteger(1, #errand.targets)]
+		local folder = find(S.building, t.zone)
 		local seats = {}
 		for _, d in if folder then folder:GetDescendants() else {} do
 			if d:IsA("Seat") then
@@ -3435,8 +3324,8 @@ local function workLoop(r)
 		if #seats == 0 then
 			return
 		end
-		local seat = seats[rng:NextInteger(1, #seats)]
-		local points = NpcWalk.approaches(seat, cfg)
+		local seat = seats[S.rng:NextInteger(1, #seats)]
+		local points = NpcWalk.approaches(seat, S.cfg)
 		if #points == 0 then
 			return
 		end
@@ -3461,16 +3350,18 @@ local function workLoop(r)
 	end
 	local current = nil
 	r.npc.model:SetAttribute(C.BusyAttribute, true) -- working its post: a standing obstacle to the walkers
-	while alive and r.npc.model.Parent do
-		local name = if work.rotate then HouseRules.pickOther(work.anims, current, rng) else Machine.pick(work.anims, rng)
+	while S.alive and r.npc.model.Parent do
+		local name = if work.rotate
+			then HouseRules.pickOther(work.anims, current, S.rng)
+			else Machine.pick(work.anims, S.rng)
 		current = name
 		if work.whole then
 			setAction(r.npc, name and wholeTrack(r.npc, name))
 		else
 			overlay(r.npc, name)
 		end
-		task.wait(rng:NextNumber(work.gap[1], work.gap[2]))
-		if errand and errand.on and pickup and rng:NextNumber() < errand.chance then
+		task.wait(S.rng:NextNumber(work.gap[1], work.gap[2]))
+		if errand and errand.on and pickup and S.rng:NextNumber() < errand.chance then
 			local ok, err = pcall(errandWalk)
 			if not ok then
 				warn("Life: " .. tostring(r.name) .. "'s errand: " .. tostring(err))
@@ -3481,12 +3372,12 @@ local function workLoop(r)
 end
 
 local function staffMain(r, look)
-	local npc = makeBody(look, r.name, "staff")
-	if not npc or not alive then
+	local npc = makeBody(look, r.name, N.Group.Staff)
+	if not npc or not S.alive then
 		return
 	end
 	r.npc = npc
-	local ok, err = pcall(NpcBody.enter, npc, facing(r.post.at, r.post.face), house)
+	local ok, err = pcall(NpcBody.enter, npc, facing(r.post.at, r.post.face), S.house)
 	if not ok then
 		warn("Life: " .. tostring(r.name) .. " could not enter: " .. tostring(err))
 		npc.model:Destroy()
@@ -3495,7 +3386,7 @@ local function staffMain(r, look)
 	local e = r.entry
 	-- a bartender whose roster zones cover a bar's lane works the queue there; one with none keeps its work loop
 	local bar = e.role == Food.FOOD.Bar.Role and e.zones ~= nil
-	if e.role == "Server" or Food.KITCHEN_ROLES[e.role] or bar then
+	if e.role == N.Role.Server or Food.KITCHEN_ROLES[e.role] or bar then
 		hold(npc, false)
 		local zones = zoneSet(e.zones or {})
 		if Food.KITCHEN_ROLES[e.role] or e.runner then
@@ -3507,13 +3398,13 @@ local function staffMain(r, look)
 		r.since = r.m.since
 		local pickup = PICKUPS[e.pickup]
 		r.pickup = if pickup then place(pickup, 1, 1).at else r.post.at
-		table.insert(servers, r)
+		table.insert(S.servers, r)
 		walkerLoop(r, animateOnly)
 	else
 		hold(npc, true)
 		animate(npc)
-		if e.role == "Host" then
-			host.npc = npc
+		if e.role == N.Role.Host then
+			S.host.npc = npc
 		else
 			workLoop(r)
 		end
@@ -3553,18 +3444,17 @@ local function spawnStaff()
 		local pool, k = HouseLooks.STAFF[e.look], lookOf[idx]
 		local look = if pool and k then pool[k] else nil
 		local r = { name = e.name, entry = e, post = post }
-		table.insert(staff, r)
+		table.insert(S.staff, r)
 		task.spawn(staffMain, r, look)
 		task.wait(C.SpawnGap)
 	end
 end
 
 -- ---------------------------------------------------------------- the host
-local inCore = {} -- player -> inside the main lift core at the last pass
 
 Players.PlayerRemoving:Connect(function(player)
-	inCore[player] = nil
-	Staff.leave(host.m, player)
+	S.inCore[player] = nil
+	Staff.leave(S.host.m, player)
 	if StaffBus.clockOut then
 		pcall(StaffBus.clockOut, player)
 	end
@@ -3573,37 +3463,37 @@ end)
 local function hostStep(now)
 	-- a player stepping out of the main lift core onto the hall is queued; one who walked on out of reach is skipped
 	for _, player in Players:GetPlayers() do
-		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local root = player.Character and player.Character:FindFirstChild(N.Inst.HumanoidRootPart)
 		if root then
 			local inside = within(root.Position, coreMin, coreMax)
-			if inCore[player] and not inside then
-				Staff.arrive(host.m, player, nil)
+			if S.inCore[player] and not inside then
+				Staff.arrive(S.host.m, player, nil)
 			end
-			inCore[player] = inside
+			S.inCore[player] = inside
 			if (flat(root.Position) - flat(hostPost.at)).Magnitude > C.GreetReach then
-				Staff.leave(host.m, player)
+				Staff.leave(S.host.m, player)
 			end
 		end
 	end
-	local done = Staff.updateHost(host.m, now, C)
+	local done = Staff.updateHost(S.host.m, now, C)
 	if done then
-		if partySet[done.party] then
-			Machine.handle(done.party, "Greeted", now, C, rng)
+		if S.partySet[done.party] then
+			Machine.handle(done.party, Event.Greeted, now, C, S.rng)
 		end
-		if host.npc then
-			overlay(host.npc, nil)
+		if S.host.npc then
+			overlay(S.host.npc, nil)
 		end
 	end
 	-- a greeting begins: the bow, and the line over the host on every client (not while it leads a party away)
-	local current = host.m.current
-	if current and current ~= host.greeting and host.npc and not host.leading then
-		overlay(host.npc, "Bow")
-		local head = host.npc.model:FindFirstChild("Head")
+	local current = S.host.m.current
+	if current and current ~= S.host.greeting and S.host.npc and not S.host.leading then
+		overlay(S.host.npc, N.Anim.Bow)
+		local head = S.host.npc.model:FindFirstChild(N.Inst.Head)
 		if head then
-			hostLine:FireAllClients(head)
+			S.hostLine:FireAllClients(head)
 		end
 	end
-	host.greeting = current
+	S.host.greeting = current
 end
 
 -- the host's lead (brief 29, HostDesk): asked to lead a party or an invitee to a seat on its floor, the host walks to
@@ -3611,17 +3501,17 @@ end
 -- facing the greeting spot again, one lead at a time; no host, or one already leading, sends instead (false). A host
 -- desk that fails to load is warned about and the house runs on without the lead
 xpcall(function()
-	require(DalbitNpcs:WaitForChild("HostDesk")).setLeader(function(seat)
-		local npc = host.npc
-		if not npc or host.leading or not npc.model.Parent then
+	require(DalbitNpcs:WaitForChild(N.Module.HostDesk)).setLeader(function(seat)
+		local npc = S.host.npc
+		if not npc or S.host.leading or not npc.model.Parent then
 			return false
 		end
-		host.leading = true
+		S.host.leading = true
 		task.spawn(function()
-			local r = { name = "Host", npc = npc }
+			local r = { name = N.Role.Host, npc = npc }
 			local fine, err = pcall(function()
 				hold(npc, false)
-				local points = SeatGroups.approaches(seat, cfg, NpcWalk.approaches)
+				local points = SeatGroups.approaches(seat, S.cfg, NpcWalk.approaches)
 				for k = 1, math.min(#points, C.TargetTries) do
 					if go(r, points[k], C.SitReach) then
 						break
@@ -3629,7 +3519,7 @@ xpcall(function()
 				end
 				task.wait(Kit.Party.LeadPause)
 				if not go(r, hostPost.at, C.SpotReach) then
-					setOnto(r, hostPost.at, hostPost.face, "no walk back", "Post")
+					setOnto(r, hostPost.at, hostPost.face, "no walk back", What.Post)
 				end
 				face(r, hostPost.face)
 			end)
@@ -3640,7 +3530,7 @@ xpcall(function()
 				hold(npc, true)
 				animate(npc)
 			end
-			host.leading = false
+			S.host.leading = false
 		end)
 		return true
 	end)
@@ -3672,7 +3562,7 @@ end
 -- (Food.seatGroup) whose area is its place (specPlace): a roster entry covering that place serves it
 function Food.orderAt(seat, specPlace)
 	local g = nil
-	for _, group in groups do
+	for _, group in S.groups do
 		if table.find(group.seats, seat) then
 			g = group
 			break
@@ -3703,12 +3593,23 @@ FoodBus.order = function(spec)
 			return nil
 		end
 	end
-	local tickets = Kitchen.order(Food.kitchen, { owner = spec.owner, key = spec.key,
-		zone = area or Kitchen.lane(Food.FOOD, place) or (rides and Food.FOOD.RideZone), floor = floor,
-		items = spec.items,
-		isPlayer = true, payload = spec.payload, place = place, seat = spec.seat }, os.clock())
+	local tickets = Kitchen.order(
+		S.kitchen,
+		{
+			owner = spec.owner,
+			key = spec.key,
+			zone = area or Kitchen.lane(Food.FOOD, place) or (rides and Food.FOOD.RideZone),
+			floor = floor,
+			items = spec.items,
+			isPlayer = true,
+			payload = spec.payload,
+			place = place,
+			seat = spec.seat,
+		},
+		os.clock()
+	)
 	for _, t in tickets do
-		Food.ticketGroup[t.id] = if t.lane == Food.FOOD.Zone then g else Food.seatGroup(spec.seat, g)
+		S.ticketGroup[t.id] = if t.lane == Food.FOOD.Zone then g else Food.seatGroup(spec.seat, g)
 	end
 	return tickets
 end
@@ -3719,24 +3620,31 @@ end
 -- those classes, or a plated tray for another floor)
 FoodBus.move = function(t, classes, key, seat, specPlace)
 	local now = os.clock()
-	local moving = if classes then Kitchen.split(Food.kitchen, t, classes, now) else t
+	local moving = if classes then Kitchen.split(S.kitchen, t, classes, now) else t
 	if not moving then
 		return nil
 	end
 	if moving ~= t then
-		Food.ticketGroup[moving.id] = Food.ticketGroup[t.id]
+		S.ticketGroup[moving.id] = S.ticketGroup[t.id]
 	end
 	local g, area, floor, rides, place = Food.orderAt(seat, specPlace)
 	local zone = area or Kitchen.lane(Food.FOOD, place) or (rides and Food.FOOD.RideZone)
-	if not zone or not Kitchen.rekey(Food.kitchen, moving, { key = key, seat = seat, zone = zone, floor = floor,
-		place = place }, now) then
+	if
+		not zone
+		or not Kitchen.rekey(
+			S.kitchen,
+			moving,
+			{ key = key, seat = seat, zone = zone, floor = floor, place = place },
+			now
+		)
+	then
 		return nil
 	end
-	Food.ticketGroup[moving.id] = if moving.lane == Food.FOOD.Zone then g else Food.seatGroup(seat, g)
+	S.ticketGroup[moving.id] = if moving.lane == Food.FOOD.Zone then g else Food.seatGroup(seat, g)
 	local job = moving.job
-	if job and job.kind == "Carry" then
-		for _, s in servers do
-			if s.m.state == "ToTable" and table.find(s.m.carry, job) then
+	if job and job.kind == N.Job.Carry then
+		for _, s in S.servers do
+			if s.m.state == N.Server.ToTable and table.find(s.m.carry, job) then
 				s.since = nil -- its walk is planned again, to the new table
 			end
 		end
@@ -3756,11 +3664,17 @@ FoodBus.bill = function(seat)
 	if not g or not zone then
 		return false
 	end
-	local key = "Bill:" .. g.key
-	visitGroup[key] = g
-	Service.drop(q, key)
-	Service.post(q, "Bill", key, zone, os.clock(), { priority = C.Priority.Bill,
-		ride = if zone ~= area then floor else nil })
+	local key = N.Key.Bill .. g.key
+	S.visitGroup[key] = g
+	Service.drop(S.q, key)
+	Service.post(
+		S.q,
+		N.Job.Bill,
+		key,
+		zone,
+		os.clock(),
+		{ priority = C.Priority.Bill, ride = if zone ~= area then floor else nil }
+	)
 	return true
 end
 
@@ -3768,32 +3682,32 @@ end
 -- tray sends its party Served; loads that ended go into the service lift's car where there is one
 function Food.deliver(tray, now, warm)
 	local owner = tray.owner
-	if partySet[owner] then
+	if S.partySet[owner] then
 		owner.fed = true
 		if tray.complete and not warm then
-			Machine.handle(owner, "Served", now, C, rng)
+			Machine.handle(owner, Event.Served, now, C, S.rng)
 		end
 	end
-	Food.ticketGroup[tray.ticket] = nil
+	S.ticketGroup[tray.ticket] = nil
 	local out = table.clone(tray)
 	out.owner = if typeof(owner) == "Instance" then owner else nil
 	FoodBus.Delivered:Fire(out)
 end
 
 function Food.kitchenStep(now)
-	local delivered, loaded = Kitchen.update(Food.kitchen, now)
+	local delivered, loaded = Kitchen.update(S.kitchen, now)
 	for _, tray in delivered do
 		Food.deliver(tray, now, false)
 	end
 	-- a warm-started party part-way through its stay has its meal on the table already (Kitchen.served), laid once
 	-- the food runtime is up to place it
 	if FoodBus.keyOf then
-		for _, p in parties do
+		for _, p in S.parties do
 			if p.warmServe then
 				p.warmServe = nil
-				local spec = p.state == "Stay" and Food.foodSpec(p)
+				local spec = p.state == State.Stay and Food.foodSpec(p)
 				if spec then
-					for _, tray in Kitchen.served(Food.kitchen, spec, now) do
+					for _, tray in Kitchen.served(S.kitchen, spec, now) do
 						Food.deliver(tray, now, true)
 					end
 				end
@@ -3803,46 +3717,46 @@ function Food.kitchenStep(now)
 	-- the service car (ServiceLift): a loaded tray goes on its rack, tried each step (load calls the car to the
 	-- kitchen until it stands open there; the ride is timed from boarding), and comes off at the pickup the same way;
 	-- a tray the ride timer arrived first, or one whose party left, comes off when the car next opens there
-	local lift = Food.liftCar()
+	local lift = LifeLinks.liftCar()
 	if lift then
 		for _, t in loaded do
-			Food.toLoad[t.id] = t.floor
+			S.toLoad[t.id] = t.floor
 		end
-		for id, floor in table.clone(Food.toLoad) do
-			local t = Kitchen.get(Food.kitchen, id)
-			if not t or t.stage ~= "ride" then
-				Food.toLoad[id], Food.rideLoad[id] = nil, nil
-			elseif t.rider ~= nil and not Food.rideLoad[id] then
+		for id, floor in table.clone(S.toLoad) do
+			local t = Kitchen.get(S.kitchen, id)
+			if not t or t.stage ~= N.Stage.Ride then
+				S.toLoad[id], S.rideLoad[id] = nil, nil
+			elseif t.rider ~= nil and not S.rideLoad[id] then
 				-- a ride-along tray waits for its rider's car (Food.ride), so both ride in it
 				continue
 			else
-				local tray = Food.trays[id] or (FoodBus.trayFor and FoodBus.trayFor(id))
-				Food.trays[id] = tray
+				local tray = S.trays[id] or (FoodBus.trayFor and FoodBus.trayFor(id))
+				S.trays[id] = tray
 				local ok, on = pcall(lift.load, MAIN, floor, tray, tostring(id))
 				if ok and on then
-					Food.toLoad[id], Food.trays[id], Food.rideLoad[id] = nil, nil, nil
-					Food.aboard[id] = true
-					Kitchen.boarded(Food.kitchen, id, now)
+					S.toLoad[id], S.trays[id], S.rideLoad[id] = nil, nil, nil
+					S.aboard[id] = true
+					Kitchen.boarded(S.kitchen, id, now)
 				end
 			end
 		end
-		for id in Food.aboard do
-			if not Kitchen.get(Food.kitchen, id) then
-				Food.toUnload[id] = true -- its party left: off the rack all the same
+		for id in S.aboard do
+			if not Kitchen.get(S.kitchen, id) then
+				S.toUnload[id] = true -- its party left: off the rack all the same
 			end
 		end
-		for id in table.clone(Food.toUnload) do
+		for id in table.clone(S.toUnload) do
 			local ok, tray = pcall(lift.unload, tostring(id))
 			if ok and tray then
 				tray:Destroy()
-				Food.toUnload[id], Food.aboard[id] = nil, nil
+				S.toUnload[id], S.aboard[id] = nil, nil
 			end
 		end
 	end
-	for id, tray in table.clone(Food.trays) do
-		if not Food.toLoad[id] then
+	for id, tray in table.clone(S.trays) do
+		if not S.toLoad[id] then
 			tray:Destroy()
-			Food.trays[id] = nil
+			S.trays[id] = nil
 		end
 	end
 end
@@ -3852,16 +3766,16 @@ function Food.grillStep()
 	if not FoodBus.npcGrill then
 		return
 	end
-	for _, p in parties do
-		if p.grillKey == nil and p.group and (p.state == "Wait" or p.state == "Stay") then
+	for _, p in S.parties do
+		if p.grillKey == nil and p.group and (p.state == State.Wait or p.state == State.Stay) then
 			p.grillKey = FoodBus.keyOf(p.group.seats[1]) -- one seated before the grills were registered
 		end
-		if p.grillKey and (p.state == "Wait" or p.state == "Stay") and #p.members > 0 then
-			for _, a in FoodBus.npcGrill(p.grillKey, rng) do
-				local m = p.members[rng:NextInteger(1, #p.members)]
+		if p.grillKey and (p.state == State.Wait or p.state == State.Stay) and #p.members > 0 then
+			for _, a in FoodBus.npcGrill(p.grillKey, S.rng) do
+				local m = p.members[S.rng:NextInteger(1, #p.members)]
 				if m.npc and m.npc.humanoid.SeatPart then
 					local g = C.GrillAnim[a.kind]
-					overlay(m.npc, if type(g) == "table" then g[rng:NextInteger(1, #g)] else g)
+					overlay(m.npc, if type(g) == "table" then g[S.rng:NextInteger(1, #g)] else g)
 					m.nextActivity = os.clock() + C.GrillActTime
 				end
 			end
@@ -3871,7 +3785,7 @@ end
 
 -- clocking in (StaffBus): the NPC walks to its floor's service door and is parked in ServerStorage till clock-out
 Food.parked = Instance.new("Folder")
-Food.parked.Name = "DalbitHouseParked"
+Food.parked.Name = N.Inst.DalbitHouseParked
 Food.parked.Parent = ServerStorage
 script.Destroying:Connect(function()
 	Food.parked:Destroy()
@@ -3885,23 +3799,23 @@ function Food.freshMachine(r)
 end
 StaffBus.clockIn = function(taker, role)
 	local free = {}
-	for _, r in servers do
+	for _, r in S.servers do
 		if r.m and r.npc and not r.retired and not r.m.away then
 			table.insert(free, r)
 		end
 	end
-	local r = StaffBus.take(Food.staffBook, taker, free, role)
+	local r = StaffBus.take(S.staffBook, taker, free, role)
 	if not r or r.retired then
 		return r and r.name
 	end
 	r.retired = true
-	Service.giveBack(q, r)
+	Service.giveBack(S.q, r)
 	Food.freshMachine(r)
 	overlay(r.npc, nil)
-	local want = { kind = "Walk", points = { Food.doorOf(r) }, reach = C.SpotReach, reset = true }
+	local want = { kind = Want.Walk, points = { Food.doorOf(r) }, reach = C.SpotReach, reset = true }
 	r.want = want
 	task.spawn(function()
-		while r.retired and not want.done and alive do
+		while r.retired and not want.done and S.alive do
 			task.wait(C.Tick)
 		end
 		if r.retired and r.npc.model.Parent then
@@ -3912,19 +3826,18 @@ StaffBus.clockIn = function(taker, role)
 	return r.name
 end
 StaffBus.clockOut = function(taker)
-	local r = StaffBus.give(Food.staffBook, taker)
+	local r = StaffBus.give(S.staffBook, taker)
 	if not r or not r.retired then
 		return
 	end
 	r.retired = false
 	if r.npc.model.Parent == Food.parked then
-		NpcBody.enter(r.npc, facing(Food.doorOf(r), r.post.at), house)
+		NpcBody.enter(r.npc, facing(Food.doorOf(r), r.post.at), S.house)
 	end
 	hold(r.npc, false)
 	Food.freshMachine(r)
-	r.want = { kind = "Walk", points = { r.post.at }, reach = C.SpotReach, reset = true, face = r.post.face }
+	r.want = { kind = Want.Walk, points = { r.post.at }, reach = C.SpotReach, reset = true, face = r.post.face }
 end
-local wallaSent = {} -- walla model -> the level last written on it: a level is written only when it changes
 
 local function visitsAndWalla(players, now)
 	local characters = {}
@@ -3934,7 +3847,7 @@ local function visitsAndWalla(players, now)
 		end
 	end
 	local sitting, seated = {}, {}
-	for _, g in groups do
+	for _, g in S.groups do
 		local playerSits, partyHeld = false, false
 		for _, s in g.seats do
 			local occupant = s.Occupant
@@ -3944,33 +3857,33 @@ local function visitsAndWalla(players, now)
 					playerSits = true
 				end
 			end
-			if partySet[Claims.owner(s)] then
+			if S.partySet[Claims.owner(s)] then
 				partyHeld = true
 			end
 		end
 		if playerSits and not partyHeld then
-			local key = "Visit:" .. g.key
+			local key = N.Key.Visit .. g.key
 			sitting[key] = true
-			visitGroup[key] = g
+			S.visitGroup[key] = g
 		end
 	end
-	local started, ended = HouseRules.visits(visitOpen, sitting)
+	local started, ended = HouseRules.visits(S.visitOpen, sitting)
 	for _, key in started do
-		local g = visitGroup[key]
+		local g = S.visitGroup[key]
 		local _, y = planOf(g.centre)
 		local area = HouseRules.area(g.zone, y, C)
 		if served[area] then
-			Service.post(q, "Visit", key, area, now)
+			Service.post(S.q, N.Job.Visit, key, area, now)
 		end
 	end
 	for _, key in ended do
-		Service.drop(q, key)
-		visitGroup[key] = nil
+		Service.drop(S.q, key)
+		S.visitGroup[key] = nil
 	end
-	for name, level in HouseRules.walla(seated, seatsByZone, C) do
-		local model = find(building, string.format(C.WallaModel, name))
-		if model and wallaSent[model] ~= level then
-			wallaSent[model] = level
+	for name, level in HouseRules.walla(seated, S.seatsByZone, C) do
+		local model = find(S.building, string.format(C.WallaModel, name))
+		if model and S.wallaSent[model] ~= level then
+			S.wallaSent[model] = level
 			model:SetAttribute(C.WallaAttribute, level)
 		end
 	end
@@ -3986,19 +3899,19 @@ local function releaseDoors()
 			end
 		end
 	end
-	for _, p in parties do
+	for _, p in S.parties do
 		for _, m in p.members do
 			add(m)
 		end
 	end
-	for _, s in staff do
+	for _, s in S.staff do
 		add(s)
 	end
-	for door in held do
-		if not need[doors[door]] or not door.Parent then
-			held[door] = nil
+	for door in S.held do
+		if not need[S.doors[door]] or not door.Parent then
+			S.held[door] = nil
 			if door.Parent then
-				door:SetAttribute("HoldOpen", nil)
+				door:SetAttribute(N.Attr.HoldOpen, nil)
 			end
 		end
 	end
@@ -4008,20 +3921,20 @@ end
 -- a new Building (a rebuild or a swap): everyone out, the tables found again, the house filled again; the Building
 -- counts as taken only once both succeed, so a failure is tried again next pass
 local function newBuilding(b)
-	for _, p in table.clone(parties) do
+	for _, p in table.clone(S.parties) do
 		removeParty(p)
 	end
-	for door in held do
-		pcall(door.SetAttribute, door, "HoldOpen", nil)
+	for door in S.held do
+		pcall(door.SetAttribute, door, N.Attr.HoldOpen, nil)
 	end
-	table.clear(held)
-	q = Service.new()
-	Food.kitchen = Kitchen.new(q, Food.FOOD)
-	FoodBus.kitchen = Food.kitchen
-	table.clear(Food.ticketGroup)
-	table.clear(visitOpen)
-	table.clear(visitGroup)
-	table.clear(wallaSent)
+	table.clear(S.held)
+	S.q = Service.new()
+	S.kitchen = Kitchen.new(S.q, Food.FOOD)
+	FoodBus.kitchen = S.kitchen
+	table.clear(S.ticketGroup)
+	table.clear(S.visitOpen)
+	table.clear(S.visitGroup)
+	table.clear(S.wallaSent)
 	local ok, err = pcall(scan, b)
 	if not ok then
 		warn("Life: the new Building's seat groups: " .. tostring(err))
@@ -4032,37 +3945,37 @@ local function newBuilding(b)
 		warn("Life: the warm start: " .. tostring(err))
 		return
 	end
-	building = b
+	S.building = b
 end
 
 local function isParty(owner)
-	return partySet[owner] == true
+	return S.partySet[owner] == true
 end
 
 local function pass()
 	local now = os.clock()
-	local b = dalbit:FindFirstChild("Building")
+	local b = S.dalbit:FindFirstChild(N.Inst.Building)
 	if not b then
 		return
 	end
-	if b ~= building then
+	if b ~= S.building then
 		newBuilding(b)
-		if b ~= building then
+		if b ~= S.building then
 			return
 		end
 	end
-	cfg.FloorExclude[2] = workspace:FindFirstChild(C.CrowdFolder)
+	S.cfg.FloorExclude[2] = workspace:FindFirstChild(C.CrowdFolder)
 	local players = Players:GetPlayers()
-	local view = SeatGroups.view(groups, players, isParty, C)
+	local view = SeatGroups.view(S.groups, players, isParty, C)
 	-- the customers and the club event's dancers, kept apart: the event's are outside the ceiling and the leavers
 	local customers, guests, extras, vipExtras, dancers = 0, {}, 0, 0, 0
-	for _, p in parties do
+	for _, p in S.parties do
 		if p.event then
 			-- the ones staying count against EventDancers (VipEventDancers on the VIP floor); a party already leaving is
 			-- not waited for
-			if p.state ~= "Leave" and p.vip then
+			if p.state ~= State.Leave and p.vip then
 				vipExtras += #p.members
-			elseif p.state ~= "Leave" then
+			elseif p.state ~= State.Leave then
 				extras += #p.members
 			end
 			for _, m in p.members do
@@ -4076,24 +3989,24 @@ local function pass()
 			table.insert(guests, p)
 		end
 	end
-	if clubState:GetAttribute(EVENT.count) ~= dancers then
-		clubState:SetAttribute(EVENT.count, dancers)
+	if S.clubState:GetAttribute(CLUB_EVENT.count) ~= dancers then
+		S.clubState:SetAttribute(CLUB_EVENT.count, dancers)
 	end
 	local function canSeat(venue, size, vip)
 		if isClub(venue) then
 			return #freeSpots(if vip then VIP else PIT) >= size
 		end
-		return Seating.choose(view, venue, size, C, rng) ~= nil
+		return Seating.choose(view, venue, size, C, S.rng) ~= nil
 	end
 	local popView = {
 		players = #players,
 		customers = customers,
-		seats = seatsTotal,
+		seats = S.seatsTotal,
 		canSeat = canSeat,
 		zoneOf = function(p)
 			return p.group and p.group.zone
 		end,
-		scale = crowdScale,
+		scale = S.crowdScale,
 	}
 	-- the celebrity visits waiting to come in: their sizes count as in (the house thins for them), and the first its
 	-- venue can seat comes in
@@ -4103,56 +4016,64 @@ local function pass()
 	for _, v in waiting do
 		popView.incoming += v.size
 	end
-	popView.leaveScale = Population.settle(pop, crowdScale, popView, C)
-	local visit = Population.starArrival(pop, { visits = waiting, canSeat = function(venue, seated, zones, v)
-		if isClub(venue) then
-			-- the club places every member: the VIP floor's tiles and standing places, else the pit (Visit.clubRoom)
-			return (Visit.clubRoom(v.members)) ~= nil
-		end
-		return Seating.choose(view, venue, seated, C, rng, zones, v.seating) ~= nil
-	end }, now, C)
+	popView.leaveScale = Population.settle(S.pop, S.crowdScale, popView, C)
+	local visit = Population.starArrival(S.pop, {
+		visits = waiting,
+		canSeat = function(venue, seated, zones, v)
+			if isClub(venue) then
+				-- the club places every member: the VIP floor's tiles and standing places, else the pit (Visit.clubRoom)
+				return (Visit.clubRoom(v.members)) ~= nil
+			end
+			return Seating.choose(view, venue, seated, C, S.rng, zones, v.seating) ~= nil
+		end,
+	}, now, C)
 	if visit then
 		local vp = newParty(visit, now)
 		cm.entered(visit, Visit.handleFor(vp))
 		task.spawn(arriveThread, vp)
 	end
-	local a = Population.arrival(pop, popView, now, C, rng)
+	local a = Population.arrival(S.pop, popView, now, C, S.rng)
 	if a then
 		task.spawn(arriveThread, newParty(a, now))
 	end
-	local e = Population.eventArrival(pop, { event = eventOn, extras = extras, vipExtras = vipExtras,
-		canSeat = canSeat }, now, C, rng)
+	local e = Population.eventArrival(
+		S.pop,
+		{ event = S.eventOn, extras = extras, vipExtras = vipExtras, canSeat = canSeat },
+		now,
+		C,
+		S.rng
+	)
 	if e then
 		task.spawn(arriveThread, newParty(e, now, true))
 	end
 	for _, p in Population.leavers(guests, popView, Seating.evictions(view, C), C) do
-		Machine.handle(p, "Leave", now, C, rng)
+		Machine.handle(p, Event.Leave, now, C, S.rng)
 	end
 	-- a visit sent home leaves as an early party does; its fans come up lobbyDelay after it, and go when it does
-	for _, p in table.clone(parties) do
-		local going = p.state == "Leave" or p.state == "Gone"
+	for _, p in table.clone(S.parties) do
+		local going = p.state == State.Leave or p.state == State.Gone
 		if p.visit and not going and p.visit.home then
-			Machine.handle(p, "Leave", now, C, rng)
+			Machine.handle(p, Event.Leave, now, C, S.rng)
 		elseif p.visit and not going and not p.fans and #p.visit.lobby > 0 and cm and cm.fansDue(p.visit, now) then
 			p.fans = newParty({ members = p.visit.lobby, starParty = p, itinerary = { Visit.lobbyVenue } }, now)
 			task.spawn(arriveThread, p.fans)
 		elseif p.lobby and not going then
 			local star = p.starParty
-			if not partySet[star] or star.state == "Leave" or star.state == "Gone" then
-				Machine.handle(p, "Leave", now, C, rng)
+			if not S.partySet[star] or star.state == State.Leave or star.state == State.Gone then
+				Machine.handle(p, Event.Leave, now, C, S.rng)
 			end
 		end
 	end
 	-- the event over: its dancers leave as any club party does (regroup inside the club's door, the lobby, a lift
 	-- down), each once out of its arriving lift
-	if not eventOn then
-		for _, p in parties do
-			if p.event and p.state ~= "Arrive" and p.state ~= "Leave" and p.state ~= "Gone" then
-				Machine.handle(p, "Leave", now, C, rng)
+	if not S.eventOn then
+		for _, p in S.parties do
+			if p.event and p.state ~= State.Arrive and p.state ~= State.Leave and p.state ~= State.Gone then
+				Machine.handle(p, Event.Leave, now, C, S.rng)
 			end
 		end
 	end
-	for _, s in servers do
+	for _, s in S.servers do
 		if not s.retired then
 			local ok, err = pcall(serverStep, s, now)
 			if not ok then
@@ -4172,7 +4093,7 @@ local function pass()
 	if not ok then
 		warn("Life: host: " .. tostring(err))
 	end
-	for _, p in table.clone(parties) do
+	for _, p in table.clone(S.parties) do
 		local fine, why = pcall(stepParty, p, view, now)
 		if not fine then
 			warn("Life: party " .. p.id .. " sent out: " .. tostring(why))
@@ -4190,7 +4111,7 @@ local function pass()
 end
 
 -- ---------------------------------------------------------------- start
-local started, why = pcall(scan, building)
+local started, why = pcall(scan, S.building)
 if not started then
 	warn("Life: no seat groups: " .. tostring(why))
 end
@@ -4199,7 +4120,7 @@ started, why = pcall(warm, os.clock())
 if not started then
 	warn("Life: the warm start: " .. tostring(why))
 end
-while alive do
+while S.alive do
 	local ok, err = pcall(pass)
 	if not ok then
 		warn("Life: " .. tostring(err))
