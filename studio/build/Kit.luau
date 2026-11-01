@@ -801,7 +801,7 @@ Kit.Sound.Footsteps = {
 	interval = 0.1,   -- seconds between checks of each character's floor: a stride is about 0.3 s
 	probe = 2.5,      -- studs a ray reaches below HipHeight and the root's half height for the floor when FloorMaterial
 	                  -- reads Air: an R6's 2-stud legs (its HipHeight is 0) and a step
-	npcTag = "DalbitNpc", -- the same name as NpcNames.Tag.Npc, which owns it
+	npcTag = "DalbitNpc",
 	Groups = {
 		-- stone, slate and marble: crisp
 		Crisp = { volume = 1, speed = 1.1, materials = { "Slate", "Marble", "Limestone", "Concrete", "Granite",
@@ -8557,9 +8557,7 @@ Kit.Npc = {
 	Doors = { FlushDoorLeaf = "Eclipse", Bookcase_Hwa = "Umbra", Bookcase_Eclipse = "Umbra" },
 	DoorSettle = 1,             -- seconds more, after a held door's swing, before the walk through it: the margin the
 	                            -- pathfinding gate gives the navmesh to take the opened doorway (docs/TOOLING.md)
-	-- the CollectionService tag on every house NPC (agreed with b3 for 5d's NPC footsteps); the same name as
-	-- NpcNames.Tag.Npc, which owns it
-	Tag = "DalbitNpc",
+	Tag = "DalbitNpc",          -- the CollectionService tag on every house NPC (agreed with b3 for 5d's NPC footsteps)
 	BusyAttribute = "NpcBusy",  -- true on a house NPC while it works in place (a server acting at a table, a cook at
 	                            -- the line, a posted worker): the walkers' manners treat it as a standing obstacle
 	CarryAttribute = "NpcCarry", -- true on a server or runner while a tray is in hand: the others give it way
