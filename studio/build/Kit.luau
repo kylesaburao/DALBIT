@@ -11034,8 +11034,9 @@ Kit.Food.Pour = {
 	SomaekFrom = { Soju = true },
 	SomaekInto = "Beer",
 	SomaekItem = "Somaek",
-	-- a spill: a TableItems entry of SpillRecipe and FoodKind SpillKind laid where the glass stands, until the WipeSpill
-	-- job's taker wipes it
+	-- a spill: a TableItems entry of SpillRecipe and FoodKind SpillKind laid where the glass stands (a carried glass's
+	-- at its holder's feet, a dropped drink's where it lands), until the WipeSpill job's taker wipes it (one at no table
+	-- clears after Kit.Food.Tools.DropSeconds)
 	SpillRecipe = "Spill",
 	SpillKind = "Spill",
 	WarnGap = 30, -- seconds between repeats of one warning
