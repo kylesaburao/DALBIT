@@ -12313,16 +12313,38 @@ Kit.Celeb = {
 		canvas = 400,                   -- px across a face's width (its height in proportion): sharp at arm's length
 		                                -- in photo mode, light enough for a card per player
 		-- the hand that holds it, shown the way a photocard is: R15's right hand (R6's right arm), the card pinched
-		-- at the grip attachment's point (the fingers; the hand's foot without one) and turned with the hand itself
-		-- (the attachment's own turn is a tool's, lying forward), hanging from the fingers in front of the hand with
-		-- its front facing ahead of the holder, clear of the arm (the hand's +y runs up the forearm, so the card
-		-- hangs along -y, past the fingertips). Ahead of the fingers: half the hand's depth (read from the hand) and
-		-- half the card's thickness, then gap. gap: studs between the hand's front and the card's back, a finger
-		-- pad's thickness, so the card reads as pinched rather than pressed into the hand; down: the share of the
-		-- card's height from the pinch down to its centre (its upper edge just inside the pinch); tilt: degrees its
-		-- top leans back toward the holder, the front turned up to a standing viewer's eyes
-		grip = { part = "RightHand", r6 = "Right Arm", attachment = "RightGripAttachment", gap = 0.05, down = 0.4,
-			tilt = 15 },
+		-- at the grip attachment's point (the fingers; the hand's foot without one), hanging from the fingers with
+		-- its front facing ahead of the holder whatever the hand's turn (the hold's below, or the arm hanging at
+		-- rest), pushed out from the pinch only as far as it must go to clear the hand and the forearm by gap
+		-- (DalbitCeleb.CelebGrip, from the parts' sizes). lower: R15's right forearm, the part above the hand. gap:
+		-- studs between the hand or forearm and the card, a finger pad's thickness, so the card reads as pinched
+		-- rather than pressed into the hand; down: the share of the card's height from the pinch down to its centre
+		-- (its upper edge just inside the pinch); tilt: degrees its top leans back toward the holder, the front
+		-- turned up to a standing viewer's eyes
+		grip = {
+			part = "RightHand",
+			r6 = "Right Arm",
+			lower = "RightLowerArm",
+			attachment = "RightGripAttachment",
+			gap = 0.05,
+			down = 0.4,
+			tilt = 15,
+		},
+		-- the arm held out while a card is in the hand (brief 23 item 14): the holder's own client plays anim (the
+		-- uploaded HoldFoodChest, studio/anim/out/tools: the right forearm level in front of the chest; 0 until its
+		-- upload, when the arm hangs and the card hangs at the side) looped at priority (an Enum.AnimationPriority
+		-- name, above the emotes' and dances' Action, as the glass in hand's is), faded in and out over fade seconds.
+		-- hand: the R15 right hand's turn in the character's frame in that hold, degrees in CFrame.Angles order, and
+		-- wrist: its pitch at the wrist from the forearm, degrees; both HoldFoodChest's rest key (studio/anim/anims/
+		-- sets/tools.py HOLD_HAND and HOLD_WRIST, turned through anims.rig.fk; the breath moves the hand under 2
+		-- degrees), so the server's grip turns the card to face ahead once the hand is in the hold
+		hold = {
+			anim = 0,
+			priority = "Action2",
+			fade = Kit.Emotes.FadeTime,
+			hand = { 104.39, 12.93, -40.14 },
+			wrist = -10,
+		},
 		portrait = { 0.62, 0.48 },      -- the screen's usual box on the front (the living portrait's; each motif lays
 		                                -- its own round it, CelebCardFaces.screen), a share of the face (width,
 		                                -- height): the card's subject, room under it for the name and the signature
