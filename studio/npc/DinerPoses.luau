@@ -6,17 +6,34 @@
 -- At each of a seated diner's activity picks:
 --   posing        -> Leave: the pose stops, and the next pick waits the pose's fade (so it is gone before a bite)
 --   left          -> Skip, with no draw: the pick right after a Leave is the usual activity
---   busy          -> Skip: a once-off (a bite, a toast, a hand action) is still playing; the activity goes on as usual
+--   busy          -> Skip: an action (a bite, a sip, a toast, a hand action) is playing; the activity goes on as usual
 --   none ready    -> Skip, with no draw (no pose uploaded: the house's draws stay as they are)
---   else          -> one draw against cfg.Chance; a hit picks a pose none of its tablemates holds now and not its own
+--   else          -> one draw against cfg.Chance; a hit picks a pose none of its tablemates (everyone at its seat group
+--                    or table, any party) holds or is fading out of now, and not its own
 --                    last one (Skip when every ready pose is taken), held for a draw in cfg.Hold seconds
--- So a pose never follows a pose: the pick after one is always an activity.
+-- So a pose never follows a pose: the pick after one is always an activity. A pose that ends any other way (another
+-- action cuts it, a grill act or a stand-up replaces it) counts as left too; its next pick stays when it was, so the
+-- action that cut it plays out.
+--
+-- One pose track per body, and none under another action: every track the body's Animator starts is sorted into a
+-- Track kind, and played() says what happens to it or to the pose held. Busy is any action playing on the body, the
+-- overlay slot's once-off or a track played outside the slot (DalbitFood's NPC sips, bites and toasts).
 --
 --   DinerPoses.Decision.<d>                    -- Pose, Leave or Skip
+--   DinerPoses.Track.<k>                       -- a started track's kind: Base, Own, Pose or Action (below)
+--   DinerPoses.Reaction.<r>                    -- what a started track does: None, StopPose or StopTrack
 --   DinerPoses.ready(order, ids) -> (ready, unready) -- order's poses split by whether their id is uploaded (not 0)
 --   DinerPoses.choose(ready, taken, last, rng) -> string? -- a ready pose not in taken and not last, at random
 --   DinerPoses.decide(input, cfg, fade, rng) -> Result -- the pick's decision, its pose and its seconds (a Pose's hold,
 --                                              -- a Leave's fade; 0 for a Skip)
+--   DinerPoses.played(kind, posing, playing) -> string -- a Reaction for a track of kind just started on a body that
+--                                              -- holds a pose in its overlay slot (posing); none for a track no longer
+--                                              -- playing
+--   DinerPoses.busy(slotOnce, kinds) -> boolean -- the slot's once-off plays, or any Action track of kinds does
+--   DinerPoses.sameTable(a, b) -> boolean      -- two diners' places share a seat group or a table key
+--   DinerPoses.taken(mates, now) -> { [pose]: true } -- the poses held, or still fading at now, by mates
+--   DinerPoses.backstop(hold, fade, tick) -> number -- seconds after a pose starts that it is stopped if no pick ended
+--                                              -- it: its hold, its fade and one walker tick (the pick's own lateness)
 -- Kit values: Kit.Npc.SeatPose (Chance, Hold), passed in as cfg.
 -- Mirror of studio/npc/DinerPoses.luau in the project folder.
 local Machine = require("./Machine")
@@ -28,12 +45,16 @@ export type Cfg = { Chance: number, Hold: { number } }
 export type Input = {
 	ready: { string }, -- the poses with an uploaded animation, in SeatPoses.Order
 	posing: string?, -- the pose the diner holds now, if any
-	busy: boolean, -- a once-off animation is still playing over the sit
-	left: boolean, -- the diner's last pick left a pose
-	taken: { [string]: boolean }, -- the poses its tablemates hold now
+	busy: boolean, -- an action is playing on the body (DinerPoses.busy)
+	left: boolean, -- the diner's last pick left a pose, or its pose ended another way since
+	taken: { [string]: boolean }, -- the poses its tablemates hold or are fading out of now (DinerPoses.taken)
 	last: string?, -- the diner's own last pose
 }
 export type Result = { kind: string, pose: string?, seconds: number }
+-- a diner's place: its seat group and its table's key (FoodBus.placeOf's, else keyOf's), either nil when unknown
+export type Place = { group: unknown, key: string? }
+-- a tablemate's pose: the one its slot holds, and the one fading out of it until fadeUntil (os.clock seconds)
+export type Mate = { pose: string?, fading: string?, fadeUntil: number }
 
 local DinerPoses = {}
 
@@ -41,6 +62,21 @@ DinerPoses.Decision = table.freeze({
 	Pose = "Pose", -- fall into pose for seconds
 	Leave = "Leave", -- stop the pose held; the next pick after seconds (the pose's fade)
 	Skip = "Skip", -- no pose: the usual activity
+})
+
+-- a track just started on a body's Animator
+DinerPoses.Track = table.freeze({
+	Base = "Base", -- a base track (walk, run, idle, sit)
+	Own = "Own", -- the overlay slot's own track (a pose's own start, or the slot's next overlay)
+	Pose = "Pose", -- a pose track that is not the slot's: a second pose
+	Action = "Action", -- any other track: a once-off or a loop played outside the slot
+})
+
+-- what a started track does
+DinerPoses.Reaction = table.freeze({
+	None = "None", -- nothing
+	StopPose = "StopPose", -- the pose held in the slot stops now: another action started
+	StopTrack = "StopTrack", -- the started track stops now: a second pose never plays
 })
 
 local SKIP: Result = table.freeze({ kind = DinerPoses.Decision.Skip, pose = nil, seconds = 0 })
@@ -86,6 +122,56 @@ function DinerPoses.decide(input: Input, cfg: Cfg, fade: number, rng: Rng): Resu
 		return SKIP
 	end
 	return { kind = DinerPoses.Decision.Pose, pose = pose, seconds = rng:NextNumber(cfg.Hold[1], cfg.Hold[2]) }
+end
+
+function DinerPoses.played(kind: string, posing: boolean, playing: boolean): string
+	local T, R = DinerPoses.Track, DinerPoses.Reaction
+	if not playing then
+		return R.None
+	end
+	if kind == T.Pose then
+		return R.StopTrack
+	end
+	if kind == T.Action and posing then
+		return R.StopPose
+	end
+	return R.None
+end
+
+function DinerPoses.busy(slotOnce: boolean, kinds: { string }): boolean
+	if slotOnce then
+		return true
+	end
+	for _, kind in kinds do
+		if kind == DinerPoses.Track.Action then
+			return true
+		end
+	end
+	return false
+end
+
+function DinerPoses.sameTable(a: Place, b: Place): boolean
+	if a.group ~= nil and a.group == b.group then
+		return true
+	end
+	return a.key ~= nil and a.key == b.key
+end
+
+function DinerPoses.taken(mates: { Mate }, now: number): { [string]: boolean }
+	local out: { [string]: boolean } = {}
+	for _, mate in mates do
+		if mate.pose ~= nil then
+			out[mate.pose] = true
+		end
+		if mate.fading ~= nil and now < mate.fadeUntil then
+			out[mate.fading] = true
+		end
+	end
+	return out
+end
+
+function DinerPoses.backstop(hold: number, fade: number, tick: number): number
+	return hold + fade + tick
 end
 
 return table.freeze(DinerPoses)
