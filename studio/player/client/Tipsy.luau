@@ -1,0 +1,185 @@
+--!strict
+-- The tipsy level machine (6b3-D; brief 22 item 43, brief 31 6b3-D; contract C5,
+-- docs/detail-notes/6b/6b3-c5-tipsy.md): pure Luau on plain values, no Roblox API, every time passed in (server
+-- seconds). Its rules are Kit.Food.Tipsy (`rules` below), passed to each call. The server tracker keeps one State per
+-- character Model (a player's or an NPC's) and writes the level to the model's Kit.Food.Tipsy.LevelAttribute; every
+-- client reads that attribute and asks `effects` what to show. Driven by the offline tests
+-- (studio/player/tests/tipsy.luau).
+-- ModuleScript at ReplicatedStorage.DalbitPlayer.Tipsy. Mirror of studio/player/client/Tipsy.luau in the project folder.
+--
+-- The rules (the user's):
+--   - shots add up; level n is reached at threshold(n), the sum of the first n Steps (3, 5, 7, 8): 0 sober to
+--     #Steps, never beyond. Shots stop at the top level's threshold;
+--   - an event's shots are trusted as sent: the sender has already weighed the drink by its item (Shots: a soju shot
+--     1, a beer or somaek 2; shotsFor) and split it over its sips. Only alcoholic drinks send events; an event with no
+--     positive shots is ignored and touches neither clock;
+--   - the quick window: a drink whose first event comes at most QuickWindow seconds after the previous drink's last
+--     event counts QuickFactor times, all its sips alike. Events sharing a `drink` id are sips of one drink (the factor
+--     is decided at its first and kept); an event with no id is a whole drink of its own (a swig from the bottle);
+--   - DecayPeriod seconds without a counted event lower one level, and each drop starts the next period. A drop sets
+--     the shots to the new level's threshold (partial progress toward the next level is lost; below level 1 they go
+--     to 0), so building back up takes the same steps as the first time;
+--   - decay is applied lazily: settle(state, rules, now) brings the state to `now` however long it sat, and drink
+--     settles to the event's time first. nextDrop says when the level next falls, for the tracker's timer.
+--
+-- API:
+--   new() -> State                                       sober
+--   threshold(rules, level) -> number                    shots that reach `level` (0 at 0)
+--   levelOf(rules, shots) -> number
+--   maxLevel(rules) -> number                            #rules.Steps
+--   shotsFor(rules, item, servings?) -> number           an item's weighed shots (Shots[item] x servings, servings 1
+--                                                        by default); 0 when it isn't alcoholic. For the senders
+--   event(rules, kind, item, at, servings?, drink?) -> Drink   { kind, shots = shotsFor(rules, item, servings), at,
+--                                                        drink }: the NPC side's way to build one as Eat does
+--   drink(state, rules, event) -> (level, counted)       settles to event.at, then adds; counted 0 = ignored
+--   settle(state, rules, now) -> level                   applies the decay due by `now`
+--   nextDrop(state, rules, now) -> number?               the time of the next drop; nil while sober
+--   name(rules, level) -> string?                        TIPSY, MERRY, WOBBLY, SPINNING; nil at 0
+--   effects(rules, level, reduceMotion) -> Effects       each effect from its gate; MotionEffects off under REDUCE MOTION
+local Tipsy = {}
+
+-- the lowest level each effect shows at (Kit.Food.Tipsy.Effects)
+export type Gates = {
+	Cheeks: number,
+	Hiccups: number,
+	Sway: number,
+	Blur: number,
+	Walk: number,
+	Swirl: number,
+}
+
+-- what shows at a level: cheeks, hiccups and the walk for everyone to see, the sway, blur and swirl on the drinker's
+-- own screen
+export type Effects = {
+	Cheeks: boolean,
+	Hiccups: boolean,
+	Sway: boolean,
+	Blur: boolean,
+	Walk: boolean,
+	Swirl: boolean,
+}
+
+export type Rules = {
+	Steps: { number },
+	Names: { string },
+	Shots: { [string]: number },
+	QuickWindow: number,
+	QuickFactor: number,
+	DecayPeriod: number,
+	LevelAttribute: string,
+	Effects: Gates,
+	MotionEffects: { [string]: boolean },
+	ReduceMotion: string,
+}
+
+-- one alcoholic sip or swig (C5): the held kind (a Hand drink kind; not read here), its shots already weighed and
+-- before the quick factor, the server time, and the drink it belongs to (sips of one glass share it; nil: a whole drink)
+export type Drink = { kind: string, shots: number, at: number, drink: string? }
+
+-- one drinker's machine: the shots so far, the last counted event's time (the quick window's start), the drink it
+-- belonged to and that drink's factor, and the decay clock (the last counted event or drop; nil while sober)
+export type State = { shots: number, lastAt: number?, drink: string?, factor: number, clock: number? }
+
+local function finite(x: number): boolean
+	return x == x and math.abs(x) ~= math.huge
+end
+
+function Tipsy.new(): State
+	return { shots = 0, lastAt = nil, drink = nil, factor = 1, clock = nil }
+end
+
+function Tipsy.maxLevel(rules: Rules): number
+	return #rules.Steps
+end
+
+function Tipsy.threshold(rules: Rules, level: number): number
+	local sum = 0
+	for i = 1, math.min(level, #rules.Steps) do
+		sum += rules.Steps[i]
+	end
+	return sum
+end
+
+function Tipsy.levelOf(rules: Rules, shots: number): number
+	local level, sum = 0, 0
+	for i, step in rules.Steps do
+		sum += step
+		if shots < sum then
+			break
+		end
+		level = i
+	end
+	return level
+end
+
+function Tipsy.shotsFor(rules: Rules, item: string, servings: number?): number
+	local per = rules.Shots[item]
+	local n = if servings ~= nil then servings else 1
+	if per == nil or not finite(n) or n <= 0 then
+		return 0
+	end
+	return per * n
+end
+
+function Tipsy.event(rules: Rules, kind: string, item: string, at: number, servings: number?, drink: string?): Drink
+	return { kind = kind, shots = Tipsy.shotsFor(rules, item, servings), at = at, drink = drink }
+end
+
+function Tipsy.settle(state: State, rules: Rules, now: number): number
+	local clock = state.clock
+	while clock ~= nil and state.shots > 0 and now - clock >= rules.DecayPeriod do
+		state.shots = Tipsy.threshold(rules, math.max(Tipsy.levelOf(rules, state.shots) - 1, 0))
+		clock += rules.DecayPeriod
+	end
+	state.clock = if state.shots > 0 then clock else nil
+	return Tipsy.levelOf(rules, state.shots)
+end
+
+function Tipsy.drink(state: State, rules: Rules, event: Drink): (number, number)
+	local level = Tipsy.settle(state, rules, event.at)
+	if not finite(event.shots) or event.shots <= 0 or not finite(event.at) then
+		return level, 0
+	end
+	local lastAt = state.lastAt
+	local at = if lastAt ~= nil then math.max(event.at, lastAt) else event.at -- server time: never before the last
+	local sameDrink = event.drink ~= nil and event.drink == state.drink
+	if not sameDrink then
+		state.factor = if lastAt ~= nil and at - lastAt <= rules.QuickWindow then rules.QuickFactor else 1
+	end
+	local counted = event.shots * state.factor
+	state.shots = math.min(state.shots + counted, Tipsy.threshold(rules, Tipsy.maxLevel(rules)))
+	state.lastAt = at
+	state.drink = event.drink
+	state.clock = at
+	return Tipsy.levelOf(rules, state.shots), counted
+end
+
+function Tipsy.nextDrop(state: State, rules: Rules, now: number): number?
+	Tipsy.settle(state, rules, now)
+	local clock = state.clock
+	if clock == nil then
+		return nil
+	end
+	return clock + rules.DecayPeriod
+end
+
+function Tipsy.name(rules: Rules, level: number): string?
+	return rules.Names[level]
+end
+
+function Tipsy.effects(rules: Rules, level: number, reduceMotion: boolean): Effects
+	local gates, motion = rules.Effects, rules.MotionEffects
+	local function shows(gate: number, isMotion: boolean?): boolean
+		return level >= gate and not (reduceMotion and isMotion == true)
+	end
+	return {
+		Cheeks = shows(gates.Cheeks, motion.Cheeks),
+		Hiccups = shows(gates.Hiccups, motion.Hiccups),
+		Sway = shows(gates.Sway, motion.Sway),
+		Blur = shows(gates.Blur, motion.Blur),
+		Walk = shows(gates.Walk, motion.Walk),
+		Swirl = shows(gates.Swirl, motion.Swirl),
+	}
+end
+
+return Tipsy
