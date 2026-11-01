@@ -25,7 +25,8 @@
 --     its words centred on one line and cut short at the end when too long (TextTruncate AtEnd), so a long label never
 --     spills.
 --     States: Rest ring Rest, text Secondary; Lit ring Lit (or the accent), text Primary; Unavailable ring and text
---     Disabled, not Active or Interactable unless `pressable`. No hover change (the spec has none on chips). A key cap's ring follows the
+--     Disabled; it still sinks a press (Active), so the press never reaches the world under it, but fires onActivated
+--     only when `pressable`. No hover change (the spec has none on chips). A key cap's ring follows the
 --     state: Rest its own KeyRingTransparency ring, Lit the Lit ring (or the accent), Unavailable the Disabled ring;
 --     its label stays Primary.
 --   HudChips.state(chip, state, tween?), HudChips.fill(chip, on), HudChips.text(chip | pill, text).
@@ -220,13 +221,14 @@ function HudChips.state(chip: Chip, state: HudNames.State, tween: TweenInfo?)
 	assert(TEXT_ROLE[state] ~= nil, "HudChips: no state " .. tostring(state))
 	chip.state = state
 	local usable = state ~= State.Unavailable
-	-- written only on a change, so a refresh never touches a button's input between a press's down and up
-	local takes = usable or chip.pressable
-	if chip.root.Active ~= takes then
-		chip.root.Active = takes
+	-- every state sinks a press (Active and Interactable stay on), so a press on an Unavailable chip never falls through
+	-- to the world under it (the food hand); its Activated handler (HudChips.chip) acts only while usable or
+	-- pressable. Written only on a change, so a refresh never touches a button's input between a press's down and up
+	if not chip.root.Active then
+		chip.root.Active = true
 	end
-	if chip.root.Interactable ~= takes then
-		chip.root.Interactable = takes
+	if not chip.root.Interactable then
+		chip.root.Interactable = true
 	end
 	local cancel = chip.kind == ChipKind.Cancel
 	local role = if cancel and usable then HudText.Role.Primary else TEXT_ROLE[state]
