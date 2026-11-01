@@ -1983,9 +1983,10 @@ ECLIPSE LIGHTS    The staff's LIGHTS cues (b4 features design item 1),
                   for 6 s, then its own rate again. CONFETTI fires the
                   confetti burst once per new LightsConfettiAt (within
                   ConfettiWindow, 1 s) through ClubLightsRig's burst hook,
-                  which ClubBlasts.confetti fills; until then it warns once. When a cue ends the rig's Cue goes
-                  back to Music; a rig streaming back in takes the running
-                  cue again on the next frame.
+                  ClubBlasts.confetti (before ClubBlastsWire starts the
+                  blasts it warns once and skips). When a cue ends the rig's
+                  Cue goes back to Music; a rig streaming back in takes the
+                  running cue again on the next frame.
 City lights       CityLights (ReplicatedStorage.DalbitSky, RunContext
 (phase 5d)        Client; DECISIONS 5d-5, 5d-24) wakes the skyline's lit
                   floors (section 16) by the ClockTime SkyCycle shows, so

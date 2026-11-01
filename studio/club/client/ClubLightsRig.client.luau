@@ -40,10 +40,9 @@ local K, A, CUE = Names.Kind, Names.Attr, Names.RigCue
 local WARN_PREFIX = "ClubLightsRig: "
 
 -- CONFETTI's burst: ClubBlasts.confetti() (ReplicatedStorage.DalbitClub, ClubLightsNames.Module.ClubBlasts; no
--- arguments, it handles reduce motion and the wash colour itself), set here as require("./ClubBlasts").confetti once
--- that module is on this branch; until then a CONFETTI burst warns once
+-- arguments, it handles reduce motion and the wash colour itself); a nil hook warns once per CONFETTI
 type Burst = () -> ()
-local confettiBurst: Burst? = nil
+local confettiBurst: Burst? = require("./ClubBlasts").confetti
 
 local player = Players.LocalPlayer
 local building = workspace:WaitForChild(RN.Place.Root):WaitForChild(RN.Place.Building)
@@ -192,7 +191,7 @@ local function burst()
 	if fire ~= nil then
 		fire()
 	else
-		warnOnce("confetti", "CONFETTI not shown: no confetti burst wired yet (ClubBlasts)")
+		warnOnce("confetti", "CONFETTI not shown: no confetti burst (ClubBlasts)")
 	end
 end
 
