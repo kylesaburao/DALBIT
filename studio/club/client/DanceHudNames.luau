@@ -1,7 +1,7 @@
 --!strict
 -- The DANCE HUD's names (DanceHud and its DanceHud* modules): every string they use as a name, so no DanceHud module
--- writes one as a literal. The names other club files use too are ClubNames' (studio/club/client/ClubNames.luau),
--- re-exported here under this table's field names; the rest are written here once. Pure Luau: no Roblox API, so the
+-- writes one as a literal. The names other club files use too are ClubNames' (studio/club/client/ClubNames.luau) or,
+-- for the club's rig, RaveRigNames', re-exported here under this table's field names; the rest are written here once. Pure Luau: no Roblox API, so the
 -- offline test (studio/club/tests/dancehud.luau) reads it and checks Config, Display and Emotes against Kit.
 --
 --   DanceHudNames.Config.<n>  -- attributes of ReplicatedStorage.ClubLife: Kit.ClubLife.Client's keys (ClubLife
@@ -11,8 +11,10 @@
 --   DanceHudNames.Display.<n> -- attributes of ReplicatedStorage.DalbitDisplay: Kit.Display's keys
 --   DanceHudNames.Emotes.<n>  -- attributes of ReplicatedStorage.DalbitPlayer.Emotes: Kit.Emotes' keys (Emotes.server
 --                             -- publishes them)
---   DanceHudNames.Attr.<n>    -- attributes other scripts own: ClubShakeScale (the local player's, ClubShake reads it)
---   DanceHudNames.Inst.<n>    -- instances found or made by name: the folders, the character's parts, the GUI
+--   DanceHudNames.Attr.<n>    -- attributes other scripts own: ClubShakeScale (the local player's, ClubShake reads it),
+--                             -- GlowMin (the ClubRig script's) and Swell (the Rig model's, ClubRig writes it)
+--   DanceHudNames.Inst.<n>    -- instances found or made by name: the folders, the character's parts, the club's rig,
+--                             -- the GUI
 --   DanceHudNames.Class.<n>   -- class names the HUD makes text instances of or tells children apart by
 --   DanceHudNames.Role, .Size -- HudText's words: Kit.Display's text roles and its text sizes
 --   DanceHudNames.Word.<n>    -- the HUD's own words (HudText shows them in capitals)
@@ -20,6 +22,7 @@
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceHudNames. Mirror of studio/club/client/DanceHudNames.luau in the
 -- project folder.
 local ClubNames = require("./ClubNames")
+local RaveRigNames = require("./RaveRigNames")
 
 local DanceHudNames = {}
 
@@ -98,10 +101,14 @@ DanceHudNames.Emotes = table.freeze({
 
 DanceHudNames.Attr = table.freeze({
 	ClubShakeScale = ClubNames.Player.ClubShakeScale,
+	GlowMin = RaveRigNames.RigAttr.GlowMin,
+	Swell = ClubNames.Signal.Swell,
 })
 
 DanceHudNames.Inst = table.freeze({
 	ClubLife = ClubNames.Inst.ClubLife,
+	Dalbit = RaveRigNames.Place.Root,
+	Building = RaveRigNames.Place.Building,
 	DalbitDisplay = "DalbitDisplay",
 	DalbitPlayer = "DalbitPlayer",
 	Emotes = "Emotes",
@@ -111,6 +118,8 @@ DanceHudNames.Inst = table.freeze({
 	Animator = "Animator",
 	Animate = "Animate",
 	HumanoidRootPart = "HumanoidRootPart",
+	ClubRig = RaveRigNames.Rig.Script,
+	Rig = RaveRigNames.Rig.Model,
 	Gui = "DanceHud",
 })
 
@@ -118,6 +127,7 @@ DanceHudNames.Class = table.freeze({
 	TextLabel = "TextLabel",
 	Animation = "Animation",
 	ProximityPrompt = "ProximityPrompt",
+	Model = "Model",
 })
 
 DanceHudNames.Role = table.freeze({

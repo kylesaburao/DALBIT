@@ -6,7 +6,8 @@
 -- Kit.Display; this reads only the edge discs' order, presence and open attribute from
 -- ReplicatedStorage.DalbitDisplay. The dances, the pair's names and the remotes' names are
 -- ReplicatedStorage.DalbitPlayer.Emotes' (Kit.Emotes); the glass hold is Kit.Bars.GlassHold and Kit.Bars.HeldKind from
--- ReplicatedStorage.DalbitShared.Kit, the held-kind attribute Kit.Food.Eat.HeldKindAttribute.
+-- ReplicatedStorage.DalbitShared.Kit, the held-kind attribute Kit.Food.Eat.HeldKindAttribute. The club's Rig (its
+-- Swell, the disc's breath) is found under Workspace.Dalbit.Building.
 --
 --   DanceHudConfig.read() -> Config   waits for the instances and reads the values the HUD is built with, once
 --   config.live(name) -> any          a ReplicatedStorage.ClubLife attribute read now (DanceHudNames.Config's name): the
@@ -26,6 +27,7 @@ export type Glass = { id: number, priority: Enum.AnimationPriority, fade: number
 export type Config = {
 	life: Instance, -- ReplicatedStorage.ClubLife
 	emotes: Instance, -- ReplicatedStorage.DalbitPlayer.Emotes
+	building: Instance, -- Workspace.Dalbit.Building (the club's Rig streams in and out under it)
 	live: (name: string) -> any, -- any: an attribute's value, whatever ClubLife published
 	club: DanceHudLayout.ClubBox,
 	panelColor: Color3,
@@ -102,6 +104,7 @@ function DanceHudConfig.read(): Config
 	local life = ReplicatedStorage:WaitForChild(N.Inst.ClubLife)
 	local display = ReplicatedStorage:WaitForChild(N.Inst.DalbitDisplay) -- Kit.Display, the house UI kit
 	local emotes = ReplicatedStorage:WaitForChild(N.Inst.DalbitPlayer):WaitForChild(N.Inst.Emotes) -- Kit.Emotes
+	local building = workspace:WaitForChild(N.Inst.Dalbit):WaitForChild(N.Inst.Building)
 	local function cfg(name: string): any -- any: an attribute's value, typed by the Config field it fills
 		return life:GetAttribute(name)
 	end
@@ -111,6 +114,7 @@ function DanceHudConfig.read(): Config
 	return {
 		life = life,
 		emotes = emotes,
+		building = building,
 		live = cfg,
 		club = {
 			clubMin = point(cfg(G.ClubMin)),

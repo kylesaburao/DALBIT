@@ -303,6 +303,16 @@ test("rules: isActive", function()
 	eq(Rules.isActive(false, false, true), true, "sticks on")
 end)
 
+test("rules: breathLevel, from the halo's GlowMin at no swell to full at full swell", function()
+	local glowMin = 0.25
+	near(Rules.breathLevel(glowMin, 0) :: number, glowMin, "no swell: GlowMin")
+	near(Rules.breathLevel(glowMin, 1) :: number, 1, "full swell: full")
+	near(Rules.breathLevel(glowMin, 0.5) :: number, 0.625, "half swell: halfway from GlowMin to full")
+	near(Rules.breathLevel(glowMin, 2) :: number, 1, "a swell past full holds at full")
+	eq(Rules.breathLevel(nil, 0.5), nil, "no GlowMin: no breath")
+	eq(Rules.breathLevel(glowMin, nil), nil, "no swell: no breath")
+end)
+
 test("rules: timesText", function()
 	eq(Rules.timesText(0, 2, "X"), "0X", "zero")
 	eq(Rules.timesText(1, 2, "X"), "1X", "one")

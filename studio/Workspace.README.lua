@@ -2745,7 +2745,8 @@ does not build them, so the Building snapshot is unchanged.
         replicates); walking and jumping keep it playing. Every chip
         toggles: tapping the playing dance (or RANDOM) stops it, and so do
         sitting, dying or respawning. Its disc DANCE (the shared EdgeDisc:
-        the note icon, a violet ring while lit) shows everywhere, at
+        the note icon, a violet ring while lit: its panel open, a dance
+        playing or glowsticks on) shows everywhere, at
         its place among the edge discs (Kit.ClubLife.Client.EdgeName in
         Kit.Display.EdgeButtons, always present, placed by EdgeSlot,
         section 29), the panel opening to its left with no close button
@@ -2776,10 +2777,14 @@ does not build them, so the Building snapshot is unchanged.
         Steel stomp on CLUB, Shuffle kick and Hardstyle kick on HARD
         (section 30's "Shop dances and emotes"): one the player doesn't
         own spans both columns on a row of its own after the tab's single
-        chips, with its name, a lock and its price, unavailable (its chip
-        takes no press, so it opens no SHOP). In ECLIPSE (the LocalPlayer
+        chips, with its name, a lock and its price, unavailable in look; a
+        tap on it opens the MOON panel's SHOP at that dance (its chip stays
+        pressable, ProfileState.openShop). In ECLIPSE (the LocalPlayer
         attribute InEclipse, Kit.ClubLife.Client.InClubAttribute, which
-        DanceHud keeps from the club box) the dances follow the music. The
+        DanceHud keeps from the club box) the dances follow the music, and
+        while the disc is lit with the Rig streamed in it breathes with the
+        Rig's Swell like the halo's glow (from the halo's GlowMin to full;
+        EdgeDisc.level, shown once EdgeDisc.level applies while lit). The
         player's own JOIN prompt for the pair is marked PromptOff
         (HudNames.Attr) as it arrives, so the house prompt look leaves it
         undrawn. The dances play as section 15's
@@ -2788,7 +2793,8 @@ does not build them, so the Building snapshot is unchanged.
         only.
   Rig signal   ClubRig sets client-local attributes on the Rig model: Swell
         (0..1), Beat (0..1 bass envelope), Burst (boolean) and Drop (+1 per
-        drop); ClubShake reads them. The shake is club-only (not the
+        drop); ClubShake reads them, and DanceHud reads Swell for the DANCE
+        disc's breath. The shake is club-only (not the
         vestibule), strongest in the pit.
   Values       Kit.ClubLife holds every tunable (animation ids, timings,
         physics, shake, slider range) with its reason; geometry comes from

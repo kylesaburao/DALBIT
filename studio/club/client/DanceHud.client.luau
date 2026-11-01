@@ -7,8 +7,8 @@
 -- decision 25, brief 25 answer 4), each listed whether the player owns it or not: one the player may not use
 -- (ReplicatedStorage.DalbitPlayer.ProfileState.playable: not owned and not STAFF, or no profile yet) shows dimmed with
 -- its lock and price after its name on one row (TUTTING MOON 300) and random mode passes it over; its chip is
--- Unavailable (HudChips), which takes no press, so it opens no SHOP (DanceHudDance.choose would open the MOON panel's
--- SHOP at that item, ProfileState.openShop, were the press delivered); the chips redraw on each
+-- Unavailable in look but pressable (HudChips), and a tap opens the MOON panel's SHOP at that item
+-- (DanceHudDance.choose, ProfileState.openShop); the chips redraw on each
 -- State (ProfileState.changed), and a dance the player can no longer use stops. Under the tabs, whatever the tab: a
 -- RANDOM chip for random mode, a GLOWSTICKS switch (gear, not a dance: a stick in each hand over whatever dance plays,
 -- or none; it asks the server through Kit.Emotes.RemoteSticks and is lit while the server's Player attribute
@@ -29,7 +29,9 @@
 -- LocalPlayer attribute InClubAttribute (Kit.ClubLife.Client), which this script keeps: true while the local
 -- character's HumanoidRootPart is in the club (DanceHudLayout.inClub: inside ClubMin..ClubMax and not inside the
 -- vestibule VestibuleMin..VestibuleMax, checked every CheckInterval seconds). In ECLIPSE the tempo follows the music
--- (DancePlay) and the shake slider shows.
+-- (DancePlay), the shake slider shows and, while active with the club's Rig streamed in, the disc breathes with the
+-- Rig's Swell like the halo's glow (EdgeDisc.level; DanceHudLook, which says when it shows: once EdgeDisc.level
+-- applies while lit, b3).
 -- Place: the disc DANCE (EdgeName; an EdgeDisc) at its place among the right-edge discs, from ReplicatedStorage.DalbitPlayer.EdgeSlot
 -- as every edge disc is placed (Kit.Display.EdgeButtons, the discs present by Kit.Display.EdgePresence; DANCE is always
 -- present), re-placed when the screen, the panel, the head, the body's content or a disc's presence changes; its panel
@@ -40,9 +42,10 @@
 -- This script is the wiring; the parts are its sibling modules in ReplicatedStorage.DalbitClub, each with its contract:
 --   DanceHudNames (every name), DanceHudConfig (the values and instances), DanceHudLayout and DanceHudRules (pure
 --   geometry and rules, tested offline by studio/club/tests/dancehud.luau), DanceHudWidgets (the sheet's blocks),
---   DanceHudSlider (the sliders: HudInputs.slider rebuilt as the notches change), DanceHudView (the GUI, built from the
---   shared HUD components in ReplicatedStorage.DalbitPlayer, and its placing), DanceHudDance (the dancing, the server's
---   pair calls, the character and the HUD's state) and DanceHudLook (the chips', tabs', switch's and disc's look).
+--   DanceHudSlider (the sliders: HudInputs.slider, its notches redrawn by HudInputs.setNotches), DanceHudView (the
+--   GUI, built from the shared HUD components in ReplicatedStorage.DalbitPlayer, and its placing), DanceHudDance (the dancing, the server's
+--   pair calls, the character and the HUD's state) and DanceHudLook (the chips', tabs', switch's and disc's look, and
+--   the disc's breath).
 --   DanceHudControls is unused.
 -- Mirror of studio/club/client/DanceHud.client.luau in the project folder; Rojo maps it to
 -- ReplicatedStorage.DalbitClub.DanceHud (a Script, RunContext Client).
@@ -324,9 +327,10 @@ end
 
 wireInput()
 wireServer()
+hold(hud.watchRig())
 wirePresence()
 
--- in ECLIPSE: the tempo follows the music (DancePlay) and the shake slider shows
+-- in ECLIPSE: the tempo follows the music (DancePlay), the shake slider shows and the active disc breathes (refresh)
 local function clubChanged()
 	view.shake.root.Visible = inClub()
 	dancer.syncGlass()

@@ -4,11 +4,17 @@
 -- accent) is the one accent, for the active state only (the open tab, the playing dance, glowsticks on). A chip's state
 -- is DanceHudRules.chipState's HudNames state: Lit while active (the accent ring, filled with the accent at
 -- AccentFillTransparency), Rest, or Unavailable (a shop dance the player may not use, spanning its row with its lock and
--- price showing; RANDOM with nothing to pick; THROW in its cooldown). An Unavailable chip takes no press (HudChips), so
--- a shop dance the player may not use opens no SHOP from its chip. The open tab is selected in the track
+-- price showing; RANDOM with nothing to pick; THROW in its cooldown). A shop dance's chip stays pressable while
+-- Unavailable (DanceHudView, HudChips), so its tap opens the SHOP at it. The open tab is selected in the track
 -- (HudTracks.select) and the GLOWSTICKS switch follows the server's attribute (HudInputs.setOn). The disc is lit
 -- (EdgeDisc.lit, its violet ring) while active: its panel open, a dance playing or glowsticks on (brief 27 item 4);
 -- otherwise it rests as every edge disc does.
+-- The disc's breath (brief 27): while active, in ECLIPSE (the InClubAttribute) and with the club's Rig streamed in
+-- (the Model named Rig under Workspace.Dalbit.Building holding the ClubRig script; it streams in and out whole), the
+-- Rig's Swell drives EdgeDisc.level as the halo's glow does (DanceHudRules.breathLevel, from the ClubRig script's own
+-- GlowMin), on each change of the Swell attribute (no per-frame callback); otherwise EdgeDisc.level is nil. The disc
+-- breathes only once EdgeDisc.level applies while lit (b3): EdgeDisc drives the level only where a motion would run,
+-- and an active disc is lit.
 --
 --   DanceHudLook.new(env) -> Look   env: { player, config, view, state, tabs, randomChoices(), throwReady() }
 --   look.refresh()                  every chip (placed: DanceHudView.placeChips), tab, control and the disc by the
@@ -17,11 +23,15 @@
 --                                   while its cooldown runs (env.throwReady)
 --   look.showTab(i)                 opens tab i: its grid shown, the body scrolled to the top
 --   look.showPanel(show)            opens (on the tab of the dance playing, if any; fading in) or closes the panel
+--   look.watchRig() -> { RBXScriptConnection }   finds the Rig in the Building, now and as it streams in; the caller
+--                                   holds the connections (the Building's watch, and the GUI's Destroying, which drops
+--                                   the Rig's own connections) and ends them with the HUD
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceHudLook. Mirror of studio/club/client/DanceHudLook.luau in the
 -- project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local N = require("./DanceHudNames")
 local DanceHudConfig = require("./DanceHudConfig")
 local DanceHudRules = require("./DanceHudRules")
 local DanceHudView = require("./DanceHudView")
@@ -49,9 +59,90 @@ export type Look = {
 	refresh: () -> (),
 	showTab: (i: number) -> (),
 	showPanel: (show: boolean) -> (),
+	watchRig: () -> { RBXScriptConnection },
 }
+type Breath = { update: () -> (), watchRig: () -> { RBXScriptConnection } }
 
 local STATE = HudNames.State
+local WARN = "DanceHudLook: "
+
+-- the disc's breath with the club's Swell while active() and in ECLIPSE with the Rig streamed in; nil otherwise
+local function newBreath(env: Env, active: () -> boolean): Breath
+	local c, view, player = env.config, env.view, env.player
+	local model: Instance? = nil -- the Rig model streamed in
+	local glowMin: number? = nil -- its ClubRig script's GlowMin
+	local rigConnections: { RBXScriptConnection } = {} -- the Rig's stream-out watch
+	local swell: RBXScriptConnection? = nil -- the Rig's Swell signal, while the disc breathes
+	local glowWarned = false
+
+	local function level()
+		local lift = if model ~= nil then model:GetAttribute(N.Attr.Swell) else nil
+		EdgeDisc.level(view.disc, DanceHudRules.breathLevel(glowMin, if type(lift) == "number" then lift else nil))
+	end
+
+	local function stopSwell()
+		if swell ~= nil then
+			swell:Disconnect()
+			swell = nil
+		end
+	end
+
+	local function update()
+		local rig = model
+		if rig == nil or not active() or player:GetAttribute(c.inClubAttribute) ~= true then
+			stopSwell()
+			EdgeDisc.level(view.disc, nil)
+			return
+		end
+		if swell == nil then
+			swell = rig:GetAttributeChangedSignal(N.Attr.Swell):Connect(level)
+		end
+		level()
+	end
+
+	local function drop()
+		stopSwell()
+		for _, connection in rigConnections do
+			connection:Disconnect()
+		end
+		table.clear(rigConnections)
+		model, glowMin = nil, nil
+	end
+
+	-- the club's Rig as it streams in: its ClubRig script's GlowMin, and a stream-out watch that drops it
+	local function take(d: Instance)
+		local m = d.Parent
+		if d.Name ~= N.Inst.ClubRig or m == nil or not m:IsA(N.Class.Model) or m.Name ~= N.Inst.Rig then
+			return
+		end
+		drop()
+		local g = d:GetAttribute(N.Attr.GlowMin)
+		if type(g) ~= "number" and not glowWarned then
+			glowWarned = true
+			warn(WARN .. "the club's ClubRig script has no GlowMin; the DANCE disc does not breathe with the Swell")
+		end
+		model, glowMin = m, if type(g) == "number" then g else nil
+		table.insert(
+			rigConnections,
+			m.AncestryChanged:Connect(function()
+				if model == m and not m:IsDescendantOf(workspace) then
+					drop()
+					update()
+				end
+			end)
+		)
+		update()
+	end
+
+	local function watchRig(): { RBXScriptConnection }
+		for _, d in c.building:GetDescendants() do
+			take(d)
+		end
+		return { c.building.DescendantAdded:Connect(take), view.gui.Destroying:Connect(drop) }
+	end
+
+	return { update = update, watchRig = watchRig }
+end
 
 function DanceHudLook.new(env: Env): Look
 	local c, view, s, player = env.config, env.view, env.state, env.player
@@ -72,8 +163,16 @@ function DanceHudLook.new(env: Env): Look
 		return player:GetAttribute(c.sticksAttribute) == true
 	end
 
+	local function active(): boolean
+		return DanceHudRules.isActive(view.panel.Visible, s.playing ~= nil, sticksOn())
+	end
+	local breath = newBreath(env, active)
+	look.watchRig = breath.watchRig
+
+	-- lit while active, and breathing with the club's Swell where it may
 	local function discLook()
-		EdgeDisc.lit(view.disc, DanceHudRules.isActive(view.panel.Visible, s.playing ~= nil, sticksOn()))
+		EdgeDisc.lit(view.disc, active())
+		breath.update()
 	end
 
 	local shownTab: number? = nil -- the tab the track shows selected
