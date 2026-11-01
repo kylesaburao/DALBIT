@@ -10790,6 +10790,15 @@ Kit.Food.Eat.Gaps.pourEnd = Kit.Food.Hand.Gaps.PourEnd
 Kit.Food.Eat.Gaps.swig = Kit.Food.Hand.Gaps.Swig
 Kit.Food.Eat.Gaps.douse = Kit.Food.Hand.Gaps.PourBegin
 Kit.Food.Eat.Gaps.stewWater = Kit.Food.Hand.Gaps.PourBegin
+-- soju by volume (brief 31 6b3-D, the user: "By volume"; PourRules.measure): a straight glass of one of ByVolume's
+-- items (nothing else poured on top; PourRules.isStraight) counts toward Tipsy as its volume in shots, the glass's
+-- GlassShots over the ShotGlass recipe's (both Kit.Food.Pour's), so a beer glass of straight soju is that many shots.
+-- Every other drink, and a mixed glass, counts a full glass as one serving of its Kit.Food.Tipsy.Shots. Keys are
+-- MenuData's item ids
+Kit.Food.Pour.Volume = {
+	ShotGlass = "SojuGlass", -- the glass recipe one shot fills
+	ByVolume = { Soju = true, GrapefruitSoju = true, YujaSoju = true },
+}
 -- the chaser (C5): a water sip within ChaserWindow seconds of an alcoholic sip or swig ("within about 5 s of a soju
 -- shot") plays the relief
 Kit.Food.Eat.ChaserWindow = 5

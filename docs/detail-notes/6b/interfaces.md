@@ -660,7 +660,12 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   contract), with values in `Kit.Food.Tipsy`.
 - The drink source (B): Eat fires `ServerStorage.DalbitFood.Drink` (BindableEvent) on every alcoholic sip or swig:
   `(model, { kind, shots, at, drink? })`. `shots` is weighed by the sender with `Tipsy.shotsFor(Kit.Food.Tipsy, item,
-  servings)` and split over the glass's sips (Tipsy trusts it as sent). `at` is server time. `drink` is the id the
+  servings)` and split over the glass's sips (Tipsy trusts it as sent). A sip's servings are measured first
+  (`PourRules.measure`): straight soju counts by volume (the user, brief 31 6b3-D), so a straight glass of an item in
+  `Kit.Food.Pour.Volume.ByVolume` is the glass's `Kit.Food.Pour.GlassShots` over the shot glass's
+  (`Kit.Food.Pour.Volume.ShotGlass`) servings: a shot glass of soju is 1 shot, a beer glass of it the beer glass's GlassShots. Beer and somaek count
+  a full glass as one serving, and so does a mixed glass: one that took any other drink on top of its own
+  (`PourRules.isStraight`) until it empties. Soju and beer make somaek whichever went in first (`PourRules.mix`). `at` is server time. `drink` is the id the
   sips of one fill share: `Hand.ref(key, id)` plus the glass's pour count, so the quick factor is decided at a drink's
   first sip and kept for its others, and the level climbs sip by sip. A swig sends no id; it is a whole drink of its
   own. Non-alcoholic drinks and water never fire it.

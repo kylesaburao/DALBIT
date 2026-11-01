@@ -18,12 +18,20 @@
 --   PourRules.start(now, glassFill, bottleFill, glassRecipe, bottleRecipe, cfg) -> Pour
 --   PourRules.at(pour, now, cfg) -> PourState       { glassFill, bottleFill, poured, spilled, ended }
 --   PourRules.endsAt(pour, cfg) -> number           when the pour ends by itself (a spill or a dry bottle)
---   PourRules.mix(glassItem, glassFill, bottleItem, cfg) -> string?   what the glass holds after a pour
+--   PourRules.mix(glassItem, glassFill, bottleItem, cfg) -> string?   what the glass holds after a pour: soju and beer
+--       make somaek whichever went in first
+--   PourRules.isStraight(wasStraight, glassItem, glassFill, bottleItem) -> boolean   whether the glass holds one drink
+--       unmixed after a pour: an empty glass takes the bottle's drink straight; more of the same keeps it as it was;
+--       anything else poured in mixes it
 --   PourRules.draw(bottleFill, shots, bottleRecipe, cfg) -> number?   a bottle's fill after `shots` of its pours (a swig,
 --       a splash), nil when it is empty
 --   PourRules.servings(before, after) -> number     the share of a full glass one sip drank
 --   PourRules.isChaser(lastShotAt, now, window) -> boolean   a water sip within `window` seconds of an alcoholic one
--- Types: Cfg, Pour, PourState.
+--   PourRules.measure(item, glassRecipe, share, straight, cfg) -> number   a sip's servings of its item, for C5's
+--       weighing (Tipsy.shotsFor): a straight glass of an item of cfg.Volume.ByVolume counts by volume, `share` of the
+--       glass's GlassShots over the shot glass's (cfg.Volume.ShotGlass), so a beer glass of straight soju is that many
+--       shots; a mixed glass and any other item are `share`
+-- Types: Cfg, Volume, Pour, PourState.
 local PourRules = {}
 
 PourRules.ACT = table.freeze({
@@ -68,8 +76,15 @@ PourRules.MODULE = table.freeze({
 	Hand = "Hand",
 })
 
+-- Kit.Food.Pour.Volume: the glass recipe one shot fills, and the items that count by volume (MenuData's item ids)
+export type Volume = {
+	ShotGlass: string,
+	ByVolume: { [string]: boolean },
+}
+
 -- Kit.Food.Pour's values the rules read
 export type Cfg = {
+	Volume: Volume,
 	FillTime: { [string]: number },
 	SpillAfter: number,
 	GlassShots: { [string]: number },
@@ -157,15 +172,27 @@ function PourRules.at(p: Pour, now: number, cfg: Cfg): PourState
 	}
 end
 
--- an empty glass takes the bottle's drink; soju into beer makes somaek; any other glass keeps what it holds
+-- an empty glass takes the bottle's drink; soju into beer, or beer into soju, makes somaek; any other glass keeps what
+-- it holds
 function PourRules.mix(glassItem: string?, glassFill: number, bottleItem: string?, cfg: Cfg): string?
 	if glassItem == nil or glassFill <= 0 then
 		return bottleItem
 	end
-	if glassItem == cfg.SomaekInto and bottleItem ~= nil and cfg.SomaekFrom[bottleItem] == true then
-		return cfg.SomaekItem
+	if bottleItem ~= nil then
+		local sojuIntoBeer = glassItem == cfg.SomaekInto and cfg.SomaekFrom[bottleItem] == true
+		local beerIntoSoju = bottleItem == cfg.SomaekInto and cfg.SomaekFrom[glassItem] == true
+		if sojuIntoBeer or beerIntoSoju then
+			return cfg.SomaekItem
+		end
 	end
 	return glassItem
+end
+
+function PourRules.isStraight(wasStraight: boolean, glassItem: string?, glassFill: number, bottleItem: string?): boolean
+	if glassItem == nil or glassFill <= 0 then
+		return true
+	end
+	return wasStraight and bottleItem == glassItem
 end
 
 -- fills are whole steps of 1 / pours (as Interact.pour), so repeated draws land exactly on 0
@@ -183,6 +210,14 @@ end
 
 function PourRules.isChaser(lastShotAt: number?, now: number, window: number): boolean
 	return lastShotAt ~= nil and now - lastShotAt >= 0 and now - lastShotAt <= window
+end
+
+function PourRules.measure(item: string?, glassRecipe: string?, share: number, straight: boolean, cfg: Cfg): number
+	if not straight or item == nil or cfg.Volume.ByVolume[item] ~= true then
+		return share
+	end
+	local shot = PourRules.byRecipe(cfg.GlassShots, cfg.Volume.ShotGlass)
+	return share * PourRules.byRecipe(cfg.GlassShots, glassRecipe) / shot
 end
 
 return table.freeze(PourRules)
