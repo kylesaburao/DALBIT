@@ -6380,6 +6380,16 @@ Kit.Emotes = {
 	-- discs (EdgeSlot)
 	-- the button's spacing and the viewport scaling are the house spacing system's (Kit.Display, copied in below)
 	DisplayOrder = Kit.House.HudDisplayOrder,
+	-- the open wheel and the full-screen sheet under it (which takes a press outside the wheel and closes it) stand in a
+	-- ScreenGui of their own one step under the house HUDs, so every other HUD's disc and panel is over the sheet and
+	-- takes its own press (another disc's panel opening closes the wheel)
+	SheetDisplayOrder = Kit.House.HudDisplayOrder - 1,
+	-- the open wheel's page keys (Enum.KeyCode names; brief 36 answer 7, the spec's "Q E TURNS THE PAGE"): back and next,
+	-- and the hint under the wheel that names them (their key caps, then PageHint), shown on a keyboard while the wheel
+	-- has more than one page
+	PageBackKey = "Q",
+	PageNextKey = "E",
+	PageHint = "Turns the page",
 	-- the wheel (the HUD spec's panel 06 and its calculations section 5): a round glass disc, centred, under the HUD's
 	-- UIScale (px at ReferenceHeight); MaxSlices slots stand round the hub, slot k (from 1) at -90 + (k - 1) x 360 /
 	-- MaxSlices degrees (straight up, then clockwise), with a hairline spoke between neighbours from SpokeInset past the
