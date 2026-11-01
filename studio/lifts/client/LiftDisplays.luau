@@ -141,6 +141,11 @@ local function arrowsOf(w: World, gui: SurfaceGui): { Arrow }
 	return arrows
 end
 
+-- makes map (display part -> its record) weak-keyed, so a removed display's record goes with it
+local function weakKeys(map: { [BasePart]: Board })
+	setmetatable(map, { __mode = WEAK_KEYS })
+end
+
 -- display plate's record for its SurfaceGui gui: the one in seen while it is that gui's, else found anew
 local function record(w: World, seen: { [BasePart]: Board }, plate: BasePart, gui: SurfaceGui): Board
 	local found = seen[plate] :: Board?
@@ -270,7 +275,7 @@ function LiftDisplays.new(w: World, surface: Surface): Displays
 		surface = surface,
 	}
 	local seen: { [BasePart]: Board } = {} -- display part -> its record
-	setmetatable(seen, { __mode = WEAK_KEYS })
+	weakKeys(seen)
 	local function boards(t: number, still: boolean)
 		local lit = w.halls()
 		for plate in w.displays do
