@@ -5156,34 +5156,6 @@ function Kit.chunk(name)
 	end
 end
 
--- A tablet place (Kit.Food.Table's TabletPlace names, docs/detail-notes/6b2/interfaces.md item 16) on `part`: an
--- Attachment whose WorldCFrame is `cf` (the tablet's foot, turned as its diners face: a grill's TabletAt), carrying its
--- menu place, its key and its MENU title `name`, tagged, and TabletPlaceTabletAttribute false when `tablet` is false
--- (no tablet: then `cf` only marks its seats' group); and the Folder (Kit.Grills.SeatList) its ObjectValue
--- TabletPlaceSeats names, which Kit.tabletSeat fills. Returns the Attachment and the Folder.
-function Kit.tabletPlace(part, cf, place, key, name, tablet)
-	local TP = Kit.Food.Table
-	local a = Instance.new("Attachment")
-	a.Name = TP.TabletPlaceName
-	a.CFrame = part.CFrame:ToObjectSpace(cf)
-	a:SetAttribute(TP.TabletPlaceAttribute, place)
-	a:SetAttribute(TP.TabletPlaceKeyAttribute, key)
-	a:SetAttribute(TP.TabletPlaceTitleAttribute, name)
-	if tablet == false then
-		a:SetAttribute(TP.TabletPlaceTabletAttribute, false)
-	end
-	a:AddTag(TP.TabletPlaceTag)
-	local list = Instance.new("Folder")
-	list.Name = Kit.Grills.SeatList
-	list.Parent = a
-	local ref = Instance.new("ObjectValue")
-	ref.Name = TP.TabletPlaceSeats
-	ref.Value = list
-	ref.Parent = a
-	a.Parent = part
-	return a, list
-end
-
 -- Names Seat `seat` in a tablet place's seat Folder (Kit.tabletPlace) as an ObjectValue called `name`.
 function Kit.tabletSeat(list, seat, name)
 	local ref = Instance.new("ObjectValue")
@@ -7753,7 +7725,6 @@ LH.VITRINE_GLASS = LH.VITRINE_FRAME / 3  -- the glass, in the frame's middle pla
 LH.VITRINE_LINING = Kit.Detail.PANELLING_D -- the black lining against the cladding: the house panelling's depth
 LH.VITRINE_PER_LEVEL = 2                 -- items side by side on a level, along the case's length: two fit its 2.5
                                          -- studs, three would stand closer than an item is wide
-
 
 -- a spot's centre over the hall's floor: its carrier's top against the ceiling slats' underside
 LH.MOUNT_Z = Plan.LOBBY_H - LH.CEIL_D - Kit.Detail.CARRIER_T / 2
@@ -10674,6 +10645,33 @@ Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
 Kit.Food.Eat.Portions = {
 	Dish = { Banchan = 6, Plate = 6, Side = 6 },
 }
+-- A tablet place (Kit.Food.Table's TabletPlace names, docs/detail-notes/6b2/interfaces.md item 16) on `part`: an
+-- Attachment whose WorldCFrame is `cf` (the tablet's foot, turned as its diners face: a grill's TabletAt), carrying its
+-- menu place, its key and its MENU title `name`, tagged, and TabletPlaceTabletAttribute false when `tablet` is false
+-- (no tablet: then `cf` only marks its seats' group); and the Folder (Kit.Grills.SeatList) its ObjectValue
+-- TabletPlaceSeats names, which Kit.tabletSeat fills. Returns the Attachment and the Folder.
+function Kit.tabletPlace(part, cf, place, key, name, tablet)
+	local TP = Kit.Food.Table
+	local a = Instance.new("Attachment")
+	a.Name = TP.TabletPlaceName
+	a.CFrame = part.CFrame:ToObjectSpace(cf)
+	a:SetAttribute(TP.TabletPlaceAttribute, place)
+	a:SetAttribute(TP.TabletPlaceKeyAttribute, key)
+	a:SetAttribute(TP.TabletPlaceTitleAttribute, name)
+	if tablet == false then
+		a:SetAttribute(TP.TabletPlaceTabletAttribute, false)
+	end
+	a:AddTag(TP.TabletPlaceTag)
+	local list = Instance.new("Folder")
+	list.Name = Kit.Grills.SeatList
+	list.Parent = a
+	local ref = Instance.new("ObjectValue")
+	ref.Name = TP.TabletPlaceSeats
+	ref.Value = list
+	ref.Parent = a
+	a.Parent = part
+	return a, list
+end
 -- The hand (phase 6b3-A, brief 22 item 43's hand round; docs/detail-notes/6b/interfaces.md "6b3" C2): the client's IK
 -- arm following the mouse over the table (ReplicatedStorage.DalbitFood.HandClient and its pure helpers HandAim,
 -- HandTarget, HandGlow, HandInterp, HandTap, HandIntent), and the server's checks of its acts and aims. Distances in
