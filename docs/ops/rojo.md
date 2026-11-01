@@ -131,6 +131,16 @@ MOONLIGHT is on 34872 (main) only. The scratch places are described in
    `while true; do git fetch -q origin main && git merge -q --ff-only origin/main; sleep 15; done`
 3. A new or resumed director restarts both at once.
 
+## Rojo quirks (the user, 2026-10-31)
+
+- **WebSocket 400 is transient.** A Studio console line `Rojo Disconnected from an error: WebSocket error: 400`
+  doesn't mean the place lost Rojo: the plugin stays connected. Don't act on it, restart a serve or ask the
+  user to reconnect.
+- **Don't delete files.** A delete or rename of a file or folder under a mapped path crashes `rojo serve` once
+  it reaches a served checkout (main through the auto-pull, or a moved test checkout), and the place then has
+  no Rojo (below). To retire a module, leave its file in place and stop requiring it. A delete or rename needs
+  the user's explicit yes and the director's plan for the serves; implementers list any they make.
+
 ## No more disconnects (the user, 2026-10-31)
 
 "you cannot allow a disconnect again. If a disconnect occurs, consider the ROJO connection lost." Once a place is connected, nothing may stop or restart its serve. Test-place checkouts move only by a fast-forward along main whose range adds or edits files only under mapped paths (`git diff --name-status --diff-filter=DR <old> <new>` empty); otherwise they stay put and builders write sources through MCP. Changes to `default.project.json`, and renames or deletes of mapped files on main, need the user's explicit yes first. If a serve dies anyway, that place has no Rojo from then on: its writes go through MCP, and the director tells the user rather than asking for a reconnect.
