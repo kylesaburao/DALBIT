@@ -1,6 +1,7 @@
 -- Offline tests for a diner's orders following them from a tablet place and for the player's toast (bug triage
 -- 2026-10-31, bug 1, the user: "Follow + no silent refusals"): FoodFollow (whether a meal at a tablet place follows
--- its player, how long it holds while they walk, and what they are told after) and FoodNotice (the words by reason,
+-- its player, how long it holds while they walk, what they are told after, and the table they are at with a grill
+-- meal and a tab beside it, decision B: tableAt and plan) and FoodNotice (the words by reason,
 -- the fallback, one reason quiet within its gap per player, a failed send warned once, forget). Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/food_follow.luau
 -- The values are the tests' own (not Kit's). It prints one line per test and ends with the totals; it exits with an
@@ -43,6 +44,74 @@ test("holdFor: a tablet place's meal holds as a place while orders are open ther
 	eq(FoodFollow.holdFor(true, 2, 5, 180), 180, "orders open: the walk to the next table keeps them")
 	eq(FoodFollow.holdFor(true, 0, 5, 180), 5, "nothing open: the grace")
 	eq(FoodFollow.holdFor(false, 0, 5, 180), 180, "a grill's meal: the place's hold")
+end)
+
+-- ---------------------------------------------------------------- the grill meal and a tablet place's tab
+local SLOT = FoodFollow.SLOT
+
+-- the plan for a player whose grill meal (if any) is at `mealKey`, their place at `placeKey`
+local function planAt(at: string?, atIsPlace: boolean, mealKey: string?, hasTab: boolean, placeKey: string?)
+	return FoodFollow.plan({
+		at = at,
+		atIsPlace = atIsPlace,
+		placeKey = placeKey,
+		mealKey = mealKey,
+		mealIsPlace = false,
+		hasTab = hasTab,
+	})
+end
+
+test("tableAt: a grill seat is the player's place's table, a tablet place's seat its own", function()
+	eq(FoodFollow.tableAt("GrillTable_3", false, "GrillTable_1"), "GrillTable_1", "another grill on an offer")
+	eq(FoodFollow.tableAt("GrillTable_3", false, nil), "GrillTable_3", "a grill with no place yet")
+	eq(FoodFollow.tableAt("Cart_1", true, "GrillTable_1"), "Cart_1", "a tablet place")
+	eq(FoodFollow.tableAt(nil, false, "GrillTable_1"), nil, "standing")
+end)
+
+test("plan: grill place held, seated at a tablet place: the grill meal stays and the tab is the table", function()
+	local p = planAt("Cart_1", true, "GrillTable_1", false, "GrillTable_1")
+	eq(p.slot, SLOT.Tab, "the tab is the table they are at, so the grill meal is not ended")
+	eq(p.promote, false, "the grill meal is kept, with its tickets")
+	eq(p.tabReturns, false, "no tab to bring back")
+	local again = planAt("GlassBar_1", true, "GrillTable_1", true, "GrillTable_1")
+	eq(again.slot, SLOT.Tab, "another tablet place: still a tab")
+	eq(again.promote, false, "the grill meal still kept")
+end)
+
+test("plan: the Orders push is the table the player is at", function()
+	eq(planAt("Cart_1", true, "GrillTable_1", true, "GrillTable_1").slot, SLOT.Tab, "at the cart: the tab's")
+	local back = planAt("GrillTable_1", false, "GrillTable_1", true, "GrillTable_1")
+	eq(back.slot, SLOT.Meal, "back at the grill: the grill meal's")
+	eq(back.tabReturns, true, "the tab comes back to the grill (its drinks follow when open)")
+	eq(back.promote, false, "the grill meal stays")
+end)
+
+test("plan: standing, both wait; the grill place released or gone, the tab becomes the meal", function()
+	local standing = planAt(nil, false, "GrillTable_1", true, "GrillTable_1")
+	eq(standing.slot, SLOT.Meal, "standing")
+	eq(standing.promote, false, "nothing ends")
+	eq(standing.tabReturns, false, "nothing follows")
+	local released = planAt("Cart_1", true, "GrillTable_1", true, nil)
+	eq(released.slot, SLOT.Meal, "a released place has no tab beside it")
+	eq(released.promote, true, "the grill meal ends as before, the tab is the meal")
+	eq(planAt(nil, false, nil, true, nil).promote, true, "the grill meal ended on its hold: the tab is the meal")
+	eq(planAt("Cart_1", true, nil, true, nil).promote, true, "the same, seated at the cart")
+end)
+
+test("plan: no grill meal, or one at a tablet place, keeps the one-meal rule", function()
+	local fresh = planAt("Cart_1", true, nil, false, nil)
+	eq(fresh.slot, SLOT.Meal, "a first sitting at the cart is the meal")
+	eq(fresh.promote, false, "no tab")
+	local cartMeal = FoodFollow.plan({
+		at = "GrillTable_1",
+		atIsPlace = false,
+		placeKey = "GrillTable_1",
+		mealKey = "Cart_1",
+		mealIsPlace = true,
+		hasTab = false,
+	})
+	eq(cartMeal.slot, SLOT.Meal, "a cart meal follows or ends as before")
+	eq(cartMeal.promote, false, "no tab")
 end)
 
 test("notices: what moved, what stayed, what could not, in that order", function()
