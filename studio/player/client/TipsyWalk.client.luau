@@ -17,16 +17,17 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local NAMES = table.freeze({
 	Shared = "DalbitShared",
 	Kit = "Kit",
-	Tipsy = "Tipsy",
 	Humanoid = "Humanoid",
 	Animator = "Animator",
 	AssetPrefix = "rbxassetid://",
 })
 
+-- the shared Kit's type from its static path; the runtime require below waits for it by name
+type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
+
 local this = script
-local folder = this.Parent
-local Kit = require(ReplicatedStorage:WaitForChild(NAMES.Shared):WaitForChild(NAMES.Kit)) :: any
-local Tipsy = require(folder:WaitForChild(NAMES.Tipsy)) :: any
+local Kit = require(ReplicatedStorage:WaitForChild(NAMES.Shared):WaitForChild(NAMES.Kit)) :: KitT
+local Tipsy = require("./Tipsy")
 
 local RULES = Kit.Food.Tipsy
 local WALK = RULES.Walk

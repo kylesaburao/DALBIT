@@ -27,11 +27,10 @@
 --   visitOpen, visitGroup     -- the tables a player sits at (HouseRules.visits), and each visit or bill key's group
 --   host                      -- { m (Staff.newHost), npc, greeting, leading }
 --   inCore                    -- player -> inside the main lift core at the last pass (the host's greeting)
---   wallaSent                 -- walla model -> the level last written on it
 --   dalbit, building          -- Workspace.Dalbit and the Building the tables were scanned from
 --   groups, seatsByZone, seatsTotal, clubSeats, doors -- LifeBuilding.scan's: seat groups, seats per zone, all seats,
 --                             -- ECLIPSE's seats, swing door -> venue
---   crowdConfig, crowdScale   -- the crowd level's Configuration and its factor (Population.crowdScale)
+--   crowdScale                -- the crowd level's factor (Population.crowdScale of Crowd.get)
 --   clubState, eventOn        -- the club event's folder and whether its Event is on
 --   config, hostLine, house, stats, parked -- ReplicatedStorage.DalbitHouse, its HostLine, Workspace.DalbitHouse, the
 --                             -- stats folder, ServerStorage.DalbitHouseParked
@@ -49,6 +48,7 @@
 --   tableJobs                 -- a table job's party (TableJobs.party) -> { key, spot } while it is on the queue
 --                             -- (LifeJobs; its table is S.visitGroup[party])
 --   jobWarned                 -- LifeJobs' rate-limited warnings: reason -> when last warned (TableJobs.warnDue)
+--   placeWarned               -- LifePlaces.place's warnings: an NPC's unchecked slot -> true once warned
 --   connections               -- the house's connections on instances it does not own, disconnected at teardown
 -- Mirror of studio/npc/LifeState.luau in the project folder.
 
@@ -73,7 +73,6 @@ export type State = {
 	visitGroup: { [any]: any },
 	host: Record,
 	inCore: { [any]: boolean },
-	wallaSent: { [any]: number },
 	dalbit: any,
 	building: any,
 	groups: { Record },
@@ -81,7 +80,6 @@ export type State = {
 	seatsTotal: number,
 	clubSeats: { any },
 	doors: { [any]: string },
-	crowdConfig: any,
 	crowdScale: number,
 	clubState: any,
 	eventOn: boolean,
@@ -113,6 +111,7 @@ export type State = {
 	menuItems: any,
 	tableJobs: { [string]: { key: string, spot: string? } },
 	jobWarned: { [string]: number },
+	placeWarned: { [string]: boolean },
 	connections: { any },
 }
 
@@ -135,7 +134,6 @@ local S: State = {
 	visitGroup = {},
 	host = {},
 	inCore = {},
-	wallaSent = {},
 	dalbit = nil,
 	building = nil,
 	groups = {},
@@ -143,7 +141,6 @@ local S: State = {
 	seatsTotal = 0,
 	clubSeats = {},
 	doors = {},
-	crowdConfig = nil,
 	crowdScale = 1,
 	clubState = nil,
 	eventOn = false,
@@ -175,6 +172,7 @@ local S: State = {
 	menuItems = nil,
 	tableJobs = {},
 	jobWarned = {},
+	placeWarned = {},
 	connections = {},
 }
 

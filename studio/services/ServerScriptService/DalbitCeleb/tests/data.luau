@@ -15,6 +15,7 @@ local CelebLookData = require("../CelebLookData")
 local HouseRules = require("../../../../npc/HouseRules")
 local CelebRules = require("../CelebRules")
 local CelebPrompts = require("../CelebPrompts")
+local Machine = require("../../../../npc/Machine")
 local HouseLookData = require("../../../../npc/HouseLookData")
 local Garments = require("../../../../npc/Garments")
 local LookRules = require("../../../../npc/tests/lookrules")
@@ -509,6 +510,34 @@ test("no twins: no celebrity look shares face picture, hair and skin with anothe
 		seen[k] = e.where
 	end
 end)
+
+-- ---------------------------------------------------------------- the whole group's party
+test("the whole group: its members and sitRoles sit past Kit.Npc.PartyMax, and its party is made at its own size",
+	function()
+		local g = C.Groups.UNBROKEN
+		local rng = CelebRules.rng(71, 1)
+		local who = { kind = "Star", act = "UNBROKEN", stars = table.clone(g.members), whole = true }
+		local party = CelebRules.party(who, C, rng)
+		local cast = CelebRules.cast(who, party, CelebLookData, C, Kit.Npc.PartyMax)
+		local sitting = #g.members
+		for role in g.sitRoles do
+			sitting += g.entourage[role][1]
+			check(g.entourage[role][1] == g.entourage[role][2], role .. ": a fixed count, so the sum is exact")
+		end
+		check(cast.seated == sitting, "seated " .. cast.seated .. ", expected " .. sitting)
+		check(cast.seated > Kit.Npc.PartyMax, "the whole group sits past one table's PartyMax")
+		check(party.size > Kit.Npc.PartyMax, "the whole group's party is past PartyMax")
+		-- LifeParties.newFixedParty's call (runtime glue, not loadable offline): the visit's size its own ceiling
+		local itinerary = CelebRules.route(who, C, rng).itinerary
+		local ok, made = pcall(Machine.new, 1, party.size, itinerary, 0, Kit.Npc, party.size)
+		check(ok, "the visit's party is made: " .. tostring(made))
+		check(made.size == party.size, "it counts its whole size")
+		-- a drawn party keeps Kit.Npc.PartyMax as its ceiling
+		check(not pcall(Machine.new, 1, party.size, itinerary, 0, Kit.Npc), "a drawn party past PartyMax asserts")
+		-- its fans' party: the lobby's people, their own count the ceiling
+		check(pcall(Machine.new, 2, #cast.lobby, itinerary, 0, Kit.Npc, #cast.lobby), "the fans' party is made")
+	end
+)
 
 -- ---------------------------------------------------------------- no middle dot
 test("no string in Kit.Celeb or CelebLookData contains U+00B7", function()

@@ -141,6 +141,8 @@ MOONLIGHT is on 34872 (main) only. The scratch places are described in
   no Rojo (below). To retire a module, leave its file in place and stop requiring it. A delete or rename needs
   the user's explicit yes and the director's plan for the serves; implementers list any they make.
 
+- **A new symlink doesn't sync under a running serve** (b6's TestPlace3 Play run, 2026-11-01): a symlink added under a mapped path after `rojo serve` started never reached the place (the regular file beside it did). Don't add symlinks under mapped paths; use a regular file. A new symlink needs the user's yes and a serve restart.
+
 ## No more disconnects (the user, 2026-10-31)
 
 "you cannot allow a disconnect again. If a disconnect occurs, consider the ROJO connection lost." Once a place is connected, nothing may stop or restart its serve. Test-place checkouts move only by a fast-forward along main whose range adds or edits files only under mapped paths (`git diff --name-status --diff-filter=DR <old> <new>` empty); otherwise they stay put and builders write sources through MCP. Changes to `default.project.json`, and renames or deletes of mapped files on main, need the user's explicit yes first. If a serve dies anyway, that place has no Rojo from then on: its writes go through MCP, and the director tells the user rather than asking for a reconnect.

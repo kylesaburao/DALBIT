@@ -1,11 +1,12 @@
+--!strict
 -- A seated player sees no sit prompt (brief 28, the user: "when seated, sit down prompt for other seats should not
 -- appear. It looks cluttered and doesn't make sense"). While the local player's Humanoid has a SeatPart (any Seat or
 -- VehicleSeat), every seat's sit prompt (the ProximityPrompts tagged with the name ServerScriptService.DalbitNpcs.
--- SeatPrompts publishes on this folder's attribute SitPromptName, Kit.Seats.Name) is hidden for this player only:
--- its MaxActivationDistance set to 0 on this client. SeatPrompts sets that distance once, as it makes the prompt, and
--- only ever changes Enabled, so the local value holds; the prompt's own distance is kept and put back as the player
--- stands (jumps out, is unseated, dies or respawns), when the prompts show again under SeatPrompts' rules. A prompt
--- streamed in or made while the player sits is hidden as it arrives. Every other prompt (a table's menu, the grill,
+-- SeatPrompts publishes on this folder's attribute NpcNames.Attr.SitPromptName, Kit.Seats.Name) is hidden for this
+-- player only: its MaxActivationDistance set to 0 on this client. SeatPrompts sets that distance once, as it makes the
+-- prompt, and only ever changes Enabled, so the local value holds; the prompt's own distance is kept and put back as
+-- the player stands (jumps out, is unseated, dies or respawns), when the prompts show again under SeatPrompts' rules. A
+-- prompt streamed in or made while the player sits is hidden as it arrives. Every other prompt (a table's menu, the grill,
 -- the bill, the lifts' calls) is untouched, and the server refuses a seated player's press as well.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitNpcs.SeatClient. Mirror of studio/npc/client/SeatClient.client.luau
 -- in the project folder.
@@ -15,8 +16,9 @@ local Players = game:GetService("Players")
 local folder = script.Parent
 local player = Players.LocalPlayer
 
--- Kit.Seats.ClientAttribute: this client cannot read Kit (ServerStorage), so the attribute's name is written here too
-local ATTRIBUTE = "SitPromptName"
+local NpcNames = require("./NpcNames")
+
+local ATTRIBUTE = NpcNames.Attr.SitPromptName
 
 local name = folder:GetAttribute(ATTRIBUTE)
 while not name do
@@ -63,7 +65,7 @@ CollectionService:GetInstanceAddedSignal(name):Connect(function(prompt)
 	end
 end)
 
-local watching = nil -- the current character's SeatPart connection
+local watching: RBXScriptConnection? = nil -- the current character's SeatPart connection
 local function watch(character: Model)
 	if watching then
 		watching:Disconnect()
