@@ -134,6 +134,22 @@ test("an event is on only while Event is true", function()
 	eq(SkyClock.eventOn({}), false, "unset")
 end)
 
+test("Cycle from a hold carries on from the held place: no jump, the cycle's count kept", function()
+	local start, held = 12345.678, DUSK + 150 -- held in the night while the clock runs on
+	for _, now in { start + 3 * PERIOD + 20, start + 7 * PERIOD + 930.25, start + 0.5 } do
+		local before = assert(SkyClock.skyAt({ [ATTR.CycleStart] = start, [ATTR.HoldAt] = held }, PERIOD, now))
+		local rebased = SkyClock.resume(start, held, now, PERIOD)
+		local after = { [ATTR.CycleStart] = rebased }
+		local shown = assert(SkyClock.skyAt(after, PERIOD, now))
+		eq(math.abs(shown - before) < 1e-6, true, "the same place at the cue (" .. before .. ", " .. shown .. ")")
+		local later = assert(SkyClock.skyAt(after, PERIOD, now + 40))
+		eq(math.abs(later - (held + 40)) < 1e-6, true, "running on from it (" .. later .. ")")
+		eq((now - rebased) // PERIOD, (now - start) // PERIOD, "the cycle's count")
+		local c = assert(SkyClock.read(after, ATMOSPHERE, now))
+		eq(math.abs(c.clockAt - held) < 1e-6 and c.held == false, true, "a late joiner reads the same clock")
+	end
+end)
+
 -- a stand-in for SkySync: attributes, and a change signal per attribute
 local function fakeSync()
 	local values, handlers = {}, {}

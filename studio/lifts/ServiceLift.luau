@@ -27,13 +27,18 @@
 --   ServiceLift.rackFree(floor): number             free rack slots while the car stands at floor with its doors open,
 --                                                   else 0 (it does not call the car: load does, or call)
 --   ServiceLift.call(floor)                         calls the car to floor (a hall call, as its call panel there)
+--   ServiceLift.aboard(tray): boolean               true while that tray Model is on the rack
+--   ServiceLift.release(tray): boolean              if that tray Model is on the rack, wherever the car is and whether
+--                                                   open or shut: frees its slot, unwelds and unparents it (the caller
+--                                                   parents it) and returns true; false, nothing touched, when it is
+--                                                   not aboard. It does not call the car
 -- A tray rides wherever the car goes (a player may ride it on to another floor first); it is unloaded only at its own
 -- floor. The car's hall calls have a way (Dispatch's): load calls it the way from from to to; unload and call the way
 -- toward the car (either way the floor offers when it stands there; Lifts.service's call). Every call returns at once (nothing yields); before the lifts have started, load and unload return false and
 -- nil and rackFree 0.
 --
 -- The rack's pure model (offline: studio/lifts/tests/service.luau): RackSlots places (Kit.Lifts.Service), each empty or
--- holding one ticket's tray and the floor it rides to.
+-- holding one ticket's tray and the floor it rides to; ticketOf finds a tray's ticket among the loaded records.
 -- ModuleScript at ServerScriptService.DalbitLifts.ServiceLift. Mirror of studio/lifts/ServiceLift.luau in the project
 -- folder.
 local ServiceLift = {}
@@ -110,6 +115,19 @@ function ServiceLift.bound(rack: Rack, floor: string): { string }
 	return out
 end
 
+-- a loaded tray's record: the tray and the weld holding it on its shelf
+export type Loaded<M, W> = { tray: M, weld: W }
+
+-- the ticket whose record in records holds tray, or nil (records is the small table of trays aboard)
+function ServiceLift.ticketOf<M, W>(records: { [string]: Loaded<M, W> }, tray: M): string?
+	for ticket, rec in records do
+		if rec.tray == tray then
+			return ticket
+		end
+	end
+	return nil
+end
+
 -- ---------------------------------------------------------------- the runtime
 if not script then
 	return ServiceLift -- the offline tests: the pure part only
@@ -131,7 +149,7 @@ local L = Kit.Lifts
 local DOORS = Lifts.serviceDoors(Kit.Plan, L)
 
 local rack = ServiceLift.rack(L.Service.RackSlots)
-local trays: { [string]: { tray: Model, weld: WeldConstraint } } = {} -- ticket -> its tray and weld
+local trays: { [string]: Loaded<Model, WeldConstraint> } = {} -- ticket -> its tray and weld
 local unbased: { [string]: boolean } = {} -- tickets whose tray load warned of no PrimaryPart
 local arrived = Instance.new("BindableEvent")
 ServiceLift.Arrived = arrived.Event
@@ -222,6 +240,23 @@ function ServiceLift.unload(ticketId: string): Model?
 	rec.weld:Destroy()
 	rec.tray.Parent = nil
 	return rec.tray
+end
+
+function ServiceLift.aboard(tray: Model): boolean
+	return ServiceLift.ticketOf(trays, tray) ~= nil
+end
+
+function ServiceLift.release(tray: Model): boolean
+	local ticketId = ServiceLift.ticketOf(trays, tray)
+	if ticketId == nil then
+		return false
+	end
+	local rec = trays[ticketId]
+	ServiceLift.take(rack, ticketId)
+	trays[ticketId] = nil
+	rec.weld:Destroy()
+	rec.tray.Parent = nil
+	return true
 end
 
 function ServiceLift.call(floor: string)
