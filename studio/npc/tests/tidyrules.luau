@@ -1,6 +1,8 @@
 --!strict
 -- Offline tests for the servers' tidy (brief 37 answers 29 and 81: studio/npc/TidyRules.luau): the vessels grouped by
--- table, the nearest unclaimed table picked, stale jobs found, and the collection with and without FoodBus.collectEmpty.
+-- table (each through TidyRules.entry, as LifeTidy derives it from the vessel's key attribute and Pivot position, a
+-- missing Pivot or key leaving it out), the nearest unclaimed table picked, stale jobs found, and the collection with
+-- and without FoodBus.collectEmpty.
 -- Run from the repo root:
 --     luau studio/npc/tests/tidyrules.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The keys and points
@@ -29,8 +31,11 @@ local function eq(actual: any, expected: any, what: string?)
 	end
 end
 
+-- a vessel's entry as the runtime derives it: its key attribute's value and its Pivot's position
 local function entry(item: string, key: string, x: number, z: number): Entry
-	return { item = item, key = key, at = { x = x, y = 0, z = z } }
+	local e, why = TidyRules.entry(item, key, { x = x, y = 0, z = z })
+	assert(e ~= nil, "entry refused: " .. tostring(why))
+	return e
 end
 
 local ORIGIN = { x = 0, y = 0, z = 0 }
@@ -47,6 +52,33 @@ local function sample(): { Entry }
 		entry("c1", "C", 0, 20),
 	}
 end
+
+-- ---------------------------------------------------------------- entry
+test("entry: a key and a place give the vessel's entry", function()
+	local e, why = TidyRules.entry("a1", "A", { x = 1, y = 2, z = 3 })
+	assert(e ~= nil, "an entry")
+	eq(why, nil, "no reason")
+	eq(e.item, "a1", "item")
+	eq(e.key, "A", "key")
+	eq(e.at.x, 1, "x")
+	eq(e.at.y, 2, "y")
+	eq(e.at.z, 3, "z")
+end)
+
+test("entry: a missing Pivot leaves the vessel out with NoPivot", function()
+	local e, why = TidyRules.entry("a1", "A", nil)
+	eq(e, nil, "no entry")
+	eq(why, TidyRules.WHY.NoPivot, "why")
+end)
+
+test("entry: a missing or non-string key leaves the vessel out with NoKey", function()
+	local e, why = TidyRules.entry("a1", nil, ORIGIN)
+	eq(e, nil, "no entry")
+	eq(why, TidyRules.WHY.NoKey, "why")
+	local e2, why2 = TidyRules.entry("a1", 7, nil)
+	eq(e2, nil, "no entry for a number key")
+	eq(why2, TidyRules.WHY.NoKey, "the key is checked first")
+end)
 
 -- ---------------------------------------------------------------- group
 test("group: vessels by table key, in the order given", function()

@@ -3,9 +3,10 @@
 -- place food is served (grill tables, bars, the cart, lounges, the Sky Garden) on their rounds. The runtime of
 -- TidyRules (the pure part: grouping, the nearest pick, stale jobs, the collection).
 --
--- The vessels: every Model the food side tags Kit.Food.Tools.EmptyTag, with the string attribute
--- Kit.Food.Tools.SpotKeyAttribute naming its table or place key (a grill key or a TabletPlace Key), kept in S.empties
--- from the tag's signals (their connections in S.connections, disconnected at the teardown).
+-- The vessels: every TableItems entry (a Configuration) the food side tags Kit.Food.Tools.EmptyTag, with the string
+-- attribute Kit.Food.Tools.SpotKeyAttribute naming its table or place key (a grill key or a TabletPlace Key) and its
+-- place in the CFrame attribute Kit.Food.Detail.Attr.Pivot, kept in S.empties from the tag's signals (their connections
+-- in S.connections, disconnected at the teardown).
 -- The rounds: each controller pass (LifeTidy.step) every server idle at its post (AtPost, no job, no act at the post)
 -- whose role may take a CollectEmpties job (Kit.Npc.JobRoles) picks the nearest table with empties that no CollectEmpties
 -- job is open at and whose job would land in one of its zones (LifeJobs.resolve: the table's area, or the ride-along
@@ -18,11 +19,12 @@
 -- dropped (its walker turns back). With FoodBus.collectEmpty not filled, servers do not tidy, warned. Loose dropped
 -- items (not tagged) are not the servers': they clear on their own.
 -- Warnings (rate-limited, Kit.Npc.JobWarnGap per reason over S.jobWarned): collectEmpty not filled or failing, a
--- vessel with no key or not a Model, a table nobody covers, a taker with no body.
+-- vessel with no key, no Pivot or not a Configuration, a table nobody covers, a taker with no body.
 --
 --   LifeTidy.init()   -- the tag's signals connected and the vessels already tagged booked
 --   LifeTidy.step()   -- the rounds' pass: stale jobs dropped, idle servers sent to the nearest empties
--- Kit values: Kit.Food.Tools (EmptyTag, SpotKeyAttribute), Kit.Npc (Priority.Tidy, JobRoles, JobWarnGap).
+-- Kit values: Kit.Food.Tools (EmptyTag, SpotKeyAttribute), Kit.Food.Detail.Attr.Pivot, Kit.Npc (Priority.Tidy,
+-- JobRoles, JobWarnGap).
 -- Mirror of studio/npc/LifeTidy.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
 
@@ -36,10 +38,11 @@ local FoodBus = require("./FoodBus")
 local Kit, Service, Staff = D.Kit, D.Service, D.Staff
 local C = Kit.Npc
 local TOOLS = Kit.Food.Tools
+local PIVOT = Kit.Food.Detail.Attr.Pivot
 local KIND = Service.KIND.CollectEmpties
 local AT_POST = Staff.STATE.AtPost
 
-type Entry = TidyRules.Entry<Model>
+type Entry = TidyRules.Entry<Configuration>
 type Groups = { [string]: { Entry } }
 
 local LifeTidy = {}
@@ -49,7 +52,8 @@ local WARN = table.freeze({
 	NoCollect = "Tidy:NoCollect",
 	Failed = "Tidy:Failed",
 	NoKey = "Tidy:NoKey",
-	NotModel = "Tidy:NotModel",
+	NoPivot = "Tidy:NoPivot",
+	NotConfiguration = "Tidy:NotConfiguration",
 	NoZone = "Tidy:NoZone:",
 	NoBody = "Tidy:NoBody",
 })
@@ -60,26 +64,34 @@ local function warnOnce(reason: string, message: string)
 	end
 end
 
--- the booked vessels still in the world, with their keys and places; a vessel with no key is warned and left out
+-- a vessel's place: its Pivot attribute's position, or nil when the attribute is missing or not a CFrame
+local function placeOf(vessel: Configuration): TidyRules.Point?
+	local pivot = vessel:GetAttribute(PIVOT)
+	if typeof(pivot) ~= "CFrame" then
+		return nil
+	end
+	local p = pivot.Position
+	return { x = p.X, y = p.Y, z = p.Z }
+end
+
+-- the booked vessels still in the world, with their keys and places; a vessel with no key or no Pivot is warned and
+-- left out
 local function entries(): { Entry }
 	local out: { Entry } = {}
 	for vessel in S.empties do
 		if vessel.Parent == nil then
 			S.empties[vessel] = nil
 		else
-			local key = vessel:GetAttribute(TOOLS.SpotKeyAttribute)
-			if type(key) == "string" then
-				local p = vessel:GetPivot().Position
-				table.insert(out, { item = vessel, key = key, at = { x = p.X, y = p.Y, z = p.Z } })
-			else
+			local e, why = TidyRules.entry(vessel, vessel:GetAttribute(TOOLS.SpotKeyAttribute), placeOf(vessel))
+			if e ~= nil then
+				table.insert(out, e)
+			elseif why == TidyRules.WHY.NoKey then
 				warnOnce(
 					WARN.NoKey,
-					"LifeTidy: "
-						.. vessel:GetFullName()
-						.. " has no "
-						.. TOOLS.SpotKeyAttribute
-						.. ": no server collects it"
+					"LifeTidy: " .. vessel:GetFullName() .. " has no " .. TOOLS.SpotKeyAttribute .. ": left"
 				)
+			else
+				warnOnce(WARN.NoPivot, "LifeTidy: " .. vessel:GetFullName() .. " has no CFrame " .. PIVOT .. ": left")
 			end
 		end
 	end
@@ -120,7 +132,7 @@ local function collectAt(done: TableJobs.Done, taker: any?)
 		warnOnce(WARN.NoBody, "LifeTidy: the empties at " .. done.key .. " were tidied by a taker with no body: left")
 		return
 	end
-	local vessels: { Model } = {}
+	local vessels: { Configuration } = {}
 	for _, e in entries() do
 		if e.key == done.key then
 			table.insert(vessels, e.item)
@@ -128,7 +140,7 @@ local function collectAt(done: TableJobs.Done, taker: any?)
 	end
 	local fn = FoodBus.collectEmpty
 	local collect = if fn ~= nil
-		then function(vessel: Model): boolean
+		then function(vessel: Configuration): boolean
 			return fn(body, vessel)
 		end
 		else nil
@@ -199,17 +211,20 @@ function LifeTidy.step()
 	end
 end
 
--- a tagged Instance booked when it is a Model, warned otherwise
+-- a tagged Instance booked when it is a Configuration (a TableItems entry), warned otherwise
 local function book(inst: Instance)
-	if inst:IsA("Model") then
+	if inst:IsA("Configuration") then
 		S.empties[inst] = true
 	else
-		warnOnce(WARN.NotModel, "LifeTidy: " .. inst:GetFullName() .. " is tagged empty but is not a Model: left")
+		warnOnce(
+			WARN.NotConfiguration,
+			"LifeTidy: " .. inst:GetFullName() .. " is tagged empty but is not a Configuration: left"
+		)
 	end
 end
 
 local function unbook(inst: Instance)
-	if inst:IsA("Model") then
+	if inst:IsA("Configuration") then
 		S.empties[inst] = nil
 	end
 end
