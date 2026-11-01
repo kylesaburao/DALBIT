@@ -2,11 +2,12 @@
 -- HandIntent: the act a click or a tap makes (phase 6b3-A, sub-tasks A2 and A3; contract C2's acts). Pure Luau with no
 -- Roblox API: the hit (what the hand or tap is on) and the held state are passed in, so the offline tests drive it.
 -- The server checks every act; this only picks which one to ask for.
---   Holding something: at your mouth, a bottle is a Swig and anything else Eat; a bottle (or the water bottle) on a
--- glass entry or on a diner holding a glass begins a pour (PourBegin; the release is PourEnd); food on another diner
--- feeds them; a Piece or a Wrap on a dipping dish's spot is a Dip; on a spot that takes it, Place (with the landing for
--- an area spot); on nothing valid, no act and the soft tick. Empty-handed: holding the scissors, a grill piece is cut
--- where the hand is (Cut); a leaf on your own plate folds into a Wrap; any other pickable is a Pick; nothing is nothing.
+--   Holding something: at your mouth, a bottle is a Swig and anything else Eat; a pourer (HandTarget.POURS) on a glass
+-- entry (one standing on the table) or on a diner holding a glass begins a pour (PourBegin; the release is PourEnd);
+-- food on another diner feeds them; a Piece or a Wrap on a dipping dish's spot is a Dip; on a spot that takes it, Place
+-- (with the landing for an area spot). A spot that won't take it, or a diner it can't go to, is no act and the soft
+-- tick; a click on nothing is no act and silent. Empty-handed: holding the scissors, a grill piece is cut where the
+-- hand is (Cut); a leaf on your own plate folds into a Wrap; any other pickable is a Pick; nothing is nothing.
 -- A right click (Return) sends the held item, or the scissors, back.
 --
 --   HandIntent.emptyHit() -> Hit                 a hit on nothing, for the caller to fill
@@ -14,7 +15,7 @@
 --   HandIntent.release(pouring) -> Intent        the press's end: PourEnd while a pour runs
 --   HandIntent.back(held) -> Intent              a right click
 --   HandIntent.toast() -> Intent                 the toast key: raise what you hold
--- An Intent's act is nil for no act (tick: the wrong-spot tick); its fields are the act's arguments in C2's order:
+-- An Intent's act is nil for no act (tick: the soft tick for something under the cursor that refused it); its fields are the act's arguments in C2's order:
 -- key, id (an entry, a spot, a glass, a leaf; for a held glass Hand.TARGET.Held's diner's name), pieceId, at (a
 -- landing in the table's frame, the client converts it), cut (0..1), diner.
 -- ModuleScript at ReplicatedStorage.DalbitFood.HandIntent. Mirror of
@@ -66,7 +67,7 @@ local function act(a: Hand.Act): Intent
 end
 
 -- the held kinds a pour comes from
-local POURS = table.freeze({ [I.Bottle] = true, [I.Water] = true } :: { [string]: boolean })
+local POURS = HandTarget.POURS
 -- the held kinds a dip takes
 local DIPS = table.freeze({ [I.Piece] = true, [I.Wrap] = true } :: { [string]: boolean })
 
@@ -109,7 +110,8 @@ local function holding(kind: string, hit: Hit): Intent
 		end
 		return i
 	end
-	return none(true)
+	-- the tick only for something there that refused it; a click on nothing is silent
+	return none(spot ~= nil or hit.diner ~= nil)
 end
 
 local function empty(utensil: string?, hit: Hit): Intent

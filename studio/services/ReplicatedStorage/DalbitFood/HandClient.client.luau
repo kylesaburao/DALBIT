@@ -7,13 +7,16 @@
 -- Kit.Food.Hand's; every name Hand's, Spots' or Kit's.
 --   On while the character's Hand.ATTR.HandOn is true (the server sets it from the seat or an Open table's reach). Then:
 -- the cursor decides what is hovered and clicked: the item its ray is on (HandTarget.under: the ray's hit, else the
--- topmost footprint at its point on the table, else nothing), or holding something the spot under its point and your
--- mouth (the ray on your head or upper body, or the point in the near edge's MouthBand). Over UI nothing is targeted;
+-- topmost footprint at its point on the table, else nothing), or holding something (HandTarget.heldUnder) the glass
+-- under it while the held kind pours (outlined, and a click pours into it), else the spot under its point, and your
+-- mouth. The ray on your head or upper body is the mouth and nothing else; a glass under the cursor beats the spot
+-- under it and the near edge's MouthBand; otherwise a point in the band is the mouth. Over UI nothing is targeted;
 -- the mouse icon always stays shown. An IKControl on the right arm (LEFT-HANDED in SETTINGS: the left) only animates
 -- toward the cursor: it hovers over what is under it, waits at the table's edge when the cursor is off it and freezes
 -- over UI. While Hand.ATTR.HandPause (a server time) is ahead, an animation has the arm: the IK lets go and the target
 -- holds, then eases back in over PauseEase. Clicks and taps send Remotes.Hand (seq, act, ...);
 -- Remotes.HandResult (seq, ok, reason) answers, Missed with the chopsticks' snap and its click, Spot with the soft tick.
+-- A click on nothing sends nothing and plays nothing.
 -- The smoothed target goes out on the unreliable Remotes.HandAim at SendRate, only when moved; others' hands come
 -- back on it (character, target, lean) and play Delay behind on their own local IK arm.
 --   The server side of these remotes is 6b3-B's: until it exists each remote's absence warns once and nothing errors.
@@ -49,7 +52,7 @@ local Kit = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(S
 
 local T = Kit.Food.Hand
 local E = Kit.Food.Eat
-local ATTR, ACT, REASON, ITEM = Hand.ATTR, Hand.ACT, Hand.REASON, Hand.ITEM
+local ATTR, ACT, REASON = Hand.ATTR, Hand.ACT, Hand.REASON
 local player = Players.LocalPlayer
 
 local HUMANOID, SEAT_PART = "Humanoid", "SeatPart" -- the class and the property the hand's table follows
@@ -244,7 +247,24 @@ local function castCursor(l: Life)
 	end
 end
 
--- what the cursor is on: the pick empty-handed; holding something, the spot under it and the mouth
+-- holding kind: on yourself the mouth only; else the glass under the cursor (a pourer's), or the spot under its point,
+-- and the mouth from the near edge's band when no glass is under it
+local function targetHeld(l: Life, kind: string, x: number, z: number, inside: boolean, sx: number, sz: number)
+	local ray = l.ray
+	if ray ~= nil and onSelf(l, ray) then
+		l.atMouth = true
+		return
+	end
+	if HandTarget.POURS[kind] == true then
+		castCursor(l)
+	end
+	local s = l.scene
+	l.pick, l.hovered, l.landing =
+		HandTarget.heldUnder(s.pickables, l.rayPick, x, z, inside, s.spots, s.standing, kind, T.SpotRadius)
+	l.atMouth = l.pick == nil and inside and HandTarget.atNearEdge(s.rect, sx, sz, x, z, T.MouthBand)
+end
+
+-- what the cursor is on: the pick empty-handed; holding something, targetHeld's
 local function targetCursor(l: Life, kind: string?, sx: number, sz: number)
 	l.pick, l.hovered, l.landing, l.atMouth = nil, nil, nil, false
 	l.rayPick, l.rayPoint = nil, nil
@@ -262,13 +282,7 @@ local function targetCursor(l: Life, kind: string?, sx: number, sz: number)
 		l.pick = HandTarget.under(l.scene.pickables, l.rayPick, x, z, inside)
 		return
 	end
-	if inside then
-		local at = { x = x, z = z }
-		l.hovered, l.landing = HandTarget.spotUnder(l.scene.spots, at, kind, l.scene.standing, T.SpotRadius)
-	end
-	local ray = l.ray
-	l.atMouth = (ray ~= nil and onSelf(l, ray))
-		or (inside and HandTarget.atNearEdge(l.scene.rect, sx, sz, x, z, T.MouthBand))
+	targetHeld(l, kind, x, z, inside, sx, sz)
 end
 
 -- what the hand would take or touch now, and the glows' levels for it
@@ -294,8 +308,9 @@ end
 
 -- the glows' fades, each frame (no allocation: the levels' tables are reused)
 local function fadeGlows(l: Life, dt: number)
-	local held = l.character:GetAttribute(ATTR.HeldKind) ~= nil
-	local pickTarget = HandGlow.pickLevel(held, l.pick ~= nil and not touchOnly, T)
+	local kind = l.character:GetAttribute(ATTR.HeldKind)
+	local held = kind ~= nil
+	local pickTarget = HandGlow.pickLevel(if type(kind) == "string" then kind else nil, l.pick ~= nil and not touchOnly, T)
 	l.pickShown = HandGlow.fade(l.pickShown, pickTarget, dt, T)
 	local p = l.pick
 	l.outline:pick(if p ~= nil then l.scene.modelOf[p] else nil, l.pickShown)
@@ -387,7 +402,7 @@ local function dinerAt(l: Life, at: Vector2, hit: HandIntent.Hit)
 	end
 	local kind = model:GetAttribute(ATTR.HeldKind)
 	hit.diner, hit.dinerName = model, model.Name
-	hit.dinerGlass = kind == ITEM.Glass or kind == ITEM.Cup
+	hit.dinerGlass = type(kind) == "string" and HandTarget.GLASSES[kind] == true
 end
 
 -- the hit for what the cursor is on now (after a fresh scan)
@@ -397,7 +412,8 @@ local function hitHere(l: Life, at: Vector2): HandIntent.Hit
 	hit.key, hit.item, hit.spot, hit.at, hit.mouth = l.scene.key, l.pick, l.hovered, l.landing, l.atMouth
 	local item = l.pick
 	if item ~= nil then
-		hit.glass = item.kind == ITEM.Glass or item.kind == ITEM.Cup
+		local kind = item.kind
+		hit.glass = kind ~= nil and HandTarget.GLASSES[kind] == true
 		local slab: Instance? = l.scene.modelOf[item]
 		if item.pieceId ~= nil and slab ~= nil and slab:IsA("BasePart") then
 			-- where the cursor is on the strip (its ray's hit, else its point on the table top), along the slab's
@@ -409,7 +425,7 @@ local function hitHere(l: Life, at: Vector2): HandIntent.Hit
 			hit.cut = HandTarget.along(if alongX then rel.X else rel.Z, if alongX then slab.Size.X else slab.Size.Z)
 		end
 	end
-	if not hit.mouth and hit.spot == nil then
+	if not hit.mouth and hit.spot == nil and hit.item == nil then
 		dinerAt(l, at, hit)
 	end
 	return hit
