@@ -577,10 +577,22 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
 
 ### C4 Grill v2 piece record (drafted by 6b3-C; folded in from `6b3-c4-grill.md` when it lands)
 
-### C5 Tipsy (drafted by b1, 6b3-D; folded in when it lands)
+### C5 Tipsy (b1's, 6b3-D; draft `6b3-c5-tipsy.md` on 31-b1-tipsy a8fd702d)
+- The pure machine is `ReplicatedStorage.DalbitPlayer.Tipsy` (studio/player/client/Tipsy.luau; its header is the full
+  contract), with values in `Kit.Food.Tipsy`.
 - The drink source (B): Eat fires `ServerStorage.DalbitFood.Drink` (BindableEvent) on every alcoholic sip or swig:
-  `(model, { kind = Hand drink kind, shots = number, at = server time })`. Non-alcoholic drinks and water never fire it.
-  The chaser (water within `Kit.Food.Eat.ChaserWindow` s of a shot) fires `ServerStorage.DalbitFood.Chaser (model)`.
+  `(model, { kind, shots, at, drink? })`. `shots` is weighed by the sender with `Tipsy.shotsFor(Kit.Food.Tipsy, item,
+  servings)` and split over the glass's sips (Tipsy trusts it as sent). `at` is server time. `drink` is the id the
+  sips of one fill share: `Hand.ref(key, id)` plus the glass's pour count, so the quick factor is decided at a drink's
+  first sip and kept for its others, and the level climbs sip by sip. A swig sends no id; it is a whole drink of its
+  own. Non-alcoholic drinks and water never fire it.
+- The chaser (water within `Kit.Food.Eat.ChaserWindow` s of a shot) fires `ServerStorage.DalbitFood.Chaser (model)`:
+  the relief animation only, with no change to the level or the decay.
+- The tracker (b1's, server) is the one writer of `TipsyLevel` (`Kit.Food.Tipsy.LevelAttribute`, 0 to 4) on any
+  character or NPC model. Levels are cumulative, at 3, 5, 7 and 8 shots. A drink within 30 s of the last counts 1.5.
+  Each 180 s without a drink drops a level.
+- Readers: `Tipsy.effects(rules, level, reduceMotion)`; REDUCE MOTION turns off the sway, blur and swirl only. NPC
+  drinks fire the same `Drink` event (`Tipsy.event(...)`).
 
 ### C6 Job kinds (b1's Service; posted by the food server)
 - New kinds, `Service.KIND.*` with `Kit.Npc.JobRoles`, `ActTime` and `Priority` entries (b1): `WipeSpill`,
