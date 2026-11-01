@@ -13,12 +13,8 @@
 --   FoodSides.NAME, FoodSides.KIND                       the models' names; the piece kinds it adds to FoodDishes
 -- ModuleScript at ReplicatedStorage.DalbitFood.FoodSides. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/FoodSides.luau in the project folder.
-local K = (
-	require(if script then script.Parent.FoodModelKit else "./FoodModelKit") :: any
-) :: typeof(require("./FoodModelKit"))
-local FoodDishes = (
-	require(if script then script.Parent.FoodDishes else "./FoodDishes") :: any
-) :: typeof(require("./FoodDishes"))
+local K = require("./FoodModelKit")
+local FoodDishes = require("./FoodDishes")
 
 local Kit = K.Kit
 local S = K.state

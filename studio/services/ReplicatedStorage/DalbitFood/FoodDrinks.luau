@@ -10,9 +10,7 @@
 --   FoodDrinks.DRINK                                         what a beer glass holds: opts.drink Beer (default) or Somaek
 -- ModuleScript at ReplicatedStorage.DalbitFood.FoodDrinks. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/FoodDrinks.luau in the project folder.
-local K = (
-	require(if script then script.Parent.FoodModelKit else "./FoodModelKit") :: any
-) :: typeof(require("./FoodModelKit"))
+local K = require("./FoodModelKit")
 
 local Kit = K.Kit
 local S = K.state
@@ -34,17 +32,19 @@ end
 -- Fill a glass or bottle model (a part named Liquid, and optionally parts that ride on it, such as Foam) to
 -- `fraction` (0 empty to 1 full).
 function FoodDrinks.setFill(model: Model, fraction: number)
-	local liquid = model:FindFirstChild(PART.Liquid) :: any
-	local pivot: any = model:GetPivot()
-	local full = pivot * liquid:GetAttribute(ATTR.RelCF)
-	local h0 = liquid:GetAttribute(ATTR.FullH)
+	local fill = model:FindFirstChild(PART.Liquid)
+	assert(fill ~= nil and fill:IsA("BasePart"), "FoodDrinks.setFill: no Liquid part")
+	local relFull, h0 = fill:GetAttribute(ATTR.RelCF), fill:GetAttribute(ATTR.FullH)
+	assert(typeof(relFull) == "CFrame" and type(h0) == "number", "FoodDrinks.setFill: the Liquid has no RelCF or FullH")
+	local pivot = model:GetPivot()
+	local full = pivot * relFull
 	local h = math.max(h0 * math.clamp(fraction, 0, 1), S.D.COPLANAR_SET)
-	liquid.Size = Vector3.new(h, liquid.Size.Y, liquid.Size.Z)
-	liquid.CFrame = full * CFrame.new(-(h0 - h) / 2, 0, 0)
-	liquid.Transparency = if fraction <= 0 then 1 else 0
-	for _, p: any in model:GetChildren() do
+	fill.Size = Vector3.new(h, fill.Size.Y, fill.Size.Z)
+	fill.CFrame = full * CFrame.new(-(h0 - h) / 2, 0, 0)
+	fill.Transparency = if fraction <= 0 then 1 else 0
+	for _, p in model:GetChildren() do
 		local rel = p:GetAttribute(ATTR.RelCF)
-		if rel ~= nil and p ~= liquid then
+		if typeof(rel) == "CFrame" and p ~= fill and p:IsA("BasePart") then
 			p.CFrame = pivot * rel * CFrame.new(-(h0 - h), 0, 0)
 			p.Transparency = if fraction <= 0 then 1 else 0
 		end
@@ -96,7 +96,7 @@ function FoodDrinks.beerGlass(parent: Instance, x: number, y: number, z: number,
 	local room = v.H - v.BaseT
 	local h = room * v.Fill
 	local inner = v.R * v.Taper[1] - v.Wall -- the beer fills the narrowest tier
-	liquid(m, PART.Liquid, x, y, z + v.BaseT, inner, h - v.HeadH, fin(drink))
+	local beer = liquid(m, PART.Liquid, x, y, z + v.BaseT, inner, h - v.HeadH, fin(drink))
 	local zf = z + v.BaseT + h - v.HeadH
 	rides(Kit.cylinder(m, PART.Foam, x, y, zf, zf + v.HeadH, inner, fin("Foam"), props()))
 	rides(
@@ -112,7 +112,6 @@ function FoodDrinks.beerGlass(parent: Instance, x: number, y: number, z: number,
 			props()
 		)
 	)
-	local beer = m:FindFirstChild(PART.Liquid) :: any
 	beer:SetAttribute(ATTR.FullH, h - v.HeadH)
 	seal(m, x, y, z, yaw)
 	FoodDrinks.setFill(m, fillOf(opts))
