@@ -9,11 +9,11 @@
 --   python3 studio/gates/tests/circulation_build_test.py
 -- Stair.luau must carry Stair.guardRuns, and Plan GUARD_JOINT_W and GUARD_JOINT_E (both 5j-shell's); before that
 -- merge pass that branch's Stair.luau and a Plan with its two GUARD_JOINT lines added.
--- An optional tenth argument is another Kit's source whose Kit.Joint audits the parts instead (a branch with a newer
+-- An optional argument after the module sources is another Kit's source whose Kit.Joint audits the parts instead (a branch with a newer
 -- joints gate, before it is merged).
 -- Prints the counts, one line per check and "ALL PASS" or the failures; errors on a failure.
 local args: { string } = { ... }
-local NAMES = { "Plan", "Kit", "Walls", "Surfaces", "Fitout", "Furniture", "Facade", "Stair", "Circulation" }
+local NAMES = { "Plan", "Kit", "Walls", "Surfaces", "Fitout", "Furniture", "Facade", "Stair", "Circulation", "BuildNames" }
 local SRC: { [string]: string } = {}
 for i, n in NAMES do
 	SRC[n] = assert(args[i], "pass the module sources in order: " .. table.concat(NAMES, ", "))
@@ -283,8 +283,9 @@ end
 local root: any = { Name = "DalbitBuild" }
 local buildNode: any = node("Build", root)
 root.Plan, root.Kit, root.Build = node("Plan", root), node("Kit", root), buildNode
+root.BuildNames = node("BuildNames", root)
 for _, n in NAMES do
-	if n ~= "Plan" and n ~= "Kit" then
+	if n ~= "Plan" and n ~= "Kit" and n ~= "BuildNames" then
 		buildNode[n] = node(n, buildNode)
 	end
 end
