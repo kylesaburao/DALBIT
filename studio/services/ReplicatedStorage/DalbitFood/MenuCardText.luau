@@ -2,7 +2,8 @@
 -- A MENU card's words (brief 36 panel 09, answers 11, 17 and 23; MenuRows asks, MenuCard draws): pure Luau on plain
 -- numbers, so the offline test (studio/services/ReplicatedStorage/DalbitFood/tests/menulayout.luau) measures every item.
 -- Under the card's picture the item's name on one row, never wrapped: at the Chip size, or shrunk just enough to fit the
--- card's inner width beside its tag, never below Kit.Food.Menu.NameMinTextSize; its tag follows it, RowGap after the name.
+-- card's inner width, never below Kit.Food.Menu.NameMinTextSize (an item's tag stands on the picture, so the name has
+-- the card's width: tagW 0; a tag on the name's row would follow it, RowGap after it).
 -- Under the name its English line, one row at the Label size. A name or English line that still overflows at its floor
 -- is cut at its end (the test lists them).
 --

@@ -320,8 +320,9 @@ local function showList()
 end
 
 -- the panel's size and the list's (MenuShell.place) for the tabs on the track now
+local ordersOpen = false -- YOUR ORDERS opened by a tap on its heading while the fit folds it (answer 24)
 local function place()
-	shell.place(shownTabs)
+	shell.place(shownTabs, ordersOpen)
 end
 
 -- The tab track (MenuTabs.track): the tabs with something to list here for this player and the gated ones still to
@@ -402,6 +403,7 @@ local function showPanel(on: boolean)
 		showOrders()
 	else
 		MenuState.close(S)
+		ordersOpen = false
 	end
 end
 -- the one edge panel open at a time (EdgeSlot.panel): another panel opening closes it
@@ -518,6 +520,12 @@ own(shell.checkChip.button.Activated:Connect(function()
 	remotes.check(key)
 	shell.checkChip.set(Ring.Lit)
 	task.delay(V.FlashSeconds, refreshBar)
+end))
+
+-- YOUR ORDERS' heading: a tap opens it while the fit has folded it to its heading, and folds it again
+own(shell.ordersTap.Activated:Connect(function()
+	ordersOpen = not ordersOpen
+	place()
 end))
 
 -- JOIN: builder1's JOIN MY TABLE (brief 29), through its module's openJoin
