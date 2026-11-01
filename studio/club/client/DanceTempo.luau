@@ -113,7 +113,10 @@ end
 
 -- the values from the place: the modules beside it and DalbitSound's, and ReplicatedStorage.ClubLife's attributes
 local function fromPlace(): Deps
-	local life = game:GetService("ReplicatedStorage"):WaitForChild(N.Inst.ClubLife)
+	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+	local life = ReplicatedStorage:WaitForChild(N.Inst.ClubLife)
+	-- DalbitSound's modules are required once the folder has arrived (a string require does not wait for replication)
+	ReplicatedStorage:WaitForChild(N.Inst.DalbitSound)
 	local C = N.Config
 	-- an attribute of ReplicatedStorage.ClubLife: any, as attributes are (numbers and strings by name)
 	local function a(name: string): any

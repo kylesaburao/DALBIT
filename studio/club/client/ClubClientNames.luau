@@ -107,6 +107,7 @@ ClubClientNames.Inst = table.freeze({
 	ClubRig = "ClubRig",
 	DalbitPlayer = "DalbitPlayer",
 	Emotes = "Emotes",
+	DalbitSound = "DalbitSound",
 })
 
 ClubClientNames.Character = table.freeze({
