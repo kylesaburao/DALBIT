@@ -1,3 +1,4 @@
+--!strict
 -- Oak raft and soffit constructors: the floating oak-slat raft with its hidden light
 -- carriers, and the portal's oak-slat soffit with its recessed light lines.
 -- Plan rects are {x0, y0, x1, y1}; slats run north-south. Rafts and soffits are structure,
@@ -9,10 +10,12 @@ local Plan, P, D = Kit.Plan, Kit.Palette, Kit.Detail
 
 local Raft = {}
 
+type Rect = Surfaces.Rect
+
 local SLAT_W = Plan.SLAT_PITCH / 2
 
 -- Slat centres origin + i * SLAT_PITCH whose whole slat lies within lo..hi.
-local function slatCentres(origin, lo, hi)
+local function slatCentres(origin: number, lo: number, hi: number): { number }
 	local out = {}
 	local i = math.ceil((lo + SLAT_W / 2 - origin) / Plan.SLAT_PITCH)
 	local c = origin + i * Plan.SLAT_PITCH
@@ -23,24 +26,26 @@ local function slatCentres(origin, lo, hi)
 	return out
 end
 
-local function inner(r)
+local function inner(r: Rect): Rect
 	local f = D.FASCIA_T
 	return { r[1] + f, r[2] + f, r[3] - f, r[4] - f }
 end
 
 -- rect grown by d on every side.
-local function grow(r, d)
+local function grow(r: Rect, d: number): Rect
 	return { r[1] - d, r[2] - d, r[3] + d, r[4] + d }
 end
 
 -- The raft's openings for its cut-outs: each cut-out grown by FASCIA_T (its fascia), which
 -- must lie inside the raft's inner rect i; `name` labels the assertion.
-local function openings(name, i, cutouts)
+local function openings(name: string, i: Rect, cutouts: { Rect }): { Rect }
 	local out = {}
 	for _, h in cutouts do
 		local e = grow(h, D.FASCIA_T)
-		assert(e[1] >= i[1] and e[2] >= i[2] and e[3] <= i[3] and e[4] <= i[4],
-			name .. ": a cut-out and its fascia must lie inside the raft's inner rect")
+		assert(
+			e[1] >= i[1] and e[2] >= i[2] and e[3] <= i[3] and e[4] <= i[4],
+			name .. ": a cut-out and its fascia must lie inside the raft's inner rect"
+		)
 		table.insert(out, e)
 	end
 	return out
@@ -48,7 +53,7 @@ end
 
 -- Fascia ring between hole and hole grown by FASCIA_T, from zLow to zHigh, its inner face
 -- set back `back` from the hole.
-local function holeFascia(m, h, zLow, zHigh, back)
+local function holeFascia(m: Instance, h: Rect, zLow: number, zHigh: number, back: number)
 	local e, b = grow(h, D.FASCIA_T), grow(h, back)
 	Kit.box(m, "CutoutFascia_S", e[1], e[2], zLow, e[3], b[2], zHigh, P.Oak)
 	Kit.box(m, "CutoutFascia_N", e[1], b[4], zLow, e[3], e[4], zHigh, P.Oak)
@@ -64,9 +69,9 @@ end
 -- brass line centred on the set-back face (the deck edge's recessed line); slats, glow
 -- diffuser and top panel stop at its fascia. A hanger that would land in a cut-out moves
 -- along plan x toward the raft's middle to HANGER_INSET past it.
-function Raft.raft(folder, name, rect, z, zHang, cutouts)
+function Raft.raft(folder: Instance, name: string, rect: Rect, z: number, zHang: number, cutoutsOpt: { Rect }?)
 	local m, flush = Kit.chunk(name)
-	cutouts = cutouts or {}
+	local cutouts: { Rect } = if cutoutsOpt ~= nil then cutoutsOpt else {}
 	local x0, y0, x1, y1 = rect[1], rect[2], rect[3], rect[4]
 	local f, top = D.FASCIA_T, z + Plan.RAFT_T
 	local i = inner(rect)
@@ -80,7 +85,7 @@ function Raft.raft(folder, name, rect, z, zHang, cutouts)
 	for n, c in slatCentres(x0, i[1], i[3]) do
 		for _, s in Surfaces.minus({ c - SLAT_W / 2, i[2], c + SLAT_W / 2, i[4] }, holes) do
 			-- a piece too short for its two caps stays plain oak
-			local c0 = s[4] - s[2] > 2 * cap and cap or 0
+			local c0 = if s[4] - s[2] > 2 * cap then cap else 0
 			Kit.box(m, "Slat" .. n, s[1], s[2] + c0, z, s[3], s[4] - c0, zs, P.Oak, { decor = true })
 			if c0 > 0 then
 				Kit.box(m, "SlatCap", s[1], s[2], z, s[3], s[2] + cap, zs, P.Brass, { decor = true })
@@ -112,7 +117,7 @@ function Raft.raft(folder, name, rect, z, zHang, cutouts)
 		for _ in cutouts do
 			for _, h in cutouts do
 				if hx + hh > h[1] and hx - hh < h[3] and hy + hh > h[2] and hy - hh < h[4] then
-					hx = hx < mid and h[3] + hi or h[1] - hi
+					hx = if hx < mid then h[3] + hi else h[1] - hi
 				end
 			end
 		end
@@ -130,23 +135,34 @@ end
 -- The raft's hidden light: a downlight carrier under the glow diffuser, carrierT thick over
 -- the raft's inner rect less the openings for its cut-outs (as Raft.raft takes them; one
 -- carrier per remaining piece).
-function Raft.raftLights(folder, name, rect, z, carrierT, cutouts)
+function Raft.raftLights(folder: Instance, name: string, rect: Rect, z: number, carrierT: number, cutouts: { Rect }?)
 	local m, flush = Kit.chunk(name)
 	local i = inner(rect)
 	local dz = z + D.RAFT_SLAT_D
-	for _, r in Surfaces.minus(i, openings(name, i, cutouts or {})) do
-		local down = Kit.box(m, "RaftDownlight", r[1], r[2], dz - carrierT, r[3], r[4], dz, P.Invisible, { decor = true })
+	for _, r in Surfaces.minus(i, openings(name, i, if cutouts ~= nil then cutouts else {})) do
+		local down =
+			Kit.box(m, "RaftDownlight", r[1], r[2], dz - carrierT, r[3], r[4], dz, P.Invisible, { decor = true })
 		Kit.light(down, "RaftDown")
 	end
 	return flush(folder)
 end
 
 -- Oak-slat soffit hanging SLAT_DEPTH under zSoffit over rect, slats between its x edges.
-function Raft.soffit(folder, name, rect, zSoffit)
+function Raft.soffit(folder: Instance, name: string, rect: Rect, zSoffit: number)
 	local m, flush = Kit.chunk(name)
 	for _, c in slatCentres(rect[1], rect[1], rect[3]) do
-		Kit.box(m, "Slat", c - SLAT_W / 2, rect[2], zSoffit - Plan.SLAT_DEPTH, c + SLAT_W / 2, rect[4], zSoffit,
-			P.Oak, { decor = true })
+		Kit.box(
+			m,
+			"Slat",
+			c - SLAT_W / 2,
+			rect[2],
+			zSoffit - Plan.SLAT_DEPTH,
+			c + SLAT_W / 2,
+			rect[4],
+			zSoffit,
+			P.Oak,
+			{ decor = true }
+		)
 	end
 	return Kit.structural(flush(folder))
 end
@@ -154,15 +170,36 @@ end
 -- Soffit light lines: on every second paving joint from rect's west edge, moved half a
 -- slat pitch into the gap between slats. Each line is a glow strip against the soffit
 -- and a carrierT-thick carrier at the slats' underside lighting downward.
-function Raft.soffitLights(folder, name, rect, zSoffit, carrierT)
+function Raft.soffitLights(folder: Instance, name: string, rect: Rect, zSoffit: number, carrierT: number)
 	local m, flush = Kit.chunk(name)
 	local w = D.GLOW_W / 2
 	local zLow = zSoffit - Plan.SLAT_DEPTH
 	local x = rect[1] + Plan.PAVING + Plan.SLAT_PITCH / 2
 	while x < rect[3] do
-		Kit.box(m, "Glow_" .. x, x - w, rect[2], zSoffit - D.DIFFUSER_T, x + w, rect[4], zSoffit, P.Glow, { decor = true })
-		local carrier = Kit.box(m, "LightCarrier_" .. x, x - w, rect[2], zLow, x + w, rect[4], zLow + carrierT,
-			P.Invisible, { decor = true })
+		Kit.box(
+			m,
+			"Glow_" .. x,
+			x - w,
+			rect[2],
+			zSoffit - D.DIFFUSER_T,
+			x + w,
+			rect[4],
+			zSoffit,
+			P.Glow,
+			{ decor = true }
+		)
+		local carrier = Kit.box(
+			m,
+			"LightCarrier_" .. x,
+			x - w,
+			rect[2],
+			zLow,
+			x + w,
+			rect[4],
+			zLow + carrierT,
+			P.Invisible,
+			{ decor = true }
+		)
 		Kit.light(carrier, "Soffit")
 		x += 2 * Plan.PAVING
 	end
