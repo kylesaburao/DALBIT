@@ -1,4 +1,4 @@
--- Offline tests for the service lift (brief 22 B1): the pure parts of studio/lifts/Lifts.luau that place it
+-- Offline tests for the service lift (brief 22 B1): the pure parts of studio/lifts/Lifts.luau (LiftGeometry's) that place it
 -- (Lifts.serviceDoors, Lifts.serviceShaft, Lifts.banks, Lifts.front and Lifts.outward on a door across plan y,
 -- Lifts.aboard and Lifts.inShaft on its car, and a rider ticket's spots: Lifts.depth, Lifts.cab and Lifts.board through
 -- each of its doors) and of studio/lifts/ServiceLift.luau (its tray rack). Run from the repo

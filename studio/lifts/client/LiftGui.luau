@@ -1,3 +1,4 @@
+--!strict
 -- The lift HUD's arithmetic and every lift arrow (LiftClient, LiftBuild; docs/detail-notes/5o/lifts.md): pure Luau,
 -- plain numbers (but draw, which makes the arrow's frames), so LiftClient and LiftBuild draw from it and the offline test
 -- (studio/lifts/tests/hud.luau) measures it. Five parts:
@@ -13,8 +14,73 @@
 --               displays' floor readout (floor);
 --   the rows    the 3D displays' and the call LEDs' one-row layouts (displayRow, ledRows) from measured text widths.
 -- ModuleScript at ReplicatedStorage.DalbitLifts.LiftGui (ServerScriptService.DalbitLifts.LiftBuild requires it too).
+-- Its own names: LiftGui.Side (Kit.Lifts.Hud.Side's values), LiftGui.Align (a Piece's align: an Enum.TextXAlignment's
+-- name) and LiftGui.Frame (the arrow's frames' names, draw's); ledAt's attribute prefixes.
 -- Mirror of studio/lifts/client/LiftGui.luau in the project folder.
 local LiftGui = {}
+
+LiftGui.Side = table.freeze({ Left = "Left", Right = "Right" })
+LiftGui.Align = table.freeze({ Left = "Left", Right = "Right" })
+LiftGui.Frame = table.freeze({ Row = "Row", Pill = "Pill" })
+local LED_AT = table.freeze({ Arrow = "ArrowAt_", Number = "NumberAt_" })
+
+-- Kit.Display's values LiftGui reads (the house spacing system, the arrow, the glide and the pulse), by those names
+export type Look = {
+	ReferenceHeight: number,
+	MinScale: number,
+	MaxScale: number,
+	Unit: number,
+	ChipPaddingX: number,
+	ChipHeight: number,
+	RowGap: number,
+	PanelPadding: number,
+	SectionGap: number,
+	ScreenMargin: number,
+	ArrowGlide: number,
+	ArrowAspect: number,
+	ArrowRound: number,
+	CarPulse: number,
+	CarPulseDim: number,
+}
+-- Kit.Lifts.Hud's values the layout reads
+export type Hud = {
+	SmallBelow: number,
+	SmallColumns: number,
+	FloorColumns: number,
+	SmallBottom: number,
+	Side: string,
+}
+-- Kit.Lifts.Display's values the rows read: the spacing (px of the displays' SurfaceGui), the type's shares, the face's
+-- cap height and descent (shares of TextSize), the largest TextSize, the units
+export type DisplaySpec = {
+	margin: number,
+	pad: number,
+	ruleGap: number,
+	unitGap: number,
+	space: number,
+	type: { car: number, figure: number, unit: number, names: number },
+	cap: number,
+	descent: number,
+	textMax: number,
+	CarUnit: string,
+	FloorUnit: string,
+}
+-- Kit.Lifts.CallPanel.led's spacing (the displays' px)
+export type LedSpec = { margin: number, rowGap: number, space: number }
+-- Kit.Lifts.Display.estimate: each character class's em share
+export type WidthModel = {
+	hangul: number,
+	space: number,
+	digit: number,
+	wide: number,
+	wideLetters: string,
+	cap: number,
+	other: number,
+}
+-- the widest texts' widths per px of TextSize (rowWidths', displayRow's w)
+export type Widths = { car: number, carUnit: number, figure: number, floorUnit: number, names: number }
+-- a floor's record in Kit.Lifts.Floors, as the rows read it
+export type FloorNames = { n: number, ko: string, en: string }
 
 -- ---------------------------------------------------------------- the layout
 export type Layout = {
@@ -33,24 +99,24 @@ export type Layout = {
 
 -- whether a usable height (px, under the topbar's inset) takes the small layout: under SmallBelow (an unmeasured 0
 -- counts as not small)
-function LiftGui.isSmall(usable: number, p): boolean
+function LiftGui.isSmall(usable: number, p: Hud): boolean
 	return usable > 0 and usable < p.SmallBelow
 end
 
 -- the HUD's scale for a viewport `viewH` px tall: its share of ReferenceHeight, within MinScale..MaxScale (the house
 -- HUDs' one scale)
-function LiftGui.scale(viewH: number, d): number
+function LiftGui.scale(viewH: number, d: Look): number
 	return math.clamp(viewH / d.ReferenceHeight, d.MinScale, d.MaxScale)
 end
 
 -- `w` rounded up to the spacing system's Unit
-local function onGrid(w: number, d): number
+local function onGrid(w: number, d: Look): number
 	return math.ceil(w / d.Unit - 1e-9) * d.Unit
 end
 
 -- The panel's layout for `floors` floors in the small or the desktop form, with numberW and nameW the widest floor
 -- number and English name at ChipTextSize (GUI units, measured by the client).
-function LiftGui.layout(small: boolean, floors: number, numberW: number, nameW: number, p, d): Layout
+function LiftGui.layout(small: boolean, floors: number, numberW: number, nameW: number, p: Hud, d: Look): Layout
 	local columns = if small then p.SmallColumns else p.FloorColumns
 	local rows = math.ceil(floors / columns)
 	local cellW = onGrid(d.ChipPaddingX + numberW + d.RowGap + nameW + d.ChipPaddingX, d)
@@ -73,7 +139,7 @@ end
 
 -- Slot s's (1 is the highest floor) place in the floors' grid, filled row by row: its left and top (GUI units from
 -- the grid's top left), and its size.
-function LiftGui.slot(l: Layout, s: number, d): (number, number, number, number)
+function LiftGui.slot(l: Layout, s: number, d: Look): (number, number, number, number)
 	local row, col = (s - 1) // l.columns, (s - 1) % l.columns
 	return col * (l.cellW + d.RowGap), row * (d.ChipHeight + d.RowGap), l.cellW, d.ChipHeight
 end
@@ -83,13 +149,30 @@ end
 -- screen's top left (the screen is usable / scale units tall): ScreenMargin in from its Side; centred in the height,
 -- or in the small layout its bottom SmallBottom of the height up; never nearer the top or the bottom than
 -- ScreenMargin.
-function LiftGui.place(viewH: number, usable: number, width: number, floors: number, numberW: number, nameW: number,
-	p, d)
+export type Placement = {
+	scale: number,
+	small: boolean,
+	layout: Layout,
+	left: number,
+	top: number,
+	screenW: number,
+	screenH: number,
+}
+function LiftGui.place(
+	viewH: number,
+	usable: number,
+	width: number,
+	floors: number,
+	numberW: number,
+	nameW: number,
+	p: Hud,
+	d: Look
+): Placement
 	local s = LiftGui.scale(viewH, d)
 	local small = LiftGui.isSmall(usable, p)
 	local l = LiftGui.layout(small, floors, numberW, nameW, p, d)
 	local screenW, screenH = width / s, usable / s
-	local left = if p.Side == "Right" then screenW - d.ScreenMargin - l.panelW else d.ScreenMargin
+	local left = if p.Side == LiftGui.Side.Right then screenW - d.ScreenMargin - l.panelW else d.ScreenMargin
 	local top = if small then screenH * (1 - p.SmallBottom) - l.panelH else (screenH - l.panelH) / 2
 	top = math.max(d.ScreenMargin, math.min(top, screenH - d.ScreenMargin - l.panelH))
 	return { scale = s, small = small, layout = l, left = left, top = top, screenW = screenW, screenH = screenH }
@@ -106,13 +189,16 @@ local function turn(bars: { Bar }, angle: number): { Bar }
 	local c, s = math.cos(r), math.sin(r)
 	local out = {}
 	for _, b in bars do
-		table.insert(out, { x = b.x * c - b.y * s, y = b.x * s + b.y * c, length = b.length, rotation = b.rotation + angle })
+		table.insert(
+			out,
+			{ x = b.x * c - b.y * s, y = b.x * s + b.y * c, length = b.length, rotation = b.rotation + angle }
+		)
 	end
 	return out
 end
 
 -- the clockwise turn from pointing up to pointing `way` ("Up", "Right", "Down" or "Left")
-local WAY = { Up = 0, Right = 90, Down = 180, Left = 270 }
+local WAY = table.freeze({ Up = 0, Right = 90, Down = 180, Left = 270 })
 
 -- A chevron `span` across, pointing `way`, its arms at 45 degrees (so span / 2 deep), centred on (cx, cy) once
 -- pointing up: each arm from the tip to an end, its round caps centred on both, `weight` thick.
@@ -135,8 +221,8 @@ function LiftGui.door(size: number, weight: number, open: boolean): ({ Bar }, nu
 	-- depth on
 	local cx = weight / 2 + weight + weight / 2 + depth / 2
 	for _, side in { -1, 1 } do
-		local way = if (side > 0) == open then "Right" else "Left"
-		for _, b in turn(chevron(g, weight, 0, 0), WAY[way]) do
+		local angle = if (side > 0) == open then WAY.Right else WAY.Left
+		for _, b in turn(chevron(g, weight, 0, 0), angle) do
 			table.insert(bars, { x = b.x + side * cx, y = b.y, length = b.length, rotation = b.rotation })
 		end
 	end
@@ -166,14 +252,14 @@ export type Triangle = {
 
 -- the arrow's width at height h: the sharp triangle's (ArrowAspect of its height, which is h less the corners' 2r) and
 -- the corners' 2r
-function LiftGui.width(h: number, d): number
+function LiftGui.width(h: number, d: Look): number
 	local r = d.ArrowRound * h
 	return d.ArrowAspect * (h - 2 * r) + 2 * r
 end
 
 -- The arrow h tall pointing dir (1 up, -1 down), from Kit.Display's ArrowAspect and ArrowRound (`d`, by those names):
 -- its box exactly (width(h) by h, its centre the origin), its pills and its rows.
-function LiftGui.triangle(h: number, dir: number, d): Triangle
+function LiftGui.triangle(h: number, dir: number, d: Look): Triangle
 	local r = d.ArrowRound * h
 	local hi = h - 2 * r -- the sharp triangle's height
 	assert(hi > 0, "LiftGui.triangle: ArrowRound leaves no triangle")
@@ -224,10 +310,10 @@ function LiftGui.draw(parent: GuiObject, tri: Triangle, color: Color3): { Frame 
 		return f
 	end
 	for _, row in tri.rows do
-		frame("Row", row.x, row.y, row.w, row.h, 0)
+		frame(LiftGui.Frame.Row, row.x, row.y, row.w, row.h, 0)
 	end
 	for _, pill in tri.pills do
-		local f = frame("Pill", pill.x, pill.y, pill.length, pill.thickness, 0.5)
+		local f = frame(LiftGui.Frame.Pill, pill.x, pill.y, pill.length, pill.thickness, 0.5)
 		f.Rotation = pill.rotation
 		local c = Instance.new("UICorner")
 		c.CornerRadius = UDim.new(0.5, 0) -- full round: the ends' radius is half the thickness, r
@@ -262,7 +348,7 @@ end
 -- The car number's pulse at server time t while its car comes to a hall call (Kit.Display's CarPulse and CarPulseDim,
 -- `d` by those names): its ink's share (1 full, 1 - CarPulseDim at the dim end), a cosine from full each CarPulse on
 -- the clock; steady at full when calm (reduce motion).
-function LiftGui.pulse(t: number, calm: boolean, d): number
+function LiftGui.pulse(t: number, calm: boolean, d: Look): number
 	if calm then
 		return 1
 	end
@@ -307,7 +393,7 @@ local HANGUL_FIRST, HANGUL_LAST = 0xAC00, 0xD7A3
 
 -- text's width per px of TextSize in the width model m (Kit.Lifts.Display.estimate): each character its class's em
 -- share
-function LiftGui.estimate(text: string, m): number
+function LiftGui.estimate(text: string, m: WidthModel): number
 	local w = 0
 	for _, code in utf8.codes(text) do
 		local c = utf8.char(code)
@@ -360,21 +446,34 @@ end
 -- label face), over keys (the live floor keys) of floors (Kit.Lifts.Floors: each key's ko, en and counter number n):
 -- the widest car number of numbers (Kit.Lifts.Numbers: every car's), units' CarUnit (Kit.Lifts.Display), the widest
 -- figure a ride passes (figures), units' FloorUnit and the widest names
-function LiftGui.rowWidths(keys: { string }, floors, numbers, units, widthOf: (string) -> number)
+function LiftGui.rowWidths(
+	keys: { string },
+	floors: { [string]: FloorNames },
+	numbers: { [string]: string },
+	units: DisplaySpec,
+	widthOf: (string) -> number
+): Widths
 	local car, figure, names = 0, 0, 0
 	for _, number in numbers do
 		car = math.max(car, widthOf(number))
 	end
-	for _, text in LiftGui.figures(keys, function(key)
-		return floors[key].n
-	end) do
+	for _, text in
+		LiftGui.figures(keys, function(key)
+			return floors[key].n
+		end)
+	do
 		figure = math.max(figure, LiftGui.figureWidth(text, widthOf))
 	end
 	for _, key in keys do
 		names = math.max(names, widthOf(LiftGui.names(floors[key].ko, floors[key].en)))
 	end
-	return { car = car, carUnit = widthOf(units.CarUnit), figure = figure, floorUnit = widthOf(units.FloorUnit),
-		names = names }
+	return {
+		car = car,
+		carUnit = widthOf(units.CarUnit),
+		figure = figure,
+		floorUnit = widthOf(units.FloorUnit),
+		names = names,
+	}
 end
 
 export type Box = { x: number, y: number, w: number, h: number } -- px from the screen's (or the line's) top left
@@ -405,7 +504,7 @@ export type DisplayRow = {
 -- starts margin from the screen's left, so the car's side and the floor's are as far from the rule whatever the
 -- screen's spare width, which falls after the names (inside the right margin); its ink is centred down the screen; the
 -- rule runs the sections' height, margin from the top and the foot.
-function LiftGui.displayRow(w, W: number, H: number, rule: number, d, s): DisplayRow
+function LiftGui.displayRow(w: Widths, W: number, H: number, rule: number, d: Look, s: DisplaySpec): DisplayRow
 	local t, cap, descent = s.type, s.cap, s.descent
 	-- the ink over and under the baseline at sizes car, figure and small (the units' and the names')
 	local function ink(car: number, figure: number, small: number): (number, number)
@@ -416,11 +515,18 @@ function LiftGui.displayRow(w, W: number, H: number, rule: number, d, s): Displa
 	end
 	local texts = 5 -- the row's text boxes (car, CarUnit, figure, FloorUnit, names), each up to a px over its width
 	local fixed = 2 * s.margin + 4 * s.pad + 2 * s.ruleGap + rule + 2 * s.unitGap + 2 * s.space + texts
-	local perK = w.car * t.car + w.carUnit * t.unit + LiftGui.width(cap * t.figure, d) + w.figure * t.figure
-		+ w.floorUnit * t.unit + w.names * t.names
+	local perK = w.car * t.car
+		+ w.carUnit * t.unit
+		+ LiftGui.width(cap * t.figure, d)
+		+ w.figure * t.figure
+		+ w.floorUnit * t.unit
+		+ w.names * t.names
 	local over, under = ink(t.car, t.figure, math.max(t.unit, t.names))
-	local k = math.min((W - fixed) / perK, (H - 2 * (s.margin + s.pad)) / (over + under),
-		s.textMax / math.max(t.car, t.figure, t.unit, t.names))
+	local k = math.min(
+		(W - fixed) / perK,
+		(H - 2 * (s.margin + s.pad)) / (over + under),
+		s.textMax / math.max(t.car, t.figure, t.unit, t.names)
+	)
 	local sizes = {
 		car = math.floor(t.car * k),
 		figure = math.floor(t.figure * k),
@@ -440,20 +546,20 @@ function LiftGui.displayRow(w, W: number, H: number, rule: number, d, s): Displa
 	end
 	local left = s.margin
 	local x = left + s.pad
-	local car = text(x, cw, sizes.car, "Right")
+	local car = text(x, cw, sizes.car, LiftGui.Align.Right)
 	x += cw + s.unitGap
-	local carUnit = text(x, cuw, sizes.unit, "Left")
+	local carUnit = text(x, cuw, sizes.unit, LiftGui.Align.Left)
 	x += cuw + s.pad + s.ruleGap
 	local ruleBox = { x = x, y = s.margin, w = rule, h = H - 2 * s.margin }
 	x += rule + s.ruleGap + s.pad
 	local tall = a * (1 + d.ArrowGlide)
 	local arrowBox = { x = x, y = baseline - a / 2 - tall / 2, w = aw, h = tall }
 	x += aw + s.space
-	local number = text(x, fw, sizes.figure, "Right")
+	local number = text(x, fw, sizes.figure, LiftGui.Align.Right)
 	x += fw + s.unitGap
-	local unit = text(x, fuw, sizes.unit, "Left")
+	local unit = text(x, fuw, sizes.unit, LiftGui.Align.Left)
 	x += fuw + s.space
-	local name = text(x, nw, sizes.names, "Left")
+	local name = text(x, nw, sizes.names, LiftGui.Align.Left)
 	x += nw + s.pad
 	return {
 		car = car,
@@ -487,11 +593,25 @@ export type LedRows = {
 -- textMax). Each line: the arrow, as tall as the digits, space, the number. The digits as large as lets slots lines
 -- fit the height inside margin with rowGap between, and a line the width inside margin (less a px: the number's box
 -- rounds up by under one); each line's content centred across by ledLine for the number it shows.
-function LiftGui.ledRows(numberW: number, W: number, H: number, slots: number, px: number, d, led, s): LedRows
+function LiftGui.ledRows(
+	numberW: number,
+	W: number,
+	H: number,
+	slots: number,
+	px: number,
+	d: Look,
+	led: LedSpec,
+	s: DisplaySpec
+): LedRows
 	local margin, gap, space = led.margin * px, led.rowGap * px, led.space * px
 	local cap = s.cap
-	local size = math.floor(math.min((H - 2 * margin - (slots - 1) * gap) / slots / cap,
-		(W - 2 * margin - space - 1) / (LiftGui.width(cap, d) + numberW), s.textMax)) -- 1: the px textBox may add
+	local size = math.floor(
+		math.min(
+			(H - 2 * margin - (slots - 1) * gap) / slots / cap,
+			(W - 2 * margin - space - 1) / (LiftGui.width(cap, d) + numberW),
+			s.textMax
+		)
+	) -- 1: the px textBox may add
 	assert(size > 0, "LiftGui.ledRows: no room for a line")
 	local a = cap * size
 	local aw = LiftGui.width(a, d)
@@ -502,7 +622,14 @@ function LiftGui.ledRows(numberW: number, W: number, H: number, slots: number, p
 		rowH = a,
 		gap = gap,
 		arrow = { x = x, y = 0, w = aw, h = a },
-		number = { x = x + aw + space, y = a + s.descent * size - size, w = nw, h = size, size = size, align = "Left" },
+		number = {
+			x = x + aw + space,
+			y = a + s.descent * size - size,
+			w = nw,
+			h = size,
+			size = size,
+			align = LiftGui.Align.Left,
+		},
 		space = space,
 	}
 end
@@ -519,7 +646,7 @@ end
 -- The attributes of an LED line (LiftBuild writes them on the line's frame, LiftClient reads them as it shows a number):
 -- the arrow's and the number's places (Vector2 shares of the line, ledLine's) for text, a car's number or "" (none)
 function LiftGui.ledAt(text: string): (string, string)
-	return "ArrowAt_" .. text, "NumberAt_" .. text
+	return LED_AT.Arrow .. text, LED_AT.Number .. text
 end
 
 -- line k's top (1 the highest) of n lines shown in an LED window H px tall: the lines centred down it

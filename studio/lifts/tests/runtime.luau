@@ -123,6 +123,9 @@ end }, { __index = env.task })
 local loaded = {}
 local folder = { WaitForChild = function(_, name) return { __module = name } end }
 local function req(m)
+	if type(m) == "string" then -- a sibling by its string path ("./Dispatch"), as Roblox requires it
+		m = { __module = assert(string.match(m, "^%./(%w+)$"), "runtime: an unknown require path " .. m) }
+	end
 	if type(m) == "table" and m.__module then
 		local name = m.__module
 		if loaded[name] == nil then
@@ -642,7 +645,7 @@ local HudText = {
 }
 local fired = {} -- the client's LiftRequest sends, each packed
 local clientFolder = { WaitForChild = function(_, name)
-	if name == "LiftGui" or name == "Rumble" then
+	if name == "LiftGui" or name == "Rumble" or name == "LiftNames" then
 		return { __module = name }
 	elseif name == "LiftRequest" then -- the server's is a plain signal here (InstanceProxy): its sends recorded
 		return { FireServer = function(_, ...) table.insert(fired, table.pack(...)) end }
@@ -657,6 +660,9 @@ local descendantAdded = signal()
 local clientWorkspace = setmetatable({ DescendantAdded = descendantAdded,
 	GetServerTimeNow = function() return clock end }, { __index = function(_, k) return workspace[k] end })
 local function clientReq(m)
+	if type(m) == "string" then -- a sibling by its string path ("./LiftGui")
+		m = { __module = assert(string.match(m, "^%./(%w+)$"), "runtime: an unknown client require path " .. m) }
+	end
 	if m.__module == "HudText" then
 		return HudText
 	end
