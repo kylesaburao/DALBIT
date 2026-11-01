@@ -12303,6 +12303,10 @@ Kit.Celeb = {
 	-- at the table while the star eats (48): bodyguards stand off the table's sides, the ends first, then the long
 	-- sides, past the chairs (Plan's chair gap and depth) by half a body's room, facing out
 	TableGap = Plan.CHAIR_GAP + Plan.CHAIR_DEPTH + Kit.Lifts.SpotGap / 2,
+	-- a bodyguard's stand with no clear floor (a table's end over a patio heater, its top short of where the seats say)
+	-- moves this many Kit.Npc.StandRoom steps at most out from the table and across to the nearest clear floor
+	-- (StandSearch), else it is left out and the guard stops near the table
+	StandSteps = 2,
 	-- meetings (57, 72): a walking star passing within an aisle of another star's table toasts with it
 	MeetReach = Plan.CLEAR_AISLE,
 	-- the photocard (53, 58, 62, 65): one per star, held for the session (6c saves it); a thin Part whose two faces are
