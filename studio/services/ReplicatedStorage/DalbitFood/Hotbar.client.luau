@@ -390,6 +390,7 @@ local function makeView(tool: Tool): View
 		view = Kit.Food.Menu.Card,
 		player = player,
 		reduceMotion = Kit.Motion.ReduceMotion,
+		utensil = T.UtensilAttribute,
 		onBuilt = function(has: boolean)
 			local item = itemOf(tool)
 			if not has and not item.gear then

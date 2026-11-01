@@ -313,6 +313,8 @@ function EatHold.acts(ctx: Ctx): HoldActs
 		local ok, why = ctx.allowed(char, ACT.drop, nil)
 		if not ok then
 			return false, why
+		elseif held[char].tool == true then
+			return false, WHY.busy -- a carried tool is put away or put back through the tools (brief 37)
 		end
 		local item = held[char].item
 		ctx.finish(char)

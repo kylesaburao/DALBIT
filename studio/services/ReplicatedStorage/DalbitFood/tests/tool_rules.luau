@@ -126,6 +126,17 @@ test("a Tool with the gear attribute is gear (answer 16)", function()
 	eq(ToolRules.isGear(""), false, "an empty value")
 end)
 
+test("a kind's name: a drink or not, and the utensil it rides on", function()
+	eq(ToolRules.isDrink(Hand.ITEM.Glass), true)
+	eq(ToolRules.isDrink(Hand.ITEM.Cup), true)
+	eq(ToolRules.isDrink(Hand.ITEM.Piece), false)
+	eq(ToolRules.isDrink("NoSuchKind"), false)
+	eq(ToolRules.utensilFor(Hand.ITEM.Spoonful), Hand.UTENSIL.Spoon)
+	eq(ToolRules.utensilFor(Hand.ITEM.Piece), Hand.UTENSIL.Chopsticks)
+	eq(ToolRules.utensilFor(Hand.ITEM.Glass), Hand.UTENSIL.None)
+	eq(ToolRules.utensilFor("NoSuchKind"), Hand.UTENSIL.Chopsticks)
+end)
+
 test("a carried spoonful's entry is made as a morsel; the other kinds as themselves", function()
 	eq(ToolRules.laysAs(Hand.ITEM.Spoonful), Hand.ITEM.Morsel)
 	for _, kind in { Hand.ITEM.Morsel, Hand.ITEM.Side, Hand.ITEM.Wrap, Hand.ITEM.Piece } do

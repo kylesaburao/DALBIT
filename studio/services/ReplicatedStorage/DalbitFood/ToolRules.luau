@@ -18,6 +18,9 @@
 --       out (answers 22, 87)
 --   ToolRules.oneThing(holdingBottle, toolOut, picked) -> One   answer 61: picking a bottle puts the tool away, equipping
 --       a tool sets the held bottle back on the table
+--   ToolRules.isDrink(kind) -> boolean          a kind's name is a drink's (Hand.isDrink on Hand.itemKind)
+--   ToolRules.utensilFor(kind) -> string        the utensil a kind's name rides on (Hand.utensilFor), the chopsticks for a
+--       name that is no Hand.ITEM kind
 --   ToolRules.laysAs(kind) -> string             the Hand.ITEM kind a carried item's entry is made as, the hand's lay's
 --       rows (EatHandWorld.LAID): a spoonful as a morsel of its food (no spot takes a spoonful), any other as itself
 --   ToolRules.isGear(gear) -> boolean            a Tool whose Kit.Food.Tools.GearAttribute is set is gear: it never
@@ -105,6 +108,16 @@ function ToolRules.oneThing(holdingBottle: boolean, toolOut: boolean, picked: Pi
 		return ToolRules.ONE.ReturnBottle
 	end
 	return ToolRules.ONE.Keep
+end
+
+function ToolRules.isDrink(kind: string): boolean
+	local handKind: Hand.ItemKind? = Hand.itemKind(kind)
+	return handKind ~= nil and Hand.isDrink(handKind)
+end
+
+function ToolRules.utensilFor(kind: string): string
+	local handKind: Hand.ItemKind? = Hand.itemKind(kind)
+	return if handKind ~= nil then Hand.utensilFor(handKind) else Hand.UTENSIL.Chopsticks
 end
 
 function ToolRules.laysAs(kind: string): string

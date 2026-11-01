@@ -22,7 +22,8 @@
 --   and its contents are hidden while held and show again if the wrap goes back without being eaten (restore), or go
 --   when the hand's Place lays it on a plate as one Wrap entry.
 -- - spoon: a spoonful off the table's stew pot (Stew, Kit.Food.Stew); a pot that needs clearing posts ClearPot once.
--- - stand: the held food goes back to its spot as its holder stands; a drink stays in the hand (C3).
+-- - stand: the held food goes back to its spot as its holder stands; a drink stays in the hand (C3), and so does a
+--   carried tool (brief 37 answer 76).
 -- - scrapped: after a place onto a Scrap spot, a full dish (no room, Spots.room) posts EmptyScrap.
 -- - jobDone: FoodBus.JobDone's job: EmptyScrap removes the scrap dish's entries, ClearPot the pot.
 -- Jobs go to FoodBus.postJob (C6) when the bus has it; until then each post warns once per kind and table.
@@ -566,7 +567,8 @@ local function standAct(s: Shared): Act
 	return function(char: Diner): (boolean, string?)
 		local d = s.need()
 		local rec = ctx.held[char]
-		if rec == nil or not d.Rules.backOnStand(s.kindOf(rec)) then
+		-- a carried tool comes along (brief 37 answer 76); hand-held food goes back
+		if rec == nil or rec.tool == true or not d.Rules.backOnStand(s.kindOf(rec)) then
 			return true, nil
 		end
 		local item = rec.item

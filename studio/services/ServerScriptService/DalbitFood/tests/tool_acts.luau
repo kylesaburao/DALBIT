@@ -471,7 +471,7 @@ local function newWorld()
 		end,
 	}, {
 		food = food,
-		tools = { max = MAX },
+		tools = { max = MAX, ToolRules = ToolRules },
 		hand = {
 			Hand = Hand,
 			HandRules = HandRules,
@@ -572,31 +572,34 @@ test("a spoonful off a dish is carried as a morsel entry of its food, on the spo
 	eq(c.entry.attrs.FoodItem, "Bingsu")
 end)
 
-test("at the carry limit a tool pick is refused HANDS FULL before anything is lifted; a bottle is still picked", function()
-	local w = newWorld()
-	local me = player("a")
-	for n = 1, MAX do
-		local g = w.entry("SojuGlass", "Glass", { FoodItem = "Soju" })
-		eq(w.api.handPick(me, KEY, g.Name), true, "glass " .. n)
+test(
+	"at the carry limit a tool pick is refused HANDS FULL before anything is lifted; a bottle is still picked",
+	function()
+		local w = newWorld()
+		local me = player("a")
+		for n = 1, MAX do
+			local g = w.entry("SojuGlass", "Glass", { FoodItem = "Soju" })
+			eq(w.api.handPick(me, KEY, g.Name), true, "glass " .. n)
+			w.clock += 1
+		end
+		local last = w.entry("SojuGlass", "Glass", { FoodItem = "Soju" })
+		local ok, why = w.api.handPick(me, KEY, last.Name)
+		eq(ok, false)
+		eq(why, R.HandsFull)
+		eq(last.holder, nil, "nothing lifted")
+		eq(last.key, KEY, "it stays on the table")
+		local told = w.results[#w.results]
+		eq(told.why, R.HandsFull, "the hotbar hears HANDS FULL")
+		eq(told.seq, nil, "on Remotes.ToolsResult, unnumbered")
+		eq(told.owner, me.owner)
+		local bottle = w.entry("SojuBottle", "Bottle", { FoodItem = "Soju" })
 		w.clock += 1
+		eq(w.api.handPick(me, KEY, bottle.Name), true, "a bottle is no tool: it is picked at the limit")
+		eq(me.HeldKind, I.Bottle)
+		eq(carried(w, me), nil, "the tool out was put away for the bottle (answer 61)")
+		eq(me.equipped, nil)
 	end
-	local last = w.entry("SojuGlass", "Glass", { FoodItem = "Soju" })
-	local ok, why = w.api.handPick(me, KEY, last.Name)
-	eq(ok, false)
-	eq(why, R.HandsFull)
-	eq(last.holder, nil, "nothing lifted")
-	eq(last.key, KEY, "it stays on the table")
-	local told = w.results[#w.results]
-	eq(told.why, R.HandsFull, "the hotbar hears HANDS FULL")
-	eq(told.seq, nil, "on Remotes.ToolsResult, unnumbered")
-	eq(told.owner, me.owner)
-	local bottle = w.entry("SojuBottle", "Bottle", { FoodItem = "Soju" })
-	w.clock += 1
-	eq(w.api.handPick(me, KEY, bottle.Name), true, "a bottle is no tool: it is picked at the limit")
-	eq(me.HeldKind, I.Bottle)
-	eq(carried(w, me), nil, "the tool out was put away for the bottle (answer 61)")
-	eq(me.equipped, nil)
-end)
+)
 
 test("bites until a piece vanishes: its entry and its Tool go; every bite is the eater's meal bite", function()
 	local w = newWorld()
@@ -729,28 +732,31 @@ test("a respawn gives every carried item a new Tool; nothing else (gear is never
 	eq(fresh.HeldKind, I.Piece)
 end)
 
-test("StowFood puts a food tool away and keeps food from coming out; a drink stays out; cleared, the food returns", function()
-	local w = newWorld()
-	local me = player("a")
-	local p = w.entry("Piece", "Piece", { Frozen = true, FoodItem = "Brisket" })
-	local g = w.entry("SojuGlass", "Glass", { FoodItem = "Soju" })
-	eq(w.api.handPick(me, KEY, p.Name), true)
-	local pieceTool = carried(w, me).tool
-	me.StowFood = true
-	toolsOf(w).stowFood(me, true)
-	eq(carried(w, me), nil, "the food went back to the hotbar")
-	eq(me.HeldKind, nil)
-	eq(select(2, toolsOf(w).equip(me, pieceTool)), R.Busy, "food doesn't come out while dancing")
-	w.clock += 1
-	eq(w.api.handPick(me, KEY, g.Name), true, "a drink comes out")
-	local glassTool = carried(w, me).tool
-	toolsOf(w).stowFood(me, true)
-	eq(carried(w, me).tool, glassTool, "a drink stays out")
-	toolsOf(w).unequip(me, glassTool)
-	me.StowFood = nil
-	toolsOf(w).stowFood(me, false)
-	eq(carried(w, me).tool, pieceTool, "the stowed food comes back")
-end)
+test(
+	"StowFood puts a food tool away and keeps food from coming out; a drink stays out; cleared, the food returns",
+	function()
+		local w = newWorld()
+		local me = player("a")
+		local p = w.entry("Piece", "Piece", { Frozen = true, FoodItem = "Brisket" })
+		local g = w.entry("SojuGlass", "Glass", { FoodItem = "Soju" })
+		eq(w.api.handPick(me, KEY, p.Name), true)
+		local pieceTool = carried(w, me).tool
+		me.StowFood = true
+		toolsOf(w).stowFood(me, true)
+		eq(carried(w, me), nil, "the food went back to the hotbar")
+		eq(me.HeldKind, nil)
+		eq(select(2, toolsOf(w).equip(me, pieceTool)), R.Busy, "food doesn't come out while dancing")
+		w.clock += 1
+		eq(w.api.handPick(me, KEY, g.Name), true, "a drink comes out")
+		local glassTool = carried(w, me).tool
+		toolsOf(w).stowFood(me, true)
+		eq(carried(w, me).tool, glassTool, "a drink stays out")
+		toolsOf(w).unequip(me, glassTool)
+		me.StowFood = nil
+		toolsOf(w).stowFood(me, false)
+		eq(carried(w, me).tool, pieceTool, "the stowed food comes back")
+	end
+)
 
 test("one thing in hand: equipping a tool sets a held bottle back", function()
 	local w = newWorld()
@@ -772,10 +778,15 @@ test("the tower's coupe: given as a full glass tool, three sips to empty, it can
 	local me = player("a")
 	w.spot("Drink_1", K.Drink, 1)
 	local built = 0
-	local ok = toolsOf(w).give(me, "ChampagneTower", { FoodKind = "Glass", FoodItem = "ChampagneTower", Fill = 1 }, function()
-		built += 1
-		return {}
-	end)
+	local ok = toolsOf(w).give(
+		me,
+		"ChampagneTower",
+		{ FoodKind = "Glass", FoodItem = "ChampagneTower", Fill = 1 },
+		function()
+			built += 1
+			return {}
+		end
+	)
 	eq(ok, true)
 	local c = carried(w, me)
 	assert(c ~= nil, "the coupe is out")
@@ -790,22 +801,25 @@ test("the tower's coupe: given as a full glass tool, three sips to empty, it can
 	eq(select(2, toolsOf(w).putBack(me, KEY, "Drink_1", nil)), R.Spot)
 end)
 
-test("the servers collect a tagged empty: it goes and frees its spot; a second collect, or an untagged one, is false", function()
-	local w = newWorld()
-	local me = player("a")
-	w.spot("Drink_1", K.Drink, 1)
-	local shot = w.entry("SojuGlass", "Glass", { FoodItem = "Soju", Fill = 1 })
-	eq(w.api.handPick(me, KEY, shot.Name), true)
-	eq(toolsOf(w).use(me), true)
-	eq(toolsOf(w).putBack(me, KEY, "Drink_1", nil), true)
-	local npc = { name = "server" }
-	eq(toolsOf(w).collectEmpty(npc, shot), true)
-	eq(shot.gone, true)
-	eq(shot.tagged, nil, "untagged")
-	eq(toolsOf(w).collectEmpty(npc, shot), false, "already gone")
-	local full = w.entry("SojuGlass", "Glass", { FoodItem = "Soju" })
-	eq(toolsOf(w).collectEmpty(npc, full), false, "not an empty laid back")
-end)
+test(
+	"the servers collect a tagged empty: it goes and frees its spot; a second collect, or an untagged one, is false",
+	function()
+		local w = newWorld()
+		local me = player("a")
+		w.spot("Drink_1", K.Drink, 1)
+		local shot = w.entry("SojuGlass", "Glass", { FoodItem = "Soju", Fill = 1 })
+		eq(w.api.handPick(me, KEY, shot.Name), true)
+		eq(toolsOf(w).use(me), true)
+		eq(toolsOf(w).putBack(me, KEY, "Drink_1", nil), true)
+		local npc = { name = "server" }
+		eq(toolsOf(w).collectEmpty(npc, shot), true)
+		eq(shot.gone, true)
+		eq(shot.tagged, nil, "untagged")
+		eq(toolsOf(w).collectEmpty(npc, shot), false, "already gone")
+		local full = w.entry("SojuGlass", "Glass", { FoodItem = "Soju" })
+		eq(toolsOf(w).collectEmpty(npc, full), false, "not an empty laid back")
+	end
+)
 
 test("fold: a piece onto a leaf on your plate makes a wrap in the piece's own Tool", function()
 	local w = newWorld()
@@ -898,6 +912,38 @@ test("an NPC's pick is no tool: NPC diners keep the hand-held item", function()
 	eq(w.api.handPick(npc, KEY, g.Name), true)
 	eq(g.holder, npc)
 	eq(g.carried, nil)
+end)
+
+test("with a tool out, the hand's Place puts it back, its Return puts it away, and standing up keeps it", function()
+	local w = newWorld()
+	local me = player("a")
+	w.spot("Drink_1", K.Drink, 1)
+	local g = w.entry("SojuGlass", "Glass", { FoodItem = "Soju" })
+	local p = w.entry("Piece", "Piece", { Frozen = true, FoodItem = "Brisket" })
+	eq(w.api.handPick(me, KEY, g.Name), true)
+	eq(w.api.handPlace(me, KEY, "Drink_1", nil), true, "the Place is the put back")
+	eq(g.key, KEY)
+	eq(g.attrs.Spot, "Drink_1")
+	eq(carried(w, me), nil)
+	w.clock += 1
+	eq(w.api.handPick(me, KEY, p.Name), true)
+	local c = carried(w, me)
+	eq(w.api.stand(me), true)
+	eq(carried(w, me), c, "standing keeps the tool out (answer 76)")
+	eq(p.carried, me.owner)
+	eq(w.api.handReturn(me), true, "the Return puts it away")
+	eq(carried(w, me), nil)
+	eq(me.HeldKind, nil)
+	eq(c.tool.gone, nil, "still carried, in the hotbar")
+end)
+
+test("the legacy drop refuses a tool out: it is the tools' to put away or back", function()
+	local w = newWorld()
+	local me = player("a")
+	local p = w.entry("Piece", "Piece", { Frozen = true, FoodItem = "Brisket" })
+	eq(w.api.handPick(me, KEY, p.Name), true)
+	eq(select(2, w.api.drop(me)), "busy")
+	eq(carried(w, me).entry, p, "still out")
 end)
 
 test("Eat and Feed are no hand rows (answers 7, 8): Remotes.Hand refuses them", function()
