@@ -4,8 +4,11 @@
 -- player attribute Kit.Food.Tipsy.ReduceMotion names) go through Tipsy.effects, and this script draws three of them:
 --   - the sway (level 2 up): the camera's slow roll and drifting gaze (TipsyFxRules.angles);
 --   - the swirl (level 4): the gaze circling over a slower roll, on top of the sway;
---   - the edge (level 3 up): four bands in the panels' dark glass fading from the screen's edges toward the centre,
---     which stays clear (TipsyFxRules.edge), tweened over Fx.Ease; a ScreenGui (Fx.GuiName) under every house GUI.
+--   - the edge (the HUD spec's panel 17; from Fx.EdgeFrom, its own gate): four bands in the panels' dark glass
+--     fading from the screen's edges to clear toward the centre, which stays clear, each level's depth and peak
+--     opacity (TipsyFxRules.edgeDepth and edge: px at Kit.Display.ReferenceHeight times the HUD scale,
+--     SettingsRules.scale of the screen's height), tweened over Fx.Ease; a ScreenGui (Fx.GuiName) under every house
+--     GUI, its bands re-sized when the screen's size changes.
 -- All three are off under REDUCE MOTION. The camera's turn eases in and out over Fx.Ease as the level changes. It is
 -- applied the way ECLIPSE's shake and the lift rumble apply theirs: taken back off before the camera's own update
 -- (Enum.RenderPriority.Camera minus Fx.RenderUndo) and laid on after it (plus Fx.RenderApply), outside both of theirs,
@@ -28,6 +31,7 @@ local NAMES = table.freeze({
 	Shared = "DalbitShared",
 	Kit = "Kit",
 	PlayerGui = "PlayerGui",
+	AbsoluteSize = "AbsoluteSize", -- the ScreenGui's property the bands' depth follows
 })
 -- the shared Kit's type from its static path; the runtime require below waits for it by name
 type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
@@ -35,6 +39,7 @@ type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
 local Kit = require(ReplicatedStorage:WaitForChild(NAMES.Shared):WaitForChild(NAMES.Kit)) :: KitT
 local Tipsy = require("./Tipsy")
 local TipsyFxRules = require("./TipsyFxRules")
+local SettingsRules = require("./SettingsRules")
 
 local RULES = Kit.Food.Tipsy
 local FX = RULES.Fx
@@ -54,29 +59,24 @@ gui.IgnoreGuiInset = true
 gui.DisplayOrder = FX.DisplayOrder
 gui.Enabled = false
 
--- one band per edge: anchored on it, EdgeShare deep, its gradient opaque at the edge and clear inward
+-- one band per edge: anchored on it, the screen's full length along it (`across`, true for the top and bottom), its
+-- depth the level's, its gradient opaque at the edge and clear inward
 local BANDS = {
-	{ anchor = Vector2.new(0.5, 0), pos = UDim2.fromScale(0.5, 0), size = UDim2.fromScale(1, FX.EdgeShare), turn = 90 },
-	{
-		anchor = Vector2.new(0.5, 1),
-		pos = UDim2.fromScale(0.5, 1),
-		size = UDim2.fromScale(1, FX.EdgeShare),
-		turn = -90,
-	},
-	{ anchor = Vector2.new(0, 0.5), pos = UDim2.fromScale(0, 0.5), size = UDim2.fromScale(FX.EdgeShare, 1), turn = 0 },
-	{
-		anchor = Vector2.new(1, 0.5),
-		pos = UDim2.fromScale(1, 0.5),
-		size = UDim2.fromScale(FX.EdgeShare, 1),
-		turn = 180,
-	},
+	{ anchor = Vector2.new(0.5, 0), pos = UDim2.fromScale(0.5, 0), across = true, turn = 90 },
+	{ anchor = Vector2.new(0.5, 1), pos = UDim2.fromScale(0.5, 1), across = true, turn = -90 },
+	{ anchor = Vector2.new(0, 0.5), pos = UDim2.fromScale(0, 0.5), across = false, turn = 0 },
+	{ anchor = Vector2.new(1, 0.5), pos = UDim2.fromScale(1, 0.5), across = false, turn = 180 },
 }
+-- a band's size `px` deep on the screen
+local function bandSize(across: boolean, px: number): UDim2
+	return if across then UDim2.new(1, 0, 0, px) else UDim2.new(0, px, 1, 0)
+end
 local bands: { Frame } = {}
 for _, b in BANDS do
 	local band = Instance.new("Frame")
 	band.AnchorPoint = b.anchor
 	band.Position = b.pos
-	band.Size = b.size
+	band.Size = bandSize(b.across, 0)
 	band.BackgroundColor3 = FX.EdgeColor
 	band.BackgroundTransparency = 1
 	band.BorderSizePixel = 0
@@ -89,8 +89,15 @@ for _, b in BANDS do
 end
 gui.Parent = player:WaitForChild(NAMES.PlayerGui)
 
+-- the bands' depth in px on this screen for a depth `depth` px at ReferenceHeight
+local function onScreen(depth: number): number
+	return depth * SettingsRules.scale(gui.AbsoluteSize.Y, Kit.Display)
+end
+
 local edgeTweens: { Tween } = {}
-local function showEdge(transparency: number?)
+local edgeDepth = 0 -- the depth shown or tweening to, px at ReferenceHeight; kept while the bands fade out
+-- Shows the edge at `transparency` and `depth` (px at ReferenceHeight), or fades it out when transparency is nil.
+local function showEdge(transparency: number?, depth: number?)
 	for _, t in edgeTweens do
 		t:Cancel()
 	end
@@ -98,9 +105,17 @@ local function showEdge(transparency: number?)
 	if transparency ~= nil then
 		gui.Enabled = true
 	end
+	if depth ~= nil then
+		edgeDepth = depth
+	end
 	local info = TweenInfo.new(FX.Ease)
-	for _, band in bands do
-		local tween = TweenService:Create(band, info, { BackgroundTransparency = transparency or 1 })
+	local px = onScreen(edgeDepth)
+	for i, band in bands do
+		local goal = {
+			BackgroundTransparency = if transparency ~= nil then transparency else 1,
+			Size = bandSize(BANDS[i].across, px),
+		}
+		local tween = TweenService:Create(band, info, goal)
 		table.insert(edgeTweens, tween)
 		tween:Play()
 	end
@@ -157,6 +172,12 @@ end
 -- ---------------------------------------------------------------- the level
 local level = 0
 local shownEdge: number? = nil
+local shownDepth: number? = nil
+
+-- the screen's size changed: the bands tween to their depth on it (the level's look stays)
+local function resizeEdge()
+	showEdge(shownEdge, shownDepth)
+end
 
 local function refresh()
 	local reduceMotion = player:GetAttribute(REDUCE) == true
@@ -165,10 +186,14 @@ local function refresh()
 	if swayTarget > 0 or swirlTarget > 0 then
 		bindCamera()
 	end
-	local edge = if effects.Blur then TipsyFxRules.edge(RULES, level) else nil
-	if edge ~= shownEdge then
-		shownEdge = edge
-		showEdge(edge)
+	-- the edge has its own level gate (Fx.EdgeFrom, in TipsyFxRules); REDUCE MOTION's switch for it is Tipsy.effects'
+	-- Blur at the top level, where every gate is open and only the setting decides
+	local edgeAllowed = Tipsy.effects(RULES, #RULES.Steps, reduceMotion).Blur
+	local edge = if edgeAllowed then TipsyFxRules.edge(RULES, level) else nil
+	local depth = if edge ~= nil then TipsyFxRules.edgeDepth(RULES, level) else nil
+	if edge ~= shownEdge or depth ~= shownDepth then
+		shownEdge, shownDepth = edge, depth
+		showEdge(edge, depth)
 	end
 end
 
@@ -205,6 +230,7 @@ local connections: { RBXScriptConnection } = {
 		readLevel(nil)
 	end),
 	player:GetAttributeChangedSignal(REDUCE):Connect(refresh),
+	gui:GetPropertyChangedSignal(NAMES.AbsoluteSize):Connect(resizeEdge),
 }
 local function stop()
 	for _, c in connections do
