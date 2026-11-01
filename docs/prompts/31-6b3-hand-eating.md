@@ -150,6 +150,7 @@ until a builder frees up (its seams S1 to S3 and T are not dispatched). Owners:
 - Kit merges (b2 asked; the user, 2026-10-31, "allow gameplay-only adds"): additive Kit values no Build
   constructor reads merge with their scripts at any time; geometry or Build-read changes wait for 6b3-F's
   turn (`docs/ops/rules.md`).
+- The 6b3 animations' folder (b1 asked; the user, 2026-10-31): `studio/anim/out/Dining`.
 - TableItems.luau (the director, 2026-10-31): owned by b2 with Setting and SettingLayout, since it carries
   C1's spots.
 - Each builder runs its own sub-tasks in parallel through subagents. Play runs: b1 on TestPlace, b2 on
