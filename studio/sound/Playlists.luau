@@ -2,51 +2,55 @@
 -- The zone playlists (phase 5d, README section 14), on the server: for each zone in Kit.Sound.Playlists, its music
 -- player in Workspace.Dalbit.Building.Sound.Sound_<zone> (the AudioPlayer named by the list's first key) plays the
 -- tracks of its list in force (from the start its Kit.Sound.Rotation list) in turn, one at a time, so the emitters it
--- is wired to, and anything reading it (ClubRig's analyzer), keep working. The order is DalbitSound.Shuffle's draw: a
--- shuffle, every track once before any repeats and a new round never starting with the track that just played; where
--- the zone has a Kit.Sound.PartyShare, its party tracks on the list take that share of the plays, never two running
--- (ECLIPSE's hard set on a normal night). A track plays for its TimeLength on the server clock, then the next
--- starts. Kit.Sound.Sync.lead seconds before a track's end the next is loaded on a silent probe, so it starts at the
--- end with no gap; its asset is published on the player as NextAsset meanwhile, for the clients to load it too. One
--- that doesn't load within Kit.Sound.Sync.loadTimeout is dropped from that zone's list for the server's life (a
--- withdrawn library track) and the next drawn in its place (if the lead runs out first, the next starts as soon as it
--- loads), and a zone with none left that loads loops its built track. Each start sets the player's Asset and Volume
--- (the track's Kit.Sound.Assets entry) and its attributes Track (the asset key) and TrackStart
--- (the server time it starts at), which MusicSync reads on each client to seek to the shared moment. NextStart, also
--- on the player, is the server time the next track starts, published as soon as it is known (Transport): at each start
--- its natural end, TrackStart plus the track's length; for a skip or pick, one reach (Kit.Sound.Sync.PressLead) after
--- the new track has loaded, and the track then starts exactly then, so the deck DJ's PLAY press (the club's DjGear)
--- lands on its first frame; a next track that loads past the planned end starts, and is republished, one reach on.
--- It is cleared while a skip or pick loads, while paused (a resume publishes it again) and while the built track loops.
--- Every playlist player carries the tag Kit.Sound.Sync.tag and its zone's name as its Zone attribute (set first), so
--- readers find a zone's player by them (ReplicatedStorage.DalbitSound.MusicState); ReplicatedStorage.SoundSync (a
--- Configuration) carries Tag and Tolerance for the clients. The transport's decisions (what a start, pause, resume,
--- seek or list change does) are DalbitSound.PlaylistRules', pure; this module applies them to the player.
--- The staff's controls (phase 5q, the STAFF panel's MUSIC and /music, through ServerScriptService.DalbitSky.Sky;
--- README section 14) and the phase 6 DJ: skip(zone) starts the next track one reach after it loads; pick(zone, key)
--- plays the asset `key` the same way and carries on with the shuffle after it; pause(zone) holds the track where it is: the player's PausedAt
--- attribute is set to the seconds reached (ReplicatedStorage.DalbitSound.Transport) and then it stops, so every
--- client holds its copy there, and the next track's preload is called off; resume(zone) carries on from PausedAt:
--- TrackStart is set that far before now, PausedAt cleared and the player started, and the next track is loaded on
--- time from the new start. Every track start clears PausedAt, so a skip or pick while paused plays; Track, TrackStart
--- and the player's TimePosition stay coherent through each, which ECLIPSE's cue maps (ClubRig) read. setList(zone,
--- keys) puts `keys` in place of the zone's list (the event mode's Kit.Sound.Party, and back): the draw goes on from
--- the zone's same bags, so a track played under one list isn't repeated under the other until the rest of its round
--- has played (DalbitSound.Shuffle); the track playing carries on if it is on the new list and the zone isn't paused (a next already
--- drawn from the old list is dropped and drawn again from the new one, so a change inside the lead can leave a short
--- gap while it loads), else the next starts now. A track off the zone's own Kit.Sound.Rotation list plays at the
--- zone's built track's volume (its first key's Assets entry), so a party list borrowed from another zone keeps this
--- zone's level. current(zone) returns
--- the playing key, paused(zone) whether it is paused and list(zone) a copy of its list. seek(zone, seconds) moves the
--- playing track to `seconds` in (from its end when negative; Transport.seek): TrackStart that far before now, the
--- player's TimePosition, NextStart and the next track's preload from the new start, as a resume does; while paused,
--- PausedAt moves there instead (a Studio and staff test hook: Sound's watch on Kit.Sound.Staff.SeekAttribute).
--- Clients take it as a jump: MusicSync re-seeks, ClubCues skips the cues passed, DjGear plans from the new start. A call for a zone not yet
--- started, or with no playlist, does nothing and returns nil; a skip, pick, pause, resume, seek or setList that does
--- nothing (no such zone, no such asset, nothing playing to pause, seek or resume, an empty list) warns once per zone
--- and reason. staff(verb, zone, key) is the staff's entry point: `verb` a key of Kit.Sound.Staff.verbs (skip, pause,
--- resume, pick: the call each names), `key` a pick's track; it returns whether the call was made, and warns once per
--- zone and reason for a verb that isn't one or a pick with no track.
+-- is wired to, and anything reading it (ClubRig's analyzer), keep working. The order between tracks is
+-- DalbitSound.Shuffle's draw: a shuffle, every track once before any repeats and a new round never starting with the
+-- track that just played; where the zone has a Kit.Sound.PartyShare, its party tracks on the list take that share of
+-- the plays, never two running (ECLIPSE's hard set on a normal night); a staff SKIP plays the list's next instead. A
+-- track plays for its TimeLength on the server clock, then the next starts. Kit.Sound.Sync.lead seconds before a
+-- track's end the next is loaded on a silent probe, so it starts at the end with no gap; its asset is published on the
+-- player as NextAsset meanwhile, for the clients to load it too. One that doesn't load within
+-- Kit.Sound.Sync.loadTimeout is dropped from that zone's list for the server's life (a withdrawn library track) and the
+-- next drawn in its place (if the lead runs out first, the next starts as soon as it loads), and a zone with none left
+-- that loads loops its built track. Each start sets the player's Asset and Volume (the track's Kit.Sound.Assets entry)
+-- and its attributes Track (the asset key) and TrackStart (the server time it starts at), which MusicSync reads on each
+-- client to seek to the shared moment. NextStart, also on the player, is the server time the next track starts,
+-- published as soon as it is known (Transport): at each start its natural end, TrackStart plus the track's length; for
+-- a skip or pick, one reach (Kit.Sound.Sync.PressLead) after the new track has loaded, and the track then starts
+-- exactly then, so the deck DJ's PLAY press (the club's DjGear) lands on its first frame; a next track that loads past
+-- the planned end starts, and is republished, one reach on. It is cleared while a skip or pick loads, while paused (a
+-- resume publishes it again) and while the built track loops. Every playlist player carries the tag Kit.Sound.Sync.tag
+-- and its zone's name as its Zone attribute (set first), so readers find a zone's player by them
+-- (ReplicatedStorage.DalbitSound.MusicState); ReplicatedStorage.SoundSync (a Configuration) carries Tag and Tolerance
+-- for the clients. The transport's decisions (what a start, pause, resume, seek or list change does) are
+-- DalbitSound.PlaylistRules', pure; this module applies them to the player.
+-- The staff's controls (phase 5q, the STAFF panel's MUSIC and /music, through ServerScriptService.DalbitSky.Sky; README
+-- section 14) and the phase 6 DJ: skip(zone) starts the track after the one playing in the zone's list as the STAFF
+-- panel shows it (Shuffle.after; wrapping at the end, and after the track a SKIP is still loading, so presses in a row
+-- walk the list) one reach after it loads; pick(zone, key) plays the asset `key` the same way; after either the shuffle
+-- carries on from that track, which is taken out of its round (Shuffle.played), so it isn't drawn again straight after.
+-- A SKIP's track that doesn't load is dropped as any other and the next drawn in its place. pause(zone) holds the track
+-- where it is: the player's PausedAt attribute is set to the seconds reached (ReplicatedStorage.DalbitSound.Transport)
+-- and then it stops, so every client holds its copy there, and the next track's preload is called off; resume(zone)
+-- carries on from PausedAt: TrackStart is set that far before now, PausedAt cleared and the player started, and the
+-- next track is loaded on time from the new start. Every track start clears PausedAt, so a skip or pick while paused
+-- plays; Track, TrackStart and the player's TimePosition stay coherent through each, which ECLIPSE's cue maps (ClubRig)
+-- read. setList(zone, keys) puts `keys` in place of the zone's list (the event mode's Kit.Sound.Party, and back): the
+-- draw goes on from the zone's same bags, so a track played under one list isn't repeated under the other until the
+-- rest of its round has played (DalbitSound.Shuffle); the track playing carries on if it is on the new list and the
+-- zone isn't paused (a next already drawn from the old list is dropped and drawn again from the new one, so a change
+-- inside the lead can leave a short gap while it loads), else the next starts now. A track off the zone's own
+-- Kit.Sound.Rotation list plays at the zone's built track's volume (its first key's Assets entry), so a party list
+-- borrowed from another zone keeps this zone's level. current(zone) returns the playing key, paused(zone) whether it is
+-- paused and list(zone) a copy of its list. seek(zone, seconds) moves the playing track to `seconds` in (from its end
+-- when negative; Transport.seek): TrackStart that far before now, the player's TimePosition, NextStart and the next
+-- track's preload from the new start, as a resume does; while paused, PausedAt moves there instead (a Studio and staff
+-- test hook: Sound's watch on Kit.Sound.Staff.SeekAttribute). Clients take it as a jump: MusicSync re-seeks, ClubCues
+-- skips the cues passed, DjGear plans from the new start. A call for a zone not yet started, or with no playlist, does
+-- nothing and returns nil; a skip, pick, pause, resume, seek or setList that does nothing (no such zone, no such asset,
+-- nothing playing to pause, seek or resume, an empty list) warns once per zone and reason. staff(verb, zone, key) is
+-- the staff's entry point: `verb` a key of Kit.Sound.Staff.verbs (skip, pause, resume, pick: the call each names),
+-- `key` a pick's track; it returns whether the call was made, and warns once per zone and reason for a verb that isn't
+-- one or a pick with no track.
 -- For the STAFF panel (which can't rely on the players, as they stream), ReplicatedStorage.SoundSync carries each
 -- zone's Track_<zone> (the key playing), Paused_<zone> (true while paused) and List_<zone> (its list, comma-joined).
 -- Names: the Building's tree from PlaceNames (Root, Building, SoundPrefix) and BuildNames.Sound.Folder; its own from
@@ -88,7 +92,8 @@ local ASSET_URI = "rbxassetid://" -- an uploaded asset's content URI, before its
 
 -- one zone's playlist: its name, its player, the built track (asset and volume as built), this server's copy of its
 -- list, its bags (Shuffle), the key playing (now), its TrackStart (start), its length (nil while the built track
--- loops), PausedAt (paused, nil while playing) and the token that a newer start or preload takes over
+-- loops), PausedAt (paused, nil while playing), the token that a newer start or preload takes over, and the key a skip
+-- or pick is loading (cued) under the token it took (cuedToken), until it plays
 type Zone = {
 	name: string,
 	player: AudioPlayer,
@@ -100,6 +105,8 @@ type Zone = {
 	length: number?,
 	paused: number?,
 	token: number,
+	cued: string?,
+	cuedToken: number,
 }
 
 local Playlists = {}
@@ -203,7 +210,7 @@ end
 local function fallBack(z: Zone)
 	warn("DalbitSound: no track of " .. z.name .. " loads; looping the built track")
 	local p = z.player
-	z.now, z.length, z.paused = nil, nil, nil
+	z.now, z.length, z.paused, z.cued = nil, nil, nil, nil
 	p:SetAttribute(N.Attr.PausedAt, nil)
 	p:SetAttribute(N.Attr.NextStart, nil)
 	p.Asset, p.Volume, p.Looping = z.built.asset, z.built.volume, true
@@ -224,7 +231,7 @@ local function play(z: Zone, my: number, key: string, length: number, q: AudioPl
 		p.Asset = ASSET_URI .. a.id
 		p.Volume = volume(z, key)
 	end
-	z.now, z.length, z.paused = key, length, nil
+	z.now, z.length, z.paused, z.cued = key, length, nil, nil
 	local go = rules.play(length, offset, at, workspace:GetServerTimeNow())
 	local start = go.start
 	p.TimePosition = go.position
@@ -276,12 +283,18 @@ function carryOn(z: Zone, my: number, start: number, length: number)
 end
 
 -- start `key` (or the next drawn) on the zone's player one reach (Kit.Sound.Sync.PressLead) after it has loaded, that
--- start published as NextStart once known (cleared meanwhile); any earlier start or preload still running gives way
+-- start published as NextStart once known (cleared meanwhile); any earlier start or preload still running gives way.
+-- A given key (a skip's or pick's) is cued while it loads and taken out of its round (Shuffle.played) once it has.
 local function advance(z: Zone, key: string?)
 	z.token += 1
 	local my = z.token
+	z.cued, z.cuedToken = key, my
 	z.player:SetAttribute(N.Attr.NextStart, nil)
 	local nextKey, length, q = nextTrack(z, my, key)
+	if key ~= nil and z.token == my then
+		-- the track that loaded in place of one dropped, so a SKIP meanwhile goes on from it
+		z.cued = nextKey
+	end
 	local at: number? = nil
 	if z.token == my and nextKey ~= nil then
 		at = Transport.pressAt(workspace:GetServerTimeNow(), S.Sync.PressLead)
@@ -293,6 +306,9 @@ local function advance(z: Zone, key: string?)
 			q:Destroy()
 		end
 	elseif nextKey ~= nil then
+		if key ~= nil then
+			Shuffle.played(z.bags, nextKey)
+		end
 		play(z, my, nextKey, length :: number, q, 0, at)
 	else
 		fallBack(z)
@@ -329,6 +345,8 @@ function Playlists.start()
 			length = nil,
 			paused = nil,
 			token = 0,
+			cued = nil,
+			cuedToken = 0,
 		}
 		zones[name] = z
 		publish(z)
@@ -338,9 +356,17 @@ end
 
 function Playlists.skip(zone: string)
 	local z = zoneFor(zone, "skip")
-	if z ~= nil then
-		task.spawn(advance, z)
+	if z == nil then
+		return
 	end
+	-- from the track a skip or pick is still loading, else the one playing
+	local from = if z.cued ~= nil and z.cuedToken == z.token then z.cued else z.now
+	local key = Shuffle.after(z.list, from)
+	if key == nil then
+		warnOnce(zone, "skip skipped: its list is empty")
+		return
+	end
+	task.spawn(advance, z, key)
 end
 
 function Playlists.pick(zone: string, key: string)
