@@ -26,17 +26,20 @@ local ServerStorage = game:GetService("ServerStorage") -- the context modules' s
 local SOUND_FOLDER = "DalbitSound"
 local NAMES_MODULE = "StreetSoundNames"
 
+type StreetSoundNamesT = typeof(require(ReplicatedStorage.DalbitSound.StreetSoundNames))
+type StreetSoundConfigT = typeof(require(ReplicatedStorage.DalbitSound.StreetSoundConfig))
+type StreetSoundRulesT = typeof(require(ReplicatedStorage.DalbitSound.StreetSoundRules))
+type DistrictPlanT = typeof(require(ServerStorage.DalbitContext.DistrictPlan))
+type CarModelT = typeof(require(ServerStorage.DalbitContext.CarModel))
+
 local sound = ReplicatedStorage:WaitForChild(SOUND_FOLDER)
-local N = require(sound:WaitForChild(NAMES_MODULE)) :: typeof(require(ReplicatedStorage.DalbitSound.StreetSoundNames))
-local Config =
-	require(sound:WaitForChild(N.Module.Config)) :: typeof(require(ReplicatedStorage.DalbitSound.StreetSoundConfig))
-local Rules =
-	require(sound:WaitForChild(N.Module.Rules)) :: typeof(require(ReplicatedStorage.DalbitSound.StreetSoundRules))
+local N = require(sound:WaitForChild(NAMES_MODULE)) :: StreetSoundNamesT
+local Config = require(sound:WaitForChild(N.Module.Config)) :: StreetSoundConfigT
+local Rules = require(sound:WaitForChild(N.Module.Rules)) :: StreetSoundRulesT
 
 local model = script.Parent :: Instance
-local DP =
-	require(model:WaitForChild(N.Module.DistrictPlan)) :: typeof(require(ServerStorage.DalbitContext.DistrictPlan))
-local CarModel = require(model:WaitForChild(N.Module.CarModel)) :: typeof(require(ServerStorage.DalbitContext.CarModel))
+local DP = require(model:WaitForChild(N.Module.DistrictPlan)) :: DistrictPlanT
+local CarModel = require(model:WaitForChild(N.Module.CarModel)) :: CarModelT
 local TR = DP.TRAFFIC
 local SIG = CarModel.signals(DP)
 local STEADY: number = script:GetAttribute(N.Attr.CrossingSteady)
