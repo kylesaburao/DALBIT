@@ -34,15 +34,18 @@ and exits nonzero on a failure. `--list` names the suites; `--only` and
 `--skip` pick them by name or part of it. A suite that fails on main for a
 reason outside the task goes in the script's `KNOWN` table with the reason
 (printed `KNOWN`, not failing the run) until its fix lands. A full run (no
-`--only`) first takes one machine-wide lock, `/private/tmp/moonlight-full-suite.lock`,
-so full runs from several worktrees queue: while another holds it, it prints
-`waiting for lock <path> (held by pid <pid> in <worktree> since <start>)`, then
-`lock taken` when it starts; the lock is freed when the run exits, even if killed.
-`--only` runs never wait for it themselves. `--self-test-lock` checks the queue in seconds.
-The code-quality gate's analyze step (the sourcemap and the luau-lsp workers) takes
-the same lock (`studio/gates/machine_lock.py`) and prints the same two lines while
-it waits; it frees the lock as soon as analysis ends, and skips it when run as a
-suite under a full run that already holds it (`MOONLIGHT_LOCK_HELD`).
+`--only`) first claims slots of one machine-wide lock, `/private/tmp/moonlight-full-suite.lock`
+(`studio/gates/machine_lock.py`): a budget of two slots per CPU core ("Increase machine
+gate lock to 2x cpu cores", the user, 2026-11-01), taken with `fcntl.flock`. A full run
+and the code-quality gate's analyze step (the sourcemap and the luau-lsp workers) each
+claim the gate's worker count (cores minus 2), so runs whose claims fit run at once and
+the next one queues. While its claim doesn't fit, a run prints
+`waiting for lock <path> (<need> slots needed, <free> of <budget> free; held by <holders>)`,
+each holder named as `pid <pid> in <worktree> since <start> (<n> slots)`, then `lock taken`
+when it starts. Slots are freed when the run exits, even if killed; the analyze step frees
+its slots as soon as analysis ends, and skips the lock when run as a suite under a full run
+that already holds it (`MOONLIGHT_LOCK_HELD`). `--only` runs never wait for it themselves.
+`--self-test-lock` checks the budget on a small temporary lock in seconds.
 
 ## Code quality: `studio/gates/tests/code_quality_test.py`
 

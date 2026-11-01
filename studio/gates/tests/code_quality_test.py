@@ -26,10 +26,11 @@ those). The baseline, studio/gates/code_quality_baseline.json, records per file:
                      `:: {any}`, don't); comments and string contents don't count.
 
 The analyze step (the sourcemap and the luau-lsp workers) runs under the machine-wide lock FULL_RUN_LOCK
-(studio/gates/machine_lock.py), so one analyze step or full run_suites.py run goes at a time on the machine. A waiting
-gate prints `waiting for lock <path> (held by pid <pid> in <worktree> since <start>)`, then `lock taken`. The lock is
-freed as soon as analysis ends, before selene, StyLua and the counters, and skipped when a full run_suites.py run that
-holds it runs the gate as a suite. Counts don't depend on it.
+(studio/gates/machine_lock.py), a budget of two slots per CPU core shared with full run_suites.py runs; the step claims
+GATE_SLOTS (its ANALYZE_WORKERS), so analyze steps and full runs whose claims fit run at once. A gate whose claim
+doesn't fit prints `waiting for lock <path> (<need> slots needed, <free> of <budget> free; held by <holders>)`, then
+`lock taken`. Its slots are freed as soon as analysis ends, before selene, StyLua and the counters, and the lock is
+skipped when a full run_suites.py run that holds it runs the gate as a suite. Counts don't depend on it.
 
 A normal run fails on: a file not in the baseline (record it with --rebaseline; it must be strict); a file recorded
 strict that isn't; any count above its baseline; a file with a numeric analyze count that becomes too complex; a
@@ -65,7 +66,8 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, os.path.dirname(HERE))  # studio/gates, for machine_lock
-from machine_lock import FULL_RUN_LOCK, LOCK_HELD_ENV, held_by_ancestor, release_lock, take_lock  # noqa: E402
+from machine_lock import (  # noqa: E402
+    ANALYZE_WORKERS, FULL_RUN_LOCK, GATE_SLOTS, LOCK_HELD_ENV, held_by_ancestor, release_lock, take_lock)
 
 SCOPE_ROOT = "studio"
 SCOPE_EXT = ".luau"
@@ -96,8 +98,6 @@ SOURCEMAP_TOOL = "rojo"
 SOURCEMAP_PROJECT = "default.project.json"
 SOURCEMAP_SUFFIX = ".json"
 ANALYZE_TIMEOUT_S = 120  # per file; the largest file (Fitout) takes a few seconds
-ANALYZE_FREE_CORES = 2  # cores the analyze step leaves free for other work (the user, 2026-11-01)
-ANALYZE_WORKERS = max(1, (os.cpu_count() or 1) - ANALYZE_FREE_CORES)
 ANALYZE_LINE = re.compile(r"^.*?:\d+:\d+(?:-\d+)?: \([EW]\d+\) ")
 ANALYZE_TOO_COMPLEX = "too complex to typecheck"
 
@@ -347,9 +347,9 @@ def write_sourcemap(target):
 
 
 def analyze(paths):
-    """Writes the sourcemap and runs luau-lsp on paths while holding the machine-wide lock (machine_lock), released
-    as soon as analysis ends."""
-    lock_fd = take_lock(FULL_RUN_LOCK)
+    """Writes the sourcemap and runs luau-lsp on paths while holding GATE_SLOTS slots of the machine-wide lock
+    (machine_lock), released as soon as analysis ends."""
+    lock_fd = take_lock(FULL_RUN_LOCK, GATE_SLOTS)
     fd, sourcemap = tempfile.mkstemp(suffix=SOURCEMAP_SUFFIX)
     os.close(fd)
     try:
