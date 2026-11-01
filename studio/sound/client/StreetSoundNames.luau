@@ -52,6 +52,7 @@ StreetSoundNames.Asset = table.freeze({
 	MarketChatter = "MarketChatter",
 	Siren = "Siren",
 	CrossingChime = "CrossingChime",
+	StallSizzle = "StallSizzle",
 })
 
 StreetSoundNames.Cue = table.freeze({

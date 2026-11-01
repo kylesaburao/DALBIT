@@ -8,7 +8,7 @@
 --            lowpass cut-off in Hz), the emitters' roll-off (near, far; far is also the spacing of its points, as the
 --            district's own beds space theirs, so neighbouring reaches overlap) and, for a one-shot zone, `every`:
 --            the least and most seconds between plays. None of these assets is in Kit.Settings.Groups, so the
---            AMBIENCE slider covers them, but the stalls' sizzle, which is the grill tables' loop and so EFFECTS.
+--            AMBIENCE slider covers them all.
 --   Order    the zones in the order StreetAmbience builds them.
 --   Crossing the crossings' chime when a walk starts (the StreetSound client script plays it in place of the walk's
 --            first tick); the flash's countdown is the existing beep, once per lamp change.
@@ -41,6 +41,11 @@ StreetSoundConfig.Assets = table.freeze({
 		name = "Door Chime 10 (PSE)",
 		why = "a crossing's chime as its walk turns green",
 	}),
+	[A.StallSizzle] = table.freeze({
+		id = 9114542867,
+		name = "Fry Or Sizzle 1 (PSE)",
+		why = "the stalls' pans: its own id, not the grill tables' loops in Kit.Settings.Groups.Effects, so AMBIENCE covers it",
+	}),
 } :: { [string]: Asset })
 
 StreetSoundConfig.Zones = table.freeze({
@@ -50,9 +55,9 @@ StreetSoundConfig.Zones = table.freeze({
 		near = 8,
 		far = 40,
 	}),
-	-- at each stall: the pans (a Kit.Sound.Assets key)
+	-- at each stall: the pans
 	[Z.Stalls] = table.freeze({
-		sounds = { table.freeze({ key = "Sizzle", volume = 0.2 }) },
+		sounds = { table.freeze({ key = A.StallSizzle, volume = 0.2 }) },
 		near = 3,
 		far = 18,
 	}),
