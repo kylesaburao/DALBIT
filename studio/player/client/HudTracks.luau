@@ -19,9 +19,12 @@
 --     `rows` (default OptionRows) OptionHeight options TrackPadding apart: a two-digit number and the name, the
 --     selected one Led-filled with ink text and its state on the right; a ScrollBarWidth scrollbar on the right whose
 --     thumb is HudLayout.thumb's (ScrollThumbMin its least share), shown when the items don't fit; no count. `keep`
---     (HudText.Keep.Track) keeps the names' own case. onSelect(index) fires on a press, never for a choice by code.
+--     (HudText.Keep.Track) keeps the names' own case. onSelect(index) fires on a press, never for a choice by code: on
+--     an option not selected, and on the selected one too when `repress` is true (default false; HudLayout.listPress).
 --     Width is yours (root.Size X); height HudLayout.listHeight.
---   HudTracks.items(list, items): its items (the selection stays when its index still exists).
+--   HudTracks.items(list, items): its items (the selection stays when its index still exists). Each option keeps the
+--     row its key (Item.key, default its name) had (HudLayout.rowPlan), so a hover or press on it survives a refresh;
+--     only the rows of options gone are destroyed and only new options get rows.
 --   HudTracks.choose(list, index?, state?): the selected option and the state it shows (nil: none).
 --   HudTracks.scrollTo(list, index): scrolls the least that brings option `index` into view.
 --   HudTracks.destroy(handle): destroys its root, which ends every connection it holds.
@@ -61,17 +64,20 @@ export type Tabs = {
 	accent: Color3?,
 }
 
-export type Item = { name: string, state: string? }
+-- an option: its name, its state, and its key (default its name), which keeps its row across HudTracks.items
+export type Item = { name: string, state: string?, key: string? }
 
 export type ListOptions = {
 	items: { Item },
 	selected: number?,
 	rows: number?,
 	keep: string?,
+	repress: boolean?,
 	onSelect: ((index: number) -> ())?,
 }
 
-type Row = { button: TextButton, number: TextLabel, name: TextLabel, state: TextLabel }
+-- an option's row; index its place now (it moves with its key when the items change)
+type Row = { button: TextButton, number: TextLabel, name: TextLabel, state: TextLabel, index: number }
 
 export type List = {
 	root: Frame,
@@ -84,6 +90,7 @@ export type List = {
 	selected: number?,
 	state: string?,
 	keep: string?,
+	repress: boolean,
 	onSelect: ((index: number) -> ())?,
 }
 
@@ -129,7 +136,9 @@ local function paintTab(tabs: Tabs, index: number)
 	local isGhost = tabs.ghosted[label] == true or tabs.unavailable[label] == true
 	button.BackgroundColor3 = if tabs.accent ~= nil then tabs.accent else HudLook.color(N.Led)
 	button.BackgroundTransparency = if isSelected then 0 else 1
-	button.Active = not isGhost
+	if button.Active == isGhost then -- written only on a change, so a repaint never touches a press under way
+		button.Active = not isGhost
+	end
 	local role = if isSelected
 		then HudText.Role.Inverted
 		elseif isGhost then HudText.Role.Disabled
@@ -329,17 +338,19 @@ local function optionRow(list: List, index: number, item: Item): Row
 	grow.FlexMode = Enum.UIFlexMode.Fill
 	grow.Parent = name
 	local state = rowText(button, 3, { size = label, role = HudText.Role.Inverted })
+	local row: Row = { button = button, number = number, name = name, state = state, index = index }
 	button.Activated:Connect(function()
-		if list.selected == index then
+		local at = row.index
+		if not HudLayout.listPress(list.selected, at, list.repress) then
 			return
 		end
-		HudTracks.choose(list, index, list.items[index].state)
+		HudTracks.choose(list, at, list.items[at].state)
 		if list.onSelect ~= nil then
-			list.onSelect(index)
+			list.onSelect(at)
 		end
 	end)
 	button.Parent = list.scroller
-	return { button = button, number = number, name = name, state = state }
+	return row
 end
 
 -- the scrolled share of the list (0 top, 1 end) from its canvas, in the canvas's own px
@@ -419,6 +430,7 @@ function HudTracks.list(parent: Instance?, opts: ListOptions): List
 		selected = opts.selected,
 		state = nil,
 		keep = opts.keep,
+		repress = opts.repress == true,
 		onSelect = opts.onSelect,
 	}
 	for _, prop in WATCHED do
@@ -437,15 +449,47 @@ function HudTracks.list(parent: Instance?, opts: ListOptions): List
 	return list
 end
 
+-- an option's key: its own, else its name
+local function keyOf(item: Item): string
+	return if item.key ~= nil then item.key else item.name
+end
+
 function HudTracks.items(list: List, items: { Item })
-	for _, row in list.options do
-		row.button:Destroy()
+	-- each option keeps the row its key had (HudLayout.rowPlan), so a hover or press on it carries on; only the rows
+	-- of options gone are destroyed, and only new options get new rows
+	local oldKeys, newKeys = {}, {}
+	for i, item in list.items do
+		oldKeys[i] = keyOf(item)
+	end
+	for i, item in items do
+		newKeys[i] = keyOf(item)
+	end
+	local plan = HudLayout.rowPlan(oldKeys, newKeys)
+	local kept: { [number]: boolean } = {}
+	for _, old in plan do
+		kept[old] = true
+	end
+	for i, row in list.options do
+		if kept[i] ~= true then
+			row.button:Destroy()
+		end
 	end
 	list.items = table.clone(items)
-	list.options = {}
+	local options: { Row } = {}
 	for i, item in list.items do
-		list.options[i] = optionRow(list, i, item)
+		local old = plan[i]
+		if old ~= nil then
+			local row = list.options[old]
+			row.index = i
+			row.button.LayoutOrder = i
+			HudText.text(row.number, string.format(NUMBER_FORMAT, i))
+			HudText.text(row.name, item.name)
+			options[i] = row
+		else
+			options[i] = optionRow(list, i, item)
+		end
 	end
+	list.options = options
 	if list.selected ~= nil and list.items[list.selected] == nil then
 		list.selected, list.state = nil, nil
 	end

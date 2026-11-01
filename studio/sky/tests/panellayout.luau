@@ -197,6 +197,21 @@ test("keep in view: a row above comes in at the window's top", function()
 	eq(PanelLayout.keepInView(2, ROWS, TOTAL, 15, SPAN), 10, "above a half-scrolled window")
 end)
 
+test("banner: the field clears only when the server took the text it still holds", function()
+	local TAKEN, REFUSED = "Taken", "Refused"
+	eq(PanelLayout.bannerClears("Doors at nine", "Doors at nine", TAKEN, TAKEN), true, "taken: cleared")
+	eq(PanelLayout.bannerClears("Doors at nine", "Doors at nine", REFUSED, TAKEN), false, "refused: kept")
+	eq(PanelLayout.bannerClears("Doors at ten", "Doors at nine", TAKEN, TAKEN), false, "typed since: kept")
+	eq(PanelLayout.bannerClears("Doors at nine", nil, TAKEN, TAKEN), false, "nothing sent (a chat banner): kept")
+end)
+
+test("scroll now: only when the selected row changes, never on another refresh", function()
+	eq(PanelLayout.scrollNow(nil, 2), true, "first shown, or new items: scroll")
+	eq(PanelLayout.scrollNow(2, 2), false, "the same row: the list stays where it is scrolled")
+	eq(PanelLayout.scrollNow(2, 5), true, "a new track: scroll")
+	eq(PanelLayout.scrollNow(2, nil), false, "no row selected: nothing")
+end)
+
 test("keep in view: clamped to the canvas", function()
 	eq(PanelLayout.keepInView(6, ROWS, TOTAL, -10, SPAN), SPAN, "from above the canvas: never past its end")
 	eq(PanelLayout.keepInView(1, ROWS, TOTAL, 50, SPAN), 0, "from past the end: never above its top")

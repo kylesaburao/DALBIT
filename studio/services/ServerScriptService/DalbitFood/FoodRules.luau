@@ -74,10 +74,17 @@
 --                                                -- (the way its diner faces) }; cast(x, y) -> the height of what a
 --                                                -- straight cast down there meets (the runtime's exclusions done), or
 --                                                -- nil; the top is the nearest cast within Reach at least Min over the
---                                                -- floor (or topZ when given); each radius gets the nearest lattice
---                                                -- point (Step apart) whose centre and four footprint edges cast within
---                                                -- Tol of the top, clear of taken ({ x, y, r }) and of the spots before
---                                                -- it: spots[i] { x, y, z, yaw (facing the seat) } or none; no top: {};
+--                                                -- floor (or topZ when given); the top's own face is the lattice points
+--                                                -- (Step apart) within Tol of it joined to the nearest one through such
+--                                                -- points, so another top at its height nearby (the next lounger's side
+--                                                -- table) is not on it; each radius, the biggest first (a plate before
+--                                                -- the drinks; by index on a tie), gets the nearest Fine lattice point
+--                                                -- on that face (its nearest Step point on it, its own cast within Tol
+--                                                -- of the top) whose four footprint edges cast within Tol of the top and
+--                                                -- lie within a Step of the face's extent, clear of taken ({ x, y, r })
+--                                                -- and of the spots taken before it: spots[i] { x, y, z, yaw (facing the
+--                                                -- seat) } or none;
+--                                                -- no top: {};
 --                                                -- a top it found where no piece has a spot is no top ({}, nil), so the
 --                                                -- pieces go on as with none (topZ given: the spots it has)
 -- Moving a place to another table (brief 22 item 38; Food's Setting.onMoved handler applies these):
@@ -275,31 +282,124 @@ function FoodRules.handFirst(pieces, A): number?
 	return nil
 end
 
-function FoodRules.seatSpots(seat, radii: { number }, cast: (number, number) -> number?, taken, cfg, topZ: number?)
-	-- the casts' points: a Step lattice round the seat within Reach, nearest first, then the one most in front of the
-	-- diner (seat.lx, seat.ly), then by x and y, so the order is the same every time
+-- the lattice steps from a point to its four neighbours, by lattice index
+local NEIGHBOURS = table.freeze({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } })
+
+-- seatSpots' order of lattice points: nearest the seat first, then the one most in front of the diner, then by x and
+-- y, so the order is the same every time
+local function nearerFirst(a, b): boolean
+	if a.d ~= b.d then
+		return a.d < b.d
+	elseif a.f ~= b.f then
+		return a.f < b.f
+	elseif a.x ~= b.x then
+		return a.x < b.x
+	end
+	return a.y < b.y
+end
+
+-- a lattice point step * (i, j) off the seat ({ i, j, k (the index as a key), x, y, d (its distance), f (its lean away
+-- from the diner's front, seat.lx and seat.ly) })
+local function latticePoint(seat, i: number, j: number, step: number)
+	local dx, dy = i * step, j * step
+	return {
+		i = i,
+		j = j,
+		k = i .. "," .. j,
+		x = seat.x + dx,
+		y = seat.y + dy,
+		d = math.sqrt(dx * dx + dy * dy),
+		f = -(dx * (seat.lx or 0) + dy * (seat.ly or 0)),
+	}
+end
+
+-- seatSpots' cast points: a Step lattice round the seat within Reach, nearerFirst
+local function seatLattice(seat, cfg): { any }
 	local pts = {}
 	local n = math.floor(cfg.Reach / cfg.Step)
 	for i = -n, n do
 		for j = -n, n do
-			local dx, dy = i * cfg.Step, j * cfg.Step
-			local d = math.sqrt(dx * dx + dy * dy)
-			if d <= cfg.Reach then
-				table.insert(pts, { x = seat.x + dx, y = seat.y + dy, d = d,
-					f = -(dx * (seat.lx or 0) + dy * (seat.ly or 0)) })
+			local p = latticePoint(seat, i, j, cfg.Step)
+			if p.d <= cfg.Reach then
+				table.insert(pts, p)
 			end
 		end
 	end
-	table.sort(pts, function(a, b)
-		if a.d ~= b.d then
-			return a.d < b.d
-		elseif a.f ~= b.f then
-			return a.f < b.f
-		elseif a.x ~= b.x then
-			return a.x < b.x
+	table.sort(pts, nearerFirst)
+	return pts
+end
+
+-- the spots a piece may take on a top's own face: the Fine lattice points within Reach and a Step of the face's extent
+-- whose nearest Step lattice point is on the face, nearerFirst
+local function faceLattice(seat, face: { [string]: boolean }, ext, cfg): { any }
+	local pts = {}
+	local fine, step = cfg.Fine, cfg.Step
+	for i = math.ceil((ext.x0 - step - seat.x) / fine), math.floor((ext.x1 + step - seat.x) / fine) do
+		for j = math.ceil((ext.y0 - step - seat.y) / fine), math.floor((ext.y1 + step - seat.y) / fine) do
+			local p = latticePoint(seat, i, j, fine)
+			local near = math.floor(i * fine / step + 0.5) .. "," .. math.floor(j * fine / step + 0.5)
+			if p.d <= cfg.Reach and face[near] == true then
+				table.insert(pts, p)
+			end
 		end
-		return a.y < b.y
+	end
+	table.sort(pts, nearerFirst)
+	return pts
+end
+
+-- the indices of radii, the biggest footprint first (by index on a tie), so a plate takes its room before the drinks
+local function biggestFirst(radii: { number }): { number }
+	local order = {}
+	for i in radii do
+		table.insert(order, i)
+	end
+	table.sort(order, function(a, b)
+		if radii[a] ~= radii[b] then
+			return radii[a] > radii[b]
+		end
+		return a < b
 	end)
+	return order
+end
+
+-- a top's own face: the lattice points level(x, y) says are on the top, joined to seed through such neighbours, as the
+-- set of their keys and their extent { x0, y0, x1, y1 }
+local function topFace(pts: { any }, seed, level: (number, number) -> boolean): ({ [string]: boolean }, any)
+	local byKey = {}
+	for _, p in pts do
+		byKey[p.k] = p
+	end
+	local face = { [seed.k] = true }
+	local ext = { x0 = seed.x, y0 = seed.y, x1 = seed.x, y1 = seed.y }
+	local queue, head = { seed }, 1
+	while head <= #queue do
+		local p = queue[head]
+		head += 1
+		for _, step in NEIGHBOURS do
+			local q = byKey[(p.i + step[1]) .. "," .. (p.j + step[2])]
+			if q ~= nil and face[q.k] == nil and level(q.x, q.y) then
+				face[q.k] = true
+				ext.x0, ext.x1 = math.min(ext.x0, q.x), math.max(ext.x1, q.x)
+				ext.y0, ext.y1 = math.min(ext.y0, q.y), math.max(ext.y1, q.y)
+				table.insert(queue, q)
+			end
+		end
+	end
+	return face, ext
+end
+
+-- whether a footprint of radius r at p is clear of every { x, y, r } in used
+local function clearOf(used: { any }, p, r: number): boolean
+	for _, t in used do
+		if (p.x - t.x) ^ 2 + (p.y - t.y) ^ 2 < (r + t.r) ^ 2 then
+			return false
+		end
+	end
+	return true
+end
+
+function FoodRules.seatSpots(seat, radii: { number }, cast: (number, number) -> number?, taken, cfg, topZ: number?)
+	local pts = seatLattice(seat, cfg)
 	local heights = {}
 	local function height(x: number, y: number): number?
 		local k = x .. "," .. y
@@ -308,48 +408,57 @@ function FoodRules.seatSpots(seat, radii: { number }, cast: (number, number) -> 
 		end
 		return heights[k] or nil
 	end
+	-- the nearest point on the top: the first at least Min over the floor, or within Tol of a given top
 	local found = topZ == nil
-	if found then
-		for _, p in pts do
-			local z = height(p.x, p.y)
-			if z and z - seat.floor >= cfg.Min then
-				topZ = z
-				break
-			end
+	local seed = nil
+	for _, p in pts do
+		local z = height(p.x, p.y)
+		if z ~= nil and (if topZ == nil then z - seat.floor >= cfg.Min else math.abs(z - topZ) <= cfg.Tol) then
+			seed = p
+			topZ = if topZ == nil then z else topZ
+			break
 		end
 	end
-	if topZ == nil then
-		return {}, nil
+	if seed == nil or topZ == nil then
+		return {}, if found then nil else topZ
 	end
-	local function on(x: number, y: number): boolean
+	local top: number = topZ
+	local function level(x: number, y: number): boolean
 		local z = height(x, y)
-		return z ~= nil and math.abs(z - (topZ :: number)) <= cfg.Tol
+		return z ~= nil and math.abs(z - top) <= cfg.Tol
+	end
+	local face, ext = topFace(pts, seed, level)
+	-- a footprint edge: on the top's height, and short of the next lattice point past the face's extent
+	local function on(x: number, y: number): boolean
+		return level(x, y)
+			and x > ext.x0 - cfg.Step
+			and x < ext.x1 + cfg.Step
+			and y > ext.y0 - cfg.Step
+			and y < ext.y1 + cfg.Step
 	end
 	local used = table.clone(taken)
 	local out = {}
-	for i, r in radii do
-		for _, p in pts do
-			if on(p.x, p.y) and on(p.x + r, p.y) and on(p.x - r, p.y) and on(p.x, p.y + r) and on(p.x, p.y - r) then
-				local clear = true
-				for _, t in used do
-					if (p.x - t.x) ^ 2 + (p.y - t.y) ^ 2 < (r + t.r) ^ 2 then
-						clear = false
-						break
-					end
-				end
-				if clear then
-					-- turned to face the seat (a plan yaw of 0 faces +y)
-					out[i] = { x = p.x, y = p.y, z = topZ, yaw = math.deg(math.atan2(-(seat.x - p.x), seat.y - p.y)) }
-					table.insert(used, { x = p.x, y = p.y, r = r })
-					break
-				end
+	local spots = faceLattice(seat, face, ext, cfg)
+	for _, i in biggestFirst(radii) do
+		local r = radii[i]
+		for _, p in spots do
+			local fits = level(p.x, p.y)
+				and on(p.x + r, p.y)
+				and on(p.x - r, p.y)
+				and on(p.x, p.y + r)
+				and on(p.x, p.y - r)
+			if fits and clearOf(used, p, r) then
+				-- turned to face the seat (a plan yaw of 0 faces +y)
+				out[i] = { x = p.x, y = p.y, z = top, yaw = math.deg(math.atan2(-(seat.x - p.x), seat.y - p.y)) }
+				table.insert(used, { x = p.x, y = p.y, r = r })
+				break
 			end
 		end
 	end
 	if found and next(out) == nil then
 		return {}, nil
 	end
-	return out, topZ
+	return out, top
 end
 
 local function sortedKeys(map: { [string]: any }): { string }

@@ -8,8 +8,10 @@
 --   Hand.ATTR.BitesLeft. Each bite (FoodActRules.biteStep) is one SipAt on the eater, so one MEAL bite, lowers BitesLeft
 --   and trims the held food (EatHeldModel's trimHeld) until the last empties the hand. A piece, a side or a leaf held
 --   whole, and a wrap with all it holds, are gone on the last bite; a morsel off a shared dish takes one portion of it on
---   its first bite, which the dish shows by its Level; a rice bowl is lifted whole, shows its bites by its Level, then
---   goes back to its spot empty (an empty stays on the table for the next visit to take).
+--   its first bite (once a hold, however it goes back), which the dish shows by its Level and its share left
+--   (FoodActRules.portionShown, Kit.Food.Eat.Portions.LeftAttribute), a step every portion; a rice bowl is lifted
+--   whole, shows its bites by its Level, then goes back to its spot empty (an empty stays on the table for the next
+--   visit to take).
 -- - bite: the legacy Act remote's bite (Interact's check and rate), the same bite as eat.
 -- - eat: the held food to your own mouth, one bite. A drink is refused with FoodActRules.WHY.Drink: its Eat is a sip.
 -- - feed: the same bite into another diner's mouth, at your table or within Kit.Food.Eat.Reach; it just happens.
@@ -21,7 +23,8 @@
 --   .wrapContents) into a held Wrap (Hand.ATTR.Wrap, the contents' item keys; its hand kind Hand.ITEM.Wrap); the leaf
 --   and its contents are hidden while held and show again if the wrap goes back without being eaten (restore), or go
 --   when the hand's Place lays it on a plate as one Wrap entry.
--- - spoon: a spoonful off the table's stew pot (Stew, Kit.Food.Stew); a pot that needs clearing posts ClearPot once.
+-- - spoon: a spoonful off the table's stew pot (Stew, Kit.Food.Stew), taken as it is spooned; a spoonful lifted off
+--   the pot any other way takes one as a morsel takes its portion. A pot that needs clearing posts ClearPot once.
 -- - stand: the held food goes back to its spot as its holder stands; a drink stays in the hand (C3), and so does a
 --   carried tool (brief 37 answer 76).
 -- - scrapped: after a place onto a Scrap spot, a full dish (no room, Spots.room) posts EmptyScrap.
@@ -36,11 +39,13 @@
 --       stand(char), restore(char), scrapped(key, spotId) -> posted, stewStep(pot) -> posted, jobDone(job) -> removed;
 --       the acts return ok, why? (why a Hand.REASON, FoodActRules.WHY or EatNames.WHY); and for the tools (brief 37):
 --       takeWrap(char) -> { Entry }? (the held wrap's hidden contents, given up: a carried wrap is made of them, so
---       restore no longer shows them) and takePortion(dish) (one portion of a shared dish taken now, as a morsel's first
---       bite takes it). A wrap or a spoonful passes ctx.mayHold before anything is taken.
+--       restore no longer shows them) and takePortion(dish) -> boolean (one portion of a shared dish taken now, as a
+--       morsel's first bite takes it: a stew pot's spoonful, a mushroom plate's piece (Pieces), else one of the dish's
+--       Kit.Food.Eat.Portions; false only when the dish has none left or is gone, true for an entry that is no shared
+--       dish). A wrap or a spoonful passes ctx.mayHold before anything is taken.
 -- Types: FoodWorld, FoodActs, Deps, Bus, Job, Spot.
--- Values: cfg (Kit.Food.Eat) Piece and Reach, and Levels (Kit.Food.Models.Levels); Kit.Food.Eat Bites and Portions;
--- Kit.Food.Hand.Gaps; Kit.Food.Stew.
+-- Values: cfg (Kit.Food.Eat) Piece and Reach, and Levels (Kit.Food.Models.Levels); Kit.Food.Eat Bites and Portions
+-- (with its LeftAttribute); Kit.Food.Table.PiecesAttribute; Kit.Food.Hand.Gaps; Kit.Food.Stew.
 local EatHold = require("./EatHold")
 local EatNames = require("./EatNames")
 
@@ -89,6 +94,8 @@ export type Deps = {
 	gaps: { [string]: number },
 	bites: { [string]: number },
 	portions: Portions,
+	leftAttr: string, -- Kit.Food.Eat.Portions.LeftAttribute: a dish's share left
+	piecesAttr: string, -- Kit.Food.Table.PiecesAttribute: a mushroom plate's slices left
 	stew: { Spoonfuls: number, LossEvery: number, WaterAdds: number },
 	names: Names,
 	bus: Bus?,
@@ -145,11 +152,9 @@ export type FoodActs = {
 	stewStep: (pot: Entry) -> boolean,
 	jobDone: (job: Job) -> number,
 	takeWrap: (char: Diner) -> { Entry }?,
-	takePortion: (dish: Entry) -> (),
+	takePortion: (dish: Entry) -> boolean,
 }
 
--- the portions taken of a shared dish through morsels, and the level that left it showing
-type DishTaken = { level: string, taken: number }
 -- what the wrap adds to a held record: its hidden contents
 type Extra = { rec: HeldRecord, wrap: { Entry } }
 -- the state and helpers one EatFood.acts shares with its act builders
@@ -158,7 +163,7 @@ type Shared = {
 	world: FoodWorld,
 	need: () -> Deps,
 	cfg: EatHold.Cfg,
-	dishEaten: { [Entry]: DishTaken },
+	portioned: { [HeldRecord]: boolean }, -- the holds whose portion is taken: one portion a hold
 	extras: { [Diner]: Extra },
 	potPosted: { [Entry]: boolean },
 	rate: (char: Diner, act: string) -> boolean,
@@ -188,6 +193,9 @@ function EatFood.deps(load: (name: string) -> any, Kit: any, bus: Bus?, warnFn: 
 	local Rules = load(EatFood.SHARED.Rules)
 	local bitesOk, bitesWhy = Rules.checkBites(E.Bites)
 	assert(bitesOk, "EatFood: Kit.Food.Eat.Bites: " .. tostring(bitesWhy))
+	local leftAttr, piecesAttr = E.Portions.LeftAttribute, Kit.Food.Table.PiecesAttribute
+	assert(type(leftAttr) == "string", "EatFood: Kit.Food.Eat.Portions.LeftAttribute is not a name")
+	assert(type(piecesAttr) == "string", "EatFood: Kit.Food.Table.PiecesAttribute is not a name")
 	local dish: { [string]: boolean } = {}
 	for kind in E.Portions.Dish do
 		dish[kind] = true
@@ -200,6 +208,8 @@ function EatFood.deps(load: (name: string) -> any, Kit: any, bus: Bus?, warnFn: 
 		gaps = Kit.Food.Hand.Gaps,
 		bites = E.Bites,
 		portions = E.Portions,
+		leftAttr = leftAttr,
+		piecesAttr = piecesAttr,
 		stew = Kit.Food.Stew,
 		names = {
 			Piece = E.Piece,
@@ -215,29 +225,104 @@ function EatFood.deps(load: (name: string) -> any, Kit: any, bus: Bus?, warnFn: 
 	}
 end
 
--- ---------------------------------------------------------------- eat and feed
+-- ---------------------------------------------------------------- portions
 
--- a morsel takes one portion of its dish; the dish's last morsel leaves it empty, an empty to clear
-local function takePortion(s: Shared, d: Deps, source: Entry)
-	local world = s.world
-	local portions = d.Rules.dishPortions(world.kindOf(source), d.portions)
-	local level = world.level(source)
-	if portions == nil or level == nil then
-		return
+-- the pot's Stew state from its attributes; a pot with a Level only (as laid) is as full as its Level shows, as of now
+local function potOf(s: Shared, d: Deps, pot: Entry): any
+	local decoded = d.Stew.decode(s.world.attrs(pot))
+	if decoded ~= nil then
+		return decoded
 	end
-	-- whole portions, so the last one lands exactly on empty; a dish seen first, or showing another level than the one
-	-- last written (a refill), counts from the level it shows
-	local mine = s.dishEaten[source]
-	local taken = if mine ~= nil and mine.level == level
-		then mine.taken
-		else math.floor(d.Rules.eatenAt(s.cfg.Levels, level) * portions + 0.5)
-	taken = math.min(portions, taken + 1)
-	local after = d.Rules.levelFor(s.cfg.Levels, taken / portions)
-	s.dishEaten[source] = { level = after, taken = taken }
+	local p = d.Stew.new(s.world.now(), d.stew)
+	local level = s.world.level(pot)
+	if level ~= nil then
+		p.level = (1 - d.Rules.eatenAt(s.cfg.Levels, level)) * d.stew.Spoonfuls
+	end
+	return p
+end
+
+-- the pot's state written back, and its ClearPot posted once when it is due
+local function potCheck(s: Shared, d: Deps, pot: Entry, p: any): boolean
+	local world, now = s.world, s.world.now()
+	local events = d.Stew.step(p, now, d.stew)
+	world.setAttrs(pot, d.Stew.encode(p))
+	local due = #events > 0 or d.Stew.needsClear(p, now, d.stew)
+	local key = world.tableOf(pot)
+	if not due or s.potPosted[pot] == true or key == nil then
+		return false
+	end
+	local posted = s.post(d.Rules.JOB.ClearPot, key, world.spotOf(pot))
+	s.potPosted[pot] = posted
+	return posted
+end
+
+-- one spoonful off the pot (the Stew model's count): its level and Level written back, its ClearPot posted when due;
+-- false when it has none to give (empty or scorched)
+local function spoonOff(s: Shared, d: Deps, pot: Entry): boolean
+	local world, now = s.world, s.world.now()
+	local p = potOf(s, d, pot)
+	if not d.Stew.spoon(p, now, d.stew) then
+		potCheck(s, d, pot, p)
+		return false
+	end
+	world.setLevel(pot, d.Rules.levelFor(s.cfg.Levels, 1 - d.Stew.fill(p, now, d.stew)))
+	potCheck(s, d, pot, p)
+	return true
+end
+
+-- a dish counted in pieces (a mushroom plate: Pieces, no Level) gives one; false when none is left
+local function takePiece(s: Shared, d: Deps, dish: Entry, pieces: any): boolean
+	if type(pieces) ~= "number" then
+		s.warnOnce("noPortions", "a shared dish shows no Level or Pieces: a portion is taken without showing")
+		return true
+	elseif pieces <= 0 then
+		return false
+	end
+	s.world.setAttrs(dish, { [d.piecesAttr] = pieces - 1 })
+	return true
+end
+
+-- one portion of a shared dish: a stew pot's spoonful, a mushroom plate's piece, else one of its Portions, shown by
+-- its Level and its share left; the last leaves it empty, an empty to clear. False when it has none left; true for an
+-- entry that is no shared dish (a basket's leaf), which gives without counting
+local function takePortion(s: Shared, d: Deps, source: Entry): boolean
+	local world = s.world
+	local kind = world.kindOf(source)
+	if kind == d.names.Stew then
+		return spoonOff(s, d, source)
+	end
+	local portions = d.Rules.dishPortions(kind, d.portions)
+	if portions == nil then
+		return true
+	end
+	local attrs = world.attrs(source)
+	local level = world.level(source)
+	if level == nil then
+		return takePiece(s, d, source, attrs[d.piecesAttr])
+	end
+	-- a share that disagrees with the Level (a dish seen first, a refill) counts from the Level
+	local left = d.Rules.portionsLeft(s.cfg.Levels, portions, level, attrs[d.leftAttr])
+	if left <= 0 then
+		return false
+	end
+	local after, share = d.Rules.portionShown(s.cfg.Levels, portions, left - 1)
+	world.setAttrs(source, { [d.leftAttr] = share })
 	if after ~= level then
 		world.setLevel(source, after)
 	end
+	return true
 end
+
+-- a hold's portion, taken once however the hold goes (its first bite, laid unbitten): a spooned spoonful's is taken
+local function takeOnce(s: Shared, d: Deps, rec: HeldRecord, source: Entry)
+	if s.portioned[rec] == true then
+		return
+	end
+	s.portioned[rec] = true
+	takePortion(s, d, source)
+end
+
+-- ---------------------------------------------------------------- eat and feed
 
 -- the bites the held food gives in all: set as it went into the hand (the hold hook), else from its kind now
 local function totalOf(d: Deps, rec: HeldRecord, kind: string): number
@@ -278,7 +363,7 @@ local function biteInto(s: Shared, d: Deps, holder: Diner, eater: Diner, act: st
 	local step =
 		d.Rules.biteStep({ kind = kind, whole = rec.whole == true, taken = rec.bites, total = totalOf(d, rec, kind) })
 	if step.portion and live then
-		takePortion(s, d, source)
+		takeOnce(s, d, rec, source)
 	end
 	local eaten = step.eaten
 	if eaten ~= nil and live then
@@ -481,30 +566,6 @@ end
 
 -- ---------------------------------------------------------------- the stew
 
--- the pot's Stew state from its attributes; a pot laid before the Stew model (a Level only) is full as of now
-local function potOf(s: Shared, d: Deps, pot: Entry): any
-	local p = d.Stew.decode(s.world.attrs(pot))
-	if p == nil then
-		p = d.Stew.new(s.world.now(), d.stew)
-	end
-	return p
-end
-
--- the pot's state written back, and its ClearPot posted once when it is due
-local function potCheck(s: Shared, d: Deps, pot: Entry, p: any): boolean
-	local world, now = s.world, s.world.now()
-	local events = d.Stew.step(p, now, d.stew)
-	world.setAttrs(pot, d.Stew.encode(p))
-	local due = #events > 0 or d.Stew.needsClear(p, now, d.stew)
-	local key = world.tableOf(pot)
-	if not due or s.potPosted[pot] == true or key == nil then
-		return false
-	end
-	local posted = s.post(d.Rules.JOB.ClearPot, key, world.spotOf(pot))
-	s.potPosted[pot] = posted
-	return posted
-end
-
 local function stewActs(s: Shared): ((char: Diner, pot: Entry) -> (boolean, string?), (pot: Entry) -> boolean)
 	local ctx, world = s.ctx, s.world
 
@@ -527,14 +588,9 @@ local function stewActs(s: Shared): ((char: Diner, pot: Entry) -> (boolean, stri
 		elseif not s.rate(char, d.Hand.ACT.Pick) then
 			return false, d.Hand.REASON.Rate
 		end
-		local p = potOf(s, d, pot)
-		local now = world.now()
-		if not d.Stew.spoon(p, now, d.stew) then
-			potCheck(s, d, pot, p)
+		if not spoonOff(s, d, pot) then
 			return false, d.Hand.REASON.Gone
 		end
-		world.setLevel(pot, d.Rules.levelFor(s.cfg.Levels, 1 - d.Stew.fill(p, now, d.stew)))
-		potCheck(s, d, pot, p)
 		local inHand = world.holdFood(char, pot)
 		if inHand == nil then
 			return false, WHY.noHand
@@ -543,6 +599,7 @@ local function stewActs(s: Shared): ((char: Diner, pot: Entry) -> (boolean, stri
 		local item = world.item(pot)
 		local rec: HeldRecord =
 			{ kind = S, item = item, recipe = world.recipeOf(pot), model = inHand, source = pot, bites = 0 }
+		s.portioned[rec] = true -- spooned: its spoonful is taken
 		ctx.hold(char, rec)
 		world.setHeld(char, item, S)
 		ctx.emit(char, d.Hand.ACT.Pick, item)
@@ -675,7 +732,7 @@ local function releaseBites(s: Shared, d: Deps, rec: HeldRecord)
 	local laid, source = rec.laid, rec.source
 	local sourceLive = source ~= nil and source.Parent ~= nil
 	if laid ~= nil and rec.bites == 0 and rec.whole ~= true and sourceLive then
-		takePortion(s, d, source)
+		takeOnce(s, d, rec, source)
 	end
 	local target = if laid ~= nil then laid elseif keepsOnSource(d, rec, kind) then source else nil
 	if target ~= nil then
@@ -729,7 +786,7 @@ local function shared(ctx: Ctx, world: FoodWorld, deps: Deps?): Shared
 		world = world,
 		need = need,
 		cfg = ctx.cfg,
-		dishEaten = {},
+		portioned = {},
 		extras = extras,
 		potPosted = {},
 		rate = function(char: Diner, act: string): boolean
@@ -783,7 +840,7 @@ local function shared(ctx: Ctx, world: FoodWorld, deps: Deps?): Shared
 	}
 	-- weak-keyed, so a gone diner or entry drops out
 	setmetatable(s.extras, WEAK)
-	setmetatable(s.dishEaten, WEAK)
+	setmetatable(s.portioned, WEAK)
 	setmetatable(s.potPosted, WEAK)
 	return s
 end
@@ -833,10 +890,11 @@ function EatFood.acts(ctx: Ctx, world: FoodWorld, deps: Deps?): FoodActs
 			s.extras[char] = nil
 			return x.wrap
 		end,
-		takePortion = function(dish: Entry)
-			if dish ~= nil and dish.Parent ~= nil then
-				takePortion(s, s.need(), dish)
+		takePortion = function(dish: Entry): boolean
+			if dish == nil or dish.Parent == nil then
+				return false
 			end
+			return takePortion(s, s.need(), dish)
 		end,
 	}
 end
