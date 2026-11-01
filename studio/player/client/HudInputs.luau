@@ -29,8 +29,10 @@
 -- folder.
 local UserInputService = game:GetService("UserInputService")
 
+local HudIcons = require("./HudIcons")
 local HudLayout = require("./HudLayout")
 local HudLook = require("./HudLook")
+local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 
 local N = HudLook.Name
@@ -50,6 +52,8 @@ export type Stepper = {
 	root: Frame,
 	ring: UIStroke,
 	minus: TextButton,
+	minusIcon: Frame,
+	plusIcon: Frame,
 	plus: TextButton,
 	readout: TextLabel,
 	value: number,
@@ -116,29 +120,39 @@ end
 
 -- ---------------------------------------------------------------- stepper
 
--- the icon a stepper button shows (HudIcons minus or plus): drawn once HudIcons lands (see the report)
-local function glyph(_button: TextButton, _isPlus: boolean) end
--- an icon's role as its button turns on or off
-local function glyphRole(_button: TextButton, _role: string) end
+-- the icon a stepper button shows (HudIcons minus or plus, the small size), centred on it
+local function glyph(button: TextButton, isPlus: boolean): Frame
+	local icon =
+		HudIcons.new(button, if isPlus then HudIcons.Name.plus else HudIcons.Name.minus, { size = HudNames.IconSize.S })
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon.Position = UDim2.fromScale(0.5, 0.5)
+	return icon
+end
 
 local function paintStepper(stepper: Stepper)
 	local atMin, atMax = stepper.value <= stepper.min, stepper.value >= stepper.max
 	stepper.minus.Active, stepper.plus.Active = not atMin, not atMax
-	glyphRole(stepper.minus, if atMin then HudText.Role.Disabled else HudText.Role.Primary)
-	glyphRole(stepper.plus, if atMax then HudText.Role.Disabled else HudText.Role.Primary)
+	HudIcons.tint(stepper.minusIcon, if atMin then HudText.Role.Disabled else HudText.Role.Primary)
+	HudIcons.tint(stepper.plusIcon, if atMax then HudText.Role.Disabled else HudText.Role.Primary)
 	HudText.text(stepper.readout, string.format(READOUT_FORMAT, stepper.value, stepper.max))
 	HudText.ringRole(stepper.ring, if stepper.value > 0 then HudText.RingRole.Lit else HudText.RingRole.Rest)
 end
 
-local function stepperButton(root: Frame, x: number, width: number, height: number, isPlus: boolean): TextButton
+local function stepperButton(
+	root: Frame,
+	x: number,
+	width: number,
+	height: number,
+	isPlus: boolean
+): (TextButton, Frame)
 	local button: TextButton = HudText.new("TextButton", nil)
 	button.BackgroundTransparency = 1
 	button.AnchorPoint = Vector2.new(0, 0.5)
 	button.Position = UDim2.new(0, x, 0.5, 0)
 	button.Size = UDim2.fromOffset(width, height)
-	glyph(button, isPlus)
+	local icon = glyph(button, isPlus)
 	button.Parent = root
-	return button
+	return button, icon
 end
 
 function HudInputs.stepper(parent: Instance?, opts: StepperOptions): Stepper
@@ -151,12 +165,16 @@ function HudInputs.stepper(parent: Instance?, opts: StepperOptions): Stepper
 	root.Size = UDim2.fromOffset(width, height)
 	glass(root)
 	HudLook.corner(root)
+	local minus, minusIcon = stepperButton(root, parts.minusX, parts.button, inner, false)
+	local plus, plusIcon = stepperButton(root, parts.plusX, parts.button, inner, true)
 	local stepper: Stepper = {
 		kind = KIND.Stepper,
 		root = root,
 		ring = ring(root, HudText.RingRole.Rest),
-		minus = stepperButton(root, parts.minusX, parts.button, inner, false),
-		plus = stepperButton(root, parts.plusX, parts.button, inner, true),
+		minus = minus,
+		minusIcon = minusIcon,
+		plusIcon = plusIcon,
+		plus = plus,
 		readout = HudText.new("TextLabel", nil, { size = HudText.Size.Label }),
 		value = opts.value,
 		min = if opts.min ~= nil then opts.min else 0,
