@@ -1,9 +1,11 @@
 --!strict
--- Starts the zone playlists and the ambience (phase 5d; Playlists and Ambience, the ModuleScripts beside it). Script
--- at ServerScriptService.DalbitSound.Sound. Mirror of studio/sound/Sound.server.luau in the project folder.
+-- Starts the zone playlists, the ambience (phase 5d; Playlists and Ambience, the ModuleScripts beside it) and the
+-- street's soundscape (brief 34; StreetAmbience, beside it). Script at ServerScriptService.DalbitSound.Sound.
+-- Mirror of studio/sound/Sound.server.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local N = require(ReplicatedStorage.DalbitSound.SoundNames)
+local StreetNames = require(ReplicatedStorage.DalbitSound.StreetSoundNames)
 local folder = script.Parent :: Instance
 
 local Playlists = require(folder:WaitForChild(N.Module.Playlists)) :: typeof(require(script.Parent.Playlists))
@@ -31,3 +33,6 @@ do
 end
 local Ambience = require(folder:WaitForChild(N.Module.Ambience)) :: typeof(require(script.Parent.Ambience))
 Ambience.start()
+local StreetAmbience =
+	require(folder:WaitForChild(StreetNames.Module.Ambience)) :: typeof(require(script.Parent.StreetAmbience))
+StreetAmbience.start()
