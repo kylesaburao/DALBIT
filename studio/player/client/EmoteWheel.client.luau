@@ -183,12 +183,13 @@ local function chipState(c: Chip, state: HudNames.State)
 end
 
 -- a chip name's width at the Label size (HudText.width, which yields: measured once per name, in a pcall tried at most
--- MEASURE_TRIES times), or nil when it can't be measured
+-- MEASURE_TRIES times), or nil when it can't be measured (also asked once: it doesn't yield again)
 local MEASURE_TRIES = 2
 local nameWidths: { [string]: number } = {}
+local unmeasured: { [string]: boolean } = {}
 local function nameWidth(words: string): number?
 	local known = nameWidths[words]
-	if known ~= nil then
+	if known ~= nil or unmeasured[words] == true then
 		return known
 	end
 	for _ = 1, MEASURE_TRIES do
@@ -198,6 +199,7 @@ local function nameWidth(words: string): number?
 			return width
 		end
 	end
+	unmeasured[words] = true
 	return nil
 end
 
@@ -571,9 +573,26 @@ local function iconOf(slice: Slice, locked: boolean): string?
 	return glyph
 end
 
--- the page's spokes, chips and empty slots, drawn afresh in a clear frame on the disc (the old page's goes)
+-- a slot's words: a locked shop emote's price, else its name
+local function wordsOf(slice: Slice): (string, boolean)
+	local locked = slice.price ~= nil and not playable(slice)
+	return if locked then tostring(slice.price) else slice.name, locked
+end
+
+-- the page's spokes, chips and empty slots, drawn afresh in a clear frame on the disc (the old page's goes). Every
+-- name is measured first (nameWidth yields the first time), so nothing yields between the old frame's end and the new
+-- one's start; a later draw that starts meanwhile (the page changed) supersedes this one, which then stops
 local content: Frame? = nil
+local draws = 0 -- drawSlots calls so far: the latest one builds
 local function drawSlots()
+	draws += 1
+	local this = draws
+	for k = 1, math.min(#page.slices, SLOTS) do
+		nameWidth((wordsOf(page.slices[k])))
+	end
+	if this ~= draws then
+		return -- a later draw of the new page builds instead
+	end
 	local old = content
 	if old ~= nil then
 		old:Destroy()
@@ -590,8 +609,7 @@ local function drawSlots()
 			emptySlot(g, x, y).Parent = frame
 		else
 			-- a locked shop emote: the lock over its price; else its icon over its name
-			local locked = slice.price ~= nil and not playable(slice)
-			local words = if locked then tostring(slice.price) else slice.name
+			local words, locked = wordsOf(slice)
 			local c = chip(g, x, y, iconOf(slice, locked), words)
 			c.root.Parent = frame
 			chips[k] = c
