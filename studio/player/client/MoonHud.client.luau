@@ -429,6 +429,9 @@ do
 	local Kit, Catalogue = require(shared:WaitForChild(KIT)), require(shared:WaitForChild(CATALOGUE))
 	local ProfileParts = require(ReplicatedStorage:WaitForChild(V.Folder):WaitForChild(PARTS))
 	local MenuCard = require(ReplicatedStorage:WaitForChild(Kit.Food.Menu.Folder):WaitForChild(CARD))
+	local function look(name: string): any
+		return D[name]
+	end
 	shop.cards = MenuCard.new({ HudText = HudText, look = look, Kit = Kit, scroller = body, player = player })
 	shop.columns = Kit.Food.Menu.Card.ShopColumns
 	shop.build = function(id: string): () -> Model?
@@ -488,24 +491,25 @@ local function renderShop(b: Frame)
 	sec = pickedSec
 	local act = row(sec, chipH)
 	if r.equip then
-		rightChip(act, V.Equip, actionW, if r.worn then "Lit" else "Rest", 2 * (actionW + rowGap)).Activated
-			:Connect(function()
+		rightChip(act, V.Equip, actionW, if r.worn then "Lit" else "Rest", 2 * (actionW + rowGap)).Activated:Connect(
+			function()
 				send("Equip", r.slot, if r.worn then nil else r.item)
-			end)
-	end
-	rightChip(act, V.Buy, actionW, if r.buy then "Rest" else "Disabled", actionW + rowGap).Activated
-		:Connect(function()
-			if r.buy then
-				send("Buy", r.item)
 			end
-		end)
-	rightChip(act, V.Gift, actionW, if not r.gift then "Disabled" elseif giftFor == r.item then "Lit" else "Rest")
-		.Activated:Connect(function()
+		)
+	end
+	rightChip(act, V.Buy, actionW, if r.buy then "Rest" else "Disabled", actionW + rowGap).Activated:Connect(function()
+		if r.buy then
+			send("Buy", r.item)
+		end
+	end)
+	rightChip(act, V.Gift, actionW, if not r.gift then "Disabled" elseif giftFor == r.item then "Lit" else "Rest").Activated:Connect(
+		function()
 			if r.gift then
 				giftFor = if giftFor == r.item then nil else r.item
 				render()
 			end
-		end)
+		end
+	)
 	if giftFor == r.item then
 		note(sec, "Secondary", V.GiftHeading)
 		local people = {}
