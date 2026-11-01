@@ -12571,7 +12571,7 @@ do
 			                                      -- of it
 			Slots = 6,                            -- side-by-side places tried along the top (either way of the middle)
 		},
-		-- the DALBIT CHAMPAGNE TOWER (decisions 34, 73): delivered to a VIP booth, it stands on the booth's table (the
+		-- the CHAMPAGNE TOWER (decisions 34, 73): delivered to a VIP booth, it stands on the booth's table (the
 		-- Attachment PlaceName on its top toward the open end, built with the booth; the table's bottle service keeps
 		-- off its Footprint) as a pyramid of coupes on a tray; the guest
 		-- who ordered it gets the POUR prompt (shown to them alone: TowerClient); pouring hands a coupe to everyone
