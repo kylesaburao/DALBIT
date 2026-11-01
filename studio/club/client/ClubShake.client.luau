@@ -67,7 +67,8 @@ end
 -- lives as long as this script (the player's session); undone with the render steps when the script goes
 local rigWatch = building.DescendantAdded:Connect(take)
 
--- the primary's hands-up, its track loaded once per Animator, over the server's loops on it
+-- the primary's hands-up, its track loaded once per Animator, over the server's loops on it; weak keys, as nothing
+-- stops or restores a track through it: a dropped entry only loads the track again on the next drop
 local loaded: { [Animator]: { [number]: AnimationTrack } } = {}
 setmetatable(loaded, { __mode = "k" })
 local function trackOf(animator: Animator, id: number): AnimationTrack

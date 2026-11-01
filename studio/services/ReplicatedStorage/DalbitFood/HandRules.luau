@@ -15,7 +15,11 @@
 --                                      at every table you pass)
 --   HandRules.standingOn(itemsInReach, holding) -> boolean   on foot (the user, 2026-11-01): on while at least one item
 --                                      you may pick lies within Kit.Food.Eat.Reach, or while you hold something (an item
---                                      or the scissors); no button and no standing still
+--                                      or the scissors: holdsFood); no button and no standing still
+--   HandRules.holdsFood(heldKind, utensil) -> boolean   whether the hand holds something of its own (the on-foot hand's
+--                                      holding, and HandStand's raised arm): a HeldKind that is a Hand.ITEM kind other
+--                                      than Card (a held photocard is the celebrity system's, not the hand's), or the
+--                                      Scissors utensil with nothing in hand; nil or any other kind does not hold
 --   HandRules.standingReach(wasOn, reach, offMargin) -> number   the reach an on-foot presence pass counts items within:
 --                                      reach to turn on, reach + offMargin (Kit.Food.Hand.StandOffMargin) to stay on, so
 --                                      the hand doesn't flicker at the reach's edge
@@ -119,6 +123,15 @@ function HandRules.access(class: string?, member: boolean, seatedHere: boolean, 
 		return false, R.Reach
 	end
 	return true, nil
+end
+
+-- the kinds the hand itself holds are every Hand.ITEM kind but Card: the celebrity photocard's (Kit.Celeb.Held), which
+-- shares the HeldKind attribute but is never lifted by the hand
+function HandRules.holdsFood(heldKind: string?, utensil: string?): boolean
+	if utensil == U.Scissors then
+		return true
+	end
+	return heldKind ~= nil and heldKind ~= I.Card and Hand.itemKind(heldKind) ~= nil
 end
 
 function HandRules.standingOn(itemsInReach: number, holding: boolean): boolean

@@ -8,7 +8,6 @@
 --   CelebCard.faces(starId, cfg)    -- CelebCardFaces.faces: { front = { Node }, back = { Node } }
 --   CelebCard.texts(faces)          -- CelebCardFaces.texts: every word on a card's faces, in order
 --   CelebCard.Margin                -- CelebCardFaces.Margin: the type's inset from every edge
---   CelebCard.grip(cfg, handDepth)  -- CelebCardFaces.grip: the card in the hand as moves from the fingers' point
 --   CelebCard.model(starId, cfg)    -- the card in the place: a Model holding the Part CelebNames.Inst.Card with both
 --                                   -- SurfaceGuis (CelebNames.Face's Front and Back), its PrimaryPart the card,
 --                                   -- unanchored, weightless and with no collisions (the hand that holds it welds it)
@@ -21,12 +20,9 @@ local CelebNames = require(ReplicatedStorage.DalbitCeleb.CelebNames)
 
 local CelebCard = {}
 
-export type Grip = CelebCardFaces.Grip
-
 CelebCard.faces = CelebCardFaces.faces
 CelebCard.texts = CelebCardFaces.texts
 CelebCard.Margin = CelebCardFaces.Margin
-CelebCard.grip = CelebCardFaces.grip
 
 local MODEL_PREFIX = "Card_" -- the Model's name before it is held: this and the star's id
 

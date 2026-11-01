@@ -6,14 +6,17 @@
 -- copied again (once a frame at most, deferred) whenever the Tool's parts or attributes change.
 -- Still at the three-quarter view; it turns while `turn(true)` holds (the slot's hover, a finger on it), one
 -- RenderStepped connection alive only then, and never for a player with reduce motion on (Kit.Motion.ReduceMotion).
--- The copy keeps only what draws: every BasePart of the Tool that isn't fully clear, anchored, with its meshes, decals
--- and appearances; scripts and nested parts are dropped from each copy (a nested part is copied on its own). Its
+-- The copy keeps only what draws: every BasePart of the Tool that isn't fully clear and isn't its utensil (a part with
+-- the deps.utensil attribute set, Kit.Food.Tools.UtensilAttribute: the item alone, not its chopsticks or spoon),
+-- anchored, with its meshes, decals and appearances; scripts and nested parts are dropped from each copy (a nested part
+-- is copied on its own). Its
 -- orientation is the Tool's Handle's when it has one, else the parts' bounding box's.
 --
 --   HotbarModel.new(picture, deps) -> Picture   a clear ViewportFrame filling `picture`
 --       deps.view           Kit.Food.Menu.Card (the card view's values)
 --       deps.player         the LocalPlayer (its reduce motion attribute)
 --       deps.reduceMotion   Kit.Motion.ReduceMotion, the attribute's name
+--       deps.utensil        Kit.Food.Tools.UtensilAttribute, the attribute that marks a part left out
 --       deps.onBuilt(has)   called after each copy: whether the Tool had anything to draw (the slot shows a glyph if not)
 --   model.show(tool)        copies `tool` now and follows its changes (replacing any Tool shown before)
 --   model.turn(on)          turning on hover, or back at the still view
@@ -51,6 +54,7 @@ export type Deps = {
 	view: View,
 	player: Player,
 	reduceMotion: string,
+	utensil: string,
 	onBuilt: (has: boolean) -> (),
 }
 
@@ -77,12 +81,12 @@ local function copyOf(part: BasePart): BasePart?
 end
 
 -- the Tool's drawing copy, its centre and its size (nil when nothing in it draws)
-local function build(tool: Tool): (Model?, CFrame?, Vector3?)
+local function build(tool: Tool, utensil: string): (Model?, CFrame?, Vector3?)
 	local copy = Instance.new("Model")
 	copy.Name = NAMES.Copy
 	local any = false
 	for _, d in tool:GetDescendants() do
-		if d:IsA(CLASS.Part) and (d :: BasePart).Transparency < CLEAR then
+		if d:IsA(CLASS.Part) and (d :: BasePart).Transparency < CLEAR and d:GetAttribute(utensil) ~= true then
 			local c = copyOf(d :: BasePart)
 			if c ~= nil then
 				c.Parent = copy
@@ -145,7 +149,7 @@ function HotbarModel.new(picture: Frame, deps: Deps): Picture
 		if shown == nil or shown.Parent == nil then
 			return
 		end
-		local made, at, size = build(shown)
+		local made, at, size = build(shown, deps.utensil)
 		if made ~= nil and at ~= nil and size ~= nil then
 			copy, centre = made, at
 			distance = MenuCardLayout.distance(size.X, size.Y, size.Z, SQUARE, C)

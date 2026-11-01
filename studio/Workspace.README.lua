@@ -3039,8 +3039,8 @@ like ECLIPSE LIFE's, not building geometry.
         meetings' toasts and the prompts, and the acts in published as
         ReplicatedStorage.DalbitCeleb.State's Visiting for the STAFF
         chips), CelebRules (pure rules), CelebRuntime, CelebLookData,
-        CelebCard (the photocards), CelebHeld (the card in the hand) and
-        CelebPrompts.
+        CelebCard (the photocards), CelebHeld (the card in the hand),
+        CelebGrip (where the card sits against the hand) and CelebPrompts.
         ServerStorage.DalbitCeleb: CardGranted and ToastedWith
         (BindableEvents, (player, starId)).
         Life brings a waiting visit in as a party of fixed people: a star
@@ -3126,10 +3126,16 @@ like ECLIPSE LIFE's, not building geometry.
         keeps the card's margin and stands clear of the other type and the
         motif's shapes (tests/card.luau). No Moonlight branding. Celeb.hold welds it
         in the right hand, shown the way a photocard is: pinched at the
-        grip attachment's point, turned with the hand, hanging from the
-        fingers in front of the hand, clear of the arm, with its front
-        ahead and its top leaning back a little (Kit.Celeb.Card.grip,
-        CelebCard.grip with the hand's depth), as the Model "Held" (HeldItem the star id,
+        grip attachment's point, hanging from the fingers with its front
+        ahead and its top leaning back a little, pushed out only as far
+        as it must go to clear the hand and the forearm (CelebGrip from
+        the parts' sizes, Kit.Celeb.Card.grip). On an R15 arm, once the
+        hold animation is uploaded (Kit.Celeb.Card.hold, HoldFoodChest;
+        its id 0 until then, when the arm hangs and the card hangs at the
+        side), the holder's client plays it looped over the right arm
+        (ReplicatedStorage.DalbitCeleb.CardHold) and the server turns the
+        card for that pose, so it is held out in front of the chest, as
+        the Model "Held" (HeldItem the star id,
         HeldKind Card), known by its own reference since builder2's Eat
         names its held model Held too; what the hand held first goes (a
         glass, bottle or food back through builder2's Eat.drop), and the
@@ -3271,7 +3277,10 @@ like ECLIPSE LIFE's, not building geometry.
         its screens warm (LS12's occupancy glow: Kit.Light.CaseGlow on
         each ScreenFabric and LeafFabric part, toward the corridor). It
         lasts while the booker is in the server, until RELEASE or they
-        leave, and then everything it added goes. No lock: anyone may sit.
+        leave, and then everything it added goes. RELEASE also drops the
+        booker from every hold at the room's tables (a hold nobody is
+        left in ends) and ends their place there (Setting.unassign).
+        No lock: anyone may sit.
         ReplicatedStorage.DalbitFood.Rooms carries each room's booker
         (name, and <id>By their UserId). The command bar's bridge:
         ServerStorage.DalbitHost.HostCall (Invoke(name, ...), HostDesk.
@@ -4830,10 +4839,16 @@ Dispatch        A hall call (the bank's panel, up or down) goes to the
                 is locked to that car (a second call the same way joins
                 it; no other car opening there clears it) until that car
                 opens there; with every car reserved or kept it waits
-                unassigned. Car calls (the HUD) add stops; each car
-                serves the stops ahead in its direction (a car or hall
-                call its way), then the farthest call against it, then
-                reverses; an idle empty car moves unseen.
+                unassigned. Players win: a player's call (a panel
+                prompt, not an NPC party's) that finds no car free
+                takes the cheapest car reserved for an arriving party
+                that is still shut, empty and not yet standing ready
+                for it; that party's ticket summons another car (the
+                ticket waits as before), and once its car stands ready
+                the reservation is firm. Car calls (the HUD) add stops;
+                each car serves the stops ahead in its direction (a car
+                or hall call its way), then the farthest call against
+                it, then reverses; an idle empty car moves unseen.
 The ride        Stationary and seamless (the user's short ride): the doors
                 shut, the car hums and its counter runs (RideNear 4 s
                 between 150 and 151, RideFar 9 s otherwise) while the
@@ -4952,13 +4967,20 @@ Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
 6a tickets      House NPC parties ride the same cars: Lifts.arrive(floor,
                 n, timeout, from) and Lifts.depart(floor, n, timeout, to)
                 give tickets with spots inside the car, clear of anyone
-                already in it (Lifts.board); a party coming in from the
+                already in it (Lifts.board), each deep enough that its
+                straight way to the doorway's middle clears both jambs
+                by the path agent's radius (Kit.Npc.AgentRadius; a
+                passenger door's first row stands deeper than Step); a
+                party coming in from the
                 street rides up from G and its car lands shut and stays
                 shut (ticket.ready) while Life sets its guests in it,
                 idling; ticket.open then holds Kit.Lifts.SettleHold more
                 and opens, so no guest appears in an open car (b26-16; a
                 car never opened opens anyway the ticket's timeout and
                 SettleHold after it stood ready, or as the ticket ends).
+                Until the car stands ready a player's hall call may take
+                it (Dispatch's Players win); ticket.ready then waits for
+                another car summoned the same way, within its timeout.
                 It stays open until none of its guests is left in it
                 (the ticket's aboard; the reservation's
                 Kit.Lifts.OpenHold at most). A leaving one rides down to

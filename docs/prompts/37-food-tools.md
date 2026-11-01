@@ -268,6 +268,8 @@ Second round (the user, 2026-11-01, all recommended):
 135. **One thing in hand** (the user, 2026-11-01): glowsticks or a drink, not both; taking out the glowstick tool
      puts a held drink back in the hotbar and the reverse, so answer 22's glass in hand while dancing holds only
      with glowsticks off.
+136. **Swigging a held bottle** (the user, 2026-11-01): bottles stay hand-held, so with the head click gone, a click
+     on nothing while holding a bottle takes a swig; a click on a glass still pours; other empty clicks stay silent.
 
 ## Tipsy timing (the user, 2026-11-01: "Explain the tipsy level durations I think it's too long right now")
 

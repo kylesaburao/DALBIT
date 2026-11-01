@@ -16,8 +16,9 @@
 --                passes its own) }
 --       handle   { cue (server time), centre (Vector3), members }
 --     The cue is one moment `lead` ahead on the server's clock (workspace:GetServerTimeNow()), told to every client by
---     ToastCue (cueServerTime, centre, members, { anim, clink }): each player in members plays the Toast on their own
---     Animator at the cue (seated or not) and every client sounds the clink at the centre (FoodClient). Each player
+--     ToastCue (cueServerTime, centre, members, { anim, clink }): each player in members raises on their own Animator
+--     at the cue (seated or not; FoodClient: ToastRaise for the house toast's anim, else the cue's anim as sent) and
+--     every client sounds the clink at the centre. Each player
 --     member's hand pauses from the start until `settle` after the cue (opts.pause). An NPC member (no Player) plays it
 --     here on the server at the cue. At the cue the toast is done: ServerStorage.DalbitFood.ToastDone (BindableEvent)
 --     fires (key, players {Player} in it, count of everyone in it, NPCs included, kind).
