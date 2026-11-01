@@ -14,6 +14,7 @@
 --   LifePlaces.djAt        -- the DJ console the dancers face (Plan.DJ_CLUB's middle)
 --   LifePlaces.regroupAt, regroupDir -- where a leaving club party regroups: inside the club's flush door, half an aisle
 --                         -- into the vestibule (HouseRules.regroupSpot)
+--   LifePlaces.lobbyHalls  -- floor -> its lift hall (HouseRules.liftHall: its floor rect, doors, pieces and signs)
 --   LifePlaces.lobbySpots  -- floor -> the lift hall's waiting spots per lift door (door i is car i's) from the hall's
 --                         -- built geometry (HouseRules.liftHall, Circulation.lobbyPieces; HouseRules.lobbySpots)
 --   LifePlaces.assignedCar(floor, dir) -- the car assigned to the parties' call at floor in dir (1 up, -1 down): its
@@ -23,6 +24,7 @@
 --   LifePlaces.CLUB_FLOOR  -- ECLIPSE's floor
 --   LifePlaces.greetAt, greetDir -- where an arriving party stops for its bow, between the host's post and the core door
 --                         -- the guests come out of (HouseRules.greetSpot)
+--   LifePlaces.greetFrom   -- where they come out: the core door's middle on the core's south face (FillOrder's from)
 --   LifePlaces.POSTS, PICKUPS -- the staff posts (Kit.Npc.Staff's post keys) and the servers' pickups: each { rect, side,
 --                         -- gap } beside a counter or desk, or { at, toward }, with its floor; the cart's where Plan
 --                         -- has CART_BAR_POST and CART_BAR_PICKUP, the lower bars' pickups (Kit.Bars.Places)
@@ -90,12 +92,11 @@ local djAt = Kit.world((dj[1] + dj[3]) / 2, (dj[2] + dj[4]) / 2, Plan.Z_LOWER)
 local regroupAt, regroupDir = HouseRules.regroupSpot(Plan, C.AisleGap)
 -- where leaving parties wait in each floor's lift hall: spots per lift door (door i is car i's) from the hall's built
 -- geometry (HouseRules.liftHall, the pieces Circulation.lobbyPieces lays out; HouseRules.lobbySpots, Kit.Npc.Waiting)
+local lobbyHalls: { [string]: any } = {}
 local lobbySpots: { [string]: any } = {}
 for key in FLOORS do
-	lobbySpots[key] = HouseRules.lobbySpots(
-		HouseRules.liftHall(Plan, key, Kit, Lifts.doors(Plan), Lifts.at, Circulation.lobbyPieces),
-		C.Waiting
-	)
+	lobbyHalls[key] = HouseRules.liftHall(Plan, key, Kit, Lifts.doors(Plan), Lifts.at, Circulation.lobbyPieces)
+	lobbySpots[key] = HouseRules.lobbySpots(lobbyHalls[key], C.Waiting)
 end
 -- The car assigned to the parties' call at floor in dir (1 up, -1 down): its number (Kit.Lifts.Numbers, "1" to "6",
 -- its door's index in Lifts.doors), or nil while none is. Lifts.assignedCar (brief 26) where the lifts have it.
@@ -123,6 +124,8 @@ local CLUB_FLOOR = LOWER
 -- between the post and the core door the guests come out of (HouseRules.greetSpot); the host faces it
 local hostPlan = HouseRules.post(Plan.HOST_DESK, N.Side.S, C.CounterGap).at
 local greetAt, greetDir = HouseRules.greetSpot(Plan, hostPlan, C.GreetGap)
+-- where an arriving party comes out into the hall: the core door's middle on the core's south face
+local greetFrom = { (Plan.CORE_DOOR[1] + Plan.CORE_DOOR[2]) / 2, Plan.CORE[2] }
 
 -- staff posts (Kit.Npc.Staff's post keys): beside a counter or desk (rect, side, gap), staff sharing one spread along
 -- it, facing it unless toward says otherwise; floor: a key of Kit.Lifts.Floors
@@ -336,11 +339,12 @@ LifePlaces.PIT, LifePlaces.VIP, LifePlaces.STANDS = PIT, VIP, STANDS
 LifePlaces.spotSet = spotSet
 LifePlaces.djAt = djAt
 LifePlaces.regroupAt, LifePlaces.regroupDir = regroupAt, regroupDir
+LifePlaces.lobbyHalls = lobbyHalls
 LifePlaces.lobbySpots = lobbySpots
 LifePlaces.assignedCar = assignedCar
 LifePlaces.leaveDir = leaveDir
 LifePlaces.CLUB_FLOOR = CLUB_FLOOR
-LifePlaces.greetAt, LifePlaces.greetDir = greetAt, greetDir
+LifePlaces.greetAt, LifePlaces.greetDir, LifePlaces.greetFrom = greetAt, greetDir, greetFrom
 LifePlaces.POSTS, LifePlaces.PICKUPS = POSTS, PICKUPS
 LifePlaces.place = place
 LifePlaces.lobbyFloor, LifePlaces.lobbyVenue, LifePlaces.greetFace = lobbyFloor, lobbyVenue, greetFace
