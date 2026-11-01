@@ -19,8 +19,10 @@
 -- PROFILE UNAVAILABLE in its place, Disabled, in a row as tall, until the first State), SAVING OFF while State says the
 -- profile isn't saving, and the tab chips (Kit.MoonPanel.Tabs: lit on the tab shown, Disabled while unavailable). Under
 -- an edge line the tab's body scrolls when the screen cuts it short, its scroll bar drawn only then:
---   SHOP: the priced items by slot (MoonRules.shop), each its name and its price chip (OWNED once owned; Disabled when
---     owned or unaffordable); a tapped item shows BUY and GIFT (each Disabled when it can't be done), and for STAFF
+--   SHOP: the priced items by slot (MoonRules.shop) as ordering cards (DalbitFood.MenuCard, Card.ShopColumns a row): the
+--     item's model as shown in the boutique (ProfileParts.display; a move, emote or title has none: the card's mark), its
+--     name, its price and OWNED or WORN when true; ring Lit while tapped, Disabled when it can be neither bought nor
+--     gifted. A tapped card shows, under its slot's grid, BUY and GIFT (each Disabled when it can't be done), and for STAFF
 --     (State's staff: every sold item usable without buying) EQUIP; GIFT opens a picker of the other players in this
 --     server (each its DisplayName in its own case, HudText.Keep.Typed), a tap on one sending the gift. A tap on a
 --     dimmed dance or emote (ProfileState.openShop, from the DANCE panel or the emote wheel) opens the panel on SHOP
@@ -338,7 +340,7 @@ end
 -- ---------------------------------------------------------------- the profile's data
 local view: MoonRules.View? = nil
 local catalogue: MoonRules.Catalogue? = nil
-local catalogueJson: any = nil -- the catalogue's JSON as last read: decoded and its price chips measured once a change
+local catalogueJson: any = nil -- the catalogue's JSON as last read: decoded once a change
 local stars: { [string]: MoonRules.Star } = {}
 local request: RemoteEvent? = nil
 
@@ -354,8 +356,8 @@ local giftFor: string? = nil -- the item the gift picker is open for
 local pickedCard: string? = nil -- ALBUM's tapped card
 local flipped: { [string]: boolean } = {}
 -- the measured widths (HudText.width yields, so they arrive a moment after the GUI): every tab chip's, every action
--- chip's (BUY, GIFT, EQUIP, HOLD), every price chip's (the catalogue's widest)
-local actionW: number?, priceW: number? = nil, nil
+-- chip's (BUY, GIFT, EQUIP, HOLD)
+local actionW: number? = nil
 
 local function decode(json: any): any
 	if type(json) ~= "string" then
@@ -418,82 +420,111 @@ local function sections(b: Frame): () -> Frame
 	end
 end
 
+-- SHOP's cards (MenuCard, scrolling in the body) and each item's model on show (ProfileParts.display)
+local shop = {}
+do
+	local SHARED, KIT, CATALOGUE, PARTS, CARD = "DalbitShared", "Kit", "Catalogue", "ProfileParts", "MenuCard"
+	local shared = ReplicatedStorage:WaitForChild(SHARED)
+	local Kit, Catalogue = require(shared:WaitForChild(KIT)), require(shared:WaitForChild(CATALOGUE))
+	local ProfileParts = require(ReplicatedStorage:WaitForChild(cfg("Folder")):WaitForChild(PARTS))
+	local MenuCard = require(ReplicatedStorage:WaitForChild(Kit.Food.Menu.Folder):WaitForChild(CARD))
+	shop.cards = MenuCard.new({ HudText = HudText, look = look, Kit = Kit, scroller = body, player = player })
+	shop.columns = Kit.Food.Menu.Card.ShopColumns
+	shop.build = function(id: string): () -> Model?
+		return function()
+			return ProfileParts.display(id, Kit, Catalogue)
+		end
+	end
+end
+
 local function renderShop(b: Frame)
-	if not (catalogue and priceW and actionW) then
+	shop.cards.clear()
+	if not (catalogue and actionW) then
 		note(b, "Disabled", cfg("Unavailable"))
 		return
 	end
+	local cardBox = shop.cards.box(panelW - 2 * panelPad, shop.columns, labelH)
 	local nextSection = sections(b)
-	local sec = nil
-	for _, r in MoonRules.shop(catalogue, view :: MoonRules.View, V) do
-		if r.heading then
+	local sec, grid, pickedSec, r = nil, nil, nil, nil
+	for i, entry in MoonRules.shop(catalogue, view :: MoonRules.View, V) do
+		if entry.heading then
 			sec = nextSection()
-			note(sec, "Primary", r.heading)
+			note(sec, "Primary", entry.heading)
+			grid = shop.cards.grid(cardBox, shop.columns)
+			place(grid, sec)
 			continue
 		end
-		local picked = pickedItem == r.item
-		local function pick()
-			pickedItem = if picked then nil else r.item
-			giftFor, scrollItem = nil, nil
-			render()
+		local picked = pickedItem == entry.item
+		local card = shop.cards.card(grid, cardBox, {
+			key = entry.item,
+			name = entry.name,
+			order = i,
+			wholeCard = true,
+			build = shop.build(entry.item),
+			tap = function()
+				pickedItem = if picked then nil else entry.item
+				giftFor, scrollItem = nil, nil
+				render()
+			end,
+		})
+		card.ring(if picked then "Lit" elseif entry.buy or entry.gift then "Rest" else "Disabled")
+		HudText.role(card.name, if picked then "Primary" elseif entry.gift then "Secondary" else "Disabled")
+		label(card.footer, LEFT, "Secondary", MoonRules.price(entry.price, V))
+		if entry.worn or entry.owned then
+			label(card.footer, RIGHT, "Primary", cfg(if entry.worn then "Worn" else "Owned"))
 		end
-		local f = row(sec, chipH)
-		if picked and scrollItem == r.item then
-			scrollRow = f
+		if picked then
+			pickedSec, r = sec, entry
+			if scrollItem == entry.item then
+				scrollRow = card.frame
+			end
 		end
-		local name = HudText.new("TextButton", f, { text = r.name, size = "Label",
-			role = if picked then "Primary" elseif r.gift then "Secondary" else "Disabled" }) :: TextButton
-		name.BackgroundTransparency = 1
-		name.Size = UDim2.new(1, -(priceW + rowGap), 1, 0)
-		name.TextXAlignment = LEFT
-		name.Activated:Connect(pick)
-		rightChip(f, r.chip, priceW, if not r.buy then "Disabled" elseif picked then "Lit" else "Rest").Activated
-			:Connect(pick)
-		if not picked then
-			continue
-		end
-		-- the tapped item's BUY and GIFT (and EQUIP for STAFF, lit while worn), and the gift picker while open
-		local act = row(sec, chipH)
-		if r.equip then
-			rightChip(act, cfg("Equip"), actionW, if r.worn then "Lit" else "Rest", 2 * (actionW + rowGap)).Activated
-				:Connect(function()
-					send("Equip", r.slot, if r.worn then nil else r.item)
-				end)
-		end
-		rightChip(act, cfg("Buy"), actionW, if r.buy then "Rest" else "Disabled", actionW + rowGap).Activated
+	end
+	if not r then
+		return
+	end
+	-- the tapped item's BUY and GIFT (and EQUIP for STAFF, lit while worn) under its slot's grid; the gift picker
+	sec = pickedSec
+	local act = row(sec, chipH)
+	if r.equip then
+		rightChip(act, cfg("Equip"), actionW, if r.worn then "Lit" else "Rest", 2 * (actionW + rowGap)).Activated
 			:Connect(function()
-				if r.buy then
-					send("Buy", r.item)
-				end
+				send("Equip", r.slot, if r.worn then nil else r.item)
 			end)
-		rightChip(act, cfg("Gift"), actionW, if not r.gift then "Disabled" elseif giftFor == r.item then "Lit" else "Rest")
-			.Activated:Connect(function()
-				if r.gift then
-					giftFor = if giftFor == r.item then nil else r.item
-					render()
-				end
+	end
+	rightChip(act, cfg("Buy"), actionW, if r.buy then "Rest" else "Disabled", actionW + rowGap).Activated
+		:Connect(function()
+			if r.buy then
+				send("Buy", r.item)
+			end
+		end)
+	rightChip(act, cfg("Gift"), actionW, if not r.gift then "Disabled" elseif giftFor == r.item then "Lit" else "Rest")
+		.Activated:Connect(function()
+			if r.gift then
+				giftFor = if giftFor == r.item then nil else r.item
+				render()
+			end
+		end)
+	if giftFor == r.item then
+		note(sec, "Secondary", cfg("GiftHeading"))
+		local people = {}
+		for _, p in Players:GetPlayers() do
+			table.insert(people, { id = p.UserId, name = p.DisplayName })
+		end
+		local targets = MoonRules.giftTargets(people, player.UserId)
+		if #targets == 0 then
+			note(sec, "Disabled", cfg("NoPlayers"))
+		end
+		for _, p in targets do
+			local c, ring = chip(nil, p.name, 0, HudText.Keep.Typed) -- a DisplayName, as its player typed it
+			c.Size = UDim2.new(1, 0, 0, chipH)
+			chipState(c, ring, "Rest")
+			place(c, sec)
+			c.Activated:Connect(function()
+				send("Gift", r.item, p.id)
+				giftFor = nil
+				render()
 			end)
-		if giftFor == r.item then
-			note(sec, "Secondary", cfg("GiftHeading"))
-			local people = {}
-			for _, p in Players:GetPlayers() do
-				table.insert(people, { id = p.UserId, name = p.DisplayName })
-			end
-			local targets = MoonRules.giftTargets(people, player.UserId)
-			if #targets == 0 then
-				note(sec, "Disabled", cfg("NoPlayers"))
-			end
-			for _, p in targets do
-				local c, ring = chip(nil, p.name, 0, HudText.Keep.Typed) -- a DisplayName, as its player typed it
-				c.Size = UDim2.new(1, 0, 0, chipH)
-				chipState(c, ring, "Rest")
-				place(c, sec)
-				c.Activated:Connect(function()
-					send("Gift", r.item, p.id)
-					giftFor = nil
-					render()
-				end)
-			end
 		end
 	end
 end
@@ -883,26 +914,7 @@ end
 workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
 watchCamera()
 
--- the measured widths: the tab chips (the panel as wide as they need), the action chips, then the price chips once
--- the catalogue is here
-local function measurePrices()
-	if not catalogue then
-		return
-	end
-	local cat, json = catalogue, catalogueJson
-	task.spawn(function()
-		local w = MoonRules.chipWidth(HudText.width(cfg("Owned"), "Chip"), V)
-		for _, item in cat.list do
-			if item.price then
-				w = math.max(w, MoonRules.chipWidth(HudText.width(MoonRules.price(item.price, V), "Chip"), V))
-			end
-		end
-		if catalogueJson == json then
-			priceW = w
-			render()
-		end
-	end)
-end
+-- the measured widths: the tab chips (the panel as wide as they need), then the action chips
 task.spawn(function()
 	local t = 0
 	for _, name in TABS do
@@ -1074,8 +1086,6 @@ local function readConfig(c: Instance)
 	if json ~= catalogueJson then
 		catalogueJson = json
 		catalogue = MoonRules.catalogue(decode(json))
-		priceW = nil
-		measurePrices()
 	end
 	stars = MoonRules.stars(decode(c:GetAttribute(cfg("StarsAttribute"))))
 	render()
