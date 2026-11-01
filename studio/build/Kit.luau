@@ -10275,6 +10275,11 @@ Kit.Food = {
 		-- the panel's words (all through HudText, in capitals)
 		Title = "MENU",
 		OrderFormat = "ORDER %d", -- string.format with the items in the basket
+		-- ORDER's words in the order bar (OrderBarRules.orderWord): an empty basket, one item, more (string.format with
+		-- the items in the basket)
+		OrderEmptyText = "ORDER",
+		OrderOneFormat = "ORDER %d ITEM",
+		OrderItemsFormat = "ORDER %d ITEMS",
 		CheckText = "CHECK",
 		-- JOIN (brief 29, builder1's JOIN MY TABLE): a chip beside CHECK, CHECK's size, shown while the panel is open at a
 		-- table of JoinPlaces (a grill table's, not a tablet place's) and the module JoinModule (ReplicatedStorage.DalbitFood.
@@ -11198,6 +11203,12 @@ do
 	assert(cells % (V.ChipColumns * D.Unit) == 0, "Kit.Food.Menu: the chips don't fill the panel in whole Units")
 	-- the open orders' window: OrdersLines lines of LabelHeight, RowGap apart, so it never cuts a line at rest
 	V.OrdersHeight = V.OrdersLines * D.LabelHeight + (V.OrdersLines - 1) * D.RowGap
+	-- the order bar and YOUR ORDERS (OrderBarRules): a counter's progress rail one Unit tall under its words; an open
+	-- order's line a name's line with RowGap over and under (the highlight row's padding); the check's message one line
+	-- of MessageTextSize with room above and below, as NameHeight is for ChipTextSize
+	V.OrderRailHeight = D.Unit
+	V.OrderRowHeight = V.NameHeight + 2 * D.RowGap
+	V.OrderMessageHeight = 6 * D.Unit
 	assert(V.MinListRows >= 1 and V.MinListRows <= V.ListRows, "Kit.Food.Menu: MinListRows is not within 1..ListRows")
 	-- JOIN's places are places, the default one (a grill table's) among them
 	for _, place in string.split(V.JoinPlaces, ",") do

@@ -1,11 +1,13 @@
 --!strict
--- The MENU panel's YOUR ORDERS list (README section 15 "House UI kit"; ReplicatedStorage.DalbitFood.MenuPanel wires it):
--- a line per open order the server has sent (Orders) for the table the panel is open at: its first item and +N MORE for
--- its other items' kinds (MenuLayout.orderLine, one row, in the menu's order), and at its right its state (Kit.Food.Menu's
--- State<state>: SENT, CHEF'S PLATE, ON ITS WAY) or, in StepState, its step's word (Step<step>: POURING, PREPARING or
--- COOKING, the slowest item's), as wide as the widest such word (MenuLayout's stateW). A line whose state just changed is
--- lit for FlashSeconds, so a ticket that jumps the rail reads at once; once the check was asked for, CheckThanks and
--- CheckTotal lead the list; with no line, NoOrders.
+-- The MENU panel's YOUR ORDERS list (brief 36 panel 10; ReplicatedStorage.DalbitFood.MenuPanel wires it), as
+-- MenuOrderRules.plan lays it out for the table the panel is open at:
+--   once the check was asked for, the message: CheckThanks at the left and CheckTotal at the right, Message text in the
+--     Primary role, one line OrderMessageHeight tall;
+--   a line per open order, each a row OrderRowHeight tall (OrderBarDraw.rows'): its items' row in Chip text, Primary,
+--     and at its right its state or step word in Label text, as wide as the widest such word (MenuLayout's stateW), at
+--     rest (Secondary); a line whose state just changed is highlighted (the row lit, its word Primary) for FlashSeconds,
+--     so a ticket that jumps the rail reads at once;
+--   with no open order, NoOrders in Chip text at rest.
 --
 --   MenuOrders.new(deps) -> Orders   deps: chrome (MenuChrome), HudText, V (Kit.Food.Menu), L (MenuLayout's boxes),
 --                                    items (the menu's items, in its order), list (the orders' ScrollingFrame)
@@ -17,17 +19,21 @@
 local MenuChrome = require("./MenuChrome")
 local MenuData = require("./MenuData")
 local MenuLayout = require("./MenuLayout")
+local MenuOrderRules = require("./MenuOrderRules")
 local MenuState = require("./MenuState")
+local OrderBarDraw = require("./OrderBarDraw")
 
 local MenuOrders = {}
 
 local Role, Size = MenuChrome.Role, MenuChrome.Size
-local LINE_NAME = "Order"
-local STATE_PREFIX, STEP_PREFIX = "State", "Step" -- Kit.Food.Menu's State<state> and Step<step> words
+local NAMES = table.freeze({ Message = "Message", Line = "Order", Empty = "Empty" })
+
+-- the HudText the list uses: MenuChrome's calls and the Message text size's name (HudText.Size.Message)
+export type HudText = MenuChrome.HudText & { Size: { Message: string } }
 
 export type Deps = {
 	chrome: MenuChrome.Chrome,
-	HudText: MenuChrome.HudText,
+	HudText: HudText,
 	V: any,
 	L: MenuLayout.Layout,
 	items: { MenuData.Item },
@@ -40,70 +46,59 @@ export type Orders = {
 
 function MenuOrders.new(deps: Deps): Orders
 	local chrome, HudText, V, L, items, list = deps.chrome, deps.HudText, deps.V, deps.L, deps.items, deps.list
-	local labelH: number, rowGap: number, stateW: number = V.LabelHeight, V.RowGap, L.stateW
-	local stepState: string = V.StepState
+	local rowGap: number, stateW: number = V.RowGap, L.stateW
+	local rows = OrderBarDraw.rows(chrome)
 
-	-- a line of words with a state word at its right, at LayoutOrder `order`; returns the words' label
-	local function say(order: number, text: string, state: string): TextLabel
-		local line = chrome.frame(list, UDim2.new(1, 0, 0, labelH), LINE_NAME)
-		line.LayoutOrder = order
-		local words = chrome.label(line, text, Size.Label, Role.Secondary)
+	-- a frame across the list, `h` tall, at LayoutOrder `order`
+	local function strip(h: number, name: string, order: number): Frame
+		local f = chrome.frame(list, UDim2.new(1, 0, 0, h), name)
+		f.LayoutOrder = order
+		return f
+	end
+
+	-- the check's message: CheckThanks and CheckTotal at its right
+	local function message(order: number)
+		local f = strip(V.OrderMessageHeight, NAMES.Message, order)
+		chrome.label(f, V.CheckThanks, HudText.Size.Message, Role.Primary)
+		chrome.label(f, V.CheckTotal, HudText.Size.Message, Role.Primary, Enum.TextXAlignment.Right)
+	end
+
+	-- an open order's line; highlighted for FlashSeconds when its state just changed
+	local function line(entry: MenuOrderRules.Line, order: number)
+		local row = rows.row(list, V.OrderRowHeight)
+		row.root.Name, row.root.LayoutOrder = NAMES.Line, order
+		local words = chrome.label(row.root, entry.words, Size.Chip, Role.Primary)
 		words.Size = UDim2.new(1, -(stateW + rowGap), 1, 0)
-		local st = chrome.label(line, state, Size.Label, Role.Primary, Enum.TextXAlignment.Right)
+		local st = chrome.label(row.root, entry.state, Size.Label, Role.Secondary, Enum.TextXAlignment.Right)
 		st.Size = UDim2.new(0, stateW, 1, 0)
 		st.AnchorPoint = Vector2.new(1, 0)
 		st.Position = UDim2.fromScale(1, 0)
-		return words
-	end
-
-	-- an order's items in the menu's order, as one row: "2 X NAME, +2 MORE" (MenuLayout.orderLine)
-	local function lineOf(entry: MenuState.Entry): string
-		local parts = {}
-		for _, item in items do
-			local n = entry.items[item.key]
-			if n ~= nil then
-				table.insert(parts, { count = n, name = item.name })
-			end
+		if entry.changed then
+			row.lit(true)
+			HudText.role(st, Role.Primary)
+			task.delay(V.FlashSeconds, function()
+				if row.root.Parent ~= nil then
+					row.lit(false)
+					HudText.role(st, Role.Secondary)
+				end
+			end)
 		end
-		return MenuLayout.orderLine(V, parts)
-	end
-
-	-- in the step state the order's step's word (its slowest item's), else the state's
-	local function wordOf(entry: MenuState.Entry): string
-		local word = if entry.state == stepState and entry.step ~= nil
-			then V[STEP_PREFIX .. entry.step]
-			else V[STATE_PREFIX .. entry.state]
-		return if word ~= nil then word else ""
-	end
-
-	-- lit for FlashSeconds, then at rest unless the list was made again
-	local function flash(words: TextLabel)
-		HudText.role(words, Role.Primary)
-		task.delay(V.FlashSeconds, function()
-			if words.Parent ~= nil then
-				HudText.role(words, Role.Secondary)
-			end
-		end)
 	end
 
 	local function show(entries: { MenuState.Entry }?, checked: boolean, lastState: { [number]: string })
+		local plan = MenuOrderRules.plan(V, items, entries, checked, lastState)
 		chrome.clearList(list)
-		local lines = 0
-		if checked then
-			lines += 1
-			HudText.role(say(lines, V.CheckThanks, V.CheckTotal), Role.Primary)
+		local order = 0
+		if plan.message then
+			order += 1
+			message(order)
 		end
-		local shown: { MenuState.Entry } = if entries ~= nil then entries else {}
-		for _, entry in shown do
-			lines += 1
-			local words = say(lines, lineOf(entry), wordOf(entry))
-			if lastState[entry.id] ~= nil and lastState[entry.id] ~= entry.state then
-				flash(words)
-			end
-			lastState[entry.id] = entry.state
+		for _, entry in plan.lines do
+			order += 1
+			line(entry, order)
 		end
-		if lines == 0 then
-			chrome.note(list, V.NoOrders)
+		if plan.empty then
+			chrome.label(strip(V.NameHeight, NAMES.Empty, order + 1), V.NoOrders, Size.Chip, Role.Secondary)
 		end
 	end
 
