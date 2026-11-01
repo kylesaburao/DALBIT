@@ -43,7 +43,7 @@ local MAIN, LOWER = Kit.Lifts.MAIN, Kit.Lifts.LOWER
 local Want, State, Event = N.Want, N.State, N.Event
 local hold, facing = NpcBody.hold, NpcBody.facing
 local planOf = LifeGeo.planOf
-local POSTS, PICKUPS, place = LifePlaces.POSTS, LifePlaces.PICKUPS, LifePlaces.place
+local POSTS, PICKUPS = LifePlaces.POSTS, LifePlaces.PICKUPS
 local overlay = LifeBodies.overlay
 
 -- a party (Machine's record), a server and a ticket: loose records the party, staff and kitchen modules make
@@ -338,7 +338,9 @@ function Food.grillStep()
 end
 
 function Food.doorOf(r: Staffer): any
-	return if POSTS[r.entry.post].floor == LOWER then place(PICKUPS.ServiceLift, 1, 1).at else LifePlaces.liftLoad()
+	return if POSTS[r.entry.post].floor == LOWER
+		then LifePlaces.place(PICKUPS.ServiceLift, 1, 1).at
+		else LifePlaces.liftLoad()
 end
 
 function Food.freshMachine(r: Staffer)
