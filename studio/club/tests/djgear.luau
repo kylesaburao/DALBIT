@@ -4,7 +4,7 @@
 -- named point lies on the top face of a part of its control (a point a hair above it is outside the part), that the
 -- four headphone cue buttons are built, and that Club.djGearBoxes holds every player, the mixer and the laptop. Plan,
 -- Kit, Props and Club are passed in as source text. Run from the repo root:
---   luau studio/club/tests/djgear.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)" \
+--   luau studio/club/tests/djgear.luau -a "$(cat studio/build/Plan.luau)" "$(python3 studio/gates/kit_source.py)" \
 --     "$(cat studio/build/Build/Props.luau)" "$(cat studio/build/Build/Club.luau)"
 -- Prints one line per check and "ALL PASS" or the failures; errors on a failure. With a fifth argument "dump" it
 -- prints the parts instead (name, centre, size, sorted), to compare two versions of Club.luau's gear.

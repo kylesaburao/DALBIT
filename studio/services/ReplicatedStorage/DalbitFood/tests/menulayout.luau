@@ -7,7 +7,7 @@
 -- gap of the spacing system from its neighbours and the panel's edge, the panel clear of the edge discs, the item list
 -- whole rows and the open orders' window whole lines. Plan.luau and Kit.luau are passed in as source text and loaded in
 -- a shim environment (as menu.luau's). Run from the repo root:
---     luau studio/services/ReplicatedStorage/DalbitFood/tests/menulayout.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
+--     luau studio/services/ReplicatedStorage/DalbitFood/tests/menulayout.luau -a "$(cat studio/build/Plan.luau)" "$(python3 studio/gates/kit_source.py)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The title row's
 -- TABLE | SEAT label needs Kit.Food.Place's formats: without them its test prints SKIP.
 local MenuData = require("../MenuData")

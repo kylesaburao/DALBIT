@@ -1,7 +1,7 @@
 -- Offline tests for ECLIPSE's overhead loop in the rave (the pure module studio/club/client/HaloShow.luau), on Kit's own
 -- values (Kit.ClubLife.Rave.Halo, as Kit.ClubLife.Client publishes them). Plan.luau and Kit.luau are passed in as
 -- source text and loaded in a shim environment (as studio/player/tests/edge.luau's). Run from the repo root:
---     luau studio/club/tests/halo.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
+--     luau studio/club/tests/halo.luau -a "$(cat studio/build/Plan.luau)" "$(python3 studio/gates/kit_source.py)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The rings' segments
 -- are the tests' own (evenly spread), not the built halo's; the state, the level decision and the Normal and reduce
 -- motion paths are RaveRig's, not this module's. A test that looks at one pattern gives that level a list of just that

@@ -2,7 +2,7 @@
 -- studio/services/ReplicatedStorage/DalbitProfile/DisplayRules.luau on the real catalogue (studio/build/Catalogue.luau)
 -- and Kit.Profile.Display as published. Plan.luau and Kit.luau are passed in as source text and loaded in a shim
 -- environment (as tests/profile.luau's). Run from the repo root:
---     luau studio/services/ReplicatedStorage/DalbitProfile/tests/display.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
+--     luau studio/services/ReplicatedStorage/DalbitProfile/tests/display.luau -a "$(cat studio/build/Plan.luau)" "$(python3 studio/gates/kit_source.py)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The featured items
 -- are checked over a window of days from DAY0 (profile.luau's T0 day), so every property holds on each of those days.
 local DisplayRules = require("../DisplayRules")

@@ -7,7 +7,7 @@
 set -e
 dir=studio/npc/tests/.kitcheck/garments
 mkdir -p "$dir"
-{ sed -n '/^-- BEGIN STUBS/,/^-- END STUBS/p' studio/npc/tests/kit.luau; cat studio/build/Kit.luau; } > "$dir/Kit.luau.$$"
+{ sed -n '/^-- BEGIN STUBS/,/^-- END STUBS/p' studio/npc/tests/kit.luau; python3 studio/gates/kit_source.py; } > "$dir/Kit.luau.$$"
 cp studio/build/Plan.luau "$dir/Plan.luau.$$"
 mv -f "$dir/Plan.luau.$$" "$dir/Plan.luau"
 mv -f "$dir/Kit.luau.$$" "$dir/Kit.luau"
