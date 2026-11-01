@@ -23,8 +23,10 @@ missing tool. Baselines only go down: a task that migrates a file runs --rebasel
     python3 studio/gates/tests/code_quality_test.py --rebaseline   [--allow-raise]
     python3 studio/gates/tests/code_quality_test.py --self-test
 
---rebaseline writes the baseline from the tree: counts only go down and strict only goes from false to true; a count
-that rose keeps its old value and fails. New files are added (a new file must be strict); deleted files are removed.
+--rebaseline only ever lowers the baseline: counts go down and strict goes from false to true. It writes nothing and
+fails if any count rose, if a new file isn't strict or has any non-zero count (a new file starts at 0: recording its
+debt would make the debt the baseline), or if any file failed to measure. On success it prints a RATCHET DOWN ONLY
+line listing what went down. Deleted files are removed.
 --allow-raise (only with --rebaseline) records the tree as it is, raises and non-strict new files included. Only the
 user may accept a raise (CLAUDE.md "Gate tampering is forbidden"), so every run with it prints a GATE TAMPERING
 WARNING to stdout and stderr at the start, beside each raise and at the end. Run from the repo root.
@@ -354,6 +356,21 @@ def worse(key, now, old):
     return f"{key} {now} > baseline {old}" if now > old else None
 
 
+def better(key, now, old):
+    """True when now improves on old for this key (a count went down, or the file became strict)."""
+    if key == STRICT:
+        return bool(now) and not old
+    if not isinstance(now, int) or not isinstance(old, int):
+        return False
+    return now < old
+
+
+def new_file_debt(rec):
+    """What a new file carries above zero, as text, or an empty string."""
+    debt = [f"{key} {rec[key]}" for key in COUNTS if rec[key] != 0]
+    return ", ".join(debt)
+
+
 def totals(records):
     vals = list(records.values())
     numeric = [v[ANALYZE] for v in vals if isinstance(v[ANALYZE], int)]
@@ -413,6 +430,7 @@ def run(rebaseline, allow_raise):
     failures = [f"FAIL stylua {e}" for e in tool_errors]
     notes = []
     written = {}
+    lowered = []
     for p in paths:
         rec = now[p]
         if p in unparsed:
@@ -424,15 +442,26 @@ def run(rebaseline, allow_raise):
             if not rec[STRICT] and not allow_raise:
                 failures.append(f"FAIL strict {p}: new file does not start with {STRICT_DIRECTIVE}")
             elif rebaseline:
+                debt = new_file_debt(rec)
+                if debt and not allow_raise:
+                    failures.append(f"FAIL new-debt {p}: a new file starts at 0, it has {debt}")
+                    continue
                 written[p] = rec
                 notes.append(f"ADDED {p}")
                 if not rec[STRICT]:
                     tamper_warning(f"recorded non-strict new file {p}")
+                if debt:
+                    tamper_warning(f"recorded new file {p} with {debt}")
             else:
                 failures.append(f"FAIL new {p}: not in the baseline (record it with --rebaseline)")
             continue
         old = base[p]
         kept = dict(rec)
+        lowered.extend(
+            f"{p} {key} {old.get(key)} -> {rec[key]}"
+            for key in (STRICT, *COUNTS)
+            if better(key, rec[key], old.get(key))
+        )
         for key in (STRICT, *COUNTS):
             why = worse(key, rec[key], old.get(key))
             if why is None:
@@ -448,11 +477,17 @@ def run(rebaseline, allow_raise):
         notes.append(f"{'REMOVED' if rebaseline else 'STALE'} {p} (no longer in scope)")
     for line in notes + failures:
         print(line)
-    if rebaseline:
+    if rebaseline and failures and not allow_raise:
+        print(f"{BASELINE} NOT written: --rebaseline only lowers counts, and the failures above would not")
+    elif rebaseline:
         write_baseline(written)
         print(f"wrote {BASELINE}")
         if allow_raise:
             tamper_warning(f"{BASELINE} was written with --allow-raise")
+        else:
+            print(f"RATCHET DOWN ONLY: no count rose and no new file carries debt; {len(lowered)} entries lowered")
+            for line in lowered:
+                print(f"  lowered {line}")
     print("totals: " + totals(now))
     if failures:
         print(f"{len(failures)} failures")
