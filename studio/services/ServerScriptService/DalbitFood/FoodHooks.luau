@@ -5,7 +5,8 @@
 -- as its classes (FoodRules.classes) through FoodBus.order, with the basket as its payload and the table's place as its
 -- `place` (a gift's too); a refill item (MenuData's `refill`) fills the table's banchan dishes again when its tray
 -- arrives (FoodLay.lay). CHECK marks the meal checked, shows THANK YOU and 0 WON on the tablet and takes the table's
--- finished dishes away; a server brings it (FoodBus.bill). A gift goes to FoodBus.gift from a player seated at another
+-- finished dishes away; a server brings it (FoodBus.bill). Each acts on the player's record at that table, their meal
+-- or their tab (FoodState.mealAt). A gift goes to FoodBus.gift from a player seated at another
 -- table; its delivered items carry GiftFrom and GiftName, and GiftEvent fires with the table's seated players.
 -- No silent refusals (bug triage 2026-10-31, bug 1): a request the MENU refuses (MenuServer.hooks.onRefused) and an
 -- order that can't reach the kitchen (no kitchen running: FoodNotice.REASON.NoKitchen; no ticket taken, the table at no
@@ -119,19 +120,21 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 		function hooks.openOf(player: Inst, key: string)
 			return meals.openAt(player, key)
 		end
-		-- a panel opened: its orders and gifts go out again at the next pass
-		function hooks.onOpen(player: Inst, _key: string)
-			local meal = st.meals[player]
-			if meal then
+		-- a panel opened: the orders and gifts of the player's record there (their meal or tab, FoodState.mealAt) go out
+		-- again at the next pass
+		function hooks.onOpen(player: Inst, key: string)
+			local meal = FoodState.mealAt(st, player, key)
+			if meal ~= nil then
 				meal.sent, meal.giftSent = nil, nil
 			end
 		end
 		-- the check (decision 41), asked for once a sitting: the tablet and the panel show it at the next pass, and the
 		-- table is cleared; a server brings it (FoodBus.bill). A press while the bill is not yet posted (no server
-		-- covered the table, or the player had no seat) asks for it again
+		-- covered the table, or the player had no seat) asks for it again. It is the record's at that table
+		-- (FoodState.mealAt): at a tablet place beside a held grill place, the tab's alone, and the grill meal stays
 		function hooks.onCheck(player: Inst, key: string)
-			local meal = st.meals[player]
-			if not (meal and meal.key == key) then
+			local meal = FoodState.mealAt(st, player, key)
+			if meal == nil then
 				return
 			end
 			-- where the check is brought: their seat there, or, stood already, their place's seat (read before the

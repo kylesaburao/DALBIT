@@ -2001,9 +2001,10 @@ ECLIPSE LIGHTS    The staff's LIGHTS cues (b4 features design item 1),
                   publishes the cue on ReplicatedStorage.ClubLife as
                   LightsKind, LightsAt and LightsUntil (server time; Until
                   is At plus ClubLightsConfig.Span); a new cue replaces the
-                  one running and AUTO clears it. CONFETTI has its own
-                  channel, LightsConfettiAt (server time), and leaves the
-                  running cue alone. A kind that isn't one is
+                  one running and AUTO clears it. CONFETTI and FOG BLAST
+                  each have their own channel, LightsConfettiAt and
+                  LightsFogAt (server time), and run beside the running
+                  cue, never ending it. A kind that isn't one is
                   refused (false, no warning). On each client ClubLightsRig
                   (ReplicatedStorage.DalbitClub, RunContext Client) shows it
                   through ClubLightsRules, and is the only runtime writer of
@@ -2020,12 +2021,17 @@ ECLIPSE LIGHTS    The staff's LIGHTS cues (b4 features design item 1),
                   each group in its place); with reduce motion RaveRig stays
                   at Normal. FOG BLAST blows each haze machine's nozzle
                   emitter at FogRate 30 a second, FogSpeed 4 studs a second,
-                  for 6 s, then its own rate again. CONFETTI fires the
+                  for FogSeconds (6 s) from its LightsFogAt
+                  (ClubLightsRules.fog; a client arriving mid-puff blows for
+                  what is left, a new press starts it again), then its own
+                  rate again, whatever cue runs or ends. CONFETTI fires the
                   confetti burst once per new LightsConfettiAt (within
                   ConfettiWindow, 1 s) through ClubLightsRig's burst hook,
                   ClubBlasts.confetti (before ClubBlastsWire starts the
-                  blasts it warns once and skips). When a cue ends the rig's
-                  Cue goes back to Music; a rig streaming back in takes the
+                  blasts it warns once and skips). While a cue runs the rig
+                  sets the local player's ClubLightsRunning to its kind
+                  (unset when it ends), which the STAFF panel lights. When a
+                  cue ends the rig's Cue goes back to Music; a rig streaming back in takes the
                   running cue again on the next frame.
 City lights       CityLights (ReplicatedStorage.DalbitSky, RunContext
 (phase 5d)        Client; DECISIONS 5d-5, 5d-24) wakes the skyline's lit
@@ -3395,8 +3401,15 @@ components only (ReplicatedStorage.DalbitPlayer's HudChips, HudTracks,
 HudInputs and HudLines; brief 36): a black-glass panel Panel.Width (460)
 wide, its content 408 (the hairline and PanelPadding each side, and
 Panel.ScrollPadding more on the right where the thin scroll bar stands;
-PanelLayout.contentWidth and scroll). The heading STAFF stands alone, then
-one list of sections in PanelLayout.ORDER, a 1 px rule (HudLines.rule)
+PanelLayout.contentWidth and scroll). The heading STAFF stands on its row,
+with the build version at the row's right end in small dim text (the
+Disabled role at LabelTextSize): BUILD <count>  <sha8>, the number of
+commits on main and the commit's first 8 characters, from the StringValue
+ReplicatedStorage.DalbitSky.BuildVersion that Rojo syncs from the
+director's gitignored studio/sky/client/BuildVersion.txt (one line
+"<count> <sha8>"; VersionText parses it, PanelVersion shows it and follows
+its Changed, so a sync updates an open panel); nothing shows while the
+value is missing, empty or malformed. Then one list of sections in PanelLayout.ORDER, a 1 px rule (HudLines.rule)
 between each; every section heading carries the state in force on its
 right (Secondary; PAUSED alone at full strength, as the alert). TIME: one
 tab track (HudTracks.tabs) of the jumps (Kit.Atmosphere.Panel.Keys) and
@@ -3421,8 +3434,12 @@ ReplicatedStorage.SkySync.Request with ("Cue", a time), ("RainCue", a rain
 cue), ("Drones", On) (a show from now; nothing while one is live; section
 13), ("Drones", Off) (ends the live show now; nothing while none is) or
 ("Teleport", a floor key); the server drops any request that isn't
-a known cue or floor, comes within 0.5 s of the same player's last, or
-isn't from staff. The chat commands /sky (a time or cycle), /rain (on, off,
+a known cue or floor or isn't from staff. Each control (a request, and for
+MUSIC its zone; not its value) has its own limit, Staff.gap (0.5 s): pressing
+different controls quickly always works, and a repeat of the same control
+within its limit waits and is applied when the gap ends, a newer repeat
+replacing the waiting one (latest wins): one waits per control at most and
+none is dropped (StaffRules.press, release). The chat commands /sky (a time or cycle), /rain (on, off,
 auto or storm), /drones (DroneConfig.Commands; /drones off ends the live
 show) and /tp (g, 150, 151 or
 181, any case) are the backup for the
@@ -3433,7 +3450,8 @@ into the lobby (Kit.Lifts.Teleport; plan 61.5, 134 on every floor). The
 server refuses it, with no word and no fade, while the player is in a lift
 car (LiftCar), seated, dead or already teleporting; otherwise it fades the
 player's screen to black (Panel.TeleportFadeOut, 0.5 s; a black sheet in
-the ScreenGui TeleportFade, above the panel), streams the spot in, moves
+the ScreenGui TeleportFade, above the panel, enabled only from the fade
+out to the end of the fade in), streams the spot in, moves
 the character by PivotTo and fades back in (TeleportFadeIn, 0.5 s).
 Staff tools (phase 5q, DECISIONS 5q-b3-1 to 5q-b3-4; VISIT phase 6b2):
 more sections in the panel's list, between DRONES and TELEPORT, every
@@ -3458,14 +3476,16 @@ that level (StaffRules.crowd; Kit.Atmosphere.Event). While SkySync's
 EventLocked is true (an automatic event night; Kit.Atmosphere.Panel's
 LockAttribute and LockReason, Kit.Atmosphere.EventNights' own) EVENT is selected, the levels are the track's unavailable tabs (HudTracks.available: dim, not selectable) and take no press, and the
 reason stands under the heading.
-LIGHTS (PanelLights), after CROWD (the spec doesn't draw it; brief 36 answer 12 keeps it, in the spec's components): BLACKOUT DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO, CONFETTI as card-footer actions two to a row in an equal grid, as TELEPORT (ClubLightsNames.KINDS and Label); an action sends ("Lights", kind) and /lights <kind> (LightsRow.Commands, any case) does the same, through the same request and checks, the kind checked against KINDS, to ServerScriptService.DalbitClub.ClubLights.request (section ECLIPSE LIGHTS); never locked, so event nights take it too; the running cue's action is lit (ClubLife's LightsKind before LightsUntil), else AUTO, and the heading names it.
+LIGHTS (PanelLights), after CROWD (the spec doesn't draw it; brief 36 answer 12 keeps it, in the spec's components): BLACKOUT DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO, CONFETTI as card-footer actions two to a row in an equal grid, as TELEPORT (ClubLightsNames.KINDS and Label); an action sends ("Lights", kind) and /lights <kind> (LightsRow.Commands, any case) does the same, through the same request and checks, the kind checked against KINDS, to ServerScriptService.DalbitClub.ClubLights.request (section ECLIPSE LIGHTS); never locked, so event nights take it too; the running cue's action is lit as this client's ClubLightsRig shows it (the local player's ClubLightsRunning, the rig's own end: BLACKOUT DROP at its drop, LASER SWEEP after its bars), else AUTO, and the heading names it; FOG BLAST and CONFETTI are momentary actions beside it, each lit from its own channel's stamp (LightsFogAt, LightsConfettiAt) for its length (ClubLightsConfig.FogSeconds, ClubBlastsConfig.Confetti.Seconds; LightsRow.window), then at rest.
 BANNER: a full-width text field (HudInputs.field, the staff's own case; at
 most Kit.Atmosphere.Banner.Max, 100, characters), then SEND across the row
 (or Enter); the heading shows SHOWING while a banner is up (BannerAt over
 Fade, Hold and Fade). The server folds the text onto one line, filters it for
 broadcast (TextService FilterStringAsync, then
 GetNonChatStringForBroadcastAsync; a failure refuses it) and sets SkySync's
-BannerText and BannerAt; every player's Banner (ReplicatedStorage.DalbitSky,
+BannerText and BannerAt, answering the sender ("BannerAnswer", Taken or
+Refused): the field clears only on Taken while it still holds the text
+sent, so a refused banner stays to send again; every player's Banner (ReplicatedStorage.DalbitSky,
 RunContext Client) shows it as the HUD spec's LED strip at the top centre
 (HudLines.strip: 28 px of black glass, no ring, a full bottom line and its
 faint glow, 12 px words in the staff's own case on one line, at most 0.8 of
@@ -3473,7 +3493,8 @@ the screen's width, never wrapped) that fades in and out over Fade (1 s) round H
 while one is up sees the time it has left. The requests are ("Music",
 "<zone> Skip|Pause|Resume" or "<zone> Pick <key>"), ("Crowd", a level),
 ("Event", On; /event also Off), ("Banner", text) and ("Visit", key),
-through the same request as the sky's: staff only, 0.5 s apart, values
+through the same request as the sky's: staff only, each control its own
+0.5 s limit with repeats waiting their turn, values
 read by ServerScriptService.DalbitSky.StaffRules. Chat: /music <zone> <verb>
 (hall, hwa or eclipse; skip, pause, resume, or pick <track by key or
 title>), /crowd low|normal|busy, /banner <text>, /event [on|off]
@@ -3486,7 +3507,8 @@ as the Panel's VisitKeys and VisitLabels). RANDOM or a row starts that
 act's visit (RANDOM draws one not in), up to Kit.Celeb.Overlap celebrity
 parties in at once; an act in or on its way
 (ReplicatedStorage.DalbitCeleb.State's Visiting) shows ON STAGE on its row
-and pressing it sends it home; one whose visit waits for a table (State's
+and pressing it sends it home (the list takes a press on its selected row,
+HudTracks' repress); one whose visit waits for a table (State's
 WaitingTable) shows WAITING. The first act in (else the first waiting) is
 the selected row, the heading names the act in (or WAITING), and RANDOM is
 lit while a VIP's visit waits for a table (the pure
@@ -3597,11 +3619,21 @@ default dances (dance, dance2, dance3) have no beat data, so they play at the
 slider's value everywhere, with no beat start, no lock and no bounce. Each client reports the dance it plays
 (the Playing RemoteEvent under the Emotes Configuration; an anim dance only) to the server's
 DanceSession (ServerScriptService.DalbitPlayer.DanceSession, run by Emotes). The
-glowsticks are gear, not a dance (brief 18 item 27): the DANCE panel's GLOWSTICKS
-toggle asks the server (the Sticks RemoteEvent) to put a stick in each hand
-(ClubDance.sticks, seen by everyone) over whatever the player dances, or none;
-they stay till toggled off, death or leaving, and the toggle is lit while the
-server's Player attribute Kit.Emotes.SticksAttribute is true. The crowd's dancers pick them up as a dancing stint starts
+glowsticks are gear, not a dance (brief 18 item 27): each player carries them as
+a hotbar Tool (brief 37 answers 16, 44, 131, 135; ClubStickTool in
+ServerScriptService.DalbitClub, pure rules ClubStickToolRules, offline tests
+studio/club/tests/sticktool.luau), named ClubNames.Tool.Glowsticks, given for
+each character in the Backpack (one only), with no Handle and not droppable, and
+marked as DANCE gear (Kit.Food.Tools.GearAttribute = GearDance), so the hotbar
+rings it violet and never counts it toward Kit.Food.Tools.Max. Equipping it puts
+a stick in each hand (ClubDance.sticks, seen by everyone) over whatever the
+player dances, or none; it is Roblox's one equipped tool, so equipping the
+sticks puts a drink away and equipping a drink puts the sticks away. The DANCE
+panel's GLOWSTICKS toggle asks the server (the Sticks RemoteEvent), which
+equips or puts away the same Tool (ClubStickTool.set), so the switch and the
+hotbar drive one state. The sticks stay till the Tool is put away, death or
+leaving, and the toggle is lit while the server's Player attribute
+Kit.Emotes.SticksAttribute is true. The crowd's dancers pick them up as a dancing stint starts
 (Kit.ClubLife.StickShare, more in the event, StickClubber times as likely for a
 clubber, never a hype DJ) and keep them for the stint, drawn again when the event
 mode changes mid-stint so the share follows the mode at once. Inside ECLIPSE (the
