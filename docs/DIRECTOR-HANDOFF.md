@@ -46,9 +46,10 @@ user asks the director to stop, or before the session ends or compacts.
 - **b1:** wave3 on main at c3b3b657 (wave2, visit leave, pose runaway fix, celeb guard fixes, walla, StaffSpeech
   optional action; TestPlace Play run by playtest a34beb2d; full suite 137/0). Open from Play: long Greet walks from
   the lift get Stuck on a second visit; a 1.7 s pose/action overlap. Bug 6 and step 2 wait on 6b3-b2.
-- **b4:** b4-stack34 (wave 2, brief 34) on main at 7c18f417 after its TestPlace4 Play run (7/7 pass, a new Sonnet
-  playtest agent) and a full suite on the pool (124/0). Pit NoPath didn't reproduce, so no ledge-seat change (the
-  user's yes was conditional on that cause). Now on the Kit test fix and ClubNames callers.
+- **b4: FINAL.** On main: b4-stack34, the kit fix (KitShim over kitload), b4-cq-callers, b4-staffspeech (DJ lines
+  through StaffSpeech; TestPlace4 Play pass). b6-clubrig's TestPlace4 Play run PASSED (rides b6's turn). Pit NoPath
+  didn't reproduce. b4.md (9544beff) lists the next steps; old b4 worktrees can go only with the user's yes.
+  TestPlace4 at db26c566.
 - **b5: FINAL.** On main: b5-34 (8e9f773c), b5-s4 (767cacea), b5-s5 (b1060a1a: Streets on SkyClock, StreetSharedNames,
   StreetGuests functions only, LiftRequest limiter with Kit.Lifts.RequestGap). Steps 7/8 unmerged in worktrees.
   b5.md lists the next steps. Nothing running. TestPlace5 at d845644a.
