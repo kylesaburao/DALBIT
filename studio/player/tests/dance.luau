@@ -10,6 +10,9 @@ local EmoteList = require("../EmoteList")
 local DanceSession = require("../DanceSession")
 local DancePlay = require("../client/DancePlay")
 local EmotePages = require("../client/EmotePages")
+-- the owners of the names follow() reads (DancePlay.Names), both pure Luau
+local ClubNames = require("../../club/client/ClubNames")
+local SoundNames = require("../../sound/client/SoundNames")
 
 local passed, failed = 0, {}
 
@@ -551,7 +554,10 @@ local function signal()
 	}
 end
 
+local LOCK_TICK = 0.5 -- the stand-in ClubLife's LockTick (the stand-in every() ignores it)
+
 local function stage(inClub: boolean, attributes: { [string]: any })
+	attributes[ClubNames.Config.LockTick] = LOCK_TICK
 	local speedChanged, clubChanged, eventChanged = signal(), signal(), signal()
 	local slider = 1
 	local e = { inClub = inClub, now = 205, event = false, key = "Key", steered = {}, ticks = {} }
@@ -615,6 +621,11 @@ local function stage(inClub: boolean, attributes: { [string]: any })
 		speedDefault = 1,
 		tempoPrefix = "Tempo_",
 		cuePrefix = "CueMap_",
+		names = {
+			Track = SoundNames.Attr.Track,
+			TrackStart = SoundNames.Attr.TrackStart,
+			LockTick = ClubNames.Config.LockTick,
+		},
 	}
 	e.track = {
 		Length = 2,
