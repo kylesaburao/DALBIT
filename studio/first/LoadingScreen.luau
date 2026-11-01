@@ -39,6 +39,7 @@ return function()
 	local ReplicatedFirst = game:GetService("ReplicatedFirst")
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local TweenService = game:GetService("TweenService")
+	type HudTextT = typeof(require(ReplicatedStorage.DalbitPlayer.HudText)) -- a type only, never run
 
 	local start = os.clock()
 	local player = Players.LocalPlayer
@@ -90,7 +91,7 @@ return function()
 		gui:Destroy()
 		return
 	end
-	local HudText = require(hudText :: ModuleScript) :: typeof(require(ReplicatedStorage.DalbitPlayer.HudText))
+	local HudText = require(hudText :: ModuleScript) :: HudTextT
 	local ui = (loading :: Instance).Parent :: Instance
 	local kitLoading = loading :: Instance
 	local function look(name: string): any
