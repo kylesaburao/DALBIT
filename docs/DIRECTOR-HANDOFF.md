@@ -24,8 +24,14 @@ user asks the director to stop, or before the session ends or compacts.
 - **Subagent budget (the user):** 20 at once: b2 7, b3 6, b5 4, b4 2, b1 1 (b1 lent one to b2).
 - **New rules this session:** heavy runs once per merge candidate, implementers run none (BUILDER.md "Heavy runs");
   builders are ephemeral, future briefs name areas (DIRECTOR.md); Screen UI rules follow the HUD spec (rules.md).
-- **Next session:** brief 37 (food and drinks as tools, the plate bug; 33 answers), every deferred Play check
-  (each builder's file), and the HUD look review with captures for the user.
+- **Next session:** brief 37 (food and drinks as tools, the plate bug; 101 answers), every deferred Play check
+  (each builder file), and the HUD look review with captures for the user.
+- **Bug deferred to next session (the user, 2026-11-01: "No, defer for next session"), food and ordering area
+  (DalbitFood):** "at the outdoor hallway in main floor, I ordered cloudline bingsu but I'm unable to pick it up, and
+  there's no hover animation over it". The user's capture, in MOONLIGHT: seated at a dark stone table under a slatted
+  canopy on the main floor's outdoor terrace, the bingsu on a white plate at the table's centre beside two copper
+  canisters and the tablet, with no outline. Find the table in the Plan first. Possibly the same family as brief 22
+  item 48 (Sky Garden hotteok arriving as empty plates).
 
 ## Previous live state (2026-11-01, end of the unattended session)
 
