@@ -26,6 +26,10 @@ user asks the director to stop, or before the session ends or compacts.
 - **Subagent pause (the user, 2026-10-31):** "Please do not permit the builders to spawn any more subagents",
   then "Pause until I say". Builders start no new subagents; the ones already running finish and get merged,
   then the builders wait. Lift only on the user's word.
+  - Pending after the pause (the user, 2026-10-31): new files start at 0 analyze diagnostics; the gate gets
+    Roblox type definitions (gate-tool change, studio/gates, unowned), then every file is rebaselined down and
+    this session's new files are fixed to 0 (b1: TipsyTracker 32, TipsyWalk 17, LifeJobs 20, TableJobs 2, the
+    Life* modules; b2: its new Food*/Menu* modules).
   - b1 at the pause: D4 ready on 31-b1-tipsy2 378c8490 (not merged; rebase onto main first, its diff vs main
     shows the pre-split Life files as D). It touches studio/player/client/Sprint.client.luau (player area,
     unowned; the director allowed it as the single WalkSpeed writer). Hiccup sound is a stand-in id 0: a

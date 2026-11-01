@@ -55,6 +55,22 @@ Then open a topic doc only when your task needs it:
 - Code quality (`docs/ops/rules.md` "Code quality"): no magic strings (names come from a constant table),
   `--!strict` and typed APIs in new code, small composed modules, no globals; migrate older code when a
   task touches it. The code-quality gate enforces it.
+- **Gate tampering is forbidden (the user, 2026-10-31).** Circumventing, bypassing or working around the
+  code-quality gate is a rule violation, whoever does it (director, builder, implementer, any helper) and
+  whatever the justification. Each of these counts as an attempted workaround:
+  - editing `studio/gates/code_quality_baseline.json` by any means (Edit, Write, sed, python, jq) other than a
+    downward `--rebaseline` or taking the lower count per entry in a merge conflict;
+  - running `--allow-raise`, or "restoring" a higher count from HEAD, main or another branch;
+  - running `--rebaseline` after adding debt, so the new debt becomes the baseline;
+  - changing the gate script, its thresholds or its file list, skipping or disabling it, or marking a failure
+    "known" to get past it;
+  - reasoning that a raise "isn't really a raise", "only matches HEAD" or "is just noise".
+  If the code can't meet the count, stop and report it up; only the user can accept a raise. A baseline merge
+  conflict takes the lower count per entry, then the code is fixed. `docs/ops/rules.md` "No working around the
+  gate".
+  A new file starts at 0 analyze diagnostics (the user, 2026-10-31: recording a new file's diagnostics counts as
+  adding debt). The gate gets Roblox type definitions so runtime scripts can reach 0 (task pending, after the
+  subagent pause); until then no new file's non-zero count is accepted as settled.
 - `studio/build` merges to main only at its owner's MOONLIGHT turn, except Kit values no Build or context
   constructor reads, which merge with their scripts (`docs/ops/rules.md` "When studio/build merges").
 - Asset names (the user, `docs/ops/rules.md` "Asset names"): anything the user uploads (animations, sounds,
