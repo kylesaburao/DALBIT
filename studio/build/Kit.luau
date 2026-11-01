@@ -12518,15 +12518,15 @@ Kit.Celeb = {
 			tilt = 15,
 		},
 		-- the arm held out while a card is in the hand (brief 23 item 14): the holder's own client plays anim (the
-		-- uploaded HoldFoodChest, studio/anim/out/tools: the right forearm level in front of the chest; 0 until its
-		-- upload, when the arm hangs and the card hangs at the side) looped at priority (an Enum.AnimationPriority
+		-- uploaded HoldFoodChest, Kit.Npc.Anim's, studio/anim/out/tools: the right forearm level in front of the chest;
+		-- a 0 id leaves the arm hanging and the card at the side) looped at priority (an Enum.AnimationPriority
 		-- name, above the emotes' and dances' Action, as the glass in hand's is), faded in and out over fade seconds.
 		-- hand: the R15 right hand's turn in the character's frame in that hold, degrees in CFrame.Angles order, and
 		-- wrist: its pitch at the wrist from the forearm, degrees; both HoldFoodChest's rest key (studio/anim/anims/
 		-- sets/tools.py HOLD_HAND and HOLD_WRIST, turned through anims.rig.fk; the breath moves the hand under 2
 		-- degrees), so the server's grip turns the card to face ahead once the hand is in the hold
 		hold = {
-			anim = 0,
+			anim = Kit.Npc.Anim.HoldFoodChest,
 			priority = "Action2",
 			fade = Kit.Emotes.FadeTime,
 			hand = { 104.39, 12.93, -40.14 },
