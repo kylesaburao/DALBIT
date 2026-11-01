@@ -6,8 +6,8 @@
 -- Colour. Each grill piece is a slab Part under Workspace.DalbitFood/Grills/<GrillKey> carrying Grill.encode's
 -- attributes; the server places and turns it, TableDetail (TableDetailClient) builds the meat on a near one, and this
 -- colours only what TableDetail built and the slabs: every frame each near piece's meat (TableDetail.live.pieces) has its
--- parts recoloured by their FoodSide (1 or 2) and FoodRole with FoodTone.part at that side's stage (Grill.stage, on the
--- server's clock), in the slab's meat class (MeatClassAttribute; the ramp's first class where it has none); a slab with
+-- parts recoloured by their FoodSide (1 or 2) and FoodRole with FoodTone.part at Grill.look's stages (the up side its
+-- top, the down side its edge, on the server's clock), in the slab's meat class (MeatClassAttribute; the ramp's first class where it has none); a slab with
 -- no meat on it takes its up side's tone, every frame within ColourRange of the camera and every
 -- Kit.Food.Detail.ScanSeconds farther off.
 -- Smoke and sizzle (client-local). For a grill with pieces near the camera, its table's Smoke ParticleEmitter (tagged
@@ -15,15 +15,16 @@
 -- (1 + SmokeLift x Grill.smoke) and the table's sizzle fader (its SizzleRef ObjectValue) at SizzleSeated x
 -- (1 + SizzleLift x Grill.sizzle); when its last piece goes both are put back (the fader at SizzleSeated while anyone
 -- sits at the table, SizzleRest otherwise, as SeatResponse sets it). A grill with no emitter or fader is skipped.
--- Clicks (Interact.click): a mouse click or a tap on the world, seated at a table and within Reach. A click on a model
+-- Clicks (Interact.click), only while the hand is off (the character's Hand.ATTR.HandOn unset: the hand client,
+-- HandClient, takes every click, tap and key at a table, 6b3): a mouse click or a tap on the world, within Reach. A click on a model
 -- TableDetail built (or a held copy) finds its TableKey and ItemId and the entry they name (TableItems.find); one on a
 -- grill piece's slab or the meat on it (TableDetail.live.slabOf) finds the piece. A raw meat plate places a piece (Grill
 -- ("place", key, id)), a piece on the grill flips it, or takes it to the player's plate once both sides are done or it
--- has burnt ("flip", "take"); with an empty hand food on the table (a dish, a taken piece) is picked up with
--- chopsticks, a glass or a bottle is picked up (Act ("pick", key, id)). Holding food or a glass, a click bites or sips; holding a
+-- has burnt ("flip", "take"); a pick is the hand's alone (Remotes.Hand). Holding food or a glass, a click bites or sips; holding a
 -- bottle, a click on another diner's glass pours. ToastModifier held with a glass in hand, a click starts the toast;
 -- ToastKey does too; DropKey puts the held item back. The server checks every act; the gesture (Grill, Eat, Drink,
--- Pour) plays at once on the player's own Animator, seated or not, at AnimPriority, once.
+-- Pour) plays at once on the player's own Animator, seated or not, at AnimPriority, once; never while the hand is on
+-- (the IK hand is the motion, C2's keyed parts).
 -- The toast. ToastCue (cueServerTime, centre, members, { anim, clink }): at the cue a player among the members plays
 -- the Toast, and every client sounds the clink at the centre (an AudioPlayer wired to an AudioEmitter on a carrier part
 -- of its own, rolling off as a table's sizzle, kept Clink_life seconds).
@@ -40,7 +41,9 @@ local player = Players.LocalPlayer
 local folder = script.Parent
 local config = folder:WaitForChild("Eat") -- Kit.Food.Eat.ConfigName
 local tonesConfig = folder:WaitForChild("Tones") -- FoodModels.publishTones
+local HAND_MODULE = "Hand" -- ReplicatedStorage.DalbitFood.Hand, the hand's names
 local Grill = require(folder:WaitForChild("Grill"))
+local Hand = require(folder:WaitForChild(HAND_MODULE))
 local FoodTone = require(folder:WaitForChild("FoodTone"))
 local Interact = require(folder:WaitForChild("Interact"))
 local TableDetail = require(folder:WaitForChild("TableDetail"))
@@ -137,8 +140,8 @@ local function colourSlab(slab: BasePart, piece, now: number)
 	if not class then
 		return
 	end
-	local stage, fraction = Grill.stage(piece, 3 - piece.down, now, grillCfg)
-	local colour3, materialName = FoodTone.part(tones, class, "tone", stage, fraction)
+	local look = Grill.look(piece, now, grillCfg)
+	local colour3, materialName = FoodTone.part(tones, class, "tone", look.top, look.topFraction)
 	slab.Color = colour3
 	if materialName then
 		slab.Material = material(materialName)
@@ -153,10 +156,12 @@ local function colour(model: Model, piece, now: number, class: string?)
 	if not class then
 		return
 	end
+	-- the up side shows the look's top, the down side its edge (a one-sided side shows its cooked face on both)
+	local look = Grill.look(piece, now, grillCfg)
+	local up = 3 - piece.down
 	local stage, fraction = {}, {}
-	for side = 1, 2 do
-		stage[side], fraction[side] = Grill.stage(piece, side, now, grillCfg)
-	end
+	stage[up], fraction[up] = look.top, look.topFraction
+	stage[piece.down], fraction[piece.down] = look.edge, look.edgeFraction
 	for _, c in colouredParts(model) do
 		local s = stage[c.side]
 		if s then
@@ -432,7 +437,16 @@ local function send(intent)
 	end
 end
 
+-- the hand client has the table: FoodClient sends no act of its own
+local function handOn(): boolean
+	local character = player.Character
+	return character ~= nil and character:GetAttribute(Hand.ATTR.HandOn) == true
+end
+
 local function click(position: Vector2 | Vector3)
+	if handOn() then
+		return
+	end
 	local character = player.Character
 	local camera = workspace.CurrentCamera
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -461,7 +475,7 @@ end
 
 local DROP, TOAST = Enum.KeyCode[cfg("DropKey")], Enum.KeyCode[cfg("ToastKey")]
 UserInputService.InputBegan:Connect(function(input, processed)
-	if processed then
+	if processed or handOn() then
 		return
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then

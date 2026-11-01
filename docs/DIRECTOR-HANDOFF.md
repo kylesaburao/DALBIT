@@ -11,11 +11,19 @@ user asks the director to stop, or before the session ends or compacts.
 - **Session resumed 2026-11-01 in unattended mode** (`docs/prompts/director-resume-unattended.md`). All six places
   are open in the MCP (MOONLIGHT, TestPlace, TestPlace2 to 5); none missing.
 - **Rojo is running and connected (the user confirmed all six):** 34872 main → MOONLIGHT, 34874 TestPlace
-  `../k-bbq-roblox-testplace` at e233f3f2 (b1 wave3, moved this session), 34873 TestPlace2 e77093e5 (6b3-b2 integration pass, moved this session), 34875 TestPlace3 670386f7 (b6-kit5, lent to b6 for one Play run), 34876 TestPlace4
-  9ddc0554 (b4-cq-callers, moved this session), 34877 TestPlace5 76c0247e (b3-skyclock; back with b5); plus the main auto-pull. Each test checkout serves its untracked
+  `../k-bbq-roblox-testplace` at 57706425 (b1 skyswitch, moved this session), 34873 TestPlace2 b2356a66 (6b3-b2 with Play fixes, moved this session), 34875 TestPlace3 d230a5ee (b6-kit5 rework, Play 6/6; back with b3; it may only move FORWARD to a commit that keeps both KitPalette paths, i.e. main after b6's turn), 34876 TestPlace4
+  4a08ea40 (b4-staffspeech, moved this session), 34877 TestPlace5 d845644a (b5-s5, moved this session); plus the main auto-pull. Each test checkout serves its untracked
   `testplace.project.json` (placeId pinned). If the session ends, these background shells stop with it.
 - **Builders b1 to b6 running** as the director's background `builder` subagents, restarted from their
   `docs/builders/<name>.md`, with the unattended rules and each other's ids. A new director starts fresh ones.
+- **Close-out (the user, 2026-11-01: "Stop with Brief 31 done and MOONLIGHT in publishable state. Get all other
+  work in-flight done as well, naturaly with no early exit or speed up."):** every builder finishes its in-flight
+  items normally and starts nothing new (`closeout.txt` rules, copied here): MOONLIGHT order b2's 6b3-F turn, then
+  b6's turn (b6-cq, plus kit5 and clubrig only if Play-checked), then one combined Play run, then the user is told
+  it's ready to publish. Each builder updates its file and sends "FINAL <name>".
+- **No step 7 or 8 this session (the user, 2026-11-01: "Do not start the step 7 or step 8 architecture work in
+  this session").** The approval stands for later. b5's two started branches are unmerged: uncommitted files in worktrees
+  `k-bbq-roblox-b5-s7-sky` (SkyRain) and `k-bbq-roblox-b5-s8-lifts` (LiftButtons, LiftCalls); nothing on main.
 - **Held for the user:** none.
 - **b5's architecture steps 7 and 8 approved (the user, 2026-11-01: "Step 7 and Step 8 approved."):** SkyDerive and
   SkyRain (b6 moves NightGlow), and the Lifts split (LiftState, LiftCalls, LiftTickets; LiftBuild.light to
@@ -33,6 +41,8 @@ user asks the director to stop, or before the session ends or compacts.
   removes the serial chain from run_suites.py and runs one full suite). The pool lock is on main (4be464e0). All
   four owners' parts are on main (b2 c78b8317, b4 b6b5ba0e and 87bba37c, b1 with b3 bfedc2a8; kit.sh writes no
   copy); one stub source, b1's `studio/npc/tests/kitload.luau` (b3 and b4 wrap it next). b6-nochain is on main (5615998e): no serial chain, every suite in parallel; full suite 134/0 in 235 s.
+- **b3: FINAL.** On main: b3-debt (1bd3df13), throwtypes, the kit fix and kit_arg over kitload, b3-skyclock (sky clock
+  and owner names; Play 5/5 on TestPlace5). b3.md at aa8c3b42 lists the next steps. Nothing running.
 - **b1:** wave3 on main at c3b3b657 (wave2, visit leave, pose runaway fix, celeb guard fixes, walla, StaffSpeech
   optional action; TestPlace Play run by playtest a34beb2d; full suite 137/0). Open from Play: long Greet walks from
   the lift get Stuck on a second visit; a 1.7 s pose/action overlap. Bug 6 and step 2 wait on 6b3-b2.
@@ -41,9 +51,11 @@ user asks the director to stop, or before the session ends or compacts.
   user's yes was conditional on that cause). Now on the Kit test fix and ClubNames callers.
 - **b5:** b5-34 (brief 34, bug 8's panel) on main at 8e9f773c after its TestPlace5 Play run (7/7 pass, a new
   Sonnet playtest agent), full suite 114/114, gate pass. Now on section-4 branches.
-- **b2 (brief 31):** 6b3-b2 at e77093e5 (jobsany, main, Soban fix, FoodMeat 2→0; targeted suites 68/0; gate RATCHET
-  DOWN ONLY) is on TestPlace2. Next: its Play run alongside the full suite → fixes → main → 6b3-F turn. b6-cq
-  (with kit4) gated at f91c5097, waits for its turn after b2's.
+- **b2 (brief 31):** 6b3-b2 on main at c305a18e (hand and IK arm, pick-up at tables, trays, grill clock, tablets,
+  per-table isolation; second TestPlace2 Play run passed; full suite 162/0; mock 5 same). **6b3-F MOONLIGHT turn
+  RELEASED to b2** (F3 shot glasses, +352 parts, Building only; expected diff at 946cac14 checked by the director: 53
+  commits, none missing). Then b6's turn, then the combined Play run, then the publish-ready notification.
+  Deferred: tablets at the Soban and eight grill tables show MENU (no number plate; a build change).
 - **Brief 31 (the priority; the user wants MOONLIGHT publish-ready, with our Play runs kept):** b2's 6b3-b2 at 8492803b
   (P1 merged; not on main, not played; TestPlace2 still at fcfd84dd; b2.md "Next integration pass"). Next integration pass: b1's LifeJobs fix 31-b1-jobsany 640dc7fa, main 08a469d7 or later, the Soban
   setting fix (BuildNames.GrillTables.SobanSetting) and FoodMeat's two FromName lines; then the gate, a downward

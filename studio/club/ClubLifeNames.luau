@@ -21,7 +21,8 @@
 --   ClubLifeNames.Class.<c>   -- class names made or checked (IsA)
 --   ClubLifeNames.Module.<m>  -- the other folders' modules ClubLifeDeps waits for by name, and their folders; the
 --                             -- sky's NightCount, found by name on first use (ClubLifeB2BLoop); ClubNames (the club's
---                             -- shared names, ClubLifeDeps, ClubLights and ClubThrow wait for it); ClubZone and
+--                             -- shared names, ClubLifeDeps, ClubLights and ClubThrow wait for it); LifeNames (the
+--                             -- house life's names, whose Module.StaffSpeech ClubLifeDeps finds); ClubZone and
 --                             -- ClubThrowNames, which ClubThrow waits for; the LIGHTS cues' names and values,
 --                             -- which ClubLights waits for
 --   ClubLifeNames.Phase.<p>   -- the guest set's phases: Wait, In, Deck, Out (ClubLifeGuest)
@@ -75,7 +76,7 @@ ClubLifeNames.Inst = keyed({
 	"SkySync",
 	"Head",
 })
-ClubLifeNames.Class = keyed({ "Configuration", "Folder", "BindableEvent", "Seat" })
+ClubLifeNames.Class = keyed({ "Configuration", "Folder", "BindableEvent", "Seat", "ModuleScript" })
 ClubLifeNames.Module = keyed({
 	-- the build's data
 	"DalbitBuild",
@@ -105,6 +106,7 @@ ClubLifeNames.Module = keyed({
 	"ClubSpots",
 	"SeatGroups",
 	"Clubbers",
+	"LifeNames",
 	-- the sky's, found on first use
 	"NightCount",
 })
@@ -118,6 +120,6 @@ ClubLifeNames.Change = table.freeze({ New = "new" })
 ClubLifeNames.Cue = table.freeze({ Drop = "drop" })
 ClubLifeNames.Base = keyed({ "Idle" })
 ClubLifeNames.Side = table.freeze({ North = "N" })
-ClubLifeNames.Warn = keyed({ "DropPayload", "NightClock" })
+ClubLifeNames.Warn = keyed({ "DropPayload", "NightClock", "StaffSpeech" })
 
 return table.freeze(ClubLifeNames)

@@ -43,10 +43,15 @@ type ClubDanceT = typeof(require(ServerScriptService.DalbitClub.ClubDance))
 type ClubThrowNamesT = typeof(require(ReplicatedStorage.DalbitClub.ClubThrowNames))
 type ClubThrowT = typeof(require(ServerScriptService.DalbitClub.ClubThrow))
 
--- the club's folder (one name in ServerScriptService and ReplicatedStorage) and its modules this script finds, by their
--- own names, written once here: the club's names tables (ClubNames, ClubLifeNames) live inside that folder, so they
--- can't name the way to it; ClubThrowNames names ClubThrow
-local CLUB, CLUB_DANCE, CLUB_THROW_NAMES = "DalbitClub", "ClubDance", "ClubThrowNames"
+-- the club's folder (one name in ServerScriptService and ReplicatedStorage): ClubNames.Inst.DalbitClub, ClubNames
+-- required by its static path (ReplicatedStorage.DalbitClub.ClubNames; the server has the place's tree at start), nil
+-- (warned once where it is needed) when the club is not in the place. Its modules this script finds, by their own
+-- names, written once here: ClubThrowNames names ClubThrow
+local clubLoaded, clubFolder = pcall(function(): string
+	return require(ReplicatedStorage.DalbitClub.ClubNames).Inst.DalbitClub
+end)
+local CLUB: string? = if clubLoaded then clubFolder else nil
+local CLUB_DANCE, CLUB_THROW_NAMES = "ClubDance", "ClubThrowNames"
 
 -- the player system's folder in ReplicatedStorage and its names module, by their own names (written once here;
 -- PlayerNames.Folder owns the first)
@@ -142,7 +147,7 @@ local function noSticks() end
 -- toggles while they are held
 local function sticks(player: Player): () -> ()
 	local character = player.Character
-	local club = ServerScriptService:FindFirstChild(CLUB)
+	local club = if CLUB ~= nil then ServerScriptService:FindFirstChild(CLUB) else nil
 	local module = if club ~= nil then club:FindFirstChild(CLUB_DANCE) else nil
 	local remove = noSticks
 	if character ~= nil and module ~= nil then
@@ -261,9 +266,9 @@ end
 
 -- the club's ClubThrow module, found by its names table at each throw (nil, warned once, while either is missing)
 local function clubThrow(): ModuleScript?
-	local shared = ReplicatedStorage:FindFirstChild(CLUB)
+	local shared = if CLUB ~= nil then ReplicatedStorage:FindFirstChild(CLUB) else nil
 	local namesModule = if shared ~= nil then shared:FindFirstChild(CLUB_THROW_NAMES) else nil
-	local server = ServerScriptService:FindFirstChild(CLUB)
+	local server = if CLUB ~= nil then ServerScriptService:FindFirstChild(CLUB) else nil
 	if namesModule == nil or not namesModule:IsA("ModuleScript") or server == nil then
 		warnOnce("no DalbitClub ClubThrowNames or server folder, so throws are dropped")
 		return nil

@@ -5698,12 +5698,24 @@ Grills       ServerScriptService.DalbitFood.Tables tags an invisible Part
              the trench's sections (Communal_1 to 11, built by Build); each
              has a GrillKey, a GrillSize (Kit.Food.Grill.Capacity) and its
              seats. The grill is a shared pure model (ReplicatedStorage.
-             DalbitFood.Grill): each piece's two sides cook by their seconds
-             down (Thin 10 s a side, Thick 40, burnt after CharDelay), the
-             server keeps each piece as one slab Part (its state as
+             DalbitFood.Grill, with GrillPiece, GrillCuts, GrillFlare,
+             GrillGrate and GrillChef; 6b3-C): an order is 2 long strips,
+             each cut into 4 with the scissors (one click a cut); each
+             piece's two sides cook by their seconds down (about 20 s a
+             side, burnt about 20 s past done), flipped by placing it again;
+             doneness shows by look and sound only. A grill holds 8 slots
+             at a 6-top, 4 at a 2-top or a trench section (a strip takes
+             4). Fatty cuts flare up about every 2 min (pieces there burn
+             twice as fast; water puts it out, else it dies after 10 s);
+             burnt pieces dirty the grate and a server swaps it (SwapGrate).
+             Garlic and mushrooms are GRILL items laid as their own dish
+             (Kit.Food.Table.SideRecipe); kimchi comes from the banchan.
+             The server keeps each piece as one slab Part (its state as
              attributes) under Workspace.DalbitFood/Grills/<key>, and every
              client colours it (FoodTone over the eight meat Palette
-             entries). NPC diners place, flip and take now and then and
+             entries). The table's stew pot (Stew) holds 8 spoonfuls,
+             boils one away a minute and takes back 2 from a splash of
+             water. NPC diners place, flip, cut and take now and then and
              sometimes burn one; a passing server may help.
 Detail       The server holds a table's setting and food as data: TableItems
              entries (Configurations, no parts) under Workspace.DalbitFood/
@@ -5716,8 +5728,9 @@ Detail       The server holds a table's setting and food as data: TableItems
 Setting      An unsat grill table's empty setting (TableSetting chunks; the
              trench's and the west soban's SettingOf parts) holds its
              cutlery set and no food or drink (brief 22 item 36): at each
-             place a plate, chopsticks on their rest, a spoon, a rice bowl
-             and a water cup, empty; at a grill table's ends the table
+             place a plate, chopsticks on their rest, a spoon, a rice bowl,
+             a water cup and an empty shot glass beside it toward the diner
+             (Props.places); at a grill table's ends the table
              number, the napkin and utensil boxes, two empty shot glasses,
              the call button and the menu card (a 2-top: a bud vase, the
              number and the call button; the trench: its places alone).
@@ -5849,13 +5862,61 @@ House        Service (one job queue) carries Order, Bill, Visit, Cook,
              back, never turned on the way. A seat in no seat group orders
              and asks for the check as a one-seat table whose area is its
              place.
-Eating       Seated, a click picks up food with chopsticks, a glass or a
-             bottle (FoodClient; Eat on the server owns HeldItem, HeldKind,
-             SipAt and the welded Held model); each click bites or sips; a
-             bottle pours into another diner's glass; R puts it back. The
-             toast (LeftAlt and a click, or T) raises every glass at the
-             table on one cue with one clink at the centre (Toast);
-             ToastDone fires for 6c.
+Hand         Seated, or standing still within Kit.Food.Open.Reach of an
+             Open table, the mouse moves the arm (HandClient: an IK arm,
+             never an animation; HandOn and HandKey on the character, set by
+             the server). The hand is the cursor and carries its utensil:
+             tongs for raw meat, chopsticks for cooked food, banchan and
+             rice, a spoon for stew and soups, or the glass itself. Click
+             to pick, click to place (nothing held down); right-click puts
+             it back; one thing in hand. With an empty hand only what it
+             would pick gets a thin brass outline; holding something, every
+             valid spot glows faintly (C1's spots under
+             Workspace.DalbitFood/Spots/<key>, Spots and SettingSpots). A
+             click on no valid spot ticks softly (HandTick), a missed grab
+             clicks (HandMissed). The remotes Hand, HandResult, HandAim
+             and Tablet (Hand.REMOTE) are made and checked by HandServer;
+             the hand replicates to every client (HandInterp). LEFT-HANDED
+             (Kit.Settings) reaches with the left arm. Contract:
+             docs/detail-notes/6b/interfaces.md C1 to C8.
+Eating       Move the hand to your own head and click to eat or sip (on a
+             phone, tap your character); on another diner's head it feeds
+             them. Every food takes several bites and empties in steps
+             (Kit.Food.Eat.Bites: 2, a wrap 3, rice 5; a shared dish gives
+             6 portions). A lettuce leaf on your plate with meat on it
+             folds into a wrap. Food goes back to the table when you stand;
+             a drink stays in your hand (Eat on the server owns HeldItem,
+             HeldKind, SipAt and the welded Held model). The toast (T, or
+             LeftAlt and a click) raises what each diner holds on one cue
+             with one clink at the centre (Toast); ToastDone fires for 6c.
+Drinks       Hold the click over a glass to pour (EatDrinks, PourRules,
+             Kit.Food.Pour): a shot glass fills in about 1 s, a beer glass
+             in about 2; holding 0.5 s past full spills a puddle (the Spill
+             recipe) that a server wipes (WipeSpill), and the 3rd spill in a
+             meal costs 5 MOON. A swig drinks from the soju bottle; a shot
+             of soju poured into a beer makes a somaek. A beer order brings
+             a brown bottle and beer glasses (Kit.Food.Table.DrinkLay),
+             any other drink the soju bottle and shot glasses. A steel water
+             bottle on the table fills cups, puts out a flare-up, thins the
+             stew and works as a chaser; burnt pieces and stems go in the
+             scrap dish. Drinks feed Tipsy (ServerStorage.DalbitFood Drink
+             and Chaser events; studio/player TipsyTracker).
+Tray         A server carries the order's real items on a walnut tray
+             (FoodBus.trayFor, then setDown at the table; two trays a trip,
+             Kit.Food.Tray), and Delivered lays them at their spots.
+Cards        Every ordering screen (the MENU panel at grill tables, bars,
+             the cart and lounges) and the MOON panel's SHOP list items as
+             cards: the item's real model (FoodModels through FoodRecipes)
+             in a ViewportFrame at a three-quarter view, turning while the
+             cursor or a finger is over it, over its name and its price or
+             - count + (MenuCard, MenuCardLayout, MenuCardModel;
+             Kit.Food.Menu.Card). Tapping a picture adds one; ORDER sends
+             everything picked. A shop card shows OWNED or WORN.
+Sounds       The table's sounds are library picks (Kit.Sound.Assets; the
+             list in docs/detail-notes/6b/6b3-sounds.md); none is uploaded.
+             The hand's two (Kit.Food.Hand.Sounds: HandTick, HandMissed)
+             play from HandClient and the hiccup from TipsyTracker; the rest
+             are named by use in Kit.Food.Sounds for their players to read.
 Events       ServerStorage.DalbitFood: MealComplete (a sitting ends after a
              served ticket and a bite), GiftDelivered, ToastDone, EatCall
              (the command bar's bridge to Eat in Play).
