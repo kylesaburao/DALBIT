@@ -225,6 +225,14 @@ test("post: beside each side of a rect, facing it", function()
 	near(HouseRules.slotApart(1, 1, 3, 4), 0.5, "a lone place in the middle either way")
 end)
 
+test("postRooms: the agent's room then a body's off a side; a body's alone nearer; none at a work top's stand", function()
+	-- an agent radius and a body's room of 2 each: a gap below 1 (half a body's room) is a work top's stand
+	eq(table.concat(HouseRules.postRooms(3, 2, 2), ","), "4,2", "gap 3: the agent's room, then a body's")
+	eq(table.concat(HouseRules.postRooms(1.5, 2, 2), ","), "2", "gap 1.5: a body's alone")
+	eq(table.concat(HouseRules.postRooms(1, 2, 2), ","), "2", "gap 1 (StandRoom / 2): a body's alone")
+	eq(#HouseRules.postRooms(0.9, 2, 2), 0, "a work top's stand: spacing alone")
+end)
+
 test("area: a split zone by its plan y, any other zone its own", function()
 	eq(HouseRules.area("Main.Dining", 155, CFG), "DiningSouth", "a core-side table")
 	eq(HouseRules.area("Main.Dining", 182, CFG), "DiningNorth", "a north table")

@@ -334,7 +334,7 @@ local function workLoop(r: Staffer)
 	end
 	local errand = work.errand and C.Errands[work.errand]
 	local pickupSpec = errand and PICKUPS[errand.pickup]
-	local pickup = pickupSpec and place(pickupSpec, 1, 1).at
+	local pickup = pickupSpec and place(pickupSpec, 1, 1, nil, r.name).at
 	-- the errand (Kit.Npc.Errands; a walk not tied to an order): a seat of one of its targets (picked evenly, then a seat
 	-- at random); from the post to the pickup, then carrying to the seat's first approach, a stay facing it, back to the
 	-- pickup and to the post (set onto it if that walk gives up), held there again. The legs between the post and the
@@ -440,7 +440,7 @@ local function staffMain(r: Staffer, look: any)
 		)
 		r.since = r.m.since
 		local pickup = PICKUPS[e.pickup]
-		r.pickup = if pickup then place(pickup, 1, 1).at else r.post.at
+		r.pickup = if pickup then place(pickup, 1, 1, nil, r.name).at else r.post.at
 		table.insert(S.servers, r)
 		walkerLoop(r, animateOnly)
 	else
@@ -472,7 +472,7 @@ local function spawnStaff()
 	for _, e in C.Staff do
 		local pickup = PICKUPS[e.pickup]
 		if pickup and not given[e.post] then
-			given[e.post] = { place(pickup, 1, 1).plan }
+			given[e.post] = { place(pickup, 1, 1, nil, e.name).plan }
 		end
 	end
 	for idx, e in C.Staff do
