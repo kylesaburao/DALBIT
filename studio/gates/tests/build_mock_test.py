@@ -55,6 +55,10 @@ def duplicate_kit_names(path):
     return {k: v for k, v in defs.items() if len(v) > 1}
 
 
+# ReplicatedStorage.DalbitFood's model modules the mock loads: FoodModels (the facade), the modules it composes and FoodTone
+FOOD_MODELS = ("FoodModels", "FoodModelKit", "FoodMeat", "FoodDishes", "FoodDrinks", "FoodPot", "FoodDevices", "FoodTone")
+
+
 def entries(repo=REPO):
     """The single owner of the mock's source list: one Luau table entry per source, keyed by its path under
     studio/build, for build_mock_test.luau's argument table (bundle) and the drivers that reuse its mock."""
@@ -65,9 +69,10 @@ def entries(repo=REPO):
     # are built from
     for name in ("ClubSpots", "SeatGroups", "Claims", "HostRules"):
         paths.append(os.path.join(repo, "studio", "npc", name + ".luau"))
-    # the tablets' facing check: the runtime's tablet model (keyed ../services/ReplicatedStorage/DalbitFood/...) and the
-    # context constructors, whose SkyGarden builds the jeongja's tablet place (keyed ../context/...)
-    for name in ("FoodModels", "FoodTone"):
+    # the tablets' facing check: the runtime's tablet model (keyed ../services/ReplicatedStorage/DalbitFood/...; FoodModels
+    # and the modules it composes, FOOD_MODELS) and the context constructors, whose SkyGarden builds the jeongja's tablet
+    # place (keyed ../context/...)
+    for name in FOOD_MODELS:
         paths.append(os.path.join(repo, "studio", "services", "ReplicatedStorage", "DalbitFood", name + ".luau"))
     # the bars' rules and the champagne tower's model: the towers' clearance and where a drink lays at the bars' seats
     for name in ("BarRules", "BarModels"):
