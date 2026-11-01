@@ -22,8 +22,10 @@
 -- TELEPORT. Every word is English
 -- (docs/ops/rules.md, "Screen UI") and goes through ReplicatedStorage.DalbitPlayer.HudText.
 -- The one edge panel open at a time (EdgeSlot.panel): the disc toggles it, another disc's panel closes it; it shows at
--- once (a plain Frame, no fade, so its controls take the pointer at once). The GUI is shown while the player is staff and closed if they stop being; everything the
--- panel makes is in the kit's scope, cleaned when this script goes.
+-- once (a plain Frame, no fade, so its controls take the pointer at once). The GUI is shown while the player is staff and
+-- closed if they stop being; when photo mode ends (Kit.PhotoMode.Attribute, the LocalPlayer's, clears) it is put back as
+-- the staff attribute says, since photo mode's hold (ReplicatedStorage.DalbitPlayer.PhotoHold) can't see this script
+-- turning it off while held. Everything the panel makes is in the kit's scope, cleaned when this script goes.
 -- The GUI is built in code (ResetOnSpawn false). Mirror of studio/sky/client/SkyPanel.client.luau in the project folder;
 -- Rojo maps it to ReplicatedStorage.DalbitSky.SkyPanel (a Script, RunContext Client).
 local Players = game:GetService("Players")
@@ -45,6 +47,8 @@ local PanelTeleport = require("./PanelTeleport")
 local PanelVersion = require("./PanelVersion")
 local O, R, S = N.Other, N.Request, PanelLayout.Section
 
+type KitApi = typeof(require(ReplicatedStorage.DalbitShared.Kit))
+
 local player = Players.LocalPlayer :: Player
 local sync = ReplicatedStorage:WaitForChild(N.Inst.SkySync)
 local panelCfg = sync:WaitForChild(N.Inst.Panel)
@@ -56,6 +60,8 @@ while player:GetAttribute(STAFF) ~= true do
 	player:GetAttributeChangedSignal(STAFF):Wait()
 end
 
+local Kit = require(ReplicatedStorage:WaitForChild(O.DalbitShared):WaitForChild(O.Kit)) :: KitApi
+local PHOTO: string = Kit.PhotoMode.Attribute -- the LocalPlayer's, true while photo mode is on
 local K = ReplicatedStorage:WaitForChild(O.DalbitDisplay):GetAttributes() :: PanelUi.Look
 local remote = sync:WaitForChild(P.Remote) :: RemoteEvent
 local titles = panelCfg:WaitForChild(N.Inst.TrackTitles) -- each track's title, by key
@@ -180,6 +186,13 @@ local function present()
 	end
 end
 ui.scope:add(player:GetAttributeChangedSignal(STAFF):Connect(present))
+-- photo mode turns every HUD off and back on as it found them: when it ends, the GUI is put back as the staff attribute
+-- says (it may have changed meanwhile); nothing is turned on while photo mode holds the HUD
+ui.scope:add(player:GetAttributeChangedSignal(PHOTO):Connect(function()
+	if player:GetAttribute(PHOTO) ~= true then
+		present()
+	end
+end))
 present()
 refresh()
 

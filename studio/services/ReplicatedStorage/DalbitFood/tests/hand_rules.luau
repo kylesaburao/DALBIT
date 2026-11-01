@@ -90,6 +90,14 @@ test("check: a contested grab: the second diner's pick of a held piece is Missed
 	eq(select(2, HandRules.check(A.Pick, facts({ gone = true }))), R.Gone)
 end)
 
+test("check: a pick off a shared dish with no portion left is Gone, plate or stew; one left still picks", function()
+	eq(select(2, HandRules.check(A.Pick, facts({ portionsLeft = 0 }))), R.Gone, "an emptied plate or pot")
+	eq(HandRules.check(A.Pick, facts({ portionsLeft = 1 })), true, "the last portion")
+	eq(HandRules.check(A.Pick, facts({ portionsLeft = nil })), true, "no shared dish (a glass, a rice bowl)")
+	local place = facts({ holding = I.Morsel, spotKind = K.Plate, room = 1, portionsLeft = 0 })
+	eq(HandRules.check(A.Place, place), true, "only a Pick reads it")
+end)
+
 test("check: the wrong spot or a full one is the soft tick (Spot)", function()
 	eq(select(2, HandRules.check(A.Place, facts({ holding = I.Glass, spotKind = K.Plate, room = 3 }))), R.Spot)
 	eq(select(2, HandRules.check(A.Place, facts({ holding = I.Glass, spotKind = K.Drink, room = 0 }))), R.Spot)
