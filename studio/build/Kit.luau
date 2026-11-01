@@ -8749,6 +8749,10 @@ Kit.Npc = {
 		SwigL = 99823929163811,
 		FeedTablemate = 127220326653335,
 		SpoonStew = 76536132034789,
+		-- the tools set (studio/anim/out/tools): the held food or drink's relaxed chest hold (brief 37 answer 94), the
+		-- Left one for LEFT-HANDED; both loop while a tool is out (Kit.Food.Tools.Anims)
+		HoldFoodChest = 107351782225926,
+		HoldFoodChestLeft = 89440505933468,
 	},
 	-- the once-off animations (studio/anim/README.md): played once per pick, from and back to the rest pose; the others
 	-- loop until the next pick
