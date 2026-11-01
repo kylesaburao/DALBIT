@@ -518,6 +518,89 @@ test("the legacy drop refuses a tool out: it is the tools' to put away or back",
 	eq(carried(w, me).entry, p, "still out")
 end)
 
+test("a glass whose Tool was destroyed while out never locks the table: the next pick stands", function()
+	local w = newWorld()
+	local me = player("a")
+	local glass = w.entry("SojuGlass", "Glass", { FoodItem = "Soju", Fill = 1 })
+	local piece = w.entry("Piece", "Piece", { Frozen = true, FoodItem = "Brisket" })
+	eq(w.api.handPick(me, KEY, glass.Name), true)
+	local old = carried(w, me).tool
+	old.gone = true -- destroyed with no Unequipped reaching the tools
+	w.clock += 1
+	local ok, why = w.api.handPick(me, KEY, piece.Name)
+	eq(why, nil, "no refusal")
+	eq(ok, true, "the pick stands")
+	eq(me.HeldKind, I.Piece, "the piece is in hand now")
+	eq(carried(w, me).entry, piece)
+	eq(glass.carried, me.owner, "the glass is still carried")
+	local tool = w.tools[#w.tools - 1]
+	eq(tool.carried.entry, glass, "the glass got a new Tool")
+	eq(tool.gone, nil)
+end)
+
+test("a tool held with no carried item left (its record gone) is cleared at the next pick, never Busy", function()
+	local w = newWorld()
+	local me = player("a")
+	local glass = w.entry("SojuGlass", "Glass", { FoodItem = "Soju", Fill = 1 })
+	local piece = w.entry("Piece", "Piece", { Frozen = true, FoodItem = "Brisket" })
+	eq(w.api.handPick(me, KEY, glass.Name), true)
+	toolsOf(w).forget(me.owner) -- the carried records go while the hand still holds the glass
+	eq(me.HeldKind, I.Glass, "still held")
+	w.clock += 1
+	local ok, why = w.api.handPick(me, KEY, piece.Name)
+	eq(why, nil, "no refusal")
+	eq(ok, true, "the pick stands")
+	eq(me.HeldKind, I.Piece)
+end)
+
+test("a hand-held glass that never became a Tool is adopted at the next pick, never Busy", function()
+	local w = newWorld()
+	local me = player("a")
+	me.player = false -- an NPC's pick: the glass is hand-held, no Tool
+	local glass = w.entry("SojuGlass", "Glass", { FoodItem = "Soju", Fill = 1 })
+	eq(w.api.handPick(me, KEY, glass.Name), true)
+	eq(glass.holder, me)
+	me.player = true -- now a player's hand, as a tool pick that failed half way leaves it
+	w.clock += 1
+	local other = w.entry("SojuGlass", "Glass", { FoodItem = "Beer", Fill = 1 })
+	local ok, why = w.api.handPick(me, KEY, other.Name)
+	eq(why, nil, "no refusal")
+	eq(ok, true, "the pick stands")
+	eq(glass.carried, me.owner, "the hand-held glass was carried as a tool")
+	eq(carried(w, me).entry, other, "the new glass is out")
+	eq(me.HeldKind, I.Glass)
+end)
+
+test("a hand-held glass that can't become a Tool leaves the hand (warned), never Busy", function()
+	local w = newWorld()
+	local me = player("a")
+	me.player = false
+	local glass = w.entry("SojuGlass", "Glass", { FoodItem = "Soju", Fill = 1 })
+	eq(w.api.handPick(me, KEY, glass.Name), true)
+	me.player = true
+	w.noTools = true
+	w.clock += 1
+	local bottle = w.entry("SojuBottle", "Bottle", { FoodItem = "Soju" })
+	local ok, why = w.api.handPick(me, KEY, bottle.Name)
+	eq(why, nil, "no refusal")
+	eq(ok, true, "the pick stands")
+	eq(me.HeldKind, I.Bottle, "the bottle is in hand")
+	eq(glass.holder, nil, "the glass left the hand")
+	eq(#w.warnings > 0, true, "warned")
+end)
+
+test("a Tool lost while out (ToolWorld's Destroying) clears the hand at once", function()
+	local w = newWorld()
+	local me = player("a")
+	local glass = w.entry("SojuGlass", "Glass", { FoodItem = "Soju", Fill = 1 })
+	eq(w.api.handPick(me, KEY, glass.Name), true)
+	local tool = carried(w, me).tool
+	tool.gone = true
+	toolsOf(w).unequip(me, tool)
+	eq(me.HeldKind, nil, "HeldKind cleared")
+	eq(w.api.heldOf(me), nil)
+end)
+
 test("Eat and Feed are no hand rows (answers 7, 8): Remotes.Hand refuses them", function()
 	eq(Eat.HAND[Hand.ACT.Eat], nil)
 	eq(Eat.HAND[Hand.ACT.Feed], nil)

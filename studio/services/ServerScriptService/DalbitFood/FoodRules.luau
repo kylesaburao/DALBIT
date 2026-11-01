@@ -77,10 +77,13 @@
 --                                                -- floor (or topZ when given); the top's own face is the lattice points
 --                                                -- (Step apart) within Tol of it joined to the nearest one through such
 --                                                -- points, so another top at its height nearby (the next lounger's side
---                                                -- table) is not on it; each radius gets the nearest point of that face
---                                                -- whose four footprint edges cast within Tol of the top and lie within
---                                                -- a Step of the face's extent, clear of taken ({ x, y, r }) and of the
---                                                -- spots before it: spots[i] { x, y, z, yaw (facing the seat) } or none;
+--                                                -- table) is not on it; each radius, the biggest first (a plate before
+--                                                -- the drinks; by index on a tie), gets the nearest Fine lattice point
+--                                                -- on that face (its nearest Step point on it, its own cast within Tol
+--                                                -- of the top) whose four footprint edges cast within Tol of the top and
+--                                                -- lie within a Step of the face's extent, clear of taken ({ x, y, r })
+--                                                -- and of the spots taken before it: spots[i] { x, y, z, yaw (facing the
+--                                                -- seat) } or none;
 --                                                -- no top: {};
 --                                                -- a top it found where no piece has a spot is no top ({}, nil), so the
 --                                                -- pieces go on as with none (topZ given: the spots it has)
@@ -282,40 +285,81 @@ end
 -- the lattice steps from a point to its four neighbours, by lattice index
 local NEIGHBOURS = table.freeze({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } })
 
--- seatSpots' cast points: a Step lattice round the seat within Reach ({ i, j (lattice index), k (the index as a key), x,
--- y, d, f }), nearest first, then the one most in front of the diner (seat.lx, seat.ly), then by x and y, so the order is
--- the same every time
+-- seatSpots' order of lattice points: nearest the seat first, then the one most in front of the diner, then by x and
+-- y, so the order is the same every time
+local function nearerFirst(a, b): boolean
+	if a.d ~= b.d then
+		return a.d < b.d
+	elseif a.f ~= b.f then
+		return a.f < b.f
+	elseif a.x ~= b.x then
+		return a.x < b.x
+	end
+	return a.y < b.y
+end
+
+-- a lattice point step * (i, j) off the seat ({ i, j, k (the index as a key), x, y, d (its distance), f (its lean away
+-- from the diner's front, seat.lx and seat.ly) })
+local function latticePoint(seat, i: number, j: number, step: number)
+	local dx, dy = i * step, j * step
+	return {
+		i = i,
+		j = j,
+		k = i .. "," .. j,
+		x = seat.x + dx,
+		y = seat.y + dy,
+		d = math.sqrt(dx * dx + dy * dy),
+		f = -(dx * (seat.lx or 0) + dy * (seat.ly or 0)),
+	}
+end
+
+-- seatSpots' cast points: a Step lattice round the seat within Reach, nearerFirst
 local function seatLattice(seat, cfg): { any }
 	local pts = {}
 	local n = math.floor(cfg.Reach / cfg.Step)
 	for i = -n, n do
 		for j = -n, n do
-			local dx, dy = i * cfg.Step, j * cfg.Step
-			local d = math.sqrt(dx * dx + dy * dy)
-			if d <= cfg.Reach then
-				table.insert(pts, {
-					i = i,
-					j = j,
-					k = i .. "," .. j,
-					x = seat.x + dx,
-					y = seat.y + dy,
-					d = d,
-					f = -(dx * (seat.lx or 0) + dy * (seat.ly or 0)),
-				})
+			local p = latticePoint(seat, i, j, cfg.Step)
+			if p.d <= cfg.Reach then
+				table.insert(pts, p)
 			end
 		end
 	end
-	table.sort(pts, function(a, b)
-		if a.d ~= b.d then
-			return a.d < b.d
-		elseif a.f ~= b.f then
-			return a.f < b.f
-		elseif a.x ~= b.x then
-			return a.x < b.x
-		end
-		return a.y < b.y
-	end)
+	table.sort(pts, nearerFirst)
 	return pts
+end
+
+-- the spots a piece may take on a top's own face: the Fine lattice points within Reach and a Step of the face's extent
+-- whose nearest Step lattice point is on the face, nearerFirst
+local function faceLattice(seat, face: { [string]: boolean }, ext, cfg): { any }
+	local pts = {}
+	local fine, step = cfg.Fine, cfg.Step
+	for i = math.ceil((ext.x0 - step - seat.x) / fine), math.floor((ext.x1 + step - seat.x) / fine) do
+		for j = math.ceil((ext.y0 - step - seat.y) / fine), math.floor((ext.y1 + step - seat.y) / fine) do
+			local p = latticePoint(seat, i, j, fine)
+			local near = math.floor(i * fine / step + 0.5) .. "," .. math.floor(j * fine / step + 0.5)
+			if p.d <= cfg.Reach and face[near] == true then
+				table.insert(pts, p)
+			end
+		end
+	end
+	table.sort(pts, nearerFirst)
+	return pts
+end
+
+-- the indices of radii, the biggest footprint first (by index on a tie), so a plate takes its room before the drinks
+local function biggestFirst(radii: { number }): { number }
+	local order = {}
+	for i in radii do
+		table.insert(order, i)
+	end
+	table.sort(order, function(a, b)
+		if radii[a] ~= radii[b] then
+			return radii[a] > radii[b]
+		end
+		return a < b
+	end)
+	return order
 end
 
 -- a top's own face: the lattice points level(x, y) says are on the top, joined to seed through such neighbours, as the
@@ -394,9 +438,11 @@ function FoodRules.seatSpots(seat, radii: { number }, cast: (number, number) -> 
 	end
 	local used = table.clone(taken)
 	local out = {}
-	for i, r in radii do
-		for _, p in pts do
-			local fits = face[p.k] == true
+	local spots = faceLattice(seat, face, ext, cfg)
+	for _, i in biggestFirst(radii) do
+		local r = radii[i]
+		for _, p in spots do
+			local fits = level(p.x, p.y)
 				and on(p.x + r, p.y)
 				and on(p.x - r, p.y)
 				and on(p.x, p.y + r)
