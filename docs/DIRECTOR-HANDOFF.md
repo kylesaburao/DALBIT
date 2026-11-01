@@ -41,10 +41,11 @@ user asks the director to stop, or before the session ends or compacts.
   removes the serial chain from run_suites.py and runs one full suite). The pool lock is on main (4be464e0). All
   four owners' parts are on main (b2 c78b8317, b4 b6b5ba0e and 87bba37c, b1 with b3 bfedc2a8; kit.sh writes no
   copy); one stub source, b1's `studio/npc/tests/kitload.luau` (b3 and b4 wrap it next). b6-nochain is on main (5615998e): no serial chain, every suite in parallel; full suite 134/0 in 235 s.
-- **b6's MOONLIGHT turn RELEASED** (b6-cq with kit5 KitPalette, clubrig, the Shot port; full suite 164/0): Building
+- **b6's MOONLIGHT turn DONE** (writer; main 3115165f; sums 0ba14621: Building 55,740, Context 38,757; District
+  StreetSound only; locks and joints pass; backups deleted. Follow-up: docs/STATE.md's snapshot totals lag the new
+  sums). Was released (b6-cq with kit5 KitPalette, clubrig, the Shot port; full suite 164/0): Building
   Portal/Garden +264 lounger tables and five Source-only script refreshes; Context +15 city-screen parts; District
-  StreetSound Source only. Three DalbitFood tests moved onto the kit_source chunk (b2's OK). After it: b2's combined
-  Play run, then the publish-ready notification.
+  StreetSound Source only. Three DalbitFood tests moved onto the kit_source chunk (b2's OK). Now: b2's combined Play run on MOONLIGHT, then the publish-ready notification.
 - **b3: FINAL.** On main: b3-debt (1bd3df13), throwtypes, the kit fix and kit_arg over kitload, b3-skyclock (sky clock
   and owner names; Play 5/5 on TestPlace5). b3.md at aa8c3b42 lists the next steps. Nothing running.
 - **b1:** wave3 on main at c3b3b657 (wave2, visit leave, pose runaway fix, celeb guard fixes, walla, StaffSpeech
