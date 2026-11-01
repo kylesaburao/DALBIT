@@ -3,19 +3,18 @@
 -- centre (Kit.Food.Place.CardBottom up), its question (MessageTextSize) over two equal choices (PlaceWords.cardSize):
 -- the yes lit as primary (SWITCH or JOIN, answer 9), the keep in the grey cancel fill. PlaceClient decides when it
 -- shows and what a choice does; this module draws it. It scales with the HUD (SettingsRules.scale of the viewport).
--- The drawing seam: the two choices come from the dependency `choice` (the shared chips, ReplicatedStorage.DalbitPlayer.
--- HudChips, once they are wired in; PlaceCard.standIn draws today's flush chips with their rings until then).
+-- The two choices come from the dependency `choice`: PlaceCard.chips, the shared chips (ReplicatedStorage.DalbitPlayer.
+-- HudChips), is the one PlaceClient passes.
 --
 --   PlaceCard.new(playerGui, kit, deps) -> Card   deps: HudText, SettingsRules, choice (a Choice), onYes, onKeep
 --   card.show(words)                  the card for PlaceWords.Card `words`, sized and shown
 --   card.hide()                       hides it
 --   card.destroy()                    removes it and its connections
---   PlaceCard.standIn(HudText, D) -> Choice   today's chips: the yes a flush chip with its lit ring and lit word, the
---                                     keep the cancel fill (Kit.Display.CancelFillTransparency over Led) once Kit has it,
---                                     else the button face with its resting ring
+--   PlaceCard.chips(HudChips, HudNames) -> Choice   the shared chips: the yes a Footer chip lit (answer 9: lit means
+--                                     primary), the keep a Cancel chip (the grey cancel fill)
 -- A Choice is (parent, kind, onActivated) -> Handle: kind one of PlaceCard.KIND (Yes, Keep); a Handle is { root, text }.
 -- Values: Kit.Food.Place (CardBottom, DisplayOrder, AskHeight), Kit.Display (PanelPadding, SectionGap, RowGap,
--- ChipHeight, CornerRadius, ReferenceHeight, Button, ButtonTransparency, Led, CancelFillTransparency).
+-- ChipHeight, CornerRadius, ReferenceHeight).
 -- ModuleScript at ReplicatedStorage.DalbitFood.PlaceCard. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/PlaceCard.luau in the project folder.
 local PlaceWords = require("./PlaceWords")
@@ -40,7 +39,6 @@ local KIND = PlaceCard.KIND
 
 local GUI_NAME, CARD_NAME, ROW_NAME = "DalbitPlaceCard", "Card", "Buttons"
 local CENTRE = 0.5
-local ROUND = UDim.new(CENTRE, 0)
 
 local function corner(inst: GuiObject, radius: UDim)
 	local c = Instance.new("UICorner")
@@ -48,27 +46,19 @@ local function corner(inst: GuiObject, radius: UDim)
 	c.Parent = inst
 end
 
-function PlaceCard.standIn(HudText: any, D: any): Choice
+function PlaceCard.chips(HudChips: any, HudNames: any): Choice
 	return function(parent: Instance, kind: Kind, onActivated: () -> ()): Handle
 		local lit = kind == KIND.Yes
-		local button = HudText.new(
-			"TextButton",
-			parent,
-			{ text = "", role = if lit then HudText.Role.Primary else HudText.Role.Secondary }
-		) :: TextButton
-		local cancel = not lit and type(D.CancelFillTransparency) == "number"
-		button.BackgroundColor3 = if cancel then D.Led else D.Button
-		button.BackgroundTransparency = if cancel then D.CancelFillTransparency else D.ButtonTransparency
-		button.BorderSizePixel = 0
-		button.AutoButtonColor = false
-		corner(button, ROUND)
-		HudText.ring(button, if lit then HudText.RingRole.Lit else HudText.RingRole.Rest)
-		-- the button's own signal: it goes with the button
-		button.Activated:Connect(onActivated)
+		local chip = HudChips.chip(parent, {
+			text = "",
+			kind = if lit then HudNames.ChipKind.Footer else HudNames.ChipKind.Cancel,
+			state = if lit then HudNames.State.Lit else HudNames.State.Rest,
+			onActivated = onActivated,
+		})
 		return {
-			root = button,
+			root = chip.root,
 			text = function(text: string)
-				HudText.text(button, text)
+				HudChips.text(chip, text)
 			end,
 		}
 	end
