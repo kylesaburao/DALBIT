@@ -9252,6 +9252,10 @@ Kit.Npc.ArriveEntryWait = 5
 -- an arriving party not out of the lift by now (a lift call, its guests' entry, the doors' settle and a walk, each at
 -- its longest) is failed and removed, so none waits in Arrive for ever (seconds)
 Kit.Npc.ArriveLimit = Kit.Npc.LiftWait + Kit.Npc.ArriveEntryWait + Kit.Lifts.SettleHold + Kit.Npc.WalkPatience
+-- the longest a leaving party gathers in its floor's lift hall before it calls a lift without the guests still on
+-- their way (seconds; LifeLeave, HouseRules.lateGuests): two walks' patience, from a table across the floor and through
+-- a crowd. The guests still walking at it stay where they are and are removed with the party
+Kit.Npc.LeaveGatherLimit = 2 * Kit.Npc.WalkPatience
 -- the food loop's hooks in Life (phase 6b1): a seated guest whose table has no food on it chats where it would eat; a
 -- diner's grill gesture holds this many seconds before the next pick
 Kit.Npc.NoFoodAnim = "Chat"

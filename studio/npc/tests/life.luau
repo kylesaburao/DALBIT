@@ -193,6 +193,24 @@ test("regroup: all done, a few seconds after the first, or failed", function()
 	eq(HouseRules.regroup({ nil, { ok = true, at = 5 } } :: any, 2, 9, W), "Arrived", "the first there need not be member 1")
 end)
 
+test("lateGuests: none before the limit; at it the members still walking, whether or not anyone got there", function()
+	local L = 90
+	local gathered: { any } = {}
+	for i = 1, 12 do
+		gathered[i] = if i == 7 then nil else { ok = true, at = 20 }
+	end
+	eq(#HouseRules.lateGuests(gathered, 12, 10, 99.9, L), 0, "under the limit: the party still waits")
+	local late = HouseRules.lateGuests(gathered, 12, 10, 100, L)
+	eq(#late, 1, "at the limit: one late")
+	eq(late[1], 7, "the member still walking (a seated one never started)")
+	late = HouseRules.lateGuests({}, 3, 0, 90, L)
+	eq(table.concat(late, ","), "1,2,3", "nobody there and the limit up: all late, so the party never waits for ever")
+	late = HouseRules.lateGuests({ { ok = false, at = 5 }, nil, { ok = true, at = 6 } } :: any, 3, 0, 1e6, L)
+	eq(table.concat(late, ","), "2", "a failed walk is done, not late")
+	eq(#HouseRules.lateGuests({}, 0, 0, 1e6, L), 0, "no members: none late")
+	eq(HouseRules.regroup({ gathered[1] }, 1, 100, math.huge), "Arrived", "the rest, all done, go on")
+end)
+
 test("spread: rows across the direction, each next row further along it", function()
 	same(HouseRules.spread({ 0, 0 }, { 0, 2 }, 5, 2, 3), "(2,0) (0,0) (-2,0) (1,2) (-1,2)",
 		"facing north: across runs west; the second row of two centred")

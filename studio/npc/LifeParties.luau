@@ -13,12 +13,14 @@
 --                             -- (HouseRules.takeLook); a party with its people given (a.members) is a fixed party:
 --                             -- a visit's counts a.size, sits a.seated in a.zones, is kept; its fans' counts nowhere
 --   LifeParties.removeParty(p, keepGuests) -- out of the books: claims, jobs, the host's queue, its lift tickets, its
---                             -- visit (Celeb.gone); its guests go too unless a lift takes them
+--                             -- visit (Celeb.gone); its guests go too unless a lift takes them, and always the guests
+--                             -- its walk out went on without (p.lateGuests, LifeLeave)
 --   LifeParties.finishArrival(p) -- hand an arrival's lift ticket back (ticket.done)
 --   LifeParties.despawn(m), handOver(m, guests) -- a guest gone (its claims, held food and look freed), or handed to
 --                             -- the street (StreetGuests.hand)
 --   LifeParties.setWants(p, make, together) -- a new walk for every guest (make(m, k) its want); together: in formation
 --                             -- (NpcWalk.party, the party's id the seed)
+--   LifeParties.results(p)    -- each guest's end of the party's walk: index -> { ok, at } once done (HouseRules.regroup's)
 --   LifeParties.verdict(p, now, wait) -- the walk's verdict (HouseRules.regroup), wait seconds after the first got there
 --   LifeParties.prune(p)      -- guests whose build failed, whose body is gone, lost or off every floor leave
 --   LifeParties.loss(p, why)  -- a celebrity visit's party losing members or leaving other than by its walk out: warned
@@ -278,6 +280,11 @@ local function removeParty(p: Party, keepGuests: boolean?)
 			despawn(m)
 		end
 	end
+	if p.lateGuests ~= nil then
+		for _, m in p.lateGuests do
+			despawn(m)
+		end
+	end
 end
 
 -- a new walk for every guest: make(m, k) gives guest k's want. together: the party walks it together, in formation
@@ -303,16 +310,21 @@ local function setWants(p: Party, make: (Member, number) -> WantRecord, together
 	end
 end
 
--- the party's walk verdict (HouseRules.regroup), wait seconds after the first guest got there
-local function verdict(p: Party, now: number, wait: number): string?
-	local results = {}
+-- each guest's end of the party's walk (its want of this epoch, once done): index -> { ok, at }
+local function results(p: Party): { [number]: { ok: boolean, at: number } }
+	local out = {}
 	for i, m in p.members do
 		local w = m.want
 		if w and w.epoch == p.epoch and w.done then
-			results[i] = { ok = w.ok, at = w.at }
+			out[i] = { ok = w.ok, at = w.at }
 		end
 	end
-	return HouseRules.regroup(results, #p.members, now, wait)
+	return out
+end
+
+-- the party's walk verdict (HouseRules.regroup), wait seconds after the first guest got there
+local function verdict(p: Party, now: number, wait: number): string?
+	return HouseRules.regroup(results(p), #p.members, now, wait)
 end
 
 -- whether an entered guest's body is off every floor (further than FloorBand from each: fallen out of the house)
@@ -432,6 +444,7 @@ LifeParties.newFixedParty = newFixedParty
 LifeParties.newParty = newParty
 LifeParties.removeParty = removeParty
 LifeParties.setWants = setWants
+LifeParties.results = results
 LifeParties.verdict = verdict
 LifeParties.offFloors = offFloors
 LifeParties.prune = prune
