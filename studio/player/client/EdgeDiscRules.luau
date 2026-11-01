@@ -1,0 +1,60 @@
+--!strict
+-- The right-edge disc's look rules (EdgeDisc, docs/detail-notes/36/hud-components.md "EdgeDisc"; the HUD spec's
+-- design-system 5.8): pure Luau on plain values, no Roblox API, driven by the offline tests
+-- (studio/player/tests/edge_disc.luau).
+-- A disc is unavailable while its client says so (its ring and icon at the disabled strength, no hover, no motion);
+-- else lit while its panel is open (its ring Lit, its icon Primary, no motion); else hovered by the mouse (its ring
+-- at the hover strength, its icon Primary, no motion); else at rest (its ring Rest, its icon in the resting text role),
+-- its ring glow breathing or pulsing by its motion unless the player has reduce motion on.
+-- API:
+--   EdgeDiscRules.Ring.<r>    the ring's looks: Rest, Hover, Lit, Unavailable
+--   EdgeDiscRules.look(state, hovered, motion, reduce) -> Look: { ring: Ring, icon: HudNames.State, motion }
+--                             state a HudNames.State (Rest, Lit, Unavailable); icon the icon's state (Lit Primary,
+--                             Rest Secondary, Unavailable Disabled); motion the one the glow runs now: Still unless at
+--                             rest with Breathe or Pulse and reduce off
+--   EdgeDiscRules.period(motion, breathe, pulse) -> number?: seconds of one glow cycle for a motion (breathe for Breathe,
+--                             pulse for Pulse; nil for Still), with Kit.Display's BreathePeriod and PulsePeriod passed in
+-- ModuleScript at ReplicatedStorage.DalbitPlayer.EdgeDiscRules. Mirror of studio/player/client/EdgeDiscRules.luau in
+-- the project folder.
+local HudNames = require("./HudNames")
+
+local Motion = HudNames.Motion
+
+local State = HudNames.State
+
+export type Ring = "Rest" | "Hover" | "Lit" | "Unavailable"
+
+local Ring: { Rest: Ring, Hover: Ring, Lit: Ring, Unavailable: Ring } = table.freeze({
+	Rest = "Rest" :: Ring,
+	Hover = "Hover" :: Ring,
+	Lit = "Lit" :: Ring,
+	Unavailable = "Unavailable" :: Ring,
+})
+
+export type Look = { ring: Ring, icon: HudNames.State, motion: HudNames.Motion }
+
+local EdgeDiscRules = {}
+
+EdgeDiscRules.Ring = Ring
+
+function EdgeDiscRules.look(state: HudNames.State, hovered: boolean, motion: HudNames.Motion, reduce: boolean): Look
+	if state == State.Unavailable then
+		return { ring = Ring.Unavailable, icon = State.Unavailable, motion = Motion.Still }
+	elseif state == State.Lit then
+		return { ring = Ring.Lit, icon = State.Lit, motion = Motion.Still }
+	elseif hovered then
+		return { ring = Ring.Hover, icon = State.Lit, motion = Motion.Still }
+	end
+	return { ring = Ring.Rest, icon = State.Rest, motion = if reduce then Motion.Still else motion }
+end
+
+function EdgeDiscRules.period(motion: HudNames.Motion, breathe: number, pulse: number): number?
+	if motion == Motion.Breathe then
+		return breathe
+	elseif motion == Motion.Pulse then
+		return pulse
+	end
+	return nil
+end
+
+return table.freeze(EdgeDiscRules)
