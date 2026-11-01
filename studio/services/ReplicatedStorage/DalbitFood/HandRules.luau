@@ -11,6 +11,9 @@
 --   HandRules.handKey(seated, open) -> key?    the table the hand is on (C2's HandOn and HandKey): the table you sit at
 --                                      (a grill's or a tablet place's key, spots or none), else an Open table you stand
 --                                      still within reach of, else none
+--   HandRules.reaches(distance, reach) -> boolean   whether a picked entry is within reach (Kit.Food.Eat.Reach) of the
+--                                      diner: a table key can span a zone (Eclipse_1, a lounge), so its access alone
+--                                      doesn't bound the pick; an unknown distance does not reach
 --   HandRules.check(act, facts) -> ok, reason?   the order every act is judged in: alive, the table's access (TABLE_ACTS,
 --                                      when facts.class is given; HandServer judges it before dispatch, an NPC is trusted),
 --                                      the hand (Pick and the scissors need it empty: Busy; the others need it full:
@@ -102,6 +105,10 @@ function HandRules.handKey(seated: string?, open: string?): string?
 		return seated
 	end
 	return open
+end
+
+function HandRules.reaches(distance: number?, reach: number): boolean
+	return distance ~= nil and distance <= reach
 end
 
 function HandRules.check(act: string, f: Facts): (boolean, string?)

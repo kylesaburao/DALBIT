@@ -101,7 +101,11 @@ local function newWorld()
 	function world.kindOf(e)
 		return e.attrs.FoodKind
 	end
-	function world.distance()
+	-- a diner with a pos (a zone key's booth) is that far from an entry along the line; any other within reach
+	function world.distance(c, e)
+		if c.pos ~= nil then
+			return math.abs(e.pos - c.pos)
+		end
 		return 1
 	end
 	function world.level(e)
@@ -416,6 +420,30 @@ test("pick a glass whole and place it on a free drink spot; the spot then counts
 	local ok, why = w.api.handPlace(me, KEY, "Drink_1")
 	eq(ok, false)
 	eq(why, R.Spot, "a full spot is the soft tick")
+end)
+
+test("a zone key (Eclipse_1): a drink at another booth is out of reach; one at your own booth lifts", function()
+	local w = newWorld()
+	local zone = "Eclipse_1"
+	local me = diner("a")
+	me.seat, me.pos = zone, 0
+	local theirs = w.entry("SojuGlass", "Glass", nil, CFG.Reach + 5)
+	local mine = w.entry("SojuGlass", "Glass", nil, CFG.Reach / 2)
+	theirs.key, mine.key = zone, zone
+	local ok, why = w.api.handPick(me, zone, theirs.Name)
+	eq(ok, false, "another booth's drink")
+	eq(why, R.Reach, "out of reach")
+	eq(theirs.holder, nil, "it stays there")
+	eq(w.api.handPick(me, zone, mine.Name), true, "your own booth's drink")
+	eq(me.HeldKind, I.Glass)
+end)
+
+test("a grill table's diner reaches across the table: a pick at the far side lifts", function()
+	local w = newWorld()
+	local me = diner("a")
+	me.pos = 0
+	local glass = w.entry("SojuGlass", "Glass", nil, CFG.Reach)
+	eq(w.api.handPick(me, KEY, glass.Name), true, "at the reach's edge")
 end)
 
 test("one thing in hand: a second pick is Busy", function()
