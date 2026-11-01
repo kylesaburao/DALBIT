@@ -1,6 +1,6 @@
 --!strict
 -- Food's shared state (part of the food loop; its owner is Food.server, which makes the one State and hands it to its
--- modules): each table's record, a grill's or a tablet place's, and each player's meal. Pure, no requires.
+-- modules): each table's record, a grill's or a tablet place's, and each player's meal and tab. Pure, no requires.
 --
 --   FoodState.new() -> State
 --   State.tables[key]           the raw record or nil (a read that makes nothing: the served place, the tablet sync)
@@ -8,7 +8,15 @@
 --   FoodState.drop(st, key)     forgets the key's record (a tablet place built again or gone)
 --   FoodState.reset(st)         forgets every table's record (a new Building); meals stay
 --   State.meals[player]         the player's meal (FoodMeals makes and ends it; FoodHooks and FoodMoves read it)
---   FoodState.newMeal(key, t)   a meal begun at time t (seconds) at the table `key`
+--   State.tabs[player]          the player's tab at a tablet place beside their grill meal while its place holds (bug 1,
+--                               decision B: FoodFollow.plan); a Meal record with its own orders, check and panel. Only
+--                               with a meal beside it. FoodMeals makes, folds, promotes and ends it; FoodHooks and
+--                               FoodMoves reach it by mealAt
+--   FoodState.newMeal(key, t)   a meal (or a tab) begun at time t (seconds) at the table `key`
+--   FoodState.mealAt(st, player, key) -> Meal?   the player's record at the table `key`: their meal, else their tab
+--   FoodState.fold(meal, tab)   the tab's served trays, items and bites join the meal (a tab that followed the player
+--                               back to the meal's table, or ended beside it); the meal's panel signatures go, so its
+--                               orders and gifts are sent again
 -- Types: TableState, Meal, State.
 local FoodState = {}
 
@@ -52,10 +60,11 @@ export type Meal = {
 export type State = {
 	tables: { [string]: TableState },
 	meals: { [Inst]: Meal },
+	tabs: { [Inst]: Meal },
 }
 
 function FoodState.new(): State
-	return { tables = {}, meals = {} }
+	return { tables = {}, meals = {}, tabs = {} }
 end
 
 function FoodState.stateOf(st: State, key: string): TableState
@@ -100,6 +109,27 @@ function FoodState.newMeal(key: string, t: number): Meal
 		lastAt = t,
 		sent = nil,
 	}
+end
+
+function FoodState.mealAt(st: State, player: Inst, key: string): Meal?
+	local meal = st.meals[player]
+	if meal ~= nil and meal.key == key then
+		return meal
+	end
+	local tab = st.tabs[player]
+	if tab ~= nil and tab.key == key then
+		return tab
+	end
+	return nil
+end
+
+function FoodState.fold(meal: Meal, tab: Meal)
+	meal.served += tab.served
+	meal.bites += tab.bites
+	for itemKey, n in tab.items do
+		meal.items[itemKey] = (meal.items[itemKey] or 0) + n
+	end
+	meal.sent, meal.giftSent = nil, nil
 end
 
 return table.freeze(FoodState)

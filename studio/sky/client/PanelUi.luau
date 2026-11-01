@@ -34,7 +34,8 @@
 --   ui.actions(parent, labels, onPress) -> { Chip }   card-footer actions two to a row in an equal grid
 --     (HudChips.pair; an odd last one alone across the row), each calling onPress(its index)
 --   PanelUi.split(list) -> { string }   a list the server publishes as one comma-joined attribute
---   PanelUi.WORDS                  the panel's own words: its headings, the tools' actions and box, the states it shows
+--   PanelUi.WORDS                  the panel's own words: its headings, the tools' actions and box, the states it shows,
+--                                  and BUILD before the header's build version (PanelVersion)
 -- Types: PanelValues, Look, Comps, Chip, List, Section (what each section's module returns), Ui, HudTextApi and the
 -- components' Api types.
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelUi. Mirror of studio/sky/client/PanelUi.luau in the project folder.
@@ -203,6 +204,7 @@ PanelUi.WORDS = table.freeze({
 	Stop = "Stop",
 	Live = "Live",
 	Lights = "Lights",
+	Build = "Build",
 })
 
 function PanelUi.split(list: string): { string }
