@@ -28,8 +28,10 @@
 -- Handles hold only connections on their own instances, so root:Destroy() ends them.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudTracks. Mirror of studio/player/client/HudTracks.luau in the project
 -- folder.
+local HudIcons = require("./HudIcons")
 local HudLayout = require("./HudLayout")
 local HudLook = require("./HudLook")
+local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 
 local N = HudLook.Name
@@ -52,6 +54,7 @@ export type Tabs = {
 	labels: { string },
 	buttons: { TextButton },
 	texts: { TextLabel },
+	crescents: { [number]: Frame },
 	selected: number?,
 	ghosted: { [string]: boolean },
 	unavailable: { [string]: boolean },
@@ -140,6 +143,20 @@ local function paintTabs(tabs: Tabs)
 	end
 end
 
+-- the crescent (HudIcons moon, the small size, Disabled) a ghost tab shows before its label, made the first time
+local function crescent(tabs: Tabs, index: number, shown: boolean)
+	local made: Frame? = tabs.crescents[index]
+	if made ~= nil then
+		made.Visible = shown
+	elseif shown then
+		tabs.crescents[index] = HudIcons.new(
+			tabs.buttons[index],
+			HudIcons.Name.moon,
+			{ size = HudNames.IconSize.S, role = HudText.Role.Disabled }
+		)
+	end
+end
+
 local function tabButton(inner: Frame, label: string, index: number, columns: number): (TextButton, TextLabel)
 	local tabH, gap = HudLook.number(N.TabHeight), HudLook.number(N.TrackPadding)
 	local xs, xo, ws, wo = HudLayout.tabSpan(index, columns, gap)
@@ -183,6 +200,7 @@ function HudTracks.tabs(parent: Instance?, opts: TabsOptions): Tabs
 		labels = table.clone(opts.labels),
 		buttons = {},
 		texts = {},
+		crescents = {},
 		selected = nil,
 		ghosted = if opts.ghost ~= nil then table.clone(opts.ghost) else {},
 		unavailable = if opts.unavailable ~= nil then table.clone(opts.unavailable) else {},
@@ -200,6 +218,9 @@ function HudTracks.tabs(parent: Instance?, opts: TabsOptions): Tabs
 				opts.onSelect(i, label)
 			end
 		end)
+	end
+	for i, label in tabs.labels do
+		crescent(tabs, i, tabs.ghosted[label] == true)
 	end
 	if opts.selected ~= nil then
 		HudTracks.select(tabs, opts.selected)
@@ -224,9 +245,6 @@ function HudTracks.select(tabs: Tabs, index: number)
 	tabs.selected = index
 	paintTabs(tabs)
 end
-
--- the crescent a ghost tab shows beside its label: drawn by HudIcons once that module lands (see the report)
-local function crescent(_tabs: Tabs, _index: number, _shown: boolean) end
 
 function HudTracks.ghost(tabs: Tabs, label: string, ghosted: boolean)
 	local index = table.find(tabs.labels, label)
