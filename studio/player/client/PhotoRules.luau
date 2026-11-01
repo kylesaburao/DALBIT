@@ -1,3 +1,4 @@
+--!strict
 -- Photo mode's arithmetic and bookkeeping (phase 5q; studio/player/client/PhotoCamera.client.luau): pure Luau on plain
 -- numbers and duck-typed tables, so the client runs it on Instances and the offline tests
 -- (studio/player/tests/photo.luau) drive it on stand-ins. Angles are radians.
@@ -34,15 +35,21 @@ end
 
 -- the look turned by a drag of (dx, dy) at rate k per unit (right turns right, down looks down), the pitch kept within
 -- pitchMax of level
-function PhotoRules.look(yaw: number, pitch: number, dx: number, dy: number, k: number, pitchMax: number)
-	: (number, number)
+function PhotoRules.look(
+	yaw: number,
+	pitch: number,
+	dx: number,
+	dy: number,
+	k: number,
+	pitchMax: number
+): (number, number)
 	return yaw - dx * k, math.clamp(pitch - dy * k, -pitchMax, pitchMax)
 end
 
 -- the PHOTO disc's look and whether it responds: in a lift car (inCar) the `off` look (its word's text role and its
 -- ring's ring role) and no press; else the `rest` look and a press. Returns the text role, the ring role and whether
 -- it responds.
-type Look = { role: string, ring: string }
+export type Look = { role: string, ring: string }
 function PhotoRules.disc(inCar: boolean, rest: Look, off: Look): (string, string, boolean)
 	local l = if inCar then off else rest
 	return l.role, l.ring, not inCar
@@ -94,8 +101,12 @@ end
 
 -- the core UI's state by type (get(t) for each of types), then all of it off (set(all, false)); coreBack puts each
 -- type back as it was
-function PhotoRules.coreOff(types: { any }, get: (any) -> boolean, set: (any, boolean) -> (), all: any)
-	: { [any]: boolean }
+function PhotoRules.coreOff(
+	types: { any },
+	get: (any) -> boolean,
+	set: (any, boolean) -> (),
+	all: any
+): { [any]: boolean }
 	local was = {}
 	for _, t in types do
 		was[t] = get(t)
