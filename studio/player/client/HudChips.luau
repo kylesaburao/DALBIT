@@ -9,10 +9,11 @@
 --     default Chip), `state` (State, default Rest), `accent?` (a Color3 replacing the lit LED: the ring while lit and
 --     the fill), `fill?` (true: the accent at AccentFillTransparency inside), `ink?` (true: an InvertInk face instead
 --     of the glass), `height?` (px; default ChipHeight), `size?` (the label's HudText.Size; default Chip), `key?` (a
---     HudChips.key cap after the label, RowGap apart: photo mode's UP [E]), `onActivated?`. `root` is a TextButton;
---     `icon` and `key` are the drawn icon and cap when asked for. Corners fully round. Shapes: Chip `height` tall,
---     ChipPaddingX each side of its label, as wide as its content (AutomaticSize X); RowAction RowActionWidth wide,
---     label centred; Footer and Cancel its parent's width, label centred (Cancel: the CancelFill face and a matching
+--     HudChips.key cap after the label, RowGap apart: photo mode's UP [E]), `face?` (the label's HudText.Face; default
+--     Hud; World for an in-world chip, the tablet's MENU button; the key cap and icon keep theirs), `onActivated?`.
+--     `root` is a TextButton; `icon` and `key` are the drawn icon and cap when asked for. Corners fully round.
+--     Shapes: Chip `height` tall, ChipPaddingX each side of its label, as wide as its content (AutomaticSize X);
+--     RowAction RowActionWidth wide, label centred; Footer and Cancel its parent's width, label centred (Cancel: the CancelFill face and a matching
 --     border, the label lit); Square `height` square, an icon only.
 --     States: Rest ring Rest, text Secondary; Lit ring Lit (or the accent), text Primary; Unavailable ring and text
 --     Disabled, not Active or Interactable. No hover change (the spec has none on chips). A key cap's ring follows the
@@ -55,6 +56,7 @@ export type ChipOptions = {
 	height: number?,
 	size: string?,
 	key: string?,
+	face: HudText.Face?,
 	onActivated: (() -> ())?,
 }
 
@@ -263,7 +265,7 @@ function HudChips.chip(parent: Instance?, opts: ChipOptions): Chip
 	local icon = iconOf(root, opts.icon, TEXT_ROLE[State.Rest])
 	local onActivated = opts.onActivated
 	local size = if opts.size ~= nil then opts.size else HudText.Size.Chip
-	local words = label(root, { text = if opts.text ~= nil then opts.text else "", size = size })
+	local words = label(root, { text = if opts.text ~= nil then opts.text else "", size = size, face = opts.face })
 	words.LayoutOrder = 1
 	words.Visible = kind ~= ChipKind.Square
 	local key: Key? = nil
