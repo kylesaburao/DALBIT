@@ -3330,6 +3330,22 @@ keep only what is theirs. studio/gates/tests/screen_text_test.py checks
 offline that no screen client makes or sets text (its size and line
 height too) outside HudText (the 3D
 displays' lines in LiftClient are marked "3D display" and skipped).
+Tipsy indicator (brief 37 answers 116 to 123 and 127 to 129;
+ReplicatedStorage.DalbitPlayer.TipsyIndicator, a Client Script, its geometry
+TipsyIndicatorRules, its values Kit.Food.Tipsy.Indicator): a small quiet
+mark in the screen's bottom-left corner, ScreenMargin in, clear of the edge
+discs, the hotbar and the menu; on a touch screen (last input a touch) it
+stands ScreenMargin above Roblox's thumbstick (TouchGui's resting thumbstick
+ring, or Indicator.TouchClear before the touch controls exist). HudIcons' glass at IconSmall (18 px) in the
+Secondary role (55%), no plate, inside a thin ring (the glass's own stroke)
+that is the tipsy meter: empty sober, full at SPINNING, filling clockwise
+from the top as drinks count and draining as they wear off. Under it a row
+of four 4 px dots, one lit (Primary) per level reached. It fades in at the
+first counted drink and out when sober; as a dot lights or goes out the
+glass and ring brighten to full for about a second (not under reduce
+motion). Not interactive; hidden in photo mode with every HUD. It reads the
+local player's state from TipsyClient (level and changed for the dots, the
+meter's amount and activeChanged for the ring and its showing).
 Sky panel (staff only; phase 5d, DECISIONS 5d-19): staff are the place's
 owner (the creating user, or the creating group's owner) and the members of
 Roblox group 802018614 (Kit.Atmosphere.Staff), not phase 6's roleplay staff.
