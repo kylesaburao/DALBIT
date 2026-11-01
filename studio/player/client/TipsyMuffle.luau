@@ -13,7 +13,10 @@
 -- Kit.PhotoMode.Attribute), then breathe with the screen sway (TipsyFxRules.swayPhase), and the result is set on every
 -- chain and the legacy effects (TipsyMuffleSound turns it into dB). A clear muffle bypasses the filter and echo and
 -- disables the legacy effects; settled clear, the frame disconnects and nothing runs per frame. The frame builds no
--- tables or closures. The echo keeps its class's own delay and feedback; only its wet level is set.
+-- tables or closures. Each echo (the chain's AudioEcho and the legacy EchoSoundEffect) gets its shape once, when made:
+-- Kit.Food.Tipsy.Muffle.EchoDelay as its delay (seconds, which both classes take: AudioEcho.DelayTime and
+-- EchoSoundEffect.Delay) and EchoFeedback as its feedback (the 0 to 1 share both classes take); each frame sets only
+-- its wet level.
 -- API:
 --   start(legacy) -> Muffle     starts the muffle on the Mixer's legacy SoundGroup
 --   muffle.wrap(wire)           puts the muffle in front of the output a Wire feeds (TipsyMuffleChains.wrap)
@@ -72,6 +75,8 @@ local function legacyEffects(group: SoundGroup): Legacy
 	eq.Parent = group
 	local echo = Instance.new("EchoSoundEffect")
 	echo.Name = NAMES.LegacyEcho
+	echo.Delay = M.EchoDelay
+	echo.Feedback = M.EchoFeedback
 	echo.WetLevel = ENGINE.MinDb
 	echo.Enabled = false
 	echo.Parent = group
@@ -107,6 +112,8 @@ local function chainApi(onBuild: (filter: AudioFilter, echo: AudioEcho) -> ()): 
 			filter.FilterType = FILTER
 			local echo = Instance.new("AudioEcho")
 			echo.Name = NAMES.Echo
+			echo.DelayTime = M.EchoDelay
+			echo.Feedback = M.EchoFeedback
 			onBuild(filter, echo)
 			local inner = wire(NAMES.Wire, filter, echo, echo)
 			local out = wire(NAMES.Wire, echo, output, echo)
