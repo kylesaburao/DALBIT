@@ -4,7 +4,7 @@
 -- environment (plain stand-ins for script, require, Color3, Enum, Vector3, CFrame and Instance), so
 -- the constructors run as written. Run from the repo root:
 --   luau studio/gates/tests/joints_shell_test.luau -a "$(cat studio/build/Plan.luau)" \
---     "$(cat studio/build/Kit.luau)" "$(cat studio/build/Build/Facade.luau)" "$(cat studio/build/Build/Stair.luau)" \
+--     "$(python3 studio/gates/kit_source.py)" "$(cat studio/build/Build/Facade.luau)" "$(cat studio/build/Build/Stair.luau)" \
 --     "$(git show cc8efee:studio/build/Build/Facade.luau)" "$(git show cc8efee:studio/build/Build/Stair.luau)"
 -- The last two (the constructors before the fixes) give the "before" numbers each fix is checked
 -- against; without them only the "after" checks run.
