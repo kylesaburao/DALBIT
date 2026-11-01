@@ -82,10 +82,7 @@ local function cardWords(look: Look, parts: Parts, card: TextButton, face: MoonA
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	words.Parent = card
 	if face.crescent then
-		local crescent = parts.icon(words, ICON.Moon, ICON_SIZE.Medium)
-		if crescent ~= nil then
-			look.place(crescent, words)
-		end
+		look.place(parts.icon(words, ICON.Moon, ICON_SIZE.Medium), words)
 	end
 	for _, l in face.lines do
 		cardLine(look, words, l)
@@ -101,15 +98,13 @@ local function cardButton(b: Frame, into: Frame, c: MoonRules.Card, parts: Parts
 	card.BackgroundTransparency = if face.glass then D.ButtonTransparency else 1 -- a missing card: its ring alone
 	card.BorderSizePixel = 0
 	look.corner(card, look.cardCorner)
-	HudText.ring(card, face.ring)
+	parts.ring(card, face.state)
 	look.padAll(card, look.rowGap)
 	cardWords(look, parts, card, face)
 	if face.star then
 		local star = parts.icon(card, ICON.Star, ICON_SIZE.Small)
-		if star ~= nil then
-			star.AnchorPoint = Vector2.new(1, 0)
-			star.Position = UDim2.fromScale(1, 0) -- the top right corner, RowGap in (the card's padding)
-		end
+		star.AnchorPoint = Vector2.new(1, 0)
+		star.Position = UDim2.fromScale(1, 0) -- the top right corner, RowGap in (the card's padding)
 	end
 	look.place(card, into)
 	look.connect(
@@ -123,19 +118,14 @@ local function cardButton(b: Frame, into: Frame, c: MoonRules.Card, parts: Parts
 	)
 end
 
--- HOLD under the grid, full width: lit while the tapped card is in hand, a tap puts it away; dimmed with none tapped
+-- HOLD under the grid, full width: lit while the tapped card is in hand, a tap puts it away; Unavailable with none
+-- tapped (the footer takes no taps then)
 local function holdRow(b: Frame, parts: Parts, picked: MoonRules.Card?, draw: Draw)
-	local look = draw.look
-	local w = draw.state.panelW - 2 * look.panelPad
-	local hold = parts.footer(b, draw.V.Hold, w, MoonAlbumFace.hold(picked))
-	look.connect(
-		b,
-		hold.Activated:Connect(function()
-			if picked ~= nil then
-				draw.send(HOLD_ACTION, if picked.held then nil else picked.id)
-			end
-		end)
-	)
+	parts.footer(b, draw.V.Hold, MoonAlbumFace.hold(picked), function()
+		if picked ~= nil then
+			draw.send(HOLD_ACTION, if picked.held then nil else picked.id)
+		end
+	end)
 end
 
 function MoonAlbumTab.render(b: Frame, draw: Draw)
@@ -150,7 +140,7 @@ function MoonAlbumTab.render(b: Frame, draw: Draw)
 		look.note(b, ROLE.Secondary, V.NothingOwned)
 		return
 	end
-	local parts = MoonAlbumParts.standIn(look)
+	local parts = MoonAlbumParts.new(look)
 	local cardW, cardH = MoonRules.grid(state.panelW - 2 * look.panelPad, V) -- centred, any slack split either side
 	local nextSection = look.sections(b)
 	for _, s in album do

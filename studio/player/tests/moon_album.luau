@@ -4,6 +4,7 @@
 -- their own words (W, Kit.MoonPanel's shape). Run from the repo root:
 --     luau studio/player/tests/moon_album.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+local HudNames = require("../client/HudNames")
 local MoonAlbumFace = require("../client/MoonAlbumFace")
 local MoonRules = require("../client/MoonRules")
 
@@ -27,7 +28,7 @@ end
 
 -- the tests' own words
 local W = { Missing = "?", Collected = "GOT", DateFormat = "!%Y-%m-%d", SetFormat = "%d/%d", HeldCard = "Card" }
-local KIND, HOLD, ROLE, RING = MoonAlbumFace.Kind, MoonAlbumFace.Hold, MoonAlbumFace.Role, MoonAlbumFace.Ring
+local KIND, ROLE, STATE = MoonAlbumFace.Kind, MoonAlbumFace.Role, HudNames.State
 
 local stars = MoonRules.stars({
 	{ id = "seoah", name = "HAN SEOAH" },
@@ -49,18 +50,18 @@ local function find(sections: { MoonRules.AlbumSection }, id: string): MoonRules
 	error("no card " .. id)
 end
 
-test("names: every name is its own key, and the roles are HudText's", function()
-	for _, names in { KIND, HOLD, ROLE, RING } do
+test("names: every name is its own key", function()
+	for _, names in { KIND, ROLE } do
 		for k, v in names do
 			eq(v, k, "name " .. k)
 		end
 	end
 end)
 
-test("face: a missing card is its faint ring round the large Missing glyph, no glass, no marks", function()
+test("face: a missing card is Unavailable round the large Missing glyph, no glass, no marks", function()
 	local f = MoonAlbumFace.face(find(album(nil), "suzu"), false, W)
 	eq(f.kind, KIND.Missing, "kind")
-	eq(f.ring, RING.Disabled, "the faint ring")
+	eq(f.state, STATE.Unavailable, "Unavailable")
 	eq(f.glass, false, "no glass")
 	eq(f.star, false, "no star")
 	eq(f.crescent, false, "no crescent")
@@ -71,10 +72,10 @@ test("face: a missing card is its faint ring round the large Missing glyph, no g
 	eq(MoonAlbumFace.face(find(album(nil), "suzu"), true, W).kind, KIND.Missing, "a missing card never flips")
 end)
 
-test("face: a collected card face up has the star, its name over its group, the resting ring", function()
+test("face: a collected card face up has the star, its name over its group, Rest", function()
 	local f = MoonAlbumFace.face(find(album(nil), "ira"), false, W)
 	eq(f.kind, KIND.Front, "kind")
-	eq(f.ring, RING.Rest, "resting ring")
+	eq(f.state, STATE.Rest, "Rest")
 	eq(f.glass, true, "glass")
 	eq(f.star, true, "the star mark")
 	eq(f.crescent, false, "no crescent")
@@ -90,7 +91,7 @@ end)
 test("face: a flipped card shows its back, the full ring and the crescent over COLLECTED and its day", function()
 	local f = MoonAlbumFace.face(find(album(nil), "ira"), true, W)
 	eq(f.kind, KIND.Back, "kind")
-	eq(f.ring, RING.Lit, "the full ring")
+	eq(f.state, STATE.Lit, "Lit: the full ring")
 	eq(f.glass, true, "glass")
 	eq(f.star, false, "no star on the back")
 	eq(f.crescent, true, "the crescent")
@@ -104,12 +105,12 @@ test("picked and hold: Unavailable with nothing tapped, Rest when tapped, Lit wh
 	eq(MoonAlbumFace.picked(album(nil), nil), nil, "nothing tapped")
 	eq(MoonAlbumFace.picked(album(nil), "suzu"), nil, "a missing card is never the tapped one")
 	eq(MoonAlbumFace.picked(album(nil), "gone"), nil, "a card off the roster")
-	eq(MoonAlbumFace.hold(nil), HOLD.Unavailable, "HOLD dimmed with none")
+	eq(MoonAlbumFace.hold(nil), STATE.Unavailable, "HOLD dimmed with none")
 	local picked = MoonAlbumFace.picked(album(nil), "ira")
 	eq(picked and picked.id, "ira", "IRA tapped")
-	eq(MoonAlbumFace.hold(picked), HOLD.Rest, "HOLD at rest")
-	eq(MoonAlbumFace.hold(MoonAlbumFace.picked(album("ira"), "ira")), HOLD.Lit, "HOLD lit while IRA is in hand")
-	eq(MoonAlbumFace.hold(MoonAlbumFace.picked(album("seoah"), "ira")), HOLD.Rest, "another card in hand")
+	eq(MoonAlbumFace.hold(picked), STATE.Rest, "HOLD at rest")
+	eq(MoonAlbumFace.hold(MoonAlbumFace.picked(album("ira"), "ira")), STATE.Lit, "HOLD lit while IRA is in hand")
+	eq(MoonAlbumFace.hold(MoonAlbumFace.picked(album("seoah"), "ira")), STATE.Rest, "another card in hand")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
