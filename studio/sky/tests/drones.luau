@@ -3,7 +3,8 @@
 -- shapes' point counts, sizes and colours, every drone inside its swarm's stated box, the wordmark's glyphs inside
 -- their cells, the same points on every run, the timeline's order and length, the event nights' schedule, and each
 -- drone's flight (no snap, a move inside Move, an overshoot that settles, arrival at its place) and drift (a small
--- share of the gap between drones, gusts that sweep across, a twinkle only in a gust).
+-- share of the gap between drones, gusts that sweep across, a twinkle only in a gust), and each swarm's whole flight
+-- clear of the skyline's towers and the air-taxi routes (studio/context/ContextPlan.luau, the context plan's export).
 -- The schedule's cycle is the tests' own (NightCount's shape, not Kit's values). Run from the repo root:
 --     luau studio/sky/tests/drones.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -11,6 +12,7 @@ local DroneShow = require("../client/DroneShow")
 local DroneFlight = require("../client/DroneFlight")
 local DroneConfig = require("../client/DroneConfig")
 local SkyNames = require("../client/SkyNames")
+local ContextPlan = require("../../context/ContextPlan")
 local S = SkyNames.Shape
 
 local passed, failed = 0, {}
@@ -105,11 +107,11 @@ end)
 test("the swarms where the design puts them", function()
 	local south, north = DroneConfig.Swarms.South, DroneConfig.Swarms.North
 	eq(south.x, -20, "south x")
-	eq(south.y, -720, "south y")
+	eq(south.y, -920, "south y")
 	eq(south.z, 400, "south centre z")
 	eq(north.x, 170, "north x")
 	eq(north.y, 900, "north y")
-	eq(north.z, 500, "north centre z")
+	eq(north.z, 800, "north centre z")
 	-- the viewers face each swarm from the tower: the south's toward the north, the north's toward the south
 	eq(south.toward, 1, "south faces north")
 	eq(north.toward, -1, "north faces south")
@@ -452,6 +454,70 @@ test("the twinkle rises only in a gust", function()
 		end
 	end
 	eq(rose, true, "a twinkle in a gust")
+end)
+
+-- studs: the least open sky kept between a swarm's flight (its drift included) and a tower or an air taxi, so the
+-- shapes read against the sky with a gap round them and no taxi flies through a drone
+local CLEAR = 40
+
+-- the gap between two boxes, each its low and high corners: 0 where they meet
+local function apart(lo: { number }, hi: { number }, lo2: { number }, hi2: { number }): number
+	local sum = 0
+	for axis = 1, 3 do
+		sum += math.max(lo2[axis] - hi[axis], lo[axis] - hi2[axis], 0) ^ 2
+	end
+	return math.sqrt(sum)
+end
+
+test("each swarm's whole flight stays clear of the towers and the air-taxi routes", function()
+	-- the farthest any drone gets from its swarm's centre over the show, frame by frame, its drift added
+	local lowU, highU, lowV, highV, farW = math.huge, -math.huge, math.huge, -math.huge, 0
+	for _, step in timeline.steps do
+		local a, b = shapes[step.from], shapes[step.to]
+		for f = 0, 1, FRAME / step.seconds do
+			for k, d in drones do
+				local u, v, w = DroneFlight.travel(DroneConfig, d, f, a[k], b[k], step.dropFrom, step.dropTo)
+				lowU, highU = math.min(lowU, u), math.max(highU, u)
+				lowV, highV = math.min(lowV, v), math.max(highV, v)
+				farW = math.max(farW, math.abs(w))
+			end
+		end
+	end
+	local across = math.max(-lowU, highU) + DRIFT
+	local deep = farW + DRIFT
+	-- a craft about its route point: its length either way level (it turns), its body and bob up and down
+	local T = ContextPlan.TAXI
+	local reach, rise = T.length / 2, T.dia / 2 + T.bob
+	for name, swarm in DroneConfig.Swarms do
+		local lo = { swarm.x - across, swarm.y - deep, swarm.z + lowV - DRIFT }
+		local hi = { swarm.x + across, swarm.y + deep, swarm.z + highV + DRIFT }
+		for _, tower in ContextPlan.TOWERS do
+			local half = { tower.s[1] / 2, tower.s[2] / 2 }
+			local gap = apart(
+				lo,
+				hi,
+				{ tower.c[1] - half[1], tower.c[2] - half[2], ContextPlan.GROUND_Z },
+				{ tower.c[1] + half[1], tower.c[2] + half[2], tower.top }
+			)
+			eq(gap >= CLEAR, true, string.format("%s swarm %.0f studs from tower %s", name, gap, tower.name))
+		end
+		for _, route in ContextPlan.ROUTES do
+			local pts = route.pts
+			for i, p in pts do
+				local q = pts[i % #pts + 1]
+				for f = 0, 1, 0.01 do
+					local x, y = p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f
+					local z = p[3] + (q[3] - p[3]) * f
+					local gap = apart(lo, hi, { x - reach, y - reach, z - rise }, { x + reach, y + reach, z + rise })
+					eq(
+						gap >= CLEAR,
+						true,
+						string.format("%s swarm %.0f studs from the %s route", name, gap, route.name)
+					)
+				end
+			end
+		end
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
