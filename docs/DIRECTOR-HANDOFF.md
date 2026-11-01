@@ -26,6 +26,11 @@ user asks the director to stop, or before the session ends or compacts.
 - **Subagent pause (the user, 2026-10-31):** "Please do not permit the builders to spawn any more subagents",
   then "Pause until I say". Builders start no new subagents; the ones already running finish and get merged,
   then the builders wait. Lift only on the user's word.
+  - b1 at the pause: D4 ready on 31-b1-tipsy2 378c8490 (not merged; rebase onto main first, its diff vs main
+    shows the pre-split Life files as D). It touches studio/player/client/Sprint.client.luau (player area,
+    unowned; the director allowed it as the single WalkSpeed writer). Hiccup sound is a stand-in id 0: a
+    library sound, not a user upload, when work resumes. b2 must add the Drink and Chaser BindableEvents in
+    ServerStorage.DalbitFood. E2 (31-b1-jobs) still finishing.
 - **6b3 (brief 31) state:** contracts C1 to C8 all signed off (b2's interfaces.md "6b3" on 6b3-b2; b1's C5 and
   keyed-parts list). b1: 6b3-G merged (10 Dining animations, main bb2454de); Tipsy D1 done on 31-b1-tipsy
   189b0699 (not merged). b2: B0 Eat split and Grill v2 on 6b3-b2 988dda07, held off main until B1 to B3 and one
