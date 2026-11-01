@@ -43,3 +43,13 @@ item to `USER_REQUIRED_ACTIONS.md` when its file is ready. Plain names (docs/ops
   grey rain sky).
 - One Play run per builder on its own test place, by a new `playtest` subagent, only for what offline tests can't show.
 - Never change HttpEnabled or load code over HTTP.
+
+## Ownership rulings (director, 2026-10-31, from b3's survey; within the approved rules, one owner per file)
+
+- **Street soundscape:** b3 adds the new street emitters as a new runtime module in `studio/sound`. It places them at
+  server start from DistrictPlan points, with values in b3's sound Config. No Build turn is needed, and the change is
+  add-only. `studio/context/StreetSound.client.luau` (the crossing beeps, a runtime sound) passes from b6 to b3, who
+  makes the chime-on-walk and countdown change. `DistrictSound.luau` stays b6's and is unchanged.
+- **THROW button:** b4 adds the button in its `DanceHud.client.luau`. b3 adds the server side of the throw on its
+  glowstick remote in `Emotes.server`, validated and rate-limited, to b4's spec.
+- **Seated pose ids:** in b3's new `ReplicatedStorage.DalbitPlayer.SeatPoses` (the owner's Config), not in Kit.Npc.Anim.
