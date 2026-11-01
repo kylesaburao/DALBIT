@@ -180,6 +180,8 @@ end
 
 function MenuState.gifts(S: State, on: boolean, targets: { Target }): string
 	local wasOn, same = S.giftsOn, sameTargets(S.targets, targets)
+	-- a GIFT SENT note shows the sent gift's row in place of the tables (MenuSend.list)
+	local sentShowing = S.noteKind == MenuState.Note.Sent and S.note ~= nil and S.sent ~= nil
 	S.giftsOn = on
 	S.targets = targets
 	if not on and S.mode ~= MenuState.Mode.Order then
@@ -188,7 +190,7 @@ function MenuState.gifts(S: State, on: boolean, targets: { Target }): string
 		return if wasTable then MenuState.Redraw.All else MenuState.Redraw.Rows
 	elseif on ~= wasOn then
 		return MenuState.Redraw.Title
-	elseif S.mode == MenuState.Mode.GiftTable and not same then
+	elseif S.mode == MenuState.Mode.GiftTable and not same and not sentShowing then
 		return MenuState.Redraw.Targets
 	end
 	return MenuState.Redraw.None
