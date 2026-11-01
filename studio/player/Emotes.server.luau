@@ -36,6 +36,8 @@ local ServerStorage = game:GetService("ServerStorage")
 type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
 type CatalogueT = typeof(require(ServerStorage.DalbitBuild.Catalogue))
 type EmoteNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.EmoteNames))
+type PlayerNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.PlayerNames))
+type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
 type ClubDanceT = typeof(require(ServerScriptService.DalbitClub.ClubDance))
 
 -- ClubThrow and its names table are b4's and resolved at each throw; their shapes are declared here till they land.
@@ -45,24 +47,27 @@ type ClubDanceT = typeof(require(ServerScriptService.DalbitClub.ClubDance))
 export type ClubThrowNamesT = { Module: { ClubThrow: string } }
 export type ClubThrowT = { throw: (player: Player, aim: Vector3) -> boolean }
 
--- the build's folder and modules, the club's folder (one name in ServerScriptService and ReplicatedStorage) and its
--- modules this script finds, by their own names (written once here)
-local BUILD, KIT, CATALOGUE = "DalbitBuild", "Kit", "Catalogue"
+-- the club's folder (one name in ServerScriptService and ReplicatedStorage) and its modules this script finds, by their
+-- own names (written once here)
 local CLUB, CLUB_DANCE, CLUB_THROW_NAMES = "DalbitClub", "ClubDance", "ClubThrowNames"
 
-local build = ServerStorage:WaitForChild(BUILD)
-local Kit = require(build:WaitForChild(KIT)) :: KitT
-local Catalogue = require(build:WaitForChild(CATALOGUE)) :: CatalogueT
--- the player system's folder in ReplicatedStorage and the names module in it, by their own names (written once here)
-local FOLDER, NAMES_MODULE = "DalbitPlayer", "EmoteNames"
-local folder = ReplicatedStorage:WaitForChild(FOLDER)
-local N = require(folder:WaitForChild(NAMES_MODULE)) :: EmoteNamesT
+-- the player system's folder in ReplicatedStorage and its names module, by their own names (written once here;
+-- PlayerNames.Folder owns the first)
+local BOOT = table.freeze({ Folder = "DalbitPlayer", Names = "PlayerNames" })
+local folder = ReplicatedStorage:WaitForChild(BOOT.Folder)
+local PlayerNames = require(folder:WaitForChild(BOOT.Names)) :: PlayerNamesT
+local SHARED = PlayerNames.Shared
+local P = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
+local build = ServerStorage:WaitForChild(P.Build)
+local Kit = require(build:WaitForChild(P.Kit)) :: KitT
+local Catalogue = require(build:WaitForChild(P.Catalogue)) :: CatalogueT
+local N = require(folder:WaitForChild(PlayerNames.Module.EmoteNames)) :: EmoteNamesT
 local EmoteList = require("./EmoteList")
 local DanceSession = require("./DanceSession")
 local ThrowRules = require("./ThrowRules")
 local ThrowConfig = require("./ThrowConfig")
 local E = Kit.Emotes
-local CHARACTER = N.Character
+local ROBLOX = PlayerNames.Roblox
 
 -- a warning naming the module, once per reason
 local warned: { [string]: boolean } = {}
@@ -73,13 +78,13 @@ local function warnOnce(reason: string)
 	end
 end
 
-local old = folder:FindFirstChild(N.Config)
+local old = folder:FindFirstChild(PlayerNames.Config.Emotes)
 if old ~= nil then
 	old:Destroy()
 end
 
 local config = Instance.new("Configuration")
-config.Name = N.Config
+config.Name = PlayerNames.Config.Emotes
 for name, value in E do
 	if type(value) ~= "table" then
 		config:SetAttribute(name, value)
@@ -125,12 +130,12 @@ end
 
 local function rootOf(player: Player): BasePart?
 	local character = player.Character
-	return if character ~= nil then character:FindFirstChild(CHARACTER.RootPart) :: BasePart? else nil
+	return if character ~= nil then character:FindFirstChild(ROBLOX.HumanoidRootPart) :: BasePart? else nil
 end
 
 local function humanoidOf(player: Player): Humanoid?
 	local character = player.Character
-	return if character ~= nil then character:FindFirstChildOfClass(CHARACTER.Humanoid) :: Humanoid? else nil
+	return if character ~= nil then character:FindFirstChildOfClass(ROBLOX.Humanoid) :: Humanoid? else nil
 end
 
 -- ---------------------------------------------------------------- the effects
@@ -339,7 +344,7 @@ local function watch(player: Player)
 	local w: Watch = { connections = {}, died = nil }
 	watching[player] = w
 	local function bind(character: Model)
-		local who = character:WaitForChild(CHARACTER.Humanoid, 10)
+		local who = character:WaitForChild(ROBLOX.Humanoid, 10)
 		if who == nil then
 			warnOnce("a character has no Humanoid after the wait, so its death doesn't end its dance")
 			return

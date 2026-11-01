@@ -22,10 +22,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WARN = "DalbitPlayer.ProfileState: " -- this module's warnings start with its name
 
-local MoonNames = require("./MoonNames")
+local PlayerNames = require("./PlayerNames")
 local MoonRules = require("./MoonRules")
 -- Moon.server's Configuration (Kit.MoonPanel, published)
-local config = script.Parent:WaitForChild(MoonNames.Config.Moon)
+local config = script.Parent:WaitForChild(PlayerNames.Config.Moon)
 
 local function cfg(name: string): any
 	return config:GetAttribute(name)
