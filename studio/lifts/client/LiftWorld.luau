@@ -6,7 +6,8 @@
 -- part; it reads only.
 --
 --   LiftWorld.new(folder, player, own) -> World   folder: ReplicatedStorage.DalbitLifts; own: takes each connection
---       for the session's cleanup (LiftClient's Scope)
+--       for the session's cleanup (LiftClient's Scope). It yields until the server has published Config (on
+--       ChildAdded, with no infinite-yield warning), then reads it
 -- The World's fields:
 --   config, cars, request, player, own       the published folders, the remote, the local player, the cleanup
 --   cfg(name), attr(o, name), kit(name)      Config's attribute, an instance's attribute, Kit.Display's entry by name
@@ -217,8 +218,22 @@ local function ridingOf(s: Instance?, player: Player): Instance?
 	return nil
 end
 
+-- folder's child named name, waiting on ChildAdded until it arrives (no timeout and no warning: Lifts.start publishes
+-- Config last, after building every car and landing, which can take longer than WaitForChild's warning allows)
+local function arrived(folder: Instance, name: string): Instance
+	local found = folder:FindFirstChild(name)
+	if found ~= nil then
+		return found
+	end
+	local child = folder.ChildAdded:Wait()
+	while child.Name ~= name do
+		child = folder.ChildAdded:Wait()
+	end
+	return child
+end
+
 function LiftWorld.new(folder: Instance, player: Player, own: Own): World
-	local config = folder:WaitForChild(N.Inst.Config)
+	local config = arrived(folder, N.Inst.Config) -- parented last, so Cars, the Halls and LiftRequest are there by now
 	local cars = folder:WaitForChild(N.Inst.Cars)
 	local request = folder:WaitForChild(N.Inst.Request) :: RemoteEvent
 	local display = ReplicatedStorage:WaitForChild(N.Module.Display) -- Kit.Display, the house UI kit
