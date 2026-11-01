@@ -606,6 +606,12 @@ test("each control's own limit: a repeat waits for the gap, the latest wins, one
 	eq(apply, nil, "the same control waits")
 	apply = StaffRules.press(nil, 10.1, gap, "z")
 	eq(apply, "z", "another control (its own state) applies at once")
+	-- FOG and CONFETTI each their own control: both apply together
+	local L = ClubLightsNames.Kind
+	local fog = select(3, StaffRules.press(nil, 10, gap, L.Fog))
+	local confettiApply = StaffRules.press(nil, 10.1, gap, L.Confetti)
+	eq(confettiApply, L.Confetti, "CONFETTI applies beside FOG")
+	eq(fog.pending, nil, "FOG not replaced")
 end)
 
 test("a LIGHTS request: one of the club's kinds as the panel sends it, /lights in any case; never locked", function()

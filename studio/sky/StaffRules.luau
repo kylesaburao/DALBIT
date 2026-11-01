@@ -53,9 +53,12 @@
 --                                           -- nil), the new mode, and true at the dusk (the banner's time). A STAFF
 --                                           -- event started on another night is never ended here.
 --   StaffRules.press(control, now, gap, value) -> (string?, number?, Control)
---                                           -- one press of a control (what a request changes: a request kind, and
---                                           -- for MUSIC its zone; never its value, so a newer value takes the
---                                           -- place of an older one). Control is { free, pending }: free the time the
+--                                           -- one press of a control (a request kind, or an independent action
+--                                           -- inside it; never a setting's value, so a newer value takes the
+--                                           -- place of an older one). Controls by kind: CUE, RAINCUE, TELEPORT,
+--                                           -- CROWD, BANNER, EVENT and DRONES one each (one setting); LIGHTS the
+--                                           -- cue kinds together, FOG and CONFETTI each (own channels); MUSIC
+--                                           -- zone and verb; VISIT each chip's key. Control is { free, pending }: free the time the
 --                                           -- control's gap ends, pending the one value waiting (nil: none). Returns
 --                                           -- the value to apply now (nil: none), the seconds to wait before
 --                                           -- StaffRules.release (nil: no new wait; a wait is already set or none is

@@ -85,7 +85,7 @@
 -- the chat commands (TextChatCommands under TextChatService, Staff.commands) "/sky
 -- sunrise|noon|golden|sunset|blue|night|cycle", "/rain auto|on|off|storm" and "/tp g|150|151|181", case-insensitive. A
 -- request is dropped unless both are strings, the player is staff and the value is one of that attribute's cues; then
--- setCue, setRainCue or teleport. Each control (a request's attribute, and for MUSIC its zone; not its value) has its own
+-- setCue, setRainCue or teleport. Each control (a request's attribute, with the action inside it for MUSIC: zone and verb; LIGHTS: FOG and CONFETTI each, the cue kinds together; VISIT: the chip's key; the rest one setting, so not its value) has its own
 -- limit, Staff.gap: a repeat of the same control within it waits and is applied when the gap ends (checked again), and
 -- a newer repeat replaces the waiting one, so at most one waits per control and none is dropped (StaffRules.press).
 -- Different controls never wait on each other.
@@ -812,6 +812,11 @@ local function cues(list: { string }, set: (string, Player) -> ()): Target
 		control = nil,
 	}
 end
+-- LIGHTS: the cue kinds share one control; FOG and CONFETTI run on their own channels, one control each
+local lightsTarget = cues(LightsNames.KINDS, lights)
+lightsTarget.control = function(kind: string): string?
+	return if kind == LightsNames.Kind.Fog or kind == LightsNames.Kind.Confetti then kind else nil
+end
 local eventValues = { E.on, E.off }
 local droneValues = { DroneConfig.On, DroneConfig.Off }
 local targets: { [string]: Target } = {
@@ -819,11 +824,12 @@ local targets: { [string]: Target } = {
 	[REQ.RainCue] = cues(rainCues, setRainCue),
 	[REQ.Teleport] = cues(floors, teleport),
 	[REQ.Crowd] = cues(crowdLevels, crowd),
-	[REQ.Lights] = cues(LightsNames.KINDS, lights),
+	[REQ.Lights] = lightsTarget,
 	[REQ.Music] = {
 		set = music,
 		control = function(value: string): string?
-			return (StaffRules.music(value, M.zones, M.verbs, listOf))
+			local zone, verb = StaffRules.music(value, M.zones, M.verbs, listOf)
+			return if zone ~= nil and verb ~= nil then zone .. " " .. verb else nil
 		end,
 		ok = function(value: string): string?
 			return if StaffRules.music(value, M.zones, M.verbs, listOf) ~= nil then value else nil
@@ -858,7 +864,9 @@ local targets: { [string]: Target } = {
 		end,
 	},
 	[REQ.Visit] = {
-		control = nil,
+		control = function(key: string): string?
+			return key -- each celebrity's chip is its own action
+		end,
 		set = visit,
 		ok = function(value: string): string?
 			return StaffRules.cue(visitKeys, value)
