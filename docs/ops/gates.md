@@ -38,7 +38,11 @@ reason outside the task goes in the script's `KNOWN` table with the reason
 so full runs from several worktrees queue: while another holds it, it prints
 `waiting for lock <path> (held by pid <pid> in <worktree> since <start>)`, then
 `lock taken` when it starts; the lock is freed when the run exits, even if killed.
-`--only` runs never wait. `--self-test-lock` checks the queue in seconds.
+`--only` runs never wait for it themselves. `--self-test-lock` checks the queue in seconds.
+The code-quality gate's analyze step (the sourcemap and the luau-lsp workers) takes
+the same lock (`studio/gates/machine_lock.py`) and prints the same two lines while
+it waits; it frees the lock as soon as analysis ends, and skips it when run as a
+suite under a full run that already holds it (`MOONLIGHT_LOCK_HELD`).
 
 ## Code quality: `studio/gates/tests/code_quality_test.py`
 

@@ -23,6 +23,12 @@ those). The baseline, studio/gates/code_quality_baseline.json, records per file:
                      all count; `:: anything`, `:: AnyThing` and a cast to a type built around any, such as
                      `:: {any}`, don't); comments and string contents don't count.
 
+The analyze step (the sourcemap and the luau-lsp workers) runs under the machine-wide lock FULL_RUN_LOCK
+(studio/gates/machine_lock.py), so one analyze step or full run_suites.py run goes at a time on the machine. A waiting
+gate prints `waiting for lock <path> (held by pid <pid> in <worktree> since <start>)`, then `lock taken`. The lock is
+freed as soon as analysis ends, before selene, StyLua and the counters, and skipped when a full run_suites.py run that
+holds it runs the gate as a suite. Counts don't depend on it.
+
 A normal run fails on: a file not in the baseline (record it with --rebaseline; it must be strict); a file recorded
 strict that isn't; any count above its baseline; a file with a numeric analyze count that becomes too complex; a
 missing tool; a file whose baseline entry lacks a count key (record it with --rebaseline). Baselines only go down: a
@@ -56,6 +62,8 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+sys.path.insert(0, os.path.dirname(HERE))  # studio/gates, for machine_lock
+from machine_lock import FULL_RUN_LOCK, LOCK_HELD_ENV, held_by_ancestor, release_lock, take_lock  # noqa: E402
 
 SCOPE_ROOT = "studio"
 SCOPE_EXT = ".luau"
@@ -325,6 +333,9 @@ def write_sourcemap(target):
 
 
 def analyze(paths):
+    """Writes the sourcemap and runs luau-lsp on paths while holding the machine-wide lock (machine_lock), released
+    as soon as analysis ends."""
+    lock_fd = take_lock(FULL_RUN_LOCK)
     fd, sourcemap = tempfile.mkstemp(suffix=SOURCEMAP_SUFFIX)
     os.close(fd)
     try:
@@ -333,6 +344,7 @@ def analyze(paths):
             return dict(pool.map(lambda p: analyze_one(p, sourcemap), paths))
     finally:
         os.remove(sourcemap)
+        release_lock(lock_fd)
 
 
 def selene(paths):
@@ -705,6 +717,15 @@ def self_test_ratchet():
     return len(cases), sum(not ok for _, ok in cases)
 
 
+# held_by_ancestor: the analyze step skips the lock only under an ancestor's pid export (no deadlock under run_suites).
+SELF_TEST_LOCK_HELD = (
+    ({}, False),
+    ({LOCK_HELD_ENV: "4242"}, True),
+    ({LOCK_HELD_ENV: ""}, False),
+    ({LOCK_HELD_ENV: "yes"}, False),
+)
+
+
 def self_test():
     failed = 0
     for src, want in SELF_TEST_COUNTS:
@@ -729,7 +750,13 @@ def self_test():
         ok = got == want
         failed += not ok
         print(f"{'PASS' if ok else 'FAIL'} analyze {want} {lines!r}" + ("" if ok else f" (counted {got})"))
-    total = len(SELF_TEST_COUNTS) + len(SELF_TEST_ANY) + ratchet_total + len(SELF_TEST_STRICT) + len(SELF_TEST_ANALYZE)
+    for environ, want in SELF_TEST_LOCK_HELD:
+        got = held_by_ancestor(environ)
+        ok = got == want
+        failed += not ok
+        print(f"{'PASS' if ok else 'FAIL'} lock held by ancestor {want} {environ!r}")
+    total = (len(SELF_TEST_COUNTS) + len(SELF_TEST_ANY) + ratchet_total + len(SELF_TEST_STRICT) + len(SELF_TEST_ANALYZE)
+             + len(SELF_TEST_LOCK_HELD))
     print(f"{total - failed} passed, {failed} failed")
     sys.exit(1 if failed else 0)
 

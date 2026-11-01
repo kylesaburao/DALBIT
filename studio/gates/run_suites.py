@@ -20,16 +20,18 @@ A full run (no --only, no --list) first takes FULL_RUN_LOCK, one machine-wide lo
 several worktrees queue instead of all running at once. When another run holds it, it prints
 `waiting for lock <path> (held by pid <pid> in <worktree> since <start>)` and blocks, then prints `lock taken` and runs.
 The OS releases the lock when the process exits, so a killed run never leaves it held. --only runs never touch it.
+The lock and take_lock live in machine_lock.py, which the code-quality gate's analyze step also takes; the run's suites
+inherit its hold (machine_lock.LOCK_HELD_ENV), so the gate run as a suite here doesn't wait on its own parent.
 --self-test-lock checks the queue on a temporary lock file in seconds and prints `PASS lock queue` or `FAIL lock queue`.
 """
 import argparse
-import datetime
-import fcntl
 import os
 import re
 import subprocess
 import sys
 import tempfile
+
+from machine_lock import FULL_RUN_LOCK, LOCK_HELD_ENV, LOCK_HOLDER, LOCK_TAKEN, LOCK_WAITING, take_lock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -42,12 +44,6 @@ SUITE_TIMEOUT_S = 1800
 TAIL_LINES = 15
 FAIL_LINE = re.compile(r"^\s*FAIL\b")
 
-FULL_RUN_LOCK = "/private/tmp/moonlight-full-suite.lock"
-LOCK_FILE_MODE = 0o644
-LOCK_HOLDER = "pid {pid} in {cwd} since {start}"
-LOCK_HOLDER_UNKNOWN = "a run that has not written its details yet"
-LOCK_WAITING = "waiting for lock {path} (held by {holder})"
-LOCK_TAKEN = "lock taken"
 SELF_TEST_NAME = "lock queue"
 SELF_TEST_READY = "holding"
 SELF_TEST_LOCK_FILE = "full-suite.lock"
@@ -140,29 +136,13 @@ def run_suite(name, cmd):
     return "known" if name in KNOWN else "fail"
 
 
-def take_lock(path):
-    """Takes the exclusive lock on path, blocking, and returns its fd: keep it open until exit (closing releases it).
-    Prints LOCK_WAITING then LOCK_TAKEN when another process holds it, nothing when it is free."""
-    fd = os.open(path, os.O_RDWR | os.O_CREAT, LOCK_FILE_MODE)
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            holder = f.read().strip() or LOCK_HOLDER_UNKNOWN
-        print(LOCK_WAITING.format(path=path, holder=holder), flush=True)
-        fcntl.flock(fd, fcntl.LOCK_EX)
-        print(LOCK_TAKEN, flush=True)
-    os.ftruncate(fd, 0)
-    start = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
-    os.pwrite(fd, (LOCK_HOLDER.format(pid=os.getpid(), cwd=os.getcwd(), start=start) + "\n").encode(), 0)
-    return fd
-
-
 def lock_taker(path, ready_line):
     """A child process that takes the lock on path with take_lock, prints ready_line, then holds it until stdin closes."""
     code = (f"import sys; sys.path.insert(0, {HERE!r}); import run_suites; "
             f"fd = run_suites.take_lock({path!r}); print({ready_line!r}, flush=True); sys.stdin.read()")
-    return subprocess.Popen([sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    env = {k: v for k, v in os.environ.items() if k != LOCK_HELD_ENV}  # the taker queues even under a held lock
+    return subprocess.Popen([sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                            env=env)
 
 
 def self_test_lock():
