@@ -33,8 +33,9 @@ user asks the director to stop, or before the session ends or compacts.
   `studio/npc/tests/.kitcheck/`, which forced 14 suites onto a serial chain. Contract: every test takes its own Kit
   from `studio/gates/kit_source.py` (or its own temp dir); nothing reads or writes `.kitcheck`; no deletes. Owners:
   b1 (npc, tipsy, celeb tests), b2 (grill, bars), b3 (sprint, updraft), b4 (club), b6 (prompt_text_test, then
-  removes the serial chain from run_suites.py and runs one full suite). The pool lock is on main (4be464e0); every
-  running gate or suite is on it.
+  removes the serial chain from run_suites.py and runs one full suite). The pool lock is on main (4be464e0). All
+  four owners' parts are on main (b2 c78b8317, b4 b6b5ba0e and 87bba37c, b1 with b3 bfedc2a8; kit.sh writes no
+  copy); one stub source, b1's `studio/npc/tests/kitload.luau` (b3 and b4 wrap it next). b6-nochain lands next.
 - **b4:** b4-stack34 (wave 2, brief 34) on main at 7c18f417 after its TestPlace4 Play run (7/7 pass, a new Sonnet
   playtest agent) and a full suite on the pool (124/0). Pit NoPath didn't reproduce, so no ledge-seat change (the
   user's yes was conditional on that cause). Now on the Kit test fix and ClubNames callers.
