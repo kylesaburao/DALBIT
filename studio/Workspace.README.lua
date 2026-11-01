@@ -2158,7 +2158,11 @@ floors with no roof overhead the wet group while it rains.
 Runtime scripts, not building geometry (Rojo maps them from studio/sound/):
   ServerScriptService.DalbitSound  Playlists (ModuleScript: the shuffle;
         skip, pick, pause, resume and setList for the staff and a phase 6
-        DJ), Shuffle (ModuleScript: the draw, pure, which
+        DJ; Playlists.staff(verb, zone, key) runs a Kit.Sound.Staff verb; it
+        writes each music player's Zone attribute beside its SoundSync tag),
+        PlaylistRules (ModuleScript: the pure transport state machine
+        Playlists runs on, which studio/sound/tests/playlistrules.luau tests),
+        Shuffle (ModuleScript: the draw, pure, which
         studio/sound/tests/shuffle.luau tests), Ambience (ModuleScript: the walla, the rain faders, the
         one-shots; publishes Footsteps), StreetAmbience (ModuleScript: the
         street emitters), WeatherSound (Script: publishes the weather
@@ -2166,7 +2170,9 @@ Runtime scripts, not building geometry (Rojo maps them from studio/sound/):
         StreetAmbience).
   ReplicatedStorage.DalbitSound    MusicSync, Footsteps and WeatherSound
         (Scripts with RunContext Client), Transport (ModuleScript: the pause
-        and resume arithmetic MusicSync and Playlists share), SoundNames,
+        and resume arithmetic MusicSync and Playlists share), MusicState
+        (ModuleScript: the one reader of a music player's state for client
+        and server: read, watch by Zone, changed), SoundNames,
         the street modules (StreetSoundConfig, StreetSoundNames,
         StreetSoundRules) and the weather modules (ThunderSound, DroneHum,
         BuskerSound, WetSteps, WeatherAudio, WeatherPlace,
