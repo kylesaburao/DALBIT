@@ -63,8 +63,11 @@
 --   Setting.ordered(player, key)    -- the player ordered at that table: their checked place, or the one they take
 --                                   -- next there, holds as usual again (Food calls it with each order)
 --   Setting.leave(player)           -- a player leaving the server: their place is no longer theirs
---   Setting.unassign(key, player) -> boolean -- the host desk's RELEASE: the player's place and the desk's hold at
---                                   -- that one table end, with no CHECK mark; true when either was theirs
+--   Setting.unassign(key, player) -> boolean -- the host desk's RELEASE: the player's place, the desk's hold and
+--                                   -- their move offer at that one table end, with no CHECK mark; true when the
+--                                   -- place or the hold was theirs
+--   Setting.forgetAt(key, player, offers, published) -> boolean -- unassign's pure part: the player's move offer to
+--                                   -- that table and their published Seats folder for it go; true when an offer ended
 --   Setting.held(key)               -- whether a player's place is held there (the runtime keeps the sitting while it is)
 --   Setting.assigned(player, key)   -- whether the player's place is at that table (its tablet is theirs, item 32), or
 --                                   -- the host desk holds that table for them (Setting.lead)
@@ -1291,14 +1294,37 @@ function Setting.leave(player: any)
 	offers[player] = nil
 end
 
--- the host desk's RELEASE (bug 6): the player's place and the desk's hold at that table end, as if they had never sat
--- there, with no CHECK mark (still seated, they claim a new place at the next pass). True when either was theirs.
-function Setting.unassign(key: string, player: Player): boolean
+-- the player's client records for one table (Setting.unassign's, pure: the tables passed in): their move offer to a
+-- seat there ends, and the Seats folder published for it is no longer theirs. True when an offer ended.
+function Setting.forgetAt(
+	key: string,
+	player: any,
+	offerOf: { [any]: { key: string, seat: any } },
+	published: { [any]: string }
+): boolean
+	if published[player] == key then
+		published[player] = nil
+	end
+	local offer = offerOf[player]
+	if offer ~= nil and offer.key == key then
+		offerOf[player] = nil
+		return true
+	end
+	return false
+end
+
+-- the host desk's RELEASE (bug 6): the player's place, the desk's hold and their move offer at that table end, as if
+-- they had never sat there, with no CHECK mark (still seated, they claim a new place at the next pass). True when the
+-- place or the hold was theirs.
+function Setting.unassign(key: string, player: any): boolean
 	local released = false
+	local offerEnded = Setting.forgetAt(key, player, offers, publishedKey)
 	local s = states[key]
 	if s ~= nil and unplace(s, key, player) then
 		released = true
 		publishAll(s, { player })
+	elseif offerEnded and isPlayer(player) then
+		publish(player)
 	end
 	if leads[player] == key then
 		leads[player] = nil
