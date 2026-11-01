@@ -5601,7 +5601,6 @@ Kit.ClubLife = {
 		BorderThickness = Kit.Display.RingWidth,
 		PanelTransparency = 0, -- the panel's matte black ink: solid
 		PanelEdgeTransparency = 0.78, -- the ink panel's white edge line: faint
-		HairlineTransparency = Kit.Display.RingTransparency, -- the panel's resting line
 		-- the dance grid's scrollbar thumb (Kit.Display.ScrollBarWidth wide): quieter than a resting ring
 		ScrollBarTransparency = 0.55,
 		ReadoutDecimals = 2, -- a slider's readout to the hundredth at most, trailing zeros dropped ("1X", "1.5X")

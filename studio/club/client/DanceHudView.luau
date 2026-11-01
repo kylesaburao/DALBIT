@@ -119,7 +119,7 @@ local function sheet(w: Widgets, c: Config): (CanvasGroup, Frame, Frame, Scrolli
 	glass.BackgroundTransparency = c.panelAlpha
 	glass.BorderSizePixel = 0
 	w.corner(glass, UDim.new(0, c.cornerRadius))
-	w.hairline(glass).Transparency = c.edgeAlpha
+	w.hairline(glass, c.edgeAlpha)
 	w.stack(glass)
 	glass.Parent = panel
 

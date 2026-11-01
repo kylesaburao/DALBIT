@@ -7,8 +7,8 @@
 -- respawning. An anim dance plays its uploaded id; a default dance (an entry's emote, Roblox's dance, dance2 and dance3)
 -- one of the Animation children of the StringValue of that name in the character's Animate script. It plays as
 -- ReplicatedStorage.DalbitPlayer.DancePlay says (dance.follow). A dance the player may not use
--- (ReplicatedStorage.DalbitPlayer.ProfileState.playable) is passed over by random mode, and a tap on it opens the MOON
--- panel's SHOP at that item (ProfileState.openShop).
+-- (ReplicatedStorage.DalbitPlayer.ProfileState.playable) is passed over by random mode, and choose would open the MOON
+-- panel's SHOP at that item (ProfileState.openShop), but its chip is Unavailable (HudChips), which delivers no press.
 -- Random mode: a random anim dance (DanceHudRules.randomPool, those the player may play), then a different one every
 -- RandomMin..RandomMax seconds, like the club's dancers; picking a dance, tapping RANDOM again or anything that stops a
 -- dance ends it.
@@ -30,7 +30,7 @@
 --                                      nil), pool (DanceHudRules.randomPool's), inClub(), refresh() }
 --   d.syncGlass()                      the glass arm on or off by the dance, the club and the hand
 --   d.stopDance(quiet?)                stops dancing altogether, random mode included; quiet when the server asked
---   d.choose(slice)                    a dance chip's tap
+--   d.choose(slice)                    a dance chip's press (an Unavailable chip delivers none)
 --   d.toggleRandom(canRandom)          the RANDOM chip's tap
 --   d.randomChoices() -> { Slice }     the dances random mode may pick now
 --   d.onStart(mirror, startedAt), d.onSolo()   the pair's Start and Solo from the server
