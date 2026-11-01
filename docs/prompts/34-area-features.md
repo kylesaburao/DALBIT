@@ -25,8 +25,8 @@ Each note names its owners. The pieces another builder carries:
 
 ## Uploads
 
-Each animation becomes an `.rbxmx` under `studio/anim/out/<folder the user names>`, merged to main; the user uploads
-it with Save to Roblox from ServerStorage.DalbitAnims. The director asks the user for the folder name and adds each
+Each animation becomes an `.rbxmx` under `studio/anim/out/features34` (the user's folder name, 2026-10-31), merged to main; the user uploads
+it with Save to Roblox from ServerStorage.DalbitAnims. The director adds each
 item to `USER_REQUIRED_ACTIONS.md` when its file is ready. Plain names (docs/ops/rules.md "Asset names"):
 `SeatLeanBack`, `SeatCrossLegs`, `SeatChinRest`, `SeatArmOverBack` (b3); `OverarmThrow` (b4); `UmbrellaWalk`,
 `HandOverHeadWalk`, `GuitarStrum`, `GriddleFlip` (b5). Sounds are Roblox library sounds, no uploads.
