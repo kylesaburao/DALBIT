@@ -8,7 +8,9 @@
 --     Hand.TARGET.Held's diner, else refused Gone (HandServer.entryArg)); the act's rate (Kit.Food.Hand.Gaps, Interact.limiter, per player); for a
 --     table act (HandRules.TABLE_ACTS) the table's access (HandRules.access over Tables.classOf, isMember and inReach,
 --     or this module's stand-ins until B4's land: Setting.assigned or seated there, and seated there); then the api's
---     call. Every act answers on Remotes.HandResult (seq, ok, reason?), a refused one with a Hand.REASON.
+--     call. Every act answers on Remotes.HandResult (seq, ok, reason?), a refused one with a Hand.REASON or the act's
+--     own reason (EatNames.WHY); a refusal FoodNotice.forHand names (an empty glass or bottle) also shows the player
+--     its toast through m.notice (FoodNotice's, which keeps one reason quiet for Kit.Food.Menu.NoticeGap).
 --   Remotes.HandAim (target, lean), unreliable: dropped unless the character's HandOn is set, the target is a finite
 --     Vector3 within Kit.Food.Hand.ArmReach of the root, lean a finite number, and at most SendRate a second; then sent
 --     on to every other player within ShowRadius as (character, target, lean, serverTime).
@@ -20,7 +22,8 @@
 --
 --   HandServer.connect(remotes, api, m) -> Server   remotes: ReplicatedStorage.DalbitFood.Remotes (the four made here
 --       when missing); api: Eat's live api (its calls by name); m: { Kit, Tables, Setting, TableItems, Hand, HandRules,
---       Spots, Interact, rows (Eat.HAND), seatKey (EatWorld's) }
+--       Spots, Interact, rows (Eat.HAND), seatKey (EatWorld's), notice (FoodNotice.Notice?: without it a refusal
+--       that has a toast is warned once and not shown) }
 --   server.onTablet(fn)   fn(player, key) for each Tablet request that passes its checks
 --   HandServer.entryArg(key, id, Hand, find) -> (entry?, reason?)   the pure decode of an entry argument: find is
 --       TableItems.find; Hand.TARGET.Held, a bad name or an entry not there gives nil and Hand.REASON.Gone
@@ -30,6 +33,7 @@
 -- studio/services/ServerScriptService/DalbitFood/HandServer.luau.
 
 local EatNames = require("./EatNames")
+local FoodNotice = require("./FoodNotice")
 
 local ARG, RIG = EatNames.ARG, EatNames.RIG
 
@@ -208,8 +212,21 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 	end
 
 	-- ------------------------------------------------------------ Remotes.Hand
+	local notice: FoodNotice.Notice? = m.notice
 	local function answer(player: Inst, seq: number, ok: boolean, why: string?)
 		result:FireClient(player, seq, ok, why)
+		local told = if not ok and why ~= nil then FoodNotice.forHand(why) else nil
+		if told == nil then
+			return
+		end
+		if notice == nil then
+			if warned[told] ~= true then
+				warned[told] = true
+				warn("HandServer: no notice wired: the " .. told .. " toast is not shown")
+			end
+			return
+		end
+		notice.tell(player, told)
 	end
 	local function onHand(player: Inst, seq: any, act: any, ...: any)
 		if type(seq) ~= "number" or seq ~= math.floor(seq) or not finite(seq) then

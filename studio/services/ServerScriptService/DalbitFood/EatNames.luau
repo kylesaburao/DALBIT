@@ -75,6 +75,7 @@ EatNames.WHY = table.freeze({
 	noHand = "noHand",
 	noBottle = "noBottle",
 	emptyBottle = "emptyBottle",
+	emptyGlass = "emptyGlass", -- Interact.check's sip refusal for a glass with nothing in it (HandServer tells the player)
 	busy = "busy",
 })
 
