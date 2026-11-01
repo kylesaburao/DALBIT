@@ -123,6 +123,53 @@ test("a spoonful off the stew pot takes one of its spoonfuls; the emptied pot gi
 	eq(carried(w, late), nil, "an empty pot gives no spoonful")
 end)
 
+-- brief 37 answer 142: a dish gives its portions and then no more; a pick off an emptied dish answers Gone, silently,
+-- with nothing lifted or carried (the MOONLIGHT lounge-booth run: a stew's picks 7 and 8 each made a spoonful tool)
+local function emptyPicks(w, dish, from: number, to: number)
+	local level, left, stew = dish.attrs.Level, dish.attrs.DishLeft, dish.attrs[Stew.ATTR.Level]
+	for n = from, to do
+		w.clock += 1
+		local late = player("late" .. n)
+		local ok, why = w.api.handPick(late, KEY, dish.Name)
+		eq(ok, false, "pick " .. n .. " answers not-ok")
+		eq(why, R.Gone, "pick " .. n .. " is Gone")
+		eq(carried(w, late), nil, "pick " .. n .. " carries nothing")
+		eq(late.HeldKind, nil, "pick " .. n .. " leaves the hand empty")
+		eq(dish.holder, nil, "pick " .. n .. " leaves the dish free")
+	end
+	eq(dish.attrs.Level, level, "the dish's look stays")
+	eq(dish.attrs.DishLeft, left, "its share stays")
+	eq(dish.attrs[Stew.ATTR.Level], stew, "a pot's level stays")
+	eq(dish.Parent, true, "the empty stays for the servers")
+end
+
+test("a plate's picks 7 and 8 after its sixth emptied it answer Gone and make no tool", function()
+	local w = newWorld()
+	local plate = w.entry("Plate", "Plate", { FoodItem = "Tteok", Level = "full" })
+	for n = 1, 6 do
+		w.clock += 1
+		eq(w.api.handPick(player("p" .. n), KEY, plate.Name), true, "pick " .. n)
+	end
+	eq(plate.attrs.Level, "empty", "six picks empty it")
+	emptyPicks(w, plate, 7, 8)
+end)
+
+test("a stew's picks 7 and 8 after its sixth emptied it (boiling down between picks) answer Gone, no tool", function()
+	local w = newWorld()
+	local pot = w.entry("StewPot", "Stew", { FoodItem = "DoenjangJjigae", Level = "full", Spot = "B1" })
+	-- a pick every BOIL seconds: the pot on its burner loses BOIL / LossEvery of a spoonful between picks, so the
+	-- sixth pick takes its last spoonful (8 less 6 picks less 6 x 0.4 boiled is below 0)
+	local BOIL = 24
+	for n = 1, 6 do
+		w.clock += BOIL
+		local me = player("s" .. n)
+		eq(w.api.handPick(me, KEY, pot.Name), true, "pick " .. n)
+		assert(carried(w, me) ~= nil, "pick " .. n .. " carries a spoonful")
+	end
+	eq(pot.attrs[Stew.ATTR.Level], 0, "the sixth pick emptied it")
+	emptyPicks(w, pot, 7, 8)
+end)
+
 test("one portion an adopt: a morsel tool eaten up takes no more of its dish", function()
 	local w = newWorld()
 	local me = player("a")
