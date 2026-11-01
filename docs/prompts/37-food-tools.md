@@ -200,11 +200,17 @@ The hotbar of answers 9 and 26, in the HUD spec's look (brief 36's components an
 100. **Rides keep tools:** lift rides and the updraft keep whatever the player holds and carries.
 101. **Eat anywhere seated:** loungers, benches, the club rail; the upper-body bite plays (answer 59).
 
+102. **The pick-up bug is fixed first, on its own,** before this brief's work (DIRECTOR-HANDOFF.md, the deferred
+     bug), so the tools start from picks that work at every serving spot.
+103. **Your own order is always reachable:** what the player ordered can be picked from their seat however far it
+     was laid; other items use today's reach.
+104. **The hand works standing** at a counter or cart within reach, as at an Open table.
+
 ## Items
 
 1. Picking a tool item (answer 1) through the cursor hand gives the player a Tool for it and equips it; the
    hand is empty again.
-2. Answers 2 to 101 as written (a later answer replaces an earlier one where they differ).
+2. Answers 2 to 104 as written (a later answer replaces an earlier one where they differ).
 3. The plate bug: find why a held food clicked onto the table doesn't appear on the plate, fix it, and add an
    offline test that fails before the fix.
 4. Server owns the tools (create, count, bites, return to table); the client never makes one.

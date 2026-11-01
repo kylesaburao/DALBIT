@@ -26,16 +26,17 @@ user asks the director to stop, or before the session ends or compacts.
   builders are ephemeral, future briefs name areas (DIRECTOR.md); Screen UI rules follow the HUD spec (rules.md).
 - **Next session:** brief 37 (food and drinks as tools, the plate bug; 101 answers), every deferred Play check
   (each builder file), and the HUD look review with captures for the user.
-- **Bug deferred to next session (the user, 2026-11-01: "No, defer for next session"), food and ordering area
-  (DalbitFood):** "at the outdoor hallway in main floor, I ordered cloudline bingsu but I'm unable to pick it up, and
-  there's no hover animation over it". The user's capture, in MOONLIGHT: seated at a dark stone table under a slatted
-  canopy on the main floor's outdoor terrace, the bingsu on a white plate at the table's centre beside two copper
-  canisters and the tablet, with no outline. Find the table in the Plan first. Possibly the same family as brief 22
-  item 48 (Sky Garden hotteok arriving as empty plates).
-  The same in ECLIPSE (the user, 2026-11-01): "I saw the same issue in ECLIPSE club where I ordered a drink, but I
-  can't pick it up". So it isn't one table: check every serving spot outside the grill tables (terrace, club, bars,
-  lounges, carts, Sky Garden) against the hand's targets, likely since brief 35's cursor targeting (main 62b54e60)
-  or the seat-serve path (DalbitBars SeatServe).
+- **Bug deferred to next session, first before brief 37 (the user, 2026-11-01: "No, defer for next session";
+  "Generalize the cannot pick up bug"; fix it "First, on its own"), food and ordering area (DalbitFood):** served
+  food or drink can't be picked up and shows no hover outline. Treat it as general, not one place: every item the
+  hand should target, at every serving spot (grill tables, the main floor's outdoor terrace tables, ECLIPSE, bars,
+  lounges, carts, the Sky Garden), and every item kind. The user's reports: "at the outdoor hallway in main floor, I
+  ordered cloudline bingsu but I'm unable to pick it up, and there's no hover animation over it" (capture: a terrace
+  table under a slatted canopy, the bingsu on a white plate at the centre, no outline) and "I saw the same issue in
+  ECLIPSE club where I ordered a drink, but I can't pick it up". Suspects: brief 35's cursor targeting (main
+  62b54e60: HandTarget.under, HandScene.pickableOf), how served items register as hand targets outside the grill
+  tables (TableItems entries, DalbitBars SeatServe), and brief 22 item 48 (Sky Garden hotteok arriving as empty
+  plates). The fix comes with an offline test per serving path that fails before it.
 
 ## Previous live state (2026-11-01, end of the unattended session)
 
