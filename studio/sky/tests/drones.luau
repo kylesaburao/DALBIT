@@ -1,6 +1,7 @@
 -- Offline tests for the drone light show (brief 34): the pure DroneShow (studio/sky/client/DroneShow.luau) on the real
 -- DroneConfig (studio/sky/client/DroneConfig.luau): the shapes' point counts and colours, every drone inside its
--- swarm's stated box, the same points on every run, the timeline's order and length, and the event nights' schedule.
+-- swarm's stated box, the wordmark's glyphs inside their cells, the same points on every run, the timeline's order
+-- and length, and the event nights' schedule.
 -- The schedule's cycle is the tests' own (NightCount's shape, not Kit's values). Run from the repo root:
 --     luau studio/sky/tests/drones.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -124,6 +125,24 @@ test("the wordmark reads left to right for each swarm's viewers", function()
 	fx = DroneShow.place(DroneConfig.Swarms.North, first, 0)
 	lx = DroneShow.place(DroneConfig.Swarms.North, last, 0)
 	eq(fx < lx, true, "north: the word's start west of its end")
+end)
+
+test("the wordmark is 달빛 MOONLIGHT: two Hangul glyphs, a space, nine letters, each inside its cell", function()
+	local glyphs = DroneConfig.Wordmark.glyphs
+	local hangul, letters = 2, #"MOONLIGHT"
+	eq(#glyphs, hangul + 1 + letters, "glyphs")
+	eq(#glyphs[hangul + 1].strokes, 0, "the space draws nothing")
+	eq(glyphs[hangul + 4], glyphs[hangul + 3], "both O's one glyph") -- after the space and the M
+	for g, glyph in glyphs do
+		for s, stroke in glyph.strokes do
+			eq(#stroke >= 2, true, "glyph " .. g .. " stroke " .. s .. " a line")
+			for k, p in stroke do
+				local where = "glyph " .. g .. " stroke " .. s .. " point " .. k
+				eq(p[1] >= 0 and p[1] <= glyph.advance, true, where .. " u inside the advance")
+				eq(p[2] >= 0 and p[2] <= 1, true, where .. " v inside the cell")
+			end
+		end
+	end
 end)
 
 test("the timeline: rise, each shape held, moves between, sink; about 90 s", function()

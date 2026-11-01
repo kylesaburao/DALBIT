@@ -22,8 +22,8 @@
 --   DroneConfig.CurveSteps     -- segments a curve is drawn in before it is sampled
 --   DroneConfig.Grill          -- the grill table: its top, legs and ember dome (warm), and three rising wisps
 --   DroneConfig.Heart          -- the heart: its outline and an inner outline at inner of its size
---   DroneConfig.Wordmark       -- 달빛 DALBIT as stroked glyphs: each glyph's advance and strokes in a cell one unit
---                              -- tall (u right, v up), gap between glyphs; fit to Width, centred
+--   DroneConfig.Wordmark       -- 달빛 MOONLIGHT as stroked glyphs: each glyph's advance and strokes in a cell
+--                              -- one unit tall (u right, v up), gap between glyphs; fit to Width, centred
 --   DroneConfig.On             -- the staff request's value (SkyNames.Request.Drones): start a show now
 --   DroneConfig.Commands       -- the staff chat commands whose alias the sky keeps here, by SkyNames.Command key
 --   DroneConfig.Attributes     -- what each attribute the show adds to SkySync (and its Drones Configuration) holds
@@ -90,6 +90,21 @@ local function glyph(advance: number, strokes: { Stroke }): Glyph
 	return table.freeze({ advance = advance, strokes = strokes })
 end
 
+-- O, a local because the word draws it twice
+local letterO: Glyph = glyph(0.6, {
+	{
+		{ 0.2, 0 },
+		{ 0.4, 0 },
+		{ 0.6, 0.25 },
+		{ 0.6, 0.75 },
+		{ 0.4, 1 },
+		{ 0.2, 1 },
+		{ 0, 0.75 },
+		{ 0, 0.25 },
+		{ 0.2, 0 },
+	},
+})
+
 DroneConfig.Wordmark = table.freeze({
 	gap = 0.15,
 	glyphs = table.freeze({
@@ -110,21 +125,35 @@ DroneConfig.Wordmark = table.freeze({
 			{ { 0.45, 0.33 }, { 0.15, 0.02 } },
 			{ { 0.45, 0.22 }, { 0.75, 0.02 } },
 		}),
-		-- the space between 달빛 and DALBIT
+		-- the space between 달빛 and MOONLIGHT
 		glyph(0.25, {}),
-		-- D
-		glyph(0.55, { { { 0, 0 }, { 0, 1 }, { 0.35, 1 }, { 0.55, 0.8 }, { 0.55, 0.2 }, { 0.35, 0 }, { 0, 0 } } }),
-		-- A
-		glyph(0.6, { { { 0, 0 }, { 0.3, 1 }, { 0.6, 0 } }, { { 0.12, 0.4 }, { 0.48, 0.4 } } }),
+		-- M
+		glyph(0.65, { { { 0, 0 }, { 0, 1 }, { 0.325, 0.45 }, { 0.65, 1 }, { 0.65, 0 } } }),
+		letterO,
+		letterO,
+		-- N
+		glyph(0.55, { { { 0, 0 }, { 0, 1 }, { 0.55, 0 }, { 0.55, 1 } } }),
 		-- L
 		glyph(0.5, { { { 0, 1 }, { 0, 0 }, { 0.5, 0 } } }),
-		-- B
-		glyph(0.55, {
-			{ { 0, 0 }, { 0, 1 }, { 0.4, 1 }, { 0.52, 0.88 }, { 0.52, 0.62 }, { 0.4, 0.5 }, { 0, 0.5 } },
-			{ { 0.4, 0.5 }, { 0.55, 0.38 }, { 0.55, 0.12 }, { 0.42, 0 }, { 0, 0 } },
-		}),
 		-- I
 		glyph(0.3, { { { 0, 1 }, { 0.3, 1 } }, { { 0.15, 1 }, { 0.15, 0 } }, { { 0, 0 }, { 0.3, 0 } } }),
+		-- G: the O open at the right above its bar
+		glyph(0.6, {
+			{
+				{ 0.6, 0.75 },
+				{ 0.4, 1 },
+				{ 0.2, 1 },
+				{ 0, 0.75 },
+				{ 0, 0.25 },
+				{ 0.2, 0 },
+				{ 0.4, 0 },
+				{ 0.6, 0.25 },
+				{ 0.6, 0.45 },
+				{ 0.32, 0.45 },
+			},
+		}),
+		-- H
+		glyph(0.55, { { { 0, 0 }, { 0, 1 } }, { { 0.55, 0 }, { 0.55, 1 } }, { { 0, 0.5 }, { 0.55, 0.5 } } }),
 		-- T
 		glyph(0.6, { { { 0, 1 }, { 0.6, 1 } }, { { 0.3, 1 }, { 0.3, 0 } } }),
 	}),

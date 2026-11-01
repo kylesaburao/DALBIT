@@ -3,7 +3,7 @@
 -- swarms of DroneConfig.Count neon spheres each (no lights), the south one about plan (-20, -720) and the north one
 -- about plan (170, 900) (DroneConfig.Swarms), moved here from the server's clock so every player sees the same show.
 -- While SkySync's DronesStart <= now < DronesEnd (DroneShow.live) the swarms run DroneShow's timeline from
--- DronesStart: they rise as scattered stars, form the full moon, the 달빛 DALBIT wordmark, a grill table with three
+-- DronesStart: they rise as scattered stars, form the full moon, the 달빛 MOONLIGHT wordmark, a grill table with three
 -- rising wisps and a heart, scatter into stars again and sink away (DroneConfig.Sequence). A drone is SkySync.Drones'
 -- Cool (the lift displays' LED white) or, in the moon and the grill's embers, its Warm (the embers' gold), taking the
 -- coming shape's colour halfway through each move; the drones fade in as they rise and out as they sink.
