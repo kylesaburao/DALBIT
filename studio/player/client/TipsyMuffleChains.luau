@@ -3,12 +3,12 @@
 -- so ReplicatedStorage.DalbitPlayer.TipsyMuffle runs it on the client's instances and the offline tests
 -- (studio/player/tests/tipsy_muffle_chains.luau) on a mock tree.
 -- Everything the player hears through the new audio API reaches their ears at an AudioDeviceOutput: the listener's
--- Wire (and through it voice chat and every emitter), and any chain wired straight to an output (the thunder). Each
--- output gets one muffle chain in front of it, made the first time a Wire into it is seen; every Wire into the output
--- is re-pointed (its TargetInstance) to the chain's input, so its source, and the Mixer's group fader there, stay as
--- they are, and each sound passes the muffle once. The chain's own instances are the module's: its Wire into the
--- output is passed over, and role tells the Mixer which of its instances is the chain's input (the Mixer treats it as
--- an output) and which are inside it (the Mixer leaves them alone).
+-- Wire (and through it every emitter, voice chat's on the audio API), and any chain wired straight to an output (the
+-- thunder). Each output gets one muffle chain in front of it, made the first time a Wire into it is seen; every Wire
+-- into the output is re-pointed (its TargetInstance) to the chain's input, so its source, and the Mixer's group fader
+-- there, stay as they are, and each sound passes the muffle once. The chain's own instances are the module's: its
+-- Wire into the output is passed over, and role tells the Mixer which of its instances is the chain's input (the Mixer
+-- treats it as an output) and which are inside it (the Mixer leaves them alone).
 -- api (TipsyMuffleChains.Api):
 --   isOutput(inst)            inst is an AudioDeviceOutput
 --   target(wire)              a Wire's target, or nil (not a Wire, or no target yet)
