@@ -56,25 +56,13 @@
 -- swaps in a copy of Kit.Food.Models and a palette that has them.
 -- ModuleScript at ReplicatedStorage.DalbitFood.FoodModels. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/FoodModels.luau in the project folder.
-local K = (
-	require(if script then script.Parent.FoodModelKit else "./FoodModelKit") :: any
-) :: typeof(require("./FoodModelKit"))
-local FoodMeat = (
-	require(if script then script.Parent.FoodMeat else "./FoodMeat") :: any
-) :: typeof(require("./FoodMeat"))
-local FoodDishes = (
-	require(if script then script.Parent.FoodDishes else "./FoodDishes") :: any
-) :: typeof(require("./FoodDishes"))
-local FoodDrinks = (
-	require(if script then script.Parent.FoodDrinks else "./FoodDrinks") :: any
-) :: typeof(require("./FoodDrinks"))
-local FoodPot = (require(if script then script.Parent.FoodPot else "./FoodPot") :: any) :: typeof(require("./FoodPot"))
-local FoodDevices = (
-	require(if script then script.Parent.FoodDevices else "./FoodDevices") :: any
-) :: typeof(require("./FoodDevices"))
-local FoodSides = (
-	require(if script then script.Parent.FoodSides else "./FoodSides") :: any
-) :: typeof(require("./FoodSides"))
+local K = require("./FoodModelKit")
+local FoodMeat = require("./FoodMeat")
+local FoodDishes = require("./FoodDishes")
+local FoodDrinks = require("./FoodDrinks")
+local FoodPot = require("./FoodPot")
+local FoodDevices = require("./FoodDevices")
+local FoodSides = require("./FoodSides")
 
 local FoodModels = {}
 

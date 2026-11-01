@@ -78,31 +78,24 @@
 --                               -- returns the keys it refused, key -> "taken")
 -- Mirror of studio/services/ServerScriptService/DalbitFood/Tables.luau in the project folder.
 
--- this module's folder and ReplicatedStorage.DalbitFood (nil offline, where the requires are relative paths)
+-- this module's folder and ReplicatedStorage.DalbitFood (nil offline, where the cross-folder requires are relative paths)
+type GrillT = typeof(require("../../ReplicatedStorage/DalbitFood/Grill"))
+type TabletScreenT = typeof(require("../../ReplicatedStorage/DalbitFood/TabletScreen"))
+type KitT = typeof(require(game.ServerStorage.DalbitBuild.Kit))
 local thisScript = script
 local here = if thisScript then thisScript.Parent else nil
-local FoodNames = (require(if here ~= nil then here.FoodNames else "./FoodNames") :: any) :: typeof(require(
-	"./FoodNames"
-))
-local FoodRules = (require(if here ~= nil then here.FoodRules else "./FoodRules") :: any) :: typeof(require(
-	"./FoodRules"
-))
+local FoodNames = require("./FoodNames")
+local FoodRules = require("./FoodRules")
 local RIG, MODULE = FoodNames.RIG, FoodNames.MODULE
 -- the shared module FoodNames does not name
 local NAMES = table.freeze({ TabletScreen = "TabletScreen" })
 local shared = if here ~= nil then game:GetService("ReplicatedStorage"):WaitForChild(MODULE.Shared) else nil
-local Grill = (
-	require(
-		if shared ~= nil then shared:WaitForChild(MODULE.Grill) else "../../ReplicatedStorage/DalbitFood/Grill"
-	) :: any
-) :: typeof(require("../../ReplicatedStorage/DalbitFood/Grill"))
-local TabletScreen = (
-	require(
-		if shared ~= nil
-			then shared:WaitForChild(NAMES.TabletScreen)
-			else "../../ReplicatedStorage/DalbitFood/TabletScreen"
-	) :: any
-) :: typeof(require("../../ReplicatedStorage/DalbitFood/TabletScreen"))
+local Grill: GrillT = require(
+	if shared ~= nil then shared:WaitForChild(MODULE.Grill) else "../../ReplicatedStorage/DalbitFood/Grill"
+) :: GrillT
+local TabletScreen: TabletScreenT = require(
+	if shared ~= nil then shared:WaitForChild(NAMES.TabletScreen) else "../../ReplicatedStorage/DalbitFood/TabletScreen"
+) :: TabletScreenT
 
 -- Instances, CFrames and Grill records, typed as any so the offline luau-analyze, which has no Roblox type definitions,
 -- reports only real problems
@@ -132,7 +125,7 @@ local T: any, grillCfg: any, N: any, M: any, O: any, MOTION: any = nil, nil, nil
 local entries: { [string]: Entry } = {}
 local placeEntries: { [string]: Place } = {}
 local seatKey: { [Inst]: string } = {}
-local connections: { any } = {}
+local connections: { RBXScriptConnection } = {}
 
 Tables.SCREEN = TabletScreen.SCREEN
 -- the classes are Kit's: on the server from the first require (the end of this file), offline once configure is called
@@ -260,11 +253,11 @@ function Tables.hasTablet(key: string): boolean
 end
 
 function Tables.tabletKeyOf(key: string, from: Inst?, reach: number?): string?
-	local places = {}
+	local places: { [string]: { place: string, tablet: boolean, d: number? } } = {}
 	for k, e in placeEntries do
 		places[k] = {
 			place = e.place,
-			tablet = e.tablet,
+			tablet = e.tablet == true,
 			d = if from ~= nil then (e.anchor.WorldPosition - from).Magnitude else nil,
 		}
 	end
@@ -330,8 +323,15 @@ function Tables.plane(key: string): (Inst?, number?, Inst?, boolean?)
 		p:GetAttribute(T.RoundAttribute) == true
 end
 
-local function settingModule(): any
-	return require((here :: any):WaitForChild(MODULE.Setting)) :: any
+-- Setting requires this module, so it is required on first use and typed by the two calls made here (a typed require
+-- of it would be a cycle)
+type SettingCalls = {
+	plateOf: (key: string, seat: Inst) -> Instance?,
+	assigned: (player: Inst, key: string) -> boolean,
+}
+local function settingModule(): SettingCalls
+	assert(here ~= nil, "Tables: Setting is required on the server only")
+	return require(here:WaitForChild(MODULE.Setting)) :: SettingCalls
 end
 
 function Tables.plateOf(key: string, seat: Inst): Inst?
@@ -625,9 +625,10 @@ function Tables.syncPlaces()
 					seats = seatsNamed(anchor:FindFirstChild(T.TabletPlaceSeats)) or {},
 				})
 				warned[anchor] = nil
-			elseif warned[anchor] ~= why then
-				warned[anchor] = why
-				warn("Tables: a tablet place left out (" .. tostring(why) .. "): " .. anchor:GetFullName())
+			elseif warned[anchor] ~= tostring(why) then
+				local reason = tostring(why)
+				warned[anchor] = reason
+				warn("Tables: a tablet place left out (" .. reason .. "): " .. anchor:GetFullName())
 			end
 		end
 	end
@@ -647,8 +648,8 @@ function Tables.syncPlaces()
 	end
 end
 
-local function kit(): any
-	return require(game:GetService("ServerStorage"):WaitForChild(MODULE.Build):WaitForChild(MODULE.Kit)) :: any
+local function kit(): KitT
+	return require(game:GetService("ServerStorage"):WaitForChild(MODULE.Build):WaitForChild(MODULE.Kit)) :: KitT
 end
 
 function Tables.start(building: Inst)
@@ -663,10 +664,9 @@ function Tables.start(building: Inst)
 	Tables.reset()
 	for _, d in building:GetDescendants() do
 		if isGrillTable(d) then
-			local ok, err = pcall(tagTable, d, Kit.Detail)
-			if not ok then
+			xpcall(tagTable, function(err)
 				warn("Tables: " .. d:GetFullName() .. ": " .. tostring(err))
-			end
+			end, d, Kit.Detail)
 		end
 	end
 	-- only this Building's grills: an old one still standing keeps its own
@@ -684,7 +684,7 @@ function Tables.start(building: Inst)
 					register(part)
 				end
 			end)
-		end) :: any
+		end)
 	)
 	table.insert(
 		connections,
@@ -693,7 +693,7 @@ function Tables.start(building: Inst)
 			if type(key) == "string" and entries[key] ~= nil and entries[key].part == part then
 				Tables.remove(key)
 			end
-		end) :: any
+		end)
 	)
 end
 

@@ -99,10 +99,16 @@ local MenuCardFood = module(NAMES.MenuCardFood)
 local MenuOrders = module(NAMES.MenuOrders)
 local MenuRemotes = module(NAMES.MenuRemotes)
 local MenuShell = module(NAMES.MenuShell)
-local EdgeSlot = require(playerFolder:WaitForChild(NAMES.EdgeSlot)) :: any
-local HudText = require(playerFolder:WaitForChild(NAMES.HudText)) :: any
-local SettingsRules = require(playerFolder:WaitForChild(NAMES.SettingsRules)) :: any
-local Kit = require(ReplicatedStorage:WaitForChild(NAMES.Shared):WaitForChild(NAMES.Kit)) :: any
+type EdgeSlotT = typeof(require(game.ReplicatedStorage.DalbitPlayer.EdgeSlot))
+type HudTextT = typeof(require(game.ReplicatedStorage.DalbitPlayer.HudText))
+type SettingsRulesT = typeof(require(game.ReplicatedStorage.DalbitPlayer.SettingsRules))
+type KitT = typeof(require(game.ReplicatedStorage.DalbitShared.Kit))
+-- the JOIN module's one call this panel makes (Kit.Food.Menu.JoinModule, placed beside it at run time)
+type JoinModuleT = { openJoin: () -> () }
+local EdgeSlot = require(playerFolder:WaitForChild(NAMES.EdgeSlot)) :: EdgeSlotT
+local HudText = require(playerFolder:WaitForChild(NAMES.HudText)) :: HudTextT
+local SettingsRules = require(playerFolder:WaitForChild(NAMES.SettingsRules)) :: SettingsRulesT
+local Kit = require(ReplicatedStorage:WaitForChild(NAMES.Shared):WaitForChild(NAMES.Kit)) :: KitT
 local PLACE = Kit.Food.Place
 
 local function look(name: string): any
@@ -521,7 +527,7 @@ end))
 own(shell.joinChip.button.Activated:Connect(function()
 	local m = folder:FindFirstChild(V.JoinModule)
 	if m ~= nil and m:IsA("ModuleScript") then
-		(require(m) :: any).openJoin()
+		(require(m) :: JoinModuleT).openJoin()
 	end
 end))
 

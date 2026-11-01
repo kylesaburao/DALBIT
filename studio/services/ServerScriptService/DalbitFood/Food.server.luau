@@ -58,6 +58,19 @@ type FoodSittingsT = typeof(require("./FoodSittings"))
 type FoodMealsT = typeof(require("./FoodMeals"))
 type FoodHooksT = typeof(require("./FoodHooks"))
 type FoodMovesT = typeof(require("./FoodMoves"))
+type KitT = typeof(require(game.ServerStorage.DalbitBuild.Kit))
+type GrillT = typeof(require(game.ReplicatedStorage.DalbitFood.Grill))
+type FoodModelsT = typeof(require(game.ReplicatedStorage.DalbitFood.FoodModels))
+type TableItemsT = typeof(require(game.ReplicatedStorage.DalbitFood.TableItems))
+type StewT = typeof(require(game.ReplicatedStorage.DalbitFood.Stew))
+type FoodActRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.FoodActRules))
+type KitchenT = typeof(require(game.ServerScriptService.DalbitNpcs.Kitchen))
+-- FoodBus with the tray hooks this script fills (FoodTray's; FoodBus's header names them, its table does not declare them)
+type FoodBusT = typeof(require(game.ServerScriptService.DalbitNpcs.FoodBus)) & {
+	trayFor: ((ticket: any) -> { any })?,
+	trayForJob: ((kind: string, key: string, spotId: string?) -> { any })?,
+	setDown: ((ticket: any, tray: any) -> boolean)?,
+}
 type EatT = typeof(require("./Eat"))
 type SpotsT = typeof(require(game.ReplicatedStorage.DalbitFood.Spots))
 type ServiceT = typeof(require(game.ServerScriptService.DalbitNpcs.Service))
@@ -67,7 +80,7 @@ local function sibling(name: string): any
 	return require(here:WaitForChild(name))
 end
 
-local Kit = require(ServerStorage:WaitForChild(MODULE.Build):WaitForChild(MODULE.Kit)) :: any
+local Kit = require(ServerStorage:WaitForChild(MODULE.Build):WaitForChild(MODULE.Kit)) :: KitT
 local T = Kit.Food.Table
 local shared = ReplicatedStorage:WaitForChild(MODULE.Shared)
 local npcs = ServerScriptService:WaitForChild(MODULE.Npcs)
@@ -77,11 +90,11 @@ local m = {
 	Setting = sibling(MODULE.Setting),
 	FoodRules = sibling(MODULE.FoodRules),
 	MenuServer = sibling(MODULE.MenuServer),
-	Grill = require(shared:WaitForChild(MODULE.Grill)) :: any,
-	FoodModels = require(shared:WaitForChild(MODULE.FoodModels)) :: any,
-	TableItems = require(shared:WaitForChild(MODULE.TableItems)) :: any,
-	FoodBus = require(npcs:WaitForChild(MODULE.FoodBus)) :: any,
-	Kitchen = require(npcs:WaitForChild(MODULE.Kitchen)) :: any,
+	Grill = require(shared:WaitForChild(MODULE.Grill)) :: GrillT,
+	FoodModels = require(shared:WaitForChild(MODULE.FoodModels)) :: FoodModelsT,
+	TableItems = require(shared:WaitForChild(MODULE.TableItems)) :: TableItemsT,
+	FoodBus = require(npcs:WaitForChild(MODULE.FoodBus)) :: FoodBusT,
+	Kitchen = require(npcs:WaitForChild(MODULE.Kitchen)) :: KitchenT,
 	shared = shared,
 	npcs = npcs,
 }
@@ -107,7 +120,7 @@ local report = FoodWire.sayOnce(warn)
 do
 	local publishTones = m.FoodModels.publishTones
 	local ok, err = pcall(function()
-		local publish = assert(publishTones, "FoodModels has no publishTones") :: any
+		local publish = assert(publishTones, "FoodModels has no publishTones")
 		publish(shared)
 	end)
 	if not ok then
@@ -166,8 +179,8 @@ end
 -- the 6b3 hooks (interfaces.md C6, C7): the grill's CHEF tally into the meals, and the drinks' jobs, spills and stew
 local A = Kit.Food.Detail.Attr
 local STEW = EatNames.KIND.Stew
-local Stew = require(shared:WaitForChild(MODULE.Stew)) :: any
-local FoodActRules = require(shared:WaitForChild(MODULE.FoodActRules)) :: any
+local Stew = require(shared:WaitForChild(MODULE.Stew)) :: StewT
+local FoodActRules = require(shared:WaitForChild(MODULE.FoodActRules)) :: FoodActRulesT
 -- the stew pots on a table (its Tables folder's Stew entries)
 local function potsAt(key: string): { any }
 	local out = {}
