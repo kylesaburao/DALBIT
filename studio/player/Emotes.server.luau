@@ -19,10 +19,11 @@
 --   ThrowConfig.MinAim, normalised, and no throw within ThrowConfig.Gap of the player's last; the club makes the throw;
 --   shows a JOIN ProximityPrompt (Kit.Emotes.PairPromptName on the picker's HumanoidRootPart, to players within PairRange)
 --   while a player dances the pair offered. A player who triggers it within PairRange + PairSlack is set PairGap in front
---   of the picker, facing them; both are told (Start) to begin on the server's clock, the picker dancing the first half
---   and the joiner the partner half. The player who moves (Humanoid.MoveDirection times WalkSpeed over StopSpeed), whose
---   client reports no dance, dies or leaves, ends their dance (told Stop when it was the server's call); the other is told
---   (Solo) to carry on alone and offers the pair again.
+--   of the picker, facing them (DanceSession.inReach and pairStand); both are told (Start) to begin on the server's
+--   clock, the picker dancing the first half and the joiner the partner half. The player who moves
+--   (Humanoid.MoveDirection times WalkSpeed over StopSpeed), whose client reports no dance, dies or leaves, ends their
+--   dance (told Stop when it was the server's call); the other is told (Solo) to carry on alone and offers the pair
+--   again.
 -- Script (RunContext Legacy) at ServerScriptService.DalbitPlayer.Emotes. Mirror of studio/player/Emotes.server.luau in
 -- the project folder.
 local HttpService = game:GetService("HttpService")
@@ -36,6 +37,8 @@ local ServerStorage = game:GetService("ServerStorage")
 type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
 type CatalogueT = typeof(require(ServerStorage.DalbitBuild.Catalogue))
 type EmoteNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.EmoteNames))
+type PlayerNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.PlayerNames))
+type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
 type ClubDanceT = typeof(require(ServerScriptService.DalbitClub.ClubDance))
 
 -- ClubThrow and its names table are b4's and resolved at each throw; their shapes are declared here till they land.
@@ -45,24 +48,27 @@ type ClubDanceT = typeof(require(ServerScriptService.DalbitClub.ClubDance))
 export type ClubThrowNamesT = { Module: { ClubThrow: string } }
 export type ClubThrowT = { throw: (player: Player, aim: Vector3) -> boolean }
 
--- the build's folder and modules, the club's folder (one name in ServerScriptService and ReplicatedStorage) and its
--- modules this script finds, by their own names (written once here)
-local BUILD, KIT, CATALOGUE = "DalbitBuild", "Kit", "Catalogue"
+-- the club's folder (one name in ServerScriptService and ReplicatedStorage) and its modules this script finds, by their
+-- own names (written once here)
 local CLUB, CLUB_DANCE, CLUB_THROW_NAMES = "DalbitClub", "ClubDance", "ClubThrowNames"
 
-local build = ServerStorage:WaitForChild(BUILD)
-local Kit = require(build:WaitForChild(KIT)) :: KitT
-local Catalogue = require(build:WaitForChild(CATALOGUE)) :: CatalogueT
--- the player system's folder in ReplicatedStorage and the names module in it, by their own names (written once here)
-local FOLDER, NAMES_MODULE = "DalbitPlayer", "EmoteNames"
-local folder = ReplicatedStorage:WaitForChild(FOLDER)
-local N = require(folder:WaitForChild(NAMES_MODULE)) :: EmoteNamesT
+-- the player system's folder in ReplicatedStorage and its names module, by their own names (written once here;
+-- PlayerNames.Folder owns the first)
+local BOOT = table.freeze({ Folder = "DalbitPlayer", Names = "PlayerNames" })
+local folder = ReplicatedStorage:WaitForChild(BOOT.Folder)
+local PlayerNames = require(folder:WaitForChild(BOOT.Names)) :: PlayerNamesT
+local SHARED = PlayerNames.Shared
+local P = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
+local build = ServerStorage:WaitForChild(P.Build)
+local Kit = require(build:WaitForChild(P.Kit)) :: KitT
+local Catalogue = require(build:WaitForChild(P.Catalogue)) :: CatalogueT
+local N = require(folder:WaitForChild(PlayerNames.Module.EmoteNames)) :: EmoteNamesT
 local EmoteList = require("./EmoteList")
 local DanceSession = require("./DanceSession")
 local ThrowRules = require("./ThrowRules")
 local ThrowConfig = require("./ThrowConfig")
 local E = Kit.Emotes
-local CHARACTER = N.Character
+local ROBLOX = PlayerNames.Roblox
 
 -- a warning naming the module, once per reason
 local warned: { [string]: boolean } = {}
@@ -73,13 +79,13 @@ local function warnOnce(reason: string)
 	end
 end
 
-local old = folder:FindFirstChild(N.Config)
+local old = folder:FindFirstChild(PlayerNames.Config.Emotes)
 if old ~= nil then
 	old:Destroy()
 end
 
 local config = Instance.new("Configuration")
-config.Name = N.Config
+config.Name = PlayerNames.Config.Emotes
 for name, value in E do
 	if type(value) ~= "table" then
 		config:SetAttribute(name, value)
@@ -125,12 +131,12 @@ end
 
 local function rootOf(player: Player): BasePart?
 	local character = player.Character
-	return if character ~= nil then character:FindFirstChild(CHARACTER.RootPart) :: BasePart? else nil
+	return if character ~= nil then character:FindFirstChild(ROBLOX.HumanoidRootPart) :: BasePart? else nil
 end
 
 local function humanoidOf(player: Player): Humanoid?
 	local character = player.Character
-	return if character ~= nil then character:FindFirstChildOfClass(CHARACTER.Humanoid) :: Humanoid? else nil
+	return if character ~= nil then character:FindFirstChildOfClass(ROBLOX.Humanoid) :: Humanoid? else nil
 end
 
 -- ---------------------------------------------------------------- the effects
@@ -168,7 +174,8 @@ local function tryJoin(joiner: Player, owner: Player)
 		warnOnce("a JOIN from a player with no character, or dead or seated, or to one with no character, is ignored")
 		return
 	end
-	if (mine.Position - theirs.Position).Magnitude > E.PairRange + E.PairSlack then
+	local d = mine.Position - theirs.Position
+	if not DanceSession.inReach(d.X, d.Y, d.Z, E.PairRange, E.PairSlack) then
 		warnOnce("a JOIN from beyond PairRange + PairSlack is ignored")
 		return
 	end
@@ -204,16 +211,15 @@ local function offer(player: Player, on: boolean)
 	prompts[player] = prompt
 end
 
--- sets the second in front of the first, facing them, then both begin together on the server's clock
+-- sets the second in front of the first, facing them (DanceSession.pairStand), then both begin together on the
+-- server's clock
 local function begin(first: Player, second: Player)
 	local a, b = rootOf(first), rootOf(second)
 	local character = second.Character
 	if a ~= nil and b ~= nil and character ~= nil then
-		local look = Vector3.new(a.CFrame.LookVector.X, 0, a.CFrame.LookVector.Z)
-		look = if look.Magnitude > 0 then look.Unit else Vector3.zAxis
-		local at = a.Position + look * E.PairGap
-		local stand = Vector3.new(at.X, b.Position.Y, at.Z)
-		local facing = CFrame.lookAt(stand, Vector3.new(a.Position.X, b.Position.Y, a.Position.Z))
+		local at, look = a.Position, a.CFrame.LookVector
+		local sx, sy, sz, fx, fy, fz = DanceSession.pairStand(at.X, at.Z, look.X, look.Z, b.Position.Y, E.PairGap)
+		local facing = CFrame.lookAt(Vector3.new(sx, sy, sz), Vector3.new(fx, fy, fz))
 		character:PivotTo(facing * b.CFrame:Inverse() * character:GetPivot())
 	else
 		warnOnce("a pair began with a character missing, so the joiner is not set in front of the picker")
@@ -339,7 +345,7 @@ local function watch(player: Player)
 	local w: Watch = { connections = {}, died = nil }
 	watching[player] = w
 	local function bind(character: Model)
-		local who = character:WaitForChild(CHARACTER.Humanoid, 10)
+		local who = character:WaitForChild(ROBLOX.Humanoid, 10)
 		if who == nil then
 			warnOnce("a character has no Humanoid after the wait, so its death doesn't end its dance")
 			return
