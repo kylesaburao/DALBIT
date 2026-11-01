@@ -41,7 +41,8 @@
 --                                  -- DJs' deck loops), no dance or no bpm
 --   DanceTempo.track(player)       -- the playing track's key (the AudioPlayer's Track) and its seconds (Transport.at:
 --                                  -- from TrackStart on the server clock, or PausedAt); nil with no track, the key
---                                  -- alone with no start. The attributes' names are SoundNames.Attr's (Deps.music)
+--                                  -- alone with no start. The attributes' names are SoundNames.Attr's (Deps.music);
+--                                  -- player is the AudioPlayer, or offline an Attributed stand-in
 --   DanceTempo.downbeat(cueMap)    -- the map's first cue time (ClubCues.parse; cues land on downbeats), 0 (the
 --                                  -- track's start) for an empty map
 --   DanceTempo.hyped(eventOn, key) -- whether the club is at its hype: the event on, or track key in the club's hard
@@ -346,13 +347,23 @@ function DanceTempo.dip(name: string, bpm: number?, seconds: number, downbeat: n
 	return bounce.depth * (math.exp(-bounce.decay * x) - floor) / (1 - floor)
 end
 
-function DanceTempo.track(player: Instance): (string?, number?)
+-- What track reads from the AudioPlayer: its attributes (an offline test's stand-in has only GetAttribute).
+export type Attributed = { GetAttribute: (Attributed, string) -> unknown? }
+
+local function attribute(source: Instance | Attributed, name: string): unknown?
+	if typeof(source) == "Instance" then
+		return source:GetAttribute(name)
+	end
+	return source:GetAttribute(name)
+end
+
+function DanceTempo.track(player: Instance | Attributed): (string?, number?)
 	local d = get()
-	local key = player:GetAttribute(d.music.Track)
+	local key = attribute(player, d.music.Track)
 	if type(key) ~= "string" then
 		return nil, nil
 	end
-	local start, pausedAt = player:GetAttribute(d.music.TrackStart), player:GetAttribute(d.music.PausedAt)
+	local start, pausedAt = attribute(player, d.music.TrackStart), attribute(player, d.music.PausedAt)
 	local paused: number? = if type(pausedAt) == "number" then pausedAt else nil
 	if type(start) ~= "number" and paused == nil then
 		return key, nil

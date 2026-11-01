@@ -40,6 +40,7 @@
 
 local D = require("./ClubLifeDeps")
 local Cast = require("./ClubLifeCast")
+local ClubDance = require("./ClubDance")
 
 -- An NPC: NpcBody's record (model, root, humanoid, animator, align, name, cfg, baseTracks...) with the club's fields:
 -- group, area, spot, seat, approach, clubber, dances, glass, dropTrack, role, slot, moving, aside, walkId, tween,
@@ -61,14 +62,8 @@ export type Guest = {
 export type TripKind = { kind: string, star: string }
 -- Kit.ClubLife's, with the floor raycast's exclusions (FloorExclude) that ClubLifeSetup adds to its clone
 export type Cfg = D.ClubCfg
--- ClubDance.start's crowd: its dancers, and the moves ClubLife asks of it
-export type Crowd = {
-	npcs: { Npc },
-	play: (Crowd, Npc) -> (),
-	held: (Crowd, Npc) -> boolean,
-	stint: (Crowd, Npc) -> (),
-	rest: (Crowd, Npc) -> (),
-}
+-- ClubDance.start's crowd: its dancers (npcs), and the moves ClubLife asks of it (play, held, stint, rest)
+export type Crowd = ClubDance.Crowd
 
 export type State = {
 	script: Script,
