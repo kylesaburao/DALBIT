@@ -1,4 +1,3 @@
---!strict
 -- Prop templates (F11): tableware, cookware, food, bar ware, books and DJ gear from plain blocks and cylinders
 -- (no CSG), every dimension from Kit.Detail; a grill table's setting; placement helpers.
 -- Every prop is decor (CanCollide and CanTouch off) and casts no shadow. Each template builds
