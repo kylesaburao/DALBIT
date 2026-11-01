@@ -20,6 +20,11 @@ local Plan, P, D, F = Kit.Plan, Kit.Palette, Kit.Detail, Kit.Finish
 
 local Fitout = {}
 
+-- BuildNames (the Pivot attribute and the grill ember's name), required when first used, so the offline gates load this module with Kit alone
+local function buildNames()
+	return require(script.Parent.Parent.BuildNames)
+end
+
 local WORDMARK = "달빛 MOONLIGHT" -- README section 15
 local TURN = 2 * math.pi -- a full turn, in radians
 
@@ -531,7 +536,7 @@ function Fitout.tree(m, x, y, zBase, spec)
 	local function canopy(p)
 		if spec.sway then
 			p:AddTag(Kit.Motion.SwayTag)
-			p:SetAttribute("Pivot", pivot)
+			p:SetAttribute(buildNames().Motion.Pivot, pivot)
 		end
 	end
 	local function jitter(deg)
@@ -1190,7 +1195,7 @@ function Fitout.emberTrench(m, t, zBase, zTop, stone, opts)
 	for _, q in L.slots do
 		Kit.box(m, "DowndraftSlot", q[1], q[2], zBed, q[3], q[4], zTop - D.RECESS, P.Hood)
 	end
-	local ember = Kit.box(m, "Ember", t[1], t[2], zBed, t[3], t[4], zEmber, P.Ember, { decor = true, CastShadow = false })
+	local ember = Kit.box(m, buildNames().Motion.Ember, t[1], t[2], zBed, t[3], t[4], zEmber, P.Ember, { decor = true, CastShadow = false })
 	ember:AddTag(Kit.Motion.FlickerTag)
 	Kit.light(ember, "TrenchEmber"):AddTag(Kit.Motion.FlickerTag)
 	local bar = D.GRATE_BAR
@@ -2830,7 +2835,7 @@ function Fitout.ceilingFan(m, cx, cy, zCeil, f)
 	blades.Name = "Blades"
 	blades:AddTag(Kit.Motion.FanTag)
 	local zBlade = (zb + zm) / 2
-	blades:SetAttribute("Pivot", CFrame.new(Kit.world(cx, cy, zBlade)))
+	blades:SetAttribute(buildNames().Motion.Pivot, CFrame.new(Kit.world(cx, cy, zBlade)))
 	local fw, bw = D.FAN_FRAME_W, D.FAN_BLADE_W / 2
 	for k = 0, D.FAN_BLADES - 1 do
 		local a = TURN * k / D.FAN_BLADES

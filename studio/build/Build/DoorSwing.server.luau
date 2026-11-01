@@ -1,3 +1,4 @@
+--!strict
 -- Swing door (DECISIONS F17, the bookcase doors, and the ECLIPSE flush door): a leaf part, or a
 -- model of leaf parts, built parked open. Walls.swing sets its attributes: Hinge (a world point on
 -- the hinge axis), HingeAxis, OpenYaw and ClosedYaw (degrees about the axis from the closed leaf;
@@ -10,23 +11,36 @@
 -- starts closing), which MusicRooms reads for the doors into ECLIPSE (the flush door, the UMBRA bookcase).
 -- Each swing after run start (its silent closing) plays the door's AudioPlayer DoorOpen or
 -- DoorClose from the leaf (Walls.swing, Kit.Sound.Doors), if it has one.
+-- Every name it reads or writes comes from BuildNames.Doors (ReplicatedStorage.DalbitShared.BuildNames).
 -- Template: Walls.swing clones it into each door. Mirror of
 -- studio/build/Build/DoorSwing.server.luau in the project folder.
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local door = script.Parent
-local hinge = door:GetAttribute("Hinge")
-local axis = door:GetAttribute("HingeAxis")
-local openYaw, closedYaw = door:GetAttribute("OpenYaw"), door:GetAttribute("ClosedYaw")
-local reach = door:GetAttribute("Reach")
-local autoClose = door:GetAttribute("AutoClose")
-local info = TweenInfo.new(door:GetAttribute("SwingTime"), Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+-- the names this script needs before it has the names: the clients' shared folder (PlaceNames.Shared) and the build's
+-- names module in it
+local SHARED = "DalbitShared"
+local BUILD_NAMES = "BuildNames"
+-- Roblox's name for a character's root part
+local ROOT_PART = "HumanoidRootPart"
+type BuildNames = typeof(require(ReplicatedStorage.DalbitShared.BuildNames))
+local BuildNames = require(ReplicatedStorage:WaitForChild(SHARED):WaitForChild(BUILD_NAMES)) :: BuildNames
+local A = BuildNames.Doors.Attr
+
+local door = script.Parent :: Instance
+local hinge = door:GetAttribute(A.Hinge) :: Vector3
+local axis = door:GetAttribute(A.HingeAxis) :: Vector3
+local openYaw, closedYaw = door:GetAttribute(A.OpenYaw) :: number, door:GetAttribute(A.ClosedYaw) :: number
+local reach = door:GetAttribute(A.Reach) :: number
+local autoClose = door:GetAttribute(A.AutoClose) :: number
+local info = TweenInfo.new(door:GetAttribute(A.SwingTime) :: number, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 
 -- every part that swings, with its built (open) CFrame and whether it collides at rest
-local parts = {}
-local function collect(root)
+type Swung = { part: BasePart, cf: CFrame, collide: boolean }
+local parts: { Swung } = {}
+local function collect(root: Instance)
 	local list = root:GetDescendants()
 	table.insert(list, root)
 	for _, p in list do
@@ -37,12 +51,12 @@ local function collect(root)
 end
 collect(door)
 for _, c in door:GetChildren() do
-	if c:IsA("ObjectValue") and c.Name == "Carry" and c.Value then
+	if c:IsA("ObjectValue") and c.Name == BuildNames.Doors.Carry and c.Value ~= nil then
 		collect(c.Value)
 	end
 end
 
-local prompts = {}
+local prompts: { ProximityPrompt } = {}
 for _, d in door:GetDescendants() do
 	if d:IsA("ProximityPrompt") then
 		table.insert(prompts, d)
@@ -53,29 +67,33 @@ end
 local pivot = CFrame.new(hinge)
 local angle = Instance.new("NumberValue")
 angle.Value = openYaw
-angle.Changed:Connect(function(a)
+angle.Changed:Connect(function(a: number)
 	local r = pivot * CFrame.fromAxisAngle(axis, math.rad(a - openYaw)) * pivot:Inverse()
 	for _, p in parts do
 		p.part.CFrame = r * p.cf
 	end
 end)
 
-local sounds = { [true] = door:FindFirstChild("DoorOpen"), [false] = door:FindFirstChild("DoorClose") }
+local sounds: { [boolean]: Instance? } = {
+	[true] = door:FindFirstChild(BuildNames.Doors.Sounds.Open),
+	[false] = door:FindFirstChild(BuildNames.Doors.Sounds.Close),
+}
 
-local isOpen, tween = true, nil
+local isOpen = true
+local tween: Tween? = nil
 local lastNear = os.clock()
 local started = false
-local function swing(open)
+local function swing(open: boolean)
 	isOpen = open
-	door:SetAttribute("Open", open)
-	local sound = started and sounds[open]
-	if sound then
+	door:SetAttribute(A.Open, open)
+	local sound = if started then sounds[open] else nil
+	if sound ~= nil and sound:IsA("AudioPlayer") then
 		sound:Stop()
 		sound.TimePosition = 0
 		sound:Play()
 	end
 	lastNear = os.clock()
-	if tween then
+	if tween ~= nil then
 		tween:Cancel()
 	end
 	for _, p in parts do
@@ -84,22 +102,24 @@ local function swing(open)
 	for _, pr in prompts do
 		pr.Enabled = not open
 	end
-	tween = TweenService:Create(angle, info, { Value = open and openYaw or closedYaw })
-	tween.Completed:Connect(function(state)
+	local t = TweenService:Create(angle, info, { Value = if open then openYaw else closedYaw })
+	tween = t
+	t.Completed:Connect(function(state)
 		if state == Enum.PlaybackState.Completed then
 			for _, p in parts do
 				p.part.CanCollide = p.collide
 			end
 		end
 	end)
-	tween:Play()
+	t:Play()
 end
 
 -- a character's root within Reach of the hinge axis
 local function anyoneNear()
 	for _, player in Players:GetPlayers() do
-		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		if root then
+		local character = player.Character
+		local root = if character ~= nil then character:FindFirstChild(ROOT_PART) else nil
+		if root ~= nil and root:IsA("BasePart") then
 			local d = root.Position - hinge
 			if (d - axis * d:Dot(axis)).Magnitude <= reach then
 				return true
@@ -116,14 +136,14 @@ for _, pr in prompts do
 		end
 	end)
 end
-door:GetAttributeChangedSignal("HoldOpen"):Connect(function()
-	if door:GetAttribute("HoldOpen") and not isOpen then
+door:GetAttributeChangedSignal(A.HoldOpen):Connect(function()
+	if door:GetAttribute(A.HoldOpen) and not isOpen then
 		swing(true)
 	end
 	lastNear = os.clock()
 end)
 RunService.Heartbeat:Connect(function()
-	if not isOpen or door:GetAttribute("HoldOpen") then
+	if not isOpen or door:GetAttribute(A.HoldOpen) then
 		return
 	end
 	if anyoneNear() then
@@ -133,7 +153,7 @@ RunService.Heartbeat:Connect(function()
 	end
 end)
 
-if not door:GetAttribute("HoldOpen") then
+if not door:GetAttribute(A.HoldOpen) then
 	swing(false)
 end
 started = true
