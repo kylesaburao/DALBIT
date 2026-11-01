@@ -101,6 +101,10 @@ its own scope.
   rises above its recorded baseline. It fails any new `luau-analyze` error. Baselines only go down; a task
   that migrates a file lowers its baseline in the same commit
   (`python3 studio/gates/tests/code_quality_test.py --rebaseline`).
+- **No working around the gate (the user, 2026-10-31).** Never edit a baseline file by hand, never use
+  `--allow-raise`, and never "restore" a higher count from HEAD, main or another branch, whatever the reasoning.
+  A baseline merge conflict takes the lower count per entry from either side, then the code is fixed until the
+  gate passes. If a count can't be met, stop and report to the director; only the user can accept a raise.
 - **Whole-codebase debt:** brief 32 (the read-only review) maps the debt when the user asks for it, and its
   findings feed migration tasks.
 
