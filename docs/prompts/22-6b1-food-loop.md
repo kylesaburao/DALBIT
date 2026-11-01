@@ -681,3 +681,15 @@ both rec; 6b2 goes to design1 in brief 23)
     Confirm at assignment that "finished" means emptied (an empty plate or glass) and frees the slot even
     before a server clears it. Owner when assigned: builder2 (FoodRules, MenuRules, the MENU counters).
     It fits 6b3, which reworks eating and empties.
+
+47. **Bug: the lower communal table's seats are all named SEAT 1 to SEAT 4 (the user, 2026-10-31: "all of
+    the seats in the lower level long communal bbq table seem to be just named seats 1 through seat 4 even
+    though there's dozens"; logged, unassigned; after 6b3 unless 6b3-B's places work fixes it).**
+    The table (Plan COMMUNAL) has 21 stools a side (COMMUNAL_STOOLS) on each long side, so its seat labels
+    repeat 1 to 4.
+    Expected: every place at the communal table has its own label, unique within that table, wherever a seat
+    number shows (the seat prompt, the tablet, the switch card, the party HUD).
+    To check first: where the label comes from (Tables, Setting, the NPC SeatGroups' group of 4) and whether
+    the communal table's places are numbered per group of 4 instead of across the table.
+    Owner when assigned: the food owner (Tables, Setting) with the NPC owner if SeatGroups names them. Ask
+    the director before choosing the numbering scheme if it isn't plain 1 to N.
