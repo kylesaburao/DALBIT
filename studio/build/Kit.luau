@@ -12918,9 +12918,11 @@ Kit.Party = {
 	Window = 20,                -- seconds: friends walking in together, the last a few steps behind the first
 	MinGroup = 2,               -- a group is two or more: a player alone sits where they like
 	FriendRetry = 30,           -- seconds before a failed IsFriendsWith is asked again (a pair is not friends till then)
-	-- the TABLE FOR N prompt: made on each group member's client alone (PartyHud) in the desk point; its own key, so it
-	-- stands beside the desk tablet's DESK prompt (both AlwaysShow)
+	-- the TABLE FOR N prompt: made on each group member's client alone (PartyHud) in its own Attachment (TablePoint, at
+	-- the desk point, untagged); its own key, and its pill stacked over the desk tablet's DESK prompt's (both
+	-- AlwaysShow; PartyLayout.promptRise), so the two never overlap
 	TablePrompt = "TablePrompt",
+	TablePoint = "HostDeskTablePoint",
 	TableFormat = "TABLE FOR %d",
 	TableKey = "F",             -- an Enum.KeyCode name: the desk's DESK prompt keeps the default E
 	TableGamepad = "ButtonY",   -- an Enum.KeyCode name: the gamepad's, beside ButtonX's DESK
