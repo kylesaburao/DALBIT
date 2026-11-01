@@ -1,8 +1,8 @@
 -- Offline tests for the MOON panel (phase 6c1; docs/detail-notes/6c-design.md decisions 17, 20, 21, 22, 26, 28 and
 -- 29): the pure module studio/player/client/MoonRules.luau (numbers, the decoding of State and Config in the profile
--- server's shapes, the tabs, SHOP's and OWNED's rows with STAFF use, the ALBUM's sets, STATS' lines, the disc's ring,
+-- server's shapes, the tabs, SHOP's and OWNED's rows with STAFF use, the ALBUM's sets, STATS' lines, the disc's look,
 -- the toast queue and the layout arithmetic, the panel's state and its transitions (MoonHudState), the names
--- (MoonNames, MoonRules.Ring), the use of the shop's dances and
+-- (MoonNames, MoonRules' name tables), the use of the shop's dances and
 -- emotes outside the panel (usable, playable; EmoteList.shop on the house catalogue) and Kit.MoonPanel as published.
 -- Plan.luau and Kit.luau are passed in as source text and loaded in a shim
 -- environment (as studio/player/tests/events.luau's). Run from the repo root:
@@ -97,7 +97,7 @@ local W = {
 	Group_Table = "TABLE", Group_Work = "WORK", Group_Night = "NIGHT",
 	PulseBreaths = 2, PulsePeriod = 3, ToastSeconds = 3, ToastFade = 1, BannerHold = 8, BannerFade = 1,
 	Unit = 4, ChipPaddingX = 12, RowGap = 8, PanelPadding = 20, PanelWidth = 384, AlbumColumns = 3, CardAspect = 4 / 3,
-	ToastPaddingX = 24, ButtonGap = 16, ScreenMargin = 16,
+	ButtonGap = 16, ScreenMargin = 16,
 	ButtonText = "M", Unavailable = "NA", Tab_Shop = "SH", Tab_Owned = "OW", Tab_Events = "EV",
 	Buy = "B", Gift = "G", Equip = "E", Worn = "W", Send = "S", ForYou = "FY", ForSomeoneHere = "FS", ForStaff = "FT",
 	GiftHeading = "TO", NoPlayers = "NONE",
@@ -402,13 +402,6 @@ test("grid's row: three cells and two RowGaps, under the content by less than th
 	end
 end)
 
-test("toastWidth: ToastPaddingX from each end, on the Unit grid", function()
-	eq(MoonRules.toastWidth(100, W), 148, "100 + 2 x 24 = 148, on the grid")
-	eq(MoonRules.toastWidth(101, W), 152, "101 + 2 x 24 = 149, up to 152")
-	eq(MoonRules.toastWidth(96, W), 144, "on the grid")
-	eq(MoonRules.toastWidth(100, W) - MoonRules.chipWidth(100, W), 2 * (W.ToastPaddingX - W.ChipPaddingX), "past a chip")
-end)
-
 test("toastX: the screen's middle; with a panel open, the strip left of it, never past the margin", function()
 	eq(MoonRules.toastX(1280, 200, nil, 1, W), 640, "no panel")
 	eq(MoonRules.toastX(1280, 200, 800, 1, W), (800 - 16) / 2, "the strip's middle")
@@ -508,22 +501,7 @@ test("stats: State's rows under their groups' headings, numbers grouped, UMBRA F
 end)
 
 -- ---------------------------------------------------------------- the disc and the toast
-test("the ring: lit while open, breathing while an event or the welcome runs, still with reduce motion", function()
-	for _, c in {
-		{ false, false, false, false, "Rest" },
-		{ false, false, false, true, "Rest" },
-		{ false, true, false, false, "Pulse" },
-		{ false, false, true, false, "Pulse" },
-		{ false, true, true, false, "Pulse" },
-		{ false, true, false, true, "Lit" },
-		{ false, false, true, true, "Lit" },
-		{ true, false, false, false, "Lit" },
-		{ true, true, false, false, "Lit" },
-		{ true, false, true, true, "Lit" },
-	} do
-		eq(MoonRules.ring(c[1], c[2], c[3], c[4]), c[5], string.format("open %s live %s welcome %s still %s",
-			tostring(c[1]), tostring(c[2]), tostring(c[3]), tostring(c[4])))
-	end
+test("the welcome: PulseBreaths breaths of PulsePeriod", function()
 	eq(MoonRules.welcomeUntil(100, W), 106, "two breaths of 3 s")
 end)
 
@@ -545,12 +523,10 @@ test("the toast queue: one at a time, each after the last has faded and after a 
 end)
 
 -- ---------------------------------------------------------------- layout
-test("layout: chips up to Unit, the panel as wide as its tabs need, the album's cards on the grid", function()
+test("layout: chips up to Unit, the album's cards on the grid", function()
 	eq(MoonRules.chipWidth(30, W), 56, "30 + 24 = 54, up to 56")
 	eq(MoonRules.chipWidth(32, W), 56, "32 + 24 = 56 exactly")
 	eq(MoonRules.chipWidth(33, W), 60, "33 + 24 = 57, up to 60")
-	eq(MoonRules.panelWidth(76, 5, W), 452, "five 76 chips, four gaps, the padding: 380 + 32 + 40")
-	eq(MoonRules.panelWidth(56, 5, W), 384, "narrower tabs: PanelWidth")
 	local w, h = MoonRules.grid(344, W)
 	eq(w, 108, "(344 - 16) / 3 = 109.3, down to 108")
 	eq(h, 144, "108 x 4 / 3")
@@ -581,8 +557,6 @@ test("state: new is closed with nothing picked, no profile, PanelWidth wide at s
 	eq(s.pickedItem, nil, "no item")
 	eq(s.scrollItem, nil, "no scroll")
 	eq(s.giftFor, nil, "no gift picker")
-	eq(s.actionW, nil, "action chips unmeasured")
-	eq(s.priceW, nil, "price chips unmeasured")
 	eq(s.panelW, 320, "the width given")
 	eq(s.hudScale, 1, "scale 1")
 	truthy(MoonHudState.new(320).flipped ~= s.flipped, "each its own flipped set")
@@ -777,14 +751,13 @@ local function names(t, what: string)
 	truthy(n > 0, what .. " not empty")
 end
 
-test("names: MoonNames' tables and MoonRules.Ring frozen, each name its key; ring gives only Ring's", function()
+test("names: MoonNames' tables and MoonRules' name tables frozen, each name its key", function()
 	truthy(table.isfrozen(MoonNames), "MoonNames frozen")
 	names(MoonNames.Config, "Config")
 	names(MoonNames.Roblox, "Roblox")
 	names(MoonNames.Gui, "Gui")
 	names(MoonNames.Tab, "Tab")
 	names(MoonNames.Module, "Module")
-	names(MoonRules.Ring, "Ring")
 	names(MoonRules.Motion, "Motion")
 	names(MoonRules.Act, "Act")
 	names(MoonRules.Look, "Look")
@@ -793,8 +766,8 @@ test("names: MoonNames' tables and MoonRules.Ring frozen, each name its key; rin
 		for _, live in { false, true } do
 			for _, welcome in { false, true } do
 				for _, still in { false, true } do
-					local state = MoonRules.ring(open, live, welcome, still)
-					eq(MoonRules.Ring[state], state, "ring state " .. state)
+					local _, motion = MoonRules.disc(open, live, welcome, still)
+					eq(MoonRules.Motion[motion], motion, "disc motion " .. motion)
 				end
 			end
 		end
@@ -828,8 +801,6 @@ test("Kit: every entry publishes as an attribute, the spacing system is Kit.Disp
 	eq(MoonNames.Tab[M.ShopTab], M.ShopTab, "SHOP among MoonNames.Tab")
 	eq(MoonNames.Tab[M.EventsTab], M.EventsTab, "EVENTS among MoonNames.Tab")
 	eq(M.PulsePeriod, Kit.Events.PulsePeriod, "the event's breath")
-	eq(M.ReduceMotion, Kit.ClubLife.Client.ReduceMotion, "reduce motion's attribute")
-	eq(M.ToastPaddingX, Kit.Atmosphere.Banner.PaddingX, "the toast's inset is the banner's")
 	local edge = string.split(Kit.Display.EdgeButtons, ",")
 	local at = table.find(edge, M.EdgeSelf)
 	truthy(at, "MOON in EdgeButtons")
@@ -841,7 +812,7 @@ test("Kit: the words are upper-case English, no middle dot, every tab and stat h
 	for name, value in M do
 		if type(value) == "string" and not string.match(name, "Attribute$") and name ~= "Tabs" and name ~= "EdgeSelf"
 			and name ~= "EventsTab" and name ~= "ShopTab" and name ~= "EmotePage"
-			and name ~= "YesNoStats" and name ~= "ReduceMotion" and name ~= "DateFormat" and name ~= "HeldCard"
+			and name ~= "YesNoStats" and name ~= "DateFormat" and name ~= "HeldCard"
 			and name ~= "ShopPromptTag"
 			and not table.find({ "Folder", "Config", "Request", "State", "Toast" }, name) then
 			local words = string.gsub(value, "%%%d*[ds]", "") -- a format's slots (%d, %s) stay lower case

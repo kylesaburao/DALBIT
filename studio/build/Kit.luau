@@ -348,13 +348,13 @@ do
 	D.KeyCapRadius = 6 -- px of a key cap's corners: a key, not a pill
 	D.SwitchThumb = 14 -- px of a switch's thumb: the spec's, inset inside SwitchHeight
 	D.ListRadius = 18 -- px of a list box's corners: the spec's, a step softer than a panel's
-	-- an icon's box, px (brief 36 answer 13: line icons drawn from GUI shapes on a 24 px grid, answer 4), small to
-	-- large, and its line
+	-- an icon's box, px (brief 36 answer 13: line icons drawn from GUI shapes on HudIconShapes.Grid, answer 4), small
+	-- to large, and its line
 	D.IconSmall = 18
 	D.IconMedium = 22
 	D.IconRegular = 26
 	D.IconLarge = 34
-	D.IconStroke = 1.6 -- px of an icon's line on its 24 px grid (brief 36 answer 13)
+	D.IconStroke = 1.6 -- px of an icon's line on its HudIconShapes.Grid (brief 36 answer 13)
 	-- the text sizes, px at ReferenceHeight
 	D.ChipTextSize = 14       -- a button's or chip's label: "HANDS-UP WAVE" fits one dance chip
 	D.LabelTextSize = 12      -- headings, readouts and the edge discs' labels
@@ -1436,15 +1436,16 @@ end
 -- The staff's announcement banner (phase 5q, brief 18 §1 item 3): text sent from the STAFF panel or /banner, filtered
 -- by the server through TextService for broadcast, shown to every player as an LED strip at the top centre (the
 -- Banner client, ReplicatedStorage.DalbitSky.Banner), published on SkySync as the Banner Configuration. Its look is
--- the house UI kit's (Kit.Display); its sizes are px at the dance HUD's ReferenceHeight, scaled as the panel is
+-- the HUD spec's LED strip (HudLines.strip, Kit.Display's); its sizes are px at the dance HUD's ReferenceHeight, scaled
+-- as the panel is
 Kit.Atmosphere.Banner = {
-	Max = 100,          -- characters at most: a sentence, two lines of the strip on a phone
+	Max = 100,          -- characters at most: a sentence on the strip's one line
 	Hold = 8,           -- seconds shown at full: time to read the longest at an unhurried pace
 	Fade = 1,           -- seconds it takes to fade in, and again to fade out after Hold
 	Top = Kit.Display.ScreenMargin,     -- from the top of the screen under the core UI's top bar
-	PaddingX = 6 * Kit.Display.Unit,    -- between its words and its ends: a pill's round end and ChipPaddingX more
-	PaddingY = 3 * Kit.Display.Unit,    -- above and below its words
-	MaxWidth = 0.8,     -- its width at most, a share of the screen's: wraps onto a second line past that
+	PaddingX = 6 * Kit.Display.Unit,    -- a MOON toast's words from its ends (Kit.MoonPanel's ToastPaddingX): a pill's
+	                                    -- round end and ChipPaddingX more
+	MaxWidth = 0.8,     -- the strip's width at most, a share of the screen's: one line, never wrapped
 }
 -- The staff's event mode (phase 5q, brief 18 §1 item 3, §5 items 1 and 3): one button or /event. On, the server keeps
 -- what is in force (the sky cue, the Party zones' playlists, the crowd level, the club's Event attribute) and sets
@@ -7323,15 +7324,13 @@ Kit.Lifts = {
 	Hum = "LiftHum",            -- the ride's hum: a Kit.Sound.Assets key (b3's pick, the 5o atmosphere block below)
 	HumZone = "Lobby",          -- the Kit.Sound.Zones entry whose roll-off the car's emitter uses: the lobby's
 	Chime = "LiftDing",         -- the arrival chime: a Kit.Sound.Assets key, the lobbies' lift chime (b3's pick)
-	-- the HUD (LiftClient, its layout in studio/lifts/client/LiftGui.luau, measured by studio/lifts/tests/hud.luau): shown
-	-- while the player's character is in a car. Its look, spacing and text are the house UI kit's (Kit.Display: the
-	-- spacing system's px at ReferenceHeight under the viewport's UIScale, the text roles); these are its own. A floor
-	-- button is ChipHeight tall and as wide as its number and its English name at ChipTextSize, ChipPaddingX in from
-	-- either side and RowGap apart (the longest of each, rounded up to Unit); every floor button is that size, the
-	-- floors' grid columns of them RowGap apart. The panel holds, PanelPadding in from its edge: the title (the current
-	-- floor at TitleTextSize and the arrow) one ChipHeight row, SectionGap, the floors' grid, SectionGap, and the door
-	-- row (door open and door close, each half the grid's width less half a RowGap, so in the small layout as wide as
-	-- a floor button). Measured offline at 844 x 390 and 1920 x 1080 (studio/lifts/tests/hud.luau).
+	-- the HUD (LiftClient, its layout in studio/lifts/client/LiftHudLayout.luau, measured by studio/lifts/tests/hud.luau):
+	-- shown while the player's character is in a car. Its look, spacing and text are the house UI kit's (Kit.Display:
+	-- the spacing system's px at ReferenceHeight under the viewport's UIScale, the text roles, the shared HUD
+	-- components); these are its own. The panel holds, PanelPadding in from its edge: the title row TitleTextSize tall
+	-- (the current floor and the arrow), SectionGap, a rule, SectionGap, the floor chips (ChipHeight, RowGap apart,
+	-- filling the content's width), SectionGap, a rule, SectionGap, and the two door discs (ButtonSize, SectionGap
+	-- apart, centred). Measured offline at 844 x 390 and 1920 x 1080 (studio/lifts/tests/hud.luau).
 	Hud = {
 		FloorColumns = 1,       -- the floor buttons' columns, filled row by row with the highest floor first
 		-- the small layout, for a usable height under SmallBelow: the floors in SmallColumns columns, so the panel is
@@ -7346,8 +7345,17 @@ Kit.Lifts = {
 		Side = "Left",          -- the screen edge it sits on, "Left" or "Right", ScreenMargin in: left, clear of the
 		                        -- right edge's discs. The desktop panel is centred in the usable height
 		DisplayOrder = 5,       -- above the default GUIs, as the dance HUD
-		LoadingText = "Loading", -- shown in the title's floor place (at ChipTextSize, in capitals) while the car waits,
-		                        -- doors shut, for the riders' destination to stream in (ArrivalLoadMax)
+		LoadingText = "Loading", -- shown in the title's floor place (at ControlTextSize, in capitals) while the car
+		                        -- waits, doors shut, for the riders' destination to stream in (ArrivalLoadMax)
+		-- the HUD spec's panel 14 (docs/ui-spec/moonlight-hud/docs/panels/14-lift.md), px at ReferenceHeight
+		Width = 232, -- the panel's width; the small layout widens it only when its columns need it
+		ArrowSize = 36, -- the title arrow's box, beside the floor
+		-- the triangle's height, a share of ArrowSize: the spec glyph's ink in its box (its 24-grid path and round stroke)
+		ArrowInk = 0.72,
+		TrailNear = 14, -- px the trail's near copy stands behind the arrow while it glides ...
+		TrailFar = 26, -- ... and the far copy
+		TrailNearStrength = 0.3, -- each copy's share of the way from the glass's colour to the Primary ink
+		TrailFarStrength = 0.12,
 	},
 	-- the ride's camera rumble (LiftClient, studio/lifts/client/Rumble.luau): the local player's view only, while their root
 	-- is in a riding car; a few hundredths of a stud and a fraction of a degree, felt more than seen. The rumble's
@@ -9740,8 +9748,6 @@ Kit.MoonPanel = {
 	ButtonText = "MOON",            -- the edge disc's word
 	PriceFormat = "MOON %s",        -- a SHOP item's price chip, the same way
 	Thousands = ",",                -- between a number's groups of three digits ("1,240")
-	SavingOff = "SAVING OFF",       -- the header's saving-off mark at its right end while State says the profile
-	                                -- isn't saving (decision 22): the warn icon's name (MoonLook.warn)
 	Unavailable = "PROFILE UNAVAILABLE", -- in place of the total until the first State arrives; the profile tabs
 	                                -- are Disabled until then
 	-- SHOP (decisions 26 and 28): the items by slot, each with its price chip; a tapped item shows BUY and GIFT
@@ -9782,9 +9788,9 @@ Kit.MoonPanel = {
 	Yes = "YES",
 	No = "NO",
 	YesNoStats = "umbraFound",      -- comma-separated
-	-- the panel, px at ReferenceHeight under the HUD scale (the spacing system's grid): at least this wide, wider when
-	-- the tab chips need it (MoonRules.panelWidth)
-	PanelWidth = 96 * Kit.Display.Unit, -- a SHOP row (an item's name beside its widest price chip) at LabelTextSize
+	-- the panel, px at ReferenceHeight under the HUD scale (the spacing system's grid): the HUD spec's MOON panel, its
+	-- tab track of five across the content
+	PanelWidth = 96 * Kit.Display.Unit,
 	-- the shop's played items outside the panel (decision 25), which ServerScriptService.DalbitPlayer.Emotes adds after
 	-- Kit.Emotes' own: the dances (a Catalogue.Anims name in Kit.ClubLife.Anim) among the free ones on their style's
 	-- DANCE tab (Catalogue.Style; brief 25 answer 4), the emotes (one in Kit.Profile.Emotes) on an emote wheel page of
@@ -9849,13 +9855,12 @@ do
 			V["Stat_" .. name] = assert(stats[name], "Kit.MoonPanel: no label for the stat " .. name)
 		end
 	end
-	-- the disc's ring: Kit.Events' breath, held lit and still with the player's reduce motion on (Kit.Settings)
-	V.PulsePeriod, V.PulseDepth = Kit.Events.PulsePeriod, Kit.Events.PulseDepth
-	V.ReduceMotion = Kit.House.ReduceMotion
-	-- the toast fades as the staff's banner does, its words as far in from its round ends (PaddingX), and waits while
-	-- a banner holds the top of the screen (SkySync's BannerAt, shown Hold then faded over Fade)
+	-- the welcome's pulse: PulseBreaths of Kit.Events' breath (MoonRules.welcomeUntil)
+	V.PulsePeriod = Kit.Events.PulsePeriod
+	-- the toast fades as the staff's banner does, and waits while a banner holds the top of the screen (SkySync's
+	-- BannerAt, shown Hold then faded over Fade)
 	local B = Kit.Atmosphere.Banner
-	V.ToastFade, V.ToastPaddingX = B.Fade, B.PaddingX
+	V.ToastFade = B.Fade
 	V.BannerAttribute, V.BannerHold, V.BannerFade = "BannerAt", B.Hold, B.Fade
 	assert(Kit.Atmosphere.Attributes[V.BannerAttribute], "Kit.MoonPanel: SkySync has no attribute " .. V.BannerAttribute)
 end

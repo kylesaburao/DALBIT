@@ -8,15 +8,15 @@
 --   MoonLook      the drawing kit the panel and its tabs are made of, with the seam to the spec's shared components
 --   MoonShopTab, MoonOwnedTab, MoonAlbumTab, MoonStatsTab, MoonEventsTab
 --                 the tabs (Kit.MoonPanel.Tabs; MoonNames.Tab)
---   MoonRing      the disc's ring; MoonToast the points toast; MoonScroll a shop request's scroll; MoonRequests the
+--   MoonRing      the disc's look (EdgeDisc lit and motion); MoonToast the points toast; MoonScroll a shop request's scroll; MoonRequests the
 --                 requests to the profile server
 --   MoonHudState  the panel's state, one record this script owns and hands to the others
 -- The disc. MOON on the right edge (Kit.MoonPanel.EdgeSelf among Kit.Display.EdgeButtons, between EMOTE and PHOTO),
--- placed among the discs present on every rescale and whenever a disc comes or goes (EdgeSlot.watch). Its word is
--- Primary while the panel is open, Secondary otherwise.
+-- placed among the discs present on every rescale and whenever a disc comes or goes (EdgeSlot.watch). It is lit while
+-- the panel is open (MoonRing).
 -- The panel. The disc toggles it (an edge disc's panel has no close key), and it is one of the edge panels of which one
--- is open at a time (EdgeSlot.panel, by Kit.Display.EdgeOpenAttribute). A tab chip shows its tab (Disabled while the
--- profile is unavailable, except EVENTS). The profile tabs are drawn anew from the state on each change (render); the
+-- is open at a time (EdgeSlot.panel, by Kit.Display.EdgeOpenAttribute). A tap on the tab track shows its tab (the profile
+-- tabs unavailable until a State arrives; EVENTS always). The profile tabs are drawn anew from the state on each change (render); the
 -- EVENTS tab updates in place. A tap on a dimmed dance or emote (ProfileState.openShop, from the DANCE panel or the
 -- emote wheel) opens the panel on SHOP (Kit.MoonPanel.ShopTab) with that item tapped and scrolled to (MoonScroll); a tap
 -- on another item, a tab or the disc drops the request; without a State the panel opens on EVENTS as ever, SHOP chosen
@@ -29,11 +29,9 @@
 -- JSON), Toast (finished words) and Request. State's one listener is ReplicatedStorage.DalbitPlayer.ProfileState, which
 -- decodes it (MoonRules.state) for this panel, the DANCE panel and the emote wheel alike; this script reads the view
 -- through it and wires Config, Toast and Request itself. None of it is waited on: until State arrives the profile tabs
--- are Disabled and EVENTS is shown, so the disc and its EVENTS tab stand in a place without the server. A Config
+-- are unavailable and EVENTS is shown, so the disc and its EVENTS tab stand in a place without the server. A Config
 -- attribute that doesn't decode is warned once per attribute and reads as empty (SHOP and OWNED show PROFILE
 -- UNAVAILABLE, the ALBUM nothing).
--- The measured widths (HudText.width yields): the tab chips (the panel as wide as they need: MoonRules.panelWidth), the
--- row actions (BUY, GIFT, EQUIP, WORN, SEND, OWNED, HOLD), then the price chips once the catalogue is here (the catalogue's widest).
 -- Sizes are px at ReferenceHeight under a UIScale of the HUD scale (the viewport's height over ReferenceHeight, clamped
 -- to MinScale..MaxScale: SettingsRules.scale).
 -- Connections: the ones this script makes for its own lifetime are held in `connections`, the camera's and the
@@ -63,7 +61,6 @@ for _, name in MoonNames.Module do
 	folder:WaitForChild(name)
 end
 local EdgeSlot = require("./EdgeSlot")
-local HudText = require("./HudText")
 local MoonAlbumTab = require("./MoonAlbumTab")
 local MoonEventsTab = require("./MoonEventsTab")
 local MoonHudState = require("./MoonHudState")
@@ -114,10 +111,19 @@ local connections: { RBXScriptConnection } = {}
 -- ---------------------------------------------------------------- the parts
 local state = MoonHudState.new(V.PanelWidth)
 local look = MoonLook.new(V, D)
-local panel = MoonPanel.new(V, D, look, TABS)
+local render: () -> () -- the header and the shown tab drawn anew (below)
+local panel: MoonPanel.Panel
+-- a tap on a tab the track allows: it is shown from the top
+local function tabTapped(name: string)
+	if MoonHudState.chooseTab(state, name, ALWAYS) then
+		panel.body.CanvasPosition = Vector2.zero
+		render()
+	end
+end
+panel = MoonPanel.new(V, D, look, TABS, tabTapped)
 local requests = MoonRequests.new(V.RequestGap)
 local eventsTab = MoonEventsTab.new(panel.tabBoxes[ALWAYS], look, E, sync, rainLevel)
-local ring = MoonRing.new(panel.discRing, state, V, sync, player)
+local ring = MoonRing.new(panel.disc, state, V, sync)
 local scroll = MoonScroll.new(state, panel.body, panel.tabBoxes, V.ScrollSettleFrames)
 local toast = MoonToast.new(panel.gui, look, state, V, sync, function(): number?
 	return panel.left(state)
@@ -134,7 +140,7 @@ local renderers: { [string]: (Frame, MoonLook.Draw) -> () } = {
 local draw: MoonLook.Draw
 
 -- the header and the shown tab drawn anew from the state (the EVENTS tab updates in place)
-local function render()
+function render()
 	panel.drawHeader(state, ALWAYS)
 	local shown = state.shown
 	eventsTab.setShown(state.open and shown == ALWAYS)
@@ -157,16 +163,6 @@ local function render()
 	end
 end
 draw = { look = look, state = state, V = V, D = D, send = requests.send, render = render }
-
-for _, name in TABS do
-	local connection = panel.tabChips[name].chip.Activated:Connect(function()
-		if MoonHudState.chooseTab(state, name, ALWAYS) then
-			panel.body.CanvasPosition = Vector2.zero
-			render()
-		end
-	end)
-	table.insert(connections, connection)
-end
 
 -- ---------------------------------------------------------------- the layout
 local function placeAll()
@@ -198,54 +194,18 @@ end
 table.insert(connections, workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera))
 watchCamera()
 
--- ---------------------------------------------------------------- the measured widths
-local function measurePrices()
-	local cat, json = state.catalogue, state.catalogueJson
-	if cat == nil then
-		return
-	end
-	task.spawn(function()
-		local w = MoonRules.chipWidth(HudText.width(V.Owned, "Chip"), V)
-		for _, item in cat.list do
-			if item.price ~= nil then
-				w = math.max(w, MoonRules.chipWidth(HudText.width(MoonRules.price(item.price, V), "Chip"), V))
-			end
-		end
-		if state.catalogueJson == json then
-			state.priceW = w
-			render()
-		end
-	end)
-end
-task.spawn(function()
-	local tabW = 0
-	for _, name in TABS do
-		tabW = math.max(tabW, MoonRules.chipWidth(HudText.width(V["Tab_" .. name], "Chip"), V))
-	end
-	local actionW = 0
-	for _, words in { V.Buy, V.Gift, V.Equip, V.Worn, V.Send, V.Owned, V.Hold } do
-		actionW = math.max(actionW, MoonRules.chipWidth(HudText.width(words, "Chip"), V))
-	end
-	state.actionW = actionW
-	state.panelW = MoonRules.panelWidth(tabW, #TABS, V)
-	panel.setWidths(tabW, state.panelW)
-	render()
-	placeAll()
-end)
-
 -- ---------------------------------------------------------------- open and close
 -- shows or hides the panel and lights the disc (EdgeSlot.panel calls it on each change of its state)
 local function showPanel(on: boolean)
 	MoonHudState.setOpen(state, on)
 	panel.frame.Visible = on
 	render()
-	HudText.role(panel.discWord, if on then "Primary" else "Secondary")
 	ring.update()
 	toast.place()
 end
 -- the one edge panel open at a time (EdgeSlot.panel): the disc toggles it, another disc's panel closes it
 local edge = EdgeSlot.panel(player, D.EdgeOpenAttribute, D.EdgePresence, V.EdgeSelf, showPanel)
-table.insert(connections, panel.disc.Activated:Connect(edge.toggle))
+table.insert(connections, panel.disc.root.Activated:Connect(edge.toggle))
 -- a tap on a dimmed dance or emote (ProfileState.openShop): SHOP with that item tapped and scrolled to, opened through
 -- this disc's EdgeSlot.panel (an open DANCE panel or wheel closes)
 table.insert(
@@ -340,8 +300,6 @@ local function readConfig(c: Instance)
 	if json ~= state.catalogueJson then
 		state.catalogueJson = json
 		state.catalogue = MoonRules.catalogue(decode(V.CatalogueAttribute, json))
-		state.priceW = nil
-		measurePrices()
 	end
 	state.stars = MoonRules.stars(decode(V.StarsAttribute, c:GetAttribute(V.StarsAttribute)))
 	render()
