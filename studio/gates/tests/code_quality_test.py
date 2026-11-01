@@ -96,7 +96,8 @@ SOURCEMAP_TOOL = "rojo"
 SOURCEMAP_PROJECT = "default.project.json"
 SOURCEMAP_SUFFIX = ".json"
 ANALYZE_TIMEOUT_S = 120  # per file; the largest file (Fitout) takes a few seconds
-ANALYZE_WORKERS = os.cpu_count() or 1
+ANALYZE_FREE_CORES = 2  # cores the analyze step leaves free for other work (the user, 2026-11-01)
+ANALYZE_WORKERS = max(1, (os.cpu_count() or 1) - ANALYZE_FREE_CORES)
 ANALYZE_LINE = re.compile(r"^.*?:\d+:\d+(?:-\d+)?: \([EW]\d+\) ")
 ANALYZE_TOO_COMPLEX = "too complex to typecheck"
 
