@@ -33,7 +33,8 @@
 -- Layers. The open wheel and its sheet stand in a ScreenGui of their own (EmoteNames.Gui.SheetScreen) at
 -- Kit.Emotes.SheetDisplayOrder, one step under the house HUDs, and the EMOTE disc in the HUDs' (Kit.Emotes.DisplayOrder):
 -- every other HUD stands over the sheet and takes its own press (another disc's panel opening closes the wheel), and a
--- press on empty screen reaches the sheet and closes it.
+-- press on empty screen reaches the sheet and closes it. While the wheel shows it publishes the wheel's disc's box
+-- (EdgeBox; not the full-screen sheet's), so the tools' hotbar keeps clear of it.
 -- Disc. An EdgeDisc (Kit.Emotes.ButtonIcon, its hover label ButtonLabel) at the right edge, at its place in
 -- Kit.Display.EdgeButtons among the discs the player has (EdgeSlot: above SETTINGS, STAFF when present, and DANCE),
 -- sized in screen px with the viewport as the dance HUD's; lit while the wheel is open.
@@ -80,6 +81,7 @@ local Kit = require(ReplicatedStorage:WaitForChild(P.Shared):WaitForChild(P.Kit)
 local display = ReplicatedStorage:WaitForChild(P.Display)
 local Wheel = require("./Wheel")
 local EdgeSlot = require("./EdgeSlot")
+local EdgeBox = require("./EdgeBox")
 local EdgeDisc = require("./EdgeDisc")
 local HudText = require("./HudText")
 local HudLook = require("./HudLook")
@@ -777,6 +779,10 @@ end
 -- another disc's panel opening closes the wheel
 edge = EdgeSlot.panel(player, look(LOOK.EdgeOpenAttribute), PRESENCE, SELF, setOpen)
 for _, c in edge.connections do
+	keep(c)
+end
+-- the wheel's box while it shows, for the HUD that keeps clear of it (EdgeBox: the tools' hotbar)
+for _, c in EdgeBox.publish(player, disc, EdgeBox.name(Kit.Display.EdgeBoxAttribute, SELF)) do
 	keep(c)
 end
 
