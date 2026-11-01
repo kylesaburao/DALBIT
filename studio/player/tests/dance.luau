@@ -372,6 +372,21 @@ test("paired lists the offering and the paired, not the others", function()
 	eq(#w.session:paired(), 2, "the pair")
 end)
 
+test("paired into a buffer clears it, fills it and returns it", function()
+	local w = world()
+	local a, b = player("a"), player("b")
+	local buffer = { "stale", "stale", "stale" }
+	w.session:report(a, PAIR, true)
+	eq(w.session:paired(buffer), buffer, "the same table back")
+	eq(#buffer, 1, "the offerer only, the stale entries cleared")
+	eq(buffer[1], a, "the offerer")
+	w.session:join(b, a)
+	eq(#w.session:paired(buffer), 2, "the pair")
+	w.session:leave(a)
+	w.session:leave(b)
+	eq(#w.session:paired(buffer), 0, "empty once both have left")
+end)
+
 -- ---------------------------------------------------------------- the tempo plan
 -- DanceTempo's contract, with stand-in numbers: base is 100, nil for NO_BEAT (a name DanceBeats lacks, as Roblox's
 -- default dance); a normal night's rate is bpm over the base (1 with no bpm); hyped it is HYPED times that; with a

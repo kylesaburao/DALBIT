@@ -1,3 +1,4 @@
+--!strict
 -- The pedestrians' looks (phase 5o, the ground pedestrians; brief 15 §1d: a street pool of its own, apart from the
 -- house's customers, so no twins): StreetLookData's looks, in NpcLooks' Look shape, and the code that wears one on a
 -- character. Server only. Built the same way as a house look (NpcLooks.build, then a look's Part garments, as
@@ -12,15 +13,18 @@
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
-local DalbitNpcs = ServerScriptService:WaitForChild("DalbitNpcs")
-local NpcLooks = require(DalbitNpcs:WaitForChild("NpcLooks"))
-local Garments = require(DalbitNpcs:WaitForChild("Garments"))
-local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
-local StreetLookData = require(script.Parent:WaitForChild("StreetLookData"))
+local N = require(script.Parent.StreetNames)
+-- other systems' modules, found by name, so untyped here
+local DalbitNpcs = ServerScriptService:WaitForChild(N.Module.Npcs)
+local NpcLooks = require(DalbitNpcs:WaitForChild(N.Module.NpcLooks)) :: any
+local Garments = require(DalbitNpcs:WaitForChild(N.Module.Garments)) :: any
+local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.Kit)) :: any
+local StreetLookData = require(script.Parent.StreetLookData)
 
 local StreetLooks = {}
 
-export type Look = NpcLooks.Look
+-- NpcLooks' Look shape (StreetLookData's; in the place its skin is a Color3)
+export type Look = StreetLookData.Look
 
 StreetLooks.PEDESTRIANS = StreetLookData.PEDESTRIANS :: { Look }
 

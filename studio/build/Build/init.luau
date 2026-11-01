@@ -1310,6 +1310,19 @@ function Zones.Portal.Garden(f)
 			flush(f)
 		end
 	end
+	-- a side table in each gap (Plan.LOUNGER_TABLE_X, at the row's middle), each its own chunk outside any lounger's
+	-- Model so SeatServe finds its top for the loungers either side; an umbrella gap's pole stands through its middle
+	local th = Plan.LOUNGER_TABLE_HALF
+	for _, row in Plan.LOUNGER_ROWS do
+		local ty = (row[1] + row[2]) / 2
+		for _, tx in Plan.LOUNGER_TABLE_X do
+			local m, flush = Kit.chunk("LoungerTable_" .. tx .. "_" .. row[1])
+			Fitout.loungeTable(m, { tx - th, ty - th, tx + th, ty + th }, zM, zM + Plan.LOUNGE_TABLE_H, P.Oak, {
+				legs = { frame = P.Oak, trim = P.Brass, joinery = P.Walnut },
+			})
+			flush(f)
+		end
+	end
 	local bx = Plan.BENCH_X
 	for _, row in Plan.BENCH_ROWS do
 		local _, yaw = facing(row)

@@ -21,8 +21,9 @@ def numeric(v):
 
 
 def lua(v):
+    # StyLua's spacing for a one-line table: "{ a, b }", and "{}" for an empty one
     if isinstance(v, (tuple, list)):
-        return "{" + ", ".join(lua(x) for x in v) + "}"
+        return "{ " + ", ".join(lua(x) for x in v) + " }" if v else "{}"
     return repr(v)
 
 

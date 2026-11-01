@@ -1,3 +1,4 @@
+--!strict
 -- The house UI kit for the clients (Kit.Display): ReplicatedStorage.DalbitDisplay (a Configuration) carries one
 -- attribute per Kit.Display entry, by its name (Kit.Display's header says each one's type and how a client rebuilds
 -- a font). Every screen UI and digital display reads its look from it. Its child Configuration Loading carries one
@@ -12,7 +13,7 @@ local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"
 local NAME = "DalbitDisplay"
 
 local old = ReplicatedStorage:FindFirstChild(NAME)
-if old then
+if old ~= nil then
 	old:Destroy()
 end
 
