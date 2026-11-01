@@ -57,7 +57,7 @@ local HudChips = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForC
   `maxWidth?` (px, Chip only: the chip fits its words up to maxWidth, then stays that wide and its label is cut short at the end; b1's invite picker, b2's GIFT chips),
   `size?` (the label's HudText.Size, default Chip; photo's Control), `key?` (a key cap after the label, RowGap apart:
   photo's UP [E]), `face?` (the label's `HudText.Face`, default Hud; World for an in-world chip such as the tablet's MENU
-  button; the key cap and icon are unchanged), `pressable?` (true: an Unavailable chip keeps its look but still fires
+  button; the key cap and icon are unchanged), `keep?` (a `HudText.Keep` reason, as a pill's: a chip showing a player's display name keeps its case, also through `HudChips.text`; default none), `pressable?` (true: an Unavailable chip keeps its look but still fires
   onActivated, an unowned shop dance or locked item that opens the shop; default false), `onActivated?`. `root` is a TextButton; `icon` and `key` are the drawn
   icon and cap (or nil).
   On RowAction, Footer and Cancel a long label is cut short at its end inside the chip's width (one line, the room

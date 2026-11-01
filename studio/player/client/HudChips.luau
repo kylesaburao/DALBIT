@@ -10,7 +10,8 @@
 --     the fill), `fill?` (true: the accent at AccentFillTransparency inside), `ink?` (true: an InvertInk face instead
 --     of the glass), `height?` (px; default ChipHeight), `size?` (the label's HudText.Size; default Chip), `key?` (a
 --     HudChips.key cap after the label, RowGap apart: photo mode's UP [E]), `face?` (the label's HudText.Face; default
---     Hud; World for an in-world chip, the tablet's MENU button; the key cap and icon keep theirs), `onActivated?`.
+--     Hud; World for an in-world chip, the tablet's MENU button; the key cap and icon keep theirs), `keep?` (a HudText.Keep
+--     reason, as a pill's: a chip showing a player's name keeps its case, also through HudChips.text), `onActivated?`.
 --     `maxWidth?` (px, a Chip only): the chip grows to fit its words up to maxWidth, past which it stays maxWidth wide and
 --     its label is cut short at its end (one line, TextTruncate AtEnd), the side padding, icon and key cap kept inside.
 --     `pressable?` (true: an Unavailable chip keeps its Unavailable look but still takes a press and fires onActivated,
@@ -63,6 +64,7 @@ export type ChipOptions = {
 	size: string?,
 	key: string?,
 	face: HudText.Face?,
+	keep: string?,
 	maxWidth: number?,
 	pressable: boolean?,
 	onActivated: (() -> ())?,
@@ -315,7 +317,10 @@ function HudChips.chip(parent: Instance?, opts: ChipOptions): Chip
 	local icon = iconOf(root, opts.icon, TEXT_ROLE[State.Rest])
 	local onActivated = opts.onActivated
 	local size = if opts.size ~= nil then opts.size else HudText.Size.Chip
-	local words = label(root, { text = if opts.text ~= nil then opts.text else "", size = size, face = opts.face })
+	local words = label(
+		root,
+		{ text = if opts.text ~= nil then opts.text else "", size = size, face = opts.face, keep = opts.keep }
+	)
 	words.LayoutOrder = 1
 	words.Visible = kind ~= ChipKind.Square
 	local key: Key? = nil
