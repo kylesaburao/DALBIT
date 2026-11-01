@@ -11,9 +11,17 @@ DALBIT group, and send the director each animation's name and id.
 
 ## Ready now
 
+Nothing right now.
+
+## Coming (not ready yet)
+
+Nothing right now.
+
+## Done
+
 Living photocards (2026-11-01, for b1, celebrity visits): 11 looped portrait poses in
 `ServerStorage.DalbitAnims.portraits` (repo `studio/anim/out/portraits`). Save each to Roblox under its own name and
-send the director the 11 ids by name. Uploaded by the user 2026-11-01 (ids below); b1 wires them.
+send the director the 11 ids by name. Uploaded by the user 2026-11-01; wired in Kit.Celeb.Living.Anim (main 5d5aa403).
 
 | Animation | Id |
 |---|---|
@@ -31,18 +39,12 @@ send the director the 11 ids by name. Uploaded by the user 2026-11-01 (ids below
 
 Food-tool hold (2026-11-01, brief 37 answer 130, for b2, food and ordering): `ServerStorage.DalbitAnims.tools` (repo
 `studio/anim/out/tools`). Save each to Roblox under its own name and send the director both ids by name. Uploaded by the user
-2026-11-01 (ids below); b2 wires them.
+2026-11-01; wired in Kit.Npc.Anim (main a03fa47e).
 
 | Animation | Id |
 |---|---|
 | HoldFoodChest | 107351782225926 |
 | HoldFoodChestLeft | 89440505933468 |
-
-## Coming (not ready yet)
-
-Nothing right now.
-
-## Done
 
 Brief 34 (2026-10-31; ids sent to b3, b4 and b5; uploaded under the DALBIT group).
 
