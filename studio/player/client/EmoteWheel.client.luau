@@ -31,6 +31,11 @@
 -- runs whole), so every emote ends the same way (Humanoid:PlayEmote only knows the HumanoidDescription's emotes, so the
 -- default ones are not played by it). One emote at a time. It ends when the character's flat root speed is over
 -- StopSpeed, when its Humanoid enters a StopStates state, when it finishes, or at respawn.
+-- Seated poses (brief 34). While the character sits on any seat the wheel shows the pose page instead of the emote
+-- pages (the hub names it and doesn't step): ReplicatedStorage.DalbitPlayer.SeatPosePlayer's page, its poses played and
+-- ended by it (SeatPoseRules), apart from the emotes; a pose not uploaded yet (id 0) or picked while holding something
+-- shows dimmed, and a press on it leaves the wheel open. The open wheel redraws as the character sits, stands or
+-- picks something up.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.EmoteWheel. Mirror of studio/player/client/EmoteWheel.client.luau
 -- in the project folder.
 local HttpService = game:GetService("HttpService")
@@ -51,6 +56,7 @@ local HudText = require("./HudText")
 local EmotePages = require("./EmotePages")
 local ProfileState = require("./ProfileState")
 local DancePlay = require("./DancePlay")
+local SeatPosePlayer = require("./SeatPosePlayer")
 
 -- a warning naming the module, once per reason
 local warned: { [string]: boolean } = {}
@@ -309,8 +315,14 @@ local root: BasePart? = nil
 local tracks: { [string]: AnimationTrack } = {} -- the emotes loaded on this character, by AnimationId
 local connections: { RBXScriptConnection } = {} -- the bound character's
 
--- a slice the player may play: a free one, or a shop emote they may use (ProfileState)
+-- the seated poses (SeatPosePlayer): their page replaces the emote pages while the character sits
+local poses = SeatPosePlayer.new(PRIORITY)
+
+-- a slice the player may play: a pose ready to play, a free emote, or a shop emote they may use (ProfileState)
 local function playable(slice: Slice): boolean
+	if slice.pose ~= nil then
+		return poses.ready(slice.pose)
+	end
 	return ProfileState.playable(slice)
 end
 
@@ -320,7 +332,8 @@ local function refresh()
 		if slice ~= nil and not playable(slice) then
 			chipLook(c, RING.Disabled)
 		else
-			lit(c, slice ~= nil and (i == hovered or slice == playing))
+			local posed = slice ~= nil and slice.pose ~= nil and slice.pose == poses.playing()
+			lit(c, slice ~= nil and (i == hovered or slice == playing or posed))
 		end
 	end
 end
@@ -427,6 +440,7 @@ end
 local function unbind()
 	latest = nil
 	stopEmote()
+	poses.unbind()
 	for _, c in connections do
 		c:Disconnect()
 	end
@@ -438,9 +452,11 @@ end
 local function bind(character: Model)
 	unbind()
 	local who = character:WaitForChild(CHARACTER.Humanoid) :: Humanoid
-	animator = who:WaitForChild(CHARACTER.Animator) :: Animator
+	local loader = who:WaitForChild(CHARACTER.Animator) :: Animator
+	animator = loader
 	root = character:WaitForChild(CHARACTER.RootPart) :: BasePart
 	humanoid = who
+	poses.bind(character, who, loader)
 	table.insert(
 		connections,
 		who.StateChanged:Connect(function(_, state)
@@ -465,10 +481,11 @@ end
 
 -- ---------------------------------------------------------------- the wheel
 local function showPage()
-	page = pages[pageIndex]
+	local seated = poses.seated()
+	page = if seated then poses.page() else pages[pageIndex]
 	local n = #page.slices
 	setName(hub, page.group.name)
-	HudText.text(hubPage, pageIndex .. "/" .. #pages)
+	HudText.text(hubPage, if seated then 1 .. "/" .. 1 else pageIndex .. "/" .. #pages)
 	for i, c in chips do
 		local slice = page.slices[i]
 		c.disc.Visible = slice ~= nil
@@ -545,6 +562,13 @@ keep(sheet.InputBegan:Connect(function(input)
 	end
 	local i = sliceAt(input.Position)
 	local slice = if i ~= nil then page.slices[i] else nil
+	-- a pose: played, swapped or stopped (closing the wheel), or refused with a warning (the wheel stays open)
+	if slice ~= nil and slice.pose ~= nil then
+		if poses.pick(slice.pose) then
+			edge.close()
+		end
+		return
+	end
 	edge.close()
 	if slice ~= nil then
 		if not playable(slice) then
@@ -559,7 +583,10 @@ end))
 
 local hubButton, openButton = hub.disc :: TextButton, button.disc :: TextButton
 keep(hubButton.Activated:Connect(function()
-	pageIndex = pageIndex % #pages + 1
+	-- the pose page is the only one while seated: the hub doesn't step it
+	if not poses.seated() then
+		pageIndex = pageIndex % #pages + 1
+	end
 	showPage()
 end))
 -- over the hub the sheet gets no hover, so the hub clears the slice and lights itself
@@ -590,6 +617,15 @@ keep(ProfileState.changed:Connect(function()
 	end
 end))
 
+-- the character sat, stood or picked something up, or a pose started or ended: the open wheel redraws its page
+keep(poses.changed:Connect(function()
+	if disc.Visible then
+		showPage()
+	else
+		refresh()
+	end
+end))
+
 keep(player.CharacterAdded:Connect(bind))
 keep(player.CharacterRemoving:Connect(function()
 	unbind()
@@ -601,6 +637,7 @@ keep(script.Destroying:Connect(function()
 	end
 	table.clear(scriptConnections)
 	unbind()
+	poses.destroy()
 end))
 if player.Character ~= nil then
 	task.spawn(bind, player.Character)
