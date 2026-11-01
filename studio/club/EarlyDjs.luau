@@ -1,3 +1,4 @@
+--!strict
 -- The B2B DJs' early arrivals (brief 18 item 24, the user: "Occasionally, a DJ should already have entered earlier and
 -- is just lounging in the club waiting for the event to start"): before an auto event night's dusk, each B2B DJ, with
 -- chance cfg.EarlyChance, comes in early and lounges in the club until the event starts. Pure Luau, so ClubLife runs
@@ -23,14 +24,18 @@
 -- ModuleScript at ServerScriptService.DalbitClub.EarlyDjs. Mirror of studio/club/EarlyDjs.luau in the project folder.
 local EarlyDjs = {}
 
-export type State = { leads: { [number]: number | false }? }
+-- each DJ's lead (seconds before the dusk it comes in), or false when it isn't early that night
+export type Leads = { [number]: number | false }
+export type State = { leads: Leads? }
 export type Rng = { NextNumber: (any, number?, number?) -> number }
+-- Kit.ClubLife.B2B's early values: EarlyChance, EarlyWindow { least, most }
+export type Cfg = { EarlyChance: number, EarlyWindow: { number } }
 
 function EarlyDjs.new(): State
 	return { leads = nil }
 end
 
-function EarlyDjs.step(state: State, untilDusk: number?, cancelled: boolean, rng: Rng, cfg, n: number): { boolean }
+function EarlyDjs.step(state: State, untilDusk: number?, cancelled: boolean, rng: Rng, cfg: Cfg, n: number): { boolean }
 	local out = {}
 	for i = 1, n do
 		out[i] = false
@@ -40,8 +45,12 @@ function EarlyDjs.step(state: State, untilDusk: number?, cancelled: boolean, rng
 		state.leads = nil
 		return out
 	end
-	if not state.leads then
-		local leads = {}
+	local leads: Leads
+	local held = state.leads
+	if held ~= nil then
+		leads = held
+	else
+		leads = {}
 		for i = 1, n do
 			leads[i] = if rng:NextNumber() < cfg.EarlyChance then rng:NextNumber(least, most) else false
 		end
@@ -51,8 +60,8 @@ function EarlyDjs.step(state: State, untilDusk: number?, cancelled: boolean, rng
 		return out
 	end
 	for i = 1, n do
-		local lead = (state.leads :: { [number]: number | false })[i]
-		out[i] = lead ~= false and lead ~= nil and untilDusk <= lead
+		local lead = leads[i]
+		out[i] = type(lead) == "number" and untilDusk <= lead
 	end
 	return out
 end

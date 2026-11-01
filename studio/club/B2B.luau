@@ -1,3 +1,4 @@
+--!strict
 -- ECLIPSE's B2B schedule (brief 18 item 14): when the primary DJ hands over and who is primary at each moment. Pure
 -- Luau, plain numbers and tables, so ClubLife runs it on the server and the offline tests (studio/club/tests/b2b.luau)
 -- drive it. cfg is Kit.ClubLife.B2B (PhraseBeats, HandoverPhrases, TempoRange, NominalBpm).
@@ -89,14 +90,40 @@ local B2B = {}
 
 export type Cue = { t: number, kind: string }
 export type Track = { start: number, length: number, cues: { Cue }?, beat: number? }
+-- Kit.ClubLife.B2B's phrasing values (tempo, phrase, handovers, swapAt, trackHandovers, schedule)
+export type PhraseCfg = { PhraseBeats: number, HandoverPhrases: number, TempoRange: { number }, NominalBpm: number }
+-- Kit.ClubLife.B2B's route values (route): Wait[side] and Facing and Inward are plan { x, y }; Gap is the gap's x points
+export type RouteCfg = {
+	Wait: { { number } },
+	GapY: number,
+	Inward: { number },
+	Facing: { number },
+	Gap: { number },
+	Lane: number,
+}
+-- Plan's walk targets (route reads TARGETS: { name, points })
+export type PlanTargets = { TARGETS: { { name: string, points: { { number } } } } }
+export type Point = { x: number, y: number, walk: boolean, face: { number }?, gap: number? }
+-- a leg under way (gapBusy): { route, from, to }
+export type Leg = { any }
 
 local SECONDS = 60 -- seconds a minute, for BPM
 local TIE = 1e-9 -- a boundary this close to the mix's end is at it (float rounding of phrases added up)
+local DROP = "drop" -- the drop cue's kind (one of ClubCues.KINDS)
+-- the Plan walk targets a B2B DJ's route goes through
+local TARGET = table.freeze({
+	DOOR = "club flush door (outside)",
+	VESTIBULE = "club vestibule",
+	FRONT = "club DJ (front)",
+})
+local HINA = 1 -- djs[1]: the club's own DJ, never a guest
+local EAST_MOUTH = 3 -- cfg.Gap's east mouth: a DJ there has cleared the gap
 
 function B2B.drops(cues: { Cue }?): { number }
 	local out = {}
-	for _, c in cues or {} do
-		if c.kind == "drop" then
+	local list: { Cue } = if cues ~= nil then cues else {}
+	for _, c in list do
+		if c.kind == DROP then
 			table.insert(out, c.t)
 		end
 	end
@@ -104,7 +131,7 @@ function B2B.drops(cues: { Cue }?): { number }
 	return out
 end
 
-function B2B.tempo(cues: { Cue }?, cfg): number?
+function B2B.tempo(cues: { Cue }?, cfg: PhraseCfg): number?
 	local d = B2B.drops(cues)
 	if #d < 2 then
 		return nil
@@ -130,7 +157,7 @@ function B2B.tempo(cues: { Cue }?, cfg): number?
 	return bpm
 end
 
-function B2B.phrase(bpm: number, cfg): number
+function B2B.phrase(bpm: number, cfg: PhraseCfg): number
 	return cfg.PhraseBeats * SECONDS / bpm
 end
 
@@ -173,8 +200,8 @@ function B2B.boundaries(length: number, drops: { number }, phrase: number): { nu
 	return out
 end
 
-function B2B.handovers(length: number, cues: { Cue }?, beat: number?, cfg): ({ number }, number)
-	local bpm = if beat and beat > 0 then SECONDS / beat else (B2B.tempo(cues, cfg) or cfg.NominalBpm)
+function B2B.handovers(length: number, cues: { Cue }?, beat: number?, cfg: PhraseCfg): ({ number }, number)
+	local bpm = if beat ~= nil and beat > 0 then SECONDS / beat else (B2B.tempo(cues, cfg) or cfg.NominalBpm)
 	local phrase = B2B.phrase(bpm, cfg)
 	local b = B2B.boundaries(length, B2B.drops(cues), phrase)
 	local out = {}
@@ -186,7 +213,13 @@ function B2B.handovers(length: number, cues: { Cue }?, beat: number?, cfg): ({ n
 	return out, phrase
 end
 
-function B2B.swapAt(length: number, cues: { Cue }?, beat: number?, cfg, mixPhrases: number): (number?, number)
+function B2B.swapAt(
+	length: number,
+	cues: { Cue }?,
+	beat: number?,
+	cfg: PhraseCfg,
+	mixPhrases: number
+): (number?, number)
 	local _, phrase = B2B.handovers(length, cues, beat, cfg)
 	local mixEnd = mixPhrases * phrase
 	for _, b in B2B.boundaries(length, B2B.drops(cues), phrase) do
@@ -197,14 +230,20 @@ function B2B.swapAt(length: number, cues: { Cue }?, beat: number?, cfg, mixPhras
 	return if mixEnd < length then mixEnd else nil, mixEnd
 end
 
-function B2B.trackHandovers(length: number, cues: { Cue }?, beat: number?, cfg, mixPhrases: number): { number }
+function B2B.trackHandovers(
+	length: number,
+	cues: { Cue }?,
+	beat: number?,
+	cfg: PhraseCfg,
+	mixPhrases: number
+): { number }
 	local swap = B2B.swapAt(length, cues, beat, cfg, mixPhrases)
 	local out = {}
-	if swap then
+	if swap ~= nil then
 		table.insert(out, swap)
 	end
 	for _, t in (B2B.handovers(length, cues, beat, cfg)) do
-		if swap and t > swap then
+		if swap ~= nil and t > swap then
 			table.insert(out, t)
 		end
 	end
@@ -220,14 +259,14 @@ function B2B.handoverSlots<S>(slots: { S }, inc: number, out: number, upcoming: 
 		local holder = table.find(after, free)
 		local was = after[upcoming]
 		after[upcoming] = free
-		if holder then
+		if holder ~= nil then
 			after[holder] = was
 		end
 	end
 	return after
 end
 
-function B2B.schedule(tracks: { Track }, cfg): { number }
+function B2B.schedule(tracks: { Track }, cfg: PhraseCfg): { number }
 	local out = {}
 	for i, tr in tracks do
 		if i > 1 then
@@ -259,10 +298,8 @@ function B2B.primaryAt(times: { number }, t: number, first: number, n: number): 
 	return (first - 1 + B2B.passed(times, t)) % n + 1
 end
 
-local HINA = 1 -- djs[1]: the club's own DJ, never a guest
-
 function B2B.primaryFor(eventOn: boolean, scheduled: number, n: number, guest: number?): number
-	if guest then
+	if guest ~= nil then
 		assert(guest ~= HINA and guest <= n, "B2B.primaryFor: a guest is never Hina and is in the booth")
 		return guest
 	end
@@ -280,9 +317,9 @@ function B2B.deckLoops(loops: { string }, anim: { [string]: number }, uploaded: 
 end
 
 function B2B.upcoming(eventOn: boolean, primary: number, n: number, guest: number?): number?
-	if guest and guest ~= primary then
+	if guest ~= nil and guest ~= primary then
 		return guest
-	elseif guest then
+	elseif guest ~= nil then
 		return if eventOn then B2B.nextPrimary(guest, n) else HINA
 	end
 	if not eventOn or n <= 1 then
@@ -293,12 +330,12 @@ end
 
 function B2B.eventOff<S>(slots: { S }, deck: S, keep: number?): { S }
 	local out = table.clone(slots)
-	if keep and keep ~= HINA and out[keep] == deck then
+	if keep ~= nil and keep ~= HINA and out[keep] == deck then
 		return out
 	end
 	if out[1] ~= deck then
 		local holder = table.find(out, deck)
-		if holder then
+		if holder ~= nil then
 			out[holder] = out[1]
 		end
 		out[1] = deck
@@ -306,7 +343,7 @@ function B2B.eventOff<S>(slots: { S }, deck: S, keep: number?): { S }
 	return out
 end
 
-local function target(plan, name: string): { number }
+local function target(plan: PlanTargets, name: string): { number }
 	for _, t in plan.TARGETS do
 		if t.name == name then
 			return t.points[1]
@@ -315,13 +352,11 @@ local function target(plan, name: string): { number }
 	error("B2B.route: no plan target " .. name)
 end
 
-export type Point = { x: number, y: number, walk: boolean, face: { number }?, gap: number? }
-
-function B2B.route(start: { number }, side: number, plan, cfg): { Point }
+function B2B.route(start: { number }, side: number, plan: PlanTargets, cfg: RouteCfg): { Point }
 	local wait, gapY, inward, crowd = cfg.Wait[side], cfg.GapY, cfg.Inward, cfg.Facing
-	local door, vestibule = target(plan, "club flush door (outside)"), target(plan, "club vestibule")
-	local front = target(plan, "club DJ (front)")
-	local r = {
+	local door, vestibule = target(plan, TARGET.DOOR), target(plan, TARGET.VESTIBULE)
+	local front = target(plan, TARGET.FRONT)
+	local r: { Point } = {
 		{ x = start[1], y = start[2], walk = true },
 		{ x = door[1], y = door[2], walk = true },
 		{ x = vestibule[1], y = vestibule[2], walk = true },
@@ -350,17 +385,15 @@ function B2B.leg(route: { Point }, pos: number, inward: boolean): (number?, bool
 	return pos - 1, route[pos].walk, route[pos].face
 end
 
-local EAST_MOUTH = 3 -- cfg.Gap's east mouth: a DJ there has cleared the gap
-
 function B2B.inGap(route: { Point }, from: number, to: number): boolean
 	local a, b = route[from], route[to]
-	if not (a and b) or not (a.gap or b.gap) then
+	if a == nil or b == nil or (a.gap == nil and b.gap == nil) then
 		return false
 	end
 	return (a.gap or 0) <= EAST_MOUTH and (b.gap or 0) <= EAST_MOUTH
 end
 
-function B2B.gapBusy(legs: { { any } }): boolean
+function B2B.gapBusy(legs: { Leg }): boolean
 	for _, leg in legs do
 		if B2B.inGap(leg[1], leg[2], leg[3]) then
 			return true
