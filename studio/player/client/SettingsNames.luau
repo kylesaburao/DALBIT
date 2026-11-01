@@ -8,6 +8,8 @@
 --                               (Config, Kit.Player), Settings (its child, Kit.Settings.Client), Groups (Settings'
 --                               child, the Mixer's groups by asset)
 --   SettingsNames.AssetPrefix   a Groups attribute's name: AssetPrefix .. the asset's id (PlayerNames.AssetPrefix)
+--   SettingsNames.LabelPrefix   a setting's own label in Kit.Settings.Client: LabelPrefix .. its name (LEFT-HANDED),
+--                               read by SettingsRules.fromConfig
 --   SettingsNames.Inst.<i>      what the settings scripts make: the panel's ScreenGui and its Gear, Panel and List
 --   SettingsNames.FaderPrefix   a Mixer fader's and SoundGroup's name: FaderPrefix .. its group
 --   SettingsNames.Roblox.<r>    Roblox's own names the scripts find (PlayerNames.Roblox): PlayerGui (a player's
@@ -33,6 +35,8 @@ SettingsNames.Inst = table.freeze({
 })
 
 SettingsNames.AssetPrefix = PlayerNames.AssetPrefix
+
+SettingsNames.LabelPrefix = "Label_"
 
 SettingsNames.FaderPrefix = "Mixer"
 

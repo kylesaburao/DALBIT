@@ -278,7 +278,9 @@ function SeatServe.lay(key: string, seat: Seat, pieces: { any }): ({ Instance },
 		local entry = add(folder, seat, piece, at.x, at.y, at.z, at.yaw)
 		table.insert(laid, entry)
 		if hand and i == 1 and occupant then
-			local ok, picked = pcall(Eat.pick, occupant, entry)
+			local ok, picked = pcall(function(): boolean
+				return (Eat.pick(occupant, entry))
+			end)
 			handed = if ok and picked then entry else nil
 		end
 	end

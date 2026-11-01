@@ -5156,34 +5156,6 @@ function Kit.chunk(name)
 	end
 end
 
--- A tablet place (Kit.Food.Table's TabletPlace names, docs/detail-notes/6b2/interfaces.md item 16) on `part`: an
--- Attachment whose WorldCFrame is `cf` (the tablet's foot, turned as its diners face: a grill's TabletAt), carrying its
--- menu place, its key and its MENU title `name`, tagged, and TabletPlaceTabletAttribute false when `tablet` is false
--- (no tablet: then `cf` only marks its seats' group); and the Folder (Kit.Grills.SeatList) its ObjectValue
--- TabletPlaceSeats names, which Kit.tabletSeat fills. Returns the Attachment and the Folder.
-function Kit.tabletPlace(part, cf, place, key, name, tablet)
-	local TP = Kit.Food.Table
-	local a = Instance.new("Attachment")
-	a.Name = TP.TabletPlaceName
-	a.CFrame = part.CFrame:ToObjectSpace(cf)
-	a:SetAttribute(TP.TabletPlaceAttribute, place)
-	a:SetAttribute(TP.TabletPlaceKeyAttribute, key)
-	a:SetAttribute(TP.TabletPlaceTitleAttribute, name)
-	if tablet == false then
-		a:SetAttribute(TP.TabletPlaceTabletAttribute, false)
-	end
-	a:AddTag(TP.TabletPlaceTag)
-	local list = Instance.new("Folder")
-	list.Name = Kit.Grills.SeatList
-	list.Parent = a
-	local ref = Instance.new("ObjectValue")
-	ref.Name = TP.TabletPlaceSeats
-	ref.Value = list
-	ref.Parent = a
-	a.Parent = part
-	return a, list
-end
-
 -- Names Seat `seat` in a tablet place's seat Folder (Kit.tabletPlace) as an ObjectValue called `name`.
 function Kit.tabletSeat(list, seat, name)
 	local ref = Instance.new("ObjectValue")
@@ -7767,7 +7739,6 @@ LH.VITRINE_LINING = Kit.Detail.PANELLING_D -- the black lining against the cladd
 LH.VITRINE_PER_LEVEL = 2                 -- items side by side on a level, along the case's length: two fit its 2.5
                                          -- studs, three would stand closer than an item is wide
 
-
 -- a spot's centre over the hall's floor: its carrier's top against the ceiling slats' underside
 LH.MOUNT_Z = Plan.LOBBY_H - LH.CEIL_D - Kit.Detail.CARRIER_T / 2
 -- the downlight disc round each spot's carrier, flush under the ceiling slats: the house's hidden downlight's size
@@ -7980,8 +7951,9 @@ Kit.Sound.CarHum = {
 }
 
 -- Player settings (phase 5q, docs/prompts/18-qol.md item 1; README section 29): each player's volume for three sound
--- groups and reduce motion. ServerScriptService.DalbitPlayer.Settings keeps them per player in the DataStore Store
--- (key KeyPrefix .. UserId, the value { v = Version, music, ambience, effects, reduceMotion }: each name with its first
+-- groups, reduce motion and left-handed (6b3-A). ServerScriptService.DalbitPlayer.Settings keeps them per player in the
+-- DataStore Store (key KeyPrefix .. UserId, the value { v = Version, music, ambience, effects, reduceMotion,
+-- leftHanded }: each name with its first
 -- letter lower-cased) and carries them as the player attributes Client.Prefix .. name (Setting_Music and so on); a
 -- client asks to change one through the RemoteEvent ReplicatedStorage.DalbitPlayer.<Client.Remote> (name, value).
 -- ServerScriptService.DalbitPlayer.Sprint publishes Client as the attributes of ReplicatedStorage.DalbitPlayer.Config.
@@ -7998,9 +7970,12 @@ Kit.Settings = {
 	                      -- clear of the DataStore's limit of one write to a key each 6 s
 	-- each setting's default: a number is a group's volume (Client.Min..Client.Max, its faders' Volume on the client),
 	-- a boolean a switch; a new player hears every group as built and sees every motion
-	Defaults = { Music = 1, Ambience = 1, Effects = 1, ReduceMotion = false },
+	Defaults = { Music = 1, Ambience = 1, Effects = 1, ReduceMotion = false, LeftHanded = false },
 	Sliders = { "Music", "Ambience", "Effects" }, -- the panel's sliders in order, each also its sound group's name
-	Toggles = { "ReduceMotion" },                -- its switches, under the sliders
+	-- its switches, under the sliders (LeftHanded: the hand reaches with the left arm, Kit.Food.Hand)
+	Toggles = { "ReduceMotion", "LeftHanded" },
+	-- a setting's label where its name's words in capitals are not its words (SettingsRules.labelOf)
+	Labels = { LeftHanded = "LEFT-HANDED" },
 	Client = {
 		Prefix = "Setting_",       -- a setting's player attribute: Prefix .. its name
 		Remote = "SettingsChange", -- the RemoteEvent under ReplicatedStorage.DalbitPlayer
@@ -8043,6 +8018,9 @@ do
 	end
 	C.Sliders = table.concat(S.Sliders, ",")
 	C.Toggles = table.concat(S.Toggles, ",")
+	for name, label in S.Labels do
+		C["Label_" .. name] = label
+	end
 	-- the house spacing system (Kit.Display): every HUD sits on one grid and scales by the viewport's height
 	-- together; it fades and draws in order as the dance HUD
 	Kit.displaySpacing(C)
@@ -8109,7 +8087,24 @@ Kit.Profile = {
 	GrantMemory = 1000,        -- one-time grant ids the stored value remembers, newest kept: far more than a long
 	                           -- session's grants merged at once after a failed load, about 60 KB of a key's 4 MB
 	-- MOON earned per grant (decision 17); Welcome once, on a first-ever profile
-	Earn = { Welcome = 100, Meal = 20, Toast = 5, Job = 5, Shift = 50, Visit = 25, Daily = 10, Celeb = 15, Umbra = 100 },
+	Earn = {
+		Welcome = 100,
+		Meal = 20,
+		Toast = 5,
+		Job = 5,
+		Shift = 50,
+		Visit = 25,
+		Daily = 10,
+		Celeb = 15,
+		Umbra = 100,
+		Chef = 10,
+	},
+	-- MOON a rule takes back (brief 22 item 43): Spill once per meal, never below 0
+	Spend = { Spill = 5 },
+	-- CHEF (brief 22 item 43): at CHECK, MinPieces pieces grilled at least and none burnt, once per meal
+	Chef = { MinPieces = 3 },
+	-- SPILL (brief 22 item 43): Free spills in a meal cost nothing; the next one costs Spend.Spill, once per meal
+	Spill = { Free = 2 },
 	-- MEAL (decision 18): MinBites bites or sips at least; one per seating, and a new seating at the same seat only
 	-- after AwaySeconds away from it
 	Meal = { MinBites = 3, AwaySeconds = 120 },
@@ -8177,8 +8172,9 @@ Kit.Profile = {
 	-- the points toast's words (decision 20, "+20 MOON MEAL"): PointsToast's %d the MOON, %s the grant's word below
 	-- by its ledger kind; a gift's toast is GiftToast's %s the giver's display name in its own case (user-typed text)
 	PointsToast = "+%d MOON %s",
+	DebitToast = "-%d MOON %s", -- a rule's debit (SPILL): %d the MOON taken, %s the rule's word
 	ToastWords = { Welcome = "WELCOME", Meal = "MEAL", Toast = "TOAST", Job = "JOB", Shift = "SHIFT", Visit = "VISIT",
-		Daily = "DAILY", Celeb = "STAR MET", Umbra = "UMBRA FOUND" },
+		Daily = "DAILY", Celeb = "STAR MET", Umbra = "UMBRA FOUND", Chef = "CHEF", Spill = "SPILL" },
 	GiftToast = "GIFT FROM %s",
 	-- the table flair slots (Catalogue) by builder1's Setting.equip keys, which are TableDetail.flair's slots: the four
 	-- sent to the table setting
@@ -8196,7 +8192,8 @@ Kit.Profile = {
 	-- to appear and hooks it then, so none needs to be there. ReplicatedStorage.SkySync is the sky server's
 	-- Configuration (its night count, Kit.Atmosphere.EventNights)
 	Hooks = {
-		MealComplete = "ServerStorage.DalbitFood.MealComplete", -- (player, mealId, { items, bites, checked })
+		MealComplete = "ServerStorage.DalbitFood.MealComplete", -- (player, mealId, { items, bites, checked, chef })
+		Spill = "ServerStorage.DalbitFood.Spill",               -- (player, mealId, count): each spill in a meal
 		ToastDone = "ServerStorage.DalbitFood.ToastDone",       -- (tableKey or nil, players, count, kind)
 		FoodBus = "ServerScriptService.DalbitNpcs.FoodBus",     -- ModuleScript: setGiftRule
 		Setting = "ServerScriptService.DalbitFood.Setting",     -- ModuleScript: equip
@@ -9321,6 +9318,11 @@ Kit.Npc.JobProps = {
 }
 -- seconds between two warnings of one kind about one table job (LifeJobs: a table with no seat, a spot not found)
 Kit.Npc.JobWarnGap = 30
+-- the visible tray a server carries (item 42; LifeJobs, TrayCarry): its bottom board's centre in the grip hand's frame
+-- (+x the hand's right, +y up, -z ahead) in studs, under the one-handed CarryTray animation; and the gap between a
+-- stacked tray's board and the top of the tray below it (its tallest piece)
+Kit.Npc.TrayHold = { 0, 0.2, -0.3 }
+Kit.Npc.TrayStackGap = 0.05
 
 -- The ground pedestrians (phase 5o, b4's; studio/streets; brief 15 §1d): values only. Their routes, crossings, levels,
 -- signal schedule, walking speed and count are DistrictPlan's (studio/context/district_plan.py), read as they are; their
@@ -9679,7 +9681,8 @@ Kit.MoonPanel = {
 	Unavailable = "PROFILE UNAVAILABLE", -- in place of the total until the first State arrives; the profile tabs
 	                                -- are Disabled until then
 	-- SHOP (decisions 26 and 28): the items by slot, each with its price chip; a tapped item shows BUY and GIFT
-	Owned = "OWNED",                -- an owned item's price chip
+	Owned = "OWNED",                -- an owned item's price chip, and the mark on its card
+	Worn = "WORN",                  -- the mark on a card of the item worn in its slot
 	Buy = "BUY",
 	Gift = "GIFT",
 	GiftHeading = "GIFT TO",        -- over the picker of the other players in this server
@@ -9789,41 +9792,86 @@ end
 -- Models (the food models' sizes and finishes), Menu (the menu data and the MENU panel), Table (the live setting
 -- and the tablet), Eat (eating, pouring and the toast).
 Kit.Food = {
-	-- The pure grill model (ReplicatedStorage.DalbitFood.Grill; decisions 2, 5, 6, 17, 42). A side's seconds against
-	-- its class: raw until BrowningAt, browning until DoneAt, done, then charring, burnt at
-	-- DoneAt + DoneWindow + CharDelay.
+	-- The pure grill model (ReplicatedStorage.DalbitFood.Grill and its GrillPiece, GrillCuts, GrillFlare, GrillGrate and
+	-- GrillChef; decisions 2, 5, 6, 17, 42; brief 22 item 43; contract C4). A side's seconds against its class: raw
+	-- until BrowningAt, browning until DoneAt, done, then charring, burnt at DoneAt + DoneWindow + CharDelay. A class's
+	-- Kind is "meat" or "side" (Grill.KIND: sides earn no CHEF); Fatty classes feed flare-ups; a class with Flip false
+	-- is one-sided (done when its cooked side is done, no flip needed).
 	Grill = {
 		Classes = {
-			-- chadolbaegi, the wagyu flight: "about 10 s a side" (decision 42)
+			-- chadolbaegi, the wagyu flight: item 43's "about 20 s to brown each side"
 			Thin = {
-				BrowningAt = 3,  -- the first colour shows after about a third of the time to done
-				DoneAt = 10,     -- seconds to done, from decision 42
-				DoneWindow = 12, -- the "generous done window" (decision 42): a little longer than the time to done
+				Kind = "meat",
+				Fatty = false, -- lean beef: no flare-ups (item 43 names pork belly, jowl and galbi)
+				Flip = true,
+				BrowningAt = 7, -- the first colour shows after about a third of the time to done
+				DoneAt = 20, -- item 43: about 20 s a side
+				DoneWindow = 10, -- with CharDelay, item 43's "about 20 s more after both sides turns it burnt"
 			},
-			-- samgyeopsal, galbi: "about 40 s" (decision 42)
+			-- samgyeopsal, galbi (and the sets, Kit.Food.Table.GrillClass): the same 20 s a side, and fatty
 			Thick = {
-				BrowningAt = 12, -- the same third of the time to done
-				DoneAt = 40,     -- seconds to done, from decision 42
-				DoneWindow = 20, -- the "generous done window": half the time to done, so a thick cut still asks for attention
+				Kind = "meat",
+				Fatty = true, -- item 43: "only fatty meats (pork belly, jowl, galbi)" flare up
+				Flip = true,
+				BrowningAt = 7, -- the same third of the time to done
+				DoneAt = 20, -- item 43: about 20 s a side
+				DoneWindow = 10, -- as Thin: 20 s from done to burnt with CharDelay
 			},
+			-- grill sides (item 43): "kimchi and garlic in about 15 s" with no flip; "mushrooms flip like meat". All burn
+			-- if left, the same 20 s past done as the meat
+			Kimchi = { Kind = "side", Fatty = false, Flip = false, BrowningAt = 5, DoneAt = 15, DoneWindow = 10 },
+			Garlic = { Kind = "side", Fatty = false, Flip = false, BrowningAt = 5, DoneAt = 15, DoneWindow = 10 },
+			-- king oyster mushroom slices: a side's 15 s, but on each side, as meat
+			Mushroom = { Kind = "side", Fatty = false, Flip = true, BrowningAt = 5, DoneAt = 15, DoneWindow = 10 },
 		},
-		CharDelay = 30,   -- seconds from the end of the done window to burnt, from decision 42 ("chars about 30 s later")
+		CharDelay = 10, -- seconds from the end of the done window to burnt: DoneWindow + CharDelay is item 43's 20 s
 		BurntDeepen = 20, -- seconds a burnt side keeps darkening to full char (it is burnt from the start of this)
-		-- pieces a grill holds, by the size class of the table it sits on (the runtime maps tables to classes)
+		-- grate slots a grill holds, by the size class of the table it sits on (the runtime maps tables to classes). A
+		-- whole piece takes one, a strip Strip.Pieces (item 43: "about 8 on a 6-seat grill, 4 on a 2-seat")
 		Capacity = {
-			Small = 6,  -- a 2-top's or a lower 4-top's grill: about three pieces a diner at two
-			Trench = 6, -- a communal trench section of four stools: as much grate a diner as a lower 4-top's
-			Large = 12, -- a 6-top's grill: larger than the others (the user), two pieces a diner at six
+			Small = 4, -- a 2-top's or a lower 4-top's grill: item 43's 2-seat 4, one strip at a time
+			Trench = 4, -- a communal trench section of four stools: as much grate a diner as a lower 4-top's
+			Large = 8, -- a 6-top's grill: item 43's 8, one order's 2 strips cut into 4 each
 		},
-		SmokeDone = 0.3,   -- smoke level at done: a thin wisp, so smoke reads as "nearly ready" before it reads as "burning"
-		SizzleRaw = 0.4,   -- sizzle level the moment a piece lands: raw meat on a hot grate is already loud
-		SizzleBurnt = 0.6, -- sizzle once a side has burnt: dried out, quieter than at done but not silent
+		-- strips and cuts (item 43: "one grill order is 2 long strips, each cut into 4 bite pieces"; "3 clicks make 4")
+		Strip = {
+			Pieces = 4, -- bites a strip is cut into, and the grate slots it takes
+			-- a strip's piece at most this share of the strip may be picked: a quarter and an uneven cut's longer part
+			-- pass, a half does not, so 3 cuts by hand make 4 pickable pieces
+			BiteMax = 0.4,
+			MinPiece = 0.1, -- the shortest share a cut may leave: a click at a strip's very end cuts nothing
+			NpcCutAt = 0.5, -- where an NPC diner's scissors cut a piece: halves, so 3 cuts make 4 even pieces
+		},
+		-- flare-ups (item 43: "about once every 2 min of grilling. Flames show over that spot and pieces there burn
+		-- twice as fast. Water puts it out, or it dies down after about 10 s")
+		Flare = {
+			Every = { 90, 150 }, -- seconds of fatty grilling between flare-ups, drawn evenly: about 2 min
+			Lasts = 10, -- seconds a flare burns unless doused
+			Radius = 0.6, -- studs around the spot it covers: about a strip's length (Models' PieceScale x CUT_L)
+			Rate = 2, -- how much faster pieces under it cook: "twice as fast"
+		},
+		-- grate dirt (item 43: "after a few burnt pieces the grate darkens, and a server comes to swap in a clean one")
+		Dirt = {
+			PerBurnt = 1, -- dirt one burnt piece adds
+			SwapAt = 3, -- dirt at which SwapGrate is posted: "a few burnt pieces"
+			RetryAfter = 60, -- seconds before a grate still dirty posts SwapGrate again (a job Life dropped)
+		},
+		SmokeDone = 0.3, -- smoke level at done: a thin wisp, so smoke reads as "nearly ready" before it reads as "burning"
+		SizzleRaw = 0.4, -- sizzle level the moment a piece lands: raw meat on a hot grate is already loud
+		SizzleDone = 0.6, -- sizzle once the down side is done: item 43's "the sizzle softens when a side is done"
+		SizzleBurnt = 0.4, -- sizzle once a side has burnt: dried out, quieter still
 		-- NPC diners (decision 17)
-		NpcReact = { 1, 4 },      -- seconds after a side is done before a diner flips or takes it: attentive, not instant
+		NpcReact = { 1, 4 }, -- seconds after a side is done before a diner flips or takes it: attentive, not instant
 		NpcDistractChance = 0.08, -- chance per piece that its first side is missed: "mostly well, sometimes a burn"
-		NpcLateReact = { 1, 3 },  -- seconds after a missed side has burnt before the diner reacts
+		NpcLateReact = { 1, 3 }, -- seconds after a missed side has burnt before the diner reacts
 		-- staff help (decision 5)
 		HelpAfter = 8, -- seconds a down side may sit done before staff flip it: above NpcReact's top, so staff don't pre-empt an attentive diner
+	},
+	-- The table's stew pot on its burner (ReplicatedStorage.DalbitFood.Stew; brief 22 item 43; contract C4)
+	Stew = {
+		Spoonfuls = 8, -- a full pot: "stew pot 8 spoonfuls for the table"
+		LossEvery = 60, -- seconds per spoonful it boils away on its burner: "losing a spoonful a minute"
+		WaterAdds = 2, -- spoonfuls a splash of water brings back, never past full: "adds 2 spoonfuls"
 	},
 	-- The kitchen (studio/npc/Kitchen.luau; Kit.Npc.JobRoles says who takes each step). Seconds are of server time.
 	Kitchen = {
@@ -10296,6 +10344,7 @@ Kit.Food = {
 		GiftWordWrongPlace = "NOT SERVED THERE",
 		GiftWordLocked = "NOT UNLOCKED",
 		GiftWordOwnTable = "THAT IS YOUR TABLE",
+		GiftWordTooSoon = "WAIT A MOMENT", -- a gift inside GiftGap of the last (MenuRules.Reason.TooSoon)
 		TableFormat = "TABLE %s",       -- string.format with a table's number, in a gift's table list
 		SeatedFormat = "%d SEATED",     -- string.format with the seated count, under a table's name
 		CheckThanks = "THANK YOU",      -- the check (decision 41): the words on the panel and the tablet once it is asked for
@@ -10330,6 +10379,31 @@ Kit.Food = {
 		OrdersLines = 3,    -- the open orders' window: this many whole lines (OrdersHeight, set below); more scroll
 		FlashSeconds = 0.6, -- how long CHECK stays lit after a press, and a changed order's line stays lit: long enough to read as received
 		NoteSeconds = 3,    -- how long GIFT SENT or a gift's refusal holds the panel's title: long enough to read
+		-- the player's toast (the MOON toast, Kit.Profile.Client.Toast) when an order or a check is refused, an order
+		-- can't be delivered, or a move takes their orders along (FoodNotice): the words by reason (MenuRules.Reason,
+		-- MenuData.Reason, FoodNotice.REASON), one for every reason an order or a check can be refused for; a reason with
+		-- none here shows Refused (the gift's, which the panel shows, and the menu's own checks never reach the toast).
+		-- TooSoon, Locked, PlayerFull and TableFull are the panel's own words, set below the Kit.Food table
+		Notice = {
+			Refused = "NOT SENT",
+			NotHere = "ONLY AT YOUR OWN TABLE",
+			WrongPlace = "NOT SERVED HERE",
+			UnknownItem = "NOT ON THE MENU",
+			BadKey = "NOT A TABLE",
+			NotATable = "ORDER NOT READ",
+			BadCount = "NOT A WHOLE COUNT",
+			Empty = "NOTHING IN THE ORDER",
+			TooManyLines = "TOO MANY DIFFERENT ITEMS",
+			TooMany = "TOO MANY IN ONE ORDER",
+			NoKitchen = "KITCHEN CLOSED",
+			NotServed = "NOBODY SERVES HERE NOW",
+			Followed = "YOUR DRINKS FOLLOW YOU",
+			FoodStays = "YOUR FOOD STAYS WHERE YOU ORDERED",
+			NotFollowed = "AN ORDER STAYED WHERE YOU ORDERED",
+		},
+		-- seconds one reason stays quiet for one player after it shows: a held tap shows it once, for as long as a
+		-- toast holds the screen
+		NoticeGap = Kit.Profile.Client.ToastSeconds,
 	},
 	-- The grill tables at runtime (ServerScriptService.DalbitFood: Tables, Setting, Food; FoodRules holds the pure rules)
 	Table = {
@@ -10422,6 +10496,7 @@ Kit.Food = {
 		NumberPlate = "NumberPlate", -- the table number plate's part in its empty setting (Props.tableNumber): seat 1 is
 		                            -- the seat nearest it (Kit.Food.Place)
 		MealEvent = "MealComplete",
+		SpillEvent = "Spill",       -- each spill in a meal: the event in ServerStorage.<Eat.ServerFolder> (FoodMeals)
 		-- a gift (6c's): the event in ServerStorage.<Eat.ServerFolder> fired as it is delivered, and the attributes on
 		-- the delivered models naming its giver
 		GiftEvent = "GiftDelivered",
@@ -10493,6 +10568,19 @@ Kit.Food = {
 		-- the way-back disc over the player's chair while they are away
 		DiscSize = 0.5,             -- studs across: marks the chair, small beside the grill
 		DiscLift = 0.4,             -- studs over the top of the chair's back, over its far side from the grill
+		-- the away timer: a thin ring round the disc (FrameColor, the brass) that starts a full circle and sweeps shut
+		-- clockwise from twelve o'clock to nothing over Hold, counted from the server's away start
+		-- on Dine while away: the server time (workspace:GetServerTimeNow()) their place's hold counts from; Setting
+		-- writes it with Away, the client reads it
+		AwaySinceAttribute = "AwaySince",
+		-- design px (at a disc's ButtonSize) of the ring, outside the disc's rim: a thin line
+		AwayRingWidth = 3,
+		-- px (at the HUD scale) across the screen copy, ring included; inside the edge disc's ButtonSize cell it stands in
+		AwayScreenSize = 12 * Kit.Display.Unit,
+		-- the copy's name in Kit.Display.EdgeButtons (the top disc, after PHOTO)
+		EdgeName = "Away",
+		-- LocalPlayer attribute true while the copy shows (Kit.Display.EdgePresence)
+		EdgeShownAttribute = "AwayRingShown",
 		-- the switch card (item 29): bottom centre, above the jump button's zone
 		CardTimeout = 10,           -- seconds before the card closes as KEEP (the user's 10 s)
 		-- px at ReferenceHeight from the screen's bottom edge to the card: the screen margin over one edge disc's
@@ -10542,12 +10630,13 @@ Kit.Food = {
 		-- seconds between one diner's acts of a kind (Interact.limiter): a double click never sends twice, and a bite or
 		-- sip waits about the length of its gesture; toast is set below (a toast's lead and settle)
 		Gaps = { pick = 0.4, bite = 1.2, sip = 1.2, pour = 2, drop = 0.4, grill = 0.3 },
-		-- bites a dish gives per level step (Kit.Food.Models.Levels: full, half, little, empty), by kind; a taken piece
-		-- gives its Piece bites in all: a plate or a stew lasts, a banchan dish is a few bites, a piece of meat two
-		Bites = { Plate = 3, Stew = 3, Banchan = 2, Piece = 2 },
+		-- bites a held food gives before the hand is empty, by its Hand.ITEM kind (FoodActRules.FOOD; brief 31, the
+		-- user: "I want all food to support multi bite"): Default for every kind not named. A wrap is a mouthful more than
+		-- a piece; a rice bowl keeps brief 22 item 43's count. Each bite is one Act bite: one SipAt, one MEAL bite
+		Bites = { Default = 2, Wrap = 3, Rice = 5 },
 		-- sips a full glass gives, by its model's name (FoodModels: SojuGlass, BeerGlass); Default for any other glass:
-		-- a soju shot goes in two, a beer in five
-		Sips = { SojuGlass = 2, BeerGlass = 5, Default = 3 },
+		-- item 43's portions, a shot in one sip and a beer glass (beer or somaek) in three
+		Sips = { SojuGlass = 1, BeerGlass = 3, Default = 3 },
 		PourShots = 7,   -- glasses a full soju bottle pours: 360 ml into about 50 ml shots
 		ToastLead = 1.5, -- seconds from the toast's start to its cue: the cue reaches every client, and an NPC picks
 		                 -- up its glass, before anyone raises one
@@ -10591,7 +10680,392 @@ Kit.Food = {
 		SizzleRef = "Sizzle", -- the table model's ObjectValue naming its sizzle fader (Build.sizzle)
 	},
 }
+-- the toast's words that are the panel's own (Kit.Food.Menu.Notice's header)
+do
+	local menu = Kit.Food.Menu
+	menu.Notice.TooSoon = menu.GiftWordTooSoon
+	menu.Notice.Locked = menu.GiftWordLocked
+	menu.Notice.PlayerFull = menu.HeldWordPlayerFull
+	menu.Notice.TableFull = menu.HeldWordTableFull
+end
 Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
+-- the shared dishes' portions (brief 22 item 43: "stew pot 8 spoonfuls for the table, a banchan dish 6 pieces"; "A
+-- plate is 6 bites"; FoodActRules, EatFood): Dish, the morsels a shared dish gives by its FoodKind before it is empty (a
+-- garlic dish, FoodKind Side, as a banchan dish). The bites each held morsel gives are Kit.Food.Eat.Bites; the stew's
+-- spoonfuls are Kit.Food.Stew's
+Kit.Food.Eat.Portions = {
+	Dish = { Banchan = 6, Plate = 6, Side = 6 },
+}
+-- A tablet place (Kit.Food.Table's TabletPlace names, docs/detail-notes/6b2/interfaces.md item 16) on `part`: an
+-- Attachment whose WorldCFrame is `cf` (the tablet's foot, turned as its diners face: a grill's TabletAt), carrying its
+-- menu place, its key and its MENU title `name`, tagged, and TabletPlaceTabletAttribute false when `tablet` is false
+-- (no tablet: then `cf` only marks its seats' group); and the Folder (Kit.Grills.SeatList) its ObjectValue
+-- TabletPlaceSeats names, which Kit.tabletSeat fills. Returns the Attachment and the Folder.
+function Kit.tabletPlace(part, cf, place, key, name, tablet)
+	local TP = Kit.Food.Table
+	local a = Instance.new("Attachment")
+	a.Name = TP.TabletPlaceName
+	a.CFrame = part.CFrame:ToObjectSpace(cf)
+	a:SetAttribute(TP.TabletPlaceAttribute, place)
+	a:SetAttribute(TP.TabletPlaceKeyAttribute, key)
+	a:SetAttribute(TP.TabletPlaceTitleAttribute, name)
+	if tablet == false then
+		a:SetAttribute(TP.TabletPlaceTabletAttribute, false)
+	end
+	a:AddTag(TP.TabletPlaceTag)
+	local list = Instance.new("Folder")
+	list.Name = Kit.Grills.SeatList
+	list.Parent = a
+	local ref = Instance.new("ObjectValue")
+	ref.Name = TP.TabletPlaceSeats
+	ref.Value = list
+	ref.Parent = a
+	a.Parent = part
+	return a, list
+end
+-- The hand (phase 6b3-A, brief 22 item 43's hand round; docs/detail-notes/6b/interfaces.md "6b3" C2): the client's IK
+-- arm following the mouse over the table (ReplicatedStorage.DalbitFood.HandClient and its pure helpers HandAim,
+-- HandTarget, HandGlow, HandInterp, HandTap, HandIntent), and the server's checks of its acts and aims. Distances in
+-- studs, times in seconds. Gameplay values only.
+Kit.Food.Hand = {
+	-- replication (C2): the smoothed target goes out at most SendRate a second, only once it has moved MinMove; the
+	-- server drops a target past ArmReach from the root (the whole table, as a pick reaches) and shows it to clients
+	-- within ShowRadius, who play it Delay behind (set below: one and a half send periods) from a Buffer of samples
+	SendRate = 10,
+	MinMove = 0.05,
+	ArmReach = Kit.Food.Eat.Reach,
+	ShowRadius = 60,
+	Buffer = 8,
+	-- the reach (A1): the hand closes on the cursor in about EaseTime, EaseLeft of the gap left by then (a slight ease,
+	-- frame-rate free)
+	EaseTime = 0.1,
+	EaseLeft = 0.05,
+	-- the hover: HoverLift over whatever is under the hand (its top found by a probe from ProbeHeight over the table, at
+	-- most MaxLift over the top: bowls and bottles, never a lamp), dipping DipDepth over DipTime to pick or place
+	HoverLift = 0.25,
+	MaxLift = 3,
+	ProbeHeight = 4,
+	DipDepth = 0.2,
+	DipTime = 0.18,
+	-- the table's area: the union of its spots, EdgeMargin wider; off it the hand waits at its edge
+	EdgeMargin = 0.25,
+	-- the lean: none until the hand is LeanStart from the shoulder (flat), the full LeanMax degrees at LeanFull
+	LeanStart = 2.5,
+	LeanFull = 5,
+	LeanMax = 15,
+	-- targeting (A2): the nearest pickable within SnapRadius of the hand, topmost first; a spot is under the hand within
+	-- SpotRadius of its landing; the mouth within MouthRadius of your head, or within MouthBand of the near edge
+	SnapRadius = 0.6,
+	SpotRadius = 1,
+	MouthRadius = 1.2,
+	MouthBand = 0.5,
+	-- what glows, and how: a thin outline (GlowLine thick) in the house brass, no fill, on a proxy GlowProxy thick for a
+	-- spot; its opacity fades to GlowDim (every valid spot) or GlowBright (the pick target, the spot under the hand, the
+	-- mouth) over GlowFade, then holds; the ghost of the held item at its landing, GhostTransparency see-through
+	GlowColor = Kit.Palette.Brass[2],
+	GlowLine = 0.03,
+	GlowProxy = 0.05,
+	GlowDim = 0.35,
+	GlowBright = 1,
+	GlowFade = 0.15,
+	GhostTransparency = 0.7,
+	-- the candidates (pickables, spots, the probe) are found again ScanRate a second, and on a click; the per-frame step
+	-- only eases
+	ScanRate = 15,
+	-- a right click returns the held item: released within ReturnClickTime and ReturnClickMove px of its press (a right
+	-- drag turns the camera)
+	ReturnClickTime = 0.3,
+	ReturnClickMove = 6,
+	-- after a pause (Hand.ATTR.HandPause: ToastRaise or Swig keys the arm) the IK eases back in over PauseEase
+	PauseEase = 0.2,
+	-- the phone (A3): a tap within TapHead of your head or TapBody of your upper torso is a tap on yourself
+	TapHead = 1,
+	TapBody = 1.3,
+	-- seconds between one diner's acts of a kind (Interact.limiter, server and client), by Hand.ACT
+	Gaps = {
+		Pick = 0.25,
+		Place = 0.25,
+		Return = 0.25,
+		Eat = Kit.Food.Eat.Gaps.bite,
+		Feed = Kit.Food.Eat.Gaps.bite,
+		PourBegin = 0.5,
+		PourEnd = 0,
+		Cut = 0.3,
+		Dip = 0.4,
+		Swig = Kit.Food.Eat.Gaps.sip,
+		Toast = Kit.Food.Eat.Gaps.toast,
+		Wrap = 0.5,
+		Tablet = 0.5, -- Remotes.Tablet's requests (C8)
+	},
+	-- the R15 parts (C2's keyed parts): the IK chain from the upper arm to the hand on each side, and the waist the lean
+	-- turns
+	Arm = {
+		Right = { Upper = "RightUpperArm", Lower = "RightLowerArm", Hand = Kit.Food.Eat.GripPart },
+		Left = { Upper = "LeftUpperArm", Lower = "LeftLowerArm", Hand = "LeftHand" },
+	},
+	UpperTorso = "UpperTorso",
+	Waist = "Waist",
+	Head = "Head",
+	Root = "HumanoidRootPart",
+	-- the client's own instances: the IKControl and its target Attachment, and the folder of glow proxies and the ghost
+	IkName = "HandIK",
+	TargetName = "HandTarget",
+	LocalFolder = "DalbitHand",
+	-- the spot folder under Workspace.DalbitFood (C1: Spots/<key>/<spotId>)
+	SpotsFolder = "Spots",
+	-- the player attribute of the LEFT-HANDED setting (Kit.Settings)
+	LeftHandedAttr = Kit.Settings.Client.Prefix .. "LeftHanded",
+	-- the result sounds, Kit.Sound.Assets keys: Missed, the chopsticks snapping shut on air;
+	-- Spot, the soft tick of a wrong spot
+	Sounds = { Missed = "HandMissed", Spot = "HandTick" },
+}
+Kit.Food.Hand.Delay = 1.5 / Kit.Food.Hand.SendRate
+-- the tipsy tracker's drink source (C5): the BindableEvents Eat makes in ServerStorage.<Kit.Food.Eat.ServerFolder>.
+-- Set into Kit.Food.Tipsy (b1's table, its rules and names) without replacing it, whichever is defined first
+if Kit.Food.Tipsy == nil then
+	Kit.Food.Tipsy = {}
+end
+Kit.Food.Tipsy.DrinkEvent = "Drink"
+Kit.Food.Tipsy.ChaserEvent = "Chaser"
+-- Pouring and spills, the swig and the steel water bottle (brief 22 item 43; ServerScriptService.DalbitFood.EatDrinks and
+-- its pure rules PourRules). Times in seconds; a draw is in a bottle's own pours (a full bottle pours BottleShots of
+-- them). Gameplay values only.
+Kit.Food.Pour = {
+	-- a held pour fills an empty glass in FillTime, by the glass's recipe: "a shot glass in about 1 s, a beer glass in
+	-- about 2 s"; Default for any other glass
+	FillTime = { SojuGlass = 1, BeerGlass = 2, Default = 1.5 },
+	SpillAfter = 0.5, -- seconds of pouring past full that spill: "holding about 0.5 s past full spills"
+	Tick = 0.1, -- seconds between the server's fill updates while a pour runs, so everyone sees the glass rise
+	-- what a full glass draws from a bottle, in that bottle's pours, by the glass's recipe: a shot glass is one shot,
+	-- a beer glass a long pour
+	GlassShots = { SojuGlass = 1, BeerGlass = 5, Default = 1 },
+	-- pours a full bottle gives, by its recipe: the soju bottle's shots, the steel bottle's cups
+	BottleShots = { SojuBottle = Kit.Food.Eat.PourShots, WaterBottle = 8, Default = Kit.Food.Eat.PourShots },
+	SwigShots = 1, -- a swig from the bottle uses one shot (item 43)
+	-- the steel water bottle (its recipe) and what it pours (the item a glass of it holds; no menu item, never
+	-- alcoholic); a splash on a flare-up or into the stew draws DouseShots and StewShots of its cups
+	WaterBottle = "WaterBottle",
+	WaterItem = "Water",
+	DouseShots = 1,
+	StewShots = 1,
+	-- somaek: a pour from a bottle of one of SomaekFrom into a glass holding SomaekInto makes it SomaekItem (MenuData's
+	-- item ids)
+	SomaekFrom = { Soju = true },
+	SomaekInto = "Beer",
+	SomaekItem = "Somaek",
+	-- a spill: a TableItems entry of SpillRecipe and FoodKind SpillKind laid where the glass stands, until the WipeSpill
+	-- job's taker wipes it
+	SpillRecipe = "Spill",
+	SpillKind = "Spill",
+	WarnGap = 30, -- seconds between repeats of one warning
+}
+-- the drinks acts' rate gaps (Interact.limiter on Kit.Food.Eat.Gaps; EatDrinks' PourRules.ACT names): the hand's
+Kit.Food.Eat.Gaps.pourBegin = Kit.Food.Hand.Gaps.PourBegin
+Kit.Food.Eat.Gaps.pourEnd = Kit.Food.Hand.Gaps.PourEnd
+Kit.Food.Eat.Gaps.swig = Kit.Food.Hand.Gaps.Swig
+Kit.Food.Eat.Gaps.douse = Kit.Food.Hand.Gaps.PourBegin
+Kit.Food.Eat.Gaps.stewWater = Kit.Food.Hand.Gaps.PourBegin
+-- soju by volume (brief 31 6b3-D, the user: "By volume"; PourRules.measure): a straight glass of one of ByVolume's
+-- items (nothing else poured on top; PourRules.isStraight) counts toward Tipsy as its volume in shots, the glass's
+-- GlassShots over the ShotGlass recipe's (both Kit.Food.Pour's), so a beer glass of straight soju is that many shots.
+-- Every other drink, and a mixed glass, counts a full glass as one serving of its Kit.Food.Tipsy.Shots. Keys are
+-- MenuData's item ids
+Kit.Food.Pour.Volume = {
+	ShotGlass = "SojuGlass", -- the glass recipe one shot fills
+	ByVolume = { Soju = true, GrapefruitSoju = true, YujaSoju = true },
+}
+-- the chaser (C5): a water sip within ChaserWindow seconds of an alcoholic sip or swig ("within about 5 s of a soju
+-- shot") plays the relief
+Kit.Food.Eat.ChaserWindow = 5
+-- 6b3's table sounds (brief 31 6b3-F; docs/detail-notes/6b/6b3-sounds.md): library picks, none uploaded, none
+-- auditioned (the user's Play review is the audition). Beside the usual fields, `speed` is the player's PlaybackSpeed
+-- and `window` the seconds played from the start (a long take cut short); a sound without them plays whole at speed 1
+local S6 = Kit.Sound.Assets
+S6.GrillPlace = {
+	id = S6.Sizzle2.id,
+	name = S6.Sizzle2.name,
+	why = "a piece laid on the grill: a burst from the grill tables' second sizzle loop",
+	volume = 0.5,
+	window = 1.5,
+}
+S6.GrillFlip = {
+	id = S6.Sizzle2.id,
+	name = S6.Sizzle2.name,
+	why = "a piece flipped: the placing sizzle, louder, over GrillScrape",
+	volume = 0.7,
+	window = 1.5,
+}
+S6.GrillScrape = {
+	id = 9119450831,
+	name = "Spatula Scraping Grill 6 (PSE)",
+	why = "the tongs turning a piece on the grate, under GrillFlip",
+	volume = 0.4,
+}
+S6.GlassDown = {
+	id = 9114595903,
+	name = "Glass Clinks 9 (PSE)",
+	why = "a glass set down: a slide on wood",
+	volume = 0.4,
+}
+S6.PlateDown = {
+	id = 9117192213,
+	name = "Pancake Plate 1 (PSE)",
+	why = "a bowl or plate set down (the library's Pancake Plate 13 is the alternative)",
+	volume = 0.4,
+}
+S6.UtensilRest = {
+	id = 9116672113,
+	name = "Metal Impact Dropping Clanky Piece 4 (PSE)",
+	why = "a utensil laid on its rest (approximate)",
+	volume = 0.3,
+}
+S6.ToastClink = {
+	id = 9114619224,
+	name = "Glass Tinks 5 (PSE)",
+	why = "the toast's clink in the middle of the table; a long tail, so windowed",
+	volume = 0.5,
+	window = 1.2,
+}
+S6.PourLoop = {
+	id = 9117864897,
+	name = "Pour Liquid From Pitcher Pour Into Glass 2 (PSE)",
+	why = "a held pour, looped while the glass fills (the loop seam is untested)",
+	volume = 0.4,
+}
+S6.SpillSplash = {
+	id = 9117944333,
+	name = "Puddle Impact Small Footsteps 15 (PSE)",
+	why = "a pour run past full spilling on the table (a weak pick)",
+	volume = 0.4,
+}
+S6.WrapCrunch = { id = 9113734831, name = "Celery Breaks 2 (PSE)", why = "a bite of a lettuce wrap", volume = 0.4 }
+S6.Sip = { id = 9114171855, name = "Drinking Cu Gulping 2 (PSE)", why = "a sip from a glass or a swig", volume = 0.4 }
+S6.Bite = {
+	id = 9113138415,
+	name = "Apple Chew 2 (PSE)",
+	why = "a bite of food; a long take, so windowed",
+	volume = 0.35,
+	window = 1,
+}
+S6.Hiccup = {
+	id = 9114395811,
+	name = "Female Hiccup Closed Open Mouth 1 (PSE)",
+	why = "a tipsy diner's hiccup (the library has no male hiccup)",
+	volume = 0.5,
+}
+S6.Exhale = {
+	id = 9113586144,
+	name = "Breath Exhale 17 (PSE)",
+	why = "the chaser's relief after a water sip",
+	volume = 0.4,
+	speed = 0.9,
+	window = 1.2,
+}
+S6.HandTick = {
+	id = 9113885617,
+	name = "Computer Track Ball 52 (PSE)",
+	why = "the hand's soft tick on a click that is no valid spot",
+	volume = 0.35,
+	speed = 0.8,
+}
+S6.HandMissed = {
+	id = 9114191773,
+	name = "Drumsticks 1 (PSE)",
+	why = "the hand's missed grab: the chopsticks snapping shut on air",
+	volume = 0.5,
+	speed = 1.7,
+}
+S6.ScissorsSnip = {
+	id = 9118830451,
+	name = "Scissors Various Cuts Squeaky Snips 12 (PSE)",
+	why = "a strip cut on the grill",
+	volume = 0.4,
+}
+S6.FlareWhoosh = {
+	id = 9114447022,
+	name = "Fire Whoosh 19 (PSE)",
+	why = "a flare-up on the grill; a strong take, so played quiet",
+	volume = 0.25,
+}
+S6.WaterHiss = {
+	id = 9116495977,
+	name = "Medium Pressure Air Release 4 (PSE)",
+	why = "water put on a flare-up, over a quiet GrillPlace",
+	volume = 0.4,
+	speed = 1.3,
+	window = 0.9,
+}
+S6.StewBubble = {
+	id = 1075001850,
+	name = "Boiling (a user upload in the library, not PSE)",
+	why = "the stew pot bubbling, looped (quality unknown)",
+	volume = 0.3,
+}
+-- the table sounds' Kit.Sound.Assets keys by use, for their players (the hand's own two are Kit.Food.Hand.Sounds)
+Kit.Food.Sounds = {
+	Place = "GrillPlace",
+	Flip = "GrillFlip",
+	FlipUnder = "GrillScrape",
+	GlassDown = "GlassDown",
+	PlateDown = "PlateDown",
+	UtensilRest = "UtensilRest",
+	Toast = "ToastClink",
+	Pour = "PourLoop",
+	Spill = "SpillSplash",
+	Wrap = "WrapCrunch",
+	Sip = "Sip",
+	Bite = "Bite",
+	Hiccup = "Hiccup",
+	Chaser = "Exhale",
+	Cut = "ScissorsSnip",
+	Flare = "FlareWhoosh",
+	Douse = "WaterHiss",
+	Stew = "StewBubble",
+}
+for use, key in Kit.Food.Sounds do
+	assert(S6[key] ~= nil, "Kit.Food.Sounds." .. use .. ": no Kit.Sound.Assets." .. key)
+end
+for use, key in Kit.Food.Hand.Sounds do
+	assert(S6[key] ~= nil, "Kit.Food.Hand.Sounds." .. use .. ": no Kit.Sound.Assets." .. key)
+end
+-- the hand's server side (6b3-B2): seconds between the server's passes over standing players for HandOn at an Open
+-- table (seated diners follow their seat at once); the raw pieces on the meat platter one lifted strip takes (a row of
+-- the stone plate); the Kit.Finish.Banchan index that is kimchi (a grill side, item 43); the plates and desserts eaten
+-- with the spoon (item 43: bingsu, rice dishes and soups; the stew pot always is), by MenuData key
+Kit.Food.Hand.PresenceTick = 0.25
+Kit.Food.Hand.StripPieces = Kit.Food.Models.StonePlate.Cols
+Kit.Food.Hand.KimchiBanchan = 1
+-- the utensils a held morsel rides on besides the chopsticks (Kit.Food.Eat.Chopsticks): the tongs a strip, the spoon a
+-- spoonful, each as a pair of sticks L long and W thick, Gap apart (the spoon's two run together as one handle)
+Kit.Food.Hand.Tools = {
+	Tongs = { L = 1, W = 0.04, Gap = 0.08, Finish = Kit.Palette.Stainless },
+	Spoon = { L = 0.7, W = 0.04, Gap = 0, Finish = Kit.Palette.Stainless },
+}
+Kit.Food.Hand.SpoonItems =
+	{ CloudlineBingsu = true, KimchiFriedRice = true, SteamedRice = true, MidnightNaengmyeon = true }
+-- the spots (C1; ReplicatedStorage.DalbitFood.Spots): how many held things each kind of spot takes (the grill's is its
+-- record's slots, C4; Dip and Rest take none by placing). Item 43: a plate 6, a glass a spot, the scrap dish 12
+Kit.Food.Spot = {
+	Capacity = {
+		Plate = 6,
+		Drink = 1,
+		Bowl = 1,
+		Bottle = 3,
+		Lettuce = 6,
+		Scrap = 12,
+		Stand = 8,
+		Ledge = 4,
+		Dip = 0,
+		Rest = 0,
+		Grill = 0,
+	},
+}
+-- the grill class a side lifted off its dish cooks as (Kit.Food.Grill.Classes; item 43's sides), by the dish's recipe
+Kit.Food.Table.SideGrillClass = { GarlicDish = "Garlic", MushroomPlate = "Mushroom", Banchan = "Kimchi" }
+-- a side on the grill (or lifted off it) wears the thin cut's slab and model until 6b3-F's side looks land
+for _, cls in Kit.Food.Table.SideGrillClass do
+	Kit.Food.Table.CutKind[cls] = Kit.Food.Table.CutKind.Thin
+end
 -- the cart's bartender covers the cart's bar lane (Kit.Food.Kitchen.Bar: Prefix .. the cart's menu place)
 for _, e in Kit.Npc.Staff do
 	if e.post == "Cart" and e.role == Kit.Food.Kitchen.Bar.Role then
@@ -10600,6 +11074,25 @@ for _, e in Kit.Npc.Staff do
 end
 -- raw pieces on a delivered meat plate: two of the stone plate's rows
 Kit.Food.Table.PlatePieces = 2 * Kit.Food.Models.StonePlate.Cols
+-- The visible tray (brief 22 item 42; interfaces.md C6): a server carries a ticket's actual pieces on the walnut tray
+-- (Kit.Food.Models.Tray, its board inside the border), on at most Trays boards, the pieces Gap studs apart (the stone
+-- plate's own gap between pieces). Gameplay values only (FoodTray, TrayRules).
+Kit.Food.Tray = {
+	Trays = 2,
+	Gap = Kit.Food.Models.StonePlate.Gap,
+}
+-- the away timer's screen copy stands among the right-edge discs (EdgeSlot), the last one up the column, present only
+-- while its LocalPlayer attribute is true (Kit.Food.Place.EdgeShownAttribute)
+Kit.Display.EdgeButtons = Kit.Display.EdgeButtons .. "," .. Kit.Food.Place.EdgeName
+Kit.Display.EdgePresence = Kit.Display.EdgePresence
+	.. ","
+	.. Kit.Food.Place.EdgeName
+	.. "="
+	.. Kit.Food.Place.EdgeShownAttribute
+assert(
+	Kit.Food.Place.AwayScreenSize <= Kit.Display.ButtonSize,
+	"Kit.Food.Place.AwayScreenSize: wider than an edge disc"
+)
 -- Table detail near the player (brief 22 items 22 and 25; docs/detail-notes/6b/interfaces.md, "Item 22: TableDetail"):
 -- the server keeps each table's setting and food as TableItems entries (Configurations, no parts) and one slab Part per
 -- grill piece; each client builds an entry in full while its table (or, at a table judged per entry, the entry) is
@@ -10911,12 +11404,12 @@ Kit.Food.Tipsy = {
 		Fade = Kit.Emotes.FadeTime,
 	},
 	-- the hiccups (levels from Effects.Hiccups; played by the server tracker on any tipsy model, a player's or an NPC's):
-	-- the uploaded once-off HiccupHop at Action priority and the hiccup sound from the head (Sound: a stand-in id of 0,
-	-- skipped with a warning, until the user's upload), one every MinGap to MaxGap seconds at random
+	-- the uploaded once-off HiccupHop at Action priority and the hiccup sound from the head (Sound: the library pick
+	-- Kit.Sound.Assets.Hiccup, at its volume), one every MinGap to MaxGap seconds at random
 	Hiccup = {
 		Anim = Kit.Npc.Anim.HiccupHop,
-		Sound = 0,
-		Volume = 0.5,
+		Sound = Kit.Sound.Assets.Hiccup.id,
+		Volume = Kit.Sound.Assets.Hiccup.volume,
 		SoundName = "TipsyHiccup",
 		MinGap = 8,
 		MaxGap = 20,
@@ -11028,6 +11521,276 @@ Kit.Food.Setting = {
 		ToolRest = Kit.Palette.Walnut,
 		Basket = Kit.Palette.Greens,
 	},
+}
+-- ---- 6b3-F content and devices (brief 31; brief 22 items 43, 44 and 48): the new food models' sizes and finishes
+-- (FoodDishes, FoodSides, FoodDrinks, FoodDevices), the plated dishes, their far looks, the grill sides' laying and the
+-- tablet's screen words. Additive only: new keys in Kit.Food.Models, Kit.Food.Detail.Simple and Kit.Food.Table, and the
+-- new Kit.Food.Tablet, none read by a Build constructor.
+do
+	local Mo, P, Dt, Det = Kit.Food.Models, Kit.Palette, Kit.Detail, Kit.Food.Detail
+	local SF = Kit.Food.Setting.Finish
+	-- finishes (Kit.Food.Models.Finish's form: a Palette entry or a composition)
+	-- the water bottle and the scrap dish: the setting's stainless (its spoon and tongs)
+	Mo.Finish.Steel = P.Stainless
+	-- the bottle's cap and bands: a darker steel
+	Mo.Finish.SteelCap = { Base = P.Stainless, Toward = P.Hood, Mix = 0.45 }
+	-- the water inside the steel, unseen: it carries the bottle's Fill (setFill, ReplaceWater)
+	Mo.Finish.Water = { Base = P.Glass, Toward = P.Ceramic, Mix = 0.3, Material = P.Ceramic[1] }
+	-- somaek (item 43): Beer's amber (Mix 0.55) further toward Brass, paler
+	Mo.Finish.Somaek = { Base = P.BrownGlass, Toward = P.Brass, Mix = 0.75, Material = P.Ceramic[1] }
+	Mo.Finish.Garlic = SF.Garlic -- sliced garlic: the lettuce basket's
+	Mo.Finish.Lettuce = SF.Lettuce -- a lettuce leaf: the basket's
+	Mo.Finish.LettuceRib = { Base = P.Greens, Toward = P.Ceramic, Mix = 0.65 } -- its pale rib and stem
+	Mo.Finish.Mushroom = { Base = P.Ceramic, Toward = P.Oak, Mix = 0.3 } -- a king oyster slice's cream flesh
+	Mo.Finish.MushroomCap = { Base = P.Bark, Toward = P.Oak, Mix = 0.4 } -- its brown cap end
+	Mo.Finish.MushroomScore = { Base = P.Ceramic, Toward = P.Bark, Mix = 0.35 } -- the cross-hatch scored into its face
+	Mo.Finish.WrapFill = { Base = P.BeefDone, Toward = P.Hood, Mix = 0.2 } -- a wrap's open end: grilled meat
+
+	-- the steel water bottle (item 43: one on every table, poured like any bottle): a slim brushed-steel bottle a little
+	-- shorter than the soju bottle, a short shoulder and neck, a darker cap and two thin bands
+	local waterR = Dt.BOTTLE_R * 0.85 -- a body a little wider than the soju bottle's
+	Mo.WaterBottle = {
+		R = waterR,
+		H = (Dt.BOTTLE_H + Dt.NECK_H) * 0.9, -- a tenth lower than the soju bottle
+		BodyShare = 0.74, -- the body, base to the shoulder, as a fraction of H
+		ShoulderShare = 0.1, -- the shoulder, as a fraction of H
+		ShoulderSteps = 5, -- the shoulder's stacked discs
+		NeckR = 0.5, -- the neck's radius, a fraction of R: a wide pouring mouth
+		CapH = 0.06, -- the cap's height
+		CapR = 0.12, -- how far wider than the neck the cap is (a fraction)
+		BaseT = 0.02, -- the floor under the water
+		Wall = 0.012, -- the water is this much smaller in radius than the body
+		Fill = 0.92, -- full: the water's height as a fraction of the body above the base
+		Bands = { 0.12, 0.62 }, -- two thin darker bands: their heights, fractions of H
+		BandH = 0.014, -- a band's height
+		BandProud = 0.004, -- how far a band stands proud of the body
+	}
+	-- the scrap dish (item 43: burnt pieces and lettuce stems): a small low stainless bowl, a banchan dish's shape
+	Mo.ScrapDish = {
+		R = Dt.BANCHAN_R * 0.8, -- smaller than a banchan dish
+		H = Dt.BANCHAN_H * 0.7, -- and lower
+		FootR = 0.55, -- the foot ring, a fraction of R
+		FootH = 0.02,
+		FloorT = 0.02,
+		WallN = 14, -- chord blocks round the wall
+		WallT = 0.025,
+		Lip = { T = 0.04, H = 0.015 }, -- the rolled lip: its thickness and height
+	}
+	-- sliced garlic (a GRILL item, a banchan dish of it): thin pale rounds. R a slice's radius, T its thickness, H how
+	-- high one stands, Tilt the degrees it tips, Size its scale range; Core its paler core's radius (a fraction) and
+	-- CoreStep the core's tone step
+	Mo.Pieces.garlic = { R = 0.03, T = 0.01, H = 0.014, Tilt = 20, Size = { 0.75, 1.2 }, Core = 0.45, CoreStep = -18 }
+	Mo.Pile.Counts.garlic = { Mound = 14, Layer = 10, Little = 4 }
+	-- a plated dish's round pieces (pancake, hotteok, a dome): as garlic's, larger
+	Mo.Pieces.round = { R = 0.06, T = 0.025, H = 0.03, Tilt = 14, Size = { 0.8, 1.2 }, Core = 0.6, CoreStep = 10 }
+	Mo.Pile.Counts.round = { Mound = 5, Layer = 4, Little = 2 }
+	-- a plated dish's noodles: a bean sprout's strand (its sizes as sprout's), thinner, longer and more bent, in the
+	-- dish's own food (OwnFood) and with no head
+	Mo.Pieces.noodle = {
+		L = 0.3,
+		R = 0.008,
+		H = 0.03,
+		Lift = 10,
+		Size = { 0.8, 1.2 },
+		Split = 0.5,
+		Bend = { 25, 50 },
+		OwnFood = true,
+	}
+	Mo.Pile.Counts.noodle = { Mound = 10, Layer = 8, Little = 4 }
+	-- the king oyster mushroom plate (a GRILL item, 6 slices): slices cut lengthwise, a brown cap at one end, on the grey
+	-- stone plate in StonePlate's margins and gaps
+	Mo.Mushroom = {
+		L = 0.3, -- a slice's length
+		W = 0.11, -- its width
+		T = 0.03, -- its thickness
+		CapL = 0.07, -- the cap end's length
+		CapW = 1.2, -- the cap's width, a fraction of the slice's
+		CapT = 1.1, -- the cap's thickness, a fraction of the slice's
+		Scores = 3, -- the scored crosses on its face
+		ScoreW = 0.006, -- a score's width
+		ScoreT = 0.003, -- its depth
+		ScoreYaw = 40, -- the degrees each score of a cross turns off the slice's line
+		ScoreSpan = 0.8, -- the share of the slice's width a score spans
+		Count = 6, -- slices on a plate
+		Cols = 3, -- in rows of this many
+	}
+	-- a lettuce leaf (item 43: from the basket onto a plate, then folded into a wrap): a ruffled blade of overlapping
+	-- lobes with a pale rib; folded, a roll with the meat showing at one end
+	Mo.Leaf = {
+		L = 0.34, -- the blade's length
+		W = 0.28, -- its width
+		T = 0.01, -- its thickness
+		Lobes = 3, -- side lobes each side
+		LobeTurn = 28, -- the degrees they fan out
+		LobeShare = 0.7, -- their share of the blade
+		Ruffle = 8, -- the degrees each tips at most
+		LobeSpan = 0.8, -- the lobes spread over this share of L
+		LobeLength = 1.6, -- each this many times its share long, so neighbours overlap
+		RibW = 0.025, -- the rib's width
+		RibT = 0.006, -- its thickness
+		StemL = 0.06, -- the stem past the blade
+		Jitter = 10, -- each lobe's or roll blade's tone varies by up to this many steps
+		Wrap = { L = 0.2, R = 0.055, Sides = 6, Fill = 0.75 }, -- folded: the roll's length, radius, sides, fill radius
+	}
+	-- the tablet's brass stand (item 44: where there's no grill table): a round foot, a short post and a top plate the
+	-- tablet's own foot stands on
+	local tf = Mo.Tablet.Foot
+	Mo.TabletStand = {
+		BaseR = 0.2, -- the round foot's radius
+		BaseT = 0.02, -- its thickness
+		PostR = 0.03, -- the post's radius
+		PostH = 0.16, -- its height
+		TopW = tf.W + 0.06, -- the top plate: a rim round the tablet's foot
+		TopD = tf.D + 0.06,
+		TopT = 0.02,
+	}
+	-- a plated dish (item 48: a Plate or Dessert item laid as a Plate entry): the house plate with the item's food piled
+	-- on its well (FoodDishes.pile), by the menu item's key (Kit.Food.Detail.Attr.FoodItem); an item not listed takes
+	-- Default. Food: its finish; Kind: its pieces (Kit.Food.Models.Pieces). Each look is for the user to judge
+	Mo.Plated = {
+		Default = { Food = { Base = P.Ceramic, Toward = P.Oak, Mix = 0.5 }, Kind = "cube" },
+		MidnightNaengmyeon = { Food = { Base = P.Hood, Toward = P.Bark, Mix = 0.5 }, Kind = "noodle" }, -- buckwheat
+		Japchae = { Food = { Base = P.Bark, Toward = P.Brass, Mix = 0.35 }, Kind = "noodle" }, -- glass noodles in soy
+		KimchiFriedRice = { Food = { Base = P.Kimchi, Toward = P.Brass, Mix = 0.3 }, Kind = "cube" },
+		HaemulPajeon = { Food = { Base = P.Brass, Toward = P.Greens, Mix = 0.25 }, Kind = "round" }, -- pancake pieces
+		SteamedRice = { Food = P.Ceramic, Kind = "cube" },
+		StageCornDogs = { Food = { Base = P.Brass, Toward = P.Bark, Mix = 0.3 }, Kind = "cube" },
+		BlackSesameMoon = { Food = { Base = P.Hood, Toward = P.Ceramic, Mix = 0.2 }, Kind = "round" },
+		CloudlineBingsu = { Food = { Base = P.Ceramic, Toward = P.Oak, Mix = 0.15 }, Kind = "cube" }, -- shaved milk ice
+		Hotteok = { Food = { Base = P.Brass, Toward = P.Bark, Mix = 0.45 }, Kind = "round" },
+		BlackoutChocolate = { Food = { Base = P.Bark, Toward = P.Hood, Mix = 0.5 }, Kind = "round" },
+		PineCloudTeaSet = { Food = { Base = P.Oak, Toward = P.Bark, Mix = 0.4 }, Kind = "round" }, -- yakgwa
+	}
+	-- the far looks (TableDetail's simple recipes)
+	local scrap = Mo.ScrapDish
+	Det.Simple.WaterBottle = { R = waterR, H = Mo.WaterBottle.H, Finish = Mo.Finish.Steel }
+	Det.Simple.ScrapDish = { R = scrap.R + scrap.Lip.T - scrap.WallT, H = scrap.H, Finish = Mo.Finish.Steel }
+	Det.Simple.GarlicDish = Det.Simple.Banchan
+	Det.Simple.MushroomPlate = Det.Simple.MeatPlate
+	-- the grill sides (6b3-C's Grill v2 classes, by MenuData's `grill` field): what a delivered side lays, as the
+	-- recipe (FoodRecipes) of its dish
+	Kit.Food.Table.SideRecipe = { Garlic = "GarlicDish", Mushroom = "MushroomPlate" }
+	-- the tablet's screen (item 44; ReplicatedStorage.DalbitFood.TabletScreen): TABLE n over MENU, ON ITS WAY, THANK
+	-- YOU, each line one row of TabletNote's spacing (Kit.Display's, at the note's size)
+	Kit.Food.Tablet = {
+		TableFormat = Kit.Food.Menu.TableFormat, -- string.format with the table's number: TABLE 12
+		Menu = Kit.Food.Menu.Title, -- MENU
+		OnItsWay = Kit.Food.Menu.StateOnItsWay, -- ON ITS WAY
+		ThankYou = Kit.Food.Menu.CheckThanks, -- THANK YOU
+		GuiName = "TabletScreen", -- the client's SurfaceGui on the tablet's Screen part
+	}
+	assert(Mo.TabletNote.Lines >= 2, "Kit.Food.Tablet: TABLE n over MENU needs two of the note's lines")
+end
+-- 6b3-F's brown bottle and spill (brief 22 item 43; FoodDrinks.brownBottle and FoodSides.spill, FoodRecipes' BrownBottle
+-- and Spill), and what a drink order lays by its menu item. Additive: new keys in Kit.Food.Models, Kit.Food.Detail.Simple
+-- and Kit.Food.Table, none read by a Build constructor.
+do
+	local Mo, P, Dt, Det = Kit.Food.Models, Kit.Palette, Kit.Detail, Kit.Food.Detail
+	-- the brown bottle's crown cap: brass gone toward steel, a pressed metal cap
+	Mo.Finish.CrownCap = { Base = P.Brass, Toward = P.Stainless, Mix = 0.35 }
+	-- the brown bottle (item 43: "a beer order brings beer glasses with the bottle"): a brown glass bottle a little taller
+	-- and wider than the soju bottle, a short round shoulder into a long neck, a crimped crown cap, a cream body label
+	-- banded in brass, a brass foil band round the neck, and the soju bottle's condensation (Kit.Food.Models.Bead)
+	local brownR = Dt.BOTTLE_R * 0.8 -- a little wider than the soju bottle's body
+	Mo.BrownBottle = {
+		R = brownR,
+		H = (Dt.BOTTLE_H + Dt.NECK_H) * 1.08, -- a little taller than the soju bottle
+		NeckR = 0.36, -- the neck's radius, a fraction of R: a long thin neck
+		BodyShare = 0.55, -- the body, base to the shoulder, as a fraction of H
+		ShoulderShare = 0.14, -- the shoulder, as a fraction of H: shorter and rounder than the soju bottle's
+		ShoulderSteps = 10, -- the shoulder's stacked discs on an S curve
+		NeckSteps = 3, -- the neck narrows from its foot in this many discs
+		NeckFlare = 0.2, -- the neck's foot is this much wider than its top (a fraction)
+		BaseT = 0.025, -- the thick glass base
+		BaseTransparency = 0.1, -- the base is denser than the wall
+		LipR = 0.012, -- the bead under the cap: radius beyond the neck
+		LipH = 0.016, -- and its height
+		CapH = 0.024, -- the crown cap's height
+		CapR = 0.22, -- how far wider than the neck the cap is (a fraction)
+		Crimps = 21, -- the crown cap's crimped skirt: a real crown has 21 flutes
+		CrimpT = 0.006, -- a flute's thickness out from the cap
+		CrimpH = 0.7, -- a flute's height, a fraction of the cap's, from its foot
+		Wall = 0.015, -- the beer is this much smaller in radius than the body
+		Fill = 0.92, -- full: the beer's height as a fraction of the body above the base
+		LabelFrom = 0.14, -- the body label's span, fractions of H (it ends under the body's top, BodyShare)
+		LabelTo = 0.44,
+		LabelProud = 0.004, -- the label stands this much proud of the glass
+		BandH = 0.016, -- the brass band at the label's top and bottom
+		TextW = 0.06, -- the name strip on the label's front and back: width, height, thickness
+		TextH = 0.1,
+		TextT = 0.003,
+		NeckFrom = 0.8, -- the neck's foil band: its span, fractions of H
+		NeckTo = 0.86,
+		NeckProud = 0.003, -- the foil stands this much proud of the neck
+	}
+	-- a spill (item 43: a pour held past full; the WipeSpill job's taker wipes it): a thin irregular puddle of a few
+	-- overlapping blobs round the glass's foot, wet and see-through
+	Mo.Finish.Spill = {
+		Base = P.Glass,
+		Toward = P.Ceramic,
+		Mix = 0.2,
+		Material = P.Ceramic[1],
+		Transparency = 0.45,
+		Reflectance = 0.25, -- the wet sheen
+	}
+	Mo.Spill = {
+		R = 0.2, -- the puddle's reach from its centre
+		T = 0.004, -- a blob's thickness
+		Blobs = 6, -- the overlapping blobs that make its outline irregular
+		BlobR = { 0.3, 0.55 }, -- a blob's radius range, fractions of R
+		Spread = 0.5, -- a blob's centre lies within this fraction of R of the puddle's centre
+		Drops = 4, -- loose drops beyond the puddle
+		DropR = { 0.012, 0.025 }, -- a drop's radius range
+		DropOut = { 1.05, 1.35 }, -- a drop's distance out, fractions of R
+	}
+	-- the far looks (TableDetail's simple recipes); a spill has none
+	Det.Simple.BrownBottle = { R = brownR, H = Mo.BrownBottle.H, Finish = P.BrownGlass }
+	-- what a drink order lays (FoodRules.layPieces), by its menu item: the bottle's and the glasses' recipes. An item not
+	-- named here lays the soju bottle and shot glasses (Default)
+	Kit.Food.Table.DrinkLay = {
+		Default = { Bottle = "SojuBottle", Glass = "SojuGlass" },
+		Beer = { Bottle = "BrownBottle", Glass = "BeerGlass" },
+	}
+end
+-- The ordering cards (brief 31 6b3-F "ordering cards"; ReplicatedStorage.DalbitFood.MenuCard, MenuCardLayout and
+-- MenuCardModel): every ordering screen (the MENU panel) and the MOON panel's SHOP show each item as a card, its real
+-- model in a ViewportFrame over its name and the panel's controls. Read by the clients from ReplicatedStorage.
+-- DalbitShared.Kit (a table, so the MENU panel's Configuration does not carry it); no Build or context constructor reads
+-- it.
+Kit.Food.Menu.Card = {
+	Columns = 2, -- the MENU panel's cards a row: the widest name and the - count + group fit a card
+	ShopColumns = 2, -- the MOON panel's SHOP cards a row: a name and its price fit a card
+	-- the picture's height: two cards a column, RowGap apart, fill the item list's ListRows on a tall screen
+	-- (studio/services/ReplicatedStorage/DalbitFood/tests/menucard.luau)
+	PictureHeight = 19 * Kit.Display.Unit,
+	-- the view: still at a three-quarter view from slightly above; while the cursor or a finger is over the card it
+	-- turns, and it is back at the still view when it leaves (still for a player with reduce motion on)
+	Yaw = 35, -- degrees round from the model's front
+	Pitch = 25, -- degrees above level
+	TurnSpeed = 90, -- degrees a second while hovered: one turn in four seconds
+	FieldOfView = 30, -- the card camera's vertical field of view, degrees: a long lens, little distortion
+	Fill = 0.9, -- the share of the view's narrower half-angle the sphere round the model takes
+	-- the recipe (FoodRecipes) a card builds for an item (MenuCardModel), by its kitchen class (Kit.Food.Table.KitchenClass)
+	Recipes = { MeatSet = "MeatPlate", Stew = "StewPot", Plate = "Plate", Drink = "BeerGlass", Banchan = "Banchan" },
+	GlyphRecipes = { bottle = "SojuBottle" }, -- an item of this glyph (MenuData) shows this recipe instead
+	-- glyphs whose items show the glyph, not a model: the champagne tower's coupes and the lightstick are server parts
+	GlyphOnly = { coupe = true, lightstick = true },
+}
+-- ---- 6b3-B the table classes and the Open tables (brief 31 B4; brief 22 items 44 and 46; docs/detail-notes/6b/
+-- interfaces.md "6b3" C8). Gameplay values only, none read by a Build or context constructor.
+-- A table's class (ServerScriptService.DalbitFood.Tables.CLASS re-exports it): Assigned (the grill tables and the bar
+-- lounge's horseshoe booths: only a member orders) or Open (open seating, side and standing tables: anyone within
+-- Kit.Food.Open.Reach orders and the food is shared). ClassAttribute carries it on a tablet place's Attachment (one of
+-- Class; a tablet place without it is Assigned) and on the tablet Model.
+Kit.Food.Table.Class = { Assigned = "Assigned", Open = "Open" }
+Kit.Food.Table.ClassAttribute = "Class"
+Kit.Food.Open = {
+	Reach = 4, -- studs from the surface's edge (its footprint, flattened) within which a player orders and shares
+	StillSpeed = 1, -- studs a second: a root slower than this stands still (the hand's reach at an Open table)
+	ClearAfter = 180, -- seconds an Open table holds food with nobody within Reach before a server is sent to clear it
+	-- the diners an Open table's TABLE cap counts as (MenuData.caps: Kit.Food.Menu.MaxOpenPerDiner each): one, so TABLE
+	-- is one diner's cap (item 44) however many stand or sit there
+	CapDiners = 1,
 }
 do
 	-- each flair slot's house piece, its size (X along its length, Y up, Z across) for 6c's builders to match
