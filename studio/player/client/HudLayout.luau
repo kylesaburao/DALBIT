@@ -42,6 +42,14 @@
 --     whether the whole text fits at that size (false only at the floor).
 --   HudLayout.over(top, under) -> the transparency of a layer at `top` laid over one at `under` in the same colour, as
 --     one layer: a CSS border drawn over its own fill (the spec's cancel button) for a UIStroke drawn outside the face.
+--   HudLayout.rowPlan(oldKeys, newKeys) -> { [newIndex]: oldIndex }: which of a list box's rows each new option keeps
+--     when its items change: the first row not yet taken whose key is the option's; an option with none gets a new row,
+--     and every old row no option keeps goes. Keys may repeat (each row is kept once).
+--   HudLayout.listPress(selected, index, repress) -> whether a press on a list box's option `index` reaches its
+--     onSelect: always for an option not selected; for the selected one only when the list takes a re-press
+--     (`repress`, a list whose selected option is also a live action, as VISIT's act on stage).
+--   HudLayout.estimateWidth(text, px, advance) -> a one-row text's width when it can't be measured: its characters
+--     (UTF-8; bytes when not valid UTF-8) times its text size `px` times `advance` (Kit.Display.TextAdvanceEstimate).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudLayout. Mirror of studio/player/client/HudLayout.luau in the
 -- project folder.
 local HudLayout = {}
@@ -213,6 +221,36 @@ end
 -- each layer lets through its own transparency's share of what is under it
 function HudLayout.over(top: number, under: number): number
 	return top * under
+end
+
+function HudLayout.rowPlan(oldKeys: { string }, newKeys: { string }): { [number]: number }
+	local free: { [string]: { number } } = {} -- each key's old rows not yet taken, in order
+	for i, key in oldKeys do
+		local rows = free[key]
+		if rows == nil then
+			rows = {}
+			free[key] = rows
+		end
+		table.insert(rows, i)
+	end
+	local plan: { [number]: number } = {}
+	for i, key in newKeys do
+		local rows = free[key]
+		local old = if rows ~= nil then table.remove(rows, 1) else nil
+		if old ~= nil then
+			plan[i] = old
+		end
+	end
+	return plan
+end
+
+function HudLayout.listPress(selected: number?, index: number, repress: boolean): boolean
+	return selected ~= index or repress
+end
+
+function HudLayout.estimateWidth(text: string, px: number, advance: number): number
+	local chars = utf8.len(text)
+	return (if chars ~= nil then chars else #text) * px * advance
 end
 
 return HudLayout

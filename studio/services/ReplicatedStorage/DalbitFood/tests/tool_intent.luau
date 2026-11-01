@@ -2,7 +2,7 @@
 -- Offline tests for the food and drink tools' click intent (ReplicatedStorage/DalbitFood/ToolIntent.luau): a bite or
 -- sip anywhere off your table, put back on your table, somaek, the wrap fold, the grill, the scrap dish, the drop, the
 -- pour into a held-out glass and one thing in hand (brief 37 answers 2, 11, 13, 17, 18, 25, 27, 55, 61, 63, 70 to 73, 93,
--- 99).
+-- 99, 140, 143).
 -- Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitFood/tests/tool_intent.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -99,6 +99,9 @@ test("an empty glass or cup has nothing to sip, and still goes back on your tabl
 	local back = ToolIntent.press(held(EMPTY_CUP), own(2, 0, DRINK), IN.Click)
 	eq(back.intent, N.PutBack)
 	eq(back.spot, DRINK)
+	local top = ToolIntent.press(held(EMPTY_CUP), own(1, 0, nil), IN.Click)
+	eq(top.intent, N.None, "an empty cup over the bare top")
+	eq(top.why, W.Empty)
 end)
 
 test("Backspace drops the tool out anywhere, even mid-bite (answer 11)", function()
@@ -122,38 +125,56 @@ test("on your table: the spot under the cursor when it takes the tool and has ro
 	eq(g.spot, DRINK, "a glass on the drink spot")
 end)
 
-test("on your table: else the nearest free spot that takes it (answer 18)", function()
-	-- a glass over the plate (which won't take it) lands on the drink spot
-	local i = ToolIntent.press(held(GLASS), own(0, 0, PLATE), IN.Click)
-	eq(i.intent, N.PutBack)
-	eq(i.spot, DRINK)
-	-- a piece over the table top between spots lands on the plate
+test("on your table, off every spot: a bite or sip (answers 17, 140)", function()
 	local top = ToolIntent.press(held(PIECE), own(1, 0, nil), IN.Click)
-	eq(top.spot, PLATE, "the bare top")
-	-- the drink spot full: a glass has nowhere to go (Spot)
+	eq(top.intent, N.Use, "a piece over the bare top")
+	eq(ToolIntent.press(held(GLASS), own(1, 0, nil), IN.Click).intent, N.Use, "a glass over the bare top")
+	local lounge = ToolIntent.emptyHit()
+	lounge.ownTable, lounge.key, lounge.at = true, KEY, { x = 0, z = 0 }
+	eq(ToolIntent.press(held(GLASS), lounge, IN.Click).intent, N.Use, "a tablet place's top with no spots")
+end)
+
+test("on your table: a full spot does nothing, with no tick and no nearest spot (answers 138, 140)", function()
 	local h = own(2, 0, DRINK)
 	h.standing = { { spot = DRINK.id } }
 	local full = ToolIntent.press(held(GLASS), h, IN.Click)
 	eq(full.intent, N.None)
-	eq(full.why, W.Spot)
+	eq(full.why, W.Full)
+	local plate = own(0, 0, PLATE)
+	plate.standing = { { spot = PLATE.id }, { spot = PLATE.id } }
+	local p = ToolIntent.press(held(PIECE), plate, IN.Click)
+	eq(p.intent, N.None, "a piece over the full plate")
+	eq(p.why, W.Full)
 end)
 
-test("a put back never lands on the grill or the scrap dish (answer 18's nearest)", function()
-	-- the plate full and the cursor beside the grill: a piece has no put-back spot
-	local h = own(4.5, 1, nil)
-	h.standing = { { spot = PLATE.id }, { spot = PLATE.id } }
-	local i = ToolIntent.press(held(PIECE), h, IN.Click)
-	eq(i.intent, N.None)
-	eq(i.why, W.Spot)
-	local s, at = ToolIntent.landing(I.Piece, SPOTS, {}, nil, { x = 6, z = 0 })
-	eq(s, PLATE, "from the scrap dish, the plate")
+test("on your table: a free spot that can't take the tool does nothing (answer 143)", function()
+	local i = ToolIntent.press(held(GLASS), own(0, 0, PLATE), IN.Click)
+	eq(i.intent, N.None, "a glass over the plate")
+	eq(i.why, W.Full)
+	local g = ToolIntent.press(held(GLASS), own(4, 0, GRILL), IN.Click)
+	eq(g.intent, N.None, "a glass over the grill")
+	eq(g.why, W.Full)
+	local sc = ToolIntent.press(held(GLASS), own(6, 0, SCRAP), IN.Click)
+	eq(sc.intent, N.None, "a glass over the scrap dish")
+	eq(sc.why, W.Full)
+	local side = ToolIntent.press(held(tool(I.Side)), own(4, 0, GRILL), IN.Click)
+	eq(side.intent, N.None, "a side over the grill")
+	eq(side.why, W.Full)
+end)
+
+test("the landing is only the spot under the cursor that takes the kind (answer 73)", function()
+	local s, at = ToolIntent.landing(I.Piece, {}, PLATE, { x = 0.2, z = 0 })
+	eq(s, PLATE)
 	eq(at, PLATE.centre)
-	eq((ToolIntent.landing(I.Piece, SPOTS, {}, nil, nil)), nil, "no point, no spot")
+	eq((ToolIntent.landing(I.Glass, {}, PLATE, { x = 0, z = 0 })), nil, "a plate takes no glass")
+	eq((ToolIntent.landing(I.Piece, {}, nil, { x = 1, z = 0 })), nil, "no spot under the cursor")
+	eq((ToolIntent.landing(I.Piece, {}, GRILL, { x = 4, z = 0 })), nil, "a put back never lands on the grill")
+	eq((ToolIntent.landing(I.Piece, {}, SCRAP, { x = 6, z = 0 })), nil, "nor on the scrap dish")
 end)
 
 test("the landing is the glow's ghost: an area spot clamps the cursor (answer 73)", function()
 	local stand = spot("stand", K.Stand, 0, 0, 8)
-	local s, at = ToolIntent.landing(I.Glass, { stand }, {}, stand, { x = 3, z = 0.2 })
+	local s, at = ToolIntent.landing(I.Glass, {}, stand, { x = 3, z = 0.2 })
 	eq(s, stand)
 	assert(at ~= nil, "a landing point")
 	eq(at.x, 0.5, "clamped into the stand")
@@ -208,7 +229,6 @@ test("a cooked piece on the grill goes back on it (answer 71)", function()
 	eq(i.spot, GRILL)
 	assert(i.at ~= nil, "a landing point")
 	eq(i.at.x, 4.2, "the grill is an area spot: the cursor's point")
-	eq(ToolIntent.press(held(GLASS), own(4, 0, GRILL), IN.Click).intent, N.PutBack, "a glass over the grill")
 end)
 
 test("the scrap dish takes any food tool, no drink (answer 72)", function()
@@ -217,9 +237,6 @@ test("the scrap dish takes any food tool, no drink (answer 72)", function()
 		eq(i.intent, N.Scrap, kind)
 		eq(i.spot, SCRAP, kind)
 	end
-	local g = ToolIntent.press(held(GLASS), own(6, 0, SCRAP), IN.Click)
-	eq(g.intent, N.PutBack, "a glass over the scrap dish")
-	eq(g.spot, DRINK)
 end)
 
 test("a bottle in hand pours into a held-out glass that matches it (answers 13, 55, 93)", function()

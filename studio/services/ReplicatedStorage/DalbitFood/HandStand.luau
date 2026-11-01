@@ -7,7 +7,9 @@
 -- pourer (HandTarget.POURS), a glass the ray hits; else, holding anything, the spot nearest the ray's hit point
 -- (HandTarget.spotUnder) among the spots HandScene lists (the free ones of a table you may use, within reach).
 --   A right click puts the held item on the free spot nearest you that takes it, among those same spots, else back where
--- it came from (HandIntent.back's Return).
+-- it came from (HandIntent.back's Return). A bottle (HandTarget.POURS) always goes back where it came from: no table
+-- has a spot of its own for it, and a drink spot is a place glass's. When the server refuses that put back's Place,
+-- the client sends the Return instead (HandStand.retry), so nothing stays in hand.
 --   The arm: empty-handed it keeps the walk's swing (the IK's weight 0) and reaches only on a click, out to what was
 -- clicked and back over StandReachTime; holding something it carries it at chest height (Kit.Food.Hand.Carry) and the
 -- click's reach goes out from there. Another diner's standing arm plays the same reach from what its client sends: the
@@ -20,7 +22,10 @@
 --   HandStand.target(heldKind, rayPick, rayAt, spots, standing, radius) -> Pickable?, Spot?, Point?
 --   HandStand.putBack(held, spots, standing, at, keyOf, idOf) -> Intent   at: your root's flat point; keyOf and idOf map
 --                                          a listed spot's id to its table key and its own spot id; Place (with the
---                                          landing for an area spot) or HandIntent.back's
+--                                          landing for an area spot) or HandIntent.back's; a bottle always the latter
+--   HandStand.retry(pending, seq, ok, held) -> Intent?   pending: the seq of the put back's Place waiting on its
+--                                          answer; seq and ok: a HandResult's. HandIntent.back's when that Place was
+--                                          refused and something is still held, else nil
 --   HandStand.pulse(left, t) -> number     0..1: the click's reach with `left` seconds of it to go (out and back)
 --   HandStand.arm(holding, pulse) -> weight, toward   the IK's weight, and the share from the chest carry point toward
 --                                          the reach point
@@ -76,6 +81,9 @@ function HandStand.putBack(
 	idOf: { [string]: string }
 ): HandIntent.Intent
 	local kind = held.kind
+	if kind ~= nil and HandTarget.POURS[kind] == true then
+		return HandIntent.back(held)
+	end
 	local spot = if kind ~= nil then Spots.nearest(spots, at, kind, standing) else nil
 	local key = if spot ~= nil then keyOf[spot.id] else nil
 	local id = if spot ~= nil then idOf[spot.id] else nil
@@ -90,6 +98,14 @@ function HandStand.putBack(
 		id = id,
 		at = if Spots.AREA[spot.kind] == true then Spots.landing(spot, at) else nil,
 	}
+end
+
+function HandStand.retry(pending: number?, seq: any, ok: any, held: HandIntent.HeldState): HandIntent.Intent?
+	if pending == nil or type(seq) ~= "number" or seq ~= pending or ok == true then
+		return nil
+	end
+	local intent = HandIntent.back(held)
+	return if intent.act ~= nil then intent else nil
 end
 
 function HandStand.pulse(left: number, t: Tuning): number

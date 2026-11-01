@@ -2001,9 +2001,10 @@ ECLIPSE LIGHTS    The staff's LIGHTS cues (b4 features design item 1),
                   publishes the cue on ReplicatedStorage.ClubLife as
                   LightsKind, LightsAt and LightsUntil (server time; Until
                   is At plus ClubLightsConfig.Span); a new cue replaces the
-                  one running and AUTO clears it. CONFETTI has its own
-                  channel, LightsConfettiAt (server time), and leaves the
-                  running cue alone. A kind that isn't one is
+                  one running and AUTO clears it. CONFETTI and FOG BLAST
+                  each have their own channel, LightsConfettiAt and
+                  LightsFogAt (server time), and run beside the running
+                  cue, never ending it. A kind that isn't one is
                   refused (false, no warning). On each client ClubLightsRig
                   (ReplicatedStorage.DalbitClub, RunContext Client) shows it
                   through ClubLightsRules, and is the only runtime writer of
@@ -2020,12 +2021,17 @@ ECLIPSE LIGHTS    The staff's LIGHTS cues (b4 features design item 1),
                   each group in its place); with reduce motion RaveRig stays
                   at Normal. FOG BLAST blows each haze machine's nozzle
                   emitter at FogRate 30 a second, FogSpeed 4 studs a second,
-                  for 6 s, then its own rate again. CONFETTI fires the
+                  for FogSeconds (6 s) from its LightsFogAt
+                  (ClubLightsRules.fog; a client arriving mid-puff blows for
+                  what is left, a new press starts it again), then its own
+                  rate again, whatever cue runs or ends. CONFETTI fires the
                   confetti burst once per new LightsConfettiAt (within
                   ConfettiWindow, 1 s) through ClubLightsRig's burst hook,
                   ClubBlasts.confetti (before ClubBlastsWire starts the
-                  blasts it warns once and skips). When a cue ends the rig's
-                  Cue goes back to Music; a rig streaming back in takes the
+                  blasts it warns once and skips). While a cue runs the rig
+                  sets the local player's ClubLightsRunning to its kind
+                  (unset when it ends), which the STAFF panel lights. When a
+                  cue ends the rig's Cue goes back to Music; a rig streaming back in takes the
                   running cue again on the next frame.
 City lights       CityLights (ReplicatedStorage.DalbitSky, RunContext
 (phase 5d)        Client; DECISIONS 5d-5, 5d-24) wakes the skyline's lit
@@ -3395,8 +3401,15 @@ components only (ReplicatedStorage.DalbitPlayer's HudChips, HudTracks,
 HudInputs and HudLines; brief 36): a black-glass panel Panel.Width (460)
 wide, its content 408 (the hairline and PanelPadding each side, and
 Panel.ScrollPadding more on the right where the thin scroll bar stands;
-PanelLayout.contentWidth and scroll). The heading STAFF stands alone, then
-one list of sections in PanelLayout.ORDER, a 1 px rule (HudLines.rule)
+PanelLayout.contentWidth and scroll). The heading STAFF stands on its row,
+with the build version at the row's right end in small dim text (the
+Disabled role at LabelTextSize): BUILD <count>  <sha8>, the number of
+commits on main and the commit's first 8 characters, from the StringValue
+ReplicatedStorage.DalbitSky.BuildVersion that Rojo syncs from the
+director's gitignored studio/sky/client/BuildVersion.txt (one line
+"<count> <sha8>"; VersionText parses it, PanelVersion shows it and follows
+its Changed, so a sync updates an open panel); nothing shows while the
+value is missing, empty or malformed. Then one list of sections in PanelLayout.ORDER, a 1 px rule (HudLines.rule)
 between each; every section heading carries the state in force on its
 right (Secondary; PAUSED alone at full strength, as the alert). TIME: one
 tab track (HudTracks.tabs) of the jumps (Kit.Atmosphere.Panel.Keys) and
@@ -3421,8 +3434,12 @@ ReplicatedStorage.SkySync.Request with ("Cue", a time), ("RainCue", a rain
 cue), ("Drones", On) (a show from now; nothing while one is live; section
 13), ("Drones", Off) (ends the live show now; nothing while none is) or
 ("Teleport", a floor key); the server drops any request that isn't
-a known cue or floor, comes within 0.5 s of the same player's last, or
-isn't from staff. The chat commands /sky (a time or cycle), /rain (on, off,
+a known cue or floor or isn't from staff. Each control (a request, and for
+MUSIC its zone; not its value) has its own limit, Staff.gap (0.5 s): pressing
+different controls quickly always works, and a repeat of the same control
+within its limit waits and is applied when the gap ends, a newer repeat
+replacing the waiting one (latest wins): one waits per control at most and
+none is dropped (StaffRules.press, release). The chat commands /sky (a time or cycle), /rain (on, off,
 auto or storm), /drones (DroneConfig.Commands; /drones off ends the live
 show) and /tp (g, 150, 151 or
 181, any case) are the backup for the
@@ -3433,7 +3450,8 @@ into the lobby (Kit.Lifts.Teleport; plan 61.5, 134 on every floor). The
 server refuses it, with no word and no fade, while the player is in a lift
 car (LiftCar), seated, dead or already teleporting; otherwise it fades the
 player's screen to black (Panel.TeleportFadeOut, 0.5 s; a black sheet in
-the ScreenGui TeleportFade, above the panel), streams the spot in, moves
+the ScreenGui TeleportFade, above the panel, enabled only from the fade
+out to the end of the fade in), streams the spot in, moves
 the character by PivotTo and fades back in (TeleportFadeIn, 0.5 s).
 Staff tools (phase 5q, DECISIONS 5q-b3-1 to 5q-b3-4; VISIT phase 6b2):
 more sections in the panel's list, between DRONES and TELEPORT, every
@@ -3458,14 +3476,16 @@ that level (StaffRules.crowd; Kit.Atmosphere.Event). While SkySync's
 EventLocked is true (an automatic event night; Kit.Atmosphere.Panel's
 LockAttribute and LockReason, Kit.Atmosphere.EventNights' own) EVENT is selected, the levels are the track's unavailable tabs (HudTracks.available: dim, not selectable) and take no press, and the
 reason stands under the heading.
-LIGHTS (PanelLights), after CROWD (the spec doesn't draw it; brief 36 answer 12 keeps it, in the spec's components): BLACKOUT DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO, CONFETTI as card-footer actions two to a row in an equal grid, as TELEPORT (ClubLightsNames.KINDS and Label); an action sends ("Lights", kind) and /lights <kind> (LightsRow.Commands, any case) does the same, through the same request and checks, the kind checked against KINDS, to ServerScriptService.DalbitClub.ClubLights.request (section ECLIPSE LIGHTS); never locked, so event nights take it too; the running cue's action is lit (ClubLife's LightsKind before LightsUntil), else AUTO, and the heading names it.
+LIGHTS (PanelLights), after CROWD (the spec doesn't draw it; brief 36 answer 12 keeps it, in the spec's components): BLACKOUT DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO, CONFETTI as card-footer actions two to a row in an equal grid, as TELEPORT (ClubLightsNames.KINDS and Label); an action sends ("Lights", kind) and /lights <kind> (LightsRow.Commands, any case) does the same, through the same request and checks, the kind checked against KINDS, to ServerScriptService.DalbitClub.ClubLights.request (section ECLIPSE LIGHTS); never locked, so event nights take it too; the running cue's action is lit as this client's ClubLightsRig shows it (the local player's ClubLightsRunning, the rig's own end: BLACKOUT DROP at its drop, LASER SWEEP after its bars), else AUTO, and the heading names it; FOG BLAST and CONFETTI are momentary actions beside it, each lit from its own channel's stamp (LightsFogAt, LightsConfettiAt) for its length (ClubLightsConfig.FogSeconds, ClubBlastsConfig.Confetti.Seconds; LightsRow.window), then at rest.
 BANNER: a full-width text field (HudInputs.field, the staff's own case; at
 most Kit.Atmosphere.Banner.Max, 100, characters), then SEND across the row
 (or Enter); the heading shows SHOWING while a banner is up (BannerAt over
 Fade, Hold and Fade). The server folds the text onto one line, filters it for
 broadcast (TextService FilterStringAsync, then
 GetNonChatStringForBroadcastAsync; a failure refuses it) and sets SkySync's
-BannerText and BannerAt; every player's Banner (ReplicatedStorage.DalbitSky,
+BannerText and BannerAt, answering the sender ("BannerAnswer", Taken or
+Refused): the field clears only on Taken while it still holds the text
+sent, so a refused banner stays to send again; every player's Banner (ReplicatedStorage.DalbitSky,
 RunContext Client) shows it as the HUD spec's LED strip at the top centre
 (HudLines.strip: 28 px of black glass, no ring, a full bottom line and its
 faint glow, 12 px words in the staff's own case on one line, at most 0.8 of
@@ -3473,7 +3493,8 @@ the screen's width, never wrapped) that fades in and out over Fade (1 s) round H
 while one is up sees the time it has left. The requests are ("Music",
 "<zone> Skip|Pause|Resume" or "<zone> Pick <key>"), ("Crowd", a level),
 ("Event", On; /event also Off), ("Banner", text) and ("Visit", key),
-through the same request as the sky's: staff only, 0.5 s apart, values
+through the same request as the sky's: staff only, each control its own
+0.5 s limit with repeats waiting their turn, values
 read by ServerScriptService.DalbitSky.StaffRules. Chat: /music <zone> <verb>
 (hall, hwa or eclipse; skip, pause, resume, or pick <track by key or
 title>), /crowd low|normal|busy, /banner <text>, /event [on|off]
@@ -3486,7 +3507,8 @@ as the Panel's VisitKeys and VisitLabels). RANDOM or a row starts that
 act's visit (RANDOM draws one not in), up to Kit.Celeb.Overlap celebrity
 parties in at once; an act in or on its way
 (ReplicatedStorage.DalbitCeleb.State's Visiting) shows ON STAGE on its row
-and pressing it sends it home; one whose visit waits for a table (State's
+and pressing it sends it home (the list takes a press on its selected row,
+HudTracks' repress); one whose visit waits for a table (State's
 WaitingTable) shows WAITING. The first act in (else the first waiting) is
 the selected row, the heading names the act in (or WAITING), and RANDOM is
 lit while a VIP's visit waits for a table (the pure
@@ -3547,8 +3569,14 @@ keeps the full ones; a pose's from SeatPoses.Short) at the Label size, a name
 still too long shrunk just enough to fit (never below
 Kit.Emotes.ChipNameMinTextSize; HudLayout.fitText); the other slots are dashed
 empty rings. The hub reads the
-page's name over its counter ("1 / 2"); a press on it steps the page (no key
-turns the page). It holds the non-dance emotes only (brief 18 item 34: every
+page's name over its counter ("1 / 2"); a press on it steps the page, and while
+the wheel is open Q and E (Kit.Emotes.PageBackKey, PageNextKey, bound over
+Roblox's High priority and sunk, ahead of lower-priority actions on them) turn it
+back and on; on a keyboard, with more than one page, their hint (the two key
+caps and TURNS THE PAGE) stands under the wheel. The open wheel and the sheet
+that closes it on a press outside it stand in a ScreenGui of their own one step
+under the house HUDs (Kit.Emotes.SheetDisplayOrder), so every other HUD's disc
+takes its own press. It holds the non-dance emotes only (brief 18 item 34: every
 dance is the DANCE panel's): the List's entries on its first page, Gestures
 (Kit.Emotes.Groups), the 6a gestures Toast and Bow (by Kit.Npc.Anim key; an anim
 not uploaded yet, id 0, is left out) and Roblox's default wave, point, cheer and
@@ -3559,6 +3587,21 @@ time. It ends on walking (flat root speed over Kit.Emotes.StopSpeed), jumping,
 falling, sitting, death or respawn. A second page, MOON, holds the shop's
 uploaded emotes (section 30's "Shop dances and emotes"): one the player may not
 use shows dimmed, a lock over its price, and a press opens the MOON shop at it.
+Emotes and the food hand (brief 37 answers 22, 87, 88): the wheel reports the
+emote it plays to the server (the Emote RemoteEvent under the Emotes
+Configuration, Kit.Emotes.RemoteEmote: its key or default emote, nil when it
+ends), and the server (Emotes, through the pure EmoteFood, offline tests
+studio/player/tests/emote_food.luau) sets the character attribute
+Kit.Food.Tools.StowFoodAttribute true while an emote or a DANCE-panel dance
+plays, clearing it only when neither does, and on death, respawn or leaving.
+DalbitFood puts an equipped food tool away while it is set and gives it back
+after; a drink stays in hand. CHEERS TO ALL (Kit.Emotes.CheersEmote) asks the
+server first (the Cheers RemoteEvent): with a drink out (the character's
+Kit.Food.Eat.HeldKindAttribute, a kind of DalbitFood's Hand.DRINKS) the server
+starts the food's toast (Eat.toast), which raises the real glass, and the wheel
+plays nothing (reply Glass); otherwise, or when the toast is refused (a toast
+needs a Glass), the reply is Empty and the wheel plays the emote as it is, the
+empty-hand version.
 Client scripts: ReplicatedStorage.DalbitPlayer.EmoteWheel, Wheel (the slots',
 spokes' and dashes' geometry) and EmotePages (the List split into the wheel's
 pages and the DANCE panel's tabs); ServerScriptService.DalbitPlayer.Emotes
@@ -3596,12 +3639,24 @@ LockTick. Elsewhere the slider is smooth from SliderMin to SliderMax (0.5x to
 default dances (dance, dance2, dance3) have no beat data, so they play at the
 slider's value everywhere, with no beat start, no lock and no bounce. Each client reports the dance it plays
 (the Playing RemoteEvent under the Emotes Configuration; an anim dance only) to the server's
-DanceSession (ServerScriptService.DalbitPlayer.DanceSession, run by Emotes). The
-glowsticks are gear, not a dance (brief 18 item 27): the DANCE panel's GLOWSTICKS
-toggle asks the server (the Sticks RemoteEvent) to put a stick in each hand
-(ClubDance.sticks, seen by everyone) over whatever the player dances, or none;
-they stay till toggled off, death or leaving, and the toggle is lit while the
-server's Player attribute Kit.Emotes.SticksAttribute is true. The crowd's dancers pick them up as a dancing stint starts
+DanceSession (ServerScriptService.DalbitPlayer.DanceSession, run by Emotes),
+which tells Emotes as a dance begins and ends, for the StowFood attribute (the
+emote wheel's paragraph). The
+glowsticks are gear, not a dance (brief 18 item 27): each player carries them as
+a hotbar Tool (brief 37 answers 16, 44, 131, 135; ClubStickTool in
+ServerScriptService.DalbitClub, pure rules ClubStickToolRules, offline tests
+studio/club/tests/sticktool.luau), named ClubNames.Tool.Glowsticks, given for
+each character in the Backpack (one only), with no Handle and not droppable, and
+marked as DANCE gear (Kit.Food.Tools.GearAttribute = GearDance), so the hotbar
+rings it violet and never counts it toward Kit.Food.Tools.Max. Equipping it puts
+a stick in each hand (ClubDance.sticks, seen by everyone) over whatever the
+player dances, or none; it is Roblox's one equipped tool, so equipping the
+sticks puts a drink away and equipping a drink puts the sticks away. The DANCE
+panel's GLOWSTICKS toggle asks the server (the Sticks RemoteEvent), which
+equips or puts away the same Tool (ClubStickTool.set), so the switch and the
+hotbar drive one state. The sticks stay till the Tool is put away, death or
+leaving, and the toggle is lit while the server's Player attribute
+Kit.Emotes.SticksAttribute is true. The crowd's dancers pick them up as a dancing stint starts
 (Kit.ClubLife.StickShare, more in the event, StickClubber times as likely for a
 clubber, never a hype DJ) and keep them for the stint, drawn again when the event
 mode changes mid-stint so the share follows the mode at once. Inside ECLIPSE (the
@@ -3620,9 +3675,10 @@ prompt back. Tests: studio/player/tests/dance.luau and wheel.luau.
 Loading screen (phase 5q; Kit.Loading; ReplicatedFirst.Loading, a
 LocalScript running the module LoadingScreen, from studio/first/): from the client's first frame
 a black sheet over the whole screen replaces Roblox's default loading
-screen; once ReplicatedStorage.DalbitDisplay and its child Configuration
-Loading arrive (ServerScriptService.DalbitDisplay.Display publishes
-Kit.Display and Kit.Loading there), Kit.Display's black glass lies over it
+screen; once the game has loaded (so ReplicatedStorage.DalbitDisplay and its
+child Configuration Loading are there, ServerScriptService.DalbitDisplay.Display
+publishing Kit.Display and Kit.Loading, and HudText with every module it
+requires; HudText is required in a pcall), Kit.Display's black glass lies over it
 and the wordmark fades in (the HUD spec's panel 18): 달빛 over MOONLIGHT,
 both through HudText in the HUD face (the Hangul in Roblox's built-in
 Korean fallback), in LED white, 달빛 at KoreanTextSize over MOONLIGHT
@@ -3642,7 +3698,7 @@ studio/first/tests/loading_rules.luau) and the wordmark has held at full
 for HoldTime after its fade in, at most MaxWait from the start, then fades
 out over FadeTime and is destroyed. Nothing is
 copied into ReplicatedFirst: if the Kit values are not there once the
-game has loaded, the black sheet goes at once.
+game has loaded, or HudText fails to load, the black sheet goes at once.
 No middle dot (U+00B7) anywhere in the game: no sign, label, UI text or
 script string uses it (the user, 2026-10-29). Separate words with a space or
 a line break instead.
@@ -5480,13 +5536,15 @@ Counts          Offline (studio/gates/tests/skyceiling_test.py): 7,685
 
 28. PHOTO MODE (phase 5q; docs/prompts/18-qol.md item 4)
 --------------------------------------------------------
-A free camera for shots, every screen UI hidden. Values in Kit.PhotoMode.
+A free camera for shots, every HUD hidden. Values in Kit.PhotoMode.
 Scripts       ServerScriptService.DalbitPlayer.PhotoMode publishes
               ReplicatedStorage.DalbitPlayer.PhotoMode (Kit.PhotoMode, one
               attribute each). ReplicatedStorage.DalbitPlayer: PhotoCamera
               (RunContext Client: the disc, the overlay, the camera) and
               PhotoRules (pure Luau: the sphere clamp, the steps, the look,
-              the tap and the restore bookkeeping). Offline tests:
+              the tap and the restore bookkeeping) and PhotoHold (the HUD
+              held off, by PlayerGui's and each gui's events, no per-frame
+              scan). Names: PhotoNames. Offline tests:
               studio/player/tests/photo.luau.
 On and off    P (Key; nothing else binds it) or the PHOTO disc, the top of
               the right-edge discs (Kit.Display.EdgeButtons, placed
@@ -5497,14 +5555,20 @@ On and off    P (Key; nothing else binds it) or the PHOTO disc, the top of
               (the camera icon, its hover label PHOTO). In a lift car it
               stays in place Unavailable (its ring and icon dimmed) and
               takes no press until the player leaves the car.
-Hidden        Every ScreenGui in PlayerGui that was on, but its own and
-              Keep's (TeleportFade, clear but for a fade; TouchGui, whose
+Hidden        Every ScreenGui and BillboardGui in PlayerGui that was on
+              (the screen HUDs and the HUD's world markers: the party's
+              YOUR TABLE, the seat labels), but its own and Keep's
+              (TeleportFade, clear but for a fade; TouchGui, whose
               thumbstick flies the camera on a phone), and every core UI
-              type; the proximity prompts (ProximityPromptService). A
-              ScreenGui its owner turns on meanwhile is turned off again
-              each frame and counted with them. In-world
-              BillboardGuis and SurfaceGuis stay: they are the scene.
-Restored      Exactly what was recorded: those ScreenGuis on, each core UI
+              type; the proximity prompts (ProximityPromptService). One
+              added or turned on by its owner meanwhile is turned off
+              again (its Enabled's signal) and counted with them; one that
+              leaves PlayerGui is dropped. SurfaceGuis in PlayerGui and
+              every gui in the Workspace stay: they are the scene. An
+              owner that turns its own off while photo mode holds it
+              follows Kit.PhotoMode.Attribute and puts it back when that
+              clears (the sprint disc does).
+Restored      Exactly what was recorded: those guis on, each core UI
               type as it was, the prompts, the mouse's behaviour and
               pointer, the root's Anchored, the jump, then the camera's
               FieldOfView, Focus, CFrame, CameraSubject and CameraType (last).
@@ -5673,7 +5737,8 @@ Touch sprint  On a touch screen whose last input was a touch, a RUN disc
               while on, Kit.Display.ButtonSize at the HUD scale) left of
               Roblox's jump button (0.2 of its size apart; Roblox's
               small-screen spot when there is no jump button) toggles sprint
-              as Shift does; a respawn turns it off. Roblox's jump button
+              as Shift does; a respawn turns it off, and so does the disc
+              hiding (the last input no longer a touch). Roblox's jump button
               stays as it is (brief 36 answer 11).
 Edge discs    EdgeDisc (ReplicatedStorage.DalbitPlayer) draws the HUD spec's
               icon disc for any client: glass, a ring, a drawn icon, the
@@ -5692,7 +5757,8 @@ House prompts HousePrompts (RunContext Client, ReplicatedStorage.DalbitPlayer)
               a glass pill on the prompt's part with a key cap (the key, or
               the gamepad button; TAP as a word on touch), the ActionText and
               the ObjectText under it, a fill across it while a hold runs. On
-              touch or click the pill holds the prompt. A prompt already
+              touch or click the pill holds the prompt until that touch or
+              button is released, on the pill or anywhere else. A prompt already
               Custom when found, or with the attribute PromptOff true, is left
               to its maker. Each prompt it takes carries the client-side
               attribute PromptHouse (true). One it can't draw (no part to
@@ -6073,11 +6139,12 @@ Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
              ride timer stands in when no car reports). A player's ticket is
              always ahead of the NPCs'. The panel lists the table's open
              orders (SENT; then POURING, PREPARING or COOKING, the slowest
-             item's step; CHEF'S PLATE; ON ITS WAY). Open items (ordered,
-             not yet delivered) are capped at 24 a player and 24 a seated
-             diner a table (MaxOpenPerPlayer, MaxOpenPerDiner); the order
+             item's step; CHEF'S PLATE; ON ITS WAY). Open items (ordered and
+             not yet finished or cleared: what the table holds) are
+             capped at 24 a player and 24 a seated diner a table
+             (MaxOpenPerPlayer, MaxOpenPerDiner); the order
              row shows YOU and TABLE against them, and ORDER says why it
-             is held (WAIT FOR DELIVERY, TABLE FULL). Its title row shows
+             is held (YOUR SHARE IS FULL, TABLE FULL). Its title row shows
              where the player sits (TABLE 12 | SEAT 3, or a place's name
              and seat); JOIN beside CHECK opens builder1's JOIN MY TABLE
              at a grill table. Leaving the seat closes the panel; the

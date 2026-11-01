@@ -2215,3 +2215,46 @@ Open (fixes on 23-builder4-fixA and 23-builder4-fixB; the user's rules: no captu
   from the build's values (the NightGlow move in studio/context is b6's). Step 8: Lifts split into LiftState, LiftCalls
   (pure) and LiftTickets with Lifts staying the facade, and LiftBuild.light to LiftButtons. Constraints: add files and
   move code only; no renames, deletes or new symlinks; behaviour unchanged; a Play run before main for each.
+
+## Brief 37 follow-ups and food bugs (2026-11-01, b2)
+
+The user's answers are in `docs/prompts/37-food-tools.md` (answers 137 to 146).
+
+1. Answer 137, the seated "drink that isn't a tool" was a bottle (the user, reporting "when I pick up a drink, it
+   doesn't become a tool but my character is holding it ... I also can't interact with anything else on the table. I
+   have to reset my character"). Bottles stay hand-held (answer 1); the fix is the recovery, so a held record without
+   its Tool or hold can never lock the table (a03fa47e).
+2. Answer 138, a held glass or bottle clicked onto a full spot: nothing happens (the user: "Nothing happens - no
+   refusal, no placement, no UI hint"). No tick, no auto-return, no hint.
+3. Answer 139, letting go of a held bottle stays as is (the user): a quick right-click puts it back; no R key, no new
+   hint.
+4. Answer 140, a food or drink tool clicked onto a full spot of your own table: nothing happens (the user: "Both do
+   nothing"), for food and drink alike; not moved to the nearest free spot. To eat, click away from the table.
+5. Answer 141, the table shows the hover highlight while you hold food or a drink (the user: "to make it clear that
+   you should not click on the table when eating/drinking, the table should have the same highlight effect. The issue
+   at least right now for the circle table downstairs is it never seems to have a visual indicator"). At every table,
+   the lower floor's circular table included.
+6. Answer 142, option A: a plate or dessert is picked a portion at a time, visibly (the user): each pick takes one
+   portion and the plate visibly shrinks one step every pick (6 picks empty it); a stew pot gets a portion count so it
+   runs out too.
+7. Answer 143, a tool clicked onto a free spot that can't take it does nothing (the user), like a full spot.
+8. Answer 144, seated food not appearing in the hand is general (the user: "jjigae food item also doesn't appear in
+   hand when seated, so it's a general issue"), with bingsu.
+9. Answer 145, a held portion is a real piece of the dish (the user): a small piece built by the same recipe the table
+   uses (noodles, a pajeon wedge, bingsu ice, stew) on the spoon or chopsticks, shrinking as it's eaten; never the
+   utensil's steel finish.
+10. Answer 146, a portion tool's hotbar icon is the item's MENU picture (the user), the same dish model the MENU shows.
+11. The YOU limit's held ORDER word, option B (the user): "YOUR SHARE IS FULL" (`Kit.Food.Menu.HeldWordPlayerFull`),
+    since limits count what the table holds (brief 22 item 46).
+12. Lost orders, option B (the user: "They stay at the grill"): the grill place's open orders stay at the grill and are
+    served there as if the player never left; a cart or bar order while the place holds is a separate tab; the MENU
+    shows the table you're at; nothing is dropped.
+13. Ordering at another grill table while your place is held elsewhere is refused with ONLY AT YOUR OWN TABLE (brief
+    22 item 32: a table's tablet is only for its diners).
+14. The left-click Place of a bottle onto an empty Drink spot stays (the director: setting a bottle down there is
+    reasonable).
+15. Raw strips and dishes keep their tick on a full spot; answer 138's silence is for held drinks (the director).
+16. Builder calls (b2): the hold animations' ids live in `Kit.Npc.Anim` (HoldFoodChest, HoldFoodChestLeft); the stew
+    Plated looks are the jjigae's `Kit.Finish.Stew` cubes and the gyeran jjim's Ceramic-toward-Brass blend, with no
+    Finish or Palette change; `Kit.Food.Table.SeatTop.Fine` = Step / 4; `Kit.Food.Eat.Portions.Dish.Stew` =
+    `Kit.Food.Stew.Spoonfuls`.

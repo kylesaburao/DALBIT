@@ -731,7 +731,7 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
     TableItems spot (C1) it goes to.
   - `FoodBus.setDown(ticket, tray) -> boolean`: at TraySetDown, once per tray. The food side moves each piece from the
     tray to its spot and does the delivery bookkeeping. It returns false, and warns, when the table is gone; Life
-    then keeps that tray and walks back with it.
+    then lets that tray go (destroyed with its pieces) once the server's act on the ticket ends.
   - After the last setDown that returned true, Life fires `Delivered` with `carried = true`, and the food side lays
     nothing more for that ticket. If none returned true, Life fires nothing. Gifts and anything not carried still lay
     on `Delivered` as before.

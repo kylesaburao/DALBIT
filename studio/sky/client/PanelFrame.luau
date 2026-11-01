@@ -7,17 +7,20 @@
 -- (Kit.Display.EdgeButtons, the Panel's EdgeName, from ReplicatedStorage.DalbitPlayer.EdgeSlot among the discs present
 -- by Kit.Display.EdgePresence); it rests, and lights while the panel is open (EdgeDisc.lit). It sits under the GUI's
 -- UIScale, so its root stays ButtonSize and EdgeSlot places it in the GUI's own units, as the dance disc.
--- The panel: a CanvasGroup (so it fades whole) the Panel's Width wide, holding the glass sheet (HudText's Panel plate,
--- CornerRadius, PanelPadding, ScrollPadding more on the right) inset by the hairline's thickness, left of the disc and
--- centred on it as far as the screen's ScreenMargin allows; the heading STAFF alone on its row, HudLines' rule, then
+-- The panel: a plain transparent Frame (no CanvasGroup, so its controls take the pointer at once) the Panel's Width
+-- wide, holding the glass sheet (HudText's Panel plate, CornerRadius, PanelPadding, ScrollPadding more on the right)
+-- inset by the hairline's thickness, left of the disc and centred on it as far as the screen's ScreenMargin allows;
+-- the heading STAFF on its row (the row's right half kept as frame.version, where PanelVersion shows the build
+-- version), HudLines' rule, then
 -- the list: a ScrollingFrame as tall as its content, at most the Panel's MaxHeight of the screen and never past
 -- ScreenMargin from the screen's top or bottom, its thin scroll bar (ScrollBarWidth) centred in the sheet's right
 -- padding (PanelLayout.scroll) so the sections keep the content width whether it shows or not.
 --   PanelFrame.new(ui, player, edge) -> Shell
 --     ui: PanelUi's kit; player: the local player; edge: ReplicatedStorage.DalbitPlayer's EdgeSlot, EdgeDisc and
 --     HudIcons (Edge).
---   frame.gui, frame.panel, frame.toggle   the ScreenGui, the CanvasGroup and the disc's root (its press)
+--   frame.gui, frame.panel, frame.toggle   the ScreenGui, the panel's Frame and the disc's root (its press)
 --   frame.list                     where the sections go (ui.section(frame.list))
+--   frame.version                  the heading row's right half, empty until PanelVersion shows the build version
 --   frame.rescale()                the UIScale by the viewport's height and the disc's, the list's and the panel's places
 --   frame.refreshDisc()            the disc lit while the panel is open, at rest otherwise (EdgeDisc.lit)
 -- The ScreenGui and its connections (the list's content size, the GUI's size, EdgeSlot.watch) are added to ui.scope.
@@ -42,9 +45,10 @@ type Disc = typeof(require(ReplicatedStorage.DalbitPlayer.EdgeDisc).new(nil, { n
 
 export type Shell = {
 	gui: ScreenGui,
-	panel: CanvasGroup,
+	panel: Frame,
 	toggle: TextButton,
 	list: ScrollingFrame,
+	version: TextLabel,
 	rescale: () -> (),
 	refreshDisc: () -> (),
 }
@@ -61,10 +65,10 @@ end
 
 -- The panel and its glass sheet: the Panel's Width, inset by the hairline's thickness, PanelPadding inside and
 -- ScrollPadding more on the right, its children listed.
-local function sheetOf(ui: PanelUi.Ui, gui: ScreenGui): (CanvasGroup, Frame)
+local function sheetOf(ui: PanelUi.Ui, gui: ScreenGui): (Frame, Frame)
 	local v, k = ui.values, ui.look
 	local stroke = k.RingWidth
-	local panel = Instance.new("CanvasGroup")
+	local panel = Instance.new("Frame")
 	panel.Size = UDim2.fromOffset(v.Width, 0)
 	panel.AutomaticSize = Enum.AutomaticSize.Y
 	panel.AnchorPoint = Vector2.new(1, 0.5)
@@ -146,7 +150,7 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 	local staffDisc = disc(ui, gui, edge)
 	local toggle = staffDisc.root
 	local panel, sheet = sheetOf(ui, gui)
-	ui.row(ui.section(sheet), v.Title)
+	local version = ui.row(ui.section(sheet), v.Title)
 	ui.rule(sheet)
 	local barW, clip = v.ScrollBarWidth, math.ceil(k.RingWidth) + 1
 	local geo = PanelLayout.scroll(ui.contentW, v.PanelPadding, v.ScrollPadding, barW, clip)
@@ -189,7 +193,15 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 	local function refreshDisc()
 		edge.disc.lit(staffDisc, panel.Visible)
 	end
-	return { gui = gui, panel = panel, toggle = toggle, list = list, rescale = rescale, refreshDisc = refreshDisc }
+	return {
+		gui = gui,
+		panel = panel,
+		toggle = toggle,
+		list = list,
+		version = version,
+		rescale = rescale,
+		refreshDisc = refreshDisc,
+	}
 end
 
 return table.freeze(PanelFrame)

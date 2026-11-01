@@ -1,5 +1,5 @@
 -- Offline tests for brief 24 items 3, 4, 5 and 7: NpcManners (keep right, the wall buffer, avoidance, crowd mode),
--- NpcFormation (a walking party's slots), NpcWalk's pure walking rules (the sight-gated lookahead, progress, the
+-- NpcFormation (a walking party's slots), NpcParty's pace (the members' own speeds), NpcWalk's pure walking rules (the sight-gated lookahead, progress, the
 -- room gate for a steered target) and its counts (WalkStats). Run from the repo root:
 --     luau studio/npc/tests/steer.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The values below
@@ -9,6 +9,7 @@ local NpcManners = require("../NpcManners")
 local NpcFormation = require("../NpcFormation")
 local NpcWalk = require("../NpcWalk")
 local WalkStats = require("../WalkStats")
+local NpcParty = require("../NpcParty")
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -537,6 +538,19 @@ test("progressLegacy: the rule before brief 24: a new waypoint counts, as does P
 	eq(NpcWalk.progressLegacy(st, 3, 8, WALK), true, "a new waypoint")
 	eq(NpcWalk.progressLegacy(st, 3, 7.5, WALK), false, "half a stud")
 	eq(NpcWalk.progressLegacy(st, 3, 6.9, WALK), true, "1.1 closer")
+end)
+
+-- ---------------------------------------------------------------- NpcParty: the party's pace
+-- a body whose Humanoid reads live (a walk's slow-down still set), its own speed cfg (and set, when own is given)
+local function paced(live: number, cfg: number, own: number?)
+	return { humanoid = { WalkSpeed = live }, cfg = { WalkSpeed = cfg }, walkSpeed = own }
+end
+
+test("pace: the members' own speeds, not a slowed Humanoid's: a leader reading 4.0 still gives 8", function()
+	local p = NpcParty.party({ paced(4.0, 8), paced(7.2, 8) }, { formation = false })
+	near(p.pace, 8, "pace from cfg WalkSpeed")
+	p = NpcParty.party({ paced(4.0, 8), paced(3.6, 8, 6) }, { formation = false })
+	near(p.pace, 6, "a set own speed (setWalkSpeed's) is the slowest")
 end)
 
 -- ---------------------------------------------------------------- WalkStats: NpcWalk's counts

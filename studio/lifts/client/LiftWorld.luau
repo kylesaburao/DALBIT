@@ -28,7 +28,11 @@
 --   leaves, displays, strips, callPanels, leds   the tagged parts present now (LeafTag: leaf -> the CFrame it was first
 --                                            seen at; DisplayTag, HeldTag, CallTag, CallLedTag: part -> true); written
 --                                            only by this module's tag watch
--- Types: World, Own.
+--   follow(set, added, removed)              for one of the part -> true sets above: added(part) for each part in it
+--                                            now and as each arrives, removed(part) as each leaves (after the set has
+--                                            dropped it); either may be nil. Called from the tag watch's connections,
+--                                            which are the session's, so a follower holds no connection of its own
+-- Types: World, Own, Follower.
 -- ModuleScript at ReplicatedStorage.DalbitLifts.LiftWorld. Mirror of studio/lifts/client/LiftWorld.luau in the project
 -- folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -43,6 +47,11 @@ local ATTR, CONFIG, LOOK = N.Attr, N.Config, N.Look
 local LiftWorld = {}
 
 export type Own = (RBXScriptConnection) -> ()
+-- a part's arrival or leaving, for follow
+export type Follower = (BasePart) -> ()
+-- one set's followers, called in the order they were added
+type Hook = { added: Follower?, removed: Follower? }
+type PartSet = { [BasePart]: boolean }
 export type World = {
 	config: Instance,
 	cars: Instance,
@@ -74,21 +83,37 @@ export type World = {
 	strips: { [BasePart]: boolean },
 	callPanels: { [BasePart]: boolean },
 	leds: { [BasePart]: boolean },
+	follow: (set: PartSet, added: Follower?, removed: Follower?) -> (),
 }
 
 local NO_TEXT = ""
 
--- tag's parts kept in into (part -> value(part)) as they stream in and out; each connection the session's
-local function watch<T>(own: Own, tag: string, into: { [BasePart]: T }, value: (BasePart) -> T)
+-- tag's parts kept in into (part -> value(part)) as they stream in and out, each arrival and leaving told to hooks (the
+-- set's followers); each connection the session's
+local function watch<T>(own: Own, tag: string, into: { [BasePart]: T }, value: (BasePart) -> T, hooks: { Hook })
 	local function add(part: Instance)
 		if part:IsA(N.Class.BasePart) then
 			local p = part :: BasePart
 			into[p] = value(p)
+			for _, hook in hooks do
+				if hook.added ~= nil then
+					hook.added(p)
+				end
+			end
 		end
 	end
 	own(CollectionService:GetInstanceAddedSignal(tag):Connect(add))
 	own(CollectionService:GetInstanceRemovedSignal(tag):Connect(function(part: Instance)
-		into[part :: BasePart] = nil
+		local p = part :: BasePart
+		if into[p] == nil then
+			return -- not one of the set's (not a BasePart): nothing to drop
+		end
+		into[p] = nil
+		for _, hook in hooks do
+			if hook.removed ~= nil then
+				hook.removed(p)
+			end
+		end
 	end))
 	for _, part in CollectionService:GetTagged(tag) do
 		add(part)
@@ -120,18 +145,29 @@ local function lookOf(kit: (string) -> any): LiftGui.Look
 	}
 end
 
--- the tag watches: every tagged part the client draws or toggles
-local function watchAll(w: World)
+-- the followers' list of set (a part -> true set of w's), made on first use
+local function hooksOf(hooks: { [PartSet]: { Hook } }, set: PartSet): { Hook }
+	local list = hooks[set]
+	if list == nil then
+		list = {}
+		hooks[set] = list
+	end
+	return list
+end
+
+-- the tag watches: every tagged part the client draws or toggles, each part -> true set's arrivals and leavings told to
+-- its followers (hooks)
+local function watchAll(w: World, hooks: { [PartSet]: { Hook } })
 	local cfg = w.cfg
 	watch(w.own, cfg(CONFIG.LeafTag), w.leaves, function(part: BasePart): CFrame
 		return part.CFrame
-	end)
-	watch(w.own, cfg(CONFIG.DisplayTag), w.displays, present)
-	watch(w.own, cfg(CONFIG.CallTag), w.callPanels, present)
-	watch(w.own, cfg(CONFIG.HeldTag), w.strips, present)
+	end, {})
+	watch(w.own, cfg(CONFIG.DisplayTag), w.displays, present, hooksOf(hooks, w.displays))
+	watch(w.own, cfg(CONFIG.CallTag), w.callPanels, present, hooksOf(hooks, w.callPanels))
+	watch(w.own, cfg(CONFIG.HeldTag), w.strips, present, hooksOf(hooks, w.strips))
 	local ledTag = cfg(CONFIG.CallLedTag) -- Lifts' Config publishes it (Kit.Lifts)
 	if ledTag ~= nil then
-		watch(w.own, ledTag, w.leds, present)
+		watch(w.own, ledTag, w.leds, present, hooksOf(hooks, w.leds))
 	end
 end
 
@@ -252,6 +288,15 @@ function LiftWorld.new(folder: Instance, player: Player, own: Own): World
 		local name = aboardName()
 		return if name ~= nil then cars:FindFirstChild(name) else nil
 	end
+	local hooks: { [PartSet]: { Hook } } = {} -- each set's followers (follow)
+	local function follow(set: PartSet, added: Follower?, removed: Follower?)
+		table.insert(hooksOf(hooks, set), { added = added, removed = removed })
+		if added ~= nil then
+			for part in set do
+				added(part)
+			end
+		end
+	end
 	local w: World = {
 		config = config,
 		cars = cars,
@@ -298,8 +343,9 @@ function LiftWorld.new(folder: Instance, player: Player, own: Own): World
 		strips = {},
 		callPanels = {},
 		leds = {},
+		follow = follow,
 	}
-	watchAll(w)
+	watchAll(w, hooks)
 	return w
 end
 

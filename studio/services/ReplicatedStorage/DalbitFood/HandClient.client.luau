@@ -10,10 +10,11 @@
 -- when it changes). With HandOn and no HandKey you are on foot (HandStand; the user, 2026-11-01): the scene is every
 -- table in reach (HandScene's standing scene), the hover is the cursor's ray alone (the item it hits, or holding, a glass
 -- to pour into or the listed spot nearest its hit point), a right click puts the held item on the free spot nearest you
--- (else Return), and the arm keeps the walk's swing, reaching only on a click (out and back over StandReachTime) and
--- carrying a held item at chest height (Kit.Food.Hand.Carry). Its aim goes out as the reach point with the reach's share
--- as the lean, and others' standing arms play it from their own chest (HandStand.otherPulse). It may take any item
--- HandScene lets it (HandRules.mayPick: everything but another table group's, within reach). Then:
+-- (else Return; a bottle always Returns; a refused Place is followed by the Return, HandStand.retry), and the arm
+-- keeps the walk's swing, reaching only on a click (out and back over StandReachTime) and carrying a held item at chest
+-- height (Kit.Food.Hand.Carry). Its aim goes out as the reach point with the reach's share as the lean, and others'
+-- standing arms play it from their own chest (HandStand.otherPulse). It may take any item HandScene lets it
+-- (HandRules.mayPick: everything but another table group's, within reach). Then:
 -- the cursor decides what is hovered and clicked: the item its ray is on (HandTarget.under: the ray's hit, else the
 -- topmost footprint at its point on the table, else nothing), or holding something (HandTarget.heldUnder) the glass
 -- under it while the held kind pours (outlined, and a click pours into it), else the spot under its point; your head is
@@ -22,7 +23,9 @@
 -- toward the cursor: it hovers over what is under it, waits at the table's edge when the cursor is off it and freezes
 -- over UI. While Hand.ATTR.HandPause (a server time) is ahead, an animation has the arm: the IK lets go and the target
 -- holds, then eases back in over PauseEase. Clicks and taps send Remotes.Hand (seq, act, ...);
--- Remotes.HandResult (seq, ok, reason) answers, Missed with the chopsticks' snap and its click, Spot with the soft tick.
+-- Remotes.HandResult (seq, ok, reason) answers, Missed with the chopsticks' snap and its click, Spot with the soft tick,
+-- except a drink's: a held glass or bottle clicked onto a full spot does nothing (brief 37 answer 138), so a spot the
+-- client knows is full sends nothing (HandIntent, hit.full) and a drink's clicked Place refused Spot plays nothing.
 -- A click on nothing sends nothing and plays nothing, except a bottle's swig (HandIntent, brief 37 answer 136). Holding a
 -- bottle, another diner's held-out glass tool it pours into glows (HandTools.pourGlow, answer 55). The toast key is
 -- FoodClient's alone (one sender).
@@ -200,6 +203,8 @@ type Life = {
 	side: number, -- HandStand.carrySide's
 	reachLeft: number, -- on foot: the click's reach's seconds to go
 	reachTo: Vector3, -- and where it reaches
+	putBackSeq: number?, -- on foot: the seq of the right click's Place waiting on its HandResult (HandStand.retry)
+	placeSeq: number?, -- the seq of the last click's Place of a drink: refused Spot, it plays no tick (answer 138)
 }
 
 local life: Life? = nil
@@ -362,7 +367,7 @@ end
 local function fadeGlows(l: Life, dt: number)
 	local kind = l.character:GetAttribute(ATTR.HeldKind)
 	local p = l.pick
-	local glowing = if p ~= nil then l.scene.modelOf[p] else l.pourTo
+	local glowing = if p ~= nil then l.scene.shownOf[p] else l.pourTo -- a near grill piece's meat, not its hidden slab
 	local pickTarget =
 		HandGlow.pickLevel(if type(kind) == "string" then kind else nil, glowing ~= nil and not touchOnly, T)
 	l.pickShown = HandGlow.fade(l.pickShown, pickTarget, dt, T)
@@ -426,21 +431,22 @@ end
 
 -- ---------------------------------------------------------------- acts
 
-local function send(l: Life, intent: HandIntent.Intent)
+-- sends an intent's act on Remotes.Hand: the seq it went with, or nil when nothing went
+local function send(l: Life, intent: HandIntent.Intent): number?
 	local act = intent.act
 	if act == nil then
 		if intent.tick then
 			play(T.Sounds.Spot)
 		end
-		return
+		return nil
 	end
 	-- the act's gap (Kit.Food.Hand.Gaps): a double click never sends twice; the server holds the same gaps
 	if not limiter.allow(player, act, os.clock()) then
-		return
+		return nil
 	end
 	local r = remote(Hand.REMOTE.Hand, REMOTE_EVENT)
 	if r == nil then
-		return
+		return nil
 	end
 	seq += 1
 	local ev = r :: RemoteEvent
@@ -462,6 +468,7 @@ local function send(l: Life, intent: HandIntent.Intent)
 		HandAim.dip(l.aim, T)
 	end
 	l.pouring = intent.pour or (l.pouring and act ~= ACT.PourEnd)
+	return seq
 end
 
 -- another diner under a screen point: their character, name, and whether they hold a glass
@@ -507,6 +514,7 @@ local function hitHere(l: Life, at: Vector2): HandIntent.Hit
 		dinerAt(l, at, hit)
 	end
 	local spot = hit.spot
+	hit.full = spot ~= nil and Spots.room(spot, l.scene.standing) <= 0
 	if l.standing and spot ~= nil then
 		-- on foot a spot is listed by Hand.ref(key, spotId): the act names its table and its own id
 		local own = table.clone(spot)
@@ -544,22 +552,32 @@ local function press(l: Life, at: Vector2, input: ToolIntent.Input)
 	if intent == nil then
 		return
 	end
-	send(l, intent)
+	local sent = send(l, intent)
+	if intent.act == ACT.Place then
+		local kind = heldState(l).kind
+		l.placeSeq = if kind ~= nil and Hand.isDrink(kind :: Hand.ItemKind) then sent else nil
+	end
 	if (l.standing or tools.holdsTool(l.character)) and intent.act ~= nil then
 		reach(l, reachPoint(l))
 	end
 end
 
 -- a right click: the held item back; on foot onto the free spot nearest you that takes it, else back where it came from
+-- (a bottle always back where it came from); a Place sent on foot waits on its answer (HandStand.retry)
 local function back(l: Life)
 	local held = heldState(l)
+	l.putBackSeq = nil
 	if not l.standing then
 		send(l, HandIntent.back(held))
 		return
 	end
 	scan(l)
 	local s, at = l.scene, l.root.Position
-	send(l, HandStand.putBack(held, s.spots, s.standing, { x = at.X, z = at.Z }, s.spotKey, s.spotId))
+	local intent = HandStand.putBack(held, s.spots, s.standing, { x = at.X, z = at.Z }, s.spotKey, s.spotId)
+	local sent = send(l, intent)
+	if intent.act == ACT.Place then
+		l.putBackSeq = sent
+	end
 end
 
 -- a phone tap: the hand jumps to the tapped point and acts there
@@ -767,16 +785,33 @@ end
 
 -- ---------------------------------------------------------------- results
 
-listen(Hand.REMOTE.HandResult, REMOTE_EVENT, function(_seq: any, ok: any, reason: any)
+listen(Hand.REMOTE.HandResult, REMOTE_EVENT, function(answered: any, ok: any, reason: any)
+	local l = life
+	-- a refused on-foot put back: the held item goes back where it came from instead, with no tick
+	local retry = if l ~= nil then HandStand.retry(l.putBackSeq, answered, ok, heldState(l)) else nil
+	if l ~= nil and answered == l.putBackSeq then
+		l.putBackSeq = nil
+	end
+	if l ~= nil and retry ~= nil then
+		local why = tostring(reason)
+		warnOnce(
+			ACT.Place .. why,
+			"an on-foot put back's Place was refused (" .. why .. "): sent back where it came from"
+		)
+		send(l, retry)
+		return
+	end
 	if ok == true then
 		return
 	end
-	local l = life
 	if reason == REASON.Missed then
 		play(T.Sounds.Missed)
 		if l ~= nil then
 			HandAim.dip(l.aim, T) -- the chopsticks snap shut on air
 		end
+	elseif reason == REASON.Spot and l ~= nil and answered == l.placeSeq then
+		-- a drink's clicked Place onto a spot the server found full: nothing happens (answer 138)
+		warnOnce("fullSpot", "a drink's Place was refused Spot (the spot was full): no tick")
 	elseif reason == REASON.Spot then
 		play(T.Sounds.Spot)
 	end
