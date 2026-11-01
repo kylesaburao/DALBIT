@@ -175,6 +175,7 @@
   "studio/player/Sprint.server.luau": {"strict": true, "literals": 2, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/player/TipsyTracker.server.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/player/Updraft.server.luau": {"strict": true, "literals": 8, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/player/client/DanceClient.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/player/client/DancePlay.luau": {"strict": true, "literals": 8, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/player/client/EdgeSlot.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/player/client/EmoteNames.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
