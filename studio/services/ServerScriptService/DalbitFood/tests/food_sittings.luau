@@ -2,7 +2,8 @@
 -- FoodSittings.luau, isSettingChunk): a chunk named with the setting prefix, and a built name without it (the soban's,
 -- BuildNames.GrillTables.SobanSetting). Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/food_sittings.luau
--- The names come from Kit and BuildNames; the expectations are worked out by hand. Exits with an error when a test fails.
+-- The soban's name comes from BuildNames; the prefix is a stand-in for Kit.Food.Table.SettingPrefix. The expectations are
+-- worked out by hand. Exits with an error when a test fails.
 local FoodSittings = require("../FoodSittings")
 local BuildNames = require("../../../../build/BuildNames")
 
