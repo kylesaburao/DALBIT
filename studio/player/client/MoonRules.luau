@@ -3,8 +3,11 @@
 -- section 30): pure Luau on plain values, so MoonHud draws from it and the offline tests (studio/player/tests/moon.luau)
 -- drive it. `T` is Kit.MoonPanel (read by name: its words, formats and the spacing system; the type Words).
 --   MoonRules.number(n, sep)               -- a whole number with `sep` between its groups of three digits ("1,240")
---   MoonRules.total(balance, T)            -- the total at the top: TotalFormat with the balance ("MOON 1,240")
 --   MoonRules.price(price, T)              -- a price chip's words: PriceFormat with the price ("MOON 300")
+--   MoonRules.header(view, T)              -- the header's row: { label (ButtonText, "MOON"), figure (the balance as
+--                                          -- MoonRules.number gives it, drawn at TitleTextSize) or unavailable
+--                                          -- (Unavailable in its place without a view), warn (State isn't saving:
+--                                          -- the warn mark named SavingOff) }
 --   MoonRules.state(raw)                   -- the one decoding of State's JSON (after JSONDecode; the profile server's
 --                                          -- shape: balance, owned [{ id, from? }], equipped [{ slot, id }], album
 --                                          -- [{ star, at }], statRows [{ group, name, value }], saving, welcome,
@@ -20,6 +23,9 @@
 --   MoonRules.tab(chosen, order, ready, always)
 --                                          -- the tab shown: the player's chosen tab while it is enabled, else the
 --                                          -- first enabled one
+--   MoonRules.track(chosen, order, ready, always, T)
+--                                          -- the tab track: { names (in order), labels (each Tab_<name>), selected
+--                                          -- (the index of MoonRules.tab's tab, nil when none), enabled (by index) }
 --   MoonRules.usable(view, id, sold)      -- whether the player may use item `id`: owned, or `sold` (it has a price)
 --                                          -- with STAFF (view.staff, ProfileRules.usable's rule); false without a view
 --   MoonRules.playable(view, slice)        -- a DANCE panel or emote wheel slice (EmoteList's): a free one (no item)
@@ -33,7 +39,22 @@
 --   MoonRules.owned(cat, view, T)          -- OWNED's rows by slot: { heading = slot } then the items the player may
 --                                          -- use (owned, or sold to STAFF) { item, name, slot, worn, equip, from }:
 --                                          -- `equip` false in a played slot (MOVE, EMOTE: played, never equipped),
---                                          -- `from` the gift's ribbon line
+--                                          -- `from` the gift's tag (GiftFrom with the sender's name)
+--   MoonRules.opened(r, giftOpen, targets, T)
+--                                          -- the opened SHOP item's highlight row (r a MoonRules.shop item): { title
+--                                          -- (its name), price (its price Lit, Close; OWNED as Status when owned),
+--                                          -- lines: FOR YOU with BUY (OWNED as Status when owned; Unavailable when
+--                                          -- it can't be bought), FOR SOMEONE HERE with GIFT (Lit while giftOpen,
+--                                          -- Unavailable when it can't be given), FOR STAFF with EQUIP or WORN (Lit)
+--                                          -- for STAFF; giftTo while giftOpen and it can be given: { heading
+--                                          -- (GiftHeading), lines (each target's name, typed, with SEND to its id),
+--                                          -- empty (NoPlayers with nobody to pick) } }
+--   MoonRules.ownedAction(r, T)            -- an OWNED row's row action: WORN (Lit) on what's worn, EQUIP otherwise;
+--                                          -- nil in a played slot
+--   MoonRules.Request.<r>                  -- the profile server's request actions: Buy, Gift, Equip, Hold
+--   An Action is { act (MoonRules.Act: what a tap does), text, look (MoonRules.Look: Rest, Lit, Unavailable, or
+--   Status: plain text in the row actions' column, no button), target (SEND's user id) }; a Line { label, typed
+--   (the label is a player's DisplayName in its own case), action }.
 --   MoonRules.heldCard(kind, item, T)      -- the star whose photocard the character holds: its HeldItem attribute
 --                                          -- while its HeldKind is HeldCard (Kit.Profile.Held); nil otherwise
 --   MoonRules.album(stars, view, held, T)
@@ -47,6 +68,11 @@
 --                                          -- the disc's ring: "Lit" while the panel is open, or an event is on or the
 --                                          -- welcome pulse runs with `still` (reduce motion); "Pulse" while either
 --                                          -- runs; else "Rest" (MoonRules.Ring's names)
+--   MoonRules.disc(open, live, welcome, still)
+--                                          -- the disc's EdgeDisc look: lit (the panel is open) and its motion
+--                                          -- (MoonRules.Motion): Still with reduce motion (`still`) or while open;
+--                                          -- Pulse while something is new (an event is on, the welcome runs); else
+--                                          -- Breathe, MOON at rest
 --   MoonRules.welcomeUntil(now, T)         -- when the welcome pulse ends: PulseBreaths breaths of PulsePeriod
 --   MoonRules.queue(), MoonRules.push(q, words, now, busy, T)
 --                                          -- the points toasts, one at a time: each starts when the one before has
@@ -95,6 +121,14 @@ export type Words = { [string]: any }
 
 -- the disc's ring states (MoonRules.ring)
 MoonRules.Ring = table.freeze({ Lit = "Lit", Pulse = "Pulse", Rest = "Rest" })
+-- the disc's motions (MoonRules.disc; EdgeDisc's HudNames.Motion)
+MoonRules.Motion = table.freeze({ Still = "Still", Breathe = "Breathe", Pulse = "Pulse" })
+-- what a row action's tap does, and how it looks (an Action's act and look)
+MoonRules.Act =
+	table.freeze({ None = "None", Close = "Close", Buy = "Buy", Gift = "Gift", Equip = "Equip", Send = "Send" })
+-- the profile server's request actions (Profile.server's Requests), sent through MoonRequests
+MoonRules.Request = table.freeze({ Buy = "Buy", Gift = "Gift", Equip = "Equip", Hold = "Hold" })
+MoonRules.Look = table.freeze({ Rest = "Rest", Lit = "Lit", Unavailable = "Unavailable", Status = "Status" })
 
 -- ---------------------------------------------------------------- numbers
 
@@ -111,12 +145,22 @@ function MoonRules.number(n: number, sep: string): string
 	return table.concat(parts, sep)
 end
 
-function MoonRules.total(balance: number, T: Words): string
-	return string.format(T.TotalFormat, MoonRules.number(balance, T.Thousands))
-end
-
 function MoonRules.price(price: number, T: Words): string
 	return string.format(T.PriceFormat, MoonRules.number(price, T.Thousands))
+end
+
+export type Header = { label: string, figure: string?, unavailable: string?, warn: boolean }
+
+function MoonRules.header(view: View?, T: Words): Header
+	if view == nil then
+		return { label = T.ButtonText, figure = nil, unavailable = T.Unavailable, warn = false }
+	end
+	return {
+		label = T.ButtonText,
+		figure = MoonRules.number(view.balance, T.Thousands),
+		unavailable = nil,
+		warn = not view.saving,
+	}
 end
 
 -- ---------------------------------------------------------------- decoding
@@ -290,6 +334,22 @@ function MoonRules.tab(chosen: string?, order: { string }, ready: boolean, alway
 	return first
 end
 
+export type Track = { names: { string }, labels: { string }, selected: number?, enabled: { boolean } }
+
+function MoonRules.track(chosen: string?, order: { string }, ready: boolean, always: string, T: Words): Track
+	local shown = MoonRules.tab(chosen, order, ready, always)
+	local track: Track = { names = {}, labels = {}, selected = nil, enabled = {} }
+	for i, t in MoonRules.tabs(order, ready, always) do
+		track.names[i] = t.name
+		track.labels[i] = T["Tab_" .. t.name]
+		track.enabled[i] = t.enabled
+		if t.name == shown then
+			track.selected = i
+		end
+	end
+	return track
+end
+
 -- ---------------------------------------------------------------- SHOP and OWNED
 
 function MoonRules.usable(view: View?, id: string, sold: boolean): boolean
@@ -372,6 +432,68 @@ function MoonRules.owned(cat: Catalogue, view: View, T: Words): { OwnedRow }
 		end
 	end
 	return rows
+end
+
+-- ---------------------------------------------------------------- row actions: the opened item and OWNED's
+
+export type Action = { act: string, text: string, look: string, target: number? }
+export type Line = { label: string, typed: boolean, action: Action }
+export type GiftTo = { heading: string, lines: { Line }, empty: string? }
+export type Opened = { title: string, price: Action, lines: { Line }, giftTo: GiftTo? }
+
+local ACT, LOOK = MoonRules.Act, MoonRules.Look
+
+local function action(act: string, text: string, look: string, target: number?): Action
+	return { act = act, text = text, look = look, target = target }
+end
+
+local function line(label: string, a: Action): Line
+	return { label = label, typed = false, action = a }
+end
+
+-- GIFT TO under the opened item: each other player with SEND, or NO ONE ELSE HERE
+local function giftTo(targets: { Target }, T: Words): GiftTo
+	local lines: { Line } = {}
+	for _, p in targets do
+		table.insert(lines, { label = p.name, typed = true, action = action(ACT.Send, T.Send, LOOK.Rest, p.id) })
+	end
+	return { heading = T.GiftHeading, lines = lines, empty = if #targets == 0 then T.NoPlayers else nil }
+end
+
+function MoonRules.opened(r: ShopItem, giftOpen: boolean, targets: { Target }, T: Words): Opened
+	local owned = action(ACT.None, T.Owned, LOOK.Status)
+	local lines: { Line } = {
+		line(
+			T.ForYou,
+			if r.owned then owned else action(ACT.Buy, T.Buy, if r.buy then LOOK.Rest else LOOK.Unavailable)
+		),
+		line(
+			T.ForSomeoneHere,
+			action(ACT.Gift, T.Gift, if not r.gift then LOOK.Unavailable elseif giftOpen then LOOK.Lit else LOOK.Rest)
+		),
+	}
+	if r.equip then
+		table.insert(
+			lines,
+			line(
+				T.ForStaff,
+				action(ACT.Equip, if r.worn then T.Worn else T.Equip, if r.worn then LOOK.Lit else LOOK.Rest)
+			)
+		)
+	end
+	return {
+		title = r.name,
+		price = if r.owned then owned else action(ACT.Close, MoonRules.price(r.price, T), LOOK.Lit),
+		lines = lines,
+		giftTo = if giftOpen and r.gift then giftTo(targets, T) else nil,
+	}
+end
+
+function MoonRules.ownedAction(r: OwnedItem, T: Words): Action?
+	if not r.equip then
+		return nil
+	end
+	return action(ACT.Equip, if r.worn then T.Worn else T.Equip, if r.worn then LOOK.Lit else LOOK.Rest)
 end
 
 -- ---------------------------------------------------------------- ALBUM
@@ -480,6 +602,14 @@ function MoonRules.ring(open: boolean, live: boolean, welcome: boolean, still: b
 		return MoonRules.Ring.Pulse
 	end
 	return MoonRules.Ring.Rest
+end
+
+function MoonRules.disc(open: boolean, live: boolean, welcome: boolean, still: boolean): (boolean, string)
+	local motion = if still or open
+		then MoonRules.Motion.Still
+		elseif live or welcome then MoonRules.Motion.Pulse
+		else MoonRules.Motion.Breathe
+	return open, motion
 end
 
 function MoonRules.welcomeUntil(now: number, T: Words): number
