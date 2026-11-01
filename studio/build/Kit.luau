@@ -10800,8 +10800,9 @@ Kit.Food = {
 		-- a piece; a rice bowl keeps brief 22 item 43's count. Each bite is one Act bite: one SipAt, one MEAL bite
 		Bites = { Default = 2, Wrap = 3, Rice = 5 },
 		-- sips a full glass gives, by its model's name (FoodModels: SojuGlass, BeerGlass); Default for any other glass:
-		-- item 43's portions, a shot in one sip and a beer glass (beer or somaek) in three
-		Sips = { SojuGlass = 1, BeerGlass = 3, Default = 3 },
+		-- a shot in one sip, a beer glass (beer or somaek) and the tower's champagne coupe (its HeldItem, Kit.Bars.Tower
+		-- .Item) in three, a water cup (WaterCup, the cup's vessel name) in two (brief 37 answer 74)
+		Sips = { SojuGlass = 1, BeerGlass = 3, WaterCup = 2, ChampagneTower = 3, Default = 3 },
 		PourShots = 7,   -- glasses a full soju bottle pours: 360 ml into about 50 ml shots
 		ToastLead = 1.5, -- seconds from the toast's start to its cue: the cue reaches every client, and an NPC picks
 		                 -- up its glass, before anyone raises one
@@ -11619,6 +11620,26 @@ Kit.Food.Tools = table.freeze({
 	-- boolean character attribute a dance or emote sets true while it plays; DalbitFood stows an equipped food tool to
 	-- the hotbar (drinks stay out) and restores it when the attribute clears (answers 22, 87)
 	StowFoodAttribute = "StowFood",
+	Max = 10, -- food and drink tools one player carries at most; gear doesn't count (answers 4, 16)
+	DropMax = 10, -- dropped items one player has lying around at most; one more removes their oldest (answer 67)
+	DropSeconds = 120, -- seconds a dropped item lies untouched before it's tidied away (answers 12, 47)
+	CarriedFolder = "DalbitCarried", -- ServerStorage folder holding a player's carried tools through a respawn (answer 10)
+	-- attributes on a food or drink Tool: its item id, Hand.ITEM kind, bites or sips left and in all, a drink's fill
+	-- (0..1), whether it's an empty vessel, and the table or place key whose MOON meal its bites count toward (answer 79)
+	ToolAttr = table.freeze({
+		Id = "ToolItem",
+		Kind = "ToolKind",
+		BitesLeft = "ToolBitesLeft",
+		BitesTotal = "ToolBitesTotal",
+		Fill = "ToolFill",
+		Empty = "ToolEmpty",
+		MealKey = "ToolMealKey",
+	}),
+	-- string attribute on a gear Tool (glowsticks and the like): gear never counts toward Max and has no bites (answer 16)
+	GearAttribute = "Gear",
+	GearDance = "Dance", -- GearAttribute's value for gear whose hotbar ring is the DANCE violet (answer 44)
+	HandsFullWord = "HANDS FULL", -- the toast when a pick or TAKE would pass Max (answers 4, 49, 60)
+	TakeWord = "TAKE", -- a dropped item's prompt action, before its name: TAKE SOMAEK (answer 48)
 })
 
 -- The live table setting (phase 6b1, decisions 7 and 43; brief 22 A5, builder1; ServerScriptService.DalbitFood:
