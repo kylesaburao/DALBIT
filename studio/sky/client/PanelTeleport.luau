@@ -4,9 +4,9 @@
 -- the lift HUD shows them), two to a row in an equal grid (ui.actions: 2 x 2 for the four floors); an action asks for
 -- ("Teleport", its floor key) and lights for nothing. The server fires Request back with ("Fade",
 -- "Out") once it takes a teleport (from a chip or /tp in chat) and ("Fade", "In") once the character stands on the new
--- floor: a full-screen black sheet in its own ScreenGui (TeleportFade, over the whole screen and above the panel)
--- fades in over the Panel's TeleportFadeOut and out over its TeleportFadeIn. The fade's ScreenGui is enabled only from
--- a fade Out until its fade In ends, so at rest nothing stands over the panel or the HUD.
+-- floor: a full-screen sheet (the Panel's TeleportFadeColor, black) in its own ScreenGui (TeleportFade, above the
+-- panel) fades in over the Panel's TeleportFadeOut and out over its TeleportFadeIn (ui.fadeOver). The fade's ScreenGui
+-- is enabled only from a fade Out until its fade In ends, so at rest nothing stands over the panel or the HUD.
 --   PanelTeleport.new(ui, parent, gui) -> Teleport
 --     ui: PanelUi's kit; parent: the panel's list; gui: the panel's ScreenGui (the fade stands one DisplayOrder above
 --     it, beside it). The fade's ScreenGui is in ui.scope.
@@ -36,7 +36,7 @@ local function sheetOf(ui: PanelUi.Ui, gui: ScreenGui): (ScreenGui, Frame)
 	ui.scope:add(fadeGui)
 	local black = Instance.new("Frame")
 	black.Size = UDim2.fromScale(1, 1)
-	black.BackgroundColor3 = Color3.new() -- black
+	black.BackgroundColor3 = ui.values.TeleportFadeColor
 	black.BackgroundTransparency = 1
 	black.BorderSizePixel = 0
 	black.Parent = fadeGui
@@ -71,7 +71,7 @@ function PanelTeleport.new(ui: PanelUi.Ui, parent: Instance, gui: ScreenGui): Te
 			end
 			stopRest()
 			fadeGui.Enabled = true
-			TweenService:Create(black, TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			TweenService:Create(black, ui.fadeOver(time), {
 				BackgroundTransparency = if way == N.Fade.Out then 0 else 1,
 			}):Play()
 			if way == N.Fade.In then

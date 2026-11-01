@@ -18,7 +18,10 @@
 --                           -- DronesEnd, and its Drones Configuration's (DroneConfig.Attributes); and the weather's
 --                           -- own (WeatherConfig.Attributes: Storm, FlashStrength, FlashAt, MistNight)
 --   SkyNames.Request.<r>    -- the staff requests on SkySync's RemoteEvent (Kit.Atmosphere.Staff.remote): the first
---                           -- argument a client fires, and Fade and VisitAnswer, the ones the server fires back
+--                           -- argument a client fires, and Fade, VisitAnswer and BannerAnswer, the ones the server
+--                           -- fires back
+--   SkyNames.BannerAnswer.<b> -- BannerAnswer's second argument: Taken (the banner is up) or Refused (its filter failed)
+--   SkyNames.ListSeparator  -- what joins the entries of a list the sky publishes as one attribute (the Panel's)
 --   SkyNames.Fade.<f>       -- the teleport fade's ways (Out, In), Fade's second argument
 --   SkyNames.Kind.<k>       -- the rain carriers' kinds (Drop, Streak, Portal), also their parts' names
 --   SkyNames.Command.<c>    -- each staff chat command (a key of Kit.Atmosphere.Staff.commands, of
@@ -151,7 +154,15 @@ SkyNames.Request = table.freeze({
 	Lights = "Lights",
 	Fade = "Fade",
 	VisitAnswer = "VisitAnswer",
+	BannerAnswer = "BannerAnswer",
 })
+
+SkyNames.BannerAnswer = table.freeze({
+	Taken = "Taken",
+	Refused = "Refused",
+})
+
+SkyNames.ListSeparator = ","
 
 SkyNames.Fade = table.freeze({
 	Out = "Out",

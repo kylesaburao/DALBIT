@@ -1395,6 +1395,7 @@ Kit.Atmosphere.Panel = {
 	                 -- ScreenMargin clear): the whole panel on a desktop, its list scrolling on a phone
 	TeleportFadeOut = 0.5, -- seconds a staff teleport takes to fade the teleporter's screen to black before the move
 	TeleportFadeIn = 0.5,  -- seconds it takes to fade back in once they stand on the new floor
+	TeleportFadeColor = rgb(0, 0, 0), -- the full-screen sheet the teleport fades through: black
 	Width = 460, -- px at ReferenceHeight: the panel's fixed width (the HUD spec's 04 Staff), its hairline, its
 	             -- PanelPadding each side and ScrollPadding round its content
 	ScrollPadding = 2 * Kit.Display.Unit, -- px: the extra right padding the list's scroll bar stands in

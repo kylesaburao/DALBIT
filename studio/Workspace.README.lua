@@ -3475,7 +3475,9 @@ most Kit.Atmosphere.Banner.Max, 100, characters), then SEND across the row
 Fade, Hold and Fade). The server folds the text onto one line, filters it for
 broadcast (TextService FilterStringAsync, then
 GetNonChatStringForBroadcastAsync; a failure refuses it) and sets SkySync's
-BannerText and BannerAt; every player's Banner (ReplicatedStorage.DalbitSky,
+BannerText and BannerAt, answering the sender ("BannerAnswer", Taken or
+Refused): the field clears only on Taken while it still holds the text
+sent, so a refused banner stays to send again; every player's Banner (ReplicatedStorage.DalbitSky,
 RunContext Client) shows it as the HUD spec's LED strip at the top centre
 (HudLines.strip: 28 px of black glass, no ring, a full bottom line and its
 faint glow, 12 px words in the staff's own case on one line, at most 0.8 of
@@ -3483,7 +3485,8 @@ the screen's width, never wrapped) that fades in and out over Fade (1 s) round H
 while one is up sees the time it has left. The requests are ("Music",
 "<zone> Skip|Pause|Resume" or "<zone> Pick <key>"), ("Crowd", a level),
 ("Event", On; /event also Off), ("Banner", text) and ("Visit", key),
-through the same request as the sky's: staff only, 0.5 s apart, values
+through the same request as the sky's: staff only, each control its own
+0.5 s limit with repeats waiting their turn, values
 read by ServerScriptService.DalbitSky.StaffRules. Chat: /music <zone> <verb>
 (hall, hwa or eclipse; skip, pause, resume, or pick <track by key or
 title>), /crowd low|normal|busy, /banner <text>, /event [on|off]
@@ -3496,7 +3499,8 @@ as the Panel's VisitKeys and VisitLabels). RANDOM or a row starts that
 act's visit (RANDOM draws one not in), up to Kit.Celeb.Overlap celebrity
 parties in at once; an act in or on its way
 (ReplicatedStorage.DalbitCeleb.State's Visiting) shows ON STAGE on its row
-and pressing it sends it home; one whose visit waits for a table (State's
+and pressing it sends it home (the list takes a press on its selected row,
+HudTracks' repress); one whose visit waits for a table (State's
 WaitingTable) shows WAITING. The first act in (else the first waiting) is
 the selected row, the heading names the act in (or WAITING), and RANDOM is
 lit while a VIP's visit waits for a table (the pure

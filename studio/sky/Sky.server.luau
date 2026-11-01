@@ -103,7 +103,8 @@
 -- (nothing where it is absent), ending the event mode first while it is on (StaffRules.crowd: what it kept is put
 -- back, with the crowd at that level), so the levels and the event are one choice; ("Banner", text) folds the text onto one line of at most Banner.Max characters,
 -- filters it for broadcast (TextService:FilterStringAsync, then GetNonChatStringForBroadcastAsync) and sets SkySync's
--- BannerText and BannerAt, which every client's Banner shows; a filter that fails refuses it. ("Event", On|Off) is the
+-- BannerText and BannerAt, which every client's Banner shows; a filter that fails refuses it. The sender is answered
+-- ("BannerAnswer", SkyNames.BannerAnswer's Taken or Refused), and their panel clears its field only for Taken. ("Event", On|Off) is the
 -- event mode (Kit.Atmosphere.Event): on, it keeps what is in force (the sky cue, the Kit.Sound.Party zones' lists, the
 -- crowd level and ServerStorage.<Kit.Npc.Event folder>'s Event) and sets the sky cue to Event.sky, those zones to
 -- their party lists, the crowd to Event.crowd and the club's Event true; off, it puts back what it kept. SkySync's
@@ -189,7 +190,7 @@ type Mode = StaffRules.Mode
 local A = Kit.Atmosphere
 local R = A.Rain
 local EN = A.EventNights
-local LIST_SEPARATOR = "," -- between the entries of a list Kit publishes as one string
+local LIST_SEPARATOR = N.ListSeparator -- between the entries of a list Kit publishes as one string
 
 -- ---------------------------------------------------------------- the published values
 local cycle = SkyValues.cycle(Kit)
@@ -596,10 +597,12 @@ local function publishBanner(text: string)
 end
 
 -- The banner (request's entry point for "Banner"): the sender's text filtered for broadcast (TextService), then set on
--- SkySync with the time, for every client's Banner. A filter that fails refuses it. Yields.
+-- SkySync with the time, for every client's Banner. A filter that fails refuses it. The sender is answered with
+-- ("BannerAnswer", Taken or Refused), so their panel clears the field only for a banner that is up. Yields.
 local function banner(text: string, player: Player)
 	local line = StaffRules.banner(text, B.Max)
 	if line == nil then
+		remote:FireClient(player, REQ.BannerAnswer, N.BannerAnswer.Refused)
 		return -- not one line of at most Banner.Max characters: request's `ok` already refused it
 	end
 	local ok, shown = pcall(function(): string
@@ -608,9 +611,11 @@ local function banner(text: string, player: Player)
 	end)
 	if not ok or type(shown) ~= "string" or shown == "" then
 		warn("DalbitSky: the banner from " .. player.Name .. " could not be filtered; not shown")
+		remote:FireClient(player, REQ.BannerAnswer, N.BannerAnswer.Refused)
 		return
 	end
 	publishBanner(shown)
+	remote:FireClient(player, REQ.BannerAnswer, N.BannerAnswer.Taken)
 end
 
 -- the club's state folder (Kit.Npc.Event), the NPCs' servers': written here, never made
