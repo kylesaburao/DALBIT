@@ -18,8 +18,8 @@ Nothing right now.
 - **6b3 animations** (b1, brief 31 6b3-G): hiccup hop, chaser relief, tipsy idle sway, wobbly walk, toast
   raise, bottle swig, and the NPC dining moves the food set lacks. The folder name and list come when
   authored.
-- **6b3 sounds** (b2, brief 31 6b3-F): sizzle, flip sizzle, clinks, pour, crunch, sip, hiccup, chaser
-  exhale, wrong-spot tick, missed-grab click. The exact list comes from b2.
+- **6b3 sounds** (b2, brief 31 6b3-F): b2 is sourcing all 18 from the Creator Store library (as with
+  Kit.Sound.Assets); only the ones it can't find will come here to upload. Expected to be few or none.
 
 ## Done
 
