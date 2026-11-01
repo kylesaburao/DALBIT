@@ -40,6 +40,8 @@ return function()
 	local player = Players.LocalPlayer
 	local DISPLAY, LOADING = "DalbitDisplay", "Loading" -- the Configurations ServerScriptService.DalbitDisplay.Display makes
 	local PLAYER, HUD_TEXT = "DalbitPlayer", "HudText" -- the folder holding the screen text helper, and the helper
+	-- Roblox's names this script finds by: ReplicatedFirst runs before any names module has replicated
+	local PLAYER_GUI, HUMANOID = "PlayerGui", "Humanoid"
 
 	-- The first frame: a black sheet over the whole screen.
 	local gui = Instance.new("ScreenGui")
@@ -53,7 +55,7 @@ return function()
 	black.BackgroundColor3 = Color3.new() -- black: the first frame's, before any Kit value is on the client
 	black.BorderSizePixel = 0
 	black.Parent = gui
-	gui.Parent = player:WaitForChild("PlayerGui")
+	gui.Parent = player:WaitForChild(PLAYER_GUI)
 	ReplicatedFirst:RemoveDefaultLoadingScreen()
 
 	local function published(): Instance?
@@ -131,7 +133,7 @@ return function()
 			return false
 		end
 		local character = player.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local humanoid = character and character:FindFirstChildOfClass(HUMANOID)
 		return humanoid ~= nil and humanoid.FloorMaterial ~= Enum.Material.Air
 	end
 	while (not standing() or os.clock() < held) and os.clock() < deadline do

@@ -22,6 +22,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local TweenService = game:GetService("TweenService")
 
 local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
+local N = require(ReplicatedStorage.DalbitSound.SoundNames)
 local S = Kit.Sound
 
 local Ambience = {}
@@ -56,7 +57,7 @@ local function rain(sound)
 	local rainLevel = require(ReplicatedStorage:WaitForChild("DalbitSky"):WaitForChild("RainLevel"))
 	while true do
 		local sync = ReplicatedStorage:FindFirstChild("SkySync")
-		local level = if sync then rainLevel(sync, workspace:GetServerTimeNow()) else 0
+		local level = if sync ~= nil then rainLevel(sync, workspace:GetServerTimeNow()) else 0
 		for _, fader in faders do
 			fader.Volume = level
 		end
@@ -69,13 +70,13 @@ end
 
 local function oneShots(sound)
 	for name, zone in S.Zones do
-		if zone.oneShot and zone.every then
+		if zone.oneShot and zone.every ~= nil then
 			local model = sound:WaitForChild("Sound_" .. name)
 			task.spawn(function()
 				while true do
 					task.wait(rng:NextNumber(zone.every[1], zone.every[2]))
 					local player = model:FindFirstChild(zone.sounds[rng:NextInteger(1, #zone.sounds)])
-					if player then
+					if player ~= nil then
 						-- a restart, whatever the server's playback state reads
 						player:Stop()
 						player.TimePosition = 0
@@ -90,27 +91,27 @@ end
 local function footsteps()
 	local F = S.Footsteps
 	local config = Instance.new("Configuration")
-	config.Name = "Footsteps"
-	config:SetAttribute("Interval", F.interval)
-	config:SetAttribute("Probe", F.probe)
-	config:SetAttribute("NpcTag", F.npcTag)
+	config.Name = N.Inst.Footsteps
+	config:SetAttribute(N.Attr.Interval, F.interval)
+	config:SetAttribute(N.Attr.Probe, F.probe)
+	config:SetAttribute(N.Attr.NpcTag, F.npcTag)
 	for k, v in F.Npc do
 		local value: any = v
 		local kind = typeof(value)
 		if kind == "EnumItem" then
 			value = value.Name -- an attribute can't hold an Enum: the client looks it up by name
 		end
-		config:SetAttribute("Npc" .. k:sub(1, 1):upper() .. k:sub(2), value)
+		config:SetAttribute(N.npc(k), value)
 	end
 	local materials = Instance.new("Configuration")
-	materials.Name = "Materials"
+	materials.Name = N.Inst.Materials
 	local groups = Instance.new("Configuration")
-	groups.Name = "Groups"
+	groups.Name = N.Inst.Groups
 	for name, g in F.Groups do
 		local group = Instance.new("Configuration")
 		group.Name = name
-		group:SetAttribute("Volume", g.volume)
-		group:SetAttribute("Speed", g.speed)
+		group:SetAttribute(N.Attr.Volume, g.volume)
+		group:SetAttribute(N.Attr.Speed, g.speed)
 		group.Parent = groups
 		for _, m in g.materials do
 			materials:SetAttribute(m, name)
@@ -118,7 +119,7 @@ local function footsteps()
 	end
 	materials.Parent = config
 	groups.Parent = config
-	config.Parent = ReplicatedStorage:WaitForChild("SoundSync")
+	config.Parent = ReplicatedStorage:WaitForChild(N.Inst.SoundSync)
 end
 
 function Ambience.start()
