@@ -6,8 +6,8 @@
 -- all its open orders, its grill pieces (as many as the new grill holds, the rest onto the player's plate) and its
 -- table food follow, and the old table resets to its empty setting. Otherwise the shared things stay and clear as
 -- usual. One diner's place ending while the table stays sat (Setting.onEnded): the pieces on their plate go with it.
--- Leaving a tablet place (FoodFollow: the meal there had open orders, and the player sat at another table): the meal
--- and the MENU panel follow, their own drinks' tickets follow (as a move whose shared things stay), and the player is
+-- Leaving a tablet place (FoodFollow: the meal or tab there had open orders, and the player sat at another table): the
+-- record at fromKey (FoodState.mealAt: their meal, or their tab beside a held grill place) and the MENU panel follow, their own drinks' tickets follow (as a move whose shared things stay), and the player is
 -- told what followed and what stayed (FoodNotice, m.notice). A ticket that could not move is told and warned in either
 -- move.
 --
@@ -148,8 +148,8 @@ function FoodMovesModule.new(m: any, world: any, st: State, lay: any, grill: any
 	-- follow too (FoodRules.shared): every open order there, the grill's pieces, and the table's food at the new
 	-- table's spots (banchan only where it has no dishes); then the old table resets to its empty setting.
 	local function placeMoved(player: Inst, fromKey: string, toKey: string, toSeat: Inst, info: any)
-		local meal = st.meals[player]
-		if meal and meal.key == fromKey then
+		local meal = FoodState.mealAt(st, player, fromKey)
+		if meal ~= nil then
 			meal.key = toKey
 			meal.sent, meal.giftSent = nil, nil
 		end
@@ -206,8 +206,8 @@ function FoodMovesModule.new(m: any, world: any, st: State, lay: any, grill: any
 	-- the meal goes to toKey, the panel follows, their own drinks' tickets follow (a tablet place shares nothing, so
 	-- nothing else follows), and the player is told what followed and what stayed
 	local function followFromTablet(player: Inst, fromKey: string, toKey: string, toSeat: Inst?)
-		local meal = st.meals[player]
-		if meal ~= nil and meal.key == fromKey then
+		local meal = FoodState.mealAt(st, player, fromKey)
+		if meal ~= nil then
 			meal.key = toKey
 			meal.sent, meal.giftSent = nil, nil
 		end
