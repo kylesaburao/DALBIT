@@ -1,7 +1,7 @@
 -- Offline tests for a diner's orders following them from a tablet place and for the player's toast (bug triage
 -- 2026-10-31, bug 1, the user: "Follow + no silent refusals"): FoodFollow (whether a meal at a tablet place follows
--- its player, and what they are told after) and FoodNotice (the words by reason, the fallback, one reason quiet within
--- its gap per player, a failed send warned once, forget). Run from the repo root:
+-- its player, how long it holds while they walk, and what they are told after) and FoodNotice (the words by reason,
+-- the fallback, one reason quiet within its gap per player, a failed send warned once, forget). Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/food_follow.luau
 -- The values are the tests' own (not Kit's). It prints one line per test and ends with the totals; it exits with an
 -- error when a test fails.
@@ -37,6 +37,12 @@ test("follows: nothing open, a grill's meal, or the same table ends or keeps the
 	eq(FoodFollow.follows("Cart_1", "GrillTable_3", true, 0), false, "nothing open: the meal ends")
 	eq(FoodFollow.follows("GrillTable_1", "GrillTable_3", false, 2), false, "a grill's meal: Setting.onMoved's")
 	eq(FoodFollow.follows("Cart_1", "Cart_1", true, 2), false, "the same table")
+end)
+
+test("holdFor: a tablet place's meal holds as a place while orders are open there, else the sitting grace", function()
+	eq(FoodFollow.holdFor(true, 2, 5, 180), 180, "orders open: the walk to the next table keeps them")
+	eq(FoodFollow.holdFor(true, 0, 5, 180), 5, "nothing open: the grace")
+	eq(FoodFollow.holdFor(false, 0, 5, 180), 180, "a grill's meal: the place's hold")
 end)
 
 test("notices: what moved, what stayed, what could not, in that order", function()
