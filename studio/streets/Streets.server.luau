@@ -43,6 +43,12 @@
 -- playing a work animation (Kit.Streets.KeeperWork). A keeper has a body by the pedestrians' rule (StreetStream.want on
 -- its spot), so it is there whenever its shop streams in near a player.
 --
+-- The street life (brief 34): the busker by the moon pool and the market vendor are posted like the shopkeepers
+-- (StreetPerformers' posts: each with its own work and a rule for when it may gain a body), and a walker at the end of
+-- a piece of its walk (not at or across a crossing) sometimes stops to watch the playing busker (StreetPerformers'
+-- watch), facing it. In rain at the street (StreetUmbrellas, every pass) the walkers StreetRain.carries picks hold
+-- umbrellas and the rest hurry: each piece's walking speed is StreetUmbrellas' pace.
+--
 -- The house's leaving guests (StreetGuests): Life hands a guest's body over once its car has opened at the street
 -- floor. Each pass takes the handed bodies into the folder; each walks out of the hall between its doors to the start of
 -- the route nearest them (StreetRoute.exit) and on along it as a pedestrian does, and is removed (and counted out) once
@@ -62,6 +68,10 @@ local StreetRoute = require(script.Parent.StreetRoute)
 local StreetStream = require(script.Parent.StreetStream)
 local StreetLooks = require(script.Parent.StreetLooks)
 local StreetGuests = require(script.Parent.StreetGuests)
+local StreetRain = require("./StreetRain")
+local StreetLifeConfig = require("./StreetLifeConfig")
+local StreetUmbrellas = require("./StreetUmbrellas")
+local StreetPerformers = require("./StreetPerformers")
 -- other systems' modules, found at run time by StreetNames' names and typed from their static paths (DistrictPlan is
 -- read through the slice below)
 type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
@@ -103,8 +113,10 @@ type Walker = {
 	failed: boolean?,
 	wanted: boolean?,
 	lane: Lane?,
+	carries: boolean?, -- a pedestrian's umbrella in rain (StreetRain.carries); nil for a handed-over guest
 }
--- a shopkeeper: its look, spot and facing point (plan { x, y, z }) and its stream state
+-- a shopkeeper (or a street-life post, with its own work and the rule for when it may gain a body): its look, spot and
+-- facing point (plan { x, y, z }) and its stream state
 type Keeper = {
 	name: string,
 	look: Look,
@@ -115,6 +127,8 @@ type Keeper = {
 	spawning: boolean?,
 	failed: boolean?,
 	wanted: boolean?,
+	work: ((Npc, () -> boolean) -> ())?,
+	shown: (() -> boolean)?,
 }
 -- a lane's holder at a crossing: the walker, its body's generation and the lane it took
 type Holder = { wk: Walker, gen: number, lane: Lane }
@@ -191,6 +205,7 @@ if #looks < DistrictPlan.WALK.per_route then
 end
 for k, wk in walkers do
 	wk.look = looks[(k - 1) % #looks + 1]
+	wk.carries = StreetRain.carries(k, StreetLifeConfig.Rain.Share)
 end
 
 -- the night's clubbers (brief 18 item 25): the walkers Clubbers.isClubber picks at Kit.ClubLife.ClubberStreetShare
@@ -245,17 +260,32 @@ local function nightRule(): NightCountApi?
 	end
 	return nightCount
 end
--- whether it is the sky's night now (Clubbers.nightLeft); false with no sky running
-local function isNight(): boolean
+-- the seconds left of the sky's night now (Clubbers.nightLeft); nil by day or with no sky running
+local function nightLeft(): number?
 	local sync = ReplicatedStorage:FindFirstChild(N.Inst.SkySync)
-	return sync ~= nil
-		and Clubbers.nightLeft(nightRule(), sync:GetAttributes(), workspace:GetServerTimeNow(), Kit.Atmosphere)
-			~= nil
+	if sync == nil then
+		return nil
+	end
+	return Clubbers.nightLeft(nightRule(), sync:GetAttributes(), workspace:GetServerTimeNow(), Kit.Atmosphere)
 end
 
 local function worldOf(p: { number }): Vector3
 	local x, y, z = StreetRoute.world(DistrictPlan, p)
 	return Vector3.new(x, y, z)
+end
+
+local umbrellas = StreetUmbrellas.new()
+local performers = StreetPerformers.new({ worldOf = worldOf, nightLeft = nightLeft })
+for _, post in performers.posts do
+	table.insert(keepers, {
+		name = post.name,
+		look = post.look,
+		at = post.at,
+		faces = post.faces,
+		gen = 0,
+		work = post.work,
+		shown = post.shown,
+	})
 end
 
 local function pointOf(wk: Walker): Vector3
@@ -276,6 +306,22 @@ end
 local function faceDone(npc: Npc)
 	npc.align.Enabled = false
 	npc.humanoid.AutoRotate = true
+end
+
+-- now and then a walker stops to watch the playing busker for a few seconds (StreetPerformers' watch), facing it
+local function watchBusker(npc: Npc, live: () -> boolean)
+	local busker, seconds = performers:watch(npc.root.Position)
+	if busker == nil then
+		return
+	end
+	npc.humanoid:MoveTo(npc.root.Position)
+	face(npc, busker)
+	local done = os.clock() + seconds
+	while live() and os.clock() < done do
+		NpcBody.animate(npc)
+		task.wait(S.Tick)
+	end
+	faceDone(npc)
 end
 
 -- ---------------------------------------------------------------- a body's walk
@@ -397,6 +443,7 @@ local function walkBody(wk: Walker, gen: number)
 			-- a piece in a crossing's lane, or to its spot at a curb, walks without manners (NpcWalk.walkTo's opts): the
 			-- lanes are the street's own keep-right (StreetRoute.lanes, the right-hand halves), and a curb spot is exact
 			local exact = laneIndex ~= nil or not through
+			npc.humanoid.WalkSpeed = umbrellas:pace(SPEED, wk.carries == true)
 			local ok, arrived, why = pcall(
 				NpcWalk.walkTo,
 				npc,
@@ -463,6 +510,9 @@ local function walkBody(wk: Walker, gen: number)
 				end
 			end
 			w.s = d
+			if through and laneIndex == nil and not leg.crossing and live() then
+				watchBusker(npc, live)
+			end
 		end
 		if live() then
 			local _, across = laneOn(wk, leg)
@@ -497,6 +547,13 @@ local function keeperWork(kp: Keeper, gen: number)
 	local npc = kp.npc
 	if npc == nil then
 		warn("Streets: shopkeeper " .. kp.name .. " has no body to work")
+		return
+	end
+	local own = kp.work
+	if own ~= nil then
+		own(npc, function(): boolean
+			return alive and kp.gen == gen and npc.model.Parent ~= nil
+		end)
 		return
 	end
 	local work = S.KeeperWork
@@ -563,7 +620,8 @@ local function streamKeepers(players: { { number } }, inRadius: number)
 		local wanted = want[k] == true
 		kp.wanted = wanted
 		local npc = kp.npc
-		if wanted and npc == nil and kp.spawning ~= true and kp.failed ~= true then
+		local shown = kp.shown
+		if wanted and npc == nil and kp.spawning ~= true and kp.failed ~= true and (shown == nil or shown()) then
 			giveKeeper(kp)
 		elseif not wanted and npc ~= nil then
 			kp.gen += 1
@@ -770,7 +828,7 @@ local function stream()
 	dropGuests(players, inRadius)
 	streamKeepers(players, inRadius)
 	local want = StreetStream.want(points, players, bodied, inRadius, inRadius + S.OutMargin)
-	local night = isNight()
+	local night = nightLeft() ~= nil
 	for k, wk in walkers do
 		local wanted = want[k] == true
 		wk.wanted = wanted
@@ -804,9 +862,13 @@ while alive do
 		local from = last
 		last = now
 		takeGuests()
-		for _, wk in walkers do
-			if wk.npc == nil then
+		umbrellas:sync(now)
+		for k, wk in walkers do
+			local npc = wk.npc
+			if npc == nil then
 				StreetRoute.advance(routes[wk.w.route], wk.w, from, now - from, SIGNALS, S, SPEED)
+			else
+				umbrellas:apply(npc, k, wk.carries == true)
 			end
 		end
 		if os.clock() >= nextStream then
