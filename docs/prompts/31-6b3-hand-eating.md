@@ -22,6 +22,18 @@ The spec is the user's interview of 2026-10-31, recorded in `docs/prompts/22-6b1
 - **Item 46:** the order limits count what the table holds (delivered food counts until finished or cleared), not
   only orders in progress. Fold it into 6b3-B with the empties.
 - **Item 45:** all NPC staff speak in chat bubbles (English sentence case, exempt from upper case).
+  - The user approved b1's line table as written (2026-10-31, "Approve as written"; 31-b1-speech 030a33a5). One line
+    at random per action, no closing full stop; {items} is the order in words ("samgyeopsal, japchae and two soju").
+    Order: "Ready to order" / "What can I get for you" / "Let me take your order". Bill: "Here's your bill, thank
+    you" / "Your bill, thank you for coming" / "Here's the bill, thanks for dining with us". Visit: "How is
+    everything" / "Anything else for the table". Plate: "Order up" / "Tray's ready". Carry: "Your {items}" /
+    "{items} for you" / "{items}, enjoy". CarryHot: "{items}, careful, it's hot" / "Your {items}, careful, it's
+    hot". CarryPlain: "Here you go" / "Your order, enjoy". WipeSpill: "Let me wipe that up" / "I'll clean that for
+    you". SwapGrate: "I'll change your grill" / "A fresh grill for you". ReplaceWater: "More water for you" /
+    "Here's fresh water". EmptyScrap: "Let me take these" / "I'll clear those for you". ClearPot: "I'll take the
+    pot" / "Let me clear the pot". ClearOpenTable: "I'll clear the table" / "Let me tidy up here". Goodbye (host):
+    "Thank you, come again" / "Thanks for coming, take care" / "Goodbye, see you soon". The host's greeting is
+    unchanged and also shows as a bubble.
 - **Item 44:** ordering by tapping a device on the table, with no prompts; the table classes Assigned
   and Open, and every surface's class.
 

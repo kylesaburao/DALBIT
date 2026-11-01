@@ -14,7 +14,7 @@ A subagent can't be compacted (the user tested it, 2026-10-31). A builder owns i
 its context grows too large the user asks the director to switch to its replacement (the user: "a builder owns
 a given area for a while, and I ask you to switch over to its replacement once its context window gets too
 large"). The director doesn't replace builders on its own initiative, except under the trial below. On the user's word:
-1. Tell the builder to reach a safe point: let its helpers finish or stop them at a commit, push every branch,
+1. Tell the builder to reach a safe point: let its current work and helpers finish on their own, push every branch,
    update `docs/builders/<name>.md` (area, files, branches and shas, what's live, in flight, open items, next
    steps), merge that docs-only change to main, and send the sha in its final report.
 2. Start a new `builder` subagent with the same name, area and test place, pointed at that file and the brief.
@@ -27,8 +27,9 @@ to begin to ramp up. Once the prior version of the builder is complete, the hand
 While this trial runs, the director starts it on its own, without asking:
 - **Trigger:** a builder's completion notification shows `subagent_tokens` of 400,000 or more. That field is the
   only figure the director sees; whether it is the live context or a running total is unverified.
-- **Wind-down (the old builder):** it dispatches nothing new. Its running helpers finish, and it merges or pushes
-  their work as usual. Then it writes `docs/builders/<name>.md` (as in step 1 above), merges that docs-only change
+- **Wind-down (the old builder):** it dispatches nothing new. Its current work and running helpers finish on their
+  own; nobody presses it to cancel, cut short or hurry them (the user: "they should simply be allowed to let their
+  current work finish"). It merges or pushes their work as usual. Then it writes `docs/builders/<name>.md` (as in step 1 above), merges that docs-only change
   to main, and sends the sha in its final report. It keeps answering peers until then.
 - **Ramp-up (the replacement, in parallel):** a new `builder` with the same name, area and test place. Until the
   handoff it only reads: HANDOFF, BUILDER.md, its area file, the briefs and the code it will own. It dispatches
