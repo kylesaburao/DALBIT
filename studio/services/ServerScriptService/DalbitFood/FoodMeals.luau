@@ -1,0 +1,253 @@
+--!strict
+-- The players' meals and open orders (part of the food loop, Food.server). A meal is a player's sitting at a grill
+-- table, from their first sit there to Kit.Food.Place.Hold after they last sat there (their place's hold;
+-- Table.SittingGrace at a tablet place, which holds no place); seated at any grill, the meal is their place's table
+-- (Setting.placeOf), so it stays there while they sit in another table's chair on an offer or after KEEP, and follows a
+-- SWITCH (brief 22 item 38). When it ends it fires MealComplete (player, mealId, { items, bites, checked }) if it had a
+-- served ticket and a bite or sip (FoodRules.mealComplete; a bite or sip is a change of the character's SipAt), drops
+-- the player's open tickets at its table and closes their panel. Each seated player's tickets at their table go to the
+-- panel (MenuServer.showOrders) when a state changes (FoodRules.stateWord), with whether the check was asked for and
+-- the open items (openAt); the gift state goes with them (MenuServer.showGifts: whether FoodBus.giftRule is set, and
+-- the tables a gift may go to, FoodRules.giftTargets).
+--
+--   FoodMeals.new(m, world, st) -> FoodMeals   m: { Kit, Tables, Setting, FoodRules, MenuServer, FoodBus, Kitchen };
+--       world: FoodWorld's; st: FoodState's (its meals)
+--   step(t) -> says             one pass over the players: meals begun, kept, ended, their orders and gifts sent;
+--       returns key -> { onItsWay, checked } over the meals seated now (FoodTablets.notes)
+--   endMeal(player)             ends the player's meal, if any
+--   openAt(player, key, tables?) -> { player, table, seated }   the open items at the table `key` (MenuData's Open):
+--       the player's, the table's (every player whose meal is there, and the player) and its seated diners; `tables`
+--       caches the table's count per key within one pass
+--   joined(player)              watches the player's characters' SipAt for the meal's bites and sips
+--   served(tray)                a player's delivered tray counts toward their meal wherever it was laid
+-- Values: Kit.Food.Table (SittingGrace), Kit.Food.Place.Hold, Kit.Food.Eat.SipAtAttribute, Kit.Food.Menu.
+local FoodState = (require(if script then script.Parent.FoodState else "./FoodState") :: any) :: typeof(require(
+	"./FoodState"
+))
+
+-- the shared state's types (FoodState's; a module's exported types reach only a plain require, which the place's
+-- sibling require is not)
+type State = typeof(FoodState.new())
+type Meal = typeof(FoodState.newMeal("", 0))
+
+-- Players and characters, typed as any so the offline luau-analyze, which has no Roblox type definitions, reports only
+-- real problems
+type Inst = any
+
+export type Open = { player: number, table: number, seated: number }
+
+export type FoodMeals = {
+	step: (t: number) -> { [string]: { onItsWay: boolean, checked: boolean } },
+	endMeal: (player: Inst) -> (),
+	openAt: (player: Inst, key: string, tables: { [string]: number }?) -> Open,
+	joined: (player: Inst) -> (),
+	served: (tray: any) -> (),
+}
+
+local FoodMealsModule = {}
+
+function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
+	local Kit, Tables, Setting, FoodRules, MenuServer, FoodBus, Kitchen =
+		m.Kit, m.Tables, m.Setting, m.FoodRules, m.MenuServer, m.FoodBus, m.Kitchen
+	local T, E = Kit.Food.Table, Kit.Food.Eat
+	local Players = game:GetService("Players")
+	local meals, menuItems = st.meals, world.menuItems
+
+	local function endMeal(player: Inst)
+		local meal = meals[player]
+		if not meal then
+			return
+		end
+		meals[player] = nil
+		if FoodRules.mealComplete(meal) then
+			world.mealEvent:Fire(
+				player,
+				FoodRules.mealId(meal.key, player.UserId, meal.startMs),
+				{ items = meal.items, bites = meal.bites, checked = meal.checked }
+			)
+		end
+		if FoodBus.kitchen then
+			-- only the meal's table's: food orders left at another table by a move of their place are that table's
+			-- (item 38)
+			Kitchen.drop(FoodBus.kitchen, player, meal.key)
+		end
+		if player.Parent then
+			MenuServer.showMenu(player, nil)
+		end
+	end
+
+	-- The items a player has open at the table `key` (brief 22 item 30): over their tickets there that the panel lists
+	-- (a state word: sent, cooking, chef's plate or on its way), each ticket's share of its order's basket; a delivered
+	-- ticket has no state word and frees its items. A gift's ticket is not the player's (its owner is the gift's), so
+	-- it is not counted.
+	local function openItems(player: Inst, key: string): number
+		local n = 0
+		if FoodBus.kitchen then
+			for _, ticket in Kitchen.of(FoodBus.kitchen, player) do
+				local payload = ticket.payload
+				if
+					ticket.key == key
+					and type(payload) == "table"
+					and type(payload.basket) == "table"
+					and FoodRules.stateWord(ticket.state, T, ticket.chefPlate)
+				then
+					for _, count in FoodRules.basketOf(payload.basket, menuItems, ticket.items, T) do
+						n += count
+					end
+				end
+			end
+		end
+		return n
+	end
+
+	local function openAt(player: Inst, key: string, tables: { [string]: number }?): Open
+		local mine = openItems(player, key)
+		local all = if tables ~= nil then tables[key] else nil
+		if all == nil then
+			all = 0
+			for other, meal in meals do
+				if meal.key == key and other ~= player then
+					all += openItems(other, key)
+				end
+			end
+			all += mine
+			if tables ~= nil then
+				tables[key] = all
+			end
+		end
+		return { player = mine, table = all :: number, seated = #world.occupiedSeats(key) }
+	end
+
+	-- Sends the player's open orders at their table (whether the check was asked for, and the open items `open`) when
+	-- they changed; returns whether any is on its way to the table.
+	local function openOrders(player: Inst, meal: Meal, open: Open): boolean
+		local onItsWay = false
+		local list, sig = {}, {}
+		if FoodBus.kitchen then
+			for _, ticket in Kitchen.of(FoodBus.kitchen, player) do
+				local payload = ticket.payload
+				if ticket.key == meal.key and type(payload) == "table" and type(payload.basket) == "table" then
+					local word = FoodRules.stateWord(ticket.state, T, ticket.chefPlate)
+					if word then
+						table.insert(list, {
+							id = ticket.id,
+							items = FoodRules.basketOf(payload.basket, menuItems, ticket.items, T),
+							state = word,
+						})
+						table.insert(sig, ticket.id .. word)
+						onItsWay = onItsWay or word == Kit.Food.Menu.TabletNoteState
+					end
+				end
+			end
+		end
+		table.insert(sig, tostring(meal.checked))
+		table.insert(sig, open.player .. "/" .. open.table .. "/" .. open.seated)
+		local signature = table.concat(sig, ",")
+		if signature ~= meal.sent then
+			meal.sent = signature
+			MenuServer.showOrders(player, meal.key, list, meal.checked, open)
+		end
+		return onItsWay
+	end
+
+	-- Sends the player the gift state: whether gifts are on and the tables a gift may go to, when it changed. `rows`
+	-- lists every grill { key, seated, number }.
+	local function openGifts(player: Inst, meal: Meal, rows: { any })
+		local on = FoodBus.giftRule ~= nil
+		local targets = if on then FoodRules.giftTargets(rows, meal.key, Kit.Food.Menu) else {}
+		local signature = FoodRules.giftSignature(on, targets)
+		if signature ~= meal.giftSent then
+			meal.giftSent = signature
+			MenuServer.showGifts(player, on, targets)
+		end
+	end
+
+	-- every grill's { key, seated (the diners on its seats), number (its plate's: Setting.numberOf) }, for the gift
+	-- lists
+	local function grillRows(): { any }
+		local rows = {}
+		for _, key in Tables.all() do
+			table.insert(rows, { key = key, seated = #world.occupiedSeats(key), number = Setting.numberOf(key) })
+		end
+		return rows
+	end
+
+	local function step(t: number): { [string]: { onItsWay: boolean, checked: boolean } }
+		local says, rows, tables = {}, nil, {}
+		for _, player in Players:GetPlayers() do
+			-- at a grill the meal is the player's place's (Setting.placeOf), so it follows a SWITCH and stays at their
+			-- table while they sit in another's chair on an offer or after KEEP (item 38); a tablet place keeps the
+			-- seated rule
+			local seatKey = world.seatOf(player)
+			local key = if seatKey and not Tables.placeOf(seatKey) then Setting.placeOf(player) or seatKey else seatKey
+			local meal = meals[player]
+			if key and meal and meal.key ~= key then
+				endMeal(player)
+				meal = nil
+			end
+			if key and not meal then
+				meal = FoodState.newMeal(key, t)
+				meals[player] = meal
+			end
+			if meal then
+				if key == meal.key then
+					meal.lastAt = t
+					local onItsWay = openOrders(player, meal, openAt(player, key, tables))
+					rows = rows or grillRows()
+					openGifts(player, meal, rows :: { any })
+					local say = says[key] or { onItsWay = false, checked = false }
+					say.onItsWay, say.checked = say.onItsWay or onItsWay, say.checked or meal.checked
+					says[key] = say
+				elseif
+					t - meal.lastAt >= (if Tables.placeOf(meal.key) then T.SittingGrace else Kit.Food.Place.Hold)
+				then
+					-- the meal lasts while their place holds (a tablet place holds none)
+					endMeal(player)
+				end
+			end
+		end
+		return says
+	end
+
+	-- a bite or sip: the character's SipAt changes (the Eat slice sets it); the connection goes with the character
+	local function watch(player: Inst, character: Inst)
+		character:GetAttributeChangedSignal(E.SipAtAttribute):Connect(function()
+			local meal = meals[player]
+			if meal then
+				meal.bites += 1
+			end
+		end)
+	end
+	-- the connection goes with the player
+	local function joined(player: Inst)
+		if player.Character then
+			watch(player, player.Character)
+		end
+		player.CharacterAdded:Connect(function(c)
+			watch(player, c)
+		end)
+	end
+
+	local function served(tray: any)
+		local player = tray.owner
+		local meal = if typeof(player) == "Instance" then meals[player] else nil
+		if meal then
+			meal.served += 1
+			if type(tray.payload) == "table" and type(tray.payload.basket) == "table" then
+				for itemKey, n in FoodRules.basketOf(tray.payload.basket, menuItems, tray.items, T) do
+					meal.items[itemKey] = (meal.items[itemKey] or 0) + n
+				end
+			end
+		end
+	end
+
+	return {
+		step = step,
+		endMeal = endMeal,
+		openAt = openAt,
+		joined = joined,
+		served = served,
+	}
+end
+
+return table.freeze(FoodMealsModule)
