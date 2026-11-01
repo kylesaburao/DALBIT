@@ -228,6 +228,10 @@ Kit.Display = {
 	-- EdgeSlot.panel, names the disc whose panel is open (nil when none); opening one closes the other, and the disc
 	-- toggles its own (no close buttons).
 	EdgeOpenAttribute = "EdgeOpen",
+	-- An open edge panel's box on the screen, for the HUD that keeps clear of it (the tools' hotbar): the LocalPlayer
+	-- attribute this prefix and the panel's EdgeSlot.panel name make (EdgeBoxMenu), a Rect, set locally by the panel's
+	-- client while it shows (ReplicatedStorage.DalbitPlayer.EdgeBox, whose header is the contract)
+	EdgeBoxAttribute = "EdgeBox",
 }
 -- The inverted look, a display calling for attention (a lift standing open for its passengers): a solid Led field
 -- with black ink, faded between the two looks
@@ -10531,7 +10535,8 @@ Kit.Food = {
 		RemotesName = "Remotes",
 		RemoteOpen = "OpenMenu",     -- server to client: the table's key, its place and where, or nil to close; a fourth
 		                             -- value, the table a moved place left, re-points an open panel (MenuServer.follow)
-		RemoteOrder = "Order",       -- client to server: the table's key and the basket
+		RemoteOrder = "Order",       -- client to server: the table's key, the basket and the client's number for it (seq);
+		                             -- server to client, its answer: that seq and whether the order was taken
 		RemoteCheck = "Check",       -- client to server: the table's key
 		RemoteOrders = "Orders",     -- server to client: the table's key, its open orders, whether the check was asked for
 		                             -- and its open items ({ player, table, seated }: MenuData.held's counts)
@@ -11326,7 +11331,8 @@ Kit.Food.Hand.StandOffMargin = 1
 Kit.Food.Hand.StripPieces = Kit.Food.Models.StonePlate.Cols
 Kit.Food.Hand.KimchiBanchan = 1
 -- the utensils a held morsel rides on besides the chopsticks (Kit.Food.Eat.Chopsticks): the tongs a strip, the spoon a
--- spoonful, each as a pair of sticks L long and W thick, Gap apart (the spoon's two run together as one handle)
+-- spoonful: the tongs as a pair of sticks L long and W thick, Gap apart; the spoon as one handle L long and W thick with
+-- the table spoon's bowl (Kit.Food.Setting.Pieces.Spoon BowlR and BowlT) at its tip (HeldUtensil.shape)
 Kit.Food.Hand.Tools = {
 	Tongs = { L = 1, W = 0.04, Gap = 0.08, Finish = Kit.Palette.Stainless },
 	Spoon = { L = 0.7, W = 0.04, Gap = 0, Finish = Kit.Palette.Stainless },

@@ -42,7 +42,10 @@
 --       restore no longer shows them) and takePortion(dish) -> boolean (one portion of a shared dish taken now, as a
 --       morsel's first bite takes it: a stew pot's spoonful, a mushroom plate's piece (Pieces), else one of the dish's
 --       Kit.Food.Eat.Portions; false only when the dish has none left or is gone, true for an entry that is no shared
---       dish). A wrap or a spoonful passes ctx.mayHold before anything is taken.
+--       dish) and portionsLeft(dish) -> number? (what takePortion would count, read only: a pot's whole spoonfuls, none
+--       once scorched; nil for an entry that is no shared dish, a dish counted in pieces that shows none, or a gone one;
+--       EatHand's pick refuses a dish at 0, HandRules.check). A wrap or a spoonful passes ctx.mayHold before anything is
+--       taken.
 -- Types: FoodWorld, FoodActs, Deps, Bus, Job, Spot.
 -- Values: cfg (Kit.Food.Eat) Piece and Reach, and Levels (Kit.Food.Models.Levels); Kit.Food.Eat Bites and Portions
 -- (with its LeftAttribute); Kit.Food.Table.PiecesAttribute; Kit.Food.Hand.Gaps; Kit.Food.Stew.
@@ -153,6 +156,7 @@ export type FoodActs = {
 	jobDone: (job: Job) -> number,
 	takeWrap: (char: Diner) -> { Entry }?,
 	takePortion: (dish: Entry) -> boolean,
+	portionsLeft: (dish: Entry) -> number?,
 }
 
 -- what the wrap adds to a held record: its hidden contents
@@ -311,6 +315,28 @@ local function takePortion(s: Shared, d: Deps, source: Entry): boolean
 		world.setLevel(source, after)
 	end
 	return true
+end
+
+-- the portions a shared dish has left as of now, read only (takePortion's count): a stew pot's whole spoonfuls (none
+-- once scorched), a mushroom plate's Pieces, else its Portions by its Level and share left; nil for an entry that is no
+-- shared dish (a basket's leaf) and for a dish counted in pieces that shows none (takePortion gives from it, warned)
+local function portionsLeft(s: Shared, d: Deps, source: Entry): number?
+	local world = s.world
+	local kind = world.kindOf(source)
+	if kind == d.names.Stew then
+		return d.Stew.spoons(potOf(s, d, source), world.now(), d.stew)
+	end
+	local portions = d.Rules.dishPortions(kind, d.portions)
+	if portions == nil then
+		return nil
+	end
+	local attrs = world.attrs(source)
+	local level = world.level(source)
+	if level == nil then
+		local pieces = attrs[d.piecesAttr]
+		return if type(pieces) == "number" then pieces else nil
+	end
+	return d.Rules.portionsLeft(s.cfg.Levels, portions, level, attrs[d.leftAttr])
 end
 
 -- a hold's portion, taken once however the hold goes (its first bite, laid unbitten): a spooned spoonful's is taken
@@ -895,6 +921,12 @@ function EatFood.acts(ctx: Ctx, world: FoodWorld, deps: Deps?): FoodActs
 				return false
 			end
 			return takePortion(s, s.need(), dish)
+		end,
+		portionsLeft = function(dish: Entry): number?
+			if dish == nil or dish.Parent == nil then
+				return nil
+			end
+			return portionsLeft(s, s.need(), dish)
 		end,
 	}
 end

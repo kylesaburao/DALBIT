@@ -80,6 +80,7 @@ local function makeFrame(V: any, look: Look, gui: ScreenGui): (Frame, UIScale)
 	frame.Size = UDim2.fromOffset(V.PanelWidth, 0)
 	frame.AutomaticSize = Enum.AutomaticSize.Y
 	frame.Visible = false
+	frame.Active = true -- the plate sinks input: a press or hover on it never reaches the hand or a tool behind it
 	HudText.plate(frame, HudText.PlateRole.Panel)
 	look.corner(frame, look.cardCorner)
 	look.padTwo(frame, look.panelPad) -- its sides' PanelPadding is the header's, the edge line's and the body's own
