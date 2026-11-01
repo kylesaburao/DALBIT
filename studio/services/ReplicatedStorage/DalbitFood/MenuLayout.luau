@@ -1,3 +1,4 @@
+--!strict
 -- The MENU panel's arithmetic (ReplicatedStorage.DalbitFood.MenuPanel; README section 15 "House UI kit"): pure Luau on
 -- plain numbers, so the panel draws from it and the offline test (studio/services/ReplicatedStorage/DalbitFood/tests/
 -- menulayout.luau) measures it. Every size is in GUI units, px at Kit.Display.ReferenceHeight, which the panel's UIScale
@@ -49,7 +50,7 @@ local function onGrid(w: number, unit: number): number
 	return math.ceil(w / unit) * unit
 end
 
-function MenuLayout.new(V, measure: Measure): Layout
+function MenuLayout.new(V: any, measure: Measure): Layout
 	local U, gap, chipH = V.Unit, V.RowGap, V.ChipHeight
 	local L = {} :: Layout
 	L.innerW = V.PanelWidth - 2 * V.PanelPadding
@@ -133,7 +134,7 @@ end
 -- chips would not (then they stand in one row that scrolls across); the item list as many whole rows as fit, one at
 -- least and ListRows at most. Returns the panel's height, the list's height and rows, whether the chips scroll, and the
 -- head's height; the height passes maxH only when one row does not fit.
-function MenuLayout.fit(L: Layout, V, shown: number, maxH: number): (number, number, number, boolean, number)
+function MenuLayout.fit(L: Layout, V: any, shown: number, maxH: number): (number, number, number, boolean, number)
 	local function at(scroll: boolean)
 		local _, headH = L.head(shown, scroll)
 		local fixed = L.fixed(headH)
@@ -152,7 +153,7 @@ end
 
 -- An open order's line: its first item (`lines`' first, { count, name } in the menu's order) in OrderLineFormat, then, when
 -- it has more kinds, OrderLineSeparator and MoreFormat with their count; one row however long the order.
-function MenuLayout.orderLine(V, lines: { { count: number, name: string } }): string
+function MenuLayout.orderLine(V: any, lines: { { count: number, name: string } }): string
 	local first = lines[1]
 	if not first then
 		return ""
@@ -167,7 +168,7 @@ end
 -- The title row's words for where the player sits (Kit.Food.Place, `P`): a table's name and the seat's number
 -- (LabelFormat), the seat alone at a table with no name (SeatOnlyFormat: its Table is ""), or a place's name with no seat;
 -- nil with neither.
-function MenuLayout.where(P, name: any, seat: any): string?
+function MenuLayout.where(P: any, name: any, seat: any): string?
 	local named = type(name) == "string" and name ~= ""
 	if type(seat) == "number" then
 		return if named then string.format(P.LabelFormat, name, seat) else string.format(P.SeatOnlyFormat, seat)
