@@ -136,6 +136,20 @@ Reconfirm counts at dispatch; the user's class per surface type is in item 44.
 
 ## Before dispatch (the next director)
 
+**Answered (the user, 2026-10-31).** Two builders, asked "how should the work split?": "6b3 only, bugs
+later". Both builders go straight into 6b3; the published bugs (the Order remote dropping orders after the
+first, loungers' food on the floor) wait until after 6b3, except item 46, which is 6b3-B scope. 6c2 waits
+until a builder frees up (its seams S1 to S3 and T are not dispatched). Owners:
+- **b1** (TestPlace, 34874): 6b3-L LIFE SPLIT first, then 6b3-E NPC DINING (item 42's tray included),
+  6b3-G ANIMATIONS (day one: the list to the director), 6b3-D TIPSY. Owns Life.server, Staff, Service,
+  Kitchen, the new NPC modules and build_anims.py.
+- **b2** (TestPlace2, 34873): 6b3-0 CONTRACTS first (b1 drafts C5 and the G keyed-parts list into it),
+  then B0 (the Eat split), 6b3-C GRILL V2 AND STEW, 6b3-B EAT V2 (item 46 included), 6b3-A HAND CLIENT,
+  6b3-F CONTENT AND DEVICES (day one: the sound list to the director). Owns Eat, Interact, Grill,
+  FoodModels, FoodRecipes, MenuData, SettingLayout and Setting.
+- Each builder runs its own sub-tasks in parallel through subagents. Play runs: b1 on TestPlace, b2 on
+  TestPlace2; the combined run on TestPlace.
+
 1. Confirm with the user the split below and that tasks run in parallel. Assign an owner per task; this
    brief names no builders on purpose (the user). Give each builder the others' socket names and roles.
 2. Give 6b3-0 first. The others start their offline groundwork against 6b3-0's draft and wait for its

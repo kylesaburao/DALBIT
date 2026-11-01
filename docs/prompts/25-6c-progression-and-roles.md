@@ -114,6 +114,7 @@ Answers (2026-10-31)
 
 9. **Priority report: a shop item can be equipped without buying it (the user, 2026-10-31, in the published
    game; logged at shutdown, not yet assigned).**
+   **Closed (the user, 2026-10-31, asked "were you STAFF?": "I was STAFF"). Working as designed; no fix.**
    The likely explanation is that this is by design for STAFF. Brief 25 answer 3, the user's own request
    ("STAFF use all shop items free"), lets a player with the sky's staff attribute equip and use every item
    the shop sells without owning it. That's `ProfileRules.usable(p, id, staff)`
