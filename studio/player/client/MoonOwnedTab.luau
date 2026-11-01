@@ -2,8 +2,9 @@
 -- The MOON panel's OWNED tab (README section 30): the items the player may use by slot (MoonRules.owned: owned, or
 -- every sold item for STAFF), each with its row action in the row actions' column (MoonRules.ownedAction, a
 -- HudChips row action through look.action): WORN lit on what's worn (a tap takes it off), EQUIP on the rest (a tap wears it), none in a
--- played slot (MOVE, EMOTE); a gift's tag under its name (GIFT FROM and the sender's name: a HudChips tag
--- through look.tag); NOTHING YET when empty. Until the catalogue is here it shows PROFILE UNAVAILABLE, Disabled.
+-- played slot (MOVE, EMOTE); a gift's tag under its name (GIFT FROM and the sender's name in its own case,
+-- HudText.Keep.Typed: a HudChips tag through look.tag); NOTHING YET when empty. Until the catalogue is here it shows
+-- PROFILE UNAVAILABLE, Disabled.
 --   MoonOwnedTab.render(b, draw)   tab box b drawn from draw.state (b already cleared)
 -- EQUIP sends the profile server's Equip action (MoonRules.Request) (slot, item or nil to take it off) through draw.send.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonOwnedTab. Mirror of studio/player/client/MoonOwnedTab.luau in
@@ -36,7 +37,7 @@ local function itemRow(sec: Frame, r: MoonRules.OwnedItem, draw: Draw)
 		end)
 	end
 	if r.from ~= nil then
-		look.tag(sec, r.from)
+		look.tag(sec, r.from, HudText.Keep.Typed)
 	end
 end
 
