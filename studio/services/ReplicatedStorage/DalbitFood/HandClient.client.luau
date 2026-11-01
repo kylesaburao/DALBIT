@@ -23,25 +23,26 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
 
--- the modules beside this script, in ReplicatedStorage.DalbitFood with it; the casts let luau-analyze type them offline
--- from the files beside this one (Spots stays a plain require: only its types are named here, so the cast form
--- reads as unused)
+-- the modules beside this script, in ReplicatedStorage.DalbitFood with it, and the clients' copy of Kit
+-- (ReplicatedStorage.DalbitShared.Kit; the names are PlaceNames' Shared and Kit)
 local folder = script.Parent
-local Hand = (require(folder.Hand) :: any) :: typeof(require("./Hand"))
-local Spots = require(folder.Spots)
-local HandAim = (require(folder.HandAim) :: any) :: typeof(require("./HandAim"))
-local HandTarget = (require(folder.HandTarget) :: any) :: typeof(require("./HandTarget"))
-local HandGlow = (require(folder.HandGlow) :: any) :: typeof(require("./HandGlow"))
-local HandIntent = (require(folder.HandIntent) :: any) :: typeof(require("./HandIntent"))
-local HandTap = (require(folder.HandTap) :: any) :: typeof(require("./HandTap"))
-local HandInterp = (require(folder.HandInterp) :: any) :: typeof(require("./HandInterp"))
-local HandArm = (require(folder.HandArm) :: any) :: typeof(require("./HandArm"))
-local HandScene = (require(folder.HandScene) :: any) :: typeof(require("./HandScene"))
-local HandRig = (require(folder.HandRig) :: any) :: typeof(require("./HandRig"))
-local HandOutline = (require(folder.HandOutline) :: any) :: typeof(require("./HandOutline"))
-local Interact = (require(folder.Interact) :: any) :: typeof(require("./Interact"))
-local Scope = (require(folder.Scope) :: any) :: typeof(require("./Scope"))
-local Kit = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit"))
+local Hand = require("./Hand")
+local Spots = require("./Spots")
+local HandAim = require("./HandAim")
+local HandTarget = require("./HandTarget")
+local HandGlow = require("./HandGlow")
+local HandIntent = require("./HandIntent")
+local HandTap = require("./HandTap")
+local HandInterp = require("./HandInterp")
+local HandArm = require("./HandArm")
+local HandScene = require("./HandScene")
+local HandRig = require("./HandRig")
+local HandOutline = require("./HandOutline")
+local Interact = require("./Interact")
+local Scope = require("./Scope")
+local SHARED = table.freeze({ Folder = "DalbitShared", Kit = "Kit" })
+type Kit = typeof(require(ReplicatedStorage.DalbitShared.Kit)) -- a type only, never run
+local Kit = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.Kit)) :: Kit
 
 local T = Kit.Food.Hand
 local E = Kit.Food.Eat
@@ -72,13 +73,24 @@ local function remote(name: string, class: string): Instance?
 	return r
 end
 
+-- a remote's OnClientEvent: a RemoteEvent's or an UnreliableRemoteEvent's
+local function clientEvent(r: Instance): RBXScriptSignal?
+	if r:IsA(REMOTE_EVENT) then
+		return (r :: RemoteEvent).OnClientEvent
+	elseif r:IsA(UNRELIABLE) then
+		return (r :: UnreliableRemoteEvent).OnClientEvent
+	end
+	return nil
+end
+
 -- connects fn to the remote's OnClientEvent once the remote is there (now, or when the server makes it)
 local function listen(name: string, class: string, fn: (...any) -> ())
 	local function try(): boolean
 		local remotes = folder:FindFirstChild(E.RemotesName)
 		local r = if remotes ~= nil then remotes:FindFirstChild(name) else nil
-		if r ~= nil and r:IsA(class) then
-			session:add((r :: any).OnClientEvent:Connect(fn))
+		local event = if r ~= nil and r:IsA(class) then clientEvent(r) else nil
+		if event ~= nil then
+			session:add(event:Connect(fn))
 			return true
 		end
 		return false
@@ -98,22 +110,31 @@ end
 -- ---------------------------------------------------------------- sounds (named Kit.Sound.Assets entries)
 
 local sounds: { [string]: Sound } = {}
-local function play(key: string)
-	local s = sounds[key]
-	if s == nil then
-		local asset = Kit.Sound.Assets[key]
-		if asset == nil then
-			warnOnce(key, "no Kit.Sound.Assets." .. key .. " yet (6b3-F wires it): silent")
-			return
-		end
-		s = Instance.new("Sound")
-		s.SoundId = "rbxassetid://" .. asset.id
-		s.Volume = asset.volume
-		s.Parent = SoundService
-		sounds[key] = s
-		session:add(s)
+-- the key's Sound, made once under SoundService; nil (warned once) while Kit names no asset for it
+local function soundFor(key: string): Sound?
+	local existing: Sound? = sounds[key]
+	if existing ~= nil then
+		return existing
 	end
-	SoundService:PlayLocalSound(s)
+	local asset = Kit.Sound.Assets[key]
+	if asset == nil then
+		warnOnce(key, "no Kit.Sound.Assets." .. key .. " yet (6b3-F wires it): silent")
+		return nil
+	end
+	local s = Instance.new("Sound")
+	s.SoundId = "rbxassetid://" .. asset.id
+	s.Volume = asset.volume
+	s.Parent = SoundService
+	sounds[key] = s
+	session:add(s)
+	return s
+end
+
+local function play(key: string)
+	local s = soundFor(key)
+	if s ~= nil then
+		SoundService:PlayLocalSound(s)
+	end
 end
 
 -- ---------------------------------------------------------------- the own hand
@@ -344,7 +365,7 @@ local function hitHere(l: Life, at: Vector2): HandIntent.Hit
 	local item = l.pick
 	if item ~= nil then
 		hit.glass = item.kind == ITEM.Glass or item.kind == ITEM.Cup
-		local slab = l.scene.modelOf[item]
+		local slab: Instance? = l.scene.modelOf[item]
 		if item.pieceId ~= nil and slab ~= nil and slab:IsA("BasePart") then
 			-- along the strip's length: the slab's longer side, X or Z
 			local rel = slab.CFrame:PointToObjectSpace(l.scene:toWorld(l.aim.x, l.aim.y, l.aim.z))
@@ -414,7 +435,7 @@ local function onInput(l: Life)
 			press(l, at)
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
 			l.rightAt, l.rightFrom = os.clock(), at
-		elseif input.KeyCode == Enum.KeyCode[E.ToastKey] then
+		elseif input.KeyCode.Name == E.ToastKey then
 			send(l, HandIntent.toast())
 		end
 	end))
@@ -450,7 +471,7 @@ end
 
 local function start(character: Model)
 	stop()
-	local humanoid = character:FindFirstChildOfClass(HUMANOID)
+	local humanoid = character:FindFirstChildOfClass(HUMANOID) :: Humanoid?
 	local root = part(character, T.Root)
 	if humanoid == nil or root == nil then
 		return
@@ -589,8 +610,8 @@ local function otherOf(character: Model): Other?
 			rig:destroy()
 		end)
 	end
-	o = { buffer = HandInterp.newBuffer(T.Buffer), rig = rig, scope = scope }
-	others[character] = o
+	local made: Other = { buffer = HandInterp.newBuffer(T.Buffer), rig = rig, scope = scope }
+	others[character] = made
 	scope:add(character:GetAttributeChangedSignal(ATTR.HandOn):Connect(function()
 		if character:GetAttribute(ATTR.HandOn) ~= true then
 			drop(character)
@@ -601,7 +622,7 @@ local function otherOf(character: Model): Other?
 			drop(character)
 		end
 	end))
-	return o
+	return made
 end
 
 listen(Hand.REMOTE.HandAim, UNRELIABLE, function(character: any, target: any, lean: any, sentAt: any)

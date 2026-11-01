@@ -17,8 +17,8 @@
 -- ModuleScript at ReplicatedStorage.DalbitFood.HandTarget. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/HandTarget.luau.
 
-local Spots = require(if script then script.Parent.Spots else "./Spots")
-local HandAim = require(if script then script.Parent.HandAim else "./HandAim")
+local Spots = require("./Spots")
+local HandAim = require("./HandAim")
 
 local HandTarget = {}
 

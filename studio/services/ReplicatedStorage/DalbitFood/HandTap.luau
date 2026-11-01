@@ -12,7 +12,7 @@
 -- t is Kit.Food.Hand (TapHead, TapBody; HandAim's for land).
 -- ModuleScript at ReplicatedStorage.DalbitFood.HandTap. Mirror of studio/services/ReplicatedStorage/DalbitFood/HandTap.luau.
 
-local HandAim = require(if script then script.Parent.HandAim else "./HandAim")
+local HandAim = require("./HandAim")
 
 local HandTap = {}
 
