@@ -70,6 +70,7 @@ local DjGearTimes = require("../../club/client/DjGearTimes")
 local Tipsy = require("../../player/client/Tipsy")
 local SprintRules = require("../../player/client/SprintRules")
 local NpcBody = require("../NpcBody")
+local NpcNames = require("../client/NpcNames")
 
 local okKit, Kit = pcall(require, "./.kitcheck/Kit")
 if not okKit then
@@ -1220,6 +1221,14 @@ test("Kit.Npc.Speech.Greeters: roster roles saying StaffLines actions that have 
 		truthy(StaffLines.ACTION[action] ~= nil, "Greeters." .. role .. " says '" .. action .. "', not a StaffLines action")
 		truthy(StaffLines.LINES[action] ~= nil and #StaffLines.LINES[action] > 0, action .. " has no lines")
 	end
+end)
+
+test("Kit's copies of the NPC names equal NpcNames' (the NPC tag, the sit prompt attribute, the house folder)", function()
+	truthy(Kit.Npc.Tag == NpcNames.Tag.Npc, "Kit.Npc.Tag is not NpcNames.Tag.Npc")
+	truthy(Kit.Sound.Footsteps.npcTag == NpcNames.Tag.Npc, "Kit.Sound.Footsteps.npcTag is not NpcNames.Tag.Npc")
+	truthy(Kit.Seats.ClientAttribute == NpcNames.Attr.SitPromptName, "Kit.Seats.ClientAttribute is not SitPromptName's")
+	truthy(table.find(Kit.Seats.BodyFolders, NpcNames.Inst.DalbitHouse) ~= nil, "BodyFolders lacks the house's folder")
+	truthy(Kit.Npc.Client[NpcNames.Attr.HostLine] ~= nil, "Kit.Npc.Client has no HostLine greeting")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

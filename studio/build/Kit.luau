@@ -9478,8 +9478,7 @@ Kit.Seats = {
 	Roots = { "Dalbit.Building", "DalbitDistrict", "DalbitContext.SkyGarden" },
 	Name = "SitPrompt",         -- the prompt's name in its seat, and its CollectionService tag (the clients find the
 	                            -- prompts by it: SeatClient)
-	-- the attribute of ReplicatedStorage.DalbitNpcs that SeatPrompts publishes Name in, for SeatClient (brief 28): a
-	-- seated player sees no sit prompt
+	-- unread: SeatPrompts and SeatClient take this attribute's name from NpcNames.Attr.SitPromptName
 	ClientAttribute = "SitPromptName",
 	ActionText = "SIT",
 	HoldDuration = 0,           -- seconds: a press, as the doors' and the lift call's prompts
@@ -9499,9 +9498,7 @@ Kit.Seats = {
 	-- seconds between SeatPrompts' looks at the roots for a swap, and the least between one player's presses (a press
 	-- sooner is ignored)
 	Tick = 0.5,
-	-- the Workspace folders of the NPCs' bodies (Life's house, ClubLife's crowd, the street's walkers): left out, with
-	-- every player's character, when the bench slide looks for room to stand by a seat (NpcWalk.clear), so a body in
-	-- the way does not hide a bench's open end
+	-- unread by the runtime: SeatPrompts' BODY_FOLDERS, with the house's from NpcNames.Inst.DalbitHouse
 	BodyFolders = { "DalbitHouse", Kit.ClubLife.CrowdFolder, Kit.Streets.Folder },
 }
 -- studs from a lift call panel's prompt (the panels tagged Kit.Lifts.CallTag) within which a seat's prompt point gets no
