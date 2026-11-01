@@ -1,0 +1,585 @@
+--!strict
+-- A celebrity visit's party in the house (6b2, decisions 48-52, 69, 72, 74; 6b3-L, the Life split): its leader and
+-- bodyguards (a Follow want on their diamond points, Celeb.follow; their stands at the table, Celeb.stands; a guard's
+-- sidestep into a nearing player's way, Celeb.sidestep), its gestures and poses, its table's key and the players near
+-- it, a star's walk away from its party and back (HouseRules.rejoin), its body lent to the club, the runtime's handle
+-- (CelebRuntime's), its fans and photographer in the lobby, and its places in ECLIPSE. The runtime is
+-- ServerScriptService.DalbitCeleb.Celeb (LifeLinks.celeb); a party carries visit (the visit's record), and its members
+-- star, guard, work, walkAnim, post, index, and lent, claim, stepBack, nextStep while they apply.
+--
+-- Its functions sit on the module's table, read as Visit.x by the Life modules that require it:
+--   Visit.leaderOf(p)          -- the first member still in it who is no bodyguard (a star, or a VIP)
+--   Visit.followWant(r, want)  -- run a Follow want: { leader, slot, final (a Walk want, or nil) }; true at its end
+--   Visit.guardStep(m, w)      -- a guard at its post (w, a done stand want) steps into a nearing player's way and back
+--                              -- (Kit.Celeb.Sidestep); true while it is stepping or back from it
+--   Visit.withGuards(p, make, final) -- a visit's walk: its guards follow the leader, each ending at final(m)
+--   Visit.standsAt(p, group, venue) -- member index -> a Walk want onto its stand at the table of group
+--   Visit.gesture(p, name, starId, weight), Visit.pose(p, starId, name, seconds) -- an animation over its stars, a pose
+--   Visit.tableKeyOf(group), Visit.playersNear(group) -- a table's key for its toasts (builder2's GrillKey, else the
+--                              -- group's), the players seated at it or the nearest other table
+--   Visit.starOf(p, starId), Visit.away(p, starId, spot, floor, holds, opts), Visit.arrived(p, starId),
+--   Visit.back(p, starId)      -- a star's walk away from its party (its guards following and holding), its outcome
+--                              -- (nil while walking), and its way back (its seat, its club dancing, or its newer walk)
+--   Visit.inClub(p), Visit.lend(p, starId), Visit.lent(p) -- the party in its ECLIPSE leg; a star's body lent to the
+--                              -- club (no wants started, no idle, the stay held) and whether any is
+--   Visit.handleFor(p)         -- the visit's party as the runtime sees it (CelebRuntime's handle)
+--   Visit.lobbyStep(p)         -- its fans and photographer go to their places in the lobby (HouseRules.lobbyPlaces)
+--   Visit.clubSeek(p, venue, now) -- its places in the club (LifeClub.clubRoom); too few even in the pit: moves on
+-- Kit values: Kit.Celeb (Sidestep, Food, ArriveAnim), Kit.Npc (Tick, SpotReach, Anim, Fade).
+-- Mirror of studio/npc/LifeCelebParty.luau in the project folder.
+local Players = game:GetService("Players")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local DalbitNpcs = script.Parent
+local D = require(DalbitNpcs.LifeDeps) :: any
+local S = require(DalbitNpcs.LifeState) :: any
+local N = require(DalbitNpcs.LifeNames) :: any
+local LifeGeo = require(DalbitNpcs.LifeGeo) :: any
+local LifeLinks = require(DalbitNpcs.LifeLinks) :: any
+local LifePlaces = require(DalbitNpcs.LifePlaces) :: any
+local LifeBodies = require(DalbitNpcs.LifeBodies) :: any
+local LifeWalk = require(DalbitNpcs.LifeWalk) :: any
+local LifeClub = require(DalbitNpcs.LifeClub) :: any
+local LifeParties = require(DalbitNpcs.LifeParties) :: any
+
+local Kit, Machine, Claims, NpcBody, HouseRules = D.Kit, D.Machine, D.Claims, D.NpcBody, D.HouseRules
+local C, CELEB = Kit.Npc, Kit.Celeb
+local FLOORS = Kit.Lifts.Floors
+local Want, What, State, Event = N.Want, N.What, N.State, N.Event
+local hold, rootHeight, animate, setAction = NpcBody.hold, NpcBody.rootHeight, NpcBody.animate, NpcBody.setAction
+local EAST, NORTH, planOf, floorPoint = LifeGeo.EAST, LifeGeo.NORTH, LifeGeo.planOf, LifeGeo.floorPoint
+local celeb = LifeLinks.celeb
+local djAt = LifePlaces.djAt
+local overlay = LifeBodies.overlay
+local walkWant = LifeWalk.walkWant
+local takeSpot = LifeClub.takeSpot
+local setWants, lobbyPoints = LifeParties.setWants, LifeParties.lobbyPoints
+
+-- a party (Machine's record), a guest and a want: loose records many Life modules add fields to
+type Party = any
+type Member = any
+type WantRecord = any
+
+local Visit = {}
+
+-- a Follow want (a visit's bodyguard while its leader walks, decision 48): { leader (the member it guards), slot (its
+-- place among the guards), final (a Walk want, or nil) }. Each Tick it walks straight to its diamond point off the
+-- leader's feet and heading (Celeb.follow; the leader's own path leads it), until the leader's walk then is over (its
+-- want done or replaced, or the leader gone); then on to final (its stand at the table), else it stops where it is
+function Visit.followWant(r: Member, want: WantRecord): boolean
+	local leader, npc = want.leader, r.npc
+	local cm, visit = celeb(), r.party.visit
+	local leaderWant = leader.want
+	-- unheld and owned by the server, as a dancer's walk is: this walk drives the humanoid itself
+	hold(npc, false)
+	while cm and visit and r.want == want and S.alive and not r.dead and npc.model.Parent do
+		local lnpc = leader.npc
+		if
+			leader.dead
+			or not lnpc
+			or not lnpc.model.Parent
+			or leader.want ~= leaderWant
+			or (leaderWant and leaderWant.done)
+		then
+			break
+		end
+		local root = lnpc.root
+		local feet = root.Position - Vector3.new(0, rootHeight(lnpc), 0)
+		local x, y, z = planOf(feet)
+		local look = root.CFrame.LookVector
+		local pt = cm.follow(visit, want.slot, { x, y }, { look:Dot(EAST), look:Dot(NORTH) })
+		npc.humanoid:MoveTo(Kit.world(pt[1], pt[2], z))
+		animate(npc)
+		task.wait(C.Tick)
+	end
+	npc.humanoid:MoveTo(npc.root.Position)
+	if r.want ~= want then
+		return false
+	end
+	if want.final then
+		return walkWant(r, want.final)
+	end
+	return true
+end
+
+-- a celebrity visit's leader: the first member still in it who is no bodyguard (a star, or a VIP)
+function Visit.leaderOf(p: Party): Member?
+	for _, m in p.members do
+		if not m.guard and not m.dead then
+			return m
+		end
+	end
+	return nil
+end
+
+-- a visit's bodyguard standing at its post (w, a done stand want) as a player comes near: a short sidestep towards the
+-- player's line to the star (Celeb.sidestep, never nearer the player than its clear), GuardScan, a hold, and back to
+-- the post (Kit.Celeb.Sidestep); true while it is stepping or back from it
+function Visit.guardStep(m: Member, w: WantRecord): boolean
+	local SIDESTEP, npc, now = CELEB.Sidestep, m.npc, os.clock()
+	if m.stepBack then
+		if now >= m.stepBack then
+			m.stepBack = nil
+			npc.humanoid:MoveTo(w.points[1])
+		end
+		return true
+	end
+	local cm, leader = celeb(), Visit.leaderOf(m.party)
+	if now < (m.nextStep or 0) or not (cm and w.points and w.points[1] and leader and leader.npc) then
+		return false
+	end
+	local px, py, pz = planOf(w.points[1])
+	local sx, sy = planOf(leader.npc.root.Position)
+	for _, player in Players:GetPlayers() do
+		local r = player.Character and player.Character:FindFirstChild(N.Inst.HumanoidRootPart)
+		if r then
+			local x, y = planOf(r.Position)
+			local at = cm.sidestep({ px, py }, { sx, sy }, { x, y })
+			if at then
+				npc.humanoid:MoveTo(Kit.world(at[1], at[2], pz))
+				overlay(npc, SIDESTEP.anim)
+				m.stepBack, m.nextStep = now + SIDESTEP.hold, now + SIDESTEP.gap
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- a visit's walk: its bodyguards follow the leader on their diamond points (Follow) instead of make's walk, each ending
+-- at final(m) when given; any other party's walk is make's
+function Visit.withGuards(
+	p: Party,
+	make: (Member, number) -> WantRecord,
+	final: ((Member) -> WantRecord?)?
+): (Member, number) -> WantRecord
+	local leader = p.visit and Visit.leaderOf(p)
+	if not leader then
+		return make
+	end
+	local slot = 0
+	return function(m, k)
+		if m.guard then
+			slot += 1
+			local f = final and final(m)
+			return { kind = Want.Follow, leader = leader, slot = slot, final = f, stand = f ~= nil and f.stand }
+		end
+		return make(m, k)
+	end
+end
+
+-- a visit's stands at the table of group (Celeb.stands, decision 48): member index -> a Walk want onto it, facing as
+-- the visit's rules say, ending standing (stand)
+function Visit.standsAt(p: Party, group: any, venue: string?): { [number]: WantRecord }
+	local cm = celeb()
+	local out = {}
+	if not cm then
+		return out
+	end
+	local pts = {}
+	for _, seat in group.seats do
+		local x, y = planOf(seat.Position)
+		table.insert(pts, { x, y })
+	end
+	local _, _, z = planOf(group.centre)
+	local floor = HouseRules.floorAt(z, FLOORS)
+	for k, st in cm.stands(p.visit, pts) do
+		out[k] = {
+			kind = Want.Walk,
+			points = { floorPoint(st.at, floor) },
+			reach = C.SpotReach,
+			reset = true,
+			face = Kit.world(st.face[1], st.face[2], FLOORS[floor].z),
+			to = venue,
+			stand = true,
+		}
+	end
+	return out
+end
+
+-- an animation over the visit's stars (a wave, a toast), or over one of them (starId), at weight (whole where nil)
+function Visit.gesture(p: Party, name: string, starId: any?, weight: number?)
+	for _, m in p.members do
+		if m.star and m.npc and m.npc.model.Parent and (starId == nil or m.star == starId) then
+			overlay(m.npc, name, weight)
+		end
+	end
+end
+
+-- a star holding a pose (a player's photo, Kit.Celeb.PhotoHold; the chef's plating): name looped over the base for
+-- seconds, then off; seconds 0 stops it now
+function Visit.pose(p: Party, starId: any, name: string, seconds: number)
+	for _, m in p.members do
+		local npc = m.npc
+		if m.star == starId and npc and npc.model.Parent then
+			npc.poses = npc.poses or {}
+			local t: any = npc.poses[name]
+			if t == nil then
+				t = NpcBody.loadTrack(npc.animator, C.Anim[name], Enum.AnimationPriority.Action, true) or false
+				npc.poses[name] = t
+			end
+			-- the track is an AnimationTrack (or false: no id), called through any (the analyzer has no Roblox types)
+			if t and seconds <= 0 then
+				npc.poseUntil = nil
+				(t :: any):Stop(C.Fade)
+			elseif t then
+				(t :: any):Play(C.Fade)
+				npc.poseUntil = os.clock() + seconds
+				task.delay(seconds, function()
+					if os.clock() >= (npc.poseUntil or 0) then
+						(t :: any):Stop(C.Fade)
+					end
+				end)
+			end
+		end
+	end
+end
+
+-- a table's key for its toasts (Toast.start's opts.key, 6b2 interfaces 5): builder2's GrillKey for its first seat
+-- (ServerScriptService.<Kit.Celeb.Food.folder>.<tables>'s ofSeat), else the seat group's key
+function Visit.tableKeyOf(group: any): any
+	local food = ServerScriptService:FindFirstChild(CELEB.Food.folder)
+	local module = food and food:FindFirstChild(CELEB.Food.tables)
+	if module and group.seats[1] then
+		local ok, key = pcall(function()
+			return require(module).ofSeat(group.seats[1])
+		end)
+		if ok and key ~= nil then
+			return key
+		end
+	end
+	return group.key
+end
+
+-- the players seated at group's table or the next one (the nearest other table's), decision 52's toast
+function Visit.playersNear(group: any): { any }
+	local out = {}
+	if not group then
+		return out
+	end
+	-- its own tables: the group, or a room pair's two
+	local own = {}
+	for _, t in group.tables or { group } do
+		own[t] = true
+	end
+	local nearest, best = nil, math.huge
+	for _, g in S.groups do
+		local d = (g.centre - group.centre).Magnitude
+		if not own[g] and d < best then
+			nearest, best = g, d
+		end
+	end
+	local seats = {}
+	for _, g in { group, nearest } do
+		for _, seat in g.seats do
+			seats[seat] = true
+		end
+	end
+	for _, player in Players:GetPlayers() do
+		local h = player.Character and player.Character:FindFirstChildOfClass(N.Class.Humanoid)
+		if h and h.SeatPart and seats[h.SeatPart] then
+			table.insert(out, player)
+		end
+	end
+	return out
+end
+
+-- a visit's star walking about the house while its party stays seated (the chef's kitchen visit, decision 74;
+-- CelebRuntime's chef): the member with that star, in the house
+function Visit.starOf(p: Party, starId: any): Member?
+	for _, m in p.members do
+		if m.star == starId and not m.dead and m.npc and m.npc.model.Parent then
+			return m
+		end
+	end
+	return nil
+end
+
+-- the star walks (on the navmesh, never set onto it; halted by a newer want) to spot { at, face } (plan) on floor, from
+-- wherever it is (across floors by the stair: the path agent's radius is within the stair's), its walk marked away
+-- (seatStragglers leaves it there); false when it is not in the house or lent to the club. With holds ({ { at, face }
+-- }, plan) its bodyguards follow it and stand on them, by their slots, once it is there. opts (optional): claim, a
+-- Claims key held for the party till the star is back (false when another holds it); venue, the venue the walk goes
+-- into (its doors held), else its party's
+function Visit.away(p: Party, starId: any, spot: any, floor: string, holds: { any }?, opts: any): boolean
+	local m, F = Visit.starOf(p, starId), FLOORS[floor]
+	if not (m and F) or m.lent then
+		return false
+	end
+	opts = opts or {}
+	if opts.claim and opts.claim ~= m.claim then
+		if not Claims.claim(opts.claim, p) then
+			return false
+		end
+		if m.claim then
+			Claims.release(m.claim, p)
+		end
+		m.claim = opts.claim
+	end
+	local venue = opts.venue or Machine.venue(p)
+	local function walk(s: any, stand: boolean): WantRecord
+		return {
+			kind = Want.Walk,
+			points = { floorPoint(s.at, floor) },
+			reach = C.SpotReach,
+			face = s.face and Kit.world(s.face[1], s.face[2], F.z),
+			to = venue,
+			stand = stand,
+			epoch = p.epoch,
+		}
+	end
+	-- halt only on the star's own want (a guard's final runs under its Follow, so it is never the guard's want)
+	local want = walk(spot, false)
+	want.away, want.halt = true, true
+	-- the star's want first: a guard's Follow leads off the leader's want as it is when it starts
+	m.want = want
+	local slot = 0
+	for _, g in p.members do
+		if g.guard then
+			slot += 1
+			local h = holds and holds[slot]
+			if h and not g.dead then
+				g.want = {
+					kind = Want.Follow,
+					leader = m,
+					slot = slot,
+					final = walk(h, true),
+					stand = true,
+					epoch = p.epoch,
+				}
+			end
+		end
+	end
+	return true
+end
+
+-- the star's away walk: nil while walking, true there, false when it did not get there or another want replaced it
+function Visit.arrived(p: Party, starId: any): boolean?
+	local m = Visit.starOf(p, starId)
+	local w = m and m.want
+	if not (w and w.away) then
+		return false
+	end
+	if not w.done then
+		return nil
+	end
+	return w.ok == true
+end
+
+-- the star back with its party (HouseRules.rejoin): lent to the club, the house takes its body again; its claim goes;
+-- if its party gave it a newer want meanwhile (it moved on, or leaves) it carries that out, else back to its seat (set
+-- onto it once if no walk gets there: seatStragglers), or to its club dancing, or it stands. Its bodyguards that
+-- followed it follow it back, on to their stands at the table when it sits
+function Visit.back(p: Party, starId: any)
+	local m = Visit.starOf(p, starId)
+	if not m then
+		return
+	end
+	local lent, w = m.lent, m.want
+	m.lent = nil
+	if m.claim then
+		Claims.release(m.claim, p)
+		m.claim = nil
+	end
+	local mine = w ~= nil and (w.away == true or (lent ~= nil and w == lent.want))
+	local how = HouseRules.rejoin(mine, Machine.seated(p) and p.group ~= nil and m.seatTarget ~= nil, Visit.inClub(p))
+	local venue = Machine.venue(p)
+	if how == N.Rejoin.Seat then
+		m.forcedSeat = nil
+		m.want = { kind = Want.Seat, seat = m.seatTarget, to = venue, epoch = p.epoch }
+	elseif how == N.Rejoin.Club then
+		m.want = { kind = Want.Club, epoch = p.epoch }
+	elseif how == N.Rejoin.Stand then
+		m.want = { kind = Want.Stand, epoch = p.epoch }
+	end
+	if how == N.Rejoin.Party then
+		return
+	end
+	local stands = if how == N.Rejoin.Seat then Visit.standsAt(p, p.group, venue) else {}
+	local slot = 0
+	for k, g in p.members do
+		if g.guard then
+			slot += 1
+			local gw = g.want
+			if not g.dead and gw and gw.kind == Want.Follow and gw.leader == m then
+				local f = stands[k]
+				g.want = {
+					kind = Want.Follow,
+					leader = m,
+					slot = slot,
+					final = f,
+					stand = f ~= nil and f.stand,
+					epoch = p.epoch,
+				}
+			end
+		end
+	end
+end
+
+-- the party staying in its ECLIPSE leg (dancing there, not gathering to leave)
+function Visit.inClub(p: Party): boolean
+	return S.partySet[p] == true and p.state == State.Stay and p.clubVenue ~= nil and not p.regroup
+end
+
+-- the star's body lent to the club (GuestSet, 6b2 interfaces 15): the house stops driving it (no wants started, no
+-- idle) and holds its party's stay till Visit.back; its body, or nil when it is not in the house
+function Visit.lend(p: Party, starId: any): any
+	local m = Visit.starOf(p, starId)
+	if not m or m.lent then
+		return nil
+	end
+	m.lent = { want = m.want }
+	overlay(m.npc, nil)
+	setAction(m.npc, nil)
+	return m.npc
+end
+
+-- whether any of the party's bodies is lent to the club
+function Visit.lent(p: Party): boolean
+	for _, m in p.members do
+		if m.lent then
+			return true
+		end
+	end
+	return false
+end
+
+-- the visit's party as the runtime sees it (CelebRuntime's handle)
+function Visit.handleFor(p: Party): { [string]: any }
+	return {
+		seated = function()
+			return S.partySet[p] == true and Machine.seated(p) and p.group ~= nil
+		end,
+		walking = function()
+			local st = p.state
+			return S.partySet[p] == true and (st == State.Seek or st == State.ToSeats or st == State.Leave)
+		end,
+		leaderAt = function(): { number }?
+			local m = Visit.leaderOf(p)
+			if not (m and m.npc and m.npc.model.Parent) then
+				return nil
+			end
+			local x, y = planOf(m.npc.root.Position)
+			return { x, y }
+		end,
+		seatPoints = function(): { { number } }?
+			if not p.group then
+				return nil
+			end
+			local out = {}
+			for _, seat in p.group.seats do
+				local x, y = planOf(seat.Position)
+				table.insert(out, { x, y })
+			end
+			return out
+		end,
+		tableKey = function()
+			return p.group and Visit.tableKeyOf(p.group)
+		end,
+		stars = function()
+			local out = {}
+			for _, m in p.members do
+				if m.star and m.npc and m.npc.model.Parent then
+					table.insert(out, { id = m.star, model = m.npc.model })
+				end
+			end
+			return out
+		end,
+		playersNear = function()
+			return Visit.playersNear(p.group)
+		end,
+		play = function(name, starId, weight)
+			Visit.gesture(p, name, starId, weight)
+		end,
+		pose = function(starId, name, seconds)
+			Visit.pose(p, starId, name, seconds)
+		end,
+		away = function(starId, spot, floor, holds, opts)
+			return Visit.away(p, starId, spot, floor, holds, opts)
+		end,
+		arrived = function(starId)
+			return Visit.arrived(p, starId)
+		end,
+		back = function(starId)
+			Visit.back(p, starId)
+		end,
+		inClub = function()
+			return Visit.inClub(p)
+		end,
+		lend = function(starId)
+			return Visit.lend(p, starId)
+		end,
+	}
+end
+
+-- the fans and the photographer once in (49): the fans on the main lift lobby's gathering spots (claimed for the
+-- party, as a leaving party's; it leaves from them), the photographer at its post beside the host desk, all facing
+-- where the star stopped for its bow, then each in its role's Work till the star party goes
+function Visit.lobbyStep(p: Party)
+	if p.standing then
+		return
+	end
+	p.standing = true
+	p.leaveFloor = LifePlaces.lobbyFloor
+	local posts, fans = {}, 0
+	for k, m in p.members do
+		posts[k] = m.post
+		if m.post ~= N.Post.Photo then
+			fans += 1
+		end
+	end
+	local places = HouseRules.lobbyPlaces(posts, lobbyPoints(p, fans), S.photoPost.at)
+	setWants(p, function(m, k)
+		return {
+			kind = Want.Walk,
+			points = { places[k] },
+			reach = C.SpotReach,
+			reset = true,
+			face = LifePlaces.greetFace,
+			stand = true,
+			what = m.post,
+		}
+	end)
+end
+
+-- a visit's party seeks its places in the club (its ECLIPSE leg always lands while the club has room anywhere): the
+-- dancers on the VIP floor's free tiles, the bodyguards and the dancers left on the ledge's standing places, whoever is
+-- left in the pit (LifeClub.clubRoom); each member keeps its set (m.spotSet). With too few even in the pit it moves on,
+-- warned (LifeParties.loss) with the counts
+function Visit.clubSeek(p: Party, venue: string, now: number)
+	local room, sets, free, short = LifeClub.clubRoom(p.members)
+	if not room then
+		LifeParties.loss(
+			p,
+			string.format(
+				"no room in %s for %d members: %d VIP tiles, %d standing places, %d pit spots free" .. " (%d short)",
+				venue,
+				#p.members,
+				#free.Vip,
+				#free.Stand,
+				#free.Pit,
+				short
+			)
+		)
+		Machine.handle(p, Event.NoSeats, now, C, S.rng)
+		return
+	end
+	setWants(p, function(m, k)
+		local set = sets[room[k]]
+		local i = takeSpot(free[room[k]], false)
+		Claims.claim(set.key(i), p)
+		m.spot, m.spotSet = i, set
+		return {
+			kind = Want.Walk,
+			points = { set.spots[i] },
+			reach = C.SpotReach,
+			reset = true,
+			to = venue,
+			face = djAt,
+			what = What.Spot,
+		}
+	end)
+	Machine.handle(p, Event.Found, now, C, S.rng)
+end
+
+return Visit
