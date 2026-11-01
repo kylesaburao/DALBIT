@@ -7445,6 +7445,8 @@ Kit.Lifts = {
 		TrailFar = 26, -- ... and the far copy
 		TrailNearStrength = 0.3, -- each copy's share of the way from the glass's colour to the Primary ink
 		TrailFarStrength = 0.12,
+		MeasureTries = 3, -- tries per floor chip or figure text the HUD measures (TextService) before it gives up
+		MeasureGap = 1, -- seconds between those tries, off the frame
 	},
 	-- the ride's camera rumble (LiftClient, studio/lifts/client/Rumble.luau): the local player's view only, while their root
 	-- is in a riding car; a few hundredths of a stud and a fraction of a degree, felt more than seen. The rumble's
