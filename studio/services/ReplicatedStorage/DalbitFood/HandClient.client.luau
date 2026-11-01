@@ -6,10 +6,13 @@
 -- table read from the place), HandRig (the IK arm) and HandOutline (the glows and the ghost). Every value is
 -- Kit.Food.Hand's; every name Hand's, Spots' or Kit's.
 --   On while the character's Hand.ATTR.HandOn is true (the server sets it from the seat or an Open table's reach). Then:
--- an IKControl on the right arm (LEFT-HANDED in SETTINGS: the left) follows the mouse over the table, hovering over
--- what is under it, waiting at the table's edge when the mouse is off it, frozen over UI with the arrow shown; over the
--- table the mouse icon hides. While Hand.ATTR.HandPause (a server time) is ahead, an animation has the arm: the IK lets
--- go and the target holds, then eases back in over PauseEase. Clicks and taps send Remotes.Hand (seq, act, ...);
+-- the cursor decides what is hovered and clicked: the item its ray is on (HandTarget.under: the ray's hit, else the
+-- topmost footprint at its point on the table, else nothing), or holding something the spot under its point and your
+-- mouth (the ray on your head or upper body, or the point in the near edge's MouthBand). Over UI nothing is targeted;
+-- the mouse icon always stays shown. An IKControl on the right arm (LEFT-HANDED in SETTINGS: the left) only animates
+-- toward the cursor: it hovers over what is under it, waits at the table's edge when the cursor is off it and freezes
+-- over UI. While Hand.ATTR.HandPause (a server time) is ahead, an animation has the arm: the IK lets go and the target
+-- holds, then eases back in over PauseEase. Clicks and taps send Remotes.Hand (seq, act, ...);
 -- Remotes.HandResult (seq, ok, reason) answers, Missed with the chopsticks' snap and its click, Spot with the soft tick.
 -- The smoothed target goes out on the unreliable Remotes.HandAim at SendRate, only when moved; others' hands come
 -- back on it (character, target, lean) and play Delay behind on their own local IK arm.
@@ -165,7 +168,9 @@ type Life = {
 	scanDue: number,
 	rightAt: number,
 	rightFrom: Vector2,
-	iconHidden: boolean,
+	ray: Ray?, -- the cursor's (a phone's: the last tap's) camera ray, in world space
+	rayPick: HandTarget.Pickable?, -- the pickable that ray hits first, and where (rayPoint)
+	rayPoint: Vector3?,
 }
 
 local life: Life? = nil
@@ -189,13 +194,14 @@ end
 local raycast = RaycastParams.new()
 raycast.FilterType = Enum.RaycastFilterType.Exclude
 
--- the mouse ray at a screen point onto the table top (input.hit, x, z), in the table's frame
+-- the cursor's ray at a screen point (l.ray) and its point on the table top (input.hit, x, z), in the table's frame
 local function aimAt(l: Life, at: Vector2)
 	local camera = workspace.CurrentCamera
 	if camera == nil then
 		return
 	end
 	local ray = camera:ViewportPointToRay(at.X, at.Y)
+	l.ray = ray
 	local ox, oy, oz = l.scene:toLocal(ray.Origin)
 	local d = l.scene.frame:VectorToObjectSpace(ray.Direction)
 	local hit, x, z = HandAim.planeHit(ox, oy, oz, d.X, d.Y, d.Z)
@@ -214,13 +220,55 @@ local function probe(l: Life): number
 	return y
 end
 
-local function headPoint(l: Life): HandTarget.Point3?
-	local head = part(l.character, T.Head)
-	if head == nil then
-		return nil
+local function p3(b: BasePart?): HandTap.Point3?
+	return if b ~= nil then { x = b.Position.X, y = b.Position.Y, z = b.Position.Z } else nil
+end
+
+-- whether a camera ray is on your own head or upper body
+local function onSelf(l: Life, ray: Ray): boolean
+	local head, torso = part(l.character, T.Head), part(l.character, T.UpperTorso)
+	local o, d = ray.Origin, ray.Direction.Unit
+	return HandTap.onSelf({ ox = o.X, oy = o.Y, oz = o.Z, dx = d.X, dy = d.Y, dz = d.Z }, p3(head), p3(torso), T)
+end
+
+-- the pickable the cursor's ray hits first, and where (l.rayPick, l.rayPoint)
+local function castCursor(l: Life)
+	local ray = l.ray
+	if ray == nil then
+		return
 	end
-	local x, y, z = l.scene:toLocal(head.Position)
-	return { x = x, y = y, z = z }
+	raycast.FilterDescendantsInstances = { l.character, l.outline.folder }
+	local result = workspace:Raycast(ray.Origin, ray.Direction * E.ClickRange, raycast)
+	if result ~= nil then
+		l.rayPick, l.rayPoint = l.scene:pickableOf(result.Instance), result.Position
+	end
+end
+
+-- what the cursor is on: the pick empty-handed; holding something, the spot under it and the mouth
+local function targetCursor(l: Life, kind: string?, sx: number, sz: number)
+	l.pick, l.hovered, l.landing, l.atMouth = nil, nil, nil, false
+	l.rayPick, l.rayPoint = nil, nil
+	if l.input.overUi then
+		return -- over UI nothing is targeted
+	end
+	local x, z = l.input.x, l.input.z
+	local inside = false
+	if l.input.hit then
+		local _, _, isIn = HandAim.clamp(l.scene.rect, x, z)
+		inside = isIn
+	end
+	if kind == nil then
+		castCursor(l)
+		l.pick = HandTarget.under(l.scene.pickables, l.rayPick, x, z, inside)
+		return
+	end
+	if inside then
+		local at = { x = x, z = z }
+		l.hovered, l.landing = HandTarget.spotUnder(l.scene.spots, at, kind, l.scene.standing, T.SpotRadius)
+	end
+	local ray = l.ray
+	l.atMouth = (ray ~= nil and onSelf(l, ray))
+		or (inside and HandTarget.atNearEdge(l.scene.rect, sx, sz, x, z, T.MouthBand))
 end
 
 -- what the hand would take or touch now, and the glows' levels for it
@@ -228,23 +276,13 @@ local function scan(l: Life)
 	local seat = l.humanoid.SeatPart
 	l.scene:refresh(l.character, seat)
 	if not touchOnly then
-		aimAt(l, UserInputService:GetMouseLocation()) -- a phone keeps its last tap's point
+		aimAt(l, UserInputService:GetMouseLocation()) -- a phone keeps its last tap's ray
 	end
 	l.input.under = probe(l)
 	local sx, _, sz = l.scene:toLocal(l.root.Position)
 	l.input.sx, l.input.sz = sx, sz
 	local held = heldState(l)
-	local at = { x = l.aim.x, z = l.aim.z }
-	l.pick, l.hovered, l.landing, l.atMouth = nil, nil, nil, false
-	if held.kind == nil then
-		l.pick = HandTarget.pick(l.scene.pickables, at.x, at.z, T.SnapRadius)
-	else
-		l.hovered, l.landing = HandTarget.spotUnder(l.scene.spots, at, held.kind, l.scene.standing, T.SpotRadius)
-		local head = headPoint(l)
-		if head ~= nil then
-			l.atMouth = HandTarget.mouth({ x = l.aim.x, y = l.aim.y, z = l.aim.z }, head, l.scene.rect, sx, sz, T)
-		end
-	end
+	targetCursor(l, held.kind, sx, sz)
 	HandGlow.spots(l.levels, if touchOnly then nil else held.kind, l.scene.spots, l.hovered, l.scene.standing, T)
 	local heldModel = l.character:FindFirstChild(E.HeldName)
 	local landing = l.landing
@@ -276,13 +314,6 @@ local function fadeGlows(l: Life, dt: number)
 	end
 end
 
-local function hideIcon(l: Life, hide: boolean)
-	if l.iconHidden ~= hide then
-		l.iconHidden = hide
-		UserInputService.MouseIconEnabled = not hide
-	end
-end
-
 local function frame(l: Life, dt: number)
 	local now = workspace:GetServerTimeNow()
 	local w = HandArm.pauseWeight(now, l.character:GetAttribute(ATTR.HandPause), T.PauseEase)
@@ -293,7 +324,6 @@ local function frame(l: Life, dt: number)
 	local world = l.scene:toWorld(l.aim.x, l.aim.y, l.aim.z)
 	l.rig:set(world, l.aim.lean)
 	fadeGlows(l, dt)
-	hideIcon(l, not touchOnly and l.aim.onTable and not l.input.overUi)
 	if HandInterp.shouldSend(l.sender, os.clock(), world.X, world.Y, world.Z, l.aim.lean, T.SendRate, T.MinMove) then
 		local r = remote(Hand.REMOTE.HandAim, UNRELIABLE)
 		if r ~= nil then
@@ -360,7 +390,7 @@ local function dinerAt(l: Life, at: Vector2, hit: HandIntent.Hit)
 	hit.dinerGlass = kind == ITEM.Glass or kind == ITEM.Cup
 end
 
--- the hit for the hand where it is now (after a fresh scan)
+-- the hit for what the cursor is on now (after a fresh scan)
 local function hitHere(l: Life, at: Vector2): HandIntent.Hit
 	scan(l)
 	local hit = HandIntent.emptyHit()
@@ -370,8 +400,11 @@ local function hitHere(l: Life, at: Vector2): HandIntent.Hit
 		hit.glass = item.kind == ITEM.Glass or item.kind == ITEM.Cup
 		local slab: Instance? = l.scene.modelOf[item]
 		if item.pieceId ~= nil and slab ~= nil and slab:IsA("BasePart") then
-			-- along the strip's length: the slab's longer side, X or Z
-			local rel = slab.CFrame:PointToObjectSpace(l.scene:toWorld(l.aim.x, l.aim.y, l.aim.z))
+			-- where the cursor is on the strip (its ray's hit, else its point on the table top), along the slab's
+			-- longer side, X or Z
+			local point = l.rayPoint
+			local on = if l.rayPick == item and point ~= nil then point else l.scene:toWorld(l.input.x, 0, l.input.z)
+			local rel = slab.CFrame:PointToObjectSpace(on)
 			local alongX = slab.Size.X >= slab.Size.Z
 			hit.cut = HandTarget.along(if alongX then rel.X else rel.Z, if alongX then slab.Size.X else slab.Size.Z)
 		end
@@ -396,15 +429,7 @@ local function tap(l: Life, at: Vector2)
 	if camera == nil then
 		return
 	end
-	local ray = camera:ViewportPointToRay(at.X, at.Y)
-	local head, torso = part(l.character, T.Head), part(l.character, T.UpperTorso)
-	local function p3(b: BasePart?): HandTap.Point3?
-		return if b ~= nil then { x = b.Position.X, y = b.Position.Y, z = b.Position.Z } else nil
-	end
-	local o, d = ray.Origin, ray.Direction.Unit
-	local onSelf =
-		HandTap.onSelf({ ox = o.X, oy = o.Y, oz = o.Z, dx = d.X, dy = d.Y, dz = d.Z }, p3(head), p3(torso), T)
-	if onSelf then
+	if onSelf(l, camera:ViewportPointToRay(at.X, at.Y)) then
 		local hit = HandIntent.emptyHit()
 		hit.key, hit.mouth = l.scene.key, true
 		send(l, HandIntent.press(heldState(l), hit))
@@ -469,7 +494,6 @@ local function stop()
 	end
 	life = nil
 	l.scope:clean()
-	UserInputService.MouseIconEnabled = true
 end
 
 local function start(character: Model)
@@ -522,7 +546,9 @@ local function start(character: Model)
 		scanDue = 0,
 		rightAt = -math.huge,
 		rightFrom = Vector2.zero,
-		iconHidden = false,
+		ray = nil,
+		rayPick = nil,
+		rayPoint = nil,
 	}
 	life = l
 	scan(l)

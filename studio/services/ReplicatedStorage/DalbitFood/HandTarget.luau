@@ -2,12 +2,15 @@
 -- HandTarget: what the hand would take or touch (phase 6b3-A, sub-task A2; brief 22 item 43's hand round). Pure Luau
 -- with no Roblox API: values are passed in, in the table's frame (HandAim's: studs, y up from the table top), so the
 -- offline tests drive it.
---   The pick: of the pickables whose footprint is under the hand, the topmost (a piece on a plate before the plate;
--- ties to the nearer); with none under it, the nearest within SnapRadius of a footprint's edge (ties to the topmost),
--- so a near miss takes the one you meant. The spot under the hand: Spots.nearest's for the held kind, when its landing
--- is within SpotRadius of the hand. The mouth: the hand within MouthRadius of your head, or within MouthBand of the
--- table's near edge (the edge your root is beyond).
+--   What the cursor is on (under): the pickable the cursor's ray hits first (the side of a tall bottle counts); else,
+-- with the cursor's point on the table top inside the table's area, the topmost pickable whose footprint holds that
+-- point (a piece on a plate before the plate; ties to the nearer); else nothing, with no near-miss snap. The pick
+-- (pick): the same footprint rule at a point, with the nearest within SnapRadius of a footprint's edge for a near miss
+-- (ties to the topmost). The spot under a point: Spots.nearest's for the held kind, when its landing is within
+-- SpotRadius of the point. The mouth: a point within MouthRadius of your head, or within MouthBand of the table's near
+-- edge (the edge your root is beyond). HandClient targets with under, spotUnder and atNearEdge at the cursor.
 --
+--   HandTarget.under(list, rayPick, x, z, inside) -> Pickable?   rayPick: the ray's; inside: (x, z) is on the table
 --   HandTarget.pick(list, x, z, snap) -> Pickable?
 --   HandTarget.spotUnder(spots, at, itemKind, entries, radius) -> Spot?, Point?   the spot and the landing
 --   HandTarget.nearEdge(rect, rootX, rootZ) -> alongX, sign        the near edge: across x (alongX false) or z, and its side
@@ -41,10 +44,10 @@ export type Point3 = { x: number, y: number, z: number }
 
 export type Tuning = { MouthRadius: number, MouthBand: number }
 
-function HandTarget.pick(list: { Pickable }, x: number, z: number, snap: number): Pickable?
+-- the topmost pickable whose footprint holds (x, z), ties to the nearer; nil when none does
+local function topmostAt(list: { Pickable }, x: number, z: number): Pickable?
 	local best: Pickable? = nil
 	local bestD = math.huge
-	-- under the hand: the topmost
 	for _, p in list do
 		local d = math.sqrt((p.x - x) ^ 2 + (p.z - z) ^ 2)
 		if d <= p.radius then
@@ -54,10 +57,26 @@ function HandTarget.pick(list: { Pickable }, x: number, z: number, snap: number)
 			end
 		end
 	end
+	return best
+end
+
+function HandTarget.under(list: { Pickable }, rayPick: Pickable?, x: number, z: number, inside: boolean): Pickable?
+	if rayPick ~= nil then
+		return rayPick
+	end
+	if not inside then
+		return nil
+	end
+	return topmostAt(list, x, z)
+end
+
+function HandTarget.pick(list: { Pickable }, x: number, z: number, snap: number): Pickable?
+	local best = topmostAt(list, x, z)
 	if best ~= nil then
 		return best
 	end
 	-- a near miss: the nearest edge within the snap
+	local bestD = math.huge
 	for _, p in list do
 		local gap = math.sqrt((p.x - x) ^ 2 + (p.z - z) ^ 2) - p.radius
 		if gap <= snap then

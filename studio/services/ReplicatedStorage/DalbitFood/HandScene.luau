@@ -12,8 +12,10 @@
 --   scene:refresh(character, seat)           pickables, standing entries and spots again (at ScanRate, and on a click)
 --   scene:toLocal(position) -> x, y, z       a world point in the table's frame
 --   scene:toWorld(x, y, z) -> Vector3
+--   scene:pickableOf(instance) -> Pickable?  the pickable a part belongs to (a ray's hit), by its nearest read ancestor
 --   scene fields: key, frame, rect, spots { Spots.Spot }, spotConfig [spotId] = Configuration, standing, pickables,
---   modelOf [Pickable] = the Model or slab it was read from, entryOf [Pickable] = its entry (nil for a grill piece)
+--   modelOf [Pickable] = the Model or slab it was read from, entryOf [Pickable] = its entry (nil for a grill piece),
+--   pickableAt [Instance] = the Pickable read from that Model or slab (modelOf's inverse)
 -- t is Kit.Food.Hand. ModuleScript at ReplicatedStorage.DalbitFood.HandScene. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/HandScene.luau.
 
@@ -48,6 +50,7 @@ type Fields = {
 	standing: { Spots.Standing },
 	pickables: { HandTarget.Pickable },
 	modelOf: { [HandTarget.Pickable]: Instance },
+	pickableAt: { [Instance]: HandTarget.Pickable },
 	entryOf: { [HandTarget.Pickable]: Instance },
 	margin: number,
 	spotsFolder: string,
@@ -184,6 +187,7 @@ function HandScene.new(key: string, t: Tuning): Scene?
 		standing = {},
 		pickables = {},
 		modelOf = {},
+		pickableAt = {},
 		entryOf = {},
 		margin = t.EdgeMargin,
 		spotsFolder = t.SpotsFolder,
@@ -200,6 +204,18 @@ end
 
 function HandScene.toWorld(self: Scene, x: number, y: number, z: number): Vector3
 	return self.frame:PointToWorldSpace(Vector3.new(x, y, z))
+end
+
+function HandScene.pickableOf(self: Scene, instance: Instance): HandTarget.Pickable?
+	local node: Instance? = instance
+	while node ~= nil and node ~= workspace do
+		local p = self.pickableAt[node]
+		if p ~= nil then
+			return p
+		end
+		node = node.Parent
+	end
+	return nil
 end
 
 local function readSpots(self: Scene)
@@ -279,12 +295,14 @@ local function addPickable(self: Scene, from: Instance, cf: CFrame, size: Vector
 	}
 	table.insert(self.pickables, p)
 	self.modelOf[p] = from
+	self.pickableAt[from] = p
 	return p
 end
 
 local function readPickables(self: Scene, character: Model?, seat: Instance?)
 	table.clear(self.pickables)
 	table.clear(self.modelOf)
+	table.clear(self.pickableAt)
 	table.clear(self.entryOf)
 	for model, entry in live.entryOf do
 		local m = model :: Instance

@@ -5873,25 +5873,32 @@ House        Service (one job queue) carries Order, Bill, Visit, Cook,
              and asks for the check as a one-seat table whose area is its
              place.
 Hand         Seated, or standing still within Kit.Food.Open.Reach of an
-             Open table, the mouse moves the arm (HandClient: an IK arm,
-             never an animation; HandOn and HandKey on the character, set by
-             the server). The hand is the cursor and carries its utensil:
-             tongs for raw meat, chopsticks for cooked food, banchan and
-             rice, a spoon for stew and soups, or the glass itself. Click
-             to pick, click to place (nothing held down); right-click puts
-             it back; one thing in hand. With an empty hand only what it
-             would pick gets a thin brass outline; holding something, every
-             valid spot glows faintly (C1's spots under
+             Open table, the cursor decides what is hovered and clicked
+             (HandClient; HandOn and HandKey on the character, set by the
+             server): the item it is directly on (its ray's hit, the side
+             of a tall bottle included, else the topmost footprint at its
+             point on the table; over empty table nothing), and holding
+             something the spot under it. The mouse icon stays shown. An
+             IK arm (never an animation) only animates toward the cursor,
+             waiting at the table's edge when the cursor is off it, and
+             carries its utensil: tongs for raw meat, chopsticks for cooked
+             food, banchan and rice, a spoon for stew and soups, or the
+             glass itself. Click to pick, click to place (nothing held
+             down); right-click puts it back; one thing in hand. With an
+             empty hand only the item under the cursor gets a thin brass
+             outline; holding something, every valid spot glows faintly and
+             the one under the cursor brightly (C1's spots under
              Workspace.DalbitFood/Spots/<key>, Spots and SettingSpots). A
-             click on no valid spot ticks softly (HandTick), a missed grab
-             clicks (HandMissed). The remotes Hand, HandResult, HandAim
+             click on no valid spot ticks softly (HandTick), a click on
+             nothing empty-handed does nothing, a missed grab clicks
+             (HandMissed). The remotes Hand, HandResult, HandAim
              and Tablet (Hand.REMOTE) are made and checked by HandServer;
              the hand replicates to every client (HandInterp). LEFT-HANDED
              (Kit.Settings) reaches with the left arm. Contract:
              docs/detail-notes/6b/interfaces.md C1 to C8.
-Eating       Move the hand to your own head and click to eat or sip (on a
-             phone, tap your character); on another diner's head it feeds
-             them. Every food takes several bites and empties in steps
+Eating       Put the cursor on your own head or upper body (or the
+             table's near edge) and click to eat or sip (on a phone, tap
+             your character); on another diner it feeds them. Every food takes several bites and empties in steps
              (Kit.Food.Eat.Bites: 2, a wrap 3, rice 5; a shared dish gives
              6 portions). A lettuce leaf on your plate with meat on it
              folds into a wrap. Food goes back to the table when you stand;
