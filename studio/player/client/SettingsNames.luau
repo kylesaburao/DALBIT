@@ -1,12 +1,13 @@
 --!strict
 -- The player settings' names (README section 29; Kit.Settings): every name the settings scripts (the server's
--- Settings, the panel, the Mixer) find, make or require, so none of them writes one as a literal. Pure Luau: no Roblox
--- API, so the offline tests read it too.
---   SettingsNames.Module.<m>    the modules beside it the settings scripts require: Rules (SettingsRules), Graph
---                               (MixerGraph), HudText, EdgeSlot
+-- Settings, the panel, the Mixer) find or make, so none of them writes one as a literal. They require their modules by
+-- path (require("./SettingsRules")), which keeps the modules' types. Pure Luau: no Roblox API, so the offline tests
+-- read it too.
 --   SettingsNames.Config.<c>    the Configurations Sprint.server publishes beside it: Player (Config, Kit.Player),
 --                               Settings (its child, Kit.Settings.Client), Groups (Settings' child, the Mixer's groups
---                               by asset)
+--                               by asset). This table is their one definition: Sprint.server, which makes them, and
+--                               every reader take them from here.
+--   SettingsNames.AssetPrefix   a Groups attribute's name: AssetPrefix .. the asset's id (its one definition too)
 --   SettingsNames.Inst.<i>      what the settings scripts make: the panel's ScreenGui and its Gear, Panel and List
 --   SettingsNames.FaderPrefix   a Mixer fader's and SoundGroup's name: FaderPrefix .. its group
 --   SettingsNames.Roblox.<r>    Roblox's own names the scripts find: PlayerGui (a player's child), Humanoid (a class)
@@ -14,13 +15,6 @@
 -- the project folder.
 
 local SettingsNames = {}
-
-SettingsNames.Module = table.freeze({
-	Rules = "SettingsRules",
-	Graph = "MixerGraph",
-	HudText = "HudText",
-	EdgeSlot = "EdgeSlot",
-})
 
 SettingsNames.Config = table.freeze({
 	Player = "Config",
@@ -34,6 +28,8 @@ SettingsNames.Inst = table.freeze({
 	Panel = "Panel",
 	List = "List",
 })
+
+SettingsNames.AssetPrefix = "Asset"
 
 SettingsNames.FaderPrefix = "Mixer"
 

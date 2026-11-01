@@ -1,0 +1,228 @@
+--!strict
+-- The MOON panel's EVENTS tab (phase 5q, brief 18 section 5 item 19; brief 25 Answers 1; README section 30): the event
+-- (EVENT, ON or OFF; while on STARTED BY over when it ends), the SCHEDULE (EVERY 3 NIGHTS, one row per event night:
+-- EventsRules.schedule) and the SERVER (PLAYERS, TIME, WEATHER, CROWD), as Kit.Events words (EventsRules). Built once
+-- into its tab box and updated in place.
+--   MoonEventsTab.new(b, look, E, sync, rainLevel) -> Events
+--       b the tab's box, look MoonLook's, E Kit.Events read by name, sync ReplicatedStorage.SkySync (the event's state
+--       and the night count), rainLevel DalbitSky's RainLevel (the weather from SkySync and the server's time)
+--   events.refresh()          every row from its source now
+--   events.setShown(on)       whether the tab is on screen: while it is, it updates at once when its sources signal
+--                             (SkySync's Event, EventLocked, night count and dark; a player joining or leaving; the
+--                             crowd's attribute) and every Refresh seconds for the time and the weather, which follow
+--                             the clock (Lighting.ClockTime moves every frame, the rain level is worked from the
+--                             server's time) and so have no change signal at that cadence
+--   events.connections        its signal connections, for the script's lifetime (the HUD's GUI never resets)
+-- The crowd is Kit.Npc.Crowd's attribute (ReplicatedStorage.<CrowdFolder>.<CrowdName>, written by the server), watched
+-- once it is there; the default words while it is absent.
+-- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonEventsTab. Mirror of studio/player/client/MoonEventsTab.luau in
+-- the project folder.
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local EventsRules = require("./EventsRules")
+local HudText = require("./HudText")
+local MoonLook = require("./MoonLook")
+
+type Look = MoonLook.Look
+
+local MoonEventsTab = {}
+
+export type Events = {
+	refresh: () -> (),
+	setShown: (on: boolean) -> (),
+	connections: { RBXScriptConnection },
+}
+
+local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
+
+-- the rows' sources, read now
+local function sources(E: any, sync: Instance, rainLevel: (Instance, number) -> number)
+	local s = {}
+	function s.status(): EventsRules.Status
+		return EventsRules.status(
+			sync:GetAttribute(E.EventAttribute) == true,
+			sync:GetAttribute(E.LockAttribute) == true,
+			E
+		)
+	end
+	function s.schedule(): { EventsRules.Row }?
+		local nightCount = sync:GetAttribute(E.CountAttribute)
+		if type(nightCount) ~= "number" then
+			return nil
+		end
+		return EventsRules.schedule(
+			nightCount,
+			sync:GetAttribute(E.DarkAttribute) == true,
+			E.Cadence,
+			E.ScheduleCount,
+			E
+		)
+	end
+	function s.crowdSource(): Instance?
+		local f = ReplicatedStorage:FindFirstChild(E.CrowdFolder)
+		return if f ~= nil then f:FindFirstChild(E.CrowdName) else nil
+	end
+	function s.players(): string
+		return string.format(E.PlayersFormat, #Players:GetPlayers())
+	end
+	function s.clock(): string
+		return EventsRules.clock(Lighting.ClockTime, E)
+	end
+	function s.weather(): string
+		return EventsRules.weather(rainLevel(sync, workspace:GetServerTimeNow()), E)
+	end
+	function s.crowd(): string
+		local c = s.crowdSource()
+		return EventsRules.crowd(
+			if c ~= nil then c:GetAttribute(E.CrowdAttribute) else nil,
+			E.CrowdLevels,
+			E.CrowdDefault
+		)
+	end
+	return s
+end
+
+-- the crowd's attribute watched once its instance is there (its folder, then the instance, may come later)
+local function watchCrowd(E: any, connections: { RBXScriptConnection }, changed: () -> ())
+	local watched = false
+	local function watch(c: Instance)
+		if watched then
+			return
+		end
+		watched = true
+		table.insert(connections, c:GetAttributeChangedSignal(E.CrowdAttribute):Connect(changed))
+		changed()
+	end
+	local function folderFound(f: Instance)
+		local c = f:FindFirstChild(E.CrowdName)
+		if c ~= nil then
+			watch(c)
+		end
+		table.insert(
+			connections,
+			f.ChildAdded:Connect(function(child: Instance)
+				if child.Name == E.CrowdName then
+					watch(child)
+				end
+			end)
+		)
+	end
+	local f = ReplicatedStorage:FindFirstChild(E.CrowdFolder)
+	if f ~= nil then
+		folderFound(f)
+		return
+	end
+	local added: RBXScriptConnection? = nil
+	added = ReplicatedStorage.ChildAdded:Connect(function(child: Instance)
+		if child.Name == E.CrowdFolder and added ~= nil then
+			added:Disconnect()
+			folderFound(child)
+		end
+	end)
+	table.insert(connections, added :: RBXScriptConnection)
+end
+
+function MoonEventsTab.new(
+	b: Frame,
+	look: Look,
+	E: any,
+	sync: Instance,
+	rainLevel: (Instance, number) -> number
+): Events
+	local src = sources(E, sync, rainLevel)
+	-- EVENT: the state on the heading; STARTED BY over when it ends (a value alone on its row), both only while on
+	local eventSection = look.box(b, look.rowGap)
+	local first = src.status()
+	local whileOn = EventsRules.status(true, true, E) -- the rows' words while off, hidden until an event is on
+	local _, eventState = look.line(eventSection, E.EventHeading, "Primary", first.state)
+	local sourceRow, sourceValue =
+		look.line(eventSection, E.SourceLabel, "Secondary", (first.source or whileOn.source) :: string)
+	local endsRow = look.row(eventSection, look.labelH)
+	local endsValue = look.label(endsRow, RIGHT, "Primary", (first.ends or whileOn.ends) :: string)
+	-- SCHEDULE: the cadence on the heading; one row per event night, made with its words once the night count arrives
+	look.rule(b)
+	local scheduleSection = look.box(b, look.rowGap)
+	look.line(scheduleSection, E.ScheduleHeading, "Primary", string.format(E.Every, E.Cadence))
+	local nights: { TextLabel }, whens: { TextLabel } = {}, {}
+	-- SERVER: the players, the time, the weather and the crowd as they stand now
+	look.rule(b)
+	local serverSection = look.box(b, look.rowGap)
+	look.note(serverSection, "Primary", E.ServerHeading)
+	local _, playersValue = look.line(serverSection, E.PlayersLabel, "Secondary", src.players())
+	local _, timeValue = look.line(serverSection, E.TimeLabel, "Secondary", src.clock())
+	local _, weatherValue = look.line(serverSection, E.WeatherLabel, "Secondary", src.weather())
+	local _, crowdValue = look.line(serverSection, E.CrowdLabel, "Secondary", src.crowd())
+
+	local events = { connections = {} } :: Events
+	local shown = false
+	local ticker: thread? = nil
+
+	function events.refresh()
+		local now = src.status()
+		HudText.text(eventState, now.state)
+		sourceRow.Visible, endsRow.Visible = now.source ~= nil, now.ends ~= nil
+		if now.source ~= nil then
+			HudText.text(sourceValue, now.source)
+		end
+		if now.ends ~= nil then
+			HudText.text(endsValue, now.ends)
+		end
+		local rows = src.schedule()
+		if rows ~= nil then
+			for i, r in rows do
+				local night: TextLabel? = nights[i]
+				if night ~= nil then
+					HudText.text(night, r.night)
+					HudText.text(whens[i], r.when)
+				else
+					local f = look.row(scheduleSection, look.labelH)
+					nights[i] = look.label(f, LEFT, "Secondary", r.night)
+					whens[i] = look.label(f, RIGHT, "Primary", r.when)
+				end
+			end
+		end
+		HudText.text(playersValue, src.players())
+		HudText.text(timeValue, src.clock())
+		HudText.text(weatherValue, src.weather())
+		HudText.text(crowdValue, src.crowd())
+	end
+
+	local function changed()
+		if shown then
+			events.refresh()
+		end
+	end
+	-- the time and the weather every Refresh seconds while shown
+	local function tick()
+		ticker = task.delay(E.Refresh, tick)
+		events.refresh()
+	end
+	function events.setShown(on: boolean)
+		shown = on
+		if on and ticker == nil then
+			ticker = task.delay(E.Refresh, tick)
+		elseif not on and ticker ~= nil then
+			task.cancel(ticker)
+			ticker = nil
+		end
+	end
+
+	local connections = events.connections
+	for _, name in { E.EventAttribute, E.LockAttribute, E.CountAttribute, E.DarkAttribute } do
+		table.insert(connections, sync:GetAttributeChangedSignal(name):Connect(changed))
+	end
+	table.insert(connections, Players.PlayerAdded:Connect(changed))
+	table.insert(
+		connections,
+		Players.PlayerRemoving:Connect(function()
+			task.defer(changed) -- the leaving player is still counted until the event has run
+		end)
+	)
+	watchCrowd(E, connections, changed)
+	events.refresh()
+	return events
+end
+
+return table.freeze(MoonEventsTab)

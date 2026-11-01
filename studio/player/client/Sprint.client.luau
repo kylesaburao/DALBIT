@@ -23,28 +23,28 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
--- the names other systems own (the shared Kit's folder and module, the house UI kit's folder), and the names module
--- beside this script by its own name; the rest are SprintNames'
+-- the names other systems own (the shared Kit's folder and module, the house UI kit's folder); the rest are SprintNames'
 local OTHERS = table.freeze({
 	Shared = "DalbitShared",
 	Kit = "Kit",
 	Display = "DalbitDisplay",
 })
-local NAMES_MODULE = "SprintNames"
+-- the shared Kit's type from its static path; the runtime require below waits for it by name
+type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
 
 local this = script
 local folder = this.Parent
 local player = Players.LocalPlayer
-local NAMES = require(folder:WaitForChild(NAMES_MODULE)) :: any
-local MODULE, CHARACTER = NAMES.Module, NAMES.Character
+local NAMES = require("./SprintNames")
+local CHARACTER = NAMES.Character
 local config = folder:WaitForChild(NAMES.Config)
 local function cfg(name: string): any
 	return config:GetAttribute(name)
 end
 local scale: number = cfg("SprintScale")
-local Kit = require(ReplicatedStorage:WaitForChild(OTHERS.Shared):WaitForChild(OTHERS.Kit)) :: any
-local Tipsy = require(folder:WaitForChild(MODULE.Tipsy)) :: any
-local SprintRules = require(folder:WaitForChild(MODULE.Rules)) :: any
+local Kit = require(ReplicatedStorage:WaitForChild(OTHERS.Shared):WaitForChild(OTHERS.Kit)) :: KitT
+local Tipsy = require("./Tipsy")
+local SprintRules = require("./SprintRules")
 local TIPSY = Kit.Food.Tipsy
 local LEVEL: string = TIPSY.LevelAttribute
 
@@ -131,7 +131,7 @@ end
 
 -- ---------------------------------------------------------------- the touch disc
 local look = ReplicatedStorage:WaitForChild(OTHERS.Display) -- Kit.Display, the house UI kit
-local HudText = require(folder:WaitForChild(MODULE.HudText)) :: any
+local HudText = require("./HudText")
 local function kit(name: string): any
 	return look:GetAttribute(name)
 end

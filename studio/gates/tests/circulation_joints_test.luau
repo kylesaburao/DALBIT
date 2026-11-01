@@ -4,7 +4,7 @@
 -- numbers: no Roblox runtime. Plan, Kit, Circulation and Stair are passed in as source text and loaded in a shim
 -- environment (as joints_test.luau's). Run from the repo root:
 --   luau studio/gates/tests/circulation_joints_test.luau -a "$(cat studio/build/Plan.luau)" \
---     "$(cat studio/build/Kit.luau)" "$(cat studio/build/Build/Circulation.luau)" "$(cat studio/build/Build/Stair.luau)"
+--     "$(python3 studio/gates/kit_source.py)" "$(cat studio/build/Build/Circulation.luau)" "$(cat studio/build/Build/Stair.luau)"
 -- Stair.luau must carry Stair.guardRuns, and Plan GUARD_JOINT_W and GUARD_JOINT_E (both 5j-shell's); before that
 -- merge pass that branch's Stair.luau and a Plan with its two GUARD_JOINT lines added.
 -- Prints one line per check and "ALL PASS" or the failures; errors on a failure.
