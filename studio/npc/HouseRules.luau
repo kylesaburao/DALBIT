@@ -12,6 +12,12 @@
 --   HouseRules.spread(centre, dir, n, gap, perRow) -- n plan points for a group standing together: rows of perRow
 --       across dir, gap apart, centred on the line through centre; the first row at centre, each next row gap further
 --       along dir (dir a plan vector, its length ignored)
+--   HouseRules.guardsBehind(guards, centre, dir, gap, perRow) -- a visit's party standing together (the greeting):
+--       member i's plan point (guards[i] true for a bodyguard). The others spread from centre (spread's rows, in
+--       their order), the bodyguards in rows of their own starting a gap past the others' last row, so no bodyguard's
+--       place is another member's
+--   HouseRules.clearStands(stands, isClear) -- the stands (by member index) whose isClear(stand) is true, and the
+--       sorted indices of those that are not (a stand on a bench, past glass): kept, dropped
 --   HouseRules.post(rect, side, gap, along) -- a post beside a counter or desk: { at, toward }, at gap out from rect's
 --       side ("N", "S", "E" or "W"), along of the way along that side (0 its west or south end, 1 the other; nil the
 --       middle), toward the point on the side straight in front, so whoever stands there faces the rect
@@ -172,6 +178,52 @@ function HouseRules.spread(centre: { number }, dir: { number }, n: number, gap: 
 		table.insert(out, { centre[1] + fx * back + ax * off, centre[2] + fy * back + ay * off })
 	end
 	return out
+end
+
+function HouseRules.guardsBehind(
+	guards: { boolean },
+	centre: { number },
+	dir: { number },
+	gap: number,
+	perRow: number
+): { { number } }
+	local others, guarded = 0, 0
+	for _, isGuard in guards do
+		if isGuard then
+			guarded += 1
+		else
+			others += 1
+		end
+	end
+	local front = HouseRules.spread(centre, dir, others, gap, perRow)
+	local len = math.sqrt(dir[1] ^ 2 + dir[2] ^ 2)
+	local back = math.ceil(others / perRow) * gap / len
+	local behind =
+		HouseRules.spread({ centre[1] + dir[1] * back, centre[2] + dir[2] * back }, dir, guarded, gap, perRow)
+	local out, f, b = {}, 0, 0
+	for i, isGuard in guards do
+		if isGuard then
+			b += 1
+			out[i] = behind[b]
+		else
+			f += 1
+			out[i] = front[f]
+		end
+	end
+	return out
+end
+
+function HouseRules.clearStands<T>(stands: { [number]: T }, isClear: (T) -> boolean): ({ [number]: T }, { number })
+	local kept, dropped = {}, {}
+	for k, stand in stands do
+		if isClear(stand) then
+			kept[k] = stand
+		else
+			table.insert(dropped, k)
+		end
+	end
+	table.sort(dropped)
+	return kept, dropped
 end
 
 function HouseRules.post(
