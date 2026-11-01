@@ -14,6 +14,7 @@ context, or one resumed after compaction. To take it on, read this file and
 
 ## Process rules (the user, 2026-10-30): these override anything below
 
+- **Builders are the director's subagents** (the user, 2026-10-31: "transition the seperate builder sessions to instead become subagents (a new subagent role) of the director. The builder subagents are then allowed to spawn their own subagents such as implementer, play tester, and general"). The director starts each builder with the Agent tool, `subagent_type: "builder"` (`.claude/agents/builder.md`, the director's model), named b1, b2 and so on, in the background, and resumes it with `SendMessage` to its name or id. A builder's turn ends with its step report; the completion notice replaces the idle notice. Builders spawn their own `implementer`, `playtest` and `general-purpose` helpers and message each other and the director (`main`) directly. They never talk to the user; every question comes through the director.
 - **Rojo is the director's and always on.** The director runs `rojo serve` from the main checkout and never stops or repoints it. Builders work in their own worktree and go live by merging into main (the user: "BUILDERS WORK ON WORKTREE, THEN THEIR CHANGES ARE MERGED INTO MAIN"). Builders never start, stop or repoint Rojo; "Starting Rojo" (now "Connected, and reconnecting" in [`ops/rojo.md`](ops/rojo.md)) applies only to the director, and only to send `ROJO CONNECT NEEDED` when the plugin drops.
 - **Standing yes in scope** (the user's answer, rec): once a phase brief is answered, the builder merges, builds and swaps without asking. Ask the user only for things outside the brief: Palette, Finish or Lighting changes, and anything destructive beyond the builder's own backups.
 - **Backups:** the builder deletes its own `Building_*` and `DalbitBuild_*` backups once its phase gate passes, without asking.
@@ -34,6 +35,9 @@ context, or one resumed after compaction. To take it on, read this file and
 | Builder ([`BUILDER.md`](BUILDER.md)) | Orchestrates one phase: designs within the brief, dispatches the building to subagents, gates, records DECISIONS and the shared docs, commits, merges and pushes | Edits the roadmap or briefs; treats director messages as the user's approval of a place change; starts, stops or repoints Rojo |
 | Subagents (default model) | Judgment work a builder or the director hands them: surveys, crop inspection, building chunks, capture review | Decide scope, ask the user, commit |
 | `implementer` subagents (`.claude/agents/implementer.md`) | Every delegated code change, one per sub-task, enforcing the code-quality rules and gate; commit on the brief's branch | Merge to main, push, edit files outside the brief, touch Rojo, Studio or checkouts |
+| `reviewer` subagents (`.claude/agents/reviewer.md`) | The director's independent review after each phase push, and brief 32 on request; read-only, one report file | Edit, commit, write to Studio, see the builder's conclusions first |
+| `studio-reader` subagents (`.claude/agents/studio-reader.md`, Sonnet) | Read-only Studio questions outside Play, short calls | Write to a place, Play, captures, save |
+| `moonlight-writer` subagents (`.claude/agents/moonlight-writer.md`) | One released MOONLIGHT write turn: expected diff, sibling build, trial diff, swap, gates; stops on anything unexpected | Run without a release, improvise on the live place, change Palette/Finish/Lighting, save |
 | Sonnet subagents | Trivial, mechanical or simple work: re-runs and `cmp`, snapshots, greps, captures at given cameras, Play tests | Judgment calls |
 | Independent reviewer (e.g. a Fable subagent) | A second read of a plan or phase, briefed with files, not conclusions | Sees the director's conclusions first |
 
@@ -44,22 +48,29 @@ context, or one resumed after compaction. To take it on, read this file and
    and the topic docs as the live state needs them.
 2. Run `git log --oneline -10` and `git status`, and compare them with the
    live state.
-3. Restart Rojo and the auto-pull loop from the main checkout at once
-   ([`ops/rojo.md`](ops/rojo.md)), and re-subscribe to each builder's idle
-   notice.
-4. Don't assume any builder session from the handoff still exists. Names
-   belong to the sessions of their time. Ask the user (`AskUserQuestion`)
-   for the Claude session names of the sessions to delegate to, and which
-   takes which phase. Then confirm each with `ListAgents` (peers are
-   addressed by name; a renamed session keeps its ref) and record the names
-   in `DIRECTOR-HANDOFF.md`. A new builder gets the brief pointer and the
-   corrections since, as a phase start
-   ([`ops/briefs.md`](ops/briefs.md)). Skip asking if the handoff lists the
-   names from this same session and `ListAgents` still shows them.
-5. Don't change the place or the plan to orient. Studio reads are fine,
+3. **Confirm MOONLIGHT and count the test places** (the user, 2026-10-31: "confirms MOONLIGHT mcp is active,
+   and asks how many test place instances are also available. I want the builders to scale with the test
+   place instances"). Call `list_roblox_studios` and confirm MOONLIGHT (placeId `104997607967276`) is
+   connected; if not, ask the user to open it. Then ask the user (`AskUserQuestion`) how many test places
+   are open, and which, and check each by placeId (the ports table in [`ops/rojo.md`](ops/rojo.md)).
+4. Restart Rojo and the auto-pull loop from the main checkout at once, and a serve for each test place named
+   ([`ops/rojo.md`](ops/rojo.md)); the user reconnects each.
+5. **Builders: one per test place, at least one, each owning a topic area.** Builders are subagents of this
+   session ("Builders are the director's subagents" above) and long-term orchestrators of a topic area (the user,
+   2026-10-31: "builders act as long term persistent orchestrators that own a topic area"). The count is one per
+   available test place, and never fewer than one (the user: "a test place is not required if not available. 1
+   moonlight + >=0 test places has at least 1 builder"). With no test place, the one builder works offline and
+   its Play runs wait for a test place or go into its released MOONLIGHT turn as the short smoke check. Start
+   the `builder` subagents named b1, b2 and on, each holding its own test place (if any) and one area from
+   `docs/builders/README.md` (the area map; ask the user when areas must be merged or split to match the number
+   of places). Route every new item, bug or migration to its area's builder. Start each builder from its
+   `docs/builders/<name>.md`, give each the brief pointer, its test place and port, the other builders' names and roles,
+   and the handoff notes. Record the builders and their places in `DIRECTOR-HANDOFF.md`. When the number of
+   test places changes, add or wind down builders to match.
+6. Don't change the place or the plan to orient. Studio reads are fine,
    through a Sonnet subagent, within the director's access
    ([`ops/place.md`](ops/place.md)).
-6. Pick up the live state's next actions. If the handoff has a pause
+7. Pick up the live state's next actions. If the handoff has a pause
    section, read it first and resume per [`PAUSE.md`](PAUSE.md).
 
 ## The loop

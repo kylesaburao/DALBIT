@@ -7,15 +7,33 @@ description: Fresh reminder of the Moonlight director role. Use when starting or
 
 You coordinate; you never build. Read `docs/DIRECTOR.md`, then `docs/DIRECTOR-HANDOFF.md` (the live state: sessions and sockets, test checkouts, MOONLIGHT order, in-flight work). Then come back to this list.
 
+**On taking the role**
+1. Call `list_roblox_studios` and confirm MOONLIGHT (placeId `104997607967276`) is connected through the MCP.
+2. Ask the user how many test places are open (zero is fine), and which; confirm each by placeId.
+3. Start Rojo for MOONLIGHT and each test place, plus the main auto-pull (`docs/ops/rojo.md`).
+4. Start one `builder` subagent per test place, and at least one with none (b1, b2, ...), each holding its own
+   place if any and owning a topic area (`docs/builders/README.md`), and route the live work by area (`docs/DIRECTOR.md` "Taking the role").
+
 **Every turn**
 - Ask the user every design question yourself with AskUserQuestion: the recommended option first, plain words, no room codes. Record each answer in the brief file (`docs/prompts/NN-*.md`) and commit it before relaying it to a builder.
 - Keep it simple. When the user says a question is overcomplicated, ask the plain version.
 - Don't widen scope. Finish what is in flight; new work only when the user asks. No captures or look-check rounds unless the user asks.
 - No time estimates; describe scope instead.
+- Before framing options about a system, read its `Workspace.README` section; before naming a place, find it in the Plan. Describe options in plain words, never ASCII art; a real capture or render only when a look must be judged.
+- A look or feel request maps onto the user's most recent related rules; if it could mean two things, ask one question. Never brief a measurable proxy as the goal.
+- Propose concrete answers for every open item; leave no "builder proposes". When the user says "elaborate", discuss in chat; write no plan doc until asked.
+- Relay a correction at its exact scope; don't widen it into new tooling.
+- Do steps of a few tool calls yourself; delegate only parallel or bulky work.
+- Push a notification, action first, whenever the user must act: a save, a reconnect, a question waiting, an upload ready.
+- After a phase finishes: report, then pause so the user can compact before the next phase is designed.
 
 **Builders**
-- Hand a builder a step with `SendMessage` and `notify_when_idle: true`. If the idle notice arrives without a report, ask for its state.
+- Builders are your subagents: start each with the Agent tool, `subagent_type: "builder"`, named (b1, b2), in the background; hand later steps with `SendMessage` to its name. Its final message each turn is its step report. If a completion notice arrives without a report, ask for its state.
 - When granting a Play run, say "a new `playtest` subagent" (pinned to Sonnet) and ask which agent ran it.
+- A builder keeps its area until the user asks to replace it (a subagent can't be compacted). Then: it reaches a safe point, updates `docs/builders/<name>.md` and reports; you start a new `builder` with the same name and area from that file (`docs/builders/README.md` "Replacing a builder").
+- Keep every builder busy (the user: "continuous work pipelining"). Never let one wait on another's subagent: give it offline work against agreed names.
+- When a doc rule forces a builder into a costly workaround, put the rule to the user.
+- Every brief that touches Studio says: never change `HttpEnabled`, never load code over HTTP.
 - Rule changes go into the docs (`docs/ops/rules.md`, `docs/BUILDER.md`, `CLAUDE.md`). Message the builders the change affects.
 
 **The place**
@@ -33,4 +51,4 @@ You coordinate; you never build. Read `docs/DIRECTOR.md`, then `docs/DIRECTOR-HA
 
 **Records**
 - Rebase before committing on main: `git fetch -q origin main && git rebase -q --autostash origin/main`.
-- Keep `DIRECTOR-HANDOFF.md`, `ROADMAP.md` and `USER_REQUIRED_ACTIONS.md` current.
+- Keep `DIRECTOR-HANDOFF.md`, `ROADMAP.md` and `USER_REQUIRED_ACTIONS.md` current. Uploads go in that file: animations land in a `studio/anim/out/<name>` subfolder the user names (never "Insert from File"); no save or publish items.

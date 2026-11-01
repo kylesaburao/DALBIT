@@ -1,0 +1,412 @@
+--!strict
+-- The house life's food (phase 6b1; 6b3-L, the Life split): a seated party's order to the kitchen (Kitchen.partyOrder,
+-- on the one service queue), a player's order, ticket move and CHECK (FoodBus.order, move, bill, filled at start), where
+-- an order from a seat goes (its seat group, area, floor, ride-along and bar lane), the pass's delivered trays
+-- (FoodBus.Delivered; an order's last sends its party Served), the service car's loads and unloads, the seated parties'
+-- grilling (FoodBus.npcGrill), and clocking in (StaffBus.clockIn and clockOut, filled at start: the NPC walks to its
+-- floor's service door and is parked in ServerStorage.DalbitHouseParked till clock-out).
+--
+-- Its functions sit on the module's table, read as Food.x by the Life modules that require it:
+--   Food.FOOD                     -- Kit.Food.Kitchen
+--   Food.served                   -- the service areas some server covers (HouseRules.covered): a player's visit, a
+--                                 -- ticket or a bill is posted only there
+--   Food.foodSpec(p), Food.orderFood(p, now) -- a seated party's order (keyed by its grill, its tablet's place or its
+--                                 -- table; no raw meat without a grill; its drinks the bar's at a bar place), sent
+--   Food.barPlace(place)          -- a place whose bar lane a bartender covers (Kitchen.lane), else nil
+--   Food.seatGroup(seat, g)       -- a one-seat table for a seat (a bar ticket's walk, a seat in no seat group)
+--   Food.orderAt(seat, specPlace) -- where an order or a CHECK from a seat goes: group, area, floor, rides, bar place
+--   Food.deliver(tray, now, warm), Food.kitchenStep(now) -- the pass's trays to the food runtime; the kitchen's step
+--                                 -- (Kitchen.update, a warm party's meal laid, the service car's rack)
+--   Food.grillStep()              -- the seated parties at a grill grill: a guest gestures each act (Kit.Npc.GrillAnim)
+--   Food.doorOf(r), Food.freshMachine(r) -- a server's service door on its post's floor; a new Staff machine for it
+--   Food.init()                   -- at start: FoodBus.order, move and bill; the parked folder; StaffBus.clockIn and
+--                                 -- clockOut
+--   Food.teardown()               -- the parked folder goes with the house
+-- Kit values: Kit.Food.Kitchen (PartyOrder, Zone, RideZone, Bar), Kit.Food.Table.HelpChance, Kit.Npc (Staff,
+-- Priority.Bill, GrillAnim, GrillActTime, SpotReach, Tick).
+-- Mirror of studio/npc/LifeFood.luau in the project folder.
+local ServerStorage = game:GetService("ServerStorage")
+
+local DalbitNpcs = script.Parent
+local D = require(DalbitNpcs.LifeDeps) :: any
+local S = require(DalbitNpcs.LifeState) :: any
+local N = require(DalbitNpcs.LifeNames) :: any
+local LifeGeo = require(DalbitNpcs.LifeGeo) :: any
+local LifeLinks = require(DalbitNpcs.LifeLinks) :: any
+local LifePlaces = require(DalbitNpcs.LifePlaces) :: any
+local LifeBodies = require(DalbitNpcs.LifeBodies) :: any
+
+local Kit, Machine, Service, Staff, NpcBody, HouseRules, Kitchen, FoodBus, StaffBus =
+	D.Kit, D.Machine, D.Service, D.Staff, D.NpcBody, D.HouseRules, D.Kitchen, D.FoodBus, D.StaffBus
+local C = Kit.Npc
+local MAIN, LOWER = Kit.Lifts.MAIN, Kit.Lifts.LOWER
+local Want, State, Event = N.Want, N.State, N.Event
+local hold, facing = NpcBody.hold, NpcBody.facing
+local planOf = LifeGeo.planOf
+local POSTS, PICKUPS = LifePlaces.POSTS, LifePlaces.PICKUPS
+local overlay = LifeBodies.overlay
+
+-- a party (Machine's record), a server and a ticket: loose records the party, staff and kitchen modules make
+type Party = any
+type Staffer = any
+
+local Food = {}
+Food.FOOD = Kit.Food.Kitchen
+
+-- the service areas some server covers: a player's visit is posted only there
+local served = HouseRules.covered(C.Staff)
+Food.served = served
+
+-- a seated party's order (Kitchen.partyOrder), keyed by its grill (FoodBus.keyOf), its tablet's place
+-- (FoodBus.placeOf) or its table; no raw meat where there is no grill (decision 30), a drink each instead when that
+-- leaves nothing; at a place with a bar its drinks are the bar's (Food.barPlace). Nil when it is not seated in an area
+function Food.foodSpec(p: Party): any
+	local g = p.group
+	if not g or not p.area then
+		return nil
+	end
+	p.grillKey = FoodBus.keyOf and (FoodBus.keyOf :: any)(g.seats[1]) or nil
+	local placeKey, place = nil, nil
+	if FoodBus.placeOf then
+		placeKey, place = (FoodBus.placeOf :: any)(g.seats[1])
+	end
+	local items = Kitchen.partyOrder(Food.FOOD, p.size, S.rng)
+	if not p.grillKey then
+		items.MeatSet = nil
+		if next(items) == nil then
+			items.Drink = math.ceil(Food.FOOD.PartyOrder.Drink.perGuest * p.size)
+		end
+	end
+	return {
+		owner = p,
+		key = p.grillKey or placeKey or g.key,
+		zone = p.area,
+		floor = LifePlaces.foodFloor(g),
+		items = items,
+		place = Food.barPlace(place),
+	}
+end
+
+-- a seated party's order to the kitchen
+function Food.orderFood(p: Party, now: number)
+	local spec = Food.foodSpec(p)
+	if spec then
+		Kitchen.order(S.kitchen, spec, now)
+	end
+end
+
+-- a place whose bar lane a bartender covers (Kitchen.lane), else nil: an order's place as Kitchen.order takes it, so a
+-- bar with nobody on its lane sends its drinks the kitchen's way
+function Food.barPlace(place: any): any
+	local lane = Kitchen.lane(Food.FOOD, place)
+	return if lane and served[lane] then place else nil
+end
+
+-- a bar ticket's walk: to the seat it was ordered from, in its table's venue when it has one
+function Food.seatGroup(seat: any, g: any): any
+	return {
+		seats = { seat },
+		centre = seat.Position,
+		venue = g and g.venue,
+		zone = g and g.zone,
+		key = if g then g.key else seat:GetFullName(),
+	}
+end
+
+-- where an order (or a CHECK) from a seat goes: its seat group (a one-seat one for a seat in none), service area,
+-- floor, whether its floor's trays ride with a server some server can be, and the bar place whose lane makes its drinks.
+-- A seat in no seat group (a lounger, a cart stool, the jeongja's cushions in the Sky Garden) is a one-seat table
+-- (Food.seatGroup) whose area is its place (specPlace): a roster entry covering that place serves it
+function Food.orderAt(seat: any, specPlace: any): (any, string?, string?, any, any)
+	local g = nil
+	for _, group in S.groups do
+		if table.find(group.seats, seat) then
+			g = group
+			break
+		end
+	end
+	local area = nil
+	if g then
+		local _, y = planOf(g.centre)
+		area = HouseRules.area(g.zone, y, C)
+	elseif seat then
+		g = Food.seatGroup(seat, nil)
+		area = specPlace
+	end
+	local floor = g and LifePlaces.foodFloor(g)
+	local rides = select(2, Kitchen.ride(Food.FOOD, floor)) and served[Food.FOOD.RideZone]
+	local place = if seat then Food.barPlace(specPlace) else nil
+	return g, area, floor, rides, place
+end
+
+-- a player's order (FoodBus.order): the seat's table, its area and floor, and the place's bar lane (Food.barPlace) for
+-- what its bar makes; nil when a ticket would have nobody to carry it (no server covers the table, the floor is not
+-- one a server rides to with the tray (Kitchen.ride) from an area some server covers (Kit.Food.Kitchen.RideZone), and
+-- the bar does not make it all)
+local function order(spec: any): { any }?
+	local g, area, floor, rides, place = Food.orderAt(spec.seat, spec.place)
+	for class in spec.items do
+		if not Kitchen.barMakes(Food.FOOD, place, class) and not (area and served[area]) and not rides then
+			return nil
+		end
+	end
+	local tickets = Kitchen.order(S.kitchen, {
+		owner = spec.owner,
+		key = spec.key,
+		zone = area or Kitchen.lane(Food.FOOD, place) or (rides and Food.FOOD.RideZone),
+		floor = floor,
+		items = spec.items,
+		isPlayer = true,
+		payload = spec.payload,
+		place = place,
+		seat = spec.seat,
+	}, os.clock())
+	for _, t in tickets do
+		S.ticketGroup[t.id] = if t.lane == Food.FOOD.Zone then g else Food.seatGroup(spec.seat, g)
+	end
+	return tickets
+end
+
+-- a player's ticket going to another table (FoodBus.move, brief 22 item 38): `classes` of it split off first (all of it
+-- when nil), then re-keyed to the seat's table as an order there would be (Food.orderAt), its Carry's walk to that
+-- table; a server already walking the tray turns for the new table. The moved ticket, or nil when it stays (none of
+-- those classes, or a plated tray for another floor)
+local function move(t: any, classes: { string }?, key: any, seat: any, specPlace: any): any
+	local now = os.clock()
+	local moving = if classes then Kitchen.split(S.kitchen, t, classes, now) else t
+	if not moving then
+		return nil
+	end
+	if moving ~= t then
+		S.ticketGroup[moving.id] = S.ticketGroup[t.id]
+	end
+	local g, area, floor, rides, place = Food.orderAt(seat, specPlace)
+	local zone = area or Kitchen.lane(Food.FOOD, place) or (rides and Food.FOOD.RideZone)
+	if
+		not zone
+		or not Kitchen.rekey(
+			S.kitchen,
+			moving,
+			{ key = key, seat = seat, zone = zone, floor = floor, place = place },
+			now
+		)
+	then
+		return nil
+	end
+	S.ticketGroup[moving.id] = if moving.lane == Food.FOOD.Zone then g else Food.seatGroup(seat, g)
+	local job = moving.job
+	if job and job.kind == N.Job.Carry then
+		for _, s in S.servers do
+			if s.m.state == N.Server.ToTable and table.find(s.m.carry, job) then
+				s.since = nil -- its walk is planned again, to the new table
+			end
+		end
+	end
+	return moving
+end
+
+-- a player's CHECK (FoodBus.bill): a server brings it to the seat's table (Food.orderAt, by the seat's place from
+-- FoodBus.placeOf), a Bill job above every other job (Kit.Npc.Priority.Bill: a server walking to a lesser job or back to
+-- its post turns for it; its act presents the check). Posted in the table's area where a server covers it; else, on a
+-- ride-along floor (Kitchen.ride) whose ride-along area some server covers, in Kit.Food.Kitchen.RideZone with the floor
+-- to ride to (job.ride: its taker rides the service car up first, Staff's Riding). False where nobody can bring it
+local function bill(seat: any): boolean
+	local specPlace = if FoodBus.placeOf then select(2, (FoodBus.placeOf :: any)(seat)) else nil
+	local g, area, floor, rides = Food.orderAt(seat, specPlace)
+	local zone = if area and served[area] then area elseif rides then Food.FOOD.RideZone else nil
+	if not g or not zone then
+		return false
+	end
+	local key = N.Key.Bill .. g.key
+	S.visitGroup[key] = g
+	Service.drop(S.q, key)
+	Service.post(
+		S.q,
+		N.Job.Bill,
+		key,
+		zone,
+		os.clock(),
+		{ priority = C.Priority.Bill, ride = if zone ~= area then floor else nil }
+	)
+	return true
+end
+
+-- the kitchen's pass: delivered trays to the food runtime (a party record does not cross the event), an order's last
+-- tray sends its party Served; loads that ended go into the service lift's car where there is one
+function Food.deliver(tray: any, now: number, warm: boolean)
+	local owner = tray.owner
+	if S.partySet[owner] then
+		owner.fed = true
+		if tray.complete and not warm then
+			Machine.handle(owner, Event.Served, now, C, S.rng)
+		end
+	end
+	S.ticketGroup[tray.ticket] = nil
+	local out = table.clone(tray)
+	local ownerKind = typeof(owner)
+	out.owner = if ownerKind == "Instance" then owner else nil
+	FoodBus.Delivered:Fire(out)
+end
+
+function Food.kitchenStep(now: number)
+	local delivered, loaded = Kitchen.update(S.kitchen, now)
+	for _, tray in delivered do
+		Food.deliver(tray, now, false)
+	end
+	-- a warm-started party part-way through its stay has its meal on the table already (Kitchen.served), laid once
+	-- the food runtime is up to place it
+	if FoodBus.keyOf then
+		for _, p in S.parties do
+			if p.warmServe then
+				p.warmServe = nil
+				local spec = p.state == State.Stay and Food.foodSpec(p)
+				if spec then
+					for _, tray in Kitchen.served(S.kitchen, spec, now) do
+						Food.deliver(tray, now, true)
+					end
+				end
+			end
+		end
+	end
+	-- the service car (ServiceLift): a loaded tray goes on its rack, tried each step (load calls the car to the
+	-- kitchen until it stands open there; the ride is timed from boarding), and comes off at the pickup the same way;
+	-- a tray the ride timer arrived first, or one whose party left, comes off when the car next opens there
+	local lift = LifeLinks.liftCar()
+	if lift then
+		for _, t in loaded do
+			S.toLoad[t.id] = t.floor
+		end
+		for id, floor in table.clone(S.toLoad) do
+			local t = Kitchen.get(S.kitchen, id)
+			if not t or t.stage ~= N.Stage.Ride then
+				S.toLoad[id], S.rideLoad[id] = nil, nil
+			elseif t.rider ~= nil and not S.rideLoad[id] then
+				-- a ride-along tray waits for its rider's car (LifeWalkers.ride), so both ride in it
+				continue
+			else
+				local tray = S.trays[id] or (FoodBus.trayFor and (FoodBus.trayFor :: any)(id))
+				S.trays[id] = tray
+				local ok, on = pcall(lift.load, MAIN, floor, tray, tostring(id))
+				if ok and on then
+					S.toLoad[id], S.trays[id], S.rideLoad[id] = nil, nil, nil
+					S.aboard[id] = true
+					Kitchen.boarded(S.kitchen, id, now)
+				end
+			end
+		end
+		for id in S.aboard do
+			if not Kitchen.get(S.kitchen, id) then
+				S.toUnload[id] = true -- its party left: off the rack all the same
+			end
+		end
+		for id in table.clone(S.toUnload) do
+			local ok, tray = pcall(lift.unload, tostring(id))
+			if ok and tray then
+				tray:Destroy()
+				S.toUnload[id], S.aboard[id] = nil, nil
+			end
+		end
+	end
+	for id, tray in table.clone(S.trays) do
+		if not S.toLoad[id] then
+			tray:Destroy()
+			S.trays[id] = nil
+		end
+	end
+end
+
+-- the seated parties at a grill grill (FoodBus.npcGrill): a guest gestures each act, a laugh at a burn
+function Food.grillStep()
+	if not FoodBus.npcGrill then
+		return
+	end
+	for _, p in S.parties do
+		if p.grillKey == nil and p.group and (p.state == State.Wait or p.state == State.Stay) then
+			p.grillKey = FoodBus.keyOf(p.group.seats[1]) -- one seated before the grills were registered
+		end
+		if p.grillKey and (p.state == State.Wait or p.state == State.Stay) and #p.members > 0 then
+			for _, a in (FoodBus.npcGrill :: any)(p.grillKey, S.rng) do
+				local m = p.members[S.rng:NextInteger(1, #p.members)]
+				if m.npc and m.npc.humanoid.SeatPart then
+					local g = C.GrillAnim[a.kind]
+					overlay(m.npc, if type(g) == "table" then g[S.rng:NextInteger(1, #g)] else g)
+					m.nextActivity = os.clock() + C.GrillActTime
+				end
+			end
+		end
+	end
+end
+
+function Food.doorOf(r: Staffer): any
+	return if POSTS[r.entry.post].floor == LOWER
+		then LifePlaces.place(PICKUPS.ServiceLift, 1, 1).at
+		else LifePlaces.liftLoad()
+end
+
+function Food.freshMachine(r: Staffer)
+	r.m = Staff.new(r, r.m.role, r.m.zones, os.clock(), r.m.slots, r.m.trays)
+	r.since = r.m.since
+end
+
+local function clockIn(taker: any, role: string): string?
+	local free = {}
+	for _, r in S.servers do
+		if r.m and r.npc and not r.retired and not r.m.away then
+			table.insert(free, r)
+		end
+	end
+	local r = StaffBus.take(S.staffBook, taker, free, role)
+	if not r or r.retired then
+		return r and r.name
+	end
+	r.retired = true
+	Service.giveBack(S.q, r)
+	Food.freshMachine(r)
+	overlay(r.npc, nil)
+	local want: any = { kind = Want.Walk, points = { Food.doorOf(r) }, reach = C.SpotReach, reset = true }
+	r.want = want
+	task.spawn(function()
+		while r.retired and not want.done and S.alive do
+			task.wait(C.Tick)
+		end
+		if r.retired and r.npc.model.Parent then
+			hold(r.npc, true)
+			r.npc.model.Parent = S.parked
+		end
+	end)
+	return r.name
+end
+
+local function clockOut(taker: any)
+	local r = StaffBus.give(S.staffBook, taker)
+	if not r or not r.retired then
+		return
+	end
+	r.retired = false
+	if r.npc.model.Parent == S.parked then
+		NpcBody.enter(r.npc, facing(Food.doorOf(r), r.post.at), S.house)
+	end
+	hold(r.npc, false)
+	Food.freshMachine(r)
+	r.want = { kind = Want.Walk, points = { r.post.at }, reach = C.SpotReach, reset = true, face = r.post.face }
+end
+
+-- clocking in (StaffBus): the NPC walks to its floor's service door and is parked in ServerStorage till clock-out.
+-- At start: a player's order, ticket move and CHECK, the parked folder, clocking in and out
+function Food.init()
+	FoodBus.order = order
+	FoodBus.move = move
+	FoodBus.bill = bill
+	S.parked = Instance.new("Folder")
+	S.parked.Name = N.Inst.DalbitHouseParked
+	S.parked.Parent = ServerStorage
+	StaffBus.clockIn = clockIn
+	StaffBus.clockOut = clockOut
+end
+
+-- the parked folder goes with the house
+function Food.teardown()
+	S.parked:Destroy()
+end
+
+return Food

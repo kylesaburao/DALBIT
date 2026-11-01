@@ -141,7 +141,11 @@ its own scope.
   only at the builder's MOONLIGHT turn, so another turn's rebuild never picks up an unreleased change.
   Exception (the user, 2026-10-31): additive, gameplay-only Kit values (new keys or tables that no Build
   constructor reads, such as grill times or screen text) merge with their scripts at any time. Changing or
-  removing an existing Kit value, or adding one a constructor reads, still waits for the turn.
+  removing an existing Kit value that a constructor reads, or adding one a constructor reads, still waits for
+  the turn. A change to a value no constructor reads (for example appending to the client-only
+  `Kit.Display.EdgeButtons`) may merge with its script (the director, 2026-10-31, from the rule's reason: a
+  rebuild can't be affected by a value the build never reads). Grep `studio/build/Build` and `studio/context`
+  to confirm before merging.
 - **Keep `Workspace.README` current.** Its mirror `studio/Workspace.README.lua`
   and the module mirrors in `studio/build/` and `studio/context/` reach the
   place through Rojo when merged into main ([rojo.md](rojo.md)); never retype

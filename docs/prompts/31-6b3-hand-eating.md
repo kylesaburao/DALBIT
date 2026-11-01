@@ -156,10 +156,22 @@ until a builder frees up (its seams S1 to S3 and T are not dispatched). Owners:
 - MenuPanel.client.luau and MenuLayout (the director, 2026-10-31): b2's for 6b3. Every ordering point opens
   this one MENU panel, so the cards are one change there, with one shared card component that the MOON
   shop also uses.
+- Contract sign-off (b1, 2026-10-31): b1 has signed C1 (as reader), C2's keyed parts, C4, C5 and C6. Note for
+  b2: Grill v2's relative string requires (`require("./GrillPiece")`) are unverified in the place; check them on
+  the first Rojo sync.
 - TableItems.luau (the director, 2026-10-31): owned by b2 with Setting and SettingLayout, since it carries
   C1's spots.
 - Each builder runs its own sub-tasks in parallel through subagents. Play runs: b1 on TestPlace, b2 on
   TestPlace2; the combined run on TestPlace.
+- 6b3-F gate raise (the user, 2026-10-31): the 6b3-f helper's `--allow-raise` of +8 analyze diagnostics
+  (FoodDevices, FoodDishes, FoodDrinks, FoodModels) is not accepted: "Fix them, no raise". b2 types the
+  modules until the baseline is back at its count before the raise; 6b3-f merges only then.
+- 6b3-D tipsy walk speed (the user, 2026-10-31): "Much slower". At levels 3 (WOBBLY) and 4 (SPINNING) the
+  player's WalkSpeed drops far enough that the wobbly walk plays at its natural rate with planted feet: a
+  clear stagger. The speed is derived from the animation's stride (a Kit value), restored when the level drops.
+- 6b3-F MOON shop cards (the user, 2026-10-31): "Tap card, actions below". A shop card shows the item's model
+  (turning on hover), its name, the MOON price, and an OWNED or WORN mark when true; no − count + (items are
+  owned once). Tapping a card opens the BUY / GIFT (EQUIP for staff) row under the card grid, as today.
 
 1. Confirm with the user the split below and that tasks run in parallel. Assign an owner per task; this
    brief names no builders on purpose (the user). Give each builder the others' socket names and roles.

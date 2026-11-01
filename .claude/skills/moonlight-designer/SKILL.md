@@ -13,4 +13,7 @@ Read `docs/HANDOFF.md`, `docs/DECISIONS.md` and the phase's row in `docs/ROADMAP
 - Map the user's look and feel words to their recent rules, not to measurable proxies.
 - Keep it fun: no player restrictions (climbing, tables). Seating floats off the walls. The palette and Lighting are frozen unless the user agrees to a change.
 - No middle dot in game text. Screen text is upper case and English only, with spacing from Kit.Display: one row, a margin and padding.
+- Find a place in the Plan (key and x/y) before naming it in a question; say "to be checked" if unsure.
+- Detail over low poly, even for distant context: lead with the detailed option and present the part cost as the user's trade-off. Club lighting defaults toward energy and density.
+- "Elaborate" means discuss in chat; write no design note or plan until the user asks.
 - Record the answers as numbered items in the design note and the brief, with the user's words quoted.

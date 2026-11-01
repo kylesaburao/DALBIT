@@ -9,14 +9,33 @@ materials.
 - **Director** (asked to be, or continue as, the entry point that directs the
   phases and delegates them to builders): `docs/DIRECTOR.md`, then
   `docs/DIRECTOR-HANDOFF.md` (the live state). Update the latter when asked
-  to stop or before compacting.
-- **Builder** (given a phase brief): `docs/HANDOFF.md`, then
-  `docs/BUILDER.md`, then your brief.
+  to stop or before compacting. On taking the role: confirm MOONLIGHT through the MCP, ask the user how many
+  test places are open (zero is fine), start Rojo for each, then start the builders.
+- **Builder** (the director's `builder` subagent, `.claude/agents/builder.md`): a long-term orchestrator that
+  owns a topic area across phases. Read `docs/HANDOFF.md`, `docs/BUILDER.md`, your area file
+  `docs/builders/<name>.md`, then your brief.
 - **Anyone else**: `docs/HANDOFF.md`.
 
 Each role has a repo skill that gives a fresh reminder of its rules: `/moonlight-director`,
 `/moonlight-builder`, `/moonlight-designer`, `/moonlight-reviewer` and `/moonlight-playtest` (before any Play run). Invoke it when you take the role,
 after compaction, or when asked.
+
+## Builders and subagent roles
+
+- **Builders are the director's subagents**, one per open test place and never fewer than one ("1 moonlight +
+  >=0 test places has at least 1 builder"). Each owns a topic area (the map and the replacement procedure are in
+  `docs/builders/README.md`) and keeps its durable state in `docs/builders/<name>.md`. Builders never talk to the
+  user; the director asks every question. A subagent can't be compacted: a builder keeps its area until the user
+  asks the director to replace it, then a new builder of the same name takes over from its file.
+- **Subagent roles** (`.claude/agents/`), each enforcing its own rules:
+  - `builder`: orchestrates an area; spawns the roles below.
+  - `implementer`: every delegated code change, one per sub-task; enforces "Code quality" and the gate.
+  - `playtest` (Sonnet): every Play run, a new one each time.
+  - `studio-reader` (Sonnet): read-only Studio questions outside Play.
+  - `moonlight-writer`: one released MOONLIGHT write turn (expected diff, sibling build, trial diff, swap, gates);
+    stops on anything unexpected.
+  - `reviewer`: read-only reviews (the director's phase review, brief 32).
+  Simple work goes to Sonnet `general-purpose` helpers.
 
 Then open a topic doc only when your task needs it:
 `docs/ops/README.md` lists each one with when to open it.
@@ -36,6 +55,8 @@ Then open a topic doc only when your task needs it:
 - Code quality (`docs/ops/rules.md` "Code quality"): no magic strings (names come from a constant table),
   `--!strict` and typed APIs in new code, small composed modules, no globals; migrate older code when a
   task touches it. The code-quality gate enforces it.
+- `studio/build` merges to main only at its owner's MOONLIGHT turn, except Kit values no Build or context
+  constructor reads, which merge with their scripts (`docs/ops/rules.md` "When studio/build merges").
 - Things only the user can do (asset uploads, Roblox badges, ids to pass back) live in
   `USER_REQUIRED_ACTIONS.md`, which the director keeps current; builders report items to the
   director as they become ready.
@@ -77,7 +98,7 @@ folder's `tests/`; Rojo ignores them, and they run offline with `luau`.
 | `studio/services/ServerScriptService/DalbitFood` and `.../ReplicatedStorage/DalbitFood` | ServerScriptService.DalbitFood, ReplicatedStorage.DalbitFood | The food loop: menu and orders (Menu, MenuRules), tables and places (Tables, Setting, PlaceRules), eating (Eat, Interact), the grill (Grill), models (FoodModels, FoodRecipes, TableDetail), the MENU panel and tablet clients. Contract: `docs/detail-notes/6b/interfaces.md` |
 | `studio/services/.../DalbitBars` | ServerScriptService.DalbitBars (+ client) | Delivery at bar and tablet-place seats, and the champagne tower |
 | `studio/services/.../DalbitCeleb` | ServerScriptService.DalbitCeleb | Celebrity visits: rules, runtime, looks, photocards, prompts |
-| `studio/npc` | ServerScriptService.DalbitNpcs (+ ReplicatedStorage.DalbitNpcs) | NPC parties and staff. `Life.server.luau` is the controller; `Machine` is a party's states; `Seating`/`SeatGroups`/`Claims` are seats and reservations; `Service`/`Staff`/`Kitchen` are jobs; `NpcWalk`/`NpcManners`/`NpcFormation` are walking; looks are `NpcLooks`/`Garments`; clients are the seat prompt, host desk panel and party HUD |
+| `studio/npc` | ServerScriptService.DalbitNpcs (+ ReplicatedStorage.DalbitNpcs) | NPC parties and staff. `Life.server.luau` is thin wiring over the `Life*` modules (`LifeController` the tick, `LifeState` the shared state); `Machine` is a party's states; `Seating`/`SeatGroups`/`Claims` are seats and reservations; `Service`/`Staff`/`Kitchen` are jobs; `NpcWalk`/`NpcManners`/`NpcFormation` are walking; looks are `NpcLooks`/`Garments`; clients are the seat prompt, host desk panel and party HUD |
 | `studio/lifts` | ServerScriptService.DalbitLifts (+ client) | The six lifts and the service lift: dispatch, rides, displays and the lift HUD |
 | `studio/club` | ServerScriptService.DalbitClub (+ client) | ECLIPSE: club NPCs, DJs and cues, dances, the rig and lights, the DANCE HUD, glowsticks, the camera shake |
 | `studio/player` | ServerScriptService.DalbitPlayer (+ client) | Player features: settings and the mixer, sprint, emotes and the wheel, dance sessions, photo mode, events (folding into MOON in 6c1), the updraft, the shared HUD helpers (`HudText`, `EdgeSlot`) |
