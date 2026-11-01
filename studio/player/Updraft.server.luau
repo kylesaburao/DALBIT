@@ -26,8 +26,10 @@ local context = ServerStorage:WaitForChild("DalbitContext")
 local SkyGardenPlan = require(context:WaitForChild("SkyGardenPlan"))
 local DistrictPlan = require(context:WaitForChild("DistrictPlan"))
 local folder = ReplicatedStorage:WaitForChild("DalbitPlayer")
+local Names = require(folder:WaitForChild("UpdraftNames"))
 local Rules = require(folder:WaitForChild("UpdraftRules"))
 local U = Kit.Updraft
+local KIND = Rules.Kind
 
 local ORIGIN = Kit.world(0, 0, 0)
 local EAST, NORTH, UP = Kit.world(1, 0, 0) - ORIGIN, Kit.world(0, 1, 0) - ORIGIN, Kit.world(0, 0, 1) - ORIGIN
@@ -41,12 +43,12 @@ end
 
 -- ---------------------------------------------------------------- publish
 local old = folder:FindFirstChild(U.Config)
-if old then
+if old ~= nil then
 	old:Destroy()
 end
 local config = Instance.new("Configuration")
 config.Name = U.Config
-config:SetAttribute("NetBottom", NET_BOTTOM)
+config:SetAttribute(Names.Attr.NetBottom, NET_BOTTOM)
 local edgeConfigs = {}
 for _, e in edges do
 	local c = Instance.new("Configuration")
@@ -74,7 +76,7 @@ local function built(path: string): boolean
 	local inst: Instance? = workspace
 	for _, name in string.split(path, ".") do
 		inst = (inst :: Instance):FindFirstChild(name)
-		if not inst then
+		if inst == nil then
 			return false
 		end
 	end
@@ -116,7 +118,7 @@ local state = {} -- player -> { inZone, busyUntil (its gust's end: UpdraftRules.
 
 local function stateOf(p: Player)
 	local s = state[p]
-	if not s then
+	if s == nil then
 		s = { inZone = false, busyUntil = 0 }
 		state[p] = s
 	end
@@ -128,16 +130,16 @@ local function scan()
 	local now = os.clock()
 	for _, p in Players:GetPlayers() do
 		local model = p.Character
-		local humanoid = model and model:FindFirstChildOfClass("Humanoid")
-		local root = humanoid and humanoid.RootPart
-		if not (model and humanoid and root) or humanoid.Health <= 0 then
+		local humanoid = if model ~= nil then model:FindFirstChildOfClass(Names.Class.Humanoid) else nil
+		local root = if humanoid ~= nil then humanoid.RootPart else nil
+		if model == nil or humanoid == nil or root == nil or humanoid.Health <= 0 then
 			state[p] = nil
 			continue
 		end
 		local s = stateOf(p)
 		local x, y, z = toPlan(root.Position)
 		local zone = Rules.zoneOf(edges, U, x, y, z, NET_BOTTOM, humanoid.HipHeight + root.Size.Y / 2)
-		if not zone then
+		if zone == nil then
 			s.inZone, s.netSince = false, nil
 			continue
 		end
@@ -145,16 +147,16 @@ local function scan()
 			gust(model, zone.kind)
 		end
 		s.inZone = true
-		if zone.kind == "Band" then
+		if zone.kind == KIND.Band then
 			s.netSince = nil
 			continue
 		end
 		s.netSince = s.netSince or now
-		local grace = if zone.kind == "Direct" then U.NetLatency else U.NetGrace
+		local grace = if zone.kind == KIND.Direct then U.NetLatency else U.NetGrace
 		if now - s.netSince >= grace and now >= s.busyUntil + U.NetLatency then
 			stand(p, model, humanoid, root, zone)
-			if Rules.announce(s, "Direct", now, U) then
-				gust(model, "Direct")
+			if Rules.announce(s, KIND.Direct, now, U) then
+				gust(model, KIND.Direct)
 			end
 			s.netSince = nil
 		end
@@ -164,9 +166,14 @@ end
 -- a client's own Direct set-down: its gust, once per carry like any other
 request.OnServerEvent:Connect(function(p: Player)
 	local model = p.Character
-	local humanoid = model and model:FindFirstChildOfClass("Humanoid")
-	if model and humanoid and humanoid.Health > 0 and Rules.announce(stateOf(p), "Direct", os.clock(), U) then
-		gust(model, "Direct")
+	local humanoid = if model ~= nil then model:FindFirstChildOfClass(Names.Class.Humanoid) else nil
+	if
+		model ~= nil
+		and humanoid ~= nil
+		and humanoid.Health > 0
+		and Rules.announce(stateOf(p), KIND.Direct, os.clock(), U)
+	then
+		gust(model, KIND.Direct)
 	end
 end)
 

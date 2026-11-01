@@ -60,7 +60,7 @@
 -- Sizes are px at ReferenceHeight under a UIScale of the HUD scale (the viewport's height over ReferenceHeight, clamped
 -- to MinScale..MaxScale).
 -- Values: ReplicatedStorage.DalbitPlayer.Moon (Kit.MoonPanel) and .Events (Kit.Events); the look:
--- ReplicatedStorage.DalbitDisplay.
+-- ReplicatedStorage.DalbitDisplay. Names: MoonNames (those Configurations), MoonRules.Ring (the disc's ring states).
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.MoonHud. Mirror of
 -- studio/player/client/MoonHud.client.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -74,11 +74,13 @@ local TweenService = game:GetService("TweenService")
 
 local player = Players.LocalPlayer
 local folder = script.Parent
-local config = folder:WaitForChild("Moon")
-local events = folder:WaitForChild("Events")
+local MoonNames = require(folder:WaitForChild("MoonNames"))
+local config = folder:WaitForChild(MoonNames.Config.Moon)
+local events = folder:WaitForChild(MoonNames.Config.Events)
 local display = ReplicatedStorage:WaitForChild("DalbitDisplay")
 local skyFolder = ReplicatedStorage:WaitForChild("DalbitSky")
 local sync = ReplicatedStorage:WaitForChild("SkySync")
+-- the modules by their own names, written out so the type checker resolves each require
 local MoonRules = require(folder:WaitForChild("MoonRules"))
 local EventsRules = require(folder:WaitForChild("EventsRules"))
 local EdgeSlot = require(folder:WaitForChild("EdgeSlot"))
@@ -86,50 +88,43 @@ local HudText = require(folder:WaitForChild("HudText"))
 local SettingsRules = require(folder:WaitForChild("SettingsRules"))
 local ProfileState = require(folder:WaitForChild("ProfileState"))
 local rainLevel = require(skyFolder:WaitForChild("RainLevel"))
+local RING = MoonRules.Ring
 
-local function cfg(name: string): any
-	return config:GetAttribute(name)
+-- a Configuration's attributes read by name, as a table (V.Buy is the Buy attribute)
+local function attributes(inst): any
+	return setmetatable({}, {
+		__index = function(_, name)
+			return inst:GetAttribute(name)
+		end,
+	})
 end
-local function ev(name: string): any
-	return events:GetAttribute(name)
-end
-local function look(name: string): any
-	return display:GetAttribute(name)
-end
--- Kit.MoonPanel read by name (MoonRules' words and sizes, the spacing EdgeSlot and SettingsRules read) and Kit.Events
--- (the EVENTS tab's words and formats, EventsRules')
-local V = setmetatable({}, {
-	__index = function(_, name)
-		return cfg(name)
-	end,
-})
-local E = setmetatable({}, {
-	__index = function(_, name)
-		return ev(name)
-	end,
-})
+-- Kit.MoonPanel (MoonRules' words and sizes, the spacing EdgeSlot and SettingsRules read), Kit.Events (the EVENTS tab's
+-- words and formats, EventsRules') and Kit.Display (the look), each read by name
+local V = attributes(config)
+local E = attributes(events)
+local D = attributes(display)
 
-local EVENT, LOCK = ev("EventAttribute"), ev("LockAttribute")
-local COUNT_ATTR, DARK = ev("CountAttribute"), ev("DarkAttribute")
-local SCHEDULE_COUNT: number = ev("ScheduleCount")
-local REDUCE: string = cfg("ReduceMotion")
-local BANNER: string = cfg("BannerAttribute")
-local EDGE: string, PRESENCE: string, SELF: string = look("EdgeButtons"), look("EdgePresence"), cfg("EdgeSelf")
-local EDGE_OPEN: string = look("EdgeOpenAttribute")
-local TABS: { string } = string.split(cfg("Tabs"), ",")
-local ALWAYS: string = cfg("EventsTab")
-local GAP: number = cfg("RequestGap")
-local SETTLE_FRAMES: number = cfg("ScrollSettleFrames")
+local EVENT, LOCK = E.EventAttribute, E.LockAttribute
+local COUNT_ATTR, DARK = E.CountAttribute, E.DarkAttribute
+local SCHEDULE_COUNT: number = E.ScheduleCount
+local REDUCE: string = V.ReduceMotion
+local BANNER: string = V.BannerAttribute
+local EDGE: string, PRESENCE: string, SELF: string = D.EdgeButtons, D.EdgePresence, V.EdgeSelf
+local EDGE_OPEN: string = D.EdgeOpenAttribute
+local TABS: { string } = string.split(V.Tabs, ",")
+local ALWAYS: string = V.EventsTab
+local GAP: number = V.RequestGap
+local SETTLE_FRAMES: number = V.ScrollSettleFrames
 -- screen px per CanvasPosition unit: CanvasPosition counts the ScrollingFrame's own screen px, as its
 -- AbsoluteCanvasSize and AbsoluteWindowSize do, the HUD's UIScale already in them
 local CANVAS_PX = 1
 
 -- ---------------------------------------------------------------- the look (Kit.Display)
-local RING_WIDTH: number = look("RingWidth")
+local RING_WIDTH: number = D.RingWidth
 local ROUND = UDim.new(0.5, 0) -- a full round: the disc, chips and the toast's pill
-local CARD_CORNER = UDim.new(0, cfg("CornerRadius"))
-local panelPad: number, sectionGap: number, rowGap: number = cfg("PanelPadding"), cfg("SectionGap"), cfg("RowGap")
-local labelH: number, chipH: number = cfg("LabelHeight"), cfg("ChipHeight")
+local CARD_CORNER = UDim.new(0, V.CornerRadius)
+local panelPad: number, sectionGap: number, rowGap: number = V.PanelPadding, V.SectionGap, V.RowGap
+local labelH: number, chipH: number = V.LabelHeight, V.ChipHeight
 local LEFT, RIGHT, CENTRE = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
 
 local function corner(inst: GuiObject, radius: UDim)
@@ -168,24 +163,24 @@ local gui = Instance.new("ScreenGui")
 gui.Name = "DalbitMoon"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = false -- the screen under the topbar, as the other edge discs' GUIs
-gui.DisplayOrder = cfg("DisplayOrder")
+gui.DisplayOrder = V.DisplayOrder
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
 -- the MOON disc
 local disc = HudText.new("TextButton") :: TextButton
 disc.Name = "Disc"
 disc.AnchorPoint = Vector2.new(1, 0.5)
-disc.BackgroundColor3 = look("Glass")
-disc.BackgroundTransparency = look("GlassTransparency")
+disc.BackgroundColor3 = D.Glass
+disc.BackgroundTransparency = D.GlassTransparency
 disc.BorderSizePixel = 0
 corner(disc, ROUND)
-local discWord = HudText.new("TextLabel", disc, { text = cfg("ButtonText"), role = "Secondary", size = "Label" })
+local discWord = HudText.new("TextLabel", disc, { text = V.ButtonText, role = "Secondary", size = "Label" })
 discWord.Size = UDim2.fromScale(1, 1)
 local discRing = HudText.ring(disc, "Rest")
 disc.Parent = gui
 
 -- the panel beside it, at the HUD scale: the header, an edge line, the tab's body
-local panelW: number = cfg("PanelWidth")
+local panelW: number = V.PanelWidth
 local panel = Instance.new("Frame")
 panel.Name = "Panel"
 panel.AnchorPoint = Vector2.new(1, 0)
@@ -234,16 +229,22 @@ local function rule(parent: Instance): Frame
 	r.AnchorPoint = Vector2.new(0, 0.5)
 	r.Position = UDim2.fromScale(0, 0.5)
 	r.Size = UDim2.new(1, 0, 0, RING_WIDTH)
-	r.BackgroundColor3 = look("GlassEdge")
-	r.BackgroundTransparency = look("GlassEdgeTransparency")
+	r.BackgroundColor3 = D.GlassEdge
+	r.BackgroundTransparency = D.GlassEdgeTransparency
 	r.BorderSizePixel = 0
 	r.Parent = g
 	return g
 end
 -- A label across row `f` (less `room` px at its right), aligned to `side`, at LabelTextSize in `role`, with `words`
 -- (in their own case with a HudText.Keep reason `keep`).
-local function label(f: GuiObject, side: Enum.TextXAlignment, role: string, words: string, room: number?,
-	keep: string?): TextLabel
+local function label(
+	f: GuiObject,
+	side: Enum.TextXAlignment,
+	role: string,
+	words: string,
+	room: number?,
+	keep: string?
+): TextLabel
 	local t = HudText.new("TextLabel", f, { text = words, size = "Label", role = role, keep = keep })
 	t.Size = UDim2.new(1, -(room or 0), 1, 0)
 	t.TextXAlignment = side
@@ -265,8 +266,8 @@ end
 local function chip(parent: Instance?, words: string, w: number, keep: string?): (TextButton, UIStroke)
 	local c = HudText.new("TextButton", nil, { text = words, role = "Secondary", keep = keep }) :: TextButton
 	c.Size = UDim2.fromOffset(w, chipH)
-	c.BackgroundColor3 = look("Button")
-	c.BackgroundTransparency = look("ButtonTransparency")
+	c.BackgroundColor3 = D.Button
+	c.BackgroundTransparency = D.ButtonTransparency
 	c.BorderSizePixel = 0
 	corner(c, ROUND)
 	local ring = HudText.ring(c, "Rest")
@@ -298,14 +299,14 @@ totalWord.Size = UDim2.fromScale(1, 1)
 totalWord.TextXAlignment = LEFT
 totalRow.Visible = false
 -- PROFILE UNAVAILABLE stands in the total's row, as tall, so the header keeps its height when State arrives
-local unavailable = label(row(header, chipH), LEFT, "Disabled", cfg("Unavailable"))
-local savingOff = note(header, "Secondary", cfg("SavingOff"))
+local unavailable = label(row(header, chipH), LEFT, "Disabled", V.Unavailable)
+local savingOff = note(header, "Secondary", V.SavingOff)
 savingOff.Parent.Visible = false
 local tabRow = row(header, chipH)
 list(tabRow, rowGap, true)
 local tabChips: { [string]: { chip: TextButton, ring: UIStroke } } = {}
 for _, name in TABS do
-	local c, ring = chip(nil, cfg("Tab_" .. name), 0)
+	local c, ring = chip(nil, V["Tab_" .. name], 0)
 	place(c, tabRow)
 	tabChips[name] = { chip = c, ring = ring }
 end
@@ -322,8 +323,8 @@ body.CanvasSize = UDim2.new()
 body.AutomaticCanvasSize = Enum.AutomaticSize.Y
 body.ScrollingDirection = Enum.ScrollingDirection.Y
 body.ScrollBarThickness = 0 -- RingWidth only while the screen cuts the panel short (placePanel)
-body.ScrollBarImageColor3 = look("RingRest")
-body.ScrollBarImageTransparency = look("RingRestTransparency")
+body.ScrollBarImageColor3 = D.RingRest
+body.ScrollBarImageTransparency = D.RingRestTransparency
 place(body, panel)
 padTwo(body, panelPad, true)
 local bodyLayout = list(body, 0)
@@ -369,7 +370,7 @@ end
 -- in order, at most one each RequestGap (the server applies no more), so a quick BUY then GIFT both go
 local outbox, lastSent, sending = {}, -math.huge, false
 local function send(...)
-	if not request then
+	if request == nil then
 		return
 	end
 	table.insert(outbox, table.pack(...))
@@ -384,7 +385,7 @@ local function send(...)
 				task.wait(wait)
 			end
 			local a = table.remove(outbox, 1)
-			if request then
+			if request ~= nil then
 				request:FireServer(table.unpack(a, 1, a.n))
 			end
 			lastSent = os.clock()
@@ -419,8 +420,8 @@ local function sections(b: Frame): () -> Frame
 end
 
 local function renderShop(b: Frame)
-	if not (catalogue and priceW and actionW) then
-		note(b, "Disabled", cfg("Unavailable"))
+	if catalogue == nil or priceW == nil or actionW == nil then
+		note(b, "Disabled", V.Unavailable)
 		return
 	end
 	local nextSection = sections(b)
@@ -441,47 +442,53 @@ local function renderShop(b: Frame)
 		if picked and scrollItem == r.item then
 			scrollRow = f
 		end
-		local name = HudText.new("TextButton", f, { text = r.name, size = "Label",
-			role = if picked then "Primary" elseif r.gift then "Secondary" else "Disabled" }) :: TextButton
+		local name = HudText.new("TextButton", f, {
+			text = r.name,
+			size = "Label",
+			role = if picked then "Primary" elseif r.gift then "Secondary" else "Disabled",
+		}) :: TextButton
 		name.BackgroundTransparency = 1
 		name.Size = UDim2.new(1, -(priceW + rowGap), 1, 0)
 		name.TextXAlignment = LEFT
 		name.Activated:Connect(pick)
-		rightChip(f, r.chip, priceW, if not r.buy then "Disabled" elseif picked then "Lit" else "Rest").Activated
-			:Connect(pick)
+		rightChip(f, r.chip, priceW, if not r.buy then "Disabled" elseif picked then "Lit" else "Rest").Activated:Connect(
+			pick
+		)
 		if not picked then
 			continue
 		end
 		-- the tapped item's BUY and GIFT (and EQUIP for STAFF, lit while worn), and the gift picker while open
 		local act = row(sec, chipH)
 		if r.equip then
-			rightChip(act, cfg("Equip"), actionW, if r.worn then "Lit" else "Rest", 2 * (actionW + rowGap)).Activated
-				:Connect(function()
+			rightChip(act, V.Equip, actionW, if r.worn then "Lit" else "Rest", 2 * (actionW + rowGap)).Activated:Connect(
+				function()
 					send("Equip", r.slot, if r.worn then nil else r.item)
-				end)
+				end
+			)
 		end
-		rightChip(act, cfg("Buy"), actionW, if r.buy then "Rest" else "Disabled", actionW + rowGap).Activated
-			:Connect(function()
+		rightChip(act, V.Buy, actionW, if r.buy then "Rest" else "Disabled", actionW + rowGap).Activated:Connect(
+			function()
 				if r.buy then
 					send("Buy", r.item)
 				end
-			end)
-		rightChip(act, cfg("Gift"), actionW, if not r.gift then "Disabled" elseif giftFor == r.item then "Lit" else "Rest")
-			.Activated:Connect(function()
-				if r.gift then
-					giftFor = if giftFor == r.item then nil else r.item
-					render()
-				end
-			end)
+			end
+		)
+		local giftState = if not r.gift then "Disabled" elseif giftFor == r.item then "Lit" else "Rest"
+		rightChip(act, V.Gift, actionW, giftState).Activated:Connect(function()
+			if r.gift then
+				giftFor = if giftFor == r.item then nil else r.item
+				render()
+			end
+		end)
 		if giftFor == r.item then
-			note(sec, "Secondary", cfg("GiftHeading"))
+			note(sec, "Secondary", V.GiftHeading)
 			local people = {}
 			for _, p in Players:GetPlayers() do
 				table.insert(people, { id = p.UserId, name = p.DisplayName })
 			end
 			local targets = MoonRules.giftTargets(people, player.UserId)
 			if #targets == 0 then
-				note(sec, "Disabled", cfg("NoPlayers"))
+				note(sec, "Disabled", V.NoPlayers)
 			end
 			for _, p in targets do
 				local c, ring = chip(nil, p.name, 0, HudText.Keep.Typed) -- a DisplayName, as its player typed it
@@ -499,13 +506,13 @@ local function renderShop(b: Frame)
 end
 
 local function renderOwned(b: Frame)
-	if not (catalogue and actionW) then
-		note(b, "Disabled", cfg("Unavailable"))
+	if catalogue == nil or actionW == nil then
+		note(b, "Disabled", V.Unavailable)
 		return
 	end
 	local rows = MoonRules.owned(catalogue, view :: MoonRules.View, V)
 	if #rows == 0 then
-		note(b, "Secondary", cfg("NothingOwned"))
+		note(b, "Secondary", V.NothingOwned)
 		return
 	end
 	local nextSection = sections(b)
@@ -519,7 +526,7 @@ local function renderOwned(b: Frame)
 		local f = row(sec, chipH)
 		label(f, LEFT, if r.worn then "Primary" else "Secondary", r.name, if r.equip then actionW + rowGap else 0)
 		if r.equip then
-			rightChip(f, cfg("Equip"), actionW, if r.worn then "Lit" else "Rest").Activated:Connect(function()
+			rightChip(f, V.Equip, actionW, if r.worn then "Lit" else "Rest").Activated:Connect(function()
 				send("Equip", r.slot, if r.worn then nil else r.item)
 			end)
 		end
@@ -540,11 +547,16 @@ end
 
 local function renderAlbum(b: Frame)
 	local character = player.Character
-	local held = character and MoonRules.heldCard(character:GetAttribute(cfg("HeldKindAttribute")),
-		character:GetAttribute(cfg("HeldItemAttribute")), V)
+	local held = if character ~= nil
+		then MoonRules.heldCard(
+			character:GetAttribute(V.HeldKindAttribute),
+			character:GetAttribute(V.HeldItemAttribute),
+			V
+		)
+		else nil
 	local album = MoonRules.album(stars, view :: MoonRules.View, held, V)
 	if #album == 0 then
-		note(b, "Secondary", cfg("NothingOwned"))
+		note(b, "Secondary", V.NothingOwned)
 		return
 	end
 	local cardW, cardH = MoonRules.grid(panelW - 2 * panelPad, V) -- centred, any slack split either side
@@ -562,7 +574,7 @@ local function renderAlbum(b: Frame)
 		local g = Instance.new("UIGridLayout")
 		g.CellSize = UDim2.fromOffset(cardW, cardH)
 		g.CellPadding = UDim2.fromOffset(rowGap, rowGap)
-		g.FillDirectionMaxCells = cfg("AlbumColumns")
+		g.FillDirectionMaxCells = V.AlbumColumns
 		g.HorizontalAlignment = Enum.HorizontalAlignment.Center
 		g.SortOrder = Enum.SortOrder.LayoutOrder
 		g.Parent = grid
@@ -572,8 +584,8 @@ local function renderAlbum(b: Frame)
 				picked = c
 			end
 			local card = HudText.new("TextButton", nil, { text = "" }) :: TextButton
-			card.BackgroundColor3 = look("Button")
-			card.BackgroundTransparency = look("ButtonTransparency")
+			card.BackgroundColor3 = D.Button
+			card.BackgroundTransparency = D.ButtonTransparency
 			card.BorderSizePixel = 0
 			corner(card, CARD_CORNER)
 			HudText.ring(card, if not c.collected then "Disabled" elseif c.id == pickedCard then "Lit" else "Rest")
@@ -583,9 +595,9 @@ local function renderAlbum(b: Frame)
 			face.HorizontalAlignment = Enum.HorizontalAlignment.Center
 			place(card, grid)
 			if not c.collected then
-				cardWords(card, "Disabled", cfg("Missing"))
+				cardWords(card, "Disabled", V.Missing)
 			else
-				cardWords(card, "Primary", if flipped[c.id] then cfg("Collected") else c.name)
+				cardWords(card, "Primary", if flipped[c.id] then V.Collected else c.name)
 				local under = if flipped[c.id] then c.date else c.group
 				if under then
 					cardWords(card, "Secondary", under)
@@ -601,10 +613,10 @@ local function renderAlbum(b: Frame)
 		end
 	end
 	-- the tapped card's HOLD: lit while it is in hand; a tap puts it away
-	if picked and actionW then
+	if picked ~= nil and actionW ~= nil then
 		local f = row(nextSection(), chipH)
 		label(f, LEFT, "Primary", picked.name, actionW + rowGap)
-		rightChip(f, cfg("Hold"), actionW, if picked.held then "Lit" else "Rest").Activated:Connect(function()
+		rightChip(f, V.Hold, actionW, if picked.held then "Lit" else "Rest").Activated:Connect(function()
 			send("Hold", if picked.held then nil else picked.id)
 		end)
 	end
@@ -635,15 +647,15 @@ local function scheduled(): { { night: string, when: string } }?
 	if type(nightCount) ~= "number" then
 		return nil
 	end
-	return EventsRules.schedule(nightCount, sync:GetAttribute(DARK) == true, ev("Cadence"), SCHEDULE_COUNT, E)
+	return EventsRules.schedule(nightCount, sync:GetAttribute(DARK) == true, E.Cadence, SCHEDULE_COUNT, E)
 end
 local function crowdLevel(): any -- Kit.Npc.Crowd's attribute (written by the server), nil while absent
-	local f = ReplicatedStorage:FindFirstChild(ev("CrowdFolder"))
-	local c = f and f:FindFirstChild(ev("CrowdName"))
-	return c and c:GetAttribute(ev("CrowdAttribute"))
+	local f = ReplicatedStorage:FindFirstChild(E.CrowdFolder)
+	local c = if f ~= nil then f:FindFirstChild(E.CrowdName) else nil
+	return if c ~= nil then c:GetAttribute(E.CrowdAttribute) else nil
 end
 local function playerCount(): string
-	return string.format(ev("PlayersFormat"), #Players:GetPlayers())
+	return string.format(E.PlayersFormat, #Players:GetPlayers())
 end
 local function clock(): string
 	return EventsRules.clock(Lighting.ClockTime, E)
@@ -652,30 +664,30 @@ local function weather(): string
 	return EventsRules.weather(rainLevel(sync, workspace:GetServerTimeNow()), E)
 end
 local function crowd(): string
-	return EventsRules.crowd(crowdLevel(), ev("CrowdLevels"), ev("CrowdDefault"))
+	return EventsRules.crowd(crowdLevel(), E.CrowdLevels, E.CrowdDefault)
 end
 
 -- EVENT: the state on the heading; STARTED BY over when it ends (a value alone on its row), both only while on
 local eventSection = box(eventsBox, rowGap)
 local firstStatus = status()
 local whileOn = EventsRules.status(true, true, E) -- the rows' words while off, hidden until an event is on
-local _, eventState = line(eventSection, ev("EventHeading"), "Primary", firstStatus.state)
-local sourceRow, sourceValue = line(eventSection, ev("SourceLabel"), "Secondary", firstStatus.source or whileOn.source)
+local _, eventState = line(eventSection, E.EventHeading, "Primary", firstStatus.state)
+local sourceRow, sourceValue = line(eventSection, E.SourceLabel, "Secondary", firstStatus.source or whileOn.source)
 local endsRow = row(eventSection, labelH)
 local endsValue = label(endsRow, RIGHT, "Primary", firstStatus.ends or whileOn.ends)
 -- SCHEDULE: the cadence on the heading; one row per event night, made with its words once the night count arrives
 rule(eventsBox)
 local scheduleSection = box(eventsBox, rowGap)
-line(scheduleSection, ev("ScheduleHeading"), "Primary", string.format(ev("Every"), ev("Cadence")))
+line(scheduleSection, E.ScheduleHeading, "Primary", string.format(E.Every, E.Cadence))
 local nights, whens = {}, {}
 -- SERVER: the players, the time, the weather and the crowd as they stand now
 rule(eventsBox)
 local serverSection = box(eventsBox, rowGap)
-note(serverSection, "Primary", ev("ServerHeading"))
-local _, playersValue = line(serverSection, ev("PlayersLabel"), "Secondary", playerCount())
-local _, timeValue = line(serverSection, ev("TimeLabel"), "Secondary", clock())
-local _, weatherValue = line(serverSection, ev("WeatherLabel"), "Secondary", weather())
-local _, crowdValue = line(serverSection, ev("CrowdLabel"), "Secondary", crowd())
+note(serverSection, "Primary", E.ServerHeading)
+local _, playersValue = line(serverSection, E.PlayersLabel, "Secondary", playerCount())
+local _, timeValue = line(serverSection, E.TimeLabel, "Secondary", clock())
+local _, weatherValue = line(serverSection, E.WeatherLabel, "Secondary", weather())
+local _, crowdValue = line(serverSection, E.CrowdLabel, "Secondary", crowd())
 
 local function refreshEvents()
 	local now = status()
@@ -688,7 +700,7 @@ local function refreshEvents()
 		HudText.text(endsValue, now.ends)
 	end
 	local rows = scheduled()
-	if rows then
+	if rows ~= nil then
 		for i, r in rows do
 			if nights[i] then
 				HudText.text(nights[i], r.night)
@@ -715,7 +727,7 @@ local function drawHeader()
 	totalRow.Visible = ready
 	unavailable.Parent.Visible = not ready
 	savingOff.Parent.Visible = ready and not (view :: MoonRules.View).saving
-	if view then
+	if view ~= nil then
 		HudText.text(totalWord, MoonRules.total(view.balance, V))
 	end
 	shown = MoonRules.tab(chosen, TABS, ready, ALWAYS)
@@ -739,7 +751,7 @@ function render()
 	local b = tabBoxes[shown]
 	clear(b)
 	scrollRow = nil
-	if view and renderers[shown] then
+	if view ~= nil and renderers[shown] ~= nil then
 		renderers[shown](b)
 	end
 	if scrollRow then
@@ -753,36 +765,42 @@ end
 -- after SETTLE_FRAMES with the row drawn, the body scrolls (MoonRules.scrollTo). A redraw draws the row anew and the
 -- watch reads it there.
 local function stopSettling()
-	if settling then
+	if settling ~= nil then
 		settling:Disconnect()
 		settling = nil
 	end
 end
 function settle()
-	if settling then
+	if settling ~= nil then
 		return
 	end
 	local was: MoonRules.Reading? = nil
 	local frames = 0
 	settling = RunService.Heartbeat:Connect(function()
-		local target, box = scrollRow, shown and tabBoxes[shown]
-		if not (open and scrollItem) then
+		local target = scrollRow
+		local tabBox = if shown ~= nil then tabBoxes[shown] else nil
+		if not open or scrollItem == nil then
 			stopSettling()
 			return
 		end
-		if not (target and target.Parent and box) then
+		if target == nil or target.Parent == nil or tabBox == nil then
 			was = nil
 			return
 		end
-		local now = { at = target.AbsolutePosition.Y - box.AbsolutePosition.Y, canvas = body.AbsoluteCanvasSize.Y,
-			window = body.AbsoluteWindowSize.Y }
+		local now = {
+			at = target.AbsolutePosition.Y - tabBox.AbsolutePosition.Y,
+			canvas = body.AbsoluteCanvasSize.Y,
+			window = body.AbsoluteWindowSize.Y,
+		}
 		frames += 1
 		if not MoonRules.settled(was, now) and frames < SETTLE_FRAMES then
 			was = now
 			return
 		end
-		body.CanvasPosition = Vector2.new(0, MoonRules.scrollTo(target.AbsolutePosition.Y, box.AbsolutePosition.Y,
-			now.canvas, now.window, CANVAS_PX))
+		body.CanvasPosition = Vector2.new(
+			0,
+			MoonRules.scrollTo(target.AbsolutePosition.Y, tabBox.AbsolutePosition.Y, now.canvas, now.window, CANVAS_PX)
+		)
 		scrollItem = nil
 		stopSettling()
 	end)
@@ -805,25 +823,30 @@ local pulse: Tween? = nil
 local ringShown: string? = nil
 local welcomeEnds = -math.huge -- os.clock when the welcome pulse ends
 local welcomed = false -- the welcome pulses once a session
-local BREATH = TweenInfo.new(cfg("PulsePeriod") / 2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+local BREATH = TweenInfo.new(V.PulsePeriod / 2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
 
 -- the ring's state (MoonRules.ring): Rest and Lit are Kit.Display's ring roles; Pulse is Lit, breathing to PulseDepth
 -- (Kit.Events' own depth, between the Lit and Rest roles' transparencies)
 local function ring()
-	local state = MoonRules.ring(open, sync:GetAttribute(EVENT) == true, os.clock() < welcomeEnds,
-		player:GetAttribute(REDUCE) == true)
+	local state = MoonRules.ring(
+		open,
+		sync:GetAttribute(EVENT) == true,
+		os.clock() < welcomeEnds,
+		player:GetAttribute(REDUCE) == true
+	)
 	if state == ringShown then
 		return
 	end
 	ringShown = state
-	if pulse then
+	if pulse ~= nil then
 		pulse:Cancel()
 		pulse = nil
 	end
-	HudText.ringRole(discRing, if state == "Rest" then "Rest" else "Lit")
-	if state == "Pulse" then
-		pulse = TweenService:Create(discRing, BREATH, { Transparency = cfg("PulseDepth") })
-		pulse:Play()
+	HudText.ringRole(discRing, if state == RING.Rest then "Rest" else "Lit")
+	if state == RING.Pulse then
+		local breath = TweenService:Create(discRing, BREATH, { Transparency = V.PulseDepth })
+		breath:Play()
+		pulse = breath
 	end
 end
 ring()
@@ -835,23 +858,23 @@ local shownToast: CanvasGroup? = nil -- the toast on screen
 -- (MoonRules.toastX)
 local function placeToast()
 	local pill = shownToast
-	if not pill then
+	if pill == nil then
 		return
 	end
 	local w = pill.Size.X.Offset * hudScale
 	-- the panel's left edge: its right edge (AnchorPoint 1) less its width at the HUD scale, as placeAll set them
 	local left = if open then panel.Position.X.Offset - panelW * hudScale else nil
-	pill.Position = UDim2.fromOffset(MoonRules.toastX(gui.AbsoluteSize.X, w, left, hudScale, V),
-		cfg("ScreenMargin") * hudScale)
+	pill.Position =
+		UDim2.fromOffset(MoonRules.toastX(gui.AbsoluteSize.X, w, left, hudScale, V), V.ScreenMargin * hudScale)
 end
 local function placeAll()
 	local camera = workspace.CurrentCamera
 	local screen = gui.AbsoluteSize
-	local s = SettingsRules.scale(if camera then camera.ViewportSize.Y else cfg("ReferenceHeight"), V)
+	local s = SettingsRules.scale(if camera then camera.ViewportSize.Y else V.ReferenceHeight, V)
 	hudScale = s
 	local slot = EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), screen.Y, s, V)
 	disc.Visible = slot ~= nil
-	if not slot then
+	if slot == nil then
 		return
 	end
 	disc.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
@@ -886,12 +909,12 @@ watchCamera()
 -- the measured widths: the tab chips (the panel as wide as they need), the action chips, then the price chips once
 -- the catalogue is here
 local function measurePrices()
-	if not catalogue then
+	if catalogue == nil then
 		return
 	end
 	local cat, json = catalogue, catalogueJson
 	task.spawn(function()
-		local w = MoonRules.chipWidth(HudText.width(cfg("Owned"), "Chip"), V)
+		local w = MoonRules.chipWidth(HudText.width(V.Owned, "Chip"), V)
 		for _, item in cat.list do
 			if item.price then
 				w = math.max(w, MoonRules.chipWidth(HudText.width(MoonRules.price(item.price, V), "Chip"), V))
@@ -906,11 +929,11 @@ end
 task.spawn(function()
 	local t = 0
 	for _, name in TABS do
-		t = math.max(t, MoonRules.chipWidth(HudText.width(cfg("Tab_" .. name), "Chip"), V))
+		t = math.max(t, MoonRules.chipWidth(HudText.width(V["Tab_" .. name], "Chip"), V))
 	end
 	local a = 0
-	for _, key in { "Buy", "Gift", "Equip", "Hold" } do
-		a = math.max(a, MoonRules.chipWidth(HudText.width(cfg(key), "Chip"), V))
+	for _, words in { V.Buy, V.Gift, V.Equip, V.Hold } do
+		a = math.max(a, MoonRules.chipWidth(HudText.width(words, "Chip"), V))
 	end
 	actionW = a
 	for _, c in tabChips do
@@ -941,7 +964,7 @@ disc.Activated:Connect(edge.toggle)
 -- a tap on a dimmed dance or emote (ProfileState.openShop): SHOP with that item tapped and scrolled to, opened through
 -- this disc's EdgeSlot.panel (an open DANCE panel or wheel closes)
 ProfileState.shopAsked:Connect(function(item: string?)
-	chosen = cfg("ShopTab")
+	chosen = V.ShopTab
 	pickedItem, scrollItem, giftFor = item, item, nil
 	body.CanvasPosition = Vector2.zero
 	if open then
@@ -953,8 +976,8 @@ end)
 -- a display's prompt in the world (the boutique's and the 151 lift hall's vitrine, tagged ShopPromptTag): SHOP at the
 -- item its attribute ShopPromptItemAttribute names (the server sets it), or at the top without one
 ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt)
-	if CollectionService:HasTag(prompt, cfg("ShopPromptTag")) then
-		local item = prompt:GetAttribute(cfg("ShopPromptItemAttribute"))
+	if CollectionService:HasTag(prompt, V.ShopPromptTag) then
+		local item = prompt:GetAttribute(V.ShopPromptItemAttribute)
 		ProfileState.openShop(if type(item) == "string" then item else nil)
 	end
 end)
@@ -976,7 +999,7 @@ local function heldChanged()
 	end
 end
 local function watchCharacter(character: Model)
-	for _, name in { cfg("HeldKindAttribute"), cfg("HeldItemAttribute") } do
+	for _, name in { V.HeldKindAttribute, V.HeldItemAttribute } do
 		character:GetAttributeChangedSignal(name):Connect(heldChanged)
 	end
 	heldChanged()
@@ -987,7 +1010,7 @@ if player.Character then
 end
 -- the gift picker's players
 local function playersChanged()
-	if open and giftFor then
+	if open and giftFor ~= nil then
 		render()
 	end
 end
@@ -999,7 +1022,7 @@ end)
 -- the EVENTS tab's clock, players, weather and crowd while it is shown
 task.spawn(function()
 	while gui.Parent do
-		task.wait(ev("Refresh"))
+		task.wait(E.Refresh)
 		if open and shown == ALWAYS then
 			refreshEvents()
 		end
@@ -1008,7 +1031,7 @@ end)
 
 -- ---------------------------------------------------------------- the toast
 local queue = MoonRules.queue()
-local fade = TweenInfo.new(cfg("ToastFade"), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local fade = TweenInfo.new(V.ToastFade, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local function toast(words: any)
 	if type(words) ~= "string" then
 		return
@@ -1055,7 +1078,7 @@ end
 -- the view, after each State (ProfileState's, the one listener); and once now, for a State that came before this script
 local function onState()
 	local v = ProfileState.view()
-	if not v then
+	if v == nil then
 		return
 	end
 	view = v
@@ -1070,26 +1093,26 @@ local function onState()
 end
 
 local function readConfig(c: Instance)
-	local json = c:GetAttribute(cfg("CatalogueAttribute"))
+	local json = c:GetAttribute(V.CatalogueAttribute)
 	if json ~= catalogueJson then
 		catalogueJson = json
 		catalogue = MoonRules.catalogue(decode(json))
 		priceW = nil
 		measurePrices()
 	end
-	stars = MoonRules.stars(decode(c:GetAttribute(cfg("StarsAttribute"))))
+	stars = MoonRules.stars(decode(c:GetAttribute(V.StarsAttribute)))
 	render()
 end
 
 local function attachChild(c: Instance)
-	if c.Name == cfg("Config") then
+	if c.Name == V.Config then
 		readConfig(c)
 		c.AttributeChanged:Connect(function()
 			readConfig(c)
 		end)
-	elseif c.Name == cfg("Toast") and c:IsA("RemoteEvent") then
+	elseif c.Name == V.Toast and c:IsA("RemoteEvent") then
 		c.OnClientEvent:Connect(toast)
-	elseif c.Name == cfg("Request") and c:IsA("RemoteEvent") then
+	elseif c.Name == V.Request and c:IsA("RemoteEvent") then
 		request = c
 	end
 end
@@ -1105,12 +1128,12 @@ local function attach(f: Instance)
 		attachChild(c)
 	end
 end
-local profileFolder = ReplicatedStorage:FindFirstChild(cfg("Folder"))
-if profileFolder then
+local profileFolder = ReplicatedStorage:FindFirstChild(V.Folder)
+if profileFolder ~= nil then
 	attach(profileFolder)
 end
 ReplicatedStorage.ChildAdded:Connect(function(c)
-	if c.Name == cfg("Folder") then
+	if c.Name == V.Folder then
 		attach(c)
 	end
 end)

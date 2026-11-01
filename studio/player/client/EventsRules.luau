@@ -1,6 +1,7 @@
+--!strict
 -- The MOON panel's EVENTS tab's words (phase 5q, brief 18 §5 item 19; brief 25 Answers 1; README section 30): pure
 -- Luau on plain numbers and strings, so MoonHud draws the tab from it and the offline tests
--- (studio/player/tests/events.luau) drive it. `T` is Kit.Events (read by name: its words and formats).
+-- (studio/player/tests/events.luau) drive it. `T` is Kit.Events (read by name: its words and formats; the type Words).
 --   EventsRules.tonight(count, dark)       -- the number of the night "tonight" is, from SkySync's night count: the
 --                                          -- nights the sky has entered (0 before its first dusk; the night under way
 --                                          -- while dark, the last one by day) and whether it is dark. While dark it is
@@ -26,6 +27,8 @@ local EventsRules = {}
 local MINUTES = 60 -- minutes in an hour
 local HOURS = 24 -- hours in Lighting.ClockTime's day (Roblox's, 0..24)
 
+-- Kit.Events (or a test's own table of its shape), read by name
+export type Words = { [string]: any }
 export type Row = { night: string, when: string }
 export type Status = { state: string, source: string?, ends: string? }
 
@@ -33,20 +36,23 @@ function EventsRules.tonight(count: number, dark: boolean): number
 	return if dark then count else count + 1
 end
 
-function EventsRules.schedule(count: number, dark: boolean, cadence: number, rows: number, T): { Row }
+function EventsRules.schedule(count: number, dark: boolean, cadence: number, rows: number, T: Words): { Row }
 	local tonight = EventsRules.tonight(count, dark)
 	local first = math.max(1, math.ceil(tonight / cadence)) * cadence -- night 0 is never an event night
-	local out = {}
+	local out: { Row } = {}
 	for i = 0, rows - 1 do
 		local night = first + i * cadence
 		local ahead = night - tonight
-		local when = if ahead == 0 then T.Tonight elseif ahead == 1 then T.Tomorrow else string.format(T.InNights, ahead)
+		local when: string = if ahead == 0
+			then T.Tonight
+			elseif ahead == 1 then T.Tomorrow
+			else string.format(T.InNights, ahead)
 		table.insert(out, { night = string.format(T.NightNumber, night), when = when })
 	end
 	return out
 end
 
-function EventsRules.status(on: boolean, locked: boolean, T): Status
+function EventsRules.status(on: boolean, locked: boolean, T: Words): Status
 	if not on then
 		return { state = T.Off }
 	elseif locked then
@@ -55,18 +61,18 @@ function EventsRules.status(on: boolean, locked: boolean, T): Status
 	return { state = T.On, source = T.Staff, ends = T.EndsStaff }
 end
 
-function EventsRules.clock(clockTime: number, T): string
+function EventsRules.clock(clockTime: number, T: Words): string
 	-- whole minutes; a ClockTime a hair under a minute (float error, 13.95 * 60) still reads as that minute
 	local minutes = math.floor(clockTime * MINUTES + 1e-6)
 	return string.format(T.ClockFormat, minutes // MINUTES % HOURS, minutes % MINUTES)
 end
 
-function EventsRules.weather(level: number, T): string
+function EventsRules.weather(level: number, T: Words): string
 	return if level > T.RainAbove then T.Rain else T.Clear
 end
 
 function EventsRules.crowd(level: any, levels: string, fallback: string): string
-	if type(level) == "string" and table.find(string.split(levels, ","), level) then
+	if type(level) == "string" and table.find(string.split(levels, ","), level) ~= nil then
 		return level
 	end
 	return fallback

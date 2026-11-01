@@ -24,11 +24,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local folder = script.Parent
+local Names = require(folder:WaitForChild("UpdraftNames"))
 local Rules = require(folder:WaitForChild("UpdraftRules"))
 local Kit = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit"))
 local K = Kit.Updraft
+local KIND = Rules.Kind
 local config = folder:WaitForChild(K.Config)
-local NET_BOTTOM: number = config:GetAttribute("NetBottom")
+local NET_BOTTOM: number = config:GetAttribute(Names.Attr.NetBottom)
 local ORIGIN = Kit.world(0, 0, 0)
 local EAST, NORTH, UP = Kit.world(1, 0, 0) - ORIGIN, Kit.world(0, 1, 0) - ORIGIN, Kit.world(0, 0, 1) - ORIGIN
 local player = Players.LocalPlayer
@@ -88,7 +90,7 @@ end
 local carry -- { path, edge, t0, lv, att, root }
 
 local function stop()
-	if carry then
+	if carry ~= nil then
 		carry.lv:Destroy()
 		carry.att:Destroy()
 		carry = nil
@@ -105,7 +107,7 @@ local function setDown(model: Model, humanoid: Humanoid, root: BasePart, z)
 end
 
 local function begin(model: Model, humanoid: Humanoid, root: BasePart, z)
-	if z.kind == "Direct" then
+	if z.kind == KIND.Direct then
 		setDown(model, humanoid, root, z)
 		request:FireServer() -- the server announces its gust (no scan saw the body before it was set down)
 		return
@@ -121,7 +123,7 @@ local function begin(model: Model, humanoid: Humanoid, root: BasePart, z)
 	lv.Attachment0 = att
 	lv.RelativeTo = Enum.ActuatorRelativeTo.World
 	lv.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
-	lv.MaxForce = (if z.kind == "Net" then K.NetStrength else K.Strength) * root.AssemblyMass * workspace.Gravity
+	lv.MaxForce = (if z.kind == KIND.Net then K.NetStrength else K.Strength) * root.AssemblyMass * workspace.Gravity
 	lv.VectorVelocity = root.AssemblyLinearVelocity
 	lv.Parent = root
 	carry = { path = path, edge = e, t0 = os.clock(), lv = lv, att = att, root = root }
@@ -129,16 +131,16 @@ end
 
 RunService.Heartbeat:Connect(function()
 	local model = player.Character
-	local humanoid = model and model:FindFirstChildOfClass("Humanoid")
-	local root = humanoid and humanoid.RootPart
-	if not (model and humanoid and root) or humanoid.Health <= 0 then
+	local humanoid = if model ~= nil then model:FindFirstChildOfClass(Names.Class.Humanoid) else nil
+	local root = if humanoid ~= nil then humanoid.RootPart else nil
+	if model == nil or humanoid == nil or root == nil or humanoid.Health <= 0 then
 		stop()
 		return
 	end
-	if carry and carry.root ~= root then
+	if carry ~= nil and carry.root ~= root then
 		stop()
 	end
-	if carry then
+	if carry ~= nil then
 		local t = os.clock() - carry.t0
 		local e = carry.edge
 		local a, o, h, va, vo, vh = Rules.sample(carry.path, t)
@@ -159,7 +161,7 @@ RunService.Heartbeat:Connect(function()
 	end
 	local x, y, z = toPlan(root.Position)
 	local zone = Rules.zoneOf(edges, K, x, y, z, NET_BOTTOM, rootUp(humanoid, root))
-	if zone then
+	if zone ~= nil then
 		begin(model, humanoid, root, zone)
 	end
 end)
@@ -174,7 +176,7 @@ local gusts = {} -- model -> { root, t0, g, audio, emitter, streaks = { { part, 
 
 local function endGust(model: Model)
 	local s = gusts[model]
-	if not s then
+	if s == nil then
 		return
 	end
 	gusts[model] = nil
@@ -186,9 +188,9 @@ local function endGust(model: Model)
 end
 
 local function startGust(model: Model)
-	local humanoid = model:FindFirstChildOfClass("Humanoid")
-	local root = humanoid and humanoid.RootPart
-	if not root then
+	local humanoid = model:FindFirstChildOfClass(Names.Class.Humanoid)
+	local root = if humanoid ~= nil then humanoid.RootPart else nil
+	if root == nil then
 		return
 	end
 	endGust(model)
@@ -208,9 +210,16 @@ local function startGust(model: Model)
 	wire.TargetInstance = emitter
 	wire.Parent = audio
 	audio:Play()
+	-- the announced kind; a missing one plays as a Band carry's, as UpdraftRules.gust reads any other
+	local kind = model:GetAttribute(K.KindAttribute)
 	gusts[model] = {
-		root = root, t0 = os.clock(), g = Rules.gust(model:GetAttribute(K.KindAttribute), K), audio = audio,
-		emitter = emitter, streaks = {}, owed = 0,
+		root = root,
+		t0 = os.clock(),
+		g = Rules.gust(if type(kind) == "string" then kind else KIND.Band, K),
+		audio = audio,
+		emitter = emitter,
+		streaks = {},
+		owed = 0,
 	}
 end
 
@@ -275,7 +284,7 @@ local function watch(model: Model)
 end
 local function joined(p: Player)
 	p.CharacterAdded:Connect(watch)
-	if p.Character then
+	if p.Character ~= nil then
 		watch(p.Character)
 	end
 end
