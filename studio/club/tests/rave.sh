@@ -6,7 +6,7 @@
 # beside copies of studio/club/client, studio/sound/client and studio/build/BuildNames.luau laid out as in studio/, so
 # the test's relative requires (../client/..., ../../sound/client/..., ../../build/BuildNames) resolve as in the repo.
 set -e
-BASE=5a61a3bf
+BASE=0d54a523
 TMP=$(mktemp -d)
 trap 'rm -r "$TMP"' EXIT
 mkdir -p "$TMP/club/tests" "$TMP/sound" "$TMP/build"
