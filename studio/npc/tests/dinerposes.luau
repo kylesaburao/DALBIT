@@ -55,7 +55,14 @@ local function scripted(numbers: { number }, ints: { number })
 	return r
 end
 
-type Over = { ready: { string }?, posing: string?, busy: boolean?, taken: { [string]: boolean }?, last: string? }
+type Over = {
+	ready: { string }?,
+	posing: string?,
+	busy: boolean?,
+	left: boolean?,
+	taken: { [string]: boolean }?,
+	last: string?,
+}
 
 -- a diner's input: all four ready, not posing, not busy, no tablemate posing, no last pose, but for over's fields
 local function input(over: Over): DinerPoses.Input
@@ -63,6 +70,7 @@ local function input(over: Over): DinerPoses.Input
 		ready = if over.ready ~= nil then over.ready else ORDER,
 		posing = over.posing,
 		busy = over.busy == true,
+		left = over.left == true,
 		taken = if over.taken ~= nil then over.taken else {},
 		last = over.last,
 	}
@@ -95,9 +103,11 @@ test("decide: a diner posing leaves it, waiting the fade, with no draw", functio
 	eq(rng.draws, 0, "draws")
 end)
 
-test("decide: a pose never follows a pose (leave, then a hit poses)", function()
+test("decide: a pose never follows a pose (leave, then an activity with no draw, then a hit poses)", function()
 	local rng = scripted({ 0, 0 }, { 1 })
 	eq(DinerPoses.decide(input({ posing = P.LeanBack }), CFG, FADE, rng).kind, D.Leave)
+	eq(DinerPoses.decide(input({ left = true, last = P.LeanBack }), CFG, FADE, rng).kind, D.Skip)
+	eq(rng.draws, 0, "draws")
 	eq(DinerPoses.decide(input({ last = P.LeanBack }), CFG, FADE, rng).kind, D.Pose)
 end)
 

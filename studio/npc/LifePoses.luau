@@ -8,8 +8,8 @@
 --   LifePoses.between(m) -> boolean -- at a seated guest's activity pick: true when it fell into a pose or left one
 --                                   -- (m.nextActivity set), false for the usual activity
 --   LifePoses.isPose(name) -> boolean -- whether an overlay name is a seated pose
--- A pose whose id is 0 (not uploaded yet) is skipped; one warning at load lists them. A guest's last pose is m.lastPose
--- (its own field on the member record).
+-- A pose whose id is 0 (not uploaded yet) is skipped; one warning at load lists them. On the member record a guest's
+-- last pose is m.lastPose, and m.leftPose is true when its last pick left a pose (the next is then an activity).
 -- Kit values: Kit.Npc (SeatPose, Once), Kit.Emotes.Priority; SeatPoses (Ids, Order, FadeSeconds).
 -- Mirror of studio/npc/LifePoses.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -81,10 +81,12 @@ function LifePoses.between(m: Member): boolean
 		ready = READY,
 		posing = if LifePoses.isPose(name) then name else nil,
 		busy = name ~= nil and C.Once[name] == true and playing,
+		left = m.leftPose == true,
 		taken = taken(m),
 		last = m.lastPose,
 	}, CFG, SeatPoses.FadeSeconds, S.rng)
 	local kind, pose = result.kind, result.pose
+	m.leftPose = kind == DinerPoses.Decision.Leave
 	if kind == DinerPoses.Decision.Leave then
 		LifeBodies.overlay(npc, nil)
 	elseif kind == DinerPoses.Decision.Pose and pose ~= nil and PRIORITY ~= nil then
