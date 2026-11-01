@@ -11,8 +11,9 @@
 --                            picker's grid (Players) and its scroller, the pair of buttons, the marker's parts and
 --                            the chevron's strokes (Bar)
 --   PartyNames.Class.<c>     the Roblox classes the booking trail (HostTrail, TrailClient) and the seat client
---                            (SeatClient) make, find or tell apart: Player, Humanoid, BasePart, Part, Folder, RemoteEvent,
---                            BindableEvent, ProximityPrompt
+--                            (SeatClient) make, find or tell apart, and the DESK panel's desk point and prompt (DeskPanel):
+--                            Player, Humanoid, BasePart, Part, Folder, RemoteEvent, BindableEvent, ProximityPrompt,
+--                            Attachment
 --   PartyNames.Prop.<p>      the Roblox properties watched by name: SeatPart (a Humanoid's seat, SeatClient)
 -- Types: State.
 -- ModuleScript at ReplicatedStorage.DalbitNpcs.PartyNames. Mirror of studio/npc/client/PartyNames.luau in the project
@@ -46,6 +47,7 @@ export type PartyNames = {
 		RemoteEvent: string,
 		BindableEvent: string,
 		ProximityPrompt: string,
+		Attachment: string,
 	},
 	Prop: {
 		SeatPart: string,
@@ -78,6 +80,7 @@ local PartyNames: PartyNames = table.freeze({
 		RemoteEvent = "RemoteEvent",
 		BindableEvent = "BindableEvent",
 		ProximityPrompt = "ProximityPrompt",
+		Attachment = "Attachment",
 	}),
 	Prop = table.freeze({
 		SeatPart = "SeatPart",

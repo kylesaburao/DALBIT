@@ -50,6 +50,7 @@ local PartyLayout = require("./PartyLayout")
 local player = Players.LocalPlayer
 local P, D = Kit.Party, Kit.Display
 local V, INST, KIND, ICON, SIZE = P.Verbs, PartyNames.Inst, HudNames.ChipKind, HudIcons.Name, HudNames.IconSize
+local CLASS = PartyNames.Class
 local food = ReplicatedStorage.DalbitFood
 local remote = food:WaitForChild(Kit.Food.Eat.RemotesName):WaitForChild(P.Remote) :: RemoteEvent
 local rooms = food:WaitForChild(P.RoomsConfig) :: Configuration
@@ -234,8 +235,8 @@ watchCamera()
 -- the desk point (HostDesk's tagged Attachment)
 local function deskPoint(): Attachment?
 	for _, at in CollectionService:GetTagged(P.DeskTag) do
-		if at:IsA("Attachment") and at:IsDescendantOf(workspace) then
-			return at
+		if at:IsA(CLASS.Attachment) and at:IsDescendantOf(workspace) then
+			return at :: Attachment
 		end
 	end
 	return nil
@@ -254,15 +255,19 @@ local edge: EdgeSlot.Panel
 local function watchWalk()
 	openScope:clean()
 	local at = deskPoint()
+	if at == nil then
+		warn("DeskPanel: no desk point in the Workspace; the panel closes")
+	end
 	if walkedOff(at) then
 		task.defer(edge.close)
 		return
 	end
-	local prompt = if at ~= nil then at:FindFirstChild(P.DeskPrompt) else nil
-	if prompt == nil or not prompt:IsA("ProximityPrompt") then
+	local found = if at ~= nil then at:FindFirstChild(P.DeskPrompt) else nil
+	if found == nil or not found:IsA(CLASS.ProximityPrompt) then
 		warn("DeskPanel: the desk point has no DESK prompt; the panel closes only by DESK or another edge panel")
 		return
 	end
+	local prompt = found :: ProximityPrompt
 	openScope:add(prompt.PromptHidden:Connect(function()
 		edge.close()
 	end))
