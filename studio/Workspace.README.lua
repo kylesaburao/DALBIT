@@ -3347,6 +3347,7 @@ that level (StaffRules.crowd; Kit.Atmosphere.Event). While SkySync's
 EventLocked is true (an automatic event night; Kit.Atmosphere.Panel's
 LockAttribute and LockReason, Kit.Atmosphere.EventNights' own) EVENT is lit, the levels are Disabled and take no press, and the
 reason stands under the heading.
+LIGHTS (PanelLights), after CROWD: BLACKOUT DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO, CONFETTI, three to a row (ClubLightsNames.KINDS and Label); a chip sends ("Lights", kind) and /lights <kind> (LightsRow.Commands, any case) does the same, through the same request and checks, the kind checked against KINDS, to ServerScriptService.DalbitClub.ClubLights.request (section ECLIPSE LIGHTS); never locked, so event nights take it too; the running cue's chip is lit (ClubLife's LightsKind before LightsUntil), else AUTO, and the heading names it.
 BANNER: a text box (at most Kit.Atmosphere.Banner.Max, 100, characters) and
 SEND (or Enter). The server folds the text onto one line, filters it for
 broadcast (TextService FilterStringAsync, then

@@ -9,8 +9,9 @@
 -- (ReplicatedStorage.DalbitDisplay, Kit.Display), sizes the content to its widest chip set (PanelWidth), makes the
 -- drawing kit (PanelUi) and the frame (PanelFrame: the disc, the panel, its heading and the scrolling list), then the
 -- sections in order with an edge line between each: TIME (PanelTime), RAIN (PanelRain), DRONES (PanelDrones), a MUSIC
--- section per staff zone (PanelMusic), CROWD (PanelCrowd), BANNER (PanelBanner), VISIT (PanelVisit) and TELEPORT with
--- the teleport's fade (PanelTeleport). Each chip fires SkySync's RemoteEvent Request (the Panel's Remote,
+-- section per staff zone (PanelMusic), CROWD (PanelCrowd), LIGHTS (PanelLights: ECLIPSE's LIGHTS cues, the club's
+-- names from ReplicatedStorage.DalbitClub), BANNER (PanelBanner), VISIT (PanelVisit) and TELEPORT with the teleport's
+-- fade (PanelTeleport). Each chip fires SkySync's RemoteEvent Request (the Panel's Remote,
 -- Kit.Atmosphere.Staff.remote) with (request, value); each section's module names its requests.
 -- Every section's lit chips and heading states follow the state, never the tap: any change one section watches calls
 -- the panel's refresh, which refreshes every section and the disc. This script owns Request's one client connection
@@ -33,6 +34,7 @@ local PanelRain = require("./PanelRain")
 local PanelDrones = require("./PanelDrones")
 local PanelMusic = require("./PanelMusic")
 local PanelCrowd = require("./PanelCrowd")
+local PanelLights = require("./PanelLights")
 local PanelBanner = require("./PanelBanner")
 local PanelVisit = require("./PanelVisit")
 local PanelTeleport = require("./PanelTeleport")
@@ -55,9 +57,10 @@ local titles = panelCfg:WaitForChild(N.Inst.TrackTitles) -- each track's pick ch
 local playerFolder = ReplicatedStorage:WaitForChild(O.DalbitPlayer)
 local HudText = require(playerFolder:WaitForChild(O.HudText)) :: PanelUi.HudTextApi
 local EdgeSlot = require(playerFolder:WaitForChild(O.EdgeSlot)) :: PanelFrame.EdgeSlotApi
+local club = PanelLights.club(ReplicatedStorage:WaitForChild(O.DalbitClub))
 
--- Each chip set and its columns: the jumps, the teleports and the visits KeyColumns to a row; the other sky cues one
--- row, as the rain cues and the crowd row; a music zone's SKIP and PAUSE two to a row; its tracks, SEND and the lock's
+-- Each chip set and its columns: the jumps, the teleports, the visits and the LIGHTS cues KeyColumns to a row; the
+-- other sky cues one row, as the rain cues and the crowd row; a music zone's SKIP and PAUSE two to a row; its tracks, SEND and the lock's
 -- reason one; DRONES' START one.
 local function chipSets(): { PanelWidth.ChipSet }
 	local W = PanelUi.WORDS
@@ -73,6 +76,7 @@ local function chipSets(): { PanelWidth.ChipSet }
 		{ labels = rainCues, columns = #rainCues },
 		{ labels = PanelUi.split(P.TeleportLabels), columns = keyCols },
 		{ labels = PanelUi.split(P.VisitLabels), columns = keyCols },
+		{ labels = PanelLights.labels(club), columns = keyCols },
 		{ labels = { P.MusicSkip, P.MusicPause, P.MusicResume }, columns = 2 },
 		{ labels = titleList, columns = 1 },
 		{ labels = crowd, columns = #crowd },
@@ -108,6 +112,7 @@ add(PanelRain.new(ui, list, sync, refresh))
 add(PanelDrones.new(ui, list, sync, refresh))
 add(PanelMusic.new(ui, list, titles, refresh))
 add(PanelCrowd.new(ui, list, sync, refresh))
+add(PanelLights.new(ui, list, club, refresh))
 add(PanelBanner.new(ui, list))
 local visit = add(PanelVisit.new(ui, list, refresh))
 local teleport = add(PanelTeleport.new(ui, list, frame.gui), true)

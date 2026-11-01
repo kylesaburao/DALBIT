@@ -21,8 +21,8 @@
 --                           -- argument a client fires, and Fade and VisitAnswer, the ones the server fires back
 --   SkyNames.Fade.<f>       -- the teleport fade's ways (Out, In), Fade's second argument
 --   SkyNames.Kind.<k>       -- the rain carriers' kinds (Drop, Streak, Portal), also their parts' names
---   SkyNames.Command.<c>    -- each staff chat command (a key of Kit.Atmosphere.Staff.commands, or of
---                           -- DroneConfig.Commands) and the request it makes
+--   SkyNames.Command.<c>    -- each staff chat command (a key of Kit.Atmosphere.Staff.commands, of
+--                           -- DroneConfig.Commands or of LightsRow.Commands) and the request it makes
 --   SkyNames.Shape.<s>      -- the drone show's shapes (DroneConfig.Sequence, DroneShow)
 --   SkyNames.Slot.<s>       -- what a city screen's slot shows (ScreenConfig.Rotation, ScreenContent): the time and
 --                           -- the weather, the next event night, the drone show, an ad
@@ -34,8 +34,9 @@
 --   SkyNames.Size.<s>   -- the HudText text sizes they use (Kit.Display's <size>TextSize)
 --   SkyNames.Other.<o>      -- other systems' folders and modules the sky finds by name (the build data, the context,
 --                           -- the house UI kit and the shared HudLayout and Scope, the player's HUD helpers and the
---                           -- EVENTS tab's words, the sound's playlists, the celebrity visits, and the clients' copies
---                           -- of the build's data and names), until their owners export them
+--                           -- EVENTS tab's words, the sound's playlists, the celebrity visits, the club's folder and
+--                           -- its LIGHTS and client names, and the clients' copies of the build's data and names),
+--                           -- until their owners export them
 -- A script finds this module by its own name, written once in that script.
 -- ModuleScript at ReplicatedStorage.DalbitSky.SkyNames. Mirror of studio/sky/client/SkyNames.luau in the project
 -- folder.
@@ -75,6 +76,8 @@ SkyNames.Module = table.freeze({
 	PanelTime = "PanelTime",
 	PanelRain = "PanelRain",
 	PanelDrones = "PanelDrones",
+	PanelLights = "PanelLights",
+	LightsRow = "LightsRow",
 	PanelMusic = "PanelMusic",
 	PanelCrowd = "PanelCrowd",
 	PanelBanner = "PanelBanner",
@@ -143,6 +146,7 @@ SkyNames.Request = table.freeze({
 	Event = "Event",
 	Visit = "Visit",
 	Drones = "Drones",
+	Lights = "Lights",
 	Fade = "Fade",
 	VisitAnswer = "VisitAnswer",
 })
@@ -168,6 +172,7 @@ SkyNames.Command = table.freeze({
 	event = SkyNames.Request.Event,
 	visit = SkyNames.Request.Visit,
 	drones = SkyNames.Request.Drones,
+	lights = SkyNames.Request.Lights,
 })
 
 SkyNames.Shape = table.freeze({
@@ -234,6 +239,9 @@ SkyNames.Other = table.freeze({
 	Scope = "Scope",
 	BuildNames = "BuildNames",
 	EventsRules = "EventsRules",
+	DalbitClub = "DalbitClub",
+	ClubLightsNames = "ClubLightsNames",
+	ClubClientNames = "ClubClientNames",
 })
 
 return table.freeze(SkyNames)
