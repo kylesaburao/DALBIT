@@ -7,17 +7,24 @@
 --   SkyNames.Folder         -- DalbitSky: the folder in ReplicatedStorage and in ServerScriptService
 --   SkyNames.Module.<m>     -- the sky's modules, by their names in that folder (RainLevel among them)
 --   SkyNames.Inst.<i>       -- instances the sky makes or finds by name: ReplicatedStorage.SkySync, its child
---                           -- Configurations Rain, Banner and Panel, Panel's TrackTitles, the GUIs the clients make
---                           -- and a cloud carrier
+--                           -- Configurations Rain, Banner, Panel and Drones, Panel's TrackTitles, the GUIs the
+--                           -- clients make, a cloud carrier, the drones' folder and a city screen's SurfaceGui;
+--                           -- WeatherWorld (the weather's world heights and frame), a bolt's piece and the street's
+--                           -- rain carriers
 --   SkyNames.Attr.<a>       -- SkySync's attributes the server writes (Kit.Atmosphere.Attributes' keys and
 --                           -- Kit.Atmosphere.EventNights' CountAttribute, DarkAttribute and LockAttribute) and the Rain
---                           -- Configuration's inS and outS (Kit.Atmosphere.Rain's)
+--                           -- Configuration's inS and outS (Kit.Atmosphere.Rain's); the drone show's DronesStart and
+--                           -- DronesEnd, and its Drones Configuration's (DroneConfig.Attributes); and the weather's
+--                           -- own (WeatherConfig.Attributes: Storm, FlashStrength, FlashAt, MistNight)
 --   SkyNames.Request.<r>    -- the staff requests on SkySync's RemoteEvent (Kit.Atmosphere.Staff.remote): the first
---                           -- argument a client fires, and Fade, the one the server fires back
+--                           -- argument a client fires, and Fade and VisitAnswer, the ones the server fires back
 --   SkyNames.Fade.<f>       -- the teleport fade's ways (Out, In), Fade's second argument
 --   SkyNames.Kind.<k>       -- the rain carriers' kinds (Drop, Streak, Portal), also their parts' names
---   SkyNames.Command.<c>    -- each staff chat command (a key of Kit.Atmosphere.Staff.commands) and the request it
---                           -- makes
+--   SkyNames.Command.<c>    -- each staff chat command (a key of Kit.Atmosphere.Staff.commands, or of
+--                           -- DroneConfig.Commands) and the request it makes
+--   SkyNames.Shape.<s>      -- the drone show's shapes (DroneConfig.Sequence, DroneShow)
+--   SkyNames.Slot.<s>       -- what a city screen's slot shows (ScreenConfig.Rotation, ScreenContent): the time and
+--                           -- the weather, the next event night, the drone show, an ad
 --   SkyNames.CommandPrefix  -- what a TextChatCommand's name starts with: CommandPrefix .. its key
 --   SkyNames.DaySound.<s>   -- a DayNight AudioFader's Kit.Atmosphere.DayNight.sound values: when it plays
 --   SkyNames.Class.<c>      -- Roblox class names the scripts find children by (FindFirstChildOfClass) or ask
@@ -25,8 +32,9 @@
 --   SkyNames.Role.<r>       -- the HudText text roles the sky's screens use (Kit.Display's TextRoles)
 --   SkyNames.Size.<s>   -- the HudText text sizes they use (Kit.Display's <size>TextSize)
 --   SkyNames.Other.<o>      -- other systems' folders and modules the sky finds by name (the build data, the context,
---                           -- the house UI kit, the player's HUD helpers, the sound's playlists and the celebrity
---                           -- visits), until their owners export them
+--                           -- the house UI kit, the player's HUD helpers and the EVENTS tab's words, the sound's
+--                           -- playlists, the celebrity visits, and the clients' copies of the build's data and
+--                           -- names), until their owners export them
 -- A script finds this module by its own name, written once in that script.
 -- ModuleScript at ReplicatedStorage.DalbitSky.SkyNames. Mirror of studio/sky/client/SkyNames.luau in the project
 -- folder.
@@ -42,10 +50,22 @@ SkyNames.Module = table.freeze({
 	Interior = "Interior",
 	NightCount = "NightCount",
 	CrowdRow = "CrowdRow",
+	VisitRow = "VisitRow",
 	StaffRules = "StaffRules",
 	SkyValues = "SkyValues",
 	SkyCarriers = "SkyCarriers",
 	SkyStaff = "SkyStaff",
+	DroneConfig = "DroneConfig",
+	DroneShow = "DroneShow",
+	SkyDrones = "SkyDrones",
+	ScreenConfig = "ScreenConfig",
+	ScreenContent = "ScreenContent",
+	SkyStorm = "SkyStorm",
+	WeatherConfig = "WeatherConfig",
+	StormPlan = "StormPlan",
+	DawnMist = "DawnMist",
+	Outdoors = "Outdoors",
+	RainParts = "RainParts",
 })
 
 SkyNames.Inst = table.freeze({
@@ -58,6 +78,12 @@ SkyNames.Inst = table.freeze({
 	SkyPanel = "SkyPanel",
 	TeleportFade = "TeleportFade",
 	Cloud = "Cloud",
+	Drones = "Drones",
+	CityScreen = "CityScreen",
+	WeatherWorld = "WeatherWorld",
+	Bolt = "Bolt",
+	StreetDrop = "StreetDrop",
+	StreetSplash = "StreetSplash",
 })
 
 SkyNames.Attr = table.freeze({
@@ -77,6 +103,18 @@ SkyNames.Attr = table.freeze({
 	NightCount = "NightCount",
 	NightDark = "NightDark",
 	EventLocked = "EventLocked",
+	DronesStart = "DronesStart",
+	DronesEnd = "DronesEnd",
+	Cool = "Cool",
+	Warm = "Warm",
+	Origin = "Origin",
+	PlanX = "PlanX",
+	PlanY = "PlanY",
+	PlanZ = "PlanZ",
+	Storm = "Storm",
+	FlashStrength = "FlashStrength",
+	FlashAt = "FlashAt",
+	MistNight = "MistNight",
 	inS = "inS",
 	outS = "outS",
 })
@@ -90,7 +128,9 @@ SkyNames.Request = table.freeze({
 	Banner = "Banner",
 	Event = "Event",
 	Visit = "Visit",
+	Drones = "Drones",
 	Fade = "Fade",
+	VisitAnswer = "VisitAnswer",
 })
 
 SkyNames.Fade = table.freeze({
@@ -113,6 +153,22 @@ SkyNames.Command = table.freeze({
 	banner = SkyNames.Request.Banner,
 	event = SkyNames.Request.Event,
 	visit = SkyNames.Request.Visit,
+	drones = SkyNames.Request.Drones,
+})
+
+SkyNames.Shape = table.freeze({
+	Stars = "Stars",
+	Moon = "Moon",
+	Wordmark = "Wordmark",
+	Grill = "Grill",
+	Heart = "Heart",
+})
+
+SkyNames.Slot = table.freeze({
+	Clock = "Clock",
+	Event = "Event",
+	Drones = "Drones",
+	Ad = "Ad",
 })
 
 SkyNames.CommandPrefix = "Dalbit_"
@@ -159,6 +215,9 @@ SkyNames.Other = table.freeze({
 	Playlists = "Playlists",
 	DalbitCeleb = "DalbitCeleb",
 	Celeb = "Celeb",
+	DalbitShared = "DalbitShared",
+	BuildNames = "BuildNames",
+	EventsRules = "EventsRules",
 })
 
 return table.freeze(SkyNames)

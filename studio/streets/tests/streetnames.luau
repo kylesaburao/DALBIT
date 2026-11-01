@@ -24,7 +24,7 @@ local function eq(actual, expected, what: string)
 	end
 end
 
-local GROUPS = { "Module", "Inst", "Class", "Group", "Why", "Prefix" }
+local GROUPS = { "Module", "Inst", "Class", "Group", "Why", "Prefix", "Tag", "Attr", "Body", "Prop", "Face", "Speech" }
 
 test("the module and each group are frozen tables of non-empty strings", function()
 	eq(table.isfrozen(StreetNames), true, "StreetNames frozen")
@@ -56,6 +56,11 @@ test("the module names its own folder and itself, and every sibling module the t
 		local ok = pcall(require, "../" .. StreetNames.Module[key])
 		eq(ok, true, "Module." .. key .. " loads as ../" .. StreetNames.Module[key])
 	end
+end)
+
+test("the busker's tag and attribute are the names agreed with b3's guitar sound", function()
+	eq(StreetNames.Tag.Busker, "DalbitBusker", "Tag.Busker")
+	eq(StreetNames.Attr.Playing, "Playing", "Attr.Playing")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
