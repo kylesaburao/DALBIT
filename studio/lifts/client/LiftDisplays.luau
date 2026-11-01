@@ -26,8 +26,8 @@
 --   LiftDisplays.new(world, surface) -> Displays   displays.boards(t, still): every display at server time t (still:
 --       reduce motion on); displays.lamps(): every call LED. Each property is set only when it changes; a TextLabel's
 --       words and colour through surface (text, color), which set them only when they change.
--- State: each display's record (its SurfaceGui's parts and its fade), held weakly by its part in the Displays it was
---   made for, written only here.
+-- State: each display's record (its SurfaceGui's parts and its fade), held by its part in the Displays it was made for
+--   until the part leaves (LiftWorld.follow on displays drops it), written only here.
 -- Types: Displays, Surface.
 -- ModuleScript at ReplicatedStorage.DalbitLifts.LiftDisplays. Mirror of studio/lifts/client/LiftDisplays.luau in the
 -- project folder.
@@ -72,8 +72,6 @@ type Invert = {
 }
 
 local NO_TEXT = ""
--- the weak-keyed table's mode: a display part streamed out is forgotten
-local WEAK_KEYS = "k"
 
 -- a display's GuiObject's property, set only when it changes (o may be missing: a display streamed in part)
 local function setVisible(o: GuiObject?, value: boolean)
@@ -139,11 +137,6 @@ local function arrowsOf(w: World, gui: SurfaceGui): { Arrow }
 		table.insert(arrows, { frame = a :: GuiObject, dir = if dir ~= nil then dir else 0, frames = frames })
 	end
 	return arrows
-end
-
--- makes map (display part -> its record) weak-keyed, so a removed display's record goes with it
-local function weakKeys(map: { [BasePart]: Board })
-	setmetatable(map, { __mode = WEAK_KEYS })
 end
 
 -- display plate's record for its SurfaceGui gui: the one in seen while it is that gui's, else found anew
@@ -274,8 +267,11 @@ function LiftDisplays.new(w: World, surface: Surface): Displays
 		fade = w.kit(LOOK.InvertFade),
 		surface = surface,
 	}
-	local seen: { [BasePart]: Board } = {} -- display part -> its record
-	weakKeys(seen)
+	-- display part -> its record, dropped as the part leaves (a part streamed in again is a fresh copy, found anew)
+	local seen: { [BasePart]: Board } = {}
+	w.follow(w.displays, nil, function(plate: BasePart)
+		seen[plate] = nil
+	end)
 	local function boards(t: number, still: boolean)
 		local lit = w.halls()
 		for plate in w.displays do
