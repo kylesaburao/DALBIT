@@ -1,3 +1,4 @@
+--!strict
 -- ECLIPSE's overhead loop (brief 18 items 21, 29 and 30, README "ECLIPSE rave"): the pure half of the loop's show,
 -- plain numbers and strings, so ReplicatedStorage.DalbitClub.RaveRig lights the halo's glow lines and the corona from
 -- it on each client and the offline tests (studio/club/tests/halo.luau) drive it. With reduce motion on, under a staff
@@ -14,7 +15,8 @@
 --                            -- (0..1, a turn), i its place in its ring sorted by u, ring one of HaloShow.RINGS.
 --                            -- Allocates nothing
 -- The state s: level (one of HaloShow.LEVELS); beat (0..beatsPerPhrase, continuous) since the phrase began;
--- beatsPerPhrase; phrase (an integer, negative before the first drop); section ("main", "build", "drop" or "break");
+-- beatsPerPhrase; phrase (an integer, negative before the first drop); section (one of HaloShow.SECTION: main,
+-- build, drop or break);
 -- buildProgress (0..1, 1 on the drop's time) and buildBeats (the build's length in beats); dropAge and breakAge (beats
 -- since the last drop and break, math.huge for none); peak (the last drop was a peak); beatsToDrop (beats to the next
 -- mapped drop, math.huge if unknown); allRed (a peak's moment: the whole loop in the accent, ClubRave's call);
@@ -77,36 +79,93 @@ local TURN = 2 * math.pi -- a full turn, in radians
 -- the golden ratio's fraction: n times it, taken mod 1, spreads any run of n evenly over 0..1 (the sparkle's spread)
 local GOLDEN = (math.sqrt(5) - 1) / 2
 
-HaloShow.RINGS = { "Outer", "Inner", "Corona" }
-HaloShow.LEVELS = { "Club", "Rave", "Event" }
-HaloShow.PATTERNS = { "chase", "counter", "spiral", "comet", "ripple", "scanner", "barfill", "halves", "alternate",
-	"quarters", "rings", "sparkle", "strobe" }
+HaloShow.RINGS = table.freeze({ "Outer", "Inner", "Corona" })
+HaloShow.LEVELS = table.freeze({ "Club", "Rave", "Event" })
+HaloShow.PATTERNS = table.freeze({
+	"chase",
+	"counter",
+	"spiral",
+	"comet",
+	"ripple",
+	"scanner",
+	"barfill",
+	"halves",
+	"alternate",
+	"quarters",
+	"rings",
+	"sparkle",
+	"strobe",
+})
 -- the published values: the shared ones (RaveHalo_<Name>) and each level's (RaveHalo_<Level>_<Name>)
-HaloShow.SHARED = { "ChaseRate", "RingLag", "SpiralTwist", "BarBeats", "CometTail", "RippleLag", "RippleLen",
-	"ScanBeats", "ScanWidth", "SparkleShare", "StrobeOn", "PumpCurve", "BuildCurve", "PeakHold", "EmberBeats" }
-HaloShow.LEVEL = { "Patterns", "Tempo", "Lobes", "Sharp", "Lift", "Floor", "Min", "MaskFloor", "Pump", "Flash",
-	"PeakFlash", "FlashDecay", "GapBeats", "BlinderBeats", "BlinderBlack", "StrobeBeats", "Doublings", "BlackBeats",
-	"Ember", "AccentBand", "EmberAccent" }
+HaloShow.SHARED = table.freeze({
+	"ChaseRate",
+	"RingLag",
+	"SpiralTwist",
+	"BarBeats",
+	"CometTail",
+	"RippleLag",
+	"RippleLen",
+	"ScanBeats",
+	"ScanWidth",
+	"SparkleShare",
+	"StrobeOn",
+	"PumpCurve",
+	"BuildCurve",
+	"PeakHold",
+	"EmberBeats",
+})
+HaloShow.LEVEL = table.freeze({
+	"Patterns",
+	"Tempo",
+	"Lobes",
+	"Sharp",
+	"Lift",
+	"Floor",
+	"Min",
+	"MaskFloor",
+	"Pump",
+	"Flash",
+	"PeakFlash",
+	"FlashDecay",
+	"GapBeats",
+	"BlinderBeats",
+	"BlinderBlack",
+	"StrobeBeats",
+	"Doublings",
+	"BlackBeats",
+	"Ember",
+	"AccentBand",
+	"EmberAccent",
+})
+-- the state's sections (s.section, ClubRave's)
+HaloShow.SECTION = table.freeze({ main = "main", build = "build", drop = "drop", ["break"] = "break" })
 
-local ringAt = {}
+-- the published attributes' prefix and the separator between a level and its value's name
+local ATTR_PREFIX = "RaveHalo_"
+local ATTR_SEPARATOR = "_"
+local PATTERN_SEPARATOR = "," -- between the names in a level's Patterns
+local TRIMMED = "^%s*(.-)%s*$"
+local PATTERNS_KEY = "Patterns" -- the level value naming its patterns (one of HaloShow.LEVEL)
+
+local ringAt: { [string]: number } = {}
 for k, name in HaloShow.RINGS do
 	ringAt[name] = k - 1
 end
-local patternAt = {}
+local patternAt: { [string]: number } = {}
 for k, name in HaloShow.PATTERNS do
 	patternAt[name] = k
 end
 local P_ = patternAt
 -- the patterns by id; chase is the default, the chase with nothing over it
-local COUNTER, SPIRAL, COMET, RIPPLE, SCANNER, BARFILL = P_.counter, P_.spiral, P_.comet, P_.ripple, P_.scanner,
-	P_.barfill
-local HALVES, ALTERNATE, QUARTERS, RINGS, SPARKLE, STROBE = P_.halves, P_.alternate, P_.quarters, P_.rings,
-	P_.sparkle, P_.strobe
+local COUNTER, SPIRAL, COMET, RIPPLE, SCANNER, BARFILL =
+	P_.counter, P_.spiral, P_.comet, P_.ripple, P_.scanner, P_.barfill
+local HALVES, ALTERNATE, QUARTERS, RINGS, SPARKLE, STROBE =
+	P_.halves, P_.alternate, P_.quarters, P_.rings, P_.sparkle, P_.strobe
 
 function HaloShow.params(attrs: { [string]: any }): Params?
 	local P: Params = { levels = {} }
 	for _, name in HaloShow.SHARED do
-		local v = attrs["RaveHalo_" .. name]
+		local v = attrs[ATTR_PREFIX .. name]
 		if v == nil then
 			return nil
 		end
@@ -115,15 +174,16 @@ function HaloShow.params(attrs: { [string]: any }): Params?
 	for _, level in HaloShow.LEVELS do
 		local L: Level = { patterns = {} }
 		for _, name in HaloShow.LEVEL do
-			local v = attrs["RaveHalo_" .. level .. "_" .. name]
+			local v = attrs[ATTR_PREFIX .. level .. ATTR_SEPARATOR .. name]
 			if v == nil then
 				return nil
 			end
 			L[name] = v
 		end
-		for _, entry in string.split(L.Patterns, ",") do
-			local id = patternAt[string.match(entry, "^%s*(.-)%s*$")]
-			if not id then
+		for _, entry in string.split(L[PATTERNS_KEY], PATTERN_SEPARATOR) do
+			local name = string.match(entry, TRIMMED)
+			local id = if name ~= nil then patternAt[name] else nil
+			if id == nil then
 				return nil
 			end
 			table.insert(L.patterns, id)
@@ -139,7 +199,7 @@ end
 
 function HaloShow.pattern(s: State, P: Params): string?
 	local L = P.levels[s.level]
-	return L and HaloShow.PATTERNS[patternOf(s, L)]
+	return if L ~= nil then HaloShow.PATTERNS[patternOf(s, L)] else nil
 end
 
 -- the chase's raised-cosine lobe at u, phase in lobe spacings
@@ -155,22 +215,32 @@ end
 -- a patch w wide (a share of a turn) centred at p, at u: a raised cosine, 0 beyond it
 local function patch(u: number, p: number, w: number): number
 	local d = math.abs((u - p + 0.5) % 1 - 0.5) -- the way round the ring between them, at most half a turn
-	return d < w / 2 and (1 + math.cos(TURN * d / w)) / 2 or 0
+	return if d < w / 2 then (1 + math.cos(TURN * d / w)) / 2 else 0
 end
 
 -- pattern id's shape (0..1) at segment (u, i) of ring r (0-based) at level L, the chase turning dir, and whether the
 -- segment is in the pattern's accent: the chase's crests (AccentBand of each lobe spacing), the scanner's patches, the
 -- comet's head (AccentBand of a turn) or the bar fill's newest share; t is the level's time (the beat times Tempo),
 -- b the beat's whole number
-local function shape(P: Params, L: Level, id: number, s: State, u: number, i: number, r: number, dir: number,
-	t: number, b: number): (number, boolean)
+local function shape(
+	P: Params,
+	L: Level,
+	id: number,
+	s: State,
+	u: number,
+	i: number,
+	r: number,
+	dir: number,
+	t: number,
+	b: number
+): (number, boolean)
 	local out = #HaloShow.RINGS - 1 - r -- the ring's place counted out from the corona
 	if id == COMET then
 		local behind = (dir * (t / P.BarBeats - u)) % 1
 		return math.exp(-behind / P.CometTail), behind < L.AccentBand
 	elseif id == RIPPLE then
 		local x = t % 1 - out * P.RippleLag
-		return x >= 0 and x < P.RippleLen and (1 - x / P.RippleLen) ^ P.PumpCurve or 0, false
+		return if x >= 0 and x < P.RippleLen then (1 - x / P.RippleLen) ^ P.PumpCurve else 0, false
 	elseif id == SCANNER then
 		local x = (t % P.ScanBeats) / P.ScanBeats
 		-- each patch's way from the meeting point, at most a quarter turn: the two then stand opposite
@@ -180,11 +250,11 @@ local function shape(P: Params, L: Level, id: number, s: State, u: number, i: nu
 	elseif id == BARFILL then
 		local n = P.BarBeats
 		local k = math.floor(((dir * u) % 1) * n)
-		return k <= b % n and 1 or 0, k == b % n and L.AccentBand > 0
+		return if k <= b % n then 1 else 0, k == b % n and L.AccentBand > 0
 	end
 	local phase = P.ChaseRate * t
 	if id == COUNTER then
-		phase = dir * (r % 2 == 0 and 1 or -1) * (phase + P.RingLag * r)
+		phase = dir * (if r % 2 == 0 then 1 else -1) * (phase + P.RingLag * r)
 	elseif id == SPIRAL then
 		phase = dir * (phase - P.SpiralTwist * out)
 	else
@@ -208,7 +278,7 @@ local function shape(P: Params, L: Level, id: number, s: State, u: number, i: nu
 		end
 		lit = false
 	end
-	return lit and c or c * L.MaskFloor, accented
+	return if lit then c else c * L.MaskFloor, accented
 end
 
 local function done(L: Level, g: number, accent: number): (number, number)
@@ -218,25 +288,33 @@ end
 function HaloShow.glow(s: State, P: Params, u: number, i: number, ring: string): (number, number)
 	local L = P.levels[s.level]
 	local swell = s.swell
-	if not L then
+	if L == nil then
 		return swell, 0
 	end
-	local r = ringAt[ring] or 0
-	local dir = s.phrase % 2 == 0 and 1 or -1
+	local r = ringAt[ring]
+	if r == nil then
+		r = 0
+	end
+	local dir = if s.phrase % 2 == 0 then 1 else -1
 	local beat, section = s.beat, s.section
 	local b = math.floor(beat)
 	-- the gap before a mapped drop
-	if L.GapBeats > 0 and s.beatsToDrop > 0 and s.beatsToDrop <= L.GapBeats and section ~= "break" then
+	if
+		L.GapBeats > 0
+		and s.beatsToDrop > 0
+		and s.beatsToDrop <= L.GapBeats
+		and section ~= HaloShow.SECTION["break"]
+	then
 		return done(L, 0, 0)
 	end
-	if section == "break" then
+	if section == HaloShow.SECTION["break"] then
 		local age = s.breakAge - L.BlackBeats
 		if age <= 0 then
 			return done(L, 0, 0)
 		end
 		local ember = L.Ember * swell * math.min(age / P.EmberBeats, 1)
 		local at = u - dir * beat / s.beatsPerPhrase -- the way round from the ember's crest
-		local accent = math.abs((at + 0.5) % 1 - 0.5) < L.AccentBand / 2 and L.EmberAccent or 0
+		local accent = if math.abs((at + 0.5) % 1 - 0.5) < L.AccentBand / 2 then L.EmberAccent else 0
 		return done(L, ember * (1 + math.cos(TURN * at)) / 2, accent)
 	end
 	-- a drop's moments: a peak's blinder, black and strobes; a drop's hit after the gap. While allRed the whole loop
@@ -246,49 +324,51 @@ function HaloShow.glow(s: State, P: Params, u: number, i: number, ring: string):
 	if age < math.huge then
 		if s.peak and L.BlinderBeats > 0 then
 			if age < L.BlinderBeats then
-				return done(L, 1, allAccent and 1 or 0)
+				return done(L, 1, if allAccent then 1 else 0)
 			elseif age < L.BlinderBeats + L.BlinderBlack then
 				return done(L, 0, 0)
 			elseif age < L.BlinderBeats + L.BlinderBlack + L.StrobeBeats then
-				return done(L, age % 1 < P.StrobeOn and 1 or 0, 0)
+				return done(L, if age % 1 < P.StrobeOn then 1 else 0, 0)
 			end
 		elseif L.GapBeats > 0 and age < 1 then
 			return done(L, 1, 0)
 		end
 	end
 	local lo, hi = swell * L.Floor, swell + (1 - swell) * L.Lift
-	local c, g, accent
-	if section == "build" then
+	local c: number, g: number, accent: number
+	if section == HaloShow.SECTION.build then
 		local p = math.clamp(s.buildProgress, 0, 1)
 		-- the chase's way so far: its rate, doubling Doublings times over the build (2^(D p)), summed over the build's
 		-- beats, so it speeds up without a jump
 		local rate, d = P.ChaseRate * L.Tempo, L.Doublings
-		local phase = if d > 0 then rate * s.buildBeats * (2 ^ (d * p) - 1) / (d * math.log(2))
+		local phase = if d > 0
+			then rate * s.buildBeats * (2 ^ (d * p) - 1) / (d * math.log(2))
 			else rate * s.buildBeats * p
 		phase = dir * (phase + P.RingLag * r)
 		c = lobe(L, u, phase)
 		local fill = p ^ P.BuildCurve
 		lo, hi = lo + (1 - lo) * fill, hi + (1 - hi) * fill
 		g = lo + (hi - lo) * c
-		accent = band(L, u, phase) and 1 - fill or 0
+		accent = if band(L, u, phase) then 1 - fill else 0
 	else
 		local accented
 		c, accented = shape(P, L, patternOf(s, L), s, u, i, r, dir, beat * L.Tempo, b)
 		g = lo + (hi - lo) * c
-		accent = accented and 1 or 0
-		if section == "drop" then
+		accent = if accented then 1 else 0
+		if section == HaloShow.SECTION.drop then
 			local pump = L.Pump * (1 - (beat - b)) ^ P.PumpCurve
 			g += (1 - g) * pump
 			accent *= 1 - pump
 		end
 	end
 	if age < math.huge then
-		local f = if s.peak then L.PeakFlash * math.exp(-age / (L.FlashDecay * P.PeakHold))
+		local f = if s.peak
+			then L.PeakFlash * math.exp(-age / (L.FlashDecay * P.PeakHold))
 			else L.Flash * math.exp(-age / L.FlashDecay)
 		g = f + (1 - f) * g
 		accent *= 1 - f
 	end
-	return done(L, g, allAccent and 1 or accent)
+	return done(L, g, if allAccent then 1 else accent)
 end
 
 return HaloShow
