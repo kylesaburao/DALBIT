@@ -8984,6 +8984,26 @@ Kit.Npc = {
 assert(math.abs(Plan.CART_BAR_STAND - Kit.Npc.CounterGap) < 1e-9,
 	"Plan.CART_BAR_STAND: not Kit.Npc.CounterGap (render_plan.py has no Kit: keep the two the same)")
 
+-- What the staff say in chat bubbles (brief 22 item 45; StaffLines, StaffSpeech, LifeSpeech): one line per service
+-- action, rate-limited per speaker and per floor (the main floor, the lower floor) so a busy floor isn't spam.
+Kit.Npc.Speech = {
+	Gap = 6, -- seconds between one staff member's lines: "at most one every few seconds per server"
+	Window = 10, -- seconds over which one floor's lines are counted
+	Max = 5, -- lines one floor's staff say in one Window at most
+	MaxItems = 3, -- items a delivery names at most; a bigger tray gets a plain line
+	WarnGap = 30, -- seconds between two of StaffSpeech's warnings for one reason
+	FarewellReach = Kit.Npc.GreetReach, -- a leaving party is said goodbye to by staff within the host's greeting reach
+	PostReach = 10, -- studs from a posted worker's post within which a guest arriving is greeted (once per visit)
+	-- the roster roles (Kit.Npc.Staff's role) greeting guests at their posts, and the StaffLines action each says
+	Greeters = {
+		CoatCheck = "CoatCheck",
+		Security = "Security",
+		VipHost = "VipHost",
+		Dj = "HallDj",
+		Bartender = "BarGreet",
+	},
+}
+
 -- Waiting for a lift (brief 24 item 6, the user: "They should wait spread out in the hallway, rather than all
 -- clustering at the very end of the hall"): HouseRules.lobbySpots lays each lift hall's waiting spots out from its
 -- built geometry (the doors, the signs on their walls, the hall's pieces, its entry), grouped by the door they face.

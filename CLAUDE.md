@@ -69,8 +69,22 @@ Then open a topic doc only when your task needs it:
   conflict takes the lower count per entry, then the code is fixed. `docs/ops/rules.md` "No working around the
   gate".
   A new file starts at 0 analyze diagnostics (the user, 2026-10-31: recording a new file's diagnostics counts as
-  adding debt). The gate gets Roblox type definitions so runtime scripts can reach 0 (task pending, after the
-  subagent pause); until then no new file's non-zero count is accepted as settled.
+  adding debt). With the gate's Roblox type definitions (luau-lsp, below), runtime scripts can reach 0 too.
+  The gate enforces the ratchet: `--rebaseline` writes nothing and fails if any count rose or a new file has any
+  non-zero count, and on success prints `RATCHET DOWN ONLY` with what went down. A downward `--rebaseline` is
+  allowed and expected after a fix.
+- **luau-lsp, the Roblox-aware type checker** (the user, 2026-10-31). The code-quality gate's analyze step runs
+  `luau-lsp` 1.70.1, installed at `~/.local/bin/luau-lsp` (on PATH) from its official GitHub release
+  (`JohnnyMorganz/luau-lsp`, `luau-lsp-macos.zip`); there is no Homebrew formula.
+  - Per file, the gate runs `luau-lsp analyze --formatter=plain --defs=<repo>/tools/luau/globalTypes.None.d.luau
+    --sourcemap=<temp> <absolute file path>` and charges each file only its own diagnostics.
+  - The Roblox type definitions are pinned at `tools/luau/globalTypes.None.d.luau` (tag 1.70.1; `tools/` isn't
+    Rojo-mapped or in the gate's scope). A copy for ad-hoc runs is at `~/.local/share/luau-lsp/globalTypes.None.d.luau`.
+  - The sourcemap comes from a one-shot `rojo sourcemap default.project.json -o <temp>` per run (not a serve), so
+    `require(script.Parent.X)` and relative string requires resolve.
+  - Plain `luau-analyze` (Homebrew `luau`) can't load definitions and reports every Roblox global and type
+    (`game`, `Instance`, `Vector3`, `BasePart`) as unknown: about 96% of its count was that noise (5,139
+    diagnostics under it, 180 under luau-lsp with the definitions).
 - `studio/build` merges to main only at its owner's MOONLIGHT turn, except Kit values no Build or context
   constructor reads, which merge with their scripts (`docs/ops/rules.md` "When studio/build merges").
 - Asset names (the user, `docs/ops/rules.md` "Asset names"): anything the user uploads (animations, sounds,

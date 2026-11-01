@@ -184,8 +184,9 @@ local function place(spec: PostSpec, k: number, n: number, taken: { { number } }
 		local r = spec.rect
 		local length = if spec.side == N.Side.N or spec.side == N.Side.S then r[3] - r[1] else r[4] - r[2]
 		local step, base = C.StandRoom / length, HouseRules.slot(k, n)
+		local given: { { number } } = if taken ~= nil then taken else {}
 		local function free(q: { number }): boolean
-			for _, t in taken or {} do
+			for _, t in given do
 				if Vector2.new(q[1] - t[1], q[2] - t[2]).Magnitude < C.StandRoom then
 					return false
 				end
@@ -193,11 +194,14 @@ local function place(spec: PostSpec, k: number, n: number, taken: { { number } }
 			return true
 		end
 		-- a post nearer its side than the agent's radius (a work top's stand) never has the agent's room
-		local rooms = if spec.gap >= C.AgentRadius then { 2 * C.AgentRadius, C.StandRoom } else { C.StandRoom }
+		local rooms: { number } = if spec.gap >= C.AgentRadius
+			then { 2 * C.AgentRadius, C.StandRoom }
+			else { C.StandRoom }
 		local found = false
 		for _, room in rooms do
 			for i = 0, math.floor(length / C.StandRoom) do
-				for _, t in if i == 0 then { base } else { base + i * step, base - i * step } do
+				local slots: { number } = if i == 0 then { base } else { base + i * step, base - i * step }
+				for _, t in slots do
 					if t >= 0 and t <= 1 then
 						local q = HouseRules.post(r, spec.side, spec.gap, t)
 						if free(q.at) then

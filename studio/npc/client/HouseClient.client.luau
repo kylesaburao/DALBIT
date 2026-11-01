@@ -1,21 +1,24 @@
--- The house's NPCs on each client (phase 6a): the host's greeting as a chat bubble. When ReplicatedStorage.
--- DalbitHouse.HostLine fires with the host's head, its line (the attribute HostLine, Kit.Npc.Client: "어서 오세요"
--- over "Welcome to MOONLIGHT") shows over it through TextChatService:DisplayBubble. A head not streamed in arrives as nil
--- and is skipped. The lifts' doors slide in ReplicatedStorage.DalbitLifts.LiftClient.
+--!strict
+-- The house's NPCs on each client (phase 6a; brief 22 item 45): the staff's lines as chat bubbles. When
+-- ReplicatedStorage.DalbitHouse.HostLine fires with a part (a staff member's head) and a line, the line shows over the
+-- part through TextChatService:DisplayBubble; fired with the part alone (the host's greeting) it shows the house's
+-- HostLine attribute (Kit.Npc.Client: "어서 오세요" over "Welcome to MOONLIGHT"). The staff's lines are the server's
+-- (StaffLines, rate-limited there). A part not streamed in arrives as nil and is skipped. The lifts' doors slide in
+-- ReplicatedStorage.DalbitLifts.LiftClient.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitNpcs.HouseClient. Mirror of studio/npc/client/HouseClient.client.luau
 -- in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextChatService = game:GetService("TextChatService")
 
 local house = ReplicatedStorage:WaitForChild("DalbitHouse")
-local hostLine = house:WaitForChild("HostLine")
+local hostLine: any = house:WaitForChild("HostLine")
 
-hostLine.OnClientEvent:Connect(function(head)
-	local line = house:GetAttribute("HostLine")
-	if head and head:IsA("BasePart") and head:IsDescendantOf(workspace) and line then
-		local ok, err = pcall(TextChatService.DisplayBubble, TextChatService, head, line)
+hostLine.OnClientEvent:Connect(function(part: any, text: any)
+	local line = if type(text) == "string" then text else house:GetAttribute("HostLine")
+	if part ~= nil and part:IsA("BasePart") and part:IsDescendantOf(workspace) and type(line) == "string" then
+		local ok, err = pcall(TextChatService.DisplayBubble, TextChatService, part, line)
 		if not ok then
-			warn("HouseClient: the host's bubble: " .. tostring(err))
+			warn("HouseClient: a staff bubble: " .. tostring(err))
 		end
 	end
 end)

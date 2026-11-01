@@ -48,7 +48,7 @@ local function warnMissing()
 	warn("TipsyWalk: WobblyWalk has no uploaded animation id yet (Kit.Food.Tipsy.Walk.Anim 0); the walk is not shown")
 end
 
-local characterConnections = {}
+local characterConnections: { RBXScriptConnection } = {}
 local stopTrack: (() -> ())? = nil
 
 local function unwatch()

@@ -6,8 +6,32 @@ user asks the director to stop, or before the session ends or compacts.
 
 **Last updated:** 2026-10-31 late, before the director's compaction (main at or after 363d2032).
 
-## Live state (2026-10-31 late): read this first
+## Resume attempt (2026-10-31, later; the user restarted Claude before builders started): read this first
 
+- The user: "MOONLIGHT roblox studio MCP is the published game. All the other TestPlace from MCP query are
+  available for use on MCP and [Rojo]." All six places were listed in the MCP: MOONLIGHT and TestPlace 1 to 5.
+- At the user's word ("Please kill the prior ROJO servers and restart for all of them") the director stopped the
+  old serves and the auto-pull, then started six serves from its session: 34872 main → MOONLIGHT, 34874
+  `../k-bbq-roblox-testplace` (still at 5bd48f71, b1's 6b3-L test commit), 34873 `../k-bbq-roblox-testplace2`
+  (still at fcfd84dd, b2's), 34875/34876/34877 TestPlace3/4/5 checkouts, moved to main 060fb73b before their
+  serves started. The user answered "All six connected". Then, at the user's word ("shutdown the rojo
+  to[o]"), the director stopped all six serves and the auto-pull: nothing is serving. A new director starts
+  all six serves and the auto-pull (`docs/ops/rojo.md`), and asks the user to reconnect every place.
+- **Builder split for five test places (the user's answer, the recommended option):** b1 TestPlace (34874)
+  NPCs, staff, animation, tipsy, celebrities; b2 TestPlace2 (34873) food, ordering, MOON shop, bars;
+  b3 TestPlace3 (34875) player features (sprint, emotes, settings, photo mode, events, updraft, HUD helpers)
+  and sound; b4 TestPlace4 (34876) the ECLIPSE club; b5 TestPlace5 (34877) lifts, sky, streets, and the
+  building and city build code (`studio/build`, `studio/context`). b3 to b5 need new `docs/builders/<name>.md`
+  files and rows in `docs/builders/README.md`. No builders were started.
+- **Pending question:** whether to lift the subagent pause. The user wanted to clarify it before answering; ask
+  what they want to clarify first.
+
+## Live state (2026-10-31, closed up at the user's word)
+
+- **Closed up:** the director session ended with both builder subagents idle and their state on main
+  (`docs/builders/b1.md`, `b2.md`); the builders' subagent pause is still in force. A new director: take the
+  role, restart Rojo and the auto-pull, ask the user to reconnect the places, start b1 and b2 from their files,
+  and ask the user whether to lift the pause.
 - **Serving (the director's session, background):** Rojo 34872 main → MOONLIGHT, 34874 TestPlace checkout,
   34873 TestPlace2 checkout, plus the main auto-pull loop (fetch + ff-only every 15 s). The user reconnected all
   three. Both test checkouts are detached at 1bcc0243 (main at dispatch); move them only by the safe
@@ -26,6 +50,12 @@ user asks the director to stop, or before the session ends or compacts.
 - **Subagent pause (the user, 2026-10-31):** "Please do not permit the builders to spawn any more subagents",
   then "Pause until I say". Builders start no new subagents; the ones already running finish and get merged,
   then the builders wait. Lift only on the user's word.
+  - Both builders idle, no subagents running (2026-10-31 late). b1: Life split, E2, D4 and the Dining anim ids
+    on main (e895f11c); next steps in b1.md. b2: 6b3-b2 at 4f1b4641 (wave 1 merged except B2); B2 done on
+    6b3-w1-b2 979f6edf, merge held (Eat.core conflict needs an implementer); next steps in b2.md (91d055df).
+    Today's answers in brief 31: soju by volume, all food multi-bite (replaces single bite), spot capacities.
+    Gate (main): --allow-raise prints a GATE TAMPERING WARNING; --rebaseline only lowers and refuses new-file
+    debt.
   - Pending after the pause (the user, 2026-10-31): new files start at 0 analyze diagnostics; the gate gets
     Roblox type definitions (gate-tool change, studio/gates, unowned), then every file is rebaselined down and
     this session's new files are fixed to 0 (b1: TipsyTracker 32, TipsyWalk 17, LifeJobs 20, TableJobs 2, the

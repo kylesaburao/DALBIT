@@ -1,3 +1,4 @@
+--!strict
 -- The zone playlists' draw (phase 5d, brief 18 §5 item 9; README section 14): which track plays next. Pure Luau, plain
 -- lists and a random source, so the server's Playlists and the offline tests (studio/sound/tests/shuffle.luau) share
 -- one rule.
@@ -28,7 +29,7 @@ end
 -- keys (another list's round, kept for when that list is back) and its first is dealt
 local function deal(bag: { string }, pool: { string }, last: string?, random: () -> number): string
 	for i, key in bag do
-		if table.find(pool, key) then
+		if table.find(pool, key) ~= nil then
 			return table.remove(bag, i) :: string
 		end
 	end
@@ -44,22 +45,26 @@ local function deal(bag: { string }, pool: { string }, last: string?, random: ()
 	return table.remove(bag, first) :: string
 end
 
-function Shuffle.draw(list: { string }, party: { string }?, share: number?, last: string?, bags: Bags,
-	random: () -> number): string?
+function Shuffle.draw(
+	list: { string },
+	party: { string }?,
+	share: number?,
+	last: string?,
+	bags: Bags,
+	random: () -> number
+): string?
 	if #list == 0 then
 		return nil
 	end
-	local mixing = if share then party else nil
+	local mixing = if share ~= nil then party else nil
 	local own, partyOn = {}, {}
 	for _, key in list do
-		table.insert(if mixing and table.find(mixing, key) then partyOn else own, key)
+		table.insert(if mixing ~= nil and table.find(mixing, key) ~= nil then partyOn else own, key)
 	end
 	local fromParty
 	if #own == 0 then
 		fromParty = true
-	elseif #partyOn == 0 then
-		fromParty = false
-	elseif last and table.find(mixing :: { string }, last) then
+	elseif #partyOn == 0 or (last ~= nil and table.find(mixing :: { string }, last) ~= nil) then
 		fromParty = false
 	else
 		local s = share :: number

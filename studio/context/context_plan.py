@@ -724,8 +724,8 @@ def svg():
     # scale bar and north
     b.append(f'<line x1="120" y1="{H - 80}" x2="{120 + 500 * S}" y2="{H - 80}" stroke="#333" stroke-width="4"/>')
     b.append(f'<text x="120" y="{H - 95}" font-size="20" fill="#333">500 studs (~150 m)</text>')
-    b.append(f'<text x="120" y="60" font-size="30" fill="#333">Dalbit context, phase 5a proposal: '
-             f'top-down (plan north up)</text>')
+    b.append('<text x="120" y="60" font-size="30" fill="#333">Dalbit context, phase 5a proposal: '
+             'top-down (plan north up)</text>')
     b.append(f'<text x="120" y="96" font-size="20" fill="#555">Towers rise from ground z {GROUND_Z:.0f} '
              f'(600 m below); tops relative to the datum. Dashed blue: {FOV} deg sightlines from each '
              f'opening, drawn to the ghost distance.</text>')

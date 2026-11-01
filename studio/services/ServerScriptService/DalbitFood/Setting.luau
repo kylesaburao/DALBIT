@@ -63,6 +63,8 @@
 --   Setting.ordered(player, key)    -- the player ordered at that table: their checked place, or the one they take
 --                                   -- next there, holds as usual again (Food calls it with each order)
 --   Setting.leave(player)           -- a player leaving the server: their place is no longer theirs
+--   Setting.unassign(key, player) -> boolean -- the host desk's RELEASE: the player's place and the desk's hold at
+--                                   -- that one table end, with no CHECK mark; true when either was theirs
 --   Setting.held(key)               -- whether a player's place is held there (the runtime keeps the sitting while it is)
 --   Setting.assigned(player, key)   -- whether the player's place is at that table (its tablet is theirs, item 32), or
 --                                   -- the host desk holds that table for them (Setting.lead)
@@ -1262,22 +1264,47 @@ function Setting.ordered(player: any, key: string)
 	end
 end
 
+-- the player's place at one table is no longer theirs and their CHECK mark there goes (Setting.leave's and
+-- Setting.unassign's per-table part): a place nobody sits on ends, one they still sit on stays for their next claim.
+-- True when they held a place there.
+local function unplace(s: State, key: string, player: any): boolean
+	s.checked[player] = nil
+	local o = s.owners[player]
+	if o == nil then
+		return false
+	end
+	s.owners[player] = nil
+	dress(s, o.seat)
+	dressTongs(s)
+	vacate(s, key)
+	showPieces(s, key)
+	return true
+end
+
 -- a player leaving the server: their place everywhere is no longer theirs
 function Setting.leave(player: any)
 	for key, s in states do
-		s.checked[player] = nil
-		local o = s.owners[player]
-		if o then
-			s.owners[player] = nil
-			dress(s, o.seat)
-			dressTongs(s)
-			vacate(s, key)
-			showPieces(s, key)
-		end
+		unplace(s, key, player)
 	end
 	publishedKey[player] = nil
 	leads[player] = nil
 	offers[player] = nil
+end
+
+-- the host desk's RELEASE (bug 6): the player's place and the desk's hold at that table end, as if they had never sat
+-- there, with no CHECK mark (still seated, they claim a new place at the next pass). True when either was theirs.
+function Setting.unassign(key: string, player: Player): boolean
+	local released = false
+	local s = states[key]
+	if s ~= nil and unplace(s, key, player) then
+		released = true
+		publishAll(s, { player })
+	end
+	if leads[player] == key then
+		leads[player] = nil
+		released = true
+	end
+	return released
 end
 
 -- moves a place's entries from its seat's plan to another seat's, and the pieces on its plate with the plate

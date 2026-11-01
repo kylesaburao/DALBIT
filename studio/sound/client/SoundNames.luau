@@ -1,0 +1,80 @@
+--!strict
+-- The sound system's names (README section 14): every string the DalbitSound scripts use as a name for something the
+-- system owns (its modules and folder, the instances it makes, the attributes it publishes), so no sound script writes
+-- one as a literal. Pure Luau, no Roblox API: the server (ServerScriptService.DalbitSound), the clients and the offline
+-- tests (studio/sound/tests/soundnames.luau) read one table.
+--   SoundNames.Module.<m>  -- the folder (DalbitSound, in ReplicatedStorage and ServerScriptService) and its modules
+--   SoundNames.Inst.<i>    -- instances the system makes or finds by name: ReplicatedStorage.SoundSync and its
+--                          -- Footsteps Configuration (Materials, Groups), a character's Running sound (the engine's
+--                          -- RbxCharacterSounds name, which an NPC's own copies) and an NPC's RunningEmitter
+--   SoundNames.Class.<c>   -- Roblox class names the scripts find children by (FindFirstChildOfClass)
+--   SoundNames.Attr.<a>    -- attributes: a playlist player's (Track, TrackStart, NextStart, PausedAt, NextAsset),
+--                          -- SoundSync's (Tag, Tolerance), SoundSync.Footsteps' (Interval, Probe, NpcTag, the Npc
+--                          -- values) and a footstep group's (Volume, Speed)
+--   SoundNames.Prefix.<p>  -- the prefixes of names built per zone or per key: SoundSync's Track_, Paused_ and List_
+--                          -- <zone> for the STAFF panel, and Npc<Key> per Kit.Sound.Footsteps.Npc key
+--   SoundNames.ListSeparator -- what joins a zone's list in SoundSync's List_<zone>
+--   SoundNames.npc(key)    -- the Footsteps attribute holding Kit.Sound.Footsteps.Npc[key]: Npc and the key
+--                          -- capitalised (asset: NpcAsset)
+-- ModuleScript at ReplicatedStorage.DalbitSound.SoundNames. Mirror of studio/sound/client/SoundNames.luau in the
+-- project folder.
+local SoundNames = {}
+
+SoundNames.Module = table.freeze({
+	Folder = "DalbitSound",
+	Names = "SoundNames",
+	Playlists = "Playlists",
+	Ambience = "Ambience",
+	Shuffle = "Shuffle",
+	Transport = "Transport",
+})
+
+SoundNames.Inst = table.freeze({
+	SoundSync = "SoundSync",
+	Footsteps = "Footsteps",
+	Materials = "Materials",
+	Groups = "Groups",
+	Running = "Running",
+	RunningEmitter = "RunningEmitter",
+})
+
+SoundNames.Class = table.freeze({
+	Humanoid = "Humanoid",
+})
+
+SoundNames.Prefix = table.freeze({
+	Track = "Track_",
+	Paused = "Paused_",
+	List = "List_",
+	Npc = "Npc",
+})
+
+SoundNames.Attr = table.freeze({
+	Track = "Track",
+	TrackStart = "TrackStart",
+	NextStart = "NextStart",
+	PausedAt = "PausedAt",
+	NextAsset = "NextAsset",
+	Tag = "Tag",
+	Tolerance = "Tolerance",
+	Interval = "Interval",
+	Probe = "Probe",
+	NpcTag = "NpcTag",
+	NpcAsset = "NpcAsset",
+	NpcVolume = "NpcVolume",
+	NpcSpeed = "NpcSpeed",
+	NpcMode = "NpcMode",
+	NpcNear = "NpcNear",
+	NpcFar = "NpcFar",
+	NpcMoving = "NpcMoving",
+	Volume = "Volume",
+	Speed = "Speed",
+})
+
+SoundNames.ListSeparator = ","
+
+function SoundNames.npc(key: string): string
+	return SoundNames.Prefix.Npc .. string.upper(string.sub(key, 1, 1)) .. string.sub(key, 2)
+end
+
+return table.freeze(SoundNames)

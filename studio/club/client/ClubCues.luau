@@ -1,8 +1,10 @@
+--!strict
 -- ECLIPSE's cue maps (docs/detail-notes/eclipse-cues/README.md): pure Luau, plain numbers and strings, so ClubRig
 -- fires its looks from it on each client and the offline tests (studio/club/tests/cues.luau) drive it. A track's cue
 -- map is a string of comma-separated entries "t kind" (the form of cues.md, copied verbatim), t in seconds of the
 -- track's TimePosition (two decimals), kind one of ClubCues.KINDS, a drop optionally flagged "peak" after its kind
 -- ("76.10 drop peak"); spaces round an entry are allowed, and the entries need not be in order.
+--   ClubCues.KIND              -- the kinds' names (KIND.drop and so on); ClubCues.KINDS is the same kinds as a set
 --   ClubCues.parse(map)        -- the map's cues sorted by time (equal times keep their order), and the entries it
 --                              -- could not read (each trimmed)
 --   ClubCues.new(warn)         -- a reader: the track it follows, that track's cues and the next cues due; warn
@@ -24,12 +26,27 @@
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubCues. Mirror of studio/club/client/ClubCues.luau in the project folder.
 local ClubCues = {}
 
--- the kinds a cue may be (ClubRig: drop, the drop look; break, the drop and burst looks end; burst, a peak's
--- burst; build, accepted and ignored: the rig has no look for it)
-ClubCues.KINDS = { drop = true, ["break"] = true, build = true, burst = true }
+-- the kinds' names (ClubRig: drop, the drop look; break, the drop and burst looks end; burst, a peak's burst; build,
+-- accepted and ignored: the rig has no look for it)
+ClubCues.KIND = table.freeze({ drop = "drop", ["break"] = "break", build = "build", burst = "burst" })
+-- the kinds a cue may be, as a set
+ClubCues.KINDS = table.freeze({
+	[ClubCues.KIND.drop] = true,
+	[ClubCues.KIND["break"]] = true,
+	[ClubCues.KIND.build] = true,
+	[ClubCues.KIND.burst] = true,
+})
 -- the flag a drop entry may carry after its kind: a peak, the set's biggest drops ("76.10 drop peak"); each cue's
 -- peak is true for those and false for every other
 ClubCues.PEAK = "peak"
+
+-- an entry: "t kind", or a drop's "t drop peak" (ClubCues.PEAK)
+local ENTRY = "^%s*(%S+)%s+(%a+)%s*(%a*)%s*$"
+local ENTRY_SEPARATOR = "[^,]+"
+local NOT_BLANK = "%S"
+local TRIMMED = "^%s*(.-)%s*$"
+local NO_FLAG = ""
+local WARN_PREFIX = "ClubCues: "
 
 export type Cue = { t: number, kind: string, peak: boolean }
 export type Reader = {
@@ -44,21 +61,21 @@ export type Reader = {
 }
 
 function ClubCues.parse(map: string?): ({ Cue }, { string })
-	local cues, bad = {}, {}
-	for entry in string.gmatch(map or "", "[^,]+") do
-		-- "t kind", or a drop's "t drop peak" (ClubCues.PEAK)
-		local t, kind, flag = string.match(entry, "^%s*(%S+)%s+(%a+)%s*(%a*)%s*$")
-		local time = tonumber(t)
-		local peak = flag == ClubCues.PEAK and kind == "drop"
-		if time and time >= 0 and time < math.huge and ClubCues.KINDS[kind] and (flag == "" or peak) then
+	local cues: { Cue }, bad: { string } = {}, {}
+	for entry in string.gmatch(if map ~= nil then map else "", ENTRY_SEPARATOR) do
+		local t, kind, flag = string.match(entry, ENTRY)
+		local time = if t ~= nil then tonumber(t) else nil
+		local isPeak = flag == ClubCues.PEAK and kind == ClubCues.KIND.drop
+		local isKind = kind ~= nil and ClubCues.KINDS[kind] == true
+		if time ~= nil and time >= 0 and time < math.huge and isKind and (flag == NO_FLAG or isPeak) then
 			-- after every cue at or before its time, so equal times keep their order
 			local at = #cues + 1
 			while at > 1 and cues[at - 1].t > time do
 				at -= 1
 			end
-			table.insert(cues, at, { t = time, kind = kind, peak = peak })
-		elseif string.match(entry, "%S") then
-			table.insert(bad, string.match(entry, "^%s*(.-)%s*$"))
+			table.insert(cues, at, { t = time, kind = kind :: string, peak = isPeak })
+		elseif string.match(entry, NOT_BLANK) ~= nil then
+			table.insert(bad, string.match(entry, TRIMMED) :: string)
 		end
 	end
 	return cues, bad
@@ -71,30 +88,39 @@ end
 -- the index of the first cue at or after time
 local function from(cues: { Cue }, time: number): number
 	local i = 1
-	while cues[i] and cues[i].t < time do
+	while cues[i] ~= nil and cues[i].t < time do
 		i += 1
 	end
 	return i
 end
 
-function ClubCues.step(r: Reader, track: string?, map: string?, pos: number, prev: number?, dt: number,
-	lead: number, seekJump: number, peakWindow: number): ({ string }, { string }, boolean, boolean)
+function ClubCues.step(
+	r: Reader,
+	track: string?,
+	map: string?,
+	pos: number,
+	prev: number?,
+	dt: number,
+	lead: number,
+	seekJump: number,
+	peakWindow: number
+): ({ string }, { string }, boolean, boolean)
 	local early, due = {}, {}
 	local moved = track ~= r.track or map ~= r.map
 	if moved then
 		r.track, r.map = track, map
-		local bad
-		r.cues, bad = ClubCues.parse(map)
+		local cues, bad = ClubCues.parse(map)
+		r.cues = cues
 		r.bursts = {}
-		for _, c in r.cues do
-			if c.kind == "burst" then
+		for _, c in cues do
+			if c.kind == ClubCues.KIND.burst then
 				table.insert(r.bursts, c.t)
 			end
 		end
-		if track and #bad > 0 and r.warned[track] ~= map then
+		if track ~= nil and #bad > 0 and r.warned[track] ~= map then
 			r.warned[track] = map :: string
 			for _, entry in bad do
-				r.warn("ClubCues: " .. track .. " entry '" .. entry .. "' skipped")
+				r.warn(WARN_PREFIX .. track .. " entry '" .. entry .. "' skipped")
 			end
 		end
 	end
@@ -103,17 +129,19 @@ function ClubCues.step(r: Reader, track: string?, map: string?, pos: number, pre
 		r.early = from(r.cues, pos)
 		r.due = r.early
 	end
-	while r.cues[r.early] and r.cues[r.early].t <= pos + lead do
+	while r.cues[r.early] ~= nil and r.cues[r.early].t <= pos + lead do
 		table.insert(early, r.cues[r.early].kind)
 		r.early += 1
 	end
-	while r.cues[r.due] and r.cues[r.due].t <= pos do
+	while r.cues[r.due] ~= nil and r.cues[r.due].t <= pos do
 		table.insert(due, r.cues[r.due].kind)
 		r.due += 1
 	end
 	local holdPeaks = false
 	for _, t in r.bursts do
-		holdPeaks = holdPeaks or math.abs(pos - t) < peakWindow
+		if math.abs(pos - t) < peakWindow then
+			holdPeaks = true
+		end
 	end
 	return early, due, #r.cues > 0, holdPeaks
 end

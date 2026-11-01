@@ -2,10 +2,10 @@
 -- (Kit.Joint.audit), on plain numbers: no Roblox runtime. Kit.luau and Plan.luau are passed in as
 -- source text and loaded in a shim environment (plain stand-ins for script, require, Color3, Enum,
 -- Vector3; the part helpers are never called). Run from the repo root:
---   luau studio/gates/tests/joints_test.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)" \
---     "$(git show origin/main:studio/build/Kit.luau)"
--- The third argument (optional) is another Kit to compare against: every value it defines must be
--- unchanged in the Kit under test (the helper is opt-in: nothing that exists changes).
+--   python3 studio/gates/tests/joints_test.py
+-- The third argument (optional) is the Kit at the branch's fork point: every value it defines in Kit.Detail and
+-- Kit.Joint, the values the joint helper can affect, must be unchanged in the Kit under test (the helper is opt-in:
+-- nothing that exists changes). Other Kit sections are reviewed through their briefs.
 -- Prints one line per check and "ALL PASS" or the failures; errors on a failure.
 local planSrc, kitSrc, baseSrc = ...
 assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source as arguments (see the header)")
@@ -683,13 +683,78 @@ do
 	check(#J.coplanar({ wall, sign }).overlaps == 0, "faces across a swing door's boundary are not compared")
 end
 
--- 9. Kit is otherwise unchanged (the helper is opt-in) -------------------------------------------
+-- 9. Kit's joint values are otherwise unchanged (the helper is opt-in) -----------------------------
+-- the Kit sections the base-Kit guard compares: the values the joint helper can affect
+local GUARDED = { "Detail", "Joint" }
 -- values changed on purpose, each with its DECISIONS row
 local CHANGED = {
 	["Kit.Detail.INLAY_STEP"] = "COPLANAR_SET: an inlay or a top's ring stands past COPLANAR_TOL (DECISIONS 5j-40)",
 }
-if baseSrc then
-	local Base = load(baseSrc, "KitBase", Plan)
+-- A table key (a Palette entry keying Kit.Food.Models.Banchan.Kind, say) is a different object in each load, so it
+-- matches the other Kit's one key whose contents are deep-equal; none or several is a difference, named by content.
+local function deepEq(x, y)
+	if type(x) ~= type(y) then
+		return false
+	end
+	if type(x) == "function" then
+		return true -- code: compared by the snapshots in Studio
+	end
+	if type(x) ~= "table" then
+		return x == y or (type(x) == "number" and x ~= x and y ~= y)
+	end
+	if x == y then
+		return true
+	end
+	local nx, ny = 0, 0
+	for _ in y do
+		ny += 1
+	end
+	for k, v in x do
+		nx += 1
+		if type(k) == "table" then
+			local found, other = 0, nil
+			for k2, v2 in y do
+				if type(k2) == "table" and deepEq(k, k2) then
+					found += 1
+					other = v2
+				end
+			end
+			if found ~= 1 or not deepEq(v, other) then
+				return false
+			end
+		elseif not deepEq(v, y[k]) then
+			return false
+		end
+	end
+	return nx == ny
+end
+local function keyMatches(k, t)
+	local found = {}
+	for k2 in t do
+		if type(k2) == "table" and deepEq(k, k2) then
+			table.insert(found, k2)
+		end
+	end
+	return found
+end
+local function keyName(k)
+	if type(k) ~= "table" then
+		return tostring(k)
+	end
+	local mt = getmetatable(k)
+	if mt ~= nil and mt.__tostring ~= nil then
+		return tostring(k)
+	end
+	local parts = {}
+	for kk, vv in k do
+		table.insert(parts, keyName(kk) .. "=" .. keyName(vv))
+	end
+	table.sort(parts)
+	return "{" .. table.concat(parts, ", ") .. "}"
+end
+-- the paths of the base Kit's values in the named sections that differ in the Kit under test (values it adds are not
+-- compared)
+local function compareKits(base, kit, changed, sections)
 	local diffs = {}
 	local function same(a, b, path, seen)
 		if type(a) ~= type(b) then
@@ -702,19 +767,66 @@ if baseSrc then
 			end
 			seen[a] = true
 			for k, v in a do
-				same(v, b[k], path .. "." .. tostring(k), seen)
+				if type(k) == "table" then
+					local mine, theirs = keyMatches(k, a), keyMatches(k, b)
+					local keyPath = path .. "." .. keyName(k)
+					if #mine ~= 1 or #theirs ~= 1 then
+						table.insert(diffs, keyPath)
+					else
+						same(v, b[theirs[1]], keyPath, seen)
+					end
+				else
+					same(v, b[k], path .. "." .. tostring(k), seen)
+				end
 			end
 		elseif type(a) == "function" then
 			return -- code: compared by the snapshots in Studio
-		elseif a ~= b and not (type(a) == "number" and a ~= a and b ~= b) and not CHANGED[path] then
+		elseif a ~= b and not (type(a) == "number" and a ~= a and b ~= b) and not changed[path] then
 			table.insert(diffs, path)
 		end
 	end
-	for k, v in Base do
-		if k ~= "Plan" then
-			same(v, Kit[k], "Kit." .. tostring(k), {})
-		end
+	for _, k in sections do
+		same(base[k], kit[k], "Kit." .. k, {})
 	end
+	return diffs
+end
+
+-- the comparison's own checks, on small Kits keyed by table entries the way Banchan.Kind is
+do
+	local palette = "local P = { Red = { Enum.Material.SmoothPlastic, Color3.fromRGB(190, 70, 40) }, "
+		.. "Green = { Enum.Material.SmoothPlastic, Color3.fromRGB(110, 150, 70) } }\n"
+	local function synth(kind)
+		return load(palette .. "return { Palette = P, Kind = " .. kind .. " }", "KitSelfTest")
+	end
+	local equal = '{ [P.Red] = "leaf", [P.Green] = "heap" }'
+	local sections = { "Palette", "Kind" }
+	local d = compareKits(synth(equal), synth(equal), {}, sections)
+	check(#d == 0, "compare: two loads of equal table-keyed data match (" .. #d .. " differ)")
+	d = compareKits(synth(equal), synth('{ [P.Red] = "cube", [P.Green] = "heap" }'), {}, sections)
+	check(#d == 1 and string.find(d[1], "table: ", 1, true) == nil,
+		"compare: a changed value under a table key differs, by a content path (" .. table.concat(d, ", ") .. ")")
+	d = compareKits(synth(equal), synth('{ [P.Red] = "leaf" }'), {}, sections)
+	check(#d == 1, "compare: a table key on one side only differs (" .. table.concat(d, ", ") .. ")")
+end
+
+-- the guard's scope, on small Kits with a guarded section each and one outside them
+do
+	local function synth(detail, joint, celeb)
+		return load(string.format("return { Detail = { STEP = %s }, Joint = { GAP = %s }, Celeb = { CAP = %s } }",
+			detail, joint, celeb), "KitScopeTest")
+	end
+	local base = synth("1", "2", "3")
+	local d = compareKits(base, synth("5", "2", "3"), {}, GUARDED)
+	check(#d == 1, "compare: a changed Kit.Detail value differs (" .. table.concat(d, ", ") .. ")")
+	d = compareKits(base, synth("1", "5", "3"), {}, GUARDED)
+	check(#d == 1, "compare: a changed Kit.Joint value differs (" .. table.concat(d, ", ") .. ")")
+	d = compareKits(base, synth("1", "2", "5"), {}, GUARDED)
+	check(#d == 0, "compare: a changed Kit.Celeb value is outside the guard (" .. #d .. " differ)")
+end
+
+if baseSrc then
+	local Base = load(baseSrc, "KitBase", Plan)
+	local diffs = compareKits(Base, Kit, CHANGED, GUARDED)
 	local added = {}
 	for k in Kit.Detail do
 		if Base.Detail[k] == nil then
@@ -722,7 +834,7 @@ if baseSrc then
 		end
 	end
 	table.sort(added)
-	check(#diffs == 0, "every value of the base Kit is unchanged (" .. #diffs .. " differ" ..
+	check(#diffs == 0, "every Kit.Detail and Kit.Joint value of the base Kit is unchanged (" .. #diffs .. " differ" ..
 		(#diffs > 0 and (": " .. table.concat(diffs, ", ")) or "") .. "); new Detail: " .. table.concat(added, ", "))
 end
 

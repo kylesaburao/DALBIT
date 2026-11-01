@@ -13,12 +13,33 @@ before the director stops or compacts. A new builder for an area starts from tha
 A subagent can't be compacted (the user tested it, 2026-10-31). A builder owns its area for a while, and when
 its context grows too large the user asks the director to switch to its replacement (the user: "a builder owns
 a given area for a while, and I ask you to switch over to its replacement once its context window gets too
-large"). The director doesn't replace builders on its own initiative. On the user's word:
-1. Tell the builder to reach a safe point: let its helpers finish or stop them at a commit, push every branch,
+large"). The director doesn't replace builders on its own initiative, except under the trial below. On the user's word:
+1. Tell the builder to reach a safe point: let its current work and helpers finish on their own, push every branch,
    update `docs/builders/<name>.md` (area, files, branches and shas, what's live, in flight, open items, next
    steps), merge that docs-only change to main, and send the sha in its final report.
 2. Start a new `builder` subagent with the same name, area and test place, pointed at that file and the brief.
 3. Tell the other builders the new builder's id if it changed. The old one is never resumed.
+
+### Trial: overlapped replacement at 400k tokens (the user, 2026-10-31)
+
+The user: "when a builder reaches 400k tokens, it should start to wind down its tasks. In parallel, its replacement
+to begin to ramp up. Once the prior version of the builder is complete, the handoff to the replacement completes."
+While this trial runs, the director starts it on its own, without asking:
+- **Trigger:** a builder's completion notification shows `subagent_tokens` of 400,000 or more. That field is the
+  only figure the director sees; whether it is the live context or a running total is unverified.
+- **Wind-down (the old builder):** it dispatches nothing new. Its current work and running helpers finish on their
+  own; nobody presses it to cancel, cut short or hurry them (the user: "they should simply be allowed to let their
+  current work finish"). It merges or pushes their work as usual. Then it writes `docs/builders/<name>.md` (as in step 1 above), merges that docs-only change
+  to main, and sends the sha in its final report. It keeps answering peers until then.
+- **Ramp-up (the replacement, in parallel):** a new `builder` with the same name, area and test place. Until the
+  handoff it only reads: HANDOFF, BUILDER.md, its area file, the briefs and the code it will own. It dispatches
+  nothing, merges nothing, writes nothing to Studio and messages only the director.
+- **One subagent cap for both** (the user, 2026-10-31: "They both share the same subagent cap"): the old builder
+  and its replacement share one cap of five between them. Helpers the old builder still has running after the
+  handoff count against the replacement's five until they finish.
+- **Handoff:** when the old builder's final report arrives, the director tells the replacement to re-read
+  `docs/builders/<name>.md` at that sha and take over, and gives the other builders the replacement's id. The old
+  builder is never resumed; messages from its leftover helpers go to the replacement.
 
 ## The area map
 
@@ -26,10 +47,13 @@ large"). The director doesn't replace builders on its own initiative. On the use
 |---|---|---|---|
 | b1 | TestPlace (34874) | NPCs, staff and animation | `studio/npc` (Life and its modules, Staff, Service, Kitchen, Seating, walking, looks), `studio/anim`, tipsy (`Tipsy.luau` and its effects), celebrity visits (`DalbitCeleb`) |
 | b2 | TestPlace2 (34873) | Food, ordering and the MOON shop | `DalbitFood` (Menu, Eat, Interact, Grill, Stew, Setting, PlaceClient, TableItems, FoodModels, MenuPanel and the rest), `DalbitBars`, `DalbitProfile` (MOON, the shop) |
+| b3 | TestPlace3 (34875) | Player features and sound | `studio/player` (settings and the mixer, sprint, emotes and the wheel, dance sessions, photo mode, events, the updraft, `HudText`, `EdgeSlot`), `studio/sound` (playlists, ambience, music sync, footsteps), `studio/first` (the loading screen) |
+| b4 | TestPlace4 (34876) | The ECLIPSE club | `studio/club` (club NPCs, DJs and cues, dances, the rig and lights, the DANCE HUD, glowsticks, the camera shake) |
+| b5 | TestPlace5 (34877) | Lifts, sky, streets and display | `studio/lifts`, `studio/sky`, `studio/streets`, `studio/display` |
+| b6 | none (offline only) | The building code, gate tools and loose service scripts | `studio/build`, `studio/context`, `plans/`, `studio/gates`, `tools/luau`, and the unowned `studio/services` folders (Lighting, SoundService, StarterGui, StarterPack, StarterPlayer, Teams, TextChatService, `DoorWords`) |
 
 With fewer builders than areas, the builders take the areas between them (one builder takes them all when
 there's no test place); the table shows the split for the current count.
 
-Areas not yet owned (assigned when a builder or test place frees up, or folded into the closest area): lifts,
-the club, sky, sound, streets and the player features. With more test places, the director proposes a split to
-the user.
+With five test places every area has an owner (the user's split, 2026-10-31), plus b6 with no test place for offline work (the user, 2026-10-31). With fewer, the director folds
+areas into the closest builder and proposes the split to the user.

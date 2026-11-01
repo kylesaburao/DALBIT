@@ -450,8 +450,8 @@ both rec; 6b2 goes to design1 in brief 23)
     - Cooking: the underside browns. Pick the piece up and place it back to flip it. When both sides are
       done it shows cooked; left too long it burns black, and a burnt piece can still be eaten.
     - Cutting: long meat on the grill is cut into pieces with the scissors before chopsticks can pick it.
-    - Lettuce wrap: hold a lettuce leaf, place meat (and banchan if you like) on it, and eat it in one
-      bite.
+    - Lettuce wrap: hold a lettuce leaf, place meat (and banchan if you like) on it, and eat it (multi-bite
+      like all food: the user, 2026-10-31, brief 31 "Before dispatch").
     - Dip: touch a cooked piece to the dipping dish before eating.
     - Others: everyone sees your arm reach and move, smoothed. The first click wins a contested piece.
       You can put food on another diner's plate, pour into their glass from a bottle, and feed them by

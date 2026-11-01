@@ -18,17 +18,21 @@
 -- ClubShake and ClubRig read) and goes to the server through the RemoteEvent Remote, at most once each ChangeGap
 -- seconds per setting and always ending on the last value. The panel is the truth for its own settings from then
 -- on: an attribute the server sets to an older value on its way to the latest is set back locally.
+-- Names: SettingsNames.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Settings. Mirror of
 -- studio/player/client/Settings.client.luau in the project folder.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local NAMES = "SettingsNames" -- the names module's own name: the one name read before it is
+
 local folder = script.Parent
-local SettingsRules = require(folder:WaitForChild("SettingsRules"))
-local HudText = require(folder:WaitForChild("HudText"))
-local EdgeSlot = require(folder:WaitForChild("EdgeSlot"))
-local settings = folder:WaitForChild("Config"):WaitForChild("Settings")
+local Names = require(folder:WaitForChild(NAMES))
+local SettingsRules = require(folder:WaitForChild(Names.Module.Rules))
+local HudText = require(folder:WaitForChild(Names.Module.HudText))
+local EdgeSlot = require(folder:WaitForChild(Names.Module.EdgeSlot))
+local settings = folder:WaitForChild(Names.Config.Player):WaitForChild(Names.Config.Settings)
 local look = ReplicatedStorage:WaitForChild("DalbitDisplay") -- Kit.Display, the house UI kit
 local function cfg(name: string): any
 	return settings:GetAttribute(name)
@@ -60,14 +64,13 @@ local labelH: number = cfg("LabelHeight")
 local chipH: number, chipPadX: number = cfg("ChipHeight"), cfg("ChipPaddingX")
 local hitH: number, railH: number = cfg("SliderHitHeight"), cfg("RailHeight")
 
-
 -- ---------------------------------------------------------------- the GUI
 local gui = Instance.new("ScreenGui")
-gui.Name = "DalbitSettings"
+gui.Name = Names.Inst.Gui
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = false -- the screen under the topbar, as the other edge discs' GUIs
 gui.DisplayOrder = cfg("DisplayOrder")
-gui.Parent = player:WaitForChild("PlayerGui")
+gui.Parent = player:WaitForChild(Names.Roblox.PlayerGui)
 
 local function corner(inst: GuiObject, radius: UDim)
 	local c = Instance.new("UICorner")
@@ -88,7 +91,7 @@ end
 -- the gear disc: black glass, a ring, the gear (SettingsRules.gear) drawn ButtonSize across at the HUD scale (its own
 -- UIScale, as the disc is placed in screen px), in the Secondary role until the server's values arrive, then Primary
 local gear = HudText.new("TextButton", nil) :: TextButton
-gear.Name = "Gear"
+gear.Name = Names.Inst.Gear
 gear.AnchorPoint = Vector2.new(1, 0.5)
 gear.BackgroundColor3 = glass
 gear.BackgroundTransparency = glassAlpha
@@ -107,8 +110,13 @@ gearScale.Parent = gearArt
 local gearParts = {} -- the gear's ring stroke and its teeth, recoloured by its role
 do
 	local weight: number = kit("GlyphWeight")
-	local art = SettingsRules.gear(cfg("ButtonSize") * cfg("GearShare"), weight, cfg("GearTeeth"),
-		weight * cfg("GearToothWidth"), cfg("GearToothShare"))
+	local art = SettingsRules.gear(
+		cfg("ButtonSize") * cfg("GearShare"),
+		weight,
+		cfg("GearTeeth"),
+		weight * cfg("GearToothWidth"),
+		cfg("GearToothShare")
+	)
 	local hub = Instance.new("Frame")
 	hub.AnchorPoint = Vector2.new(0.5, 0.5)
 	hub.Position = UDim2.fromScale(0.5, 0.5)
@@ -148,7 +156,7 @@ gearRole("Secondary")
 
 -- the panel, under the gear, at the HUD scale
 local panel = Instance.new("Frame")
-panel.Name = "Panel"
+panel.Name = Names.Inst.Panel
 panel.AnchorPoint = Vector2.new(1, 0)
 panel.Size = UDim2.fromOffset(cfg("PanelWidth"), 0)
 panel.AutomaticSize = Enum.AutomaticSize.Y
@@ -163,7 +171,7 @@ local scale = Instance.new("UIScale")
 scale.Parent = panel
 
 local list = Instance.new("ScrollingFrame")
-list.Name = "List"
+list.Name = Names.Inst.List
 list.BackgroundTransparency = 1
 list.BorderSizePixel = 0
 list.Size = UDim2.fromScale(1, 0)
@@ -301,17 +309,28 @@ local function slider(name: string)
 		end
 	end)
 	UserInputService.InputChanged:Connect(function(input)
-		if not dragging then
+		if dragging == nil then
 			return
 		end
-		if input == dragging or (dragging.UserInputType == Enum.UserInputType.MouseButton1
-			and input.UserInputType == Enum.UserInputType.MouseMovement) then
+		if
+			input == dragging
+			or (
+				dragging.UserInputType == Enum.UserInputType.MouseButton1
+				and input.UserInputType == Enum.UserInputType.MouseMovement
+			)
+		then
 			dragTo(input.Position.X)
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
-		if input == dragging or (dragging and input.UserInputType == dragging.UserInputType
-			and input.UserInputType == Enum.UserInputType.MouseButton1) then
+		if
+			input == dragging
+			or (
+				dragging ~= nil
+				and input.UserInputType == dragging.UserInputType
+				and input.UserInputType == Enum.UserInputType.MouseButton1
+			)
+		then
 			dragging = nil
 		end
 	end)
@@ -344,7 +363,7 @@ end
 
 for _, name in rules.order do
 	want[name] = rules.defaults[name]
-	if rules.kinds[name] == "number" then
+	if rules.kinds[name] == SettingsRules.KIND.Slider then
 		slider(name)
 	else
 		toggle(name)
@@ -372,8 +391,8 @@ local EDGE: string, PRESENCE: string, SELF: string = kit("EdgeButtons"), kit("Ed
 local function place()
 	local camera = workspace.CurrentCamera
 	local screen = gui.AbsoluteSize
-	local s = SettingsRules.scale(camera and camera.ViewportSize.Y or cfg("ReferenceHeight"), P)
-	local slot = EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), screen.Y, s, P) :: EdgeSlot.Slot
+	local s = SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else cfg("ReferenceHeight"), P)
+	local slot = EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), screen.Y, s, P)
 	local right, centre, size = screen.X - slot.inset, screen.Y / 2 - slot.rise, slot.size
 	gear.Position = UDim2.fromOffset(right, centre)
 	gear.Size = UDim2.fromOffset(size, size)
@@ -391,7 +410,7 @@ gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(place)
 local function watchCamera()
 	local camera = workspace.CurrentCamera
-	if camera then
+	if camera ~= nil then
 		camera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
 	end
 	place()

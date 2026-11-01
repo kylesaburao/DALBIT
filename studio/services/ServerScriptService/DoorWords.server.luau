@@ -1,3 +1,4 @@
+--!strict
 -- The swing doors' prompt words (brief 22 item 39, the user: prompt words in capitals): at run start every swing door in
 -- the Workspace (an instance holding a clone of the DoorSwing template, Kit.SwingDoors.ScriptName) has each
 -- ProximityPrompt in it set to Kit.SwingDoors.ActionText. The Building's doors are built with their own words
@@ -5,14 +6,24 @@
 -- studio/services/ServerScriptService/DoorWords.server.luau in the project folder.
 local ServerStorage = game:GetService("ServerStorage")
 
-local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
-local W = Kit.SwingDoors
+-- ServerStorage's contents exist before a server script runs, so the kit is reached by its static path
+local Kit = require(ServerStorage.DalbitBuild.Kit)
+
+-- the classes this script looks for
+local CLASS = table.freeze({
+	Script = "Script",
+	Prompt = "ProximityPrompt",
+})
+
+local swing = Kit.SwingDoors
 
 for _, d in workspace:GetDescendants() do
-	if d:IsA("Script") and d.Name == W.ScriptName and d.Parent then
-		for _, p in d.Parent:GetDescendants() do
-			if p:IsA("ProximityPrompt") then
-				p.ActionText = W.ActionText
+	local door = d.Parent
+	if d:IsA(CLASS.Script) and d.Name == swing.ScriptName and door ~= nil then
+		for _, p in door:GetDescendants() do
+			if p:IsA(CLASS.Prompt) then
+				local prompt = p :: ProximityPrompt
+				prompt.ActionText = swing.ActionText
 			end
 		end
 	end

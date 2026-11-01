@@ -1,3 +1,4 @@
+--!strict
 -- A drink in hand while dancing in ECLIPSE (phase 6b2, decision 22; brief 23 item 5; Kit.Bars.GlassHold): over a dance
 -- move, while the dancer holds a glass (HeldKind Kit.Bars.HeldKind), the uploaded GlassHold arm override plays looped at
 -- a priority above the dance's (the dance plays at Action), so the arm holds the glass up while the rest dances on. The
@@ -13,30 +14,40 @@
 -- folder.
 local GlassHold = {}
 
+export type Holder = {
+	track: any, -- the override's AnimationTrack once loaded, else nil
+	on: boolean,
+	sync: (want: boolean, fade: number?) -> (),
+	reset: () -> (),
+}
+
 function GlassHold.wants(dancing: boolean, inClub: boolean, heldKind: any, glassKind: string): boolean
 	return dancing and inClub and heldKind == glassKind
 end
 
-function GlassHold.new(load: () -> any)
-	local holder = { track = nil :: any, on = false }
+function GlassHold.new(load: () -> any): Holder
+	local holder = {} :: Holder
+	holder.track, holder.on = nil, false
 
 	function holder.sync(want: boolean, fade: number?)
 		if want and not holder.on then
-			holder.track = holder.track or load()
-			if holder.track then
+			if holder.track == nil then
+				holder.track = load()
+			end
+			if holder.track ~= nil then
 				holder.track:Play(fade)
 				holder.on = true
 			end
 		elseif not want and holder.on then
 			holder.on = false
-			if holder.track then
+			if holder.track ~= nil then
 				holder.track:Stop(fade)
 			end
 		end
 	end
 
 	function holder.reset()
-		if holder.track then
+		if holder.track ~= nil then
 			holder.track:Stop()
 			holder.track:Destroy()
 		end

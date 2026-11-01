@@ -1,3 +1,4 @@
+--!strict
 -- Every player hears the same moment of each zone's music (phase 5d, README section 14), on each client: for every
 -- AudioPlayer with the playlist tag (ReplicatedStorage.SoundSync's Tag), once it is loaded, a player that is not
 -- playing is started when the server clock is inside the track from its TrackStart attribute (this client's copy
@@ -11,30 +12,40 @@
 -- not started: past the track's end the clock is outside the window.
 -- While a track plays, the next one's asset (the player's NextAsset attribute, published by the server as it
 -- preloads it) is loaded on a silent local player wired to nothing, so the track change finds it loaded; it is
--- dropped once that track has started. Nothing it sets replicates.
+-- dropped once that track has started. Nothing it sets replicates. A player that loses the tag or leaves this client
+-- (streamed out) has its connections disconnected and its preload dropped; it is followed afresh when it is back.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitSound.MusicSync. Mirror of
 -- studio/sound/client/MusicSync.client.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local config = ReplicatedStorage:WaitForChild("SoundSync")
-local Transport = require(script.Parent:WaitForChild("Transport"))
+-- the names module's own name: the one name this script needs before it has the names
+local SOUND_NAMES = "SoundNames"
+local folder = script.Parent :: Instance
+local N = require(folder:WaitForChild(SOUND_NAMES)) :: typeof(require(script.Parent.SoundNames))
 
-local function state(player): Transport.State
-	local paused = player:GetAttribute("PausedAt")
+local config = ReplicatedStorage:WaitForChild(N.Inst.SoundSync)
+local Transport = require(folder:WaitForChild(N.Module.Transport)) :: typeof(require(script.Parent.Transport))
+
+-- Roblox's property names this script follows on a player (properties, not names the sound system owns)
+local ASSET, IS_READY, IS_PLAYING = "Asset", "IsReady", "IsPlaying"
+
+local function state(player: AudioPlayer)
+	local paused = player:GetAttribute(N.Attr.PausedAt)
+	local start = player:GetAttribute(N.Attr.TrackStart)
 	return {
-		start = player:GetAttribute("TrackStart"),
+		start = if type(start) == "number" then start else nil,
 		pausedAt = if type(paused) == "number" then paused else nil,
 		now = workspace:GetServerTimeNow(),
 		ready = player.IsReady,
 		length = player.TimeLength,
 		position = player.TimePosition,
 		playing = player.IsPlaying,
-		tolerance = config:GetAttribute("Tolerance"),
+		tolerance = config:GetAttribute(N.Attr.Tolerance) :: number,
 	}
 end
 
-local function sync(player)
+local function sync(player: AudioPlayer)
 	local stop, play, seek = Transport.client(state(player))
 	if stop then
 		-- the seek from where the stopped copy stands
@@ -46,47 +57,85 @@ local function sync(player)
 	if play then
 		player:Play()
 	end
-	if seek then
+	if seek ~= nil then
 		player.TimePosition = seek
 	end
 end
 
--- players already followed (a player streamed out and in again is tagged afresh)
-local followed = setmetatable({}, { __mode = "k" })
+-- one followed player: its connections and the silent player loading its NextAsset
+type Followed = { connections: { RBXScriptConnection }, preload: AudioPlayer? }
 
-local function follow(player)
-	if followed[player] then
+-- players followed now, each until it loses the tag or leaves this client
+local followed: { [Instance]: Followed } = {}
+
+local function follow(instance: Instance)
+	if followed[instance] ~= nil then
 		return
 	end
-	followed[player] = true
+	if not instance:IsA("AudioPlayer") then
+		warn(
+			"DalbitSound.MusicSync: "
+				.. instance:GetFullName()
+				.. " has the playlist tag but is no AudioPlayer; not synced"
+		)
+		return
+	end
+	local player = instance :: AudioPlayer
+	local f: Followed = { connections = {}, preload = nil }
+	followed[player] = f
 	local function again()
 		sync(player)
 	end
-	local preload = nil -- the silent player loading NextAsset
-	player:GetAttributeChangedSignal("NextAsset"):Connect(function()
-		if preload then
-			preload:Destroy()
+	local function on(signal: RBXScriptSignal, callback: () -> ())
+		table.insert(f.connections, signal:Connect(callback))
+	end
+	on(player:GetAttributeChangedSignal(N.Attr.NextAsset), function()
+		if f.preload ~= nil then
+			f.preload:Destroy()
 		end
-		preload = Instance.new("AudioPlayer")
-		preload.Asset = player:GetAttribute("NextAsset") or ""
+		local asset = player:GetAttribute(N.Attr.NextAsset)
+		local preload = Instance.new("AudioPlayer")
+		preload.Asset = if type(asset) == "string" then asset else ""
 		preload.Parent = script
+		f.preload = preload
 	end)
-	player:GetAttributeChangedSignal("TrackStart"):Connect(again)
-	player:GetAttributeChangedSignal("PausedAt"):Connect(again)
-	player:GetPropertyChangedSignal("Asset"):Connect(again)
-	player:GetPropertyChangedSignal("IsReady"):Connect(function()
-		if preload and player.IsReady and preload.Asset == player.Asset then
+	on(player:GetAttributeChangedSignal(N.Attr.TrackStart), again)
+	on(player:GetAttributeChangedSignal(N.Attr.PausedAt), again)
+	on(player:GetPropertyChangedSignal(ASSET), again)
+	on(player:GetPropertyChangedSignal(IS_READY), function()
+		local preload = f.preload
+		if preload ~= nil and player.IsReady and preload.Asset == player.Asset then
 			preload:Destroy()
-			preload = nil
+			f.preload = nil
 		end
 		sync(player)
 	end)
-	player:GetPropertyChangedSignal("IsPlaying"):Connect(again)
+	on(player:GetPropertyChangedSignal(IS_PLAYING), again)
 	sync(player)
 end
 
-local tag = config:GetAttribute("Tag")
+local function unfollow(instance: Instance)
+	local f = followed[instance]
+	if f == nil then
+		return
+	end
+	followed[instance] = nil
+	for _, connection in f.connections do
+		connection:Disconnect()
+	end
+	if f.preload ~= nil then
+		f.preload:Destroy()
+	end
+end
+
+local tag = config:GetAttribute(N.Attr.Tag)
+if type(tag) ~= "string" then
+	warn("DalbitSound.MusicSync: SoundSync has no Tag; no music sync")
+	return
+end
 for _, player in CollectionService:GetTagged(tag) do
 	follow(player)
 end
+-- the client's lifetime: the playlist players come and go with streaming, this script stays
 CollectionService:GetInstanceAddedSignal(tag):Connect(follow)
+CollectionService:GetInstanceRemovedSignal(tag):Connect(unfollow)

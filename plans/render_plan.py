@@ -2392,7 +2392,6 @@ def dining_plan(v, zones, fittings=True):
 
 # ---------------------------------------------------------------- 01 main floor
 def main_plan(v):
-    s = v.sc
     out = []
     # slab + floors
     out.append(v.rect(0, 0, PLATE, PLATE, fill="#d9d1c4", stroke=POCHE, stroke_width=2.5))
