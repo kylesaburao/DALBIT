@@ -14,6 +14,8 @@
 --   approach(current, target, dt, ease) -> number     one frame's ease toward target (exponential, ease seconds)
 --   angles(rules, sway, swirl, t) -> (pitch, yaw, roll)      the camera's turn in radians at time t (seconds) for
 --                                                     amounts sway and swirl (targets' units, eased)
+--   swayPhase(rules, t) -> number                     the sway's side-to-side phase at time t, -1 to 1 (its roll's
+--                                                     sine): what the muffle breathes with (TipsyMuffleRules.breathe)
 --   edge(rules, level) -> number?                     the edge bands' transparency at the screen's edge at `level`
 --                                                     (one minus Fx.EdgePeak's); nil below Fx.EdgeFrom. REDUCE
 --                                                     MOTION's switch is the caller's (Tipsy.effects)
@@ -73,12 +75,16 @@ function TipsyFxRules.angles(rules: Rules, sway: number, swirl: number, t: numbe
 	local s = TAU * t / fx.SwayPeriod
 	local pitch = fx.SwayPitch * sway * math.sin(2 * s)
 	local yaw = fx.SwayYaw * sway * math.sin(s + math.pi / 2)
-	local roll = fx.SwayRoll * sway * math.sin(s)
+	local roll = fx.SwayRoll * sway * TipsyFxRules.swayPhase(rules, t)
 	local c = TAU * t / fx.SwirlPeriod
 	pitch += fx.SwirlCircle * swirl * math.sin(c)
 	yaw += fx.SwirlCircle * swirl * math.cos(c)
 	roll += fx.SwirlRoll * swirl * math.sin(TAU * t / fx.SwirlRollPeriod)
 	return math.rad(pitch), math.rad(yaw), math.rad(roll)
+end
+
+function TipsyFxRules.swayPhase(rules: Rules, t: number): number
+	return math.sin(TAU * t / rules.Fx.SwayPeriod)
 end
 
 local function stepped(gate: number, level: number, top: number, at: number, step: number): number?

@@ -327,6 +327,23 @@ test("rules: timesText", function()
 	eq(N.Word.Times, "X", "a plain capital X")
 end)
 
+test("rules: percentText, the shake's readout as a whole percent", function()
+	eq(Rules.percentText(0, "%"), "0%", "off")
+	eq(Rules.percentText(0.4, "%"), "40%", "the spec's 40%")
+	eq(Rules.percentText(1, "%"), "100%", "the tuned shake")
+	eq(Rules.percentText(2, "%"), "200%", "twice the tuned shake")
+	eq(Rules.percentText(0.1 * 7, "%"), "70%", "a float step")
+	eq(Rules.percentText(-0.001, "%"), "0%", "no negative zero")
+	eq(N.Word.Percent, "%", "a plain percent sign")
+	-- every value the shake slider stops at reads as a whole percent, no point
+	local C = Kit.ClubLife.Client
+	local count = math.round((C.ShakeSliderMax - C.ShakeSliderMin) / C.ShakeSliderStep)
+	for i = 0, count do
+		local text = Rules.percentText(C.ShakeSliderMin + i * C.ShakeSliderStep, N.Word.Percent)
+		assert(string.match(text, "^%d+%%$") ~= nil, "step " .. i .. " reads " .. text)
+	end
+end)
+
 test("rules: spans", function()
 	eq(Rules.spans(shop, false), true, "a shop dance the player may not use")
 	eq(Rules.spans(shop, true), false, "an owned shop dance")

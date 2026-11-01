@@ -1,9 +1,10 @@
 --!strict
 -- The house life's controller (6b3-L, the Life split): the pass Life.server runs every Kit.Npc.ControlTick, mirroring
 -- the offline evening (studio/npc/tests/run.luau), and the house's teardown. A pass: a new Building taken (everyone
--- out, the books replaced, the tables found again, the house filled again), the crowd folder excluded from the floor
--- raycasts, the seat groups' view (SeatGroups.view), the customers and the club event's dancers counted apart (the
--- event's count written on the club state), a waiting celebrity visit brought in (Population.starArrival, its handle
+-- out, the trays reset (Food.resetTrays: the new kitchen's ticket ids start again), the books replaced, the tables found
+-- again, the house filled again), the crowd folder excluded from the floor raycasts, the seat groups' view
+-- (SeatGroups.view), the customers and the club event's dancers counted apart (the event's count written on the club
+-- state), a waiting celebrity visit brought in (Population.starArrival, its handle
 -- given to the runtime; one whose party can't be made is warned about and dropped), an arrival (Population.arrival), an event dancer's party (Population.eventArrival), early
 -- leavers for players' tables (Population.leavers, Seating.evictions), a visit sent home, its fans let in and out, the
 -- event's dancers sent out once it is over; then each server's step, the kitchen, the servers' tidy (LifeTidy.step),
@@ -16,7 +17,8 @@
 --                                -- start succeed, so a failure is tried again next pass)
 --   LifeController.isParty(owner) -- whether a Claims owner is one of the house's parties
 --   LifeController.teardown()    -- Life.server destroyed: the house stops (S.alive), FoodBus.postJob is cleared
---                                -- (LifeJobs.teardown), its connections go, the doors it
+--                                -- (LifeJobs.teardown) after the trays reset (Food.resetTrays: none is left on the
+--                                -- service car's rack), its connections go, the doors it
 --                                -- holds open are let go, its parties' claims freed, their lift tickets handed back and
 --                                -- a visit's place freed (Celeb.gone), its folders destroyed, the event dancers' count 0
 -- Kit values: Kit.Npc (CrowdFolder, Event).
@@ -83,6 +85,11 @@ local function newBuilding(b: any)
 		pcall(door.SetAttribute, door, N.Attr.HoldOpen, nil)
 	end
 	table.clear(S.held)
+	-- the new kitchen's ticket ids start again at 1: no old tray set, load or hand may meet a new ticket of its id
+	local reset, why = pcall(Food.resetTrays)
+	if not reset then
+		warn("Life: the trays' reset for the new Building: " .. tostring(why))
+	end
 	S.q = Service.new()
 	S.kitchen = Kitchen.new(S.q, Food.FOOD)
 	FoodBus.kitchen = S.kitchen
@@ -298,6 +305,10 @@ end
 -- Life.server destroyed: the house stops, lets go of what it holds and takes its folders with it
 function LifeController.teardown()
 	S.alive = false
+	local reset, why = pcall(Food.resetTrays)
+	if not reset then
+		warn("Life: the trays' reset at teardown: " .. tostring(why))
+	end
 	LifeJobs.teardown()
 	for _, connection in S.connections do
 		connection:Disconnect()

@@ -4,15 +4,25 @@
 -- made it; the systems that make prompts change nothing, and a prompt's Enabled, RequiresLineOfSight,
 -- MaxActivationDistance, keys and hold stay its maker's.
 -- Which prompts (HousePromptRules.adopt): each found in the Workspace at start and on DescendantAdded (before it can
--- show) in Roblox's default style is set to Style Custom on this client; one already Custom when found (its maker
--- draws or hides it) or with HudNames.Attr.PromptOff true is left alone. A shown prompt is drawn while it is one this
--- script adopted, still Custom and without PromptOff (HousePromptRules.draws); PromptOff turning true hides it.
+-- show) in Roblox's default style is set to Style Custom on this client and marked adopted with the client-side
+-- attribute HudNames.Attr.PromptHouse (HousePromptRules.Mark.Adopted; the mark lives on the prompt, so it lasts as
+-- long as the prompt); one already Custom when found (its maker draws or hides it), with HudNames.Attr.PromptOff true
+-- or already marked is left alone. A shown prompt is drawn while it is marked adopted, still Custom and without
+-- PromptOff (HousePromptRules.draws); PromptOff turning true hides it.
+-- Failing open: a shown adopted prompt that can't be drawn (HousePromptRules.check: no part to stand on, no cap for the
+-- input; or an error while building the pill, caught) is put back to Style Default and marked
+-- HousePromptRules.Mark.Returned, with one warning naming the prompt and the reason, so Roblox draws it from then on.
 -- What (on ProximityPromptService.PromptShown, gone on PromptHidden and on the prompt's Destroying): a BillboardGui in
 -- the PlayerGui on the prompt's part (its parent, an Attachment or BasePart, or a Model's PrimaryPart), always on top,
 -- moved by the prompt's UIOffset, holding a glass pill (HudText.plate, fully round) at the HUD scale (SettingsRules
 -- .scale): RowGap in on the left, top and bottom and PillLargePaddingX on the right, a row RowGap apart of the cap and
 -- a column Unit apart of the ActionText (the chip text size, Primary) over the ObjectText (the label size, Secondary;
--- none when empty). The cap (HousePromptRules.cap) is the KeyboardKeyCode's name in a HudChips key cap on a keyboard,
+-- none when empty). The billboard is its pill's size from its first frame: before it is parented the pill is measured
+-- from its content (HousePromptRules.size: the cap's box, HousePromptRules.keyCap for a key cap, the words' widths by
+-- HudText.width and their heights by Kit.Display's ChipTextSize and LabelTextSize, at the HUD scale), and the
+-- billboard's Size and SizeOffset set from it; the pill's AbsoluteSize then follows as the correction, a 0 read (before
+-- the billboard's first layout, HousePromptRules.settled) ignored. Measuring can yield, so a prompt hidden meanwhile is
+-- not drawn. The cap (HousePromptRules.cap) is the KeyboardKeyCode's name in a HudChips key cap on a keyboard,
 -- the gamepad button's on a gamepad, and Kit.Player.PromptTapWord as a word (the label size, Secondary) on touch. A
 -- prompt's ActionText and ObjectText are followed while it is shown.
 -- Input: a Custom prompt has no Roblox button, so while ClickablePrompt is on the pill is a button: a touch or a click
@@ -53,7 +63,11 @@ local playerGui = player:WaitForChild(PlayerNames.Roblox.PlayerGui)
 local N = HudLook.Name
 local Input = HousePromptRules.Input
 local OFF = HudNames.Attr.PromptOff
+local HOUSE = HudNames.Attr.PromptHouse
+local Mark = HousePromptRules.Mark
+local Parent = HousePromptRules.Parent
 local CUSTOM = Enum.ProximityPromptStyle.Custom
+local DEFAULT = Enum.ProximityPromptStyle.Default
 local CLEAR = 1 -- a fully clear face (Roblox's transparency scale)
 local INPUT: { [Enum.ProximityPromptInputType]: HousePromptRules.Input } = {
 	[Enum.ProximityPromptInputType.Keyboard] = Input.Keyboard,
@@ -66,15 +80,17 @@ local PRESS: { [Enum.UserInputType]: boolean } = {
 	[Enum.UserInputType.MouseButton1] = true,
 }
 
--- the prompts this script set Custom (weak: a destroyed prompt leaves), and the cleanup of each one drawn now (its
--- Scope's)
-local adopted = setmetatable({} :: { [ProximityPrompt]: boolean }, { __mode = "k" })
+-- the cleanup of each prompt drawn now (its Scope's); an entry leaves when the prompt hides or is destroyed
 local drawn: { [ProximityPrompt]: () -> () } = {}
--- prompts already warned of having no part to stand on (weak), so a prompt shown again doesn't warn again
-local warned = setmetatable({} :: { [ProximityPrompt]: boolean }, { __mode = "k" })
 
 local function isOff(prompt: ProximityPrompt): boolean
 	return prompt:GetAttribute(OFF) == true
+end
+
+-- the prompt's house mark: Mark.Adopted, Mark.Returned, or nil when this script hasn't marked it
+local function markOf(prompt: ProximityPrompt): boolean?
+	local mark = prompt:GetAttribute(HOUSE)
+	return if type(mark) == "boolean" then mark else nil
 end
 
 local function consider(inst: Instance)
@@ -82,23 +98,34 @@ local function consider(inst: Instance)
 		return
 	end
 	local prompt: ProximityPrompt = inst
-	if HousePromptRules.adopt(isOff(prompt), prompt.Style == CUSTOM) then
+	if HousePromptRules.adopt(isOff(prompt), prompt.Style == CUSTOM, markOf(prompt)) then
 		prompt.Style = CUSTOM
-		adopted[prompt] = true
+		prompt:SetAttribute(HOUSE, Mark.Adopted)
 	end
+end
+
+-- the kind of a prompt's parent, and whether it is a Model with a PrimaryPart
+local function parentOf(prompt: ProximityPrompt): (HousePromptRules.Parent, boolean)
+	local parent = prompt.Parent
+	if parent == nil then
+		return Parent.Other, false
+	elseif parent:IsA("Attachment") then
+		return Parent.Attachment, false
+	elseif parent:IsA("BasePart") then
+		return Parent.BasePart, false
+	elseif parent:IsA("Model") then
+		return Parent.Model, parent.PrimaryPart ~= nil
+	end
+	return Parent.Other, false
 end
 
 -- the part a prompt's billboard stands on: its parent Attachment or BasePart, or a Model's PrimaryPart
 local function partOf(prompt: ProximityPrompt): Instance?
 	local parent = prompt.Parent
-	if parent == nil then
-		return nil
-	elseif parent:IsA("Attachment") or parent:IsA("BasePart") then
-		return parent
-	elseif parent:IsA("Model") then
+	if parent ~= nil and parent:IsA("Model") then
 		return parent.PrimaryPart
 	end
-	return nil
+	return parent
 end
 
 local function hide(prompt: ProximityPrompt)
@@ -146,6 +173,37 @@ local function pad(row: Frame)
 	p.Parent = row
 end
 
+-- the HUD scale now (SettingsRules.scale at the viewport's height)
+local function hudScale(): number
+	local camera = Workspace.CurrentCamera
+	local viewH: number = if camera ~= nil then camera.ViewportSize.Y else Kit.Display.ReferenceHeight
+	return SettingsRules.scale(viewH, Kit.Display)
+end
+
+-- the pill's px size at the HUD scale, measured from the content `content` draws (yields while a text is measured)
+local function measure(prompt: ProximityPrompt, input: HousePromptRules.Input): (number, number)
+	local D = Kit.Display
+	local text, isKey =
+		HousePromptRules.cap(input, prompt.KeyboardKeyCode.Name, prompt.GamepadKeyCode.Name, Kit.Player.PromptTapWord)
+	local capW, capH = HudText.width(text, HudText.Size.Label), D.LabelTextSize
+	if isKey then
+		capW, capH = HousePromptRules.keyCap(capW, HudLook.number(N.KeyCapSize), HudLook.number(N.KeyPaddingX))
+	end
+	local line = HousePromptRules.subLine(prompt.ObjectText)
+	return HousePromptRules.size({
+		capW = capW,
+		capH = capH,
+		actionW = HudText.width(prompt.ActionText, HudText.Size.Chip),
+		actionH = D.ChipTextSize,
+		subW = if line ~= nil then HudText.width(line, HudText.Size.Label) else nil,
+		subH = if line ~= nil then D.LabelTextSize else nil,
+		gap = HudLook.number(N.RowGap),
+		padRight = HudLook.number(N.PillLargePaddingX),
+		unit = HudLook.number(N.Unit),
+		scale = hudScale(),
+	})
+end
+
 -- the glass pill and its hold fill, at the HUD scale
 local function pill(billboard: BillboardGui): (Frame, Frame)
 	local face = Instance.new("Frame")
@@ -160,10 +218,8 @@ local function pill(billboard: BillboardGui): (Frame, Frame)
 	fill.BorderSizePixel = 0
 	HudLook.corner(fill)
 	fill.Parent = face
-	local camera = Workspace.CurrentCamera
-	local viewH: number = if camera ~= nil then camera.ViewportSize.Y else Kit.Display.ReferenceHeight
 	local scale = Instance.new("UIScale")
-	scale.Scale = SettingsRules.scale(viewH, Kit.Display)
+	scale.Scale = hudScale()
 	scale.Parent = face
 	face.Parent = billboard
 	return face, fill
@@ -248,13 +304,20 @@ local function hold(fill: Frame, prompt: ProximityPrompt, scope: Scope.Scope)
 	scope:add(clear)
 end
 
--- the billboard's size follows the pill's, moved by the prompt's UIOffset
+-- the billboard `w` by `h` px, moved by the prompt's UIOffset
+local function place(billboard: BillboardGui, prompt: ProximityPrompt, w: number, h: number)
+	billboard.Size = UDim2.fromOffset(w, h)
+	local x, y = HousePromptRules.offset(prompt.UIOffset.X, prompt.UIOffset.Y, w, h)
+	billboard.SizeOffset = Vector2.new(x, y)
+end
+
+-- the billboard's size follows the pill's once laid out; a 0 read keeps the measured size
 local function fit(billboard: BillboardGui, face: Frame, prompt: ProximityPrompt, scope: Scope.Scope)
 	local function resize()
 		local size = face.AbsoluteSize
-		billboard.Size = UDim2.fromOffset(size.X, size.Y)
-		local x, y = HousePromptRules.offset(prompt.UIOffset.X, prompt.UIOffset.Y, size.X, size.Y)
-		billboard.SizeOffset = Vector2.new(x, y)
+		if HousePromptRules.settled(size.X, size.Y) then
+			place(billboard, prompt, size.X, size.Y)
+		end
 	end
 	scope:add(face:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
 	resize()
@@ -278,27 +341,28 @@ local function follow(prompt: ProximityPrompt, action: TextLabel, sub: TextLabel
 	end))
 end
 
-local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInputType)
+-- puts a prompt this script can't draw back to Roblox's default style, for good, so Roblox draws it; warns once, as
+-- the mark keeps the script from taking it again
+local function giveBack(prompt: ProximityPrompt, why: string)
 	hide(prompt)
-	if not HousePromptRules.draws(adopted[prompt] == true, isOff(prompt), prompt.Style == CUSTOM) then
-		return
-	end
-	local part = partOf(prompt)
-	if part == nil then
-		if warned[prompt] ~= true then
-			warned[prompt] = true
-			warn("HousePrompts: " .. prompt:GetFullName() .. " has no Attachment, BasePart or PrimaryPart; not drawn")
-		end
-		return
-	end
-	local input: HousePromptRules.Input? = INPUT[inputType]
-	if input == nil then
-		warn("HousePrompts: no cap for input " .. tostring(inputType) .. "; " .. prompt:GetFullName() .. " not drawn")
-		return
-	end
-	local scope = Scope.new()
-	drawn[prompt] = function()
-		scope:clean()
+	prompt.Style = DEFAULT
+	prompt:SetAttribute(HOUSE, Mark.Returned)
+	warn("HousePrompts: " .. prompt:GetFullName() .. " left to Roblox's own prompt: " .. why)
+end
+
+-- the prompt's billboard and pill on `part`, its Instances and connections in `scope`, at its measured size from the
+-- first frame; returns whether it drew, false when the prompt was hidden while measuring (`clean` no longer its drawn
+-- cleanup)
+local function build(
+	prompt: ProximityPrompt,
+	part: Instance,
+	input: HousePromptRules.Input,
+	scope: Scope.Scope,
+	clean: () -> ()
+): boolean
+	local w, h = measure(prompt, input)
+	if drawn[prompt] ~= clean then
+		return false
 	end
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = HousePromptRules.Name.Billboard
@@ -314,8 +378,34 @@ local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInpu
 	press(face, prompt, scope)
 	hold(fill, prompt, scope)
 	follow(prompt, action, sub, scope)
+	place(billboard, prompt, w, h)
 	billboard.Parent = playerGui
 	fit(billboard, face, prompt, scope)
+	return true
+end
+
+local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInputType)
+	hide(prompt)
+	if not HousePromptRules.draws(markOf(prompt) == Mark.Adopted, isOff(prompt), prompt.Style == CUSTOM) then
+		return
+	end
+	local kind: HousePromptRules.Parent, hasPrimaryPart: boolean = parentOf(prompt)
+	local input: HousePromptRules.Input? = INPUT[inputType]
+	local reason = HousePromptRules.check(kind, hasPrimaryPart, input ~= nil)
+	local part = partOf(prompt)
+	if reason ~= nil or part == nil or input == nil then
+		giveBack(prompt, if reason ~= nil then reason else HousePromptRules.Reason.NoPart)
+		return
+	end
+	local scope = Scope.new()
+	local function clean()
+		scope:clean()
+	end
+	drawn[prompt] = clean
+	local ok, result = pcall(build, prompt, part, input, scope, clean)
+	if not ok then
+		giveBack(prompt, "error building the pill: " .. tostring(result))
+	end
 end
 
 -- the script's own connections, for its lifetime

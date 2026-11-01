@@ -12,7 +12,7 @@
 --   the ORDER bar (OrderBar, drawn through OrderBarDraw): the counters with their rails, then ORDER across the bar and
 --     CHECK and JOIN in equal halves under it (JOIN hidden until the panel shows it);
 --   YOUR ORDERS: its heading, RowGap, a window of OrdersLines order rows, fewer on a short screen (MenuLayout.fit; a
---     MenuChrome scroller; MenuOrders fills it).
+--     MenuChrome scroller reaching ChipPaddingX past the box each side, MenuLayout's orderRow; MenuOrders fills it).
 -- The GUI is made unparented and hidden; the panel parents it. It stands centred on the right, clear of the column of
 -- edge discs (SettingsRules.panel, as if a disc stood in the column's place), within the screen's margins and the
 -- topbar's inset (IgnoreGuiInset false), under a UIScale of the HUD scale (SettingsRules.scale).
@@ -57,6 +57,7 @@ local NAMES = table.freeze({
 	Orders = "Orders",
 	Heading = "Heading",
 	Open = "Open",
+	Window = "Window",
 })
 
 -- what SettingsRules gives the panel (ReplicatedStorage.DalbitPlayer.SettingsRules)
@@ -165,7 +166,7 @@ local function bar(deps: Deps, body: Frame): OrderBar.Bar
 end
 
 -- YOUR ORDERS: its heading and the window of open orders
-local function orders(deps: Deps, body: Frame): (Frame, ScrollingFrame, TextButton)
+local function orders(deps: Deps, body: Frame): (Frame, Frame, ScrollingFrame, TextButton)
 	local chrome, V, L = deps.chrome, deps.V, deps.L
 	local ordersBox = chrome.frame(body, UDim2.new(1, 0, 0, L.orders(V.OrdersLines)), NAMES.Orders)
 	ordersBox.LayoutOrder = 4
@@ -179,10 +180,14 @@ local function orders(deps: Deps, body: Frame): (Frame, ScrollingFrame, TextButt
 	tap.BackgroundTransparency = 1
 	tap.Size = UDim2.fromScale(1, 1)
 	tap.Parent = heading
-	local orderList = chrome.scroller(ordersBox, NAMES.Open)
-	orderList.Size = UDim2.new(1, 0, 0, V.OrdersHeight)
-	orderList.LayoutOrder = 2
-	return ordersBox, orderList, tap
+	-- the window (in the box's list), and in it the scroller ChipPaddingX past it each side (MenuLayout's orderRow), so a
+	-- lit row's margins stay inside it
+	local window = chrome.frame(ordersBox, UDim2.new(1, 0, 0, V.OrdersHeight), NAMES.Window)
+	window.LayoutOrder = 2
+	local R = L.orderRow
+	local orderList = chrome.scroller(window, NAMES.Open, R.inset)
+	orderList.Size = UDim2.new(1, R.scrollW - L.innerW, 1, 0)
+	return ordersBox, window, orderList, tap
 end
 
 function MenuShell.new(deps: Deps): Shell
@@ -216,9 +221,9 @@ function MenuShell.new(deps: Deps): Shell
 	local list = chrome.scroller(body, NAMES.Items)
 	list.LayoutOrder = 2
 	local orderBar = bar(deps, body)
-	local ordersBox, orderList, ordersTap = orders(deps, body)
+	local ordersBox, ordersWindow, orderList, ordersTap = orders(deps, body)
 	local tabs: MenuParts.Tabs? = nil -- the tab track as drawn
-	local drawnTabs = "" -- its labels, ghosts and columns as drawn: a change draws it again (showTabs)
+	local drawnTabs = "" -- its labels and columns as drawn: a change draws it again (showTabs)
 	local columnsNow, shownNow, scrollNow = chipCols, chipCols, false -- the track's columns, tabs and scroll (place)
 
 	-- the track across the head's box, or one scrolling row of whole cells
@@ -242,8 +247,8 @@ function MenuShell.new(deps: Deps): Shell
 		sizeTabs()
 		-- YOUR ORDERS' window and the bar's rails as the fit has them
 		ordersBox.Size = UDim2.new(1, 0, 0, L.orders(fit.lines))
-		orderList.Size = UDim2.new(1, 0, 0, L.window(fit.lines))
-		orderList.Visible = fit.lines > 0
+		ordersWindow.Size = UDim2.new(1, 0, 0, L.window(fit.lines))
+		ordersWindow.Visible = fit.lines > 0
 		orderBar.fold(fit.folded)
 		grid.Size = UDim2.new(1, 0, 0, headH - chipH - rowGap) -- under the title row and a RowGap
 		chipScroll.CanvasSize = if scroll
@@ -270,15 +275,7 @@ function MenuShell.new(deps: Deps): Shell
 
 	-- the track for `track` (MenuTabs.track): drawn again when its tabs or columns changed, else its chosen tab selected
 	local function showTabs(track: MenuTabs.Track, onChosen: (category: string) -> ())
-		local ghosts = {}
-		for _, label in track.labels do
-			table.insert(ghosts, if track.ghost[label] == true then label else "")
-		end
-		local key = table.concat(track.labels, KEY_SEPARATOR)
-			.. KEY_SEPARATOR
-			.. table.concat(ghosts, KEY_SEPARATOR)
-			.. KEY_SEPARATOR
-			.. columnsNow
+		local key = table.concat(track.labels, KEY_SEPARATOR) .. KEY_SEPARATOR .. columnsNow
 		local current = tabs
 		if current ~= nil and key == drawnTabs then
 			if track.selected ~= nil then
@@ -294,7 +291,6 @@ function MenuShell.new(deps: Deps): Shell
 			labels = track.labels,
 			selected = track.selected,
 			columns = columnsNow,
-			ghost = track.ghost,
 			onSelect = function(index: number)
 				local chosen = MenuTabs.choose(track, index)
 				if chosen ~= nil then

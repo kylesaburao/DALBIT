@@ -15,15 +15,17 @@
 -- placed among the discs present on every rescale and whenever a disc comes or goes (EdgeSlot.watch). It is lit while
 -- the panel is open (MoonRing).
 -- The panel. The disc toggles it (an edge disc's panel has no close key), and it is one of the edge panels of which one
--- is open at a time (EdgeSlot.panel, by Kit.Display.EdgeOpenAttribute). A tap on the tab track shows its tab (the profile
--- tabs unavailable until a State arrives; EVENTS always). The profile tabs are drawn anew from the state on each change (render); the
--- EVENTS tab updates in place. A tap on a dimmed dance or emote (ProfileState.openShop, from the DANCE panel or the
--- emote wheel) opens the panel on SHOP (Kit.MoonPanel.ShopTab) with that item tapped and scrolled to (MoonScroll); a tap
--- on another item, a tab or the disc drops the request; without a State the panel opens on EVENTS as ever, SHOP chosen
--- for when one arrives. A display's prompt in the world (the boutique's vitrines and table, the 151 lift hall's
--- vitrine: a ProximityPrompt tagged Kit.MoonPanel.ShopPromptTag) opens SHOP the same way, at the item its
--- ShopPromptItemAttribute names. ALBUM redraws when the character's held-item attributes change (HOLD), and SHOP's
--- gift picker when a player joins or leaves.
+-- is open at a time (EdgeSlot.panel, by Kit.Display.EdgeOpenAttribute). A tap on the tab track shows its tab (the
+-- profile tabs unavailable until a State arrives; EVENTS always). The profile tabs are drawn anew from the state on
+-- each change (render); the EVENTS tab updates in place. ALBUM is one MoonAlbumTab for the panel's life, hidden (its
+-- living cards still and out of view) whenever the panel closes or another tab shows, destroyed with the HUD's GUI. A
+-- tap on a dimmed dance or emote (ProfileState.openShop, from the DANCE panel or the emote wheel) opens the panel on
+-- SHOP (Kit.MoonPanel.ShopTab) with that item tapped and scrolled to (MoonScroll); a tap on another item, a tab or the
+-- disc drops the request; without a State the panel opens on EVENTS as ever, SHOP chosen for when one arrives. A
+-- display's prompt in the world (the boutique's vitrines and table, the 151 lift hall's vitrine: a ProximityPrompt
+-- tagged Kit.MoonPanel.ShopPromptTag) opens SHOP the same way, at the item its ShopPromptItemAttribute names. ALBUM
+-- redraws when the character's held-item attributes change (HOLD), and SHOP's gift picker when a player joins or
+-- leaves.
 -- The profile. ReplicatedStorage.<Folder> (Kit.Profile.Client) is the profile server's: its Config (the catalogue and
 -- the star roster, each JSON, by Kit.MoonPanel's CatalogueAttribute and StarsAttribute), State (the player's view as
 -- JSON), Toast (finished words) and Request. State's one listener is ReplicatedStorage.DalbitPlayer.ProfileState, which
@@ -123,6 +125,7 @@ end
 panel = MoonPanel.new(V, D, look, TABS, tabTapped)
 local requests = MoonRequests.new(V.RequestGap)
 local eventsTab = MoonEventsTab.new(panel.tabBoxes[ALWAYS], look, E, sync, rainLevel)
+local album = MoonAlbumTab.new(look, player)
 local ring = MoonRing.new(panel.disc, state, V, sync)
 local scroll = MoonScroll.new(state, panel.body, panel.tabBoxes, V.ScrollSettleFrames)
 local toast = MoonToast.new(panel.gui, look, state, V, sync, function(): number?
@@ -134,7 +137,7 @@ panel.gui.Parent = player:WaitForChild(PlayerNames.Roblox.PlayerGui)
 local renderers: { [string]: (Frame, MoonLook.Draw) -> () } = {
 	[TAB.Shop] = MoonShopTab.render,
 	[TAB.Owned] = MoonOwnedTab.render,
-	[TAB.Album] = MoonAlbumTab.render,
+	[TAB.Album] = album.render,
 	[TAB.Stats] = MoonStatsTab.render,
 }
 local draw: MoonLook.Draw
@@ -144,6 +147,9 @@ function render()
 	panel.drawHeader(state, ALWAYS)
 	local shown = state.shown
 	eventsTab.setShown(state.open and shown == ALWAYS)
+	if not state.open or shown ~= TAB.Album then
+		album.hide()
+	end
 	if not state.open or shown == nil then
 		return
 	end
@@ -359,4 +365,5 @@ panel.gui.Destroying:Once(function()
 		cameraWatch:Disconnect()
 	end
 	eventsTab.setShown(false)
+	album.destroy()
 end)

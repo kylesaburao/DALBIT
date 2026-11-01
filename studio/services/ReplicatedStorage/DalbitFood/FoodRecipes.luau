@@ -25,6 +25,11 @@
 --   Leaf        full: FoodModels.lettuceLeaf, Seed. simple: nothing
 --   Piece       a grill piece taken onto a plate (Grill.encode's attributes, Frozen): full: FoodModels.meat cooked as
 --               it was taken, its Down side down. simple: one slab in its up side's tone
+--   Morsel      a morsel laid off a dish (the hand's Place): full: FoodModels.morsel, a piece of its banchan (Food) or of
+--               its plated dish's food (FoodItem), Seed. simple: nothing
+--   Side        a side laid off its dish: full: FoodModels.side by its grill Class (a mushroom or garlic slice, else the
+--               kimchi's banchan piece by Food), Seed. simple: nothing
+--   Wrap        a wrap laid on a plate: full: FoodModels.lettuceLeaf folded (opts.wrap), Seed. simple: nothing
 -- Updates on a full model: Level (Banchan; the others show none), Fill (the glasses and the bottle), Pieces (MeatPlate);
 -- any other change rebuilds it.
 --   FoodRecipes.register(TableDetail)      defines them
@@ -422,6 +427,30 @@ local function recipes(TableDetail: any): { [string]: Recipe }
 		full = function(parent: Instance, attrs: Attrs): Model?
 			local x, y, z, yaw = TableItems.planOf(attrs[A.Pivot])
 			return FoodModels.lettuceLeaf(parent, x, y, z, yaw, { seed = attrs[A.Seed] }).model
+		end,
+	}
+
+	-- what the hand lays on a plate (brief 37): a morsel, a side and a wrap, each standing at its Pivot
+	R[NAME.Morsel] = {
+		full = function(parent: Instance, attrs: Attrs): Model?
+			local x, y, z, yaw = TableItems.planOf(attrs[A.Pivot])
+			local opts = { food = attrs[A.Food], item = attrs[A.FoodItem], seed = attrs[A.Seed] }
+			return FoodModels.morsel(parent, x, y, z, yaw, opts).model
+		end,
+	}
+
+	R[NAME.Side] = {
+		full = function(parent: Instance, attrs: Attrs): Model?
+			local x, y, z, yaw = TableItems.planOf(attrs[A.Pivot])
+			local opts = { food = attrs[A.Food], item = attrs[A.FoodItem], seed = attrs[A.Seed] }
+			return FoodModels.side(parent, x, y, z, yaw, attrs[A.Class], opts).model
+		end,
+	}
+
+	R[NAME.Wrap] = {
+		full = function(parent: Instance, attrs: Attrs): Model?
+			local x, y, z, yaw = TableItems.planOf(attrs[A.Pivot])
+			return FoodModels.lettuceLeaf(parent, x, y, z, yaw, { seed = attrs[A.Seed], wrap = true }).model
 		end,
 	}
 

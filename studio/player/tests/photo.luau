@@ -1,14 +1,16 @@
 -- Offline tests for photo mode (phase 5q): its names (studio/player/client/PhotoNames.luau) and the pure module
 -- studio/player/client/PhotoRules.luau (the camera's sphere clamp, the speed and FOV steps, the look, the tap, and the
--- bookkeeping that puts the camera, the ScreenGuis and the core UI back as they were, the hint units and the overlay's
--- groups) on stand-ins, and Kit.PhotoMode
--- as published. Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
+-- bookkeeping that puts the camera, the ScreenGuis and the core UI back as they were, the hint units, the overlay's
+-- groups at Kit.PhotoMode's value widths and EXIT's cancel kind) on stand-ins, and Kit.PhotoMode as published.
+-- HudNames (studio/player/client/HudNames.luau) gives the chip kinds. Plan.luau and Kit.luau are passed in as source
+-- text and loaded in a shim environment (as
 -- studio/player/tests/edge.luau's). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/photo.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local PhotoRules = require("../client/PhotoRules")
 local EdgeSlot = require("../client/EdgeSlot")
 local PhotoNames = require("../client/PhotoNames")
+local HudNames = require("../client/HudNames")
 
 local planSrc, kitSrc = ...
 assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
@@ -323,9 +325,26 @@ test("the overlay's text reads on a phone and its plate hides the scene", functi
 	truthy(D.PlateSolidTransparency <= 0.1, "the Solid plate near opaque")
 	truthy(D.PlateSolidTransparency < D.PlatePanelTransparency, "more opaque than a panel")
 	truthy(D.RingStrongTransparency < D.RingRestTransparency, "Strong rings brighter than the resting ring")
-	for _, gone in { "Faint", "TextSize", "HintTextSize", "TextStroke", "TextStrokeWidth", "TextStrokeTransparency",
-		"ExitWidth", "ReadoutWidth", "StepWidth", "FlyWidth", "PlateTransparency", "PlateEdgeTransparency",
-		"KeyRingTransparency", "DisabledTransparency", "MinusText", "PlusText" } do
+	for _, gone in
+		{
+			"Faint",
+			"TextSize",
+			"HintTextSize",
+			"TextStroke",
+			"TextStrokeWidth",
+			"TextStrokeTransparency",
+			"ExitWidth",
+			"ReadoutWidth",
+			"StepWidth",
+			"FlyWidth",
+			"PlateTransparency",
+			"PlateEdgeTransparency",
+			"KeyRingTransparency",
+			"DisabledTransparency",
+			"MinusText",
+			"PlusText",
+		}
+	do
 		truthy(M[gone] == nil, gone .. " is HudText's, Kit.Display's or measured now")
 	end
 end)
@@ -380,8 +399,8 @@ end)
 
 test("groups: SPEED and FOV parts as calculations section 11 lays them out", function()
 	local sizes = { padLeft = M.GroupPaddingX, gap = M.RowGap, button = M.KeyHeight }
-	-- the spec's value widths (40 and 56) and its button pitch (minus to plus: 104 and 120)
-	for _, case in { { 40, 104 }, { 56, 120 } } do
+	-- Kit's value widths and the spec's button pitch (panels/15-photo.md inventory 3 to 6, minus to plus: 104 and 120)
+	for _, case in { { M.SpeedValueWidth, 104 }, { M.FovValueWidth, 120 } } do
 		local g = PhotoRules.group(100, case[1], sizes) -- a label 100 px wide: the tests' own
 		near(g.labelX, M.GroupPaddingX, "the label in from the round end")
 		near(g.minusX, M.GroupPaddingX + 100 + M.RowGap, "minus after the label")
@@ -392,9 +411,51 @@ test("groups: SPEED and FOV parts as calculations section 11 lays them out", fun
 	near(M.FlyKeyWidth, 168, "UP and DOWN 168 px wide (the spec)")
 	near(M.ControlRuleLength, 32, "the controls' rules 32 px (the spec)")
 	near(M.GroupPaddingX, 20, "the group's label 20 px in (the spec)")
-	near(PhotoRules.valueWidth(30, M.ChipPaddingX, M.Unit), 56, "a two-digit value at Control size: 56 px")
+	truthy(M.SpeedValueWidth < M.FovValueWidth, "SPEED's readout narrower than FOV's")
+	near(PhotoRules.valueWidth(30, 12, 4), 56, "a word's slot: its text and padding, up to the grid")
 	near(PhotoRules.valueWidth(32, 12, 4), 56, "already on the grid: unchanged")
 	near(PhotoRules.valueWidth(33, 12, 4), 60, "past it: up to the next Unit")
+end)
+
+test("EXIT: the cancel kind, its face the spec's cancel fill (LED at 16%)", function()
+	local D = Kit.Display
+	truthy(PhotoRules.exitKind() == HudNames.ChipKind.Cancel, "EXIT is a cancel chip")
+	near(D.CancelFillTransparency, 1 - 0.16, "the cancel fill at 16% (design-system.md, Cancel fill)")
+	truthy(D.Led ~= nil, "the cancel fill's colour is the LED")
+end)
+
+test("the top plate is as tall as its content: padding, controls, a rule and two hint lines", function()
+	local D = Kit.Display
+	local sizes = {
+		pad = M.SectionGap,
+		controls = M.KeyHeight,
+		gap = M.SectionGap,
+		rule = D.Hairline,
+		lineGap = M.RowGap,
+		keyCap = M.KeyCapSize,
+		label = M.LabelHeight,
+	}
+	local lines = PhotoRules.hints(M.KeysHint, MARKS)
+	truthy(#lines == 2, "the keyboard's hint has two lines")
+	local line = math.max(M.KeyCapSize, M.LabelHeight) -- each line holds key caps
+	local heights = PhotoRules.lineHeights(lines, { keyCap = M.KeyCapSize, label = M.LabelHeight })
+	near(heights[1], line, "line 1 a key cap tall")
+	near(heights[2], line, "line 2 a key cap tall")
+	local want = 2 * M.SectionGap + M.KeyHeight + 2 * M.SectionGap + D.Hairline + 2 * line + M.RowGap
+	local h = PhotoRules.topHeight(lines, sizes)
+	near(h, want, "padding + controls + gap + rule + gap + two lines RowGap apart")
+	near(PhotoRules.topHeight(nil, sizes), 2 * M.SectionGap + M.KeyHeight, "without the hint: the controls row alone")
+	-- the spec's plate (panels/15-photo.md, inventory 1) adds its edge line each side
+	near(h + 2 * D.RingWidth, 181, "the spec's plate height")
+	truthy(h < D.ReferenceHeight / 3, "the plate is far smaller than the screen: " .. h)
+	local touch = PhotoRules.lineHeights(PhotoRules.hints(M.TouchHint, MARKS), sizes)
+	near(touch[1], M.LabelHeight, "a line without key caps is one label line tall")
+	near(PhotoRules.stack({}, M.RowGap, M.SectionGap), 2 * M.SectionGap, "an empty column is its padding")
+	near(
+		PhotoRules.stack({ M.KeyHeight, D.Hairline, M.KeyHeight }, M.SectionGap, 0),
+		2 * M.KeyHeight + D.Hairline + 2 * M.SectionGap,
+		"a row's width: its parts and the gaps between them"
+	)
 end)
 
 test("the ranges hold together", function()
@@ -425,16 +486,19 @@ test("the disc is in the edge list", function()
 	truthy(table.find(order, M.EdgeSelf), M.EdgeSelf .. " in EdgeButtons")
 end)
 
-test("for a player without STAFF the disc moves half a pitch down as the column closes up over the absent disc", function()
-	local order = Kit.Display.EdgeButtons
-	local tall, s = 2000, 1 -- a screen tall enough for one column, at the reference scale
-	local function at(staff: boolean)
-		local slot = EdgeSlot.place(order, M.EdgeSelf, { [Kit.Atmosphere.Panel.EdgeName] = staff }, tall, s, M)
-		return assert(slot, "no place for " .. M.EdgeSelf)
+test(
+	"for a player without STAFF the disc moves half a pitch down as the column closes up over the absent disc",
+	function()
+		local order = Kit.Display.EdgeButtons
+		local tall, s = 2000, 1 -- a screen tall enough for one column, at the reference scale
+		local function at(staff: boolean)
+			local slot = EdgeSlot.place(order, M.EdgeSelf, { [Kit.Atmosphere.Panel.EdgeName] = staff }, tall, s, M)
+			return assert(slot, "no place for " .. M.EdgeSelf)
+		end
+		local with, without = at(true), at(false)
+		near(with.rise - without.rise, (M.ButtonSize + M.ButtonGap) / 2, "half a pitch higher while STAFF shows")
 	end
-	local with, without = at(true), at(false)
-	near(with.rise - without.rise, (M.ButtonSize + M.ButtonGap) / 2, "half a pitch higher while STAFF shows")
-end)
+)
 
 test("no middle dot and English only in the text", function()
 	for name, v in M do

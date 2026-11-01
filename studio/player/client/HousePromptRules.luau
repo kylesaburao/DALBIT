@@ -2,10 +2,14 @@
 -- The house prompt look's rules (HousePrompts.client, docs/detail-notes/36/hud-components.md "The house prompt look";
 -- brief 36 answer 15, the HUD spec's panel 16 and design-system 5.9): pure Luau on plain values, no Roblox API, driven
 -- by the offline tests (studio/player/tests/house_prompts.luau).
--- Which prompts the house look takes: one found in Roblox's default style without HudNames.Attr.PromptOff true is
--- restyled (Style Custom) and drawn; one already Custom when found (its maker draws it, or hides it on purpose) and one
--- with PromptOff true are left alone, and an adopted prompt stops being drawn once its PromptOff turns true or its
--- maker puts another style back.
+-- Which prompts the house look takes: one found in Roblox's default style without HudNames.Attr.PromptOff true and
+-- without a house mark (HudNames.Attr.PromptHouse) is restyled (Style Custom) and marked Mark.Adopted on the prompt;
+-- one already Custom when found (its maker draws it, or hides it on purpose), one with PromptOff true and one marked
+-- at all are left alone. An adopted prompt stops being drawn once its PromptOff turns true or its maker puts another
+-- style back.
+-- Failing open: a shown adopted prompt the script can't draw (its parent is not an Attachment, a BasePart or a Model
+-- with a PrimaryPart, no cap for the input, or an error while building the pill) goes back to Roblox's default style,
+-- marked Mark.Returned, so Roblox draws it and the script never takes it again.
 -- What its cap shows for the input the prompt was shown for: on a keyboard the key (KeyboardKeyCode's name) in a key
 -- cap, on a gamepad the button (GamepadKeyCode's name less its "Button" prefix: X, A, R2) in a key cap, on a touch
 -- screen the tap word as a word (a gesture is written, never drawn as a key: design-system 5.9).
@@ -13,17 +17,51 @@
 --   HousePromptRules.Input.<i>       the inputs a prompt is shown for: Keyboard, Gamepad, Touch
 --   HousePromptRules.Name.<n>        the names the script writes: Billboard (each drawn prompt's BillboardGui),
 --                                    GamepadPrefix (the part of a gamepad KeyCode's name a cap leaves out)
---   HousePromptRules.adopt(isOff, isCustom) -> boolean     whether a prompt found now is restyled and drawn
+--   HousePromptRules.Mark.<m>        the house mark's values: Adopted (true, restyled by the script), Returned (false,
+--                                    given back to Roblox's style)
+--   HousePromptRules.Parent.<p>      a prompt's parent kinds: Attachment, BasePart, Model, Other
+--   HousePromptRules.Reason.<r>      why a prompt is given back: NoPart, NoCap (the warning's words)
+--   HousePromptRules.adopt(isOff, isCustom, mark) -> boolean  whether a prompt found now is restyled (mark: the
+--                                    prompt's house mark, nil when it has none)
 --   HousePromptRules.draws(adopted, isOff, isCustom) -> boolean: whether a shown prompt is drawn
+--   HousePromptRules.standsOn(parent, hasPrimaryPart) -> boolean: whether a prompt under that parent kind has a part
+--                                    for its billboard (an Attachment, a BasePart, a Model with a PrimaryPart)
+--   HousePromptRules.check(parent, hasPrimaryPart, hasCap) -> Reason?: nil when a drawn prompt can be built, else why
+--                                    it is given back
 --   HousePromptRules.cap(input, keyboard, gamepad, tap) -> (text, isKey): the cap's words and whether they go in a key
 --                                    cap (keyboard and gamepad the KeyCode names, tap the touch word)
 --   HousePromptRules.subLine(objectText) -> string?        the sub-line, nil when the prompt has no ObjectText
 --   HousePromptRules.offset(offsetX, offsetY, sizeX, sizeY) -> (x, y): the BillboardGui's SizeOffset that moves it by
 --                                    the prompt's UIOffset px at its size in px (shares of the size); 0 on a 0 side
+--   HousePromptRules.keyCap(textW, capSize, padX) -> (w, h): a key cap's box: its words `padX` in from each side, at
+--                                    least `capSize` square (HudChips.key)
+--   HousePromptRules.size(parts: Parts) -> (w, h): the pill's px size at the HUD scale, from its parts' unscaled px
+--                                    sizes: `gap` (RowGap) in on the left, top and bottom and `padRight`
+--                                    (PillLargePaddingX) on the right round a row of the cap, `gap`, then a column
+--                                    of the action over the sub-line `unit` apart (no sub-line when its size is nil);
+--                                    both sides times `scale`, rounded up to whole px
+--   HousePromptRules.settled(w, h) -> boolean: whether a measured size is laid out (both sides above 0); a 0 read
+--                                    (a new billboard before its first layout) is not
+-- Types: Input, Parent, Reason, Parts ({ capW, capH, actionW, actionH, subW?, subH?, gap, padRight, unit, scale }).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HousePromptRules. Mirror of studio/player/client/HousePromptRules.luau
 -- in the project folder.
 
 export type Input = "Keyboard" | "Gamepad" | "Touch"
+export type Parent = "Attachment" | "BasePart" | "Model" | "Other"
+export type Reason = "no Attachment, BasePart or PrimaryPart to stand on" | "no cap for the input"
+-- the pill's parts, px at the HUD's reference size (before `scale`); subW and subH nil when there is no sub-line
+export type Parts = {
+	capW: number,
+	capH: number,
+	actionW: number,
+	actionH: number,
+	subW: number?,
+	subH: number?,
+	gap: number,
+	padRight: number,
+	unit: number,
+	scale: number,
+}
 
 local Input: { Keyboard: Input, Gamepad: Input, Touch: Input } = table.freeze({
 	Keyboard = "Keyboard" :: Input,
@@ -31,20 +69,54 @@ local Input: { Keyboard: Input, Gamepad: Input, Touch: Input } = table.freeze({
 	Touch = "Touch" :: Input,
 })
 
+local Parent: { Attachment: Parent, BasePart: Parent, Model: Parent, Other: Parent } = table.freeze({
+	Attachment = "Attachment" :: Parent,
+	BasePart = "BasePart" :: Parent,
+	Model = "Model" :: Parent,
+	Other = "Other" :: Parent,
+})
+
+local Reason: { NoPart: Reason, NoCap: Reason } = table.freeze({
+	NoPart = "no Attachment, BasePart or PrimaryPart to stand on" :: Reason,
+	NoCap = "no cap for the input" :: Reason,
+})
+
 local HousePromptRules = {
 	Input = Input,
+	Parent = Parent,
+	Reason = Reason,
+	Mark = table.freeze({
+		Adopted = true,
+		Returned = false,
+	}),
 	Name = table.freeze({
 		Billboard = "HousePrompt",
 		GamepadPrefix = "Button",
 	}),
 }
 
-function HousePromptRules.adopt(isOff: boolean, isCustom: boolean): boolean
-	return not isOff and not isCustom
+function HousePromptRules.adopt(isOff: boolean, isCustom: boolean, mark: boolean?): boolean
+	return mark == nil and not isOff and not isCustom
 end
 
 function HousePromptRules.draws(adopted: boolean, isOff: boolean, isCustom: boolean): boolean
 	return adopted and not isOff and isCustom
+end
+
+function HousePromptRules.standsOn(parent: Parent, hasPrimaryPart: boolean): boolean
+	if parent == Parent.Attachment or parent == Parent.BasePart then
+		return true
+	end
+	return parent == Parent.Model and hasPrimaryPart
+end
+
+function HousePromptRules.check(parent: Parent, hasPrimaryPart: boolean, hasCap: boolean): Reason?
+	if not HousePromptRules.standsOn(parent, hasPrimaryPart) then
+		return Reason.NoPart
+	elseif not hasCap then
+		return Reason.NoCap
+	end
+	return nil
 end
 
 -- a gamepad KeyCode's name without the prefix every face button and trigger carries (ButtonX -> X)
@@ -73,6 +145,25 @@ function HousePromptRules.offset(offsetX: number, offsetY: number, sizeX: number
 	local x = if sizeX ~= 0 then offsetX / sizeX else 0
 	local y = if sizeY ~= 0 then offsetY / sizeY else 0
 	return x, y
+end
+
+function HousePromptRules.keyCap(textW: number, capSize: number, padX: number): (number, number)
+	return math.max(capSize, textW + 2 * padX), capSize
+end
+
+function HousePromptRules.size(parts: Parts): (number, number)
+	local columnW, columnH = parts.actionW, parts.actionH
+	if parts.subW ~= nil and parts.subH ~= nil then
+		columnW = math.max(columnW, parts.subW)
+		columnH += parts.unit + parts.subH
+	end
+	local w = parts.gap + parts.capW + parts.gap + columnW + parts.padRight
+	local h = parts.gap + math.max(parts.capH, columnH) + parts.gap
+	return math.ceil(w * parts.scale), math.ceil(h * parts.scale)
+end
+
+function HousePromptRules.settled(w: number, h: number): boolean
+	return w > 0 and h > 0
 end
 
 return table.freeze(HousePromptRules)

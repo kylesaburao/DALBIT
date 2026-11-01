@@ -5,13 +5,14 @@
 -- (DancePlay's reading: they change with the dance and the track's tempo); a new set of notches goes to
 -- HudInputs.setNotches, which redraws them in place (value, drag and width kept). This wrapper is the one place that
 -- converts between the slider's 0..1 and the value's min..max (DanceHudLayout.fractionOf and valueAt).
--- The readout and the rail's labels are multiples (DanceHudRules.timesText: "1X", "1.5X"). A drag snaps to the
+-- The readout is the caller's words for the value (the speed's multiple, DanceHudRules.timesText: "1X", "1.5X"; the
+-- shake's percent, DanceHudRules.percentText: "40%"); the rail's labels are the caller's ticks. A drag snaps to the
 -- notches when there are any, else to step within min..max (smooth with no step), and calls onChange with the value
 -- read gives for it (the step the dance picks, for the speed slider in ECLIPSE).
 --
 --   DanceHudSlider.new(spec) -> Slider
---     spec: { parent, order (its LayoutOrder), label (its heading), min, max, step?, value? (shown first), decimals
---             (the readout's), onChange(value), read, ticks? }
+--     spec: { parent, order (its LayoutOrder), label (its heading), min, max, step?, value? (shown first),
+--             readout(value) (the readout's words), onChange(value), read, ticks? }
 --     read(value?) -> (shown, notches?)   what a value shows as and the notches (values) to draw with it
 --     ticks: { { text, at } } (at 0..1 along the rail), kept through every change of notches
 --     slider.root              the shared slider's root (shown or hidden whole)
@@ -21,9 +22,7 @@
 -- project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local N = require("./DanceHudNames")
 local DanceHudLayout = require("./DanceHudLayout")
-local DanceHudRules = require("./DanceHudRules")
 local HudInputs = require(ReplicatedStorage.DalbitPlayer.HudInputs)
 
 local DanceHudSlider = {}
@@ -38,7 +37,7 @@ export type Spec = {
 	max: number,
 	step: number?,
 	value: number?,
-	decimals: number,
+	readout: (number) -> string,
 	onChange: (number) -> (),
 	read: Read,
 	ticks: { Tick }?,
@@ -63,11 +62,7 @@ function DanceHudSlider.new(spec: Spec): Slider
 		label = spec.label,
 		value = DanceHudLayout.fractionOf(shown, min, max),
 		readout = function(fraction: number): string
-			return DanceHudRules.timesText(
-				DanceHudLayout.valueAt(fraction, min, max, step),
-				spec.decimals,
-				N.Word.Times
-			)
+			return spec.readout(DanceHudLayout.valueAt(fraction, min, max, step))
 		end,
 		snaps = snaps,
 		notches = at,

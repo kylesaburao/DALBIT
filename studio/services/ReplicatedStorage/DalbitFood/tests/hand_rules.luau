@@ -129,6 +129,20 @@ test("lift: a morsel laid on a plate is carried whole on chopsticks; nothing els
 	eq((HandRules.lift(target("Glass", "SojuGlass"), CFG) :: HandRules.Lift).carried, false, "a glass is held itself")
 end)
 
+test("lift: a wrap or a side the hand laid is carried as itself; a laid morsel as a morsel", function()
+	for _, kind in { I.Wrap, I.Side, I.Morsel } do
+		local t = target("Morsel", kind)
+		t.laid = kind
+		local l = HandRules.lift(t, CFG) :: HandRules.Lift
+		eq(l.kind, kind, kind .. " keeps its kind")
+		eq(l.whole and l.carried, true, kind .. " is carried whole")
+		eq(l.utensil, U.Chopsticks)
+	end
+	local t = target("Morsel", "Morsel")
+	t.laid = I.Glass
+	eq((HandRules.lift(t, CFG) :: HandRules.Lift).kind, I.Morsel, "any other laid kind lifts as a morsel")
+end)
+
 test("lift: the utensil follows the item (the auto-swap): tongs, chopsticks, spoon, the glass itself", function()
 	local function lift(t: HandRules.Target): (string?, string?)
 		local l = HandRules.lift(t, CFG) :: HandRules.Lift
@@ -176,6 +190,135 @@ test("itemKind: a Hand.ITEM kind by its name, nil for any other string", functio
 		eq(Hand.itemKind(name), kind, name)
 	end
 	eq(Hand.itemKind(I.Glass .. Hand.SEP), nil, "not a kind")
+end)
+
+-- ---------------------------------------------------------------- the table the hand is on, per serving path
+-- The hand is the one way to pick (Interact.click picks nothing), so every place food is served has to turn it on: the
+-- table you sit at, whatever lies or is written there.
+test("presence: a grill table you sit at is the hand's table", function()
+	local on, key = HandRules.presence("GrillTable_3", 0, false)
+	eq(on, true, "on")
+	eq(key, "GrillTable_3", "key")
+end)
+
+test(
+	"presence: a tablet place you sit at with no spots (a bar stool, an ECLIPSE or UMBRA seat, the cart, the jeongja)",
+	function()
+		-- a tablet place has no setting, so no spot is ever written there; its seat alone turns the hand on
+		for _, key in { "GlassBar_1", "Eclipse_1", "Umbra_1", "Cart_1", "Jeongja_1" } do
+			local on, at = HandRules.presence(key, 0, false)
+			eq(on, true, key)
+			eq(at, key, key)
+		end
+	end
+)
+
+test("presence: a seat group with no tablet (the bar lounge, the loungers, the hall lounge)", function()
+	for _, key in { "GlassBar_Lounge", "Cart_Garden", "Cart_Lounge" } do
+		local on, at = HandRules.presence(key, 0, false)
+		eq(on, true, key)
+		eq(at, key, key)
+	end
+end)
+
+-- On foot (the user, 2026-11-01): the hand is on with an item you may pick in reach, or while you hold something; off
+-- with nothing in reach and an empty hand. No key: the standing hand reads every table in reach.
+test("standingOn: an item in reach turns it on; holding keeps it on; neither is off", function()
+	eq(HandRules.standingOn(1, false), true, "one item in reach")
+	eq(HandRules.standingOn(3, false), true, "several")
+	eq(HandRules.standingOn(0, true), true, "nothing in reach, holding")
+	eq(HandRules.standingOn(0, false), false, "nothing in reach, empty hand")
+end)
+
+test("standingReach: on at reach, staying on out to reach and the off margin (no flicker at the edge)", function()
+	eq(HandRules.standingReach(false, 6, 1), 6, "off: turns on within reach")
+	eq(HandRules.standingReach(true, 6, 1), 7, "on: stays on a margin past it")
+	-- an item 6.5 away: an off hand stays off, an on hand stays on
+	eq(HandRules.reaches(6.5, HandRules.standingReach(false, 6, 1)), false, "off stays off")
+	eq(HandRules.reaches(6.5, HandRules.standingReach(true, 6, 1)), true, "on stays on")
+end)
+
+test("presence: on foot the hand has no key, on or off by standingOn; a seat beats it", function()
+	local on, key = HandRules.presence(nil, 2, false)
+	eq(on, true, "items in reach")
+	eq(key, nil, "no key on foot")
+	on, key = HandRules.presence(nil, 0, true)
+	eq(on, true, "walking off with a held item")
+	eq(key, nil, "still no key")
+	on, key = HandRules.presence(nil, 0, false)
+	eq(on, false, "nothing in reach, empty hand")
+	eq(key, nil, "nowhere")
+	on, key = HandRules.presence("Umbra_1", 0, false)
+	eq(on, true, "seated with nothing in reach")
+	eq(key, "Umbra_1", "the seat's table")
+end)
+
+test("presence then access: a seated diner at a spotless tablet place may pick there", function()
+	local _, key = HandRules.presence("Eclipse_1", 0, false)
+	eq(key, "Eclipse_1", "the hand's table")
+	-- Tables.isMember is true for a diner seated on one of its seats, and seatedHere is the seat's key == key
+	eq(HandRules.access(C.Assigned, true, true, false), true, "an Assigned place's seated diner")
+	eq(HandRules.check(A.Pick, facts({ class = C.Assigned, member = true, seatedHere = true })), true, "the pick")
+end)
+
+test("mayUse: standing, you may place at an Open table or your group's; another group's is Member", function()
+	eq(HandRules.mayUse(C.Open, false), true, "an Open table")
+	eq(HandRules.mayUse(C.Assigned, true), true, "your group's table")
+	local ok, why = HandRules.mayUse(C.Assigned, false)
+	eq(ok, false, "another group's table")
+	eq(why, R.Member, "its reason")
+	eq((HandRules.mayUse(nil, false)), false, "an unmarked table counts as Assigned")
+end)
+
+test("extentNear: a table top near enough to hold a point in reach; one wholly beyond it is skipped", function()
+	-- a 4 by 4 top: its half diagonal is about 2.83
+	eq(HandRules.extentNear(0, 0, 4, 4, 6), true, "standing over it")
+	eq(HandRules.extentNear(8, 0, 4, 4, 6), true, "its corner within reach")
+	eq(HandRules.extentNear(9, 0, 4, 4, 6), false, "the whole top beyond reach")
+	eq(HandRules.extentNear(5, 5, 0, 0, 6), false, "a point top beyond reach")
+end)
+
+test("reaches: a pick within reach of the diner; beyond it, or with no distance, out of reach", function()
+	eq(HandRules.reaches(2, 10), true, "your own booth")
+	eq(HandRules.reaches(10, 10), true, "at the edge")
+	eq(HandRules.reaches(15, 10), false, "another booth under the same zone key")
+	eq(HandRules.reaches(nil, 10), false, "no root or no place")
+end)
+
+-- ---------------------------------------------------------------- what a diner may pick (the user, 2026-11-01)
+-- "you can pick up everything EXCEPT for items not part of your table group": an item's group is the table key it
+-- lies at; a diner's are the tables Tables.isMember says (an Open table: everyone's; an Assigned one: the place you
+-- hold or the seat you sit on). The server feeds mayPick Tables.isMember; the client its HandKey and its Dine key.
+test("mayPick: your own grill table's items", function()
+	eq(HandRules.mayPick("GrillTable_3", C.Assigned, true), true)
+end)
+
+test("mayPick: your own tablet place or seat group (a bar stool, ECLIPSE, the cart, a lounger, the jeongja)", function()
+	for _, key in { "GlassBar_1", "Eclipse_1", "Umbra_1", "Cart_1", "Cart_Lounge", "GlassBar_Lounge", "Jeongja_1" } do
+		eq(HandRules.mayPick(key, C.Assigned, true), true, key)
+	end
+end)
+
+test("mayPick: an Open table's items, member or not", function()
+	eq(HandRules.mayPick("Hall_2", C.Open, false), true, "anyone's")
+	eq(HandRules.mayPick("Hall_2", C.Open, true), true)
+end)
+
+test("mayPick: another party's table is not yours: refused as Member", function()
+	local ok, why = HandRules.mayPick("GrillTable_4", C.Assigned, false)
+	eq(ok, false, "another party's grill table")
+	eq(why, R.Member, "not your table group")
+	eq((HandRules.mayPick("Umbra_1", C.Assigned, false)), false, "another group's tablet place")
+	eq((HandRules.mayPick("Mystery_1", nil, false)), false, "a table of no known class counts as Assigned")
+end)
+
+test("mayPick: an item in no table group is anyone's", function()
+	eq(HandRules.mayPick(nil, nil, false), true)
+end)
+
+test("mayPick then reaches: a zone key's other booth is yours by group but out of reach", function()
+	eq(HandRules.mayPick("Eclipse_1", C.Assigned, true), true, "your group")
+	eq(HandRules.reaches(15, 10), false, "the other booth")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

@@ -1476,14 +1476,21 @@ Misty dawn        (brief 34; WeatherConfig.Mist, DawnMist, pure.) While it
                   to the night count; while MistNight is the count shown
                   (DawnMist.armed), the dawn rises into fog round the tower,
                   full at sunrise and cleared by mid-morning (Mist's keys
-                  and shares), on the main floor and outside.
+                  and shares), on the main floor and outside. A cue that
+                  moves the sky into or out of the dawn fades the fog at
+                  the rain's pace (Rain.inS up, Rain.outS down;
+                  DawnMist.toward).
 Staff cues       The place's owner and the members of group 802018614
                   set the hour and the rain from the sky panel or by chat
                   command (section 15); the server checks every request.
                   A time cue (Kit.Atmosphere.Jumps) eases to that key
-                  over 20 s and holds it; Cycle eases back to the
-                  automatic day on the shared clock, which is set once
-                  at the server's start (DECISIONS 5d-31).
+                  over 20 s and holds it; Cycle carries the automatic day
+                  on from the time held, with no jump: the server re-bases
+                  the shared clock's CycleStart (SkyClock.resume, keeping
+                  the cycle's count, so the night's planned shower and
+                  storm stay the ones planned). Releasing a staff event's
+                  own hold rejoins the clock where it stands instead, as
+                  the night count ran on it.
 Event nights      Every third night the sky passes into (nights 3, 6,
                   9 ..., counted from the server's start, a hold stopping
                   the count; Kit.Atmosphere.EventNights) is an event night,
@@ -2087,18 +2094,38 @@ Street rain       StreetRain (ReplicatedStorage.DalbitSky, RunContext
                   two carriers under the camera, their rates scaled by the
                   level, the street's share and, in a storm,
                   Storm.rainScale. The walkers' umbrellas are section 23.
-Drones            ReplicatedStorage.DalbitSky's DroneConfig and DroneShow
-(brief 34)        (pure), Drones (RunContext Client) and ServerScriptService
-                  .DalbitSky.SkyDrones: two mirrored swarms of neon spheres
-                  (no lights) over the city, the south one seen from the
-                  portal's south end and the Sky Garden, the north one from
-                  the portal's north end (DroneConfig.Swarms). A show rises
-                  as scattered stars, forms the full moon, the 달빛
-                  MOONLIGHT wordmark, a grill table with rising wisps and a heart,
-                  then scatters into stars and sinks away
-                  (DroneConfig.Sequence): LED white, warm gold in the moon
-                  and the embers, fading in as it rises and out as it
-                  sinks. A show is SkySync's DronesStart and DronesEnd
+Drones            ReplicatedStorage.DalbitSky's DroneConfig, DroneShow and
+(brief 34)        DroneFlight (pure), Drones (RunContext Client) and
+                  ServerScriptService.DalbitSky.SkyDrones: two mirrored
+                  swarms of 600 neon spheres each (no lights) over the city,
+                  the south one about plan (-20, -920) at z 400, seen from
+                  the portal's south end and the Sky Garden, the north one
+                  about plan (170, 900) at z 800, seen from the portal's
+                  north end (DroneConfig.Swarms; the drones' tests keep
+                  each swarm's whole flight 40 studs or more from every
+                  tower and air-taxi route). A show rises as scattered stars,
+                  forms the full moon, the 달빛 MOONLIGHT wordmark, a grill
+                  table with rising wisps and a heart, then scatters into
+                  stars and sinks away (DroneConfig.Sequence), each shape
+                  up to 1,440 studs across and 800 tall (DroneConfig.Scale
+                  times the base box): LED white, warm gold in the moon and
+                  the embers, fading in as it rises and out as it sinks.
+                  The wordmark is one line: 달빛 stands taller than the
+                  MOONLIGHT cap height (centred on its middle) in plain
+                  jamo with open sky between strokes, and its strokes
+                  carry more drones per stud than the Latin's
+                  (DroneConfig.Wordmark's styles), so the Hangul reads
+                  as lines.
+                  Each sphere is 8 studs with a soft self-lit glow facing
+                  the camera (a BillboardGui with the engine's smoke puff,
+                  DroneConfig.Glow). Each drone flies its own way
+                  (DroneFlight): in a 6 s move it takes off at its own
+                  moment, flies a gentle curve, passes its place a little
+                  and brakes back; it drifts all the time on its own small
+                  wobble, a shared breeze and gusts that sweep across the
+                  shape as a wave, its glow twinkling faintly as a gust
+                  passes. Reduce motion changes nothing in the show.
+                  A show is SkySync's DronesStart and DronesEnd
                   (server times, DronesEnd written first; live between
                   them, DroneShow.live), one at a time: the server starts
                   one so its middle is each event night's middle
@@ -2110,8 +2137,10 @@ Drones            ReplicatedStorage.DalbitSky's DroneConfig and DroneShow
                   the parts once, anchored and non-colliding, in a folder
                   that stands in the Workspace only while a show is live,
                   and moves them all with one BulkMoveTo a frame from
-                  DronesStart, so every player sees the same show; nothing
-                  runs between shows.
+                  DronesStart; every drone's flight and drift come from
+                  its index, the config's seeds and the show's clock, so
+                  every player sees the same show; nothing runs between
+                  shows.
 City screens      CityScreens (ReplicatedStorage.DalbitSky, RunContext
 (brief 34)        Client; ScreenConfig and ScreenContent, pure): the LED
                   screens on the city's towers are the context build's
@@ -2256,7 +2285,11 @@ length, library and title; the user's Play review is the audition.
 Staff music controls (phase 5q, DECISIONS 5q-b3-1): the hall DJ, HWA and
 ECLIPSE (Kit.Sound.Staff; not the dining rooms or UMBRA) take skip, pause
 and resume, and pick a track, server-wide, from the STAFF panel or /music
-(section 15). A pause sets the player's PausedAt (the seconds reached) and
+(section 15). A skip plays the track after the one playing in the zone's
+list as the STAFF panel shows it, wrapping at the end (presses in a row
+walk the list); between tracks the shuffle carries on from it, never
+replaying it straight after (Shuffle.after and Shuffle.played). A pause
+sets the player's PausedAt (the seconds reached) and
 stops it, and calls off the next track's preload; every client holds its
 copy there. A resume sets TrackStart that far before now and clears
 PausedAt, so every copy plays on in step, and the next track loads on time
@@ -2772,8 +2805,10 @@ does not build them, so the Building snapshot is unchanged.
         SPEED with its readout in X ("1X", "1.5X"), its rail labelled 0.5X,
         1X, 1.5X and 2X and notched only at the stops (in ECLIPSE the
         move's on-beat steps, where a drag snaps; smooth outside); in
-        ECLIPSE only, SHAKE under SPEED, labelled 0X, 1X and 2X (the player
-        attribute ClubShakeScale, which scales the camera shake); then a
+        ECLIPSE only, SHAKE under SPEED, its readout a whole percent of
+        the tuned shake ("40%", 0% to 200%) and no rail labels, as the
+        spec draws it (the player attribute ClubShakeScale, which scales
+        the camera shake); then a
         rule. Under it the open tab's dances sit in a two-column grid, and
         only the grid scrolls when the screen is short. The shop's six
         dances come after their tab's own, Tutting, Waacking, Heel turn and
@@ -3319,6 +3354,22 @@ keep only what is theirs. studio/gates/tests/screen_text_test.py checks
 offline that no screen client makes or sets text (its size and line
 height too) outside HudText (the 3D
 displays' lines in LiftClient are marked "3D display" and skipped).
+Tipsy indicator (brief 37 answers 116 to 123 and 127 to 129;
+ReplicatedStorage.DalbitPlayer.TipsyIndicator, a Client Script, its geometry
+TipsyIndicatorRules, its values Kit.Food.Tipsy.Indicator): a small quiet
+mark in the screen's bottom-left corner, ScreenMargin in, clear of the edge
+discs, the hotbar and the menu; on a touch screen (last input a touch) it
+stands ScreenMargin above Roblox's thumbstick (TouchGui's resting thumbstick
+ring, or Indicator.TouchClear before the touch controls exist). HudIcons' glass at IconSmall (18 px) in the
+Secondary role (55%), no plate, inside a thin ring (the glass's own stroke)
+that is the tipsy meter: empty sober, full at SPINNING, filling clockwise
+from the top as drinks count and draining as they wear off. Under it a row
+of four 4 px dots, one lit (Primary) per level reached. It fades in at the
+first counted drink and out when sober; as a dot lights or goes out the
+glass and ring brighten to full for about a second (not under reduce
+motion). Not interactive; hidden in photo mode with every HUD. It reads the
+local player's state from TipsyClient (level and changed for the dots, the
+meter's amount and activeChanged for the ring and its showing).
 Sky panel (staff only; phase 5d, DECISIONS 5d-19): staff are the place's
 owner (the creating user, or the creating group's owner) and the members of
 Roblox group 802018614 (Kit.Atmosphere.Staff), not phase 6's roleplay staff.
@@ -3326,7 +3377,8 @@ The server asks Player:IsInGroup once per player and keeps the answer for the
 session (a failed check passes no one and is retried every 30 s), and sets
 the Player attribute SkyStaff on staff, so only their clients build the
 panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc
-labelled STAFF (Kit.Atmosphere.Panel.Title) sits on the right edge
+(the shared EdgeDisc, section 29: the HUD spec's ID badge icon, STAFF,
+Kit.Atmosphere.Panel.Title, its hover label) sits on the right edge
 (right on top of the settings gear; its place is EdgeSlot's, section 29)
 and opens the panel to its left, drawn to the HUD spec's 04 Staff
 (docs/ui-spec/moonlight-hud/docs/panels/04-staff.md) with the shared HUD
@@ -3351,8 +3403,8 @@ TeleportLabels, from Kit.Lifts.Floors' keys and English names, as the lift
 HUD shows each floor). The list stands at most Panel.MaxHeight (0.65) of
 the screen, never past its top, and scrolls beyond that, so on a phone
 TIME shows and the rest scroll up. A
-time tab jumps to that time and holds it; CYCLE returns to the automatic
-20-minute day on the shared clock, where it stands now. TIME's heading
+time tab jumps to that time and holds it; CYCLE runs the automatic
+20-minute day on from the time held, with no jump. TIME's heading
 shows the held time's name, or Cycle; the tabs of the cues in force are
 selected, read from SkySync's Cue and RainCue (the selection follows the
 state, never the tap); the disc's ring lights while the panel is open. A tap fires
@@ -3480,7 +3532,12 @@ straight up and the rest clockwise, with hairline spokes between them
 (Kit.Emotes.Wheel's disc, hub, chip and ring sizes; the MOON page's smaller
 Kit.Emotes.ShopWheel). A page's emotes fill its
 first slots, each a round chip with a line icon over its name
-(Kit.Emotes.Icons); the other slots are dashed empty rings. The hub reads the
+(Kit.Emotes.Icons) on one row: its wheel name (EmotePages.wheelName: a MOON
+emote's short name from Kit.Emotes.ShortNames, HEART and CHEERS, while the shop
+keeps the full ones; a pose's from SeatPoses.Short) at the Label size, a name
+still too long shrunk just enough to fit (never below
+Kit.Emotes.ChipNameMinTextSize; HudLayout.fitText); the other slots are dashed
+empty rings. The hub reads the
 page's name over its counter ("1 / 2"); a press on it steps the page (no key
 turns the page). It holds the non-dance emotes only (brief 18 item 34: every
 dance is the DANCE panel's): the List's entries on its first page, Gestures
@@ -3502,7 +3559,8 @@ EmoteList.shop).
 Seated poses (brief 34): while seated on any seat, B or the EMOTE disc opens the
 wheel on the POSES page instead (the hub names it, reads 1 / 1 and doesn't step;
 each chip the seat icon over its name): LEAN BACK,
-CROSS LEGS, CHIN ON HAND and ARM OVER BACK, played on the player's Animator
+CROSS LEGS, CHIN ON HAND and ARM OVER BACK (on the chips CHIN REST and ARM
+BACK, SeatPoses.Short), played on the player's Animator
 (client modules SeatPoses, SeatPoseNames, SeatPoseRules, SeatPosePlayer). A pose
 holds until the player stands, picks another (picking the playing one stops it)
 or picks something up (Kit.Food.Eat's held attributes); poses show dimmed while
@@ -3558,16 +3616,22 @@ Loading arrive (ServerScriptService.DalbitDisplay.Display publishes
 Kit.Display and Kit.Loading there), Kit.Display's black glass lies over it
 and the wordmark fades in (the HUD spec's panel 18): 달빛 over MOONLIGHT,
 both through HudText in the HUD face (the Hangul in Roblox's built-in
-Korean fallback), in LED white, 달빛 at KoreanTextSize (112) over MOONLIGHT
-at LatinTextSize (48), LineGap (12) apart, px at Kit.Display's
-ReferenceHeight scaled by the viewport's height and shrunk to MarkWidth
-(0.8) of its width on a narrow screen; behind each line a faint glow, the
-same words in the Disabled text role a few px taller. It sits
-above every house GUI (DisplayOrder) and over the topbar's inset. It holds
-until the game is loaded and the local character stands on a floor (the
-floor round the spawn has streamed in) and the wordmark has held at full
-for HoldTime (2 s) after its fade in, at most MaxWait (30 s) from the
-start, then fades out over FadeTime (1 s) and is destroyed. Nothing is
+Korean fallback), in LED white, 달빛 at KoreanTextSize over MOONLIGHT
+at LatinTextSize, LineGap apart, px at Kit.Loading's ReferenceHeight (the
+height the spec draws the whole screen at, so the wordmark keeps the spec's
+share of the screen), scaled by the viewport's height and shrunk to
+MarkWidth of its width on a narrow screen, its middle on the screen's
+middle (LoadingRules holds the geometry). Behind each line a soft glow, no
+copy of the words: GlowLayers round plates in the LED colour, each a step
+wider, out to KoreanGlow or LatinGlow past the line's ink and together
+KoreanGlowPeak or LatinGlowPeak opaque. It sits
+above every house GUI (DisplayOrder) and over the topbar's inset (so a
+GuiObject's AbsolutePosition there reads the inset above where it is drawn). It holds
+until the game is loaded and the local character stands on a floor or sits
+in a seat (the floor round the spawn has streamed in; LoadingRules, test
+studio/first/tests/loading_rules.luau) and the wordmark has held at full
+for HoldTime after its fade in, at most MaxWait from the start, then fades
+out over FadeTime and is destroyed. Nothing is
 copied into ReplicatedFirst: if the Kit values are not there once the
 game has loaded, the black sheet goes at once.
 No middle dot (U+00B7) anywhere in the game: no sign, label, UI text or
@@ -4799,7 +4863,10 @@ HUD             A panel ScreenMargin in from the screen's left
                 player's attribute LiftCar names a car, in the HUD spec's
                 look (brief 36 panel 14; Kit.Display and the shared HUD
                 components, section 15): a glass panel Hud.Width (232)
-                wide; the title row TitleTextSize (56) tall: the current
+                wide, its edge line included, its content 188 (the edge
+                line's RingWidth and PanelPadding in from each side, as
+                the spec's 2 px edge and 20 px padding); the title row
+                TitleTextSize (56) tall: the current
                 floor, then the lift arrow (the rounded triangle,
                 Landings above; Hud.ArrowInk of a 36 px box, faded by a
                 CanvasGroup), which glides ArrowGlide of its height in
@@ -4815,7 +4882,7 @@ HUD             A panel ScreenMargin in from the screen's left
                 lit while called, a rule, and two door discs (door open,
                 door close: ButtonSize, the drawn dooropen and doorclose
                 icons), SectionGap between the sections, PanelPadding
-                round them. Under Hud.SmallBelow (420 px of usable
+                round them inside the edge line. Under Hud.SmallBelow (420 px of usable
                 height: a phone) the small layout: the floors in 2
                 columns (the panel widens to fit them), its bottom 0.35
                 of the height up, or ScreenMargin under the top where
@@ -5551,9 +5618,26 @@ Volume        The Mixer, on each client: every Wire into an AudioEmitter
               the sizzle, kitchen, lift dings, doors and the cars' hum and
               chime are Effects; the rest (walla, rain, wind, water, the
               street, the garden, the taxis) Ambience. Voice chat and the
-              listener are left alone. Legacy Sounds go in a local
+              listener get no group fader. Legacy Sounds go in a local
               SoundGroup at the Effects volume. It follows instances as they
               stream in or are made on the client.
+Tipsy muffle  The Mixer also starts TipsyMuffle (brief 37 answers 105 to
+              115): only the tipsy player hears it, from MERRY stronger
+              each level, with a soft echo at SPINNING. In front of each
+              AudioDeviceOutput sits one local low-pass AudioFilter into an
+              AudioEcho, and every Wire into the output is re-pointed to the
+              filter: the listener's (every emitter, and voice chat on
+              the audio API) and chains wired straight to an output (the
+              thunder). The legacy SoundGroup (the bite and sip, the
+              hiccup, character sounds) carries an EqualizerSoundEffect
+              following the cutoff's slope and an EchoSoundEffect. Both
+              echoes are a short slap: Kit.Food.Tipsy.Muffle.EchoDelay
+              seconds between repeats and EchoFeedback fed back, set once
+              when made; each frame sets only the wet level. Each change
+              eases over Kit.Food.Tipsy.Muffle.Ease and breathes with the
+              screen sway; REDUCE MOTION
+              and photo mode clear it. Sober and settled, nothing runs per
+              frame. Offline tests: studio/player/tests/tipsy_muffle*.luau.
 Reduce motion LiftClient lays no ride rumble; ClubShake shakes nothing;
               ClubRig flashes nothing: the heads hold their wash through
               drops and under Strobe, the strobes stay dark (under Strobe a
@@ -5570,10 +5654,13 @@ Touch sprint  On a touch screen whose last input was a touch, a RUN disc
               as Shift does; a respawn turns it off. Roblox's jump button
               stays as it is (brief 36 answer 11).
 Edge discs    EdgeDisc (ReplicatedStorage.DalbitPlayer) draws the HUD spec's
-              icon disc for any client: glass, a ring, a drawn icon; lit
-              while its panel is open (an accent colour for DANCE); on mouse
-              hover its label as a small pill left of it and a brighter
-              ring; at rest a faint second ring breathing (BreathePeriod)
+              icon disc for any client: glass, a ring, a drawn icon, the
+              ring inside the disc (its outer edge ButtonSize across, as
+              the spec's 64 px disc includes its ring); lit while its panel
+              is open (an accent colour for DANCE); on mouse hover at rest
+              its label as a small pill RowGap left of it and a brighter
+              ring (no label while lit, so it never covers the open
+              panel); at rest a faint second ring breathing (BreathePeriod)
               or pulsing (PulsePeriod), still with REDUCE MOTION on. Rules in
               EdgeDiscRules; offline test studio/player/tests/edge_disc.luau.
 House prompts HousePrompts (RunContext Client, ReplicatedStorage.DalbitPlayer)
@@ -5585,7 +5672,12 @@ House prompts HousePrompts (RunContext Client, ReplicatedStorage.DalbitPlayer)
               the ObjectText under it, a fill across it while a hold runs. On
               touch or click the pill holds the prompt. A prompt already
               Custom when found, or with the attribute PromptOff true, is left
-              to its maker. Prompt makers change nothing. Rules in
+              to its maker. Each prompt it takes carries the client-side
+              attribute PromptHouse (true). One it can't draw (no part to
+              stand on, no cap for the input, an error building the pill) is
+              put back to Roblox's default style with PromptHouse false and
+              one warning, so Roblox draws it: no prompt is left unseen.
+              Prompt makers change nothing. Rules in
               HousePromptRules; offline test
               studio/player/tests/house_prompts.luau.
 
@@ -5993,8 +6085,7 @@ House        Service (one job queue) carries Order, Bill, Visit, Cook,
              back, never turned on the way. A seat in no seat group orders
              and asks for the check as a one-seat table whose area is its
              place.
-Hand         Seated, or standing still within Kit.Food.Open.Reach of an
-             Open table, the cursor decides what is hovered and clicked
+Hand         Seated, the cursor decides what is hovered and clicked
              (HandClient; HandOn and HandKey on the character, set by the
              server): the item it is directly on (its ray's hit, the side
              of a tall bottle included, else the topmost footprint at its
@@ -6014,7 +6105,15 @@ Hand         Seated, or standing still within Kit.Food.Open.Reach of an
              nothing empty-handed does nothing, a missed grab clicks
              (HandMissed). The remotes Hand, HandResult, HandAim
              and Tablet (Hand.REMOTE) are made and checked by HandServer;
-             the hand replicates to every client (HandInterp). LEFT-HANDED
+             the hand replicates to every client (HandInterp). On foot
+             the hand is on (no HandKey) while an item you may pick lies
+             within Kit.Food.Eat.Reach, or while you hold something: the
+             item under the cursor's ray outlines; holding, the free spots
+             of your group's or Open tables in reach glow and a click
+             places there; right-click puts it on the nearest such spot,
+             else back where it came from. The arm keeps its walk swing,
+             reaching only on a click, and carries a held item at the
+             chest (HandStand, HandPresence). LEFT-HANDED
              (Kit.Settings) reaches with the left arm. Contract:
              docs/detail-notes/6b/interfaces.md C1 to C8.
 Eating       Put the cursor on your own head or upper body (or the

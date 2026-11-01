@@ -6,6 +6,7 @@ import math
 import os
 import re
 import subprocess
+import sys
 
 from ..emit import DJ_DIR, HERE, num, write_animation
 from ..npc import box_corners, NPC_SCALE, STAND_HIP
@@ -15,7 +16,8 @@ from ..rig import (
     swap_side, UP_V, UPPER_ARM, WRIST, ZERO,
 )
 from .dances import check_beats
-from ..sources import kit_chunk, REPO, repo_text
+from ..sources import REPO
+from luau_bundle import KIT_TOKEN   # studio/gates, on the path through ..sources
 
 # ---------------------------------------------------------------- brief 18 item 52: the DJs' gear
 # The ECLIPSE DJs working the booth's gear: each animation is authored in the DJ's HumanoidRootPart
@@ -28,13 +30,15 @@ GEAR_POINTS = os.path.join(HERE, "gear_points.luau")
 PLAN_SOURCE = "studio/build/Plan.luau"
 PROPS_SOURCE = "studio/build/Build/Props.luau"
 CLUB_SOURCE = "studio/build/Build/Club.luau"
+LUAU_BUNDLE = os.path.join(REPO, "studio", "gates", "luau_bundle.py")   # runs a .luau with sources as its `...`
 
 
 def load_gear():
-    """gear_points.luau's JSON (run under luau, the sources passed in as its header says: Plan, Kit's chunk from the
-    shared loader, Props and Club)."""
-    srcs = [repo_text(PLAN_SOURCE), kit_chunk(), repo_text(PROPS_SOURCE), repo_text(CLUB_SOURCE)]
-    run = subprocess.run(["luau", GEAR_POINTS, "-a", *srcs], check=True, capture_output=True, text=True, cwd=REPO)
+    """gear_points.luau's JSON (run under luau through studio/gates/luau_bundle.py, which hands it Plan, Kit's chunk
+    from the shared loader, Props and Club as its `...` in a bundle file: their total passes the OS argument limit)."""
+    srcs = [PLAN_SOURCE, KIT_TOKEN, PROPS_SOURCE, CLUB_SOURCE]
+    run = subprocess.run([sys.executable, LUAU_BUNDLE, GEAR_POINTS, *srcs], check=True, capture_output=True,
+                         text=True, cwd=REPO)
     return json.loads(run.stdout)
 
 

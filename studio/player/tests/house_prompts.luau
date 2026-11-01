@@ -1,12 +1,17 @@
 --!strict
 -- Offline tests for the house prompt look's rules (studio/player/client/HousePromptRules.luau): which prompts are
--- restyled and drawn, what the cap shows per input, the sub-line, and the billboard's offset. The KeyCode names are
--- Roblox's Enum.KeyCode names; the tap word stands for Kit's. Run from the repo root:
+-- restyled and drawn, which parents a drawn prompt stands on and when one is given back to Roblox's style, what the
+-- cap shows per input, the sub-line, the billboard's offset, and the pill's size from its parts. The KeyCode names are
+-- Roblox's Enum.KeyCode names; the tap word stands for Kit's, and the px values passed to keyCap and size are plain
+-- stand-ins for Kit.Display's. Run from the repo root:
 --     luau studio/player/tests/house_prompts.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local HousePromptRules = require("../client/HousePromptRules")
 
 local Input = HousePromptRules.Input
+local Mark = HousePromptRules.Mark
+local Parent = HousePromptRules.Parent
+local Reason = HousePromptRules.Reason
 local TAP = "tap word" -- stand-in for Kit's
 
 local passed, failed = 0, {}
@@ -28,11 +33,41 @@ local function eq(actual: any, expected: any, what: string)
 	end
 end
 
-test("adopt: only a default-style prompt without PromptOff", function()
-	eq(HousePromptRules.adopt(false, false), true, "default, not off")
-	eq(HousePromptRules.adopt(true, false), false, "PromptOff")
-	eq(HousePromptRules.adopt(false, true), false, "already Custom: its maker's")
-	eq(HousePromptRules.adopt(true, true), false, "both")
+test("adopt: only an unmarked default-style prompt without PromptOff", function()
+	eq(HousePromptRules.adopt(false, false, nil), true, "default, not off")
+	eq(HousePromptRules.adopt(true, false, nil), false, "PromptOff")
+	eq(HousePromptRules.adopt(false, true, nil), false, "already Custom: its maker's")
+	eq(HousePromptRules.adopt(true, true, nil), false, "both")
+end)
+
+test("adopt: a marked prompt is not taken again", function()
+	eq(HousePromptRules.adopt(false, true, Mark.Adopted), false, "found again, already adopted")
+	eq(HousePromptRules.adopt(false, false, Mark.Returned), false, "given back: Roblox's for good")
+end)
+
+test("stands on: the real prompts' parents", function()
+	eq(HousePromptRules.standsOn(Parent.Attachment, false), true, "lift call: Attachment on the call panel")
+	eq(HousePromptRules.standsOn(Parent.Attachment, false), true, "seat: Attachment on the Seat")
+	eq(HousePromptRules.standsOn(Parent.Attachment, false), true, "door: Attachment named Prompt on the leaf")
+	eq(HousePromptRules.standsOn(Parent.BasePart, false), true, "tablet: the tablet part")
+	eq(HousePromptRules.standsOn(Parent.Model, true), true, "Model with a PrimaryPart")
+	eq(HousePromptRules.standsOn(Parent.Model, false), false, "Model without a PrimaryPart")
+	eq(HousePromptRules.standsOn(Parent.Other, false), false, "Folder")
+end)
+
+test("check: drawable prompts build, the rest are given back with a reason", function()
+	eq(HousePromptRules.check(Parent.Attachment, false, true), nil, "lift, seat and door prompts")
+	eq(HousePromptRules.check(Parent.BasePart, false, true), nil, "tablet prompt")
+	eq(HousePromptRules.check(Parent.Model, true, true), nil, "Model with a PrimaryPart")
+	eq(HousePromptRules.check(Parent.Model, false, true), Reason.NoPart, "Model without a PrimaryPart")
+	eq(HousePromptRules.check(Parent.Other, false, true), Reason.NoPart, "Folder: left Default")
+	eq(HousePromptRules.check(Parent.Attachment, false, false), Reason.NoCap, "no cap for the input")
+	eq(HousePromptRules.check(Parent.Other, false, false), Reason.NoPart, "no part comes first")
+end)
+
+test("given back: a returned prompt is never drawn, even if found Custom", function()
+	eq(HousePromptRules.draws(Mark.Returned == Mark.Adopted, false, true), false, "returned")
+	eq(HousePromptRules.draws(Mark.Adopted == Mark.Adopted, false, true), true, "adopted")
 end)
 
 test("draws: only adopted prompts still Custom, and not once PromptOff", function()
@@ -76,6 +111,73 @@ test("offset: UIOffset px as shares of the billboard's size", function()
 	local zx, zy = HousePromptRules.offset(10, 10, 0, 0)
 	eq(zx, 0, "0 wide")
 	eq(zy, 0, "0 tall")
+end)
+
+-- stand-in px for the pill's spacing (gap, right padding, column gap) and a key cap's side and inset
+local GAP, PAD_RIGHT, UNIT, CAP, KEY_PAD = 8, 20, 4, 28, 8
+
+local function parts(capW: number, capH: number, subW: number?, subH: number?, scale: number): HousePromptRules.Parts
+	return {
+		capW = capW,
+		capH = capH,
+		actionW = 60,
+		actionH = 14,
+		subW = subW,
+		subH = subH,
+		gap = GAP,
+		padRight = PAD_RIGHT,
+		unit = UNIT,
+		scale = scale,
+	}
+end
+
+test("key cap: at least its side square, wider for long words", function()
+	local w, h = HousePromptRules.keyCap(9, CAP, KEY_PAD)
+	eq(w, CAP, "short key: the side")
+	eq(h, CAP, "height: the side")
+	local lw, lh = HousePromptRules.keyCap(40, CAP, KEY_PAD)
+	eq(lw, 40 + 2 * KEY_PAD, "long key: words and insets")
+	eq(lh, CAP, "long key height")
+end)
+
+test("size: the cap taller than the action alone", function()
+	local w, h = HousePromptRules.size(parts(CAP, CAP, nil, nil, 1))
+	eq(w, GAP + CAP + GAP + 60 + PAD_RIGHT, "width")
+	eq(h, GAP + CAP + GAP, "height")
+end)
+
+test("size: a sub-line widens and deepens the column", function()
+	local w, h = HousePromptRules.size(parts(CAP, CAP, 90, 12, 1))
+	eq(w, GAP + CAP + GAP + 90 + PAD_RIGHT, "width: the wider sub-line")
+	eq(h, GAP + (14 + UNIT + 12) + GAP, "height: the column, taller than the cap")
+	local nw = HousePromptRules.size(parts(CAP, CAP, 30, 12, 1))
+	eq(nw, GAP + CAP + GAP + 60 + PAD_RIGHT, "a narrower sub-line keeps the action's width")
+end)
+
+test("size: a touch word as the cap", function()
+	local w, h = HousePromptRules.size(parts(25, 12, nil, nil, 1))
+	eq(w, GAP + 25 + GAP + 60 + PAD_RIGHT, "width")
+	eq(h, GAP + 14 + GAP, "height: the action, taller than the word")
+end)
+
+test("size: at the HUD scale, rounded up to whole px", function()
+	local w, h = HousePromptRules.size(parts(CAP, CAP, nil, nil, 2))
+	eq(w, 2 * (GAP + CAP + GAP + 60 + PAD_RIGHT), "doubled width")
+	eq(h, 2 * (GAP + CAP + GAP), "doubled height")
+	local fw, fh = HousePromptRules.size(parts(CAP, CAP, nil, nil, 0.75))
+	eq(fw, math.ceil(0.75 * (GAP + CAP + GAP + 60 + PAD_RIGHT)), "fractional width")
+	eq(fh, math.ceil(0.75 * (GAP + CAP + GAP)), "fractional height")
+	eq(fh, 33, "33 from 44 * 0.75")
+	local _, hh = HousePromptRules.size(parts(CAP, CAP + 1, nil, nil, 0.5))
+	eq(hh, math.ceil((GAP + CAP + 1 + GAP) * 0.5), "45 * 0.5 rounds up")
+	eq(hh, 23, "22.5 up to 23")
+end)
+
+test("settled: a laid-out size, not a 0 read", function()
+	eq(HousePromptRules.settled(120, 44), true, "laid out")
+	eq(HousePromptRules.settled(0, 0), false, "before the first layout")
+	eq(HousePromptRules.settled(120, 0), false, "0 tall")
+	eq(HousePromptRules.settled(0, 44), false, "0 wide")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

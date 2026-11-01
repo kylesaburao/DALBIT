@@ -239,7 +239,7 @@ for name, tab in pairs(MenuData.tabs) do
 	break
 end
 
-test("the tab track: a gated tab is a ghost until its attribute holds, then a tab where it lists something", function()
+test("the tab track: a gated tab is off the track until held, then a tab where it lists something", function()
 	assert(GATED ~= nil and UNLOCK ~= nil and GATED_PLACE ~= nil, "MenuData has a gated tab with items")
 	local cats = categories()
 	local none = function(_: string): any
@@ -249,14 +249,12 @@ test("the tab track: a gated tab is a ghost until its attribute holds, then a ta
 		return name == UNLOCK
 	end
 	local t = MenuTabs.track(MenuData.items, cats, GATED_PLACE, none, cats[1])
-	assert(table.find(t.labels, GATED) ~= nil, "the ghost is on the track")
-	eq(t.ghost[GATED :: string], true, "as a ghost")
-	eq(MenuTabs.choose(t, table.find(t.labels, GATED) :: number), nil, "a ghost is not chosen")
+	eq(table.find(t.labels, GATED :: string), nil, "not held: off the track")
 	t = MenuTabs.track(MenuData.items, cats, GATED_PLACE, none, GATED :: string)
-	assert(t.chosen ~= GATED and t.ghost[t.chosen] == nil, "the chosen moves off a ghost")
+	assert(t.chosen ~= GATED, "the chosen moves off a gated tab not held")
 	eq(t.labels[t.selected :: number], t.chosen, "selected is the chosen's index")
 	t = MenuTabs.track(MenuData.items, cats, GATED_PLACE, held, GATED :: string)
-	eq(t.ghost[GATED :: string], nil, "held: an ordinary tab")
+	assert(table.find(t.labels, GATED :: string) ~= nil, "held: on the track")
 	eq(t.chosen, GATED, "and it may be chosen")
 	eq(MenuTabs.choose(t, t.selected :: number), GATED, "a tap chooses it")
 	-- held, at a place that serves none of its items: off the track
@@ -268,7 +266,7 @@ test("the tab track: a gated tab is a ghost until its attribute holds, then a ta
 	end
 	eq(MenuTabs.choose(t, #t.labels + 1), nil, "no tab past the end")
 	eq(MenuTabs.rows(t, 3), math.ceil(#t.labels / 3), "rows of three")
-	eq(MenuTabs.rows({ labels = {}, ghost = {}, chosen = "", selected = nil }, 3), 1, "one row at least")
+	eq(MenuTabs.rows({ labels = {}, chosen = "", selected = nil }, 3), 1, "one row at least")
 end)
 
 test("every menu glyph has one of the drawn icons (MenuIcons over HudIcons.Name)", function()

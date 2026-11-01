@@ -29,9 +29,11 @@
 -- (Kit.Display.EdgePresence); hidden while photo mode is on; while the player is in a lift car (LiftAttribute set) it
 -- stays in place Unavailable (dimmed, EdgeDisc.state) and takes no press until they leave the car. While photo mode is
 -- on, one overlay: a plate in the Solid plate role (Kit.Display.PlateSolid, near opaque) ScreenMargin under the top
--- middle, SectionGap inside and between its rows: the controls row (EXIT a HudChips cancel chip; SPEED and FOV each a
--- group on the track fill holding its label, a HudIcons minus chip, its value and a plus chip at PhotoRules.group's
--- places; HudLines vertical rules between), a rule, and the keyboard's hint (PhotoRules.hints: units of HudChips key
+-- middle, as tall as its content (PhotoRules.topHeight; every row a fixed height, growing only in width), SectionGap
+-- inside and between its rows: the controls row (EXIT a HudChips cancel chip, PhotoRules.exitKind(); SPEED and FOV
+-- each a group on the track fill holding its label, a HudIcons minus chip, its value (SpeedValueWidth or FovValueWidth
+-- wide, a warning when its widest value would not fit) and a plus chip at PhotoRules.group's places; HudLines
+-- vertical rules between), a rule as wide as that row, and the keyboard's hint (PhotoRules.hints: units of HudChips key
 -- caps, a gesture word in Primary and an action in Secondary, split by vertical rules). On a touch screen, UP over DOWN
 -- (HudChips, each with its key's cap, Up and Down; lit while held) on a plate at the bottom right; on one without a
 -- keyboard the touch hint on a plate under them takes the keyboard's hint's place. Every control is KeyHeight tall in
@@ -134,6 +136,24 @@ local ROW_GAP: number, SECTION_GAP: number, PAD_X: number = cfg("RowGap"), cfg("
 local GROUP_PAD: number, UNIT: number = cfg("GroupPaddingX"), cfg("Unit")
 local CONTROL = HudText.Size.Control -- the controls row's words (Kit.Display.ControlTextSize)
 local HINT = HudText.Size.Label -- the hints' words (Kit.Display.LabelTextSize)
+local HAIRLINE = HudLook.number(HudLook.Name.Hairline) -- a rule's thickness (HudLines.rule)
+-- a hint line's sizes: a line with key caps is a cap tall, one without a label line
+local LINE: PhotoRules.LineSizes = table.freeze({ keyCap = cfg("KeyCapSize"), label = cfg("LabelHeight") })
+-- the top plate's sizes (PhotoRules.topHeight): every row a fixed height, so the plate is as tall as its content
+local TOP: PhotoRules.PlateSizes = table.freeze({
+	pad = SECTION_GAP,
+	controls = CONTROL_H,
+	gap = SECTION_GAP,
+	rule = HAIRLINE,
+	lineGap = ROW_GAP,
+	keyCap = LINE.keyCap,
+	label = LINE.label,
+})
+-- the marks the hints are written with, and the hints' lines (PhotoRules.hints of Kit's text)
+local MARKS: PhotoRules.Marks =
+	{ line = cfg("HintLine"), unit = cfg("HintUnit"), open = cfg("KeyOpen"), close = cfg("KeyClose") }
+local KEYS_LINES = PhotoRules.hints(cfg("KeysHint"), MARKS)
+local TOUCH_LINES = PhotoRules.hints(cfg("TouchHint"), MARKS)
 
 -- a clear Frame `name`d (when given), as large as `size` or its content
 local function box(parent: Instance?, name: string?, size: UDim2, auto: Enum.AutomaticSize): Frame
@@ -233,10 +253,11 @@ local function holder(name: string, anchor: Vector2, align: Enum.HorizontalAlign
 	return f, scale
 end
 
--- A plate: a glass plate in the Solid plate role (Kit.Display.PlateSolid, near opaque), CornerRadius corners, sized to
--- its content with padX and padY inside and its children `gap` apart; a press on it is not a tap on empty screen.
-local function plate(parent: Instance, name: string, order: number, padX: number, padY: number): Frame
-	local f = box(nil, name, UDim2.new(), Enum.AutomaticSize.XY)
+-- A plate: a glass plate in the Solid plate role (Kit.Display.PlateSolid, near opaque), CornerRadius corners, `height`
+-- px tall (its content's, padY above and below included) and as wide as its content with padX each side; a press on
+-- it is not a tap on empty screen.
+local function plate(parent: Instance, name: string, order: number, padX: number, padY: number, height: number): Frame
+	local f = box(nil, name, UDim2.fromOffset(0, height), Enum.AutomaticSize.X)
 	f.LayoutOrder = order
 	f.Active = true
 	HudText.plate(f, HudText.PlateRole.Solid)
@@ -267,11 +288,13 @@ local function words(
 	return t
 end
 
--- the top: one plate at the top middle, the controls row, a rule and the keyboard's hint, SectionGap apart
+-- the top: one plate at the top middle, the controls row, a rule and the keyboard's hint, SectionGap apart; as tall as
+-- the controls row alone where the keyboard's hint is hidden (set on entering)
+local TOP_KEYS, TOP_BARE = PhotoRules.topHeight(KEYS_LINES, TOP), PhotoRules.topHeight(nil, TOP)
 local top, topScale = holder(Names.Inst.Top, Vector2.new(0.5, 0), Enum.HorizontalAlignment.Center)
-local topPlate = plate(top, Names.Inst.Plate, 1, SECTION_GAP, SECTION_GAP)
+local topPlate = plate(top, Names.Inst.Plate, 1, SECTION_GAP, SECTION_GAP, TOP_KEYS)
 list(topPlate, Enum.FillDirection.Vertical, SECTION_GAP)
-local bar = box(topPlate, Names.Inst.Controls, UDim2.new(), Enum.AutomaticSize.XY)
+local bar = box(topPlate, Names.Inst.Controls, UDim2.fromOffset(0, CONTROL_H), Enum.AutomaticSize.X)
 bar.LayoutOrder = 1
 list(bar, Enum.FillDirection.Horizontal, SECTION_GAP)
 
@@ -279,29 +302,43 @@ list(bar, Enum.FillDirection.Horizontal, SECTION_GAP)
 local function valueText(value: number): string
 	return string.format(cfg("ValueFormat"), value)
 end
+-- the controls row's parts' widths in order, for the rule under it
+local barWidths: { number } = {}
 -- a vertical rule ControlRuleLength tall between the row's groups
 local function divider(order: number)
 	HudLines.rule(bar, { vertical = true, length = cfg("ControlRuleLength") }).LayoutOrder = order
+	table.insert(barWidths, HAIRLINE)
 end
 
 -- EXIT in the cancel fill, as wide as its word with GroupPaddingX each side
-control(bar, PhotoRules.valueWidth(HudText.width(cfg("ExitText"), CONTROL), GROUP_PAD, UNIT), 1, {
+local exitWidth = PhotoRules.valueWidth(HudText.width(cfg("ExitText"), CONTROL), GROUP_PAD, UNIT)
+table.insert(barWidths, exitWidth)
+control(bar, exitWidth, 1, {
 	text = cfg("ExitText"),
-	kind = HudNames.ChipKind.Cancel,
+	kind = PhotoRules.exitKind(),
 	onActivated = function()
 		leave(true)
 	end,
 })
 divider(2)
 
--- A SPEED or FOV group on the track fill: its label, a minus, its value (as wide as its widest value) and a plus, at
--- PhotoRules.group's places; the minus and plus call step(-1) and step(1). Returns the value's text.
-local function group(name: string, label: string, least: number, most: number, order: number, step: (number) -> ())
+-- A group's words: its label, its least and most values, and its value's width (Kit.PhotoMode's SpeedValueWidth or
+-- FovValueWidth).
+type GroupSpec = { label: string, least: number, most: number, valueW: number }
+
+-- A SPEED or FOV group on the track fill: its label, a minus, its value (spec.valueW wide, its words centred) and a
+-- plus, at PhotoRules.group's places; the minus and plus call step(-1) and step(1). Returns the value's text.
+-- Its width joins barWidths. A widest value wider than valueW warns: its words would run into the buttons.
+local function group(name: string, spec: GroupSpec, order: number, step: (number) -> ())
+	local label, valueW = spec.label, spec.valueW
 	local labelW = HudText.width(label, CONTROL)
-	local widest = math.max(HudText.width(valueText(least), CONTROL), HudText.width(valueText(most), CONTROL))
-	local valueW = PhotoRules.valueWidth(widest, PAD_X, UNIT)
+	local widest = math.max(HudText.width(valueText(spec.least), CONTROL), HudText.width(valueText(spec.most), CONTROL))
+	if widest > valueW then
+		warn(WARN .. label .. "'s widest value is " .. widest .. " px, past its " .. valueW .. " px readout")
+	end
 	local at = PhotoRules.group(labelW, valueW, { padLeft = GROUP_PAD, gap = ROW_GAP, button = CONTROL_H })
 	local g = box(bar, name, UDim2.fromOffset(at.width, CONTROL_H), Enum.AutomaticSize.None)
+	table.insert(barWidths, at.width)
 	g.BackgroundColor3 = look("Led")
 	g.BackgroundTransparency = HudLook.number(HudLook.Name.TrackFillTransparency)
 	g.LayoutOrder = order
@@ -334,32 +371,38 @@ local function readouts()
 	HudText.text(speedText, valueText(speed))
 	HudText.text(fovText, valueText(fov))
 end
-speedText = group(Names.Inst.Speed, cfg("SpeedText"), cfg("SpeedMin"), cfg("SpeedMax"), 3, function(by: number)
+local SPEED_GROUP: GroupSpec =
+	{ label = cfg("SpeedText"), least = cfg("SpeedMin"), most = cfg("SpeedMax"), valueW = cfg("SpeedValueWidth") }
+local FOV_GROUP: GroupSpec =
+	{ label = cfg("FovText"), least = cfg("FovMin"), most = cfg("FovMax"), valueW = cfg("FovValueWidth") }
+speedText = group(Names.Inst.Speed, SPEED_GROUP, 3, function(by: number)
 	speed = PhotoRules.step(speed, by * cfg("SpeedStep"), cfg("SpeedMin"), cfg("SpeedMax"))
 	readouts()
 end)
 divider(4)
-fovText = group(Names.Inst.Fov, cfg("FovText"), cfg("FovMin"), cfg("FovMax"), 5, function(by: number)
+fovText = group(Names.Inst.Fov, FOV_GROUP, 5, function(by: number)
 	fov = PhotoRules.step(fov, by * cfg("FovStep"), cfg("FovMin"), cfg("FovMax"))
 	readouts()
 end)
 
+-- the rule under the controls row, as wide as the row (a fixed width, so no part of the plate is sized by the plate)
 local topRule = HudLines.rule(topPlate)
+topRule.Size = UDim2.fromOffset(PhotoRules.stack(barWidths, SECTION_GAP, 0), HAIRLINE)
 topRule.LayoutOrder = 2
 
--- A hint (PhotoRules.hints of Kit's text): its lines RowGap apart, each line's units SectionGap apart with a vertical
--- rule between, a unit's key caps (HudChips.key), gesture word (Primary) and action (Secondary) RowGap apart.
-local MARKS: PhotoRules.Marks =
-	{ line = cfg("HintLine"), unit = cfg("HintUnit"), open = cfg("KeyOpen"), close = cfg("KeyClose") }
-local function hintLine(parent: Instance, units: { PhotoRules.Hint }, order: number)
-	local row = box(parent, nil, UDim2.new(), Enum.AutomaticSize.XY)
+-- A hint (PhotoRules.hints' lines): its lines RowGap apart, each PhotoRules.lineHeights tall, each line's units
+-- SectionGap apart with a vertical rule between, a unit's key caps (HudChips.key), gesture word (Primary) and action
+-- (Secondary) RowGap apart. Every line and unit has a fixed height and grows only in width, so a word (its parent's
+-- height) never feeds back into its line's height.
+local function hintLine(parent: Instance, units: { PhotoRules.Hint }, order: number, height: number)
+	local row = box(parent, nil, UDim2.fromOffset(0, height), Enum.AutomaticSize.X)
 	row.LayoutOrder = order
 	list(row, Enum.FillDirection.Horizontal, SECTION_GAP)
 	for i, u in units do
 		if i > 1 then
 			HudLines.rule(row, { vertical = true }).LayoutOrder = 2 * i - 1
 		end
-		local cell = box(row, nil, UDim2.fromOffset(0, cfg("LabelHeight")), Enum.AutomaticSize.XY)
+		local cell = box(row, nil, UDim2.fromOffset(0, height), Enum.AutomaticSize.X)
 		cell.LayoutOrder = 2 * i
 		list(cell, Enum.FillDirection.Horizontal, ROW_GAP)
 		for k, key in u.keys do
@@ -373,19 +416,23 @@ local function hintLine(parent: Instance, units: { PhotoRules.Hint }, order: num
 		end
 	end
 end
-local function hint(parent: Instance, text: string, gap: number)
-	list(parent, Enum.FillDirection.Vertical, gap)
-	for i, units in PhotoRules.hints(text, MARKS) do
-		hintLine(parent, units, i)
+-- the hint's lines in `parent`, ROW_GAP apart
+local function hint(parent: Instance, lines: { { PhotoRules.Hint } })
+	list(parent, Enum.FillDirection.Vertical, ROW_GAP)
+	local heights = PhotoRules.lineHeights(lines, LINE)
+	for i, units in lines do
+		hintLine(parent, units, i, heights[i])
 	end
 end
-local keysHint = box(topPlate, Names.Inst.Hint, UDim2.new(), Enum.AutomaticSize.XY)
+local keysHeight = PhotoRules.stack(PhotoRules.lineHeights(KEYS_LINES, LINE), ROW_GAP, 0)
+local keysHint = box(topPlate, Names.Inst.Hint, UDim2.fromOffset(0, keysHeight), Enum.AutomaticSize.X)
 keysHint.LayoutOrder = 3
-hint(keysHint, cfg("KeysHint"), ROW_GAP)
+hint(keysHint, KEYS_LINES)
 
 -- on touch, at the bottom right: UP over DOWN (FlyKeyWidth wide) on a plate, the touch hint on a plate under it
 local flyPad, padScale = holder(Names.Inst.Fly, Vector2.new(1, 1), Enum.HorizontalAlignment.Right)
-local flyPlate = plate(flyPad, Names.Inst.Keys, 1, SECTION_GAP, SECTION_GAP)
+local flyHeight = PhotoRules.stack({ CONTROL_H, CONTROL_H }, ROW_GAP, SECTION_GAP)
+local flyPlate = plate(flyPad, Names.Inst.Keys, 1, SECTION_GAP, SECTION_GAP, flyHeight)
 list(flyPlate, Enum.FillDirection.Vertical, ROW_GAP)
 local upKey: HudChips.Chip =
 	control(flyPlate, cfg("FlyKeyWidth"), 1, { text = cfg("UpText"), kind = HudNames.ChipKind.Footer, key = cfg("Up") })
@@ -399,8 +446,9 @@ local downKey: HudChips.Chip = control(
 local function lit(k: HudChips.Chip, on: boolean)
 	HudChips.state(k, if on then HudNames.State.Lit else HudNames.State.Rest)
 end
-local touchHint = plate(flyPad, Names.Inst.TouchHint, 2, SECTION_GAP, PAD_X)
-hint(touchHint, cfg("TouchHint"), ROW_GAP)
+local touchHeight = PhotoRules.stack(PhotoRules.lineHeights(TOUCH_LINES, LINE), ROW_GAP, PAD_X)
+local touchHint = plate(flyPad, Names.Inst.TouchHint, 2, SECTION_GAP, PAD_X, touchHeight)
+hint(touchHint, TOUCH_LINES)
 
 gui.Parent = playerGui
 
@@ -599,6 +647,7 @@ enter = function()
 	-- touch screen has UP and DOWN
 	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 	keysHint.Visible, topRule.Visible = not touch, not touch
+	topPlate.Size = UDim2.fromOffset(0, if touch then TOP_BARE else TOP_KEYS)
 	touchHint.Visible = touch
 	flyPad.Visible = UserInputService.TouchEnabled
 	readouts()

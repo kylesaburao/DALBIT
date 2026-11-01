@@ -9,8 +9,9 @@
 --   SeatPoseRules.holds(state)                     whether a playing pose carries on in `state`
 --   SeatPoseRules.pick(state, pose, ids, playing)  a SeatPoseNames.Decision for a picked pose
 --   SeatPoseRules.ready(state, pose, ids)          whether a pose's chip is live (not dimmed)
---   SeatPoseRules.page(config, pageKey)            the wheel's pose page, its slices in config.Order (a pose with no id
---                                                  or label stops it with an error)
+--   SeatPoseRules.page(config, pageKey)            the wheel's pose page, its slices in config.Order, each with its
+--                                                  short name where config.Short has one (a pose with no id or label
+--                                                  stops it with an error)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.SeatPoseRules. Mirror of studio/player/client/SeatPoseRules.luau in
 -- the project folder.
 local N = require("./SeatPoseNames")
@@ -22,8 +23,8 @@ local SeatPoseRules = {}
 
 -- what the rules read of the character: seated on any seat, and holding something
 export type State = { seated: boolean, holding: boolean }
--- a slice of the wheel's pose page: the pose's key, its label and its id
-export type Slice = { pose: string, name: string, id: number }
+-- a slice of the wheel's pose page: the pose's key, its label, its short name on the chip (nil: the label) and its id
+export type Slice = { pose: string, name: string, short: string?, id: number }
 export type Page = { group: { key: string, name: string }, slices: { Slice } }
 
 local function named(value: unknown): boolean
@@ -68,7 +69,7 @@ function SeatPoseRules.page(config: SeatPoses.Config, pageKey: string): Page
 	for _, pose in config.Order do
 		local id, label = config.Ids[pose], config.Labels[pose]
 		assert(id ~= nil and label ~= nil, "SeatPoseRules: SeatPoses names no id or label for pose " .. pose)
-		table.insert(slices, { pose = pose, name = label, id = id })
+		table.insert(slices, { pose = pose, name = label, short = config.Short[pose], id = id })
 	end
 	return { group = { key = pageKey, name = config.PageLabel }, slices = slices }
 end
