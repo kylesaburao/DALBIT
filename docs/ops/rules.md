@@ -272,7 +272,9 @@ filter rejected "TipsySway" (the user uploaded it as "CannotWalk"), so:
   removing an existing Kit value that a constructor reads, or adding one a constructor reads, still waits for
   the turn. A change to a value no constructor reads (for example appending to the client-only
   `Kit.Display.EdgeButtons`) may merge with its script (the director, 2026-10-31, from the rule's reason: a
-  rebuild can't be affected by a value the build never reads). Grep `studio/build/Build` and `studio/context`
+  rebuild can't be affected by a value the build never reads). Type-only edits in `studio/build` (the user, 2026-10-31
+  night: "Yes, type-only edits may land"): an annotation, a cast-free local or a nil check that changes no value and no
+  built output may land on main with the code that needs it. Grep `studio/build/Build` and `studio/context`
   to confirm before merging.
 - **Keep `Workspace.README` current.** Its mirror `studio/Workspace.README.lua`
   and the module mirrors in `studio/build/` and `studio/context/` reach the
