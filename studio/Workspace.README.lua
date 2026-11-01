@@ -3194,8 +3194,11 @@ like ECLIPSE LIFE's, not building geometry.
         their client, and the host leads them when they stand at the desk.
         Private rooms: the DESK panel (DeskPanel, an edge panel centred on
         the right as MENU, no close button) lists ROOM 1 to ROOM 4 (the
-        north rooms) and the SOBAN ROOM (west room 2), FREE or BOOKED,
-        with BOOK and RELEASE; one booking per player, booked at the desk.
+        north rooms) and the SOBAN ROOM (west room 2), each with a door
+        glyph, FREE, BOOKED or BOOKED | YOU, and a row action: BOOK, RELEASE
+        (lit) on the player's own, BOOK unavailable on another player's
+        room or while the player holds one; one booking per player, booked
+        at the desk.
         A booking holds every seat of the room's grill tables (a player
         hold; seats an NPC party still sits in become the booking's as it
         leaves), writes the booker's name on the room's brass door plates
