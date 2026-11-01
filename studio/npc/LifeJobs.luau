@@ -7,7 +7,13 @@
 --
 -- Post (FoodBus.postJob(kind, key, spotId?, opts?) -> id?): the table is found by a seat at it (the spot's Seat, any
 -- spot's Seat at that key, else a seat group's seat whose FoodBus.placeOf or keyOf key is key), and its area, floor and
--- ride-along as an order from that seat gets (Food.orderAt). Posted in the area where some server covers it (Food.served),
+-- ride-along as an order from that seat gets (Food.orderAt). A table with no seat (an Open table, C8) is found by its
+-- extent (C1: Spots/<key>'s Pivot, Size and Class Open, the food side's): a group with no seats at its centre, its
+-- stands the middle of each side of the box Kit.Npc.ServeGap past the edge (TableJobs.standPoints; a point extent
+-- gives four points ServeGap round it), each on the floor below (LifeGeo.snap), and the zone and venue of the seat
+-- group nearest it on its floor; with neither a seat nor an extent, or no seat group on its floor, it is warned
+-- (rate-limited) and not posted. LifeStaff.serverWant's walk reads a group's seats, not its stands.
+-- Posted in the area where some server covers it (Food.served),
 -- else, for a job that does not fetch, on a ride-along floor whose ride-along area some server covers, in
 -- Kit.Food.Kitchen.RideZone with the floor to ride to (as a CHECK); else nil (the food side warns). The job's table is
 -- S.visitGroup[party] (LifeStaff.jobGroup finds it there) and its key and spot S.tableJobs[party], both cleared when it
@@ -18,8 +24,9 @@
 -- Fresh or Used), blocks welded to its grip hand (Kit.Food.Eat.GripPart) in a Model named LifeJobs.NAME.Prop under its
 -- body, so it goes with the body; the prop is replaced when what it holds changes and removed when it holds nothing.
 --
---   LifeJobs.SPOT                  -- C1's spot names (the owner is the food side's Spots and TableItems; not on this
---                                  -- branch yet): Folder (Workspace.<Kit.Food.Eat.WorkspaceFolder>.Spots), Pivot, Seat
+--   LifeJobs.SPOT                  -- C1's spot names, read from their owners: Folder (Kit.Food.Hand.SpotsFolder, under
+--                                  -- Workspace.<Kit.Food.Eat.WorkspaceFolder>), Pivot, Seat, Size and Class (Spots.ATTR)
+--   LifeJobs.MODULE.Spots          -- the name of ReplicatedStorage.<Kit.Food.Menu.Folder>.Spots, C1's names
 --   LifeJobs.NAME.Prop             -- the held prop's Model name
 --   LifeJobs.postJob(kind, key, spotId?, opts?) -> id?  -- FoodBus.postJob
 --   LifeJobs.spotAt(job) -> Vector3?  -- a table job's spot position, or nil (no spot, or not a table job)
@@ -35,9 +42,10 @@
 -- one weld point (Kit.Npc.TrayStackGap clear of its pieces), held by the one-handed CarryTray animation. As a Carry's act
 -- (TraySetDown) ends, FoodBus.setDown runs once per tray of that ticket; the trays go back with it to its post and are
 -- destroyed there.
--- Kit values: Kit.Npc (JobProps, Priority.Party, JobWarnGap, TrayHold, TrayStackGap), Kit.Food.Eat (WorkspaceFolder, GripPart),
--- Kit.Food.Kitchen.RideZone.
+-- Kit values: Kit.Npc (JobProps, Priority.Party, JobWarnGap, TrayHold, TrayStackGap, ServeGap), Kit.Food.Eat
+-- (WorkspaceFolder, GripPart), Kit.Food.Kitchen.RideZone, Kit.Food.Hand.SpotsFolder, Kit.Food.Menu.Folder.
 -- Mirror of studio/npc/LifeJobs.luau in the project folder.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DalbitNpcs = script.Parent
 local D = require(DalbitNpcs.LifeDeps) :: any
@@ -45,8 +53,10 @@ local S = require(DalbitNpcs.LifeState) :: any
 local Food = require(DalbitNpcs.LifeFood) :: any
 local TableJobs = require(DalbitNpcs.TableJobs) :: any
 local TrayCarry = require(DalbitNpcs.TrayCarry) :: any
+local LifeGeo = require(DalbitNpcs.LifeGeo) :: any
+local LifePlaces = require(DalbitNpcs.LifePlaces) :: any
 
-local Kit, Service, Staff, FoodBus, Kitchen = D.Kit, D.Service, D.Staff, D.FoodBus, D.Kitchen
+local Kit, Service, Staff, FoodBus, Kitchen, HouseRules = D.Kit, D.Service, D.Staff, D.FoodBus, D.Kitchen, D.HouseRules
 local C = Kit.Npc
 local EAT = Kit.Food.Eat
 local KIND, STATE = Service.KIND, Staff.STATE
@@ -55,11 +65,21 @@ type Staffer = any
 
 local LifeJobs = {}
 
--- C1's names for the spots the food side publishes (Spots.ATTR, TableItems' folder); read here until its modules land
-LifeJobs.SPOT = table.freeze({ Folder = "Spots", Pivot = "Pivot", Seat = "Seat" })
+LifeJobs.MODULE = table.freeze({ Spots = "Spots" })
+local Spots = require(ReplicatedStorage:WaitForChild(Kit.Food.Menu.Folder):WaitForChild(LifeJobs.MODULE.Spots)) :: any
+-- C1's names for the spots the food side publishes (Spots.ATTR, TableItems' folder)
+LifeJobs.SPOT = table.freeze({
+	Folder = Kit.Food.Hand.SpotsFolder,
+	Pivot = Spots.ATTR.Pivot,
+	Seat = Spots.ATTR.Seat,
+	Size = Spots.ATTR.Size,
+	Class = Spots.ATTR.Class,
+})
 LifeJobs.NAME = table.freeze({ Prop = "JobProp", TrayStack = "TrayStack" })
 -- Staff.held's phases, by Kit.Npc.JobProps' keys
 local PHASE = table.freeze({ Fresh = "Fresh", Used = "Used" })
+-- the attribute value types an extent's Pivot and Size are (typeof's names)
+local TYPE = table.freeze({ CFrame = "CFrame", Vector3 = "Vector3" })
 
 -- a rate-limited warning (TableJobs.warnDue over S.jobWarned, Kit.Npc.JobWarnGap apart per reason)
 local function warnOnce(reason: string, message: string)
@@ -115,6 +135,84 @@ local function seatAt(key: string, spotId: string?): Instance?
 	return seat or groupSeat(key)
 end
 
+-- typeof without its refinement (the offline analyzer has no Roblox types to refine to)
+local function isType(v: any, name: string): boolean
+	return typeof(v) == name
+end
+
+-- a world point from a TableJobs.Point
+local function toVector(p: any): any
+	return Vector3.new(p.x, p.y, p.z)
+end
+
+-- the seat group nearest at (flat distance) on at's floor (LifeGeo.floorAt), or nil when none is on it
+local function nearestGroup(at: any): any
+	local floor = LifeGeo.floorAt(at)
+	local best, bestD = nil, math.huge
+	for _, g in S.groups do
+		if LifeGeo.floorAt(g.centre) == floor then
+			local d = LifeGeo.flat(g.centre - at).Magnitude
+			if d < bestD then
+				best, bestD = g, d
+			end
+		end
+	end
+	return best
+end
+
+-- an Open table's group from its extent (C1): no seats, its stands round the box on the floor, centred on the floor
+-- below its middle, in the zone and venue of the nearest seat group on its floor; nil and why when it has none
+local function openGroup(key: string): (any, string?)
+	local folder = spotsOf(key)
+	if folder == nil or folder:GetAttribute(LifeJobs.SPOT.Class) ~= Spots.CLASS.Open then
+		return nil, "neither a seat nor an Open extent"
+	end
+	local pivot, size = folder:GetAttribute(LifeJobs.SPOT.Pivot), folder:GetAttribute(LifeJobs.SPOT.Size)
+	if not isType(pivot, TYPE.CFrame) or not isType(size, TYPE.Vector3) then
+		return nil, "an Open extent with no Pivot or Size"
+	end
+	local c, right, look = pivot.Position, pivot.RightVector, pivot.LookVector
+	local stands: { any } = {}
+	for _, p in
+		TableJobs.standPoints(
+			{ x = c.X, y = c.Y, z = c.Z },
+			{ x = right.X, z = right.Z },
+			{ x = look.X, z = look.Z },
+			size.X / 2,
+			size.Z / 2,
+			C.ServeGap
+		)
+	do
+		local floorPoint: any = LifeGeo.snap(toVector(p))
+		table.insert(stands, floorPoint)
+	end
+	local centre = toVector({ x = c.X, y = stands[1].Y, z = c.Z })
+	local near = nearestGroup(centre)
+	if near == nil then
+		return nil, "an Open extent with no seat group on its floor to take a service area from"
+	end
+	return { seats = {}, stands = stands, centre = centre, venue = near.venue, zone = near.zone, key = key }, nil
+end
+
+-- the table a job at key goes to: its group, service area, floor and whether its trays ride along, from a seat at it
+-- (Food.orderAt) else from its Open extent (openGroup); nil and why when it has neither
+local function tableOf(key: string, spotId: string?): (any, string?, string?, any, string?)
+	local seat = seatAt(key, spotId)
+	if seat ~= nil then
+		local specPlace = if FoodBus.placeOf then select(2, (FoodBus.placeOf :: any)(seat)) else nil
+		local g, area, floor, rides = Food.orderAt(seat, specPlace)
+		return g, area, floor, rides, nil
+	end
+	local g, why = openGroup(key)
+	if g == nil then
+		return nil, nil, nil, nil, why
+	end
+	local _, y = LifeGeo.planOf(g.centre)
+	local floor = LifePlaces.foodFloor(g)
+	local rides = select(2, Kitchen.ride(Food.FOOD, floor)) and Food.served[Food.FOOD.RideZone]
+	return g, HouseRules.area(g.zone, y, C), floor, rides, nil
+end
+
 local function postJob(kind: string, key: string, spotId: string?, opts: { priority: number? }?): number?
 	if
 		type(kind) ~= "string"
@@ -125,16 +223,14 @@ local function postJob(kind: string, key: string, spotId: string?, opts: { prior
 		warn("LifeJobs: postJob refused a job that is not a table job: " .. tostring(kind) .. " at " .. tostring(key))
 		return nil
 	end
-	local seat = seatAt(key, spotId)
-	if seat == nil then
+	local g, area, floor, rides, why = tableOf(key, spotId)
+	if g == nil then
 		warnOnce(
 			"NoSeat:" .. key,
-			"LifeJobs: no seat found for table " .. key .. ", so its " .. kind .. " has no area to go to"
+			"LifeJobs: table " .. key .. " has " .. tostring(why) .. ", so its " .. kind .. " has no area to go to"
 		)
 		return nil
 	end
-	local specPlace = if FoodBus.placeOf then select(2, (FoodBus.placeOf :: any)(seat)) else nil
-	local g, area, floor, rides = Food.orderAt(seat, specPlace)
 	local zone, ride = nil, nil
 	if area ~= nil and Food.served[area] then
 		zone = area
@@ -172,14 +268,14 @@ function LifeJobs.spotAt(job: any): Vector3?
 	local folder = spotsOf(at.key)
 	local spot = folder and folder:FindFirstChild(at.spot)
 	local pivot = spot and spot:GetAttribute(LifeJobs.SPOT.Pivot)
-	if typeof(pivot) ~= "CFrame" then
+	if not isType(pivot, TYPE.CFrame) then
 		warnOnce(
 			"NoSpot:" .. at.key .. TableJobs.SEP .. at.spot,
 			"LifeJobs: no spot " .. at.spot .. " at table " .. at.key .. ": its " .. job.kind .. " walks to the table"
 		)
 		return nil
 	end
-	return (pivot :: CFrame).Position
+	return pivot.Position
 end
 
 -- the npc's grip hand (Kit.Food.Eat.GripPart), or nil
