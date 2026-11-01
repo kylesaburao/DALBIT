@@ -3581,6 +3581,21 @@ time. It ends on walking (flat root speed over Kit.Emotes.StopSpeed), jumping,
 falling, sitting, death or respawn. A second page, MOON, holds the shop's
 uploaded emotes (section 30's "Shop dances and emotes"): one the player may not
 use shows dimmed, a lock over its price, and a press opens the MOON shop at it.
+Emotes and the food hand (brief 37 answers 22, 87, 88): the wheel reports the
+emote it plays to the server (the Emote RemoteEvent under the Emotes
+Configuration, Kit.Emotes.RemoteEmote: its key or default emote, nil when it
+ends), and the server (Emotes, through the pure EmoteFood, offline tests
+studio/player/tests/emote_food.luau) sets the character attribute
+Kit.Food.Tools.StowFoodAttribute true while an emote or a DANCE-panel dance
+plays, clearing it only when neither does, and on death, respawn or leaving.
+DalbitFood puts an equipped food tool away while it is set and gives it back
+after; a drink stays in hand. CHEERS TO ALL (Kit.Emotes.CheersEmote) asks the
+server first (the Cheers RemoteEvent): with a drink out (the character's
+Kit.Food.Eat.HeldKindAttribute, a kind of DalbitFood's Hand.DRINKS) the server
+starts the food's toast (Eat.toast), which raises the real glass, and the wheel
+plays nothing (reply Glass); otherwise, or when the toast is refused (a toast
+needs a Glass), the reply is Empty and the wheel plays the emote as it is, the
+empty-hand version.
 Client scripts: ReplicatedStorage.DalbitPlayer.EmoteWheel, Wheel (the slots',
 spokes' and dashes' geometry) and EmotePages (the List split into the wheel's
 pages and the DANCE panel's tabs); ServerScriptService.DalbitPlayer.Emotes
@@ -3618,7 +3633,9 @@ LockTick. Elsewhere the slider is smooth from SliderMin to SliderMax (0.5x to
 default dances (dance, dance2, dance3) have no beat data, so they play at the
 slider's value everywhere, with no beat start, no lock and no bounce. Each client reports the dance it plays
 (the Playing RemoteEvent under the Emotes Configuration; an anim dance only) to the server's
-DanceSession (ServerScriptService.DalbitPlayer.DanceSession, run by Emotes). The
+DanceSession (ServerScriptService.DalbitPlayer.DanceSession, run by Emotes),
+which tells Emotes as a dance begins and ends, for the StowFood attribute (the
+emote wheel's paragraph). The
 glowsticks are gear, not a dance (brief 18 item 27): each player carries them as
 a hotbar Tool (brief 37 answers 16, 44, 131, 135; ClubStickTool in
 ServerScriptService.DalbitClub, pure rules ClubStickToolRules, offline tests

@@ -15,6 +15,9 @@
 --   EmoteNames.Gui.<g>         -- the instances EmoteWheel makes (its EMOTE disc is EdgeDisc's, named by its
 --                                 Kit.Display.EdgeButtons name, Attr.EdgeSelf)
 --   EmoteNames.Sticks.<v>      -- the Sticks remote's verbs besides the boolean toggle: Throw (then the aim, a Vector3)
+--   EmoteNames.Cheers.<v>      -- the Cheers remote's replies (CHEERS TO ALL, Kit.Emotes.RemoteCheers): Glass (the real
+--                                 glass is raised through the food's toast, so the client plays nothing) or Empty (the
+--                                 client plays the emote as it is, the empty-hand version)
 -- Other systems' names (the club's, the sky's, the sound's, the build's) are their owners'; DancePlay reads them there.
 -- A script finds this module by its own name (and a server script the folder it is in), written once in that script.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.EmoteNames. Mirror of studio/player/client/EmoteNames.luau in the
@@ -41,6 +44,9 @@ local EmoteNames = table.freeze({
 		RemoteSolo = "RemoteSolo",
 		RemoteStop = "RemoteStop",
 		RemoteSticks = "RemoteSticks",
+		RemoteEmote = "RemoteEmote",
+		RemoteCheers = "RemoteCheers",
+		CheersEmote = "CheersEmote",
 		-- the emote wheel's button and play values (EmoteWheel; its drawing values are the client Kit's Kit.Emotes)
 		Key = "Key",
 		ButtonLabel = "ButtonLabel",
@@ -88,6 +94,10 @@ local EmoteNames = table.freeze({
 	}),
 	Sticks = table.freeze({
 		Throw = "Throw",
+	}),
+	Cheers = table.freeze({
+		Glass = "Glass",
+		Empty = "Empty",
 	}),
 })
 
