@@ -19,6 +19,20 @@ Nothing right now.
 
 ## Done
 
+Brief 34 (2026-10-31; ids sent to b3, b4 and b5; uploaded under the DALBIT group).
+
+| Animation | Id |
+|---|---|
+| SeatLeanBack | 125056385163316 |
+| SeatCrossLegs | 79664252472524 |
+| SeatChinRest | 95661740797183 |
+| SeatArmOverBack | 124760329345704 |
+| OverarmThrow | 76378515140785 |
+| UmbrellaWalk | 98268915629432 |
+| HandOverHeadWalk | 131001265014413 |
+| GuitarStrum | 85258093236611 |
+| GriddleFlip | 123058126239449 |
+
 Food (2026-10-31; ids sent to builder2). LiftUnload was uploaded twice and both copies are identical (the director compared their keyframes); 90056434213127 is the one used and 85477088676797 is a spare.
 
 | Animation | Id |
