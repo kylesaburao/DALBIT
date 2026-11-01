@@ -1,0 +1,318 @@
+--!strict
+-- The house life's places from Plan (6b3-L, the Life split): the club's dancing spot sets and the DJ the dancers face,
+-- where a leaving club party regroups, each floor's lift hall waiting spots and the lifts' call direction, the host's
+-- post and the greeting spot, the staff posts and pickups, a post's place on the floor, a visit's lobby floor and its
+-- photographer's post, the service lift's floors and landings, and the main lift core. All are Plan's and Kit's,
+-- worked out at require but for the places found on the floor (place: LifePlaces.init and the callers' own, after
+-- LifeSetup.init made S.cfg).
+--
+--   LifePlaces.spots, PIT, VIP, STANDS -- the pit's spots (ClubSpots.spots, shared with ClubLife); the dancing spot sets,
+--                         -- each { spots, key (a spot's key in Claims) }: the pit's, the VIP floor's (ClubSpots.vipSpots,
+--                         -- the dance inlay's tile centres, shared with ClubLife's VIP dancers) for a VIP party, and the
+--                         -- VIP ledge's standing places beside the inlay for a visit's party (Kit.Celeb.ClubStands)
+--   LifePlaces.spotSet(p, r) -- a guest's spot set: its own where its party gave it one (a visit's), else its party's
+--   LifePlaces.djAt        -- the DJ console the dancers face (Plan.DJ_CLUB's middle)
+--   LifePlaces.regroupAt, regroupDir -- where a leaving club party regroups: inside the club's flush door, half an aisle
+--                         -- into the vestibule (HouseRules.regroupSpot)
+--   LifePlaces.lobbySpots  -- floor -> the lift hall's waiting spots per lift door (door i is car i's) from the hall's
+--                         -- built geometry (HouseRules.liftHall, Circulation.lobbyPieces; HouseRules.lobbySpots)
+--   LifePlaces.assignedCar(floor, dir) -- the car assigned to the parties' call at floor in dir (1 up, -1 down): its
+--                         -- number (Kit.Lifts.Numbers), or nil while none is (Lifts.assignedCar where the lifts have it)
+--   LifePlaces.leaveDir(floor) -- the way a leaving party's call goes (Lifts.depart's): toward the street where there is
+--                         -- one, else down, or up from the lowest floor
+--   LifePlaces.CLUB_FLOOR  -- ECLIPSE's floor
+--   LifePlaces.greetAt, greetDir -- where an arriving party stops for its bow, between the host's post and the core door
+--                         -- the guests come out of (HouseRules.greetSpot)
+--   LifePlaces.POSTS, PICKUPS -- the staff posts (Kit.Npc.Staff's post keys) and the servers' pickups: each { rect, side,
+--                         -- gap } beside a counter or desk, or { at, toward }, with its floor; the cart's where Plan
+--                         -- has CART_BAR_POST and CART_BAR_PICKUP, the lower bars' pickups (Kit.Bars.Places)
+--   LifePlaces.place(spec, k, n, taken) -- a post's place: { at (on the floor), face (the world point it faces), plan }
+--   LifePlaces.init()      -- the places found on the floor at start: S.hostPost (the host's), S.photoPost (a visit's
+--                         -- photographer's, beside the host desk, Kit.Celeb.PhotoPost)
+--   LifePlaces.lobbyFloor, lobbyVenue, greetFace -- a visit's fans' floor (Kit.Celeb.LobbyFloor), the venue whose guests
+--                         -- come up there (their itinerary), and the point they face (the greeting spot)
+--   LifePlaces.SERVICE     -- the service lift's floors (Kit.Lifts.Service.Floors) that Kit.Lifts.Floors knows, by key
+--   LifePlaces.foodFloor(g) -- the floor a seat group's food rides the service lift to (nil on the main floor)
+--   LifePlaces.STAND, landing(floor), liftLoad() -- where a server stands at the service lift's door on a floor
+--                         -- (ServiceLift.stand, else the floor's pickup, else its lift lobby's teleport spot; S.landings)
+--   LifePlaces.coreMin, coreMax -- the main lift core (the lobby and its door passage), where a player stepping out onto
+--                         -- the hall gets a greeting
+-- Kit values: Kit.Npc (AisleGap, CounterGap, GreetGap, StandRoom, AgentRadius, StreetFloor, Waiting), Kit.Celeb
+-- (ClubStands, LobbyFloor, PhotoPost), Kit.Bars.Places, Kit.Lifts (Floors, MAIN, LOWER, Service.Floors).
+-- Mirror of studio/npc/LifePlaces.luau in the project folder.
+local DalbitNpcs = script.Parent
+local D = require(DalbitNpcs.LifeDeps) :: any
+local S = require(DalbitNpcs.LifeState) :: any
+local N = require(DalbitNpcs.LifeNames) :: any
+local LifeGeo = require(DalbitNpcs.LifeGeo) :: any
+local LifeLinks = require(DalbitNpcs.LifeLinks) :: any
+
+local Kit, Plan, Circulation, ClubSpots, HouseRules, NpcWalk, Lifts =
+	D.Kit, D.Plan, D.Circulation, D.ClubSpots, D.HouseRules, D.NpcWalk, D.Lifts
+local C, CELEB = Kit.Npc, Kit.Celeb
+local FLOORS, MAIN, LOWER = Kit.Lifts.Floors, Kit.Lifts.MAIN, Kit.Lifts.LOWER
+local planOf, box, floorPoint = LifeGeo.planOf, LifeGeo.box, LifeGeo.floorPoint
+
+-- a party (Machine's record) and a guest: loose records many Life modules add fields to
+type Party = any
+type Member = any
+-- a dancing spot set: its spots (world points) and a spot's key in Claims
+export type SpotSet = { spots: { any }, key: (number) -> any }
+-- a post or pickup: beside a counter (rect, side, gap) or at a plan point (at), facing toward, on floor
+export type PostSpec = { [string]: any }
+-- a post's place: on the floor, the world point it faces, its plan point
+export type Place = { at: any, face: any, plan: { number } }
+
+local LifePlaces = {}
+
+-- the club: its pit spots (shared with ClubLife), the DJ console the dancers face, and where a leaving party regroups:
+-- inside the club's flush door, half an aisle into the vestibule (HouseRules.regroupSpot)
+local spots = ClubSpots.spots(Plan, Kit.world, C)
+-- the dancing spot sets, each { spots, key (a spot's key in Claims) }: the pit's, and the VIP floor's (ClubSpots.vipSpots,
+-- the dance inlay's tile centres, shared with ClubLife's VIP dancers) for a VIP party (the club event's, a visit's);
+-- and the VIP ledge's standing places beside the inlay for a visit's party (Kit.Celeb.ClubStands, LifeCelebParty.clubSeek)
+local PIT: SpotSet = { spots = spots, key = ClubSpots.key }
+local VIP: SpotSet = { spots = ClubSpots.vipSpots(Plan, Kit.world), key = ClubSpots.vipKey }
+local STANDS: SpotSet = {
+	spots = ClubSpots.vipSpots(Plan, Kit.world, CELEB.ClubStands.at),
+	key = function(i)
+		return CELEB.ClubStands.key .. i
+	end,
+}
+-- a guest's spot set: its own where its party gave it one (a visit's, LifeCelebParty.clubSeek), else its party's
+local function spotSet(p: Party, r: Member?): SpotSet
+	return if r and r.spotSet then r.spotSet elseif p.vip then VIP else PIT
+end
+local dj = Plan.DJ_CLUB
+local djAt = Kit.world((dj[1] + dj[3]) / 2, (dj[2] + dj[4]) / 2, Plan.Z_LOWER)
+local regroupAt, regroupDir = HouseRules.regroupSpot(Plan, C.AisleGap)
+-- where leaving parties wait in each floor's lift hall: spots per lift door (door i is car i's) from the hall's built
+-- geometry (HouseRules.liftHall, the pieces Circulation.lobbyPieces lays out; HouseRules.lobbySpots, Kit.Npc.Waiting)
+local lobbySpots: { [string]: any } = {}
+for key in FLOORS do
+	lobbySpots[key] = HouseRules.lobbySpots(
+		HouseRules.liftHall(Plan, key, Kit, Lifts.doors(Plan), Lifts.at, Circulation.lobbyPieces),
+		C.Waiting
+	)
+end
+-- The car assigned to the parties' call at floor in dir (1 up, -1 down): its number (Kit.Lifts.Numbers, "1" to "6",
+-- its door's index in Lifts.doors), or nil while none is. Lifts.assignedCar (brief 26) where the lifts have it.
+local function assignedCar(floor: string, dir: number): string?
+	local assigned: ((string, number) -> string?)? = Lifts.assignedCar
+	return if assigned then assigned(floor, dir) else nil
+end
+-- the way a leaving party's call goes from floor (Lifts.depart's): toward the street where there is one, else down,
+-- or up from the lowest floor
+local function leaveDir(floor: string): number
+	local to = C.StreetFloor
+	if to and FLOORS[to] and to ~= floor then
+		return if FLOORS[to].z > FLOORS[floor].z then 1 else -1
+	end
+	for _, f in FLOORS do
+		if f.z < FLOORS[floor].z then
+			return -1
+		end
+	end
+	return 1
+end
+local CLUB_FLOOR = LOWER
+
+-- the host's post (south of the desk, which stands against the core) and where an arriving party stops for its bow,
+-- between the post and the core door the guests come out of (HouseRules.greetSpot); the host faces it
+local hostPlan = HouseRules.post(Plan.HOST_DESK, N.Side.S, C.CounterGap).at
+local greetAt, greetDir = HouseRules.greetSpot(Plan, hostPlan, C.GreetGap)
+
+-- staff posts (Kit.Npc.Staff's post keys): beside a counter or desk (rect, side, gap), staff sharing one spread along
+-- it, facing it unless toward says otherwise; floor: a key of Kit.Lifts.Floors
+-- the core's north face east of the service lift's lower door, to half an aisle short of the fire stair's door (the
+-- core's blank wall between them): the servers' stations there stand off the pickup in front of the service door
+local serviceLift = { Plan.SVC_DOOR_LOWER[2], Plan.CORE[4], Plan.FIRE_DOOR_LOWER[1] - C.AisleGap, Plan.CORE[4] }
+local serviceDoor = { Plan.SVC_DOOR_LOWER[1], Plan.CORE[4], Plan.SVC_DOOR_LOWER[2], Plan.CORE[4] }
+local POSTS: { [string]: PostSpec } = {
+	HostDesk = { rect = Plan.HOST_DESK, side = N.Side.S, gap = C.CounterGap, toward = greetAt, floor = MAIN },
+	KitchenLine = { rect = Plan.KITCHEN_WEST, side = N.Side.E, gap = C.CounterGap, floor = MAIN },
+	Pass = { rect = Plan.KITCHEN_PASS, side = N.Side.S, gap = C.CounterGap, floor = MAIN },
+	GlassBar = { rect = Plan.BAR_COUNTER, side = N.Side.S, gap = C.CounterGap, floor = LOWER },
+	UmbraBar = { rect = Plan.UMBRA_BAR, side = N.Side.N, gap = C.CounterGap, floor = LOWER },
+	ServiceBar = { rect = Plan.SERVICE_BAR, side = N.Side.W, gap = C.CounterGap, floor = LOWER },
+	HallDj = { at = Plan.DJ_SPOT, toward = Plan.DJ_FRONT, floor = MAIN },
+	CoatCheck = { rect = Plan.COAT_CHECK, side = N.Side.N, gap = C.CounterGap, floor = LOWER },
+	Podium = { rect = Plan.SECURITY_PODIUM, side = N.Side.W, gap = C.CounterGap, floor = LOWER },
+	VipStand = { rect = Plan.VIP_HOST_STAND, side = N.Side.S, gap = C.CounterGap, floor = LOWER },
+	-- the servers' stations: the pass's dining side upstairs, along the service lift east of its door downstairs
+	Station = { rect = Plan.KITCHEN_PASS, side = N.Side.N, gap = C.AisleGap, floor = MAIN },
+	ServiceLift = { rect = serviceLift, side = N.Side.N, gap = C.AisleGap, floor = LOWER },
+}
+-- the servers' pickups: the kitchen pass's dining side, in front of the lower service lift door
+local PICKUPS: { [string]: PostSpec } = {
+	Pass = { rect = Plan.KITCHEN_PASS, side = N.Side.N, gap = C.AisleGap, floor = MAIN },
+	ServiceLift = { rect = serviceDoor, side = N.Side.N, gap = C.AisleGap, floor = LOWER },
+	-- where a Lift job loads the service lift on 151: in front of its door on the core's west face, the kitchen side
+	LiftLoad = {
+		rect = { Plan.CORE[1], Plan.SVC_DOOR_MAIN[1], Plan.CORE[1], Plan.SVC_DOOR_MAIN[2] },
+		side = N.Side.W,
+		gap = C.AisleGap,
+		floor = MAIN,
+	},
+}
+-- the terrace drinks cart (6b2), where Plan has it: its bartender's post behind the counter ({ x, y, yaw }), facing the
+-- way its yaw turns (HouseRules.ahead), and its pickup, facing the post; without them the Cart post is missing
+-- and a roster entry on it is skipped
+if Plan.CART_BAR_POST and Plan.CART_BAR_PICKUP then
+	local post = Plan.CART_BAR_POST
+	POSTS.Cart = { at = post, toward = HouseRules.ahead(post), floor = MAIN }
+	PICKUPS.Cart = { at = Plan.CART_BAR_PICKUP, toward = post, floor = MAIN }
+end
+-- the lower bars' pickups (6b2, Kit.Bars.Places): at the counter's end, facing the counter, on its post's floor
+for _, bar in Kit.Bars.Places do
+	local r = POSTS[bar.post].rect
+	PICKUPS[bar.post] =
+		{ at = bar.pickup, toward = { (r[1] + r[3]) / 2, (r[2] + r[4]) / 2 }, floor = POSTS[bar.post].floor }
+end
+
+-- a post's place: { at (on the floor), face (the world point it faces), plan (its plan point) }; slot k of n along it.
+-- On a side (spec.rect) it is the nearest spot along that side, StandRoom steps from the slot, with room for the path
+-- agent (a 2 * AgentRadius box clear, so a walk from it finds a path; for a post at least AgentRadius off its side),
+-- else with room for a body alone (StandRoom), else the slot as it is; never within StandRoom of a place given out
+-- before on the same post key (taken: their plan points, the new one added)
+local function place(spec: PostSpec, k: number, n: number, taken: { { number } }?): Place
+	local p = if spec.rect
+		then HouseRules.post(spec.rect, spec.side, spec.gap, HouseRules.slot(k, n))
+		else { at = spec.at, toward = spec.toward }
+	local at = floorPoint(p.at, spec.floor)
+	if spec.rect then
+		local r = spec.rect
+		local length = if spec.side == N.Side.N or spec.side == N.Side.S then r[3] - r[1] else r[4] - r[2]
+		local step, base = C.StandRoom / length, HouseRules.slot(k, n)
+		local function free(q: { number }): boolean
+			for _, t in taken or {} do
+				if Vector2.new(q[1] - t[1], q[2] - t[2]).Magnitude < C.StandRoom then
+					return false
+				end
+			end
+			return true
+		end
+		-- a post nearer its side than the agent's radius (a work top's stand) never has the agent's room
+		local rooms = if spec.gap >= C.AgentRadius then { 2 * C.AgentRadius, C.StandRoom } else { C.StandRoom }
+		local found = false
+		for _, room in rooms do
+			for i = 0, math.floor(length / C.StandRoom) do
+				for _, t in if i == 0 then { base } else { base + i * step, base - i * step } do
+					if t >= 0 and t <= 1 then
+						local q = HouseRules.post(r, spec.side, spec.gap, t)
+						if free(q.at) then
+							local qa = floorPoint(q.at, spec.floor)
+							if NpcWalk.clear(qa, S.cfg, room) then
+								p, at, found = q, qa, true
+								break
+							end
+						end
+					end
+				end
+				if found then
+					break
+				end
+			end
+			if found then
+				break
+			end
+		end
+	end
+	if taken then
+		table.insert(taken, p.at)
+	end
+	local toward = spec.toward or p.toward
+	return { at = at, face = Kit.world(toward[1], toward[2], FLOORS[spec.floor].z), plan = p.at }
+end
+
+-- a visit's fans and photographer (49): their floor, the venue whose guests come up there (their itinerary), the
+-- photographer's post beside the host desk and the way they all face: toward where the star stops for the host's bow
+local lobbyFloor = CELEB.LobbyFloor
+local lobbyVenue: string? = nil
+do
+	local names: { string } = {}
+	for name in C.Venues do
+		table.insert(names, name)
+	end
+	table.sort(names)
+	for _, name in names do
+		if not lobbyVenue and C.Venues[name].arrive == lobbyFloor then
+			lobbyVenue = name
+		end
+	end
+end
+local greetFace = Kit.world(greetAt[1], greetAt[2], FLOORS[lobbyFloor].z)
+
+-- the places found on the floor at start (after LifeSetup.init): the host's post, a visit photographer's
+function LifePlaces.init()
+	S.hostPost = place(POSTS.HostDesk, 1, 1)
+	S.photoPost = place({
+		rect = CELEB.PhotoPost.rect,
+		side = CELEB.PhotoPost.side,
+		gap = CELEB.PhotoPost.gap,
+		toward = greetAt,
+		floor = lobbyFloor,
+	}, 1, 1)
+end
+
+-- the service lift's floors (Kit.Lifts.Service.Floors) that Kit.Lifts.Floors knows, by key
+local SERVICE: { [string]: any } = {}
+for _, key in Kit.Lifts.Service.Floors do
+	SERVICE[key] = FLOORS[key]
+end
+-- the floor a seat group's food rides the service lift to, the service floor nearest its height (Kitchen's floor: nil
+-- on the main floor, the kitchen's)
+local function foodFloor(g: any): string?
+	local _, _, z = planOf(g.centre)
+	local key = HouseRules.floorAt(z, SERVICE)
+	return if key ~= MAIN then key else nil
+end
+
+-- where a server stands at the service lift's door on floor (ServiceLift.stand): the 151 load point, the 150 pickup, the
+-- 181 landing; without the car, the floor's own pickup (LiftLoad, ServiceLift), else its lift lobby's teleport spot
+-- (Kit.Lifts.Floors), else nil
+local STAND = { [MAIN] = PICKUPS.LiftLoad, [LOWER] = PICKUPS.ServiceLift }
+local function landing(floor: string): any
+	if not S.landings[floor] then
+		local lift = LifeLinks.liftCar()
+		local ok, at = false, nil
+		if lift then
+			ok, at = pcall(lift.stand, floor)
+		end
+		local own = STAND[floor]
+		S.landings[floor] = if ok and at
+			then at.Position
+			elseif own then place(own, 1, 1).at
+			else FLOORS[floor] and FLOORS[floor].teleport
+	end
+	return S.landings[floor]
+end
+local function liftLoad(): any
+	return landing(MAIN)
+end
+
+-- the main lift core (the lobby and its door passage), where a player who steps out onto the hall gets a greeting
+local coreMin, coreMax =
+	box(Plan.CORE[1], Plan.CORE[2], FLOORS[MAIN].z, Plan.CORE[3], Plan.CORE[4], FLOORS[MAIN].z + Plan.LOBBY_H)
+
+LifePlaces.spots = spots
+LifePlaces.PIT, LifePlaces.VIP, LifePlaces.STANDS = PIT, VIP, STANDS
+LifePlaces.spotSet = spotSet
+LifePlaces.djAt = djAt
+LifePlaces.regroupAt, LifePlaces.regroupDir = regroupAt, regroupDir
+LifePlaces.lobbySpots = lobbySpots
+LifePlaces.assignedCar = assignedCar
+LifePlaces.leaveDir = leaveDir
+LifePlaces.CLUB_FLOOR = CLUB_FLOOR
+LifePlaces.greetAt, LifePlaces.greetDir = greetAt, greetDir
+LifePlaces.POSTS, LifePlaces.PICKUPS = POSTS, PICKUPS
+LifePlaces.place = place
+LifePlaces.lobbyFloor, LifePlaces.lobbyVenue, LifePlaces.greetFace = lobbyFloor, lobbyVenue, greetFace
+LifePlaces.SERVICE = SERVICE
+LifePlaces.foodFloor = foodFloor
+LifePlaces.STAND = STAND
+LifePlaces.landing = landing
+LifePlaces.liftLoad = liftLoad
+LifePlaces.coreMin, LifePlaces.coreMax = coreMin, coreMax
+
+return LifePlaces
