@@ -3,7 +3,7 @@
 
 The luau CLI has no file IO and the kit's sources outgrow the command line, so this bundles the sources of
 studio/build/*.luau, studio/build/Build/*.luau, studio/npc/ClubSpots.luau, SeatGroups.luau, Claims.luau and HostRules.luau,
-the food runtime's FoodModels.luau and FoodTone.luau and studio/context/*.luau (keyed by their paths under studio/build) with the test into one chunk in a temporary folder, runs it with luau and exits with its status. Run from the repo root:
+the food runtime's FoodModels.luau and FoodTone.luau, the bars' BarRules.luau and BarModels.luau and studio/context/*.luau (keyed by their paths under studio/build) with the test into one chunk in a temporary folder, runs it with luau and exits with its status. Run from the repo root:
     python3 studio/gates/tests/build_mock_test.py
 """
 import glob
@@ -69,6 +69,9 @@ def entries(repo=REPO):
     # context constructors, whose SkyGarden builds the jeongja's tablet place (keyed ../context/...)
     for name in ("FoodModels", "FoodTone"):
         paths.append(os.path.join(repo, "studio", "services", "ReplicatedStorage", "DalbitFood", name + ".luau"))
+    # the bars' rules and the champagne tower's model: the towers' clearance and where a drink lays at the bars' seats
+    for name in ("BarRules", "BarModels"):
+        paths.append(os.path.join(repo, "studio", "services", "ServerScriptService", "DalbitBars", name + ".luau"))
     paths += sorted(glob.glob(os.path.join(repo, "studio", "context", "*.luau")))
     entries = []
     for path in paths:

@@ -11,20 +11,21 @@
 --   BarRules.spots(seat, radii, cast, taken, L) -> { { x, y, z, yaw } | false }
 --       a place per item (footprint radius radii[i]) on the top in front of a diner at `seat` { x, y, z (its top), lx,
 --       ly (the way the sitter faces, a unit plan vector) }; cast(x, y) -> the z of the first surface straight down from
---       seat.z + L.Over at (x, y), or nil. The top along a way from the seat: every L.Step out to L.Reach, over the
+--       seat.z + L.Over at (x, y), or nil, and whether that surface is the seat's own (its furniture's: a booth's, a
+--       banquette run's, a lounge group's). The top along a way from the seat: every L.Step out to L.Reach, over the
 --       first thing above the seat's top, its highest surface and the run along the way it covers. The way: the facing
 --       where the widest item's first place (as below) stands wholly on its top (a counter, a table squarely ahead);
---       else, of the facing and the ways turned from it by L.FanStep, then twice that, ... up to L.Fan either side (the
---       sitter's left first), the one whose first place for the widest item is nearest the seat with that item wholly on
---       the top (a booth's corner seat, a banquette's seat between two tables: its own table, not a rail's cap, a
---       table's edge band or a counter past it); then of the neighbouring ways onto that top, the middle one (toward its
---       middle, not across a corner) where its first place fits too. Each place: in a row across the way past the top's
---       near edge by the item's width (2 r), at most at the run's middle, else in the next row a width further along,
---       while on the run; in a row, the first of L.Slots places side by side (0, +w, -w, +2w, ..., w the item's width)
---       that stands wholly on the same top (its centre and its footprint's ends) and is clear of everything in `taken`
---       ({ x, y, r }, which grows with each place given); false where none is (every item false with no top in front:
---       the pieces builder2's SeatServe.lay places). yaw: the way's (Kit.yaw's degrees; the facing's FACE_* yaw when the
---       way is the facing)
+--       else, of the ways turned from it by L.FanStep, then twice that, ... up to L.Fan either side (the sitter's left
+--       first) whose first place for the widest item stands wholly on the top, those onto the seat's own top if any (a
+--       booth's corner seat, a banquette's seat between two tables: its own table, not a rail's cap or a counter past
+--       it), the one whose place is nearest the seat; then of the neighbouring ways onto that top, the middle one
+--       (toward its middle, not across a corner) where its first place fits too. Each place: in a row across the way
+--       past the top's near edge by the item's width (2 r), at most at the run's middle, else in the next row a width
+--       further along, while on the run; in a row, the first of L.Slots places side by side (0, +w, -w, +2w, ..., w the
+--       item's width) that stands wholly on the same top (its centre and its footprint's ends) and is clear of
+--       everything in `taken` ({ x, y, r }, which grows with each place given); false where none is (every item false
+--       with no top in front: the pieces builder2's SeatServe.lay places). yaw: the way's (Kit.yaw's degrees; the
+--       facing's FACE_* yaw when the way is the facing)
 --   BarRules.yawOf(lx, ly) -> degrees: the plan yaw (0 north, 90 west) of a facing
 --   BarRules.tower(C, Tiers, Gap) -> { coupes = { { x, y, z } }, trayR, height }
 --       the tower's coupes from the top down (so a pour takes the top ones first), relative to the tray's top at its
@@ -54,16 +55,17 @@ end
 
 local EPS = 1e-3 -- two casts this close in z hit the same top
 
--- the top along the plan way (dx, dy) from the seat (spots', the header): its z and the run d0..d1 along it, or nil
-local function topAlong(seat, dx: number, dy: number, cast, L): (number?, number?, number?)
-	local best, d0, d1
+-- the top along the plan way (dx, dy) from the seat (spots', the header): its z, the run d0..d1 along it and whether
+-- it is the seat's own (cast's second value), or nil
+local function topAlong(seat, dx: number, dy: number, cast, L): (number?, number?, number?, boolean?)
+	local best, d0, d1, own
 	local n = math.floor(L.Reach / L.Step + EPS)
 	for k = 1, n do
 		local d = k * L.Step
-		local z = cast(seat.x + dx * d, seat.y + dy * d)
+		local z, mine = cast(seat.x + dx * d, seat.y + dy * d)
 		if z and z > seat.z + EPS then
 			if best == nil or z > best + EPS then
-				best, d0, d1 = z, d, d
+				best, d0, d1, own = z, d, d, mine == true
 			elseif math.abs(z - best) <= EPS and d1 and math.abs(d - (d1 + L.Step)) <= EPS then
 				d1 = d
 			end
@@ -71,7 +73,7 @@ local function topAlong(seat, dx: number, dy: number, cast, L): (number?, number
 			break -- past the first thing above the seat: what stands beyond (a chair across the table) is no top
 		end
 	end
-	return best, d0, d1
+	return best, d0, d1, own
 end
 
 -- whether an item of radius r at plan (x, y) stands wholly on the top at z: its centre and its footprint's four ends
@@ -90,10 +92,9 @@ end
 -- z and its run d0..d1 along it, or nil
 local function wayOf(seat, r: number, cast, L): (number?, number?, number?, number?, number?)
 	-- the ways turned k FanSteps (k from -n to n, 0 the facing; a positive k turns counter-clockwise, toward the
-	-- sitter's left), each with its top and whether the widest item's first place there stands wholly on it; near:
-	-- the one whose fitting place is nearest (the left on a tie)
+	-- sitter's left), each with its top and whether the widest item's first place there stands wholly on it
 	local n = math.floor(L.Fan / L.FanStep + EPS)
-	local ways, near = {}, nil
+	local ways = {}
 	local order = { 0 }
 	for m = 1, n do
 		table.insert(order, m)
@@ -103,30 +104,41 @@ local function wayOf(seat, r: number, cast, L): (number?, number?, number?, numb
 		local a = math.rad(k * L.FanStep)
 		local c, s = math.cos(a), math.sin(a)
 		local dx, dy = seat.lx * c - seat.ly * s, seat.lx * s + seat.ly * c
-		local tz, t0, t1 = topAlong(seat, dx, dy, cast, L)
+		local tz, t0, t1, own = topAlong(seat, dx, dy, cast, L)
 		if tz then
 			local d = math.min(t0 + 2 * r, (t0 + t1) / 2)
-			local w = { dx = dx, dy = dy, z = tz, d0 = t0, d1 = t1, d = d,
+			local w = { dx = dx, dy = dy, z = tz, d0 = t0, d1 = t1, d = d, own = own,
 				fits = fits(seat.x + dx * d, seat.y + dy * d, dx, dy, r, tz, cast) }
-			ways[k] = w
 			if k == 0 and w.fits then
 				-- a top squarely ahead that takes the item: the facing
 				return dx, dy, tz, t0, t1
 			end
-			if w.fits and (near == nil or d < near.w.d - EPS) then
+			ways[k] = w
+		end
+	end
+	-- near: of the turned ways onto the seat's own furniture (a booth's, a banquette run's, a lounge group's table)
+	-- where it takes the item, else of all those, the one whose place is nearest (the left on a tie)
+	local near
+	for _, mine in { true, false } do
+		for _, k in order do
+			local w = ways[k]
+			if w and w.fits and (w.own or not mine) and (near == nil or w.d < near.w.d - EPS) then
 				near = { k = k, w = w }
 			end
+		end
+		if near then
+			break
 		end
 	end
 	if not near then
 		return nil
 	end
-	-- of the ways next to it onto a top as high (that top), the middle one (toward its middle, not across a corner)
-	-- where its first place fits too
+	-- of the ways next to it onto that top (as high, as much the seat's own), the middle one (toward its middle, not
+	-- across a corner) where its first place fits too
 	local lo, hi = near.k, near.k
 	local function onTop(k: number): boolean
 		local w = ways[k]
-		return w ~= nil and math.abs(w.z - near.w.z) <= EPS
+		return w ~= nil and math.abs(w.z - near.w.z) <= EPS and w.own == near.w.own
 	end
 	while onTop(lo - 1) do
 		lo -= 1
