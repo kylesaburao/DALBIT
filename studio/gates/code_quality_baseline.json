@@ -89,7 +89,7 @@
   "studio/context/StreetSound.client.luau": {"strict": false, "literals": 16, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/context/TaxiMotion.client.luau": {"strict": false, "literals": 15, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
   "studio/context/Traffic.luau": {"strict": false, "literals": 3, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 12},
-  "studio/display/Display.server.luau": {"strict": false, "literals": 2, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/display/Display.server.luau": {"strict": true, "literals": 2, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/first/LoadingScreen.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/gates/clearances.luau": {"strict": false, "literals": 0, "analyze": 1, "selene_errors": 0, "selene_warnings": 5, "stylua_hunks": 54},
   "studio/gates/joints.luau": {"strict": false, "literals": 1, "analyze": 0, "selene_errors": 0, "selene_warnings": 2, "stylua_hunks": 15},
@@ -283,11 +283,12 @@
   "studio/sound/client/MusicSync.client.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/sound/client/SoundNames.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/sound/client/Transport.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
-  "studio/streets/StreetGuests.luau": {"strict": false, "literals": 2, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
-  "studio/streets/StreetLookData.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
-  "studio/streets/StreetLooks.luau": {"strict": false, "literals": 6, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
-  "studio/streets/StreetRoute.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
-  "studio/streets/StreetSignal.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
-  "studio/streets/StreetStream.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
-  "studio/streets/Streets.server.luau": {"strict": false, "literals": 19, "analyze": 0, "selene_errors": 0, "selene_warnings": 1, "stylua_hunks": 8}
+  "studio/streets/StreetGuests.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/streets/StreetLookData.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/streets/StreetLooks.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/streets/StreetNames.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/streets/StreetRoute.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/streets/StreetSignal.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/streets/StreetStream.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/streets/Streets.server.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0}
 }
