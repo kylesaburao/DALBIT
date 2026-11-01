@@ -4,8 +4,8 @@
 -- what the party does next. Time is passed in (now, seconds) and randomness through rng (Random's NextNumber and
 -- NextInteger), so the offline tests drive it exactly.
 --
--- A party (1 to 6 guests, the user's round 1) follows an itinerary of venues, e.g. { "Hwa", "Umbra" }: the evening
--- runs Fire, Shadow, Darkness (docs/BRAND.md). Per venue cfg.Venues[name] is its profile:
+-- A party (a drawn one 1 to cfg.PartyMax guests, the user's round 1; a given one its own size) follows an itinerary
+-- of venues, e.g. { "Hwa", "Umbra" }: the evening runs Fire, Shadow, Darkness (docs/BRAND.md). Per venue cfg.Venues[name] is its profile:
 --   host    greet at the host desk on arrival (the host bows; the user's round 1: greet only, no escort)
 --   order   a server takes the order, brings the food and the bill
 --   stay    { min, max } seconds at the seats (or in the club)
