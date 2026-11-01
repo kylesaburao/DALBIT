@@ -5,6 +5,8 @@
 --   EatNames.ACT      the acts, the Act remote's first argument: Interact.ACTS by name (EatHold.new checks they match)
 --   EatNames.HELD     the held kinds (HeldKind): Interact's, the kinds a picked item becomes (Interact.heldKindOf)
 --   EatNames.KIND     the FoodKind values Eat tells apart (Kit.Food.Eat.KindAttribute's values)
+--   EatNames.RECIPE   the recipes the hand reads and lays (EatHand, EatHandWorld)
+--   EatNames.ARG      the shapes of a hand act's arguments (Eat.HAND, HandServer)
 --   EatNames.WHY      the reasons Eat itself gives for an act that does not stand (Interact.check gives the rest)
 --   EatNames.PART     part and weld names: FoodModels' liquid and foam (on a glass's or bottle's copy), the
 --                     chopsticks' parts, the held model's welds
@@ -33,6 +35,38 @@ EatNames.KIND = table.freeze({
 	Bottle = "Bottle",
 	Banchan = "Banchan",
 	Stew = "Stew",
+	Meat = "Meat",
+	Plate = "Plate",
+	Side = "Side", -- FoodRules.KIND.Side
+	Rice = "Rice",
+})
+
+-- the recipes the hand reads (HandRules.lift's names) and lays (EatHandWorld: a lifted grill piece, and a leaf, morsel
+-- or side set down off its dish, by its Hand.ITEM kind; Morsel and Side wait on 6b3-F's recipes)
+EatNames.RECIPE = table.freeze({
+	ToolRest = "ToolRest",
+	Basket = "Basket",
+	LettuceLeaf = "Leaf", -- FoodSides.NAME.Leaf
+	WaterBottle = "WaterBottle",
+	Piece = "Piece",
+	Leaf = "Leaf",
+	Morsel = "Morsel",
+	Side = "Side",
+})
+
+-- the shapes of a hand act's arguments (Eat.HAND's rows; HandServer decodes and checks each): a table key, a name, an
+-- optional name, a finite number, an optional Vector3, a pour target (two values: a table key and an entry id, or
+-- Hand.TARGET.Held and a diner's name), an entry (two values: a table key and an entry id; never a held glass), a
+-- diner's character Model
+EatNames.ARG = table.freeze({
+	Key = "key",
+	Name = "string",
+	OptName = "string?",
+	Number = "number",
+	OptVector = "vector?",
+	Target = "target",
+	Entry = "entry",
+	Diner = "diner",
 })
 
 EatNames.WHY = table.freeze({
@@ -69,6 +103,12 @@ EatNames.MODULE = table.freeze({
 	Toast = "Toast",
 	EatWorld = "EatWorld",
 	EatHeldModel = "EatHeldModel",
+	Hand = "Hand",
+	HandRules = "HandRules",
+	HandTarget = "HandTarget",
+	Spots = "Spots",
+	HandServer = "HandServer",
+	EatHandWorld = "EatHandWorld",
 })
 
 EatNames.CONFIG = table.freeze({

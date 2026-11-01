@@ -8,7 +8,8 @@
 --     delay, warn                 task.delay and warn
 --     setPouring(char, ref?)      Hand.ATTR.Pouring on the character
 --     setItem(entry, item)        the entry's FoodItem (a somaek; the clients rebuild it)
---     keyOf, refOf, ref, spotOf   an entry's table folder, its Hand.ref, Hand.ref itself, its Spots.ATTR.Spot
+--     keyOf, refOf, ref           an entry's table folder, its Hand.ref, Hand.ref itself (an entry's spot, spotOf, is
+--                                 EatFoodWorld's)
 --     laySpill(glass) -> entry?   a Kit.Food.Pour.SpillRecipe entry where the glass stands; clearSpill(entry) removes it
 --     douse(key) -> boolean       Grill.douse on the table's Grill record (Tables.grillOf)
 --     drink(char, info) -> boolean, chaser(char)   C5: fire the BindableEvents Kit.Food.Tipsy.DrinkEvent and
@@ -88,9 +89,6 @@ function EatDrinkWorld.install(world: any, m: any, serverFolder: Inst)
 		return if key ~= nil then Hand.ref(key, entry.Name) else nil
 	end
 	world.ref = Hand.ref
-	function world.spotOf(entry: Entry): string?
-		return entry:GetAttribute(Spots.ATTR.Spot)
-	end
 	function world.laySpill(glass: Entry): Entry?
 		local folder, pivot = glass.Parent, glass:GetAttribute(A.Pivot)
 		if folder == nil or typeof(pivot) ~= "CFrame" then

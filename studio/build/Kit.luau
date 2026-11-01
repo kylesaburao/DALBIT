@@ -10725,6 +10725,7 @@ Kit.Food.Hand = {
 		Swig = Kit.Food.Eat.Gaps.sip,
 		Toast = Kit.Food.Eat.Gaps.toast,
 		Wrap = 0.5,
+		Tablet = 0.5, -- Remotes.Tablet's requests (C8)
 	},
 	-- the R15 parts (C2's keyed parts): the IK chain from the upper arm to the hand on each side, and the waist the lean
 	-- turns
@@ -10797,6 +10798,44 @@ Kit.Food.Eat.Gaps.stewWater = Kit.Food.Hand.Gaps.PourBegin
 -- the chaser (C5): a water sip within ChaserWindow seconds of an alcoholic sip or swig ("within about 5 s of a soju
 -- shot") plays the relief
 Kit.Food.Eat.ChaserWindow = 5
+-- the hand's server side (6b3-B2): seconds between the server's passes over standing players for HandOn at an Open
+-- table (seated diners follow their seat at once); the raw pieces on the meat platter one lifted strip takes (a row of
+-- the stone plate); the Kit.Finish.Banchan index that is kimchi (a grill side, item 43); the plates and desserts eaten
+-- with the spoon (item 43: bingsu, rice dishes and soups; the stew pot always is), by MenuData key
+Kit.Food.Hand.PresenceTick = 0.25
+Kit.Food.Hand.StripPieces = Kit.Food.Models.StonePlate.Cols
+Kit.Food.Hand.KimchiBanchan = 1
+-- the utensils a held morsel rides on besides the chopsticks (Kit.Food.Eat.Chopsticks): the tongs a strip, the spoon a
+-- spoonful, each as a pair of sticks L long and W thick, Gap apart (the spoon's two run together as one handle)
+Kit.Food.Hand.Tools = {
+	Tongs = { L = 1, W = 0.04, Gap = 0.08, Finish = Kit.Palette.Stainless },
+	Spoon = { L = 0.7, W = 0.04, Gap = 0, Finish = Kit.Palette.Stainless },
+}
+Kit.Food.Hand.SpoonItems =
+	{ CloudlineBingsu = true, KimchiFriedRice = true, SteamedRice = true, MidnightNaengmyeon = true }
+-- the spots (C1; ReplicatedStorage.DalbitFood.Spots): how many held things each kind of spot takes (the grill's is its
+-- record's slots, C4; Dip and Rest take none by placing). Item 43: a plate 6, a glass a spot, the scrap dish 12
+Kit.Food.Spot = {
+	Capacity = {
+		Plate = 6,
+		Drink = 1,
+		Bowl = 1,
+		Bottle = 3,
+		Lettuce = 6,
+		Scrap = 12,
+		Stand = 8,
+		Ledge = 4,
+		Dip = 0,
+		Rest = 0,
+		Grill = 0,
+	},
+}
+-- the grill class a side lifted off its dish cooks as (Kit.Food.Grill.Classes; item 43's sides), by the dish's recipe
+Kit.Food.Table.SideGrillClass = { GarlicDish = "Garlic", MushroomPlate = "Mushroom", Banchan = "Kimchi" }
+-- a side on the grill (or lifted off it) wears the thin cut's slab and model until 6b3-F's side looks land
+for _, cls in Kit.Food.Table.SideGrillClass do
+	Kit.Food.Table.CutKind[cls] = Kit.Food.Table.CutKind.Thin
+end
 -- the cart's bartender covers the cart's bar lane (Kit.Food.Kitchen.Bar: Prefix .. the cart's menu place)
 for _, e in Kit.Npc.Staff do
 	if e.post == "Cart" and e.role == Kit.Food.Kitchen.Bar.Role then
