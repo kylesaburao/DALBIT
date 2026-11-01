@@ -5728,8 +5728,9 @@ Detail       The server holds a table's setting and food as data: TableItems
 Setting      An unsat grill table's empty setting (TableSetting chunks; the
              trench's and the west soban's SettingOf parts) holds its
              cutlery set and no food or drink (brief 22 item 36): at each
-             place a plate, chopsticks on their rest, a spoon, a rice bowl
-             and a water cup, empty; at a grill table's ends the table
+             place a plate, chopsticks on their rest, a spoon, a rice bowl,
+             a water cup and an empty shot glass beside it toward the diner
+             (Props.places); at a grill table's ends the table
              number, the napkin and utensil boxes, two empty shot glasses,
              the call button and the menu card (a 2-top: a bud vase, the
              number and the call button; the trench: its places alone).
@@ -5911,9 +5912,11 @@ Cards        Every ordering screen (the MENU panel at grill tables, bars,
              - count + (MenuCard, MenuCardLayout, MenuCardModel;
              Kit.Food.Menu.Card). Tapping a picture adds one; ORDER sends
              everything picked. A shop card shows OWNED or WORN.
-Sounds       The table's sounds are library picks (Kit.Sound.Assets, named
-             by use in Kit.Food.Sounds and Kit.Food.Hand.Sounds; the list
-             in docs/detail-notes/6b/6b3-sounds.md); none is uploaded.
+Sounds       The table's sounds are library picks (Kit.Sound.Assets; the
+             list in docs/detail-notes/6b/6b3-sounds.md); none is uploaded.
+             The hand's two (Kit.Food.Hand.Sounds: HandTick, HandMissed)
+             play from HandClient and the hiccup from TipsyTracker; the rest
+             are named by use in Kit.Food.Sounds for their players to read.
 Events       ServerStorage.DalbitFood: MealComplete (a sitting ends after a
              served ticket and a bite), GiftDelivered, ToastDone, EatCall
              (the command bar's bridge to Eat in Play).
