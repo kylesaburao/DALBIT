@@ -115,6 +115,8 @@ export type BuildNames = {
 		Sizzle: string,
 		-- the model's attribute: the grill's top centre (Vector3), which marks a grill table (Kit.Motion.SeatedAttribute)
 		SizzleAt: string,
+		-- the built name of the lower west soban's setting chunk (the low table beside the grill tables)
+		SobanSetting: string,
 	},
 	-- the client motion (Build.Ambient) and the club's moving heads (Build.ClubRig)
 	Motion: {
@@ -326,6 +328,7 @@ local BuildNames: BuildNames = table.freeze({
 		PostPrefix = "Post_",
 		Sizzle = "Sizzle",
 		SizzleAt = "SizzleAt",
+		SobanSetting = "SobanSetting",
 	}),
 	Motion = table.freeze({
 		Pivot = "Pivot",
