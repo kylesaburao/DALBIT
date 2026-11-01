@@ -124,6 +124,7 @@ LifeNames.Module = keyed({
 	"HostDesk",
 	"StaffLines",
 	"StaffSpeech",
+	"Crowd",
 	-- the other systems', found on first use
 	"DalbitLifts",
 	"Lifts",
