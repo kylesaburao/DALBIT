@@ -286,7 +286,7 @@ function UpdraftRules.fromConfig(get: (string) -> any, pieces: { (string) -> any
 		end
 		table.insert(e.pieces, q)
 	end
-	return e :: any
+	return e :: Edge
 end
 
 -- a plan point in edge e's terms, and back
