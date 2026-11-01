@@ -636,7 +636,15 @@ end
 
 -- ---------------------------------------------------------------- the hand's lifetime
 
+-- the wait for your seat (see start), or nil
+local seatWait: Scope.Scope? = nil
+
 local function stop()
+	local w = seatWait
+	if w ~= nil then
+		seatWait = nil
+		w:clean()
+	end
 	local l = life
 	if l == nil then
 		return
@@ -663,6 +671,25 @@ local function start(character: Model)
 			warnOnce("nokey", "HandOn at a seat with no table's spots near (C1): the hand stays off")
 			return
 		end
+	end
+	if key ~= nil and seat == nil and not HandScene.hasFrame(key, T) then
+		-- HandOn and HandKey can reach this client before the seat does (a tablet place's frame is your seat's): start
+		-- again once it has one, warning only if it never comes within SeatWait
+		local wait = Scope.new()
+		seatWait = wait
+		wait:add(humanoid:GetPropertyChangedSignal(SEAT_PART):Connect(function()
+			if humanoid.SeatPart ~= nil then
+				start(character)
+			end
+		end))
+		local waitKey = key
+		-- no handle to cancel: a wait already ended (stop, or a new start) is no longer seatWait
+		task.delay(T.SeatWait, function()
+			if seatWait == wait then
+				warn("HandClient: HandKey " .. waitKey .. " with no seat of yours after SeatWait: the hand stays off")
+			end
+		end)
+		return
 	end
 	local scene = HandScene.new(key, seat, T)
 	local rig = HandRig.new(character, HandArm.chain(T.Arm, player:GetAttribute(T.LeftHandedAttr)), T)

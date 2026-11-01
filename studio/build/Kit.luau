@@ -10947,6 +10947,8 @@ Kit.Food.Hand = {
 	-- on foot (HandStand): a click's reach goes out to what was clicked and back over StandReachTime; a held item rides
 	-- at chest height, Carry studs from the upper torso's centre (Side to the hand's side, Up, Ahead of the chest)
 	StandReachTime = 0.4,
+	-- seconds the hand waits for your seat when HandKey names a table whose frame is the seat's before warning
+	SeatWait = 2,
 	Carry = { Side = 0.6, Up = 0.2, Ahead = 1.1 },
 	-- the phone (A3): a tap within TapHead of your head or TapBody of your upper torso is a tap on yourself
 	TapHead = 1,

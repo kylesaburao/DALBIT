@@ -16,6 +16,8 @@
 -- back), its standing those tables' entries, its pickables as seated plus the grill pieces of those tables within reach.
 --
 --   HandScene.keyFor(root, seat, t) -> key?
+--   HandScene.hasFrame(key, t) -> boolean    whether the table has a frame of its own (an extent or a spot), so needs no
+--                                            seat for one (a tablet place has neither: its frame waits for your seat)
 --   HandScene.new(key?, seat, t) -> Scene?   nil when the table has no spots, no extent and you have no seat (a warning
 --                                            names it); key nil: the standing scene
 --   scene:refresh(character, seat, placeKey) the frame, pickables, standing entries and spots again (at ScanRate, and
@@ -133,6 +135,14 @@ function HandScene.keyFor(rootPart: BasePart, seat: Instance?, t: Tuning): strin
 		end
 	end
 	return best
+end
+
+function HandScene.hasFrame(key: string, t: Tuning): boolean
+	local spotsFolder = tableFolder(t.SpotsFolder, key)
+	if spotsFolder == nil then
+		return false
+	end
+	return typeof(spotsFolder:GetAttribute(SA.Pivot)) == "CFrame" or #spotConfigs(spotsFolder) > 0
 end
 
 -- a frame at `at` turned as `turn` (flattened to yaw), Y up
