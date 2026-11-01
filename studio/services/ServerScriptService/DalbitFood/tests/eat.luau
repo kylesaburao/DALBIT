@@ -53,6 +53,7 @@ local CFG = {
 		SomaekInto = "Beer",
 		SomaekItem = "Somaek",
 		WarnGap = 30,
+		Volume = { ShotGlass = "SojuGlass", ByVolume = { Soju = true } },
 	},
 }
 local LEAD, SETTLE = 1.5, 3

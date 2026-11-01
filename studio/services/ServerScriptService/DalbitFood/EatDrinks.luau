@@ -7,7 +7,7 @@
 --       toast is a ToastRunner (Toast.luau):
 --     sip(char)                 a sip of the held glass; an alcoholic sip fires world.drink with the glass's drink id
 --                               (C5: world.ref(world.refOf(glass), its pour count)) and its servings measured by
---                               PourRules.measure (soju counts by volume), a water sip within
+--                               PourRules.measure (straight soju counts by volume), a water sip within
 --                               cfg.ChaserWindow of an alcoholic one fires world.chaser
 --     pour(char, glass, bottle?)  an instant pour (the NPC routine): from the held bottle, or (an NPC with a free hand)
 --                               from a bottle on its table; the glass fills to full
@@ -24,7 +24,8 @@
 --     jobDone(info)             FoodBus.JobDone's { kind, key, spot, id }: a WipeSpill done clears its spill entries, a
 --                               ReplaceWater done fills its water bottle again; true when the job was the drinks'
 --     setHooks(hooks)           sets the optional world functions named in PourRules.HOOK (Eat.drinkHooks)
--- Pouring soju into a glass of beer makes it somaek (PourRules.mix, world.setItem). The steel water bottle (its recipe
+-- Pouring soju into a glass of beer, or beer into soju, makes it somaek (PourRules.mix, world.setItem); a glass that
+-- took any other drink on top of its own is mixed (PourRules.isStraight) until it empties. The steel water bottle (its recipe
 -- cfg.Pour.WaterBottle) fills cups with water (cfg.Pour.WaterItem); when its Fill reaches 0 the ReplaceWater job is
 -- posted once. A drink stays held off the table: sip, swig and toast need no seat.
 -- The optional world functions (PourRules.HOOK and the glue's) are nil-checked: an act that needs a missing one warns
@@ -47,8 +48,8 @@ type Pour = typeof(PourRules.start(0, 0, 0, nil, nil, nil :: any))
 type PourState = typeof(PourRules.at(nil :: any, 0, nil :: any))
 
 -- C5's drink event, before the glue weighs it: the held kind, the drink's item, its servings (one serving weighs the
--- item's Kit.Food.Tipsy.Shots: a sip's share of a full glass, by PourRules.measure, which counts a glass of soju by its
--- volume in shots; or a swig's shots), server time, and the id the sips of one fill share
+-- item's Kit.Food.Tipsy.Shots: a sip's share of a full glass, by PourRules.measure, which counts a glass of straight
+-- soju by its volume in shots; or a swig's shots), server time, and the id the sips of one fill share
 export type DrinkInfo = { kind: string, item: string, servings: number, at: number, drink: string? }
 -- FoodBus.JobDone's payload (C6)
 export type JobInfo = { kind: string, key: string?, spot: string?, id: string }
@@ -136,6 +137,7 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 
 	local running: { [Diner]: Running } = setmetatable({}, { __mode = "k" }) :: any
 	local pours: { [Entry]: number } = setmetatable({}, { __mode = "k" }) :: any -- each glass's fills so far
+	local mixed: { [Entry]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- glasses not straight (isStraight)
 	local lastShot: { [Diner]: number } = setmetatable({}, { __mode = "k" }) :: any
 	local waterJob: { [Entry]: string } = setmetatable({}, { __mode = "k" }) :: any
 	local jobs: { [string]: Job } = {}
@@ -264,13 +266,16 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 		world.setSipAt(char, world.now())
 		local item = world.item(glass)
 		ctx.emit(char, ACT.sip, item)
-		local servings = PourRules.measure(item, rec.recipe, PourRules.servings(before, after), P)
+		local servings = PourRules.measure(item, rec.recipe, PourRules.servings(before, after), mixed[glass] ~= true, P)
 		drank(char, HELD.Glass, item, servings, drinkIdOf(glass))
 		return true, nil
 	end
 
-	-- the glass's drink after something went in (somaek, or an empty glass taking the bottle's drink)
+	-- the glass's drink after something went in (somaek, or an empty glass taking the bottle's drink), and whether it is
+	-- still straight
 	local function mixInto(glass: Entry, glassItem: string?, glassFill: number, bottleItem: string?)
+		local straight = PourRules.isStraight(mixed[glass] ~= true, glassItem, glassFill, bottleItem)
+		mixed[glass] = if straight then nil else true
 		local item = PourRules.mix(glassItem, glassFill, bottleItem, P)
 		if item == nil or item == glassItem then
 			return
