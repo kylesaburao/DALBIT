@@ -29,8 +29,16 @@ local function arrays(s: State)
 	end
 end
 
--- a group's motion this look period: its swing (-1..1), its tilt (0..1) and its sweep's phase and period in beats
-local function motion(s: State, L: { [string]: any }, gi: number, n: number, period: number, doublings: number)
+-- a group's motion this look period: its swing (-1..1), its tilt (0..1) and its sweep's phase and period in beats, by
+-- the level's values L (of which it reads SpeedSteps, SweepBeats and TiltBeats)
+local function motion(
+	s: State,
+	L: { SpeedSteps: number, SweepBeats: number, TiltBeats: number },
+	gi: number,
+	n: number,
+	period: number,
+	doublings: number
+)
 	local b = s.b
 	-- the group's own phase (on the half-beat grid), sweep period (whole beats) and direction
 	local r = hash(gi, period + 1) % (2 * L.SpeedSteps + 1) - L.SpeedSteps
