@@ -14,8 +14,11 @@
 --               one whole card row, else MinListRows rows; to reach it, YOUR ORDERS' window shrinks first, a line at a
 --               time from OrdersLines down to one scrolling line, then the order bar's rails fold into the counters'
 --               words, and last YOUR ORDERS folds down to its heading (answer 24: a tap on the heading opens it, and an
---               open YOUR ORDERS never folds: fit's ordersOpen); the tabs stand in their grid, and in one row that scrolls across only when no step
---               reaches the aim with the grid;
+--               open YOUR ORDERS never folds: fit's ordersOpen); the tabs stand in their grid, and in one row that
+--               scrolls across only when no step reaches the aim with the grid;
+--               YOUR ORDERS' scroller reaches ChipPaddingX past the panel's text column each side (orderRow), so an
+--               open order's highlighted row (its -ChipPaddingX margins, the spec's) stays inside it and its words
+--               and state stay on the panel's text edge;
 --   the words   MenuLayout.where: the title row's TABLE 12 | SEAT 3 (Kit.Food.Place's formats); MenuLayout.orderLine:
 --               an open order's one row, its first item and +N MORE.
 -- ModuleScript at ReplicatedStorage.DalbitFood.MenuLayout. Mirror of
@@ -26,11 +29,31 @@ local MenuLayout = {}
 
 export type Measure = (text: string, size: string) -> number
 
+-- YOUR ORDERS' scroller and an open order's row, px from the panel's text edge (the orders box's left): the scroller
+-- `inset` (ChipPaddingX) past the box each side (scrollX, scrollW), padded `inset` at its left and `inset` plus the
+-- RowGap scroll-bar lane at its right (padLeft, padRight), so its content is rowW wide from the text edge; the row
+-- (HudLines.highlight's, ChipPaddingX margins and padding) centred on that content from rowX, rowW wide; its words at
+-- wordsX, wordsW wide, and the state word (Layout's stateW wide) at stateX, RowGap after the words, ending at the
+-- content's right edge
+export type OrderRow = {
+	inset: number,
+	scrollX: number,
+	scrollW: number,
+	padLeft: number,
+	padRight: number,
+	rowX: number,
+	rowW: number,
+	wordsX: number,
+	wordsW: number,
+	stateX: number,
+}
+
 export type Layout = {
 	innerW: number, -- the panel's width inside PanelPadding: every section's width
 	rowW: number, -- a scrolling list's row: innerW less the RowGap margin its scroll bar stands in
 	cellW: number, -- a category chip: ChipColumns of them a row, RowGap apart, across innerW
 	stateW: number, -- the widest state or step word at an open order's right
+	orderRow: OrderRow, -- an open order's row
 	cardH: number, -- a MENU card's height: one card row of the item list
 	tagW: (text: string) -> number,
 	head: (shown: number, scroll: boolean?) -> (number, number),
@@ -75,6 +98,19 @@ function MenuLayout.new(V: any, measure: Measure, trackH: (rows: number) -> numb
 		stateW = math.max(stateW, measure(V["Step" .. step], "Label"))
 	end
 	L.stateW = onGrid(stateW, U)
+	local inset = V.ChipPaddingX
+	L.orderRow = table.freeze({
+		inset = inset,
+		scrollX = -inset,
+		scrollW = L.innerW + 2 * inset,
+		padLeft = inset,
+		padRight = inset + gap,
+		rowX = -inset,
+		rowW = L.rowW + 2 * inset,
+		wordsX = 0,
+		wordsW = L.rowW - L.stateW - gap,
+		stateX = L.rowW - L.stateW,
+	})
 	L.cardH = cardH
 	-- an item's tag (HudChips.tag): a ringed wordmark, its text and TagPaddingX either side
 	function L.tagW(text: string): number
