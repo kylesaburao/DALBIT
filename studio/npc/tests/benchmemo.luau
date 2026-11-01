@@ -73,6 +73,18 @@ test("forget: the next read finds it again", function()
 	eq(f.calls, 2)
 end)
 
+test("take: a stand-up from the old seat leaves the next seat's lookup, found at its want, for its take", function()
+	local memo, f = BenchMemo.new(), finder()
+	BenchMemo.fresh(memo, "booth", f.find) -- the next seat's want, before the stand-up
+	eq(BenchMemo.take(memo, "chair", f.find), nil, "the old seat, found now")
+	eq(f.calls, 2, "the old seat looked up")
+	eq(BenchMemo.get(memo, "booth", f.find), f.bench, "the next seat's take")
+	eq(f.calls, 2, "its want's lookup read")
+	eq(BenchMemo.take(memo, "booth", f.find), f.bench, "its stand-up")
+	eq(f.calls, 2, "taken, not looked up")
+	eq(memo.seat, nil, "and forgotten")
+end)
+
 -- ---------------------------------------------------------------- totals
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

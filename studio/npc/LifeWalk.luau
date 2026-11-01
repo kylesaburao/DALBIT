@@ -19,9 +19,10 @@
 --   LifeWalk.face(r, toward)     -- turn r where it stands to face a point
 --   LifeWalk.standUp(r)          -- off its seat (a bench seat the way it was taken), its club seat's claim given up
 --   LifeWalk.takeSeat(r, seat, force, to, opts) -- walk to one of seat's approaches and sit (true when seated)
---   LifeWalk.benchOf(r, seat, fresh) -- seat's bench lookup (SeatGroups.bench) for r's sitting (BenchMemo, on
---                                -- r.benchMemo): found afresh when fresh (a seat want), else the one kept for seat; one
---                                -- sitting finds it once, at its seat want, and its take and stand-up read it
+--   LifeWalk.benchOf(r, seat, fresh, leaving) -- seat's bench lookup (SeatGroups.bench) for r's sitting (BenchMemo,
+--                                -- on r.benchMemo): found afresh when fresh (a seat want), else the one kept for seat;
+--                                -- leaving (a stand-up) takes it, leaving the next seat's as it was; one sitting finds
+--                                -- it once, at its seat want, and its take and stand-up read it
 --   LifeWalk.walkOpts(want)      -- a want's NpcWalk.walkTo opts: its manners and its party's walk handle
 --   LifeWalk.followRoute(r, points, hops, keep) -- a route with scripted steps (FoodBus.route's hops)
 --   LifeWalk.walkWant(r, want)   -- carry out a Walk want (its fields below); true when r got there
@@ -257,7 +258,7 @@ local function face(r: Walker, toward: any)
 end
 
 -- seat's bench lookup for r's sitting (the header's benchOf)
-local function benchOf(r: Walker, seat: any, fresh: boolean): any
+local function benchOf(r: Walker, seat: any, fresh: boolean, leaving: boolean?): any
 	if r.benchMemo == nil then
 		r.benchMemo = BenchMemo.new()
 	end
@@ -266,6 +267,8 @@ local function benchOf(r: Walker, seat: any, fresh: boolean): any
 	end
 	if fresh then
 		return BenchMemo.fresh(r.benchMemo, seat, find)
+	elseif leaving == true then
+		return BenchMemo.take(r.benchMemo, seat, find)
 	end
 	return BenchMemo.get(r.benchMemo, seat, find)
 end
@@ -277,12 +280,8 @@ local function standUp(r: Walker)
 	overlay(npc, nil)
 	local seat = npc.humanoid.SeatPart
 	-- a bench seat is left the way it was taken: along the bench to the seat it is taken from, once no one sits in the
-	-- way (RegroupWait at most, else straight off it); the sitting's lookup (benchOf), forgotten as it stands from it
-	local bench = nil
-	if seat ~= nil then
-		bench = benchOf(r, seat, false)
-		BenchMemo.forget(r.benchMemo)
-	end
+	-- way (RegroupWait at most, else straight off it); the sitting's lookup (benchOf), taken as it stands from it
+	local bench = if seat ~= nil then benchOf(r, seat, false, true) else nil
 	if bench then
 		local stop = os.clock() + C.RegroupWait
 		while not SeatGroups.clear(bench, npc.humanoid) and os.clock() < stop do
