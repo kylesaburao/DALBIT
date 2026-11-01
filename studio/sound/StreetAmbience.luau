@@ -9,8 +9,8 @@
 -- Prefix.Cell, the zone and the cell's key), as DistrictSound groups its own, each holding the cell's hidden carriers
 -- (Kit.Audio.carrier, rolling off as the district's beds do) and one player per sound wired to them, so a client holds
 -- the nearby cells only. A looping player plays on its own (AutoPlay); a siren plays when the server starts it. Every
--- asset is an AudioPlayer's rbxassetid, none of them in Kit.Settings.Groups but the stalls' sizzle, so the Mixer puts
--- them under AMBIENCE (the sizzle under EFFECTS). A zone sound whose key is neither StreetSoundConfig's nor Kit's is
+-- asset is an AudioPlayer's rbxassetid, none of them in Kit.Settings.Groups, so the Mixer puts
+-- them all under AMBIENCE. A zone sound whose key is neither StreetSoundConfig's nor Kit's is
 -- skipped with a warning; a build that errors warns and leaves the street without these sounds.
 --   StreetAmbience.start()  -- builds the emitters and runs the sirens, in a thread of its own; the Script beside it
 --                           -- (Sound) calls it once
