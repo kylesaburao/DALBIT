@@ -1,3 +1,4 @@
+--!strict
 -- The emotes' and dances' values for the clients (Kit.Emotes): ReplicatedStorage.DalbitPlayer.Emotes (a Configuration)
 -- carries one attribute per Kit.Emotes number and string, and List, Groups (the wheel's pages) and DanceTabs (the DANCE
 -- panel's tabs) as JSON. List is Kit.Emotes.List with each anim key resolved to its id from Kit.Npc.Anim, which holds
@@ -28,17 +29,26 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local build = ServerStorage:WaitForChild("DalbitBuild")
-local Kit = require(build:WaitForChild("Kit"))
-local Catalogue = require(build:WaitForChild("Catalogue"))
+local Kit = require(build:WaitForChild("Kit")) :: any
+local Catalogue = require(build:WaitForChild("Catalogue")) :: any
 -- the player system's folder in ReplicatedStorage and the names module in it, by their own names (written once here)
 local FOLDER, NAMES_MODULE = "DalbitPlayer", "EmoteNames"
 local folder = ReplicatedStorage:WaitForChild(FOLDER)
-local N = require(folder:WaitForChild(NAMES_MODULE))
+local N = require(folder:WaitForChild(NAMES_MODULE)) :: any
 local here = script.Parent
-local EmoteList = require(here:WaitForChild(N.Module.EmoteList))
-local DanceSession = require(here:WaitForChild(N.Module.DanceSession))
+local EmoteList = require(here:WaitForChild(N.Module.EmoteList)) :: any
+local DanceSession = require(here:WaitForChild(N.Module.DanceSession)) :: any
 local E = Kit.Emotes
 local CHARACTER = N.Character
+
+-- a warning naming the module, once per reason
+local warned: { [string]: boolean } = {}
+local function warnOnce(reason: string)
+	if warned[reason] == nil then
+		warned[reason] = true
+		warn("Emotes: " .. reason)
+	end
+end
 
 local old = folder:FindFirstChild(N.Config)
 if old ~= nil then
@@ -97,11 +107,10 @@ end
 
 local function humanoidOf(player: Player): Humanoid?
 	local character = player.Character
-	return if character ~= nil then character:FindFirstChildOfClass(CHARACTER.Humanoid) else nil
+	return if character ~= nil then character:FindFirstChildOfClass(CHARACTER.Humanoid) :: Humanoid? else nil
 end
 
 -- ---------------------------------------------------------------- the effects
-local warnedSticks = false
 local function noSticks() end
 
 -- the parts in the character's hands (none without ClubDance or a character), and the attribute that lights the
@@ -112,10 +121,11 @@ local function sticks(player: Player): () -> ()
 	local module = if club ~= nil then club:FindFirstChild("ClubDance") else nil
 	local remove = noSticks
 	if character ~= nil and module ~= nil then
-		remove = require(module).sticks(character)
-	elseif character ~= nil and not warnedSticks then
-		warnedSticks = true
-		warn("Emotes: no ServerScriptService.DalbitClub.ClubDance, so no glow sticks")
+		remove = (require(module) :: any).sticks(character)
+	elseif character ~= nil then
+		warnOnce("no ServerScriptService.DalbitClub.ClubDance, so no glow sticks")
+	else
+		warnOnce("a player with no character toggled the glow sticks on, so none are in their hands")
 	end
 	player:SetAttribute(E.SticksAttribute, true)
 	return function()
@@ -124,7 +134,7 @@ local function sticks(player: Player): () -> ()
 	end
 end
 
-local session
+local session: any -- DanceSession's Session, made below once its effects are defined
 local prompts: { [Player]: ProximityPrompt } = {}
 
 -- the joiner takes the offer if they are near enough, alive and standing
@@ -132,31 +142,38 @@ local function tryJoin(joiner: Player, owner: Player)
 	local mine, theirs = rootOf(joiner), rootOf(owner)
 	local who = humanoidOf(joiner)
 	if mine == nil or theirs == nil or who == nil or who.Health <= 0 or who.SeatPart ~= nil then
+		warnOnce("a JOIN from a player with no character, or dead or seated, or to one with no character, is ignored")
 		return
 	end
 	if (mine.Position - theirs.Position).Magnitude > E.PairRange + E.PairSlack then
+		warnOnce("a JOIN from beyond PairRange + PairSlack is ignored")
 		return
 	end
 	session:join(joiner, owner)
 end
 
 local function offer(player: Player, on: boolean)
-	local prompt = prompts[player]
-	if prompt ~= nil then
+	local shown: ProximityPrompt? = prompts[player]
+	if shown ~= nil then
 		prompts[player] = nil
-		prompt:Destroy()
+		shown:Destroy()
 	end
-	local root = rootOf(player)
-	if not on or root == nil then
+	if not on then
 		return
 	end
-	prompt = Instance.new("ProximityPrompt")
+	local root = rootOf(player)
+	if root == nil then
+		warnOnce("a player offering the pair has no character, so no JOIN prompt shows")
+		return
+	end
+	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = E.PairPromptName
 	prompt.ActionText = E.PairActionText
 	prompt.ObjectText = E.PairObjectText
 	prompt.MaxActivationDistance = E.PairRange
 	prompt.RequiresLineOfSight = false
 	prompt.HoldDuration = 0
+	-- the prompt's own: its Destroy (above, or with the character) disconnects it
 	prompt.Triggered:Connect(function(joiner)
 		tryJoin(joiner, player)
 	end)
@@ -175,6 +192,8 @@ local function begin(first: Player, second: Player)
 		local stand = Vector3.new(at.X, b.Position.Y, at.Z)
 		local facing = CFrame.lookAt(stand, Vector3.new(a.Position.X, b.Position.Y, a.Position.Z))
 		character:PivotTo(facing * b.CFrame:Inverse() * character:GetPivot())
+	else
+		warnOnce("a pair began with a character missing, so the joiner is not set in front of the picker")
 	end
 	local startedAt = workspace:GetServerTimeNow()
 	start:FireClient(first, false, startedAt)
@@ -185,64 +204,101 @@ session = DanceSession.new({
 	sticks = sticks,
 	offer = offer,
 	start = begin,
-	solo = function(player)
+	solo = function(player: Player)
 		solo:FireClient(player)
 	end,
 })
 
 -- ---------------------------------------------------------------- the clients
-playing.OnServerEvent:Connect(function(player, key, pair)
-	if key ~= nil and not (type(key) == "string" and dances[key]) then
+-- the remotes' handlers last as long as the script (the remotes are its own)
+playing.OnServerEvent:Connect(function(player: Player, key: unknown, pair: unknown)
+	if key ~= nil and not (type(key) == "string" and dances[key] == true) then
+		warnOnce("a Playing report of a dance that is not on the List is ignored")
 		return
 	end
 	local who = humanoidOf(player)
 	if key ~= nil and (who == nil or who.Health <= 0) then
+		warnOnce("a Playing report from a player with no living character is ignored")
 		return
 	end
 	session:report(player, key, pair == true and key == pairKey)
 end)
 
 -- the toggle: on needs a living character; off always goes through
-sticksRemote.OnServerEvent:Connect(function(player, on)
+sticksRemote.OnServerEvent:Connect(function(player: Player, on: unknown)
 	if type(on) ~= "boolean" then
+		warnOnce("a Sticks toggle that is not a boolean is ignored")
 		return
 	end
 	local who = humanoidOf(player)
 	if on and (who == nil or who.Health <= 0) then
+		warnOnce("a Sticks toggle on from a player with no living character is ignored")
 		return
 	end
 	session:sticks(player, on)
 end)
 
+-- each player's connections, disconnected when they leave: their character events, and the current character's Died
+-- (replaced at each spawn)
+type Watch = { connections: { RBXScriptConnection }, died: RBXScriptConnection? }
+local watching: { [Player]: Watch } = {}
+
 local function watch(player: Player)
+	local w: Watch = { connections = {}, died = nil }
+	watching[player] = w
 	local function bind(character: Model)
 		local who = character:WaitForChild(CHARACTER.Humanoid, 10)
-		if who ~= nil then
-			(who :: Humanoid).Died:Once(function()
-				session:gone(player)
-			end)
+		if who == nil then
+			warnOnce("a character has no Humanoid after the wait, so its death doesn't end its dance")
+			return
 		end
+		if watching[player] ~= w then
+			return -- the player left while the character loaded
+		end
+		local died = w.died
+		if died ~= nil then
+			died:Disconnect()
+		end
+		w.died = (who :: Humanoid).Died:Once(function()
+			session:gone(player)
+		end)
 	end
-	player.CharacterAdded:Connect(bind)
-	player.CharacterRemoving:Connect(function()
-		session:gone(player)
-	end)
+	table.insert(w.connections, player.CharacterAdded:Connect(bind))
+	table.insert(
+		w.connections,
+		player.CharacterRemoving:Connect(function()
+			session:gone(player)
+		end)
+	)
 	if player.Character ~= nil then
 		task.spawn(bind, player.Character)
 	end
 end
+-- the Players events last as long as the script
 Players.PlayerAdded:Connect(watch)
 for _, player in Players:GetPlayers() do
 	watch(player)
 end
-Players.PlayerRemoving:Connect(function(player)
+Players.PlayerRemoving:Connect(function(player: Player)
 	session:gone(player)
+	local w = watching[player]
+	watching[player] = nil
+	if w ~= nil then
+		for _, c in w.connections do
+			c:Disconnect()
+		end
+		if w.died ~= nil then
+			w.died:Disconnect()
+		end
+	end
 end)
 
 -- a player offering the pair or in one who moves ends their dance (a player pushing against a wall has the intent
--- without the speed); a jump ends it on the client (DanceHud), which reports the stop
+-- without the speed); a jump ends it on the client (DanceHud), which reports the stop. The list is one table, refilled
+-- each frame; the Heartbeat lasts as long as the script
+local pairedNow: { Player } = {}
 RunService.Heartbeat:Connect(function()
-	for _, player in session:paired() do
+	for _, player in session:paired(pairedNow) do
 		local who = humanoidOf(player)
 		if who ~= nil and who.MoveDirection.Magnitude * who.WalkSpeed > E.StopSpeed then
 			session:leave(player)

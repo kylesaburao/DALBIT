@@ -1,3 +1,4 @@
+--!strict
 -- Sprint on the local player's character, the one writer of its Humanoid's WalkSpeed: while LeftShift or RightShift is
 -- held, or the touch disc is on, the WalkSpeed is the base times SprintScale (Kit.Player.SprintScale, published by the
 -- server script on ReplicatedStorage.DalbitPlayer.Config), and the base otherwise (SprintRules.target). The base is the
@@ -34,7 +35,7 @@ local NAMES_MODULE = "SprintNames"
 local this = script
 local folder = this.Parent
 local player = Players.LocalPlayer
-local NAMES = require(folder:WaitForChild(NAMES_MODULE))
+local NAMES = require(folder:WaitForChild(NAMES_MODULE)) :: any
 local MODULE, CHARACTER = NAMES.Module, NAMES.Character
 local config = folder:WaitForChild(NAMES.Config)
 local function cfg(name: string): any
@@ -52,7 +53,7 @@ local TOUCH = "Touch" -- the touch disc's entry among the held keys while it is 
 local toggleTouch: (() -> ())? = nil -- the bound character's toggle, nil between characters
 local showTouch: (boolean) -> () -- lights the disc's ring (set below)
 
-local connections = {}
+local connections: { RBXScriptConnection } = {}
 local function unbind()
 	for _, c in connections do
 		c:Disconnect()
@@ -76,7 +77,7 @@ local function bind(character: Model)
 	local humanoid = character:WaitForChild(CHARACTER.Humanoid) :: Humanoid
 	local spawnBase = humanoid.WalkSpeed
 	local lastSet = spawnBase -- the WalkSpeed sprint last set, as the Humanoid reads it back
-	local down: { [any]: boolean } = {}
+	local down: { [any]: boolean? } = {}
 
 	-- the one write: the target for the inputs, the seat and the level, if the WalkSpeed is still sprint's
 	local function apply()
@@ -166,7 +167,7 @@ end
 showTouch(false)
 
 -- the script's own connections: they last as long as the LocalPlayer does
-local scriptConnections = {}
+local scriptConnections: { RBXScriptConnection } = {}
 table.insert(
 	scriptConnections,
 	disc.Activated:Connect(function()
@@ -186,7 +187,7 @@ end
 
 -- beside the jump button: left of it by SprintDiscGap of its size, centred on it
 local watchedJump: GuiObject? = nil
-local jumpConnections = {}
+local jumpConnections: { RBXScriptConnection } = {}
 local function place()
 	local jump = jumpButton()
 	local size, right, middle
