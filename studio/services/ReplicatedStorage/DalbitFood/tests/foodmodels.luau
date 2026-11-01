@@ -111,7 +111,7 @@ end
 
 -- ---------------------------------------------------------------- the facade
 -- FoodDishes' functions for the modules that compose it (FoodSides), not the facade's
-local COMPOSING = { bowl = true, pile = true, definePiece = true }
+local COMPOSING = { bowl = true, pile = true, piece = true, definePiece = true }
 for _, mod in { "FoodMeat", "FoodDishes", "FoodDrinks", "FoodPot", "FoodDevices", "FoodSides" } do
 	check(foodModules[mod] ~= nil, mod .. ": a source beside FoodModels")
 	local m = if foodModules[mod] ~= nil then requireModule(foodModules[mod]) else {}
@@ -348,6 +348,60 @@ do
 			local built = if def ~= nil then def.full(new("Model"), { [A.Pivot] = CFrame.new(0, 0, 0), [A.FoodItem] = it.key }) else nil
 			check(built ~= nil and showsFood(built), it.key .. ": its side dish (" .. tostring(recipe) .. ") builds with its food")
 		end
+	end
+end
+
+-- ---------------------------------------------------------------- brief 37: what the hand lays draws
+-- Every recipe the server lays or reads (EatNames.RECIPE) is defined once FoodRecipes and SettingRecipes register (a
+-- laid entry with no recipe holds its spot and draws nothing), and each lay's recipe builds with parts: a banchan
+-- morsel, a plated dish's morsel, each grill side's (Kit.Food.Table.SideGrillClass, the kimchi with its banchan Food)
+-- and a wrap.
+do
+	local TableDetail = requireModule(foodModules.TableDetail)
+	requireModule(foodModules.FoodRecipes).register(TableDetail)
+	requireModule(foodModules.SettingRecipes).register(TableDetail)
+	local EatNames = assert(loadstring(SOURCES["../services/ServerScriptService/DalbitFood/EatNames.luau"], "EatNames"))()
+	local missing = {}
+	for name, recipe in EatNames.RECIPE do
+		if TableDetail.recipe(recipe) == nil then
+			table.insert(missing, name)
+		end
+	end
+	table.sort(missing)
+	check(#missing == 0, "every EatNames.RECIPE is a TableDetail recipe"
+		.. (if #missing > 0 then " (not: " .. table.concat(missing, ", ") .. ")" else ""))
+	local A, H = KitM.Food.Detail.Attr, KitM.Food.Hand
+	local RECIPE = EatNames.RECIPE
+	local function visibleParts(model): number
+		local n = 0
+		for _, d in methods.GetDescendants(model) do
+			if BASEPART[d.ClassName] and d.Transparency < 1 then
+				n += 1
+			end
+		end
+		return n
+	end
+	local cases = {
+		{ "a banchan morsel", RECIPE.Morsel, { [A.Food] = 2 } },
+		{ "a plated dish's morsel", RECIPE.Morsel, { [A.FoodItem] = "Hotteok" } },
+		{ "a wrap", RECIPE.Wrap, {} },
+	}
+	for dish, class in KitM.Food.Table.SideGrillClass do
+		local attrs = { [A.Class] = class }
+		if dish == EatNames.KIND.Banchan then
+			attrs[A.Food] = H.KimchiBanchan
+		end
+		table.insert(cases, { "a side of " .. class, RECIPE.Side, attrs })
+	end
+	for _, case in cases do
+		local label, recipe, attrs = case[1], case[2], case[3]
+		attrs[A.Pivot] = CFrame.new(0, 0, 0)
+		attrs[A.Seed] = 3
+		local def = TableDetail.recipe(recipe)
+		local ok, laid = pcall(function()
+			return if def ~= nil then def.full(new("Model"), attrs) else nil
+		end)
+		check(ok and laid ~= nil and visibleParts(laid) > 0, label .. " laid on a plate builds with parts")
 	end
 end
 

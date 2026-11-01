@@ -495,7 +495,10 @@ test("target: holding a bottle, only glasses count", function()
 	local item, spot = HandTarget.heldUnder(list, dish, 2, 0, true, spots, {}, I.Bottle, 1)
 	eq(item, glass, "a ray on a dish falls through to the glass's footprint")
 	item, spot = HandTarget.heldUnder(list, dish, 0, 0, true, spots, {}, I.Bottle, 1)
-	truthy(item == nil and spot == nil, "over the dish: no item, and a plate spot doesn't take a bottle")
+	truthy(
+		item == nil and spot ~= nil and spot.id == "d1",
+		"over the dish: no glass, and the plate doesn't take a bottle: the nearest spot that does"
+	)
 	item, spot = HandTarget.heldUnder(list, nil, -2, 1, true, spots, {}, I.Bottle, 1)
 	truthy(item == nil and spot ~= nil and spot.id == "b1", "a spot with no glass: the spot")
 	local i = HandIntent.press({ kind = I.Bottle, utensil = U.None }, hitFrom(item, spot, nil))
@@ -509,10 +512,37 @@ test("target: holding a non-pourer over a glass, no pour", function()
 	local i = HandIntent.press({ kind = I.Glass, utensil = U.None }, hitFrom(item, spot, nil))
 	truthy(i.act == A.Place and i.id == "d1", "and places there")
 	item, spot = HandTarget.heldUnder(list, glass, 2, 0, true, spots, {}, I.Piece, 1)
-	truthy(item == nil and spot == nil, "food over the glass: nothing under it takes it")
+	truthy(item == nil and spot ~= nil and spot.id == "p1", "food over the glass: no glass, the nearest plate takes it")
 	i = HandIntent.press({ kind = I.Piece, utensil = U.Chopsticks }, hitFrom(item, spot, nil))
-	eq(i.act, nil, "no pour")
+	truthy(i.act == A.Place and i.id == "p1", "no pour: a Place on the plate")
 end)
+
+test(
+	"target: holding food, a click on the table top far from any plate lands on the nearest plate with room",
+	function()
+		local spots, _, _, list = pourTable()
+		local far: Spots.Spot =
+			{ id = "p2", kind = K.Plate, centre = { x = 6, z = 0 }, size = { x = 1, z = 1 }, capacity = 1 }
+		table.insert(spots, far)
+		local item, spot, at = HandTarget.heldUnder(list, nil, 2.5, 3, true, spots, {}, I.Morsel, 1)
+		truthy(item == nil and spot ~= nil and spot.id == "p1", "the nearer plate, beyond the spot radius")
+		truthy(at ~= nil and at.x == 0 and at.z == 0, "landing at its centre")
+		local i = HandIntent.press({ kind = I.Morsel, utensil = U.Chopsticks }, hitFrom(item, spot, at))
+		truthy(i.act == A.Place and i.key == "G1" and i.id == "p1", "the click places the morsel there")
+		local standing: { Spots.Standing } = {}
+		for _ = 1, spots[1].capacity do
+			table.insert(standing, { spot = "p1" })
+		end
+		_, spot = HandTarget.heldUnder(list, nil, 2.5, 3, true, spots, standing, I.Wrap, 1)
+		eq(spot and spot.id, "p2", "a full plate is passed over for one with room")
+		_, spot = HandTarget.heldUnder(list, nil, 2.5, 3, true, spots, {}, I.Glass, 1)
+		eq(spot and spot.id, "d1", "a glass falls back to the drink spot, never a plate")
+		item, spot, at = HandTarget.heldUnder(list, nil, 2.5, 3, false, spots, {}, I.Morsel, 1)
+		truthy(item == nil and spot == nil and at == nil, "off the table: nothing")
+		i = HandIntent.press({ kind = I.Morsel, utensil = U.Chopsticks }, hitFrom(item, spot, at))
+		truthy(i.act == nil and not i.tick, "a click off the table while holding is silent")
+	end
+)
 
 test("target: a glass under the cursor beats the near edge's mouth band", function()
 	local spots, glass, _, list = pourTable()

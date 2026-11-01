@@ -384,6 +384,7 @@ function Eat.connect(remotes: any, Tables: any, Setting: any): Api
 		TableItems = TableItems,
 		Hand = handModules.Hand,
 		Spots = handModules.Spots,
+		FoodModels = FoodModels,
 	})
 	local KIND, RECIPE = EatNames.KIND, EatNames.RECIPE
 	local handRules: EatHand.Rules = {

@@ -18,8 +18,9 @@
 -- - dip: the held piece or wrap touched to a Dip spot is Dipped (Hand.ATTR.Dipped) until it is eaten or goes back
 --   (a drop, Return or Place clears it, and a wrap).
 -- - wrap: a leaf on a Plate spot clicked with an empty hand folds with what stands on that spot (FoodActRules
---   .wrapContents) into a held Wrap (Hand.ATTR.Wrap, the contents' item keys); the leaf and its contents are hidden
---   while held and show again if the wrap goes back without being eaten (restore).
+--   .wrapContents) into a held Wrap (Hand.ATTR.Wrap, the contents' item keys; its hand kind Hand.ITEM.Wrap); the leaf
+--   and its contents are hidden while held and show again if the wrap goes back without being eaten (restore), or go
+--   when the hand's Place lays it on a plate as one Wrap entry.
 -- - spoon: a spoonful off the table's stew pot (Stew, Kit.Food.Stew); a pot that needs clearing posts ClearPot once.
 -- - stand: the held food goes back to its spot as its holder stands; a drink stays in the hand (C3).
 -- - scrapped: after a place onto a Scrap spot, a full dish (no room, Spots.room) posts EmptyScrap.
@@ -449,8 +450,16 @@ local function wrapAct(s: Shared): (char: Diner, leaf: Entry) -> (boolean, strin
 		world.hide(leaf, true)
 		local W = d.Hand.ITEM.Wrap
 		local item = world.item(leaf) or W
-		local rec: HeldRecord =
-			{ kind = W, item = item, recipe = world.recipeOf(leaf), model = inHand, source = leaf, bites = 0 }
+		-- the hand's kind too, so the hand's Place takes it (a Wrap entry on a plate, EatHand)
+		local rec: HeldRecord = {
+			kind = W,
+			item = item,
+			recipe = world.recipeOf(leaf),
+			model = inHand,
+			source = leaf,
+			bites = 0,
+			hand = W,
+		}
 		s.extras[char] = { rec = rec, wrap = contents }
 		ctx.hold(char, rec)
 		world.setHeld(char, item, W)
@@ -684,10 +693,20 @@ local function shared(ctx: Ctx, world: FoodWorld, deps: Deps?): Shared
 			return
 		end
 		extras[char] = nil
+		-- laid on a plate as one Wrap entry (the hand's Place): its leaf and contents are in it, and go
+		local laid = x.rec.laid ~= nil
 		for _, e in x.wrap do
-			world.hide(e, false)
+			if laid then
+				world.consume(e)
+			else
+				world.hide(e, false)
+			end
 		end
-		world.hide(x.rec.source, false)
+		if laid then
+			world.consume(x.rec.source)
+		else
+			world.hide(x.rec.source, false)
+		end
 	end
 	local s: Shared
 	s = {
