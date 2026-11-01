@@ -2,71 +2,74 @@
 -- Draws the table tablet's screen (brief 36 panel 12 and answer 18) on this client: TabletScreen.content placed by
 -- TabletLayout across the landscape screen, on a SurfaceGui of this client's own on the tablet's lit Screen part (its
 -- Top face). A brass frame rings the screen FrameInset in (Kit.Food.Tablet.FrameColor, Kit.Display.RingWidth thick,
--- FrameRadius round). In-world, so the type is the house sign type (PlaceWorldText) and the sizes are the spacing
--- system's px at the screen's own pixels per stud (TabletLayout.pixelsPerStud over the measured words: every tablet's
--- text one size). The header row's wordmark stands at its left and TABLE n at its right, quiet; MENU is a lit button
--- (Kit.Display's button face, its lit ring); the hint and the order line are quiet (the line cut at its end when it is
+-- FrameRadius round). In-world, so every text is HudText's in the world face (HudText.Face.World: LabelFont), and the
+-- sizes are the spacing system's px at the screen's own pixels per stud (TabletLayout.pixelsPerStud over the measured
+-- words: every tablet's text one size); the figure is HudText's Title size scaled to FigureSize. The header row's wordmark stands at its left and TABLE n at its right, quiet; MENU is a lit button
+-- (HudChips' lit row action, RowActionWidth wide, its label in the world face; a drawing only, not clickable: the
+-- tablet's prompt opens the MENU panel); the hint and the order line are quiet (the line cut at its end when it is
 -- longer than the block); the message and the figure are lit. While it shows, the screen's faint menu rows are hidden
 -- (no text over them).
--- The drawing seam: the glyph comes from the dependency `icon` (the shared drawn icon set, ReplicatedStorage.
--- DalbitPlayer.HudIcons, mapped from TabletScreen.GLYPH by the caller) at `glyphSize` px. With no `icon` the glyph's
--- column is left out and the words take the body: this module draws no glyph of its own.
+-- The glyph comes from the dependency `icon` (TabletScreenClient passes the shared drawn icon set, ReplicatedStorage.
+-- DalbitPlayer.HudIcons, mapped from TabletScreen.GLYPH) at `glyphSize` px. With no `icon` the glyph's column is left
+-- out and the words take the body: this module draws no glyph of its own.
 --
 --   TabletDraw.sizes(kit, deps) -> Fit   the layout's sizes and the widest fixed word (Fit: { S, widest }), once per
---                                     client. The button is Kit.Display.RowActionWidth wide; until Kit has it, as wide
---                                     as MENU and a chip's padding (warned once)
+--                                     client (it measures through HudText.width, which yields). The button is
+--                                     Kit.Display.RowActionWidth wide
 --   TabletDraw.new(screen, parent, kit, deps, fit) -> Drawn   screen: the tablet's Screen part; parent: the player's
 --                                     PlayerGui (the SurfaceGui is adorned to the screen); kit: Kit; deps: { icon?,
 --                                     glyphSize? }; fit: TabletDraw.sizes' result
 --   drawn.show(content)               draws `content` (TabletScreen.Content), replacing what was there
 --   drawn.destroy()                   removes the SurfaceGui and brings the faint rows back
 -- Values: Kit.Food.Tablet (GuiName, FrameColor, FrameInset, FrameRadius, FramePadding, Gap, FigureSize, FigureHeight,
--- MessageHeight and the words), Kit.Food.Models.Tablet.RowTransparency, Kit.Detail.SIGN_FONT (measuring), Kit.Display
--- (RowActionWidth, ChipPaddingX, Unit, LabelHeight, LabelTextSize, ChipHeight, ChipTextSize, MessageTextSize, Button,
--- ButtonTransparency, RingLit, RingLitTransparency, RingWidth).
+-- MessageHeight and the words), Kit.Food.Models.Tablet.RowTransparency, Kit.Display (RowActionWidth, LabelHeight,
+-- ChipHeight, TitleTextSize, RingWidth).
 -- ModuleScript at ReplicatedStorage.DalbitFood.TabletDraw. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/TabletDraw.luau in the project folder.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local FoodModelKit = require("./FoodModelKit")
-local PlaceWorldText = require("./PlaceWorldText")
 local TabletLayout = require("./TabletLayout")
 local TabletScreen = require("./TabletScreen")
 
+-- the player system's folder, its text helper and its shared chips, by name (their one definition here)
+local PLAYER =
+	table.freeze({ Folder = "DalbitPlayer", HudText = "HudText", HudChips = "HudChips", HudNames = "HudNames" })
+type HudTextT = typeof(require(ReplicatedStorage.DalbitPlayer.HudText))
+type HudChipsT = typeof(require(ReplicatedStorage.DalbitPlayer.HudChips))
+type HudNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.HudNames))
+local playerFolder = ReplicatedStorage:WaitForChild(PLAYER.Folder)
+local HudText = require(playerFolder:WaitForChild(PLAYER.HudText)) :: HudTextT
+local HudChips = require(playerFolder:WaitForChild(PLAYER.HudChips)) :: HudChipsT
+local HudNames = require(playerFolder:WaitForChild(PLAYER.HudNames)) :: HudNamesT
+
 local TabletDraw = {}
 
-export type Icon = (parent: GuiObject, glyph: TabletScreen.Glyph, px: number) -> GuiObject
+-- glyph: one of TabletScreen.GLYPH
+export type Icon = (parent: GuiObject, glyph: string, px: number) -> GuiObject
 export type Deps = { icon: Icon?, glyphSize: number? }
 export type Fit = { S: TabletLayout.Sizes, widest: number }
 export type Drawn = { show: (TabletScreen.Content) -> (), destroy: () -> () }
 
-local PART, ROLE = TabletLayout.PART, PlaceWorldText.ROLE
+local PART = TabletLayout.PART
+local Role, Size = HudText.Role, HudText.Size
 local CONTENT_NAME, FRAME_NAME = "Content", "Frame"
-local ROUND = UDim.new(0.5, 0)
 local CLEAR = 1
 
--- the lit button's width: the row action's (Kit.Display.RowActionWidth); until Kit has it, MENU's width and a chip's
--- padding, on the grid, with a warning
-local function buttonWidth(kit: any, measure: (string, number) -> number): number
-	local T, D = kit.Food.Tablet, kit.Display
-	if type(D.RowActionWidth) == "number" then
-		return D.RowActionWidth
-	end
-	warn("TabletDraw: Kit.Display.RowActionWidth is missing; the MENU button is sized from its word")
-	return math.ceil((measure(T.Menu, D.ChipTextSize) + 2 * D.ChipPaddingX) / D.Unit) * D.Unit
+-- a world text's width at a HudText size, scaled by `scale` (the figure's FigureSize over TitleTextSize)
+local function measure(text: string, size: string, scale: number?): number
+	return HudText.width(text, size, nil, HudText.Face.World) * (if scale ~= nil then scale else 1)
 end
 
 function TabletDraw.sizes(kit: any, deps: Deps): Fit
 	local T, D = kit.Food.Tablet, kit.Display
-	local function measure(text: string, px: number): number
-		return PlaceWorldText.width(text, px, kit.Detail.SIGN_FONT)
-	end
-	local buttonW = buttonWidth(kit, measure)
 	local S: TabletLayout.Sizes = {
 		frameInset = T.FrameInset,
 		edge = T.FrameInset + D.RingWidth + T.FramePadding,
 		headerH = D.LabelHeight,
 		gap = T.Gap,
 		glyph = if deps.icon ~= nil then deps.glyphSize else nil,
-		buttonW = buttonW,
+		buttonW = D.RowActionWidth,
 		buttonH = D.ChipHeight,
 		hintH = D.LabelHeight,
 		messageH = T.MessageHeight,
@@ -75,11 +78,11 @@ function TabletDraw.sizes(kit: any, deps: Deps): Fit
 	}
 	-- the words every screen shows whatever the order: the order line is cut to the block instead
 	local widest = math.max(
-		buttonW,
-		measure(T.TapToOrder, D.LabelTextSize),
-		measure(T.OnItsWay, D.MessageTextSize),
-		measure(T.ThankYou, D.MessageTextSize),
-		measure(T.Total, T.FigureSize)
+		D.RowActionWidth,
+		measure(T.TapToOrder, Size.Label),
+		measure(T.OnItsWay, Size.Message),
+		measure(T.ThankYou, Size.Message),
+		measure(T.Total, Size.Title, T.FigureSize / D.TitleTextSize)
 	)
 	return { S = S, widest = widest }
 end
@@ -146,49 +149,47 @@ function TabletDraw.new(screen: BasePart, parent: Instance, kit: any, deps: Deps
 		return f
 	end
 
-	-- the lit MENU button: the button face, fully round, its lit ring, its word lit
+	-- a world text filling its box, one row, cut at its end
+	local function words(f: Frame, text: string, size: string, role: string, align: Enum.TextXAlignment?): TextLabel
+		local label =
+			HudText.new("TextLabel", f, { text = text, size = size, role = role, face = HudText.Face.World }) :: TextLabel
+		label.Size = UDim2.fromScale(1, 1)
+		label.TextTruncate = Enum.TextTruncate.AtEnd
+		label.TextXAlignment = if align ~= nil then align else Enum.TextXAlignment.Center
+		return label
+	end
+
+	-- the lit MENU button: HudChips' lit row action (RowActionWidth by ChipHeight, the box's own size) with its label in
+	-- the world face; a drawing, so it takes no input (the tablet's prompt opens the MENU panel)
 	local function button(f: Frame, text: string)
-		f.BackgroundColor3 = D.Button
-		f.BackgroundTransparency = D.ButtonTransparency
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = ROUND
-		corner.Parent = f
-		local ring = Instance.new("UIStroke")
-		ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		ring.Color = D.RingLit
-		ring.Transparency = D.RingLitTransparency
-		ring.Thickness = D.RingWidth
-		ring.Parent = f
-		PlaceWorldText.new(f, D, { text = text, px = D.ChipTextSize })
+		local chip = HudChips.chip(f, {
+			kind = HudNames.ChipKind.RowAction,
+			state = HudNames.State.Lit,
+			text = text,
+			face = HudText.Face.World,
+		})
+		chip.root.Interactable = false
 	end
 
 	-- one part's drawing in its box
 	local function part(f: Frame, box: TabletLayout.Box, c: TabletScreen.Content)
 		local p = box.part
 		if p == PART.Wordmark then
-			PlaceWorldText.new(
-				f,
-				D,
-				{ text = c.wordmark, px = D.LabelTextSize, role = ROLE.Secondary, align = Enum.TextXAlignment.Left }
-			)
+			words(f, c.wordmark, Size.Label, Role.Secondary, Enum.TextXAlignment.Left)
 		elseif p == PART.TableName and c.tableName ~= nil then
-			PlaceWorldText.new(
-				f,
-				D,
-				{ text = c.tableName, px = D.LabelTextSize, role = ROLE.Secondary, align = Enum.TextXAlignment.Right }
-			)
+			words(f, c.tableName, Size.Label, Role.Secondary, Enum.TextXAlignment.Right)
 		elseif p == PART.Glyph and c.glyph ~= nil and deps.icon ~= nil then
 			deps.icon(f, c.glyph, box.w)
 		elseif p == PART.Button and c.button ~= nil then
 			button(f, c.button)
 		elseif p == PART.Hint and c.hint ~= nil then
-			PlaceWorldText.new(f, D, { text = c.hint, px = D.LabelTextSize, role = ROLE.Secondary })
+			words(f, c.hint, Size.Label, Role.Secondary)
 		elseif p == PART.Message and c.message ~= nil then
-			PlaceWorldText.new(f, D, { text = c.message, px = D.MessageTextSize })
+			words(f, c.message, Size.Message, Role.Primary)
 		elseif p == PART.Sub and c.sub ~= nil then
-			PlaceWorldText.new(f, D, { text = c.sub, px = D.LabelTextSize, role = ROLE.Secondary })
+			words(f, c.sub, Size.Label, Role.Secondary)
 		elseif p == PART.Figure and c.figure ~= nil then
-			PlaceWorldText.new(f, D, { text = c.figure, px = T.FigureSize })
+			HudText.scale(words(f, c.figure, Size.Title, Role.Primary), T.FigureSize / D.TitleTextSize)
 		end
 	end
 

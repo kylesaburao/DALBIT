@@ -24,8 +24,63 @@ user asks the director to stop, or before the session ends or compacts.
 - **Subagent budget (the user):** 20 at once: b2 7, b3 6, b5 4, b4 2, b1 1 (b1 lent one to b2).
 - **New rules this session:** heavy runs once per merge candidate, implementers run none (BUILDER.md "Heavy runs");
   builders are ephemeral, future briefs name areas (DIRECTOR.md); Screen UI rules follow the HUD spec (rules.md).
-- **Next session:** brief 37 (food and drinks as tools, the plate bug; 33 answers), every deferred Play check
-  (each builder's file), and the HUD look review with captures for the user.
+- **Next session:** brief 37 (food and drinks as tools, the plate bug; 101 answers), every deferred Play check
+  (each builder file), and the HUD look review with captures for the user.
+- **Bug deferred to next session, first before brief 37 (the user, 2026-11-01: "No, defer for next session";
+  "Generalize the cannot pick up bug"; fix it "First, on its own"), food and ordering area (DalbitFood):** served
+  food or drink can't be picked up and shows no hover outline. Treat it as general, not one place: every item the
+  hand should target, at every serving spot (grill tables, the main floor's outdoor terrace tables, ECLIPSE, bars,
+  lounges, carts, the Sky Garden), and every item kind. The user's reports: "at the outdoor hallway in main floor, I
+  ordered cloudline bingsu but I'm unable to pick it up, and there's no hover animation over it" (capture: a terrace
+  table under a slatted canopy, the bingsu on a white plate at the centre, no outline) and "I saw the same issue in
+  ECLIPSE club where I ordered a drink, but I can't pick it up". Suspects: brief 35's cursor targeting (main
+  62b54e60: HandTarget.under, HandScene.pickableOf), how served items register as hand targets outside the grill
+  tables (TableItems entries, DalbitBars SeatServe), and brief 22 item 48 (Sky Garden hotteok arriving as empty
+  plates). The fix comes with an offline test per serving path that fails before it.
+
+- **Bug deferred to next session (the user, 2026-11-01), NPCs and staff area (`studio/npc`) with food
+  (DalbitFood):** "I'm seeing a server's tray flying around the map \"spazzing out\"". A server's tray moves wildly
+  across the map instead of riding in the server's hands. Code to start from: `studio/npc/TrayCarry.luau` (open
+  item in the NPCs builder file: TrayCarry checks), `FoodBus.trayFor`, `LifeJobs`, and DalbitFood's `FoodTray`.
+  Suspects: the tray's weld or attachment to the server breaking (a physics-simulated tray left unanchored and
+  unowned), the tray outliving its server or job, or network ownership of the tray. The fix comes with an offline
+  test of the carry and hand-off states.
+
+- **Bug deferred to next session (the user, 2026-11-01), food and ordering area (DalbitFood), in the published
+  game:** "When picking up a drink and clicking on my character head (the current shipped code), I can keep clicking
+  the drink to my character and the drink never disappears or seems to get consumed. Therefore, I have to reset my
+  character to clear the picked up drink". The user: it "might be fixed automatically in brief 37" (sips become a
+  tool's click, answers 2, 8, 23 and 74); still, brief 37's tests must show a drink empties after its sips and
+  leaves the hand as an empty tool, and if brief 37 doesn't land first, fix the shipped sip path on its own.
+
+- **Bug deferred to next session (the user, 2026-11-01), tipsy (`studio/player` Tipsy and TipsyTracker), in the
+  published game:** "Im also play testing in shipped game and the tipsy/drunk state never seems to go away". The level
+  should drop one step per Kit.Food.Tipsy.DecayPeriod (180 s) without a counted drink. First suspect: the endless
+  drink bug above, where repeated clicks on a never-emptying drink each count as a drink and keep resetting the decay;
+  check also that the decay runs at all (client Tipsy.luau reads DecayPeriod) and survives a reset. Offline test: a
+  level with no drinks falls to sober on schedule.
+
+- **Feature for next session (the user, 2026-11-01), celebrity visits (DalbitCeleb photocards) with the MOON album
+  (DalbitProfile) and the held card:** "The photo card UI and the photocard itself should show the person of the
+  photocard, similar to the 3d rendering in the menu and stores". The album's card (brief 36 panel 08) and the
+  physical photocard show that celebrity's real look as a 3D render, the way the menu and shop cards show their item
+  in a ViewportFrame (MenuCard, MenuCardModel); the look comes from the celebrity's looks (DalbitCeleb looks). This
+  replaces brief 36 answer 11's "cards keep their current art". The user: "the photocard itself should be
+  \"futuristic\", it renders the person as well". Interview answers (the user, 2026-11-01):
+  1. A 3D portrait inside each card's own design: every card keeps its style, its picture area shows the celebrity's
+     real 3D look; the drawn portraits go.
+  2. Head and shoulders, a classic idol photocard crop.
+  3. A signature still pose each (a finger heart, a chef's crossed arms, a DJ's hand on headphones), from existing
+     animations.
+  4. The front shows the person; the back keeps its design and signature.
+  5. Futuristic: a living glass card. A thin glass card whose face is a screen: the person moves gently in their pose
+     (a short idle loop), with a faint shimmer as the card tilts.
+  6. Each celebrity's design is kept as the screen's glowing frame and type around the living portrait.
+  7. The MOON album shows the same living card, moving the same way, turning when hovered like the shop cards.
+  8. Held out, everyone nearby sees the living portrait.
+  9. The idle loop: breathing, a blink and a slight shift within the signature pose, looping every few seconds.
+  10. No rarity: one card per celebrity or member, all equal.
+  11. Reduce motion: the person still and no tilt shimmer.
 
 ## Previous live state (2026-11-01, end of the unattended session)
 

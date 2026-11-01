@@ -1,4 +1,4 @@
--- Offline test of the lift HUD's layout and glyphs, the one lift arrow's geometry and motion, the car number's pulse and
+-- Offline test of the lift HUD's layout and its arrow's trail (studio/lifts/client/LiftHudLayout.luau), the one lift arrow's geometry and motion, the car number's pulse and
 -- the displays' floor readout and the 3D displays' and call LEDs' one-row layouts (the pure module
 -- studio/lifts/client/LiftGui.luau), and of the house spacing system it is drawn on, on Kit's own values (Kit.Lifts.Hud,
 -- Kit.Lifts.Display and Kit.Display): the px at a landscape phone (844 x 390) and a desktop (1920 x 1080), every box
@@ -8,6 +8,7 @@
 --     python3 studio/gates/luau_bundle.py studio/lifts/tests/hud.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local LiftGui = require("../client/LiftGui")
+local LiftHudLayout = require("../client/LiftHudLayout")
 
 local planSrc, kitSrc = ...
 assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
@@ -115,19 +116,24 @@ local function box(x, y, w, h)
 end
 
 -- The screens: the viewport (which sets the scale) and the topbar's inset over it (Roblox's, not a Kit value), so the
--- usable screen is the viewport less the inset. FLOORS: the live floors (G, 150, 151, 181). NUMBER_W and NAME_W: the
--- tests' own estimate of the widest floor number ("181") and English name ("SKY GARDEN") at ChipTextSize in GothamSSm
--- Medium (the client measures them with TextService).
+-- usable screen is the viewport less the inset. FLOORS: the live floors (G, 150, 151, 181). The widths are the tests'
+-- own estimates in the HUD face (Montserrat Medium, capitals about CAP_EM of the size wide; the client measures them
+-- with TextService): LABEL_W the widest floor chip's words ("181 SKY GARDEN") at ChipTextSize, FIGURE_W the widest
+-- figure a ride shows (three digits) at TitleTextSize, LOADING_W the loading word at ControlTextSize.
 local TOPBAR = 58
 local PHONE = { width = 844, view = 390 }
 local DESKTOP = { width = 1920, view = 1080 }
 local FLOORS = 4
-local NUMBER_W, NAME_W = 28, 90
--- the loading word (Kit.Lifts.Hud.LoadingText) at ChipTextSize: NAME_W's width a letter ("SKY GARDEN", 10 letters)
-local LOADING_W = math.ceil(#HUD.LoadingText * NAME_W / #"SKY GARDEN")
+local CAP_EM = 0.72
+local LABEL_W = math.ceil(#"181 SKY GARDEN" * CAP_EM * D.ChipTextSize)
+local FIGURE_W = math.ceil(3 * CAP_EM * D.TitleTextSize)
+local LOADING_W = math.ceil(#HUD.LoadingText * CAP_EM * D.ControlTextSize)
+-- the layout's Spec: Kit.Lifts.Hud's values and the Kit.Display values LiftGui.Look lacks
+local SPEC = setmetatable({ ButtonSize = D.ButtonSize, TitleTextSize = D.TitleTextSize, Hairline = D.Hairline },
+	{ __index = HUD })
 
 local function at(screen)
-	return LiftGui.place(screen.view, screen.view - TOPBAR, screen.width, FLOORS, NUMBER_W, NAME_W, D.TitleTextSize, HUD, D)
+	return LiftHudLayout.place(screen.view, screen.view - TOPBAR, screen.width, FLOORS, LABEL_W, FIGURE_W, SPEC, D)
 end
 
 -- ---------------------------------------------------------------- the spacing system
@@ -165,97 +171,86 @@ test("844 x 390: small, scale MinScale; 1920 x 1080: desktop, scale MaxScale", f
 	eq(desk.small, false, "desktop small")
 	eq(phone.scale, D.MinScale, "phone scale")
 	eq(desk.scale, D.MaxScale, "desktop scale")
-	eq(LiftGui.isSmall(0, HUD), false, "unmeasured")
+	eq(LiftHudLayout.isSmall(0, SPEC), false, "unmeasured")
 end)
 
-test("844 x 390: the 2x2 grid; every gap and margin the unit's, MinScale px", function()
-	local a = at(PHONE)
-	local l = a.layout
-	eq(l.columns, 2, "columns")
-	eq(l.rows, 2, "rows")
-	eq(l.cellW, 152, "a floor button's width (units)")
-	eq(l.doorW, l.cellW, "a door button as wide as a floor button")
-	eq(l.gridW, 2 * 152 + D.RowGap, "the grid's width")
-	eq(l.panelW, l.gridW + 2 * D.PanelPadding, "the panel's width")
-	eq(l.titleH, math.max(D.ChipHeight, D.TitleTextSize), "the title row: the larger of ChipHeight and the title's size")
-	eq(l.titleH % D.Unit, 0, "the title row on the Unit grid")
-	eq(l.panelH, 2 * D.PanelPadding + l.titleH + 2 * D.SectionGap + 3 * D.ChipHeight + D.RowGap, "the panel's height")
-	near(l.panelW * a.scale, 246.4, 1, "the panel's width (px)")
-	near(l.panelH * a.scale, 170.8, 1, "the panel's height (px)")
-	near(D.RowGap * a.scale, 5.6, 1, "a gap (px)")
-	near(D.ScreenMargin * a.scale, 11.2, 1, "the margin (px)")
-	near(a.left * a.scale, 11.2, 1, "the panel's left edge (px)")
-	near((a.screenH - a.top - l.panelH) * a.scale, HUD.SmallBottom * (PHONE.view - TOPBAR), 6, "its bottom (px)")
-end)
-
-test("1920 x 1080: one column, centred; every gap and margin the unit's, MaxScale px", function()
+test("1920 x 1080: the spec's panel, Width wide, one column, centred, at the left edge", function()
 	local a = at(DESKTOP)
 	local l = a.layout
 	eq(l.columns, 1, "columns")
 	eq(l.rows, FLOORS, "rows")
-	eq(l.doorW, (l.cellW - D.RowGap) / 2, "a door button: half the column less half a gap")
-	near(l.panelW * a.scale, 268.8, 1, "the panel's width (px)")
-	near(l.panelH * a.scale, 464.8, 1, "the panel's height (px)")
-	near(D.RowGap * a.scale, 11.2, 1, "a gap (px)")
+	eq(l.panelW, HUD.Width, "the panel's width")
+	eq(l.contentW, HUD.Width - 2 * D.PanelPadding, "the content's width")
+	eq(l.cellW, l.contentW, "a floor chip fills the content's width")
+	eq(l.titleH, D.TitleTextSize, "the title row: TitleTextSize tall")
+	local floorsH = FLOORS * D.ChipHeight + (FLOORS - 1) * D.RowGap
+	eq(l.floorsH, floorsH, "the floors' block")
+	eq(l.panelH, 2 * D.PanelPadding + D.TitleTextSize + 4 * D.SectionGap + 2 * D.Hairline + floorsH + D.ButtonSize,
+		"the panel's height")
+	near(l.panelW * a.scale, HUD.Width * D.MaxScale, 6, "the panel's width (px)")
+	near(a.left, D.ScreenMargin, 9, "ScreenMargin from the left edge (units)")
 	near(a.top + l.panelH / 2, a.screenH / 2, 9, "centred in the usable height (units)")
 end)
 
-test("both screens: every px gap is the other's times MaxScale / MinScale", function()
-	local phone, desk = at(PHONE), at(DESKTOP)
-	for _, name in Kit.DisplayGrid do
-		near(D[name] * desk.scale / (D[name] * phone.scale), D.MaxScale / D.MinScale, 9, name)
-	end
+test("844 x 390: the 2-column small layout, standing on its bottom reserve or held ScreenMargin under the top", function()
+	local a = at(PHONE)
+	local l = a.layout
+	eq(l.columns, HUD.SmallColumns, "columns")
+	eq(l.rows, math.ceil(FLOORS / HUD.SmallColumns), "rows")
+	truthy(l.panelW >= HUD.Width, "the panel at least Width wide")
+	truthy(l.cellW >= LABEL_W + 2 * D.ChipPaddingX - EPS, "a chip holds its words ChipPaddingX in")
+	local bottom = a.screenH * (1 - HUD.SmallBottom)
+	truthy(math.abs(a.top + l.panelH - bottom) < 1e-6 or math.abs(a.top - D.ScreenMargin) < 1e-6,
+		"on its reserve, or ScreenMargin under the top")
+	truthy(a.top + l.panelH <= a.screenH - D.ScreenMargin + EPS, "ScreenMargin over the bottom")
+	near(a.left * a.scale, D.ScreenMargin * D.MinScale, 6, "the panel's left edge (px)")
 end)
 
 -- every box of the panel on `screen`, each checked inside its parent with its clearance
 local function boxes(screen, where: string)
 	local a = at(screen)
 	local l = a.layout
-	local pad, chipH, chipPad, gap = D.PanelPadding, D.ChipHeight, D.ChipPaddingX, D.RowGap
-	local scr = box(0, 0, a.screenW, a.screenH)
-	local panel = box(a.left, a.top, l.panelW, l.panelH)
-	inside(panel, scr, D.ScreenMargin, where .. " the panel on the screen")
+	local pad, gap, section = D.PanelPadding, D.RowGap, D.SectionGap
+	inside(box(a.left, a.top, l.panelW, l.panelH), box(0, 0, a.screenW, a.screenH), D.ScreenMargin,
+		where .. " the panel on the screen")
 	local inner = box(0, 0, l.panelW, l.panelH)
-	local title = box(pad, pad, l.gridW, l.titleH)
-	local floors = box(pad, pad + l.titleH + D.SectionGap, l.gridW, l.floorsH)
-	local doors = box(pad, floors.y + l.floorsH + D.SectionGap, l.gridW, chipH)
-	for _, b in { { title, "title" }, { floors, "floors" }, { doors, "door row" } } do
-		inside(b[1], inner, pad, where .. " the " .. b[2] .. " in the panel")
+	local title = box(pad, l.titleY, l.contentW, l.titleH)
+	local ruleTop = box(pad, l.ruleTopY, l.contentW, D.Hairline)
+	local floors = box(pad, l.floorsY, l.contentW, l.floorsH)
+	local ruleBottom = box(pad, l.ruleBottomY, l.contentW, D.Hairline)
+	local doors = box(pad, l.doorsY, l.contentW, l.disc)
+	local stack = { title, ruleTop, floors, ruleBottom, doors }
+	for i, b in stack do
+		inside(b, inner, pad, where .. " section " .. i .. " in the panel")
+		if i > 1 then
+			local prev = stack[i - 1]
+			near(b.y - (prev.y + prev.h), section, 9, where .. " SectionGap over section " .. i)
+		end
 	end
-	eq(doors.y + chipH + pad, l.panelH, where .. " the panel ends PanelPadding under the door row")
-	-- the title's figure and the arrow's glide, ChipPaddingX in from the title's ends and clear of each other
-	local titleRow = box(0, 0, l.gridW, l.titleH)
-	local figure = box(chipPad, 0, l.gridW - 2 * chipPad - l.arrowW, l.titleH)
-	local arrowCell = box(l.gridW - chipPad - l.arrowW, 0, l.arrowW, l.titleH)
-	inside(box(figure.x, figure.y, figure.w, 0), box(chipPad, 0, l.gridW - 2 * chipPad, l.titleH), 0, where .. " figure")
-	truthy(figure.x + figure.w <= arrowCell.x + EPS, where .. " the figure clear of the arrow")
-	truthy(D.TitleTextSize <= l.titleH, where .. " the figure's text within the title's height")
-	-- the loading word in the figure's place at ChipTextSize (LiftClient), estimated as NAME_W's width a letter
-	truthy(LOADING_W <= figure.w, string.format("%s %s (about %d) fits the figure's %d", where, HUD.LoadingText,
-		LOADING_W, figure.w))
-	inside(arrowCell, titleRow, 0, where .. " the arrow's cell in the title")
-	truthy(chipPad > 0, "ChipPaddingX clears the title's ends")
-	-- the floor buttons: one size, RowGap apart, inside the grid; their labels ChipPaddingX in, clear of each other
-	local grid = box(0, 0, l.gridW, l.floorsH)
+	eq(doors.y + l.disc + pad, l.panelH, where .. " the panel ends PanelPadding under the discs")
+	-- the title: the widest figure, SectionGap, the arrow's cell; LOADING at ControlTextSize in the figure's place
+	truthy(FIGURE_W + section <= l.arrowX + EPS, where .. " the figure SectionGap clear of the arrow")
+	inside(box(l.arrowX, 0, l.arrowW, l.titleH), box(0, 0, l.contentW, l.titleH), 0, where .. " the arrow's cell")
+	truthy(LOADING_W <= l.contentW, string.format("%s %s (about %d) fits the row's %d", where, HUD.LoadingText,
+		LOADING_W, l.contentW))
+	-- the floor chips: one size, RowGap apart, inside the block, their words ChipPaddingX in
+	local grid = box(0, 0, l.contentW, l.floorsH)
 	for s = 1, FLOORS do
-		local x, y, w, h = LiftGui.slot(l, s, D)
-		eq(w, l.cellW, where .. " slot " .. s .. "'s width")
-		eq(h, chipH, where .. " slot " .. s .. "'s height")
-		inside(box(x, y, w, h), grid, 0, where .. " slot " .. s .. " in the grid")
+		local x, y, w, h = LiftHudLayout.slot(l, s, D)
+		eq(h, D.ChipHeight, where .. " slot " .. s .. "'s height")
+		inside(box(x, y, w, h), grid, 0, where .. " slot " .. s .. " in the block")
+		truthy(LABEL_W + 2 * D.ChipPaddingX <= w + EPS, where .. " slot " .. s .. " holds its words")
 		for o = s + 1, FLOORS do
-			local ox, oy = LiftGui.slot(l, o, D)
+			local ox, oy = LiftHudLayout.slot(l, o, D)
 			local apart = math.abs(ox - x) >= w + gap - EPS or math.abs(oy - y) >= h + gap - EPS
 			truthy(apart, where .. " slots " .. s .. " and " .. o .. " a RowGap apart")
 		end
-		local button = box(0, 0, w, h)
-		local number = box(chipPad, 0, NUMBER_W, h)
-		local name = box(chipPad + NUMBER_W + gap, 0, w - (2 * chipPad + NUMBER_W + gap), h)
-		inside(box(number.x, 0, number.w, 0), box(chipPad, 0, w - 2 * chipPad, h), 0, where .. " the number")
-		inside(box(name.x, 0, NAME_W, 0), box(chipPad, 0, w - 2 * chipPad, h), 0, where .. " the name")
-		truthy(number.x + number.w + gap <= name.x + EPS, where .. " the number a RowGap clear of the name")
-		inside(box(chipPad, (h - D.ChipTextSize) / 2, w - 2 * chipPad, D.ChipTextSize), button, 0,
-			where .. " a label's text in its button")
 	end
+	-- the discs: ButtonSize, SectionGap apart, centred in the row
+	eq(l.disc, D.ButtonSize, where .. " a disc's diameter")
+	near(l.discX[2] - (l.discX[1] + l.disc), section, 9, where .. " the discs SectionGap apart")
+	near(l.discX[1], l.contentW - (l.discX[2] + l.disc), 9, where .. " the discs centred")
+	inside(box(l.discX[1], 0, l.disc, l.disc), box(0, 0, l.contentW, l.disc), 0, where .. " door open")
 	return a
 end
 
@@ -264,46 +259,39 @@ test("844 x 390 and 1920 x 1080: nothing touches its parent's edge", function()
 	boxes(DESKTOP, "1920 x 1080:")
 end)
 
--- ---------------------------------------------------------------- the glyphs
--- a bar's half extents across and down: its straight part's projection and its round cap's radius
-local function extent(b): (number, number)
-	local r = math.rad(b.rotation)
-	local half = (b.length - D.GlyphWeight) / 2
-	return math.abs(math.cos(r)) * half + D.GlyphWeight / 2, math.abs(math.sin(r)) * half + D.GlyphWeight / 2
-end
+test("the floor chip's words: its number and its English name", function()
+	eq(LiftHudLayout.label("181", "Sky Garden"), "181 Sky Garden", "number and name")
+	eq(LiftHudLayout.label("G", ""), "G", "no name")
+end)
 
--- every bar of `bars` inside a box w x h centred on the glyph's centre, `dy` down
-local function within(bars, w: number, h: number, dy: number, what: string)
-	for i, b in bars do
-		local ex, ey = extent(b)
-		truthy(math.abs(b.x) + ex <= w / 2 + EPS, what .. " bar " .. i .. " inside the width")
-		truthy(math.abs(b.y + dy) + ey <= h / 2 + EPS, what .. " bar " .. i .. " inside the height")
-	end
-end
+-- ---------------------------------------------------------------- the title arrow
+test("the HUD arrow: ArrowInk of ArrowSize tall, its glide inside the title row, its cell ArrowSize wide", function()
+	local l = at(DESKTOP).layout
+	near(l.arrowH, HUD.ArrowSize * HUD.ArrowInk, 9, "the triangle's height")
+	eq(l.arrowW, math.max(HUD.ArrowSize, LiftGui.width(l.arrowH, D)), "the cell's width")
+	truthy(LiftGui.width(l.arrowH, D) <= l.arrowW + EPS, "the triangle inside its cell's width")
+	truthy(l.arrowH * (1 + D.ArrowGlide) <= l.titleH + EPS, "the arrow and its glide inside the title row")
+end)
 
-test("the HUD arrow: its box and its glide inside the title row", function()
-	for _, screen in { PHONE, DESKTOP } do
-		local l = at(screen).layout
-		local tri = LiftGui.triangle(l.arrow, 1, D)
-		eq(tri.w, l.arrowW, "the arrow's width is the layout's")
-		near(l.arrow * (1 + D.ArrowGlide), D.ChipHeight, 9, "the arrow and its glide fill the title's height")
+test("the HUD arrow's trail: two copies behind it, fading, the arrow last at full", function()
+	for _, dir in { 1, -1 } do
+		local steps = LiftHudLayout.trail(dir, SPEC)
+		eq(#steps, 3, "copies")
+		eq(steps[3].offset, 0, "the arrow at its rest")
+		eq(steps[3].strength, 1, "the arrow at full")
+		eq(steps[2].offset, dir * HUD.TrailNear, "the near copy behind it")
+		eq(steps[1].offset, dir * HUD.TrailFar, "the far copy behind it")
+		eq(steps[2].strength, HUD.TrailNearStrength, "the near copy's strength")
+		eq(steps[1].strength, HUD.TrailFarStrength, "the far copy's strength")
+		truthy(steps[1].strength < steps[2].strength and steps[2].strength < 1, "fading with distance")
+		truthy(math.abs(steps[1].offset) > math.abs(steps[2].offset), "the far copy farther")
 	end
 end)
 
-test("the door symbols: a bar and two chevrons, out for open, in for close, inside their buttons", function()
-	for _, screen in { PHONE, DESKTOP } do
-		local l = at(screen).layout
-		for _, open in { true, false } do
-			local bars, w = LiftGui.door(l.door, D.GlyphWeight, open)
-			eq(#bars, 5, "bars")
-			within(bars, w, l.door, 0, if open then "open" else "close")
-			truthy(w <= l.doorW - 2 * D.ChipPaddingX + EPS, "the symbol ChipPaddingX inside its button")
-			truthy(l.door <= D.ChipHeight - 2 * D.RowGap + EPS, "the symbol a RowGap inside its button's height")
-			-- the right chevron's arms open toward the bar when it points out (open), away when it points in
-			local right = bars[4]
-			local leftmost = right.x - extent(right)
-			truthy(leftmost > D.GlyphWeight / 2 + EPS, "the chevrons clear of the centre bar")
-		end
+test("both screens: every px gap is the other's times MaxScale / MinScale", function()
+	local phone, desk = at(PHONE), at(DESKTOP)
+	for _, name in Kit.DisplayGrid do
+		near(D[name] * desk.scale / (D[name] * phone.scale), D.MaxScale / D.MinScale, 9, name)
 	end
 end)
 
