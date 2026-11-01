@@ -10,13 +10,13 @@ checklist in the brief that asked for this run. Then follow this list.
 
 **Before the run**
 - **The runner is a fresh Sonnet subagent with a short brief.** Never continue an earlier prep or
-  investigation agent, and never use Opus for a Play run. The brief holds the checklist, the test place, the
-  commit, and any prepared chunk files to load.
+  investigation agent, and never use Opus for a Play run. The brief holds the checklist, the test place, and any
+  prepared chunk files to load.
 - **Is a Play run worth it?** Only for what offline tests can't show: client feel, replication, NPC paths in
   the real building, integration. Anything else is proved by offline tests.
 - **Which place:** your assigned test place, picked by placeId from `list_roblox_studios`, never by name or
-  position. MOONLIGHT only for a turn's one short smoke check. The director has moved the checkout; you
-  never do.
+  position. MOONLIGHT only for a turn's one short smoke check. The place is already synced for you; a Play
+  test never touches git, Rojo or checkouts.
 
 **During the run**
 - Every `execute_luau` call stays short, a few seconds at most, with no long `task.wait` inside. For
