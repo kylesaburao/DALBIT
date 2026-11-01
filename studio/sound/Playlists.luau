@@ -49,13 +49,31 @@
 -- zone and reason for a verb that isn't one or a pick with no track.
 -- For the STAFF panel (which can't rely on the players, as they stream), ReplicatedStorage.SoundSync carries each
 -- zone's Track_<zone> (the key playing), Paused_<zone> (true while paused) and List_<zone> (its list, comma-joined).
+-- Names: the Building's tree from PlaceNames (Root, Building, SoundPrefix) and BuildNames.Sound.Folder; its own from
+-- DalbitSound's SoundNames.
 -- ModuleScript at ServerScriptService.DalbitSound.Playlists; the Script beside it calls start().
 -- Mirror of studio/sound/Playlists.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
+-- the kit's modules' types from their static paths; the runtime requires below wait for them by name
+type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
+type PlaceNamesT = typeof(require(ServerStorage.DalbitBuild.PlaceNames))
+type BuildNamesT = typeof(require(ServerStorage.DalbitBuild.BuildNames))
+
+-- the names this module needs before it has the names tables: the kit's folder (PlaceNames.Build owns it) and its
+-- names modules
+local BOOT = table.freeze({
+	Build = "DalbitBuild",
+	PlaceNames = "PlaceNames",
+	BuildNames = "BuildNames",
+})
+
+local build = ServerStorage:WaitForChild(BOOT.Build)
+local P = require(build:WaitForChild(BOOT.PlaceNames)) :: PlaceNamesT
+local B = require(build:WaitForChild(BOOT.BuildNames)) :: BuildNamesT
+local Kit = require(build:WaitForChild(P.Kit)) :: KitT
 local N = require(ReplicatedStorage.DalbitSound.SoundNames)
 type TransportT = typeof(require(ReplicatedStorage.DalbitSound.Transport))
 type ShuffleT = typeof(require(script.Parent.Shuffle))
@@ -288,13 +306,13 @@ function Playlists.start()
 	sync:SetAttribute(N.Attr.Tolerance, S.Sync.tolerance)
 	sync.Parent = ReplicatedStorage
 	config = sync
-	local sound = workspace:WaitForChild("Dalbit"):WaitForChild("Building"):WaitForChild("Sound")
+	local sound = workspace:WaitForChild(P.Root):WaitForChild(P.Building):WaitForChild(B.Sound.Folder)
 	for name, list in S.Playlists do
 		assert(
 			table.find(S.Zones[name].sounds, list[1]),
 			"Kit.Sound.Playlists." .. name .. ": its first key names no player"
 		)
-		local player = sound:WaitForChild("Sound_" .. name):WaitForChild(list[1]) :: AudioPlayer
+		local player = sound:WaitForChild(P.SoundPrefix .. name):WaitForChild(list[1]) :: AudioPlayer
 		local built = { asset = player.Asset, volume = player.Volume }
 		player.Looping = false
 		-- the zone first, so a reader that finds the player by its tag (MusicState) knows its zone at once

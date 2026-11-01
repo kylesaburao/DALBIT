@@ -89,8 +89,8 @@
 -- screen comes back over Panel.TeleportFadeIn. A refusal fires nothing.
 -- The staff tools (phase 5q, README section 15), through the same `request` and its checks, each value read by
 -- ServerScriptService.DalbitSky.StaffRules (anything it can't read is dropped): ("Music", "<zone> Skip|Pause|Resume"
--- or "<zone> Pick <key>", a Kit.Sound.Staff zone and a key on its list in force) calls the zone playlists' module
--- (ServerScriptService.DalbitSound.Playlists; nothing where it is absent); ("Crowd", Low|Normal|Busy) writes the
+-- or "<zone> Pick <key>", a Kit.Sound.Staff zone and a key on its list in force) calls the zone playlists' staff
+-- entry point (ServerScriptService.DalbitSound.Playlists.staff(verb, zone, key); nothing where it is absent); ("Crowd", Low|Normal|Busy) writes the
 -- crowd level's attribute on ReplicatedStorage.<Kit.Npc.Crowd folder>.<name>, which the NPCs' server makes and owns
 -- (nothing where it is absent), ending the event mode first while it is on (StaffRules.crowd: what it kept is put
 -- back, with the crowd at that level), so the levels and the event are one choice; ("Banner", text) folds the text onto one line of at most Banner.Max characters,
@@ -126,6 +126,9 @@
 -- The drone light show (SkyDrones, brief 34): every EventNights.tick the server hands the night and the count's place
 -- to SkyDrones, which starts an event night's own show at the night's middle (SkyNames.Attr's DronesStart and
 -- DronesEnd); ("Drones", On), the panel's DRONES chip, and "/drones" (DroneConfig.Commands) start one now.
+-- ECLIPSE's LIGHTS cues (b4 features design section 1): ("Lights", kind), the panel's LIGHTS row, and "/lights <kind>"
+-- (LightsRow.Commands; any case), kind one of ReplicatedStorage.DalbitClub.ClubLightsNames.KINDS, go to the club's
+-- ServerScriptService.DalbitClub.ClubLights.request; never locked, so event nights take them too.
 -- Nothing the client sends is trusted. Setting Cue or RainCue in Studio's server view does the same for tests.
 -- Destroying this script removes SkySync (its RemoteEvent with it), the commands and the players' Staff.attribute.
 -- The checks and derived values are ServerScriptService.DalbitSky.SkyValues', the carriers SkyCarriers', the staff
@@ -149,6 +152,7 @@ local SkyDrones = require("./SkyDrones")
 local DroneConfig = require(ReplicatedStorage.DalbitSky.DroneConfig)
 local SkyStorm = require("./SkyStorm")
 local WeatherConfig = require(ReplicatedStorage.DalbitSky.WeatherConfig)
+local LightsRow = require(ReplicatedStorage.DalbitSky.LightsRow)
 local O, ATTR, REQ = N.Other, N.Attr, N.Request
 
 local DalbitBuild = ServerStorage:WaitForChild(O.DalbitBuild)
@@ -158,11 +162,15 @@ type ContextPlanApi = typeof(require(ServerStorage.DalbitContext.ContextPlan))
 type ContextApi = typeof(require(ServerStorage.DalbitContext.Context))
 type PlaylistsApi = typeof(require(ServerScriptService.DalbitSound.Playlists))
 type CelebApi = typeof(require(ServerScriptService.DalbitCeleb.Celeb))
+type ClubLightsNamesApi = typeof(require(ReplicatedStorage.DalbitClub.ClubLightsNames))
+type ClubLightsApi = typeof(require(ServerScriptService.DalbitClub.ClubLights))
 local Kit = require(DalbitBuild:WaitForChild(O.Kit)) :: KitApi
 local Plan = require(DalbitBuild:WaitForChild(O.Plan)) :: PlanApi
 local DalbitContext = ServerStorage:WaitForChild(O.DalbitContext)
 local CP = require(DalbitContext:WaitForChild(O.ContextPlan)) :: ContextPlanApi
 local Context = require(DalbitContext:WaitForChild(O.Context)) :: ContextApi
+local LightsNames =
+	require(ReplicatedStorage:WaitForChild(O.DalbitClub):WaitForChild(O.ClubLightsNames)) :: ClubLightsNamesApi
 
 type State = StaffRules.State
 type Mode = StaffRules.Mode
@@ -521,12 +529,13 @@ local function listOf(zone: string): { string }?
 	return if pl ~= nil then pl.list(zone) else nil
 end
 
--- The music verbs (request's entry point for "Music"): skip, pause, resume or pick on a staff zone (Kit.Sound.Staff)
+-- The music verbs (request's entry point for "Music"): skip, pause, resume or pick on a staff zone (Kit.Sound.Staff),
+-- through Playlists.staff, which warns of a call it can't make
 local function music(value: string)
 	local pl = playlists()
 	local zone, verb, key = StaffRules.music(value, M.zones, M.verbs, listOf)
 	if pl ~= nil and zone ~= nil and verb ~= nil then
-		pl[verb](zone, key)
+		pl.staff(verb, zone, key)
 	end
 end
 
@@ -729,6 +738,18 @@ local function visit(key: string, player: Player)
 	remote:FireClient(player, REQ.VisitAnswer, text)
 end
 
+-- The LIGHTS row (request's entry point for "Lights"): one of ClubLightsNames.KINDS (the target's `ok` checked it), to
+-- the club's ClubLights.request (ServerScriptService.DalbitClub), which publishes the cue and warns when it can't (its
+-- ClubLife missing); nothing where the module is absent (serverModule warned of it once). It is never locked: event
+-- nights take it too.
+local function lights(kind: string)
+	local module = serverModule(O.DalbitClub, LightsNames.Module.ClubLights)
+	if module ~= nil then
+		local clubLights = require(module :: ModuleScript) :: ClubLightsApi
+		clubLights.request(kind)
+	end
+end
+
 -- what a request may set: SkySync's attribute, the teleport or a staff tool; `ok` reads a request's value (nil if it
 -- isn't one), `chat` a chat command's words after its alias, and `set` is the one entry point that takes it (with the
 -- requesting player)
@@ -756,6 +777,7 @@ local targets: { [string]: Target } = {
 	[REQ.RainCue] = cues(rainCues, setRainCue),
 	[REQ.Teleport] = cues(floors, teleport),
 	[REQ.Crowd] = cues(crowdLevels, crowd),
+	[REQ.Lights] = cues(LightsNames.KINDS, lights),
 	[REQ.Music] = {
 		set = music,
 		ok = function(value: string): string?
@@ -860,10 +882,14 @@ local function command(name: string, attribute: string, alias: string)
 	c.Parent = TextChatService
 	table.insert(commands, c)
 end
--- each command's alias: Kit's (Kit.Atmosphere.Staff.commands), or the drone show's own (DroneConfig.Commands)
-local ownCommands: { [string]: string } = DroneConfig.Commands
+-- each command's alias: Kit's (Kit.Atmosphere.Staff.commands), or the sky's own (DroneConfig.Commands for the drone
+-- show, LightsRow.Commands for the LIGHTS row)
+local ownCommands: { [string]: string } = table.clone(DroneConfig.Commands)
+for name, alias in LightsRow.Commands :: { [string]: string } do
+	ownCommands[name] = alias
+end
 for name, attribute in N.Command :: { [string]: string } do
 	local alias = if A.Staff.commands[name] ~= nil then A.Staff.commands[name] else ownCommands[name]
-	assert(alias ~= nil, "SkyNames.Command: no Kit.Atmosphere.Staff.commands." .. name .. " or DroneConfig.Commands")
+	assert(alias ~= nil, "SkyNames.Command: no Kit.Atmosphere.Staff.commands." .. name .. " or a sky config's Commands")
 	command(name, attribute, alias)
 end

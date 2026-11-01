@@ -5370,9 +5370,9 @@ Kit.ClubLife = {
 	StartDancing = 2 / 3,       -- the share dancing at start (the user: about two thirds)
 	StartMin = 10,              -- seconds left at least at start, so nobody leaves at once
 	SpotSpacing = 4,            -- the grid between pit spots: a body width (about 2) plus elbow room
-	SpotInset = 2,              -- pit spots keep this far in from the pit floor's edge
 	SpotReach = 1.5,            -- arrived at a spot within this
-	AgentRadius = 2,            -- the path agent (at most 5, G1): fits the VIP ledge's 6-wide gap on 4-stud voxels
+	AgentRadius = 2,            -- the path agent (at most 5, G1): fits the VIP ledge's 6-wide gap on VoxelSize voxels
+	VoxelSize = 4,              -- studs per navmesh voxel: the grid PathfindingService builds its walkable area on
 	AgentHeight = Plan.AVATAR_H, -- the path agent's height, and NpcWalk's clearance and sight heights: a standing body
 	WalkSpeed = 8,              -- a stroll, slower than a player
 	MovingSpeed = 0.5,          -- above this speed the walk plays
@@ -5568,6 +5568,9 @@ Kit.ClubLife = {
 -- dims its ring to the Disabled text role's transparency, as its label
 Kit.displaySpacing(Kit.ClubLife.Client)
 Kit.ClubLife.Client.DisabledTransparency = Kit.Display.TextDisabledTransparency
+-- pit spots keep this far in from the pit floor's edge: the path agent's radius plus a voxel, so an edge spot stays on
+-- the walkable area the navmesh rounds to its voxels (ClubSpots.grid)
+Kit.ClubLife.SpotInset = Kit.ClubLife.AgentRadius + Kit.ClubLife.VoxelSize
 -- the event-only dancers while Event is true: as many again as the club's own, a full floor
 Kit.ClubLife.EventDancers = Kit.ClubLife.Dancers
 -- the moves: Dances is every set's in MoveOrder; Mix.Hype is the hard row without its club share
@@ -9246,6 +9249,10 @@ Kit.Npc.ArriveEntryWait = 5
 -- an arriving party not out of the lift by now (a lift call, its guests' entry, the doors' settle and a walk, each at
 -- its longest) is failed and removed, so none waits in Arrive for ever (seconds)
 Kit.Npc.ArriveLimit = Kit.Npc.LiftWait + Kit.Npc.ArriveEntryWait + Kit.Lifts.SettleHold + Kit.Npc.WalkPatience
+-- the longest a leaving party gathers in its floor's lift hall before it calls a lift without the guests still on
+-- their way (seconds; LifeLeave, HouseRules.lateGuests): two walks' patience, from a table across the floor and through
+-- a crowd. The guests still walking at it stay where they are and are removed with the party
+Kit.Npc.LeaveGatherLimit = 2 * Kit.Npc.WalkPatience
 -- the food loop's hooks in Life (phase 6b1): a seated guest whose table has no food on it chats where it would eat; a
 -- diner's grill gesture holds this many seconds before the next pick
 Kit.Npc.NoFoodAnim = "Chat"
@@ -9256,6 +9263,9 @@ Kit.Npc.GrillActTime = 3
 Kit.Npc.GrillAnim = { place = "TongsPlace", flip = "TongsFlip", take = "ScissorsCut", burn = { "BurnLaugh", "FanSmoke" } }
 Kit.Npc.FedEat = { "Eat", "SsamWrap", "ChopsticksPick" }
 Kit.Npc.FirstBite = "FirstBiteNod"
+-- a seated diner's poses between bites (brief 34, b3's SeatPoses; DinerPoses, LifePoses): at an activity pick the
+-- chance (0..1) it falls into a pose instead, and the seconds { min, max } it holds one before the next pick
+Kit.Npc.SeatPose = { Chance = 0.3, Hold = { 8, 16 } }
 Kit.Npc.StaffAct = { Order = "Tablet", Visit = "Tablet", Bill = "CheckPresent", Carry = "TraySetDown", Lift = "LiftLoad",
 	Unload = "LiftUnload" }
 -- the table's own jobs (6b3 contract C6; Service.TABLE_KINDS, posted through FoodBus.postJob): servers take them at the
@@ -9480,8 +9490,7 @@ Kit.Seats = {
 	Roots = { "Dalbit.Building", "DalbitDistrict", "DalbitContext.SkyGarden" },
 	Name = "SitPrompt",         -- the prompt's name in its seat, and its CollectionService tag (the clients find the
 	                            -- prompts by it: SeatClient)
-	-- the attribute of ReplicatedStorage.DalbitNpcs that SeatPrompts publishes Name in, for SeatClient (brief 28): a
-	-- seated player sees no sit prompt
+	-- unread: SeatPrompts and SeatClient take this attribute's name from NpcNames.Attr.SitPromptName
 	ClientAttribute = "SitPromptName",
 	ActionText = "SIT",
 	HoldDuration = 0,           -- seconds: a press, as the doors' and the lift call's prompts
@@ -9501,9 +9510,7 @@ Kit.Seats = {
 	-- seconds between SeatPrompts' looks at the roots for a swap, and the least between one player's presses (a press
 	-- sooner is ignored)
 	Tick = 0.5,
-	-- the Workspace folders of the NPCs' bodies (Life's house, ClubLife's crowd, the street's walkers): left out, with
-	-- every player's character, when the bench slide looks for room to stand by a seat (NpcWalk.clear), so a body in
-	-- the way does not hide a bench's open end
+	-- unread by the runtime: SeatPrompts' BODY_FOLDERS, with the house's from NpcNames.Inst.DalbitHouse
 	BodyFolders = { "DalbitHouse", Kit.ClubLife.CrowdFolder, Kit.Streets.Folder },
 }
 -- studs from a lift call panel's prompt (the panels tagged Kit.Lifts.CallTag) within which a seat's prompt point gets no
