@@ -28,6 +28,8 @@
 --   DanceHudRules.timesText(value, decimals, suffix) -> string   a slider's readout or rail label: the value to
 --                                                   `decimals` places at most, trailing zeros and a bare point dropped,
 --                                                   then suffix ("0X", "0.8X", "1X", "1.5X")
+--   DanceHudRules.percentText(value, suffix) -> string   the shake slider's readout: the value as a whole percent of
+--                                                   the tuned shake (1 is 100), then suffix ("0%", "40%", "200%")
 --   DanceHudRules.spans(slice, playable) -> boolean  a dance's chip spans the grid's row: a shop dance the player may
 --                                                   not use (its name, lock and price on one row)
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceHudRules. Mirror of studio/club/client/DanceHudRules.luau in the
@@ -137,6 +139,13 @@ function DanceHudRules.timesText(value: number, decimals: number, suffix: string
 		text = "0" -- a value a hair under zero rounds to no sign
 	end
 	return text .. suffix
+end
+
+-- a value of 1 is a hundred percent: the unit's definition, not a tunable
+local PERCENT = 100
+
+function DanceHudRules.percentText(value: number, suffix: string): string
+	return DanceHudRules.timesText(value * PERCENT, 0, suffix)
 end
 
 function DanceHudRules.spans(slice: Slice, playable: boolean): boolean

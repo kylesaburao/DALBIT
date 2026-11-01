@@ -129,8 +129,10 @@ local LABEL_W = math.ceil(#"181 SKY GARDEN" * CAP_EM * D.ChipTextSize)
 local FIGURE_W = math.ceil(3 * CAP_EM * D.TitleTextSize)
 local LOADING_W = math.ceil(#HUD.LoadingText * CAP_EM * D.ControlTextSize)
 -- the layout's Spec: Kit.Lifts.Hud's values and the Kit.Display values LiftGui.Look lacks
-local SPEC = setmetatable({ ButtonSize = D.ButtonSize, TitleTextSize = D.TitleTextSize, Hairline = D.Hairline },
-	{ __index = HUD })
+local SPEC = setmetatable(
+	{ RingWidth = D.RingWidth, ButtonSize = D.ButtonSize, TitleTextSize = D.TitleTextSize, Hairline = D.Hairline },
+	{ __index = HUD }
+)
 
 local function at(screen)
 	return LiftHudLayout.place(screen.view, screen.view - TOPBAR, screen.width, FLOORS, LABEL_W, FIGURE_W, SPEC, D)
@@ -179,14 +181,14 @@ test("1920 x 1080: the spec's panel, Width wide, one column, centred, at the lef
 	local l = a.layout
 	eq(l.columns, 1, "columns")
 	eq(l.rows, FLOORS, "rows")
-	eq(l.panelW, HUD.Width, "the panel's width")
-	eq(l.contentW, HUD.Width - 2 * D.PanelPadding, "the content's width")
+	eq(l.panelW, HUD.Width, "the panel's width, its edge line included")
+	eq(l.contentW, HUD.Width - 2 * (D.RingWidth + D.PanelPadding), "the content's width, edge line and padding in")
 	eq(l.cellW, l.contentW, "a floor chip fills the content's width")
 	eq(l.titleH, D.TitleTextSize, "the title row: TitleTextSize tall")
 	local floorsH = FLOORS * D.ChipHeight + (FLOORS - 1) * D.RowGap
 	eq(l.floorsH, floorsH, "the floors' block")
-	eq(l.panelH, 2 * D.PanelPadding + D.TitleTextSize + 4 * D.SectionGap + 2 * D.Hairline + floorsH + D.ButtonSize,
-		"the panel's height")
+	local chrome = 2 * (D.RingWidth + D.PanelPadding) + D.TitleTextSize + 4 * D.SectionGap + 2 * D.Hairline
+	eq(l.panelH, chrome + floorsH + D.ButtonSize, "the panel's height")
 	near(l.panelW * a.scale, HUD.Width * D.MaxScale, 6, "the panel's width (px)")
 	near(a.left, D.ScreenMargin, 9, "ScreenMargin from the left edge (units)")
 	near(a.top + l.panelH / 2, a.screenH / 2, 9, "centred in the usable height (units)")
@@ -213,7 +215,11 @@ local function boxes(screen, where: string)
 	local pad, gap, section = D.PanelPadding, D.RowGap, D.SectionGap
 	inside(box(a.left, a.top, l.panelW, l.panelH), box(0, 0, a.screenW, a.screenH), D.ScreenMargin,
 		where .. " the panel on the screen")
-	local inner = box(0, 0, l.panelW, l.panelH)
+	-- the glass sheet, its edge line's width in from the panel's box on every side; the parts are placed in it
+	eq(l.ring, D.RingWidth, where .. " the edge line")
+	eq(l.sheetW + 2 * l.ring, l.panelW, where .. " the sheet's width inside the edge line")
+	eq(l.sheetH + 2 * l.ring, l.panelH, where .. " the sheet's height inside the edge line")
+	local inner = box(0, 0, l.sheetW, l.sheetH)
 	local title = box(pad, l.titleY, l.contentW, l.titleH)
 	local ruleTop = box(pad, l.ruleTopY, l.contentW, D.Hairline)
 	local floors = box(pad, l.floorsY, l.contentW, l.floorsH)
@@ -227,7 +233,7 @@ local function boxes(screen, where: string)
 			near(b.y - (prev.y + prev.h), section, 9, where .. " SectionGap over section " .. i)
 		end
 	end
-	eq(doors.y + l.disc + pad, l.panelH, where .. " the panel ends PanelPadding under the discs")
+	eq(doors.y + l.disc + pad, l.sheetH, where .. " the sheet ends PanelPadding under the discs")
 	-- the title: the widest figure, SectionGap, the arrow's cell; LOADING at ControlTextSize in the figure's place
 	truthy(FIGURE_W + section <= l.arrowX + EPS, where .. " the figure SectionGap clear of the arrow")
 	inside(box(l.arrowX, 0, l.arrowW, l.titleH), box(0, 0, l.contentW, l.titleH), 0, where .. " the arrow's cell")
