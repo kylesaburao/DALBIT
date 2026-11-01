@@ -17,7 +17,10 @@
 -- the ready sets of the tickets it carries now (a Carry from its pickup to the table, a Lift from the pass to the
 -- service car). A set it no longer carries is kept when it was set down (empty, or full when its table was gone),
 -- handed back to the rack's load when it was a Lift's, and otherwise (a Carry given back or dropped) destroyed at once,
--- so a second taker's fill never leaves two copies. At its post every tray it holds is destroyed.
+-- so a second taker's fill never leaves two copies. A set another server still holds (not set down) is filled again
+-- for this one, once: a hand never holds two sets of one ticket, so two servers on one ticket hold one set each and
+-- never fill it again each step. A re-grip that finds no grip hand unparents the trays (Ops.loose), so no tray is left
+-- in a body with no weld. At its post every tray it holds is destroyed.
 --
 --   TrayCarry.WHY                       the reasons a fill gives no tray (Ops.warn's reason): NoFood, NotList, Empty
 --   TrayCarry.WARN                      the other warnings' reasons: NotLaid (delivered with its trays not set down),
@@ -42,6 +45,11 @@
 --   TrayCarry.prune(sets, alive, ops)   destroys the sets of tickets gone (alive(id) false) that nobody holds and that
 --                                       are off the rack
 --   TrayCarry.clear(sets, ops)          destroys every set in the book (the house going)
+--   TrayCarry.reset(sets, hands, release, ops) -> Reset   a new Building (its ticket ids start again) or the house
+--                                       going: every hand let go of its sets and emptied (its welds and grip undone),
+--                                       each set on or for the service car's rack handed to release(rack) first (true
+--                                       when it took the model off the car), then every set destroyed and the book
+--                                       left empty; the counts, for the caller's warning
 --   TrayCarry.rise(top, gap, half) -> number   a stacked board's centre above the one below it: the lower tray's top
 --                                       over its board's centre, the gap, the upper board's half thickness
 -- Mirror of studio/npc/TrayCarry.luau in the project folder.
@@ -88,6 +96,9 @@ export type Set = {
 export type Hand = { sets: { Set }, welds: { Tray }, grip: Tray? }
 
 export type Step = { tickets: { any }, lift: boolean, atPost: boolean }
+
+-- what TrayCarry.reset did: the book's sets destroyed, the sets taken out of hands, the racks release took off the car
+export type Reset = { sets: number, held: number, released: number }
 
 export type Why = "NoFood" | "NotList" | "Empty"
 export type Delivery = "Plain" | "Carried" | "None"
@@ -240,15 +251,31 @@ local function regrip(hand: Hand, who: any, ops: Ops)
 	hand.welds = ops.stack(all)
 	hand.grip = ops.grip(who, all)
 	if hand.grip == nil then
+		-- no weld holds them: unparented, so no tray is left in the body free to the physics
+		ops.loose(all)
 		local name = if type(who) == "table" and who.name ~= nil then who.name else who
 		ops.warn(WARN.NoHand, MODULE .. tostring(name) .. " has no grip hand: its trays are carried unseen")
 	end
 end
 
--- the sets it carries now, taken where they are ready; a set another server holds is filled again for this one
+-- whether the hand holds a set of ticket id (its own, or one the book has since filled again for another server)
+local function holdsId(hand: Hand, id: number): boolean
+	for _, set in hand.sets do
+		if set.id == id then
+			return true
+		end
+	end
+	return false
+end
+
+-- the sets it carries now, taken where they are ready; a set another server holds is filled again for this one, once:
+-- a hand that holds a set of the ticket takes no other, so two servers on one ticket never fill it again each step
 local function take(hand: Hand, who: any, step: Step, sets: { [number]: Set }, ops: Ops): boolean
 	local changed = false
 	for _, ticket in step.tickets do
+		if holdsId(hand, ticket.id) then
+			continue
+		end
 		local set = TrayCarry.fill(sets, ticket, ops)
 		if set.holder ~= nil and set.holder ~= who and not set.laid then
 			sets[set.id] = nil
@@ -351,6 +378,40 @@ function TrayCarry.clear(sets: { [number]: Set }, ops: Ops)
 		sets[id] = nil
 		destroySet(set, ops)
 	end
+end
+
+-- a hand's sets let go and its welds and grip undone; a set the book no longer has (filled again for another server)
+-- is destroyed here, the rest with the book
+local function empty(hand: Hand, sets: { [number]: Set }, ops: Ops): number
+	local held = #hand.sets
+	for _, set in hand.sets do
+		set.holder = nil
+		if sets[set.id] ~= set then
+			destroySet(set, ops)
+		end
+	end
+	ops.unweld(hand.welds)
+	if hand.grip ~= nil then
+		ops.unweld({ hand.grip })
+	end
+	hand.sets, hand.welds, hand.grip = {}, {}, nil
+	return held
+end
+
+function TrayCarry.reset(sets: { [number]: Set }, hands: { Hand }, release: (rack: Tray) -> boolean, ops: Ops): Reset
+	local out: Reset = { sets = 0, held = 0, released = 0 }
+	for _, hand in hands do
+		out.held += empty(hand, sets, ops)
+	end
+	for id, set in sets do
+		sets[id] = nil
+		if set.rack ~= nil and release(set.rack) then
+			out.released += 1
+		end
+		destroySet(set, ops)
+		out.sets += 1
+	end
+	return out
 end
 
 function TrayCarry.rise(top: number, gap: number, half: number): number

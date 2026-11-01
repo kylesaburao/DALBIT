@@ -230,6 +230,65 @@ test("a set another server still holds is filled again for the new taker", funct
 	eq(sets[1].holder, whoB, "A dropping its own leaves B's in the book")
 end)
 
+-- how many sets of ticket id a hand holds
+local function heldOf(hand, id: number): number
+	local n = 0
+	for _, set in hand.sets do
+		if set.id == id then
+			n += 1
+		end
+	end
+	return n
+end
+
+test("two servers carrying one ticket hold one set each, step after step: no tray tower grows", function()
+	local w = world({ [1] = 1 })
+	local fills = 0
+	local fill = w.ops.fill
+	w.ops.fill = function(t)
+		fills += 1
+		return fill(t)
+	end
+	local sets, a, b = {}, TrayCarry.newHand(), TrayCarry.newHand()
+	local whoA, whoB = { name = "A" }, { name = "B" }
+	local t = ticket(1)
+	for _ = 1, 5 do
+		TrayCarry.handStep(a, whoA, carryStep({ t }), sets, w.ops)
+		TrayCarry.handStep(b, whoB, carryStep({ t }), sets, w.ops)
+	end
+	eq(heldOf(a, 1), 1, "A's sets of the ticket")
+	eq(heldOf(b, 1), 1, "B's sets of the ticket")
+	eq(fills, 2, "trayFor calls (one per hand)")
+	eq(#w.gripped, 1, "trays on B's grip")
+end)
+
+test("a hand never holds two sets of one ticket, whoever else fills it", function()
+	local w = world({ [1] = 2 })
+	local sets, a, b = {}, TrayCarry.newHand(), TrayCarry.newHand()
+	local whoA, whoB = { name = "A" }, { name = "B" }
+	local t = ticket(1)
+	TrayCarry.handStep(a, whoA, carryStep({ t }), sets, w.ops)
+	TrayCarry.handStep(b, whoB, carryStep({ t }), sets, w.ops) -- B fills again: A still holds the first
+	TrayCarry.handStep(a, whoA, carryStep({ t }), sets, w.ops)
+	eq(heldOf(a, 1), 1, "A keeps the one set it holds")
+	eq(w.stacked, 2, "stack welds made (one per hand's two trays)")
+	TrayCarry.handStep(a, whoA, NONE, sets, w.ops)
+	eq(TrayCarry.holds(a), false, "A drops it once it no longer carries the ticket")
+	eq(heldOf(b, 1), 1, "B carries on with its own")
+end)
+
+test("a failed grip leaves no tray in the body without a weld: the trays go loose", function()
+	local w = world({ [1] = 1, [2] = 1 })
+	local sets, hand, who = {}, TrayCarry.newHand(), { name = "S" }
+	TrayCarry.handStep(hand, who, carryStep({ ticket(1) }), sets, w.ops)
+	eq(sets[1].trays[1].parent, who, "gripped under the body")
+	who.noHand = true -- the grip fails on the next re-grip
+	TrayCarry.handStep(hand, who, carryStep({ ticket(1), ticket(2) }), sets, w.ops)
+	eq(w.warned[1], TrayCarry.WARN.NoHand, "warned")
+	eq(sets[1].trays[1].parent, nil, "the first tray is loose, not left in the body unwelded")
+	eq(sets[2].trays[1].parent, nil, "the second tray is loose")
+end)
+
 test("a server with no grip hand is warned, and the set-down still runs", function()
 	local w = world({ [1] = 1 })
 	local sets, hand, who = {}, TrayCarry.newHand(), { name = "S", noHand = true }
@@ -309,6 +368,40 @@ test("prune destroys the loose sets of tickets gone, not those held or on the ra
 	eq(#w.destroyed, 1, "one destroyed")
 	TrayCarry.clear(sets, w.ops)
 	eq(next(sets), nil, "cleared")
+end)
+
+test("reset: hands emptied, a rack on the car released before it is destroyed, the book empty", function()
+	local w = world({ [1] = 2, [2] = 1, [3] = 2, [4] = 1 })
+	local sets, a, b, who, other = {}, TrayCarry.newHand(), TrayCarry.newHand(), { name = "A" }, { name = "B" }
+	TrayCarry.handStep(a, who, carryStep({ ticket(1) }), sets, w.ops) -- held, in the book
+	local rack = TrayCarry.rackModel(TrayCarry.fill(sets, ticket(3), w.ops), w.ops) -- on the car
+	TrayCarry.fill(sets, ticket(4), w.ops) -- loose
+	-- ticket 2: B holds a set the book has since filled again for A
+	TrayCarry.handStep(b, other, carryStep({ ticket(2) }), sets, w.ops)
+	TrayCarry.handStep(a, who, carryStep({ ticket(1), ticket(2) }), sets, w.ops)
+	eq(#b.sets, 1, "B still holds its own set of 2")
+	truthy(sets[2] ~= b.sets[1], "the book has A's set of 2")
+	local released = {}
+	local counts = TrayCarry.reset(sets, { a, b }, function(model)
+		table.insert(released, model)
+		eq(w.destroyed[1], "T2.1", "released before the book's sets are destroyed (only B's old set gone yet)")
+		return model == rack
+	end, w.ops)
+	eq(#released, 1, "only the rack goes to release")
+	eq(released[1], rack)
+	eq(counts.released, 1)
+	eq(counts.sets, 4, "the book's four sets")
+	eq(counts.held, 3, "A's two and B's one")
+	eq(next(sets), nil, "the book is empty")
+	eq(#a.sets + #b.sets, 0, "both hands empty")
+	eq(a.grip, nil, "no grip left")
+	eq(TrayCarry.holds(a) or TrayCarry.holds(b), false)
+	-- every tray destroyed once: 1 (2), 2 twice (B's and A's), 3 (2 and its holder), 4 (1)
+	eq(#w.destroyed, 8, "every tray and the holder destroyed")
+	-- the new kitchen's ticket 1 is filled fresh for the same hand: no old set of that id blocks it
+	TrayCarry.handStep(a, who, carryStep({ ticket(1) }), sets, w.ops)
+	eq(#a.sets, 1, "a new ticket of a reused id is taken")
+	truthy(a.sets[1] == sets[1], "the new set is the book's")
 end)
 
 test("rise: the lower tray's top, the gap, the upper board's half", function()
