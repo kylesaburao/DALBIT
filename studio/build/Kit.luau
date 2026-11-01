@@ -11431,12 +11431,15 @@ do
 	-- casts start Clear over its foot. A top stands at least Min over the floor under the seat (half way from a foot
 	-- rail's top, FOOTREST_Z, to the hall lounge's low table, the lowest a tray is laid on, so the floor, a rug, a base
 	-- or a foot rail is none), and a piece's footprint lies on it where every cast is within Tol of the top's height
-	-- (one flat face; an edge is off it). A spot is in sight of the seat by NpcWalk's sight rule (NpcWalk.sees), the
+	-- (one flat face; an edge is off it). A piece's spot on the found face is a point of a finer lattice, Fine apart
+	-- (a quarter of Step, so a plate finds room on a lounger's side table round the umbrella's pole in its middle,
+	-- beside the drinks). A spot is in sight of the seat by NpcWalk's sight rule (NpcWalk.sees), the
 	-- module Sight names: ServerScriptService.<Folder>.<Module>
 	local reach = Kit.Food.Eat.Reach
 	local highest = math.max(Plan.COUNTER_Z, Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T, Plan.LOUNGE_TABLE_H, Plan.SOBAN_Z)
 	local clear = Plan.TABLE_TOP_T
-	T.SeatTop = { Reach = reach, Over = highest + clear, Clear = clear, Step = 1,
+	local step = 1
+	T.SeatTop = { Reach = reach, Over = highest + clear, Clear = clear, Step = step, Fine = step / 4,
 		Min = (Plan.FOOTREST_Z + Plan.LOUNGE_TABLE_H) / 2, Tol = 0.05, Sight = { Folder = "DalbitNpcs", Module = "NpcWalk" } }
 end
 do
