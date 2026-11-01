@@ -178,6 +178,13 @@ test("hover label: its right edge 72 px from the disc's right edge (64 disc, 8 g
 	near(HudLayout.hoverLabel(64, 8), 72, "offset")
 end)
 
+test("disc face: the ring inside the disc, its outer edge the spec's 64 px (calculations section 4)", function()
+	-- the spec's disc: 64 px across including its 2 px ring
+	local face = HudLayout.discFace(64, 2)
+	near(face, 60, "the face inside the ring")
+	near(face + 2 * 2, 64, "the ring drawn outside the face ends at the disc's 64")
+end)
+
 local function truthy(v: boolean, what: string)
 	if not v then
 		error(what, 2)

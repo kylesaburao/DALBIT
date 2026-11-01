@@ -266,10 +266,10 @@ test("panel: beside the gear and on screen", function()
 end)
 
 -- the spec's gap between a disc and its panel (panel 03: "a 16 px gap", calculations section 4), between the two as
--- drawn; the tests' own copy of Kit.Display's RingWidth (the panel's edge line and the disc's ring, each drawn outside
--- its frame), PanelWidth, PanelPadding and RowGap (the hover label's gap from its disc)
+-- drawn; the tests' own copy of Kit.Display's RingWidth (the panel's edge line, drawn outside its frame; the disc's
+-- ring stands inside its ButtonSize, EdgeDisc), PanelWidth, PanelPadding and RowGap (the hover label's gap from its disc)
 local SPEC_GAP, RING_WIDTH, PANEL_W, PANEL_PAD = 16, 2, 240, 20
-local LINES = 2 * RING_WIDTH
+local LINES = RING_WIDTH
 
 test("panel: the spec's gap from the gear between the panel's edge line and the gear's ring as drawn", function()
 	truthy(P.ButtonGap == SPEC_GAP, "ButtonGap is the spec's gap")
@@ -280,8 +280,8 @@ test("panel: the spec's gap from the gear between the panel's edge line and the 
 			local slot = EdgeSlot.place(EDGE, "Settings", { Staff = staff, Dance = true }, h, s, P) :: EdgeSlot.Slot
 			local right, centre, size = w - slot.inset, h / 2 - slot.rise, slot.size
 			local pRight = SettingsRules.panel(right, centre, size, PANEL_H * s, h, s, P, LINES)
-			-- the panel's line ends RING_WIDTH outside its frame, the gear's ring starts RING_WIDTH outside its own
-			local drawn = (right - size - RING_WIDTH * s) - (pRight + RING_WIDTH * s)
+			-- the panel's line ends RING_WIDTH outside its frame; the gear's ring ends at its own edge
+			local drawn = (right - size) - (pRight + RING_WIDTH * s)
 			near(drawn, SPEC_GAP * s, "the gap as drawn at " .. w .. "x" .. screen[2])
 		end
 	end

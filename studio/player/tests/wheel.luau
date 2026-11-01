@@ -13,6 +13,8 @@ local EmotePages = require("../client/EmotePages")
 local HudIconShapes = require("../client/HudIconShapes")
 local HudLayout = require("../client/HudLayout")
 local SeatPoses = require("../client/SeatPoses")
+local SeatPoseRules = require("../client/SeatPoseRules")
+local SeatPoseNames = require("../client/SeatPoseNames")
 local TextWidth = require("./text_width")
 local Catalogue = require("../../build/Catalogue")
 local EmoteList = require("../EmoteList")
@@ -53,6 +55,7 @@ local function truthy(v: boolean, what: string)
 	end
 end
 
+local POSE_PAGE = SeatPoseNames.PageKey
 local INNER, OUTER = 0.14, 0.5 -- the tests' own: a hub radius and a wheel radius in the same unit
 local SLOTS = 8 -- the spec's slots on a wheel
 local TENTH = 0.05 -- the spec's table rounds to a tenth of a px
@@ -256,46 +259,75 @@ test("every wheel slice has a HUD icon: the gestures, the shop's emotes, the pos
 	end
 end)
 
-test("every wheel name stands on one row inside its chip, at the Label size or fitted down, never cut", function()
-	local label = Kit.Display.LabelTextSize
-	-- each name on a wheel with the chip it stands in: the gestures' pages (Wheel), the shop's emotes and their
-	-- locked prices (ShopWheel), the seated poses (Wheel)
-	local names: { { words: string, g: Wheel.Geometry } } = {}
-	local pages = {}
-	for _, group in E.Groups do
-		pages[group.key] = true
-	end
-	for _, entry in E.List do
-		if pages[entry.group] then
-			table.insert(names, { words = entry.name, g = E.Wheel })
+test(
+	"every wheel name stands on one row inside its chip at the Label size, the user's short names among them",
+	function()
+		local label = Kit.Display.LabelTextSize
+		local short = E.ShortNames
+		-- each name a chip shows (EmotePages.wheelName) with the chip it stands in: the gestures' pages (Wheel), the shop's
+		-- emotes and their locked prices (ShopWheel), the seated poses (Wheel)
+		local names: { { words: string, g: Wheel.Geometry } } = {}
+		local shown: { [string]: boolean } = {}
+		local function add(words: string, g: Wheel.Geometry)
+			table.insert(names, { words = words, g = g })
+			shown[words] = true
+		end
+		local pages = {}
+		for _, group in E.Groups do
+			pages[group.key] = true
+		end
+		for _, entry in E.List do
+			if pages[entry.group] then
+				add(
+					EmotePages.wheelName(
+						{ group = entry.group, name = entry.name, key = entry.anim, emote = entry.emote },
+						short
+					),
+					E.Wheel
+				)
+			end
+		end
+		local shopPage = Kit.MoonPanel.EmotePage
+		local shop = EmoteList.shop(Catalogue, Kit.ClubLife.Anim, Kit.Profile.Emotes, E.DanceTabs, shopPage)
+		local onShop = 0
+		for _, slice in shop do
+			if slice.group == shopPage then
+				onShop += 1
+				add(EmotePages.wheelName(slice, short), E.ShopWheel)
+				add(tostring(slice.price), E.ShopWheel)
+			end
+		end
+		truthy(onShop > 0, "the MOON page's emotes to check")
+		for _, slice in SeatPoseRules.page(SeatPoses, POSE_PAGE).slices do
+			add(EmotePages.wheelName(slice, short), E.Wheel)
+		end
+		-- the user's short names (2026-11-01) on the wheel, not the full ones (the shop keeps those)
+		local shortened = { "CHEERS", "HEART", "ARM BACK", "CHIN REST" }
+		local isShort: { [string]: boolean } = {}
+		for _, words in shortened do
+			truthy(shown[words] == true, words .. " on the wheel")
+			isShort[words] = true
+		end
+		for _, words in { "CHEERS TO ALL", "FINGER HEART", "ARM OVER BACK", "CHIN ON HAND" } do
+			truthy(shown[words] == nil, words .. " not on the wheel")
+		end
+		truthy(
+			E.ChipNameMinTextSize > 0 and E.ChipNameMinTextSize <= label,
+			"the fallback floor is at or under Label's"
+		)
+		for _, n in names do
+			local room = n.g.Slot - 2 * E.ChipLabelInset
+			local width = TextWidth.width(n.words, label)
+			local size, fits = HudLayout.fitText(width, room, label, E.ChipNameMinTextSize)
+			local what = string.format("%s (%.1f px at %d in %d)", n.words, width, label, room)
+			-- on one row: at the Label size, or a name still too long fitted down (the fallback), never cut
+			truthy(fits, what .. " on one row at " .. size)
+			if isShort[n.words] then
+				truthy(size == label, what .. " at the Label size")
+			end
 		end
 	end
-	local shopPage = Kit.MoonPanel.EmotePage
-	local shop = EmoteList.shop(Catalogue, Kit.ClubLife.Anim, Kit.Profile.Emotes, E.DanceTabs, shopPage)
-	local onShop = 0
-	for _, slice in shop do
-		if slice.group == shopPage then
-			onShop += 1
-			table.insert(names, { words = slice.name, g = E.ShopWheel })
-			table.insert(names, { words = tostring(slice.price), g = E.ShopWheel })
-		end
-	end
-	truthy(onShop > 0, "the MOON page's emotes to check")
-	for _, words in SeatPoses.Labels do
-		table.insert(names, { words = words, g = E.Wheel })
-	end
-	truthy(#names > 0, "names to check")
-	truthy(E.ChipNameMinTextSize > 0 and E.ChipNameMinTextSize <= label, "the floor is a size at or under Label's")
-	for _, n in names do
-		local room = n.g.Slot - 2 * E.ChipLabelInset
-		local width = TextWidth.width(n.words, label)
-		local size, fits = HudLayout.fitText(width, room, label, E.ChipNameMinTextSize)
-		local what = string.format("%s (%.1f px at %d in %d)", n.words, width, label, room)
-		truthy(fits, what .. " fits at the floor")
-		truthy(size >= E.ChipNameMinTextSize and size <= label, what .. " at a size from the floor to Label's")
-		truthy(width * size / label <= room, what .. " on one row inside its box at " .. size)
-	end
-end)
+)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then

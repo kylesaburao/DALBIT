@@ -1,4 +1,5 @@
--- Offline tests for the right-edge discs' places and presence (studio/player/client/EdgeSlot.luau), on Kit's own
+-- Offline tests for the right-edge discs' places and presence (studio/player/client/EdgeSlot.luau) and their outer
+-- size (the ring inside it, HudLayout.discFace), on Kit's own
 -- values: Kit.Display.EdgeButtons and EdgePresence, Kit.Display's spacing and scale clamp,
 -- Kit.Atmosphere.Panel.EdgeName (the STAFF disc, only staff have it) and Kit.ClubLife.Client.EdgeName (the DANCE
 -- disc, always present); a stand-in Player for the presence helpers. Plan.luau and Kit.luau are passed in as
@@ -6,6 +7,7 @@
 --     python3 studio/gates/luau_bundle.py studio/player/tests/edge.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local EdgeSlot = require("../client/EdgeSlot")
+local HudLayout = require("../client/HudLayout")
 
 local planSrc, kitSrc = ...
 assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
@@ -116,8 +118,17 @@ local function placeAll(order: string, staff: boolean, w: number, viewH: number,
 			truthy(slot ~= nil, name .. " placed")
 			-- its box on the screen, px from the top left
 			local right, centre = w - slot.inset, h / 2 - slot.rise
-			table.insert(discs, { name = name, slot = slot, right = right, left = right - slot.size,
-				top = centre - slot.size / 2, bottom = centre + slot.size / 2 })
+			table.insert(
+				discs,
+				{
+					name = name,
+					slot = slot,
+					right = right,
+					left = right - slot.size,
+					top = centre - slot.size / 2,
+					bottom = centre + slot.size / 2,
+				}
+			)
 		end
 	end
 	return discs, h, k
@@ -152,7 +163,9 @@ local function check(order: string, staff: boolean, w: number, viewH: number, s:
 		table.insert(columns[c], d.slot.rise)
 		for j = i + 1, #discs do
 			local o = discs[j]
-			local apart = d.right <= o.left + 1e-9 or o.right <= d.left + 1e-9 or d.bottom <= o.top + 1e-9
+			local apart = d.right <= o.left + 1e-9
+				or o.right <= d.left + 1e-9
+				or d.bottom <= o.top + 1e-9
 				or o.bottom <= d.top + 1e-9
 			truthy(apart, d.name .. " clear of " .. o.name .. " at " .. where)
 		end
@@ -161,7 +174,8 @@ local function check(order: string, staff: boolean, w: number, viewH: number, s:
 		if n then
 			local a, b = d.slot, n.slot
 			local up = a.column % 2 == 1
-			local next = if b.column == a.column then (if up then b.rise > a.rise else b.rise < a.rise)
+			local next = if b.column == a.column
+				then (if up then b.rise > a.rise else b.rise < a.rise)
 				else b.column == a.column + 1 and b.inset > a.inset
 			truthy(next, n.name .. " follows " .. d.name .. " at " .. where)
 		end
@@ -177,22 +191,25 @@ local function check(order: string, staff: boolean, w: number, viewH: number, s:
 	return discs
 end
 
-test("the list: bottom-up SETTINGS, STAFF, DANCE, EMOTE, MOON, PHOTO, then the away copy, each named by its own Kit block", function()
-	truthy(EDGE == "Settings,Staff,Dance,Emote,Moon,Photo", "EdgeButtons is " .. LISTED)
-	truthy(LISTED == EDGE .. "," .. AWAY, "the away copy last: " .. LISTED)
-	local order = string.split(EDGE, ",")
-	truthy(order[1] == Kit.Settings.Client.EdgeSelf, "the gear first")
-	truthy(order[2] == STAFF, "STAFF right on top of the gear")
-	truthy(order[3] == DANCE, "DANCE third")
-	truthy(order[4] == Kit.Emotes.EdgeSelf, "the emote wheel fourth")
-	truthy(order[5] == Kit.MoonPanel.EdgeSelf, "MOON fifth")
-	truthy(order[5] == Kit.Profile.Client.EdgeName, "MOON named by the profile's contract")
-	truthy(order[6] == Kit.PhotoMode.EdgeSelf, "PHOTO at the top")
-	local discs = placeAll(EDGE, true, 1920, 1080)
-	for i = 2, #discs do
-		truthy(discs[i].slot.rise > discs[i - 1].slot.rise, discs[i].name .. " over " .. discs[i - 1].name)
+test(
+	"the list: bottom-up SETTINGS, STAFF, DANCE, EMOTE, MOON, PHOTO, then the away copy, each named by its own Kit block",
+	function()
+		truthy(EDGE == "Settings,Staff,Dance,Emote,Moon,Photo", "EdgeButtons is " .. LISTED)
+		truthy(LISTED == EDGE .. "," .. AWAY, "the away copy last: " .. LISTED)
+		local order = string.split(EDGE, ",")
+		truthy(order[1] == Kit.Settings.Client.EdgeSelf, "the gear first")
+		truthy(order[2] == STAFF, "STAFF right on top of the gear")
+		truthy(order[3] == DANCE, "DANCE third")
+		truthy(order[4] == Kit.Emotes.EdgeSelf, "the emote wheel fourth")
+		truthy(order[5] == Kit.MoonPanel.EdgeSelf, "MOON fifth")
+		truthy(order[5] == Kit.Profile.Client.EdgeName, "MOON named by the profile's contract")
+		truthy(order[6] == Kit.PhotoMode.EdgeSelf, "PHOTO at the top")
+		local discs = placeAll(EDGE, true, 1920, 1080)
+		for i = 2, #discs do
+			truthy(discs[i].slot.rise > discs[i - 1].slot.rise, discs[i].name .. " over " .. discs[i - 1].name)
+		end
 	end
-end)
+)
 
 test("presence: STAFF comes and goes by its attribute, every other disc stays, DANCE among them", function()
 	local map = EdgeSlot.presence(PRESENCE)
@@ -222,8 +239,10 @@ test("presence: STAFF comes and goes by its attribute, every other disc stays, D
 		end,
 	}
 	local shown = EdgeSlot.shown(player, PRESENCE)
-	truthy(shown[STAFF] == false and shown[AWAY] == false and shown[DANCE] == nil,
-		"unset attribute: STAFF and the away copy not shown, DANCE not in the map")
+	truthy(
+		shown[STAFF] == false and shown[AWAY] == false and shown[DANCE] == nil,
+		"unset attribute: STAFF and the away copy not shown, DANCE not in the map"
+	)
 	attributes[map[STAFF]] = true
 	shown = EdgeSlot.shown(player, PRESENCE)
 	truthy(shown[STAFF] == true, "staff: STAFF shown")
@@ -285,40 +304,43 @@ local function panelOn(player, name: string)
 	return state
 end
 
-test("one panel open at a time: opening B closes A, a disc toggles its own, the attribute names the open one", function()
-	local OPEN = Kit.Display.EdgeOpenAttribute
-	local player, flush = fakePlayer()
-	local a, b = panelOn(player, Kit.Settings.Client.EdgeSelf), panelOn(player, Kit.Emotes.EdgeSelf)
-	a.panel.toggle()
-	flush()
-	truthy(a.open and a.panel.isOpen() and not b.open, "A opens")
-	truthy(player:GetAttribute(OPEN) == Kit.Settings.Client.EdgeSelf, "the attribute names A")
-	b.panel.toggle()
-	flush()
-	truthy(b.open and not a.open and not a.panel.isOpen(), "B opens and A closes")
-	truthy(player:GetAttribute(OPEN) == Kit.Emotes.EdgeSelf, "the attribute names B")
-	b.panel.toggle()
-	flush()
-	truthy(not b.open and not a.open and player:GetAttribute(OPEN) == nil, "B toggled shut: none open")
-	-- toggling A twice: open, then shut
-	local before = a.calls
-	a.panel.toggle()
-	flush()
-	truthy(a.open, "A open again")
-	a.panel.toggle()
-	flush()
-	truthy(not a.open and player:GetAttribute(OPEN) == nil, "A toggled twice: shut, the attribute clear")
-	truthy(a.calls == before + 2, "apply ran once per change")
-	-- B opened before A's opening has reached the handlers: the latest wins
-	a.panel.open()
-	b.panel.open()
-	flush()
-	truthy(b.open and not a.open, "the latest opening wins")
-	-- closing a panel that isn't open leaves the other's name alone
-	a.panel.close()
-	flush()
-	truthy(b.open and player:GetAttribute(OPEN) == Kit.Emotes.EdgeSelf, "B stays open")
-end)
+test(
+	"one panel open at a time: opening B closes A, a disc toggles its own, the attribute names the open one",
+	function()
+		local OPEN = Kit.Display.EdgeOpenAttribute
+		local player, flush = fakePlayer()
+		local a, b = panelOn(player, Kit.Settings.Client.EdgeSelf), panelOn(player, Kit.Emotes.EdgeSelf)
+		a.panel.toggle()
+		flush()
+		truthy(a.open and a.panel.isOpen() and not b.open, "A opens")
+		truthy(player:GetAttribute(OPEN) == Kit.Settings.Client.EdgeSelf, "the attribute names A")
+		b.panel.toggle()
+		flush()
+		truthy(b.open and not a.open and not a.panel.isOpen(), "B opens and A closes")
+		truthy(player:GetAttribute(OPEN) == Kit.Emotes.EdgeSelf, "the attribute names B")
+		b.panel.toggle()
+		flush()
+		truthy(not b.open and not a.open and player:GetAttribute(OPEN) == nil, "B toggled shut: none open")
+		-- toggling A twice: open, then shut
+		local before = a.calls
+		a.panel.toggle()
+		flush()
+		truthy(a.open, "A open again")
+		a.panel.toggle()
+		flush()
+		truthy(not a.open and player:GetAttribute(OPEN) == nil, "A toggled twice: shut, the attribute clear")
+		truthy(a.calls == before + 2, "apply ran once per change")
+		-- B opened before A's opening has reached the handlers: the latest wins
+		a.panel.open()
+		b.panel.open()
+		flush()
+		truthy(b.open and not a.open, "the latest opening wins")
+		-- closing a panel that isn't open leaves the other's name alone
+		a.panel.close()
+		flush()
+		truthy(b.open and player:GetAttribute(OPEN) == Kit.Emotes.EdgeSelf, "B stays open")
+	end
+)
 
 test("a disc that stops being present closes its panel and clears the attribute", function()
 	local OPEN = Kit.Display.EdgeOpenAttribute
@@ -371,11 +393,22 @@ test("centred on the middle for 1 to 6 present: rise (k - (n + 1) / 2) pitches, 
 			truthy(#discs == n, n .. " discs at " .. screen[1])
 			for k, d in discs do
 				near(d.slot.inset, P.ScreenMargin * s, d.name .. " on the edge at " .. screen[1])
-				near(d.slot.rise, (k - (n + 1) / 2) * pitchAt(s), d.name .. " " .. k .. " of " .. n .. " at " .. screen[1])
+				near(
+					d.slot.rise,
+					(k - (n + 1) / 2) * pitchAt(s),
+					d.name .. " " .. k .. " of " .. n .. " at " .. screen[1]
+				)
 				truthy(d.slot.column == 1, d.name .. " in the edge column at " .. screen[1])
 			end
 		end
 	end
+end)
+
+test("a disc drawn to the spec's 64 px outer edge, its ring inside it (EdgeDisc's face, HudLayout.discFace)", function()
+	local SPEC_DISC = 64 -- the spec's disc across, its ring included (calculations section 4)
+	near(P.ButtonSize, SPEC_DISC, "ButtonSize")
+	local face = HudLayout.discFace(P.ButtonSize, P.RingWidth)
+	near(face + 2 * P.RingWidth, SPEC_DISC, "the face and the ring drawn outside it")
 end)
 
 test("every disc on screen, clear of the others, centred, in order: staff and not", function()
@@ -406,7 +439,10 @@ test("the list's first disc is the lowest on every screen, staff and not, past a
 				local mine = find(discs, gear)
 				truthy(mine == discs[1], "the gear placed first at " .. screen[1])
 				for _, d in discs do
-					truthy(d.bottom <= mine.bottom + 1e-9, d.name .. " not below the gear at " .. screen[1] .. "x" .. screen[2])
+					truthy(
+						d.bottom <= mine.bottom + 1e-9,
+						d.name .. " not below the gear at " .. screen[1] .. "x" .. screen[2]
+					)
 				end
 			end
 		end
@@ -440,8 +476,20 @@ test("not staff: the gear, DANCE, EMOTE, MOON and PHOTO centred, in the club or 
 	for _, d in discs do
 		table.insert(names, d.name)
 	end
-	truthy(table.concat(names, ",") == table.concat({ Kit.Settings.Client.EdgeSelf, DANCE, Kit.Emotes.EdgeSelf,
-		Kit.MoonPanel.EdgeSelf, Kit.PhotoMode.EdgeSelf }, ","), "the five everyone has: " .. table.concat(names, ","))
+	truthy(
+		table.concat(names, ",")
+			== table.concat(
+				{
+					Kit.Settings.Client.EdgeSelf,
+					DANCE,
+					Kit.Emotes.EdgeSelf,
+					Kit.MoonPanel.EdgeSelf,
+					Kit.PhotoMode.EdgeSelf,
+				},
+				","
+			),
+		"the five everyone has: " .. table.concat(names, ",")
+	)
 	near(discs[1].slot.rise, -2 * pitchAt(s), "the gear two pitches under the middle")
 	near(discs[3].slot.rise, 0, "EMOTE on the middle")
 	near(discs[5].slot.rise, 2 * pitchAt(s), "PHOTO two pitches over it")

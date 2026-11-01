@@ -272,9 +272,10 @@ end
 -- centred on the gear, moved to stay inside those margins. The fourth value is whether the margins cut the panel short of
 -- its content, the one case its list scrolls and shows a scroll bar (a canvas a rounded pixel taller than the window
 -- would otherwise draw one, flush inside the panel's edge line).
--- `lines` (optional, px at ReferenceHeight, 0 when nil): the lines drawn outside the two frames between them (a
--- UIStroke round a border draws outside it: the panel's edge line and the disc's ring), added to the frames' gap so
--- ButtonGap stands between the lines as drawn, the spec's gap between a disc and its panel (panel 03: 16 px).
+-- `lines` (optional, px at ReferenceHeight, 0 when nil): the lines drawn outside the frames between them (a UIStroke
+-- round a border draws outside it: the panel's edge line; an EdgeDisc's ring stands inside its ButtonSize), added to
+-- the frames' gap so ButtonGap stands between them as drawn, the spec's gap between a disc and its panel (panel 03:
+-- 16 px).
 function SettingsRules.panel(
 	gearRight: number,
 	gearCentre: number,
