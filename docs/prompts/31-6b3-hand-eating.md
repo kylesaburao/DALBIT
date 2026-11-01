@@ -286,14 +286,24 @@ The work:
 - the scripted dining routine through 6b3-B's and 6b3-C's APIs: grill, flip, cut, wrap, pour, eat. 10 to
   30% of parties burn a piece;
 - tipsy NPCs at every level, the wobbly walk included, while their paths and lift rides still arrive;
-- the visible tray carry (item 42): a tray in hand from the pickup to the table with the order's dishes,
-  set down, walking back empty; two trays a trip and the lower floor's ride-along included;
+- the visible tray carry (item 42; a requirement the user restated on 2026-10-31: "It isn't doing that
+  right now and I thought that was a requirement"):
+  - every delivery is carried on a tray (or two) held in the server's hands, from the pickup to the table;
+  - the tray shows **the order's actual items on it**: the meat platters, banchan, stew, bottles and
+    glasses, built from the same FoodModels pieces the table gets;
+  - at the table the server sets the tray down (TraySetDown), the items move from the tray to their
+    table spots, and the server walks back with the empty tray;
+  - two trays a trip when an order is big, one in each hand or stacked, as item 10 already allows;
+  - the same at the bars, the cart and the pavilion (the ride-along), and for refills, water bottles and
+    a swapped grate;
+  - no item ever appears at the table without having been carried there;
 - the new jobs: WipeSpill, SwapGrate, ReplaceWater, EmptyScrap, ClearPot, ClearOpenTable.
 - all NPC staff speak in chat bubbles (brief 22 item 45): what they bring, service moments,
   greetings and goodbyes, in English sentence case with no closing full stop, one per action, rate-limited, with lines from a data
   table.
 
-Play check: an evening's NPC parties at grill tables; the tray carried in hand; each job triggered once;
+Play check: an evening's NPC parties at grill tables; every delivery seen on a tray with its items, set
+down and moved to the table; each job triggered once;
 an NPC at level 3 walking to the lift.
 
 ### 6b3-F CONTENT AND DEVICES (the only task with a MOONLIGHT turn)
@@ -472,7 +482,7 @@ Two refactors come first, because file ownership is itself a chokepoint:
 | D3 | Avatar look: rosy cheeks | W0 | nothing |
 | D4 | Server tracker fed by drink events | W1 | C5, B1 |
 | E0 | 6b3-L LIFE SPLIT: Life.server split into modules (above) | W0, first | nothing |
-| E1 | Item 42: a tray model in a carrying server's hand (CarryTray exists), with two trays and the ride-along | W0 | nothing (the existing Carry job) |
+| E1 | Item 42: a tray in the carrying server's hands with the order's actual items on it, set down and moved to the table spots; two trays, bars, cart, ride-along, refills (CarryTray exists) | W0 | nothing (the existing Carry job) |
 | E2 | The new job kinds and their triggers | W1 | C6 |
 | E3 | The dining routine through the B and C APIs, with burns | W1 | E0, B2, B3, Ca |
 | E4 | Tipsy NPCs, the wobbly walk included, paths still arriving | W1 | E0, C5, G's walk |
