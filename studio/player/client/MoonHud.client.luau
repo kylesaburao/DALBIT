@@ -23,9 +23,10 @@
 -- SHOP (Kit.MoonPanel.ShopTab) with that item tapped and scrolled to (MoonScroll); a tap on another item, a tab or the
 -- disc drops the request; without a State the panel opens on EVENTS as ever, SHOP chosen for when one arrives. A
 -- display's prompt in the world (the boutique's vitrines and table, the 151 lift hall's vitrine: a ProximityPrompt
--- tagged Kit.MoonPanel.ShopPromptTag) opens SHOP the same way, at the item its ShopPromptItemAttribute names. ALBUM
--- redraws when the character's held-item attributes change (HOLD), and SHOP's gift picker when a player joins or
--- leaves.
+-- tagged Kit.MoonPanel.ShopPromptTag) opens SHOP the same way, at the item its ShopPromptItemAttribute names. ALBUM,
+-- while shown, redraws when the character's held-item attributes change (HOLD); no other tab does. SHOP's gift picker
+-- redraws when a player joins or leaves. While the panel shows it publishes its box (EdgeBox), so the tools' hotbar
+-- keeps clear of it.
 -- The profile. ReplicatedStorage.<Folder> (Kit.Profile.Client) is the profile server's: its Config (the catalogue and
 -- the star roster, each JSON, by Kit.MoonPanel's CatalogueAttribute and StarsAttribute), State (the player's view as
 -- JSON), Toast (finished words) and Request. State's one listener is ReplicatedStorage.DalbitPlayer.ProfileState, which
@@ -62,6 +63,9 @@ local MoonNames = require("./MoonNames")
 for _, name in MoonNames.Module do
 	folder:WaitForChild(name)
 end
+local EDGE_BOX = "EdgeBox" -- the module beside this script that publishes the panel's box
+folder:WaitForChild(EDGE_BOX)
+local EdgeBox = require("./EdgeBox")
 local EdgeSlot = require("./EdgeSlot")
 local MoonAlbumTab = require("./MoonAlbumTab")
 local MoonEventsTab = require("./MoonEventsTab")
@@ -106,6 +110,14 @@ local D = attributes(display)
 local TABS: { string } = string.split(V.Tabs, ",")
 local ALWAYS: string = V.EventsTab
 local TAB = MoonNames.Tab
+-- the properties and classes this script watches and checks
+local PROPS = table.freeze({
+	AbsoluteSize = "AbsoluteSize",
+	AbsoluteContentSize = "AbsoluteContentSize",
+	ViewportSize = "ViewportSize",
+	CurrentCamera = "CurrentCamera",
+})
+local REMOTE_EVENT = "RemoteEvent"
 
 -- the script's own connections, for its lifetime
 local connections: { RBXScriptConnection } = {}
@@ -182,9 +194,9 @@ end
 for _, c in EdgeSlot.watch(player, D.EdgePresence, placeAll) do
 	table.insert(connections, c)
 end
-table.insert(connections, panel.gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeAll))
-table.insert(connections, panel.header:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeAll))
-table.insert(connections, panel.bodyLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(placeAll))
+table.insert(connections, panel.gui:GetPropertyChangedSignal(PROPS.AbsoluteSize):Connect(placeAll))
+table.insert(connections, panel.header:GetPropertyChangedSignal(PROPS.AbsoluteSize):Connect(placeAll))
+table.insert(connections, panel.bodyLayout:GetPropertyChangedSignal(PROPS.AbsoluteContentSize):Connect(placeAll))
 local cameraWatch: RBXScriptConnection? = nil -- the current camera's viewport, replaced with the camera
 local function watchCamera()
 	if cameraWatch ~= nil then
@@ -193,11 +205,11 @@ local function watchCamera()
 	end
 	local camera = workspace.CurrentCamera
 	if camera ~= nil then
-		cameraWatch = camera:GetPropertyChangedSignal("ViewportSize"):Connect(placeAll)
+		cameraWatch = camera:GetPropertyChangedSignal(PROPS.ViewportSize):Connect(placeAll)
 	end
 	placeAll()
 end
-table.insert(connections, workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera))
+table.insert(connections, workspace:GetPropertyChangedSignal(PROPS.CurrentCamera):Connect(watchCamera))
 watchCamera()
 
 -- ---------------------------------------------------------------- open and close
@@ -212,6 +224,10 @@ end
 -- the one edge panel open at a time (EdgeSlot.panel): the disc toggles it, another disc's panel closes it
 local edge = EdgeSlot.panel(player, D.EdgeOpenAttribute, D.EdgePresence, V.EdgeSelf, showPanel)
 table.insert(connections, panel.disc.root.Activated:Connect(edge.toggle))
+-- its box while it shows, for the HUD that keeps clear of it (EdgeBox: the tools' hotbar)
+for _, c in EdgeBox.publish(player, panel.frame, EdgeBox.name(D.EdgeBoxAttribute, V.EdgeSelf)) do
+	table.insert(connections, c)
+end
 -- a tap on a dimmed dance or emote (ProfileState.openShop): SHOP with that item tapped and scrolled to, opened through
 -- this disc's EdgeSlot.panel (an open DANCE panel or wheel closes)
 table.insert(
@@ -238,9 +254,9 @@ table.insert(
 	end)
 )
 
--- HOLD with the card in hand: the character's held-item attributes, on each character
+-- HOLD with the card in hand: the character's held-item attributes, on each character, redraw ALBUM while it shows
 local function heldChanged()
-	if state.open and state.shown ~= ALWAYS then
+	if state.open and state.shown == TAB.Album then
 		render()
 	end
 end
@@ -320,10 +336,10 @@ local function attachChild(c: Instance)
 				readConfig(c)
 			end)
 		)
-	elseif c.Name == V.Toast and c:IsA("RemoteEvent") then
-		table.insert(connections, c.OnClientEvent:Connect(toast.show))
-	elseif c.Name == V.Request and c:IsA("RemoteEvent") then
-		requests.setRemote(c)
+	elseif c.Name == V.Toast and c:IsA(REMOTE_EVENT) then
+		table.insert(connections, (c :: RemoteEvent).OnClientEvent:Connect(toast.show))
+	elseif c.Name == V.Request and c:IsA(REMOTE_EVENT) then
+		requests.setRemote(c :: RemoteEvent)
 	end
 end
 

@@ -6,7 +6,7 @@
 -- keyed by a wrapper misses on the next read, and only what lives on the Instance itself (its attributes, its
 -- children, its tracks) is found again. The collection itself can't happen offline (the stand-ins are plain tables,
 -- held for as long as a test holds them); the new wrapper per read is what it leaves behind.
---   CFrame is a translation only (the offsets under test have no rotation).
+--   CFrame is a translation only (the offsets under test have no rotation): CFrame.Angles is the identity.
 local Stage = {}
 
 -- ---------------------------------------------------------------- Vector3
@@ -62,6 +62,9 @@ local CFrame = {
 	end,
 }
 CFrame.identity = CFrame.new(0, 0, 0)
+CFrame.Angles = function(_x, _y, _z)
+	return cframe(0, 0, 0)
+end
 
 -- ---------------------------------------------------------------- Instance: one record, a new wrapper at every read
 local REC = {} -- the wrapper's key to its record
