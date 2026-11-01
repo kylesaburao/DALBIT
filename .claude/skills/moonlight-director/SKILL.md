@@ -15,7 +15,7 @@ You coordinate; you never build. Read `docs/DIRECTOR.md`, then `docs/DIRECTOR-HA
 
 **Builders**
 - Hand a builder a step with `SendMessage` and `notify_when_idle: true`. If the idle notice arrives without a report, ask for its state.
-- When granting a Play run, say "fresh Sonnet subagent, short Studio calls" and ask which model ran it.
+- When granting a Play run, say "a new `playtest` subagent" (pinned to Sonnet) and ask which agent ran it.
 - Rule changes go into the docs (`docs/ops/rules.md`, `docs/BUILDER.md`, `CLAUDE.md`). Message the builders the change affects.
 
 **The place**
