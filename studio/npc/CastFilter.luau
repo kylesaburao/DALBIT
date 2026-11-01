@@ -17,7 +17,9 @@
 --
 -- The players' snapshot is taken again when a query wants one younger than it holds (ageOf), and a cfg's lists and
 -- params are built again with each new snapshot, so cfg.FloorExclude and the body folders are read at most a snapshot
--- old. The lists and params are shared: a caller copies a list before it adds to it, and never changes the params.
+-- old. A query taking no snapshot age (0: playerRoots without a cfg, a bare sight cfg) builds its own and leaves the
+-- shared one as it was, so it never makes the walkers' filters rebuild. The lists and params are shared: a caller
+-- copies a list before it adds to it, and never changes the params.
 -- A character or folder newer than the snapshot is not in it; NpcCast.castFixed casts again past any body its ray
 -- meets, so it still sees the fixed geometry alone. Roots are kept as parts: a caller reads their live Position.
 -- Shared state (owner: this module): the players' snapshot, and each cfg's lists and params (weak-keyed by cfg).
@@ -74,7 +76,7 @@ function CastFilter.join<T>(lists: { { T } }): { T }
 	return out
 end
 
--- the players' snapshot, taken again when the one held is age old or more
+-- the players' snapshot, taken again when the one held is age old or more; kept as the shared one unless age is 0
 local function players(age: number): Snapshot
 	local now = os.clock()
 	if CastFilter.fresh(snapshot.at, now, age) then
@@ -91,8 +93,11 @@ local function players(age: number): Snapshot
 			end
 		end
 	end
-	snapshot = { at = now, characters = characters, roots = roots }
-	return snapshot
+	local taken = { at = now, characters = characters, roots = roots }
+	if age > 0 then
+		snapshot = taken
+	end
+	return taken
 end
 
 function CastFilter.playerRoots(age: number): { BasePart }
