@@ -1,15 +1,19 @@
 --!strict
 -- The grill tables' settings and sittings (part of the food loop, Food.server).
 --
---   FoodSittings.new(m, world, st, grill, tablets) -> FoodSittings   m: { Kit, Tables, Setting, FoodRules }; world:
---       FoodWorld's; st: FoodState's; grill: FoodGrill's (clearTable); tablets: FoodTablets' (placeTablet)
+--   FoodSittings.isSettingChunk(name, prefix, named) -> boolean   pure: whether a Model by this name is an empty
+--       setting chunk: its name starts with prefix (Table.SettingPrefix) or is one of named (the built names that carry
+--       no prefix: BuildNames.GrillTables.SobanSetting)
+--   FoodSittings.new(m, world, st, grill, tablets) -> FoodSittings   m: { Kit, BuildNames, Tables, Setting, FoodRules };
+--       world: FoodWorld's; st: FoodState's; grill: FoodGrill's (clearTable); tablets: FoodTablets' (placeTablet)
 --   matchSettings(building)     each grill table's empty setting registered with Setting (Setting.register): the chunk
---       Table.SettingPrefix<x>_<y> sharing its model's <x>_<y> (FoodRules.settingName), else the nearest unmatched one
---       within Table.SettingReach; a table with neither and no setting of its own (Setting.registered) warns
+--       Table.SettingPrefix<x>_<y> sharing its model's <x>_<y> (FoodRules.settingName), else the nearest unmatched
+--       chunk (isSettingChunk: the soban's SobanSetting too) within Table.SettingReach; a table with neither and no
+--       setting of its own (Setting.registered) warns
 --   sittings(t)                 every Table.Tick: a grill whose seats have any occupant is sat (Setting.seat lays a
 --       place per diner); while a player's place is held there (Setting.held) the sitting stays; once none has sat for
 --       Table.SittingGrace its sitting ends (Setting.clear, FoodGrill.clearTable); a table not yet tried gets its tablet
--- Values: Kit.Food.Table (SettingPrefix, SettingReach, SittingGrace).
+-- Values: Kit.Food.Table (SettingPrefix, SettingReach, SittingGrace). Names: BuildNames.GrillTables.SobanSetting.
 local FoodState = require("./FoodState")
 
 -- the shared state's types (FoodState's)
@@ -26,14 +30,20 @@ export type FoodSittings = {
 
 local FoodSittingsModule = {}
 
+function FoodSittingsModule.isSettingChunk(name: string, prefix: string, named: { string }): boolean
+	return string.sub(name, 1, #prefix) == prefix or table.find(named, name) ~= nil
+end
+
 function FoodSittingsModule.new(m: any, world: any, st: State, grill: any, tablets: any): FoodSittings
 	local Kit, Tables, Setting, FoodRules = m.Kit, m.Tables, m.Setting, m.FoodRules
 	local T = Kit.Food.Table
+	-- the setting chunks built without T.SettingPrefix
+	local unprefixed = { m.BuildNames.GrillTables.SobanSetting }
 
 	local function matchSettings(building: Inst)
 		local chunks, byName = {}, {}
 		for _, d in building:GetDescendants() do
-			if d:IsA("Model") and string.sub(d.Name, 1, #T.SettingPrefix) == T.SettingPrefix then
+			if d:IsA("Model") and FoodSittingsModule.isSettingChunk(d.Name, T.SettingPrefix, unprefixed) then
 				table.insert(chunks, d)
 				byName[d.Name] = byName[d.Name] or {}
 				table.insert(byName[d.Name], d)

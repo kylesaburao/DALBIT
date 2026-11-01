@@ -63,6 +63,7 @@ type FoodMealsT = typeof(require("./FoodMeals"))
 type FoodHooksT = typeof(require("./FoodHooks"))
 type FoodMovesT = typeof(require("./FoodMoves"))
 type KitT = typeof(require(game.ServerStorage.DalbitBuild.Kit))
+type BuildNamesT = typeof(require(game.ServerStorage.DalbitBuild.BuildNames))
 type GrillT = typeof(require(game.ReplicatedStorage.DalbitFood.Grill))
 type FoodModelsT = typeof(require(game.ReplicatedStorage.DalbitFood.FoodModels))
 type TableItemsT = typeof(require(game.ReplicatedStorage.DalbitFood.TableItems))
@@ -79,7 +80,9 @@ local function sibling(name: string): any
 	return require(here:WaitForChild(name))
 end
 
-local Kit = require(ServerStorage:WaitForChild(MODULE.Build):WaitForChild(MODULE.Kit)) :: KitT
+local build = ServerStorage:WaitForChild(MODULE.Build)
+local Kit = require(build:WaitForChild(MODULE.Kit)) :: KitT
+local BuildNames = require(build:WaitForChild(MODULE.BuildNames)) :: BuildNamesT
 local T = Kit.Food.Table
 local shared = ReplicatedStorage:WaitForChild(MODULE.Shared)
 local npcs = ServerScriptService:WaitForChild(MODULE.Npcs)
@@ -110,6 +113,7 @@ local notice = FoodNotice.new({
 
 local m = {
 	Kit = Kit,
+	BuildNames = BuildNames,
 	Tables = sibling(MODULE.Tables),
 	Setting = sibling(MODULE.Setting),
 	FoodRules = sibling(MODULE.FoodRules),
