@@ -1,0 +1,105 @@
+--!strict
+-- Food's shared state (part of the food loop; its owner is Food.server, which makes the one State and hands it to its
+-- modules): each table's record, a grill's or a tablet place's, and each player's meal. Pure, no requires.
+--
+--   FoodState.new() -> State
+--   State.tables[key]           the raw record or nil (a read that makes nothing: the served place, the tablet sync)
+--   FoodState.stateOf(st, key)  the key's record, made empty when it has none
+--   FoodState.drop(st, key)     forgets the key's record (a tablet place built again or gone)
+--   FoodState.reset(st)         forgets every table's record (a new Building); meals stay
+--   State.meals[player]         the player's meal (FoodMeals makes and ends it; FoodHooks and FoodMoves read it)
+--   FoodState.newMeal(key, t)   a meal begun at time t (seconds) at the table `key`
+-- Types: TableState, Meal, State.
+local FoodState = {}
+
+-- a slab Part, a tablet Model, a note handle: Instances, typed as any so the offline luau-analyze, which has no Roblox
+-- type definitions, reports only real problems
+type Inst = any
+
+-- a table's record: whether it is sat and when it last was, its occupied seat count, its grill pieces' slabs (id ->
+-- Part), the side each slab shows down (id -> side), each piece's spot (id -> slot index), when an NPC next places a
+-- piece, and its tablet: nil until tried, false when tried and none was built, else the tablet Model, with its note
+-- (FoodModels.note's) and the note's text shown now
+export type TableState = {
+	sat: boolean,
+	lastSat: number,
+	occupied: number,
+	pieces: { [number]: Inst },
+	shownDown: { [number]: number },
+	spots: { [number]: number },
+	nextPlace: number,
+	tablet: Inst?,
+	note: Inst?,
+	noteText: string?,
+}
+
+-- a player's meal at a table: its key, when it began (ms), what was served (itemKey -> n), bites and sips, trays served,
+-- whether the check was asked for and a server asked to bring it (billed), when they last sat there, and the
+-- signatures of the orders and the gift state last sent to their panel
+export type Meal = {
+	key: string,
+	startMs: number,
+	items: { [string]: number },
+	bites: number,
+	served: number,
+	checked: boolean,
+	billed: boolean,
+	lastAt: number,
+	sent: string?,
+	giftSent: string?,
+}
+
+export type State = {
+	tables: { [string]: TableState },
+	meals: { [Inst]: Meal },
+}
+
+function FoodState.new(): State
+	return { tables = {}, meals = {} }
+end
+
+function FoodState.stateOf(st: State, key: string): TableState
+	local s = st.tables[key]
+	if s == nil then
+		local fresh: TableState = {
+			sat = false,
+			lastSat = 0,
+			occupied = 0,
+			pieces = {},
+			shownDown = {},
+			spots = {},
+			nextPlace = 0,
+			tablet = nil,
+			note = nil,
+			noteText = nil,
+		}
+		st.tables[key] = fresh
+		return fresh
+	end
+	return s
+end
+
+function FoodState.drop(st: State, key: string)
+	st.tables[key] = nil
+end
+
+function FoodState.reset(st: State)
+	table.clear(st.tables)
+end
+
+-- a meal begun now at the table `key` (t in seconds)
+function FoodState.newMeal(key: string, t: number): Meal
+	return {
+		key = key,
+		startMs = math.floor(t * 1000),
+		items = {},
+		bites = 0,
+		served = 0,
+		checked = false,
+		billed = false,
+		lastAt = t,
+		sent = nil,
+	}
+end
+
+return table.freeze(FoodState)
