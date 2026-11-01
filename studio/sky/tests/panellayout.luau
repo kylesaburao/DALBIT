@@ -28,11 +28,10 @@ local function eq(actual: unknown, expected: unknown, what: string)
 end
 
 -- the tests' own words
+local PAUSE, RESUME = "w-pause", "w-resume" -- the hold half's labels
 local WORDS: PanelLayout.Words = {
 	Paused = "w-paused",
 	Playing = "w-playing",
-	Pause = "w-pause",
-	Resume = "w-resume",
 	OnStage = "w-onstage",
 	Waiting = "w-waiting",
 	Live = "w-live",
@@ -94,7 +93,7 @@ test("index: a string's place, nil for a missing or non-string value", function(
 end)
 
 test("music: titles by key, the playing row with PLAYING, its title the heading in its own case", function()
-	local view = PanelLayout.music({ "k1", "k2", "k3" }, { k1 = "One", k2 = "Two" }, "k2", false, WORDS)
+	local view = PanelLayout.music({ "k1", "k2", "k3" }, { k1 = "One", k2 = "Two" }, "k2", false, WORDS, PAUSE, RESUME)
 	eq(#view.items, 3, "a row per key")
 	eq(view.items[1].name, "One", "a title")
 	eq(view.items[3].name, "k3", "the key where no title")
@@ -103,26 +102,26 @@ test("music: titles by key, the playing row with PLAYING, its title the heading 
 	eq(view.heading.text, "Two", "the heading: the title")
 	eq(view.heading.track, true, "in its own case")
 	eq(view.heading.alert, false, "not the alert")
-	eq(view.hold, WORDS.Pause, "PAUSE")
+	eq(view.hold, PAUSE, "PAUSE")
 	eq(view.holdLit, false, "at rest")
 end)
 
 test("music paused: PAUSED on the row and as the heading's alert, RESUME lit", function()
-	local view = PanelLayout.music({ "k1", "k2" }, {}, "k1", true, WORDS)
+	local view = PanelLayout.music({ "k1", "k2" }, {}, "k1", true, WORDS, PAUSE, RESUME)
 	eq(view.rowState, WORDS.Paused, "row PAUSED")
 	eq(view.heading.text, WORDS.Paused, "heading PAUSED")
 	eq(view.heading.alert, true, "the alert")
 	eq(view.heading.track, false, "in capitals")
-	eq(view.hold, WORDS.Resume, "RESUME")
+	eq(view.hold, RESUME, "RESUME")
 	eq(view.holdLit, true, "lit")
 end)
 
 test("music with no playing key or no list: nothing selected, an empty heading", function()
-	local view = PanelLayout.music({ "k1" }, {}, nil, false, WORDS)
+	local view = PanelLayout.music({ "k1" }, {}, nil, false, WORDS, PAUSE, RESUME)
 	eq(view.selected, nil, "none selected")
 	eq(view.rowState, nil, "no row state")
 	eq(view.heading.text, "", "empty heading")
-	eq(#PanelLayout.music({}, {}, "k1", false, WORDS).items, 0, "no list: no rows")
+	eq(#PanelLayout.music({}, {}, "k1", false, WORDS, PAUSE, RESUME).items, 0, "no list: no rows")
 end)
 
 local KEYS = { "RND", "a", "b", "c" }

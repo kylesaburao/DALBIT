@@ -109,7 +109,10 @@ function PanelMusic.new(ui: PanelUi.Ui, parent: Instance, titles: Instance, chan
 		local keys = if soundSync ~= nil then soundSync:GetAttribute(LIST .. zone) else nil
 		z.keys = if type(keys) == "string" and keys ~= "" then string.split(keys, SoundNames.ListSeparator) else {}
 		z.shown = nil
-		tracks.items(z.list, PanelLayout.music(z.keys, titleOf, nil, false, PanelUi.WORDS).items)
+		tracks.items(
+			z.list,
+			PanelLayout.music(z.keys, titleOf, nil, false, PanelUi.WORDS, v.MusicPause, v.MusicResume).items
+		)
 	end
 
 	task.spawn(function()
@@ -134,7 +137,7 @@ function PanelMusic.new(ui: PanelUi.Ui, parent: Instance, titles: Instance, chan
 		for zone, z in rows do
 			z.paused = soundSync ~= nil and soundSync:GetAttribute(PAUSED .. zone) == true
 			local track = if soundSync ~= nil then soundSync:GetAttribute(TRACK .. zone) else nil
-			local view = PanelLayout.music(z.keys, titleOf, track, z.paused, PanelUi.WORDS)
+			local view = PanelLayout.music(z.keys, titleOf, track, z.paused, PanelUi.WORDS, v.MusicPause, v.MusicResume)
 			tracks.choose(z.list, view.selected, view.rowState)
 			local playing = if type(track) == "string" then track else nil
 			if view.selected ~= nil and playing ~= z.shown then

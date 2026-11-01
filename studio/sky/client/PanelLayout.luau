@@ -13,11 +13,12 @@
 --   PanelLayout.Section, PanelLayout.ORDER   the sections' names and the panel's order of them
 --   PanelLayout.pairs(n) -> { { number } }   n actions' indices two to a row; an odd last one alone
 --   PanelLayout.index(list, value) -> number?   value's place in list
---   PanelLayout.music(keys, titles, track, paused, words) -> MusicView
+--   PanelLayout.music(keys, titles, track, paused, words, pause, resume) -> MusicView
 --     a MUSIC zone from SoundSync: keys its list in force, titles each key's title (the Panel's TrackTitles), track the
---     playing key, paused the zone's pause. items (a title per key, the key where none), selected (the playing one's
---     place), rowState (PLAYING or PAUSED on it), heading (PAUSED as the alert while paused, else the playing title in
---     its own case), hold (PAUSE, or RESUME while paused) and holdLit (RESUME lit).
+--     playing key, paused the zone's pause; pause and resume the hold half's labels (the Panel's MusicPause and
+--     MusicResume). items (a title per key, the key where none), selected (the playing one's place), rowState (PLAYING
+--     or PAUSED on it), heading (PAUSED as the alert while paused, else the playing title in its own case), hold
+--     (pause, or resume while paused) and holdLit (resume lit).
 --   PanelLayout.visit(keys, labels, random, visiting, waiting, words) -> VisitView
 --     VISIT from DalbitCeleb's State (VisitRow.state): keys and labels the Panel's VisitKeys and VisitLabels, random
 --     RANDOM's key (the action above the list, not in it). The list's keys and items (ON STAGE on an act in, WAITING on
@@ -58,8 +59,6 @@ export type Drones = { text: string, heading: string, open: boolean }
 export type Words = {
 	Paused: string,
 	Playing: string,
-	Pause: string,
-	Resume: string,
 	OnStage: string,
 	Waiting: string,
 	Live: string,
@@ -126,7 +125,9 @@ function PanelLayout.music(
 	titles: { [string]: string },
 	track: unknown,
 	paused: boolean,
-	words: Words
+	words: Words,
+	pause: string,
+	resume: string
 ): MusicView
 	local items: { Item } = {}
 	for _, key in keys do
@@ -142,7 +143,7 @@ function PanelLayout.music(
 		heading = if paused
 			then { text = words.Paused, alert = true, track = false }
 			else { text = title, alert = false, track = true },
-		hold = if paused then words.Resume else words.Pause,
+		hold = if paused then resume else pause,
 		holdLit = paused,
 	}
 end
