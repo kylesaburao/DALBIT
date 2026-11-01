@@ -1,0 +1,292 @@
+-- Offline tests for the food server's 6b3 hooks (interfaces.md "6b3" C1, C6, C7): FoodWire (sayOnce, the drinks' hooks
+-- with the late FoodBus.postJob and the player-only spill, the stew's water) and SettingSpots' extents (an Open
+-- table's Spots folder gets its class, Pivot and Size; a grill table's class comes from Tables). Run from the repo root:
+--     luau studio/services/ServerScriptService/DalbitFood/tests/food_wire.luau
+-- The values are the tests' own (not Kit's), worked out by hand. It prints one line per test and ends with the totals;
+-- it exits with an error when a test fails.
+local FoodWire = require("../FoodWire")
+local SettingSpots = require("../SettingSpots")
+local Stew = require("../../../ReplicatedStorage/DalbitFood/Stew")
+
+local passed, failed = 0, {}
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("ok    " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+local function eq(actual, expected, what: string)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)), 2)
+	end
+end
+
+-- a warn that records what it was given
+local function recorder(): ({ string }, (string) -> ())
+	local said = {}
+	return said, function(message: string)
+		table.insert(said, message)
+	end
+end
+
+-- ---------------------------------------------------------------- sayOnce
+test("sayOnce: a reason warns once; another reason warns again", function()
+	local said, warn = recorder()
+	local say = FoodWire.sayOnce(warn)
+	say("a", "first")
+	say("a", "again")
+	say("b", "other")
+	eq(#said, 2, "warnings")
+	eq(said[1], "first", "the first")
+	eq(said[2], "other", "the other reason")
+end)
+
+-- ---------------------------------------------------------------- the drinks' hooks
+local PLAYER = { Name = "Player1" }
+local PLAYER_CHAR = { Name = "Player1Char" }
+local NPC_CHAR = { Name = "Npc" }
+local function playerOf(char: any): any
+	return if char == PLAYER_CHAR then PLAYER else nil
+end
+
+test("noteSpill: a player's character notes their meal; an NPC's model is skipped quietly", function()
+	local said, warn = recorder()
+	local noted = {}
+	local hooks = FoodWire.drinkHooks({
+		bus = {},
+		playerOf = playerOf,
+		noteSpill = function(player: any): number?
+			table.insert(noted, player)
+			return #noted
+		end,
+		stewWater = function(_key: string): boolean
+			return false
+		end,
+		say = FoodWire.sayOnce(warn),
+	})
+	hooks.noteSpill(NPC_CHAR)
+	eq(#noted, 0, "an NPC's spill")
+	hooks.noteSpill(PLAYER_CHAR)
+	eq(#noted, 1, "a player's spill")
+	eq(noted[1], PLAYER, "noted for the player")
+	eq(#said, 0, "no warnings")
+end)
+
+test("noteSpill: with no FoodMeals hook a player's spill warns once", function()
+	local said, warn = recorder()
+	local hooks = FoodWire.drinkHooks({
+		bus = {},
+		playerOf = playerOf,
+		stewWater = function(_key: string): boolean
+			return false
+		end,
+		say = FoodWire.sayOnce(warn),
+	})
+	hooks.noteSpill(PLAYER_CHAR)
+	hooks.noteSpill(PLAYER_CHAR)
+	eq(#said, 1, "one warning")
+end)
+
+test("postJob: read at each call; unset warns once; the id is a string", function()
+	local said, warn = recorder()
+	local bus: any = {}
+	local hooks = FoodWire.drinkHooks({
+		bus = bus,
+		playerOf = playerOf,
+		stewWater = function(_key: string): boolean
+			return false
+		end,
+		say = FoodWire.sayOnce(warn),
+	})
+	eq(hooks.postJob("WipeSpill", "T1", "Drink_1"), nil, "no bus yet")
+	eq(hooks.postJob("WipeSpill", "T1", "Drink_1"), nil, "still none")
+	eq(#said, 1, "one warning")
+	local got = {}
+	bus.postJob = function(kind: string, key: string, spot: string?, _opts: any): number?
+		table.insert(got, { kind, key, spot })
+		return 7
+	end
+	eq(hooks.postJob("WipeSpill", "T1", "Drink_1"), "7", "the id")
+	eq(got[1][1], "WipeSpill", "kind")
+	eq(got[1][2], "T1", "key")
+	eq(got[1][3], "Drink_1", "spot")
+end)
+
+-- ---------------------------------------------------------------- the stew's water
+local STEW_CFG = { Spoonfuls = 8, LossEvery = 60, WaterAdds = 2 }
+local LEVELS = { "Full", "Half", "Empty" }
+local LEVEL = "Level"
+local function stewWorld(pots: { [string]: { any } }, at: number)
+	local attrs: { [any]: { [string]: any } } = {}
+	local water = FoodWire.stewWater({
+		potsAt = function(key: string): { any }
+			return pots[key] or {}
+		end,
+		read = function(entry: any): { [string]: any }
+			return attrs[entry] or {}
+		end,
+		write = function(entry: any, a: { [string]: any })
+			local cur = attrs[entry] or {}
+			for k, v in a do
+				cur[k] = v
+			end
+			attrs[entry] = cur
+		end,
+		Stew = Stew,
+		cfg = STEW_CFG,
+		levels = LEVELS,
+		levelFor = function(levels: { string }, eaten: number): string
+			return if eaten <= 0 then levels[1] else levels[2]
+		end,
+		levelAttr = LEVEL,
+		now = function(): number
+			return at
+		end,
+	})
+	return water, attrs
+end
+
+test("stewWater: a pot with 4 spoonfuls left takes 2 more and shows its level; no pot is false", function()
+	local pot = {}
+	local water, attrs = stewWorld({ T1 = { pot } }, 100)
+	local p = Stew.new(100, STEW_CFG)
+	p.level = 4
+	attrs[pot] = Stew.encode(p)
+	eq(water("T1"), true, "took the splash")
+	local after = Stew.decode(attrs[pot]) :: any
+	eq(after.level, 6, "spoonfuls after")
+	eq(attrs[pot][LEVEL], LEVELS[2], "its level shows part eaten")
+	eq(water("T2"), false, "no pot at T2")
+end)
+
+test("stewWater: a scorched pot refuses the water", function()
+	local pot = {}
+	local water, attrs = stewWorld({ T1 = { pot } }, 100)
+	local p = Stew.new(100, STEW_CFG)
+	p.level, p.scorched = 0, true
+	attrs[pot] = Stew.encode(p)
+	eq(water("T1"), false, "scorched")
+	eq(attrs[pot][LEVEL], nil, "no level written")
+end)
+
+-- ---------------------------------------------------------------- SettingSpots' extents
+local CLASS = { Assigned = "Assigned", Open = "Open" }
+local SPOTS = {
+	CLASS = CLASS,
+	KIND = { Grill = "Grill" },
+	ATTR = { Capacity = "Capacity", Kind = "SpotKind", Pivot = "Pivot", Size = "Size", Class = "Class", Seat = "Seat" },
+}
+-- plain stand-ins for Vector3.new and CFrame.fromMatrix
+local GEOM = {
+	vec = function(x: number, y: number, z: number): any
+		return { X = x, Y = y, Z = z }
+	end,
+	frame = function(at: any, right: any, up: any): any
+		return { at = at, right = right, up = up }
+	end,
+}
+local function spotsWorld(classes: { [string]: string }, boxes: { [string]: any }, anchors: { [string]: any })
+	local extents, spots = {}, {}
+	local m = {
+		Spots = SPOTS,
+		Geom = GEOM,
+		Kit = { Food = { Spot = { Capacity = { Grill = 4 } } } },
+		Tables = {
+			classOf = function(key: string): string?
+				return classes[key]
+			end,
+			boxOf = function(key: string): any
+				return boxes[key]
+			end,
+			anchorOf = function(key: string): any
+				return anchors[key]
+			end,
+			-- a grill's cooking plane: its centre, radius and half extents
+			plane = function(_key: string): (any, number, any)
+				return { at = "plane" }, 1, { X = 1, Y = 0.5 }
+			end,
+			grillOf = function(_key: string): any
+				return nil
+			end,
+		},
+		TableItems = {
+			spotsExtent = function(key: string, pivot: any, size: any, class: string?)
+				extents[key] = { pivot = pivot, size = size, class = class }
+			end,
+			spot = function(key: string, spotId: string, attrs: { [string]: any })
+				spots[key .. "/" .. spotId] = attrs
+			end,
+		},
+	}
+	return m, extents, spots
+end
+-- a Part standing 3 studs tall with its centre at y 1.5 (its top at 3), and an Attachment on it
+local function partAnchor(): any
+	local part = {
+		Position = { Y = 1.5 },
+		Size = { Y = 3 },
+		IsA = function(_self: any, class: string): boolean
+			return class == "BasePart"
+		end,
+	}
+	return { Parent = part, WorldPosition = { Y = 3.2 } }
+end
+
+test("open: an Open table gets CLASS.Open, a Pivot on its top and its width and depth", function()
+	local box = { cx = 10, cz = -4, ax = 0, az = 1, hx = 2, hz = 1.5 }
+	local m, extents = spotsWorld({ Hall_1 = CLASS.Open }, { Hall_1 = box }, { Hall_1 = partAnchor() })
+	local ok, why = SettingSpots.open(m, "Hall_1")
+	eq(ok, true, "written")
+	eq(why, nil, "no reason")
+	local e = extents.Hall_1
+	eq(e.class, CLASS.Open, "class")
+	eq(e.pivot.at.X, 10, "pivot x")
+	eq(e.pivot.at.Y, 3, "pivot y: the Part's top")
+	eq(e.pivot.at.Z, -4, "pivot z")
+	eq(e.pivot.right.Z, 1, "turned as the surface")
+	eq(e.pivot.up.Y, 1, "Y up")
+	eq(e.size.X, 4, "width")
+	eq(e.size.Y, 0, "flat")
+	eq(e.size.Z, 3, "depth")
+end)
+
+test("open: an anchor with no Part is a point at its own height; a key with no surface is refused", function()
+	local box = { cx = 1, cz = 2, ax = 1, az = 0, hx = 0, hz = 0 }
+	local anchor = {
+		Parent = {
+			IsA = function(_self: any, _class: string): boolean
+				return false
+			end,
+		},
+		WorldPosition = { Y = 5 },
+	}
+	local m, extents = spotsWorld({ Lawn_1 = CLASS.Open }, { Lawn_1 = box }, { Lawn_1 = anchor })
+	eq((SettingSpots.open(m, "Lawn_1")), true, "written")
+	eq(extents.Lawn_1.pivot.at.Y, 5, "the anchor's height")
+	eq(extents.Lawn_1.size.X, 0, "a point")
+	local ok, why = SettingSpots.open(m, "Nowhere")
+	eq(ok, false, "no surface")
+	eq(type(why), "string", "a reason")
+	eq(extents.Nowhere, nil, "nothing written")
+end)
+
+test("table: a grill table's extent takes its class from Tables", function()
+	local m, extents, spots = spotsWorld({ GrillTable_1 = CLASS.Assigned }, {}, {})
+	SettingSpots.table(m, "GrillTable_1", GEOM.vec(0, 2, 0), 3)
+	eq(extents.GrillTable_1.class, CLASS.Assigned, "class")
+	local grill = spots["GrillTable_1/Grill"]
+	eq(grill ~= nil, true, "the Grill spot")
+	eq(grill.Class, CLASS.Assigned, "the Grill spot's class")
+	eq(grill.Size.X, 2, "the plane's width")
+	eq(extents.GrillTable_1.size.X, 6, "the seats' reach across")
+	eq(extents.GrillTable_1.pivot.at.Y, 2, "pivot at the centre")
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("failed: " .. table.concat(failed, ", "))
+end

@@ -13,7 +13,9 @@
 -- Setting.numberOf; none at a tablet place) and TabletScreen.ATTR.Screen (TableWatch.screenFor: MENU, ON ITS WAY while
 -- an order to the table is in progress, THANK YOU once a meal there asked for the check), which each client's
 -- TabletScreenClient draws; the server writes no note on the screen.
--- Open tables (Tables.classOf Open): one that holds food (an entry under Tables/<key> not in a hand) with no player
+-- Open tables (Tables.classOf Open) get their Spots/<key> extent (SettingSpots.open: Pivot, Size, Class) as their place
+-- is registered or changes, and lose their Spots folder when the place goes, stops being Open, or at reset.
+-- Open tables: one that holds food (an entry under Tables/<key> not in a hand) with no player
 -- Tables.near for Kit.Food.Open.ClearAfter posts FoodBus.postJob(Service.KIND.ClearOpenTable, key) (TableWatch.
 -- clearStep); on FoodBus.JobDone for it every entry there not in a hand goes (a drink carried off stays its holder's).
 -- With no FoodBus.postJob or JobDone (Life not running) or no Service.KIND.ClearOpenTable it warns once and posts
@@ -43,6 +45,9 @@ local FoodState = (require(if here ~= nil then here.FoodState else "./FoodState"
 ))
 local TableWatch = (require(if here ~= nil then here.TableWatch else "./TableWatch") :: any) :: typeof(require(
 	"./TableWatch"
+))
+local SettingSpots = (require(if here ~= nil then here.SettingSpots else "./SettingSpots") :: any) :: typeof(require(
+	"./SettingSpots"
 ))
 
 -- the shared state's types (FoodState's; a module's exported types reach only a plain require, which the place's
@@ -183,7 +188,7 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 	end
 
 	-- the tablet places' records: what each tablet was built for (tried once: a failed build is not retried every pass)
-	local placeTablets: { [string]: { anchor: Inst, place: string, tablet: boolean } } = {}
+	local placeTablets: { [string]: { anchor: Inst, place: string, tablet: boolean, class: string? } } = {}
 	-- every tablet place seat's MENU prompt: a press by the seat's occupant opens MENU for the key it was made for
 	-- while the seat is still that key's. Seat -> { prompt, key }
 	local seatPrompts: { [Inst]: { prompt: Inst, key: string } } = {}
@@ -231,17 +236,31 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		FoodState.drop(st, key)
 	end
 
+	-- an Open table's extent on its Spots/<key> folder (C1, SettingSpots.open), written as the place is registered or
+	-- changes; a place no longer Open loses its Spots folder
+	local function syncExtent(key: string, class: string?, wasOpen: boolean)
+		if class == Tables.CLASS.Open then
+			local ok, why = SettingSpots.open(m, key)
+			if not ok then
+				report(tostring(why))
+			end
+		elseif wasOpen then
+			TableItems.unspot(key, nil)
+		end
+	end
+
 	local function syncPlaceTablets()
 		Tables.syncPlaces()
 		local live = {}
 		for _, key in Tables.places() do
 			live[key] = true
 			local anchor, place = Tables.anchorOf(key), Tables.placeOf(key)
-			local tablet = Tables.hasTablet(key)
+			local tablet, class = Tables.hasTablet(key), Tables.classOf(key)
 			local had = placeTablets[key]
-			if not had or had.anchor ~= anchor or had.place ~= place or had.tablet ~= tablet then
+			if not had or had.anchor ~= anchor or had.place ~= place or had.tablet ~= tablet or had.class ~= class then
 				dropTablet(key)
-				placeTablets[key] = { anchor = anchor, place = place, tablet = tablet }
+				placeTablets[key] = { anchor = anchor, place = place, tablet = tablet, class = class }
+				syncExtent(key, class, had ~= nil and had.class == Tables.CLASS.Open)
 				if tablet then
 					local ok, err = pcall(buildTablet, key, anchor.WorldCFrame, place)
 					if not ok then
@@ -251,9 +270,10 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 			end
 		end
 		syncSeatPrompts()
-		for key in placeTablets do
+		for key, had in placeTablets do
 			if not live[key] then
 				dropTablet(key)
+				syncExtent(key, nil, had.class == Tables.CLASS.Open)
 				placeTablets[key] = nil
 			end
 		end
@@ -419,6 +439,9 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		placeOf = placeOf,
 		notes = notes,
 		reset = function()
+			for key, had in placeTablets do
+				syncExtent(key, nil, had.class == Tables.CLASS.Open)
+			end
 			table.clear(placeTablets)
 			table.clear(clears)
 		end,
