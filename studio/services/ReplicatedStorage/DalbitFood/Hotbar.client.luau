@@ -14,7 +14,8 @@
 -- a text box, or any key in photo mode, is ignored. The gamepad's trigger (a bite or sip) is ToolIntent's, not the
 -- bar's; the mouse wheel is no action. Dragging a slot onto another swaps them (not on a touch screen while the bar
 -- scrolls: a drag there scrolls).
---   Drawing: HotbarRing.ring per slot, lit when equipped; the key numbers on the keyboard only; the model turns while
+--   Drawing: HotbarRing.ring per slot, lit when equipped; the key numbers on the keyboard only; the model (HotbarModel:
+-- the Tool's copy, or a portion tool's MENU model, built by MenuCardFood as the MENU's cards build it) turns while
 -- hovered; the name pill (HudChips' small pill, the Tool's ToolTip or Name) above the hovered slot, and above the
 -- equipped one for V.NameSeconds after a switch; HANDS FULL (Kit.Food.Tools.HandsFullWord, HudChips' large pill) above
 -- the bar with the soft refusal tick (Kit.Food.Hand.Sounds.Spot) when Remotes.ToolsResult reports
@@ -36,6 +37,8 @@ local HotbarModel = require("./HotbarModel")
 local HotbarRing = require("./HotbarRing")
 local HotbarRules = require("./HotbarRules")
 local HotbarSlot = require("./HotbarSlot")
+local MenuCardFood = require("./MenuCardFood")
+local MenuData = require("./MenuData")
 local Scope = require("./Scope")
 local ToolNames = require("./ToolNames")
 
@@ -167,6 +170,25 @@ local device: string = HotbarRules.DEVICE.Keyboard
 local photo = player:GetAttribute(Kit.PhotoMode.Attribute) == true
 local fullShown = 0 -- counts HANDS FULL showings; a hide only ends the latest
 local pressing: { tool: Tool, kind: Enum.UserInputType }? = nil
+
+-- a portion tool's MENU model by its item key (answer 146): built once per key, as the MENU's card builds it, and a
+-- new copy handed out each time; nil for a key that is no menu item (a wrap) or whose model can't be built (MenuCardFood
+-- warns)
+local menuCard = MenuCardFood.new(Kit)
+local menuModels: { [string]: Model } = {}
+local function menuModel(key: string): Model?
+	local cached: Model? = menuModels[key]
+	if cached ~= nil then
+		return cached:Clone()
+	end
+	local item = MenuData.find(MenuData.items, key)
+	local built: Model? = if item ~= nil then menuCard(item) else nil
+	if built == nil then
+		return nil
+	end
+	menuModels[key] = built
+	return built:Clone()
+end
 
 local slotDeps: HotbarSlot.Deps = {
 	V = V,
@@ -391,6 +413,7 @@ local function makeView(tool: Tool): View
 		player = player,
 		reduceMotion = Kit.Motion.ReduceMotion,
 		utensil = T.UtensilAttribute,
+		menu = menuModel,
 		onBuilt = function(has: boolean)
 			local item = itemOf(tool)
 			if not has and not item.gear then

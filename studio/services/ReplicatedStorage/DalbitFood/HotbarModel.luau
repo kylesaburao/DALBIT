@@ -1,9 +1,11 @@
 --!strict
--- A hotbar slot's 3D model (brief 37 answers 9, 42, 53): the carried Tool's own visible parts, copied into a
+-- A hotbar slot's 3D model (brief 37 answers 9, 42, 53, 146): the carried Tool's own visible parts, copied into a
 -- ViewportFrame and seen as the menu cards see their models (MenuCard's view: MenuCardLayout.distance, offset and turn
--- on Kit.Food.Menu.Card's Yaw, Pitch, FieldOfView, Fill and TurnSpeed). The copy is the Tool's, not a menu recipe's, so
--- it shows what the server shows: food smaller after a bite, a glass's drink lower after a sip (answer 53). It is
--- copied again (once a frame at most, deferred) whenever the Tool's parts or attributes change.
+-- on Kit.Food.Menu.Card's Yaw, Pitch, FieldOfView, Fill and TurnSpeed). A whole item's copy is the Tool's, so it shows
+-- what the server shows: food smaller after a bite, a glass's drink lower after a sip (answer 53). A portion tool (its
+-- copy rides a utensil: a part carries deps.utensil) shows its item's MENU model instead, deps.menu(the Tool's Name, its
+-- item key), when the item has one (HotbarItem.menuPicture; answer 146), else its own copy. It is drawn again (once a
+-- frame at most, deferred) whenever the Tool's parts or attributes change.
 -- Still at the three-quarter view; it turns while `turn(true)` holds (the slot's hover, a finger on it), one
 -- RenderStepped connection alive only then, and never for a player with reduce motion on (Kit.Motion.ReduceMotion).
 -- The copy keeps only what draws: every BasePart of the Tool that isn't fully clear and isn't its utensil (a part with
@@ -17,6 +19,7 @@
 --       deps.player         the LocalPlayer (its reduce motion attribute)
 --       deps.reduceMotion   Kit.Motion.ReduceMotion, the attribute's name
 --       deps.utensil        Kit.Food.Tools.UtensilAttribute, the attribute that marks a part left out
+--       deps.menu(key)      the MENU model of the item with that key, a new copy each call (nil: the item has none)
 --       deps.onBuilt(has)   called after each copy: whether the Tool had anything to draw (the slot shows a glyph if not)
 --   model.show(tool)        copies `tool` now and follows its changes (replacing any Tool shown before)
 --   model.turn(on)          turning on hover, or back at the still view
@@ -26,6 +29,7 @@
 -- studio/services/ReplicatedStorage/DalbitFood/HotbarModel.luau in the project folder.
 local RunService = game:GetService("RunService")
 
+local HotbarItem = require("./HotbarItem")
 local MenuCardLayout = require("./MenuCardLayout")
 local Scope = require("./Scope")
 
@@ -55,6 +59,7 @@ export type Deps = {
 	player: Player,
 	reduceMotion: string,
 	utensil: string,
+	menu: (key: string) -> Model?,
 	onBuilt: (has: boolean) -> (),
 }
 
@@ -80,13 +85,16 @@ local function copyOf(part: BasePart): BasePart?
 	return c
 end
 
--- the Tool's drawing copy, its centre and its size (nil when nothing in it draws)
-local function build(tool: Tool, utensil: string): (Model?, CFrame?, Vector3?)
+-- the Tool's drawing copy, its centre and its size (nil when nothing in it draws), and whether it rides a utensil (a
+-- portion tool)
+local function build(tool: Tool, utensil: string): (Model?, CFrame?, Vector3?, boolean)
 	local copy = Instance.new("Model")
 	copy.Name = NAMES.Copy
-	local any = false
+	local any, portion = false, false
 	for _, d in tool:GetDescendants() do
-		if d:IsA(CLASS.Part) and (d :: BasePart).Transparency < CLEAR and d:GetAttribute(utensil) ~= true then
+		local isUtensil = d:GetAttribute(utensil) == true
+		portion = portion or (isUtensil and d:IsA(CLASS.Part))
+		if d:IsA(CLASS.Part) and (d :: BasePart).Transparency < CLEAR and not isUtensil then
 			local c = copyOf(d :: BasePart)
 			if c ~= nil then
 				c.Parent = copy
@@ -96,14 +104,20 @@ local function build(tool: Tool, utensil: string): (Model?, CFrame?, Vector3?)
 	end
 	if not any then
 		copy:Destroy()
-		return nil, nil, nil
+		return nil, nil, nil, portion
 	end
 	local box, size = copy:GetBoundingBox()
 	local handle = tool:FindFirstChild(NAMES.Handle)
 	local turned = if handle ~= nil and handle:IsA(CLASS.Part)
 		then (handle :: BasePart).CFrame.Rotation
 		else box.Rotation
-	return copy, CFrame.new(box.Position) * turned, size
+	return copy, CFrame.new(box.Position) * turned, size, portion
+end
+
+-- a menu model's centre and size, turned as its bounding box
+local function framed(model: Model): (Model, CFrame, Vector3)
+	local box, size = model:GetBoundingBox()
+	return model, CFrame.new(box.Position) * box.Rotation, size
 end
 
 function HotbarModel.new(picture: Frame, deps: Deps): Picture
@@ -149,7 +163,14 @@ function HotbarModel.new(picture: Frame, deps: Deps): Picture
 		if shown == nil or shown.Parent == nil then
 			return
 		end
-		local made, at, size = build(shown, deps.utensil)
+		local made, at, size, portion = build(shown, deps.utensil)
+		local menu = HotbarItem.menuPicture(portion, shown.Name, deps.menu)
+		if menu ~= nil then
+			if made ~= nil then
+				made:Destroy()
+			end
+			made, at, size = framed(menu)
+		end
 		if made ~= nil and at ~= nil and size ~= nil then
 			copy, centre = made, at
 			distance = MenuCardLayout.distance(size.X, size.Y, size.Z, SQUARE, C)
