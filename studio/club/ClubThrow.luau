@@ -5,7 +5,7 @@
 -- crowd's come from ClubLifeDancer on a peak drop (throwFrom). Values ClubThrowConfig; rules ClubThrowRules; names
 -- ClubThrowNames (ReplicatedStorage.DalbitClub); the stick's look ClubStick, the held sticks' own. It requires none of
 -- the ClubLife graph (ClubLifeDeps waits for the NPC and sound modules): Kit by a typed require, the club's boxes from
--- ClubLife's published attributes (ClubLifeNames.Attr), read at each throw.
+-- ClubLife's published attributes (ClubNames.Geometry), read at each throw.
 --
 --   ClubThrow.throw(player, aim) -> boolean   a player's throw along aim (a unit vector): false, and nothing thrown,
 --       -- with no character root, outside the club (the club box less its vestibule, ClubZone.inClub, from the boxes
@@ -41,12 +41,15 @@ local ClubStick = require("./ClubStick")
 local Config = require("./ClubThrowConfig")
 local Rules = require("./ClubThrowRules")
 
-local M, ATTR = LifeNames.Module, LifeNames.Attr
+local M = LifeNames.Module
 -- the other folders' modules: each one's type from its fixed location (never run)
 type Kit = typeof(require(ServerStorage.DalbitBuild.Kit))
+type ClubNames = typeof(require(ReplicatedStorage.DalbitClub.ClubNames))
 type ThrowNames = typeof(require(ReplicatedStorage.DalbitClub.ClubThrowNames))
 type ClubZone = typeof(require(ReplicatedStorage.DalbitClub.ClubZone))
 local Shared = ReplicatedStorage:WaitForChild(M.DalbitClub)
+local ClubNames = require(Shared:WaitForChild(M.ClubNames)) :: ClubNames
+local ATTR = ClubNames.Geometry
 local Names = require(Shared:WaitForChild(M.ClubThrowNames)) :: ThrowNames
 local ClubZone = require(Shared:WaitForChild(M.ClubZone)) :: ClubZone
 
@@ -227,7 +230,7 @@ end
 
 -- whether p is in the club (less its vestibule), by the boxes ClubLife publishes; nil while none are published
 local function inClub(p: Vector3): boolean?
-	local config = ReplicatedStorage:FindFirstChild(LifeNames.Inst.ClubLife)
+	local config = ReplicatedStorage:FindFirstChild(ClubNames.Inst.ClubLife)
 	if config == nil then
 		return nil
 	end
