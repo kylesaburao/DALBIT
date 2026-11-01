@@ -65,6 +65,11 @@ copied per area. Shared components live in one place, b3's (below); others use t
 
 ## Order of work
 
+**Expedite (the user, 2026-11-01: "expedite on work, split a budget of 20 subagents among builders"):** at most 20
+subagents running at once across all builders, split by workload: b2 6, b3 6, b5 4, b1 2, b4 2. Use the share to
+run sub-tasks in parallel (one implementer per worktree); a builder with spare share when its work is done tells
+the director, who may move it.
+
 1. **b5 first, small:** the Kit.Display additions every panel needs, named in Kit.Display (or a list beside it,
    like Kit.DisplaySpacing): the spec's strengths (rule 18%, track fill 6% and border 10%, cancel fill 16%,
    highlight row 8%, hover ring 75%, key-cap ring 50%, field ring 30%, unavailable 20%, resting text 55%), sizes (tab
