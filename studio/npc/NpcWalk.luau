@@ -7,8 +7,8 @@
 --   NpcWalk.sidestep(npc, toward)    -- a step aside from the nearest player just ahead, or nil (none, or the step
 --                                    -- has no room: fits)
 --   NpcWalk.walkTo(npc, goal, reach, through, points, keep, direct, opts) -- walk to goal (a floor point); true on
---                                    -- arrival within reach, else false and why ("NoPath", "Stuck", or "Halted":
---                                    -- keep() came false); through: arrive still walking; points: a kept path's
+--                                    -- arrival within reach, else false and why (NpcWalk.Why: NoPath, Stuck, or
+--                                    -- Halted: keep() came false); through: arrive still walking; points: a kept path's
 --                                    -- waypoints to goal, followed instead of planning one; keep: asked every update,
 --                                    -- the walk stops where it is once it answers false; direct: with no path, walk
 --                                    -- straight to goal instead of giving up (unplanned); opts (optional table):
@@ -141,6 +141,11 @@
 -- (stepOff), counted as stepOuts, and plans again from there. Waits that are meant (a curb, a lift lobby, a dancer's drift) happen outside walkTo,
 -- so they are never counted slow.
 --
+-- A walk that gives up Stuck or NoPath warns one line (WalkFail.line, at most once a cfg.WalkFail.Gap per walker, for a
+-- cfg carrying WalkFail: Kit.Npc.WalkFail): the walker's plan point and the goal's, the waypoint it headed for (index,
+-- count and plan point; none with no path), the bodies on its level within WalkFail.Near of that point (the goal with
+-- no path) and whether it led a formation or walked its own way out of one.
+--
 -- stats: walkTicks (walk updates) and slowTicks (those of them, after a path's first, with the walker under MovingSpeed
 -- short of its goal: stopped mid-walk, by a blocker or a stall), stuck and noPath (walks given up so), direct (plans
 -- that found no path and walked straight to the goal instead, a walk's first or a re-plan); each of those five also
@@ -161,7 +166,8 @@
 -- clearance check ignore: the caller's NPCs), StandRoom and StandStep (the clearance box), StandTime, StandRings and
 -- StandDirs (the rings searched for a place to stand by a seat), SlideTime (seconds a slide along a bench takes),
 -- SlidingAttribute (the body's mark while it slides), Tag (the NPCs' CollectionService tag, read by the manners),
--- Manners (optional: Kit.Npc.Manners), and NpcBody's.
+-- Manners (optional: Kit.Npc.Manners), WalkFail (optional: Kit.Npc.WalkFail, the failure line's Near, Gap and World),
+-- and NpcBody's.
 -- Mirror of studio/npc/NpcWalk.luau in the project folder.
 -- outside Roblox (the offline tests) there are no services: only the pure parts (count, choose, advance, progress,
 -- fitsWith) run there
@@ -174,8 +180,13 @@ local NpcBody = require(if script then script.Parent:WaitForChild("NpcBody") els
 local SeatMemo = require(if script then script.Parent:WaitForChild("SeatMemo") else "./SeatMemo")
 local NpcManners = require(if script then script.Parent:WaitForChild("NpcManners") else "./NpcManners")
 local NpcFormation = require(if script then script.Parent:WaitForChild("NpcFormation") else "./NpcFormation")
+local WalkFail = require("./WalkFail")
 
 local NpcWalk = {}
+
+-- walkTo's reasons (false and why), and a formation member's ends (follow's) that walk reads
+local WHY = table.freeze({ NoPath = "NoPath", Stuck = "Stuck", Halted = "Halted", Arrived = "Arrived" })
+NpcWalk.Why = WHY
 
 NpcWalk.stats = {
 	walkTicks = 0,
@@ -1205,10 +1216,10 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 		if not ok then
 			error(res, 0)
 		end
-		if res == "Halted" then
+		if res == WHY.Halted then
 			h:MoveTo(npc.root.Position)
-			return false, "Halted"
-		elseif res == "Arrived" then
+			return false, WHY.Halted
+		elseif res == WHY.Arrived then
 			if not through then
 				h:MoveTo(npc.root.Position)
 			end
@@ -1229,6 +1240,11 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 	if leads then
 		party.walking, party.done, party.goal, party.trail = true, false, goal, {}
 	end
+	-- how it walks, for a failure's line (WalkFail): a member is out of the formation whenever it walks its own path
+	local formation = if leads
+		then WalkFail.Formation.Leader
+		elseif member then WalkFail.Formation.Released
+		else WalkFail.Formation.Alone
 	local sv = if M then { M = M, next = -math.huge, party = if leads then party else nil, leads = leads,
 		avoid = NO_AVOID } else nil
 	local up = Vector3.new(0, NpcBody.rootHeight(npc), 0)
@@ -1250,7 +1266,7 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 	while true do
 		if keep and not keep() then
 			h:MoveTo(npc.root.Position)
-			return false, "Halted"
+			return false, WHY.Halted
 		end
 		-- the path whose Blocked event counts: one planned here, not a kept or a straight walk
 		local planned = nil
@@ -1289,7 +1305,7 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 					end
 					NpcWalk.count("noPath", npc.group)
 					h:MoveTo(npc.root.Position)
-					return false, "NoPath"
+					return false, WHY.NoPath, { formation = formation }
 				end
 				NpcWalk.count("direct", npc.group)
 			end
@@ -1309,7 +1325,7 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 					conn:Disconnect()
 				end
 				h:MoveTo(npc.root.Position)
-				return false, "Halted"
+				return false, WHY.Halted
 			end
 			if (flat(npc.root.Position) - flat(goal)).Magnitude <= reach then
 				arrived = true
@@ -1377,7 +1393,9 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 				end
 				NpcWalk.count("stuck", npc.group)
 				h:MoveTo(npc.root.Position)
-				return false, "Stuck"
+				return false,
+					WHY.Stuck,
+					{ index = index, count = #points, waypoint = points[index].Position, formation = formation }
 			end
 			task.wait(cfg.Tick)
 		end
@@ -1396,12 +1414,63 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 	end
 end
 
+-- One line (WalkFail.line) for a walk that gave up (fail: walk's record of it), at most once a cfg.WalkFail.Gap per
+-- walker: its points in plan through cfg.WalkFail.World (Kit.world), and the bodies on its level within
+-- WalkFail.Near of the waypoint it headed for (of goal when it found no path): the tagged NPCs and walkers (bodyCells,
+-- for a cfg with manners) and the players' characters, the walker itself left out. A cfg without WalkFail (a script
+-- that does not set it) logs nothing here; its walk's result still goes to its caller
+local failLimit = WalkFail.limiter()
+local function reportFail(npc, goal: Vector3, why: string, fail)
+	local cfg = npc.cfg
+	local wf = cfg.WalkFail
+	if wf == nil or not failLimit.allow(npc.model, os.clock(), wf.Gap) then
+		return
+	end
+	local origin = wf.World(0, 0, 0)
+	local east, north = wf.World(1, 0, 0) - origin, wf.World(0, 1, 0) - origin
+	local function toPlan(v: Vector3): { number }
+		local d = v - origin
+		return { d:Dot(east), d:Dot(north) }
+	end
+	local around: Vector3 = if fail.waypoint ~= nil then fail.waypoint else goal
+	local bodies = {}
+	local function add(p: Vector3)
+		if math.abs(p.Y - around.Y) < cfg.AgentHeight then
+			table.insert(bodies, toPlan(p))
+		end
+	end
+	if cfg.Manners then
+		for _, list in bodyCells(cfg, cfg.Manners) do
+			for _, b in list do
+				if b.model ~= npc.model then
+					add(Vector3.new(b.x, b.y, b.z))
+				end
+			end
+		end
+	end
+	for _, root in NpcWalk.playerRoots() do
+		add(root.Position)
+	end
+	warn(WalkFail.line({
+		name = npc.model.Name,
+		why = why,
+		at = toPlan(npc.root.Position),
+		goal = toPlan(goal),
+		index = fail.index,
+		count = fail.count,
+		waypoint = if fail.waypoint ~= nil then toPlan(fail.waypoint) else nil,
+		bodies = WalkFail.near(bodies, toPlan(around), wf.Near),
+		reach = wf.Near,
+		formation = fail.formation,
+	}))
+end
+
 function NpcWalk.walkTo(npc, goal, reach, through, points, keep, direct, opts)
 	local h = npc.humanoid
 	local base = NpcBody.walkSpeed(npc, h.WalkSpeed) -- the body's own speed (setWalkSpeed's), else as it stands
 	local model = npc.model
 	walking[model] = true
-	local ok, arrived, why = pcall(walk, npc, goal, reach, through, points, keep, direct, opts, base)
+	local ok, arrived, why, fail = pcall(walk, npc, goal, reach, through, points, keep, direct, opts, base)
 	walking[model] = nil
 	local party = if opts ~= nil then opts.party else nil
 	if party ~= nil and party.members[1] == npc then
@@ -1410,6 +1479,9 @@ function NpcWalk.walkTo(npc, goal, reach, through, points, keep, direct, opts)
 	h.WalkSpeed = NpcBody.walkSpeed(npc, base) -- one set during the walk (a tipsy level's) holds after it
 	if not ok then
 		error(arrived, 0)
+	end
+	if fail ~= nil then
+		reportFail(npc, goal, why, fail)
 	end
 	return arrived, why
 end

@@ -9137,6 +9137,14 @@ Kit.Npc.Waiting = {
 	-- the attribute on ServerStorage.<Kit.Npc.StatsFolder> that, when true, has Life print each leaving party's waiting
 	-- spots (plan x and y, door) and where a halted Board walk stopped: off unless a Play run sets it
 	Trace = "WaitTrace",
+	-- a visit's bodyguards walking out of an arriving car (GuardExits): this many of the door's front points
+	-- (Lifts.front), which clear every lobby piece on 150 and 151 (b4's measure), then rows a FrontStep further out on
+	-- the same lines
+	ExitLines = 2,
+	-- seconds a leaving party stays where it is (at its table) while its floor's lift hall has too few free waiting
+	-- spots for it (WaitHold), before it gathers on what is free: a party ahead holds its spots until its lift comes,
+	-- LiftWait at most a call
+	Hold = Kit.Npc.LiftWait,
 }
 -- The waiting zones the walking manners treat as a crowd (Kit.Npc.Manners' crowd mode): on each side wall of the lift
 -- hall, the strip from the door wall's face out to the spots' row at its deepest (Back, or past the lobby's benches
@@ -9328,6 +9336,10 @@ Kit.Npc.WalkBackReach = Kit.ClubLife.WalkBackReach
 Kit.Npc.DriftTimeout = Kit.ClubLife.DriftTimeout
 Kit.Npc.SettleTime = Kit.ClubLife.SettleTime
 Kit.Npc.FaceJitter = Kit.ClubLife.FaceJitter
+-- a walk that gives up Stuck or NoPath (NpcWalk.walkTo, WalkFail) warns one line for the Play run: the bodies counted
+-- within Near of the waypoint it headed for (two standing bodies' widths), at most one line per walker a Gap (a walk
+-- gives up no sooner than StuckTime), its points in plan through World (Kit.world)
+Kit.Npc.WalkFail = { Near = 2 * Kit.Npc.StandRoom, Gap = Kit.Npc.StuckTime, World = Kit.world }
 -- the house's club guests dance every move but the crowd's own (Kit.ClubLife.ClubOnly)
 Kit.Npc.Dances = {}
 for _, name in Kit.ClubLife.Dances do

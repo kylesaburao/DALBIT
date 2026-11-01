@@ -216,6 +216,13 @@ for _, key in halls do
 		end
 	end
 	print(string.format("SPOTS %s %d", key, total))
+	-- the largest party (Kit.Npc.PartySizes' largest size) finds a spot for every guest in an empty hall; two leaving at
+	-- once may not, and the second waits at its table for free spots (WaitHold, Kit.Npc.Waiting.Hold)
+	local largest = 0
+	for size in Kit.Npc.PartySizes do
+		largest = math.max(largest, size)
+	end
+	check(total >= largest, string.format("%s: %d spots hold the largest party (%d)", key, total, largest))
 	if mode == "plot" then
 		for _, r in hall.pieces do
 			print(string.format("PIECE %s %.3f %.3f %.3f %.3f", key, r[1], r[2], r[3], r[4]))

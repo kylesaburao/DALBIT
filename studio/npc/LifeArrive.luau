@@ -27,6 +27,7 @@ local LifeParties = require(DalbitNpcs.LifeParties) :: any
 local Visit = require(DalbitNpcs.LifeCelebParty) :: any
 local LifeWalkers = require(DalbitNpcs.LifeWalkers) :: any
 local ArriveSpots = require("./ArriveSpots")
+local FillOrder = require("./FillOrder")
 
 local Kit, Machine = D.Kit, D.Machine
 local NpcWalk = D.NpcWalk
@@ -36,7 +37,8 @@ local C = Kit.Npc
 local Want, What, Event = N.Want, N.What, N.Event
 local SNAP_ABOVE, floorPoint = LifeGeo.SNAP_ABOVE, LifeGeo.floorPoint
 local celeb = LifeLinks.celeb
-local greetAt, greetDir, POSTS = LifePlaces.greetAt, LifePlaces.greetDir, LifePlaces.POSTS
+local greetAt, greetDir, greetFrom, POSTS =
+	LifePlaces.greetAt, LifePlaces.greetDir, LifePlaces.greetFrom, LifePlaces.POSTS
 local finishArrival = LifeParties.finishArrival
 local setWants, verdict = LifeParties.setWants, LifeParties.verdict
 local guestThread = LifeWalkers.guestThread
@@ -209,13 +211,16 @@ local function arriveThread(p: Party)
 end
 
 -- the greeting walk: each member onto its place round the greeting spot, the bodyguards (following the leader there)
--- on theirs behind the rest; places by member, so a guest removed from the party never shifts another's
+-- on theirs behind the rest; places by member, so a guest removed from the party never shifts another's. The members
+-- take their places farthest from the core door first (FillOrder.byGroup, the guards among theirs), as they arrive
+-- about in order, so none walks into a row already standing
 local function greetWants(p: Party): (Member, number) -> WantRecord
 	local guards: { boolean } = {}
 	for k, m in p.members do
 		guards[k] = m.guard == true
 	end
-	local places = HouseRules.guardsBehind(guards, greetAt, greetDir, C.PartyGap, C.PartyRow)
+	local places =
+		FillOrder.byGroup(HouseRules.guardsBehind(guards, greetAt, greetDir, C.PartyGap, C.PartyRow), guards, greetFrom)
 	local at: { [Member]: any } = {}
 	for k, m in p.members do
 		at[m] = floorPoint(places[k], POSTS.HostDesk.floor)
