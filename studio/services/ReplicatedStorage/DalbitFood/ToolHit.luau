@@ -18,6 +18,9 @@
 --   ToolHit.tool(attrs, somaekFrom) -> ToolIntent.Tool?
 --   ToolHit.spotAt(spots, at, radius) -> Spot?
 --   ToolHit.forTable(spots, spotKey, key) -> { Spot }
+--   ToolHit.inExtent(x, z, sizeX, sizeZ) -> boolean   a point in a table top's own frame (its Spots/<key> folder's
+--                                                   Pivot) lies on that top (its Size): on foot, a click on the bare top
+--                                                   between spots is still on the table (answers 18, 104)
 --   ToolHit.pours(bottleKind, glassKind) -> boolean
 --   ToolHit.hit(view) -> ToolIntent.Hit             view: View (below)
 --   ToolHit.wireSpot(spot, spotId) -> string?       spotId: HandScene's spotId on foot, nil seated
@@ -97,6 +100,10 @@ function ToolHit.forTable(spots: { Spots.Spot }, spotKey: { [string]: string }, 
 		end
 	end
 	return out
+end
+
+function ToolHit.inExtent(x: number, z: number, sizeX: number, sizeZ: number): boolean
+	return math.abs(x) <= sizeX / 2 and math.abs(z) <= sizeZ / 2
 end
 
 function ToolHit.pours(bottleKind: string?, glassKind: string?): boolean

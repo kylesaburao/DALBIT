@@ -91,6 +91,13 @@ test("on foot only the table under the cursor's spots count, and an act sends it
 	eq(ToolHit.wireSpot(nil, nil), nil, "none")
 end)
 
+test("on foot the bare top between spots is on the table: inside its extent (answers 18, 104)", function()
+	eq(ToolHit.inExtent(0, 0, 4, 2), true, "the centre")
+	eq(ToolHit.inExtent(1.9, -0.9, 4, 2), true, "near a corner")
+	eq(ToolHit.inExtent(2.1, 0, 4, 2), false, "past the long side")
+	eq(ToolHit.inExtent(0, 1.1, 4, 2), false, "past the short side")
+end)
+
 test("a bottle pours into the glass that matches it (answer 93)", function()
 	eq(ToolHit.pours(I.Water, I.Cup), true)
 	eq(ToolHit.pours(I.Water, I.Glass), false)

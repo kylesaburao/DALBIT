@@ -5,7 +5,7 @@
 --   The tool out (out): the character's equipped Tool carrying Kit.Food.Tools.ToolAttr.Kind of a food or drink kind; gear
 -- is none. While one is out the hand targets as empty-handed (the item under the cursor, for a fold, a mix or a
 -- bottle's pick) and hover gives the glows: over your own table (seated: the cursor on its top; on foot: a listed
--- table's spot or item under the ray) the table's top outline at GlowDim and its spots as for a held item, the landing
+-- table's spot or item under the ray, else its top's extent) the table's top outline at GlowDim and its spots as for a held item, the landing
 -- spot bright with a ghost of the Tool's model (its utensil left out, standing on its foot) where ToolIntent puts it
 -- (answers 18, 73); off it nothing glows, since a click eats.
 --   A press (press: a click, a tap, the gamepad's trigger, Backspace): ToolIntent.press on the hit. Tools acts go out on
@@ -26,7 +26,6 @@
 --       session (Scope) }
 --   tools.out(character) -> ToolIntent.Tool?, Tool?   the tool out
 --   tools.holdsTool(character) -> boolean             a food or drink Tool is out (no allocation: per frame)
---   tools.isOut() -> boolean                          one was out at the last hover
 --   tools.hover(sense, heldKind, heldModel) -> glowKind?, ghostModel?   at each scan: with a tool out, sets
 --       sense.hovered and sense.landing (ToolIntent's) and the top glow; returns the kind the spots glow for and the
 --       ghost's model; with none, heldKind and heldModel back unchanged
@@ -83,7 +82,6 @@ export type Deps = {
 export type Tools = {
 	out: (character: Model) -> (ToolIntent.Tool?, Tool?),
 	holdsTool: (character: Model) -> boolean,
-	isOut: () -> boolean,
 	hover: (sense: Sense, heldKind: string?, heldModel: Instance?) -> (string?, Instance?),
 	press: (sense: Sense?, diner: Model?, input: ToolIntent.Input) -> (boolean, HandIntent.Intent?),
 	pausedUntil: () -> number?,
@@ -136,7 +134,6 @@ function HandTools.new(deps: Deps): Tools
 	local seq = 0
 	local pending: { [number]: { act: string, kind: string } } = {}
 	local heard: { [string]: boolean } = {}
-	local wasOut = false
 	local ghost: { tool: Tool?, model: Model? } = { tool = nil, model = nil }
 	local topId: string? = nil
 	local topOutline: HandOutline.Outline? = nil
@@ -160,12 +157,33 @@ function HandTools.new(deps: Deps): Tools
 		return toolOf(character, A.Kind) ~= nil
 	end
 
-	function tools.isOut(): boolean
-		return wasOut
-	end
-
 	function tools.pausedUntil(): number?
 		return anim:pausedUntil()
+	end
+
+	-- a table's Spots/<key> folder, whose own Pivot and Size are its top's extent
+	local function folderOf(key: string): Instance?
+		local root = workspace:FindFirstChild(E.WorkspaceFolder)
+		local spots = if root ~= nil then root:FindFirstChild(H.SpotsFolder) else nil
+		return if spots ~= nil then spots:FindFirstChild(key) else nil
+	end
+
+	-- on foot: the listed table whose top's extent holds the ray's point
+	local function topUnder(scene: HandScene.Scene, p: Vector3): string?
+		local seen: { [string]: boolean } = {}
+		for _, key in scene.spotKey do
+			local folder = if seen[key] ~= true then folderOf(key) else nil
+			seen[key] = true
+			local pivot = if folder ~= nil then folder:GetAttribute(Spots.ATTR.Pivot) else nil
+			local size = if folder ~= nil then folder:GetAttribute(Spots.ATTR.Size) else nil
+			if typeof(pivot) == "CFrame" and typeof(size) == "Vector3" then
+				local rel = pivot:PointToObjectSpace(p)
+				if ToolHit.inExtent(rel.X, rel.Z, size.X, size.Z) then
+					return key
+				end
+			end
+		end
+		return nil
 	end
 
 	-- the cursor's point (the table top's seated, the ray's on foot) and the table it is on
@@ -183,6 +201,9 @@ function HandTools.new(deps: Deps): Tools
 		local pick = s.pick
 		if key == nil and pick ~= nil and #ToolHit.forTable(scene.spots, scene.spotKey, pick.key) > 0 then
 			key = pick.key
+		end
+		if key == nil and p ~= nil then
+			key = topUnder(scene, p)
 		end
 		return key ~= nil, key, at
 	end
@@ -237,11 +258,8 @@ function HandTools.new(deps: Deps): Tools
 			s.outline:spot(topId, nil, 0)
 		end
 		topId = id
-		local root = workspace:FindFirstChild(E.WorkspaceFolder)
-		local spots = if root ~= nil then root:FindFirstChild(H.SpotsFolder) else nil
-		local folder = if spots ~= nil and key ~= nil then spots:FindFirstChild(key) else nil
-		if id ~= nil then
-			s.outline:spot(id, folder, H.GlowDim)
+		if id ~= nil and key ~= nil then
+			s.outline:spot(id, folderOf(key), H.GlowDim)
 		end
 	end
 
@@ -258,7 +276,6 @@ function HandTools.new(deps: Deps): Tools
 
 	function tools.hover(s: Sense, heldKind: string?, heldModel: Instance?): (string?, Instance?)
 		local rec, tool = tools.out(s.character)
-		wasOut = rec ~= nil
 		if rec == nil or tool == nil then
 			top(s, nil)
 			return heldKind, heldModel
