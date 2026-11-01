@@ -3,7 +3,7 @@
 -- Rotation, with ECLIPSE's mix drawn by studio/sound/Shuffle.luau; Kit.Atmosphere.Event, Banner and the Panel's tool
 -- entries). Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
 -- studio/lifts/tests/hud.luau's). Run from the repo root:
---     luau studio/sky/tests/staff.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
+--     luau studio/sky/tests/staff.luau -a "$(cat studio/build/Plan.luau)" "$(python3 studio/gates/kit_source.py)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The rules' tests use
 -- their own zones, verbs and lists (Kit's shape, not its tracks), so they don't move when the playlists change.
 local StaffRules = require("../StaffRules")

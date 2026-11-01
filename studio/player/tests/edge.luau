@@ -3,7 +3,7 @@
 -- Kit.Atmosphere.Panel.EdgeName (the STAFF disc, only staff have it) and Kit.ClubLife.Client.EdgeName (the DANCE
 -- disc, always present); a stand-in Player for the presence helpers. Plan.luau and Kit.luau are passed in as
 -- source text and loaded in a shim environment (as studio/lifts/tests/hud.luau's). Run from the repo root:
---     luau studio/player/tests/edge.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
+--     luau studio/player/tests/edge.luau -a "$(cat studio/build/Plan.luau)" "$(python3 studio/gates/kit_source.py)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local EdgeSlot = require("../client/EdgeSlot")
 
