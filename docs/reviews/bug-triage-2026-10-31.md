@@ -194,3 +194,7 @@ Read at: main `33c2de3b` (bugs 3, 6, 7, 8 at `d90b9856`, spot-checked at `c93f96
 - **Owner:** none.
 - **Proposed fix:** none; close as known. Keep README's console-errors note.
 - **Ruling (the user, 2026-10-31):** "Close as not ours" (the recommended option). Closed; no fix.
+
+**Bug 3 follow-up (the user, 2026-10-31 night):** the second wait row behind the lift lobby's door spots doesn't fit:
+it would stand in the core door's walking line (b1). The user chose "Only no sharing": no spot is ever shared, a guest
+who finds no free wait spot waits where they are, and fans' spot release is unchanged.
