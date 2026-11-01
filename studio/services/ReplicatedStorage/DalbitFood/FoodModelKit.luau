@@ -18,10 +18,21 @@
 -- studio/services/ReplicatedStorage/DalbitFood/FoodModelKit.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local DalbitShared = ReplicatedStorage:WaitForChild("DalbitShared")
-local Kit = require(DalbitShared:WaitForChild("Kit")) :: any
-local Props = require(DalbitShared:WaitForChild("Build"):WaitForChild("Props")) :: any
-local FoodTone = require(if script then script.Parent.FoodTone else "./FoodTone") :: any
+-- ReplicatedStorage.DalbitShared and the children of it these models read (the clients' Kit and the Props constructor)
+local SHARED = table.freeze({
+	Folder = "DalbitShared",
+	Kit = "Kit",
+	Build = "Build",
+	Props = "Props",
+})
+-- the two modules' types, from their fixed locations (a type only, never run)
+type KitModule = typeof(require("../DalbitShared/Kit"))
+type PropsModule = typeof(require("../DalbitShared/Build/Props"))
+
+local DalbitShared = ReplicatedStorage:WaitForChild(SHARED.Folder)
+local Kit = require(DalbitShared:WaitForChild(SHARED.Kit)) :: KitModule
+local Props = require(DalbitShared:WaitForChild(SHARED.Build):WaitForChild(SHARED.Props)) :: PropsModule
+local FoodTone = require("./FoodTone")
 
 local FoodModelKit = {}
 
@@ -108,7 +119,7 @@ function FoodModelKit.seal(m: Model, x: number, y: number, z: number, yaw: numbe
 	-- a liquid's or foam's full-height pose, kept relative to the pivot so setFill still works after a PivotTo
 	for _, p in m:GetDescendants() do
 		local full = p:GetAttribute(ATTR.FullCF)
-		if full ~= nil then
+		if typeof(full) == "CFrame" then
 			p:SetAttribute(ATTR.RelCF, m.WorldPivot:ToObjectSpace(full))
 			p:SetAttribute(ATTR.FullCF, nil)
 		end
@@ -262,7 +273,8 @@ end
 
 -- A finish from a Palette entry or a composition of two ({ Base, Toward, Mix, Material }, see Kit.Food.Models), with
 -- its colour replaced by `color` when given.
-local resolved = setmetatable({}, { __mode = "k" }) :: { [any]: any }
+local resolved: { [any]: any } = {}
+setmetatable(resolved, { __mode = "k" })
 function FoodModelKit.with(finish: any, color: Color3?): any
 	local f = finish
 	if finish[1] == nil then

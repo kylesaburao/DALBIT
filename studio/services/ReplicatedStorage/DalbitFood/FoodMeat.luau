@@ -14,7 +14,7 @@
 -- when the piece is placed, or 2) and RoleAttribute ("tone", "fat", "sear" or "glaze").
 -- ModuleScript at ReplicatedStorage.DalbitFood.FoodMeat. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/FoodMeat.luau in the project folder.
-local K = require(if script then script.Parent.FoodModelKit else "./FoodModelKit")
+local K = require("./FoodModelKit")
 
 local Kit = K.Kit
 local state = K.state
