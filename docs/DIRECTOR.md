@@ -55,10 +55,13 @@ context, or one resumed after compaction. To take it on, read this file and
    are open, and which, and check each by placeId (the ports table in [`ops/rojo.md`](ops/rojo.md)).
 4. Restart Rojo and the auto-pull loop from the main checkout at once, and a serve for each test place named
    ([`ops/rojo.md`](ops/rojo.md)); the user reconnects each.
-5. **One builder per test place, each owning a topic area.** Builders are subagents of this session ("Builders
-   are the director's subagents" above) and long-term orchestrators of a topic area (the user, 2026-10-31:
-   "builders act as long term persistent orchestrators that own a topic area"). Start one `builder` subagent per
-   available test place, named b1, b2 and on, each holding its own test place and one area from
+5. **Builders: one per test place, at least one, each owning a topic area.** Builders are subagents of this
+   session ("Builders are the director's subagents" above) and long-term orchestrators of a topic area (the user,
+   2026-10-31: "builders act as long term persistent orchestrators that own a topic area"). The count is one per
+   available test place, and never fewer than one (the user: "a test place is not required if not available. 1
+   moonlight + >=0 test places has at least 1 builder"). With no test place, the one builder works offline and
+   its Play runs wait for a test place or go into its released MOONLIGHT turn as the short smoke check. Start
+   the `builder` subagents named b1, b2 and on, each holding its own test place (if any) and one area from
    `docs/builders/README.md` (the area map; ask the user when areas must be merged or split to match the number
    of places). Route every new item, bug or migration to its area's builder. Start each builder from its
    `docs/builders/<name>.md`, give each the brief pointer, its test place and port, the other builders' names and roles,
