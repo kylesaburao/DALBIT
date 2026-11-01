@@ -1,3 +1,4 @@
+--!strict
 -- The staff's sky panel (phase 5d; docs/detail-notes/5d/time-of-day.md sections 7 and 9): a disc that opens a
 -- panel of chips cueing the sky and the rain, shown only while the local player's staff attribute
 -- (Kit.Atmosphere.Staff.attribute) is true, which ServerScriptService.DalbitSky.Sky sets for the place's owner and the
@@ -50,88 +51,181 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local player = Players.LocalPlayer
-local sync = ReplicatedStorage:WaitForChild("SkySync")
-local panelCfg = sync:WaitForChild("Panel")
-local function cfg(name: string): any
-	return panelCfg:GetAttribute(name)
-end
-local STAFF: string = cfg("StaffAttribute") -- Kit.Atmosphere.Staff.attribute
+local N = require("./SkyNames")
+local CrowdRow = require("./CrowdRow")
+local O, R, ROLE = N.Other, N.Request, N.Role
+
+local player = Players.LocalPlayer :: Player
+local sync = ReplicatedStorage:WaitForChild(N.Inst.SkySync)
+local panelCfg = sync:WaitForChild(N.Inst.Panel)
+
+-- the Panel Configuration's values (Kit.Atmosphere.Panel with the staff tools', the dance HUD's spacing and the
+-- EventNights lock's, published once by the server)
+type PanelValues = {
+	StaffAttribute: string,
+	Remote: string,
+	Keys: string,
+	Cues: string,
+	RainCues: string,
+	Teleports: string,
+	TeleportLabels: string,
+	Title: string,
+	MusicZones: string,
+	MusicLabels: string,
+	MusicSkip: string,
+	MusicPause: string,
+	MusicResume: string,
+	MusicPick: string,
+	CrowdLevels: string,
+	CrowdAttribute: string,
+	CrowdFolder: string,
+	CrowdName: string,
+	EventOn: string,
+	LockAttribute: string,
+	LockReason: string,
+	BannerMax: number,
+	VisitKeys: string,
+	VisitLabels: string,
+	VisitAttribute: string,
+	VisitFolder: string,
+	VisitName: string,
+	MaxHeight: number,
+	KeyColumns: number,
+	EdgeName: string,
+	DisplayOrder: number,
+	ScreenMargin: number,
+	ButtonSize: number,
+	ButtonGap: number,
+	PanelPadding: number,
+	SectionGap: number,
+	RowGap: number,
+	ChipHeight: number,
+	ChipPaddingX: number,
+	LabelHeight: number,
+	FadeTime: number,
+	Unit: number,
+	CornerRadius: number,
+	ReferenceHeight: number,
+	MinScale: number,
+	MaxScale: number,
+	TeleportFadeOut: number,
+	TeleportFadeIn: number,
+}
+local P = panelCfg:GetAttributes() :: PanelValues
+local STAFF = P.StaffAttribute -- Kit.Atmosphere.Staff.attribute
 
 -- nothing until this player is staff
 while player:GetAttribute(STAFF) ~= true do
 	player:GetAttributeChangedSignal(STAFF):Wait()
 end
 
-local look = ReplicatedStorage:WaitForChild("DalbitDisplay") -- Kit.Display, the house UI kit
-local remote = sync:WaitForChild(cfg("Remote"))
-local function kit(name: string): any
-	return look:GetAttribute(name)
+-- the house UI kit's values (Kit.Display, ReplicatedStorage.DalbitDisplay), published once
+type Look = {
+	Glass: Color3,
+	GlassTransparency: number,
+	Ring: Color3,
+	RingTransparency: number,
+	RingLit: Color3,
+	GlassEdge: Color3,
+	GlassEdgeTransparency: number,
+	RingWidth: number,
+	Button: Color3,
+	ButtonTransparency: number,
+	EdgeButtons: string,
+	EdgePresence: string,
+	EdgeOpenAttribute: string,
+}
+local K = ReplicatedStorage:WaitForChild(O.DalbitDisplay):GetAttributes() :: Look
+local remote = sync:WaitForChild(P.Remote) :: RemoteEvent
+local connections: { RBXScriptConnection } = {}
+local function connect(c: RBXScriptConnection)
+	table.insert(connections, c)
+end
+
+local LIST_SEPARATOR = "," -- between the entries of a list the server publishes as one attribute
+local WORD_SEPARATOR = " " -- between the words of a music request
+local function split(list: string): { string }
+	return string.split(list, LIST_SEPARATOR)
 end
 
 -- the chips: the cues' own names, in the Panel's orders
-local KEYS = string.split(panelCfg:GetAttribute("Keys"), ",")
-local CUES = string.split(panelCfg:GetAttribute("Cues"), ",")
-local RAIN_CUES = string.split(panelCfg:GetAttribute("RainCues"), ",")
-local TELEPORTS = string.split(panelCfg:GetAttribute("Teleports"), ",") -- floor keys
-local TELEPORT_LABELS = string.split(panelCfg:GetAttribute("TeleportLabels"), ",") -- their chips' labels, in order
-local TITLE: string = panelCfg:GetAttribute("Title") -- the disc's label and the first heading
+local KEYS = split(P.Keys)
+local CUES = split(P.Cues)
+local RAIN_CUES = split(P.RainCues)
+local TELEPORTS = split(P.Teleports) -- floor keys
+local TELEPORT_LABELS = split(P.TeleportLabels) -- their chips' labels, in order
+local TITLE = P.Title -- the disc's label and the first heading
 -- the staff tools (Kit.Sound.Staff, Kit.Atmosphere.Event and Banner, Kit.Npc.Crowd, published on the Panel)
-local MUSIC_ZONES = string.split(cfg("MusicZones"), ",")
-local MUSIC_LABELS = string.split(cfg("MusicLabels"), ",")
-local TITLES = panelCfg:WaitForChild("TrackTitles") -- each track's pick chip label, by key
-local SKIP: string, PAUSE: string, RESUME: string, PICK: string =
-	cfg("MusicSkip"), cfg("MusicPause"), cfg("MusicResume"), cfg("MusicPick")
-local CROWD_LEVELS = string.split(cfg("CrowdLevels"), ",")
-local EVENT_ON: string = cfg("EventOn")
-local LOCK: string, LOCK_REASON: string = cfg("LockAttribute"), cfg("LockReason") -- an automatic event night's lock
-local CrowdRow = require(script.Parent:WaitForChild("CrowdRow"))
-local BANNER_MAX: number = cfg("BannerMax")
+local MUSIC_ZONES = split(P.MusicZones)
+local MUSIC_LABELS = split(P.MusicLabels)
+local TITLES = panelCfg:WaitForChild(N.Inst.TrackTitles) -- each track's pick chip label, by key
+local SKIP, PAUSE, RESUME, PICK = P.MusicSkip, P.MusicPause, P.MusicResume, P.MusicPick
+local CROWD_LEVELS = split(P.CrowdLevels)
+local EVENT_ON = P.EventOn
+local LOCK, LOCK_REASON = P.LockAttribute, P.LockReason -- an automatic event night's lock
+local BANNER_MAX = P.BannerMax
 -- the VISIT row (Kit.Celeb.StaffChips, published on the Panel): each chip's key and label, and where the acts in are
-local VISIT_KEYS = string.split(cfg("VisitKeys"), ",")
-local VISIT_LABELS = string.split(cfg("VisitLabels"), ",")
-local VISIT_ATTRIBUTE: string = cfg("VisitAttribute")
--- the words of the tools' own chips and box
-local EVENT_CHIP, SEND_CHIP, BANNER_HINT, PAUSED = "Event", "Send", "Message for everyone", "Paused"
-local maxShare: number = panelCfg:GetAttribute("MaxHeight")
+local VISIT_KEYS = split(P.VisitKeys)
+local VISIT_LABELS = split(P.VisitLabels)
+local VISIT_ATTRIBUTE = P.VisitAttribute
+-- the panel's own words: its headings, the tools' own chips and box, and a paused zone's state
+local WORDS = table.freeze({
+	Time = "Time",
+	Rain = "Rain",
+	Music = "Music",
+	Crowd = "Crowd",
+	Banner = "Banner",
+	Visit = "Visit",
+	Teleport = "Teleport",
+	Event = "Event",
+	Send = "Send",
+	BannerHint = "Message for everyone",
+	Paused = "Paused",
+})
+local EVENT_CHIP, SEND_CHIP, BANNER_HINT, PAUSED = WORDS.Event, WORDS.Send, WORDS.BannerHint, WORDS.Paused
+local maxShare = P.MaxHeight
 
-local glass, glassAlpha = kit("Glass"), kit("GlassTransparency")
-local ringColor, ringAlpha, ringLit = kit("Ring"), kit("RingTransparency"), kit("RingLit")
-local edgeColor, edgeAlpha = kit("GlassEdge"), kit("GlassEdgeTransparency")
-local stroke: number = kit("RingWidth")
-local margin: number, buttonSize: number, buttonGap: number = cfg("ScreenMargin"), cfg("ButtonSize"), cfg("ButtonGap")
-local panelPad: number, sectionGap: number, rowGap: number = cfg("PanelPadding"), cfg("SectionGap"), cfg("RowGap")
-local chipH: number, chipPadX: number = cfg("ChipHeight"), cfg("ChipPaddingX")
-local labelH: number = cfg("LabelHeight")
-local fade = TweenInfo.new(cfg("FadeTime"), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local HudText = require(ReplicatedStorage:WaitForChild("DalbitPlayer"):WaitForChild("HudText")) -- every word
+local glass, glassAlpha = K.Glass, K.GlassTransparency
+local ringColor, ringAlpha, ringLit = K.Ring, K.RingTransparency, K.RingLit
+local edgeColor, edgeAlpha = K.GlassEdge, K.GlassEdgeTransparency
+local stroke = K.RingWidth
+local margin, buttonSize, buttonGap = P.ScreenMargin, P.ButtonSize, P.ButtonGap
+local panelPad, sectionGap, rowGap = P.PanelPadding, P.SectionGap, P.RowGap
+local chipH, chipPadX = P.ChipHeight, P.ChipPaddingX
+local labelH = P.LabelHeight
+local fade = TweenInfo.new(P.FadeTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local playerFolder = ReplicatedStorage:WaitForChild(O.DalbitPlayer)
+type HudTextApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudText))
+type EdgeSlotApi = typeof(require(ReplicatedStorage.DalbitPlayer.EdgeSlot))
+type SoundNamesApi = typeof(require(ReplicatedStorage.DalbitSound.SoundNames))
+local HudText = require(playerFolder:WaitForChild(O.HudText)) :: HudTextApi -- every word
 local ROUND = UDim.new(0.5, 0) -- a full round: discs and pills
 -- The disc's place among the right-edge discs (EdgeSlot), in the GUI's own units (the scale 1 under the UIScale),
 -- among the discs present by Kit.Display.EdgePresence.
-local EdgeSlot = require(ReplicatedStorage:WaitForChild("DalbitPlayer"):WaitForChild("EdgeSlot"))
-local EDGE: string, DISC: string, PRESENCE: string = kit("EdgeButtons"), cfg("EdgeName"), kit("EdgePresence")
+local EdgeSlot = require(playerFolder:WaitForChild(O.EdgeSlot)) :: EdgeSlotApi
+local EDGE, DISC, PRESENCE = K.EdgeButtons, P.EdgeName, K.EdgePresence
 local SPACING = { ScreenMargin = margin, ButtonSize = buttonSize, ButtonGap = buttonGap, RowGap = rowGap }
 
 -- GUI ------------------------------------------------------------------------------------------
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "SkyPanel"
+gui.Name = N.Inst.SkyPanel
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = false
-gui.DisplayOrder = cfg("DisplayOrder")
-gui.Parent = player:WaitForChild("PlayerGui")
+gui.DisplayOrder = P.DisplayOrder
+gui.Parent = player:WaitForChild(O.PlayerGui)
 
 local uiScale = Instance.new("UIScale")
 uiScale.Parent = gui
 
-local function corner(inst, radius)
+local function corner(inst: Instance, radius: UDim)
 	local c = Instance.new("UICorner")
 	c.CornerRadius = radius
 	c.Parent = inst
 end
 
 -- A line round inst's border, RingWidth wide: a ring at rest (Ring) or a panel's edge (GlassEdge).
-local function hairline(inst, color: Color3, transparency: number)
+local function hairline(inst: Instance, color: Color3, transparency: number): UIStroke
 	local s = Instance.new("UIStroke")
 	s.Color = color
 	s.Thickness = stroke
@@ -142,18 +236,18 @@ local function hairline(inst, color: Color3, transparency: number)
 end
 
 -- A heading-sized label (LabelTextSize) in `role`, `size` its box.
-local function label(parent, text: string, size, role: string)
-	local l = HudText.new("TextLabel", parent, { text = text, size = "Label", role = role })
+local function label(parent: Instance, text: string, size: UDim2, role: string): TextLabel
+	local l = HudText.new(N.Class.TextLabel, parent, { text = text, size = N.Size.Label, role = role })
 	l.Size = size
 	return l
 end
 
 -- A pill: a flush black-glass button with its ring at rest, its label at rest (Secondary), ChipPaddingX clear of each
 -- end; `keep` a HudText.Keep reason for a label in its own case.
-local function pill(parent, text: string, keep: string?)
-	local b = HudText.new("TextButton", nil, { text = text, role = "Secondary", keep = keep })
-	b.BackgroundColor3 = kit("Button")
-	b.BackgroundTransparency = kit("ButtonTransparency")
+local function pill(parent: Instance, text: string, keep: string?): (TextButton, UIStroke)
+	local b: TextButton = HudText.new(N.Class.TextButton, nil, { text = text, role = ROLE.Secondary, keep = keep })
+	b.BackgroundColor3 = K.Button
+	b.BackgroundTransparency = K.ButtonTransparency
 	b.BorderSizePixel = 0
 	corner(b, ROUND)
 	local pad = Instance.new("UIPadding")
@@ -163,14 +257,14 @@ local function pill(parent, text: string, keep: string?)
 	return b, hairline(b, ringColor, ringAlpha)
 end
 
-local function tween(inst, goal)
+local function tween(inst: Instance, goal: { [string]: any })
 	TweenService:Create(inst, fade, goal):Play()
 end
 
 -- The disc: the dance disc's form at its EdgeSlot place (set by rescale), in black glass. Its label is the panel's
 -- first heading (TITLE), one line; as every edge disc, its ring and its word rest (the ring Ring, the word Secondary)
 -- and light while the panel is open (RingLit, Primary; brief 27 item 4).
-local toggle = HudText.new("TextButton", nil)
+local toggle: TextButton = HudText.new(N.Class.TextButton, nil)
 toggle.Size = UDim2.fromOffset(buttonSize, buttonSize)
 toggle.AnchorPoint = Vector2.new(1, 0.5)
 toggle.BackgroundColor3 = glass
@@ -179,31 +273,39 @@ toggle.BorderSizePixel = 0
 corner(toggle, ROUND)
 toggle.Parent = gui
 local rim = hairline(toggle, ringColor, ringAlpha)
-local toggleWord = label(toggle, TITLE, UDim2.fromScale(1, 1), "Secondary")
+local toggleWord = label(toggle, TITLE, UDim2.fromScale(1, 1), ROLE.Secondary)
 
 -- Each set's columns: the jumps and the teleports KeyColumns to a row; the other sky cues one row, as the rain cues.
-local keyCols: number = panelCfg:GetAttribute("KeyColumns")
+local keyCols = P.KeyColumns
 local cueCols, rainCols = #CUES, #RAIN_CUES
 -- The panel's content width: the widest set, each its columns of chips as wide as its longest label at ChipTextSize
 -- plus ChipPaddingX each side (rounded up to the Unit), RowGap between. The crowd row's segments are the levels and
 -- EVENT.
-local fineStep: number = cfg("Unit")
+local fineStep = P.Unit
 local contentW = 0
 local crowdSegments = table.clone(CROWD_LEVELS)
 table.insert(crowdSegments, EVENT_CHIP)
-local titleList = {}
+local titleList: { string } = {}
 for _, title in TITLES:GetAttributes() do
-	table.insert(titleList, title)
+	table.insert(titleList, tostring(title))
 end
-for _, set in {
-	{ KEYS, keyCols }, { CUES, cueCols }, { RAIN_CUES, rainCols }, { TELEPORT_LABELS, keyCols },
-	{ VISIT_LABELS, keyCols },
-	{ { SKIP, PAUSE, RESUME }, 2 }, { titleList, 1 }, { crowdSegments, #crowdSegments }, { { SEND_CHIP, LOCK_REASON }, 1 },
-} do
-	local labels, columns = set[1], set[2]
+type ChipSet = { labels: { string }, columns: number }
+local chipSets: { ChipSet } = {
+	{ labels = KEYS, columns = keyCols },
+	{ labels = CUES, columns = cueCols },
+	{ labels = RAIN_CUES, columns = rainCols },
+	{ labels = TELEPORT_LABELS, columns = keyCols },
+	{ labels = VISIT_LABELS, columns = keyCols },
+	{ labels = { SKIP, PAUSE, RESUME }, columns = 2 },
+	{ labels = titleList, columns = 1 },
+	{ labels = crowdSegments, columns = #crowdSegments },
+	{ labels = { SEND_CHIP, LOCK_REASON }, columns = 1 },
+}
+for _, set in chipSets do
+	local labels, columns = set.labels, set.columns
 	local chipW = 0
 	for _, text in labels do
-		chipW = math.max(chipW, HudText.width(text, "Chip"))
+		chipW = math.max(chipW, HudText.width(text, N.Size.Chip))
 	end
 	chipW = math.ceil((chipW + chipPadX * 2) / fineStep) * fineStep
 	contentW = math.max(contentW, chipW * columns + rowGap * (columns - 1))
@@ -229,7 +331,7 @@ sheet.AutomaticSize = Enum.AutomaticSize.Y
 sheet.BackgroundColor3 = glass
 sheet.BackgroundTransparency = glassAlpha
 sheet.BorderSizePixel = 0
-corner(sheet, UDim.new(0, cfg("CornerRadius")))
+corner(sheet, UDim.new(0, P.CornerRadius))
 hairline(sheet, edgeColor, edgeAlpha)
 sheet.Parent = panel
 local sheetPad = Instance.new("UIPadding")
@@ -247,7 +349,7 @@ local function nextOrder(): number
 end
 
 -- A section of `parent` (the sheet or the list): its rows stacked RowGap apart, its height following them.
-local function section(parent)
+local function section(parent: Instance): Frame
 	local f = Instance.new("Frame")
 	f.BackgroundTransparency = 1
 	f.Size = UDim2.fromScale(1, 0)
@@ -262,7 +364,7 @@ local function section(parent)
 end
 
 -- The SectionGap between two sections of `parent`, with an edge line across its middle.
-local function rule(parent)
+local function rule(parent: Instance)
 	local g = Instance.new("Frame")
 	g.BackgroundTransparency = 1
 	g.Size = UDim2.new(1, 0, 0, sectionGap)
@@ -280,25 +382,25 @@ end
 
 -- A heading row: the left label (Primary), with a quieter one on the right (Secondary) when `right` is given
 -- (returned): what is in force.
-local function row(parent, left: string, right: string?)
+local function row(parent: Instance, left: string, right: string?): TextLabel?
 	local f = Instance.new("Frame")
 	f.BackgroundTransparency = 1
 	f.Size = UDim2.new(1, 0, 0, labelH)
 	f.LayoutOrder = nextOrder()
 	f.Parent = parent
-	local l = label(f, left, UDim2.fromScale(0.5, 1), "Primary")
+	local l = label(f, left, UDim2.fromScale(0.5, 1), ROLE.Primary)
 	l.TextXAlignment = Enum.TextXAlignment.Left
 	if right == nil then
 		return nil
 	end
-	local r = label(f, right, UDim2.fromScale(0.5, 1), "Secondary")
+	local r = label(f, right, UDim2.fromScale(0.5, 1), ROLE.Secondary)
 	r.Position = UDim2.fromScale(0.5, 0)
 	r.TextXAlignment = Enum.TextXAlignment.Right
 	return r
 end
 
 -- A row of chips in `parent`: a horizontal list, chipH tall.
-local function chipRow(parent)
+local function chipRow(parent: Instance): Frame
 	local line = Instance.new("Frame")
 	line.BackgroundTransparency = 1
 	line.Size = UDim2.new(1, 0, 0, chipH)
@@ -317,28 +419,35 @@ end
 -- / columns wide, so every full row fills the content width. Each chip shows its label (labels[i], else the cue) and
 -- asks for (attribute, its cue), or, when `attribute` is a function, for what it returns for the cue (nothing when it
 -- returns nil). Returns the chips by cue.
-local function chips(parent, cues: { string }, columns: number, attribute: string | (string) -> (string, string),
-	labels: { string }?)
+type Chip = { button: TextButton, stroke: UIStroke }
+type Ask = (string) -> (string?, string?)
+local function chips(
+	parent: Instance,
+	cues: { string },
+	columns: number,
+	attribute: string | Ask,
+	labels: { string }?
+): { [string]: Chip }
 	local cellW = (contentW - rowGap * (columns - 1)) / columns
-	local out = {}
-	local line = nil
+	local out: { [string]: Chip } = {}
+	local line: Frame = parent :: any
 	for i, cue in cues do
 		if (i - 1) % columns == 0 then
 			line = chipRow(parent)
 		end
-		local b, s = pill(line, if labels then labels[i] else cue)
+		local b, s = pill(line, if labels ~= nil then labels[i] else cue)
 		b.Size = UDim2.fromOffset(cellW, chipH)
 		b.LayoutOrder = i
-		b.Activated:Connect(function()
+		connect(b.Activated:Connect(function()
 			if type(attribute) == "function" then
 				local name, value = attribute(cue)
-				if name then
+				if name ~= nil then
 					remote:FireServer(name, value)
 				end
 			else
 				remote:FireServer(attribute, cue)
 			end
-		end)
+		end))
 		out[cue] = { button = b, stroke = s }
 	end
 	return out
@@ -380,41 +489,44 @@ listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 listLayout.Parent = list
 
 local timeBox = section(list)
-local timeNow = row(timeBox, "Time", "")
-local skyChips = chips(timeBox, KEYS, keyCols, "Cue")
-for cue, chip in chips(timeBox, CUES, cueCols, "Cue") do
+local timeNow = row(timeBox, WORDS.Time, "") :: TextLabel
+local skyChips = chips(timeBox, KEYS, keyCols, R.Cue)
+for cue, chip in chips(timeBox, CUES, cueCols, R.Cue) do
 	skyChips[cue] = chip
 end
 rule(list)
 local rainBox = section(list)
-local rainNow = row(rainBox, "Rain", "")
-local rainChips = chips(rainBox, RAIN_CUES, rainCols, "RainCue")
+local rainNow = row(rainBox, WORDS.Rain, "") :: TextLabel
+local rainChips = chips(rainBox, RAIN_CUES, rainCols, R.RainCue)
 rule(list)
 
 -- MUSIC: a section per staff zone (Kit.Sound.Staff), its heading the zone's label with PAUSED on the right while it
 -- is paused; SKIP and PAUSE (RESUME while paused, lit) in one row; then a chip per track of the zone's list in force
 -- (ReplicatedStorage.SoundSync's List_<zone>, rebuilt as it changes: the event mode swaps it), one to a row, the
 -- playing one (Track_<zone>) lit. Each asks for ("Music", "<zone> <verb>"), a pick ("Music", "<zone> Pick <key>").
-local musicRows = {}
+type MusicRow = { now: TextLabel, hold: Chip, pickBox: Frame, picks: { [string]: Chip }, paused: boolean }
+local musicRows: { [string]: MusicRow } = {}
+local function musicAsk(zone: string, ...: string)
+	remote:FireServer(R.Music, table.concat({ zone, ... }, WORD_SEPARATOR))
+end
 for i, zone in MUSIC_ZONES do
 	local box = section(list)
-	local m = { picks = {} }
-	m.now = row(box, "Music " .. MUSIC_LABELS[i], "")
+	local now = row(box, WORDS.Music .. WORD_SEPARATOR .. MUSIC_LABELS[i], "") :: TextLabel
 	local line = chipRow(box)
 	local cellW = (contentW - rowGap) / 2
 	local skip = pill(line, SKIP)
 	skip.Size = UDim2.fromOffset(cellW, chipH)
-	skip.Activated:Connect(function()
-		remote:FireServer("Music", zone .. " " .. SKIP)
-	end)
+	connect(skip.Activated:Connect(function()
+		musicAsk(zone, SKIP)
+	end))
 	local hold, holdRing = pill(line, PAUSE)
 	hold.Size = UDim2.fromOffset(cellW, chipH)
 	hold.LayoutOrder = 1
-	m.hold = { button = hold, stroke = holdRing }
-	hold.Activated:Connect(function()
-		remote:FireServer("Music", zone .. " " .. (if m.paused then RESUME else PAUSE))
-	end)
-	m.pickBox = section(box)
+	local m: MusicRow =
+		{ now = now, hold = { button = hold, stroke = holdRing }, pickBox = section(box), picks = {}, paused = false }
+	connect(hold.Activated:Connect(function()
+		musicAsk(zone, if m.paused then RESUME else PAUSE)
+	end))
 	musicRows[zone] = m
 	rule(list)
 end
@@ -426,32 +538,32 @@ end
 -- automatic event night, which staff can't end) EVENT is lit, the levels are Disabled and take no press, and the
 -- lock's reason stands under the heading in the Disabled role.
 local crowdBox = section(list)
-local crowdNow = row(crowdBox, "Crowd", "")
-local crowdReason = label(crowdBox, LOCK_REASON, UDim2.new(1, 0, 0, labelH), "Disabled")
+local crowdNow = row(crowdBox, WORDS.Crowd, "") :: TextLabel
+local crowdReason = label(crowdBox, LOCK_REASON, UDim2.new(1, 0, 0, labelH), ROLE.Disabled)
 crowdReason.TextXAlignment = Enum.TextXAlignment.Left
 crowdReason.LayoutOrder = nextOrder()
 crowdReason.Visible = false
-local crowdOpen = {} -- each segment: whether it takes a press now
-local crowdChips = chips(crowdBox, crowdSegments, #crowdSegments, function(segment: string)
-	if not crowdOpen[segment] then
-		return nil
+local crowdOpen: { [string]: boolean } = {} -- each segment: whether it takes a press now
+local crowdChips = chips(crowdBox, crowdSegments, #crowdSegments, function(segment: string): (string?, string?)
+	if crowdOpen[segment] ~= true then
+		return nil, nil
 	end
 	if segment == EVENT_CHIP then
-		return "Event", EVENT_ON
+		return R.Event, EVENT_ON
 	end
-	return "Crowd", segment
+	return R.Crowd, segment
 end)
 rule(list)
 
 -- BANNER: a black-glass box with its ring, for at most BannerMax characters, and SEND below it; SEND or Enter asks
 -- for ("Banner", the text) and clears the box (the server filters it and shows it to everyone)
 local bannerBox = section(list)
-row(bannerBox, "Banner")
-local box = HudText.new("TextBox", nil, { keep = HudText.Keep.Typed }) -- the staff's own words, in their case
+row(bannerBox, WORDS.Banner)
+local box: TextBox = HudText.new(N.Class.TextBox, nil, { keep = HudText.Keep.Typed }) -- the staff's own words
 box.Size = UDim2.fromOffset(contentW, chipH)
 box.LayoutOrder = nextOrder()
-box.BackgroundColor3 = kit("Button")
-box.BackgroundTransparency = kit("ButtonTransparency")
+box.BackgroundColor3 = K.Button
+box.BackgroundTransparency = K.ButtonTransparency
 box.BorderSizePixel = 0
 HudText.placeholder(box, BANNER_HINT)
 box.ClearTextOnFocus = false
@@ -465,40 +577,40 @@ do
 end
 hairline(box, ringColor, ringAlpha)
 box.Parent = bannerBox
-box:GetPropertyChangedSignal("Text"):Connect(function()
+connect(box:GetPropertyChangedSignal("Text"):Connect(function()
 	local n = utf8.len(box.Text)
-	if n and n > BANNER_MAX then
+	if n ~= nil and n > BANNER_MAX then
 		HudText.text(box, string.sub(box.Text, 1, (utf8.offset(box.Text, BANNER_MAX + 1) :: number) - 1))
 	end
-end)
+end))
 local function sendBanner()
-	if string.match(box.Text, "%S") then
-		remote:FireServer("Banner", box.Text)
+	if string.match(box.Text, "%S") ~= nil then
+		remote:FireServer(R.Banner, box.Text)
 		HudText.text(box, "")
 	end
 end
-box.FocusLost:Connect(function(enter)
+connect(box.FocusLost:Connect(function(enter: boolean)
 	if enter then
 		sendBanner()
 	end
-end)
+end))
 do
 	local line = chipRow(bannerBox)
 	local send = pill(line, SEND_CHIP)
 	send.Size = UDim2.fromOffset(contentW, chipH)
-	send.Activated:Connect(sendBanner)
+	connect(send.Activated:Connect(sendBanner))
 end
 rule(list)
 
 -- VISIT: RANDOM then a chip per named act, KeyColumns to a row; each asks for ("Visit", its key), the acts in lit
 local visitBox = section(list)
-row(visitBox, "Visit")
-local visitChips = chips(visitBox, VISIT_KEYS, keyCols, "Visit", VISIT_LABELS)
+row(visitBox, WORDS.Visit)
+local visitChips = chips(visitBox, VISIT_KEYS, keyCols, R.Visit, VISIT_LABELS)
 rule(list)
 
 local teleportBox = section(list)
-row(teleportBox, "Teleport")
-chips(teleportBox, TELEPORTS, keyCols, "Teleport", TELEPORT_LABELS)
+row(teleportBox, WORDS.Teleport)
+chips(teleportBox, TELEPORTS, keyCols, R.Teleport, TELEPORT_LABELS)
 
 -- The panel round the list: the hairline inset and PanelPadding top and bottom, the heading and its rule.
 local chrome = (stroke + panelPad) * 2 + labelH + sectionGap
@@ -508,10 +620,13 @@ local chrome = (stroke + panelPad) * 2 + labelH + sectionGap
 -- bottom. All in the GUI's own units (screen pixels over the scale).
 local function rescale()
 	local camera = workspace.CurrentCamera
-	local viewH = camera and camera.ViewportSize.Y or cfg("ReferenceHeight")
-	uiScale.Scale = math.clamp(viewH / cfg("ReferenceHeight"), cfg("MinScale"), cfg("MaxScale"))
+	local viewH = if camera ~= nil then camera.ViewportSize.Y else P.ReferenceHeight
+	uiScale.Scale = math.clamp(viewH / P.ReferenceHeight, P.MinScale, P.MaxScale)
 	local screenH = gui.AbsoluteSize.Y / uiScale.Scale
-	local slot = EdgeSlot.place(EDGE, DISC, EdgeSlot.shown(player, PRESENCE), screenH, 1, SPACING) :: EdgeSlot.Slot
+	local slot = EdgeSlot.place(EDGE, DISC, EdgeSlot.shown(player, PRESENCE), screenH, 1, SPACING)
+	if slot == nil then
+		return -- the disc isn't present (STAFF revoked): the GUI is off and has nothing to place
+	end
 	toggle.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
 	local panelMax = math.min(maxShare * screenH, screenH - 2 * margin)
 	local contentH = listLayout.AbsoluteContentSize.Y / uiScale.Scale + clip * 2
@@ -519,16 +634,18 @@ local function rescale()
 	holder.Size = UDim2.new(1, 0, 0, h)
 	list.Size = UDim2.new(1, barW + clip * 2, 0, h)
 	local room = math.max(0, screenH / 2 - margin - (h + chrome) / 2) -- how far the panel's centre may stand off
-	                                                                  -- the middle
+	-- the middle
 	panel.Position = UDim2.new(1, -(slot.inset + slot.size + buttonGap), 0.5, -math.clamp(slot.rise, -room, room))
 end
-listLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(rescale)
-gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
-EdgeSlot.watch(player, PRESENCE, rescale)
+connect(listLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(rescale))
+connect(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale))
+for _, c in EdgeSlot.watch(player, PRESENCE, rescale) do
+	connect(c)
+end
 
 -- The teleport's fade: a black sheet over the whole screen, above the panel, clear until the server fires it.
 local fadeGui = Instance.new("ScreenGui")
-fadeGui.Name = "TeleportFade"
+fadeGui.Name = N.Inst.TeleportFade
 fadeGui.ResetOnSpawn = false
 fadeGui.IgnoreGuiInset = true
 fadeGui.DisplayOrder = gui.DisplayOrder + 1
@@ -539,66 +656,76 @@ black.BackgroundColor3 = Color3.new() -- black
 black.BackgroundTransparency = 1
 black.BorderSizePixel = 0
 black.Parent = fadeGui
-local fadeTime = { Out = panelCfg:GetAttribute("TeleportFadeOut"), In = panelCfg:GetAttribute("TeleportFadeIn") }
-remote.OnClientEvent:Connect(function(verb, way)
-	if verb == "Fade" and fadeTime[way] then
-		TweenService:Create(black, TweenInfo.new(fadeTime[way], Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			BackgroundTransparency = if way == "Out" then 0 else 1,
-		}):Play()
+local fadeTime: { [string]: number } = { [N.Fade.Out] = P.TeleportFadeOut, [N.Fade.In] = P.TeleportFadeIn }
+connect(remote.OnClientEvent:Connect(function(verb: unknown, way: unknown)
+	if verb ~= R.Fade or type(way) ~= "string" or fadeTime[way] == nil then
+		return
 	end
-end)
+	TweenService:Create(black, TweenInfo.new(fadeTime[way], Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		BackgroundTransparency = if way == N.Fade.Out then 0 else 1,
+	}):Play()
+end))
 
 -- State ----------------------------------------------------------------------------------------
 
 -- Lit (the ring RingLit, the label Primary) or at rest (the ring Ring, the label Secondary) look for a pill.
-local function pillState(chip, active: boolean)
-	tween(chip.stroke, { Color = if active then ringLit else ringColor, Transparency = if active then 0 else ringAlpha })
-	HudText.role(chip.button, if active then "Primary" else "Secondary", fade)
+local function pillState(chip: Chip, active: boolean)
+	tween(
+		chip.stroke,
+		{ Color = if active then ringLit else ringColor, Transparency = if active then 0 else ringAlpha }
+	)
+	HudText.role(chip.button, if active then ROLE.Primary else ROLE.Secondary, fade)
 end
 
 -- the playlists' state (ReplicatedStorage.SoundSync, the server's Playlists) and the crowd level's Configuration,
 -- once each is here
 local soundSync: Instance? = nil
 local crowdCfg: Instance? = nil
-local CROWD_ATTRIBUTE: string = cfg("CrowdAttribute")
+local CROWD_ATTRIBUTE = P.CrowdAttribute
 local visitCfg: Instance? = nil -- the celebrity visits' state, once it is here
+
+-- the playlists' names (ReplicatedStorage.DalbitSound.SoundNames): SoundSync and its per-zone attributes
+local SoundNames = require(ReplicatedStorage:WaitForChild(O.DalbitSound):WaitForChild(O.SoundNames)) :: SoundNamesApi
+local LIST, TRACK, PAUSED_OF = SoundNames.Prefix.List, SoundNames.Prefix.Track, SoundNames.Prefix.Paused
+local pickClicks: { [TextButton]: RBXScriptConnection } = {} -- each pick chip's press, ended with the chip
 
 -- the zone's pick chips, from its list in force
 local function buildPicks(zone: string)
 	local m = musicRows[zone]
 	for _, chip in m.picks do
-		chip.button.Parent:Destroy()
+		local click: RBXScriptConnection? = pickClicks[chip.button]
+		if click ~= nil then
+			click:Disconnect()
+			pickClicks[chip.button] = nil
+		end
+		local line = chip.button.Parent
+		if line ~= nil then
+			line:Destroy()
+		end
 	end
 	m.picks = {}
-	local keys = soundSync and soundSync:GetAttribute("List_" .. zone)
+	local keys = if soundSync ~= nil then soundSync:GetAttribute(LIST .. zone) else nil
 	if type(keys) ~= "string" or keys == "" then
-		return
+		return -- no list in force for this zone (yet): no pick chips
 	end
-	for _, key in string.split(keys, ",") do
+	for _, key in string.split(keys, SoundNames.ListSeparator) do
 		local line = chipRow(m.pickBox)
-		local b, ring = pill(line, TITLES:GetAttribute(key) or key, HudText.Keep.Track) -- a track's title, its own case
+		local title = TITLES:GetAttribute(key)
+		-- a track's title, in its own case
+		local b, ring = pill(line, if type(title) == "string" then title else key, HudText.Keep.Track)
 		b.Size = UDim2.fromOffset(contentW, chipH)
-		b.Activated:Connect(function()
-			remote:FireServer("Music", zone .. " " .. PICK .. " " .. key)
+		pickClicks[b] = b.Activated:Connect(function()
+			musicAsk(zone, PICK, key)
 		end)
 		m.picks[key] = { button = b, stroke = ring }
 	end
 end
 
--- light the chips of the cues in force and show them on the headings
-local function refresh()
-	local cue, rainCue = sync:GetAttribute("Cue"), sync:GetAttribute("RainCue")
-	for c, chip in skyChips do
-		pillState(chip, c == cue)
-	end
-	for c, chip in rainChips do
-		pillState(chip, c == rainCue)
-	end
-	HudText.text(timeNow, tostring(cue or ""))
-	HudText.text(rainNow, tostring(rainCue or ""))
+-- light the music rows' chips: PAUSED and RESUME while a zone is paused, the playing track's pick
+local function refreshMusic()
 	for zone, m in musicRows do
-		m.paused = soundSync ~= nil and soundSync:GetAttribute("Paused_" .. zone) == true
-		local track = soundSync and soundSync:GetAttribute("Track_" .. zone)
+		m.paused = soundSync ~= nil and soundSync:GetAttribute(PAUSED_OF .. zone) == true
+		local track = if soundSync ~= nil then soundSync:GetAttribute(TRACK .. zone) else nil
 		HudText.text(m.now, if m.paused then PAUSED else "")
 		HudText.text(m.hold.button, if m.paused then RESUME else PAUSE)
 		pillState(m.hold, m.paused)
@@ -606,9 +733,19 @@ local function refresh()
 			pillState(chip, key == track)
 		end
 	end
-	-- the crowd row (CrowdRow.state): its one lit segment, each segment's role and whether it takes a press, the reason
-	local crowd = CrowdRow.state(CROWD_LEVELS, EVENT_CHIP, crowdCfg and crowdCfg:GetAttribute(CROWD_ATTRIBUTE),
-		sync:GetAttribute("Event") == true, sync:GetAttribute(LOCK) == true)
+end
+
+-- light the crowd row (CrowdRow.state): its one lit segment, each segment's role and whether it takes a press, the
+-- reason
+local function refreshCrowd()
+	local level = if crowdCfg ~= nil then crowdCfg:GetAttribute(CROWD_ATTRIBUTE) else nil
+	local crowd = CrowdRow.state(
+		CROWD_LEVELS,
+		EVENT_CHIP,
+		if type(level) == "string" then level else nil,
+		sync:GetAttribute(N.Attr.Event) == true,
+		sync:GetAttribute(LOCK) == true
+	)
 	for c, chip in crowdChips do
 		pillState(chip, c == crowd.lit)
 		HudText.role(chip.button, crowd.roles[c], fade)
@@ -616,43 +753,62 @@ local function refresh()
 		crowdOpen[c] = crowd.open[c]
 	end
 	crowdReason.Visible = crowd.reason
-	local visiting = string.split(tostring(visitCfg and visitCfg:GetAttribute(VISIT_ATTRIBUTE) or ""), ",")
+	HudText.text(crowdNow, if crowd.lit ~= nil then crowd.lit else "")
+end
+
+-- light the chips of the cues in force and show them on the headings
+local function refresh()
+	local cue, rainCue = sync:GetAttribute(N.Attr.Cue), sync:GetAttribute(N.Attr.RainCue)
+	for c, chip in skyChips do
+		pillState(chip, c == cue)
+	end
+	for c, chip in rainChips do
+		pillState(chip, c == rainCue)
+	end
+	HudText.text(timeNow, if cue ~= nil then tostring(cue) else "")
+	HudText.text(rainNow, if rainCue ~= nil then tostring(rainCue) else "")
+	refreshMusic()
+	refreshCrowd()
+	local visitingNow = if visitCfg ~= nil then visitCfg:GetAttribute(VISIT_ATTRIBUTE) else nil
+	local visiting = split(if visitingNow ~= nil then tostring(visitingNow) else "")
 	for key, chip in visitChips do
 		pillState(chip, table.find(visiting, key) ~= nil)
 	end
-	HudText.text(crowdNow, tostring(crowd.lit or ""))
 	rim.Color = if panel.Visible then ringLit else ringColor
 	rim.Transparency = if panel.Visible then 0 else ringAlpha
-	HudText.role(toggleWord, if panel.Visible then "Primary" else "Secondary", fade)
+	HudText.role(toggleWord, if panel.Visible then ROLE.Primary else ROLE.Secondary, fade)
 end
-sync:GetAttributeChangedSignal("Cue"):Connect(refresh)
-sync:GetAttributeChangedSignal("RainCue"):Connect(refresh)
-sync:GetAttributeChangedSignal("Event"):Connect(refresh)
-sync:GetAttributeChangedSignal(LOCK):Connect(refresh)
+connect(sync:GetAttributeChangedSignal(N.Attr.Cue):Connect(refresh))
+connect(sync:GetAttributeChangedSignal(N.Attr.RainCue):Connect(refresh))
+connect(sync:GetAttributeChangedSignal(N.Attr.Event):Connect(refresh))
+connect(sync:GetAttributeChangedSignal(LOCK):Connect(refresh))
 task.spawn(function()
-	soundSync = ReplicatedStorage:WaitForChild("SoundSync")
+	local found = ReplicatedStorage:WaitForChild(SoundNames.Inst.SoundSync)
+	soundSync = found
 	for _, zone in MUSIC_ZONES do
 		buildPicks(zone)
 	end
-	soundSync.AttributeChanged:Connect(function(name)
+	connect(found.AttributeChanged:Connect(function(name: string)
 		for _, zone in MUSIC_ZONES do
-			if name == "List_" .. zone then
+			if name == LIST .. zone then
 				buildPicks(zone)
 			end
 		end
 		refresh()
-	end)
+	end))
 	refresh()
 end)
 task.spawn(function()
-	crowdCfg = ReplicatedStorage:WaitForChild(cfg("CrowdFolder")):WaitForChild(cfg("CrowdName"))
-	crowdCfg:GetAttributeChangedSignal(CROWD_ATTRIBUTE):Connect(refresh)
+	local found = ReplicatedStorage:WaitForChild(P.CrowdFolder):WaitForChild(P.CrowdName)
+	crowdCfg = found
+	connect(found:GetAttributeChangedSignal(CROWD_ATTRIBUTE):Connect(refresh))
 	refresh()
 end)
 
 task.spawn(function()
-	visitCfg = ReplicatedStorage:WaitForChild(cfg("VisitFolder")):WaitForChild(cfg("VisitName"))
-	visitCfg:GetAttributeChangedSignal(VISIT_ATTRIBUTE):Connect(refresh)
+	local found = ReplicatedStorage:WaitForChild(P.VisitFolder):WaitForChild(P.VisitName)
+	visitCfg = found
+	connect(found:GetAttributeChangedSignal(VISIT_ATTRIBUTE):Connect(refresh))
 	refresh()
 end)
 
@@ -667,14 +823,17 @@ local function showPanel(show: boolean)
 	refresh()
 end
 -- the one edge panel open at a time (EdgeSlot.panel): the disc toggles it, another disc's panel closes it
-local edge = EdgeSlot.panel(player, kit("EdgeOpenAttribute"), PRESENCE, DISC, showPanel)
-toggle.Activated:Connect(edge.toggle)
+local edge = EdgeSlot.panel(player, K.EdgeOpenAttribute, PRESENCE, DISC, showPanel)
+for _, c in edge.connections do
+	connect(c)
+end
+connect(toggle.Activated:Connect(edge.toggle))
 
 -- Presence -------------------------------------------------------------------------------------
 
 rescale()
-if workspace.CurrentCamera then
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+if workspace.CurrentCamera ~= nil then
+	connect(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale))
 end
 -- shown while this player is staff; closed if they stop being
 local function present()
@@ -683,6 +842,18 @@ local function present()
 		edge.close()
 	end
 end
-player:GetAttributeChangedSignal(STAFF):Connect(present)
+connect(player:GetAttributeChangedSignal(STAFF):Connect(present))
 present()
 refresh()
+
+-- this script's connections and its GUIs end with it
+connect(script.Destroying:Connect(function()
+	for _, c in connections do
+		c:Disconnect()
+	end
+	for _, c in pickClicks do
+		c:Disconnect()
+	end
+	gui:Destroy()
+	fadeGui:Destroy()
+end))

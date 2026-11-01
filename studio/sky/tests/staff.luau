@@ -1,13 +1,14 @@
 -- Offline tests for the staff tools' rules (the pure module studio/sky/StaffRules.luau: the MUSIC, CROWD, BANNER and
 -- EVENT requests and /music's words) and the values Kit publishes for them (Kit.Sound.Staff, Party, PartyShare and
 -- Rotation, with ECLIPSE's mix drawn by studio/sound/Shuffle.luau; Kit.Atmosphere.Event, Banner and the Panel's tool
--- entries). Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
+-- entries; SkyNames' SkySync attributes, requests and commands against Kit's). Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
 -- studio/lifts/tests/hud.luau's). Run from the repo root:
 --     luau studio/sky/tests/staff.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The rules' tests use
 -- their own zones, verbs and lists (Kit's shape, not its tracks), so they don't move when the playlists change.
 local StaffRules = require("../StaffRules")
 local CrowdRow = require("../client/CrowdRow")
+local SkyNames = require("../client/SkyNames")
 local Shuffle = require("../../sound/Shuffle")
 
 local planSrc, kitSrc = ...
@@ -439,6 +440,34 @@ test("Kit: the VISIT row's chips (RANDOM, then each named act) and where the act
 	eq(P.VisitName, C.State.name, "its Configuration")
 	eq(P.VisitAttribute, C.State.visiting, "its attribute")
 	eq(Kit.Atmosphere.Staff.commands.visit, "/visit", "the chat command")
+end)
+
+test("Kit: SkyNames names SkySync's attributes, the staff requests and the chat commands as Kit does", function()
+	local A = Kit.Atmosphere
+	local EN = A.EventNights
+	-- every attribute the server writes on SkySync, and nothing else but the Rain Configuration's two
+	for name in A.Attributes do
+		eq((SkyNames.Attr :: any)[name], name, "Attr." .. name)
+	end
+	for key, name in SkyNames.Attr do
+		eq(A.Attributes[name] ~= nil or A.Rain[name] ~= nil, true, "Attr." .. key .. " on SkySync or Rain")
+	end
+	eq(SkyNames.Attr.NightCount, EN.CountAttribute, "EventNights.CountAttribute")
+	eq(SkyNames.Attr.NightDark, EN.DarkAttribute, "EventNights.DarkAttribute")
+	eq(SkyNames.Attr.EventLocked, EN.LockAttribute, "EventNights.LockAttribute")
+	eq(type(A.Rain.inS), "number", "Rain.inS")
+	eq(type(A.Rain.outS), "number", "Rain.outS")
+	-- the locked requests are requests; each chat command has its request, and each of Kit's commands one
+	for _, name in EN.Locks do
+		eq((SkyNames.Request :: any)[name], name, "Request." .. name)
+	end
+	for key in A.Staff.commands do
+		eq(type((SkyNames.Command :: any)[key]), "string", "Command." .. key)
+	end
+	for key, request in SkyNames.Command do
+		eq(A.Staff.commands[key] ~= nil, true, "Kit.Atmosphere.Staff.commands." .. key)
+		eq((SkyNames.Request :: any)[request], request, "Command." .. key .. "'s request")
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
