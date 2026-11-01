@@ -4925,7 +4925,11 @@ Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
 6a tickets      House NPC parties ride the same cars: Lifts.arrive(floor,
                 n, timeout, from) and Lifts.depart(floor, n, timeout, to)
                 give tickets with spots inside the car, clear of anyone
-                already in it (Lifts.board); a party coming in from the
+                already in it (Lifts.board), each deep enough that its
+                straight way to the doorway's middle clears both jambs
+                by the path agent's radius (Kit.Npc.AgentRadius; a
+                passenger door's first row stands deeper than Step); a
+                party coming in from the
                 street rides up from G and its car lands shut and stays
                 shut (ticket.ready) while Life sets its guests in it,
                 idling; ticket.open then holds Kit.Lifts.SettleHold more
