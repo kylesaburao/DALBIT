@@ -4915,6 +4915,9 @@ Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
                 and opens, so no guest appears in an open car (b26-16; a
                 car never opened opens anyway the ticket's timeout and
                 SettleHold after it stood ready, or as the ticket ends).
+                Until the car stands ready a player's hall call may take
+                it (Dispatch's Players win); ticket.ready then waits for
+                another car summoned the same way, within its timeout.
                 It stays open until none of its guests is left in it
                 (the ticket's aboard; the reservation's
                 Kit.Lifts.OpenHold at most). A leaving one rides down to
