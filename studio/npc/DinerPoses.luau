@@ -17,7 +17,9 @@
 --
 -- One pose track per body, and none under another action: every track the body's Animator starts is sorted into a
 -- Track kind, and played() says what happens to it or to the pose held. Busy is any action playing on the body, the
--- overlay slot's once-off or a track played outside the slot (DalbitFood's NPC sips, bites and toasts).
+-- overlay slot's once-off or a track played outside the slot (DalbitFood's NPC sips, bites and toasts). A pose track
+-- still playing outside the slot once its own fade is over (a Stop that did not take, a second pose) is a stray, and
+-- is stopped wherever the body's pose tracks are swept (each stop of the slot, each pick, the backstop).
 --
 --   DinerPoses.Decision.<d>                    -- Pose, Leave or Skip
 --   DinerPoses.Track.<k>                       -- a started track's kind: Base, Own, Pose or Action (below)
@@ -26,9 +28,12 @@
 --   DinerPoses.choose(ready, taken, last, rng) -> string? -- a ready pose not in taken and not last, at random
 --   DinerPoses.decide(input, cfg, fade, rng) -> Result -- the pick's decision, its pose and its seconds (a Pose's hold,
 --                                              -- a Leave's fade; 0 for a Skip)
---   DinerPoses.played(kind, posing, playing) -> string -- a Reaction for a track of kind just started on a body that
---                                              -- holds a pose in its overlay slot (posing); none for a track no longer
---                                              -- playing
+--   DinerPoses.played(kind, posing) -> string -- a Reaction for a track of kind just started on a body that holds a
+--                                              -- pose in its overlay slot (posing). AnimationPlayed fires because Play
+--                                              -- was called, so the start counts whatever the track's IsPlaying reads
+--                                              -- when the handler runs (a track not loaded yet, a deferred handler)
+--   DinerPoses.stray(track, now) -> boolean    -- a pose track (PoseTrack) to stop now: outside the slot, playing, and
+--                                              -- never stopped or past the end of its last stop's fade
 --   DinerPoses.busy(slotOnce, kinds) -> boolean -- the slot's once-off plays, or any Action track of kinds does
 --   DinerPoses.sameTable(a, b) -> boolean      -- two diners' places share a seat group or a table key
 --   DinerPoses.taken(mates, now) -> { [pose]: true } -- the poses held, or still fading at now, by mates
@@ -55,6 +60,9 @@ export type Result = { kind: string, pose: string?, seconds: number }
 export type Place = { group: unknown, key: string? }
 -- a tablemate's pose: the one its slot holds, and the one fading out of it until fadeUntil (os.clock seconds)
 export type Mate = { pose: string?, fading: string?, fadeUntil: number }
+-- a body's pose track as the runtime sees it: whether it is the overlay slot's, whether it plays, and the os.clock()
+-- its last stop's fade ends (nil when it was never stopped)
+export type PoseTrack = { slot: boolean, playing: boolean, stopUntil: number? }
 
 local DinerPoses = {}
 
@@ -124,11 +132,8 @@ function DinerPoses.decide(input: Input, cfg: Cfg, fade: number, rng: Rng): Resu
 	return { kind = DinerPoses.Decision.Pose, pose = pose, seconds = rng:NextNumber(cfg.Hold[1], cfg.Hold[2]) }
 end
 
-function DinerPoses.played(kind: string, posing: boolean, playing: boolean): string
+function DinerPoses.played(kind: string, posing: boolean): string
 	local T, R = DinerPoses.Track, DinerPoses.Reaction
-	if not playing then
-		return R.None
-	end
 	if kind == T.Pose then
 		return R.StopTrack
 	end
@@ -148,6 +153,13 @@ function DinerPoses.busy(slotOnce: boolean, kinds: { string }): boolean
 		end
 	end
 	return false
+end
+
+function DinerPoses.stray(track: PoseTrack, now: number): boolean
+	if track.slot or not track.playing then
+		return false
+	end
+	return track.stopUntil == nil or now >= track.stopUntil
 end
 
 function DinerPoses.sameTable(a: Place, b: Place): boolean

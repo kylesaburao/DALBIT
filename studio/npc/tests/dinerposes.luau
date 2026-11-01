@@ -188,18 +188,60 @@ end)
 local T, R = DinerPoses.Track, DinerPoses.Reaction
 
 test("played: a second pose track started outside the slot stops at once, posing or not", function()
-	eq(DinerPoses.played(T.Pose, true, true), R.StopTrack, "posing")
-	eq(DinerPoses.played(T.Pose, false, true), R.StopTrack, "not posing")
+	eq(DinerPoses.played(T.Pose, true), R.StopTrack, "posing")
+	eq(DinerPoses.played(T.Pose, false), R.StopTrack, "not posing")
 end)
 
-test("played: the slot's own start, a base track and a track no longer playing do nothing", function()
+test("played: the slot's own start and a base track do nothing", function()
 	for _, posing in { true, false } do
-		eq(DinerPoses.played(T.Own, posing, true), R.None, "own")
-		eq(DinerPoses.played(T.Base, posing, true), R.None, "base")
-		for _, kind in { T.Own, T.Base, T.Pose, T.Action } do
-			eq(DinerPoses.played(kind, posing, false), R.None, kind .. " stopped")
+		eq(DinerPoses.played(T.Own, posing), R.None, "own")
+		eq(DinerPoses.played(T.Base, posing), R.None, "base")
+	end
+end)
+
+-- ---------------------------------------------------------------- stray pose tracks (Play run: 2 of 189 ran 38.6 s
+-- and 68.4 s, past any hold, with the slot cleared)
+local NOW = 100
+
+test("stray: the slot's own pose is never a stray, playing or stopped", function()
+	eq(DinerPoses.stray({ slot = true, playing = true, stopUntil = nil }, NOW), false, "playing")
+	eq(DinerPoses.stray({ slot = true, playing = true, stopUntil = NOW - 1 }, NOW), false, "stopped before")
+end)
+
+test("stray: a pose track playing outside the slot and never stopped is a stray", function()
+	eq(DinerPoses.stray({ slot = false, playing = true, stopUntil = nil }, NOW), true)
+end)
+
+test("stray: a stopped pose still playing within its fade is left to fade; past it, it is a stray", function()
+	eq(DinerPoses.stray({ slot = false, playing = true, stopUntil = NOW + FADE }, NOW), false, "fading")
+	eq(DinerPoses.stray({ slot = false, playing = true, stopUntil = NOW }, NOW), true, "fade just over")
+	eq(
+		DinerPoses.stray({ slot = false, playing = true, stopUntil = NOW - FADE }, NOW),
+		true,
+		"a stop that did not take"
+	)
+end)
+
+test("stray: a pose track not playing is no stray", function()
+	eq(DinerPoses.stray({ slot = false, playing = false, stopUntil = nil }, NOW), false, "never stopped")
+	eq(DinerPoses.stray({ slot = false, playing = false, stopUntil = NOW - 1 }, NOW), false, "stopped")
+end)
+
+test("stray: a body's pose tracks sweep to just the ones to stop (mock tracks)", function()
+	local tracks: { [string]: DinerPoses.PoseTrack } = {
+		slot = { slot = true, playing = true, stopUntil = nil },
+		fading = { slot = false, playing = true, stopUntil = NOW + FADE },
+		runaway = { slot = false, playing = true, stopUntil = NOW - 30 },
+		idle = { slot = false, playing = false, stopUntil = NOW - 30 },
+	}
+	local stopped = {}
+	for name, track in tracks do
+		if DinerPoses.stray(track, NOW) then
+			table.insert(stopped, name)
 		end
 	end
+	eq(#stopped, 1, "count")
+	eq(stopped[1], "runaway", "which")
 end)
 
 test("backstop: a pose no pick ended stops after its hold, its fade and one tick, never before its hold", function()
@@ -218,11 +260,11 @@ end)
 
 -- ---------------------------------------------------------------- other actions (Play run: 21 overlaps)
 test("played: any other action started while posing stops the pose (a sip, a toast, a hand action)", function()
-	eq(DinerPoses.played(T.Action, true, true), R.StopPose)
+	eq(DinerPoses.played(T.Action, true), R.StopPose)
 end)
 
 test("played: an action started with no pose held does nothing", function()
-	eq(DinerPoses.played(T.Action, false, true), R.None)
+	eq(DinerPoses.played(T.Action, false), R.None)
 end)
 
 test("busy: the slot's once-off, or any action outside the slot, is busy", function()
