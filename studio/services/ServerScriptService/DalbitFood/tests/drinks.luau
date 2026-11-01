@@ -1,5 +1,6 @@
 -- Offline tests for the drinks (brief 31 B1, brief 22 item 43): the pure rules PourRules and EatDrinks' acts through
--- Eat.core (the held pour into your own or another diner's glass, the spill and its WipeSpill job, somaek, the swig,
+-- Eat.core (the held pour into your own or another diner's glass, the spill and its WipeSpill job (a carried glass's at
+-- the table its holder is by), somaek, the swig,
 -- C5's drink ids and the chaser, soju by volume, the water bottle's uses and ReplaceWater), on a stand-in world of plain tables with a
 -- stand-in clock. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/drinks.luau
@@ -204,10 +205,13 @@ local function newWorld()
 	world.spotOf = function(m)
 		return m.attrs.Spot
 	end
-	world.laySpill = function(glass)
-		local s = { attrs = { Recipe = POUR.SpillRecipe, FoodKind = POUR.SpillKind }, key = glass.key, pos = glass.pos }
+	-- a laid glass's spill at its table; a carried glass's (glass.carried) at the table its holder stands by (w.standBy,
+	-- nil at none), as EatDrinkWorld lays it
+	world.laySpill = function(glass, char)
+		local key = if glass.carried then w.standBy else glass.key
+		local s = { attrs = { Recipe = POUR.SpillRecipe, FoodKind = POUR.SpillKind }, key = key, pos = glass.pos, by = char }
 		table.insert(w.spills, s)
-		return s
+		return s, key
 	end
 	world.clearSpill = function(s)
 		s.cleared = true
@@ -350,6 +354,38 @@ test("two diners: a pour into another diner's held glass, held too long, spills 
 	eq(w.api.jobDone({ kind = PourRules.JOB.WipeSpill, key = "T1", id = w.jobs[1].id }), true)
 	eq(w.spills[1].cleared, true, "the wipe clears the spill")
 	eq(w.api.jobDone({ kind = PourRules.JOB.WipeSpill, key = "T1", id = w.jobs[1].id }), false, "once")
+end)
+
+-- a pour into a held glass carried as a tool (brief 37): its entry is in the holder's carried folder, so its own key is
+-- the player's, never a table's
+local function carriedSpill(w, standBy)
+	local me, you = w.diner("me", "T1", 0), w.diner("you", "T1", 2)
+	local bottle = w.item("SojuBottle", "Bottle", "T1", 0, { FoodItem = "Soju", Fill = 1 })
+	local glass = w.item("SojuGlass", "Glass", "T1", 2, { Fill = 0 })
+	eq(w.api.pick(me, bottle), true)
+	w.advance(1)
+	eq(w.api.pick(you, glass), true)
+	glass.key, glass.carried = "1001", true
+	w.standBy = standBy
+	w.advance(1)
+	eq(w.api.pourBegin(me, you), true)
+	w.advance(3)
+	eq(#w.spills, 1, "one spill laid")
+	eq(w.spills[1].by, me, "laid by the pour's world for the pourer")
+	eq(w.noted[1], me, "a pour's spill stays on the record")
+	return w
+end
+
+test("a carried glass's spill posts WipeSpill at the table it is by, not the player's key", function()
+	local w = carriedSpill(newWorld(), "T2")
+	eq(#w.jobs, 1)
+	eq(w.jobs[1].kind, PourRules.JOB.WipeSpill)
+	eq(w.jobs[1].key, "T2")
+end)
+
+test("a carried glass's spill at no table posts no job (the world clears it)", function()
+	local w = carriedSpill(newWorld(), nil)
+	eq(#w.jobs, 0)
 end)
 
 test("a pour let go before full stops there, with no spill; into your own held bottle is refused", function()

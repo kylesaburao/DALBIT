@@ -118,6 +118,7 @@ EatNames.MODULE = table.freeze({
 	ToolNames = "ToolNames",
 	Scope = "Scope",
 	EatHandWorld = "EatHandWorld",
+	DropRules = "DropRules",
 })
 
 EatNames.CONFIG = table.freeze({

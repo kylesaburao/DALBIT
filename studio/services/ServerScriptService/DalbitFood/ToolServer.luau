@@ -3,7 +3,8 @@
 -- hotbar, and the hand client's tool clicks, T9) and ToolActs. Remote names are ToolNames.REMOTE's, their classes
 -- ToolNames.REMOTE_CLASS's; nothing here trusts a client value.
 --   ToolServer.prepare(remotes, world, m) runs before Eat.core: it makes Remotes.Tools and Remotes.ToolsResult (made
--- once, found again after), the carried items' entries (CarriedItems) and the tools' world on Eat's world (ToolWorld).
+-- once, found again after), the carried items' entries (CarriedItems), the tools' world on Eat's world (ToolWorld) and
+-- the dropped items' (ToolDrop, its TAKE prompts calling tools.take once connected).
 --   ToolServer.connect(prepared, tools, hand, m) runs after: Remotes.Tools (seq, act, ...): seq a whole number, act one
 -- of ToolNames.ACT, then the act's rate (Kit.Food.Tools.Gaps, Interact.limiter, per player), its arguments checked by
 -- type and length, a table act's access as the hand's (hand.mayAct: PutBack, Grill and Scrap as a Place, with a spot
@@ -16,14 +17,14 @@
 --     Mix (key, id)                   the shot out into a glass: an entry by key and id, or Hand.TARGET.Held and a
 --                                     diner's name
 --     Equip (tool)                    one of the player's own carried Tools out (Humanoid:EquipTool)
---     Drop ()                         refused until the drops (T7)
+--     Drop ()                         the tool out dropped as a loose item (tools.drop, ToolDrop's world)
 --   A Tool's Equipped and Unequipped reach ToolActs (ToolWorld's hooks). A character's StowFoodAttribute changing stows
 -- or restores a food tool (tools.stowFood). Each new character gets the carried items' Tools again once its Backpack is
 -- there (tools.reissue, waiting Kit.Food.Tools.ReissueWait). A leaving player's carried entries and Tools go
 -- (tools.forget, CarriedItems' folder).
 --
 --   ToolServer.prepare(remotes, world, m) -> Prepared   m: { Kit, TableItems, Spots, Hand, MenuData, ToolNames, ToolRules,
---       Scope } (the shared modules, found by the runtime and passed in)
+--       Scope, DropRules } (the shared modules, found by the runtime and passed in)
 --   ToolServer.connect(prepared, tools, hand, m) -> Server   m: { Kit, Hand, TableItems, Interact, ToolNames, Scope,
 --       notice? }
 --   server.collectEmpty(npc, vessel) -> boolean   FoodBus.collectEmpty's (answers 29, 81: tools.collectEmpty)
@@ -34,9 +35,11 @@
 local Players = game:GetService("Players")
 
 local CarriedItems = require("./CarriedItems")
+local DropPlace = require("./DropPlace")
 local FoodNotice = require("./FoodNotice")
 local HandServer = require("./HandServer")
 local ToolActs = require("./ToolActs")
+local ToolDrop = require("./ToolDrop")
 local ToolWorld = require("./ToolWorld")
 
 type KitT = typeof(require(game.ServerStorage.DalbitBuild.Kit))
@@ -48,12 +51,14 @@ type InteractT = typeof(require(game.ReplicatedStorage.DalbitFood.Interact))
 type ToolNamesT = typeof(require(game.ReplicatedStorage.DalbitFood.ToolNames))
 type ToolRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.ToolRules))
 type ScopeT = typeof(require(game.ReplicatedStorage.DalbitFood.Scope))
+type DropRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.DropRules))
 
 export type Prepared = {
 	tools: RemoteEvent,
 	result: RemoteEvent,
 	items: CarriedItems.Items,
 	hooks: ToolWorld.Hooks,
+	drops: ToolDrop.Drops,
 }
 
 export type Server = {
@@ -98,6 +103,7 @@ function ToolServer.prepare(
 		ToolNames: ToolNamesT,
 		ToolRules: ToolRulesT,
 		Scope: ScopeT,
+		DropRules: DropRulesT,
 	}
 ): Prepared
 	local ToolNames = m.ToolNames
@@ -135,7 +141,14 @@ function ToolServer.prepare(
 		items = items,
 		result = result,
 	})
-	return { tools = tools, result = result, items = items, hooks = hooks }
+	local drops = ToolDrop.install(world, {
+		Kit = m.Kit,
+		TableItems = m.TableItems,
+		Scope = m.Scope,
+		DropRules = m.DropRules,
+		place = DropPlace.new({ Kit = m.Kit, DropRules = m.DropRules, Spots = m.Spots }),
+	})
+	return { tools = tools, result = result, items = items, hooks = hooks, drops = drops }
 end
 
 -- the act's call, its arguments checked: ok and why, or false and a refused value's reason
@@ -276,6 +289,7 @@ function ToolServer.connect(
 	prepared.hooks.unequipped = function(char: Model, tool: Tool)
 		tools.unequip(char, tool)
 	end
+	prepared.drops.take = tools.take
 
 	local function joined(player: Player)
 		local playerScope = Scope.new()

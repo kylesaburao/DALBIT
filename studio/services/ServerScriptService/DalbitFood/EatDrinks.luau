@@ -16,7 +16,9 @@
 --                               it is (the hand's dispatch passes the diner for Hand.TARGET.Held). The fill runs on the
 --                               server (world.delay every cfg.Pour.Tick) until pourEnd, the bottle running dry, or
 --                               cfg.Pour.SpillAfter past full, which spills: a spill entry (world.laySpill) where the
---                               glass stands, the WipeSpill job posted (world.postJob), and world.noteSpill(char)
+--                               glass stands (a carried glass's at the holder's feet), the WipeSpill job posted
+--                               (world.postJob) at the table laySpill names (none named: no job, the world clears it),
+--                               and world.noteSpill(char)
 --     pourEnd(char)             the running pour stops where it is
 --     mix(char, target)         the held full shot dropped into a glass of beer (a glass entry, or a diner whose held
 --                               glass it is) within cfg.Reach: the glass turns somaek (PourRules.dropsIn, mix), the shot
@@ -25,6 +27,9 @@
 --     douse(char, key?)         a splash from the held water bottle on the grill's flare-up (world.douse(key))
 --     stewWater(char, key?)     a splash into the table's stew (world.stewWater(key))
 --     toast(char)               the group toast (Toast runner), NPC diners with a free hand picking their glass up
+--     spillAt(at) -> boolean    a dropped drink's spill (brief 37 answers 50, 91, 133): a spill entry where it lands
+--                               (world.spillAt), its WipeSpill posted at the table spillAt names (none: no job, the
+--                               world clears it); never on the meal's spill record
 --     jobDone(info)             FoodBus.JobDone's { kind, key, spot, id }: a WipeSpill done clears its spill entries, a
 --                               ReplaceWater done fills its water bottle again; true when the job was the drinks'
 --     setHooks(hooks)           sets the optional world functions named in PourRules.HOOK (Eat.drinkHooks)
@@ -73,7 +78,9 @@ export type Hooks = {
 	noteSpill: ((char: Diner) -> ())?, -- the meal's spill record (FoodMeals' noteSpill, through the character's player)
 	douse: ((key: string) -> boolean)?, -- Grill.douse on that table's grill: true if a flare went out
 	stewWater: ((key: string) -> boolean)?, -- Stew.water on that table's pot: true if it took the splash
-	laySpill: ((glass: Entry) -> Entry?)?, -- a spill entry where the glass stands
+	-- a spill entry where the glass stands (a carried glass's at the holder's feet), and the table key it lies at (nil:
+	-- at no table, cleared by the world)
+	laySpill: ((glass: Entry, char: Diner) -> (Entry?, string?))?,
 	clearSpill: ((spill: Entry) -> ())?,
 	drink: ((char: Diner, info: DrinkInfo) -> boolean)?, -- fires C5's Drink when alcoholic; true if it did
 	chaser: ((char: Diner) -> ())?, -- fires C5's Chaser
@@ -104,6 +111,8 @@ export type DrinkWorld = {
 	ref: ((a: string, b: string) -> string)?, -- Hand.ref
 	keyOf: ((entry: Entry) -> string?)?, -- the table folder it lies in, held or not
 	spotOf: ((entry: Entry) -> string?)?, -- the C1 spot it stands on
+	-- a spill entry at a world point, and the table key it lies at (nil: at no table, cleared by the world)
+	spillAt: ((at: any) -> (Entry?, string?))?,
 } & Hooks
 -- Toast.luau's runner (Toast.new, Toast.bind)
 export type ToastRunner = {
@@ -120,6 +129,7 @@ export type DrinkActs = {
 	douse: (char: Diner, key: string?) -> (boolean, string?),
 	stewWater: (char: Diner, key: string?) -> (boolean, string?),
 	toast: (char: Diner) -> (boolean, string?),
+	spillAt: (at: any) -> boolean,
 	jobDone: (info: JobInfo) -> boolean,
 	setHooks: (hooks: Hooks) -> (),
 }
@@ -378,14 +388,17 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 
 	local function spill(char: Diner, r: Running)
 		local lay = world.laySpill
-		local entry = if lay ~= nil then lay(r.glass) else nil
+		local entry, key = nil, nil
+		if lay ~= nil then
+			entry, key = lay(r.glass, char)
+		end
 		if lay == nil then
 			say(HOOK.laySpill, "no laySpill hook: a spill shows nothing")
 		elseif entry == nil then
 			say(HOOK.laySpill, "a spill at " .. tostring(r.key) .. " was not laid")
 		end
-		if entry ~= nil then
-			post(JOB.WipeSpill, r.key, entry)
+		if entry ~= nil and key ~= nil then
+			post(JOB.WipeSpill, key, entry)
 		end
 		local note = world.noteSpill
 		if note ~= nil then
@@ -629,6 +642,23 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 		return splash(char, key, PACT.stewWater, world.stewWater, HOOK.stewWater, P.StewShots, PWHY.noStew)
 	end
 
+	local function spillAt(at: any): boolean
+		local lay = world.spillAt
+		if lay == nil then
+			say(HOOK.laySpill, "no spillAt in the world: a dropped drink's spill shows nothing")
+			return false
+		end
+		local entry, key = lay(at)
+		if entry == nil then
+			say(HOOK.laySpill, "a dropped drink's spill was not laid")
+			return false
+		end
+		if key ~= nil then
+			post(JOB.WipeSpill, key, entry)
+		end
+		return true
+	end
+
 	-- ---------------------------------------------------------------- jobs and hooks
 
 	local function jobDone(info: JobInfo): boolean
@@ -737,6 +767,7 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 		douse = douse,
 		stewWater = stewWater,
 		toast = startToast,
+		spillAt = spillAt,
 		jobDone = jobDone,
 		setHooks = setHooks,
 	}
