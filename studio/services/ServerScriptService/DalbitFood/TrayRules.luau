@@ -6,7 +6,9 @@
 --
 --   TrayRules.TARGET                 what a set-down does: Lay (a grill table: the pieces become its TableItems
 --                                    entries), Seat (a tablet place: the tray is emptied and DalbitBars lays the order at
---                                    the seat on Delivered), Gone (no such table: the tray stays with its carrier)
+--                                    the seat on Delivered), Table (an NPC party's table with no grill and no tablet
+--                                    place, a seat group: the tray is emptied, as the food side lays nothing there),
+--                                    Gone (no such table: the tray stays with its carrier)
 --   TrayRules.FOOD_KIND              the FoodKind values (Kit.Food.Detail.Attr.FoodKind, FoodRules.layPieces') that land
 --                                    on a C1 spot of their own
 --   TrayRules.split(radii, board, gap, maxTrays) -> Split
@@ -20,7 +22,11 @@
 --   TrayRules.spotKind(foodKind, kinds) -> string?   the C1 spot kind a piece of that FoodKind goes to (kinds: Spots.KIND):
 --                                    a glass to Drink, a bottle to Bottle, a stew to Bowl; nil for the dishes that take
 --                                    a free spot on the top (Setting.spot)
---   TrayRules.target(isGrill, isPlace) -> Target     a set-down's TARGET at a key with a grill or a tablet place
+--   TrayRules.target(isGrill, isPlace, isTable?) -> Target   a set-down's TARGET at a key with a grill, a tablet
+--                                    place or a seat group (in that order)
+--   TrayRules.holderPath(key) -> { string }   a seat group's key as the full-name path of the instance holding its
+--                                    seats: the key less a trailing "#<digits>" (the chunk of a holder split into
+--                                    several tables), split at "." (a name holding "." reads as two); {} for an empty key
 --   TrayRules.LOAD                   what a table job's tray carries (FoodBus.trayForJob): Grate (the clean grate,
 --                                    built as Kit.Npc.JobProps' fresh grate) or WaterBottle (the full steel bottle, its
 --                                    recipe's full)
@@ -32,7 +38,7 @@
 --                                    JobDone record carries both; Service's job record its kind only)
 local TrayRules = {}
 
-export type Target = "Lay" | "Seat" | "Gone"
+export type Target = "Lay" | "Seat" | "Table" | "Gone"
 export type Board = { l: number, w: number }
 export type Slot = { index: number, x: number, y: number }
 export type Split = { trays: { { Slot } }, overflow: { number } }
@@ -45,6 +51,7 @@ export type JobLoad = { load: Load, spotKind: string }
 TrayRules.TARGET = table.freeze({
 	Lay = "Lay" :: Target,
 	Seat = "Seat" :: Target,
+	Table = "Table" :: Target,
 	Gone = "Gone" :: Target,
 })
 
@@ -144,13 +151,28 @@ function TrayRules.spotKind(foodKind: string?, kinds: SpotKinds): string?
 	return nil
 end
 
-function TrayRules.target(isGrill: boolean, isPlace: boolean): Target
+function TrayRules.target(isGrill: boolean, isPlace: boolean, isTable: boolean?): Target
 	if isGrill then
 		return TrayRules.TARGET.Lay
 	elseif isPlace then
 		return TrayRules.TARGET.Seat
+	elseif isTable == true then
+		return TrayRules.TARGET.Table
 	end
 	return TrayRules.TARGET.Gone
+end
+
+-- a seat group's key: its holder's full name, then "#" and the chunk's number when the holder makes several tables
+local CHUNK_SUFFIX = "^(.-)#%d+$"
+local PATH_SEP = "."
+
+function TrayRules.holderPath(key: string): { string }
+	local path = string.match(key, CHUNK_SUFFIX)
+	local full = if path ~= nil then path else key
+	if full == "" then
+		return {}
+	end
+	return string.split(full, PATH_SEP)
 end
 
 TrayRules.LOAD = table.freeze({

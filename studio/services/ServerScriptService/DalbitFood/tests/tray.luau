@@ -1,7 +1,8 @@
 -- Offline tests for the visible tray (brief 22 item 42; interfaces.md C6): TrayRules' split of a ticket's pieces over
 -- one or two boards (a small order on one, a big order on two, the overflow past two, a piece wider than the board, an
--- empty plan), the C1 spot kind of a piece, the set-down's target, FoodTray.setDown refusing a ticket whose table is
--- gone or a tray it did not fill, a table job's load and record match (TrayRules.jobLoad, jobMatches), and
+-- empty plan), the C1 spot kind of a piece, the set-down's target, a seat group's holder path, FoodTray.setDown
+-- refusing a ticket whose table is gone or a tray it did not fill and emptying a tray at an NPC party's seat group (by
+-- FoodBus.groupFor or the holder's path), a table job's load and record match (TrayRules.jobLoad, jobMatches), and
 -- FoodTray.trayForJob with its set-down (plain stand-ins for the tray, the grate's builder and the tables; no Instance
 -- is made). Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/tray.luau
@@ -117,6 +118,32 @@ test("a set-down's target", function()
 	eq(TrayRules.target(true, false), T.Lay, "a grill table")
 	eq(TrayRules.target(false, true), T.Seat, "a tablet place")
 	eq(TrayRules.target(false, false), T.Gone, "no table")
+	eq(TrayRules.target(false, false, true), T.Table, "a seat group")
+	eq(TrayRules.target(true, false, true), T.Lay, "a grill before a seat group")
+	eq(TrayRules.target(false, true, true), T.Seat, "a tablet place before a seat group")
+	eq(TrayRules.target(false, false, false), T.Gone, "no seat group")
+end)
+
+test("a seat group's holder path", function()
+	local function path(key: string): string
+		return table.concat(TrayRules.holderPath(key), "|")
+	end
+	eq(
+		path("Workspace.Dalbit.Building.Lower.Bar.BarStools#4"),
+		"Workspace|Dalbit|Building|Lower|Bar|BarStools",
+		"a chunk"
+	)
+	eq(
+		path("Workspace.Dalbit.Building.Lower.Communal.Rows#12"),
+		"Workspace|Dalbit|Building|Lower|Communal|Rows",
+		"two digits"
+	)
+	eq(path("Workspace.Dalbit.Building.Lower.Cluster_1"), "Workspace|Dalbit|Building|Lower|Cluster_1", "a whole holder")
+	eq(path("Workspace.Dalbit.Bar#Top"), "Workspace|Dalbit|Bar#Top", "a # not before digits at the end")
+	eq(path("Workspace.Dalbit.Bar#4.Seat"), "Workspace|Dalbit|Bar#4|Seat", "a # inside the path")
+	eq(path("Booth#"), "Booth#", "a # with no digits")
+	eq(#TrayRules.holderPath(""), 0, "an empty key")
+	eq(#TrayRules.holderPath("#3"), 0, "a suffix alone")
 end)
 
 -- FoodTray with stand-ins: Tables knows one grill key "G1"; lay.place counts its calls
@@ -286,6 +313,65 @@ test("ReplaceWater's set-down at a table that is gone keeps the tray", function(
 	eq(#trays, 1, "one tray")
 	eq(jobTray.setDown({ kind = "ReplaceWater", key = "Gone1", id = 2 }, trays[1]), false, "the table is gone")
 	eq(jobTray.setDown({ kind = "ReplaceWater", id = 2 }, trays[1]), false, "still gone")
+end)
+
+-- ---------------------------------------------------------------- seat groups (an NPC party's table with no grill)
+-- a stand-in instance tree: each node's children by name
+local function node(children: { [string]: any }): any
+	return {
+		FindFirstChild = function(_, name: string)
+			return children[name]
+		end,
+	}
+end
+local holderRoot = node({ Workspace = node({ Bar = node({ BarStools = node({}) }) }) })
+local emptyPlan = {
+	plan = function()
+		return { pieces = {} }
+	end,
+	place = lay.place,
+}
+local function groupTray(bus: any): any
+	local mg = table.clone(m2)
+	mg.FoodBus = bus
+	mg.root = holderRoot
+	return FoodTray.new(mg, emptyPlan, { TableDetail = noRecipes, Spots = jobSpots })
+end
+
+test("setDown at a seat group found by its holder path empties the tray and lays nothing", function()
+	local t = groupTray({})
+	local before = placed
+	local trays = t.trayFor({ id = 20, key = "Workspace.Bar.BarStools#4" })
+	eq(#trays, 1, "one tray")
+	eq(t.setDown({ id = 20, key = "Workspace.Bar.BarStools#4" }, trays[1]), true, "a chunk of a standing holder")
+	eq(placed, before, "nothing laid")
+	local whole = t.trayFor({ id = 21, key = "Workspace.Bar.BarStools" })
+	eq(t.setDown({ id = 21, key = "Workspace.Bar.BarStools" }, whole[1]), true, "a whole holder")
+	local gone = t.trayFor({ id = 22, key = "Workspace.Bar.Booth#2" })
+	eq(t.setDown({ id = 22, key = "Workspace.Bar.Booth#2" }, gone[1]), false, "a holder that is gone")
+	eq(t.setDown({ id = 22, key = "Workspace.Bar.Booth#2" }, gone[1]), false, "the tray kept for its server")
+end)
+
+test("setDown at a seat group asks FoodBus.groupFor when Life filled it", function()
+	local asked = {}
+	local t = groupTray({
+		groupFor = function(key: string)
+			table.insert(asked, key)
+			if key == "Workspace.Bar.Booth#2" then
+				return { key = key, seats = { {} }, centre = 0 }
+			elseif key == "Workspace.Bar.Empty#1" then
+				return { key = key, seats = {}, centre = 0 }
+			end
+			return nil
+		end,
+	})
+	local booth = t.trayFor({ id = 30, key = "Workspace.Bar.Booth#2" })
+	eq(t.setDown({ id = 30, key = "Workspace.Bar.Booth#2" }, booth[1]), true, "a group groupFor gives")
+	eq(asked[1], "Workspace.Bar.Booth#2", "asked by the whole key")
+	local stools = t.trayFor({ id = 31, key = "Workspace.Bar.BarStools#4" })
+	eq(t.setDown({ id = 31, key = "Workspace.Bar.BarStools#4" }, stools[1]), false, "groupFor's nil is final")
+	local empty = t.trayFor({ id = 32, key = "Workspace.Bar.Empty#1" })
+	eq(t.setDown({ id = 32, key = "Workspace.Bar.Empty#1" }, empty[1]), false, "a group with no seats")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
