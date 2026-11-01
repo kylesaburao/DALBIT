@@ -1,7 +1,10 @@
 # Brief 37: food and drinks as tools, and the plate bug (next session)
 
-Status: answered, for the NEXT director session (the user, 2026-11-01: "Document pivot for next session"). Owner:
-b2 (DalbitFood: Hand, Eat, EatDrinks, TableItems, the hand client). Not started.
+Status: answered, for the NEXT director session (the user, 2026-11-01: "Document pivot for next session"). Areas
+(the next session's director routes them to whichever builders own these areas then): food and ordering
+(DalbitFood: Hand, Eat, EatDrinks, TableItems, the hand client), the main part; NPCs and staff (`studio/npc`
+Service) for the servers' tidying (answer 29); the ECLIPSE club and dance sessions for the dance hand-off (answer
+22). Not started.
 
 ## The pivot (the user, 2026-11-01)
 
@@ -65,11 +68,35 @@ plate."
     becomes a tool, by the same rules.
 21. **Unchanged:** sips still feed Tipsy, and tool bites and sips count toward the MOON meal (Kit.Food.Meal).
 
+## Third interview (the user, 2026-11-01)
+
+22. **Dancing:** a glass or cup stays in hand while dancing (the DANCE panel or ECLIPSE); food goes back to the
+    hotbar until the dance ends.
+23. **An emptied glass or cup stays as an empty tool** in the hotbar until it's refilled from a bottle (answer 13),
+    put back on a table or dropped; at the player's table it can go straight back. This replaces answer 2's "goes
+    back on the player's table".
+24. **Bottles and the water bottle** (hand-held, not tools) go back on the table when the player stands.
+25. **Pace:** one bite or sip per animation; a click during one is ignored, the next is taken once it ends.
+26. **The hotbar shows only while the player carries something:** it appears with the first tool at the bottom
+    centre and hides with none; it sits above the order bar when that's open, never over it.
+27. **Phone:** a tap anywhere takes a bite or sip, except on the player's table, where it puts the tool back
+    (answer 18); a tap on a hotbar slot switches or puts away.
+28. **Burnt pieces** become tools like any piece, eaten with a grimace reaction instead of the usual bite (an
+    existing animation or expression; no upload); they can still go in the scrap dish.
+29. **Servers tidy:** NPC servers collect empty glasses and cups left on tables on their rounds (`studio/npc` Service);
+    dropped items still clear after 2 minutes on their own.
+30. **No giving:** to share, a player drops a tool near someone, who picks it up; there's no give action.
+31. **A drop over any table** lands as a loose item (the E prompt, cleared after 2 minutes), never as that table's
+    food.
+32. **Toast:** the player raises whatever tool is out, even an empty glass or food; with nothing out, an empty hand.
+33. **Sounds:** the game's existing soft sounds: a clink for glasses and cups, a tap for food on pick-up and put-back,
+    nothing on a switch.
+
 ## Items
 
 1. Picking a tool item (answer 1) through the cursor hand gives the player a Tool for it and equips it; the
    hand is empty again.
-2. Answers 2 to 21 as written.
+2. Answers 2 to 33 as written (a later answer replaces an earlier one where they differ).
 3. The plate bug: find why a held food clicked onto the table doesn't appear on the plate, fix it, and add an
    offline test that fails before the fix.
 4. Server owns the tools (create, count, bites, return to table); the client never makes one.

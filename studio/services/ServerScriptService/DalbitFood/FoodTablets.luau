@@ -10,9 +10,10 @@
 -- Table.SeatPromptTag, shown to its occupant alone by ReplicatedStorage.DalbitFood.SeatMenuClient): its occupant's
 -- press opens MENU for the seat's key.
 -- Each tablet Model carries (6b3 C8) Table.ClassAttribute (Tables.classOf), TabletScreen.ATTR.TableNumber (a grill's
--- Setting.numberOf; none at a tablet place) and TabletScreen.ATTR.Screen (TableWatch.screenFor: MENU, ON ITS WAY while
--- an order to the table is in progress, THANK YOU once a meal there asked for the check), which each client's
--- TabletScreenClient draws; the server writes no note on the screen.
+-- Setting.numberOf; none at a tablet place), TabletScreen.ATTR.Screen (TableWatch.screenFor: MENU, ON ITS WAY while
+-- an order to the table is in progress, THANK YOU once a meal there asked for the check) and TabletScreen.ATTR.OrderLine
+-- (the coming orders' items as one row, MenuLayout.orderLine over TableWatch.orderLines; none with nothing coming),
+-- which each client's TabletScreenClient draws; the server writes no note on the screen.
 -- Open tables (Tables.classOf Open) get their Spots/<key> extent (SettingSpots.open: Pivot, Size, Class) as their place
 -- is registered or changes, and lose their Spots folder when the place goes, stops being Open, or at reset.
 -- Open tables: one that holds food (an entry under Tables/<key> not in a hand) with no player
@@ -47,9 +48,10 @@ local RIG, PREFIX, MODULE = FoodNames.RIG, FoodNames.PREFIX, FoodNames.MODULE
 
 -- the modules found here that FoodNames does not name: the tablet's screen names (ReplicatedStorage.DalbitFood) and the
 -- NPC runtime's job kinds (ServerScriptService.DalbitNpcs)
-local NAMES = table.freeze({ TabletScreen = "TabletScreen", Service = "Service" })
+local NAMES = table.freeze({ TabletScreen = "TabletScreen", MenuLayout = "MenuLayout", Service = "Service" })
 -- their types, from their fixed places (a type only, never run)
 type TabletScreen = typeof(require(game.ReplicatedStorage.DalbitFood.TabletScreen))
+type MenuLayout = typeof(require(game.ReplicatedStorage.DalbitFood.MenuLayout))
 type Service = typeof(require(game.ServerScriptService.DalbitNpcs.Service))
 
 -- Instances and CFrames, typed as any so the offline luau-analyze, which has no Roblox type definitions, reports only
@@ -75,6 +77,7 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 	local T, N, A = Kit.Food.Table, Kit.Grills, Kit.Food.Detail.Attr
 	local TabletScreen = require(m.shared:WaitForChild(NAMES.TabletScreen)) :: TabletScreen
 	local SCREEN, SCREEN_ATTR = TabletScreen.SCREEN, TabletScreen.ATTR
+	local MenuLayout = require(m.shared:WaitForChild(NAMES.MenuLayout)) :: MenuLayout
 	local DataModel = game
 	local Players, ServerScriptService = DataModel:GetService("Players"), DataModel:GetService("ServerScriptService")
 	-- every warning of this module goes out here
@@ -277,9 +280,9 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 	end
 
 	-- the keys with an order in progress (a ticket the panel lists: sent, cooking, the chef's plate or on its way), over
-	-- every player's tickets
-	local function comingKeys(): { [string]: boolean }
-		local coming: { [string]: boolean } = {}
+	-- every player's tickets, each with its tickets' menu items ({ [itemKey] = count }, FoodRules.basketOf)
+	local function comingKeys(): { [string]: { { [string]: number } } }
+		local coming: { [string]: { { [string]: number } } } = {}
 		local kitchen = FoodBus.kitchen
 		if kitchen == nil then
 			return coming
@@ -287,11 +290,25 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		for _, player in Players:GetPlayers() do
 			for _, ticket in Kitchen.of(kitchen, player) do
 				if type(ticket.key) == "string" and FoodRules.stateWord(ticket.state, T, ticket.chefPlate) ~= nil then
-					coming[ticket.key] = true
+					local baskets = coming[ticket.key] or {}
+					coming[ticket.key] = baskets
+					local payload = ticket.payload
+					if type(payload) == "table" and type(payload.basket) == "table" then
+						table.insert(baskets, FoodRules.basketOf(payload.basket, MenuServer.items, ticket.items, T))
+					end
 				end
 			end
 		end
 		return coming
+	end
+
+	-- a tablet's order line: the coming items as one row, nil with none to name
+	local function orderLine(baskets: { { [string]: number } }?): string?
+		if baskets == nil then
+			return nil
+		end
+		local line = MenuLayout.orderLine(Kit.Food.Menu, TableWatch.orderLines(baskets, MenuServer.items))
+		return if line ~= "" then line else nil
 	end
 
 	-- each tablet's Screen, written when it changes; a grill's TableNumber once its number plate is known
@@ -301,9 +318,13 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 			local tablet: Inst = s.tablet
 			if tablet then
 				local say = says[key]
-				local screen = TableWatch.screenFor(coming[key] == true, say ~= nil and say.checked, SCREEN)
+				local screen = TableWatch.screenFor(coming[key] ~= nil, say ~= nil and say.checked, SCREEN)
 				if tablet:GetAttribute(SCREEN_ATTR.Screen) ~= screen then
 					tablet:SetAttribute(SCREEN_ATTR.Screen, screen)
+				end
+				local line = orderLine(coming[key])
+				if tablet:GetAttribute(SCREEN_ATTR.OrderLine) ~= line then
+					tablet:SetAttribute(SCREEN_ATTR.OrderLine, line)
 				end
 				if tablet:GetAttribute(SCREEN_ATTR.TableNumber) == nil and not Tables.placeOf(key) then
 					tablet:SetAttribute(SCREEN_ATTR.TableNumber, Setting.numberOf(key))

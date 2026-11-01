@@ -37,7 +37,7 @@ export type State = {
 	pickedCard: string?, -- ALBUM's tapped card
 	flipped: { [string]: boolean }, -- the ALBUM cards turned to their back
 	-- the measured widths (HudText.width yields, so they arrive a moment after the GUI): every action chip's (BUY,
-	-- GIFT, EQUIP, HOLD) and every price chip's (the catalogue's widest)
+	-- GIFT, EQUIP, WORN, SEND, OWNED, HOLD) and every price chip's (the catalogue's widest)
 	actionW: number?,
 	priceW: number?,
 	panelW: number, -- the panel's width at ReferenceHeight

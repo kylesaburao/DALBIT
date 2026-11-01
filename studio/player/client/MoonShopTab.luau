@@ -3,15 +3,18 @@
 -- (ReplicatedStorage.DalbitFood.MenuCard, Kit.Food.Menu.Card.ShopColumns a row, one grid a slot under its heading):
 -- the item's model as shown in the boutique (ProfileParts.display; a move, emote or title has none: the card's mark),
 -- turning while the pointer is over it, its name, its MOON price and OWNED or WORN when true; ring Lit while tapped,
--- Disabled when it can be neither bought nor gifted. A tapped card shows, under its slot's grid, BUY and GIFT (each
--- Disabled when it can't be done), and for STAFF (State's staff: every sold item usable without buying) EQUIP, lit
--- while worn; GIFT opens a picker of the other players in this server (MoonRules.giftTargets; each its DisplayName in
--- its own case, HudText.Keep.Typed), a tap on one sending the gift. The card of the item a shop request asked for
--- (state.scrollItem) is recorded in state.scrollRow for MoonScroll. Until the catalogue and the action chips' width are
--- here it shows PROFILE UNAVAILABLE, Disabled.
+-- Disabled when it can be neither bought nor gifted. A tapped card opens its item as a highlight row under its slot's
+-- grid (MoonRules.opened, drawn through MoonLook's seam: look.highlight, look.action): its name with its price lit (a
+-- tap closes it; OWNED as status when owned), FOR YOU with BUY, FOR SOMEONE HERE with GIFT (lit while open), for STAFF
+-- (State's staff: every sold item usable without buying) FOR STAFF with EQUIP or WORN (lit); while GIFT is open GIFT TO
+-- with each other player in this server (MoonRules.giftTargets; each its DisplayName in its own case,
+-- HudText.Keep.Typed) beside SEND, which sends the gift, or NO ONE ELSE HERE. Every action sits in the row actions' one
+-- column at the row's right end. The card of the item a shop request asked for (state.scrollItem) is recorded in
+-- state.scrollRow for MoonScroll. Until the catalogue and the action chips' width are here it shows PROFILE
+-- UNAVAILABLE, Disabled.
 --   MoonShopTab.render(b, draw)   tab box b drawn from draw.state (b already cleared)
--- The requests are the profile server's actions, sent through draw.send: "Buy" (item), "Gift" (item, user id) and
--- "Equip" (slot, item or nil to take it off).
+-- The requests are the profile server's actions (MoonRules.Request), sent through draw.send: Buy (item), Gift (item,
+-- user id) and Equip (slot, item or nil to take it off).
 -- State: this module owns one MenuCard set per panel body (the ScrollingFrame holding tab box b; weak keys), made at
 -- the first render so each item's model template is built once; each render ends its cards' connections and pending
 -- pictures (cards.clear) before the cards are drawn anew.
@@ -53,6 +56,8 @@ local MenuCard = require(foodFolder:WaitForChild(NAMES.MenuCard) :: ModuleScript
 local MoonShopTab = {}
 
 local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
+local ROLE, RING = HudText.Role, HudText.RingRole
+local ACT, REQUEST = MoonRules.Act, MoonRules.Request
 local COLUMNS: number = Kit.Food.Menu.Card.ShopColumns
 
 -- a card set scrolling in `body`, its looks read from Kit.Display by name (D)
@@ -92,71 +97,83 @@ local function builder(id: string): () -> Model?
 	end
 end
 
--- the gift picker under the tapped item: the other players, each a chip sending the gift
-local function giftPicker(b: Frame, sec: Frame, r: MoonRules.ShopItem, draw: Draw)
-	local look, state, V = draw.look, draw.state, draw.V
-	look.note(sec, "Secondary", V.GiftHeading)
+-- what a tap on an opened row's action does (nil: nothing, as OWNED's status)
+local function tapFor(a: MoonRules.Action, r: MoonRules.ShopItem, draw: Draw): (() -> ())?
+	local state, act = draw.state, a.act
+	if act == ACT.Buy then
+		return function()
+			draw.send(REQUEST.Buy, r.item)
+		end
+	elseif act == ACT.Gift then
+		return function()
+			MoonHudState.toggleGift(state, r.item)
+			draw.render()
+		end
+	elseif act == ACT.Equip then
+		return function()
+			draw.send(REQUEST.Equip, r.slot, if r.worn then nil else r.item)
+		end
+	elseif act == ACT.Send then
+		local target = a.target
+		return function()
+			draw.send(REQUEST.Gift, r.item, target)
+			state.giftFor = nil
+			draw.render()
+		end
+	elseif act == ACT.Close then
+		return function()
+			MoonHudState.pickItem(state, r.item)
+			draw.render()
+		end
+	end
+	return nil
+end
+
+-- a row of the opened item: its words at the left in `role`, its action in the row actions' column
+local function openedRow(
+	b: Frame,
+	into: Frame,
+	words: string,
+	role: string,
+	typed: boolean,
+	a: MoonRules.Action,
+	r: MoonRules.ShopItem,
+	actionW: number,
+	draw: Draw
+)
+	local look = draw.look
+	local f = look.row(into, look.chipH)
+	look.label(f, LEFT, role, words, actionW + look.rowGap, if typed then HudText.Keep.Typed else nil)
+	look.action(b, f, a, actionW, tapFor(a, r, draw))
+end
+
+-- the opened item as a highlight row under its slot's cards (MoonRules.opened): its name and price, then FOR YOU with
+-- BUY, FOR SOMEONE HERE with GIFT (and FOR STAFF with EQUIP), and while GIFT is open GIFT TO with SEND per player
+local function opened(b: Frame, sec: Frame, r: MoonRules.ShopItem, actionW: number, draw: Draw)
+	local look, state = draw.look, draw.state
 	local people = {}
 	for _, p in Players:GetPlayers() do
 		table.insert(people, { id = p.UserId, name = p.DisplayName })
 	end
-	local targets = MoonRules.giftTargets(people, Players.LocalPlayer.UserId)
-	if #targets == 0 then
-		look.note(sec, "Disabled", V.NoPlayers)
+	local o =
+		MoonRules.opened(r, state.giftFor == r.item, MoonRules.giftTargets(people, Players.LocalPlayer.UserId), draw.V)
+	local row = look.highlight(sec)
+	openedRow(b, row, o.title, ROLE.Primary, false, o.price, r, actionW, draw)
+	look.rule(row)
+	for _, l in o.lines do
+		openedRow(b, row, l.label, ROLE.Secondary, l.typed, l.action, r, actionW, draw)
 	end
-	for _, p in targets do
-		local c, ring = look.chip(nil, p.name, 0, HudText.Keep.Typed) -- a DisplayName, as its player typed it
-		c.Size = UDim2.new(1, 0, 0, look.chipH)
-		look.chipState(c, ring, "Rest")
-		look.place(c, sec)
-		look.connect(
-			b,
-			c.Activated:Connect(function()
-				draw.send("Gift", r.item, p.id)
-				state.giftFor = nil
-				draw.render()
-			end)
-		)
+	local to = o.giftTo
+	if to == nil then
+		return
 	end
-end
-
--- the tapped item's BUY and GIFT (and EQUIP for STAFF, lit while worn) in a row under its slot's grid, and the gift
--- picker while open
-local function actions(b: Frame, sec: Frame, r: MoonRules.ShopItem, actionW: number, draw: Draw)
-	local look, state, V = draw.look, draw.state, draw.V
-	local gap = look.rowGap
-	local act = look.row(sec, look.chipH)
-	if r.equip then
-		local equip = look.rightChip(act, V.Equip, actionW, if r.worn then "Lit" else "Rest", 2 * (actionW + gap))
-		look.connect(
-			b,
-			equip.Activated:Connect(function()
-				draw.send("Equip", r.slot, if r.worn then nil else r.item)
-			end)
-		)
+	look.rule(row)
+	look.note(row, ROLE.Secondary, to.heading)
+	for _, l in to.lines do
+		openedRow(b, row, l.label, ROLE.Primary, l.typed, l.action, r, actionW, draw)
 	end
-	local buy = look.rightChip(act, V.Buy, actionW, if r.buy then "Rest" else "Disabled", actionW + gap)
-	look.connect(
-		b,
-		buy.Activated:Connect(function()
-			if r.buy then
-				draw.send("Buy", r.item)
-			end
-		end)
-	)
-	local giftState = if not r.gift then "Disabled" elseif state.giftFor == r.item then "Lit" else "Rest"
-	local gift = look.rightChip(act, V.Gift, actionW, giftState)
-	look.connect(
-		b,
-		gift.Activated:Connect(function()
-			if r.gift then
-				MoonHudState.toggleGift(state, r.item)
-				draw.render()
-			end
-		end)
-	)
-	if state.giftFor == r.item then
-		giftPicker(b, sec, r, draw)
+	if to.empty ~= nil then
+		look.note(row, ROLE.Disabled, to.empty)
 	end
 end
 
@@ -176,11 +193,11 @@ local function itemCard(cards: Cards, grid: Frame, cardBox: CardBox, order: numb
 			draw.render()
 		end,
 	})
-	card.ring(if picked then "Lit" elseif r.buy or r.gift then "Rest" else "Disabled")
-	HudText.role(card.name, if picked then "Primary" elseif r.gift then "Secondary" else "Disabled")
-	look.label(card.footer, LEFT, "Secondary", MoonRules.price(r.price, V))
+	card.ring(if picked then RING.Lit elseif r.buy or r.gift then RING.Rest else RING.Disabled)
+	HudText.role(card.name, if picked then ROLE.Primary elseif r.gift then ROLE.Secondary else ROLE.Disabled)
+	look.label(card.footer, LEFT, ROLE.Secondary, MoonRules.price(r.price, V))
 	if r.worn or r.owned then
-		look.label(card.footer, RIGHT, "Primary", if r.worn then V.Worn else V.Owned)
+		look.label(card.footer, RIGHT, ROLE.Primary, if r.worn then V.Worn else V.Owned)
 	end
 	return picked, card.frame
 end
@@ -190,14 +207,14 @@ function MoonShopTab.render(b: Frame, draw: Draw)
 	local body = b.Parent
 	if body == nil or not body:IsA("ScrollingFrame") then
 		warn("MoonShopTab: the SHOP tab box is not in the panel's scrolling body; the shop is not drawn")
-		look.note(b, "Disabled", V.Unavailable)
+		look.note(b, ROLE.Disabled, V.Unavailable)
 		return
 	end
 	local cards = cardsFor(body, draw)
 	cards.clear()
 	local catalogue, view, actionW = state.catalogue, state.view, state.actionW
 	if catalogue == nil or view == nil or actionW == nil then
-		look.note(b, "Disabled", V.Unavailable)
+		look.note(b, ROLE.Disabled, V.Unavailable)
 		return
 	end
 	local cardBox = cards.box(state.panelW - 2 * look.panelPad, COLUMNS, look.labelH)
@@ -207,7 +224,7 @@ function MoonShopTab.render(b: Frame, draw: Draw)
 		local heading = (row :: MoonRules.Heading).heading
 		if heading ~= nil then
 			local into = nextSection()
-			look.note(into, "Primary", heading)
+			look.note(into, ROLE.Primary, heading)
 			local g = cards.grid(cardBox, COLUMNS)
 			look.place(g, into)
 			sec, grid = into, g
@@ -227,7 +244,8 @@ function MoonShopTab.render(b: Frame, draw: Draw)
 		end
 	end
 	if pickedSec ~= nil and pickedRow ~= nil then
-		actions(b, pickedSec, pickedRow, actionW, draw)
+		-- the column holds the price too: as wide as the widest row action or price chip
+		opened(b, pickedSec, pickedRow, math.max(actionW, state.priceW or 0), draw)
 	end
 end
 
