@@ -54,7 +54,12 @@
 -- ModuleScript at ServerScriptService.DalbitClub.GuestSet. Mirror of studio/club/GuestSet.luau in the project folder.
 local GuestSet = {}
 
-export type Request = { body: any, star: string, opts: { [string]: any }, stopped: boolean, taken: boolean }
+-- the star's body: the house's NPC (NpcBody's record), lent to the club; the board reads only its model, and the club
+-- takes it on as one of its own NPCs
+export type Body = { model: Model }
+-- the caller's options, kept on the request as given: nothing on the board reads them
+export type Opts = { [string]: unknown }
+export type Request = { body: Body, star: string, opts: Opts, stopped: boolean, taken: boolean }
 
 -- this server's board: the requests in the order asked, and the stars whose bodies the club has
 local board: { list: { Request }, shown: { [string]: boolean } } = { list = {}, shown = {} }
@@ -69,15 +74,19 @@ local function asked(star: string): (Request?, number?)
 	return nil, nil
 end
 
-function GuestSet.start(body: any, star: string, opts: { [string]: any }?): boolean
+function GuestSet.start(body: Body, star: string, opts: Opts?): boolean
+	-- checked as given: the celebrity runtime calls through a require found at run time, so nothing typed its arguments
 	assert(
-		type(body) == "table" and body.model ~= nil and type(star) == "string",
+		type(body) == "table" and (body.model :: Model?) ~= nil and type(star) == "string",
 		"GuestSet.start: the star's body (the house's NPC) and a star key"
 	)
 	if asked(star) ~= nil then
 		return false
 	end
-	table.insert(board.list, { body = body, star = star, opts = opts or {}, stopped = false, taken = false })
+	table.insert(
+		board.list,
+		{ body = body, star = star, opts = if opts ~= nil then opts else {}, stopped = false, taken = false }
+	)
 	board.shown[star] = true
 	return true
 end

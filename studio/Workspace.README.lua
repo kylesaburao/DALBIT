@@ -1705,8 +1705,9 @@ ECLIPSE           The one exception to slow and small, inside the club
                   frame time and drifts toward
                   workspace:GetServerTimeNow(), so every player sees about
                   the same show. The rig's Cue attribute (Music, Scan,
-                  Strobe, Hold, Off) is phase 6's hook for DJ and staff
-                  control. Parts are anchored and move by CFrame from the
+                  Strobe, Hold, Off) is the hook for DJ and staff control;
+                  the staff's LIGHTS cues set it on each client (ECLIPSE
+                  LIGHTS). Parts are anchored and move by CFrame from the
                   rest pose the server keeps, so nothing replicates and the
                   snapshot stays stable.
 ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
@@ -1957,6 +1958,65 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   drop, dark on the gap beat and full on the drop), never
                   under the level's DjFloor, in the accent only DjAccentBeats
                   from a drop; at Normal it stays as built.
+ECLIPSE blasts    CO2 jets and confetti, particles on each client only
+                  (b4 features item 2; ClubBlasts and ClubBlastsWire,
+                  RunContext Client, in ReplicatedStorage.DalbitClub;
+                  values ClubBlastsConfig). On every peak drop of the club
+                  set's cue map (ClubPeaks, the same once-on-its-time and
+                  skip-on-a-seek rule as ClubRig's cues, against the set's
+                  TimePosition), every night, Co2.Nozzles jets blast
+                  straight up for Co2.Seconds from invisible anchored parts
+                  on the lower floor just in front of the DJ console's pit
+                  face (Plan.DJ_CLUB's west face), in the club's LED white
+                  with the haze's texture. On an event night's peak drop
+                  (SkySync's Event) confetti also falls for
+                  Confetti.Seconds from just under the rig over the pit
+                  (Plan.DANCE less Confetti.Inset each side): tumbling
+                  squares in the LED white and in ClubRig's wash colour
+                  (violet, or red on a red peak; ClubLife's WashColor,
+                  followed as it changes), each piece vanishing before it
+                  reaches the pit floor, so nothing settles. The staff's
+                  CONFETTI cue fires the same fall on demand
+                  (ClubBlasts.confetti()). A track with no cue map has no
+                  blasts. With the player's reduce motion on every rate
+                  and the jets' speed run at ReduceShare; nothing flashes
+                  or emits light. Offline test:
+                  studio/club/tests/blasts.luau.
+ECLIPSE LIGHTS    The staff's LIGHTS cues (b4 features design item 1),
+                  on the STAFF panel's LIGHTS row (the sky panel's), which
+                  calls ServerScriptService.DalbitClub.ClubLights.request
+                  with a kind (ClubLightsNames.KINDS, in the row's order):
+                  BLACKOUT DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO,
+                  CONFETTI. They work on event nights too. ClubLights
+                  publishes the cue on ReplicatedStorage.ClubLife as
+                  LightsKind, LightsAt and LightsUntil (server time; Until
+                  is At plus ClubLightsConfig.Span); a new cue replaces the
+                  one running and AUTO clears it. CONFETTI has its own
+                  channel, LightsConfettiAt (server time), and leaves the
+                  running cue alone. A kind that isn't one is
+                  refused (false, no warning). On each client ClubLightsRig
+                  (ReplicatedStorage.DalbitClub, RunContext Client) shows it
+                  through ClubLightsRules, and is the only runtime writer of
+                  the rig's Cue: BLACKOUT DROP sets Off until the next
+                  mapped drop's lead (CueLead and DropMargin 0.15 s before
+                  it), then Music, so ClubRig's drop fires everything at
+                  once; with no drop ahead (or no cue map) it gives up after
+                  32 s. STROBE BURST sets Strobe for 4 s (ClubRig keeps the
+                  3-a-second cap; with reduce motion the strobes glow steady
+                  as under any Strobe). LASER SWEEP sets the local player's
+                  ClubLightsSweep for 8 bars at the track's tempo (15 s with
+                  none): RaveRig runs at Rave at least and every laser group
+                  lights and sweeps in unison (one swing, tilt and period,
+                  each group in its place); with reduce motion RaveRig stays
+                  at Normal. FOG BLAST blows each haze machine's nozzle
+                  emitter at FogRate 30 a second, FogSpeed 4 studs a second,
+                  for 6 s, then its own rate again. CONFETTI fires the
+                  confetti burst once per new LightsConfettiAt (within
+                  ConfettiWindow, 1 s) through ClubLightsRig's burst hook,
+                  ClubBlasts.confetti (before ClubBlastsWire starts the
+                  blasts it warns once and skips). When a cue ends the rig's
+                  Cue goes back to Music; a rig streaming back in takes the
+                  running cue again on the next frame.
 City lights       CityLights (ReplicatedStorage.DalbitSky, RunContext
 (phase 5d)        Client; DECISIONS 5d-5, 5d-24) wakes the skyline's lit
                   floors (section 16) by the ClockTime SkyCycle shows, so
@@ -2654,6 +2714,29 @@ does not build them, so the Building snapshot is unchanged.
         ClubberHard times as much, always joins a moment and carries sticks
         StickClubber times as often. ClubDance never times a cue map: it
         hears the Drop signal. DECISIONS 16-1 to 16-17.
+  Glowstick throw   (b4 features item 6, club only) ClubThrow
+        (ServerScriptService.DalbitClub; values ClubThrowConfig, pure
+        rules ClubThrowRules, names ReplicatedStorage.DalbitClub's
+        ClubThrowNames; offline tests studio/club/tests/clubthrow.luau)
+        owns the thrown sticks. A player with GLOWSTICKS on in the club
+        (the club box less its vestibule) presses THROW in the DANCE
+        panel; the client sends the camera's look through the Sticks
+        remote (Kit.Emotes.RemoteSticks, the player system's, which checks
+        the verb, the aim and the player) to ClubThrow.throw, which refuses
+        outside the club or within Gap of that player's last throw.
+        The OverarmThrow animation plays on the thrower's Animator and the
+        stick leaves the right hand at its Release marker (ReleaseTime
+        without one); while AnimId is 0 (not uploaded) it leaves at once.
+        The stick is a ClubStick (the held sticks' Neon stick and light),
+        loose and collidable, server-owned, launched along the aim with an
+        upward Arc; it lands, lies loose (kickable, no pickup), glows Glow,
+        then fades over FadeTime and is gone. At most MaxOnFloor
+        glow at once, the oldest fading first. They lie in
+        Workspace.ClubFloorSticks (ClubThrowNames.Inst.Floor), whose
+        ThrowGap attribute the DANCE panel's cooldown reads, and StickColor
+        gives them the wash like every stick. On a peak drop NpcThrows of the
+        pit's dancers holding sticks throw one each toward the pit's centre,
+        within NpcSpread either way (ClubLifeDancer.throwOnDrop).
   Player dancing   DanceHud (brief 18 item 34: every dance lives there)
         plays the picked dance on the player's own character (it
         replicates); walking and jumping keep it playing. Every chip
@@ -2671,7 +2754,9 @@ does not build them, so the Building snapshot is unchanged.
         Heel turn and Steel stomp on CLUB, Shuffle kick and Hardstyle kick
         on HARD (section 30's "Shop dances and emotes"); under them,
         whatever the tab, RANDOM (random dances, changing as
-        often as the NPCs do), the GLOWSTICKS toggle and the speed slider
+        often as the NPCs do), the GLOWSTICKS toggle, in ECLIPSE with
+        GLOWSTICKS on a THROW pill under them (the glowstick throw, dimmed
+        for the throw gap after a press) and the speed slider
         (smooth; in ECLIPSE notched at the move's on-beat steps) stay put while the open tab's dances scroll below on a short
         screen. In ECLIPSE (the LocalPlayer attribute InEclipse,
         Kit.ClubLife.Client.InClubAttribute, which DanceHud keeps from the
@@ -3262,6 +3347,7 @@ that level (StaffRules.crowd; Kit.Atmosphere.Event). While SkySync's
 EventLocked is true (an automatic event night; Kit.Atmosphere.Panel's
 LockAttribute and LockReason, Kit.Atmosphere.EventNights' own) EVENT is lit, the levels are Disabled and take no press, and the
 reason stands under the heading.
+LIGHTS (PanelLights), after CROWD: BLACKOUT DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO, CONFETTI, three to a row (ClubLightsNames.KINDS and Label); a chip sends ("Lights", kind) and /lights <kind> (LightsRow.Commands, any case) does the same, through the same request and checks, the kind checked against KINDS, to ServerScriptService.DalbitClub.ClubLights.request (section ECLIPSE LIGHTS); never locked, so event nights take it too; the running cue's chip is lit (ClubLife's LightsKind before LightsUntil), else AUTO, and the heading names it.
 BANNER: a text box (at most Kit.Atmosphere.Banner.Max, 100, characters) and
 SEND (or Enter). The server folds the text onto one line, filters it for
 broadcast (TextService FilterStringAsync, then

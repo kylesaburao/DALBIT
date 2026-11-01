@@ -1,5 +1,6 @@
 -- Offline tests for the staff tools' rules (the pure module studio/sky/StaffRules.luau: the MUSIC, CROWD, BANNER and
--- EVENT requests, /music's words and the VISIT press's answer; the VISIT row's looks, studio/sky/client/VisitRow.luau) and the values Kit publishes for them (Kit.Sound.Staff, Party, PartyShare and
+-- EVENT requests, /music's words, the VISIT press's answer and the LIGHTS request against the club's ClubLightsNames;
+-- the VISIT row's looks, studio/sky/client/VisitRow.luau; the LIGHTS row's lit chip, studio/sky/client/LightsRow.luau) and the values Kit publishes for them (Kit.Sound.Staff, Party, PartyShare and
 -- Rotation, with ECLIPSE's mix drawn by studio/sound/Shuffle.luau; Kit.Atmosphere.Event, Banner and the Panel's tool
 -- entries; SkyNames' SkySync attributes, requests and commands against Kit's). Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
 -- studio/lifts/tests/hud.luau's). Run from the repo root:
@@ -12,6 +13,8 @@ local VisitRow = require("../client/VisitRow")
 local CelebRules = require("../../services/ServerScriptService/DalbitCeleb/CelebRules")
 local SkyNames = require("../client/SkyNames")
 local DroneConfig = require("../client/DroneConfig")
+local LightsRow = require("../client/LightsRow")
+local ClubLightsNames = require("../../club/client/ClubLightsNames")
 local WeatherConfig = require("../client/WeatherConfig")
 local Shuffle = require("../../sound/Shuffle")
 
@@ -517,10 +520,43 @@ test("Kit: SkyNames names SkySync's attributes, the staff requests and the chat 
 		eq(type((SkyNames.Command :: any)[key]), "string", "Command." .. key)
 	end
 	for key, request in SkyNames.Command do
-		local own = (DroneConfig.Commands :: any)[key] ~= nil -- the drone show's own alias
-		eq(A.Staff.commands[key] ~= nil or own, true, "Kit.Atmosphere.Staff.commands." .. key .. " or DroneConfig")
+		-- the drone show's or the LIGHTS row's own alias
+		local own = (DroneConfig.Commands :: any)[key] ~= nil or (LightsRow.Commands :: any)[key] ~= nil
+		eq(A.Staff.commands[key] ~= nil or own, true, "Kit.Atmosphere.Staff.commands." .. key .. " or a sky config")
 		eq((SkyNames.Request :: any)[request], request, "Command." .. key .. "'s request")
 	end
+end)
+
+test("a LIGHTS request: one of the club's kinds as the panel sends it, /lights in any case; never locked", function()
+	local kinds = ClubLightsNames.KINDS
+	for _, kind in kinds do
+		eq(StaffRules.cue(kinds, kind), kind, "the chip's kind " .. kind)
+		eq(StaffRules.word(kinds, "  " .. string.upper(kind) .. " extra"), kind, "/lights " .. kind .. " in upper case")
+		eq(type(ClubLightsNames.Label[kind]), "string", "a chip label for " .. kind)
+	end
+	eq(StaffRules.cue(kinds, "blackout"), nil, "the request's kind is exact")
+	eq(StaffRules.cue(kinds, "Disco"), nil, "an unknown kind")
+	eq(StaffRules.cue(kinds, 3), nil, "not a string")
+	eq(StaffRules.word(kinds, ""), nil, "/lights alone asks for nothing")
+	eq(SkyNames.Command.lights, SkyNames.Request.Lights, "/lights makes the Lights request")
+	eq(type(LightsRow.Commands.lights), "string", "/lights' alias")
+	for _, name in Kit.Atmosphere.EventNights.Locks do
+		eq(name ~= SkyNames.Request.Lights, true, "Lights is not locked on event nights")
+	end
+end)
+
+test("the LIGHTS row's lit chip: the cue while it runs, with its time left; else AUTO", function()
+	local auto = ClubLightsNames.Kind.Auto
+	local strobe = ClubLightsNames.Kind.Strobe
+	local lit, left = LightsRow.lit(strobe, 14, 10, auto)
+	eq(lit, strobe, "a running cue is lit")
+	eq(left, 4, "its seconds left")
+	lit, left = LightsRow.lit(strobe, 10, 10, auto)
+	eq(lit, auto, "a cue at its Until is over")
+	eq(left, nil, "nothing left")
+	eq((LightsRow.lit(nil, nil, 10, auto)), auto, "no cue: AUTO")
+	eq((LightsRow.lit(strobe, nil, 10, auto)), auto, "a kind without an Until: AUTO")
+	eq((LightsRow.lit(7, 14, 10, auto)), auto, "a kind that isn't a string: AUTO")
 end)
 
 test("Kit: the weather's storm cue, misty dawn keys and staff command fit Kit's sky", function()

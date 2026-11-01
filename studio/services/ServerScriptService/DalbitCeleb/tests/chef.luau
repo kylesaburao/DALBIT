@@ -1,11 +1,16 @@
 -- Offline tests for CHEF ODA RYU at the pass (CelebRuntime's chef, phase 6b2 decision 74, 6b2 interfaces 13) with the
 -- real Kit.Celeb, CelebRules and CelebLookData, a stubbed kitchen (builder2's Kitchen.claimPlate, Service.finish and
 -- Kitchen.unclaim behind the claim) and a stubbed house handle whose walks the tests finish by hand. Also Kit.Celeb
--- .Kitchen's stand points against Plan. Run from the repo root with
--- studio/services/ServerScriptService/DalbitCeleb/tests/run.sh (it makes the stubbed Kit copy first).
+-- .Kitchen's stand points against Plan. Kit comes in as source text with the stubs' host
+-- (studio/npc/tests/kitload.luau loads it), Plan straight from studio/build. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitCeleb/tests/chef.luau \
+--       kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
-local Kit = require("../../../../npc/tests/.kitcheck/Kit")
-local Plan = require("../../../../npc/tests/.kitcheck/Plan")
+local kitSrc, stubsHostSrc = ...
+assert(kitSrc ~= nil and stubsHostSrc ~= nil, "pass Kit's source and studio/npc/tests/kit.luau's (see the header)")
+local KitLoad = require("../../../../npc/tests/kitload")
+local Plan = require("../../../../build/Plan")
+local Kit = KitLoad.load(kitSrc, stubsHostSrc, Plan)
 local CelebRules = require("../CelebRules")
 local CelebLookData = require("../CelebLookData")
 local CelebRuntime = require("../CelebRuntime")

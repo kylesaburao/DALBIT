@@ -1,9 +1,15 @@
 -- Offline tests for the celebrity visits' runtime (CelebRuntime, phase 6b2) with the real Kit.Celeb, CelebRules and
 -- CelebLookData, and stubs for what the place gives it: the CardGranted and ToastedWith events, builder2's toast and
--- held item (6b2 interfaces 5, 6, 9-11), players, and the house's handles on the visits' parties. Run from the repo
--- root with studio/services/ServerScriptService/DalbitCeleb/tests/run.sh (it makes the stubbed Kit copy first).
+-- held item (6b2 interfaces 5, 6, 9-11), players, and the house's handles on the visits' parties. Kit comes in as
+-- source text with the stubs' host (studio/npc/tests/kitload.luau loads it), Plan straight from studio/build. Run from
+-- the repo root:
+--     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitCeleb/tests/runtime.luau \
+--       kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
-local Kit = require("../../../../npc/tests/.kitcheck/Kit")
+local kitSrc, stubsHostSrc = ...
+assert(kitSrc ~= nil and stubsHostSrc ~= nil, "pass Kit's source and studio/npc/tests/kit.luau's (see the header)")
+local KitLoad = require("../../../../npc/tests/kitload")
+local Kit = KitLoad.load(kitSrc, stubsHostSrc, require("../../../../build/Plan"))
 local CelebRules = require("../CelebRules")
 local CelebLookData = require("../CelebLookData")
 local CelebRuntime = require("../CelebRuntime")
