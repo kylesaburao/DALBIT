@@ -1,26 +1,31 @@
 --!strict
 -- The MOON panel's shell (README section 30): the ScreenGui, the MOON disc, the panel beside it with its header (MOON
 -- and the big figure at TitleTextSize on one baseline, or PROFILE UNAVAILABLE in the figure's place: MoonRules.header;
--- the warn mark at the row's right end while saving is off: look.warn; the tab track), the edge line and the scrolling
--- body with one box per tab; and their layout on the screen. MoonHud makes it once with new() and draws the tabs into
--- its boxes.
---   MoonPanel.new(V, D, look, tabs) -> Panel     V Kit.MoonPanel and D Kit.Display read by name; tabs Kit.MoonPanel.Tabs
---   panel.drawHeader(state, always)              the header from the state (MoonHudState): the figure, the warn mark,
---                                                the tab track (MoonRules.track; the tab shown written to state.shown)
---                                                each tab lit, resting or Disabled, each tab's box visible while shown
+-- the warn icon at the row's right end while saving is off: look.warn; the tab track, HudTracks.tabs), the edge line
+-- and the scrolling body with one box per tab; and their layout on the screen. MoonHud makes it once with new() and
+-- draws the tabs into its boxes.
+--   MoonPanel.new(V, D, look, tabs, onTab) -> Panel
+--                                                V Kit.MoonPanel and D Kit.Display read by name; tabs Kit.MoonPanel.Tabs;
+--                                                onTab(name) on a tap on a selectable tab not shown
+--   panel.drawHeader(state, always)              the header from the state (MoonHudState): the figure, the warn icon,
+--                                                the tab track (MoonRules.track; the tab shown written to state.shown):
+--                                                the profile tabs unavailable until a State arrives, the shown one
+--                                                selected, each tab's box visible while shown
 --   panel.layout(player, s) -> boolean           the disc at its edge slot (EdgeSlot.place among the discs present)
 --                                                and the panel beside it at HUD scale s (SettingsRules.panel), the
 --                                                body's scroll bar only while the screen cuts it short; false when
 --                                                the disc has no slot (hidden)
---   panel.setWidths(tabW, panelW)                every tab chip tabW wide, the panel panelW wide
 --   panel.left(state) -> number?                 the open panel's left edge in screen px; nil while closed
--- The disc's word is in the Secondary role at LabelTextSize times the HUD scale (Primary while the panel is open:
--- MoonHud sets it); the panel is one glass plate (the Panel plate role, CornerRadius), PanelPadding at its top and
+-- The disc is an EdgeDisc (the moon icon, MOON its hover label; MoonRing lights it and sets its motion), sized in
+-- screen px from EdgeSlot.place (its GUI has no UIScale); the panel is one glass plate (the Panel plate role, CornerRadius), PanelPadding at its top and
 -- bottom and inside the header's, the edge line's and the body's sides, so the body's scroll bar rides in that lane.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonPanel. Mirror of studio/player/client/MoonPanel.luau in the project
 -- folder.
+local EdgeDisc = require("./EdgeDisc")
 local EdgeSlot = require("./EdgeSlot")
+local HudIcons = require("./HudIcons")
 local HudText = require("./HudText")
+local HudTracks = require("./HudTracks")
 local MoonHudState = require("./MoonHudState")
 local MoonLook = require("./MoonLook")
 local MoonNames = require("./MoonNames")
@@ -32,26 +37,22 @@ type Look = MoonLook.Look
 
 local MoonPanel = {}
 
-export type TabChip = { chip: TextButton, ring: UIStroke }
 export type Panel = {
 	gui: ScreenGui,
-	disc: TextButton,
-	discWord: TextLabel,
-	discRing: UIStroke,
+	disc: EdgeDisc.Disc,
 	frame: Frame,
 	header: Frame,
 	body: ScrollingFrame,
 	bodyLayout: UIListLayout,
-	tabChips: { [string]: TabChip },
+	tabs: HudTracks.Tabs,
 	tabBoxes: { [string]: Frame },
 	drawHeader: (state: State, always: string) -> (),
 	layout: (player: Player, s: number) -> boolean,
-	setWidths: (tabW: number, panelW: number) -> (),
 	left: (state: State) -> number?,
 }
 
 local LEFT = Enum.TextXAlignment.Left
-local ROLE, SIZE, RING = HudText.Role, HudText.Size, HudText.RingRole
+local ROLE, SIZE = HudText.Role, HudText.Size
 local GUI = MoonNames.Gui
 
 local function makeGui(V: any): ScreenGui
@@ -64,20 +65,11 @@ local function makeGui(V: any): ScreenGui
 	return gui
 end
 
-local function makeDisc(V: any, D: any, look: Look, gui: ScreenGui): (TextButton, TextLabel, UIStroke)
-	local disc = HudText.new("TextButton") :: TextButton
-	disc.Name = GUI.Disc
-	disc.AnchorPoint = Vector2.new(1, 0.5)
-	disc.BackgroundColor3 = D.Glass
-	disc.BackgroundTransparency = D.GlassTransparency
-	disc.BorderSizePixel = 0
-	look.corner(disc, look.round)
-	local word =
-		HudText.new("TextLabel", disc, { text = V.ButtonText, role = ROLE.Secondary, size = SIZE.Label }) :: TextLabel
-	word.Size = UDim2.fromScale(1, 1)
-	local ring = HudText.ring(disc, RING.Rest)
-	disc.Parent = gui
-	return disc, word, ring
+local function makeDisc(V: any, gui: ScreenGui): EdgeDisc.Disc
+	local disc = EdgeDisc.new(nil, { name = V.EdgeSelf, icon = HudIcons.Name.moon, label = V.ButtonText })
+	disc.root.AnchorPoint = Vector2.new(1, 0.5)
+	disc.root.Parent = gui
+	return disc
 end
 
 local function makeFrame(V: any, look: Look, gui: ScreenGui): (Frame, UIScale)
@@ -127,9 +119,31 @@ local function makeBody(
 	return body, bodyLayout, boxes
 end
 
-function MoonPanel.new(V: any, D: any, look: Look, tabs: { string }): Panel
+-- the tab track: the tabs' words in Kit's order; a tap on a selectable tab not shown names its tab to onTab
+local function makeTabs(
+	V: any,
+	look: Look,
+	header: Frame,
+	tabs: { string },
+	onTab: (name: string) -> ()
+): HudTracks.Tabs
+	local labels: { string } = {}
+	for i, name in tabs do
+		labels[i] = V["Tab_" .. name]
+	end
+	local track = HudTracks.tabs(nil, {
+		labels = labels,
+		onSelect = function(index: number)
+			onTab(tabs[index])
+		end,
+	})
+	look.place(track.root, header)
+	return track
+end
+
+function MoonPanel.new(V: any, D: any, look: Look, tabs: { string }, onTab: (name: string) -> ()): Panel
 	local gui = makeGui(V)
-	local disc, discWord, discRing = makeDisc(V, D, look, gui)
+	local disc = makeDisc(V, gui)
 	local frame, scale = makeFrame(V, look, gui)
 
 	-- the header: MOON and the big figure (or PROFILE UNAVAILABLE) on one baseline, the warn mark, the tab track
@@ -153,16 +167,9 @@ function MoonPanel.new(V: any, D: any, look: Look, tabs: { string }): Panel
 	local figureWord = word(SIZE.Title, ROLE.Primary)
 	-- PROFILE UNAVAILABLE stands in the figure's place, so the header keeps its height when State arrives
 	local unavailableWord = word(SIZE.Label, ROLE.Disabled)
-	local warnMark = look.warn(totalRow, V.SavingOff)
+	local warnMark = look.warn(totalRow)
 	warnMark.Visible = false
-	local tabRow = look.row(header, look.chipH)
-	look.list(tabRow, look.rowGap, true)
-	local tabChips: { [string]: TabChip } = {}
-	for _, name in tabs do
-		local c, ring = look.chip(nil, V["Tab_" .. name], 0)
-		look.place(c, tabRow)
-		tabChips[name] = { chip = c, ring = ring }
-	end
+	local track = makeTabs(V, look, header, tabs, onTab)
 	look.padTwo(header, look.panelPad, true)
 	look.padTwo(look.rule(frame), look.panelPad, true)
 	local body, bodyLayout, tabBoxes = makeBody(D, look, frame, tabs)
@@ -170,13 +177,11 @@ function MoonPanel.new(V: any, D: any, look: Look, tabs: { string }): Panel
 	local p = {
 		gui = gui,
 		disc = disc,
-		discWord = discWord,
-		discRing = discRing,
 		frame = frame,
 		header = header,
 		body = body,
 		bodyLayout = bodyLayout,
-		tabChips = tabChips,
+		tabs = track,
 		tabBoxes = tabBoxes,
 	} :: Panel
 
@@ -192,33 +197,30 @@ function MoonPanel.new(V: any, D: any, look: Look, tabs: { string }): Panel
 			HudText.text(unavailableWord, h.unavailable)
 		end
 		warnMark.Visible = h.warn
-		local track = MoonRules.track(state.chosen, tabs, state.view ~= nil, always, V)
-		state.shown = if track.selected ~= nil then track.names[track.selected] else nil
-		for i, name in track.names do
-			local c = tabChips[name]
-			local lit = if i == track.selected then RING.Lit elseif track.enabled[i] then RING.Rest else RING.Disabled
-			look.chipState(c.chip, c.ring, lit)
-			tabBoxes[name].Visible = i == track.selected
+		local t = MoonRules.track(state.chosen, tabs, state.view ~= nil, always, V)
+		state.shown = if t.selected ~= nil then t.names[t.selected] else nil
+		for i, name in t.names do
+			local label = t.labels[i]
+			-- availability first (on a change), so the selection below is allowed
+			if (track.unavailable[label] == true) == t.enabled[i] then
+				HudTracks.available(track, label, t.enabled[i])
+			end
+			tabBoxes[name].Visible = i == t.selected
 		end
-	end
-
-	function p.setWidths(tabW: number, panelW: number)
-		for _, c in tabChips do
-			c.chip.Size = UDim2.fromOffset(tabW, look.chipH)
+		if t.selected ~= nil and track.selected ~= t.selected then
+			HudTracks.select(track, t.selected)
 		end
-		frame.Size = UDim2.fromOffset(panelW, 0)
 	end
 
 	function p.layout(player: Player, s: number): boolean
 		local screen = gui.AbsoluteSize
 		local slot = EdgeSlot.place(D.EdgeButtons, V.EdgeSelf, EdgeSlot.shown(player, D.EdgePresence), screen.Y, s, V)
-		disc.Visible = slot ~= nil
+		disc.root.Visible = slot ~= nil
 		if slot == nil then
 			return false
 		end
-		disc.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
-		disc.Size = UDim2.fromOffset(slot.size, slot.size)
-		HudText.scale(discWord, s)
+		disc.root.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
+		disc.root.Size = UDim2.fromOffset(slot.size, slot.size) -- screen px: EdgeDisc scales its drawing to it
 		-- the body as tall as its content, at most what the screen less its margins leaves under the header; the
 		-- scroll bar only when that cuts it short
 		local right, centre = screen.X - slot.inset, screen.Y / 2 - slot.rise
