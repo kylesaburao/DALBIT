@@ -113,6 +113,7 @@ export type FoodWorld = {
 	entriesOf: (key: string) -> { Entry },
 	idOf: (entry: Entry) -> string,
 	hide: (entry: Entry, hidden: boolean) -> (),
+	hidden: (entry: Entry) -> boolean,
 	attrs: (entry: Entry) -> { [string]: any },
 	setAttrs: (entry: Entry, attrs: { [string]: any }) -> (),
 	setDipped: (char: Diner, dipped: boolean) -> (),
@@ -387,7 +388,7 @@ local function contentsOf(s: Shared, d: Deps, leaf: Entry, key: string?, spotId:
 			id = world.idOf(e),
 			kind = d.Rules.entryKind({ foodKind = world.kindOf(e), recipe = world.recipeOf(e) }, d.names),
 			spot = world.spotOf(e),
-			taken = world.holderOf(e) ~= nil,
+			taken = world.holderOf(e) ~= nil or world.hidden(e),
 		})
 	end
 	local out = {}
@@ -411,7 +412,7 @@ local function wrapFacts(s: Shared, d: Deps, char: Diner, leaf: Entry): (any, { 
 		alive = world.alive(char),
 		held = s.kindOf(s.ctx.held[char]),
 		leafKind = leafKind,
-		leafTaken = leaf ~= nil and world.holderOf(leaf) ~= nil,
+		leafTaken = leaf ~= nil and (world.holderOf(leaf) ~= nil or world.hidden(leaf)),
 		onPlate = spot ~= nil and spot.kind == d.Spots.KIND.Plate,
 		atTable = key ~= nil and world.atTable(char, key),
 		contents = #contents,

@@ -180,6 +180,9 @@ local function newWorld(withBus: boolean?)
 	function world.hide(m, hidden)
 		m.attrs.Held = if hidden then true else nil
 	end
+	function world.hidden(m)
+		return m.attrs.Held == true
+	end
 	function world.attrs(m)
 		return table.clone(m.attrs)
 	end
@@ -412,6 +415,28 @@ test("wrap: put back unshown, its leaf and contents show on the plate again", fu
 	eq(p1.attrs.Held, nil)
 	eq(p1.Parent, true)
 	eq(me.Wrap, nil)
+end)
+
+test("wrap: hidden contents are taken: a second leaf on the plate wraps nothing", function()
+	local w = newWorld()
+	local me = w.diner("me", true, "T1")
+	local leaf = wrapTable(w)
+	local second = w.item(LEAF, nil, "T1", 1, { Spot = "P1" })
+	eq(w.api.wrap(me, leaf), true)
+	local guest = w.diner("guest", true, "T1")
+	eq(select(2, w.api.wrap(guest, second)), R.Spot)
+	eq(select(2, w.api.wrap(guest, leaf)), R.Missed, "the wrapped leaf")
+end)
+
+test("wrap: forgotten (death, leaving), its leaf and contents show again on restore", function()
+	local w = newWorld()
+	local me = w.diner("me", true, "T1")
+	local leaf, p1 = wrapTable(w)
+	eq(w.api.wrap(me, leaf), true)
+	w.api.forget(me)
+	w.api.restore(me)
+	eq(leaf.attrs.Held, nil)
+	eq(p1.attrs.Held, nil)
 end)
 
 test("wrap: a full hand, a bare leaf, a leaf off a plate or at another table are refused", function()
