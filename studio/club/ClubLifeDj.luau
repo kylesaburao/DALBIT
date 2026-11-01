@@ -88,12 +88,14 @@ local function loadAct(npc: S.Npc): Act
 	-- the deck's loops: none once the gear set is uploaded (B2B.deckLoops); the clients' gear layer covers its time
 	local loopNames, reactNames = {}, {}
 	for _, n in B2B.deckLoops(C.DjLoops, C.Anim, C.Gear.Uploaded) do
-		if loops[n] ~= nil then
+		local track: AnimationTrack? = loops[n] -- nil for a name whose track did not load
+		if track ~= nil then
 			table.insert(loopNames, n)
 		end
 	end
 	for _, n in C.DjReacts do
-		if reacts[n] ~= nil then
+		local track: AnimationTrack? = reacts[n]
+		if track ~= nil then
 			table.insert(reactNames, n)
 		end
 	end
