@@ -30,6 +30,9 @@ tells you to reach a safe point and update the file; a new builder then takes yo
   - simple or mechanical work (greps, re-runs) to a Sonnet `general-purpose` helper; judgment
     work (surveys, investigations, building chunks) to a `general-purpose` helper on the default model.
   Keep their conclusions, not their output. Run independent sub-tasks in parallel.
+- Skills: the `playtest` role runs `/moonlight-playtest` itself. Other helpers' roles don't carry the Skill tool, so
+  never brief them to "run /moonlight-…"; their role files hold their rules, and a skill's file
+  (`.claude/skills/<name>/SKILL.md`) can be read when one is needed.
 - Work in your own worktrees. Never start, stop or repoint Rojo, never check out a served test checkout, and
   never write to MOONLIGHT outside a turn the director has released.
 - Never block: long runs go in the background with a log and a Monitor that ends itself. No `sleep`, no wait
