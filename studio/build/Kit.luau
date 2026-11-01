@@ -6380,7 +6380,11 @@ Kit.Emotes = {
 	EmptyDashes = 28, -- an empty slot's dashed ring: this many short arcs, RingWidth thick, in Led at
 	EmptyDashShare = 0.6, -- Kit.Display's RuleTransparency, each this share of its step round the ring
 	ChipIconGap = 6, -- px between a chip's line icon and its name (or a locked emote's price) under it
-	ChipLabelInset = 8, -- px from each side of a chip to its name's box, whose words wrap inside it
+	ChipLabelInset = 8, -- px from each side of a chip to its name's box: the name stands on one row inside it
+	-- a chip's name never wraps and is never cut: at Kit.Display.LabelTextSize (every wheel name fits there by the
+	-- offline width estimate, studio/player/tests/wheel.luau, ShortNames and SeatPoses.Short among them), or, for a
+	-- name still too long, shrunk just enough (a whole px) to fit its box (HudLayout.fitText), never below this (px)
+	ChipNameMinTextSize = 7,
 	HubLineGap = 4, -- px between the hub's page name and its page counter under it
 	HubFillTransparency = 0.5, -- the hub's face: Kit.Display's PlateSolid at this transparency, darker than the disc
 	HubRingTransparency = 0.7, -- its ring, RingWidth wide in Led (the hovered hub's: Kit.Display's HoverRingTransparency)
@@ -6398,6 +6402,13 @@ Kit.Emotes = {
 		CapFlick = "sparkle",
 		DeepBow = "bow",
 		CheersToAll = "toast",
+	},
+	-- a wheel chip's shorter name, by the same keys as Icons, for a slice whose full name doesn't fit its chip on one row
+	-- at the Label size (the user's, 2026-11-01): the MOON emotes, whose full names (Catalogue) the shop keeps
+	-- (EmotePages.wheelName; a seated pose's is SeatPoses.Short)
+	ShortNames = {
+		FingerHeart = "HEART",
+		CheersToAll = "CHEERS",
 	},
 	PoseIcon = "seat", -- every seated pose's icon (the POSES page)
 	LockIcon = "lock", -- a shop emote the player may not use: this icon over its price
@@ -7678,8 +7689,8 @@ Kit.PhotoMode = {
 	-- the overlay (docs/ui-spec/moonlight-hud/docs/panels/15-photo.md), px at ReferenceHeight under the HUD scale
 	-- (MinScale on a phone), on the spacing system's grid: one plate in the Solid plate role (Kit.Display.PlateSolid)
 	-- ScreenMargin under the screen's top middle, SectionGap inside and between its rows: the controls row (EXIT in the
-	-- cancel fill; SPEED and FOV, each a group on the track fill holding its label, a minus, its value and a plus;
-	-- vertical rules ControlRuleLength tall between them, SectionGap apart), a rule, then the hint's lines RowGap apart
+	-- cancel fill; SPEED and FOV, each a group on the track fill holding its label, a minus, its value (SpeedValueWidth
+	-- or FovValueWidth wide) and a plus; vertical rules ControlRuleLength tall between them, SectionGap apart), a rule, then the hint's lines RowGap apart
 	-- (units SectionGap apart with a rule between, a unit's parts RowGap apart). On touch, UP over DOWN (FlyKeyWidth
 	-- wide, each with its key cap) on a plate at the bottom right, over the touch hint's plate. Controls are KeyHeight
 	-- tall with their words at HudText's Control size; hints are at its Label size
@@ -7688,6 +7699,8 @@ Kit.PhotoMode = {
 	GroupPaddingX = Kit.Display.PanelPadding, -- a group's label in from its round left end, and EXIT's word from its
 	-- sides
 	ControlRuleLength = 8 * Kit.Display.Unit, -- the vertical rules between the controls row's groups
+	SpeedValueWidth = 10 * Kit.Display.Unit, -- the SPEED group's value, its words centred: the narrower readout
+	FovValueWidth = 14 * Kit.Display.Unit, -- the FOV group's value, its words centred
 	FlyKeyWidth = 42 * Kit.Display.Unit, -- UP and DOWN: room for the word and its key cap at Control size
 }
 -- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
@@ -9701,25 +9714,36 @@ end
 -- run by the LocalScript Loading): the 달빛 MOONLIGHT wordmark in LED on a full-screen sheet of black glass, in
 -- Kit.Display's look, until the world has streamed in round the spawn. ServerScriptService.DalbitDisplay.Display
 -- publishes these as the attributes of ReplicatedStorage.DalbitDisplay.Loading (a Configuration), so every value is a
--- number or a string. Sizes are px at Kit.Display.ReferenceHeight, scaled by the viewport's height over it (unclamped:
--- the wordmark is the screen's one subject on every device).
+-- number or a string. Sizes are px at the spec's screen height (ReferenceHeight below), scaled by the viewport's height
+-- over it (unclamped: the wordmark is the screen's one subject on every device). LoadingRules (studio/first) holds the
+-- wordmark's geometry and the glow's plates.
 Kit.Loading = {
-	Korean = "달빛",   -- the wordmark's top line: the house's wordmark (README section 15), Korean over Latin
-	Latin = "MOONLIGHT",   -- its line below
-	MaxWait = 30,       -- seconds from the client's start at most: past it the screen fades whatever has streamed, so
-	                    -- a slow phone or a stuck spawn shows the world loading instead of a black screen for ever
-	FadeTime = 1,       -- seconds of the wordmark's fade in and of the screen's fade out: a calm dissolve into the room
-	HoldTime = 2,       -- seconds the wordmark stays at full after its fade in, however soon the world is in: long enough
-	                    -- to read, so the screen never flashes past
+	Korean = "달빛", -- the wordmark's top line: the house's wordmark (README section 15), Korean over Latin
+	Latin = "MOONLIGHT", -- its line below
+	-- seconds from the client's start at most: past it the screen fades whatever has streamed, so a slow phone or a
+	-- stuck spawn shows the world loading instead of a black screen for ever
+	MaxWait = 30,
+	FadeTime = 1, -- seconds of the wordmark's fade in and of the screen's fade out: a calm dissolve into the room
+	-- seconds the wordmark stays at full after its fade in, however soon the world is in: long enough to read, so the
+	-- screen never flashes past
+	HoldTime = 2,
+	-- px of viewport height the sizes below are drawn for: the spec's panel 18 draws the whole screen this tall, so its
+	-- wordmark keeps the share of the screen the spec gives it
+	ReferenceHeight = 518,
 	KoreanTextSize = 112, -- 달빛's line (the spec's), px at ReferenceHeight: the larger line, as on the house's signs
-	LatinTextSize = 48, -- MOONLIGHT's line under it
-	LineGap = 12,       -- px between the two lines
-	MarkAspect = 2,     -- the wordmark's box, its width over its height (the two lines and the gap): room for MOONLIGHT
-	MarkWidth = 0.8,    -- the box's widest, a share of the screen's width: a narrow screen shrinks the wordmark to it
-	-- the glow (answer 14: a faint second layer, no blur): behind each line the same words in the Disabled text role,
-	-- this many px taller (at ReferenceHeight) and centred on it; MOONLIGHT's softer than 달빛's
-	KoreanGlow = 8,
-	LatinGlow = 4,
+	LatinTextSize = 48, -- MOONLIGHT's line under it (the spec's)
+	LineGap = 12, -- px between the two lines (the spec's)
+	MarkAspect = 2, -- the wordmark's box, its width over its height (the two lines and the gap): room for MOONLIGHT
+	MarkWidth = 0.8, -- the box's widest, a share of the screen's width: a narrow screen shrinks the wordmark to it
+	-- the glow (brief 36 answer 14: a faint second ring, no blur): behind each line GlowLayers round plates in the
+	-- Primary text colour, each a step wider, out to the line's glow reach (px at ReferenceHeight past its ink on every
+	-- side: the spec's text-shadow blur) and together the line's peak opacity where they all overlap (the spec's render:
+	-- the haze between 달빛's strokes and between MOONLIGHT's letters); a soft haze, never a second copy of the words
+	KoreanGlow = 28,
+	LatinGlow = 22,
+	KoreanGlowPeak = 0.12,
+	LatinGlowPeak = 0.06,
+	GlowLayers = 4, -- enough steps that no plate's edge reads as a line, few enough to stay a handful of frames
 	-- the wordmark is drawn at this share of its size and its UIScale makes up the rest: Roblox caps a text's size at
 	-- 100 px, under 달빛's size on most screens
 	DrawScale = 0.5,

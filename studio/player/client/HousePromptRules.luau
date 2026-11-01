@@ -33,12 +33,35 @@
 --   HousePromptRules.subLine(objectText) -> string?        the sub-line, nil when the prompt has no ObjectText
 --   HousePromptRules.offset(offsetX, offsetY, sizeX, sizeY) -> (x, y): the BillboardGui's SizeOffset that moves it by
 --                                    the prompt's UIOffset px at its size in px (shares of the size); 0 on a 0 side
+--   HousePromptRules.keyCap(textW, capSize, padX) -> (w, h): a key cap's box: its words `padX` in from each side, at
+--                                    least `capSize` square (HudChips.key)
+--   HousePromptRules.size(parts: Parts) -> (w, h): the pill's px size at the HUD scale, from its parts' unscaled px
+--                                    sizes: `gap` (RowGap) in on the left, top and bottom and `padRight`
+--                                    (PillLargePaddingX) on the right round a row of the cap, `gap`, then a column
+--                                    of the action over the sub-line `unit` apart (no sub-line when its size is nil);
+--                                    both sides times `scale`, rounded up to whole px
+--   HousePromptRules.settled(w, h) -> boolean: whether a measured size is laid out (both sides above 0); a 0 read
+--                                    (a new billboard before its first layout) is not
+-- Types: Input, Parent, Reason, Parts ({ capW, capH, actionW, actionH, subW?, subH?, gap, padRight, unit, scale }).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HousePromptRules. Mirror of studio/player/client/HousePromptRules.luau
 -- in the project folder.
 
 export type Input = "Keyboard" | "Gamepad" | "Touch"
 export type Parent = "Attachment" | "BasePart" | "Model" | "Other"
 export type Reason = "no Attachment, BasePart or PrimaryPart to stand on" | "no cap for the input"
+-- the pill's parts, px at the HUD's reference size (before `scale`); subW and subH nil when there is no sub-line
+export type Parts = {
+	capW: number,
+	capH: number,
+	actionW: number,
+	actionH: number,
+	subW: number?,
+	subH: number?,
+	gap: number,
+	padRight: number,
+	unit: number,
+	scale: number,
+}
 
 local Input: { Keyboard: Input, Gamepad: Input, Touch: Input } = table.freeze({
 	Keyboard = "Keyboard" :: Input,
@@ -122,6 +145,25 @@ function HousePromptRules.offset(offsetX: number, offsetY: number, sizeX: number
 	local x = if sizeX ~= 0 then offsetX / sizeX else 0
 	local y = if sizeY ~= 0 then offsetY / sizeY else 0
 	return x, y
+end
+
+function HousePromptRules.keyCap(textW: number, capSize: number, padX: number): (number, number)
+	return math.max(capSize, textW + 2 * padX), capSize
+end
+
+function HousePromptRules.size(parts: Parts): (number, number)
+	local columnW, columnH = parts.actionW, parts.actionH
+	if parts.subW ~= nil and parts.subH ~= nil then
+		columnW = math.max(columnW, parts.subW)
+		columnH += parts.unit + parts.subH
+	end
+	local w = parts.gap + parts.capW + parts.gap + columnW + parts.padRight
+	local h = parts.gap + math.max(parts.capH, columnH) + parts.gap
+	return math.ceil(w * parts.scale), math.ceil(h * parts.scale)
+end
+
+function HousePromptRules.settled(w: number, h: number): boolean
+	return w > 0 and h > 0
 end
 
 return table.freeze(HousePromptRules)
