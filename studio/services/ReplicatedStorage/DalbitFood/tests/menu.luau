@@ -466,8 +466,6 @@ test("Kit: every class maps to a real kitchen class, and meat to a grill class, 
 end)
 
 test("Kit: names and English lines are capitals with no middle dot and nothing else off the keyboard", function()
-	-- the row's text column holds about this many capitals of the label size (name at the chip size a few fewer)
-	local ENGLISH_MAX, NAME_MAX = 28, 24
 	for _, it in MenuData.items do
 		for _, field in { "name", "english", "tag" } do
 			local text = it[field]
@@ -479,8 +477,7 @@ test("Kit: names and English lines are capitals with no middle dot and nothing e
 				truthy(not string.find(text, "\u{B7}"), it.key .. "." .. field .. " has a middle dot")
 			end
 		end
-		truthy(#it.name <= NAME_MAX, it.key .. ": name too long for the row")
-		truthy(#it.english <= ENGLISH_MAX, it.key .. ": English line too long for the row")
+		-- the name and the English line fit a MENU card in TextRows rows: measured in tests/menulayout.luau
 		truthy(it.name ~= it.english, it.key .. ": the English line repeats the name")
 	end
 	for _, name in MenuData.glyphs do

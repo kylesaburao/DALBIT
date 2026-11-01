@@ -10302,6 +10302,9 @@ Kit.Food = {
 		GiftNoTables = "NO TABLE SEATED TO SEND TO",
 		GiftSent = "GIFT SENT",
 		GiftRefused = "GIFT REFUSED",   -- the title after a refusal with no word of its own (GiftWord<Reason>)
+		CancelText = "CANCEL",          -- the title's cancel while a gift is picked, and on a refusal's strip
+		GiftSentToFormat = "TO %s",     -- string.format with the table's name, under the gift's item once it is sent
+		GiftSentStatus = "SENT",        -- the sent gift's row: its status where a row's action stands
 		GiftWordNobodySeated = "NOBODY SEATED THERE",
 		GiftWordWrongPlace = "NOT SERVED THERE",
 		GiftWordLocked = "NOT UNLOCKED",
@@ -11720,7 +11723,10 @@ end
 -- DalbitShared.Kit (a table, so the MENU panel's Configuration does not carry it); no Build or context constructor reads
 -- it.
 Kit.Food.Menu.Card = {
-	Columns = 2, -- the MENU panel's cards a row: the widest name and the - count + group fit a card
+	Columns = 2, -- the MENU panel's cards a row: the stepper (Kit.Display.RowActionWidth) fits a card's footer
+	-- the most rows a MENU card's name (with its tag) or its English line wraps to across the card (MenuCardText); every
+	-- item's fits (studio/services/ReplicatedStorage/DalbitFood/tests/menucard.luau)
+	TextRows = 2,
 	ShopColumns = 2, -- the MOON panel's SHOP cards a row: a name and its price fit a card
 	-- the picture's height: two cards a column, RowGap apart, fill the item list's ListRows on a tall screen
 	-- (studio/services/ReplicatedStorage/DalbitFood/tests/menucard.luau)

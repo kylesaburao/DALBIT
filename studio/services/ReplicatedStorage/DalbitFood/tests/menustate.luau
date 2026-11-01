@@ -1,11 +1,16 @@
 -- Offline test of the MENU panel's state (the pure module studio/services/ReplicatedStorage/DalbitFood/MenuState.luau):
--- opening and closing at a table, the gift modes, the server's Orders and Gifts, and the title's note tokens. Run from
--- the repo root:
+-- opening and closing at a table, the gift modes, the server's Orders and Gifts, and the title's note tokens; the title
+-- row and send mode (MenuSend) and the category tab track with its ghost tab (MenuTabs, on MenuData's own items and tabs).
+-- Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitFood/tests/menustate.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+local MenuData = require("../MenuData")
+local MenuSend = require("../MenuSend")
 local MenuState = require("../MenuState")
+local MenuTabs = require("../MenuTabs")
 
-local Mode = MenuState.Mode
+local Mode, Note = MenuState.Mode, MenuState.Note
+local Action, List = MenuSend.Action, MenuSend.List
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -111,6 +116,156 @@ test("an older note's timer does not clear a newer note", function()
 	eq(S.note, "two", "the newer note holds")
 	eq(MenuState.clearNote(S, second), true, "the newer token")
 	eq(S.note, nil, "cleared")
+end)
+
+test("a gift's result: GIFT SENT keeps the gift until its note goes; a refusal keeps none", function()
+	local S = MenuState.new(PLACE, FIRST)
+	local target = { key = "t9", name = "TABLE 9", seated = 2 }
+	MenuState.toggleSend(S)
+	MenuState.pickGift(S, "item")
+	eq(MenuState.sendGift(S, target), "item", "the gift's item")
+	eq(S.mode, Mode.Order, "ordering once sent")
+	local token = MenuState.giftResult(S, true, "sent words")
+	eq(S.noteKind, Note.Sent, "a Sent note")
+	eq(S.sent and S.sent.item, "item", "the sent item")
+	eq(S.sent and S.sent.target, "TABLE 9", "the table it went to")
+	eq(S.pending, nil, "nothing pending")
+	eq(MenuState.clearNote(S, token), true, "the note goes")
+	eq(S.sent, nil, "and its gift with it")
+	MenuState.toggleSend(S)
+	MenuState.pickGift(S, "item")
+	MenuState.sendGift(S, target)
+	MenuState.giftResult(S, false, "refused words")
+	eq(S.noteKind, Note.Refused, "a Refused note")
+	eq(S.sent, nil, "no sent gift")
+	eq(MenuState.sendGift(S, target), nil, "SEND with no item picked sends nothing")
+	eq(MenuState.note(S, "x"), S.noteToken, "a note's token")
+	eq(S.noteKind, Note.Refused, "a note with no kind is a refusal's")
+end)
+
+-- a vocabulary of the words MenuSend reads (Kit.Food.Menu's names; the words are the test's own)
+local WORDS = {
+	Title = "T",
+	GiftTitleItem = "PICK ONE",
+	GiftTitleTable = "SEND %s TO",
+	SendText = "S",
+	CancelText = "C",
+	GiftToText = "G",
+	SeatedFormat = "%d SEATED",
+	GiftSentToFormat = "TO %s",
+	GiftSentStatus = "DONE",
+}
+
+test("the title row: SEND at rest while ordering, CANCEL while picking, GIFT SENT with the check, refusals as strips", function()
+	local S = MenuState.new(PLACE, FIRST)
+	local t = MenuSend.title(S, nil, WORDS)
+	eq(t.words, WORDS.Title, "ordering: the title")
+	eq(t.action, Action.Send, "SEND")
+	eq(t.actionShown, false, "hidden while gift orders are off")
+	eq(t.where, true, "where the player sits shows")
+	MenuState.gifts(S, true, {})
+	eq(MenuSend.title(S, nil, WORDS).actionShown, true, "SEND while gift orders are on")
+	MenuState.toggleSend(S)
+	t = MenuSend.title(S, nil, WORDS)
+	eq(t.words, WORDS.GiftTitleItem, "picking the item")
+	eq(t.action, Action.Cancel, "CANCEL replaces SEND")
+	eq(t.where, false, "no seat while picking")
+	eq(MenuSend.list(S), List.Items, "the item cards to pick from")
+	MenuState.pickGift(S, "item")
+	t = MenuSend.title(S, "SOMAEK", WORDS)
+	eq(t.words, "SEND SOMAEK TO", "picking the table")
+	eq(t.action, Action.Cancel, "CANCEL")
+	eq(MenuSend.list(S), List.Targets, "the tables")
+	MenuState.sendGift(S, { key = "t9", name = "TABLE 9", seated = 2 })
+	MenuState.giftResult(S, true, "GIFT SENT")
+	t = MenuSend.title(S, nil, WORDS)
+	eq(t.check, true, "the check glyph")
+	eq(t.action, Action.Send, "SEND at rest: send mode has ended")
+	eq(t.strip, false, "not a strip")
+	eq(MenuSend.list(S), List.Sent, "the sent gift's row")
+	MenuState.giftResult(S, false, "NOBODY")
+	t = MenuSend.title(S, nil, WORDS)
+	eq(t.strip, true, "a refusal's strip")
+	eq(t.words, "NOBODY", "its words")
+	eq(t.action, Action.Cancel, "with CANCEL")
+	eq(t.actionShown, true, "shown even with gift orders off")
+	eq(MenuSend.list(S), List.Items, "the list stays the menu")
+	eq(MenuSend.actionText(Action.Cancel, WORDS), WORDS.CancelText, "CANCEL's words")
+	eq(MenuSend.actionText(Action.Send, WORDS), WORDS.SendText, "SEND's words")
+end)
+
+test("the gift rows: a table over its seated count with SEND; the sent gift over its table with its status", function()
+	local row = MenuSend.targetRow({ key = "t14", name = "TABLE 14", seated = 3 }, WORDS)
+	eq(row.name, "TABLE 14", "the table")
+	eq(row.sub, "3 SEATED", "its seated count")
+	eq(row.action, WORDS.GiftToText, "SEND")
+	eq(row.status, nil, "no status")
+	row = MenuSend.sentRow("SOMAEK", { item = "Somaek", target = "TABLE 14" }, WORDS)
+	eq(row.sub, "TO TABLE 14", "where it went")
+	eq(row.status, WORDS.GiftSentStatus, "its status")
+	eq(row.action, nil, "no action")
+end)
+
+-- ---------------------------------------------------------------- the tab track
+local CATEGORIES = {}
+for category in pairs(MenuData.tabs) do
+	CATEGORIES[category] = true
+end
+-- the categories in the menu's order: every item's, then the gated tabs
+local function categories(): { string }
+	local order, seen = {}, {}
+	for _, item in MenuData.items do
+		if not seen[item.category] then
+			seen[item.category] = true
+			table.insert(order, item.category)
+		end
+	end
+	for name in pairs(CATEGORIES) do
+		if not seen[name] then
+			table.insert(order, name)
+		end
+	end
+	return order
+end
+-- a gated tab, its unlock attribute and a place where its items are served
+local GATED, UNLOCK, GATED_PLACE = nil :: string?, nil :: string?, nil :: string?
+for name, tab in pairs(MenuData.tabs) do
+	GATED, UNLOCK = name, tab.unlock
+	local listed = MenuData.list(MenuData.items, name, nil)
+	GATED_PLACE = listed[1] and listed[1].places[1]
+	break
+end
+
+test("the tab track: a gated tab is a ghost until its attribute holds, then a tab where it lists something", function()
+	assert(GATED ~= nil and UNLOCK ~= nil and GATED_PLACE ~= nil, "MenuData has a gated tab with items")
+	local cats = categories()
+	local none = function(_: string): any
+		return nil
+	end
+	local held = function(name: string): any
+		return name == UNLOCK
+	end
+	local t = MenuTabs.track(MenuData.items, cats, GATED_PLACE, none, cats[1])
+	assert(table.find(t.labels, GATED) ~= nil, "the ghost is on the track")
+	eq(t.ghost[GATED :: string], true, "as a ghost")
+	eq(MenuTabs.choose(t, table.find(t.labels, GATED) :: number), nil, "a ghost is not chosen")
+	t = MenuTabs.track(MenuData.items, cats, GATED_PLACE, none, GATED :: string)
+	assert(t.chosen ~= GATED and t.ghost[t.chosen] == nil, "the chosen moves off a ghost")
+	eq(t.labels[t.selected :: number], t.chosen, "selected is the chosen's index")
+	t = MenuTabs.track(MenuData.items, cats, GATED_PLACE, held, GATED :: string)
+	eq(t.ghost[GATED :: string], nil, "held: an ordinary tab")
+	eq(t.chosen, GATED, "and it may be chosen")
+	eq(MenuTabs.choose(t, t.selected :: number), GATED, "a tap chooses it")
+	-- held, at a place that serves none of its items: off the track
+	for _, place in { "Grill", "Eclipse" } do
+		if #MenuData.list(MenuData.items, GATED :: string, place) == 0 then
+			local p = MenuTabs.track(MenuData.items, cats, place, held, cats[1])
+			eq(table.find(p.labels, GATED :: string), nil, "held, nothing to list at " .. place)
+		end
+	end
+	eq(MenuTabs.choose(t, #t.labels + 1), nil, "no tab past the end")
+	eq(MenuTabs.rows(t, 3), math.ceil(#t.labels / 3), "rows of three")
+	eq(MenuTabs.rows({ labels = {}, ghost = {}, chosen = "", selected = nil }, 3), 1, "one row at least")
 end)
 
 -- ---------------------------------------------------------------- totals
