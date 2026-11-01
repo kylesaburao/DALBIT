@@ -120,7 +120,7 @@ test("layout: a 400 px panel's content, columns and tabs", function()
 	eq(Layout.scrollBarInset(28, 16, 2), 10, "the body's inset")
 end)
 
-test("layout: flow spans a row alone, ending a part-filled row", function()
+test("layout: flow fills rows with the singles, then each span on a fresh row", function()
 	local places, rows = Layout.flow({ false, false, false, false, true, true }, 2)
 	eq(rows, 4, "two rows of pairs, two shop rows")
 	eq(places[4].row, 2, "the fourth cell's row")
@@ -128,13 +128,44 @@ test("layout: flow spans a row alone, ending a part-filled row", function()
 	eq(places[5].row, 3, "the first shop row")
 	eq(places[5].span, 2, "spans both columns")
 	eq(places[6].row, 4, "the second shop row")
-	local odd, oddRows = Layout.flow({ false, true, false }, 2)
-	eq(oddRows, 3, "a spanning entry after a lone cell starts its own row")
-	eq(odd[2].row, 2, "the spanning row")
-	eq(odd[3].row, 3, "the next cell on a new row")
-	eq(odd[3].col, 1, "in the first column")
+	local mixed, mixedRows = Layout.flow({ false, true, false }, 2)
+	eq(mixedRows, 2, "the singles share a row, the span after them")
+	eq(mixed[3].row, 1, "the single after the span moves up beside the first")
+	eq(mixed[3].col, 2, "in the second column")
+	eq(mixed[2].row, 2, "the span on the row after the singles")
+	eq(mixed[2].col, 1, "from the first column")
 	local _, none = Layout.flow({}, 2)
 	eq(none, 0, "no entries, no rows")
+end)
+
+test("layout: flow with an odd count of singles leaves one gap, after the last single", function()
+	-- three singles and two spans, interleaved: the singles fill rows 1 and 2 (row 2 half), the spans take rows 3, 4
+	local spans = { false, true, false, true, false }
+	local places, rows = Layout.flow(spans, 2)
+	eq(rows, 4, "two rows of singles, two shop rows")
+	eq(places[1].row, 1, "first single")
+	eq(places[1].col, 1, "first single's column")
+	eq(places[3].row, 1, "second single beside it")
+	eq(places[3].col, 2, "second single's column")
+	eq(places[5].row, 2, "third single on the next row")
+	eq(places[5].col, 1, "third single's column: its partner cell is the one gap")
+	eq(places[2].row, 3, "first span on a fresh row after the singles")
+	eq(places[4].row, 4, "second span on the row after it")
+	-- every row before the spans is full except the last single's, and no single sits after a span
+	local taken: { [number]: number } = {}
+	for i, place in places do
+		taken[place.row] = (taken[place.row] or 0) + place.span
+		if not spans[i] then
+			assert(place.row < places[2].row, "a single after a span")
+		else
+			eq(place.col, 1, "a span starts its row")
+			eq(place.span, 2, "a span fills its row")
+		end
+	end
+	eq(taken[1], 2, "row 1 full")
+	eq(taken[2], 1, "row 2: the last single and its one gap")
+	eq(taken[3], 2, "row 3 full")
+	eq(taken[4], 2, "row 4 full")
 end)
 
 test("layout: cellBox insets by the ring; gridHeight", function()

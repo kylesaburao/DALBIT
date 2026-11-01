@@ -21,9 +21,11 @@
 --                                                       its scrollbar (bar wide, at the body's right) stands gap right of
 --                                                       the content, inside the panel's right padding
 --   DanceHudLayout.flow(spans, columns) -> ({ Place }, number)
---                                                       a grid in order: a cell per entry, a spanning entry (spans[i]
---                                                       true) alone across a row of its own (a part-filled row ends
---                                                       before it); the places and the row count
+--                                                       a grid: a cell per entry, the single cells first in their
+--                                                       order, filling each row, then each spanning entry (spans[i]
+--                                                       true) alone across a fresh row of its own, in their order, so
+--                                                       the only empty cell is beside the last single of an odd count;
+--                                                       the places (by entry) and the row count
 --   DanceHudLayout.cellBox(place, colW, rowH, gap, border) -> (x, y, w, h)
 --                                                       a place's box, inset by its outward ring (border) each side
 --   DanceHudLayout.gridHeight(rows, rowH, gap) -> number     a grid's height
@@ -111,17 +113,18 @@ end
 
 function DanceHudLayout.flow(spans: { boolean }, columns: number): ({ Place }, number)
 	local places: { Place } = {}
-	local row, col = 0, columns -- the last place taken: a full row before the first
+	local singles = 0
+	for i, span in spans do
+		if not span then
+			places[i] = { row = singles // columns + 1, col = singles % columns + 1, span = 1 }
+			singles += 1
+		end
+	end
+	local row = math.ceil(singles / columns) -- the last row the singles take
 	for i, span in spans do
 		if span then
-			row, col = row + 1, columns
+			row += 1
 			places[i] = { row = row, col = 1, span = columns }
-		else
-			if col >= columns then
-				row, col = row + 1, 0
-			end
-			col += 1
-			places[i] = { row = row, col = col, span = 1 }
 		end
 	end
 	return places, row

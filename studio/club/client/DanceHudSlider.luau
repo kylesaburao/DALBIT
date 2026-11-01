@@ -5,7 +5,7 @@
 -- 0..1, a readout function, notches and ticks as 0..1 and onChange(value, final)): this module is the one place.
 -- A slider section, RowGap between its rows: its heading and, right-aligned, its readout (both Primary at
 -- LabelTextSize; the readout in multiples, DanceHudRules.timesText: "1X", "1.5X"); the rail, RailHeight tall across the
--- row (an LED fill at RailFillTransparency inside a StrokeThickness edge at RailBorderTransparency, fully round), the
+-- row (an LED fill at RailFillTransparency inside a Hairline edge at RailBorderTransparency, fully round), the
 -- lit fill from its left to the knob's centre, the KnobSize knob (the panel's ink in a full LED ring) whole inside the
 -- rail's ends (DanceHudLayout.along), and a SliderHitHeight touch area across it; then, with ticks, a LabelHeight row of
 -- their labels in the Secondary role (DanceHudLayout.tickPlace: the first pinned left, the last right, the rest centred

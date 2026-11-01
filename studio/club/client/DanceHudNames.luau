@@ -5,7 +5,7 @@
 -- offline test (studio/club/tests/dancehud.luau) reads it and checks Config, Display and Emotes against Kit.
 --
 --   DanceHudNames.Config.<n>  -- attributes of ReplicatedStorage.ClubLife: Kit.ClubLife.Client's keys (ClubLife
---                             -- publishes them)
+--                             -- publishes them), the house spacing system's sizes among them (Kit.displaySpacing)
 --   DanceHudNames.Geometry.<n> -- attributes of ReplicatedStorage.ClubLife that ClubLife.server sets itself: the club box
 --                             -- and the vestibule in world space
 --   DanceHudNames.Display.<n> -- attributes of ReplicatedStorage.DalbitDisplay: Kit.Display's keys
@@ -37,7 +37,6 @@ DanceHudNames.Config = table.freeze({
 	PanelColor = "PanelColor",
 	LedColor = "LedColor",
 	AccentColor = "AccentColor",
-	StrokeThickness = "StrokeThickness",
 	ScreenMargin = "ScreenMargin",
 	ButtonSize = "ButtonSize",
 	ButtonGap = "ButtonGap",
@@ -77,7 +76,7 @@ DanceHudNames.Config = table.freeze({
 	ScrollGutter = "ScrollGutter",
 	BorderThickness = "BorderThickness",
 	PanelEdgeTransparency = "PanelEdgeTransparency",
-	ScrollBarThickness = "ScrollBarThickness",
+	ScrollBarWidth = "ScrollBarWidth",
 	ScrollBarTransparency = "ScrollBarTransparency",
 	NotchHeight = "NotchHeight",
 	NotchTransparency = "NotchTransparency",
@@ -85,12 +84,28 @@ DanceHudNames.Config = table.freeze({
 	ReadoutDecimals = "ReadoutDecimals",
 	SpeedTickStep = "SpeedTickStep",
 	ShakeTickStep = "ShakeTickStep",
+	TabHeight = "TabHeight",
+	TrackPadding = "TrackPadding",
+	TrackRadius = "TrackRadius",
+	RowActionWidth = "RowActionWidth",
+	SwitchWidth = "SwitchWidth",
+	SwitchHeight = "SwitchHeight",
+	SwitchThumb = "SwitchThumb",
+	RailHeight = "RailHeight",
+	IconSmall = "IconSmall",
+	IconStroke = "IconStroke",
 })
 
 DanceHudNames.Display = table.freeze({
 	EdgeButtons = "EdgeButtons",
 	EdgePresence = "EdgePresence",
 	EdgeOpenAttribute = "EdgeOpenAttribute",
+	Hairline = "Hairline",
+	RuleTransparency = "RuleTransparency",
+	TrackFillTransparency = "TrackFillTransparency",
+	TrackBorderTransparency = "TrackBorderTransparency",
+	RailFillTransparency = "RailFillTransparency",
+	RailBorderTransparency = "RailBorderTransparency",
 })
 
 DanceHudNames.Emotes = table.freeze({

@@ -1,14 +1,13 @@
 --!strict
--- The DANCE HUD's values and the place's instances it reads them from (DanceHud). Every number and colour is an
--- attribute of ReplicatedStorage.ClubLife (Kit.ClubLife.Client; ClubLife publishes them), the club box included; the
--- dances, the pair's names and the remotes' names are ReplicatedStorage.DalbitPlayer.Emotes' (Kit.Emotes); the edge
--- discs' order, presence and open attribute are ReplicatedStorage.DalbitDisplay's (Kit.Display); the glass hold is
+-- The DANCE HUD's values and the place's instances it reads them from (DanceHud). Every size and the club's own
+-- numbers and colours are attributes of ReplicatedStorage.ClubLife (Kit.ClubLife.Client; ClubLife publishes them), the
+-- club box included, the house spacing system's sizes among them (Kit.displaySpacing copies the tab track's, the
+-- switch's, the row action's, the rail's, the scrollbar's and the small icon's into Kit.ClubLife.Client). The house
+-- strengths and line are ReplicatedStorage.DalbitDisplay's (Kit.Display): the Hairline, the rule's, the tab track's
+-- and the rail's transparencies, and the edge discs' order, presence and open attribute. The dances, the pair's names
+-- and the remotes' names are ReplicatedStorage.DalbitPlayer.Emotes' (Kit.Emotes); the glass hold is
 -- Kit.Bars.GlassHold and Kit.Bars.HeldKind from ReplicatedStorage.DalbitShared.Kit, the held-kind attribute
 -- Kit.Food.Eat.HeldKindAttribute.
---
--- The shared HUD look values b5 is adding to Kit.Display (brief 36: the tab track, the switch, the row action, the
--- rail, the rule, the small icon) are PENDING_DISPLAY below until they land; each then reads from ClubLife (Kit's
--- displaySpacing copies the sizes into Kit.ClubLife.Client) or ReplicatedStorage.DalbitDisplay, and the table goes.
 --
 --   DanceHudConfig.read() -> Config   waits for the instances and reads the values the HUD is built with, once
 --   config.live(name) -> any          a ReplicatedStorage.ClubLife attribute read now (DanceHudNames.Config's name): the
@@ -22,24 +21,6 @@ local N = require("./DanceHudNames")
 local DanceHudLayout = require("./DanceHudLayout")
 
 local DanceHudConfig = {}
-
--- b5's Kit.Display names, one each, until they land (brief 36 "Order of work" 1; the spec's design system)
-local PENDING_DISPLAY = table.freeze({
-	TabHeight = 28, -- b5 Kit.Display TabHeight when it lands
-	TrackPadding = 4, -- b5 Kit.Display TrackPadding when it lands
-	RowActionWidth = 120, -- b5 Kit.Display RowActionWidth when it lands
-	SwitchWidth = 44, -- b5 Kit.Display SwitchWidth when it lands
-	SwitchHeight = 24, -- b5 Kit.Display SwitchHeight when it lands
-	SwitchThumb = 14, -- b5 Kit.Display SwitchThumb when it lands
-	RailHeight = 12, -- b5 Kit.Display's rail height when it lands
-	IconSmall = 18, -- b5 Kit.Display IconSmall when it lands
-	IconStroke = 1.6, -- b5 Kit.Display IconStroke when it lands
-	RuleTransparency = 0.82, -- b5 Kit.Display RuleTransparency when it lands
-	TrackFillTransparency = 0.94, -- b5 Kit.Display TrackFillTransparency when it lands
-	TrackBorderTransparency = 0.9, -- b5 Kit.Display TrackBorderTransparency when it lands
-	RailFillTransparency = 0.92, -- b5 Kit.Display RailFillTransparency when it lands
-	RailBorderTransparency = 0.78, -- b5 Kit.Display RailBorderTransparency when it lands
-})
 
 export type Glass = { id: number, priority: Enum.AnimationPriority, fade: number, kind: string, attr: string }
 
@@ -69,6 +50,7 @@ export type Config = {
 	activeFill: number,
 	panelAlpha: number,
 	cornerRadius: number,
+	trackRadius: number,
 	displayOrder: number,
 	columns: number,
 	unit: number,
@@ -143,13 +125,16 @@ local function glassOf(): Glass
 end
 
 function DanceHudConfig.read(): Config
-	local C, G, E, D, P = N.Config, N.Geometry, N.Emotes, N.Display, PENDING_DISPLAY
+	local C, G, E, D = N.Config, N.Geometry, N.Emotes, N.Display
 	local life = ReplicatedStorage:WaitForChild(N.Inst.ClubLife)
 	local display = ReplicatedStorage:WaitForChild(N.Inst.DalbitDisplay) -- Kit.Display, the house UI kit
 	local emotes = ReplicatedStorage:WaitForChild(N.Inst.DalbitPlayer):WaitForChild(N.Inst.Emotes) -- Kit.Emotes
 	local building = workspace:WaitForChild(N.Inst.Dalbit):WaitForChild(N.Inst.Building)
 	local function cfg(name: string): any -- any: an attribute's value, typed by the Config field it fills
 		return life:GetAttribute(name)
+	end
+	local function look(name: string): any -- any: a DalbitDisplay attribute's value, typed by the field it fills
+		return display:GetAttribute(name)
 	end
 	return {
 		life = life,
@@ -165,7 +150,7 @@ function DanceHudConfig.read(): Config
 		panelColor = cfg(C.PanelColor),
 		ledColor = cfg(C.LedColor),
 		accent = cfg(C.AccentColor),
-		stroke = cfg(C.StrokeThickness),
+		stroke = look(D.Hairline),
 		margin = cfg(C.ScreenMargin),
 		buttonSize = cfg(C.ButtonSize),
 		buttonGap = cfg(C.ButtonGap),
@@ -182,6 +167,7 @@ function DanceHudConfig.read(): Config
 		activeFill = cfg(C.ActiveFillTransparency),
 		panelAlpha = cfg(C.PanelTransparency),
 		cornerRadius = cfg(C.CornerRadius),
+		trackRadius = cfg(C.TrackRadius),
 		displayOrder = cfg(C.DisplayOrder),
 		columns = cfg(C.MoveColumns),
 		unit = cfg(C.Unit),
@@ -189,7 +175,7 @@ function DanceHudConfig.read(): Config
 		gutter = cfg(C.ScrollGutter),
 		border = cfg(C.BorderThickness),
 		edgeAlpha = cfg(C.PanelEdgeTransparency),
-		barThick = cfg(C.ScrollBarThickness),
+		barThick = cfg(C.ScrollBarWidth),
 		barAlpha = cfg(C.ScrollBarTransparency),
 		notchH = cfg(C.NotchHeight),
 		notchAlpha = cfg(C.NotchTransparency),
@@ -197,28 +183,28 @@ function DanceHudConfig.read(): Config
 		decimals = cfg(C.ReadoutDecimals),
 		speedTickStep = cfg(C.SpeedTickStep),
 		shakeTickStep = cfg(C.ShakeTickStep),
-		tabH = P.TabHeight,
-		trackPad = P.TrackPadding,
-		rowActionW = P.RowActionWidth,
-		switchW = P.SwitchWidth,
-		switchH = P.SwitchHeight,
-		switchThumb = P.SwitchThumb,
-		railH = P.RailHeight,
-		iconS = P.IconSmall,
-		iconStroke = P.IconStroke,
-		ruleAlpha = P.RuleTransparency,
-		trackFillAlpha = P.TrackFillTransparency,
-		trackEdgeAlpha = P.TrackBorderTransparency,
-		railFillAlpha = P.RailFillTransparency,
-		railEdgeAlpha = P.RailBorderTransparency,
+		tabH = cfg(C.TabHeight),
+		trackPad = cfg(C.TrackPadding),
+		rowActionW = cfg(C.RowActionWidth),
+		switchW = cfg(C.SwitchWidth),
+		switchH = cfg(C.SwitchHeight),
+		switchThumb = cfg(C.SwitchThumb),
+		railH = cfg(C.RailHeight),
+		iconS = cfg(C.IconSmall),
+		iconStroke = cfg(C.IconStroke),
+		ruleAlpha = look(D.RuleTransparency),
+		trackFillAlpha = look(D.TrackFillTransparency),
+		trackEdgeAlpha = look(D.TrackBorderTransparency),
+		railFillAlpha = look(D.RailFillTransparency),
+		railEdgeAlpha = look(D.RailBorderTransparency),
 		fade = TweenInfo.new(cfg(C.FadeTime), Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 		inClubAttribute = cfg(C.InClubAttribute),
 		speedAttribute = emotes:GetAttribute(E.SpeedAttribute) :: string,
 		sticksAttribute = emotes:GetAttribute(E.SticksAttribute) :: string,
 		pairPrompt = emotes:GetAttribute(E.PairPromptName) :: string,
-		edgeButtons = display:GetAttribute(D.EdgeButtons) :: string,
-		edgePresence = display:GetAttribute(D.EdgePresence) :: string,
-		edgeOpenAttribute = display:GetAttribute(D.EdgeOpenAttribute) :: string,
+		edgeButtons = look(D.EdgeButtons),
+		edgePresence = look(D.EdgePresence),
+		edgeOpenAttribute = look(D.EdgeOpenAttribute),
 		disc = cfg(C.EdgeName),
 		shake = {
 			min = cfg(C.ShakeSliderMin),
