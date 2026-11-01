@@ -14,7 +14,7 @@ Read `docs/HANDOFF.md`, then `docs/BUILDER.md` (its process rules override every
   Brief it to invoke `/moonlight-playtest` first.
 - Run a Play test only where offline tests can't show the result.
 - No captures or look-check rounds unless the user asks.
-- Never block. Long suites and gates run in the background with a log and Monitor. No inline `sleep` and no `pgrep` loops. In Studio, no long `task.wait` inside `execute_luau`: record over time and read back with short calls.
+- Never block. Long suites and gates run in the background with a log and a Monitor that ends itself on DONE or the process's exit (never a bare `tail -f`). No inline `sleep` and no `pgrep` loops. In Studio, no long `task.wait` inside `execute_luau`: record over time and read back with short calls.
 
 **Code quality** (`docs/ops/rules.md` "Code quality")
 - No magic strings: names come from a constant table.
