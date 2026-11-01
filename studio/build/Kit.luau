@@ -10751,9 +10751,67 @@ Kit.Food.Tipsy = {
 	-- hiccups and the walk stay
 	MotionEffects = { Sway = true, Blur = true, Swirl = true },
 	ReduceMotion = Kit.Motion.ReduceMotion, -- the viewer's reduce motion attribute (Kit.Settings)
+	-- the drinker's own screen (ReplicatedStorage.DalbitPlayer.TipsyFx, its maths TipsyFxRules): the camera sway, the
+	-- dark screen edge and the swirl. Angles in degrees at an effect's gate level; each level above the gate adds Grow
+	-- of that amount. A change of level eases in and out over Ease seconds
+	Fx = {
+		-- the sway: a slow roll side to side, the gaze drifting with it and dipping twice a cycle (a lazy figure eight)
+		SwayRoll = 1.6,
+		SwayYaw = 0.8,
+		SwayPitch = 0.4,
+		SwayPeriod = 6, -- seconds of one sway and back
+		-- the swirl (level 4): the gaze circling SwirlCircle degrees off centre each SwirlPeriod, over a slower roll
+		SwirlCircle = 1.4,
+		SwirlPeriod = 8,
+		SwirlRoll = 3,
+		SwirlRollPeriod = 13,
+		Grow = 0.35,
+		Ease = 1.5,
+		-- the edge: four bands fading from the screen's edges toward its centre, EdgeShare of the screen deep, in the
+		-- panels' dark glass, at EdgeTransparency at the Blur gate and EdgeStep darker each level above; the centre
+		-- stays clear and sharp
+		EdgeShare = 0.2,
+		EdgeColor = Kit.Display.Glass,
+		EdgeTransparency = 0.6,
+		EdgeStep = 0.15,
+		DisplayOrder = -1, -- under every house GUI (the default GUIs are at 0)
+		GuiName = "TipsyEdge",
+		-- the camera offset's two render steps: taken off this far before Enum.RenderPriority.Camera and laid on this
+		-- far after it, outside the lift rumble's and ECLIPSE's shake (one each side), so the offsets nest and undo
+		-- exactly; photo mode's camera (Kit.PhotoMode.RenderAfter) shares the after slot, and the offset is off while
+		-- the camera is Scriptable
+		RenderUndo = 2,
+		RenderApply = 2,
+		UndoStep = "TipsyCameraUndo",
+		ApplyStep = "TipsyCamera",
+	},
+	-- the rosy cheeks everyone sees (ReplicatedStorage.DalbitPlayer.TipsyLook, applied by the server tracker): a
+	-- SurfaceGui on the Head's front face holding two soft ovals, each Layers nested ovals Shrink of the one round it,
+	-- so the colour deepens toward the middle. Sizes are shares of the face: an oval Width by Height, its centre
+	-- Across off the face's middle either side and Down from its top. Each layer at Transparency at the Cheeks gate,
+	-- Step less each level above
+	Look = {
+		Head = "Head", -- the character's head part (an R15 rig's, a player's and an NPC's alike)
+		GuiName = "TipsyCheeks",
+		Color = Color3.fromRGB(226, 104, 112),
+		Width = 0.2,
+		Height = 0.12,
+		Across = 0.24,
+		Down = 0.62,
+		Layers = 3,
+		Shrink = 0.62,
+		Transparency = 0.82,
+		Step = 0.04,
+	},
 }
 for item, shots in Kit.Food.Tipsy.Shots do
 	assert(Kit.Food.Tipsy.DropMargin < shots, "Kit.Food.Tipsy.DropMargin: not under " .. item .. "'s shots")
+end
+do
+	local T = Kit.Food.Tipsy
+	local over = #T.Steps
+	assert(T.Fx.EdgeTransparency - T.Fx.EdgeStep * (over - T.Effects.Blur) >= 0, "Kit.Food.Tipsy.Fx: edge past opaque")
+	assert(T.Look.Transparency - T.Look.Step * (over - T.Effects.Cheeks) >= 0, "Kit.Food.Tipsy.Look: past opaque")
 end
 
 -- The live table setting (phase 6b1, decisions 7 and 43; brief 22 A5, builder1; ServerScriptService.DalbitFood:
