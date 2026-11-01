@@ -41,7 +41,7 @@ user asks the director to stop, or before the session ends or compacts.
     branch b6-cq to one MOONLIGHT turn at the end (a `moonlight-writer`, released by the director).
 - **Other sessions:** d2 (bug triage, then feature design: both done, stopped) and d3 (architecture proposal: done,
   stopped). Reach a session with SendMessage to its name; the director's session name was k-bbq-roblox-51.
-- **Decided today (the user), all recorded:** subagent pause lifted, cap of seven per builder (the user, to expedite) (shared with a
+- **Decided today (the user), all recorded:** subagent pause lifted, cap of five per builder (shared with a
   replacement during a handover); builder handover trial at 400k `subagent_tokens` (likely a running total, not the
   context); luau-lsp gate with Roblox types (CLAUDE.md); the `:: any` ban and its gate count; joints_test guard
   narrowed to Kit.Detail and Kit.Joint; brief 33 (architecture) approved, its pattern guide in `docs/ops/rules.md`;

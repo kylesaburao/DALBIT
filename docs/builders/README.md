@@ -35,7 +35,7 @@ While this trial runs, the director starts it on its own, without asking:
   handoff it only reads: HANDOFF, BUILDER.md, its area file, the briefs and the code it will own. It dispatches
   nothing, merges nothing, writes nothing to Studio and messages only the director.
 - **One subagent cap for both** (the user, 2026-10-31: "They both share the same subagent cap"): the old builder
-  and its replacement share one cap of seven between them. Helpers the old builder still has running after the
+  and its replacement share one cap of five between them. Helpers the old builder still has running after the
   handoff count against the replacement's five until they finish.
 - **Handoff:** when the old builder's final report arrives, the director tells the replacement to re-read
   `docs/builders/<name>.md` at that sha and take over, and gives the other builders the replacement's id. The old
