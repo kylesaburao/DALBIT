@@ -1,0 +1,243 @@
+-- Offline test of the tools' hotbar rules (brief 37 answers 26, 34 to 45, 56 to 58, 90): the pure module
+-- studio/services/ReplicatedStorage/DalbitFood/HotbarRules.luau (slots, input, showing, layout). Run from the repo root:
+--     luau studio/services/ReplicatedStorage/DalbitFood/tests/hotbar_rules.luau
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. The tests use their
+-- own sizes and key names (V), so the expectations don't move when Kit's are tuned.
+local HotbarRules = require("../HotbarRules")
+
+-- ---------------------------------------------------------------- harness
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("ok    " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(actual, expected, what: string?)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local function near(actual: number, expected: number, what: string?)
+	if math.abs(actual - expected) > 1e-9 then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+-- the test's own Kit.Food.Tools.Hotbar
+local V = {
+	Slot = 50,
+	Gap = 10,
+	Margin = 20,
+	NameSeconds = 2,
+	Keys = { "K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9", "K0" },
+	Gamepad = { Prev = "PadL", Next = "PadR", Use = "PadUse", PutAway = "PadAway" },
+}
+local A = HotbarRules.ACTION
+
+-- ---------------------------------------------------------------- slots
+test("a new item takes the first free slot from the left (43)", function()
+	local s, i = HotbarRules.add({}, "a")
+	eq(i, 1, "first")
+	s, i = HotbarRules.add(s, "b")
+	eq(i, 2, "second")
+	s = HotbarRules.remove(s, "a")
+	eq(s[1], nil, "slot 1 freed")
+	eq(s[2], "b", "b keeps its slot")
+	s, i = HotbarRules.add(s, "c")
+	eq(i, 1, "c fills the hole")
+	s, i = HotbarRules.add(s, "d")
+	eq(i, 3, "then the next past b")
+end)
+
+test("one slot per item, identical items never stack (90)", function()
+	local one, two = { kind = "Glass" }, { kind = "Glass" }
+	local s, i = HotbarRules.add({}, one)
+	s, i = HotbarRules.add(s, two)
+	eq(i, 2, "an identical item takes its own slot")
+	local _, again = HotbarRules.add(s, one)
+	eq(again, 1, "adding a held item keeps its slot")
+	eq(HotbarRules.count(s), 2, "two items")
+end)
+
+test("add, remove and swap leave the given bar alone", function()
+	local s = { "a", "b" }
+	HotbarRules.add(s, "c")
+	HotbarRules.remove(s, "a")
+	HotbarRules.swap(s, 1, 2)
+	eq(s[1], "a")
+	eq(s[2], "b")
+	eq(s[3], nil)
+end)
+
+test("dragging a slot onto another swaps them, a free one included (43)", function()
+	local s = HotbarRules.swap({ "a", "b", "c" }, 1, 3)
+	eq(s[1], "c")
+	eq(s[3], "a")
+	eq(s[2], "b")
+	s = HotbarRules.swap({ "a", "b" }, 1, 4)
+	eq(s[1], nil, "moved out")
+	eq(s[4], "a", "into the free slot")
+	eq(HotbarRules.span(s), 4, "the bar reaches it")
+end)
+
+test("no cap: gear past ten takes slot 11 (16)", function()
+	local s = {}
+	for i = 1, 11 do
+		s = HotbarRules.add(s, "item" .. i)
+	end
+	eq(HotbarRules.indexOf(s, "item11"), 11)
+	eq(HotbarRules.count(s), 11)
+end)
+
+test("sync keeps slots, drops the gone and places the new", function()
+	local s = { "a", "b", "c" }
+	s = HotbarRules.sync(s, { "c", "d", "a" })
+	eq(s[1], "a")
+	eq(s[2], "d", "the new item fills b's slot")
+	eq(s[3], "c")
+	eq(HotbarRules.count(HotbarRules.sync(s, {})), 0, "nothing carried")
+end)
+
+test("span and count with holes", function()
+	eq(HotbarRules.span({}), 0)
+	eq(HotbarRules.span({ [2] = "a", [5] = "b" }), 5)
+	eq(HotbarRules.count({ [2] = "a", [5] = "b" }), 2)
+	eq(HotbarRules.firstFree({ [2] = "a" }), 1)
+	eq(HotbarRules.firstFree({ "a", "b" }), 3)
+end)
+
+-- ---------------------------------------------------------------- showing
+test("shows only while carrying something, never in photo mode (26, 56)", function()
+	eq(HotbarRules.visible(0, false), false, "nothing carried")
+	eq(HotbarRules.visible(1, false), true, "one tool")
+	eq(HotbarRules.visible(3, true), false, "photo mode")
+end)
+
+-- ---------------------------------------------------------------- input
+test("keys 1 to 0 pick slots 1 to 10 (9, 34)", function()
+	for i, key in V.Keys do
+		local a = HotbarRules.action(V, key)
+		assert(a ~= nil, key)
+		eq(a.kind, A.Select, key)
+		eq(a.slot, i, key)
+	end
+	eq(HotbarRules.keyLabel(V, 1), "1")
+	eq(HotbarRules.keyLabel(V, 9), "9")
+	eq(HotbarRules.keyLabel(V, 10), "0", "the tenth reads 0")
+	eq(HotbarRules.keyLabel(V, 11), nil, "no key past ten")
+	eq(HotbarRules.keyLabel(V, 0), nil)
+end)
+
+test("the gamepad: D-pad steps, the trigger bites, B puts away (58)", function()
+	eq((HotbarRules.action(V, V.Gamepad.Prev) :: HotbarRules.Action).kind, A.Prev)
+	eq((HotbarRules.action(V, V.Gamepad.Next) :: HotbarRules.Action).kind, A.Next)
+	eq((HotbarRules.action(V, V.Gamepad.Use) :: HotbarRules.Action).kind, A.Use)
+	eq((HotbarRules.action(V, V.Gamepad.PutAway) :: HotbarRules.Action).kind, A.PutAway)
+end)
+
+test("the mouse wheel and other inputs are no action (57)", function()
+	eq(HotbarRules.action(V, "MouseWheel"), nil)
+	eq(HotbarRules.action(V, "Backspace"), nil)
+end)
+
+test("key numbers on the keyboard only (36)", function()
+	eq(HotbarRules.showKeys(HotbarRules.DEVICE.Keyboard), true)
+	eq(HotbarRules.showKeys(HotbarRules.DEVICE.Touch), false)
+	eq(HotbarRules.showKeys(HotbarRules.DEVICE.Gamepad), false)
+end)
+
+test("a key or click equips, the same again puts away (51, 27)", function()
+	local s = { "a", "b" }
+	eq(HotbarRules.press(s, nil, 2), 2, "equip")
+	eq(HotbarRules.press(s, 2, 1), 1, "switch")
+	eq(HotbarRules.press(s, 1, 1), nil, "the same key puts away")
+	eq(HotbarRules.press(s, 1, 5), 1, "a free slot leaves the tool in hand")
+end)
+
+test("D-pad steps skip holes and wrap round the ends (58)", function()
+	local s = { [1] = "a", [3] = "b", [4] = "c" }
+	eq(HotbarRules.step(s, nil, 1), 1, "right from nothing: the first")
+	eq(HotbarRules.step(s, nil, -1), 4, "left from nothing: the last")
+	eq(HotbarRules.step(s, 1, 1), 3, "skips the hole")
+	eq(HotbarRules.step(s, 4, 1), 1, "wraps right")
+	eq(HotbarRules.step(s, 1, -1), 4, "wraps left")
+	eq(HotbarRules.step({ "a" }, 1, 1), 1, "one item stays")
+	eq(HotbarRules.step({}, nil, 1), nil, "none")
+end)
+
+test("the name pill: on hover, and on the equipped slot for NameSeconds (37)", function()
+	eq(HotbarRules.nameShown(V, true, false, nil, 0), true, "hover")
+	eq(HotbarRules.nameShown(V, false, true, 10, 11), true, "just switched")
+	eq(HotbarRules.nameShown(V, false, true, 10, 12), false, "after NameSeconds")
+	eq(HotbarRules.nameShown(V, false, false, 10, 11), false, "not the equipped slot")
+	eq(HotbarRules.nameShown(V, false, true, nil, 11), false, "no switch yet")
+end)
+
+-- ---------------------------------------------------------------- layout
+test("centred at the bottom, Margin up (26)", function()
+	local l = HotbarRules.layout(V, 3, 1000, 600, 1, {})
+	eq(l.shown, 3)
+	eq(l.scrolls, false)
+	near(l.width, 3 * 50 + 2 * 10, "width")
+	near(l.x, (1000 - l.width) / 2, "centred")
+	near(l.y, 600 - 20 - 50, "bottom margin")
+	near(l.contentWidth, l.width, "no scroll")
+end)
+
+test("in HUD px under the UIScale", function()
+	local l = HotbarRules.layout(V, 2, 2000, 1200, 2, {})
+	near(l.x, (1000 - l.width) / 2)
+	near(l.y, 600 - 20 - 50)
+end)
+
+test("a phone shows as many slots as fit and scrolls the rest (45)", function()
+	-- 400 - 2 * 20 = 360: (360 + 10) / 60 fits 6
+	local l = HotbarRules.layout(V, 10, 400, 300, 1, {})
+	eq(l.shown, 6)
+	eq(l.scrolls, true)
+	near(l.width, 6 * 50 + 5 * 10)
+	near(l.contentWidth, 10 * 50 + 9 * 10)
+	eq(HotbarRules.layout(V, 6, 400, 300, 1, {}).scrolls, false, "exactly fits")
+end)
+
+test("sits above an open order bar it would touch, never over it (26, 56)", function()
+	local orderBar = { x = 400, y = 500, w = 300, h = 80 }
+	local l = HotbarRules.layout(V, 3, 1000, 600, 1, { orderBar })
+	near(l.y + l.height, 500 - 10, "Gap above the bar")
+	local aside = { x = 900, y = 300, w = 80, h = 280 }
+	near(HotbarRules.layout(V, 3, 1000, 600, 1, { aside }).y, 600 - 20 - 50, "a panel to the side leaves it")
+end)
+
+test("lifted above stacked obstacles it meets on the way", function()
+	local low = { x = 450, y = 540, w = 100, h = 40 }
+	local high = { x = 300, y = 470, w = 400, h = 40 }
+	local l = HotbarRules.layout(V, 3, 1000, 600, 1, { low, high })
+	near(l.y + l.height, 470 - 10, "above both")
+	local screen = { x = 400 * 2, y = 500 * 2, w = 300 * 2, h = 80 * 2 }
+	near(HotbarRules.layout(V, 3, 2000, 1200, 2, { screen }).y + 50, 490, "obstacles given in screen px")
+end)
+
+test("the slot under the pointer, for a drag (43)", function()
+	local l = HotbarRules.layout(V, 3, 1000, 600, 1, {})
+	eq(HotbarRules.slotAt(V, l, l.x + 1, 0), 1)
+	eq(HotbarRules.slotAt(V, l, l.x + 65, 0), 2)
+	eq(HotbarRules.slotAt(V, l, l.x + 55, 0), nil, "in a gap")
+	eq(HotbarRules.slotAt(V, l, l.x - 1, 0), nil, "left of the bar")
+	eq(HotbarRules.slotAt(V, l, l.x + l.width + 1, 0), nil, "right of the bar")
+	local phone = HotbarRules.layout(V, 10, 400, 300, 1, {})
+	eq(HotbarRules.slotAt(V, phone, phone.x + 1, 4 * 60), 5, "scrolled by four slots")
+end)
+
+-- ---------------------------------------------------------------- totals
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("hotbar_rules: " .. table.concat(failed, ", "))
+end
