@@ -6,13 +6,28 @@
 --       results[i]: member i's walk, nil while walking, else { ok = boolean, at = when it ended }. Arrived when every
 --       member is done and one got there (or the party has no members), or wait seconds after the first got there;
 --       Failed when every member is done and none got there.
+--   HouseRules.lateGuests(results, n, since, now, limit) -- a leaving party's gather in the lift hall, cut at limit
+--       seconds after it began (since): the indices (in order) of the members whose walk (results, as regroup's) is
+--       not done once the limit is up, so the party goes on without them; none before it
 --   HouseRules.spread(centre, dir, n, gap, perRow) -- n plan points for a group standing together: rows of perRow
 --       across dir, gap apart, centred on the line through centre; the first row at centre, each next row gap further
 --       along dir (dir a plan vector, its length ignored)
+--   HouseRules.guardsBehind(guards, centre, dir, gap, perRow) -- a visit's party standing together (the greeting):
+--       member i's plan point (guards[i] true for a bodyguard). The others spread from centre (spread's rows, in
+--       their order), the bodyguards in rows of their own starting a gap past the others' last row, so no bodyguard's
+--       place is another member's
+--   HouseRules.clearStands(stands, isClear) -- the stands (by member index) whose isClear(stand) is true, and the
+--       sorted indices of those that are not (a stand on a bench, past glass): kept, dropped
 --   HouseRules.post(rect, side, gap, along) -- a post beside a counter or desk: { at, toward }, at gap out from rect's
 --       side ("N", "S", "E" or "W"), along of the way along that side (0 its west or south end, 1 the other; nil the
 --       middle), toward the point on the side straight in front, so whoever stands there faces the rect
 --   HouseRules.slot(k, n)              -- the k-th of n evenly spaced places along a side: k / (n + 1)
+--   HouseRules.slotApart(k, n, length, room) -- slot's place along a side length long, where its places stand at least
+--       room apart; else the middle of the k-th of n equal shares of the side, (k - 0.5) / n, its places length / n apart
+--   HouseRules.postRooms(gap, agentRadius, standRoom) -- the clear rooms a post gap off its side tries, widest first:
+--       the path agent's (2 * agentRadius) then a body's (standRoom) at gap agentRadius or more; a body's alone below
+--       it; none (placed by spacing alone, no clear check) below standRoom / 2, a work top's stand whose body touches
+--       its counter by design
 --   HouseRules.greetSpot(plan, host, gap) -- where an arriving party stops for the host's bow, and the way its rows
 --       step: midway between the core door's middle (CORE_DOOR, in the core's south face) and the host's post (host),
 --       gap south of that face, rows stepping on south, away from the core
@@ -27,7 +42,7 @@
 --       staff teleport's landing (kit.Lifts.Teleport, a point); lane, the span of the core door the hall is entered by
 --       (plan.CORE_DOOR)
 --   HouseRules.lobbySpots(hall, cfg) -- a lift hall's waiting spots, from its built geometry: { [door index] = {
---       toward (the door's middle on its face), spots = { { at, toward } } } }, per lift door (hall.doors' order:
+--       toward (the door's middle on its face), spots = { { at, toward } } } }, one row per lift door (hall.doors' order:
 --       Lifts.doors', so door i is car i's), nearest the door's middle first. Each door is flanked (the user's choice,
 --       brief 24 item 8): two spots a step back from its wall (cfg.Back, or a piece's depth plus cfg.Clear when deeper:
 --       the deepest piece standing against that wall between its outermost doors, a bench on a pier), their centres on
@@ -38,14 +53,15 @@
 --       lane narrows), never past the middle. A spot within cfg.Clear of the hall's end walls or of a piece standing in
 --       it (hall.pieces: plan rects) is left out, its door keeping the other; none on a wall whose row would stand in
 --       the hall's middle walking line (hall.lane: the span across the hall its entry door takes, { u0, u1 } along the
---       doors' normal).
+--       doors' normal) or within cfg.Clear of the hall's far wall.
 --       hall: { rect (the hall inside its walls' faces, a plan rect), doors (Lifts.doors), at (Lifts.at), lane, pieces,
 --       panels }; cfg: Kit.Npc.Waiting.
---   HouseRules.waitSpots(byDoor, door, n, from, free) -- where a waiting party of n stands: n { door, k } picks of
---       byDoor (lobbySpots'), together. Round door (an index: its assigned car's), else round the door with room for
---       all n (free(door, k) true) nearest from (a plan point: the party; nil for any), else the one with the most
---       room: that door's free spots in order, then the free spots of the others by their distance from it; with
---       too few free, the rest round again from the nearest (shared)
+--   HouseRules.waitSpots(byDoor, door, n, from, free) -- where a waiting party of n stands: up to n { door, k } picks
+--       of byDoor (lobbySpots'), together, never one spot twice. Round door (an index: its assigned car's), else round
+--       the door with room for all n (free(door, k) true) nearest from (a plan point: the party; nil for any), else the
+--       one with the most room: that door's free spots, then the free spots of the others by their distance from it.
+--       Fewer than n when the hall has too few free spots: no spot is shared and there is no second row (the user,
+--       bug triage 2026-10-31 item 3), so the guests past the last wait where they are
 --   HouseRules.regroupSpot(plan, gap)  -- where a party leaving ECLIPSE gathers, and the way its rows step: inside the
 --       club's flush door (CLUB_DOOR, in the bar-lounge wall at INT_X), gap into the vestibule, rows stepping on east
 --   HouseRules.area(zone, y, cfg)      -- the service area of a table in zone whose centre is at plan y: cfg.Areas splits
@@ -102,7 +118,8 @@
 --       guards left on tiles; whoever is left in the pit. Nil, with the shortfall, when even the pit has too few
 --   HouseRules.lobbyPlaces(posts, spots, photo) -- where a visit's fans and photographer stand in the lobby (49):
 --       member k's place (posts[k], its post: "Photo" for the photographer) in posts' order, the photographer's photo,
---       each fan's the at of the next of spots (Life's lobbyPoints records, { at, face }), one per fan in order
+--       each fan's the at of the next of spots (Life's lobbyPoints records, { at, face }), one per fan in order; nil
+--       for a fan past the last spot (a full hall: it stands where it is)
 --   HouseRules.fansOf(spec)            -- a party whose people are given (Life's Visit.newFixedParty): the star party
 --       a fans' and photographer's spec goes with (its starParty), or nil for a celebrity visit's own party. The visit's
 --       record (CelebRuntime's) carries lobby, its fans' members, so the kind is never read from lobby
@@ -133,6 +150,19 @@ function HouseRules.regroup(results: { any }, n: number, now: number, wait: numb
 	return nil
 end
 
+function HouseRules.lateGuests(results: { any }, n: number, since: number, now: number, limit: number): { number }
+	local out = {}
+	if now - since < limit then
+		return out
+	end
+	for i = 1, n do
+		if results[i] == nil then
+			table.insert(out, i)
+		end
+	end
+	return out
+end
+
 function HouseRules.spread(centre: { number }, dir: { number }, n: number, gap: number, perRow: number): { { number } }
 	local len = math.sqrt(dir[1] ^ 2 + dir[2] ^ 2)
 	local fx, fy = dir[1] / len, dir[2] / len
@@ -150,7 +180,58 @@ function HouseRules.spread(centre: { number }, dir: { number }, n: number, gap: 
 	return out
 end
 
-function HouseRules.post(rect: { number }, side: string, gap: number, along: number?): { at: { number }, toward: { number } }
+function HouseRules.guardsBehind(
+	guards: { boolean },
+	centre: { number },
+	dir: { number },
+	gap: number,
+	perRow: number
+): { { number } }
+	local others, guarded = 0, 0
+	for _, isGuard in guards do
+		if isGuard then
+			guarded += 1
+		else
+			others += 1
+		end
+	end
+	local front = HouseRules.spread(centre, dir, others, gap, perRow)
+	local len = math.sqrt(dir[1] ^ 2 + dir[2] ^ 2)
+	local back = math.ceil(others / perRow) * gap / len
+	local behind =
+		HouseRules.spread({ centre[1] + dir[1] * back, centre[2] + dir[2] * back }, dir, guarded, gap, perRow)
+	local out, f, b = {}, 0, 0
+	for i, isGuard in guards do
+		if isGuard then
+			b += 1
+			out[i] = behind[b]
+		else
+			f += 1
+			out[i] = front[f]
+		end
+	end
+	return out
+end
+
+function HouseRules.clearStands<T>(stands: { [number]: T }, isClear: (T) -> boolean): ({ [number]: T }, { number })
+	local kept, dropped = {}, {}
+	for k, stand in stands do
+		if isClear(stand) then
+			kept[k] = stand
+		else
+			table.insert(dropped, k)
+		end
+	end
+	table.sort(dropped)
+	return kept, dropped
+end
+
+function HouseRules.post(
+	rect: { number },
+	side: string,
+	gap: number,
+	along: number?
+): { at: { number }, toward: { number } }
 	local t = along or 0.5
 	local x0, y0, x1, y1 = rect[1], rect[2], rect[3], rect[4]
 	local x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
@@ -168,6 +249,22 @@ end
 
 function HouseRules.slot(k: number, n: number): number
 	return k / (n + 1)
+end
+
+function HouseRules.slotApart(k: number, n: number, length: number, room: number): number
+	if length / (n + 1) >= room then
+		return HouseRules.slot(k, n)
+	end
+	return (k - 0.5) / n
+end
+
+function HouseRules.postRooms(gap: number, agentRadius: number, standRoom: number): { number }
+	if gap >= agentRadius then
+		return { 2 * agentRadius, standRoom }
+	elseif gap >= standRoom / 2 then
+		return { standRoom }
+	end
+	return {}
 end
 
 function HouseRules.greetSpot(plan, host: { number }, gap: number): ({ number }, { number })
@@ -222,85 +319,127 @@ local function sameWall(a, b): boolean
 	return a.axis == b.axis and a.face == b.face and a.inward == b.inward
 end
 
-function HouseRules.lobbySpots(hall, cfg): { { toward: { number }, spots: { { at: { number }, toward: { number } } } } }
-	local r, at = hall.rect, hall.at
+-- the step back of a door's front row: cfg.Back, or further where a piece stands against its wall between its outermost
+-- doors (a bench on a pier): the deepest such piece's depth plus Clear
+local function rowBack(hall, d, cfg): number
+	local at = hall.at
+	local first, last = math.huge, -math.huge
+	for _, e in hall.doors do
+		if sameWall(e, d) then
+			first, last = math.min(first, e.a0), math.max(last, e.a1)
+		end
+	end
+	local back = cfg.Back
+	for _, q in hall.pieces do
+		local qu0, qv0 = table.unpack(at(d, q[1], q[2]))
+		local qu1, qv1 = table.unpack(at(d, q[3], q[4]))
+		local near = math.min((qu0 - d.face) * d.inward, (qu1 - d.face) * d.inward)
+		local far = math.max((qu0 - d.face) * d.inward, (qu1 - d.face) * d.inward)
+		if near >= 0 and near < cfg.Clear and math.max(qv0, qv1) > first and math.min(qv0, qv1) < last then
+			back = math.max(back, far + cfg.Clear)
+		end
+	end
+	return back
+end
+
+-- a door's jamb lines (v along its wall), each moved toward the door's middle until its body (cfg.Body each side) is
+-- clear of every sign's span on this wall; none past the middle
+local function jambLines(hall, d, cfg): { number }
 	local out = {}
-	for i, d in hall.doors do
-		local toward = at(d, d.face, d.mid)
-		out[i] = { toward = toward, spots = {} }
-		-- the row's step back: cfg.Back, or further where a piece stands against this wall between its outermost doors
-		-- (a bench on a pier): the deepest such piece's depth plus Clear
-		local first, last = math.huge, -math.huge
-		for _, e in hall.doors do
-			if sameWall(e, d) then
-				first, last = math.min(first, e.a0), math.max(last, e.a1)
-			end
-		end
-		local back = cfg.Back
-		for _, q in hall.pieces do
-			local qu0, qv0 = table.unpack(at(d, q[1], q[2]))
-			local qu1, qv1 = table.unpack(at(d, q[3], q[4]))
-			local near = math.min((qu0 - d.face) * d.inward, (qu1 - d.face) * d.inward)
-			local far = math.max((qu0 - d.face) * d.inward, (qu1 - d.face) * d.inward)
-			if near >= 0 and near < cfg.Clear and math.max(qv0, qv1) > first and math.min(qv0, qv1) < last then
-				back = math.max(back, far + cfg.Clear)
-			end
-		end
-		local u = d.face + d.inward * back
-		-- the hall along the door's wall (v), its ends cfg.Clear in
-		local v0, v1 = if d.axis == "y" then r[1] else r[2], if d.axis == "y" then r[3] else r[4]
-		if u > hall.lane[1] and u < hall.lane[2] then
-			continue
-		end
-		-- each jamb's spot, moved toward the door's middle until its body (cfg.Body each side) is clear of every sign's
-		-- span on this wall; none past the middle
-		local candidates = {}
-		for _, side in { { v = d.a0, dir = 1 }, { v = d.a1, dir = -1 } } do
-			local v = side.v
-			local moved = true
-			while moved do
-				moved = false
-				for _, panel in hall.panels do
-					if sameWall(panel, d) and v + cfg.Body > panel.a0 and v - cfg.Body < panel.a1 then
-						v = if side.dir > 0 then panel.a1 + cfg.Body else panel.a0 - cfg.Body
-						moved = true
-					end
+	for _, side in { { v = d.a0, dir = 1 }, { v = d.a1, dir = -1 } } do
+		local v = side.v
+		local moved = true
+		while moved do
+			moved = false
+			for _, panel in hall.panels do
+				if sameWall(panel, d) and v + cfg.Body > panel.a0 and v - cfg.Body < panel.a1 then
+					v = if side.dir > 0 then panel.a1 + cfg.Body else panel.a0 - cfg.Body
+					moved = true
 				end
 			end
-			if (v - d.mid) * side.dir <= 0 then
-				table.insert(candidates, v)
-			end
 		end
-		for _, v in candidates do
-			local ok = v >= v0 + cfg.Clear and v <= v1 - cfg.Clear
-			for _, q in hall.pieces do
-				-- the piece's corners as (u, v): at swaps or keeps a plan point's two coordinates, its own inverse
-				local qu0, qv0 = table.unpack(at(d, q[1], q[2]))
-				local qu1, qv1 = table.unpack(at(d, q[3], q[4]))
-				local du = math.max(math.min(qu0, qu1) - u, 0, u - math.max(qu0, qu1))
-				local dv = math.max(math.min(qv0, qv1) - v, 0, v - math.max(qv0, qv1))
-				ok = ok and math.sqrt(du * du + dv * dv) >= cfg.Clear
-			end
-			if ok then
-				table.insert(out[i].spots, { at = at(d, u, v), toward = toward, off = math.abs(v - d.mid), v = v })
-			end
-		end
-		-- nearest the door's middle first (a jamb moved off a sign), the lower along the wall on a tie
-		table.sort(out[i].spots, function(a, b)
-			if a.off ~= b.off then
-				return a.off < b.off
-			end
-			return a.v < b.v
-		end)
-		for _, sp in out[i].spots do
-			sp.off, sp.v = nil, nil
+		if (v - d.mid) * side.dir <= 0 then
+			table.insert(out, v)
 		end
 	end
 	return out
 end
 
-function HouseRules.waitSpots(byDoor, door: number?, n: number, from: { number }?,
-	free: (number, number) -> boolean): { { door: number, k: number } }
+-- a row of a door's spots u off its wall's line (along its normal), on the jamb lines vs: none when the row stands in
+-- the hall's middle walking line (hall.lane) or within cfg.Clear of the hall's far wall; each spot within cfg.Clear of
+-- the hall's end walls or of a piece left out; nearest the door's middle first, the lower along the wall on a tie
+local function spotRow(
+	hall,
+	d,
+	u: number,
+	vs: { number },
+	toward: { number },
+	cfg
+): { { at: { number }, toward: { number } } }
+	local r, at = hall.rect, hall.at
+	local out = {}
+	local v0, v1 = if d.axis == "y" then r[1] else r[2], if d.axis == "y" then r[3] else r[4]
+	local u0, u1 = if d.axis == "y" then r[2] else r[1], if d.axis == "y" then r[4] else r[3]
+	if (u > hall.lane[1] and u < hall.lane[2]) or u < u0 + cfg.Clear or u > u1 - cfg.Clear then
+		return out
+	end
+	local kept = {}
+	for _, v in vs do
+		local ok = v >= v0 + cfg.Clear and v <= v1 - cfg.Clear
+		for _, q in hall.pieces do
+			-- the piece's corners as (u, v): at swaps or keeps a plan point's two coordinates, its own inverse
+			local qu0, qv0 = table.unpack(at(d, q[1], q[2]))
+			local qu1, qv1 = table.unpack(at(d, q[3], q[4]))
+			local du = math.max(math.min(qu0, qu1) - u, 0, u - math.max(qu0, qu1))
+			local dv = math.max(math.min(qv0, qv1) - v, 0, v - math.max(qv0, qv1))
+			ok = ok and math.sqrt(du * du + dv * dv) >= cfg.Clear
+		end
+		if ok then
+			table.insert(kept, v)
+		end
+	end
+	table.sort(kept, function(a, b)
+		local oa, ob = math.abs(a - d.mid), math.abs(b - d.mid)
+		if oa ~= ob then
+			return oa < ob
+		end
+		return a < b
+	end)
+	for _, v in kept do
+		table.insert(out, { at = at(d, u, v), toward = toward })
+	end
+	return out
+end
+
+function HouseRules.lobbySpots(
+	hall,
+	cfg
+): {
+	{
+		toward: { number },
+		spots: { { at: { number }, toward: { number } } },
+	}
+}
+	local out = {}
+	for i, d in hall.doors do
+		local toward = hall.at(d, d.face, d.mid)
+		local u = d.face + d.inward * rowBack(hall, d, cfg)
+		local vs = jambLines(hall, d, cfg)
+		out[i] = {
+			toward = toward,
+			spots = spotRow(hall, d, u, vs, toward, cfg),
+		}
+	end
+	return out
+end
+
+function HouseRules.waitSpots(
+	byDoor,
+	door: number?,
+	n: number,
+	from: { number }?,
+	free: (number, number) -> boolean
+): { { door: number, k: number } }
 	local function room(i: number): number
 		local c = 0
 		for k in byDoor[i].spots do
@@ -326,17 +465,17 @@ function HouseRules.waitSpots(byDoor, door: number?, n: number, from: { number }
 	if home == nil then
 		return {}
 	end
-	-- every spot: the home door's in order, then the others by their distance from the home door's middle
+	-- every spot: the home door's in order, then the others' by their distance from the home door's middle
 	local order = {}
 	for k in byDoor[home].spots do
 		table.insert(order, { door = home, k = k })
 	end
-	local others = {}
 	local doorAt = byDoor[home].toward
-	for i, d in byDoor do
+	local others = {}
+	for i in byDoor do
 		if i ~= home then
-			for k, s in d.spots do
-				table.insert(others, { door = i, k = k, d = dist(s.at, doorAt) })
+			for k, sp in byDoor[i].spots do
+				table.insert(others, { door = i, k = k, d = dist(sp.at, doorAt) })
 			end
 		end
 	end
@@ -357,11 +496,6 @@ function HouseRules.waitSpots(byDoor, door: number?, n: number, from: { number }
 		if #out < n and free(o.door, o.k) then
 			table.insert(out, o)
 		end
-	end
-	local shared = 0
-	while #out < n and #order > 0 do
-		table.insert(out, order[shared % #order + 1])
-		shared += 1
 	end
 	return out
 end
@@ -548,8 +682,11 @@ end
 -- how near two staff places are, for staffLooks: the same post, else the same floor, else apart
 local STAFF_NEAR = table.freeze({ post = 2, floor = 1, apart = 0 })
 
-function HouseRules.staffLooks(roster: { any }, poolSize: (string) -> number,
-	placeOf: (any) -> { post: string, floor: string }): { number? }
+function HouseRules.staffLooks(
+	roster: { any },
+	poolSize: (string) -> number,
+	placeOf: (any) -> { post: string, floor: string }
+): { number? }
 	local out, wearers, uses = {}, {}, {}
 	for idx, e in roster do
 		local key, size = e.look, if e.look then poolSize(e.look) else 0
@@ -561,7 +698,8 @@ function HouseRules.staffLooks(roster: { any }, poolSize: (string) -> number,
 		local here, near = placeOf(e), {}
 		for i, places in wearers[key] do
 			for _, p in places do
-				local d = if p.post == here.post then STAFF_NEAR.post
+				local d = if p.post == here.post
+					then STAFF_NEAR.post
 					elseif p.floor == here.floor then STAFF_NEAR.floor
 					else STAFF_NEAR.apart
 				near[i] = math.max(near[i] or STAFF_NEAR.apart, d)
@@ -600,8 +738,10 @@ function HouseRules.unblock(inDoor: boolean, aboard: boolean): string?
 	return if aboard then "Cab" else "Lobby"
 end
 
-function HouseRules.clubRoom(members: { { guard: boolean?, star: any? } }, free: { [string]: number }):
-	({ string }?, number?)
+function HouseRules.clubRoom(
+	members: { { guard: boolean?, star: any? } },
+	free: { [string]: number }
+): ({ string }?, number?)
 	local left = { Vip = free.Vip or 0, Stand = free.Stand or 0, Pit = free.Pit or 0 }
 	local out = {}
 	local function place(pick: (any) -> boolean, set: string)
@@ -650,8 +790,9 @@ function HouseRules.lobbyPlaces(posts: { string? }, spots: { { at: any, face: an
 		else
 			i += 1
 			local spot = spots[i]
-			assert(spot, "HouseRules.lobbyPlaces: no lobby spot for fan " .. i)
-			out[k] = spot.at
+			if spot ~= nil then
+				out[k] = spot.at
+			end
 		end
 	end
 	return out
