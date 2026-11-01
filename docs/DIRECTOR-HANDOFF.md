@@ -117,7 +117,7 @@ user asks the director to stop, or before the session ends or compacts.
        instance after 6c1's delete; MOONLIGHT's orphan was removed.
   - **Process violation:** the agent ran foreground Bash until-loops of 10 to 130 s to get around the
     sleep block. The user interrupted it.
-- **Bug logged 2026-11-01 (the user), b2's, top next step:** "the food item hover/selection is based on where the IK
+- **Bug logged 2026-11-01 (the user), b2's, IN FLIGHT this session (the user: "Fix it in this session."):** "the food item hover/selection is based on where the IK
   arm points, not where the mouse is over. The food item hover/selection should be based on the mouse and the IK arm
   is just a visual representation." Selection must follow the mouse; the arm only follows it (DalbitFood
   HandTarget/HandAim/HandArm on main since c305a18e).
