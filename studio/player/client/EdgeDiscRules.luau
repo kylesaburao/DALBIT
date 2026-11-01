@@ -12,6 +12,9 @@
 --                             state a HudNames.State (Rest, Lit, Unavailable); icon the icon's state (Lit Primary,
 --                             Rest Secondary, Unavailable Disabled); motion the one the glow runs now: Still unless at
 --                             rest with Breathe or Pulse and reduce off
+--   EdgeDiscRules.hoverable(state, visible, inGame) -> boolean: whether the disc may be (or stay) hovered: not
+--                             Unavailable, its root Visible and in the DataModel (a hidden or removed root gets no
+--                             MouseLeave, so its hover is cleared instead)
 --   EdgeDiscRules.period(motion, breathe, pulse) -> number?: seconds of one glow cycle for a motion (breathe for Breathe,
 --                             pulse for Pulse; nil for Still), with Kit.Display's BreathePeriod and PulsePeriod passed in
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.EdgeDiscRules. Mirror of studio/player/client/EdgeDiscRules.luau in
@@ -46,6 +49,10 @@ function EdgeDiscRules.look(state: HudNames.State, hovered: boolean, motion: Hud
 		return { ring = Ring.Hover, icon = State.Lit, motion = Motion.Still }
 	end
 	return { ring = Ring.Rest, icon = State.Rest, motion = if reduce then Motion.Still else motion }
+end
+
+function EdgeDiscRules.hoverable(state: HudNames.State, visible: boolean, inGame: boolean): boolean
+	return state ~= State.Unavailable and visible and inGame
 end
 
 function EdgeDiscRules.period(motion: HudNames.Motion, breathe: number, pulse: number): number?

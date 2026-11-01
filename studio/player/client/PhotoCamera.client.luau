@@ -197,9 +197,18 @@ gui.ResetOnSpawn = false
 gui.DisplayOrder = cfg("DisplayOrder")
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
--- the PHOTO disc (EdgeDisc: the camera icon, its hover label ButtonText), sized in screen px by place; its press is
--- connected with the other inputs (below)
-local disc = EdgeDisc.new(gui, { name = cfg("EdgeSelf"), icon = HudIcons.Name.camera, label = cfg("ButtonText") })
+-- photo mode on (set below, with the state it records)
+local enter: () -> ()
+-- the PHOTO disc (EdgeDisc: the camera icon, its hover label ButtonText), sized in screen px by place; a press turns
+-- photo mode on
+local disc = EdgeDisc.new(gui, {
+	name = cfg("EdgeSelf"),
+	icon = HudIcons.Name.camera,
+	label = cfg("ButtonText"),
+	onActivated = function()
+		enter()
+	end,
+})
 disc.root.AnchorPoint = Vector2.new(1, 0.5)
 
 -- the disc Unavailable (dimmed, no press) in a lift car, at rest elsewhere
@@ -547,7 +556,7 @@ local function frame(dt: number)
 	PhotoRules.hold(held, playerGui:GetChildren(), skip)
 end
 
-local function enter()
+enter = function()
 	local camera = workspace.CurrentCamera
 	local humanoid, root = bodyOf()
 	-- already on, or in a lift car (its disc dimmed, by design): nothing to start
@@ -658,7 +667,6 @@ end
 
 -- ---------------------------------------------------------------- input
 -- Every input connection is script-lifetime: its GUI (ResetOnSpawn off) and UserInputService last the whole session.
-disc.root.Activated:Connect(enter)
 -- UP and DOWN fly while a touch (or the mouse) holds them, lit meanwhile
 for _, entry in { { k = upKey, d = 1 }, { k = downKey, d = -1 } } do
 	entry.k.root.InputBegan:Connect(function(input: InputObject)
