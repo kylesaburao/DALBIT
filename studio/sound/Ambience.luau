@@ -1,3 +1,4 @@
+--!strict
 -- The ambience (phase 5d, README section 14; Kit.Sound), on the server: what the building's sound does while the
 -- place runs, besides the playlists. Everything it sets is on Workspace.Dalbit.Building.Sound, built by Systems.Sound,
 -- and replicates.
@@ -9,8 +10,10 @@
 --     (ReplicatedStorage.DalbitSky.RainLevel) on ReplicatedStorage.SkySync's RainStart and RainEnd, so sound and
 --     visuals can't drift; 0 while either is missing.
 --   One-shots (DECISIONS 5d-17): per oneShot zone with `every` (the lift ding, the kitchen bustle), one of its sounds
---     at random, every min..max seconds at random, unless that sound is still playing.
+--     at random, every min..max seconds at random, played from its start (a sound still playing restarts).
 --   Nothing sounds when someone sits (DECISIONS 5d-20).
+--   A WallaLevel that isn't a number, a missing SkySync and a one-shot sound its zone's model lacks each warn once
+--   (per zone, or once for SkySync), naming what was skipped.
 --   Footsteps (DECISIONS 5d-9): Kit.Sound.Footsteps published for the clients (Footsteps, the client script) as
 --     ReplicatedStorage.SoundSync.Footsteps, a Configuration: Interval, Probe, NpcTag and Npc<Name> per Npc value
 --     (Mode by name); its child Materials, an attribute per material name holding its group's name; its child Groups,
@@ -28,35 +31,58 @@ local S = Kit.Sound
 local Ambience = {}
 local rng = Random.new()
 
-local function walla(sound)
+-- each reason a skip or fallback warns for, warned once
+local warned: { [string]: boolean } = {}
+local function warnOnce(key: string, message: string)
+	if warned[key] == nil then
+		warned[key] = true
+		warn("DalbitSound.Ambience: " .. message)
+	end
+end
+
+local function walla(sound: Instance)
 	local W = S.Walla
 	local info = TweenInfo.new(W.ease, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 	for zone, key in W.zones do
 		local model = sound:WaitForChild("Sound_" .. zone)
 		local fader = model:WaitForChild(key .. "Fader")
 		local function apply()
-			local set: any = model:GetAttribute(W.attribute)
+			local set = model:GetAttribute(W.attribute)
+			if set ~= nil and type(set) ~= "number" then
+				warnOnce(
+					"walla " .. zone,
+					model:GetFullName() .. "'s " .. W.attribute .. " is not a number; its murmur stays at the floor"
+				)
+			end
 			local level = if type(set) == "number" then math.clamp(set, 0, 1) else 0
 			TweenService:Create(fader, info, { Volume = W.floor + level * (W.full - W.floor) }):Play()
 		end
+		-- the server's lifetime: the zone's model is built once and never replaced while the place runs
 		model:GetAttributeChangedSignal(W.attribute):Connect(apply)
 		apply()
 	end
 end
 
-local function rain(sound)
+type Wind = { fader: AudioFader, dry: number }
+
+local function rain(sound: Instance)
 	local R = S.Rain
-	local faders, winds = {}, {}
+	local faders: { AudioFader } = {}
+	local winds: { Wind } = {}
 	for zone, key in R.faders do
-		table.insert(faders, sound:WaitForChild("Sound_" .. zone):WaitForChild(key .. "Fader"))
+		table.insert(faders, sound:WaitForChild("Sound_" .. zone):WaitForChild(key .. "Fader") :: AudioFader)
 	end
 	for zone, key in R.wind do
-		local fader = sound:WaitForChild("Sound_" .. zone):WaitForChild(key .. "Fader")
+		local fader = sound:WaitForChild("Sound_" .. zone):WaitForChild(key .. "Fader") :: AudioFader
 		table.insert(winds, { fader = fader, dry = fader.Volume })
 	end
 	local rainLevel = require(ReplicatedStorage:WaitForChild("DalbitSky"):WaitForChild("RainLevel"))
+	-- Kit.Sound.Rain.interval's cadence: the level is a function of the server clock, with no event to follow
 	while true do
 		local sync = ReplicatedStorage:FindFirstChild("SkySync")
+		if sync == nil then
+			warnOnce("skysync", "no ReplicatedStorage.SkySync; the rain stays silent until it is there")
+		end
 		local level = if sync ~= nil then rainLevel(sync, workspace:GetServerTimeNow()) else 0
 		for _, fader in faders do
 			fader.Volume = level
@@ -68,19 +94,26 @@ local function rain(sound)
 	end
 end
 
-local function oneShots(sound)
+local function oneShots(sound: Instance)
 	for name, zone in S.Zones do
 		if zone.oneShot and zone.every ~= nil then
 			local model = sound:WaitForChild("Sound_" .. name)
 			task.spawn(function()
+				-- a random wait of every[1]..every[2] seconds between plays: a timer, with no event to follow
 				while true do
 					task.wait(rng:NextNumber(zone.every[1], zone.every[2]))
-					local player = model:FindFirstChild(zone.sounds[rng:NextInteger(1, #zone.sounds)])
+					local key = zone.sounds[rng:NextInteger(1, #zone.sounds)]
+					local player = model:FindFirstChild(key) :: AudioPlayer?
 					if player ~= nil then
 						-- a restart, whatever the server's playback state reads
 						player:Stop()
 						player.TimePosition = 0
 						player:Play()
+					else
+						warnOnce(
+							"oneshot " .. name .. " " .. key,
+							model:GetFullName() .. " has no " .. key .. "; that one-shot is skipped"
+						)
 					end
 				end
 			end)
