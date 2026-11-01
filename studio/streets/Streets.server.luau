@@ -158,13 +158,13 @@ cfg.FloorExclude = { folder }
 
 -- a street walk's NpcWalk.walkTo opts: with manners or without (manners), or as before brief 24 (legacy) while the
 -- A/B knob Kit.Streets.MannersOff is true on the NPCs' stats folder (ServerStorage.<Kit.Npc.StatsFolder>, Life's),
--- read at each walk
-local function walkOpts(manners: boolean): { legacy: boolean?, manners: boolean? }
+-- read at each walk; quiet (walkTo's opts.quiet) for a caller that tries again and warns the failure line once itself
+local function walkOpts(manners: boolean, quiet: boolean?): { legacy: boolean?, manners: boolean?, quiet: boolean? }
 	local stats = ServerStorage:FindFirstChild(Kit.Npc.StatsFolder)
 	if stats ~= nil and stats:GetAttribute(S.MannersOff) == true then
-		return { legacy = true }
+		return { legacy = true, quiet = quiet }
 	end
-	return { manners = manners }
+	return { manners = manners, quiet = quiet }
 end
 
 local routes = StreetRoute.build(DistrictPlan, S)
@@ -681,15 +681,22 @@ local function walkGuest(wk: Walker, gen: number)
 		local through = not (p == first.a and first.crossing)
 		local reach = if through then cfg.WaypointLookahead else S.Reach
 		-- the first path after the car's move down may find no navmesh yet (it rebuilds round the moved car): no path
-		-- is tried again until StuckTime has passed
-		local since = os.clock()
+		-- is tried again until StuckTime has passed. Its tries walk quiet, and the walk-failure line is warned once,
+		-- after the last try (NpcWalk.reportFail, with the tries made and whether any stepped out of a pocket): a walk a
+		-- retry recovers warns nothing
+		local since, tries, stepped = os.clock(), 0, false
 		-- the walk halts the moment its body is dropped (streamed out with no player near) or the walker is replaced
 		local function live(): boolean
 			return alive and wk.gen == gen and npc.model.Parent ~= nil
 		end
-		local ok: boolean, arrived: any, why: any
+		local ok: boolean, arrived: any, why: any, fail: any
 		repeat
-			ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, through, nil, live, nil, walkOpts(true))
+			ok, arrived, why, fail =
+				pcall(NpcWalk.walkTo, npc, goal, reach, through, nil, live, nil, walkOpts(true, true))
+			tries += 1
+			if ok and fail ~= nil and fail.stepOut == true then
+				stepped = true
+			end
 			if not ok then
 				arrived, why = false, tostring(arrived)
 			end
@@ -716,6 +723,7 @@ local function walkGuest(wk: Walker, gen: number)
 				task.wait(S.Tick)
 			end
 		until not retry
+		NpcWalk.reportFail(npc, goal, arrived, why, fail, tries, stepped)
 		if not arrived then
 			local stood = npc.root.Position
 			warn(
