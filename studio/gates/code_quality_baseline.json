@@ -73,6 +73,7 @@
   "studio/context/BuildRoot.luau": {"strict": false, "literals": 1, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/context/CarModel.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 3},
   "studio/context/CarMotion.client.luau": {"strict": false, "literals": 10, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 2},
+  "studio/context/CityScreens.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/context/Context.luau": {"strict": false, "literals": 9, "analyze": 2, "selene_errors": 0, "selene_warnings": 14, "stylua_hunks": 76},
   "studio/context/ContextPlan.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 36},
   "studio/context/District.luau": {"strict": false, "literals": 5, "analyze": 0, "selene_errors": 0, "selene_warnings": 3, "stylua_hunks": 50},
