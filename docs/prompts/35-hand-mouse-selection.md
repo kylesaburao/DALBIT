@@ -38,3 +38,16 @@ is what should drive the food/drink/item hover and selection"
 
 Standing rules: never change `HttpEnabled`, never load code over HTTP; no gate tampering; no new symlinks under
 mapped paths; no deletes or renames under mapped paths without the user's yes.
+
+## Status and follow-ups (2026-11-01)
+
+Items 1 to 4 and 6 done by b2, main 62b54e60 (suite 164/0, gate pass). Item 5, the Play check, is deferred to the
+next director session (the user: "Defer playtests to NEXT director session - we are only interested in
+implementing, merging to main, and deploying to MOONLIGHT rojo.").
+
+The user's answers to b2's open items (2026-11-01, both the recommended option):
+
+7. **Pour onto a table glass: fix it now.** While holding a bottle, hovering a glass that stands on the table
+   outlines it, and a click pours into it (today only a glass another diner holds works).
+8. **A click on nothing is silent:** while holding something, a click on empty table sends nothing and plays no
+   sound (no soft tick).
