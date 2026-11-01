@@ -219,6 +219,8 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   2026-11-01: "Keep shuffling"); only SKIP follows the list, and after a SKIP the shuffle carries on from the track
   SKIP chose. Offline test: SKIP from track n plays track n + 1.
 
+- **Published (the user, 2026-11-01):** MOONLIGHT saved and published at main 8be08f6d (items 0 to 4 except the work
+  still on branches: the tidy, glowstick tool, stow, food bug (a)/(b), npcwalk3, brief 38, gate batching).
 - **Look round, brief 36 (the user, 2026-11-01):** fix "Clear defects", "Loading screen" and "Drone 달빛 legibility";
   the menu, shop and send keep their tile grids (not picked). Captures in `docs/hud-captures/`. Defects: the picker over
   the open MENU, the desk and TABLE FOR prompts overlapping, the SETTINGS hover label over a slider, the YOUR ORDERS
