@@ -568,6 +568,32 @@ test("a DRONES request: On or Off as the panel sends them, /drones off in any ca
 	eq(StaffRules.word(values, ""), nil, "/drones alone: no word (the server starts one)")
 end)
 
+test("each control's own limit: a repeat waits its turn, never dropped until the queue is full", function()
+	local S = Kit.Atmosphere.Staff
+	local gap, queue = S.gap, S.queue
+	eq(type(gap) == "number" and gap > 0, true, "Staff.gap")
+	eq(type(queue) == "number" and queue >= 1, true, "Staff.queue")
+	-- a free control applies now
+	local wait, free = StaffRules.slot(nil, 10, gap, queue)
+	eq(wait, 0, "free: now")
+	eq(free, 10 + gap, "then busy for gap")
+	-- a repeat at once waits its turn, and each repeat after it one gap more
+	local t = free
+	for i = 1, queue do
+		wait, t = StaffRules.slot(t, 10, gap, queue)
+		eq(wait, gap * i, "repeat " .. i .. " waits its turn")
+	end
+	-- one more past the queue is dropped, the control's turn kept
+	local dropped, kept = StaffRules.slot(t, 10, gap, queue)
+	eq(dropped, nil, "past the queue: dropped")
+	eq(kept, t, "its next free time kept")
+	-- once its turn has passed the control is free again
+	wait = StaffRules.slot(10 + gap, 10 + gap, gap, queue)
+	eq(wait, 0, "at its turn: now")
+	wait = StaffRules.slot(10 + gap, 20, gap, queue)
+	eq(wait, 0, "long after: now")
+end)
+
 test("a LIGHTS request: one of the club's kinds as the panel sends it, /lights in any case; never locked", function()
 	local kinds = ClubLightsNames.KINDS
 	for _, kind in kinds do
