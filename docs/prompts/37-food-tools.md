@@ -181,11 +181,17 @@ The hotbar of answers 9 and 26, in the HUD spec's look (brief 36's components an
 88. **CHEERS TO ALL** with a drink out raises the real glass; without one, the empty-hand version.
 89. **Bar seats:** the bartender's drink lands on the counter in front of the player, as now; the player picks it.
 
+90. **One slot per item:** identical items never stack; each has its own slot and bites.
+91. **Drops are free:** a dropped drink's puddle doesn't count toward the spill penalty; only pour overflows do.
+92. **No busy display:** the slot shows nothing during a bite; its segment drops when the bite lands.
+93. **Any matching pour refills a held vessel:** water into a cup, soju into a shot glass, beer into a beer glass,
+    as on the table (extends answer 13).
+
 ## Items
 
 1. Picking a tool item (answer 1) through the cursor hand gives the player a Tool for it and equips it; the
    hand is empty again.
-2. Answers 2 to 89 as written (a later answer replaces an earlier one where they differ).
+2. Answers 2 to 93 as written (a later answer replaces an earlier one where they differ).
 3. The plate bug: find why a held food clicked onto the table doesn't appear on the plate, fix it, and add an
    offline test that fails before the fix.
 4. Server owns the tools (create, count, bites, return to table); the client never makes one.
