@@ -649,17 +649,18 @@ both rec; 6b2 goes to design1 in brief 23)
         - The loungers, the drinks cart and the pavilion on the water (builder4's 6b2) are Open too (the
           user).
 
-45. **Servers speak in chat bubbles (the user, 2026-10-31; part of 6b3, task 6b3-E).** Servers, and the
-    host, say short lines in Roblox's standard chat bubble over their heads, which everyone nearby sees.
+45. **NPC staff speak in chat bubbles (the user, 2026-10-31; part of 6b3, task 6b3-E).** All NPC staff
+    (servers, the host, bartenders, cooks and club staff) say short lines in Roblox's standard chat bubble over their heads, which everyone nearby sees.
     - What they say:
-      - what they bring, said when they set it down ("Your samgyeopsal.", "Two soju.", "Kimchi jjigae,
-        careful, it's hot.");
+      - what they bring, said when they set it down ("Your samgyeopsal", "Two soju", "Kimchi jjigae,
+        careful, it's hot");
       - service moments: taking an order, the bill, swapping the grate, wiping a spill, a water or banchan
-        refill ("I'll change your grill.", "Here's your bill, thank you.");
+        refill ("I'll change your grill", "Here's your bill, thank you");
       - greetings for arriving parties and goodbyes to leaving ones.
 
       No small talk.
-    - English only, in normal sentence case. The user: "Servers don't abide to the all caps rule obviously,
+    - English only, in normal sentence case, with no closing full stop (the user: "servers shouldn't use
+      grammar like '.'"). The user: "Servers don't abide to the all caps rule obviously,
       they are speaking people. ALL CAPS is for UI." Speech is exempt from the upper-case screen-text rule
       and its gate.
     - One bubble per delivery or service action, rate-limited to at most one every few seconds per server
