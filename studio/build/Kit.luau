@@ -9452,6 +9452,20 @@ Kit.Detail.SKY_SPILL_REACH = 0.75
 Kit.Light.SkySpill = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = 0.8, Range = 60, Angle = 120,
 	Shadows = false }
 
+-- ======== brief 34: the city screens on the skyline towers (docs/detail-notes/b5-features-design.md item 18) ========
+-- Each screen (studio/context's CityScreens, at ContextPlan.SCREENS' rectangles) is a dark LED backing inside a closed
+-- trim frame in its tower's own finish, standing off the tower's face past its slab edges. The screen client draws on
+-- the backing's Front face (BuildNames.CityScreens); the build gives it no light and no SurfaceGui.
+Kit.CityScreen = {
+	-- the unlit backing: matte black, a built-in material
+	Backing = Kit.Palette.Hood,
+	-- the frame members: width in the face plane and depth out from the face
+	Frame = 1,
+	Depth = 1,
+	-- the backing's front face sits this far behind the frame's front face, a reveal seen from afar
+	Inset = 0.25,
+}
+
 -- The food loop's grills (phase 6b1, brief 22 item 7; docs/detail-notes/6b/interfaces.md): the names the Build gives a
 -- grill Part and the food runtime (ServerScriptService.DalbitFood: Tables, Setting) reads. A grill is a Part tagged Tag,
 -- its top face the cooking plane; the Build makes the communal trench's sections such Parts (Zones.Lower.Communal).
