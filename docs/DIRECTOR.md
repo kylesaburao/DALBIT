@@ -45,25 +45,23 @@ context, or one resumed after compaction. To take it on, read this file and
    and the topic docs as the live state needs them.
 2. Run `git log --oneline -10` and `git status`, and compare them with the
    live state.
-3. Restart Rojo and the auto-pull loop from the main checkout at once
-   ([`ops/rojo.md`](ops/rojo.md)), and re-subscribe to each builder's idle
-   notice.
-4. Builders are subagents of this session ("Builders are the director's subagents" above). If the handoff names
-   builder subagents from an earlier director session, start new `builder` subagents under the same names,
-   pointed at the handoff notes in their brief. Older wording, for separate builder sessions only:
-   Don't assume any builder session from the handoff still exists. Names
-   belong to the sessions of their time. Ask the user (`AskUserQuestion`)
-   for the Claude session names of the sessions to delegate to, and which
-   takes which phase. Then confirm each with `ListAgents` (peers are
-   addressed by name; a renamed session keeps its ref) and record the names
-   in `DIRECTOR-HANDOFF.md`. A new builder gets the brief pointer and the
-   corrections since, as a phase start
-   ([`ops/briefs.md`](ops/briefs.md)). Skip asking if the handoff lists the
-   names from this same session and `ListAgents` still shows them.
-5. Don't change the place or the plan to orient. Studio reads are fine,
+3. **Confirm MOONLIGHT and count the test places** (the user, 2026-10-31: "confirms MOONLIGHT mcp is active,
+   and asks how many test place instances are also available. I want the builders to scale with the test
+   place instances"). Call `list_roblox_studios` and confirm MOONLIGHT (placeId `104997607967276`) is
+   connected; if not, ask the user to open it. Then ask the user (`AskUserQuestion`) how many test places
+   are open, and which, and check each by placeId (the ports table in [`ops/rojo.md`](ops/rojo.md)).
+4. Restart Rojo and the auto-pull loop from the main checkout at once, and a serve for each test place named
+   ([`ops/rojo.md`](ops/rojo.md)); the user reconnects each.
+5. **One builder per test place.** Builders are subagents of this session ("Builders are the director's
+   subagents" above): start one `builder` subagent per available test place, named b1, b2 and on, each
+   holding its own test place. Split the live work across them (ask the user the split when the brief doesn't
+   settle it), give each the brief pointer, its test place and port, the other builders' names and roles,
+   and the handoff notes. Record the builders and their places in `DIRECTOR-HANDOFF.md`. When the number of
+   test places changes, add or wind down builders to match.
+6. Don't change the place or the plan to orient. Studio reads are fine,
    through a Sonnet subagent, within the director's access
    ([`ops/place.md`](ops/place.md)).
-6. Pick up the live state's next actions. If the handoff has a pause
+7. Pick up the live state's next actions. If the handoff has a pause
    section, read it first and resume per [`PAUSE.md`](PAUSE.md).
 
 ## The loop
