@@ -1,3 +1,4 @@
+--!strict
 -- Every screen text (docs/ops/rules.md "Screen UI"; README section 15, "House UI kit"): the one way a screen UI client
 -- makes a TextLabel, TextButton or TextBox and sets its words and its look, from ReplicatedStorage.DalbitDisplay
 -- (Kit.Display): every word in LabelFont, in capitals, at one of the spacing system's text sizes, in one of the text
@@ -26,6 +27,14 @@
 --   HudText.ringRole(ring, role, tween?): its ring role, faded over TweenInfo `tween` when given.
 --   HudText.plate(frame, role) -> frame as a glass plate in a plate role (Panel, Solid: Glass at
 --     Plate<Role>Transparency), its GlassEdge line (a UIStroke, returned) at Plate<Role>EdgeTransparency.
+-- Names (frozen tables, for callers to pass instead of writing a name out; a plain string naming one still works):
+--   HudText.Role.<r>: the text roles (Primary, Secondary, Disabled, Inverted);
+--   HudText.Size.<s>: the text sizes (Chip, Label, Title, Message, Control);
+--   HudText.RingRole.<r>: the ring roles (Rest, Lit, Strong, Disabled);
+--   HudText.PlateRole.<r>: the plate roles (Panel, Solid);
+--   HudText.Keep.<k>: the reasons a text keeps its own case (Typed, Track).
+-- Each role name is checked against Kit.Display's TextRoles, RingRoles and PlateRoles when the module loads (a warning
+-- names any Kit doesn't list).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudText. Mirror of studio/player/client/HudText.luau in the project
 -- folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -40,17 +49,57 @@ end
 local HudText = {}
 
 -- the reasons a text keeps its own case
-HudText.Keep = {
+HudText.Keep = table.freeze({
 	Typed = "Typed", -- words a player typed
 	Track = "Track", -- a track's title
+})
+
+-- the text roles (Kit.Display.TextRoles: Text<Role> and Text<Role>Transparency)
+HudText.Role = table.freeze({
+	Primary = "Primary",
+	Secondary = "Secondary",
+	Disabled = "Disabled",
+	Inverted = "Inverted",
+})
+
+-- the text sizes (Kit.Display's <Size>TextSize)
+HudText.Size = table.freeze({
+	Chip = "Chip",
+	Label = "Label",
+	Title = "Title",
+	Message = "Message",
+	Control = "Control",
+})
+
+-- the ring roles (Kit.Display.RingRoles: Ring<Role> and Ring<Role>Transparency)
+HudText.RingRole = table.freeze({
+	Rest = "Rest",
+	Lit = "Lit",
+	Strong = "Strong",
+	Disabled = "Disabled",
+})
+
+-- the plate roles (Kit.Display.PlateRoles: Plate<Role>Transparency and Plate<Role>EdgeTransparency)
+HudText.PlateRole = table.freeze({
+	Panel = "Panel",
+	Solid = "Solid",
+})
+
+-- HudText.new's options (all optional; see the header)
+export type Options = {
+	text: string?,
+	role: string?,
+	size: string?,
+	scaled: boolean?,
+	lines: boolean?,
+	keep: string?,
 }
 
-local FACE = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")])
+local FACE = Font.new(kit("LabelFont"), (Enum.FontWeight :: any)[kit("LabelFontWeight")] :: Enum.FontWeight)
 -- the instance attributes holding its role, its keep reason and its size's name
 local ROLE, KEEP, SIZE = "HudTextRole", "HudTextKeep", "HudTextSize"
--- the text role and size a text takes when its caller names none, and a TextBox hint's role (Kit.Display's TextRoles
--- and text sizes)
-local DEFAULT_ROLE, DEFAULT_SIZE, PLACEHOLDER_ROLE = "Primary", "Chip", "Secondary"
+-- the text role and size a text takes when its caller names none, and a TextBox hint's role
+local DEFAULT_ROLE, DEFAULT_SIZE, PLACEHOLDER_ROLE = HudText.Role.Primary, HudText.Size.Chip, HudText.Role.Secondary
 
 local function roles(list: string): { [string]: boolean }
 	local set = {}
@@ -60,6 +109,21 @@ local function roles(list: string): { [string]: boolean }
 	return set
 end
 local ROLES, RING_ROLES, PLATE_ROLES = roles(kit("TextRoles")), roles(kit("RingRoles")), roles(kit("PlateRoles"))
+
+-- every exported role name is one Kit.Display lists, so a caller passing it gets its look
+local function check(names: { [string]: string }, set: { [string]: boolean }, what: string)
+	for _, name in names do
+		if set[name] ~= true then
+			warn("HudText: " .. what .. " " .. name .. " is not in Kit.Display's list, so passing it fails")
+		end
+	end
+end
+check(HudText.Role, ROLES, "text role")
+check(HudText.RingRole, RING_ROLES, "ring role")
+check(HudText.PlateRole, PLATE_ROLES, "plate role")
+
+-- an instance HudText.show is given without a role of its own (not made by HudText.new) is warned of once
+local roleless = false
 
 local function roleOf(role: string): (Color3, number)
 	assert(ROLES[role], "HudText: no text role " .. tostring(role))
@@ -76,7 +140,7 @@ function HudText.upper(text: string): string
 	return string.upper(text)
 end
 
-local function set(inst: Instance, props, tween: TweenInfo?)
+local function set(inst: Instance, props: { [string]: any }, tween: TweenInfo?)
 	if tween ~= nil then
 		TweenService:Create(inst, tween, props):Play()
 	else
@@ -100,7 +164,20 @@ function HudText.role(inst: Instance, role: string, tween: TweenInfo?)
 end
 
 function HudText.show(inst: Instance, shown: boolean, tween: TweenInfo?)
-	local _, alpha = roleOf(inst:GetAttribute(ROLE) or DEFAULT_ROLE)
+	local role = inst:GetAttribute(ROLE)
+	if type(role) ~= "string" then
+		if not roleless then
+			roleless = true
+			warn(
+				"HudText.show: "
+					.. inst:GetFullName()
+					.. " has no text role (not made by HudText.new); shown as "
+					.. DEFAULT_ROLE
+			)
+		end
+		role = DEFAULT_ROLE
+	end
+	local _, alpha = roleOf(role :: string)
 	set(inst, { TextTransparency = if shown then alpha else 1 }, tween)
 end
 
@@ -111,23 +188,24 @@ function HudText.placeholder(box: TextBox, text: string)
 	box.PlaceholderColor3 = colour:Lerp(kit("Glass"), alpha)
 end
 
-function HudText.new(class: string, parent: Instance?, opts: { [string]: any }?): any
+function HudText.new(class: string, parent: Instance?, opts: Options?): any
 	assert(class == "TextLabel" or class == "TextButton" or class == "TextBox", "HudText: not a text class " .. class)
-	local o = opts or {}
+	local o: Options = if opts ~= nil then opts else {}
 	if o.keep ~= nil then
 		assert(HudText.Keep[o.keep] == o.keep, "HudText: keep needs one of HudText.Keep's reasons")
 	end
-	local t = Instance.new(class)
+	local t: any = Instance.new(class)
 	t.FontFace = FACE
 	t.TextWrapped = false
-	if o.scaled then
+	if o.scaled == true then
 		t.TextScaled = true
 	else
+		local size = if o.size ~= nil then o.size else DEFAULT_SIZE
 		t.TextScaled = false
-		t.TextSize = sizeOf(o.size or DEFAULT_SIZE)
-		t:SetAttribute(SIZE, o.size or DEFAULT_SIZE)
+		t.TextSize = sizeOf(size)
+		t:SetAttribute(SIZE, size)
 	end
-	if o.lines then
+	if o.lines == true then
 		t.LineHeight = kit("LineHeight")
 		t.AutomaticSize = Enum.AutomaticSize.Y
 	end
@@ -135,12 +213,12 @@ function HudText.new(class: string, parent: Instance?, opts: { [string]: any }?)
 		t.BackgroundTransparency = 1
 	end
 	if class == "TextButton" then
-		(t :: any).AutoButtonColor = false -- a button's states are its roles and rings, never Roblox's darkening
+		t.AutoButtonColor = false -- a button's states are its roles and rings, never Roblox's darkening
 	end
 	t:SetAttribute(KEEP, o.keep)
-	HudText.role(t, o.role or DEFAULT_ROLE)
+	HudText.role(t, if o.role ~= nil then o.role else DEFAULT_ROLE)
 	t.Text = ""
-	HudText.text(t, o.text or "")
+	HudText.text(t, if o.text ~= nil then o.text else "")
 	if parent ~= nil then
 		t.Parent = parent
 	end
@@ -149,7 +227,7 @@ end
 
 function HudText.scale(inst: Instance, s: number)
 	local size = inst:GetAttribute(SIZE)
-	assert(size ~= nil, "HudText.scale: not made at a text size")
+	assert(type(size) == "string", "HudText.scale: not made at a text size")
 	local t: any = inst
 	t.TextSize = sizeOf(size) * s
 end
