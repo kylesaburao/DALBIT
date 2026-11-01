@@ -2,7 +2,7 @@
 -- picker's padding to its buttons' rings, the picker's equal-column grid (wrap, scroll, the scrollbar's gutter),
 -- stacked rows, halves and drawn segments, the bottom card's place clear of the open MENU panel at common screen
 -- sizes (the MENU panel placed by SettingsRules.panel, as MenuShell places it), the TABLE FOR N pill's rise over the
--- DESK pill, and the marker's line widths. Run from the repo root:
+-- DESK pill, and the marker's line widths (the chevron's bars in whole px). Run from the repo root:
 --     luau studio/npc/tests/partylayout.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The values below
 -- are the tests' own (the HUD spec's px), not Kit's.
@@ -205,6 +205,20 @@ test("the marker's lines keep their design width up close and draw at least the 
 	near(PartyLayout.stroke(1, 2, 0.5) * 0.5, 2, "the floor on screen")
 	near(PartyLayout.stroke(1.4, 2, 2), 1.4, "the chevron's 1.4 at 2x draws 2.8 px")
 	near(PartyLayout.stroke(1, 2, 0), 1, "no size yet: the design width")
+end)
+
+test("the chevron's bars round up to whole design px and still draw at least the floor", function()
+	-- the chevron's 1.4 design px at the scales that make stroke give 1.4, 4.776 and 41.74 (offsets truncate those)
+	local chevron = 1.4
+	for _, want in { 1.4, 4.776, 41.74 } do
+		local scale = if want > chevron then RING / want else RING / chevron * 1.05
+		near(PartyLayout.stroke(chevron, RING, scale), want, string.format("stroke gives %s", tostring(want)))
+		local px = PartyLayout.barPx(chevron, RING, scale)
+		eq(px, math.floor(px), string.format("%s: whole px", tostring(want)))
+		eq(px >= want, true, string.format("%s: never thinner than the stroke", tostring(want)))
+		eq(px * scale >= RING - 1e-9, true, string.format("%s: at least the floor on screen", tostring(want)))
+	end
+	eq(PartyLayout.barPx(chevron, RING, 0), math.ceil(chevron), "no size yet: the design width, rounded up")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

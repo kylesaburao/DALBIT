@@ -26,6 +26,8 @@
 --       outside top and bottom) and a RowGap between the two
 --   PartyLayout.stroke(design, floor, scale) -> number   a line's width in design px under a UIScale of scale: its
 --       design width, or wider so it draws at least floor screen px
+--   PartyLayout.barPx(design, floor, scale) -> number   a stroke drawn as a Frame's integer offset size: stroke's
+--       width rounded up to whole design px, so the truncating offset never draws it under floor screen px
 -- Types: Grid, Segment.
 -- ModuleScript at ReplicatedStorage.DalbitNpcs.PartyLayout. Mirror of studio/npc/client/PartyLayout.luau in the
 -- project folder.
@@ -132,6 +134,10 @@ function PartyLayout.stroke(design: number, floor: number, scale: number): numbe
 		return design
 	end
 	return math.max(design, floor / scale)
+end
+
+function PartyLayout.barPx(design: number, floor: number, scale: number): number
+	return math.ceil(PartyLayout.stroke(design, floor, scale))
 end
 
 return table.freeze(PartyLayout)
