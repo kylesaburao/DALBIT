@@ -470,7 +470,7 @@ test("direction: a call against the car's way is met on its way back, one its wa
 	eq(h:hall("150", DOWN, 0.5), "B", "A would meet it only after 181")
 end)
 
-test("unassigned while every car is reserved; locked on the first release", function()
+test("an NPC party's call waits unassigned while every car is reserved; locked on the first release", function()
 	local d = bank({ "A", "B" }, { A = "G", B = "181" })
 	eq(d:summon("150", 0), "A")
 	eq(d:summon("181", 0), "B")
@@ -484,6 +484,90 @@ test("unassigned while every car is reserved; locked on the first release", func
 	d:release("A", 61)
 	eq(d:lamp("151", UP), "B", "still B's, though A, nearer, is free now")
 	same(lines(ofKind(d:step(100), "HallServed")), { "HallServed B t=64 151 up" }, "B serves it")
+end)
+
+-- ---------------------------------------------------------------- players win
+local PLAYER = true
+
+test("players win: with every car reserved, a player's hall call takes the nearest reserved car at once", function()
+	local d = bank({ "A", "B" }, { A = "G", B = "181" })
+	eq(d:summon("150", 0), "A")
+	eq(d:summon("181", 0), "B")
+	eq(d:hall("151", UP, 1, PLAYER), "A", "locked to A at once: the cheaper of the two reserved cars")
+	eq(d:state("A").reserved, false, "A's reservation is over")
+	eq(d:state("B").reserved, true, "B stays reserved")
+	eq(d:lamp("151", UP), "A", "the lamp names A")
+	consistent(d, { "A", "B" }, FLOORS)
+	same(lines(d:step(100)), {
+		"Unreserved A t=1 150",
+		"RideStart A t=1 150>151 d=3.5",
+		"RideEnd A t=4.5 151",
+		"DoorsOpening A t=4.5 151 from=0 d=2",
+		"HallServed A t=4.5 151 up",
+		"DoorsOpen A t=6.5 151",
+		"DoorsClosing A t=12.5 151 from=1 d=2",
+		"DoorsClosed A t=14.5 151",
+	}, "the runtime hears A is taken; A answers the call")
+	-- the party whose car was taken summons again: nothing free while A answers, then A once it is idle
+	local e = bank({ "A", "B" }, { A = "G", B = "181" })
+	e:summon("150", 0)
+	e:summon("181", 0)
+	e:hall("151", UP, 1, PLAYER)
+	eq(e:summon("150", 2), nil, "A answers the call, B is reserved: the party waits")
+	e:step(100)
+	eq(e:summon("150", 100), "A", "the party's next car: A, idle again")
+end)
+
+test("players win: an NPC party's call takes no reserved car; a player's press of the same call does", function()
+	local d = bank({ "A", "B" }, { A = "G", B = "181" })
+	d:summon("150", 0)
+	d:summon("181", 0)
+	eq(d:hall("151", UP, 1), "", "a party's call waits")
+	same(lines(d:step(5)), {}, "nothing moves")
+	eq(d:hall("151", UP, 5, PLAYER), "A", "a player presses it: A is taken")
+	eq(#ofKind(d:step(100), "HallServed", "A"), 1, "A serves it")
+end)
+
+test("players win: a firm, occupied or opened reservation is never taken; the call waits for a release", function()
+	local d = bank({ "A", "B", "C" }, { A = "G", B = "150", C = "181" })
+	eq(d:summon("G", 0), "A")
+	eq(d:summon("150", 0), "B")
+	eq(d:summon("181", 0), "C")
+	d:firm("A", 0)
+	d:occupied("B", true)
+	d:open("C", 0)
+	d:step(3)
+	eq(d:hall("151", UP, 3, PLAYER), "", "A is firm, B occupied, C open: the call waits")
+	eq(d:state("A").reserved and d:state("B").reserved and d:state("C").reserved, true, "all three stay reserved")
+	same(lines(d:step(10)), {}, "nothing moves")
+	d:release("A", 10)
+	eq(d:lamp("151", UP), "A", "locked to A on its release")
+	d:summon("G", 20)
+	eq(d:state("A").reserved, false, "busy with the call: not summoned")
+	-- a release ends firmness: summoned again, the car may be taken
+	local e = bank({ "A" })
+	e:summon("150", 0)
+	e:firm("A", 0)
+	e:release("A", 1)
+	e:summon("150", 2)
+	eq(e:hall("181", DOWN, 3, PLAYER), "A", "summoned again after a release: not firm, taken")
+end)
+
+test("players win: a car riding shut to its party's floor is taken; its car call stays a stop (one car)", function()
+	local d = bank({ "A" })
+	eq(d:summon("G", 0), "A")
+	d:car("A", "151", 0)
+	same(lines(d:step(0)), { "RideStart A t=0 G>151 d=5.25" }, "riding shut to its party's floor")
+	eq(d:hall("181", DOWN, 1, PLAYER), "A", "taken while riding")
+	local events = d:step(100)
+	same(lines(ofKind(events, "Unreserved")), { "Unreserved A t=1 G" }, "taken from its ride's start floor")
+	same(lines(ofKind(events, "CarCallServed")), { "CarCallServed A t=5.25 151" }, "it opens at 151, its car call")
+	local hops = {}
+	for _, ev in ofKind(events, "RideStart") do
+		table.insert(hops, ev.from .. ">" .. ev.to)
+	end
+	same(hops, { "151>181" }, "then on to 181")
+	same(lines(ofKind(events, "HallServed")), { "HallServed A t=19 181 down" }, "the call served")
 end)
 
 test("rider keep: no keep while the car holds a locked call; the rider rides on, kept where it ends", function()

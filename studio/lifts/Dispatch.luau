@@ -47,13 +47,22 @@
 -- 0 if it is already there. Ties go to the lower car index. A locked call is never reassigned: another car opening at
 -- the floor does not serve it, and only its car does, as its doors begin to open there. A second call the same way
 -- while the lamp is lit joins it (nothing changes). With every car reserved or kept the call waits unassigned (lamp
--- "") and is locked to a car as soon as one is free.
+-- "") and is locked to a car as soon as one is free, unless a player made it (Players win, below).
+--
+-- Players win. A player's hall call (hall's player true; NPC parties' calls are not) that finds no car free takes a
+-- reserved car at once: the cheapest by the same estimate of those reserved, not firm, not occupied, not kept and with
+-- their doors shut (summoned, or riding to their party's floor). Its reservation ends there (an Unreserved event, so
+-- the runtime finds that party another car) and the call is locked to it; a car call it had (the party's ride up)
+-- stays a stop. A call a player has pressed keeps this right while it waits unassigned, so it takes the first such
+-- car that appears.
 --
 -- Reserving. summon (6a's arrive) takes an idle, empty car with nothing to serve, moves it to a floor with its doors
 -- closed, and reserves it until release: a reserved car takes no hall calls, leaves only for its own car calls (6a's
 -- arrive from another floor: summoned there, it rides to the party's floor with its doors shut), lands at its car
 -- call shut (the call served, the car idle there as if summoned there: it opens only on open), and stays open once
--- opened. Empty repositioning happens only in summon; a hall call never moves a car but by riding.
+-- opened. Empty repositioning happens only in summon; a hall call never moves a car but by riding. A player's hall call
+-- may take a reserved car till the runtime makes its reservation firm (firm: the party is being set in it), after which
+-- only release ends it.
 --
 -- Holds. An NPC ticket holds a car's open doors at its floor (hold, under a key of the caller's: its ticket) until a
 -- time it gives, at most: while any hold is live the doors stay open past their dwell, and a closing door reopens for a
@@ -72,9 +81,10 @@
 -- called is never kept for: the car stops, dwells and goes on.
 --
 --   Dispatch.new(cfg, carIds, homeFloors)  -- carIds: the cars' ids in index order; homeFloors[id]: its floor key
---   Dispatch.hall(d, floor, dir, now)      -- the bank's call button for way dir (1 up, -1 down; one the floor
---                                          -- offers, else an error); returns the car it is locked to or served by
---                                          -- at once, "" while unassigned
+--   Dispatch.hall(d, floor, dir, now, player?)  -- the bank's call button for way dir (1 up, -1 down; one the floor
+--                                          -- offers, else an error); player true for a player's press (Players
+--                                          -- win); returns the car it is locked to or served by at once, "" while
+--                                          -- unassigned
 --   Dispatch.car(d, id, floor, now)        -- the HUD's floor button (the car's own floor: reopens or holds the doors)
 --   Dispatch.doorOpen(d, id, now)          -- the HUD's open button: opens a closed car, holds or reopens the doors
 --   Dispatch.doorClose(d, id, now)         -- the HUD's close button: cuts the dwell down to cfg.doorTime
@@ -84,7 +94,8 @@
 --                                          -- doors are open there for it (opening, open), else nil
 --   Dispatch.summon(d, floor, now)         -- an idle empty car moved to floor, reserved; or nil when none is free
 --   Dispatch.open(d, id, now)              -- opens a (summoned) car's doors
---   Dispatch.release(d, id, now)           -- ends the reservation; an open car's dwell restarts
+--   Dispatch.firm(d, id, now)              -- the reserved car's reservation is firm: no hall call takes it
+--   Dispatch.release(d, id, now)           -- ends the reservation (firm or not); an open car's dwell restarts
 --   Dispatch.occupied(d, id, bool)         -- whether anyone is inside (the runtime counts the Cab's riders)
 --   Dispatch.aboard(d, id, bool, now)      -- whether a player is inside (the rider keep's; false ends it)
 --   Dispatch.loading(d, id, bool, now)     -- whether the ride's arrival is not yet ready for its doors (Loading)
@@ -124,6 +135,8 @@
 --   HallServed   { floor, dir }              the hall lamp at floor for way dir goes out (its car began to open there,
 --                                            or a car standing open there took it at once)
 --   Strand       { floor }                   the rider keep ran out with a player aboard: set them out in floor's hall
+--   Unreserved   { floor }                   a player's hall call took the reserved car (Players win), standing or
+--                                            riding from floor: its reservation is over
 local Dispatch = {}
 Dispatch.__index = Dispatch
 
@@ -155,6 +168,7 @@ type Car = {
 	arrived: boolean,
 	openedAt: number,
 	reserved: boolean,
+	firm: boolean,
 	cut: boolean,
 	reopens: number,
 	ride: Ride?,
@@ -172,6 +186,7 @@ type Data = {
 	cars: { Car },
 	byId: { [string]: Car },
 	halls: { [number]: { [number]: number } },
+	urgent: { [number]: { [number]: boolean } },
 	answered: { [number]: { [number]: number } },
 	out: { Event },
 	t: number,
@@ -214,6 +229,7 @@ Dispatch.EVENTS = table.freeze({
 	"CarCallServed",
 	"HallServed",
 	"Strand",
+	"Unreserved",
 })
 Dispatch.DOORS = table.freeze({ "Closed", "Opening", "Open", "Closing" })
 
@@ -266,6 +282,8 @@ function Dispatch.new(cfg: Cfg, carIds: { string }, homeFloors: { [string]: stri
 		-- the hall lamps by way (1 up, -1 down): floor position -> index of the car the call is locked to, or 0
 		-- unassigned; absent when not lit
 		halls = { [1] = {}, [-1] = {} },
+		-- the lit hall calls a player pressed, by way: floor position -> true till served (Players win)
+		urgent = { [1] = {}, [-1] = {} },
 		-- the served calls by way: floor position -> index of the car that served the call there, from serving it till
 		-- its doors begin to close (shown)
 		answered = { [1] = {}, [-1] = {} },
@@ -308,6 +326,7 @@ function Dispatch.new(cfg: Cfg, carIds: { string }, homeFloors: { [string]: stri
 			arrived = false, -- the doors opened at the end of a ride, and have not begun to close since
 			openedAt = 0, -- when the doors last opened fully
 			reserved = false,
+			firm = false, -- the reservation is firm: no player's hall call takes it
 			cut = false, -- doorClose pressed while opening: the dwell will be cut
 			reopens = 0, -- blocked reopens in this closing
 			ride = nil, -- { from, to, t0, duration } while riding
@@ -567,6 +586,7 @@ end
 function Dispatch._answer(self: Dispatcher, car: Car, way: number)
 	local i = car.idx
 	self.halls[way][i] = nil
+	self.urgent[way][i] = nil
 	self.answered[way][i] = car.n
 	self:_emit(EVENT.HallServed, car, { floor = self.floors[i], dir = way })
 	car.dir = self:_turn(self:_stopsOf(car), i, car.dir, way)
@@ -711,17 +731,41 @@ function Dispatch._placeHall(self: Dispatcher, f: number, way: number): string
 			return car.id
 		end
 	end
-	local best, cost = nil, math.huge
+	local best = self:_cheapest(f, way, false)
+	if best == nil and self.urgent[way][f] == true then
+		best = self:_cheapest(f, way, true)
+		if best ~= nil then
+			best.reserved = false -- Players win: the party's reservation is over
+			self:_emit(EVENT.Unreserved, best, { floor = self.floors[best.idx] })
+		end
+	end
+	self.halls[way][f] = if best ~= nil then best.n else 0
+	return if best ~= nil then best.id else ""
+end
+
+-- whether a player's hall call may take the reserved car: not firm, empty, not kept, its doors shut (Players win)
+function Dispatch._takeable(self: Dispatcher, car: Car): boolean
+	return car.reserved
+		and not car.firm
+		and not car.occupied
+		and not self:_kept(car)
+		and DOORS[car.state] == DOOR.Closed
+end
+
+-- the cheapest car for the hall call at floor position f, way (ties to the lower index): of the cars neither reserved
+-- nor kept, or with taking, of the reserved cars a player's call may take; nil when there is none
+function Dispatch._cheapest(self: Dispatcher, f: number, way: number, taking: boolean): Car?
+	local best: Car?, cost = nil, math.huge
 	for _, car in self.cars do
-		if not car.reserved and not self:_kept(car) then
+		local free = if taking then self:_takeable(car) else not car.reserved and not self:_kept(car)
+		if free then
 			local c = self:_eta(car, f, way)
 			if c < cost then
 				best, cost = car, c
 			end
 		end
 	end
-	self.halls[way][f] = if best then best.n else 0
-	return if best then best.id else ""
+	return best
 end
 
 -- every unassigned hall call looks again for a car
@@ -783,12 +827,19 @@ function Dispatch._way(self: Dispatcher, f: number, dir: number): number
 	return dir
 end
 
-function Dispatch.hall(self: Dispatcher, floor: string, dir: number, now: number): string
+function Dispatch.hall(self: Dispatcher, floor: string, dir: number, now: number, player: boolean?): string
 	local f = self:_floor(floor)
 	local way = self:_way(f, dir)
 	self:_settle(now)
 	local n = self.halls[way][f]
-	local id = if n == nil then self:_placeHall(f, way) elseif n == 0 then "" else self.cars[n].id
+	if player == true then
+		self.urgent[way][f] = true
+	end
+	-- a new call is placed; an unassigned one looks again when a player presses it (it may take a reserved car now)
+	local id = if n == nil or (n == 0 and player == true)
+		then self:_placeHall(f, way)
+		elseif n == 0 then ""
+		else self.cars[n].id
 	self:_settle(now)
 	return id
 end
@@ -868,7 +919,7 @@ end
 function Dispatch.summon(self: Dispatcher, floor: string, now: number): string?
 	local f = self:_floor(floor)
 	self:_settle(now)
-	local best, cost = nil, math.huge
+	local best: Car?, cost = nil, math.huge
 	for _, car in self.cars do
 		if car.state == STATE.Idle and not car.reserved and not car.occupied and not self:_busy(car) then
 			local c = if car.idx == f then 0 else self:_rideBetween(car.idx, f)
@@ -877,11 +928,19 @@ function Dispatch.summon(self: Dispatcher, floor: string, now: number): string?
 			end
 		end
 	end
-	if not best then
+	if best == nil then
 		return nil
 	end
-	best.idx, best.dir, best.reserved = f, 0, true
+	best.idx, best.dir, best.reserved, best.firm = f, 0, true, false
 	return best.id
+end
+
+function Dispatch.firm(self: Dispatcher, id: string, now: number)
+	local car = self:_car(id)
+	self:_settle(now)
+	if car.reserved then
+		car.firm = true
+	end
 end
 
 function Dispatch.open(self: Dispatcher, id: string, now: number)
@@ -896,6 +955,7 @@ end
 function Dispatch.release(self: Dispatcher, id: string, now: number)
 	local car = self:_car(id)
 	self:_settle(now)
+	car.firm = false
 	if car.reserved then
 		car.reserved = false
 		if car.state == STATE.Open then
