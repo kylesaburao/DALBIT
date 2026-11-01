@@ -85,8 +85,14 @@ Read at: main `33c2de3b` (bugs 3, 6, 7, 8 at `d90b9856`; the commits between tou
   `studio/build/Kit.luau:5400-5403` (`SpotSpacing` 4, `SpotInset` 2, `AgentRadius` 2); `LifeSeek.luau:52-66`
   (regroup with `setWants`). No offline gate covers wait spots, posts, pit spots or regroup points.
 - **Owner:** b1 (studio/npc, DalbitCeleb). The pit spot values are `Kit.ClubLife` (b4 agrees).
-- **Proposed fix:** see the question.
-- **Ruling:** pending.
+- **Proposed fix:** fix the four likely causes: no shared lift wait spots (extra guests stand in a second row
+  behind the door's spots); the lower servers spread along their post strip or get their own spots, and
+  `LifePlaces.place` warns when it falls back to an unchecked slot; pit spots kept further in from the pit's edge
+  (`SpotInset` at least the agent radius plus a voxel, or spots the walker rejects dropped); guards follow their stars
+  when regrouping (`Visit.withGuards`), with the regroup test extended to the largest visit. The next test-place run
+  checks the four warnings are gone.
+- **Ruling (the user, 2026-10-31):** "Fix all four likely causes" (the recommended option). Owner b1; the pit spot
+  value with b4.
 
 ## 4. YOU and TABLE limits count only in-progress orders (brief 22 item 46)
 
@@ -133,7 +139,9 @@ Read at: main `33c2de3b` (bugs 3, 6, 7, 8 at `d90b9856`; the commits between tou
 - **Proposed fix:** on RELEASE, for each of the room's tables, end the desk's holds there (clears the lead) and drop
   the booker's place there through a new `Setting.unassign(key, player)` (Setting.leave's per-table part, without
   marking the place checked, so a still-seated booker isn't left with a "checked" place).
-- **Ruling:** pending.
+- **Ruling (the user, 2026-10-31):** "Release clears it" (the recommended option): releasing ends the booker's hold
+  and their place at every table in that room, as if they had never sat there; a booker still seated can sit and
+  order again normally.
 
 ## 7. A held photocard clips into the arm (brief 23 item 14)
 
@@ -146,8 +154,9 @@ Read at: main `33c2de3b` (bugs 3, 6, 7, 8 at `d90b9856`; the commits between tou
   `... * CFrame.Angles(g.tilt, 0, 0) * CFrame.new(0, g.up, 0)`); `Kit.luau:11229` (out 0.1, up 0.4, tilt 15);
   `CelebRuntime.luau:218-230` (`hold` only welds).
 - **Owner:** b1 (DalbitCeleb).
-- **Proposed fix:** see the question.
-- **Ruling:** pending.
+- **Proposed fix:** the card hangs from the fingers in front of the hand, face out, clear of the arm (flip the `up`
+  term to point away from the arm and raise `out` past the hand's half depth); the arm stays as it is, no upload.
+- **Ruling (the user, 2026-10-31):** "Move it out of the arm" (the recommended option), no hold-out arm pose.
 
 ## 8. The STAFF panel's VISIT chips do nothing (brief 23 item 15)
 
@@ -162,8 +171,12 @@ Read at: main `33c2de3b` (bugs 3, 6, 7, 8 at `d90b9856`; the commits between tou
   (`R.visit` returns the action), `:177-191` (`sendHome` keeps the visit); `CelebRules.luau:196-198` (`canStart`);
   `Kit.luau:11191` (`Overlap = 2`); `LifeParties.luau:268` (`R.gone`); `LifeController.luau:172-186` (waits for a table).
 - **Owner:** b1 (DalbitCeleb) for the count; b5 (studio/sky: Sky.server and the panel) for showing the reason.
-- **Proposed fix:** see the question.
-- **Ruling:** pending.
+- **Proposed fix:** a visit sent home or leaving frees its slot at once (`canStart` counts only visits not going
+  home), and the panel shows a short reason when a press is refused or the visit waits for a table.
+- **Ruling (the user, 2026-10-31):** "Raise the limit to 3, show the reason, AND free slot on leave" (the user's own
+  answer, combining the options): `Kit.Celeb` `Overlap` 3; a visit sent home or leaving frees its slot at once; the
+  staff panel shows the reason for a refused press or a visit waiting for a table. Owners b1 (DalbitCeleb: the count
+  and `Overlap`) and b5 (studio/sky: Sky.server passes the answer on, the panel shows it).
 
 ## 9. Console error: asset 203785492 "has the wrong type" (TestPlace4's Play run)
 
@@ -173,4 +186,4 @@ Read at: main `33c2de3b` (bugs 3, 6, 7, 8 at `d90b9856`; the commits between tou
   `docs/detail-notes/5c1.md:155-157`; no match for `203785492` anywhere under `studio/` or `plans/` at `33c2de3b`.
 - **Owner:** none.
 - **Proposed fix:** none; close as known. Keep README's console-errors note.
-- **Ruling:** pending.
+- **Ruling (the user, 2026-10-31):** "Close as not ours" (the recommended option). Closed; no fix.
