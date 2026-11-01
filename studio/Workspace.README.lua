@@ -1675,8 +1675,9 @@ ECLIPSE           The one exception to slow and small, inside the club
                   frame time and drifts toward
                   workspace:GetServerTimeNow(), so every player sees about
                   the same show. The rig's Cue attribute (Music, Scan,
-                  Strobe, Hold, Off) is phase 6's hook for DJ and staff
-                  control. Parts are anchored and move by CFrame from the
+                  Strobe, Hold, Off) is the hook for DJ and staff control;
+                  the staff's LIGHTS cues set it on each client (ECLIPSE
+                  LIGHTS). Parts are anchored and move by CFrame from the
                   rest pose the server keeps, so nothing replicates and the
                   snapshot stays stable.
 ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
@@ -1927,6 +1928,38 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   drop, dark on the gap beat and full on the drop), never
                   under the level's DjFloor, in the accent only DjAccentBeats
                   from a drop; at Normal it stays as built.
+ECLIPSE LIGHTS    The staff's LIGHTS cues (b4 features design item 1),
+                  on the STAFF panel's LIGHTS row (the sky panel's), which
+                  calls ServerScriptService.DalbitClub.ClubLights.request
+                  with a kind (ClubLightsNames.KINDS, in the row's order):
+                  BLACKOUT DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO,
+                  CONFETTI. They work on event nights too. ClubLights
+                  publishes the cue on ReplicatedStorage.ClubLife as
+                  LightsKind, LightsAt and LightsUntil (server time; Until
+                  is At plus ClubLightsConfig.Span); a new cue replaces the
+                  one running and AUTO clears it. A kind that isn't one is
+                  refused (false, no warning). On each client ClubLightsRig
+                  (ReplicatedStorage.DalbitClub, RunContext Client) shows it
+                  through ClubLightsRules, and is the only runtime writer of
+                  the rig's Cue: BLACKOUT DROP sets Off until the next
+                  mapped drop's lead (CueLead and DropMargin 0.15 s before
+                  it), then Music, so ClubRig's drop fires everything at
+                  once; with no drop ahead (or no cue map) it gives up after
+                  32 s. STROBE BURST sets Strobe for 4 s (ClubRig keeps the
+                  3-a-second cap; with reduce motion the strobes glow steady
+                  as under any Strobe). LASER SWEEP sets the local player's
+                  ClubLightsSweep for 8 bars at the track's tempo (15 s with
+                  none): RaveRig runs at Rave at least and every laser group
+                  lights and sweeps in unison (one swing, tilt and period,
+                  each group in its place); with reduce motion RaveRig stays
+                  at Normal. FOG BLAST blows each haze machine's nozzle
+                  emitter at FogRate 30 a second, FogSpeed 4 studs a second,
+                  for 6 s, then its own rate again. CONFETTI fires the
+                  confetti burst once (within 1 s of its At) through
+                  ClubLightsRig's burst hook, which ClubBlasts fills; until
+                  then it warns once. When a cue ends the rig's Cue goes
+                  back to Music; a rig streaming back in takes the running
+                  cue again on the next frame.
 City lights       CityLights (ReplicatedStorage.DalbitSky, RunContext
 (phase 5d)        Client; DECISIONS 5d-5, 5d-24) wakes the skyline's lit
                   floors (section 16) by the ClockTime SkyCycle shows, so
