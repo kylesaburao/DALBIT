@@ -11387,19 +11387,28 @@ do
 		-- builder2's FoodRules.layPieces (the grill tables' rule), as TableItems entries under
 		-- Workspace.DalbitFood/Tables/<key>, so Eat's pick, sip, pour and toast reach them
 		Lay = {
-			-- where at the seat: the top in front of it (a counter, a table, a low table), found by looking down ahead of
-			-- the seat from Over above its top, every Step studs out to Reach, past solid parts only (a prop is no top):
-			-- the highest surface there above the seat's own top; the item stands past the top's near edge by its own
-			-- width (FoodModels.footprint), at most at the top's middle; several stand side by side along the top, a
-			-- width apart, clear of what is there. The items with no place there (a seat with no such top: a lounger, a
-			-- sofa) go to builder2's SeatServe.lay (Kit.Food.Table.SeatTop)
+			-- where at the seat: the top in front of it (a counter, a table, a low table), found by looking down along a
+			-- way from the seat from Over above its top, every Step studs out to Reach, past solid parts only (a prop is
+			-- no top): the highest surface of the first thing there above the seat's own top. The way is the seat's
+			-- facing where the widest item stands wholly on that top; else, of the ways turned up to Fan either side,
+			-- FanStep apart, the one whose place for it is nearest, then the middle of the ways onto that top
+			-- (BarRules.spots: a booth's corner seat, a banquette's seat between two tables). The item stands past the
+			-- top's near edge by its own width (FoodModels.footprint), at most at the top's middle; several stand side by
+			-- side across the way, a width apart, wholly on the top and clear of what is there, in rows further along
+			-- while one is full. The items with no place there (a seat with no such top: a lounger, a sofa) go to
+			-- builder2's SeatServe.lay (Kit.Food.Table.SeatTop)
 			Over = Plan.COUNTER_Z - Plan.SEAT_Z,  -- a bar counter over the lowest seat, so a counter's top is under the cast
-			Reach = Plan.TABLE_DEPTH,             -- a table's depth: the top a diner eats at is within it
+			Reach = Plan.BOOTH / 2,               -- half a U booth: its corner seats reach the booth's table
 			Step = 0.25,                          -- a quarter stud: finer than any top's edge
+			Fan = 60,                             -- degrees: a banquette's seat between two tables, or a booth's corner
+			                                      -- seat, has its table within this of its facing
+			FanStep = 5,                          -- degrees between the ways tried: a round table's middle within half
+			                                      -- of it
 			Slots = 6,                            -- side-by-side places tried along the top (either way of the middle)
 		},
 		-- the DALBIT CHAMPAGNE TOWER (decisions 34, 73): delivered to a VIP booth, it stands on the booth's table (the
-		-- Attachment PlaceName at its top's centre, built with the booth) as a pyramid of coupes on a tray; the guest
+		-- Attachment PlaceName on its top toward the open end, built with the booth; the table's bottle service keeps
+		-- off its Footprint) as a pyramid of coupes on a tray; the guest
 		-- who ordered it gets the POUR prompt (shown to them alone: TowerClient); pouring hands a coupe to everyone
 		-- seated in the booth and the orderer, and starts the group toast with them (builder2's Toast.start, kind Kind,
 		-- key the seat's table key), whose ToastDone 6c pays on. Nowhere with a PlaceName, it stands at the seat's place
@@ -11512,6 +11521,12 @@ do
 		claim(Kit.Celeb.Prompts[action].key, "Kit.Celeb.Prompts." .. action)
 	end
 	claim(B.Tower.Prompt.key, "Kit.Bars.Tower.Prompt")
+	-- the tower's footprint on a top: its tray's brass rim's radius (BarModels.tower: BarRules.tower's trayR, out to the
+	-- foot tier's corner coupes' rims, then the tray's Margin and Rim), which a VIP booth table's props keep off
+	-- (Props.offFootprint); a value here as the Build has no BarRules (DalbitBars/tests/rules.luau asserts the two agree)
+	local TW, C = B.Tower, B.Coupe
+	TW.Footprint = (TW.Tiers - 1) * (2 * C.BowlR + TW.Gap) / 2 * math.sqrt(2) + C.BowlR + TW.Tray.Margin + TW.Tray.Rim
+	assert(TW.Footprint <= Plan.BOOTH_TABLE_HALF, "Kit.Bars.Tower: the tower is wider than a VIP booth's table")
 end
 
 -- ======================================================================================================

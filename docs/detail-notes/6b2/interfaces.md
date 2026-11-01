@@ -201,7 +201,9 @@ against them in its offline tests.
    Tables/<key>, made by TableItems.table(Tables, key, nil) (no Centre, so each entry is near or
    far by its own Pivot), naming its seat, spaced by FoodModels.footprint(kind, cutKind, count);
    an item with no rule is warned about. Where: on the top in front of the seat (BarRules.spots,
-   Kit.Bars.Lay); the pieces with no place there go to builder2's
+   Kit.Bars.Lay; turned to the seat's own furniture's table where none is squarely ahead: a
+   booth's corner seat, a banquette's seat between two tables); the pieces with no place there go
+   to builder2's
    ServerScriptService.DalbitFood.SeatServe.lay(key, seat, pieces) -> laid, handed, left, the
    one owner of laying away from the top in front (the nearest top within reach measured from
    the floor, the first glass handed to the diner, the rest at the place's tablet,
