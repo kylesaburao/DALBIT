@@ -1,3 +1,4 @@
+--!strict
 -- The outdoor lights and the Sky Garden's day and night sounds on the day (phase 5o; docs/detail-notes/5o-atmos/
 -- design.md), on each client, by the sky's ClockTime (set on this client by SkyCycle, so a staff cue and its ease carry
 -- them), with the lit rule CityLights uses (SkyLit).
@@ -19,49 +20,54 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local read = require(script.Parent:WaitForChild("SkyRead"))
-local SkyLit = require(script.Parent:WaitForChild("SkyLit"))
+local N = require("./SkyNames")
+local read = require("./SkyRead")
+local SkyLit = require("./SkyLit")
 
-local v = read(ReplicatedStorage:WaitForChild("SkySync"))
+local v = read(ReplicatedStorage:WaitForChild(N.Inst.SkySync))
 local DN = v.DayNight
 local hours = SkyLit(v.Sun)
-local sunset = v.Sun.set
-local OFF_MATERIAL = Enum.Material[DN.Off.Material]
+local sunset: number = v.Sun.set
+local OFF_MATERIAL = Enum.Material:FromName(DN.Off.Material) :: Enum.Material
 local NEON = Enum.Material.Neon
-local DAY, NIGHT = "day", "night" -- a fader's DayNight.sound attribute (Kit.Atmosphere.DayNight)
 
 -- ---------------------------------------------------------------- lights
-local parts = {} -- part -> {at, lights = {Light}, neon = {material, color, reflectance} or nil, on}
+type Neon = { material: Enum.Material, color: Color3, reflectance: number }
+type PartItem = { at: number, lights: { Light }, neon: Neon?, on: boolean? }
+local parts: { [BasePart]: PartItem } = {}
 
-local function showPart(part, item, on)
+local function showPart(part: BasePart, item: PartItem, on: boolean)
 	item.on = on
 	for _, l in item.lights do
 		l.Enabled = on
 	end
-	if item.neon then
-		part.Material = if on then item.neon.material else OFF_MATERIAL
-		part.Color = if on then item.neon.color else DN.Off.Color
-		part.Reflectance = if on then item.neon.reflectance else DN.Off.Reflectance
+	local neon = item.neon
+	if neon ~= nil then
+		part.Material = if on then neon.material else OFF_MATERIAL
+		part.Color = if on then neon.color else DN.Off.Color
+		part.Reflectance = if on then neon.reflectance else DN.Off.Reflectance
 	end
 end
 
-local function addPart(part)
-	if parts[part] or not part:IsA("BasePart") then
+local function addPart(part: BasePart)
+	if parts[part] ~= nil then
 		return
 	end
 	local at = part:GetAttribute(DN.attribute)
-	local lights = {}
+	local lights: { Light } = {}
 	for _, c in part:GetChildren() do
 		if c:IsA("Light") then
 			table.insert(lights, c)
-			at = at or DN.kinds[c.Name]
+			if at == nil then
+				at = DN.kinds[c.Name]
+			end
 		end
 	end
 	if type(at) ~= "number" then
 		warn("DayNight: " .. part:GetFullName() .. " has no " .. DN.attribute .. " and no light of a known kind")
 		return
 	end
-	local item = { at = at, lights = lights, on = nil }
+	local item: PartItem = { at = at, lights = lights, on = nil }
 	if part.Material == NEON then
 		item.neon = { material = part.Material, color = part.Color, reflectance = part.Reflectance }
 	end
@@ -70,53 +76,65 @@ local function addPart(part)
 end
 
 -- ---------------------------------------------------------------- sounds
-local faders = {} -- fader -> {day = whether it plays by day, level = its own volume, on, tween}
+type FaderItem = { day: boolean, level: number, fadeS: number, on: boolean?, tween: Tween? }
+local faders: { [AudioFader]: FaderItem } = {}
 
-local function setFader(fader, item, on, ease)
+local function setFader(fader: AudioFader, item: FaderItem, on: boolean, ease: boolean)
 	item.on = on
-	if item.tween then
-		item.tween:Cancel()
+	local running = item.tween
+	if running ~= nil then
+		running:Cancel()
 		item.tween = nil
 	end
 	local target = if on then item.level else 0
 	if ease then
-		item.tween = TweenService:Create(fader, TweenInfo.new(item.fadeS), { Volume = target })
-		item.tween:Play()
+		local tween = TweenService:Create(fader, TweenInfo.new(item.fadeS), { Volume = target })
+		item.tween = tween
+		tween:Play()
 	else
 		fader.Volume = target
 	end
 end
 
-local function addFader(fader)
-	if faders[fader] or not fader:IsA("AudioFader") then
+local function addFader(fader: AudioFader)
+	if faders[fader] ~= nil then
 		return
 	end
 	local sound = fader:GetAttribute(DN.sound)
-	if sound ~= DAY and sound ~= NIGHT then
-		return
+	if sound ~= N.DaySound.day and sound ~= N.DaySound.night then
+		return -- a tagged fader for neither time: not the day's to play
 	end
-	local item = { day = sound == DAY, level = fader.Volume, fadeS = fader:GetAttribute(DN.fade) or 0, on = nil }
+	local fadeS = fader:GetAttribute(DN.fade)
+	local item: FaderItem = {
+		day = sound == N.DaySound.day,
+		level = fader.Volume,
+		fadeS = if type(fadeS) == "number" then fadeS else 0,
+		on = nil,
+	}
 	faders[fader] = item
 	-- night is lit from sunset to its mirror, the sunrise
 	setFader(fader, item, hours.lit(sunset, Lighting.ClockTime) ~= item.day, false)
 end
 
 -- ---------------------------------------------------------------- both
-local function add(inst)
+local function add(inst: Instance)
 	if inst:IsA("BasePart") then
 		addPart(inst)
-	else
+	elseif inst:IsA("AudioFader") then
 		addFader(inst)
 	end
 end
 
-local function remove(inst)
-	parts[inst] = nil
-	local item = faders[inst]
-	if item and item.tween then
-		item.tween:Cancel()
+local function remove(inst: Instance)
+	if inst:IsA("BasePart") then
+		parts[inst] = nil
+	elseif inst:IsA("AudioFader") then
+		local item = faders[inst]
+		if item ~= nil and item.tween ~= nil then
+			item.tween:Cancel()
+		end
+		faders[inst] = nil
 	end
-	faders[inst] = nil
 end
 
 local function update()
@@ -139,6 +157,17 @@ end
 for _, inst in CollectionService:GetTagged(DN.tag) do
 	add(inst)
 end
-CollectionService:GetInstanceAddedSignal(DN.tag):Connect(add)
-CollectionService:GetInstanceRemovedSignal(DN.tag):Connect(remove)
-Lighting:GetPropertyChangedSignal("ClockTime"):Connect(update)
+local connections: { RBXScriptConnection } = {
+	CollectionService:GetInstanceAddedSignal(DN.tag):Connect(add),
+	CollectionService:GetInstanceRemovedSignal(DN.tag):Connect(remove),
+	Lighting:GetPropertyChangedSignal("ClockTime"):Connect(update),
+}
+-- this script's connections end with it
+table.insert(
+	connections,
+	script.Destroying:Connect(function()
+		for _, c in connections do
+			c:Disconnect()
+		end
+	end)
+)
