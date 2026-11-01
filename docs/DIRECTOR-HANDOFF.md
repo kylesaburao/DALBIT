@@ -17,9 +17,11 @@ user asks the director to stop, or before the session ends or compacts.
 - **Builders b1 to b6 running** as the director's background `builder` subagents, restarted from their
   `docs/builders/<name>.md`, with the unattended rules and each other's ids. A new director starts fresh ones.
 - **Held for the user:** none yet.
-- **Machine lock to 2x cores (the user, 2026-11-01: "Increase machine gate lock to 2x cpu cores"):** sent to b6. The
-  director's reading: `machine_lock.py` becomes a shared budget of 2 × cpu_count slots (36 here); the gate's analyze
-  and a full run each claim ANALYZE_WORKERS slots, so two heavy runs share the machine instead of queuing.
+- **Machine lock becomes a thread pool (the user, 2026-11-01: "What I intended was MAX_CPU_CORES - 2 parallel
+  "threads" could be happening at the same time, instead of an insane 1 thread at a given time"; it corrects their
+  earlier "Increase machine gate lock to 2x cpu cores"):** sent to b6. One machine-wide pool of cores − 2 slots
+  (16 here); each heavy process (luau-lsp worker, suite subprocess) takes one; full runs run suites in parallel; gates
+  share the pool instead of queuing.
 - **b5:** b5-34 (brief 34, bug 8's panel) on main at 8e9f773c after its TestPlace5 Play run (7/7 pass, a new
   Sonnet playtest agent), full suite 114/114, gate pass. Now on section-4 branches.
 - **b2 (brief 31):** 6b3-b2 integration pass at local b2c8505a (jobsany, main, Soban fix, FoodMeat 2→0; targeted
