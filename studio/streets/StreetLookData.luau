@@ -1,3 +1,4 @@
+--!strict
 -- The street pedestrians' looks as data (phases 5o and 5q): 32 outdoor looks for the ground district at dusk, in NpcLooks' Look
 -- shape (skin, the six body scales and Roblox-made catalogue items, each id beside its catalogue name), with a pair of
 -- layered shoes and each look's intent: its intended appearance in one line, what its captures are judged against.
@@ -19,223 +20,320 @@
 -- Mirror of studio/streets/StreetLookData.luau in the project folder.
 local StreetLookData = {}
 
--- a skin colour: Color3 in Roblox, its channels off it (the offline tests)
-local rgb = if Color3
-	then Color3.fromRGB
-	else function(r: number, g: number, b: number)
-		return table.freeze({ R = r / 255, G = g / 255, B = b / 255 })
-	end
+-- A skin colour's channels (Color3's in Roblox, a plain stand-in off it).
+export type Rgb = { R: number, G: number, B: number }
+-- A Roblox-made catalogue item: its asset id, catalogue name and slot kind (KIND).
+export type Item = { id: number, name: string, kind: string }
+-- A layered shoe pair: its left and right assets.
+export type Shoes = { left: Item, right: Item }
+-- The six body scales (depth follows width).
+export type Scales = {
+	height: number,
+	width: number,
+	depth: number,
+	head: number,
+	proportion: number,
+	bodyType: number,
+}
+export type Body = { Torso: Item, LeftArm: Item, RightArm: Item, LeftLeg: Item, RightLeg: Item }
+-- A presentation's head and body.
+export type Build = { head: Item, body: Body }
+-- A presentation's shared scales: head, proportion and body type.
+export type Shape = { head: number, proportion: number, bodyType: number }
+-- A look (NpcLooks' Look shape, with its role and intent).
+export type Look = {
+	name: string,
+	role: string?, -- a shopkeeper's: its shop's kind (SHOP)
+	skin: Rgb,
+	scales: Scales,
+	head: Item,
+	body: Body,
+	face: Item,
+	layered: { Item },
+	hair: Item,
+	accessories: { Item },
+	shoes: Shoes?,
+	garments: { string },
+	intent: string,
+}
+-- A look as written below (look() adds its build's head and body).
+export type Spec = {
+	name: string,
+	role: string?,
+	skin: Rgb,
+	scales: Scales,
+	face: Item,
+	layered: { Item },
+	hair: Item,
+	accessories: { Item }?,
+	shoes: Shoes?,
+	garments: { string }?,
+	intent: string,
+}
 
-local function item(id: number, name: string, kind: string)
-	return table.freeze({ id = id, name = name, kind = kind })
+-- a skin colour: Color3 in Roblox, its channels off it (the offline tests). Which one depends on where it runs, so
+-- the cast names the shape both share (Rgb's channels).
+local rgb = (
+	if Color3 ~= nil
+		then Color3.fromRGB
+		else function(r: number, g: number, b: number): Rgb
+			return table.freeze({ R = r / 255, G = g / 255, B = b / 255 }) :: Rgb
+		end
+) :: (number, number, number) -> Rgb
+
+-- The item kinds the looks use (NpcLooks' slot kinds: its classic head, face and pants, the hair, the body parts' and
+-- the layered and rigid accessories' kinds).
+local KIND = table.freeze({
+	BACK = "Back",
+	CLASSIC_FACE = "ClassicFace",
+	CLASSIC_HEAD = "ClassicHead",
+	CLASSIC_PANTS = "ClassicPants",
+	DRESS_SKIRT = "DressSkirt",
+	FACE = "Face",
+	HAIR = "Hair",
+	HAT = "Hat",
+	JACKET = "Jacket",
+	LEFT_ARM = "LeftArm",
+	LEFT_LEG = "LeftLeg",
+	LEFT_SHOE = "LeftShoe",
+	PANTS = "Pants",
+	RIGHT_ARM = "RightArm",
+	RIGHT_LEG = "RightLeg",
+	RIGHT_SHOE = "RightShoe",
+	SHIRT = "Shirt",
+	SWEATER = "Sweater",
+	TORSO = "Torso",
+	T_SHIRT = "TShirt",
+})
+
+-- The enterable shops' kinds (DistrictPlan SHOPS), each its keeper's role.
+local SHOP = table.freeze({
+	FLOWER = "flower shop",
+	PHONE = "phone repair",
+	CONVENIENCE = "convenience store",
+	NOODLE = "noodle bar",
+	BOOK = "bookshop",
+	TEA = "tea shop",
+	BOUTIQUE = "boutique",
+})
+
+-- The Part garments the keepers wear (Garments' kinds).
+local GARMENT = table.freeze({
+	APRON = "Apron",
+})
+
+-- The constructors cast each frozen record back to its declared type: the analyzer reads a frozen table's fields as
+-- read-only, and the declared types stay plain.
+local function item(id: number, name: string, kind: string): Item
+	return table.freeze({ id = id, name = name, kind = kind }) :: Item
 end
 
 -- The catalogue items the looks use, all made by Roblox, by catalogue name (a name two items share carries the id).
 local ITEMS = table.freeze({
 	-- Classic heads: non-dynamic, so the classic face decal applies.
-	MAN_HEAD = item(86498048, "Man Head", "ClassicHead"),
-	NEOCLASSIC_MALE_V2_HEAD = item(4637163809, "NeoClassic Male v2 - Head", "ClassicHead"),
-	WOMAN_HEAD = item(86498113, "Woman Head", "ClassicHead"),
+	MAN_HEAD = item(86498048, "Man Head", KIND.CLASSIC_HEAD),
+	NEOCLASSIC_MALE_V2_HEAD = item(4637163809, "NeoClassic Male v2 - Head", KIND.CLASSIC_HEAD),
+	WOMAN_HEAD = item(86498113, "Woman Head", KIND.CLASSIC_HEAD),
 	-- Roblox's Woman body (R15 parts), for the female looks.
-	WOMAN_TORSO = item(86499666, "Woman Torso", "Torso"),
-	WOMAN_RIGHT_ARM = item(86499698, "Woman Right Arm", "RightArm"),
-	WOMAN_LEFT_ARM = item(86499716, "Woman Left Arm", "LeftArm"),
-	WOMAN_LEFT_LEG = item(86499753, "Woman Left Leg", "LeftLeg"),
-	WOMAN_RIGHT_LEG = item(86499793, "Woman Right Leg", "RightLeg"),
+	WOMAN_TORSO = item(86499666, "Woman Torso", KIND.TORSO),
+	WOMAN_RIGHT_ARM = item(86499698, "Woman Right Arm", KIND.RIGHT_ARM),
+	WOMAN_LEFT_ARM = item(86499716, "Woman Left Arm", KIND.LEFT_ARM),
+	WOMAN_LEFT_LEG = item(86499753, "Woman Left Leg", KIND.LEFT_LEG),
+	WOMAN_RIGHT_LEG = item(86499793, "Woman Right Leg", KIND.RIGHT_LEG),
 	-- Roblox's Man body (R15 parts), for the male looks: layered clothes wrap its arms and torso as they do the
 	-- Woman body's (on the default blocky body they balloon into boxes; TestPlace captures, 2026-10-30).
-	MAN_TORSO = item(86500008, "Man Torso", "Torso"),
-	MAN_RIGHT_ARM = item(86500036, "Man Right Arm", "RightArm"),
-	MAN_LEFT_ARM = item(86500054, "Man Left Arm", "LeftArm"),
-	MAN_LEFT_LEG = item(86500064, "Man Left Leg", "LeftLeg"),
-	MAN_RIGHT_LEG = item(86500078, "Man Right Leg", "RightLeg"),
+	MAN_TORSO = item(86500008, "Man Torso", KIND.TORSO),
+	MAN_RIGHT_ARM = item(86500036, "Man Right Arm", KIND.RIGHT_ARM),
+	MAN_LEFT_ARM = item(86500054, "Man Left Arm", KIND.LEFT_ARM),
+	MAN_LEFT_LEG = item(86500064, "Man Left Leg", KIND.LEFT_LEG),
+	MAN_RIGHT_LEG = item(86500078, "Man Right Leg", KIND.RIGHT_LEG),
 	-- Classic faces.
-	CHILL = item(7074764, "Chill", "ClassicFace"),
-	CLASSIC_FEMALE_FACE = item(4018627046, "Classic Female - Face", "ClassicFace"),
-	DR_SMYTH_FACE_86487660 = item(86487660, "Dr. Smyth Face", "ClassicFace"),
-	DR_SMYTH_FACE_76382978 = item(76382978, "Dr. Smyth Face", "ClassicFace"),
-	HONEY_FACE = item(76385104, "Honey Face", "ClassicFace"),
-	JOYFUL_SMILE = item(209995366, "Joyful Smile", "ClassicFace"),
-	KATE_FACE_86487722 = item(86487722, "Kate Face", "ClassicFace"),
-	KATE_FACE_76383635 = item(76383635, "Kate Face", "ClassicFace"),
-	LUMBER_JESSIE_FACE = item(5832658029, "Lumber Jessie - Face", "ClassicFace"),
-	MAN_FACE = item(86487700, "Man Face", "ClassicFace"),
-	MAX_FACE = item(86485370, "Max Face", "ClassicFace"),
-	MISSY_FACE = item(86485779, "Missy Face", "ClassicFace"),
-	SMILE = item(144075659, "Smile", "ClassicFace"),
-	SMILING_GIRL = item(209994875, "Smiling Girl", "ClassicFace"),
-	WOMAN_FACE = item(86487766, "Woman Face", "ClassicFace"),
+	CHILL = item(7074764, "Chill", KIND.CLASSIC_FACE),
+	CLASSIC_FEMALE_FACE = item(4018627046, "Classic Female - Face", KIND.CLASSIC_FACE),
+	DR_SMYTH_FACE_86487660 = item(86487660, "Dr. Smyth Face", KIND.CLASSIC_FACE),
+	DR_SMYTH_FACE_76382978 = item(76382978, "Dr. Smyth Face", KIND.CLASSIC_FACE),
+	HONEY_FACE = item(76385104, "Honey Face", KIND.CLASSIC_FACE),
+	JOYFUL_SMILE = item(209995366, "Joyful Smile", KIND.CLASSIC_FACE),
+	KATE_FACE_86487722 = item(86487722, "Kate Face", KIND.CLASSIC_FACE),
+	KATE_FACE_76383635 = item(76383635, "Kate Face", KIND.CLASSIC_FACE),
+	LUMBER_JESSIE_FACE = item(5832658029, "Lumber Jessie - Face", KIND.CLASSIC_FACE),
+	MAN_FACE = item(86487700, "Man Face", KIND.CLASSIC_FACE),
+	MAX_FACE = item(86485370, "Max Face", KIND.CLASSIC_FACE),
+	MISSY_FACE = item(86485779, "Missy Face", KIND.CLASSIC_FACE),
+	SMILE = item(144075659, "Smile", KIND.CLASSIC_FACE),
+	SMILING_GIRL = item(209994875, "Smiling Girl", KIND.CLASSIC_FACE),
+	WOMAN_FACE = item(86487766, "Woman Face", KIND.CLASSIC_FACE),
 	-- Hair.
-	BRAIDED_HAIR_COOL_BROWN = item(9244150641, "Braided Hair - Cool Brown", "Hair"),
-	CITY_LIFE_WOMAN_SHORT_BOB = item(2492675286, "City Life Woman - Short Bob", "Hair"), -- reads platinum or silver
-	CURLY_AFRO_BLACK = item(7193450455, "Curly Afro - Black", "Hair"),
-	CURLY_AFRO_COOL_BROWN = item(7193451306, "Curly Afro - Cool Brown", "Hair"),
-	CURLY_FADE_BROWN = item(9244010432, "Curly Fade - Brown", "Hair"),
-	FASHION_INDUSTRY_EXECUTIVE_HAIR = item(1868513975, "Fashion Industry Executive Hair", "Hair"), -- a black bob
-	HAIR_FEMALE_003_BLACK = item(7272457755, "Hair-Female-003-Black", "Hair"),
-	HAIR_MALE_001_BRUNETTE = item(7272461228, "Hair-Male-001-Brunette", "Hair"),
-	MEDIUM_MIDDLE_PART_BLACK = item(9244089488, "Medium Middle Part - Black", "Hair"),
-	MEDIUM_MIDDLE_PART_BROWN = item(7193437847, "Medium Middle Part - Brown", "Hair"),
-	PONY_TAIL_BLACK = item(7193442167, "Pony Tail - Black", "Hair"),
-	PONY_TAIL_BROWN = item(9244097555, "Pony Tail - Brown", "Hair"),
-	SHORT_BRUNETTE_HAIR = item(12272148196, "Short Brunette Hair", "Hair"), -- ash brown, reads salt and pepper
-	SHORT_CURLS_BLACK = item(7193452166, "Short Curls - Black", "Hair"),
-	SHORT_FRINGE_BROWN = item(9243976603, "Short Fringe - Brown", "Hair"),
-	SHORT_AND_SLEEK_BLACK = item(9243992729, "Short and Sleek - Black", "Hair"),
-	SIDE_PART_BROWN = item(7193419595, "Side Part - Brown", "Hair"),
-	BLACK_BUN = item(77800029, "Black Bun", "Hair"),
-	SHORT_FRINGE_BLACK = item(7193401217, "Short Fringe - Black", "Hair"),
-	STRAIGHT_BANGS_BLACK = item(6993754725, "Straight Bangs - Black", "Hair"),
-	STRAIGHT_BANGS_BROWN = item(7193449810, "Straight Bangs - Brown", "Hair"),
-	SURFER_BROWN = item(9244033194, "Surfer - Brown", "Hair"),
-	TOP_KNOT_BROWN = item(9244060144, "Top Knot - Brown", "Hair"),
-	WAVY_MIDDLE_PART_BLACK = item(9244111257, "Wavy Middle Part - Black", "Hair"),
-	WAVY_MIDDLE_PART_RED = item(9244114211, "Wavy Middle Part - Red", "Hair"), -- auburn
+	BRAIDED_HAIR_COOL_BROWN = item(9244150641, "Braided Hair - Cool Brown", KIND.HAIR),
+	CITY_LIFE_WOMAN_SHORT_BOB = item(2492675286, "City Life Woman - Short Bob", KIND.HAIR), -- reads platinum or silver
+	CURLY_AFRO_BLACK = item(7193450455, "Curly Afro - Black", KIND.HAIR),
+	CURLY_AFRO_COOL_BROWN = item(7193451306, "Curly Afro - Cool Brown", KIND.HAIR),
+	CURLY_FADE_BROWN = item(9244010432, "Curly Fade - Brown", KIND.HAIR),
+	FASHION_INDUSTRY_EXECUTIVE_HAIR = item(1868513975, "Fashion Industry Executive Hair", KIND.HAIR), -- a black bob
+	HAIR_FEMALE_003_BLACK = item(7272457755, "Hair-Female-003-Black", KIND.HAIR),
+	HAIR_MALE_001_BRUNETTE = item(7272461228, "Hair-Male-001-Brunette", KIND.HAIR),
+	MEDIUM_MIDDLE_PART_BLACK = item(9244089488, "Medium Middle Part - Black", KIND.HAIR),
+	MEDIUM_MIDDLE_PART_BROWN = item(7193437847, "Medium Middle Part - Brown", KIND.HAIR),
+	PONY_TAIL_BLACK = item(7193442167, "Pony Tail - Black", KIND.HAIR),
+	PONY_TAIL_BROWN = item(9244097555, "Pony Tail - Brown", KIND.HAIR),
+	SHORT_BRUNETTE_HAIR = item(12272148196, "Short Brunette Hair", KIND.HAIR), -- ash brown, reads salt and pepper
+	SHORT_CURLS_BLACK = item(7193452166, "Short Curls - Black", KIND.HAIR),
+	SHORT_FRINGE_BROWN = item(9243976603, "Short Fringe - Brown", KIND.HAIR),
+	SHORT_AND_SLEEK_BLACK = item(9243992729, "Short and Sleek - Black", KIND.HAIR),
+	SIDE_PART_BROWN = item(7193419595, "Side Part - Brown", KIND.HAIR),
+	BLACK_BUN = item(77800029, "Black Bun", KIND.HAIR),
+	SHORT_FRINGE_BLACK = item(7193401217, "Short Fringe - Black", KIND.HAIR),
+	STRAIGHT_BANGS_BLACK = item(6993754725, "Straight Bangs - Black", KIND.HAIR),
+	STRAIGHT_BANGS_BROWN = item(7193449810, "Straight Bangs - Brown", KIND.HAIR),
+	SURFER_BROWN = item(9244033194, "Surfer - Brown", KIND.HAIR),
+	TOP_KNOT_BROWN = item(9244060144, "Top Knot - Brown", KIND.HAIR),
+	WAVY_MIDDLE_PART_BLACK = item(9244111257, "Wavy Middle Part - Black", KIND.HAIR),
+	WAVY_MIDDLE_PART_RED = item(9244114211, "Wavy Middle Part - Red", KIND.HAIR), -- auburn
 	-- Glasses (Face), hats (Hat) and bags (Back).
-	DAVE_GLASSES = item(14533526450, "Dave - Glasses", "Face"), -- thin black rectangular frames
-	BERET = item(10648578070, "Beret", "Hat"), -- burgundy
-	OLIVE_TRILBY = item(100425085, "Olive Trilby", "Hat"), -- an olive and grey plaid bucket hat
-	BACKPACK = item(6485156628, "Backpack", "Back"), -- plain dark brown
-	NICK_THE_PHILOSOPHER_BACKPACK = item(6472409311, "Nick the Philosopher - Backpack", "Back"), -- slim, near black
-	RAY_THE_HIKER_BACKPACK = item(6444979472, "Ray the Hiker - Backpack", "Back"), -- plain navy
-	SAFARI_BACKPACK = item(18755913627, "Safari Backpack", "Back"), -- tan canvas with two straps
+	DAVE_GLASSES = item(14533526450, "Dave - Glasses", KIND.FACE), -- thin black rectangular frames
+	BERET = item(10648578070, "Beret", KIND.HAT), -- burgundy
+	OLIVE_TRILBY = item(100425085, "Olive Trilby", KIND.HAT), -- an olive and grey plaid bucket hat
+	BACKPACK = item(6485156628, "Backpack", KIND.BACK), -- plain dark brown
+	NICK_THE_PHILOSOPHER_BACKPACK = item(6472409311, "Nick the Philosopher - Backpack", KIND.BACK), -- slim, near black
+	RAY_THE_HIKER_BACKPACK = item(6444979472, "Ray the Hiker - Backpack", KIND.BACK), -- plain navy
+	SAFARI_BACKPACK = item(18755913627, "Safari Backpack", KIND.BACK), -- tan canvas with two straps
 	-- Classic pants: the base under every layered outfit.
-	BLACK_JEANS = item(382537569, "Black Jeans", "ClassicPants"),
+	BLACK_JEANS = item(382537569, "Black Jeans", KIND.CLASSIC_PANTS),
 	-- Layered clothing: tees and tanks.
-	BASIC_T_SHIRT_BLACK = item(9118511264, "Basic T-Shirt - Black", "TShirt"),
-	BASIC_T_SHIRT_GRAY = item(9112474888, "Basic T-Shirt - Gray", "TShirt"),
-	RAGLAN_GRAY_BLUE = item(7178738792, "T-Shirt-LongSleeve_Raglan-GrayBlue", "TShirt"), -- steel-blue body, black sleeves
-	TANK_TOP_BLUE = item(11572102984, "Tank Top - Blue", "TShirt"), -- deep navy
-	TANK_TOP_RED = item(11625089378, "Tank Top - Red", "TShirt"), -- deep burgundy
-	TANK_TOP_WHITE = item(11599979943, "Tank Top - White", "TShirt"),
+	BASIC_T_SHIRT_BLACK = item(9118511264, "Basic T-Shirt - Black", KIND.T_SHIRT),
+	BASIC_T_SHIRT_GRAY = item(9112474888, "Basic T-Shirt - Gray", KIND.T_SHIRT),
+	RAGLAN_GRAY_BLUE = item(7178738792, "T-Shirt-LongSleeve_Raglan-GrayBlue", KIND.T_SHIRT), -- steel-blue body, black sleeves
+	TANK_TOP_BLUE = item(11572102984, "Tank Top - Blue", KIND.T_SHIRT), -- deep navy
+	TANK_TOP_RED = item(11625089378, "Tank Top - Red", KIND.T_SHIRT), -- deep burgundy
+	TANK_TOP_WHITE = item(11599979943, "Tank Top - White", KIND.T_SHIRT),
 	-- Layered clothing: shirts and blouses.
-	FANCY_BUTTON_DOWN_GRAY = item(8044136238, "Fancy Button Down - Gray", "Shirt"), -- reads near black despite its name
-	FANCY_BUTTON_DOWN_STRIPED_BLUE = item(8044130718, "Fancy Button Down - Striped Blue", "Shirt"),
-	FLANNEL_GRAY = item(9284547327, "Flannel - Gray", "Shirt"), -- charcoal and black check
-	FLANNEL_TAN = item(9284557034, "Flannel - Tan", "Shirt"), -- brown and tan check
-	FLORAL_BLOUSE_BLUE = item(9728276637, "Floral Blouse - Blue", "Shirt"), -- navy with a pale rose and lily print
-	PUFFY_V_NECK_TAN = item(9728263448, "Puffy V-Neck - Tan", "Shirt"),
-	RUFFLED_V_NECK_WHITE = item(9621010876, "Ruffled V-Neck - White", "Shirt"), -- cream-white, ruffled sleeves
-	SHIRT_DRESS_SHIRT_PASTEL_BLUE = item(8044144258, "Shirt - Dress Shirt - Pastel Blue", "Shirt"), -- a very pale slate blue
-	TIE_FRONT_TOP_WHITE = item(9240752338, "Tie-Front Top - White", "Shirt"),
+	FANCY_BUTTON_DOWN_GRAY = item(8044136238, "Fancy Button Down - Gray", KIND.SHIRT), -- reads near black despite its name
+	FANCY_BUTTON_DOWN_STRIPED_BLUE = item(8044130718, "Fancy Button Down - Striped Blue", KIND.SHIRT),
+	FLANNEL_GRAY = item(9284547327, "Flannel - Gray", KIND.SHIRT), -- charcoal and black check
+	FLANNEL_TAN = item(9284557034, "Flannel - Tan", KIND.SHIRT), -- brown and tan check
+	FLORAL_BLOUSE_BLUE = item(9728276637, "Floral Blouse - Blue", KIND.SHIRT), -- navy with a pale rose and lily print
+	PUFFY_V_NECK_TAN = item(9728263448, "Puffy V-Neck - Tan", KIND.SHIRT),
+	RUFFLED_V_NECK_WHITE = item(9621010876, "Ruffled V-Neck - White", KIND.SHIRT), -- cream-white, ruffled sleeves
+	SHIRT_DRESS_SHIRT_PASTEL_BLUE = item(8044144258, "Shirt - Dress Shirt - Pastel Blue", KIND.SHIRT), -- a very pale slate blue
+	TIE_FRONT_TOP_WHITE = item(9240752338, "Tie-Front Top - White", KIND.SHIRT),
 	-- Layered clothing: knitwear.
-	KNIT_SWEATER_BEIGE = item(6984769289, "Knit Sweater - Beige", "Sweater"),
-	KNIT_SWEATER_BLACK = item(9240757332, "Knit Sweater - Black", "Sweater"),
-	KNIT_SWEATER_GRAY = item(9240758221, "Knit Sweater - Gray", "Sweater"),
+	KNIT_SWEATER_BEIGE = item(6984769289, "Knit Sweater - Beige", KIND.SWEATER),
+	KNIT_SWEATER_BLACK = item(9240757332, "Knit Sweater - Black", KIND.SWEATER),
+	KNIT_SWEATER_GRAY = item(9240758221, "Knit Sweater - Gray", KIND.SWEATER),
 	-- Layered clothing: jackets and coats.
-	BUSINESS_COAT_GRAY = item(8516638468, "Business Coat - Gray", "Jacket"), -- dark grey olive
-	COLLARED_LEATHER_JACKET_BROWN = item(7192547628, "Collared Leather Jacket - Brown", "Jacket"),
-	COLLARED_LEATHER_JACKET_WHITE = item(7192546798, "Collared Leather Jacket - White", "Jacket"),
-	DENIM_JACKET_LIGHT_WASH = item(8516609675, "Denim Jacket - Light Wash", "Jacket"),
-	HOODED_JACKET_GRAY = item(8516620262, "Hooded Jacket - Gray", "Jacket"), -- a dark grey hooded field jacket
-	LEATHER_JACKET_BLACK = item(7192549218, "Leather Jacket - Black", "Jacket"),
-	LEATHER_JACKET_BROWN = item(6984767443, "Leather Jacket - Brown", "Jacket"),
-	OUTERWEAR_JACKET_HOODIE_WHITE = item(7272474751, "Outerwear-Jacket-Hoodie-White", "Jacket"), -- cream zip hoodie
-	PARKA_BLUE = item(7192536563, "Parka - Blue", "Jacket"), -- navy, with a small teal hood lining and chest tab
-	PARKA_BROWN = item(8648397446, "Parka - Brown", "Jacket"), -- with a small orange hood lining
-	TRENCH_COAT_BEIGE = item(7192532009, "Trench Coat - Beige", "Jacket"),
-	TRENCH_COAT_WHITE = item(8648380153, "Trench Coat - White", "Jacket"),
-	TRENCH_COAT_RED = item(7192535654, "Trench Coat - Red", "Jacket"),
-	ZIP_HOODIE_BLACK = item(7192553841, "Zip Hoodie - Black", "Jacket"),
+	BUSINESS_COAT_GRAY = item(8516638468, "Business Coat - Gray", KIND.JACKET), -- dark grey olive
+	COLLARED_LEATHER_JACKET_BROWN = item(7192547628, "Collared Leather Jacket - Brown", KIND.JACKET),
+	COLLARED_LEATHER_JACKET_WHITE = item(7192546798, "Collared Leather Jacket - White", KIND.JACKET),
+	DENIM_JACKET_LIGHT_WASH = item(8516609675, "Denim Jacket - Light Wash", KIND.JACKET),
+	HOODED_JACKET_GRAY = item(8516620262, "Hooded Jacket - Gray", KIND.JACKET), -- a dark grey hooded field jacket
+	LEATHER_JACKET_BLACK = item(7192549218, "Leather Jacket - Black", KIND.JACKET),
+	LEATHER_JACKET_BROWN = item(6984767443, "Leather Jacket - Brown", KIND.JACKET),
+	OUTERWEAR_JACKET_HOODIE_WHITE = item(7272474751, "Outerwear-Jacket-Hoodie-White", KIND.JACKET), -- cream zip hoodie
+	PARKA_BLUE = item(7192536563, "Parka - Blue", KIND.JACKET), -- navy, with a small teal hood lining and chest tab
+	PARKA_BROWN = item(8648397446, "Parka - Brown", KIND.JACKET), -- with a small orange hood lining
+	TRENCH_COAT_BEIGE = item(7192532009, "Trench Coat - Beige", KIND.JACKET),
+	TRENCH_COAT_WHITE = item(8648380153, "Trench Coat - White", KIND.JACKET),
+	TRENCH_COAT_RED = item(7192535654, "Trench Coat - Red", KIND.JACKET),
+	ZIP_HOODIE_BLACK = item(7192553841, "Zip Hoodie - Black", KIND.JACKET),
 	-- Layered clothing: trousers.
-	CARGO_PANTS_BROWN = item(6984740059, "Cargo Pants - Brown", "Pants"),
-	MOTORCYCLE_PANTS_BLACK = item(8721962419, "Motorcycle Pants - Black", "Pants"),
-	PANTS_STRAIGHTLEG_BLACK = item(7272465495, "Pants-StraightLeg-Black", "Pants"),
-	PANTS_STRAIGHTLEG_GREEN = item(7272483155, "Pants-StraightLeg-Green", "Pants"), -- olive
-	PANTS_STRAIGHTLEG_WHITE = item(7272464582, "Pants-StraightLeg-White", "Pants"), -- cream
-	PANTS_TARTAN_GREY = item(7192679765, "Pants-Tartan-Grey", "Pants"),
+	CARGO_PANTS_BROWN = item(6984740059, "Cargo Pants - Brown", KIND.PANTS),
+	MOTORCYCLE_PANTS_BLACK = item(8721962419, "Motorcycle Pants - Black", KIND.PANTS),
+	PANTS_STRAIGHTLEG_BLACK = item(7272465495, "Pants-StraightLeg-Black", KIND.PANTS),
+	PANTS_STRAIGHTLEG_GREEN = item(7272483155, "Pants-StraightLeg-Green", KIND.PANTS), -- olive
+	PANTS_STRAIGHTLEG_WHITE = item(7272464582, "Pants-StraightLeg-White", KIND.PANTS), -- cream
+	PANTS_TARTAN_GREY = item(7192679765, "Pants-Tartan-Grey", KIND.PANTS),
 	-- Layered clothing: skirts.
-	CHIFFON_SKIRT_BLACK = item(9274510026, "Chiffon Skirt - Black", "DressSkirt"),
-	CHIFFON_SKIRT_LIGHT_YELLOW = item(9274520393, "Chiffon Skirt - Light Yellow", "DressSkirt"), -- pale cream, a fine print
-	SKIRT_JEAN_BLACK = item(9284483200, "Skirt-Jean-Black", "DressSkirt"),
+	CHIFFON_SKIRT_BLACK = item(9274510026, "Chiffon Skirt - Black", KIND.DRESS_SKIRT),
+	CHIFFON_SKIRT_LIGHT_YELLOW = item(9274520393, "Chiffon Skirt - Light Yellow", KIND.DRESS_SKIRT), -- pale cream, a fine print
+	SKIRT_JEAN_BLACK = item(9284483200, "Skirt-Jean-Black", KIND.DRESS_SKIRT),
 })
 
 -- Layered shoe pairs, by bundle: its left and right assets.
-local function shoes(left, right)
-	return table.freeze({ left = left, right = right })
+local function shoes(left: Item, right: Item): Shoes
+	return table.freeze({ left = left, right = right }) :: Shoes
 end
 
 local SHOES = table.freeze({
 	-- bundle 907, Dress Shoes - Black
 	DRESS_BLACK = shoes(
-		item(8044843668, "Dress Shoes - Black - Left", "LeftShoe"),
-		item(8044852814, "Dress Shoes - Black - Right", "RightShoe")
+		item(8044843668, "Dress Shoes - Black - Left", KIND.LEFT_SHOE),
+		item(8044852814, "Dress Shoes - Black - Right", KIND.RIGHT_SHOE)
 	),
 	-- bundle 925, Dress Shoes - Brown
 	DRESS_BROWN = shoes(
-		item(8044823721, "Dress Shoes - Brown - Left", "LeftShoe"),
-		item(8044826993, "Dress Shoes - Brown - Right", "RightShoe")
+		item(8044823721, "Dress Shoes - Brown - Left", KIND.LEFT_SHOE),
+		item(8044826993, "Dress Shoes - Brown - Right", KIND.RIGHT_SHOE)
 	),
 	-- bundle 902, Flats - Black
 	FLATS_BLACK = shoes(
-		item(7193104827, "Shoes-Flats-Left-Black", "LeftShoe"),
-		item(7193106211, "Shoes-Flats-Right-Black", "RightShoe")
+		item(7193104827, "Shoes-Flats-Left-Black", KIND.LEFT_SHOE),
+		item(7193106211, "Shoes-Flats-Right-Black", KIND.RIGHT_SHOE)
 	),
 	-- bundle 910, Flats - Beige
 	FLATS_BEIGE = shoes(
-		item(9538147267, "Flats - Beige - Left", "LeftShoe"),
-		item(9538149777, "Flats - Beige - Right", "RightShoe")
+		item(9538147267, "Flats - Beige - Left", KIND.LEFT_SHOE),
+		item(9538149777, "Flats - Beige - Right", KIND.RIGHT_SHOE)
 	),
 	-- bundle 913, Dress Shoes - B&W: black and white spectators
 	DRESS_BW = shoes(
-		item(8044838872, "Dress Shoes - B&W - Left", "LeftShoe"),
-		item(8044840214, "Dress Shoes - B&W - Right", "RightShoe")
+		item(8044838872, "Dress Shoes - B&W - Left", KIND.LEFT_SHOE),
+		item(8044840214, "Dress Shoes - B&W - Right", KIND.RIGHT_SHOE)
 	),
 
 	-- bundle 896, Sneakers - White
 	SNEAKERS_WHITE = shoes(
-		item(9482987287, "Sneakers - White - Left", "LeftShoe"),
-		item(9482991343, "Sneakers - White - Right", "RightShoe")
+		item(9482987287, "Sneakers - White - Left", KIND.LEFT_SHOE),
+		item(9482991343, "Sneakers - White - Right", KIND.RIGHT_SHOE)
 	),
 	-- bundle 914, High Tops - White
 	HIGH_TOPS_WHITE = shoes(
-		item(9542380884, "High Tops - White - Left", "LeftShoe"),
-		item(9542391112, "High Tops - White - Right", "RightShoe")
+		item(9542380884, "High Tops - White - Left", KIND.LEFT_SHOE),
+		item(9542391112, "High Tops - White - Right", KIND.RIGHT_SHOE)
 	),
 	-- bundle 928, High Tops - Black (the right asset is named without "Right")
 	HIGH_TOPS_BLACK = shoes(
-		item(9614791602, "High Tops - Black - Left", "LeftShoe"),
-		item(9614793581, "High Tops - Black", "RightShoe")
+		item(9614791602, "High Tops - Black - Left", KIND.LEFT_SHOE),
+		item(9614793581, "High Tops - Black", KIND.RIGHT_SHOE)
 	),
 	-- bundle 894, Canvas Shoes - White
 	CANVAS_WHITE = shoes(
-		item(9481782649, "Canvas Shoes - White - Left", "LeftShoe"),
-		item(9481786623, "Canvas Shoes - White - Right", "RightShoe")
+		item(9481782649, "Canvas Shoes - White - Left", KIND.LEFT_SHOE),
+		item(9481786623, "Canvas Shoes - White - Right", KIND.RIGHT_SHOE)
 	),
 	-- bundle 905, Canvas Shoes - Gray
 	CANVAS_GRAY = shoes(
-		item(9483690316, "Canvas Shoes - Gray - Left", "LeftShoe"),
-		item(9483697460, "Canvas Shoes - Gray - Right", "RightShoe")
+		item(9483690316, "Canvas Shoes - Gray - Left", KIND.LEFT_SHOE),
+		item(9483697460, "Canvas Shoes - Gray - Right", KIND.RIGHT_SHOE)
 	),
 	-- bundle 881, Canvas Shoes - Blue (a denim-blue slip-on)
 	CANVAS_BLUE = shoes(
-		item(7192843096, "Shoes-Skate-Left-Blue", "LeftShoe"),
-		item(7192846003, "Shoes-Skate-Right-Blue", "RightShoe")
+		item(7192843096, "Shoes-Skate-Left-Blue", KIND.LEFT_SHOE),
+		item(7192846003, "Shoes-Skate-Right-Blue", KIND.RIGHT_SHOE)
 	),
 	-- bundle 916, Work Boots - Black
 	WORK_BOOTS_BLACK = shoes(
-		item(9542395442, "Work Boots - Black - Left", "LeftShoe"),
-		item(9542450828, "Work Boots - Black - Right", "RightShoe")
+		item(9542395442, "Work Boots - Black - Left", KIND.LEFT_SHOE),
+		item(9542450828, "Work Boots - Black - Right", KIND.RIGHT_SHOE)
 	),
 	-- bundle 883, Work Boots - Brown
 	WORK_BOOTS_BROWN = shoes(
-		item(7193168012, "Shoes-Workboots-Left-Brown", "LeftShoe"),
-		item(7193169059, "Shoes-Workboots-Right-Brown", "RightShoe")
+		item(7193168012, "Shoes-Workboots-Left-Brown", KIND.LEFT_SHOE),
+		item(7193169059, "Shoes-Workboots-Right-Brown", KIND.RIGHT_SHOE)
 	),
 	-- bundle 882, Work Boots - Tan
 	WORK_BOOTS_TAN = shoes(
-		item(7193170137, "Shoes-Workboots-Left-Tan", "LeftShoe"),
-		item(7193171232, "Shoes-Workboots-Right-Tan", "RightShoe")
+		item(7193170137, "Shoes-Workboots-Left-Tan", KIND.LEFT_SHOE),
+		item(7193171232, "Shoes-Workboots-Right-Tan", KIND.RIGHT_SHOE)
 	),
 	-- bundle 930, Military Boots - Black
 	MILITARY_BOOTS_BLACK = shoes(
-		item(9614836327, "Military Boots - Black - Left", "LeftShoe"),
-		item(9614841343, "Military Boots - Black - Right", "RightShoe")
+		item(9614836327, "Military Boots - Black - Left", KIND.LEFT_SHOE),
+		item(9614841343, "Military Boots - Black - Right", KIND.RIGHT_SHOE)
 	),
 	-- bundle 912, Military Boots - Brown
 	MILITARY_BOOTS_BROWN = shoes(
-		item(9542367726, "Military Boots - Brown - Left", "LeftShoe"),
-		item(9542376078, "Military Boots - Brown - Right", "RightShoe")
+		item(9542367726, "Military Boots - Brown - Left", KIND.LEFT_SHOE),
+		item(9542376078, "Military Boots - Brown - Right", KIND.RIGHT_SHOE)
 	),
 })
 
@@ -262,7 +360,7 @@ local SKIN = table.freeze({
 
 -- Each presentation's head and body: the classic Woman or Man head (the face decal needs a classic head) and, for the
 -- women, Roblox's Woman body; for the men, Roblox's Man body, one with the rounder NeoClassic head.
-local FEMALE_BUILD = table.freeze({
+local FEMALE_BUILD: Build = table.freeze({
 	head = ITEMS.WOMAN_HEAD,
 	body = table.freeze({
 		Torso = ITEMS.WOMAN_TORSO,
@@ -272,21 +370,21 @@ local FEMALE_BUILD = table.freeze({
 		RightLeg = ITEMS.WOMAN_RIGHT_LEG,
 	}),
 })
-local MALE_BODY = table.freeze({
+local MALE_BODY: Body = table.freeze({
 	Torso = ITEMS.MAN_TORSO,
 	LeftArm = ITEMS.MAN_LEFT_ARM,
 	RightArm = ITEMS.MAN_RIGHT_ARM,
 	LeftLeg = ITEMS.MAN_LEFT_LEG,
 	RightLeg = ITEMS.MAN_RIGHT_LEG,
 })
-local MALE_BUILD = table.freeze({ head = ITEMS.MAN_HEAD, body = MALE_BODY })
-local ROUND_MALE_BUILD = table.freeze({ head = ITEMS.NEOCLASSIC_MALE_V2_HEAD, body = MALE_BODY })
+local MALE_BUILD: Build = table.freeze({ head = ITEMS.MAN_HEAD, body = MALE_BODY })
+local ROUND_MALE_BUILD: Build = table.freeze({ head = ITEMS.NEOCLASSIC_MALE_V2_HEAD, body = MALE_BODY })
 
 -- The scales a presentation shares (as the house's): head, proportion and body type; each look gives height and width.
-local FEMALE_SHAPE = table.freeze({ head = 0.97, proportion = 0.75, bodyType = 0.15 })
-local MALE_SHAPE = table.freeze({ head = 1, proportion = 0.4, bodyType = 0.15 })
+local FEMALE_SHAPE: Shape = table.freeze({ head = 0.97, proportion = 0.75, bodyType = 0.15 })
+local MALE_SHAPE: Shape = table.freeze({ head = 1, proportion = 0.4, bodyType = 0.15 })
 
-local function scales(height: number, width: number, shape)
+local function scales(height: number, width: number, shape: Shape): Scales
 	return table.freeze({
 		height = height,
 		width = width,
@@ -294,10 +392,10 @@ local function scales(height: number, width: number, shape)
 		head = shape.head,
 		proportion = shape.proportion,
 		bodyType = shape.bodyType,
-	})
+	}) :: Scales
 end
 
-local function look(build, spec)
+local function look(build: Build, spec: Spec): Look
 	return table.freeze({
 		name = spec.name,
 		role = spec.role, -- a shopkeeper's role is its shop's kind
@@ -306,13 +404,13 @@ local function look(build, spec)
 		head = build.head,
 		body = build.body,
 		face = spec.face,
-		layered = table.freeze(spec.layered),
+		layered = table.freeze(spec.layered) :: { Item },
 		hair = spec.hair,
-		accessories = table.freeze(spec.accessories or {}),
+		accessories = table.freeze(spec.accessories or {}) :: { Item },
 		shoes = spec.shoes,
-		garments = table.freeze(spec.garments or {}),
+		garments = table.freeze(spec.garments or {}) :: { string },
 		intent = spec.intent,
-	})
+	}) :: Look
 end
 
 -- The pedestrians: 12 women, then 12 men, then the night-out looks (4 women, then 4 men; the user, 2026-10-30: the
@@ -689,22 +787,22 @@ StreetLookData.PEDESTRIANS = table.freeze({
 -- the vest's place, the bookseller a knit in the cardigan's, and the tea keeper a pale linen-toned blouse and skirt.
 -- Garments has no turtleneck: the boutique clerk's black knit sweater stands in for one.
 StreetLookData.SHOPKEEPERS = table.freeze({
-	["flower shop"] = look(FEMALE_BUILD, {
+	[SHOP.FLOWER] = look(FEMALE_BUILD, {
 		name = "Mirae",
-		role = "flower shop",
+		role = SHOP.FLOWER,
 		skin = SKIN.LIGHT_WARM,
 		scales = scales(0.95, 0.75, FEMALE_SHAPE),
 		face = ITEMS.HONEY_FACE,
 		layered = { ITEMS.PANTS_STRAIGHTLEG_GREEN, ITEMS.FLORAL_BLOUSE_BLUE },
 		hair = ITEMS.TOP_KNOT_BROWN,
-		garments = { "Apron" },
+		garments = { GARMENT.APRON },
 		shoes = SHOES.CANVAS_GRAY,
 		intent = "Florist in her forties: a long charcoal apron tied at the back over a navy floral blouse and olive "
 			.. "trousers; brown top knot; grey slip-on canvas shoes; light warm skin",
 	}),
-	["phone repair"] = look(MALE_BUILD, {
+	[SHOP.PHONE] = look(MALE_BUILD, {
 		name = "Dohwan",
-		role = "phone repair",
+		role = SHOP.PHONE,
 		skin = SKIN.WARM_BEIGE,
 		scales = scales(1.01, 0.84, MALE_SHAPE),
 		face = ITEMS.SMILE,
@@ -715,9 +813,9 @@ StreetLookData.SHOPKEEPERS = table.freeze({
 		intent = "Repair technician in his thirties: dark grey hooded field jacket over a grey tee and olive trousers, "
 			.. "thin black glasses; short black fringe; black high tops; warm beige skin",
 	}),
-	["convenience store"] = look(FEMALE_BUILD, {
+	[SHOP.CONVENIENCE] = look(FEMALE_BUILD, {
 		name = "Chaeri",
-		role = "convenience store",
+		role = SHOP.CONVENIENCE,
 		skin = SKIN.IVORY,
 		scales = scales(0.94, 0.72, FEMALE_SHAPE),
 		face = ITEMS.CHILL,
@@ -727,22 +825,22 @@ StreetLookData.SHOPKEEPERS = table.freeze({
 		intent = "Clerk in her twenties on the night shift: a sleeveless deep navy top worn over a pale slate-blue work "
 			.. "shirt, black trousers; long black hair with bangs, a tired half-lidded look; white sneakers; ivory skin",
 	}),
-	["noodle bar"] = look(MALE_BUILD, {
+	[SHOP.NOODLE] = look(MALE_BUILD, {
 		name = "Bongsoo",
-		role = "noodle bar",
+		role = SHOP.NOODLE,
 		skin = SKIN.TAN,
 		scales = scales(0.98, 0.9, MALE_SHAPE),
 		face = ITEMS.DR_SMYTH_FACE_86487660,
 		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.TANK_TOP_WHITE },
 		hair = ITEMS.SHORT_BRUNETTE_HAIR,
-		garments = { "Apron" },
+		garments = { GARMENT.APRON },
 		shoes = SHOES.WORK_BOOTS_BLACK,
 		intent = "Noodle cook in his fifties, stocky: a white sleeveless top under a long charcoal apron tied at the "
 			.. "back, black trousers, stubble; ash brown hair; black work boots; tan skin",
 	}),
-	["bookshop"] = look(MALE_BUILD, {
+	[SHOP.BOOK] = look(MALE_BUILD, {
 		name = "Seokjin",
-		role = "bookshop",
+		role = SHOP.BOOK,
 		skin = SKIN.LIGHT_NEUTRAL,
 		scales = scales(1.0, 0.85, MALE_SHAPE),
 		face = ITEMS.MAX_FACE,
@@ -757,9 +855,9 @@ StreetLookData.SHOPKEEPERS = table.freeze({
 		intent = "Bookseller in his forties: a cream knit in a cardigan's place over a blue pinstripe shirt and "
 			.. "charcoal tartan trousers, thin black glasses; brown medium hair; brown dress shoes; light neutral skin",
 	}),
-	["tea shop"] = look(FEMALE_BUILD, {
+	[SHOP.TEA] = look(FEMALE_BUILD, {
 		name = "Sunja",
-		role = "tea shop",
+		role = SHOP.TEA,
 		skin = SKIN.PORCELAIN,
 		scales = scales(0.92, 0.73, FEMALE_SHAPE),
 		face = ITEMS.WOMAN_FACE,
@@ -770,9 +868,9 @@ StreetLookData.SHOPKEEPERS = table.freeze({
 			.. "pale sage-yellow skirt with a small purple sprig print, the soft linen tones of a tea house; black bun; "
 			.. "beige flats; porcelain skin",
 	}),
-	["boutique"] = look(FEMALE_BUILD, {
+	[SHOP.BOUTIQUE] = look(FEMALE_BUILD, {
 		name = "Narae",
-		role = "boutique",
+		role = SHOP.BOUTIQUE,
 		skin = SKIN.LIGHT_BEIGE,
 		scales = scales(0.97, 0.7, FEMALE_SHAPE),
 		face = ITEMS.MISSY_FACE,

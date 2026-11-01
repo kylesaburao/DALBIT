@@ -1,3 +1,4 @@
+--!strict
 -- Which pedestrians have bodies (phase 5o, the ground pedestrians; brief 15 §1d, the director's call): every walker
 -- is a position on the server; it has an R15 body only while a player is near. Pure Luau over plain points, so the
 -- offline tests drive it.
@@ -21,8 +22,13 @@ local function near(p: { number }, players: { { number } }, r: number): boolean
 	return false
 end
 
-function StreetStream.want(walkers: { { number } }, players: { { number } }, bodied: { [number]: boolean },
-	inRadius: number, outRadius: number): { [number]: boolean }
+function StreetStream.want(
+	walkers: { { number } },
+	players: { { number } },
+	bodied: { [number]: boolean },
+	inRadius: number,
+	outRadius: number
+): { [number]: boolean }
 	assert(outRadius > inRadius, "StreetStream.want: outRadius must exceed inRadius")
 	local out = {}
 	for k, p in walkers do
