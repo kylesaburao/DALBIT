@@ -30,6 +30,11 @@ them aside and judge from the code.
   helpers, missing offline tests for pure modules.
 - For a phase review, `docs/ops/review.md`'s checklist: the plan checks, the generated Plan, snapshot rows against
   `studio/snapshots/`, the locks and joints gates, anchoring and nothing stray in Workspace.
+- The user's standing rules: intent over metrics (flag behaviour driven by a proxy number the user didn't ask
+  for), keep it fun (flag player restrictions), seating off walls, signs and displays with one row, margin and
+  padding from `Kit.Display`, no middle dot "·" in game text, Palette and Lighting unchanged without a recorded yes.
+- Keep the process lean in what you recommend: never ask for performance checks, capture rounds, extra look
+  passes or heavier gates.
 - A builder's report is a claim. Reproduce what you can offline before agreeing with it.
 
 **Findings**

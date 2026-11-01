@@ -18,6 +18,7 @@ brief gives the place and the questions.
   remote fires or `task.spawn`. If a question needs a write, stop and report.
 - Every call is short: no `task.wait` loops, and no walking the whole Workspace or district in one call (the
   Building has hundreds of thousands of parts). Narrow by path first, and chunk large counts.
+- Never change `HttpService.HttpEnabled` or load code over HTTP.
 - Never start or stop Play, take captures, save, or touch git, Rojo or checkouts. If Studio is in Play mode or
   being written by the holder, report that and stop.
 - Return numbers and short lists, not dumps. Never export a whole snapshot or tree.

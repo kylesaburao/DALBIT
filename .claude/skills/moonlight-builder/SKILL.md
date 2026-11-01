@@ -35,6 +35,16 @@ Read `docs/HANDOFF.md`, then `docs/BUILDER.md` (its process rules override every
 - Trial-diff every swap and stop on any unexpected difference.
 - Delete your backups after the gates.
 
+**The user's standing corrections** (full list in `.claude/agents/builder.md`)
+- Find a place in the Plan before naming it; read a system's README section before proposing options.
+- Intent over metrics; stop measurement once its question is answered.
+- Relay corrections at their exact scope; no new tooling around them.
+- Look work: one round, no recapture, nits in one list.
+- Do short steps yourself; lean gates; no performance checks.
+- A rename or delete under a Rojo path crashes the serve: tell the director before merging.
+- Studio briefs: never change `HttpEnabled` or load code over HTTP.
+- Keep it fun (no player restrictions), seating off walls, detail over low poly, display spacing, no "·".
+
 **Reporting**
 - Report to the director whenever a step ends, you're waiting on someone, or you're about to go idle. Never go idle silently.
 - Send shas at once.
