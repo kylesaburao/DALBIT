@@ -3361,9 +3361,10 @@ SEND (or Enter). The server folds the text onto one line, filters it for
 broadcast (TextService FilterStringAsync, then
 GetNonChatStringForBroadcastAsync; a failure refuses it) and sets SkySync's
 BannerText and BannerAt; every player's Banner (ReplicatedStorage.DalbitSky,
-RunContext Client) shows it as an LED strip at the top centre (black glass,
-a lit ring, LabelFont in Led, wrapping past 0.8 of the screen's width)
-that fades in and out over Fade (1 s) round Hold (8 s); a player joining
+RunContext Client) shows it as the HUD spec's LED strip at the top centre
+(HudLines.strip: 28 px of black glass, no ring, a full bottom line and its
+faint glow, 12 px words in the staff's own case on one line, at most 0.8 of
+the screen's width, never wrapped) that fades in and out over Fade (1 s) round Hold (8 s); a player joining
 while one is up sees the time it has left. The requests are ("Music",
 "<zone> Skip|Pause|Resume" or "<zone> Pick <key>"), ("Crowd", a level),
 ("Event", On; /event also Off), ("Banner", text) and ("Visit", key),

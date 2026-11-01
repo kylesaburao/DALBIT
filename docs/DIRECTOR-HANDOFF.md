@@ -14,12 +14,18 @@ user asks the director to stop, or before the session ends or compacts.
 - **Rojo:** the director serves main on 34872 (MOONLIGHT) with the auto-pull, TestPlace 34874, TestPlace2 34873,
   TestPlace3 34875, TestPlace4 34876; all connected; every test checkout started at main 465e0708/25b27b6a. TestPlace5
   isn't open.
-- **Brief 35:** done by b2 at main 62b54e60 (suite 164/0, gate pass). Follow-ups 7 (pour onto a table glass) and 8
-  (silent empty click) sent to b2.
-- **Brief 36:** answered (be3057f6); survey `docs/detail-notes/36/hud-survey.md`. Builders running: b1 (TestPlace,
-  panel 13), b2 (TestPlace2, 07 to 12 and toasts, after brief 35 follow-ups), b3 (TestPlace3, shared components,
-  icons, prompts, 01 02 03 06 15 16 17 18), b4 (TestPlace4, 05), b5 (offline, Kit.Display first, then 14, 04, banner,
-  drone wordmark). b6 isn't running.
+- **Brief 35:** done by b2: main 62b54e60, follow-ups 7 and 8 at 0d05457c. Play check deferred (b2.md).
+- **Brief 36 (answers 1 to 21; survey `docs/detail-notes/36/hud-survey.md`, components contract
+  `docs/detail-notes/36/hud-components.md`):** on main: b5's Kit.Display names and PlateBlack (efef9c15, 034c54c0),
+  lift title row, drone wordmark; b2's MOON shop, album, stats, events and toasts (20a8f580) and tablet and place
+  (8103598d); b3's stage 1, all shared components, house prompts, RUN disc, tipsy edge, loading (cd18278c). In
+  flight: b1 panel 13 (suite, then a swap to b3's modules); b2 menu, orders, send, then its HudChips swap; b3 stage 2
+  (settings, photo, emote); b4 DANCE swap then merge; b5 staff (with drone STOP), banner, lift.
+- **Subagent budget (the user):** 20 at once: b2 7, b3 6, b5 4, b4 2, b1 1 (b1 lent one to b2).
+- **New rules this session:** heavy runs once per merge candidate, implementers run none (BUILDER.md "Heavy runs");
+  builders are ephemeral, future briefs name areas (DIRECTOR.md); Screen UI rules follow the HUD spec (rules.md).
+- **Next session:** brief 37 (food and drinks as tools, the plate bug; 33 answers), every deferred Play check
+  (each builder's file), and the HUD look review with captures for the user.
 
 ## Previous live state (2026-11-01, end of the unattended session)
 
