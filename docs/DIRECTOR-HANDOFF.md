@@ -83,6 +83,8 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   62b54e60: HandTarget.under, HandScene.pickableOf), how served items register as hand targets outside the grill
   tables (TableItems entries, DalbitBars SeatServe), and brief 22 item 48 (Sky Garden hotteok arriving as empty
   plates). The fix comes with an offline test per serving path that fails before it.
+  The rule's shape (the user, 2026-11-01): "for pick up bug, we should structured the rule to operate in reverse: you
+  can pick up everything EXCEPT for items not part of your “table group”. I believe this is an equivalent condition".
 
 - **Bug deferred to next session (the user, 2026-11-01), NPCs and staff area (`studio/npc`) with food
   (DalbitFood):** "I'm seeing a server's tray flying around the map \"spazzing out\"". A server's tray moves wildly
