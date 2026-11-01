@@ -18,7 +18,7 @@ the mechanical inventory (sizes, attributes, remotes, cross-folder references), 
 From brief 33 (2026-10-31): goals and priority are **clear ownership first, then fewer cross-area tangles, then
 offline testability, then agent ease**; a proposal and migration plan, no code changes; moves and renames batched.
 
-Asked by d3 (2026-10-31):
+Asked by d3 (2026-10-31; Q5 to Q7 after the first commit):
 
 | # | Question | Answer |
 |---|---|---|
@@ -26,6 +26,9 @@ Asked by d3 (2026-10-31):
 | Q2 | How should one system change another system's state? | **"Owner's typed API"**: only the owner writes; others call a small typed function the owner provides; anyone may read attributes, with names from the owner's names table. |
 | Q3 | Where should shared helpers (cleanup, rate-limited warning, path finder, HUD layout, DataStore retry) live? | **"Shared folder"**: new files in `ReplicatedStorage.DalbitShared`, owned by b6, each with a header contract and an offline test. |
 | Q4 | Should the two folder layouts (`studio/<system>` with `client/`, and `studio/services/...`) be unified? | **"Keep both, document"**: no mass move; the architecture map names where each system lives. |
+| Q5 | The type checker understands a module's fixed location (`ServerScriptService.DalbitNpcs.NpcWalk`). How should that be used? | **"Type only"**: the fixed location appears only inside a type declaration, which never runs; code still finds the module by names from a names table and casts it to that type (as `LifeCelebParty.luau:64` does). |
+| Q6 | Template scripts such as each door's swing script have no module to call; NPCs set the door's `HoldOpen`. How should it work? | **"A small door module"**: a door module with `hold(door, on)` that the NPCs call; the door script listens to it. |
+| Q7 | Build5o keeps its jobs in `_G` between command-bar calls. What should happen? | **"Exempt edit-time tools"**: edit-time build tools run from the command bar may keep their job table in `_G`, named in their header; runtime code never may. |
 
 Q1 settles b6's open "Kit split: wait for d3's proposal" (`docs/builders/b6.md`, the user's answer 1) in favour of
 owner folders for runtime sections, not flat siblings in `studio/build`.
@@ -34,8 +37,9 @@ owner folders for runtime sections, not flat siblings in `studio/build`.
 
 ## 1. Current structure and its problems
 
-The code is about 135,000 lines of Luau in 284 runtime and build files; 81 are `--!strict` and 75 are at 0 on every
-gate count (`studio/gates/code_quality_baseline.json` at `56e7b12e`). The pure-logic core is strong in every area:
+The code is about 135,000 lines of Luau in 284 runtime and build files outside `tests/`. The gate's baseline
+(`studio/gates/code_quality_baseline.json` at `56e7b12e`) has 288 entries; 81 are `--!strict` and 75 are at 0 on
+every count. The pure-logic core is strong in every area:
 Machine, Service, Seating, Claims, Grill, HandRules, Transport, Dispatch, NightCount, StaffRules, B2B, CueClock, the
 Rave family and many more are pure and tested offline. The problems are at the seams between systems.
 
@@ -45,11 +49,11 @@ fix is in the migration plan (section 4).
 ### 1.1 Ownership (goal 1)
 
 **O1 (High). What a character holds has three writers.** `HeldItem`/`HeldKind` are written by Eat's hold module
-(`6b3-b2:.../ServerScriptService/DalbitFood/EatWorld.luau:128-129`), by the celebrity code's
+(`6b3-b2:studio/services/ServerScriptService/DalbitFood/EatWorld.luau:128-129`), by the celebrity code's
 `CelebHeld.luau:40-41, 51-52` (`character:SetAttribute(K.item, nil)`), and by the bars through CelebHeld
 (`Bars.server.luau:88`). Contract C3 says "Eat (its hold module) is the one writer"
 (`6b3-b2:docs/detail-notes/6b/interfaces.md:618`). The names are defined four times: `Hand.ATTR`
-(`6b3-b2:.../ReplicatedStorage/DalbitFood/Hand.luau:154-155`), `Kit.Food.Eat`, `Kit.Profile.Held` and `Kit.Celeb.Held`.
+(`6b3-b2:studio/services/ReplicatedStorage/DalbitFood/Hand.luau:154-155`), `Kit.Food.Eat`, `Kit.Profile.Held` and `Kit.Celeb.Held`.
 Failure: the CelebHeld/Eat `drop` callbacks empty each other's hand (`CelebHeld.luau:33-38`), so a fix to one hand
 rule must be made in two systems. *Direction:* Eat owns the hand; others call it.
 
@@ -69,14 +73,14 @@ level)`). *Direction:* b1 owns it behind `Crowd.set/get/changed`; the sky calls 
 **O4 (High). NPC instances live in food's tree.** `HostDesk.luau:1024-1049` makes the `Party` RemoteEvent and the
 `Rooms` Configuration under `ReplicatedStorage.DalbitFood` (and creates food's `Remotes` folder if missing, with a
 literal `"DalbitFood"` at `:1024`). b1's `PartyClient.luau` lives in b2's `ReplicatedStorage/DalbitFood` folder
-(`6b3-b2:.../PartyClient.luau:1-9`). *Direction:* b1's runtime instances under `ReplicatedStorage.DalbitNpcs`
+(`6b3-b2:studio/services/ReplicatedStorage/DalbitFood/PartyClient.luau:1-9`). *Direction:* b1's runtime instances under `ReplicatedStorage.DalbitNpcs`
 (runtime-made, so no Rojo cost); the file stays but stops being required.
 
 **O5 (High). No system has one remotes module.** Food has five name sources (`Kit.Food.Menu`, `Kit.Food.Eat`,
 `Kit.Food.Place`, `Hand.REMOTE`, b1's `Kit.Party`) and four creating files with two create/replace rules
-(`6b3-b2:.../MenuServer.luau:71-84` destroys and remakes; Eat, FoodWorld and HandServer make if missing). Bars
-listens on Eat's `Act` remote for the literal `"drop"` (`6b3-b2:.../DalbitBars/Bars.server.luau:103-105`).
-`ServerStorage.DalbitFood` has two creators (`6b3-b2:.../FoodWorld.luau:109`, `Eat.luau:305-310`) and its events
+(`6b3-b2:studio/services/ServerScriptService/DalbitFood/MenuServer.luau:71-84` destroys and remakes; Eat, FoodWorld and HandServer make if missing). Bars
+listens on Eat's `Act` remote for the literal `"drop"` (`6b3-b2:studio/services/ServerScriptService/DalbitBars/Bars.server.luau:103-105`).
+`ServerStorage.DalbitFood` has two creators (`6b3-b2:studio/services/ServerScriptService/DalbitFood/FoodWorld.luau:109`, `Eat.luau:305-310`) and its events
 four. Lifts makes `LiftRequest` inside the 1,824-line `Lifts.luau` with literal names on both sides
 (`Lifts.luau:1210-1242`) and no per-player rate limit (`:1257-1282`). The rule "each remote is defined in one module
 that names it" (`docs/ops/rules.md` "Remotes trust nothing") holds only for Hand (section 3, P3). *Direction:* one
@@ -111,16 +115,15 @@ written as a proper contract (`Kit.luau:9429-9447`). *Direction:* one `BuildName
 leaves at run time (`Lifts.luau:1412-1452`, `"Doors"` literal at `:1442`). Life writes `HoldOpen` on b6's doors
 (`LifeWalk.luau:79`) and `WallaLevel` on b6's `Sound_<zone>` models for b3's Ambience (`LifeVisits.luau:75-79`). Streets
 mutates `StreetGuests`' fields from two areas (`Streets.server.luau:502-517`; b1 `LifeParties.luau:84`).
-*Direction:* names in the owner's table; writes through the owner (Q2), with one narrow exception for template
-scripts (P4).
+*Direction:* names in the owner's table; writes through the owner (Q2); doors through a small door module (Q6).
 
 **O10 (Medium). Hidden module-level state.** Shared registries with no named owner: Setting's `states, leads, flair,
-sitOrder` (`6b3-b2:.../Setting.luau:141-144`), Tables' registry (`6b3-b2:.../Tables.luau:131-135`), TableDetail's
-recipe and flair registries (`6b3-b2:.../TableDetail.luau:41-44`), HostDesk's ~25 module locals
+sitOrder` (`6b3-b2:studio/services/ServerScriptService/DalbitFood/Setting.luau:141-144`), Tables' registry (`6b3-b2:studio/services/ServerScriptService/DalbitFood/Tables.luau:131-135`), TableDetail's
+recipe and flair registries (`6b3-b2:studio/services/ReplicatedStorage/DalbitFood/TableDetail.luau:41-44`), HostDesk's ~25 module locals
 (`HostDesk.luau:106-131`), Playlists' `zones, config` (`studio/sound/Playlists.luau:59-65`), Lifts' six tables
 (`Lifts.luau:607-631`), the sky's state spread over 1,151 lines, `NpcWalk.stats` exported mutable
 (`NpcWalk.luau:180`). The good counter-examples exist: `FoodState.new()` made once and handed in
-(`6b3-b2:.../Food.server.luau:102`), `RaveBus` and `StaffSpeech` naming their writer in the header. *Direction:*
+(`6b3-b2:studio/services/ServerScriptService/DalbitFood/Food.server.luau:102`), `RaveBus` and `StaffSpeech` naming their writer in the header. *Direction:*
 pattern P6.
 
 **O11 (Medium). Location doesn't predict the owner.** b1's Tipsy files are in `studio/player`; b4's ClubRig client is
@@ -144,7 +147,7 @@ added nine casts to reach 0 (`Streets.server.luau:67-71`, `StreetLooks.luau:19-2
 `StreetRoute.luau:62`, after `588ce782`; the director has routed these to b5), and b3's stage 2 (`44b6ebb2`) added
 15 more to files that had none (`Emotes.server.luau:32-40, :124`, `Sprint.server.luau:11, :15`,
 `EmoteWheel.client.luau:46-55`); the food branch uses
-`(require(...) :: any) :: typeof(require("./X"))` idioms (`6b3-b2:.../FoodModels.luau:57-74`). Failure: a strict
+`(require(...) :: any) :: typeof(require("./X"))` idioms (`6b3-b2:studio/services/ReplicatedStorage/DalbitFood/FoodModels.luau:57-74`). Failure: a strict
 file at 0 diagnostics that checks nothing across modules, so an API change breaks callers at run time only.
 *Direction:* pattern P5, which I verified with the gate's luau-lsp.
 
@@ -206,7 +209,7 @@ names and lines in the area notes of section 4):
   `:618-693`), the party tally (`LifeController.luau:126-146`), the server's animation pick (`LifeStaff.luau:195-230`),
   order routing (`LifeFood.luau:120-152`), door-plate geometry (`HostDesk.luau:553-630`). 25 Life runtime modules
   and HostDesk have no tests.
-- **Food:** `Setting.seat`, `Setting.move`, `publish`, `planPlaces` (`6b3-b2:.../Setting.luau:528-1447`); FoodTablets'
+- **Food:** `Setting.seat`, `Setting.move`, `publish`, `planPlaces` (`6b3-b2:studio/services/ServerScriptService/DalbitFood/Setting.luau:528-1447`); FoodTablets'
   Open-table clearing; Profile's request dispatch and save cadence; Bars' tray landing.
 - **Player and sound:** Playlists' zone transport state machine (`Playlists.luau:148-230`, `:280-348`), Ambience's
   level curves, Emotes' pair placement, Settings' save scheduler.
@@ -232,7 +235,7 @@ names and lines in the area notes of section 4):
   `LifeGeo.luau:51`, `Profile.server.luau:621`, `Updraft.server.luau:77`); DataStore load-with-retry twice
   (`Settings.server.luau:109-118`, `Profile.server.luau:492-497`); text width four times; the Kit-to-Configuration
   publisher five times; the in-club box three times, the rig finder four.
-- **A cleanup helper exists in one place only:** `6b3-b2:.../ReplicatedStorage/DalbitFood/Scope.luau`, strict and
+- **A cleanup helper exists in one place only:** `6b3-b2:studio/services/ReplicatedStorage/DalbitFood/Scope.luau`, strict and
   pure, used by two food clients, while 11 other files keep their own connection lists and rules.md says none
   exists.
 - **Same-folder requires go by instance path and `:: any`** (all of `studio/npc`), not `require("./X")`.
@@ -249,7 +252,7 @@ what every system folder contains, the shared pieces, and who owns each cross-sy
 | Part | File (in the system's folder) | Side | Rule |
 |---|---|---|---|
 | Names | `<Sys>Names.luau` | the system's ReplicatedStorage half (`client/`, or `studio/services/ReplicatedStorage/Dalbit<Sys>/`) | every Instance, attribute, tag, remote, event, kind and state name the system owns; strict, frozen, no requires; other systems read names only from here |
-| Config | `<Sys>Config.luau` | ReplicatedStorage half when a client reads any of it, else the server half | the runtime values that are in `Kit.<Section>` today; strict and frozen; requires only `DalbitShared` build pieces (palette, display), never Kit |
+| Config | `<Sys>Config.luau` | ReplicatedStorage half when a client reads any of it, else the server half | the runtime values that are in `Kit.<Section>` today; strict and frozen; requires only `DalbitShared` build pieces (palette, display), never Kit; keys tables by name, never by a palette table's identity (the server's and the client's Kit copies are different tables) |
 | Remotes | `<Sys>Remotes.luau` (names and classes, as `Hand.REMOTE`/`REMOTE_CLASS`) plus one server `ensure(folder)` | names in the ReplicatedStorage half; `ensure` on the server | one creator, idempotent, called by every module that needs a remote; every handler validates type and range and goes through the shared rate limiter |
 | API | `<Sys>Api.luau` or the owner module itself | server (and a client reader where clients need it) | typed functions for everything another system may ask: `ClubEvent.set(on)`, `Crowd.set(level)`, `Eat.hold(...)`, `SkyClock.read(...)`; exported types for every record it hands out |
 | State | `<Sys>State.luau` | server | the one shared state table, made once by the system's script and handed to its modules; the header names each field's writer module |
@@ -265,7 +268,7 @@ may keep them in its main module's exported table, as the Tipsy tracker does, un
 |---|---|---|---|
 | Shared helpers (Q3) | `studio/services/ReplicatedStorage/DalbitShared/` (real files beside the Kit and Plan links) | b6 | `Scope` (the cleanup helper: the 6b3-b2 food `Scope.luau`, copied up), `SayOnce` (rate-limited warning: `FoodWire.sayOnce`'s rule), `Limiter` (per-player remote rate limit: `Interact.limiter`'s rule), `PathFind` (dotted-path find), `HudLayout` (`corner`, `pad`, `scale`, `panel`, attribute proxy), `StoreRetry` (DataStore load/save with bounded retry). Each strict, pure where it can be, with a test |
 | Place names | `studio/build/PlaceNames.luau` (in flight on `b6-names`) + a DalbitShared link | b6 | the place's roots and service folders: `DalbitBuild`, `Kit`, `Plan`, `Dalbit`, `Building`, district and Sky Garden roots |
-| Build contract | new `studio/build/BuildNames.luau` + a DalbitShared link | b6 | every part, attribute and tag the build writes for runtime readers: Pivot, SizzleAt, Room, Index, Slot, Display anchors, rig `Cue`/`VipLo`/`VipHi`, `Rig`/`ClubRig`/`Music`, door `Open`/`HoldOpen`/`SwingTime`, Grills, Motion tags, DayNight, Interior, TabletPlace, Plate, SkyArt, `Sound_<zone>` and the landing-leaf tag and attributes |
+| Build contract | new `studio/build/BuildNames.luau` + a DalbitShared link | b6 | every part, attribute and tag the build writes for runtime readers: Pivot, SizzleAt, Room, Index, Slot, Display anchors, rig `Cue`/`VipLo`/`VipHi`, `Rig`/`ClubRig`/`Music`, door `Open`/`SwingTime`, Grills, Motion tags, DayNight, Interior, TabletPlace, Plate, SkyArt, `Sound_<zone>` and the landing-leaf tag and attributes |
 | Kit | `studio/build/Kit.luau` (stays at its path, Q1) | b6 | build values only, in strict build siblings; it re-exports moved runtime sections from their owners until the last reader switches, then drops them |
 
 ### 2.3 Who owns each cross-system fact
@@ -286,6 +289,7 @@ may keep them in its main module's exported table, as the Tipsy tracker does, un
 | Meal, spill, toast events | food | `FoodEvents` (names, payload types, make once) |
 | The dance protocol (Emotes config and remotes) | player (Emotes) | `DanceClient` (typed); the DANCE HUD stays the club's |
 | Walla level on a zone | sound (Ambience) | `Ambience.walla(zone, level)` for Life |
+| Holding a door open | the build's doors (`Doors`, Q6) | `Doors.hold(door, on)`; `Open` is read with `BuildNames` |
 | Lift landing leaves (tag, attributes) | the build writes them; lifts read | names in `BuildNames`, written at build time (moves out of `Lifts.luau:1412-1452`) |
 | Lift tickets and the service lift | lifts | `Lifts.arrive/depart/service` with exported `ArriveTicket`, `DepartTicket`, `ServiceHandle` types |
 | Street guests handed to NPCs | streets | `StreetGuests.room/hand/take/out/reset`, fields private |
@@ -346,26 +350,25 @@ function Lifts.service()
 export type DrinkDeps = { bus: { postJob: ((kind: string, key: string, spotId: string?, opts: any) -> any)? },
 	playerOf: (char: Inst) -> Inst?, stewWater: (key: string) -> boolean, say: Say }
 ```
-So the sky calls `ClubEvent`/`Crowd`, not `SetAttribute` on their folders. The one exception: a build template script
-(DoorSwing and the like) has no module to call, so its input attributes (`HoldOpen`) are its API. Each is declared
-in `BuildNames` with the one system allowed to write it.
+So the sky calls `ClubEvent`/`Crowd`, not `SetAttribute` on their folders. A build template script (DoorSwing and the
+like) that others must steer gets a small module to call (Q6): the NPCs call `Doors.hold(door, on)`, and each door's
+script listens to it.
 
-**P5. Typed requires.** Siblings: `require("./X")`. Another system's module on the server: its static path, which
-luau-lsp checks against the Rojo sourcemap. Where the module is found at run time (a client waiting for replication,
-an optional module): type it from the static path and cast to that type. Never `:: any`.
+**P5. Typed requires (Q5).** Siblings: `require("./X")`. Another system's module: declare its type from its fixed
+location, which luau-lsp checks against the Rojo sourcemap and which never runs; find the module by names from the
+owner's names table and cast it to that type. Never `:: any`.
 ```lua
-local ServerScriptService = game:GetService("ServerScriptService")
-local NpcWalk = require(ServerScriptService.DalbitNpcs.NpcWalk)            -- typed; a wrong key is an error
-type Night = typeof(require(ReplicatedStorage.DalbitSky.NightCount))       -- a type only, never run
-local Night = require(folder:WaitForChild(SkyNames.Module.NightCount)) :: Night
+type NpcWalk = typeof(require(ServerScriptService.DalbitNpcs.NpcWalk))     -- a type only, never run
+local NpcWalk = require(npcs:WaitForChild(NpcNames.Module.NpcWalk)) :: NpcWalk
+type Night = typeof(require(ReplicatedStorage.DalbitSky.NightCount))
+local Night = require(sky:WaitForChild(SkyNames.Module.NightCount)) :: Night
 ```
 I checked this with the gate's invocation (luau-lsp 1.70.1, `tools/luau/globalTypes.None.d.luau`, a
 `rojo sourcemap` of `default.project.json`) on a probe file. The static path typed `NpcWalk` and reported
 `Key 'thisDoesNotExist' not found in table 'NpcWalk'`. The cast typed `Night.at` and caught a wrong return type.
 The same `require(folder:WaitForChild(...))` without the cast reports `Unknown require: unsupported path`, which is
-why migrations reached for `:: any`. b1's `LifeCelebParty.luau:64` already uses the `typeof` form. **For the user to
-approve:** a module's static require path is the one place a name is written outside a names table, because the
-checker verifies it against the sourcemap.
+why migrations reached for `:: any`. b1's `LifeCelebParty.luau:64` already uses the `typeof` form. A direct
+`require` of the fixed location is not used (Q5).
 
 **P6. Shared state with a named owner.** One `State` module per system, made once by the script and handed to its
 modules; the header lists each field and its one writer module. No module-level mutable tables elsewhere.
@@ -461,6 +464,7 @@ The steps marked **split** wait for that; names tables, strict typing and API ad
 | 5 | Desk remote and Rooms config made under `ReplicatedStorage.DalbitNpcs`; new `client/PartyJoin.luau`; food's MenuPanel looks there; `PartyClient.luau` stops being required | add | the HostDesk split (step 9), b2's agreement |
 | 6 | FoodBus: an exported `FoodSide` and `LifeSide` type, `installFood/installLife`, declared `trayFor`/`setDown`, new `ticketsOf`, `dropFor`, `claimPlate`; `FoodBus.kitchen` no longer exported; Celeb's kitchen adapter uses `claimPlate` | in place, additive | b2's tray contract change (`trayForJob`, b2.md next step 3), landing together |
 | 7 | CelebHeld calls `Eat.hold/release` and stops writing the hand | in place | b2 step 3 |
+| 7a | LifeWalk, LifeController and LifeVisits hold doors through `Doors.hold(door, on)` (Q6), and stop writing `HoldOpen`; walla through `Ambience.walla` | in place | b6 step 8, b3 step 7 |
 | 8 | LifeState: owner-named sub-records (`books`, `scan`, `links`, `lift`, `jobs`, `host`), one writer module each; `visitGroup` behind one module | in place | step 2 |
 | 9 | **Split** NpcWalk (stays the facade; `NpcWalkRules` pure first, then `NpcGround`, `NpcSeatReach`, `NpcCrowd`, `NpcPartyWalk`) and HostDesk (stays the facade; `HostRooms`, `HostInvites`, `HostDeskCalls`, pure `PlateRules`) | add | approval; bug-triage items 3 (NpcWalk) and 6 (HostDesk release) |
 | 10 | Pure extractions with tests: `LifeTally`, `StaffAnimRules`, `OrderRoute` | add | 6b3-E's LifeFood edits |
@@ -472,7 +476,7 @@ The steps marked **split** wait for that; names tables, strict typing and API ad
 
 | # | Step | Kind | Waits for |
 |---|---|---|---|
-| 0 | 6b3-b2 merged as b2.md plans, every new file re-zeroed under luau-lsp | in flight | b2.md next steps 1, 2, 6 |
+| 0 | 6b3-b2 merged as b2.md plans, every new file re-zeroed under luau-lsp. Files added on the branch after `fcfd84dd` (HandServer, FoodWire, MenuCard and the rest) have reached no served checkout, so renaming any of them to fit this plan costs nothing until the merge | in flight | b2.md next steps 1, 2, 6 |
 | 1 | `FoodRemotes` (every food remote's name and class, `Hand.REMOTE` re-exported) and `FoodRemotesServer.ensure`; MenuServer, Eat, FoodWorld, Setting and HandServer take their remotes from it; the Place remote gets the limiter | add | 0 |
 | 2 | `FoodEvents` (MealComplete, GiftDelivered, Spill, ToastDone, Drink, Chaser: names, payload types, made once); Profile requires it in place of the dotted hooks; Kit's duplicate `Kit.Food.Tipsy` block goes | add | 0 |
 | 3 | `Eat.hold(character, spec, onTaken)` and `Eat.release(character, kind)` in EatHold; Bars stops listening on `Act`; `Hand.ATTR` the only held names | add, then edits | 0; b2.md next step 4 (multi-bite rework of the same code) |
@@ -540,9 +544,9 @@ The steps marked **split** wait for that; names tables, strict typing and API ad
 | 5 | Kit's build-only sections into strict siblings (`KitShape`, `KitPalette`, `KitDetail`, `Joint`, `KitAudio`); Kit re-exports | add | 1 (C1/C7) |
 | 6 | Kit's runtime sections handed to their owners (Q1, cross-area order step 5); an offline check that Build/ and context/ never require a runtime Config; Kit becomes a strict facade | in place | 4, the owners' Config modules |
 | 7 | **Split** `Build/init.luau` (keeps the registries; `Systems`, `ZonesMain`, `ZonesLower`, `PropZones`, `Sound` strict children) and Fitout (five family siblings after the require cycle is broken) | add | approval; C10, C3 |
-| 8 | Pure siblings for the templates: `MusicZones`, `DoorState`, `TaxiRoute`, with tests; the DoorSwing input attributes declared in `BuildNames` with their one writer | add | 3 |
+| 8 | Pure siblings for the templates: `MusicZones`, `DoorState`, `TaxiRoute`, with tests. A door module (Q6), new `studio/services/ServerScriptService/DalbitDoors/Doors.luau` with `hold(door, on)` and a typed `changed`, which DoorSwing listens to in place of `HoldOpen` | add; the DoorSwing template edit at a build turn | 3; b1 switches LifeWalk, LifeController and LifeVisits |
 | 9 | `LobbyPlan` (Circulation's pure planner as a strict sibling both Build and Life require); SeatGroups' build use typed | add | b1 |
-| 10 | Build5o's `_G.Build5oJobs`: a named Edit-session state module, or a recorded exemption from the user | in place | the user |
+| 10 | Build5o's `_G.Build5oJobs`: kept under the user's exemption for edit-time tools (Q7), named in Build5o's header; rules.md's "no `_G`" line gains the exemption | in place (header, rules.md) | approval |
 | never | Kit.luau, Plan.luau and their DalbitShared links move | — | — |
 
 ---
@@ -554,9 +558,6 @@ The steps marked **split** wait for that; names tables, strict typing and API ad
   or drop-aligned phrases) and one time base (the server clock or each client's track position) changes what
   dancers, the DJ's hands and the lights do. I recommend the server clock with one anchor, decided in a club design
   brief with a listening check.
-- **D2 (the user). The static-path require exception** in P5 (a module's require path is written out because the
-  checker verifies it).
-- **D3 (the user). Build5o's `_G`** (b6 step 10).
 - **Conflicts flagged to the director:** b5's streets casts (sent; routed to b5); b3's stage 2 casts (sent); b2.md lists the MoonHud split as
   b2's, while MoonHud is b3's file; `docs/builders/b4.md:12` names the building and gates as b5's (they are b6's);
   b6.md's "flat siblings" Kit plan versus the user's Q1 answer for runtime sections.
