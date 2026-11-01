@@ -1,9 +1,14 @@
 -- Offline tests for the photocard in the hand (CelebHeld, phase 6b2 interfaces 6, 10) with the real Kit.Celeb and a
 -- stubbed character: its attributes with their changed signals, and its children (the card, and builder2's Eat model,
--- both named Held). Run from the repo root with studio/services/ServerScriptService/DalbitCeleb/tests/run.sh (it makes
--- the stubbed Kit copy first). It prints one line per test and ends with the totals; it exits with an error when a test
--- fails.
-local Kit = require("../../../../npc/tests/.kitcheck/Kit")
+-- both named Held). Kit comes in as source text with the stubs' host (studio/npc/tests/kitload.luau loads it), Plan
+-- straight from studio/build. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitCeleb/tests/held.luau \
+--       kit studio/npc/tests/kit.luau
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+local kitSrc, stubsHostSrc = ...
+assert(kitSrc ~= nil and stubsHostSrc ~= nil, "pass Kit's source and studio/npc/tests/kit.luau's (see the header)")
+local KitLoad = require("../../../../npc/tests/kitload")
+local Kit = KitLoad.load(kitSrc, stubsHostSrc, require("../../../../build/Plan"))
 local CelebHeld = require("../CelebHeld")
 
 local C = Kit.Celeb
