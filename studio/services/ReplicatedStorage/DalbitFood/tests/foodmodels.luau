@@ -243,6 +243,41 @@ end
 for key in V.Plated do
 	build1("plated " .. key, function() return FoodModels.plated(parent, 0, 0, 0, 0, key, { seed = 1 }) end)
 end
+-- the brown bottle a beer order brings and a spill's puddle (brief 31 6b3-F; brief 22 item 43)
+local brown = build1("brownBottle", function() return FoodModels.brownBottle(parent, 0, 0, 0, 0, { seed = 4 }) end)
+fills("brownBottle", brown)
+if brown ~= nil then
+	local bv = V.BrownBottle
+	check(brown.model.Name == "BrownBottle" and #brown.beads == V.Bead.Count + 2 * V.Bead.Drips,
+		"brownBottle: named, with its condensation beads and drips")
+	local crimps, foil = 0, nil
+	for _, p in partsOf(brown.model) do
+		crimps += if p.Name == "Crimp" then 1 else 0
+		foil = if p.Name == "NeckFoil" then p else foil
+	end
+	check(crimps == bv.Crimps, "brownBottle: a crown cap of " .. bv.Crimps .. " crimps")
+	-- the foil wraps the neck: wider than the neck's top, narrower than the body
+	local foilR = if foil ~= nil then foil.Size.Y / 2 else 0
+	check(foilR > bv.R * bv.NeckR and foilR < bv.R, "brownBottle: the neck foil wraps the neck")
+	check(math.abs(brown.z - bv.H) < 1e-9, "brownBottle: its top at .z")
+end
+local spill = build1("spill", function() return FoodModels.spill(parent, 0, 0, 0, 0, { seed = 5 }) end)
+if spill ~= nil then
+	local sv = V.Spill
+	check(spill.model.Name == KitM.Food.Pour.SpillRecipe and partCount(spill) == sv.Blobs + sv.Drops,
+		"spill: named by Kit.Food.Pour.SpillRecipe, its blobs and drops")
+	local tops = {}
+	for _, p in partsOf(spill.model) do
+		if p.Name == "Puddle" then
+			tops[r4(p.Position.Y)] = true
+		end
+	end
+	local n = 0
+	for _ in tops do
+		n += 1
+	end
+	check(n == sv.Blobs, "spill: no two blobs share a face")
+end
 
 -- ---------------------------------------------------------------- item 48: every menu item's delivery shows its food
 -- What a delivered tray lays for each item (FoodRules.layPieces, the server's one rule), built by its recipe's full
@@ -287,6 +322,23 @@ do
 		end
 	end
 	check(#gaps == 0, "every menu item's delivery shows its food" .. (if #gaps > 0 then " (not: " .. table.concat(gaps, ", ") .. ")" else ""))
+	-- a beer order lays the brown bottle and beer glasses (Kit.Food.Table.DrinkLay); soju its soju bottle and shot glasses
+	local function laid(key: string): { [string]: number }
+		local tray = { payload = { basket = { [key] = 2 } }, items = { Drink = 2 } }
+		local out = {}
+		for _, piece in FoodRules.layPieces(tray, MenuData.items, KitM, false, function() return "Thick" end) do
+			out[piece.recipe] = (out[piece.recipe] or 0) + 1
+		end
+		return out
+	end
+	local beerLaid, sojuLaid = laid("Beer"), laid("Soju")
+	check(beerLaid.BrownBottle == 1 and beerLaid.BeerGlass == 2 and beerLaid.SojuBottle == nil,
+		"Beer lays a brown bottle and two beer glasses")
+	check(sojuLaid.SojuBottle == 1 and sojuLaid.SojuGlass == 2, "Soju lays a soju bottle and two shot glasses")
+	-- a spill entry builds near
+	local spillDef = TableDetail.recipe(KitM.Food.Pour.SpillRecipe)
+	local spilt = if spillDef ~= nil then spillDef.full(new("Model"), { [A.Pivot] = CFrame.new(0, 0, 0) }) else nil
+	check(spilt ~= nil, "the Spill recipe builds")
 	-- the grill sides lay their own dish, once FoodRules lays by Kit.Food.Table.SideRecipe (item `grill`): each side's
 	-- recipe builds and shows its food
 	for _, it in MenuData.items do
@@ -301,7 +353,7 @@ end
 
 -- ---------------------------------------------------------------- footprints
 for _, kind in { "StewPot", "Plate", "Banchan", "SojuBottle", "SojuGlass", "BeerGlass", "GiftCard", "WaterBottle",
-	NAME.ScrapDish, NAME.GarlicDish, NAME.MushroomPlate, NAME.Leaf } do
+	NAME.ScrapDish, NAME.GarlicDish, NAME.MushroomPlate, NAME.Leaf, "BrownBottle", KitM.Food.Pour.SpillRecipe } do
 	local ok, r = pcall(FoodModels.footprint, kind)
 	check(ok and type(r) == "number" and r > 0, "footprint " .. kind)
 end
