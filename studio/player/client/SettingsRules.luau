@@ -1,11 +1,13 @@
 --!strict
 -- The player settings' rules (phase 5q; Kit.Settings, README section 29): pure Luau on plain values, shared by the
 -- server (ServerScriptService.DalbitPlayer.Settings: what a change may be, what the store holds) and the panel
--- (ReplicatedStorage.DalbitPlayer.Settings: a slider's value under the pointer, where the panel stands beside the gear,
--- the gear's bars),
+-- (ReplicatedStorage.DalbitPlayer.Settings: a slider's value from its share and its snaps, its readout, where the panel
+-- stands beside its disc),
 -- and driven by the offline tests (studio/player/tests/settings.luau). A Rules table is read from Kit.Settings.Client's
 -- names (fromConfig): an attribute reader of ReplicatedStorage.DalbitPlayer.Config.Settings on a client, the table
--- itself on the server. Exports: KIND (a setting's kind, the type of its value: Slider, Toggle), the types Rules,
+-- itself on the server. The panel's slider arithmetic: SettingsRules.fromShare(r, v) (a slider's share to its volume,
+-- on a step), SettingsRules.snaps(r) (every step's share) and SettingsRules.readout(r, v, format) ("80%").
+-- Exports: KIND (a setting's kind, the type of its value: Slider, Toggle), the types Rules,
 -- Sizes (the HUD sizes scale and panel read), Bar and Gear (gear's answer), and Scheduler.
 -- The server's change and save scheduler, one Scheduler per player, its verbs taking the clock (os.clock) as `now` so
 -- the server keeps only the timers and the store: queue a change (applied at once, or after the change gap with each
@@ -172,6 +174,25 @@ end
 -- a volume as the whole percent of its range the slider shows
 function SettingsRules.percent(r: Rules, v: number): number
 	return math.round(SettingsRules.share(r, v) * 100)
+end
+
+-- a volume's readout: its whole percent written by `format` (Kit.Settings.Client.ReadoutFormat)
+function SettingsRules.readout(r: Rules, v: number, format: string): string
+	return string.format(format, SettingsRules.percent(r, v))
+end
+
+-- the volume at a slider's share v (0 at its left end, 1 at its right), on a step (HudInputs.slider's onChange)
+function SettingsRules.fromShare(r: Rules, v: number): number
+	return SettingsRules.snap(r, r.min + math.clamp(v, 0, 1) * (r.max - r.min))
+end
+
+-- every step's share of the range, in order (HudInputs.slider's snaps)
+function SettingsRules.snaps(r: Rules): { number }
+	local out = {}
+	for k = 0, math.round((r.max - r.min) / r.step) do
+		table.insert(out, SettingsRules.share(r, SettingsRules.snap(r, r.min + k * r.step)))
+	end
+	return out
 end
 
 -- The volume a slider takes with the pointer at x (px) over its rail, `left` and `width` px: the pointer's share of

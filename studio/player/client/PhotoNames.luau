@@ -5,7 +5,8 @@
 -- render step; the rest re-export PlayerNames' (the player system's shared names), under the keys its readers use.
 --   PhotoNames.Config        the Configuration PhotoMode.server publishes beside it (Kit.PhotoMode as attributes):
 --                            PlayerNames.Config.PhotoMode
---   PhotoNames.Inst.<i>      what PhotoCamera makes: its ScreenGui, the PHOTO disc, the overlay and its pieces
+--   PhotoNames.Inst.<i>      what PhotoCamera makes: its ScreenGui, the PHOTO disc, the overlay and its pieces (the
+--                            top plate, its controls row and SPEED and FOV groups, the hint, the touch plates)
 --   PhotoNames.RenderStep    PhotoCamera's render step binding
 --   PhotoNames.Roblox.<r>    Roblox's own names PhotoCamera finds (PlayerNames.Roblox): PlayerGui (a player's child),
 --                            Humanoid (a class)
@@ -25,9 +26,12 @@ PhotoNames.Inst = table.freeze({
 	Top = "Top",
 	Plate = "Plate",
 	Controls = "Controls",
+	Speed = "Speed",
+	Fov = "Fov",
 	Hint = "Hint",
 	Fly = "Fly",
 	Keys = "Keys",
+	TouchHint = "TouchHint",
 })
 
 PhotoNames.RenderStep = "PhotoCamera"
