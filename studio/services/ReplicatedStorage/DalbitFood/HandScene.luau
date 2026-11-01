@@ -225,7 +225,8 @@ local function readStanding(self: Scene)
 		if f ~= nil then
 			for _, entry in f:GetChildren() do
 				local spotId = entry:GetAttribute(SA.Spot)
-				if type(spotId) == "string" then
+				-- a lifted entry (in a hand) no longer stands on its spot
+				if type(spotId) == "string" and entry:GetAttribute(D.Attr.Held) ~= true then
 					table.insert(self.standing, { spot = spotId })
 				end
 			end
@@ -237,9 +238,13 @@ local function readStanding(self: Scene)
 	end
 	for _, s in self.spots do
 		if s.kind == Spots.KIND.Grill then
+			-- the grill's room is its grate slots (C4): a piece stands once per slot it takes
 			for _, slab in grill:GetChildren() do
 				if slab:GetAttribute(Grill.ATTR.Id) ~= nil then
-					table.insert(self.standing, { spot = s.id })
+					local slots = slab:GetAttribute(Grill.ATTR.Slots)
+					for _ = 1, if type(slots) == "number" then slots else 1 do
+						table.insert(self.standing, { spot = s.id })
+					end
 				end
 			end
 		end
@@ -286,8 +291,11 @@ local function readPickables(self: Scene, character: Model?, seat: Instance?)
 			if type(id) == "string" and (character == nil or not m:IsDescendantOf(character)) then
 				local cf, size = (m :: Model):GetBoundingBox()
 				local p = addPickable(self, m, cf, size, id, nil)
-				local foodKind = (entry :: Instance):GetAttribute(D.Attr.FoodKind)
-				p.kind = if type(foodKind) == "string" then (Hand.ITEM :: any)[foodKind] else nil
+				-- the entry's own Hand.ITEM kind (Hand.ENTRY.Item) where the server wrote one, else its FoodKind's
+				local e = entry :: Instance
+				local item, foodKind = e:GetAttribute(Hand.ENTRY.Item), e:GetAttribute(D.Attr.FoodKind)
+				local kind = if type(item) == "string" then item else foodKind
+				p.kind = if type(kind) == "string" then (Hand.ITEM :: any)[kind] else nil
 				p.ownPlate = onOwnPlate(self, entry :: Instance, seat)
 				self.entryOf[p] = entry :: Instance
 			end

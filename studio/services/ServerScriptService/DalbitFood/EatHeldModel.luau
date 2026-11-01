@@ -7,7 +7,10 @@
 --
 --   EatHeldModel.install(world, m)   adds to EatWorld's world: copies ([entry] = its held copy), holders ([entry] = the
 --       character), holderOf(entry), setFill(entry, f) (the entry's Fill, shown on its copy), hold(char, entry) ->
---       entry?, holdFood(char, source) -> chopsticks Model?, release(char, record), consume(entry); m is EatWorld.new's
+--       entry?, holdFood(char, source, tool?) -> chopsticks (or tool's pair) Model?, release(char, record),
+--       consume(entry), rebuild(entry) -> boolean (the held copy built again from its entry); m is EatWorld.new's, with
+--       Hand (ReplicatedStorage.DalbitFood.Hand) when the hand is wired: a held glass's or bottle's Fill is also the
+--       holder's Hand.ATTR.Fill (HeldFill, C3)
 -- Values: Kit.Food.Eat (GripPart, GripPartR6, GripDown, GripOut, HeldName, Piece, Chopsticks, Morsel),
 -- Kit.Food.Detail.Attr, Kit.Finish (Banchan, Stew), Kit.Food.Table.CutKind and Kit.Food.Grill.
 local EatNames = (require(script.Parent.EatNames) :: any) :: typeof(require("./EatNames"))
@@ -69,6 +72,10 @@ function EatHeldModel.install(world: any, m: any)
 	-- off for setFill to move them, and back on
 	function world.setFill(entry: Entry, f: number)
 		TableItems.set(entry, { [A.Fill] = f })
+		local holder = holders[entry]
+		if holder ~= nil and m.Hand ~= nil then
+			holder:SetAttribute(m.Hand.ATTR.Fill, f)
+		end
 		local copy = copies[entry]
 		if copy == nil then
 			return
@@ -139,7 +146,22 @@ function EatHeldModel.install(world: any, m: any)
 		attach(char, copy, grip, primary)
 		copies[entry], holders[entry] = copy, char
 		TableItems.set(entry, { [A.Held] = true })
+		if m.Hand ~= nil then
+			char:SetAttribute(m.Hand.ATTR.Fill, entry:GetAttribute(A.Fill))
+		end
 		return entry
+	end
+
+	-- the held copy built again from its entry as it is now (a recipe changed in the hand: a beer glass turned somaek);
+	-- false when the entry is not in a hand
+	function world.rebuild(entry: Entry): boolean
+		local copy, holder = copies[entry], holders[entry]
+		if copy == nil or holder == nil then
+			return false
+		end
+		copy:Destroy()
+		copies[entry], holders[entry] = nil, nil
+		return world.hold(holder, entry) ~= nil
 	end
 
 	-- the colour and material of the food a dish holds, for the morsel: a banchan's food, the stew, a taken piece's down
@@ -165,12 +187,13 @@ function EatHeldModel.install(world: any, m: any)
 		return food[1], food[2]
 	end
 
-	function world.holdFood(char: Diner, source: Entry): Entry?
+	-- the morsel on its utensil: tool, a pair's sizes ({ L, W, Gap, Finish }; Kit.Food.Hand.Tools'), the chopsticks when nil
+	function world.holdFood(char: Diner, source: Entry, tool: any?): Entry?
 		local grip = hand(char)
 		if grip == nil then
 			return nil
 		end
-		local C, M = V.Chopsticks, V.Morsel
+		local C, M = if tool ~= nil then tool else V.Chopsticks, V.Morsel
 		local model = Instance.new("Model")
 		local base = grip.CFrame * CFrame.new(0, 0, -V.GripOut)
 		local function part(name: string, size: any, at: any, material: any, color: any): Inst
@@ -210,8 +233,12 @@ function EatHeldModel.install(world: any, m: any)
 		end
 		local copy = copies[model]
 		if copy ~= nil then
+			local holder = holders[model]
 			copies[model], holders[model] = nil, nil
 			copy:Destroy()
+			if holder ~= nil and m.Hand ~= nil then
+				holder:SetAttribute(m.Hand.ATTR.Fill, nil)
+			end
 			TableItems.set(model, { [A.Held] = TableItems.NONE })
 			return
 		end

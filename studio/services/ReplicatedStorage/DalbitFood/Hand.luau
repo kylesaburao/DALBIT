@@ -10,8 +10,11 @@
 --   Hand.UTENSIL      the utensils (the Utensil attribute's values); Chopsticks is the resting default
 --   Hand.UTENSIL_FOR  the utensil each item kind is held with (None: the item itself, a glass or bottle)
 --   Hand.DRINKS       the item kinds that stay in hand on standing (C3)
---   Hand.ATTR         the character attributes the server writes (C3), HandOn and HandPause (C2)
+--   Hand.ATTR         the character attributes the server writes (C3), HandOn, HandKey (the table the hand is on) and
+--                     HandPause (C2)
+--   Hand.ENTRY        the attributes a TableItems entry carries for the hand: Item, its Hand.ITEM kind (C1)
 --   Hand.REMOTE       the remote names under ReplicatedStorage.DalbitFood.Remotes
+--   Hand.REMOTE_CLASS each remote's class (HandAim is unreliable)
 --   Hand.TARGET       a pour target that is a diner's held glass rather than a table entry
 --   Hand.SEP          the separator joining a wrap's item keys and a "<key>/<id>" ref
 --   Hand.ref(key, id) -> string            a "<key>/<id>" ref (HeldFrom, Pouring)
@@ -158,7 +161,12 @@ Hand.ATTR = table.freeze({
 	Pouring = "Pouring",
 	SipAt = "SipAt",
 	HandOn = "HandOn",
+	HandKey = "HandKey",
 	HandPause = "HandPause",
+})
+
+Hand.ENTRY = table.freeze({
+	Item = "HandItem",
 })
 
 Hand.REMOTE = table.freeze({
@@ -167,6 +175,13 @@ Hand.REMOTE = table.freeze({
 	HandAim = "HandAim",
 	Tablet = "Tablet",
 })
+
+Hand.REMOTE_CLASS = table.freeze({
+	[Hand.REMOTE.Hand] = "RemoteEvent",
+	[Hand.REMOTE.HandResult] = "RemoteEvent",
+	[Hand.REMOTE.HandAim] = "UnreliableRemoteEvent",
+	[Hand.REMOTE.Tablet] = "RemoteEvent",
+} :: { [string]: string })
 
 Hand.TARGET = table.freeze({
 	Held = "Held",
