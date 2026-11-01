@@ -1398,6 +1398,8 @@ def main():
               f"tiles")
     ok = check_tones()
     out_dir = sys.argv[1] if len(sys.argv) > 1 else None
+    if out_dir:
+        Path(out_dir).mkdir(parents=True, exist_ok=True)
     for t in TILES:
         codes, out, pic = paint(t)
         good, stats = check_grid(t, codes, out)
