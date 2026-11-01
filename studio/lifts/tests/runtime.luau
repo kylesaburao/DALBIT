@@ -97,7 +97,7 @@ local PlayersS = { GetPlayers = function() return table.clone(players) end, GetP
 		if p.Character == model then return p end
 	end
 	return nil
-end }
+end, PlayerRemoving = signal() }
 local RunServiceS = { Heartbeat = heartbeat }
 local gameProxy = { GetService = function(_, n)
 	if n == "CollectionService" then return CS elseif n == "Players" then return PlayersS

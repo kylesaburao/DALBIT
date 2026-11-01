@@ -13,6 +13,8 @@
 --       doors open, close while they close, lit[floor] for each of its car calls
 --   LiftRules.honoured(action, floor, serves, actions) -> string?   a rider's HUD request checked: actions.Floor with a
 --       string floor serves names, actions.Open or actions.Close; nil for anything else
+--   LiftRules.requestGaps(actions, press) -> { [action]: seconds }   LiftRequest's per-player gaps for the shared
+--       limiter (DalbitShared.Limiter): press for each HUD action (Floor, Open, Close)
 --   LiftRules.letGo(hold, holding, untilEmpty, npcs) -> boolean   whether an NPC hold ticket's hold has ended:
 --       holding() false for a Dispatch hold, or no NPC left in the cab for a hold till the party is out
 --   LiftRules.ticketStep(expires, shutUntil, now, letGo) -> Step   an NPC ticket each Scan: Finish once its reservation
@@ -119,6 +121,14 @@ function LiftRules.honoured(action: unknown, floor: unknown, serves: { [string]:
 		return actions.Close
 	end
 	return nil
+end
+
+function LiftRules.requestGaps(actions: Actions, press: number): { [string]: number }
+	return table.freeze({
+		[actions.Floor] = press,
+		[actions.Open] = press,
+		[actions.Close] = press,
+	})
 end
 
 function LiftRules.letGo(hold: boolean?, holding: () -> boolean, untilEmpty: boolean?, npcs: boolean): boolean
