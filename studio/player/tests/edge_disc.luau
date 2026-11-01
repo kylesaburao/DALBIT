@@ -1,0 +1,92 @@
+--!strict
+-- Offline tests for the right-edge disc's look rules (studio/player/client/EdgeDiscRules.luau): which ring, icon and
+-- motion a disc shows for its state (Rest, Lit, Unavailable), hovered, its motion and reduce motion, and a motion's glow period. The periods passed in
+-- stand for Kit.Display's BreathePeriod and PulsePeriod: any two distinct values, read by the disc from Kit. Run from
+-- the repo root:
+--     luau studio/player/tests/edge_disc.luau
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+local EdgeDiscRules = require("../client/EdgeDiscRules")
+local HudNames = require("../client/HudNames")
+
+local Motion, Ring, State = HudNames.Motion, EdgeDiscRules.Ring, HudNames.State
+local BREATHE, PULSE = 2, 1 -- stand-ins: any two distinct periods
+
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(actual: any, expected: any, what: string)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local MOTIONS = { Motion.Still, Motion.Breathe, Motion.Pulse }
+
+test("lit: full ring and icon, still, whatever else", function()
+	for _, motion in MOTIONS do
+		for _, hovered in { false, true } do
+			for _, reduce in { false, true } do
+				local look = EdgeDiscRules.look(State.Lit, hovered, motion, reduce)
+				eq(look.ring, Ring.Lit, "ring")
+				eq(look.icon, State.Lit, "icon")
+				eq(look.motion, Motion.Still, "motion")
+			end
+		end
+	end
+end)
+
+test("hovered at rest: the hover ring, icon lit, still", function()
+	for _, motion in MOTIONS do
+		local look = EdgeDiscRules.look(State.Rest, true, motion, false)
+		eq(look.ring, Ring.Hover, "ring")
+		eq(look.icon, State.Lit, "icon")
+		eq(look.motion, Motion.Still, "motion")
+	end
+end)
+
+test("at rest: the resting ring and icon, its own motion", function()
+	for _, motion in MOTIONS do
+		local look = EdgeDiscRules.look(State.Rest, false, motion, false)
+		eq(look.ring, Ring.Rest, "ring")
+		eq(look.icon, State.Rest, "icon")
+		eq(look.motion, motion, "motion")
+	end
+end)
+
+test("reduce motion: at rest it holds still", function()
+	for _, motion in MOTIONS do
+		eq(EdgeDiscRules.look(State.Rest, false, motion, true).motion, Motion.Still, "motion " .. motion)
+	end
+end)
+
+test("unavailable: dimmed ring and icon, still, no hover", function()
+	for _, motion in MOTIONS do
+		for _, hovered in { false, true } do
+			local look = EdgeDiscRules.look(State.Unavailable, hovered, motion, false)
+			eq(look.ring, Ring.Unavailable, "ring")
+			eq(look.icon, State.Unavailable, "icon")
+			eq(look.motion, Motion.Still, "motion")
+		end
+	end
+end)
+
+test("period: breathe and pulse take theirs, still none", function()
+	eq(EdgeDiscRules.period(Motion.Breathe, BREATHE, PULSE), BREATHE, "breathe")
+	eq(EdgeDiscRules.period(Motion.Pulse, BREATHE, PULSE), PULSE, "pulse")
+	eq(EdgeDiscRules.period(Motion.Still, BREATHE, PULSE), nil, "still")
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("edge disc tests failed: " .. table.concat(failed, "; "))
+end
