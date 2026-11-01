@@ -7,7 +7,7 @@
 -- This script is the panel's wiring. It waits for staff, reads SkySync's Panel Configuration (Kit.Atmosphere.Panel
 -- with the staff tools', the dance HUD's spacing and the EventNights lock's) and the house UI kit
 -- (ReplicatedStorage.DalbitDisplay, Kit.Display), requires the shared HUD components (ReplicatedStorage.DalbitPlayer's
--- HudNames, HudChips, HudTracks, HudInputs and HudLines, PanelUi.COMPONENTS), takes the content width from the
+-- HudNames, HudChips, HudTracks, HudInputs and HudLines, by SkyNames.Other's names), takes the content width from the
 -- Panel's fixed Width (PanelLayout.contentWidth), makes the kit (PanelUi) and the frame (PanelFrame: the disc, the
 -- panel, its heading STAFF and the scrolling list), then the sections in PanelLayout.ORDER with a rule between each:
 -- TIME (PanelTime), RAIN (PanelRain), DRONES (PanelDrones), a MUSIC section per staff zone (PanelMusic), CROWD
@@ -40,7 +40,7 @@ local PanelLights = require("./PanelLights")
 local PanelBanner = require("./PanelBanner")
 local PanelVisit = require("./PanelVisit")
 local PanelTeleport = require("./PanelTeleport")
-local O, R, C, S = N.Other, N.Request, PanelUi.COMPONENTS, PanelLayout.Section
+local O, R, S = N.Other, N.Request, PanelLayout.Section
 
 local player = Players.LocalPlayer :: Player
 local sync = ReplicatedStorage:WaitForChild(N.Inst.SkySync)
@@ -60,11 +60,11 @@ local playerFolder = ReplicatedStorage:WaitForChild(O.DalbitPlayer)
 local HudText = require(playerFolder:WaitForChild(O.HudText)) :: PanelUi.HudTextApi
 local EdgeSlot = require(playerFolder:WaitForChild(O.EdgeSlot)) :: PanelFrame.EdgeSlotApi
 local comps: PanelUi.Comps = {
-	names = require(playerFolder:WaitForChild(C.HudNames)) :: PanelUi.HudNamesApi,
-	chips = require(playerFolder:WaitForChild(C.HudChips)) :: PanelUi.HudChipsApi,
-	tracks = require(playerFolder:WaitForChild(C.HudTracks)) :: PanelUi.HudTracksApi,
-	inputs = require(playerFolder:WaitForChild(C.HudInputs)) :: PanelUi.HudInputsApi,
-	lines = require(playerFolder:WaitForChild(C.HudLines)) :: PanelUi.HudLinesApi,
+	names = require(playerFolder:WaitForChild(O.HudNames)) :: PanelUi.HudNamesApi,
+	chips = require(playerFolder:WaitForChild(O.HudChips)) :: PanelUi.HudChipsApi,
+	tracks = require(playerFolder:WaitForChild(O.HudTracks)) :: PanelUi.HudTracksApi,
+	inputs = require(playerFolder:WaitForChild(O.HudInputs)) :: PanelUi.HudInputsApi,
+	lines = require(playerFolder:WaitForChild(O.HudLines)) :: PanelUi.HudLinesApi,
 }
 local club = PanelLights.club(ReplicatedStorage:WaitForChild(O.DalbitClub))
 
