@@ -88,6 +88,12 @@ user asks the director to stop, or before the session ends or compacts.
   glowstick must be created already in the colour the in-ECLIPSE rules give a held glowstick at that moment, with no
   default colour frame first. Offline test: a thrown stick's first colour equals the held rule's colour.
 
+- **To verify next session (the user, 2026-11-01: "drone feature still reads \"DALBIT\", when it should've said
+  \"MOONLIGHT\""), sky area:** the drone show's wordmark is already 달빛 MOONLIGHT on main (b5, efef9c15,
+  `studio/sky/client/DroneConfig.luau` Wordmark glyphs) and Rojo carried it to MOONLIGHT; the published game shows
+  DALBIT until MOONLIGHT is published again. Play-check the show in MOONLIGHT; if it still reads DALBIT there, it's a
+  bug (another source of the strokes or a stale client copy).
+
 ## Previous live state (2026-11-01, end of the unattended session)
 
 - **Closed out.** All six builders sent FINAL; nothing of theirs is running. Each `docs/builders/<name>.md` is the
