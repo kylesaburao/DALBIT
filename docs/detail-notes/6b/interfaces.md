@@ -275,9 +275,10 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   { Vector3 }?, hops? (nil clears the floor's route). On the floor a server stands on, its walk to a table and its walk
   back to the landing ask FoodBus.route(floor, npc, from, to) first: fn's waypoints are followed in order to to, the
   walk's goal; hops, a set { [index] = true }, marks the waypoints reached by a scripted step (JeongjaRoute's walk =
-  false points: the stepping stones, the plinth, the maru), each stepped onto (NpcWalk.setOnto, facing the way it goes)
-  after the time a stroll takes there (Kit.Npc.WalkSpeed); the runs between them are walked as NpcWalk paths (Life's
-  Food.followRoute). Without hops every waypoint is walked (NpcWalk.walkTo's points, no planning). The points are bare
+  false points: the stepping stones, the plinth, the maru), each a scripted leg: the body moved every Heartbeat in a
+  straight line to it, height included (a riser is climbed, not jumped), over the time a stroll takes (its length /
+  Kit.Npc.WalkSpeed), facing the way it goes, then set exactly onto it (NpcWalk.setOnto); a halted walk stops where
+  it is; the runs between them are walked as NpcWalk paths (Life's Food.followRoute). Without hops every waypoint is walked (NpcWalk.walkTo's points, no planning). The points are bare
   feet-height Vector3s, not waypoint records: Life's go makes them NpcWalk.walkTo's kept waypoints (the walker's feet
   first, the goal last). nil, an empty list
   or an error is the normal pathfinding. builder4 calls FoodBus.setRoute(Kit.Lifts.GARDEN, fn), fn built on
@@ -443,13 +444,21 @@ Jeongja_1 (SKY GARDEN), each with a tablet. The bar lane, bill, toast and detail
 - A seat with no top of 6b2's own (a lounger, a sofa): 6b2 calls ServerScriptService.DalbitFood.SeatServe.lay(key, seat,
   pieces) -> laid {entry}, handed entry?, left {piece} for the pieces it found no spot for (pieces in layPieces'
   shape: { recipe, kind?, cutKind?, count?, attrs }; every entry gets a Seed and its seat, under Tables/<key>):
-  1. the nearest top within Kit.Food.Eat.Reach of the seat (FoodRules.seatSpots on Kit.Food.Table.SeatTop: straight
-     casts down round the seat; any top at least SeatTop.Min over the floor under the seat, so the hall lounge's low
-     table at Plan.LOUNGE_TABLE_H counts; a Seat, any seat's furniture Model, characters, NPCs and the food folders are
-     skipped) takes them; 2. with no top within reach, the first glass (FoodRules.handFirst) is laid on the floor
-     beside the seat (its put-back place) and handed to the occupant through Eat.pick, as if they picked it up (it
-     stays there when the pick is refused); 3. the rest go round the tablet of Tables.tabletKeyOf(key) on its top (the
-     Attachment's height), clear of the tablet and what stands there; left is what nothing could take.
+  1. the nearest top within Kit.Food.Eat.Reach of the seat, in sight of it (FoodRules.seatSpots on
+     Kit.Food.Table.SeatTop: straight casts down round the seat from SeatTop.Over over the floor under it, Clear over
+     the highest top a diner eats at, Plan.COUNTER_Z, so a shelf, panel or canopy overhead is above them; any top at
+     least SeatTop.Min over that floor, between a foot rail and the hall lounge's low table, so that table counts and a
+     foot rail does not; a Seat, any other seat's furniture Model, characters, NPCs and the food folders are skipped,
+     and of the seat's own furniture its seat and back: its own Model whole when it holds no other Seat, else the parts
+     standing no higher than the seat's top or not in front of its front edge, so a booth's or banquette run's table
+     is a top) takes them; a top where no piece fits is no top; 2. the rest go round the tablet of
+     Tables.tabletKeyOf(key, seat position, SeatTop.Reach) (its own, else the nearest of its place, within reach of
+     the seat) on its top (the Attachment's height, cast from SeatTop.Clear over it), clear of the tablet and what
+     stands there; 3. with no top, or no tablet within reach, the first glass of the rest (FoodRules.handFirst) is
+     laid on the floor beside the seat (its put-back place) and handed to the occupant through Eat.pick, as if they
+     picked it up (it stays there when the pick is refused); 4. what nothing took lies on the open floor beside the
+     seat, the glass first, nearest first. In sight: NpcWalk.sees from the seat (no wall or glass between, at
+     Kit.Npc.AgentHeight / 2 over each). left is what not even the floor could take.
 - 6b2 lays a place's delivered tray at payload.seat: FoodRules.layPieces(tray, MenuServer.items, Kit, false, pick)
   (Item 22's "What a delivered tray lays"), each piece a TableItems entry (its attrs and a Seed) at a spot by the seat,
   under Workspace.DalbitFood/Tables/<Key>, the folder made by TableItems.table(Tables, Key, nil) (Food's keyFolder

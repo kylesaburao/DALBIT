@@ -10595,12 +10595,19 @@ do
 	assert(roles.Plate[Bar.Role] and roles.Carry[Bar.Role], "Kit.Npc.JobRoles: " .. Bar.Role .. " makes and carries")
 	-- a tablet place's seat with no top in front of it (FoodRules.seatSpots, SeatServe): the nearest top within the
 	-- diner's reach (Kit.Food.Eat.Reach of the seat) found by casts straight down, Step apart (finer than the smallest
-	-- side table a glass stands on), from Over above the seat's top (half the reach: a bar counter over a stool's seat
-	-- is found, a shelf over the diner's head is not); a top stands at least Min over the floor under the seat (half
-	-- the hall lounge's low table, the lowest a tray is laid on, so the floor, a rug or a base is none), and a piece's
-	-- footprint lies on it where every cast is within Tol of the top's height (one flat face; an edge is off it)
+	-- side table a glass stands on), from Over above the floor under the seat: Clear over the highest top a diner eats
+	-- at (Plan's table heights: a bar counter, a high-top or a standing top at COUNTER_Z), Clear a top's thickness, over
+	-- any rim or puck on a top, so a shelf, a panel or a canopy over a diner's head is above the casts; a tablet's
+	-- casts start Clear over its foot. A top stands at least Min over the floor under the seat (half way from a foot
+	-- rail's top, FOOTREST_Z, to the hall lounge's low table, the lowest a tray is laid on, so the floor, a rug, a base
+	-- or a foot rail is none), and a piece's footprint lies on it where every cast is within Tol of the top's height
+	-- (one flat face; an edge is off it). A spot is in sight of the seat by NpcWalk's sight rule (NpcWalk.sees), the
+	-- module Sight names: ServerScriptService.<Folder>.<Module>
 	local reach = Kit.Food.Eat.Reach
-	T.SeatTop = { Reach = reach, Over = reach / 2, Step = 1, Min = Plan.LOUNGE_TABLE_H / 2, Tol = 0.05 }
+	local highest = math.max(Plan.COUNTER_Z, Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T, Plan.LOUNGE_TABLE_H, Plan.SOBAN_Z)
+	local clear = Plan.TABLE_TOP_T
+	T.SeatTop = { Reach = reach, Over = highest + clear, Clear = clear, Step = 1,
+		Min = (Plan.FOOTREST_Z + Plan.LOUNGE_TABLE_H) / 2, Tol = 0.05, Sight = { Folder = "DalbitNpcs", Module = "NpcWalk" } }
 end
 do
 	-- the Sky Garden's trays (decision 27: a server rides up with the jeongja's tray): a ride-along floor wherever the
