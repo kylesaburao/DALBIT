@@ -28,6 +28,11 @@
 --                                copy's TableKey to that table); food goes back to the dish
 --   Eat.heldOf(model)            -> HeldKind?, HeldItem?
 --   Eat.onAct(fn)                fn(model, act, item) after every act that stands (the meal's bites and sips)
+--   Eat.pourBegin(model, target) / Eat.pourEnd(model)   the held pour into a glass entry or a diner's held glass, with
+--                                spills (EatDrinks); Eat.swig(model); Eat.douse(model, key?) and Eat.stewWater(model,
+--                                key?) with the held water bottle; Eat.jobDone(info) for FoodBus.JobDone;
+--                                Eat.drinkHooks(hooks) wires postJob, noteSpill and stewWater (EatDrinks.Hooks); the
+--                                drinks' game side is EatDrinkWorld's
 -- An NPC's gesture plays here (Toast.gesture); a player plays their own on their Animator (FoodClient) as they click.
 -- The rules are Interact's (ReplicatedStorage.DalbitFood.Interact); Eat.core(world, cfg, Interact, toast) -> Api is the
 -- logic on a world of functions, which the offline tests drive with stand-ins. It is composed from EatHold (the held
@@ -73,6 +78,11 @@ Eat.CALLS = table.freeze({
 	drop = true,
 	heldOf = true,
 	seatInfo = true,
+	pourBegin = true,
+	pourEnd = true,
+	swig = true,
+	douse = true,
+	stewWater = true,
 } :: { [string]: boolean })
 
 -- ---------------------------------------------------------------- the logic
@@ -95,6 +105,13 @@ function Eat.core(world: any, cfg: any, Interact: any, toast: any): Api
 		sip = drinks.sip,
 		pour = drinks.pour,
 		toast = drinks.toast,
+		pourBegin = drinks.pourBegin,
+		pourEnd = drinks.pourEnd,
+		swig = drinks.swig,
+		douse = drinks.douse,
+		stewWater = drinks.stewWater,
+		jobDone = drinks.jobDone,
+		setHooks = drinks.setHooks,
 	}
 end
 
@@ -172,6 +189,7 @@ function Eat.connect(remotes: any, Tables: any, Setting: any): Api
 	end
 	local cfg = table.clone(V)
 	cfg.Levels = Kit.Food.Models.Levels
+	cfg.Pour = Kit.Food.Pour
 	-- ServerStorage.<ServerFolder>: the toast's done event (6c's) and, below, the command-bar bridge
 	local serverFolder = ServerStorage:FindFirstChild(V.ServerFolder)
 	if serverFolder == nil then
@@ -205,6 +223,12 @@ function Eat.connect(remotes: any, Tables: any, Setting: any): Api
 	local EatHeldModel = require(script.Parent:WaitForChild(MODULE.EatHeldModel)) :: any
 	local world = EatWorld.new(modules)
 	EatHeldModel.install(world, modules)
+	local EatDrinkWorld = require("./EatDrinkWorld") :: any
+	EatDrinkWorld.install(
+		world,
+		{ A = modules.A, Kit = Kit, Tables = Tables, Grill = Grill, TableItems = TableItems, shared = shared },
+		serverFolder
+	)
 	world.gesture = Toast.gesture
 	-- Setting is the contract's; the live setting's entries are found under Workspace.DalbitFood/Settings
 	local api = Eat.core(world, cfg, Interact, runner)
@@ -301,6 +325,29 @@ function Eat.toast(model: Diner): (boolean, string?)
 end
 function Eat.drop(model: Diner): (boolean, string?)
 	return connected().drop(model)
+end
+function Eat.pourBegin(model: Diner, target: any): (boolean, string?)
+	return connected().pourBegin(model, target)
+end
+function Eat.pourEnd(model: Diner): (boolean, string?)
+	return connected().pourEnd(model)
+end
+function Eat.swig(model: Diner): (boolean, string?)
+	return connected().swig(model)
+end
+function Eat.douse(model: Diner, key: string?): (boolean, string?)
+	return connected().douse(model, key)
+end
+function Eat.stewWater(model: Diner, key: string?): (boolean, string?)
+	return connected().stewWater(model, key)
+end
+-- FoodBus.JobDone's payload (C6): true when the job was a drinks job (WipeSpill, ReplaceWater)
+function Eat.jobDone(info: any): boolean
+	return connected().jobDone(info)
+end
+-- the drinks' hooks other owners wire (EatDrinks.Hooks: postJob, noteSpill, stewWater, and overrides of the rest)
+function Eat.drinkHooks(hooks: any)
+	connected().setHooks(hooks)
 end
 function Eat.heldOf(model: Diner): (string?, string?)
 	return connected().heldOf(model)

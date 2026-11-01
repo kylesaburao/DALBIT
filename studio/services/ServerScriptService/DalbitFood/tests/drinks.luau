@@ -1,0 +1,504 @@
+-- Offline tests for the drinks (brief 31 B1, brief 22 item 43): the pure rules PourRules and EatDrinks' acts through
+-- Eat.core (the held pour into your own or another diner's glass, the spill and its WipeSpill job, somaek, the swig,
+-- C5's drink ids and the chaser, the water bottle's uses and ReplaceWater), on a stand-in world of plain tables with a
+-- stand-in clock. Run from the repo root:
+--     luau studio/services/ServerScriptService/DalbitFood/tests/drinks.luau
+-- The values are the tests' own (not Kit's), so the expectations don't move when Kit is tuned. Exits with an error
+-- when a test fails.
+local Eat = require("../Eat")
+local PourRules = require("../PourRules")
+local Interact = require("../../../ReplicatedStorage/DalbitFood/Interact")
+
+-- ---------------------------------------------------------------- harness
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("ok    " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(actual, expected, what: string?)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local function near(actual: number, expected: number, what: string?)
+	if math.abs(actual - expected) > 1e-6 then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local POUR = {
+	FillTime = { SojuGlass = 1, BeerGlass = 2, Default = 1.5 },
+	SpillAfter = 0.5,
+	Tick = 0.1,
+	GlassShots = { SojuGlass = 1, BeerGlass = 5, Default = 1 },
+	BottleShots = { SojuBottle = 7, WaterBottle = 8, Default = 7 },
+	SwigShots = 1,
+	WaterBottle = "WaterBottle",
+	WaterItem = "Water",
+	DouseShots = 1,
+	StewShots = 1,
+	SomaekFrom = { Soju = true },
+	SomaekInto = "Beer",
+	SomaekItem = "Somaek",
+	SpillRecipe = "Spill",
+	SpillKind = "Spill",
+	WarnGap = 30,
+}
+local CFG = {
+	Reach = 10,
+	Piece = "Piece",
+	Gaps = {
+		pick = 0.5,
+		bite = 1,
+		sip = 1,
+		pour = 1,
+		toast = 5,
+		drop = 0.5,
+		grill = 0.3,
+		pourBegin = 0.5,
+		pourEnd = 0,
+		swig = 1,
+		douse = 0.5,
+		stewWater = 0.5,
+	},
+	Bites = { Plate = 3, Stew = 3, Banchan = 2, Piece = 2 },
+	Sips = { SojuGlass = 1, BeerGlass = 3, Default = 3 },
+	PourShots = 7,
+	ChaserWindow = 5,
+	Levels = { "full", "half", "little", "empty" },
+	Pour = POUR,
+}
+local ALCOHOL = { Soju = 1, Beer = 2, Somaek = 2 }
+
+-- ---------------------------------------------------------------- the stand-in world
+-- a diner { name, player, seat, pos }; an item { attrs, key, id, pos, holder }
+local function newWorld()
+	local w = {
+		clock = 100,
+		timers = {},
+		items = {},
+		jobs = {},
+		spills = {},
+		noted = {},
+		drinks = {},
+		chasers = {},
+		warns = {},
+		doused = {},
+		nextJob = 0,
+	}
+	local world: any = {}
+	w.world = world
+	world.spawn = function(fn, ...)
+		fn(...)
+	end
+	world.now = function()
+		return w.clock
+	end
+	world.alive = function(c)
+		return c.alive ~= false
+	end
+	world.isPlayer = function(c)
+		return c.player == true
+	end
+	world.seatKey = function(c)
+		return c.seat
+	end
+	world.holderOf = function(m)
+		return m.holder
+	end
+	world.tableOf = function(m)
+		if m.holder then
+			return m.holder.seat
+		end
+		return m.key
+	end
+	world.kindOf = function(m)
+		return m.attrs.FoodKind
+	end
+	world.distance = function(c, m)
+		local at = if m.holder then m.holder.pos else m.pos
+		return math.abs(c.pos - at)
+	end
+	world.level = function(m)
+		return m.attrs.Level
+	end
+	world.fill = function(m)
+		return m.attrs.Fill or 1
+	end
+	world.setFill = function(m, f)
+		m.attrs.Fill = f
+	end
+	world.item = function(m)
+		return m.attrs.FoodItem
+	end
+	world.recipeOf = function(m)
+		return m.attrs.Recipe
+	end
+	world.hold = function(c, m)
+		m.attrs.Held, m.holder = true, c
+		return m
+	end
+	world.holdFood = function(c, source)
+		return { chopsticks = true, attrs = {}, holder = c, source = source }
+	end
+	world.release = function(_c, rec)
+		rec.model.attrs.Held, rec.model.holder = nil, nil
+	end
+	world.setHeld = function(c, item, kind)
+		c.HeldItem, c.HeldKind = item, kind
+	end
+	world.setSipAt = function(c, t)
+		c.SipAt = t
+	end
+	world.play = function() end
+	world.seats = function()
+		return {}
+	end
+	world.occupant = function(seat)
+		return seat.occupant
+	end
+	world.glassFor = function()
+		return nil
+	end
+	world.bottleFor = function()
+		return nil
+	end
+	world.near = function()
+		return {}
+	end
+	world.seatInfo = function()
+		return nil, nil
+	end
+	-- the drinks' glue
+	world.delay = function(seconds, fn)
+		table.insert(w.timers, { at = w.clock + seconds, fn = fn })
+	end
+	world.warn = function(msg)
+		table.insert(w.warns, msg)
+	end
+	world.setPouring = function(c, ref)
+		c.Pouring = ref
+	end
+	world.setItem = function(m, item)
+		m.attrs.FoodItem = item
+	end
+	world.keyOf = function(m)
+		return m.key
+	end
+	world.refOf = function(m)
+		return m.key .. "/" .. m.id
+	end
+	world.ref = function(a, b)
+		return a .. "/" .. b
+	end
+	world.spotOf = function(m)
+		return m.attrs.Spot
+	end
+	world.laySpill = function(glass)
+		local s = { attrs = { Recipe = POUR.SpillRecipe, FoodKind = POUR.SpillKind }, key = glass.key, pos = glass.pos }
+		table.insert(w.spills, s)
+		return s
+	end
+	world.clearSpill = function(s)
+		s.cleared = true
+	end
+	world.postJob = function(kind, key, spot)
+		w.nextJob += 1
+		local id = "job" .. w.nextJob
+		table.insert(w.jobs, { kind = kind, key = key, spot = spot, id = id })
+		return id
+	end
+	world.noteSpill = function(c)
+		table.insert(w.noted, c)
+	end
+	world.drink = function(c, info)
+		local per = ALCOHOL[info.item]
+		if per == nil then
+			return false
+		end
+		table.insert(
+			w.drinks,
+			{ who = c, item = info.item, shots = per * info.servings, drink = info.drink, kind = info.kind }
+		)
+		return true
+	end
+	world.chaser = function(c)
+		table.insert(w.chasers, c)
+	end
+	world.douse = function(key)
+		table.insert(w.doused, key)
+		return w.flare == true
+	end
+
+	w.api = Eat.core(world, CFG, Interact, {
+		start = function() end,
+		busy = function()
+			return false
+		end,
+	})
+
+	local ids = 0
+	function w.item(recipe, kind, key, pos, attrs)
+		ids += 1
+		local m = { attrs = attrs or {}, key = key, id = "i" .. ids, pos = pos or 0 }
+		m.attrs.Recipe = recipe
+		m.attrs.FoodKind = kind
+		table.insert(w.items, m)
+		return m
+	end
+	function w.diner(name, key, pos)
+		return { name = name, player = true, seat = key, pos = pos or 0 }
+	end
+	function w.advance(seconds)
+		local target = w.clock + seconds
+		while true do
+			table.sort(w.timers, function(a, b)
+				return a.at < b.at
+			end)
+			local t = w.timers[1]
+			if t == nil or t.at > target then
+				break
+			end
+			table.remove(w.timers, 1)
+			w.clock = math.max(w.clock, t.at)
+			t.fn()
+		end
+		w.clock = target
+	end
+	return w
+end
+
+-- ---------------------------------------------------------------- the pure rules
+test("PourRules: a shot glass fills in its FillTime and spills SpillAfter past full", function()
+	local p = PourRules.start(0, 0, 1, "SojuGlass", "SojuBottle", POUR)
+	near(PourRules.at(p, 0.5, POUR).glassFill, 0.5, "half way")
+	local s = PourRules.at(p, 1.2, POUR)
+	eq(s.glassFill, 1, "full")
+	eq(s.spilled, false, "not yet")
+	eq(PourRules.endsAt(p, POUR), 1.5, "ends at the spill")
+	s = PourRules.at(p, 2, POUR)
+	eq(s.spilled, true, "spilled")
+	eq(s.ended, true, "ended")
+	near(s.bottleFill, 1 - 1.5 / 7, "the bottle drained through the spill and no further")
+end)
+
+test("PourRules: a dry bottle ends the pour with no spill; a beer glass takes twice as long", function()
+	local p = PourRules.start(0, 0, 1 / 7, "SojuGlass", "SojuBottle", POUR)
+	local s = PourRules.at(p, 5, POUR)
+	eq(s.spilled, false)
+	eq(s.ended, true)
+	near(s.glassFill, 1, "the last shot fills it")
+	near(s.bottleFill, 0, "dry")
+	local b = PourRules.start(0, 0, 1, "BeerGlass", "SojuBottle", POUR)
+	near(PourRules.at(b, 1, POUR).glassFill, 0.5)
+end)
+
+test("PourRules: mix, draw, servings and the chaser window", function()
+	eq(PourRules.mix("Beer", 0.5, "Soju", POUR), "Somaek")
+	eq(PourRules.mix(nil, 0, "Soju", POUR), "Soju")
+	eq(PourRules.mix("Beer", 0, "Soju", POUR), "Soju", "an emptied glass takes the bottle's drink")
+	eq(PourRules.mix("Beer", 0.5, "Water", POUR), "Beer")
+	near(PourRules.draw(1, 1, "SojuBottle", POUR) :: number, 6 / 7)
+	eq(PourRules.draw(0, 1, "SojuBottle", POUR), nil)
+	near(PourRules.servings(1, 2 / 3), 1 / 3)
+	eq(PourRules.isChaser(10, 14, 5), true)
+	eq(PourRules.isChaser(10, 16, 5), false)
+	eq(PourRules.isChaser(nil, 16, 5), false)
+end)
+
+-- ---------------------------------------------------------------- the held pour
+test("two diners: a pour into another diner's held glass, held too long, spills and posts WipeSpill", function()
+	local w = newWorld()
+	local me, you = w.diner("me", "T1", 0), w.diner("you", "T1", 2)
+	local bottle = w.item("SojuBottle", "Bottle", "T1", 0, { FoodItem = "Soju", Fill = 1 })
+	local glass = w.item("SojuGlass", "Glass", "T1", 2, { Fill = 0, Spot = "drink2" })
+	eq(w.api.pick(me, bottle), true)
+	w.advance(1)
+	eq(w.api.pick(you, glass), true)
+	w.advance(1)
+	eq(w.api.pourBegin(me, you), true)
+	eq(me.Pouring, "T1/" .. glass.id, "Pouring names the glass")
+	w.advance(0.5)
+	near(glass.attrs.Fill, 0.5, "the glass rises while the pour runs")
+	w.advance(2)
+	eq(glass.attrs.Fill, 1)
+	eq(glass.attrs.FoodItem, "Soju", "the empty glass took the bottle's drink")
+	near(bottle.attrs.Fill, 1 - 1.5 / 7, "the bottle stopped at the spill")
+	eq(me.Pouring, nil, "the pour ended by itself")
+	eq(#w.spills, 1, "one spill laid")
+	eq(#w.jobs, 1)
+	eq(w.jobs[1].kind, PourRules.JOB.WipeSpill)
+	eq(w.jobs[1].key, "T1")
+	eq(w.noted[1], me, "the pourer's spill goes on the record")
+	eq(select(2, w.api.pourEnd(me)), PourRules.WHY.notPouring)
+	eq(w.api.jobDone({ kind = PourRules.JOB.WipeSpill, key = "T1", id = w.jobs[1].id }), true)
+	eq(w.spills[1].cleared, true, "the wipe clears the spill")
+	eq(w.api.jobDone({ kind = PourRules.JOB.WipeSpill, key = "T1", id = w.jobs[1].id }), false, "once")
+end)
+
+test("a pour let go before full stops there, with no spill; into your own held bottle is refused", function()
+	local w = newWorld()
+	local me = w.diner("me", "T1", 0)
+	local bottle = w.item("SojuBottle", "Bottle", "T1", 0, { FoodItem = "Soju", Fill = 1 })
+	local glass = w.item("SojuGlass", "Glass", "T1", 1, { Fill = 0 })
+	w.api.pick(me, bottle)
+	w.advance(1)
+	eq(select(2, w.api.pourBegin(me, bottle)), PourRules.WHY.ownGlass)
+	eq(w.api.pourBegin(me, glass), true)
+	w.advance(0.65)
+	eq(w.api.pourEnd(me), true)
+	near(glass.attrs.Fill, 0.65)
+	w.advance(3)
+	near(glass.attrs.Fill, 0.65, "nothing more after the end")
+	eq(#w.spills, 0)
+	eq(#w.noted, 0)
+end)
+
+test("dropping the bottle mid-pour ends the pour where it was", function()
+	local w = newWorld()
+	local me = w.diner("me", "T1", 0)
+	local bottle = w.item("SojuBottle", "Bottle", "T1", 0, { FoodItem = "Soju", Fill = 1 })
+	local glass = w.item("SojuGlass", "Glass", "T1", 1, { Fill = 0 })
+	w.api.pick(me, bottle)
+	w.advance(1)
+	w.api.pourBegin(me, glass)
+	w.advance(0.3)
+	w.api.forget(me)
+	w.advance(2)
+	eq(me.Pouring, nil)
+	eq(#w.spills, 0)
+	eq(glass.attrs.Fill < 0.5, true, "no fill after the drop")
+end)
+
+-- ---------------------------------------------------------------- somaek and C5
+test("two diners: soju poured into a held beer makes somaek; its sips carry one drink id", function()
+	local w = newWorld()
+	local me, you = w.diner("me", "T1", 0), w.diner("you", "T1", 2)
+	local bottle = w.item("SojuBottle", "Bottle", "T1", 0, { FoodItem = "Soju", Fill = 1 })
+	local beer = w.item("BeerGlass", "Glass", "T1", 2, { FoodItem = "Beer", Fill = 2 / 3 })
+	w.api.pick(me, bottle)
+	w.api.pick(you, beer)
+	w.advance(1)
+	w.api.pourBegin(me, beer)
+	w.advance(0.2)
+	w.api.pourEnd(me)
+	eq(beer.attrs.FoodItem, "Somaek")
+	eq(#w.spills, 0)
+	w.advance(1)
+	eq(w.api.sip(you), true)
+	w.advance(1)
+	eq(w.api.sip(you), true)
+	eq(#w.drinks, 2)
+	eq(w.drinks[1].item, "Somaek")
+	eq(w.drinks[1].drink, "T1/" .. beer.id .. "/1", "the ref and the glass's pour count")
+	eq(w.drinks[2].drink, w.drinks[1].drink, "the sips of one fill share the id")
+end)
+
+test("a swig is one whole shot with no id; a water sip within the window is a chaser", function()
+	local w = newWorld()
+	local bottle = w.item("SojuBottle", "Bottle", "T1", 0, { FoodItem = "Soju", Fill = 1 })
+	local you = w.diner("you", "T1", 0)
+	w.api.pick(you, bottle)
+	w.advance(1)
+	you.seat = nil -- stood up with it: a drink works off the table
+	eq(w.api.swig(you), true)
+	near(bottle.attrs.Fill, 6 / 7)
+	eq(w.drinks[1].shots, 1)
+	eq(w.drinks[1].drink, nil)
+	eq(w.drinks[1].kind, "Bottle")
+	w.api.drop(you)
+	you.seat = "T1"
+	w.advance(1)
+	local water = w.item("SojuGlass", "Glass", "T1", 1, { FoodItem = "Water", Fill = 1 })
+	w.api.pick(you, water)
+	w.advance(1)
+	eq(w.api.sip(you), true)
+	eq(#w.chasers, 1, "within the window")
+	eq(#w.drinks, 1, "water never reaches the tracker")
+end)
+
+test("a water sip outside the window is no chaser", function()
+	local w = newWorld()
+	local me = w.diner("me", "T1", 0)
+	local bottle = w.item("SojuBottle", "Bottle", "T1", 0, { FoodItem = "Soju", Fill = 1 })
+	w.api.pick(me, bottle)
+	w.advance(1)
+	w.api.swig(me)
+	w.api.drop(me)
+	w.advance(6)
+	w.api.pick(me, w.item("SojuGlass", "Glass", "T1", 1, { FoodItem = "Water", Fill = 1 }))
+	w.advance(1)
+	w.api.sip(me)
+	eq(#w.chasers, 0)
+end)
+
+-- ---------------------------------------------------------------- the water bottle
+test("the water bottle fills a cup with water, douses a flare, and posts ReplaceWater once at empty", function()
+	local w = newWorld()
+	local me = w.diner("me", "T1", 0)
+	local steel = w.item("WaterBottle", "Bottle", "T1", 0, { Fill = 2 / 8, Spot = "bottles" })
+	local cup = w.item("SojuGlass", "Glass", "T1", 1, { Fill = 0 })
+	w.api.pick(me, steel)
+	w.advance(1)
+	eq(select(2, w.api.douse(me)), PourRules.WHY.noFlare, "no flare: the water stays in the bottle")
+	near(steel.attrs.Fill, 2 / 8)
+	w.flare = true
+	w.advance(1)
+	eq(w.api.douse(me), true)
+	eq(w.doused[#w.doused], "T1")
+	near(steel.attrs.Fill, 1 / 8)
+	w.advance(1)
+	eq(select(2, w.api.douse(me, "T9")), PourRules.WHY.otherTable)
+	eq(w.api.pourBegin(me, cup), true)
+	w.advance(3)
+	eq(cup.attrs.FoodItem, "Water")
+	eq(steel.attrs.Fill, 0)
+	eq(#w.spills, 0, "the bottle ran dry before the spill")
+	eq(#w.jobs, 1)
+	eq(w.jobs[1].kind, PourRules.JOB.ReplaceWater)
+	eq(w.jobs[1].spot, "bottles")
+	w.advance(1)
+	eq(select(2, w.api.douse(me)), "emptyBottle")
+	eq(#w.jobs, 1, "posted once")
+	eq(w.api.jobDone({ kind = PourRules.JOB.ReplaceWater, key = "T1", id = w.jobs[1].id }), true)
+	eq(steel.attrs.Fill, 1, "the new bottle is full")
+end)
+
+test("only the water bottle splashes; a missing stew hook warns and refuses", function()
+	local w = newWorld()
+	local me = w.diner("me", "T1", 0)
+	local soju = w.item("SojuBottle", "Bottle", "T1", 0, { FoodItem = "Soju", Fill = 1 })
+	w.api.pick(me, soju)
+	w.advance(1)
+	eq(select(2, w.api.douse(me)), PourRules.WHY.notWater)
+	w.api.drop(me)
+	w.advance(1)
+	w.api.pick(me, w.item("WaterBottle", "Bottle", "T1", 0, { Fill = 1 }))
+	w.advance(1)
+	eq(select(2, w.api.stewWater(me)), PourRules.WHY.unwired)
+	eq(#w.warns, 1)
+	local took = 0
+	w.api.setHooks({
+		stewWater = function(key)
+			took += 1
+			return key == "T1"
+		end,
+	})
+	w.advance(1)
+	eq(w.api.stewWater(me), true)
+	eq(took, 1)
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("drinks: " .. table.concat(failed, ", "))
+end
