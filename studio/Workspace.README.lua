@@ -3039,8 +3039,8 @@ like ECLIPSE LIFE's, not building geometry.
         meetings' toasts and the prompts, and the acts in published as
         ReplicatedStorage.DalbitCeleb.State's Visiting for the STAFF
         chips), CelebRules (pure rules), CelebRuntime, CelebLookData,
-        CelebCard (the photocards), CelebHeld (the card in the hand) and
-        CelebPrompts.
+        CelebCard (the photocards), CelebHeld (the card in the hand),
+        CelebGrip (where the card sits against the hand) and CelebPrompts.
         ServerStorage.DalbitCeleb: CardGranted and ToastedWith
         (BindableEvents, (player, starId)).
         Life brings a waiting visit in as a party of fixed people: a star
@@ -3126,10 +3126,16 @@ like ECLIPSE LIFE's, not building geometry.
         keeps the card's margin and stands clear of the other type and the
         motif's shapes (tests/card.luau). No Moonlight branding. Celeb.hold welds it
         in the right hand, shown the way a photocard is: pinched at the
-        grip attachment's point, turned with the hand, hanging from the
-        fingers in front of the hand, clear of the arm, with its front
-        ahead and its top leaning back a little (Kit.Celeb.Card.grip,
-        CelebCard.grip with the hand's depth), as the Model "Held" (HeldItem the star id,
+        grip attachment's point, hanging from the fingers with its front
+        ahead and its top leaning back a little, pushed out only as far
+        as it must go to clear the hand and the forearm (CelebGrip from
+        the parts' sizes, Kit.Celeb.Card.grip). On an R15 arm, once the
+        hold animation is uploaded (Kit.Celeb.Card.hold, HoldFoodChest;
+        its id 0 until then, when the arm hangs and the card hangs at the
+        side), the holder's client plays it looped over the right arm
+        (ReplicatedStorage.DalbitCeleb.CardHold) and the server turns the
+        card for that pose, so it is held out in front of the chest, as
+        the Model "Held" (HeldItem the star id,
         HeldKind Card), known by its own reference since builder2's Eat
         names its held model Held too; what the hand held first goes (a
         glass, bottle or food back through builder2's Eat.drop), and the
