@@ -23,7 +23,7 @@ then start builders for the areas below from `docs/builders/README.md` and the a
 3. **Brief 37** (`docs/prompts/37-food-tools.md`, answered, 125 answers): food and drinks as tools with the hotbar,
    the plate bug, tipsy muffling audio, the tipsy indicator, tipsy wearing off in 30 s per level.
 4. **The two recorded features:** living photocards (11 answers below) and the bigger drone show with flying
-   drones (interview the user on drift and timing first, then brief it).
+   drones (10 answers below).
 
 Then stop: update this file, report to the user, and pause for compaction before anything new.
 
@@ -121,8 +121,18 @@ Then stop: update this file, report to the user, and pause for compaction before
   1. Every shape (moon, wordmark, grill, heart) spans 4 times as wide and tall in the sky.
   2. Each drone's light is 2 times bigger, with a bloom or flare so it reads as a light, not a point.
   3. Each drone flies to its next place over time instead of snapping, and drifts individually as if in wind, while
-     the shape still reads. Interview the user on the rest (how far they drift, how long a move takes) before
-     briefing.
+     the shape still reads.
+  Interview (the user, 2026-11-01, all recommended unless noted):
+  4. Drift while a shape holds is subtle: each drone bobs and sways a little on its own, a small fraction of the gap
+     between drones; the shape stays crisp but alive.
+  5. Wind: a gentle shared breeze plus occasional gusts that sweep across the shape as a wave, on top of each
+     drone's own wobble.
+  6. Between shapes each drone takes off at a slightly different moment and flies its own gentle curve, easing out
+     and in, arriving over a spread of time.
+  7. A move takes 6 s (DroneConfig.Move, today 4), with a small overshoot and settle, like a drone braking.
+  8. 600 drones a swarm (DroneConfig.Count, today 300), about 1,200 in all.
+  9. Lights steady, with a faint twinkle as a gust passes.
+  10. Reduce motion changes nothing in the show (the user's choice).
 
 ## Previous live state (2026-11-01, end of the unattended session)
 
