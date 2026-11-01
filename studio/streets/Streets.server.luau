@@ -501,9 +501,14 @@ local function keeperWork(kp: Keeper, gen: number)
 	end
 	local work = S.KeeperWork
 	local tracks = NpcBody.loadSet(npc, work.anims, Enum.AnimationPriority.Action, true)
+	local warnedNoWork = false
 	while alive and kp.gen == gen and npc.model.Parent ~= nil do
 		local name = pick(work.weights)
-		NpcBody.setAction(npc, tracks[name])
+		if name == nil and not warnedNoWork then
+			warnedNoWork = true
+			warn("Streets: shopkeeper " .. kp.name .. " has no work weights; it stands without an action")
+		end
+		NpcBody.setAction(npc, if name ~= nil then tracks[name] else nil)
 		NpcBody.animate(npc)
 		task.wait(rng:NextNumber(work.gap[1], work.gap[2]))
 	end
@@ -527,7 +532,7 @@ local function giveKeeper(kp: Keeper)
 		npc.model.Name = kp.name
 		CollectionService:AddTag(npc.model, Kit.Npc.Tag)
 		local feet = worldOf(kp.at)
-		local ok, enterErr = pcall(NpcBody.enter, npc, NpcBody.facing(feet, worldOf(kp.faces)), folder)
+		local ok, enterErr: unknown = pcall(NpcBody.enter, npc, NpcBody.facing(feet, worldOf(kp.faces)), folder)
 		if not ok then
 			warn("Streets: shopkeeper " .. kp.name .. " could not enter: " .. tostring(enterErr))
 			npc.model:Destroy()
@@ -727,7 +732,7 @@ local function giveBody(wk: Walker)
 		local cf = if (Vector3.new(toward.X, feet.Y, toward.Z) - feet).Magnitude > 1e-3
 			then NpcBody.facing(feet, toward)
 			else CFrame.new(feet)
-		local ok, enterErr = pcall(NpcBody.enter, npc, cf, folder)
+		local ok, enterErr: unknown = pcall(NpcBody.enter, npc, cf, folder)
 		if not ok then
 			warn("Streets: " .. wk.name .. " could not enter: " .. tostring(enterErr))
 			npc.model:Destroy()
