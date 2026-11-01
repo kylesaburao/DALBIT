@@ -13,7 +13,12 @@
 --                             -- worker near it); not one a player stands in for (StaffBus) or the host while it leads.
 --                             -- Until someone is near, and the rate limit lets the line through, it is tried again on
 --                             -- the next pass
--- Kit values: Kit.Npc.Speech (MaxItems, FarewellReach), Kit.Food.Table.KitchenClass.
+--   LifeSpeech.postStep(players) -- the posted workers' greetings (Kit.Npc.Speech.Greeters: the coat check, ECLIPSE's
+--                             -- security and VIP host, the hall DJ, every bartender, the cart's included): a guest (a
+--                             -- player or a party's guest) coming within PostReach of the worker's post while the worker
+--                             -- stands there is greeted once a visit; a visit ends when the guest walks out of reach or
+--                             -- leaves the house. One rate-limited try a pass while the guest stays near
+-- Kit values: Kit.Npc.Speech (MaxItems, FarewellReach, PostReach, Greeters), Kit.Food.Table.KitchenClass.
 -- Mirror of studio/npc/LifeSpeech.luau in the project folder.
 
 local DalbitNpcs = script.Parent
@@ -84,6 +89,64 @@ function LifeSpeech.farewellStep(p: any)
 	local speaker = farewellSpeaker(root.Position)
 	if speaker ~= nil and StaffSpeech.say(speaker.npc.model, ACTION.Goodbye) then
 		p.farewell = true
+	end
+end
+
+-- every guest in the house now, by key (a player, or a party's member record) -> its root part
+local function guestRoots(players: { Player }): { [any]: BasePart }
+	local out: { [any]: BasePart } = {}
+	for _, player in players do
+		local character = player.Character
+		local root = if character ~= nil then character:FindFirstChild(N.Inst.HumanoidRootPart) else nil
+		if root ~= nil and root:IsA("BasePart") then
+			out[player] = root
+		end
+	end
+	for _, p in S.parties do
+		for _, m in if p.members ~= nil then p.members else {} do
+			if m.npc ~= nil and m.npc.root ~= nil then
+				out[m] = m.npc.root
+			end
+		end
+	end
+	return out
+end
+
+-- one posted worker's greetings: a guest within PostReach of its post, while the worker stands there, is greeted once
+-- a visit (r.greeted: guest -> true till it walks out of reach or out of the house)
+local function greetStep(r: any, action: string, guests: { [any]: BasePart })
+	local at = r.post.at
+	local seen = r.greeted
+	if seen == nil then
+		seen = {}
+		r.greeted = seen
+	end
+	for key in seen do
+		local present: BasePart? = guests[key]
+		if present == nil then
+			seen[key] = nil
+		end
+	end
+	if (r.npc.root.Position - at).Magnitude > SPEECH.PostReach then
+		return
+	end
+	for key, root in guests do
+		if (root.Position - at).Magnitude > SPEECH.PostReach then
+			seen[key] = nil
+		elseif seen[key] == nil and StaffSpeech.say(r.npc.model, action) then
+			seen[key] = true
+		end
+	end
+end
+
+function LifeSpeech.postStep(players: { Player })
+	local guests = guestRoots(players)
+	for _, r in S.staff do
+		local action = SPEECH.Greeters[r.entry.role]
+		local npc = r.npc
+		if action ~= nil and npc ~= nil and npc.model.Parent ~= nil and StaffBus.holder(S.staffBook, r) == nil then
+			greetStep(r, action, guests)
+		end
 	end
 end
 

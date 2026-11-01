@@ -8,7 +8,10 @@
 -- a player's basket by the menu's names (lower case mid-line), else the kitchen's classes by CLASS_WORDS.
 --
 --   StaffLines.ACTION.<a>       -- the actions that have lines: Order, Bill, Visit, Plate, Carry, CarryHot, CarryPlain,
---                               -- WipeSpill, SwapGrate, ReplaceWater, EmptyScrap, ClearPot, ClearOpenTable, Goodbye
+--                               -- WipeSpill, SwapGrate, ReplaceWater, EmptyScrap, ClearPot, ClearOpenTable, Goodbye;
+--                               -- a posted worker's greeting to a guest at its post (CoatCheck, Security, VipHost,
+--                               -- HallDj, BarGreet: Kit.Npc.Speech.Greeters names the roles); ECLIPSE's DJs (DjHype,
+--                               -- DjSetEnd, said by DalbitClub)
 --   StaffLines.LINES[action]    -- the action's variants; ITEMS in a line stands for the item phrase
 --   StaffLines.jobActions(KIND) -- a Service job kind -> the action named after it, from Service.KIND passed in (Order,
 --                               -- Bill, Visit, Plate, Carry and the table jobs; Cook and Lift have none and say nothing)
@@ -62,6 +65,13 @@ local ACTION = keyed({
 	"ClearPot",
 	"ClearOpenTable",
 	"Goodbye",
+	"CoatCheck",
+	"Security",
+	"VipHost",
+	"HallDj",
+	"BarGreet",
+	"DjHype",
+	"DjSetEnd",
 })
 StaffLines.ACTION = ACTION
 
@@ -129,6 +139,40 @@ StaffLines.LINES = table.freeze({
 		"Thank you, come again",
 		"Thanks for coming, take care",
 		"Goodbye, see you soon",
+	}),
+	[ACTION.CoatCheck] = table.freeze({
+		"Coat check's right here",
+		"I can hold that for you",
+		"Enjoy your night",
+	}),
+	[ACTION.Security] = table.freeze({
+		"Welcome to ECLIPSE",
+		"Have a good night",
+		"Enjoy the music",
+	}),
+	[ACTION.VipHost] = table.freeze({
+		"Right this way",
+		"Your booth is ready",
+		"Welcome to VIP",
+	}),
+	[ACTION.HallDj] = table.freeze({
+		"Any requests",
+		"This one's for you",
+		"Thanks for listening",
+	}),
+	[ACTION.BarGreet] = table.freeze({
+		"What can I make you",
+		"Welcome to the bar",
+	}),
+	[ACTION.DjHype] = table.freeze({
+		"Make some noise",
+		"Hands up, ECLIPSE",
+		"Here we go",
+	}),
+	[ACTION.DjSetEnd] = table.freeze({
+		"Thank you, ECLIPSE",
+		"Stay with us",
+		"One more round",
 	}),
 }) :: { [string]: { string } }
 
