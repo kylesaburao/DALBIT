@@ -10,8 +10,8 @@
 --     clock are untouched.
 -- Every write (0 included) also calls TipsyLook.apply, so the cheeks replicate to every client. While the level shows
 -- the hiccups (Tipsy.effects' Hiccups) the model hiccups every Tipsy.hiccupGap seconds: HiccupHop at Action priority on
--- its Animator and the hiccup sound from its head (a Sound named Hiccup.SoundName there; the Mixer puts a sound in a
--- character model in its character group). An animation or sound id of 0 (a stand-in until the user's upload) is
+-- its Animator and the hiccup sound from its head (a legacy Sound named Hiccup.SoundName there, which the Mixer puts in
+-- its LegacyGroup). An animation or sound id of 0 (a stand-in until the user's upload) is
 -- skipped with a warning at most every Kit.Food.Tipsy.WarnGap seconds. NPCs fire the same DrinkEvent with their model;
 -- the wobbly walk is each walker's own (TipsyWalk for the local player, the NPC side for NPCs).
 -- A model's state, timers and connections go when it is destroyed or leaves the DataModel (a player leaving or
@@ -162,6 +162,11 @@ local function scheduleDrop(entry: Entry)
 		task.cancel(thread)
 		entry.drop = nil
 	end
+	-- a drop already due (an event whose time was well behind now) is written before the next is timed
+	local level, changed = Tipsy.tick(entry.state, RULES, now())
+	if changed then
+		write(entry, level)
+	end
 	local at = Tipsy.nextDrop(entry.state, RULES, now())
 	if at == nil then
 		return
@@ -171,11 +176,7 @@ local function scheduleDrop(entry: Entry)
 		if entries[entry.model] ~= entry then
 			return
 		end
-		local level, changed = Tipsy.tick(entry.state, RULES, now())
-		if changed then
-			write(entry, level)
-		end
-		scheduleDrop(entry)
+		scheduleDrop(entry) -- writes the drop that is due, then times the next
 	end)
 end
 
