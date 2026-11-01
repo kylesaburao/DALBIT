@@ -19,7 +19,8 @@ then start builders for the areas below from `docs/builders/README.md` and the a
    MOONLIGHT, and drone STOP. Then the HUD look review: captures to the user, one round.
 2. **The bugs below, the pick-up bug first:** served food or drink can't be picked up anywhere; a drink that never
    empties; tipsy never wears off; a server's tray flying around; a thrown glowstick starting purple; storm fog
-   left behind when the staff panel switches to CYCLE; photo mode's plate filling the whole screen. Each entry
+   left behind when the staff panel switches to CYCLE; photo mode's plate filling the whole screen;
+   the staff MUSIC SKIP jumping out of list order. Each entry
    below has the user's words, the area and where to start.
 3. **Brief 37** (`docs/prompts/37-food-tools.md`, answered, 125 answers): food and drinks as tools with the hotbar,
    the plate bug, tipsy muffling audio, the tipsy indicator, tipsy wearing off in 30 s per level.
@@ -165,6 +166,14 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   lines 8 px apart; plus small bottom-right plates (UP and DOWN, 168 x 48, the touch hint), the scene clear between.
   Likely the plate's height (a full-screen size or a stretched AutomaticSize). Fix with a layout test that the plate's
   height is its content's; this is new code from this session, so check its Play checklist item too.
+
+- **Bug deferred to next session (the user, 2026-11-01), sound (`studio/sound`: Playlists, Shuffle) with the staff
+  sky panel (`studio/sky`, brief 36 panel 04's MUSIC section):** "for the skip options in music: I would expect the
+  skip to go to the next song in the list, but it appears to jump around in some other order". The staff panel's
+  MUSIC list box shows the tracks in list order, but SKIP plays the next track of the room's shuffled order
+  (`studio/sound/Shuffle.luau`), so it lands somewhere else in the list. Fix: SKIP goes to the track after the current
+  one in the list as the panel shows it (wrapping at the end). Decide with the user whether automatic play between
+  tracks also follows list order or keeps shuffling. Offline test: SKIP from track n plays track n + 1.
 
 ## Previous live state (2026-11-01, end of the unattended session)
 
