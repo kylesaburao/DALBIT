@@ -511,7 +511,7 @@ Wind portal       Open-air passage x 144-200, open at the north and south
                   balustrade, nothing over it: the updraft carries a
                   player who jumps it back inside (section 32).
                   The terrace drinks cart (phase 6b2, decisions 25, 29,
-                  59; Plan CART_*, x 179.9-191, y 36-46): just north of
+                  59; Plan CART_*, x 178.4-191, y 36-46): just north of
                   the south bench, an aisle off it, its back to the
                   planters, facing west to the loungers and the view; a
                   2100 pojangmacha stall in brass and black. A black
@@ -535,7 +535,7 @@ Wind portal       Open-air passage x 144-200, open at the north and south
                   charcoal wool on the guest side, standing off the
                   counter (CART_STOOL_X), the players' (the NPC parties
                   leave them: Kit.Npc.Unseated). Behind the counter, in
-                  the 3-wide strip against the planters (CART_STRIP), the
+                  the 4.5-wide strip against the planters (CART_STRIP), the
                   cart's bartender (HOUSE LIFE).
 East wing         Glass dining pavilion x 200-240, entered from the portal
                   through a 14-wide sliding opening (y 104-118), under one
