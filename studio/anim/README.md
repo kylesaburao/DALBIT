@@ -57,7 +57,7 @@ Priority **Action**, so the character's default animations play underneath.
 | `DjWave.rbxmx` | Hina reaction | no | 2.0 s | 4 | 0.2 s | waves to the crowd three times, back to the decks |
 
 Every ECLIPSE animation is authored at 120 BPM (`NOMINAL_BPM`). Beats and phase come from
-`BEATS` in `build_anims.py`, which also writes them to `studio/club/client/DanceBeats.luau`
+`BEATS` in `anims/sets/dances.py`; `build_anims.py` also writes them to `studio/club/client/DanceBeats.luau`
 (`ReplicatedStorage.DalbitClub.DanceBeats`): for each animation its `period` (the loop's
 seconds as authored), `beats` and `phase` (the seconds into the loop where beat 0, the
 move's hit, falls). The club plays a move at the track's tempo by that base of
@@ -124,7 +124,7 @@ The mixer's HIGH knob row is beyond the arms' reach and unused.
 Their checks, on top of the ECLIPSE set's: each contact's fingertip (the wrist plus twice `HAND`)
 within `Kit.ClubLife.Gear.TouchTol` of its control's point (a B animation against player B's own
 points); a hand holding a cup to the ear within `EAR_REACH` of it; each one-shot's hit on a contact
-keyframe (DjgHandsUp, in build_anims' `HITLESS`, touches no gear and has none); DjgLoad's step equal to
+keyframe (DjgHandsUp, in `anims/sets/dj.py`'s `HITLESS`, touches no gear and has none); DjgLoad's step equal to
 `LoadShift`; and along the whole path the forearms and hands out of the console's and the gear's boxes
 and the torso and head out of them (a hand resting on the console's top stands on it). The one-shots are listed in
 `Kit.ClubLife.GearOnce` (no tempo cycle) and the loops' beats match `HardCycle`; build_anims checks both.
@@ -154,7 +154,7 @@ start and end at the set's rest pose (seated: hands resting on the knees; standi
 hanging relaxed), so they blend in and out.
 
 The poses are fitted to the place's furniture for an NPC scaled `Kit.ClubLife.NpcScale`
-(read from `Kit.luau`): the seat, table top, table depth, grill and work-top heights come from
+(read from Kit through `studio/gates/kit_source.py`): the seat, table top, table depth, grill and work-top heights come from
 `plans/render_plan.py`. Hands reach their targets by IK (the plate, the glass, the lips, the
 grill, the counter) and stay clear of the torso, the head, the lap and the furniture. The
 fit assumes a guest seated at a 6-seat table's chair (its centre `CHAIR_GAP + CHAIR_DEPTH / 2`
@@ -298,7 +298,7 @@ lists the parts every food-loop animation keys and which may play with the hand 
 WobblyWalk replaces the walk, in place: the HumanoidRootPart does not move, and the body's offset is back at
 its start each loop. Each foot is planted for half a stride (`WOBBLY_CYCLE`, 0.6 s at rate 1) and slides
 straight back at `WALK_STRIDE`, the speed the default walk covers at rate 1 (`Kit.ClubLife.WalkStride` on a
-rig of `StrideHipHeight`, read from `Kit.luau`), so a script plays it at the same rate as the default walk,
+rig of `StrideHipHeight`, read from Kit through `studio/gates/kit_source.py`), so a script plays it at the same rate as the default walk,
 speed / (WalkStride * height scale) (`NpcBody.gait`), and the feet keep pace. It keys every 3 frames with
 linear easing, so the planted foot slides evenly; the heel rises onto the toe from late in the plant to
 mid-swing. It passes the ECLIPSE set's checks and `check_stride` (each planted foot's slide within
@@ -341,10 +341,33 @@ the head, so HandOverHeadWalk's hand rests over the crown's left side, tipped in
 
 ## Source
 
-`build_anims.py` holds all the pose data and writes `out/`. Never edit the `.rbxmx` files by
-hand; change the data and run:
+`build_anims.py` is the entry: it runs the generator, whose data and code live in the `anims/`
+package beside it (plain Python, not Rojo-mapped; only `out/` is), and writes `out/`. Never edit
+the `.rbxmx` files by hand; change the data and run:
 
     python3 studio/anim/build_anims.py
+
+The package:
+
+| Module | Holds |
+| --- | --- |
+| `anims/rig.py` | the R15 rig model (segment lengths, body boxes, joint limits, the pose tree), the 3x3 rotation math, the pose builders (`arm`, `frame` with the legs' two-bone IK), the authoring tempo (`NOMINAL_BPM`), mirroring, forward kinematics, the arm IK (`Reach`, `solve_arm`), the ECLIPSE checks (`check`) and `self_test` |
+| `anims/npc.py` | the upper-body fit the restaurant, food, Celeb, Dining and features34 sets share: the furniture and hand targets from the plan and Kit, `upper` and its bodies (`sit`, `stand`, `work`), the keyed-pose groups, the rest poses (`REST`), `check_npc` and `build_upper_set` |
+| `anims/emit.py` | the rbxmx writer (`to_rbxmx`: the Pose tree, easing, KeyframeMarkers), the `out/` set folders, file names (`FILE_NAMES`) and `write_animation` |
+| `anims/sources.py` | the values read from elsewhere: plan constants from `plans/render_plan.py`, and Kit's values and source through the shared loader `studio/gates/kit_source.py` |
+| `anims/sets/eclipse.py` | the phase 6e ECLIPSE moves |
+| `anims/sets/hardstyle.py` | the brief 18 item 16 hard and club moves |
+| `anims/sets/shop.py` | the shop's dances and emotes (`SHOP`, `SHOP_EMOTES`) |
+| `anims/sets/dances.py` | the club tables (`ANIMATIONS`, `HARDSTYLE`, `AIRBORNE`, `BEATS`, `LOOSE_HITS`), the beat check and `DanceBeats.luau` |
+| `anims/sets/restaurant.py` | the restaurant NPC set (`NPC_ANIMATIONS`) |
+| `anims/sets/food.py` | the food set (`FOOD_ANIMATIONS`) |
+| `anims/sets/dj.py` | the DJ gear set (`DJ_ANIMATIONS`, `DJ_BEATS`), its gear targets from `gear_points.luau`, its checks and `DjGearTimes.luau` |
+| `anims/sets/celeb.py` | the Celeb set (`CELEB_ANIMATIONS`) and its contact checks |
+| `anims/sets/dining.py` | the Dining set (`DINING_ANIMATIONS`) and its stride check |
+| `anims/sets/features34.py` | the features34 set (`FEATURES34_ANIMATIONS`) |
+
+`build_anims.py` runs the sets in order, checks the cross-set tables agree, and re-exports the names
+`render_sheets.py` reads.
 
 It prints one line per animation and exits non-zero if a check fails. The ECLIPSE checks: keyframe
 times on 60 fps frames, last keyframe equal to the first, no joint past its natural range

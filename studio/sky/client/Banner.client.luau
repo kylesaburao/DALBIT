@@ -1,3 +1,4 @@
+--!strict
 -- The staff's announcement banner (phase 5q, brief 18 §1 item 3; README section 15), on every client: when SkySync's
 -- BannerAt changes (ServerScriptService.DalbitSky.Sky sets it with BannerText, the staff's message filtered for
 -- broadcast), an LED strip at the top centre shows BannerText, fades in over the Banner Configuration's Fade, holds for
@@ -14,36 +15,49 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local sync = ReplicatedStorage:WaitForChild("SkySync")
-local values = sync:WaitForChild("Banner")
-local look = ReplicatedStorage:WaitForChild("DalbitDisplay")
-local HudText = require(ReplicatedStorage:WaitForChild("DalbitPlayer"):WaitForChild("HudText"))
-local function cfg(name: string): any
-	return values:GetAttribute(name)
-end
-local function kit(name: string): any
-	return look:GetAttribute(name)
-end
+local N = require("./SkyNames")
+local O = N.Other
 
-local hold: number, fadeTime: number = cfg("Hold"), cfg("Fade")
-local fade = TweenInfo.new(fadeTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local sync = ReplicatedStorage:WaitForChild(N.Inst.SkySync)
+type HudTextApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudText))
+local HudText = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForChild(O.HudText)) :: HudTextApi
+
+-- the Banner Configuration's values (Kit.Atmosphere.Banner) and the house UI kit's (Kit.Display), published once
+type BannerValues = {
+	Hold: number,
+	Fade: number,
+	DisplayOrder: number,
+	Top: number,
+	PaddingX: number,
+	PaddingY: number,
+	ReferenceHeight: number,
+	MinScale: number,
+	MaxScale: number,
+	MaxWidth: number,
+}
+type Look = { RingWidth: number, Glass: Color3, GlassTransparency: number, RingLit: Color3 }
+local B = sync:WaitForChild(N.Inst.Banner):GetAttributes() :: BannerValues
+local K = ReplicatedStorage:WaitForChild(O.DalbitDisplay):GetAttributes() :: Look
+
+local fade = TweenInfo.new(B.Fade, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local connections: { RBXScriptConnection } = {}
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "DalbitBanner"
+gui.Name = N.Inst.DalbitBanner
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = false
-gui.DisplayOrder = cfg("DisplayOrder")
-gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+gui.DisplayOrder = B.DisplayOrder
+gui.Parent = (Players.LocalPlayer :: Player):WaitForChild(O.PlayerGui)
 local uiScale = Instance.new("UIScale")
 uiScale.Parent = gui
 
 -- the strip: a CanvasGroup (so it fades whole) holding the glass sheet, inset by the ring's thickness (a CanvasGroup
 -- clips what it holds, and the ring is drawn outside the sheet); the sheet as wide as its words plus PaddingX each
 -- side
-local stroke: number = kit("RingWidth")
+local stroke = K.RingWidth
 local strip = Instance.new("CanvasGroup")
 strip.AnchorPoint = Vector2.new(0.5, 0)
-strip.Position = UDim2.new(0.5, 0, 0, cfg("Top"))
+strip.Position = UDim2.new(0.5, 0, 0, B.Top)
 strip.AutomaticSize = Enum.AutomaticSize.XY
 strip.Size = UDim2.new()
 strip.BackgroundTransparency = 1
@@ -58,25 +72,25 @@ inset.Parent = strip
 local sheet = Instance.new("Frame")
 sheet.AutomaticSize = Enum.AutomaticSize.XY
 sheet.Size = UDim2.new()
-sheet.BackgroundColor3 = kit("Glass")
-sheet.BackgroundTransparency = kit("GlassTransparency")
+sheet.BackgroundColor3 = K.Glass
+sheet.BackgroundTransparency = K.GlassTransparency
 sheet.BorderSizePixel = 0
 sheet.Parent = strip
 local round = Instance.new("UICorner")
 round.CornerRadius = UDim.new(0.5, 0) -- a full round: the house's pill
 round.Parent = sheet
 local ring = Instance.new("UIStroke")
-ring.Color = kit("RingLit")
+ring.Color = K.RingLit
 ring.Thickness = stroke
 ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 ring.Parent = sheet
 local pad = Instance.new("UIPadding")
-pad.PaddingLeft, pad.PaddingRight = UDim.new(0, cfg("PaddingX")), UDim.new(0, cfg("PaddingX"))
-pad.PaddingTop, pad.PaddingBottom = UDim.new(0, cfg("PaddingY")), UDim.new(0, cfg("PaddingY"))
+pad.PaddingLeft, pad.PaddingRight = UDim.new(0, B.PaddingX), UDim.new(0, B.PaddingX)
+pad.PaddingTop, pad.PaddingBottom = UDim.new(0, B.PaddingY), UDim.new(0, B.PaddingY)
 pad.Parent = sheet
 
 -- its words: what the staff typed, so in their own case (HudText.Keep.Typed), in the Primary role, at MessageTextSize
-local text = HudText.new("TextLabel", nil, { keep = HudText.Keep.Typed, size = "Message" })
+local text = HudText.new(N.Class.TextLabel, nil, { keep = HudText.Keep.Typed, size = N.Size.Message })
 text.AutomaticSize = Enum.AutomaticSize.XY
 text.Size = UDim2.new()
 text.TextWrapped = true
@@ -89,26 +103,26 @@ widest.Parent = text
 -- own units
 local function rescale()
 	local camera = workspace.CurrentCamera
-	local viewH = camera and camera.ViewportSize.Y or cfg("ReferenceHeight")
-	uiScale.Scale = math.clamp(viewH / cfg("ReferenceHeight"), cfg("MinScale"), cfg("MaxScale"))
+	local viewH = if camera ~= nil then camera.ViewportSize.Y else B.ReferenceHeight
+	uiScale.Scale = math.clamp(viewH / B.ReferenceHeight, B.MinScale, B.MaxScale)
 	local screenW = gui.AbsoluteSize.X / uiScale.Scale
-	widest.MaxSize = Vector2.new(math.max(0, cfg("MaxWidth") * screenW - 2 * cfg("PaddingX")), math.huge)
+	widest.MaxSize = Vector2.new(math.max(0, B.MaxWidth * screenW - 2 * B.PaddingX), math.huge)
 end
-gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
-if workspace.CurrentCamera then
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+table.insert(connections, gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale))
+if workspace.CurrentCamera ~= nil then
+	table.insert(connections, workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale))
 end
 rescale()
 
 local shown = 0 -- counts the messages shown, so an older one's fade-out leaves a newer one up
 local function show()
-	local at, words = sync:GetAttribute("BannerAt"), sync:GetAttribute("BannerText")
+	local at, words = sync:GetAttribute(N.Attr.BannerAt), sync:GetAttribute(N.Attr.BannerText)
 	if type(at) ~= "number" or type(words) ~= "string" then
-		return
+		return -- no banner sent yet: nothing to show
 	end
-	local left = at + hold - workspace:GetServerTimeNow()
+	local left = at + B.Hold - workspace:GetServerTimeNow()
 	if left <= 0 then
-		return
+		return -- this banner's time is over: it was shown before this client joined
 	end
 	shown += 1
 	local my = shown
@@ -117,10 +131,14 @@ local function show()
 	TweenService:Create(strip, fade, { GroupTransparency = 0 }):Play()
 	task.delay(left, function()
 		if shown ~= my then
-			return
+			return -- a newer banner is up and keeps the strip
 		end
 		local out = TweenService:Create(strip, fade, { GroupTransparency = 1 })
-		out.Completed:Connect(function()
+		local done: RBXScriptConnection? = nil
+		done = out.Completed:Connect(function()
+			if done ~= nil then
+				done:Disconnect()
+			end
 			if shown == my then
 				strip.Visible = false
 			end
@@ -128,5 +146,16 @@ local function show()
 		out:Play()
 	end)
 end
-sync:GetAttributeChangedSignal("BannerAt"):Connect(show)
+table.insert(connections, sync:GetAttributeChangedSignal(N.Attr.BannerAt):Connect(show))
 show()
+
+-- this script's connections end with it
+table.insert(
+	connections,
+	script.Destroying:Connect(function()
+		for _, c in connections do
+			c:Disconnect()
+		end
+		gui:Destroy()
+	end)
+)

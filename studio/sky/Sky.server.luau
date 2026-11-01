@@ -1,3 +1,4 @@
+--!strict
 -- The day's clock (phase 5d, a 24 h day in 20 minutes; docs/detail-notes/5d/time-of-day.md section 7), on the
 -- server: it publishes Kit.Atmosphere and the context's sky values on ReplicatedStorage.SkySync (a Configuration),
 -- keeps the one clock every client's SkyCycle runs from, plans the showers and takes the staff's cues. It never
@@ -62,9 +63,9 @@
 -- rewriting them only so the level carries on from where it is: a stop fades out from the level shown, a start
 -- fades in from it, and a shower still to come waits until the last has dried.
 --
--- Staff (Kit.Atmosphere.Staff): isStaff(player), the one check, passes the place's owner (game.CreatorId when a
+-- Staff (Kit.Atmosphere.Staff; SkyStaff): mark(player), the one check, passes the place's owner (game.CreatorId when a
 -- user created it; the group's owner when a group did) and any member of the community Staff.group
--- (Player:IsInGroup, kept per player for the session once it answers; a failed call passes no one and is asked
+-- (Player:IsInGroupAsync, kept per player for the session once it answers; a failed call passes no one and is asked
 -- again next time). Each player's Staff.attribute is set true once they pass, for their client's sky panel
 -- (ReplicatedStorage.DalbitSky.SkyPanel); a failed check at join is retried every Staff.retry seconds while they
 -- stay. Two ways in, both through one `request(player, attribute, value)`: the panel fires SkySync's RemoteEvent
@@ -116,8 +117,9 @@
 -- attribute and LockReason on its Panel (EventNights' LockAttribute and LockReason). Sky cues are never locked.
 -- Nothing the client sends is trusted. Setting Cue or RainCue in Studio's server view does the same for tests.
 -- Destroying this script removes SkySync (its RemoteEvent with it), the commands and the players' Staff.attribute.
+-- The checks and derived values are ServerScriptService.DalbitSky.SkyValues', the carriers SkyCarriers', the staff
+-- check and the teleport SkyStaff's, and every name SkyNames' (ReplicatedStorage.DalbitSky.SkyNames).
 -- Script at ServerScriptService.DalbitSky.Sky. Mirror of studio/sky/Sky.server.luau in the project folder.
-local GroupService = game:GetService("GroupService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -125,370 +127,55 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local TextChatService = game:GetService("TextChatService")
 local TextService = game:GetService("TextService")
 
-local DalbitBuild = ServerStorage:WaitForChild("DalbitBuild")
-local Kit = require(DalbitBuild:WaitForChild("Kit"))
-local Plan = require(DalbitBuild:WaitForChild("Plan"))
-local DalbitContext = ServerStorage:WaitForChild("DalbitContext")
-local CP = require(DalbitContext:WaitForChild("ContextPlan"))
-local Context = require(DalbitContext:WaitForChild("Context"))
-local rainLevel = require(ReplicatedStorage:WaitForChild("DalbitSky"):WaitForChild("RainLevel"))
-local NightCount = require(ReplicatedStorage:WaitForChild("DalbitSky"):WaitForChild("NightCount"))
-local StaffRules = require(script.Parent:WaitForChild("StaffRules"))
+local N = require(ReplicatedStorage.DalbitSky.SkyNames)
+local rainLevel = require(ReplicatedStorage.DalbitSky.RainLevel)
+local NightCount = require(ReplicatedStorage.DalbitSky.NightCount)
+local StaffRules = require("./StaffRules")
+local SkyValues = require("./SkyValues")
+local SkyCarriers = require("./SkyCarriers")
+local SkyStaff = require("./SkyStaff")
+local O, ATTR, REQ = N.Other, N.Attr, N.Request
+
+local DalbitBuild = ServerStorage:WaitForChild(O.DalbitBuild)
+type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
+type PlanApi = typeof(require(ServerStorage.DalbitBuild.Plan))
+type ContextPlanApi = typeof(require(ServerStorage.DalbitContext.ContextPlan))
+type ContextApi = typeof(require(ServerStorage.DalbitContext.Context))
+type PlaylistsApi = typeof(require(ServerScriptService.DalbitSound.Playlists))
+type CelebApi = typeof(require(ServerScriptService.DalbitCeleb.Celeb))
+local Kit = require(DalbitBuild:WaitForChild(O.Kit)) :: KitApi
+local Plan = require(DalbitBuild:WaitForChild(O.Plan)) :: PlanApi
+local DalbitContext = ServerStorage:WaitForChild(O.DalbitContext)
+local CP = require(DalbitContext:WaitForChild(O.ContextPlan)) :: ContextPlanApi
+local Context = require(DalbitContext:WaitForChild(O.Context)) :: ContextApi
+
+type State = StaffRules.State
+type Mode = StaffRules.Mode
 
 local A = Kit.Atmosphere
 local R = A.Rain
-local DAY = A.Sun.day -- hours in ClockTime's loop
-
--- ---------------------------------------------------------------- the keys and the period
--- every key carries Golden's groups and properties and no others, so a client can interpolate any two
-local golden = A.Keys[A.Segments[1].from]
-local function sameShape(a, b, name)
-	for group, props in a do
-		if type(props) == "table" then
-			for prop in props do
-				assert(type(b[group]) == "table" and b[group][prop] ~= nil,
-					"Kit.Atmosphere.Keys." .. name .. ": " .. group .. "." .. prop .. " differs from Golden's")
-			end
-		end
-	end
-end
-for name, key in A.Keys do
-	sameShape(golden, key, name)
-	sameShape(key, golden, name)
-end
-
--- each segment's start, seconds into the cycle, by its `from` key; period: the segments' whole length. The segments
--- loop: each starts where the last ended, the last ends where the first starts.
-local keyAt, period = {}, 0
-for i, seg in A.Segments do
-	assert(A.Keys[seg.from] and A.Keys[seg.to], "Kit.Atmosphere.Segments: a key is missing")
-	local nextSeg = A.Segments[i % #A.Segments + 1]
-	assert(seg.to == nextSeg.from, "Kit.Atmosphere.Segments: " .. seg.to .. " doesn't lead on to " .. nextSeg.from)
-	keyAt[seg.from] = period
-	period += seg.seconds
-end
--- the hours from ClockTime a forward to b, through midnight
-local function ahead(a, b)
-	return (b - a) % DAY
-end
--- the ClockTimes round the day add up to one day, so each segment runs forward
-local hours = 0
-for _, seg in A.Segments do
-	hours += ahead(A.Keys[seg.from].ClockTime, A.Keys[seg.to].ClockTime)
-end
-assert(math.abs(hours - DAY) < 1e-6, "Kit.Atmosphere.Segments: the keys' ClockTimes don't go once round the day")
-
--- The moonrise and its mirror, the moonset, in ClockTime: each bracket, and fadeS seconds turned into ClockTime at
--- the pace of the segment the bracket falls in, every fade inside that segment (so a jump to its keys never lands
--- in one).
-local function bracket(name, early, late)
-	for _, seg in A.Segments do
-		local c0 = A.Keys[seg.from].ClockTime
-		local span = ahead(c0, A.Keys[seg.to].ClockTime)
-		local a, b = ahead(c0, early), ahead(c0, late)
-		if a <= b and b <= span then
-			local fade = A.Moonrise.fadeS * span / seg.seconds
-			assert(a - fade >= 0 and b + fade <= span,
-				"Kit.Atmosphere.Moonrise: the " .. name .. "'s fade reaches past the " .. seg.from .. " to " .. seg.to
-					.. " segment")
-			return { early = early, late = late, fade = fade }
-		end
-	end
-	error("Kit.Atmosphere.Moonrise: the " .. name .. "'s bracket falls in no one segment")
-end
-local moonrise = bracket("moonrise", A.Moonrise.early, A.Moonrise.late)
-local sun = A.Sun
-local moonset = bracket("moonset", sun.rise + sun.set - A.Moonrise.late, sun.rise + sun.set - A.Moonrise.early)
-
--- the night, seconds into the cycle: a shower fades in from its start at the earliest and is dry by its end; the
--- longest must fit
-local night = R.night
-assert(keyAt[night.from] and keyAt[night.to] and keyAt[night.from] < keyAt[night.to],
-	"Kit.Atmosphere.Rain.night: its keys don't run forward within the cycle")
-local rainFrom, rainBy = keyAt[night.from], keyAt[night.to]
-assert(rainFrom + R.length.max + R.outS <= rainBy, "Kit.Atmosphere.Rain: the longest shower doesn't fit the night")
--- the event nights' dusk and dawn, seconds into the cycle
 local EN = A.EventNights
-local cyclePeriod, dusk, dawn = NightCount.cycle(A)
-assert(cyclePeriod == period and dusk == keyAt[A.Night.from] and dawn == keyAt[A.Night.to],
-	"NightCount.cycle doesn't read Kit.Atmosphere's cycle as the server does")
-assert(dusk and dawn and dusk < dawn, "Kit.Atmosphere.Night: its keys don't run forward within the cycle")
--- the staff event's held sky is in the night, so an event night held there keeps going
-assert(NightCount.dark(keyAt[A.Event.sky], period, dusk, dawn), "Kit.Atmosphere.Event.sky: its key isn't in the night")
+local LIST_SEPARATOR = "," -- between the entries of a list Kit publishes as one string
 
--- ---------------------------------------------------------------- the world frames the sky clients need
-local origin = Kit.world(0, 0, 0)
--- the world unit vector of a plan direction (x, y, z)
-local function worldDir(x, y, z)
-	return (Kit.world(x, y, z) - origin).Unit
-end
-local toward = math.rad(A.Wind.toward)
-local wind = worldDir(math.sin(toward), math.cos(toward), 0) -- the way the wind blows, level
-local down = worldDir(0, 0, -1)
-
--- a carrier's frame at world `pos`: its look vector along `dir` (so a Front emitter's particles fly that way), its
--- right vector along `along` made square to it; a carrier's Size is (along, square to both, along dir)
-local function frame(pos, dir, along)
-	local right = (along - dir * along:Dot(dir)).Unit
-	return CFrame.fromMatrix(pos, right, (-dir):Cross(right), -dir)
-end
-
--- ---------------------------------------------------------------- the city's lights
-local city = table.clone(CP.CITY)
-local fullBy = A.Keys[city.full_by]
-assert(fullBy, "ContextPlan.CITY.full_by: no key " .. tostring(city.full_by))
-for tier, w in city.windows do
-	assert(w.last <= fullBy.ClockTime, "ContextPlan.CITY.windows." .. tier .. " ends after " .. city.full_by)
-end
-city.Towers = {}
-for _, t in CP.TOWERS do
-	city.Towers[t.name] = { tier = t.tier }
-end
--- the lit panels' night glow: Context.Finish.NightGlow's colour, taken from the CityGlow keys' ClockTimes
-do
-	local g = A.CityGlow
-	local from, to = A.Keys[g.from], A.Keys[g.to]
-	assert(from and to and from.ClockTime < to.ClockTime, "Kit.Atmosphere.CityGlow: its keys don't run forward")
-	city.Glow = { Color = Context.Finish.NightGlow[2], from = from.ClockTime, to = to.ClockTime, steps = g.steps }
-end
-
--- ---------------------------------------------------------------- the outdoor lights on the day
-local dayNight
-do
-	local DN = A.DayNight
-	assert(DN.kinds[DN.street] >= fullBy.ClockTime,
-		"Kit.Atmosphere.DayNight: the street lights before ContextPlan.CITY." .. city.full_by)
-	dayNight = { tag = DN.tag, attribute = DN.attribute, kinds = DN.kinds, sound = DN.sound, fade = DN.fade,
-		Off = { Material = DN.off[1].Name, Color = DN.off[2], Reflectance = DN.off.Reflectance or 0 } }
-end
-
--- ---------------------------------------------------------------- the cloud deck
-local C = CP.CLOUDS
-local clouds = {
-	Texture = Kit.Detail.HAZE_TEXTURE,
-	size = C.size,
-	life = C.life,
-	speed = C.speed,
-	transparency = C.transparency,
-	light_influence = C.light_influence,
-	Colors = {},
-	Carriers = {},
-}
-for key, c in C.colors do
-	assert(A.Keys[key], "ContextPlan.CLOUDS.colors: no sky key " .. key)
-	clouds.Colors[key] = Color3.fromRGB(c[1], c[2], c[3])
-end
-do
-	-- the puffs' centres stay half the largest puff inside the deck as seen
-	local zTop, zBase = C.top - C.size.max / 2, C.base + C.size.max / 2
-	local rng = Random.new(C.seed)
-	local half = Plan.PLATE / 2
-	for i = 1, C.grid do
-		for j = 1, C.grid do
-			local x = half + (i - (C.grid + 1) / 2) * C.cell
-			local y = half + (j - (C.grid + 1) / 2) * C.cell
-			table.insert(clouds.Carriers, {
-				CFrame = frame(Kit.world(x, y, (zTop + zBase) / 2), wind, down:Cross(wind)),
-				Size = Vector3.new(C.cell, zTop - zBase, C.cell),
-				Rate = C.rate * (1 + C.rate_jitter * (2 * rng:NextNumber() - 1)),
-			})
-		end
-	end
-end
-
--- ---------------------------------------------------------------- the rain's carriers
-local rain = table.clone(R)
-rain.Drop = table.clone(R.Drop)
-rain.Drop.Texture = Kit.Detail.HAZE_TEXTURE
-rain.Carriers = {}
-do
-	local PLATE, G = Plan.PLATE, Plan.GLASS_IN
-	local w = PLATE - G
-	local Dr, St, Po = R.Drop, R.Streak, R.Portal
-	local alongX, alongY = worldDir(1, 0, 0), worldDir(0, 1, 0)
-
-	-- `n` equal pieces of a..b, none longer than `run`: calls piece(centre, length) for each
-	local function pieces(a, b, run, piece)
-		local n = math.ceil((b - a) / run)
-		local len = (b - a) / n
-		for k = 1, n do
-			piece(a + (k - 0.5) * len, len)
-		end
-	end
-
-	-- drop carriers outside a glass line: along plan `axis` ("x" or "y") at plan coordinate c, facing `outward`
-	-- (+1 or -1 on the other axis), from a0 to a1, z0 to z1
-	local function glass(axis, c, outward, a0, a1, z0, z1)
-		local off = c + outward * (Kit.Detail.GLASS_T / 2 + Dr.off + Dr.depth / 2)
-		local out = if axis == "x" then worldDir(0, outward, 0) else worldDir(outward, 0, 0)
-		local along = if axis == "x" then alongX else alongY
-		pieces(a0, a1, Dr.run, function(a, len)
-			local pos = if axis == "x" then Kit.world(a, off, (z0 + z1) / 2) else Kit.world(off, a, (z0 + z1) / 2)
-			table.insert(rain.Carriers, {
-				kind = "Drop",
-				CFrame = frame(pos, out, along),
-				Size = Vector3.new(len, z1 - z0, Dr.depth),
-				Rate = Dr.rate * len * (z1 - z0),
-			})
-		end)
-	end
-	-- the main floor's glass on all four sides, less the open portal's span on the south and north
-	for _, side in { { "x", G, -1 }, { "x", w, 1 } } do
-		glass(side[1], side[2], side[3], G, Plan.INT_X, Plan.Z_MAIN, Plan.Z_SOFFIT)
-		glass(side[1], side[2], side[3], Plan.PORTAL_X1, w, Plan.Z_MAIN, Plan.Z_SOFFIT)
-	end
-	glass("y", G, -1, G, w, Plan.Z_MAIN, Plan.Z_SOFFIT)
-	glass("y", w, 1, G, w, Plan.Z_MAIN, Plan.Z_SOFFIT)
-	-- the lower floor's tinted runs, UMBRA's and ECLIPSE's ({x0, y0, x1, y1}, along x or along y), facing away
-	-- from the plate's centre
-	for _, t in Plan.TINTED_GLASS do
-		if t[2] == t[4] then
-			glass("x", t[2], math.sign(t[2] - PLATE / 2), math.min(t[1], t[3]), math.max(t[1], t[3]), Plan.Z_LOWER,
-				Plan.Z_LOWER_CEIL)
-		else
-			glass("y", t[1], math.sign(t[1] - PLATE / 2), math.min(t[2], t[4]), math.max(t[2], t[4]), Plan.Z_LOWER,
-				Plan.Z_LOWER_CEIL)
-		end
-	end
-
-	-- half the world height a box of `size` spans at rotation `cf` (world up is +Y, Kit.world)
-	local function rise(cf, size)
-		return (math.abs(cf.RightVector.Y) * size.X + math.abs(cf.UpVector.Y) * size.Y
-			+ math.abs(cf.LookVector.Y) * size.Z) / 2
-	end
-	-- studs the asserts below allow for rounding: the insets and the portal's life are solved so their worst corners
-	-- end exactly on the line, and Vector3 and CFrame hold float32 (about 3e-5 at the plate's coordinates)
-	local EPS = 1e-3
-	-- a box's eight corners in world space
-	local function corners(cf, size)
-		local out = {}
-		for _, sx in { -1, 1 } do
-			for _, sy in { -1, 1 } do
-				for _, sz in { -1, 1 } do
-					table.insert(out, cf:PointToWorldSpace(size * Vector3.new(sx, sy, sz) / 2))
-				end
-			end
-		end
-		return out
-	end
-
-	-- Streak strips round the plate's edge, cut along the edge into pieces of at most St.run. Each is a box square
-	-- to the fall, lifted to sit on the deck top (the tilt lifts its far corners: `rise`, for the largest piece), and
-	-- runs from St.out outside its edge in to `inset` outside it. A streak drifts tan(lean) studs along the wind per
-	-- stud of fall, so across an edge it moves `slope` studs toward the plate per stud (the wind's share across the
-	-- edge toward the plate, 0 where it blows away): `inset` is the least for which the box's worst corner, at its
-	-- start and where it reaches Plan.Z_DECK_BOT, stays on or outside the plate's edge (asserted after). Below the
-	-- deck bottom the own tower's curtain wall (Context.ownTower, opaque) hides any that drift on into it.
-	local lean = math.rad(St.lean)
-	local fall = (down * math.cos(lean) + wind * math.sin(lean)).Unit
-	local o = St.out
-	local largest = Vector3.new(St.run, o, St.depth)
-	-- each edge: its outward plan normal and the axis its pieces run along
-	local edges = {
-		S = { n = { 0, -1 }, along = alongX },
-		N = { n = { 0, 1 }, along = alongX },
-		W = { n = { -1, 0 }, along = alongY },
-		E = { n = { 1, 0 }, along = alongY },
-	}
-	for name, e in edges do
-		local rot = frame(Vector3.zero, fall, e.along)
-		local m = worldDir(-e.n[1], -e.n[2], 0) -- across the edge toward the plate
-		local slope = math.tan(lean) * math.max(0, wind:Dot(m))
-		e.rise = rise(rot, largest)
-		-- how far in a box axis reaches toward the plate per stud of half size, at its start or at the deck bottom
-		local function k(axis)
-			return math.max(math.abs(axis:Dot(m)), math.abs(axis:Dot(m) + slope * axis.Y))
-		end
-		local kR, kU, kB = k(rot.RightVector), k(rot.UpVector), k(rot.LookVector)
-		-- the middle sits (inset + o) / 2 out; the worst corner (piece St.run, width o - inset) reaches in by
-		-- (St.run * kR + (o - inset) * kU + St.depth * kB) / 2, and the fall from the middle to the deck bottom by
-		-- slope * (its height above it): solved for inset
-		local fallZ = Plan.Z_DECK_TOP + e.rise - Plan.Z_DECK_BOT
-		e.inset = math.max(0, (St.run * kR + St.depth * kB + 2 * slope * fallZ - o * (1 - kU)) / (1 + kU))
-		assert(e.inset < o, "Kit.Atmosphere.Rain.Streak.out: no " .. name .. " strip left past the upwind inset")
-	end
-	local S, N, W, E = edges.S, edges.N, edges.W, edges.E
-	-- plan rects {x0, y0, x1, y1}: the south and north strips take the corners; the west and east run between them
-	for _, s in {
-		{ S, -o, -o, PLATE + o, -S.inset }, { N, -o, PLATE + N.inset, PLATE + o, PLATE + o },
-		{ W, -o, -S.inset, -W.inset, PLATE + N.inset }, { E, PLATE + E.inset, -S.inset, PLATE + o, PLATE + N.inset },
-	} do
-		local e = s[1]
-		local x0, y0, x1, y1 = s[2], s[3], s[4], s[5]
-		local alongLong = e.along == alongX
-		local a0, a1 = if alongLong then x0 else y0, if alongLong then x1 else y1
-		local mid = if alongLong then (y0 + y1) / 2 else (x0 + x1) / 2
-		local width = if alongLong then y1 - y0 else x1 - x0
-		pieces(a0, a1, St.run, function(a, len)
-			local z = Plan.Z_DECK_TOP + e.rise
-			local pos = if alongLong then Kit.world(a, mid, z) else Kit.world(mid, a, z)
-			table.insert(rain.Carriers, {
-				kind = "Streak",
-				CFrame = frame(pos, fall, e.along),
-				Size = Vector3.new(len, width, St.depth),
-				Rate = St.rate * len * width,
-			})
-		end)
-	end
-	-- no streak's start, nor where it reaches the deck bottom, is over the plate: on one side of it, both are outside
-	local bottomY = Kit.world(0, 0, Plan.Z_DECK_BOT).Y
-	local function outside(p)
-		local x, y = p.X, -p.Z -- plan x, y (Kit.world)
-		return { -x, x - PLATE, -y, y - PLATE }
-	end
-	for _, c in rain.Carriers do
-		if c.kind == "Streak" then
-			for _, p in corners(c.CFrame, c.Size) do
-				local q = p + fall * ((p.Y - bottomY) / -fall.Y)
-				local op, oq, clear = outside(p), outside(q), -math.huge
-				for i = 1, 4 do
-					clear = math.max(clear, math.min(op[i], oq[i]))
-				end
-				assert(clear >= -EPS, "DalbitSky: a rain streak falls over the plate above the deck bottom")
-			end
-		end
-	end
-
-	-- A strip outside each open end of the portal, its box's top at the soffit, slanting in: a streak falling the
-	-- floor-to-soffit `height` travels Po.reach in, and lives that fall, so each ends on the floor or within the
-	-- main slab below it (asserted).
-	local height = Plan.Z_SOFFIT - Plan.Z_MAIN
-	local across = Po.speed * Po.reach / height -- studs/s in, so a streak falling `height` travels `reach` in
-	local spanX = Plan.PORTAL_X1 - Plan.INT_X
-	for _, e in { { 0, 1 }, { PLATE, -1 } } do
-		local edge, inward = e[1], e[2]
-		local dir = (down * Po.speed + worldDir(0, inward, 0) * across)
-		local size = Vector3.new(spanX, Po.depth, St.depth)
-		local up = rise(frame(Vector3.zero, dir.Unit, alongX), size)
-		local c = {
-			kind = "Portal",
-			CFrame = frame(Kit.world((Plan.INT_X + Plan.PORTAL_X1) / 2, edge - inward * Po.depth / 2,
-				Plan.Z_SOFFIT - up), dir.Unit, alongX),
-			Size = size,
-			Rate = Po.rate * spanX * Po.depth,
-			Speed = dir.Magnitude,
-			Lifetime = height / Po.speed,
-		}
-		for _, p in corners(c.CFrame, c.Size) do
-			local z = p.Y - origin.Y - height -- plan z at the end of its life
-			assert(z <= Plan.Z_MAIN + EPS and z >= Plan.Z_LOWER_CEIL,
-				"DalbitSky: a portal streak ends above the floor or below the main slab")
-		end
-		table.insert(rain.Carriers, c)
-	end
-end
+-- ---------------------------------------------------------------- the published values
+local cycle = SkyValues.cycle(Kit)
+local keyAt, period, dusk, dawn = cycle.keyAt, cycle.period, cycle.dusk, cycle.dawn
+local clouds = SkyValues.clouds(Kit, CP)
+clouds.Carriers = SkyCarriers.clouds(Kit, Plan, CP)
+local rain = SkyValues.rain(Kit)
+rain.Carriers = SkyCarriers.rain(Kit, Plan)
 
 -- ---------------------------------------------------------------- SkySync
-local old = ReplicatedStorage:FindFirstChild("SkySync")
-if old then
+local old = ReplicatedStorage:FindFirstChild(N.Inst.SkySync)
+if old ~= nil then
 	old:Destroy()
 end
 
 local config = Instance.new("Configuration")
-config.Name = "SkySync"
+config.Name = N.Inst.SkySync
 
 -- a table's values as attributes on `c`, and its tables as child Configurations of their names
-local function fill(c, tbl)
+local function fill(c: Instance, tbl: { [any]: any })
 	for name, value in tbl do
 		if type(value) == "table" then
 			local child = Instance.new("Configuration")
@@ -502,71 +189,80 @@ local function fill(c, tbl)
 end
 fill(config, A.Client)
 fill(config, {
-	Keys = A.Keys, Segments = A.Segments, City = city, Clouds = clouds, Rain = rain,
-	Cues = A.Cues, Panel = A.Panel, Moonrise = moonrise, Moonset = moonset, Sun = sun, DayNight = dayNight,
+	Keys = A.Keys,
+	Segments = A.Segments,
+	City = SkyValues.city(Kit, CP, Context),
+	Clouds = clouds,
+	Rain = rain,
+	Cues = A.Cues,
+	Panel = A.Panel,
+	Moonrise = cycle.moonrise,
+	Moonset = cycle.moonset,
+	Sun = A.Sun,
+	DayNight = SkyValues.dayNight(Kit, CP),
 	Interiors = A.Interiors,
 	Banner = A.Banner,
 })
 
 -- the server's own attributes, each named in Kit.Atmosphere.Attributes
-local function put(name, value)
-	assert(A.Attributes[name], "SkySync: " .. name .. " isn't in Kit.Atmosphere.Attributes")
+local function put(name: string, value: any)
+	assert(A.Attributes[name] ~= nil, "SkySync: " .. name .. " isn't in Kit.Atmosphere.Attributes")
 	config:SetAttribute(name, value)
 end
 -- world heights: only the plan z matters, so the plan x and y are the origin's
-put("LowerTop", Kit.world(0, 0, Plan.Z_LOWER_CEIL).Y)
-put("MainEye", Kit.world(0, 0, Plan.Z_MAIN + Plan.AVATAR_H).Y)
+put(ATTR.LowerTop, Kit.world(0, 0, Plan.Z_LOWER_CEIL).Y)
+put(ATTR.MainEye, Kit.world(0, 0, Plan.Z_MAIN + Plan.AVATAR_H).Y)
 
 -- ---------------------------------------------------------------- the clock and the cues
 local start = workspace:GetServerTimeNow() -- fixed: the shared clock every Cycle runs on
-local holdAt = nil -- seconds into the cycle while a jump holds it
-local applied = A.Cues.cycle -- the cue in force
-put("CycleStart", start)
-put("Cue", applied)
+local holdAt: number? = nil -- seconds into the cycle while a jump holds it
+local applied: string = A.Cues.cycle -- the cue in force
+put(ATTR.CycleStart, start)
+put(ATTR.Cue, applied)
 
 -- seconds into the cycle at server time `now`
-local function position(now)
+local function position(now: number): number
 	return NightCount.at(holdAt, start, now, period)
 end
 
 -- the event mode: what it kept while on, who started it (StaffRules.AUTO or STAFF) and the last event night it took
-local mode = { kept = nil, source = nil, night = nil }
+local mode: Mode = { kept = nil, source = nil, night = nil }
 
 -- the night count (NightCount): the dusks passed since the start, on the sky, or on the clock while a staff event
 -- holds its own sky (NightCount.onClock, on what SkySync publishes: Event, EventLocked and Cue)
 local nights = NightCount.new(position(start))
-local function onClock()
+local function onClock(): boolean
 	return NightCount.onClock(mode.kept ~= nil, mode.source == StaffRules.AUTO, applied, A.Event.sky)
 end
 -- follow the count to `now`, counting a dusk its place passed, and publish the count and whether its place is dark
-local function follow(now)
-	local at = NightCount.follow(nights, position(now), NightCount.at(nil, start, now, period), onClock(), period, dusk,
-		dawn)
+local function follow(now: number)
+	local clock = NightCount.at(nil, start, now, period)
+	local at = NightCount.follow(nights, position(now), clock, onClock(), period, dusk, dawn)
 	put(EN.CountAttribute, nights.count)
 	put(EN.DarkAttribute, NightCount.dark(at, period, dusk, dawn))
 end
 follow(start)
 
 -- the sky cues: the Jumps (each a key), then the others
-local skyCues = {}
+local skyCues: { string } = {}
 for _, key in A.Jumps do
-	assert(keyAt[key], "Kit.Atmosphere.Jumps: " .. key .. " starts no segment")
+	assert(keyAt[key] ~= nil, "Kit.Atmosphere.Jumps: " .. key .. " starts no segment")
 	table.insert(skyCues, key)
 end
 for _, cue in A.Cues do
 	table.insert(skyCues, cue)
 end
-local function known(cue)
-	return table.find(skyCues, cue) ~= nil
+local function known(cue: unknown): boolean
+	return type(cue) == "string" and table.find(skyCues, cue) ~= nil
 end
 
 -- The staff override's one entry point for the sky: `request` below calls it once the sender and the cue pass.
 -- The Cue handler below applies the cue.
-local function setCue(cue)
-	put("Cue", cue)
+local function setCue(cue: string)
+	put(ATTR.Cue, cue)
 end
 
-local function apply(cue)
+local function apply(cue: string)
 	local now = workspace:GetServerTimeNow()
 	follow(now) -- the cycle's running up to the jump
 	local from = position(now)
@@ -576,50 +272,59 @@ local function apply(cue)
 		holdAt = keyAt[cue]
 	end
 	applied = cue
-	put("HoldAt", holdAt)
-	put("CueFrom", from)
-	put("CueAt", now)
+	put(ATTR.HoldAt, holdAt)
+	put(ATTR.CueFrom, from)
+	put(ATTR.CueAt, now)
 	follow(now) -- the jump
 end
 
 -- ---------------------------------------------------------------- the showers
-local rainCues = { R.Cues.auto, R.Cues.on, R.Cues.off }
-local rainCue = R.Cues.auto -- the rain cue in force
-local planned = nil -- this cycle's shower, seconds into the cycle ({from, to}), or false for a dry cycle
-local plannedFor = nil -- the cycle (start .. ":" .. its count) it was rolled for
+type Shower = { s: number, e: number? } -- server times: its start and its end (nil: no end)
+type Planned = { from: number, to: number } -- seconds into the cycle
+local rainCues: { string } = { R.Cues.auto, R.Cues.on, R.Cues.off }
+local rainCue: string = R.Cues.auto -- the rain cue in force
+local planned: Planned? = nil -- this cycle's shower, nil for a dry cycle (or none rolled yet)
+local plannedFor: string? = nil -- the cycle (start .. CYCLE_SEPARATOR .. its count) it was rolled for
+local CYCLE_SEPARATOR = ":"
 local rng = Random.new()
-put("RainCue", rainCue)
+put(ATTR.RainCue, rainCue)
 
--- the cycle running at `now`: its count since CycleStart, and its key (start .. ":" .. that count) for plannedFor
-local function cycleAt(now)
+-- the cycle running at `now`: its count since CycleStart, and its key for plannedFor
+local function cycleAt(now: number): (number, string)
 	local n = (now - start) // period
-	return n, start .. ":" .. n
+	return n, start .. CYCLE_SEPARATOR .. n
 end
 
--- the shower that should be in force at `now`: {s, e} in server time (e nil: no end), or nil for dry
-local function wanted(now)
+-- this cycle's shower (rolled once per cycle): Rain.chance of one, Rain.length long, inside the night
+local function plannedIn(cycleKey: string): Planned?
+	if cycleKey ~= plannedFor then
+		plannedFor = cycleKey
+		planned = nil
+		if rng:NextNumber() < R.chance then
+			local len = rng:NextNumber(R.length.min, R.length.max)
+			local from = rng:NextNumber(cycle.rainFrom, cycle.rainBy - R.outS - len)
+			planned = { from = from, to = from + len }
+		end
+	end
+	return planned
+end
+
+-- the shower that should be in force at `now`, or nil for dry
+local function wanted(now: number): Shower?
 	if rainCue == R.Cues.off then
 		return nil
 	elseif rainCue == R.Cues.on then
 		return { s = now, e = nil }
-	elseif holdAt then
+	elseif holdAt ~= nil then
 		return nil
 	end
-	local n, cycle = cycleAt(now)
-	if cycle ~= plannedFor then
-		plannedFor = cycle
-		planned = false
-		if rng:NextNumber() < R.chance then
-			local len = rng:NextNumber(R.length.min, R.length.max)
-			local from = rng:NextNumber(rainFrom, rainBy - R.outS - len)
-			planned = { from = from, to = from + len }
-		end
-	end
-	if not planned then
+	local n, cycleKey = cycleAt(now)
+	local shower = plannedIn(cycleKey)
+	if shower == nil then
 		return nil
 	end
 	local at = start + n * period
-	local s, e = at + planned.from, at + planned.to
+	local s, e = at + shower.from, at + shower.to
 	if now >= e + R.outS then
 		return nil
 	end
@@ -629,12 +334,12 @@ end
 -- bring RainStart and RainEnd to what should be falling, so the level carries on from where it is
 local function reconcile()
 	local now = workspace:GetServerTimeNow()
-	local S, E = config:GetAttribute("RainStart"), config:GetAttribute("RainEnd")
+	local S, E = config:GetAttribute(ATTR.RainStart), config:GetAttribute(ATTR.RainEnd)
 	local level = rainLevel(config, now)
 	local fading = type(E) == "number" and now >= E
-	local function publish(s, e)
-		put("RainStart", s)
-		put("RainEnd", e)
+	local function publish(s: number?, e: number?)
+		put(ATTR.RainStart, s)
+		put(ATTR.RainEnd, e)
 	end
 	-- fade out from the level shown (unless already fading); once dry, clear
 	local function stop()
@@ -645,10 +350,11 @@ local function reconcile()
 		end
 	end
 	local want = wanted(now)
-	if not want then
-		stop()
-	elseif S == want.s and E == want.e then
+	if want ~= nil and S == want.s and E == want.e then
 		return -- in force already
+	end
+	if want == nil or (want.e ~= nil and now >= want.e) then
+		stop() -- dry, or the planned shower is fading out: follow it down from here
 	elseif want.s > now then
 		-- a shower still to come: once the last has dried
 		if level <= 0 then
@@ -656,8 +362,6 @@ local function reconcile()
 		else
 			stop()
 		end
-	elseif want.e and now >= want.e then
-		stop() -- the planned shower is fading out: follow it down from here
 	elseif not (E == want.e and type(S) == "number" and S <= now and not fading) then
 		-- it should be raining: rise from the level shown to the shower's end (unless already rising to it)
 		publish(now - level * R.inS, want.e)
@@ -665,12 +369,17 @@ local function reconcile()
 end
 
 -- The staff override's one entry point for the rain, as setCue for the sky.
-local function setRainCue(cue)
-	put("RainCue", cue)
+local function setRainCue(cue: string)
+	put(ATTR.RainCue, cue)
 end
 
-config:GetAttributeChangedSignal("Cue"):Connect(function()
-	local cue = config:GetAttribute("Cue")
+local connections: { RBXScriptConnection } = {}
+local function connect(c: RBXScriptConnection)
+	table.insert(connections, c)
+end
+
+connect(config:GetAttributeChangedSignal(ATTR.Cue):Connect(function()
+	local cue = config:GetAttribute(ATTR.Cue)
 	if cue == applied then
 		return
 	end
@@ -679,16 +388,16 @@ config:GetAttributeChangedSignal("Cue"):Connect(function()
 		setCue(applied)
 		return
 	end
-	apply(cue)
+	apply(cue :: string)
 	reconcile()
-end)
+end))
 
-config:GetAttributeChangedSignal("RainCue"):Connect(function()
-	local cue = config:GetAttribute("RainCue")
+connect(config:GetAttributeChangedSignal(ATTR.RainCue):Connect(function()
+	local cue = config:GetAttribute(ATTR.RainCue)
 	if cue == rainCue then
 		return
 	end
-	if not table.find(rainCues, cue) then
+	if type(cue) ~= "string" or table.find(rainCues, cue) == nil then
 		warn("DalbitSky: no rain cue " .. tostring(cue) .. "; keeping " .. rainCue)
 		setRainCue(rainCue)
 		return
@@ -696,11 +405,11 @@ config:GetAttributeChangedSignal("RainCue"):Connect(function()
 	rainCue = cue
 	if cue == R.Cues.off then
 		-- this cycle's shower is dropped: the cycle counts as rolled dry, so Auto later in it doesn't roll again
-		planned = false
+		planned = nil
 		plannedFor = select(2, cycleAt(workspace:GetServerTimeNow()))
 	end
 	reconcile()
-end)
+end))
 
 -- the sky panel's way in: a child of SkySync, so it goes with it (SkyRead skips it); connected under staff, below
 local remote = Instance.new("RemoteEvent")
@@ -710,14 +419,17 @@ remote.Parent = config
 config.Parent = ReplicatedStorage
 
 task.spawn(function()
-	while config.Parent do
+	while config.Parent ~= nil do
 		reconcile()
 		task.wait(R.tick)
 	end
 end)
 
-local commands = {} -- the staff's chat commands, below
-script.Destroying:Connect(function()
+local commands: { Instance } = {} -- the staff's chat commands, below
+connect(script.Destroying:Connect(function()
+	for _, c in connections do
+		c:Disconnect()
+	end
 	config:Destroy()
 	for _, c in commands do
 		c:Destroy()
@@ -725,164 +437,70 @@ script.Destroying:Connect(function()
 	for _, p in Players:GetPlayers() do
 		p:SetAttribute(A.Staff.attribute, nil)
 	end
+end))
+
+-- ---------------------------------------------------------------- staff: the check and the teleport (SkyStaff)
+local staff = SkyStaff.start(Kit, remote, function(): boolean
+	return config.Parent ~= nil
 end)
-
--- ---------------------------------------------------------------- staff
--- the place's owner: the creating user, or the creating group's owner (read once; none if the read fails)
-local ownerId = nil
-if game.CreatorType == Enum.CreatorType.User then
-	ownerId = game.CreatorId
-else
-	local ok, info = pcall(GroupService.GetGroupInfoAsync, GroupService, game.CreatorId)
-	if ok and info.Owner then
-		ownerId = info.Owner.Id
-	else
-		warn("DalbitSky: the creating group's owner couldn't be read; staff is the members of Kit.Atmosphere.Staff.group")
-	end
-end
-
--- each player's answer from the group service (true or false), kept for the session; none until it answers
-local member = {}
+connect(script.Destroying:Connect(staff.stop))
+local mark, teleport, floors = staff.mark, staff.teleport, staff.floors
 -- each player's last request (os.clock), for Staff.gap
-local last = {}
--- the players whose teleport is under way (from the fade out to the fade in)
-local moving = {}
--- the players whose group check has failed and been warned of (once each, though it is retried)
-local warned = {}
-Players.PlayerRemoving:Connect(function(player)
-	member[player] = nil
+local last: { [Player]: number } = {}
+connect(Players.PlayerRemoving:Connect(function(player: Player)
 	last[player] = nil
-	moving[player] = nil
-	warned[player] = nil
-end)
-
--- The one staff check: the owner, or a member of Staff.group. Yields while the group service answers; nil when it
--- couldn't (no access this time, asked again next time).
-local function isStaff(player): boolean?
-	if player.UserId == ownerId then
-		return true
-	end
-	if member[player] == nil then
-		local ok, inGroup = pcall(player.IsInGroup, player, A.Staff.group)
-		if not ok then
-			if not warned[player] and player.Parent then
-				warned[player] = true
-				warn("DalbitSky: the group check for " .. player.Name .. " failed (retrying): " .. tostring(inGroup))
-			end
-			return nil
-		end
-		if not player.Parent then
-			return inGroup -- left while it was asked: nothing to keep
-		end
-		member[player] = inGroup
-	end
-	return member[player]
-end
-
--- isStaff, and on a pass the player's Staff.attribute, so their client shows the panel
-local function mark(player): boolean?
-	local staff = isStaff(player)
-	if staff then
-		player:SetAttribute(A.Staff.attribute, true)
-	end
-	return staff
-end
-
--- check each joining player (and those already in), again every Staff.retry seconds while the service fails
-local function joined(player)
-	while player.Parent and config.Parent and mark(player) == nil do
-		task.wait(A.Staff.retry)
-	end
-end
-Players.PlayerAdded:Connect(joined)
-for _, p in Players:GetPlayers() do
-	task.spawn(joined, p)
-end
-
--- ---------------------------------------------------------------- the staff teleport
-local L = Kit.Lifts
-local floors = string.split(A.Panel.Teleports, ",") -- the floor keys a teleport may name
-local into = Kit.world(L.Teleport.toward, 0, 0) - Kit.world(0, 0, 0) -- the way a landed teleporter faces
-
--- the player's Humanoid and root while they may teleport: alive, not seated and not in a lift car; else nil
-local function free(player)
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local root = humanoid and humanoid.RootPart
-	if not root or humanoid.Health <= 0 or humanoid.SeatPart or player:GetAttribute(L.PlayerAttribute) ~= nil then
-		return nil
-	end
-	return humanoid, root
-end
-
--- fire the fade at the player's screen while they are still here
-local function fade(player, way)
-	if player.Parent then
-		remote:FireClient(player, "Fade", way)
-	end
-end
-
--- The teleport (request's entry point for "Teleport"): to floor's spot behind the screen's fade. Yields.
-local function teleport(floor, player)
-	if moving[player] or not free(player) then
-		return
-	end
-	moving[player] = true
-	fade(player, "Out")
-	task.wait(A.Panel.TeleportFadeOut)
-	local spot = L.Floors[floor].teleport
-	pcall(player.RequestStreamAroundAsync, player, spot)
-	local humanoid, root = free(player)
-	if humanoid and player.Parent then
-		local character = player.Character
-		-- the root stands HipHeight and half its height over the floor; the model pivots so the root lands there
-		local at = CFrame.lookAt(spot, spot + into) + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
-		character:PivotTo(at * root.CFrame:ToObjectSpace(character:GetPivot()))
-		root.AssemblyLinearVelocity = Vector3.zero
-	end
-	fade(player, "In")
-	moving[player] = nil
-end
+end))
 
 -- ---------------------------------------------------------------- the staff's music, crowd, banner, event and visits
 local P, M, E, B = A.Panel, Kit.Sound.Staff, A.Event, A.Banner
 local CROWD = Kit.Npc.Crowd
 local CLUB = Kit.Npc.Event
+local absentWarned: { [string]: true } = {} -- the other systems found absent and warned of, once each
 
--- the zone playlists' module (ServerScriptService.DalbitSound.Playlists), found on first use; nil where it is absent,
--- and every music request with it
-local function playlists()
-	local folder = ServerScriptService:FindFirstChild("DalbitSound")
-	local module = folder and folder:FindFirstChild("Playlists")
-	return module and require(module)
+-- a module of another system's folder in ServerScriptService, found on each use; nil (warned of once) where it is
+-- absent, and every request it serves with it
+local function serverModule(folderName: string, moduleName: string): Instance?
+	local folder = ServerScriptService:FindFirstChild(folderName)
+	local module = if folder ~= nil then folder:FindFirstChild(moduleName) else nil
+	if module == nil and absentWarned[moduleName] == nil then
+		absentWarned[moduleName] = true
+		warn("DalbitSky: no " .. folderName .. "." .. moduleName .. "; the staff requests it serves do nothing")
+	end
+	return module
+end
+
+-- the zone playlists' module (ServerScriptService.DalbitSound.Playlists), found on each use; nil where it is absent
+local function playlists(): PlaylistsApi?
+	local module = serverModule(O.DalbitSound, O.Playlists)
+	return if module ~= nil then require(module :: ModuleScript) :: PlaylistsApi else nil
 end
 
 -- a zone's list in force, for a pick's key
-local function listOf(zone)
+local function listOf(zone: string): { string }?
 	local pl = playlists()
-	return pl and pl.list(zone)
+	return if pl ~= nil then pl.list(zone) else nil
 end
 
 -- The music verbs (request's entry point for "Music"): skip, pause, resume or pick on a staff zone (Kit.Sound.Staff)
-local function music(value)
+local function music(value: string)
 	local pl = playlists()
 	local zone, verb, key = StaffRules.music(value, M.zones, M.verbs, listOf)
-	if pl and zone then
+	if pl ~= nil and zone ~= nil and verb ~= nil then
 		pl[verb](zone, key)
 	end
 end
 
 -- the crowd level's Configuration (Kit.Npc.Crowd), the NPCs' server's: written here, never made
-local function crowdConfig()
+local function crowdConfig(): Instance?
 	local folder = ReplicatedStorage:FindFirstChild(CROWD.folder)
-	return folder and folder:FindFirstChild(CROWD.name)
+	return if folder ~= nil then folder:FindFirstChild(CROWD.name) else nil
 end
-local crowdLevels = string.split(P.CrowdLevels, ",")
+local crowdLevels = string.split(P.CrowdLevels, LIST_SEPARATOR)
 
 -- The crowd level (request's entry point for "Crowd"): one of the panel's levels, where the NPCs' server keeps it
-local function setCrowd(level)
+local function setCrowd(level: string)
 	local c = crowdConfig()
-	if c then
+	if c ~= nil then
 		c:SetAttribute(CROWD.attribute, level)
 	else
 		warn("DalbitSky: no " .. CROWD.folder .. "." .. CROWD.name .. " to set the crowd level on")
@@ -890,24 +508,22 @@ local function setCrowd(level)
 end
 
 -- show `text` (already fit to show) on every client's Banner from now
-local function publishBanner(text)
-	put("BannerText", text)
-	put("BannerAt", workspace:GetServerTimeNow())
+local function publishBanner(text: string)
+	put(ATTR.BannerText, text)
+	put(ATTR.BannerAt, workspace:GetServerTimeNow())
 end
 
 -- The banner (request's entry point for "Banner"): the sender's text filtered for broadcast (TextService), then set on
 -- SkySync with the time, for every client's Banner. A filter that fails refuses it. Yields.
-local function banner(text, player)
+local function banner(text: string, player: Player)
 	local line = StaffRules.banner(text, B.Max)
-	if not line then
-		return
+	if line == nil then
+		return -- not one line of at most Banner.Max characters: request's `ok` already refused it
 	end
-	local ok, result = pcall(TextService.FilterStringAsync, TextService, line, player.UserId,
-		Enum.TextFilterContext.PublicChat)
-	local shown
-	if ok then
-		ok, shown = pcall(result.GetNonChatStringForBroadcastAsync, result)
-	end
+	local ok, shown = pcall(function(): string
+		local result = TextService:FilterStringAsync(line, player.UserId, Enum.TextFilterContext.PublicChat)
+		return result:GetNonChatStringForBroadcastAsync()
+	end)
 	if not ok or type(shown) ~= "string" or shown == "" then
 		warn("DalbitSky: the banner from " .. player.Name .. " could not be filtered; not shown")
 		return
@@ -916,68 +532,75 @@ local function banner(text, player)
 end
 
 -- the club's state folder (Kit.Npc.Event), the NPCs' servers': written here, never made
-local function clubState()
+local function clubState(): Instance?
 	return ServerStorage:FindFirstChild(CLUB.folder)
 end
 
 -- what is in force, for the event mode (StaffRules.event)
-local function inForce()
-	local lists = {}
+local function inForce(): State
+	local lists: { [string]: { string } } = {}
 	for zone in Kit.Sound.Party do
-		lists[zone] = listOf(zone)
+		local list = listOf(zone)
+		if list ~= nil then
+			lists[zone] = list
+		end
 	end
 	local c, club = crowdConfig(), clubState()
+	local crowd = if c ~= nil then c:GetAttribute(CROWD.attribute) else nil
 	return {
 		sky = applied,
-		crowd = c and c:GetAttribute(CROWD.attribute),
+		crowd = if type(crowd) == "string" then crowd else nil,
 		lists = lists,
 		club = club ~= nil and club:GetAttribute(CLUB.event) == true,
 	}
 end
 
 -- put a state in force (each part only where its owner is running)
-local function enforce(state)
-	if state.sky ~= applied then
+local function enforce(state: State)
+	if state.sky ~= nil and state.sky ~= applied then
 		setCue(state.sky)
 	end
 	local pl = playlists()
-	for zone, keys in state.lists do
-		if pl then
+	if pl ~= nil then
+		for zone, keys in state.lists do
 			pl.setList(zone, keys)
 		end
 	end
-	if state.crowd then
+	if state.crowd ~= nil then
 		setCrowd(state.crowd)
 	end
 	local club = clubState()
-	if club then
+	if club ~= nil then
 		club:SetAttribute(CLUB.event, state.club == true)
 	end
 end
 
 -- put a step's state in force and publish the mode; the count followed up to it by the mode in force, and again by
 -- the new one (a staff event's own hold puts it on the clock, its end back on the sky)
-local function step(state, new)
+local function step(state: State?, new: Mode)
 	local now = workspace:GetServerTimeNow()
 	follow(now)
 	mode = new
-	if state then
+	if state ~= nil then
 		enforce(state)
 	end
-	put("Event", mode.kept ~= nil)
+	put(ATTR.Event, mode.kept ~= nil)
 	put(EN.LockAttribute, mode.source == StaffRules.AUTO)
 	follow(now)
 end
 
 -- The event mode (request's entry point for "Event"): E.on or E.off
-local function event(value)
+local function event(value: string)
 	step(StaffRules.staffEvent(value == E.on, mode, inForce(), E, Kit.Sound.Party))
 end
 step(nil, mode)
 
 -- the event nights' banner: Kit's own text, fit to show
-local nightBanner = StaffRules.banner(EN.Banner, B.Max)
-assert(nightBanner == EN.Banner, "Kit.Atmosphere.EventNights.Banner: not one line of at most Banner.Max characters")
+local nightBanner: string = EN.Banner
+assert(
+	StaffRules.banner(nightBanner, B.Max) == nightBanner,
+	"Kit.Atmosphere.EventNights.Banner: not one line of at most Banner.Max characters"
+)
 
 -- the clock's step, every EventNights.tick seconds; none while a staff event holds its own sky, so an event night
 -- wholly inside it is counted and folded into it, and its release into an event night takes that night's own step
@@ -989,7 +612,7 @@ local function nightStep()
 	end
 	local night = NightCount.night(nights.count, position(now), period, dusk, dawn, EN.Cadence)
 	local state, new, dusked = StaffRules.nightEvent(night, mode, inForce(), E, Kit.Sound.Party)
-	if state or new ~= mode then
+	if state ~= nil or new ~= mode then
 		step(state, new)
 	end
 	if dusked then
@@ -997,7 +620,7 @@ local function nightStep()
 	end
 end
 task.spawn(function()
-	while config.Parent do
+	while config.Parent ~= nil do
 		nightStep()
 		task.wait(EN.tick)
 	end
@@ -1006,41 +629,46 @@ end)
 -- The crowd level (request's entry point for "Crowd"): while the event mode is on it ends it first, putting back what
 -- it kept (the sky, the party zones' lists, the club) with the crowd at `level` (StaffRules.crowd), so LOW, NORMAL,
 -- BUSY and EVENT are one choice. Nothing while an event night's lock holds (StaffRules.staffCrowd)
-local function crowd(level)
+local function crowd(level: string)
 	local ok, restore, new = StaffRules.staffCrowd(level, mode)
 	if not ok then
-		return
-	elseif restore then
+		return -- locked: StaffRules.refused already refuses a request while it holds
+	elseif restore ~= nil then
 		step(restore, new)
 	else
 		setCrowd(level)
 	end
 end
 
--- the celebrity visits' runtime (ServerScriptService.DalbitCeleb.Celeb), found on first use; nil where it is absent,
--- and every visit request with it
-local celebModule = nil
-local function celeb()
-	if celebModule == nil then
-		local folder = ServerScriptService:FindFirstChild("DalbitCeleb")
-		local module = folder and folder:FindFirstChild("Celeb")
-		if not module then
+-- the celebrity visits' runtime (ServerScriptService.DalbitCeleb.Celeb), required on first use; nil where it is
+-- absent or fails to load, and every visit request with it
+local celebModule: CelebApi? = nil -- the runtime once it loaded
+local celebFailed = false -- whether it failed to load (warned once, never asked again)
+local function celeb(): CelebApi?
+	if celebModule == nil and not celebFailed then
+		local module = serverModule(O.DalbitCeleb, O.Celeb)
+		if module == nil then
 			return nil
 		end
-		local ok, m = pcall(require, module)
-		if not ok then
+		local ok, m = pcall(function(): CelebApi
+			return require(module :: ModuleScript) :: CelebApi
+		end)
+		if ok then
+			celebModule = m
+		else
+			celebFailed = true
 			warn("Sky: the celebrity visits: " .. tostring(m))
 		end
-		celebModule = if ok then m else false
 	end
-	return celebModule or nil
+	return celebModule
 end
-local visitKeys, visitLabels = string.split(P.VisitKeys, ","), string.split(P.VisitLabels, ",")
+local visitKeys = string.split(P.VisitKeys, LIST_SEPARATOR)
+local visitLabels = string.split(P.VisitLabels, LIST_SEPARATOR)
 
 -- The VISIT row (request's entry point for "Visit"): RANDOM, a group's key or a star's id, to the runtime's visit
-local function visit(key)
+local function visit(key: string)
 	local c = celeb()
-	if c then
+	if c ~= nil then
 		c.visit(key)
 	end
 end
@@ -1048,104 +676,121 @@ end
 -- what a request may set: SkySync's attribute, the teleport or a staff tool; `ok` reads a request's value (nil if it
 -- isn't one), `chat` a chat command's words after its alias, and `set` is the one entry point that takes it (with the
 -- requesting player)
-local function cues(list)
-	return function(value)
-		return StaffRules.cue(list, value)
-	end, function(rest)
-		return StaffRules.word(list, rest)
-	end
+type Target = {
+	ok: (string) -> string?,
+	chat: (string) -> string?,
+	set: (string, Player) -> (),
+}
+-- a target taking one of `list`'s values, by itself or as a chat command's first word
+local function cues(list: { string }, set: (string, Player) -> ()): Target
+	return {
+		ok = function(value: string): string?
+			return StaffRules.cue(list, value)
+		end,
+		chat = function(rest: string): string?
+			return StaffRules.word(list, rest)
+		end,
+		set = set,
+	}
 end
-local targets = {}
-targets.Cue = { set = setCue }
-targets.Cue.ok, targets.Cue.chat = cues(skyCues)
-targets.RainCue = { set = setRainCue }
-targets.RainCue.ok, targets.RainCue.chat = cues(rainCues)
-targets.Teleport = { set = teleport }
-targets.Teleport.ok, targets.Teleport.chat = cues(floors)
-targets.Crowd = { set = crowd }
-targets.Crowd.ok, targets.Crowd.chat = cues(crowdLevels)
-targets.Music = {
-	set = music,
-	ok = function(value)
-		return if StaffRules.music(value, M.zones, M.verbs, listOf) then value else nil
-	end,
-	chat = function(rest)
-		return StaffRules.chatMusic(rest, M.zones, M.labels, M.verbs, listOf, P.TrackTitles)
-	end,
+local eventValues = { E.on, E.off }
+local targets: { [string]: Target } = {
+	[REQ.Cue] = cues(skyCues, setCue),
+	[REQ.RainCue] = cues(rainCues, setRainCue),
+	[REQ.Teleport] = cues(floors, teleport),
+	[REQ.Crowd] = cues(crowdLevels, crowd),
+	[REQ.Music] = {
+		set = music,
+		ok = function(value: string): string?
+			return if StaffRules.music(value, M.zones, M.verbs, listOf) ~= nil then value else nil
+		end,
+		chat = function(rest: string): string?
+			return StaffRules.chatMusic(rest, M.zones, M.labels, M.verbs, listOf, P.TrackTitles)
+		end,
+	},
+	[REQ.Banner] = {
+		set = banner,
+		ok = function(value: string): string?
+			return StaffRules.banner(value, B.Max)
+		end,
+		chat = function(rest: string): string?
+			return StaffRules.banner(rest, B.Max)
+		end,
+	},
+	[REQ.Event] = {
+		set = event,
+		ok = function(value: string): string?
+			return StaffRules.cue(eventValues, value)
+		end,
+		-- "/event" alone flips it
+		chat = function(rest: string): string?
+			local word = StaffRules.word(eventValues, rest)
+			if word ~= nil then
+				return word
+			end
+			return if mode.kept ~= nil then E.off else E.on
+		end,
+	},
+	[REQ.Visit] = {
+		set = visit,
+		ok = function(value: string): string?
+			return StaffRules.cue(visitKeys, value)
+		end,
+		chat = function(rest: string): string?
+			return StaffRules.chatVisit(rest, visitKeys, visitLabels)
+		end,
+	},
 }
-targets.Banner = {
-	set = banner,
-	ok = function(value)
-		return StaffRules.banner(value, B.Max)
-	end,
-	chat = function(rest)
-		return StaffRules.banner(rest, B.Max)
-	end,
-}
-targets.Event = { set = event }
-targets.Event.ok = cues({ E.on, E.off })
-targets.Visit = {
-	set = visit,
-	ok = function(value)
-		return StaffRules.cue(visitKeys, value)
-	end,
-	chat = function(rest)
-		return StaffRules.chatVisit(rest, visitKeys, visitLabels)
-	end,
-}
--- "/event" alone flips it
-targets.Event.chat = function(rest)
-	return StaffRules.word({ E.on, E.off }, rest) or (if mode.kept then E.off else E.on)
-end
 
 -- The one way a player's request is applied (the panel's remote and the chat commands): both values strings, the
 -- attribute a target and the value one its `ok` reads, Staff.gap or more since the player's last request, and the
 -- player staff, and the request not refused by an event night's lock (StaffRules.refused). Anything else is dropped
--- without a word.
-local function request(player, attribute, value)
+-- without a word: a client's malformed or unauthorised request is never the server's to report.
+local function request(player: Player, attribute: unknown, value: unknown)
 	if type(attribute) ~= "string" or type(value) ~= "string" then
 		return
 	end
 	local target = targets[attribute]
-	value = target and target.ok(value)
-	if not value then
+	if target == nil then
+		return
+	end
+	local read = target.ok(value)
+	if read == nil then
 		return
 	end
 	local now = os.clock()
-	if last[player] and now - last[player] < A.Staff.gap then
+	local previous = last[player]
+	if previous ~= nil and now - previous < A.Staff.gap then
 		return
 	end
 	last[player] = now
-	if mark(player) and not StaffRules.refused(attribute, mode, EN) then
-		target.set(value, player)
+	if mark(player) == true and StaffRules.refused(attribute, mode, EN) == nil then
+		target.set(read, player)
 	end
 end
-remote.OnServerEvent:Connect(request)
+connect(remote.OnServerEvent:Connect(request))
 for _, name in EN.Locks do
-	assert(targets[name], "Kit.Atmosphere.EventNights.Locks: no staff request " .. name)
+	assert(targets[name] ~= nil, "Kit.Atmosphere.EventNights.Locks: no staff request " .. name)
 end
 
 -- a chat command (server side, so Triggered carries the sender's TextSource): its words after the alias, read by
 -- `attribute`'s target's `chat`, requested as the sender
-local function command(name, attribute)
+local function command(name: string, attribute: string)
 	local c = Instance.new("TextChatCommand")
-	c.Name = "Dalbit_" .. name
+	c.Name = N.CommandPrefix .. name
 	c.PrimaryAlias = A.Staff.commands[name]
-	c.Triggered:Connect(function(source, text)
+	connect(c.Triggered:Connect(function(source: TextSource, text: string)
 		local player = Players:GetPlayerByUserId(source.UserId)
-		local value = targets[attribute].chat(string.match(text, "^%S+%s*(.-)$") or "")
-		if player and value then
+		local rest = string.match(text, "^%S+%s*(.-)$")
+		local value = targets[attribute].chat(if rest ~= nil then rest else "")
+		if player ~= nil and value ~= nil then
 			request(player, attribute, value)
 		end
-	end)
+	end))
 	c.Parent = TextChatService
 	table.insert(commands, c)
 end
-command("sky", "Cue")
-command("rain", "RainCue")
-command("tp", "Teleport")
-command("music", "Music")
-command("crowd", "Crowd")
-command("banner", "Banner")
-command("event", "Event")
-command("visit", "Visit")
+for name, attribute in N.Command :: { [string]: string } do
+	assert(A.Staff.commands[name] ~= nil, "SkyNames.Command: no Kit.Atmosphere.Staff.commands." .. name)
+	command(name, attribute)
+end

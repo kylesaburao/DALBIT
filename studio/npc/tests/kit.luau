@@ -4,8 +4,9 @@
 -- NpcWalk and SeatGroups read, and Kit.Seats.CallClear against Kit.Lifts; so drift between concurrently edited Kit
 -- blocks is caught. Run from the repo root, in two steps:
 --
---     mkdir -p studio/npc/tests/.kitcheck && { sed -n '/^-- BEGIN STUBS/,/^-- END STUBS/p' studio/npc/tests/kit.luau; \
---       cat studio/build/Kit.luau; } > studio/npc/tests/.kitcheck/Kit.luau && cp studio/build/Plan.luau studio/npc/tests/.kitcheck/Plan.luau
+--     mkdir -p studio/npc/tests/.kitcheck && { sed -n '/^-- BEGIN STUBS/,/^-- END STUBS/p' \
+--       studio/npc/tests/kit.luau; python3 studio/gates/kit_source.py; } > studio/npc/tests/.kitcheck/Kit.luau && \
+--       cp studio/build/Plan.luau studio/npc/tests/.kitcheck/Plan.luau
 --     luau studio/npc/tests/kit.luau
 --
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
