@@ -39,7 +39,7 @@
 -- as this script; each player's and character's last as long as that Instance; each prompt's as long as the prompt.
 -- Script at ServerScriptService.DalbitFood.Food. Mirror of studio/services/ServerScriptService/DalbitFood/Food.server.luau
 -- in the project folder.
-local FoodNames = (require(script.Parent.FoodNames) :: any) :: typeof(require("./FoodNames"))
+local FoodNames = require("./FoodNames")
 
 local MODULE = FoodNames.MODULE
 
@@ -47,6 +47,20 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
+
+-- the siblings' types (a type only, never run): sibling() finds each by name
+type FoodStateT = typeof(require("./FoodState"))
+type FoodWorldT = typeof(require("./FoodWorld"))
+type FoodLayT = typeof(require("./FoodLay"))
+type FoodGrillT = typeof(require("./FoodGrill"))
+type FoodTabletsT = typeof(require("./FoodTablets"))
+type FoodSittingsT = typeof(require("./FoodSittings"))
+type FoodMealsT = typeof(require("./FoodMeals"))
+type FoodHooksT = typeof(require("./FoodHooks"))
+type FoodMovesT = typeof(require("./FoodMoves"))
+type EatT = typeof(require("./Eat"))
+type SpotsT = typeof(require(game.ReplicatedStorage.DalbitFood.Spots))
+type ServiceT = typeof(require(game.ServerScriptService.DalbitNpcs.Service))
 
 local here = script.Parent
 local function sibling(name: string): any
@@ -73,15 +87,15 @@ local m = {
 }
 local Tables, Setting, FoodBus = m.Tables, m.Setting, m.FoodBus
 
-local FoodState = sibling(MODULE.FoodState) :: typeof(require("./FoodState"))
-local FoodWorld = sibling(MODULE.FoodWorld) :: typeof(require("./FoodWorld"))
-local FoodLay = sibling(MODULE.FoodLay) :: typeof(require("./FoodLay"))
-local FoodGrill = sibling(MODULE.FoodGrill) :: typeof(require("./FoodGrill"))
-local FoodTablets = sibling(MODULE.FoodTablets) :: typeof(require("./FoodTablets"))
-local FoodSittings = sibling(MODULE.FoodSittings) :: typeof(require("./FoodSittings"))
-local FoodMeals = sibling(MODULE.FoodMeals) :: typeof(require("./FoodMeals"))
-local FoodHooks = sibling(MODULE.FoodHooks) :: typeof(require("./FoodHooks"))
-local FoodMoves = sibling(MODULE.FoodMoves) :: typeof(require("./FoodMoves"))
+local FoodState = sibling(MODULE.FoodState) :: FoodStateT
+local FoodWorld = sibling(MODULE.FoodWorld) :: FoodWorldT
+local FoodLay = sibling(MODULE.FoodLay) :: FoodLayT
+local FoodGrill = sibling(MODULE.FoodGrill) :: FoodGrillT
+local FoodTablets = sibling(MODULE.FoodTablets) :: FoodTabletsT
+local FoodSittings = sibling(MODULE.FoodSittings) :: FoodSittingsT
+local FoodMeals = sibling(MODULE.FoodMeals) :: FoodMealsT
+local FoodHooks = sibling(MODULE.FoodHooks) :: FoodHooksT
+local FoodMoves = sibling(MODULE.FoodMoves) :: FoodMovesT
 local FoodWire = require("./FoodWire")
 local EatNames = require("./EatNames")
 
@@ -120,11 +134,10 @@ for _, p in Players:GetPlayers() do
 end
 Players.PlayerAdded:Connect(meals.joined)
 Players.PlayerRemoving:Connect(function(player: any)
-	local ok, err = pcall(meals.endMeal, player)
-	if not ok then
+	xpcall(meals.endMeal, function(err: any)
 		local why = "Food: " .. player.Name .. "'s meal: " .. tostring(err)
 		report(why, why)
-	end
+	end, player)
 	grill.forgetPlayer(player)
 	Setting.equip(player, nil)
 	Setting.leave(player)
@@ -137,7 +150,7 @@ moves.connect()
 
 -- ---------------------------------------------------------------- start and the loop
 -- eating, pouring and the toast (the client slice's Eat): its Configuration, the Act and ToastCue remotes, its bridge
-local Eat = sibling(MODULE.Eat) :: typeof(require("./Eat"))
+local Eat = sibling(MODULE.Eat) :: EatT
 local eatConnected = false
 do
 	local ok, err = pcall(function()
@@ -212,7 +225,7 @@ FoodBus.placeOf = function(seat: any): (string?, string?)
 	return key, tablets.placeOf(key)
 end
 -- the visible tray (interfaces.md C6): a ticket's pieces on one or two trays, laid at the set-down
-local FoodTray = (require(here.FoodTray) :: any) :: typeof(require("./FoodTray"))
+local FoodTray = require("./FoodTray")
 local foodTray = FoodTray.new(m, lay)
 FoodBus.trayFor = foodTray.trayFor
 FoodBus.trayForJob = foodTray.trayForJob
@@ -223,9 +236,8 @@ FoodBus.help = grill.help
 -- the grate's job (C6 SwapGrate): posted at the table's Grill spot when Grill.needsSwap turns true, its JobDone swaps
 -- the grate (FoodWire.grateSwap)
 do
-	local Spots =
-		require(shared:WaitForChild(FoodTray.NAME.Spots)) :: typeof(require("../../ReplicatedStorage/DalbitFood/Spots"))
-	local Service = require(npcs:WaitForChild(FoodTray.NAME.Service)) :: typeof(require("../../../npc/Service"))
+	local Spots = require(shared:WaitForChild(FoodTray.NAME.Spots)) :: SpotsT
+	local Service = require(npcs:WaitForChild(FoodTray.NAME.Service)) :: ServiceT
 	local grateSwap = FoodWire.grateSwap({
 		post = FoodWire.poster(FoodBus, report),
 		kind = Service.KIND.SwapGrate,

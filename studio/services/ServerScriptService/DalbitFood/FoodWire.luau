@@ -147,11 +147,12 @@ function FoodWire.grateSwap(d: GrateDeps): GrateSwap
 	local open: { [string]: string } = {} -- grill key -> the id of its last posted SwapGrate
 	local function due(key: string)
 		local id = d.post(d.kind, key, d.spotId)
-		open[key] = id
 		if id == nil then
+			open[key] = nil
 			d.say(REASON.grateTaker, "FoodWire: a SwapGrate at " .. key .. " was not posted: its grate stays dirty")
 			return
 		end
+		open[key] = id
 	end
 	local function done(job: any): boolean
 		if type(job) ~= "table" or job.kind ~= d.kind then
