@@ -28,8 +28,8 @@
 --                                                -- plate with Kit.Food.Models.Mushroom.Count Pieces, any other at the
 --                                                -- first Level), per stew a
 --                                                -- StewPot, per plate or dessert a Plate (both at the first Level), per
---                                                -- T.GlassesPerBottle drinks a SojuBottle then per drink a SojuGlass
---                                                -- (Fill 1), per banchan item T.BanchanPer Banchan dishes (Food cycling
+--                                                -- T.GlassesPerBottle drinks a bottle then per drink a glass, by
+--                                                -- T.DrinkLay[item] (else its Default; Fill 1), per banchan item T.BanchanPer Banchan dishes (Food cycling
 --                                                -- Kit.Finish.Banchan, the first Level) when the table has none yet.
 --                                                -- refill: true when the table's banchan dishes fill again (a refill
 --                                                -- item, or banchan where dishes are already laid; no new dishes then).
@@ -388,12 +388,15 @@ function FoodRules.layPieces(tray, items, Kit, hasBanchan: boolean, pick: ({ [st
 			piece("Plate", "Plate", item, "Plate", { [A.Level] = levels[1] })
 		end
 	end
+	-- a drink: its bottle and glasses by T.DrinkLay (a beer's brown bottle and beer glasses; Default the soju bottle and
+	-- shot glasses), a bottle for every GlassesPerBottle glasses
 	function LAY.Drink(item: string, n: number)
+		local lay = T.DrinkLay[item] or T.DrinkLay.Default
 		for _ = 1, math.ceil(n / T.GlassesPerBottle) do
-			piece("SojuBottle", "SojuBottle", item, "Bottle", { [A.Fill] = 1 })
+			piece(lay.Bottle, lay.Bottle, item, "Bottle", { [A.Fill] = 1 })
 		end
 		for _ = 1, n do
-			piece("SojuGlass", "SojuGlass", item, "Glass", { [A.Fill] = 1 })
+			piece(lay.Glass, lay.Glass, item, "Glass", { [A.Fill] = 1 })
 		end
 	end
 	-- a grill side (MenuData's `grill`): its side dish T.SideRecipe[grill], full: the mushroom plate with all its
