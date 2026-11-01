@@ -11,8 +11,8 @@
 --   PhotoRules.valueWidth(widest, padX, unit)       a readout's width: its widest value's text with padX each side,
 --                                                   rounded up to the grid
 --   PhotoRules.group(labelW, valueW, sizes)         a SPEED or FOV group's parts: its label, minus, value and plus
---   PhotoRules.stack(heights, gap, pad)             a column's height: its rows' heights `gap` apart, `pad` above and
---                                                   below
+--   PhotoRules.stack(sizes, gap, pad)               a run's length: its parts' sizes `gap` apart, `pad` at each end (a
+--                                                   column's height, a row's width)
 --   PhotoRules.lineHeights(lines, sizes)            each hint line's height: a key cap's (KeyCapSize) on a line with
 --                                                   keys, else one label line's (LabelHeight)
 --   PhotoRules.topHeight(lines?, sizes)             the top plate's height: its padding, the controls row and, with a
@@ -211,16 +211,17 @@ function PhotoRules.group(labelW: number, valueW: number, s: GroupSizes): Group
 	return { labelX = s.padLeft, minusX = minusX, valueX = valueX, plusX = plusX, width = plusX + s.button }
 end
 
--- the height of a column of rows `heights` tall, `gap` apart, with `pad` above the first and below the last
-function PhotoRules.stack(heights: { number }, gap: number, pad: number): number
-	local h = 2 * pad
-	for i, row in heights do
-		h += row
+-- the length of a run of parts `sizes` long (a column's rows, a row's parts), `gap` apart, with `pad` before the first
+-- and after the last
+function PhotoRules.stack(sizes: { number }, gap: number, pad: number): number
+	local total = 2 * pad
+	for i, size in sizes do
+		total += size
 		if i > 1 then
-			h += gap
+			total += gap
 		end
 	end
-	return h
+	return total
 end
 
 -- A hint line's sizes: a key cap's side and one label line's height.

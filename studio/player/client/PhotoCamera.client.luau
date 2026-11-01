@@ -32,7 +32,7 @@
 -- middle, as tall as its content (PhotoRules.topHeight; every row a fixed height, growing only in width), SectionGap
 -- inside and between its rows: the controls row (EXIT a HudChips cancel chip; SPEED and FOV each a group on the track
 -- fill holding its label, a HudIcons minus chip, its value and a plus chip at PhotoRules.group's places; HudLines
--- vertical rules between), a rule, and the keyboard's hint (PhotoRules.hints: units of HudChips key
+-- vertical rules between), a rule as wide as that row, and the keyboard's hint (PhotoRules.hints: units of HudChips key
 -- caps, a gesture word in Primary and an action in Secondary, split by vertical rules). On a touch screen, UP over DOWN
 -- (HudChips, each with its key's cap, Up and Down; lit while held) on a plate at the bottom right; on one without a
 -- keyboard the touch hint on a plate under them takes the keyboard's hint's place. Every control is KeyHeight tall in
@@ -135,6 +135,7 @@ local ROW_GAP: number, SECTION_GAP: number, PAD_X: number = cfg("RowGap"), cfg("
 local GROUP_PAD: number, UNIT: number = cfg("GroupPaddingX"), cfg("Unit")
 local CONTROL = HudText.Size.Control -- the controls row's words (Kit.Display.ControlTextSize)
 local HINT = HudText.Size.Label -- the hints' words (Kit.Display.LabelTextSize)
+local HAIRLINE = HudLook.number(HudLook.Name.Hairline) -- a rule's thickness (HudLines.rule)
 -- a hint line's sizes: a line with key caps is a cap tall, one without a label line
 local LINE: PhotoRules.LineSizes = table.freeze({ keyCap = cfg("KeyCapSize"), label = cfg("LabelHeight") })
 -- the top plate's sizes (PhotoRules.topHeight): every row a fixed height, so the plate is as tall as its content
@@ -142,7 +143,7 @@ local TOP: PhotoRules.PlateSizes = table.freeze({
 	pad = SECTION_GAP,
 	controls = CONTROL_H,
 	gap = SECTION_GAP,
-	rule = HudLook.number(HudLook.Name.Hairline),
+	rule = HAIRLINE,
 	lineGap = ROW_GAP,
 	keyCap = LINE.keyCap,
 	label = LINE.label,
@@ -300,13 +301,18 @@ list(bar, Enum.FillDirection.Horizontal, SECTION_GAP)
 local function valueText(value: number): string
 	return string.format(cfg("ValueFormat"), value)
 end
+-- the controls row's parts' widths in order, for the rule under it
+local barWidths: { number } = {}
 -- a vertical rule ControlRuleLength tall between the row's groups
 local function divider(order: number)
 	HudLines.rule(bar, { vertical = true, length = cfg("ControlRuleLength") }).LayoutOrder = order
+	table.insert(barWidths, HAIRLINE)
 end
 
 -- EXIT in the cancel fill, as wide as its word with GroupPaddingX each side
-control(bar, PhotoRules.valueWidth(HudText.width(cfg("ExitText"), CONTROL), GROUP_PAD, UNIT), 1, {
+local exitWidth = PhotoRules.valueWidth(HudText.width(cfg("ExitText"), CONTROL), GROUP_PAD, UNIT)
+table.insert(barWidths, exitWidth)
+control(bar, exitWidth, 1, {
 	text = cfg("ExitText"),
 	kind = HudNames.ChipKind.Cancel,
 	onActivated = function()
@@ -317,12 +323,14 @@ divider(2)
 
 -- A SPEED or FOV group on the track fill: its label, a minus, its value (as wide as its widest value) and a plus, at
 -- PhotoRules.group's places; the minus and plus call step(-1) and step(1). Returns the value's text.
+-- Its width joins barWidths.
 local function group(name: string, label: string, least: number, most: number, order: number, step: (number) -> ())
 	local labelW = HudText.width(label, CONTROL)
 	local widest = math.max(HudText.width(valueText(least), CONTROL), HudText.width(valueText(most), CONTROL))
 	local valueW = PhotoRules.valueWidth(widest, PAD_X, UNIT)
 	local at = PhotoRules.group(labelW, valueW, { padLeft = GROUP_PAD, gap = ROW_GAP, button = CONTROL_H })
 	local g = box(bar, name, UDim2.fromOffset(at.width, CONTROL_H), Enum.AutomaticSize.None)
+	table.insert(barWidths, at.width)
 	g.BackgroundColor3 = look("Led")
 	g.BackgroundTransparency = HudLook.number(HudLook.Name.TrackFillTransparency)
 	g.LayoutOrder = order
@@ -365,7 +373,9 @@ fovText = group(Names.Inst.Fov, cfg("FovText"), cfg("FovMin"), cfg("FovMax"), 5,
 	readouts()
 end)
 
+-- the rule under the controls row, as wide as the row (a fixed width, so no part of the plate is sized by the plate)
 local topRule = HudLines.rule(topPlate)
+topRule.Size = UDim2.fromOffset(PhotoRules.stack(barWidths, SECTION_GAP, 0), HAIRLINE)
 topRule.LayoutOrder = 2
 
 -- A hint (PhotoRules.hints' lines): its lines RowGap apart, each PhotoRules.lineHeights tall, each line's units
