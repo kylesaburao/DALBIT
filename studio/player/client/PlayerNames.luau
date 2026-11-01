@@ -53,6 +53,17 @@ local PlayerNames = table.freeze({
 		-- the shared HUD helpers and the profile
 		EdgeSlot = "EdgeSlot",
 		HudText = "HudText",
+		-- the shared HUD components (docs/detail-notes/36/hud-components.md)
+		HudNames = "HudNames",
+		HudLook = "HudLook",
+		HudChips = "HudChips",
+		HudLines = "HudLines",
+		HudIcons = "HudIcons",
+		HudIconShapes = "HudIconShapes",
+		HudTracks = "HudTracks",
+		HudInputs = "HudInputs",
+		HudLayout = "HudLayout",
+		EdgeDisc = "EdgeDisc",
 		ProfileState = "ProfileState",
 		-- emotes and dances
 		EmoteList = "EmoteList",
