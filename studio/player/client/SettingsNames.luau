@@ -10,6 +10,8 @@
 --   SettingsNames.AssetPrefix   a Groups attribute's name: AssetPrefix .. the asset's id (PlayerNames.AssetPrefix)
 --   SettingsNames.LabelPrefix   a setting's own label in Kit.Settings.Client: LabelPrefix .. its name (LEFT-HANDED),
 --                               read by SettingsRules.fromConfig
+--   SettingsNames.Attr.<a>      the Settings Configuration's attributes the panel reads by name: Kit.Settings.Client's
+--                               keys (with the spacing system Kit.displaySpacing copies in), each under its own name
 --   SettingsNames.Inst.<i>      what the settings scripts make: the panel's ScreenGui and its Panel and List (the
 --                               disc is EdgeDisc's, named by its Kit.Display.EdgeButtons name, EdgeSelf)
 --   SettingsNames.FaderPrefix   a Mixer fader's and SoundGroup's name: FaderPrefix .. its group
@@ -28,6 +30,28 @@ SettingsNames.Config = table.freeze({
 	Player = PlayerNames.Config.Player,
 	Settings = PlayerNames.Config.Settings,
 	Groups = PlayerNames.Config.Groups,
+})
+
+SettingsNames.Attr = table.freeze({
+	ButtonGap = "ButtonGap",
+	ButtonSize = "ButtonSize",
+	ChangeGap = "ChangeGap",
+	CornerRadius = "CornerRadius",
+	DisplayOrder = "DisplayOrder",
+	EdgeSelf = "EdgeSelf",
+	LabelHeight = "LabelHeight",
+	MaxScale = "MaxScale",
+	MinScale = "MinScale",
+	PanelPadding = "PanelPadding",
+	PanelWidth = "PanelWidth",
+	Prefix = "Prefix",
+	ReadoutFormat = "ReadoutFormat",
+	ReferenceHeight = "ReferenceHeight",
+	Remote = "Remote",
+	RowGap = "RowGap",
+	ScreenMargin = "ScreenMargin",
+	SectionGap = "SectionGap",
+	Title = "Title",
 })
 
 SettingsNames.Inst = table.freeze({
