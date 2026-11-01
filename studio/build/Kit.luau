@@ -10808,8 +10808,9 @@ Kit.Food = {
 		-- a piece; a rice bowl keeps brief 22 item 43's count. Each bite is one Act bite: one SipAt, one MEAL bite
 		Bites = { Default = 2, Wrap = 3, Rice = 5 },
 		-- sips a full glass gives, by its model's name (FoodModels: SojuGlass, BeerGlass); Default for any other glass:
-		-- item 43's portions, a shot in one sip and a beer glass (beer or somaek) in three
-		Sips = { SojuGlass = 1, BeerGlass = 3, Default = 3 },
+		-- a shot in one sip, a beer glass (beer or somaek) and the tower's champagne coupe (its HeldItem, Kit.Bars.Tower
+		-- .Item) in three, a water cup (WaterCup, the cup's vessel name) in two (brief 37 answer 74)
+		Sips = { SojuGlass = 1, BeerGlass = 3, WaterCup = 2, ChampagneTower = 3, Default = 3 },
 		PourShots = 7,   -- glasses a full soju bottle pours: 360 ml into about 50 ml shots
 		ToastLead = 1.5, -- seconds from the toast's start to its cue: the cue reaches every client, and an NPC picks
 		                 -- up its glass, before anyone raises one
@@ -11692,6 +11693,63 @@ do
 	assert(muffle.Breathe >= 0 and muffle.Breathe < 1, "Kit.Food.Tipsy.Muffle.Breathe: not in [0, 1)")
 	assert(muffle.Ease > 0, "Kit.Food.Tipsy.Muffle.Ease: not positive")
 end
+
+-- Tools (brief 37): the names shared by DalbitFood, the NPC servers and the dance and emote code for empty vessels and
+-- stowed food tools, and the tools' hotbar. Runtime only; no Build or context constructor reads them.
+Kit.Food.Tools = table.freeze({
+	-- CollectionService tag on every empty glass or cup laid at a serving spot; NPC servers collect them (answers 29, 81)
+	EmptyTag = "DalbitEmptyVessel",
+	-- string attribute on a laid vessel naming the table or place key it sits at
+	SpotKeyAttribute = "FoodKey",
+	-- boolean character attribute a dance or emote sets true while it plays; DalbitFood stows an equipped food tool to
+	-- the hotbar (drinks stay out) and restores it when the attribute clears (answers 22, 87)
+	StowFoodAttribute = "StowFood",
+	Max = 10, -- food and drink tools one player carries at most; gear doesn't count (answers 4, 16)
+	DropMax = 10, -- dropped items one player has lying around at most; one more removes their oldest (answer 67)
+	DropSeconds = 120, -- seconds a dropped item lies untouched before it's tidied away (answers 12, 47)
+	CarriedFolder = "DalbitCarried", -- ServerStorage folder holding a player's carried tools through a respawn (answer 10)
+	-- attributes on a food or drink Tool: its item id, Hand.ITEM kind, bites or sips left and in all, a drink's fill
+	-- (0..1), whether it's an empty vessel, and the table or place key whose MOON meal its bites count toward (answer 79)
+	ToolAttr = table.freeze({
+		Id = "ToolItem",
+		Kind = "ToolKind",
+		BitesLeft = "ToolBitesLeft",
+		BitesTotal = "ToolBitesTotal",
+		Fill = "ToolFill",
+		Empty = "ToolEmpty",
+		MealKey = "ToolMealKey",
+	}),
+	-- string attribute on a gear Tool (glowsticks and the like): gear never counts toward Max and has no bites (answer 16)
+	GearAttribute = "Gear",
+	GearDance = "Dance", -- GearAttribute's value for gear whose hotbar ring is the DANCE violet (answer 44)
+	HandsFullWord = "HANDS FULL", -- the toast when a pick or TAKE would pass Max (answers 4, 49, 60)
+	TakeWord = "TAKE", -- a dropped item's prompt action, before its name: TAKE SOMAEK (answer 48)
+	-- The tools' hotbar (answers 9, 26, 34 to 45, 56 to 58, 90, 92): a row of glass slots at the bottom centre, drawn
+	-- from ReplicatedStorage.DalbitFood.HotbarRules (slots, keys, layout) and HotbarRing (each slot's ring). Sizes are
+	-- px at Kit.Display.ReferenceHeight, scaled by the HUD's UIScale; strengths are transparencies, as Kit.Display's.
+	Hotbar = table.freeze({
+		Slot = 14 * Kit.Display.Unit, -- a slot's side: a rounded square of the house glass (answer 34)
+		Corner = Kit.Display.CornerRadius, -- a slot's corners: a panel's (answer 34)
+		Gap = Kit.Display.RowGap, -- between slots, and between the bar and what it sits above: control to control
+		Margin = Kit.Display.ScreenMargin, -- from the screen's bottom and sides to the bar
+		RingWidth = Kit.Display.RingWidth, -- the slot's ring, split into one segment per bite or sip (answer 35)
+		SegmentGap = Kit.Display.Unit, -- px along the ring between two bite segments: plainly apart, still a ring
+		LitTransparency = Kit.Display.RingLitTransparency, -- the equipped slot's remaining segments: full white (38)
+		RestTransparency = Kit.Display.RingRestTransparency, -- every other slot's remaining segments: 40% (answer 38)
+		EatenTransparency = Kit.Display.RingDisabledTransparency, -- an eaten segment, and an empty vessel's: 20% (35, 39)
+		EmptyScale = 0.5, -- an empty glass or cup's model strength, a share of full (answer 39): half, plainly empty
+		EmptyText = "EMPTY", -- the small word under an empty glass or cup's model (answer 39)
+		DanceRing = Kit.ClubLife.Client.AccentColor, -- glowsticks' ring: the DANCE violet, gear's only (answer 44)
+		KeyTextSize = Kit.Display.LabelTextSize, -- a slot's key number at its top edge, keyboard only (answer 36)
+		NameHeight = Kit.Display.PillSmallHeight, -- the hover name's glass pill above the slot (answer 37)
+		NameSeconds = 2, -- the name's time above the equipped slot after a switch (answer 37)
+		-- the number keys (Enum.KeyCode names), slot 1 first: 1 to 9 then 0 for slot 10; slots past them take no key
+		Keys = table.freeze({ "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Zero" }),
+		-- the gamepad's keys (Enum.KeyCode names, answer 58): D-pad left and right step through the bar, the right
+		-- trigger takes a bite or sip, B puts the tool away; the mouse wheel is no key here, so it keeps zooming (57)
+		Gamepad = table.freeze({ Prev = "DPadLeft", Next = "DPadRight", Use = "ButtonR2", PutAway = "ButtonB" }),
+	}),
+})
 
 -- The live table setting (phase 6b1, decisions 7 and 43; brief 22 A5, builder1; ServerScriptService.DalbitFood:
 -- Setting, SettingLayout, SettingModels). While a party sits, each diner's place is laid (a plate, chopsticks and a
