@@ -20,6 +20,9 @@
 --                              -- (the music's show) is BuildNames.Rig.CueDefault, read from BuildNames
 --   ClubNames.Player.<n>       -- the local player's attributes the club owns: ClubShakeScale (the DANCE HUD's shake
 --                              -- slider sets it, ClubShake reads it)
+--   ClubNames.Module.ClubStickTool -- the glowsticks' hotbar Tool's owner module in ServerScriptService.DalbitClub,
+--                              -- found by this name (the player system's Emotes.server calls it)
+--   ClubNames.Tool.Glowsticks  -- the name of each player's glowsticks Tool (ClubStickTool makes it)
 --   ClubNames.ListSep, .PairSep -- how Kit.ClubLife.Client joins a list ("a,b") and a map's pairs ("a=1")
 -- export type ClubNames: this table's shape.
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubNames. Mirror of studio/club/client/ClubNames.luau in the project
@@ -75,6 +78,12 @@ local ClubNames = table.freeze({
 	}),
 	Player = table.freeze({
 		ClubShakeScale = "ClubShakeScale",
+	}),
+	Module = table.freeze({
+		ClubStickTool = "ClubStickTool",
+	}),
+	Tool = table.freeze({
+		Glowsticks = "Glowsticks",
 	}),
 	ListSep = ",",
 	PairSep = "=",

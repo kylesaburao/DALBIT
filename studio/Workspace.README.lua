@@ -3557,11 +3557,21 @@ default dances (dance, dance2, dance3) have no beat data, so they play at the
 slider's value everywhere, with no beat start, no lock and no bounce. Each client reports the dance it plays
 (the Playing RemoteEvent under the Emotes Configuration; an anim dance only) to the server's
 DanceSession (ServerScriptService.DalbitPlayer.DanceSession, run by Emotes). The
-glowsticks are gear, not a dance (brief 18 item 27): the DANCE panel's GLOWSTICKS
-toggle asks the server (the Sticks RemoteEvent) to put a stick in each hand
-(ClubDance.sticks, seen by everyone) over whatever the player dances, or none;
-they stay till toggled off, death or leaving, and the toggle is lit while the
-server's Player attribute Kit.Emotes.SticksAttribute is true. The crowd's dancers pick them up as a dancing stint starts
+glowsticks are gear, not a dance (brief 18 item 27): each player carries them as
+a hotbar Tool (brief 37 answers 16, 44, 131, 135; ClubStickTool in
+ServerScriptService.DalbitClub, pure rules ClubStickToolRules, offline tests
+studio/club/tests/sticktool.luau), named ClubNames.Tool.Glowsticks, given for
+each character in the Backpack (one only), with no Handle and not droppable, and
+marked as DANCE gear (Kit.Food.Tools.GearAttribute = GearDance), so the hotbar
+rings it violet and never counts it toward Kit.Food.Tools.Max. Equipping it puts
+a stick in each hand (ClubDance.sticks, seen by everyone) over whatever the
+player dances, or none; it is Roblox's one equipped tool, so equipping the
+sticks puts a drink away and equipping a drink puts the sticks away. The DANCE
+panel's GLOWSTICKS toggle asks the server (the Sticks RemoteEvent), which
+equips or puts away the same Tool (ClubStickTool.set), so the switch and the
+hotbar drive one state. The sticks stay till the Tool is put away, death or
+leaving, and the toggle is lit while the server's Player attribute
+Kit.Emotes.SticksAttribute is true. The crowd's dancers pick them up as a dancing stint starts
 (Kit.ClubLife.StickShare, more in the event, StickClubber times as likely for a
 clubber, never a hype DJ) and keep them for the stint, drawn again when the event
 mode changes mid-stint so the share follows the mode at once. Inside ECLIPSE (the
