@@ -11613,6 +11613,10 @@ Kit.Food.Tipsy = {
 		ClearHz = 20000, -- the top of hearing: a low-pass this high changes nothing (no muffle)
 		EchoFrom = 4, -- the level the echo joins at: SPINNING only (answer 107)
 		EchoWet = 0.25, -- the echo's share of the mix at EchoFrom, 0 to 1: soft, the voice stays in front
+		-- the echo's shape for "a soft echo" (answer 107): a short slap, not a canyon: seconds between repeats, and the
+		-- share of each repeat fed back (low, so it dies in two or three repeats)
+		EchoDelay = 0.12,
+		EchoFeedback = 0.2,
 		-- the share of the muffle's depth (its octaves under ClearHz) the sway swells and eases it either way:
 		-- "slightly" (answer 115)
 		Breathe = 0.06,
@@ -11648,6 +11652,8 @@ do
 	end
 	assert(muffle.EchoFrom >= 1 and muffle.EchoFrom <= over, "Kit.Food.Tipsy.Muffle.EchoFrom: not a level")
 	assert(muffle.EchoWet >= 0 and muffle.EchoWet <= 1, "Kit.Food.Tipsy.Muffle.EchoWet: not in [0, 1]")
+	assert(muffle.EchoDelay > 0, "Kit.Food.Tipsy.Muffle.EchoDelay: not positive")
+	assert(muffle.EchoFeedback >= 0 and muffle.EchoFeedback < 1, "Kit.Food.Tipsy.Muffle.EchoFeedback: not in [0, 1)")
 	assert(muffle.Breathe >= 0 and muffle.Breathe < 1, "Kit.Food.Tipsy.Muffle.Breathe: not in [0, 1)")
 	assert(muffle.Ease > 0, "Kit.Food.Tipsy.Muffle.Ease: not positive")
 end
