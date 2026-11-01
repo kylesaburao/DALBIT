@@ -14,7 +14,8 @@
 --   FoodSittings  the grill tables' empty settings (matched at a new Building) and each tick's sittings
 --   FoodMeals     the players' meals, their open orders and gift state on the panel, MealComplete
 --   FoodHooks     MenuServer.hooks, FoodBus.sendGift and the delivered trays (FoodBus.Delivered)
---   FoodTray      the visible tray: FoodBus.trayFor (a ticket's pieces on one or two trays) and FoodBus.setDown
+--   FoodTray      the visible tray: FoodBus.trayFor (a ticket's pieces on one or two trays), FoodBus.trayForJob (a
+--                 SwapGrate's or ReplaceWater's load on one) and FoodBus.setDown
 --   FoodMoves     a place moved to another table (Setting.onMoved) or ended (Setting.onEnded)
 --   FoodWire      the 6b3 hooks' pure side: the drinks' hooks (Eat.drinkHooks) and the stew's water
 --
@@ -28,12 +29,14 @@
 -- The 6b3 hooks (interfaces.md C6, C7): the grill's CHEF tally goes to FoodMeals.noteChef (grill.setChef); once Eat has
 -- connected, Eat.drinkHooks gets FoodWire's postJob (FoodBus.postJob read at each call), noteSpill (FoodMeals.noteSpill
 -- for a player's character; an NPC's is skipped) and stewWater (Stew.water on the table's pot). MenuServer's mayOrderAt
--- is Tables.mayOrder (FoodHooks). Every warning goes out once per reason (FoodWire.sayOnce).
+-- is Tables.mayOrder (FoodHooks). The grate's SwapGrate job (C6) is posted through FoodWire.grateSwap from the grill's
+-- onSwapGrate, at the table's Grill spot, and its FoodBus.JobDone swaps the grate (FoodGrill.swapGrate). Every warning
+-- goes out once per reason (FoodWire.sayOnce).
 -- FoodBus gets keyOf (Tables.grillKeyOf: a seat's grill key only; a party with none orders no raw meat), placeOf (a
--- Seat's table key and menu place, a grill's or a tablet place's), trayFor and setDown (FoodTray's), hasFood, npcGrill,
--- help and sendGift. The kitchen's time is Life's os.clock(); grill time is FoodWorld.now.
--- Connections: the Grill remote, FoodBus.Delivered and the Players events last as long as this script; each player's
--- and character's last as long as that Instance; each prompt's as long as the prompt.
+-- Seat's table key and menu place, a grill's or a tablet place's), trayFor, trayForJob and setDown (FoodTray's), hasFood,
+-- npcGrill, help and sendGift. The kitchen's time is Life's os.clock(); grill time is FoodWorld.now.
+-- Connections: the Grill remote, FoodBus.Delivered, FoodBus.JobDone (the grate's) and the Players events last as long
+-- as this script; each player's and character's last as long as that Instance; each prompt's as long as the prompt.
 -- Script at ServerScriptService.DalbitFood.Food. Mirror of studio/services/ServerScriptService/DalbitFood/Food.server.luau
 -- in the project folder.
 local FoodNames = (require(script.Parent.FoodNames) :: any) :: typeof(require("./FoodNames"))
@@ -66,6 +69,7 @@ local m = {
 	FoodBus = require(npcs:WaitForChild(MODULE.FoodBus)) :: any,
 	Kitchen = require(npcs:WaitForChild(MODULE.Kitchen)) :: any,
 	shared = shared,
+	npcs = npcs,
 }
 local Tables, Setting, FoodBus = m.Tables, m.Setting, m.FoodBus
 
@@ -211,10 +215,27 @@ end
 local FoodTray = (require(here.FoodTray) :: any) :: typeof(require("./FoodTray"))
 local foodTray = FoodTray.new(m, lay)
 FoodBus.trayFor = foodTray.trayFor
+FoodBus.trayForJob = foodTray.trayForJob
 FoodBus.setDown = foodTray.setDown
 FoodBus.hasFood = world.hasFood
 FoodBus.npcGrill = grill.npcGrill
 FoodBus.help = grill.help
+-- the grate's job (C6 SwapGrate): posted at the table's Grill spot when Grill.needsSwap turns true, its JobDone swaps
+-- the grate (FoodWire.grateSwap)
+do
+	local Spots =
+		require(shared:WaitForChild(FoodTray.NAME.Spots)) :: typeof(require("../../ReplicatedStorage/DalbitFood/Spots"))
+	local Service = require(npcs:WaitForChild(FoodTray.NAME.Service)) :: typeof(require("../../../npc/Service"))
+	local grateSwap = FoodWire.grateSwap({
+		post = FoodWire.poster(FoodBus, report),
+		kind = Service.KIND.SwapGrate,
+		spotId = Spots.KIND.Grill,
+		swap = grill.swapGrate,
+		say = report,
+	})
+	grill.onSwapGrate(grateSwap.due)
+	FoodBus.JobDone.Event:Connect(grateSwap.done)
+end
 
 local dalbit = workspace:WaitForChild(MODULE.Dalbit)
 local building = nil

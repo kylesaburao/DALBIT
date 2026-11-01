@@ -1,8 +1,8 @@
 --!strict
 -- The visible tray's pure rules (brief 22 item 42; docs/detail-notes/6b/interfaces.md "6b3" C6 "The visible tray"):
--- how a ticket's pieces share one or two hand-held boards, which C1 spot kind each piece lands on, and what a set-down
--- does at the ticket's table. No Roblox API and no requires: the runtime (FoodTray) passes every size and name in, so
--- the offline test (tests/tray.luau) drives it.
+-- how a ticket's pieces share one or two hand-held boards, which C1 spot kind each piece lands on, what a set-down
+-- does at the ticket's table, and what a table job's tray carries (SwapGrate, ReplaceWater). No Roblox API and no
+-- requires: the runtime (FoodTray) passes every size and name in, so the offline test (tests/tray.luau) drives it.
 --
 --   TrayRules.TARGET                 what a set-down does: Lay (a grill table: the pieces become its TableItems
 --                                    entries), Seat (a tablet place: the tray is emptied and DalbitBars lays the order at
@@ -21,6 +21,15 @@
 --                                    a glass to Drink, a bottle to Bottle, a stew to Bowl; nil for the dishes that take
 --                                    a free spot on the top (Setting.spot)
 --   TrayRules.target(isGrill, isPlace) -> Target     a set-down's TARGET at a key with a grill or a tablet place
+--   TrayRules.LOAD                   what a table job's tray carries (FoodBus.trayForJob): Grate (the clean grate,
+--                                    built as Kit.Npc.JobProps' fresh grate) or WaterBottle (the full steel bottle, its
+--                                    recipe's full)
+--   TrayRules.jobLoad(kind, jobs, spots) -> JobLoad?   a table job's load and the C1 spot kind it lands on (jobs: the
+--                                    NPC runtime's Service.KIND; spots: Spots.KIND): SwapGrate the Grate to Grill,
+--                                    ReplaceWater the WaterBottle to Bottle; nil for a kind that carries nothing
+--   TrayRules.jobMatches(job, kind, key) -> boolean   whether a set-down's job record is the job a tray was filled for:
+--                                    a table whose kind and key, where it carries them as strings, are kind and key (a
+--                                    JobDone record carries both; Service's job record its kind only)
 local TrayRules = {}
 
 export type Target = "Lay" | "Seat" | "Gone"
@@ -28,6 +37,10 @@ export type Board = { l: number, w: number }
 export type Slot = { index: number, x: number, y: number }
 export type Split = { trays: { { Slot } }, overflow: { number } }
 export type SpotKinds = { Drink: string, Bottle: string, Bowl: string }
+export type Load = "Grate" | "WaterBottle"
+export type JobKinds = { SwapGrate: string, ReplaceWater: string }
+export type JobSpots = { Grill: string, Bottle: string }
+export type JobLoad = { load: Load, spotKind: string }
 
 TrayRules.TARGET = table.freeze({
 	Lay = "Lay" :: Target,
@@ -138,6 +151,35 @@ function TrayRules.target(isGrill: boolean, isPlace: boolean): Target
 		return TrayRules.TARGET.Seat
 	end
 	return TrayRules.TARGET.Gone
+end
+
+TrayRules.LOAD = table.freeze({
+	Grate = "Grate" :: Load,
+	WaterBottle = "WaterBottle" :: Load,
+})
+
+function TrayRules.jobLoad(kind: string?, jobs: JobKinds, spots: JobSpots): JobLoad?
+	if kind == nil then
+		return nil
+	elseif kind == jobs.SwapGrate then
+		return { load = TrayRules.LOAD.Grate, spotKind = spots.Grill }
+	elseif kind == jobs.ReplaceWater then
+		return { load = TrayRules.LOAD.WaterBottle, spotKind = spots.Bottle }
+	end
+	return nil
+end
+
+function TrayRules.jobMatches(job: any, kind: string, key: string): boolean
+	if type(job) ~= "table" then
+		return false
+	end
+	if type(job.kind) == "string" and job.kind ~= kind then
+		return false
+	end
+	if type(job.key) == "string" and job.key ~= key then
+		return false
+	end
+	return true
 end
 
 return table.freeze(TrayRules)

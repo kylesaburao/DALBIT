@@ -1,14 +1,17 @@
 --!strict
 -- The visible tray (part of the food loop, Food.server; brief 22 item 42; docs/detail-notes/6b/interfaces.md "6b3" C6
--- "The visible tray"): the food side of FoodBus.trayFor and FoodBus.setDown, which Life's servers call. A ticket's
--- pieces are decided once (FoodLay.plan: the very pieces, seeds and marks FoodLay.lay would lay), shared over one or two
--- walnut trays (TrayRules.split over the board inside Kit.Food.Models.Tray's border) and built on them from their
--- recipes' full (TableDetail, FoodRecipes': the look the table shows). At the set-down each tray's pieces become the
--- table's TableItems entries (FoodLay.place) and leave the tray.
+-- "The visible tray"): the food side of FoodBus.trayFor, FoodBus.trayForJob and FoodBus.setDown, which Life's servers
+-- call. A ticket's pieces are decided once (FoodLay.plan: the very pieces, seeds and marks FoodLay.lay would lay),
+-- shared over one or two walnut trays (TrayRules.split over the board inside Kit.Food.Models.Tray's border) and built on
+-- them from their recipes' full (TableDetail, FoodRecipes': the look the table shows). At the set-down each tray's
+-- pieces become the table's TableItems entries (FoodLay.place) and leave the tray. A table job with no ticket
+-- (SwapGrate, ReplaceWater) gets one tray with its load, which leaves the tray at the set-down.
 --
---   FoodTray.NAME                       the shared modules it finds under ReplicatedStorage.DalbitFood, and its welds' name
+--   FoodTray.NAME                       the shared modules it finds under ReplicatedStorage.DalbitFood, the NPC runtime's
+--       Service, its welds' name and the grate's
 --   FoodTray.new(m, lay, deps?) -> FoodTray   m: { Kit, Tables, FoodModels, TableItems, shared (ReplicatedStorage.
---       DalbitFood) }; lay: FoodLay's; deps: { TableDetail, Spots } (default: required from m.shared by NAME)
+--       DalbitFood), npcs (ServerScriptService.DalbitNpcs) }; lay: FoodLay's; deps: { TableDetail, Spots, FoodModelKit?,
+--       JobKinds? } (default: required from m.shared by NAME; JobKinds Service.KIND from m.npcs' NAME.Service)
 --   trayFor(ticket) -> { Model }        ticket: Kitchen's ticket record, of which it reads id, key, owner, items
 --       and payload (FoodLay.plan and FoodRules.layPieces read the last four). One or two unparented tray Models
 --       (FoodModels.tray, seeded by the ticket's id), each with PrimaryPart Board (FoodNames.TRAY.Base); every part
@@ -16,13 +19,22 @@
 --       at the hand. Each piece is a Model on the board carrying Spots.ATTR.Kind, the C1 spot kind it lands on
 --       (TrayRules.spotKind), where it has one. Pieces no tray holds (TrayRules' overflow, or a piece with no
 --       footprint) ride with the last tray unseen, with a warning; a ticket whose pieces can't be planned gets no tray
---   setDown(ticket, tray) -> boolean    at TraySetDown, once per tray (it reads the ticket's id and key): at a grill
+--   trayForJob(kind, key, spotId?) -> { Model }   a table job's tray (C6: SwapGrate, ReplaceWater have no ticket):
+--       one tray as trayFor's (PrimaryPart Board, welded, unanchored, massless), carrying the job's load
+--       (TrayRules.jobLoad) at the board's centre tagged with its spot kind: SwapGrate the clean grate (Kit.Npc.JobProps'
+--       fresh SwapGrate blocks) for Grill, ReplaceWater the full steel bottle (its recipe's full model, filled) for Bottle.
+--       {} with a warning for any other kind, a key that is not a string or no job kinds (Life not running)
+--   setDown(ticket, tray) -> boolean    at TraySetDown, once per tray. A tray trayForJob filled takes the job record
+--       (JobDone's { kind, key, spot, id } or Service's job; TrayRules.jobMatches) in place of the ticket: its load
+--       leaves the tray and nothing on the table changes here (the job's end is FoodBus.JobDone's: EatDrinks.jobDone
+--       fills the table's steel bottle again); true. False, with a warning, when the record is another job's or its table is gone (the
+--       tray keeps its load). A ticket's tray (it reads the ticket's id and key): at a grill
 --       table its pieces laid at the ticket's current key (FoodLay.place: spots, banchan refill on a plan's first, gift
 --       marks and card, Owner) and removed from the tray; at a tablet place the tray emptied only (DalbitBars lays the
 --       order at the seat on Delivered); true. False, with a warning, when the ticket's table is gone (the tray keeps
 --       its pieces; Life walks it back), the tray is not one trayFor filled (or was set down already), or laying fails
 -- A tray's record lasts until its set-down returns true or the tray is destroyed (its Destroying connection).
--- Values: Kit.Food.Tray, Kit.Food.Models.Tray, Kit.Food.Detail.Attr.
+-- Values: Kit.Food.Tray, Kit.Food.Models.Tray, Kit.Food.Detail.Attr, Kit.Food.Pour.WaterBottle, Kit.Npc.JobProps.
 local FoodNames = (require(if script then script.Parent.FoodNames else "./FoodNames") :: any) :: typeof(require(
 	"./FoodNames"
 ))
@@ -35,23 +47,29 @@ local TARGET = TrayRules.TARGET
 -- Instances, typed as any so the offline luau-analyze, which has no Roblox type definitions, reports only real problems
 type Inst = any
 
-export type Deps = { TableDetail: any, Spots: any }
+export type Deps = { TableDetail: any, Spots: any, FoodModelKit: any?, JobKinds: any? }
 
 export type FoodTray = {
 	trayFor: (ticket: any) -> { Inst },
+	trayForJob: (kind: string, key: string, spotId: string?) -> { Inst },
 	setDown: (ticket: any, tray: Inst) -> boolean,
 }
 
--- a filled tray: its ticket's plan (FoodLay.Plan), the plan's piece indices it carries, their models on it, and the
--- connection that forgets it when the tray is destroyed
-type Record = { plan: any, indices: { number }, models: { Inst }, gone: any }
+-- the table job a tray was filled for (trayForJob)
+type Job = { kind: string, key: string, spot: string? }
+-- a filled tray: its ticket's plan (FoodLay.Plan) and the plan's piece indices it carries, or the table job it carries
+-- the load of; its models on it, and the connection that forgets it when the tray is destroyed
+type Record = { plan: any, indices: { number }, job: Job?, models: { Inst }, gone: any }
 
 local FoodTrayModule = {}
 
 FoodTrayModule.NAME = table.freeze({
 	TableDetail = "TableDetail",
 	Spots = "Spots",
+	FoodModelKit = "FoodModelKit",
+	Service = "Service",
 	Weld = "TrayWeld",
+	Grate = "Grate",
 })
 local NAME = FoodTrayModule.NAME
 
@@ -81,18 +99,24 @@ local function ticketName(ticket: any): string
 	return "ticket " .. tostring(if type(ticket) == "table" then ticket.id else ticket)
 end
 
+-- a fill fraction: a full bottle
+local FULL = 1
+
 function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 	local Kit, Tables, FoodModels, TableItems = m.Kit, m.Tables, m.FoodModels, m.TableItems
 	local d: Deps
 	if deps ~= nil then
 		d = deps
 	else
+		local service = if m.npcs ~= nil then require(m.npcs:WaitForChild(NAME.Service)) :: any else nil
 		d = {
 			TableDetail = require(m.shared:WaitForChild(NAME.TableDetail)) :: any,
 			Spots = require(m.shared:WaitForChild(NAME.Spots)) :: any,
+			FoodModelKit = require(m.shared:WaitForChild(NAME.FoodModelKit)) :: any,
+			JobKinds = if service ~= nil then service.KIND else nil,
 		}
 	end
-	local TableDetail, Spots = d.TableDetail, d.Spots
+	local TableDetail, Spots, FoodModelKit, jobKinds = d.TableDetail, d.Spots, d.FoodModelKit, d.JobKinds
 	local A, CFG, V = Kit.Food.Detail.Attr, Kit.Food.Tray, Kit.Food.Models.Tray
 	local board = { l = V.L - 2 * V.Border, w = V.W - 2 * V.Border }
 	local records: { [Inst]: Record } = {}
@@ -106,7 +130,15 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 	end
 
 	-- a planned piece built from its recipe's full on the board, its foot at plan (x, y) on the board's top
-	local function buildPiece(parent: Inst, piece: any, x: number, y: number, top: number, who: string): Inst?
+	local function buildPiece(
+		parent: Inst,
+		piece: any,
+		x: number,
+		y: number,
+		top: number,
+		kind: string?,
+		who: string
+	): Inst?
 		local def = TableDetail.recipe(piece.recipe)
 		if def == nil then
 			say("FoodTray: " .. who .. ": no recipe " .. tostring(piece.recipe) .. " registered; it rides unseen")
@@ -126,7 +158,6 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 			)
 			return nil
 		end
-		local kind = TrayRules.spotKind(piece.attrs[A.FoodKind], Spots.KIND)
 		if kind ~= nil then
 			built:SetAttribute(Spots.ATTR.Kind, kind)
 		end
@@ -134,21 +165,46 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 		return built
 	end
 
-	-- one tray of the split: the board, its slots' pieces, extra (unseen) indices with it, its record
-	local function buildTray(plan: any, slots: { any }, extra: { number }, seed: number, who: string): Inst?
-		local built = FoodModels.tray(nil, 0, 0, 0, 0, { seed = seed })
+	-- an empty tray: its model with PrimaryPart Board, and its board's top; nil (warned) when it has no board
+	local function newTray(opts: any, who: string): (Inst?, number)
+		local built = FoodModels.tray(nil, 0, 0, 0, 0, opts)
 		local model = built.model
 		local boardPart = model:FindFirstChild(FoodNames.TRAY.Base)
 		if boardPart == nil then
 			say("FoodTray: " .. who .. ": the tray has no " .. FoodNames.TRAY.Base .. "; its pieces go untrayed")
 			model:Destroy()
-			return nil
+			return nil, 0
 		end
 		model.PrimaryPart = boardPart
+		return model, built.z
+	end
+
+	-- a filled tray welded to its board and recorded until its set-down or its end
+	local function keep(model: Inst, rec: { plan: any, indices: { number }, job: Job?, models: { Inst } })
+		weldToBoard(model, model.PrimaryPart)
+		records[model] = {
+			plan = rec.plan,
+			indices = rec.indices,
+			job = rec.job,
+			models = rec.models,
+			gone = model.Destroying:Connect(function()
+				forget(model)
+			end),
+		}
+	end
+
+	-- one tray of the split: the board, its slots' pieces, extra (unseen) indices with it, its record
+	local function buildTray(plan: any, slots: { any }, extra: { number }, seed: number, who: string): Inst?
+		local model, top = newTray({ seed = seed }, who)
+		if model == nil then
+			return nil
+		end
 		local indices, models = {}, {}
 		for _, slot in slots do
 			table.insert(indices, slot.index)
-			local piece = buildPiece(model, plan.pieces[slot.index], slot.x, slot.y, built.z, who)
+			local p = plan.pieces[slot.index]
+			local kind = TrayRules.spotKind(p.attrs[A.FoodKind], Spots.KIND)
+			local piece = buildPiece(model, p, slot.x, slot.y, top, kind, who)
 			if piece ~= nil then
 				table.insert(models, piece)
 			end
@@ -156,15 +212,7 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 		for _, i in extra do
 			table.insert(indices, i)
 		end
-		weldToBoard(model, boardPart)
-		records[model] = {
-			plan = plan,
-			indices = indices,
-			models = models,
-			gone = model.Destroying:Connect(function()
-				forget(model)
-			end),
-		}
+		keep(model, { plan = plan, indices = indices, models = models })
 		return model
 	end
 
@@ -210,7 +258,98 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 		return out
 	end
 
+	-- the clean grate a SwapGrate's server brings: the blocks of Kit.Npc.JobProps' fresh grate, standing on the board's
+	-- centre (each block's offset from the first kept: the hand's +x along the board, its -z across)
+	local function buildGrate(parent: Inst, kind: string, top: number, who: string): Inst?
+		local props = Kit.Npc.JobProps[kind]
+		local blocks = if props ~= nil then props.Fresh else nil
+		if blocks == nil or #blocks == 0 or FoodModelKit == nil then
+			say("FoodTray: " .. who .. ": no fresh grate in Kit.Npc.JobProps (or no FoodModelKit); it rides unseen")
+			return nil
+		end
+		local model = FoodModelKit.newModel(parent, NAME.Grate, 0, 0, top, 0)
+		local first = blocks[1].at
+		for _, b in blocks do
+			local size, at = b.size, b.at
+			local dx, dy, dz = at[1] - first[1], first[3] - at[3], at[2] - first[2]
+			FoodModelKit.block(model, NAME.Grate, dx, dy, top + dz, size[1], size[3], size[2], 0, b.look)
+		end
+		FoodModelKit.seal(model, 0, 0, top, 0)
+		return model
+	end
+
+	-- a table job's load on the board's centre, tagged with the spot kind it lands on
+	local function buildLoad(
+		parent: Inst,
+		kind: string,
+		load: string,
+		spotKind: string,
+		top: number,
+		who: string
+	): Inst?
+		if load == TrayRules.LOAD.WaterBottle then
+			local piece = { recipe = Kit.Food.Pour.WaterBottle, attrs = { [A.Fill] = FULL } }
+			return buildPiece(parent, piece, 0, 0, top, spotKind, who)
+		end
+		local grate = buildGrate(parent, kind, top, who)
+		if grate ~= nil then
+			grate:SetAttribute(Spots.ATTR.Kind, spotKind)
+		end
+		return grate
+	end
+
+	local function trayForJob(kind: string, key: string, spotId: string?): { Inst }
+		local who = tostring(kind) .. " at " .. tostring(key)
+		if type(kind) ~= "string" or type(key) ~= "string" or (spotId ~= nil and type(spotId) ~= "string") then
+			say("FoodTray: trayForJob(" .. who .. "): not a table job's kind, key and spot; no tray")
+			return {}
+		end
+		if jobKinds == nil then
+			say("FoodTray: trayForJob(" .. who .. "): no job kinds (is Life running?); no tray")
+			return {}
+		end
+		local load = TrayRules.jobLoad(kind, jobKinds, Spots.KIND)
+		if load == nil then
+			say("FoodTray: trayForJob(" .. who .. "): that job carries nothing; no tray")
+			return {}
+		end
+		local model, top = newTray(nil, who)
+		if model == nil then
+			return {}
+		end
+		local models = {}
+		local piece = buildLoad(model, kind, load.load, load.spotKind, top, who)
+		if piece ~= nil then
+			table.insert(models, piece)
+		end
+		keep(model, { plan = nil, indices = {}, job = { kind = kind, key = key, spot = spotId }, models = models })
+		return { model }
+	end
+
+	-- a set-down of a tray trayForJob filled: its load leaves the tray; the table is JobDone's to change
+	local function setDownJob(record: any, tray: Inst, rec: Record, job: Job): boolean
+		local who = job.kind .. " at " .. job.key
+		if not TrayRules.jobMatches(record, job.kind, job.key) then
+			say("FoodTray: setDown(" .. who .. "): the record is not the job this tray was filled for; the tray stays")
+			return false
+		end
+		local target = TrayRules.target(Tables.grillOf(job.key) ~= nil, Tables.placeOf(job.key) ~= nil)
+		if target == TARGET.Gone then
+			say("FoodTray: " .. who .. ": the table is gone; the tray stays with its server")
+			return false
+		end
+		for _, piece in rec.models do
+			piece:Destroy()
+		end
+		forget(tray)
+		return true
+	end
+
 	local function setDown(ticket: any, tray: Inst): boolean
+		local held = records[tray]
+		if held ~= nil and held.job ~= nil then
+			return setDownJob(ticket, tray, held, held.job)
+		end
 		local who = ticketName(ticket)
 		if type(ticket) ~= "table" or type(ticket.key) ~= "string" then
 			say("FoodTray: setDown(" .. who .. "): not a ticket with a table key; the tray stays")
@@ -243,6 +382,7 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 
 	return {
 		trayFor = trayFor,
+		trayForJob = trayForJob,
 		setDown = setDown,
 	}
 end
