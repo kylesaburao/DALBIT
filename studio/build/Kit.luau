@@ -9336,10 +9336,17 @@ Kit.Npc.WalkBackReach = Kit.ClubLife.WalkBackReach
 Kit.Npc.DriftTimeout = Kit.ClubLife.DriftTimeout
 Kit.Npc.SettleTime = Kit.ClubLife.SettleTime
 Kit.Npc.FaceJitter = Kit.ClubLife.FaceJitter
--- a walk that gives up Stuck or NoPath (NpcWalk.walkTo, WalkFail) warns one line for the Play run: the bodies counted
--- within Near of the waypoint it headed for (two standing bodies' widths), at most one line per walker a Gap (a walk
--- gives up no sooner than StuckTime), its points in plan through World (Kit.world)
-Kit.Npc.WalkFail = { Near = 2 * Kit.Npc.StandRoom, Gap = Kit.Npc.StuckTime, World = Kit.world }
+-- a walk that finally gives up Stuck or NoPath (NpcWalk.walkTo, or LifeWalk.go after its tries; WalkFail) warns one
+-- line for the Play run: the bodies counted within Near of the waypoint it headed for (two standing bodies' widths), at
+-- most one line per walker a Gap (a walk gives up no sooner than StuckTime), its points in plan through World
+-- (Kit.world), and the floor it stood on: the Floors key whose z lies within Band of its height (FloorBand)
+Kit.Npc.WalkFail = {
+	Near = 2 * Kit.Npc.StandRoom,
+	Gap = Kit.Npc.StuckTime,
+	World = Kit.world,
+	Floors = Kit.Lifts.Floors,
+	Band = Kit.Npc.FloorBand,
+}
 -- the house's club guests dance every move but the crowd's own (Kit.ClubLife.ClubOnly)
 Kit.Npc.Dances = {}
 for _, name in Kit.ClubLife.Dances do

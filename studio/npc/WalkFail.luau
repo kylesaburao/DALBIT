@@ -1,27 +1,35 @@
 --!strict
--- A walk that gave up (NpcWalk.walkTo's Stuck or NoPath) as one log line for the Play run: pure rules over plain plan
--- points (near, line, limiter), so the offline tests drive them, and report, the runtime glue NpcWalk.walkTo calls,
--- which takes the walker's points into plan, counts the bodies round it and warns the line. Nothing runs at load, so
--- the module loads offline; report alone uses the Roblox API, and only when called.
+-- A walk that finally gave up (Stuck or NoPath, after any tries its caller made) as one log line for the Play run: pure
+-- rules over plain plan points and try results (near, line, outcome, limiter), so the offline tests drive them, and
+-- report, the runtime glue NpcWalk.reportFail calls, which takes the walker's points into plan, counts the bodies round
+-- it and warns the line. Nothing runs at load, so the module loads offline; report alone uses the Roblox API, and only
+-- when called.
 --
 --   WalkFail.Formation           -- how the walker walked: Alone, Leader (leading its party's formation) or Released
 --                                -- (a party member walking its own path after leaving the formation)
 --   WalkFail.near(points, at, reach) -> number -- how many of points stand within reach of at (flat plan points)
 --   WalkFail.line(r) -> string   -- the line for a failure record r (WalkFail.Record)
+--   WalkFail.outcome(arrived, why, fail, tries, stepOut) -> Outcome? -- a walk's verdict after its last try (arrived
+--                                -- and why: that try's ends, fail: its Fail record; tries: how many it made; stepOut:
+--                                -- whether its caller stepped it out of a pocket): nil when there is nothing to warn
+--                                -- (it arrived, halted or raised: no Fail record), else why, fail, retries (tries - 1)
+--                                -- and stepOut (the caller's or the walk's own, fail.stepOut)
 --   WalkFail.limiter() -> Limiter -- limiter.allow(key, now, gap): true at most once per gap seconds per key (keys
 --                                -- held weakly: a walker's model)
---   WalkFail.report(npc, goal, why, fail, bodies, limit) -- warn the line for npc's walk to goal that gave up why (fail:
---                                -- WalkFail.Fail, walk's record of it), at most once a cfg.WalkFail.Gap per walker
---                                -- (limit, the caller's Limiter); bodies(npc) gives where every other body stands. A
---                                -- cfg without WalkFail (a script that does not set it) logs nothing
+--   WalkFail.report(npc, goal, o, bodies, limit) -- warn the line for npc's walk to goal that gave up (o,
+--                                -- outcome's), at most once a cfg.WalkFail.Gap per walker (limit, the caller's
+--                                -- Limiter); bodies(npc) gives where every other body stands. A cfg without WalkFail
+--                                -- (a script that does not set it) logs nothing
 --
 -- The line names the walker and why, its plan point and the goal's, the waypoint it was heading for (its index of the
 -- path's count and its plan point; none for a walk that found no path, whose bodies are counted round the goal), how
--- many bodies (tagged NPCs, walkers and players, the walker itself left out) stood within reach of that point, and how
--- it walked (Formation). report takes points into plan through cfg.WalkFail.World (Kit.world) and counts the bodies
--- on the level (within AgentHeight) of the waypoint the walker headed for (of the goal when it found no path), within
--- cfg.WalkFail.Near of it.
+-- many bodies (tagged NPCs, walkers and players, the walker itself left out) stood within reach of that point, how it
+-- walked (Formation), the floor its feet stood on (HouseRules.floorNear over cfg.WalkFail.Floors and Band; "none" off
+-- every one), how many times it was tried again and whether it stepped out of a pocket. report takes points into plan
+-- through cfg.WalkFail.World (Kit.world) and counts the bodies on the level (within AgentHeight) of the waypoint the
+-- walker headed for (of the goal when it found no path), within cfg.WalkFail.Near of it.
 -- Mirror of studio/npc/WalkFail.luau in the project folder.
+local HouseRules = require("./HouseRules")
 local NpcBody = require("./NpcBody")
 
 local WalkFail = {}
@@ -39,13 +47,22 @@ export type Record = {
 	bodies: number,
 	reach: number,
 	formation: string,
+	floor: string?,
+	retries: number,
+	stepOut: boolean,
 }
 
 export type Limiter = { allow: (key: any, now: number, gap: number) -> boolean }
 
--- walk's record of a walk that gave up: the waypoint it headed for (index of count, and its point; none with no path)
--- and how it walked (Formation)
-export type Fail = { index: number?, count: number?, waypoint: Vector3?, formation: string }
+-- walk's record of a walk that gave up: the waypoint it headed for (index of count, and its point; none with no path),
+-- how it walked (Formation) and whether it stepped out of a pocket before its first plan
+export type Fail = { index: number?, count: number?, waypoint: Vector3?, formation: string, stepOut: boolean? }
+
+-- a walk's verdict after its last try (outcome)
+export type Outcome = { why: string, fail: Fail, retries: number, stepOut: boolean }
+
+-- the line's words for a floor it found none for, and for a step out of a pocket tried or not
+local WORDS = table.freeze({ NoFloor = "none", SteppedOut = "stepped out", NoStepOut = "no step out" })
 
 WalkFail.Formation = table.freeze({ Alone = "Alone", Leader = "Leader", Released = "Released" })
 
@@ -76,14 +93,24 @@ function WalkFail.line(r: Record): string
 		else "no waypoint (no path)"
 	local round = if r.waypoint ~= nil then "it" else "the goal"
 	return string.format(
-		"%s: %s, %d bodies within %.1f of %s, formation %s",
+		"%s: %s, %d bodies within %.1f of %s, formation %s, floor %s, %d retries, %s",
 		head,
 		where,
 		r.bodies,
 		r.reach,
 		round,
-		r.formation
+		r.formation,
+		if r.floor ~= nil then r.floor else WORDS.NoFloor,
+		r.retries,
+		if r.stepOut then WORDS.SteppedOut else WORDS.NoStepOut
 	)
+end
+
+function WalkFail.outcome(arrived: boolean, why: string?, fail: Fail?, tries: number, stepOut: boolean): Outcome?
+	if arrived or why == nil or fail == nil then
+		return nil
+	end
+	return { why = why, fail = fail, retries = math.max(tries - 1, 0), stepOut = stepOut or fail.stepOut == true }
 end
 
 function WalkFail.limiter(): Limiter
@@ -105,8 +132,7 @@ end
 function WalkFail.report(
 	npc: NpcBody.Npc,
 	goal: Vector3,
-	why: string,
-	fail: Fail,
+	o: Outcome,
 	bodies: (NpcBody.Npc) -> { Vector3 },
 	limit: Limiter
 )
@@ -115,9 +141,11 @@ function WalkFail.report(
 	if wf == nil or not limit.allow(npc.model, os.clock(), wf.Gap) then
 		return
 	end
+	local fail = o.fail
 	local origin: Vector3 = wf.World(0, 0, 0)
 	local east: Vector3 = wf.World(1, 0, 0) - origin
 	local north: Vector3 = wf.World(0, 1, 0) - origin
+	local up: Vector3 = wf.World(0, 0, 1) - origin
 	local function toPlan(v: Vector3): Point
 		local d = v - origin
 		return { d:Dot(east), d:Dot(north) }
@@ -129,10 +157,11 @@ function WalkFail.report(
 			table.insert(level, toPlan(p))
 		end
 	end
+	local at = npc.root.Position
 	warn(WalkFail.line({
 		name = npc.model.Name,
-		why = why,
-		at = toPlan(npc.root.Position),
+		why = o.why,
+		at = toPlan(at),
 		goal = toPlan(goal),
 		index = fail.index,
 		count = fail.count,
@@ -140,6 +169,9 @@ function WalkFail.report(
 		bodies = WalkFail.near(level, toPlan(around), wf.Near),
 		reach = wf.Near,
 		formation = fail.formation,
+		floor = HouseRules.floorNear((at - origin):Dot(up) - NpcBody.rootHeight(npc), wf.Floors, wf.Band),
+		retries = o.retries,
+		stepOut = o.stepOut,
 	}))
 end
 
