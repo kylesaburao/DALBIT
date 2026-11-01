@@ -187,11 +187,53 @@ The hotbar of answers 9 and 26, in the HUD spec's look (brief 36's components an
 93. **Any matching pour refills a held vessel:** water into a cup, soju into a shot glass, beer into a beer glass,
     as on the table (extends answer 13).
 
+94. **Hold pose:** relaxed at chest height, forearm bent and the item held loosely in front; not Roblox's
+    straight-arm pose.
+95. **No equip motion:** a tool appears in hand at once, as Roblox tools do.
+96. **Toasting anywhere:** players toasting within a few studs of each other raise toward the middle and hear one
+    clink, as the table toast does.
+97. **The table's food is shared:** anyone seated at the table can pick any of its food or drinks, as now.
+
+98. **Access as now:** today's table access rules carry over (Open tables within reach yes, other parties'
+    Assigned tables no).
+99. **Put back appears at once:** the tool leaves the hand and appears on the spot; no arm reach.
+100. **Rides keep tools:** lift rides and the updraft keep whatever the player holds and carries.
+101. **Eat anywhere seated:** loungers, benches, the club rail; the upper-body bite plays (answer 59).
+
+102. **The pick-up bug is fixed first, on its own,** before this brief's work (DIRECTOR-HANDOFF.md, the deferred
+     bug), so the tools start from picks that work at every serving spot.
+103. **Your own order is always reachable:** what the player ordered can be picked from their seat however far it
+     was laid; other items use today's reach.
+104. **The hand works standing** at a counter or cart within reach, as at an Open table.
+
+## Tipsy muffles audio (the user, 2026-11-01: "expand the drunk state to also start muffling the audio")
+
+Areas: tipsy (`Tipsy.luau` and its effects, the NPCs and animation area; `TipsyTracker` in `studio/player`) and
+sound (`studio/sound`, the mixer). Levels are Kit.Food.Tipsy's: TIPSY, MERRY, WOBBLY, SPINNING.
+
+105. **From MERRY, stronger each level:** TIPSY no muffle; MERRY a slight dulling; WOBBLY clearly muffled;
+     SPINNING heavily muffled, like hearing through a wall, still recognisable.
+106. **Everything muffles:** every sound the player hears, UI clicks, toasts and their own bite and sip sounds
+     included. Only the tipsy player hears it.
+107. **A soft echo at SPINNING** joins the muffle; nothing else changes.
+108. **Eases in and out** over a few seconds when the level changes; a chaser or water clears it as fast as it
+     clears the level.
+
+109. **Reduce motion turns the muffle off** (and the echo); no new switch.
+110. **Same everywhere:** one muffle per level in every place.
+111. **Photo mode clears it:** sound is clear while in photo mode, and the muffle eases back on leaving it.
+112. **Staff are muffled** like everyone.
+
+113. **Voice chat muffles too,** still understandable at SPINNING.
+114. **The hiccup muffles** like the rest.
+115. **The muffle breathes with the tipsy edge:** it swells and eases slightly in time with the screen edge's sway
+     (off with reduce motion, answer 109).
+
 ## Items
 
 1. Picking a tool item (answer 1) through the cursor hand gives the player a Tool for it and equips it; the
    hand is empty again.
-2. Answers 2 to 93 as written (a later answer replaces an earlier one where they differ).
+2. Answers 2 to 115 as written (a later answer replaces an earlier one where they differ).
 3. The plate bug: find why a held food clicked onto the table doesn't appear on the plate, fix it, and add an
    offline test that fails before the fix.
 4. Server owns the tools (create, count, bites, return to table); the client never makes one.
