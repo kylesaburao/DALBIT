@@ -11,7 +11,11 @@
 --   - the dots: one per level (#Kit.Food.Tipsy.Steps) in a row under the ring, Indicator.Dot across, a reached level's
 --     lit (Primary), the rest Disabled.
 -- It stands in the screen's bottom-left corner, Kit.Display.ScreenMargin in from both edges at the HUD scale
--- (SettingsRules.scale of the screen's height), clear of the right-edge discs, the hotbar and the menu's order bar. It
+-- (SettingsRules.scale of the screen's height), clear of the right-edge discs, the hotbar and the menu's order bar. On a
+-- touch screen whose last input was a touch (as the sprint disc decides) it stands ScreenMargin above Roblox's
+-- thumbstick instead (answer 134): the top of PlayerGui.TouchGui's resting thumbstick ring (ThumbstickStart, the
+-- dynamic thumbstick's) or classic thumbstick frame (ThumbstickFrame), measured and followed as it moves; before the
+-- touch controls exist, Indicator.TouchClear above the bottom (TipsyIndicatorRules.bottom). It
 -- appears (fading in over Indicator.Fade) at the first counted drink and fades out when the player is fully sober; the
 -- ring is sampled each frame only while the indicator shows. As a dot lights or goes out the glass and ring brighten to
 -- full (Primary) over Indicator.BrightenEase, hold Indicator.Brighten and settle back, off under REDUCE MOTION (the
@@ -26,6 +30,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local PlayerNames = require("./PlayerNames")
 
@@ -36,7 +41,12 @@ local NAMES = table.freeze({
 	Ring = "Ring",
 	Dots = "Dots",
 	AbsoluteSize = "AbsoluteSize", -- the ScreenGui's property the HUD scale follows
+	AbsolutePosition = "AbsolutePosition", -- the thumbstick's property the touch place follows
+	-- Roblox's touch thumbstick under PlayerGui.TouchGui (PlayerNames.Roblox.TouchGui): the dynamic thumbstick's resting
+	-- ring and the classic thumbstick's frame, first found first used
+	Thumbsticks = table.freeze({ "ThumbstickStart", "ThumbstickFrame" }),
 })
+local ROBLOX = PlayerNames.Roblox
 -- the shared Kit's type from its static path; the runtime require below waits for it by name
 type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
 
@@ -142,13 +152,52 @@ for i = 1, TOP do
 end
 dotsBox.Parent = root
 
-gui.Parent = player:WaitForChild(PlayerNames.Roblox.PlayerGui)
+local playerGui = player:WaitForChild(ROBLOX.PlayerGui)
+gui.Parent = playerGui
 
--- the HUD scale on this screen, and the corner ScreenMargin in at it
+-- Roblox's thumbstick, once the touch controls have made it
+local function thumbstick(): GuiObject?
+	local touch = playerGui:FindFirstChild(ROBLOX.TouchGui)
+	if touch == nil then
+		return nil
+	end
+	for _, name in NAMES.Thumbsticks do
+		local found = touch:FindFirstChild(name, true)
+		if found ~= nil and found:IsA("GuiObject") then
+			return found
+		end
+	end
+	return nil
+end
+
+-- the HUD scale on this screen, and the corner: ScreenMargin in, and on a touch screen above the thumbstick
+local watchedStick: GuiObject? = nil
+local stickConnections: { RBXScriptConnection } = {}
+local function unwatchStick()
+	for _, c in stickConnections do
+		c:Disconnect()
+	end
+	table.clear(stickConnections)
+	watchedStick = nil
+end
 local function place()
 	local s = SettingsRules.scale(gui.AbsoluteSize.Y, D)
 	scale.Scale = s
-	root.Position = UDim2.new(0, D.ScreenMargin * s, 1, -D.ScreenMargin * s)
+	local touch = UserInputService.TouchEnabled and UserInputService:GetLastInputType() == Enum.UserInputType.Touch
+	local stick = if touch then thumbstick() else nil
+	local clear: number? = nil
+	if stick ~= nil then
+		-- px from this gui's bottom up to the thumbstick's top
+		clear = gui.AbsolutePosition.Y + gui.AbsoluteSize.Y - stick.AbsolutePosition.Y
+		if stick ~= watchedStick then
+			unwatchStick()
+			watchedStick = stick
+			table.insert(stickConnections, stick:GetPropertyChangedSignal(NAMES.AbsolutePosition):Connect(place))
+			table.insert(stickConnections, stick.Destroying:Connect(unwatchStick))
+		end
+	end
+	local x = D.ScreenMargin * s
+	root.Position = UDim2.new(0, x, 1, -Rules.bottom(D.ScreenMargin, s, touch, clear, IND.TouchClear))
 end
 
 -- ---------------------------------------------------------------- the state
@@ -243,6 +292,12 @@ local ends: { () -> () } = {
 }
 local connections: { RBXScriptConnection } = {
 	gui:GetPropertyChangedSignal(NAMES.AbsoluteSize):Connect(place),
+	UserInputService.LastInputTypeChanged:Connect(place),
+	playerGui.DescendantAdded:Connect(function(inst: Instance)
+		if table.find(NAMES.Thumbsticks, inst.Name) ~= nil then
+			place()
+		end
+	end),
 	player:GetAttributeChangedSignal(PHOTO):Connect(function()
 		photo = player:GetAttribute(PHOTO) == true
 		follow()
@@ -260,6 +315,7 @@ local function stop()
 		running:Disconnect()
 		step = nil
 	end
+	unwatchStick()
 	gui:Destroy()
 end
 table.insert(connections, script.Destroying:Connect(stop))

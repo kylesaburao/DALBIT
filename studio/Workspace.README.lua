@@ -3334,7 +3334,9 @@ Tipsy indicator (brief 37 answers 116 to 123 and 127 to 129;
 ReplicatedStorage.DalbitPlayer.TipsyIndicator, a Client Script, its geometry
 TipsyIndicatorRules, its values Kit.Food.Tipsy.Indicator): a small quiet
 mark in the screen's bottom-left corner, ScreenMargin in, clear of the edge
-discs, the hotbar and the menu. HudIcons' glass at IconSmall (18 px) in the
+discs, the hotbar and the menu; on a touch screen (last input a touch) it
+stands ScreenMargin above Roblox's thumbstick (TouchGui's resting thumbstick
+ring, or Indicator.TouchClear before the touch controls exist). HudIcons' glass at IconSmall (18 px) in the
 Secondary role (55%), no plate, inside a thin ring (the glass's own stroke)
 that is the tipsy meter: empty sober, full at SPINNING, filling clockwise
 from the top as drinks count and draining as they wear off. Under it a row

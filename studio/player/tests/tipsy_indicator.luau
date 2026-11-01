@@ -85,6 +85,14 @@ test("segment: the first bar starts at the top, bars run clockwise and round the
 	end
 end)
 
+test("bottom: the margin at the HUD scale on a desktop, a margin above the thumbstick on touch", function()
+	local margin, scale, clear, fallback = 16, 1.25, 150, 128
+	near(Rules.bottom(margin, scale, false, clear, fallback), margin * scale, "desktop ignores the thumbstick")
+	near(Rules.bottom(margin, scale, true, clear, fallback), clear + margin * scale, "touch: above the measured stick")
+	near(Rules.bottom(margin, scale, true, nil, fallback), fallback + margin * scale, "touch: above the fallback")
+	near(Rules.bottom(margin, scale, true, -40, fallback), margin * scale, "never under the margin")
+end)
+
 test("lit: empty at 0, full at 1, any amount shows a bar", function()
 	eq(Rules.lit(0, SEGMENTS), 0, "sober")
 	eq(Rules.lit(-1, SEGMENTS), 0, "below 0")
