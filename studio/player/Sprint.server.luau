@@ -8,11 +8,15 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit")) :: any
+-- the modules' types from their static paths; the runtime requires below wait for them by name
+type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
+type SprintNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.SprintNames))
+
+local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit")) :: KitT
 -- the player system's folder in ReplicatedStorage and the names module in it, by their own names (written once here)
 local FOLDER, NAMES_MODULE = "DalbitPlayer", "SprintNames"
 local folder = ReplicatedStorage:WaitForChild(FOLDER)
-local NAMES = require(folder:WaitForChild(NAMES_MODULE)) :: any
+local NAMES = require(folder:WaitForChild(NAMES_MODULE)) :: SprintNamesT
 local S = Kit.Settings
 local C = S.Client
 

@@ -39,20 +39,18 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
-local NAMES_MODULE = "EmoteNames" -- the names module's own name, beside this script
-
 local player = Players.LocalPlayer
 local folder = script.Parent
-local N = require(folder:WaitForChild(NAMES_MODULE)) :: any
-local MODULE, CHARACTER, GUI = N.Module, N.Character, N.Gui
+local N = require("./EmoteNames")
+local CHARACTER, GUI = N.Character, N.Gui
 local emotes = folder:WaitForChild(N.Config)
 local display = ReplicatedStorage:WaitForChild("DalbitDisplay")
-local Wheel = require(folder:WaitForChild(MODULE.Wheel)) :: any
-local EdgeSlot = require(folder:WaitForChild(MODULE.EdgeSlot)) :: any
-local HudText = require(folder:WaitForChild(MODULE.HudText)) :: any
-local EmotePages = require(folder:WaitForChild(MODULE.EmotePages)) :: any
-local ProfileState = require(folder:WaitForChild(MODULE.ProfileState)) :: any
-local DancePlay = require(folder:WaitForChild(MODULE.DancePlay)) :: any
+local Wheel = require("./Wheel")
+local EdgeSlot = require("./EdgeSlot")
+local HudText = require("./HudText")
+local EmotePages = require("./EmotePages")
+local ProfileState = require("./ProfileState")
+local DancePlay = require("./DancePlay")
 
 -- a warning naming the module, once per reason
 local warned: { [string]: boolean } = {}
