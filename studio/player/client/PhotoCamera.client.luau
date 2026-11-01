@@ -397,7 +397,7 @@ end
 local leave: (boolean) -> ()
 -- photo mode is one of the edge panels, one open at a time (EdgeSlot.panel, set below): turning it on closes another
 -- disc's panel, and another disc's panel opening turns it off
-local edge: EdgeSlot.Panel
+local edge
 
 local function frame(dt: number)
 	local camera = workspace.CurrentCamera

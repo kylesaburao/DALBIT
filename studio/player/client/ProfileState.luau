@@ -38,13 +38,13 @@ local V = setmetatable({}, {
 
 local ProfileState = {}
 
-local view: MoonRules.View? = nil
+local view = nil -- a MoonRules.View once a State arrives
 local changedEvent = Instance.new("BindableEvent")
 local shopEvent = Instance.new("BindableEvent")
 ProfileState.changed = changedEvent.Event
 ProfileState.shopAsked = shopEvent.Event
 
-function ProfileState.view(): MoonRules.View?
+function ProfileState.view()
 	return view
 end
 
