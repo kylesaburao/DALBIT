@@ -66,6 +66,7 @@ type Parts = {
 	doorRow: Frame,
 	doorButtons: { DoorButton },
 	hud: LiftGui.Hud,
+	titleText: number,
 	lit: number,
 	current: string?,
 	served: string?,
@@ -324,14 +325,14 @@ local function fit(p: Parts)
 		return
 	end
 	p.laidFor = key
-	local at = LiftGui.place(viewH, size.Y, size.X, p.shownCount, p.numberW, p.nameW, p.hud, D)
+	local at = LiftGui.place(viewH, size.Y, size.X, p.shownCount, p.numberW, p.nameW, p.titleText, p.hud, D)
 	local l = at.layout
 	local pad, chipH, chipPad = D.PanelPadding, D.ChipHeight, D.ChipPaddingX
 	p.uiScale.Scale = at.scale
 	p.panel.Position = UDim2.fromOffset(at.left, at.top)
 	p.panel.Size = UDim2.fromOffset(l.panelW, l.panelH)
 	p.title.Position = UDim2.fromOffset(pad, pad)
-	p.title.Size = UDim2.fromOffset(l.gridW, chipH)
+	p.title.Size = UDim2.fromOffset(l.gridW, l.titleH)
 	p.titleFloor.Position = UDim2.fromOffset(chipPad, 0)
 	p.titleFloor.Size = UDim2.new(1, -2 * chipPad - l.arrowW, 1, 0)
 	p.titleLoading.Position = p.titleFloor.Position
@@ -339,9 +340,9 @@ local function fit(p: Parts)
 	p.arrowCell.Position = UDim2.new(1, -chipPad - l.arrowW, 0, 0)
 	p.arrowCell.Size = UDim2.new(0, l.arrowW, 1, 0)
 	drawArrows(p, l)
-	p.floors.Position = UDim2.fromOffset(pad, pad + chipH + D.SectionGap)
+	p.floors.Position = UDim2.fromOffset(pad, pad + l.titleH + D.SectionGap)
 	p.floors.Size = UDim2.fromOffset(l.gridW, l.floorsH)
-	p.doorRow.Position = UDim2.fromOffset(pad, pad + chipH + D.SectionGap + l.floorsH + D.SectionGap)
+	p.doorRow.Position = UDim2.fromOffset(pad, pad + l.titleH + D.SectionGap + l.floorsH + D.SectionGap)
 	p.doorRow.Size = UDim2.fromOffset(l.gridW, chipH)
 	placeButtons(p, l)
 end
@@ -424,6 +425,7 @@ function LiftHud.new(w: World): Hud
 			SmallBottom = w.cfg(CONFIG.SmallBottom),
 			Side = w.cfg(CONFIG.Side),
 		},
+		titleText = w.kit(LOOK.TitleTextSize), -- the title row's height follows it (LiftGui.layout)
 		lit = w.kit(LOOK.TextPrimaryTransparency), -- the title arrow's transparency at full (the Primary role's)
 		current = nil,
 		served = nil,
