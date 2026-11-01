@@ -17,14 +17,8 @@
 --                                    where no 3D portrait is there (a star whose template is missing); aspect is the
 --                                    face's width over its height, so the head is round
 --   CelebCardFaces.texts(faces) -> { string }   every word on a card's faces, in order
---   CelebCardFaces.grip(cfg, handDepth) -> Grip   the card in the hand (cfg.Card.grip) as moves from the fingers'
---                                    point in the hand's own axes (x right, y up the forearm, z back): { out (studs
---                                    along -z: half handDepth, half the card's thickness and grip.gap, so the card's
---                                    back clears the hand's front), tilt (radians about x, its top leaning toward +z),
---                                    down (studs along the turned card's -y to its centre, away from the arm) }, applied
---                                    in that order, so the tilt pivots at the pinch
 --   CelebCardFaces.Margin            the type's inset from every edge, a share of the face's width
--- Values: Kit.Celeb.Card (size, portrait: the screen's usual box, grip), Kit.Celeb.CardStyles, Kit.Celeb.Living.screen
+-- Values: Kit.Celeb.Card (size, portrait: the screen's usual box), Kit.Celeb.CardStyles, Kit.Celeb.Living.screen
 -- (the screen's glass and ring). Offline tests: studio/services/ServerScriptService/DalbitCeleb/tests/card.luau.
 -- ModuleScript at ReplicatedStorage.DalbitCeleb.CelebCardFaces. Mirror of
 -- studio/services/ReplicatedStorage/DalbitCeleb/CelebCardFaces.luau in the project folder.
@@ -53,7 +47,6 @@ export type Node = {
 }
 export type Faces = { front: { Node }, back: { Node } }
 export type Box = { x: number, y: number, w: number, h: number }
-export type Grip = { out: number, tilt: number, down: number }
 
 -- the node classes and text alignments (CelebCardPaint makes a Frame or a TextLabel; align is an Enum.TextXAlignment)
 CelebCardFaces.Class = table.freeze({ Frame = "Frame", Text = "Text" })
@@ -522,15 +515,6 @@ function CelebCardFaces.texts(faces: Faces): { string }
 		end
 	end
 	return out
-end
-
-function CelebCardFaces.grip(cfg: any, handDepth: number): Grip
-	local g = cfg.Card.grip
-	return {
-		out = handDepth / 2 + cfg.Card.thick / 2 + g.gap,
-		tilt = math.rad(g.tilt),
-		down = cfg.Card.size[2] * g.down,
-	}
 end
 
 return table.freeze(CelebCardFaces)
