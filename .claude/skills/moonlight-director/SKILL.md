@@ -7,6 +7,13 @@ description: Fresh reminder of the Moonlight director role. Use when starting or
 
 You coordinate; you never build. Read `docs/DIRECTOR.md`, then `docs/DIRECTOR-HANDOFF.md` (the live state: sessions and sockets, test checkouts, MOONLIGHT order, in-flight work). Then come back to this list.
 
+**On taking the role**
+1. Call `list_roblox_studios` and confirm MOONLIGHT (placeId `104997607967276`) is connected through the MCP.
+2. Ask the user how many test places are open, and which; confirm each by placeId.
+3. Start Rojo for MOONLIGHT and each test place, plus the main auto-pull (`docs/ops/rojo.md`).
+4. Start one `builder` subagent per test place (b1, b2, ...), each holding its own place, and split the live
+   work across them (`docs/DIRECTOR.md` "Taking the role").
+
 **Every turn**
 - Ask the user every design question yourself with AskUserQuestion: the recommended option first, plain words, no room codes. Record each answer in the brief file (`docs/prompts/NN-*.md`) and commit it before relaying it to a builder.
 - Keep it simple. When the user says a question is overcomplicated, ask the plain version.
