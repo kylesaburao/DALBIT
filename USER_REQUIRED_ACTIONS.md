@@ -19,8 +19,7 @@ Nothing right now.
 
 ## Done
 
-Brief 34 (2026-10-31; ids sent to b3, b4 and b5; Creator column in the user's export: a user account, not the
-DALBIT group).
+Brief 34 (2026-10-31; ids sent to b3, b4 and b5; uploaded under the DALBIT group).
 
 | Animation | Id |
 |---|---|
