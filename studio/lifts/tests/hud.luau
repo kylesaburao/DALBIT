@@ -127,7 +127,7 @@ local NUMBER_W, NAME_W = 28, 90
 local LOADING_W = math.ceil(#HUD.LoadingText * NAME_W / #"SKY GARDEN")
 
 local function at(screen)
-	return LiftGui.place(screen.view, screen.view - TOPBAR, screen.width, FLOORS, NUMBER_W, NAME_W, HUD, D)
+	return LiftGui.place(screen.view, screen.view - TOPBAR, screen.width, FLOORS, NUMBER_W, NAME_W, D.TitleTextSize, HUD, D)
 end
 
 -- ---------------------------------------------------------------- the spacing system
@@ -177,10 +177,11 @@ test("844 x 390: the 2x2 grid; every gap and margin the unit's, MinScale px", fu
 	eq(l.doorW, l.cellW, "a door button as wide as a floor button")
 	eq(l.gridW, 2 * 152 + D.RowGap, "the grid's width")
 	eq(l.panelW, l.gridW + 2 * D.PanelPadding, "the panel's width")
-	eq(l.panelH, 2 * D.PanelPadding + 2 * D.ChipHeight + 2 * D.SectionGap + 2 * D.ChipHeight + D.RowGap,
-		"the panel's height")
+	eq(l.titleH, math.max(D.ChipHeight, D.TitleTextSize), "the title row: the larger of ChipHeight and the title's size")
+	eq(l.titleH % D.Unit, 0, "the title row on the Unit grid")
+	eq(l.panelH, 2 * D.PanelPadding + l.titleH + 2 * D.SectionGap + 3 * D.ChipHeight + D.RowGap, "the panel's height")
 	near(l.panelW * a.scale, 246.4, 1, "the panel's width (px)")
-	near(l.panelH * a.scale, 156.8, 1, "the panel's height (px)")
+	near(l.panelH * a.scale, 170.8, 1, "the panel's height (px)")
 	near(D.RowGap * a.scale, 5.6, 1, "a gap (px)")
 	near(D.ScreenMargin * a.scale, 11.2, 1, "the margin (px)")
 	near(a.left * a.scale, 11.2, 1, "the panel's left edge (px)")
@@ -194,7 +195,7 @@ test("1920 x 1080: one column, centred; every gap and margin the unit's, MaxScal
 	eq(l.rows, FLOORS, "rows")
 	eq(l.doorW, (l.cellW - D.RowGap) / 2, "a door button: half the column less half a gap")
 	near(l.panelW * a.scale, 268.8, 1, "the panel's width (px)")
-	near(l.panelH * a.scale, 436.8, 1, "the panel's height (px)")
+	near(l.panelH * a.scale, 464.8, 1, "the panel's height (px)")
 	near(D.RowGap * a.scale, 11.2, 1, "a gap (px)")
 	near(a.top + l.panelH / 2, a.screenH / 2, 9, "centred in the usable height (units)")
 end)
@@ -215,20 +216,20 @@ local function boxes(screen, where: string)
 	local panel = box(a.left, a.top, l.panelW, l.panelH)
 	inside(panel, scr, D.ScreenMargin, where .. " the panel on the screen")
 	local inner = box(0, 0, l.panelW, l.panelH)
-	local title = box(pad, pad, l.gridW, chipH)
-	local floors = box(pad, pad + chipH + D.SectionGap, l.gridW, l.floorsH)
+	local title = box(pad, pad, l.gridW, l.titleH)
+	local floors = box(pad, pad + l.titleH + D.SectionGap, l.gridW, l.floorsH)
 	local doors = box(pad, floors.y + l.floorsH + D.SectionGap, l.gridW, chipH)
 	for _, b in { { title, "title" }, { floors, "floors" }, { doors, "door row" } } do
 		inside(b[1], inner, pad, where .. " the " .. b[2] .. " in the panel")
 	end
 	eq(doors.y + chipH + pad, l.panelH, where .. " the panel ends PanelPadding under the door row")
 	-- the title's figure and the arrow's glide, ChipPaddingX in from the title's ends and clear of each other
-	local titleRow = box(0, 0, l.gridW, chipH)
-	local figure = box(chipPad, 0, l.gridW - 2 * chipPad - l.arrowW, chipH)
-	local arrowCell = box(l.gridW - chipPad - l.arrowW, 0, l.arrowW, chipH)
-	inside(box(figure.x, figure.y, figure.w, 0), box(chipPad, 0, l.gridW - 2 * chipPad, chipH), 0, where .. " figure")
+	local titleRow = box(0, 0, l.gridW, l.titleH)
+	local figure = box(chipPad, 0, l.gridW - 2 * chipPad - l.arrowW, l.titleH)
+	local arrowCell = box(l.gridW - chipPad - l.arrowW, 0, l.arrowW, l.titleH)
+	inside(box(figure.x, figure.y, figure.w, 0), box(chipPad, 0, l.gridW - 2 * chipPad, l.titleH), 0, where .. " figure")
 	truthy(figure.x + figure.w <= arrowCell.x + EPS, where .. " the figure clear of the arrow")
-	truthy(D.TitleTextSize < chipH, where .. " the figure's text under the title's height")
+	truthy(D.TitleTextSize <= l.titleH, where .. " the figure's text within the title's height")
 	-- the loading word in the figure's place at ChipTextSize (LiftClient), estimated as NAME_W's width a letter
 	truthy(LOADING_W <= figure.w, string.format("%s %s (about %d) fits the figure's %d", where, HUD.LoadingText,
 		LOADING_W, figure.w))

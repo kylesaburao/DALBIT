@@ -178,34 +178,38 @@ Kit.LightColorBlue = rgb(24, 64, 255)
 Kit.LightColorRed = Kit.Palette.LaserRed[2]
 
 -- The house UI kit (docs/ops/rules.md "Screen UI"): every screen UI and every digital display draws its look from
--- these values: black glass, cool-white LED type, flush glass buttons with thin rings, the active option lit. Colours
--- are palette entries' own; a dim or resting state is the same colour at a transparency. Every screen UI's spacing,
--- text sizes and scale are the spacing system below (one Unit and the sizes derived from it); a UI's own Kit block
--- keeps only what is its alone (its columns, its shares of the screen, its timings). Every screen text takes one of
--- the text roles below, through ReplicatedStorage.DalbitPlayer.HudText (studio/player/client/HudText.luau), which
--- also sets every word in LabelFont and in capitals. ServerScriptService.DalbitDisplay.Display publishes every entry as an attribute of
+-- these values (the HUD spec, docs/ui-spec/moonlight-hud/): black glass, cool-white LED type, items and actions as
+-- ringed chips with the active one lit, tabs that own content ringless in one filled track with the selected tab a
+-- solid fill, cancel and dismiss a solid grey fill (never an outline). Colours are palette entries' own; a dim or
+-- resting state is the same colour at a transparency. Every screen UI's spacing, text sizes and scale are the spacing
+-- system below (one Unit and the sizes derived from it); a UI's own Kit block keeps only what is its alone (its
+-- columns, its shares of the screen, its timings). Every screen text takes one of the text roles below, through
+-- ReplicatedStorage.DalbitPlayer.HudText (studio/player/client/HudText.luau), which sets every word in the HUD face
+-- (HudFont) and in capitals; in-world displays (lift displays, tablets, seat labels, boards) set theirs in LabelFont.
+-- ServerScriptService.DalbitDisplay.Display publishes every entry as an attribute of
 -- ReplicatedStorage.DalbitDisplay (a Configuration), so every value here is a Color3, a number or a string; a client
 -- rebuilds a font as Font.new(family, Enum.FontWeight[weight]).
 Kit.Display = {
 	Led = Kit.Palette.LedWhite[2],        -- the LED colour of text, digits, arrows and lit rings: the user's cool white
-	LedDim = 0.5,                         -- transparency over Led of unlit text (a button at rest): reads as off beside
-	                                      -- a lit one and stays legible on the glass
-	LabelFont = "rbxasset://fonts/families/GothamSSm.json", -- the one face of every screen and display text, words
-	                                      -- and digits: the family of the house's sign type (Kit.Detail.SIGN_FONT,
-	                                      -- Enum.Font.GothamMedium); named as a family because an Enum.Font can't be
-	                                      -- rebuilt from an attribute
+	LedDim = 0.5,                         -- transparency over Led of an in-world display's unlit text: reads as off
+	                                      -- beside a lit one and stays legible on the glass
+	LabelFont = "rbxasset://fonts/families/GothamSSm.json", -- the in-world displays' face (lift displays, tablets,
+	                                      -- seat labels, boards), words and digits: the family of the house's sign type
+	                                      -- (Kit.Detail.SIGN_FONT, Enum.Font.GothamMedium); named as a family because an
+	                                      -- Enum.Font can't be rebuilt from an attribute
 	LabelFontWeight = "Medium",           -- SIGN_FONT's weight
 	Glass = Kit.Palette.Water[2],         -- a panel's black glass: the house's dark smoked glass
 	GlassTransparency = 0.15,             -- nearly opaque: a hint of the scene behind, LED text still crisp on it
 	GlassEdge = Kit.Palette.LedWhite[2],  -- a panel's edge line: Led, RingWidth wide
 	GlassEdgeTransparency = 0.7,          -- a faint line that frames the glass without reading as a ring
 	Button = Kit.Palette.Water[2],        -- a button's face: the panel's own glass, so it sits flush
-	ButtonTransparency = 0.5,             -- over a panel it darkens the glass a touch: a flush key, not a raised one
 	Ring = Kit.Palette.LedWhite[2],       -- a button's ring at rest: Led
 	RingTransparency = 0.6,               -- between the edge line and lit: present, never mistaken for lit
 	RingLit = Kit.Palette.LedWhite[2],    -- the lit ring of the selected, queued or active option: full Led
 	RingWidth = 2,                        -- px of a GUI ring and of a panel's edge: a thin line that still reads lit
 	                                      -- on a phone
+	-- px of a hairline: 1 px inner rules, tags and the brass label's frame, finer than a ring
+	Hairline = 1,
 	-- The 3D car panels' door symbols drawn in dots: rows top to bottom, comma-separated, "#" a lit dot (Led) and "."
 	-- none, each dot square: open, two triangles pointing out from a centre bar; close, two pointing in to it
 	DoorOpen = "...#.#.#...,..##.#.##..,.###.#.###.,####.#.####,.###.#.###.,..##.#.##..,...#.#.#...",
@@ -230,6 +234,49 @@ Kit.Display = {
 Kit.Display.InvertField = Kit.Display.Led -- the field: solid cool white
 Kit.Display.InvertInk = Kit.Palette.Black[2] -- digits, dots and words on it: the house's matte black
 Kit.Display.InvertFade = 0.25 -- seconds of the fade: quick enough to read as a switch, slow enough not to flicker
+-- The screen HUD's face, every screen text's (brief 36 answer 3), beside LabelFont: the HUD spec's Montserrat,
+-- Roblox's built-in family, at the spec's weight
+Kit.Display.HudFont = "rbxasset://fonts/families/Montserrat.json"
+Kit.Display.HudFontWeight = "Medium"
+-- A button's face over a panel (brief 36 answer 13): the HUD spec's 85% glass, the panel's own, so a chip reads as
+-- glass by its ring, not by a darker fill
+Kit.Display.ButtonTransparency = Kit.Display.GlassTransparency
+-- The HUD spec's strengths, each a transparency over Led (brief 36): a fill or line at that share of the LED white
+do
+	local D = Kit.Display
+	-- a 1 px inner rule (a divider inside a panel) at 18% (brief 36 answer 13): plain, quieter than a ring
+	D.RuleTransparency = 0.82
+	-- a tab track's and a list box's fill at 6%: a faint well the tabs or rows sit in
+	D.TrackFillTransparency = 0.94
+	-- their border at 10%: just enough to edge the well
+	D.TrackBorderTransparency = 0.9
+	-- cancel and dismiss: a solid grey fill and its border at 16%, plainly a button, never mistaken for lit
+	D.CancelFillTransparency = 0.84
+	-- a highlighted row in a list at 8%: marks the row without outshining its text
+	D.HighlightTransparency = 0.92
+	-- an edge disc's ring under the pointer at 75%: brighter than at rest, short of lit
+	D.HoverRingTransparency = 0.25
+	-- a key cap's ring at 50%: a key hint reads as a key, quieter than a chip's lit ring
+	D.KeyRingTransparency = 0.5
+	-- a text field's ring at 30%: marks where to type without reading as a button
+	D.FieldRingTransparency = 0.7
+	-- a slider's rail: its fill at 8% and its border at 22%, a quiet track under the lit fill and knob
+	D.RailFillTransparency = 0.92
+	D.RailBorderTransparency = 0.78
+	-- a chip's accent fill at 20% (the DANCE panel's playing dance): marks the chip as active under its lit ring
+	D.AccentFillTransparency = 0.8
+	-- an LED strip's glow line at 10% (brief 36 answer 14): fainter than RuleTransparency, a glow, never a divider
+	D.StripGlowTransparency = 0.9
+	-- a list box's scrollbar thumb: its smallest share of the track (the spec's calculations, section 3), so a long
+	-- list's thumb stays a grabbable size
+	D.ScrollThumbMin = 0.12
+	-- the brass in-world label: black Glass at 90% and a Hairline frame in the house's brass
+	D.LabelGlassTransparency = 0.1
+	D.LabelFrame = Kit.Palette.Brass[2]
+	-- seconds of one breath of a disc glowing at rest (MOON's), and of its quicker pulse when something is new
+	D.BreathePeriod = 3.2
+	D.PulsePeriod = 1.6
+end
 -- The lift arrow (brief 26 item 6, the user: "replace the blocky arrow with a more smooth arrow design"): every lift
 -- arrow (the HUD's, the landing and car displays', the call LEDs' and the call buttons') is one solid triangle with
 -- softly rounded corners, drawn by ReplicatedStorage.DalbitLifts.LiftGui (LiftGui.triangle, LiftGui.draw) as GUI
@@ -252,8 +299,9 @@ Kit.Display.CarPulseDim = 0.7 -- the dim end: plainly fading, never gone
 
 -- The spacing system: every screen UI's spacing and box sizes are whole multiples of Unit, px at ReferenceHeight (the
 -- viewport height they are drawn for); each UI scales them together by its UIScale, the viewport's height over
--- ReferenceHeight within MinScale..MaxScale, so every gap keeps its ratio to every other on every screen. Text sizes
--- and hairlines (RingWidth) are not on the grid; a measured width (a chip's longest label) rounds up to Unit.
+-- ReferenceHeight within MinScale..MaxScale, so every gap keeps its ratio to every other on every screen. Text sizes,
+-- hairlines (RingWidth, Hairline), small radii, icons and the HUD spec's few off-grid px are not on the grid; a
+-- measured width (a chip's longest label) rounds up to Unit.
 do
 	local D = Kit.Display
 	D.ReferenceHeight = 720   -- px of viewport height the sizes are drawn for
@@ -276,10 +324,42 @@ do
 	D.CornerRadius = 3 * U    -- a panel's corners; buttons, chips and discs are fully round
 	D.GlyphWeight = U         -- a drawn glyph's bar, as thick as one step: the lift HUD's door symbols (round ended)
 	                          -- and the settings gear's ring
+	-- the HUD spec's components (brief 36; docs/detail-notes/36/hud-components.md), on the grid
+	D.TabHeight = 7 * U -- a tab in its track: shorter than a chip, so the track and its padding stay a chip's height
+	D.TrackPadding = U -- inside a tab track or list box, and between its tabs: one step
+	D.OptionHeight = 8 * U -- a list box's option row: a usable touch target, tighter than a chip
+	D.RowActionWidth = 30 * U -- a row's action button and a stepper: room for the longest action word
+	D.PillSmallHeight = 7 * U -- a small pill (a tag-sized action): a tab's height
+	D.KeyCapSize = 7 * U -- a key cap's side: a tab's height, so a key hint sits in a row of tabs
+	D.TagHeight = 5 * U -- a tag (a short state word on a row): one LabelTextSize line and its inset
+	D.SwitchWidth = 11 * U -- a switch's track
+	D.SwitchHeight = 6 * U
+	D.StripHeight = 7 * U -- an LED strip (a one-line readout): a tab's height
+	D.RailHeight = 3 * U -- a progress or slider rail: a bar that reads at a glance
+	D.TrackRadius = 5 * U -- a tab track's corners: fully round at TabHeight plus its padding
+	D.TagPaddingX = 2 * U -- a tag's text inset from its round ends: tighter than a chip's, as a tag is shorter
+	D.KeyPaddingX = 2 * U -- a key cap's text inset from its sides, for a key wider than KeyCapSize
+	D.PillLargePaddingX = 4 * U -- a large pill's (a toast's) text inset from its round ends: a step past a chip's
+	D.StripPaddingX = 6 * U -- an LED strip's side padding: its readout well in from the strip's ends
+	-- the HUD spec's components, off the grid: a count, the spec's own px and its radii and icons
+	D.OptionRows = 3 -- the rows a list box shows before it scrolls
+	D.ScrollBarWidth = 2 -- px of a list box's scrollbar: the spec's hairline, thin beside the rows
+	D.StepperButtonWidth = 30 -- px of a stepper's minus and plus: the spec's, a touch target inside RowActionWidth
+	D.KeyCapRadius = 6 -- px of a key cap's corners: a key, not a pill
+	D.SwitchThumb = 14 -- px of a switch's thumb: the spec's, inset inside SwitchHeight
+	D.ListRadius = 18 -- px of a list box's corners: the spec's, a step softer than a panel's
+	-- an icon's box, px (brief 36 answer 13: line icons drawn from GUI shapes on a 24 px grid, answer 4), small to
+	-- large, and its line
+	D.IconSmall = 18
+	D.IconMedium = 22
+	D.IconRegular = 26
+	D.IconLarge = 34
+	D.IconStroke = 1.6 -- px of an icon's line on its 24 px grid (brief 36 answer 13)
 	-- the text sizes, px at ReferenceHeight
 	D.ChipTextSize = 14       -- a button's or chip's label: "HANDS-UP WAVE" fits one dance chip
 	D.LabelTextSize = 12      -- headings, readouts and the edge discs' labels
-	D.TitleTextSize = 2 * D.ChipTextSize -- a panel's one large figure (the lift HUD's current floor)
+	D.TitleTextSize = 56 -- a panel's one large figure (the lift HUD's current floor): the HUD spec's big figure (brief 36
+	-- answer 13)
 	D.MessageTextSize = 18    -- a message read at a glance (the staff's announcement banner): between a chip's and a
 	                          -- title's
 	D.ControlTextSize = 24    -- a control that must read over a busy scene with the HUDs hidden (photo mode's overlay):
@@ -292,10 +372,16 @@ Kit.DisplaySpacing = {
 	"ReferenceHeight", "MinScale", "MaxScale", "Unit", "ScreenMargin", "ButtonSize", "ButtonGap", "PanelPadding",
 	"SectionGap", "RowGap", "ChipHeight", "ChipPaddingX", "LabelHeight", "SliderHitHeight", "KnobSize", "CornerRadius",
 	"GlyphWeight", "ChipTextSize", "LabelTextSize", "TitleTextSize", "MessageTextSize", "ControlTextSize",
+	"TabHeight", "TrackPadding", "OptionHeight", "ScrollBarWidth", "RowActionWidth", "PillSmallHeight", "KeyCapSize",
+	"TagHeight", "SwitchWidth", "SwitchHeight", "StripHeight", "RailHeight", "TrackRadius", "OptionRows",
+	"StepperButtonWidth", "KeyCapRadius", "SwitchThumb", "ListRadius", "IconSmall", "IconMedium", "IconRegular",
+	"IconLarge", "IconStroke", "TagPaddingX", "KeyPaddingX", "PillLargePaddingX", "StripPaddingX",
 }
 Kit.DisplayGrid = {
 	"ScreenMargin", "ButtonSize", "ButtonGap", "PanelPadding", "SectionGap", "RowGap", "ChipHeight", "ChipPaddingX",
-	"LabelHeight", "SliderHitHeight", "KnobSize", "CornerRadius", "GlyphWeight",
+	"LabelHeight", "SliderHitHeight", "KnobSize", "CornerRadius", "GlyphWeight", "TabHeight", "TrackPadding",
+	"OptionHeight", "RowActionWidth", "PillSmallHeight", "KeyCapSize", "TagHeight", "SwitchWidth", "SwitchHeight",
+	"StripHeight", "RailHeight", "TrackRadius", "TagPaddingX", "KeyPaddingX", "PillLargePaddingX", "StripPaddingX",
 }
 -- copies the spacing system into a client's Kit block `t`; returns t
 function Kit.displaySpacing(t)
@@ -311,7 +397,9 @@ end
 do
 	local D = Kit.Display
 	D.TextPrimary, D.TextPrimaryTransparency = D.Led, 0
-	D.TextSecondary, D.TextSecondaryTransparency = D.Led, D.LedDim
+	D.TextSecondary = D.Led
+	D.TextSecondaryTransparency = 0.45 -- resting text at 55% (brief 36 answer 8, the spec's own advice): passes AA on
+	-- the glass, plainly quieter than lit
 	D.TextDisabled = D.Led
 	D.TextDisabledTransparency = 0.8 -- past RingTransparency: dimmer than a ring at rest, still legible as a word
 	D.TextInverted, D.TextInvertedTransparency = D.InvertInk, 0
@@ -324,8 +412,9 @@ end
 -- switches its role. Rest: at rest; Lit: the selected, queued or active option; Strong: at rest over a busy scene with
 -- the HUDs hidden (photo mode's keys); Disabled: not available now, as dim as Disabled text.
 -- The plate roles: every glass plate takes one, Glass at Plate<Role>Transparency with its GlassEdge line (RingWidth)
--- at Plate<Role>EdgeTransparency (HudText.plate). Panel: a panel's glass, a hint of the scene behind; Solid: near
--- opaque, behind text read over a busy scene (photo mode's overlay).
+-- at Plate<Role>EdgeTransparency (HudText.plate), in Plate<Role>'s colour. Panel: a panel's glass, a hint of the
+-- scene behind; Solid: near opaque, behind text read over a busy scene (photo mode's overlay), in the spec's photo
+-- plate near-black.
 do
 	local D = Kit.Display
 	D.RingRest, D.RingRestTransparency = D.Ring, D.RingTransparency
@@ -339,6 +428,8 @@ do
 	D.PlateSolidTransparency = 0.05 -- near opaque, so no bright or busy scene shows through the text (GlassTransparency's
 	                                -- hint of the scene is too much behind small type)
 	D.PlateSolidEdgeTransparency = 0.3 -- its GlassEdge line plain on every side, not the faint frame of a panel
+	D.PlatePanel = D.Glass
+	D.PlateSolid = Kit.Palette.PlateBlack[2]
 	D.PlateRoles = "Panel,Solid"
 end
 
