@@ -6046,8 +6046,11 @@ do
 		for i, m in B.Monitors do
 			B.Clearance[name .. "Monitor" .. i] = toBox(m[1], m[2], x0, y0, x1, y1) - reach
 		end
-		for i, q in Plan.CLUB_HAZE or {} do
-			B.Clearance[name .. "Haze" .. i] = toBox(q[1], q[2], x0, y0, x1, y1) - hazeReach
+		local haze = Plan.CLUB_HAZE
+		if haze ~= nil then
+			for i, q in haze do
+				B.Clearance[name .. "Haze" .. i] = toBox(q[1], q[2], x0, y0, x1, y1) - hazeReach
+			end
 		end
 		-- the step forward from the lane, facing the crowd, sweeps x from the spot to the lane at the spot's y
 		for i, m in B.Monitors do
@@ -6064,9 +6067,12 @@ do
 		end
 	end
 	assert(front, "Kit.ClubLife.B2B: no Plan target club DJ (front)")
-	for i, q in Plan.CLUB_HAZE_FLOOR or {} do
-		B.Clearance["haze" .. i] = math.sqrt((front[1] - q[1]) ^ 2 + (B.GapY - q[2]) ^ 2) - hazeReach
-			- Kit.ClubLife.AgentRadius
+	local hazeFloor = Plan.CLUB_HAZE_FLOOR
+	if hazeFloor ~= nil then
+		for i, q in hazeFloor do
+			B.Clearance["haze" .. i] = math.sqrt((front[1] - q[1]) ^ 2 + (B.GapY - q[2]) ^ 2) - hazeReach
+				- Kit.ClubLife.AgentRadius
+		end
 	end
 	for side, gap in B.Clearance do
 		assert(gap >= 0, "Kit.ClubLife.B2B: a DJ's body overlaps the booth's " .. side .. " by " .. -gap)

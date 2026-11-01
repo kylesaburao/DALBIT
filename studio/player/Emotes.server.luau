@@ -13,6 +13,10 @@
 --   puts the glowsticks in the hands of a player who toggles them on, over any dance or none, for everyone to see
 --   (ClubDance.sticks, ServerScriptService.DalbitClub.ClubDance), setting the Player attribute
 --   Kit.Emotes.SticksAttribute true while they are held, till the player toggles them off, dies or leaves;
+--   hands a throw (Sticks with EmoteNames.Sticks.Throw and an aim Vector3) from a living player holding the
+--   glowsticks to the club's owner API (ClubThrow.throw, ServerScriptService.DalbitClub, found by
+--   ReplicatedStorage.DalbitClub's ClubThrowNames), after ThrowRules' checks: a finite aim longer than
+--   ThrowConfig.MinAim, normalised, and no throw within ThrowConfig.Gap of the player's last; the club makes the throw;
 --   shows a JOIN ProximityPrompt (Kit.Emotes.PairPromptName on the picker's HumanoidRootPart, to players within PairRange)
 --   while a player dances the pair offered. A player who triggers it within PairRange + PairSlack is set PairGap in front
 --   of the picker, facing them; both are told (Start) to begin on the server's clock, the picker dancing the first half
@@ -34,15 +38,29 @@ type CatalogueT = typeof(require(ServerStorage.DalbitBuild.Catalogue))
 type EmoteNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.EmoteNames))
 type ClubDanceT = typeof(require(ServerScriptService.DalbitClub.ClubDance))
 
-local build = ServerStorage:WaitForChild("DalbitBuild")
-local Kit = require(build:WaitForChild("Kit")) :: KitT
-local Catalogue = require(build:WaitForChild("Catalogue")) :: CatalogueT
+-- ClubThrow and its names table are b4's and resolved at each throw; their shapes are declared here till they land.
+-- When ReplicatedStorage.DalbitClub.ClubThrowNames and ServerScriptService.DalbitClub.ClubThrow exist, switch these to
+-- typeof(require(ReplicatedStorage.DalbitClub.ClubThrowNames)) and
+-- typeof(require(ServerScriptService.DalbitClub.ClubThrow)).
+export type ClubThrowNamesT = { Module: { ClubThrow: string } }
+export type ClubThrowT = { throw: (player: Player, aim: Vector3) -> boolean }
+
+-- the build's folder and modules, the club's folder (one name in ServerScriptService and ReplicatedStorage) and its
+-- modules this script finds, by their own names (written once here)
+local BUILD, KIT, CATALOGUE = "DalbitBuild", "Kit", "Catalogue"
+local CLUB, CLUB_DANCE, CLUB_THROW_NAMES = "DalbitClub", "ClubDance", "ClubThrowNames"
+
+local build = ServerStorage:WaitForChild(BUILD)
+local Kit = require(build:WaitForChild(KIT)) :: KitT
+local Catalogue = require(build:WaitForChild(CATALOGUE)) :: CatalogueT
 -- the player system's folder in ReplicatedStorage and the names module in it, by their own names (written once here)
 local FOLDER, NAMES_MODULE = "DalbitPlayer", "EmoteNames"
 local folder = ReplicatedStorage:WaitForChild(FOLDER)
 local N = require(folder:WaitForChild(NAMES_MODULE)) :: EmoteNamesT
 local EmoteList = require("./EmoteList")
 local DanceSession = require("./DanceSession")
+local ThrowRules = require("./ThrowRules")
+local ThrowConfig = require("./ThrowConfig")
 local E = Kit.Emotes
 local CHARACTER = N.Character
 
@@ -122,8 +140,8 @@ local function noSticks() end
 -- toggles while they are held
 local function sticks(player: Player): () -> ()
 	local character = player.Character
-	local club = ServerScriptService:FindFirstChild("DalbitClub")
-	local module = if club ~= nil then club:FindFirstChild("ClubDance") else nil
+	local club = ServerScriptService:FindFirstChild(CLUB)
+	local module = if club ~= nil then club:FindFirstChild(CLUB_DANCE) else nil
 	local remove = noSticks
 	if character ~= nil and module ~= nil then
 		remove = (require(module) :: ClubDanceT).sticks(character)
@@ -230,17 +248,86 @@ playing.OnServerEvent:Connect(function(player: Player, key: unknown, pair: unkno
 end)
 
 -- the toggle: on needs a living character; off always goes through
-sticksRemote.OnServerEvent:Connect(function(player: Player, on: unknown)
-	if type(on) ~= "boolean" then
-		warnOnce("a Sticks toggle that is not a boolean is ignored")
-		return
-	end
+local function toggle(player: Player, on: boolean)
 	local who = humanoidOf(player)
 	if on and (who == nil or who.Health <= 0) then
 		warnOnce("a Sticks toggle on from a player with no living character is ignored")
 		return
 	end
 	session:sticks(player, on)
+end
+
+-- the club's ClubThrow module, found by its names table at each throw (nil, warned once, while either is missing)
+local function clubThrow(): ModuleScript?
+	local shared = ReplicatedStorage:FindFirstChild(CLUB)
+	local namesModule = if shared ~= nil then shared:FindFirstChild(CLUB_THROW_NAMES) else nil
+	local server = ServerScriptService:FindFirstChild(CLUB)
+	if namesModule == nil or not namesModule:IsA("ModuleScript") or server == nil then
+		warnOnce("no DalbitClub ClubThrowNames or server folder, so throws are dropped")
+		return nil
+	end
+	local ok, names = pcall(require, namesModule)
+	if not ok then
+		warnOnce("ClubThrowNames failed to load, so throws are dropped: " .. tostring(names))
+		return nil
+	end
+	local module = server:FindFirstChild((names :: ClubThrowNamesT).Module.ClubThrow)
+	if module == nil or not module:IsA("ModuleScript") then
+		warnOnce("no ClubThrow module in ServerScriptService.DalbitClub, so throws are dropped")
+		return nil
+	end
+	return module
+end
+
+-- each player's last throw time (os.clock), cleared when they leave
+local lastThrow: { [Player]: number } = {}
+
+-- the throw: a finite aim of some length, the player's limiter, the glowsticks held and a living character, then the
+-- club makes it
+local function throw(player: Player, aim: unknown)
+	if typeof(aim) ~= "Vector3" then
+		warnOnce("a Sticks throw whose aim is not a Vector3 is ignored")
+		return
+	end
+	local v = aim :: Vector3
+	local x, y, z = ThrowRules.aim(v.X, v.Y, v.Z, ThrowConfig.MinAim)
+	if x == nil or y == nil or z == nil then
+		warnOnce("a Sticks throw whose aim is not finite or not longer than ThrowConfig.MinAim is ignored")
+		return
+	end
+	local now = os.clock()
+	if not ThrowRules.allow(lastThrow[player], now, ThrowConfig.Gap) then
+		warnOnce("a Sticks throw within ThrowConfig.Gap of the player's last is ignored")
+		return
+	end
+	lastThrow[player] = now
+	local who = humanoidOf(player)
+	if player:GetAttribute(E.SticksAttribute) ~= true or who == nil or who.Health <= 0 then
+		warnOnce("a Sticks throw from a player not holding the glowsticks, or with no living character, is ignored")
+		return
+	end
+	local module = clubThrow()
+	if module == nil then
+		return
+	end
+	local ok, err = pcall(function()
+		return (require(module) :: ClubThrowT).throw(player, Vector3.new(x, y, z))
+	end)
+	if not ok then
+		warnOnce("ClubThrow.throw failed: " .. tostring(err))
+	end
+end
+
+-- the Sticks remote: a boolean is the toggle, the Throw verb a throw with its aim, anything else is ignored
+sticksRemote.OnServerEvent:Connect(function(player: Player, first: unknown, aim: unknown)
+	local verb = ThrowRules.verb(first, N.Sticks.Throw)
+	if verb == ThrowRules.VERB.Toggle then
+		toggle(player, first :: boolean)
+	elseif verb == ThrowRules.VERB.Throw then
+		throw(player, aim)
+	else
+		warnOnce("a Sticks event that is neither a boolean toggle nor the Throw verb is ignored")
+	end
 end)
 
 -- each player's connections, disconnected when they leave: their character events, and the current character's Died
@@ -286,6 +373,7 @@ for _, player in Players:GetPlayers() do
 end
 Players.PlayerRemoving:Connect(function(player: Player)
 	session:gone(player)
+	lastThrow[player] = nil
 	local w = watching[player]
 	watching[player] = nil
 	if w ~= nil then
