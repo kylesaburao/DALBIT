@@ -13,6 +13,10 @@
 local ClubRave = require("../client/ClubRave")
 local ClubCues = require("../client/ClubCues")
 local HaloShow = require("../client/HaloShow")
+local ConePlaces = require("../client/ConePlaces")
+local RigCache = require("../client/RigCache")
+local RaveRigNames = require("../client/RaveRigNames")
+local SoundNames = require("../../sound/client/SoundNames")
 
 local planSrc, kitSrc, rigSrc, baseSrc, raveSrc = ...
 assert(planSrc and kitSrc and rigSrc and baseSrc and raveSrc, "run through studio/club/tests/rave.sh (see the header)")
@@ -1488,6 +1492,7 @@ local function new(class: string, name: string, parent: any?, props: { [string]:
 	data[o] = { class = class, name = name, parent = nil, children = {}, attrs = {}, props = props or {} }
 	data[o].AttributeChanged = signal()
 	data[o].DescendantAdded = signal()
+	data[o].Destroying = signal()
 	if parent then
 		o.Parent = parent
 	end
@@ -1512,7 +1517,7 @@ Inst.__index = function(o, k)
 		return d.class
 	elseif k == "Parent" then
 		return d.parent
-	elseif k == "AttributeChanged" or k == "DescendantAdded" then
+	elseif k == "AttributeChanged" or k == "DescendantAdded" or k == "Destroying" then
 		return d[k]
 	elseif d.props[k] ~= nil then
 		return d.props[k]
@@ -1815,6 +1820,7 @@ local function world(opts)
 	local haloModule = HaloShow
 	if opts.violet then
 		haloModule = {
+			RINGS = HaloShow.RINGS,
 			params = HaloShow.params,
 			glow = function(...)
 				local g, v = HaloShow.glow(...)
@@ -1822,10 +1828,19 @@ local function world(opts)
 			end,
 		}
 	end
-	for name, m in { ClubCues = ClubCues, ClubRave = ClubRave, HaloShow = haloModule } do
+	for name, m in {
+		ClubCues = ClubCues,
+		ClubRave = ClubRave,
+		HaloShow = haloModule,
+		ConePlaces = ConePlaces,
+		RigCache = RigCache,
+		RaveRigNames = RaveRigNames,
+	} do
 		local ms = new("ModuleScript", name, club)
 		data[ms].module = m
 	end
+	-- the sound system's names (RaveRig reads the set's Track by them)
+	data[new("ModuleScript", "SoundNames", new("Folder", "DalbitSound", rs))].module = SoundNames
 	-- the rig
 	local building = new("Folder", "Building", new("Folder", "Dalbit", ws))
 	local rig = new("Model", "Rig", new("Folder", "Eclipse", building))
@@ -1933,6 +1948,18 @@ local function run(w, name: string, src: string)
 	local env = setmetatable({
 		game = w.game, workspace = w.ws, script = s,
 		require = function(m)
+			-- a string require ("./Name" a sibling, "../Folder/Name" one in the parent's folder), as Roblox's
+			if type(m) == "string" then
+				local at = s.Parent
+				for part in string.gmatch(m, "[^/]+") do
+					if part == ".." then
+						at = data[at].parent
+					elseif part ~= "." then
+						at = methods.FindFirstChild(at, part)
+					end
+				end
+				m = at
+			end
 			return assert(data[m] and data[m].module, "require " .. tostring(m))
 		end,
 		Instance = {

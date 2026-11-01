@@ -6,7 +6,7 @@
 -- (ClubRig reads them only while it answers RaveRig's ask); by head number the heads' levels, aims and whether each is
 -- white (else the room's colour), by lens the pars' levels and whether each is white; shaft the beams' share of a
 -- head's level, speed the heads' share of their pan and tilt caps, open and openRange their cones' opening (0 the wash
--- .. 1 the burst cone); through a special moment and its ease (ClubRave.moment) accel the heads' acceleration limit in
+-- .. 1 the burst cone), each nil while ClubRig uses its own (RaveRig's cones with Aim off); through a special moment and its ease (ClubRave.moment) accel the heads' acceleration limit in
 -- radians a second a second (ClubRig moves them by ClubRave.slew), and blend the share of each head's aim that is the
 -- bus's (the rest ClubRig's own scan target; nil: all the bus's)
 -- ModuleScript at ReplicatedStorage.DalbitClub.RaveBus. Mirror of studio/club/client/RaveBus.luau in the project folder.
@@ -18,9 +18,9 @@ export type Bus = {
 	pars: { [any]: number },
 	parWhite: { [any]: boolean },
 	shaft: number,
-	speed: number,
-	open: number,
-	openRange: number,
+	speed: number?, -- nil: ClubRig uses its own
+	open: number?, -- nil: ClubRig uses its own
+	openRange: number?, -- nil: ClubRig uses its own
 	accel: number?,
 	blend: number?,
 }
