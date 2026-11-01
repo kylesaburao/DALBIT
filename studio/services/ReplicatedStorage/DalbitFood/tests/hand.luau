@@ -376,24 +376,38 @@ test("intent: the phone flow, tap an item, tap a spot, tap yourself", function()
 	truthy(nothing.act == nil and not nothing.tick, "empty on nothing: silent")
 end)
 
-test("intent: a held glass or bottle onto a full spot does nothing: no act, no tick (answer 138)", function()
-	local drink: Spots.Spot =
-		{ id = "d1", kind = K.Drink, centre = { x = 0, z = 0 }, size = { x = 1, z = 1 }, capacity = 1 }
-	local full = hitOn(nil, drink)
-	full.full = true
-	local glass = HandIntent.press({ kind = I.Glass, utensil = U.None }, full)
-	truthy(glass.act == nil and not glass.tick, "a glass onto a full drink spot: nothing, silent")
-	local bottle = HandIntent.press({ kind = I.Bottle, utensil = U.None }, full)
-	truthy(bottle.act == nil and not bottle.tick, "a bottle onto a full drink spot: nothing, silent")
-	local free = HandIntent.press({ kind = I.Glass, utensil = U.None }, hitOn(nil, drink))
-	truthy(free.act == A.Place and free.id == "d1", "with room: the place")
-	local plate: Spots.Spot =
-		{ id = "p1", kind = K.Plate, centre = { x = 0, z = 0 }, size = { x = 1, z = 1 }, capacity = 1 }
-	local fullPlate = hitOn(nil, plate)
-	fullPlate.full = true
-	local miss = HandIntent.press({ kind = I.Glass, utensil = U.None }, fullPlate)
-	truthy(miss.act == nil and miss.tick, "a spot that never takes it still ticks")
-end)
+test(
+	"intent: a held glass or bottle onto a full spot does nothing; food onto a full spot ticks (answer 138)",
+	function()
+		local drink: Spots.Spot =
+			{ id = "d1", kind = K.Drink, centre = { x = 0, z = 0 }, size = { x = 1, z = 1 }, capacity = 1 }
+		local full = hitOn(nil, drink)
+		full.full = true
+		local glass = HandIntent.press({ kind = I.Glass, utensil = U.None }, full)
+		truthy(glass.act == nil and not glass.tick, "a glass onto a full drink spot: nothing, silent")
+		local bottle = HandIntent.press({ kind = I.Bottle, utensil = U.None }, full)
+		truthy(bottle.act == nil and not bottle.tick, "a bottle onto a full drink spot: nothing, silent")
+		local free = HandIntent.press({ kind = I.Glass, utensil = U.None }, hitOn(nil, drink))
+		truthy(free.act == A.Place and free.id == "d1", "with room: the place")
+		local plate: Spots.Spot =
+			{ id = "p1", kind = K.Plate, centre = { x = 0, z = 0 }, size = { x = 1, z = 1 }, capacity = 1 }
+		local fullPlate = hitOn(nil, plate)
+		fullPlate.full = true
+		local miss = HandIntent.press({ kind = I.Glass, utensil = U.None }, fullPlate)
+		truthy(miss.act == nil and miss.tick, "a spot that never takes it still ticks")
+		local piece = HandIntent.press({ kind = I.Piece, utensil = U.Chopsticks }, fullPlate)
+		truthy(
+			piece.act == A.Place,
+			"food onto a full plate: the Place as before, the server's Spot refusal ticks (138 is drinks)"
+		)
+		local grill: Spots.Spot =
+			{ id = "g", kind = K.Grill, centre = { x = 0, z = 0 }, size = { x = 2, z = 2 }, capacity = 1 }
+		local fullGrill = hitOn(nil, grill)
+		fullGrill.full = true
+		local strip = HandIntent.press({ kind = I.Strip, utensil = U.Tongs }, fullGrill)
+		truthy(strip.act == A.Place, "a strip onto a full grill: the Place as before, its refusal ticks")
+	end
+)
 
 test("intent: grill, pour, feed, dip, cut, wrap and return", function()
 	local grill: Spots.Spot =
