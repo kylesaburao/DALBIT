@@ -645,7 +645,14 @@ local function clientNew(cls, parent)
 	end
 	return o
 end
-local measures = 0 -- HudText.width's calls
+-- HudText.width's calls, all and by text; whether floor 150's texts throw; the client modules' warnings
+local measures, measuredText, fail150, warned = 0, {}, true, {}
+local function warnedOf(part)
+	for _, m in warned do
+		if string.find(m, part, 1, true) then return true end
+	end
+	return false
+end
 local HudText = {
 	new = function(cls, parent, opts)
 		local o = clientNew(cls, parent)
@@ -653,10 +660,13 @@ local HudText = {
 		return o
 	end,
 	text = function(label, text) label.Text = text end,
-	-- the first measure throws (as TextService can), so the HUD's build warns, keeps no list and measures again
+	-- the first measure throws (as TextService can), so the HUD's build warns and measures again; floor 150's texts
+	-- (its chip's words and its figure) throw while fail150 is set, so the HUD gives them up after MeasureTries
 	width = function(text)
 		measures += 1
+		measuredText[text] = (measuredText[text] or 0) + 1
 		if measures == 1 then error("TextService unavailable") end
+		if fail150 and string.sub(text, 1, 3) == "150" then error("TextService unavailable") end
 		return #text
 	end,
 	role = noop,
@@ -713,7 +723,8 @@ local function clientReq(m)
 	if clientLoaded[name] == nil then
 		local f = assert(loadstring(srcs[name], name))
 		setfenv(f, setmetatable({ script = { Parent = clientFolder }, game = clientGame, Instance = { new = clientNew },
-			require = clientReq, workspace = clientWorkspace }, { __index = env }))
+			require = clientReq, workspace = clientWorkspace, warn = function(m) table.insert(warned, m) end },
+			{ __index = env }))
 		clientLoaded[name] = f()
 	end
 	return clientLoaded[name]
@@ -826,13 +837,28 @@ stateAt("151", "Open", nil)
 check(hudGui.Enabled == false, "client: no HUD off the cars")
 player:SetAttribute(L.PlayerAttribute, "ServiceLift")
 frame()
-check(hudGui.Enabled == true and shownFloors() == st:GetAttribute("Floors"), "client: the service car's HUD shows its floors")
-check(measures > 1, "client: the HUD's failed first measure was measured again, the floors served after it")
-local measured = measures
+local tries = L.Hud.MeasureTries
+check(hudGui.Enabled == true and shownFloors() == "", "client: the HUD shows no floors while 150's widths are missing")
+check(measuredText["150"] == tries and warnedOf("given up"),
+	"client: 150's figure tried MeasureTries times (" .. tostring(measuredText["150"]) .. "), then given up with a warning")
+check(warnedOf("keep the last floors"), "client: the held list warned")
+frame()
+check(measuredText["150"] == tries, "client: nothing measured again once given up, while the list stays")
 st:SetAttribute("Floors", "151")
 frame()
 check(shownFloors() == "151", "client: re-laid when the car's floors change (only 151)")
-check(measures == measured, "client: re-laid from the cached widths, nothing measured in the frame")
+check(measuredText["151"] ~= nil and measuredText["151"] >= 1, "client: the first failed measure (" .. tostring(measures)
+	.. " calls) was measured again, 151's widths in")
+fail150 = false
+st:SetAttribute("Floors", "150,151")
+frame()
+frame()
+check(shownFloors() == "150,151" and measuredText["150"] == tries + 1,
+	"client: a later change of the list tries 150's texts afresh, and the floors are served")
+local measured = measures
+st:SetAttribute("Floors", "151")
+frame()
+check(shownFloors() == "151" and measures == measured, "client: re-laid from the cached widths, nothing measured in the frame")
 st:SetAttribute("Floors", table.concat(S.Floors, ","))
 player:SetAttribute(L.PlayerAttribute, nil)
 frame()
