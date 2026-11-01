@@ -25,6 +25,7 @@ export type Guest = {
 	model: Model,
 	root: BasePart,
 	humanoid: Humanoid,
+	animator: Animator,
 	align: AlignOrientation,
 	cfg: any,
 	group: string?,
