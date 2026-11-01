@@ -2,7 +2,7 @@
 -- ECLIPSE's looks as data (phases 6e and 5q): the club's dancers and its DJ (ClubLooks wears them) and the club event's
 -- looks (EventLooks wears them), in NpcLooks' Look shape (skin, the six body scales and Roblox-made catalogue items, each
 -- id beside its catalogue name), with each look's intent: its intended appearance in one line, what its captures are
--- judged against. Pure data: no Roblox API but Color3 for the skins (an Rgb of its channels off Roblox: Skin), so the
+-- judged against. Pure data: no Roblox API but Color3 for the skins (a plain { R, G, B } stand-in off Roblox), so the
 -- offline tests load it.
 --
 --   ClubLookData.DANCER, .DJ, .EVENT  -- the roles: a pit dancer, the DJ (Hina), an event or VIP floor dancer
@@ -27,10 +27,8 @@ ClubLookData.DANCER = "Dancer"
 ClubLookData.DJ = "Dj"
 ClubLookData.EVENT = "Event"
 
--- A skin colour's channels, 0 to 1: what the offline luau CLI holds where Roblox holds a Color3.
+-- A skin colour's channels (Color3's in Roblox, a plain stand-in off it).
 export type Rgb = { R: number, G: number, B: number }
--- A look's skin colour: a Color3 in Roblox, an Rgb offline (both have R, G and B).
-export type Skin = Color3 | Rgb
 -- A Roblox-made catalogue item: its asset id, catalogue name and slot kind (KIND).
 export type Item = { id: number, name: string, kind: string }
 -- A layered shoe pair: its left and right assets.
@@ -54,7 +52,7 @@ export type Build = {
 export type Look = {
 	name: string,
 	role: string,
-	skin: Skin,
+	skin: Rgb,
 	scales: Scales,
 	head: Item,
 	body: Body,
@@ -72,7 +70,7 @@ export type Look = {
 export type Spec = {
 	name: string,
 	role: string,
-	skin: Skin,
+	skin: Rgb,
 	scales: Scales,
 	face: Item,
 	pants: Item?,
@@ -84,13 +82,15 @@ export type Spec = {
 	intent: string,
 }
 
--- a skin colour: Color3.fromRGB in Roblox; in the offline luau CLI (no Color3) a frozen Rgb with Color3's R, G and B
--- channels, which the offline tests read
-local rgb: (number, number, number) -> Skin = if Color3 ~= nil
-	then Color3.fromRGB
-	else function(r: number, g: number, b: number): Skin
-		return table.freeze({ R = r / 255, G = g / 255, B = b / 255 }) :: Rgb
-	end
+-- a skin colour: Color3 in Roblox, its channels off it (the offline tests). Which one depends on where it runs, so
+-- the cast names the shape both share (Rgb's channels).
+local rgb = (
+	if Color3 ~= nil
+		then Color3.fromRGB
+		else function(r: number, g: number, b: number): Rgb
+			return table.freeze({ R = r / 255, G = g / 255, B = b / 255 }) :: Rgb
+		end
+) :: (number, number, number) -> Rgb
 
 -- The item kinds the looks use (NpcLooks' slot kinds: its classic head, face, pants and hair, the body parts' and
 -- the layered and rigid accessories' kinds).
