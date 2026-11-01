@@ -4,7 +4,8 @@
 -- seconds as authored; hit, a one-shot's contact second (start it at the event's time minus hit, so the
 -- hand lands on the event); loop; beats, a loop's beats at the authored 120 BPM (DanceBeats has its
 -- phase, for the club's tempo rule).
-return table.freeze({
+export type Time = { length: number, hit: number?, loop: boolean, beats: number? }
+local times: { [string]: Time } = {
 	DjgLoad = { length = 3, hit = 1.85, loop = false, beats = nil },
 	DjgMixCueA = { length = 0.8, hit = 0.4, loop = false, beats = nil },
 	DjgMixCueB = { length = 0.8, hit = 0.4, loop = false, beats = nil },
@@ -37,4 +38,5 @@ return table.freeze({
 	DjgHandsUp = { length = 2, hit = nil, loop = false, beats = nil },
 	DjgGroove = { length = 2, hit = nil, loop = true, beats = 4 },
 	DjgSway = { length = 2, hit = nil, loop = true, beats = 4 },
-})
+}
+return table.freeze(times) :: { [string]: Time }

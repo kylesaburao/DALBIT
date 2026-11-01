@@ -31,9 +31,6 @@ local Tipsy, SprintRules = D.Tipsy, D.SprintRules
 local C = D.Kit.Npc
 local TIPSY = D.Kit.Food.Tipsy
 
--- the one warning channel of this module
-local say = warn
-
 -- a body (NpcBody's record) with the overlays this module adds
 export type Npc = any
 
@@ -52,7 +49,9 @@ local function tipsyWalk(npc: Npc)
 	local now = os.clock()
 	if npc.walkWarnAt == nil or now - npc.walkWarnAt >= TIPSY.WarnGap then
 		npc.walkWarnAt = now
-		say("Life: " .. tostring(npc.name) .. "'s walk for tipsy level " .. level .. " did not load; it keeps its walk")
+		warn(
+			"Life: " .. tostring(npc.name) .. "'s walk for tipsy level " .. level .. " did not load; it keeps its walk"
+		)
 	end
 end
 
@@ -82,7 +81,7 @@ local function makeBody(look: any, name: string?, group: string, build: any): Np
 		end, S.cfg)
 	end
 	if not npc then
-		say("Life: skipping " .. tostring(name) .. ": " .. tostring(err))
+		warn("Life: skipping " .. tostring(name) .. ": " .. tostring(err))
 		return nil
 	end
 	CollectionService:AddTag(npc.model, C.Tag)
