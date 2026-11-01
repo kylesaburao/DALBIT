@@ -18,10 +18,15 @@
 --                                        -- when every named act is busy)
 --   CelebRules.night(seed, night, cfg)   -- the night's visits, { { at, who } } by at: cfg.PerNight of them, each at
 --                                        -- a fraction of the night in cfg.Window, no named act twice (51)
---   CelebRules.canStart(active, cfg)     -- whether another party may come in: fewer than cfg.Overlap in (57)
---   CelebRules.press(chip, active, cfg, rng) -- a STAFF VISIT chip pressed (70): { action = "Home", party } when its
---                                        -- act is in (a second press sends it home), { action = "Start", who } when it
---                                        -- may come in, { action = "Full" } at the overlap cap
+--   CelebRules.canStart(active, cfg)     -- whether another party may come in: fewer than cfg.Overlap in (57),
+--                                        -- counting only the visits not sent home (home) and not on their way out
+--                                        -- (handle.leaving(), where the house has brought the visit in)
+--   CelebRules.ACTION                    -- press's actions: Start, Home and Full
+--   CelebRules.press(chip, active, cfg, rng) -- a STAFF VISIT chip pressed (70): { action = ACTION.Home, party } when
+--                                        -- its act is in (a second press sends it home), { action = ACTION.Start, who }
+--                                        -- when it may come in, { action = ACTION.Full } at the overlap cap
+--   CelebRules.REASON                    -- the STAFF panel's answers (Kit.Celeb.ReasonText's keys): Started, SentHome,
+--                                        -- Full, Unknown (a key no chip has) and Waiting (a visit waiting for a table)
 --   CelebRules.party(who, cfg, rng)      -- the party (48, 49, 69, 71): { stars, vips, entourage (roles), lobby
 --                                        -- (roles), size }; size (stars, VIPs and entourage) is what counts in the cap,
 --                                        -- the lobby's fans and photographer never do
@@ -80,6 +85,23 @@ local HouseRules = require(if npc then npc.HouseRules else "../../../npc/HouseRu
 -- a who's kinds: cfg.Who weighs them
 local STAR, VIP = "Star", "Vip"
 CelebRules.KINDS = table.freeze({ STAR, VIP })
+
+-- press's actions
+local ACTION = table.freeze({ Start = "Start", Home = "Home", Full = "Full" })
+CelebRules.ACTION = ACTION
+
+-- the STAFF panel's answers: a VISIT press's (the runtime's visit) and a visit waiting for a table
+CelebRules.REASON = table.freeze({
+	Started = "Started",
+	SentHome = "SentHome",
+	Full = "Full",
+	Unknown = "Unknown",
+	Waiting = "Waiting",
+})
+
+-- a visit as canStart counts it (the runtime's record): sent home, or brought in with the house's handle on its party
+export type Handle = { leaving: (() -> boolean)? }
+export type Counted = { act: string, home: boolean?, handle: Handle? }
 
 -- Park-Miller's modulus and multiplier (the minimal standard generator), and a prime folding the night into the seed
 local MODULUS, MULTIPLIER, NIGHT_STRIDE = 2147483647, 48271, 7919
@@ -193,8 +215,23 @@ function CelebRules.night(seed: number, night: number, cfg): { { at: number, who
 	return out
 end
 
+-- whether a visit holds a slot under cfg.Overlap: not sent home and not on its way out
+local function holdsSlot(p: Counted): boolean
+	if p.home == true then
+		return false
+	end
+	local h = p.handle
+	return not (h ~= nil and h.leaving ~= nil and h.leaving())
+end
+
 function CelebRules.canStart(active: { any }, cfg): boolean
-	return #active < cfg.Overlap
+	local n = 0
+	for _, p in active do
+		if holdsSlot(p) then
+			n += 1
+		end
+	end
+	return n < cfg.Overlap
 end
 
 function CelebRules.press(chip, active: { any }, cfg, rng)
@@ -202,21 +239,21 @@ function CelebRules.press(chip, active: { any }, cfg, rng)
 	if act then
 		for _, p in active do
 			if p.act == act then
-				return { action = "Home", party = p }
+				return { action = ACTION.Home, party = p }
 			end
 		end
 	end
 	if not CelebRules.canStart(active, cfg) then
-		return { action = "Full" }
+		return { action = ACTION.Full }
 	end
 	if act then
-		return { action = "Start", who = named(act, cfg, rng) }
+		return { action = ACTION.Start, who = named(act, cfg, rng) }
 	end
 	local busy = {}
 	for _, p in active do
 		busy[p.act] = true
 	end
-	return { action = "Start", who = CelebRules.draw(cfg, rng, busy) }
+	return { action = ACTION.Start, who = CelebRules.draw(cfg, rng, busy) }
 end
 
 -- each role's count drawn from its { min, max }, the roles in order

@@ -11208,7 +11208,8 @@ Kit.Celeb = {
 	Window = { 0.05, 0.55 },            -- when in the night (Kit.Atmosphere.Night, as 0..1 of it) a visit arrives:
 	                                    -- after dusk has settled, early enough that its meal plays out in the dark
 	Who = { Star = 2, Vip = 1 },        -- a visit's kind, weighted: named stars most nights, a VIP now and then (51)
-	Overlap = 2,                        -- celebrity parties in the house at once at most (57)
+	Overlap = 3,                        -- celebrity parties in the house at once at most (57), not counting one sent
+	                                    -- home or on its way out (its slot frees at once)
 	-- where they sit (51): a named star at a lower HWA private room or a terrace grill (zones of Kit.Npc.Zones,
 	-- weighted), often going on to ECLIPSE's VIP booths; an anonymous VIP anywhere, as any party (Kit.Npc.Itineraries).
 	-- Neither takes a table the zone keeps free for players (Kit.Npc.FreeTablesFloor; 69)
@@ -11430,8 +11431,18 @@ Kit.Celeb = {
 		anim = "GuardScan",
 	},
 	-- the visits in, for the STAFF panel's VISIT chips (70): ReplicatedStorage.<folder>.<name> (a Configuration the
-	-- Celeb runtime makes) carries `visiting`, the chip keys of the acts in (a star's id or a group's key), comma-joined
-	State = { folder = "DalbitCeleb", name = "State", visiting = "Visiting" },
+	-- Celeb runtime makes) carries `visiting`, the chip keys of the acts in (a star's id or a group's key), and
+	-- `waiting`, the chip keys of the visits still waiting for a table (a star's id or a group's key, Random for a
+	-- VIP), each comma-joined
+	State = { folder = "DalbitCeleb", name = "State", visiting = "Visiting", waiting = "WaitingTable" },
+	-- the STAFF panel's word for a VISIT press's answer and a visit waiting for a table, by CelebRules.REASON
+	ReasonText = {
+		Started = "STARTED",
+		SentHome = "SENT HOME",
+		Full = "ALL VISIT SLOTS IN USE",
+		Unknown = "UNKNOWN GUEST",
+		Waiting = "WAITING FOR A TABLE",
+	},
 	Random = "RANDOM",                  -- the VISIT row's draw chip's key and /visit's word for it
 }
 -- The STAFF panel's VISIT row (70; SkyPanel, published on SkySync's Panel with the rest): RANDOM then a chip per
@@ -11445,7 +11456,7 @@ do
 	end
 	P.VisitKeys, P.VisitLabels = table.concat(keys, ","), table.concat(labels, ",")
 	local S = Kit.Celeb.State
-	P.VisitFolder, P.VisitName, P.VisitAttribute = S.folder, S.name, S.visiting
+	P.VisitFolder, P.VisitName, P.VisitAttribute, P.WaitingAttribute = S.folder, S.name, S.visiting, S.waiting
 end
 -- CHEF ODA RYU at the pass (74; 6b2 interfaces 13; CelebRuntime's chef): a star with a kitchenChance, once his party
 -- has sat `settle` seconds at his table (on either floor: from the lower one up the monolithic stair, on the navmesh),

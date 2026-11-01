@@ -5,11 +5,14 @@
 -- ServerStorage.<Kit.Celeb.Folder> (made when missing, its events kept when there, so a listener stays connected)
 -- holds the BindableEvents CardGranted (player, starId) and ToastedWith (player, starId) (6b2 interfaces 9, 11).
 --
---   Celeb.visit(key) / Celeb.sendHome(key)   -- the STAFF VISIT row (70): a star's id, "UNBROKEN" or "RANDOM"
+--   Celeb.visit(key) / Celeb.sendHome(key)   -- the STAFF VISIT row (70): a star's id, a group's key or Kit.Celeb.Random;
+--                                            -- visit returns (ok, reason), reason a CelebRules.REASON
 --   Celeb.grant(player, starId, opts)        -- the session's card (interfaces 9)
 --   Celeb.hold(player, starId | nil)         -- a card in the hand, or put away (interfaces 10)
 --   Celeb.interact(player, starId, action)  -- a star prompt's press (52; CelebPrompts makes the prompts)
 --   Celeb.visiting()                         -- the STAFF chips' keys of the acts in (CelebPass publishes them)
+--   Celeb.waitingKeys()                      -- the STAFF chips' keys of the visits waiting for a table (CelebPass
+--                                            -- publishes them)
 --   Celeb.active(), and for the house: waiting, entered, gone, follow, stands, leftLift, fansDue; Celeb.step (the
 --   CelebPass script's pass)
 -- (CelebRuntime's header has each.)
