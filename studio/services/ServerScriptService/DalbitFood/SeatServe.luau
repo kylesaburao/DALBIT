@@ -13,8 +13,10 @@
 --        with one, within reach of the seat): every other piece on its top round the tablet's foot (the Attachment's
 --        height, the casts from SeatTop.Clear over it, clear of the tablet), in sight of the seat.
 --     3. With no top (1), or no tablet within reach (2): the first glass of the rest (FoodRules.handFirst) is laid on
---        the floor beside the seat (its put-back place) and handed to the seat's occupant through Eat.pick, as if they
---        picked it up; when the pick is refused (a full hand) it stays there for them.
+--        the floor beside the seat (its put-back place) and handed to the seat's occupant as if they picked it up: a
+--        player's through Eat.handPick (the hand's pick: a tool out is put away, the glass becomes a carried Tool within
+--        Kit.Food.Tools.Max, brief 37), an NPC's through Eat.pick; when the pick is refused (HANDS FULL, a full hand) it
+--        stays there for them, with a warning naming the reason.
 --     4. Every piece nothing above took, the glass of 3 first: on the open floor beside the seat (FoodRules.seatSpots
 --        at the floor's height: nothing standing there), in sight of the seat, nearest first.
 --     left: the pieces with no room even on the floor, not laid.
@@ -192,6 +194,26 @@ local function add(folder: Instance, seat: Seat, piece, x: number, y: number, z:
 	return entry
 end
 
+-- the glass laid at entry to the occupant's hand (the header's 3): true when it is in their hand
+local function handOver(occupant: Instance, key: string, entry: Instance): boolean
+	local isPlayer = Players:GetPlayerFromCharacter(occupant) ~= nil
+	local ok, picked, why = pcall(function(): (boolean, string?)
+		if isPlayer then
+			return Eat.handPick(occupant, key, entry.Name)
+		end
+		return Eat.pick(occupant, entry)
+	end)
+	local stays = "SeatServe: the glass for " .. occupant.Name .. " stays beside the seat, its pick "
+	if not ok then
+		warn(stays .. "failed: " .. tostring(picked))
+		return false
+	elseif picked ~= true then
+		warn(stays .. "was refused: " .. tostring(why))
+		return false
+	end
+	return true
+end
+
 function SeatServe.lay(key: string, seat: Seat, pieces: { any }): ({ Instance }, Instance?, { any })
 	local laid, left = {}, {}
 	if #pieces == 0 then
@@ -278,10 +300,7 @@ function SeatServe.lay(key: string, seat: Seat, pieces: { any }): ({ Instance },
 		local entry = add(folder, seat, piece, at.x, at.y, at.z, at.yaw)
 		table.insert(laid, entry)
 		if hand and i == 1 and occupant then
-			local ok, picked = pcall(function(): boolean
-				return (Eat.pick(occupant, entry))
-			end)
-			handed = if ok and picked then entry else nil
+			handed = if handOver(occupant, key, entry) then entry else nil
 		end
 	end
 	return laid, handed, left
