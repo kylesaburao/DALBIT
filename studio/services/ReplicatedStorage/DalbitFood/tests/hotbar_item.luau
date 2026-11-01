@@ -1,6 +1,7 @@
--- Offline test of a carried Tool as the hotbar sees it (brief 37 answers 16, 35, 39, 44): the pure modules
+-- Offline test of a carried Tool as the hotbar sees it (brief 37 answers 16, 35, 39, 44, 146): the pure modules
 -- studio/services/ReplicatedStorage/DalbitFood/HotbarItem.luau (a Tool's attributes to a ring item, its name, its
--- fallback glyph) and HotbarRingPath.luau (a ring segment's pieces on screen). Run from the repo root:
+-- fallback glyph, a portion's MENU picture) and HotbarRingPath.luau (a ring segment's pieces on screen).
+-- Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitFood/tests/hotbar_item.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The tests use their
 -- own attribute names and sizes, so the expectations don't move when Kit's are renamed or tuned.
@@ -189,6 +190,31 @@ end)
 
 test("nothing for an empty span", function()
 	eq(#HotbarRingPath.pieces(SIZE, CORNER, WIDTH, 10, 0), 0)
+end)
+
+-- ---------------------------------------------------------------- the slot's picture (answer 146)
+-- the menu's models, as the client's builder hands them out: one per key it knows
+local function menuOf(known: { [string]: string }, asked: { string })
+	return function(key: string): string?
+		table.insert(asked, key)
+		return known[key]
+	end
+end
+
+test("a portion tool's slot shows the MENU model for its item", function()
+	local asked = {}
+	eq(HotbarItem.menuPicture(true, "Japchae", menuOf({ Japchae = "japchae plate" }, asked)), "japchae plate")
+	eq(asked[1], "Japchae", "asked by the Tool's item key")
+end)
+
+test("a whole tool's slot is its own copy: no menu model asked for", function()
+	local asked = {}
+	eq(HotbarItem.menuPicture(false, "Soju", menuOf({ Soju = "soju glass" }, asked)), nil)
+	eq(#asked, 0, "the menu never asked")
+end)
+
+test("a portion tool whose item has no menu model (a wrap) keeps its own copy", function()
+	eq(HotbarItem.menuPicture(true, "Wrap", menuOf({}, {})), nil)
 end)
 
 -- ---------------------------------------------------------------- totals

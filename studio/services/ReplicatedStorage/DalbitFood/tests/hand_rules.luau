@@ -352,6 +352,23 @@ test("holdsFood: the hand's own kinds and the scissors; not a photocard, a forei
 	eq(HandRules.holdsFood(nil, U.Scissors), true, "the scissors")
 end)
 
+-- the hand client's pickable under a ray's hit (HandScene.pickableOf): the hit's ancestors, nearest first, each looked
+-- up in the scene's read pickables, else through the near meat model's slab (TableDetail.live.slabOf)
+test("pickableOf: a grill piece's near meat model finds the piece through its slab", function()
+	local piece = { id = "Piece_7" }
+	local at = { slab = piece }
+	local slabOf = { meat = "slab" }
+	local function viaSlab(node: string): string?
+		return slabOf[node]
+	end
+	eq(HandRules.pickableOf({ "meatPart", "meat", "detailFolder" }, at, viaSlab), piece, "the meat's part")
+	eq(HandRules.pickableOf({ "slab", "grill" }, at, viaSlab), piece, "the slab itself")
+	eq(HandRules.pickableOf({ "tableTop", "booth" }, at, viaSlab), nil, "a part of no pickable")
+	local entry = { id = "Glass_1" }
+	at.glassModel = entry
+	eq(HandRules.pickableOf({ "rim", "glassModel" }, at, viaSlab), entry, "an entry's model, by its nearest ancestor")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("hand_rules: " .. table.concat(failed, ", "))

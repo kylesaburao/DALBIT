@@ -16,6 +16,11 @@
 --                                                             neither: a tablet place's seat) the arm's reach round the
 --                                                             frame's origin
 --   HandAim.clamp(rect, x, z) -> x, z, inside                 the point clamped into the table's area
+--   HandAim.clip(rect, bound) -> Rect?                        rect cut to bound (a long counter's top to the reach round
+--                                                             the seat); nil when they don't meet
+--   HandAim.onTop(top, x, z) -> boolean                       the point lies on the table top (Top: the area a tool's
+--                                                             click counts as the table and the top's glow covers: its
+--                                                             rect, and a round top's circle too); false with no top
 --   HandAim.alpha(dt, t) -> number                            the share of the gap one step of dt closes
 --   HandAim.dipOffset(left, t) -> number                      the dip's depth with `left` seconds of it to go
 --   HandAim.hoverY(under, dipLeft, t) -> number               the hand's height over what is under it
@@ -129,6 +134,34 @@ function HandAim.clamp(rect: Rect, x: number, z: number): (number, number, boole
 	local cx = math.clamp(x, rect.cx - rect.hx, rect.cx + rect.hx)
 	local cz = math.clamp(z, rect.cz - rect.hz, rect.cz + rect.hz)
 	return cx, cz, cx == x and cz == z
+end
+
+-- A circle in the frame: a round top's centre (cx, cz) and radius r.
+export type Circle = { cx: number, cz: number, r: number }
+
+-- The table top: its rect, and for a round top its circle.
+export type Top = { rect: Rect, round: Circle? }
+
+function HandAim.clip(rect: Rect, bound: Rect): Rect?
+	local x0, x1 = math.max(rect.cx - rect.hx, bound.cx - bound.hx), math.min(rect.cx + rect.hx, bound.cx + bound.hx)
+	local z0, z1 = math.max(rect.cz - rect.hz, bound.cz - bound.hz), math.min(rect.cz + rect.hz, bound.cz + bound.hz)
+	if x0 > x1 or z0 > z1 then
+		return nil
+	end
+	return { cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hx = (x1 - x0) / 2, hz = (z1 - z0) / 2 }
+end
+
+function HandAim.onTop(top: Top?, x: number, z: number): boolean
+	if top == nil then
+		return false
+	end
+	local _, _, inside = HandAim.clamp(top.rect, x, z)
+	local round = top.round
+	if not inside or round == nil then
+		return inside
+	end
+	local dx, dz = x - round.cx, z - round.cz
+	return dx * dx + dz * dz <= round.r * round.r
 end
 
 function HandAim.alpha(dt: number, t: Tuning): number
