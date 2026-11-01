@@ -30,6 +30,7 @@ You coordinate; you never build. Read `docs/DIRECTOR.md`, then `docs/DIRECTOR-HA
 **Builders**
 - Builders are your subagents: start each with the Agent tool, `subagent_type: "builder"`, named (b1, b2), in the background; hand later steps with `SendMessage` to its name. Its final message each turn is its step report. If a completion notice arrives without a report, ask for its state.
 - When granting a Play run, say "a new `playtest` subagent" (pinned to Sonnet) and ask which agent ran it.
+- A builder keeps its area until the user asks to replace it (a subagent can't be compacted). Then: it reaches a safe point, updates `docs/builders/<name>.md` and reports; you start a new `builder` with the same name and area from that file (`docs/builders/README.md` "Replacing a builder").
 - Keep every builder busy (the user: "continuous work pipelining"). Never let one wait on another's subagent: give it offline work against agreed names.
 - When a doc rule forces a builder into a costly workaround, put the rule to the user.
 - Every brief that touches Studio says: never change `HttpEnabled`, never load code over HTTP.
