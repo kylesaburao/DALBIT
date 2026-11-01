@@ -4,27 +4,32 @@
 -- as a literal. A module is required by its own name written out (require("./MoonLook")), so
 -- the type checker resolves it; MoonNames.Module lists the modules beside MoonHud only so it can wait for each before it
 -- requires them.
--- Pure Luau: no Roblox API, so the offline tests read it (studio/player/tests/moon.luau).
+-- Pure Luau: no Roblox API, so the offline tests read it (studio/player/tests/moon.luau). Its own names are the
+-- panel's GUI and tabs; the rest re-export PlayerNames' (the player system's shared names), under the keys its readers
+-- use.
 --   MoonNames.Config.<c>   -- the Configurations under ReplicatedStorage.DalbitPlayer the servers publish and MoonHud
---                          -- reads: Moon (Kit.MoonPanel), Events (Kit.Events)
---   MoonNames.Roblox.<n>   -- Roblox's own child names MoonHud waits for (the player's PlayerGui)
+--                          -- reads (PlayerNames.Config): Moon (Kit.MoonPanel), Events (Kit.Events)
+--   MoonNames.Roblox.<n>   -- Roblox's own child names MoonHud waits for (the player's PlayerGui; PlayerNames.Roblox)
 --   MoonNames.Gui.<n>      -- the names the panel gives its own instances: the ScreenGui, the disc, the panel, its
 --                          -- body and the toast
 --   MoonNames.Tab.<t>      -- the panel's tabs (Kit.Profile.Client.Tabs, whose order Kit.MoonPanel.Tabs carries):
 --                          -- MoonHud's renderer for each
 --   MoonNames.Module.<m>   -- the modules beside MoonHud it requires (its own and the shared ones), each waited for
---                          -- before any is required
+--                          -- before any is required (PlayerNames.Module)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonNames. Mirror of studio/player/client/MoonNames.luau in the
 -- project folder.
+local PlayerNames = require("./PlayerNames")
+local MODULE = PlayerNames.Module
+
 local MoonNames = {}
 
 MoonNames.Config = table.freeze({
-	Moon = "Moon",
-	Events = "Events",
+	Moon = PlayerNames.Config.Moon,
+	Events = PlayerNames.Config.Events,
 })
 
 MoonNames.Roblox = table.freeze({
-	PlayerGui = "PlayerGui",
+	PlayerGui = PlayerNames.Roblox.PlayerGui,
 })
 
 MoonNames.Gui = table.freeze({
@@ -44,24 +49,24 @@ MoonNames.Tab = table.freeze({
 })
 
 MoonNames.Module = table.freeze({
-	EdgeSlot = "EdgeSlot",
-	EventsRules = "EventsRules",
-	HudText = "HudText",
-	MoonRules = "MoonRules",
-	ProfileState = "ProfileState",
-	SettingsRules = "SettingsRules",
-	MoonHudState = "MoonHudState",
-	MoonLook = "MoonLook",
-	MoonPanel = "MoonPanel",
-	MoonShopTab = "MoonShopTab",
-	MoonOwnedTab = "MoonOwnedTab",
-	MoonAlbumTab = "MoonAlbumTab",
-	MoonStatsTab = "MoonStatsTab",
-	MoonEventsTab = "MoonEventsTab",
-	MoonToast = "MoonToast",
-	MoonRequests = "MoonRequests",
-	MoonRing = "MoonRing",
-	MoonScroll = "MoonScroll",
+	EdgeSlot = MODULE.EdgeSlot,
+	EventsRules = MODULE.EventsRules,
+	HudText = MODULE.HudText,
+	MoonRules = MODULE.MoonRules,
+	ProfileState = MODULE.ProfileState,
+	SettingsRules = MODULE.SettingsRules,
+	MoonHudState = MODULE.MoonHudState,
+	MoonLook = MODULE.MoonLook,
+	MoonPanel = MODULE.MoonPanel,
+	MoonShopTab = MODULE.MoonShopTab,
+	MoonOwnedTab = MODULE.MoonOwnedTab,
+	MoonAlbumTab = MODULE.MoonAlbumTab,
+	MoonStatsTab = MODULE.MoonStatsTab,
+	MoonEventsTab = MODULE.MoonEventsTab,
+	MoonToast = MODULE.MoonToast,
+	MoonRequests = MODULE.MoonRequests,
+	MoonRing = MODULE.MoonRing,
+	MoonScroll = MODULE.MoonScroll,
 })
 
 return table.freeze(MoonNames)

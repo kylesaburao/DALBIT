@@ -1,4 +1,5 @@
--- Offline tests for the player settings (phase 5q: the pure modules studio/player/client/SettingsRules.luau,
+-- Offline tests for the player settings (phase 5q: the pure modules studio/player/client/SettingsRules.luau with the
+-- server's change and save scheduler,
 -- studio/player/client/MixerGraph.luau and studio/player/client/SettingsNames.luau). Run from the repo root:
 --     luau studio/player/tests/settings.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The settings'
@@ -135,6 +136,48 @@ test("the change gap", function()
 	truthy(SettingsRules.wait(0, 10, 0.25) == 0, "long after: now")
 	near(SettingsRules.wait(10, 10.1, 0.25), 0.15, "inside the gap: its rest")
 	truthy(SettingsRules.wait(-math.huge, 0, 0.25) == 0, "never applied: now")
+end)
+
+-- the server's scheduler, on the tests' own clock and gap
+local GAP = 0.25
+
+test("scheduler: a first change flushes now; one inside the gap waits for its rest, then the latest applies", function()
+	local s = SettingsRules.scheduler()
+	truthy(SettingsRules.queue(s, "Music", 0.5, 10, GAP) == 0, "the first change: now")
+	local applied: { [string]: any } = {}
+	local function apply(name: string, v: any)
+		applied[name] = v
+	end
+	local token = SettingsRules.flush(s, 10, apply)
+	truthy(token ~= nil and applied.Music == 0.5, "flushed: applied, a save due")
+	near(SettingsRules.queue(s, "Music", 0.6, 10.1, GAP) :: number, 0.15, "inside the gap: its rest")
+	truthy(s.waiting, "a flush waits")
+	truthy(SettingsRules.queue(s, "Music", 0.7, 10.2, GAP) == nil, "another change while it waits: no new timer")
+	truthy(SettingsRules.queue(s, "ReduceMotion", true, 10.2, GAP) == nil, "another setting joins the wait")
+	SettingsRules.gapEnded(s)
+	truthy(not s.waiting, "the wait is over")
+	table.clear(applied)
+	local later = SettingsRules.flush(s, 10.25, apply)
+	truthy(applied.Music == 0.7 and applied.ReduceMotion == true, "each setting's latest")
+	truthy(later ~= nil and token ~= nil and later > token, "a new save due")
+	truthy(SettingsRules.flush(s, 10.3, apply) == nil, "nothing queued: no flush, no save due")
+	truthy(SettingsRules.queue(s, "Music", 0.8, 11, GAP) == 0, "after the gap: now again")
+end)
+
+test("scheduler: only the latest save due runs, and only what is unsaved and may be saved", function()
+	local s = SettingsRules.scheduler()
+	truthy(not SettingsRules.takeSave(s, true), "nothing unsaved")
+	SettingsRules.queue(s, "Music", 0.5, 0, GAP)
+	local first = SettingsRules.flush(s, 0, function() end) :: number
+	SettingsRules.queue(s, "Music", 0.4, 1, GAP)
+	local second = SettingsRules.flush(s, 1, function() end) :: number
+	truthy(not SettingsRules.isLatest(s, first), "an earlier save is overtaken")
+	truthy(SettingsRules.isLatest(s, second), "the latest runs")
+	truthy(not SettingsRules.takeSave(s, false), "not loaded from the store: never saved")
+	truthy(SettingsRules.takeSave(s, true), "unsaved and may save")
+	truthy(not SettingsRules.takeSave(s, true), "saved: nothing more")
+	SettingsRules.saveFailed(s)
+	truthy(SettingsRules.takeSave(s, true), "a failed save stays unsaved for the next")
 end)
 
 -- ---------------------------------------------------------------- the panel beside the gear

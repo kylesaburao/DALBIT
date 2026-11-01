@@ -26,15 +26,21 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+-- the shared PlaceNames' type from its static path; the runtime require below waits for it by name
+type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
+
 local WARN = "DalbitPlayer.Settings: " -- this script's warnings start with its name
 
 local folder = script.Parent
+local PlayerNames = require("./PlayerNames")
 local Names = require("./SettingsNames")
 local SettingsRules = require("./SettingsRules")
 local HudText = require("./HudText")
 local EdgeSlot = require("./EdgeSlot")
-local settings = folder:WaitForChild(Names.Config.Player):WaitForChild(Names.Config.Settings)
-local look = ReplicatedStorage:WaitForChild("DalbitDisplay") -- Kit.Display, the house UI kit
+local CONFIG, SHARED = PlayerNames.Config, PlayerNames.Shared
+local PLACE = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
+local settings = folder:WaitForChild(CONFIG.Player):WaitForChild(CONFIG.Settings)
+local look = ReplicatedStorage:WaitForChild(PLACE.Display) -- Kit.Display, the house UI kit
 local function cfg(name: string): any
 	return settings:GetAttribute(name)
 end
@@ -77,7 +83,7 @@ gui.Name = Names.Inst.Gui
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = false -- the screen under the topbar, as the other edge discs' GUIs
 gui.DisplayOrder = cfg("DisplayOrder")
-gui.Parent = player:WaitForChild(Names.Roblox.PlayerGui)
+gui.Parent = player:WaitForChild(PlayerNames.Roblox.PlayerGui)
 
 local function corner(inst: GuiObject, radius: UDim)
 	local c = Instance.new("UICorner")
