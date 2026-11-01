@@ -114,7 +114,7 @@ export type Food = {
 	eat: Act,
 	wrap: (char: Diner, leaf: Entry) -> (boolean, string?),
 	takeWrap: (char: Diner) -> { Entry }?,
-	takePortion: (dish: Entry) -> (),
+	takePortion: (dish: Entry) -> boolean,
 	scrapped: (key: string, spotId: string) -> boolean,
 }
 -- EatDrinks' acts the tools use
@@ -269,7 +269,8 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 	end
 
 	-- the entry a held record becomes: a whole item's own (moved, or a setting's copied); a wrap folded in the hand made
-	-- of its leaf and contents (both go); else made from its dish, whose portion it takes now
+	-- of its leaf and contents (both go); else made from its dish, whose portion it takes now (one an adopt): none
+	-- when the dish has none left
 	local function carriedEntry(owner: any, kind: string, whole: boolean, source: Entry, wrapped: { Entry }?): Entry?
 		if whole then
 			return world.carry(owner, source)
@@ -281,7 +282,10 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 			world.consume(source)
 			return entry
 		end
-		deps.food.takePortion(source)
+		if not deps.food.takePortion(source) then
+			warnOnce("portion" .. kind, "a " .. kind .. " off an emptied dish: nothing is carried")
+			return nil
+		end
 		return world.mint(owner, kind, source)
 	end
 
