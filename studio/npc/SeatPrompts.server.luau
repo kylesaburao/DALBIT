@@ -20,12 +20,12 @@
 --
 -- A seated player sees no sit prompt (brief 28, the user: "when seated, sit down prompt for other seats should not
 -- appear"): each prompt carries the CollectionService tag Kit.Seats.Name, and ReplicatedStorage.DalbitNpcs the attribute
--- Kit.Seats.ClientAttribute with that name, which ReplicatedStorage.DalbitNpcs.SeatClient hides by on each client.
+-- NpcNames.Attr.SitPromptName with that name, which ReplicatedStorage.DalbitNpcs.SeatClient hides by on each client.
 --
 -- A press: the server ignores a player's press within Kit.Seats.Tick of their last, refuses a player already seated
 -- (on any seat: stand up first, as the clients show a seated player no prompt), checks that the seat is offered,
 -- that the player has a live character within Kit.Seats.Distance + Reach of it and is not mid-slide, that a ray from
--- the player's HumanoidRootPart to the prompt's point hits nothing but the bodies (every character, Kit.Seats.BodyFolders)
+-- the player's HumanoidRootPart to the prompt's point hits nothing but the bodies (every character, BODY_FOLDERS)
 -- and the seat's own furniture (SeatPrompt.ignore; collidable parts only), then (no yield
 -- between the check and the sit) Seat:Sit. A
 -- bench seat with no near place to stand (SeatGroups.bench: a booth seat closed by the glass) is sat at its bench's open
@@ -48,6 +48,7 @@
 -- Mirror of studio/npc/SeatPrompts.server.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
@@ -61,13 +62,19 @@ local HostRules = require(DalbitNpcs:WaitForChild("HostRules"))
 
 local S = Kit.Seats
 
+-- the NPCs' shared names (the clients' folder, which Rojo maps, holds them)
+local npcShared = ReplicatedStorage.DalbitNpcs
+local NpcNames = require(npcShared.NpcNames)
+
+-- the Workspace folders of the NPCs' bodies (Life's house, ClubLife's crowd, the street's walkers): left out, with
+-- every player's character, when the bench slide looks for room to stand by a seat (NpcWalk.clear)
+local BODY_FOLDERS = table.freeze({ NpcNames.Inst.DalbitHouse, Kit.ClubLife.CrowdFolder, Kit.Streets.Folder })
+
 -- the bench slide's values: Kit.Npc's, one table for the whole server (NpcWalk keeps each seat's floor points per cfg)
 local cfg = SeatPrompt.benchCfg(Kit.Npc)
 
--- the prompts' name for SeatClient (a seated player sees none), on its folder once Rojo has put it there
-task.spawn(function()
-	game:GetService("ReplicatedStorage"):WaitForChild("DalbitNpcs"):SetAttribute(S.ClientAttribute, S.Name)
-end)
+-- the prompts' name for SeatClient (a seated player sees none), on its folder
+npcShared:SetAttribute(NpcNames.Attr.SitPromptName, S.Name)
 
 local alive = true
 local roots = {} -- index in S.Roots -> { inst, added (its DescendantAdded connection) }
@@ -130,7 +137,7 @@ end
 -- every body (the NPC folders' and every player's character) the slide's room-to-stand check leaves out
 local function bodies()
 	local out = {}
-	for _, name in S.BodyFolders do
+	for _, name in BODY_FOLDERS do
 		local folder = workspace:FindFirstChild(name)
 		if folder then
 			table.insert(out, folder)
@@ -182,10 +189,14 @@ local function sit(player, seat)
 			bench = found
 		else
 			noBench[seat] = true
-			warn("SeatPrompts: bench for " .. seat:GetFullName() .. " (sat on directly from now on): " .. tostring(found))
+			warn(
+				"SeatPrompts: bench for " .. seat:GetFullName() .. " (sat on directly from now on): " .. tostring(found)
+			)
 		end
 	end
-	local from = if bench and SeatPrompt.pathFree(bench.path, humanoid, HostRules.isPlayerHold) then bench.from else seat
+	local from = if bench and SeatPrompt.pathFree(bench.path, humanoid, HostRules.isPlayerHold)
+		then bench.from
+		else seat
 	from:Sit(humanoid)
 	if from == seat then
 		return

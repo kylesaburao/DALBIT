@@ -2,14 +2,17 @@
 -- A party's arrival (6b3-L, the Life split): its guests built, a lift called up from the street (Lifts.arrive, the
 -- ticket's ready and open), each guest set on its spot in the car and entering, the doors opened once everyone is in;
 -- then out of the lift to the host desk's greeting spot for the bow (or straight on where its venue has no host, its
--- fans to their places). The party carries arrival (its ticket), entered, greetWalk.
+-- fans to their places). A visit's bodyguards follow its leader there and stand in rows of their own behind the rest
+-- (HouseRules.guardsBehind), so none stands on another member's place. The party carries arrival (its ticket),
+-- entered, greetWalk.
 --
 --   LifeArrive.arriveThread(p)    -- the lift up (arrive) in a pcall: if it errors, every guest not yet in the house
 --                                 -- fails and the party goes on with the rest
 --   LifeArrive.arriveStep(p, now) -- the Arrive state's step: removed if not out of the lift by ArriveLimit, then the
 --                                 -- greeting walk and its verdict (RegroupWait)
 --   LifeArrive.inArrivalCar(p)    -- whether any of its guests still stands in its arrival's car (the ticket's aboard)
--- Kit values: Kit.Npc (Venues, LiftWait, StreetFloor, ArriveEntryWait, Tick, ArriveLimit, SpotReach, RegroupWait).
+-- Kit values: Kit.Npc (Venues, LiftWait, StreetFloor, ArriveEntryWait, Tick, ArriveLimit, SpotReach, RegroupWait,
+-- PartyGap, PartyRow).
 -- Mirror of studio/npc/LifeArrive.luau in the project folder.
 
 local DalbitNpcs = script.Parent
@@ -25,15 +28,15 @@ local LifeWalkers = require(DalbitNpcs.LifeWalkers) :: any
 
 local Kit, Machine = D.Kit, D.Machine
 local NpcWalk = D.NpcWalk
+local HouseRules = D.HouseRules
 local Lifts = D.Lifts
 local C = Kit.Npc
 local Want, What, Event = N.Want, N.What, N.Event
-local SNAP_ABOVE = LifeGeo.SNAP_ABOVE
+local SNAP_ABOVE, floorPoint = LifeGeo.SNAP_ABOVE, LifeGeo.floorPoint
 local celeb = LifeLinks.celeb
 local greetAt, greetDir, POSTS = LifePlaces.greetAt, LifePlaces.greetDir, LifePlaces.POSTS
 local finishArrival = LifeParties.finishArrival
 local setWants, verdict = LifeParties.setWants, LifeParties.verdict
-local standing = LifeParties.standing
 local guestThread = LifeWalkers.guestThread
 
 -- a party (Machine's record), a guest, a server and a want: loose records many Life modules add fields to
@@ -144,6 +147,31 @@ local function arriveThread(p: Party)
 	end
 end
 
+-- the greeting walk: each member onto its place round the greeting spot, the bodyguards (following the leader there)
+-- on theirs behind the rest; places by member, so a guest removed from the party never shifts another's
+local function greetWants(p: Party): (Member, number) -> WantRecord
+	local guards: { boolean } = {}
+	for k, m in p.members do
+		guards[k] = m.guard == true
+	end
+	local places = HouseRules.guardsBehind(guards, greetAt, greetDir, C.PartyGap, C.PartyRow)
+	local at: { [Member]: any } = {}
+	for k, m in p.members do
+		at[m] = floorPoint(places[k], POSTS.HostDesk.floor)
+	end
+	local function greetWant(m: Member): WantRecord
+		return {
+			kind = Want.Walk,
+			points = { at[m] },
+			reach = C.SpotReach,
+			reset = true,
+			face = S.hostPost.at,
+			what = What.Greet,
+		}
+	end
+	return Visit.withGuards(p, greetWant, greetWant)
+end
+
 local function arriveStep(p: Party, now: number)
 	-- not out of the lift by ArriveLimit (Arrive is the party's first state, so since is its start): failed and removed
 	if now - p.since >= C.ArriveLimit then
@@ -182,21 +210,7 @@ local function arriveStep(p: Party, now: number)
 	end
 	if not p.greetWalk then
 		p.greetWalk = true
-		local pts = standing(greetAt, greetDir, #p.members, POSTS.HostDesk.floor)
-		setWants(
-			p,
-			Visit.withGuards(p, function(_, k)
-				return {
-					kind = Want.Walk,
-					points = { pts[k] },
-					reach = C.SpotReach,
-					reset = true,
-					face = S.hostPost.at,
-					what = What.Greet,
-				}
-			end),
-			true
-		)
+		setWants(p, greetWants(p), true)
 		return
 	end
 	local v = verdict(p, now, C.RegroupWait)
