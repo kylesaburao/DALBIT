@@ -65,6 +65,11 @@ copied per area. Shared components live in one place, b3's (below); others use t
 18. **The table tablet stays sideways** (the user, 2026-11-01): the spec's content laid out to fit the existing
     landscape screen, the brass frame drawn on its SurfaceGui. Runtime only, no build turn.
 20. **Drone STOP is built** (the user, 2026-11-01): the staff panel's STOP ends a running drone show early (b5).
+22. **Menu fit** (the user, 2026-11-01): on short screens YOUR ORDERS shrinks first, down to one scrolling line;
+    if the panel is still too tall, the order bar's progress rails fold into its counter words. Desktop always keeps
+    at least one whole card row.
+23. **Long dish names shrink to fit one row** (the user, 2026-11-01): a card's name text gets smaller just enough to
+    fit its card, never below the 12 px floor; one row always, never wrapped.
 21. **Notes taken by builders, kept unless the user objects:** the shop's staff row reads FOR STAFF (b2); SPEED's
     notches sit only at the slider's stops 0.5X, 1X, 1.5X, 2X, not the spec's seven (b4).
 
