@@ -12279,8 +12279,9 @@ Kit.Celeb = {
 		-- top leans back toward the holder, the front turned up to a standing viewer's eyes
 		grip = { part = "RightHand", r6 = "Right Arm", attachment = "RightGripAttachment", gap = 0.05, down = 0.4,
 			tilt = 15 },
-		portrait = { 0.62, 0.48 },      -- the portrait's box on the front, a share of the face (width, height): the
-		                                -- card's subject, room under it for the name and the signature
+		portrait = { 0.62, 0.48 },      -- the screen's usual box on the front (the living portrait's; each motif lays
+		                                -- its own round it, CelebCardFaces.screen), a share of the face (width,
+		                                -- height): the card's subject, room under it for the name and the signature
 	},
 	-- each card's art (58, 65), by CardStyles key: the cards' own colours as plain Color3 (brief 23 answer 10: the
 	-- card art keeps its own colours, outside the frozen Palette; nothing but the cards reads them), each with why;
@@ -12634,6 +12635,85 @@ end
 -- the meeting's toast's animation as builder2's Toast.start takes it (opts.anim: an id): ToastAnim's in Kit.Npc.Anim
 Kit.Celeb.ToastId = Kit.Npc.Anim[Kit.Celeb.ToastAnim]
 assert(type(Kit.Celeb.ToastId) == "number", "Kit.Celeb.ToastAnim: no id in Kit.Npc.Anim")
+-- The living photocards (docs/DIRECTOR-HANDOFF.md "Next session's scope", the user's answers 1-15): the card's front is
+-- a glass screen showing the star's 3D look, head and shoulders, moving gently in a signature pose. The server
+-- publishes each star's rig as a template (DalbitCeleb.CelebPortraits); the clients' LivingCard shows it in the card's
+-- screen (CelebCardFaces.screen), in the held card and in the MOON album. Read by DalbitCeleb's server and clients; no
+-- Build or context constructor reads it.
+Kit.Celeb.Living = {
+	-- the screen on the card's front (6: the card's design is the screen's frame): the style's own stock behind the
+	-- person at alpha (transparency: a glass pane, a little of the card's motif through it) and a ring in its ink,
+	-- `ring` a share of the face's width
+	screen = { alpha = 0.15, ring = 0.006 },
+	silhouette = 0.4, -- the drawn head and shoulders' transparency in the screen while a star's template is missing
+	-- the head-and-shoulders crop (2) by MenuCardLayout's framing (the MENU cards' math): the box from the head's top to
+	-- `foot` of the UpperTorso's height under its top (the shoulders and the chest's top), the UpperTorso's width
+	-- across; the sphere round it fills Fill of the view's narrower half-angle, the camera Pitch degrees above level
+	-- with a FieldOfView-degree lens (the MENU cards')
+	foot = 0.6,
+	FieldOfView = Kit.Food.Menu.Card.FieldOfView,
+	Fill = 1,
+	Pitch = 5, -- a little above level: an idol photocard's straight-on look
+	-- the tilt (5, 14): degrees the view swings round the person each way as the card turns to the viewer or the
+	-- cursor moves across an album card, the shimmer following it
+	tilt = 25,
+	-- degrees round from a star's front its still view stands, where its pose reads better turned (0 where absent):
+	-- HAN SEOAH's look back over the shoulder (12) is held to a small turn in the rig, so the view deepens it
+	yaw = { han_seoah = -15 },
+	-- the glass shimmer (5): a pale band across the screen at `rotation` degrees, `width` a share of the screen, its
+	-- alpha (transparency) at the band's middle; it crosses `travel` of the screen from one end of the tilt to the other
+	shimmer = { color = Kit.Palette.LedWhite[2], alpha = 0.75, width = 0.3, rotation = 35, travel = 1.2 },
+	-- the screen's light: soft ambient and a key light from the viewer's upper left, so the face reads under any card
+	light = { ambient = rgb(150, 150, 160), color = rgb(255, 250, 240), direction = Vector3.new(-1, -1, -1) },
+	-- held cards (8, 15): those within `radius` studs of the camera move, at most `cap` at once (the nearest), the rest
+	-- hold their pose; `gap` seconds between the choices
+	radius = 40,
+	cap = 4,
+	gap = 0.5,
+	-- the blink (9, 13): a closed-eye face for `shut` seconds every `every` seconds ({ min, max }, drawn each time), only
+	-- for a look with a closed-eye face (its template's CelebNames.Attr.ClosedFace)
+	blink = { every = { 3, 6 }, shut = 0.15 },
+	-- each star's pose (12), an animation name of studio/anim/anims/sets/portraits.py (uploaded from
+	-- studio/anim/out/portraits): looped, a breath and a small shift within the pose
+	Portraits = {
+		unbroken_ira = "PortraitFingerHeart",
+		unbroken_gaeul = "PortraitCheekV",
+		unbroken_haneul = "PortraitChinRest",
+		unbroken_kaede = "PortraitHeartOverhead",
+		unbroken_suzu = "PortraitHeldWave",
+		han_seoah = "PortraitLookBack",
+		glitch_moon = "PortraitHeadsetFist",
+		lena_kwon = "PortraitHelmetCarry",
+		mara_jung = "PortraitHandOnHip",
+		oda_ryu = "PortraitArmsCrossed",
+		hexa = "PortraitHeadphoneHand",
+	},
+	-- each pose's uploaded id (USER_REQUIRED_ACTIONS.md once uploaded); 0 until then: the person stands at rest pose,
+	-- still, and the client warns once
+	Anim = {
+		PortraitFingerHeart = 0,
+		PortraitCheekV = 0,
+		PortraitChinRest = 0,
+		PortraitHeartOverhead = 0,
+		PortraitHeldWave = 0,
+		PortraitLookBack = 0,
+		PortraitHeadsetFist = 0,
+		PortraitHelmetCarry = 0,
+		PortraitHandOnHip = 0,
+		PortraitArmsCrossed = 0,
+		PortraitHeadphoneHand = 0,
+	},
+	-- the server's portrait templates: the house's looks module (ServerScriptService.<folder>.<module>, its build);
+	-- `tries` builds of a star before it is skipped with a warning, `retry` seconds apart
+	looks = { folder = Kit.Celeb.Kitchen.modules.folder, module = "HouseLooks" },
+	tries = 3,
+	retry = 2,
+}
+for id in Kit.Celeb.Stars do
+	local name = Kit.Celeb.Living.Portraits[id]
+	assert(name ~= nil, "Kit.Celeb.Living.Portraits: no pose for " .. id)
+	assert(Kit.Celeb.Living.Anim[name] ~= nil, "Kit.Celeb.Living.Anim: no id entry for " .. name)
+end
 
 
 -- ======== phase 6b2, the lower bars' tablets and the champagne tower (brief 23 items 3 and 5) ========

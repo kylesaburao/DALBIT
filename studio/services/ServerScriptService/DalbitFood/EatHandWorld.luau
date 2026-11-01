@@ -5,7 +5,7 @@
 --
 --   EatHandWorld.install(world, m)   adds actor, entryOf, liftFacts, nearestFree, spotInfo, standing, landing, holdTool,
 --       holdCarried (an entry carried whole on the utensil: Held, its holder EatHeldModel's, the morsel on the pair),
---       mintPiece, pieceOf, isHeld, moveEntry, layEntry, setHand and positionOf (EatHand.HandWorld); m: { V (Kit.Food.Eat),
+--       mintPiece, pieceOf, isHeld, moveEntry, layEntry, setHand, positionOf and distanceTo (EatHand.HandWorld); m: { V (Kit.Food.Eat),
 --       A (Kit.Food.Detail.Attr), Kit, Tables, Grill, TableItems, Hand, Spots }
 -- An entry laid from a dish (a morsel, a side or a leaf on a plate) carries its Hand.ITEM kind as Hand.ENTRY.Item and
 -- as its FoodKind, its dish's FoodItem and Food, and the spot it stands on; its recipe is EatNames.RECIPE's for its kind.
@@ -185,6 +185,12 @@ function EatHandWorld.install(world: any, m: any)
 
 	function world.positionOf(at: any): any
 		return if isType(at, "CFrame") then at.Position else at
+	end
+
+	function world.distanceTo(char: Inst, at: any): number?
+		local root = if char ~= nil then char.PrimaryPart or char:FindFirstChild(EatNames.RIG.Root) else nil
+		local p = if at ~= nil then world.positionOf(at) else nil
+		return if root ~= nil and p ~= nil then (root.Position - p).Magnitude else nil
 	end
 end
 

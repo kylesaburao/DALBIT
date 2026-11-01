@@ -6,9 +6,11 @@
 -- list box (HudTracks.list, 3 rows, track titles kept in their own case with HudText.Keep.Track) of the zone's list in
 -- force (ReplicatedStorage.SoundSync's List_<zone>, its items replaced as it changes: the event mode swaps it), each
 -- by its title (the Panel's TrackTitles), the playing one (Track_<zone>) selected with PLAYING, or PAUSED, on its right
--- and scrolled to when it changes (PanelLayout.music). Each asks the sky server on SkySync's Request for ("Music",
--- "<zone> <verb>"), a row ("Music", "<zone> Pick <key>"); the sky server hands it to the sound's playlists. A rule
--- stands between two zones' sections. SKIP lights for nothing.
+-- and kept in view on every refresh (PanelLayout.music; PanelLayout.keepInView: a scroll that leaves it in the box
+-- stays, else the box scrolls the least that brings it in; before the box is laid out HudTracks.scrollTo places it
+-- the same way). Each asks the sky server on SkySync's Request for ("Music", "<zone> <verb>"), a row ("Music",
+-- "<zone> Pick <key>"); the sky server hands it to the sound's playlists. A rule stands between two zones' sections.
+-- SKIP lights for nothing.
 --   PanelMusic.new(ui, parent, titles, changed) -> PanelUi.Section
 --     ui: PanelUi's kit; parent: the panel's list; titles: the Panel's TrackTitles Configuration (each track's title by
 --     key); changed: the panel's refresh, called when SoundSync arrives, on each change of its attributes and after a
@@ -27,14 +29,12 @@ local PanelMusic = {}
 
 local WORD_SEPARATOR = " " -- between the words of a music request, and of a zone's heading
 
--- a zone's section: its heading's state label, its PAUSE half, its list box, the list's keys in order, the playing
--- key last scrolled to, its pause
+-- a zone's section: its heading's state label, its PAUSE half, its list box, the list's keys in order, its pause
 type Zone = {
 	now: TextLabel,
 	hold: PanelUi.Chip,
 	list: PanelUi.List,
 	keys: { string },
-	shown: string?,
 	paused: boolean,
 }
 
@@ -68,7 +68,7 @@ local function zoneOf(ui: PanelUi.Ui, parent: Instance, zone: string, label: str
 		end,
 	})
 	ui.place(list.root)
-	z = { now = now, hold = hold, list = list, keys = {}, shown = nil, paused = false }
+	z = { now = now, hold = hold, list = list, keys = {}, paused = false }
 	return z
 end
 
@@ -107,7 +107,6 @@ function PanelMusic.new(ui: PanelUi.Ui, parent: Instance, titles: Instance, chan
 		local z = rows[zone]
 		local keys = if soundSync ~= nil then soundSync:GetAttribute(LIST .. zone) else nil
 		z.keys = if type(keys) == "string" and keys ~= "" then string.split(keys, SoundNames.ListSeparator) else {}
-		z.shown = nil
 		tracks.items(
 			z.list,
 			PanelLayout.music(z.keys, titleOf, nil, false, PanelUi.WORDS, v.MusicPause, v.MusicResume).items
@@ -131,18 +130,31 @@ function PanelMusic.new(ui: PanelUi.Ui, parent: Instance, titles: Instance, chan
 		changed()
 	end)
 
-	-- each zone's playing row (scrolled to when it changes), its PAUSE half and its heading's state
+	-- the zone's current (playing or paused) row kept in view: the box's scroll stays while the row stands in it, else it
+	-- scrolls the least that brings the row in; before the box is laid out (no scroll range yet) HudTracks places it
+	local function keepInView(z: Zone, index: number)
+		local s = z.list.scroller
+		local span = s.AbsoluteCanvasSize.Y - s.AbsoluteWindowSize.Y
+		if span <= 0 then
+			tracks.scrollTo(z.list, index)
+			return
+		end
+		local y = PanelLayout.keepInView(index, z.list.rows, #z.list.items, s.CanvasPosition.Y, span)
+		if y ~= nil then
+			s.CanvasPosition = Vector2.new(0, y)
+		end
+	end
+
+	-- each zone's current row (kept in view), its PAUSE half and its heading's state
 	local function refresh()
 		for zone, z in rows do
 			z.paused = soundSync ~= nil and soundSync:GetAttribute(PAUSED .. zone) == true
 			local track = if soundSync ~= nil then soundSync:GetAttribute(TRACK .. zone) else nil
 			local view = PanelLayout.music(z.keys, titleOf, track, z.paused, PanelUi.WORDS, v.MusicPause, v.MusicResume)
 			tracks.choose(z.list, view.selected, view.rowState)
-			local playing = if type(track) == "string" then track else nil
-			if view.selected ~= nil and playing ~= z.shown then
-				tracks.scrollTo(z.list, view.selected)
+			if view.selected ~= nil then
+				keepInView(z, view.selected)
 			end
-			z.shown = playing
 			ui.hudChips.text(z.hold, view.hold)
 			ui.hudChips.state(z.hold, if view.holdLit then ui.names.State.Lit else ui.names.State.Rest, ui.fade)
 			local h = view.heading
