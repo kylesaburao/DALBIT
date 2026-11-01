@@ -5,7 +5,9 @@
 --   SeatPoses.Ids[pose]       -- each pose's uploaded animation id (the user's uploads of SeatPoseNames.Upload[pose]);
 --                                a pose whose id is 0 shows dimmed and doesn't play
 --   SeatPoses.Order           -- the poses in the wheel's order (SeatPoseNames.Pose keys)
---   SeatPoses.Labels[pose]    -- each pose's word on the wheel (upper case, Kit.Display's screen text)
+--   SeatPoses.Labels[pose]    -- each pose's full name (upper case, Kit.Display's screen text)
+--   SeatPoses.Short[pose]     -- a pose's shorter name on the wheel's chip, where it has one (the user's, 2026-11-01:
+--                                the full name doesn't fit the chip on one row at the Label size); else its Labels name
 --   SeatPoses.PageLabel       -- the pose page's name on the wheel's hub
 --   SeatPoses.FadeSeconds     -- seconds a pose takes to blend in and out
 --   SeatPoses.AssetPrefix     -- the content prefix an id goes after in an AnimationId
@@ -18,6 +20,7 @@ export type Config = {
 	Ids: { [string]: number },
 	Order: { string },
 	Labels: { [string]: string },
+	Short: { [string]: string },
 	PageLabel: string,
 	FadeSeconds: number,
 	AssetPrefix: string,
@@ -36,6 +39,10 @@ local SeatPoses: Config = table.freeze({
 		[P.CrossLegs] = "CROSS LEGS",
 		[P.ChinRest] = "CHIN ON HAND",
 		[P.ArmOverBack] = "ARM OVER BACK",
+	}),
+	Short = table.freeze({
+		[P.ChinRest] = "CHIN REST",
+		[P.ArmOverBack] = "ARM BACK",
 	}),
 	PageLabel = "POSES",
 	FadeSeconds = 0.4,

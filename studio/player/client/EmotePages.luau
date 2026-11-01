@@ -2,6 +2,7 @@
 -- The emote wheel's pages and the DANCE panel's tabs from the published emotes (Kit.Emotes; ReplicatedStorage.DalbitPlayer.
 -- Emotes' List, Groups and DanceTabs, EmoteList's slices): pure Luau on plain tables, so EmoteWheel and DanceHud
 -- split the list with it and the offline tests (studio/player/tests/wheel.luau, studio/player/tests/dance.luau) drive it.
+-- EmotePages.wheelName(slice, shortNames) is the name a wheel chip shows.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.EmotePages. Mirror of studio/player/client/EmotePages.luau in the
 -- project folder.
 local EmotePages = {}
@@ -25,6 +26,19 @@ function EmotePages.split(list: { Slice }, groups: { Group }): { Page }
 		table.insert(pages, { group = group, slices = slices })
 	end
 	return pages
+end
+
+-- A slice's name on a wheel chip: its own short name (a pose's, SeatPoses.Short), else `shortNames`' entry for its
+-- anim key or default emote (Kit.Emotes.ShortNames: a MOON emote's, whose full name the shop keeps), else its name.
+function EmotePages.wheelName(slice: Slice, shortNames: { [string]: string }): string
+	local own = slice.short
+	if type(own) == "string" then
+		return own
+	end
+	local key = if slice.key ~= nil then slice.key else slice.emote
+	local short = if type(key) == "string" then shortNames[key] else nil
+	local name: string = slice.name
+	return if short ~= nil then short else name
 end
 
 -- The pair entry among the pages' slices (the one with a partner half), or nil when none is there.
