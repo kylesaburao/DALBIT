@@ -23,26 +23,25 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
--- the names other systems own (the shared Kit's folder and module, the house UI kit's folder); the rest are SprintNames'
-local OTHERS = table.freeze({
-	Shared = "DalbitShared",
-	Kit = "Kit",
-	Display = "DalbitDisplay",
-})
--- the shared Kit's type from its static path; the runtime require below waits for it by name
+-- the shared modules' types from their static paths; the runtime requires below wait for them by name
 type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
+type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
 
 local this = script
 local folder = this.Parent
 local player = Players.LocalPlayer
+local PlayerNames = require("./PlayerNames")
 local NAMES = require("./SprintNames")
-local CHARACTER = NAMES.Character
-local config = folder:WaitForChild(NAMES.Config)
+local ROBLOX = PlayerNames.Roblox
+local SHARED = PlayerNames.Shared
+-- the Dalbit tree's names (the shared Kit's folder and module, the house UI kit's folder)
+local P = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
+local config = folder:WaitForChild(PlayerNames.Config.Player)
 local function cfg(name: string): any
 	return config:GetAttribute(name)
 end
 local scale: number = cfg("SprintScale")
-local Kit = require(ReplicatedStorage:WaitForChild(OTHERS.Shared):WaitForChild(OTHERS.Kit)) :: KitT
+local Kit = require(ReplicatedStorage:WaitForChild(P.Shared):WaitForChild(P.Kit)) :: KitT
 local Tipsy = require("./Tipsy")
 local SprintRules = require("./SprintRules")
 local TIPSY = Kit.Food.Tipsy
@@ -74,7 +73,7 @@ end
 
 local function bind(character: Model)
 	unbind()
-	local humanoid = character:WaitForChild(CHARACTER.Humanoid) :: Humanoid
+	local humanoid = character:WaitForChild(ROBLOX.Humanoid) :: Humanoid
 	local spawnBase = humanoid.WalkSpeed
 	local lastSet = spawnBase -- the WalkSpeed sprint last set, as the Humanoid reads it back
 	local down: { [any]: boolean? } = {}
@@ -130,7 +129,7 @@ local function bind(character: Model)
 end
 
 -- ---------------------------------------------------------------- the touch disc
-local look = ReplicatedStorage:WaitForChild(OTHERS.Display) -- Kit.Display, the house UI kit
+local look = ReplicatedStorage:WaitForChild(P.Display) -- Kit.Display, the house UI kit
 local HudText = require("./HudText")
 local function kit(name: string): any
 	return look:GetAttribute(name)
@@ -179,9 +178,9 @@ table.insert(
 
 -- the jump button, once the touch controls have made it
 local function jumpButton(): GuiObject?
-	local playerGui = player:FindFirstChildOfClass(CHARACTER.PlayerGui)
-	local touch = if playerGui ~= nil then playerGui:FindFirstChild(CHARACTER.TouchGui) else nil
-	local button = if touch ~= nil then touch:FindFirstChild(CHARACTER.JumpButton, true) else nil
+	local playerGui = player:FindFirstChildOfClass(ROBLOX.PlayerGui)
+	local touch = if playerGui ~= nil then playerGui:FindFirstChild(ROBLOX.TouchGui) else nil
+	local button = if touch ~= nil then touch:FindFirstChild(ROBLOX.JumpButton, true) else nil
 	return if button ~= nil and button:IsA("GuiObject") then button else nil
 end
 
@@ -223,14 +222,14 @@ local function visible()
 	end
 	gui.Enabled = touching
 end
-local playerGui = player:WaitForChild(CHARACTER.PlayerGui)
+local playerGui = player:WaitForChild(ROBLOX.PlayerGui)
 gui.Parent = playerGui
 table.insert(scriptConnections, UserInputService.LastInputTypeChanged:Connect(visible))
 table.insert(scriptConnections, gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(visible))
 table.insert(
 	scriptConnections,
 	playerGui.DescendantAdded:Connect(function(inst)
-		if inst.Name == CHARACTER.JumpButton then
+		if inst.Name == ROBLOX.JumpButton then
 			visible()
 		end
 	end)
