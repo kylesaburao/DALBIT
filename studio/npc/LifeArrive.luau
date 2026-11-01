@@ -1,0 +1,225 @@
+--!strict
+-- A party's arrival (6b3-L, the Life split): its guests built, a lift called up from the street (Lifts.arrive, the
+-- ticket's ready and open), each guest set on its spot in the car and entering, the doors opened once everyone is in;
+-- then out of the lift to the host desk's greeting spot for the bow (or straight on where its venue has no host, its
+-- fans to their places). The party carries arrival (its ticket), entered, greetWalk.
+--
+--   LifeArrive.arriveThread(p)    -- the lift up (arrive) in a pcall: if it errors, every guest not yet in the house
+--                                 -- fails and the party goes on with the rest
+--   LifeArrive.arriveStep(p, now) -- the Arrive state's step: removed if not out of the lift by ArriveLimit, then the
+--                                 -- greeting walk and its verdict (RegroupWait)
+--   LifeArrive.inArrivalCar(p)    -- whether any of its guests still stands in its arrival's car (the ticket's aboard)
+-- Kit values: Kit.Npc (Venues, LiftWait, StreetFloor, ArriveEntryWait, Tick, ArriveLimit, SpotReach, RegroupWait).
+-- Mirror of studio/npc/LifeArrive.luau in the project folder.
+
+local DalbitNpcs = script.Parent
+local D = require(DalbitNpcs.LifeDeps) :: any
+local S = require(DalbitNpcs.LifeState) :: any
+local N = require(DalbitNpcs.LifeNames) :: any
+local LifeGeo = require(DalbitNpcs.LifeGeo) :: any
+local LifeLinks = require(DalbitNpcs.LifeLinks) :: any
+local LifePlaces = require(DalbitNpcs.LifePlaces) :: any
+local LifeParties = require(DalbitNpcs.LifeParties) :: any
+local Visit = require(DalbitNpcs.LifeCelebParty) :: any
+local LifeWalkers = require(DalbitNpcs.LifeWalkers) :: any
+
+local Kit, Machine = D.Kit, D.Machine
+local NpcWalk = D.NpcWalk
+local Lifts = D.Lifts
+local C = Kit.Npc
+local Want, What, Event = N.Want, N.What, N.Event
+local SNAP_ABOVE = LifeGeo.SNAP_ABOVE
+local celeb = LifeLinks.celeb
+local greetAt, greetDir, POSTS = LifePlaces.greetAt, LifePlaces.greetDir, LifePlaces.POSTS
+local finishArrival = LifeParties.finishArrival
+local setWants, verdict = LifeParties.setWants, LifeParties.verdict
+local standing = LifeParties.standing
+local guestThread = LifeWalkers.guestThread
+
+-- a party (Machine's record), a guest, a server and a want: loose records many Life modules add fields to
+type Party = any
+type Member = any
+type Staffer = any
+type WantRecord = any
+
+local LifeArrive = {}
+
+-- the lift up: build the guests, call a lift when they are ready, open it and set them on its spots; a call that times
+-- out leaves the party with nobody in the house, so it fails unseen
+local function arrive(p: Party)
+	for _, m in p.members do
+		task.spawn(guestThread, m)
+	end
+	while S.alive and S.partySet[p] do
+		local waiting = false
+		for _, m in p.members do
+			if not m.built and not m.failed then
+				waiting = true
+			end
+		end
+		if not waiting then
+			break
+		end
+		task.wait(C.Tick)
+	end
+	if not S.alive or not S.partySet[p] then
+		return
+	end
+	local ready = {}
+	for _, m in p.members do
+		if m.built then
+			table.insert(ready, m)
+		end
+	end
+	local ticket: any = nil
+	if #ready > 0 then
+		local ok, res = pcall(Lifts.arrive, C.Venues[p.itinerary[1]].arrive, #ready, C.LiftWait, C.StreetFloor)
+		if ok and res then
+			ticket = res
+			p.arrival = ticket
+			-- the car at the floor with its doors shut (ticket.ready); a Lifts without it opens first, as before
+			if ticket.ready then
+				pcall(ticket.ready)
+			else
+				pcall(ticket.open)
+			end
+		elseif not ok then
+			warn("Life: party " .. p.id .. " could not call a lift: " .. tostring(res))
+		end
+	end
+	if not S.alive or not S.partySet[p] then
+		-- removed (or the script stopped) while its lift came, before it held the ticket: the ticket goes back here
+		finishArrival(p)
+		return
+	end
+	if ticket and #ticket.spots > 0 then
+		for k, m in ready do
+			-- up to n spots: a guest past the last shares one, round again. A spot with no floor under it (the car is
+			-- not there: its doors did not open at the floor within LiftWait) fails its guest, who never enters
+			local spot = ticket.spots[(k - 1) % #ticket.spots + 1]
+			local feet = NpcWalk.floorUnder(spot.Position, SNAP_ABOVE, S.cfg)
+			if feet then
+				m.enterAt = CFrame.new(feet) * spot.Rotation
+			else
+				m.failed = "no floor under its lift spot"
+			end
+		end
+	else
+		for _, m in ready do
+			m.failed = if ticket then "its lift had no spots" else "no lift came"
+		end
+	end
+	if ticket and ticket.ready then
+		-- the doors open once every guest has entered (or failed), so nobody appears in an open car; Lifts opens the
+		-- car anyway at its own cap, and ArriveEntryWait bounds the wait here
+		local deadline = os.clock() + C.ArriveEntryWait
+		local waiting = true
+		while waiting and S.alive and os.clock() < deadline do
+			waiting = false
+			for _, m in ready do
+				if not (m.entered or m.failed or m.dead) then
+					waiting = true
+				end
+			end
+			if waiting then
+				task.wait(C.Tick)
+			end
+		end
+		pcall(ticket.open)
+	end
+	p.entered = true
+end
+
+-- arrive in a pcall: if it errors, every guest not yet in the house fails and the party goes on with the rest
+local function arriveThread(p: Party)
+	local ok, err = pcall(arrive, p)
+	if not ok then
+		warn("Life: party " .. p.id .. "'s arrival: " .. tostring(err))
+		for _, m in p.members do
+			if not m.entered then
+				m.failed = "its arrival failed"
+			end
+		end
+		p.entered = true
+	end
+end
+
+local function arriveStep(p: Party, now: number)
+	-- not out of the lift by ArriveLimit (Arrive is the party's first state, so since is its start): failed and removed
+	if now - p.since >= C.ArriveLimit then
+		warn("Life: party " .. p.id .. " never came out of the lift; removed")
+		Machine.handle(p, Event.Failed, now, C, S.rng)
+		return
+	end
+	if not p.entered then
+		return
+	end
+	if #p.members == 0 then
+		LifeParties.loss(p, "nobody came out of the lift")
+		Machine.handle(p, Event.Failed, now, C, S.rng)
+		return
+	end
+	-- out of the lift only once every guest is in the house (each enters or fails)
+	for _, m in p.members do
+		if not m.entered then
+			return
+		end
+	end
+	-- a visit's fans come up its lobbyDelay after this (Celeb.leftLift)
+	local cm = p.visit and celeb()
+	if cm then
+		cm.leftLift(p.visit, now)
+	end
+	if p.lobby then
+		-- the fans skip the host: straight to their places (Seek, Visit.lobbyStep)
+		Machine.handle(p, Event.Arrived, now, C, S.rng)
+		Machine.handle(p, Event.Greeted, now, C, S.rng)
+		return
+	end
+	if not C.Venues[Machine.venue(p)].host then
+		Machine.handle(p, Event.Arrived, now, C, S.rng)
+		return
+	end
+	if not p.greetWalk then
+		p.greetWalk = true
+		local pts = standing(greetAt, greetDir, #p.members, POSTS.HostDesk.floor)
+		setWants(
+			p,
+			Visit.withGuards(p, function(_, k)
+				return {
+					kind = Want.Walk,
+					points = { pts[k] },
+					reach = C.SpotReach,
+					reset = true,
+					face = S.hostPost.at,
+					what = What.Greet,
+				}
+			end),
+			true
+		)
+		return
+	end
+	local v = verdict(p, now, C.RegroupWait)
+	if v then
+		Machine.handle(p, v, now, C, S.rng)
+	end
+end
+
+-- whether any of the party's guests still stands in its arrival's car (the ticket's aboard)
+local function inArrivalCar(p: Party): boolean
+	local ticket = p.arrival
+	for _, m in p.members do
+		local npc = m.npc
+		if npc and npc.model.Parent and not m.lost and ticket.aboard(npc.root.Position) then
+			return true
+		end
+	end
+	return false
+end
+
+LifeArrive.arrive = arrive
+LifeArrive.arriveThread = arriveThread
+LifeArrive.arriveStep = arriveStep
+LifeArrive.inArrivalCar = inArrivalCar
+
+return LifeArrive

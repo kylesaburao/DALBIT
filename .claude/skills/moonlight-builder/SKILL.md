@@ -9,7 +9,7 @@ Read `docs/HANDOFF.md`, then `docs/BUILDER.md` (its process rules override every
 
 **Working**
 - Work in your own worktree. Never start, stop or repoint Rojo, and never check out a served test checkout; ask the director to move it.
-- Orchestrate, and keep your own context lean. Studio runs, Play tests (`playtest`), investigations and code changes (`implementer`) go to subagents, and you keep their conclusions.
+- Orchestrate, and keep your own context lean. Play tests (`playtest`), code changes (`implementer`), Studio reads (`studio-reader`), MOONLIGHT turns (`moonlight-writer`) and investigations go to subagents, and you keep their conclusions.
 - **Play tests run on a new `playtest` subagent** (`subagent_type: "playtest"`, pinned to Sonnet), one per
   run, with a short checklist brief. Never use a continued prep agent, general-purpose or Opus.
 - Run a Play test only where offline tests can't show the result.
@@ -34,6 +34,16 @@ Read `docs/HANDOFF.md`, then `docs/BUILDER.md` (its process rules override every
 - The expected diff lists every `studio/build` and `studio/context` commit on main since that root's last live build.
 - Trial-diff every swap and stop on any unexpected difference.
 - Delete your backups after the gates.
+
+**The user's standing corrections** (full list in `.claude/agents/builder.md`)
+- Find a place in the Plan before naming it; read a system's README section before proposing options.
+- Intent over metrics; stop measurement once its question is answered.
+- Relay corrections at their exact scope; no new tooling around them.
+- Look work: one round, no recapture, nits in one list.
+- Do short steps yourself; lean gates; no performance checks.
+- A rename or delete under a Rojo path crashes the serve: tell the director before merging.
+- Studio briefs: never change `HttpEnabled` or load code over HTTP.
+- Keep it fun (no player restrictions), seating off walls, detail over low poly, display spacing, no "·".
 
 **Reporting**
 - Report to the director whenever a step ends, you're waiting on someone, or you're about to go idle. Never go idle silently.

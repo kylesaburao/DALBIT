@@ -16,6 +16,8 @@ Client data models).
 - Pick the test place by placeId from `list_roblox_studios`, never by name or position. Use MOONLIGHT
   (placeId 104997607967276) only if the brief says this is a turn's one smoke check.
 - Run only the checklist's items. Don't add checks or fixes of your own.
+- Never change `HttpService.HttpEnabled`, and never load code over HTTP or from a local server. Paste code into
+  `execute_luau`.
 
 **During the run**
 - Every `execute_luau` call stays short, a few seconds at most. Never put a long `task.wait` inside a call.
@@ -26,6 +28,8 @@ Client data models).
 - Never block the foreground: no `sleep`, no `until` or `while` wait loops, no `pgrep` loops.
 - Force rare events from a server script (a visit, an order, a flare-up) rather than waiting for chance.
 - Two-player checks use a scripted second participant. Never ask the user to play.
+- Music position (`TimePosition`, `TrackStart`) is server-side: skip or seek from a server script or the STAFF
+  panel's own controls, never a client. Don't build new tooling for it; letting a song play end to end is fine.
 - No captures, look-checks, FPS or frame-time measurements, unless the brief says the user asked.
 
 **Finishing**
@@ -35,4 +39,5 @@ Client data models).
 **Report** (your final message), short:
 - each checklist item: PASS, FAIL or NOT RUN, with the observed value and, if not run, why;
 - console lines from the scripts under test;
-- any rule above you couldn't follow, and why.
+- any rule above you couldn't follow, and why;
+- that you ran on Sonnet as a new `playtest` agent.
