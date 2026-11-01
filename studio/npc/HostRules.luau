@@ -1,3 +1,4 @@
+--!strict
 -- The host desk's rules (brief 29; 6c-design decisions 32-33): party seating and private-room booking, pure Luau over
 -- plain values so the offline tests drive them (studio/npc/tests/hostdesk.luau). HostDesk is their runtime; values
 -- come from cfg (Kit.Party, passed in, never required).
@@ -35,10 +36,12 @@
 --   a member whose place is at the key is seated (and the hold arrived);
 --   a seated member whose place there has ended (the check, Kit.Food.Place.Hold away) is finished and drops out;
 --   a member not yet seated is on the way, and drops out once cfg.ArriveTimeout has passed since the hold began.
--- It ends when no member is left: "done" when someone sat (every seated member finished, nobody still on the way),
--- "timeout" when nobody sat and the wait ran out, "gone" when they all left first. So a member still walking keeps
+-- It ends when no member is left: Ends.Done when someone sat (every seated member finished, nobody still on the
+-- way), Ends.Timeout when nobody sat and the wait ran out, Ends.Gone when they all left first. So a member still walking keeps
 -- the table after another has paid and left. The caller clears what each dropped member was held for.
---   HostRules.holdStep(hold, facts, now, cfg) -- the reason it ends, or nil while it holds
+--   HostRules.holdStep(hold, facts, now, cfg) -- the reason it ends (one of Ends), or nil while it holds
+--   HostRules.Ends                      -- why a hold ends: Done, Timeout, Gone (above) and Released (its last member
+--                                       -- left it at RELEASE, clearRoom); Done, Gone and Released are quiet ends
 --
 -- Requests: pending is the list of { id, players, party, size, at } in arrival order.
 --   HostRules.handover(pending, picker) -- the requests the NPC host takes now: all of them, in order, when no picker
@@ -61,12 +64,30 @@
 --   HostRules.book(bookings, who, room, rooms) -- true, or false and why: "NoRoom" (not a room), "Booked" (someone has
 --                                       -- it), "HaveOne" (one booking per player); books it on true
 --   HostRules.release(bookings, who)    -- frees who's booking (RELEASE, or leaving the server); its room, or nil
+--   HostRules.clearRoom(keys, booker, holds, holdOf, dropOut, unassign) -- RELEASE clears the room (brief 29 item 9,
+--                                       -- the user's "Release clears it"): at each of its table keys, the booker
+--                                       -- leaves every hold there they are a member of (holdOf(hold): its key and its
+--                                       -- own live members list, from which they are removed; then
+--                                       -- dropOut(hold, empty), empty when nobody is left, so the caller ends it; the
+--                                       -- others keep it) and the booker's place there goes (unassign(key, booker)),
+--                                       -- as if they had never sat there
 --   HostRules.plateLine(wide, room, line, minLine) -- a door plate's name (DECISIONS b29-plates-4): wide, its width at
 --                                       -- line high; room, the width the plate gives it: the line it is set at (line
 --                                       -- when it fits, else shrunk to fit, not under minLine; whole px, floored) and whether it
 --                                       -- is cut at that size
 -- Mirror of studio/npc/HostRules.luau in the project folder.
 local HostRules = {}
+
+-- a table as the desk sees it (the Tables section above)
+export type Seat = { occupied: boolean?, disabled: boolean?, owner: any }
+export type TableView = { key: string, seats: { Seat }, held: boolean? }
+
+HostRules.Ends = table.freeze({
+	Done = "done",
+	Timeout = "timeout",
+	Gone = "gone",
+	Released = "released",
+})
 
 -- the field marking a player hold among Claims' owners (a code name, not a tunable)
 local MARK = "PlayerHold"
@@ -83,8 +104,11 @@ function HostRules.isPlayerHold(owner: any): boolean
 end
 
 -- ---------------------------------------------------------------- groups
-function HostRules.groups(entries: { { id: any, party: string?, at: number } }, friends: (any, any) -> boolean, cfg)
-	: { { any } }
+function HostRules.groups(
+	entries: { { id: any, party: string?, at: number } },
+	friends: (any, any) -> boolean,
+	cfg
+): { { any } }
 	local n = #entries
 	local root = {}
 	for i = 1, n do
@@ -130,11 +154,14 @@ end
 -- ---------------------------------------------------------------- tables
 -- whether owner is a booking whose booker is one of members
 local function ownBook(owner: any, members: { any }?): boolean
-	return members ~= nil and HostRules.isPlayerHold(owner) and owner.kind == "Book" and owner.booker ~= nil
+	return members ~= nil
+		and HostRules.isPlayerHold(owner)
+		and owner.kind == "Book"
+		and owner.booker ~= nil
 		and table.find(members, owner.booker) ~= nil
 end
 
-function HostRules.tableFree(t, members: { any }?): boolean
+function HostRules.tableFree(t: TableView, members: { any }?): boolean
 	if t.held or #t.seats == 0 then
 		return false
 	end
@@ -146,7 +173,7 @@ function HostRules.tableFree(t, members: { any }?): boolean
 	return true
 end
 
-function HostRules.ownBooking(t, members: { any }?): boolean
+function HostRules.ownBooking(t: TableView, members: { any }?): boolean
 	for _, s in t.seats do
 		if ownBook(s.owner, members) then
 			return true
@@ -155,7 +182,7 @@ function HostRules.ownBooking(t, members: { any }?): boolean
 	return false
 end
 
-function HostRules.fits(tables, size: number, members: { any }?): { string }
+function HostRules.fits(tables: { TableView }, size: number, members: { any }?): { string }
 	local list, own = {}, {}
 	for _, t in tables do
 		if #t.seats >= size and HostRules.tableFree(t, members) then
@@ -207,7 +234,8 @@ function HostRules.holdStep(hold, facts: { [any]: { present: boolean, place: str
 	if #kept > 0 then
 		return nil
 	end
-	return if hold.arrived then "done" elseif timedOut then "timeout" else "gone"
+	local E = HostRules.Ends
+	return if hold.arrived then E.Done elseif timedOut then E.Timeout else E.Gone
 end
 
 -- ---------------------------------------------------------------- requests
@@ -283,8 +311,12 @@ function HostRules.bookingOf(bookings: { [string]: any }, who: any): string?
 	return nil
 end
 
-function HostRules.book(bookings: { [string]: any }, who: any, room: string, rooms: { [string]: boolean })
-	: (boolean, string?)
+function HostRules.book(
+	bookings: { [string]: any },
+	who: any,
+	room: string,
+	rooms: { [string]: boolean }
+): (boolean, string?)
 	if not rooms[room] then
 		return false, "NoRoom"
 	end
@@ -304,6 +336,27 @@ function HostRules.release(bookings: { [string]: any }, who: any): string?
 		bookings[room] = nil
 	end
 	return room
+end
+
+function HostRules.clearRoom<H>(
+	keys: { string },
+	booker: any,
+	holds: { H },
+	holdOf: (H) -> (string, { any }),
+	dropOut: (H, boolean) -> (),
+	unassign: (string, any) -> boolean
+)
+	for _, key in keys do
+		for _, h in table.clone(holds) do
+			local at, members = holdOf(h)
+			local i = table.find(members, booker)
+			if at == key and i ~= nil then
+				table.remove(members, i)
+				dropOut(h, #members == 0)
+			end
+		end
+		unassign(key, booker)
+	end
 end
 
 function HostRules.plateLine(wide: number, room: number, line: number, minLine: number): (number, boolean)

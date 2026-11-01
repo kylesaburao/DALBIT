@@ -34,6 +34,7 @@ local I, R, ACT = Hand.ITEM, Hand.REASON, Hand.ACT
 local LEAF = "Leaf"
 local CFG = {
 	Reach = 10,
+	ToastRange = 10,
 	Piece = "Piece",
 	Gaps = { pick = 0.5, bite = 1, sip = 1, pour = 1, toast = 5, drop = 0.5 },
 	Sips = { Default = 3 },

@@ -68,7 +68,8 @@ test("click: a cooking piece flips; a done or burnt one is taken", function()
 end)
 
 test("click: grilling goes on with a glass in hand", function()
-	local i = Interact.click(seated({ held = "Glass" }), { kind = "piece", key = "T1", pieceId = 1, pieceState = "raw" }, CFG)
+	local i =
+		Interact.click(seated({ held = "Glass" }), { kind = "piece", key = "T1", pieceId = 1, pieceState = "raw" }, CFG)
 	eq(i.remote, "Grill")
 end)
 
@@ -77,13 +78,20 @@ test("click: grilling needs a seat and the reach", function()
 	eq(Interact.click(seated({ near = false }), { kind = "piece", key = "T1", pieceState = "raw" }, CFG), nil, "far")
 end)
 
-test("click: an empty hand picks nothing by a click on the world (the hand picks), seated or holding a photocard", function()
-	for _, kind in { "food", "glass", "bottle" } do
-		eq(Interact.click(seated(), { kind = kind, key = "T1", id = "7" }, CFG), nil, kind)
-		eq(Interact.click(seated({ held = "Card" }), { kind = kind, key = "T1", id = "3" }, CFG), nil, "card " .. kind)
+test(
+	"click: an empty hand picks nothing by a click on the world (the hand picks), seated or holding a photocard",
+	function()
+		for _, kind in { "food", "glass", "bottle" } do
+			eq(Interact.click(seated(), { kind = kind, key = "T1", id = "7" }, CFG), nil, kind)
+			eq(
+				Interact.click(seated({ held = "Card" }), { kind = kind, key = "T1", id = "3" }, CFG),
+				nil,
+				"card " .. kind
+			)
+		end
+		eq(Interact.click(seated({ held = "Card" }), nil, CFG), nil, "no target: nothing")
 	end
-	eq(Interact.click(seated({ held = "Card" }), nil, CFG), nil, "no target: nothing")
-end)
+)
 
 test("click: standing with an empty hand picks up nothing (no seat)", function()
 	eq(Interact.click(seated({ seated = false }), { kind = "glass", key = "T1" }, CFG), nil)
@@ -112,8 +120,16 @@ test("click: the modifier with a glass in hand starts the toast (no local gestur
 	local i = Interact.click(seated({ held = "Glass", modifier = true }), { kind = "glass", ownHeld = true }, CFG)
 	eq(i.args[1], "toast")
 	eq(i.anim, nil)
-	-- the modifier with food does nothing special
-	eq(Interact.click(seated({ held = "Food", modifier = true }), nil, CFG).args[1], "bite")
+end)
+
+test("click: the modifier starts the toast with any hand (brief 37 answer 32): food, a bottle, nothing", function()
+	local food = Interact.click(seated({ held = "Food", modifier = true }), nil, CFG)
+	eq(if food ~= nil then food.args[1] else nil, "toast", "food in hand")
+	local bottle = Interact.click(seated({ held = "Bottle", modifier = true }), { kind = "glass" }, CFG)
+	eq(if bottle ~= nil then bottle.args[1] else nil, "toast", "a bottle, even over a glass")
+	local empty = Interact.click({ seated = false, near = false, held = nil, modifier = true }, nil, CFG)
+	eq(if empty ~= nil then empty.args[1] else nil, "toast", "an empty hand, standing")
+	eq(if empty ~= nil then empty.anim else nil, nil, "no local gesture: it waits for the cue")
 end)
 
 -- ---------------------------------------------------------------- check
@@ -140,13 +156,11 @@ test("check: pick needs a free hand, the seat's table, a pickable free item in r
 	eq(Interact.check("pick", facts({ targetKind = "Piece" }), CFG), true, "a taken piece")
 end)
 
-test("check: bite, sip, toast and drop need the matching held item; a sip needs something in the glass", function()
+test("check: bite, sip and drop need the matching held item; a sip needs something in the glass", function()
 	eq(Interact.check("bite", facts({ held = "Food" }), CFG), true)
 	eq(Interact.check("bite", facts({ held = "Glass" }), CFG), false)
 	eq(Interact.check("sip", facts({ held = "Glass", fill = 0.5 }), CFG), true)
 	eq(select(2, Interact.check("sip", facts({ held = "Glass", fill = 0 }), CFG)), "emptyGlass")
-	eq(Interact.check("toast", facts({ held = "Glass" }), CFG), true)
-	eq(Interact.check("toast", facts({ held = "Bottle" }), CFG), false)
 	eq(Interact.check("drop", facts({ held = "Bottle" }), CFG), true)
 	eq(Interact.check("drop", facts({}), CFG), false)
 end)
@@ -165,7 +179,13 @@ test("check: pour needs a bottle with something in it and a glass in reach", fun
 	f.fill = 0
 	eq(select(2, Interact.check("pour", f, CFG)), "emptyBottle")
 	eq(select(2, Interact.check("pour", facts({ held = "Bottle", fill = 1, targetKind = "Plate" }), CFG)), "notAGlass")
-	eq(select(2, Interact.check("pour", facts({ held = "Bottle", fill = 1, targetKind = "Glass", distance = 20 }), CFG)), "far")
+	eq(
+		select(
+			2,
+			Interact.check("pour", facts({ held = "Bottle", fill = 1, targetKind = "Glass", distance = 20 }), CFG)
+		),
+		"far"
+	)
 end)
 
 test("check: the grill acts need a seat at that grill's table, nothing more", function()
@@ -234,20 +254,46 @@ test("heldKindOf: dishes are food, glasses and bottles themselves, a raw meat pl
 	eq(Interact.heldKindOf(nil, "Piece"), nil)
 end)
 
--- ---------------------------------------------------------------- toast members
-test("toastMembers: glass holders join; NPCs with a free hand and a glass pick it up; the rest don't", function()
-	local p1, p2, n1, n2, n3 = {}, {}, {}, {}, {}
+-- ---------------------------------------------------------------- the toast
+test("check: the toast stands with any hand (brief 37 answers 32, 88): a drink, a tool out, or nothing", function()
+	eq(Interact.check("toast", facts({ held = "Glass" }), CFG), true)
+	eq(Interact.check("toast", facts({ held = "Bottle" }), CFG), true, "a bottle or the water bottle")
+	eq(Interact.check("toast", facts({ held = "Food", tool = true }), CFG), true, "a food tool out")
+	eq(Interact.check("toast", facts({}), CFG), true, "an empty hand")
+	eq(select(2, Interact.check("toast", facts({ alive = false }), CFG)), "dead")
+end)
+
+test(
+	"canToast: a drink in hand or any tool out joins a toast; held food that is no tool and an empty hand don't",
+	function()
+		eq(Interact.canToast("Glass", nil), true)
+		eq(Interact.canToast("Bottle", nil), true)
+		eq(Interact.canToast("Food", true), true, "a food tool, even half eaten")
+		eq(Interact.canToast("Glass", true), true, "an emptied glass tool")
+		eq(Interact.canToast("Food", nil), false, "food on the chopsticks or the tongs")
+		eq(Interact.canToast(nil, nil), false)
+	end
+)
+
+test("toastMembers: the toaster, drink and tool holders join; NPCs with a free hand and a glass pick it up", function()
+	local me, p1, p2, p3, p4, n1, n2, n3 = {}, {}, {}, {}, {}, {}, {}, {}
 	local members, toPick = Interact.toastMembers({
+		{ model = me, held = nil, npc = false, caller = true }, -- the toaster raises an empty hand
 		{ model = p1, held = "Glass", npc = false },
 		{ model = p2, held = nil, npc = false, glass = {} }, -- a player is never made to pick up
+		{ model = p3, held = "Bottle", npc = false },
+		{ model = p4, held = "Food", npc = false, tool = true },
 		{ model = n1, held = "Glass", npc = true },
 		{ model = n2, held = nil, npc = true, glass = {} },
 		{ model = n3, held = "Food", npc = true, glass = {} }, -- a full hand stays out
 	})
-	eq(#members, 3)
-	eq(members[1], p1)
-	eq(members[2], n1)
-	eq(members[3], n2)
+	eq(#members, 6)
+	eq(members[1], me)
+	eq(members[2], p1)
+	eq(members[3], p3)
+	eq(members[4], p4)
+	eq(members[5], n1)
+	eq(members[6], n2)
 	eq(#toPick, 1)
 	eq(toPick[1].model, n2)
 end)

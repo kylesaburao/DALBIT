@@ -10,13 +10,19 @@
 --     setItem(entry, item)        the entry's FoodItem (a somaek; the clients rebuild it)
 --     keyOf, refOf, ref           an entry's table folder, its Hand.ref, Hand.ref itself (an entry's spot, spotOf, is
 --                                 EatFoodWorld's)
---     laySpill(glass) -> entry?   a Kit.Food.Pour.SpillRecipe entry where the glass stands; clearSpill(entry) removes it
+--     laySpill(glass, char) -> entry?, key?   a Kit.Food.Pour.SpillRecipe entry where the glass stands, at its table (key
+--                                 its folder's); a glass not on a table (carried as a tool, brief 37) spills at the
+--                                 holder's feet (spillAt); clearSpill(entry) removes it
+--     spillAt(at) -> entry?, key?  a spill entry at that world point: at the table there (DropPlace.tableAt), keyed by
+--                                 it, else in Tables/<Kit.Food.Tools.LooseSpillKey> with no key, cleared after
+--                                 Kit.Food.Tools.DropSeconds (answer 133)
 --     douse(key) -> boolean       Grill.douse on the table's Grill record (Tables.grillOf)
 --     drink(char, info) -> boolean, chaser(char)   C5: fire the BindableEvents Kit.Food.Tipsy.DrinkEvent and
 --                                 ChaserEvent in serverFolder (made here); the drink weighed by Tipsy.shotsFor
 --                                 (ReplicatedStorage.DalbitPlayer.Tipsy, Kit.Food.Tipsy) and fired only when alcoholic
 -- postJob, noteSpill and stewWater are other owners' (Eat.drinkHooks). Without the Tipsy module or Kit.Food.Tipsy.Shots
 -- the drink hook stays unset, and EatDrinks warns.
+local DropPlace = require("./DropPlace")
 local EatDrinks = require("./EatDrinks")
 local PourRules = require("./PourRules")
 
@@ -26,6 +32,7 @@ local MODULE = PourRules.MODULE
 type Tipsy = typeof(require("../../ReplicatedStorage/DalbitPlayer/Tipsy"))
 type Hand = typeof(require("../../ReplicatedStorage/DalbitFood/Hand"))
 type Spots = typeof(require("../../ReplicatedStorage/DalbitFood/Spots"))
+type DropRules = typeof(require("../../ReplicatedStorage/DalbitFood/DropRules"))
 type DrinkInfo = EatDrinks.DrinkInfo
 
 type Diner = any -- a character Model
@@ -33,6 +40,9 @@ type Entry = any -- a TableItems entry
 type Inst = any -- any other Instance
 
 local EatDrinkWorld = {}
+
+local CFRAME = "CFrame" -- typeof a Pivot
+local BASE_PART = "BasePart" -- the class a character's root is
 
 -- the BindableEvent `name` in folder, made when missing
 local function event(folder: Inst, name: string): Inst
@@ -76,6 +86,9 @@ function EatDrinkWorld.install(world: any, m: any, serverFolder: Inst)
 	local P = Kit.Food.Pour
 	local Hand = require(m.shared:WaitForChild(MODULE.Hand)) :: Hand
 	local Spots = require(m.shared:WaitForChild(MODULE.Spots)) :: Spots
+	local DropRulesM = require(m.shared:WaitForChild(MODULE.DropRules)) :: DropRules
+	local place = DropPlace.new({ Kit = Kit, DropRules = DropRulesM, Spots = Spots })
+	local T, E = Kit.Food.Tools, Kit.Food.Eat
 
 	world.delay = function(seconds: number, fn: () -> ())
 		task.delay(seconds, fn)
@@ -96,20 +109,51 @@ function EatDrinkWorld.install(world: any, m: any, serverFolder: Inst)
 		return if key ~= nil then Hand.ref(key, entry.Name) else nil
 	end
 	world.ref = Hand.ref
-	function world.laySpill(glass: Entry): Entry?
-		local folder, pivot = glass.Parent, glass:GetAttribute(A.Pivot)
-		if folder == nil or typeof(pivot) ~= "CFrame" then
-			return nil
-		end
-		return TableItems.add(folder, P.SpillRecipe, pivot, {
-			[A.FoodKind] = P.SpillKind,
-			[Spots.ATTR.Spot] = glass:GetAttribute(Spots.ATTR.Spot),
-		})
-	end
 	function world.clearSpill(spill: Entry)
 		if spill.Parent ~= nil then
 			TableItems.remove(spill)
 		end
+	end
+	function world.spillAt(at: Vector3): (Entry?, string?)
+		local key = place.tableAt(at)
+		local tablesFolder = world.tablesFolder
+		local folder = if tablesFolder ~= nil then tablesFolder(if key ~= nil then key else T.LooseSpillKey) else nil
+		if folder == nil then
+			warn("EatDrinkWorld: no Tables folder for a spill: it shows nothing")
+			return nil, nil
+		end
+		local spill = TableItems.add(folder, P.SpillRecipe, CFrame.new(at), { [A.FoodKind] = P.SpillKind })
+		if key == nil then
+			task.delay(T.DropSeconds, function()
+				world.clearSpill(spill)
+			end)
+		end
+		return spill, key
+	end
+	-- whether the glass lies in a table's folder (Tables/<key> or Settings/<key>), held or not
+	local function onTable(glass: Entry): boolean
+		local folder = glass.Parent
+		local root = if folder ~= nil then folder.Parent else nil
+		return root ~= nil and (root.Name == E.TablesFolder or root.Name == Kit.Food.Table.SettingsFolder)
+	end
+	function world.laySpill(glass: Entry, char: Diner): (Entry?, string?)
+		if not onTable(glass) then
+			local found = if char ~= nil then char:FindFirstChild(Kit.Food.Hand.Root) else nil
+			local feet = if found ~= nil and found:IsA(BASE_PART) then place.ground(found.Position, { char }) else nil
+			if feet == nil then
+				return nil, nil
+			end
+			return world.spillAt(feet)
+		end
+		local folder, pivot = glass.Parent, glass:GetAttribute(A.Pivot)
+		if typeof(pivot) ~= CFRAME then
+			return nil, nil
+		end
+		local spill = TableItems.add(folder, P.SpillRecipe, pivot, {
+			[A.FoodKind] = P.SpillKind,
+			[Spots.ATTR.Spot] = glass:GetAttribute(Spots.ATTR.Spot),
+		})
+		return spill, folder.Name
 	end
 	function world.douse(key: string): boolean
 		local grill = Tables.grillOf(key)

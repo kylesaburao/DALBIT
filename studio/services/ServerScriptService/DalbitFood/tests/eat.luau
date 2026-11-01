@@ -7,6 +7,7 @@
 local Eat = require("../Eat")
 local EatFood = require("../EatFood")
 local Toast = require("../Toast")
+local FoodNotice = require("../FoodNotice")
 local Interact = require("../../../ReplicatedStorage/DalbitFood/Interact")
 local Hand = require("../../../ReplicatedStorage/DalbitFood/Hand")
 local Spots = require("../../../ReplicatedStorage/DalbitFood/Spots")
@@ -35,6 +36,7 @@ end
 
 local CFG = {
 	Reach = 10,
+	ToastRange = 10,
 	Piece = "Piece",
 	Gaps = { pick = 0.5, bite = 1, sip = 1, pour = 1, toast = 5, drop = 0.5, grill = 0.3 },
 	Sips = { SojuGlass = 2, BeerGlass = 5, Default = 3 },
@@ -431,7 +433,9 @@ test("sip: a soju glass goes in two sips; an empty glass stays in hand and refus
 	w.api.sip(me)
 	eq(glass.attrs.Fill, 0)
 	w.advance(1)
-	eq(select(2, w.api.sip(me)), "emptyGlass")
+	local why = select(2, w.api.sip(me))
+	eq(why, "emptyGlass")
+	eq(FoodNotice.forHand(why), FoodNotice.REASON.EmptyGlass, "the refusal shows the EMPTY toast")
 	eq(me.HeldKind, "Glass")
 end)
 
@@ -589,10 +593,24 @@ test("toast: everyone seated at the table with a glass joins; an NPC with a free
 	eq(w.done[1].kind, "Toast")
 end)
 
-test("toast: no glass, no toast; a member still in a toast can't start another", function()
+test("toast: an empty hand toasts (answers 32, 88), with the table's bottle holders; empty hands stay out", function()
 	local w = newWorld()
 	local me = w.diner("me", true, "T1", 0)
-	eq(select(2, w.api.toast(me)), "noGlass")
+	local pourer = w.diner("pourer", true, "T1", 1)
+	local idle = w.diner("idle", true, "T1", 2)
+	w.api.pick(pourer, w.item("SojuBottle", "Bottle", "T1", 1, { Fill = 1 }))
+	w.advance(1)
+	eq(w.api.toast(me), true)
+	local members = w.fired[1].members
+	eq(#members, 2)
+	eq(table.find(members, me) ~= nil, true, "the toaster raises an empty hand")
+	eq(table.find(members, pourer) ~= nil, true, "a bottle joins")
+	eq(table.find(members, idle), nil, "another empty hand stays out")
+end)
+
+test("toast: a member still in a toast can't start another", function()
+	local w = newWorld()
+	local me = w.diner("me", true, "T1", 0)
 	local friend = w.diner("friend", true, "T1", 1)
 	w.api.pick(friend, w.item("SojuGlass", "Glass", "T1", 1))
 	w.advance(1)
@@ -621,6 +639,28 @@ test("toast: standing with a glass, the glass holders within Reach join", functi
 	local members = w.fired[1].members
 	eq(#members, 2)
 	eq(table.find(members, far), nil)
+end)
+
+test("toast: seated, the standing players within ToastRange join too (brief 37 answer 96)", function()
+	local w = newWorld()
+	local me = w.diner("me", true, "T1", 0)
+	local near = w.diner("near", true, nil, 5)
+	local far = w.diner("far", true, nil, 50)
+	local other = w.diner("other", true, "T2", 4)
+	for _, d in { near, far, other } do
+		local seat = d.seat
+		d.seat = "T1"
+		w.api.pick(d, w.item("SojuGlass", "Glass", "T1", d.pos))
+		d.seat = seat
+	end
+	w.advance(1)
+	eq(w.api.toast(me), true)
+	local members = w.fired[1].members
+	eq(table.find(members, me) ~= nil, true, "the toaster")
+	eq(table.find(members, near) ~= nil, true, "a standing player with a glass within ToastRange")
+	eq(table.find(members, far), nil, "one past ToastRange")
+	eq(table.find(members, other), nil, "a player seated at another table")
+	eq(#members, 2)
 end)
 
 test("Toast.new: no members, no toast; busy from the start until settle after the cue", function()

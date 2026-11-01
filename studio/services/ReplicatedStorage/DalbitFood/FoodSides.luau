@@ -5,11 +5,18 @@
 --
 --   FoodSides.garlicDish(parent, x, y, z, yaw, opts?)    a banchan dish of sliced garlic (a GRILL item), full (setLevel)
 --   FoodSides.scrapDish(parent, x, y, z, yaw)            the small stainless scrap dish, empty; .floor
+--   FoodSides.scrapFloor()                               its floor over its foot: where a scrap stands
 --   FoodSides.mushroom(parent, x, y, z, yaw, name?)      one king oyster slice (a grill side)
 --   FoodSides.mushroomPlate(parent, x, y, z, yaw)        Kit.Food.Models.Mushroom.Count slices (Piece1..) on grey stone;
 --                                                        mushroomPlateSize(), mushroomAt(i) its layout
 --   FoodSides.lettuceLeaf(parent, x, y, z, yaw, opts?)   a lettuce leaf; opts.wrap the folded wrap
 --   FoodSides.plated(parent, x, y, z, yaw, item?, opts?) the house plate with a menu item's food (Kit.Food.Models.Plated)
+--   FoodSides.morsel(parent, x, y, z, yaw, opts?)        one morsel off a dish on its own (a laid Morsel): a piece of its
+--                                                        banchan (opts.food, a Kit.Finish.Banchan index), else of its
+--                                                        plated dish's food (opts.item)
+--   FoodSides.side(parent, x, y, z, yaw, class?, opts?)  one grill side on its own (a laid Side) by its grill class
+--                                                        (Kit.Food.Table.SideGrillClass's): a mushroom slice, a garlic
+--                                                        slice, else a morsel of its banchan (the kimchi's opts.food)
 --   FoodSides.NAME, FoodSides.KIND                       the models' names; the piece kinds it adds to FoodDishes
 -- ModuleScript at ReplicatedStorage.DalbitFood.FoodSides. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/FoodSides.luau in the project folder.
@@ -38,8 +45,13 @@ FoodSides.NAME = table.freeze({
 	Leaf = "Leaf",
 	Wrap = "Wrap",
 	Plate = "Plate",
+	Morsel = "Morsel",
+	Side = "Side",
 })
 local NAME = FoodSides.NAME
+
+-- the finishes (Kit.Food.Models.Finish's names) more than one model here takes
+local FINISH = table.freeze({ Garlic = "Garlic" })
 
 -- sliced garlic, a grill side's round or a plated dish's round piece: a thin disc tipped a little, a paler core on it
 local function slice(ctx: any, px: number, py: number, pz: number, k: number)
@@ -80,7 +92,7 @@ function FoodSides.garlicDish(parent: Instance, x: number, y: number, z: number,
 		y,
 		zfl,
 		v.R - v.WallT,
-		fin("Garlic"),
+		fin(FINISH.Garlic),
 		KIND.Garlic,
 		Random.new(if opts.seed ~= nil then opts.seed else 1)
 	)
@@ -97,6 +109,12 @@ function FoodSides.scrapDish(parent: Instance, x: number, y: number, z: number, 
 	local zfl, zl = FoodDishes.bowl(m, x, y, z, v, fin("Steel"))
 	seal(m, x, y, z, yaw)
 	return { model = m, z = zl, floor = zfl }
+end
+
+-- The scrap dish's floor over its foot (scrapDish's .floor less its z)
+function FoodSides.scrapFloor(): number
+	local v = S.V.ScrapDish
+	return v.FootH + v.FloorT
 end
 
 -- One king oyster mushroom slice (cut lengthwise; a grill side): the cream slab along yaw, its brown cap end at +x, the
@@ -273,6 +291,43 @@ function FoodSides.plated(
 	seal(m, x, y, z, yaw)
 	FoodDishes.setLevel(m, V.Levels[1])
 	return { model = m, z = built.z, well = built.well }
+end
+
+-- One morsel off a dish on its own (a laid entry's Morsel): a piece of its banchan (opts.food, a Kit.Finish.Banchan index,
+-- the piece kind Banchan.Kind's), else of its plated dish's food (Kit.Food.Models.Plated[opts.item], else its Default).
+-- opts.seed.
+function FoodSides.morsel(parent: Instance, x: number, y: number, z: number, yaw: number, options: any?): any
+	local opts: any = options or {}
+	local V = S.V
+	if opts.food ~= nil then
+		local banchan = Kit.Finish.Banchan[opts.food]
+		if banchan ~= nil then
+			return FoodDishes.piece(parent, x, y, z, yaw, banchan, V.Banchan.Kind[banchan], NAME.Morsel, opts)
+		end
+		warn("FoodSides: no banchan food " .. tostring(opts.food) .. "; the morsel is drawn as a plated dish's")
+	end
+	local look = if opts.item ~= nil and V.Plated[opts.item] ~= nil then V.Plated[opts.item] else V.Plated.Default
+	return FoodDishes.piece(parent, x, y, z, yaw, with(look.Food), look.Kind, NAME.Morsel, opts)
+end
+
+-- One grill side on its own (a laid entry's Side), by its grill class (Kit.Food.Table.SideGrillClass's values): a king
+-- oyster slice, a garlic slice, else a morsel of its banchan (the kimchi's: opts.food). opts.seed.
+function FoodSides.side(
+	parent: Instance,
+	x: number,
+	y: number,
+	z: number,
+	yaw: number,
+	class: string?,
+	options: any?
+): any
+	local classes = Kit.Food.Table.SideGrillClass
+	if class == classes[NAME.MushroomPlate] then
+		return FoodSides.mushroom(parent, x, y, z, yaw, NAME.Side)
+	elseif class == classes[NAME.GarlicDish] then
+		return FoodDishes.piece(parent, x, y, z, yaw, fin(FINISH.Garlic), KIND.Garlic, NAME.Side, options)
+	end
+	return FoodSides.morsel(parent, x, y, z, yaw, options)
 end
 
 return FoodSides

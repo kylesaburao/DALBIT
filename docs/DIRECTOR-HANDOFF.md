@@ -219,6 +219,43 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   2026-11-01: "Keep shuffling"); only SKIP follows the list, and after a SKIP the shuffle carries on from the track
   SKIP chose. Offline test: SKIP from track n plays track n + 1.
 
+- **Look round, brief 36 (the user, 2026-11-01):** fix "Clear defects", "Loading screen" and "Drone 달빛 legibility";
+  the menu, shop and send keep their tile grids (not picked). Captures in `docs/hud-captures/`. Defects: the picker over
+  the open MENU, the desk and TABLE FOR prompts overlapping, the SETTINGS hover label over a slider, the YOUR ORDERS
+  state cut off (row 15 px too wide), the MENU header cramped, menu tabs wrapping to three rows, emote names wrapping,
+  settings and DANCE panels flush to the disc column, photo SPEED/FOV spans 164 px (spec 104/120), lift content 192
+  (spec 188), the YOUR TABLE marker's outline and pointer, the MOON balance alignment, names beside UNBROKEN 14 px
+  (spec 12), SHAKE as "1X" (spec %), faint disabled BOOK, the MOON disc not breathing; the loading screen's sizes, glow
+  and ghost copy; the drone show's 달빛 too small and sparse.
+  Loading size (the user, 2026-11-01): match the spec image's proportion (달빛 about 22% of screen height, read at
+  a 518 reference; the wordmark about 39% larger); every other panel stays at the 720 reference.
+  Menu tabs (the user, 2026-11-01): AFTER DARK is hidden until UMBRA is found (2 rows until then, 3 after).
+  Faint BOOK (the user, 2026-11-01): the host desk's unavailable BOOK shows at 40%; every other disabled chip stays
+  at the spec's 20%.
+  Emote wheel names (the user, 2026-11-01): shorter names on the wheel only (CHEERS, HEART, ARM BACK, CHIN REST for
+  CHEERS TO ALL, FINGER HEART, ARM OVER BACK, CHIN ON HAND); the shop keeps the full names.
+
+- **Scope added (the user, 2026-11-01, asked which deferred bugs could be handled now): "Food", "NPCs and host desk",
+  "Lifts and sky leftovers".** Food (DalbitFood, after brief 37's tools land): remote orders dropped after the first
+  (carts never arriving), loungers laying food on the floor, Sky Garden hotteok as empty plates (check against the
+  plate-bug fix first), YOU and TABLE limits counting items on the table (brief 22 item 46), the bottle right-click
+  put-back at grill tables. NPCs and host desk (`studio/npc`, DalbitCeleb): RELEASE leaving the booker's table
+  assignment (brief 29 item 9), the held photocard clipping into the arm (brief 23 item 14), NPC NoPath and Stuck
+  (long Greet walks from the lift on a second visit), the lower communal table's repeated SEAT 1 to 4 (brief 22 item
+  47). Lifts and sky (after the lift-call bug): confirm VISIT chips work (brief 23 item 15), the leftover weak-keyed
+  tables (LiftDisplays, ClubShake, DjGear), the LiftWorld Config startup warning.
+  Your-limit word (the user, 2026-11-01): the YOU limit's held ORDER word becomes "YOUR SHARE IS FULL" (was WAIT FOR
+  DELIVERY, wrong now that limits count what the table holds; brief 22 item 46 is fixed on main e5ff8dc1).
+  Priority (the user, 2026-11-01): "Focus on getting the original scope in, then add in the bug fixes": these start
+  only after a builder's original-scope work is in, or while it is blocked.
+- **Stash (2026-11-01):** a b2 implementer's `git stash pop` briefly applied the shared `stash@{0}` ("On
+  b6-cq-templates: c5-work", an old b6 entry); it conflicted, was restored, and the entry is intact. BUILDER.md now
+  forbids `git stash` in worktrees.
+- **Lift-call bug found 2026-11-01 (b4, MOONLIGHT):** Landing_151 East Prompt_Down failed 4 times with every car idle,
+  then worked. Cause (b4): arriving NPC parties reserve idle cars for up to about 2 minutes and a player's call skips
+  reserved cars. The user (2026-11-01): "Players always win": a player's call takes a car NPCs hold if none is free;
+  the NPC party gets the next car. In progress.
+
 ## Previous live state (2026-11-01, end of the unattended session)
 
 - **Closed out.** All six builders sent FINAL; nothing of theirs is running. Each `docs/builders/<name>.md` is the

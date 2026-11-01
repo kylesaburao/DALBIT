@@ -34,7 +34,10 @@
 --                                parent's next row: the frame its rows go in, RowGap apart
 --   look.warn(f)                 the warn icon (HudIcons warn, IconSize M) at row f's right end
 --   look.connect(b, connection)  a row's connection, held for tab box b until look.clear(b)
---   look.clear(b)                tab box b emptied: its rows destroyed, its connections disconnected, its counter reset
+--   look.clear(b)                tab box b emptied: its beforeClear functions run, then its rows destroyed, its
+--                                connections disconnected, its counter reset
+--   look.beforeClear(box, fn) -> disconnect   fn run at each look.clear(box) before its rows are destroyed (a tab
+--                                that keeps instances across draws takes them out there), until disconnect() is called
 --   MoonLook.Draw (a type)       what a tab's module draws with: the Look, the panel's state (MoonHudState), Kit.MoonPanel
 --                                and Kit.Display by name, send (MoonRequests) and render (the shown tab drawn anew)
 -- Text roles and chip states are HudText's role and ring-role names.
@@ -90,6 +93,7 @@ export type Look = {
 	warn: (f: Frame) -> GuiObject,
 	connect: (b: Instance, connection: RBXScriptConnection) -> (),
 	clear: (b: Frame) -> (),
+	beforeClear: (box: GuiObject, fn: () -> ()) -> () -> (),
 }
 
 export type Draw = {
@@ -179,7 +183,33 @@ local function frames(look: Look)
 		end
 		table.insert(list, connection)
 	end
+	-- a box's functions run before it is cleared, each under its own key until disconnected
+	local before: { [Instance]: { [{}]: () -> () } } = {}
+	function look.beforeClear(box: GuiObject, fn: () -> ()): () -> ()
+		local fns = before[box]
+		if fns == nil then
+			fns = {}
+			before[box] = fns
+		end
+		local key = {}
+		fns[key] = fn
+		return function()
+			local now = before[box]
+			if now ~= nil then
+				now[key] = nil
+				if next(now) == nil then
+					before[box] = nil
+				end
+			end
+		end
+	end
 	function look.clear(b: Frame)
+		local fns = before[b]
+		if fns ~= nil then
+			for _, fn in table.clone(fns) do
+				fn()
+			end
+		end
 		local list = held[b]
 		if list ~= nil then
 			for _, c in list do

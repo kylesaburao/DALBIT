@@ -77,6 +77,9 @@
 --                                          -- gone }
 --   MoonRules.bannerUntil(at, T)           -- when the staff banner sent at `at` (SkySync's BannerAt) has faded: at +
 --                                          -- BannerHold + BannerFade; 0 without one
+--   MoonRules.baselineLift(descent, big, small)
+--                                          -- px to lift a `small` text bottom-aligned beside a `big` one onto its
+--                                          -- baseline: descent (Kit.Display.HudFontDescent) of the sizes' difference
 --   MoonRules.chipWidth(textW, T)          -- a chip round words textW px wide: ChipPaddingX each side, up to Unit
 --   MoonRules.grid(contentW, T)            -- an ALBUM card's width and height: AlbumColumns across contentW RowGap
 --                                          -- apart, CardAspect tall, each down to Unit; and the row's width, which
@@ -619,6 +622,10 @@ function MoonRules.bannerUntil(at: any, T: Words): number
 end
 
 -- ---------------------------------------------------------------- layout
+
+function MoonRules.baselineLift(descent: number, big: number, small: number): number
+	return descent * (big - small)
+end
 
 function MoonRules.chipWidth(textW: number, T: Words): number
 	return math.ceil((textW + 2 * T.ChipPaddingX) / T.Unit) * T.Unit

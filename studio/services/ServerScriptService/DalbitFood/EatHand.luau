@@ -3,17 +3,22 @@
 -- EatHold's act context and a world of functions, no Roblox API, so the offline tests (tests/hand.luau) drive every rule,
 -- a contested grab between two diners included. One thing in hand (C3): the held record is EatHold's, with the hand's
 -- fields (hand, utensil, from, grill); the utensil follows the item (Hand.UTENSIL_FOR: the auto-swap at the tool rest
--- needs no act), and the scissors are a utensil held with nothing in hand. A lift goes into the hand through ctx.hold, so
+-- needs no act), and the scissors are a utensil held with nothing in hand. Before anything is lifted, the kind it
+-- would be passes ctx.mayHold (the tools' carry limit, brief 37: refused Hand.REASON.HandsFull at the most). A lift goes into the hand through ctx.hold, so
 -- EatFood's hook gives held food its bites (Kit.Food.Eat.Bites); a morsel's portion leaves its dish on the first bite.
 --   Pick: an entry (HandRules.lift: whole, or one morsel, spoonful, strip, side or leaf off a dish that stays) or a grill
---     piece (HandRules.grillLift; it leaves the grill as a frozen Piece entry in the hand, HeldFrom its grill ref); a
+--     piece (HandRules.grillLift; it leaves the grill as a frozen Piece entry in the hand, HeldFrom its grill ref;
+--     within Kit.Food.Eat.Reach of the diner, where the grill's at says it lies, else Reach); a
 --     carried lift (a morsel laid on a plate) is the entry itself on the utensil (holdCarried), Held while in hand. A
 --     target someone else holds snaps to the nearest free one like it within Kit.Food.Hand.SnapRadius of it, else the
---     grab misses (Missed).
+--     grab misses (Missed). The entry must be within Kit.Food.Eat.Reach of the diner (HandRules.reaches), else Reach:
+--     a tablet place's key can span a zone (ECLIPSE's booths), so a seat there reaches only what lies near it.
 --   Place: onto a spot that accepts the held kind and has room (Spots.room over the entries standing there; the grill's
---     room is its slots, C4): a whole item moves there (its Pivot the spot's landing, its Spot the spot); a morsel, side
---     or leaf is laid there as a new entry (the record's laid, where EatFood keeps its bites left); onto the Grill spot a strip off a platter goes on as a strip, a side as a
---     side, and a held grill piece back on turned over (a pick and place is the flip, item 43).
+--     room is its slots, C4), at any table, whatever table the item came from (a setting's item, Settings/<key>, at its
+--     own table only, else Spot): a whole item moves there (its Pivot the
+--     spot's landing, its Spot the spot, its table the spot's); a morsel, side, wrap or leaf is laid there as a new entry
+--     (the record's laid, where EatFood keeps its bites left); onto the Grill spot a strip off a platter goes on as a
+--     strip, a side as a side, and a held grill piece back on turned over (a pick and place is the flip, item 43).
 --   Return (right-click): back where it came from: a whole item's entry shows again where it stood, a dish's morsel goes
 --     back to the dish, a grill piece back on the grill where it lay, unturned; the scissors back on the rest.
 --   Cut: the scissors at `at` (0..1 along the strip) on a grill piece (Grill.cut through FoodGrillHand).
@@ -55,12 +60,14 @@ export type HandWorld = {
 	holdCarried: (char: Diner, entry: Entry, utensil: string) -> Entry?,
 	mintPiece: (char: Diner, key: string, piece: any) -> Entry?,
 	pieceOf: (entry: Entry) -> any,
-	moveEntry: (entry: Entry, at: any, spotId: string) -> (),
+	moveEntry: (key: string, entry: Entry, at: any, spotId: string) -> (), -- to the spot at key's table
+	settingKey: (entry: Entry) -> string?, -- the table whose setting it is (a Settings/<key> entry), else nil
 	layEntry: (key: string, kind: string, source: Entry, at: any, spotId: string) -> Entry?,
 	consume: (entry: Entry) -> (),
 	setHeld: (char: Diner, item: string?, kind: string?) -> (),
 	setHand: (char: Diner, utensil: string?, from: string?) -> (),
 	positionOf: (at: any) -> any,
+	distanceTo: (char: Diner, at: any) -> number?, -- studs from the diner's root to a world point, nil without either
 }
 
 export type Rules = {
@@ -151,7 +158,15 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules): HandActs
 		if g == nil or n == nil then
 			return false, R.Gone -- HandRules.check refuses this as gone first
 		end
+		-- the piece within the diner's reach, as an entry's pick is
+		if not HandRules.reaches(world.distanceTo(char, g.at(key, n)), ctx.cfg.Reach) then
+			return false, R.Reach
+		end
 		local kind = HandRules.grillLift(gf)
+		local mayHold, refused = ctx.mayHold(char, kind)
+		if not mayHold then
+			return false, refused
+		end
 		local piece = g.lift(key, n, world.actor(char))
 		local entry = if piece ~= nil then world.mintPiece(char, key, piece) else nil
 		if entry == nil then
@@ -191,6 +206,10 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules): HandActs
 		if not ok then
 			return false, why
 		end
+		-- the entry within the diner's reach: one key can span a zone's booths (Eclipse_1), so access alone is not enough
+		if not HandRules.reaches(ctx.world.distance(char, entry), ctx.cfg.Reach) then
+			return false, R.Reach
+		end
 		local lift = HandRules.lift(world.liftFacts(entry), cfg.lift)
 		if lift == nil then
 			return false, R.Spot
@@ -200,6 +219,10 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules): HandActs
 			world.setHand(char, U.Scissors, nil)
 			ctx.emit(char, A.Pick, nil)
 			return true, nil
+		end
+		local mayHold, refused = ctx.mayHold(char, lift.kind)
+		if not mayHold then
+			return false, refused
 		end
 		local inHand
 		if lift.carried then
@@ -286,12 +309,17 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules): HandActs
 		if not ok or rec == nil or spot == nil then
 			return false, why or R.Spot
 		end
+		-- a setting's item (the place glass, the rice bowl) goes down at its own table only: Setting clears it there
+		local home = if rec.whole == true then world.settingKey(rec.source) else nil
+		if home ~= nil and home ~= key then
+			return false, R.Spot
+		end
 		local landing = world.landing(spot, at)
 		if spot.kind == rules.Spots.KIND.Grill then
 			return onGrill(char, key, rec, landing)
 		end
 		if rec.whole == true then
-			world.moveEntry(rec.source, landing, spot.id)
+			world.moveEntry(key, rec.source, landing, spot.id)
 		else
 			local laid = world.layEntry(key, rec.hand :: string, rec.source, landing, spot.id)
 			if laid == nil then

@@ -39,11 +39,12 @@ EatNames.KIND = table.freeze({
 	Plate = "Plate",
 	Side = "Side", -- FoodRules.KIND.Side
 	Rice = "Rice",
-	Morsel = "Morsel", -- a morsel laid on a plate (EatHandWorld.layEntry's FoodKind, its Hand.ITEM kind)
+	Morsel = "Morsel", -- what the hand laid on a plate (EatHandWorld.laidAttrs' FoodKind: lifted again carried)
 })
 
--- the recipes the hand reads (HandRules.lift's names) and lays (EatHandWorld: a lifted grill piece, and a leaf, morsel
--- or side set down off its dish, by its Hand.ITEM kind; Morsel and Side wait on 6b3-F's recipes)
+-- the recipes the hand reads (HandRules.lift's names) and lays (EatHandWorld: a lifted grill piece, and a leaf, morsel,
+-- side or wrap set down off its dish or hand, by its Hand.ITEM kind); every one is a client recipe (FoodRecipes' or
+-- SettingRecipes')
 EatNames.RECIPE = table.freeze({
 	ToolRest = "ToolRest",
 	Basket = "Basket",
@@ -51,8 +52,9 @@ EatNames.RECIPE = table.freeze({
 	WaterBottle = "WaterBottle",
 	Piece = "Piece",
 	Leaf = "Leaf",
-	Morsel = "Morsel",
-	Side = "Side",
+	Morsel = "Morsel", -- FoodSides.NAME.Morsel
+	Side = "Side", -- FoodSides.NAME.Side
+	Wrap = "Wrap", -- FoodSides.NAME.Wrap
 })
 
 -- the shapes of a hand act's arguments (Eat.HAND's rows; HandServer decodes and checks each): a table key, a name, an
@@ -75,7 +77,9 @@ EatNames.WHY = table.freeze({
 	noHand = "noHand",
 	noBottle = "noBottle",
 	emptyBottle = "emptyBottle",
+	emptyGlass = "emptyGlass", -- Interact.check's sip refusal for a glass with nothing in it (HandServer tells the player)
 	busy = "busy",
+	far = "far", -- Interact.check's out-of-reach refusal, the drinks' mix's too
 })
 
 EatNames.PART = table.freeze({
@@ -109,7 +113,12 @@ EatNames.MODULE = table.freeze({
 	HandTarget = "HandTarget",
 	Spots = "Spots",
 	HandServer = "HandServer",
+	MenuData = "MenuData",
+	ToolRules = "ToolRules",
+	ToolNames = "ToolNames",
+	Scope = "Scope",
 	EatHandWorld = "EatHandWorld",
+	DropRules = "DropRules",
 })
 
 EatNames.CONFIG = table.freeze({
