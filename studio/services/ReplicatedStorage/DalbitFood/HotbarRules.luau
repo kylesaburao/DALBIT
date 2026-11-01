@@ -83,11 +83,7 @@ export type Layout = {
 -- ---------------------------------------------------------------- slots
 
 local function copy<T>(slots: Slots<T>): Slots<T>
-	local out: Slots<T> = {}
-	for i, item in slots do
-		out[i] = item
-	end
-	return out
+	return table.clone(slots)
 end
 
 function HotbarRules.firstFree<T>(slots: Slots<T>): number
