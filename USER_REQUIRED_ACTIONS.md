@@ -29,6 +29,14 @@ send the director the 11 ids by name. Until then the living cards show a still r
 | PortraitArmsCrossed | |
 | PortraitHeadphoneHand | |
 
+Food-tool hold (2026-11-01, brief 37 answer 130, for b2, food and ordering): `ServerStorage.DalbitAnims.tools` (repo
+`studio/anim/out/tools`). Save each to Roblox under its own name and send the director both ids by name.
+
+| Animation | Id |
+|---|---|
+| HoldFoodChest | |
+| HoldFoodChestLeft | |
+
 ## Coming (not ready yet)
 
 Nothing right now.
