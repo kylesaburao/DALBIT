@@ -11295,7 +11295,8 @@ Kit.Food.Hand.StandOffMargin = 1
 Kit.Food.Hand.StripPieces = Kit.Food.Models.StonePlate.Cols
 Kit.Food.Hand.KimchiBanchan = 1
 -- the utensils a held morsel rides on besides the chopsticks (Kit.Food.Eat.Chopsticks): the tongs a strip, the spoon a
--- spoonful, each as a pair of sticks L long and W thick, Gap apart (the spoon's two run together as one handle)
+-- spoonful: the tongs as a pair of sticks L long and W thick, Gap apart; the spoon as one handle L long and W thick with
+-- the table spoon's bowl (Kit.Food.Setting.Pieces.Spoon BowlR and BowlT) at its tip (HeldUtensil.shape)
 Kit.Food.Hand.Tools = {
 	Tongs = { L = 1, W = 0.04, Gap = 0.08, Finish = Kit.Palette.Stainless },
 	Spoon = { L = 0.7, W = 0.04, Gap = 0, Finish = Kit.Palette.Stainless },
