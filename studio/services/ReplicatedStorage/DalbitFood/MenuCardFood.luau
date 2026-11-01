@@ -9,7 +9,7 @@
 --   MenuCardFood.new(Kit) -> (item: MenuData.Item) -> Model?   Kit: ReplicatedStorage.DalbitShared.Kit
 -- ModuleScript at ReplicatedStorage.DalbitFood.MenuCardFood. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/MenuCardFood.luau in the project folder.
-local FoodRecipes = require("./FoodRecipes") :: any
+local FoodRecipes = require("./FoodRecipes")
 local MenuCardModel = require("./MenuCardModel")
 local MenuData = require("./MenuData")
 
