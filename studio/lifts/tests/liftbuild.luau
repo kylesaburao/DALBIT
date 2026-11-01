@@ -12,6 +12,13 @@ local ctx, SRC = ...
 local env, methods, requireModule, kit = ctx.env, ctx.methods, ctx.requireModule, ctx.kit
 local srcs = assert(loadstring(SRC))()
 local game = env.game
+-- the mock's Enum has no FromName: LiftParts looks its font weights and prompt keys up by name, as Roblox's
+-- Enum.FontWeight:FromName and Enum.KeyCode:FromName
+local function fromName(enum, name)
+	return enum[name]
+end
+rawset(env.Enum.FontWeight, "FromName", fromName)
+rawset(env.Enum.KeyCode, "FromName", fromName)
 local Kit = requireModule(kit.Kit)
 
 -- ReplicatedStorage.DalbitLifts.LiftGui and LiftNames as Rojo puts them in the place (studio/lifts/client): LiftBuild

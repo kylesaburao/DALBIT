@@ -312,8 +312,8 @@ end
 -- whether the bodies in a doorway hold its doors (the door hold cap): each body (a key in present) holds them for max
 -- seconds from when it entered the doorway, then no more until it has left it and come back. since (key -> when it
 -- entered) is the doorway's memory: updated here, a body not present forgotten
-function LiftGeometry.doorHold(since: { [any]: number }, present: { any }, now: number, max: number): boolean
-	local here = {}
+function LiftGeometry.doorHold<K>(since: { [K]: number }, present: { K }, now: number, max: number): boolean
+	local here: { [K]: boolean } = {}
 	local holds = false
 	for _, key in present do
 		here[key] = true
@@ -337,9 +337,9 @@ end
 -- till a Dwell short of DoorHoldMax (cfg), so the dwell it last restarted ends DoorHoldMax after it stepped in. The
 -- memory is kept whatever the doors do (a call or an NPC hold reopening them, the doors shutting on a body left in the
 -- doorway): only a body leaving the doorway starts its count again
-function LiftGeometry.doorBlocks(
-	since: { [any]: number },
-	present: { any },
+function LiftGeometry.doorBlocks<K>(
+	since: { [K]: number },
+	present: { K },
 	doors: string,
 	now: number,
 	cfg: HoldCfg

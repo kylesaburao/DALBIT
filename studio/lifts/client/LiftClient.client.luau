@@ -155,18 +155,30 @@ local function setText(label: Instance?, text: string)
 	end
 end
 
--- the GuiObject properties set (set's prop)
-local PROP = table.freeze({
-	Visible = "Visible",
-	Position = "Position",
-	BackgroundTransparency = "BackgroundTransparency",
-	BackgroundColor3 = "BackgroundColor3",
-	TextColor3 = "TextColor3", -- 3D display
-})
--- o's property prop to value, only when it changes (o may be missing: a display streamed in part)
-local function set(o: Instance?, prop: string, value: any)
-	if o ~= nil and (o :: any)[prop] ~= value then
-		(o :: any)[prop] = value
+-- a display's GuiObject's property, set only when it changes (o may be missing: a display streamed in part)
+local function setVisible(o: GuiObject?, value: boolean)
+	if o ~= nil and o.Visible ~= value then
+		o.Visible = value
+	end
+end
+local function setPosition(o: GuiObject?, value: UDim2)
+	if o ~= nil and o.Position ~= value then
+		o.Position = value
+	end
+end
+local function setBackgroundTransparency(o: GuiObject?, value: number)
+	if o ~= nil and o.BackgroundTransparency ~= value then
+		o.BackgroundTransparency = value
+	end
+end
+local function setBackgroundColor(o: GuiObject?, value: Color3)
+	if o ~= nil and o.BackgroundColor3 ~= value then
+		o.BackgroundColor3 = value
+	end
+end
+local function setTextColor(o: TextLabel?, value: Color3)
+	if o ~= nil and o.TextColor3 ~= value then -- 3D display
+		o.TextColor3 = value -- 3D display
 	end
 end
 
@@ -282,11 +294,23 @@ local function kit(name: string): any
 	return look:GetAttribute(name)
 end
 -- Kit.Display's spacing system, glide, arrow and pulse, read by name, for LiftGui
-local D: LiftGui.Look = setmetatable({}, {
-	__index = function(_, name: string): any
-		return kit(name)
-	end,
-}) :: any
+local D: LiftGui.Look = {
+	ReferenceHeight = kit(LOOK.ReferenceHeight),
+	MinScale = kit(LOOK.MinScale),
+	MaxScale = kit(LOOK.MaxScale),
+	Unit = kit(LOOK.Unit),
+	ChipPaddingX = kit(LOOK.ChipPaddingX),
+	ChipHeight = kit(LOOK.ChipHeight),
+	RowGap = kit(LOOK.RowGap),
+	PanelPadding = kit(LOOK.PanelPadding),
+	SectionGap = kit(LOOK.SectionGap),
+	ScreenMargin = kit(LOOK.ScreenMargin),
+	ArrowGlide = kit(LOOK.ArrowGlide),
+	ArrowAspect = kit(LOOK.ArrowAspect),
+	ArrowRound = kit(LOOK.ArrowRound),
+	CarPulse = kit(LOOK.CarPulse),
+	CarPulseDim = kit(LOOK.CarPulseDim),
+}
 local GLIDE, PERIOD = kit(LOOK.ArrowGlide), kit(LOOK.ArrowPeriod)
 local TALL = 1 + GLIDE -- an arrow's box over its height (LiftBuild's ArrowBox)
 
@@ -327,13 +351,13 @@ end
 
 -- a display's parts (LiftBuild's names), found once a SurfaceGui
 -- a display's arrow each way: its frame, its way (Dir) and the arrow's frames
-type Arrow = { frame: Instance, dir: number, frames: { Frame } }
+type Arrow = { frame: GuiObject, dir: number, frames: { Frame } }
 -- a display's parts (LiftBuild's names), found once a SurfaceGui
 type Board = {
 	gui: SurfaceGui,
-	field: Instance?,
-	rule: Instance?,
-	car: Instance?,
+	field: GuiObject?,
+	rule: GuiObject?,
+	car: TextLabel?,
 	number: Instance?,
 	unit: Instance?,
 	name: Instance?,
@@ -362,7 +386,7 @@ local function record(plate: BasePart, gui: SurfaceGui): Board
 			end
 		end
 		local dir = attr(a, ATTR.Dir)
-		table.insert(arrows, { frame = a, dir = if dir ~= nil then dir else 0, frames = frames })
+		table.insert(arrows, { frame = a :: GuiObject, dir = if dir ~= nil then dir else 0, frames = frames })
 	end
 	local labels: { TextLabel } = {}
 	for _, o in gui:GetChildren() do
@@ -372,9 +396,9 @@ local function record(plate: BasePart, gui: SurfaceGui): Board
 	end
 	local rec: Board = {
 		gui = gui,
-		field = gui:FindFirstChild(PART.Field),
-		rule = gui:FindFirstChild(PART.Rule),
-		car = gui:FindFirstChild(PART.Car),
+		field = gui:FindFirstChild(PART.Field) :: GuiObject?,
+		rule = gui:FindFirstChild(PART.Rule) :: GuiObject?,
+		car = gui:FindFirstChild(PART.Car) :: TextLabel?,
 		number = gui:FindFirstChild(PART.Number),
 		unit = gui:FindFirstChild(PART.Unit),
 		name = gui:FindFirstChild(PART.Name),
@@ -405,10 +429,10 @@ local function boards(t: number, still: boolean)
 			local inv = if on then k else 1 - k
 			local ink = INK:Lerp(INVERT_INK, inv)
 			local field = plate.Color:Lerp(INVERT_FIELD, inv) -- what the screen shows behind the ink
-			set(rec.field, PROP.BackgroundTransparency, 1 - inv)
-			set(rec.rule, PROP.BackgroundColor3, ink)
+			setBackgroundTransparency(rec.field, 1 - inv)
+			setBackgroundColor(rec.rule, ink)
 			for _, label in rec.labels do
-				set(label, PROP.TextColor3, ink) -- 3D display
+				setTextColor(label, ink) -- 3D display
 			end
 			-- the car's number, pulsing while it comes to a hall call here
 			local number = attr(s, ATTR.Number)
@@ -416,7 +440,7 @@ local function boards(t: number, still: boolean)
 				setText(rec.car, number)
 			end
 			local share = if coming(plate, s, lit) then LiftGui.pulse(t, still, D) else 1
-			set(rec.car, PROP.TextColor3, field:Lerp(ink, share)) -- 3D display
+			setTextColor(rec.car, field:Lerp(ink, share)) -- 3D display
 			-- the floor, its unit and its names
 			local text, floor = shown(s, t)
 			local floorUnit = attr(plate, ATTR.FloorUnit)
@@ -432,9 +456,9 @@ local function boards(t: number, still: boolean)
 			local at = UDim2.fromScale(0, (1 - 1 / TALL) / 2 + offset / TALL)
 			for _, a in rec.arrows do
 				local shows = a.dir ~= 0 and a.dir == math.sign(dir)
-				set(a.frame, PROP.Visible, shows)
+				setVisible(a.frame, shows)
 				if shows then
-					set(a.frame, PROP.Position, at)
+					setPosition(a.frame, at)
 					LiftGui.paint(a.frames, color)
 				end
 			end
@@ -452,8 +476,9 @@ local function lamps()
 			local hall = attr(row, ATTR.Hall)
 			if hall ~= nil then
 				local car = if lit ~= nil then attr(lit, hall) else nil
-				local arrow, number = row:FindFirstChild(PART.Arrow), row:FindFirstChild(PART.Number)
-				set(arrow, PROP.Visible, car ~= nil)
+				local arrow = row:FindFirstChild(PART.Arrow) :: GuiObject?
+				local number = row:FindFirstChild(PART.Number) :: GuiObject?
+				setVisible(arrow, car ~= nil)
 				local s = if car ~= nil and car ~= NO_TEXT then cars:FindFirstChild(car) else nil
 				local carNumber = if s ~= nil then attr(s, ATTR.Number) else nil
 				local text = if carNumber ~= nil then carNumber else NO_TEXT
@@ -462,8 +487,8 @@ local function lamps()
 				local arrowAt, numberAt = LiftGui.ledAt(text)
 				local a, n = attr(row, arrowAt), attr(row, numberAt)
 				if a ~= nil and n ~= nil then
-					set(arrow, PROP.Position, UDim2.fromScale(a.X, a.Y))
-					set(number, PROP.Position, UDim2.fromScale(n.X, n.Y))
+					setPosition(arrow, UDim2.fromScale(a.X, a.Y))
+					setPosition(number, UDim2.fromScale(n.X, n.Y))
 				end
 			end
 		end
@@ -475,11 +500,13 @@ end
 type HudTextApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudText))
 local HudText = require(ReplicatedStorage:WaitForChild(N.Module.Player):WaitForChild(N.Module.HudText)) :: HudTextApi
 -- Kit.Lifts.Hud's values, read from Config by name, for LiftGui
-local HUD: LiftGui.Hud = setmetatable({}, {
-	__index = function(_, name: string): any
-		return cfg(name)
-	end,
-}) :: any
+local HUD: LiftGui.Hud = {
+	SmallBelow = cfg(CONFIG.SmallBelow),
+	SmallColumns = cfg(CONFIG.SmallColumns),
+	FloorColumns = cfg(CONFIG.FloorColumns),
+	SmallBottom = cfg(CONFIG.SmallBottom),
+	Side = cfg(CONFIG.Side),
+}
 local RING_WIDTH, WEIGHT = kit(LOOK.RingWidth), kit(LOOK.GlyphWeight)
 local ROUND = UDim.new(0.5, 0) -- a full round: buttons and the glyphs' bars
 
@@ -771,11 +798,21 @@ end
 folder:WaitForChild(N.Module.Rumble)
 local Rumble = require("./Rumble")
 -- Rumble's values (Kit.Lifts.Rumble and RideFar), read from Config by name
-local RUMBLE: Rumble.Params = setmetatable({}, {
-	__index = function(_, name: string): any
-		return cfg(name)
-	end,
-}) :: any
+local RUMBLE: Rumble.Params = {
+	JoltTime = cfg(CONFIG.JoltTime),
+	JoltCycles = cfg(CONFIG.JoltCycles),
+	JoltMove = cfg(CONFIG.JoltMove),
+	JoltRoll = cfg(CONFIG.JoltRoll),
+	RampIn = cfg(CONFIG.RampIn),
+	RampOut = cfg(CONFIG.RampOut),
+	RideFar = cfg(CONFIG.RideFar),
+	RumbleFreq = cfg(CONFIG.RumbleFreq),
+	RumbleMove = cfg(CONFIG.RumbleMove),
+	RumbleRoll = cfg(CONFIG.RumbleRoll),
+	SettleTime = cfg(CONFIG.SettleTime),
+	SettleMove = cfg(CONFIG.SettleMove),
+	SettleRoll = cfg(CONFIG.SettleRoll),
+}
 local UNDO, SHAKE = N.Bind.Undo, N.Bind.Shake -- the render step bindings' names
 local shaking = false -- bound
 local applied: CFrame, shaken: Camera? = CFrame.identity, nil -- the offset laid on, and the camera it is on
