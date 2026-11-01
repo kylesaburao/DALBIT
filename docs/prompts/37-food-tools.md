@@ -4,7 +4,7 @@ Status: answered, for the NEXT director session (the user, 2026-11-01: "Document
 (the next session's director routes them to whichever builders own these areas then): food and ordering
 (DalbitFood: Hand, Eat, EatDrinks, TableItems, the hand client), the main part; NPCs and staff (`studio/npc`
 Service) for the servers' tidying (answer 29); the ECLIPSE club and dance sessions for the dance hand-off (answer
-22). Not started.
+22); player features (`studio/player`, emotes) for answers 87 and 88. Not started.
 
 ## The pivot (the user, 2026-11-01)
 
@@ -175,11 +175,17 @@ The hotbar of answers 9 and 26, in the HUD spec's look (brief 36's components an
     the rare case it refuses.
 85. **The plate bug is general:** treat it as any table and any food; the fix covers all.
 
+86. **Delivery stays on the table:** servers lay an order at its spots, as now; the player picks.
+87. **Emotes:** as dancing (answer 22): a drink stays in hand, food is put away until the emote ends (the player
+    features area).
+88. **CHEERS TO ALL** with a drink out raises the real glass; without one, the empty-hand version.
+89. **Bar seats:** the bartender's drink lands on the counter in front of the player, as now; the player picks it.
+
 ## Items
 
 1. Picking a tool item (answer 1) through the cursor hand gives the player a Tool for it and equips it; the
    hand is empty again.
-2. Answers 2 to 85 as written (a later answer replaces an earlier one where they differ).
+2. Answers 2 to 89 as written (a later answer replaces an earlier one where they differ).
 3. The plate bug: find why a held food clicked onto the table doesn't appear on the plate, fix it, and add an
    offline test that fails before the fix.
 4. Server owns the tools (create, count, bites, return to table); the client never makes one.
