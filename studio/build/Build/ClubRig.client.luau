@@ -462,11 +462,20 @@ RunService.RenderStepped:Connect(function(dt)
 		-- the staff's pause: the reader is not stepped, so it fires nothing while the track holds and carries on from
 		-- the same place on the resume (a seek there re-indexes it, as any seek does)
 	elseif music and life and life:GetAttribute(ClubNames.Config.CueLead) then
-		local track, pos, lead = music:GetAttribute("Track"), music.TimePosition, life:GetAttribute(ClubNames.Config.CueLead)
+		local track, pos, lead =
+			music:GetAttribute("Track"), music.TimePosition, life:GetAttribute(ClubNames.Config.CueLead)
 		local early, due
-		early, due, holdDrops, holdPeaks = ClubCues.step(cueReader, track,
-			track and life:GetAttribute("CueMap_" .. track), pos, cuePos, dt * music.PlaybackSpeed, lead,
-			life:GetAttribute(ClubNames.Config.SeekJump), life:GetAttribute("CuePeakWindow"))
+		early, due, holdDrops, holdPeaks = ClubCues.step(
+			cueReader,
+			track,
+			track and life:GetAttribute("CueMap_" .. track),
+			pos,
+			cuePos,
+			dt * music.PlaybackSpeed,
+			lead,
+			life:GetAttribute(ClubNames.Config.SeekJump),
+			life:GetAttribute("CuePeakWindow")
+		)
 		cuePos = pos
 		if cue == BuildNames.Rig.CueDefault then
 			-- lead ahead, the ramps: a drop's burst rises until its time, a burst cue's peak starts
@@ -497,7 +506,13 @@ RunService.RenderStepped:Connect(function(dt)
 	-- a peak may start, unless the track's cue map holds peaks off (near a burst cue), once the slow average has
 	-- settled and BurstCool after the last peak's burst ended
 	local peakReady = clock > dropSlow and clock > peakUntil + burstCool
-	if cue == BuildNames.Rig.CueDefault and not holdPeaks and peakReady and fast > slow * burstRatio and swellLift > burstSwell then
+	if
+		cue == BuildNames.Rig.CueDefault
+		and not holdPeaks
+		and peakReady
+		and fast > slow * burstRatio
+		and swellLift > burstSwell
+	then
 		startPeak()
 	end
 	-- the burst: a drop (or a mapped drop's rise), or a peak (the lasers fire on it)
@@ -750,9 +765,14 @@ RunService.RenderStepped:Connect(function(dt)
 	-- pit's column, drifting over it on the shared clock at about PatchDrift times Billow studs a second, each on its
 	-- own path; their puffs stay where they rise, so a patch trails a soft billow. The field's and the patches' puffs are
 	-- ParticleSize across at Opacity (fading in and out over Fade of their life). Made again when those values change
-	local lo, hi = life and life:GetAttribute(ClubNames.Geometry.ClubMin), life and life:GetAttribute(ClubNames.Geometry.ClubMax)
-	local shape = hazeOn and hazeBand and lo and hi
-		and table.concat({ h("Cell"), h("Spread"), h("Patches"), h("PatchSize") }, " ") or nil
+	local lo, hi =
+		life and life:GetAttribute(ClubNames.Geometry.ClubMin), life and life:GetAttribute(ClubNames.Geometry.ClubMax)
+	local shape = hazeOn
+			and hazeBand
+			and lo
+			and hi
+			and table.concat({ h("Cell"), h("Spread"), h("Patches"), h("PatchSize") }, " ")
+		or nil
 	if shape ~= fieldShape then
 		fieldShape, hazeLook = shape, nil
 		for _, p in field do
@@ -760,9 +780,18 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 		table.clear(field)
 		if shape then
-			local vlo, vhi = life:GetAttribute(ClubNames.Geometry.VestibuleMin), life:GetAttribute(ClubNames.Geometry.VestibuleMax)
-			local cells = hazeField(lo.X, lo.Z, hi.X, hi.Z, { pitMin.X, pitMin.Z, pitMax.X, pitMax.Z }, h("Cell"),
-				h("Spread"), vlo and vhi and { vlo.X, vlo.Z, vhi.X, vhi.Z } or nil)
+			local vlo, vhi =
+				life:GetAttribute(ClubNames.Geometry.VestibuleMin), life:GetAttribute(ClubNames.Geometry.VestibuleMax)
+			local cells = hazeField(
+				lo.X,
+				lo.Z,
+				hi.X,
+				hi.Z,
+				{ pitMin.X, pitMin.Z, pitMax.X, pitMax.Z },
+				h("Cell"),
+				h("Spread"),
+				vlo and vhi and { vlo.X, vlo.Z, vhi.X, vhi.Z } or nil
+			)
 			local sum = 0
 			for _, c in cells do
 				sum += c[5] * c[3] * c[4]
@@ -992,7 +1021,8 @@ do
 		if not (floor and life and life:GetAttribute("VipDanceBase")) then
 			return
 		end
-		local dropCount, bursting = rig:GetAttribute(ClubNames.Signal.Drop) or 0, rig:GetAttribute(ClubNames.Signal.Burst) == true
+		local dropCount, bursting =
+			rig:GetAttribute(ClubNames.Signal.Drop) or 0, rig:GetAttribute(ClubNames.Signal.Burst) == true
 		local dropStarts = danceDrops ~= nil and dropCount > danceDrops
 		if danceBurst == false and bursting and not dropStarts then
 			dancePending = danceClock + (life:GetAttribute(ClubNames.Config.CueLead) or 0)
@@ -1018,7 +1048,9 @@ do
 		elseif cue == ClubNames.Cue.Hold then
 			danceGlow = base + swellShare + beatShare
 		else
-			local breath = base + swellShare * (rig:GetAttribute(ClubNames.Signal.Swell) or 0) + beatShare * (rig:GetAttribute(ClubNames.Signal.Beat) or 0)
+			local breath = base
+				+ swellShare * (rig:GetAttribute(ClubNames.Signal.Swell) or 0)
+				+ beatShare * (rig:GetAttribute(ClubNames.Signal.Beat) or 0)
 			danceGlow = breath + (life:GetAttribute("VipDanceFlash") - breath) * danceFlash
 		end
 		for _, p in floor:GetChildren() do
