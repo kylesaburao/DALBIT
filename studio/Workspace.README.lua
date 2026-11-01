@@ -1170,7 +1170,8 @@ Brass, Nosing Glow, PendantGlobe the shaft's cream core. Architecture:
 PanelSlat Walnut on PanelBack Hood, Skirting BlackStone, Crown Oak, Sill
 BlackStone, ShadePocket Fin, Blind OatmealLinen, Mat CharcoalWool.
 Build code reads all of these from ServerStorage.DalbitBuild.Kit
-(Kit.Palette, Kit.Finish).
+(Kit.Palette, Kit.Finish); the Palette's values live in the sibling module
+KitPalette, which Kit re-exports as Kit.Palette.
 The context (section 20) reuses Kit.Palette and adds its own finishes in
 Context.Finish (ServerStorage.DalbitContext.Context): TowerGlass, SlabEdge,
 TaxiBody, SilverGlass, JadeGlass and FrameRed, approved by the user, values
@@ -3546,7 +3547,8 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                 sizes, wall thicknesses, fin angle, spawns, rails, and the
                 walkability TARGETS and ARRIVAL points.
      Kit        plan -> world mapping (Kit.world, Kit.yaw), Kit.SLICE,
-                Kit.Palette and Kit.Finish (section 7), light colours and
+                Kit.Palette (re-exported from KitPalette) and Kit.Finish
+                (section 7), light colours and
                 Kit.Light (9), Kit.Motion (13), Kit.Sound and Kit.Audio
                 (14), Kit.Lifts (22),
                 Kit.Detail (every finish dimension, timing and seed, one
@@ -3559,6 +3561,9 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                 Build/Dining, Build/Hall, Build/Service, Build/Circulation,
                 Build/Architecture, each between its "phase 5c3" banner
                 and its "section end" line).
+     KitPalette Kit.Palette, the frozen swatches (section 7), a strict
+                sibling module Kit requires and re-exports; read it
+                through Kit.
      Snapshot   one sorted line per part, light and audio instance, with a
                 checksum: proves two builds identical (docs/TOOLING.md).
      Build      Build.building(root) builds, in order: the shell plus the
@@ -4905,7 +4910,7 @@ Walkers         32 R15 pedestrians on 8 routes from 6a's system and their
                 a player. They walk each leg of WALK.routes straight, so
                 every solid footprint (the street pieces, the places'
                 pieces, every deck column) keeps WALK_CLEAR
-                (Kit.ClubLife.AgentRadius, 2) off every leg on its level
+                (Kit.House.AgentRadius, 2) off every leg on its level
                 and off the G hall door's exit line: district_plan.py's
                 check_walk_clear. At a crossing's curb each body stands
                 in a lane of its own (StreetRoute.lanes):
