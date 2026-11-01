@@ -173,7 +173,7 @@ local function ride(p: Party, leaving: { Member }, ticket: any)
 				-- nobody steps out: the doors need not wait (with guests out, Lifts holds them till no NPC is in the cab)
 				pcall(ticket.out)
 			else
-				local setOk, setErr = pcall(setOut, handed, ticket)
+				local setOk: boolean, setErr: unknown = pcall(setOut, handed, ticket)
 				if not setOk then
 					warn("Life: party " .. p.id .. "'s step out at the street: " .. tostring(setErr))
 				end

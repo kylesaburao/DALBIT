@@ -98,7 +98,8 @@ local function dance(r: Member, duration: number, want: WantRecord)
 		0
 	)).Rotation
 	npc.align.Enabled = true
-	local stop, nextMove, offSince, holding = os.clock() + duration, 0, nil, false
+	local stop, nextMove, holding = os.clock() + duration, 0, false
+	local offSince: number? = nil
 	local backAt, setAt = -math.huge, -math.huge
 	while
 		(os.clock() < stop or S.eventOn)
@@ -126,7 +127,7 @@ local function dance(r: Member, duration: number, want: WantRecord)
 			nextMove = os.clock() + S.rng:NextNumber(C.MoveChange[1], C.MoveChange[2])
 		end
 		local off, now = (flat(npc.root.Position) - flat(spot)).Magnitude, os.clock()
-		if HouseRules.walkBack(off, if offSince then now - offSince else nil, now - backAt, C) then
+		if HouseRules.walkBack(off, if offSince ~= nil then now - offSince else nil, now - backAt, C) then
 			offSince = nil
 			setAction(npc, nil)
 			local arrived, why = NpcWalk.walkBack(npc, spot, C.SpotReach, npc.align.CFrame.Rotation)
@@ -145,11 +146,12 @@ local function dance(r: Member, duration: number, want: WantRecord)
 			end
 			nextMove = 0
 		elseif off > C.SpotReach then
-			offSince = offSince or now
-			if now - offSince >= C.SettleTime then
+			local since = if offSince ~= nil then offSince else now
+			offSince = since
+			if now - since >= C.SettleTime then
 				h:MoveTo(spot)
 			end
-		elseif offSince then
+		elseif offSince ~= nil then
 			offSince = nil
 			h:MoveTo(npc.root.Position)
 		end
@@ -198,8 +200,8 @@ end
 -- a celebrity visit's places in the club (HouseRules.clubRoom, in members' order: each { guard, star }): the set
 -- each takes, the free spots of each set by name, and the shortfall where even the pit has too few
 local function clubRoom(members: { any }): (any, { [string]: SpotSet }, { [string]: { number } }, any)
-	local sets = { Vip = VIP, Stand = LifePlaces.STANDS, Pit = PIT }
-	local free, counts = {}, {}
+	local sets: { [string]: SpotSet } = { Vip = VIP, Stand = LifePlaces.STANDS, Pit = PIT }
+	local free: { [string]: { number } }, counts: { [string]: number } = {}, {}
 	for name, set in sets do
 		free[name] = freeSpots(set)
 		counts[name] = #free[name]
