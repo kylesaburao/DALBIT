@@ -1,0 +1,212 @@
+--!strict
+-- The STAFF panel's layout and states, its pure half (README section 15; the HUD spec's 04 Staff): the content width,
+-- the scrolling list's geometry, the sections' order, the action rows two to a row, and what each list and heading
+-- shows (the MUSIC zones' tracks and PAUSED, VISIT's acts with ON STAGE or WAITING, DRONES' START or STOP, BANNER's
+-- time left). Pure Luau on plain values, no Roblox API, so SkyPanel's parts draw from it and the offline test
+-- (studio/sky/tests/panellayout.luau) drives it.
+--   PanelLayout.contentWidth(width, padding, ring, scrollPad) -> number
+--     the content's width in a panel `width` wide: its hairline (ring) and padding each side, scrollPad more right.
+--   PanelLayout.scroll(contentW, padding, scrollPad, barW, clip) -> Scroll
+--     the list's geometry: the ScrollingFrame stands clip px left of the content and is listW wide, its scroll bar
+--     (barW) centred in the right space (padding + scrollPad); its UIPadding's left and right keep the children
+--     exactly contentW wide whether the bar shows or not; barW the bar's width as passed.
+--   PanelLayout.Section, PanelLayout.ORDER   the sections' names and the panel's order of them
+--   PanelLayout.pairs(n) -> { { number } }   n actions' indices two to a row; an odd last one alone
+--   PanelLayout.index(list, value) -> number?   value's place in list
+--   PanelLayout.music(keys, titles, track, paused, words) -> MusicView
+--     a MUSIC zone from SoundSync: keys its list in force, titles each key's title (the Panel's TrackTitles), track the
+--     playing key, paused the zone's pause. items (a title per key, the key where none), selected (the playing one's
+--     place), rowState (PLAYING or PAUSED on it), heading (PAUSED as the alert while paused, else the playing title in
+--     its own case), hold (PAUSE, or RESUME while paused) and holdLit (RESUME lit).
+--   PanelLayout.visit(keys, labels, random, visiting, waiting, words) -> VisitView
+--     VISIT from DalbitCeleb's State (VisitRow.state): keys and labels the Panel's VisitKeys and VisitLabels, random
+--     RANDOM's key (the action above the list, not in it). The list's keys and items (ON STAGE on an act in, WAITING on
+--     one waiting for a table), selected (the first act in, else the first waiting), rowState, heading (the selected
+--     act's label while one is in, WAITING while only waits stand, else "") and randomLit (RANDOM's VIP waiting).
+--   PanelLayout.states(items) -> string   the rows' states as one key, to tell when a list's items need setting
+--   PanelLayout.drones(live, words) -> Drones   STOP and LIVE while a show is live, else START
+--   PanelLayout.bannerLeft(at, now, hold, fade) -> number?   seconds the banner sent at `at` still shows, nil if none
+-- Types: Scroll, Item, Heading, MusicView, VisitView, Drones, Words.
+-- ModuleScript at ReplicatedStorage.DalbitSky.PanelLayout. Mirror of studio/sky/client/PanelLayout.luau in the project
+-- folder.
+local VisitRow = require("./VisitRow")
+
+local PanelLayout = {}
+
+export type Scroll = { listW: number, left: number, right: number, barW: number }
+export type Item = { name: string, state: string? }
+-- a heading's state: its words, whether it is the alert (Primary), whether it is a track's title (its own case)
+export type Heading = { text: string, alert: boolean, track: boolean }
+export type MusicView = {
+	items: { Item },
+	selected: number?,
+	rowState: string?,
+	heading: Heading,
+	hold: string,
+	holdLit: boolean,
+}
+export type VisitView = {
+	keys: { string },
+	items: { Item },
+	selected: number?,
+	rowState: string?,
+	heading: string,
+	randomLit: boolean,
+}
+export type Drones = { text: string, heading: string, open: boolean }
+-- the panel's words these states show
+export type Words = {
+	Paused: string,
+	Playing: string,
+	Pause: string,
+	Resume: string,
+	OnStage: string,
+	Waiting: string,
+	Live: string,
+	Start: string,
+	Stop: string,
+}
+
+PanelLayout.Section = table.freeze({
+	Time = "Time",
+	Rain = "Rain",
+	Drones = "Drones",
+	Music = "Music",
+	Crowd = "Crowd",
+	Lights = "Lights",
+	Banner = "Banner",
+	Visit = "Visit",
+	Teleport = "Teleport",
+})
+
+local S = PanelLayout.Section
+PanelLayout.ORDER = table.freeze({
+	S.Time,
+	S.Rain,
+	S.Drones,
+	S.Music,
+	S.Crowd,
+	S.Lights,
+	S.Banner,
+	S.Visit,
+	S.Teleport,
+})
+
+local PAIR = 2 -- actions to a row
+local STATE_SEPARATOR = "," -- between the rows' states in PanelLayout.states' key
+
+function PanelLayout.contentWidth(width: number, padding: number, ring: number, scrollPad: number): number
+	return width - (padding + ring) * 2 - scrollPad
+end
+
+function PanelLayout.scroll(contentW: number, padding: number, scrollPad: number, barW: number, clip: number): Scroll
+	local space = padding + scrollPad
+	local barRight = contentW + (space + barW) / 2 -- the bar's right edge, from the content's left
+	local listW = barRight + clip
+	return { listW = listW, left = clip, right = listW - barW - clip - contentW, barW = barW }
+end
+
+function PanelLayout.pairs(n: number): { { number } }
+	local rows: { { number } } = {}
+	for i = 1, n, PAIR do
+		table.insert(rows, if i + 1 <= n then { i, i + 1 } else { i })
+	end
+	return rows
+end
+
+function PanelLayout.index(list: { string }, value: unknown): number?
+	if type(value) ~= "string" then
+		return nil
+	end
+	return table.find(list, value)
+end
+
+function PanelLayout.music(
+	keys: { string },
+	titles: { [string]: string },
+	track: unknown,
+	paused: boolean,
+	words: Words
+): MusicView
+	local items: { Item } = {}
+	for _, key in keys do
+		local title = titles[key]
+		table.insert(items, { name = if title ~= nil then title else key })
+	end
+	local selected = PanelLayout.index(keys, track)
+	local title = if selected ~= nil then items[selected].name else ""
+	return {
+		items = items,
+		selected = selected,
+		rowState = if selected == nil then nil elseif paused then words.Paused else words.Playing,
+		heading = if paused
+			then { text = words.Paused, alert = true, track = false }
+			else { text = title, alert = false, track = true },
+		hold = if paused then words.Resume else words.Pause,
+		holdLit = paused,
+	}
+end
+
+function PanelLayout.visit(
+	keys: { string },
+	labels: { string },
+	random: string,
+	visiting: string?,
+	waiting: string?,
+	words: Words
+): VisitView
+	local looks = VisitRow.state(keys, visiting, waiting)
+	local L = VisitRow.LOOK
+	local listKeys, items, labelOf = {}, {} :: { Item }, {} :: { string }
+	local firstIn, firstWait: number? = nil, nil
+	local anyWait = looks[random] == L.Waiting
+	for i, key in keys do
+		if key ~= random then
+			local look = looks[key]
+			table.insert(listKeys, key)
+			table.insert(labelOf, labels[i])
+			local state = if look == L.Lit then words.OnStage elseif look == L.Waiting then words.Waiting else nil
+			table.insert(items, { name = labels[i], state = state })
+			if look == L.Lit and firstIn == nil then
+				firstIn = #items
+			elseif look == L.Waiting then
+				anyWait = true
+				firstWait = if firstWait == nil then #items else firstWait
+			end
+		end
+	end
+	local selected = if firstIn ~= nil then firstIn else firstWait
+	return {
+		keys = listKeys,
+		items = items,
+		selected = selected,
+		rowState = if selected ~= nil then items[selected].state else nil,
+		heading = if firstIn ~= nil then labelOf[firstIn] elseif anyWait then words.Waiting else "",
+		randomLit = looks[random] ~= L.Rest,
+	}
+end
+
+function PanelLayout.states(items: { Item }): string
+	local parts: { string } = {}
+	for _, item in items do
+		table.insert(parts, if item.state ~= nil then item.state else "")
+	end
+	return table.concat(parts, STATE_SEPARATOR)
+end
+
+function PanelLayout.drones(live: boolean, words: Words): Drones
+	if live then
+		return { text = words.Stop, heading = words.Live, open = false }
+	end
+	return { text = words.Start, heading = "", open = true }
+end
+
+function PanelLayout.bannerLeft(at: unknown, now: number, hold: number, fade: number): number?
+	if type(at) ~= "number" then
+		return nil
+	end
+	local left = at + fade + hold + fade - now
+	return if left > 0 then left else nil
+end
+
+return table.freeze(PanelLayout)

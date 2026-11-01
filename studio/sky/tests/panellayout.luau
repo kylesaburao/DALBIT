@@ -1,0 +1,190 @@
+--!strict
+-- Offline tests for the STAFF panel's layout and states (the pure module studio/sky/client/PanelLayout.luau): the
+-- content width in the fixed panel, the scrolling list's geometry, the sections' order, the action rows two to a row,
+-- the MUSIC zones' rows and headings, VISIT's rows, RANDOM and heading, DRONES' START or STOP and BANNER's time left.
+-- The widths, keys and words are the tests' own.
+-- Run from the repo root:
+--     luau studio/sky/tests/panellayout.luau
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+local PanelLayout = require("../client/PanelLayout")
+
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(actual: unknown, expected: unknown, what: string)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)), 2)
+	end
+end
+
+-- the tests' own words
+local WORDS: PanelLayout.Words = {
+	Paused = "w-paused",
+	Playing = "w-playing",
+	Pause = "w-pause",
+	Resume = "w-resume",
+	OnStage = "w-onstage",
+	Waiting = "w-waiting",
+	Live = "w-live",
+	Start = "w-start",
+	Stop = "w-stop",
+}
+
+test("the content width: the panel less its hairline and padding each side and the scroll padding", function()
+	eq(PanelLayout.contentWidth(100, 10, 1, 4), 74, "100 - 2 x 11 - 4")
+	eq(PanelLayout.contentWidth(460, 20, 2, 8), 408, "the spec's panel")
+end)
+
+test("the list: children exactly the content wide, the bar centred in the right space", function()
+	local contentW, padding, scrollPad, barW, clip = 80, 10, 6, 4, 3
+	local g = PanelLayout.scroll(contentW, padding, scrollPad, barW, clip)
+	eq(g.listW - barW - g.left - g.right, contentW, "the children's width")
+	eq(g.left, clip, "left padding")
+	eq(g.barW, barW, "the bar's width")
+	-- the bar's centre from the content's left: the content, then half the right space
+	local barCentre = g.listW - clip - barW / 2
+	eq(barCentre, contentW + (padding + scrollPad) / 2, "the bar's centre")
+	eq(g.right >= clip, true, "room for a chip's hairline right")
+end)
+
+test("the sections' order: TIME first, TELEPORT last, every section once", function()
+	local S, order = PanelLayout.Section, PanelLayout.ORDER
+	eq(order[1], S.Time, "first")
+	eq(order[#order], S.Teleport, "last")
+	local seen, count = {}, 0
+	for _, name in order do
+		eq(seen[name], nil, name .. " once")
+		seen[name] = true
+		count += 1
+	end
+	for _, name in S do
+		eq(seen[name], true, name .. " in the order")
+	end
+	eq(count, 9, "nine sections")
+end)
+
+test("actions two to a row; an odd last one alone", function()
+	local four = PanelLayout.pairs(4)
+	eq(#four, 2, "four: two rows")
+	eq(four[2][1], 3, "row 2 starts at 3")
+	eq(#four[2], 2, "row 2 full")
+	local five = PanelLayout.pairs(5)
+	eq(#five, 3, "five: three rows")
+	eq(#five[3], 1, "the last alone")
+	eq(five[3][1], 5, "the fifth")
+	eq(#PanelLayout.pairs(0), 0, "none")
+end)
+
+test("index: a string's place, nil for a missing or non-string value", function()
+	local list = { "a", "b" }
+	eq(PanelLayout.index(list, "b"), 2, "b")
+	eq(PanelLayout.index(list, "c"), nil, "missing")
+	eq(PanelLayout.index(list, 2), nil, "a number")
+	eq(PanelLayout.index(list, nil), nil, "nil")
+end)
+
+test("music: titles by key, the playing row with PLAYING, its title the heading in its own case", function()
+	local view = PanelLayout.music({ "k1", "k2", "k3" }, { k1 = "One", k2 = "Two" }, "k2", false, WORDS)
+	eq(#view.items, 3, "a row per key")
+	eq(view.items[1].name, "One", "a title")
+	eq(view.items[3].name, "k3", "the key where no title")
+	eq(view.selected, 2, "the playing one")
+	eq(view.rowState, WORDS.Playing, "PLAYING")
+	eq(view.heading.text, "Two", "the heading: the title")
+	eq(view.heading.track, true, "in its own case")
+	eq(view.heading.alert, false, "not the alert")
+	eq(view.hold, WORDS.Pause, "PAUSE")
+	eq(view.holdLit, false, "at rest")
+end)
+
+test("music paused: PAUSED on the row and as the heading's alert, RESUME lit", function()
+	local view = PanelLayout.music({ "k1", "k2" }, {}, "k1", true, WORDS)
+	eq(view.rowState, WORDS.Paused, "row PAUSED")
+	eq(view.heading.text, WORDS.Paused, "heading PAUSED")
+	eq(view.heading.alert, true, "the alert")
+	eq(view.heading.track, false, "in capitals")
+	eq(view.hold, WORDS.Resume, "RESUME")
+	eq(view.holdLit, true, "lit")
+end)
+
+test("music with no playing key or no list: nothing selected, an empty heading", function()
+	local view = PanelLayout.music({ "k1" }, {}, nil, false, WORDS)
+	eq(view.selected, nil, "none selected")
+	eq(view.rowState, nil, "no row state")
+	eq(view.heading.text, "", "empty heading")
+	eq(#PanelLayout.music({}, {}, "k1", false, WORDS).items, 0, "no list: no rows")
+end)
+
+local KEYS = { "RND", "a", "b", "c" }
+local LABELS = { "RANDOM", "ACT A", "ACT B", "ACT C" }
+
+test("visit: the list leaves RANDOM out; at rest nothing is selected", function()
+	local view = PanelLayout.visit(KEYS, LABELS, "RND", nil, nil, WORDS)
+	eq(#view.keys, 3, "three acts")
+	eq(view.keys[1], "a", "the first act")
+	eq(view.items[1].name, "ACT A", "its label")
+	eq(view.selected, nil, "none selected")
+	eq(view.heading, "", "empty heading")
+	eq(view.randomLit, false, "RANDOM at rest")
+end)
+
+test("visit: an act in is selected ON STAGE and named in the heading; a waiting one WAITING", function()
+	local view = PanelLayout.visit(KEYS, LABELS, "RND", "b,c", "c", WORDS)
+	eq(view.items[2].state, WORDS.OnStage, "b on stage")
+	eq(view.items[3].state, WORDS.Waiting, "c waits (in Visiting too, Waiting shows)")
+	eq(view.items[1].state, nil, "a at rest")
+	eq(view.selected, 2, "the first act in")
+	eq(view.rowState, WORDS.OnStage, "ON STAGE")
+	eq(view.heading, "ACT B", "its label")
+end)
+
+test("visit: only waits: the first waiting selected, WAITING in the heading; RANDOM lit for a VIP's", function()
+	local view = PanelLayout.visit(KEYS, LABELS, "RND", nil, "c", WORDS)
+	eq(view.selected, 3, "c")
+	eq(view.rowState, WORDS.Waiting, "WAITING")
+	eq(view.heading, WORDS.Waiting, "heading WAITING")
+	local vip = PanelLayout.visit(KEYS, LABELS, "RND", nil, "RND", WORDS)
+	eq(vip.randomLit, true, "RANDOM lit")
+	eq(vip.selected, nil, "no row selected")
+	eq(vip.heading, WORDS.Waiting, "heading WAITING")
+end)
+
+test("states: one key per set of row states, changing with any of them", function()
+	local a = PanelLayout.visit(KEYS, LABELS, "RND", "b", nil, WORDS)
+	local b = PanelLayout.visit(KEYS, LABELS, "RND", "c", nil, WORDS)
+	eq(PanelLayout.states(a.items) ~= PanelLayout.states(b.items), true, "differ")
+	eq(PanelLayout.states(a.items), PanelLayout.states(a.items), "same")
+end)
+
+test("drones: START open at rest; STOP not open while live, LIVE in the heading", function()
+	local rest = PanelLayout.drones(false, WORDS)
+	eq(rest.text, WORDS.Start, "START")
+	eq(rest.open, true, "takes a press")
+	eq(rest.heading, "", "no heading state")
+	local live = PanelLayout.drones(true, WORDS)
+	eq(live.text, WORDS.Stop, "STOP")
+	eq(live.open, false, "no stop request on the server")
+	eq(live.heading, WORDS.Live, "LIVE")
+end)
+
+test("banner: shown over fade, hold and fade from its send, nil before any or after", function()
+	eq(PanelLayout.bannerLeft(nil, 10, 8, 1), nil, "none sent")
+	eq(PanelLayout.bannerLeft(100, 101, 8, 1), 9, "a second in")
+	eq(PanelLayout.bannerLeft(100, 110, 8, 1), nil, "gone")
+	eq(PanelLayout.bannerLeft("x", 101, 8, 1), nil, "not a time")
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("FAILED: " .. table.concat(failed, ", "))
+end

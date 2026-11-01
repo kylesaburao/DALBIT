@@ -3299,27 +3299,34 @@ the Player attribute SkyStaff on staff, so only their clients build the
 panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc
 labelled STAFF (Kit.Atmosphere.Panel.Title) sits on the right edge
 (right on top of the settings gear; its place is EdgeSlot's, section 29)
-and opens the panel to its left, in the house UI kit's look (Kit.Display: a black-glass disc and panel, every
-word in LED in the label font, flush chips with thin rings) and the dance
-HUD's spacing, in three columns (DECISIONS 5d-31): the heading STAFF alone, then
-one list: TIME, the jumps (Kit.Atmosphere.Panel.Keys) as SUNRISE NOON
-GOLDEN over SUNSET BLUE NIGHT, then CYCLE across the full row; RAIN, ON OFF
-AUTO STORM in one row (STORM, WeatherConfig.Storm.cue, is a thunderstorm
-from now with no end, as ON is rain; section 9); DRONES, START across the
-row, lit while a drone light show is live, its heading then LIVE; the staff
-tools (below); TELEPORT, a chip per lift floor lowest first, three to a
-row: G STREET 150 LOWER 151 MOONLIGHT over 181 SKY GARDEN (Panel.Teleports
-and TeleportLabels, from Kit.Lifts.Floors' keys and English names, as the
-lift HUD shows each floor). The panel is
-as wide as its widest set of chips (the longest track title, one to a
-row); the list stands at most Panel.MaxHeight (0.65) of the screen, never
-past its top, and scrolls beyond that, so on a phone TIME shows and the
-rest scroll up. A
-time chip jumps to that time and holds it; CYCLE returns to the automatic
+and opens the panel to its left, drawn to the HUD spec's 04 Staff
+(docs/ui-spec/moonlight-hud/docs/panels/04-staff.md) with the shared HUD
+components only (ReplicatedStorage.DalbitPlayer's HudChips, HudTracks,
+HudInputs and HudLines; brief 36): a black-glass panel Panel.Width (460)
+wide, its content 408 (the hairline and PanelPadding each side, and
+Panel.ScrollPadding more on the right where the thin scroll bar stands;
+PanelLayout.contentWidth and scroll). The heading STAFF stands alone, then
+one list of sections in PanelLayout.ORDER, a 1 px rule (HudLines.rule)
+between each; every section heading carries the state in force on its
+right (Secondary; PAUSED alone at full strength, as the alert). TIME: one
+tab track (HudTracks.tabs) of the jumps (Kit.Atmosphere.Panel.Keys) and
+CYCLE, three to a row: SUNRISE NOON GOLDEN over SUNSET BLUE NIGHT over
+CYCLE; RAIN: a track of ON OFF AUTO STORM in one row (STORM,
+WeatherConfig.Storm.cue, is a thunderstorm from now with no end, as ON is
+rain; section 9); DRONES: one full-width card-footer action, START at rest
+and, while a drone light show is live, STOP Unavailable (the server has no
+stop request) with LIVE in the heading; the staff tools (below); TELEPORT,
+an action per lift floor lowest first, two to a row in an equal grid: G
+STREET 150 LOWER over 151 MOONLIGHT 181 SKY GARDEN (Panel.Teleports and
+TeleportLabels, from Kit.Lifts.Floors' keys and English names, as the lift
+HUD shows each floor). The list stands at most Panel.MaxHeight (0.65) of
+the screen, never past its top, and scrolls beyond that, so on a phone
+TIME shows and the rest scroll up. A
+time tab jumps to that time and holds it; CYCLE returns to the automatic
 20-minute day on the shared clock, where it stands now. TIME's heading
-shows the held time's name, or Cycle; the chips of the cues in force are
-lit (the ring and label full LED), read from SkySync's Cue and RainCue; the
-disc's ring lights while the panel is open. A tap fires
+shows the held time's name, or Cycle; the tabs of the cues in force are
+selected, read from SkySync's Cue and RainCue (the selection follows the
+state, never the tap); the disc's ring lights while the panel is open. A tap fires
 ReplicatedStorage.SkySync.Request with ("Cue", a time), ("RainCue", a rain
 cue), ("Drones", On) (a show from now; nothing while one is live; section
 13) or ("Teleport", a floor key); the server drops any request that isn't
@@ -3339,12 +3346,16 @@ the character by PivotTo and fades back in (TeleportFadeIn, 0.5 s).
 Staff tools (phase 5q, DECISIONS 5q-b3-1 to 5q-b3-4; VISIT phase 6b2):
 more sections in the panel's list, between DRONES and TELEPORT, every
 word English. MUSIC
-HALL, MUSIC HWA and MUSIC ECLIPSE: SKIP and PAUSE (RESUME, lit, while
-paused), then a chip per track of the zone's list in force, by its short
-title (Kit.trackTitle: the library name without its credit), the playing
-one lit (section 14). CROWD: one choice in one row, LOW NORMAL BUSY
-EVENT, one lit, and the heading names it on the right (BUSY, EVENT; the
-pure ReplicatedStorage.DalbitSky.CrowdRow). A level sets
+HALL, MUSIC HWA and MUSIC ECLIPSE: SKIP and PAUSE as two halves
+(HudChips.pair; PAUSE reads RESUME, lit, while paused), then a list box
+(HudTracks.list, three 32 px rows, scrolling, no count) of the zone's list
+in force, each by its short title in its own case (Kit.trackTitle: the
+library name without its credit), the playing one selected with PLAYING
+(PAUSED while paused) on its right and scrolled to when it changes; the
+heading shows the playing title, or PAUSED as the alert (section 14;
+PanelLayout.music). CROWD: one tab track in one row, LOW NORMAL BUSY
+EVENT, one selected, and the heading names it on the right (BUSY, EVENT;
+the pure ReplicatedStorage.DalbitSky.CrowdRow). A level sets
 ReplicatedStorage.DalbitNpcs.Crowd's Level (the NPCs' server makes and
 owns it). EVENT turns the event mode on: the server keeps the sky cue, the
 hall's and ECLIPSE's lists, the crowd level and ServerStorage.DalbitClub's
@@ -3353,11 +3364,13 @@ crowd to Busy and the club's Event true (b4's dancers). A level pressed
 while it is on ends it first, putting back what it kept with the crowd at
 that level (StaffRules.crowd; Kit.Atmosphere.Event). While SkySync's
 EventLocked is true (an automatic event night; Kit.Atmosphere.Panel's
-LockAttribute and LockReason, Kit.Atmosphere.EventNights' own) EVENT is lit, the levels are Disabled and take no press, and the
+LockAttribute and LockReason, Kit.Atmosphere.EventNights' own) EVENT is selected, the levels are the track's ghost tabs (dim, not selectable) and take no press, and the
 reason stands under the heading.
-LIGHTS (PanelLights), after CROWD: BLACKOUT DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO, CONFETTI, three to a row (ClubLightsNames.KINDS and Label); a chip sends ("Lights", kind) and /lights <kind> (LightsRow.Commands, any case) does the same, through the same request and checks, the kind checked against KINDS, to ServerScriptService.DalbitClub.ClubLights.request (section ECLIPSE LIGHTS); never locked, so event nights take it too; the running cue's chip is lit (ClubLife's LightsKind before LightsUntil), else AUTO, and the heading names it.
-BANNER: a text box (at most Kit.Atmosphere.Banner.Max, 100, characters) and
-SEND (or Enter). The server folds the text onto one line, filters it for
+LIGHTS (PanelLights), after CROWD (the spec doesn't draw it; brief 36 answer 12 keeps it, in the spec's components): BLACKOUT DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO, CONFETTI as card-footer actions two to a row in an equal grid, as TELEPORT (ClubLightsNames.KINDS and Label); an action sends ("Lights", kind) and /lights <kind> (LightsRow.Commands, any case) does the same, through the same request and checks, the kind checked against KINDS, to ServerScriptService.DalbitClub.ClubLights.request (section ECLIPSE LIGHTS); never locked, so event nights take it too; the running cue's action is lit (ClubLife's LightsKind before LightsUntil), else AUTO, and the heading names it.
+BANNER: a full-width text field (HudInputs.field, the staff's own case; at
+most Kit.Atmosphere.Banner.Max, 100, characters), then SEND across the row
+(or Enter); the heading shows SHOWING while a banner is up (BannerAt over
+Fade, Hold and Fade). The server folds the text onto one line, filters it for
 broadcast (TextService FilterStringAsync, then
 GetNonChatStringForBroadcastAsync; a failure refuses it) and sets SkySync's
 BannerText and BannerAt; every player's Banner (ReplicatedStorage.DalbitSky,
@@ -3373,16 +3386,18 @@ read by ServerScriptService.DalbitSky.StaffRules. Chat: /music <zone> <verb>
 title>), /crowd low|normal|busy, /banner <text>, /event [on|off]
 ("/event" alone flips it) and /visit <chip or key> (seoah, oda ryu,
 han_seoah, random; any case).
-VISIT (phase 6b2, decision 70), between BANNER and TELEPORT: RANDOM,
-UNBROKEN, SEOAH, ODA RYU, GLITCH, LENA, HEXA, MARA, three to a row
-(Kit.Celeb.StaffChips, published as the Panel's VisitKeys and
-VisitLabels). A chip starts that act's visit (RANDOM draws one not in),
-up to Kit.Celeb.Overlap celebrity parties in at once; an act's chip is
-lit while it is in or on its way (ReplicatedStorage.DalbitCeleb.State's
-Visiting), and pressing a lit chip sends it home. A chip whose visit waits
-for a table (State's WaitingTable; RANDOM's for a VIP's) is half lit, its
-ring lit and its label at rest (the pure ReplicatedStorage.DalbitSky
-.VisitRow). The server hands the key to the celebrity runtime
+VISIT (phase 6b2, decision 70), between BANNER and TELEPORT: RANDOM across
+the row (the Panel's VisitRandom), then a list box of the acts UNBROKEN,
+SEOAH, ODA RYU, GLITCH, LENA, HEXA, MARA (Kit.Celeb.StaffChips, published
+as the Panel's VisitKeys and VisitLabels). RANDOM or a row starts that
+act's visit (RANDOM draws one not in), up to Kit.Celeb.Overlap celebrity
+parties in at once; an act in or on its way
+(ReplicatedStorage.DalbitCeleb.State's Visiting) shows ON STAGE on its row
+and pressing it sends it home; one whose visit waits for a table (State's
+WaitingTable) shows WAITING. The first act in (else the first waiting) is
+the selected row, the heading names the act in (or WAITING), and RANDOM is
+lit while a VIP's visit waits for a table (the pure
+ReplicatedStorage.DalbitSky.PanelLayout.visit over VisitRow). The server hands the key to the celebrity runtime
 (ServerScriptService.DalbitCeleb.Celeb.visit) and answers the asking
 player with ("VisitAnswer", text) (StaffRules.visitAnswer): "" for a press
 it took, else the refusal's Kit.Celeb.ReasonText, which stands on one line

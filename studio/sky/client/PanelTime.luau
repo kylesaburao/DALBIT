@@ -1,34 +1,45 @@
 --!strict
--- The STAFF panel's TIME section (README section 15): the jumps in the day's order (the Panel's Keys,
--- Kit.Atmosphere.Jumps, KeyColumns to a row: go to that time and hold it), then the other sky cues in one row (the
--- Panel's Cues: Cycle, the automatic day on the shared clock). A chip asks for ("Cue", its cue); the cue in force
--- (SkySync's Cue) is lit and the heading shows it on its right. It follows the state, never the tap.
+-- The STAFF panel's TIME section (README section 15; the HUD spec's 04 Staff): one tab track (HudTracks.tabs), the
+-- jumps in the day's order (the Panel's Keys, Kit.Atmosphere.Jumps: go to that time and hold it) then the other sky
+-- cues (the Panel's Cues: Cycle, the automatic day on the shared clock), KeyColumns to a row. A tab asks for ("Cue",
+-- its cue); the cue in force (SkySync's Cue) is the selected tab and the heading shows it on its right. It follows the
+-- state, never the tap.
 --   PanelTime.new(ui, parent, sync, changed) -> PanelUi.Section
 --     ui: PanelUi's kit; parent: the panel's list; sync: ReplicatedStorage.SkySync; changed: the panel's refresh, called
---     when SkySync's Cue changes (its connection in ui.scope).
+--     when SkySync's Cue changes and after a tap (its connection in ui.scope).
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelTime. Mirror of studio/sky/client/PanelTime.luau in the project
 -- folder.
 local N = require("./SkyNames")
 local PanelUi = require("./PanelUi")
+local PanelLayout = require("./PanelLayout")
 
 local PanelTime = {}
 
 function PanelTime.new(ui: PanelUi.Ui, parent: Instance, sync: Instance, changed: () -> ()): PanelUi.Section
 	local v = ui.values
-	local cues = PanelUi.split(v.Cues)
-	local box = ui.section(parent)
-	local now = ui.row(box, PanelUi.WORDS.Time, "") :: TextLabel
-	local chips = ui.chips(box, PanelUi.split(v.Keys), v.KeyColumns, N.Request.Cue)
-	for cue, chip in ui.chips(box, cues, #cues, N.Request.Cue) do
-		chips[cue] = chip
+	local cues = PanelUi.split(v.Keys)
+	for _, cue in PanelUi.split(v.Cues) do
+		table.insert(cues, cue)
 	end
+	local box = ui.section(parent)
+	local now = ui.row(box, PanelUi.WORDS.Time)
+	local tabs = ui.hudTracks.tabs(box, {
+		labels = cues,
+		columns = v.KeyColumns,
+		onSelect = function(index: number)
+			ui.ask(N.Request.Cue, cues[index])
+			changed()
+		end,
+	})
+	ui.place(tabs.root)
 	ui.scope:add(sync:GetAttributeChangedSignal(N.Attr.Cue):Connect(changed))
 	local function refresh()
 		local cue = sync:GetAttribute(N.Attr.Cue)
-		for c, chip in chips do
-			ui.pillState(chip, c == cue)
+		local index = PanelLayout.index(cues, cue)
+		if index ~= nil then
+			ui.hudTracks.select(tabs, index)
 		end
-		ui.hud.text(now, if cue ~= nil then tostring(cue) else "")
+		ui.state(now, if index ~= nil then cues[index] else "", false)
 	end
 	return { refresh = refresh }
 end

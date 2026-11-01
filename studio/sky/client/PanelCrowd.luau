@@ -1,23 +1,25 @@
 --!strict
--- The STAFF panel's CROWD section (README section 15; phase 5q): one choice in one row, the crowd levels (the Panel's
--- CrowdLevels, Kit.Npc.Crowd) and EVENT. A level asks for ("Crowd", it), which ends the event mode first while it is
--- on (the server's StaffRules.crowd); EVENT asks for ("Event", the Panel's EventOn): the night, the party music and the
--- full club. One segment is lit: EVENT while the event mode is on (SkySync's Event), else the level in force (the
--- crowd level's Configuration, the Panel's CrowdFolder, CrowdName and CrowdAttribute), and the heading names it on the
--- right (CrowdRow.state). While SkySync's lock (the Panel's LockAttribute) is true (an automatic event night, which
--- staff can't end) EVENT is lit, the levels are Disabled and take no press, and the lock's reason (the Panel's
+-- The STAFF panel's CROWD section (README section 15; phase 5q; the HUD spec's 04 Staff): one tab track in one row
+-- (HudTracks.tabs), the crowd levels (the Panel's CrowdLevels, Kit.Npc.Crowd) and EVENT. A level asks for ("Crowd",
+-- it), which ends the event mode first while it is on (the server's StaffRules.crowd); EVENT asks for ("Event", the
+-- Panel's EventOn): the night, the party music and the full club. One tab is selected: EVENT while the event mode is on
+-- (SkySync's Event), else the level in force (the crowd level's Configuration, the Panel's CrowdFolder, CrowdName and
+-- CrowdAttribute), and the heading names it on the right (CrowdRow.state). While SkySync's lock (the Panel's
+-- LockAttribute) is true (an automatic event night, which staff can't end) EVENT is selected, the levels are the
+-- track's ghost tabs (HudTracks.ghost: dim and not selectable) and take no press, and the lock's reason (the Panel's
 -- LockReason) stands under the heading in the Disabled role.
---   PanelCrowd.segments(values) -> { string }   the row's segments: the crowd levels, then EVENT
+--   PanelCrowd.segments(values) -> { string }   the track's tabs: the crowd levels, then EVENT
 --   PanelCrowd.new(ui, parent, sync, changed) -> PanelUi.Section
 --     ui: PanelUi's kit; parent: the panel's list; sync: ReplicatedStorage.SkySync; changed: the panel's refresh, called
---     when SkySync's Event or lock changes, when the crowd's Configuration arrives and when its level changes (its
---     connections in ui.scope).
+--     when SkySync's Event or lock changes, when the crowd's Configuration arrives, when its level changes and after a
+--     tap (its connections in ui.scope).
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelCrowd. Mirror of studio/sky/client/PanelCrowd.luau in the project
 -- folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local N = require("./SkyNames")
 local PanelUi = require("./PanelUi")
+local PanelLayout = require("./PanelLayout")
 local CrowdRow = require("./CrowdRow")
 
 local PanelCrowd = {}
@@ -38,22 +40,29 @@ local function reasonOf(ui: PanelUi.Ui, box: Frame): TextLabel
 end
 
 function PanelCrowd.new(ui: PanelUi.Ui, parent: Instance, sync: Instance, changed: () -> ()): PanelUi.Section
-	local v, hud = ui.values, ui.hud
+	local v, tracks = ui.values, ui.hudTracks
 	local levels, segments = PanelUi.split(v.CrowdLevels), PanelCrowd.segments(v)
 	local EVENT, LOCK, LEVEL = PanelUi.WORDS.Event, v.LockAttribute, v.CrowdAttribute
 	local box = ui.section(parent)
-	local now = ui.row(box, PanelUi.WORDS.Crowd, "") :: TextLabel
+	local now = ui.row(box, PanelUi.WORDS.Crowd)
 	local reason = reasonOf(ui, box)
-	local open: { [string]: boolean } = {} -- each segment: whether it takes a press now
-	local chips = ui.chips(box, segments, #segments, function(segment: string): (string?, string?)
-		if open[segment] ~= true then
-			return nil, nil
-		end
-		if segment == EVENT then
-			return N.Request.Event, v.EventOn
-		end
-		return N.Request.Crowd, segment
-	end)
+	local open: { [string]: boolean } = {} -- each tab: whether it takes a press now
+	local tabs = tracks.tabs(box, {
+		labels = segments,
+		columns = #segments,
+		onSelect = function(index: number)
+			local segment = segments[index]
+			if open[segment] == true then
+				if segment == EVENT then
+					ui.ask(N.Request.Event, v.EventOn)
+				else
+					ui.ask(N.Request.Crowd, segment)
+				end
+			end
+			changed()
+		end,
+	})
+	ui.place(tabs.root)
 	ui.scope:add(sync:GetAttributeChangedSignal(N.Attr.Event):Connect(changed))
 	ui.scope:add(sync:GetAttributeChangedSignal(LOCK):Connect(changed))
 
@@ -65,7 +74,7 @@ function PanelCrowd.new(ui: PanelUi.Ui, parent: Instance, sync: Instance, change
 		changed()
 	end)
 
-	-- its one lit segment, each segment's role and whether it takes a press, the reason
+	-- its one selected tab, the Disabled levels ghosted (while locked), which take a press, the reason
 	local function refresh()
 		local level = if crowdCfg ~= nil then crowdCfg:GetAttribute(LEVEL) else nil
 		local crowd = CrowdRow.state(
@@ -75,14 +84,16 @@ function PanelCrowd.new(ui: PanelUi.Ui, parent: Instance, sync: Instance, change
 			sync:GetAttribute(N.Attr.Event) == true,
 			sync:GetAttribute(LOCK) == true
 		)
-		for c, chip in chips do
-			ui.pillState(chip, c == crowd.lit)
-			hud.role(chip.button, crowd.roles[c], ui.fade)
-			chip.button.Interactable = crowd.open[c]
-			open[c] = crowd.open[c]
+		for _, segment in segments do
+			open[segment] = crowd.open[segment]
+			tracks.ghost(tabs, segment, crowd.roles[segment] == N.Role.Disabled)
+		end
+		local index = PanelLayout.index(segments, crowd.lit)
+		if index ~= nil then
+			tracks.select(tabs, index)
 		end
 		reason.Visible = crowd.reason
-		hud.text(now, if crowd.lit ~= nil then crowd.lit else "")
+		ui.state(now, if crowd.lit ~= nil then crowd.lit else "", false)
 	end
 	return { refresh = refresh }
 end
