@@ -33,9 +33,16 @@ export type View = {
 local N = CelebNames.Inst
 local HEAD, TORSO = "Head", "UpperTorso" -- the R15 rig's parts the crop reads (Roblox's names)
 
--- the clone's parts unanchored but its root (the Humanoid's RootPart), so the Animator's joints move them
+-- the clone's parts unanchored but its root (the template's PrimaryPart, which NpcLooks sets; the Humanoid's RootPart
+-- only fills once the clone is in a world), so the Animator's joints move them
 local function loosen(model: Model, humanoid: Humanoid?)
-	local root = if humanoid ~= nil then humanoid.RootPart else model.PrimaryPart
+	local root = model.PrimaryPart
+	if root == nil and humanoid ~= nil then
+		root = humanoid.RootPart
+	end
+	if root == nil then
+		warn("LivingView: " .. model.Name .. " has no root part; the portrait may fall out of frame")
+	end
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = d == root
