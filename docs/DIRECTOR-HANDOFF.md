@@ -8,6 +8,12 @@ user asks the director to stop, or before the session ends or compacts.
 
 ## Live state (2026-10-31 night): read this first
 
+- **All builders and their helpers were stopped by the user (2026-10-31 night), mid-step.** Rojo and the auto-pull
+  still run in the director's session. A resuming director restarts each builder (same name and area) from its
+  `docs/builders/<name>.md` plus the in-flight list below. A builder's file may be behind its last report, so check
+  each named branch and worktree for commits and uncommitted work before redoing anything. b2's
+  Setting.unassign implementer finished just before the stop; its report wasn't read, so check main and branch
+  b2-unassign.
 - **Running in the director's session (background, keep alive, never restart a connected serve):** Rojo 34872 main →
   MOONLIGHT, 34874 TestPlace (checkout `../k-bbq-roblox-testplace` at 5bd48f71), 34873 TestPlace2 (fcfd84dd), 34875
   TestPlace3 (3437898c), 34876 TestPlace4 (0b415495), 34877 TestPlace5 (54889d73), plus the main auto-pull loop. The
