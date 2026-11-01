@@ -135,8 +135,27 @@ FoodActRules.BITES = table.freeze({
 	Default = "Default",
 })
 
+-- every Hand.ITEM value, by its string
+local ITEMS: { [string]: boolean } = {}
+for _, item in pairs(I) do
+	ITEMS[item] = true
+end
+table.freeze(ITEMS)
+-- Hand.DRINKS' kinds by their strings, typed as Hand's kind for Hand.isDrink
+local DRINK_KINDS: { [string]: Hand.ItemKind } = {}
+for kind: Hand.ItemKind in Hand.DRINKS do
+	DRINK_KINDS[kind] = kind
+end
+table.freeze(DRINK_KINDS)
+
 local function isItem(kind: string): boolean
-	return (I :: any)[kind] == kind
+	return ITEMS[kind] == true
+end
+
+-- whether a kind is one of Hand's drinks (a kind Hand.DRINKS doesn't name is not)
+local function isDrink(kind: ItemKind): boolean
+	local drink: Hand.ItemKind? = DRINK_KINDS[kind]
+	return drink ~= nil and Hand.isDrink(drink)
 end
 
 function FoodActRules.heldKind(recordKind: string?, sourceKind: string?, names: Names): ItemKind?
@@ -259,7 +278,7 @@ end
 local function foodHeld(held: ItemKind?): (boolean, string?)
 	if held == nil then
 		return false, R.Gone
-	elseif Hand.isDrink(held :: any) then
+	elseif isDrink(held) then
 		return false, FoodActRules.WHY.Drink
 	elseif not isFood(held) then
 		return false, R.Spot
@@ -364,7 +383,7 @@ function FoodActRules.splitWrap(s: string): { string }
 end
 
 function FoodActRules.backOnStand(kind: ItemKind?): boolean
-	return kind ~= nil and not Hand.isDrink(kind :: any)
+	return kind ~= nil and not isDrink(kind)
 end
 
 return table.freeze(FoodActRules)

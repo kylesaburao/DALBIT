@@ -12,9 +12,7 @@
 -- studio/services/ReplicatedStorage/DalbitFood/FoodDevices.luau in the project folder.
 local TextService = game:GetService("TextService")
 
-local K = (
-	require(if script then script.Parent.FoodModelKit else "./FoodModelKit") :: any
-) :: typeof(require("./FoodModelKit"))
+local K = require("./FoodModelKit")
 
 local Kit = K.Kit
 local S = K.state
@@ -213,18 +211,20 @@ end
 function FoodDevices.setNote(gui: SurfaceGui, lines: { string }?)
 	local V = S.V
 	local v = V.TabletNote
-	local n = if lines then #lines else 0
-	local block = n * v.Row + math.max(0, n - 1) * v.Gap
+	local n = if lines ~= nil then #lines else 0
+	local span = n * v.Row + math.max(0, n - 1) * v.Gap
 	for i = 1, v.Lines do
 		local line = gui:FindFirstChild(v.Name .. i) :: TextLabel
 		line.Visible = i <= n
 		line.Text = if lines ~= nil and i <= n then lines[i] else ""
-		line.Position = UDim2.new(0.5, 0, 0.5, (-block / 2 + (i - 1) * (v.Row + v.Gap)) * v.Pps)
+		line.Position = UDim2.new(0.5, 0, 0.5, (-span / 2 + (i - 1) * (v.Row + v.Gap)) * v.Pps)
 	end
 	gui.Enabled = n > 0
-	local screen: any = if gui.Adornee ~= nil then gui.Adornee else gui.Parent
-	local tablet: any = if screen ~= nil then screen.Parent else nil
-	for _, row in if tablet ~= nil then tablet:GetChildren() else {} do
+	local adornee: Instance? = gui.Adornee
+	local screen: Instance? = if adornee ~= nil then adornee else gui.Parent
+	local tablet: Instance? = if screen ~= nil then screen.Parent else nil
+	local rows: { Instance } = if tablet ~= nil then tablet:GetChildren() else {}
+	for _, row in rows do
 		if row.Name == PART.ScreenRow and row:IsA("BasePart") then
 			row.Transparency = if n > 0 then 1 else V.Tablet.RowTransparency
 		end

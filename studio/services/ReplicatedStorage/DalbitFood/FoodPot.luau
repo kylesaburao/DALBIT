@@ -7,7 +7,7 @@
 -- studio/services/ReplicatedStorage/DalbitFood/FoodPot.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
 
-local K = require(if script then script.Parent.FoodModelKit else "./FoodModelKit")
+local K = require("./FoodModelKit")
 
 local Kit = K.Kit
 local S = K.state
