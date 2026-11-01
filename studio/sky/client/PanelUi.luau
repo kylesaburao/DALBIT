@@ -32,7 +32,6 @@
 --     (HudChips.pair; an odd last one alone across the row), each calling onPress(its index)
 --   PanelUi.split(list) -> { string }   a list the server publishes as one comma-joined attribute
 --   PanelUi.WORDS                  the panel's own words: its headings, the tools' actions and box, the states it shows
---   PanelUi.ROUND                  a full round (a UDim): the disc
 -- Types: PanelValues, Look, Comps, Chip, List, Section (what each section's module returns), Ui, HudTextApi and the
 -- components' Api types.
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelUi. Mirror of studio/sky/client/PanelUi.luau in the project folder.
@@ -176,7 +175,6 @@ export type Ui = {
 }
 
 local LIST_SEPARATOR = "," -- between the entries of a list the server publishes as one attribute
-local ROUND = UDim.new(0.5, 0) -- a full round: the disc
 local HALF = 0.5 -- a heading row's halves (the heading left, its state right) and a rule's middle
 
 PanelUi.WORDS = table.freeze({
@@ -377,7 +375,5 @@ function PanelUi.new(
 		actions = actionsOf(comps, place),
 	}
 end
-
-PanelUi.ROUND = ROUND
 
 return table.freeze(PanelUi)

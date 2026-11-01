@@ -1382,7 +1382,7 @@ Kit.Atmosphere.Staff = {
 -- so the panel stands at most MaxHeight of the screen.
 Kit.Atmosphere.Panel = {
 	KeyColumns = 3, -- TIME's tabs per row: the six jumps in two rows, Cycle on the third
-	Title = "Staff", -- the disc's label and the panel's first heading (alone on its row), in capitals
+	Title = "Staff", -- the disc's hover label and the panel's first heading (alone on its row), in capitals
 	EdgeName = "Staff", -- the disc's name in Kit.Display.EdgeButtons, which places it among the right-edge discs
 	MaxHeight = 0.65, -- the panel's height at most, a share of the screen's (and never past the screen's top or bottom,
 	                 -- ScreenMargin clear): the whole panel on a desktop, its list scrolling on a phone
@@ -5607,8 +5607,9 @@ Kit.ClubLife = {
 		PanelEdgeTransparency = 0.78, -- the ink panel's white edge line: faint
 		-- the dance grid's scrollbar thumb (Kit.Display.ScrollBarWidth wide): quieter than a resting ring
 		ScrollBarTransparency = 0.55,
-		ReadoutDecimals = 2, -- a slider's readout to the hundredth at most, trailing zeros dropped ("1X", "1.5X")
-		ShakeTickStep = 1, -- the shake rail's labels: one at each whole multiple from ShakeSliderMin to ShakeSliderMax
+		-- the speed slider's readout and rail labels to the hundredth at most, trailing zeros dropped ("1X", "1.5X"); the
+		-- shake slider reads as a whole percent of the tuned shake ("40%"), with no rail labels (the HUD spec's 05)
+		ReadoutDecimals = 2,
 		FadeTime = 0.15, -- seconds; ECLIPSE's UI motion stays under 0.2 s
 		PanelColor = Kit.Palette.Black[2], -- ECLIPSE's matte black
 		LedColor = Kit.Palette.LedWhite[2], -- the club's LED lines (hairlines); its text takes Kit.Display's roles
@@ -6380,7 +6381,11 @@ Kit.Emotes = {
 	EmptyDashes = 28, -- an empty slot's dashed ring: this many short arcs, RingWidth thick, in Led at
 	EmptyDashShare = 0.6, -- Kit.Display's RuleTransparency, each this share of its step round the ring
 	ChipIconGap = 6, -- px between a chip's line icon and its name (or a locked emote's price) under it
-	ChipLabelInset = 8, -- px from each side of a chip to its name's box, whose words wrap inside it
+	ChipLabelInset = 8, -- px from each side of a chip to its name's box: the name stands on one row inside it
+	-- a chip's name never wraps and is never cut: at Kit.Display.LabelTextSize (every wheel name fits there by the
+	-- offline width estimate, studio/player/tests/wheel.luau, ShortNames and SeatPoses.Short among them), or, for a
+	-- name still too long, shrunk just enough (a whole px) to fit its box (HudLayout.fitText), never below this (px)
+	ChipNameMinTextSize = 7,
 	HubLineGap = 4, -- px between the hub's page name and its page counter under it
 	HubFillTransparency = 0.5, -- the hub's face: Kit.Display's PlateSolid at this transparency, darker than the disc
 	HubRingTransparency = 0.7, -- its ring, RingWidth wide in Led (the hovered hub's: Kit.Display's HoverRingTransparency)
@@ -6398,6 +6403,13 @@ Kit.Emotes = {
 		CapFlick = "sparkle",
 		DeepBow = "bow",
 		CheersToAll = "toast",
+	},
+	-- a wheel chip's shorter name, by the same keys as Icons, for a slice whose full name doesn't fit its chip on one row
+	-- at the Label size (the user's, 2026-11-01): the MOON emotes, whose full names (Catalogue) the shop keeps
+	-- (EmotePages.wheelName; a seated pose's is SeatPoses.Short)
+	ShortNames = {
+		FingerHeart = "HEART",
+		CheersToAll = "CHEERS",
 	},
 	PoseIcon = "seat", -- every seated pose's icon (the POSES page)
 	LockIcon = "lock", -- a shop emote the player may not use: this icon over its price
@@ -7366,12 +7378,12 @@ Kit.Lifts = {
 	HumZone = "Lobby",          -- the Kit.Sound.Zones entry whose roll-off the car's emitter uses: the lobby's
 	Chime = "LiftDing",         -- the arrival chime: a Kit.Sound.Assets key, the lobbies' lift chime (b3's pick)
 	-- the HUD (LiftClient, its layout in studio/lifts/client/LiftHudLayout.luau, measured by studio/lifts/tests/hud.luau):
-	-- shown while the player's character is in a car. Its look, spacing and text are the house UI kit's (Kit.Display:
-	-- the spacing system's px at ReferenceHeight under the viewport's UIScale, the text roles, the shared HUD
-	-- components); these are its own. The panel holds, PanelPadding in from its edge: the title row TitleTextSize tall
-	-- (the current floor and the arrow), SectionGap, a rule, SectionGap, the floor chips (ChipHeight, RowGap apart,
-	-- filling the content's width), SectionGap, a rule, SectionGap, and the two door discs (ButtonSize, SectionGap
-	-- apart, centred). Measured offline at 844 x 390 and 1920 x 1080 (studio/lifts/tests/hud.luau).
+	-- shown while the player's character is in a car. Its look, spacing and text are the house UI kit's (Kit.Display: the
+	-- spacing system's px at ReferenceHeight under the viewport's UIScale, the text roles, the shared HUD components);
+	-- these are its own. The panel holds, its edge line's RingWidth and PanelPadding in from its edge: the title row
+	-- TitleTextSize tall (the current floor and the arrow), SectionGap, a rule, SectionGap, the floor chips (ChipHeight,
+	-- RowGap apart, filling the content's width), SectionGap, a rule, SectionGap, and the two door discs (ButtonSize,
+	-- SectionGap apart, centred). Measured offline at 844 x 390 and 1920 x 1080 (studio/lifts/tests/hud.luau).
 	Hud = {
 		FloorColumns = 1,       -- the floor buttons' columns, filled row by row with the highest floor first
 		-- the small layout, for a usable height under SmallBelow: the floors in SmallColumns columns, so the panel is
@@ -7389,7 +7401,7 @@ Kit.Lifts = {
 		LoadingText = "Loading", -- shown in the title's floor place (at ControlTextSize, in capitals) while the car
 		                        -- waits, doors shut, for the riders' destination to stream in (ArrivalLoadMax)
 		-- the HUD spec's panel 14 (docs/ui-spec/moonlight-hud/docs/panels/14-lift.md), px at ReferenceHeight
-		Width = 232, -- the panel's width; the small layout widens it only when its columns need it
+		Width = 232, -- the panel's width, its edge line included; the small layout widens it only when its columns need it
 		ArrowSize = 36, -- the title arrow's box, beside the floor
 		-- the triangle's height, a share of ArrowSize: the spec glyph's ink in its box (its 24-grid path and round stroke)
 		ArrowInk = 0.72,
@@ -7678,8 +7690,8 @@ Kit.PhotoMode = {
 	-- the overlay (docs/ui-spec/moonlight-hud/docs/panels/15-photo.md), px at ReferenceHeight under the HUD scale
 	-- (MinScale on a phone), on the spacing system's grid: one plate in the Solid plate role (Kit.Display.PlateSolid)
 	-- ScreenMargin under the screen's top middle, SectionGap inside and between its rows: the controls row (EXIT in the
-	-- cancel fill; SPEED and FOV, each a group on the track fill holding its label, a minus, its value and a plus;
-	-- vertical rules ControlRuleLength tall between them, SectionGap apart), a rule, then the hint's lines RowGap apart
+	-- cancel fill; SPEED and FOV, each a group on the track fill holding its label, a minus, its value (SpeedValueWidth
+	-- or FovValueWidth wide) and a plus; vertical rules ControlRuleLength tall between them, SectionGap apart), a rule, then the hint's lines RowGap apart
 	-- (units SectionGap apart with a rule between, a unit's parts RowGap apart). On touch, UP over DOWN (FlyKeyWidth
 	-- wide, each with its key cap) on a plate at the bottom right, over the touch hint's plate. Controls are KeyHeight
 	-- tall with their words at HudText's Control size; hints are at its Label size
@@ -7688,6 +7700,8 @@ Kit.PhotoMode = {
 	GroupPaddingX = Kit.Display.PanelPadding, -- a group's label in from its round left end, and EXIT's word from its
 	-- sides
 	ControlRuleLength = 8 * Kit.Display.Unit, -- the vertical rules between the controls row's groups
+	SpeedValueWidth = 10 * Kit.Display.Unit, -- the SPEED group's value, its words centred: the narrower readout
+	FovValueWidth = 14 * Kit.Display.Unit, -- the FOV group's value, its words centred
 	FlyKeyWidth = 42 * Kit.Display.Unit, -- UP and DOWN: room for the word and its key cap at Control size
 }
 -- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
@@ -9701,25 +9715,36 @@ end
 -- run by the LocalScript Loading): the 달빛 MOONLIGHT wordmark in LED on a full-screen sheet of black glass, in
 -- Kit.Display's look, until the world has streamed in round the spawn. ServerScriptService.DalbitDisplay.Display
 -- publishes these as the attributes of ReplicatedStorage.DalbitDisplay.Loading (a Configuration), so every value is a
--- number or a string. Sizes are px at Kit.Display.ReferenceHeight, scaled by the viewport's height over it (unclamped:
--- the wordmark is the screen's one subject on every device).
+-- number or a string. Sizes are px at the spec's screen height (ReferenceHeight below), scaled by the viewport's height
+-- over it (unclamped: the wordmark is the screen's one subject on every device). LoadingRules (studio/first) holds the
+-- wordmark's geometry and the glow's plates.
 Kit.Loading = {
-	Korean = "달빛",   -- the wordmark's top line: the house's wordmark (README section 15), Korean over Latin
-	Latin = "MOONLIGHT",   -- its line below
-	MaxWait = 30,       -- seconds from the client's start at most: past it the screen fades whatever has streamed, so
-	                    -- a slow phone or a stuck spawn shows the world loading instead of a black screen for ever
-	FadeTime = 1,       -- seconds of the wordmark's fade in and of the screen's fade out: a calm dissolve into the room
-	HoldTime = 2,       -- seconds the wordmark stays at full after its fade in, however soon the world is in: long enough
-	                    -- to read, so the screen never flashes past
+	Korean = "달빛", -- the wordmark's top line: the house's wordmark (README section 15), Korean over Latin
+	Latin = "MOONLIGHT", -- its line below
+	-- seconds from the client's start at most: past it the screen fades whatever has streamed, so a slow phone or a
+	-- stuck spawn shows the world loading instead of a black screen for ever
+	MaxWait = 30,
+	FadeTime = 1, -- seconds of the wordmark's fade in and of the screen's fade out: a calm dissolve into the room
+	-- seconds the wordmark stays at full after its fade in, however soon the world is in: long enough to read, so the
+	-- screen never flashes past
+	HoldTime = 2,
+	-- px of viewport height the sizes below are drawn for: the spec's panel 18 draws the whole screen this tall, so its
+	-- wordmark keeps the share of the screen the spec gives it
+	ReferenceHeight = 518,
 	KoreanTextSize = 112, -- 달빛's line (the spec's), px at ReferenceHeight: the larger line, as on the house's signs
-	LatinTextSize = 48, -- MOONLIGHT's line under it
-	LineGap = 12,       -- px between the two lines
-	MarkAspect = 2,     -- the wordmark's box, its width over its height (the two lines and the gap): room for MOONLIGHT
-	MarkWidth = 0.8,    -- the box's widest, a share of the screen's width: a narrow screen shrinks the wordmark to it
-	-- the glow (answer 14: a faint second layer, no blur): behind each line the same words in the Disabled text role,
-	-- this many px taller (at ReferenceHeight) and centred on it; MOONLIGHT's softer than 달빛's
-	KoreanGlow = 8,
-	LatinGlow = 4,
+	LatinTextSize = 48, -- MOONLIGHT's line under it (the spec's)
+	LineGap = 12, -- px between the two lines (the spec's)
+	MarkAspect = 2, -- the wordmark's box, its width over its height (the two lines and the gap): room for MOONLIGHT
+	MarkWidth = 0.8, -- the box's widest, a share of the screen's width: a narrow screen shrinks the wordmark to it
+	-- the glow (brief 36 answer 14: a faint second ring, no blur): behind each line GlowLayers round plates in the
+	-- Primary text colour, each a step wider, out to the line's glow reach (px at ReferenceHeight past its ink on every
+	-- side: the spec's text-shadow blur) and together the line's peak opacity where they all overlap (the spec's render:
+	-- the haze between 달빛's strokes and between MOONLIGHT's letters); a soft haze, never a second copy of the words
+	KoreanGlow = 28,
+	LatinGlow = 22,
+	KoreanGlowPeak = 0.12,
+	LatinGlowPeak = 0.06,
+	GlowLayers = 4, -- enough steps that no plate's edge reads as a line, few enough to stay a handful of frames
 	-- the wordmark is drawn at this share of its size and its UIScale makes up the rest: Roblox caps a text's size at
 	-- 100 px, under 달빛's size on most screens
 	DrawScale = 0.5,
@@ -12937,9 +12962,11 @@ Kit.Party = {
 	Window = 20,                -- seconds: friends walking in together, the last a few steps behind the first
 	MinGroup = 2,               -- a group is two or more: a player alone sits where they like
 	FriendRetry = 30,           -- seconds before a failed IsFriendsWith is asked again (a pair is not friends till then)
-	-- the TABLE FOR N prompt: made on each group member's client alone (PartyHud) in the desk point; its own key, so it
-	-- stands beside the desk tablet's DESK prompt (both AlwaysShow)
+	-- the TABLE FOR N prompt: made on each group member's client alone (PartyHud) in its own Attachment (TablePoint, at
+	-- the desk point, untagged); its own key, and its pill stacked over the desk tablet's DESK prompt's (both
+	-- AlwaysShow; PartyLayout.promptRise), so the two never overlap
 	TablePrompt = "TablePrompt",
+	TablePoint = "HostDeskTablePoint",
 	TableFormat = "TABLE FOR %d",
 	TableKey = "F",             -- an Enum.KeyCode name: the desk's DESK prompt keeps the default E
 	TableGamepad = "ButtonY",   -- an Enum.KeyCode name: the gamepad's, beside ButtonX's DESK
@@ -13026,6 +13053,10 @@ Kit.Party = {
 	RoomRowHeight = 11 * Kit.Display.Unit,
 	BookText = "BOOK",
 	ReleaseText = "RELEASE",
+	-- the DESK panel's unavailable BOOK: its text and ring at this transparency (40% strength) in place of the
+	-- Unavailable state's Kit.Display.TextDisabledTransparency; the user (2026-11-01): "the host desk's unavailable BOOK
+	-- shows at 40%; every other disabled chip stays at the spec's 20%"
+	BookUnavailableTransparency = 0.6,
 	EdgeSelf = "Desk",          -- the DESK panel's name among the edge panels (EdgeSlot.panel: one open at a time)
 	-- the occupancy glow (DECISIONS LS12): a booked room's screen fabric lit warm by an existing fixture type on each
 	-- ScreenFabric and LeafFabric part, shining toward the corridor; destroyed on release (nothing else is touched)

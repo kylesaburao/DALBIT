@@ -244,8 +244,12 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   (long Greet walks from the lift on a second visit), the lower communal table's repeated SEAT 1 to 4 (brief 22 item
   47). Lifts and sky (after the lift-call bug): confirm VISIT chips work (brief 23 item 15), the leftover weak-keyed
   tables (LiftDisplays, ClubShake, DjGear), the LiftWorld Config startup warning.
+  Priority (the user, 2026-11-01): "Focus on getting the original scope in, then add in the bug fixes": these start
+  only after a builder's original-scope work is in, or while it is blocked.
 - **Lift-call bug found 2026-11-01 (b4, MOONLIGHT):** Landing_151 East Prompt_Down failed 4 times with every car idle,
-  then worked; a stale Halls West_151_Down=Lift1 was present. In progress.
+  then worked. Cause (b4): arriving NPC parties reserve idle cars for up to about 2 minutes and a player's call skips
+  reserved cars. The user (2026-11-01): "Players always win": a player's call takes a car NPCs hold if none is free;
+  the NPC party gets the next car. In progress.
 
 ## Previous live state (2026-11-01, end of the unattended session)
 

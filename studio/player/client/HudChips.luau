@@ -18,10 +18,12 @@
 --     an unowned item that opens the shop; default false, an Unavailable chip takes no press).
 --     `root` is a TextButton; `icon` and `key` are the drawn icon and cap when asked for. Corners fully round.
 --     Shapes: Chip `height` tall, ChipPaddingX each side of its label, as wide as its content (AutomaticSize X);
---     RowAction RowActionWidth wide, label centred; Footer and Cancel its parent's width, label centred (Cancel: the CancelFill face and a matching
---     border, the label lit); Square `height` square, an icon only. On RowAction, Footer and Cancel the label fills the
---     chip's width less ChipPaddingX each side and any icon and key cap (with their gaps), its words centred on one line
---     and cut short at the end when too long (TextTruncate AtEnd), so a long label never spills.
+--     RowAction RowActionWidth wide, label centred; Footer and Cancel its parent's width, label centred (Cancel: the
+--     CancelFill face, its ring the spec's matching border drawn over that fill, HudLayout.over of the fill on itself,
+--     so it reads as a lighter edge; the label lit); Square `height` square, an icon only. On RowAction, Footer and
+--     Cancel the label fills the chip's width less ChipPaddingX each side and any icon and key cap (with their gaps),
+--     its words centred on one line and cut short at the end when too long (TextTruncate AtEnd), so a long label never
+--     spills.
 --     States: Rest ring Rest, text Secondary; Lit ring Lit (or the accent), text Primary; Unavailable ring and text
 --     Disabled, not Active or Interactable unless `pressable`. No hover change (the spec has none on chips). A key cap's ring follows the
 --     state: Rest its own KeyRingTransparency ring, Lit the Lit ring (or the accent), Unavailable the Disabled ring;
@@ -43,6 +45,7 @@
 local TweenService = game:GetService("TweenService")
 
 local HudIcons = require("./HudIcons")
+local HudLayout = require("./HudLayout")
 local HudLook = require("./HudLook")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
@@ -226,7 +229,8 @@ function HudChips.state(chip: Chip, state: HudNames.State, tween: TweenInfo?)
 		HudIcons.tint(chip.icon, role, tween)
 	end
 	if cancel and usable then
-		paintRing(chip.ring, HudLook.color(N.Led), HudLook.number(N.CancelFillTransparency), tween)
+		local fill = HudLook.number(N.CancelFillTransparency)
+		paintRing(chip.ring, HudLook.color(N.Led), HudLayout.over(fill, fill), tween)
 	elseif state == State.Lit and chip.accent ~= nil then
 		paintRing(chip.ring, chip.accent, HudLook.number(N.RingLitTransparency), tween)
 	else

@@ -8,9 +8,12 @@
 --   PhotoRules.hints(text, marks) -> { { Hint } }   the hint's lines, each a list of units: a unit's key caps (each
 --                                                   between marks.open and marks.close), else its gesture word (the
 --                                                   first word, `cue`), then its action (the rest)
---   PhotoRules.valueWidth(widest, padX, unit)       a readout's width: its widest value's text with padX each side,
---                                                   rounded up to the grid
---   PhotoRules.group(labelW, valueW, sizes)         a SPEED or FOV group's parts: its label, minus, value and plus
+--   PhotoRules.valueWidth(widest, padX, unit)       a word's slot: its text with padX each side, rounded up to the
+--                                                   grid (EXIT's width)
+--   PhotoRules.group(labelW, valueW, sizes)         a SPEED or FOV group's parts: its label, minus, value (valueW
+--                                                   wide: Kit.PhotoMode's SpeedValueWidth or FovValueWidth) and plus
+--   PhotoRules.exitKind()                           EXIT's HudChips kind: the cancel style (HudNames.ChipKind.Cancel,
+--                                                   its face the cancel fill, Kit.Display.CancelFillTransparency)
 --   PhotoRules.stack(sizes, gap, pad)               a run's length: its parts' sizes `gap` apart, `pad` at each end (a
 --                                                   column's height, a row's width)
 --   PhotoRules.lineHeights(lines, sizes)            each hint line's height: a key cap's (KeyCapSize) on a line with
@@ -20,7 +23,14 @@
 --                                                   plate is as tall as its content and never its screen's height
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.PhotoRules. Mirror of studio/player/client/PhotoRules.luau in the
 -- project folder.
+local HudNames = require("./HudNames")
+
 local PhotoRules = {}
+
+-- EXIT's HudChips kind
+function PhotoRules.exitKind(): HudNames.ChipKind
+	return HudNames.ChipKind.Cancel
+end
 
 -- point (x, y, z) kept inside the sphere of radius r round (cx, cy, cz): unchanged inside it, else moved straight back
 -- onto its surface
