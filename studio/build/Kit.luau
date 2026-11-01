@@ -10766,7 +10766,7 @@ Kit.Food.Hand = {
 	SpotsFolder = "Spots",
 	-- the player attribute of the LEFT-HANDED setting (Kit.Settings)
 	LeftHandedAttr = Kit.Settings.Client.Prefix .. "LeftHanded",
-	-- the result sounds, Kit.Sound.Assets keys (6b3-F wires the assets): Missed, the chopsticks snapping shut on air;
+	-- the result sounds, Kit.Sound.Assets keys: Missed, the chopsticks snapping shut on air;
 	-- Spot, the soft tick of a wrong spot
 	Sounds = { Missed = "HandMissed", Spot = "HandTick" },
 }
@@ -10828,6 +10828,157 @@ Kit.Food.Pour.Volume = {
 -- the chaser (C5): a water sip within ChaserWindow seconds of an alcoholic sip or swig ("within about 5 s of a soju
 -- shot") plays the relief
 Kit.Food.Eat.ChaserWindow = 5
+-- 6b3's table sounds (brief 31 6b3-F; docs/detail-notes/6b/6b3-sounds.md): library picks, none uploaded, none
+-- auditioned (the user's Play review is the audition). Beside the usual fields, `speed` is the player's PlaybackSpeed
+-- and `window` the seconds played from the start (a long take cut short); a sound without them plays whole at speed 1
+local S6 = Kit.Sound.Assets
+S6.GrillPlace = {
+	id = S6.Sizzle2.id,
+	name = S6.Sizzle2.name,
+	why = "a piece laid on the grill: a burst from the grill tables' second sizzle loop",
+	volume = 0.5,
+	window = 1.5,
+}
+S6.GrillFlip = {
+	id = S6.Sizzle2.id,
+	name = S6.Sizzle2.name,
+	why = "a piece flipped: the placing sizzle, louder, over GrillScrape",
+	volume = 0.7,
+	window = 1.5,
+}
+S6.GrillScrape = {
+	id = 9119450831,
+	name = "Spatula Scraping Grill 6 (PSE)",
+	why = "the tongs turning a piece on the grate, under GrillFlip",
+	volume = 0.4,
+}
+S6.GlassDown = {
+	id = 9114595903,
+	name = "Glass Clinks 9 (PSE)",
+	why = "a glass set down: a slide on wood",
+	volume = 0.4,
+}
+S6.PlateDown = {
+	id = 9117192213,
+	name = "Pancake Plate 1 (PSE)",
+	why = "a bowl or plate set down (the library's Pancake Plate 13 is the alternative)",
+	volume = 0.4,
+}
+S6.UtensilRest = {
+	id = 9116672113,
+	name = "Metal Impact Dropping Clanky Piece 4 (PSE)",
+	why = "a utensil laid on its rest (approximate)",
+	volume = 0.3,
+}
+S6.ToastClink = {
+	id = 9114619224,
+	name = "Glass Tinks 5 (PSE)",
+	why = "the toast's clink in the middle of the table; a long tail, so windowed",
+	volume = 0.5,
+	window = 1.2,
+}
+S6.PourLoop = {
+	id = 9117864897,
+	name = "Pour Liquid From Pitcher Pour Into Glass 2 (PSE)",
+	why = "a held pour, looped while the glass fills (the loop seam is untested)",
+	volume = 0.4,
+}
+S6.SpillSplash = {
+	id = 9117944333,
+	name = "Puddle Impact Small Footsteps 15 (PSE)",
+	why = "a pour run past full spilling on the table (a weak pick)",
+	volume = 0.4,
+}
+S6.WrapCrunch = { id = 9113734831, name = "Celery Breaks 2 (PSE)", why = "a bite of a lettuce wrap", volume = 0.4 }
+S6.Sip = { id = 9114171855, name = "Drinking Cu Gulping 2 (PSE)", why = "a sip from a glass or a swig", volume = 0.4 }
+S6.Bite = {
+	id = 9113138415,
+	name = "Apple Chew 2 (PSE)",
+	why = "a bite of food; a long take, so windowed",
+	volume = 0.35,
+	window = 1,
+}
+S6.Hiccup = {
+	id = 9114395811,
+	name = "Female Hiccup Closed Open Mouth 1 (PSE)",
+	why = "a tipsy diner's hiccup (the library has no male hiccup)",
+	volume = 0.5,
+}
+S6.Exhale = {
+	id = 9113586144,
+	name = "Breath Exhale 17 (PSE)",
+	why = "the chaser's relief after a water sip",
+	volume = 0.4,
+	speed = 0.9,
+	window = 1.2,
+}
+S6.HandTick = {
+	id = 9113885617,
+	name = "Computer Track Ball 52 (PSE)",
+	why = "the hand's soft tick on a click that is no valid spot",
+	volume = 0.35,
+	speed = 0.8,
+}
+S6.HandMissed = {
+	id = 9114191773,
+	name = "Drumsticks 1 (PSE)",
+	why = "the hand's missed grab: the chopsticks snapping shut on air",
+	volume = 0.5,
+	speed = 1.7,
+}
+S6.ScissorsSnip = {
+	id = 9118830451,
+	name = "Scissors Various Cuts Squeaky Snips 12 (PSE)",
+	why = "a strip cut on the grill",
+	volume = 0.4,
+}
+S6.FlareWhoosh = {
+	id = 9114447022,
+	name = "Fire Whoosh 19 (PSE)",
+	why = "a flare-up on the grill; a strong take, so played quiet",
+	volume = 0.25,
+}
+S6.WaterHiss = {
+	id = 9116495977,
+	name = "Medium Pressure Air Release 4 (PSE)",
+	why = "water put on a flare-up, over a quiet GrillPlace",
+	volume = 0.4,
+	speed = 1.3,
+	window = 0.9,
+}
+S6.StewBubble = {
+	id = 1075001850,
+	name = "Boiling (a user upload in the library, not PSE)",
+	why = "the stew pot bubbling, looped (quality unknown)",
+	volume = 0.3,
+}
+-- the table sounds' Kit.Sound.Assets keys by use, for their players (the hand's own two are Kit.Food.Hand.Sounds)
+Kit.Food.Sounds = {
+	Place = "GrillPlace",
+	Flip = "GrillFlip",
+	FlipUnder = "GrillScrape",
+	GlassDown = "GlassDown",
+	PlateDown = "PlateDown",
+	UtensilRest = "UtensilRest",
+	Toast = "ToastClink",
+	Pour = "PourLoop",
+	Spill = "SpillSplash",
+	Wrap = "WrapCrunch",
+	Sip = "Sip",
+	Bite = "Bite",
+	Hiccup = "Hiccup",
+	Chaser = "Exhale",
+	Cut = "ScissorsSnip",
+	Flare = "FlareWhoosh",
+	Douse = "WaterHiss",
+	Stew = "StewBubble",
+}
+for use, key in Kit.Food.Sounds do
+	assert(S6[key] ~= nil, "Kit.Food.Sounds." .. use .. ": no Kit.Sound.Assets." .. key)
+end
+for use, key in Kit.Food.Hand.Sounds do
+	assert(S6[key] ~= nil, "Kit.Food.Hand.Sounds." .. use .. ": no Kit.Sound.Assets." .. key)
+end
 -- the hand's server side (6b3-B2): seconds between the server's passes over standing players for HandOn at an Open
 -- table (seated diners follow their seat at once); the raw pieces on the meat platter one lifted strip takes (a row of
 -- the stone plate); the Kit.Finish.Banchan index that is kimchi (a grill side, item 43); the plates and desserts eaten
@@ -11204,12 +11355,12 @@ Kit.Food.Tipsy = {
 		Fade = Kit.Emotes.FadeTime,
 	},
 	-- the hiccups (levels from Effects.Hiccups; played by the server tracker on any tipsy model, a player's or an NPC's):
-	-- the uploaded once-off HiccupHop at Action priority and the hiccup sound from the head (Sound: a stand-in id of 0,
-	-- skipped with a warning, until the user's upload), one every MinGap to MaxGap seconds at random
+	-- the uploaded once-off HiccupHop at Action priority and the hiccup sound from the head (Sound: the library pick
+	-- Kit.Sound.Assets.Hiccup, at its volume), one every MinGap to MaxGap seconds at random
 	Hiccup = {
 		Anim = Kit.Npc.Anim.HiccupHop,
-		Sound = 0,
-		Volume = 0.5,
+		Sound = Kit.Sound.Assets.Hiccup.id,
+		Volume = Kit.Sound.Assets.Hiccup.volume,
 		SoundName = "TipsyHiccup",
 		MinGap = 8,
 		MaxGap = 20,
@@ -11480,6 +11631,77 @@ do
 		GuiName = "TabletScreen", -- the client's SurfaceGui on the tablet's Screen part
 	}
 	assert(Mo.TabletNote.Lines >= 2, "Kit.Food.Tablet: TABLE n over MENU needs two of the note's lines")
+end
+-- 6b3-F's brown bottle and spill (brief 22 item 43; FoodDrinks.brownBottle and FoodSides.spill, FoodRecipes' BrownBottle
+-- and Spill), and what a drink order lays by its menu item. Additive: new keys in Kit.Food.Models, Kit.Food.Detail.Simple
+-- and Kit.Food.Table, none read by a Build constructor.
+do
+	local Mo, P, Dt, Det = Kit.Food.Models, Kit.Palette, Kit.Detail, Kit.Food.Detail
+	-- the brown bottle's crown cap: brass gone toward steel, a pressed metal cap
+	Mo.Finish.CrownCap = { Base = P.Brass, Toward = P.Stainless, Mix = 0.35 }
+	-- the brown bottle (item 43: "a beer order brings beer glasses with the bottle"): a brown glass bottle a little taller
+	-- and wider than the soju bottle, a short round shoulder into a long neck, a crimped crown cap, a cream body label
+	-- banded in brass, a brass foil band round the neck, and the soju bottle's condensation (Kit.Food.Models.Bead)
+	local brownR = Dt.BOTTLE_R * 0.8 -- a little wider than the soju bottle's body
+	Mo.BrownBottle = {
+		R = brownR,
+		H = (Dt.BOTTLE_H + Dt.NECK_H) * 1.08, -- a little taller than the soju bottle
+		NeckR = 0.36, -- the neck's radius, a fraction of R: a long thin neck
+		BodyShare = 0.55, -- the body, base to the shoulder, as a fraction of H
+		ShoulderShare = 0.14, -- the shoulder, as a fraction of H: shorter and rounder than the soju bottle's
+		ShoulderSteps = 10, -- the shoulder's stacked discs on an S curve
+		NeckSteps = 3, -- the neck narrows from its foot in this many discs
+		NeckFlare = 0.2, -- the neck's foot is this much wider than its top (a fraction)
+		BaseT = 0.025, -- the thick glass base
+		BaseTransparency = 0.1, -- the base is denser than the wall
+		LipR = 0.012, -- the bead under the cap: radius beyond the neck
+		LipH = 0.016, -- and its height
+		CapH = 0.024, -- the crown cap's height
+		CapR = 0.22, -- how far wider than the neck the cap is (a fraction)
+		Crimps = 21, -- the crown cap's crimped skirt: a real crown has 21 flutes
+		CrimpT = 0.006, -- a flute's thickness out from the cap
+		CrimpH = 0.7, -- a flute's height, a fraction of the cap's, from its foot
+		Wall = 0.015, -- the beer is this much smaller in radius than the body
+		Fill = 0.92, -- full: the beer's height as a fraction of the body above the base
+		LabelFrom = 0.14, -- the body label's span, fractions of H (it ends under the body's top, BodyShare)
+		LabelTo = 0.44,
+		LabelProud = 0.004, -- the label stands this much proud of the glass
+		BandH = 0.016, -- the brass band at the label's top and bottom
+		TextW = 0.06, -- the name strip on the label's front and back: width, height, thickness
+		TextH = 0.1,
+		TextT = 0.003,
+		NeckFrom = 0.8, -- the neck's foil band: its span, fractions of H
+		NeckTo = 0.86,
+		NeckProud = 0.003, -- the foil stands this much proud of the neck
+	}
+	-- a spill (item 43: a pour held past full; the WipeSpill job's taker wipes it): a thin irregular puddle of a few
+	-- overlapping blobs round the glass's foot, wet and see-through
+	Mo.Finish.Spill = {
+		Base = P.Glass,
+		Toward = P.Ceramic,
+		Mix = 0.2,
+		Material = P.Ceramic[1],
+		Transparency = 0.45,
+		Reflectance = 0.25, -- the wet sheen
+	}
+	Mo.Spill = {
+		R = 0.2, -- the puddle's reach from its centre
+		T = 0.004, -- a blob's thickness
+		Blobs = 6, -- the overlapping blobs that make its outline irregular
+		BlobR = { 0.3, 0.55 }, -- a blob's radius range, fractions of R
+		Spread = 0.5, -- a blob's centre lies within this fraction of R of the puddle's centre
+		Drops = 4, -- loose drops beyond the puddle
+		DropR = { 0.012, 0.025 }, -- a drop's radius range
+		DropOut = { 1.05, 1.35 }, -- a drop's distance out, fractions of R
+	}
+	-- the far looks (TableDetail's simple recipes); a spill has none
+	Det.Simple.BrownBottle = { R = brownR, H = Mo.BrownBottle.H, Finish = P.BrownGlass }
+	-- what a drink order lays (FoodRules.layPieces), by its menu item: the bottle's and the glasses' recipes. An item not
+	-- named here lays the soju bottle and shot glasses (Default)
+	Kit.Food.Table.DrinkLay = {
+		Default = { Bottle = "SojuBottle", Glass = "SojuGlass" },
+		Beer = { Bottle = "BrownBottle", Glass = "BeerGlass" },
+	}
 end
 -- The ordering cards (brief 31 6b3-F "ordering cards"; ReplicatedStorage.DalbitFood.MenuCard, MenuCardLayout and
 -- MenuCardModel): every ordering screen (the MENU panel) and the MOON panel's SHOP show each item as a card, its real
