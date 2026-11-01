@@ -10689,6 +10689,51 @@ do
 	end
 end
 
+-- Tipsy (6b3-D; brief 22 item 43, brief 31 6b3-D; contract C5, docs/detail-notes/6b/6b3-c5-tipsy.md): the level
+-- machine's rules, read by the pure module ReplicatedStorage.DalbitPlayer.Tipsy on the server tracker, every client and
+-- the NPC code. Under Kit.Food because its events are the food loop's drink acts and its weights sit beside
+-- Kit.Food.Eat.Sips. Seconds are of server time; a shot is one soju shot.
+Kit.Food.Tipsy = {
+	-- shots each level takes on top of the one before (the user's words: "level 1 takes 3 shots, level 2 two more,
+	-- level 3 two more, level 4 one more"); never beyond the last
+	Steps = { 3, 2, 2, 1 },
+	Names = { "TIPSY", "MERRY", "WOBBLY", "SPINNING" }, -- each level's name, in order (no label shows them in game)
+	-- shots one drink counts, by its menu item (MenuData's item ids, their one definition; as Eat.Sips keys model
+	-- names): a soju shot 1, a beer or somaek 2 (the user); makgeolli a glass like a beer; every cocktail, highball and
+	-- champagne coupe one shot (the builder's). An item not listed (water, barley tea and the soft drinks) is not
+	-- alcoholic and counts nothing. The senders weigh with it (Eat splits a drink over its sips; Tipsy.shotsFor);
+	-- Tipsy trusts an event's shots
+	Shots = {
+		Soju = 1,
+		GrapefruitSoju = 1,
+		YujaSoju = 1,
+		Beer = 2,
+		Somaek = 2,
+		Makgeolli = 2,
+		Eclipse = 1,
+		FullMoon = 1,
+		UmbraOldFashioned = 1,
+		ChampagneTower = 1,
+		OxbloodNegroni = 1,
+		WalnutSmoke = 1,
+		Gramophone = 1,
+		BlueHour = 1,
+	},
+	-- seconds: a drink starting this soon after the last one's last sip counts QuickFactor times (the user)
+	QuickWindow = 30,
+	QuickFactor = 1.5,
+	DecayPeriod = 180, -- seconds without a counted drink that lower one level (the user: "each 3 min")
+	-- the level on the character Model (a player's character or an NPC's model) that every client reads: 0 sober to
+	-- #Steps; the server tracker is its one writer
+	LevelAttribute = "TipsyLevel",
+	-- the lowest level each effect shows at (the user's, brief 22 item 43)
+	Effects = { Cheeks = 1, Hiccups = 2, Sway = 2, Blur = 3, Walk = 3, Swirl = 4 },
+	-- the effects REDUCE MOTION turns off (the screen's: the camera sway, the edge blur, the swirl); the cheeks, the
+	-- hiccups and the walk stay
+	MotionEffects = { Sway = true, Blur = true, Swirl = true },
+	ReduceMotion = Kit.Motion.ReduceMotion, -- the viewer's reduce motion attribute (Kit.Settings)
+}
+
 -- The live table setting (phase 6b1, decisions 7 and 43; brief 22 A5, builder1; ServerScriptService.DalbitFood:
 -- Setting, SettingLayout, SettingModels). While a party sits, each diner's place is laid (a plate, chopsticks and a
 -- spoon on a rest, the place glass, a two-well dipping dish of sesame oil and salt and of ssamjang) and the table's

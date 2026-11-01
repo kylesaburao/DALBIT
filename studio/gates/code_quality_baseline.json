@@ -147,6 +147,7 @@
   "studio/player/client/Settings.client.luau": {"strict": false, "literals": 7, "analyze": 93, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 4},
   "studio/player/client/SettingsRules.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
   "studio/player/client/Sprint.client.luau": {"strict": false, "literals": 9, "analyze": 24, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 3},
+  "studio/player/client/Tipsy.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/player/client/Updraft.client.luau": {"strict": false, "literals": 6, "analyze": 45, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
   "studio/player/client/UpdraftRules.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 13},
   "studio/player/client/Wheel.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
