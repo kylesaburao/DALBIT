@@ -15,6 +15,7 @@ have to commit first, but at least some game version number".
 2. **Source: Rojo syncs it.** Nothing is committed for it: the director's auto-pull loop writes the checkout's current
    commit into an untracked, gitignored text file that Rojo syncs into the place, so MOONLIGHT and each publish carry
    the commit they were synced at. Test places show the commit the director last moved them to.
+3. **Capitals are fine** (the user, 2026-11-01): HUD text draws in capitals, so the header reads `BUILD 3429  D8945700`; no keep-case option.
 
 ## Items
 
