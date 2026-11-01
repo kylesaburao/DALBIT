@@ -2783,8 +2783,8 @@ does not build them, so the Building snapshot is unchanged.
         attribute InEclipse, Kit.ClubLife.Client.InClubAttribute, which
         DanceHud keeps from the club box) the dances follow the music, and
         while the disc is lit with the Rig streamed in it breathes with the
-        Rig's Swell like the halo's glow (from the halo's GlowMin to full;
-        EdgeDisc.level, shown once EdgeDisc.level applies while lit). The
+        Rig's Swell like the halo's glow (its violet ring from the halo's
+        GlowMin to full; EdgeDisc.level). The
         player's own JOIN prompt for the pair is marked PromptOff
         (HudNames.Attr) as it arrives, so the house prompt look leaves it
         undrawn. The dances play as section 15's
