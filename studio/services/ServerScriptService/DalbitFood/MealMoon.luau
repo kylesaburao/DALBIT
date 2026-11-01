@@ -11,11 +11,22 @@
 --   MealMoon.chef(rec?) -> Chef                    a copy of the tally (zeros for no record), MealComplete's `chef`
 --   MealMoon.userIdOf(actor) -> number?            the player's UserId a grill actor names (GrillPiece.Actor): a whole
 --       number above 0; nil for an NPC's key (a string), nobody (nil or 0) or anything else
+--   MealMoon.keeps(mealKey, carriedKeys, pending) -> boolean   whether an ended meal is kept (brief 37 answers 79, 80):
+--       its table side ends on time, but its MealComplete waits while the player carries a food or drink tool from it
+--       (a carried key, Kit.Food.Tools.ToolAttr.MealKey, equal to the meal's) or their tools' reissue is pending
+--       (`pending`: carried entries with no Tool yet, after a respawn)
+--   MealMoon.creditOf(hasOpen, hasKept) -> Credit?   which of the eater's meals a bite, sip, spill or CHEF note goes
+--       to (answers 21, 79, 132): their open meal, else their kept meal, else none (nil). The eater's, whoever's
+--       seating the food came from
+--   MealMoon.CREDIT                                 the Credit names: Open, Kept
 
 export type Chef = { grilled: number, burnt: number }
 export type Record = { chef: Chef, spills: number }
+export type Credit = "Open" | "Kept"
 
 local MealMoon = {}
+
+MealMoon.CREDIT = table.freeze({ Open = "Open" :: Credit, Kept = "Kept" :: Credit })
 
 local function whole(n: any): boolean
 	return type(n) == "number" and n >= 0 and n == math.floor(n) and n ~= math.huge
@@ -49,6 +60,28 @@ end
 function MealMoon.userIdOf(actor: any): number?
 	if type(actor) == "number" and actor > 0 and actor == math.floor(actor) and actor ~= math.huge then
 		return actor
+	end
+	return nil
+end
+
+function MealMoon.keeps(mealKey: string, carriedKeys: { string }, pending: boolean): boolean
+	if pending then
+		return true
+	end
+	for _, key in carriedKeys do
+		if key == mealKey then
+			return true
+		end
+	end
+	return false
+end
+
+function MealMoon.creditOf(hasOpen: boolean, hasKept: boolean): Credit?
+	if hasOpen then
+		return MealMoon.CREDIT.Open
+	end
+	if hasKept then
+		return MealMoon.CREDIT.Kept
 	end
 	return nil
 end

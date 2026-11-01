@@ -321,6 +321,37 @@ test("mayPick then reaches: a zone key's other booth is yours by group but out o
 	eq(HandRules.reaches(15, 10), false, "the other booth")
 end)
 
+test("holdsFood: the hand's own kinds and the scissors; not a photocard, a foreign kind or nothing", function()
+	local own: { string } = {
+		I.Strip,
+		I.Piece,
+		I.Side,
+		I.Morsel,
+		I.Spoonful,
+		I.Wrap,
+		I.Leaf,
+		I.Stem,
+		I.Rice,
+		I.Glass,
+		I.Cup,
+		I.Bottle,
+		I.Water,
+		I.Dish,
+	}
+	for _, kind in own do
+		eq(HandRules.holdsFood(kind, nil), true, kind)
+		eq(HandRules.holdsFood(kind, U.Chopsticks), true, kind .. " with chopsticks")
+	end
+	eq(HandRules.holdsFood(I.Glass, U.None), true, "a glass")
+	eq(HandRules.holdsFood(I.Bottle, U.None), true, "a bottle")
+	eq(HandRules.holdsFood(I.Card, nil), false, "a photocard")
+	eq(HandRules.holdsFood(I.Card, U.None), false, "a photocard, no utensil")
+	eq(HandRules.holdsFood("Umbrella", nil), false, "a foreign kind")
+	eq(HandRules.holdsFood(nil, nil), false, "nothing")
+	eq(HandRules.holdsFood(nil, U.Chopsticks), false, "the resting chopsticks")
+	eq(HandRules.holdsFood(nil, U.Scissors), true, "the scissors")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("hand_rules: " .. table.concat(failed, ", "))
