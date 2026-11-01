@@ -45,7 +45,7 @@ Main/Restrooms count 173 checksum 874651898
 Main/Stair count 54 checksum 276513270
 Main/Water count 2 checksum 605814579
 Portal count 804 checksum 530115704
-Portal/Garden count 600 checksum 541459888
+Portal/Garden count 864 checksum 150943425
 Portal/Lawn count 342 checksum 956185345
 Portal/Terrace count 2194 checksum 376875482
 Portal/Terrace/Props count 466 checksum 233401009
@@ -53,4 +53,4 @@ Sound count 696 checksum 157493988
 Spawn count 1 checksum 928018657
 Stair count 56 checksum 230857394
 Structure count 443 checksum 967227558
-(total) count 55476 checksum 453246627
+(total) count 55740 checksum 198340303
