@@ -8,6 +8,35 @@
 --                                      PourBegin and Feed; Eat, Swig, Toast, Return and PourEnd go anywhere
 --   HandRules.access(class, member, seatedHere, inReach) -> ok, reason?   an Assigned table: a member (Member) seated at
 --                                      it (Reach); an Open table: within reach (Reach)
+--   HandRules.presence(seated, itemsInReach, holding) -> on, key?   C2's HandOn and HandKey: seated at any table (a
+--                                      grill's or a tablet place's key, spots or none) the hand is on at that key; on
+--                                      foot it is on by standingOn with no key (the standing hand reads every table in
+--                                      reach, so no one key names it, and a key that followed you would restart the hand
+--                                      at every table you pass)
+--   HandRules.standingOn(itemsInReach, holding) -> boolean   on foot (the user, 2026-11-01): on while at least one item
+--                                      you may pick lies within Kit.Food.Eat.Reach, or while you hold something (an item
+--                                      or the scissors: holdsFood); no button and no standing still
+--   HandRules.holdsFood(heldKind, utensil) -> boolean   whether the hand holds something of its own (the on-foot hand's
+--                                      holding, and HandStand's raised arm): a HeldKind that is a Hand.ITEM kind other
+--                                      than Card (a held photocard is the celebrity system's, not the hand's), or the
+--                                      Scissors utensil with nothing in hand; nil or any other kind does not hold
+--   HandRules.standingReach(wasOn, reach, offMargin) -> number   the reach an on-foot presence pass counts items within:
+--                                      reach to turn on, reach + offMargin (Kit.Food.Hand.StandOffMargin) to stay on, so
+--                                      the hand doesn't flicker at the reach's edge
+--   HandRules.mayUse(class, member) -> ok, reason?   a table whose spots you may place on standing: an Open one, or one
+--                                      you are a member of (your group); any other is Member. A class of nil counts as
+--                                      Assigned
+--   HandRules.extentNear(dx, dz, sizeX, sizeZ, reach) -> boolean   whether a table top's extent (its Spots folder's
+--                                      Size, centred on its Pivot; dx, dz the flat offset to it) may hold a point within
+--                                      reach: false only when the whole top is farther, so a scan may skip that table
+--   HandRules.mayPick(group, class, member) -> ok, reason?   what a diner may pick (the user, 2026-11-01: everything
+--                                      except items not part of your table group): an item in no group (group nil), an
+--                                      Open table's (class Open), or one at a table you are a member of (member:
+--                                      Tables.isMember on the server; your HandKey or your Dine place's key on the
+--                                      client); any other is Member. A class of nil counts as Assigned
+--   HandRules.reaches(distance, reach) -> boolean   whether a picked entry is within reach (Kit.Food.Eat.Reach) of the
+--                                      diner: a table key can span a zone (Eclipse_1, a lounge), so its access alone
+--                                      doesn't bound the pick; an unknown distance does not reach
 --   HandRules.check(act, facts) -> ok, reason?   the order every act is judged in: alive, the table's access (TABLE_ACTS,
 --                                      when facts.class is given; HandServer judges it before dispatch, an NPC is trusted),
 --                                      the hand (Pick and the scissors need it empty: Busy; the others need it full:
@@ -17,8 +46,9 @@
 --                                      (your rice bowl, a drink, a taken piece, a leaf on a plate, a morsel laid on a
 --                                      plate) or one morsel, spoonful, strip or side comes off it (the dish stays), and the
 --                                      utensil (C3: the tool rest's scissors make Utensil Scissors with nothing held);
---                                      carried: a whole entry held on its utensil (a laid morsel: it has no model of its
---                                      own to hold); nil: not pickable
+--                                      carried: a whole entry held on its utensil (what the hand laid on a plate, FoodKind
+--                                      Morsel: it has no model of its own to hold; a laid wrap or side as its own kind,
+--                                      target.laid); nil: not pickable
 --   HandRules.grillLift(piece) -> ItemKind      a grill piece in the hand: a side is a Side; a piece that still needs the
 --                                      scissors, or is not done, is a Strip (tongs); a done, pickable piece is a Piece
 -- Types: Facts, Target, Lift, LiftCfg, GrillFacts.
@@ -53,6 +83,7 @@ export type Target = {
 	item: string?,
 	frozenPiece: boolean, -- a taken grill piece (Grill-encoded, Frozen)
 	kimchi: boolean, -- a banchan dish of kimchi: its morsel is a grill side (item 43)
+	laid: string?, -- a laid entry's own Hand.ITEM kind (Hand.ENTRY.Item), nil for any other
 }
 
 export type LiftCfg = {
@@ -92,6 +123,53 @@ function HandRules.access(class: string?, member: boolean, seatedHere: boolean, 
 		return false, R.Reach
 	end
 	return true, nil
+end
+
+-- the kinds the hand itself holds are every Hand.ITEM kind but Card: the celebrity photocard's (Kit.Celeb.Held), which
+-- shares the HeldKind attribute but is never lifted by the hand
+function HandRules.holdsFood(heldKind: string?, utensil: string?): boolean
+	if utensil == U.Scissors then
+		return true
+	end
+	return heldKind ~= nil and heldKind ~= I.Card and Hand.itemKind(heldKind) ~= nil
+end
+
+function HandRules.standingOn(itemsInReach: number, holding: boolean): boolean
+	return holding or itemsInReach > 0
+end
+
+function HandRules.standingReach(wasOn: boolean, reach: number, offMargin: number): number
+	return if wasOn then reach + offMargin else reach
+end
+
+function HandRules.presence(seated: string?, itemsInReach: number, holding: boolean): (boolean, string?)
+	if seated ~= nil then
+		return true, seated
+	end
+	return HandRules.standingOn(itemsInReach, holding), nil
+end
+
+function HandRules.mayUse(class: string?, member: boolean): (boolean, string?)
+	if class == Spots.CLASS.Open or member then
+		return true, nil
+	end
+	return false, R.Member
+end
+
+function HandRules.extentNear(dx: number, dz: number, sizeX: number, sizeZ: number, reach: number): boolean
+	local halfDiagonal = math.sqrt(sizeX * sizeX + sizeZ * sizeZ) / 2
+	return math.sqrt(dx * dx + dz * dz) - halfDiagonal <= reach
+end
+
+function HandRules.mayPick(group: string?, class: string?, member: boolean): (boolean, string?)
+	if group == nil or class == Spots.CLASS.Open or member then
+		return true, nil
+	end
+	return false, R.Member
+end
+
+function HandRules.reaches(distance: number?, reach: number): boolean
+	return distance ~= nil and distance <= reach
 end
 
 function HandRules.check(act: string, f: Facts): (boolean, string?)
@@ -160,7 +238,9 @@ function HandRules.lift(t: Target, cfg: LiftCfg): Lift?
 	elseif fk == K.Rice then
 		return lift(I.Rice, true)
 	elseif fk == K.Morsel then
-		return lift(I.Morsel, true, nil, true)
+		-- what the hand laid on a plate: carried whole as itself (a wrap or a side keeps its kind, its bites and its dip)
+		local laid = if t.laid == I.Wrap or t.laid == I.Side then t.laid else I.Morsel
+		return lift(laid, true, nil, true)
 	elseif fk == K.Meat then
 		return lift(I.Strip, false)
 	elseif fk == K.Banchan then

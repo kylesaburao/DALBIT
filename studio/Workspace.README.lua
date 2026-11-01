@@ -2110,6 +2110,12 @@ Drones            ReplicatedStorage.DalbitSky's DroneConfig, DroneShow and
                   up to 1,440 studs across and 800 tall (DroneConfig.Scale
                   times the base box): LED white, warm gold in the moon and
                   the embers, fading in as it rises and out as it sinks.
+                  The wordmark is one line: 달빛 stands taller than the
+                  MOONLIGHT cap height (centred on its middle) in plain
+                  jamo with open sky between strokes, and its strokes
+                  carry more drones per stud than the Latin's
+                  (DroneConfig.Wordmark's styles), so the Hangul reads
+                  as lines.
                   Each sphere is 8 studs with a soft self-lit glow facing
                   the camera (a BillboardGui with the engine's smoke puff,
                   DroneConfig.Glow). Each drone flies its own way
@@ -2799,8 +2805,10 @@ does not build them, so the Building snapshot is unchanged.
         SPEED with its readout in X ("1X", "1.5X"), its rail labelled 0.5X,
         1X, 1.5X and 2X and notched only at the stops (in ECLIPSE the
         move's on-beat steps, where a drag snaps; smooth outside); in
-        ECLIPSE only, SHAKE under SPEED, labelled 0X, 1X and 2X (the player
-        attribute ClubShakeScale, which scales the camera shake); then a
+        ECLIPSE only, SHAKE under SPEED, its readout a whole percent of
+        the tuned shake ("40%", 0% to 200%) and no rail labels, as the
+        spec draws it (the player attribute ClubShakeScale, which scales
+        the camera shake); then a
         rule. Under it the open tab's dances sit in a two-column grid, and
         only the grid scrolls when the screen is short. The shop's six
         dances come after their tab's own, Tutting, Waacking, Heel turn and
@@ -3031,8 +3039,8 @@ like ECLIPSE LIFE's, not building geometry.
         meetings' toasts and the prompts, and the acts in published as
         ReplicatedStorage.DalbitCeleb.State's Visiting for the STAFF
         chips), CelebRules (pure rules), CelebRuntime, CelebLookData,
-        CelebCard (the photocards), CelebHeld (the card in the hand) and
-        CelebPrompts.
+        CelebCard (the photocards), CelebHeld (the card in the hand),
+        CelebGrip (where the card sits against the hand) and CelebPrompts.
         ServerStorage.DalbitCeleb: CardGranted and ToastedWith
         (BindableEvents, (player, starId)).
         Life brings a waiting visit in as a party of fixed people: a star
@@ -3118,10 +3126,16 @@ like ECLIPSE LIFE's, not building geometry.
         keeps the card's margin and stands clear of the other type and the
         motif's shapes (tests/card.luau). No Moonlight branding. Celeb.hold welds it
         in the right hand, shown the way a photocard is: pinched at the
-        grip attachment's point, turned with the hand, hanging from the
-        fingers in front of the hand, clear of the arm, with its front
-        ahead and its top leaning back a little (Kit.Celeb.Card.grip,
-        CelebCard.grip with the hand's depth), as the Model "Held" (HeldItem the star id,
+        grip attachment's point, hanging from the fingers with its front
+        ahead and its top leaning back a little, pushed out only as far
+        as it must go to clear the hand and the forearm (CelebGrip from
+        the parts' sizes, Kit.Celeb.Card.grip). On an R15 arm, once the
+        hold animation is uploaded (Kit.Celeb.Card.hold, HoldFoodChest;
+        its id 0 until then, when the arm hangs and the card hangs at the
+        side), the holder's client plays it looped over the right arm
+        (ReplicatedStorage.DalbitCeleb.CardHold) and the server turns the
+        card for that pose, so it is held out in front of the chest, as
+        the Model "Held" (HeldItem the star id,
         HeldKind Card), known by its own reference since builder2's Eat
         names its held model Held too; what the hand held first goes (a
         glass, bottle or food back through builder2's Eat.drop), and the
@@ -3263,7 +3277,10 @@ like ECLIPSE LIFE's, not building geometry.
         its screens warm (LS12's occupancy glow: Kit.Light.CaseGlow on
         each ScreenFabric and LeafFabric part, toward the corridor). It
         lasts while the booker is in the server, until RELEASE or they
-        leave, and then everything it added goes. No lock: anyone may sit.
+        leave, and then everything it added goes. RELEASE also drops the
+        booker from every hold at the room's tables (a hold nobody is
+        left in ends) and ends their place there (Setting.unassign).
+        No lock: anyone may sit.
         ReplicatedStorage.DalbitFood.Rooms carries each room's booker
         (name, and <id>By their UserId). The command bar's bridge:
         ServerStorage.DalbitHost.HostCall (Invoke(name, ...), HostDesk.
@@ -3346,6 +3363,22 @@ keep only what is theirs. studio/gates/tests/screen_text_test.py checks
 offline that no screen client makes or sets text (its size and line
 height too) outside HudText (the 3D
 displays' lines in LiftClient are marked "3D display" and skipped).
+Tipsy indicator (brief 37 answers 116 to 123 and 127 to 129;
+ReplicatedStorage.DalbitPlayer.TipsyIndicator, a Client Script, its geometry
+TipsyIndicatorRules, its values Kit.Food.Tipsy.Indicator): a small quiet
+mark in the screen's bottom-left corner, ScreenMargin in, clear of the edge
+discs, the hotbar and the menu; on a touch screen (last input a touch) it
+stands ScreenMargin above Roblox's thumbstick (TouchGui's resting thumbstick
+ring, or Indicator.TouchClear before the touch controls exist). HudIcons' glass at IconSmall (18 px) in the
+Secondary role (55%), no plate, inside a thin ring (the glass's own stroke)
+that is the tipsy meter: empty sober, full at SPINNING, filling clockwise
+from the top as drinks count and draining as they wear off. Under it a row
+of four 4 px dots, one lit (Primary) per level reached. It fades in at the
+first counted drink and out when sober; as a dot lights or goes out the
+glass and ring brighten to full for about a second (not under reduce
+motion). Not interactive; hidden in photo mode with every HUD. It reads the
+local player's state from TipsyClient (level and changed for the dots, the
+meter's amount and activeChanged for the ring and its showing).
 Sky panel (staff only; phase 5d, DECISIONS 5d-19): staff are the place's
 owner (the creating user, or the creating group's owner) and the members of
 Roblox group 802018614 (Kit.Atmosphere.Staff), not phase 6's roleplay staff.
@@ -3353,7 +3386,8 @@ The server asks Player:IsInGroup once per player and keeps the answer for the
 session (a failed check passes no one and is retried every 30 s), and sets
 the Player attribute SkyStaff on staff, so only their clients build the
 panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc
-labelled STAFF (Kit.Atmosphere.Panel.Title) sits on the right edge
+(the shared EdgeDisc, section 29: the HUD spec's ID badge icon, STAFF,
+Kit.Atmosphere.Panel.Title, its hover label) sits on the right edge
 (right on top of the settings gear; its place is EdgeSlot's, section 29)
 and opens the panel to its left, drawn to the HUD spec's 04 Staff
 (docs/ui-spec/moonlight-hud/docs/panels/04-staff.md) with the shared HUD
@@ -3507,7 +3541,12 @@ straight up and the rest clockwise, with hairline spokes between them
 (Kit.Emotes.Wheel's disc, hub, chip and ring sizes; the MOON page's smaller
 Kit.Emotes.ShopWheel). A page's emotes fill its
 first slots, each a round chip with a line icon over its name
-(Kit.Emotes.Icons); the other slots are dashed empty rings. The hub reads the
+(Kit.Emotes.Icons) on one row: its wheel name (EmotePages.wheelName: a MOON
+emote's short name from Kit.Emotes.ShortNames, HEART and CHEERS, while the shop
+keeps the full ones; a pose's from SeatPoses.Short) at the Label size, a name
+still too long shrunk just enough to fit (never below
+Kit.Emotes.ChipNameMinTextSize; HudLayout.fitText); the other slots are dashed
+empty rings. The hub reads the
 page's name over its counter ("1 / 2"); a press on it steps the page (no key
 turns the page). It holds the non-dance emotes only (brief 18 item 34: every
 dance is the DANCE panel's): the List's entries on its first page, Gestures
@@ -3529,7 +3568,8 @@ EmoteList.shop).
 Seated poses (brief 34): while seated on any seat, B or the EMOTE disc opens the
 wheel on the POSES page instead (the hub names it, reads 1 / 1 and doesn't step;
 each chip the seat icon over its name): LEAN BACK,
-CROSS LEGS, CHIN ON HAND and ARM OVER BACK, played on the player's Animator
+CROSS LEGS, CHIN ON HAND and ARM OVER BACK (on the chips CHIN REST and ARM
+BACK, SeatPoses.Short), played on the player's Animator
 (client modules SeatPoses, SeatPoseNames, SeatPoseRules, SeatPosePlayer). A pose
 holds until the player stands, picks another (picking the playing one stops it)
 or picks something up (Kit.Food.Eat's held attributes); poses show dimmed while
@@ -3595,16 +3635,22 @@ Loading arrive (ServerScriptService.DalbitDisplay.Display publishes
 Kit.Display and Kit.Loading there), Kit.Display's black glass lies over it
 and the wordmark fades in (the HUD spec's panel 18): 달빛 over MOONLIGHT,
 both through HudText in the HUD face (the Hangul in Roblox's built-in
-Korean fallback), in LED white, 달빛 at KoreanTextSize (112) over MOONLIGHT
-at LatinTextSize (48), LineGap (12) apart, px at Kit.Display's
-ReferenceHeight scaled by the viewport's height and shrunk to MarkWidth
-(0.8) of its width on a narrow screen; behind each line a faint glow, the
-same words in the Disabled text role a few px taller. It sits
-above every house GUI (DisplayOrder) and over the topbar's inset. It holds
-until the game is loaded and the local character stands on a floor (the
-floor round the spawn has streamed in) and the wordmark has held at full
-for HoldTime (2 s) after its fade in, at most MaxWait (30 s) from the
-start, then fades out over FadeTime (1 s) and is destroyed. Nothing is
+Korean fallback), in LED white, 달빛 at KoreanTextSize over MOONLIGHT
+at LatinTextSize, LineGap apart, px at Kit.Loading's ReferenceHeight (the
+height the spec draws the whole screen at, so the wordmark keeps the spec's
+share of the screen), scaled by the viewport's height and shrunk to
+MarkWidth of its width on a narrow screen, its middle on the screen's
+middle (LoadingRules holds the geometry). Behind each line a soft glow, no
+copy of the words: GlowLayers round plates in the LED colour, each a step
+wider, out to KoreanGlow or LatinGlow past the line's ink and together
+KoreanGlowPeak or LatinGlowPeak opaque. It sits
+above every house GUI (DisplayOrder) and over the topbar's inset (so a
+GuiObject's AbsolutePosition there reads the inset above where it is drawn). It holds
+until the game is loaded and the local character stands on a floor or sits
+in a seat (the floor round the spawn has streamed in; LoadingRules, test
+studio/first/tests/loading_rules.luau) and the wordmark has held at full
+for HoldTime after its fade in, at most MaxWait from the start, then fades
+out over FadeTime and is destroyed. Nothing is
 copied into ReplicatedFirst: if the Kit values are not there once the
 game has loaded, the black sheet goes at once.
 No middle dot (U+00B7) anywhere in the game: no sign, label, UI text or
@@ -4776,10 +4822,16 @@ Dispatch        A hall call (the bank's panel, up or down) goes to the
                 is locked to that car (a second call the same way joins
                 it; no other car opening there clears it) until that car
                 opens there; with every car reserved or kept it waits
-                unassigned. Car calls (the HUD) add stops; each car
-                serves the stops ahead in its direction (a car or hall
-                call its way), then the farthest call against it, then
-                reverses; an idle empty car moves unseen.
+                unassigned. Players win: a player's call (a panel
+                prompt, not an NPC party's) that finds no car free
+                takes the cheapest car reserved for an arriving party
+                that is still shut, empty and not yet standing ready
+                for it; that party's ticket summons another car (the
+                ticket waits as before), and once its car stands ready
+                the reservation is firm. Car calls (the HUD) add stops;
+                each car serves the stops ahead in its direction (a car
+                or hall call its way), then the farthest call against
+                it, then reverses; an idle empty car moves unseen.
 The ride        Stationary and seamless (the user's short ride): the doors
                 shut, the car hums and its counter runs (RideNear 4 s
                 between 150 and 151, RideFar 9 s otherwise) while the
@@ -4836,7 +4888,10 @@ HUD             A panel ScreenMargin in from the screen's left
                 player's attribute LiftCar names a car, in the HUD spec's
                 look (brief 36 panel 14; Kit.Display and the shared HUD
                 components, section 15): a glass panel Hud.Width (232)
-                wide; the title row TitleTextSize (56) tall: the current
+                wide, its edge line included, its content 188 (the edge
+                line's RingWidth and PanelPadding in from each side, as
+                the spec's 2 px edge and 20 px padding); the title row
+                TitleTextSize (56) tall: the current
                 floor, then the lift arrow (the rounded triangle,
                 Landings above; Hud.ArrowInk of a 36 px box, faded by a
                 CanvasGroup), which glides ArrowGlide of its height in
@@ -4852,7 +4907,7 @@ HUD             A panel ScreenMargin in from the screen's left
                 lit while called, a rule, and two door discs (door open,
                 door close: ButtonSize, the drawn dooropen and doorclose
                 icons), SectionGap between the sections, PanelPadding
-                round them. Under Hud.SmallBelow (420 px of usable
+                round them inside the edge line. Under Hud.SmallBelow (420 px of usable
                 height: a phone) the small layout: the floors in 2
                 columns (the panel widens to fit them), its bottom 0.35
                 of the height up, or ScreenMargin under the top where
@@ -4895,13 +4950,20 @@ Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
 6a tickets      House NPC parties ride the same cars: Lifts.arrive(floor,
                 n, timeout, from) and Lifts.depart(floor, n, timeout, to)
                 give tickets with spots inside the car, clear of anyone
-                already in it (Lifts.board); a party coming in from the
+                already in it (Lifts.board), each deep enough that its
+                straight way to the doorway's middle clears both jambs
+                by the path agent's radius (Kit.Npc.AgentRadius; a
+                passenger door's first row stands deeper than Step); a
+                party coming in from the
                 street rides up from G and its car lands shut and stays
                 shut (ticket.ready) while Life sets its guests in it,
                 idling; ticket.open then holds Kit.Lifts.SettleHold more
                 and opens, so no guest appears in an open car (b26-16; a
                 car never opened opens anyway the ticket's timeout and
                 SettleHold after it stood ready, or as the ticket ends).
+                Until the car stands ready a player's hall call may take
+                it (Dispatch's Players win); ticket.ready then waits for
+                another car summoned the same way, within its timeout.
                 It stays open until none of its guests is left in it
                 (the ticket's aboard; the reservation's
                 Kit.Lifts.OpenHold at most). A leaving one rides down to
@@ -5588,9 +5650,26 @@ Volume        The Mixer, on each client: every Wire into an AudioEmitter
               the sizzle, kitchen, lift dings, doors and the cars' hum and
               chime are Effects; the rest (walla, rain, wind, water, the
               street, the garden, the taxis) Ambience. Voice chat and the
-              listener are left alone. Legacy Sounds go in a local
+              listener get no group fader. Legacy Sounds go in a local
               SoundGroup at the Effects volume. It follows instances as they
               stream in or are made on the client.
+Tipsy muffle  The Mixer also starts TipsyMuffle (brief 37 answers 105 to
+              115): only the tipsy player hears it, from MERRY stronger
+              each level, with a soft echo at SPINNING. In front of each
+              AudioDeviceOutput sits one local low-pass AudioFilter into an
+              AudioEcho, and every Wire into the output is re-pointed to the
+              filter: the listener's (every emitter, and voice chat on
+              the audio API) and chains wired straight to an output (the
+              thunder). The legacy SoundGroup (the bite and sip, the
+              hiccup, character sounds) carries an EqualizerSoundEffect
+              following the cutoff's slope and an EchoSoundEffect. Both
+              echoes are a short slap: Kit.Food.Tipsy.Muffle.EchoDelay
+              seconds between repeats and EchoFeedback fed back, set once
+              when made; each frame sets only the wet level. Each change
+              eases over Kit.Food.Tipsy.Muffle.Ease and breathes with the
+              screen sway; REDUCE MOTION
+              and photo mode clear it. Sober and settled, nothing runs per
+              frame. Offline tests: studio/player/tests/tipsy_muffle*.luau.
 Reduce motion LiftClient lays no ride rumble; ClubShake shakes nothing;
               ClubRig flashes nothing: the heads hold their wash through
               drops and under Strobe, the strobes stay dark (under Strobe a
@@ -5607,10 +5686,13 @@ Touch sprint  On a touch screen whose last input was a touch, a RUN disc
               as Shift does; a respawn turns it off. Roblox's jump button
               stays as it is (brief 36 answer 11).
 Edge discs    EdgeDisc (ReplicatedStorage.DalbitPlayer) draws the HUD spec's
-              icon disc for any client: glass, a ring, a drawn icon; lit
-              while its panel is open (an accent colour for DANCE); on mouse
-              hover its label as a small pill left of it and a brighter
-              ring; at rest a faint second ring breathing (BreathePeriod)
+              icon disc for any client: glass, a ring, a drawn icon, the
+              ring inside the disc (its outer edge ButtonSize across, as
+              the spec's 64 px disc includes its ring); lit while its panel
+              is open (an accent colour for DANCE); on mouse hover at rest
+              its label as a small pill RowGap left of it and a brighter
+              ring (no label while lit, so it never covers the open
+              panel); at rest a faint second ring breathing (BreathePeriod)
               or pulsing (PulsePeriod), still with REDUCE MOTION on. Rules in
               EdgeDiscRules; offline test studio/player/tests/edge_disc.luau.
 House prompts HousePrompts (RunContext Client, ReplicatedStorage.DalbitPlayer)
@@ -6035,8 +6117,7 @@ House        Service (one job queue) carries Order, Bill, Visit, Cook,
              back, never turned on the way. A seat in no seat group orders
              and asks for the check as a one-seat table whose area is its
              place.
-Hand         Seated, or standing still within Kit.Food.Open.Reach of an
-             Open table, the cursor decides what is hovered and clicked
+Hand         Seated, the cursor decides what is hovered and clicked
              (HandClient; HandOn and HandKey on the character, set by the
              server): the item it is directly on (its ray's hit, the side
              of a tall bottle included, else the topmost footprint at its
@@ -6056,7 +6137,15 @@ Hand         Seated, or standing still within Kit.Food.Open.Reach of an
              nothing empty-handed does nothing, a missed grab clicks
              (HandMissed). The remotes Hand, HandResult, HandAim
              and Tablet (Hand.REMOTE) are made and checked by HandServer;
-             the hand replicates to every client (HandInterp). LEFT-HANDED
+             the hand replicates to every client (HandInterp). On foot
+             the hand is on (no HandKey) while an item you may pick lies
+             within Kit.Food.Eat.Reach, or while you hold something: the
+             item under the cursor's ray outlines; holding, the free spots
+             of your group's or Open tables in reach glow and a click
+             places there; right-click puts it on the nearest such spot,
+             else back where it came from. The arm keeps its walk swing,
+             reaching only on a click, and carries a held item at the
+             chest (HandStand, HandPresence). LEFT-HANDED
              (Kit.Settings) reaches with the left arm. Contract:
              docs/detail-notes/6b/interfaces.md C1 to C8.
 Eating       Put the cursor on your own head or upper body (or the

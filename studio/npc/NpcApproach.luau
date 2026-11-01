@@ -1,0 +1,182 @@
+--!strict
+-- Where a body stands by a seat (NpcWalk's seats): the floor point to stand on to reach a seat, the approaches to take
+-- it or step off it, and where to step out to from a pocket narrower than the path agent. NpcWalk re-exports the names
+-- (its header lists them); its stepOff walks onto them. It knows no place or Kit: values come from cfg (NpcWalk's cfg).
+--
+--   NpcApproach.floorBy(seat, off, cfg)  -- the floor point off (a flat offset) from seat where a body could stand to
+--                                        -- reach it: below the seat's bottom, the way to the seat open; or nil
+--   NpcApproach.approaches(seat, cfg, extra) -- where a body stands to take seat or after getting up from it (below);
+--                                        -- empty when there is none
+--   NpcApproach.choose(sides, rings, ring, fit) -- approaches' choice, pure: fit(c) is a candidate's point and its room
+--                                        -- (2 the path agent's, 1 a body's, 0 none); the sides' points with room, the
+--                                        -- path agent's first, else the first ring's (ring(i), i = 1 to rings) with
+--                                        -- any, its first with the path agent's room or else its first with a body's
+--   NpcApproach.roomNear(npc)            -- where to step out to when npc stands in a pocket narrower than the path agent
+--                                        -- (a stool's side), or nil (below)
+--
+-- A seat's floorBy points come from its furniture, floor and walls, which stay put, so each is found once (SeatMemo, per
+-- seat, offset and cfg) and kept while the seat's CFrame and Size are unchanged; a moved seat's are found again, and a
+-- new Building's seats are new instances, found afresh. Their raycasts see the fixed geometry alone (NpcCast.castFixed):
+-- they pass cfg.FloorExclude, every player's character and any other body they meet, so nothing that moves is kept.
+-- Bodies are checked live, by NpcCast.clear, each time.
+--
+-- An approach point with room for the path agent (a 2 * AgentRadius box clear, so it is on the navmesh) is preferred to
+-- one with room for a body alone (StandRoom): a walk from a point in a pocket narrower than the agent (a stool's side
+-- against a rail) finds no path. A walker that found none from such a pocket steps out of it to roomNear's point.
+-- Counts (WalkStats): approaches (calls), floorHits (floorBy calls answered from what was kept).
+-- Mirror of studio/npc/NpcApproach.luau in the project folder.
+local NpcBody = require("./NpcBody")
+local NpcCast = require("./NpcCast")
+local SeatMemo = require("./SeatMemo")
+local WalkStats = require("./WalkStats")
+
+local NpcApproach = {}
+
+type Cfg = NpcBody.Cfg
+type Npc = NpcBody.Npc
+
+-- a candidate's room: none, a body's (StandRoom) or the path agent's (2 * AgentRadius)
+local ROOM = table.freeze({ None = 0, Body = 1, Agent = 2 })
+
+-- every seat's floorBy points, as found (owner: this module)
+local nearby = SeatMemo.new()
+
+local function flat(p: Vector3): Vector3
+	return Vector3.new(p.X, 0, p.Z)
+end
+
+-- the floor point off (a flat offset) from seat where a body could stand to reach it: the floor there, below the seat's
+-- bottom (a hit higher up is a table, counter or chair top, not a place to stand), with nothing tall between it and the
+-- seat (a point behind a booth against the glass is outside the building); nil otherwise. Found once per seat, offset
+-- and cfg, against the fixed geometry alone (SeatMemo, NpcCast.castFixed)
+function NpcApproach.floorBy(seat: BasePart, off: Vector3, cfg: Cfg): Vector3?
+	local key = off.X .. "," .. off.Y .. "," .. off.Z
+	local p, kept = SeatMemo.get(nearby, seat, cfg, key, function(): Vector3?
+		local above = seat.Size.Y
+		local at = seat.Position + off
+		local down = Vector3.new(0, -(above + cfg.FloorProbe), 0)
+		local f = NpcCast.floorAt(NpcCast.castFixed(at + Vector3.new(0, above, 0), down, cfg, false))
+		if f ~= nil and f.Y <= seat.Position.Y - seat.Size.Y / 2 and NpcCast.sees(seat, f, cfg) then
+			return f
+		end
+		return nil
+	end)
+	if kept then
+		WalkStats.stats.floorHits += 1
+	end
+	return p
+end
+
+function NpcApproach.choose<C, P>(sides: { C }, rings: number, ring: (number) -> { C }, fit: (C) -> (P?, number)): { P }
+	local roomy, tight = {}, {}
+	for _, c in sides do
+		local p, room = fit(c)
+		if p ~= nil and room == ROOM.Agent then
+			table.insert(roomy, p)
+		elseif p ~= nil and room == ROOM.Body then
+			table.insert(tight, p)
+		end
+	end
+	if #roomy + #tight > 0 then
+		table.move(tight, 1, #tight, #roomy + 1, roomy)
+		return roomy
+	end
+	for i = 1, rings do
+		local first: P? = nil
+		for _, c in ring(i) do
+			local p, room = fit(c)
+			if p ~= nil and room == ROOM.Agent then
+				return { p }
+			elseif p ~= nil and room == ROOM.Body and first == nil then
+				first = p
+			end
+		end
+		if first ~= nil then
+			return { first }
+		end
+	end
+	return {}
+end
+
+-- StandDirs points round a centre, radius out (flat offsets)
+local function ringAt(cfg: Cfg, radius: number): { Vector3 }
+	local out = {}
+	for k = 0, cfg.StandDirs - 1 do
+		local angle = 2 * math.pi * k / cfg.StandDirs
+		out[k + 1] = Vector3.new(math.cos(angle), 0, math.sin(angle)) * radius
+	end
+	return out
+end
+
+-- where a body stands to take a seat, or to step off it: the floorBy points where a body fits (NpcCast.clear), at the
+-- offsets extra (the caller's: a curved bench's opening, SeatGroups.mouth) and ApproachGap past its front edge (its
+-- LookVector, the way a sitter faces), either side and its back, in that order (a front under a table, a side against
+-- the next chair or a back against the bench's own back has no room), those with room for the path agent (a
+-- 2 * AgentRadius box) first; with none of those, the nearest ring round it with one (StandRings of them, the first
+-- ApproachGap past its longest half-side, each next StandRoom further out, StandDirs points each: a seat inside a bench
+-- or booth is reached from its open end), its first point with room for the path agent, else its first with room for a
+-- body (choose). Empty when there is none. Its floorBy points are kept; the room is checked on every call
+-- (typed as optional points, so a caller reading [1] checks it: the list may be empty)
+function NpcApproach.approaches(seat: BasePart, cfg: Cfg, extra: { Vector3 }?): { Vector3? }
+	WalkStats.stats.approaches += 1
+	local cf, size = seat.CFrame, seat.Size
+	local wide = 2 * cfg.AgentRadius
+	local function fit(off: Vector3): (Vector3?, number)
+		local p = NpcApproach.floorBy(seat, off, cfg)
+		if p == nil or not NpcCast.clear(p, cfg) then
+			return nil, ROOM.None
+		end
+		return p, if NpcCast.clear(p, cfg, wide) then ROOM.Agent else ROOM.Body
+	end
+	local sides: { Vector3 } = if extra ~= nil then table.clone(extra) else {}
+	-- each face's way out and its half-depth: front, either side, back
+	local faces: { { dir: Vector3, half: number } } = {
+		{ dir = cf.LookVector, half = size.Z / 2 },
+		{ dir = cf.RightVector, half = size.X / 2 },
+		{ dir = -cf.RightVector, half = size.X / 2 },
+		{ dir = -cf.LookVector, half = size.Z / 2 },
+	}
+	for _, q in faces do
+		local dir = flat(q.dir)
+		if dir.Magnitude > 0 then
+			table.insert(sides, dir.Unit * (q.half + cfg.ApproachGap))
+		end
+	end
+	local reach = math.max(size.X, size.Z) / 2 + cfg.ApproachGap
+	return NpcApproach.choose(sides, cfg.StandRings, function(i: number): { Vector3 }
+		return ringAt(cfg, reach + (i - 1) * cfg.StandRoom)
+	end, fit)
+end
+
+-- where to step out to from a pocket narrower than the path agent, where a walk finds no path (a stool's side against
+-- a rail or the next stool): nil when npc has room for the path agent (a 2 * AgentRadius box clear) where it stands, so
+-- the pocket is not why; else the nearest floor point round it with that room, no higher than StandStep over its feet
+-- and nothing tall between, on StandRings rings StandRoom apart from StandRoom out, StandDirs points each
+-- (choose: the first ring's first with that room), or nil when there is none
+function NpcApproach.roomNear(npc: Npc): Vector3?
+	local cfg = npc.cfg
+	local at = npc.root.Position
+	local feet = at - Vector3.new(0, NpcBody.rootHeight(npc), 0)
+	local wide = 2 * cfg.AgentRadius
+	if NpcCast.clear(feet, cfg, wide) then
+		return nil
+	end
+	local up = Vector3.new(0, cfg.AgentHeight / 2, 0)
+	local function fit(off: Vector3): (Vector3?, number)
+		local p = NpcCast.floorUnder(feet + off, cfg.AgentHeight / 2, cfg)
+		if
+			p ~= nil
+			and p.Y <= feet.Y + cfg.StandStep
+			and NpcCast.clear(p, cfg, wide)
+			and NpcCast.castFixed(at, p + up - at, cfg, true) == nil
+		then
+			return p, ROOM.Agent
+		end
+		return nil, ROOM.None
+	end
+	return NpcApproach.choose({}, cfg.StandRings, function(i: number): { Vector3 }
+		return ringAt(cfg, i * cfg.StandRoom)
+	end, fit)[1]
+end
+
+return table.freeze(NpcApproach)

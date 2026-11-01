@@ -17,7 +17,12 @@
 -- moved by the prompt's UIOffset, holding a glass pill (HudText.plate, fully round) at the HUD scale (SettingsRules
 -- .scale): RowGap in on the left, top and bottom and PillLargePaddingX on the right, a row RowGap apart of the cap and
 -- a column Unit apart of the ActionText (the chip text size, Primary) over the ObjectText (the label size, Secondary;
--- none when empty). The cap (HousePromptRules.cap) is the KeyboardKeyCode's name in a HudChips key cap on a keyboard,
+-- none when empty). The billboard is its pill's size from its first frame: before it is parented the pill is measured
+-- from its content (HousePromptRules.size: the cap's box, HousePromptRules.keyCap for a key cap, the words' widths by
+-- HudText.width and their heights by Kit.Display's ChipTextSize and LabelTextSize, at the HUD scale), and the
+-- billboard's Size and SizeOffset set from it; the pill's AbsoluteSize then follows as the correction, a 0 read (before
+-- the billboard's first layout, HousePromptRules.settled) ignored. Measuring can yield, so a prompt hidden meanwhile is
+-- not drawn. The cap (HousePromptRules.cap) is the KeyboardKeyCode's name in a HudChips key cap on a keyboard,
 -- the gamepad button's on a gamepad, and Kit.Player.PromptTapWord as a word (the label size, Secondary) on touch. A
 -- prompt's ActionText and ObjectText are followed while it is shown.
 -- Input: a Custom prompt has no Roblox button, so while ClickablePrompt is on the pill is a button: a touch or a click
@@ -168,6 +173,37 @@ local function pad(row: Frame)
 	p.Parent = row
 end
 
+-- the HUD scale now (SettingsRules.scale at the viewport's height)
+local function hudScale(): number
+	local camera = Workspace.CurrentCamera
+	local viewH: number = if camera ~= nil then camera.ViewportSize.Y else Kit.Display.ReferenceHeight
+	return SettingsRules.scale(viewH, Kit.Display)
+end
+
+-- the pill's px size at the HUD scale, measured from the content `content` draws (yields while a text is measured)
+local function measure(prompt: ProximityPrompt, input: HousePromptRules.Input): (number, number)
+	local D = Kit.Display
+	local text, isKey =
+		HousePromptRules.cap(input, prompt.KeyboardKeyCode.Name, prompt.GamepadKeyCode.Name, Kit.Player.PromptTapWord)
+	local capW, capH = HudText.width(text, HudText.Size.Label), D.LabelTextSize
+	if isKey then
+		capW, capH = HousePromptRules.keyCap(capW, HudLook.number(N.KeyCapSize), HudLook.number(N.KeyPaddingX))
+	end
+	local line = HousePromptRules.subLine(prompt.ObjectText)
+	return HousePromptRules.size({
+		capW = capW,
+		capH = capH,
+		actionW = HudText.width(prompt.ActionText, HudText.Size.Chip),
+		actionH = D.ChipTextSize,
+		subW = if line ~= nil then HudText.width(line, HudText.Size.Label) else nil,
+		subH = if line ~= nil then D.LabelTextSize else nil,
+		gap = HudLook.number(N.RowGap),
+		padRight = HudLook.number(N.PillLargePaddingX),
+		unit = HudLook.number(N.Unit),
+		scale = hudScale(),
+	})
+end
+
 -- the glass pill and its hold fill, at the HUD scale
 local function pill(billboard: BillboardGui): (Frame, Frame)
 	local face = Instance.new("Frame")
@@ -182,10 +218,8 @@ local function pill(billboard: BillboardGui): (Frame, Frame)
 	fill.BorderSizePixel = 0
 	HudLook.corner(fill)
 	fill.Parent = face
-	local camera = Workspace.CurrentCamera
-	local viewH: number = if camera ~= nil then camera.ViewportSize.Y else Kit.Display.ReferenceHeight
 	local scale = Instance.new("UIScale")
-	scale.Scale = SettingsRules.scale(viewH, Kit.Display)
+	scale.Scale = hudScale()
 	scale.Parent = face
 	face.Parent = billboard
 	return face, fill
@@ -270,13 +304,20 @@ local function hold(fill: Frame, prompt: ProximityPrompt, scope: Scope.Scope)
 	scope:add(clear)
 end
 
--- the billboard's size follows the pill's, moved by the prompt's UIOffset
+-- the billboard `w` by `h` px, moved by the prompt's UIOffset
+local function place(billboard: BillboardGui, prompt: ProximityPrompt, w: number, h: number)
+	billboard.Size = UDim2.fromOffset(w, h)
+	local x, y = HousePromptRules.offset(prompt.UIOffset.X, prompt.UIOffset.Y, w, h)
+	billboard.SizeOffset = Vector2.new(x, y)
+end
+
+-- the billboard's size follows the pill's once laid out; a 0 read keeps the measured size
 local function fit(billboard: BillboardGui, face: Frame, prompt: ProximityPrompt, scope: Scope.Scope)
 	local function resize()
 		local size = face.AbsoluteSize
-		billboard.Size = UDim2.fromOffset(size.X, size.Y)
-		local x, y = HousePromptRules.offset(prompt.UIOffset.X, prompt.UIOffset.Y, size.X, size.Y)
-		billboard.SizeOffset = Vector2.new(x, y)
+		if HousePromptRules.settled(size.X, size.Y) then
+			place(billboard, prompt, size.X, size.Y)
+		end
 	end
 	scope:add(face:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
 	resize()
@@ -309,13 +350,20 @@ local function giveBack(prompt: ProximityPrompt, why: string)
 	warn("HousePrompts: " .. prompt:GetFullName() .. " left to Roblox's own prompt: " .. why)
 end
 
--- the prompt's billboard and pill on `part`, its Instances and connections in `scope`; returns the billboard
+-- the prompt's billboard and pill on `part`, its Instances and connections in `scope`, at its measured size from the
+-- first frame; returns whether it drew, false when the prompt was hidden while measuring (`clean` no longer its drawn
+-- cleanup)
 local function build(
 	prompt: ProximityPrompt,
 	part: Instance,
 	input: HousePromptRules.Input,
-	scope: Scope.Scope
-): BillboardGui
+	scope: Scope.Scope,
+	clean: () -> ()
+): boolean
+	local w, h = measure(prompt, input)
+	if drawn[prompt] ~= clean then
+		return false
+	end
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = HousePromptRules.Name.Billboard
 	billboard.Adornee = part
@@ -330,9 +378,10 @@ local function build(
 	press(face, prompt, scope)
 	hold(fill, prompt, scope)
 	follow(prompt, action, sub, scope)
+	place(billboard, prompt, w, h)
 	billboard.Parent = playerGui
 	fit(billboard, face, prompt, scope)
-	return billboard
+	return true
 end
 
 local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInputType)
@@ -349,10 +398,11 @@ local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInpu
 		return
 	end
 	local scope = Scope.new()
-	drawn[prompt] = function()
+	local function clean()
 		scope:clean()
 	end
-	local ok, result = pcall(build, prompt, part, input, scope)
+	drawn[prompt] = clean
+	local ok, result = pcall(build, prompt, part, input, scope, clean)
 	if not ok then
 		giveBack(prompt, "error building the pill: " .. tostring(result))
 	end

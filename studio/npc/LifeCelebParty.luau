@@ -10,12 +10,15 @@
 -- Its functions sit on the module's table, read as Visit.x by the Life modules that require it:
 --   Visit.leaderOf(p)          -- the first member still in it who is no bodyguard (a star, or a VIP)
 --   Visit.followWant(r, want)  -- run a Follow want: { leader, slot, final (a Walk want, or nil) }; true at its end. A
---                              -- guard still in its party's arrival car walks out on a path first (LifeWalk.go)
+--                              -- guard still in its party's arrival car walks out on a path first (LifeWalk.go), to its
+--                              -- own point in the hall in front of the car's door (Lifts.front's first
+--                              -- Kit.Npc.Waiting.ExitLines, then rows further out: GuardExits)
 --   Visit.guardStep(m, w)      -- a guard at its post (w, a done stand want) steps into a nearing player's way and back
 --                              -- (Kit.Celeb.Sidestep); true while it is stepping or back from it
---   Visit.withGuards(p, make, final) -- a visit's walk: its guards follow the leader, each ending at final(m)
+--   Visit.withGuards(p, make, final) -- a visit's walk: its guards follow the leader, each ending at final(m, k)
 --   Visit.standsAt(p, group, venue) -- member index -> a Walk want onto its stand at the table of group (what Post);
---                              -- a guard's stand with no clear floor (a booth's bench, past glass) is left out, warned
+--                              -- a guard's stand with no clear floor (a booth's bench, past glass) moves to the nearest
+--                              -- clear floor (StandSearch), else is left out, warned
 --   Visit.gesture(p, name, starId, weight), Visit.pose(p, starId, name, seconds) -- an animation over its stars, a pose
 --   Visit.tableKeyOf(group), Visit.playersNear(group) -- a table's key for its toasts (builder2's GrillKey, else the
 --                              -- group's), the players seated at it or the nearest other table
@@ -29,7 +32,8 @@
 --   Visit.handleFor(p)         -- the visit's party as the runtime sees it (CelebRuntime's handle)
 --   Visit.lobbyStep(p)         -- its fans and photographer go to their places in the lobby (HouseRules.lobbyPlaces)
 --   Visit.clubSeek(p, venue, now) -- its places in the club (LifeClub.clubRoom); too few even in the pit: moves on
--- Kit values: Kit.Celeb (Sidestep, Food, ArriveAnim), Kit.Npc (Tick, SpotReach, StandRoom, Anim, Fade).
+-- Kit values: Kit.Celeb (Sidestep, Food, ArriveAnim, StandSteps), Kit.Npc (Tick, SpotReach, StandRoom, Anim, Fade),
+-- Kit.Lifts (CarName, FrontStep, SpotGap, SpotRow).
 -- Mirror of studio/npc/LifeCelebParty.luau in the project folder.
 local Players = game:GetService("Players")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -45,9 +49,11 @@ local LifeBodies = require(DalbitNpcs.LifeBodies) :: any
 local LifeWalk = require(DalbitNpcs.LifeWalk) :: any
 local LifeClub = require(DalbitNpcs.LifeClub) :: any
 local LifeParties = require(DalbitNpcs.LifeParties) :: any
+local StandSearch = require("./StandSearch")
+local GuardExits = require("./GuardExits")
 
 local Kit, Machine, Claims, NpcBody, HouseRules = D.Kit, D.Machine, D.Claims, D.NpcBody, D.HouseRules
-local NpcWalk = D.NpcWalk
+local NpcWalk, Lifts = D.NpcWalk, D.Lifts
 local C, CELEB = Kit.Npc, Kit.Celeb
 local FLOORS = Kit.Lifts.Floors
 local Want, What, State, Event = N.Want, N.What, N.State, N.Event
@@ -71,8 +77,45 @@ type TablesApi = typeof(require(ServerScriptService.DalbitFood.Tables))
 
 local Visit = {}
 
+-- the passenger cars' doors by car name (Kit.Lifts.CarName .. i stands behind Lifts.doors' door i)
+local CAR_DOORS: { [string]: any } = {}
+for i, door in Lifts.doors(D.Plan) do
+	CAR_DOORS[Kit.Lifts.CarName .. i] = door
+end
+
+-- where a guard (its slot among the party's guards) walks out of its arrival car to: its own point in the hall in front
+-- of the car's door, on the ticket's floor (GuardExits: the door's first Kit.Npc.Waiting.ExitLines front points,
+-- Lifts.front, then rows a Kit.Lifts.FrontStep further out on the same lines, each Waiting.Clear clear of the hall's
+-- pieces and walls, LifePlaces.lobbyHalls); nil and why when the ticket cannot say which car it is in, its floor has
+-- no lift hall, or the hall has no clear point left for the slot
+local function carExit(ticket: any, at: any, slot: number): (any?, string?)
+	local carAt = ticket.carAt
+	local car = if carAt ~= nil then carAt(at) else ticket.car
+	local door = if car ~= nil then CAR_DOORS[car] else nil
+	if door == nil then
+		return nil, "no door known"
+	end
+	local hall = LifePlaces.lobbyHalls[ticket.floor]
+	if hall == nil then
+		return nil, "no lift hall on its floor"
+	end
+	local W, step = C.Waiting, Kit.Lifts.FrontStep
+	local out = Lifts.outward(door)
+	local rows =
+		GuardExits.rows(GuardExits.depth(hall.rect, out, Lifts.at(door, door.face, door.mid)), step, step, W.Clear)
+	local pts = GuardExits.points(Lifts.front(door, W.ExitLines, Kit.Lifts), out, step, rows, slot, function(q)
+		return GuardExits.clearOf(q, hall.pieces, hall.rect, W.Clear)
+	end)
+	if pts[slot] == nil then
+		return nil, "no clear point left in front of its door"
+	end
+	return floorPoint(pts[slot], ticket.floor), nil
+end
+
 -- a guard of a Follow want (want) still in its party's arrival car once its leader is out of it: one walk on a path to
--- the leader's feet (halted once another want replaces want), warned when it does not get there. True once there is
+-- its own point in the hall in front of the car's door (carExit; the leader's feet where the car is not known: the
+-- leader is out once its root leaves the cab, still in the door passage, so every guard sent there meets the others
+-- in the doorway), halted once another want replaces want, warned when it does not get there. True once there is
 -- nothing more to do (no arrival car, the guard out of it, or its walk out made); false while the leader is still in
 -- the car with it, to be asked again next Tick
 local function leaveCar(r: Member, want: WantRecord): boolean
@@ -83,17 +126,22 @@ local function leaveCar(r: Member, want: WantRecord): boolean
 	if ticket.aboard(lnpc.root.Position) then
 		return false
 	end
-	local feet = lnpc.root.Position - Vector3.new(0, rootHeight(lnpc), 0)
-	local ok, why = go(r, feet, C.SpotReach, nil, function()
-		return r.want == want
-	end)
-	if not ok and why ~= N.Why.Halted then
+	local goal, why = carExit(ticket, r.npc.root.Position, want.slot)
+	if goal == nil then
 		warn(
 			"LifeCelebParty: "
 				.. tostring(r.name)
-				.. " did not walk out of its lift car to its leader: "
+				.. "'s lift car exit: "
 				.. tostring(why)
+				.. "; it walks out to its leader"
 		)
+		goal = lnpc.root.Position - Vector3.new(0, rootHeight(lnpc), 0)
+	end
+	local ok, walked = go(r, goal, C.SpotReach, nil, function()
+		return r.want == want
+	end)
+	if not ok and walked ~= N.Why.Halted then
+		warn("LifeCelebParty: " .. tostring(r.name) .. " did not walk out of its lift car: " .. tostring(walked))
 	end
 	return true
 end
@@ -102,8 +150,9 @@ end
 -- place among the guards), final (a Walk want, or nil) }. Each Tick it walks straight to its diamond point off the
 -- leader's feet and heading (Celeb.follow; the leader's own path leads it), until the leader's walk then is over (its
 -- want done or replaced, or the leader gone); then on to final (its stand at the table, a Walk want), else it stops
--- where it is. A guard still in its party's arrival car while the leader is out walks out to the leader on a path
--- first: a straight MoveTo from inside the car meets the car's walls
+-- where it is. A guard still in its party's arrival car stands on its spot while the leader is aboard, then walks out
+-- on a path to its own point in front of the car's door (leaveCar): a straight MoveTo from inside the car meets the
+-- car's walls
 function Visit.followWant(r: Member, want: WantRecord): boolean
 	local leader, npc = want.leader, r.npc
 	local cm, visit = celeb(), r.party.visit
@@ -124,6 +173,12 @@ function Visit.followWant(r: Member, want: WantRecord): boolean
 		end
 		if not outOfCar then
 			outOfCar = leaveCar(r, want)
+			if not outOfCar then
+				-- the leader still aboard: the guard stays on its car spot (a straight move from inside a car meets
+				-- its walls, and the leader may stand in another of the party's cars)
+				task.wait(C.Tick)
+				continue
+			end
 		end
 		local root = lnpc.root
 		local feet = root.Position - Vector3.new(0, rootHeight(lnpc), 0)
@@ -190,11 +245,11 @@ function Visit.guardStep(m: Member, w: WantRecord): boolean
 end
 
 -- a visit's walk: its bodyguards follow the leader on their diamond points (Follow) instead of make's walk, each ending
--- at final(m) when given; any other party's walk is make's
+-- at final(m, k) when given (k its index in the party, as make's); any other party's walk is make's
 function Visit.withGuards(
 	p: Party,
 	make: (Member, number) -> WantRecord,
-	final: ((Member) -> WantRecord?)?
+	final: ((Member, number) -> WantRecord?)?
 ): (Member, number) -> WantRecord
 	local leader = p.visit and Visit.leaderOf(p)
 	if not leader then
@@ -204,7 +259,7 @@ function Visit.withGuards(
 	return function(m, k)
 		if m.guard then
 			slot += 1
-			local f = final and final(m)
+			local f = if final ~= nil then final(m, k) else nil
 			return { kind = Want.Follow, leader = leader, slot = slot, final = f, stand = f ~= nil and f.stand }
 		end
 		return make(m, k)
@@ -228,9 +283,31 @@ local function clearStand(group: any, at: any): boolean
 	return nearest == nil or NpcWalk.sees(nearest, at, S.cfg)
 end
 
+-- a bodyguard's stand (st: Celeb.stands', plan) on the floor at the table of group: where it is when its floor is clear
+-- (clearStand), else the nearest clear floor up to Kit.Celeb.StandSteps StandRoom steps out from the table and across
+-- (StandSearch: a table's end over a patio heater, or short of its top), and its plan point; nil when none is
+local function guardFloor(group: any, st: any, floor: string): (any?, { number }?)
+	local at = floorPoint(st.at, floor)
+	if clearStand(group, at) then
+		return at, st.at
+	end
+	local out = { st.face[1] - st.at[1], st.face[2] - st.at[2] }
+	local found: any = nil
+	local plan = StandSearch.find(st.at, out, C.StandRoom, CELEB.StandSteps, function(p: { number }): boolean
+		local q = floorPoint(p, floor)
+		if clearStand(group, q) then
+			found = q
+			return true
+		end
+		return false
+	end)
+	return found, plan
+end
+
 -- a visit's stands at the table of group (Celeb.stands, decision 48): member index -> a Walk want onto it (what Post),
 -- facing as the visit's rules say, ending standing (stand). A bodyguard's stand with no clear floor (clearStand: a
--- booth's bench, a point past the glass) is left out, warned: the guard, following its leader, stops near the table.
+-- booth's bench, a point past the glass) moves to the nearest clear floor (guardFloor); one with none near is left
+-- out, warned: the guard, following its leader, stops near the table.
 -- A follower's stand is kept (its walk's reset sets it there), as a follower with no stand would not walk at all
 function Visit.standsAt(p: Party, group: any, venue: string?): { [number]: WantRecord }
 	local cm = celeb()
@@ -248,10 +325,20 @@ function Visit.standsAt(p: Party, group: any, venue: string?): { [number]: WantR
 	local placed = {}
 	for k, st in cm.stands(p.visit, pts) do
 		local vm = p.visit.members[k]
-		placed[k] = { at = floorPoint(st.at, floor), face = st.face, guard = vm ~= nil and vm.guard == true }
+		local guard = vm ~= nil and vm.guard == true
+		local at, face = floorPoint(st.at, floor), st.face
+		if guard then
+			local plan
+			at, plan = guardFloor(group, st, floor)
+			-- a moved stand faces the same way: its face point moved with it
+			if plan ~= nil then
+				face = { plan[1] + st.face[1] - st.at[1], plan[2] + st.face[2] - st.at[2] }
+			end
+		end
+		placed[k] = { at = at, face = face, guard = guard }
 	end
 	local kept, dropped = HouseRules.clearStands(placed, function(st)
-		return not st.guard or clearStand(group, st.at)
+		return not st.guard or st.at ~= nil
 	end)
 	if #dropped > 0 then
 		warn(

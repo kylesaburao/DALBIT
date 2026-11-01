@@ -1,0 +1,198 @@
+-- Offline test of a carried Tool as the hotbar sees it (brief 37 answers 16, 35, 39, 44): the pure modules
+-- studio/services/ReplicatedStorage/DalbitFood/HotbarItem.luau (a Tool's attributes to a ring item, its name, its
+-- fallback glyph) and HotbarRingPath.luau (a ring segment's pieces on screen). Run from the repo root:
+--     luau studio/services/ReplicatedStorage/DalbitFood/tests/hotbar_item.luau
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. The tests use their
+-- own attribute names and sizes, so the expectations don't move when Kit's are renamed or tuned.
+local HotbarItem = require("../HotbarItem")
+local HotbarRing = require("../HotbarRing")
+local HotbarRingPath = require("../HotbarRingPath")
+local ToolNames = require("../ToolNames")
+
+-- ---------------------------------------------------------------- harness
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("ok    " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(actual, expected, what: string?)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local function near(actual: number, expected: number, what: string?)
+	if math.abs(actual - expected) > 1e-6 then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+-- the test's own names
+local N: HotbarItem.Names = {
+	Kind = "K",
+	BitesLeft = "Left",
+	BitesTotal = "Total",
+	Empty = "IsEmpty",
+	Gear = "G",
+	GearDance = "Dancey",
+}
+local ICONS: HotbarItem.Icons = { gear = "gearIcon", vessel = "glassIcon", food = "foodIcon" }
+
+local function reader(attrs: { [string]: any }): HotbarItem.Read
+	return function(name: string): any
+		return attrs[name]
+	end
+end
+
+-- ---------------------------------------------------------------- HotbarItem.of
+test("a piece: its bites and bites left", function()
+	local item, problem = HotbarItem.of(reader({ K = ToolNames.KIND.Piece, Total = 3, Left = 2 }), N)
+	eq(problem, nil, "problem")
+	eq(item.bites, 3, "bites")
+	eq(item.left, 2, "left")
+	eq(item.vessel, false, "vessel")
+	eq(item.gear, false, "gear")
+	eq(HotbarItem.icon(item, ICONS), "foodIcon", "icon")
+end)
+
+test("a glass is a vessel; empty means none left", function()
+	local item = HotbarItem.of(reader({ K = ToolNames.KIND.Glass, Total = 4, Left = 4, IsEmpty = true }), N)
+	eq(item.vessel, true, "vessel")
+	eq(item.left, 0, "left")
+	eq(HotbarItem.icon(item, ICONS), "glassIcon", "icon")
+	local cup = HotbarItem.of(reader({ K = ToolNames.KIND.Cup, Total = 2, Left = 1 }), N)
+	eq(cup.vessel, true, "a cup is a vessel")
+end)
+
+test("bites left held to 0..bites", function()
+	eq(HotbarItem.of(reader({ K = ToolNames.KIND.Side, Total = 2, Left = 9 }), N).left, 2, "over")
+	eq(HotbarItem.of(reader({ K = ToolNames.KIND.Side, Total = 2, Left = -1 }), N).left, 0, "under")
+end)
+
+test("missing numbers: one segment, none left, and a reason", function()
+	local item, problem = HotbarItem.of(reader({ K = ToolNames.KIND.Rice }), N)
+	eq(item.bites, 1, "bites")
+	eq(item.left, 0, "left")
+	assert(problem ~= nil, "a reason")
+end)
+
+test("glowsticks: gear in the DANCE tone (44)", function()
+	local item, problem = HotbarItem.of(reader({ G = "Dancey" }), N)
+	eq(problem, nil, "problem")
+	eq(item.gear, true, "gear")
+	eq(item.dance, true, "dance")
+	eq(HotbarItem.icon(item, ICONS), "gearIcon", "icon")
+	eq(
+		HotbarRing.ring({
+			Slot = 56,
+			Corner = 12,
+			SegmentGap = 4,
+			LitTransparency = 0,
+			RestTransparency = 0.6,
+			EatenTransparency = 0.8,
+			EmptyScale = 0.5,
+			EmptyText = "E",
+		}, item, true).tone,
+		HotbarRing.TONE.Dance,
+		"tone"
+	)
+end)
+
+test("other gear and a Tool with no attributes: plain gear (16)", function()
+	local other = HotbarItem.of(reader({ G = "Torch" }), N)
+	eq(other.gear, true, "gear")
+	eq(other.dance, false, "dance")
+	local bare = HotbarItem.of(reader({}), N)
+	eq(bare.gear, true, "bare gear")
+	local odd = HotbarItem.of(reader({ K = "Bottle" }), N)
+	eq(odd.gear, true, "a kind that is no tool kind")
+end)
+
+test("the name: ToolTip, else Name", function()
+	eq(HotbarItem.name("Somaek", "Glass"), "Somaek")
+	eq(HotbarItem.name("", "Glowsticks"), "Glowsticks")
+end)
+
+-- ---------------------------------------------------------------- HotbarRingPath.pieces
+local SIZE, CORNER, WIDTH = 56, 12, 2
+
+local function total(pieces: { HotbarRingPath.Piece }): number
+	local sum = 0
+	for _, p in pieces do
+		sum += p.length
+	end
+	return sum
+end
+
+local function inside(pieces: { HotbarRingPath.Piece })
+	for i, p in pieces do
+		assert(p.x >= 0 and p.x <= SIZE and p.y >= 0 and p.y <= SIZE, "piece " .. i .. " inside the slot")
+	end
+end
+
+test("the whole ring: straight edges whole, corners in short chords, all inside", function()
+	local around = HotbarRing.perimeter(SIZE, CORNER)
+	local pieces = HotbarRingPath.pieces(SIZE, CORNER, WIDTH, 0, around)
+	inside(pieces)
+	local inner = HotbarRing.perimeter(SIZE - WIDTH, CORNER - WIDTH / 2)
+	-- chords run a hair short of their arcs
+	assert(total(pieces) <= inner + 1e-6 and total(pieces) > inner * 0.99, "the pieces go all the way round")
+	for i, p in pieces do
+		assert(p.length <= SIZE, "piece " .. i .. " no longer than the slot")
+	end
+	-- the first piece starts at twelve o'clock running right
+	near(pieces[1].rotation, 0, "first piece's rotation")
+	near(pieces[1].y, WIDTH / 2, "first piece on the top edge")
+end)
+
+test("a segment keeps its share of the way round", function()
+	local around = HotbarRing.perimeter(SIZE, CORNER)
+	local inner = HotbarRing.perimeter(SIZE - WIDTH, CORNER - WIDTH / 2)
+	local pieces = HotbarRingPath.pieces(SIZE, CORNER, WIDTH, around / 4, around / 4)
+	inside(pieces)
+	assert(math.abs(total(pieces) - inner / 4) < inner * 0.01, "a quarter of the way round")
+end)
+
+test("the right edge runs straight down", function()
+	local around = HotbarRing.perimeter(SIZE, CORNER)
+	local inner = HotbarRing.perimeter(SIZE - WIDTH, CORNER - WIDTH / 2)
+	local r = CORNER - WIDTH / 2
+	-- the inset path's top right half and corner, then a stretch on the right edge
+	local onEdge = ((SIZE - WIDTH) / 2 - r) + r * math.pi / 2 + 1
+	local s = onEdge / inner * around
+	local pieces = HotbarRingPath.pieces(SIZE, CORNER, WIDTH, s, 10 / inner * around)
+	eq(#pieces, 1, "one piece")
+	near(pieces[1].rotation, 90, "rotation")
+	near(pieces[1].x, SIZE - WIDTH / 2, "x")
+	near(pieces[1].length, 10, "length")
+end)
+
+test("a corner's chords are no longer than the ring is wide", function()
+	local around = HotbarRing.perimeter(SIZE, CORNER)
+	local inner = HotbarRing.perimeter(SIZE - WIDTH, CORNER - WIDTH / 2)
+	local r = CORNER - WIDTH / 2
+	local s = ((SIZE - WIDTH) / 2 - r) / inner * around
+	local pieces = HotbarRingPath.pieces(SIZE, CORNER, WIDTH, s, r * math.pi / 2 / inner * around)
+	assert(#pieces > 1, "several chords")
+	for i, p in pieces do
+		assert(p.length <= WIDTH + 1e-6, "chord " .. i .. " short")
+	end
+end)
+
+test("nothing for an empty span", function()
+	eq(#HotbarRingPath.pieces(SIZE, CORNER, WIDTH, 10, 0), 0)
+end)
+
+-- ---------------------------------------------------------------- totals
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("hotbar_item: " .. table.concat(failed, ", "))
+end
