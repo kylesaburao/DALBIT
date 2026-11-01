@@ -1,0 +1,39 @@
+---
+name: moonlight-playtest
+description: Fresh reminder for running a Moonlight Play test in Roblox Studio. Use before any Play run, when briefing a Play-test subagent, or when acting as one.
+---
+
+# Moonlight Play test: reminder
+
+Read `docs/ops/studio-mcp.md` (picking the instance, Play control, the Server and Client data models) and the
+checklist in the brief that asked for this run. Then follow this list.
+
+**Before the run**
+- **The runner is a fresh Sonnet subagent with a short brief.** Never continue an earlier prep or
+  investigation agent, and never use Opus for a Play run. The brief holds the checklist, the test place, the
+  commit, and any prepared chunk files to load.
+- **Is a Play run worth it?** Only for what offline tests can't show: client feel, replication, NPC paths in
+  the real building, integration. Anything else is proved by offline tests.
+- **Which place:** your assigned test place, picked by placeId from `list_roblox_studios`, never by name or
+  position. MOONLIGHT only for a turn's one short smoke check. The director has moved the checkout; you
+  never do.
+
+**During the run**
+- Every `execute_luau` call stays short, a few seconds at most, with no long `task.wait` inside. For
+  anything that unfolds over minutes (a visit, a set, an NPC evening), install a server-side recorder that
+  logs events with timestamps, then read it back with short calls. Do the waiting outside Studio
+  (run_in_background or Monitor), never with inline `sleep` or `pgrep` loops.
+- Two-player checks use a scripted second participant in Play. The user never runs manual tests.
+- Force rare events from a server script (a visit, an order, a flare-up) rather than waiting for chance.
+- No captures and no look-check unless the brief says the user asked for one.
+- No FPS, frame-time or MicroProfiler checks.
+
+**Finishing**
+- Check the console for errors from the scripts under test, with get_console_output.
+- Stop Play. Remove every probe, recorder and dummy you added. Leave the place as you found it.
+
+**The report** (short, to whoever briefed you):
+- each checklist item, PASS or FAIL, with the observed value;
+- console lines from the scripts under test;
+- anything skipped and why;
+- the model that ran it.

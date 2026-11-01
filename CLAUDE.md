@@ -15,7 +15,7 @@ materials.
 - **Anyone else**: `docs/HANDOFF.md`.
 
 Each role has a repo skill that gives a fresh reminder of its rules: `/moonlight-director`,
-`/moonlight-builder`, `/moonlight-designer` and `/moonlight-reviewer`. Invoke it when you take the role,
+`/moonlight-builder`, `/moonlight-designer`, `/moonlight-reviewer` and `/moonlight-playtest` (before any Play run). Invoke it when you take the role,
 after compaction, or when asked.
 
 Then open a topic doc only when your task needs it:
