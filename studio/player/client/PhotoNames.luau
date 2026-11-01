@@ -9,6 +9,12 @@
 --                            controls row and SPEED and FOV groups, the hint, the touch plates); the PHOTO disc is
 --                            EdgeDisc's, named by its Kit.Display.EdgeButtons name (EdgeSelf)
 --   PhotoNames.RenderStep    PhotoCamera's render step binding
+--   PhotoNames.Attr.<a>      the Configuration's attributes PhotoCamera reads: Kit.PhotoMode's keys (with the spacing
+--                            system Kit.displaySpacing copies in), each under its own name
+--   PhotoNames.Prop.<p>      the Roblox properties PhotoCamera and PhotoHold follow (their changed signals)
+--   PhotoNames.Held.<c>      the classes of PlayerGui's children photo mode holds off (PhotoHold): ScreenGui (the
+--                            screen HUDs) and BillboardGui (the HUD's world markers: the party's YOUR TABLE, the seat
+--                            labels); a SurfaceGui is a world display and stays
 --   PhotoNames.Roblox.<r>    Roblox's own names PhotoCamera finds (PlayerNames.Roblox): PlayerGui (a player's child),
 --                            Humanoid (a class)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.PhotoNames. Mirror of studio/player/client/PhotoNames.luau in the
@@ -35,6 +41,84 @@ PhotoNames.Inst = table.freeze({
 })
 
 PhotoNames.RenderStep = "PhotoCamera"
+
+PhotoNames.Attr = table.freeze({
+	Attribute = "Attribute",
+	ButtonGap = "ButtonGap",
+	ButtonSize = "ButtonSize",
+	ButtonText = "ButtonText",
+	ChipPaddingX = "ChipPaddingX",
+	ControlRuleLength = "ControlRuleLength",
+	CornerRadius = "CornerRadius",
+	DisplayOrder = "DisplayOrder",
+	Down = "Down",
+	DownText = "DownText",
+	EdgeSelf = "EdgeSelf",
+	ExitText = "ExitText",
+	Faster = "Faster",
+	FlyKeyWidth = "FlyKeyWidth",
+	FovMax = "FovMax",
+	FovMin = "FovMin",
+	FovStep = "FovStep",
+	FovText = "FovText",
+	FovValueWidth = "FovValueWidth",
+	GroupPaddingX = "GroupPaddingX",
+	HintLine = "HintLine",
+	HintUnit = "HintUnit",
+	Keep = "Keep",
+	Key = "Key",
+	KeyCapSize = "KeyCapSize",
+	KeyClose = "KeyClose",
+	KeyHeight = "KeyHeight",
+	KeyOpen = "KeyOpen",
+	KeysHint = "KeysHint",
+	LabelHeight = "LabelHeight",
+	LiftAttribute = "LiftAttribute",
+	LookFov = "LookFov",
+	MaxScale = "MaxScale",
+	MinScale = "MinScale",
+	MouseLook = "MouseLook",
+	PadDeadzone = "PadDeadzone",
+	PadDown = "PadDown",
+	PadLook = "PadLook",
+	PadUp = "PadUp",
+	PitchMax = "PitchMax",
+	Radius = "Radius",
+	ReferenceHeight = "ReferenceHeight",
+	RenderAfter = "RenderAfter",
+	RowGap = "RowGap",
+	ScreenMargin = "ScreenMargin",
+	SectionGap = "SectionGap",
+	Slower = "Slower",
+	Speed = "Speed",
+	SpeedMax = "SpeedMax",
+	SpeedMin = "SpeedMin",
+	SpeedStep = "SpeedStep",
+	SpeedText = "SpeedText",
+	SpeedValueWidth = "SpeedValueWidth",
+	TapSlop = "TapSlop",
+	TapTime = "TapTime",
+	TouchHint = "TouchHint",
+	TouchLook = "TouchLook",
+	Unit = "Unit",
+	Up = "Up",
+	UpText = "UpText",
+	ValueFormat = "ValueFormat",
+})
+
+PhotoNames.Prop = table.freeze({
+	Enabled = "Enabled",
+	AbsoluteSize = "AbsoluteSize",
+	ViewportSize = "ViewportSize",
+	CameraType = "CameraType",
+	CurrentCamera = "CurrentCamera",
+})
+
+-- the layer collectors in PlayerGui photo mode holds off: the screen HUDs and the HUD's world markers
+PhotoNames.Held = table.freeze({
+	ScreenGui = "ScreenGui",
+	BillboardGui = "BillboardGui",
+})
 
 PhotoNames.Roblox = table.freeze({
 	PlayerGui = PlayerNames.Roblox.PlayerGui,

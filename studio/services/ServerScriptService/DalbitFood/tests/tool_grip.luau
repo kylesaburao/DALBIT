@@ -11,6 +11,8 @@ local ehmSrc = ...
 assert(ehmSrc ~= nil, "pass EatHeldModel.luau's source (see the header)")
 
 local EatNames = require("../EatNames")
+local HeldUtensil = require("../HeldUtensil")
+local Hand = require("../../../ReplicatedStorage/DalbitFood/Hand")
 local Stage = require("./wrap_stage")
 local PART = EatNames.PART
 
@@ -34,7 +36,15 @@ end
 -- ---------------------------------------------------------------- EatHeldModel, loaded on the stand-ins
 local CFrame, Vector3, Instance, unwrap = Stage.CFrame, Stage.Vector3, Stage.Instance, Stage.unwrap
 local warnings = {}
-local EatHeldModel = Stage.load(ehmSrc, "EatHeldModel", { ["./EatNames"] = EatNames }, nil, warnings)
+-- the Enum values EatHeldModel reads (the spoon's bowl is a cylinder)
+local ENUM = { PartType = { Cylinder = "Cylinder" } }
+local EatHeldModel = Stage.load(
+	ehmSrc,
+	"EatHeldModel",
+	{ ["./EatNames"] = EatNames, ["./HeldUtensil"] = HeldUtensil },
+	{ Enum = ENUM },
+	warnings
+)
 
 local V = {
 	GripPart = "RightHand",
@@ -46,7 +56,19 @@ local V = {
 	Chopsticks = { L = 1, W = 0.1, Gap = 0.2, Finish = { "Wood", "Brown" } },
 	Morsel = { W = 0.2, H = 0.1, L = 0.3 },
 }
-local A = { Held = "Held", TableKey = "TableKey", ItemId = "ItemId", Fill = "Fill", Recipe = "Recipe", Food = "Food" }
+local A = {
+	Held = "Held",
+	TableKey = "TableKey",
+	ItemId = "ItemId",
+	Fill = "Fill",
+	Recipe = "Recipe",
+	Food = "Food",
+	FoodKind = "FoodKind",
+	FoodItem = "FoodItem",
+}
+local KIND = EatNames.KIND
+local SPOON_FINISH = { "Metal", "Grey" } -- the spoon's finish in the stand-in Kit below
+local CHOPSTICKS = "Chopsticks" -- a utensil with no Kit.Food.Hand.Tools row: the chopsticks (V.Chopsticks)
 local KIT = {
 	Food = {
 		Tools = {
@@ -55,15 +77,24 @@ local KIT = {
 			FullSizeAttribute = "TestFullSize",
 			FullAtAttribute = "TestFullAt",
 		},
-		Hand = { Tools = { Spoon = { L = 1.2, W = 0.15, Gap = 0, Finish = { "Metal", "Grey" } } } },
+		Hand = {
+			Tools = {
+				Spoon = { L = 1.2, W = 0.15, Gap = 0, Finish = SPOON_FINISH },
+				Tongs = { L = 1.4, W = 0.12, Gap = 0.3, Finish = SPOON_FINISH },
+			},
+		},
+		Setting = { Pieces = { Spoon = { BowlR = 0.2, BowlT = 0.05 } } },
 	},
 }
 local NONE = table.freeze({}) -- TableItems.NONE: the attribute cleared
-local drinkLook -- below
+local drinkLook, portionLook -- below
+local PORTION_RECIPE = "PortionRecipe" -- the stand-in recipe a carried portion's entry names
+local seen = {} -- each portion recipe build's FoodItem, in order
 local function newWorld()
 	local world = {}
-	world.kindOf = function()
-		return "Other"
+	world.kindOf = function(entry)
+		local kind = entry:GetAttribute(A.FoodKind)
+		return if kind ~= nil then kind else "Other"
 	end
 	world.tableOf = function()
 		return "T1"
@@ -72,13 +103,18 @@ local function newWorld()
 		V = V,
 		A = A,
 		Kit = KIT,
+		Hand = Hand,
 		FoodModels = {},
 		Grill = {},
-		-- every recipe builds a drink look 2 tall (hold's copy)
+		-- a carried portion's recipe builds its piece (portionLook); every other recipe a drink look 2 tall (hold's copy)
 		TableDetail = {
-			recipe = function()
+			recipe = function(name)
 				return {
-					full = function()
+					full = function(_, _, entry)
+						if name == PORTION_RECIPE then
+							table.insert(seen, entry:GetAttribute(A.FoodItem))
+							return portionLook(entry:GetAttribute(A.FoodItem))
+						end
 						return drinkLook(2)
 					end,
 				}
@@ -121,6 +157,46 @@ function drinkLook(height)
 	end
 	return model
 end
+-- a portion's piece as its recipe builds it, standing at (5, 5, 5): three parts in the item's own colour, each `size`
+-- long, spread along x; an item named Empty builds nothing
+local PIECE_AT = CFrame.new(5, 5, 5)
+local PIECE_SPREAD = 0.05
+function portionLook(item, size)
+	if item == "Empty" then
+		return Instance.new("Model")
+	end
+	local model = Instance.new("Model")
+	model.pivot = PIECE_AT
+	for i = -1, 1 do
+		local p = Instance.new("Part")
+		p.Name = "Bit"
+		p.Size = Vector3.new(size or 0.1, 0.02, 0.02)
+		p.CFrame = PIECE_AT * CFrame.new(i * PIECE_SPREAD, 0.01, 0)
+		p.Material, p.Color = "Food", "Colour of " .. tostring(item)
+		p.Parent = model
+	end
+	return model
+end
+-- a carried portion's entry, as CarriedItems.mint makes one: standing as a morsel, its recipe, the dish's FoodItem
+local function portionEntry(item)
+	local entry = Instance.new("Configuration")
+	entry:SetAttribute(A.FoodKind, KIND.Morsel)
+	entry:SetAttribute(A.Recipe, PORTION_RECIPE)
+	entry:SetAttribute(A.FoodItem, item)
+	entry.Parent = Instance.new("Folder")
+	return entry
+end
+-- the parts of a held copy that are not its utensil's
+local function foodParts(copy)
+	local out = {}
+	for _, d in copy:GetDescendants() do
+		if d:IsA("BasePart") and d:GetAttribute(KIT.Food.Tools.UtensilAttribute) ~= true then
+			table.insert(out, d)
+		end
+	end
+	return out
+end
+
 -- a Tool holding the copy, as ToolWorld dresses it; its copy read again as ToolWorld.grip reads it
 local function toolWith(copy)
 	local tool = Instance.new("Tool")
@@ -237,6 +313,128 @@ test("a morsel on its utensil scales from its full size each bite", function()
 		eq(world.trimHeld(Stage.again(char), scale), true)
 		eq(char:FindFirstChild(V.HeldName):FindFirstChild(PART.Morsel).Size, full * scale, "the morsel at " .. scale)
 	end
+end)
+
+-- brief 37 answer 145: a held portion is a real piece of the dish, built by the recipe the table uses
+for _, case in { { "Japchae", CHOPSTICKS }, { "KimchiJjigae", "Spoon" } } do
+	local item, utensil = case[1], case[2]
+	test(item .. " on its " .. utensil .. " is its recipe's piece at the tip, never the utensil's finish", function()
+		local world = newWorld()
+		table.clear(seen)
+		local copy = world.toolModel(portionEntry(item), utensil)
+		assert(copy ~= nil, "toolModel made a copy")
+		eq(seen[1], item, "the recipe built the dish's FoodItem")
+		local food = foodParts(copy)
+		eq(#food, 3, "the recipe's three parts")
+		local length = if utensil == "Spoon" then KIT.Food.Hand.Tools.Spoon.L else V.Chopsticks.L
+		local tip = CFrame.new(0, 0, -length) -- toolModel builds the utensil's foot at the origin
+		for i, p in food do
+			eq(p.Color, "Colour of " .. item, "part " .. i .. "'s colour is the dish's")
+			assert(p.Color ~= SPOON_FINISH[2] and p.Color ~= V.Chopsticks.Finish[2], "not the utensil's finish")
+			eq(tip:ToObjectSpace(p.CFrame), CFrame.new((i - 2) * PIECE_SPREAD, 0.01, 0), "part " .. i .. " at the tip")
+		end
+	end)
+end
+
+test("a trim to half halves the whole piece about the tip, its parts read again each bite", function()
+	local world = newWorld()
+	local entry = portionEntry("Japchae")
+	local tool = toolWith(world.toolModel(entry, CHOPSTICKS))
+	local hand = CFrame.new(2, 3, 4)
+	local char = character(hand)
+	eq(world.gripModel(char, entry, tool:FindFirstChild(V.HeldName)), true, "gripped")
+	-- the stand-ins' PivotTo moves no part, so the tip stays where toolModel built it, the utensil's foot at the origin
+	local tip = CFrame.new(0, 0, -V.Chopsticks.L)
+	for _, scale in { 0.5, 0.25 } do
+		eq(world.trimHeld(char, scale), true, "trimmed to " .. scale)
+		local food = foodParts(tool:FindFirstChild(V.HeldName))
+		eq(#food, 3, "every part still there")
+		for i, p in food do
+			eq(p.Size, Vector3.new(0.1, 0.02, 0.02) * scale, "part " .. i .. " at " .. scale .. " of full")
+			eq(
+				tip:ToObjectSpace(p.CFrame),
+				CFrame.new((i - 2) * PIECE_SPREAD * scale, 0.01 * scale, 0),
+				"part " .. i .. "'s place at " .. scale
+			)
+		end
+	end
+end)
+
+test("a piece longer than a morsel is fitted to the morsel's longest side", function()
+	local world = newWorld()
+	local entry = portionEntry("Big")
+	local real = portionLook
+	portionLook = function(item)
+		return real(item, 2)
+	end
+	local copy = world.toolModel(entry, CHOPSTICKS)
+	portionLook = real
+	local longest = math.max(V.Morsel.W, V.Morsel.H, V.Morsel.L)
+	local food = foodParts(copy)
+	local k = longest / (2 + 2 * PIECE_SPREAD) -- the piece's extent: two spreads and one part's length
+	for i, p in food do
+		eq(p.Size, Vector3.new(2, 0.02, 0.02) * k, "part " .. i .. " fitted")
+	end
+end)
+
+test("a portion whose recipe builds nothing shows the plain morsel, warned", function()
+	local world = newWorld()
+	local before = #warnings
+	local copy = world.toolModel(portionEntry("Empty"), CHOPSTICKS)
+	assert(copy ~= nil, "a copy")
+	local morsel = copy:FindFirstChild(PART.Morsel)
+	assert(morsel ~= nil and morsel:IsA("BasePart"), "the plain morsel")
+	eq(#warnings, before + 1, "warned")
+end)
+
+-- the held model follows the Utensil (the MOONLIGHT lounge-booth run: a held spoonful's Utensil read Spoon while its
+-- model held two Chopstick parts)
+local function named(copy, name)
+	local n = 0
+	for _, d in copy:GetDescendants() do
+		if d.Name == name then
+			n += 1
+		end
+	end
+	return n
+end
+test(
+	"a spoonful rides a spoon: one handle and a bowl at the tip, no chopsticks, in the hand and in its Tool",
+	function()
+		local world = newWorld()
+		local char = character(CFrame.new(0, 0, 0))
+		local held = world.holdFood(char, portionEntry("KimchiJjigae"), Hand.UTENSIL.Spoon)
+		local loose = world.toolModel(portionEntry("KimchiJjigae"), Hand.UTENSIL.Spoon)
+		for what, copy in { held = held, tool = loose } do
+			assert(copy ~= nil, what .. ": a copy")
+			eq(named(copy, PART.SpoonHandle), 1, what .. ": one handle")
+			eq(named(copy, PART.SpoonBowl), 1, what .. ": one bowl")
+			eq(named(copy, PART.Chopstick), 0, what .. ": no chopsticks")
+			local bowl = copy:FindFirstChild(PART.SpoonBowl)
+			eq(bowl.Shape, ENUM.PartType.Cylinder, what .. ": a disc")
+			eq(bowl:GetAttribute(KIT.Food.Tools.UtensilAttribute), true, what .. ": the utensil's, not food")
+			eq(bowl.Color, SPOON_FINISH[2], what .. ": the spoon's finish")
+		end
+		local spoon = KIT.Food.Hand.Tools.Spoon
+		local bowl = loose:FindFirstChild(PART.SpoonBowl)
+		local t = KIT.Food.Setting.Pieces.Spoon.BowlT
+		eq(bowl.CFrame, CFrame.new(0, -t / 2, -spoon.L), "the bowl at the tip, its top level with it")
+	end
+)
+
+test("chopsticks and tongs are pairs named for their utensil", function()
+	local world = newWorld()
+	local sticks = world.toolModel(portionEntry("Japchae"), CHOPSTICKS)
+	eq(named(sticks, PART.Chopstick), 2, "two chopsticks")
+	eq(named(sticks, PART.SpoonBowl), 0, "no bowl")
+	local tongs = world.toolModel(portionEntry("Japchae"), Hand.UTENSIL.Tongs)
+	eq(named(tongs, PART.Tong), 2, "two tong arms")
+	eq(named(tongs, PART.Chopstick), 0, "no chopsticks")
+	eq(
+		named(world.holdFood(character(CFrame.identity), Instance.new("Folder"), nil), PART.Chopstick),
+		2,
+		"nil: chopsticks"
+	)
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

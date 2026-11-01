@@ -12,7 +12,7 @@
 --   PanelCrowd.new(ui, parent, sync, changed) -> PanelUi.Section
 --     ui: PanelUi's kit; parent: the panel's list; sync: ReplicatedStorage.SkySync; changed: the panel's refresh, called
 --     when SkySync's Event or lock changes, when the crowd's Configuration arrives, when its level changes and after a
---     tap (its connections in ui.scope).
+--     tap (its connections and its wait for the crowd's Configuration in ui.scope).
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelCrowd. Mirror of studio/sky/client/PanelCrowd.luau in the project
 -- folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -67,7 +67,7 @@ function PanelCrowd.new(ui: PanelUi.Ui, parent: Instance, sync: Instance, change
 	ui.scope:add(sync:GetAttributeChangedSignal(LOCK):Connect(changed))
 
 	local crowdCfg: Instance? = nil -- the crowd level's Configuration, once it is here
-	task.spawn(function()
+	ui.spawn(function()
 		local found = ReplicatedStorage:WaitForChild(v.CrowdFolder):WaitForChild(v.CrowdName)
 		crowdCfg = found
 		ui.scope:add(found:GetAttributeChangedSignal(LEVEL):Connect(changed))

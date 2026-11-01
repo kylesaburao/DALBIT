@@ -1,7 +1,8 @@
 -- Offline test of the MENU panel's state (the pure module studio/services/ReplicatedStorage/DalbitFood/MenuState.luau):
--- opening and closing at a table, the gift modes, the server's Orders and Gifts, and the title's note tokens; the title
--- row and send mode (MenuSend), the category tab track with its ghost tab (MenuTabs, on MenuData's own items and tabs) and
--- each menu glyph's drawn icon (MenuIcons, on HudIconShapes' names).
+-- opening and closing at a table, the gift modes, the server's Orders and Gifts (and what a Gifts update draws again),
+-- when the list goes to its top, and the title's note tokens; the title row and send mode (MenuSend), the category tab
+-- track with its ghost tab (MenuTabs, on MenuData's own items and tabs) and each menu glyph's drawn icon (MenuIcons, on
+-- HudIconShapes' names).
 -- Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitFood/tests/menustate.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -111,6 +112,63 @@ test("gift orders going off end a gift", function()
 	eq(S.mode, Mode.Order, "off: the gift ends")
 end)
 
+test("a Gifts update draws again only what it changed", function()
+	local S = MenuState.new(PLACE, FIRST)
+	local Redraw = MenuState.Redraw
+	local nine = { { key = "t9", name = "TABLE 9", seated = 2 } }
+	eq(MenuState.gifts(S, false, {}), Redraw.None, "off and no tables again: nothing")
+	eq(MenuState.gifts(S, true, nine), Redraw.Title, "on: SEND shows")
+	eq(
+		MenuState.gifts(S, true, { { key = "t9", name = "TABLE 9", seated = 3 } }),
+		Redraw.None,
+		"ordering: a seat taken redraws nothing"
+	)
+	MenuState.toggleSend(S)
+	eq(MenuState.gifts(S, true, nine), Redraw.None, "picking an item: the cards stay")
+	MenuState.pickGift(S, "item")
+	eq(
+		MenuState.gifts(S, true, { { key = "t9", name = "TABLE 9", seated = 2 } }),
+		Redraw.None,
+		"the same tables: nothing"
+	)
+	eq(
+		MenuState.gifts(S, true, { { key = "t9", name = "TABLE 9", seated = 4 } }),
+		Redraw.Targets,
+		"a seated count: the tables"
+	)
+	eq(MenuState.gifts(S, true, {}), Redraw.Targets, "a table gone: the tables")
+	eq(MenuState.gifts(S, false, {}), Redraw.All, "off while picking a table: back to the cards")
+	eq(S.mode, Mode.Order, "the gift ended")
+	MenuState.gifts(S, true, nine)
+	MenuState.toggleSend(S)
+	eq(MenuState.gifts(S, false, nine), Redraw.Rows, "off while picking an item: the title and the cards' footers")
+	eq(S.mode, Mode.Order, "that gift ended too")
+	-- a gift sent, a second one's table being picked, then the first one's GIFT SENT: its row shows, not the tables
+	MenuState.gifts(S, true, nine)
+	MenuState.toggleSend(S)
+	MenuState.pickGift(S, "item")
+	MenuState.sendGift(S, nine[1])
+	MenuState.toggleSend(S)
+	MenuState.pickGift(S, "item")
+	MenuState.giftResult(S, true, "GIFT SENT")
+	eq(MenuSend.list(S), List.Sent, "the sent gift's row shows")
+	eq(MenuState.gifts(S, true, {}), Redraw.None, "a Gifts update leaves the sent gift's row")
+end)
+
+test("the list goes to its top on open, on a tab change and when what it lists changes", function()
+	local S = MenuState.new(PLACE, FIRST)
+	MenuState.openAt(S, "t1", PLACE, nil)
+	eq(MenuState.listTop(S, List.Items, FIRST), true, "open: the top")
+	eq(MenuState.listTop(S, List.Items, FIRST), false, "drawn again: where it was")
+	eq(MenuState.listTop(S, List.Items, "other"), true, "another tab: the top")
+	eq(MenuState.listTop(S, List.Targets, nil), true, "a gift's tables: the top")
+	eq(MenuState.listTop(S, List.Targets, nil), false, "the tables again: where they were")
+	eq(MenuState.listTop(S, List.Items, "other"), true, "back to the cards: the top")
+	MenuState.close(S)
+	MenuState.openAt(S, "t1", PLACE, nil)
+	eq(MenuState.listTop(S, List.Items, "other"), true, "opened again: the top")
+end)
+
 test("an older note's timer does not clear a newer note", function()
 	local S = MenuState.new(PLACE, FIRST)
 	local first = MenuState.note(S, "one")
@@ -159,43 +217,46 @@ local WORDS = {
 	GiftSentStatus = "DONE",
 }
 
-test("the title row: SEND at rest while ordering, CANCEL while picking, GIFT SENT with the check, refusals as strips", function()
-	local S = MenuState.new(PLACE, FIRST)
-	local t = MenuSend.title(S, nil, WORDS)
-	eq(t.words, WORDS.Title, "ordering: the title")
-	eq(t.action, Action.Send, "SEND")
-	eq(t.actionShown, false, "hidden while gift orders are off")
-	eq(t.where, true, "where the player sits shows")
-	MenuState.gifts(S, true, {})
-	eq(MenuSend.title(S, nil, WORDS).actionShown, true, "SEND while gift orders are on")
-	MenuState.toggleSend(S)
-	t = MenuSend.title(S, nil, WORDS)
-	eq(t.words, WORDS.GiftTitleItem, "picking the item")
-	eq(t.action, Action.Cancel, "CANCEL replaces SEND")
-	eq(t.where, false, "no seat while picking")
-	eq(MenuSend.list(S), List.Items, "the item cards to pick from")
-	MenuState.pickGift(S, "item")
-	t = MenuSend.title(S, "SOMAEK", WORDS)
-	eq(t.words, "SEND SOMAEK TO", "picking the table")
-	eq(t.action, Action.Cancel, "CANCEL")
-	eq(MenuSend.list(S), List.Targets, "the tables")
-	MenuState.sendGift(S, { key = "t9", name = "TABLE 9", seated = 2 })
-	MenuState.giftResult(S, true, "GIFT SENT")
-	t = MenuSend.title(S, nil, WORDS)
-	eq(t.check, true, "the check glyph")
-	eq(t.action, Action.Send, "SEND at rest: send mode has ended")
-	eq(t.strip, false, "not a strip")
-	eq(MenuSend.list(S), List.Sent, "the sent gift's row")
-	MenuState.giftResult(S, false, "NOBODY")
-	t = MenuSend.title(S, nil, WORDS)
-	eq(t.strip, true, "a refusal's strip")
-	eq(t.words, "NOBODY", "its words")
-	eq(t.action, Action.Cancel, "with CANCEL")
-	eq(t.actionShown, true, "shown even with gift orders off")
-	eq(MenuSend.list(S), List.Items, "the list stays the menu")
-	eq(MenuSend.actionText(Action.Cancel, WORDS), WORDS.CancelText, "CANCEL's words")
-	eq(MenuSend.actionText(Action.Send, WORDS), WORDS.SendText, "SEND's words")
-end)
+test(
+	"the title row: SEND at rest while ordering, CANCEL while picking, GIFT SENT with the check, refusals as strips",
+	function()
+		local S = MenuState.new(PLACE, FIRST)
+		local t = MenuSend.title(S, nil, WORDS)
+		eq(t.words, WORDS.Title, "ordering: the title")
+		eq(t.action, Action.Send, "SEND")
+		eq(t.actionShown, false, "hidden while gift orders are off")
+		eq(t.where, true, "where the player sits shows")
+		MenuState.gifts(S, true, {})
+		eq(MenuSend.title(S, nil, WORDS).actionShown, true, "SEND while gift orders are on")
+		MenuState.toggleSend(S)
+		t = MenuSend.title(S, nil, WORDS)
+		eq(t.words, WORDS.GiftTitleItem, "picking the item")
+		eq(t.action, Action.Cancel, "CANCEL replaces SEND")
+		eq(t.where, false, "no seat while picking")
+		eq(MenuSend.list(S), List.Items, "the item cards to pick from")
+		MenuState.pickGift(S, "item")
+		t = MenuSend.title(S, "SOMAEK", WORDS)
+		eq(t.words, "SEND SOMAEK TO", "picking the table")
+		eq(t.action, Action.Cancel, "CANCEL")
+		eq(MenuSend.list(S), List.Targets, "the tables")
+		MenuState.sendGift(S, { key = "t9", name = "TABLE 9", seated = 2 })
+		MenuState.giftResult(S, true, "GIFT SENT")
+		t = MenuSend.title(S, nil, WORDS)
+		eq(t.check, true, "the check glyph")
+		eq(t.action, Action.Send, "SEND at rest: send mode has ended")
+		eq(t.strip, false, "not a strip")
+		eq(MenuSend.list(S), List.Sent, "the sent gift's row")
+		MenuState.giftResult(S, false, "NOBODY")
+		t = MenuSend.title(S, nil, WORDS)
+		eq(t.strip, true, "a refusal's strip")
+		eq(t.words, "NOBODY", "its words")
+		eq(t.action, Action.Cancel, "with CANCEL")
+		eq(t.actionShown, true, "shown even with gift orders off")
+		eq(MenuSend.list(S), List.Items, "the list stays the menu")
+		eq(MenuSend.actionText(Action.Cancel, WORDS), WORDS.CancelText, "CANCEL's words")
+		eq(MenuSend.actionText(Action.Send, WORDS), WORDS.SendText, "SEND's words")
+	end
+)
 
 test("the gift rows: a table over its seated count with SEND; the sent gift over its table with its status", function()
 	local row = MenuSend.targetRow({ key = "t14", name = "TABLE 14", seated = 3 }, WORDS)

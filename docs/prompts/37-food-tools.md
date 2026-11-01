@@ -291,6 +291,11 @@ Second round (the user, 2026-11-01, all recommended):
 143. **A tool clicked onto a free spot that can't take it does nothing** (the user, 2026-11-01), like a full spot.
 144. **Seated food not appearing in the hand is general** (the user, 2026-11-01: "jjigae food item also doesn't appear
      in hand when seated, so it's a general issue"), with bingsu.
+145. **A held portion is a real piece of the dish** (the user, 2026-11-01): a small piece built by the same recipe the
+     table uses (noodles, a pajeon wedge, bingsu ice, stew) on the spoon or chopsticks, shrinking as it's eaten; never
+     the utensil's steel finish.
+146. **A portion tool's hotbar icon is the item's MENU picture** (the user, 2026-11-01), the same dish model the MENU
+     shows.
 
 ## Tipsy timing (the user, 2026-11-01: "Explain the tipsy level durations I think it's too long right now")
 

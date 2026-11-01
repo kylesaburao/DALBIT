@@ -60,11 +60,16 @@
 --                               -- edge (boxOf), standing still or not (who keeps an Open table from clearing)
 --   Tables.inReach(character, key) -- near, and at an Open table standing still (the root's flat speed under
 --                               -- Kit.Food.Open.StillSpeed): the hand's reach
---   Tables.mayOrder(player, key) -- Assigned: isMember. Open: near (an order is a press on the MENU, not the hand's)
+--   Tables.mayOrder(player, key) -- Assigned: orderOf (isMember's facts, less a seat at a grill table while the
+--                               -- player's place is held at another: KEEP lays nothing at the new seat, item 38). Open:
+--                               -- near (an order is a press on the MENU, not the hand's)
 --   Tables.boxOf(key)           -- the surface's flat footprint (Box): a grill's Part; a tablet place's Attachment's
 --                               -- parent Part, else the anchor as a point
 -- Pure (plain values; the offline tests drive them):
 --   Tables.memberOf(class, assigned, seatedHere) -> boolean
+--   Tables.orderOf(class, isTabletPlace, assigned, seatedHere, placeElsewhere) -> boolean   memberOf, except a seat at
+--                               -- an Assigned grill table (not a tablet place) orders nothing while the player's place
+--                               -- (Setting.placeOf) is at another key: their orders follow that place
 --   Tables.edgeDistance(box, x, z) -> number      studs from a flat point to the box's edge, 0 inside
 --   Tables.reachOf(class, seatedHere, distance?, speed?, O) -> boolean   O: Kit.Food.Open; a nil speed skips the still
 --                               -- check (near), a nil distance is out of reach
@@ -323,11 +328,12 @@ function Tables.plane(key: string): (Inst?, number?, Inst?, boolean?)
 		p:GetAttribute(T.RoundAttribute) == true
 end
 
--- Setting requires this module, so it is required on first use and typed by the two calls made here (a typed require
+-- Setting requires this module, so it is required on first use and typed by the calls made here (a typed require
 -- of it would be a cycle)
 type SettingCalls = {
 	plateOf: (key: string, seat: Inst) -> Instance?,
 	assigned: (player: Inst, key: string) -> boolean,
+	placeOf: (player: Inst) -> (string?, Inst?),
 }
 local function settingModule(): SettingCalls
 	assert(here ~= nil, "Tables: Setting is required on the server only")
@@ -348,6 +354,22 @@ function Tables.memberOf(class: Class, assigned: boolean, seatedHere: boolean): 
 		return true
 	end
 	return assigned or seatedHere
+end
+
+function Tables.orderOf(
+	class: Class,
+	isTabletPlace: boolean,
+	assigned: boolean,
+	seatedHere: boolean,
+	placeElsewhere: boolean
+): boolean
+	if class == classes().Open or assigned then
+		return true
+	end
+	if seatedHere and placeElsewhere and not isTabletPlace then
+		return false
+	end
+	return Tables.memberOf(class, assigned, seatedHere)
 end
 
 function Tables.edgeDistance(box: Box, x: number, z: number): number
@@ -465,7 +487,15 @@ function Tables.mayOrder(player: Inst, key: string): boolean
 	if class == classes().Open then
 		return Tables.near(player.Character, key)
 	end
-	return Tables.isMember(player, key)
+	local setting = settingModule()
+	local placeKey = setting.placeOf(player)
+	return Tables.orderOf(
+		class,
+		Tables.placeOf(key) ~= nil,
+		setting.assigned(player, key) == true,
+		seatedAt(player.Character, key),
+		placeKey ~= nil and placeKey ~= key
+	)
 end
 
 -- ---------------------------------------------------------------- the Roblox side

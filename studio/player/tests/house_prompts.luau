@@ -1,7 +1,8 @@
 --!strict
 -- Offline tests for the house prompt look's rules (studio/player/client/HousePromptRules.luau): which prompts are
 -- restyled and drawn, which parents a drawn prompt stands on and when one is given back to Roblox's style, what the
--- cap shows per input, the sub-line, the billboard's offset, and the pill's size from its parts. The KeyCode names are
+-- cap shows per input, the sub-line, the billboard's offset, the pill's size from its parts, and which released input
+-- ends the pill's hold. The KeyCode names are
 -- Roblox's Enum.KeyCode names; the tap word stands for Kit's, and the px values passed to keyCap and size are plain
 -- stand-ins for Kit.Display's. Run from the repo root:
 --     luau studio/player/tests/house_prompts.luau
@@ -178,6 +179,14 @@ test("settled: a laid-out size, not a 0 read", function()
 	eq(HousePromptRules.settled(0, 0), false, "before the first layout")
 	eq(HousePromptRules.settled(120, 0), false, "0 tall")
 	eq(HousePromptRules.settled(0, 44), false, "0 wide")
+end)
+
+test("endsHold: the input that began the hold ends it, wherever it is released", function()
+	eq(HousePromptRules.endsHold(true, false, false), true, "the same touch")
+	eq(HousePromptRules.endsHold(false, false, false), false, "another touch")
+	eq(HousePromptRules.endsHold(false, true, true), true, "the mouse button, released off the pill")
+	eq(HousePromptRules.endsHold(false, true, false), false, "a touch while the mouse holds")
+	eq(HousePromptRules.endsHold(false, false, true), false, "the mouse while a touch holds")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

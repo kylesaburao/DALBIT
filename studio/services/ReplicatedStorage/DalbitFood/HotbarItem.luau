@@ -13,6 +13,10 @@
 --                                    them in capitals)
 --   HotbarItem.icon(item, icons) -> string     the glyph a slot shows when its Tool has no visible parts to turn in the
 --                                    viewport: icons.gear for gear, icons.vessel for a glass or cup, icons.food otherwise
+--   HotbarItem.menuPicture(portion, key, menu) -> T?   the model a slot shows in place of its Tool's copy (answer 146):
+--                                    a portion tool (its copy rides a utensil) shows its item's MENU model, menu(key),
+--                                    when the item has one; nil (the Tool's own copy, shrinking as it is eaten, answer
+--                                    53) for a whole item, and for a portion whose key has no menu model (a wrap)
 -- Types: Names (Kit.Food.Tools' attribute names read here), Icons.
 -- ModuleScript at ReplicatedStorage.DalbitFood.HotbarItem. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/HotbarItem.luau in the project folder.
@@ -82,6 +86,13 @@ function HotbarItem.icon(item: HotbarRing.Item, icons: Icons): string
 		return icons.vessel
 	end
 	return icons.food
+end
+
+function HotbarItem.menuPicture<T>(portion: boolean, key: string, menu: (key: string) -> T?): T?
+	if not portion then
+		return nil
+	end
+	return menu(key)
 end
 
 return table.freeze(HotbarItem)

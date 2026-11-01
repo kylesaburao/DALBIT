@@ -19,6 +19,8 @@
 -- topmost footprint at its point on the table, else nothing), or holding something (HandTarget.heldUnder) the glass
 -- under it while the held kind pours (outlined, and a click pours into it), else the spot under its point; your head is
 -- no target (brief 37 answer 8: a bite or sip is a tool's). Over UI nothing is targeted;
+-- in photo mode (Kit.PhotoMode.Attribute on the LocalPlayer; InputGate) nothing is targeted, nothing glows, no ghost shows
+-- and no press, tap or right click acts, as over UI;
 -- the mouse icon always stays shown. An IKControl on the right arm (LEFT-HANDED in SETTINGS: the left) only animates
 -- toward the cursor: it hovers over what is under it, waits at the table's edge when the cursor is off it and freezes
 -- over UI. While Hand.ATTR.HandPause (a server time) is ahead, an animation has the arm: the IK lets go and the target
@@ -67,6 +69,7 @@ local HandTools = require("./HandTools")
 local ToolIntent = require("./ToolIntent")
 local Interact = require("./Interact")
 local Scope = require("./Scope")
+local InputGate = require("./InputGate")
 local SHARED = table.freeze({ Folder = "DalbitShared", Kit = "Kit" })
 type Kit = typeof(require(ReplicatedStorage.DalbitShared.Kit)) -- a type only, never run
 local Kit = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.Kit)) :: Kit
@@ -74,6 +77,7 @@ local Kit = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(S
 local T = Kit.Food.Hand
 local E = Kit.Food.Eat
 local ATTR, ACT, REASON = Hand.ATTR, Hand.ACT, Hand.REASON
+local PHOTO = Kit.PhotoMode.Attribute
 local player = Players.LocalPlayer
 
 local HUMANOID, SEAT_PART = "Humanoid", "SeatPart" -- the class and the property the hand's table follows
@@ -205,12 +209,19 @@ type Life = {
 	reachTo: Vector3, -- and where it reaches
 	putBackSeq: number?, -- on foot: the seq of the right click's Place waiting on its HandResult (HandStand.retry)
 	placeSeq: number?, -- the seq of the last click's Place of a drink: refused Spot, it plays no tick (answer 138)
+	uiUnder: boolean, -- the mouse's last move was over UI (input.overUi adds photo mode to it)
+	still: boolean, -- photo mode stands the hand down (InputGate): no target, no glow, no ghost
 }
 
 local life: Life? = nil
 local seq = 0
 local limiter = Interact.limiter(T.Gaps)
 local touchOnly = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+
+-- whether an input reaches the table: no UI took it and photo mode is off (InputGate)
+local function reaches(processed: boolean): boolean
+	return InputGate.reaches(processed, player:GetAttribute(PHOTO))
+end
 
 local function heldState(l: Life): HandIntent.HeldState
 	local kind, utensil = l.character:GetAttribute(ATTR.HeldKind), l.character:GetAttribute(ATTR.Utensil)
@@ -340,6 +351,8 @@ end
 local function scan(l: Life)
 	local seat = l.humanoid.SeatPart
 	l.scene:refresh(l.character, seat, placeKey())
+	l.still = not reaches(false)
+	l.input.overUi = l.uiUnder or l.still
 	if not touchOnly then
 		aimAt(l, UserInputService:GetMouseLocation()) -- a phone keeps its last tap's ray
 	end
@@ -355,19 +368,34 @@ local function scan(l: Life)
 	end
 	l.pourTo = if kind ~= nil and l.pick == nil then tools.pourGlow(l.character, l.rayHit) else nil
 	local glowKind, heldModel = tools.hover(l, kind, l.character:FindFirstChild(E.HeldName))
-	HandGlow.spots(l.levels, if touchOnly then nil else glowKind, l.scene.spots, l.hovered, l.scene.standing, T)
+	local dark = touchOnly or l.still -- a phone shows no hover; photo mode shows nothing
+	HandGlow.spots(l.levels, if dark then nil else glowKind, l.scene.spots, l.hovered, l.scene.standing, T)
 	local landing, hovered = l.landing, l.hovered
 	l.outline:ghost(
-		if heldModel ~= nil and heldModel:IsA("Model") and not touchOnly then heldModel else nil,
+		if heldModel ~= nil and heldModel:IsA("Model") and not dark then heldModel else nil,
 		if landing ~= nil and hovered ~= nil then CFrame.new(l.scene:landingWorld(hovered, landing)) else nil
 	)
 end
 
+-- photo mode: every glow off at once, none fading in the shot
+local function clearGlows(l: Life)
+	l.pickShown = 0
+	l.outline:pick(nil, 0)
+	for id in l.shown do
+		l.shown[id] = 0
+		l.outline:spot(id, l.scene.spotConfig[id], 0)
+	end
+end
+
 -- the glows' fades, each frame (no allocation: the levels' tables are reused)
 local function fadeGlows(l: Life, dt: number)
+	if l.still then
+		clearGlows(l)
+		return
+	end
 	local kind = l.character:GetAttribute(ATTR.HeldKind)
 	local p = l.pick
-	local glowing = if p ~= nil then l.scene.modelOf[p] else l.pourTo
+	local glowing = if p ~= nil then l.scene.shownOf[p] else l.pourTo -- a near grill piece's meat, not its hidden slab
 	local pickTarget =
 		HandGlow.pickLevel(if type(kind) == "string" then kind else nil, glowing ~= nil and not touchOnly, T)
 	l.pickShown = HandGlow.fade(l.pickShown, pickTarget, dt, T)
@@ -599,15 +627,16 @@ end
 local function onInput(l: Life)
 	l.scope:add(UserInputService.InputChanged:Connect(function(input, processed)
 		if input.UserInputType == Enum.UserInputType.MouseMovement then
-			l.input.overUi = processed
-			if not processed then
+			l.uiUnder = processed
+			l.input.overUi = not reaches(processed)
+			if not l.input.overUi then
 				aimAt(l, Vector2.new(input.Position.X, input.Position.Y))
 			end
 		end
 	end))
 	l.scope:add(UserInputService.InputBegan:Connect(function(input, processed)
-		if processed then
-			return
+		if not reaches(processed) then
+			return -- a UI or photo mode has it
 		end
 		local at = Vector2.new(input.Position.X, input.Position.Y)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
@@ -622,13 +651,13 @@ local function onInput(l: Life)
 			send(l, HandIntent.release(l.pouring))
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
 			local quick = os.clock() - l.rightAt <= T.ReturnClickTime
-			if quick and (at - l.rightFrom).Magnitude <= T.ReturnClickMove then
+			if quick and (at - l.rightFrom).Magnitude <= T.ReturnClickMove and reaches(false) then
 				back(l)
 			end
 		end
 	end))
 	l.scope:add(UserInputService.TouchTap:Connect(function(positions, processed)
-		if not processed and positions[1] ~= nil then
+		if reaches(processed) and positions[1] ~= nil then
 			tap(l, Vector2.new(positions[1].X, positions[1].Y))
 		end
 	end))
@@ -735,6 +764,8 @@ local function start(character: Model)
 		side = HandStand.carrySide(player:GetAttribute(T.LeftHandedAttr)),
 		reachLeft = 0,
 		reachTo = root.Position,
+		uiUnder = false,
+		still = false,
 	}
 	life = l
 	scan(l)
@@ -748,6 +779,10 @@ local function start(character: Model)
 			l.scanDue = now + 1 / T.ScanRate
 			scan(l)
 		end
+	end))
+	-- photo mode on or off: the targets and glows follow at once, not at the next scan
+	scope:add(player:GetAttributeChangedSignal(PHOTO):Connect(function()
+		scan(l)
 	end))
 	-- a new seat is a new table
 	scope:add(humanoid:GetPropertyChangedSignal(SEAT_PART):Connect(function()

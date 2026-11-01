@@ -12,6 +12,8 @@
 --   SprintNames.Character.<c>  -- the Roblox names Sprint.client finds (PlayerNames.Roblox): the Humanoid, the
 --                              -- PlayerGui, the touch controls' TouchGui and JumpButton
 --   SprintNames.Gui.<g>        -- the instances Sprint.client makes
+--   SprintNames.Attr.<a>       -- the Config attributes Sprint.client reads (Kit.Player's keys, published by
+--                              -- Sprint.server under their own names)
 -- A script finds this module by its own name (and a server script the folder it is in), written once in that script.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.SprintNames. Mirror of studio/player/client/SprintNames.luau in the
 -- project folder.
@@ -38,6 +40,14 @@ local SprintNames = table.freeze({
 	Gui = table.freeze({
 		Screen = "SprintTouch",
 		Disc = "Sprint",
+	}),
+	Attr = table.freeze({
+		SprintScale = "SprintScale",
+		SprintLabel = "SprintLabel",
+		SprintDiscGap = "SprintDiscGap",
+		SprintJumpSize = "SprintJumpSize",
+		SprintJumpRight = "SprintJumpRight",
+		SprintJumpBottom = "SprintJumpBottom",
 	}),
 })
 
