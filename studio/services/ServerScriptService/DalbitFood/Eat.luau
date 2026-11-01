@@ -1,3 +1,4 @@
+--!strict
 -- Eating, drinking, pouring and the toast on the server (phase 6b1, decisions 8, 9, 22, e; brief 22 A6 and item 22). The
 -- server owns what a diner holds: the character attributes HeldItem, HeldKind and SipAt, and the held model welded under
 -- the character as Model "Held" (docs/detail-notes/6b/interfaces.md). Diners are character Models, players' and NPCs'
@@ -28,40 +29,73 @@
 --   Eat.heldOf(model)            -> HeldKind?, HeldItem?
 --   Eat.onAct(fn)                fn(model, act, item) after every act that stands (the meal's bites and sips)
 -- An NPC's gesture plays here (Toast.gesture); a player plays their own on their Animator (FoodClient) as they click.
--- The rules are Interact's (ReplicatedStorage.DalbitFood.Interact); Eat.core(world, cfg, Interact, toast) is the logic
--- on a world of functions, which the offline tests drive with stand-ins.
+-- The rules are Interact's (ReplicatedStorage.DalbitFood.Interact); Eat.core(world, cfg, Interact, toast) -> Api is the
+-- logic on a world of functions, which the offline tests drive with stand-ins. It is composed from EatHold (the held
+-- record, the act context, pick, drop, forget, heldOf, seatInfo, onAct), EatFood (bite) and EatDrinks (sip, pour, the
+-- toast); the game's world is EatWorld's, with EatHeldModel's held model in the hand. Names: EatNames.
+-- Types: Api (the acts of EatHold, EatFood and EatDrinks; each module types the world it reads).
 -- ModuleScript at ServerScriptService.DalbitFood.Eat. Mirror of studio/services/ServerScriptService/DalbitFood/Eat.luau
 -- in the project folder.
+local EatHold = (require(if script then script.Parent.EatHold else "./EatHold") :: any) :: typeof(require("./EatHold"))
+local EatFood = (require(if script then script.Parent.EatFood else "./EatFood") :: any) :: typeof(require("./EatFood"))
+local EatDrinks = (require(if script then script.Parent.EatDrinks else "./EatDrinks") :: any) :: typeof(require(
+	"./EatDrinks"
+))
+local EatNames = (require(if script then script.Parent.EatNames else "./EatNames") :: any) :: typeof(require(
+	"./EatNames"
+))
+
+local ACT, RIG, MODULE, CONFIG = EatNames.ACT, EatNames.RIG, EatNames.MODULE, EatNames.CONFIG
+-- seconds a new character's Humanoid is waited for before its held item is left to CharacterRemoving alone
+local HUMANOID_WAIT = 10
+
+-- the API Eat.core returns, the acts of EatHold, EatFood and EatDrinks (HoldActs, FoodActs, DrinkActs: a module's
+-- exported types reach only a plain require, which the place's sibling require is not)
+export type Api =
+	typeof(EatHold.acts(nil :: any))
+	& typeof(EatFood.acts(nil :: any, nil :: any))
+	& typeof(EatDrinks.acts(nil :: any, nil :: any, nil :: any))
+
+-- the API's values (EatHold.Diner, EatHold.Entry): Instances, typed as any so the offline luau-analyze, which has no
+-- Roblox type definitions, reports only real problems
+type Diner = any -- a character Model
+type Entry = any -- a TableItems entry
+
 local Eat = {}
 
 -- the functions the command-bar bridge may run
 Eat.CALLS = table.freeze({
-	pick = true, bite = true, sip = true, pour = true, toast = true, drop = true, heldOf = true, seatInfo = true,
-})
-
-
-local EatHold = require(if script then script.Parent.EatHold else "./EatHold")
-local EatFood = require(if script then script.Parent.EatFood else "./EatFood")
-local EatDrinks = require(if script then script.Parent.EatDrinks else "./EatDrinks")
+	pick = true,
+	bite = true,
+	sip = true,
+	pour = true,
+	toast = true,
+	drop = true,
+	heldOf = true,
+	seatInfo = true,
+} :: { [string]: boolean })
 
 -- ---------------------------------------------------------------- the logic
 
--- world: now(); spawn(fn, ...) (task.spawn); alive(char); isPlayer(char); seatKey(char) -> GrillKey?; tableOf(model) -> GrillKey?; kindOf(model)
--- -> FoodKind | cfg.Piece | nil; holderOf(model) -> char?; distance(char, model); level(model); setLevel(model, level);
--- fill(model); setFill(model, f); item(model); recipeOf(model); hold(char, model) -> held model?; holdFood(char, source)
--- -> held model?; release(char, record); consume(model); setHeld(char, item?, kind?); setSipAt(char, t);
--- play(char, act); seats(key) -> { seat }; occupant(seat) -> char?; glassFor(key, char) -> model?;
--- bottleFor(key, char) -> model?; near(char, radius) -> { char }; seatInfo(seat) -> key?, { seat }
--- toast: a Toast runner ({ start(origin, members, opts), busy(model) })
--- The acts are composed from EatHold (pick, drop, forget, heldOf, seatInfo, onAct), EatFood (bite) and EatDrinks
--- (sip, pour, toast) on one shared act context.
-function Eat.core(world, cfg, Interact, toast)
-	local api = {}
+-- world: EatHold.HoldWorld, EatFood.FoodWorld and EatDrinks.DrinkWorld's functions, one table; cfg: EatHold.Cfg;
+-- Interact: EatHold.InteractRules; toast: a Toast runner (EatDrinks.ToastRunner). Each module types the part it reads.
+function Eat.core(world: any, cfg: any, Interact: any, toast: any): Api
 	local ctx = EatHold.new(world, cfg, Interact)
-	EatHold.install(api, ctx)
-	EatFood.install(api, ctx)
-	EatDrinks.install(api, ctx, toast)
-	return api
+	local hold = EatHold.acts(ctx)
+	local food = EatFood.acts(ctx, world)
+	local drinks = EatDrinks.acts(ctx, world, toast)
+	return {
+		pick = hold.pick,
+		drop = hold.drop,
+		forget = hold.forget,
+		heldOf = hold.heldOf,
+		seatInfo = hold.seatInfo,
+		onAct = hold.onAct,
+		bite = food.bite,
+		sip = drinks.sip,
+		pour = drinks.pour,
+		toast = drinks.toast,
+	}
 end
 
 -- ---------------------------------------------------------------- publishing Kit.Food.Eat to the clients
@@ -69,66 +103,67 @@ end
 -- The Configuration ReplicatedStorage.DalbitFood.<ConfigName> (replacing an old one): each number, string or boolean
 -- of Kit.Food.Eat an attribute; a table's scalar entries as <name>_<key>; the anims as Anim_<act> (Kit.Npc.Anim's ids;
 -- an id of 0 or none is left out, as the emotes'); Kit.Food.Grill as GrillJson.
-function Eat.publish(folder: Instance, Kit)
+function Eat.publish(folder: any, Kit: any): any
 	local HttpService = game:GetService("HttpService")
 	local V = Kit.Food.Eat
 	local old = folder:FindFirstChild(V.ConfigName)
-	if old then
+	if old ~= nil then
 		old:Destroy()
 	end
 	local config = Instance.new("Configuration")
 	config.Name = V.ConfigName
-	local function scalar(v)
+	local function scalar(v: any): boolean
 		local t = type(v)
 		return t == "number" or t == "string" or t == "boolean"
 	end
 	for name, value in V do
 		if scalar(value) then
 			config:SetAttribute(name, value)
-		elseif type(value) == "table" and name ~= "Anims" then
+		elseif type(value) == "table" and name ~= CONFIG.Anims then
 			for k, v in value do
 				if scalar(v) then
-					config:SetAttribute(name .. "_" .. k, v)
+					config:SetAttribute(name .. CONFIG.Separator .. k, v)
 				end
 			end
 		end
 	end
 	for act, key in V.Anims do
 		local id = Kit.Npc.Anim[key]
-		if id and id ~= 0 then
-			config:SetAttribute("Anim_" .. act, id)
+		if id ~= nil and id ~= 0 then
+			config:SetAttribute(CONFIG.AnimPrefix .. act, id)
 		end
 	end
-	config:SetAttribute("GrillJson", HttpService:JSONEncode(Kit.Food.Grill))
+	config:SetAttribute(CONFIG.GrillJson, HttpService:JSONEncode(Kit.Food.Grill))
 	config.Parent = folder
 	return config
 end
 
 -- ---------------------------------------------------------------- the game's wiring
 
-local live = nil
+local live: Api? = nil
 
-function Eat.connect(remotes, Tables, Setting)
+function Eat.connect(remotes: any, Tables: any, Setting: any): Api
 	local Players = game:GetService("Players")
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local ServerStorage = game:GetService("ServerStorage")
-	local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
+	local Kit = require(ServerStorage:WaitForChild(MODULE.Build):WaitForChild(MODULE.Kit)) :: any
 	local V = Kit.Food.Eat
 	local shared = ReplicatedStorage:WaitForChild(Kit.Food.Menu.Folder) -- ReplicatedStorage.DalbitFood, Menu's
-	local Interact = require(shared:WaitForChild("Interact"))
-	local Grill = require(shared:WaitForChild("Grill"))
-	local FoodModels = require(shared:WaitForChild("FoodModels"))
-	local TableItems = require(shared:WaitForChild("TableItems"))
-	local TableDetail = require(shared:WaitForChild("TableDetail"))
-	local Toast = require(script.Parent:WaitForChild("Toast"))
+	local Interact = require(shared:WaitForChild(MODULE.Interact)) :: any
+	local Grill = require(shared:WaitForChild(MODULE.Grill)) :: any
+	local FoodModels = require(shared:WaitForChild(MODULE.FoodModels)) :: any
+	local TableItems = require(shared:WaitForChild(MODULE.TableItems)) :: any
+	local TableDetail = require(shared:WaitForChild(MODULE.TableDetail)) :: any
+	local Toast = require(script.Parent:WaitForChild(MODULE.Toast)) :: any
 	-- the held copies are built from the food's full recipes
-	require(shared:WaitForChild("FoodRecipes")).register(TableDetail)
+	local FoodRecipes = require(shared:WaitForChild(MODULE.FoodRecipes)) :: any
+	FoodRecipes.register(TableDetail)
 
 	Eat.publish(shared, Kit)
 	-- Act and ToastCue in the Remotes Folder, made here when the runtime has not (a table of remotes is used as given)
 	if typeof(remotes) == "Instance" then
 		for _, name in { V.RemoteAct, V.RemoteToastCue } do
-			if not remotes:FindFirstChild(name) then
+			if remotes:FindFirstChild(name) == nil then
 				local r = Instance.new("RemoteEvent")
 				r.Name = name
 				r.Parent = remotes
@@ -139,13 +174,13 @@ function Eat.connect(remotes, Tables, Setting)
 	cfg.Levels = Kit.Food.Models.Levels
 	-- ServerStorage.<ServerFolder>: the toast's done event (6c's) and, below, the command-bar bridge
 	local serverFolder = ServerStorage:FindFirstChild(V.ServerFolder)
-	if not serverFolder then
+	if serverFolder == nil then
 		serverFolder = Instance.new("Folder")
 		serverFolder.Name = V.ServerFolder
 		serverFolder.Parent = ServerStorage
 	end
 	local doneEvent = serverFolder:FindFirstChild(V.ToastEvent)
-	if not doneEvent then
+	if doneEvent == nil then
 		doneEvent = Instance.new("BindableEvent")
 		doneEvent.Name = V.ToastEvent
 		doneEvent.Parent = serverFolder
@@ -156,10 +191,20 @@ function Eat.connect(remotes, Tables, Setting)
 		lead = V.ToastLead,
 		settle = V.ToastSettle,
 	}, doneEvent)
-	local modules = { V = V, A = Kit.Food.Detail.Attr, Kit = Kit, Tables = Tables, FoodModels = FoodModels,
-		Grill = Grill, TableItems = TableItems, TableDetail = TableDetail }
-	local world = require(script.Parent:WaitForChild("EatWorld")).new(modules)
-	require(script.Parent:WaitForChild("EatHeldModel")).install(world, modules)
+	local modules = {
+		V = V,
+		A = Kit.Food.Detail.Attr,
+		Kit = Kit,
+		Tables = Tables,
+		FoodModels = FoodModels,
+		Grill = Grill,
+		TableItems = TableItems,
+		TableDetail = TableDetail,
+	}
+	local EatWorld = require(script.Parent:WaitForChild(MODULE.EatWorld)) :: any
+	local EatHeldModel = require(script.Parent:WaitForChild(MODULE.EatHeldModel)) :: any
+	local world = EatWorld.new(modules)
+	EatHeldModel.install(world, modules)
 	world.gesture = Toast.gesture
 	-- Setting is the contract's; the live setting's entries are found under Workspace.DalbitFood/Settings
 	local api = Eat.core(world, cfg, Interact, runner)
@@ -167,36 +212,37 @@ function Eat.connect(remotes, Tables, Setting)
 
 	-- a player's clicks: the act's name, and for pick and pour the entry it is on (its table's key and its id); the
 	-- rest is Interact's
-	local acts = {}
+	local acts: { [string]: boolean } = {}
 	for _, a in Interact.ACTS do
 		acts[a] = true
 	end
-	remotes[V.RemoteAct].OnServerEvent:Connect(function(player, act, key, id)
+	local calls = api :: any -- the acts by name, as the remote names them
+	remotes[V.RemoteAct].OnServerEvent:Connect(function(player: any, act: unknown, key: unknown, id: unknown)
 		local char = player.Character
-		if not char or type(act) ~= "string" or not acts[act] then
+		if char == nil or type(act) ~= "string" or acts[act] ~= true then
 			return
 		end
-		if act == "pick" or act == "pour" then
-			local target = type(key) == "string" and type(id) == "string" and TableItems.find(key, id)
-			if not target then
+		if act == ACT.pick or act == ACT.pour then
+			local target = if type(key) == "string" and type(id) == "string" then TableItems.find(key, id) else nil
+			if target == nil then
 				return
 			end
-			api[act](char, target)
+			calls[act](char, target)
 		else
-			api[act](char)
+			calls[act](char)
 		end
 	end)
 
 	-- the held item goes back when the character does (death, respawn, leaving); an NPC's when its model leaves the
 	-- place (the NPC runtime may also call Eat.drop as a party leaves)
-	local function watch(player: Player)
-		player.CharacterRemoving:Connect(function(char)
+	local function watch(player: any)
+		player.CharacterRemoving:Connect(function(char: Diner)
 			api.forget(char)
 		end)
-		player.CharacterAdded:Connect(function(char)
-			local h = char:WaitForChild("Humanoid", 10)
-			if h then
-				(h :: Humanoid).Died:Once(function()
+		player.CharacterAdded:Connect(function(char: Diner)
+			local h = char:WaitForChild(RIG.Humanoid, HUMANOID_WAIT)
+			if h ~= nil then
+				h.Died:Once(function()
 					api.forget(char)
 				end)
 			end
@@ -206,12 +252,12 @@ function Eat.connect(remotes, Tables, Setting)
 	for _, p in Players:GetPlayers() do
 		watch(p)
 	end
-	local watched = setmetatable({}, { __mode = "k" })
+	local watched: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 	api.onAct(function(char, act)
-		if act == "pick" and not world.isPlayer(char) and not watched[char] then
+		if act == ACT.pick and not world.isPlayer(char) and watched[char] ~= true then
 			watched[char] = true
 			char.AncestryChanged:Connect(function()
-				if not char.Parent then
+				if char.Parent == nil then
 					api.forget(char)
 				end
 			end)
@@ -220,46 +266,46 @@ function Eat.connect(remotes, Tables, Setting)
 
 	-- the command-bar bridge: a command-bar require is not the game's, so a Play run reaches the live Eat through it
 	local old = serverFolder:FindFirstChild(V.CallName)
-	if old then
+	if old ~= nil then
 		old:Destroy()
 	end
 	local bridge = Instance.new("BindableFunction")
 	bridge.Name = V.CallName
-	bridge.OnInvoke = function(name, ...)
+	bridge.OnInvoke = function(name: string, ...: any): ...any
 		assert(Eat.CALLS[name], "EatCall: no call " .. tostring(name))
-		return api[name](...)
+		return calls[name](...)
 	end
 	bridge.Parent = serverFolder
 	return api
 end
 
-local function connected()
-	assert(live, "Eat: not connected (the runtime calls Eat.connect)")
+local function connected(): Api
+	assert(live ~= nil, "Eat: not connected (the runtime calls Eat.connect)")
 	return live
 end
 
-function Eat.pick(model, item)
+function Eat.pick(model: Diner, item: Entry): (boolean, string?)
 	return connected().pick(model, item)
 end
-function Eat.bite(model)
+function Eat.bite(model: Diner): (boolean, string?)
 	return connected().bite(model)
 end
-function Eat.sip(model)
+function Eat.sip(model: Diner): (boolean, string?)
 	return connected().sip(model)
 end
-function Eat.pour(fromModel, toGlass, bottle)
+function Eat.pour(fromModel: Diner, toGlass: Entry, bottle: Entry?): (boolean, string?)
 	return connected().pour(fromModel, toGlass, bottle)
 end
-function Eat.toast(model)
+function Eat.toast(model: Diner): (boolean, string?)
 	return connected().toast(model)
 end
-function Eat.drop(model)
+function Eat.drop(model: Diner): (boolean, string?)
 	return connected().drop(model)
 end
-function Eat.heldOf(model)
+function Eat.heldOf(model: Diner): (string?, string?)
 	return connected().heldOf(model)
 end
-function Eat.onAct(fn)
+function Eat.onAct(fn: (char: Diner, act: string, item: string?) -> ())
 	return connected().onAct(fn)
 end
 
