@@ -301,10 +301,10 @@ local function serve(p: Parts, list: string)
 	p.laidFor = nil
 end
 
--- a rule at (x, y), width wide; its height stays HudLines'
-local function placeRule(rule: Frame, x: number, y: number, width: number)
+-- a rule at (x, y), width wide and Hairline tall (HudLines.rule's height)
+local function placeRule(rule: Frame, x: number, y: number, width: number, hairline: number)
 	rule.Position = UDim2.fromOffset(x, y)
-	rule.Size = UDim2.new(0, width, rule.Size.Y.Scale, rule.Size.Y.Offset)
+	rule.Size = UDim2.fromOffset(width, hairline)
 end
 
 -- the title row, the rules, the chips' cells and the discs placed for layout l
@@ -317,8 +317,8 @@ local function placeParts(p: Parts, l: LiftHudLayout.Layout)
 	p.titleLoading.Size = UDim2.fromScale(1, 1)
 	p.arrowCell.Position = UDim2.fromOffset(l.arrowX, 0)
 	p.arrowCell.Size = UDim2.fromOffset(l.arrowW, l.titleH)
-	placeRule(p.ruleTop, pad, l.ruleTopY, l.contentW)
-	placeRule(p.ruleBottom, pad, l.ruleBottomY, l.contentW)
+	placeRule(p.ruleTop, pad, l.ruleTopY, l.contentW, p.spec.Hairline)
+	placeRule(p.ruleBottom, pad, l.ruleBottomY, l.contentW, p.spec.Hairline)
 	p.floors.Position = UDim2.fromOffset(pad, l.floorsY)
 	p.floors.Size = UDim2.fromOffset(l.contentW, l.floorsH)
 	for _, entry in p.floorButtons do
