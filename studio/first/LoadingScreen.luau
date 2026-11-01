@@ -8,8 +8,8 @@
 -- client yet. The script draws a plain black sheet at once (black is no look at all: the absence of the world),
 -- removes Roblox's default loading screen under it, and only then waits for the game to load (game:IsLoaded(), its
 -- Loaded event): then ReplicatedStorage.DalbitDisplay (Kit.Display) and its child Loading (Kit.Loading), which
--- ServerScriptService.DalbitDisplay.Display publishes, and the screen text helper ReplicatedStorage.DalbitPlayer.HudText
--- are there with everything HudText requires (its sibling modules, which its string requires don't wait for), so its
+-- ServerScriptService.DalbitDisplay.Display publishes, and the screen text helper
+-- ReplicatedStorage.DalbitPlayer.HudText are there with everything HudText requires (its sibling modules, which its string requires don't wait for), so its
 -- require can't meet a sibling still on its way. That matters past this screen: a ModuleScript that errors while
 -- loading stays failed for every later require, every HUD's too. The require runs in a pcall all the same. It then lays
 -- the glass over the black (Kit.Display's Glass at GlassTransparency) and fades the wordmark in. Kit stays the one
