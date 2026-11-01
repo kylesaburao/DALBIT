@@ -39,7 +39,10 @@ place's `Workspace.README`.
   main 7341094; DECISIONS b19-t1 to t4). Live since 2026-10-31 (brief 21, builder1): HWA lower's decor in
   its empty spots (column wraps with benches, ledges and ink scrolls; the tea alcove; the art screen; the west
   nook with its library; A1's lounge pair) and the glass bar in smoked bronze with a lit brass door portal (in
-  MOONLIGHT from main 1bb23c9 and a52e428; DECISIONS b21-1 to b21-13), the place at 198,521 parts. Still to
+  MOONLIGHT from main 1bb23c9 and a52e428; DECISIONS b21-1 to b21-13), the place at 198,521 parts. Live since 2026-10-31 (brief 23, builder4): 6b2's
+  celebrity visits, the terrace drinks cart, the lower bars' tablet places, the Sky Garden's 181
+  service stop and jeongja, and ECLIPSE's champagne tower (in MOONLIGHT from main 3f9a854a;
+  DECISIONS b23-1 to b23-23; STATE "6b2"). Still to
   come: 6a NPCs, then the gameplay phases. The phase order and each phase's status:
   [`ROADMAP.md`](ROADMAP.md). The place order, who holds the place and the
   live coordination state: [`DIRECTOR-HANDOFF.md`](DIRECTOR-HANDOFF.md),
