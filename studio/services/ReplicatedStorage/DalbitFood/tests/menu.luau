@@ -477,7 +477,7 @@ test("Kit: names and English lines are capitals with no middle dot and nothing e
 				truthy(not string.find(text, "\u{B7}"), it.key .. "." .. field .. " has a middle dot")
 			end
 		end
-		-- the name and the English line fit a MENU card in TextRows rows: measured in tests/menulayout.luau
+		-- the name and the English line on one row of a MENU card: measured in tests/menulayout.luau
 		truthy(it.name ~= it.english, it.key .. ": the English line repeats the name")
 	end
 	for _, name in MenuData.glyphs do

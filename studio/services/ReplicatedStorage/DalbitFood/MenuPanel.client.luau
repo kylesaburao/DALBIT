@@ -7,12 +7,12 @@
 --   MenuRows     the item list's ordering cards (MenuCard: each item's model, name, English line and stepper), a gift's
 --                table rows and the sent gift's row;
 --   MenuTabs     the category tab track with its ghost tabs (pure); MenuSend   the title row and send mode (pure);
---   MenuParts    the drawing seam for the shared HUD components (today's stand-in);
+--   MenuParts    the drawing seam for the shared HUD components (b3's HudTracks, HudInputs, HudChips, HudIcons);
 --   MenuOrders   YOUR ORDERS' lines;
 --   MenuBasket   the unsent basket and its limits (pure);
 --   MenuState    which table the panel is open at, its mode and what the server last sent (pure);
 --   MenuRemotes  the seven remotes, with the server's messages checked for their shape;
---   MenuChrome, MenuGlyphs   the building blocks (frames, labels, chips) and the item glyphs and tags;
+--   MenuChrome   the building blocks (frames, labels, chips);
 --   MenuCard, MenuCardFood   the ordering card (the shared card, with the MOON panel's SHOP) and an item's model for it;
 --   MenuLayout   every box's arithmetic (pure); MenuData   the menu's data and rules (pure).
 -- It opens when the server sends OpenMenu with a table's key and place (the tablet's prompt at the table; ServerScriptService.
@@ -70,13 +70,14 @@ local NAMES = table.freeze({
 	MenuBasket = "MenuBasket",
 	MenuState = "MenuState",
 	MenuChrome = "MenuChrome",
-	MenuGlyphs = "MenuGlyphs",
 	MenuRows = "MenuRows",
 	MenuCard = "MenuCard",
 	MenuCardFood = "MenuCardFood",
 	MenuOrders = "MenuOrders",
 	MenuRemotes = "MenuRemotes",
 	MenuShell = "MenuShell",
+	MenuCardLayout = "MenuCardLayout",
+	MenuCardText = "MenuCardText",
 	MenuParts = "MenuParts",
 	MenuSend = "MenuSend",
 	MenuTabs = "MenuTabs",
@@ -97,7 +98,6 @@ local MenuLayout = module(NAMES.MenuLayout)
 local MenuBasket = module(NAMES.MenuBasket)
 local MenuState = module(NAMES.MenuState)
 local MenuChrome = module(NAMES.MenuChrome)
-local MenuGlyphs = module(NAMES.MenuGlyphs)
 local MenuRows = module(NAMES.MenuRows)
 local MenuCard = module(NAMES.MenuCard)
 local MenuCardFood = module(NAMES.MenuCardFood)
@@ -105,6 +105,8 @@ local MenuOrders = module(NAMES.MenuOrders)
 local MenuRemotes = module(NAMES.MenuRemotes)
 local MenuShell = module(NAMES.MenuShell)
 local MenuSend = module(NAMES.MenuSend)
+local MenuCardLayout = module(NAMES.MenuCardLayout)
+local MenuCardText = module(NAMES.MenuCardText)
 local MenuTabs = module(NAMES.MenuTabs)
 type EdgeSlotT = typeof(require(game.ReplicatedStorage.DalbitPlayer.EdgeSlot))
 type HudTextT = typeof(require(game.ReplicatedStorage.DalbitPlayer.HudText))
@@ -152,11 +154,11 @@ local ACTION_W: number, ICON_W: number = look(LOOK.RowActionWidth), look(LOOK.Ic
 
 -- ---------------------------------------------------------------- the parts
 local remotes = MenuRemotes.new(folder:WaitForChild(NAMES.Remotes), V, connections)
-local L = MenuLayout.new(V, HudText.width) -- the panel's boxes (MenuLayout)
 local chrome = MenuChrome.new({ HudText = HudText, V = V, look = look, connections = connections })
-local glyphs = MenuGlyphs.new({ chrome = chrome, HudText = HudText, V = V, look = look, L = L })
--- the shared HUD components (MenuParts' seam): today's stand-in
-local parts = MenuParts.standIn({ chrome = chrome, glyphs = glyphs, HudText = HudText, V = V, look = look })
+local parts = MenuParts.new() -- the shared HUD components
+-- a MENU card's height (one card row of the list: its height does not depend on its width)
+local cardH: number = MenuCardLayout.box(0, V.ChipHeight, Kit.Food.Menu.Card, V, MenuCardText.block(V)).height
+local L = MenuLayout.new(V, HudText.width, parts.tabsHeight, cardH) -- the panel's boxes (MenuLayout)
 local shell = MenuShell.new({
 	chrome = chrome,
 	parts = parts,
@@ -173,8 +175,6 @@ local S = MenuState.new(V.DefaultPlace, categories[1])
 local basket = MenuBasket.new(V) -- the unsent basket, kept for the sitting at its table
 local panel = shell.panel
 
-local tabs: { root: Frame, show: (index: number) -> () }? = nil -- the tab track as drawn (MenuParts' Tabs)
-local drawnTabs = "" -- its labels, ghosts and columns as drawn: a change draws it again (refreshTabs)
 local shownTabs = chipCols -- the tabs on the track now (refreshTabs)
 local render: () -> () -- the whole panel made again for the state (below)
 
@@ -208,7 +208,6 @@ end
 
 rows = MenuRows.new({
 	chrome = chrome,
-	glyphs = glyphs,
 	parts = parts,
 	HudText = HudText,
 	V = V,
@@ -320,56 +319,22 @@ local function showList()
 	refreshRows()
 end
 
--- the panel's size and the list's (MenuShell.place) for the tabs on the track now; the track drawn again when it
--- changes between its grid and one scrolling row
+-- the panel's size and the list's (MenuShell.place) for the tabs on the track now
 local function place()
-	local scroll = shell.place(shownTabs)
-	local columns = if scroll then math.max(1, shownTabs) else chipCols
-	local frame = if tabs ~= nil then tabs.root else nil
-	if frame ~= nil then
-		frame.Size = if scroll then UDim2.fromOffset(L.chipsW(shownTabs), V.ChipHeight) else UDim2.fromScale(1, 1)
-	end
-	return columns
+	shell.place(shownTabs)
 end
 
 -- The tab track (MenuTabs.track): the tabs with something to list here for this player and the gated ones still to
--- find as ghosts, ChipColumns a row or one scrolling row; drawn again only when its tabs or columns change, else its
--- chosen tab is selected.
+-- find as ghosts (MenuShell.showTabs draws it).
 local function refreshTabs()
 	local track = MenuTabs.track(items, categories, S.place, attribute, S.category)
 	S.category = track.chosen
 	shownTabs = #track.labels
-	local columns = place()
-	local ghosts = {}
-	for _, label in track.labels do
-		table.insert(ghosts, if track.ghost[label] == true then label else "")
-	end
-	local key = table.concat(track.labels, LIST_SEPARATOR) .. table.concat(ghosts, LIST_SEPARATOR) .. columns
-	local current = tabs
-	if current ~= nil and key == drawnTabs then
-		if track.selected ~= nil then
-			parts.select(current, track.selected)
-		end
-		return
-	end
-	if current ~= nil then
-		current.root:Destroy()
-	end
-	drawnTabs = key
-	tabs = parts.tabs(shell.chipScroll, {
-		labels = track.labels,
-		selected = track.selected,
-		columns = columns,
-		ghost = track.ghost,
-		onSelect = function(index: number)
-			local chosen = MenuTabs.choose(track, index)
-			if chosen ~= nil then
-				MenuState.chooseCategory(S, chosen)
-				render()
-			end
-		end,
-	})
 	place()
+	shell.showTabs(track, function(chosen: string)
+		MenuState.chooseCategory(S, chosen)
+		render()
+	end)
 end
 
 function render()

@@ -11,6 +11,7 @@
 --   bar.refresh(open, n, held)       the counters, their rails and ORDER's words for the server's open items
 --                                    (MenuData.Open; nil before it sent them: no words, empty rails), the basket's `n`
 --                                    items and why the caps hold the order (MenuData.held's reason, or nil)
+--   bar.fold(on)                     the rails folded into the counters' words (OrderBarRules.layout's folded) or shown
 --   bar's fields                     the bar's frame, the counters' words and the three buttons (Bar's type)
 -- ModuleScript at ReplicatedStorage.DalbitFood.OrderBar. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/OrderBar.luau in the project folder.
@@ -46,10 +47,11 @@ export type Bar = {
 	frame: Frame,
 	youText: TextLabel,
 	tableText: TextLabel,
-	orderChip: MenuChrome.Chip,
-	checkChip: MenuChrome.Chip,
-	joinChip: MenuChrome.Chip,
+	orderChip: OrderBarDraw.Footer,
+	checkChip: OrderBarDraw.Footer,
+	joinChip: OrderBarDraw.Footer,
 	refresh: (open: MenuData.Open?, n: number, held: string?) -> (),
+	fold: (on: boolean) -> (),
 }
 
 -- a row whose children fill its width, `gap` apart, at LayoutOrder `order` in `parent`
@@ -110,6 +112,13 @@ function OrderBar.new(deps: Deps): Bar
 	checkChip.button.LayoutOrder, joinChip.button.LayoutOrder = 1, 2
 	joinChip.button.Visible = false
 
+	local function fold(on: boolean)
+		local b = OrderBarRules.layout(V, on)
+		youRail.root.Visible, tableRail.root.Visible = not on, not on
+		counters.Size = UDim2.new(1, 0, 0, b.counterH)
+		frame.Size = UDim2.new(1, 0, 0, b.height)
+	end
+
 	local function refresh(open: MenuData.Open?, n: number, held: string?)
 		local view = OrderBarRules.counters(V, open, n)
 		HudText.text(youText, if view ~= nil then view.you.text else "")
@@ -118,7 +127,7 @@ function OrderBar.new(deps: Deps): Bar
 		HudText.role(tableText, if view ~= nil and view.table.lit then Role.Primary else Role.Secondary)
 		youRail.set(if view ~= nil then view.you.fill else 0)
 		tableRail.set(if view ~= nil then view.table.fill else 0)
-		HudText.text(orderChip.button, OrderBarRules.orderWord(V, n, held))
+		orderChip.text(OrderBarRules.orderWord(V, n, held))
 	end
 
 	return {
@@ -129,6 +138,7 @@ function OrderBar.new(deps: Deps): Bar
 		checkChip = checkChip,
 		joinChip = joinChip,
 		refresh = refresh,
+		fold = fold,
 	}
 end
 

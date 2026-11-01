@@ -11,7 +11,8 @@
 --   the item list (a MenuChrome scroller; MenuRows fills it);
 --   the ORDER bar (OrderBar, drawn through OrderBarDraw): the counters with their rails, then ORDER across the bar and
 --     CHECK and JOIN in equal halves under it (JOIN hidden until the panel shows it);
---   YOUR ORDERS: its heading, RowGap, a window OrdersHeight tall (a MenuChrome scroller; MenuOrders fills it).
+--   YOUR ORDERS: its heading, RowGap, a window of OrdersLines order rows, fewer on a short screen (MenuLayout.fit; a
+--     MenuChrome scroller; MenuOrders fills it).
 -- The GUI is made unparented and hidden; the panel parents it. It stands centred on the right, clear of the column of
 -- edge discs (SettingsRules.panel, as if a disc stood in the column's place), within the screen's margins and the
 -- topbar's inset (IgnoreGuiInset false), under a UIScale of the HUD scale (SettingsRules.scale).
@@ -19,15 +20,19 @@
 --   MenuShell.new(deps) -> Shell     deps: chrome (MenuChrome), parts (MenuParts), HudText, V (Kit.Food.Menu), L
 --                                    (MenuLayout's boxes), look (Kit.Display by name), SettingsRules
 --                                    (ReplicatedStorage.DalbitPlayer.SettingsRules), checkW (the check glyph's size)
---   shell.place(shown) -> boolean    the panel's size and place on the screen now, with `shown` tabs: the list as many
---                                    whole rows as fit inside the screen's margins (MenuLayout.fit); whether the tabs
---                                    stand in one scrolling row
+--   shell.place(shown) -> boolean    the panel's size and place on the screen now, with `shown` tabs (MenuLayout.fit:
+--                                    the list's rows, YOUR ORDERS' lines, the bar's rails folded or not); whether the
+--                                    tabs stand in one scrolling row
+--   shell.showTabs(track, onChosen)  the tab track (MenuParts' tabs) for MenuTabs.track's `track`, ChipColumns a row or
+--                                    one scrolling row as place left it; drawn again only when its tabs or columns
+--                                    change; a tap on a selectable tab calls onChosen(category)
 --   shell's fields                   the boxes, texts and chips the panel fills (Shell's type); shell.bar the ORDER bar
 -- ModuleScript at ReplicatedStorage.DalbitFood.MenuShell. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/MenuShell.luau in the project folder.
 local MenuChrome = require("./MenuChrome")
 local MenuLayout = require("./MenuLayout")
 local MenuParts = require("./MenuParts")
+local MenuTabs = require("./MenuTabs")
 local OrderBar = require("./OrderBar")
 local OrderBarDraw = require("./OrderBarDraw")
 
@@ -35,6 +40,7 @@ local MenuShell = {}
 
 local Role, Size = MenuChrome.Role, MenuChrome.Size
 local PANEL_PLATE = "Panel" -- Kit.Display's plate role
+local KEY_SEPARATOR = "," -- between the parts of the drawn track's key
 -- the shell's instance names
 local NAMES = table.freeze({
 	Gui = "DalbitMenu",
@@ -87,12 +93,13 @@ export type Shell = {
 	list: ScrollingFrame,
 	youText: TextLabel,
 	tableText: TextLabel,
-	orderChip: MenuChrome.Chip,
-	checkChip: MenuChrome.Chip,
-	joinChip: MenuChrome.Chip,
+	orderChip: OrderBarDraw.Footer,
+	checkChip: OrderBarDraw.Footer,
+	joinChip: OrderBarDraw.Footer,
 	bar: OrderBar.Bar,
 	orderList: ScrollingFrame,
 	place: (shown: number) -> boolean,
+	showTabs: (track: MenuTabs.Track, onChosen: (category: string) -> ()) -> (),
 }
 
 -- the ScreenGui and its plate, with its UIScale and its padded body
@@ -107,7 +114,7 @@ local function plate(deps: Deps): (ScreenGui, Frame, UIScale, Frame)
 	local panel = Instance.new("Frame")
 	panel.Name = NAMES.Panel
 	panel.AnchorPoint = Vector2.new(1, 0)
-	panel.Size = UDim2.fromOffset(V.PanelWidth, (MenuLayout.fit(L, V, V.ChipColumns, math.huge)))
+	panel.Size = UDim2.fromOffset(V.PanelWidth, MenuLayout.fit(L, V, V.ChipColumns, math.huge).contentH)
 	panel.Visible = false
 	deps.HudText.plate(panel, PANEL_PLATE)
 	chrome.corner(panel, UDim.new(0, V.CornerRadius))
@@ -154,9 +161,9 @@ local function bar(deps: Deps, body: Frame): OrderBar.Bar
 end
 
 -- YOUR ORDERS: its heading and the window of open orders
-local function orders(deps: Deps, body: Frame): ScrollingFrame
+local function orders(deps: Deps, body: Frame): (Frame, ScrollingFrame)
 	local chrome, V, L = deps.chrome, deps.V, deps.L
-	local ordersBox = chrome.frame(body, UDim2.new(1, 0, 0, L.ordersBoxH), NAMES.Orders)
+	local ordersBox = chrome.frame(body, UDim2.new(1, 0, 0, L.orders(V.OrdersLines)), NAMES.Orders)
 	ordersBox.LayoutOrder = 4
 	chrome.vertical(ordersBox, V.RowGap)
 	local heading = chrome.frame(ordersBox, UDim2.new(1, 0, 0, V.LabelHeight), NAMES.Heading)
@@ -165,7 +172,7 @@ local function orders(deps: Deps, body: Frame): ScrollingFrame
 	local orderList = chrome.scroller(ordersBox, NAMES.Open)
 	orderList.Size = UDim2.new(1, 0, 0, V.OrdersHeight)
 	orderList.LayoutOrder = 2
-	return orderList
+	return ordersBox, orderList
 end
 
 function MenuShell.new(deps: Deps): Shell
@@ -181,7 +188,7 @@ function MenuShell.new(deps: Deps): Shell
 	local titleRow = chrome.frame(head, UDim2.new(1, 0, 0, chipH), NAMES.Title)
 	titleRow.LayoutOrder = 1
 	local titleText = chrome.label(titleRow, V.Title, Size.Label, Role.Primary)
-	local check = deps.parts.icon(titleRow, MenuParts.Icon.Check, deps.checkW)
+	local check = deps.parts.icon(titleRow, MenuParts.Icon.check, deps.checkW)
 	check.AnchorPoint, check.Position = Vector2.new(0, 0.5), UDim2.fromScale(0, 0.5)
 	check.Visible = false
 	-- the title's row action: SEND (a row action) or CANCEL (the cancel style), one shown at a time
@@ -199,7 +206,18 @@ function MenuShell.new(deps: Deps): Shell
 	local list = chrome.scroller(body, NAMES.Items)
 	list.LayoutOrder = 2
 	local orderBar = bar(deps, body)
-	local orderList = orders(deps, body)
+	local ordersBox, orderList = orders(deps, body)
+	local tabs: MenuParts.Tabs? = nil -- the tab track as drawn
+	local drawnTabs = "" -- its labels, ghosts and columns as drawn: a change draws it again (showTabs)
+	local columnsNow, shownNow, scrollNow = chipCols, chipCols, false -- the track's columns, tabs and scroll (place)
+
+	-- the track across the head's box, or one scrolling row of whole cells
+	local function sizeTabs()
+		if tabs ~= nil then
+			local x = if scrollNow then UDim.new(0, L.chipsW(shownNow)) else UDim.new(1, 0)
+			tabs.root.Size = UDim2.new(x, tabs.root.Size.Y)
+		end
+	end
 
 	local referenceH: number, screenMargin: number = V.ReferenceHeight, V.ScreenMargin
 	local function place(shown: number): boolean
@@ -208,10 +226,17 @@ function MenuShell.new(deps: Deps): Shell
 		local s = deps.SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else referenceH, V)
 		-- the panel's height: the list as many whole rows as fit inside the screen's margins, the chips in their grid or
 		-- one scrolling row (MenuLayout.fit)
-		local contentH, listH, _, scroll, headH = MenuLayout.fit(L, V, shown, screen.Y / s - 2 * screenMargin)
+		local fit = MenuLayout.fit(L, V, shown, screen.Y / s - 2 * screenMargin)
+		local contentH, listH, scroll, headH = fit.contentH, fit.listH, fit.scroll, fit.headH
+		columnsNow, shownNow, scrollNow = if scroll then math.max(1, shown) else chipCols, shown, scroll
+		sizeTabs()
+		-- YOUR ORDERS' window and the bar's rails as the fit has them
+		ordersBox.Size = UDim2.new(1, 0, 0, L.orders(fit.lines))
+		orderList.Size = UDim2.new(1, 0, 0, L.window(fit.lines))
+		orderBar.fold(fit.folded)
 		grid.Size = UDim2.new(1, 0, 0, headH - chipH - rowGap) -- under the title row and a RowGap
 		chipScroll.CanvasSize = if scroll
-			then UDim2.fromOffset(L.chipsW(shown) + 2 * ringWidth, chipH + 2 * ringWidth)
+			then UDim2.fromOffset(L.chipsW(shown) + 2 * ringWidth, headH - chipH - rowGap + 2 * ringWidth)
 			else UDim2.new()
 		head.Size = UDim2.new(1, 0, 0, headH)
 		-- SettingsRules.panel stands a panel ButtonGap left of a disc, centred on it within the screen's margins: here the
@@ -232,6 +257,43 @@ function MenuShell.new(deps: Deps): Shell
 		return scroll
 	end
 
+	-- the track for `track` (MenuTabs.track): drawn again when its tabs or columns changed, else its chosen tab selected
+	local function showTabs(track: MenuTabs.Track, onChosen: (category: string) -> ())
+		local ghosts = {}
+		for _, label in track.labels do
+			table.insert(ghosts, if track.ghost[label] == true then label else "")
+		end
+		local key = table.concat(track.labels, KEY_SEPARATOR)
+			.. KEY_SEPARATOR
+			.. table.concat(ghosts, KEY_SEPARATOR)
+			.. KEY_SEPARATOR
+			.. columnsNow
+		local current = tabs
+		if current ~= nil and key == drawnTabs then
+			if track.selected ~= nil then
+				deps.parts.select(current, track.selected)
+			end
+			return
+		end
+		if current ~= nil then
+			current.root:Destroy()
+		end
+		drawnTabs = key
+		tabs = deps.parts.tabs(chipScroll, {
+			labels = track.labels,
+			selected = track.selected,
+			columns = columnsNow,
+			ghost = track.ghost,
+			onSelect = function(index: number)
+				local chosen = MenuTabs.choose(track, index)
+				if chosen ~= nil then
+					onChosen(chosen)
+				end
+			end,
+		})
+		sizeTabs()
+	end
+
 	return {
 		gui = gui,
 		panel = panel,
@@ -250,6 +312,7 @@ function MenuShell.new(deps: Deps): Shell
 		bar = orderBar,
 		orderList = orderList,
 		place = place,
+		showTabs = showTabs,
 	}
 end
 

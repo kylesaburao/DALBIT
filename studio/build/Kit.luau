@@ -10458,6 +10458,9 @@ Kit.Food = {
 		ChipColumns = 3,    -- category chips a row: six chips in two rows of three, each wide enough for SIGNATURE
 		RowHeight = 12 * Kit.Display.Unit, -- an item row: its name (NameHeight) over its English line (LabelHeight), centred
 		NameHeight = 5 * Kit.Display.Unit, -- the name's line: one line of ChipTextSize
+		-- a MENU card's name stays one row (brief 36 answer 23): it shrinks from ChipTextSize just enough to fit beside its
+		-- tag, never below the Label size (MenuCardText.name)
+		NameMinTextSize = Kit.Display.LabelTextSize,
 		GlyphSize = 10 * Kit.Display.Unit, -- an item's glyph box, a little under the row's height
 		OrdersLines = 3,    -- the open orders' window: this many whole lines (OrdersHeight, set below); more scroll
 		FlashSeconds = 0.6, -- how long CHECK stays lit after a press, and a changed order's line stays lit: long enough to read as received
@@ -11884,9 +11887,6 @@ end
 -- it.
 Kit.Food.Menu.Card = {
 	Columns = 2, -- the MENU panel's cards a row: the stepper (Kit.Display.RowActionWidth) fits a card's footer
-	-- the most rows a MENU card's name (with its tag) or its English line wraps to across the card (MenuCardText); every
-	-- item's fits (studio/services/ReplicatedStorage/DalbitFood/tests/menucard.luau)
-	TextRows = 2,
 	ShopColumns = 2, -- the MOON panel's SHOP cards a row: a name and its price fit a card
 	-- the picture's height: two cards a column, RowGap apart, fill the item list's ListRows on a tall screen
 	-- (studio/services/ReplicatedStorage/DalbitFood/tests/menucard.luau)
