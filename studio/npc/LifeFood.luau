@@ -20,6 +20,10 @@
 --                                 -- laid, as before for one with no trays; TrayCarry.finish); the kitchen's step
 --                                 -- (Kitchen.update, a warm party's meal laid, the service car's rack with the
 --                                 -- tickets' visible trays, TrayCarry's sets)
+--   Food.resetTrays()             -- a new Building (its ticket ids start again) or the house going: every server's
+--                                 -- hand emptied, every set on the service car's rack released from it
+--                                 -- (ServiceLift.release) and every set destroyed (TrayCarry.reset), the car's loads
+--                                 -- and unloads forgotten; warned with the counts when there was any
 --   Food.grillStep()              -- the seated parties at a grill grill: a guest gestures each act (Kit.Npc.GrillAnim)
 --   Food.doorOf(r), Food.freshMachine(r) -- a server's service door on its post's floor; a new Staff machine for it
 --   Food.init()                   -- at start: FoodBus.order, move and bill; the parked folder; StaffBus.clockIn and
@@ -56,6 +60,8 @@ type Staffer = any
 
 local Food = {}
 Food.FOOD = Kit.Food.Kitchen
+
+local MODULE = "LifeFood: "
 
 -- the service areas some server covers: a player's visit is posted only there
 local served = HouseRules.covered(C.Staff)
@@ -259,6 +265,73 @@ function Food.deliver(tray: any, now: number, warm: boolean)
 	FoodBus.Delivered:Fire(out)
 end
 
+-- the rack model taken off the service car when it is aboard (ServiceLift.aboard; ServiceLift.release unparents it):
+-- whether it was released, and whether it is still aboard (a failed check or release, warned: it counts as aboard, so
+-- no server grips a tray the car still holds)
+local function release(lift: any, model: any): (boolean, boolean)
+	local ok, aboard = pcall(lift.aboard, model)
+	if ok and aboard ~= true then
+		return false, false
+	end
+	local why = aboard
+	if ok then
+		local done, took = pcall(lift.release, model)
+		if done and took == true then
+			return true, false
+		end
+		why = took
+	end
+	warn(MODULE .. "a tray could not be taken off the service car: " .. tostring(why))
+	return false, true
+end
+
+function Food.resetTrays()
+	local lift = LifeLinks.liftCar()
+	local function released(model: any): boolean
+		return lift ~= nil and (release(lift, model))
+	end
+	local hands = {}
+	for _, s in S.servers do
+		if s.trayHand ~= nil then
+			table.insert(hands, s.trayHand)
+		end
+	end
+	local counts = TrayCarry.reset(S.trays, hands, released, S.trayOps)
+	-- an aboard tray whose ticket was delivered already has left the book: released and destroyed here
+	local orphans = 0
+	for _, model in S.aboard do
+		if released(model) then
+			S.trayOps.destroy(model)
+			orphans += 1
+		end
+	end
+	local loads, unloads = 0, 0
+	for _ in S.toLoad do
+		loads += 1
+	end
+	for _ in S.toUnload do
+		unloads += 1
+	end
+	table.clear(S.toLoad)
+	table.clear(S.rideLoad)
+	table.clear(S.aboard)
+	table.clear(S.toUnload)
+	if counts.sets + counts.held + orphans + loads + unloads > 0 then
+		warn(
+			string.format(
+				"%strays reset: %d sets destroyed, %d out of hands, %d off the service car (%d orphans), %d loads, %d unloads",
+				MODULE,
+				counts.sets,
+				counts.held,
+				counts.released + orphans,
+				orphans,
+				loads,
+				unloads
+			)
+		)
+	end
+end
+
 function Food.kitchenStep(now: number)
 	local delivered, loaded = Kitchen.update(S.kitchen, now)
 	for _, tray in delivered do
@@ -295,7 +368,12 @@ function Food.kitchenStep(now: number)
 				S.toLoad[id], S.rideLoad[id] = nil, nil
 				local set = S.trays[id]
 				if set ~= nil and set.rack ~= nil then
-					TrayCarry.offRack(set, set.rack, S.trayOps) -- bundled but never aboard: carried on from here
+					local _, still = release(lift, set.rack)
+					if still then
+						S.aboard[id], S.toUnload[id] = set.rack, true -- still on the car: unloaded as any aboard tray
+					else
+						TrayCarry.offRack(set, set.rack, S.trayOps) -- off the car: carried on from here
+					end
 				end
 			elseif t.rider ~= nil and not S.rideLoad[id] then
 				-- a ride-along tray waits for its rider's car (LifeWalkers.ride), so both ride in it
@@ -311,7 +389,7 @@ function Food.kitchenStep(now: number)
 				end
 				if ok and on then
 					S.toLoad[id], S.rideLoad[id] = nil, nil
-					S.aboard[id] = true
+					S.aboard[id] = model
 					Kitchen.boarded(S.kitchen, id, now)
 				end
 			end

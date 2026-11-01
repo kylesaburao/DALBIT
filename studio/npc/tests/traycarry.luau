@@ -370,6 +370,40 @@ test("prune destroys the loose sets of tickets gone, not those held or on the ra
 	eq(next(sets), nil, "cleared")
 end)
 
+test("reset: hands emptied, a rack on the car released before it is destroyed, the book empty", function()
+	local w = world({ [1] = 2, [2] = 1, [3] = 2, [4] = 1 })
+	local sets, a, b, who, other = {}, TrayCarry.newHand(), TrayCarry.newHand(), { name = "A" }, { name = "B" }
+	TrayCarry.handStep(a, who, carryStep({ ticket(1) }), sets, w.ops) -- held, in the book
+	local rack = TrayCarry.rackModel(TrayCarry.fill(sets, ticket(3), w.ops), w.ops) -- on the car
+	TrayCarry.fill(sets, ticket(4), w.ops) -- loose
+	-- ticket 2: B holds a set the book has since filled again for A
+	TrayCarry.handStep(b, other, carryStep({ ticket(2) }), sets, w.ops)
+	TrayCarry.handStep(a, who, carryStep({ ticket(1), ticket(2) }), sets, w.ops)
+	eq(#b.sets, 1, "B still holds its own set of 2")
+	truthy(sets[2] ~= b.sets[1], "the book has A's set of 2")
+	local released = {}
+	local counts = TrayCarry.reset(sets, { a, b }, function(model)
+		table.insert(released, model)
+		eq(w.destroyed[1], "T2.1", "released before the book's sets are destroyed (only B's old set gone yet)")
+		return model == rack
+	end, w.ops)
+	eq(#released, 1, "only the rack goes to release")
+	eq(released[1], rack)
+	eq(counts.released, 1)
+	eq(counts.sets, 4, "the book's four sets")
+	eq(counts.held, 3, "A's two and B's one")
+	eq(next(sets), nil, "the book is empty")
+	eq(#a.sets + #b.sets, 0, "both hands empty")
+	eq(a.grip, nil, "no grip left")
+	eq(TrayCarry.holds(a) or TrayCarry.holds(b), false)
+	-- every tray destroyed once: 1 (2), 2 twice (B's and A's), 3 (2 and its holder), 4 (1)
+	eq(#w.destroyed, 8, "every tray and the holder destroyed")
+	-- the new kitchen's ticket 1 is filled fresh for the same hand: no old set of that id blocks it
+	TrayCarry.handStep(a, who, carryStep({ ticket(1) }), sets, w.ops)
+	eq(#a.sets, 1, "a new ticket of a reused id is taken")
+	truthy(a.sets[1] == sets[1], "the new set is the book's")
+end)
+
 test("rise: the lower tray's top, the gap, the upper board's half", function()
 	eq(TrayCarry.rise(0.5, 0.25, 0.125), 0.875, "rise (sums exact in binary)")
 end)

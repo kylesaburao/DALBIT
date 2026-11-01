@@ -39,8 +39,9 @@
 --   hostPost, photoPost       -- the host's place and a visit photographer's (LifePlaces.place, at start)
 --   eventLooks, clubberLooks, clubberBuild, nightCount, nightCountLooked, celebLooked, celebModule, liftModule
 --                             -- LifeLinks' first-use finders' caches
---   toLoad, aboard, toUnload, rideLoad, landings -- the service lift's trays (LifeFood.kitchenStep, LifeWalkers'
---                             -- ride) and each floor's landing (LifePlaces.landing)
+--   toLoad, aboard, toUnload, rideLoad, landings -- the service lift's trays by ticket id (LifeFood.kitchenStep,
+--                             -- LifeWalkers' ride; aboard holds the rack model on the car) and each floor's landing
+--                             -- (LifePlaces.landing); cleared with the trays on a new Building (LifeFood.resetTrays)
 --   trays                     -- the visible trays' book: a Kitchen ticket id -> its TrayCarry set
 --   trayOps                   -- TrayCarry's Ops (LifeJobs.trayOps, filled by LifeJobs.init)
 --   ticketGroup               -- a player's ticket id -> its table's seat group (a bar ticket's: its seat's)
@@ -103,7 +104,7 @@ export type State = {
 	celebModule: any,
 	liftModule: any,
 	toLoad: { [number]: any },
-	aboard: { [number]: boolean },
+	aboard: { [number]: any },
 	toUnload: { [number]: boolean },
 	trays: { [number]: any },
 	trayOps: any,
