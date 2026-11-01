@@ -76,6 +76,8 @@ local function newWorld()
 		results = {},
 		warnings = {},
 		drinks = {},
+		seated = {},
+		toasts = {},
 	}
 	local world: any = {}
 	function world.spawn(fn, ...)
@@ -167,6 +169,16 @@ local function newWorld()
 		c.Utensil, c.HeldFrom = utensil, from
 	end
 	function world.play() end
+	-- the toast's seats at a table (w.seated[key], each seat its occupant) and the diners near a standing toaster
+	function world.seats(key)
+		return w.seated[key] or {}
+	end
+	function world.occupant(seat)
+		return seat
+	end
+	function world.near()
+		return {}
+	end
 	function world.seatInfo() end
 	function world.setSipAt(c, t)
 		c.SipAt = t
@@ -476,7 +488,9 @@ local function newWorld()
 		return SHARED[name]
 	end, KIT, nil, function() end)
 	w.api = Eat.core(world, CFG, Interact, {
-		start = function() end,
+		start = function(_, members)
+			table.insert(w.toasts, members)
+		end,
 		busy = function()
 			return false
 		end,

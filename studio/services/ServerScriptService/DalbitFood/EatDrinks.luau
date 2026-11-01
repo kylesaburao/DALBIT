@@ -26,7 +26,10 @@
 --     swig(char)                a swig from the held bottle: cfg.Pour.SwigShots of its pours, one whole drink (no id)
 --     douse(char, key?)         a splash from the held water bottle on the grill's flare-up (world.douse(key))
 --     stewWater(char, key?)     a splash into the table's stew (world.stewWater(key))
---     toast(char)               the group toast (Toast runner), NPC diners with a free hand picking their glass up
+--     toast(char)               the group toast (Toast runner; brief 37 answers 32, 88, 96): the toaster raises the
+--                               tool out, a drink or an empty hand; at its table every seated diner with a drink or a
+--                               tool out joins (Interact.toastMembers), NPC diners with a free hand picking their glass
+--                               up; standing, the diners within cfg.Reach with one
 --     spillAt(at) -> boolean    a dropped drink's spill (brief 37 answers 50, 91, 133): a spill entry where it lands
 --                               (world.spillAt), its WipeSpill posted at the table spillAt names (none: no job, the
 --                               world clears it); never on the meal's spill record
@@ -136,7 +139,7 @@ export type DrinkActs = {
 }
 
 -- a diner the toast considers (Interact.toastMembers)
-type ToastDiner = { model: Diner, held: string?, npc: boolean, glass: Entry? }
+type ToastDiner = { model: Diner, held: string?, npc: boolean, glass: Entry?, tool: boolean?, caller: boolean? }
 -- a pour that is running: its glass and bottle, what each holds, its rules record, the table, and a generation that
 -- retires stale ticks
 type Running = {
@@ -723,8 +726,13 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 			end
 			seen[c] = true
 			local rec = held[c]
-			local d: ToastDiner =
-				{ model = c, held = if rec ~= nil then rec.kind else nil, npc = not world.isPlayer(c) }
+			local d: ToastDiner = {
+				model = c,
+				held = if rec ~= nil then rec.kind else nil,
+				npc = not world.isPlayer(c),
+				tool = rec ~= nil and rec.tool == true,
+				caller = c == char,
+			}
 			if mayPick and d.npc and d.held == nil and key ~= nil then
 				d.glass = world.glassFor(key, c)
 			end

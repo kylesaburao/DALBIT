@@ -165,6 +165,27 @@ test("a shot sipped empty stays as an empty tool; another sip is refused; a wate
 	eq(cup.attrs.Fill, 0)
 end)
 
+test("the toast raises whatever tool is out, even an emptied glass or food; with nothing out, an empty hand", function()
+	local w = newWorld()
+	local me, friend, idle = player("a"), player("b"), player("c")
+	w.seated[KEY] = { me, friend, idle }
+	local piece = w.entry("Piece", "Piece", { Frozen = true, FoodItem = "Brisket" })
+	eq(w.api.handPick(me, KEY, piece.Name), true)
+	local shot = w.entry("SojuGlass", "Glass", { FoodItem = "Soju", Fill = 1 })
+	eq(w.api.handPick(friend, KEY, shot.Name), true)
+	eq(toolsOf(w).use(friend), true, "the shot sipped empty")
+	eq(carried(w, friend).tool.attrs.empty, true)
+	w.clock += 1
+	eq(w.api.toast(me), true, "a food tool out toasts")
+	local members = w.toasts[1]
+	eq(#members, 2)
+	eq(table.find(members, me) ~= nil, true)
+	eq(table.find(members, friend) ~= nil, true, "an emptied glass tool joins")
+	eq(table.find(members, idle), nil, "an empty hand at the table stays out")
+	eq(w.api.toast(idle), true, "with nothing out, the toaster's empty hand")
+	eq(table.find(w.toasts[2], idle) ~= nil, true)
+end)
+
 test("an empty glass put back lies at its spot, tagged with its table's key; the Tool goes", function()
 	local w = newWorld()
 	local me = player("a")
