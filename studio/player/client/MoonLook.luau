@@ -22,7 +22,8 @@
 --                                right end, the row actions' one column: Lit, Rest or Unavailable (no tap), or Status as
 --                                plain Secondary words centred in the column; onTap on a tap (the chip's own
 --                                connection, ended with it)
---   look.tag(parent, words)      a tag (HudChips.tag: GIFT FROM MINJI) as parent's next row
+--   look.tag(parent, words, keep?)  a tag (HudChips.tag: GIFT FROM and the sender's name) as parent's next row, in its
+--                                own case with a HudText.Keep reason `keep`
 --   look.highlight(parent)       the highlight row (HudLines.highlight, its side margin outside the text edge) as
 --                                parent's next row: the frame its rows go in, RowGap apart
 --   look.warn(f)                 the warn icon (HudIcons warn, IconSize M) at row f's right end
@@ -76,7 +77,7 @@ export type Look = {
 	rightChip: (f: Frame, words: string, w: number, state: string, x: number?) -> TextButton,
 	sections: (b: Frame) -> () -> Frame,
 	action: (f: Frame, a: MoonRules.Action, onTap: (() -> ())?) -> GuiObject,
-	tag: (parent: Instance, words: string) -> GuiObject,
+	tag: (parent: Instance, words: string, keep: string?) -> GuiObject,
 	highlight: (parent: Instance) -> Frame,
 	warn: (f: Frame) -> GuiObject,
 	connect: (b: Instance, connection: RBXScriptConnection) -> (),
@@ -292,8 +293,8 @@ local function parts(look: Look)
 		rightEnd(chip.root, f)
 		return chip.root
 	end
-	function look.tag(parent: Instance, text: string): GuiObject
-		local tag = HudChips.tag(nil, text)
+	function look.tag(parent: Instance, text: string, keep: string?): GuiObject
+		local tag = HudChips.tag(nil, text, { keep = keep })
 		look.place(tag.root, parent)
 		return tag.root
 	end

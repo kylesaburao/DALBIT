@@ -5,7 +5,8 @@
 -- FrameRadius round). In-world, so every text is HudText's in the world face (HudText.Face.World: LabelFont), and the
 -- sizes are the spacing system's px at the screen's own pixels per stud (TabletLayout.pixelsPerStud over the measured
 -- words: every tablet's text one size); the figure is HudText's Title size scaled to FigureSize. The header row's wordmark stands at its left and TABLE n at its right, quiet; MENU is a lit button
--- (Kit.Display's button face, its lit ring); the hint and the order line are quiet (the line cut at its end when it is
+-- (HudChips' lit row action, RowActionWidth wide, its label in the world face; a drawing only, not clickable: the
+-- tablet's prompt opens the MENU panel); the hint and the order line are quiet (the line cut at its end when it is
 -- longer than the block); the message and the figure are lit. While it shows, the screen's faint menu rows are hidden
 -- (no text over them).
 -- The glyph comes from the dependency `icon` (TabletScreenClient passes the shared drawn icon set, ReplicatedStorage.
@@ -22,7 +23,7 @@
 --   drawn.destroy()                   removes the SurfaceGui and brings the faint rows back
 -- Values: Kit.Food.Tablet (GuiName, FrameColor, FrameInset, FrameRadius, FramePadding, Gap, FigureSize, FigureHeight,
 -- MessageHeight and the words), Kit.Food.Models.Tablet.RowTransparency, Kit.Display (RowActionWidth, LabelHeight,
--- ChipHeight, TitleTextSize, Button, ButtonTransparency, RingWidth).
+-- ChipHeight, TitleTextSize, RingWidth).
 -- ModuleScript at ReplicatedStorage.DalbitFood.TabletDraw. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/TabletDraw.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,10 +32,16 @@ local FoodModelKit = require("./FoodModelKit")
 local TabletLayout = require("./TabletLayout")
 local TabletScreen = require("./TabletScreen")
 
--- the player system's folder and its text helper, by name (their one definition here)
-local PLAYER = table.freeze({ Folder = "DalbitPlayer", HudText = "HudText" })
+-- the player system's folder, its text helper and its shared chips, by name (their one definition here)
+local PLAYER =
+	table.freeze({ Folder = "DalbitPlayer", HudText = "HudText", HudChips = "HudChips", HudNames = "HudNames" })
 type HudTextT = typeof(require(ReplicatedStorage.DalbitPlayer.HudText))
-local HudText = require(ReplicatedStorage:WaitForChild(PLAYER.Folder):WaitForChild(PLAYER.HudText)) :: HudTextT
+type HudChipsT = typeof(require(ReplicatedStorage.DalbitPlayer.HudChips))
+type HudNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.HudNames))
+local playerFolder = ReplicatedStorage:WaitForChild(PLAYER.Folder)
+local HudText = require(playerFolder:WaitForChild(PLAYER.HudText)) :: HudTextT
+local HudChips = require(playerFolder:WaitForChild(PLAYER.HudChips)) :: HudChipsT
+local HudNames = require(playerFolder:WaitForChild(PLAYER.HudNames)) :: HudNamesT
 
 local TabletDraw = {}
 
@@ -45,16 +52,13 @@ export type Fit = { S: TabletLayout.Sizes, widest: number }
 export type Drawn = { show: (TabletScreen.Content) -> (), destroy: () -> () }
 
 local PART = TabletLayout.PART
--- the world face (HudText.Face.World), held as HudText's Face type: the typed require widens the frozen table's names
 local Role, Size = HudText.Role, HudText.Size
-local WORLD: "World" = HudText.Face.World :: "World"
 local CONTENT_NAME, FRAME_NAME = "Content", "Frame"
-local ROUND = UDim.new(0.5, 0)
 local CLEAR = 1
 
 -- a world text's width at a HudText size, scaled by `scale` (the figure's FigureSize over TitleTextSize)
 local function measure(text: string, size: string, scale: number?): number
-	return HudText.width(text, size, nil, WORLD) * (if scale ~= nil then scale else 1)
+	return HudText.width(text, size, nil, HudText.Face.World) * (if scale ~= nil then scale else 1)
 end
 
 function TabletDraw.sizes(kit: any, deps: Deps): Fit
@@ -147,23 +151,24 @@ function TabletDraw.new(screen: BasePart, parent: Instance, kit: any, deps: Deps
 
 	-- a world text filling its box, one row, cut at its end
 	local function words(f: Frame, text: string, size: string, role: string, align: Enum.TextXAlignment?): TextLabel
-		local label = HudText.new("TextLabel", f, { text = text, size = size, role = role, face = WORLD }) :: TextLabel
+		local label =
+			HudText.new("TextLabel", f, { text = text, size = size, role = role, face = HudText.Face.World }) :: TextLabel
 		label.Size = UDim2.fromScale(1, 1)
 		label.TextTruncate = Enum.TextTruncate.AtEnd
 		label.TextXAlignment = if align ~= nil then align else Enum.TextXAlignment.Center
 		return label
 	end
 
-	-- the lit MENU button: the button face, fully round, its lit ring, its word lit (in-world, so drawn here in the
-	-- world face: the shared chips draw screen text)
+	-- the lit MENU button: HudChips' lit row action (RowActionWidth by ChipHeight, the box's own size) with its label in
+	-- the world face; a drawing, so it takes no input (the tablet's prompt opens the MENU panel)
 	local function button(f: Frame, text: string)
-		f.BackgroundColor3 = D.Button
-		f.BackgroundTransparency = D.ButtonTransparency
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = ROUND
-		corner.Parent = f
-		HudText.ring(f, HudText.RingRole.Lit)
-		words(f, text, Size.Chip, Role.Primary)
+		local chip = HudChips.chip(f, {
+			kind = HudNames.ChipKind.RowAction,
+			state = HudNames.State.Lit,
+			text = text,
+			face = HudText.Face.World,
+		})
+		chip.root.Interactable = false
 	end
 
 	-- one part's drawing in its box
