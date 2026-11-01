@@ -11607,7 +11607,7 @@ Kit.Food.Tipsy = {
 		EchoWet = 0.25, -- the echo's share of the mix at EchoFrom, 0 to 1: soft, the voice stays in front
 		-- the share of the muffle's depth (its octaves under ClearHz) the sway swells and eases it either way:
 		-- "slightly" (answer 115)
-		Breathe = 0.1,
+		Breathe = 0.06,
 		Ease = 1.2,
 	},
 }
@@ -11630,17 +11630,17 @@ do
 		assert(peak > 0 and peak <= 1, "Kit.Food.Tipsy.Fx.EdgePeak: not in (0, 1] at level " .. i)
 	end
 	assert(T.Look.Transparency - T.Look.Step * (over - T.Effects.Cheeks) >= 0, "Kit.Food.Tipsy.Look: past opaque")
-	local M = T.Muffle
-	assert(#M.CutoffHz == over, "Kit.Food.Tipsy.Muffle.CutoffHz: a cutoff per level")
+	local muffle = T.Muffle
+	assert(#muffle.CutoffHz == over, "Kit.Food.Tipsy.Muffle.CutoffHz: a cutoff per level")
 	for i = 1, over do
-		local hz = M.CutoffHz[i]
-		assert(hz > 0 and hz <= M.ClearHz, "Kit.Food.Tipsy.Muffle.CutoffHz: not in (0, ClearHz] at level " .. i)
-		assert(i == 1 or hz <= M.CutoffHz[i - 1], "Kit.Food.Tipsy.Muffle.CutoffHz: rises at level " .. i)
+		local hz = muffle.CutoffHz[i]
+		assert(hz > 0 and hz <= muffle.ClearHz, "Kit.Food.Tipsy.Muffle.CutoffHz: not in (0, ClearHz] at level " .. i)
+		assert(i == 1 or hz <= muffle.CutoffHz[i - 1], "Kit.Food.Tipsy.Muffle.CutoffHz: rises at level " .. i)
 	end
-	assert(M.EchoFrom >= 1 and M.EchoFrom <= over, "Kit.Food.Tipsy.Muffle.EchoFrom: not a level")
-	assert(M.EchoWet >= 0 and M.EchoWet <= 1, "Kit.Food.Tipsy.Muffle.EchoWet: not in [0, 1]")
-	assert(M.Breathe >= 0 and M.Breathe < 1, "Kit.Food.Tipsy.Muffle.Breathe: not in [0, 1)")
-	assert(M.Ease > 0, "Kit.Food.Tipsy.Muffle.Ease: not positive")
+	assert(muffle.EchoFrom >= 1 and muffle.EchoFrom <= over, "Kit.Food.Tipsy.Muffle.EchoFrom: not a level")
+	assert(muffle.EchoWet >= 0 and muffle.EchoWet <= 1, "Kit.Food.Tipsy.Muffle.EchoWet: not in [0, 1]")
+	assert(muffle.Breathe >= 0 and muffle.Breathe < 1, "Kit.Food.Tipsy.Muffle.Breathe: not in [0, 1)")
+	assert(muffle.Ease > 0, "Kit.Food.Tipsy.Muffle.Ease: not positive")
 end
 
 -- The live table setting (phase 6b1, decisions 7 and 43; brief 22 A5, builder1; ServerScriptService.DalbitFood:
