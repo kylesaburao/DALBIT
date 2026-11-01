@@ -10,8 +10,9 @@
 --   LifeWalkers.walkerLoop(r, idle) -- the NPC's thread: its newest want, else idle(r), every Tick; a body lent to the club
 --                                   -- (Visit.lend) waits
 --   LifeWalkers.guestIdle(m)        -- a seated guest's activity (Machine.activity) over the sit, Eat by its table's food
---                                   -- (FoodBus.hasFood); a visit's member standing in its place its role's Work, a
---                                   -- bodyguard's sidestep first (Visit.guardStep); a walk animation while up
+--                                   -- (FoodBus.hasFood), or between bites a seated pose (LifePoses.between); a visit's
+--                                   -- member standing in its place its role's Work, a bodyguard's sidestep first
+--                                   -- (Visit.guardStep); a walk animation while up
 --   LifeWalkers.animateOnly(r)      -- idle by animating only (the servers)
 --   LifeWalkers.guestMain(m), guestThread(m) -- a guest's thread (in a pcall: one that errors fails, so its party never
 --                                   -- waits on it): build, wait for m.enterAt, enter Workspace.DalbitHouse, walk
@@ -19,7 +20,8 @@
 --                                   -- going up with a tray), landing, home }: a rider ticket on the service car
 --                                   -- (Lifts.depart with Kit.Lifts.Service.Bank), the tray let onto the car
 --                                   -- (S.rideLoad), the ride, the step out; with no ticket, set onto the landing
--- Kit values: Kit.Npc (Tick, SpotReach, LiftWait, NoFoodAnim, FirstBite, FedEat, Once), Kit.Lifts.Service.Bank.
+-- Kit values: Kit.Npc (Tick, SpotReach, LiftWait, NoFoodAnim, FirstBite, FedEat, Once), Kit.Lifts.Service.Bank; the
+-- seated poses' through LifePoses.
 -- Mirror of studio/npc/LifeWalkers.luau in the project folder.
 local DalbitNpcs = script.Parent
 local D = require(DalbitNpcs.LifeDeps) :: any
@@ -31,6 +33,7 @@ local LifeBodies = require(DalbitNpcs.LifeBodies) :: any
 local LifeWalk = require(DalbitNpcs.LifeWalk) :: any
 local LifeClub = require(DalbitNpcs.LifeClub) :: any
 local Visit = require(DalbitNpcs.LifeCelebParty) :: any
+local LifePoses = require("./LifePoses")
 
 local Kit, Machine, NpcBody, Lifts, FoodBus = D.Kit, D.Machine, D.NpcBody, D.Lifts, D.FoodBus
 local C = Kit.Npc
@@ -207,17 +210,17 @@ local function walkerLoop(r: Walker, idle: (Walker) -> ())
 	end
 end
 
--- a seated guest's activity (Machine.activity) over the sit while its party is seated; a visit's member standing in
--- its place (a want with stand, done) its role's Work by turns (Kit.Celeb.Work), a bodyguard's sidestep first
--- (Visit.guardStep); one with a walk animation (Kit.Celeb.WalkAnims: the manager's tablet) plays it while up; else none,
--- once a once-off gesture is over
+-- a seated guest's activity (Machine.activity) over the sit while its party is seated, unless at the pick it falls
+-- into a seated pose or leaves one (LifePoses.between); a visit's member standing in its place (a want with stand,
+-- done) its role's Work by turns (Kit.Celeb.Work), a bodyguard's sidestep first (Visit.guardStep); one with a walk
+-- animation (Kit.Celeb.WalkAnims: the manager's tablet) plays it while up; else none, once a once-off gesture is over
 local function guestIdle(m: Member)
 	local npc, p = m.npc, m.party
 	local w = m.want
 	if m.guard and w and w.stand and w.done and w.kind == Want.Walk and Machine.seated(p) and Visit.guardStep(m, w) then
 		animate(npc)
 	elseif npc.humanoid.SeatPart and Machine.seated(p) then
-		if os.clock() >= (m.nextActivity or 0) then
+		if os.clock() >= (m.nextActivity or 0) and not LifePoses.between(m) then
 			local a = Machine.activity(p, C, S.rng)
 			local fed = if p.grillKey and FoodBus.hasFood then (FoodBus.hasFood :: any)(p.grillKey) else p.fed
 			local anim = a.anim

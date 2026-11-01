@@ -1,13 +1,32 @@
 --!strict
 -- The house's visits, walla and doors in the pass (6b3-L, the Life split): a player sitting at a free table gets a
 -- server's visit once per sitting (HouseRules.visits; posted only in a served area, Food.served); each walla zone's
--- Building.Sound.Sound_<zone> gets its WallaLevel (0..1) from its seat zones' seated count (HouseRules.walla; written
--- only when it changes, S.wallaSent; a missing model skipped); and the swing doors no walk needs now are let go.
+-- level (0..1) comes from its seat zones' seated count (HouseRules.walla) and goes to the sound system's walla owner,
+-- Ambience.walla (ServerScriptService.DalbitSound.Ambience, found by SoundNames' names), every pass; and the swing doors
+-- no walk needs now are let go.
 --
 --   LifeVisits.visitsAndWalla(players, now)
 --   LifeVisits.releaseDoors()
--- Kit values: Kit.Npc (WallaModel, WallaAttribute).
+-- Kit values: Kit.Npc (Walla, WallaFull; read by HouseRules.walla).
 -- Mirror of studio/npc/LifeVisits.luau in the project folder.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+-- the sound modules' types from their static paths; the runtime requires below wait for them by name
+type SoundNamesT = typeof(require(ReplicatedStorage.DalbitSound.SoundNames))
+type AmbienceT = typeof(require(ServerScriptService.DalbitSound.Ambience))
+
+-- the names this module needs before it has the sound system's names table: its folder and the names module in it
+-- (SoundNames.Module.Folder and .Names own them)
+local BOOT = table.freeze({
+	Sound = "DalbitSound",
+	SoundNames = "SoundNames",
+})
+
+local SN = require(ReplicatedStorage:WaitForChild(BOOT.Sound):WaitForChild(BOOT.SoundNames)) :: SoundNamesT
+local Ambience =
+	require(ServerScriptService:WaitForChild(SN.Module.Folder):WaitForChild(SN.Module.Ambience)) :: AmbienceT
 
 local DalbitNpcs = script.Parent
 local D = require(DalbitNpcs.LifeDeps) :: any
@@ -20,7 +39,6 @@ local Kit, Service = D.Kit, D.Service
 local Claims, HouseRules = D.Claims, D.HouseRules
 local C = Kit.Npc
 local planOf = LifeGeo.planOf
-local find = LifeGeo.find
 local served = Food.served
 
 -- a party (Machine's record), a guest, a server and a want: loose records many Life modules add fields to
@@ -73,11 +91,7 @@ local function visitsAndWalla(players: { any }, now: number)
 		S.visitGroup[key] = nil
 	end
 	for name, level in HouseRules.walla(seated, S.seatsByZone, C) do
-		local model = find(S.building, string.format(C.WallaModel, name))
-		if model and S.wallaSent[model] ~= level then
-			S.wallaSent[model] = level
-			model:SetAttribute(C.WallaAttribute, level)
-		end
+		Ambience.walla(name, level)
 	end
 end
 

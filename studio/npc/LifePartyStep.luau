@@ -7,8 +7,9 @@
 --   LifePartyStep.stepParty(p, view, now) -- the party's step (view: SeatGroups.view of this pass)
 --   LifePartyStep.changed(p, before, now) -- what changes with the party's state: the host's queue, the service queue
 --                                 -- (Service.JOB), its food (ordered entering Wait, its tickets dropped past its meal,
---                                 -- what its guests hold put back as they leave), the club's regroup and dancing, a
---                                 -- visit's arrival wave, its removal once Gone
+--                                 -- what its guests hold put back as they leave, and on leaving its bodies lent to the
+--                                 -- club and its stars' away walks let go: Visit.takeBack), the club's regroup and
+--                                 -- dancing, a visit's arrival wave, its removal once Gone
 -- Kit values: Kit.Celeb.ArriveAnim.
 -- Mirror of studio/npc/LifePartyStep.luau in the project folder.
 
@@ -67,6 +68,10 @@ local function changed(p: Party, before: string, now: number)
 	if p.state == State.Leave then
 		for _, m in p.members do
 			LifeLinks.eatDrop(m)
+		end
+		-- no body lent to the club and no star's away walk holds the party's gather (Visit.takeBack)
+		if before ~= State.Leave then
+			Visit.takeBack(p)
 		end
 	end
 	if before == State.Stay and p.clubVenue then
