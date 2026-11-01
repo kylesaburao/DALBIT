@@ -8,8 +8,8 @@
 -- OrderLine changes, and when its Screen part arrives after the Model (streaming: FoodDevices.tablet streams the Model
 -- Atomic, and its ChildAdded covers a part that still comes later); it drops a tablet's screen and its connections when
 -- the tablet goes. A tablet with a Screen attribute and no Screen part yet waits for the part, unwarned.
--- A tablet with no Screen attribute is left alone. The glyphs wait on the shared drawn icon set (ReplicatedStorage.
--- DalbitPlayer.HudIcons, b3's): until it is wired in as TabletDraw's `icon`, the screens show no glyph.
+-- A tablet with no Screen attribute is left alone. The glyphs are the shared drawn icon set's (ReplicatedStorage.
+-- DalbitPlayer.HudIcons: meat and cloche), drawn into the screen's SurfaceGui as TabletDraw's `icon`.
 -- The Workspace's connection lasts as long as this script; the Tablets folder's is disconnected when a new folder
 -- replaces it.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitFood.TabletScreenClient. Mirror of
@@ -24,6 +24,8 @@ local MODULE = {
 	FoodModels = "FoodModels",
 	TabletScreen = "TabletScreen",
 	TabletDraw = "TabletDraw",
+	PlayerFolder = "DalbitPlayer",
+	HudIcons = "HudIcons",
 }
 local PLAYER_GUI = "PlayerGui"
 
@@ -33,18 +35,28 @@ type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
 type FoodModelsT = typeof(require(script.Parent.FoodModels))
 type TabletScreenT = typeof(require(script.Parent.TabletScreen))
 type TabletDrawT = typeof(require(script.Parent.TabletDraw))
+type HudIconsT = typeof(require(ReplicatedStorage.DalbitPlayer.HudIcons))
 local Kit = require(ReplicatedStorage:WaitForChild(MODULE.Shared):WaitForChild(MODULE.Kit)) :: KitT
 local FoodModels = require(folder:WaitForChild(MODULE.FoodModels)) :: FoodModelsT
 local TabletScreen = require(folder:WaitForChild(MODULE.TabletScreen)) :: TabletScreenT
 local TabletDraw = require(folder:WaitForChild(MODULE.TabletDraw)) :: TabletDrawT
+local HudIcons = require(ReplicatedStorage:WaitForChild(MODULE.PlayerFolder):WaitForChild(MODULE.HudIcons)) :: HudIconsT
 
 local E, T, W = Kit.Food.Eat, Kit.Food.Table, Kit.Food.Tablet
 local ATTR = TabletScreen.ATTR
 local playerGui = Players.LocalPlayer:WaitForChild(PLAYER_GUI)
 
--- the drawing seam's dependencies: the glyph comes from the shared icon set once it is wired in (none yet), and the
--- layout's sizes and widest word, read once
-local DEPS = {}
+-- the drawing seam's dependencies: the glyphs from the shared drawn icon set (HudIcons, at Kit.Display.IconLarge), and
+-- the layout's sizes and widest word, read once
+local iconNames: { [string]: string } = {
+	[TabletScreen.GLYPH.Meat] = HudIcons.Name.meat,
+	[TabletScreen.GLYPH.Cloche] = HudIcons.Name.cloche,
+}
+local ICON = table.freeze(iconNames)
+local function icon(parent: GuiObject, glyph: string, px: number): GuiObject
+	return HudIcons.new(parent, ICON[glyph], { size = px })
+end
+local DEPS = { icon = icon, glyphSize = Kit.Display.IconLarge }
 local FIT = TabletDraw.sizes(Kit, DEPS)
 -- each drawn tablet's screen (TabletDraw's Drawn)
 type Drawn = { show: (any) -> (), destroy: () -> () }

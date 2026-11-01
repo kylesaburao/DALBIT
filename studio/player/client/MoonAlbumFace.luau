@@ -3,26 +3,25 @@
 -- so MoonAlbumTab draws from it and the offline tests (studio/player/tests/moon_album.luau) drive it. `T` is
 -- Kit.MoonPanel, read by name (its words).
 --   MoonAlbumFace.face(card, flipped, T) -> Face
---       a card as drawn: Missing (not collected: no glass, the Disabled ring, its Missing glyph large in Disabled),
---       Front (collected, face up: the glass, the resting ring, the star mark, its name over its group) or Back (a
---       flipped collected card: the glass, the full Lit ring, the crescent over Collected and its day)
+--       a card as drawn: Missing (not collected: no glass, the Unavailable state, its Missing glyph large in
+--       Disabled), Front (collected, face up: the glass, the Rest state, the star mark, its name over its group) or
+--       Back (a flipped collected card: the glass, the Lit state's full ring, the crescent over Collected and its day)
 --   MoonAlbumFace.picked(sections, id) -> Card?
 --       the tapped card `id` (MoonHudState's pickedCard) among the album's collected cards; nil when none
---   MoonAlbumFace.hold(picked) -> Hold
+--   MoonAlbumFace.hold(picked) -> HudNames.State
 --       HOLD's state: Unavailable with no collected card tapped, Lit while the tapped card is in hand, else Rest
--- Names (frozen): MoonAlbumFace.Kind (Missing, Front, Back), .Hold (Lit, Rest, Unavailable), and the HudText text and
--- ring role names a face uses (.Role, .Ring), written here so the module stays free of the Roblox API.
+-- A card's and HOLD's states are HudNames.State's. Names (frozen): MoonAlbumFace.Kind (Missing, Front, Back) and the
+-- HudText text role names a face uses (.Role), written here so the module stays free of the Roblox API.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonAlbumFace. Mirror of studio/player/client/MoonAlbumFace.luau in
 -- the project folder.
+local HudNames = require("./HudNames")
 local MoonRules = require("./MoonRules")
 
 local MoonAlbumFace = {}
 
 MoonAlbumFace.Kind = table.freeze({ Missing = "Missing", Front = "Front", Back = "Back" })
-MoonAlbumFace.Hold = table.freeze({ Lit = "Lit", Rest = "Rest", Unavailable = "Unavailable" })
--- HudText.Role's and HudText.RingRole's names
+-- HudText.Role's names
 MoonAlbumFace.Role = table.freeze({ Primary = "Primary", Secondary = "Secondary", Disabled = "Disabled" })
-MoonAlbumFace.Ring = table.freeze({ Rest = "Rest", Lit = "Lit", Disabled = "Disabled" })
 
 export type Words = { [string]: any }
 export type Card = MoonRules.Card
@@ -30,14 +29,14 @@ export type Card = MoonRules.Card
 export type Line = { words: string, role: string, large: boolean }
 export type Face = {
 	kind: string,
-	ring: string,
+	state: HudNames.State, -- its ring's strength
 	glass: boolean, -- the card's glass fill (a missing card is its ring alone)
 	star: boolean, -- the star mark at its top right
 	crescent: boolean, -- the crescent over its words
 	lines: { Line },
 }
 
-local KIND, ROLE, RING = MoonAlbumFace.Kind, MoonAlbumFace.Role, MoonAlbumFace.Ring
+local KIND, ROLE, STATE = MoonAlbumFace.Kind, MoonAlbumFace.Role, HudNames.State
 
 local function line(words: string, role: string): Line
 	return { words = words, role = role, large = false }
@@ -47,7 +46,7 @@ function MoonAlbumFace.face(card: Card, flipped: boolean, T: Words): Face
 	if not card.collected then
 		return {
 			kind = KIND.Missing,
-			ring = RING.Disabled,
+			state = STATE.Unavailable,
 			glass = false,
 			star = false,
 			crescent = false,
@@ -60,13 +59,13 @@ function MoonAlbumFace.face(card: Card, flipped: boolean, T: Words): Face
 		if card.date ~= nil then
 			table.insert(lines, line(card.date, ROLE.Secondary))
 		end
-		return { kind = KIND.Back, ring = RING.Lit, glass = true, star = false, crescent = true, lines = lines }
+		return { kind = KIND.Back, state = STATE.Lit, glass = true, star = false, crescent = true, lines = lines }
 	end
 	table.insert(lines, line(card.name, ROLE.Primary))
 	if card.group ~= nil then
 		table.insert(lines, line(card.group, ROLE.Secondary))
 	end
-	return { kind = KIND.Front, ring = RING.Rest, glass = true, star = true, crescent = false, lines = lines }
+	return { kind = KIND.Front, state = STATE.Rest, glass = true, star = true, crescent = false, lines = lines }
 end
 
 function MoonAlbumFace.picked(sections: { MoonRules.AlbumSection }, id: string?): Card?
@@ -83,11 +82,11 @@ function MoonAlbumFace.picked(sections: { MoonRules.AlbumSection }, id: string?)
 	return nil
 end
 
-function MoonAlbumFace.hold(picked: Card?): string
+function MoonAlbumFace.hold(picked: Card?): HudNames.State
 	if picked == nil then
-		return MoonAlbumFace.Hold.Unavailable
+		return STATE.Unavailable
 	end
-	return if picked.held then MoonAlbumFace.Hold.Lit else MoonAlbumFace.Hold.Rest
+	return if picked.held then STATE.Lit else STATE.Rest
 end
 
 return table.freeze(MoonAlbumFace)

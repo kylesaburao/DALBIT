@@ -3361,9 +3361,10 @@ SEND (or Enter). The server folds the text onto one line, filters it for
 broadcast (TextService FilterStringAsync, then
 GetNonChatStringForBroadcastAsync; a failure refuses it) and sets SkySync's
 BannerText and BannerAt; every player's Banner (ReplicatedStorage.DalbitSky,
-RunContext Client) shows it as an LED strip at the top centre (black glass,
-a lit ring, LabelFont in Led, wrapping past 0.8 of the screen's width)
-that fades in and out over Fade (1 s) round Hold (8 s); a player joining
+RunContext Client) shows it as the HUD spec's LED strip at the top centre
+(HudLines.strip: 28 px of black glass, no ring, a full bottom line and its
+faint glow, 12 px words in the staff's own case on one line, at most 0.8 of
+the screen's width, never wrapped) that fades in and out over Fade (1 s) round Hold (8 s); a player joining
 while one is up sees the time it has left. The requests are ("Music",
 "<zone> Skip|Pause|Resume" or "<zone> Pick <key>"), ("Crowd", a level),
 ("Event", On; /event also Off), ("Banner", text) and ("Visit", key),
@@ -4738,36 +4739,35 @@ Void net        Every Scan, a player whose root is in a shaft's footprint
 HUD             A panel ScreenMargin in from the screen's left
                 (Kit.Lifts.Hud.Side), centred in the usable height
                 (under the topbar's inset), shown only while the
-                player's attribute LiftCar names a car, in the house UI
-                kit's look, spacing and text (Kit.Display, section 15):
-                black glass with a faint LED edge and rounded corners;
-                the title, the current floor at TitleTextSize and the
-                lift arrow (the rounded triangle, Landings above; faded
-                by a CanvasGroup), which glides ArrowGlide of its height
-                in the car's direction each ArrowPeriod while it rides,
+                player's attribute LiftCar names a car, in the HUD spec's
+                look (brief 36 panel 14; Kit.Display and the shared HUD
+                components, section 15): a glass panel Hud.Width (232)
+                wide; the title row TitleTextSize (56) tall: the current
+                floor, then the lift arrow (the rounded triangle,
+                Landings above; Hud.ArrowInk of a 36 px box, faded by a
+                CanvasGroup), which glides ArrowGlide of its height in
+                the car's direction each ArrowPeriod while it rides,
                 fading in and out, every arrow in step on the shared
-                clock, and rests full otherwise or with reduce motion on; a pill per floor (its number and its English
-                name; one column, the highest first), lit while called
-                (its ring RingLit, its labels Primary; the rest a dim
-                ring and Secondary labels); door open and close (a bar
-                with a chevron each side pointing out or in), Secondary.
-                While the car is Loading the title reads LOADING
-                (Hud.LoadingText, at ChipTextSize) in the floor's place.
-                Every floor button is ChipHeight tall and as wide as the
-                widest number and name with ChipPaddingX each side, RowGap
-                between buttons, SectionGap between the title, the floors
-                and the door row, PanelPadding round them. Under
-                Hud.SmallBelow (420 px of usable height: a phone) the small
-                layout: the floors in 2 columns (the door buttons then as
-                wide as a floor button), its bottom 0.35 of the height up
-                (clear of the thumbstick's ring). Computed offline (hud
-                .luau, measured widths estimated): at 844 x 390 (scale
-                0.7) a panel 246 x 157 px with 5.6-px gaps and an 11.2-px
-                margin; at 1920 x 1080 (scale 1.4) 269 x 437 px with
-                11.2-px gaps; not yet captured in Studio. Buttons fire
-                LiftRequest; the server honours it only from inside that
-                car. The client's Loaded (The ride, above) goes on the
-                same remote with the ride's number (the car state's
+                clock, with a two-step trail behind it (TrailNear and
+                TrailFar, at 30% and 12%); it rests full with no trail
+                otherwise or with reduce motion on. While the car is
+                Loading the row reads LOADING (Hud.LoadingText, at
+                ControlTextSize) in the floor's place. Then a rule, a
+                chip per floor (its number and its English name,
+                centred; full width, RowGap apart, the highest first),
+                lit while called, a rule, and two door discs (door open,
+                door close: ButtonSize, the drawn dooropen and doorclose
+                icons), SectionGap between the sections, PanelPadding
+                round them. Under Hud.SmallBelow (420 px of usable
+                height: a phone) the small layout: the floors in 2
+                columns (the panel widens to fit them), its bottom 0.35
+                of the height up, or ScreenMargin under the top where
+                the screen is too short for both. Laid out by
+                LiftHudLayout and computed offline (hud.luau, measured
+                widths estimated); not yet captured in Studio. Buttons
+                fire LiftRequest; the server honours it only from inside
+                that car. The client's Loaded (The ride, above) goes on
+                the same remote with the ride's number (the car state's
                 Ride); the server takes it only for the car's current
                 ride from a player it waits on.
 Staff teleport  Staff also reach every floor's lift lobby, just outside
@@ -5523,32 +5523,39 @@ House prompts HousePrompts (RunContext Client, ReplicatedStorage.DalbitPlayer)
               HousePromptRules; offline test
               studio/player/tests/house_prompts.luau.
 
-30. THE MOON PANEL (phase 6c1; brief 25 item 2 and Answers 1)
--------------------------------------------------------------
+30. THE MOON PANEL (phase 6c1; brief 25 item 2 and Answers 1; brief 36)
+-----------------------------------------------------------------------
 The MOON disc's panel for every player: the player's MOON points, the shop,
 what they own, their photocards, their stats and the server's events; and
 the points toast. Values in Kit.MoonPanel (the panel), Kit.Events (its EVENTS
-tab) and Kit.Profile.Client (the profile server's contract).
+tab) and Kit.Profile.Client (the profile server's contract). Drawn in the HUD
+spec's look (brief 36, docs/ui-spec/moonlight-hud panels 07, 08 and 16) with
+the shared components (docs/detail-notes/36/hud-components.md: HudChips,
+HudLines, HudTracks, HudIcons, EdgeDisc), each through MoonLook or a tab's
+own seam (MoonAlbumParts), never drawn by the panel itself.
 Scripts       ServerScriptService.DalbitPlayer: Moon publishes
               ReplicatedStorage.DalbitPlayer.Moon (Kit.MoonPanel) and Events
               publishes ReplicatedStorage.DalbitPlayer.Events (Kit.Events),
               one attribute each. ReplicatedStorage.DalbitPlayer: MoonHud
               (RunContext Client: the disc, the panel, the toast),
               MoonRules (pure Luau: numbers, State's and Config's
-              decoding, the tabs, the rows, what the player may use, the
-              album, the ring, the toast queue, the layout), ProfileState
-              (State's one listener, below) and EventsRules (the EVENTS
-              tab's words). Offline tests: studio/player/tests/moon.luau
-              and events.luau.
+              decoding, the header, the tab track, the rows and their row
+              actions, what the player may use, the album, the disc's look,
+              the toast queue, the layout), MoonAlbumFace (the album's
+              cards and HOLD as data), MoonToastRules (a toast's glyph),
+              ProfileState (State's one listener, below) and EventsRules
+              (the EVENTS tab's words). Offline tests:
+              studio/player/tests/moon.luau, moon_album.luau,
+              moon_toast.luau and events.luau.
 Profile       The profile server's ReplicatedStorage.DalbitProfile: Config
               (the catalogue and the star roster as JSON), State (the
               player's view as JSON: balance, owned with gift ribbons,
               equipped, album, statRows, saving, welcome, staff), Toast
-              (finished words) and Request ("Buy", "Gift", "Equip",
-              "Hold"; sent in order, at most one each RequestGap). None of
-              it is waited on: until State arrives the total reads PROFILE
-              UNAVAILABLE, the profile tabs are Disabled and EVENTS is
-              shown, so the disc and its EVENTS tab work without the
+              (finished words) and Request (MoonRules.Request: Buy, Gift,
+              Equip, Hold; sent in order, at most one each RequestGap). None
+              of it is waited on: until State arrives the header reads
+              PROFILE UNAVAILABLE, the profile tabs are unavailable and
+              EVENTS is shown, so the disc and its EVENTS tab work without the
               server. State has one listener on the client,
               ReplicatedStorage.DalbitPlayer.ProfileState (a ModuleScript):
               it decodes each State once (MoonRules.state) and offers the
@@ -5558,43 +5565,56 @@ Profile       The profile server's ReplicatedStorage.DalbitProfile: Config
               Request itself.
 Disc          MOON, between EMOTE and PHOTO among the right-edge discs
               (Kit.Display.EdgeButtons' Moon, Kit.Profile.Client.EdgeName),
-              always present (no EdgePresence entry). Placed by EdgeSlot as
+              always present (no EdgePresence entry). An EdgeDisc: the moon
+              icon, MOON its hover label (mouse only). Placed by EdgeSlot as
               the others (section 29), at AnchorPoint (1, 0.5), Position
-              (1, -inset, 0.5, -rise) and the slot's size. Its word through
-              HudText, Secondary at LabelTextSize times the HUD scale,
-              Primary while the panel is open. Its ring, in Kit.Display's
-              ring roles: Lit while the panel is open; while an event is on
-              (SkySync's Event) or the welcome runs (State's welcome, once a
-              session, PulseBreaths (2) breaths), Lit and breathing, its
-              transparency easing from RingLitTransparency to PulseDepth
-              (0.35) and back over PulsePeriod (3 s) on a sine, a looping
-              tween that never flickers; Lit and still with REDUCE MOTION
-              on; Rest otherwise.
+              (1, -inset, 0.5, -rise), its root sized in screen px to the
+              slot (EdgeDisc scales its drawing to it). MoonRing sets its
+              look (MoonRules.disc): lit while the panel is open; at rest it
+              breathes (BreathePeriod); it pulses (PulsePeriod) while
+              something is new: an event is on (SkySync's Event) or the
+              welcome runs (State's welcome, once a session, PulseBreaths
+              (2) of Kit.Events' 3 s breaths). EdgeDisc holds it still with
+              REDUCE MOTION on.
 Open, close   The disc toggles the panel; there is no close key. It is one
               of the edge panels (EdgeSlot.panel, section 29), so another
               disc's panel or photo mode opening closes it.
 Panel         One glass plate in the Panel plate role (CornerRadius),
-              PanelWidth (384 px) wide or as wide as its tab chips need,
-              its right edge ButtonGap left of the disc and centred on it
+              PanelWidth (384 px) wide, its right edge ButtonGap left of the disc and centred on it
               within ScreenMargin of the screen's top and bottom
               (SettingsRules.panel); PanelPadding inside (at the sides it
               is the header's, the edge line's and the body's own, so the
-              scroll bar rides in that lane). The header stays: the total
-              at TitleTextSize ("MOON 1,240"; PROFILE UNAVAILABLE in a row
-              as tall until the first State), SAVING OFF while
-              State says the profile isn't saving, and the tab chips SHOP,
-              OWNED, ALBUM, STATS and EVENTS (lit on the tab shown). Under
-              an edge line the tab's body scrolls when the screen cuts it
-              short, its scroll bar (RingWidth, Rest) drawn only then.
-              Sections SectionGap apart with an edge line across; headings
-              Primary, a row's label Secondary, every value Primary.
-SHOP          The priced items by slot (an earned title isn't sold), each
-              its name and its price chip ("MOON 300"; OWNED once owned;
-              Disabled when owned or unaffordable). A tapped item shows BUY
-              and GIFT, each Disabled when it can't be done, and for STAFF
-              (State's staff: every sold item usable without buying) EQUIP.
-              GIFT opens a picker of the other players in this server by
-              display name; a tap on one sends the gift. A tap on a dimmed
+              scroll bar rides in that lane). The header stays: MOON at
+              LabelTextSize and the balance's big figure at TitleTextSize
+              (56 px, "1,240") on one baseline, SectionGap apart (PROFILE
+              UNAVAILABLE in the figure's place until the first State); the
+              warn icon (IconSize M, no words) at the row's right end while
+              State says the profile isn't saving; then the tab track
+              (HudTracks.tabs) SHOP, OWNED, ALBUM, STATS and EVENTS, the
+              shown tab selected, the profile tabs unavailable until a State
+              arrives. Under an edge line the tab's body scrolls when the
+              screen cuts it short, its scroll bar (RingWidth, Rest) drawn
+              only then. Sections SectionGap apart with a rule
+              (HudLines.rule) across; headings Primary, a row's label
+              Secondary, every value Primary. Every row action is a
+              HudChips RowAction (RowActionWidth, 120 px) at its row's
+              right end, so they form one column.
+SHOP          The priced items by slot (an earned title isn't sold) as the
+              2-column cards with turning 3D previews (brief 36 answer 17;
+              ReplicatedStorage.DalbitFood.MenuCard), each its name, its
+              price and OWNED or WORN when true; ring Lit while tapped,
+              Disabled when it can be neither bought nor gifted. A tapped
+              card opens its item as a highlight row (HudLines.highlight)
+              under its slot's cards (MoonRules.opened): its name with its
+              price lit (a tap closes it; OWNED as status text when owned);
+              a rule; FOR YOU with BUY (OWNED as status when owned,
+              unavailable when it can't be bought); FOR SOMEONE HERE with
+              GIFT (lit while open, unavailable when it can't be given); for
+              STAFF (State's staff: every sold item usable without buying)
+              FOR STAFF with EQUIP, or WORN lit. While GIFT is open: a
+              rule, GIFT TO, then each other player in this server (display
+              name as typed) with SEND, which sends the gift, or NO ONE
+              ELSE HERE. A tap on a dimmed
               shop dance or emote (below) opens the panel on SHOP with that
               item tapped and its row scrolled to the top once the layout
               has settled (two frames alike, at most ScrollSettleFrames),
@@ -5632,10 +5652,11 @@ and emotes    panel too: the dances among the free ones on their style's
               reported shop dance against the profile (a dance plays on the
               client; the report only drives the pair and the glowsticks).
 OWNED         The items the player may use by slot (owned, or every sold
-              item for STAFF), TITLE among them: EQUIP lit on what's worn (a
-              tap takes it off), none on a MOVE or EMOTE (played, never
-              equipped), GIFT FROM <NAME> under a gift (the name a
-              DisplayName in its own case); NOTHING YET when empty.
+              item for STAFF), TITLE among them, each with its row action
+              (MoonRules.ownedAction): WORN lit on what's worn (a tap takes
+              it off), EQUIP on the rest (a tap wears it), none on a MOVE or
+              EMOTE (played, never equipped); a GIFT FROM <NAME> tag
+              (HudChips.tag) under a gift; NOTHING YET when empty.
 Worn items    Decision 25, 6a-14. An equipped PIN, NECK, HEAD, FACE, POCKET
 and flair     or HAND item is built from Parts (built-in materials) and
               welded to the character's R15 part, one Model per slot named
@@ -5679,24 +5700,30 @@ Items on show Decision 27. Empty Attachments tagged
               ReplicatedStorage/DalbitProfile/tests/display.luau,
               studio/context/tests/boutique.py.
 ALBUM         The star roster's cards in a grid AlbumColumns (3) across,
-              centred, CardAspect (4:3) tall: the stars without a group by name, then
-              each group's members as a set under its name and how many are
-              held (2 OF 5). A collected card shows its name and group and
-              flips on a tap to COLLECTED and its day (UTC); a missing one is
-              an empty silhouette (Disabled, "?"). Under the grid the tapped
-              card's name and HOLD, lit on the card this client last took in
-              hand; a tap on it puts the card away.
-STATS         State's statRows under their groups' headings (AT THE TABLE,
-              ON SHIFT, OUT AND ABOUT), numbers grouped ("1,240"), UMBRA
-              FOUND as YES or NO.
-EVENTS        EVENT: ON or OFF on the heading; while on, STARTED BY
-              AUTOMATIC (SkySync's EventLocked: the event night's own) or
-              STAFF (Event without the lock), over ENDS AT DAWN or UNTIL
-              STAFF END IT (a value alone on its row).
+              centred, CardAspect (4:3) tall, keeping their current words
+              (brief 36 answer 11: no new art): the stars without a group by
+              name, then each group's members as a set under its name with
+              how many are held (2 OF 5, Secondary). A collected card face
+              up shows the star mark and its name over its group, and flips
+              on a tap to its back: the full Lit ring, the crescent over
+              COLLECTED and its day (UTC); a missing one is its faint ring
+              round "?" (MoonAlbumFace). Under the grid HOLD alone and full
+              width (a Footer action; answer 10), for the tapped card: lit
+              while the character holds it, a tap putting it away;
+              unavailable with no collected card tapped.
+STATS         State's statRows, one section per group under its heading (AT
+              THE TABLE, ON SHIFT, OUT AND ABOUT), a rule between; fact rows
+              FactHeight tall, RowGap apart, the label Secondary and the
+              value Primary (MoonStatsRows); numbers grouped ("1,240"),
+              UMBRA FOUND as YES or NO.
+EVENTS        EVENT: ON or OFF on the heading (the state Secondary); while
+              on, STARTED BY AUTOMATIC (SkySync's EventLocked: the event
+              night's own) or STAFF (Event without the lock), and ENDS with
+              AT DAWN or UNTIL STAFF END IT.
               SCHEDULE: EVERY 3 NIGHTS on the heading (EventNights'
               Cadence); then the next ScheduleCount (3) event nights, each
-              its number (NIGHT 6) and when: TONIGHT, TOMORROW or IN n
-              NIGHTS.
+              its number (NIGHT 6) and when: TONIGHT (that row Primary),
+              TOMORROW or IN n NIGHTS.
               SERVER: PLAYERS (the players in this server), TIME
               (Lighting.ClockTime as HH:MM; SkyCycle sets it, so it shows a
               staff cue's hour), WEATHER (RAIN while RainLevel is over 0,
@@ -5715,9 +5742,11 @@ Schedule      This server's own night count, the server's: SkySync's
               it on, as it does the event nights. The tab adds no server
               state.
 Toast         Each Toast ("+20 MOON MEAL", "GIFT FROM <NAME>", the name in
-              its own case) shows as a small black-glass pill (the Panel
-              plate role, fully round), its words the staff banner's
-              PaddingX from its ends, ScreenMargin under the top bar,
+              its own case) shows as a HudChips pill at PillSize Large (36
+              px) with its glyph (MoonToastRules, from Kit.Profile's
+              formats: a MOON grant or debit the crescent, a gift the gift
+              glyph, other words such as the food loop's notices none),
+              ScreenMargin under the top bar,
               centred on the screen or, while the MOON panel is open, in
               the strip left of it, fading in and out
               over ToastFade (the staff banner's 1 s) and shown
