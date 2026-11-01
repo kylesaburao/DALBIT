@@ -7,7 +7,7 @@
 --   EatFoodWorld.install(world, m, deps)   adds to EatWorld's world: apart(a, b) (studs between two diners' roots),
 --       atTable(char, key) (Tables.inReach, C8; seated at that table where Tables has none), spot(key, spotId) ->
 --       EatFood.Spot?, spotOf(entry), entriesOf(key), idOf(entry), hide(entry, hidden) (the entry's Held: the clients
---       hide it), attrs(entry), setAttrs(entry, attrs), setDipped(char, dipped), setWrap(char, wrap?) and
+--       hide it), hidden(entry), attrs(entry), setAttrs(entry, attrs), setDipped(char, dipped), setWrap(char, wrap?) and
 --       pause(char, untilAt) (Hand.ATTR.HandPause: the toast's raise pauses the IK hand, C2); m is EatWorld.new's,
 --       deps EatFood.deps'
 -- Values: Kit.Food.Eat (WorkspaceFolder, TablesFolder), Kit.Food.Table.SettingsFolder, Kit.Food.Hand (SpotsFolder, Root),
@@ -91,6 +91,9 @@ function EatFoodWorld.install(world: any, m: any, deps: any)
 		if entry.Parent ~= nil then
 			TableItems.set(entry, { [A.Held] = if hidden then true else TableItems.NONE })
 		end
+	end
+	function world.hidden(entry: Entry): boolean
+		return entry:GetAttribute(A.Held) == true
 	end
 	function world.attrs(entry: Entry): { [string]: any }
 		return TableItems.read(entry)

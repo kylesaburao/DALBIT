@@ -310,12 +310,14 @@ function Eat.connect(remotes: any, Tables: any, Setting: any): Api
 				seated[char] = nil
 			end
 			api.forget(char)
+			api.restore(char) -- a wrap in hand: its leaf and contents show on the plate again
 		end)
 		local function added(char: Diner)
 			local h = char:WaitForChild(RIG.Humanoid, HUMANOID_WAIT)
 			if h ~= nil then
 				h.Died:Once(function()
 					api.forget(char)
+					api.restore(char)
 				end)
 				watchSeat(char, h)
 			end
