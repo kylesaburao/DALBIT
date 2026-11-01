@@ -72,6 +72,7 @@ export type State = {
 	allRed: boolean,
 	swell: number,
 }
+-- any: the values are attributes by name, each its own kind (numbers, strings, colours)
 export type Level = { [string]: any, patterns: { number } }
 export type Params = { [string]: any, levels: { [string]: Level } }
 
@@ -162,6 +163,7 @@ local COUNTER, SPIRAL, COMET, RIPPLE, SCANNER, BARFILL =
 local HALVES, ALTERNATE, QUARTERS, RINGS, SPARKLE, STROBE =
 	P_.halves, P_.alternate, P_.quarters, P_.rings, P_.sparkle, P_.strobe
 
+-- attrs: ReplicatedStorage.ClubLife's attributes (GetAttributes), any as attributes are
 function HaloShow.params(attrs: { [string]: any }): Params?
 	local P: Params = { levels = {} }
 	for _, name in HaloShow.SHARED do

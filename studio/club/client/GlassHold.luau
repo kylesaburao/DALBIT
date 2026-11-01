@@ -15,17 +15,18 @@
 local GlassHold = {}
 
 export type Holder = {
-	track: any, -- the override's AnimationTrack once loaded, else nil
+	track: AnimationTrack?, -- the override once loaded
 	on: boolean,
 	sync: (want: boolean, fade: number?) -> (),
 	reset: () -> (),
 }
 
-function GlassHold.wants(dancing: boolean, inClub: boolean, heldKind: any, glassKind: string): boolean
+-- heldKind is the body's held-kind attribute as read, of any kind: only compared with glassKind
+function GlassHold.wants(dancing: boolean, inClub: boolean, heldKind: unknown, glassKind: string): boolean
 	return dancing and inClub and heldKind == glassKind
 end
 
-function GlassHold.new(load: () -> any): Holder
+function GlassHold.new(load: () -> AnimationTrack?): Holder
 	local holder = {} :: Holder
 	holder.track, holder.on = nil, false
 

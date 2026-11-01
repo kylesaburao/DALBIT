@@ -40,16 +40,12 @@ type EmoteNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.EmoteNames))
 type PlayerNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.PlayerNames))
 type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
 type ClubDanceT = typeof(require(ServerScriptService.DalbitClub.ClubDance))
-
--- ClubThrow and its names table are b4's and resolved at each throw; their shapes are declared here till they land.
--- When ReplicatedStorage.DalbitClub.ClubThrowNames and ServerScriptService.DalbitClub.ClubThrow exist, switch these to
--- typeof(require(ReplicatedStorage.DalbitClub.ClubThrowNames)) and
--- typeof(require(ServerScriptService.DalbitClub.ClubThrow)).
-export type ClubThrowNamesT = { Module: { ClubThrow: string } }
-export type ClubThrowT = { throw: (player: Player, aim: Vector3) -> boolean }
+type ClubThrowNamesT = typeof(require(ReplicatedStorage.DalbitClub.ClubThrowNames))
+type ClubThrowT = typeof(require(ServerScriptService.DalbitClub.ClubThrow))
 
 -- the club's folder (one name in ServerScriptService and ReplicatedStorage) and its modules this script finds, by their
--- own names (written once here)
+-- own names, written once here: the club's names tables (ClubNames, ClubLifeNames) live inside that folder, so they
+-- can't name the way to it; ClubThrowNames names ClubThrow
 local CLUB, CLUB_DANCE, CLUB_THROW_NAMES = "DalbitClub", "ClubDance", "ClubThrowNames"
 
 -- the player system's folder in ReplicatedStorage and its names module, by their own names (written once here;
