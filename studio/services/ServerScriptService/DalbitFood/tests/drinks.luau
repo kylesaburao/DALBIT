@@ -1,6 +1,6 @@
 -- Offline tests for the drinks (brief 31 B1, brief 22 item 43): the pure rules PourRules and EatDrinks' acts through
 -- Eat.core (the held pour into your own or another diner's glass, the spill and its WipeSpill job, somaek, the swig,
--- C5's drink ids and the chaser, the water bottle's uses and ReplaceWater), on a stand-in world of plain tables with a
+-- C5's drink ids and the chaser, soju by volume, the water bottle's uses and ReplaceWater), on a stand-in world of plain tables with a
 -- stand-in clock. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/drinks.luau
 -- The values are the tests' own (not Kit's), so the expectations don't move when Kit is tuned. Exits with an error
@@ -52,6 +52,7 @@ local POUR = {
 	SpillRecipe = "Spill",
 	SpillKind = "Spill",
 	WarnGap = 30,
+	Volume = { ShotGlass = "SojuGlass", ByVolume = { Soju = true } },
 }
 local CFG = {
 	Reach = 10,
@@ -307,6 +308,12 @@ test("PourRules: mix, draw, servings and the chaser window", function()
 	eq(PourRules.mix(nil, 0, "Soju", POUR), "Soju")
 	eq(PourRules.mix("Beer", 0, "Soju", POUR), "Soju", "an emptied glass takes the bottle's drink")
 	eq(PourRules.mix("Beer", 0.5, "Water", POUR), "Beer")
+	eq(PourRules.mix("Soju", 0.5, "Beer", POUR), "Somaek", "beer into soju is somaek too")
+	eq(PourRules.isStraight(true, nil, 0, "Soju"), true, "an empty glass takes it straight")
+	eq(PourRules.isStraight(false, "Soju", 0, "Soju"), true, "an emptied glass starts straight again")
+	eq(PourRules.isStraight(true, "Soju", 0.5, "Soju"), true, "more of the same")
+	eq(PourRules.isStraight(false, "Soju", 0.5, "Soju"), false, "more of the same keeps a mix mixed")
+	eq(PourRules.isStraight(true, "Soju", 0.5, "Water"), false, "anything else mixes it")
 	near(PourRules.draw(1, 1, "SojuBottle", POUR) :: number, 6 / 7)
 	eq(PourRules.draw(0, 1, "SojuBottle", POUR), nil)
 	near(PourRules.servings(1, 2 / 3), 1 / 3)
@@ -424,6 +431,106 @@ test("a swig is one whole shot with no id; a water sip within the window is a ch
 	eq(w.api.sip(you), true)
 	eq(#w.chasers, 1, "within the window")
 	eq(#w.drinks, 1, "water never reaches the tracker")
+end)
+
+-- ---------------------------------------------------------------- soju by volume
+test("PourRules.measure: soju counts its glass's volume in shots; other drinks their share", function()
+	local ratio = POUR.GlassShots.BeerGlass / POUR.GlassShots[POUR.Volume.ShotGlass]
+	near(PourRules.measure("Soju", "BeerGlass", 1, true, POUR), ratio, "a full beer glass of soju")
+	near(PourRules.measure("Soju", "BeerGlass", 1 / 3, true, POUR), ratio / 3, "a third of one")
+	near(PourRules.measure("Soju", POUR.Volume.ShotGlass, 1, true, POUR), 1, "a shot glass of soju")
+	near(PourRules.measure("Soju", "BeerGlass", 1, false, POUR), 1, "a mixed glass is not straight soju")
+	near(PourRules.measure("Somaek", "BeerGlass", 1, true, POUR), 1, "somaek keeps its serving")
+	near(PourRules.measure("Beer", "BeerGlass", 0.5, true, POUR), 0.5, "beer keeps its serving")
+	near(PourRules.measure(nil, "BeerGlass", 1, true, POUR), 1, "no item")
+end)
+
+-- each sip of a full glass of `item` in a `recipe` glass, the shots the tracker got in all and how many drinks fired
+local function sipAll(recipe: string, item: string): (number, number)
+	local w = newWorld()
+	local me = w.diner("me", "T1", 0)
+	local glass = w.item(recipe, "Glass", "T1", 0, { FoodItem = item, Fill = 1 })
+	w.api.pick(me, glass)
+	for _ = 1, CFG.Sips[recipe] or CFG.Sips.Default do
+		w.advance(1)
+		eq(w.api.sip(me), true)
+	end
+	local total = 0
+	for _, d in w.drinks do
+		total += d.shots
+	end
+	return total, #w.drinks
+end
+
+test("soju poured into an empty beer glass: its sips sum to the glass's volume in shots", function()
+	local w = newWorld()
+	local me, you = w.diner("me", "T1", 0), w.diner("you", "T1", 2)
+	local bottle = w.item("SojuBottle", "Bottle", "T1", 0, { FoodItem = "Soju", Fill = 1 })
+	local glass = w.item("BeerGlass", "Glass", "T1", 2, { Fill = 0 })
+	w.api.pick(me, bottle)
+	w.api.pick(you, glass)
+	w.advance(1)
+	eq(w.api.pourBegin(me, glass), true)
+	w.advance(POUR.FillTime.BeerGlass)
+	w.api.pourEnd(me)
+	eq(glass.attrs.FoodItem, "Soju")
+	eq(glass.attrs.Fill, 1)
+	for _ = 1, CFG.Sips.BeerGlass do
+		w.advance(1)
+		eq(w.api.sip(you), true)
+	end
+	eq(#w.drinks, CFG.Sips.BeerGlass)
+	local total = 0
+	for _, d in w.drinks do
+		total += d.shots
+	end
+	near(total, ALCOHOL.Soju * POUR.GlassShots.BeerGlass / POUR.GlassShots[POUR.Volume.ShotGlass], "by volume")
+	eq(w.drinks[CFG.Sips.BeerGlass].drink, w.drinks[1].drink, "one drink")
+end)
+
+test("a shot glass of soju is 1 shot; a beer glass of somaek or beer keeps its weight; water never fires", function()
+	local shots, n = sipAll(POUR.Volume.ShotGlass, "Soju")
+	near(shots, ALCOHOL.Soju, "a shot glass of soju")
+	eq(n, 1)
+	near((sipAll("BeerGlass", "Somaek")), ALCOHOL.Somaek, "a beer glass of somaek")
+	near((sipAll("BeerGlass", "Beer")), ALCOHOL.Beer, "a beer glass of beer")
+	local _, fired = sipAll("BeerGlass", POUR.WaterItem)
+	eq(fired, 0, "water")
+end)
+
+-- a beer glass half full of soju topped up to full from a bottle of `top`, sipped empty: its item and the shots in all
+local function topUp(top: string): (string, number)
+	local w = newWorld()
+	local me, you = w.diner("me", "T1", 0), w.diner("you", "T1", 2)
+	local bottle = w.item("SojuBottle", "Bottle", "T1", 0, { FoodItem = top, Fill = 1 })
+	local glass = w.item("BeerGlass", "Glass", "T1", 2, { FoodItem = "Soju", Fill = 0.5 })
+	w.api.pick(me, bottle)
+	w.api.pick(you, glass)
+	w.advance(1)
+	eq(w.api.pourBegin(me, glass), true)
+	w.advance(POUR.FillTime.BeerGlass / 2)
+	w.api.pourEnd(me)
+	eq(glass.attrs.Fill, 1)
+	for _ = 1, CFG.Sips.BeerGlass do
+		w.advance(1)
+		eq(w.api.sip(you), true)
+	end
+	local total = 0
+	for _, d in w.drinks do
+		total += d.shots
+	end
+	return glass.attrs.FoodItem, total
+end
+
+test("a soju-first somaek counts as somaek; soju topped with anything else is not straight", function()
+	local item, shots = topUp("Beer")
+	eq(item, "Somaek", "beer into soju")
+	near(shots, ALCOHOL.Somaek, "somaek's weight, not by volume")
+	item, shots = topUp("Water")
+	eq(item, "Soju", "the glass keeps its name")
+	near(shots, ALCOHOL.Soju, "a full glass at its share")
+	item, shots = topUp("Soju")
+	near(shots, ALCOHOL.Soju * POUR.GlassShots.BeerGlass / POUR.GlassShots[POUR.Volume.ShotGlass], "still straight")
 end)
 
 test("a water sip outside the window is no chaser", function()
