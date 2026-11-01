@@ -4,7 +4,7 @@ Status: answered, for the NEXT director session (the user, 2026-11-01: "Document
 (the next session's director routes them to whichever builders own these areas then): food and ordering
 (DalbitFood: Hand, Eat, EatDrinks, TableItems, the hand client), the main part; NPCs and staff (`studio/npc`
 Service) for the servers' tidying (answer 29); the ECLIPSE club and dance sessions for the dance hand-off (answer
-22). Not started.
+22); player features (`studio/player`, emotes) for answers 87 and 88. Not started.
 
 ## The pivot (the user, 2026-11-01)
 
@@ -151,11 +151,112 @@ The hotbar of answers 9 and 26, in the HUD spec's look (brief 36's components an
 68. **NPC diners use tools too,** with the same animations, so the room reads alike (the NPCs area).
 69. **No staff spawning:** staff order and pick like everyone.
 
+70. **Wraps:** with a cooked meat tool out, a click on a lettuce leaf on the player's plate folds them into a wrap,
+    which becomes the equipped tool (3 bites) in the same slot.
+71. **The grill takes a piece back:** with a cooked piece out, a click on the grill puts it back on; it carries on
+    cooking and can burn.
+72. **The scrap dish takes any food tool** clicked on it, which leaves the hotbar.
+73. **The table glow:** with a tool out and the cursor over the table, the whole table top shows a faint outline and
+    the spot where it will land glows bright with its ghost, as the hand does now.
+74. **Sips:** a soju shot 1, a beer, somaek or champagne glass 3, a water cup 2.
+75. **After CHECK** the player keeps carried tools; CHECK only clears the table.
+76. **Standing up:** food left on the table's spots stays there; only picked tools come along.
+77. **Leaving the game:** carried tools are lost and nothing is saved (as answer 19).
+
+78. **Tipsy:** at tipsy 3 and 4 a held drink sways with the player; nothing spills on its own.
+79. **MOON meal:** bites of food that came from the player's seating count toward its meal wherever they're eaten.
+80. **Away timer:** runs as now; carried food doesn't hold the seat.
+81. **Servers tidy everywhere food is served:** grill tables, bars, carts, lounges and the Sky Garden (extends
+    answer 29).
+
+82. **LEFT-HANDED:** tools and their animations mirror to the left hand, as the reaching arm does now.
+83. **Reduce motion:** hotbar models don't turn on hover and the tipsy drink sway is off; bite animations still play.
+84. **Instant bites:** the click plays the bite at once on the player's screen; the server checks and corrects in
+    the rare case it refuses.
+85. **The plate bug is general:** treat it as any table and any food; the fix covers all.
+
+86. **Delivery stays on the table:** servers lay an order at its spots, as now; the player picks.
+87. **Emotes:** as dancing (answer 22): a drink stays in hand, food is put away until the emote ends (the player
+    features area).
+88. **CHEERS TO ALL** with a drink out raises the real glass; without one, the empty-hand version.
+89. **Bar seats:** the bartender's drink lands on the counter in front of the player, as now; the player picks it.
+
+90. **One slot per item:** identical items never stack; each has its own slot and bites.
+91. **Drops are free:** a dropped drink's puddle doesn't count toward the spill penalty; only pour overflows do.
+92. **No busy display:** the slot shows nothing during a bite; its segment drops when the bite lands.
+93. **Any matching pour refills a held vessel:** water into a cup, soju into a shot glass, beer into a beer glass,
+    as on the table (extends answer 13).
+
+94. **Hold pose:** relaxed at chest height, forearm bent and the item held loosely in front; not Roblox's
+    straight-arm pose.
+95. **No equip motion:** a tool appears in hand at once, as Roblox tools do.
+96. **Toasting anywhere:** players toasting within a few studs of each other raise toward the middle and hear one
+    clink, as the table toast does.
+97. **The table's food is shared:** anyone seated at the table can pick any of its food or drinks, as now.
+
+98. **Access as now:** today's table access rules carry over (Open tables within reach yes, other parties'
+    Assigned tables no).
+99. **Put back appears at once:** the tool leaves the hand and appears on the spot; no arm reach.
+100. **Rides keep tools:** lift rides and the updraft keep whatever the player holds and carries.
+101. **Eat anywhere seated:** loungers, benches, the club rail; the upper-body bite plays (answer 59).
+
+102. **The pick-up bug is fixed first, on its own,** before this brief's work (DIRECTOR-HANDOFF.md, the deferred
+     bug), so the tools start from picks that work at every serving spot.
+103. **Your own order is always reachable:** what the player ordered can be picked from their seat however far it
+     was laid; other items use today's reach.
+104. **The hand works standing** at a counter or cart within reach, as at an Open table.
+
+## Tipsy muffles audio (the user, 2026-11-01: "expand the drunk state to also start muffling the audio")
+
+Areas: tipsy (`Tipsy.luau` and its effects, the NPCs and animation area; `TipsyTracker` in `studio/player`) and
+sound (`studio/sound`, the mixer). Levels are Kit.Food.Tipsy's: TIPSY, MERRY, WOBBLY, SPINNING.
+
+105. **From MERRY, stronger each level:** TIPSY no muffle; MERRY a slight dulling; WOBBLY clearly muffled;
+     SPINNING heavily muffled, like hearing through a wall, still recognisable.
+106. **Everything muffles:** every sound the player hears, UI clicks, toasts and their own bite and sip sounds
+     included. Only the tipsy player hears it.
+107. **A soft echo at SPINNING** joins the muffle; nothing else changes.
+108. **Eases in and out** over a few seconds when the level changes; a chaser or water clears it as fast as it
+     clears the level.
+
+109. **Reduce motion turns the muffle off** (and the echo); no new switch.
+110. **Same everywhere:** one muffle per level in every place.
+111. **Photo mode clears it:** sound is clear while in photo mode, and the muffle eases back on leaving it.
+112. **Staff are muffled** like everyone.
+
+113. **Voice chat muffles too,** still understandable at SPINNING.
+114. **The hiccup muffles** like the rest.
+115. **The muffle breathes with the tipsy edge:** it swells and eases slightly in time with the screen edge's sway
+     (off with reduce motion, answer 109).
+
+## Tipsy indicator (the user, 2026-11-01: "There should also be a subtle minor indicator for the tipsy/drunk state")
+
+Area: player features (`studio/player`, the HUD beside the tipsy edge of brief 36 panel 17), reading the tipsy
+level from the tipsy area. In the HUD spec's look (brief 36 components, Kit.Display values).
+
+116. **A tiny glass glyph with 4 dots:** a drawn glass from the HUD icon set with four dots under it; one dot
+     lights per level.
+117. **Bottom-left corner,** at the screen margin, clear of the disc column, the hotbar and the order bar.
+118. **Only while tipsy:** it appears at TIPSY (level 1) and fades out when the last level wears off.
+119. **A thin draining ring** round the glyph drains over the decay period (Kit.Food.Tipsy.DecayPeriod) until the
+     level drops, then refills for the next.
+120. **Small and quiet:** an 18 px glyph at resting strength (55% white), 4 px dots, no glass panel behind it; lit
+     dots full white.
+121. **A brief brighten** to full for a second as a dot lights or goes out; no sound; off with reduce motion.
+122. **Not interactive:** no hover or tap label.
+123. **Hidden in photo mode** like every HUD.
+
+## Tipsy timing (the user, 2026-11-01: "Explain the tipsy level durations I think it's too long right now")
+
+124. **One level wears off in 30 s** without a counted drink (Kit.Food.Tipsy.DecayPeriod 30, was the user's "each 3
+     min"): SPINNING to sober in 2 minutes. The indicator's draining ring (answer 119) follows it.
+125. **The build-up stays:** Steps 3, 2, 2, 1 shots, the drink weights and the quick-drink factor unchanged.
+
 ## Items
 
 1. Picking a tool item (answer 1) through the cursor hand gives the player a Tool for it and equips it; the
    hand is empty again.
-2. Answers 2 to 69 as written (a later answer replaces an earlier one where they differ).
+2. Answers 2 to 125 as written (a later answer replaces an earlier one where they differ).
 3. The plate bug: find why a held food clicked onto the table doesn't appear on the plate, fix it, and add an
    offline test that fails before the fix.
 4. Server owns the tools (create, count, bites, return to table); the client never makes one.

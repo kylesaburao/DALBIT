@@ -7,7 +7,7 @@
 --   MoonRules.header(view, T)              -- the header's row: { label (ButtonText, "MOON"), figure (the balance as
 --                                          -- MoonRules.number gives it, drawn at TitleTextSize) or unavailable
 --                                          -- (Unavailable in its place without a view), warn (State isn't saving:
---                                          -- the warn mark named SavingOff) }
+--                                          -- the warn icon) }
 --   MoonRules.state(raw)                   -- the one decoding of State's JSON (after JSONDecode; the profile server's
 --                                          -- shape: balance, owned [{ id, from? }], equipped [{ slot, id }], album
 --                                          -- [{ star, at }], statRows [{ group, name, value }], saving, welcome,
@@ -64,10 +64,6 @@
 --                                          -- MoonRules.heldCard's) }, ordered by name
 --   MoonRules.stats(rows, T)               -- STATS' lines from State's statRows: { heading } at each group, then
 --                                          -- { label, value }
---   MoonRules.ring(open, live, welcome, still)
---                                          -- the disc's ring: "Lit" while the panel is open, or an event is on or the
---                                          -- welcome pulse runs with `still` (reduce motion); "Pulse" while either
---                                          -- runs; else "Rest" (MoonRules.Ring's names)
 --   MoonRules.disc(open, live, welcome, still)
 --                                          -- the disc's EdgeDisc look: lit (the panel is open) and its motion
 --                                          -- (MoonRules.Motion): Still with reduce motion (`still`) or while open;
@@ -82,13 +78,9 @@
 --   MoonRules.bannerUntil(at, T)           -- when the staff banner sent at `at` (SkySync's BannerAt) has faded: at +
 --                                          -- BannerHold + BannerFade; 0 without one
 --   MoonRules.chipWidth(textW, T)          -- a chip round words textW px wide: ChipPaddingX each side, up to Unit
---   MoonRules.panelWidth(chipW, count, T)  -- the panel's width: PanelWidth, or `count` tab chips chipW wide RowGap
---                                          -- apart inside PanelPadding when that is wider
 --   MoonRules.grid(contentW, T)            -- an ALBUM card's width and height: AlbumColumns across contentW RowGap
 --                                          -- apart, CardAspect tall, each down to Unit; and the row's width, which
 --                                          -- the panel centres (under contentW by less than AlbumColumns Units)
---   MoonRules.toastWidth(textW, T)         -- the toast's pill round words textW px wide: ToastPaddingX (the staff
---                                          -- banner's PaddingX) from each round end, on the chips' Unit grid
 --   MoonRules.toastX(screenW, w, panelLeft, s, T)
 --                                          -- the toast's centre x (screen px): the screen's middle, or with an edge
 --                                          -- panel open (its left edge panelLeft) the middle of the strip left of it
@@ -119,8 +111,6 @@ local GROUP = 3 -- digits between a number's separators
 -- Kit.MoonPanel (or a test's own table of its shape), read by name
 export type Words = { [string]: any }
 
--- the disc's ring states (MoonRules.ring)
-MoonRules.Ring = table.freeze({ Lit = "Lit", Pulse = "Pulse", Rest = "Rest" })
 -- the disc's motions (MoonRules.disc; EdgeDisc's HudNames.Motion)
 MoonRules.Motion = table.freeze({ Still = "Still", Breathe = "Breathe", Pulse = "Pulse" })
 -- what a row action's tap does, and how it looks (an Action's act and look)
@@ -594,16 +584,6 @@ end
 
 -- ---------------------------------------------------------------- the disc and the toast
 
-function MoonRules.ring(open: boolean, live: boolean, welcome: boolean, still: boolean): string
-	local running = live or welcome
-	if open or (running and still) then
-		return MoonRules.Ring.Lit
-	elseif running then
-		return MoonRules.Ring.Pulse
-	end
-	return MoonRules.Ring.Rest
-end
-
 function MoonRules.disc(open: boolean, live: boolean, welcome: boolean, still: boolean): (boolean, string)
 	local motion = if still or open
 		then MoonRules.Motion.Still
@@ -644,19 +624,11 @@ function MoonRules.chipWidth(textW: number, T: Words): number
 	return math.ceil((textW + 2 * T.ChipPaddingX) / T.Unit) * T.Unit
 end
 
-function MoonRules.panelWidth(chipW: number, n: number, T: Words): number
-	return math.max(T.PanelWidth, n * chipW + (n - 1) * T.RowGap + 2 * T.PanelPadding)
-end
-
 function MoonRules.grid(contentW: number, T: Words): (number, number, number)
 	local cols = T.AlbumColumns
 	local w = math.floor((contentW - (cols - 1) * T.RowGap) / cols / T.Unit) * T.Unit
 	local h = math.floor(w * T.CardAspect / T.Unit) * T.Unit
 	return w, h, cols * w + (cols - 1) * T.RowGap
-end
-
-function MoonRules.toastWidth(textW: number, T: Words): number
-	return MoonRules.chipWidth(textW, T) + 2 * (T.ToastPaddingX - T.ChipPaddingX)
 end
 
 function MoonRules.toastX(screenW: number, w: number, panelLeft: number?, s: number, T: Words): number

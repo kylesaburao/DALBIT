@@ -10,7 +10,8 @@
 --   SettingsNames.AssetPrefix   a Groups attribute's name: AssetPrefix .. the asset's id (PlayerNames.AssetPrefix)
 --   SettingsNames.LabelPrefix   a setting's own label in Kit.Settings.Client: LabelPrefix .. its name (LEFT-HANDED),
 --                               read by SettingsRules.fromConfig
---   SettingsNames.Inst.<i>      what the settings scripts make: the panel's ScreenGui and its Gear, Panel and List
+--   SettingsNames.Inst.<i>      what the settings scripts make: the panel's ScreenGui and its Panel and List (the
+--                               disc is EdgeDisc's, named by its Kit.Display.EdgeButtons name, EdgeSelf)
 --   SettingsNames.FaderPrefix   a Mixer fader's and SoundGroup's name: FaderPrefix .. its group
 --   SettingsNames.Roblox.<r>    Roblox's own names the scripts find (PlayerNames.Roblox): PlayerGui (a player's
 --                               child), Humanoid (a class)
@@ -29,7 +30,6 @@ SettingsNames.Config = table.freeze({
 
 SettingsNames.Inst = table.freeze({
 	Gui = "DalbitSettings",
-	Gear = "Gear",
 	Panel = "Panel",
 	List = "List",
 })

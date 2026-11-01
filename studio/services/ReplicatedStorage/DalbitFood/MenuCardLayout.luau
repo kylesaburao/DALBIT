@@ -4,9 +4,11 @@
 -- px at Kit.Display.ReferenceHeight under the panel's UIScale. `S` is the spacing system by name (Kit.Display's RowGap,
 -- LabelHeight; a panel's Kit block copies them), `C` is Kit.Food.Menu.Card.
 --
---   MenuCardLayout.box(width, footerH, C, S) -> Box   a card `width` wide: RowGap inside on every side, the picture
---                                    PictureHeight tall across it, RowGap, the name's row (LabelHeight), RowGap, the
---                                    footer (footerH: the caller's controls or line), RowGap
+--   MenuCardLayout.box(width, footerH, C, S, text?) -> Box   a card `width` wide: RowGap inside on every side, the
+--                                    picture PictureHeight tall across it, RowGap, the name's row (LabelHeight), RowGap,
+--                                    the footer (footerH: the caller's controls or line), RowGap. With `text` (a MENU
+--                                    card: MenuCardText's rows and each row's height) the name takes its rows and the
+--                                    English line's rows stand right under it, before the RowGap over the footer
 --   MenuCardLayout.width(contentW, columns, S) -> number   a card's width with `columns` across contentW, RowGap apart
 --   MenuCardLayout.rows(count, columns) -> number          the rows `count` cards take, `columns` a row
 --   MenuCardLayout.gridHeight(count, columns, cardH, S) -> number   the grid's height: its rows RowGap apart
@@ -29,6 +31,9 @@ local MenuCardLayout = {}
 
 local FULL_TURN = 360 -- degrees
 
+-- a MENU card's text block: its name's and its English line's rows, and each one's row height
+export type Text = { nameRows: number, nameRowH: number, englishRows: number, englishRowH: number }
+
 export type Box = {
 	width: number,
 	height: number,
@@ -38,15 +43,24 @@ export type Box = {
 	pictureH: number,
 	nameY: number,
 	nameH: number,
+	nameRowH: number, -- one row of the name: LabelHeight, or the text block's
+	englishY: number, -- the English line's top: the name's bottom
+	englishRowH: number, -- one row of the English line
+	englishH: number, -- its rows' height: 0 on a card without one
 	footerY: number,
 	footerH: number,
 }
 
-function MenuCardLayout.box(width: number, footerH: number, C: any, S: any): Box
-	local gap: number, pictureH: number, nameH: number = S.RowGap, C.PictureHeight, S.LabelHeight
+function MenuCardLayout.box(width: number, footerH: number, C: any, S: any, text: Text?): Box
+	local gap: number, pictureH: number = S.RowGap, C.PictureHeight
+	local nameH: number = if text ~= nil then text.nameRows * text.nameRowH else S.LabelHeight
+	local englishH = if text ~= nil then text.englishRows * text.englishRowH else 0
+	local nameRowH: number = if text ~= nil then text.nameRowH else S.LabelHeight
+	local englishRowH: number = if text ~= nil then text.englishRowH else S.LabelHeight
 	local pictureY = gap
 	local nameY = pictureY + pictureH + gap
-	local footerY = nameY + nameH + gap
+	local englishY = nameY + nameH
+	local footerY = englishY + englishH + gap
 	return {
 		width = width,
 		height = footerY + footerH + gap,
@@ -56,6 +70,10 @@ function MenuCardLayout.box(width: number, footerH: number, C: any, S: any): Box
 		pictureH = pictureH,
 		nameY = nameY,
 		nameH = nameH,
+		nameRowH = nameRowH,
+		englishY = englishY,
+		englishRowH = englishRowH,
+		englishH = englishH,
 		footerY = footerY,
 		footerH = footerH,
 	}

@@ -1,212 +1,226 @@
--- The DESK panel (brief 29; 6c-design decision 33): the host desk tablet's list of the private rooms, on each client, in
--- the house UI kit (Kit.Display; every text through HudText). The server's ("desk"), sent when a player who is not the
--- player host presses the desk tablet's DESK prompt (HostDesk), opens it, and again closes it; it also closes when the
--- player walks off past the prompt's reach (PromptDistance + PromptReach from the desk point) and when another edge panel
+--!strict
+-- The DESK panel (brief 29; 6c-design decision 33): the host desk tablet's list of the private rooms, on each client,
+-- drawn to the HUD spec's host desk panel (docs/ui-spec/moonlight-hud/docs/panels/13-party-and-desk.md) with the shared
+-- HUD components (HudChips, HudIcons, HudLines; docs/detail-notes/36/hud-components.md). The server's Verbs.Desk, sent when a player who is not the player host presses the desk tablet's DESK
+-- prompt (HostDesk), opens it, and again closes it; it also closes when the player walks off past the prompt's reach
+-- (PromptDistance + PromptReach from the desk point, checked each Tick while it is open) and when another edge panel
 -- opens (EdgeSlot.panel under Kit.Party.EdgeSelf: one panel at a time, so it has no close button). It stands where the
 -- MENU panel does: centred on the right, clear of the column of edge discs (SettingsRules.panel).
--- One glass plate (the Panel plate role), PanelPadding inside: the title PRIVATE ROOMS, then a row per room
--- (Kit.Party.Rooms): its name, FREE or BOOKED (Secondary; Primary on the local player's own booking), and a chip:
--- BOOK on a free room (Disabled while the player has a booking: one per player), RELEASE (lit) on their own, none on
--- another player's. BOOK sends ("book", id), RELEASE ("release"); the rows follow the server's Configuration
+-- One glass plate PanelWidth wide (the Panel plate role), PanelPadding inside: the title PRIVATE ROOMS, HudLines' rule,
+-- then a row per room (Kit.Party.Rooms) RoomRowHeight tall: HudIcons' door glyph (IconSize.M), the room's name over its
+-- status, and a HudChips RowAction at the right, as DeskRows says: FREE with BOOK (unavailable while the player has a booking: one per player), BOOKED |
+-- YOU with RELEASE lit (the glyph and status at full strength), or BOOKED with BOOK unavailable. BOOK sends
+-- (Verbs.Book, id), RELEASE Verbs.Release; the rows follow the server's Configuration
 -- ReplicatedStorage.DalbitFood.<Kit.Party.RoomsConfig> (<id>: the booker's name, <id>By: their UserId).
+-- Lifetimes: every connection is in `session`, ended when the panel's GUI goes; a row action's press connection is on
+-- its own button and goes with the GUI.
+-- Values: Kit.Party, Kit.Display. Names: PartyNames, HudNames, HudIcons.Name.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitNpcs.DeskPanel. Mirror of studio/npc/client/DeskPanel.client.luau
 -- in the project folder.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local player = Players.LocalPlayer
-local Kit = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit"))
-local playerFolder = ReplicatedStorage:WaitForChild("DalbitPlayer")
-local HudText = require(playerFolder:WaitForChild("HudText"))
-local SettingsRules = require(playerFolder:WaitForChild("SettingsRules"))
-local EdgeSlot = require(playerFolder:WaitForChild("EdgeSlot"))
-local food = ReplicatedStorage:WaitForChild("DalbitFood")
+-- the shared modules, required by path below, are in the place's first snapshot
+if not game:IsLoaded() then
+	game.Loaded:Wait()
+end
 
+local Kit = require(ReplicatedStorage.DalbitShared.Kit)
+local HudLayout = require(ReplicatedStorage.DalbitShared.HudLayout)
+local Scope = require(ReplicatedStorage.DalbitShared.Scope)
+local HudText = require(ReplicatedStorage.DalbitPlayer.HudText)
+local SettingsRules = require(ReplicatedStorage.DalbitPlayer.SettingsRules)
+local EdgeSlot = require(ReplicatedStorage.DalbitPlayer.EdgeSlot)
+local HudNames = require(ReplicatedStorage.DalbitPlayer.HudNames)
+local HudChips = require(ReplicatedStorage.DalbitPlayer.HudChips)
+local HudIcons = require(ReplicatedStorage.DalbitPlayer.HudIcons)
+local HudLines = require(ReplicatedStorage.DalbitPlayer.HudLines)
+local DeskRows = require("./DeskRows")
+local PartyNames = require("./PartyNames")
+local PartyLayout = require("./PartyLayout")
+
+local player = Players.LocalPlayer
 local P, D = Kit.Party, Kit.Display
+local V, INST, KIND, ICON, SIZE = P.Verbs, PartyNames.Inst, HudNames.ChipKind, HudIcons.Name, HudNames.IconSize
+local food = ReplicatedStorage.DalbitFood
 local remote = food:WaitForChild(Kit.Food.Eat.RemotesName):WaitForChild(P.Remote) :: RemoteEvent
 local rooms = food:WaitForChild(P.RoomsConfig) :: Configuration
+local playerGui = player:WaitForChild(INST.PlayerGui)
 
--- ---------------------------------------------------------------- the GUI pieces
-local function corner(inst: GuiObject, radius: UDim)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = radius
-	c.Parent = inst
-end
-local function pad(inst: Instance, x: number, y: number)
-	local p = Instance.new("UIPadding")
-	p.PaddingLeft, p.PaddingRight, p.PaddingTop, p.PaddingBottom =
-		UDim.new(0, x), UDim.new(0, x), UDim.new(0, y), UDim.new(0, y)
-	p.Parent = inst
-end
-local function frame(parent: Instance, name: string, size: UDim2): Frame
-	local f = Instance.new("Frame")
-	f.Name = name
-	f.BackgroundTransparency = 1
-	f.BorderSizePixel = 0
-	f.Size = size
-	f.Parent = parent
-	return f
-end
-local function units(px: number): number
-	return math.ceil(px / D.Unit) * D.Unit
-end
-local function chipWidth(...: string): number
-	local w = 0
-	for _, text in { ... } do
-		w = math.max(w, HudText.width(text, "Chip"))
-	end
-	return units(w + 2 * D.ChipPaddingX)
-end
+local session = Scope.new()
+
+-- the words for DeskRows' statuses and actions
+local STATUS_TEXT: { [string]: string } = {
+	[DeskRows.Status.Free] = P.FreeText,
+	[DeskRows.Status.Booked] = P.BookedText,
+	[DeskRows.Status.BookedYou] = P.BookedYouText,
+}
+local ACTION_TEXT: { [string]: string } = {
+	[DeskRows.Action.Book] = P.BookText,
+	[DeskRows.Action.Release] = P.ReleaseText,
+}
 
 -- ---------------------------------------------------------------- the panel
--- the columns: the room's name, its state, its chip, RowGap apart
-local nameW = 0
-for _, room in P.Rooms do
-	nameW = math.max(nameW, HudText.width(room.name, "Chip"))
-end
-nameW = units(nameW)
-local stateW = units(math.max(HudText.width(P.FreeText, "Label"), HudText.width(P.BookedText, "Label")))
-local chipW = chipWidth(P.BookText, P.ReleaseText)
-local innerW = math.max(units(HudText.width(P.DeskTitle, "Label")), nameW + stateW + chipW + 2 * D.RowGap)
--- the panel's height: PanelPadding over and under its content, the title row (LabelHeight), SectionGap, and the rows
--- (each ChipHeight, RowGap between)
-local listH = #P.Rooms * D.ChipHeight + (#P.Rooms - 1) * D.RowGap
-local contentH = 2 * D.PanelPadding + D.LabelHeight + D.SectionGap + listH
+-- the content: PanelWidth less the edge line and padding; the title (LabelHeight), the rule and the rows, SectionGap
+-- apart; each row RoomRowHeight, RowGap between; in a row the name (a chip text's line) over the status (a heading's),
+-- Unit apart
+local innerW = PartyLayout.inner(P.PanelWidth, D.RingWidth, D.PanelPadding)
+local nameH = D.ChipTextSize + D.Unit
+local listH = PartyLayout.stack(table.create(#P.Rooms, P.RoomRowHeight), D.RowGap)
+local contentH =
+	PartyLayout.frame(PartyLayout.stack({ D.LabelHeight, D.Hairline, listH }, D.SectionGap), D.PanelPadding)
+local glyphW = D.IconMedium
+local textX = glyphW + D.RowGap
+local textW = innerW - textX - D.RowActionWidth - D.SectionGap
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "DalbitDesk"
+gui.Name = INST.Desk
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = false -- the screen under the topbar, as the other edge panels' GUIs
 gui.DisplayOrder = Kit.Food.Place.DisplayOrder
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 local panel = Instance.new("Frame")
-panel.Name = "Panel"
+panel.Name = INST.Panel
 panel.AnchorPoint = Vector2.new(1, 0)
-panel.Size = UDim2.fromOffset(innerW + 2 * D.PanelPadding, contentH)
+panel.Size = UDim2.fromOffset(PartyLayout.frame(innerW, D.PanelPadding), contentH)
 panel.Visible = false
-HudText.plate(panel, "Panel")
-corner(panel, UDim.new(0, D.CornerRadius))
+HudText.plate(panel, HudText.PlateRole.Panel)
+HudLayout.panel(panel, D)
 panel.Parent = gui
 local scale = Instance.new("UIScale")
 scale.Parent = panel
-pad(panel, D.PanelPadding, D.PanelPadding)
 local layout = Instance.new("UIListLayout")
 layout.FillDirection = Enum.FillDirection.Vertical
 layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Padding = UDim.new(0, D.SectionGap)
 layout.Parent = panel
 
-local title = HudText.new("TextLabel", panel, { text = P.DeskTitle, size = "Label", role = "Primary" })
+local title: TextLabel = HudText.new("TextLabel", panel, { text = P.DeskTitle, size = HudText.Size.Label })
 title.LayoutOrder = 1
 title.Size = UDim2.fromOffset(innerW, D.LabelHeight)
 title.TextXAlignment = Enum.TextXAlignment.Left
--- its words at the top of their LabelHeight row, so the title's letters stand PanelPadding under the panel's top edge as
--- the last row's chips stand PanelPadding over its bottom (the row's spare height goes below them, into the SectionGap)
-title.TextYAlignment = Enum.TextYAlignment.Top
+HudLines.rule(panel).LayoutOrder = 2
 
-local list = frame(panel, "Rooms", UDim2.fromOffset(innerW, listH))
-list.LayoutOrder = 2
+local list = Instance.new("Frame")
+list.Name = INST.Rooms
+list.BackgroundTransparency = 1
+list.Size = UDim2.fromOffset(innerW, listH)
+list.LayoutOrder = 3
+list.Parent = panel
 local listLayout = Instance.new("UIListLayout")
 listLayout.FillDirection = Enum.FillDirection.Vertical
 listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 listLayout.Padding = UDim.new(0, D.RowGap)
 listLayout.Parent = list
 
-type Row = { id: string, state: TextLabel, chip: TextButton, ring: UIStroke }
+-- the rooms' bookers as the Configuration stands, and whether the player is one of them
+local function byOf(id: string): unknown
+	return rooms:GetAttribute(string.format(P.ByAttribute, id))
+end
+local function holding(): boolean
+	local bys: { unknown } = {}
+	for _, room in P.Rooms do
+		table.insert(bys, byOf(room.id))
+	end
+	return DeskRows.holds(bys, player.UserId)
+end
+
+type Row = { id: string, glyph: Frame, status: TextLabel, chip: HudChips.Chip }
 local rows: { Row } = {}
-for i, room in P.Rooms do
-	local row = frame(list, room.id, UDim2.fromOffset(innerW, D.ChipHeight))
+
+-- a press on a row's action: what DeskRows says the room's row sends now
+local function press(id: string)
+	local send = DeskRows.row(byOf(id), player.UserId, holding()).send
+	if send == DeskRows.Action.Book then
+		remote:FireServer(V.Book, id)
+	elseif send == DeskRows.Action.Release then
+		remote:FireServer(V.Release)
+	end
+end
+
+local function makeRow(i: number, id: string, name: string)
+	local row = Instance.new("Frame")
+	row.Name = id
+	row.BackgroundTransparency = 1
+	row.Size = UDim2.fromOffset(innerW, P.RoomRowHeight)
 	row.LayoutOrder = i
-	local name = HudText.new("TextLabel", row, { text = room.name, size = "Chip", role = "Primary" })
-	name.Size = UDim2.fromOffset(nameW, D.ChipHeight)
-	name.TextXAlignment = Enum.TextXAlignment.Left
-	local state = HudText.new("TextLabel", row, { text = P.FreeText, size = "Label", role = "Secondary" })
-	state.Position = UDim2.fromOffset(nameW + D.RowGap, 0)
-	state.Size = UDim2.fromOffset(stateW, D.ChipHeight)
-	state.TextXAlignment = Enum.TextXAlignment.Left
-	local button = HudText.new("TextButton", row, { text = P.BookText, role = "Secondary" })
-	button.AnchorPoint = Vector2.new(1, 0)
-	button.Position = UDim2.new(1, 0, 0, 0)
-	button.Size = UDim2.fromOffset(chipW, D.ChipHeight)
-	button.BackgroundColor3 = D.Button
-	button.BackgroundTransparency = D.ButtonTransparency
-	button.BorderSizePixel = 0
-	button.AutoButtonColor = false
-	corner(button, UDim.new(0.5, 0))
-	pad(button, D.ChipPaddingX, 0)
-	local ring = HudText.ring(button, "Rest")
-	local id = room.id
-	button.Activated:Connect(function()
-		local by = rooms:GetAttribute(string.format(P.ByAttribute, id))
-		if by == player.UserId then
-			remote:FireServer("release")
-		elseif by == 0 or by == nil then
-			remote:FireServer("book", id)
-		end
-	end)
-	table.insert(rows, { id = id, state = state, chip = button, ring = ring })
+	row.Parent = list
+	local glyph = HudIcons.new(row, ICON.door, { size = SIZE.M, role = HudText.Role.Secondary })
+	glyph.AnchorPoint = Vector2.new(0, 0.5)
+	glyph.Position = UDim2.fromScale(0, 0.5)
+	local top = (P.RoomRowHeight - nameH - D.Unit - D.LabelHeight) / 2
+	local label: TextLabel = HudText.new("TextLabel", row, { text = name, size = HudText.Size.Chip })
+	label.Position = UDim2.fromOffset(textX, top)
+	label.Size = UDim2.fromOffset(textW, nameH)
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	local status: TextLabel =
+		HudText.new("TextLabel", row, { text = P.FreeText, size = HudText.Size.Label, role = HudText.Role.Secondary })
+	status.Position = UDim2.fromOffset(textX, top + nameH + D.Unit)
+	status.Size = UDim2.fromOffset(textW, D.LabelHeight)
+	status.TextXAlignment = Enum.TextXAlignment.Left
+	local chip = HudChips.chip(row, {
+		text = P.BookText,
+		kind = KIND.RowAction,
+		onActivated = function()
+			press(id)
+		end,
+	})
+	chip.root.AnchorPoint = Vector2.new(1, 0.5)
+	chip.root.Position = UDim2.fromScale(1, 0.5)
+	table.insert(rows, { id = id, glyph = glyph, status = status, chip = chip })
+end
+for i, room in P.Rooms do
+	makeRow(i, room.id, room.name)
 end
 
 -- the rows as the Configuration stands
 local function render()
-	local mine = false
+	local mine = holding()
 	for _, r in rows do
-		if rooms:GetAttribute(string.format(P.ByAttribute, r.id)) == player.UserId then
-			mine = true
-		end
-	end
-	for _, r in rows do
-		local by = rooms:GetAttribute(string.format(P.ByAttribute, r.id))
-		local own, free = by == player.UserId, by == 0 or by == nil
-		HudText.text(r.state, if free then P.FreeText else P.BookedText)
-		HudText.role(r.state, if own then "Primary" else "Secondary")
-		r.chip.Visible = free or own
-		HudText.text(r.chip, if own then P.ReleaseText else P.BookText)
-		local role = if own then "Lit" elseif mine then "Disabled" else "Rest"
-		HudText.ringRole(r.ring, role)
-		HudText.role(r.chip, if role == "Lit" then "Primary" elseif role == "Disabled" then "Disabled" else "Secondary")
-		r.chip.Active = role ~= "Disabled"
+		local look = DeskRows.row(byOf(r.id), player.UserId, mine)
+		local role = if look.strong then HudText.Role.Primary else HudText.Role.Secondary
+		HudText.text(r.status, STATUS_TEXT[look.status])
+		HudText.role(r.status, role)
+		HudIcons.tint(r.glyph, role)
+		HudChips.text(r.chip, ACTION_TEXT[look.action])
+		HudChips.state(r.chip, look.state)
 	end
 end
-rooms.AttributeChanged:Connect(function()
+session:add(rooms.AttributeChanged:Connect(function()
 	if panel.Visible then
 		render()
 	end
-end)
-gui.Parent = player:WaitForChild("PlayerGui")
+end))
+gui.Parent = playerGui
 
 -- ---------------------------------------------------------------- the layout
 local function place()
 	local camera = workspace.CurrentCamera
 	local screen = gui.AbsoluteSize
-	local s = SettingsRules.scale(if camera then camera.ViewportSize.Y else D.ReferenceHeight, D)
-	local right, top, h = SettingsRules.panel(screen.X - D.ScreenMargin * s, screen.Y / 2, D.ButtonSize * s,
-		contentH * s, screen.Y, s, D)
+	local s = HudLayout.scale(if camera ~= nil then camera.ViewportSize.Y else nil, D)
+	local right, top, h =
+		SettingsRules.panel(screen.X - D.ScreenMargin * s, screen.Y / 2, D.ButtonSize * s, contentH * s, screen.Y, s, D)
 	panel.Position = UDim2.fromOffset(right, top)
-	panel.Size = UDim2.fromOffset(innerW + 2 * D.PanelPadding, h / s)
+	panel.Size = UDim2.fromOffset(PartyLayout.frame(innerW, D.PanelPadding), h / s)
 	scale.Scale = s
 end
-gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+session:add(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
+local cameraScope = Scope.new()
+session:add(cameraScope)
 local function watchCamera()
+	cameraScope:clean()
 	local camera = workspace.CurrentCamera
-	if camera then
-		camera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
+	if camera ~= nil then
+		cameraScope:add(camera:GetPropertyChangedSignal("ViewportSize"):Connect(place))
 	end
 	place()
 end
-workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
+session:add(workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera))
 watchCamera()
 
 -- ---------------------------------------------------------------- open and close
-local edge = EdgeSlot.panel(player, D.EdgeOpenAttribute, D.EdgePresence, P.EdgeSelf, function(on: boolean)
-	panel.Visible = on
-	if on then
-		render()
-	end
-end)
-
--- the desk point (HostDesk's tagged Attachment): the panel closes once the player is past the prompt's reach of it
+-- the desk point (HostDesk's tagged Attachment)
 local function deskAt(): Vector3?
 	for _, at in CollectionService:GetTagged(P.DeskTag) do
 		if at:IsA("Attachment") and at:IsDescendantOf(workspace) then
@@ -215,22 +229,48 @@ local function deskAt(): Vector3?
 	end
 	return nil
 end
-task.spawn(function()
-	while true do
-		if edge.isOpen() then
-			local character = player.Character
-			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			local at = deskAt()
-			if not (root and at) or (root.Position - at).Magnitude > P.PromptDistance + P.PromptReach then
+-- whether the player is past the prompt's reach of the desk point (or has no body, or there is no desk)
+local function walkedOff(): boolean
+	local character = player.Character
+	local root = if character ~= nil then character.PrimaryPart else nil
+	local at = deskAt()
+	return root == nil or at == nil or (root.Position - at).Magnitude > P.PromptDistance + P.PromptReach
+end
+
+-- each opening's watch on the walk away runs while that opening lasts (a later open or a close ends it)
+local opening = 0
+local edge: EdgeSlot.Panel
+local function watchWalk()
+	opening += 1
+	local mine = opening
+	task.spawn(function()
+		while opening == mine do
+			task.wait(P.Tick)
+			if opening == mine and edge.isOpen() and walkedOff() then
 				edge.close()
 			end
 		end
-		task.wait(P.Tick)
+	end)
+end
+edge = EdgeSlot.panel(player, D.EdgeOpenAttribute, D.EdgePresence, P.EdgeSelf, function(on: boolean)
+	panel.Visible = on
+	if on then
+		render()
+		watchWalk()
+	else
+		opening += 1
 	end
 end)
+for _, connection in edge.connections do
+	session:add(connection)
+end
 
-remote.OnClientEvent:Connect(function(action: any)
-	if action == "desk" then
+session:add(remote.OnClientEvent:Connect(function(verb: unknown)
+	if verb == V.Desk then
 		edge.toggle()
 	end
-end)
+end))
+session:add(gui.Destroying:Connect(function()
+	opening += 1
+	session:clean()
+end))

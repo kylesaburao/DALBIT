@@ -12,10 +12,19 @@
 --                             state a HudNames.State (Rest, Lit, Unavailable); icon the icon's state (Lit Primary,
 --                             Rest Secondary, Unavailable Disabled); motion the one the glow runs now: Still unless at
 --                             rest with Breathe or Pulse and reduce off
+--   EdgeDiscRules.hoverable(state, visible, inGame) -> boolean: whether the disc may be (or stay) hovered: not
+--                             Unavailable, its root Visible and in the DataModel (a hidden or removed root gets no
+--                             MouseLeave, so its hover is cleared instead)
 --   EdgeDiscRules.period(motion, breathe, pulse) -> number?: seconds of one glow cycle for a motion (breathe for Breathe,
 --                             pulse for Pulse; nil for Still), with Kit.Display's BreathePeriod and PulsePeriod passed in
+--   EdgeDiscRules.driven(state, hovered, reduce) -> boolean: whether an outside level (EdgeDisc.level) drives the glow
+--                             now: only where a motion would run (at rest, not hovered, reduce off)
+--   EdgeDiscRules.glowAt(level, rest, lit, clear, peak) -> (ring, glow): the main ring's and the glow ring's
+--                             transparency for a level 0..1 (held to 0..1): the ring from `rest` (0) to `lit` (1), the
+--                             glow from `clear` (0) to `peak` (1), with Kit.Display's strengths passed in
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.EdgeDiscRules. Mirror of studio/player/client/EdgeDiscRules.luau in
 -- the project folder.
+local HudLayout = require("./HudLayout")
 local HudNames = require("./HudNames")
 
 local Motion = HudNames.Motion
@@ -48,6 +57,10 @@ function EdgeDiscRules.look(state: HudNames.State, hovered: boolean, motion: Hud
 	return { ring = Ring.Rest, icon = State.Rest, motion = if reduce then Motion.Still else motion }
 end
 
+function EdgeDiscRules.hoverable(state: HudNames.State, visible: boolean, inGame: boolean): boolean
+	return state ~= State.Unavailable and visible and inGame
+end
+
 function EdgeDiscRules.period(motion: HudNames.Motion, breathe: number, pulse: number): number?
 	if motion == Motion.Breathe then
 		return breathe
@@ -55,6 +68,15 @@ function EdgeDiscRules.period(motion: HudNames.Motion, breathe: number, pulse: n
 		return pulse
 	end
 	return nil
+end
+
+function EdgeDiscRules.driven(state: HudNames.State, hovered: boolean, reduce: boolean): boolean
+	return state == State.Rest and not hovered and not reduce
+end
+
+function EdgeDiscRules.glowAt(level: number, rest: number, lit: number, clear: number, peak: number): (number, number)
+	local v = HudLayout.clamp01(level)
+	return rest + (lit - rest) * v, clear + (peak - clear) * v
 end
 
 return table.freeze(EdgeDiscRules)

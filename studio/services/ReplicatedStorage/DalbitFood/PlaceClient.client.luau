@@ -92,8 +92,6 @@ local HudIcons = require(playerFolder:WaitForChild(NAMES.HudIcons)) :: HudIconsT
 
 local P, T, E = Kit.Food.Place, Kit.Food.Table, Kit.Food.Eat
 local D = Kit.Display
--- the world face (HudText.Face.World), held as HudText's Face type: the typed require widens the frozen table's names
-local WORLD: "World" = HudText.Face.World :: "World"
 local remote = folder:WaitForChild(Kit.Food.Menu.RemotesName):WaitForChild(P.Remote) :: RemoteEvent
 local playerGui = player:WaitForChild(NAMES.PlayerGui)
 local CENTRE = 0.5
@@ -124,7 +122,8 @@ local function brassGlass(inst: GuiObject)
 end
 -- an in-world text filling `parent`, one row, centred unless told otherwise
 local function worldWords(parent: Instance, text: string, size: string, role: string, align: Enum.TextXAlignment?)
-	local words = HudText.new("TextLabel", parent, { text = text, size = size, role = role, face = WORLD }) :: TextLabel
+	local words =
+		HudText.new("TextLabel", parent, { text = text, size = size, role = role, face = HudText.Face.World }) :: TextLabel
 	words.Size = UDim2.fromScale(1, 1)
 	words.TextXAlignment = if align ~= nil then align else Enum.TextXAlignment.Center
 	return words
@@ -275,7 +274,7 @@ local function showLabelAt(mat: any, size: any, text: string, pin: boolean?)
 	local studs = P.LabelHeight / D.ChipHeight -- studs per design px
 	local designH = D.ChipHeight + 2 * D.PanelPadding
 	local glyphW = if pin == true then D.IconSmall + D.RowGap else 0
-	local textW = HudText.width(text, HudText.Size.Chip, nil, WORLD)
+	local textW = HudText.width(text, HudText.Size.Chip, nil, HudText.Face.World)
 	local fitW = math.ceil((glyphW + textW + 2 * D.PanelPadding) / D.Unit) * D.Unit
 	local designW = math.max(P.LabelWidth / studs, fitW)
 	local canvas, board, anchor = worldLabel(at, designW * studs, designH * studs, designH, NAMES.Label)
@@ -416,7 +415,7 @@ end
 local function caption(above: Vector3)
 	local studs = P.DiscSize / D.ButtonSize -- studs per design px of the disc
 	local designH = D.LabelHeight
-	local textW = HudText.width(P.WayBackText, HudText.Size.Label, nil, WORLD)
+	local textW = HudText.width(P.WayBackText, HudText.Size.Label, nil, HudText.Face.World)
 	local designW = math.ceil((textW + 2 * D.RowGap) / D.Unit) * D.Unit
 	local drop = P.DiscSize * CENTRE + (D.RowGap + designH * CENTRE) * studs
 	local at = above - Vector3.new(0, drop, 0)

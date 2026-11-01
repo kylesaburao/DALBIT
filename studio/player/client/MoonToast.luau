@@ -6,23 +6,23 @@
 -- shown ToastSeconds; one at a time in order, and none while the staff's banner holds the top of the screen
 -- (MoonRules.push, by SkySync's banner attribute, Kit.MoonPanel.BannerAttribute). Words that aren't text are dropped
 -- with a warning, once per type.
--- The pill is drawn through one seam, a Pills table (`pill(parent, { text, icon?, keep? }) -> { root }`, the shape of
--- the shared HudChips.pill at PillSize Large): MoonToast.standIn is today's glass pill (the Panel plate role, fully
--- round, its words ToastPaddingX from its ends, MoonRules.toastWidth), which draws no glyph and warns once when one is
--- asked for. The pill sets its own Size in px; the toast wraps it in a CanvasGroup inset by the ring's width, so it
--- fades whole without clipping the ring.
+-- The pill is the shared HudChips.pill at PillSize Large, its glyph HudIcons' crescent or gift. It sizes itself to its
+-- words (AutomaticSize X); the toast wraps it in a CanvasGroup as wide as it, inset by the ring's width, so it fades
+-- whole without clipping the ring, and places itself anew whenever that width settles.
 --   MoonToast.new(gui, look, state, V, sync, panelLeft) -> Toast
 --       gui the panel's ScreenGui, look MoonLook's, state MoonHudState's (its HUD scale), V Kit.MoonPanel by name, sync
 --       ReplicatedStorage.SkySync, panelLeft() the open panel's left edge in screen px (nil while closed: MoonPanel.left)
 --   toast.show(words)   queues the server's words (the Toast RemoteEvent's argument)
 --   toast.place()       the toast on screen placed anew (on a rescale, the panel's opening and closing)
---   MoonToast.standIn(look, V) -> Pills   the seam's stand-in pill (V Kit.MoonPanel by name)
 -- Kit.Profile's toast formats (PointsToast, DebitToast, GiftToast) are read from the shared Kit (DalbitShared).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonToast. Mirror of studio/player/client/MoonToast.luau in the
 -- project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local HudChips = require("./HudChips")
+local HudIcons = require("./HudIcons")
+local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 local MoonHudState = require("./MoonHudState")
 local MoonLook = require("./MoonLook")
@@ -44,35 +44,11 @@ export type Toast = {
 	place: () -> (),
 }
 
--- the seam: one pill, its words, its glyph (a MoonToastRules.Icon) and the case its words keep
-export type PillOpts = { text: string, icon: string?, keep: string? }
-export type Pill = { root: GuiObject }
-export type Pills = { pill: (parent: Instance, opts: PillOpts) -> Pill }
-
--- today's glass pill: the Panel plate, fully round, its words ToastPaddingX from its ends; no glyph yet
-function MoonToast.standIn(look: MoonLook.Look, V: any): Pills
-	local warned = false
-	local pills = {} :: Pills
-	function pills.pill(parent: Instance, opts: PillOpts): Pill
-		local icon = opts.icon
-		if icon ~= nil and not warned then
-			warned = true
-			warn(MODULE .. ": the toast's " .. icon .. " glyph waits for the shared pill (HudChips); shown without it")
-		end
-		local keep = opts.keep
-		local w = MoonRules.toastWidth(HudText.width(opts.text, HudText.Size.Chip, keep), V)
-		local sheet = Instance.new("Frame")
-		sheet.Size = UDim2.fromOffset(w, look.chipH)
-		HudText.plate(sheet, HudText.PlateRole.Panel)
-		look.corner(sheet, look.round)
-		local word =
-			HudText.new("TextLabel", sheet, { text = opts.text, role = HudText.Role.Primary, keep = keep }) :: TextLabel
-		word.Size = UDim2.fromScale(1, 1)
-		sheet.Parent = parent
-		return { root = sheet }
-	end
-	return pills
-end
+-- MoonToastRules' glyphs as the drawn icon set's names
+local ICON_NAME: { [string]: string } = table.freeze({
+	[MoonToastRules.Icon.Moon] = HudIcons.Name.moon,
+	[MoonToastRules.Icon.Gift] = HudIcons.Name.gift,
+})
 
 -- Kit.Profile's toast formats as MoonToastRules' patterns, from the shared Kit
 local function toastPatterns(): MoonToastRules.Patterns
@@ -87,20 +63,27 @@ local function toastPatterns(): MoonToastRules.Patterns
 	})
 end
 
--- the pill in a transparent CanvasGroup inset by the ring's width (it clips), so it fades whole
-local function wrap(look: MoonLook.Look, pills: Pills, opts: PillOpts, s: number): CanvasGroup
+-- the pill for `words` in a transparent CanvasGroup as wide as it, inset by the ring's width (it clips), so it fades
+-- whole
+local function wrap(look: MoonLook.Look, words: string, icon: string?, s: number): CanvasGroup
 	local rim = look.ringWidth
 	local p = Instance.new("CanvasGroup")
 	p.Name = MoonNames.Gui.Toast
 	p.AnchorPoint = Vector2.new(0.5, 0)
 	p.BackgroundTransparency = 1
 	p.GroupTransparency = 1
+	p.Size = UDim2.fromOffset(0, 0)
+	p.AutomaticSize = Enum.AutomaticSize.XY
 	look.padAll(p, rim)
 	local scale = Instance.new("UIScale")
 	scale.Scale = s
 	scale.Parent = p
-	local root = pills.pill(p, opts).root
-	p.Size = UDim2.fromOffset(root.Size.X.Offset + 2 * rim, root.Size.Y.Offset + 2 * rim)
+	HudChips.pill(p, {
+		text = words,
+		size = HudNames.PillSize.Large,
+		icon = if icon ~= nil then ICON_NAME[icon] else nil,
+		keep = HudText.Keep.Typed,
+	})
 	return p
 end
 
@@ -115,7 +98,6 @@ function MoonToast.new(
 	local queue = MoonRules.queue()
 	local fade = TweenInfo.new(V.ToastFade, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	local patterns = toastPatterns()
-	local pills = MoonToast.standIn(look, V)
 	local shown: CanvasGroup? = nil -- the toast on screen
 	local warned: { [string]: boolean } = {}
 
@@ -127,14 +109,15 @@ function MoonToast.new(
 			return
 		end
 		local s = state.hudScale
-		local w = p.Size.X.Offset * s
+		local w = p.AbsoluteSize.X -- the wrapper's width on screen, its UIScale applied
 		p.Position = UDim2.fromOffset(MoonRules.toastX(gui.AbsoluteSize.X, w, panelLeft(), s, V), V.ScreenMargin * s)
 	end
 
 	local function play(t: MoonRules.Toast, now: number)
 		task.wait(math.max(0, t.start - now))
-		local opts = { text = t.words, icon = MoonToastRules.iconFor(t.words, patterns), keep = HudText.Keep.Typed }
-		local p = wrap(look, pills, opts, state.hudScale)
+		local p = wrap(look, t.words, MoonToastRules.iconFor(t.words, patterns), state.hudScale)
+		-- the pill's width settles with its layout: placed anew as it does
+		local resized = p:GetPropertyChangedSignal("AbsoluteSize"):Connect(toast.place)
 		p.Parent = gui
 		shown = p
 		toast.place()
@@ -145,6 +128,7 @@ function MoonToast.new(
 		if shown == p then
 			shown = nil
 		end
+		resized:Disconnect()
 		p:Destroy()
 	end
 
