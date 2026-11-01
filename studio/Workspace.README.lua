@@ -3498,9 +3498,13 @@ a black sheet over the whole screen replaces Roblox's default loading
 screen; once ReplicatedStorage.DalbitDisplay and its child Configuration
 Loading arrive (ServerScriptService.DalbitDisplay.Display publishes
 Kit.Display and Kit.Loading there), Kit.Display's black glass lies over it
-and the wordmark fades in: 달빛 over MOONLIGHT, both in Kit.Display's
-LabelFont in LED white, in a centred box MarkHeight (0.3) of the screen's
-height, shrunk to MarkWidth (0.8) of its width on a narrow screen. It sits
+and the wordmark fades in (the HUD spec's panel 18): 달빛 over MOONLIGHT,
+both through HudText in the HUD face (the Hangul in Roblox's built-in
+Korean fallback), in LED white, 달빛 at KoreanTextSize (112) over MOONLIGHT
+at LatinTextSize (48), LineGap (12) apart, px at Kit.Display's
+ReferenceHeight scaled by the viewport's height and shrunk to MarkWidth
+(0.8) of its width on a narrow screen; behind each line a faint glow, the
+same words in the Disabled text role a few px taller. It sits
 above every house GUI (DisplayOrder) and over the topbar's inset. It holds
 until the game is loaded and the local character stands on a floor (the
 floor round the spawn has streamed in) and the wordmark has held at full

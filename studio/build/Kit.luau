@@ -11315,9 +11315,11 @@ Kit.Food.Tipsy = {
 		Grow = 0.35,
 		Ease = 1.5,
 		-- the edge (the HUD spec's panel 17): four bands in the panels' dark glass fading from the screen's edges to
-		-- clear toward its centre, which stays clear and sharp. Per level (1 to #Steps, whenever Tipsy.effects shows
-		-- the Blur): EdgeDepth, a band's depth in px at Kit.Display.ReferenceHeight under the HUD scale, and EdgePeak,
-		-- its opacity at the screen's edge; both step with the level, so each level reads apart from the one before
+		-- clear toward its centre, which stays clear and sharp. From level EdgeFrom (its own gate, apart from the
+		-- camera's Effects.Blur; off under REDUCE MOTION, as MotionEffects.Blur says), per level: EdgeDepth, a band's
+		-- depth in px at Kit.Display.ReferenceHeight under the HUD scale, and EdgePeak, its opacity at the screen's
+		-- edge; both step with the level, so each level reads apart from the one before
+		EdgeFrom = 1,
 		EdgeDepth = { 24, 48, 72, 96 },
 		EdgePeak = { 0.6, 0.75, 0.85, 0.95 },
 		EdgeColor = Kit.Display.Glass,
@@ -11396,6 +11398,7 @@ do
 	local T = Kit.Food.Tipsy
 	local over = #T.Steps
 	assert(#T.Fx.EdgeDepth == over and #T.Fx.EdgePeak == over, "Kit.Food.Tipsy.Fx: an edge depth and peak per level")
+	assert(T.Fx.EdgeFrom >= 1 and T.Fx.EdgeFrom <= over, "Kit.Food.Tipsy.Fx.EdgeFrom: not a level")
 	for i = 1, over do
 		assert(T.Fx.EdgeDepth[i] > 0, "Kit.Food.Tipsy.Fx.EdgeDepth: not positive at level " .. i)
 		local peak = T.Fx.EdgePeak[i]

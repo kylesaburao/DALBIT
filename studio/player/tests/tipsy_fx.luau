@@ -134,11 +134,13 @@ test("approach: eases toward the target, never past it; no ease is instant", fun
 	eq(Fx.approach(0.3, 1, 1 / 60, 0), 1, "no ease")
 end)
 
-test("edge: nil while sober; each level's EdgePeak as a transparency and its EdgeDepth, the top's past it", function()
-	eq(Fx.edge(R, 0), nil, "edge sober")
-	eq(Fx.edgeDepth(R, 0), nil, "depth sober")
+test("edge: nil below EdgeFrom; each level's EdgePeak as a transparency and its EdgeDepth, the top's past it", function()
+	for level = 0, FX.EdgeFrom - 1 do
+		eq(Fx.edge(R, level), nil, "edge at " .. level)
+		eq(Fx.edgeDepth(R, level), nil, "depth at " .. level)
+	end
 	local lastT, lastD = math.huge, 0
-	for level = 1, TOP do
+	for level = FX.EdgeFrom, TOP do
 		local t = Fx.edge(R, level) :: number
 		local d = Fx.edgeDepth(R, level) :: number
 		near(t, 1 - FX.EdgePeak[level], "transparency at " .. level)
@@ -151,15 +153,13 @@ test("edge: nil while sober; each level's EdgePeak as a transparency and its Edg
 	eq(Fx.edgeDepth(R, TOP + 2), FX.EdgeDepth[TOP], "depth past the top")
 end)
 
-test("edge: shown exactly where Tipsy.effects shows the Blur, never under REDUCE MOTION", function()
-	for level = 0, TOP do
-		local shown = Tipsy.effects(R, level, false).Blur
-		eq(shown, level >= E.Blur, "blur at " .. level)
-		eq(Tipsy.effects(R, level, true).Blur, false, "reduce motion at " .. level)
-		if shown then
-			assert(Fx.edge(R, level) ~= nil and Fx.edgeDepth(R, level) ~= nil, "a look at " .. level)
-		end
+test("edge: shown at levels 1 to the top as the spec draws, and REDUCE MOTION's switch (Tipsy.effects at the top)", function()
+	eq(FX.EdgeFrom, 1, "the edge from level 1")
+	for level = 1, TOP do
+		assert(Fx.edge(R, level) ~= nil and Fx.edgeDepth(R, level) ~= nil, "a look at " .. level)
 	end
+	eq(Tipsy.effects(R, TOP, false).Blur, true, "allowed without reduce motion")
+	eq(Tipsy.effects(R, TOP, true).Blur, false, "off under reduce motion")
 end)
 
 test("cheeks: nil while sober, Transparency at the gate, Step deeper each level, within 0..1", function()

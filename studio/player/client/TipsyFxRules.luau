@@ -15,10 +15,10 @@
 --   angles(rules, sway, swirl, t) -> (pitch, yaw, roll)      the camera's turn in radians at time t (seconds) for
 --                                                     amounts sway and swirl (targets' units, eased)
 --   edge(rules, level) -> number?                     the edge bands' transparency at the screen's edge at `level`
---                                                     (one minus Fx.EdgePeak's); nil while sober. Whether the edge
---                                                     shows at all is Tipsy.effects' Blur
+--                                                     (one minus Fx.EdgePeak's); nil below Fx.EdgeFrom. REDUCE
+--                                                     MOTION's switch is the caller's (Tipsy.effects)
 --   edgeDepth(rules, level) -> number?                the edge bands' depth at `level`, px at Kit.Display's
---                                                     ReferenceHeight (Fx.EdgeDepth's); nil while sober
+--                                                     ReferenceHeight (Fx.EdgeDepth's); nil below Fx.EdgeFrom
 --   cheeks(rules, level) -> number?                   each cheek layer's transparency; nil below the Cheeks gate
 local TipsyFxRules = {}
 
@@ -33,6 +33,7 @@ export type Fx = {
 	SwirlRollPeriod: number,
 	Grow: number,
 	Ease: number,
+	EdgeFrom: number,
 	EdgeDepth: { number },
 	EdgePeak: { number },
 }
@@ -87,9 +88,9 @@ local function stepped(gate: number, level: number, top: number, at: number, ste
 	return math.clamp(at - step * (math.min(level, top) - gate), 0, 1)
 end
 
--- the level's entry in a per-level list (levels past the top read the top's); nil while sober
+-- the level's entry in a per-level list (levels past the top read the top's); nil below the edge's gate
 local function perLevel(rules: Rules, list: { number }, level: number): number?
-	if level < 1 then
+	if level < rules.Fx.EdgeFrom then
 		return nil
 	end
 	return list[math.min(math.floor(level), #rules.Steps)]
