@@ -68,3 +68,14 @@ Answers (the user, 2026-10-31, on builder1's door-plate plan, 33-builder1 90fd1e
    Seating). Offline test: a table taken mid-walk leads to a re-pick.
 8. **Booked glow reads (the user, 2026-10-31,** on builder1's pair b29-glow-off and b29-glow-on): keep the
    existing Kit.Light CaseGlow fixture as it is. No new light value.
+
+9. **Bug: RELEASE leaves the booker's table assignment in place (the user, 2026-10-31: "releasing a book
+   room does not clear out the table assignment for the player who booked that room"; logged, unassigned;
+   after 6b3).**
+   Expected: RELEASE (and the booker leaving the server) frees the room and also clears the booker's table
+   assignment for that room's table, so the player is no longer tied to it.
+   To check first: what booking writes for the player (the table assignment through Setting or Seating's
+   claim, Claims, the HostDesk assign) and whether RELEASE undoes each of those writes, not only the door
+   plate, the glow and the NPC keep-out.
+   Owner when assigned: the booking's owner (HostDesk, Claims) with the food owner (Setting) if the
+   assignment lives there.
