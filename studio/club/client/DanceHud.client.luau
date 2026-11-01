@@ -76,14 +76,38 @@ local PAGES = EmotePages.split(
 	HttpService:JSONDecode(c.emotes:GetAttribute(N.Emotes.List) :: string),
 	HttpService:JSONDecode(c.emotes:GetAttribute(N.Emotes.DanceTabs) :: string)
 )
--- any: the pages hold decoded JSON (Emotes.server's List, in the shape EmoteList documents), read as DanceHudRules' Tab
-local TABS = (PAGES :: any) :: { DanceHudRules.Tab }
-local SLICES: { Slice } = {}
-for _, tab in TABS do
-	table.move(tab.slices, 1, #tab.slices, #SLICES + 1, SLICES)
+-- a page's slice (decoded JSON, Emotes.server's List in the shape EmoteList documents) as DanceHudRules' Slice: its
+-- fields, each as published
+local function sliceOf(raw: EmotePages.Slice): Slice
+	return {
+		name = raw.name,
+		group = raw.group,
+		key = raw.key,
+		emote = raw.emote,
+		id = raw.id,
+		pair = raw.pair,
+		pairId = raw.pairId,
+		dance = raw.dance,
+		loop = raw.loop,
+		item = raw.item,
+		price = raw.price,
+	}
 end
--- any: the same decoded JSON, the pair entry as DanceHudRules' Slice
-local PAIR = (EmotePages.pair(PAGES) :: any) :: Slice?
+local TABS: { DanceHudRules.Tab } = {}
+local SLICES: { Slice } = {}
+local sliceByRaw: { [EmotePages.Slice]: Slice } = {}
+for _, page in PAGES do
+	local slices: { Slice } = {}
+	for _, raw in page.slices do
+		local slice = sliceOf(raw)
+		sliceByRaw[raw] = slice
+		table.insert(slices, slice)
+	end
+	table.insert(TABS, { group = page.group, slices = slices })
+	table.move(slices, 1, #slices, #SLICES + 1, SLICES)
+end
+local rawPair = EmotePages.pair(PAGES)
+local PAIR: Slice? = if rawPair ~= nil then sliceByRaw[rawPair] else nil
 
 local function inClub(): boolean
 	return player:GetAttribute(c.inClubAttribute) == true
