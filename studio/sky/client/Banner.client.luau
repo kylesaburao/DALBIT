@@ -17,7 +17,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local N = require("./SkyNames")
-local BannerNames = require("./BannerNames")
 local O = N.Other
 
 local sync = ReplicatedStorage:WaitForChild(N.Inst.SkySync)
@@ -25,7 +24,7 @@ local player = ReplicatedStorage:WaitForChild(O.DalbitPlayer)
 type HudTextApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudText))
 local HudText = require(player:WaitForChild(O.HudText)) :: HudTextApi
 type HudLinesApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudLines))
-local HudLines = require(player:WaitForChild(BannerNames.Module.HudLines)) :: HudLinesApi
+local HudLines = require(player:WaitForChild(O.HudLines)) :: HudLinesApi
 
 -- the Banner Configuration's values (Kit.Atmosphere.Banner), published once
 type BannerValues = {

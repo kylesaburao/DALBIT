@@ -1,15 +1,16 @@
 --!strict
--- The STAFF panel's TELEPORT section and its fade (README section 15): a chip per lift floor lowest first (the Panel's
--- Teleports, labelled by its TeleportLabels: the key and the English name, as the lift HUD shows them), KeyColumns to a
--- row; a chip asks for ("Teleport", its floor key) and lights for nothing. The server fires Request back with ("Fade",
+-- The STAFF panel's TELEPORT section and its fade (README section 15; the HUD spec's 04 Staff): a card-footer action
+-- per lift floor lowest first (the Panel's Teleports, labelled by its TeleportLabels: the key and the English name, as
+-- the lift HUD shows them), two to a row in an equal grid (ui.actions: 2 x 2 for the four floors); an action asks for
+-- ("Teleport", its floor key) and lights for nothing. The server fires Request back with ("Fade",
 -- "Out") once it takes a teleport (from a chip or /tp in chat) and ("Fade", "In") once the character stands on the new
 -- floor: a full-screen black sheet in its own ScreenGui (TeleportFade, over the whole screen and above the panel)
 -- fades in over the Panel's TeleportFadeOut and out over its TeleportFadeIn.
 --   PanelTeleport.new(ui, parent, gui) -> Teleport
 --     ui: PanelUi's kit; parent: the panel's list; gui: the panel's ScreenGui (the fade stands one DisplayOrder above
 --     it, beside it). The fade's ScreenGui is in ui.scope.
---   teleport.refresh()             nothing: no chip follows a state
---   teleport.fade(way)             the fade one way (SkyNames.Fade: Out or In); any other way is ignored
+--   teleport.refresh()             nothing: no action follows a state
+--   teleport.fade(way)             the fade one way (SkyNames.Fade: Out or In); any other way warns and fades nothing
 -- Types: Teleport.
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelTeleport. Mirror of studio/sky/client/PanelTeleport.luau in the
 -- project folder.
@@ -44,14 +45,18 @@ function PanelTeleport.new(ui: PanelUi.Ui, parent: Instance, gui: ScreenGui): Te
 	local v = ui.values
 	local box = ui.section(parent)
 	ui.row(box, PanelUi.WORDS.Teleport)
-	ui.chips(box, PanelUi.split(v.Teleports), v.KeyColumns, N.Request.Teleport, PanelUi.split(v.TeleportLabels))
+	local floors = PanelUi.split(v.Teleports)
+	ui.actions(box, PanelUi.split(v.TeleportLabels), function(index: number)
+		ui.ask(N.Request.Teleport, floors[index])
+	end)
 	local black = sheetOf(ui, gui)
 	local times: { [string]: number } = { [N.Fade.Out] = v.TeleportFadeOut, [N.Fade.In] = v.TeleportFadeIn }
 	return {
-		refresh = function() end, -- no chip here follows a state
+		refresh = function() end, -- no action here follows a state
 		fade = function(way: string)
 			local time = times[way]
 			if time == nil then
+				warn("PanelTeleport: the server fired a fade way that isn't Out or In; no fade: " .. way)
 				return
 			end
 			TweenService:Create(black, TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
