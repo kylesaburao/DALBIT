@@ -22,7 +22,7 @@ checklist in the brief that asked for this run. Then follow this list.
 - Every `execute_luau` call stays short, a few seconds at most, with no long `task.wait` inside. For
   anything that unfolds over minutes (a visit, a set, an NPC evening), install a server-side recorder that
   logs events with timestamps, then read it back with short calls. Do the waiting outside Studio
-  (run_in_background or Monitor), never with inline `sleep` or `pgrep` loops.
+  (run_in_background or Monitor), never with inline `sleep`, `pgrep` loops or foreground `until` loops.
 - Two-player checks use a scripted second participant in Play. The user never runs manual tests.
 - Force rare events from a server script (a visit, an order, a flare-up) rather than waiting for chance.
 - No captures and no look-check unless the brief says the user asked for one.
