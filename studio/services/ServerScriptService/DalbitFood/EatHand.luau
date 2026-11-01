@@ -6,7 +6,8 @@
 -- needs no act), and the scissors are a utensil held with nothing in hand. A lift goes into the hand through ctx.hold, so
 -- EatFood's hook gives held food its bites (Kit.Food.Eat.Bites); a morsel's portion leaves its dish on the first bite.
 --   Pick: an entry (HandRules.lift: whole, or one morsel, spoonful, strip, side or leaf off a dish that stays) or a grill
---     piece (HandRules.grillLift; it leaves the grill as a frozen Piece entry in the hand, HeldFrom its grill ref); a
+--     piece (HandRules.grillLift; it leaves the grill as a frozen Piece entry in the hand, HeldFrom its grill ref;
+--     within Kit.Food.Eat.Reach of the diner, where the grill's at says it lies, else Reach); a
 --     carried lift (a morsel laid on a plate) is the entry itself on the utensil (holdCarried), Held while in hand. A
 --     target someone else holds snaps to the nearest free one like it within Kit.Food.Hand.SnapRadius of it, else the
 --     grab misses (Missed). The entry must be within Kit.Food.Eat.Reach of the diner (HandRules.reaches), else Reach:
@@ -62,6 +63,7 @@ export type HandWorld = {
 	setHeld: (char: Diner, item: string?, kind: string?) -> (),
 	setHand: (char: Diner, utensil: string?, from: string?) -> (),
 	positionOf: (at: any) -> any,
+	distanceTo: (char: Diner, at: any) -> number?, -- studs from the diner's root to a world point, nil without either
 }
 
 export type Rules = {
@@ -151,6 +153,10 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules): HandActs
 		end
 		if g == nil or n == nil then
 			return false, R.Gone -- HandRules.check refuses this as gone first
+		end
+		-- the piece within the diner's reach, as an entry's pick is
+		if not HandRules.reaches(world.distanceTo(char, g.at(key, n)), ctx.cfg.Reach) then
+			return false, R.Reach
 		end
 		local kind = HandRules.grillLift(gf)
 		local piece = g.lift(key, n, world.actor(char))

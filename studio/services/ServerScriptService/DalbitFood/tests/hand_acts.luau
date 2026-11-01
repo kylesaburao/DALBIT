@@ -273,6 +273,13 @@ local function newWorld()
 	function world.positionOf(at)
 		return at
 	end
+	-- a diner with a pos is that far from a point on the line; any other within reach
+	function world.distanceTo(c, at)
+		if c.pos ~= nil then
+			return if at ~= nil then math.abs(at - c.pos) else nil
+		end
+		return 1
+	end
 	function w.entry(recipe, kind, attrs, pos)
 		local e = { attrs = attrs or {}, key = KEY, pos = pos or 0, Name = tostring(w.nextId), Parent = true }
 		w.nextId += 1
@@ -285,6 +292,11 @@ local function newWorld()
 	end
 	-- the grill's hand acts (FoodGrillHand's shape)
 	local grill = {}
+	-- where a piece lies on the line (its `where`, 0 by default)
+	function grill.at(_key, id)
+		local p = w.pieces[id]
+		return if p ~= nil then p.where or 0 else nil
+	end
 	function grill.facts(key, id)
 		local p = w.pieces[id]
 		return if p ~= nil then { side = p.side == true, needsCut = p.needsCut == true, done = p.done == true } else nil
@@ -444,6 +456,20 @@ test("a grill table's diner reaches across the table: a pick at the far side lif
 	me.pos = 0
 	local glass = w.entry("SojuGlass", "Glass", nil, CFG.Reach)
 	eq(w.api.handPick(me, KEY, glass.Name), true, "at the reach's edge")
+end)
+
+test("a grill piece: a member out of reach can't lift it; within reach it lifts", function()
+	local w = newWorld()
+	local me = diner("a")
+	me.pos = 0
+	w.piece(7, { done = true, where = CFG.Reach + 3 })
+	w.piece(8, { done = true, where = CFG.Reach / 2 })
+	local ok, why = w.api.handPick(me, KEY, "slab7", "7")
+	eq(ok, false, "beyond reach")
+	eq(why, R.Reach, "out of reach")
+	eq(w.pieces[7] ~= nil, true, "it stays on the grill")
+	eq(w.api.handPick(me, KEY, "slab8", "8"), true, "within reach")
+	eq(me.HeldKind, I.Piece)
 end)
 
 test("one thing in hand: a second pick is Busy", function()
