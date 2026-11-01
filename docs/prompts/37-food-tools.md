@@ -251,6 +251,9 @@ level from the tipsy area. In the HUD spec's look (brief 36 components, Kit.Disp
 124. **One level wears off in 30 s** without a counted drink (Kit.Food.Tipsy.DecayPeriod 30, was the user's "each 3
      min"): SPINNING to sober in 2 minutes. The indicator's draining ring (answer 119) follows it.
 125. **The build-up stays:** Steps 3, 2, 2, 1 shots, the drink weights and the quick-drink factor unchanged.
+126. **Drinks below TIPSY linger longer** (the user, 2026-11-01, asked because 30 s periods meant drinks more than
+     30 s apart never built up): shots below TIPSY fade after a longer settle, about 90 s, so ordinary paced drinking
+     still builds to TIPSY; each reached level still drops every 30 s, and SPINNING still clears in 2 minutes.
 
 ## Items
 

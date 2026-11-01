@@ -72,21 +72,24 @@ local function config(floors: { string })
 end
 local CFG = config({ "150", "151" })
 
-test("serviceDoors: 150's door in the core's north face, 151's in its west face, each opening out of the core", function()
-	local doors = Lifts.serviceDoors(PLAN, CFG)
-	local lower, main = doors["150"], doors["151"]
-	eq(lower.axis, "y", "the north face's normal runs along plan y")
-	near(lower.face, 164, "the core's north face")
-	eq(lower.inward, 1, "the hall is north of the core")
-	near(lower.a0, 48)
-	near(lower.a1, 56)
-	near(lower.mid, 52)
-	eq(main.axis, "x", "the west face's normal runs along plan x")
-	near(main.face, 44, "the core's west face")
-	eq(main.inward, -1, "the hall (the kitchen) is west of the core")
-	near(main.mid, 156, "between 152 and 160")
-	eq(doors.G, nil, "no door where the lift does not stop")
-end)
+test(
+	"serviceDoors: 150's door in the core's north face, 151's in its west face, each opening out of the core",
+	function()
+		local doors = Lifts.serviceDoors(PLAN, CFG)
+		local lower, main = doors["150"], doors["151"]
+		eq(lower.axis, "y", "the north face's normal runs along plan y")
+		near(lower.face, 164, "the core's north face")
+		eq(lower.inward, 1, "the hall is north of the core")
+		near(lower.a0, 48)
+		near(lower.a1, 56)
+		near(lower.mid, 52)
+		eq(main.axis, "x", "the west face's normal runs along plan x")
+		near(main.face, 44, "the core's west face")
+		eq(main.inward, -1, "the hall (the kitchen) is west of the core")
+		near(main.mid, 156, "between 152 and 160")
+		eq(doors.G, nil, "no door where the lift does not stop")
+	end
+)
 
 test("front and outward: spots in the hall in front of each service door, across plan y and plan x", function()
 	local doors = Lifts.serviceDoors(PLAN, CFG)
@@ -103,16 +106,19 @@ test("front and outward: spots in the hall in front of each service door, across
 	eq(list(Lifts.outward(doors["151"])), "-1,0", "west")
 end)
 
-test("serviceShaft: the car fills SVC_LIFT less the gap; 1-thick door walls on the north and west, 0.4 elsewhere", function()
-	local s = Lifts.serviceShaft(PLAN, CFG)
-	eq(list(s.outer), "46.1,151.1,61.9,161.9", "outer")
-	near(s.inner[1], 47.1, "west door wall 1 thick")
-	near(s.inner[2], 151.5, "south wall 0.4")
-	near(s.inner[3], 61.5, "east wall 0.4")
-	near(s.inner[4], 160.9, "north door wall 1 thick")
-	eq(s.fronts.north and s.fronts.west, true, "the two door faces")
-	eq(s.fronts.east or s.fronts.south, nil, "no door east or south")
-end)
+test(
+	"serviceShaft: the car fills SVC_LIFT less the gap; 1-thick door walls on the north and west, 0.4 elsewhere",
+	function()
+		local s = Lifts.serviceShaft(PLAN, CFG)
+		eq(list(s.outer), "46.1,151.1,61.9,161.9", "outer")
+		near(s.inner[1], 47.1, "west door wall 1 thick")
+		near(s.inner[2], 151.5, "south wall 0.4")
+		near(s.inner[3], 61.5, "east wall 0.4")
+		near(s.inner[4], 160.9, "north door wall 1 thick")
+		eq(s.fronts.north and s.fronts.west, true, "the two door faces")
+		eq(s.fronts.east or s.fronts.south, nil, "no door east or south")
+	end
+)
 
 test("serviceShaft: a door face off the core wall is refused", function()
 	local plan = table.clone(PLAN)
@@ -206,7 +212,11 @@ end)
 
 test("board: through the north door a taken spot moves to the nearest clear grid point", function()
 	local doors, s = Lifts.serviceDoors(PLAN, CFG), Lifts.serviceShaft(PLAN, CFG)
-	eq(spotList(Lifts.board(doors["150"], s, 2, {}, CFG)), spotList(Lifts.cab(doors["150"], s, 2, CFG)), "nobody aboard")
+	eq(
+		spotList(Lifts.board(doors["150"], s, 2, {}, CFG)),
+		spotList(Lifts.cab(doors["150"], s, 2, CFG)),
+		"nobody aboard"
+	)
 	-- a body on the one rider's spot (52, 158.9): the grid's first point 3 clear is 49, 158.9 (55, 158.9 and 52, 155.9
 	-- tie and come later)
 	eq(spotList(Lifts.board(doors["150"], s, 1, { { 52, 158.9 } }, CFG)), "49.0,158.9", "beside the body")
@@ -244,6 +254,15 @@ test("rack: the trays bound for a floor, in slot order", function()
 	eq(#ServiceLift.bound(rack, "151"), 0)
 	eq(ServiceLift.slot(rack, "c"), 3)
 	eq(ServiceLift.slot(rack, "z"), nil)
+end)
+
+test("ticketOf: the ticket whose loaded record holds a tray, by the tray itself", function()
+	local a, b, c = {}, {}, {}
+	local records = { t1 = { tray = a, weld = {} }, t2 = { tray = b, weld = {} } }
+	eq(ServiceLift.ticketOf(records, a), "t1")
+	eq(ServiceLift.ticketOf(records, b), "t2")
+	eq(ServiceLift.ticketOf(records, c), nil, "a tray not aboard")
+	eq(ServiceLift.ticketOf({}, a), nil, "nothing aboard")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

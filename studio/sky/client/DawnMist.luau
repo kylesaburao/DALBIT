@@ -10,6 +10,13 @@
 --                                         -- full, held to hold, smoothly down to 0 by clear; 0 elsewhere
 --   DawnMist.armed(mistNight, nightCount) -- whether the dawn shown is misty: SkySync's MistNight is the night count
 --                                         -- (both numbers)
+--   DawnMist.toward(shown, target, dt, inS, outS)
+--                                         -- the fog shown `dt` seconds on: from `shown` toward `target` at most
+--                                         -- 1/inS a second up and 1/outS down (the rain's fades, Kit.Atmosphere.Rain),
+--                                         -- so a staff cue that moves the sky into or out of the dawn fades the fog
+--                                         -- in or out on the weather's timing; `target` itself with no `shown` (a
+--                                         -- client's first look). The dawn's own rise and clear are slower than
+--                                         -- these, so they pass unchanged
 -- ModuleScript at ReplicatedStorage.DalbitSky.DawnMist. Mirror of studio/sky/client/DawnMist.luau in the project
 -- folder.
 local DawnMist = {}
@@ -43,6 +50,15 @@ end
 
 function DawnMist.armed(mistNight: unknown, nightCount: unknown): boolean
 	return type(mistNight) == "number" and type(nightCount) == "number" and mistNight == nightCount
+end
+
+function DawnMist.toward(shown: number?, target: number, dt: number, inS: number, outS: number): number
+	if shown == nil then
+		return target
+	elseif target > shown then
+		return math.min(target, shown + math.max(dt, 0) / inS)
+	end
+	return math.max(target, shown - math.max(dt, 0) / outS)
 end
 
 return table.freeze(DawnMist)
