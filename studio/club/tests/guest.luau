@@ -3,16 +3,16 @@
 -- and given back), the B2B DJ a guest takes the place of, the waiting spot it takes, the booth's slots through a set
 -- (outside the event and in it, never a fourth body), the hand-back after its tracks, the hand-over point against
 -- B2B.route, and the rail spots against the real Kit and Plan. Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/guest.luau kit
--- The runner passes Kit's source in as `...`, and KitShim (beside this test) loads it with its Roblox stand-ins and
+--     python3 studio/gates/luau_bundle.py studio/club/tests/guest.luau kit studio/npc/tests/kit.luau
+-- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim (beside this test) loads Kit behind those stubs and
 -- gives back studio/build/Plan.luau, the Plan Kit requires. It prints one line per test and ends with the totals; it exits with an error when a test fails. The B2B cfg is the
 -- tests' own (Kit.ClubLife.B2B's shape, not its numbers), so the expectations don't move when Kit is tuned.
 local GuestSet = require("../GuestSet")
 local B2B = require("../B2B")
 local CueClock = require("../CueClock")
 local ClubSpots = require("../../npc/ClubSpots")
-local kitSrc = ...
-local Kit, Plan = require("./KitShim")(kitSrc)
+local kitSrc, stubsHostSrc = ...
+local Kit, Plan = require("./KitShim")(kitSrc, stubsHostSrc)
 
 local passed, failed = 0, {}
 

@@ -1,9 +1,9 @@
 -- Offline tests for the updraft (brief 30: the pure module studio/player/client/UpdraftRules.luau and its names,
 -- UpdraftNames, on the repo's Plan, SkyGardenPlan and Kit.Updraft). Run from the repo root:
---     luau studio/player/tests/updraft.luau -a "$(python3 studio/gates/kit_source.py)"
--- (Kit's source is the argument, loaded by kit_arg.luau beside this file with studio/build/Plan.luau as its Plan). It
--- prints one line per test, the carries' measured peaks and times, and the totals; it exits with an error when a test
--- fails.
+--     python3 studio/gates/luau_bundle.py studio/player/tests/updraft.luau kit studio/npc/tests/kit.luau
+-- (Kit's source and the stubs' host are its arguments, loaded by kit_arg.luau beside this file with
+-- studio/build/Plan.luau as its Plan). It prints one line per test, the carries' measured peaks and times, and the
+-- totals; it exits with an error when a test fails.
 -- The avatar's numbers are the tests' own: Roblox's defaults for an R15 (HipHeight 2 and a 2-stud root, so the root
 -- stands 3 over the feet; a 7.2-stud jump under 196.2 gravity; a 16 walk), the sprint Kit.Player's scale of it.
 local Kit = require("./kit_arg").load(...)

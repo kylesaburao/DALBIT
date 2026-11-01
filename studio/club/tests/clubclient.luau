@@ -1,12 +1,12 @@
 -- Offline tests for the club's small client modules: ClubClientNames (its Kit names against the real Kit), ClubZone
 -- (the club box less the vestibule), ClubWarn (a warning once per reason and detail) and ShakeMath (the camera shake's
 -- numbers). Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/clubclient.luau kit
--- The runner passes Kit's source in as `...`, and KitShim (beside this test) loads it with its Roblox stand-ins.
+--     python3 studio/gates/luau_bundle.py studio/club/tests/clubclient.luau kit studio/npc/tests/kit.luau
+-- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim (beside this test) loads Kit behind those stubs.
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. Boxes, points and
 -- shake values are the tests' own (Kit's shape, not its numbers); points are plain tables with X, Y and Z.
-local kitSrc = ...
-local Kit = require("./KitShim")(kitSrc)
+local kitSrc, stubsHostSrc = ...
+local Kit = require("./KitShim")(kitSrc, stubsHostSrc)
 local N = require("../client/ClubClientNames")
 local ClubZone = require("../client/ClubZone")
 local ClubWarn = require("../client/ClubWarn")
