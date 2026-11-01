@@ -20,7 +20,8 @@
 -- landed clinks or taps (33), Spot ticks. A food or drink Tool that comes into your hand for the first time this session
 -- clinks or taps (a pick-up, 33); a switch plays nothing.
 --   Keys of its own: Kit.Food.Tools.DropKey drops the tool out (11); the gamepad's Use (Kit.Food.Tools.Hotbar.Gamepad)
--- takes a bite or sip (58). B is the hotbar's.
+-- takes a bite or sip (58). B is the hotbar's. Neither acts in photo mode (InputGate, Kit.PhotoMode.Attribute); the
+-- hand client gates its own presses and hover the same way.
 --   The hand's IK lets go of the arm while a gesture plays (pausedUntil); seated or on foot it carries nothing while a
 -- tool is out (holdsTool) and plays only a click's reach: the server's hold pose has the arm.
 --   The pour glow (pourGlow, answers 55, 93): holding a bottle, another diner's held-out glass tool under the cursor that
@@ -55,6 +56,7 @@ local HandIntent = require("./HandIntent")
 local HandOutline = require("./HandOutline")
 local HandScene = require("./HandScene")
 local HandTarget = require("./HandTarget")
+local InputGate = require("./InputGate")
 local Interact = require("./Interact")
 local Scope = require("./Scope")
 local ToolAnim = require("./ToolAnim")
@@ -487,8 +489,8 @@ function HandTools.new(deps: Deps): Tools
 		warn("HandTools: no Enum.KeyCode for Kit.Food.Tools.DropKey or Hotbar.Gamepad.Use: that key does nothing")
 	end
 	deps.session:add(UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
-		if processed then
-			return
+		if not InputGate.reaches(processed, player:GetAttribute(Kit.PhotoMode.Attribute)) then
+			return -- a UI or photo mode has it
 		end
 		if DROP ~= nil and input.KeyCode == DROP then
 			tools.press(nil, nil, I.Backspace)

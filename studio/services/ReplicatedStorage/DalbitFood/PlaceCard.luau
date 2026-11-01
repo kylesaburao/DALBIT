@@ -78,6 +78,7 @@ function PlaceCard.new(playerGui: Instance, kit: any, deps: Deps): Card
 	card.Name = CARD_NAME
 	card.AnchorPoint = Vector2.new(CENTRE, 1)
 	card.Visible = false
+	card.Active = true -- the plate sinks input: a press or hover on it never reaches the hand or a tool behind it
 	HudText.plate(card, HudText.PlateRole.Panel)
 	corner(card, UDim.new(0, D.CornerRadius))
 	card.Parent = gui
