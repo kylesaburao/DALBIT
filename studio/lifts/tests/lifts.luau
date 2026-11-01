@@ -1,4 +1,4 @@
--- Offline tests for the lifts' runtime geometry and ride times (phase 5o: the pure part of studio/lifts/Lifts.luau,
+-- Offline tests for the lifts' runtime geometry and ride times (phase 5o: the pure part of studio/lifts/Lifts.luau, LiftGeometry's,
 -- Lifts.shaft, Lifts.depth, Lifts.cab, Lifts.board, Lifts.front, Lifts.ride, Lifts.aboard, Lifts.doorHold, the hall
 -- call ways Lifts.way and Lifts.toward, and the void net's Lifts.inShaft, Lifts.void and Lifts.nearest). Run from the
 -- repo root:

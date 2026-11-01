@@ -6,7 +6,7 @@
 -- Run from the repo root:
 --     python3 studio/lifts/tests/liftbuild.py
 -- The driver bundles build_mock_test's sources with this chunk; its arguments are the mock's context table and a chunk
--- returning { Lifts, LiftBuild, LiftGui, joints } sources. Prints one line per check, the part counts and the gate's report, and
+-- returning { Lifts, LiftGeometry, Dispatch, LiftBuild, LiftParts, ServiceBuild, LiftGui, LiftNames, joints } sources. Prints one line per check, the part counts and the gate's report, and
 -- errors when a check or the gate fails.
 local ctx, SRC = ...
 local env, methods, requireModule, kit = ctx.env, ctx.methods, ctx.requireModule, ctx.kit
@@ -14,7 +14,8 @@ local srcs = assert(loadstring(SRC))()
 local game = env.game
 local Kit = requireModule(kit.Kit)
 
--- ReplicatedStorage.DalbitLifts.LiftGui as Rojo puts it in the place (studio/lifts/client): LiftBuild requires it
+-- ReplicatedStorage.DalbitLifts.LiftGui and LiftNames as Rojo puts them in the place (studio/lifts/client): LiftBuild
+-- requires both
 local rsLifts = env.Instance.new("Folder")
 rsLifts.Name = Kit.Lifts.Folder
 rsLifts.Parent = methods.GetService(game, "ReplicatedStorage")
@@ -22,6 +23,10 @@ local liftGui = env.Instance.new("ModuleScript")
 liftGui.Name = "LiftGui"
 rawset(liftGui, "__source", srcs.LiftGui)
 liftGui.Parent = rsLifts
+local liftNames = env.Instance.new("ModuleScript")
+liftNames.Name = "LiftNames"
+rawset(liftNames, "__source", srcs.LiftNames)
+liftNames.Parent = rsLifts
 
 -- the services LiftBuild reads: CollectionService's AddTag as tags on the mock's instances
 local CollectionService = { AddTag = function(_, inst, tag)
@@ -33,11 +38,24 @@ local services = { GetService = function(_, name)
 	end
 	return methods.GetService(game, name)
 end }
-local function load(name: string)
-	local f = assert(loadstring(srcs[name], name))
-	-- no script: Lifts returns its pure part
-	setfenv(f, setmetatable({ script = nil, game = services }, { __index = env }))
-	return f()
+-- each module of studio/lifts once, as Roblox requires it; a sibling by its string path ("./LiftGeometry"), any other
+-- module (ReplicatedStorage.DalbitLifts', Kit) as the mock's
+local loaded = {}
+local load
+local function req(m)
+	if type(m) == "string" then
+		return load(assert(string.match(m, "^%./(%w+)$"), "liftbuild: an unknown require path " .. m))
+	end
+	return requireModule(m)
+end
+function load(name: string)
+	if loaded[name] == nil then
+		local f = assert(loadstring(assert(srcs[name], "liftbuild: no source for " .. name), name))
+		-- no script: Lifts returns its pure part
+		setfenv(f, setmetatable({ script = nil, game = services, require = req }, { __index = env }))
+		loaded[name] = f()
+	end
+	return loaded[name]
 end
 local Lifts = load("Lifts")
 local LiftBuild = load("LiftBuild")

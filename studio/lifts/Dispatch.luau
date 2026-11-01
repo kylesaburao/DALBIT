@@ -1,3 +1,4 @@
+--!strict
 -- The lifts' dispatch (phase 5o). Pure Luau: no Roblox API, no waiting, no Instances. One dispatcher runs one bank of
 -- cars (the three doors a lobby's call panel serves). The runtime (ServerScriptService.DalbitLifts) turns the panel,
 -- the HUD and 6a's tickets into the inputs below and acts on the events step returns: it animates the doors, moves the
@@ -97,6 +98,8 @@
 --   Dispatch.lamp(d, floor, dir)           -- the floor's hall call that way: its car's id, "" while lit and
 --                                          -- unassigned, nil when not lit
 --   Dispatch.lit(d, floor, dir?)           -- whether the floor's hall lamp that way (with no dir, either) is lit
+--   Dispatch.State, Dispatch.Event, Dispatch.Door  -- the car states, the events' kinds and the door states (state's
+--                                          -- doors), each keyed by itself (CAR_STATES, EVENTS and DOORS in order)
 -- Every input also advances the cars to its now first, so the events carry the exact time t they happened at. An idle
 -- car leaves (or opens) on the step at or after the input, so inputs made at one instant are all counted first.
 --
@@ -134,6 +137,47 @@ export type Cfg = {
 	arrivalLoadMax: number,
 }
 export type Event = { kind: string, car: string, t: number, [string]: any }
+-- a ride's floors (positions in floors), start time and length
+type Ride = { from: number, to: number, t0: number, duration: number }
+type Car = {
+	id: string,
+	n: number,
+	idx: number,
+	state: string,
+	since: number,
+	deadline: number,
+	doorFrom: number,
+	dir: number,
+	calls: { [number]: boolean },
+	occupied: boolean,
+	players: boolean,
+	pending: boolean,
+	arrived: boolean,
+	openedAt: number,
+	reserved: boolean,
+	cut: boolean,
+	reopens: number,
+	ride: Ride?,
+	holds: { [any]: number },
+	go: boolean,
+	reopened: boolean,
+	plainEnd: number,
+}
+-- a car's stops: its car calls and its locked hall calls by way, each a set of floor positions
+type Stops = { calls: { [number]: boolean }, halls: { [number]: { [number]: boolean } } }
+type Data = {
+	cfg: Cfg,
+	floors: { string },
+	index: { [string]: number },
+	cars: { Car },
+	byId: { [string]: Car },
+	halls: { [number]: { [number]: number } },
+	answered: { [number]: { [number]: number } },
+	out: { Event },
+	t: number,
+	begun: boolean,
+}
+export type Dispatcher = typeof(setmetatable({} :: Data, Dispatch))
 export type State = {
 	floor: string, -- the floor it stands at (a ride's start floor while riding)
 	dir: number, -- 1 up, -1 down, 0 none
@@ -157,33 +201,63 @@ export type State = {
 	held: boolean,
 }
 
+-- the car states and the events, in order; Dispatch.State, Dispatch.Event and Dispatch.Door key each by itself (the door
+-- states a car's state reports: Dispatch.state's doors)
 Dispatch.CAR_STATES = table.freeze({ "Idle", "Opening", "Open", "Closing", "Riding", "Landing" })
 Dispatch.EVENTS = table.freeze({
-	"DoorsOpening", "DoorsOpen", "DoorsClosing", "DoorsClosed", "RideStart", "RideEnd", "CarCallServed", "HallServed",
+	"DoorsOpening",
+	"DoorsOpen",
+	"DoorsClosing",
+	"DoorsClosed",
+	"RideStart",
+	"RideEnd",
+	"CarCallServed",
+	"HallServed",
 	"Strand",
 })
+Dispatch.DOORS = table.freeze({ "Closed", "Opening", "Open", "Closing" })
+
+local function keyed(list: { string }): { [string]: string }
+	local out = {}
+	for _, name in list do
+		out[name] = name
+	end
+	return table.freeze(out)
+end
+local STATE = keyed(Dispatch.CAR_STATES)
+local EVENT = keyed(Dispatch.EVENTS)
+local DOOR = keyed(Dispatch.DOORS)
+Dispatch.State = STATE
+Dispatch.Event = EVENT
+Dispatch.Door = DOOR
 
 -- the rider keep's key among a car's holds
 local KEEP = table.freeze({})
 -- the hall calls' ways, up first (the order calls are placed and served in)
 local WAYS = table.freeze({ 1, -1 })
 
+-- each car state's door state
 local DOORS = table.freeze({
-	Idle = "Closed", Riding = "Closed", Landing = "Closed", Opening = "Opening", Open = "Open", Closing = "Closing",
+	[STATE.Idle] = DOOR.Closed,
+	[STATE.Riding] = DOOR.Closed,
+	[STATE.Landing] = DOOR.Closed,
+	[STATE.Opening] = DOOR.Opening,
+	[STATE.Open] = DOOR.Open,
+	[STATE.Closing] = DOOR.Closing,
 })
 
 local function sign(n: number): number
 	return if n > 0 then 1 elseif n < 0 then -1 else 0
 end
 
-function Dispatch.new(cfg: Cfg, carIds: { string }, homeFloors: { [string]: string })
+function Dispatch.new(cfg: Cfg, carIds: { string }, homeFloors: { [string]: string }): Dispatcher
 	assert(#cfg.floors >= 2, "Dispatch: a bank needs two floors")
 	assert(cfg.dwell > 0 and cfg.doorTime > 0, "Dispatch: dwell and doorTime must be positive")
 	assert(cfg.reopenLimit >= 0, "Dispatch: reopenLimit must not be negative")
 	assert(cfg.strandTimeout > 0, "Dispatch: strandTimeout must be positive")
 	assert(cfg.arrivalLoadMax > 0, "Dispatch: arrivalLoadMax must be positive")
 	assert(#carIds >= 1, "Dispatch: a bank needs a car")
-	local self = setmetatable({
+	local data: Data = {
 		cfg = cfg,
 		floors = cfg.floors,
 		index = {}, -- floor key -> position in floors
@@ -196,8 +270,10 @@ function Dispatch.new(cfg: Cfg, carIds: { string }, homeFloors: { [string]: stri
 		-- its doors begin to close (shown)
 		answered = { [1] = {}, [-1] = {} },
 		out = {}, -- events since the last step
-		t = nil, -- the time the cars have been advanced to
-	}, Dispatch)
+		t = 0, -- the time the cars have been advanced to, once begun (the first input's)
+		begun = false,
+	}
+	local self = setmetatable(data, Dispatch)
 	for i, key in cfg.floors do
 		assert(self.index[key] == nil, "Dispatch: floor listed twice: " .. tostring(key))
 		self.index[key] = i
@@ -205,21 +281,24 @@ function Dispatch.new(cfg: Cfg, carIds: { string }, homeFloors: { [string]: stri
 	for _, a in cfg.floors do
 		for _, b in cfg.floors do
 			if a ~= b then
-				assert(self:_rideBetween(self.index[a], self.index[b]) > 0, "Dispatch: no ride time " .. a .. " to " .. b)
+				assert(
+					self:_rideBetween(self.index[a], self.index[b]) > 0,
+					"Dispatch: no ride time " .. a .. " to " .. b
+				)
 			end
 		end
 	end
 	for n, id in carIds do
 		local home = homeFloors[id]
-		assert(home and self.index[home], "Dispatch: no home floor for car " .. tostring(id))
+		assert(home ~= nil and self.index[home] ~= nil, "Dispatch: no home floor for car " .. tostring(id))
 		assert(self.byId[id] == nil, "Dispatch: car listed twice: " .. tostring(id))
-		local car = {
+		local car: Car = {
 			id = id,
 			n = n, -- index in the bank: the tie-break
 			idx = self.index[home], -- floor position (a ride's start floor while riding)
-			state = "Idle",
+			state = STATE.Idle,
 			since = 0, -- when the state began
-			deadline = nil, -- when the state ends, if it has a timer
+			deadline = math.huge, -- when the state ends (math.huge while it has no timer)
 			doorFrom = 0, -- the fraction open when the door state began
 			dir = 0,
 			calls = {}, -- floor position -> true
@@ -245,7 +324,7 @@ end
 
 -- ---------------------------------------------------------------- helpers
 
-function Dispatch._rideBetween(self, a: number, b: number): number
+function Dispatch._rideBetween(self: Dispatcher, a: number, b: number): number
 	local ride = self.cfg.ride
 	local from, to = self.floors[a], self.floors[b]
 	if type(ride) == "function" then
@@ -254,27 +333,31 @@ function Dispatch._rideBetween(self, a: number, b: number): number
 	return ride[from][to]
 end
 
-function Dispatch._car(self, id: string)
+function Dispatch._car(self: Dispatcher, id: string): Car
 	local car = self.byId[id]
 	assert(car, "Dispatch: unknown car " .. tostring(id))
 	return car
 end
 
-function Dispatch._floor(self, key: string): number
+function Dispatch._floor(self: Dispatcher, key: string): number
 	local i = self.index[key]
 	assert(i, "Dispatch: unknown floor " .. tostring(key))
 	return i
 end
 
-function Dispatch._emit(self, kind: string, car, fields)
-	local e = fields or {}
-	e.kind, e.car, e.t = kind, car.id, self.t
+function Dispatch._emit(self: Dispatcher, kind: string, car: Car, fields: { [string]: any }?)
+	local e: Event = { kind = kind, car = car.id, t = self.t }
+	if fields ~= nil then
+		for key, value in fields do
+			e[key] = value
+		end
+	end
 	table.insert(self.out, e)
 end
 
 -- the car's stops: { calls (its car calls), halls = { [way] = its locked hall calls that way } }, each a set of floor
 -- positions (copies: an estimate may change them)
-function Dispatch._stopsOf(self, car)
+function Dispatch._stopsOf(self: Dispatcher, car: Car): Stops
 	local halls = { [1] = {}, [-1] = {} }
 	for _, way in WAYS do
 		for i, n in self.halls[way] do
@@ -287,17 +370,12 @@ function Dispatch._stopsOf(self, car)
 end
 
 -- whether stops has one at floor position i (a car call, or a hall call either way)
-local function stopAt(stops, i: number): boolean
+local function stopAt(stops: Stops, i: number): boolean
 	return stops.calls[i] or stops.halls[1][i] or stops.halls[-1][i] or false
 end
 
--- whether stops has any stop at all
-local function anyStop(stops): boolean
-	return next(stops.calls) ~= nil or next(stops.halls[1]) ~= nil or next(stops.halls[-1]) ~= nil
-end
-
 -- whether stops has a stop beyond floor position pos going way
-function Dispatch._ahead(self, stops, pos: number, way: number): boolean
+function Dispatch._ahead(self: Dispatcher, stops: Stops, pos: number, way: number): boolean
 	local last = if way > 0 then #self.floors else 1
 	for i = pos + way, last, way do
 		if stopAt(stops, i) then
@@ -309,7 +387,7 @@ end
 
 -- the direction a car going dir takes on answering a hall call that way at pos: the call's, when it has nothing
 -- further its own way (or no way), else its own
-function Dispatch._turn(self, stops, pos: number, dir: number, way: number): number
+function Dispatch._turn(self: Dispatcher, stops: Stops, pos: number, dir: number, way: number): number
 	if dir == 0 or not self:_ahead(stops, pos, dir) then
 		return way
 	end
@@ -320,7 +398,7 @@ end
 -- call or a hall call its way, else the farthest ahead with a hall call against it (it turns there), else the same
 -- behind it (the reversal). A car with no direction takes the way of its nearer stop by ride time, the upper on a tie.
 -- Returns a floor position, or nil with no stops away from pos.
-function Dispatch._nextStop(self, pos: number, dir: number, stops): number?
+function Dispatch._nextStop(self: Dispatcher, pos: number, dir: number, stops: Stops): number?
 	local function scan(way: number): number?
 		local last = if way > 0 then #self.floors else 1
 		local far = nil
@@ -356,7 +434,7 @@ function Dispatch._nextStop(self, pos: number, dir: number, stops): number?
 end
 
 -- whether a hall call either way is locked to the car
-function Dispatch._holdsHall(self, car): boolean
+function Dispatch._holdsHall(self: Dispatcher, car: Car): boolean
 	for _, way in WAYS do
 		for _, n in self.halls[way] do
 			if n == car.n then
@@ -368,24 +446,24 @@ function Dispatch._holdsHall(self, car): boolean
 end
 
 -- whether the car has anything to serve: a car call or a locked hall call
-function Dispatch._busy(self, car): boolean
+function Dispatch._busy(self: Dispatcher, car: Car): boolean
 	return next(car.calls) ~= nil or self:_holdsHall(car)
 end
 
 -- a car with no stop away from its floor forgets its direction, so its next stop is the nearer one
-function Dispatch._rest(self, car)
+function Dispatch._rest(self: Dispatcher, car: Car)
 	if self:_nextStop(car.idx, car.dir, self:_stopsOf(car)) == nil then
 		car.dir = 0
 	end
 end
 
 -- seconds a stop takes from the doors starting to open until the car can leave
-function Dispatch._stopTime(self): number
+function Dispatch._stopTime(self: Dispatcher): number
 	return self.cfg.doorTime + self.cfg.dwell + self.cfg.doorTime
 end
 
 -- the latest time a live hold keeps the car's doors open till, or nil with none live
-function Dispatch._holdEnd(self, car): number?
+function Dispatch._holdEnd(self: Dispatcher, car: Car): number?
 	local last = nil
 	for _, untilT in car.holds do
 		if untilT > self.t and (last == nil or untilT > last) then
@@ -396,17 +474,24 @@ function Dispatch._holdEnd(self, car): number?
 end
 
 -- whether the rider keep is live on the car
-function Dispatch._kept(self, car): boolean
+function Dispatch._kept(self: Dispatcher, car: Car): boolean
 	local untilT = car.holds[KEEP]
 	return untilT ~= nil and untilT > self.t
 end
 
 -- the rider keep begins, if it applies: the car has opened fully at a ride's end with a player aboard, no car call or
 -- locked hall call is left and no rider has overruled; it lasts till cfg.strandTimeout after the doors opened
-function Dispatch._keep(self, car)
+function Dispatch._keep(self: Dispatcher, car: Car)
 	local untilT = car.openedAt + self.cfg.strandTimeout
-	if car.state ~= "Open" or not car.arrived or not car.players or car.go or self:_busy(car)
-		or car.holds[KEEP] ~= nil or untilT <= self.t then
+	if
+		car.state ~= STATE.Open
+		or not car.arrived
+		or not car.players
+		or car.go
+		or self:_busy(car)
+		or car.holds[KEEP] ~= nil
+		or untilT <= self.t
+	then
 		return
 	end
 	car.holds[KEEP] = untilT
@@ -414,25 +499,25 @@ end
 
 -- seconds until the car would start opening its doors at floor position f, with a hall call there way locked to it:
 -- the machine's own routing and serving, simulated through its stops
-function Dispatch._eta(self, car, f: number, way: number): number
+function Dispatch._eta(self: Dispatcher, car: Car, f: number, way: number): number
 	local stops = self:_stopsOf(car)
 	stops.halls[way][f] = true
 	-- the car's position and direction, the time t it next can act there, and whether its doors open there at t
 	local pos, dir, t, opens = car.idx, car.dir, 0, false
 	local state = car.state
 	local hold = self:_holdEnd(car) or -math.huge
-	if state == "Riding" then
-		pos, t, opens = car.ride.to, car.deadline - self.t, true
-	elseif state == "Landing" then
+	if state == STATE.Riding then
+		pos, t, opens = (car.ride :: Ride).to, car.deadline - self.t, true
+	elseif state == STATE.Landing then
 		t, opens = car.deadline - self.t, true
-	elseif state == "Idle" then
+	elseif state == STATE.Idle then
 		opens = stopAt(stops, pos)
 	else
 		-- the doors are already open there (an open or opening car's stay open to its last hold's end): t is when they
 		-- are shut again, and they reopen only for a stop there
-		if state == "Opening" then
+		if state == STATE.Opening then
 			t = math.max(car.deadline + self.cfg.dwell, hold) - self.t + self.cfg.doorTime
-		elseif state == "Open" then
+		elseif state == STATE.Open then
 			t = math.max(car.deadline, hold) - self.t + self.cfg.doorTime
 		else
 			t = car.deadline - self.t
@@ -464,14 +549,14 @@ end
 -- ---------------------------------------------------------------- the machine
 
 -- the doors start opening at floor position car.idx; from is the fraction already open
-function Dispatch._beginOpening(self, car, from: number)
+function Dispatch._beginOpening(self: Dispatcher, car: Car, from: number)
 	local duration = self.cfg.doorTime * (1 - from)
-	car.state, car.since, car.deadline, car.doorFrom = "Opening", self.t, self.t + duration, from
-	self:_emit("DoorsOpening", car, { floor = self.floors[car.idx], from = from, duration = duration })
+	car.state, car.since, car.deadline, car.doorFrom = STATE.Opening, self.t, self.t + duration, from
+	self:_emit(EVENT.DoorsOpening, car, { floor = self.floors[car.idx], from = from, duration = duration })
 end
 
 -- the doors, closing, slide open again from where they are (held till they next begin to close)
-function Dispatch._reopen(self, car)
+function Dispatch._reopen(self: Dispatcher, car: Car)
 	local open = car.doorFrom - (self.t - car.since) / self.cfg.doorTime
 	self:_beginOpening(car, math.clamp(open, 0, 1))
 	car.reopened = true
@@ -479,21 +564,21 @@ end
 
 -- the hall call way at the car's floor is served by it: the lamp goes out, and the car takes the call's way when it has
 -- nothing further its own way
-function Dispatch._answer(self, car, way: number)
+function Dispatch._answer(self: Dispatcher, car: Car, way: number)
 	local i = car.idx
 	self.halls[way][i] = nil
 	self.answered[way][i] = car.n
-	self:_emit("HallServed", car, { floor = self.floors[i], dir = way })
+	self:_emit(EVENT.HallServed, car, { floor = self.floors[i], dir = way })
 	car.dir = self:_turn(self:_stopsOf(car), i, car.dir, way)
 end
 
 -- the car's doors begin to open at its floor: it serves every stop of its own there, its car call and its locked hall
 -- calls either way (up first)
-function Dispatch._serve(self, car)
+function Dispatch._serve(self: Dispatcher, car: Car)
 	local i = car.idx
 	if car.calls[i] then
 		car.calls[i] = nil
-		self:_emit("CarCallServed", car, { floor = self.floors[i] })
+		self:_emit(EVENT.CarCallServed, car, { floor = self.floors[i] })
 	end
 	for _, way in WAYS do
 		if self.halls[way][i] == car.n then
@@ -502,47 +587,51 @@ function Dispatch._serve(self, car)
 	end
 end
 
-function Dispatch._beginRide(self, car, target: number)
+function Dispatch._beginRide(self: Dispatcher, car: Car, target: number)
 	local duration = self:_rideBetween(car.idx, target)
 	car.ride = { from = car.idx, to = target, t0 = self.t, duration = duration }
 	car.dir = sign(target - car.idx)
-	car.state, car.since, car.deadline = "Riding", self.t, self.t + duration
-	self:_emit("RideStart", car, {
-		from = self.floors[car.idx], to = self.floors[target], t0 = self.t, duration = duration, dir = car.dir,
+	car.state, car.since, car.deadline = STATE.Riding, self.t, self.t + duration
+	self:_emit(EVENT.RideStart, car, {
+		from = self.floors[car.idx],
+		to = self.floors[target],
+		t0 = self.t,
+		duration = duration,
+		dir = car.dir,
 	})
 end
 
 -- an idle car with something to serve acts: it opens at its own floor if that is a stop, else rides to the next stop
-function Dispatch._depart(self, car)
+function Dispatch._depart(self: Dispatcher, car: Car)
 	local stops = self:_stopsOf(car)
 	if stopAt(stops, car.idx) then
 		self:_beginOpening(car, 0)
 		self:_serve(car)
 	else
-		self:_beginRide(car, self:_nextStop(car.idx, car.dir, stops))
+		self:_beginRide(car, self:_nextStop(car.idx, car.dir, stops) :: number) -- busy, so it has a stop
 	end
 end
 
 -- a timer of the car's has run out (or, when Idle, it has work), at self.t
-function Dispatch._fire(self, car)
+function Dispatch._fire(self: Dispatcher, car: Car)
 	local cfg = self.cfg
 	local state = car.state
-	if state == "Idle" then
+	if state == STATE.Idle then
 		self:_depart(car)
-	elseif state == "Opening" then
-		car.state, car.since, car.doorFrom = "Open", self.t, 1
+	elseif state == STATE.Opening then
+		car.state, car.since, car.doorFrom = STATE.Open, self.t, 1
 		car.deadline = self.t + (if car.cut then math.min(cfg.dwell, cfg.doorTime) else cfg.dwell)
 		car.plainEnd = car.deadline
 		car.cut = false
 		car.openedAt = self.t
-		self:_emit("DoorsOpen", car, { floor = self.floors[car.idx] })
+		self:_emit(EVENT.DoorsOpen, car, { floor = self.floors[car.idx] })
 		self:_keep(car)
-	elseif state == "Open" then
+	elseif state == STATE.Open then
 		self:_rest(car)
 		-- a keep still on the car ran out with a player aboard: the runtime sets them out
 		if car.holds[KEEP] ~= nil and car.players then
 			car.players = false
-			self:_emit("Strand", car, { floor = self.floors[car.idx] })
+			self:_emit(EVENT.Strand, car, { floor = self.floors[car.idx] })
 		end
 		-- every hold has ended by now (the doors close at the last one's end at the earliest)
 		car.holds, car.reopened, car.arrived = {}, false, false
@@ -551,16 +640,16 @@ function Dispatch._fire(self, car)
 				self.answered[way][car.idx] = nil
 			end
 		end
-		car.state, car.since, car.deadline, car.doorFrom = "Closing", self.t, self.t + cfg.doorTime, 1
-		self:_emit("DoorsClosing", car, { floor = self.floors[car.idx], from = 1, duration = cfg.doorTime })
-	elseif state == "Closing" then
-		car.state, car.since, car.deadline, car.doorFrom, car.reopens = "Idle", self.t, nil, 0, 0
+		car.state, car.since, car.deadline, car.doorFrom = STATE.Closing, self.t, self.t + cfg.doorTime, 1
+		self:_emit(EVENT.DoorsClosing, car, { floor = self.floors[car.idx], from = 1, duration = cfg.doorTime })
+	elseif state == STATE.Closing then
+		car.state, car.since, car.deadline, car.doorFrom, car.reopens = STATE.Idle, self.t, math.huge, 0, 0
 		car.go = false
-		self:_emit("DoorsClosed", car, { floor = self.floors[car.idx] })
+		self:_emit(EVENT.DoorsClosed, car, { floor = self.floors[car.idx] })
 		self:_rest(car)
-	elseif state == "Riding" then
-		car.idx, car.ride = car.ride.to, nil
-		self:_emit("RideEnd", car, { at = self.floors[car.idx] })
+	elseif state == STATE.Riding then
+		car.idx, car.ride = (car.ride :: Ride).to, nil
+		self:_emit(EVENT.RideEnd, car, { at = self.floors[car.idx] })
 		self:_land(car)
 	else -- Landing: loaded, or its time is up
 		self:_land(car)
@@ -569,17 +658,17 @@ end
 
 -- the car at the end of a ride (or of its landing): it opens there once loaded; a reserved car lands shut, idle, its
 -- car call served. Only a car clears its own stops, so the floor it rode to is still one of them.
-function Dispatch._land(self, car)
+function Dispatch._land(self: Dispatcher, car: Car)
 	assert(stopAt(self:_stopsOf(car), car.idx), "Dispatch: a ride ended at a floor that is not its car's stop")
 	if car.reserved then
 		-- a reserved car's stops are its car calls alone (it takes no hall calls)
 		car.pending = false
-		car.state, car.since, car.deadline = "Idle", self.t, nil
+		car.state, car.since, car.deadline = STATE.Idle, self.t, math.huge
 		car.calls[car.idx] = nil
-		self:_emit("CarCallServed", car, { floor = self.floors[car.idx] })
-	elseif car.pending and car.state == "Riding" then
+		self:_emit(EVENT.CarCallServed, car, { floor = self.floors[car.idx] })
+	elseif car.pending and car.state == STATE.Riding then
 		-- the arrival is not ready yet: the doors stay shut, cfg.arrivalLoadMax at most
-		car.state, car.since, car.deadline = "Landing", self.t, self.t + self.cfg.arrivalLoadMax
+		car.state, car.since, car.deadline = STATE.Landing, self.t, self.t + self.cfg.arrivalLoadMax
 	else
 		car.pending = false
 		car.arrived = true
@@ -590,14 +679,14 @@ end
 
 -- when the car's next transition is due: its deadline (an open car's last live hold's end, when that is later); now
 -- for an idle car with work; never for a reserved car that is open (held) or idle with no car call of its own
-function Dispatch._due(self, car): number
-	if car.reserved and (car.state == "Open" or (car.state == "Idle" and next(car.calls) == nil)) then
+function Dispatch._due(self: Dispatcher, car: Car): number
+	if car.reserved and (car.state == STATE.Open or (car.state == STATE.Idle and next(car.calls) == nil)) then
 		return math.huge
 	end
-	if car.state == "Idle" then
+	if car.state == STATE.Idle then
 		return if self:_busy(car) then self.t else math.huge
 	end
-	if car.state == "Open" then
+	if car.state == STATE.Open then
 		return math.max(car.deadline, self:_holdEnd(car) or car.deadline)
 	end
 	return car.deadline
@@ -605,13 +694,17 @@ end
 
 -- the unassigned hall call at floor position f, way: served at once by a car standing there with its doors not shut,
 -- else locked to the cheapest car (or left unassigned with none free). Returns the car's id, or "" when unassigned.
-function Dispatch._placeHall(self, f: number, way: number): string
+function Dispatch._placeHall(self: Dispatcher, f: number, way: number): string
 	for _, car in self.cars do
-		if not car.reserved and not self:_kept(car) and car.idx == f
-			and (car.state == "Open" or car.state == "Opening" or car.state == "Closing") then
-			if car.state == "Open" then
+		if
+			not car.reserved
+			and not self:_kept(car)
+			and car.idx == f
+			and (car.state == STATE.Open or car.state == STATE.Opening or car.state == STATE.Closing)
+		then
+			if car.state == STATE.Open then
 				car.deadline = self.t + self.cfg.dwell
-			elseif car.state == "Closing" then
+			elseif car.state == STATE.Closing then
 				self:_reopen(car)
 			end
 			self:_answer(car, way)
@@ -632,7 +725,7 @@ function Dispatch._placeHall(self, f: number, way: number): string
 end
 
 -- every unassigned hall call looks again for a car
-function Dispatch._assignHalls(self)
+function Dispatch._assignHalls(self: Dispatcher)
 	for _, way in WAYS do
 		for f = 1, #self.floors do
 			if self.halls[way][f] == 0 then
@@ -645,17 +738,17 @@ end
 -- advances to now: fires every transition due by then in time order (the lower car index first on a tie). An idle
 -- car whose work arose at now itself leaves only on a step (final), so inputs made at the same instant (two hall
 -- calls, a row of car calls) all count before it chooses where to go.
-function Dispatch._settle(self, now: number, final: boolean?)
-	assert(self.t == nil or now >= self.t, "Dispatch: time went backwards")
-	if self.t == nil then
-		self.t = now
+function Dispatch._settle(self: Dispatcher, now: number, final: boolean?)
+	assert(not self.begun or now >= self.t, "Dispatch: time went backwards")
+	if not self.begun then
+		self.t, self.begun = now, true
 	end
 	while true do
 		self:_assignHalls()
 		local due, which = math.huge, nil
 		for _, car in self.cars do
 			local at = self:_due(car)
-			if at == now and car.state == "Idle" and not final then
+			if at == now and car.state == STATE.Idle and not final then
 				at = math.huge
 			end
 			if at < due then
@@ -673,7 +766,7 @@ end
 
 -- ---------------------------------------------------------------- inputs
 
-function Dispatch.step(self, now: number): { Event }
+function Dispatch.step(self: Dispatcher, now: number): { Event }
 	self:_settle(now, true)
 	local events = self.out
 	self.out = {}
@@ -681,14 +774,16 @@ function Dispatch.step(self, now: number): { Event }
 end
 
 -- the way dir at floor position f, checked: 1 or -1, and one the floor's panel offers
-function Dispatch._way(self, f: number, dir: number): number
+function Dispatch._way(self: Dispatcher, f: number, dir: number): number
 	assert(dir == 1 or dir == -1, "Dispatch: a hall call's way is 1 or -1, not " .. tostring(dir))
-	assert(if dir > 0 then f < #self.floors else f > 1,
-		"Dispatch: floor " .. self.floors[f] .. " has no hall call " .. (if dir > 0 then "up" else "down"))
+	assert(
+		if dir > 0 then f < #self.floors else f > 1,
+		"Dispatch: floor " .. self.floors[f] .. " has no hall call " .. (if dir > 0 then "up" else "down")
+	)
 	return dir
 end
 
-function Dispatch.hall(self, floor: string, dir: number, now: number): string
+function Dispatch.hall(self: Dispatcher, floor: string, dir: number, now: number): string
 	local f = self:_floor(floor)
 	local way = self:_way(f, dir)
 	self:_settle(now)
@@ -698,15 +793,15 @@ function Dispatch.hall(self, floor: string, dir: number, now: number): string
 	return id
 end
 
-function Dispatch.car(self, id: string, floor: string, now: number)
+function Dispatch.car(self: Dispatcher, id: string, floor: string, now: number)
 	local car, f = self:_car(id), self:_floor(floor)
 	self:_settle(now)
-	local here = car.state ~= "Riding" and car.state ~= "Idle" and car.idx == f
+	local here = car.state ~= STATE.Riding and car.state ~= STATE.Idle and car.idx == f
 	if here then
 		-- the car's own floor: the doors reopen or hold
-		if car.state == "Closing" then
+		if car.state == STATE.Closing then
 			self:_reopen(car)
-		elseif car.state == "Open" then
+		elseif car.state == STATE.Open then
 			car.deadline = self.t + self.cfg.dwell
 		else
 			car.cut = false
@@ -718,64 +813,64 @@ function Dispatch.car(self, id: string, floor: string, now: number)
 	self:_settle(now)
 end
 
-function Dispatch.doorOpen(self, id: string, now: number)
+function Dispatch.doorOpen(self: Dispatcher, id: string, now: number)
 	local car = self:_car(id)
 	self:_settle(now)
 	local state = car.state
-	if state == "Idle" then
+	if state == STATE.Idle then
 		self:_beginOpening(car, 0)
-	elseif state == "Open" then
+	elseif state == STATE.Open then
 		car.deadline = self.t + self.cfg.dwell
-	elseif state == "Closing" then
+	elseif state == STATE.Closing then
 		self:_reopen(car)
-	elseif state == "Opening" then
+	elseif state == STATE.Opening then
 		car.cut = false
 	end
 	self:_settle(now)
 end
 
-function Dispatch.doorClose(self, id: string, now: number)
+function Dispatch.doorClose(self: Dispatcher, id: string, now: number)
 	local car = self:_car(id)
 	self:_settle(now)
 	car.holds[KEEP] = nil
 	if not car.reserved then
-		if car.state == "Open" then
+		if car.state == STATE.Open then
 			car.deadline = math.min(car.deadline, self.t + self.cfg.doorTime)
-		elseif car.state == "Opening" then
+		elseif car.state == STATE.Opening then
 			car.cut = true
 		end
 	end
 	self:_settle(now)
 end
 
-function Dispatch.blocked(self, id: string, now: number)
+function Dispatch.blocked(self: Dispatcher, id: string, now: number)
 	local car = self:_car(id)
 	self:_settle(now)
 	local state = car.state
-	if state == "Closing" then
+	if state == STATE.Closing then
 		if car.reopens < self.cfg.reopenLimit then
 			car.reopens += 1
 			self:_reopen(car)
 		end
-	elseif state == "Open" then
+	elseif state == STATE.Open then
 		-- the dwell restarts; once a rider has overruled, only the cut dwell (never shortening the one running)
 		if car.go then
 			car.deadline = math.max(car.deadline, self.t + math.min(self.cfg.dwell, self.cfg.doorTime))
 		else
 			car.deadline = self.t + self.cfg.dwell
 		end
-	elseif state == "Opening" then
+	elseif state == STATE.Opening then
 		car.cut = false
 	end
 	self:_settle(now)
 end
 
-function Dispatch.summon(self, floor: string, now: number): string?
+function Dispatch.summon(self: Dispatcher, floor: string, now: number): string?
 	local f = self:_floor(floor)
 	self:_settle(now)
 	local best, cost = nil, math.huge
 	for _, car in self.cars do
-		if car.state == "Idle" and not car.reserved and not car.occupied and not self:_busy(car) then
+		if car.state == STATE.Idle and not car.reserved and not car.occupied and not self:_busy(car) then
 			local c = if car.idx == f then 0 else self:_rideBetween(car.idx, f)
 			if c < cost then
 				best, cost = car, c
@@ -789,32 +884,32 @@ function Dispatch.summon(self, floor: string, now: number): string?
 	return best.id
 end
 
-function Dispatch.open(self, id: string, now: number)
+function Dispatch.open(self: Dispatcher, id: string, now: number)
 	local car = self:_car(id)
 	self:_settle(now)
-	if car.state == "Idle" then
+	if car.state == STATE.Idle then
 		self:_beginOpening(car, 0)
 	end
 	self:_settle(now)
 end
 
-function Dispatch.release(self, id: string, now: number)
+function Dispatch.release(self: Dispatcher, id: string, now: number)
 	local car = self:_car(id)
 	self:_settle(now)
 	if car.reserved then
 		car.reserved = false
-		if car.state == "Open" then
+		if car.state == STATE.Open then
 			car.deadline = self.t + self.cfg.dwell
 		end
 	end
 	self:_settle(now)
 end
 
-function Dispatch.occupied(self, id: string, inside: boolean)
+function Dispatch.occupied(self: Dispatcher, id: string, inside: boolean)
 	self:_car(id).occupied = inside
 end
 
-function Dispatch.aboard(self, id: string, players: boolean, now: number)
+function Dispatch.aboard(self: Dispatcher, id: string, players: boolean, now: number)
 	local car = self:_car(id)
 	self:_settle(now)
 	car.players = players
@@ -826,26 +921,28 @@ function Dispatch.aboard(self, id: string, players: boolean, now: number)
 	self:_settle(now)
 end
 
-function Dispatch.loading(self, id: string, pending: boolean, now: number)
+function Dispatch.loading(self: Dispatcher, id: string, pending: boolean, now: number)
 	local car = self:_car(id)
 	self:_settle(now)
 	car.pending = pending
-	if not pending and car.state == "Landing" then
+	if not pending and car.state == STATE.Landing then
 		car.deadline = self.t -- loaded: the doors open now
 	end
 	self:_settle(now)
 end
 
-function Dispatch.hold(self, id: string, key: any, untilT: number, now: number): boolean
+function Dispatch.hold(self: Dispatcher, id: string, key: any, untilT: number, now: number): boolean
 	local car = self:_car(id)
 	self:_settle(now)
 	local state = car.state
-	local taken = not car.go and untilT > self.t and (state == "Opening" or state == "Open" or state == "Closing")
+	local taken = not car.go
+		and untilT > self.t
+		and (state == STATE.Opening or state == STATE.Open or state == STATE.Closing)
 	if taken then
 		car.holds[key] = untilT
-		if state == "Closing" then
+		if state == STATE.Closing then
 			self:_reopen(car)
-		elseif state == "Opening" then
+		elseif state == STATE.Opening then
 			car.cut = false
 		end
 	end
@@ -853,23 +950,23 @@ function Dispatch.hold(self, id: string, key: any, untilT: number, now: number):
 	return taken
 end
 
-function Dispatch.unhold(self, id: string, key: any, now: number)
+function Dispatch.unhold(self: Dispatcher, id: string, key: any, now: number)
 	local car = self:_car(id)
 	self:_settle(now)
 	car.holds[key] = nil
 	self:_settle(now)
 end
 
-function Dispatch.holding(self, id: string, key: any): boolean
+function Dispatch.holding(self: Dispatcher, id: string, key: any): boolean
 	local untilT = self:_car(id).holds[key]
 	return untilT ~= nil and untilT > self.t
 end
 
-function Dispatch.overrule(self, id: string, now: number)
+function Dispatch.overrule(self: Dispatcher, id: string, now: number)
 	local car = self:_car(id)
 	self:_settle(now)
 	car.holds = {}
-	if car.state == "Opening" or car.state == "Open" or car.state == "Closing" then
+	if car.state == STATE.Opening or car.state == STATE.Open or car.state == STATE.Closing then
 		car.go = true
 	end
 	self:_settle(now)
@@ -877,7 +974,7 @@ end
 
 -- ---------------------------------------------------------------- outputs
 
-function Dispatch.lamp(self, floor: string, dir: number): string?
+function Dispatch.lamp(self: Dispatcher, floor: string, dir: number): string?
 	assert(dir == 1 or dir == -1, "Dispatch: a hall call's way is 1 or -1, not " .. tostring(dir))
 	local n = self.halls[dir][self:_floor(floor)]
 	if n == nil then
@@ -886,7 +983,7 @@ function Dispatch.lamp(self, floor: string, dir: number): string?
 	return if n == 0 then "" else self.cars[n].id
 end
 
-function Dispatch.shown(self, floor: string, dir: number): string?
+function Dispatch.shown(self: Dispatcher, floor: string, dir: number): string?
 	local lamp = self:lamp(floor, dir)
 	if lamp ~= nil then
 		return lamp
@@ -895,7 +992,7 @@ function Dispatch.shown(self, floor: string, dir: number): string?
 	return if n then self.cars[n].id else nil
 end
 
-function Dispatch.lit(self, floor: string, dir: number?): boolean
+function Dispatch.lit(self: Dispatcher, floor: string, dir: number?): boolean
 	if dir then
 		return self:lamp(floor, dir) ~= nil
 	end
@@ -903,18 +1000,23 @@ function Dispatch.lit(self, floor: string, dir: number?): boolean
 	return self.halls[1][f] ~= nil or self.halls[-1][f] ~= nil
 end
 
-function Dispatch.state(self, id: string): State
+function Dispatch.state(self: Dispatcher, id: string): State
 	local car = self:_car(id)
 	local doors = DOORS[car.state]
-	local moving = doors == "Opening" or doors == "Closing"
+	local moving = doors == DOOR.Opening or doors == DOOR.Closing
 	local calls = {}
 	for i, key in self.floors do
 		if car.calls[i] then
 			table.insert(calls, key)
 		end
 	end
-	local held = (car.state == "Opening" or car.state == "Open") and (car.reserved or car.reopened
-		or self:_holdEnd(car) ~= nil or (car.state == "Open" and self.t >= car.plainEnd))
+	local held = (car.state == STATE.Opening or car.state == STATE.Open)
+		and (
+			car.reserved
+			or car.reopened
+			or self:_holdEnd(car) ~= nil
+			or (car.state == STATE.Open and self.t >= car.plainEnd)
+		)
 	local ride = car.ride
 	local dir = car.dir
 	if not ride then
@@ -926,13 +1028,13 @@ function Dispatch.state(self, id: string): State
 		floor = self.floors[car.idx],
 		dir = dir,
 		riding = ride ~= nil,
-		loading = car.state == "Landing",
+		loading = car.state == STATE.Landing,
 		from = ride and self.floors[ride.from],
 		to = ride and self.floors[ride.to],
 		t0 = ride and ride.t0,
 		duration = ride and ride.duration,
 		doors = doors,
-		doorT0 = if doors == "Closed" then nil else car.since,
+		doorT0 = if doors == DOOR.Closed then nil else car.since,
 		doorFrom = if moving then car.doorFrom else nil,
 		doorDuration = if moving then car.deadline - car.since else nil,
 		calls = calls,

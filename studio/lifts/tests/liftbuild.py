@@ -3,7 +3,8 @@
 car's checks and the joints gate on Workspace.DalbitLifts.
 
 Bundles build_mock_test.py's sources (its bundle() owns the list) with the test and the sources of studio/lifts/Lifts.luau,
-studio/lifts/LiftBuild.luau, studio/lifts/client/LiftGui.luau (which LiftBuild requires) and studio/gates/joints.luau,
+studio/lifts/LiftBuild.luau and the modules they require (LiftGeometry, Dispatch, LiftParts, ServiceBuild),
+studio/lifts/client/LiftGui.luau and LiftNames.luau (which LiftBuild requires) and studio/gates/joints.luau,
 runs the chunk with luau and exits with its status. Run from the repo root (a few seconds):
     python3 studio/lifts/tests/liftbuild.py
 """
@@ -25,9 +26,11 @@ def source(path):
 def main():
     with open(os.path.join(HERE, "liftbuild.luau"), encoding="utf-8") as f:
         harness = f.read()
-    sources = "return { Lifts = %s, LiftBuild = %s, LiftGui = %s, joints = %s }" % (
-        source("studio/lifts/Lifts.luau"), source("studio/lifts/LiftBuild.luau"),
-        source("studio/lifts/client/LiftGui.luau"), source("studio/gates/joints.luau"))
+    paths = {name: "studio/lifts/" + name + ".luau"
+             for name in ("Lifts", "LiftGeometry", "Dispatch", "LiftBuild", "LiftParts", "ServiceBuild")}
+    paths.update({name: "studio/lifts/client/" + name + ".luau" for name in ("LiftGui", "LiftNames")})
+    paths["joints"] = "studio/gates/joints.luau"
+    sources = "return { %s }" % ", ".join("%s = %s" % (name, source(path)) for name, path in paths.items())
     # -O2: the gate's geometry is heavy for the default build
     return bmt.run(bmt.bundle({"harness": harness, "gate": sources}), ["-O2"])
 

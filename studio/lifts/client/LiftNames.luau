@@ -1,0 +1,286 @@
+--!strict
+-- The lifts' names (README section on the lifts; ServerScriptService.DalbitLifts.Lifts' header has the contract): every
+-- string the DalbitLifts scripts use as a name for something the system makes, publishes or finds, so no lift script
+-- writes one as a literal. Pure Luau, no Roblox API: the server (ServerScriptService.DalbitLifts), the client
+-- (LiftClient) and the offline tests (studio/lifts/tests/liftnames.luau) read one table. Kit.Lifts keeps the names it
+-- already owns (Folder, CarName, DoorName, the tags, PlayerAttribute, HeldAttribute, HallsName, Ways).
+--   LiftNames.Module.<m>   -- the modules and the folders they are found in (another system's where the lifts read it:
+--                          -- DalbitBuild.Kit, DalbitPlayer.HudText, DalbitDisplay)
+--   LiftNames.Inst.<i>     -- instances found or made by name: ReplicatedStorage.DalbitLifts' Config, Cars and
+--                          -- LiftRequest, Workspace.Dalbit.Building, a core's Doors model, the HUD's frames
+--   LiftNames.Class.<c>    -- Roblox class names the scripts find children by or test with IsA
+--   LiftNames.Attr.<a>     -- attributes: a car state's (Cars.<car>), a leaf's, a display's, a call panel's and LED's
+--   LiftNames.Config.<c>   -- Config's attributes (Kit.Lifts' entries by their names, and HeldOff, HeldLit)
+--   LiftNames.Published    -- the Kit.Lifts entries Config carries by their own names, in order
+--   LiftNames.Prefix.<p>   -- the prefixes of names built per floor, way or key
+--   LiftNames.Suffix.<s>   -- the suffixes of names built from another name
+--   LiftNames.Action.<a>   -- LiftRequest's actions
+--   LiftNames.Door.<d>     -- the door states a car state's DoorState carries (Dispatch.Door's, which owns them)
+--   LiftNames.Part.<p>     -- the parts and GUI objects LiftBuild makes (decor and fittings included)
+--   LiftNames.Look.<k>     -- Kit.Display's entries the client reads from ReplicatedStorage.DalbitDisplay
+--   LiftNames.Role.<r>, LiftNames.Size.<s>  -- HudText's text roles and sizes the HUD uses
+--   LiftNames.Bind.<b>     -- the rumble's render step bindings
+--   LiftNames.Kit.<k>      -- Kit keys the build passes by name (Kit.light's)
+--   LiftNames.Separator    -- what joins a list attribute's keys (Floors, Calls, Halls, LiftServes)
+-- ModuleScript at ReplicatedStorage.DalbitLifts.LiftNames. Mirror of studio/lifts/client/LiftNames.luau in the project
+-- folder.
+local LiftNames = {}
+
+LiftNames.Module = table.freeze({
+	Names = "LiftNames",
+	Gui = "LiftGui",
+	Rumble = "Rumble",
+	Build = "DalbitBuild",
+	Kit = "Kit",
+	Player = "DalbitPlayer",
+	HudText = "HudText",
+	Display = "DalbitDisplay",
+})
+
+LiftNames.Inst = table.freeze({
+	Config = "Config",
+	Cars = "Cars",
+	Request = "LiftRequest",
+	Dalbit = "Dalbit",
+	Building = "Building",
+	Doors = "Doors",
+	PlayerGui = "PlayerGui",
+	Hud = "LiftHud",
+	Panel = "Panel",
+	Title = "Title",
+	Floor = "Floor",
+	Loading = "Loading",
+	Arrow = "Arrow",
+	Floors = "Floors",
+	DoorRow = "Doors",
+	Open = "Open",
+	Close = "Close",
+	Up = "Up",
+	Down = "Down",
+	Symbol = "Symbol",
+	Number = "Number",
+	En = "En",
+})
+
+LiftNames.Class = table.freeze({
+	Humanoid = "Humanoid",
+	BasePart = "BasePart",
+	Model = "Model",
+	Frame = "Frame",
+	TextLabel = "TextLabel",
+	TextButton = "TextButton",
+	SurfaceGui = "SurfaceGui",
+	ProximityPrompt = "ProximityPrompt",
+})
+
+LiftNames.Attr = table.freeze({
+	-- a car state's (ReplicatedStorage.DalbitLifts.Cars.<car>)
+	Bank = "Bank",
+	Number = "Number",
+	Floors = "Floors",
+	Floor = "Floor",
+	Dir = "Dir",
+	Riding = "Riding",
+	RideFrom = "RideFrom",
+	RideTo = "RideTo",
+	RideT0 = "RideT0",
+	RideDuration = "RideDuration",
+	Ride = "Ride",
+	Loading = "Loading",
+	DoorState = "DoorState",
+	DoorT0 = "DoorT0",
+	DoorFrom = "DoorFrom",
+	DoorDuration = "DoorDuration",
+	Calls = "Calls",
+	-- a leaf's, a held strip's, a display's
+	LiftCar = "LiftCar",
+	LiftFloor = "LiftFloor",
+	LiftSlide = "LiftSlide",
+	LiftShut = "LiftShut",
+	LiftServes = "LiftServes",
+	FloorUnit = "FloorUnit",
+	Halls = "Halls",
+	-- a call panel's and its LED's, an LED line's
+	LiftBank = "LiftBank",
+	Lit = "Lit",
+	Hall = "Hall",
+})
+
+LiftNames.Config = table.freeze({
+	Floors = "Floors",
+	LeafTag = "LeafTag",
+	DisplayTag = "DisplayTag",
+	CallTag = "CallTag",
+	PlayerAttribute = "PlayerAttribute",
+	RideFar = "RideFar",
+	HeldAttribute = "HeldAttribute",
+	HeldTag = "HeldTag",
+	HeldPulse = "HeldPulse",
+	InvertStates = "InvertStates",
+	CallLedTag = "CallLedTag",
+	HallsName = "HallsName",
+	LoadQuiet = "LoadQuiet",
+	LoadQuietMost = "LoadQuietMost",
+	HeldOff = "HeldOff",
+	HeldLit = "HeldLit",
+	-- Kit.Lifts.Hud's and Kit.Lifts.Rumble's entries the client reads by name
+	DisplayOrder = "DisplayOrder",
+	LoadingText = "LoadingText",
+	ReduceMotion = "ReduceMotion",
+})
+
+local C = LiftNames.Config
+LiftNames.Published = table.freeze({
+	C.LeafTag,
+	C.DisplayTag,
+	C.CallTag,
+	C.PlayerAttribute,
+	C.RideFar,
+	C.HeldAttribute,
+	C.HeldTag,
+	C.HeldPulse,
+	C.InvertStates,
+	C.CallLedTag,
+	C.HallsName,
+	C.LoadQuiet,
+	C.LoadQuietMost,
+})
+
+LiftNames.Prefix = table.freeze({
+	Number = "N_", -- Config's floor counter numbers, N_<key>
+	Ko = "Ko_", -- and its names
+	En = "En_",
+	Landing = "Landing_", -- a landing's model, Landing_<floor>
+	Prompt = "Prompt_", -- a call panel's prompt attachment, Prompt_<way>
+	Row = "Row_", -- a directory board's row, Row_<key>
+	FloorButton = "Floor_", -- the HUD's floor button, Floor_<key>
+	TextRole = "Text", -- Kit.Display's text role colours, Text<Role> and Text<Role>Transparency
+})
+
+LiftNames.Suffix = table.freeze({
+	Transparency = "Transparency", -- Text<Role>Transparency
+	Glass = "Glass", -- a display's or a directory's faceplate, <name>Glass
+	Bezel = "Bezel", -- a faceplate's bezel, <name>Bezel
+})
+
+LiftNames.Action = table.freeze({
+	Floor = "Floor",
+	Open = "Open",
+	Close = "Close",
+	Loaded = "Loaded",
+})
+
+LiftNames.Door = table.freeze({
+	Closed = "Closed",
+	Opening = "Opening",
+	Open = "Open",
+	Closing = "Closing",
+})
+
+LiftNames.Part = table.freeze({
+	-- a car
+	CarFloor = "CarFloor",
+	CarSill = "CarSill",
+	CarJamb = "CarJamb",
+	CarHead = "CarHead",
+	CarWall = "CarWall",
+	CarBack = "CarBack",
+	CarCeiling = "CarCeiling",
+	CarDiffuser = "CarDiffuser",
+	DiffuserFrame = "DiffuserFrame",
+	Handrail = "Handrail",
+	CarPanel = "CarPanel",
+	CarDisplay = "CarDisplay",
+	HeldStrip = "HeldStrip",
+	CarDoor = "CarDoor",
+	Cab = "Cab",
+	Hum = "Hum",
+	Chime = "Chime",
+	-- the service car's own
+	FloorRib = "FloorRib",
+	GateRib = "GateRib",
+	Bumper = "Bumper",
+	Lamp = "Lamp",
+	LampCage = "LampCage",
+	RackShelf = "RackShelf",
+	RackLip = "RackLip",
+	RackPost = "RackPost",
+	RackCaster = "RackCaster",
+	RackSlot = "RackSlot",
+	BlanketHook = "BlanketHook",
+	Blanket = "Blanket",
+	BlanketFold = "BlanketFold",
+	BlanketQuilt = "BlanketQuilt",
+	-- a landing
+	CallPanel = "CallPanel",
+	CallLed = "CallLed",
+	Display = "Display",
+	Directory = "Directory",
+	-- a button
+	ButtonRing = "ButtonRing",
+	Button = "Button",
+	Mark = "Mark",
+	Dot = "Dot",
+	-- a display's and an LED's SurfaceGui
+	Field = "Field",
+	Car = "Car",
+	CarUnit = "CarUnit",
+	Rule = "Rule",
+	ArrowBox = "ArrowBox",
+	Arrow = "Arrow",
+	Number = "Number",
+	Unit = "Unit",
+	Name = "Name",
+	-- a directory board's
+	Title = "Title",
+	Here = "Here",
+	Key = "Key",
+	Venues = "Venues",
+})
+
+LiftNames.Look = table.freeze({
+	ArrowGlide = "ArrowGlide",
+	ArrowPeriod = "ArrowPeriod",
+	Led = "Led",
+	InvertInk = "InvertInk",
+	InvertField = "InvertField",
+	InvertFade = "InvertFade",
+	RingWidth = "RingWidth",
+	GlyphWeight = "GlyphWeight",
+	Glass = "Glass",
+	GlassTransparency = "GlassTransparency",
+	GlassEdge = "GlassEdge",
+	GlassEdgeTransparency = "GlassEdgeTransparency",
+	CornerRadius = "CornerRadius",
+	Button = "Button",
+	ButtonTransparency = "ButtonTransparency",
+	Ring = "Ring",
+	RingLit = "RingLit",
+	RingTransparency = "RingTransparency",
+	ReferenceHeight = "ReferenceHeight",
+	TextPrimary = "TextPrimary",
+	TextPrimaryTransparency = "TextPrimaryTransparency",
+})
+
+LiftNames.Role = table.freeze({
+	Primary = "Primary",
+	Secondary = "Secondary",
+})
+
+LiftNames.Size = table.freeze({
+	Title = "Title",
+	Chip = "Chip",
+})
+
+LiftNames.Bind = table.freeze({
+	Undo = "LiftRumbleUndo",
+	Shake = "LiftRumble",
+})
+
+LiftNames.Kit = table.freeze({
+	Light = "LiftCar", -- Kit.Light.LiftCar, the cab's light (Kit.light)
+})
+
+LiftNames.Separator = ","
+
+return table.freeze(LiftNames)
