@@ -51,9 +51,11 @@ user asks the director to stop, or before the session ends or compacts.
   user's yes was conditional on that cause). Now on the Kit test fix and ClubNames callers.
 - **b5:** b5-34 (brief 34, bug 8's panel) on main at 8e9f773c after its TestPlace5 Play run (7/7 pass, a new
   Sonnet playtest agent), full suite 114/114, gate pass. Now on section-4 branches.
-- **b2 (brief 31):** 6b3-b2 at e77093e5 (jobsany, main, Soban fix, FoodMeat 2→0; targeted suites 68/0; gate RATCHET
-  DOWN ONLY) is on TestPlace2. Next: its Play run alongside the full suite → fixes → main → 6b3-F turn. b6-cq
-  (with kit4) gated at f91c5097, waits for its turn after b2's.
+- **b2 (brief 31):** 6b3-b2 on main at c305a18e (hand and IK arm, pick-up at tables, trays, grill clock, tablets,
+  per-table isolation; second TestPlace2 Play run passed; full suite 162/0; mock 5 same). **6b3-F MOONLIGHT turn
+  RELEASED to b2** (F3 shot glasses, +352 parts, Building only; expected diff at 946cac14 checked by the director: 53
+  commits, none missing). Then b6's turn, then the combined Play run, then the publish-ready notification.
+  Deferred: tablets at the Soban and eight grill tables show MENU (no number plate; a build change).
 - **Brief 31 (the priority; the user wants MOONLIGHT publish-ready, with our Play runs kept):** b2's 6b3-b2 at 8492803b
   (P1 merged; not on main, not played; TestPlace2 still at fcfd84dd; b2.md "Next integration pass"). Next integration pass: b1's LifeJobs fix 31-b1-jobsany 640dc7fa, main 08a469d7 or later, the Soban
   setting fix (BuildNames.GrillTables.SobanSetting) and FoodMeat's two FromName lines; then the gate, a downward
