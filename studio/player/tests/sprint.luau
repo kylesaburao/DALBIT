@@ -1,9 +1,9 @@
 -- Offline tests for the local player's WalkSpeed rule (the pure module studio/player/client/SprintRules.luau, with the
 -- tipsy walk speed from studio/player/client/Tipsy.luau on the repo's Kit; contract C5,
 -- docs/detail-notes/6b/6b3-c5-tipsy.md). Run from the repo root:
---     luau studio/player/tests/sprint.luau -a "$(python3 studio/gates/kit_source.py)"
--- (Kit's source is the argument, loaded by kit_arg.luau beside this file). It prints one line per test and the totals;
--- it exits with an error when a test fails. Every expectation is derived from Kit's values.
+--     python3 studio/gates/luau_bundle.py studio/player/tests/sprint.luau kit studio/npc/tests/kit.luau
+-- (Kit's source and the stubs' host are its arguments, loaded by kit_arg.luau beside this file). It prints one line
+-- per test and the totals; it exits with an error when a test fails. Every expectation is derived from Kit's values.
 local Kit = require("./kit_arg").load(...)
 local Tipsy = require("../client/Tipsy")
 local SprintRules = require("../client/SprintRules")
