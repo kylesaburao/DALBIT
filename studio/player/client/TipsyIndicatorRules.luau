@@ -16,9 +16,6 @@
 --   TipsyIndicatorRules.dotLit(i, level) -> whether level dot i is lit (one per whole level reached).
 --   TipsyIndicatorRules.brighten(old, new, reduceMotion) -> whether a change of level brightens the indicator: a dot
 --     lit or gone out, never under reduce motion.
---   TipsyIndicatorRules.levelAmount(level, progress, top) -> a meter amount from whole levels: the level's band of the
---     ring (each level 1 / top of it), draining from its top (progress 1) to its bottom (progress 0); 0 sober. The
---     indicator's stand-in until the tipsy area's continuous meter lands; it cannot show shots below TIPSY.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.TipsyIndicatorRules. Mirror of
 -- studio/player/client/TipsyIndicatorRules.luau in the project folder.
 local TipsyIndicatorRules = {}
@@ -99,13 +96,6 @@ end
 
 function TipsyIndicatorRules.brighten(old: number, new: number, reduceMotion: boolean): boolean
 	return old ~= new and not reduceMotion
-end
-
-function TipsyIndicatorRules.levelAmount(level: number, progress: number, top: number): number
-	if level <= 0 or top <= 0 then
-		return 0
-	end
-	return math.clamp((math.min(level, top) - 1 + math.clamp(progress, 0, 1)) / top, 0, 1)
 end
 
 return table.freeze(TipsyIndicatorRules)

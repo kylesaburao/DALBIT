@@ -18,8 +18,8 @@
 -- player attribute Kit.Food.Tipsy.ReduceMotion). Not interactive: nothing in it takes input, and it has no label.
 -- Hidden in photo mode like every HUD: photo mode turns its ScreenGui off with the rest (PhotoRules.hold), so this script
 -- never sets the gui's Enabled; it pauses its frame step while Kit.PhotoMode.Attribute is set on the LocalPlayer.
--- Data: ReplicatedStorage.DalbitPlayer.TipsyClient (the tipsy area's): level() and changed() for the dots, and the
--- meter (`meter` below: amount() and activeChanged()).
+-- Data: ReplicatedStorage.DalbitPlayer.TipsyClient (the tipsy area's): level() and changed() for the dots, amount()
+-- (the meter, 0 sober to 1 at SPINNING) for the ring and activeChanged() for its showing.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.TipsyIndicator. Mirror of
 -- studio/player/client/TipsyIndicator.client.luau in the project folder.
 local Players = game:GetService("Players")
@@ -61,31 +61,6 @@ local FADE = TweenInfo.new(IND.Fade)
 local EASE = TweenInfo.new(IND.BrightenEase)
 local REST, LIT, OFF = HudText.Role.Secondary, HudText.Role.Primary, HudText.Role.Disabled
 local CENTRE = Vector2.new(0.5, 0.5)
-
--- ---------------------------------------------------------------- the meter
--- The tipsy meter: amount() 0 sober to 1 at SPINNING's full shots (per-frame safe), and activeChanged(fn), fn(true) at
--- the first counted drink and fn(false) when the shots clear, not called on subscribing. TipsyClient's amount and
--- activeChanged (the tipsy area's) are not on main yet; until they are, a stand-in from whole levels
--- (TipsyIndicatorRules.levelAmount) shows TIPSY and up but not the shots below it.
-type Meter = {
-	amount: () -> number,
-	activeChanged: (fn: (active: boolean) -> ()) -> () -> (),
-}
-local standIn: Meter = {
-	amount = function(): number
-		return Rules.levelAmount(TipsyClient.level(), TipsyClient.decayProgress(), TOP)
-	end,
-	activeChanged = function(fn: (active: boolean) -> ()): () -> ()
-		local last = TipsyClient.level() > 0
-		return TipsyClient.changed(function(level: number)
-			if (level > 0) ~= last then
-				last = level > 0
-				fn(last)
-			end
-		end)
-	end,
-}
-local meter: Meter = standIn -- TipsyClient once it carries amount and activeChanged
 
 -- ---------------------------------------------------------------- the drawing
 local player = Players.LocalPlayer
@@ -186,7 +161,7 @@ local step: RBXScriptConnection? = nil
 
 -- the ring at the meter's amount: only the bars between the old and new count change
 local function sample()
-	local n = Rules.lit(meter.amount(), SEGMENTS)
+	local n = Rules.lit(TipsyClient.amount(), SEGMENTS)
 	if n == shown then
 		return
 	end
@@ -263,7 +238,7 @@ end
 
 -- ---------------------------------------------------------------- wiring
 local ends: { () -> () } = {
-	meter.activeChanged(show),
+	TipsyClient.activeChanged(show),
 	TipsyClient.changed(onLevel),
 }
 local connections: { RBXScriptConnection } = {
@@ -291,6 +266,6 @@ table.insert(connections, script.Destroying:Connect(stop))
 
 place()
 paintDots()
-if meter.amount() > 0 then
+if TipsyClient.amount() > 0 then
 	show(true)
 end
