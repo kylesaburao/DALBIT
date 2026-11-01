@@ -2,8 +2,10 @@
 -- The DESK panel (brief 29; 6c-design decision 33): the host desk tablet's list of the private rooms, on each client,
 -- drawn to the HUD spec's host desk panel (docs/ui-spec/moonlight-hud/docs/panels/13-party-and-desk.md) with the shared
 -- HUD components (HudChips, HudIcons, HudLines; docs/detail-notes/36/hud-components.md). The server's Verbs.Desk, sent when a player who is not the player host presses the desk tablet's DESK
--- prompt (HostDesk), opens it, and again closes it; it also closes when the player walks off past the prompt's reach
--- (PromptDistance + PromptReach from the desk point, checked each Tick while it is open) and when another edge panel
+-- prompt (HostDesk), opens it, and again closes it; it also closes when the player walks off: as it opens, where the
+-- player is already past the prompt's reach (PromptDistance + PromptReach from the desk point, or no body or desk), and
+-- while it is open, when the DESK prompt (Kit.Party.DeskPrompt, in the desk point) hides on this client, past its
+-- MaxActivationDistance (PromptDistance) or with every prompt off (photo mode); and when another edge panel
 -- opens (EdgeSlot.panel under Kit.Party.EdgeSelf: one panel at a time, so it has no close button). It stands where the
 -- MENU panel does: centred on the right, clear of the column of edge discs (SettingsRules.panel).
 -- One glass plate PanelWidth wide (the Panel plate role), PanelPadding inside: the title PRIVATE ROOMS, HudLines' rule,
@@ -14,8 +16,8 @@
 -- ring after HudChips.state draws the Unavailable look (each render redraws the state first). BOOK sends
 -- (Verbs.Book, id), RELEASE Verbs.Release; the rows follow the server's Configuration
 -- ReplicatedStorage.DalbitFood.<Kit.Party.RoomsConfig> (<id>: the booker's name, <id>By: their UserId).
--- Lifetimes: every connection is in `session`, ended when the panel's GUI goes; a row action's press connection is on
--- its own button and goes with the GUI.
+-- Lifetimes: every connection is in `session`, ended when the panel's GUI goes; the open panel's watch on the DESK prompt
+-- in `openScope`, ended when it closes; a row action's press connection is on its own button and goes with the GUI.
 -- Values: Kit.Party, Kit.Display. Names: PartyNames, HudNames, HudIcons.Name.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitNpcs.DeskPanel. Mirror of studio/npc/client/DeskPanel.client.luau
 -- in the project folder.
@@ -227,36 +229,40 @@ watchCamera()
 
 -- ---------------------------------------------------------------- open and close
 -- the desk point (HostDesk's tagged Attachment)
-local function deskAt(): Vector3?
+local function deskPoint(): Attachment?
 	for _, at in CollectionService:GetTagged(P.DeskTag) do
 		if at:IsA("Attachment") and at:IsDescendantOf(workspace) then
-			return at.WorldPosition
+			return at
 		end
 	end
 	return nil
 end
 -- whether the player is past the prompt's reach of the desk point (or has no body, or there is no desk)
-local function walkedOff(): boolean
+local function walkedOff(at: Attachment?): boolean
 	local character = player.Character
 	local root = if character ~= nil then character.PrimaryPart else nil
-	local at = deskAt()
-	return root == nil or at == nil or (root.Position - at).Magnitude > P.PromptDistance + P.PromptReach
+	return root == nil or at == nil or (root.Position - at.WorldPosition).Magnitude > P.PromptDistance + P.PromptReach
 end
 
--- each opening's watch on the walk away runs while that opening lasts (a later open or a close ends it)
-local opening = 0
+-- the open panel's watch on the walk away: the DESK prompt hiding closes it (ended when the panel closes)
+local openScope = Scope.new()
+session:add(openScope)
 local edge: EdgeSlot.Panel
 local function watchWalk()
-	opening += 1
-	local mine = opening
-	task.spawn(function()
-		while opening == mine do
-			task.wait(P.Tick)
-			if opening == mine and edge.isOpen() and walkedOff() then
-				edge.close()
-			end
-		end
-	end)
+	openScope:clean()
+	local at = deskPoint()
+	if walkedOff(at) then
+		task.defer(edge.close)
+		return
+	end
+	local prompt = if at ~= nil then at:FindFirstChild(P.DeskPrompt) else nil
+	if prompt == nil or not prompt:IsA("ProximityPrompt") then
+		warn("DeskPanel: the desk point has no DESK prompt; the panel closes only by DESK or another edge panel")
+		return
+	end
+	openScope:add(prompt.PromptHidden:Connect(function()
+		edge.close()
+	end))
 end
 edge = EdgeSlot.panel(player, D.EdgeOpenAttribute, D.EdgePresence, P.EdgeSelf, function(on: boolean)
 	panel.Visible = on
@@ -264,7 +270,7 @@ edge = EdgeSlot.panel(player, D.EdgeOpenAttribute, D.EdgePresence, P.EdgeSelf, f
 		render()
 		watchWalk()
 	else
-		opening += 1
+		openScope:clean()
 	end
 end)
 for _, connection in edge.connections do
@@ -277,6 +283,5 @@ session:add(remote.OnClientEvent:Connect(function(verb: unknown)
 	end
 end))
 session:add(gui.Destroying:Connect(function()
-	opening += 1
 	session:clean()
 end))
