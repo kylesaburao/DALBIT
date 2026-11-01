@@ -3569,8 +3569,14 @@ keeps the full ones; a pose's from SeatPoses.Short) at the Label size, a name
 still too long shrunk just enough to fit (never below
 Kit.Emotes.ChipNameMinTextSize; HudLayout.fitText); the other slots are dashed
 empty rings. The hub reads the
-page's name over its counter ("1 / 2"); a press on it steps the page (no key
-turns the page). It holds the non-dance emotes only (brief 18 item 34: every
+page's name over its counter ("1 / 2"); a press on it steps the page, and while
+the wheel is open Q and E (Kit.Emotes.PageBackKey, PageNextKey, bound over
+Roblox's High priority and sunk, ahead of lower-priority actions on them) turn it
+back and on; on a keyboard, with more than one page, their hint (the two key
+caps and TURNS THE PAGE) stands under the wheel. The open wheel and the sheet
+that closes it on a press outside it stand in a ScreenGui of their own one step
+under the house HUDs (Kit.Emotes.SheetDisplayOrder), so every other HUD's disc
+takes its own press. It holds the non-dance emotes only (brief 18 item 34: every
 dance is the DANCE panel's): the List's entries on its first page, Gestures
 (Kit.Emotes.Groups), the 6a gestures Toast and Bow (by Kit.Npc.Anim key; an anim
 not uploaded yet, id 0, is left out) and Roblox's default wave, point, cheer and
@@ -3581,6 +3587,21 @@ time. It ends on walking (flat root speed over Kit.Emotes.StopSpeed), jumping,
 falling, sitting, death or respawn. A second page, MOON, holds the shop's
 uploaded emotes (section 30's "Shop dances and emotes"): one the player may not
 use shows dimmed, a lock over its price, and a press opens the MOON shop at it.
+Emotes and the food hand (brief 37 answers 22, 87, 88): the wheel reports the
+emote it plays to the server (the Emote RemoteEvent under the Emotes
+Configuration, Kit.Emotes.RemoteEmote: its key or default emote, nil when it
+ends), and the server (Emotes, through the pure EmoteFood, offline tests
+studio/player/tests/emote_food.luau) sets the character attribute
+Kit.Food.Tools.StowFoodAttribute true while an emote or a DANCE-panel dance
+plays, clearing it only when neither does, and on death, respawn or leaving.
+DalbitFood puts an equipped food tool away while it is set and gives it back
+after; a drink stays in hand. CHEERS TO ALL (Kit.Emotes.CheersEmote) asks the
+server first (the Cheers RemoteEvent): with a drink out (the character's
+Kit.Food.Eat.HeldKindAttribute, a kind of DalbitFood's Hand.DRINKS) the server
+starts the food's toast (Eat.toast), which raises the real glass, and the wheel
+plays nothing (reply Glass); otherwise, or when the toast is refused (a toast
+needs a Glass), the reply is Empty and the wheel plays the emote as it is, the
+empty-hand version.
 Client scripts: ReplicatedStorage.DalbitPlayer.EmoteWheel, Wheel (the slots',
 spokes' and dashes' geometry) and EmotePages (the List split into the wheel's
 pages and the DANCE panel's tabs); ServerScriptService.DalbitPlayer.Emotes
@@ -3618,7 +3639,9 @@ LockTick. Elsewhere the slider is smooth from SliderMin to SliderMax (0.5x to
 default dances (dance, dance2, dance3) have no beat data, so they play at the
 slider's value everywhere, with no beat start, no lock and no bounce. Each client reports the dance it plays
 (the Playing RemoteEvent under the Emotes Configuration; an anim dance only) to the server's
-DanceSession (ServerScriptService.DalbitPlayer.DanceSession, run by Emotes). The
+DanceSession (ServerScriptService.DalbitPlayer.DanceSession, run by Emotes),
+which tells Emotes as a dance begins and ends, for the StowFood attribute (the
+emote wheel's paragraph). The
 glowsticks are gear, not a dance (brief 18 item 27): each player carries them as
 a hotbar Tool (brief 37 answers 16, 44, 131, 135; ClubStickTool in
 ServerScriptService.DalbitClub, pure rules ClubStickToolRules, offline tests
@@ -3652,9 +3675,10 @@ prompt back. Tests: studio/player/tests/dance.luau and wheel.luau.
 Loading screen (phase 5q; Kit.Loading; ReplicatedFirst.Loading, a
 LocalScript running the module LoadingScreen, from studio/first/): from the client's first frame
 a black sheet over the whole screen replaces Roblox's default loading
-screen; once ReplicatedStorage.DalbitDisplay and its child Configuration
-Loading arrive (ServerScriptService.DalbitDisplay.Display publishes
-Kit.Display and Kit.Loading there), Kit.Display's black glass lies over it
+screen; once the game has loaded (so ReplicatedStorage.DalbitDisplay and its
+child Configuration Loading are there, ServerScriptService.DalbitDisplay.Display
+publishing Kit.Display and Kit.Loading, and HudText with every module it
+requires; HudText is required in a pcall), Kit.Display's black glass lies over it
 and the wordmark fades in (the HUD spec's panel 18): 달빛 over MOONLIGHT,
 both through HudText in the HUD face (the Hangul in Roblox's built-in
 Korean fallback), in LED white, 달빛 at KoreanTextSize over MOONLIGHT
@@ -3674,7 +3698,7 @@ studio/first/tests/loading_rules.luau) and the wordmark has held at full
 for HoldTime after its fade in, at most MaxWait from the start, then fades
 out over FadeTime and is destroyed. Nothing is
 copied into ReplicatedFirst: if the Kit values are not there once the
-game has loaded, the black sheet goes at once.
+game has loaded, or HudText fails to load, the black sheet goes at once.
 No middle dot (U+00B7) anywhere in the game: no sign, label, UI text or
 script string uses it (the user, 2026-10-29). Separate words with a space or
 a line break instead.
@@ -5512,13 +5536,15 @@ Counts          Offline (studio/gates/tests/skyceiling_test.py): 7,685
 
 28. PHOTO MODE (phase 5q; docs/prompts/18-qol.md item 4)
 --------------------------------------------------------
-A free camera for shots, every screen UI hidden. Values in Kit.PhotoMode.
+A free camera for shots, every HUD hidden. Values in Kit.PhotoMode.
 Scripts       ServerScriptService.DalbitPlayer.PhotoMode publishes
               ReplicatedStorage.DalbitPlayer.PhotoMode (Kit.PhotoMode, one
               attribute each). ReplicatedStorage.DalbitPlayer: PhotoCamera
               (RunContext Client: the disc, the overlay, the camera) and
               PhotoRules (pure Luau: the sphere clamp, the steps, the look,
-              the tap and the restore bookkeeping). Offline tests:
+              the tap and the restore bookkeeping) and PhotoHold (the HUD
+              held off, by PlayerGui's and each gui's events, no per-frame
+              scan). Names: PhotoNames. Offline tests:
               studio/player/tests/photo.luau.
 On and off    P (Key; nothing else binds it) or the PHOTO disc, the top of
               the right-edge discs (Kit.Display.EdgeButtons, placed
@@ -5529,14 +5555,20 @@ On and off    P (Key; nothing else binds it) or the PHOTO disc, the top of
               (the camera icon, its hover label PHOTO). In a lift car it
               stays in place Unavailable (its ring and icon dimmed) and
               takes no press until the player leaves the car.
-Hidden        Every ScreenGui in PlayerGui that was on, but its own and
-              Keep's (TeleportFade, clear but for a fade; TouchGui, whose
+Hidden        Every ScreenGui and BillboardGui in PlayerGui that was on
+              (the screen HUDs and the HUD's world markers: the party's
+              YOUR TABLE, the seat labels), but its own and Keep's
+              (TeleportFade, clear but for a fade; TouchGui, whose
               thumbstick flies the camera on a phone), and every core UI
-              type; the proximity prompts (ProximityPromptService). A
-              ScreenGui its owner turns on meanwhile is turned off again
-              each frame and counted with them. In-world
-              BillboardGuis and SurfaceGuis stay: they are the scene.
-Restored      Exactly what was recorded: those ScreenGuis on, each core UI
+              type; the proximity prompts (ProximityPromptService). One
+              added or turned on by its owner meanwhile is turned off
+              again (its Enabled's signal) and counted with them; one that
+              leaves PlayerGui is dropped. SurfaceGuis in PlayerGui and
+              every gui in the Workspace stay: they are the scene. An
+              owner that turns its own off while photo mode holds it
+              follows Kit.PhotoMode.Attribute and puts it back when that
+              clears (the sprint disc does).
+Restored      Exactly what was recorded: those guis on, each core UI
               type as it was, the prompts, the mouse's behaviour and
               pointer, the root's Anchored, the jump, then the camera's
               FieldOfView, Focus, CFrame, CameraSubject and CameraType (last).
@@ -5705,7 +5737,8 @@ Touch sprint  On a touch screen whose last input was a touch, a RUN disc
               while on, Kit.Display.ButtonSize at the HUD scale) left of
               Roblox's jump button (0.2 of its size apart; Roblox's
               small-screen spot when there is no jump button) toggles sprint
-              as Shift does; a respawn turns it off. Roblox's jump button
+              as Shift does; a respawn turns it off, and so does the disc
+              hiding (the last input no longer a touch). Roblox's jump button
               stays as it is (brief 36 answer 11).
 Edge discs    EdgeDisc (ReplicatedStorage.DalbitPlayer) draws the HUD spec's
               icon disc for any client: glass, a ring, a drawn icon, the
@@ -5724,7 +5757,8 @@ House prompts HousePrompts (RunContext Client, ReplicatedStorage.DalbitPlayer)
               a glass pill on the prompt's part with a key cap (the key, or
               the gamepad button; TAP as a word on touch), the ActionText and
               the ObjectText under it, a fill across it while a hold runs. On
-              touch or click the pill holds the prompt. A prompt already
+              touch or click the pill holds the prompt until that touch or
+              button is released, on the pill or anywhere else. A prompt already
               Custom when found, or with the attribute PromptOff true, is left
               to its maker. Each prompt it takes carries the client-side
               attribute PromptHouse (true). One it can't draw (no part to

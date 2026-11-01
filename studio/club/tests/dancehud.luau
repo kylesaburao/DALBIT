@@ -296,6 +296,13 @@ test("rules: nameOf", function()
 	eq(Rules.nameOf(default, false), "dance", "a default dance's emote")
 end)
 
+test("rules: switchFix", function()
+	eq(Rules.switchFix(true, false), false, "shown on, real off: reset to off")
+	eq(Rules.switchFix(false, true), true, "shown off, real on: reset to on")
+	eq(Rules.switchFix(true, true), nil, "match")
+	eq(Rules.switchFix(false, false), nil, "match off")
+end)
+
 test("rules: isActive", function()
 	eq(Rules.isActive(false, false, false), false, "at rest")
 	eq(Rules.isActive(true, false, false), true, "panel open")

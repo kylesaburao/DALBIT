@@ -2,7 +2,8 @@
 -- The emote wheel's pages and the DANCE panel's tabs from the published emotes (Kit.Emotes; ReplicatedStorage.DalbitPlayer.
 -- Emotes' List, Groups and DanceTabs, EmoteList's slices): pure Luau on plain tables, so EmoteWheel and DanceHud
 -- split the list with it and the offline tests (studio/player/tests/wheel.luau, studio/player/tests/dance.luau) drive it.
--- EmotePages.wheelName(slice, shortNames) is the name a wheel chip shows.
+-- EmotePages.wheelName(slice, shortNames) is the name a wheel chip shows; EmotePages.step(index, count, by) the page
+-- the hub and the page keys turn to.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.EmotePages. Mirror of studio/player/client/EmotePages.luau in the
 -- project folder.
 local EmotePages = {}
@@ -51,6 +52,15 @@ function EmotePages.pair(pages: { Page }): Slice?
 		end
 	end
 	return nil
+end
+
+-- The page `by` pages from page `index` of `count` (1 the next, -1 the one before), wrapping round both ends; page 1 of
+-- none or one stays 1.
+function EmotePages.step(index: number, count: number, by: number): number
+	if count < 1 then
+		return 1
+	end
+	return (index - 1 + by) % count + 1
 end
 
 return EmotePages

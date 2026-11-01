@@ -172,7 +172,7 @@ local PAIR = "Jumpstyle"
 
 -- a session over stand-in effects that log what the world was told
 local function world()
-	local w = { log = {}, sticks = {}, prompts = {} }
+	local w = { log = {}, sticks = {}, prompts = {}, dances = {} }
 	local function note(...)
 		table.insert(w.log, table.concat({ ... }, " "))
 	end
@@ -194,6 +194,10 @@ local function world()
 		end,
 		solo = function(p)
 			note("solo", p.name)
+		end,
+		-- a list apart from the log, so the log's expectations stay the world's other effects
+		dancing = function(p, on)
+			table.insert(w.dances, p.name .. " " .. tostring(on))
 		end,
 	})
 	return w
@@ -354,6 +358,30 @@ test("a report of no dance by a paired player ends the pair like a leave", funct
 	w.session:join(b, a)
 	w.session:report(a, nil, false)
 	eq(w.session:role(b), DanceSession.ROLE.Offer, "carries on")
+end)
+
+test("dancing: once as a dance begins and once as it ends, not at a change of dance", function()
+	local w = world()
+	local a = player("a")
+	w.session:report(a, "Hakken", false)
+	w.session:report(a, PAIR, true)
+	w.session:report(a, nil, false)
+	w.session:report(a, nil, false)
+	eq(table.concat(w.dances, ","), "a true,a false", "one change each way")
+end)
+
+test("dancing: a joiner already dancing stays on; one not dancing begins; a leaver of the pair ends", function()
+	local w = world()
+	local a, b, c = player("a"), player("b"), player("c")
+	w.session:report(a, PAIR, true)
+	w.session:report(b, "Hakken", false)
+	w.session:join(b, a)
+	eq(table.concat(w.dances, ","), "a true,b true", "b's join over its own dance is no change")
+	w.session:leave(a)
+	eq(table.concat(w.dances, ","), "a true,b true,a false", "a ends; b carries on")
+	w.session:join(c, b)
+	w.session:gone(c)
+	eq(table.concat(w.dances, ","), "a true,b true,a false,c true,c false", "c joins from nothing, then goes")
 end)
 
 test("a solo offerer leaving takes the prompt away", function()

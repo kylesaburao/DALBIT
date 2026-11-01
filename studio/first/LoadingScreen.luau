@@ -6,16 +6,18 @@
 --
 -- The first frame. ReplicatedFirst runs before the rest of the game has replicated, so no Kit value can be on the
 -- client yet. The script draws a plain black sheet at once (black is no look at all: the absence of the world),
--- removes Roblox's default loading screen under it, and only then waits for ReplicatedStorage.DalbitDisplay (Kit.Display)
--- and its child Loading (Kit.Loading), which ServerScriptService.DalbitDisplay.Display publishes, and for the screen
--- text helper ReplicatedStorage.DalbitPlayer.HudText. When they arrive it lays the glass over the black (Kit.Display's
--- Glass at GlassTransparency) and fades the wordmark in. Kit stays the one source of every value: nothing is copied
--- into ReplicatedFirst, so there is no generated copy to drift.
--- The wait for them is bounded by game:IsLoaded(), not a time: once the first replication is done they are there or the
--- server never published them, and without them the screen has nothing to show or hold for, so it goes at once, with a
--- warning naming which is missing.
--- Both waits poll each frame (task.wait()): this script runs before anything it could follow has replicated, and each
--- wait is bounded (IsLoaded, MaxWait).
+-- removes Roblox's default loading screen under it, and only then waits for the game to load (game:IsLoaded(), its
+-- Loaded event): then ReplicatedStorage.DalbitDisplay (Kit.Display) and its child Loading (Kit.Loading), which
+-- ServerScriptService.DalbitDisplay.Display publishes, and the screen text helper
+-- ReplicatedStorage.DalbitPlayer.HudText are there with everything HudText requires (its sibling modules, which its string requires don't wait for), so its
+-- require can't meet a sibling still on its way. That matters past this screen: a ModuleScript that errors while
+-- loading stays failed for every later require, every HUD's too. The require runs in a pcall all the same. It then lays
+-- the glass over the black (Kit.Display's Glass at GlassTransparency) and fades the wordmark in. Kit stays the one
+-- source of every value: nothing is copied into ReplicatedFirst, so there is no generated copy to drift.
+-- Once the game has loaded they are there or the server never published them; without them, or when HudText fails to
+-- load, the screen has nothing to show or hold for, so it goes at once, with a warning naming why.
+-- The wait for the world (Ready, below) polls each frame (task.wait()), bounded by MaxWait: the character it reads
+-- comes and goes, and its floor has no event of its own.
 --
 -- The wordmark (the HUD spec's panel 18; its geometry and glow in LoadingRules). Kit.Loading's Korean line over its
 -- Latin line, LineGap apart, both through HudText: in HudText's face (the HUD face; the Hangul falls back to Roblox's
@@ -120,24 +122,16 @@ local function firstFrame(player: Player): (ScreenGui, Frame)
 	return gui, black
 end
 
--- Kit.Loading's Configuration and HudText once they have replicated, or nil (with a warning) when the game loaded
--- without either.
+-- Kit.Loading's Configuration and HudText once the game has loaded, or nil (with a warning) when it loaded without
+-- either.
 local function awaitKit(): (Instance?, ModuleScript?)
-	local function published(): Instance?
-		local ui = ReplicatedStorage:FindFirstChild(DISPLAY)
-		return if ui ~= nil then ui:FindFirstChild(LOADING) else nil
+	if not game:IsLoaded() then
+		game.Loaded:Wait()
 	end
-	local function helper(): Instance?
-		local folder = ReplicatedStorage:FindFirstChild(PLAYER)
-		return if folder ~= nil then folder:FindFirstChild(HUD_TEXT) else nil
-	end
-	local loading, hudText = published(), helper()
-	while (loading == nil or hudText == nil) and not game:IsLoaded() do
-		task.wait()
-		loading, hudText = published(), helper()
-	end
-	loading = if loading ~= nil then loading else published()
-	hudText = if hudText ~= nil then hudText else helper()
+	local ui = ReplicatedStorage:FindFirstChild(DISPLAY)
+	local loading = if ui ~= nil then ui:FindFirstChild(LOADING) else nil
+	local folder = ReplicatedStorage:FindFirstChild(PLAYER)
+	local hudText = if folder ~= nil then folder:FindFirstChild(HUD_TEXT) else nil
 	if loading == nil or hudText == nil or not hudText:IsA("ModuleScript") then
 		warn(
 			MODULE
@@ -281,6 +275,23 @@ return function()
 		gui:Destroy()
 		return
 	end
+	local ok, helper = pcall(function(): HudTextT
+		return require(hudText) :: HudTextT
+	end)
+	if not ok then
+		warn(
+			MODULE
+				.. ": "
+				.. PLAYER
+				.. "."
+				.. HUD_TEXT
+				.. " failed to load ("
+				.. tostring(helper)
+				.. "); the screen goes"
+		)
+		gui:Destroy()
+		return
+	end
 	local ui = loading.Parent :: Instance
 	local src: Source = {
 		kit = function(name: string): any
@@ -289,7 +300,7 @@ return function()
 		look = function(name: string): any
 			return ui:GetAttribute(name)
 		end,
-		HudText = require(hudText) :: HudTextT,
+		HudText = helper,
 	}
 	local fade = TweenInfo.new(src.kit(KEY.FadeTime), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	gui.DisplayOrder = src.kit(KEY.DisplayOrder)

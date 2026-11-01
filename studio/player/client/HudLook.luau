@@ -38,6 +38,7 @@ HudLook.Name = table.freeze({
 	Led = "Led",
 	Glass = "Glass",
 	Button = "Button",
+	Ring = "Ring",
 	InvertInk = "InvertInk",
 	PlatePanel = "PlatePanel",
 	PlateSolid = "PlateSolid",
@@ -108,6 +109,13 @@ HudLook.Name = table.freeze({
 	IconRegular = "IconRegular",
 	IconLarge = "IconLarge",
 	TitleTextSize = "TitleTextSize",
+	-- measuring a text (HudText.width)
+	MeasureTries = "MeasureTries",
+	TextAdvanceEstimate = "TextAdvanceEstimate",
+	-- the right-edge discs (EdgeSlot): their order, the ones that come and go, the open panel's attribute
+	EdgeButtons = "EdgeButtons",
+	EdgePresence = "EdgePresence",
+	EdgeOpenAttribute = "EdgeOpenAttribute",
 	-- timings (seconds)
 	BreathePeriod = "BreathePeriod",
 	PulsePeriod = "PulsePeriod",
