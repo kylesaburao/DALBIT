@@ -12,6 +12,7 @@ local VisitRow = require("../client/VisitRow")
 local CelebRules = require("../../services/ServerScriptService/DalbitCeleb/CelebRules")
 local SkyNames = require("../client/SkyNames")
 local DroneConfig = require("../client/DroneConfig")
+local WeatherConfig = require("../client/WeatherConfig")
 local Shuffle = require("../../sound/Shuffle")
 
 local planSrc, kitSrc = ...
@@ -494,9 +495,14 @@ test("Kit: SkyNames names SkySync's attributes, the staff requests and the chat 
 		eq((SkyNames.Attr :: any)[name], name, "Attr." .. name)
 	end
 	for key, name in SkyNames.Attr do
-		-- or the drone show's own (DroneConfig.Attributes: DronesStart, DronesEnd and its Drones Configuration's)
-		local own = (DroneConfig.Attributes :: any)[name] ~= nil
+		-- or a config's own: the drone show's (DroneConfig.Attributes: DronesStart, DronesEnd and its Drones
+		-- Configuration's) or the weather's (WeatherConfig.Attributes), each in only one of Kit and the configs
+		local drone = (DroneConfig.Attributes :: any)[name] ~= nil
+		local weather = (WeatherConfig.Attributes :: any)[name] ~= nil
+		local own = drone or weather
 		eq(A.Attributes[name] ~= nil or A.Rain[name] ~= nil or own, true, "Attr." .. key .. " on SkySync or Rain")
+		eq(own and A.Attributes[name] ~= nil, false, "Attr." .. key .. " not in both Kit and a config")
+		eq(drone and weather, false, "Attr." .. key .. " not in both DroneConfig and WeatherConfig")
 	end
 	eq(SkyNames.Attr.NightCount, EN.CountAttribute, "EventNights.CountAttribute")
 	eq(SkyNames.Attr.NightDark, EN.DarkAttribute, "EventNights.DarkAttribute")
@@ -515,6 +521,22 @@ test("Kit: SkyNames names SkySync's attributes, the staff requests and the chat 
 		eq(A.Staff.commands[key] ~= nil or own, true, "Kit.Atmosphere.Staff.commands." .. key .. " or DroneConfig")
 		eq((SkyNames.Request :: any)[request], request, "Command." .. key .. "'s request")
 	end
+end)
+
+test("Kit: the weather's storm cue, misty dawn keys and staff command fit Kit's sky", function()
+	local A = Kit.Atmosphere
+	local cue = WeatherConfig.Storm.cue
+	for _, c in A.Rain.Cues do
+		eq(c ~= cue, true, "the storm cue is not one of Kit's rain cues")
+	end
+	eq(A.Staff.commands.rain ~= nil, true, "/rain carries the storm cue")
+	eq(A.Keys[WeatherConfig.Mist.riseFrom] ~= nil, true, "Mist.riseFrom a key")
+	eq(A.Keys[WeatherConfig.Mist.fullAt] ~= nil, true, "Mist.fullAt a key")
+	local starts = false
+	for _, seg in A.Segments do
+		starts = starts or seg.from == WeatherConfig.Mist.fullAt
+	end
+	eq(starts, true, "Mist.fullAt starts a segment (the morning)")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
