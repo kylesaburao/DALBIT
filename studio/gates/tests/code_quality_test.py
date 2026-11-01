@@ -13,7 +13,9 @@ those). The baseline, studio/gates/code_quality_baseline.json, records per file:
                      writes once per run (to a temp file): the diagnostics on the file's own lines (luau-lsp also
                      reports the modules the file requires; those lines and its [INFO]/[WARN] log lines don't count),
                      or "too-complex" when it reports the file too complex to typecheck (its count is then partial and
-                     not ratcheted);
+                     not ratcheted). A symlinked mirror (the DalbitShared links into studio/build) is analyzed as its
+                     real file, the path the sourcemap records, so its requires resolve through the real file's
+                     instance; the count is charged to the mirror's own entry and ratcheted there;
   - selene_errors, selene_warnings: selene's diagnostics with the repo's selene.toml (moonlight.yml, the Roblox
                      standard library with the rule's deprecated globals);
   - stylua_hunks:    the hunks StyLua's check mode would change with the repo's stylua.toml (hunks, not lines: one
@@ -312,14 +314,25 @@ def analyze_count(lines, path, absolute):
     return sum(1 for line in own if ANALYZE_LINE.match(line))
 
 
+def analyze_target(path, absolute, real, repo):
+    """The file luau-lsp analyzes for path, as (repo-relative path, absolute path). A symlinked mirror (real, its
+    resolved absolute path, differs from absolute) is analyzed as the real file, the path Rojo's sourcemap records,
+    so `script` resolves; the result is still charged to the mirror's own entry."""
+    if real == absolute:
+        return path, absolute
+    return os.path.relpath(real, repo), real
+
+
 def analyze_one(path, sourcemap):
     absolute = os.path.abspath(path)
-    cmd = [ANALYZE_TOOL, *ANALYZE_ARGS, ANALYZE_DEFS_FLAG + ANALYZE_DEFS, ANALYZE_SOURCEMAP_FLAG + sourcemap, absolute]
+    target, target_absolute = analyze_target(path, absolute, os.path.realpath(path) if os.path.islink(path) else absolute, REPO)
+    cmd = [ANALYZE_TOOL, *ANALYZE_ARGS, ANALYZE_DEFS_FLAG + ANALYZE_DEFS, ANALYZE_SOURCEMAP_FLAG + sourcemap,
+           target_absolute]
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=ANALYZE_TIMEOUT_S)
     except subprocess.TimeoutExpired:
         return path, None
-    return path, analyze_count((r.stdout + r.stderr).splitlines(), path, absolute)
+    return path, analyze_count((r.stdout + r.stderr).splitlines(), target, target_absolute)
 
 
 def write_sourcemap(target):
@@ -668,6 +681,14 @@ SELF_TEST_ANALYZE = [
     (["/repo/studio/a/M.luau [game/S/M]:1:1: (E0) CodeTooComplex: Code is too complex to typecheck!"], TOO_COMPLEX),
     (["/repo/studio/a/M.luau: code is too complex to typecheck"], TOO_COMPLEX),
 ]
+SELF_TEST_TARGET = [
+    (("studio/a/M.luau", "/repo/studio/a/M.luau", "/repo/studio/a/M.luau", "/repo"),
+     ("studio/a/M.luau", "/repo/studio/a/M.luau")),
+    (("studio/s/Shared/M.luau", "/repo/studio/s/Shared/M.luau", "/repo/studio/a/M.luau", "/repo"),
+     ("studio/a/M.luau", "/repo/studio/a/M.luau")),
+    (("studio/s/Shared/B/P.luau", "/repo/studio/s/Shared/B/P.luau", "/repo/studio/a/B/P.luau", "/repo"),
+     ("studio/a/B/P.luau", "/repo/studio/a/B/P.luau")),
+]
 SELF_TEST_STRICT = [
     (b"--!strict\nlocal x = 1\n", True),
     (b"--!strict\r\nlocal x = 1\n", True),
@@ -755,8 +776,19 @@ def self_test():
         ok = got == want
         failed += not ok
         print(f"{'PASS' if ok else 'FAIL'} lock held by ancestor {want} {environ!r}")
-    total = (len(SELF_TEST_COUNTS) + len(SELF_TEST_ANY) + ratchet_total + len(SELF_TEST_STRICT) + len(SELF_TEST_ANALYZE)
-             + len(SELF_TEST_LOCK_HELD))
+    for args, want in SELF_TEST_TARGET:
+        got = analyze_target(*args)
+        ok = got == want
+        failed += not ok
+        print(f"{'PASS' if ok else 'FAIL'} analyze target {want} {args!r}" + ("" if ok else f" (got {got})"))
+    mirror = SELF_TEST_TARGET[1][1]
+    mirror_lines = [f"{mirror[1]} [game/S/M]:3:1-4: (W0) TypeError: x", f"{mirror[0]}:4:1: (W0) LocalShadow: x",
+                    "studio/s/Shared/M.luau:5:1: (W0) TypeError: Unknown require: unsupported path"]
+    ok = analyze_count(mirror_lines, *mirror) == 2
+    failed += not ok
+    print(f"{'PASS' if ok else 'FAIL'} analyze a mirror counts its real file's lines, mapped and unmapped")
+    total = (len(SELF_TEST_COUNTS) + len(SELF_TEST_ANY) + ratchet_total + len(SELF_TEST_STRICT)
+             + len(SELF_TEST_ANALYZE) + len(SELF_TEST_TARGET) + 1 + len(SELF_TEST_LOCK_HELD))
     print(f"{total - failed} passed, {failed} failed")
     sys.exit(1 if failed else 0)
 
