@@ -33,7 +33,8 @@
 --   the track until its player attribute holds (the local player's GetAttributeChangedSignal draws it again);
 --   the chosen category's items (MenuData.visible), each a MenuRows ordering card;
 --   the ORDER bar (OrderBar, shell.bar): YOU and TABLE over their rails, ORDER across (it sends the basket and empties
---   it; Disabled while empty or while the open-items caps hold the order, MenuData.held, saying why), then CHECK (lit for
+--   it, MenuBasket.send; the server's answer on Order puts a refused order back into the basket, MenuBasket.answered;
+--   Disabled while empty or while the open-items caps hold the order, MenuData.held, saying why), then CHECK (lit for
 --   FlashSeconds after a press; Disabled once the check was asked for) and JOIN (brief 29: shown at a grill table,
 --   Kit.Food.Menu's JoinPlaces, while builder1's JoinModule is there; a press calls its openJoin());
 --   A free refill is an item in the PLATES list;
@@ -44,6 +45,9 @@
 -- NoteSeconds: GIFT SENT with the check glyph and the sent gift's row (SENT), or a refusal's strip with CANCEL, which
 -- clears it at once (MenuSend). The gift goes over Gift as the table's key and the item's key; the server holds it to the
 -- same rules as an order.
+-- The list goes to its top when the panel opens, on a tab change and when what it lists changes (MenuState.listTop); a
+-- Gifts update draws again only what it changed (MenuState.gifts' Redraw: the title, or the gift's table list while it
+-- shows), so the item cards, their hover and a stepper press under way are left alone.
 -- Every connection the panel and its parts make goes in `connections`, which lives as long as this script.
 -- Values: ReplicatedStorage.DalbitFood.Menu (Kit.Food.Menu, items as JSON); the look: ReplicatedStorage.DalbitDisplay.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitFood.MenuPanel. Mirror of
@@ -311,11 +315,13 @@ local function showList()
 	local sent = S.sent
 	local sentItem = if sent ~= nil then MenuData.find(items, sent.item) else nil
 	if content == MenuSend.List.Sent and sent ~= nil and sentItem ~= nil then
+		MenuState.listTop(S, content, nil)
 		rows.showSent(sentItem, sent)
 	elseif content == MenuSend.List.Targets then
-		rows.showTargets(S.targets)
+		rows.showTargets(S.targets, MenuState.listTop(S, content, nil))
 	else
-		rows.showItems(MenuData.visible(items, S.category, S.place, attribute))
+		local top = MenuState.listTop(S, MenuSend.List.Items, S.category)
+		rows.showItems(MenuData.visible(items, S.category, S.place, attribute), top)
 	end
 	refreshRows()
 end
@@ -488,11 +494,38 @@ remotes.onOrders(function(key: string, entries: { any }, checked: boolean, openI
 	end
 end)
 
--- whether gift orders are on and the tables to send to; a gift being picked ends when they go off
+-- whether gift orders are on and the tables to send to; a gift being picked ends when they go off. Only what changed is
+-- drawn again (MenuState.Redraw): the item cards stay as they are
+local Redraw = MenuState.Redraw
 remotes.onGifts(function(on: boolean, targets: { any })
-	MenuState.gifts(S, on, targets)
-	if panel.Visible then
+	local redraw = MenuState.gifts(S, on, targets)
+	if not panel.Visible or redraw == Redraw.None then
+		return
+	elseif redraw == Redraw.Title then
+		refreshTitle()
+	elseif redraw == Redraw.Targets then
+		rows.showTargets(S.targets, false)
+	elseif redraw == Redraw.Rows then
+		refreshTitle()
+		refreshRows()
+	else
 		render()
+	end
+end)
+
+-- the server's answer to an order: a refused one comes back into the basket while it is kept at that table
+remotes.onOrderResult(function(seq: number, taken: boolean)
+	local back, lost = basket.answered(seq, taken, MenuState.openHere(S))
+	if lost > 0 then
+		warn(
+			"MenuPanel: "
+				.. lost
+				.. " items of a refused order are lost: they did not fit back in the basket, or it is kept at another table"
+		)
+	end
+	if back then
+		refreshRows()
+		refreshBar()
 	end
 end)
 
@@ -506,7 +539,8 @@ end)
 own(shell.orderChip.button.Activated:Connect(function()
 	local key = S.tableKey
 	if key ~= nil and not basket.isEmpty() and basket.held(MenuState.openHere(S)) == nil then
-		remotes.order(key, basket.take())
+		local seq, sent = basket.send(key)
+		remotes.order(key, sent, seq)
 		refreshRows()
 		refreshBar()
 	end

@@ -27,9 +27,10 @@
 --            pickGift(key)           a PICK row action: the gift's item
 --            sendGift(target)        a gift table's SEND
 --   RowView: refresh(count, mode)    an item's card shown for its count in the basket and the list's mode (MenuState.Mode)
---   rows.showItems(items)            the list as these items' cards (MenuData.visible's), at its top
---   rows.showTargets(targets)        the list as a gift's tables, at its top
---   rows.showSent(item, gift)        the list as the sent gift's row
+--   rows.showItems(items, top)       the list as these items' cards (MenuData.visible's); scrolled to its top when `top`
+--                                    (MenuState.listTop), else where the player left it
+--   rows.showTargets(targets, top)   the list as a gift's tables, at its top when `top`
+--   rows.showSent(item, gift)        the list as the sent gift's row, at its top
 --   rows.refresh(count, mode)        every item card shown again: count(key) per item
 -- ModuleScript at ReplicatedStorage.DalbitFood.MenuRows. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/MenuRows.luau in the project folder.
@@ -81,8 +82,8 @@ export type Deps = {
 }
 
 export type Rows = {
-	showItems: (items: { MenuData.Item }) -> (),
-	showTargets: (targets: { MenuState.Target }) -> (),
+	showItems: (items: { MenuData.Item }, top: boolean) -> (),
+	showTargets: (targets: { MenuState.Target }, top: boolean) -> (),
 	showSent: (item: MenuData.Item, gift: MenuState.Gift) -> (),
 	refresh: (count: (key: string) -> number, mode: string) -> (),
 }
@@ -226,7 +227,7 @@ function MenuRows.new(deps: Deps): Rows
 		grid = nil
 	end
 
-	local function showItems(items: { MenuData.Item })
+	local function showItems(items: { MenuData.Item }, top: boolean)
 		clear()
 		for i, item in items do
 			views[item.key] = itemRow(item, i)
@@ -234,10 +235,12 @@ function MenuRows.new(deps: Deps): Rows
 		if #items == 0 then
 			chrome.note(list, V.NoItems)
 		end
-		list.CanvasPosition = Vector2.zero
+		if top then
+			list.CanvasPosition = Vector2.zero
+		end
 	end
 
-	local function showTargets(targets: { MenuState.Target })
+	local function showTargets(targets: { MenuState.Target }, top: boolean)
 		clear()
 		for i, target in targets do
 			local f = giftRow(i, function(row: Frame): Frame?
@@ -255,7 +258,9 @@ function MenuRows.new(deps: Deps): Rows
 		if #targets == 0 then
 			chrome.note(list, V.GiftNoTables)
 		end
-		list.CanvasPosition = Vector2.zero
+		if top then
+			list.CanvasPosition = Vector2.zero
+		end
 	end
 
 	local function showSent(item: MenuData.Item, gift: MenuState.Gift)
