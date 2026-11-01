@@ -127,15 +127,18 @@ end
 -- they go with, HouseRules.fansOf), each member from a.members' { look, role, star, guard, work, walkAnim, post }. A
 -- visit's party (a, the visit's record itself) counts a.size toward the ceiling, sits its first a.seated in a.zones,
 -- is kept (never a leaver) and dances in ECLIPSE on the VIP floor first (Visit.clubSeek); its fans' party counts nowhere (lobby) and goes
--- with its star party
+-- with its star party. Either is as big as its people (Machine.new's ceiling its own size), never drawn under
+-- Kit.Npc.PartyMax
 local function newFixedParty(a: any, now: number): Party
 	local star = HouseRules.fansOf(a)
-	local p = Machine.new(S.nextId, if star then #a.members else a.seated, a.itinerary, now, C)
+	-- its people are given, not drawn, so its own count is its ceiling (a whole group's visit is past Kit.Npc.PartyMax)
+	local size: number = if star ~= nil then #a.members else a.size
+	local p = Machine.new(S.nextId, size, a.itinerary, now, C, size)
 	p.members, p.epoch, p.event, p.vip = {}, 0, false, star == nil
-	if star then
+	if star ~= nil then
 		p.lobby, p.starParty = true, star
 	else
-		p.size, p.seated, p.zones, p.keep, p.visit = a.size, a.seated, a.zones, true, a
+		p.seated, p.zones, p.keep, p.visit = a.seated, a.zones, true, a
 	end
 	for k, c in a.members do
 		table.insert(p.members, {
