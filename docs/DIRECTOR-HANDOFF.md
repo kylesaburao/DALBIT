@@ -39,7 +39,8 @@ It has:
 
 ## Where things stand
 
-- **HEXA Play run: not run.** The user stopped it mid-rebuild at shutdown, and no results came back.
+- **HEXA Play run:** the user stopped it mid-rebuild at shutdown, then resumed it (a Sonnet agent, no Rojo
+  needed). If no result is recorded below, it didn't finish.
   TestPlace4 (1b213313) may be left mid-rebuild or in Play; nothing was saved there. Still unseen in Play:
   HEXA's ECLIPSE set and hand-over, UNBROKEN at the rail, a send-home mid-set, the Cart_1 pickup walk on the
   4.5 strip, Lounger_150_10, the jeongja hop glide, and a stool glass on the counter top. Brief 23 item 13
@@ -55,8 +56,7 @@ It has:
   - 6c1 (MOON, boutique, EVENTS in MOON);
   - fixA and fixB scripts, builder2's SeatServe fixes, the DANCE and STAFF rest look.
 - **Bug logged at shutdown, unassigned:** brief 23 item 13: drinks cart orders never arrive, and are lost when
-  the diner moves to another table (seen by the user in the published game). The HEXA run (which had a cart order) was not run, so start from the cart
-  result first.
+  the diner moves to another table (seen by the user in the published game). Start by checking whether the cart bartender ever picks an order up.
 - **Bug logged at shutdown, unassigned:** brief 22 item 46: the YOU and TABLE limits count only in-progress
   orders, so food piles up without limit. The user meant items on the table, freed when finished or cleared.
 - **Not done, by the user's choice:**
