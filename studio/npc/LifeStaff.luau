@@ -483,7 +483,7 @@ local function spawnStaff()
 		end
 		seen[e.post] = (seen[e.post] or 0) + 1
 		given[e.post] = given[e.post] or {}
-		local post = place(spec, seen[e.post], counts[e.post], given[e.post])
+		local post = place(spec, seen[e.post], counts[e.post], given[e.post], e.name)
 		local pool, k = HouseLooks.STAFF[e.look], lookOf[idx]
 		local look = if pool and k then pool[k] else nil
 		local r = { name = e.name, entry = e, post = post }

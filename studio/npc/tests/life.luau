@@ -216,6 +216,13 @@ test("post: beside each side of a rect, facing it", function()
 	near(HouseRules.slot(1, 2), 1 / 3, "slot 1 of 2")
 	near(HouseRules.slot(2, 2), 2 / 3, "slot 2 of 2")
 	near(HouseRules.slot(1, 1), 0.5, "a lone slot in the middle")
+	-- the lower service lift's strip (19 long) with four servers: k / 5 puts them 3.8 apart, under the path agent's 4,
+	-- so they take the four shares' middles, 4.75 apart; two servers there keep slot's thirds (6.33 apart)
+	near(HouseRules.slotApart(1, 4, 19, 4), 1 / 8, "the first of four: its share's middle")
+	near(HouseRules.slotApart(4, 4, 19, 4), 7 / 8, "the last of four")
+	near((HouseRules.slotApart(2, 4, 19, 4) - HouseRules.slotApart(1, 4, 19, 4)) * 19, 4.75, "four apart: 19 / 4")
+	near(HouseRules.slotApart(1, 2, 19, 4), 1 / 3, "two with room: slot's")
+	near(HouseRules.slotApart(1, 1, 3, 4), 0.5, "a lone place in the middle either way")
 end)
 
 test("area: a split zone by its plan y, any other zone its own", function()
@@ -463,7 +470,11 @@ test("regroupSpot: a club party gathers in the vestibule, clear of the podium an
 	local centre, dir = HouseRules.regroupSpot(PLAN, 3)
 	same({ centre }, "(149,170)", "3 east of the bar-lounge wall's club face (146), on the door's middle")
 	same({ dir }, "(1,0)", "rows step east, into the vestibule")
-	for n = 1, 6 do
+	-- the largest party that regroups: the whole idol group's visit (Kit.Celeb.Groups.UNBROKEN), its five members, two
+	-- managers, a stylist and four bodyguards. The guards follow their leader (Visit.withGuards), the points are laid
+	-- out for every member all the same, so each must stand in the vestibule
+	local LARGEST_VISIT = 5 + 2 + 1 + 4
+	for n = 1, LARGEST_VISIT do
 		for k, p in HouseRules.spread(centre, dir, n, 3, 3) do
 			eq(inside(p, PLAN.VESTIBULE), true, "guest " .. k .. " of " .. n .. " in the vestibule")
 			eq(touches(p, PLAN.SECURITY_PODIUM), false, "guest " .. k .. " of " .. n .. " clear of the podium")
@@ -534,41 +545,84 @@ test("lobbySpots: a bench on a pier moves its wall's row out; a piece within Cle
 	eq(count, 0, "every row in the walking line")
 end)
 
-test("waitSpots: round the assigned car's door, else the nearest door with room, then the nearest others, shared last", function()
+-- a pick list as text, door:k:row
+local function showPicks(list): string
+	local out = {}
+	for _, o in list do
+		table.insert(out, o.door .. ":" .. o.k .. ":" .. o.row)
+	end
+	return table.concat(out, " ")
+end
+
+test("waitSpots: round the assigned car's door, else the nearest door with room, then the nearest others; never shared", function()
 	local byDoor = HouseRules.lobbySpots(hall(), WAITING)
 	local taken = {}
-	local function free(door, k)
-		return not taken[door .. ":" .. k]
-	end
-	local function show2(list)
-		local out = {}
-		for _, o in list do
-			table.insert(out, o.door .. ":" .. o.k)
-		end
-		return table.concat(out, " ")
+	local function free(door, k, row)
+		return not taken[door .. ":" .. k .. ":" .. row]
 	end
 	-- car 3's door: its two, then by distance from its middle (58, 144): door 2's 136 (8.7), door 2's 131 (13.5),
-	-- door 6's 141.5 and 146.5 (16.7 each; the lower k first)
-	eq(show2(HouseRules.waitSpots(byDoor, 3, 5, nil, free)), "3:1 3:2 2:2 2:1 6:1", "five round door 3")
+	-- door 6's 141.5 and 146.5 (16.7 each; the lower k first). No door has a row behind here (the next test)
+	eq(showPicks(HouseRules.waitSpots(byDoor, 3, 5, nil, free)), "3:1:1 3:2:1 2:2:1 2:1:1 6:1:1", "five round door 3")
 	-- no car: the nearest door with room for all from the core door (68, 118): door 1 and door 4 tie on distance; the
 	-- lower index first
-	eq(show2(HouseRules.waitSpots(byDoor, nil, 2, { 68, 118 }, free)), "1:1 1:2", "two: door 1")
+	eq(showPicks(HouseRules.waitSpots(byDoor, nil, 2, { 68, 118 }, free)), "1:1:1 1:2:1", "two: door 1")
 	-- with one of door 1's taken, door 4 has the room
-	taken["1:1"] = true
-	eq(show2(HouseRules.waitSpots(byDoor, nil, 2, { 68, 118 }, free)), "4:1 4:2", "two: door 4, the one with room")
-	taken["1:1"] = nil
+	taken["1:1:1"] = true
+	eq(showPicks(HouseRules.waitSpots(byDoor, nil, 2, { 68, 118 }, free)), "4:1:1 4:2:1", "two: door 4, the one with room")
+	taken["1:1:1"] = nil
 	-- from the north end: door 3
-	eq(show2(HouseRules.waitSpots(byDoor, nil, 2, { 61, 149 }, free)), "3:1 3:2", "two from the north: door 3")
-	-- taken spots are skipped; with too few free, the rest shared from the nearest
-	taken["3:1"] = true
-	eq(show2(HouseRules.waitSpots(byDoor, 3, 2, nil, free)), "3:2 2:2", "door 3 with its first taken")
+	eq(showPicks(HouseRules.waitSpots(byDoor, nil, 2, { 61, 149 }, free)), "3:1:1 3:2:1", "two from the north: door 3")
+	-- taken spots are skipped
+	taken["3:1:1"] = true
+	eq(showPicks(HouseRules.waitSpots(byDoor, 3, 2, nil, free)), "3:2:1 2:2:1", "door 3 with its first taken")
 	for i, d in byDoor do
 		for k in d.spots do
-			taken[i .. ":" .. k] = true
+			taken[i .. ":" .. k .. ":1"] = true
 		end
 	end
-	taken["2:1"] = nil
-	eq(show2(HouseRules.waitSpots(byDoor, 3, 3, nil, free)), "2:1 3:1 3:2", "one free: it, then shared")
+	taken["2:1:1"] = nil
+	-- with too few free, only the free ones: never a spot given twice
+	eq(showPicks(HouseRules.waitSpots(byDoor, 3, 3, nil, free)), "2:1:1", "one free: it alone")
+end)
+
+test("lobbySpots: no row behind in the lift hall, whose middle walking line starts just past the front rows", function()
+	-- the west wall's front row stands at x 61.5 (58 + Back 3.5), a row behind it 2 * Clear further at 65.5: inside the
+	-- core door's span 62..74; the east wall's the same mirrored (74.5, 70.5)
+	for i, d in HouseRules.lobbySpots(hall(), WAITING) do
+		eq(#d.behind, 0, "door " .. i .. ": no row behind in the walking line")
+	end
+end)
+
+test("lobbySpots and waitSpots: a row behind where the walking line leaves room; picked after its door's front row", function()
+	-- the same hall with a walking line 66..70: the rows behind at x 65.5 and 70.5 stand clear of it
+	local narrow = hall()
+	narrow.lane = { 66, 70 }
+	local byDoor = HouseRules.lobbySpots(narrow, WAITING)
+	for i, d in byDoor do
+		eq(#d.behind, #d.spots, "door " .. i .. ": a spot behind each")
+		for k, sp in d.spots do
+			local back = d.behind[k].at
+			near(math.abs(back[1] - sp.at[1]), 2 * WAITING.Clear, "door " .. i .. " spot " .. k .. ": 2 * Clear further back")
+			near(back[2], sp.at[2], "door " .. i .. " spot " .. k .. ": on the same jamb line")
+			eq(math.abs(back[1] - 68) > math.abs(sp.at[1] - 68), false, "door " .. i .. ": nearer the hall's middle")
+		end
+	end
+	local taken = {}
+	local function free(door, k, row)
+		return not taken[door .. ":" .. k .. ":" .. row]
+	end
+	-- door 3's front row, its row behind, then the nearest other front row (door 2's)
+	eq(showPicks(HouseRules.waitSpots(byDoor, 3, 5, nil, free)), "3:1:1 3:2:1 3:1:2 3:2:2 2:2:1", "five round door 3")
+	-- every spot of the hall taken but one row-behind spot: that one alone, nothing given twice
+	for i, d in byDoor do
+		for row, list in { d.spots, d.behind } do
+			for k in list do
+				taken[i .. ":" .. k .. ":" .. row] = true
+			end
+		end
+	end
+	taken["5:1:2"] = nil
+	eq(showPicks(HouseRules.waitSpots(byDoor, 3, 4, nil, free)), "5:1:2", "one free: it alone")
 end)
 
 test("Lifts.front: every spot of every door inside the lobby, for parties of 1 to 6", function()
@@ -663,7 +717,10 @@ test("ClubSpots.grid: column by column from the west, each from the south, insid
 		"(2,4) (4,2) (4,4) (4,6) (6,2) (6,4) (6,6) (8,2) (8,4) (8,6) (10,4)")
 end)
 
-test("ClubSpots: ECLIPSE's pit and its 85 spots, as ClubLife lays them out", function()
+-- Kit.ClubLife's pit spot values, typed: SpotInset is the path agent's radius (2) plus a navmesh voxel (4)
+local PIT_CFG = { SpotInset = 6, SpotSpacing = 4 }
+
+test("ClubSpots: ECLIPSE's pit and its 57 spots, as ClubLife lays them out", function()
 	local pit = ClubSpots.pit(PLAN)
 	eq(pit.x, 195, "DANCE's middle x")
 	eq(pit.y, 170, "DANCE's middle y")
@@ -671,15 +728,16 @@ test("ClubSpots: ECLIPSE's pit and its 85 spots, as ClubLife lays them out", fun
 	same({ pit.floor }, "(179,137)", "the floor's corner inside the step")
 	eq(pit.floor[3], 211)
 	eq(pit.floor[4], 203)
-	-- semi-axes 14 and 31 at spacing 4: columns i -3..3 hold 7, 13, 15, 15, 15, 13, 7 spots
+	-- semi-axes 10 and 27 at spacing 4: columns i -2..2 hold 9, 13, 13, 13, 9 spots (the outer columns at dx 8 reach
+	-- dy 16: 0.64 + 256 / 729 <= 1; the inner ones dy 24)
 	local spots = ClubSpots.spots(PLAN, function(x, y, z)
 		return { x, y, z }
-	end, { SpotInset = 2, SpotSpacing = 4 })
-	eq(#spots, 85, "the pit's spots")
-	same({ spots[1] }, "(183,158)", "the first: the west column's southmost")
+	end, PIT_CFG)
+	eq(#spots, 57, "the pit's spots")
+	same({ spots[1] }, "(187,154)", "the first: the west column's southmost")
 	eq(spots[1][3], -2, "on the pit floor")
-	same({ spots[8] }, "(187,146)", "the second column starts six rows south")
-	same({ spots[85] }, "(207,182)", "the last: the east column's northmost")
+	same({ spots[10] }, "(191,146)", "the second column starts two rows south")
+	same({ spots[57] }, "(203,186)", "the last: the east column's northmost")
 	eq(ClubSpots.key(12), "Pit:12")
 end)
 
@@ -792,7 +850,7 @@ end)
 test("ClubSpots.nearBooth: the share of the pit's spots nearest the club console's centre, ties to the lower index", function()
 	local b = ClubSpots.booth(PLAN)
 	same({ b }, "(225,170)", "DJ_CLUB's centre")
-	local cfg = { SpotInset = 2, SpotSpacing = 4 }
+	local cfg = PIT_CFG
 	local function list(set)
 		local out = {}
 		for i in set do
@@ -801,15 +859,16 @@ test("ClubSpots.nearBooth: the share of the pit's spots nearest the club console
 		table.sort(out)
 		return table.concat(out, ",")
 	end
-	-- ceil(85 * 0.1) = 9: the east column (x 207, spots 79 to 85, at most sqrt(18^2 + 12^2) = 21.6 off), then the next
-	-- column's middle (203,170) at 22 (spot 72) and (203,166) or (203,174) at 22.4, spots 71 and 73: the lower, 71
-	eq(list(ClubSpots.nearBooth(PLAN, cfg, 0.1)), "71,72,79,80,81,82,83,84,85", "a tenth")
-	eq(list(ClubSpots.nearBooth(PLAN, cfg, 0)), "82", "one at least: the east column's middle, (207,170)")
+	-- ceil(57 * 0.1) = 6: the east column (x 203, spots 49 to 57) from its middle (203,170) at 22 (spot 53), then
+	-- y 166 and 174 at 22.4 (52, 54), 162 and 178 at 23.4 (51, 55), then 158 or 182 at 25.1, before the next column's
+	-- (199,170) at 26: the lower, 50
+	eq(list(ClubSpots.nearBooth(PLAN, cfg, 0.1)), "50,51,52,53,54,55", "a tenth")
+	eq(list(ClubSpots.nearBooth(PLAN, cfg, 0)), "53", "one at least: the east column's middle, (203,170)")
 	local all = 0
 	for _ in ClubSpots.nearBooth(PLAN, cfg, 1) do
 		all += 1
 	end
-	eq(all, 85, "the whole share: every spot")
+	eq(all, 57, "the whole share: every spot")
 end)
 
 -- ---------------------------------------------------------------- Clubbers
@@ -964,8 +1023,10 @@ test("lobbyPlaces: each fan at its lobby spot's point (not the { at, face } reco
 	eq(places[3], b, "the second fan")
 	eq(places[4], c, "the third fan")
 	eq(#places, 4, "a place each")
-	local ok = pcall(HouseRules.lobbyPlaces, { "Lobby", "Lobby" }, { spots[1] }, photo)
-	eq(ok, false, "a fan with no spot is an error, not a nil place")
+	local short = HouseRules.lobbyPlaces({ "Lobby", "Photo", "Lobby" }, { spots[1] }, photo)
+	eq(short[1], a, "the first fan at the one spot")
+	eq(short[2], photo, "the photographer at its post")
+	eq(short[3], nil, "a fan past the last spot has no place: it stands")
 end)
 
 -- ---------------------------------------------------------------- totals

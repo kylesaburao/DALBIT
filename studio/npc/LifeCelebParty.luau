@@ -534,8 +534,12 @@ function Visit.lobbyStep(p: Party)
 			fans += 1
 		end
 	end
+	-- a fan past the last free waiting spot (lobbyPoints warns) stands where it is
 	local places = HouseRules.lobbyPlaces(posts, lobbyPoints(p, fans), S.photoPost.at)
 	setWants(p, function(m, k)
+		if places[k] == nil then
+			return { kind = Want.Stand, stand = true }
+		end
 		return {
 			kind = Want.Walk,
 			points = { places[k] },

@@ -2672,7 +2672,9 @@ like ECLIPSE LIFE's, not building geometry.
         with the walk's purpose and plan x and y. A walker already at
         its goal has arrived without a plan. The servers' stations
         stand where the path agent has room, clear of each other and of
-        the pickups. A guest
+        the pickups, spread along their strip at least the agent's room
+        apart where it is long enough; a station left on its slot
+        unchecked is warned. A guest
         whose body is lost (a reset that did not take, a dancer whose
         walk back gives up again soon after a reset, a body off every
         floor) is removed. A leaving party gathers in the lift hall on
@@ -2684,8 +2686,12 @@ like ECLIPSE LIFE's, not building geometry.
         the opening less a body; a jamb whose body would stand in front
         of a call panel or the directory board moves just clear toward
         the middle; a spot within Clear of a hall piece or an end wall is
-        left out, its door keeping the other; Kit.Npc.Waiting.Trace on
-        the stats folder prints them) and calls a lift only once
+        left out, its door keeping the other; a second row two Clears
+        further back where the hall's middle walking line leaves room,
+        none in today's halls; never two guests on one spot, and a guest
+        with no free spot stands where it is, warned;
+        Kit.Npc.Waiting.Trace on the stats folder prints them) and calls
+        a lift only once
         everyone is there; once its call has a car (Lifts.assignedCar) it
         moves to the spots by that car's door. Each guest steps to a spot in
         the car clear of anyone already inside, never set onto it. The
