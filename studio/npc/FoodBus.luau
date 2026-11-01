@@ -151,6 +151,9 @@ FoodBus.hasFood = nil :: ((key: string) -> boolean)?
 FoodBus.npcGrill = nil :: ((key: string, rng: any) -> { any })?
 FoodBus.help = nil :: ((key: string) -> any?)?
 FoodBus.postJob = nil :: ((kind: string, key: string, spotId: string?, opts: { priority: number? }?) -> number?)?
+FoodBus.trayFor = nil :: ((ticket: any) -> { any })?
+FoodBus.trayForJob = nil :: ((kind: string, key: string, spotId: string?) -> { any })?
+FoodBus.setDown = nil :: ((ticket: any, tray: any) -> boolean)?
 
 -- the events' names (each BindableEvent's Name)
 FoodBus.EVENT = table.freeze({ Delivered = "Delivered", JobDone = "JobDone" })
@@ -162,7 +165,7 @@ local function event(name: string): any
 		e.Name = name
 		return e
 	end
-	local handlers = {}
+	local handlers: { (...any) -> () } = {}
 	return {
 		Fire = function(_, ...)
 			for _, h in handlers do
