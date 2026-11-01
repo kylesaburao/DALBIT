@@ -1,3 +1,4 @@
+--!strict
 -- Offline tests for Tipsy's effects as numbers (6b3-D D2 and D3: the pure module studio/player/client/TipsyFxRules.luau
 -- on the repo's Kit.Food.Tipsy, with Tipsy.effects for the REDUCE MOTION switch; contract C5,
 -- docs/detail-notes/6b/6b3-c5-tipsy.md). Kit comes in as source text with the stubs' host (studio/npc/tests/kitload.luau
@@ -17,7 +18,7 @@ local TOP = #R.Steps
 
 local passed, failed = 0, {}
 
-local function test(name: string, fn: () -> ())
+local function test(name: string, fn: () -> ...unknown)
 	local ok, err = pcall(fn)
 	if ok then
 		passed += 1
