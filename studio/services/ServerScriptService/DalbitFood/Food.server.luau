@@ -27,9 +27,10 @@
 -- Eat publishes Kit.Food.Grill as its GrillJson), FoodWorld's folders, remote and events, Eat connected (Eat.connect),
 -- Setting started and connected; at each new Workspace.Dalbit.Building the settings are cleared, the folders emptied,
 -- the state reset, the registry started (Tables.start) and the empty settings matched.
--- Every Table.Tick: FoodSittings.sittings, FoodTablets.syncPlaceTablets (with the Open tables' extents), then
--- FoodMeals.step, whose seated meals set the tablets' notes (FoodTablets.notes), then Eat.stewStep on every Stew entry
--- under Tables (each pot's ClearPot once it has boiled dry).
+-- Every Table.Tick: FoodSittings.sittings, then FoodGrill.step (Grill v2's clock: flare-ups, the grate's dirt and its
+-- SwapGrate, each grill Part's Grill.encodeGrill attributes, a burn's CHEF), FoodTablets.syncPlaceTablets (with the Open
+-- tables' extents), then FoodMeals.step, whose seated meals set the tablets' notes (FoodTablets.notes), then
+-- Eat.stewStep on every Stew entry under Tables (each pot's ClearPot once it has boiled dry).
 -- The 6b3 hooks (interfaces.md C6, C7): the grill's CHEF tally goes to FoodMeals.noteChef (grill.setChef); once Eat has
 -- connected, Eat.drinkHooks gets FoodWire's postJob (FoodBus.postJob read at each call), noteSpill (FoodMeals.noteSpill
 -- for a player's character; an NPC's is skipped) and stewWater (Stew.water on the table's pot). MenuServer's mayOrderAt
@@ -315,6 +316,7 @@ while true do
 		if building then
 			local t = world.now()
 			sittings.sittings(t)
+			grill.step(t)
 			tablets.syncPlaceTablets()
 			tablets.notes(meals.step(t))
 			if eatConnected then
