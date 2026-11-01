@@ -13,8 +13,13 @@
 -- choice in one row: LOW, NORMAL, BUSY and EVENT, one lit (EVENT while the event mode is on, else the level in force;
 -- a level while the event is on ends it first, on the server); BANNER, a text box and SEND; VISIT (phase 6b2,
 -- decision 70), RANDOM then a chip per named act (the Panel's VisitKeys and VisitLabels, Kit.Celeb.StaffChips), three
--- to a row, a visiting act's chip lit (ReplicatedStorage.DalbitCeleb.State's Visiting, Kit.Celeb.State): a chip asks
--- for ("Visit", its key), which starts that visit, or sends the one in home; then TELEPORT, a chip per
+-- to a row, a visiting act's chip lit (ReplicatedStorage.DalbitCeleb.State's Visiting, Kit.Celeb.State) and a chip
+-- whose visit waits for a table half lit, its ring lit and its label at rest (State's WaitingTable, the Panel's
+-- WaitingAttribute; RANDOM's for a VIP's; VisitRow.state): a chip asks for ("Visit", its key), which starts that
+-- visit, or sends the one in home. The server answers each press with ("VisitAnswer", text): a refusal's reason
+-- (Kit.Celeb.ReasonText) stands on one line under the heading in the Disabled role, as CROWD's lock reason does,
+-- until the next VISIT press or the next change of the visits' state; "" (a press it took) clears it. Then TELEPORT,
+-- a chip per
 -- lift floor lowest first (the Panel's Teleports, labelled by its TeleportLabels: the key and the English name, as the
 -- lift HUD shows them: "181 SKY GARDEN"), three to a row. A chip fires SkySync's RemoteEvent
 -- Request (Kit.Atmosphere.Staff.remote) with ("Cue", its cue), ("RainCue", its cue), ("Music", "<zone> <verb>" or
@@ -54,6 +59,7 @@ local TweenService = game:GetService("TweenService")
 
 local N = require("./SkyNames")
 local CrowdRow = require("./CrowdRow")
+local VisitRow = require("./VisitRow")
 local DroneConfig = require("./DroneConfig")
 local DroneShow = require("./DroneShow")
 local O, R, ROLE = N.Other, N.Request, N.Role
@@ -90,6 +96,7 @@ type PanelValues = {
 	VisitKeys: string,
 	VisitLabels: string,
 	VisitAttribute: string,
+	WaitingAttribute: string,
 	VisitFolder: string,
 	VisitName: string,
 	MaxHeight: number,
@@ -170,7 +177,7 @@ local BANNER_MAX = P.BannerMax
 -- the VISIT row (Kit.Celeb.StaffChips, published on the Panel): each chip's key and label, and where the acts in are
 local VISIT_KEYS = split(P.VisitKeys)
 local VISIT_LABELS = split(P.VisitLabels)
-local VISIT_ATTRIBUTE = P.VisitAttribute
+local VISIT_ATTRIBUTE, WAITING_ATTRIBUTE = P.VisitAttribute, P.WaitingAttribute
 -- the panel's own words: its headings, the tools' own chips and box, and a paused zone's state
 local WORDS = table.freeze({
 	Time = "Time",
@@ -616,10 +623,23 @@ do
 end
 rule(list)
 
--- VISIT: RANDOM then a chip per named act, KeyColumns to a row; each asks for ("Visit", its key), the acts in lit
+-- VISIT: RANDOM then a chip per named act, KeyColumns to a row; each asks for ("Visit", its key), clearing the last
+-- answer's reason line under the heading; the acts in lit, the visits waiting for a table half lit
 local visitBox = section(list)
 row(visitBox, WORDS.Visit)
-local visitChips = chips(visitBox, VISIT_KEYS, keyCols, R.Visit, VISIT_LABELS)
+local visitReason = label(visitBox, "", UDim2.new(1, 0, 0, labelH), ROLE.Disabled)
+visitReason.TextXAlignment = Enum.TextXAlignment.Left
+visitReason.LayoutOrder = nextOrder()
+visitReason.Visible = false
+-- the VISIT heading's reason line: a refused press's reason, or hidden ("")
+local function visitAnswer(text: string)
+	HudText.text(visitReason, text)
+	visitReason.Visible = text ~= ""
+end
+local visitChips = chips(visitBox, VISIT_KEYS, keyCols, function(key: string): (string?, string?)
+	visitAnswer("")
+	return R.Visit, key
+end, VISIT_LABELS)
 rule(list)
 
 local teleportBox = section(list)
@@ -671,13 +691,16 @@ black.BackgroundTransparency = 1
 black.BorderSizePixel = 0
 black.Parent = fadeGui
 local fadeTime: { [string]: number } = { [N.Fade.Out] = P.TeleportFadeOut, [N.Fade.In] = P.TeleportFadeIn }
-connect(remote.OnClientEvent:Connect(function(verb: unknown, way: unknown)
-	if verb ~= R.Fade or type(way) ~= "string" or fadeTime[way] == nil then
+connect(remote.OnClientEvent:Connect(function(verb: unknown, value: unknown)
+	if type(value) ~= "string" then
 		return
+	elseif verb == R.VisitAnswer then
+		visitAnswer(value)
+	elseif verb == R.Fade and fadeTime[value] ~= nil then
+		TweenService:Create(black, TweenInfo.new(fadeTime[value], Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			BackgroundTransparency = if value == N.Fade.Out then 0 else 1,
+		}):Play()
 	end
-	TweenService:Create(black, TweenInfo.new(fadeTime[way], Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		BackgroundTransparency = if way == N.Fade.Out then 0 else 1,
-	}):Play()
 end))
 
 -- State ----------------------------------------------------------------------------------------
@@ -689,6 +712,17 @@ local function pillState(chip: Chip, active: boolean)
 		{ Color = if active then ringLit else ringColor, Transparency = if active then 0 else ringAlpha }
 	)
 	HudText.role(chip.button, if active then ROLE.Primary else ROLE.Secondary, fade)
+end
+
+-- A VISIT chip's look (VisitRow.LOOK): Lit as a lit pill, Rest at rest, Waiting half lit (the ring RingLit, the label
+-- Secondary)
+local function visitLook(chip: Chip, look: VisitRow.Look)
+	local ringOn = look ~= VisitRow.LOOK.Rest
+	tween(
+		chip.stroke,
+		{ Color = if ringOn then ringLit else ringColor, Transparency = if ringOn then 0 else ringAlpha }
+	)
+	HudText.role(chip.button, if look == VisitRow.LOOK.Lit then ROLE.Primary else ROLE.Secondary, fade)
 end
 
 -- the playlists' state (ReplicatedStorage.SoundSync, the server's Playlists) and the crowd level's Configuration,
@@ -792,10 +826,15 @@ local function refresh()
 	HudText.text(dronesNow, if live then WORDS.Live else "")
 	refreshMusic()
 	refreshCrowd()
-	local visitingNow = if visitCfg ~= nil then visitCfg:GetAttribute(VISIT_ATTRIBUTE) else nil
-	local visiting = split(if visitingNow ~= nil then tostring(visitingNow) else "")
+	local visiting = if visitCfg ~= nil then visitCfg:GetAttribute(VISIT_ATTRIBUTE) else nil
+	local waiting = if visitCfg ~= nil then visitCfg:GetAttribute(WAITING_ATTRIBUTE) else nil
+	local looks = VisitRow.state(
+		VISIT_KEYS,
+		if type(visiting) == "string" then visiting else nil,
+		if type(waiting) == "string" then waiting else nil
+	)
 	for key, chip in visitChips do
-		pillState(chip, table.find(visiting, key) ~= nil)
+		visitLook(chip, looks[key])
 	end
 	rim.Color = if panel.Visible then ringLit else ringColor
 	rim.Transparency = if panel.Visible then 0 else ringAlpha
@@ -851,7 +890,13 @@ end)
 task.spawn(function()
 	local found = ReplicatedStorage:WaitForChild(P.VisitFolder):WaitForChild(P.VisitName)
 	visitCfg = found
-	connect(found:GetAttributeChangedSignal(VISIT_ATTRIBUTE):Connect(refresh))
+	-- a change of the visits' state lights the chips and clears the last answer's reason
+	local function visitsChanged()
+		visitAnswer("")
+		refresh()
+	end
+	connect(found:GetAttributeChangedSignal(VISIT_ATTRIBUTE):Connect(visitsChanged))
+	connect(found:GetAttributeChangedSignal(WAITING_ATTRIBUTE):Connect(visitsChanged))
 	refresh()
 end)
 

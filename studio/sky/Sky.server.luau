@@ -98,7 +98,9 @@
 -- it) go through the same request. ("Visit", key) is the STAFF panel's VISIT row (phase 6b2, decision 70): key one of
 -- the Panel's VisitKeys (RANDOM, UNBROKEN or a star's id), handed to the celebrity visits' runtime
 -- (ServerScriptService.DalbitCeleb.Celeb's visit: a visit starts, or the one in goes home; nothing where it is
--- absent); "/visit <key or chip label>" (StaffRules.chatVisit: "/visit seoah", "/visit random") the same.
+-- absent); "/visit <key or chip label>" (StaffRules.chatVisit: "/visit seoah", "/visit random") the same. The
+-- runtime's answer (ok and a CelebRules.REASON) goes back to the asking player as ("VisitAnswer", text): "" for a
+-- press it took, else Kit.Celeb.ReasonText's word for the refusal, which their panel shows on the VISIT heading.
 -- Event nights (Kit.Atmosphere.EventNights): nights follow the sky (ReplicatedStorage.DalbitSky.NightCount). The
 -- server counts a night each time the sky goes from day to night (Kit.Atmosphere.Night's from key): the cycle running
 -- into it, a jump into it, or a hold's release into it; a hold stops the count, and a move within the night or the day
@@ -676,12 +678,25 @@ end
 local visitKeys = string.split(P.VisitKeys, LIST_SEPARATOR)
 local visitLabels = string.split(P.VisitLabels, LIST_SEPARATOR)
 
--- The VISIT row (request's entry point for "Visit"): RANDOM, a group's key or a star's id, to the runtime's visit
-local function visit(key: string)
+-- The VISIT row (request's entry point for "Visit"): RANDOM, a group's key or a star's id, to the runtime's visit;
+-- its answer goes back to the asking player's panel (StaffRules.visitAnswer: "" for a press it took, else the
+-- refusal's Kit.Celeb.ReasonText), a refusal Kit has no text for warned of once per reason
+local answerWarned: { [string]: true } = {}
+local function visit(key: string, player: Player)
 	local c = celeb()
-	if c ~= nil then
-		c.visit(key)
+	if c == nil then
+		return -- absent or failed to load: celeb() warned of it once
 	end
+	local ok, reason = c.visit(key)
+	local text = StaffRules.visitAnswer(ok, reason, Kit.Celeb.ReasonText)
+	if text == nil then
+		if answerWarned[reason] == nil then
+			answerWarned[reason] = true
+			warn("DalbitSky: no Kit.Celeb.ReasonText." .. reason .. "; the VISIT press's refusal shows no reason")
+		end
+		return
+	end
+	remote:FireClient(player, REQ.VisitAnswer, text)
 end
 
 -- what a request may set: SkySync's attribute, the teleport or a staff tool; `ok` reads a request's value (nil if it
