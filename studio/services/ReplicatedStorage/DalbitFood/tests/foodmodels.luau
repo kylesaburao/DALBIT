@@ -410,8 +410,8 @@ end
 -- a portion (not carried whole) becomes the entry a Tool carries (ToolRules.laysAs, EatHandWorld.laidAttrs, as
 -- CarriedItems.mint makes it), and that entry's recipe is the piece the utensil holds (EatHeldModel). It must build
 -- with a visible part in a finish that is not the utensil's (Kit.Palette.Stainless: the steel morsel a dish without a
--- look gave), each part no larger than a plate. A morsel of a plated item with no Kit.Food.Models.Plated row draws
--- its Default and is listed as LEFT (not failed): its look is a Kit row the item has yet to get.
+-- look gave), each part no larger than a plate; and a morsel or spoonful with no banchan Food has its item's own
+-- Kit.Food.Models.Plated row, not the Default.
 -- Fixed rows: a wrap, and each grill side's portion (Mushroom and Garlic), whose dish lays no FoodKind HandRules reads
 -- as a side by itself.
 do
@@ -487,8 +487,8 @@ do
 	end
 	check(swept > 0 and #bad == 0, string.format("every portion of %d laid dishes is its dish, not the utensil", swept)
 		.. (if #bad > 0 then " (not: " .. table.concat(bad, "; ") .. ")" else ""))
-	print("  LEFT  a portion drawn as Plated.Default (no Kit.Food.Models.Plated row): "
-		.. (if #left > 0 then table.concat(left, ", ") else "none"))
+	check(#left == 0, "every morsel or spoonful has its item's own Kit.Food.Models.Plated look"
+		.. (if #left > 0 then " (Default: " .. table.concat(left, ", ") .. ")" else ""))
 	check(heldFails(Hand.ITEM.Wrap, {}) == nil, "a wrap's portion is its folded leaf")
 	for _, side in MenuData.GRILL_SIDE do
 		local recipe = T.SideRecipe[side]
