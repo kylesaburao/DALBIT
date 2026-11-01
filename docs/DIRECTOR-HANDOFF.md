@@ -60,6 +60,13 @@ user asks the director to stop, or before the session ends or compacts.
   check also that the decay runs at all (client Tipsy.luau reads DecayPeriod) and survives a reset. Offline test: a
   level with no drinks falls to sober on schedule.
 
+- **Feature for next session (the user, 2026-11-01), celebrity visits (DalbitCeleb photocards) with the MOON album
+  (DalbitProfile) and the held card:** "The photo card UI and the photocard itself should show the person of the
+  photocard, similar to the 3d rendering in the menu and stores". The album's card (brief 36 panel 08) and the
+  physical photocard show that celebrity's real look as a 3D render, the way the menu and shop cards show their item
+  in a ViewportFrame (MenuCard, MenuCardModel); the look comes from the celebrity's looks (DalbitCeleb looks). This
+  replaces brief 36 answer 11's "cards keep their current art". Interview the user on the details before briefing.
+
 ## Previous live state (2026-11-01, end of the unattended session)
 
 - **Closed out.** All six builders sent FINAL; nothing of theirs is running. Each `docs/builders/<name>.md` is the
