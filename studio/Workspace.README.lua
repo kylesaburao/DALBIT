@@ -3354,6 +3354,22 @@ keep only what is theirs. studio/gates/tests/screen_text_test.py checks
 offline that no screen client makes or sets text (its size and line
 height too) outside HudText (the 3D
 displays' lines in LiftClient are marked "3D display" and skipped).
+Tipsy indicator (brief 37 answers 116 to 123 and 127 to 129;
+ReplicatedStorage.DalbitPlayer.TipsyIndicator, a Client Script, its geometry
+TipsyIndicatorRules, its values Kit.Food.Tipsy.Indicator): a small quiet
+mark in the screen's bottom-left corner, ScreenMargin in, clear of the edge
+discs, the hotbar and the menu; on a touch screen (last input a touch) it
+stands ScreenMargin above Roblox's thumbstick (TouchGui's resting thumbstick
+ring, or Indicator.TouchClear before the touch controls exist). HudIcons' glass at IconSmall (18 px) in the
+Secondary role (55%), no plate, inside a thin ring (the glass's own stroke)
+that is the tipsy meter: empty sober, full at SPINNING, filling clockwise
+from the top as drinks count and draining as they wear off. Under it a row
+of four 4 px dots, one lit (Primary) per level reached. It fades in at the
+first counted drink and out when sober; as a dot lights or goes out the
+glass and ring brighten to full for about a second (not under reduce
+motion). Not interactive; hidden in photo mode with every HUD. It reads the
+local player's state from TipsyClient (level and changed for the dots, the
+meter's amount and activeChanged for the ring and its showing).
 Sky panel (staff only; phase 5d, DECISIONS 5d-19): staff are the place's
 owner (the creating user, or the creating group's owner) and the members of
 Roblox group 802018614 (Kit.Atmosphere.Staff), not phase 6's roleplay staff.
@@ -3600,8 +3616,9 @@ ReferenceHeight scaled by the viewport's height and shrunk to MarkWidth
 (0.8) of its width on a narrow screen; behind each line a faint glow, the
 same words in the Disabled text role a few px taller. It sits
 above every house GUI (DisplayOrder) and over the topbar's inset. It holds
-until the game is loaded and the local character stands on a floor (the
-floor round the spawn has streamed in) and the wordmark has held at full
+until the game is loaded and the local character stands on a floor or sits
+in a seat (the floor round the spawn has streamed in; LoadingRules, test
+studio/first/tests/loading_rules.luau) and the wordmark has held at full
 for HoldTime (2 s) after its fade in, at most MaxWait (30 s) from the
 start, then fades out over FadeTime (1 s) and is destroyed. Nothing is
 copied into ReplicatedFirst: if the Kit values are not there once the
@@ -5590,9 +5607,26 @@ Volume        The Mixer, on each client: every Wire into an AudioEmitter
               the sizzle, kitchen, lift dings, doors and the cars' hum and
               chime are Effects; the rest (walla, rain, wind, water, the
               street, the garden, the taxis) Ambience. Voice chat and the
-              listener are left alone. Legacy Sounds go in a local
+              listener get no group fader. Legacy Sounds go in a local
               SoundGroup at the Effects volume. It follows instances as they
               stream in or are made on the client.
+Tipsy muffle  The Mixer also starts TipsyMuffle (brief 37 answers 105 to
+              115): only the tipsy player hears it, from MERRY stronger
+              each level, with a soft echo at SPINNING. In front of each
+              AudioDeviceOutput sits one local low-pass AudioFilter into an
+              AudioEcho, and every Wire into the output is re-pointed to the
+              filter: the listener's (every emitter, and voice chat on
+              the audio API) and chains wired straight to an output (the
+              thunder). The legacy SoundGroup (the bite and sip, the
+              hiccup, character sounds) carries an EqualizerSoundEffect
+              following the cutoff's slope and an EchoSoundEffect. Both
+              echoes are a short slap: Kit.Food.Tipsy.Muffle.EchoDelay
+              seconds between repeats and EchoFeedback fed back, set once
+              when made; each frame sets only the wet level. Each change
+              eases over Kit.Food.Tipsy.Muffle.Ease and breathes with the
+              screen sway; REDUCE MOTION
+              and photo mode clear it. Sober and settled, nothing runs per
+              frame. Offline tests: studio/player/tests/tipsy_muffle*.luau.
 Reduce motion LiftClient lays no ride rumble; ClubShake shakes nothing;
               ClubRig flashes nothing: the heads hold their wash through
               drops and under Strobe, the strobes stay dark (under Strobe a
