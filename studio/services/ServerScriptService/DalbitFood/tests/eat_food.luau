@@ -132,7 +132,8 @@ local function newWorld(withBus: boolean?)
 		m.attrs.Held, m.holder = true, c
 		return m
 	end
-	function world.holdFood(c, source)
+	function world.holdFood(c, source, utensil)
+		w.utensil = utensil
 		return { chopsticks = true, attrs = {}, source = source }
 	end
 	function world.release(c, rec)
@@ -637,6 +638,7 @@ test("spoon: a spoonful off the pot, in its bites; the pot shows its level", fun
 	local pot = w.item("StewPot", "Stew", "T1", 1, { Level = "full", FoodItem = "KIMCHI_JJIGAE" })
 	eq(w.api.spoon(me, pot), true)
 	eq(me.HeldKind, I.Spoonful)
+	eq(w.utensil, Hand.UTENSIL.Spoon, "held on the spoon, not the chopsticks")
 	eq(pot.attrs[Stew.ATTR.Level], 7, "8 less one")
 	eq(w.lastAct(), ACT.Pick)
 	eq(select(2, w.api.spoon(me, pot)), R.Busy)

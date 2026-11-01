@@ -23,7 +23,7 @@
 --   Remotes.ToolsResult (seq, ok, reason) is the tools' server's; until it exists the bar listens for it (a warning,
 -- once) and nothing errors.
 --   An open edge panel: the bar keeps clear of it (answer 56). The panel the LocalPlayer's Kit.Display.EdgeOpenAttribute
--- names publishes its box (ReplicatedStorage.DalbitPlayer.EdgeBox, whose header is the contract: MENU and MOON do), and
+-- names publishes its box (ReplicatedStorage.DalbitPlayer.EdgeBox, whose header is the contract and lists who does), and
 -- that box is HotbarRules.layout's obstacle: the bar sits above it, or beside it when it is as tall as the screen. An
 -- open panel with no box published leaves the bar at the bottom (a warning, once per panel); so does a box with no room
 -- beside it (HotbarRules' covered: a warning, once).
