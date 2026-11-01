@@ -1,7 +1,8 @@
 -- Offline tests for the living photocards' pure parts (docs/DIRECTOR-HANDOFF.md "Next session's scope", answers 2, 5,
 -- 9, 12-15) with the real Kit.Celeb.Living: the head-and-shoulders crop fits its box in the screen's view, the tilt and
 -- the shimmer stay within their range and follow the viewer and the cursor, the blink's gaps stay in their range, the
--- held cards that move are the nearest within the radius up to the cap, and every star has a pose. Kit comes in as
+-- held cards that move are the nearest within the radius up to the cap, every star has a pose, and a painted side
+-- paints or rescales only for a real width that differs from the one it was painted at. Kit comes in as
 -- source text with the stubs' host (studio/npc/tests/kitload.luau loads it), Plan straight from studio/build. Run from
 -- the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitCeleb/tests/living.luau \
@@ -128,6 +129,14 @@ test("the moving held cards: within the radius, the nearest first, at most the c
 	local few = LivingSchedule.pick({ { key = "a", distance = 40 }, { key = "b", distance = 40.5 } }, L.radius, L.cap)
 	check(few.a == true and few.b == nil, "the radius is inclusive, nothing past it")
 	check(next(LivingSchedule.pick({}, L.radius, L.cap)) == nil, "no cards, none move")
+end)
+
+test("the painted side follows its holder's width: only a real width that differs", function()
+	check(not LivingFrame.resized(0, 0), "not laid out yet: nothing painted")
+	check(LivingFrame.resized(0, 200), "the first real width paints")
+	check(not LivingFrame.resized(200, 200), "the same width: nothing")
+	check(LivingFrame.resized(200, 340), "a new width rescales")
+	check(not LivingFrame.resized(200, 0), "a holder at 0 (unparented) keeps its paint")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
