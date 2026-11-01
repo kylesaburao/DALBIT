@@ -1,8 +1,10 @@
 --!strict
 -- The street system's names (phase 5o, the ground pedestrians): every string the DalbitStreets scripts use as a name
 -- (the modules and folders they require or find, the instances they look for, NpcWalk's names they read), so no
--- streets script writes one as a literal. Pure Luau, no Roblox API: the server (ServerScriptService.DalbitStreets) and
--- the offline tests (studio/streets/tests/streetnames.luau) read one table.
+-- streets script writes one as a literal. Pure Luau beside one require: the server (ServerScriptService.DalbitStreets)
+-- and the offline tests (studio/streets/tests/streetnames.luau) read one table. The names clients read too (Tag and
+-- Attr) are ReplicatedStorage.DalbitSky.StreetSharedNames' (studio/sky/client/StreetSharedNames.luau), re-exported
+-- here: found in the place by Module.Sky and Module.SharedNames, and by its path offline.
 --   StreetNames.Module.<m> -- this system's modules, and the folders and modules of other systems it requires or finds
 --                          -- (DalbitBuild.Kit, DalbitContext.DistrictPlan, DalbitNpcs', DalbitClub's, DalbitSky's)
 --   StreetNames.Inst.<i>   -- instances found by name: ReplicatedStorage.SkySync (the sky's shared clock)
@@ -11,9 +13,9 @@
 --   StreetNames.Why.<r>    -- NpcWalk.walkTo's reasons the Streets script tells apart (NoPath, Halted)
 --   StreetNames.Prefix.<p> -- the prefix of a walker's name (Pedestrian .. its index)
 --   StreetNames.Tag.<t>    -- CollectionService tags this system sets: Busker (the busker's root part, which b3's guitar
---                          -- sound finds)
+--                          -- sound finds); StreetSharedNames.Tag
 --   StreetNames.Attr.<a>   -- attributes this system sets: Playing (a boolean on the busker's root part, true while it
---                          -- strums)
+--                          -- strums); StreetSharedNames.Attr
 --   StreetNames.Body.<b>   -- the R15 body parts and the grip attachment the street's props are welded to
 --   StreetNames.Prop.<p>   -- the names of the props' models and parts (the umbrella, the guitar, the spatula, the food)
 --   StreetNames.Face.<f>   -- DistrictPlan's facing letters for a market stall (PLACES.market.faces)
@@ -31,6 +33,7 @@ StreetNames.Module = table.freeze({
 	Looks = "StreetLooks",
 	LookData = "StreetLookData",
 	Guests = "StreetGuests",
+	SharedNames = "StreetSharedNames",
 	Build = "DalbitBuild",
 	Kit = "Kit",
 	Context = "DalbitContext",
@@ -45,7 +48,7 @@ StreetNames.Module = table.freeze({
 	ClubberLookData = "ClubberLookData",
 	ClubLooks = "ClubLooks",
 	Sky = "DalbitSky",
-	NightCount = "NightCount",
+	SkyNames = "SkyNames",
 	RainLevel = "RainLevel",
 	StaffSpeech = "StaffSpeech",
 })
@@ -71,13 +74,20 @@ StreetNames.Prefix = table.freeze({
 	Pedestrian = "Pedestrian",
 })
 
-StreetNames.Tag = table.freeze({
-	Busker = "DalbitBusker",
-})
+-- the client-readable names: in the place by instance (ReplicatedStorage.<Module.Sky>.<Module.SharedNames>), offline
+-- by path
+type SharedApi = typeof(require(game:GetService("ReplicatedStorage").DalbitSky.StreetSharedNames))
+local Shared = require(
+	if script ~= nil
+		then game:GetService("ReplicatedStorage")
+			:WaitForChild(StreetNames.Module.Sky)
+			:WaitForChild(StreetNames.Module.SharedNames)
+		else "../sky/client/StreetSharedNames"
+) :: SharedApi
 
-StreetNames.Attr = table.freeze({
-	Playing = "Playing",
-})
+StreetNames.Tag = Shared.Tag
+
+StreetNames.Attr = Shared.Attr
 
 StreetNames.Body = table.freeze({
 	RightHand = "RightHand",
