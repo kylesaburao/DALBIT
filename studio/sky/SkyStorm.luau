@@ -10,9 +10,9 @@
 --                                 -- is the street), Ground (ContextPlan GROUND_Z as a world height) and ReduceMotion
 --                                 -- (the player attribute Kit.Motion.ReduceMotion names)
 --   SkyStorm.isStorm(seed, cycle) -- whether cycle `cycle`'s automatic shower is a storm (StormPlan.isStorm at
---                                 -- Storm.chance), `seed` SkySync's CycleStart
---   SkyStorm.start(deps) -> Storm -- deps: SkySync (`config`), Sky's `put`, the storm plan's `seed` (CycleStart) and
---                                 -- `level(now)`, the rain's level on SkySync. Then
+--                                 -- Storm.chance), `seed` the server's first CycleStart (fixed)
+--   SkyStorm.start(deps) -> Storm -- deps: SkySync (`config`), Sky's `put`, the storm plan's `seed` (the first
+--                                 -- CycleStart) and `level(now)`, the rain's level on SkySync. Then
 --     storm.follow(now, want, level) -- at each reconcile: `want` the shower that should be in force (nil for dry)
 --                                 -- (its start `s`) with whether it is a storm, `level` the level shown. SkySync's Storm
 --                                 -- follows the wanted shower once it has started (false before), and stays while a

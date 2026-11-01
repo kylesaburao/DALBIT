@@ -1476,14 +1476,21 @@ Misty dawn        (brief 34; WeatherConfig.Mist, DawnMist, pure.) While it
                   to the night count; while MistNight is the count shown
                   (DawnMist.armed), the dawn rises into fog round the tower,
                   full at sunrise and cleared by mid-morning (Mist's keys
-                  and shares), on the main floor and outside.
+                  and shares), on the main floor and outside. A cue that
+                  moves the sky into or out of the dawn fades the fog at
+                  the rain's pace (Rain.inS up, Rain.outS down;
+                  DawnMist.toward).
 Staff cues       The place's owner and the members of group 802018614
                   set the hour and the rain from the sky panel or by chat
                   command (section 15); the server checks every request.
                   A time cue (Kit.Atmosphere.Jumps) eases to that key
-                  over 20 s and holds it; Cycle eases back to the
-                  automatic day on the shared clock, which is set once
-                  at the server's start (DECISIONS 5d-31).
+                  over 20 s and holds it; Cycle carries the automatic day
+                  on from the time held, with no jump: the server re-bases
+                  the shared clock's CycleStart (SkyClock.resume, keeping
+                  the cycle's count, so the night's planned shower and
+                  storm stay the ones planned). Releasing a staff event's
+                  own hold rejoins the clock where it stands instead, as
+                  the night count ran on it.
 Event nights      Every third night the sky passes into (nights 3, 6,
                   9 ..., counted from the server's start, a hold stopping
                   the count; Kit.Atmosphere.EventNights) is an event night,
@@ -3367,8 +3374,8 @@ TeleportLabels, from Kit.Lifts.Floors' keys and English names, as the lift
 HUD shows each floor). The list stands at most Panel.MaxHeight (0.65) of
 the screen, never past its top, and scrolls beyond that, so on a phone
 TIME shows and the rest scroll up. A
-time tab jumps to that time and holds it; CYCLE returns to the automatic
-20-minute day on the shared clock, where it stands now. TIME's heading
+time tab jumps to that time and holds it; CYCLE runs the automatic
+20-minute day on from the time held, with no jump. TIME's heading
 shows the held time's name, or Cycle; the tabs of the cues in force are
 selected, read from SkySync's Cue and RainCue (the selection follows the
 state, never the tap); the disc's ring lights while the panel is open. A tap fires
