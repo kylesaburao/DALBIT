@@ -8,20 +8,30 @@
 --   HudLayout.share(x, min, max) -> where x sits from min (0) to max (1), held to 0..1 (a speed of 0.5X..2X -> v).
 --   HudLayout.knob(width, knob, v) -> px from the rail's left to the knob's centre and the fill's end: knob / 2 +
 --     (width - knob) x v, so the knob stays inside the rail at both ends (calculations section 6).
+--   HudLayout.knobSpan(knob, v) -> (scale, offset): the same place as a UDim on a rail of any width (scale of its
+--     width plus px), for a knob or fill that follows the rail's width.
 --   HudLayout.valueAt(x, width, knob) -> the value whose knob centre is x px from the rail's left, held to 0..1.
 --   HudLayout.snap(v, snaps?) -> the nearest of snaps (v itself with none).
 --   HudLayout.tick(index, count, at, width, knob) -> (x, anchor): a tick label's px from the rail's left and its
 --     AnchorPoint X: the first pinned left (0, 0), the last pinned right (width, 1), the rest centred on their notch.
+--   HudLayout.tickSpan(index, count, at, knob) -> (scale, offset, anchor): HudLayout.tick as a UDim on a rail of any
+--     width.
 --   HudLayout.listHeight(rows, option, gap, padding, border) -> a list box's height.
 --   HudLayout.thumb(rows, total, first, minShare) -> (height, top): the scrollbar thumb's height and top as shares of
 --     the bar (0..1); a list that fits shows a full thumb.
 --   HudLayout.firstFor(index, first, rows, total) -> the first visible row that keeps row `index` in view.
+--   HudLayout.shareOf(first, rows, total) -> how far down a list is scrolled (0 at the top, 1 at its end) for a first
+--     visible row; HudLayout.firstAt(share, rows, total) is its inverse.
 --   HudLayout.listOffset(first, option, gap) -> px the list's rows scroll up for `first` to be the top row.
 --   HudLayout.stepper(width, ring, padding, button) -> Stepper: its two buttons' and readout's px.
 --   HudLayout.tabRows(count, columns?) -> (rows, columns): a tab track's rows and columns (all in one row by default).
 --   HudLayout.tabCell(width, columns, border, padding, gap) -> one tab's width in a track `width` wide.
 --   HudLayout.tabPlace(index, columns, cell, height, gap) -> (x, y): a tab's px inside the track's padding.
+--   HudLayout.tabSpan(index, columns, gap) -> (xScale, xOffset, wScale, wOffset): a tab's left and width as UDims of
+--     the track's inner width (any width): the same cells as tabCell and tabPlace.
 --   HudLayout.tabsHeight(rows, tab, gap, padding, border) -> a tab track's height.
+--   HudLayout.switchThumb(width, height, thumb, on) -> px from a switch's left to its thumb's left: centred in the
+--     height's inset at the left when off, at the right when on.
 --   HudLayout.hoverLabel(disc, gap) -> px from a disc's right edge to its hover label's right edge (the label stands
 --     `gap` left of the disc).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudLayout. Mirror of studio/player/client/HudLayout.luau in the
@@ -45,6 +55,11 @@ end
 
 function HudLayout.knob(width: number, knob: number, v: number): number
 	return knob / 2 + (width - knob) * HudLayout.clamp01(v)
+end
+
+function HudLayout.knobSpan(knob: number, v: number): (number, number)
+	local share = HudLayout.clamp01(v)
+	return share, knob / 2 - knob * share
 end
 
 function HudLayout.valueAt(x: number, width: number, knob: number): number
@@ -79,6 +94,17 @@ function HudLayout.tick(index: number, count: number, at: number, width: number,
 	return HudLayout.knob(width, knob, at), 0.5
 end
 
+function HudLayout.tickSpan(index: number, count: number, at: number, knob: number): (number, number, number)
+	if index == 1 then
+		return 0, 0, 0
+	end
+	if index == count then
+		return 1, 0, 1
+	end
+	local scale, offset = HudLayout.knobSpan(knob, at)
+	return scale, offset, 0.5
+end
+
 function HudLayout.listHeight(rows: number, option: number, gap: number, padding: number, border: number): number
 	return rows * option + math.max(rows - 1, 0) * gap + 2 * padding + 2 * border
 end
@@ -101,6 +127,20 @@ function HudLayout.firstFor(index: number, first: number, rows: number, total: n
 		f = index - rows + 1
 	end
 	return math.clamp(f, 1, last)
+end
+
+function HudLayout.shareOf(first: number, rows: number, total: number): number
+	if total <= rows then
+		return 0
+	end
+	return HudLayout.clamp01((first - 1) / (total - rows))
+end
+
+function HudLayout.firstAt(share: number, rows: number, total: number): number
+	if total <= rows then
+		return 1
+	end
+	return 1 + HudLayout.clamp01(share) * (total - rows)
 end
 
 function HudLayout.listOffset(first: number, option: number, gap: number): number
@@ -132,8 +172,18 @@ function HudLayout.tabPlace(index: number, columns: number, cell: number, height
 	return column * (cell + gap), row * (height + gap)
 end
 
+function HudLayout.tabSpan(index: number, columns: number, gap: number): (number, number, number, number)
+	local column = (index - 1) % columns
+	return column / columns, column * gap / columns, 1 / columns, -(columns - 1) * gap / columns
+end
+
 function HudLayout.tabsHeight(rows: number, tab: number, gap: number, padding: number, border: number): number
 	return HudLayout.listHeight(rows, tab, gap, padding, border)
+end
+
+function HudLayout.switchThumb(width: number, height: number, thumb: number, on: boolean): number
+	local inset = (height - thumb) / 2
+	return if on then width - inset - thumb else inset
 end
 
 function HudLayout.hoverLabel(disc: number, gap: number): number

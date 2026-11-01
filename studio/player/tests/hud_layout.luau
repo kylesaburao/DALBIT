@@ -139,6 +139,41 @@ test("tab tracks: the spec's cell widths and rows", function()
 	near(HudLayout.tabsHeight(2, 28, GAP, PADDING, BORDER), 72, "2 rows tall")
 end)
 
+test("UDim forms match the px forms on any width", function()
+	for _, width in { 196, 340 } do
+		for _, v in { 0, 1 / 3, 1 } do
+			local scale, offset = HudLayout.knobSpan(KNOB, v)
+			near(scale * width + offset, HudLayout.knob(width, KNOB, v), "knob " .. v .. " on " .. width)
+		end
+		for i = 1, 4 do
+			local scale, offset, anchor = HudLayout.tickSpan(i, 4, (i - 1) / 3, KNOB)
+			local x, a = HudLayout.tick(i, 4, (i - 1) / 3, width, KNOB)
+			near(scale * width + offset, x, "tick " .. i)
+			near(anchor, a, "tick anchor " .. i)
+		end
+		local inner = width - 2 * BORDER - 2 * PADDING
+		local cell = HudLayout.tabCell(width, 3, BORDER, PADDING, GAP)
+		for i = 1, 5 do
+			local xs, xo, ws, wo = HudLayout.tabSpan(i, 3, GAP)
+			local x = HudLayout.tabPlace(i, 3, cell, 28, GAP)
+			near(xs * inner + xo, x, "tab " .. i .. " left", 1e-9)
+			near(ws * inner + wo, cell, "tab " .. i .. " width", 1e-9)
+		end
+	end
+end)
+
+test("list scroll share and first row round-trip", function()
+	near(HudLayout.shareOf(12, 3, 20), 11 / 17, "share")
+	near(HudLayout.firstAt(11 / 17, 3, 20), 12, "first")
+	near(HudLayout.shareOf(1, 3, 2), 0, "a list that fits")
+	near(HudLayout.firstAt(0.5, 3, 2), 1, "a list that fits starts at 1")
+end)
+
+test("switch thumb: 44 x 24 with a 14 thumb sits 5 px in from either end", function()
+	near(HudLayout.switchThumb(44, 24, 14, false), 5, "off")
+	near(HudLayout.switchThumb(44, 24, 14, true), 25, "on")
+end)
+
 test("hover label: its right edge 72 px from the disc's right edge (64 disc, 8 gap)", function()
 	near(HudLayout.hoverLabel(64, 8), 72, "offset")
 end)
