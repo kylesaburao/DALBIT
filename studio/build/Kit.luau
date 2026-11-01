@@ -348,13 +348,13 @@ do
 	D.KeyCapRadius = 6 -- px of a key cap's corners: a key, not a pill
 	D.SwitchThumb = 14 -- px of a switch's thumb: the spec's, inset inside SwitchHeight
 	D.ListRadius = 18 -- px of a list box's corners: the spec's, a step softer than a panel's
-	-- an icon's box, px (brief 36 answer 13: line icons drawn from GUI shapes on a 24 px grid, answer 4), small to
-	-- large, and its line
+	-- an icon's box, px (brief 36 answer 13: line icons drawn from GUI shapes on HudIconShapes.Grid, answer 4), small
+	-- to large, and its line
 	D.IconSmall = 18
 	D.IconMedium = 22
 	D.IconRegular = 26
 	D.IconLarge = 34
-	D.IconStroke = 1.6 -- px of an icon's line on its 24 px grid (brief 36 answer 13)
+	D.IconStroke = 1.6 -- px of an icon's line on its HudIconShapes.Grid (brief 36 answer 13)
 	-- the text sizes, px at ReferenceHeight
 	D.ChipTextSize = 14       -- a button's or chip's label: "HANDS-UP WAVE" fits one dance chip
 	D.LabelTextSize = 12      -- headings, readouts and the edge discs' labels
