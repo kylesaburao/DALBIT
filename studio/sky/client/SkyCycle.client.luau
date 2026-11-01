@@ -22,7 +22,9 @@
 -- so a shower greys and dims the street's sky too; the exposure keeps the floor's weight.
 -- The misty dawn (item 10): while SkySync's MistNight is its NightCount (DawnMist.armed), DawnMist's weight at the
 -- sky's place times the floor's weight takes the look by WeatherConfig.Mist.Shift (added) and Mist.Toward (colours
--- eased toward), so fog rises round the tower through sunrise and clears by mid-morning.
+-- eased toward), so fog rises round the tower through sunrise and clears by mid-morning. The fog shown follows that
+-- weight by DawnMist.toward at the rain's fade pace (Rain.inS up, Rain.outS down), so a cue that moves the sky into
+-- or out of the dawn fades the fog rather than showing or dropping it at once.
 -- The storm's flash (item 8): StormPlan.envelope since SkySync's FlashAt, times FlashStrength (times
 -- WeatherConfig.Flash.calmScale while the local player's REDUCE MOTION is on, the attribute WeatherWorld's
 -- ReduceMotion names) and the rain's weight, takes the look by Flash.Shift and Flash.Toward and adds Flash.exposure to
@@ -331,6 +333,9 @@ local function floorWeight(): number
 	return math.clamp((camera.CFrame.Position.Y - lo) / (hi - lo), 0, 1)
 end
 
+-- the misty dawn's fog shown (before the floor's weight) and the server time it was last stepped (DawnMist.toward)
+local mistShown: number?, mistAt: number? = nil, nil
+
 -- the weather's weights at server time `now`, the sky's place t and the floor's weight w
 local function weatherAt(now: number, t: number, w: number): Weather
 	local camera = workspace.CurrentCamera
@@ -339,10 +344,15 @@ local function weatherAt(now: number, t: number, w: number): Weather
 	if camera ~= nil and world ~= nil then
 		outside = Outdoors.weight(w, camera.CFrame.Position.Y, world.StreetTop, STREET.band)
 	end
-	local mist = 0
+	local mistTarget = 0
 	if mistMarks ~= nil and DawnMist.armed(v[N.Attr.MistNight], v[N.Attr.NightCount]) then
-		mist = DawnMist.weight(t, mistMarks) * w
+		mistTarget = DawnMist.weight(t, mistMarks)
 	end
+	local rain = v.Rain -- the rain's fades set the fog's pace
+	local mistDt = if mistAt ~= nil then now - mistAt else 0
+	local fog = if rain ~= nil then DawnMist.toward(mistShown, mistTarget, mistDt, rain.inS, rain.outS) else mistTarget
+	mistShown, mistAt = fog, now
+	local mist = fog * w
 	local flash = 0
 	local at, strength = v[N.Attr.FlashAt], v[N.Attr.FlashStrength]
 	if type(at) == "number" and type(strength) == "number" then

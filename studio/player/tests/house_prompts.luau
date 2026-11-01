@@ -1,12 +1,16 @@
 --!strict
 -- Offline tests for the house prompt look's rules (studio/player/client/HousePromptRules.luau): which prompts are
--- restyled and drawn, what the cap shows per input, the sub-line, and the billboard's offset. The KeyCode names are
+-- restyled and drawn, which parents a drawn prompt stands on and when one is given back to Roblox's style, what the
+-- cap shows per input, the sub-line, and the billboard's offset. The KeyCode names are
 -- Roblox's Enum.KeyCode names; the tap word stands for Kit's. Run from the repo root:
 --     luau studio/player/tests/house_prompts.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local HousePromptRules = require("../client/HousePromptRules")
 
 local Input = HousePromptRules.Input
+local Mark = HousePromptRules.Mark
+local Parent = HousePromptRules.Parent
+local Reason = HousePromptRules.Reason
 local TAP = "tap word" -- stand-in for Kit's
 
 local passed, failed = 0, {}
@@ -28,11 +32,41 @@ local function eq(actual: any, expected: any, what: string)
 	end
 end
 
-test("adopt: only a default-style prompt without PromptOff", function()
-	eq(HousePromptRules.adopt(false, false), true, "default, not off")
-	eq(HousePromptRules.adopt(true, false), false, "PromptOff")
-	eq(HousePromptRules.adopt(false, true), false, "already Custom: its maker's")
-	eq(HousePromptRules.adopt(true, true), false, "both")
+test("adopt: only an unmarked default-style prompt without PromptOff", function()
+	eq(HousePromptRules.adopt(false, false, nil), true, "default, not off")
+	eq(HousePromptRules.adopt(true, false, nil), false, "PromptOff")
+	eq(HousePromptRules.adopt(false, true, nil), false, "already Custom: its maker's")
+	eq(HousePromptRules.adopt(true, true, nil), false, "both")
+end)
+
+test("adopt: a marked prompt is not taken again", function()
+	eq(HousePromptRules.adopt(false, true, Mark.Adopted), false, "found again, already adopted")
+	eq(HousePromptRules.adopt(false, false, Mark.Returned), false, "given back: Roblox's for good")
+end)
+
+test("stands on: the real prompts' parents", function()
+	eq(HousePromptRules.standsOn(Parent.Attachment, false), true, "lift call: Attachment on the call panel")
+	eq(HousePromptRules.standsOn(Parent.Attachment, false), true, "seat: Attachment on the Seat")
+	eq(HousePromptRules.standsOn(Parent.Attachment, false), true, "door: Attachment named Prompt on the leaf")
+	eq(HousePromptRules.standsOn(Parent.BasePart, false), true, "tablet: the tablet part")
+	eq(HousePromptRules.standsOn(Parent.Model, true), true, "Model with a PrimaryPart")
+	eq(HousePromptRules.standsOn(Parent.Model, false), false, "Model without a PrimaryPart")
+	eq(HousePromptRules.standsOn(Parent.Other, false), false, "Folder")
+end)
+
+test("check: drawable prompts build, the rest are given back with a reason", function()
+	eq(HousePromptRules.check(Parent.Attachment, false, true), nil, "lift, seat and door prompts")
+	eq(HousePromptRules.check(Parent.BasePart, false, true), nil, "tablet prompt")
+	eq(HousePromptRules.check(Parent.Model, true, true), nil, "Model with a PrimaryPart")
+	eq(HousePromptRules.check(Parent.Model, false, true), Reason.NoPart, "Model without a PrimaryPart")
+	eq(HousePromptRules.check(Parent.Other, false, true), Reason.NoPart, "Folder: left Default")
+	eq(HousePromptRules.check(Parent.Attachment, false, false), Reason.NoCap, "no cap for the input")
+	eq(HousePromptRules.check(Parent.Other, false, false), Reason.NoPart, "no part comes first")
+end)
+
+test("given back: a returned prompt is never drawn, even if found Custom", function()
+	eq(HousePromptRules.draws(Mark.Returned == Mark.Adopted, false, true), false, "returned")
+	eq(HousePromptRules.draws(Mark.Adopted == Mark.Adopted, false, true), true, "adopted")
 end)
 
 test("draws: only adopted prompts still Custom, and not once PromptOff", function()
