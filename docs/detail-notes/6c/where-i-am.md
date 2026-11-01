@@ -113,3 +113,7 @@ Branch `6c-builder5`, pushed as `origin/6c1-builder5` (don't force-push the old 
   gate, building.sums, the slice, one Play check, then report to the director for the save.
 - At the turn: no capture set (the user's standing rule), and suites and gates run in the background with a log and a
   Monitor, never inline sleeps or pgrep loops, in my session and in agent briefs (docs/BUILDER.md).
+- 6c1's MOONLIGHT turn is done (2026-10-31): main 4e67a0cd (code and the deletes) and ba3473a9 (building.sums, b25-51).
+  Main.Lobby and the whole district were swapped, and the locks, sums, slice, part cap (196,262) and Play check pass.
+  The backups are deleted. Waiting for the user's save (they reconnect Rojo first). Next: 6c2 stays offline until the
+  user starts it.
