@@ -5,7 +5,8 @@
 --
 --   EatDrinks.acts(ctx, world, toast) -> DrinkActs, each act -> ok, why?; world is the DrinkWorld (Eat.core's world);
 --       toast is a ToastRunner (Toast.luau):
---     sip(char)                 a sip of the held glass; an alcoholic sip fires world.drink with the glass's drink id
+--     sip(char)                 a sip of the held glass (its sips by PourRules.sipsKey: cfg.WaterSips while it holds
+--                               water); an alcoholic sip fires world.drink with the glass's drink id
 --                               (C5: world.ref(world.refOf(glass), its pour count)) and its servings measured by
 --                               PourRules.measure (straight soju counts by volume), a water sip within
 --                               cfg.ChaserWindow of an alcoholic one fires world.chaser
@@ -17,6 +18,9 @@
 --                               cfg.Pour.SpillAfter past full, which spills: a spill entry (world.laySpill) where the
 --                               glass stands, the WipeSpill job posted (world.postJob), and world.noteSpill(char)
 --     pourEnd(char)             the running pour stops where it is
+--     mix(char, target)         the held full shot dropped into a glass of beer (a glass entry, or a diner whose held
+--                               glass it is) within cfg.Reach: the glass turns somaek (PourRules.dropsIn, mix), the shot
+--                               glass is left empty (brief 37 answer 63)
 --     swig(char)                a swig from the held bottle: cfg.Pour.SwigShots of its pours, one whole drink (no id)
 --     douse(char, key?)         a splash from the held water bottle on the grill's flare-up (world.douse(key))
 --     stewWater(char, key?)     a splash into the table's stew (world.stewWater(key))
@@ -55,7 +59,7 @@ type DrinkPour = PourRules.Cfg & {
 	WarnGap: number,
 }
 -- Kit.Food.Eat as the drinks read it: EatHold.Cfg with the chaser's window and Kit.Food.Pour
-type DrinkCfg = EatHold.Cfg & { ChaserWindow: number, Pour: DrinkPour }
+type DrinkCfg = EatHold.Cfg & { ChaserWindow: number, Pour: DrinkPour, WaterSips: string? }
 
 -- C5's drink event, before the glue weighs it: the held kind, the drink's item, its servings (one serving weighs the
 -- item's Kit.Food.Tipsy.Shots: a sip's share of a full glass, by PourRules.measure, which counts a glass of straight
@@ -111,6 +115,7 @@ export type DrinkActs = {
 	pour: (char: Diner, glass: Entry, bottle: Entry?) -> (boolean, string?),
 	pourBegin: (char: Diner, target: Entry) -> (boolean, string?),
 	pourEnd: (char: Diner) -> (boolean, string?),
+	mix: (char: Diner, target: Entry) -> (boolean, string?),
 	swig: (char: Diner) -> (boolean, string?),
 	douse: (char: Diner, key: string?) -> (boolean, string?),
 	stewWater: (char: Diner, key: string?) -> (boolean, string?),
@@ -280,7 +285,8 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 		local rec = held[char]
 		local glass = rec.model
 		local before = world.fill(glass)
-		local after = Interact.sip(before, Interact.sipsFor(rec.recipe, cfg))
+		local sipsKey = PourRules.sipsKey(rec.recipe, world.item(glass), P.WaterItem, cfg.WaterSips)
+		local after = Interact.sip(before, Interact.sipsFor(sipsKey, cfg))
 		world.setFill(glass, after)
 		ctx.gesture(char, ACT.sip)
 		world.setSipAt(char, world.now())
@@ -497,6 +503,36 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 		return true, nil
 	end
 
+	-- the held full shot into a glass of beer: somaek, the shot glass left empty
+	local function mix(char: Diner, target: Entry): (boolean, string?)
+		local rec = held[char]
+		local glass = if target ~= nil then glassOf(target) else nil
+		if rec == nil or rec.kind ~= HELD.Glass then
+			return false, PWHY.noGlass
+		elseif glass == nil then
+			return false, PWHY.noGlass
+		elseif glass == rec.model then
+			return false, PWHY.ownGlass
+		end
+		local shot = rec.model
+		local glassItem, glassFill = world.item(glass), world.fill(glass)
+		if not PourRules.dropsIn(world.item(shot), world.fill(shot), glassItem, glassFill, P) then
+			return false, PWHY.noMix
+		end
+		local far = ctx.facts(char, glass).distance
+		if far == nil or far > cfg.Reach then
+			return false, WHY.far
+		end
+		if not ctx.limiter.allow(char, PACT.pourBegin, world.now()) then
+			return false, WHY.rate
+		end
+		mixInto(glass, glassItem, glassFill, world.item(shot))
+		world.setFill(shot, 0)
+		pours[glass] = (pours[glass] or 0) + 1
+		ctx.emit(char, ACT.pour, world.item(glass))
+		return true, nil
+	end
+
 	-- ---------------------------------------------------------------- the bottle itself
 
 	-- the held bottle's record, or why there is none (Interact's drop check: alive and holding something)
@@ -696,6 +732,7 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 		pour = pour,
 		pourBegin = pourBegin,
 		pourEnd = pourEnd,
+		mix = mix,
 		swig = swig,
 		douse = douse,
 		stewWater = stewWater,

@@ -20,6 +20,10 @@
 --   PourRules.endsAt(pour, cfg) -> number           when the pour ends by itself (a spill or a dry bottle)
 --   PourRules.mix(glassItem, glassFill, bottleItem, cfg) -> string?   what the glass holds after a pour: soju and beer
 --       make somaek whichever went in first
+--   PourRules.dropsIn(shotItem, shotFill, glassItem, glassFill, cfg) -> boolean   a full shot of a SomaekFrom drink
+--       dropped into a glass holding SomaekInto makes somaek (brief 37 answer 63)
+--   PourRules.sipsKey(recipe, item, waterItem, waterKey?) -> string?   the Kit.Food.Eat.Sips key a glass sips by: waterKey
+--       while it holds water (the place's cup is one model whatever it holds, answer 74), else its recipe
 --   PourRules.isStraight(wasStraight, glassItem, glassFill, bottleItem) -> boolean   whether the glass holds one drink
 --       unmixed after a pour: an empty glass takes the bottle's drink straight; more of the same keeps it as it was;
 --       anything else poured in mixes it
@@ -56,6 +60,7 @@ PourRules.WHY = table.freeze({
 	noFlare = "noFlare",
 	noStew = "noStew",
 	unwired = "unwired",
+	noMix = "noMix",
 })
 
 PourRules.HOOK = table.freeze({
@@ -186,6 +191,27 @@ function PourRules.mix(glassItem: string?, glassFill: number, bottleItem: string
 		end
 	end
 	return glassItem
+end
+
+function PourRules.dropsIn(
+	shotItem: string?,
+	shotFill: number,
+	glassItem: string?,
+	glassFill: number,
+	cfg: Cfg
+): boolean
+	return shotItem ~= nil
+		and cfg.SomaekFrom[shotItem] == true
+		and shotFill >= 1
+		and glassItem == cfg.SomaekInto
+		and glassFill > 0
+end
+
+function PourRules.sipsKey(recipe: string?, item: string?, waterItem: string, waterKey: string?): string?
+	if item == waterItem and waterKey ~= nil then
+		return waterKey
+	end
+	return recipe
 end
 
 function PourRules.isStraight(wasStraight: boolean, glassItem: string?, glassFill: number, bottleItem: string?): boolean

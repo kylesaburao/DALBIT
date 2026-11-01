@@ -33,7 +33,10 @@
 --       (every bite needs them and asserts them; without them nothing held gets bites)
 --   FoodActs: bite(char), eat(char), feed(char, diner), dip(char, key, spotId), wrap(char, leaf), spoon(char, pot),
 --       stand(char), restore(char), scrapped(key, spotId) -> posted, stewStep(pot) -> posted, jobDone(job) -> removed;
---       the acts return ok, why? (why a Hand.REASON, FoodActRules.WHY or EatNames.WHY)
+--       the acts return ok, why? (why a Hand.REASON, FoodActRules.WHY or EatNames.WHY); and for the tools (brief 37):
+--       takeWrap(char) -> { Entry }? (the held wrap's hidden contents, given up: a carried wrap is made of them, so
+--       restore no longer shows them) and takePortion(dish) (one portion of a shared dish taken now, as a morsel's first
+--       bite takes it). A wrap or a spoonful passes ctx.mayHold before anything is taken.
 -- Types: FoodWorld, FoodActs, Deps, Bus, Job, Spot.
 -- Values: cfg (Kit.Food.Eat) Piece and Reach, and Levels (Kit.Food.Models.Levels); Kit.Food.Eat Bites and Portions;
 -- Kit.Food.Hand.Gaps; Kit.Food.Stew.
@@ -140,6 +143,8 @@ export type FoodActs = {
 	scrapped: (key: string, spotId: string) -> boolean,
 	stewStep: (pot: Entry) -> boolean,
 	jobDone: (job: Job) -> number,
+	takeWrap: (char: Diner) -> { Entry }?,
+	takePortion: (dish: Entry) -> (),
 }
 
 -- the portions taken of a shared dish through morsels, and the level that left it showing
@@ -435,6 +440,10 @@ local function wrapAct(s: Shared): (char: Diner, leaf: Entry) -> (boolean, strin
 		local ok, why = d.Rules.checkWrap(facts)
 		if not ok then
 			return false, why
+		end
+		ok, why = ctx.mayHold(char, d.Hand.ITEM.Wrap)
+		if not ok then
+			return false, why
 		elseif not s.rate(char, d.Hand.ACT.Wrap) then
 			return false, d.Hand.REASON.Rate
 		end
@@ -508,6 +517,10 @@ local function stewActs(s: Shared): ((char: Diner, pot: Entry) -> (boolean, stri
 			potTaken = pot ~= nil and world.holderOf(pot) ~= nil,
 			atTable = key ~= nil and world.atTable(char, key),
 		})
+		if not ok then
+			return false, why
+		end
+		ok, why = ctx.mayHold(char, d.Hand.ITEM.Spoonful)
 		if not ok then
 			return false, why
 		elseif not s.rate(char, d.Hand.ACT.Pick) then
@@ -810,6 +823,19 @@ function EatFood.acts(ctx: Ctx, world: FoodWorld, deps: Deps?): FoodActs
 		scrapped = scrapAct(s),
 		stewStep = stewStep,
 		jobDone = jobAct(s),
+		takeWrap = function(char: Diner): { Entry }?
+			local x = s.extraOf(char)
+			if x == nil then
+				return nil
+			end
+			s.extras[char] = nil
+			return x.wrap
+		end,
+		takePortion = function(dish: Entry)
+			if dish ~= nil and dish.Parent ~= nil then
+				takePortion(s, s.need(), dish)
+			end
+		end,
 	}
 end
 

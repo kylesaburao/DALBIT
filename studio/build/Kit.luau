@@ -11724,6 +11724,28 @@ Kit.Food.Tools = table.freeze({
 	GearDance = "Dance", -- GearAttribute's value for gear whose hotbar ring is the DANCE violet (answer 44)
 	HandsFullWord = "HANDS FULL", -- the toast when a pick or TAKE would pass Max (answers 4, 49, 60)
 	TakeWord = "TAKE", -- a dropped item's prompt action, before its name: TAKE SOMAEK (answer 48)
+	-- boolean attribute on a food Tool's utensil parts (its chopsticks or spoon): the hotbar's model leaves them out
+	UtensilAttribute = "ToolUtensil",
+	-- the Kit.Food.Eat.Sips key a cup holding water sips by (answer 74): the place's cup is a SojuGlass model, so its
+	-- sips follow what it holds, not its model
+	WaterSips = "WaterCup",
+	-- the hold pose while a food or drink tool is out (answers 94, 130, 82): Kit.Npc.Anim keys, the left one for
+	-- LEFT-HANDED; an id not there yet is skipped (warned once). Played at HoldPriority, above the walk and the emotes
+	Anims = table.freeze({ Hold = "HoldFoodChest", HoldLeft = "HoldFoodChestLeft" }),
+	HoldPriority = "Action2",
+	ReissueWait = 10, -- seconds a respawned player's Backpack is waited for before the carried items' Tools go in (warned)
+	-- the least seconds between two of a player's acts on Remotes.Tools, by ToolNames.ACT: a flood guard only, the pace
+	-- of bites and sips is Kit.Food.Eat.Gaps' (answer 25)
+	Gaps = table.freeze({
+		Use = Kit.Food.Hand.Gaps.Pick,
+		PutBack = Kit.Food.Hand.Gaps.Place,
+		Drop = Kit.Food.Hand.Gaps.Place,
+		Mix = Kit.Food.Hand.Gaps.PourBegin,
+		Fold = Kit.Food.Hand.Gaps.Wrap,
+		Equip = Kit.Food.Hand.Gaps.Pick,
+		Grill = Kit.Food.Hand.Gaps.Place,
+		Scrap = Kit.Food.Hand.Gaps.Place,
+	}),
 	-- The tools' hotbar (answers 9, 26, 34 to 45, 56 to 58, 90, 92): a row of glass slots at the bottom centre, drawn
 	-- from ReplicatedStorage.DalbitFood.HotbarRules (slots, keys, layout) and HotbarRing (each slot's ring). Sizes are
 	-- px at Kit.Display.ReferenceHeight, scaled by the HUD's UIScale; strengths are transparencies, as Kit.Display's.
