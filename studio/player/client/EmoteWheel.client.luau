@@ -43,13 +43,18 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+-- the shared PlaceNames' type from its static path; the runtime require below waits for it by name
+type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
+
 local player = Players.LocalPlayer
 local folder = script.Parent
+local PlayerNames = require("./PlayerNames")
 local N = require("./EmoteNames")
-local CHARACTER, GUI = N.Character, N.Gui
+local ROBLOX, GUI, SHARED = PlayerNames.Roblox, N.Gui, PlayerNames.Shared
 local DanceClient = require("./DanceClient")
 local dance = DanceClient.open(folder)
-local display = ReplicatedStorage:WaitForChild("DalbitDisplay")
+local P = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
+local display = ReplicatedStorage:WaitForChild(P.Display)
 local Wheel = require("./Wheel")
 local EdgeSlot = require("./EdgeSlot")
 local HudText = require("./HudText")
@@ -291,7 +296,7 @@ else
 	warnOnce("no camera at start, so the wheel's button follows the screen's size but not the viewport's")
 end
 
-gui.Parent = player:WaitForChild(CHARACTER.PlayerGui)
+gui.Parent = player:WaitForChild(ROBLOX.PlayerGui)
 rescale() -- the screen height is known once the gui is parented
 
 -- ---------------------------------------------------------------- playing
@@ -362,7 +367,7 @@ local function animationOf(slice: Slice, character: Instance): Animation?
 		animation.AnimationId = "rbxassetid://" .. slice.id
 		return animation
 	end
-	local animate = character:FindFirstChild(CHARACTER.Animate)
+	local animate = character:FindFirstChild(ROBLOX.Animate)
 	local entry = if animate ~= nil then animate:FindFirstChild(slice.emote) else nil
 	local options: { Animation } = {}
 	if entry ~= nil then
@@ -457,10 +462,10 @@ end
 
 local function bind(character: Model)
 	unbind()
-	local who = character:WaitForChild(CHARACTER.Humanoid) :: Humanoid
-	local loader = who:WaitForChild(CHARACTER.Animator) :: Animator
+	local who = character:WaitForChild(ROBLOX.Humanoid) :: Humanoid
+	local loader = who:WaitForChild(ROBLOX.Animator) :: Animator
 	animator = loader
-	root = character:WaitForChild(CHARACTER.RootPart) :: BasePart
+	root = character:WaitForChild(ROBLOX.HumanoidRootPart) :: BasePart
 	humanoid = who
 	poses.bind(character, who, loader)
 	table.insert(

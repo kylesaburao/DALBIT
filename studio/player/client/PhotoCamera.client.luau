@@ -47,14 +47,20 @@ local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
+-- the shared PlaceNames' type from its static path; the runtime require below waits for it by name
+type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
+
 local WARN = "DalbitPlayer.PhotoCamera: " -- this script's warnings start with its name
 
 local player = Players.LocalPlayer
 local folder = script.Parent
+local PlayerNames = require("./PlayerNames")
 local Names = require("./PhotoNames")
-local playerGui = player:WaitForChild(Names.Roblox.PlayerGui)
-local config = folder:WaitForChild(Names.Config)
-local display = ReplicatedStorage:WaitForChild("DalbitDisplay")
+local ROBLOX, SHARED = PlayerNames.Roblox, PlayerNames.Shared
+local PLACE = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
+local playerGui = player:WaitForChild(ROBLOX.PlayerGui)
+local config = folder:WaitForChild(PlayerNames.Config.PhotoMode)
+local display = ReplicatedStorage:WaitForChild(PLACE.Display)
 local PhotoRules = require("./PhotoRules")
 local EdgeSlot = require("./EdgeSlot")
 local HudText = require("./HudText")
@@ -376,7 +382,7 @@ end
 -- the living character's Humanoid and its root, or nil
 local function bodyOf(): (Humanoid?, BasePart?)
 	local character = player.Character
-	local humanoid = if character ~= nil then character:FindFirstChildOfClass(Names.Roblox.Humanoid) else nil
+	local humanoid = if character ~= nil then character:FindFirstChildOfClass(ROBLOX.Humanoid) else nil
 	if humanoid ~= nil and humanoid.Health > 0 and humanoid.RootPart ~= nil then
 		return humanoid, humanoid.RootPart
 	end
@@ -678,7 +684,7 @@ player:GetAttributeChangedSignal(LIFT):Connect(function()
 end)
 local function watchCharacter(character: Model)
 	leave(true)
-	local humanoid = character:WaitForChild(Names.Roblox.Humanoid) :: Humanoid
+	local humanoid = character:WaitForChild(ROBLOX.Humanoid) :: Humanoid
 	humanoid.Died:Connect(function()
 		leave(true)
 	end)

@@ -48,9 +48,13 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+-- the shared PlaceNames' type from its static path; the runtime require below waits for it by name
+type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
+
 local player = Players.LocalPlayer
 local folder = script.Parent
-local MoonNames = require(folder:WaitForChild("MoonNames"))
+local PlayerNames = require("./PlayerNames")
+local MoonNames = require("./MoonNames")
 -- every module beside this script that it or its modules require, there before any is required
 for _, name in MoonNames.Module do
 	folder:WaitForChild(name)
@@ -73,9 +77,11 @@ local MoonToast = require("./MoonToast")
 local ProfileState = require("./ProfileState")
 local SettingsRules = require("./SettingsRules")
 
-local config = folder:WaitForChild(MoonNames.Config.Moon)
-local events = folder:WaitForChild(MoonNames.Config.Events)
-local display = ReplicatedStorage:WaitForChild("DalbitDisplay")
+local config = folder:WaitForChild(PlayerNames.Config.Moon)
+local events = folder:WaitForChild(PlayerNames.Config.Events)
+local SHARED = PlayerNames.Shared
+local P = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
+local display = ReplicatedStorage:WaitForChild(P.Display)
 local skyFolder = ReplicatedStorage:WaitForChild("DalbitSky")
 local sync = ReplicatedStorage:WaitForChild("SkySync")
 local rainLevel = require(skyFolder:WaitForChild("RainLevel"))
@@ -112,7 +118,7 @@ local scroll = MoonScroll.new(state, panel.body, panel.tabBoxes, V.ScrollSettleF
 local toast = MoonToast.new(panel.gui, look, state, V, sync, function(): number?
 	return panel.left(state)
 end)
-panel.gui.Parent = player:WaitForChild(MoonNames.Roblox.PlayerGui)
+panel.gui.Parent = player:WaitForChild(PlayerNames.Roblox.PlayerGui)
 
 -- ---------------------------------------------------------------- the shown tab
 local renderers: { [string]: (Frame, MoonLook.Draw) -> () } = {
