@@ -1,0 +1,56 @@
+--!strict
+-- A meal's MOON record (phase 6b3-B5; brief 22 item 43; interfaces C7): the CHEF tally and the spill count of one
+-- player's meal, which FoodMeals keeps beside the meal and reports at its end (MealComplete's `chef`) and on each spill
+-- (the Spill event's count). Pure Luau: no Roblox API, values passed in. Whether CHEF is earned and when a spill costs
+-- MOON are the profile's rules (ProfileRules.chef and ProfileRules.spill), so this module only counts.
+--
+--   MealMoon.new() -> Record                       an empty record: nothing grilled, burnt or spilt
+--   MealMoon.addChef(rec, grilled, burnt) -> boolean   adds whole counts of pieces grilled (taken off the grill done)
+--       and burnt; false, and nothing added, when either is not a whole number at or above 0
+--   MealMoon.addSpill(rec) -> number               one more spill: the meal's count after it
+--   MealMoon.chef(rec?) -> Chef                    a copy of the tally (zeros for no record), MealComplete's `chef`
+--   MealMoon.userIdOf(actor) -> number?            the player's UserId a grill actor names (GrillPiece.Actor): a whole
+--       number above 0; nil for an NPC's key (a string), nobody (nil or 0) or anything else
+
+export type Chef = { grilled: number, burnt: number }
+export type Record = { chef: Chef, spills: number }
+
+local MealMoon = {}
+
+local function whole(n: any): boolean
+	return type(n) == "number" and n >= 0 and n == math.floor(n) and n ~= math.huge
+end
+
+function MealMoon.new(): Record
+	return { chef = { grilled = 0, burnt = 0 }, spills = 0 }
+end
+
+function MealMoon.addChef(rec: Record, grilled: number, burnt: number): boolean
+	if not whole(grilled) or not whole(burnt) then
+		return false
+	end
+	rec.chef.grilled += grilled
+	rec.chef.burnt += burnt
+	return true
+end
+
+function MealMoon.addSpill(rec: Record): number
+	rec.spills += 1
+	return rec.spills
+end
+
+function MealMoon.chef(rec: Record?): Chef
+	if rec == nil then
+		return { grilled = 0, burnt = 0 }
+	end
+	return { grilled = rec.chef.grilled, burnt = rec.chef.burnt }
+end
+
+function MealMoon.userIdOf(actor: any): number?
+	if type(actor) == "number" and actor > 0 and actor == math.floor(actor) and actor ~= math.huge then
+		return actor
+	end
+	return nil
+end
+
+return table.freeze(MealMoon)

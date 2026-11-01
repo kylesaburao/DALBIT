@@ -16,9 +16,11 @@
 --     ("Hold", starId or nil), each checked by ProfileRules, a repeat of the player's last request inside
 --     Client.RequestGap is dropped (a tap's repeat); a different request is applied, so a client's queue survives jitter.
 --   After any change the player's State (Client.State, below) and the public attributes Client.TitleAttribute (the
---     equipped title's id, "" for none) and Client.UmbraAttribute; a grant's points as a Toast ("+20 MOON MEAL").
+--     equipped title's id, "" for none) and Client.UmbraAttribute; a grant's points as a Toast ("+20 MOON MEAL"), a
+--     rule's debit as one too ("-5 MOON SPILL").
 --   Earnings: DAILY on joining; VISIT, UMBRA found (and its badge) and Sky Garden nights from the area test
---     (ProfileAreas, each player's root every AreaTick); MEAL, toasts, cards and stars met from 6b's events
+--     (ProfileAreas, each player's root every AreaTick); MEAL and CHEF, SPILL's debit, toasts, cards and stars met
+--     from 6b's events
 --     (Kit.Profile.Hooks), each hooked when it appears, so none needs to be there.
 --   The title under the name (decision 23): a BillboardGui on each character's head (Kit.Profile.Title), set on equip
 --     and on respawn; none without a title. It stands over any item worn on the head, raised when a big head's item
@@ -435,13 +437,15 @@ local function changed(player: Player, s)
 	publish(player, s)
 end
 
--- a grant rule's result: its points toasted, the change published
+-- a grant rule's result: its points toasted (a rule's debit, SPILL's price, toasted as taken), the change published
 local function grant(player: Player, s, ok, e): boolean
 	if not ok then
 		return false
 	end
 	if type(e) == "table" and (e.points or 0) > 0 then
 		toast(player, string.format(K.PointsToast, e.points, K.ToastWords[e.kind] or ""))
+	elseif type(e) == "table" and (e.price or 0) > 0 then
+		toast(player, string.format(K.DebitToast, e.price, K.ToastWords[e.kind] or ""))
 	end
 	changed(player, s)
 	return true
@@ -681,7 +685,8 @@ end
 
 local H = K.Hooks
 
--- MEAL (builder2): (player, mealId "<tableKey>:<userId>:<sitting start ms>", { items, bites, checked })
+-- MEAL and CHEF (builder2): (player, mealId "<tableKey>:<userId>:<sitting start ms>", { items, bites, checked, chef =
+-- { grilled, burnt } })
 watch(H.MealComplete, function(e)
 	if not e:IsA("BindableEvent") then
 		return
@@ -698,6 +703,24 @@ watch(H.MealComplete, function(e)
 		local start = tonumber(startMs)
 		grant(player, s, ProfileRules.meal(s.session, { id = mealId, seat = tableKey, bites = info.bites,
 			start = start and start / 1000 }, now(), R)) -- the ms to the server clock's seconds
+		local chef = info.chef
+		if type(chef) == "table" then
+			local ev = { id = mealId, checked = info.checked == true, grilled = chef.grilled, burnt = chef.burnt }
+			grant(player, s, ProfileRules.chef(s.session, ev, now(), R))
+		end
+	end)
+end)
+
+-- SPILL (builder2's FoodMeals): (player, mealId, count), each spill in a meal; the rule takes its MOON back once
+watch(H.Spill, function(e)
+	if not e:IsA("BindableEvent") then
+		return
+	end
+	e.Event:Connect(function(player, mealId, n)
+		local s = stateOf(player)
+		if s and type(mealId) == "string" and type(n) == "number" then
+			grant(player, s, ProfileRules.spill(s.session, { id = mealId, count = n }, now(), R))
+		end
 	end)
 end)
 
