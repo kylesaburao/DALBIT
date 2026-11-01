@@ -10,6 +10,8 @@
 --   StreetLookData.SHOPKEEPERS  -- { [kind] = Look }: the keeper of each enterable shop, by its DistrictPlan SHOPS kind;
 --                               -- each look's role is its kind. Plain working clothes; the apron is a Part garment
 --                               -- (the house's Garments kind), since no Roblox-made apron exists.
+--   StreetLookData.PERFORMERS   -- { busker, vendor }: the busker by the moon pool and the market vendor (brief 34),
+--                               -- held to the same rules; the vendor wears the apron too.
 --
 -- The mix: people heading home from work (trench coats, blazers), students and casual walkers (hoodies, parkas, denim
 -- and flannel), people out for the evening (leather jackets; 5q's eight night-out looks) and two older people. The palette is black, charcoal,
@@ -879,6 +881,35 @@ StreetLookData.SHOPKEEPERS = table.freeze({
 		shoes = SHOES.DRESS_BLACK,
 		intent = "Boutique clerk in her thirties, composed: boutique black, a fitted black knit in a turtleneck's place "
 			.. "over black tailored trousers; sleek black bob; polished black dress shoes; light beige skin",
+	}),
+})
+
+-- The street life (brief 34; design note items 14 to 16): the busker by the moon pool and the vendor at the market's
+-- hotteok stall.
+StreetLookData.PERFORMERS = table.freeze({
+	busker = look(ROUND_MALE_BUILD, {
+		name = "Gyeoul",
+		skin = SKIN.HONEY,
+		scales = scales(1.02, 0.8, MALE_SHAPE),
+		face = ITEMS.JOYFUL_SMILE,
+		layered = { ITEMS.CARGO_PANTS_BROWN, ITEMS.BASIC_T_SHIRT_BLACK, ITEMS.DENIM_JACKET_LIGHT_WASH },
+		hair = ITEMS.CURLY_FADE_BROWN,
+		accessories = { ITEMS.BERET },
+		shoes = SHOES.WORK_BOOTS_BROWN,
+		intent = "Street musician in his twenties: a light-wash denim jacket over a black tee, brown cargo trousers, a "
+			.. "burgundy beret; brown curly fade; brown work boots; honey skin",
+	}),
+	vendor = look(FEMALE_BUILD, {
+		name = "Okja",
+		skin = SKIN.CARAMEL,
+		scales = scales(0.93, 0.8, FEMALE_SHAPE),
+		face = ITEMS.SMILING_GIRL,
+		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.FLANNEL_TAN },
+		hair = ITEMS.PONY_TAIL_BLACK,
+		garments = { GARMENT.APRON },
+		shoes = SHOES.WORK_BOOTS_BLACK,
+		intent = "Pojangmacha cook in her fifties: a long charcoal apron tied at the back over a brown and tan check "
+			.. "flannel and black trousers; black pony tail; black work boots; caramel skin",
 	}),
 })
 
