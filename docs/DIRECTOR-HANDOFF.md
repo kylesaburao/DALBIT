@@ -30,7 +30,8 @@ user asks the director to stop, or before the session ends or compacts.
     shows the pre-split Life files as D). It touches studio/player/client/Sprint.client.luau (player area,
     unowned; the director allowed it as the single WalkSpeed writer). Hiccup sound is a stand-in id 0: a
     library sound, not a user upload, when work resumes. b2 must add the Drink and Chaser BindableEvents in
-    ServerStorage.DalbitFood. E2 (31-b1-jobs) still finishing.
+    ServerStorage.DalbitFood. E2 done on 31-b1-jobs2 6899fad6 (rebased on main, no DR, 94/0, not merged);
+    LifeJobs.SPOT copies b2's spot names until 6b3-b2 merges. b1 has no subagents running.
 - **6b3 (brief 31) state:** contracts C1 to C8 all signed off (b2's interfaces.md "6b3" on 6b3-b2; b1's C5 and
   keyed-parts list). b1: 6b3-G merged (10 Dining animations, main bb2454de); Tipsy D1 done on 31-b1-tipsy
   189b0699 (not merged). b2: B0 Eat split and Grill v2 on 6b3-b2 988dda07, held off main until B1 to B3 and one
