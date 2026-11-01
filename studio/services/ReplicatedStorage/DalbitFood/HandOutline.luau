@@ -15,8 +15,8 @@
 -- t is Kit.Food.Hand (GlowColor, GlowLine, GlowProxy, GhostTransparency, LocalFolder). ModuleScript at
 -- ReplicatedStorage.DalbitFood.HandOutline. Mirror of studio/services/ReplicatedStorage/DalbitFood/HandOutline.luau.
 
-local Spots = require(script.Parent.Spots)
-local HandGlow = require(script.Parent.HandGlow)
+local Spots = require("./Spots")
+local HandGlow = require("./HandGlow")
 
 local HandOutline = {}
 HandOutline.__index = HandOutline

@@ -19,14 +19,16 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local folder = script.Parent
-local Hand = require(folder.Hand)
-local Spots = require(folder.Spots)
-local HandAim = require(folder.HandAim)
-local HandTarget = require(folder.HandTarget)
-local Grill = require(folder.Grill)
-local TableDetail = require(folder.TableDetail)
-local Kit = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit"))
+local Hand = require("./Hand")
+local Spots = require("./Spots")
+local HandAim = require("./HandAim")
+local HandTarget = require("./HandTarget")
+local Grill = require("./Grill")
+local TableDetail = require("./TableDetail")
+-- the clients' copy of Kit (ReplicatedStorage.DalbitShared.Kit; the names are PlaceNames' Shared and Kit)
+local SHARED = table.freeze({ Folder = "DalbitShared", Kit = "Kit" })
+type Kit = typeof(require(ReplicatedStorage.DalbitShared.Kit)) -- a type only, never run
+local Kit = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.Kit)) :: Kit
 
 local E, D = Kit.Food.Eat, Kit.Food.Detail
 local SA = Spots.ATTR
@@ -295,7 +297,7 @@ local function readPickables(self: Scene, character: Model?, seat: Instance?)
 				local e = entry :: Instance
 				local item, foodKind = e:GetAttribute(Hand.ENTRY.Item), e:GetAttribute(D.Attr.FoodKind)
 				local kind = if type(item) == "string" then item else foodKind
-				p.kind = if type(kind) == "string" then (Hand.ITEM :: any)[kind] else nil
+				p.kind = if type(kind) == "string" then Hand.itemKind(kind) else nil
 				p.ownPlate = onOwnPlate(self, entry :: Instance, seat)
 				self.entryOf[p] = entry :: Instance
 			end

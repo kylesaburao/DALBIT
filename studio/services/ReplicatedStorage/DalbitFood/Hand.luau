@@ -22,6 +22,7 @@
 --   Hand.ref(key, id) -> string            a "<key>/<id>" ref (HeldFrom, Pouring)
 --   Hand.unref(ref) -> key?, id?           its parts, nil when it isn't one
 --   Hand.utensilFor(kind) -> utensil       Hand.UTENSIL_FOR with Chopsticks as the fallback for an unknown kind
+--   Hand.itemKind(name) -> ItemKind?       the Hand.ITEM kind of that name, nil when there is none
 --   Hand.isDrink(kind) -> boolean
 -- ModuleScript at ReplicatedStorage.DalbitFood.Hand. Mirror of studio/services/ReplicatedStorage/DalbitFood/Hand.luau.
 
@@ -193,6 +194,9 @@ Hand.TARGET = table.freeze({
 
 Hand.SEP = "/"
 
+-- each Hand.ITEM kind by its name, for reading a kind from an attribute's string
+local ITEM_BY_NAME: { [string]: ItemKind } = table.freeze(table.clone(Hand.ITEM))
+
 function Hand.ref(key: string, id: string): string
 	return key .. Hand.SEP .. id
 end
@@ -206,11 +210,15 @@ function Hand.unref(ref: string): (string?, string?)
 end
 
 function Hand.utensilFor(kind: ItemKind): Utensil
-	local u = Hand.UTENSIL_FOR[kind]
+	local u: Utensil? = Hand.UTENSIL_FOR[kind]
 	if u == nil then
 		return U.Chopsticks
 	end
 	return u
+end
+
+function Hand.itemKind(name: string): ItemKind?
+	return ITEM_BY_NAME[name]
 end
 
 function Hand.isDrink(kind: ItemKind): boolean
