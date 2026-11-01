@@ -1,3 +1,4 @@
+--!strict
 -- The music each player hears (README section 14, Kit.Sound.Rooms, DECISIONS 5d-33 and 5d-35): one music zone at each
 -- spot, decided on each client, every Interval seconds, by where the listener is. It sets every music zone's fader
 -- (each ObjectValue Zone_<zone>) to the floor's weight times the room's:
@@ -15,39 +16,80 @@
 -- Each value is reached by a linear tween over Interval, so the levels change smoothly between checks.
 -- The listener is the character's head, where SoundService.DefaultListenerLocation Character puts it (DECISIONS 5d-1;
 -- a client script can't read that property), else the camera while there's no character.
+-- Every name it reads comes from BuildNames.MusicRooms and BuildNames.Doors (ReplicatedStorage.DalbitShared.BuildNames).
 -- Nothing it sets replicates. Values come from Kit.Sound as attributes. Template (RunContext Client, disabled):
 -- Systems.Sound clones it into the building's Sound folder.
 -- Mirror of studio/build/Build/MusicRooms.client.luau in the project folder.
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local interval, fade = script:GetAttribute("Interval"), script:GetAttribute("Fade")
-local low, high = script:GetAttribute("FloorLow"), script:GetAttribute("FloorHigh")
-local reach = script:GetAttribute("OpenReach")
+-- the names this script needs before it has the names: the clients' shared folder (PlaceNames.Shared) and the build's
+-- names module in it
+local SHARED = "DalbitShared"
+local BUILD_NAMES = "BuildNames"
+-- Roblox's names for a character's head and root part
+local HEAD = "Head"
+local ROOT_PART = "HumanoidRootPart"
+type BuildNames = typeof(require(ReplicatedStorage.DalbitShared.BuildNames))
+local BuildNames = require(ReplicatedStorage:WaitForChild(SHARED):WaitForChild(BUILD_NAMES)) :: BuildNames
+local N = BuildNames.MusicRooms
+local FLOORS = N.Floors
+
+local interval, fade = script:GetAttribute(N.Interval) :: number, script:GetAttribute(N.Fade) :: number
+local low, high = script:GetAttribute(N.FloorLow) :: number, script:GetAttribute(N.FloorHigh) :: number
+local reach = script:GetAttribute(N.OpenReach) :: number
 local step = TweenInfo.new(interval, Enum.EasingStyle.Linear)
 
+local function startsWith(name: string, prefix: string): boolean
+	return string.sub(name, 1, #prefix) == prefix
+end
+
+-- the rest of `name` after `prefix`, or nil when it doesn't start with it or nothing follows it
+local function after(name: string, prefix: string): string?
+	if #name > #prefix and startsWith(name, prefix) then
+		return string.sub(name, #prefix + 1)
+	end
+	return nil
+end
+
 -- the music zones: per Zone_<zone>, its name, reference, floor, whether it is its floor's rest, rooms and room level
-local zones = {}
+type Zone = {
+	name: string,
+	ref: ObjectValue,
+	floor: string,
+	rest: boolean,
+	rooms: { Rect },
+	club: ObjectValue?,
+	level: number?,
+}
+local zones: { Zone } = {}
 for _, ref in script:GetChildren() do
-	local name = ref:IsA("ObjectValue") and ref.Name:match("^Zone_(.+)$")
-	if name then
-		local rooms = {}
-		while ref:GetAttribute("Room" .. #rooms + 1) do
-			table.insert(rooms, ref:GetAttribute("Room" .. #rooms + 1))
+	local name = if ref:IsA("ObjectValue") then after(ref.Name, N.ZonePrefix) else nil
+	if name ~= nil and ref:IsA("ObjectValue") then
+		local rooms: { Rect } = {}
+		while ref:GetAttribute(N.RoomPrefix .. #rooms + 1) do
+			table.insert(rooms, ref:GetAttribute(N.RoomPrefix .. #rooms + 1) :: Rect)
 		end
+		local filter = ref:FindFirstChild(N.Filter)
 		table.insert(zones, {
-			name = name, ref = ref, floor = ref:GetAttribute("Floor"), rest = ref:GetAttribute("Rest"), rooms = rooms,
-			club = ref:FindFirstChild("Filter"), level = nil,
+			name = name,
+			ref = ref,
+			floor = ref:GetAttribute(N.Floor) :: string,
+			rest = ref:GetAttribute(N.Rest) == true,
+			rooms = rooms,
+			club = if filter ~= nil and filter:IsA("ObjectValue") then filter else nil,
+			level = nil,
 		})
 	end
 end
 
-local function within(p, r)
+local function within(p: Vector3, r: Rect): boolean
 	return p.X >= r.Min.X and p.X <= r.Max.X and p.Z >= r.Min.Y and p.Z <= r.Max.Y
 end
 
 -- the zone whose room on `floor` holds p
-local function roomOn(p, floor)
+local function roomOn(p: Vector3, floor: string): string?
 	local rest = nil
 	for _, z in zones do
 		if z.floor == floor then
@@ -65,51 +107,64 @@ local function roomOn(p, floor)
 end
 
 -- the club's spill at p in the room `room`: 1 at an open door's opening into that room, falling to 0 at reach
-local function spill(p, room)
+local function spill(p: Vector3, room: string?): number
 	local best = 0
 	for _, ref in script:GetChildren() do
-		local door = ref:IsA("ObjectValue") and ref.Name:match("^Door_") and ref.Value
-		local at = ref:GetAttribute("At")
-		if door and at and door:GetAttribute("Open") and ref:GetAttribute("Room") == room then
+		local door = if ref:IsA("ObjectValue") and startsWith(ref.Name, N.DoorPrefix) then ref.Value else nil
+		local at = ref:GetAttribute(N.At)
+		if
+			door ~= nil
+			and typeof(at) == "Vector3"
+			and door:GetAttribute(BuildNames.Doors.Attr.Open)
+			and ref:GetAttribute(N.DoorRoom) == room
+		then
 			best = math.max(best, 1 - (p - at).Magnitude / reach)
 		end
 	end
 	return best
 end
 
-local function listener()
+local function listener(): Vector3?
 	local character = Players.LocalPlayer.Character
-	local head = character and (character:FindFirstChild("Head") or character:FindFirstChild("HumanoidRootPart"))
-	if head then
+	local head = if character ~= nil
+		then (character:FindFirstChild(HEAD) or character:FindFirstChild(ROOT_PART))
+		else nil
+	if head ~= nil and head:IsA("BasePart") then
 		return head.Position
 	end
 	local camera = workspace.CurrentCamera
-	return camera and camera.CFrame.Position
+	return if camera ~= nil then camera.CFrame.Position else nil
 end
 
-local function ease(instance, goal)
-	if instance then
+local function ease(instance: Instance?, goal: { [string]: any })
+	if instance ~= nil then
 		TweenService:Create(instance, step, goal):Play()
 	end
 end
 
 while true do
 	local p = listener()
-	if p then
+	if p ~= nil then
 		local main = math.clamp((p.Y - low) / (high - low), 0, 1)
-		local weights = { Main = main, Lower = 1 - main }
-		local here = { Main = roomOn(p, "Main"), Lower = roomOn(p, "Lower") }
+		local weights: { [string]: number } = { [FLOORS.Main] = main, [FLOORS.Lower] = 1 - main }
+		local here = { [FLOORS.Main] = roomOn(p, FLOORS.Main), [FLOORS.Lower] = roomOn(p, FLOORS.Lower) }
 		for _, z in zones do
 			local target = if here[z.floor] == z.name then 1 else 0
-			z.level = if z.level then z.level + math.clamp(target - z.level, -interval / fade, interval / fade) else target
-			local volume = z.level
-			if z.club then
-				volume = z.level * script:GetAttribute("InsideVolume")
-					+ (1 - z.level) * script:GetAttribute("OpenVolume") * spill(p, here.Lower)
-				local state = if target == 1 then "Inside" else "Open"
-				ease(z.club.Value, { Frequency = script:GetAttribute(state .. "Frequency") })
+			local was = z.level
+			local level: number = if was ~= nil
+				then was + math.clamp(target - was, -interval / fade, interval / fade)
+				else target
+			z.level = level
+			local volume: number = level
+			local club = z.club
+			if club ~= nil then
+				volume = level * (script:GetAttribute(N.InsideVolume) :: number)
+					+ (1 - level) * (script:GetAttribute(N.OpenVolume) :: number) * spill(p, here[FLOORS.Lower])
+				local frequency = if target == 1 then N.InsideFrequency else N.OpenFrequency
+				ease(club.Value, { Frequency = script:GetAttribute(frequency) })
 			end
-			ease(z.ref.Value, { Volume = weights[z.floor] * volume })
+			local weight: number = weights[z.floor]
+			ease(z.ref.Value, { Volume = weight * volume })
 		end
 	end
 	task.wait(interval)
