@@ -11,9 +11,10 @@
 --                               -- (Kit.ClubLife.Rave, published as Rave_<Name> and Rave_<Level>_<Name>), or nil until
 --                               -- every one is there
 --   ClubRave.hardSet(list)      -- (RaveParams) the hard tracks' keys (a comma-joined list) as a set
---   ClubRave.level(track, hard, event, cue, calm)
+--   ClubRave.level(track, hard, event, cue, calm, forced)
 --                               -- (RaveLevel) Normal, Club, Rave or Event: Normal under a cue other than Music or with
---                               -- reduce motion on, Event while the event mode is on, Rave for a hard track, else Club
+--                               -- reduce motion on, Event while the event mode is on, Rave for a hard track or while
+--                               -- forced (the staff's LASER SWEEP), else Club
 --   ClubRave.scope(level, P)    -- (RaveLevel) what RaveRig asks ClubRig for at a level: nothing at Normal, the loop
 --                               -- alone at Club (P.OwnLoop), the loop and the lasers with the beat flashes at Rave and
 --                               -- Event (P.OwnAll)
