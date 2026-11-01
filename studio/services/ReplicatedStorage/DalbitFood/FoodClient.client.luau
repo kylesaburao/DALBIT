@@ -26,8 +26,8 @@
 -- (Grill ("place", key, id)), a piece on the grill flips it, or takes it to the player's plate once both sides are done
 -- or it has burnt ("flip", "take"); a pick is the hand's alone (Remotes.Hand). Holding food or a glass, a click bites or
 -- sips; holding a bottle, a click on another diner's glass pours. ToastModifier held, a click starts the toast with any
--- hand (brief 37 answer 32); DropKey puts the held item back (not in photo mode). ToastKey starts the toast with any
--- hand, the hand client on or off: this script is its one sender. The server checks every act; the gesture (Grill, Eat,
+-- hand (brief 37 answer 32); DropKey puts the held item back. ToastKey starts the toast with any hand, the hand client
+-- on or off (not in photo mode, as every key and click here): this script is its one sender. The server checks every act; the gesture (Grill, Eat,
 -- Drink, Pour) plays at once on the player's own Animator, seated or not, at AnimPriority, once; never while the hand is
 -- on (the IK hand is the motion, C2's keyed parts).
 -- The toast. ToastCue (cueServerTime, centre, members, { anim, clink }): at the cue a player among the members raises
@@ -651,16 +651,16 @@ local function click(position: Vector2 | Vector3)
 end
 
 session:add(UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
-	if processed then
-		return
+	if not reaches(processed) then
+		return -- a UI or photo mode has it
 	end
 	-- the toast key: with any hand (brief 37 answer 32), the hand client on or off; the server joins whoever may
 	if TOAST ~= nil and input.KeyCode == TOAST then
 		send({ remote = INTENT.Act, args = { INTENT.Toast }, anim = nil })
 		return
 	end
-	if handOn() or not reaches(processed) then
-		return -- the hand has the table, or photo mode has the input
+	if handOn() then
+		return -- the hand has the table
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then
 		click(input.Position)
