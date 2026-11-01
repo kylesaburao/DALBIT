@@ -137,6 +137,9 @@ LifeNames.Module = keyed({
 	"StreetGuests",
 	"DalbitFood",
 	"Eat",
+	"DalbitPlayer",
+	"Tipsy",
+	"SprintRules",
 })
 LifeNames.Class = keyed({ "Humanoid" })
 LifeNames.Post = keyed({ "Photo" })

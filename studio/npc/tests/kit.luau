@@ -66,6 +66,9 @@ local ClubSpots = require("../ClubSpots")
 local Garments = require("../Garments")
 local SeatPrompt = require("../SeatPrompt")
 local DjGearTimes = require("../../club/client/DjGearTimes")
+local Tipsy = require("../../player/client/Tipsy")
+local SprintRules = require("../../player/client/SprintRules")
+local NpcBody = require("../NpcBody")
 
 local okKit, Kit = pcall(require, "./.kitcheck/Kit")
 if not okKit then
@@ -1180,6 +1183,29 @@ test("Kit.Party: five private rooms (the north four and the soban room), the glo
 		local words = string.gsub(text, "%%%a", "") -- a format's slot (%d, %s) is not a word
 		eq(string.upper(words), words, "screen text in capitals: " .. text)
 	end
+end)
+
+-- ---------------------------------------------------------------- the tipsy NPC walk (6b3-E)
+-- LifeBodies.tipsyWalk: at the wobbly walk's level an NPC's Walk base track is WobblyWalk and its speed the player's
+-- rule (Tipsy.walkSpeed through SprintRules.base). NpcBody.gait rates every Walk track by Kit.Npc.WalkStride, so
+-- WobblyWalk's stride must be that; and NpcWalk gives up only on no progress (ProgressMin within BlockedTime), so the
+-- slower walk must still make it. The rig's height scale is NpcScale (Model:ScaleTo scales a rig of StrideHipHeight).
+test("the tipsy NPC walk: WobblyWalk at the default walk's stride, slower than a stroll, still making progress", function()
+	local R, N = Kit.Food.Tipsy, Kit.Npc
+	eq(R.Walk.Anim, N.Anim.WobblyWalk, "the NPC walk loop is the player's")
+	truthy(R.Walk.Anim ~= 0, "WobblyWalk has its uploaded id")
+	eq(R.Walk.Hip, N.StrideHipHeight, "one height scale for both rules")
+	truthy(math.abs(R.Walk.Stride / R.Walk.Cycle - N.WalkStride) < 1e-9, "WobblyWalk's stride is the walk's")
+	eq(Tipsy.effects(R, R.Effects.Walk, false).Walk, true, "the walk shows at its level")
+	eq(Tipsy.effects(R, R.Effects.Walk - 1, false).Walk, false, "and not below it")
+	local scale = N.NpcScale
+	local speed = SprintRules.base(N.WalkSpeed, Tipsy.walkSpeed(R, scale))
+	truthy(speed <= N.WalkSpeed, "a tipsy NPC walks no faster than its stroll")
+	truthy(speed > N.MovingSpeed, "fast enough that its walk plays")
+	truthy(speed * N.BlockedTime > N.ProgressMin, "it gains ProgressMin within BlockedTime, so no walk gives up")
+	local name, rate = NpcBody.gait(speed, scale, true, N)
+	eq(name, NpcBody.Track.Walk, "it walks, not runs")
+	truthy(math.abs(rate - speed / Tipsy.walkSpeed(R, scale)) < 1e-9, "gait's rate is the wobbly walk's own")
 end)
 
 -- ---------------------------------------------------------------- totals
