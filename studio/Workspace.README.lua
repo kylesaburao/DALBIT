@@ -3262,9 +3262,9 @@ through ReplicatedStorage.DalbitPlayer.HudText (studio/player/client/
 HudText.luau): the label font (the sign type's family, GothamSSm Medium),
 in capitals (only a player's typed words and a track's title keep their
 case, marked HudText.Keep.Typed or Track), at one of Kit.Display's text
-sizes (Chip 14, Label 12, Title 28, Message 18), in one of its text
+sizes (Chip 14, Label 12, Title 56, Message 18), in one of its text
 roles, each a colour and a TextTransparency: Primary (lit, active, a
-value: Led at 0), Secondary (at rest: Led at LedDim), Disabled (Led at
+value: Led at 0), Secondary (at rest: Led at 0.45), Disabled (Led at
 0.8) and Inverted (InvertInk on InvertField). A state change switches the
 role. HudText also scales an edge disc's word to the HUD scale
 (HudText.scale) and sets a label of several lines (its `lines` option:
