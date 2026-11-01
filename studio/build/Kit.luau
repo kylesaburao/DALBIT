@@ -238,6 +238,9 @@ Kit.Display.InvertFade = 0.25 -- seconds of the fade: quick enough to read as a 
 -- Roblox's built-in family, at the spec's weight
 Kit.Display.HudFont = "rbxasset://fonts/families/Montserrat.json"
 Kit.Display.HudFontWeight = "Medium"
+-- HudFont's line foot under its baseline, a share of TextSize (Montserrat hhea: descent 251 of 1219, ascent + descent;
+-- about 0.206): a text bottom-aligned in a box has its baseline this share of its size over the box's foot
+Kit.Display.HudFontDescent = 251 / 1219
 -- A button's face over a panel (brief 36 answer 13): the HUD spec's 85% glass, the panel's own, so a chip reads as
 -- glass by its ring, not by a darker fill
 Kit.Display.ButtonTransparency = Kit.Display.GlassTransparency
@@ -10582,6 +10585,10 @@ Kit.Food = {
 			Followed = "YOUR DRINKS FOLLOW YOU",
 			FoodStays = "YOUR FOOD STAYS WHERE YOU ORDERED",
 			NotFollowed = "AN ORDER STAYED WHERE YOU ORDERED",
+			-- a held glass or bottle with nothing left (FoodNotice.forHand): it stays in hand, and the hand puts it back
+			-- by a right click or a tap on its spot (HandIntent.back, HandIntent's Place); EmptyBottle's are the same,
+			-- set below the Kit.Food table
+			EmptyGlass = "EMPTY  RIGHT-CLICK OR TAP ITS SPOT TO PUT IT BACK",
 		},
 		-- seconds one reason stays quiet for one player after it shows: a held tap shows it once, for as long as a
 		-- toast holds the screen
@@ -10878,6 +10885,7 @@ do
 	menu.Notice.Locked = menu.GiftWordLocked
 	menu.Notice.PlayerFull = menu.HeldWordPlayerFull
 	menu.Notice.TableFull = menu.HeldWordTableFull
+	menu.Notice.EmptyBottle = menu.Notice.EmptyGlass
 end
 Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
 -- the shared dishes' portions (brief 22 item 43: "stew pot 8 spoonfuls for the table, a banchan dish 6 pieces"; "A
@@ -10969,6 +10977,12 @@ Kit.Food.Hand = {
 	ReturnClickMove = 6,
 	-- after a pause (Hand.ATTR.HandPause: ToastRaise or Swig keys the arm) the IK eases back in over PauseEase
 	PauseEase = 0.2,
+	-- on foot (HandStand): a click's reach goes out to what was clicked and back over StandReachTime; a held item rides
+	-- at chest height, Carry studs from the upper torso's centre (Side to the hand's side, Up, Ahead of the chest)
+	StandReachTime = 0.4,
+	-- seconds the hand waits for your seat when HandKey names a table whose frame is the seat's before warning
+	SeatWait = 2,
+	Carry = { Side = 0.6, Up = 0.2, Ahead = 1.1 },
 	-- the phone (A3): a tap within TapHead of your head or TapBody of your upper torso is a tap on yourself
 	TapHead = 1,
 	TapBody = 1.3,
@@ -11219,11 +11233,13 @@ end
 for use, key in Kit.Food.Hand.Sounds do
 	assert(S6[key] ~= nil, "Kit.Food.Hand.Sounds." .. use .. ": no Kit.Sound.Assets." .. key)
 end
--- the hand's server side (6b3-B2): seconds between the server's passes over standing players for HandOn at an Open
--- table (seated diners follow their seat at once); the raw pieces on the meat platter one lifted strip takes (a row of
--- the stone plate); the Kit.Finish.Banchan index that is kimchi (a grill side, item 43); the plates and desserts eaten
--- with the spoon (item 43: bingsu, rice dishes and soups; the stew pot always is), by MenuData key
+-- the hand's server side (6b3-B2): seconds between the server's passes over the players for HandOn (on foot: an item
+-- they may pick within Kit.Food.Eat.Reach, or something held); the raw pieces on the meat platter one lifted strip
+-- takes (a row of the stone plate); the Kit.Finish.Banchan index that is kimchi (a grill side, item 43); the plates
+-- and desserts eaten with the spoon (item 43: bingsu, rice dishes and soups; the stew pot always is), by MenuData key
 Kit.Food.Hand.PresenceTick = 0.25
+-- studs past Kit.Food.Eat.Reach an on-foot hand stays on once on (HandRules.standingReach): no flicker at the edge
+Kit.Food.Hand.StandOffMargin = 1
 Kit.Food.Hand.StripPieces = Kit.Food.Models.StonePlate.Cols
 Kit.Food.Hand.KimchiBanchan = 1
 -- the utensils a held morsel rides on besides the chopsticks (Kit.Food.Eat.Chopsticks): the tongs a strip, the spoon a

@@ -6,7 +6,13 @@
 -- table read from the place), HandRig (the IK arm) and HandOutline (the glows and the ghost). Every value is
 -- Kit.Food.Hand's; every name Hand's, Spots' or Kit's.
 --   On while the character's Hand.ATTR.HandOn is true (the server sets it from the seat at any table, spots or none, or
--- an Open table's reach), on the table Hand.ATTR.HandKey names (started again when it changes). It may take any item
+-- on foot from an item you may pick in reach or something held), on the table Hand.ATTR.HandKey names (started again
+-- when it changes). With HandOn and no HandKey you are on foot (HandStand; the user, 2026-11-01): the scene is every
+-- table in reach (HandScene's standing scene), the hover is the cursor's ray alone (the item it hits, or holding, a glass
+-- to pour into or the listed spot nearest its hit point), a right click puts the held item on the free spot nearest you
+-- (else Return), and the arm keeps the walk's swing, reaching only on a click (out and back over StandReachTime) and
+-- carrying a held item at chest height (Kit.Food.Hand.Carry). Its aim goes out as the reach point with the reach's share
+-- as the lean, and others' standing arms play it from their own chest (HandStand.otherPulse). It may take any item
 -- HandScene lets it (HandRules.mayPick: everything but another table group's, within reach). Then:
 -- the cursor decides what is hovered and clicked: the item its ray is on (HandTarget.under: the ray's hit, else the
 -- topmost footprint at its point on the table, else nothing), or holding something (HandTarget.heldUnder) the glass
@@ -44,6 +50,7 @@ local HandTap = require("./HandTap")
 local HandInterp = require("./HandInterp")
 local HandArm = require("./HandArm")
 local HandScene = require("./HandScene")
+local HandStand = require("./HandStand")
 local HandRig = require("./HandRig")
 local HandOutline = require("./HandOutline")
 local Interact = require("./Interact")
@@ -176,6 +183,11 @@ type Life = {
 	ray: Ray?, -- the cursor's (a phone's: the last tap's) camera ray, in world space
 	rayPick: HandTarget.Pickable?, -- the pickable that ray hits first, and where (rayPoint)
 	rayPoint: Vector3?,
+	standing: boolean, -- on foot: the scene has no table (HandStand)
+	torso: BasePart?, -- the chest a held item rides at on foot
+	side: number, -- HandStand.carrySide's
+	reachLeft: number, -- on foot: the click's reach's seconds to go
+	reachTo: Vector3, -- and where it reaches
 }
 
 local life: Life? = nil
@@ -194,6 +206,17 @@ end
 local function part(model: Model, name: string): BasePart?
 	local p = model:FindFirstChild(name)
 	return if p ~= nil and p:IsA("BasePart") then p else nil
+end
+
+-- whether a character's hand holds something: an item, or the scissors with nothing in hand
+local function holds(character: Model): boolean
+	return character:GetAttribute(ATTR.HeldKind) ~= nil or character:GetAttribute(ATTR.Utensil) == Hand.UTENSIL.Scissors
+end
+
+-- on foot: where a held item rides, at the chest on the hand's side (Kit.Food.Hand.Carry)
+local function carryPoint(torso: BasePart, side: number): Vector3
+	local c = T.Carry
+	return torso.CFrame:PointToWorldSpace(Vector3.new(side * c.Side, c.Up, -c.Ahead))
 end
 
 local raycast = RaycastParams.new()
@@ -287,6 +310,26 @@ local function targetCursor(l: Life, kind: string?, sx: number, sz: number)
 	targetHeld(l, kind, x, z, inside, sx, sz)
 end
 
+-- on foot: the cursor's ray alone (HandStand.target); holding something, your head or upper body under the ray is the
+-- mouth
+local function targetStanding(l: Life, kind: string?)
+	l.pick, l.hovered, l.landing, l.atMouth = nil, nil, nil, false
+	l.rayPick, l.rayPoint = nil, nil
+	local ray = l.ray
+	if l.input.overUi or ray == nil then
+		return -- over UI nothing is targeted
+	end
+	if kind ~= nil and onSelf(l, ray) then
+		l.atMouth = true
+		return
+	end
+	castCursor(l)
+	local point = l.rayPoint
+	local at: Spots.Point? = if point ~= nil then { x = point.X, z = point.Z } else nil
+	local s = l.scene
+	l.pick, l.hovered, l.landing = HandStand.target(kind, l.rayPick, at, s.spots, s.standing, T.SpotRadius)
+end
+
 -- your place's table (Setting's Dine folder, Kit.Food.Place.KeyAttribute), or nil with no place
 local function placeKey(): string?
 	local dine = player:FindFirstChild(Kit.Food.Place.DineFolder)
@@ -301,17 +344,21 @@ local function scan(l: Life)
 	if not touchOnly then
 		aimAt(l, UserInputService:GetMouseLocation()) -- a phone keeps its last tap's ray
 	end
-	l.input.under = probe(l)
-	local sx, _, sz = l.scene:toLocal(l.root.Position)
-	l.input.sx, l.input.sz = sx, sz
 	local held = heldState(l)
-	targetCursor(l, held.kind, sx, sz)
+	if l.standing then
+		targetStanding(l, held.kind)
+	else
+		l.input.under = probe(l)
+		local sx, _, sz = l.scene:toLocal(l.root.Position)
+		l.input.sx, l.input.sz = sx, sz
+		targetCursor(l, held.kind, sx, sz)
+	end
 	HandGlow.spots(l.levels, if touchOnly then nil else held.kind, l.scene.spots, l.hovered, l.scene.standing, T)
 	local heldModel = l.character:FindFirstChild(E.HeldName)
-	local landing = l.landing
+	local landing, hovered = l.landing, l.hovered
 	l.outline:ghost(
 		if heldModel ~= nil and heldModel:IsA("Model") and not touchOnly then heldModel else nil,
-		if landing ~= nil then CFrame.new(l.scene:toWorld(landing.x, 0, landing.z)) else nil
+		if landing ~= nil and hovered ~= nil then CFrame.new(l.scene:landingWorld(hovered, landing)) else nil
 	)
 end
 
@@ -339,9 +386,36 @@ local function fadeGlows(l: Life, dt: number)
 	end
 end
 
+local function sendAim(world: Vector3, lean: number)
+	local r = remote(Hand.REMOTE.HandAim, UNRELIABLE)
+	if r ~= nil then
+		(r :: UnreliableRemoteEvent):FireServer(world, lean)
+	end
+end
+
+-- on foot: the arm keeps the walk's swing until a click reaches, and carries a held item at the chest (HandStand.arm);
+-- the reach point goes out with the reach's share as the lean
+local function frameStanding(l: Life, dt: number, pause: number)
+	l.reachLeft = math.max(0, l.reachLeft - dt)
+	local pulse = HandStand.pulse(l.reachLeft, T)
+	local weight, toward = HandStand.arm(holds(l.character), pulse)
+	l.rig:weight(weight * pause)
+	local to, torso = l.reachTo, l.torso
+	local carry = if torso ~= nil then carryPoint(torso, l.side) else to
+	l.rig:set(carry:Lerp(to, toward), 0)
+	if HandInterp.shouldSend(l.sender, os.clock(), to.X, to.Y, to.Z, pulse, T.SendRate, T.MinMove) then
+		sendAim(to, pulse)
+	end
+end
+
 local function frame(l: Life, dt: number)
 	local now = workspace:GetServerTimeNow()
 	local w = HandArm.pauseWeight(now, l.character:GetAttribute(ATTR.HandPause), T.PauseEase)
+	if l.standing then
+		frameStanding(l, dt, w)
+		fadeGlows(l, dt)
+		return
+	end
 	l.rig:weight(w)
 	if w >= 1 then
 		HandAim.step(l.aim, l.input, l.scene.rect, dt, T)
@@ -350,10 +424,7 @@ local function frame(l: Life, dt: number)
 	l.rig:set(world, l.aim.lean)
 	fadeGlows(l, dt)
 	if HandInterp.shouldSend(l.sender, os.clock(), world.X, world.Y, world.Z, l.aim.lean, T.SendRate, T.MinMove) then
-		local r = remote(Hand.REMOTE.HandAim, UNRELIABLE)
-		if r ~= nil then
-			(r :: UnreliableRemoteEvent):FireServer(world, l.aim.lean)
-		end
+		sendAim(world, l.aim.lean)
 	end
 end
 
@@ -438,11 +509,58 @@ local function hitHere(l: Life, at: Vector2): HandIntent.Hit
 	if not hit.mouth and hit.spot == nil and hit.item == nil then
 		dinerAt(l, at, hit)
 	end
+	local spot = hit.spot
+	if l.standing and spot ~= nil then
+		-- on foot a spot is listed by Hand.ref(key, spotId): the act names its table and its own id
+		local own = table.clone(spot)
+		own.id = l.scene.spotId[spot.id] or spot.id
+		hit.key, hit.spot = l.scene.spotKey[spot.id], own
+	end
 	return hit
 end
 
+-- on foot: the click's reach starts, out to `point` and back (HandStand.pulse)
+local function reach(l: Life, point: Vector3?)
+	if point ~= nil then
+		l.reachTo, l.reachLeft = point, T.StandReachTime
+	end
+end
+
+-- on foot: what a click reaches for (after hitHere's scan): the item, the spot's landing, your mouth, else the ray's point
+local function reachPoint(l: Life): Vector3?
+	local pick, spot, landing = l.pick, l.hovered, l.landing
+	local model = if pick ~= nil then l.scene.modelOf[pick] else nil
+	if model ~= nil and model:IsA("PVInstance") then
+		return (model :: PVInstance):GetPivot().Position
+	end
+	if spot ~= nil and landing ~= nil then
+		return l.scene:landingWorld(spot, landing)
+	end
+	if l.atMouth then
+		local head = part(l.character, T.Head)
+		return if head ~= nil then head.Position else nil
+	end
+	return l.rayPoint
+end
+
 local function press(l: Life, at: Vector2)
-	send(l, HandIntent.press(heldState(l), hitHere(l, at)))
+	local intent = HandIntent.press(heldState(l), hitHere(l, at))
+	send(l, intent)
+	if l.standing and intent.act ~= nil then
+		reach(l, reachPoint(l))
+	end
+end
+
+-- a right click: the held item back; on foot onto the free spot nearest you that takes it, else back where it came from
+local function back(l: Life)
+	local held = heldState(l)
+	if not l.standing then
+		send(l, HandIntent.back(held))
+		return
+	end
+	scan(l)
+	local s, at = l.scene, l.root.Position
+	send(l, HandStand.putBack(held, s.spots, s.standing, { x = at.X, z = at.Z }, s.spotKey, s.spotId))
 end
 
 -- a phone tap: on yourself, or the hand jumps to the tapped point and acts there
@@ -458,11 +576,16 @@ local function tap(l: Life, at: Vector2)
 	if onSelf(l, camera:ViewportPointToRay(at.X, at.Y)) then
 		local hit = HandIntent.emptyHit()
 		hit.key, hit.mouth = l.scene.key, true
-		send(l, HandIntent.press(heldState(l), hit))
+		local intent = HandIntent.press(heldState(l), hit)
+		send(l, intent)
+		if l.standing and intent.act ~= nil then
+			local head = part(l.character, T.Head)
+			reach(l, if head ~= nil then head.Position else nil)
+		end
 		return
 	end
 	aimAt(l, at)
-	if l.input.hit then
+	if l.input.hit and not l.standing then
 		local x, z = HandAim.clamp(l.scene.rect, l.input.x, l.input.z)
 		HandTap.land(l.aim, x, z, l.input.under, T)
 	end
@@ -500,7 +623,7 @@ local function onInput(l: Life)
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
 			local quick = os.clock() - l.rightAt <= T.ReturnClickTime
 			if quick and (at - l.rightFrom).Magnitude <= T.ReturnClickMove then
-				send(l, HandIntent.back(heldState(l)))
+				back(l)
 			end
 		end
 	end))
@@ -513,7 +636,15 @@ end
 
 -- ---------------------------------------------------------------- the hand's lifetime
 
+-- the wait for your seat (see start), or nil
+local seatWait: Scope.Scope? = nil
+
 local function stop()
+	local w = seatWait
+	if w ~= nil then
+		seatWait = nil
+		w:clean()
+	end
 	local l = life
 	if l == nil then
 		return
@@ -529,14 +660,38 @@ local function start(character: Model)
 	if humanoid == nil or root == nil then
 		return
 	end
-	-- the table the server put the hand on (Hand.ATTR.HandKey), else the nearest one with spots
+	-- the table the server put the hand on (Hand.ATTR.HandKey); seated before it is set, the nearest one with spots; on
+	-- foot none: the standing scene (HandStand)
 	local named = character:GetAttribute(ATTR.HandKey)
-	local key = if type(named) == "string" then named else HandScene.keyFor(root, humanoid.SeatPart, T)
-	if key == nil then
-		warnOnce("nokey", "HandOn with no table's spots near (C1): the hand stays off")
+	local seat = humanoid.SeatPart
+	local key: string? = if type(named) == "string" then named else nil
+	if key == nil and seat ~= nil then
+		key = HandScene.keyFor(root, seat, T)
+		if key == nil then
+			warnOnce("nokey", "HandOn at a seat with no table's spots near (C1): the hand stays off")
+			return
+		end
+	end
+	if key ~= nil and seat == nil and not HandScene.hasFrame(key, T) then
+		-- HandOn and HandKey can reach this client before the seat does (a tablet place's frame is your seat's): start
+		-- again once it has one, warning only if it never comes within SeatWait
+		local wait = Scope.new()
+		seatWait = wait
+		wait:add(humanoid:GetPropertyChangedSignal(SEAT_PART):Connect(function()
+			if humanoid.SeatPart ~= nil then
+				start(character)
+			end
+		end))
+		local waitKey = key
+		-- no handle to cancel: a wait already ended (stop, or a new start) is no longer seatWait
+		task.delay(T.SeatWait, function()
+			if seatWait == wait then
+				warn("HandClient: HandKey " .. waitKey .. " with no seat of yours after SeatWait: the hand stays off")
+			end
+		end)
 		return
 	end
-	local scene = HandScene.new(key, humanoid.SeatPart, T)
+	local scene = HandScene.new(key, seat, T)
 	local rig = HandRig.new(character, HandArm.chain(T.Arm, player:GetAttribute(T.LeftHandedAttr)), T)
 	if scene == nil or rig == nil then
 		return
@@ -575,6 +730,11 @@ local function start(character: Model)
 		ray = nil,
 		rayPick = nil,
 		rayPoint = nil,
+		standing = key == nil,
+		torso = part(character, T.UpperTorso),
+		side = HandStand.carrySide(player:GetAttribute(T.LeftHandedAttr)),
+		reachLeft = 0,
+		reachTo = root.Position,
 	}
 	life = l
 	scan(l)
@@ -642,7 +802,8 @@ end)
 
 -- ---------------------------------------------------------------- others' hands
 
-type Other = { buffer: HandInterp.Buffer, rig: HandRig.Rig?, scope: Scope.Scope }
+-- lastAt: the server time of the newest sample (a standing reach is spent once it is stale); side: HandStand.carrySide's
+type Other = { buffer: HandInterp.Buffer, rig: HandRig.Rig?, scope: Scope.Scope, lastAt: number, side: number }
 local others: { [Model]: Other } = {}
 
 local function drop(character: Model)
@@ -667,7 +828,13 @@ local function otherOf(character: Model): Other?
 			rig:destroy()
 		end)
 	end
-	local made: Other = { buffer = HandInterp.newBuffer(T.Buffer), rig = rig, scope = scope }
+	local made: Other = {
+		buffer = HandInterp.newBuffer(T.Buffer),
+		rig = rig,
+		scope = scope,
+		lastAt = -math.huge,
+		side = HandStand.carrySide(left),
+	}
 	others[character] = made
 	scope:add(character:GetAttributeChangedSignal(ATTR.HandOn):Connect(function()
 		if character:GetAttribute(ATTR.HandOn) ~= true then
@@ -696,8 +863,26 @@ listen(Hand.REMOTE.HandAim, UNRELIABLE, function(character: any, target: any, le
 	if o ~= nil then
 		-- by the server's send time (HandServer stamps it), so jitter in arrival doesn't wobble the arm
 		HandInterp.push(o.buffer, sentAt, target.X, target.Y, target.Z, lean)
+		o.lastAt = math.max(o.lastAt, sentAt)
 	end
 end)
+
+-- another diner on foot (no HandKey): their arm from their own chest, reaching toward the sample by its lean
+-- (HandStand.otherPulse, HandStand.arm)
+local function otherStanding(
+	character: Model,
+	side: number,
+	rig: HandRig.Rig,
+	pause: number,
+	to: Vector3,
+	pulse: number
+)
+	local weight, toward = HandStand.arm(holds(character), pulse)
+	rig:weight(weight * pause)
+	local torso = part(character, T.UpperTorso)
+	local carry = if torso ~= nil then carryPoint(torso, side) else to
+	rig:set(carry:Lerp(to, toward), 0)
+end
 
 session:add(RunService.RenderStepped:Connect(function()
 	local serverNow = workspace:GetServerTimeNow()
@@ -706,8 +891,14 @@ session:add(RunService.RenderStepped:Connect(function()
 		if rig ~= nil then
 			local ok, x, y, z, lean = HandInterp.sample(o.buffer, serverNow, T.Delay)
 			if ok then
-				rig:weight(HandArm.pauseWeight(serverNow, character:GetAttribute(ATTR.HandPause), T.PauseEase))
-				rig:set(Vector3.new(x, y, z), lean)
+				local pause = HandArm.pauseWeight(serverNow, character:GetAttribute(ATTR.HandPause), T.PauseEase)
+				if character:GetAttribute(ATTR.HandKey) == nil then
+					local pulse = HandStand.otherPulse(lean, serverNow - o.lastAt, T)
+					otherStanding(character, o.side, rig, pause, Vector3.new(x, y, z), pulse)
+				else
+					rig:weight(pause)
+					rig:set(Vector3.new(x, y, z), lean)
+				end
 			end
 		end
 	end
