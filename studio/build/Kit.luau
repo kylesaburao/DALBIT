@@ -10927,11 +10927,15 @@ Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
 -- studs from a toaster's root to the diners who join a toast beside its table's seats (brief 37 answer 96): a pick's reach
 Kit.Food.Eat.ToastRange = Kit.Food.Eat.Reach
 -- the shared dishes' portions (brief 22 item 43: "stew pot 8 spoonfuls for the table, a banchan dish 6 pieces"; "A
--- plate is 6 bites"; FoodActRules, EatFood): Dish, the morsels a shared dish gives by its FoodKind before it is empty (a
--- garlic dish, FoodKind Side, as a banchan dish). The bites each held morsel gives are Kit.Food.Eat.Bites; the stew's
--- spoonfuls are Kit.Food.Stew's
+-- plate is 6 bites"; brief 37 answer 142: "A pick takes one portion and the plate visibly shrinks a step every pick (6
+-- picks empty it); the stew pot gets a portion count"; FoodActRules, EatFood): Dish, the morsels a shared dish gives by
+-- its FoodKind before it is empty (a garlic dish, FoodKind Side, as a banchan dish), the stew pot's its full pot's
+-- spoonfuls (its live count is the Stew model's, Kit.Food.Stew: boiling and water move it). LeftAttribute: the share
+-- (0..1) of a dish's portions left, beside its Level, which the client's look steps by within the Level
+-- (FoodActRules.stepAt). The bites each held morsel gives are Kit.Food.Eat.Bites
 Kit.Food.Eat.Portions = {
-	Dish = { Banchan = 6, Plate = 6, Side = 6 },
+	Dish = { Banchan = 6, Plate = 6, Side = 6, Stew = Kit.Food.Stew.Spoonfuls },
+	LeftAttribute = "DishLeft",
 }
 -- A tablet place (Kit.Food.Table's TabletPlace names, docs/detail-notes/6b2/interfaces.md item 16) on `part`: an
 -- Attachment whose WorldCFrame is `cf` (the tablet's foot, turned as its diners face: a grill's TabletAt), carrying its
@@ -11365,7 +11369,7 @@ do
 		FlairId = "FlairId", -- the flair the piece wears (TableDetail.flairFor)
 		Cut = "Cut", Class = "Class",
 		Level = E.LevelAttribute, Fill = E.FillAttribute, FoodKind = E.KindAttribute, FoodItem = E.ItemAttribute,
-		MeatClass = E.MeatClassAttribute, Pieces = T.PiecesAttribute,
+		MeatClass = E.MeatClassAttribute, Pieces = T.PiecesAttribute, DishLeft = E.Portions.LeftAttribute,
 		GiftFrom = T.GiftFromAttribute, GiftName = T.GiftNameAttribute,
 		Centre = "Centre",     -- a table folder's centre (Vector3, world), its distance's point; a table whose folders
 		                       -- carry none (a tablet place's) is judged per entry, each by its own Pivot and floor
