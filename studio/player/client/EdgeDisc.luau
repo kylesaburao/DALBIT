@@ -28,6 +28,12 @@
 --   EdgeDisc.lit(disc, on): lit (its panel open) or not: state Lit or Rest.
 --   EdgeDisc.state(disc, state): its HudNames.State (Rest, Lit as lit; Unavailable dimmed and not pressable).
 --   EdgeDisc.motion(disc, motion): its glow at rest (HudNames.Motion).
+--   EdgeDisc.level(disc, level?): an outside level 0..1 drives the glow at rest instead of the motion, set at once on
+--     each call (DANCE's disc with the club's swell): the glow ring from clear (0) to RuleTransparency (1) and the ring
+--     from RingTransparency (its rest look, 0) to RingLitTransparency (its lit look, 1), in the resting ring's colour
+--     (EdgeDiscRules.glowAt). Only where a motion would run (EdgeDiscRules.driven): lit, hovered, unavailable or under
+--     reduce motion the disc shows that look and holds still. nil hands the glow back to EdgeDisc.motion. A call while
+--     the level already drives writes the two transparencies only (no tween, nothing allocated).
 --   EdgeDisc.destroy(disc).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.EdgeDisc. Mirror of studio/player/client/EdgeDisc.luau in the project
 -- folder.
@@ -94,6 +100,7 @@ export type Disc = {
 	hovered: boolean,
 	rest: HudNames.Motion,
 	reduce: boolean,
+	level: number?,
 	breaths: { Tween },
 	scope: Scope.Scope,
 }
@@ -117,6 +124,24 @@ local function breathe(disc: Disc, inst: UIStroke, to: number, period: number)
 	table.insert(disc.breaths, t)
 end
 
+-- the ring and glow for the outside level, when one drives the disc now (EdgeDiscRules.driven); true when it did
+local function paintLevel(disc: Disc): boolean
+	local level = disc.level
+	if level == nil or not EdgeDiscRules.driven(disc.state, disc.hovered, disc.reduce) then
+		return false
+	end
+	local ring, glow = EdgeDiscRules.glowAt(
+		level,
+		HudLook.number(N.RingTransparency),
+		HudLook.number(N.RingLitTransparency),
+		CLEAR,
+		HudLook.number(N.RuleTransparency)
+	)
+	disc.ring.Transparency = ring
+	disc.glow.Transparency = glow
+	return true
+end
+
 -- the disc's look now (EdgeDiscRules.look), its icon faded over `tween` when given
 local function apply(disc: Disc, tween: TweenInfo?)
 	stopBreath(disc)
@@ -136,6 +161,9 @@ local function apply(disc: Disc, tween: TweenInfo?)
 	end
 	HudIcons.tint(disc.icon, ICON_ROLE[look.icon], tween)
 	disc.glow.Transparency = CLEAR
+	if paintLevel(disc) then
+		return
+	end
 	local period = EdgeDiscRules.period(look.motion, HudLook.number(N.BreathePeriod), HudLook.number(N.PulsePeriod))
 	if period ~= nil then
 		breathe(disc, disc.glow, HudLook.number(N.RuleTransparency), period)
@@ -256,6 +284,7 @@ function EdgeDisc.new(parent: Instance?, opts: Options): Disc
 		hovered = false,
 		rest = HudNames.Motion.Still,
 		reduce = false,
+		level = nil,
 		breaths = {},
 		scope = scope,
 	}
@@ -301,6 +330,16 @@ end
 function EdgeDisc.motion(disc: Disc, motion: HudNames.Motion)
 	if disc.rest ~= motion then
 		disc.rest = motion
+		apply(disc)
+	end
+end
+
+function EdgeDisc.level(disc: Disc, level: number?)
+	local had = disc.level ~= nil
+	disc.level = level
+	if had and level ~= nil then
+		paintLevel(disc)
+	elseif had or level ~= nil then
 		apply(disc)
 	end
 end
