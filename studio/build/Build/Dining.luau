@@ -1,3 +1,4 @@
+--!strict
 -- Main-floor dining (phase 5c3): the four dining zones' grill tables, 2-tops, booths, banquettes, the
 -- floor-seating platform, window ledges with bar stools and the service stations, from Plan's DINING_* tuples.
 -- Every size comes from Kit.Detail, every finish from Kit.Finish, positions from Plan.
@@ -10,11 +11,42 @@ local Plan, P, D, F = Kit.Plan, Kit.Palette, Kit.Detail, Kit.Finish
 
 local Dining = {}
 
--- A sibling constructor module, required when first used, so the offline joints test
--- (studio/gates/tests/dining_joints_test.luau) loads this module without them.
-local function sibling(name)
-	return require(script.Parent[name])
-end
+-- A plan rect {x0, y0, x1, y1}; a Plan tuple may carry more after it (a ledge's or a station's yaw).
+type Rect = { number }
+-- A main-floor grill place (Dining.places): sides {high, low} (chaired) and booster for a table only.
+export type Place = {
+	kind: string,
+	x: number,
+	y: number,
+	seats: number,
+	rot: boolean,
+	sides: { boolean }?,
+	booster: boolean?,
+}
+-- A place on a grill table (Furniture.tableGeometry's places).
+type GeometryPlace = { side: number, sign: number, a: number, yaw: number }
+-- A grill table's geometry (Furniture.tableGeometry), as Dining reads it.
+type Geometry = {
+	cx: number,
+	cy: number,
+	along: { number },
+	depth: number,
+	length: number,
+	zTop: number,
+	zU: number,
+	hoodR: number,
+	grillR: number,
+	size: (a: number, b: number) -> (number, number),
+	places: { GeometryPlace },
+}
+-- A bench seating the zone's grill places (benches).
+type Bench = { r: Rect, back: string, backH: number, spans: { { number } }, holders: { Model } }
+-- A long side's seating builder for Furniture.grillTable's opts.sides (beside true or false: a chair or not).
+type SideFn = (m: Instance, label: string, x: number, y: number, yaw: number) -> ()
+
+-- The sibling constructor modules (Furniture, Fitout, Props) are required where they are first used, inside the
+-- functions that build with them, so the offline joints test (studio/gates/tests/dining_joints_test.luau) loads this
+-- module without them.
 
 local PROP = { decor = true, CastShadow = false }
 
@@ -58,17 +90,17 @@ local SCREEN = { frame = F.DiningWood, panel = F.DiningPanel }
 local STATION = { body = F.DiningWood, top = F.DiningTop, trim = F.DiningTrim, pull = F.DiningTrim }
 
 -- the plan yaw of a seat (or a part's front) facing toward a side, and the side across from each
-local FACING = { N = 0, S = 180, W = 90, E = -90 }
-local OPPOSITE = { S = "N", N = "S", W = "E", E = "W" }
+local FACING: { [string]: number } = { N = 0, S = 180, W = 90, E = -90 }
+local OPPOSITE: { [string]: string } = { S = "N", N = "S", W = "E", E = "W" }
 
 -- Whether plan x lies in the east wing (east of the portal).
-local function inWing(x)
+local function inWing(x: number): boolean
 	return x >= Plan.PORTAL_X1
 end
 
 -- Plan rect r stopped at the main facade mullions' inner faces (the plan runs the ledges and the north banquette to the
 -- glass line; the mullions stand half their depth inside it).
-local function insideMullions(r)
+local function insideMullions(r: Rect): Rect
 	local lo = Plan.GLASS_IN + D.MULLION_D / 2
 	local hi = Plan.PLATE - lo
 	return { math.max(r[1], lo), math.max(r[2], lo), math.min(r[3], hi), math.min(r[4], hi) }
@@ -76,9 +108,10 @@ end
 
 -- Whether a piece's edge at c across plan `axis` ("x": an edge at plan x = c) stands on a glass line: a facade line
 -- or the portal's glass, within the plan's setback off the glass (GLASS_FURNITURE_SET).
-local function onGlass(axis, c)
-	local lines = axis == "x" and { Plan.GLASS_IN, Plan.INT_X, Plan.PORTAL_X1, Plan.PLATE - Plan.GLASS_IN }
-		or { Plan.GLASS_IN, Plan.PLATE - Plan.GLASS_IN }
+local function onGlass(axis: string, c: number): boolean
+	local lines: { number } = if axis == "x"
+		then { Plan.GLASS_IN, Plan.INT_X, Plan.PORTAL_X1, Plan.PLATE - Plan.GLASS_IN }
+		else { Plan.GLASS_IN, Plan.PLATE - Plan.GLASS_IN }
 	for _, l in lines do
 		if math.abs(c - l) <= Plan.GLASS_FURNITURE_SET + D.JOINT_TOL then
 			return true
@@ -90,15 +123,16 @@ end
 -- Every main-floor grill place in number order (L2), each {kind ("table", "booth" or "soban"), x, y, seats, rot
 -- (long axis north-south)}; a table's also sides {high, low} (chairs on its +y (+x when rot) and -y (-x) long sides,
 -- the other side a bench's) and booster (A2: on the first 6-seat table with chairs in each tuple list).
-function Dining.places()
-	local out = {}
-	local function add(kind, list)
+function Dining.places(): { Place }
+	local out: { Place } = {}
+	local function add(kind: string, list: { { number } })
 		local boosted = false
 		for _, t in list do
-			local p = { kind = kind, x = t[1], y = t[2], seats = t[3], rot = t[4] == 1 }
+			local p: Place = { kind = kind, x = t[1], y = t[2], seats = t[3], rot = t[4] == 1 }
 			if kind == "table" then
-				p.sides = { bit32.band(t[5], Plan.SIDES_HIGH) ~= 0, bit32.band(t[5], Plan.SIDES_LOW) ~= 0 }
-				if not boosted and p.seats == 6 and (p.sides[1] or p.sides[2]) then
+				local sides = { bit32.band(t[5], Plan.SIDES_HIGH) ~= 0, bit32.band(t[5], Plan.SIDES_LOW) ~= 0 }
+				p.sides = sides
+				if not boosted and p.seats == 6 and (sides[1] or sides[2]) then
 					p.booster, boosted = true, true
 				end
 			end
@@ -119,17 +153,17 @@ function Dining.places()
 end
 
 -- How many main-floor grill places carry a number (the terrace's continue after them, then the lower floor's).
-function Dining.placeCount()
+function Dining.placeCount(): number
 	return #Dining.places()
 end
 
 -- Grill place p's geometry (Furniture.tableGeometry) on the floor zFloor.
-local function geometry(p, zFloor)
-	return sibling("Furniture").tableGeometry(p.x, p.y, zFloor, { rot = p.rot, seats = p.seats })
+local function geometry(p: Place, zFloor: number): Geometry
+	return require(script.Parent.Furniture).tableGeometry(p.x, p.y, zFloor, { rot = p.rot, seats = p.seats })
 end
 
 -- The plan rect of soban place p: a p.seats grill table's top.
-local function sobanRect(p)
+local function sobanRect(p: Place): Rect
 	local g = geometry(p, 0)
 	local sx, sy = g.size(g.length, g.depth)
 	return { p.x - sx / 2, p.y - sy / 2, p.x + sx / 2, p.y + sy / 2 }
@@ -141,64 +175,86 @@ end
 -- 2 low). The glass banquettes (DINING_BENCHES) seat the unchaired sides of the tables BANQUETTE_GAP off them, their
 -- backs low (DINING_BANQUETTE_BACK_H); every booth has a bench along each long side BANQUETTE_DEPTH deep, its back over
 -- a seated head (BOOTH_BACK_H).
-local function benches(places, wing)
-	local out, seatedBy = {}, {}
+-- Whether table place p's long side s (1 high, 2 low) is chaired; false for a booth or a soban.
+local function sideChaired(p: Place, s: number): boolean
+	if p.kind ~= "table" then
+		return false
+	end
+	local sides = p.sides
+	assert(sides ~= nil, "Dining: a table place has its sides")
+	return sides[s]
+end
+
+local function benches(places: { Place }, wing: boolean): ({ Bench }, { [Place]: { [number]: Model } })
+	local out: { Bench }, seatedBy: { [Place]: { [number]: Model } } = {}, {}
 	local tol = D.JOINT_TOL
-	local function holder(p, s)
+	local function holder(p: Place, s: number): Model
 		local h = Instance.new("Model")
 		h.Name = "BenchSeats"
-		seatedBy[p] = seatedBy[p] or {}
-		seatedBy[p][s] = h
+		local bySide = seatedBy[p]
+		if bySide == nil then
+			bySide = {}
+			seatedBy[p] = bySide
+		end
+		bySide[s] = h
 		return h
 	end
 	for _, b in Plan.DINING_BENCHES do
 		if inWing(b[1]) == wing then
-			local job = { r = insideMullions(b), backH = D.DINING_BANQUETTE_BACK_H, spans = {}, holders = {} }
-			local found = {}
+			local back: string? = nil
+			local found: { { a0: number, a1: number, holder: Model } } = {}
 			for _, p in places do
 				if p.kind == "table" then
 					local g = geometry(p, 0)
-					local c, a = p.rot and p.x or p.y, p.rot and p.y or p.x
-					local b0, b1 = p.rot and b[2] or b[1], p.rot and b[4] or b[3]
+					local c, a = if p.rot then p.x else p.y, if p.rot then p.y else p.x
+					local b0, b1 = if p.rot then b[2] else b[1], if p.rot then b[4] else b[3]
 					for s, sign in { 1, -1 } do
-						local near = sign > 0 and (p.rot and b[1] or b[2]) or (p.rot and b[3] or b[4])
+						local near = if sign > 0 then (if p.rot then b[1] else b[2]) else (if p.rot then b[3] else b[4])
 						local edge = c + sign * (g.depth / 2 + Plan.BANQUETTE_GAP)
 						if
-							not p.sides[s]
+							not sideChaired(p, s)
 							and math.abs(near - edge) <= tol
 							and a - g.length / 2 >= b0 - tol
 							and a + g.length / 2 <= b1 + tol
 						then
-							job.back = p.rot and (sign > 0 and "E" or "W") or (sign > 0 and "N" or "S")
-							table.insert(found, { a - g.length / 2, a + g.length / 2, holder(p, s) })
+							back = if p.rot then (if sign > 0 then "E" else "W") else (if sign > 0 then "N" else "S")
+							table.insert(found, { a0 = a - g.length / 2, a1 = a + g.length / 2, holder = holder(p, s) })
 						end
 					end
 				end
 			end
 			table.sort(found, function(u, v)
-				return u[1] < v[1]
+				return u.a0 < v.a0
 			end)
+			local spans: { { number } }, holders: { Model } = {}, {}
 			for i, sp in found do
-				job.spans[i] = { sp[1], sp[2] }
-				job.holders[i] = sp[3]
+				spans[i] = { sp.a0, sp.a1 }
+				holders[i] = sp.holder
 			end
 			if #found > 0 then
-				table.insert(out, job)
+				assert(back ~= nil, "Dining: a bench that seats a table has its back")
+				table.insert(out, {
+					r = insideMullions(b),
+					back = back,
+					backH = D.DINING_BANQUETTE_BACK_H,
+					spans = spans,
+					holders = holders,
+				})
 			end
 		end
 	end
 	for _, p in places do
 		if p.kind == "booth" and inWing(p.x) == wing then
 			local g = geometry(p, 0)
-			local c, a = p.rot and p.x or p.y, p.rot and p.y or p.x
+			local c, a = if p.rot then p.x else p.y, if p.rot then p.y else p.x
 			local half = g.depth / 2 + Plan.BANQUETTE_GAP + Plan.BANQUETTE_DEPTH
 			local a0, a1 = a - g.length / 2, a + g.length / 2
 			for s, sign in { 1, -1 } do
-				local c0 = sign > 0 and c + half - Plan.BANQUETTE_DEPTH or c - half
+				local c0 = if sign > 0 then c + half - Plan.BANQUETTE_DEPTH else c - half
 				local c1 = c0 + Plan.BANQUETTE_DEPTH
 				table.insert(out, {
-					r = p.rot and { c0, a0, c1, a1 } or { a0, c0, a1, c1 },
-					back = p.rot and (sign > 0 and "E" or "W") or (sign > 0 and "N" or "S"),
+					r = if p.rot then { c0, a0, c1, a1 } else { a0, c0, a1, c1 },
+					back = if p.rot then (if sign > 0 then "E" else "W") else (if sign > 0 then "N" else "S"),
 					backH = D.BOOTH_BACK_H,
 					spans = { { a0, a1 } },
 					holders = { holder(p, s) },
@@ -214,22 +270,22 @@ end
 -- (`seats`, seatedBy's), the detailed table (A7-A10), the detailed hood from the raft, the grill's ember flicker and
 -- smoke (K1), the seating response; with p.booster, a child booster (A2) on its first chair's seat cushion, its Seat
 -- that place's one Seat (the chair's seat a plain part).
-local function grillPlace(folder, p, zFloor, seats)
-	local Furniture = sibling("Furniture")
-	local kind = p.seats == 2 and "korean_arm" or "korean"
+local function grillPlace(folder: Instance, p: Place, zFloor: number, seats: { [number]: Model }?)
+	local Furniture = require(script.Parent.Furniture)
+	local kind = if p.seats == 2 then "korean_arm" else "korean"
 	local zTop = zFloor + Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T
-	local sides = {}
-	local boosted = not p.booster
+	local sides: { [number]: boolean | SideFn } = {}
+	local boosted = p.booster ~= true
 	for s = 1, 2 do
-		local h = seats and seats[s]
-		if h then
-			sides[s] = function(m)
+		local h = if seats ~= nil then seats[s] else nil
+		if h ~= nil then
+			sides[s] = function(m: Instance)
 				h.Parent = m
 			end
-		elseif p.kind == "table" and p.sides[s] and not boosted then
+		elseif sideChaired(p, s) and not boosted then
 			boosted = true
 			local first = true
-			sides[s] = function(m, label, x, y, yaw)
+			sides[s] = function(m: Instance, label: string, x: number, y: number, yaw: number)
 				-- the booster stands on the first chair: its Seat is that place's one Seat, the chair's seat a plain part
 				Furniture.chair(
 					m,
@@ -263,7 +319,7 @@ local function grillPlace(folder, p, zFloor, seats)
 				end
 			end
 		else
-			sides[s] = p.kind == "table" and p.sides[s]
+			sides[s] = sideChaired(p, s)
 		end
 	end
 	return Furniture.grillTable(folder, "GrillTable_" .. p.x .. "_" .. p.y, p.x, p.y, zFloor, {
@@ -288,15 +344,21 @@ end
 -- b1's west room 2: the same height over its top), and the seating response, all in one model; and a byeongpung
 -- across the cushion rows' reach against each glass end of the platform's long axis and between each two sobans
 -- along it.
-local function platform(folder, zFloor)
+local function platform(folder: Instance, zFloor: number)
 	local r = Plan.DINING_PLATFORM
 	if #r == 0 then
 		return
 	end
-	local Fitout, Furniture = sibling("Fitout"), sibling("Furniture")
-	local open = {}
-	for side, e in { W = { "x", r[1] }, E = { "x", r[3] }, S = { "y", r[2] }, N = { "y", r[4] } } do
-		if not onGlass(e[1], e[2]) then
+	local Fitout, Furniture = require(script.Parent.Fitout), require(script.Parent.Furniture)
+	local open: { [string]: boolean } = {}
+	local edges: { [string]: { axis: string, c: number } } = {
+		W = { axis = "x", c = r[1] },
+		E = { axis = "x", c = r[3] },
+		S = { axis = "y", c = r[2] },
+		N = { axis = "y", c = r[4] },
+	}
+	for side, e in edges do
+		if not onGlass(e.axis, e.c) then
 			open[side] = true
 		end
 	end
@@ -305,9 +367,9 @@ local function platform(folder, zFloor)
 	flush(folder)
 	local alongX = r[3] - r[1] >= r[4] - r[2]
 	local c0, c1 = math.huge, -math.huge -- the cushion rows' reach across the platform
-	local ends = {} -- each soban's span along the platform's long axis
+	local ends: { { number } } = {} -- each soban's span along the platform's long axis
 	for _, s in Plan.DINING_SOBANS do
-		local p = { x = s[1], y = s[2], seats = s[3], rot = s[4] == 1 }
+		local p: Place = { kind = "soban", x = s[1], y = s[2], seats = s[3], rot = s[4] == 1 }
 		m, flush = Kit.chunk("Soban_" .. p.x .. "_" .. p.y)
 		local g = Fitout.soban(m, sobanRect(p), zP, SOBAN, { grill = true, seats = p.seats, motion = true })
 		local ux, uy = g.along[1], g.along[2]
@@ -326,9 +388,9 @@ local function platform(folder, zFloor)
 		Furniture.seatResponse(m, g)
 		flush(folder)
 		local reach = g.depth / 2 + Plan.CHAIR_GAP + Plan.FLOOR_CUSHION
-		local across, along = alongX and p.y or p.x, alongX and p.x or p.y
+		local across, along = if alongX then p.y else p.x, if alongX then p.x else p.y
 		local sx, sy = g.size(g.length, g.depth)
-		local half = (alongX and sx or sy) / 2
+		local half = (if alongX then sx else sy) / 2
 		c0, c1 = math.min(c0, across - reach), math.max(c1, across + reach)
 		table.insert(ends, { along - half, along + half })
 	end
@@ -336,22 +398,22 @@ local function platform(folder, zFloor)
 		return u[1] < v[1]
 	end)
 	local bd = Plan.BYEONGPUNG_D
-	local function screen(a0, a1, back)
-		local q = alongX and { a0, c0, a1, c1 } or { c0, a0, c1, a1 }
+	local function screen(a0: number, a1: number, back: string)
+		local q = if alongX then { a0, c0, a1, c1 } else { c0, a0, c1, a1 }
 		local sm, sflush = Kit.chunk("Byeongpung_" .. q[1] .. "_" .. q[2])
 		Fitout.byeongpung(sm, q, back, zP, SCREEN)
 		sflush(folder)
 	end
-	local lo, hi = alongX and "W" or "S", alongX and "E" or "N"
-	local r0, r1 = alongX and r[1] or r[2], alongX and r[3] or r[4]
-	if not open[lo] then
+	local lo, hi = if alongX then "W" else "S", if alongX then "E" else "N"
+	local r0, r1 = if alongX then r[1] else r[2], if alongX then r[3] else r[4]
+	if open[lo] ~= true then
 		screen(r0, r0 + bd, lo)
 	end
 	for i = 1, #ends - 1 do
 		local mid = (ends[i][2] + ends[i + 1][1]) / 2
 		screen(mid - bd / 2, mid + bd / 2, hi)
 	end
-	if not open[hi] then
+	if open[hi] ~= true then
 		screen(r1 - bd, r1, hi)
 	end
 end
@@ -361,23 +423,24 @@ end
 -- with its brass foot rail) from the mullions' inner face out LEDGE_D; counter stools (A15, C8: square, with backs,
 -- swivels, A3 joinery and A6 sit-zones, the front stretcher brass) with their seats at BAR_SEAT_Z, COMMUNAL_STOOL_SET
 -- off the plan's front, facing the glass. The runs are straight, each between two columns: no corner to join.
-local function windowLedge(folder, r, stools, zFloor)
-	local Fitout, Furniture = sibling("Fitout"), sibling("Furniture")
+local function windowLedge(folder: Instance, r: Rect, stools: { number }, zFloor: number)
+	local Fitout, Furniture = require(script.Parent.Fitout), require(script.Parent.Furniture)
 	local side = Fitout.facingSide(r[5])
 	local q = insideMullions(r)
 	local m, flush = Kit.chunk("WindowLedge_" .. r[1] .. "_" .. r[2])
 	local set = Plan.COMMUNAL_STOOL_SET
 	-- the line on the glass {x0, y0, x1, y1} and the stools' line across it
-	local line = ({
+	local lines: { [string]: { number } } = {
 		N = { q[1], q[2], q[3], q[2], r[4] + set },
 		S = { q[1], q[4], q[3], q[4], r[2] - set },
 		E = { q[1], q[2], q[1], q[4], r[3] + set },
 		W = { q[3], q[2], q[3], q[4], r[1] - set },
-	})[side]
+	}
+	local line = lines[side]
 	Fitout.ledge(m, line[1], line[2], line[3], line[4], r[5], zFloor, LEDGE, { posts = true })
 	local alongX = side == "N" or side == "S"
 	for i, a in stools do
-		local x, y = alongX and a or line[5], alongX and line[5] or a
+		local x, y = if alongX then a else line[5], if alongX then line[5] else a
 		Furniture.stool(
 			m,
 			"Stool_" .. i,
@@ -398,17 +461,17 @@ end
 -- points Kit.run takes (the members' centre lines, GALLERY_T / 2 in from the top's edges) from the low end's return
 -- along the back to the high end's, each return's free end GALLERY_RETURN out from the back, and the section
 -- (GALLERY_T across, GALLERY_H up from the top). Its two corners are right angles: Kit.run butts them.
-function Dining.gallery(r, back, zTop)
+function Dining.gallery(r: Rect, back: string, zTop: number): { points: { { number } }, section: { [string]: number } }
 	local h = D.GALLERY_T / 2
 	local ret = D.GALLERY_RETURN
-	local pts
+	local pts: { { number } }
 	if back == "N" or back == "S" then
-		local yb = back == "N" and r[4] - h or r[2] + h
-		local ye = back == "N" and r[4] - ret or r[2] + ret
+		local yb = if back == "N" then r[4] - h else r[2] + h
+		local ye = if back == "N" then r[4] - ret else r[2] + ret
 		pts = { { r[1] + h, ye }, { r[1] + h, yb }, { r[3] - h, yb }, { r[3] - h, ye } }
 	else
-		local xb = back == "E" and r[3] - h or r[1] + h
-		local xe = back == "E" and r[3] - ret or r[1] + ret
+		local xb = if back == "E" then r[3] - h else r[1] + h
+		local xe = if back == "E" then r[3] - ret else r[1] + ret
 		pts = { { xe, r[2] + h }, { xb, r[2] + h }, { xb, r[4] - h }, { xe, r[4] - h } }
 	end
 	return { points = pts, section = { across = D.GALLERY_T, z0 = zTop, z1 = zTop + D.GALLERY_H } }
@@ -417,8 +480,8 @@ end
 -- A walnut service station (item 8) over STATIONS rect r ({x0, y0, x1, y1, the plan yaw its front faces}) on zFloor:
 -- a sideboard (Fitout.sideboard) with its top at STATION_H, STATION_DRAWERS drawers over STATION_DOORS doors with brass
 -- pulls, on a kick, its back on the glass or the core; and its gallery rail (Dining.gallery, Kit.run) in walnut.
-local function station(folder, r, zFloor)
-	local Fitout = sibling("Fitout")
+local function station(folder: Instance, r: Rect, zFloor: number)
+	local Fitout = require(script.Parent.Fitout)
 	local back = OPPOSITE[Fitout.facingSide(r[5])]
 	local q = { r[1], r[2], r[3], r[4] }
 	local zTop = zFloor + D.STATION_H
@@ -432,13 +495,13 @@ end
 -- One dining zone's pieces on the main floor (wing false: west of the portal; true: the east wing): the benches and
 -- the grill places they seat (each place's Seats in its table's model, so its seating response sees them), the other
 -- grill tables, the floor-seating platform, the window ledges and the service stations.
-function Dining.zone(folder, wing)
+function Dining.zone(folder: Instance, wing: boolean)
 	local zM = Plan.Z_MAIN
 	local places = Dining.places()
 	local jobs, seatedBy = benches(places, wing)
-	local Fitout = sibling("Fitout")
+	local Fitout = require(script.Parent.Fitout)
 	-- the benches first, unparented, so the tables take their Seats; parented after the tables
-	local built = {}
+	local built: { (Instance) -> Model } = {}
 	for _, job in jobs do
 		local m, flush = Kit.chunk("Bench_" .. job.r[1] .. "_" .. job.r[2])
 		Fitout.loungeBanquette(m, job.r, FACING[OPPOSITE[job.back]], zM, #job.spans, BENCH, {
@@ -478,8 +541,8 @@ end
 -- ---------------------------------------------------------------- props
 -- A bud vase (B10) on z at plan (x, y): a celadon body and neck (Kit.Finish.Vase), a stem STEM_H over the neck and
 -- one white bloom on it. Returns the bloom's top.
-function Dining.budVase(m, x, y, z)
-	local Props = sibling("Props")
+function Dining.budVase(m: Instance, x: number, y: number, z: number): number
+	local Props = require(script.Parent.Props)
 	local zn = Props.disc(m, "Vase", x, y, z, D.VASE_R, D.VASE_H, F.Vase)
 	local zs = Props.disc(m, "VaseNeck", x, y, zn, D.VASE_NECK_R, D.VASE_NECK_H, F.Vase)
 	local zb = Props.block(m, "Stem", x, y, zs, D.STEM_W, D.STEM_W, D.STEM_H, 0, F.DiningStem)
@@ -488,9 +551,9 @@ end
 
 -- The table-number digits (L2) on the number plate (Props.tableNumber's NumberPlate) in m: `n` on both its faces in
 -- the house's sign type (SIGN_FONT, as the wordmark), dark stone on the brass. No parts.
-function Dining.numberPlate(m, n)
+function Dining.numberPlate(m: Instance, n: number)
 	local plate = m:FindFirstChild("NumberPlate", true)
-	if not plate then
+	if plate == nil then
 		return
 	end
 	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
@@ -516,14 +579,14 @@ end
 -- and their orders bring those): its places (Props.places: plate, chopsticks on a rest, spoon, rice bowl, water cup);
 -- in the corner past each diner's rice bowl (Props.placeReach), half way to the top's end, on the plate line: the bud
 -- vase (the high side's diner), the table number with the call button beside it (the low side's).
-local function pairSetting(m, g)
-	local Props = sibling("Props")
+local function pairSetting(m: Instance, g: Geometry): Instance
+	local Props = require(script.Parent.Props)
 	local cx, cy, ux, uy = g.cx, g.cy, g.along[1], g.along[2]
 	local z = g.zTop
-	local function at(a, c)
+	local function at(a: number, c: number): (number, number)
 		return cx + ux * a + uy * c, cy + uy * a + ux * c
 	end
-	local alongYaw = ux ~= 0 and 0 or 90
+	local alongYaw = if ux ~= 0 then 0 else 90
 	Props.places(m, g)
 	local across = g.depth / 2 - D.PLATE_EDGE - D.PLATE_R
 	local flip = uy * uy - ux * ux
@@ -546,8 +609,8 @@ end
 
 -- A water pitcher on z at plan (x, y), its spout along plan yaw `yaw`: a stainless body, its handle on the far side,
 -- the spout at the rim.
-function Dining.pitcher(m, x, y, z, yaw)
-	local Props = sibling("Props")
+function Dining.pitcher(m: Instance, x: number, y: number, z: number, yaw: number): number
+	local Props = require(script.Parent.Props)
 	local top = Props.disc(m, "Pitcher", x, y, z, D.PITCHER_R, D.PITCHER_H, F.DiningSteel)
 	local dx, dy = math.cos(math.rad(yaw)), math.sin(math.rad(yaw))
 	local hr = D.PITCHER_R + D.PITCHER_HANDLE / 2
@@ -582,8 +645,8 @@ end
 -- A POS screen on z at plan (x, y), its display facing plan yaw `yaw` (toward the server): a base and a stem in matte
 -- black, the screen on it leaning back POS_TILT, its display (the low-value glow) POS_BEZEL in from its edges and
 -- INLAY_STEP proud of its face.
-function Dining.pos(m, x, y, z, yaw)
-	local Props = sibling("Props")
+function Dining.pos(m: Instance, x: number, y: number, z: number, yaw: number): number
+	local Props = require(script.Parent.Props)
 	local zb = Props.disc(m, "PosBase", x, y, z, D.POS_BASE_R, D.STAND_BASE_T / 2, F.DiningShadow)
 	local zs = Props.disc(m, "PosStem", x, y, zb, D.POS_BASE_R / 2 / 2, D.POS_STEM_H, F.DiningShadow)
 	local screen =
@@ -611,28 +674,29 @@ end
 -- the gallery, each piece's centre PLATE_R + SETTING_GAP in front of the gallery: the POS facing the front, two plate
 -- stacks, a bowl stack, two pitchers (STATION_CUPS water cups in front of each), the utensil box (a napkin box in front
 -- of it).
-local function stationWare(folder, r, zFloor)
-	local Props, Fitout = sibling("Props"), sibling("Fitout")
+local function stationWare(folder: Instance, r: Rect, zFloor: number)
+	local Props, Fitout = require(script.Parent.Props), require(script.Parent.Fitout)
 	local side = Fitout.facingSide(r[5])
 	local back = OPPOSITE[side]
 	local alongX = back == "N" or back == "S"
 	local zTop = zFloor + D.STATION_H
-	local bc = ({ S = r[2], N = r[4], W = r[1], E = r[3] })[back] -- the back face
-	local out = (back == "S" or back == "W") and 1 or -1
-	local function at(a, o)
+	local backFaces: { [string]: number } = { S = r[2], N = r[4], W = r[1], E = r[3] }
+	local bc = backFaces[back] -- the back face
+	local out = if back == "S" or back == "W" then 1 else -1
+	local function at(a: number, o: number): (number, number)
 		local c = bc + out * o
 		if alongX then
 			return a, c
 		end
 		return c, a
 	end
-	local a0 = (alongX and r[1] or r[2]) + D.GALLERY_T
-	local a1 = (alongX and r[3] or r[4]) - D.GALLERY_T
+	local a0 = (if alongX then r[1] else r[2]) + D.GALLERY_T
+	local a1 = (if alongX then r[3] else r[4]) - D.GALLERY_T
 	local cells = Props.spread(a0, a1, D.STATION_ITEMS)
 	local w = (a1 - a0) / D.STATION_ITEMS
 	local mid = D.GALLERY_T + D.PLATE_R + D.SETTING_GAP
 	local front = Plan.STATION_D - D.PLATE_EDGE - D.CUP_R
-	local alongYaw = alongX and 0 or 90
+	local alongYaw = if alongX then 0 else 90
 	local m, flush = Kit.chunk("StationWare_" .. r[1] .. "_" .. r[2])
 	local x, y = at(cells[1], mid)
 	Dining.pos(m, x, y, zTop, FACING[side])
@@ -660,14 +724,15 @@ end
 -- One dining zone's props (wing as Dining.zone): on every grill place its setting (the full setting, Dining.SETTING; a
 -- 2-top's pairSetting; a soban's on its platform) with its table number's digits, and each service station's
 -- tableware.
-function Dining.props(folder, wing)
-	local Props, Fitout = sibling("Props"), sibling("Fitout")
+function Dining.props(folder: Instance, wing: boolean)
+	local Props, Fitout = require(script.Parent.Props), require(script.Parent.Fitout)
 	local zM = Plan.Z_MAIN
 	for n, p in Dining.places() do
 		if inWing(p.x) == wing then
 			local m, flush = Kit.chunk("TableSetting_" .. p.x .. "_" .. p.y)
-			local g = p.kind == "soban" and Fitout.sobanGeometry(sobanRect(p), zM + D.DINING_PLATFORM_RISE, p.seats)
-				or geometry(p, zM)
+			local g: Geometry = if p.kind == "soban"
+				then Fitout.sobanGeometry(sobanRect(p), zM + D.DINING_PLATFORM_RISE, p.seats)
+				else geometry(p, zM)
 			if p.seats == 2 then
 				pairSetting(m, g)
 			else
