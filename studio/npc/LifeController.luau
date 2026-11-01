@@ -6,9 +6,10 @@
 -- event's count written on the club state), a waiting celebrity visit brought in (Population.starArrival, its handle
 -- given to the runtime), an arrival (Population.arrival), an event dancer's party (Population.eventArrival), early
 -- leavers for players' tables (Population.leavers, Seating.evictions), a visit sent home, its fans let in and out, the
--- event's dancers sent out once it is over; then each server's step, the kitchen, the grills, the host, each party's
--- step (one that errors is warned about and sent out of the house), visits and walla, and the doors. Each step runs in a
--- pcall, so one that errors is warned about and the rest go on.
+-- event's dancers sent out once it is over; then each server's step, the kitchen, the grills, the host, the posted
+-- staff's greetings (LifeSpeech.postStep), each party's step (one that errors is warned about and sent out of the
+-- house), visits and walla, and the doors. Each step runs in a pcall, so one that errors is warned about and the rest
+-- go on.
 --
 --   LifeController.pass()        -- one controller pass
 --   LifeController.newBuilding(b) -- take a new Building (the Building counts as taken only once its scan and warm
@@ -39,6 +40,7 @@ local LifePartyStep = require(DalbitNpcs.LifePartyStep) :: any
 local LifeWarm = require(DalbitNpcs.LifeWarm) :: any
 local LifeStaff = require(DalbitNpcs.LifeStaff) :: any
 local LifeHost = require(DalbitNpcs.LifeHost) :: any
+local LifeSpeech = require(DalbitNpcs.LifeSpeech) :: any
 local LifeVisits = require(DalbitNpcs.LifeVisits) :: any
 local LifeJobs = require(DalbitNpcs.LifeJobs) :: any
 
@@ -252,6 +254,10 @@ local function pass()
 	ok, err = pcall(hostStep, now)
 	if not ok then
 		warn("Life: host: " .. tostring(err))
+	end
+	ok, err = pcall(LifeSpeech.postStep, players)
+	if not ok then
+		warn("Life: the posted staff's greetings: " .. tostring(err))
 	end
 	for _, p: LifeState.Record in table.clone(S.parties :: { LifeState.Record }) do
 		local fine, why = pcall(stepParty, p, view, now)

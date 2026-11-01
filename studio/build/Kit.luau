@@ -8967,6 +8967,15 @@ Kit.Npc.Speech = {
 	MaxItems = 3, -- items a delivery names at most; a bigger tray gets a plain line
 	WarnGap = 30, -- seconds between two of StaffSpeech's warnings for one reason
 	FarewellReach = Kit.Npc.GreetReach, -- a leaving party is said goodbye to by staff within the host's greeting reach
+	PostReach = 10, -- studs from a posted worker's post within which a guest arriving is greeted (once per visit)
+	-- the roster roles (Kit.Npc.Staff's role) greeting guests at their posts, and the StaffLines action each says
+	Greeters = {
+		CoatCheck = "CoatCheck",
+		Security = "Security",
+		VipHost = "VipHost",
+		Dj = "HallDj",
+		Bartender = "BarGreet",
+	},
 }
 
 -- Waiting for a lift (brief 24 item 6, the user: "They should wait spread out in the hallway, rather than all
