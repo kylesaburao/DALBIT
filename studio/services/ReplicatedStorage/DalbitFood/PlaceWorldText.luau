@@ -11,8 +11,12 @@
 --                                     default Center)
 --   PlaceWorldText.text(label, text)  its words
 --   PlaceWorldText.show(label, D, role, shown)   its role's transparency, or fully clear when not shown
+--   PlaceWorldText.width(text, px, font) -> number   the px width of `text` at `px` in `font` (Kit.Detail.SIGN_FONT,
+--                                     the sign type's Enum.Font, for sizing a display before it is drawn)
 -- ModuleScript at ReplicatedStorage.DalbitFood.PlaceWorldText. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/PlaceWorldText.luau in the project folder.
+local TextService = game:GetService("TextService")
+
 local PlaceWorldText = {}
 
 export type Role = "Primary" | "Secondary"
@@ -63,6 +67,13 @@ end
 
 function PlaceWorldText.show(label: TextLabel, D: any, role: Role, shown: boolean)
 	label.TextTransparency = if shown then transparency(D, role) else CLEAR
+end
+
+-- a box wider than any one row of a display, for measuring
+local UNBOUNDED = Vector2.new(math.huge, math.huge)
+
+function PlaceWorldText.width(text: string, px: number, font: Enum.Font): number
+	return TextService:GetTextSize(text, px, font, UNBOUNDED).X
 end
 
 return PlaceWorldText

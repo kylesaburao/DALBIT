@@ -1,25 +1,29 @@
 --!strict
--- Draws the table tablet's screen (brief 36 panel 12) on this client: TabletScreen.content placed by TabletLayout, on a
--- SurfaceGui of this client's own on the tablet's lit Screen part (its Top face). In-world, so the type is the house
--- sign type (PlaceWorldText) and the sizes are the spacing system's px at the screen's own pixels per stud
--- (TabletLayout.pixelsPerStud: every tablet's text one size). The header row's wordmark stands at its left and TABLE n
--- at its right, quiet; MENU is a lit button (Kit.Display's button face, its lit ring); the hint and the order line are
--- quiet; the message and the figure are lit. While it shows, the screen's faint menu rows are hidden (no text over
--- them).
+-- Draws the table tablet's screen (brief 36 panel 12 and answer 18) on this client: TabletScreen.content placed by
+-- TabletLayout across the landscape screen, on a SurfaceGui of this client's own on the tablet's lit Screen part (its
+-- Top face). A brass frame rings the screen FrameInset in (Kit.Food.Tablet.FrameColor, Kit.Display.RingWidth thick,
+-- FrameRadius round). In-world, so the type is the house sign type (PlaceWorldText) and the sizes are the spacing
+-- system's px at the screen's own pixels per stud (TabletLayout.pixelsPerStud over the measured words: every tablet's
+-- text one size). The header row's wordmark stands at its left and TABLE n at its right, quiet; MENU is a lit button
+-- (Kit.Display's button face, its lit ring); the hint and the order line are quiet (the line cut at its end when it is
+-- longer than the block); the message and the figure are lit. While it shows, the screen's faint menu rows are hidden
+-- (no text over them).
 -- The drawing seam: the glyph comes from the dependency `icon` (the shared drawn icon set, ReplicatedStorage.
 -- DalbitPlayer.HudIcons, mapped from TabletScreen.GLYPH by the caller) at `glyphSize` px. With no `icon` the glyph's
--- row is left out and the rest close up: this module draws no glyph of its own.
+-- column is left out and the words take the body: this module draws no glyph of its own.
 --
---   TabletDraw.sizes(kit, deps) -> TabletLayout.Sizes   the layout's sizes, once per client (it warns once while
---                                     Kit.Display.RowActionWidth is missing: the button then spans the header row)
---   TabletDraw.new(screen, parent, kit, deps, S) -> Drawn   screen: the tablet's Screen part; parent: the player's
+--   TabletDraw.sizes(kit, deps) -> Fit   the layout's sizes and the widest fixed word (Fit: { S, widest }), once per
+--                                     client. The button is Kit.Display.RowActionWidth wide; until Kit has it, as wide
+--                                     as MENU and a chip's padding (warned once)
+--   TabletDraw.new(screen, parent, kit, deps, fit) -> Drawn   screen: the tablet's Screen part; parent: the player's
 --                                     PlayerGui (the SurfaceGui is adorned to the screen); kit: Kit; deps: { icon?,
---                                     glyphSize? }; S: TabletDraw.sizes' result
+--                                     glyphSize? }; fit: TabletDraw.sizes' result
 --   drawn.show(content)               draws `content` (TabletScreen.Content), replacing what was there
 --   drawn.destroy()                   removes the SurfaceGui and brings the faint rows back
--- Values: Kit.Food.Tablet (GuiName, ScreenWidth, Inset, Gap, FigureSize, FigureHeight, MessageHeight),
--- Kit.Food.Models.Tablet.RowTransparency, Kit.Display (RowActionWidth, LabelHeight, LabelTextSize, ChipHeight, ChipTextSize,
--- MessageTextSize, Button, ButtonTransparency, RingLit, RingLitTransparency, RingWidth).
+-- Values: Kit.Food.Tablet (GuiName, FrameColor, FrameInset, FrameRadius, FramePadding, Gap, FigureSize, FigureHeight,
+-- MessageHeight and the words), Kit.Food.Models.Tablet.RowTransparency, Kit.Detail.SIGN_FONT (measuring), Kit.Display
+-- (RowActionWidth, ChipPaddingX, Unit, LabelHeight, LabelTextSize, ChipHeight, ChipTextSize, MessageTextSize, Button,
+-- ButtonTransparency, RingLit, RingLitTransparency, RingWidth).
 -- ModuleScript at ReplicatedStorage.DalbitFood.TabletDraw. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/TabletDraw.luau in the project folder.
 local FoodModelKit = require("./FoodModelKit")
@@ -31,40 +35,53 @@ local TabletDraw = {}
 
 export type Icon = (parent: GuiObject, glyph: TabletScreen.Glyph, px: number) -> GuiObject
 export type Deps = { icon: Icon?, glyphSize: number? }
+export type Fit = { S: TabletLayout.Sizes, widest: number }
 export type Drawn = { show: (TabletScreen.Content) -> (), destroy: () -> () }
 
 local PART, ROLE = TabletLayout.PART, PlaceWorldText.ROLE
-local CONTENT_NAME = "Content"
+local CONTENT_NAME, FRAME_NAME = "Content", "Frame"
 local ROUND = UDim.new(0.5, 0)
 local CLEAR = 1
 
--- the lit button's width: the row action's (Kit.Display.RowActionWidth); until Kit has it, the header row's width,
--- with a warning
-local function buttonWidth(kit: any): number
+-- the lit button's width: the row action's (Kit.Display.RowActionWidth); until Kit has it, MENU's width and a chip's
+-- padding, on the grid, with a warning
+local function buttonWidth(kit: any, measure: (string, number) -> number): number
 	local T, D = kit.Food.Tablet, kit.Display
 	if type(D.RowActionWidth) == "number" then
 		return D.RowActionWidth
 	end
-	warn("TabletDraw: Kit.Display.RowActionWidth is missing; the MENU button spans the header row")
-	return T.ScreenWidth - 2 * T.Inset
+	warn("TabletDraw: Kit.Display.RowActionWidth is missing; the MENU button is sized from its word")
+	return math.ceil((measure(T.Menu, D.ChipTextSize) + 2 * D.ChipPaddingX) / D.Unit) * D.Unit
 end
 
--- the layout's sizes from Kit (design px); the glyph's only with an icon to draw it
-function TabletDraw.sizes(kit: any, deps: Deps): TabletLayout.Sizes
+function TabletDraw.sizes(kit: any, deps: Deps): Fit
 	local T, D = kit.Food.Tablet, kit.Display
-	return {
-		width = T.ScreenWidth,
-		inset = T.Inset,
+	local function measure(text: string, px: number): number
+		return PlaceWorldText.width(text, px, kit.Detail.SIGN_FONT)
+	end
+	local buttonW = buttonWidth(kit, measure)
+	local S: TabletLayout.Sizes = {
+		frameInset = T.FrameInset,
+		edge = T.FrameInset + D.RingWidth + T.FramePadding,
 		headerH = D.LabelHeight,
 		gap = T.Gap,
 		glyph = if deps.icon ~= nil then deps.glyphSize else nil,
-		buttonW = buttonWidth(kit),
+		buttonW = buttonW,
 		buttonH = D.ChipHeight,
 		hintH = D.LabelHeight,
 		messageH = T.MessageHeight,
 		subH = D.LabelHeight,
 		figureH = T.FigureHeight,
 	}
+	-- the words every screen shows whatever the order: the order line is cut to the block instead
+	local widest = math.max(
+		buttonW,
+		measure(T.TapToOrder, D.LabelTextSize),
+		measure(T.OnItsWay, D.MessageTextSize),
+		measure(T.ThankYou, D.MessageTextSize),
+		measure(T.Total, T.FigureSize)
+	)
+	return { S = S, widest = widest }
 end
 
 -- the faint menu rows set in the screen's face: hidden while the screen shows, back when it goes
@@ -80,9 +97,30 @@ local function rows(screen: BasePart, kit: any, hidden: boolean)
 	end
 end
 
-function TabletDraw.new(screen: BasePart, parent: Instance, kit: any, deps: Deps, S: TabletLayout.Sizes): Drawn
+-- the brass frame round the screen's content: a clear rounded Frame with its ring
+local function frameRing(gui: Instance, rect: TabletLayout.Rect, kit: any)
 	local T, D = kit.Food.Tablet, kit.Display
-	local pps = TabletLayout.pixelsPerStud(screen.Size.X, screen.Size.Z, S)
+	local f = Instance.new("Frame")
+	f.Name = FRAME_NAME
+	f.BackgroundTransparency = CLEAR
+	f.BorderSizePixel = 0
+	f.Position = UDim2.fromOffset(rect.x, rect.y)
+	f.Size = UDim2.fromOffset(rect.w, rect.h)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, T.FrameRadius)
+	corner.Parent = f
+	local ring = Instance.new("UIStroke")
+	ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	ring.Color = T.FrameColor
+	ring.Thickness = D.RingWidth
+	ring.Parent = f
+	f.Parent = gui
+end
+
+function TabletDraw.new(screen: BasePart, parent: Instance, kit: any, deps: Deps, fit: Fit): Drawn
+	local T, D = kit.Food.Tablet, kit.Display
+	local S = fit.S
+	local pps = TabletLayout.pixelsPerStud(screen.Size.X, screen.Size.Z, S, fit.widest)
 	local w, h = screen.Size.X * pps, screen.Size.Z * pps
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = T.GuiName
@@ -92,6 +130,7 @@ function TabletDraw.new(screen: BasePart, parent: Instance, kit: any, deps: Deps
 	gui.ResetOnSpawn = false
 	gui.Adornee = screen
 	gui.Parent = parent
+	frameRing(gui, TabletLayout.place({}, w, h, S).frame, kit)
 	local warned = false
 	local content: Frame? = nil
 
@@ -166,7 +205,7 @@ function TabletDraw.new(screen: BasePart, parent: Instance, kit: any, deps: Deps
 		local placed = TabletLayout.place(c, w, h, S)
 		if not placed.fits and not warned then
 			warned = true
-			warn("TabletDraw: " .. screen:GetFullName() .. ": the " .. c.screen .. " screen runs past its bottom inset")
+			warn("TabletDraw: " .. screen:GetFullName() .. ": the " .. c.screen .. " screen is taller than its body")
 		end
 		for _, box in placed.boxes do
 			part(frame(into, box), box, c)
