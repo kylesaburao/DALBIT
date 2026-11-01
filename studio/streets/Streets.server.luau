@@ -62,13 +62,21 @@ local StreetRoute = require(script.Parent.StreetRoute)
 local StreetStream = require(script.Parent.StreetStream)
 local StreetLooks = require(script.Parent.StreetLooks)
 local StreetGuests = require(script.Parent.StreetGuests)
--- other systems' modules, found by name, so untyped here (DistrictPlan is read through the slice below)
+-- other systems' modules, found at run time by StreetNames' names and typed from their static paths (DistrictPlan is
+-- read through the slice below)
+type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
+type NpcBodyApi = typeof(require(ServerScriptService.DalbitNpcs.NpcBody))
+type NpcWalkApi = typeof(require(ServerScriptService.DalbitNpcs.NpcWalk))
+type ClubbersApi = typeof(require(ServerScriptService.DalbitNpcs.Clubbers))
+type ClubberLookDataApi = typeof(require(ServerScriptService.DalbitClub.ClubberLookData))
+type ClubLooksApi = typeof(require(ServerScriptService.DalbitClub.ClubLooks))
+type NightCountApi = typeof(require(ReplicatedStorage.DalbitSky.NightCount))
 local DalbitBuild = ServerStorage:WaitForChild(N.Module.Build)
-local Kit = require(DalbitBuild:WaitForChild(N.Module.Kit)) :: any
+local Kit = require(DalbitBuild:WaitForChild(N.Module.Kit)) :: KitApi
 local DalbitNpcs = ServerScriptService:WaitForChild(N.Module.Npcs)
-local NpcBody = require(DalbitNpcs:WaitForChild(N.Module.NpcBody)) :: any
-local NpcWalk = require(DalbitNpcs:WaitForChild(N.Module.NpcWalk)) :: any
-local Clubbers = require(DalbitNpcs:WaitForChild(N.Module.Clubbers)) :: any
+local NpcBody = require(DalbitNpcs:WaitForChild(N.Module.NpcBody)) :: NpcBodyApi
+local NpcWalk = require(DalbitNpcs:WaitForChild(N.Module.NpcWalk)) :: NpcWalkApi
+local Clubbers = require(DalbitNpcs:WaitForChild(N.Module.Clubbers)) :: ClubbersApi
 
 type Look = StreetLooks.Look
 type Lane = StreetRoute.Lane
@@ -77,7 +85,7 @@ type Npc = StreetGuests.Guest
 type KeeperSpot = { at: { number }, faces: { number }, z: number }
 -- the slice of DistrictPlan this script reads beside StreetRoute's
 type District = StreetRoute.Plan & {
-	SIGNALS: StreetRoute.Signals,
+	SIGNALS: StreetSignal.Signals,
 	WALK: { speed: number, per_route: number },
 	KEEPERS: { [string]: KeeperSpot },
 	GROUND: { D: { bollard: { r: number } } },
@@ -88,7 +96,7 @@ type Walker = {
 	w: StreetRoute.Walker,
 	gen: number,
 	look: Look?,
-	build: ((any) -> Model)?, -- a clubber's (ClubLooks.build), else StreetLooks.build
+	build: ((Look) -> Model)?, -- a clubber's (ClubLooks.build), else StreetLooks.build
 	night: boolean?, -- a night clubber: a body only at night
 	npc: Npc?,
 	spawning: boolean?,
@@ -189,7 +197,7 @@ end
 -- (an even spread over the routes) wear ClubberLookData's looks (ServerScriptService.DalbitClub, built by
 -- ClubLooks.build), round again past the pool, and take bodies only at night (the sky's night: NightCount's rule on
 -- the shared clock, ReplicatedStorage.SkySync); none where the looks are absent
-local clubberLooks: { any }, clubberBuild: ((any) -> Model)? = {}, nil
+local clubberLooks: { Look }, clubberBuild: ((Look) -> Model)? = {}, nil
 local club = ServerScriptService:FindFirstChild(N.Module.Club)
 local clubberData = if club ~= nil then club:FindFirstChild(N.Module.ClubberLookData) else nil
 local clubLooks = if club ~= nil then club:FindFirstChild(N.Module.ClubLooks) else nil
@@ -202,7 +210,10 @@ then
 	local ok, data = pcall(require, clubberData)
 	local okBuild, built = pcall(require, clubLooks)
 	if ok and okBuild then
-		clubberLooks, clubberBuild = data.LOOKS, built.build
+		for k, look in (data :: ClubberLookDataApi).LOOKS do
+			clubberLooks[k] = StreetLooks.wear(look)
+		end
+		clubberBuild = (built :: ClubLooksApi).build
 	else
 		warn("Streets: no night clubbers, the club's looks failed to load: " .. tostring(if ok then built else data))
 	end
@@ -218,8 +229,8 @@ if #clubberLooks > 0 then
 end
 -- the sky's own night rule (ReplicatedStorage.DalbitSky.NightCount, b2's), found on first use; nil where it is absent,
 -- and then it is never night
-local nightCount: any, nightCountLooked = nil, false
-local function nightRule(): any
+local nightCount: NightCountApi?, nightCountLooked = nil, false
+local function nightRule(): NightCountApi?
 	if not nightCountLooked then
 		local sky = ReplicatedStorage:FindFirstChild(N.Module.Sky)
 		local module = if sky ~= nil then sky:FindFirstChild(N.Module.NightCount) else nil
