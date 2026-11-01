@@ -5398,9 +5398,9 @@ Kit.ClubLife = {
 	StartDancing = 2 / 3,       -- the share dancing at start (the user: about two thirds)
 	StartMin = 10,              -- seconds left at least at start, so nobody leaves at once
 	SpotSpacing = 4,            -- the grid between pit spots: a body width (about 2) plus elbow room
-	SpotInset = 2,              -- pit spots keep this far in from the pit floor's edge
 	SpotReach = 1.5,            -- arrived at a spot within this
-	AgentRadius = 2,            -- the path agent (at most 5, G1): fits the VIP ledge's 6-wide gap on 4-stud voxels
+	AgentRadius = 2,            -- the path agent (at most 5, G1): fits the VIP ledge's 6-wide gap on VoxelSize voxels
+	VoxelSize = 4,              -- studs per navmesh voxel: the grid PathfindingService builds its walkable area on
 	AgentHeight = Plan.AVATAR_H, -- the path agent's height, and NpcWalk's clearance and sight heights: a standing body
 	WalkSpeed = 8,              -- a stroll, slower than a player
 	MovingSpeed = 0.5,          -- above this speed the walk plays
@@ -5596,6 +5596,9 @@ Kit.ClubLife = {
 -- dims its ring to the Disabled text role's transparency, as its label
 Kit.displaySpacing(Kit.ClubLife.Client)
 Kit.ClubLife.Client.DisabledTransparency = Kit.Display.TextDisabledTransparency
+-- pit spots keep this far in from the pit floor's edge: the path agent's radius plus a voxel, so an edge spot stays on
+-- the walkable area the navmesh rounds to its voxels (ClubSpots.grid)
+Kit.ClubLife.SpotInset = Kit.ClubLife.AgentRadius + Kit.ClubLife.VoxelSize
 -- the event-only dancers while Event is true: as many again as the club's own, a full floor
 Kit.ClubLife.EventDancers = Kit.ClubLife.Dancers
 -- the moves: Dances is every set's in MoveOrder; Mix.Hype is the hard row without its club share
