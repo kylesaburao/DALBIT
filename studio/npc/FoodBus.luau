@@ -40,12 +40,13 @@
 --                                   -- meat plate, runs Grill.npcStep and applies it (a take goes on a seated diner's
 --                                   -- plate); returns the actions taken ({ kind = "place" | "flip" | "take" | "burn" })
 --   FoodBus.trayFor(ticket)         -- the visible tray (interfaces.md C6): ticket is Kitchen's ticket record (its id,
---                                   -- key, seat, place, owner, items and payload are read); returns { Model }, one or two
+--                                   -- key, owner, items and payload are read); returns { Model }, one or two
 --                                   -- unparented walnut trays (the food side decides the split) with PrimaryPart Board,
 --                                   -- every part welded to it, unanchored and massless, carrying the order's own pieces,
 --                                   -- each tagged with the spot kind it lands on (DalbitFood.FoodTray)
---   FoodBus.setDown(ticket, tray)   -- at TraySetDown, once per tray: its pieces laid at the ticket's table (the delivery's
---                                   -- entries and marks) and gone from the tray; true. False, warned, when the table is
+--   FoodBus.setDown(ticket, tray)   -- at TraySetDown, once per tray (the ticket's id and key are read): its pieces
+--                                   -- laid at the ticket's table (the delivery's entries and marks) and gone from the
+--                                   -- tray; true. False, warned, when the table is
 --                                   -- gone (the tray keeps its pieces) or the tray is not one trayFor filled
 --   FoodBus.help(key)               -- a passing staff's Grill.helpStep at that grill, applied; the action, or nil
 --   FoodBus.sendGift(from, key, itemKey, payload) -- a gift's ticket for a table with a seated party (NPC parties

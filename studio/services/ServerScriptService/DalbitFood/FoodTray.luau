@@ -9,17 +9,18 @@
 --   FoodTray.NAME                       the shared modules it finds under ReplicatedStorage.DalbitFood, and its welds' name
 --   FoodTray.new(m, lay, deps?) -> FoodTray   m: { Kit, Tables, FoodModels, TableItems, shared (ReplicatedStorage.
 --       DalbitFood) }; lay: FoodLay's; deps: { TableDetail, Spots } (default: required from m.shared by NAME)
---   trayFor(ticket) -> { Model }        ticket: Kitchen's ticket record (id, key, seat, place, owner, items, payload; the
---       fields FoodLay.plan and FoodRules.layPieces read). One or two unparented tray Models (FoodModels.tray, seeded by
---       the ticket's id), each with PrimaryPart Board (FoodNames.TRAY.Base); every part unanchored, massless, not
---       colliding, touching or queried, and welded to the board, so Life welds only the board at the hand. Each piece is
---       a Model on the board carrying Spots.ATTR.Kind, the C1 spot kind it lands on (TrayRules.spotKind), where it has
---       one. Pieces no tray holds (TrayRules' overflow) ride with the last tray unseen, with a warning
---   setDown(ticket, tray) -> boolean    at TraySetDown, once per tray: at a grill table its pieces laid at the ticket's
---       current key (FoodLay.place: spots, banchan refill on a plan's first, gift marks and card, Owner) and removed from
---       the tray; at a tablet place the tray emptied only (DalbitBars lays the order at the seat on Delivered); true.
---       False, with a warning, when the ticket's table is gone (the tray keeps its pieces; Life walks it back), the tray
---       is not one trayFor filled (or was set down already), or laying fails
+--   trayFor(ticket) -> { Model }        ticket: Kitchen's ticket record, of which it reads id, key, owner, items
+--       and payload (FoodLay.plan and FoodRules.layPieces read the last four). One or two unparented tray Models
+--       (FoodModels.tray, seeded by the ticket's id), each with PrimaryPart Board (FoodNames.TRAY.Base); every part
+--       unanchored, massless, not colliding, touching or queried, and welded to the board, so Life welds only the board
+--       at the hand. Each piece is a Model on the board carrying Spots.ATTR.Kind, the C1 spot kind it lands on
+--       (TrayRules.spotKind), where it has one. Pieces no tray holds (TrayRules' overflow, or a piece with no
+--       footprint) ride with the last tray unseen, with a warning; a ticket whose pieces can't be planned gets no tray
+--   setDown(ticket, tray) -> boolean    at TraySetDown, once per tray (it reads the ticket's id and key): at a grill
+--       table its pieces laid at the ticket's current key (FoodLay.place: spots, banchan refill on a plan's first, gift
+--       marks and card, Owner) and removed from the tray; at a tablet place the tray emptied only (DalbitBars lays the
+--       order at the seat on Delivered); true. False, with a warning, when the ticket's table is gone (the tray keeps
+--       its pieces; Life walks it back), the tray is not one trayFor filled (or was set down already), or laying fails
 -- A tray's record lasts until its set-down returns true or the tray is destroyed (its Destroying connection).
 -- Values: Kit.Food.Tray, Kit.Food.Models.Tray, Kit.Food.Detail.Attr.
 local FoodNames = (require(if script then script.Parent.FoodNames else "./FoodNames") :: any) :: typeof(require(
@@ -173,10 +174,19 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 			say("FoodTray: trayFor(" .. who .. "): not a ticket with a table key; no tray")
 			return {}
 		end
-		local plan = lay.plan(ticket)
+		local planned, plan = pcall(lay.plan, ticket)
+		if not planned then
+			say("FoodTray: " .. who .. ": its pieces were not planned; no tray: " .. tostring(plan))
+			return {}
+		end
+		-- a piece with no footprint takes no room on a board: it overflows, laid with the last tray
 		local radii = {}
 		for i, piece in plan.pieces do
-			radii[i] = FoodModels.footprint(piece.kind, piece.cutKind, piece.count)
+			local ok, r = pcall(FoodModels.footprint, piece.kind, piece.cutKind, piece.count)
+			if not ok then
+				say("FoodTray: " .. who .. ": " .. tostring(r))
+			end
+			radii[i] = if ok then r else math.huge
 		end
 		local split = TrayRules.split(radii, board, CFG.Gap, CFG.Trays)
 		if #split.overflow > 0 then
