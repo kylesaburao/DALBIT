@@ -47,10 +47,11 @@ While this trial runs, the director starts it on its own, without asking:
 | b2 | TestPlace2 (34873) | Food, ordering and the MOON shop | `DalbitFood` (Menu, Eat, Interact, Grill, Stew, Setting, PlaceClient, TableItems, FoodModels, MenuPanel and the rest), `DalbitBars`, `DalbitProfile` (MOON, the shop) |
 | b3 | TestPlace3 (34875) | Player features and sound | `studio/player` (settings and the mixer, sprint, emotes and the wheel, dance sessions, photo mode, events, the updraft, `HudText`, `EdgeSlot`), `studio/sound` (playlists, ambience, music sync, footsteps), `studio/first` (the loading screen) |
 | b4 | TestPlace4 (34876) | The ECLIPSE club | `studio/club` (club NPCs, DJs and cues, dances, the rig and lights, the DANCE HUD, glowsticks, the camera shake) |
-| b5 | TestPlace5 (34877) | Lifts, sky, streets and the building | `studio/lifts`, `studio/sky`, `studio/streets`, `studio/display`, `studio/build`, `studio/context`, `plans/`, `studio/gates` (the gate tools) |
+| b5 | TestPlace5 (34877) | Lifts, sky, streets and display | `studio/lifts`, `studio/sky`, `studio/streets`, `studio/display` |
+| b6 | none (offline only) | The building code, gate tools and loose service scripts | `studio/build`, `studio/context`, `plans/`, `studio/gates`, `tools/luau`, and the unowned `studio/services` folders (Lighting, SoundService, StarterGui, StarterPack, StarterPlayer, Teams, TextChatService, `DoorWords`) |
 
 With fewer builders than areas, the builders take the areas between them (one builder takes them all when
 there's no test place); the table shows the split for the current count.
 
-With five test places every area has an owner (the user's split, 2026-10-31). With fewer, the director folds
+With five test places every area has an owner (the user's split, 2026-10-31), plus b6 with no test place for offline work (the user, 2026-10-31). With fewer, the director folds
 areas into the closest builder and proposes the split to the user.
