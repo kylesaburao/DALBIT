@@ -169,7 +169,7 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
 
 - **Bug deferred to next session (the user, 2026-11-01), sound (`studio/sound`: Playlists, Shuffle) with the staff
   sky panel (`studio/sky`, brief 36 panel 04's MUSIC section):** "for the skip options in music: I would expect the
-  skip to go to the next song in the list, but it appears to jump around in some other order". The staff panel's
+  skip to go to the next song in the list, but it appears to jump around in some other order". Example (the user): in ECLIPSE, SKIP went from track 5 to 9 to 3. The staff panel's
   MUSIC list box shows the tracks in list order, but SKIP plays the next track of the room's shuffled order
   (`studio/sound/Shuffle.luau`), so it lands somewhere else in the list. Fix: SKIP goes to the track after the current
   one in the list as the panel shows it (wrapping at the end). Decide with the user whether automatic play between
