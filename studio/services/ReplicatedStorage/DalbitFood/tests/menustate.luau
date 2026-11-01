@@ -1,10 +1,13 @@
 -- Offline test of the MENU panel's state (the pure module studio/services/ReplicatedStorage/DalbitFood/MenuState.luau):
 -- opening and closing at a table, the gift modes, the server's Orders and Gifts, and the title's note tokens; the title
--- row and send mode (MenuSend) and the category tab track with its ghost tab (MenuTabs, on MenuData's own items and tabs).
+-- row and send mode (MenuSend), the category tab track with its ghost tab (MenuTabs, on MenuData's own items and tabs) and
+-- each menu glyph's drawn icon (MenuIcons, on HudIconShapes' names).
 -- Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitFood/tests/menustate.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+local HudIconShapes = require("../../../../player/client/HudIconShapes")
 local MenuData = require("../MenuData")
+local MenuIcons = require("../MenuIcons")
 local MenuSend = require("../MenuSend")
 local MenuState = require("../MenuState")
 local MenuTabs = require("../MenuTabs")
@@ -266,6 +269,15 @@ test("the tab track: a gated tab is a ghost until its attribute holds, then a ta
 	eq(MenuTabs.choose(t, #t.labels + 1), nil, "no tab past the end")
 	eq(MenuTabs.rows(t, 3), math.ceil(#t.labels / 3), "rows of three")
 	eq(MenuTabs.rows({ labels = {}, ghost = {}, chosen = "", selected = nil }, 3), 1, "one row at least")
+end)
+
+test("every menu glyph has one of the drawn icons (MenuIcons over HudIcons.Name)", function()
+	for _, glyph in MenuData.glyphs do
+		local name = MenuIcons.of(glyph, HudIconShapes.Name)
+		assert(name ~= nil, glyph .. " has no icon")
+		eq(HudIconShapes.Name[name], name, glyph .. "'s icon is a drawn icon")
+	end
+	eq(MenuIcons.of("nothing", HudIconShapes.Name), nil, "an unknown glyph has none")
 end)
 
 -- ---------------------------------------------------------------- totals

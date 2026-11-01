@@ -1,19 +1,24 @@
 --!strict
 -- The ORDER bar's and YOUR ORDERS' drawing seam (brief 36 panel 10; ReplicatedStorage.DalbitFood.OrderBar and
--- MenuOrders draw through it): the one place these parts reach for a drawn component, so the shared HUD components
--- (ReplicatedStorage.DalbitPlayer's HudChips and HudLines, b3's) replace the stand-ins here alone.
---   bar.footer(parent, text) -> MenuChrome.Chip   a footer button across its row: a MenuChrome chip (HudChips.chip's
---                                    Footer kind replaces it)
+-- MenuOrders draw through it): the one place these parts reach for a drawn component (ReplicatedStorage.DalbitPlayer's
+-- HudChips and HudLines, b3's shared components).
+--   bar.footer(parent, text) -> Footer   a footer button across its row (HudChips.chip's Footer kind): footer.button,
+--                                    footer.set(ring role) in MenuChrome's ring roles (Rest, Lit, Disabled: the chip's
+--                                    Rest, Lit, Unavailable) and footer.text(words)
 --   bar.rail(parent) -> Rail         a counter's progress rail across `parent`, OrderRailHeight tall: a track in
 --                                    Kit.Display's RailFillTransparency over Led with a Hairline border in
 --                                    RailBorderTransparency, and a lit Led fill (TextPrimaryTransparency) from its
 --                                    left (rail.set(fraction))
---   rows.row(parent, height) -> Row  an open order's line, `height` tall across `parent`: a plain frame, row.lit(on) a
---                                    no-op (HudLines.highlight's row and HudLines.lit replace them: its 8% fill)
+--   rows.row(parent, height) -> Row  an open order's line, `height` tall across `parent`: HudLines.highlight's row (its
+--                                    padding and side margin built in, so its text keeps the panel's text edge), clear
+--                                    until row.lit(true) gives it the 8% fill (HudLines.lit)
 --   OrderBarDraw.bar(deps) -> Bar    deps: chrome (MenuChrome), V (Kit.Food.Menu), look (a Kit.Display value by name)
 --   OrderBarDraw.rows(chrome) -> Rows
 -- ModuleScript at ReplicatedStorage.DalbitFood.OrderBarDraw. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/OrderBarDraw.luau in the project folder.
+local HudChips = require("../DalbitPlayer/HudChips")
+local HudLines = require("../DalbitPlayer/HudLines")
+local HudNames = require("../DalbitPlayer/HudNames")
 local MenuChrome = require("./MenuChrome")
 
 local OrderBarDraw = {}
@@ -27,11 +32,22 @@ local LOOK = table.freeze({
 	Hairline = "Hairline",
 })
 local NAMES = table.freeze({ Rail = "Rail", Fill = "Fill" })
+-- a chip state for each MenuChrome ring role the panel sets
+local STATE_OF: { [string]: HudNames.State } = table.freeze({
+	[MenuChrome.Ring.Rest] = HudNames.State.Rest,
+	[MenuChrome.Ring.Lit] = HudNames.State.Lit,
+	[MenuChrome.Ring.Disabled] = HudNames.State.Unavailable,
+})
 
 export type Rail = { root: Frame, set: (fraction: number) -> () }
 export type Row = { root: Frame, lit: (on: boolean) -> () }
+export type Footer = {
+	button: TextButton,
+	set: (role: string) -> (),
+	text: (words: string) -> (),
+}
 export type Bar = {
-	footer: (parent: Instance, text: string) -> MenuChrome.Chip,
+	footer: (parent: Instance, text: string) -> Footer,
 	rail: (parent: Instance) -> Rail,
 }
 export type Rows = { row: (parent: Instance, height: number) -> Row }
@@ -48,8 +64,22 @@ function OrderBarDraw.bar(deps: BarDeps): Bar
 		)
 	end
 
-	local function footer(parent: Instance, text: string): MenuChrome.Chip
-		return chrome.chip(parent, text, UDim2.new(1, 0, 0, V.ChipHeight))
+	local function footer(parent: Instance, text: string): Footer
+		local chip = HudChips.chip(parent, { text = text, kind = HudNames.ChipKind.Footer })
+		return {
+			button = chip.root,
+			set = function(role: string)
+				local state = STATE_OF[role]
+				if state ~= nil then
+					HudChips.state(chip, state :: HudNames.State)
+				else
+					warn("OrderBarDraw: " .. tostring(role) .. " is not a ring role; the footer keeps its state")
+				end
+			end,
+			text = function(words: string)
+				HudChips.text(chip, words)
+			end,
+		}
 	end
 
 	local function rail(parent: Instance): Rail
@@ -76,10 +106,15 @@ function OrderBarDraw.bar(deps: BarDeps): Bar
 	return { footer = footer, rail = rail }
 end
 
-function OrderBarDraw.rows(chrome: MenuChrome.Chrome): Rows
+function OrderBarDraw.rows(_chrome: MenuChrome.Chrome): Rows
 	local function row(parent: Instance, height: number): Row
-		local frame = chrome.frame(parent, UDim2.new(1, 0, 0, height))
-		local function lit(_on: boolean) end
+		local frame = HudLines.highlight(parent)
+		frame.AutomaticSize = Enum.AutomaticSize.None
+		frame.Size = UDim2.new(frame.Size.X, UDim.new(0, height))
+		HudLines.lit(frame, false)
+		local function lit(on: boolean)
+			HudLines.lit(frame, on)
+		end
 		return { root = frame, lit = lit }
 	end
 	return { row = row }

@@ -4,19 +4,19 @@
 -- Every shared component goes through deps.parts (MenuParts: the stepper, the row actions, the icons).
 --   the items as ordering cards (brief 31 6b3-F; deps.cards, a MenuCard set scrolling in the list), Kit.Food.Menu.Card's
 --     Columns a row in one grid: each the item's real model (deps.model: MenuCardFood's builder, the table's own recipe;
---     its glyph, MenuGlyphs, for an item with none), its name at the Chip size with its tag after it, and its English
---     line under it, both wrapped as MenuCardText places them (the list's cards share its tallest text block); then the
+--     its glyph's icon for an item with none), its name on one row (at the Chip size, or shrunk to fit beside its tag
+--     down to NameMinTextSize: MenuCardText.name) with its tag after it, and its English line on one row under it; then the
 --     stepper, its count in the basket over MaxPerItem, centred in the footer; a tap on the picture adds one; the card's
 --     ring is Lit while the basket holds the item; while a gift's item is being picked a PICK row action stands in the
 --     stepper's place and a tap on the picture picks it too;
 --   a table's row in a gift's list (RowHeight tall): the table icon, its name over how many sit there (SeatedFormat), and
 --     SEND as a row action at the right (MenuSend.targetRow);
---   the sent gift's row (MenuSend.sentRow): the item's glyph, its name over TO <TABLE>, and SENT as plain status text
+--   the sent gift's row (MenuSend.sentRow): the item's glyph's icon, its name over TO <TABLE>, and SENT as plain status text
 --     where a row's action stands.
 -- A list with nothing to show says so in one Secondary line (Kit.Food.Menu's NoItems, GiftNoTables). Every connection
 -- the list makes, and its cards', end when the list is made again (cards.clear, and its rows' instances destroyed).
 --
---   MenuRows.new(deps) -> Rows       deps: chrome (MenuChrome), glyphs (MenuGlyphs), parts (MenuParts), HudText, V
+--   MenuRows.new(deps) -> Rows       deps: chrome (MenuChrome), parts (MenuParts), HudText, V
 --                                    (Kit.Food.Menu), L (MenuLayout's boxes), list (the panel's item ScrollingFrame),
 --                                    actions, cards (MenuCard.new's over the list), model (MenuCardFood.new's), columns
 --                                    (Kit.Food.Menu.Card.Columns), actionW (Kit.Display.RowActionWidth), iconSize (the
@@ -35,7 +35,6 @@ local MenuCardLayout = require("./MenuCardLayout")
 local MenuCardText = require("./MenuCardText")
 local MenuChrome = require("./MenuChrome")
 local MenuData = require("./MenuData")
-local MenuGlyphs = require("./MenuGlyphs")
 local MenuLayout = require("./MenuLayout")
 local MenuParts = require("./MenuParts")
 local MenuSend = require("./MenuSend")
@@ -53,7 +52,6 @@ local NAMES = table.freeze({
 	Name = "Name",
 	Second = "Second",
 	Status = "Status",
-	Glyph = "Glyph",
 })
 
 export type RowView = { refresh: (count: number, mode: string) -> () }
@@ -66,7 +64,6 @@ export type Actions = {
 
 export type Deps = {
 	chrome: MenuChrome.Chrome,
-	glyphs: MenuGlyphs.Glyphs,
 	parts: MenuParts.Parts,
 	HudText: MenuChrome.HudText,
 	V: any,
@@ -88,8 +85,8 @@ export type Rows = {
 }
 
 function MenuRows.new(deps: Deps): Rows
-	local chrome, glyphs, parts, HudText, V, L, list, actions =
-		deps.chrome, deps.glyphs, deps.parts, deps.HudText, deps.V, deps.L, deps.list, deps.actions
+	local chrome, parts, HudText, V, L, list, actions =
+		deps.chrome, deps.parts, deps.HudText, deps.V, deps.L, deps.list, deps.actions
 	local rowH: number, nameH: number, labelH: number, chipH: number =
 		V.RowHeight, V.NameHeight, V.LabelHeight, V.ChipHeight
 	local rowGap: number, maxItem: number, glyphSize: number = V.RowGap, V.MaxPerItem, V.GlyphSize
@@ -98,29 +95,11 @@ function MenuRows.new(deps: Deps): Rows
 	local cards, model, columns = deps.cards, deps.model, deps.columns
 	local grid = nil -- the list's grid of cards, while it shows items
 
-	-- a measure for MenuCardText: a text's width at a HudText size
-	local function measure(text: string, size: string): number
-		return HudText.width(text, size)
-	end
-
-	-- the cards' box for a list of items: their tallest text block
-	local function boxFor(items: { MenuData.Item }): MenuCardLayout.Box
-		local probe: MenuCardLayout.Box = cards.box(L.rowW, columns, chipH)
-		local entries: { MenuCardText.Entry } = {}
-		for i, item in items do
-			entries[i] = { name = item.name, english = item.english, tag = item.tag }
-		end
-		local rows = MenuCardText.block(entries, probe.innerW, measure, L.tagW, rowGap)
-		return cards.box(L.rowW, columns, chipH, {
-			nameRows = rows.nameRows,
-			nameRowH = nameH,
-			englishRows = rows.englishRows,
-			englishRowH = labelH,
-		})
-	end
+	-- the cards' box: the name's row (NameHeight) over the English line's (LabelHeight), the stepper's footer
+	local box: MenuCardLayout.Box = cards.box(L.rowW, columns, chipH, MenuCardText.block(V))
 
 	-- the list's grid of cards, made at the list's top the first time a card needs it
-	local function gridNow(box: MenuCardLayout.Box)
+	local function gridNow()
 		if grid == nil then
 			local g = cards.grid(box, columns)
 			g.Parent = list
@@ -131,11 +110,13 @@ function MenuRows.new(deps: Deps): Rows
 	end
 
 	-- a gift list's row: an icon, its name over its second line, and at its right a status (the caller adds an action)
-	local function giftRow(order: number, icon: string, row: MenuSend.Row): Frame
+	local function giftRow(order: number, mark: (f: Frame) -> Frame?, row: MenuSend.Row): Frame
 		local f = chrome.frame(list, UDim2.new(1, 0, 0, rowH), if row.status ~= nil then NAMES.Sent else NAMES.Table)
 		f.LayoutOrder = order
-		local mark = parts.icon(f, icon, iconSize)
-		mark.AnchorPoint, mark.Position = Vector2.new(0, 0.5), UDim2.fromScale(0, 0.5)
+		local icon = mark(f)
+		if icon ~= nil then
+			icon.AnchorPoint, icon.Position = Vector2.new(0, 0.5), UDim2.fromScale(0, 0.5)
+		end
 		local textX = iconSize + rowGap
 		local text = chrome.frame(f, UDim2.new(1, -(textX + actionW + rowGap), 0, nameH + labelH), NAMES.Words)
 		text.AnchorPoint, text.Position = Vector2.new(0, 0.5), UDim2.new(0, textX, 0.5, 0)
@@ -154,12 +135,11 @@ function MenuRows.new(deps: Deps): Rows
 		return f
 	end
 
-	-- the item's tag on its name's rows, where MenuCardText places it
-	local function tagOn(nameRow: Frame, box: MenuCardLayout.Box, item: MenuData.Item, tagText: string)
-		local p = MenuCardText.place(item, box.innerW, measure, L.tagW, rowGap)
-		local tag = glyphs.tag(nameRow, tagText)
-		tag.AnchorPoint = Vector2.new(0, 0.5)
-		tag.Position = UDim2.fromOffset(p.tagX, (p.tagRow - 0.5) * box.nameRowH)
+	-- the item's name on one row in its card (MenuCardText.name): its text size, its width and where its tag stands
+	local function nameOf(item: MenuData.Item): MenuCardText.Name
+		local tagW = if item.tag ~= nil then L.tagW(item.tag) else 0
+		local nameW = HudText.width(item.name, MenuCardText.Size.Name)
+		return MenuCardText.name(nameW, tagW, box.innerW, rowGap, V.ChipTextSize, V.NameMinTextSize)
 	end
 
 	-- A card's footer: the stepper, or the PICK row action while a gift's item is picked, both centred; returns them and
@@ -189,21 +169,25 @@ function MenuRows.new(deps: Deps): Rows
 		end
 	end
 
-	local function itemRow(item: MenuData.Item, order: number, box: MenuCardLayout.Box): RowView
+	local function itemRow(item: MenuData.Item, order: number): RowView
 		local shownMode: string = MenuState.Mode.Order -- the list's mode, for a tap on the picture
-		local card = cards.card(gridNow(box), box, {
+		local n = nameOf(item)
+		local card = cards.card(gridNow(), box, {
 			key = item.key,
 			name = item.name,
 			english = item.english,
-			nameSize = Size.Chip,
+			nameSize = MenuCardText.Size.Name,
+			namePx = n.px,
+			nameWidth = n.width,
 			order = order,
 			build = function()
 				return model(item)
 			end,
 			fallback = function(picture)
-				local holder = chrome.frame(picture, UDim2.fromOffset(glyphSize, glyphSize), NAMES.Glyph)
-				holder.AnchorPoint, holder.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
-				glyphs.glyph(holder, item.glyph)
+				local icon = parts.glyph(picture, item.glyph, glyphSize)
+				if icon ~= nil then
+					icon.AnchorPoint, icon.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+				end
 			end,
 			tap = function()
 				if shownMode == MenuState.Mode.GiftItem then
@@ -214,15 +198,16 @@ function MenuRows.new(deps: Deps): Rows
 			end,
 		})
 		if item.tag ~= nil then
-			tagOn(card.nameRow, box, item, item.tag)
+			local tag = parts.tag(card.nameRow, item.tag)
+			tag.AnchorPoint, tag.Position = Vector2.new(0, 0.5), UDim2.new(0, n.tagX, 0.5, 0)
 		end
 		local stepper, pick, setShown = footer(card.footer, item.key)
 		return {
-			refresh = function(n: number, mode: string)
+			refresh = function(count: number, mode: string)
 				shownMode = mode
-				setShown(n)
-				card.ring(if n > 0 then Ring.Lit else Ring.Rest)
-				parts.setValue(stepper, n)
+				setShown(count)
+				card.ring(if count > 0 then Ring.Lit else Ring.Rest)
+				parts.setValue(stepper, count)
 				stepper.root.Visible = mode == MenuState.Mode.Order
 				pick.root.Visible = mode == MenuState.Mode.GiftItem
 			end,
@@ -239,9 +224,8 @@ function MenuRows.new(deps: Deps): Rows
 
 	local function showItems(items: { MenuData.Item })
 		clear()
-		local box = boxFor(items)
 		for i, item in items do
-			views[item.key] = itemRow(item, i, box)
+			views[item.key] = itemRow(item, i)
 		end
 		if #items == 0 then
 			chrome.note(list, V.NoItems)
@@ -252,7 +236,9 @@ function MenuRows.new(deps: Deps): Rows
 	local function showTargets(targets: { MenuState.Target })
 		clear()
 		for i, target in targets do
-			local f = giftRow(i, MenuParts.Icon.Table, MenuSend.targetRow(target, V))
+			local f = giftRow(i, function(row: Frame): Frame?
+				return parts.icon(row, MenuParts.Icon.table, iconSize)
+			end, MenuSend.targetRow(target, V))
 			local send = parts.chip(f, {
 				text = V.GiftToText,
 				kind = Kind.RowAction,
@@ -270,7 +256,9 @@ function MenuRows.new(deps: Deps): Rows
 
 	local function showSent(item: MenuData.Item, gift: MenuState.Gift)
 		clear()
-		giftRow(1, item.glyph, MenuSend.sentRow(item.name, gift, V))
+		giftRow(1, function(row: Frame): Frame?
+			return parts.glyph(row, item.glyph, iconSize)
+		end, MenuSend.sentRow(item.name, gift, V))
 		list.CanvasPosition = Vector2.zero
 	end
 

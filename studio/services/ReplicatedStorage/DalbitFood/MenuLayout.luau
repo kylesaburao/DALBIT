@@ -3,13 +3,18 @@
 -- plain numbers, so the panel draws from it and the offline test (studio/services/ReplicatedStorage/DalbitFood/tests/
 -- menulayout.luau) measures it. Every size is in GUI units, px at Kit.Display.ReferenceHeight, which the panel's UIScale
 -- turns into screen px. `V` is Kit.Food.Menu as published (its words, its sizes and the spacing system copied into it);
--- `measure(text, size)` is a text's width at the "Chip" or "Label" text size (HudText.width on the client).
+-- `measure(text, size)` is a text's width at the "Chip" or "Label" text size (HudText.width on the client);
+-- `trackH(rows)` the category tab track's height at `rows` rows (MenuParts.tabsHeight: HudLayout.tabsHeight on the
+-- client); `cardH` a MENU card's height (one card row of the item list).
 -- Two parts:
 --   the layout  MenuLayout.new: the boxes of the panel's sections and rows, each at a gap of the spacing system from its
 --               neighbours (RowGap inside a section, SectionGap between sections, PanelPadding to the panel's edge);
---               MenuLayout.fit: the panel's height on a screen, its item list whole rows (RowHeight, RowGap) from one up
---               to ListRows, never a cut row, and the category chips in their grid, or in one row that scrolls across
---               on a screen where the grid would leave the list fewer than MinListRows (brief 22 item 39);
+--               MenuLayout.fit: the panel on a screen (brief 22 item 39, brief 36 answer 22): the item list as many
+--               whole rows (RowHeight, RowGap) as fit, one to ListRows, never a cut row. It aims for a list that holds
+--               one whole card row, else MinListRows rows; to reach it, YOUR ORDERS' window shrinks first, a line at a
+--               time from OrdersLines down to one scrolling line, and then the order bar's rails fold into the
+--               counters' words; the tabs stand in their grid, and in one row that scrolls across only when no step
+--               reaches the aim with the grid;
 --   the words   MenuLayout.where: the title row's TABLE 12 | SEAT 3 (Kit.Food.Place's formats); MenuLayout.orderLine:
 --               an open order's one row, its first item and +N MORE.
 -- ModuleScript at ReplicatedStorage.DalbitFood.MenuLayout. Mirror of
@@ -25,13 +30,27 @@ export type Layout = {
 	rowW: number, -- a scrolling list's row: innerW less the RowGap margin its scroll bar stands in
 	cellW: number, -- a category chip: ChipColumns of them a row, RowGap apart, across innerW
 	stateW: number, -- the widest state or step word at an open order's right
-	barH: number, -- the order bar (OrderBarRules.layout's height)
-	ordersBoxH: number, -- YOUR ORDERS: its heading, RowGap, the window of OrdersHeight
+	cardH: number, -- a MENU card's height: one card row of the item list
 	tagW: (text: string) -> number,
 	head: (shown: number, scroll: boolean?) -> (number, number),
 	chipsW: (shown: number) -> number,
 	list: (rows: number) -> number,
-	fixed: (headH: number) -> number,
+	bar: (folded: boolean) -> number,
+	window: (lines: number) -> number,
+	orders: (lines: number) -> number,
+	fixed: (headH: number, lines: number, folded: boolean) -> number,
+}
+
+-- the panel on a screen (MenuLayout.fit): its height, its list's height and rows, whether the tabs scroll, the head's
+-- height, YOUR ORDERS' lines and whether the bar's rails are folded
+export type Fit = {
+	contentH: number,
+	listH: number,
+	rows: number,
+	scroll: boolean,
+	headH: number,
+	lines: number,
+	folded: boolean,
 }
 
 -- `w` rounded up to whole Units
@@ -39,7 +58,7 @@ local function onGrid(w: number, unit: number): number
 	return math.ceil(w / unit) * unit
 end
 
-function MenuLayout.new(V: any, measure: Measure): Layout
+function MenuLayout.new(V: any, measure: Measure, trackH: (rows: number) -> number, cardH: number): Layout
 	local U, gap, chipH = V.Unit, V.RowGap, V.ChipHeight
 	local L = {} :: Layout
 	L.innerW = V.PanelWidth - 2 * V.PanelPadding
@@ -55,17 +74,16 @@ function MenuLayout.new(V: any, measure: Measure): Layout
 		stateW = math.max(stateW, measure(V["Step" .. step], "Label"))
 	end
 	L.stateW = onGrid(stateW, U)
-	L.barH = OrderBarRules.layout(V).height
-	L.ordersBoxH = V.LabelHeight + gap + V.OrdersHeight
-	-- an item's tag: a ringed wordmark, its text and RowGap either side
+	L.cardH = cardH
+	-- an item's tag (HudChips.tag): a ringed wordmark, its text and TagPaddingX either side
 	function L.tagW(text: string): number
-		return measure(text, "Label") + 2 * gap
+		return measure(text, "Label") + 2 * V.TagPaddingX
 	end
-	-- The head (the title row, RowGap, the category chips) for `shown` chips, in their grid or (scroll) one row: the
-	-- chips' rows and the head's height.
+	-- The head (the title row, RowGap, the tab track) for `shown` tabs, in their grid or (scroll) one row: the track's
+	-- rows and the head's height.
 	function L.head(shown: number, scroll: boolean?): (number, number)
 		local rows = if scroll then 1 else math.max(1, math.ceil(shown / V.ChipColumns))
-		return rows, chipH + gap + rows * chipH + (rows - 1) * gap
+		return rows, chipH + gap + trackH(rows)
 	end
 	-- `shown` chips in one row, RowGap apart: the scrolling row's width
 	function L.chipsW(shown: number): number
@@ -75,34 +93,81 @@ function MenuLayout.new(V: any, measure: Measure): Layout
 	function L.list(rows: number): number
 		return rows * V.RowHeight + (rows - 1) * gap
 	end
+	-- the order bar, its rails shown or folded (OrderBarRules.layout)
+	function L.bar(folded: boolean): number
+		return OrderBarRules.layout(V, folded).height
+	end
+	-- YOUR ORDERS' window `lines` order rows tall, and the section: its heading, RowGap, the window
+	function L.window(lines: number): number
+		return lines * V.OrderRowHeight + (lines - 1) * gap
+	end
+	function L.orders(lines: number): number
+		return V.LabelHeight + gap + L.window(lines)
+	end
 	-- the panel's height less its item list: PanelPadding over and under, the head, the bar and YOUR ORDERS, the four
 	-- sections SectionGap apart
-	function L.fixed(headH: number): number
-		return 2 * V.PanelPadding + headH + L.barH + L.ordersBoxH + 3 * V.SectionGap
+	function L.fixed(headH: number, lines: number, folded: boolean): number
+		return 2 * V.PanelPadding + headH + L.bar(folded) + L.orders(lines) + 3 * V.SectionGap
 	end
 	return L
 end
 
--- The panel with `shown` category chips, at most `maxH` tall (the screen's height inside ScreenMargin, in GUI units):
--- the chips in their grid, unless the grid would leave the item list fewer than MinListRows whole rows where one row of
--- chips would not (then they stand in one row that scrolls across); the item list as many whole rows as fit, one at
--- least and ListRows at most. Returns the panel's height, the list's height and rows, whether the chips scroll, and the
--- head's height; the height passes maxH only when one row does not fit.
-function MenuLayout.fit(L: Layout, V: any, shown: number, maxH: number): (number, number, number, boolean, number)
-	local function at(scroll: boolean)
+-- The panel with `shown` tabs, at most `maxH` tall (the screen's height inside ScreenMargin, in GUI units), as the
+-- header says: the first step (YOUR ORDERS at OrdersLines, then a line fewer at a time, then the rails folded) whose list
+-- reaches one card row, with the tabs in their grid, else in one scrolling row; failing that, the first that reaches
+-- MinListRows rows the same way; failing that, the last step's. The height passes maxH only when one row does not fit.
+function MenuLayout.fit(L: Layout, V: any, shown: number, maxH: number): Fit
+	local canScroll = L.head(shown) > 1
+	local function at(lines: number, folded: boolean, scroll: boolean): Fit
 		local _, headH = L.head(shown, scroll)
-		local fixed = L.fixed(headH)
+		local fixed = L.fixed(headH, lines, folded)
 		local rows = math.clamp(math.floor((maxH - fixed + V.RowGap) / (V.RowHeight + V.RowGap)), 1, V.ListRows)
-		return fixed + L.list(rows), L.list(rows), rows, headH
+		local listH = L.list(rows)
+		return {
+			contentH = fixed + listH,
+			listH = listH,
+			rows = rows,
+			scroll = scroll,
+			headH = headH,
+			lines = lines,
+			folded = folded,
+		}
 	end
-	local contentH, listH, rows, headH = at(false)
-	if rows < V.MinListRows and L.head(shown) > 1 then
-		local c, l, r, h = at(true)
-		if r > rows then
-			return c, l, r, true, h
+	local steps: { { lines: number, folded: boolean } } = {}
+	for lines = V.OrdersLines, 1, -1 do
+		table.insert(steps, { lines = lines, folded = false })
+	end
+	table.insert(steps, { lines = 1, folded = true })
+	local function first(reaches: (f: Fit) -> boolean): Fit?
+		for _, scroll in { false, true } do
+			if scroll and not canScroll then
+				break
+			end
+			for _, step in steps do
+				local f = at(step.lines, step.folded, scroll)
+				if reaches(f) then
+					return f
+				end
+			end
 		end
+		return nil
 	end
-	return contentH, listH, rows, false, headH
+	local card = first(function(f: Fit): boolean
+		return f.listH >= L.cardH
+	end)
+	if card ~= nil then
+		return card
+	end
+	local rows = first(function(f: Fit): boolean
+		return f.rows >= V.MinListRows
+	end)
+	if rows ~= nil then
+		return rows
+	end
+	local last = steps[#steps]
+	local grid = at(last.lines, last.folded, false)
+	local row = if canScroll then at(last.lines, last.folded, true) else grid
+	return if row.rows > grid.rows then row else grid
 end
 
 -- An open order's line: its first item (`lines`' first, { count, name } in the menu's order) in OrderLineFormat, then, when

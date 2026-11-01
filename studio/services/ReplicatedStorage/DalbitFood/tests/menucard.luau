@@ -7,6 +7,7 @@
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local MenuCardLayout = require("../MenuCardLayout")
 local MenuCardModel = require("../MenuCardModel")
+local MenuCardText = require("../MenuCardText")
 local MenuData = require("../MenuData")
 local MenuLayout = require("../MenuLayout")
 
@@ -84,7 +85,11 @@ local EPS = 1e-9
 local function measure(_text: string, _size: string): number
 	return 0
 end
-local L = MenuLayout.new(V, measure)
+-- the list's arithmetic needs the track's and a card's heights only for the panel's fit, which menulayout.luau tests
+local function noTrack(_rows: number): number
+	return 0
+end
+local L = MenuLayout.new(V, measure, noTrack, 0)
 -- a card in a grid `contentW` wide at `columns`, as MenuCard.box makes it (RingWidth in from each side)
 local function cardBox(contentW: number, columns: number, footerH: number, text: any?)
 	return MenuCardLayout.box(MenuCardLayout.width(contentW - 2 * D.RingWidth, columns, D), footerH, C, D, text)
@@ -120,30 +125,16 @@ test("a MENU card's footer is a chip tall: the stepper or PICK", function()
 	end
 end)
 
--- a MENU card's text block (MenuCardText's rows): its name rows of NameHeight, its English line's rows of LabelHeight
-local function menuText(rows: number)
-	return { nameRows = rows, nameRowH = V.NameHeight, englishRows = rows, englishRowH = D.LabelHeight }
-end
-
-test("a MENU card's name and English line stand under the picture, the footer RowGap under them", function()
-	for rows = 1, C.TextRows do
-		local b = cardBox(L.rowW, C.Columns, D.ChipHeight, menuText(rows))
-		eq(b.nameH, rows * V.NameHeight, rows .. " rows of name")
-		eq(b.englishY, b.nameY + b.nameH, "the English line right under the name")
-		eq(b.englishH, rows * D.LabelHeight, rows .. " rows of English")
-		eq(b.footerY, b.englishY + b.englishH + D.RowGap, "the footer RowGap under it")
-		eq(b.innerW, menuBox.innerW, "the text block leaves the width alone")
-	end
+test("a MENU card's name row and English line stand under the picture, the footer RowGap under them", function()
+	local b = cardBox(L.rowW, C.Columns, D.ChipHeight, MenuCardText.block(V))
+	eq(b.nameH, V.NameHeight, "one row of name")
+	eq(b.englishY, b.nameY + b.nameH, "the English line right under the name")
+	eq(b.englishH, D.LabelHeight, "one row of English")
+	eq(b.footerY, b.englishY + b.englishH + D.RowGap, "the footer RowGap under it")
+	eq(b.innerW, menuBox.innerW, "the text block leaves the width alone")
 	eq(shopBox.englishH, 0, "a SHOP card has no English line")
 	eq(shopBox.footerY, shopBox.nameY + shopBox.nameH + D.RowGap, "nor room for one")
-end)
-
-test("the tallest MENU card fits the item list's ListRows on a tall screen", function()
-	local one = cardBox(L.rowW, C.Columns, D.ChipHeight, menuText(1))
-	local tallest = cardBox(L.rowW, C.Columns, D.ChipHeight, menuText(C.TextRows))
-	truthy(tallest.height <= L.list(V.ListRows), string.format("%.1f in %.1f", tallest.height, L.list(V.ListRows)))
-	print(string.format("      a card %.1f tall with one row of each, %.1f with %d; the list %.1f", one.height,
-		tallest.height, C.TextRows, L.list(V.ListRows)))
+	print(string.format("      a MENU card %.1f tall; the list's ListRows %.1f", b.height, L.list(V.ListRows)))
 end)
 
 test("a SHOP card's footer is one Label row", function()

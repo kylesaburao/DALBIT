@@ -4,8 +4,9 @@
 -- the item's model builder, its name, what a tap does and fills the card's footer with its own controls or line. In the
 -- lift HUD's language: a flush Button-glass card, CornerRadius round, with a ring in a ring role; RowGap inside it the
 -- picture (the item's model in a ViewportFrame), its name in one Label row (Primary, cut at its end), then the footer
--- (MenuCardLayout.box). A MENU card (a box made with MenuCardText's rows, a spec with `english`) gives its name its rows at
--- the spec's nameSize, wrapped by words, and its English line its rows under it (Secondary, Label, wrapped). Every text
+-- (MenuCardLayout.box). A MENU card (a box made with a text block, a spec with `english`) shows its name at the spec's
+-- nameSize, or namePx when MenuCardText shrank it to fit one row (nameWidth wide, so its tag stands after it), and its
+-- English line on one row under it (Secondary, Label). Every text
 -- through HudText.
 -- The picture: built once the card enters the scroller's window (MenuCardLayout.visible), one ViewportFrame a card; the
 -- model is built once per key and kept as a template the cards clone. Still at Kit.Food.Menu.Card's three-quarter view
@@ -27,8 +28,8 @@
 --                                    the scroller (the caller parents it)
 --   cards.card(grid, box, spec) -> Card   one card in the grid made with `box`, at LayoutOrder spec.order
 --   Spec: key (the model's template key), name, order, build () -> Model? (the item's model, parented anywhere),
---         tap () -> (), fallback ((picture: Frame) -> ())?, wholeCard boolean?, english string?, nameSize string? (a
---         HudText size; Label without)
+--         tap () -> (), fallback ((picture: Frame) -> ())?, wholeCard boolean?, english string?, namePx number?,
+--         nameWidth number?, nameSize string? (a HudText size; Label without)
 --   Card: frame, nameRow (the name's rows), name (its TextLabel), footer (the caller's), box, ring(role) (Kit.Display's
 --         ring roles)
 --   cards.clear()                    every card's connections and pending pictures, ended when the list is made again
@@ -76,6 +77,8 @@ export type Spec = {
 	wholeCard: boolean?,
 	english: string?,
 	nameSize: string?,
+	namePx: number?,
+	nameWidth: number?,
 }
 
 export type Card = {
@@ -313,15 +316,12 @@ function MenuCard.new(deps: Deps): Cards
 			blank(frame, NAMES.Name, UDim2.fromOffset(pad, box.nameY), UDim2.fromOffset(box.innerW, box.nameH))
 		local nameSize = if spec.nameSize ~= nil then spec.nameSize else LABEL_SIZE
 		local name = HudText.new(LABEL, nameRow, { text = spec.name, size = nameSize, role = PRIMARY }) :: TextLabel
-		name.Size = UDim2.fromScale(1, 1)
+		name.Size = if spec.nameWidth ~= nil then UDim2.new(0, spec.nameWidth, 1, 0) else UDim2.fromScale(1, 1)
 		name.TextXAlignment = Enum.TextXAlignment.Left
-		name.TextWrapped = box.nameH > box.nameRowH
-		if name.TextWrapped then
-			-- its rows box.nameRowH apart, as MenuCardText counts them (the tag stands on one)
-			name.TextYAlignment = Enum.TextYAlignment.Top
-			name.LineHeight = box.nameRowH / name.TextSize
+		name.TextTruncate = Enum.TextTruncate.AtEnd
+		if spec.namePx ~= nil then
+			name.TextSize = spec.namePx -- shrunk to fit one row (MenuCardText.name)
 		end
-		name.TextTruncate = if name.TextWrapped then Enum.TextTruncate.None else Enum.TextTruncate.AtEnd
 		local english = spec.english
 		if english ~= nil and box.englishH > 0 then
 			local row = blank(
@@ -333,9 +333,7 @@ function MenuCard.new(deps: Deps): Cards
 			local line = HudText.new(LABEL, row, { text = english, size = LABEL_SIZE, role = SECONDARY }) :: TextLabel
 			line.Size = UDim2.fromScale(1, 1)
 			line.TextXAlignment = Enum.TextXAlignment.Left
-			line.TextYAlignment = Enum.TextYAlignment.Top
-			line.TextWrapped = true
-			line.LineHeight = box.englishRowH / line.TextSize
+			line.TextTruncate = Enum.TextTruncate.AtEnd
 		end
 		local tap = HudText.new(BUTTON, nil, { text = "" }) :: TextButton
 		tap.Name = NAMES.Tap

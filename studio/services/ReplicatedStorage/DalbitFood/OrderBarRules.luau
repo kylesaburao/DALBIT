@@ -12,7 +12,9 @@
 --                                    over `open` (MenuData.Open, the server's open items); nil before the server sent them
 --   OrderBarRules.orderWord(V, n, held) -> string    ORDER's words: why the caps hold the order (HeldWord<held>), else
 --                                    OrderEmptyText, OrderOneFormat or OrderItemsFormat with the basket's count
---   OrderBarRules.layout(V) -> Layout                the bar's boxes (Layout's type)
+--   OrderBarRules.layout(V, folded?) -> Layout       the bar's boxes (Layout's type); folded (brief 36 answer 22, a
+--                                    short screen once YOUR ORDERS is down to one line): the rails fold into the
+--                                    counters' words, each counter its words' line alone
 -- ModuleScript at ReplicatedStorage.DalbitFood.OrderBarRules. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/OrderBarRules.luau in the project folder.
 local MenuData = require("./MenuData")
@@ -28,7 +30,7 @@ export type Layout = {
 	innerW: number, -- the bar's width: the panel's inside PanelPadding
 	columnW: number, -- a counter's column: half the bar less half a SectionGap
 	halfW: number, -- CHECK or JOIN: half the bar less half a RowGap
-	counterH: number, -- a counter: its words' line, RowGap, its rail
+	counterH: number, -- a counter: its words' line, RowGap, its rail (folded: its words' line)
 	buttonsH: number, -- ORDER, RowGap, CHECK and JOIN
 	height: number, -- the bar: the counters, SectionGap, the buttons
 }
@@ -65,9 +67,9 @@ function OrderBarRules.orderWord(V: any, n: number, held: string?): string
 	return string.format(if n == 1 then V.OrderOneFormat else V.OrderItemsFormat, n)
 end
 
-function OrderBarRules.layout(V: any): Layout
+function OrderBarRules.layout(V: any, folded: boolean?): Layout
 	local innerW = V.PanelWidth - 2 * V.PanelPadding
-	local counterH = V.LabelHeight + V.RowGap + V.OrderRailHeight
+	local counterH = if folded == true then V.LabelHeight else V.LabelHeight + V.RowGap + V.OrderRailHeight
 	local buttonsH = 2 * V.ChipHeight + V.RowGap
 	return table.freeze({
 		innerW = innerW,
