@@ -45,6 +45,7 @@
 --   trays                     -- the visible trays' book: a Kitchen ticket id -> its TrayCarry set
 --   trayOps                   -- TrayCarry's Ops (LifeJobs.trayOps, filled by LifeJobs.init)
 --   ticketGroup               -- a player's ticket id -> its table's seat group (a bar ticket's: its seat's)
+--                             -- while the kitchen holds it (LifeFood: dropped on delivery, or pruned once it leaves)
 --   staffBook                 -- the NPCs players stand in for (StaffBus)
 --   menuItems                 -- the menu's items by key (ReplicatedStorage.DalbitFood.MenuData's), LifeLinks.menuItem's
 --                             -- cache: nil until looked for, false where absent

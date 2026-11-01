@@ -179,7 +179,7 @@ function NpcSense.bodies(npc: Npc): { Vector3 }
 			end
 		end
 	end
-	for _, root in NpcCast.playerRoots() do
+	for _, root in NpcCast.playerRoots(cfg) do
 		table.insert(out, root.Position)
 	end
 	return out

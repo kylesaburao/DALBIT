@@ -12,8 +12,8 @@
 --                                 -- (an order's event to its party), a new walk to its goal (serverWant), the tray off
 --                                 -- the service car at the pickup, a grill helped now and then (FoodBus.help), a table
 --                                 -- job's held prop and the trays it carries (LifeJobs.holdStep), its animation
---                                 -- (serverAnim), its carry and busy attributes (a table job's thing or trays in hand
---                                 -- count as carrying)
+--                                 -- (serverAnim), its carry and busy attributes, written on a change (a table job's
+--                                 -- thing or trays in hand count as carrying)
 --   LifeStaff.jobGroup(job)       -- the seat group a job is at: its party's, a player's ticket's or the visited one's
 --   LifeStaff.serverWant(s, goal), serverAnim(s) -- a server's walk for its state's goal (a table job's: nearest its
 --                                 -- spot first, LifeJobs.spotAt; a seatless group's stands), and its animation
@@ -64,7 +64,9 @@ local LifeStaff = {}
 local KITCHEN_ROLES: { [string]: boolean } = {}
 for _, kind in { N.Job.Cook, N.Job.Plate } do
 	for role in C.JobRoles[kind] do
-		KITCHEN_ROLES[role] = role ~= Food.FOOD.Bar.Role or nil
+		if role ~= Food.FOOD.Bar.Role then
+			KITCHEN_ROLES[role] = true
+		end
 	end
 end
 
@@ -157,7 +159,7 @@ local function serverWant(s: Staffer, goal: string): WantRecord
 			end
 		end
 		local from = spot or s.npc.root.Position
-		local function nearer(a, b)
+		local function nearer(a: Vector3, b: Vector3): boolean
 			return (a - from).Magnitude < (b - from).Magnitude
 		end
 		table.sort(behind, nearer)
@@ -234,6 +236,14 @@ local function serverAnim(s: Staffer): string?
 		return if s.m.state == N.Server.ToTable or s.m.state == N.Server.ToLift then N.Anim.CarryTray else nil
 	end
 	return nil
+end
+
+-- a staff mark (true while on, else no attribute), written only when it changes, as the pass runs every ControlTick
+local function markIf(model: Model, name: string, on: boolean)
+	local value = if on then true else nil
+	if model:GetAttribute(name) ~= value then
+		model:SetAttribute(name, value)
+	end
 end
 
 local function serverStep(s: Staffer, now: number)
@@ -320,9 +330,9 @@ local function serverStep(s: Staffer, now: number)
 	local carrying = (s.m.state == N.Server.ToTable and #s.m.carry > 0)
 		or (s.m.state == N.Server.ToLift and s.m.job ~= nil)
 		or ((Staff.held(s.m) ~= nil or LifeJobs.holdsTrays(s)) and s.m.state ~= N.Server.Acting)
-	s.npc.model:SetAttribute(C.CarryAttribute, if carrying then true else nil)
+	markIf(s.npc.model, C.CarryAttribute, carrying)
 	-- a server acting at a table, a cook at the line, the pass at its counter: a standing obstacle to the walkers
-	s.npc.model:SetAttribute(C.BusyAttribute, if Staff.acting(s.m) ~= nil then true else nil)
+	markIf(s.npc.model, C.BusyAttribute, Staff.acting(s.m) ~= nil)
 end
 
 local function zoneSet(list: { string }): { [string]: boolean }
