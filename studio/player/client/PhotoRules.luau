@@ -55,9 +55,9 @@ function PhotoRules.look(
 	return yaw - dx * k, math.clamp(pitch - dy * k, -pitchMax, pitchMax)
 end
 
--- the PHOTO disc's look and whether it responds: in a lift car (inCar) the `off` look (its word's text role and its
--- ring's ring role) and no press; else the `rest` look and a press. Returns the text role, the ring role and whether
--- it responds.
+-- a disc's look and whether it responds: in a lift car (inCar) the `off` look (a text role and a ring role) and no
+-- press; else the `rest` look and a press. Returns the text role, the ring role and whether it responds. Only the
+-- offline tests call it: the PHOTO disc is an EdgeDisc, Unavailable in a car.
 export type Look = { role: string, ring: string }
 function PhotoRules.disc(inCar: boolean, rest: Look, off: Look): (string, string, boolean)
 	local l = if inCar then off else rest

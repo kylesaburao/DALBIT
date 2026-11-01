@@ -1,10 +1,10 @@
 --!strict
 -- The player's settings panel (phase 5q, README section 29; docs/ui-spec/moonlight-hud/docs/panels/03-settings.md), on
--- each client: a gear disc on the screen's right edge opens a panel to its left, drawn with the shared HUD components
+-- each client: the gear disc on the screen's right edge opens a panel to its left, drawn with the shared HUD components
 -- (docs/detail-notes/36/hud-components.md): the heading SETTINGS, a HudInputs.slider per volume (MUSIC, AMBIENCE,
 -- EFFECTS: drag or tap anywhere along it, by mouse or touch, snapping to Step; its readout the percent, as "80%"), a
 -- HudLines.rule, then a switch row per toggle (REDUCE MOTION, LEFT-HANDED: its label at the left, HudInputs.switch at
--- the right). The gear toggles the panel and its ring lights while it is open.
+-- the right). The disc toggles the panel and is lit while it is open.
 -- Place: the edge discs' form (ButtonSize), at its step among the right-edge discs this player has (Kit.Display.
 -- EdgeButtons, the column centred on the edge's middle, the discs present by Kit.Display.EdgePresence; EdgeSlot.place):
 -- first in the list, so lowest in the column, clear of the lift HUD on the left. The panel (PanelWidth, a glass plate
@@ -13,9 +13,9 @@
 -- ReferenceHeight by the viewport's height).
 -- Values and sizes: ReplicatedStorage.DalbitPlayer.Config.Settings (Kit.Settings.Client, with Kit.Display's spacing
 -- system copied in); the look: ReplicatedStorage.DalbitDisplay (Kit.Display) through HudText, HudLook and the
--- components; the gear a ring and its square-ended teeth (SettingsRules.gear).
--- State: the server sets the player attributes Prefix .. name once it has loaded them; until then the gear is in the
--- Secondary role, it doesn't open and a control moved meanwhile goes back. Then a change applies here at once (the
+-- components; the disc is an EdgeDisc (HudIcons' gear, its hover label Title), sized in screen px by its place.
+-- State: the server sets the player attributes Prefix .. name once it has loaded them; until then the disc is
+-- Unavailable (dimmed, no press) and a control moved meanwhile goes back. Then a change applies here at once (the
 -- attribute set locally, which the Mixer, LiftClient, ClubShake and ClubRig read) and goes to the server through the
 -- RemoteEvent Remote, at most once each ChangeGap seconds per setting and always ending on the last value. The panel is
 -- the truth for its own settings from then on: an attribute the server sets to an older value on its way to the latest
@@ -40,6 +40,9 @@ local HudLook = require("./HudLook")
 local HudInputs = require("./HudInputs")
 local HudLines = require("./HudLines")
 local EdgeSlot = require("./EdgeSlot")
+local EdgeDisc = require("./EdgeDisc")
+local HudIcons = require("./HudIcons")
+local HudNames = require("./HudNames")
 local CONFIG, SHARED = PlayerNames.Config, PlayerNames.Shared
 local PLACE = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
 local settings = folder:WaitForChild(CONFIG.Player):WaitForChild(CONFIG.Settings)
@@ -68,10 +71,8 @@ local PREFIX: string = cfg("Prefix")
 local remote = folder:WaitForChild(cfg("Remote")) :: RemoteEvent
 local gap: number = cfg("ChangeGap")
 
-local glass, glassAlpha = kit("Glass"), kit("GlassTransparency")
-local ringColor, ringAlpha, ringLit = kit("Ring"), kit("RingTransparency"), kit("RingLit")
+local ringColor, ringAlpha = kit("Ring"), kit("RingTransparency")
 local stroke: number = kit("RingWidth")
-local ROUND = UDim.new(0.5, 0) -- a full round: discs, pills and rails
 
 local LOOK = HudLook.Name
 local panelPad: number, sectionGap: number, rowGap: number = cfg("PanelPadding"), cfg("SectionGap"), cfg("RowGap")
@@ -86,88 +87,6 @@ gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = false -- the screen under the topbar, as the other edge discs' GUIs
 gui.DisplayOrder = cfg("DisplayOrder")
 gui.Parent = player:WaitForChild(PlayerNames.Roblox.PlayerGui)
-
-local function corner(inst: GuiObject, radius: UDim)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = radius
-	c.Parent = inst
-end
-
-local function line(inst: GuiObject, color: Color3, transparency: number): UIStroke
-	local s = Instance.new("UIStroke")
-	s.Color = color
-	s.Thickness = stroke
-	s.Transparency = transparency
-	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	s.Parent = inst
-	return s
-end
-
--- the gear disc: black glass, a ring, the gear (SettingsRules.gear) drawn ButtonSize across at the HUD scale (its own
--- UIScale, as the disc is placed in screen px), in the Secondary role until the server's values arrive, then Primary
-local gear = HudText.new("TextButton", nil) :: TextButton
-gear.Name = Names.Inst.Gear
-gear.AnchorPoint = Vector2.new(1, 0.5)
-gear.BackgroundColor3 = glass
-gear.BackgroundTransparency = glassAlpha
-gear.BorderSizePixel = 0
-corner(gear, ROUND)
-local gearRing = line(gear, ringColor, ringAlpha)
-gear.Parent = gui
-local gearArt = Instance.new("Frame")
-gearArt.AnchorPoint = Vector2.new(0.5, 0.5)
-gearArt.Position = UDim2.fromScale(0.5, 0.5)
-gearArt.Size = UDim2.fromOffset(cfg("ButtonSize"), cfg("ButtonSize"))
-gearArt.BackgroundTransparency = 1
-gearArt.Parent = gear
-local gearScale = Instance.new("UIScale")
-gearScale.Parent = gearArt
-local gearParts: { Instance } = {} -- the gear's ring stroke and its teeth, recoloured by its role
-do
-	local weight: number = kit("GlyphWeight")
-	local art = SettingsRules.gear(
-		cfg("ButtonSize") * cfg("GearShare"),
-		weight,
-		cfg("GearTeeth"),
-		weight * cfg("GearToothWidth"),
-		cfg("GearToothShare")
-	)
-	local hub = Instance.new("Frame")
-	hub.AnchorPoint = Vector2.new(0.5, 0.5)
-	hub.Position = UDim2.fromScale(0.5, 0.5)
-	-- the stroke drawn on the border's middle: the frame's edge on the ring's middle
-	hub.Size = UDim2.fromOffset(2 * art.ring, 2 * art.ring)
-	hub.BackgroundTransparency = 1
-	corner(hub, ROUND)
-	local s = Instance.new("UIStroke")
-	s.Thickness = weight
-	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	s.Parent = hub
-	hub.Parent = gearArt
-	table.insert(gearParts, s)
-	for _, b in art.bars do
-		local tooth = Instance.new("Frame")
-		tooth.AnchorPoint = Vector2.new(0.5, 0.5)
-		tooth.Position = UDim2.new(0.5, b.x, 0.5, b.y)
-		tooth.Size = UDim2.fromOffset(b.length, b.width)
-		tooth.Rotation = b.rotation
-		tooth.BorderSizePixel = 0
-		tooth.Parent = gearArt
-		table.insert(gearParts, tooth)
-	end
-end
--- the gear in text role `role`'s colour and transparency (a glyph reads as text)
-local function gearRole(role: string)
-	local colour, alpha = kit("Text" .. role), kit("Text" .. role .. "Transparency")
-	for _, part in gearParts do
-		if part:IsA("UIStroke") then
-			part.Color, part.Transparency = colour, alpha
-		elseif part:IsA("GuiObject") then
-			part.BackgroundColor3, part.BackgroundTransparency = colour, alpha
-		end
-	end
-end
-gearRole("Secondary")
 
 -- the panel, under the gear, at the HUD scale: a glass plate in the Panel plate role, CornerRadius corners
 local panel = Instance.new("Frame")
@@ -332,23 +251,36 @@ for _, name in rules.order do
 end
 
 -- ---------------------------------------------------------------- open and close
+local EDGE: string, PRESENCE: string, SELF: string = kit("EdgeButtons"), kit("EdgePresence"), cfg("EdgeSelf")
+local STATE = HudNames.State
+-- the one edge panel open at a time (EdgeSlot.panel, set below): the disc toggles it, another disc's panel closes it
+local edge: EdgeSlot.Panel
+-- the gear disc (EdgeDisc), sized in screen px by place; its hover label the panel's heading
+local disc = EdgeDisc.new(gui, {
+	name = SELF,
+	icon = HudIcons.Name.gear,
+	label = cfg("Title"),
+	onActivated = function()
+		if ready then
+			edge.toggle()
+		else
+			warnOnce("the gear opens once the server's values arrive")
+		end
+	end,
+})
+disc.root.AnchorPoint = Vector2.new(1, 0.5)
+-- the disc lit while the panel is open, unavailable until the server's values arrive, at rest otherwise
+local function discState()
+	EdgeDisc.state(disc, if panel.Visible then STATE.Lit elseif ready then STATE.Rest else STATE.Unavailable)
+end
+discState()
 local function show(open: boolean)
 	panel.Visible = open
-	gearRing.Color = if open then ringLit else ringColor
-	gearRing.Transparency = if open then 0 else ringAlpha
+	discState()
 end
--- the one edge panel open at a time (EdgeSlot.panel): the gear toggles it, another disc's panel closes it
-local edge = EdgeSlot.panel(player, kit("EdgeOpenAttribute"), kit("EdgePresence"), cfg("EdgeSelf"), show)
-gear.Activated:Connect(function()
-	if ready then
-		edge.toggle()
-	else
-		warnOnce("the gear opens once the server's values arrive")
-	end
-end)
+edge = EdgeSlot.panel(player, kit("EdgeOpenAttribute"), PRESENCE, SELF, show)
 
 -- ---------------------------------------------------------------- the layout
-local EDGE: string, PRESENCE: string, SELF: string = kit("EdgeButtons"), kit("EdgePresence"), cfg("EdgeSelf")
 
 local function place()
 	local camera = workspace.CurrentCamera
@@ -360,9 +292,8 @@ local function place()
 		return
 	end
 	local right, centre, size = screen.X - slot.inset, screen.Y / 2 - slot.rise, slot.size
-	gear.Position = UDim2.fromOffset(right, centre)
-	gear.Size = UDim2.fromOffset(size, size)
-	gearScale.Scale = s
+	disc.root.Position = UDim2.fromOffset(right, centre)
+	disc.root.Size = UDim2.fromOffset(size, size)
 	-- the list as tall as its content and its padding, at most the screen less its margins
 	local content = layout.AbsoluteContentSize.Y + 2 * panelPad * s
 	local pRight, top, h, cut = SettingsRules.panel(right, centre, size, content, screen.Y, s, P)
@@ -409,7 +340,7 @@ local function follow(name: string)
 				want[n] = player:GetAttribute(PREFIX .. n)
 				shows[n](want[n])
 			end
-			gearRole("Primary")
+			discState()
 		end
 	elseif v ~= want[name] then
 		-- the server on its way to this panel's latest, or a stray: the panel's value stands

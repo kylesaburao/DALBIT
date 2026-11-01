@@ -1,6 +1,6 @@
 --!strict
 -- The emote wheel (phase 5q; the HUD spec's panel 06): a radial menu of the non-dance emotes, the 6a gestures a player
--- can use and Roblox's default ones, opened by a small on-screen button (touch, mouse) or Kit.Emotes.Key and drawn from
+-- can use and Roblox's default ones, opened by the EMOTE edge disc (touch, mouse) or Kit.Emotes.Key and drawn from
 -- the values ServerScriptService.DalbitPlayer.Emotes publishes on ReplicatedStorage.DalbitPlayer.Emotes (Kit.Emotes: the
 -- List and Groups as JSON; only the List's entries on a Groups page), read through DanceClient by EmoteNames.Attr's
 -- names. Every dance, the paired Jumpstyle and the glowsticks are the DANCE panel's (DanceHud), not the wheel's (brief
@@ -23,11 +23,11 @@
 -- its page counter (Kit.Emotes.PageFormat, "1 / 2"), and a press on it steps to the next page: no key turns the page,
 -- so the wheel shows no key hint. A press or tap anywhere in a slot's wedge (Wheel.index by angle) plays that slot's
 -- emote and closes the wheel; pressing the one playing stops it; a press on an empty slot or outside the wheel, the
--- button or the key again closes it. Hover lights a slot under the mouse and lifts the hub's ring
--- (HoverRingTransparency). Gamepads reach the button and the hub through Roblox's GUI selection.
--- Button. A black glass disc at the right edge, at its place in Kit.Display.EdgeButtons among the discs the player has
--- (EdgeSlot: above SETTINGS, STAFF when present, and DANCE), sized and scaled with the viewport as the dance HUD's, its
--- word at the spacing system's LabelTextSize as the other discs' are; lit while the wheel is open.
+-- disc or the key again closes it. Hover lights a slot under the mouse and lifts the hub's ring
+-- (HoverRingTransparency). Gamepads reach the disc and the hub through Roblox's GUI selection.
+-- Disc. An EdgeDisc (Kit.Emotes.ButtonIcon, its hover label ButtonLabel) at the right edge, at its place in
+-- Kit.Display.EdgeButtons among the discs the player has (EdgeSlot: above SETTINGS, STAFF when present, and DANCE),
+-- sized in screen px with the viewport as the dance HUD's; lit while the wheel is open.
 -- Playing. On the local character's Animator, so it replicates as the player's own: a custom emote (a Kit.Npc.Anim id)
 -- or a default one (an Animation under the Animate script's StringValue of its name, one picked when it has several;
 -- skipped when there is none) is loaded once and played at Priority, looped as the List says, once its animation has
@@ -40,7 +40,7 @@
 -- poses played and ended by it (SeatPoseRules), apart from the emotes; a pose not uploaded yet (id 0) or picked while
 -- holding something shows dimmed, and a press on it leaves the wheel open. The open wheel redraws as the character
 -- sits, stands or picks something up.
--- Values: the published ones (EmoteNames.Attr) for the protocol, the button and playing; the wheel's drawing values
+-- Values: the published ones (EmoteNames.Attr) for the protocol, the disc and playing; the wheel's drawing values
 -- from the client's Kit (ReplicatedStorage.DalbitShared.Kit: Kit.Emotes' Wheel, ShopWheel and Icons are tables, which
 -- the Configuration doesn't carry), and every look value Kit.Display's through HudLook and HudText.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.EmoteWheel. Mirror of
@@ -66,6 +66,7 @@ local Kit = require(ReplicatedStorage:WaitForChild(P.Shared):WaitForChild(P.Kit)
 local display = ReplicatedStorage:WaitForChild(P.Display)
 local Wheel = require("./Wheel")
 local EdgeSlot = require("./EdgeSlot")
+local EdgeDisc = require("./EdgeDisc")
 local HudText = require("./HudText")
 local HudLook = require("./HudLook")
 local HudNames = require("./HudNames")
@@ -262,24 +263,25 @@ for order, line in { hubName, hubPage } do
 end
 hubButton.Parent = disc
 
--- the on-screen button: a glass disc with its word, lit (its ring) while the wheel is open
-local button = HudText.new("TextButton", nil, { size = HudText.Size.Label, role = ROLE.Secondary }) :: TextButton
-button.Name = GUI.Button
-button.AnchorPoint = Vector2.new(1, 0.5)
-button.BackgroundColor3 = HudLook.color(LOOK.Glass)
-button.BackgroundTransparency = HudLook.number(LOOK.ButtonTransparency)
-button.BorderSizePixel = 0
-button.ZIndex = 3
-HudLook.corner(button)
-HudText.text(button, cfg(N.Attr.ButtonLabel))
-local buttonRing = HudText.ring(button, RING.Rest)
-button.Parent = gui
-
--- the button's place among the right-edge discs: EdgeSlot puts it at its position in Kit.Display.EdgeButtons among the
--- discs present (Kit.Display.EdgePresence), on the screen under the topbar's inset at the HUD scale, its word at
--- LabelTextSize at that scale (the other discs' UIScale); re-placed when a disc comes or goes and when the viewport
--- does. The wheel takes the same scale.
 local EDGE, PRESENCE, SELF = look("EdgeButtons"), look("EdgePresence"), cfg(N.Attr.EdgeSelf)
+-- the one edge panel open at a time (EdgeSlot.panel, set below): the EMOTE disc and the key toggle the wheel
+local edge: EdgeSlot.Panel
+-- the EMOTE disc (EdgeDisc: Kit.Emotes.ButtonIcon, its hover label ButtonLabel), lit while the wheel is open, sized in
+-- screen px by rescale; over the sheet, which leaves its presses to it
+local edgeDisc = EdgeDisc.new(gui, {
+	name = SELF,
+	icon = E.ButtonIcon,
+	label = cfg(N.Attr.ButtonLabel),
+	onActivated = function()
+		edge.toggle()
+	end,
+})
+edgeDisc.root.AnchorPoint = Vector2.new(1, 0.5)
+edgeDisc.root.ZIndex = 3
+
+-- the disc's place among the right-edge discs: EdgeSlot puts it at its position in Kit.Display.EdgeButtons among the
+-- discs present (Kit.Display.EdgePresence), on the screen under the topbar's inset at the HUD scale; re-placed when a
+-- disc comes or goes and when the viewport does. The wheel takes the same scale.
 local SPACING = {
 	ScreenMargin = cfg(N.Attr.ScreenMargin),
 	ButtonSize = cfg(N.Attr.ButtonSize),
@@ -290,18 +292,17 @@ local SPACING = {
 local function rescale()
 	local camera = workspace.CurrentCamera
 	if camera == nil then
-		warnOnce("no camera, so the wheel and its button are scaled for ReferenceHeight")
+		warnOnce("no camera, so the wheel and its disc are scaled for ReferenceHeight")
 	end
 	local viewH = if camera ~= nil then camera.ViewportSize.Y else cfg(N.Attr.ReferenceHeight)
 	local s = math.clamp(viewH / cfg(N.Attr.ReferenceHeight), cfg(N.Attr.MinScale), cfg(N.Attr.MaxScale))
 	wheelScale.Scale = s
 	local slot = EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), gui.AbsoluteSize.Y, s, SPACING)
-	button.Visible = slot ~= nil
+	edgeDisc.root.Visible = slot ~= nil
 	if slot ~= nil then
-		button.Size = UDim2.fromOffset(slot.size, slot.size)
-		button.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
+		edgeDisc.root.Size = UDim2.fromOffset(slot.size, slot.size)
+		edgeDisc.root.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
 	end
-	HudText.scale(button, s)
 end
 for _, c in EdgeSlot.watch(player, PRESENCE, rescale) do
 	keep(c)
@@ -311,7 +312,7 @@ local startCamera = workspace.CurrentCamera
 if startCamera ~= nil then
 	keep(startCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale))
 else
-	warnOnce("no camera at start, so the wheel's button follows the screen's size but not the viewport's")
+	warnOnce("no camera at start, so the wheel's disc follows the screen's size but not the viewport's")
 end
 
 gui.Parent = player:WaitForChild(ROBLOX.PlayerGui)
@@ -579,28 +580,22 @@ end
 local function setOpen(open: boolean)
 	sheet.Visible = open
 	disc.Visible = open
-	HudText.ringRole(buttonRing, if open then RING.Lit else RING.Rest)
-	HudText.role(button, if open then ROLE.Primary else ROLE.Secondary)
+	EdgeDisc.lit(edgeDisc, open)
 	if open then
 		showPage()
 	end
 end
--- the one edge panel open at a time (EdgeSlot.panel): the button and the key toggle the wheel, another disc's panel
--- closes it
-local edge = EdgeSlot.panel(player, look("EdgeOpenAttribute"), PRESENCE, SELF, setOpen)
+-- another disc's panel opening closes the wheel
+edge = EdgeSlot.panel(player, look("EdgeOpenAttribute"), PRESENCE, SELF, setOpen)
 for _, c in edge.connections do
 	keep(c)
 end
 
--- whether a pointer position (screen pixels, the GUI's own space) is on the round hub, or in the open button's rectangle
-local function onHub(position: Vector3): boolean
-	local centre = hubButton.AbsolutePosition + hubButton.AbsoluteSize / 2
-	return (Vector2.new(position.X, position.Y) - centre).Magnitude <= hubButton.AbsoluteSize.X / 2
-end
-
-local function onButton(position: Vector3): boolean
-	local at, size = button.AbsolutePosition, button.AbsoluteSize
-	return position.X >= at.X and position.X <= at.X + size.X and position.Y >= at.Y and position.Y <= at.Y + size.Y
+-- whether a pointer position (screen pixels, the GUI's own space) is on round GuiObject `round`: the hub or the EMOTE
+-- disc
+local function onRound(round: GuiObject, position: Vector3): boolean
+	local centre = round.AbsolutePosition + round.AbsoluteSize / 2
+	return (Vector2.new(position.X, position.Y) - centre).Magnitude <= round.AbsoluteSize.X / 2
 end
 
 -- the slot under a pointer position, in screen pixels (the GUI's own space, below the topbar's inset), worked out in
@@ -630,8 +625,8 @@ keep(sheet.InputBegan:Connect(function(input)
 	if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then
 		return
 	end
-	-- the hub and the open button take their own presses (a page step; a toggle): the sheet, behind them, leaves them be
-	if onHub(input.Position) or onButton(input.Position) then
+	-- the hub and the EMOTE disc take their own presses (a page step; a toggle): the sheet, behind them, leaves them be
+	if onRound(hubButton, input.Position) or onRound(edgeDisc.root, input.Position) then
 		return
 	end
 	local i = slotAt(input.Position)
@@ -671,7 +666,6 @@ end))
 keep(hubButton.MouseLeave:Connect(function()
 	hubRing.Transparency = E.HubRingTransparency
 end))
-keep(button.Activated:Connect(edge.toggle))
 
 local KEY = enumItem(Enum.KeyCode, cfg(N.Attr.Key))
 keep(UserInputService.InputBegan:Connect(function(input, processed)

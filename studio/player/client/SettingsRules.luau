@@ -287,7 +287,8 @@ function SettingsRules.panel(
 	return gearRight - size - p.ButtonGap * s, top, h, h < contentH
 end
 
--- The gear on the settings disc inside a circle `size` across (GUI units, from the gear's centre): a ring `weight`
+-- A drawn gear inside a circle `size` across (GUI units, from the gear's centre; the settings disc draws HudIcons' gear
+-- through EdgeDisc, and only the offline tests call this): a ring `weight`
 -- wide (its stroke's middle `ring` from the centre, its outer edge `share` of the radius inside the circle) and `teeth`
 -- square-ended teeth `width` wide standing out from it evenly round to the circle, the first at the top. Each tooth is
 -- a radial bar (its centre, its length, its width, its rotation in degrees clockwise from horizontal) whose inner

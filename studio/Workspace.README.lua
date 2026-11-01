@@ -3277,7 +3277,7 @@ Disabled (Ring at 0.8), by HudText.ring and HudText.ringRole; plate roles
 (near opaque behind text over a busy scene, photo mode's overlay: 0.05, the
 edge at 0.3), by HudText.plate. Screen glyphs (the lift HUD's arrow and
 door symbols) are round-ended bars GlyphWeight thick in a role's colour;
-the settings gear is a ring GlyphWeight thick with six square-ended teeth.
+the edge discs' icons are HudIcons' (EdgeDisc).
 Spacing
 (the spacing system): every screen UI's spacing and box sizes are whole
 multiples of Kit.Display.Unit (4 px at ReferenceHeight 720), scaled
@@ -3424,10 +3424,11 @@ tests studio/sky/tests/nights.luau).
 Emote wheel (phase 5q, DECISIONS 5q-b4-3; brief 36, the HUD spec's panel 06): a
 round glass disc in the HUD spec's look (every colour, transparency, font and
 line width read from ReplicatedStorage.DalbitDisplay, Kit.Display), drawn in px
-at ReferenceHeight under the HUD scale, opened by a small glass disc EMOTE on
-the right edge (its place in Kit.Display.EdgeButtons, over the gear, STAFF for
-staff and DANCE; placed by EdgeSlot, section 29) or by the key B
-(Kit.Emotes.Key); a tap works on touch. Eight slots stand round a hub, the first
+at ReferenceHeight under the HUD scale, opened by the EMOTE edge disc (an
+EdgeDisc: the wave icon, Kit.Emotes.ButtonIcon, its hover label EMOTE, lit
+while the wheel is open) on the right edge (its place in
+Kit.Display.EdgeButtons, over the gear, STAFF for staff and DANCE; placed by
+EdgeSlot, section 29) or by the key B (Kit.Emotes.Key); a tap works on touch. Eight slots stand round a hub, the first
 straight up and the rest clockwise, with hairline spokes between them
 (Kit.Emotes.Wheel's disc, hub, chip and ring sizes; the MOON page's smaller
 Kit.Emotes.ShopWheel). A page's emotes fill its
@@ -5357,10 +5358,10 @@ On and off    P (Key; nothing else binds it) or the PHOTO disc, the top of
               by EdgeSlot, section 29). Off: P again, the overlay's EXIT, a death, a
               respawn, boarding a lift (LiftCar set; it can't start in a
               car), or another script taking the camera (its CameraType
-              changed) or a new CurrentCamera. In a lift car the disc
-              stays in place dimmed (its word in the Disabled text role,
-              its ring in the Disabled ring role) and takes no press
-              until the player leaves the car.
+              changed) or a new CurrentCamera. The disc is an EdgeDisc
+              (the camera icon, its hover label PHOTO). In a lift car it
+              stays in place Unavailable (its ring and icon dimmed) and
+              takes no press until the player leaves the car.
 Hidden        Every ScreenGui in PlayerGui that was on, but its own and
               Keep's (TeleportFade, clear but for a fade; TouchGui, whose
               thumbstick flies the camera on a phone), and every core UI
@@ -5407,16 +5408,15 @@ Overlay       The HUD spec's panel 15 (docs/ui-spec/moonlight-hud), in the
               then [Z][X] SPEED | CLICK TO HIDE | [P] EXIT: key caps for the
               real keys from Kit.PhotoMode, gestures as words in Primary,
               actions in Secondary, a vertical rule between units). On a
-              touch screen UP over DOWN (lit while held) on a plate at the
+              touch screen UP [E] over DOWN [Q] (168 px wide, FlyKeyWidth,
+              each with its key's cap; lit while held) on a plate at the
               bottom right; on one without a keyboard the touch hint
               (TOUCH | DRAG TO LOOK | STICK TO FLY | TAP TO HIDE) on a plate
-              under them replaces the keyboard's hint. Controls stand in
-              48 px slots (KeyHeight) with their words at ControlTextSize;
-              hints at LabelTextSize. The hint text and its marks are
+              under them replaces the keyboard's hint. Controls are 48 px
+              tall (KeyHeight; minus and plus 48 px square) with their
+              words at ControlTextSize; hints at LabelTextSize. The hint text and its marks are
               Kit.PhotoMode's (PhotoRules.hints parses them; the group
-              places are PhotoRules.group's). The PHOTO disc's word is
-              Secondary at LabelTextSize, as the other discs', and Disabled
-              in a car. A tap or click on empty screen hides or shows the
+              places are PhotoRules.group's). A tap or click on empty screen hides or shows the
               overlay for a clean shot; the mouse pointer shows only with it.
 
 29. PLAYER SETTINGS (phase 5q; docs/prompts/18-qol.md item 1)
@@ -5448,10 +5448,9 @@ Changes       SettingsChange (name, value): a known name, its type, a
               latest wins). The panel applies a change locally at once (the
               attribute on the LocalPlayer) and sends it at that rate,
               always ending on its last value.
-Panel         A gear disc in the house UI kit's look (Kit.Display: black
-              glass, a ring lit while open, the gear a ring and six
-              square-ended teeth proud of it, Secondary until the player's
-              settings arrive, then Primary) on the
+Panel         The gear disc (an EdgeDisc: HudIcons' gear, its hover label
+              SETTINGS, lit while open, Unavailable until the player's
+              settings arrive, then at rest) on the
               right edge at its place among the edge discs the player has
               (Kit.Display.EdgeButtons: first, so lowest in the column),
               in the edge discs' form and the HUD scale, placed by
