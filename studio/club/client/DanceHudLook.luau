@@ -193,8 +193,9 @@ function DanceHudLook.new(env: Env): Look
 		end
 		chipLook(view.random, s.randomOn, #env.randomChoices() > 0)
 		local on = sticksOn()
-		if view.sticks.on ~= on then
-			HudInputs.setOn(view.sticks, on)
+		local fix = DanceHudRules.switchFix(view.sticks.on, on)
+		if fix ~= nil then
+			HudInputs.setOn(view.sticks, fix)
 		end
 		local inClub = player:GetAttribute(c.inClubAttribute) == true
 		view.throw.root.Visible = DanceHudRules.showThrow(inClub, on)
