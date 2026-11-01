@@ -18,9 +18,13 @@ local MODULE = { Shared = "DalbitShared", Kit = "Kit", FoodModels = "FoodModels"
 local PLAYER_GUI = "PlayerGui"
 
 local folder = script.Parent
-local Kit = require(ReplicatedStorage:WaitForChild(MODULE.Shared):WaitForChild(MODULE.Kit)) :: any
-local FoodModels = require(folder:WaitForChild(MODULE.FoodModels)) :: any
-local TabletScreen = require(folder:WaitForChild(MODULE.TabletScreen)) :: any
+-- their types, from their fixed locations (types only, never run)
+type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
+type FoodModelsT = typeof(require(script.Parent.FoodModels))
+type TabletScreenT = typeof(require(script.Parent.TabletScreen))
+local Kit = require(ReplicatedStorage:WaitForChild(MODULE.Shared):WaitForChild(MODULE.Kit)) :: KitT
+local FoodModels = require(folder:WaitForChild(MODULE.FoodModels)) :: FoodModelsT
+local TabletScreen = require(folder:WaitForChild(MODULE.TabletScreen)) :: TabletScreenT
 
 local E, T, W = Kit.Food.Eat, Kit.Food.Table, Kit.Food.Tablet
 local ATTR = TabletScreen.ATTR

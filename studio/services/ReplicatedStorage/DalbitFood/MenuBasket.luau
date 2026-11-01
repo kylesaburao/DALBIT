@@ -59,7 +59,11 @@ function MenuBasket.new(V: any): Basket
 			return false
 		end
 		local n = count(key) + by
-		items[key] = if n > 0 then n else nil
+		if n > 0 then
+			items[key] = n
+		else
+			items[key] = nil
+		end
 		return true
 	end
 
