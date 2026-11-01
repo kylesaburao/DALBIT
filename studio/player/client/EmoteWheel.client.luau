@@ -1,29 +1,33 @@
 --!strict
--- The emote wheel (phase 5q): a radial menu of the non-dance emotes, the 6a gestures a player can use and Roblox's
--- default ones, opened by a small on-screen button (touch, mouse) or Kit.Emotes.Key and drawn from the values
--- ServerScriptService.DalbitPlayer.Emotes publishes on ReplicatedStorage.DalbitPlayer.Emotes (Kit.Emotes: the List and
--- Groups as JSON; only the List's entries on a Groups page), read through DanceClient by EmoteNames.Attr's names. Every dance, the paired Jumpstyle and the glowsticks are
--- the DANCE panel's (DanceHud), not the wheel's (brief 18 item 34). The shop's emotes (decision 25) are on a page of
--- their own after Kit.Emotes' (Kit.MoonPanel's EmotePage, MOON), each listed whether the player owns it or not: one the
--- player may not use (ReplicatedStorage.DalbitPlayer.ProfileState.playable: not owned and not STAFF, or no profile yet)
--- shows dimmed, its chip's ring and name in the Disabled roles with its price under the name (MOON 300: a LabelTextSize
--- line at the HUD scale, LabelHeight tall, Unit under the name, the two centred together; a chip's width can't carry
--- the name and the price on one row at a legible size), and a press on it closes the wheel and opens the MOON panel's
--- SHOP at that item (ProfileState.openShop); the wheel redraws on each State (ProfileState.changed), and an emote the
--- player can no longer use stops.
--- Wheel. A black glass disc, centred, with a hub and a ring of slice chips round it, in the lift HUD's design language:
--- every colour, transparency, font and line width is an attribute of ReplicatedStorage.DalbitDisplay (Kit.Display).
--- The glass and its edge are Glass and GlassEdge; a chip is a flush Button with a Ring; its English name goes through
--- HudText (studio/player/client/HudText.luau: LabelFont, capitals), in the Secondary role while unlit; the slice the
--- pointer is on, and the emote playing, are ringed in RingLit with their name in the Primary role. One group of at most
--- MaxSlices slices shows at a time; the hub, which shows the group's name and its place in the order (Primary), steps
--- to the next. A press or tap anywhere in a
--- slice's wedge (studio/player/Wheel.luau picks it by angle) plays that emote and closes the wheel; pressing the one
--- playing stops it; a press outside the wheel, the button or the key again closes it. Hover lights a slice under the
--- mouse. Gamepads reach the button and the hub through Roblox's GUI selection.
+-- The emote wheel (phase 5q; the HUD spec's panel 06): a radial menu of the non-dance emotes, the 6a gestures a player
+-- can use and Roblox's default ones, opened by a small on-screen button (touch, mouse) or Kit.Emotes.Key and drawn from
+-- the values ServerScriptService.DalbitPlayer.Emotes publishes on ReplicatedStorage.DalbitPlayer.Emotes (Kit.Emotes: the
+-- List and Groups as JSON; only the List's entries on a Groups page), read through DanceClient by EmoteNames.Attr's
+-- names. Every dance, the paired Jumpstyle and the glowsticks are the DANCE panel's (DanceHud), not the wheel's (brief
+-- 18 item 34). The shop's emotes (decision 25) are on a page of their own after Kit.Emotes' (Kit.MoonPanel's EmotePage,
+-- MOON), each listed whether the player owns it or not: one the player may not use
+-- (ReplicatedStorage.DalbitPlayer.ProfileState.playable: not owned and not STAFF, or no profile yet) shows dimmed, the
+-- lock icon over its price, and a press on it closes the wheel and opens the MOON panel's SHOP at that item
+-- (ProfileState.openShop); the wheel redraws on each State (ProfileState.changed), and an emote the player can no
+-- longer use stops.
+-- Wheel. A round glass disc (HudText's Panel plate), centred, drawn in px at Kit.Display.ReferenceHeight under a
+-- UIScale at the HUD scale, its geometry Kit.Emotes' (Wheel for the gestures and POSES pages, ShopWheel for the MOON
+-- page; studio/player/client/Wheel.luau works out every place): MaxSlices slots round the hub, slot 1 straight up and
+-- the rest clockwise, a hairline spoke (HudLines' rule) between neighbours. A page's slices fill its first slots, each a
+-- round chip (Kit.Display's Button face at ButtonTransparency, a ring in HudText's ring roles) holding its line icon
+-- (HudIcons, Kit.Emotes.Icons by its anim key or default emote, PoseIcon for a pose, LockIcon over the price for a
+-- locked shop emote) over its name (HudText, the label size, wrapped inside the chip); the other slots are empty, a
+-- dashed ring of short rules. A chip is Rest (ring Rest, icon and name Secondary), Lit (the slot the pointer is on and
+-- the emote or pose playing: ring Lit, Primary) or Unavailable (a locked emote or an unready pose: ring and text
+-- Disabled). One group shows at a time; the hub (Kit.Display's PlateSolid face, its own ring) shows the group's name over
+-- its page counter (Kit.Emotes.PageFormat, "1 / 2"), and a press on it steps to the next page: no key turns the page,
+-- so the wheel shows no key hint. A press or tap anywhere in a slot's wedge (Wheel.index by angle) plays that slot's
+-- emote and closes the wheel; pressing the one playing stops it; a press on an empty slot or outside the wheel, the
+-- button or the key again closes it. Hover lights a slot under the mouse and lifts the hub's ring
+-- (HoverRingTransparency). Gamepads reach the button and the hub through Roblox's GUI selection.
 -- Button. A black glass disc at the right edge, at its place in Kit.Display.EdgeButtons among the discs the player has
--- (EdgeSlot: above SETTINGS, STAFF when present, and DANCE), sized and scaled with the viewport as the dance HUD's, its word at
--- the spacing system's LabelTextSize as the other discs' are; lit while the wheel is open.
+-- (EdgeSlot: above SETTINGS, STAFF when present, and DANCE), sized and scaled with the viewport as the dance HUD's, its
+-- word at the spacing system's LabelTextSize as the other discs' are; lit while the wheel is open.
 -- Playing. On the local character's Animator, so it replicates as the player's own: a custom emote (a Kit.Npc.Anim id)
 -- or a default one (an Animation under the Animate script's StringValue of its name, one picked when it has several;
 -- skipped when there is none) is loaded once and played at Priority, looped as the List says, once its animation has
@@ -32,19 +36,23 @@
 -- default ones are not played by it). One emote at a time. It ends when the character's flat root speed is over
 -- StopSpeed, when its Humanoid enters a StopStates state, when it finishes, or at respawn.
 -- Seated poses (brief 34). While the character sits on any seat the wheel shows the pose page instead of the emote
--- pages (the hub names it and doesn't step): ReplicatedStorage.DalbitPlayer.SeatPosePlayer's page, its poses played and
--- ended by it (SeatPoseRules), apart from the emotes; a pose not uploaded yet (id 0) or picked while holding something
--- shows dimmed, and a press on it leaves the wheel open. The open wheel redraws as the character sits, stands or
--- picks something up.
--- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.EmoteWheel. Mirror of studio/player/client/EmoteWheel.client.luau
--- in the project folder.
+-- pages (the hub names it, reads "1 / 1" and doesn't step): ReplicatedStorage.DalbitPlayer.SeatPosePlayer's page, its
+-- poses played and ended by it (SeatPoseRules), apart from the emotes; a pose not uploaded yet (id 0) or picked while
+-- holding something shows dimmed, and a press on it leaves the wheel open. The open wheel redraws as the character
+-- sits, stands or picks something up.
+-- Values: the published ones (EmoteNames.Attr) for the protocol, the button and playing; the wheel's drawing values
+-- from the client's Kit (ReplicatedStorage.DalbitShared.Kit: Kit.Emotes' Wheel, ShopWheel and Icons are tables, which
+-- the Configuration doesn't carry), and every look value Kit.Display's through HudLook and HudText.
+-- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.EmoteWheel. Mirror of
+-- studio/player/client/EmoteWheel.client.luau in the project folder.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
--- the shared PlaceNames' type from its static path; the runtime require below waits for it by name
+-- the shared modules' types from their static paths; the runtime requires below wait for them by name
 type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
+type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
 
 local player = Players.LocalPlayer
 local folder = script.Parent
@@ -54,14 +62,22 @@ local ROBLOX, GUI, SHARED = PlayerNames.Roblox, N.Gui, PlayerNames.Shared
 local DanceClient = require("./DanceClient")
 local dance = DanceClient.open(folder)
 local P = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
+local Kit = require(ReplicatedStorage:WaitForChild(P.Shared):WaitForChild(P.Kit)) :: KitT
 local display = ReplicatedStorage:WaitForChild(P.Display)
 local Wheel = require("./Wheel")
 local EdgeSlot = require("./EdgeSlot")
 local HudText = require("./HudText")
+local HudLook = require("./HudLook")
+local HudNames = require("./HudNames")
+local HudIcons = require("./HudIcons")
+local HudLines = require("./HudLines")
 local EmotePages = require("./EmotePages")
 local ProfileState = require("./ProfileState")
 local DancePlay = require("./DancePlay")
 local SeatPosePlayer = require("./SeatPosePlayer")
+
+local E = Kit.Emotes
+local LOOK, STATE, ROLE, RING = HudLook.Name, HudNames.State, HudText.Role, HudText.RingRole
 
 -- a warning naming the module, once per reason
 local warned: { [string]: boolean } = {}
@@ -104,59 +120,95 @@ if #pages == 0 then
 	return
 end
 
--- ---------------------------------------------------------------- the look (Kit.Display)
--- HudText's role and size names this script uses (HudText's own, written once here): a chip's ring roles, which are
--- also its states, the text roles, the wheel's plate role and the price line's text size
-local RING = table.freeze({ Lit = "Lit", Rest = "Rest", Disabled = "Disabled" })
-local TEXT = table.freeze({ Primary = "Primary", Secondary = "Secondary", Disabled = "Disabled" })
-local PLATE_PANEL, SIZE_LABEL = "Panel", "Label"
-local LABEL_PAD = cfg(N.Attr.LabelPad)
+-- ---------------------------------------------------------------- the look
+local SLOTS: number = E.MaxSlices
+local SHOP_PAGE: string = Kit.MoonPanel.EmotePage
+local ICONS: { [string]: string } = E.Icons
+local RING_WIDTH, HAIRLINE = HudLook.number(LOOK.RingWidth), HudLook.number(LOOK.Hairline)
+-- a chip state's ring and text roles (the icon takes the text's)
+local RING_OF: { [HudNames.State]: string } =
+	table.freeze({ [STATE.Rest] = RING.Rest, [STATE.Lit] = RING.Lit, [STATE.Unavailable] = RING.Disabled })
+local TEXT_OF: { [HudNames.State]: string } =
+	table.freeze({ [STATE.Rest] = ROLE.Secondary, [STATE.Lit] = ROLE.Primary, [STATE.Unavailable] = ROLE.Disabled })
 
-local function round(inst: Instance)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.5, 0)
-	corner.Parent = inst
+-- each wheel's empty-slot dashes, worked out once
+local dashesOf: { [Wheel.Geometry]: { Wheel.Bar } } = {}
+for _, g in { E.Wheel, E.ShopWheel } do
+	dashesOf[g] = Wheel.dashes(g.Slot, E.EmptyDashes, E.EmptyDashShare, RING_WIDTH)
 end
 
--- a text line through HudText (`opts` its HudText.new options), placed in shares of its parent
-local function text(parent: Instance, y: number, h: number, x: number, w: number, opts: { [string]: any }): TextLabel
-	local t = HudText.new("TextLabel", nil, opts)
-	t.Position = UDim2.fromScale(x, y)
-	t.Size = UDim2.fromScale(w, h)
-	t.Parent = parent
-	return t
+-- a frame placed by a Bar (its centre from its parent's centre, its length, its rotation), `thickness` px across
+local function placeBar(f: GuiObject, bar: Wheel.Bar, thickness: number, parent: Instance)
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Position = UDim2.new(0.5, bar.x, 0.5, bar.y)
+	f.Size = UDim2.fromOffset(bar.length, thickness)
+	f.Rotation = bar.rotation
+	f.Parent = parent
 end
 
--- A round chip in the shared look: a disc of the given face (a class: a TextButton takes presses, a Frame lets them
--- through to the wheel), a ring in the Rest ring role, and its one name line, LabelShare of its height, starting top of
--- its height, scaled to that line unless `size` names a HudText size. look() sets its ring and text roles.
-type Chip = { disc: GuiObject, ring: UIStroke, texts: { TextLabel } }
-local function chip(class: string, face: Color3, faceTransparency: number, top: number, size: string?): Chip
-	local disc = if class == "TextButton" then HudText.new("TextButton") else Instance.new(class)
-	disc.BackgroundColor3 = face
-	disc.BackgroundTransparency = faceTransparency
-	disc.BorderSizePixel = 0
-	round(disc)
-	local opts = if size ~= nil then { size = size } else { scaled = true }
-	local name = text(disc, top, cfg(N.Attr.LabelShare), LABEL_PAD, 1 - 2 * LABEL_PAD, opts)
-	return { disc = disc, ring = HudText.ring(disc, RING.Rest), texts = { name } }
+-- a clear square frame `size` px across, centred `x`, `y` px from its parent's centre
+local function square(size: number, x: number, y: number): Frame
+	local f = Instance.new("Frame")
+	f.BackgroundTransparency = 1
+	f.BorderSizePixel = 0
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Position = UDim2.new(0.5, x, 0.5, y)
+	f.Size = UDim2.fromOffset(size, size)
+	return f
 end
 
-local function setName(c: Chip, name: string)
-	HudText.text(c.texts[1], name)
+-- children stacked down the middle of a frame, `gap` px apart, centred together
+local function stack(f: GuiObject, gap: number)
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Vertical
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, gap)
+	layout.Parent = f
 end
 
--- a chip's look, one of RING's: Lit (the Lit ring, Primary text), Rest (Rest, Secondary) or Disabled (both Disabled)
-local function chipLook(c: Chip, state: string)
-	HudText.ringRole(c.ring, state)
-	local role = if state == RING.Lit then TEXT.Primary elseif state == RING.Rest then TEXT.Secondary else TEXT.Disabled
-	for _, t in c.texts do
-		HudText.role(t, role)
+-- A slot's chip: its icon (or nil when Kit.Emotes names none) over its name, both in the state's roles.
+type Chip = { root: Frame, ring: UIStroke, icon: Frame?, label: TextLabel }
+
+local function chipState(c: Chip, state: HudNames.State)
+	HudText.ringRole(c.ring, RING_OF[state])
+	HudText.role(c.label, TEXT_OF[state])
+	if c.icon ~= nil then
+		HudIcons.tint(c.icon, TEXT_OF[state])
 	end
 end
 
-local function lit(c: Chip, on: boolean)
-	chipLook(c, if on then RING.Lit else RING.Rest)
+-- a round chip `g.Slot` across at x, y: the glass face, the Rest ring, `glyph` over `words` (wrapped inside it)
+local function chip(g: Wheel.Geometry, x: number, y: number, glyph: string?, words: string): Chip
+	local root = square(g.Slot, x, y)
+	root.BackgroundColor3 = HudLook.color(LOOK.Button)
+	root.BackgroundTransparency = HudLook.number(LOOK.ButtonTransparency)
+	HudLook.corner(root)
+	stack(root, E.ChipIconGap)
+	local icon: Frame? = nil
+	if glyph ~= nil then
+		local drawn = HudIcons.new(root, glyph, { size = HudNames.IconSize.M, role = ROLE.Secondary })
+		drawn.LayoutOrder = 1
+		icon = drawn
+	end
+	local label = HudText.new("TextLabel", nil, { text = words, size = HudText.Size.Label, lines = true }) :: TextLabel
+	label.TextWrapped = true
+	label.Size = UDim2.fromOffset(g.Slot - 2 * E.ChipLabelInset, 0)
+	label.LayoutOrder = 2
+	label.Parent = root
+	local c = { root = root, ring = HudText.ring(root, RING.Rest), icon = icon, label = label }
+	chipState(c, STATE.Rest)
+	return c
+end
+
+-- an empty slot at x, y: a dashed ring of short rules
+local function emptySlot(g: Wheel.Geometry, x: number, y: number): Frame
+	local root = square(g.Slot, x, y)
+	for _, bar in dashesOf[g] do
+		placeBar(HudLines.rule(nil), bar, RING_WIDTH, root)
+	end
+	return root
 end
 
 -- ---------------------------------------------------------------- the GUI
@@ -175,73 +227,58 @@ sheet.Visible = false
 sheet.ZIndex = 1
 sheet.Parent = gui
 
--- the wheel's disc: square, WheelHeight of the screen's height each way
+-- the wheel's disc, its px under the HUD scale (rescale sets it)
 local disc = Instance.new("Frame")
 disc.Name = GUI.Wheel
 disc.AnchorPoint = Vector2.new(0.5, 0.5)
 disc.Position = UDim2.fromScale(0.5, 0.5)
-disc.SizeConstraint = Enum.SizeConstraint.RelativeYY
-disc.Size = UDim2.fromScale(cfg(N.Attr.WheelHeight), cfg(N.Attr.WheelHeight))
-HudText.plate(disc, PLATE_PANEL)
+HudText.plate(disc, HudText.PlateRole.Panel)
+HudLook.corner(disc)
 disc.Visible = false
 disc.ZIndex = 2
-round(disc)
+local wheelScale = Instance.new("UIScale")
+wheelScale.Parent = disc
 disc.Parent = gui
 
-local function place(c: Chip, share: number, dx: number, dy: number, ring: number)
-	c.disc.AnchorPoint = Vector2.new(0.5, 0.5)
-	c.disc.Position = UDim2.fromScale(0.5 + ring * dx, 0.5 + ring * dy)
-	c.disc.Size = UDim2.fromScale(share, share)
-	c.disc.Parent = disc
+-- the hub: the page's name over its counter, on the PlateSolid face with its own ring; a press steps the page
+local hubButton = HudText.new("TextButton") :: TextButton
+hubButton.Name = GUI.Hub
+hubButton.AnchorPoint = Vector2.new(0.5, 0.5)
+hubButton.Position = UDim2.fromScale(0.5, 0.5)
+hubButton.BackgroundColor3 = HudLook.color(LOOK.PlateSolid)
+hubButton.BackgroundTransparency = E.HubFillTransparency
+hubButton.BorderSizePixel = 0
+hubButton.ZIndex = 3
+HudLook.corner(hubButton)
+local hubRing = HudLook.stroke(hubButton, HudLook.color(LOOK.Led), E.HubRingTransparency, RING_WIDTH)
+stack(hubButton, E.HubLineGap)
+local hubName = HudText.new("TextLabel", nil, { size = HudText.Size.Label }) :: TextLabel
+local hubPage = HudText.new("TextLabel", nil, { size = HudText.Size.Label, role = ROLE.Secondary }) :: TextLabel
+for order, line in { hubName, hubPage } do
+	line.Size = UDim2.new(1, 0, 0, HudLook.number(LOOK.LabelHeight))
+	line.LayoutOrder = order
+	line.ZIndex = 3
+	line.Parent = hubButton
 end
+hubButton.Parent = disc
 
--- a lone name line is centred in its chip
-local CENTRED = (1 - cfg(N.Attr.LabelShare)) / 2
--- two lines, the hub's name over its smaller page line, centred together
-local hubTop = (1 - cfg(N.Attr.LabelShare) - cfg(N.Attr.HubPageGap) - cfg(N.Attr.HubPageShare)) / 2
-local SECOND_TOP = hubTop + cfg(N.Attr.LabelShare) + cfg(N.Attr.HubPageGap)
-
--- each slice chip: its name line, and a price line under it shown only for a dimmed shop emote (placed by placeName)
-local chips: { Chip } = {}
-local prices: { TextLabel } = {}
-for i = 1, cfg(N.Attr.MaxSlices) do
-	local c = chip("Frame", look("Button"), look("ButtonTransparency"), CENTRED)
-	c.disc.ZIndex = 2
-	prices[i] = text(c.disc, 0, 0, LABEL_PAD, 1 - 2 * LABEL_PAD, { size = SIZE_LABEL })
-	prices[i].Visible = false
-	table.insert(c.texts, prices[i])
-	lit(c, false)
-	chips[i] = c
-end
-
--- the hub: the group's name over its place in the order, the two lines centred together
-local hub = chip("TextButton", look("Button"), look("ButtonTransparency"), hubTop)
-hub.disc.Name = GUI.Hub
-hub.disc.ZIndex = 3
-local hubPage = text(
-	hub.disc,
-	SECOND_TOP,
-	cfg(N.Attr.HubPageShare),
-	cfg(N.Attr.HubPagePad),
-	1 - 2 * cfg(N.Attr.HubPagePad),
-	{ scaled = true }
-)
-place(hub, cfg(N.Attr.HubShare), 0, 0, 0)
-lit(hub, false)
-
--- the on-screen button
-local button = chip("TextButton", look("Glass"), look("GlassTransparency"), CENTRED, SIZE_LABEL)
-button.disc.Name = GUI.Button
-button.disc.AnchorPoint = Vector2.new(1, 0.5)
-button.disc.ZIndex = 3
-setName(button, cfg(N.Attr.ButtonLabel))
-lit(button, false)
-button.disc.Parent = gui
+-- the on-screen button: a glass disc with its word, lit (its ring) while the wheel is open
+local button = HudText.new("TextButton", nil, { size = HudText.Size.Label, role = ROLE.Secondary }) :: TextButton
+button.Name = GUI.Button
+button.AnchorPoint = Vector2.new(1, 0.5)
+button.BackgroundColor3 = HudLook.color(LOOK.Glass)
+button.BackgroundTransparency = HudLook.number(LOOK.ButtonTransparency)
+button.BorderSizePixel = 0
+button.ZIndex = 3
+HudLook.corner(button)
+HudText.text(button, cfg(N.Attr.ButtonLabel))
+local buttonRing = HudText.ring(button, RING.Rest)
+button.Parent = gui
 
 -- the button's place among the right-edge discs: EdgeSlot puts it at its position in Kit.Display.EdgeButtons among the
 -- discs present (Kit.Display.EdgePresence), on the screen under the topbar's inset at the HUD scale, its word at
 -- LabelTextSize at that scale (the other discs' UIScale); re-placed when a disc comes or goes and when the viewport
--- does
+-- does. The wheel takes the same scale.
 local EDGE, PRESENCE, SELF = look("EdgeButtons"), look("EdgePresence"), cfg(N.Attr.EdgeSelf)
 local SPACING = {
 	ScreenMargin = cfg(N.Attr.ScreenMargin),
@@ -249,41 +286,22 @@ local SPACING = {
 	ButtonGap = cfg(N.Attr.ButtonGap),
 	RowGap = cfg(N.Attr.RowGap),
 }
-local UNIT, LABEL_H = cfg(N.Attr.Unit), cfg(N.Attr.LabelHeight)
-local hudScale = 1
-local pricedChip: { [number]: boolean } = {} -- the chips showing a price
-
--- chip i's name line, centred alone, or with its price line (LabelHeight, Unit under it, at the HUD scale) when
--- priced, the two centred together
-local function placeName(i: number, priced: boolean)
-	pricedChip[i] = priced
-	local name, price = chips[i].texts[1], prices[i]
-	local below = (UNIT + LABEL_H) * hudScale -- the price line and its gap
-	name.Position = UDim2.new(LABEL_PAD, 0, CENTRED, if priced then -below / 2 else 0)
-	price.Position = UDim2.new(LABEL_PAD, 0, CENTRED + cfg(N.Attr.LabelShare), UNIT * hudScale - below / 2)
-	price.Size = UDim2.new(1 - 2 * LABEL_PAD, 0, 0, LABEL_H * hudScale)
-	HudText.scale(price, hudScale)
-	price.Visible = priced
-end
 
 local function rescale()
 	local camera = workspace.CurrentCamera
 	if camera == nil then
-		warnOnce("no camera, so the wheel's button is scaled for ReferenceHeight")
+		warnOnce("no camera, so the wheel and its button are scaled for ReferenceHeight")
 	end
 	local viewH = if camera ~= nil then camera.ViewportSize.Y else cfg(N.Attr.ReferenceHeight)
 	local s = math.clamp(viewH / cfg(N.Attr.ReferenceHeight), cfg(N.Attr.MinScale), cfg(N.Attr.MaxScale))
-	hudScale = s
-	for i in chips do
-		placeName(i, pricedChip[i] == true)
-	end
+	wheelScale.Scale = s
 	local slot = EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), gui.AbsoluteSize.Y, s, SPACING)
-	button.disc.Visible = slot ~= nil
+	button.Visible = slot ~= nil
 	if slot ~= nil then
-		button.disc.Size = UDim2.fromOffset(slot.size, slot.size)
-		button.disc.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
+		button.Size = UDim2.fromOffset(slot.size, slot.size)
+		button.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
 	end
-	HudText.scale(button.texts[1], s)
+	HudText.scale(button, s)
 end
 for _, c in EdgeSlot.watch(player, PRESENCE, rescale) do
 	keep(c)
@@ -337,14 +355,18 @@ local function playable(slice: Slice): boolean
 	return ProfileState.playable(slice)
 end
 
+-- the page's chips, by slot (a slot with no slice has none), and the wheel the page is drawn on
+local chips: { [number]: Chip } = {}
+local geometry: Wheel.Geometry = E.Wheel
+
 local function refresh()
 	for i, c in chips do
 		local slice = page.slices[i]
-		if slice ~= nil and not playable(slice) then
-			chipLook(c, RING.Disabled)
+		if not playable(slice) then
+			chipState(c, STATE.Unavailable)
 		else
-			local posed = slice ~= nil and slice.pose ~= nil and slice.pose == poses.playing()
-			lit(c, slice ~= nil and (i == hovered or slice == playing or posed))
+			local posed = slice.pose ~= nil and slice.pose == poses.playing()
+			chipState(c, if i == hovered or slice == playing or posed then STATE.Lit else STATE.Rest)
 		end
 	end
 end
@@ -491,27 +513,65 @@ local function bind(character: Model)
 end
 
 -- ---------------------------------------------------------------- the wheel
+-- a slice's icon: a locked shop emote's lock, a pose's, or Kit.Emotes.Icons' by its anim key or default emote (nil,
+-- warned, when Kit names none)
+local function iconOf(slice: Slice, locked: boolean): string?
+	if locked then
+		return E.LockIcon
+	elseif slice.pose ~= nil then
+		return E.PoseIcon
+	end
+	local key = if slice.key ~= nil then slice.key else slice.emote
+	local glyph = if key ~= nil then ICONS[key] else nil
+	if glyph == nil then
+		warnOnce("Kit.Emotes.Icons names no icon for " .. tostring(key) .. ", so its chip shows its name alone")
+	end
+	return glyph
+end
+
+-- the page's spokes, chips and empty slots, drawn afresh in a clear frame on the disc (the old page's goes)
+local content: Frame? = nil
+local function drawSlots()
+	local old = content
+	if old ~= nil then
+		old:Destroy()
+	end
+	table.clear(chips)
+	local g = geometry
+	local frame = square(g.Diameter, 0, 0)
+	frame.ZIndex = 2
+	for k = 1, SLOTS do
+		placeBar(HudLines.rule(nil), Wheel.spoke(k, SLOTS, g.Hub, g.Diameter, E.SpokeInset), HAIRLINE, frame)
+		local x, y = Wheel.slot(k, SLOTS, g.Radius)
+		local slice = page.slices[k]
+		if slice == nil then
+			emptySlot(g, x, y).Parent = frame
+		else
+			-- a locked shop emote: the lock over its price; else its icon over its name
+			local locked = slice.price ~= nil and not playable(slice)
+			local words = if locked then tostring(slice.price) else slice.name
+			local c = chip(g, x, y, iconOf(slice, locked), words)
+			c.root.Parent = frame
+			chips[k] = c
+		end
+	end
+	frame.Parent = disc
+	content = frame
+end
+
 local function showPage()
 	local seated = poses.seated()
 	page = if seated then poses.page() else pages[pageIndex]
-	local n = #page.slices
-	setName(hub, page.group.name)
-	HudText.text(hubPage, if seated then 1 .. "/" .. 1 else pageIndex .. "/" .. #pages)
-	for i, c in chips do
-		local slice = page.slices[i]
-		c.disc.Visible = slice ~= nil
-		if slice ~= nil then
-			local dx, dy = Wheel.direction(i, n)
-			place(c, cfg(N.Attr.ChipShare), dx, dy, cfg(N.Attr.RingShare))
-			setName(c, slice.name)
-			-- a dimmed shop emote: its name over its price; else its name alone, centred
-			local priced = slice.price ~= nil and not playable(slice)
-			placeName(i, priced)
-			if priced then
-				HudText.text(prices[i], ProfileState.price(slice.price))
-			end
-		end
+	if #page.slices > SLOTS then
+		warnOnce("a page holds more slices than Kit.Emotes.MaxSlices, so the wheel shows its first " .. SLOTS)
 	end
+	geometry = if page.group.key == SHOP_PAGE then E.ShopWheel else E.Wheel
+	disc.Size = UDim2.fromOffset(geometry.Diameter, geometry.Diameter)
+	hubButton.Size = UDim2.fromOffset(geometry.Hub, geometry.Hub)
+	HudText.text(hubName, page.group.name)
+	local at, count = if seated then 1 else pageIndex, if seated then 1 else #pages
+	HudText.text(hubPage, string.format(E.PageFormat, at, count))
+	drawSlots()
 	hovered = nil
 	refresh()
 end
@@ -519,7 +579,8 @@ end
 local function setOpen(open: boolean)
 	sheet.Visible = open
 	disc.Visible = open
-	lit(button, open)
+	HudText.ringRole(buttonRing, if open then RING.Lit else RING.Rest)
+	HudText.role(button, if open then ROLE.Primary else ROLE.Secondary)
 	if open then
 		showPage()
 	end
@@ -533,28 +594,30 @@ end
 
 -- whether a pointer position (screen pixels, the GUI's own space) is on the round hub, or in the open button's rectangle
 local function onHub(position: Vector3): boolean
-	local d = hub.disc
-	local centre = d.AbsolutePosition + d.AbsoluteSize / 2
-	return (Vector2.new(position.X, position.Y) - centre).Magnitude <= d.AbsoluteSize.X / 2
+	local centre = hubButton.AbsolutePosition + hubButton.AbsoluteSize / 2
+	return (Vector2.new(position.X, position.Y) - centre).Magnitude <= hubButton.AbsoluteSize.X / 2
 end
 
 local function onButton(position: Vector3): boolean
-	local d = button.disc
-	local at, size = d.AbsolutePosition, d.AbsoluteSize
+	local at, size = button.AbsolutePosition, button.AbsoluteSize
 	return position.X >= at.X and position.X <= at.X + size.X and position.Y >= at.Y and position.Y <= at.Y + size.Y
 end
 
--- the slice under a pointer position, in screen pixels (the GUI's own space, below the topbar's inset)
-local function sliceAt(position: Vector3): number?
-	local size = disc.AbsoluteSize.X
+-- the slot under a pointer position, in screen pixels (the GUI's own space, below the topbar's inset), worked out in
+-- the wheel's own px (the disc's on-screen size over its Diameter is the HUD scale)
+local function slotAt(position: Vector3): number?
+	local perPx = disc.AbsoluteSize.X / geometry.Diameter
+	if perPx <= 0 then
+		return nil
+	end
 	local centre = disc.AbsolutePosition + disc.AbsoluteSize / 2
-	local offset = (Vector2.new(position.X, position.Y) - centre) / size
-	return Wheel.index(offset.X, offset.Y, #page.slices, cfg(N.Attr.HubShare) / 2, 0.5)
+	local dx, dy = (position.X - centre.X) / perPx, (position.Y - centre.Y) / perPx
+	return Wheel.index(dx, dy, SLOTS, geometry.Hub / 2, geometry.Diameter / 2)
 end
 
 keep(sheet.InputChanged:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseMovement then
-		local i = sliceAt(input.Position)
+		local i = slotAt(input.Position)
 		if i ~= hovered then
 			hovered = i
 			refresh()
@@ -571,7 +634,7 @@ keep(sheet.InputBegan:Connect(function(input)
 	if onHub(input.Position) or onButton(input.Position) then
 		return
 	end
-	local i = sliceAt(input.Position)
+	local i = slotAt(input.Position)
 	local slice = if i ~= nil then page.slices[i] else nil
 	-- a pose: played, swapped or stopped (closing the wheel), or refused with a warning (the wheel stays open)
 	if slice ~= nil and slice.pose ~= nil then
@@ -592,7 +655,6 @@ keep(sheet.InputBegan:Connect(function(input)
 	end
 end))
 
-local hubButton, openButton = hub.disc :: TextButton, button.disc :: TextButton
 keep(hubButton.Activated:Connect(function()
 	-- the pose page is the only one while seated: the hub doesn't step it
 	if not poses.seated() then
@@ -600,16 +662,16 @@ keep(hubButton.Activated:Connect(function()
 	end
 	showPage()
 end))
--- over the hub the sheet gets no hover, so the hub clears the slice and lights itself
+-- over the hub the sheet gets no hover, so the hub clears the slot and lifts its own ring
 keep(hubButton.MouseEnter:Connect(function()
 	hovered = nil
 	refresh()
-	lit(hub, true)
+	hubRing.Transparency = HudLook.number(LOOK.HoverRingTransparency)
 end))
 keep(hubButton.MouseLeave:Connect(function()
-	lit(hub, false)
+	hubRing.Transparency = E.HubRingTransparency
 end))
-keep(openButton.Activated:Connect(edge.toggle))
+keep(button.Activated:Connect(edge.toggle))
 
 local KEY = enumItem(Enum.KeyCode, cfg(N.Attr.Key))
 keep(UserInputService.InputBegan:Connect(function(input, processed)
