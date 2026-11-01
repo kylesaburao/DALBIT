@@ -18,6 +18,8 @@
 --                                                   dance's emote
 --   DanceHudRules.isActive(panelOpen, dancing, sticksOn) -> boolean   the disc is lit: its panel open, a dance playing
 --                                                   or glowsticks on
+--   DanceHudRules.switchFix(shown, real) -> boolean?   the value a switch is set back to when it differs from the real
+--                                                   state; nil when they match
 --   DanceHudRules.breathLevel(glowMin, swell) -> number?   the disc's breath (EdgeDisc.level) with the club's swell,
 --                                                   as the halo's glow: the halo's own GlowMin at no swell, 1 at full
 --                                                   swell, held to 0..1; nil (no breath) while either is unknown
@@ -113,6 +115,10 @@ end
 
 function DanceHudRules.isActive(panelOpen: boolean, dancing: boolean, sticksOn: boolean): boolean
 	return panelOpen or dancing or sticksOn
+end
+
+function DanceHudRules.switchFix(shown: boolean, real: boolean): boolean?
+	return if shown ~= real then real else nil
 end
 
 function DanceHudRules.breathLevel(glowMin: number?, swell: number?): number?

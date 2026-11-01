@@ -12,7 +12,9 @@
 --   PlayerNames.AssetPrefix     a Groups attribute's name: AssetPrefix .. the asset's id
 --   PlayerNames.Roblox.<r>      Roblox's own names the scripts find: a player's PlayerGui, a character's Humanoid,
 --                               HumanoidRootPart, Animate and the Humanoid's Animator (Humanoid and PlayerGui are class
---                               names too), the touch controls' TouchGui and JumpButton
+--                               names too), the touch controls' TouchGui and JumpButton, and their thumbstick's
+--                               pieces (the dynamic thumbstick's resting ring ThumbstickStart, the classic one's frame
+--                               ThumbstickFrame)
 --   PlayerNames.Module.<m>      the player system's modules other scripts find by name (in either folder)
 --   PlayerNames.Shared.<s>      the names a player script needs to reach PlaceNames (ReplicatedStorage.DalbitShared's
 --                               PlaceNames), which owns every other Dalbit tree name: its folder (PlaceNames.Shared)
@@ -40,6 +42,8 @@ local PlayerNames = table.freeze({
 		Animate = "Animate",
 		TouchGui = "TouchGui",
 		JumpButton = "JumpButton",
+		ThumbstickStart = "ThumbstickStart",
+		ThumbstickFrame = "ThumbstickFrame",
 	}),
 	Module = table.freeze({
 		-- the names tables

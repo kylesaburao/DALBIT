@@ -1,7 +1,8 @@
 -- Offline tests for the emote wheel's geometry (the pure module studio/player/client/Wheel.luau: the HUD spec's panel
 -- 06 and its calculations section 5), its pages (studio/player/client/EmotePages.luau: only the gestures, no dance) and
 -- Kit.Emotes' wheel values (the two wheels' px against the spec's table, an icon for every wheel slice, every wheel
--- name on one row inside its chip by the offline width estimate, studio/player/tests/text_width.luau). Run from the
+-- name on one row inside its chip by the offline width estimate, studio/player/tests/text_width.luau), the page step
+-- and the page keys, the sheet's layer, and Kit.Display's estimate for a text that can't be measured. Run from the
 -- repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/wheel.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`; kitload loads Kit
@@ -213,8 +214,35 @@ test("the wheel's pages hold only its groups' slices: the gestures, never a danc
 	eq(#EmotePages.split(SLICES, TABS), 3, "the DANCE tabs split apart")
 end)
 
+test("step turns the page on and back, wrapping round both ends", function()
+	eq(EmotePages.step(1, 3, 1), 2, "on from the first")
+	eq(EmotePages.step(3, 3, 1), 1, "on from the last wraps to the first")
+	eq(EmotePages.step(1, 3, -1), 3, "back from the first wraps to the last")
+	eq(EmotePages.step(2, 3, -1), 1, "back from the second")
+	eq(EmotePages.step(1, 1, 1), 1, "one page stays")
+	eq(EmotePages.step(1, 0, -1), 1, "no pages: the first")
+end)
+
 -- ---------------------------------------------------------------- Kit.Emotes
 local E = Kit.Emotes
+
+test("the open wheel's sheet is under every house HUD and the page keys are their own", function()
+	truthy(E.SheetDisplayOrder < Kit.House.HudDisplayOrder, "the sheet under the house HUDs")
+	truthy(E.SheetDisplayOrder > 0, "the sheet over Roblox's default GUIs")
+	eq(E.DisplayOrder, Kit.House.HudDisplayOrder, "the EMOTE disc among the HUDs")
+	truthy(E.PageBackKey ~= E.PageNextKey, "two page keys")
+	truthy(E.PageBackKey ~= E.Key and E.PageNextKey ~= E.Key, "neither is the wheel's own key")
+	truthy(type(E.PageHint) == "string" and #E.PageHint > 0, "a hint's words")
+end)
+
+test("a text estimated when it can't be measured is sized no narrower than the HUD face's mean capital", function()
+	local letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	local mean = TextWidth.width(letters, TextWidth.AT) / (#letters * TextWidth.AT)
+	local estimate = HudLayout.estimateWidth(letters, TextWidth.AT, Kit.Display.TextAdvanceEstimate)
+	truthy(estimate >= TextWidth.width(letters, TextWidth.AT), "the alphabet's estimate at least its measure")
+	truthy(Kit.Display.TextAdvanceEstimate >= mean, "the advance over the mean " .. mean)
+	truthy(Kit.Display.MeasureTries >= 1, "a measure is tried")
+end)
 
 test("Kit.Emotes' wheels are the spec's px and fit their slots", function()
 	eq(E.MaxSlices, SLOTS, "MaxSlices")
