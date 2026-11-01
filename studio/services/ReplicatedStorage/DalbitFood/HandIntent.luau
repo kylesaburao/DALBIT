@@ -16,7 +16,7 @@
 --   HandIntent.press(held, hit) -> Intent        held { kind: Hand.ITEM?, utensil: Hand.UTENSIL? }
 --   HandIntent.release(pouring) -> Intent        the press's end: PourEnd while a pour runs
 --   HandIntent.back(held) -> Intent              a right click
---   HandIntent.toast() -> Intent                 the toast key: raise what you hold
+--   HandIntent.toast() -> Intent                 the Toast act (raise what you hold); the toast key is FoodClient's
 -- An Intent's act is nil for no act (tick: the soft tick for something under the cursor that refused it); its fields are the act's arguments in C2's order:
 -- key, id (an entry, a spot, a glass, a leaf; for a held glass Hand.TARGET.Held's diner's name), pieceId, at (a
 -- landing in the table's frame, the client converts it), cut (0..1), diner.

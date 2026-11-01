@@ -10843,7 +10843,8 @@ Kit.Food = {
 		                 -- second toast for them before it ends
 		-- keys (Enum.KeyCode names): put the held item back; start the toast; the modifier that makes a click a toast
 		DropKey = "R", ToastKey = "T", ToastModifier = "LeftAlt",
-		-- the gestures by act, Kit.Npc.Anim keys, each played once (a player's on their own Animator, seated or not)
+		-- the gestures by act, Kit.Npc.Anim keys, each played once (a player's on their own Animator, seated or not; the
+		-- toast's is an NPC's and the cue's default: a player raises with Kit.Food.Tools.UseAnims' Toast at a house toast)
 		Anims = { place = "TongsPlace", flip = "TongsFlip", take = "TongsPlace", bite = "Eat", sip = "Drink", pour = "PourTwoHanded", toast = "Toast" },
 		AnimFade = Kit.Emotes.FadeTime, -- the emote wheel's blend
 		AnimPriority = "Action",        -- above the sit pose and the walk, as the emotes
