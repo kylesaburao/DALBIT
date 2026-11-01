@@ -1,3 +1,4 @@
+--!strict
 -- The player's values for the clients: ReplicatedStorage.DalbitPlayer.Config (a Configuration) carries one attribute
 -- per Kit.Player entry (SprintScale and the touch sprint disc's, read by Sprint, the client script); its child Settings
 -- one per Kit.Settings.Client entry (read by the panel and the Mixer on the clients), and Settings' child Groups the
@@ -7,11 +8,11 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
+local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit")) :: any
 -- the player system's folder in ReplicatedStorage and the names module in it, by their own names (written once here)
 local FOLDER, NAMES_MODULE = "DalbitPlayer", "SprintNames"
 local folder = ReplicatedStorage:WaitForChild(FOLDER)
-local NAMES = require(folder:WaitForChild(NAMES_MODULE))
+local NAMES = require(folder:WaitForChild(NAMES_MODULE)) :: any
 local S = Kit.Settings
 local C = S.Client
 
