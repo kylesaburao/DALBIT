@@ -4,9 +4,10 @@
 -- model (the pure machine, ReplicatedStorage.DalbitPlayer.Tipsy) and listens to the food runtime's BindableEvents in
 -- ServerStorage.<Kit.Food.Tipsy.Folder>, bound as they appear (that folder's and its children's arrival, no polling):
 --   - DrinkEvent (model, Tipsy.Drink) on every alcoholic sip or swig: Tipsy.feed, the level written when it changes,
---     and one task.delay per model to Tipsy.nextDrop, where Tipsy.tick lowers it and writes again. Each time the drop
---     is timed or cleared, its time goes to the model's Kit.Food.Tipsy.DropAtAttribute (removed with no drop to
---     come), which the drinker's indicator ring drains toward. An event the machine ignores (counted 0) or that isn't
+--     and one task.delay per model to Tipsy.nextDrop (a DecayPeriod on at a reached level, the SettlePeriod on for
+--     shots below TIPSY), where Tipsy.tick lowers it or clears the shots and writes again. Each time the drop is timed
+--     or cleared, its time goes to the model's Kit.Food.Tipsy.DropAtAttribute (removed with no drop to come), which
+--     the drinker's indicator ring drains toward (only from TIPSY up). An event the machine ignores (counted 0) or that isn't
 --     a model and a drink warns;
 --   - ChaserEvent (model): the ChaserRelief animation on the model (Kit.Food.Tipsy.Chaser); the level and the decay
 --     clock are untouched.
