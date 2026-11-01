@@ -25,11 +25,13 @@ local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 
 local folder = script.Parent
+local PlayerNames = require("./PlayerNames")
 local Names = require("./SettingsNames")
 local MixerGraph = require("./MixerGraph")
 local SettingsRules = require("./SettingsRules")
-local settings = folder:WaitForChild(Names.Config.Player):WaitForChild(Names.Config.Settings)
-local groups = settings:WaitForChild(Names.Config.Groups)
+local CONFIG = PlayerNames.Config
+local settings = folder:WaitForChild(CONFIG.Player):WaitForChild(CONFIG.Settings)
+local groups = settings:WaitForChild(CONFIG.Groups)
 local function cfg(name: string): any
 	return settings:GetAttribute(name)
 end
@@ -57,7 +59,7 @@ local ASSET_ID = "^rbxassetid://(%d+)$" -- an AudioPlayer's Asset: its id
 local function inCharacter(inst: Instance): boolean
 	local m = inst:FindFirstAncestorWhichIsA("Model")
 	while m ~= nil do
-		if m:FindFirstChildOfClass(Names.Roblox.Humanoid) ~= nil then
+		if m:FindFirstChildOfClass(PlayerNames.Roblox.Humanoid) ~= nil then
 			return true
 		end
 		m = m:FindFirstAncestorWhichIsA("Model")

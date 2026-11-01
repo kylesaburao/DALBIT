@@ -6,9 +6,9 @@
 -- item. Plan.luau, Kit.luau, Facade.luau, Furniture.luau and Architecture.luau are passed in as source text and
 -- loaded in a shim environment (as joints_test.luau's; Fitout, used only to build the ceiling services, is a
 -- stand-in). Run from the repo root:
---   luau studio/gates/tests/architecture_test.luau -a "$(cat studio/build/Plan.luau)" "$(python3 studio/gates/kit_source.py)" \
---     "$(cat studio/build/Build/Facade.luau)" "$(cat studio/build/Build/Furniture.luau)" \
---     "$(cat studio/build/Build/Architecture.luau)"
+--   python3 studio/gates/luau_bundle.py studio/gates/tests/architecture_test.luau studio/build/Plan.luau kit \
+--     studio/build/Build/Facade.luau studio/build/Build/Furniture.luau \
+--     studio/build/Build/Architecture.luau
 -- Prints one line per check and "ALL PASS" or the failures; errors on a failure.
 local planSrc, kitSrc, facadeSrc, furnitureSrc, archSrc = ...
 assert(planSrc and kitSrc and facadeSrc and furnitureSrc and archSrc,

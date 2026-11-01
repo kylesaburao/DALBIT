@@ -25,6 +25,7 @@
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.DanceClient. Mirror of studio/player/client/DanceClient.luau in the
 -- project folder.
 local EmoteNames = require("./EmoteNames")
+local PlayerNames = require("./PlayerNames")
 local EmotePages = require("./EmotePages")
 
 local ATTR = EmoteNames.Attr
@@ -79,7 +80,7 @@ export type Client = {
 }
 
 local function missing(name: string, kind: string): string
-	return "DanceClient: the published " .. EmoteNames.Config .. " has no " .. kind .. " " .. name
+	return "DanceClient: the published " .. PlayerNames.Config.Emotes .. " has no " .. kind .. " " .. name
 end
 
 function DanceClient.number(get: Get, name: string): number
@@ -138,16 +139,16 @@ end
 local function remoteOf(config: Configuration, name: string): RemoteEvent
 	local found = config:WaitForChild(name)
 	if not found:IsA("RemoteEvent") then
-		error("DanceClient: " .. EmoteNames.Config .. "." .. name .. " is not a RemoteEvent")
+		error("DanceClient: " .. PlayerNames.Config.Emotes .. "." .. name .. " is not a RemoteEvent")
 	end
 	return found
 end
 
 -- the client over the Configuration under folder (the header)
 function DanceClient.open(folder: Instance): Client
-	local found = folder:WaitForChild(EmoteNames.Config)
+	local found = folder:WaitForChild(PlayerNames.Config.Emotes)
 	if not found:IsA("Configuration") then
-		error("DanceClient: " .. folder:GetFullName() .. "." .. EmoteNames.Config .. " is not a Configuration")
+		error("DanceClient: " .. folder:GetFullName() .. "." .. PlayerNames.Config.Emotes .. " is not a Configuration")
 	end
 	local config: Configuration = found
 	local get: Get = function(name: string): unknown
