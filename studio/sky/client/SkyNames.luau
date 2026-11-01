@@ -8,7 +8,7 @@
 --   SkyNames.Module.<m>     -- the sky's modules, by their names in that folder (RainLevel among them)
 --   SkyNames.Inst.<i>       -- instances the sky makes or finds by name: ReplicatedStorage.SkySync, its child
 --                           -- Configurations Rain, Banner, Panel and Drones, Panel's TrackTitles, the GUIs the
---                           -- clients make, a cloud carrier and the drones' folder
+--                           -- clients make, a cloud carrier, the drones' folder and a city screen's SurfaceGui
 --   SkyNames.Attr.<a>       -- SkySync's attributes the server writes (Kit.Atmosphere.Attributes' keys and
 --                           -- Kit.Atmosphere.EventNights' CountAttribute, DarkAttribute and LockAttribute) and the Rain
 --                           -- Configuration's inS and outS (Kit.Atmosphere.Rain's); the drone show's DronesStart and
@@ -20,6 +20,8 @@
 --   SkyNames.Command.<c>    -- each staff chat command (a key of Kit.Atmosphere.Staff.commands, or of
 --                           -- DroneConfig.Commands) and the request it makes
 --   SkyNames.Shape.<s>      -- the drone show's shapes (DroneConfig.Sequence, DroneShow)
+--   SkyNames.Slot.<s>       -- what a city screen's slot shows (ScreenConfig.Rotation, ScreenContent): the time and
+--                           -- the weather, the next event night, the drone show, an ad
 --   SkyNames.CommandPrefix  -- what a TextChatCommand's name starts with: CommandPrefix .. its key
 --   SkyNames.DaySound.<s>   -- a DayNight AudioFader's Kit.Atmosphere.DayNight.sound values: when it plays
 --   SkyNames.Class.<c>      -- Roblox class names the scripts find children by (FindFirstChildOfClass) or ask
@@ -27,8 +29,9 @@
 --   SkyNames.Role.<r>       -- the HudText text roles the sky's screens use (Kit.Display's TextRoles)
 --   SkyNames.Size.<s>   -- the HudText text sizes they use (Kit.Display's <size>TextSize)
 --   SkyNames.Other.<o>      -- other systems' folders and modules the sky finds by name (the build data, the context,
---                           -- the house UI kit, the player's HUD helpers, the sound's playlists and the celebrity
---                           -- visits), until their owners export them
+--                           -- the house UI kit, the player's HUD helpers and the EVENTS tab's words, the sound's
+--                           -- playlists, the celebrity visits, and the clients' copies of the build's data and
+--                           -- names), until their owners export them
 -- A script finds this module by its own name, written once in that script.
 -- ModuleScript at ReplicatedStorage.DalbitSky.SkyNames. Mirror of studio/sky/client/SkyNames.luau in the project
 -- folder.
@@ -51,6 +54,8 @@ SkyNames.Module = table.freeze({
 	DroneConfig = "DroneConfig",
 	DroneShow = "DroneShow",
 	SkyDrones = "SkyDrones",
+	ScreenConfig = "ScreenConfig",
+	ScreenContent = "ScreenContent",
 })
 
 SkyNames.Inst = table.freeze({
@@ -64,6 +69,7 @@ SkyNames.Inst = table.freeze({
 	TeleportFade = "TeleportFade",
 	Cloud = "Cloud",
 	Drones = "Drones",
+	CityScreen = "CityScreen",
 })
 
 SkyNames.Attr = table.freeze({
@@ -139,6 +145,13 @@ SkyNames.Shape = table.freeze({
 	Heart = "Heart",
 })
 
+SkyNames.Slot = table.freeze({
+	Clock = "Clock",
+	Event = "Event",
+	Drones = "Drones",
+	Ad = "Ad",
+})
+
 SkyNames.CommandPrefix = "Dalbit_"
 
 SkyNames.DaySound = table.freeze({
@@ -183,6 +196,9 @@ SkyNames.Other = table.freeze({
 	Playlists = "Playlists",
 	DalbitCeleb = "DalbitCeleb",
 	Celeb = "Celeb",
+	DalbitShared = "DalbitShared",
+	BuildNames = "BuildNames",
+	EventsRules = "EventsRules",
 })
 
 return table.freeze(SkyNames)
