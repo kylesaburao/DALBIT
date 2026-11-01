@@ -30,8 +30,7 @@
 -- character's HumanoidRootPart is in the club (DanceHudLayout.inClub: inside ClubMin..ClubMax and not inside the
 -- vestibule VestibuleMin..VestibuleMax, checked every CheckInterval seconds). In ECLIPSE the tempo follows the music
 -- (DancePlay), the shake slider shows and, while active with the club's Rig streamed in, the disc breathes with the
--- Rig's Swell like the halo's glow (EdgeDisc.level; DanceHudLook, which says when it shows: once EdgeDisc.level
--- applies while lit, b3).
+-- Rig's Swell like the halo's glow (EdgeDisc.level; DanceHudLook).
 -- Place: the disc DANCE (EdgeName; an EdgeDisc) at its place among the right-edge discs, from ReplicatedStorage.DalbitPlayer.EdgeSlot
 -- as every edge disc is placed (Kit.Display.EdgeButtons, the discs present by Kit.Display.EdgePresence; DANCE is always
 -- present), re-placed when the screen, the panel, the head, the body's content or a disc's presence changes; its panel

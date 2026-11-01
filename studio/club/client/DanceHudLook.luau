@@ -12,9 +12,8 @@
 -- The disc's breath (brief 27): while active, in ECLIPSE (the InClubAttribute) and with the club's Rig streamed in
 -- (the Model named Rig under Workspace.Dalbit.Building holding the ClubRig script; it streams in and out whole), the
 -- Rig's Swell drives EdgeDisc.level as the halo's glow does (DanceHudRules.breathLevel, from the ClubRig script's own
--- GlowMin), on each change of the Swell attribute (no per-frame callback); otherwise EdgeDisc.level is nil. The disc
--- breathes only once EdgeDisc.level applies while lit (b3): EdgeDisc drives the level only where a motion would run,
--- and an active disc is lit.
+-- GlowMin), on each change of the Swell attribute (no per-frame callback): the lit violet ring and its glow rise and
+-- fall with it (EdgeDisc.level while lit); otherwise EdgeDisc.level is nil.
 --
 --   DanceHudLook.new(env) -> Look   env: { player, config, view, state, tabs, randomChoices(), throwReady() }
 --   look.refresh()                  every chip (placed: DanceHudView.placeChips), tab, control and the disc by the
