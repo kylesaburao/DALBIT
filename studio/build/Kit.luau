@@ -6380,7 +6380,12 @@ Kit.Emotes = {
 	EmptyDashes = 28, -- an empty slot's dashed ring: this many short arcs, RingWidth thick, in Led at
 	EmptyDashShare = 0.6, -- Kit.Display's RuleTransparency, each this share of its step round the ring
 	ChipIconGap = 6, -- px between a chip's line icon and its name (or a locked emote's price) under it
-	ChipLabelInset = 8, -- px from each side of a chip to its name's box, whose words wrap inside it
+	ChipLabelInset = 8, -- px from each side of a chip to its name's box: the name stands on one row inside it
+	-- a chip's name never wraps and is never cut: at Kit.Display.LabelTextSize, or shrunk just enough (a whole px) to
+	-- fit its box (HudLayout.fitText), never below this (px): the size at which the longest names on the wheel's pages
+	-- (CHEERS TO ALL in the MOON page's chip, ARM OVER BACK in the POSES page's) fit by the offline width estimate
+	-- (studio/player/tests/wheel.luau)
+	ChipNameMinTextSize = 7,
 	HubLineGap = 4, -- px between the hub's page name and its page counter under it
 	HubFillTransparency = 0.5, -- the hub's face: Kit.Display's PlateSolid at this transparency, darker than the disc
 	HubRingTransparency = 0.7, -- its ring, RingWidth wide in Led (the hovered hub's: Kit.Display's HoverRingTransparency)

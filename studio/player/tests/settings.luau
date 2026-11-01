@@ -1,5 +1,6 @@
 -- Offline tests for the player settings (phase 5q: the pure modules studio/player/client/SettingsRules.luau with the
--- server's change and save scheduler,
+-- server's change and save scheduler and the panel's place beside the gear (its gap, and the gear's hover label kept off
+-- it, studio/player/client/EdgeDiscRules.luau),
 -- studio/player/client/MixerGraph.luau and studio/player/client/SettingsNames.luau). Run from the repo root:
 --     luau studio/player/tests/settings.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The settings'
@@ -9,6 +10,10 @@ local SettingsRules = require("../client/SettingsRules")
 local EdgeSlot = require("../client/EdgeSlot")
 local MixerGraph = require("../client/MixerGraph")
 local SettingsNames = require("../client/SettingsNames")
+local EdgeDiscRules = require("../client/EdgeDiscRules")
+local HudLayout = require("../client/HudLayout")
+local HudNames = require("../client/HudNames")
+local TextWidth = require("./text_width")
 
 local passed, failed = 0, {}
 
@@ -131,7 +136,11 @@ test("left-handed: a toggle with its own label, off by default, stored and read 
 	truthy(SettingsRules.labelOf(r, "Music") == "MUSIC", "the others keep their names' words")
 	local ok, v = SettingsRules.check(r, "LeftHanded", true)
 	truthy(ok and v == true, "may be switched on")
-	local stored = SettingsRules.encode(r, { Music = 1, Ambience = 1, Effects = 1, ReduceMotion = false, LeftHanded = true }, VERSION)
+	local stored = SettingsRules.encode(
+		r,
+		{ Music = 1, Ambience = 1, Effects = 1, ReduceMotion = false, LeftHanded = true },
+		VERSION
+	)
 	truthy(stored.leftHanded == true, "stored as leftHanded")
 	truthy(SettingsRules.decode(r, stored, VERSION).LeftHanded == true, "read back")
 	-- a stored table from before the setting: the default
@@ -227,12 +236,19 @@ end)
 -- The gear's place is EdgeSlot's (studio/player/tests/edge.luau proves it, on Kit's own values); here the panel
 -- beside it, on the tests' own copy of the dance HUD's sizes (Kit.ClubLife.Client) and the edge discs' order
 -- (Kit.Display.EdgeButtons).
-local P = { ReferenceHeight = 720, MinScale = 0.7, MaxScale = 1.4, ScreenMargin = 16, ButtonSize = 64, ButtonGap = 16,
-	RowGap = 8 }
+local P = {
+	ReferenceHeight = 720,
+	MinScale = 0.7,
+	MaxScale = 1.4,
+	ScreenMargin = 16,
+	ButtonSize = 64,
+	ButtonGap = 16,
+	RowGap = 8,
+}
 local EDGE = "Settings,Staff,Dance,Emote,Moon,Photo"
 -- screens: width, height and the topbar's inset (landscape phones and tablets, desktops)
-local SCREENS = { { 667, 375, 58 }, { 640, 360, 58 }, { 844, 390, 58 }, { 1024, 768, 58 }, { 1920, 1080, 58 },
-	{ 1366, 768, 36 } }
+local SCREENS =
+	{ { 667, 375, 58 }, { 640, 360, 58 }, { 844, 390, 58 }, { 1024, 768, 58 }, { 1920, 1080, 58 }, { 1366, 768, 36 } }
 local PANEL_H = 400 -- the tests' own: a panel's content height (px at ReferenceHeight), taller than a phone's screen
 
 test("panel: beside the gear and on screen", function()
@@ -247,6 +263,50 @@ test("panel: beside the gear and on screen", function()
 			truthy(pRight <= right - size and top >= 0 and top + ph <= h, "the panel beside it, on screen at " .. where)
 		end
 	end
+end)
+
+-- the spec's gap between a disc and its panel (panel 03: "a 16 px gap", calculations section 4), between the two as
+-- drawn; the tests' own copy of Kit.Display's RingWidth (the panel's edge line and the disc's ring, each drawn outside
+-- its frame), PanelWidth, PanelPadding and RowGap (the hover label's gap from its disc)
+local SPEC_GAP, RING_WIDTH, PANEL_W, PANEL_PAD = 16, 2, 240, 20
+local LINES = 2 * RING_WIDTH
+
+test("panel: the spec's gap from the gear between the panel's edge line and the gear's ring as drawn", function()
+	truthy(P.ButtonGap == SPEC_GAP, "ButtonGap is the spec's gap")
+	for _, screen in SCREENS do
+		local w, h = screen[1], screen[2] - screen[3]
+		local s = SettingsRules.scale(screen[2], P)
+		for _, staff in { true, false } do
+			local slot = EdgeSlot.place(EDGE, "Settings", { Staff = staff, Dance = true }, h, s, P) :: EdgeSlot.Slot
+			local right, centre, size = w - slot.inset, h / 2 - slot.rise, slot.size
+			local pRight = SettingsRules.panel(right, centre, size, PANEL_H * s, h, s, P, LINES)
+			-- the panel's line ends RING_WIDTH outside its frame, the gear's ring starts RING_WIDTH outside its own
+			local drawn = (right - size - RING_WIDTH * s) - (pRight + RING_WIDTH * s)
+			near(drawn, SPEC_GAP * s, "the gap as drawn at " .. w .. "x" .. screen[2])
+		end
+	end
+	local plain = SettingsRules.panel(1000, 300, 64, 200, 600, 1, P)
+	near(plain, 1000 - 64 - P.ButtonGap, "no lines: the frames ButtonGap apart (the other panels' call)")
+end)
+
+test("panel: the gear's hover label would cross the open panel's controls, so the lit gear shows none", function()
+	local w, h = 1920, 1080 - 58 -- the tests' own: a desktop under the topbar's inset
+	local s = SettingsRules.scale(1080, P)
+	local slot = EdgeSlot.place(EDGE, "Settings", { Staff = true, Dance = true }, h, s, P) :: EdgeSlot.Slot
+	local right, centre, size = w - slot.inset, h / 2 - slot.rise, slot.size
+	local pRight, top, ph = SettingsRules.panel(right, centre, size, PANEL_H * s, h, s, P, LINES)
+	-- the controls' column: PanelPadding inside the panel's sides, the panel's full height
+	local colLeft, colRight = pRight - (PANEL_W - PANEL_PAD) * s, pRight - PANEL_PAD * s
+	-- the label: its right edge RowGap left of the gear, centred on it, at least its words wide (SETTINGS)
+	local labelRight = right - HudLayout.hoverLabel(size, P.RowGap * s)
+	local labelLeft = labelRight - TextWidth.width("Settings", TextWidth.AT) * s
+	local crosses = labelLeft < colRight and labelRight > colLeft and centre > top and centre < top + ph
+	truthy(crosses, "shown, the label would stand over the panel's controls")
+	for _, motion in { HudNames.Motion.Still, HudNames.Motion.Breathe } do
+		local look = EdgeDiscRules.look(HudNames.State.Lit, true, motion, false)
+		truthy(look.label == false, "the lit (open) gear under the mouse shows no label")
+	end
+	truthy(EdgeDiscRules.look(HudNames.State.Rest, true, HudNames.Motion.Still, false).label, "closed: it shows")
 end)
 
 test("panel: cut short (and scrolling) only when its content is taller than the screen's margins allow", function()
@@ -302,8 +362,13 @@ end)
 local function mock()
 	local made = { faders = {}, wires = {} }
 	local K = MixerGraph.KIND
-	local KIND = { AudioPlayer = K.Player, AudioEmitter = K.Output, AudioDeviceOutput = K.Output,
-		AudioFader = K.Node, AudioFilter = K.Node }
+	local KIND = {
+		AudioPlayer = K.Player,
+		AudioEmitter = K.Output,
+		AudioDeviceOutput = K.Output,
+		AudioFader = K.Node,
+		AudioFilter = K.Node,
+	}
 	local api = {
 		kind = function(inst)
 			return KIND[inst.class] or K.Other
@@ -361,8 +426,8 @@ test("mixer: a zone chain (player, filter, fader, many emitters) gets one fader 
 	local e1, e2, e3 = inst("AudioEmitter"), inst("AudioEmitter"), inst("AudioEmitter")
 	local analyzer = inst("AudioAnalyzer")
 	-- the emitter wires arrive first (the order streaming may give), then the chain
-	local ws = { wire(fader, e1), wire(fader, e2), wire(p, analyzer), wire(p, filter), wire(filter, fader),
-		wire(fader, e3) }
+	local ws =
+		{ wire(fader, e1), wire(fader, e2), wire(p, analyzer), wire(p, filter), wire(filter, fader), wire(fader, e3) }
 	for _, w in ws do
 		g:consider(w)
 	end
@@ -457,7 +522,10 @@ test("mixer: waits for streamed ends and chains, leaves foreign chains and other
 	local a, b = inst("AudioFader"), inst("AudioFader")
 	g:consider(wire(a, b))
 	g:consider(wire(b, a))
-	truthy(g:consider(wire(a, inst("AudioEmitter"))) == MixerGraph.RESULT.Skip, "a loop with no player ends, left alone")
+	truthy(
+		g:consider(wire(a, inst("AudioEmitter"))) == MixerGraph.RESULT.Skip,
+		"a loop with no player ends, left alone"
+	)
 end)
 
 -- every name a non-empty string, every table frozen

@@ -272,6 +272,9 @@ end
 -- centred on the gear, moved to stay inside those margins. The fourth value is whether the margins cut the panel short of
 -- its content, the one case its list scrolls and shows a scroll bar (a canvas a rounded pixel taller than the window
 -- would otherwise draw one, flush inside the panel's edge line).
+-- `lines` (optional, px at ReferenceHeight, 0 when nil): the lines drawn outside the two frames between them (a
+-- UIStroke round a border draws outside it: the panel's edge line and the disc's ring), added to the frames' gap so
+-- ButtonGap stands between the lines as drawn, the spec's gap between a disc and its panel (panel 03: 16 px).
 function SettingsRules.panel(
 	gearRight: number,
 	gearCentre: number,
@@ -279,12 +282,14 @@ function SettingsRules.panel(
 	contentH: number,
 	screenH: number,
 	s: number,
-	p: Sizes
+	p: Sizes,
+	lines: number?
 ): (number, number, number, boolean)
 	local margin = p.ScreenMargin * s
 	local h = math.min(contentH, screenH - 2 * margin)
 	local top = math.max(margin, math.min(gearCentre - h / 2, screenH - margin - h))
-	return gearRight - size - p.ButtonGap * s, top, h, h < contentH
+	local gap = p.ButtonGap + (if lines ~= nil then lines else 0)
+	return gearRight - size - gap * s, top, h, h < contentH
 end
 
 -- A drawn gear inside a circle `size` across (GUI units, from the gear's centre; the settings disc draws HudIcons' gear

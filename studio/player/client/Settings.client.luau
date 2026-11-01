@@ -8,12 +8,14 @@
 -- Place: the edge discs' form (ButtonSize), at its step among the right-edge discs this player has (Kit.Display.
 -- EdgeButtons, the column centred on the edge's middle, the discs present by Kit.Display.EdgePresence; EdgeSlot.place):
 -- first in the list, so lowest in the column, clear of the lift HUD on the left. The panel (PanelWidth, a glass plate
--- in the Panel plate role) stands beside it, centred on it inside the screen's margins, and scrolls when the screen is
--- shorter than it, so on a phone every control stays in reach. Everything at the house HUDs' scale (its share of
--- ReferenceHeight by the viewport's height).
+-- in the Panel plate role) stands beside it, ButtonGap clear of it between the panel's edge line and the disc's ring as
+-- drawn (SettingsRules.panel with both RingWidth lines, which draw outside their frames), centred on it inside the
+-- screen's margins, and scrolls when the screen is shorter than it, so on a phone every control stays in reach.
+-- Everything at the house HUDs' scale (its share of ReferenceHeight by the viewport's height).
 -- Values and sizes: ReplicatedStorage.DalbitPlayer.Config.Settings (Kit.Settings.Client, with Kit.Display's spacing
 -- system copied in); the look: ReplicatedStorage.DalbitDisplay (Kit.Display) through HudText, HudLook and the
--- components; the disc is an EdgeDisc (HudIcons' gear, its hover label Title), sized in screen px by its place.
+-- components; the disc is an EdgeDisc (HudIcons' gear, its hover label Title, which it hides while the panel is open:
+-- EdgeDiscRules.look), sized in screen px by its place.
 -- State: the server sets the player attributes Prefix .. name once it has loaded them; until then the disc is
 -- Unavailable (dimmed, no press) and a control moved meanwhile goes back. Then a change applies here at once (the
 -- attribute set locally, which the Mixer, LiftClient, ClubShake and ClubRig read) and goes to the server through the
@@ -296,7 +298,8 @@ local function place()
 	disc.root.Size = UDim2.fromOffset(size, size)
 	-- the list as tall as its content and its padding, at most the screen less its margins
 	local content = layout.AbsoluteContentSize.Y + 2 * panelPad * s
-	local pRight, top, h, cut = SettingsRules.panel(right, centre, size, content, screen.Y, s, P)
+	-- the panel's edge line and the disc's ring, each RingWidth, draw outside their frames
+	local pRight, top, h, cut = SettingsRules.panel(right, centre, size, content, screen.Y, s, P, 2 * stroke)
 	panel.Position = UDim2.fromOffset(pRight, top)
 	scale.Scale = s
 	list.Size = UDim2.new(1, 0, 0, h / s)
