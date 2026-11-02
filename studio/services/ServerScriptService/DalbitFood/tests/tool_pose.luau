@@ -10,6 +10,7 @@ local twSrc = ...
 assert(twSrc ~= nil, "pass ToolWorld.luau's source (see the header)")
 
 local PourRules = require("../PourRules")
+local ToolFlip = require("../ToolFlip")
 local Stage = require("./wrap_stage")
 
 local passed, failed = 0, {}
@@ -70,6 +71,7 @@ local warnings = {}
 local ToolWorld = Stage.load(twSrc, "ToolWorld", {
 	["./CarriedItems"] = {},
 	["./PourRules"] = PourRules,
+	["./ToolFlip"] = ToolFlip,
 	["./ToolStore"] = {},
 }, { game = game, Enum = Enum }, warnings)
 
