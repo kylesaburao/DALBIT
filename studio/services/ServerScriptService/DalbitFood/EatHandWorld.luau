@@ -5,7 +5,8 @@
 --
 --   EatHandWorld.install(world, m)   adds actor, entryOf, liftFacts, nearestFree, spotInfo, standing, landing, holdTool,
 --       holdCarried (an entry carried whole on the utensil: Held, its holder EatHeldModel's, the morsel on it),
---       mintPiece, pieceOf, isHeld, moveEntry, settingKey, layEntry, setHand, positionOf and distanceTo (EatHand.HandWorld),
+--       mintPiece (the frozen Piece entry laid, then held; nil, its entry gone again and warned, when no held copy can be
+--       made), pieceOf, isHeld, moveEntry, settingKey, layEntry, setHand, positionOf and distanceTo (EatHand.HandWorld),
 --       and tablesFolder(key) -> Folder? (Tables/<key>, made when missing; the carried tools lay there); m: { V (Kit.Food.Eat),
 --       A (Kit.Food.Detail.Attr), Kit, Tables, Grill, TableItems, Hand, Spots, FoodModels }
 --   EatHandWorld.LAID                 what a lay becomes, by its Hand.ITEM kind: { recipe, carried, classed }
@@ -90,6 +91,13 @@ function EatHandWorld.install(world: any, m: any)
 	local layNames: LayNames =
 		{ A = A, spot = SA.Spot, item = Hand.ENTRY.Item, sideClass = Kit.Food.Table.SideGrillClass }
 	local Players = game:GetService("Players")
+	local warned: { [string]: boolean } = {}
+	local function warnOnce(reason: string, message: string)
+		if warned[reason] == nil then
+			warned[reason] = true
+			warn("EatHandWorld: " .. message)
+		end
+	end
 
 	local function foodFolder(name: string, key: string): Inst?
 		local root = workspace:FindFirstChild(V.WorkspaceFolder)
@@ -225,13 +233,22 @@ function EatHandWorld.install(world: any, m: any)
 		local plane = Tables.plane(key)
 		local folder = if plane ~= nil then tablesFolder(key) else nil
 		if folder == nil then
-			warn("EatHandWorld: no table folder or grill plane at " .. key .. "; the lifted piece is lost")
+			warnOnce("mintFolder" .. key, "no table folder or grill plane at " .. key .. "; the lifted piece goes back")
 			return nil
 		end
 		local attrs = Grill.encode(piece)
 		attrs[A.FoodKind], attrs[A.FoodItem], attrs[A.Seed] = V.Piece, piece.cut, piece.id
 		local entry = TableItems.add(folder, RECIPE.Piece, plane, attrs)
-		return world.hold(char, entry)
+		local inHand = world.hold(char, entry)
+		if inHand == nil then
+			-- no held copy (no hand, or the copy failed): the entry goes, so nothing frozen lies at the grill's centre
+			warnOnce(
+				"mintHold" .. key,
+				"the held copy of a lifted " .. tostring(piece.cut) .. " at " .. key .. " failed; it goes back"
+			)
+			TableItems.remove(entry)
+		end
+		return inHand
 	end
 
 	function world.pieceOf(entry: Inst): any

@@ -11,7 +11,9 @@
 --       attributes clear, its bites left too), ctx.stow(char) (a carried tool put away, brief 37: each ctx.onRelease
 --       hook, then the character's attributes clear; the item does not go back, its model stays the caller's),
 --       ctx.mayHold(char, kind) -> ok, why? (each ctx.gates rule on a Hand.ITEM kind about to go into the hand, before
---       anything is lifted: the tools' carry limit), ctx.gesture(char, act) (an NPC's gesture), ctx.limiter
+--       anything is lifted: the tools' carry limit), ctx.settle(char) (each ctx.onSettle hook on the held record, as
+--       the hand ends without a place: standing, death, leaving; EatHand's puts a piece lifted off a grill back on it,
+--       before ctx.finish), ctx.gesture(char, act) (an NPC's gesture), ctx.limiter
 --   EatHold.pick(ctx, char, model, forced?) -> ok, why?   picks up a dish's food (HeldKind Food), a glass or a bottle;
 --       forced skips the rate limit (an NPC's pick-up for a toast)
 --   EatHold.acts(ctx) -> HoldActs   { pick, drop, forget, heldOf, seatInfo, onAct }, Eat's API for them
@@ -128,8 +130,10 @@ export type Ctx = {
 	listeners: { Listener },
 	onHold: { HoldHook },
 	onRelease: { HoldHook },
+	onSettle: { HoldHook },
 	gates: { Gate },
 	hold: (char: Diner, rec: HeldRecord) -> (),
+	settle: (char: Diner) -> (),
 	stow: (char: Diner) -> (),
 	mayHold: (char: Diner, kind: string) -> (boolean, string?),
 	emit: (char: Diner, act: string, item: string?) -> (),
@@ -160,6 +164,7 @@ function EatHold.new(world: HoldWorld, cfg: Cfg, Interact: InteractRules): Ctx
 	local listeners: { Listener } = {}
 	local onHold: { HoldHook } = {}
 	local onRelease: { HoldHook } = {}
+	local onSettle: { HoldHook } = {}
 	local gates: { Gate } = {}
 	local limiter = Interact.limiter(cfg.Gaps)
 
@@ -227,6 +232,17 @@ function EatHold.new(world: HoldWorld, cfg: Cfg, Interact: InteractRules): Ctx
 		emptied(char)
 	end
 
+	-- the hand ends without a place (standing, death, leaving): each settle hook on the record still in hand
+	local function settle(char: Diner)
+		local rec = held[char]
+		if rec == nil then
+			return
+		end
+		for _, fn in onSettle do
+			fn(char, rec)
+		end
+	end
+
 	-- a carried tool put away: out of the hand without going back anywhere (ToolHold keeps its model)
 	local function stow(char: Diner)
 		takeOut(char)
@@ -271,8 +287,10 @@ function EatHold.new(world: HoldWorld, cfg: Cfg, Interact: InteractRules): Ctx
 		listeners = listeners,
 		onHold = onHold,
 		onRelease = onRelease,
+		onSettle = onSettle,
 		gates = gates,
 		hold = hold,
+		settle = settle,
 		stow = stow,
 		mayHold = mayHold,
 		emit = emit,
@@ -327,6 +345,7 @@ function EatHold.acts(ctx: Ctx): HoldActs
 	-- the character is going (death, respawn, leaving, an NPC removed): its item goes back, with no rate limit
 	local function forget(char: Diner)
 		if held[char] ~= nil then
+			ctx.settle(char)
 			ctx.finish(char)
 		end
 		ctx.limiter.forget(char)

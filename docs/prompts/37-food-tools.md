@@ -327,6 +327,8 @@ differ.
      pour access rules, as well as into a diner's held-out glass (answer 148).
 152. **A part-full bottle tool is put back like any tool** (the user, 2026-11-01): a click on a free drink spot of the
      player's own table sets it down (answer 18); a full spot does nothing (answer 140).
+153. **A dropped part-full bottle tool spills and is gone** (the user, 2026-11-01): nothing is left on the floor,
+     matching answer 149; answer 50's empty vessel to TAKE applies to glasses only.
 
 ## Items
 

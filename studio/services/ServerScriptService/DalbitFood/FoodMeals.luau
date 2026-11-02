@@ -40,10 +40,15 @@
 --       (no meal, or nothing served yet): the profile pays a toast's MOON only during such a meal (ToastDone's meals)
 --   openAt(player, key, tables?) -> { player, table, seated }   the open items at the table `key` (MenuData's Open;
 --       brief 22 item 46): what the table holds, the items of every player's orders there still in progress plus the
---       delivered items on it not yet finished or cleared (TableHolds.count over Tables/<key>'s entries), the player's
---       (their orders, the entries carrying their Owner) and the table's; and its seated diners, at an Open table
+--       delivered items on it not yet finished or cleared (TableHolds.count over Tables/<key>'s entries; a gift's,
+--       GiftFrom set, left out), the player's (their orders, the entries carrying their Owner) and the table's; and its
+--       diners: those seated there and the
+--       players whose place there holds while they are away from it (Setting.placeOf), at an Open table
 --       Kit.Food.Open.CapDiners (so its TABLE cap is one diner's); `tables` caches the table's count per key within
 --       one pass
+--   giftsAt(key) -> number      the table's unfinished gifts (F1-02): its gift tickets in the kitchen
+--       (TableHolds.giftsInFlight) and its laid gift entries not finished (TableHolds.gifts); FoodHooks.sendGift holds
+--       a table to Kit.Food.Menu.GiftMaxOpen of them
 --   joined(player)              watches the player's characters' SipAt for the meal's bites and sips
 --   served(tray)                a player's delivered tray counts toward their tab when laid at its table, else their
 --       meal wherever it was laid
@@ -98,6 +103,7 @@ export type FoodMeals = {
 	step: (t: number) -> Says,
 	endMeal: (player: Inst) -> (),
 	openAt: (player: Inst, key: string, tables: { [string]: number }?) -> Open,
+	giftsAt: (key: string) -> number,
 	joined: (player: Inst) -> (),
 	served: (tray: any) -> (),
 	noteChef: (actor: any, grilled: number, burnt: number) -> boolean,
@@ -285,8 +291,8 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		free = { [EatNames.KIND.Bottle] = true },
 		per = { [FoodNames.KIND.Banchan] = T.BanchanPer },
 	}
-	-- the delivered items on the table `key` (item 46): the player's and every one
-	local function heldAt(player: Inst, key: string): (number, number)
+	-- the delivered entries on the table `key` as TableHolds records (a gift's: GiftFrom set)
+	local function heldOf(key: string): { TableHolds.Held }
 		local A, levels = Kit.Food.Detail.Attr, Kit.Food.Models.Levels
 		local held = {}
 		for _, entry in m.TableItems.entries(world.tablesRoot:FindFirstChild(key)) do
@@ -296,6 +302,7 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 				item = if type(item) == "string" then item else nil,
 				kind = if type(kind) == "string" then kind else nil,
 				owner = if type(owner) == "number" then owner else nil,
+				gift = entry:GetAttribute(A.GiftFrom) ~= nil,
 				finished = FoodRules.finished(
 					entry:GetAttribute(A.Level),
 					entry:GetAttribute(A.Fill),
@@ -304,7 +311,33 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 				),
 			})
 		end
-		return TableHolds.count(held, player.UserId, holdsCfg)
+		return held
+	end
+
+	-- the delivered items on the table `key` (item 46): the player's and every one (gifts left out)
+	local function heldAt(player: Inst, key: string): (number, number)
+		return TableHolds.count(heldOf(key), player.UserId, holdsCfg)
+	end
+
+	-- the table's unfinished gifts: on their way (the kitchen's gift tickets there) and laid, not finished
+	local function giftsAt(key: string): number
+		local kitchen = FoodBus.kitchen
+		local inFlight = if kitchen ~= nil
+			then TableHolds.giftsInFlight(kitchen.tickets, key, FoodNames.GIFT.OwnerPrefix)
+			else 0
+		return inFlight + TableHolds.gifts(heldOf(key), holdsCfg)
+	end
+
+	-- the players whose place at the table `key` holds while they are not seated there (standing away within its hold,
+	-- or in another table's chair): diners for its TABLE cap beside the seated ones, a seated owner counted once
+	local function awayAt(key: string): number
+		local n = 0
+		for _, other in Players:GetPlayers() do
+			if Setting.placeOf(other) == key and (world.seatOf(other)) ~= key then
+				n += 1
+			end
+		end
+		return n
 	end
 
 	local function openAt(player: Inst, key: string, tables: { [string]: number }?): Open
@@ -325,7 +358,7 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		end
 		local seated = if Tables.classOf(key) == Kit.Food.Table.Class.Open
 			then Kit.Food.Open.CapDiners
-			else #world.occupiedSeats(key)
+			else #world.occupiedSeats(key) + awayAt(key)
 		return { player = mine, table = all :: number, seated = seated }
 	end
 
@@ -650,6 +683,7 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		step = step,
 		endMeal = endMeal,
 		openAt = openAt,
+		giftsAt = giftsAt,
 		joined = joined,
 		served = served,
 		noteChef = noteChef,
