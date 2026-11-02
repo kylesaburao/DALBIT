@@ -572,6 +572,36 @@ test("grill: a cooked piece goes back on the grill; scrap: food goes into the sc
 	eq(select(2, toolsOf(w).scrap(me, KEY, "Scrap_1", nil)), R.Spot, "a drink is no scrap")
 end)
 
+-- a cooked piece lifted off the grill whose carry fails (CarriedItems.carry nil) goes back on the grill where it lay,
+-- else (the grill full) its frozen entry goes, warned: never left unheld with no grill record
+test("a grill-lifted piece whose carry fails goes back on the grill, its frozen entry gone", function()
+	local w = newWorld()
+	local me = player("a")
+	local p = w.piece(7, { done = true })
+	w.carryFails = true
+	w.api.handPick(me, KEY, "x", "7")
+	local minted = w.entries[#w.entries]
+	eq(minted.attrs.Frozen, true, "the lift minted its frozen entry")
+	eq(carried(w, me), nil, "nothing carried")
+	eq(w.pieces[7], p, "back on the grill")
+	eq(minted.gone, true, "its frozen entry went")
+	eq(me.HeldKind, nil, "the hand is empty")
+end)
+
+test("a grill-lifted piece whose carry fails, the grill since full, has its frozen entry removed", function()
+	local w = newWorld()
+	local me = player("a")
+	w.piece(7, { done = true })
+	w.carryFails = true
+	w.used = w.slots -- no room left on the grill by the time it goes back
+	w.api.handPick(me, KEY, "x", "7")
+	local minted = w.entries[#w.entries]
+	eq(minted.attrs.Frozen, true, "the lift minted its frozen entry")
+	eq(carried(w, me), nil, "nothing carried")
+	eq(w.pieces[7], nil, "no room on the grill")
+	eq(minted.gone, true, "its frozen entry went")
+end)
+
 test("leaving takes every carried entry and Tool (drops: tests/tool_drops.luau)", function()
 	local w = newWorld()
 	local me = player("a")
