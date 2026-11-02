@@ -323,6 +323,10 @@ differ.
 150. **Bottle tools work like glasses:** they come with the player when they stand, count toward the 10 (answer 4), and
      T raises them for the toast. Answers 24 (bottles go back on standing) and 61 (one thing at a time, for these
      bottles) no longer apply to them; their hand-held bottle paths are removed for these two recipes, not left live.
+151. **A bottle tool clicked on a glass on the player's own table pours into it** (the user, 2026-11-01), with today's
+     pour access rules, as well as into a diner's held-out glass (answer 148).
+152. **A part-full bottle tool is put back like any tool** (the user, 2026-11-01): a click on a free drink spot of the
+     player's own table sets it down (answer 18); a full spot does nothing (answer 140).
 
 ## Items
 
