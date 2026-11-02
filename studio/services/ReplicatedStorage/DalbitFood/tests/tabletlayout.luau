@@ -1,6 +1,8 @@
 --!strict
 -- Offline tests for where the table tablet's screen parts stand (ReplicatedStorage/DalbitFood/TabletLayout.luau; brief
--- 36 panel 12) with the content model (TabletScreen.content). Run from the repo root:
+-- 36 panel 12) with the content model (TabletScreen.content), and how the layout lies on the screen part's Top face
+-- (TabletLayout.topFace and toFace: along the face's long side, its frame the face less its inset). Run from the repo
+-- root:
 --     luau studio/services/ReplicatedStorage/DalbitFood/tests/tabletlayout.luau
 -- The sizes and words are the tests' own (not Kit's), so the expectations don't move when Kit is tuned. It prints one
 -- line per test and ends with the totals; it exits with an error when a test fails.
@@ -128,6 +130,68 @@ test("place OnItsWay: the glyph beside the message and the order line", function
 	eq(by.Message.x, 35, "message beside the glyph")
 	eq(by.Sub.y, by.Message.y + 20, "line under the message")
 end)
+
+-- within a hair: the quarter turn goes through cos and sin
+local function near(actual: number, expected: number, what: string)
+	if math.abs(actual - expected) > 1e-9 then
+		error(string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)), 2)
+	end
+end
+
+test("sizes: the edge is the frame's inset, its ring and its padding; the rows and the button from Display", function()
+	local T = { FrameInset = 4, FramePadding = 3, Gap = 5, MessageHeight = 15, FigureHeight = 40 }
+	local D = { RingWidth = 2, LabelHeight = 10, RowActionWidth = 80, ChipHeight = 30 }
+	local got = TabletLayout.sizes(T, D, 20)
+	eq(got.frameInset, 4, "frame inset")
+	eq(got.edge, 4 + 2 + 3, "edge")
+	eq(got.glyph, 20, "glyph")
+	eq(got.buttonW, 80, "button width")
+	eq(got.figureH, 40, "figure row")
+	eq(TabletLayout.sizes(T, D, nil).glyph, nil, "no glyph")
+end)
+
+test("TOP_FACE: across the canvas is local -Z, down it local +X, so the picture faces the part's +Y", function()
+	local r, d = TabletLayout.TOP_FACE.right, TabletLayout.TOP_FACE.down
+	-- an upright picture's normal toward its viewer is its right crossed with its up (up: the canvas's -down)
+	local ux, uz = -d.x, -d.z
+	local rx, rz = r.x, r.z
+	-- both lie in the face (no Y), so the cross product is all Y
+	near(rz * ux - rx * uz, 1, "normal: the face's +Y")
+end)
+
+-- a landscape face (X its long side, as the tablet's screen part) and a square one, the tests' own sizes
+-- (foodmodels.luau checks the built tablet's screen with Kit's); the layout sizes are S's above
+for _, f in { { x = 2, z = 1.25 }, { x = 1, z = 1 } } do
+	local name = "topFace " .. tostring(f.x) .. " by " .. tostring(f.z)
+	test(name .. ": the frame lies on the face, along its long side, the face less its inset", function()
+		local pps = TabletLayout.pixelsPerStud(f.x, f.z, S, 100)
+		local w, h = f.x * pps, f.z * pps
+		local face = TabletLayout.topFace(w, h)
+		-- the canvas is the Top face's: as wide as local Z, as tall as local X
+		near(face.canvasW, f.z * pps, "canvas width along Z")
+		near(face.canvasH, f.x * pps, "canvas height along X")
+		near(face.cx, face.canvasW / 2, "root centred across")
+		near(face.cy, face.canvasH / 2, "root centred down")
+		eq(face.w, w, "root as wide as the layout")
+		eq(face.h, h, "root as tall as the layout")
+		-- the layout's frame on the face: its corners at the face's half extents less the inset, on every side
+		local frame = TabletLayout.place({}, w, h, S).frame
+		local inset = S.frameInset / pps
+		local x0, z0 = TabletLayout.toFace(face, frame.x, frame.y)
+		local x1, z1 = TabletLayout.toFace(face, frame.x + frame.w, frame.y + frame.h)
+		near(x0 / pps, -(f.x / 2 - inset), "frame's left edge, local X")
+		near(x1 / pps, f.x / 2 - inset, "frame's right edge, local X")
+		near(z0 / pps, -(f.z / 2 - inset), "frame's top edge up the slab, local -Z")
+		near(z1 / pps, f.z / 2 - inset, "frame's bottom edge, local +Z")
+		-- the layout's right runs along local +X and its down along local +Z (the header row up the slab)
+		local ax, az = TabletLayout.toFace(face, frame.x + 1, frame.y)
+		near(ax - x0, 1, "layout right is local +X")
+		near(az - z0, 0, "layout right has no Z")
+		local bx, bz = TabletLayout.toFace(face, frame.x, frame.y + 1)
+		near(bx - x0, 0, "layout down has no X")
+		near(bz - z0, 1, "layout down is local +Z")
+	end)
+end
 
 test("PART: the names", function()
 	for name, value in PART do

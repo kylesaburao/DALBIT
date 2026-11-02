@@ -34,7 +34,8 @@ for path in SOURCES do
 		foodModules[base] = module(base, path, food)
 	end
 end
-local FoodModels = requireModule(foodModules.FoodModels)
+local requireFood = requireModule -- the mock's module loader
+local FoodModels = requireFood(foodModules.FoodModels)
 local KitM = requireModule(methods.FindFirstChild(kit, "Kit"))
 local V = KitM.Food.Models
 
@@ -198,6 +199,30 @@ if tablet ~= nil then
 		FoodModels.setNote(note, nil)
 		check(note.Enabled == false, "setNote: nil turns it off")
 	end
+	-- the screen lies on the slab's face (the same up), its lit face its Top (its thin axis Y) and landscape (X its
+	-- long side); TabletDraw's layout (TabletLayout.topFace, at the screen's pixels per stud) lies on that face, along
+	-- its long side, its frame the face less Kit.Food.Tablet.FrameInset on every side
+	local sz = tablet.screen.Size
+	local up, slabUp = tablet.screen.CFrame.UpVector, tablet.tablet.CFrame.UpVector
+	check((up - slabUp).Magnitude < 1e-9, "tablet: the Screen lies on the slab's face")
+	check(sz.Y < sz.Z and sz.Z < sz.X, "tablet: the Screen's Top is its lit face, landscape along its X")
+	local TabletLayout = requireFood(foodModules.TabletLayout)
+	local Dp = KitM.Display
+	local S = TabletLayout.sizes(KitM.Food.Tablet, Dp, Dp.IconLarge)
+	local pps = TabletLayout.pixelsPerStud(sz.X, sz.Z, S, Dp.RowActionWidth)
+	local w, h = sz.X * pps, sz.Z * pps
+	local face = TabletLayout.topFace(w, h)
+	local frame = TabletLayout.place({}, w, h, S).frame
+	local x0, z0 = TabletLayout.toFace(face, frame.x, frame.y)
+	local x1, z1 = TabletLayout.toFace(face, frame.x + frame.w, frame.y + frame.h)
+	local inset = S.frameInset / pps
+	local function near(a: number, b: number): boolean
+		return math.abs(a - b) < 1e-9
+	end
+	check(near(face.canvasW, sz.Z * pps) and near(face.canvasH, sz.X * pps), "tablet: the Top face's canvas is Z by X")
+	local alongX = near(x0 / pps, inset - sz.X / 2) and near(x1 / pps, sz.X / 2 - inset)
+	local alongZ = near(z0 / pps, inset - sz.Z / 2) and near(z1 / pps, sz.Z / 2 - inset)
+	check(alongX and alongZ, "tablet: the screen's frame lies along its face's X, the face less FrameInset all round")
 end
 
 -- ---------------------------------------------------------------- 6b3-F's models (brief 31 F1)

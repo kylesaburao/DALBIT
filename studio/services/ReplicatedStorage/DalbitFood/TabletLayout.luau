@@ -19,6 +19,19 @@
 --   TabletLayout.place(content, w, h, S) -> Placed   on a screen `w` by `h` design px: the frame's box, each shown
 --                                      part's box ({ part, x, y, w, h }, top left), and fits (false when the stack is
 --                                      taller than the body, which TabletDraw warns about)
+--   TabletLayout.sizes(T, D, glyph?) -> Sizes   the layout's sizes from Kit.Food.Tablet (T) and Kit.Display (D): the
+--                                      frame FrameInset in, the content its RingWidth and FramePadding further in, the
+--                                      rows LabelHeight, ChipHeight, MessageHeight and FigureHeight, the button
+--                                      RowActionWidth wide, the glyph `glyph` px (nil: no glyph drawn)
+--   TabletLayout.TOP_FACE              a Top-face SurfaceGui's canvas on its part (the engine's mapping, which Build's
+--                                      and District's inlays also turn by): its width runs along the part's local Z and
+--                                      its height along local X; across it (right) is local -Z, down it local +X
+--   TabletLayout.topFace(w, h) -> Face  the landscape layout `w` by `h` px (w along the screen part's local X, its long
+--                                      side; h along local Z) on the Top face's canvas: the canvas (h by w px), and the
+--                                      root's centre, size and Rotation (a quarter turn clockwise), so the layout's
+--                                      right runs along local +X and its top toward local -Z (up the slab)
+--   TabletLayout.toFace(face, x, y) -> (lx, lz)   a layout point (px, from the root's top left) on the face, in px
+--                                      from the face's centre along the part's local X and Z
 -- S (Sizes): frameInset (the brass frame's box in from the screen's edge), edge (the content's inset from the screen's
 -- edge: the frame's inset, its ring and its padding), headerH (the header row), gap (between the body's parts and under
 -- the header), glyph (the glyph's side, or nil while no glyph is drawn: its column is left out), buttonW and buttonH
@@ -44,6 +57,17 @@ export type Sizes = {
 export type Rect = { x: number, y: number, w: number, h: number }
 export type Box = { part: Part, x: number, y: number, w: number, h: number }
 export type Placed = { frame: Rect, boxes: { Box }, fits: boolean }
+-- the root's centre (cx, cy) on the canvas (canvasW by canvasH px), its size (w by h px) and its Rotation, degrees
+export type Face = { canvasW: number, canvasH: number, cx: number, cy: number, w: number, h: number, rotation: number }
+-- the Kit.Food.Tablet and Kit.Display values sizes reads
+export type TabletKit = {
+	FrameInset: number,
+	FramePadding: number,
+	Gap: number,
+	MessageHeight: number,
+	FigureHeight: number,
+}
+export type DisplayKit = { RingWidth: number, LabelHeight: number, RowActionWidth: number, ChipHeight: number }
 -- the fields of TabletScreen.Content that place reads
 export type Content = {
 	tableName: string?,
@@ -67,6 +91,15 @@ TabletLayout.PART = table.freeze({
 })
 local PART = TabletLayout.PART
 local HALF = 0.5
+-- a part-local direction on the face: its X and Z components
+type Axis = { x: number, z: number }
+TabletLayout.TOP_FACE = table.freeze({
+	right = table.freeze({ x = 0, z = -1 }) :: Axis,
+	down = table.freeze({ x = 1, z = 0 }) :: Axis,
+})
+local TOP_FACE = TabletLayout.TOP_FACE
+-- a GuiObject's Rotation (degrees, clockwise on its canvas) that lays the landscape layout along the face's long side
+local QUARTER_TURN = 90
 
 -- the text block's rows in order, each with its height and its own width (nil: the block's width)
 type Row = { part: Part, h: number, w: number? }
@@ -152,6 +185,46 @@ function TabletLayout.place(c: Content, w: number, h: number, S: Sizes): Placed
 	end
 	local frame = { x = S.frameInset, y = S.frameInset, w = w - 2 * S.frameInset, h = h - 2 * S.frameInset }
 	return { frame = frame, boxes = boxes, fits = total <= bodyH }
+end
+
+function TabletLayout.sizes(T: TabletKit, D: DisplayKit, glyph: number?): Sizes
+	return {
+		frameInset = T.FrameInset,
+		edge = T.FrameInset + D.RingWidth + T.FramePadding,
+		headerH = D.LabelHeight,
+		gap = T.Gap,
+		glyph = glyph,
+		buttonW = D.RowActionWidth,
+		buttonH = D.ChipHeight,
+		hintH = D.LabelHeight,
+		messageH = T.MessageHeight,
+		subH = D.LabelHeight,
+		figureH = T.FigureHeight,
+	}
+end
+
+function TabletLayout.topFace(w: number, h: number): Face
+	-- the canvas is the face: as wide as the part's Z (h px of the layout) and as tall as its X (w px)
+	local canvasW, canvasH = h, w
+	return {
+		canvasW = canvasW,
+		canvasH = canvasH,
+		cx = canvasW * HALF,
+		cy = canvasH * HALF,
+		w = w,
+		h = h,
+		rotation = QUARTER_TURN,
+	}
+end
+
+function TabletLayout.toFace(face: Face, x: number, y: number): (number, number)
+	-- from the root's centre, turned by its Rotation (clockwise on the canvas, whose y runs down)
+	local dx, dy = x - face.w * HALF, y - face.h * HALF
+	local a = math.rad(face.rotation)
+	local c, s = math.cos(a), math.sin(a)
+	local across, down = dx * c - dy * s, dx * s + dy * c
+	-- the canvas's right and down on the part
+	return across * TOP_FACE.right.x + down * TOP_FACE.down.x, across * TOP_FACE.right.z + down * TOP_FACE.down.z
 end
 
 return TabletLayout
