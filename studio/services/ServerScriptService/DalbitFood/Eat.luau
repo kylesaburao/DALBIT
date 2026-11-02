@@ -9,7 +9,8 @@
 -- marks the entry Held (the clients hide theirs); a sip or a pour writes the entry's Fill and shows it on the copy; the
 -- put-back destroys the copy and clears Held. Food is eaten with chopsticks from the dish where it lies.
 --
---   Eat.connect(remotes, Tables, Setting, notice?) -> api   publishes Kit.Food.Eat (Eat.publish), binds Toast to remotes.ToastCue,
+--   Eat.connect(remotes, Tables, Setting, notice?, mealOf?) -> api   publishes Kit.Food.Eat (Eat.publish), binds Toast
+--       to remotes.ToastCue (mealOf, FoodMeals.mealIdOf, names each player's served meal in ToastDone),
 --       wires remotes.Act (the client's ("toast") only, Eat.remoteAct over Eat.REMOTE_ACT; any other act is refused
 --       with no state change and warned once per act), puts a held item back when its holder's character goes, and
 --       makes the command-bar bridge ServerStorage.DalbitFood.EatCall. The runtime calls it once, with its Tables
@@ -128,6 +129,8 @@ type ToolRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.ToolRules))
 type ToolNamesT = typeof(require(game.ReplicatedStorage.DalbitFood.ToolNames))
 type ScopeT = typeof(require(game.ReplicatedStorage.DalbitFood.Scope))
 type DropRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.DropRules))
+type LimiterT = typeof(require(game.ReplicatedStorage.DalbitShared.Limiter))
+type SayOnceT = typeof(require(game.ReplicatedStorage.DalbitShared.SayOnce))
 type Diner = any -- a character Model
 type Entry = any -- a TableItems entry
 
@@ -167,8 +170,9 @@ Eat.CALLS = table.freeze({
 } :: { [string]: boolean })
 
 -- the hand's dispatch (6b3, C2): each Hand.ACT's api call and the shapes of its arguments (EatNames.ARG), which
--- HandServer decodes from Remotes.Hand. Pick, Place, Return and Cut are EatHand's; PourBegin, PourEnd, Swig and Toast
--- EatDrinks'; Dip and Wrap EatFood's. Eat and Feed have no row (brief 37 answers 7, 8): a bite is the tool's Use. A
+-- HandServer decodes from Remotes.Hand. Pick, Place, Return and Cut are EatHand's; PourBegin, PourEnd and Toast
+-- EatDrinks'; Dip and Wrap EatFood's. Eat, Feed and Swig have no row (brief 37 answers 7, 8, 148): a bite, sip or swig
+-- is the tool's Use. A
 -- target is an entry by its table key and id, or a diner's held glass (Hand.TARGET.Held); Wrap's leaf is an entry only
 Eat.HAND = table.freeze({
 	Pick = EatHand.HAND.Pick,
@@ -177,7 +181,6 @@ Eat.HAND = table.freeze({
 	Cut = EatHand.HAND.Cut,
 	PourBegin = { call = "pourBegin", args = { ARG.Target } },
 	PourEnd = { call = "pourEnd", args = {} },
-	Swig = { call = "swig", args = {} },
 	Dip = { call = "dip", args = { ARG.Key, ARG.Name } },
 	Wrap = { call = "wrap", args = { ARG.Entry } },
 	Toast = { call = "toast", args = {} },
@@ -218,7 +221,7 @@ local function toolsOf(
 			takePortion = food.takePortion,
 			scrapped = food.scrapped,
 		},
-		drinks = { sip = drinks.sip, mix = drinks.mix, spillAt = drinks.spillAt },
+		drinks = { sip = drinks.sip, swig = drinks.swig, mix = drinks.mix, spillAt = drinks.spillAt },
 		grill = handRules.grill,
 	})
 end
@@ -297,6 +300,12 @@ function Eat.core(world: any, cfg: any, Interact: any, toast: any, deps: Deps?):
 				return false, GONE
 			end
 			return ok, why
+		end
+		-- a pour heals the hand first too: a bottle tool's record whose Tool is not out never pours (answer 151)
+		local pourBegin = api.pourBegin
+		api.pourBegin = function(char: EatHold.Diner, target: EatHold.Entry): (boolean, string?)
+			tools.heal(char)
+			return pourBegin(char, target)
 		end
 		api.wrap = function(char: EatHold.Diner, leaf: EatHold.Entry): (boolean, string?)
 			local ok, why = food.wrap(char, leaf)
@@ -427,7 +436,13 @@ function Eat.remoteAct(api: Api, char: Diner, act: unknown): (boolean, string?)
 	return call(api, char)
 end
 
-function Eat.connect(remotes: any, Tables: any, Setting: any, notice: FoodNotice.Notice?): Api
+function Eat.connect(
+	remotes: any,
+	Tables: any,
+	Setting: any,
+	notice: FoodNotice.Notice?,
+	mealOf: ((player: Player) -> string?)?
+): Api
 	local here, say = script.Parent, warn
 	local Players = game:GetService("Players")
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -478,7 +493,7 @@ function Eat.connect(remotes: any, Tables: any, Setting: any, notice: FoodNotice
 		clink = V.Clink.id,
 		lead = V.ToastLead,
 		settle = V.ToastSettle,
-	}, doneEvent)
+	}, doneEvent, mealOf)
 	local modules = {
 		V = V,
 		A = Kit.Food.Detail.Attr,
@@ -672,6 +687,7 @@ function Eat.connect(remotes: any, Tables: any, Setting: any, notice: FoodNotice
 	-- the hand's remotes (C2): Hand, HandResult, HandAim and Tablet, their checks, HandOn and HandKey
 	if typeof(remotes) == "Instance" then
 		local HandServer = require("./HandServer")
+		local dalbitShared = ReplicatedStorage:WaitForChild(MODULE.Shared)
 		hand = HandServer.connect(remotes, api, {
 			Kit = Kit,
 			Tables = Tables,
@@ -680,7 +696,8 @@ function Eat.connect(remotes: any, Tables: any, Setting: any, notice: FoodNotice
 			Hand = handModules.Hand,
 			HandRules = handModules.HandRules,
 			Spots = handModules.Spots,
-			Interact = Interact,
+			Limiter = require(dalbitShared:WaitForChild(MODULE.Limiter)) :: LimiterT,
+			SayOnce = require(dalbitShared:WaitForChild(MODULE.SayOnce)) :: SayOnceT,
 			rows = Eat.HAND,
 			seatKey = world.seatKey,
 			notice = notice,

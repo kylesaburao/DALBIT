@@ -21,7 +21,7 @@
 -- collected has its card and holder destroyed (MoonAlbumFace.dropped). A collected star LivingCard doesn't know (no
 -- Kit.Celeb.Stars entry) keeps the drawn words, its name over its group or COLLECTED and its day on its back, warned
 -- once per star.
--- HOLD sends the profile server's Hold action (the card's id, or nil to put it away) through draw.send. The footer
+-- HOLD sends the profile server's Hold action (Kit.Profile.Actions; the card's id, or nil to put it away) through draw.send. The footer
 -- and the icons are MoonAlbumParts' (the shared components' seam).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonAlbumTab. Mirror of studio/player/client/MoonAlbumTab.luau in
 -- the project folder.
@@ -62,7 +62,7 @@ type Cards = {
 local MoonAlbumTab = {}
 
 local CENTRE = Enum.TextXAlignment.Center
-local HOLD_ACTION = "Hold" -- the profile server's Request action (Kit.Profile.Client.Request's contract)
+local ACTIONS = Kit.Profile.Actions -- the profile server's Request actions
 local ICON, ICON_SIZE = MoonAlbumParts.Icon, MoonAlbumParts.IconSize
 local ROLE, SIZE = HudText.Role, HudText.Size
 local SIDE = CelebNames.Face -- LivingCard's sides
@@ -244,7 +244,7 @@ end
 local function holdRow(b: Frame, parts: Parts, picked: MoonRules.Card?, draw: Draw)
 	parts.footer(b, draw.V.Hold, MoonAlbumFace.hold(picked), function()
 		if picked ~= nil then
-			draw.send(HOLD_ACTION, if picked.held then nil else picked.id)
+			draw.send(ACTIONS.Hold, if picked.held then nil else picked.id)
 		end
 	end)
 end

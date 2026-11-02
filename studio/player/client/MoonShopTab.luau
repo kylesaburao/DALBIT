@@ -13,7 +13,7 @@
 -- column at the row's right end. The card of the item a shop request asked for (state.scrollItem) is recorded in
 -- state.scrollRow for MoonScroll. Until the catalogue is here it shows PROFILE UNAVAILABLE, Disabled.
 --   MoonShopTab.render(b, draw)   tab box b drawn from draw.state (b already cleared)
--- The requests are the profile server's actions (MoonRules.Request), sent through draw.send: Buy (item), Gift (item,
+-- The requests are the profile server's actions (Kit.Profile.Actions), sent through draw.send: Buy (item), Gift (item,
 -- user id) and Equip (slot, item or nil to take it off).
 -- State: this module owns one MenuCard set per panel body (the ScrollingFrame holding tab box b; weak keys), made at
 -- the first render so each item's model template is built once; each render ends its cards' connections and pending
@@ -57,7 +57,7 @@ local MoonShopTab = {}
 
 local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
 local ROLE, RING = HudText.Role, HudText.RingRole
-local ACT, REQUEST = MoonRules.Act, MoonRules.Request
+local ACT, REQUEST = MoonRules.Act, Kit.Profile.Actions
 local COLUMNS: number = Kit.Food.Menu.Card.ShopColumns
 
 -- a card set scrolling in `body`, its looks read from Kit.Display by name (D)

@@ -5,7 +5,8 @@
 --   back) driven by a LinearVelocity on the root, capped at Strength (NetStrength for the net's gust) body weights, its
 --   velocity the curve's plus Gain times the distance off it: a force, so the body is carried, never stopped by a
 --   wall. A body in the net too far for a gust (Direct) is set down at once on its set-down point, and the client
---   asks the server (Kit.Updraft.GustRequest) to announce its gust, as the server announces every other. The carry lets go
+--   asks the server (Kit.Updraft.GustRequest) to announce its gust, which it does once its scan has seen the body out
+--   past the guard and then on the set-down row (the server announces every other gust itself). The carry lets go
 --   at its end, with the body just over the floor, or when the body is CarryBreak off the curve (moved by something
 --   else: the server's set-down); a body still past the guard (caught on something) starts another.
 --   The gusts: the server marks every character whose carry starts (the attributes GustAttribute and KindAttribute),
@@ -137,7 +138,7 @@ end
 local function begin(model: Model, humanoid: Humanoid, root: BasePart, z: Rules.Zone)
 	if z.kind == KIND.Direct then
 		setDown(model, humanoid, root, z)
-		request:FireServer() -- the server announces its gust (no scan saw the body before it was set down)
+		request:FireServer() -- the server announces its gust once its scan sees the set-down
 		return
 	end
 	local e = z.edge

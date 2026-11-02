@@ -131,19 +131,44 @@ test("holds: a drink's bottle is no item; its glasses are, one an item; banchan 
 	eq(all, 4, "the same: all the player's")
 end)
 
-test(
-	"holds: entries with no item (a gift card, the setting) and no owner (a gift, a party's) count only at TABLE",
-	function()
-		local held = {
-			{ item = nil, kind = nil, owner = nil, finished = false },
-			{ item = "Hotteok", kind = "Plate", owner = nil, finished = false },
-		}
-		local mine, all = TableHolds.count(held, 7, HOLDS)
-		eq(mine, 0, "nothing of the player's")
-		eq(all, 1, "the gift's plate")
-		eq((TableHolds.count(held, nil, HOLDS)), 0, "no player: nothing is theirs")
-	end
-)
+test("holds: entries with no item (a gift card, the setting) and no owner (a party's) count only at TABLE", function()
+	local held = {
+		{ item = nil, kind = nil, owner = nil, finished = false },
+		{ item = "Hotteok", kind = "Plate", owner = nil, finished = false },
+	}
+	local mine, all = TableHolds.count(held, 7, HOLDS)
+	eq(mine, 0, "nothing of the player's")
+	eq(all, 1, "the gift's plate")
+	eq((TableHolds.count(held, nil, HOLDS)), 0, "no player: nothing is theirs")
+end)
+
+test("holds: a gift's entries (no owner) count not at TABLE but as the table's gifts until finished", function()
+	local held = {
+		{ item = "Hotteok", kind = "Plate", owner = nil, gift = true, finished = false },
+		{ item = "Soju", kind = "Bottle", owner = nil, gift = true, finished = false },
+		{ item = "Soju", kind = "Glass", owner = nil, gift = true, finished = false },
+		{ item = "Bingsu", kind = "Plate", owner = nil, gift = true, finished = true }, -- eaten
+		{ item = "Galbi", kind = "Meat", owner = 7, finished = false },
+	}
+	local mine, all = TableHolds.count(held, 7, HOLDS)
+	eq(mine, 1, "mine: the player's meat")
+	eq(all, 1, "all: the gifts left out")
+	eq(TableHolds.gifts(held, HOLDS), 2, "gifts: the plate and the glass not finished")
+end)
+
+test("gifts in flight: the gift owners' tickets at the table, one a gift however its tickets split", function()
+	local PREFIX = "Gift:"
+	local tickets = {
+		{ owner = "Gift:1:1", key = "t1" },
+		{ owner = "Gift:1:1", key = "t1" }, -- the same gift split across lanes
+		{ owner = "Gift:2:5", key = "t1" },
+		{ owner = "Gift:1:2", key = "t2" }, -- another table's
+		{ owner = { Name = "Diner" }, key = "t1" }, -- a player's order
+		{ owner = "Party:3", key = "t1" }, -- a party's
+	}
+	eq(TableHolds.giftsInFlight(tickets, "t1", PREFIX), 2, "two gifts on their way to t1")
+	eq(TableHolds.giftsInFlight({}, "t1", PREFIX), 0, "none")
+end)
 
 -- ---------------------------------------------------------------- TableWatch: the tablet's screen
 test("screen: MENU, ON ITS WAY once ordered, MENU again once delivered, THANK YOU after the check", function()

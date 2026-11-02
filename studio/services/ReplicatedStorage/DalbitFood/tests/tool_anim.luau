@@ -48,6 +48,7 @@ test("a glass or cup sips, food bites, a burnt piece grimaces (answers 5, 28)", 
 	eq(ToolAnim.useFor(I.Piece, false), U.Bite)
 	eq(ToolAnim.useFor(I.Piece, true), U.Grimace)
 	eq(ToolAnim.useFor(I.Wrap, true), U.Bite, "only a piece burns")
+	eq(ToolAnim.useFor(I.Bottle, false), U.Swig, "a soju or beer bottle swigs (answer 148)")
 end)
 
 test("each use's animation, the LEFT-HANDED one where it is uploaded (answers 5, 82)", function()
@@ -80,6 +81,7 @@ test(
 		eq(ToolAnim.soundFor(U.Toast, SOUNDS), nil)
 		eq(ToolAnim.placeSound(I.Glass, SOUNDS), SOUNDS.Clink)
 		eq(ToolAnim.placeSound(I.Cup, SOUNDS), SOUNDS.Clink)
+		eq(ToolAnim.placeSound(I.Bottle, SOUNDS), SOUNDS.Clink, "a bottle clinks")
 		eq(ToolAnim.placeSound(I.Side, SOUNDS), SOUNDS.Tap)
 	end
 )

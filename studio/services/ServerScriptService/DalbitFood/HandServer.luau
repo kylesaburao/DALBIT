@@ -5,9 +5,10 @@
 --   Remotes.Hand (seq, act, ...): seq a whole number, act one of Eat.HAND's rows (Hand.ACT); the arguments decoded by
 --     the row's shapes (key, string, string?, number, vector?, target, entry, diner: types and lengths checked, a target
 --     or diner within Kit.Food.Eat.Reach of the player; an entry is a TableItems entry by key and id, never
---     Hand.TARGET.Held's diner, else refused Gone (HandServer.entryArg)); the act's rate (Kit.Food.Hand.Gaps, Interact.limiter, per player); for a
---     table act (HandRules.TABLE_ACTS) the table's access (HandRules.access over Tables.classOf, isMember and inReach,
---     or this module's stand-ins until B4's land: Setting.assigned or seated there, and seated there), except a Pick:
+--     Hand.TARGET.Held's diner, else refused Gone (HandServer.entryArg)); the act's rate (Kit.Food.Hand.Gaps, every act's
+--     above 0, through DalbitShared.Limiter per player, only once the act is a row); for a table act
+--     (HandRules.TABLE_ACTS) the table's access (HandRules.access over Tables.classOf, isMember and inReach, or this
+--     module's stand-ins until B4's land: Setting.assigned or seated there, and seated there), except a Pick:
 --     HandRules.mayPick over the item's table key, its class and Tables.isMember (anything but another table group's;
 --     EatHand.handPick holds it to Kit.Food.Eat.Reach); on foot (seated nowhere), a Place or a PourBegin: HandRules.mayUse
 --     (an Open table, or your group's), a Place's spot within Kit.Food.Eat.Reach of the root (else Reach; a pour's glass is
@@ -17,7 +18,8 @@
 --   Remotes.HandAim (target, lean), unreliable: dropped unless the character's HandOn is set, the target is a finite
 --     Vector3 within Kit.Food.Hand.ArmReach of the root, lean a finite number, and at most SendRate a second; then sent
 --     on to every other player within ShowRadius as (character, target, lean, serverTime).
---   Remotes.Tablet (key): a string key at most Gaps.Tablet apart per player, handed to onTablet's functions (B4's).
+--   Remotes.Tablet (key): a string key at most Gaps.Tablet apart per player (the same Limiter), handed to onTablet's
+--     functions (B4's). A leaving player's limiter record goes.
 --   HandOn and HandKey (Hand.ATTR) on each player's character, every Kit.Food.Hand.PresenceTick, by HandRules.presence:
 --     on, with the table's key, while seated at any table (a grill's or a tablet place's, spots or none: the hand is the
 --     one way to pick what is served there); on foot, on with no key while an item you may pick (pickAccess) lies within
@@ -27,8 +29,8 @@
 --
 --   HandServer.connect(remotes, api, m) -> Server   remotes: ReplicatedStorage.DalbitFood.Remotes (the four made here
 --       when missing); api: Eat's live api (its calls by name); m: { Kit, Tables, Setting, TableItems, Hand, HandRules,
---       Spots, Interact, rows (Eat.HAND), seatKey (EatWorld's), notice (FoodNotice.Notice?: without it a refusal
---       that has a toast is warned once and not shown) }
+--       Spots, Limiter and SayOnce (DalbitShared's), rows (Eat.HAND), seatKey (EatWorld's), notice (FoodNotice.Notice?:
+--       without it a refusal that has a toast is warned once and not shown) }
 --   server.onTablet(fn)   fn(player, key) for each Tablet request that passes its checks
 --   server.mayAct(player, char, act, key, args) -> ok, why?   a table act's access as Remotes.Hand judges it (a Pick's
 --       HandRules.mayPick, an on-foot Place or PourBegin's HandRules.mayUse and reach, else HandRules.access), for the
@@ -50,6 +52,8 @@ local HandPresence = require("./HandPresence")
 local ARG, RIG = EatNames.ARG, EatNames.RIG
 
 type Inst = any
+type LimiterT = typeof(require(game.ReplicatedStorage.DalbitShared.Limiter))
+type SayOnceT = typeof(require(game.ReplicatedStorage.DalbitShared.SayOnce))
 
 export type Row = { call: string, args: { string } }
 export type Server = {
@@ -118,7 +122,10 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 	end
 	local handRemote, result = remote(Hand.REMOTE.Hand), remote(Hand.REMOTE.HandResult)
 	local aimRemote, tabletRemote = remote(Hand.REMOTE.HandAim), remote(Hand.REMOTE.Tablet)
-	local limiter = m.Interact.limiter(H.Gaps)
+	-- one per act per player at most every H.Gaps[act]; an act reaches it only once it is a row (or the Tablet), so no
+	-- client string is ever warned of as an unknown act
+	local Limiter: LimiterT, SayOnce: SayOnceT = m.Limiter, m.SayOnce
+	local limiter = Limiter.new(H.Gaps, SayOnce.new(warn))
 
 	-- ------------------------------------------------------------ access (C8; B4's Tables API, or stand-ins)
 	local warned: { [string]: boolean } = {}

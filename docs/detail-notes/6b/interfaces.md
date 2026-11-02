@@ -111,10 +111,14 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   counts while its ticket has a panel state (FoodRules.stateWord: Sent, Cooking, ChefPlate, OnItsWay), each ticket
   its share of its order's basket (FoodRules.basketOf), and a delivered ticket frees its items. `player` is the
   player's own open items at that table key; `table` is the sum over every player whose meal is at that key (the
-  player included); `seated` is the key's occupied seats now (a grill's or a TabletPlace's, Tables.seatsOf).
-  FoodMeals.openAt counts them; hooks.openOf counts them at the order, so the last order is in them. Gifts are
-  neither counted (a gift ticket's owner is "Gift:...", not a Player) nor held to the caps; NPC parties are not
-  counted. Caps: Kit.Food.Menu.MaxOpenPerPlayer (24) for `player`, MaxOpenPerDiner (24) times `seated` for `table`
+  player included); `seated` is the key's occupied seats now (a grill's or a TabletPlace's, Tables.seatsOf) plus
+  the players whose place there holds while they are away from it (Setting.placeOf), a seated owner once.
+  FoodMeals.openAt counts them; hooks.openOf counts them at the order, so the last order is in them. Gifts are not
+  counted (a gift ticket's owner is "Gift:...", not a Player, and a laid gift's entries, GiftFrom set and no Owner,
+  hold no slot) nor held to these caps; NPC parties are not counted. A table holds at most
+  Kit.Food.Menu.GiftMaxOpen unfinished gifts instead: its gift tickets in the kitchen (one a gift) plus its laid gift
+  items not finished (FoodMeals.giftsAt over TableHolds.giftsInFlight and TableHolds.gifts); FoodBus.sendGift
+  (FoodHooks') refuses the next with FoodNames.GIFT.TooManyGifts, which the panel shows as GiftWordTooManyGifts. Caps: Kit.Food.Menu.MaxOpenPerPlayer (24) for `player`, MaxOpenPerDiner (24) times `seated` for `table`
   (144 at a full 6-top). MenuData.full(n, open, V): PlayerFull when open.player + n passes the player's cap, else
   TableFull when open.table + n passes the table's, else nil. The server refuses a basket that does not fit
   (MenuRules.basket, the same reasons; silently, as for TooMany); the panel's + stops at the caps, and
@@ -188,9 +192,11 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
 - Act (client -> server): ("toast") only (`Eat.REMOTE_ACT`); the server refuses any other act with no state change (a
   pick, pour, bite, sip or drop is the hand's, C2, or the tools')
 - ToastCue (server -> clients): (cueServerTime, centre Vector3, members {Model}, opts {anim, clink})
-- ToastDone (ServerStorage.DalbitFood, BindableEvent; 6c's earning): (key, players {Player}, count, kind) once per
-  toast at its cue. key is the table's GrillKey (or the opts.key a caller gives Toast.start; nil standing), count is
+- ToastDone (ServerStorage.DalbitFood, BindableEvent; 6c's earning): (key, players {Player}, count, kind, meals) once
+  per toast at its cue. key is the table's GrillKey (or the opts.key a caller gives Toast.start; nil standing), count is
   everyone who clinked, NPCs included, kind is "Toast" unless Toast.start's opts.kind says otherwise (6b2's tower).
+  meals[i] is players[i]'s meal id (FoodMeals.mealIdOf: their meal once a ticket of it is served) or false; the
+  profile pays a toast's MOON only during a meal.
 
 ## Held items (on the character Model)
 - attributes HeldItem (item key), HeldKind ("Glass"|"Bottle"|"Food"|"Card"), SipAt (server time of last sip/bite);
@@ -585,11 +591,12 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   - `Return`: back to where it came from (C3's HeldFrom); right-click.
   - `Eat`: the held food or drink, to your own mouth. `Feed, diner: Model`: to another diner within the table.
   - `PourBegin, key, glassId` and `PourEnd`: the held bottle into a glass (a glass entry, or a diner's held glass:
-    glassId is then that diner's character name and `Hand.TARGET.Held`); the fill runs on the server between them.
+    glassId is then that diner's character name and `Hand.TARGET.Held`); the fill runs on the server between them. The
+    pourer is the hand-held steel water bottle or a soju or beer bottle's tool (brief 37 answers 147, 148, 151: a
+    bottle tool's click on a held-out glass, or on a glass on your own table, sends this act), with the same checks.
   - `Cut, key, pieceId, at: number`: scissors held; at is 0..1 along the strip (C4), measured along the slab's longer
     side.
   - `Dip, key, dishId`: the held Piece or Wrap gets Dipped.
-  - `Swig`: from the held soju bottle (one shot).
   - `Toast`: as today, raising what you hold.
   - `Wrap, key, leafEntryId`: click a leaf on your plate holding nothing; the leaf and what lies on it fold into a
     held Wrap.
@@ -600,7 +607,8 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   (an Open table, or your group's: `Tables.isMember`), a Place's spot within `Kit.Food.Eat.Reach` of the root (else
   `Reach`; a pour's glass is held to it by `Interact.check`); then `HandRules.check`: one thing in hand (Pick, Wrap
   and Cut need an empty hand, Cut the scissors), the target exists (`Gone`; a Pick off a shared dish with no portion left is `Gone` too) and isn't held (`Missed`), the spot accepts the item and has room
-  (`Spot`). A drink is held anywhere, so `Eat`, `Swig` and `Toast` with a drink need no table.
+  (`Spot`). A drink is held anywhere, so `Eat` and `Toast` with a drink need no table. There is no Swig act: a soju or
+  beer bottle is a tool, and its swig is the tool's Use on `Remotes.Tools` (brief 37 answer 148).
 - Reasons (`Hand.REASON`): `Missed` (someone took it first: the chopsticks snap on air, a click), `Spot` (not a valid
   spot or full: the soft tick), `Reach`, `Member`, `Rate`, `Busy` (hand full), `Gone`. Only `Missed` and `Spot` make a
   sound; none shows text.
@@ -640,7 +648,9 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
 
 ### C3 Held state (one model: the pour, 6c2's bartender and a drink on the dance floor)
 - Eat (its hold module) is the one writer. Character attributes (`Hand.ATTR`): `HeldItem` and `HeldKind` (as today;
-  kinds `Hand.ITEM`: Strip, Piece, Side, Morsel, Spoonful, Wrap, Leaf, Rice, Glass, Cup, Bottle, Water, Dish, Card),
+  kinds `Hand.ITEM`: Strip, Piece, Side, Morsel, Spoonful, Wrap, Leaf, Rice, Glass, Cup, Bottle, Water, Dish, Card;
+  Bottle is a soju or beer bottle, always a carried tool when held (brief 37 answer 147), Water the steel water bottle,
+  the one bottle held in the hand without a Tool),
   `Utensil` (`Hand.UTENSIL`: Chopsticks, Tongs, Spoon, Scissors, None; the resting default is Chopsticks), `HeldFrom`
   (`Hand.ref(key, id)`, the return target, or the spot it was lifted from), `HeldFill` (0..1, a held glass or bottle),
   `HeldBitesLeft` (`Hand.ATTR.BitesLeft`: the bites a held food has left, `Kit.Food.Eat.Bites` by its kind at the pick,
@@ -660,8 +670,9 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
 - The utensil follows the item (`Hand.UTENSIL_FOR[itemKind]`): Strip -> Tongs, Piece, Side, Morsel, Rice, Wrap ->
   Chopsticks, Spoonful (stew, bingsu, soups, rice dishes) -> Spoon, drinks -> None (the glass itself). Picking up the
   scissors from the rest makes Utensil Scissors with nothing held; a swap happens at the rest with no extra act.
-- Standing: food goes back to HeldFrom (Return); a drink stays held anywhere, so ECLIPSE's dance reads `HeldKind` in
-  {Glass, Cup, Bottle}. 6c2's player bartender hands a drink through `Eat.give(model, recipe, attrs)` (B adds it),
+- Standing: food goes back to HeldFrom (Return); a drink stays held anywhere, and a carried tool (a soju or beer bottle
+  among them) comes along, so ECLIPSE's dance reads `HeldKind` in {Glass, Cup, Bottle}. An emptied soju or beer bottle
+  vanishes, Tool and entry (answer 149). 6c2's player bartender hands a drink through `Eat.give(model, recipe, attrs)` (B adds it),
   never by writing the attributes.
 
 ### C4 Grill v2 piece record (6b3-C; the full contract is `6b3-c4-grill.md` beside this file)
