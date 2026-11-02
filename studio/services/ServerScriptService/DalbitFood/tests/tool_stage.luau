@@ -13,6 +13,8 @@ local HandRules = require("../../../ReplicatedStorage/DalbitFood/HandRules")
 local Spots = require("../../../ReplicatedStorage/DalbitFood/Spots")
 local ToolRules = require("../../../ReplicatedStorage/DalbitFood/ToolRules")
 local MAX = 3
+-- the hands a stand-in grip and pose take (the stand-in owner's leftHanded flag picks)
+local SIDE = table.freeze({ Right = "Right", Left = "Left" })
 local CFG = {
 	Reach = 10,
 	ToastRange = 10,
@@ -349,20 +351,31 @@ local function newWorld()
 	function world.characterOf(owner)
 		return owner.char
 	end
+	-- the hand a grip or the hold pose takes, read from the owner at each call as ToolWorld reads LEFT-HANDED
+	local function side(c)
+		return if c.owner ~= nil and c.owner.leftHanded == true then SIDE.Left else SIDE.Right
+	end
+	-- a grip: the copy's one weld (c.weld, replaced as gripModel replaces its weld) at that hand, counted (c.grips)
 	function world.grip(c, carried)
 		if c.noHand then
 			return false
 		end
 		carried.entry.holder = c
 		c.gripped = carried
+		c.weld = side(c)
+		c.grips = (c.grips or 0) + 1
 		return true
 	end
 	function world.letGo(c, entry)
 		entry.holder = nil
 		c.gripped = nil
+		c.weld = nil
 	end
+	-- the pose on or off, and the side's pose playing (c.poseSide), each start counted (c.poseStarts)
 	function world.holdPose(c, on)
 		c.pose = on
+		c.poseSide = if on then side(c) else nil
+		c.poseStarts = (c.poseStarts or 0) + (if on then 1 else 0)
 	end
 	function world.unequip(c)
 		c.equipped = nil
@@ -603,4 +616,13 @@ local function carried(w, c)
 	return toolsOf(w).hold.out(c)
 end
 
-return { newWorld = newWorld, player = player, toolsOf = toolsOf, carried = carried, KEY = KEY, MAX = MAX, CFG = CFG }
+return {
+	newWorld = newWorld,
+	player = player,
+	toolsOf = toolsOf,
+	carried = carried,
+	KEY = KEY,
+	MAX = MAX,
+	CFG = CFG,
+	SIDE = SIDE,
+}

@@ -8,9 +8,10 @@
 -- BitesLeft, BitesTotal, Fill, Empty, MealKey) for the hotbar; Kit.Food.Tools.BurntAttribute, true on a piece's Tool
 -- while its piece is burnt (Grill.state on the entry's Grill attributes, at each dress: answer 28's grimace on the
 -- client); and its visible copy as a child Model named
--- Kit.Food.Eat.HeldName (EatHeldModel.toolModel, or a given drink's own builder), utensil parts marked
--- Kit.Food.Tools.UtensilAttribute. Equipped, the copy is welded at the hand where it is (EatHeldModel.gripModel), so
--- others see it in hand (answer 46). Each Tool's Equipped and Unequipped call the hooks ToolServer sets, an Unequipped
+-- Kit.Food.Eat.HeldName (EatHeldModel.toolModel, or a given drink's own builder through toolLook, at
+-- Kit.Food.Tools.HeldScale), utensil parts marked Kit.Food.Tools.UtensilAttribute. Equipped, the copy is welded at the
+-- hand, the left one for a LEFT-HANDED owner (EatHeldModel.gripModel, seated by its kind's grip), so others see it in
+-- hand (answer 46). Each Tool's Equipped and Unequipped call the hooks ToolServer sets, an Unequipped
 -- with its owner's character, at most once per Kit.Food.Tools.Gaps.Equip per Tool (ToolFlip: a flip inside the gap
 -- waits it out, then the Tool's state then applies, so a burst ends in its real state); a Tool destroyed calls the
 -- Unequipped hook at once, so a Tool gone while out (with no Unequipped reaching a Player) never leaves its item held;
@@ -120,7 +121,8 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 		return owner.Character
 	end
 
-	-- the Tool's visible copy, welded at the hand
+	-- the Tool's visible copy, welded at the hand: the left for a LEFT-HANDED owner (Kit.Food.Hand.LeftHandedAttr),
+	-- read at each grip
 	function world.grip(char: Model, carried: Carried): boolean
 		local tool = carried.tool
 		local model = if tool ~= nil then tool:FindFirstChild(E.HeldName) else nil
@@ -128,7 +130,9 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 			warnOnce("noCopy", "a Tool has no " .. E.HeldName .. " copy: nothing shows in hand")
 			return false
 		end
-		return world.gripModel(char, carried.entry, model)
+		local owner = world.ownerOf(char)
+		local left = owner ~= nil and owner:GetAttribute(Kit.Food.Hand.LeftHandedAttr) == true
+		return world.gripModel(char, carried.entry, model, left)
 	end
 
 	-- the hold pose's content ids (both hands'), its tracks found by them on the character's Animator: the Animator
@@ -323,8 +327,8 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 		local build = carried.build
 		local built = if build ~= nil then build() else nil
 		local model = if build ~= nil
-			then (if built ~= nil then world.toolLook(built) else nil)
-			else world.toolModel(entry, carried.utensil)
+			then (if built ~= nil then world.toolLook(built, carried.kind) else nil)
+			else world.toolModel(entry, carried.utensil, carried.kind)
 		if model == nil then
 			return false
 		end

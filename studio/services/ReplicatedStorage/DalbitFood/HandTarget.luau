@@ -13,7 +13,9 @@
 -- GLASSES counting: a ray hit on anything else falls through to the glasses' footprints); a glass found beats the spot
 -- under the point. Any other held kind targets no item, only the spot: the spot under the point, else, with the point on
 -- the table top and a kind that does not pour, the nearest spot that takes it and has room (a click anywhere on the
--- table sets it down; off the table, nothing).
+-- table sets it down; off the table, nothing). When no spot anywhere has room for it, the spot that takes it under the
+-- point (within SpotRadius) is still given, full and with no landing (no ghost), so the click sends its Place and the
+-- server's Spot refusal ticks (a raw strip over a full grill); a held drink's full spot stays silent (HandIntent).
 --
 --   HandTarget.POURS, HandTarget.GLASSES   the hand-held kinds a pour comes from (the steel water bottle; a soju or beer
 --                                          bottle is a tool, ToolIntent's, brief 37 answer 147), and the kinds it goes
@@ -22,7 +24,8 @@
 --                                          table; kinds: only pickables of those kinds count (nil: all)
 --   HandTarget.heldUnder(pickables, rayPick, x, z, inside, spots, standing, kind, radius) -> Pickable?, Spot?, Point?
 --                                          holding kind: the glass to pour into, or the spot and its landing (inside,
---                                          not a pourer: the nearest accepting spot with room when none is under it)
+--                                          not a pourer: the nearest accepting spot with room when none is under it;
+--                                          with room nowhere, the full accepting spot under it and no landing)
 --   HandTarget.pick(list, x, z, snap) -> Pickable?
 --   HandTarget.spotUnder(spots, at, itemKind, entries, radius) -> Spot?, Point?   the spot and the landing
 --   HandTarget.nearEdge(rect, rootX, rootZ) -> alongX, sign        the near edge: across x (alongX false) or z, and its side
@@ -169,6 +172,11 @@ function HandTarget.heldUnder(
 		-- that misses its glass stays in hand (brief 35 item 8)
 		spot = Spots.nearest(spots, at, kind, standing)
 		landing = if spot ~= nil then Spots.landing(spot, at) else nil
+	end
+	if spot == nil then
+		-- room nowhere: the spot that takes it under the point (found ignoring what stands there, so a full one), with
+		-- no landing, so the click is refused by the server and ticks rather than doing nothing
+		spot = HandTarget.spotUnder(spots, at, kind, {}, radius)
 	end
 	return nil, spot, landing
 end

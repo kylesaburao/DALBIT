@@ -1,17 +1,24 @@
--- Offline tests for a carried Tool's copy in the hand (brief 37: EatHeldModel's toolLook, toolModel, gripModel and
--- trimHeld, ServerScriptService/DalbitFood/EatHeldModel.luau). Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitFood/tests/tool_grip.luau studio/services/ServerScriptService/DalbitFood/EatHeldModel.luau
--- EatHeldModel's source is passed in and loaded on the new-wrapper stand-ins (tests/wrap_stage.luau): each read of an
+-- Offline tests for a carried Tool's copy in the hand (brief 37, brief 40: EatHeldModel's toolLook, toolModel,
+-- gripModel, toolScale and trimHeld, ServerScriptService/DalbitFood/EatHeldModel.luau, with HeldSize). Run from the
+-- repo root:
+--     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitFood/tests/tool_grip.luau \
+--       studio/services/ServerScriptService/DalbitFood/EatHeldModel.luau \
+--       studio/services/ServerScriptService/DalbitFood/HeldSize.luau
+-- EatHeldModel's and HeldSize's sources are passed in and loaded on the new-wrapper stand-ins (tests/wrap_stage.luau):
+-- each read of an
 -- Instance hands out a new wrapper, as Roblox does once the old one has been collected. So a copy fetched again from
 -- its Tool, or a part read again for the next bite, is a new wrapper, and what the copy needs later (its grip offset,
 -- each part's full size) has to live on the Instance itself, not in a Luau table keyed by its wrapper. The collection
 -- itself can't happen offline; the new wrapper per read is what it leaves behind, and that is what these tests drive.
--- The values are the tests' own (not Kit's). Exits with an error when a test fails.
-local ehmSrc = ...
-assert(ehmSrc ~= nil, "pass EatHeldModel.luau's source (see the header)")
+-- The stand-in CFrame is a translation only, so a grip's place is checked here (where ToolGrip.seat puts the pivot,
+-- from what the build kept on the copy) and its turn in tool_seat.luau. The values are the tests' own (not Kit's).
+-- Exits with an error when a test fails.
+local ehmSrc, hsSrc = ...
+assert(ehmSrc ~= nil and hsSrc ~= nil, "pass EatHeldModel.luau's and HeldSize.luau's sources (see the header)")
 
 local EatNames = require("../EatNames")
 local HeldUtensil = require("../HeldUtensil")
+local ToolGrip = require("../ToolGrip")
 local Hand = require("../../../ReplicatedStorage/DalbitFood/Hand")
 local Stage = require("./wrap_stage")
 local PART = EatNames.PART
@@ -38,17 +45,19 @@ local CFrame, Vector3, Instance, unwrap = Stage.CFrame, Stage.Vector3, Stage.Ins
 local warnings = {}
 -- the Enum values EatHeldModel reads (the spoon's bowl is a cylinder)
 local ENUM = { PartType = { Cylinder = "Cylinder" } }
-local EatHeldModel = Stage.load(
-	ehmSrc,
-	"EatHeldModel",
-	{ ["./EatNames"] = EatNames, ["./HeldUtensil"] = HeldUtensil },
-	{ Enum = ENUM },
-	warnings
-)
+local HeldSize = Stage.load(hsSrc, "HeldSize", {}, {}, warnings)
+local EatHeldModel = Stage.load(ehmSrc, "EatHeldModel", {
+	["./EatNames"] = EatNames,
+	["./HeldSize"] = HeldSize,
+	["./HeldUtensil"] = HeldUtensil,
+	["./ToolGrip"] = ToolGrip,
+}, { Enum = ENUM }, warnings)
 
 local V = {
 	GripPart = "RightHand",
 	GripPartR6 = "Right Arm",
+	GripPartLeft = "LeftHand",
+	GripPartLeftR6 = "Left Arm",
 	GripDown = 0.25,
 	GripOut = 0.5,
 	HeldName = "Held",
@@ -69,15 +78,28 @@ local A = {
 local KIND = EatNames.KIND
 local SPOON_FINISH = { "Metal", "Grey" } -- the spoon's finish in the stand-in Kit below
 local CHOPSTICKS = "Chopsticks" -- a utensil with no Kit.Food.Hand.Tools row: the chopsticks (V.Chopsticks)
+local HELD_SCALE = 1.5
+local MODEL_ATTR = { RelCF = "RelCF", FullH = "FullH" } -- FoodModels.ATTR's setFill names
+local GRIP_ROW = { yaw = 0, pitch = 0, hold = 0.4, gap = 0.05 }
+local HOLD = "TestHold"
 local KIT = {
+	Npc = { Anim = { [HOLD] = 0, TestHoldLeft = 0 } }, -- not uploaded: the arm hanging (tests set an id to pose it)
 	Food = {
 		Tools = {
 			UtensilAttribute = "TestUtensil",
 			GripAttribute = "TestGrip",
+			GripSizeAttribute = "TestGripSize",
+			GripKindAttribute = "TestGripKind",
+			ScaleAttribute = "TestScale",
 			FullSizeAttribute = "TestFullSize",
 			FullAtAttribute = "TestFullAt",
+			HeldScale = HELD_SCALE,
+			Grip = { Glass = GRIP_ROW, Bottle = GRIP_ROW, Morsel = GRIP_ROW, Spoonful = GRIP_ROW },
+			HoldPose = { hand = { 90, 0, 0 }, wrist = 0 },
+			Anims = { Hold = HOLD, HoldLeft = "TestHoldLeft" },
 		},
 		Hand = {
+			Arm = { Right = { Lower = "RightLowerArm" }, Left = { Lower = "LeftLowerArm" } },
 			Tools = {
 				Spoon = { L = 1.2, W = 0.15, Gap = 0, Finish = SPOON_FINISH },
 				Tongs = { L = 1.4, W = 0.12, Gap = 0.3, Finish = SPOON_FINISH },
@@ -104,7 +126,7 @@ local function newWorld()
 		A = A,
 		Kit = KIT,
 		Hand = Hand,
-		FoodModels = {},
+		FoodModels = { ATTR = MODEL_ATTR },
 		Grill = {},
 		-- a carried portion's recipe builds its piece (portionLook); every other recipe a drink look 2 tall (hold's copy)
 		TableDetail = {
@@ -135,14 +157,47 @@ local function newWorld()
 	return world
 end
 
--- a character with its hand at `at`
-local function character(at)
+-- a character with its hand at `at` (the left one too, half a stud across), each HAND_SIZE, and a forearm on each
+local HAND_SIZE, FOREARM_SIZE = Vector3.new(0.5, 0.4, 0.5), Vector3.new(0.5, 1.1, 0.5)
+local LEFT_AT = CFrame.new(-0.5, 0, 0)
+local function character(at, r6)
 	local char = Instance.new("Model")
-	local hand = Instance.new("Part")
-	hand.Name = V.GripPart
-	hand.CFrame = at
-	hand.Parent = char
+	local names = if r6 then { V.GripPartR6, V.GripPartLeftR6 } else { V.GripPart, V.GripPartLeft }
+	for i, name in names do
+		local hand = Instance.new("Part")
+		hand.Name = name
+		hand.Size = HAND_SIZE
+		hand.CFrame = if i == 1 then at else at * LEFT_AT
+		hand.Parent = char
+	end
+	if not r6 then
+		for _, side in { KIT.Food.Hand.Arm.Right, KIT.Food.Hand.Arm.Left } do
+			local forearm = Instance.new("Part")
+			forearm.Name = side.Lower
+			forearm.Size = FOREARM_SIZE
+			forearm.CFrame = at
+			forearm.Parent = char
+		end
+	end
 	return char
+end
+local function list(v)
+	return { v.X, v.Y, v.Z }
+end
+-- where gripModel should put the copy's pivot from the hand's centre: ToolGrip.seat on what the copy's build kept
+local function seatOf(copy, posed, left, r6)
+	local T = KIT.Food.Tools
+	local pose = if not posed then nil elseif left then ToolGrip.mirror(T.HoldPose) else T.HoldPose
+	local utensil = false
+	for _, d in copy:GetDescendants() do
+		utensil = utensil or d:GetAttribute(T.UtensilAttribute) == true
+	end
+	local f = ToolGrip.seat(T.Grip[copy:GetAttribute(T.GripKindAttribute)], {
+		form = if utensil then ToolGrip.FORM.Utensil else ToolGrip.FORM.Upright,
+		centre = list(copy:GetAttribute(T.GripAttribute).Position),
+		size = list(copy:GetAttribute(T.GripSizeAttribute)),
+	}, { hand = list(HAND_SIZE), forearm = if r6 then nil else list(FOREARM_SIZE), pose = pose })
+	return CFrame.new(f.pos[1], f.pos[2], f.pos[3])
 end
 -- a drink's look built elsewhere: a glass and its liquid, `height` tall
 function drinkLook(height)
@@ -227,15 +282,14 @@ end)
 
 test("a drink's look (toolLook) goes back into a hand from its Tool, read as a new wrapper", function()
 	local world = newWorld()
-	local copy = world.toolLook(drinkLook(2))
+	local copy = world.toolLook(drinkLook(2), "Glass")
 	assert(copy ~= nil, "toolLook made a copy")
 	local tool = toolWith(copy)
 	local hand = CFrame.new(10, 5, 0)
 	local char, entry = character(hand), Instance.new("Folder")
 	local again = tool:FindFirstChild(V.HeldName)
 	eq(world.gripModel(char, entry, again), true, "gripped")
-	local at = CFrame.new(0, -2 * V.GripDown, -V.GripOut)
-	eq(again:GetPivot(), hand * at, "at the hand, its grip offset from toolLook")
+	eq(again:GetPivot(), hand * seatOf(again, false, false), "at the hand, seated by its kept grip box")
 	local weld = again.PrimaryPart:FindFirstChild(PART.HeldGrip)
 	assert(weld ~= nil, "welded to the hand")
 	eq(weld.Part0, char:FindFirstChild(V.GripPart), "to the character's hand")
@@ -245,18 +299,18 @@ end)
 test("a food's copy on its utensil (toolModel) goes back into a hand from its Tool", function()
 	local world = newWorld()
 	local entry = Instance.new("Folder")
-	local copy = world.toolModel(entry, "Spoon")
+	local copy = world.toolModel(entry, "Spoon", "Spoonful")
 	assert(copy ~= nil, "toolModel made a copy")
 	local tool = toolWith(copy)
 	local hand = CFrame.new(0, 3, 4)
 	local again = tool:FindFirstChild(V.HeldName)
 	eq(world.gripModel(character(hand), entry, again), true, "gripped")
-	eq(again:GetPivot(), hand * CFrame.new(0, 0, -V.GripOut), "the utensil's foot at the hand")
+	eq(again:GetPivot(), hand * seatOf(again, false, false), "the utensil's foot seated at the hand")
 end)
 
 test("stowed and taken out again on a new character (a respawn), one grip weld at a time", function()
 	local world = newWorld()
-	local tool = toolWith(world.toolLook(drinkLook(1)))
+	local tool = toolWith(world.toolLook(drinkLook(1), "Glass"))
 	local entry = Instance.new("Folder")
 	entry.Parent = Instance.new("Folder") -- the owner's carried folder
 	local first = character(CFrame.new(0, 0, 0))
@@ -268,7 +322,8 @@ test("stowed and taken out again on a new character (a respawn), one grip weld a
 	local second = character(CFrame.new(5, 0, 0))
 	eq(world.gripModel(second, entry, tool:FindFirstChild(V.HeldName)), true, "the new character's hand")
 	eq(grips(primary), 1, "one grip weld")
-	eq(tool:FindFirstChild(V.HeldName):GetPivot(), CFrame.new(5, -V.GripDown, -V.GripOut), "at the new hand")
+	local copy = tool:FindFirstChild(V.HeldName)
+	eq(copy:GetPivot(), CFrame.new(5, 0, 0) * seatOf(copy, false, false), "at the new hand")
 end)
 
 test("a copy no toolLook or toolModel made has no grip offset: refused and warned", function()
@@ -321,7 +376,7 @@ for _, case in { { "Japchae", CHOPSTICKS }, { "KimchiJjigae", "Spoon" } } do
 	test(item .. " on its " .. utensil .. " is its recipe's piece at the tip, never the utensil's finish", function()
 		local world = newWorld()
 		table.clear(seen)
-		local copy = world.toolModel(portionEntry(item), utensil)
+		local copy = world.toolModel(portionEntry(item), utensil, "Morsel")
 		assert(copy ~= nil, "toolModel made a copy")
 		eq(seen[1], item, "the recipe built the dish's FoodItem")
 		local food = foodParts(copy)
@@ -331,7 +386,9 @@ for _, case in { { "Japchae", CHOPSTICKS }, { "KimchiJjigae", "Spoon" } } do
 		for i, p in food do
 			eq(p.Color, "Colour of " .. item, "part " .. i .. "'s colour is the dish's")
 			assert(p.Color ~= SPOON_FINISH[2] and p.Color ~= V.Chopsticks.Finish[2], "not the utensil's finish")
-			eq(tip:ToObjectSpace(p.CFrame), CFrame.new((i - 2) * PIECE_SPREAD, 0.01, 0), "part " .. i .. " at the tip")
+			local at = CFrame.new((i - 2) * PIECE_SPREAD * HELD_SCALE, 0.01 * HELD_SCALE, 0)
+			eq(tip:ToObjectSpace(p.CFrame), at, "part " .. i .. " at the tip, HeldScale out from it")
+			eq(p.Size, Vector3.new(0.1, 0.02, 0.02) * HELD_SCALE, "part " .. i .. " at HeldScale")
 		end
 	end)
 end
@@ -339,7 +396,7 @@ end
 test("a trim to half halves the whole piece about the tip, its parts read again each bite", function()
 	local world = newWorld()
 	local entry = portionEntry("Japchae")
-	local tool = toolWith(world.toolModel(entry, CHOPSTICKS))
+	local tool = toolWith(world.toolModel(entry, CHOPSTICKS, "Morsel"))
 	local hand = CFrame.new(2, 3, 4)
 	local char = character(hand)
 	eq(world.gripModel(char, entry, tool:FindFirstChild(V.HeldName)), true, "gripped")
@@ -350,10 +407,11 @@ test("a trim to half halves the whole piece about the tip, its parts read again 
 		local food = foodParts(tool:FindFirstChild(V.HeldName))
 		eq(#food, 3, "every part still there")
 		for i, p in food do
-			eq(p.Size, Vector3.new(0.1, 0.02, 0.02) * scale, "part " .. i .. " at " .. scale .. " of full")
+			local k = scale * HELD_SCALE -- the held piece's full size is HeldScale times the table's
+			eq(p.Size, Vector3.new(0.1, 0.02, 0.02) * k, "part " .. i .. " at " .. scale .. " of full")
 			eq(
 				tip:ToObjectSpace(p.CFrame),
-				CFrame.new((i - 2) * PIECE_SPREAD * scale, 0.01 * scale, 0),
+				CFrame.new((i - 2) * PIECE_SPREAD * k, 0.01 * k, 0),
 				"part " .. i .. "'s place at " .. scale
 			)
 		end
@@ -367,20 +425,20 @@ test("a piece longer than a morsel is fitted to the morsel's longest side", func
 	portionLook = function(item)
 		return real(item, 2)
 	end
-	local copy = world.toolModel(entry, CHOPSTICKS)
+	local copy = world.toolModel(entry, CHOPSTICKS, "Morsel")
 	portionLook = real
 	local longest = math.max(V.Morsel.W, V.Morsel.H, V.Morsel.L)
 	local food = foodParts(copy)
 	local k = longest / (2 + 2 * PIECE_SPREAD) -- the piece's extent: two spreads and one part's length
 	for i, p in food do
-		eq(p.Size, Vector3.new(2, 0.02, 0.02) * k, "part " .. i .. " fitted")
+		eq(p.Size, Vector3.new(2, 0.02, 0.02) * k * HELD_SCALE, "part " .. i .. " fitted, then at HeldScale")
 	end
 end)
 
 test("a portion whose recipe builds nothing shows the plain morsel, warned", function()
 	local world = newWorld()
 	local before = #warnings
-	local copy = world.toolModel(portionEntry("Empty"), CHOPSTICKS)
+	local copy = world.toolModel(portionEntry("Empty"), CHOPSTICKS, "Morsel")
 	assert(copy ~= nil, "a copy")
 	local morsel = copy:FindFirstChild(PART.Morsel)
 	assert(morsel ~= nil and morsel:IsA("BasePart"), "the plain morsel")
@@ -404,7 +462,7 @@ test(
 		local world = newWorld()
 		local char = character(CFrame.new(0, 0, 0))
 		local held = world.holdFood(char, portionEntry("KimchiJjigae"), Hand.UTENSIL.Spoon)
-		local loose = world.toolModel(portionEntry("KimchiJjigae"), Hand.UTENSIL.Spoon)
+		local loose = world.toolModel(portionEntry("KimchiJjigae"), Hand.UTENSIL.Spoon, "Spoonful")
 		for what, copy in { held = held, tool = loose } do
 			assert(copy ~= nil, what .. ": a copy")
 			eq(named(copy, PART.SpoonHandle), 1, what .. ": one handle")
@@ -424,10 +482,10 @@ test(
 
 test("chopsticks and tongs are pairs named for their utensil", function()
 	local world = newWorld()
-	local sticks = world.toolModel(portionEntry("Japchae"), CHOPSTICKS)
+	local sticks = world.toolModel(portionEntry("Japchae"), CHOPSTICKS, "Morsel")
 	eq(named(sticks, PART.Chopstick), 2, "two chopsticks")
 	eq(named(sticks, PART.SpoonBowl), 0, "no bowl")
-	local tongs = world.toolModel(portionEntry("Japchae"), Hand.UTENSIL.Tongs)
+	local tongs = world.toolModel(portionEntry("Japchae"), Hand.UTENSIL.Tongs, "Morsel")
 	eq(named(tongs, PART.Tong), 2, "two tong arms")
 	eq(named(tongs, PART.Chopstick), 0, "no chopsticks")
 	eq(
@@ -435,6 +493,128 @@ test("chopsticks and tongs are pairs named for their utensil", function()
 		2,
 		"nil: chopsticks"
 	)
+end)
+
+-- brief 40: the held copy at HeldScale, seated by its kept grip box, alike at every equip, back at table size dropped
+local T = KIT.Food.Tools
+-- a drink look whose liquid carries setFill's full pose and height, as FoodModelKit.seal leaves them
+local function sealedLook(height)
+	local model = drinkLook(height)
+	local liquid = model:FindFirstChild(PART.Liquid)
+	liquid:SetAttribute(MODEL_ATTR.RelCF, CFrame.new(0, 0.4, 0))
+	liquid:SetAttribute(MODEL_ATTR.FullH, height * 0.5)
+	return model
+end
+
+test("a drink's Tool copy is HeldScale times its table size, its liquid's setFill pose and height with it", function()
+	local world = newWorld()
+	local copy = world.toolLook(sealedLook(2), "Glass")
+	local glass, liquid = copy:FindFirstChild("Glass"), copy:FindFirstChild(PART.Liquid)
+	eq(glass.Size, Vector3.new(1, 2, 1) * HELD_SCALE, "the glass")
+	eq(liquid.Size, Vector3.new(0.8, 1, 0.8) * HELD_SCALE, "the liquid")
+	eq(glass.CFrame:ToObjectSpace(liquid.CFrame), CFrame.new(0, 0.4 * HELD_SCALE, 0), "the liquid's place")
+	eq(liquid:GetAttribute(MODEL_ATTR.RelCF), CFrame.new(0, 0.4 * HELD_SCALE, 0), "setFill's full pose")
+	eq(liquid:GetAttribute(MODEL_ATTR.FullH), 2 * 0.5 * HELD_SCALE, "setFill's full height")
+	eq(copy:GetAttribute(T.ScaleAttribute), HELD_SCALE, "its scale kept on it")
+	eq(copy:GetAttribute(T.GripKindAttribute), "Glass", "its kind kept on it")
+	eq(copy:GetAttribute(T.GripSizeAttribute), Vector3.new(1, 2, 1) * HELD_SCALE, "its grip box round its parts")
+end)
+
+test("a food's Tool copy keeps its utensil's size and grows only the food at the tip", function()
+	local world = newWorld()
+	local copy = world.toolModel(Instance.new("Folder"), CHOPSTICKS, "Morsel")
+	local C, M = V.Chopsticks, V.Morsel
+	for _, d in copy:GetDescendants() do
+		if d.Name == PART.Chopstick then
+			eq(d.Size, Vector3.new(C.W, C.W, C.L), "a chopstick at its own size")
+		end
+	end
+	local morsel = copy:FindFirstChild(PART.Morsel)
+	eq(morsel.Size, Vector3.new(M.W, M.H, M.L) * HELD_SCALE, "the morsel at HeldScale")
+	eq(morsel.CFrame, CFrame.new(0, 0, -C.L), "still at the tip")
+	eq(copy:GetAttribute(T.GripSizeAttribute), morsel.Size, "its grip box round the food only")
+end)
+
+test("repeated equips seat the copy alike: one grip weld, the kept grip untouched", function()
+	local world = newWorld()
+	local entry = Instance.new("Folder")
+	entry.Parent = Instance.new("Folder")
+	local tool = toolWith(world.toolLook(sealedLook(2), "Bottle"))
+	local char = character(CFrame.new(1, 2, 3))
+	local kept = tool:FindFirstChild(V.HeldName):GetAttribute(T.GripAttribute)
+	eq(world.gripModel(char, entry, tool:FindFirstChild(V.HeldName)), true, "first grip")
+	local first = tool:FindFirstChild(V.HeldName):GetPivot()
+	eq(world.gripModel(Stage.again(char), entry, tool:FindFirstChild(V.HeldName)), true, "gripped again")
+	eq(tool:FindFirstChild(V.HeldName):GetPivot(), first, "the same seat")
+	world.letGo(char, entry)
+	eq(world.gripModel(char, entry, tool:FindFirstChild(V.HeldName)), true, "equipped again")
+	local copy = tool:FindFirstChild(V.HeldName)
+	eq(copy:GetPivot(), first, "the same seat after a stow")
+	eq(grips(copy.PrimaryPart), 1, "one grip weld")
+	eq(copy:GetAttribute(T.GripAttribute), kept, "the kept grip box never rewritten")
+end)
+
+test("a LEFT-HANDED player's copy is welded to the left hand (R15 and R6)", function()
+	for _, r6 in { false, true } do
+		local world = newWorld()
+		local entry = Instance.new("Folder")
+		local copy = world.toolLook(sealedLook(2), "Glass")
+		local hand = CFrame.new(2, 0, 0)
+		local char = character(hand, r6)
+		eq(world.gripModel(char, entry, copy, true), true, "gripped")
+		local name = if r6 then V.GripPartLeftR6 else V.GripPartLeft
+		eq(copy.PrimaryPart:FindFirstChild(PART.HeldGrip).Part0, char:FindFirstChild(name), "welded to " .. name)
+		eq(copy:GetPivot(), hand * LEFT_AT * seatOf(copy, false, true, r6), "seated at the left hand")
+	end
+end)
+
+test("switching LEFT-HANDED with the copy out moves its one weld to the other hand and back", function()
+	local world = newWorld()
+	local entry = Instance.new("Folder")
+	local tool = toolWith(world.toolLook(sealedLook(2), "Glass"))
+	local char = character(CFrame.identity)
+	eq(world.gripModel(char, entry, tool:FindFirstChild(V.HeldName)), true, "out in the right hand")
+	eq(world.gripModel(Stage.again(char), entry, tool:FindFirstChild(V.HeldName), true), true, "switched")
+	local copy = tool:FindFirstChild(V.HeldName)
+	eq(grips(copy.PrimaryPart), 1, "one grip weld")
+	eq(copy.PrimaryPart:FindFirstChild(PART.HeldGrip).Part0, char:FindFirstChild(V.GripPartLeft), "at the left hand")
+	eq(world.gripModel(Stage.again(char), entry, tool:FindFirstChild(V.HeldName), false), true, "switched back")
+	copy = tool:FindFirstChild(V.HeldName)
+	eq(grips(copy.PrimaryPart), 1, "still one grip weld")
+	eq(copy.PrimaryPart:FindFirstChild(PART.HeldGrip).Part0, char:FindFirstChild(V.GripPart), "at the right hand")
+end)
+
+test("posed only with the hand's hold uploaded: the right's or the left's own", function()
+	local world = newWorld()
+	local copy = world.toolLook(sealedLook(2), "Glass")
+	local char = character(CFrame.identity)
+	KIT.Npc.Anim[HOLD] = 1
+	eq(world.gripModel(char, Instance.new("Folder"), copy, false), true, "right gripped")
+	eq(copy:GetPivot(), seatOf(copy, true, false), "the right hand posed")
+	eq(seatOf(copy, true, false) == seatOf(copy, false, false), false, "the hold seats it apart from the hanging arm")
+	eq(world.gripModel(char, Instance.new("Folder"), copy, true), true, "left gripped")
+	eq(copy:GetPivot(), LEFT_AT * seatOf(copy, false, true), "the left hand hanging: its own hold not uploaded")
+	KIT.Npc.Anim[HOLD] = 0
+	local r6 = character(CFrame.identity, true)
+	KIT.Npc.Anim[HOLD] = 1
+	eq(world.gripModel(r6, Instance.new("Folder"), copy, false), true, "R6 gripped")
+	eq(copy:GetPivot(), seatOf(copy, false, false, true), "R6's arm never posed")
+	KIT.Npc.Anim[HOLD] = 0
+end)
+
+test("a dropped copy goes back to its table size, once however often asked", function()
+	local world = newWorld()
+	local copy = world.toolLook(sealedLook(2), "Glass")
+	for _ = 1, 2 do
+		eq(world.toolScale(copy, 1), true, "scaled back")
+		eq(copy:FindFirstChild("Glass").Size, Vector3.new(1, 2, 1), "the glass at its table size")
+		eq(copy:FindFirstChild(PART.Liquid).Size, Vector3.new(0.8, 1, 0.8), "the liquid at its table size")
+		eq(copy:FindFirstChild(PART.Liquid):GetAttribute(MODEL_ATTR.FullH), 1, "setFill's full height at the table's")
+	end
+	local food = world.toolModel(Instance.new("Folder"), CHOPSTICKS, "Morsel")
+	eq(world.toolScale(food, 1), true, "the food scaled back")
+	local M = V.Morsel
+	eq(food:FindFirstChild(PART.Morsel).Size, Vector3.new(M.W, M.H, M.L), "the morsel at its table size")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
