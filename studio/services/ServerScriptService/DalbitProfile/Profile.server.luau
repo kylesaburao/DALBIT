@@ -381,10 +381,49 @@ local function publish(player: Player, s)
 	stateRemote:FireClient(player, viewJson(s, v, welcome, isStaff(player)))
 end
 
+local schedule -- ProfileSaves' (below)
+
+-- a held gift whose payment landed (ProfileRules.saved's deliver): the item into its recipient's ledger, if they are
+-- still here (their state stays while they leave); else it is lost with a warning
+local function deliverGift(g)
+	for target, ts in states do
+		if ts.session == g.recipient then
+			ProfileRules.deliver(ts.session, g.entry)
+			schedule(target, ts, K.SaveDelay)
+			publish(target, ts)
+			if not ts.leaving then
+				toast(target, string.format(K.GiftToast, g.entry.from))
+			end
+			return
+		end
+	end
+	local item, from = tostring(g.entry.item), tostring(g.entry.from)
+	warn(string.format("DalbitProfile: gift %s from %s paid after its recipient left: not delivered", item, from))
+end
+
+-- a landed save's outcome (ProfileSaves): NOT ENOUGH MOON for a refused purchase or gift, the paid gifts delivered
+local function landed(player: Player, s, outcome)
+	if outcome.notEnough and not s.leaving then
+		toast(player, K.RefusedToast)
+	end
+	for _, g in outcome.deliver do
+		deliverGift(g)
+	end
+end
+
 -- the saves (ProfileSaves): scheduled, on leaving and at shutdown
-local saves = ProfileSaves.new({ store = store, key = keyOf, publish = publish, states = states, Rules = ProfileRules,
-	StoreRetry = StoreRetry, R = R, K = K })
-local schedule = saves.schedule
+local saves = ProfileSaves.new({
+	store = store,
+	key = keyOf,
+	publish = publish,
+	landed = landed,
+	states = states,
+	Rules = ProfileRules,
+	StoreRetry = StoreRetry,
+	R = R,
+	K = K,
+})
+schedule = saves.schedule
 
 -- after any change to a player's ledger: its save due, its State sent
 local function changed(player: Player, s)
@@ -517,10 +556,20 @@ request.OnServerEvent:Connect(function(player, action, a, b)
 	elseif action == "Gift" and type(a) == "string" and type(b) == "number" and b == math.floor(b) then
 		local target = Players:GetPlayerByUserId(b)
 		local ts = target and stateOf(target)
-		if ts and ProfileRules.gift(s.session, ts.session, a, player.DisplayName, t, R) then
+		local ok, held = false, false
+		if ts then
+			local gave, _, _, isHeld =
+				ProfileRules.gift(s.session, ts.session, a, player.DisplayName, t, R, store ~= nil)
+			ok, held = gave, isHeld == true
+		end
+		if ok then
 			changed(player, s)
-			changed(target, ts)
-			toast(target, string.format(K.GiftToast, player.DisplayName))
+			if held then
+				schedule(player, s, 0) -- the payment's save at once: the gift lands when it does (landed)
+			else
+				changed(target, ts)
+				toast(target, string.format(K.GiftToast, player.DisplayName))
+			end
 		end
 	elseif action == "Equip" and type(a) == "string" and (b == nil or type(b) == "string") then
 		if ProfileRules.equip(s.session, a, b, t, R, isStaff(player)) then
