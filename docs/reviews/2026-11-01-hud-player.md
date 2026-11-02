@@ -1,6 +1,6 @@
 # HUD review: the player HUD (studio/player, studio/first, studio/sound client), 2026-11-01
 
-Reviewer: the read-only `reviewer` subagent, on main at `b03e29f2`. Requested by the user ("Please run code review
+Reviewer: the read-only `reviewer` subagent, on main at `3ca0a197`. Requested by the user ("Please run code review
 agents to review the HUD UI") after they found the STAFF panel buggy. Scope: the shared HUD helpers (HudText, EdgeSlot,
 EdgeDisc, HudChips, HudInputs, HudTracks, HudLines, HudLayout), settings and the mixer, the emote wheel, sprint, photo
 mode, the house prompts, the tipsy indicator and edge, the updraft, the loading screen, and `studio/sound/client`. Out of scope: the

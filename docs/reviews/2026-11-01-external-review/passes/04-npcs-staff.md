@@ -790,7 +790,7 @@ Findings: High 1, Medium 8, Low 43, Nit 3 (total 55).
 - Angle: Efficiency
 - Confidence: Confirmed
 - Where: studio/npc/LifeStaff.luau:129-181
-- Scenario: each time a server enters ToTable, and again when a ticket move replans its walk, serverWant runs synchronously in the controller pass. For each seat of the group it calls NpcWalk.approaches (one or two box queries per candidate, up to rings of 16 by 4 when a side has no room), casts a floorBy ray and runs a clear check. It then runs one more `clear(p, wide)` box query for every point found. On a six- to twelve-seat table that is dozens of spatial queries per job. The 34800eaa fix (BenchMemo) covers guests sitting down; this bullet of B1 still applies.
+- Scenario: each time a server enters ToTable, and again when a ticket move replans its walk, serverWant runs synchronously in the controller pass. For each seat of the group it calls NpcWalk.approaches (one or two box queries per candidate, up to rings of 16 by 4 when a side has no room), casts a floorBy ray and runs a clear check. It then runs one more `clear(p, wide)` box query for every point found. On a six- to twelve-seat table that is dozens of spatial queries per job. The 540a7724 fix (BenchMemo) covers guests sitting down; this bullet of B1 still applies.
 - Evidence: studio/npc/LifeStaff.luau:137, 172
   ```
   				local near = NpcWalk.approaches(seat, S.cfg)
@@ -1203,7 +1203,7 @@ Findings: High 1, Medium 8, Low 43, Nit 3 (total 55).
   "Architecture patterns".
 - docs/DIRECTOR-HANDOFF.md (all); docs/builders/b1.md (all).
 - docs/reviews/2026-11-01-npc-efficiency.md (all; no separate appended-answers section in the file, the fixes are
-  recorded in b1.md "34800eaa": A2, A3, A4, B1, B4, B5 fixed, A1 not). Checked in code: A2 (NpcDrive.rate/speed/
+  recorded in b1.md "540a7724": A2, A3, A4, B1, B4, B5 fixed, A1 not). Checked in code: A2 (NpcDrive.rate/speed/
   moveTo), A3/A4 (CastFilter snapshot and BodyFolders), B1 (LifeWalk.benchOf + BenchMemo, LifeSeek.luau:148),
   B4 (TicketGroups.prune at LifeFood.luau:344; FriendCache.forget at HostDesk.luau:1132): all fixed as claimed.
   B5 is LifeStaff (scope 4c), not checked.
@@ -1322,7 +1322,7 @@ All 28 files read in full (6,083 lines).
 
 ##### Known items and spec read
 - docs/DIRECTOR-HANDOFF.md (all), docs/builders/b1.md (all), docs/reviews/2026-11-01-npc-efficiency.md (all; no
-  appended answers in the file, the fixes are listed in b1.md's close-out 34800eaa)
+  appended answers in the file, the fixes are listed in b1.md's close-out 540a7724)
 - studio/Workspace.README.lua section 14 HOUSE LIFE (2848-3040)
 - docs/detail-notes/6b/interfaces.md: Jobs (216-330), C6 job kinds and the visible tray (706-748)
 - docs/prompts/37-food-tools.md answers 29 and 81; docs/prompts/22-6b1-food-loop.md item 45
@@ -1349,7 +1349,7 @@ All 28 files read in full (6,083 lines).
 | studio/npc/NpcApproach.luau | 182 | full | floorBy memo, approaches, roomNear |
 | studio/npc/WalkFail.luau | 178 | full | failure line, limiter |
 | studio/npc/WalkStats.luau | 50 | full | |
-| studio/npc/NpcDrive.luau | 66 | full | verified the 34800eaa write guards (A2) |
+| studio/npc/NpcDrive.luau | 66 | full | verified the 540a7724 write guards (A2) |
 | studio/npc/StandSearch.luau | 62 | full | pure |
 | studio/npc/NpcSense.luau | 266 | full | shared body/zone caches, probes |
 | studio/npc/NpcCast.luau | 177 | full | casts past bodies |
@@ -1380,7 +1380,7 @@ All 28 files read in full (6,083 lines).
 
 ##### Known items and spec read
 - docs/DIRECTOR-HANDOFF.md (all), docs/builders/b1.md (all), docs/reviews/2026-11-01-npc-efficiency.md (all; it has
-  no appended answers section in this export; the fixed list is b1.md's 34800eaa entry: A2, A3, A4, B1, B4, B5; not A1)
+  no appended answers section in this export; the fixed list is b1.md's 540a7724 entry: A2, A3, A4, B1, B4, B5; not A1)
 - studio/Workspace.README.lua: ECLIPSE LIFE NPC modules (2400-2475), HOUSE LIFE incl. Manners (2848-3160)
 - docs/prompts/24-npc-nopath.md (all, items 1-8); docs/DECISIONS.md brief 24 rows 24-1 to 24-7 (1893-1902), 6a-31,
   6a-32, 6a-34, 6a-35 (1497-1501), b22-f14

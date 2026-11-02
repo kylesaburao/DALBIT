@@ -4,7 +4,7 @@ Owner of this file: d2 (session started by the director k-bbq-roblox-51). Read-o
 evidence (file:line), the owning builder, the proposed fix and the user's ruling in their words. The director routes
 each ruled fix to its owner.
 
-Read at: main `33c2de3b` (bugs 3, 6, 7, 8 at `d90b9856`, spot-checked at `c93f9684`; the commits between touch gates, tests and one type annotation); b2's integration branch `6b3-b2` `6862de3f` (bugs 1, 2, 4, 5).
+Read at: main `0aed7e52` (bugs 3, 6, 7, 8 at `13a75309`, spot-checked at `48005cef`; the commits between touch gates, tests and one type annotation); b2's integration branch `6b3-b2` `e88d21dd` (bugs 1, 2, 4, 5).
 
 ## 1. Orders dropped; drinks cart orders never arrive and are lost on a move (brief 23 item 13, HEXA bug 1)
 
@@ -107,7 +107,7 @@ Read at: main `33c2de3b` (bugs 3, 6, 7, 8 at `d90b9856`, spot-checked at `c93f96
 
 - **Cause:** on main, the open items count only tickets with a state word (sent, cooking, chef's plate, on its way);
   delivery frees the slot, so food piles up.
-- **Already fixed on 6b3-b2** (e5ff8dc1, "item 46 limits count what the table holds"), not on main yet:
+- **Already fixed on 6b3-b2** (d084bee7, "item 46 limits count what the table holds"), not on main yet:
   `FoodMeals.openAt` adds the delivered items still on the table (`TableHolds.count`) to the orders in progress.
   A delivered item counts until it is finished (emptied, `FoodRules.finished`) or cleared; a drink's bottle doesn't
   count as an extra item; banchan count one item per pair. At an Open table (6b3's walk-up tables) the TABLE cap is
@@ -195,7 +195,7 @@ Read at: main `33c2de3b` (bugs 3, 6, 7, 8 at `d90b9856`, spot-checked at `c93f96
 - **Cause (already traced in 5c1):** not the place. The id is in no property of the place's instances and in none
   of its scripts, and the three errors start as Studio's plugins load: Studio or a plugin.
 - **Evidence:** `studio/Workspace.README.lua:4046-4049`; `docs/DECISIONS.md:1032-1034`;
-  `docs/detail-notes/5c1.md:155-157`; no match for `203785492` anywhere under `studio/` or `plans/` at `33c2de3b`.
+  `docs/detail-notes/5c1.md:155-157`; no match for `203785492` anywhere under `studio/` or `plans/` at `0aed7e52`.
 - **Owner:** none.
 - **Proposed fix:** none; close as known. Keep README's console-errors note.
 - **Ruling (the user, 2026-10-31):** "Close as not ours" (the recommended option). Closed; no fix.

@@ -15,7 +15,7 @@ I left the terrace grills alone: I found no strong reason to move them.
 - Crops: `crops/dining-*.png`. Magenta lines are measured clearances in studs. They are drawn automatically for every gap under about 7 between a dining piece and its neighbours (furniture, glass, columns), plus a few route widths drawn by hand.
 - Diffs: `variants/dining-*.diff`. See "Assembling a set" at the end.
 
-**The main floor is unchanged since the 5c survey.** `git diff efffa4c HEAD -- plans/render_plan.py` touches no main-floor line. The main floor still has 102 targets, all reached, and its tightest values are still 6.0 (butcher display ↔ A2) and 6.2.
+**The main floor is unchanged since the 5c survey.** `git diff c292779 HEAD -- plans/render_plan.py` touches no main-floor line. The main floor still has 102 targets, all reached, and its tightest values are still 6.0 (butcher display ↔ A2) and 6.2.
 
 ## How the checks were run
 

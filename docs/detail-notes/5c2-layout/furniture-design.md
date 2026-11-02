@@ -1,7 +1,7 @@
 # 5c2 furniture and extras: build design (HWA lower and UMBRA)
 
 A read-only design for b1's 5c2 build, written by b1's design subagent. Sources: brief 08
-(`docs/prompts/08-detail-refinement.md`, origin/main e0301aa: the 5c2 bullet, §2 items 1, 3–5, 7–10 and 18),
+(`docs/prompts/08-detail-refinement.md`, origin/main eb4a98a: the 5c2 bullet, §2 items 1, 3–5, 7–10 and 18),
 the catalogue `docs/prompts/08b-detail-catalogue.md`, the answered layout (`docs/detail-notes/5c2-layout/layout.md`,
 `plans/render_plan.py` on `5c2-layout`), the build modules on origin/main (`studio/build/Build.luau`,
 `Build/Furniture.luau`, `Build/Fitout.luau`, `Build/Props.luau`, `Build/Club.luau`, `Kit.luau`), the 5c1 reports
@@ -513,5 +513,5 @@ lounge chairs (about 2,700 in all). Each can be scaled without changing the fami
 - **The trench ledge's form, the throw fabric and the sit-zone tone**: b1's choices.
 - **Glass drawing order:** opaque bottles, mirrors and decanters inside or behind any Glass (the glass bar,
   vitrines). The vitrines' own glass faces show only opaque contents.
-- **Downlight positions** come from render_plan.py (26 in b3c502a: 16 over the seating, 10 over the walkways). Their Kit.Light values, and which of them cast shadows, are b1's, measured in Studio against §9 (the director, 2026-10-29). The F19 reading is confirmed: the 7 flush downlights over the trench stay.
+- **Downlight positions** come from render_plan.py (26 in 79de4f0: 16 over the seating, 10 over the walkways). Their Kit.Light values, and which of them cast shadows, are b1's, measured in Studio against §9 (the director, 2026-10-29). The F19 reading is confirmed: the 7 flush downlights over the trench stay.
 - **The F8 lever:** one book on the HWA bookcase door's outside shelf, named `Lever`, with an attribute.

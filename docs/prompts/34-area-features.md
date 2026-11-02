@@ -3,10 +3,10 @@
 Director's brief, 2026-10-31. The spec is three design notes, written by d2 from the user's interview (the user
 agreed every item and the summary). Each note's numbered items and the user's answers in them are binding:
 
-- b3: `docs/detail-notes/b3-features-design.md` (e136d4ff): seated poses, the street soundscape.
-- b4: `docs/detail-notes/b4-features-design.md` (2ac3d67e): the staff LIGHTS row, CO2 jets on peak drops, confetti
+- b3: `docs/detail-notes/b3-features-design.md` (bb5b6427): seated poses, the street soundscape.
+- b4: `docs/detail-notes/b4-features-design.md` (6cce47ed): the staff LIGHTS row, CO2 jets on peak drops, confetti
   particles on event-night peaks, the glowstick throw.
-- b5: `docs/detail-notes/b5-features-design.md` (677a086c): the drone shows, the thunderstorm, misty dawn, rain at
+- b5: `docs/detail-notes/b5-features-design.md` (d3f018d0): the drone shows, the thunderstorm, misty dawn, rain at
   the street, the busker, the market vendor, the LED tower screens.
 
 ## Who does what across areas

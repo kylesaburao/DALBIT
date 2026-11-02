@@ -166,5 +166,6 @@ file, attribute, remote and Instance tree has one owner, and other writers go th
 - `docs/detail-notes/<phase>/`: design and interface notes per phase (for example `6b-design.md`,
   `6b/interfaces.md`, `6c-design.md`).
 - `docs/reviews/`: review reports. `docs/dashboard/`: the status dashboard.
-- `docs/*-captures/`: reference captures from past phases.
+- `docs/*-captures/`: captures from past phases, local only: capture images are gitignored and ephemeral
+  (`docs/ops/captures.md`).
 - `USER_REQUIRED_ACTIONS.md`: the user's to-dos (uploads, badges, ids).

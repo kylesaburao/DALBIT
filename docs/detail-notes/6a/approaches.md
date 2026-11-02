@@ -25,7 +25,7 @@ Rerun (from the repo root; about 2 s):
     python3 plans/npc_approaches.py
     python3 plans/npc_approaches.py --plan PATH/render_plan.py --label NAME   # another layout's plan
 
-## Result (main, 6a worktree at 316a8d4)
+## Result (main, 6a worktree at 8ac6b89)
 
 | floor | seat groups fully reached at width 4 | UMBRA groups at width 3 | other targets at width 4 |
 |---|---|---|---|
@@ -141,12 +141,12 @@ width 10 at the flight heads.
 
 ## Other layouts
 
-- **5c2.** Its latest commit (a18d981, local `5c2-r2`) is already on main, so the main run above is the 5c2
-  layout. `origin/5c2-r2` (8579a60) is a stale push whose `render_plan.py` is 126 lines behind main; surveyed
+- **5c2.** Its latest commit (3f75e96, local `5c2-r2`) is already on main, so the main run above is the 5c2
+  layout. `origin/5c2-r2` (8446d21) is a stale push whose `render_plan.py` is 126 lines behind main; surveyed
   from a scratch copy, it differs only in HWA lower: two more west private-room tables (centres 20,48 and 20,64,
   both 2/2 at width 4) because it predates `WEST_RESTROOM_ROOM`, so 52/61 lower groups, and the same 9 UMBRA
   misses. Nothing it reports is current.
-- **5c3** (b324db1, the newest layout branch, not on main; run as an extra, for b4 to take or leave). Main
+- **5c3** (084adea, the newest layout branch, not on main; run as an extra, for b4 to take or leave). Main
   floor 69/69 groups at width 4 and 31/31 other targets. The three south dining tables at x 136, the two
   core-side tables and the lounge group at y 80 give way to dining booths (7), floor-cushion sobans (2), window
   ledges (4), a waiting lounge, a lawn game table and lobby benches (2); the north dining rows and the east wing

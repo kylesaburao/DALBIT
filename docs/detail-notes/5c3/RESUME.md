@@ -3,7 +3,7 @@
 b2 holds no place slot and has no open work.
 
 ## Done
-- **Items 25 to 32** are live from main 4a882e9: 50,588 parts, 396 lights, 5,905 structural.
+- **Items 25 to 32** are live from main 4abef10: 50,588 parts, 396 lights, 5,905 structural.
 - **Rows:**
   - building.sums 51566 / 5952460;
   - vertical-slice.sums 545 / 227674723.

@@ -1,8 +1,8 @@
 # The user's picks from the external review (2026-11-01)
 
-The review read main at a30ef274. Main gained only docs commits after it, so every finding below still applies to the
+The review read main at 9b0b363f. Main gained only docs commits after it, so every finding below still applies to the
 code. The user triaged the director's grouped list (AskUserQuestion, 2026-11-01). Each picked group is fixed this
-session. **Status at the close (main 7ce68f17): every picked group is fixed and merged.**
+session. **Status at the close (main 10bda64b): every picked group is fixed and merged.**
 
 ## Picked
 

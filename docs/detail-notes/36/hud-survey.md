@@ -1,7 +1,7 @@
 # HUD spec vs game: survey (read-only)
 
 Spec: `docs/ui-spec/moonlight-hud/` (README, docs/design-system.md, docs/panels/*.md, docs/placeholders.md, source/generator/kit.py ICONS).
-Code: `studio/` at main 25b27b6a. Repo root below is `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox`.
+Code: `studio/` at main 22709d52. Repo root below is `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox`.
 
 Run-context legend: **SCREEN** = runtime ScreenGui (Rojo client script). **WORLD-RT** = in-world GUI or model made at runtime (client or server script, Rojo; no MOONLIGHT build turn). **WORLD-EDIT** = built at Edit time by studio/build or studio/context (needs a MOONLIGHT build turn).
 Tag legend: **[NO SYSTEM]** = the spec draws it and the game has no system behind it (new scope). **[GAME-ONLY]** = the game has it and the spec does not draw it. **[ENGINE]** = needs something Roblox UI can't do natively.

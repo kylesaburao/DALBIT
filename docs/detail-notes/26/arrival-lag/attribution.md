@@ -1,7 +1,7 @@
 # Arrival lag: what each client script builds, and how to time it
 
-Read from main (5e93c388) at /Users/kyle/Documents/MOONLIGHT/k-bbq-roblox. Line numbers are main's. The TestPlace3 worktree
-(.../k-bbq-roblox-testplace3) was at 1f090c55, 257 commits behind main, when this was written: the runner confirms the place
+Read from main (0ef8e259) at /Users/kyle/Documents/MOONLIGHT/k-bbq-roblox. Line numbers are main's. The TestPlace3 worktree
+(.../k-bbq-roblox-testplace3) was at e46c44bc, 257 commits behind main, when this was written: the runner confirms the place
 runs main's scripts first (runbook step 0), or re-reads the lines below against what the place holds.
 
 ## 1. The sequence the client lives through

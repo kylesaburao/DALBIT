@@ -374,4 +374,4 @@ Findings: Medium 5, Low 11, Nit 1 (total 17).
 ##### Known-items and spec docs read
 - CLAUDE.md ("For everyone", "Gate tampering", luau-lsp, "Architecture map").
 - docs/ops/rules.md (Values have one home, Code quality incl. "Analyze in batches" and "No working around the gate", Architecture patterns P1-P9, Screen UI).
-- docs/DIRECTOR-HANDOFF.md (all), docs/builders/b6.md (all), docs/builders/b3.md (gate batching entry 49b8dc37), docs/reviews/machine-contention-2026-10-31.md (all), docs/ops/gates.md (all), docs/TOOLING.md (index only).
+- docs/DIRECTOR-HANDOFF.md (all), docs/builders/b6.md (all), docs/builders/b3.md (gate batching entry 305830c9), docs/reviews/machine-contention-2026-10-31.md (all), docs/ops/gates.md (all), docs/TOOLING.md (index only).

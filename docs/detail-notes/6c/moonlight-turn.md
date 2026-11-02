@@ -1,7 +1,7 @@
 # 6c1's MOONLIGHT turn: the checklist
 
 The order of 6c1's merge and place run in MOONLIGHT (placeId `104997607967276`), with who does each step and how to
-check it. It was prepared offline against 6c-builder5 at 542c48a5, with origin/main at ae0df403 trial-merged on top.
+check it. It was prepared offline against 6c-builder5 at 1770c377, with origin/main at b2c62280 trial-merged on top.
 Builder5 reruns part 1 on the final head. The rules behind it are in `docs/ops/rojo.md`, `place.md`, `build.md` and
 `gates.md`. The single Rojo restart is brief 25 answer 2 (the user: "delete and I will reconnect").
 
@@ -19,7 +19,7 @@ Builder5 reruns part 1 on the final head. The rules behind it are in `docs/ops/r
   `DalbitDistrict_Pre6c1`. If an old `DalbitDistrict_Pre5o` backup is in the way, report what it holds to the
   director before anything deletes it.
 
-## The final numbers (2026-10-31, branch 6c1-moonlight at the delete commit over origin/main 6ed72903)
+## The final numbers (2026-10-31, branch 6c1-moonlight at the delete commit over origin/main da956933)
 
 These replace parts 3 and 4's counts, which predate the look fixes. Both come from the mocks, main against this head.
 - **Deletes** (`git diff --name-status --diff-filter=DR origin/main HEAD`): `D EventsHud.client.luau`,
@@ -49,7 +49,7 @@ These replace parts 3 and 4's counts, which predate the look fixes. Both come fr
    # nothing may still require it from beside it (expect no output)
    grep -rn 'script.Parent:WaitForChild("ProfileParts")\|script.Parent.ProfileParts\|"../ProfileParts"' studio/services/ServerScriptService/DalbitProfile
    ```
-   - **If 6c1-merge-prep is merged into 6c-builder5** (it carries this checklist and the harnesses), `cff540ff` is
+   - **If 6c1-merge-prep is merged into 6c-builder5** (it carries this checklist and the harnesses), `4105bc27` is
      already in the history: it deletes EventsHud.client.luau and EventsHud.meta.json and edits the notes line.
      Delete the stub in a commit of its own:
      ```sh
@@ -58,7 +58,7 @@ These replace parts 3 and 4's counts, which predate the look fixes. Both come fr
      ```
    - **If it isn't merged**, use one commit:
      ```sh
-     git cherry-pick cff540ff
+     git cherry-pick 4105bc27
      git rm studio/services/ServerScriptService/DalbitProfile/ProfileParts.luau
      git commit --amend -m "6c1 MOONLIGHT merge: delete EventsHud (brief 25 answer 2) and the ProfileParts stub"
      ```
@@ -176,7 +176,7 @@ Steps:
 
 Builder5's subagents run these. The offline ones run in the worktree, the Studio ones in MOONLIGHT.
 
-**Offline.** Run these on the final head; each must end with the line shown. At 542c48a5 with main merged, every one
+**Offline.** Run these on the final head; each must end with the line shown. At 1770c377 with main merged, every one
 did:
 
 | Command | Last line |

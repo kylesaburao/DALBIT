@@ -86,7 +86,7 @@ Answers (2026-10-31)
    dimmed with their MOON price, and a tap opens SHOP at the item. STAFF see them all undimmed
    (answer 3).
 5. The boutique and the vitrine (the user, 2026-10-31, on builder5's plan crops at 6c-shops
-   73501a9d):
+   51b02f0f):
    - The boutique is in the sunken-market unit (80, -72)-(104, -42) as planned, with the door on the
      east, the lit fascia 달빛 / MOONLIGHT BOUTIQUE, the six wall vitrines, the counter and clerk in
      the south-west corner, and two try-on mirrors on the south wall. One change (the user: "Island as one long
@@ -104,10 +104,10 @@ Answers (2026-10-31)
 7. The display table's length (the user, 2026-10-31: "Keep 7.4 x 3"): answer 6's "15-16 long" was
    read off crops rendered at 1.5x scale. The room from the HEAD/NECK/PIN faces to the counter is
    19.1 studs, so with 6-stud aisles the table is 7.39 x 3, at plan (93.55, -58.09)-(96.55, -50.7),
-   with PLATE, CUP, TONGS and CHOPSTICKS from the south end (6c-shops be60ffb2; crop
+   with PLATE, CUP, TONGS and CHOPSTICKS from the south end (6c-shops 069517e1; crop
    docs/detail-captures/25-boutique-ns-table.png). The counter and the wall vitrines stay.
 
-8. **Boutique look: ship as is (the user, 2026-10-31).** builder5's last capture pass (TestPlace5 97f6f9bf)
+8. **Boutique look: ship as is (the user, 2026-10-31).** builder5's last capture pass (TestPlace5 5421f5ec)
    left 7 small points: the lightstick grip, the cove glow, the mirrors without sheen, the 151 vitrine's
    floor pool, the scarf under a jacket, the room's overall darkness, and the wordmark breaking up at
    distance. None blocks 6c1. They are kept for a later polish pass, not fixed now.

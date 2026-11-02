@@ -6,7 +6,7 @@ Brief: `docs/prompts/09-structural-lock.md`. Builder: BA1 (the session name at t
 
 Built and gated; waits for the director's review. Everything below this section is the working record (the pause record and the designs are history).
 
-- **Release and branches.** `5s-r1` (e999cec) pushed as a backup, then rebased onto main with the dropped docs commit (496b9a1) redone; merged into main (add8a9a, then bd1b5bd with the ECLIPSE lock calls). Rojo is the director's, on the main checkout; b1 goes live by merging into main.
+- **Release and branches.** `5s-r1` (86acaaa) pushed as a backup, then rebased onto main with the dropped docs commit (89dbdcf) redone; merged into main (2a49eab, then 7cad33b with the ECLIPSE lock calls). Rojo is the director's, on the main checkout; b1 goes live by merging into main.
 - **Preconditions (read-only, before any write).** All 27 Rojo-mapped scripts equal origin/main's mirrors; no session lock; Building 13551 / 766342801, Context 8930 / 717132973.
 - **Classification as built** (DECISIONS 5s-3 to 5s-6). Systems: Structure, Core (walls, lobby, the fixed lift, service-lift and fire doors), Envelope (glass, fins, mullions, parked panels, portal ends), Stair, the rafts and soffit, the floors and sheets, the walls (hidden doors included), the lower ceilings; zones: the main-floor DJ Plinth, the water channels, the kitchen CounterWall and BackUpstand, the HWA coves, UMBRA's bulkhead, coffers and pilasters; ECLIPSE: SunkenLounge, DancePit, VipLedge, PitNosings, LoungeNosings, the VipRestroomDoor and the DjPlatform Plinth. Context: every tower and the own tower; the taxis unlocked.
 - **Item 12, proof on the live place.** `Snapshot.rows` totals: Building 13551 / 766342801, Context 8930 / 717132973, an unparented `Build.slice` 487 / 393438148: equal to the old full-text snapshots. A one-part change (a CoveLip moved 0.5 in an unparented copy of Lower/HwaCoves and Lower/Bar): `rows changed 1 removed 1 added 1`, exactly two diff lines. (A part carrying a SurfaceLight moves its light's line too: four lines.)
@@ -19,7 +19,7 @@ Built and gated; waits for the director's review. Everything below this section 
 
 ## Pause record (2026-10-28, form: pause)
 - Phase / step: 5s not started. Item 1 (classify) is answered; waiting for the director's 5c1 review and release before the precondition checks.
-- HEAD: this file's commit, on top of ff5d437 (pushed). Uncommitted on purpose: none of BA1's. Everything else in `git status` belongs to BA2's 5c1 work.
+- HEAD: this file's commit, on top of 0ecd7f7 (pushed). Uncommitted on purpose: none of BA1's. Everything else in `git status` belongs to BA2's 5c1 work.
 - Place: not held by BA1. BA2 holds it for 5c1; its snapshot is in `docs/detail-notes/5c1.md`. Rojo: BA1 never started or connected it (BA2 runs it as place holder).
 - Transient changes left in the place: none by BA1. BA1 made no Studio reads or writes for 5s.
 - Done this phase: item 1 classification proposed (quoted below) and accepted by the user, all as recommended (brief 09, "Item 1 answered").
@@ -84,7 +84,7 @@ How this maps to the Kit, for item 2: most structural pieces are whole chunks, b
 
 ## Item 1: the user's answers
 
-Recorded in brief 09 under item 1 (commit 01b7fe5). The user, 2026-10-28, accepted everything as recommended:
+Recorded in brief 09 under item 1 (commit f81e489). The user, 2026-10-28, accepted everything as recommended:
 - Locked: balustrades and glass guards; the DJ plinth (its console and speakers unlocked); the pit steps; PortalEndInvisibleWall; the fixed lift doors (ServiceLiftDoor, the lobby's brass lift doors); the kitchen CounterWall and BackUpstand; the HWA coves, and UMBRA's bulkhead, coffers and pilasters; the water channels with their basin, water and cubes.
 - Unlocked: built-in bar counters and back-bars (the HWA bars, the communal counter, the ECLIPSE service bar, the coat check, the security podium, the host desk); planters and potted trees; the private-room screens; the CoreWordmark.
 - Mechanism: per part. Kit.structural(target) sets a Structural attribute and Locked, and asserts Anchored; the gate reads the attribute.
@@ -94,7 +94,7 @@ Recorded in brief 09 under item 1 (commit 01b7fe5). The user, 2026-10-28, accept
 
 Prerequisites, all read in full before starting: docs/prompts/09-structural-lock.md (§2 B items 8–12, §3 gate), docs/BUILDER.md ("Using Roblox Studio", "Starting Rojo"), docs/TOOLING.md ("Snapshot: prove two builds are the same", the build recipes at lines ~60–110 and ~225–256), studio/build/Snapshot.luau.
 
-Decided: **row granularity is option (a)** (the user, 2026-10-29, as recommended; recorded in brief 09 under item 8, commit 08cf30b). Rows follow the Folder nesting, with each zone and its Props as separate rows. `Snapshot.rows(root, modelRows)`: Building false, Context true. Rejected: (b) zone and Props merged; (c) rows by ModelStreamingMode, because it ties snapshots to streaming, which phase 7 may change. File it in DECISIONS at the record step. The director also said b1 edits BUILDER.md (including the "Until phase 5s adds the functions" lines) in the 5s commit. The director updates DIRECTOR.md and DIRECTOR-HANDOFF.md after b1's report.
+Decided: **row granularity is option (a)** (the user, 2026-10-29, as recommended; recorded in brief 09 under item 8, commit 858cae1). Rows follow the Folder nesting, with each zone and its Props as separate rows. `Snapshot.rows(root, modelRows)`: Building false, Context true. Rejected: (b) zone and Props merged; (c) rows by ModelStreamingMode, because it ties snapshots to streaming, which phase 7 may change. File it in DECISIONS at the record step. The director also said b1 edits BUILDER.md (including the "Until phase 5s adds the functions" lines) in the 5s commit. The director updates DIRECTOR.md and DIRECTOR-HANDOFF.md after b1's report.
 
 ### Behaviour and invariants
 
@@ -134,7 +134,7 @@ Code shape (Luau, in Snapshot.luau):
 
 Cost: `sum` runs over every byte twice, once for the rows and once for the total, so about twice `take`'s time. Body bytes (offline, the committed files): Building 1,422,562, Context 1,667,982, slice 88,244. Measure the time at item 12.
 
-Offline arithmetic check (Sonnet subagent, scratchpad chk.py, read-only, at 4dfaa98). Each committed file's body recomputes to its last line: building 7931 / 259199450, context 8930 / 717132973, vertical-slice 487 / 393438148, gate-a 495 / 844959408. Every file is sorted bytewise. The files were split into groups (part, light, other) and each group sorted and summed. Those group checksums do not add up to the total (building: 847322706 against 259199450). Merging the groups and re-sorting them as one list reproduces the total exactly. This confirms the total needs its own global pass.
+Offline arithmetic check (Sonnet subagent, scratchpad chk.py, read-only, at aaa72a9). Each committed file's body recomputes to its last line: building 7931 / 259199450, context 8930 / 717132973, vertical-slice 487 / 393438148, gate-a 495 / 844959408. Every file is sorted bytewise. The files were split into groups (part, light, other) and each group sorted and summed. Those group checksums do not add up to the total (building: 847322706 against 259199450). Merging the groups and re-sorting them as one list reproduces the total exactly. This confirms the total needs its own global pass.
 
 ### Item 9: `Snapshot.diff(a, b, modelRows, cap)`
 
@@ -194,7 +194,7 @@ The binding rule (README §17, DIRECTOR.md:83/267) covers the Build and Context 
 
 ### Draft and offline test
 
-The scratchpad files named below (the draft and snaptest/test.luau) were session-local. The draft is the code in commit 7c4952d, and the results are recorded here.
+The scratchpad files named below (the draft and snaptest/test.luau) were session-local. The draft is the code in commit cfbda66, and the results are recorded here.
 
 - Draft: scratchpad/Snapshot.draft.luau (the whole module, with `lineOf`/`body` pulled out, and `rows`, `diff`, `DIFF_CAP` added; luau-analyze is clean). It goes to studio/build/Snapshot.luau only at release, after the Rojo check above.
 - A default-model subagent tested it with a mock instance API (scratchpad/snaptest/test.luau; run `luau test.luau` there). After b1 tightened the name assert, it passes 35 of 35 checks:
@@ -218,9 +218,9 @@ The scratchpad files named below (the draft and snaptest/test.luau) were session
 ### Branch `5s` state and release checklist (b1, 2026-10-29)
 
 Branch `5s` (pushed), in worktree /Users/kyle/Desktop/k-bbq-roblox-5s:
-- 7c4952d: Snapshot rows/diff (code). The Snapshot draft above is already on the branch.
-- bb54942, 92ee49b: Kit.structural, the constructor calls, locks.luau (code, subagent).
-- 496b9a1: docs only (TOOLING snapshot recipes and the Structural lock entry, BUILDER's snapshot lines, README §17 items 5/7/8). If it conflicts with b2's record step, drop it and redo it after the rebase.
+- cfbda66: Snapshot rows/diff (code). The Snapshot draft above is already on the branch.
+- 7208906, 155c46c: Kit.structural, the constructor calls, locks.luau (code, subagent).
+- 89dbdcf: docs only (TOOLING snapshot recipes and the Structural lock entry, BUILDER's snapshot lines, README §17 items 5/7/8). If it conflicts with b2's record step, drop it and redo it after the rebase.
 
 At release, in order:
 1. Rebase `5s` onto the director's post-5c1 commit. Resolve docs against b2's rewrite; never touch b2's work.
@@ -237,11 +237,11 @@ At release, in order:
 6. Part A build: siblings, then the gates (rows equal to the .sums, locks gate PASS, slice exact), then swap, keep the backups, and the user saves.
 7. DECISIONS: item 8 (option a), item 1 and its follow-ups. Then SESSION-LOG and the notes. Commit to main, push, report.
 
-## Part A call-site map (a subagent's read-only survey at HEAD 619ee37; the code on this branch supersedes its line numbers)
+## Part A call-site map (a subagent's read-only survey at HEAD c889489; the code on this branch supersedes its line numbers)
 
 ### 5s part A: where `Kit.structural(target)` is called
 
-Read-only design notes for b1. Every line number is at HEAD 619ee37 (committed files only). While I was
+Read-only design notes for b1. Every line number is at HEAD c889489 (committed files only). While I was
 reading, b2 began uncommitted edits to Build.luau, Club.luau, ClubRig, StripMotion and Kit.luau in the
 working tree, so I rechecked every Build.luau, Club.luau and Kit.luau number against
 `git show HEAD:<path>`. Line numbers in b2's working copy differ, for example the Eclipse zone. The
@@ -436,7 +436,7 @@ Structure/Facade/Surfaces/Raft chunk.
 
 Every recommendation here is [inferred] from the rule. The code facts are [read].
 
-**New since the classification (committed in d98d792; b2's work, read at HEAD):**
+**New since the classification (committed in 68f21c5; b2's work, read at HEAD):**
 
 | Piece | Where | What it is | Lean |
 |---|---|---|---|

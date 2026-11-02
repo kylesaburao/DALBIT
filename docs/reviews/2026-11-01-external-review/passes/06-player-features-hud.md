@@ -148,7 +148,7 @@ Notes the scope reviewers wrote ahead of their findings (path conventions, verdi
 ### F6-05  Mixer's weak Instance tables drop group faders, so the volume sliders stop reaching directly wired sounds
 - Severity: Medium (reviewer said High; changed after verification)
 - Angle: State lifetime and leaks
-- Confidence: Likely. It depends on Roblox collecting an Instance's Lua userdata while the Instance still lives. This repo has hit that twice: HousePrompts 719edb3f (b3.md: "a weak Instance table lost entries") and SeatClient (DECISIONS b28-3).
+- Confidence: Likely. It depends on Roblox collecting an Instance's Lua userdata while the Instance still lives. This repo has hit that twice: HousePrompts 13b0a434 (b3.md: "a weak Instance table lost entries") and SeatClient (DECISIONS b28-3).
 - Where: studio/player/client/MixerGraph.luau:77-80, 99-105, 160-180, 226-235; studio/player/client/Mixer.client.luau:123-135 (nothing else holds the fader)
 - Scenario: a Wire from an AudioPlayer straight into an AudioEmitter gets a fader keyed by that AudioPlayer in `faders`, which has weak keys. The fader is also listed in `groups[group]` and `ours`, both weak-keyed. No client Lua holds these server-built AudioPlayers:
   - doors, `Walls.luau:232` `Kit.Audio.wire(player, player, e)`;
@@ -165,8 +165,8 @@ Notes the scope reviewers wrote ahead of their findings (path conventions, verdi
   	for fader in set do
   		self.api.volume(fader, v)
   ```
-- Fix direction: hold the faders strongly, for example a strong set per group, emptied when a fader is Destroying. Key the source by something that lives as long as the source does: its named fader child, or a strong map cleaned on Destroying. b28-3 and 719edb3f fixed their cases the same way. Add a test whose mock tree drops its references.
-- Related: review 2026-11-01-hud-player "What I verified myself, The mixer" (it found no drift; this is new); b3.md 719edb3f; DECISIONS b28-3
+- Fix direction: hold the faders strongly, for example a strong set per group, emptied when a fader is Destroying. Key the source by something that lives as long as the source does: its named fader child, or a strong map cleaned on Destroying. b28-3 and 13b0a434 fixed their cases the same way. Add a test whose mock tree drops its references.
+- Related: review 2026-11-01-hud-player "What I verified myself, The mixer" (it found no drift; this is new); b3.md 13b0a434; DECISIONS b28-3
 - Verification: OVERSTATED by an independent re-read. The engine behaviour is established in this repo (b3.md:71-72, DECISIONS b28-3). Confirmed for doors (Walls.luau:231-232), the lift hum and chime (LiftParts.luau:554-558) and the taxi hum (TaxiMotion.client.luau:85-100). Two cited sites are wrong: BuskerSound keeps b.player in a strong table (BuskerSound.luau:35, 80) and StreetSound keeps the crossing player as a key of its strong nodes table (StreetSound.client.luau:125, 163-166), so the street crossings are not affected. Only some EFFECTS sounds miss the slider; no core loop breaks.
 
 ### F6-06  Settings' BindToClose doesn't wait for a leave save already in flight, so the last player's unsaved changes can be cut off
@@ -612,7 +612,7 @@ Notes the scope reviewers wrote ahead of their findings (path conventions, verdi
 - Angle: Design
 - Confidence: Speculative (only the 'second chain in front of an output' corner remains unproven)
   - It depends on Roblox collecting an Instance's Lua wrapper while the Instance still exists.
-  - This codebase has already hit that: `docs/builders/b3.md:71-72`, 719edb3f, HousePrompts "a weak Instance table lost entries".
+  - This codebase has already hit that: `docs/builders/b3.md:71-72`, 13b0a434, HousePrompts "a weak Instance table lost entries".
 - Where: studio/player/client/TipsyMuffle.luau:144-145, 161-163, 176; studio/player/client/TipsyMuffleChains.luau:58-59, 61-75, 78-84
 - Scenario: The Mixer starts the muffle at join, while the player is sober. Each AudioDeviceOutput gets a bypassed filter and echo chain, and the chain's filter becomes a key in `chainsShown`.
   - `chainsShown` is the only list `apply()` updates.

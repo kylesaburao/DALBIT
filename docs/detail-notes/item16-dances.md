@@ -59,7 +59,7 @@ FistPump), all under `MaxRate` 2.83.
 
 ## Play results
 
-TestPlace2 on f9ac69d (the branch before items 27 and 28 and the drop-lift rule):
+TestPlace2 on 682da1d (the branch before items 27 and 28 and the drop-lift rule):
 
 - All 10 animation ids' product names match their `Kit.ClubLife.Anim` keys and are owned by the DALBIT group.
 - Every NPC's playback speed was within 0.01 of `DanceTempo.speed`: 1.0167 at 122 BPM, 1.2015 at 144.18.
@@ -69,31 +69,31 @@ TestPlace2 on f9ac69d (the branch before items 27 and 28 and the drop-lift rule)
 - A crowd moment: 80% of the dancers threw their hands up within 1 s and returned after `MomentBeats`.
 - 3 Jumpstyle pairs at 4.1 to 4.9 studs, facing each other (dot product of their facings -1), no drift.
 - The B2B DJs appeared in the booth.
-- The wheel was dead on load (`DANCE_SHOWN` undefined); fixed by 57e5cc3, in the branch at c88e31a.
+- The wheel was dead on load (`DANCE_SHOWN` undefined); fixed by 828624f, in the branch at 78827b6.
 - Not tried: the player pair's JOIN with two clients.
 
-Re-check on c88e31a (TestPlace2): the wheel loads with no errors; the GLOWSTICKS toggle works on the wheel and the DANCE panel, held through a dance, a walk-off and dance changes; on EclipseHardstyle (151) every crowd, DJ and player speed matched DanceTempo with 0 mismatches. The event-on stick share stayed near the normal one because sticks were drawn per stint only; fixed in 9850057 (re-drawn when the mode changes, tested offline). The club-track Hard share of 19% in the first Play came from the drop lift then applying on club tracks; it applies on hard tracks and in events only since c88e31a.
-Live from main bdd20f9 (items 33 and 34 included) without a Studio check of that commit: the user's call ("I think it's fine to just publish"). Unchecked in Studio: the DANCE panel's tabs on screen, DanceBounce's root dip, and the phase lock's AdjustSpeed replication.
+Re-check on 78827b6 (TestPlace2): the wheel loads with no errors; the GLOWSTICKS toggle works on the wheel and the DANCE panel, held through a dance, a walk-off and dance changes; on EclipseHardstyle (151) every crowd, DJ and player speed matched DanceTempo with 0 mismatches. The event-on stick share stayed near the normal one because sticks were drawn per stint only; fixed in 9850057 (re-drawn when the mode changes, tested offline). The club-track Hard share of 19% in the first Play came from the drop lift then applying on club tracks; it applies on hard tracks and in events only since 78827b6.
+Live from main 2f6a804 (items 33 and 34 included) without a Studio check of that commit: the user's call ("I think it's fine to just publish"). Unchecked in Studio: the DANCE panel's tabs on screen, DanceBounce's root dip, and the phase lock's AdjustSpeed replication.
 
 ## Captures
 
-Taken in the f9ac69d Play run, before item 27: the disc then lists GLOWSTICKS as an Arms dance chip, where
+Taken in the 682da1d Play run, before item 27: the disc then lists GLOWSTICKS as an Arms dance chip, where
 the branch now has the LIQUID dance and the separate GLOWSTICKS toggle.
 
 - `docs/context-captures/item16-dances/item16-disc.jpg`: the DANCE panel, its HARD, CLUB and ARMS headings.
 - `docs/context-captures/item16-dances/item16-sticks.jpg`: a dancer holding a violet stick, the chip lit.
 - `docs/context-captures/item16-dances/item16-wheel.jpg`: the wheel's HARD page (page 3 of 5).
 
-## Commits (`git log --oneline b4d355e..HEAD`)
+## Commits (`git log --oneline d033f7e..HEAD`)
 
-- Animations: c24809f (the ten dances, the generated DanceBeats), 777367b (`out/Hardstyle`), 64f0c17
-  (`HARDSTYLE_DIR`), 3065573 (the uploaded ids), ffe12b8 (Glowsticks is Liquid, `FILE_NAMES`).
-- The crowd: 595ed6a (ClubDance, DanceTempo, Kit.ClubLife moves), 04652fb, e57b3b3, a0d645a, 7a62881
-  (favourites removed), f9ac69d (`DanceTempo.snap` and `lock`), 18eddfb (glowsticks as gear for the crowd).
-- The players: e904800 (HARD and CLUB pages, tempo, paired Jumpstyle), 57e5cc3 (glowsticks as gear, the
+- Animations: 3e7e8de (the ten dances, the generated DanceBeats), 5043a76 (`out/Hardstyle`), 50b9615
+  (`HARDSTYLE_DIR`), 3065573 (the uploaded ids), 42f8b80 (Glowsticks is Liquid, `FILE_NAMES`).
+- The crowd: 4bebfde (ClubDance, DanceTempo, Kit.ClubLife moves), 921ea09, 019e427, b81c092, b9a43f6
+  (favourites removed), 682da1d (`DanceTempo.snap` and `lock`), a336989 (glowsticks as gear for the crowd).
+- The players: b59c791 (HARD and CLUB pages, tempo, paired Jumpstyle), 828624f (glowsticks as gear, the
   `DANCE_SHOWN` fix).
-- b3's peaks and tempos: 18034cd. b4's drop signal and DJ speed: 07e4ed6, 83e16bf, 0041b93, 195afac,
-  70abe45.
-- Speed and lift: d15b4e9 (`DanceTempo.hype`, one speed for everyone), a7590ec (the drop lift only on a hard
+- b3's peaks and tempos: 5157493. b4's drop signal and DJ speed: 2e653a4, 80a4683, e2e5b82, b700670,
+  acc7e77.
+- Speed and lift: 05a7d0f (`DanceTempo.hype`, one speed for everyone), e6fd445 (the drop lift only on a hard
   track or in the event).
-- Head: c88e31a (origin/main merged).
+- Head: 78827b6 (origin/main merged).

@@ -98,12 +98,12 @@ The tower floors keep CityLights' wake (17.75 to 18.45 by hash). DayNight finds 
 ## Interfaces with b1
 
 - b1's guarded calls: `DistrictSound.build(folder)` at the end of District.build (after Traffic), and
-  `SkyGardenSound.build(garden)` at the end of SkyGarden.build (48b6c68).
+  `SkyGardenSound.build(garden)` at the end of SkyGarden.build (1536e29).
 - b1's yeses: the phase schedule moved into CarModel (CarMotion unchanged in behaviour, tests/carmodel.luau 36 pass);
   StreetSound cloned into `folder.Traffic`; LiftBuild on Kit.Audio (same instances, names and order; lifts.luau
   passes); heights `DP.GROUND_Z + z`.
 - Tag lines only, after b1 said the files were quiet: District (stall, shelter and street-lamp lights) and SkyGarden
-  (lantern, bollard, step-light and uplight lights); then Shops and, once b1's 5o-buildings landed (22695e5),
+  (lantern, bollard, step-light and uplight lights); then Shops and, once b1's 5o-buildings landed (39cef4e),
   Shophouse (the all-day group). Untagged and lit all day as well: the G lift lobby's ceiling (Build.Core's) and the
   hall's wordmark washes (Fitout.wordmark's), built by the Building's shared constructors.
 - The lift chime as an asset key (b1's request): `Kit.Lifts.Chime = "LiftDing"`, built by `Kit.Audio.player`, so it

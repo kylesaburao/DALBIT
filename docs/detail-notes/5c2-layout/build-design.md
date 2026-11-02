@@ -5,8 +5,8 @@ The executable plan for phase 5c2, written by b1's design subagent for b1 (or a 
 and its existence authorizes nothing. Building needs the director's release, and the user's yes for each
 place change (BUILDER.md, "Approval and saving").
 
-Baseline when written (2026-10-29): `5c2-layout` at 7ff4506 (based on df8ef69), origin/main b338a28 (5c1's
-record step not yet committed), branch `5s` at f3b7bf2 (not yet rebased or built). Re-check every
+Baseline when written (2026-10-29): `5c2-layout` at 4b73a3e (based on 8dae18a), origin/main b89230e (5c1's
+record step not yet committed), branch `5s` at 5c221f9 (not yet rebased or built). Re-check every
 assumption marked **(reconfirm)** after the rebase.
 
 ## Read first
@@ -161,7 +161,7 @@ step 2 and used at step 9; the platform is built at step 3.
    lower 174/174.
 3. Re-export: `cd plans && python3 export_luau.py ../studio/build/Plan.luau`. Compared with main's Plan,
    exactly these existing constants change: `COMMUNAL`, `COMMUNAL_STOOLS`, `LOUNGE_GROUPS`, `LOUNGE_SEAT_OFF`,
-   `UMBRA_CLUSTERS`; 70 are new; nothing else (measured against df8ef69's export, which equals main's apart
+   `UMBRA_CLUSTERS`; 70 are new; nothing else (measured against 8dae18a's export, which equals main's apart
    from 5c1's ECLIPSE constants; **(reconfirm)** after the rebase, since 5c1's record commit may touch
    render_plan). Commit on the branch, push it, then fast-forward main to it and push (b1,
    after the release). From here on all work is in the main checkout, which Rojo serves; the worktree never

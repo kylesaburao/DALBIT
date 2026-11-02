@@ -21,7 +21,7 @@ Nothing right now.
 
 Living photocards (2026-11-01, for b1, celebrity visits): 11 looped portrait poses in
 `ServerStorage.DalbitAnims.portraits` (repo `studio/anim/out/portraits`). Save each to Roblox under its own name and
-send the director the 11 ids by name. Uploaded by the user 2026-11-01; wired in Kit.Celeb.Living.Anim (main 5d5aa403).
+send the director the 11 ids by name. Uploaded by the user 2026-11-01; wired in Kit.Celeb.Living.Anim (main 84c3d8b2).
 
 | Animation | Id |
 |---|---|
@@ -39,7 +39,7 @@ send the director the 11 ids by name. Uploaded by the user 2026-11-01; wired in 
 
 Food-tool hold (2026-11-01, brief 37 answer 130, for b2, food and ordering): `ServerStorage.DalbitAnims.tools` (repo
 `studio/anim/out/tools`). Save each to Roblox under its own name and send the director both ids by name. Uploaded by the user
-2026-11-01; wired in Kit.Npc.Anim (main a03fa47e).
+2026-11-01; wired in Kit.Npc.Anim (main ac8b894e).
 
 | Animation | Id |
 |---|---|

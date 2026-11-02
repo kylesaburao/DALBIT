@@ -1,7 +1,7 @@
 # 5j survey: where linear members meet (offline code read)
 
 Written by survey (a read-only subagent of joints, for b2's phase 5j), from the code on branch `5j`
-(base `8371f61`). No Studio calls: every number below is worked out from `Plan.luau` and `Kit.Detail`
+(base `0b93956`). No Studio calls: every number below is worked out from `Plan.luau` and `Kit.Detail`
 values, not measured in the place. The joints gate (part B) has the final word.
 
 Terms used below:

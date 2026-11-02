@@ -27,7 +27,7 @@ The plan holds exactly these answers. HWA lower goes from 84 to 130 dining seats
 
 ## Checks for the recommended set (worktree)
 
-| | Before (HEAD df8ef69) | Recommended set |
+| | Before (HEAD 8dae18a) | Recommended set |
 |---|---|---|
 | Column clearance | 1611 pairs, 0 below 6 | 1728 pairs, 0 below 6 (tightest 6.0: N4 tables ↔ B3, open-floor table ↔ B1) |
 | Drink rings | 218 pairs, 0 below 6 | 244 pairs, 0 below 6 |
@@ -116,7 +116,7 @@ The platform is flush on the back and far walls. The dots in the crop are the cu
 
 **Checks (worktree; full output in `checks-item21.txt`):**
 
-| | Before (extras, 5c2-layout bddbcb8) | With the platform |
+| | Before (extras, 5c2-layout b5dccac) | With the platform |
 |---|---|---|
 | Column clearance | 2070 pairs, 0 below 6 | 2079, 0 (the platform is a new footprint; the soban's replaces the table's). Tightest still 6.0 |
 | Drink rings | 320 pairs, 0 below 6 | 320, 0 |
@@ -310,7 +310,7 @@ The extras are placed in `plans/render_plan.py`. Each floor-standing piece is re
 
 **Checks for the committed set (worktree)** (`checks-extras.txt`):
 
-| | Before (5c2-layout e879daa) | With the extras |
+| | Before (5c2-layout f1ba62f) | With the extras |
 |---|---|---|
 | Column clearance | 1728 pairs, 0 below 6 | 2070 pairs, 0 below 6 (tightest 6.0: the nook screen ↔ B1, with the four 6.0 pairs from before) |
 | Drink rings | 244 pairs, 0 below 6 | 320 pairs, 0 below 6 |
@@ -343,7 +343,7 @@ Neither check covers the swing sweeps. Each is a 6-radius half-disc from its hin
 
 **Left to judgment (layout Q5, point targets only):** the drawn staff route's centreline (x 40) passes 2 from the kimchi fridge's face. A 6 band on that line would take 1 of the fridge, but the walkable lane there is 14 wide, into the pocket.
 
-**Not a user question, but b1 must decide:** 7 of the `HWA_DOWN_SEATING` downlights sit on the trench centreline (b3c502a, confirmed by the director). The duct runs over that same line. The plan has the downlights in the duct's underside, between the louvre panels. The alternative is the 14-light row over the stool lines from the downlights section above. E7's louvres are in the duct (Q10's rec). Item 21 settled this: the duct stays, with the louvres and the 7 downlights in its underside, as shallow as possible.
+**Not a user question, but b1 must decide:** 7 of the `HWA_DOWN_SEATING` downlights sit on the trench centreline (79de4f0, confirmed by the director). The duct runs over that same line. The plan has the downlights in the duct's underside, between the louvre panels. The alternative is the 14-light row over the stool lines from the downlights section above. E7's louvres are in the duct (Q10's rec). Item 21 settled this: the duct stays, with the louvres and the 7 downlights in its underside, as shallow as possible.
 
 Crops: `x0-hwa-lower-extras.png` (the whole floor), `x1-hwa-west-pockets.png`, `x2-hwa-south-east.png`, `x4-hwa-stair-foot.png`.
 

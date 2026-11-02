@@ -33,7 +33,22 @@ rules).
   `[Image: source: <path>]`, the JPEG it saved locally. Copy that file into
   the phase's captures folder under its record name
   (`cp "<path>" docs/detail-captures/<name>.jpg`); that copy is the saved
-  capture.
+  capture. It stays local: git ignores capture images (below).
+
+## Captures are ephemeral
+
+Capture images are local diagnostic files. `.gitignore` keeps every
+`.png`/`.jpg` under `docs/*-captures/` and all of `docs/feedback-screenshots/`
+out of git, and none are in the history. A capture exists only on the machine
+and checkout that took it, and may be gone later.
+
+- A doc or report that refers to a capture gives its path and says in words
+  what it shows (the finding, the camera position), so it still reads when
+  the file is missing.
+- Never make a decision record, gate or tool depend on a capture file.
+- Images that are part of the design (the HUD spec in `docs/ui-spec/`,
+  `reference-images/`, the images in `docs/detail-notes/`, the plan render
+  `plans/sky-junction-c3.png`) are committed as usual.
 
 ## Quirks
 
@@ -62,7 +77,7 @@ rules).
 
 ## Where they are kept
 
-Verification views are kept per phase: `docs/slice-captures/`,
+Verification views are kept locally per phase (ephemeral, above): `docs/slice-captures/`,
 `docs/kit-lock-captures/`, `docs/shell-captures/`,
 `docs/fitout-main-captures/` (phase 3; plan crops in its `plan/` folder),
 `docs/fitout-lower-captures/` (phase 4; plan crops and the §4 proposals in

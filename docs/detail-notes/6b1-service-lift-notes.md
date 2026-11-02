@@ -46,7 +46,7 @@ proposal sent to builder2 (then withdrawn, so builder3 can agree its own).
    tray`; `rackFree(floor)`. Rack of 4 slots (two shelves of two).
 4. Anyone rides (28) with call panels and a car panel as the passenger lifts. Runners don't
    ride in 6b1 (26); the car takes an NPC rider ticket for 6b2's 181 (27).
-5. The tray is builder2's (main 11d994e: trays, ceramics and tablet stay with builder2): one
+5. The tray is builder2's (main 46181d1: trays, ceramics and tablet stay with builder2): one
    Model with a PrimaryPart, handed in on load and back on unload.
 6. Communal trench: split into grill sections (about one Grill per four stools), each a Grill
    record with a "Trench" capacity; one live setting per stool, banchan every few stools (43).

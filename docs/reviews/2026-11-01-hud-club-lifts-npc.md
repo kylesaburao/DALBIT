@@ -1,6 +1,6 @@
 # HUD review: club, lifts, NPC, celebrity, house prompts and display (2026-11-01)
 
-Read-only review requested by the user ("Please run code review agents to review the HUD UI"), on main at b03e29f2.
+Read-only review requested by the user ("Please run code review agents to review the HUD UI"), on main at 3ca0a197.
 Scope: `studio/club/client` (the DANCE HUD, the glowstick controls), `studio/lifts/client` (the lift HUD and the call
 prompts), `studio/npc/client` (the seat prompt, the host desk's PRIVATE ROOMS panel, the party HUD), the DalbitCeleb
 client UI (held photocards, LivingCard, the star prompts), the house prompt look (`studio/player/client/HousePrompts`
@@ -161,7 +161,7 @@ Direction: migrate when a task next touches these files (rules.md "Code quality"
 **S1. SHAKE readout: brief 36 answer 16 is stale; the code follows the later decision.**
 - Answer 16 says SHAKE "reads like speed's ("0.8X") with tick labels 0X, 1X, 2X".
 - The code shows a whole percent with no rail labels: `DanceHudView.luau:292-299`, `DanceHudRules.percentText`
-  (commit 227d60ff "SHAKE in percent").
+  (commit 4b02d281 "SHAKE in percent").
 - That change was in the look-round defect list the user chose to fix (DIRECTOR-HANDOFF: "SHAKE as "1X" (spec %)")
   and matches spec 05 ("SHAKE slider: 40%").
 - The brief's answer and the DanceHud header line 20 ("ShakeSliderMin..ShakeSliderMax ...") still describe the old

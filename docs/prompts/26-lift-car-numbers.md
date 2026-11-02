@@ -46,7 +46,7 @@ scripted participant, and one capture each of a door display and a call panel wi
 (paths to the director). README section 22, DECISIONS, report.
 ```
 
-Answers after the build (2026-10-31, on builder3's 77272eef and its captures in docs/hwa-captures/b26/)
+Answers after the build (2026-10-31, on builder3's 3f3ff601 and its captures in docs/hwa-captures/b26/)
 7. A locked call and a player aboard (DECISIONS b26-3; the user: "Go on to the call"): a car that
    arrives with a player still aboard closes and goes on to the call locked to it, with the player
    inside, as it does when another floor is called. The waiting caller is never held.
@@ -91,7 +91,7 @@ Answers after the build (2026-10-31, on builder3's 77272eef and its captures in 
     destination has streamed in, capped by ArrivalLoadMax so a slow device never waits forever. NPC
     riders keep SettleHold. Prove it in one TestPlace3 Play run: the same five rides, the door-open time
     against the client's loaded signal, and the long frames per arrival.
-13. **Residual arrival hitches: leave for now (the user, 2026-10-31).** After item 12 (ae8cdccc), arrivals at
+13. **Residual arrival hitches: leave for now (the user, 2026-10-31).** After item 12 (ea4645f2), arrivals at
     G stutter briefly (54 to 348 ms frames) while the street walkers get their bodies. Arrivals at 150 from G
     keep one or two 0.4 to 0.85 s frames after the doors open, and the cause isn't attributed. No further run
     now; revisit in the phase 7 playtest (builder3's 35-script timing patch is ready).

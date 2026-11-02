@@ -31,7 +31,7 @@ Read `docs/HANDOFF.md`, `docs/BUILDER.md`, `docs/DIRECTOR-HANDOFF.md` "Next sess
 sound, prompts, gates), b4 (club, lifts, sky, display).
 
 ## What's live (on main; Rojo carries runtime into MOONLIGHT; each candidate had its gate (RATCHET DOWN ONLY), full suite and one Play run)
-- **bc4d1969, brief 37 food and drink tools**: Tool picks, the hotbar, HANDS FULL at 10, bites and sips with
+- **b7577ba8, brief 37 food and drink tools**: Tool picks, the hotbar, HANDS FULL at 10, bites and sips with
   ToolBitesLeft/Total for drinks too, put back, Mix, Fold, Grill, Scrap, drops with TAKE, respawn keeps tools, swig
   (answer 136), toast with any hand. The re-equip fix: the grip offset is kept as the CFrame attribute
   `Kit.Food.Tools.GripAttribute`, not a weak table; the held copy trims from the part attributes `FullSizeAttribute`
@@ -40,16 +40,16 @@ sound, prompts, gates), b4 (club, lifts, sky, display).
 - **16964147, food bugs**: bug 2, lounger own-face seat spots and the first glass handed over as a Tool (SeatServe
   handOver via `Eat.handPick` for players); bug 5, a held bottle's right-click on foot goes back where it came from,
   and a refused on-foot Place retries as Return (`HandStand.retry`); `Kit.Food.Menu.HeldWordPlayerFull` "YOUR SHARE IS
-  FULL" (the user). Bugs 3 (hotteok, 94fde6e2) and 4 (limits count what the table holds, e5ff8dc1) confirmed in Play.
+  FULL" (the user). Bugs 3 (hotteok, 58bc9fc1) and 4 (limits count what the table holds, d084bee7) confirmed in Play.
   Bug 1 at carts, bars and the jeongja: PASS in MOONLIGHT (playtest a870ed71).
-- **a03fa47e, held-lock recovery and lounger plates**: `tools.heal` before every pick, place and return; ToolWorld's
+- **ac8b894e, held-lock recovery and lounger plates**: `tools.heal` before every pick, place and return; ToolWorld's
   Destroying and an owner-less unequip clear the hold; adopt and makeTool run in pcall; carry never holds without a
   Tool. Answer 138 for the hand's held drinks: a click onto a full spot sends and plays nothing (drinks only; raw
   strips and dishes keep their tick). `Kit.Npc.Anim.HoldFoodChest` 107351782225926 and `HoldFoodChestLeft`
   89440505933468 (b1 points the photocard hold at it on nx-b1-portraitids). Lounger plates go biggest-first on a finer
   lattice (`Kit.Food.Table.SeatTop.Fine`; the umbrella pole was the main cause). Play: ab4b1ff9 (TestPlace2),
   a9df88c5 (MOONLIGHT loungers PASS).
-- **d3a7442c (b2-cand3 6d64e016; Play: playtest a8da667d on TestPlace2, all six PASS; MOONLIGHT lounge-booth run a448c2b3 done 2026-11-01)**:
+- **d90e7916 (b2-cand3 c2a33642; Play: playtest a8da667d on TestPlace2, all six PASS; MOONLIGHT lounge-booth run a448c2b3 done 2026-11-01)**:
   - the round table (answers 140, 141, 143): a tool click off any spot eats; a full spot or one that can't take it
     does nothing, silently; a free matching spot puts back. Tablet places get the real table top by a downward cast
     round the seat, outlined with a tool out; grill-meat hover goes through `HandRules.pickableOf` and
@@ -59,12 +59,12 @@ sound, prompts, gates), b4 (club, lifts, sky, display).
   - held food (answers 145, 146): a real recipe piece on the utensil, shrinking as it's eaten; the hotbar slot of a
     portion tool shows the MENU card model; Plated rows for DoenjangJjigae, KimchiJjigae and GyeranJjim.
 
-- **c2ea7767, lost orders (b2-cand4 = b2-bug-orders + b2-bug-tab)**: `Tables.orderOf` refuses an order at another grill
+- **61c84f4f, lost orders (b2-cand4 = b2-bug-orders + b2-bug-tab)**: `Tables.orderOf` refuses an order at another grill
   table while your place is held (ONLY AT YOUR OWN TABLE); the grill place's open orders stay and are served at the
   grill; a tablet-place order while the place holds is its own tab (FoodState tabs, `mealAt`, fold), folding into the
   grill meal on return ("YOUR DRINKS FOLLOW YOU"). Play: TestPlace2 a3bdecb8 (grill side, all PASS), MOONLIGHT
   a3eb241e (booth tab and fold PASS; the grill ticket was still open, not dropped, at the end of the watch).
-- **92b3a1d4, the food and MOON HUD review and the booth bugs (b2-cand5)**: H1 (Gifts redraw only what changed, no list
+- **9215f993, the food and MOON HUD review and the booth bugs (b2-cand5)**: H1 (Gifts redraw only what changed, no list
   rebuild or scroll reset), L2 (the server answers each order on the Order remote with (seq, taken), NoKitchen and
   NotServed included via `hooks.onOrder`'s boolean; a refused basket comes back), H2 (MENU, MOON and place-card plates
   Active), H3 (InputGate: the hand, tools and FoodClient stand down in photo mode, toast key too), L3 (FoodClient
@@ -77,12 +77,12 @@ sound, prompts, gates), b4 (club, lifts, sky, display).
 1. Open items below as the director sends them.
 
 ## Open items
-- b3's half of the HUD review (disabled HudChips sink input, HudText.width pcall) is on main b2f786a4. Settings,
+- b3's half of the HUD review (disabled HudChips sink input, HudText.width pcall) is on main 448d7618. Settings,
   Emote and STAFF will publish an EdgeBox (b3); Dance (b4) and Desk (b1) to follow. Until then the hotbar warns once
   per such panel opened with tools carried.
 - The lower-floor room grill tables (Lower/Rooms, `hwaGrillTable` in studio/build/Build/init.luau about line 2342)
   have a sizzle fader but no smoke: they pass no `motion`, and `Furniture.grill` makes the tagged Smoke emitter only
-  with `motion == true`. FoodClient runs a partial fixture silently (4da47e9e). The user (2026-11-01): yes, the
+  with `motion == true`. FoodClient runs a partial fixture silently (ab08329b). The user (2026-11-01): yes, the
   private-room grills get the same faint smoke; the fix is `motion = true` there, live after a Lower/Rooms rebuild at
   the building-code owner's MOONLIGHT turn (in the director's handoff for that area, not b2's).
 - HandClient.client.luau is 958 lines, near the 1,000-line split rule.
@@ -122,7 +122,7 @@ Earlier: `-b2-37-int`, `-b2-bugs-int`, `-b2-bug-lounger`, `-b2-bug-bottle`, `-b2
 
 ## Contracts: signed off
 interfaces.md "## 6b3" holds C1 to C8. b1 signed C1 (as reader), C2's keyed parts, C4, C5 and C6 (brief 31, main
-893f1ee7). b2 signs the rest. Settled choices:
+c3143c10). b2 signs the rest. Settled choices:
 - C1: spots are Configurations under Workspace.DalbitFood/Spots/<key>/<spotId>, written by Setting through TableItems;
   `TableItems.spotsOf(key)` and `TableItems.seatSpot(seat, kind)` for the NPC routine (written in w1-b2, on 6b3-b2).
 - C2: the remotes Hand, HandResult and HandAim (unreliable) and Tablet. Keyed parts: ToastRaise and Swig pause the IK

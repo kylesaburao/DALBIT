@@ -164,10 +164,10 @@ F6-32 was refuted: the Mixer holds those Wires strongly.
 
 **Known and left by the team:**
 - b2.md:104's DalbitFood list;
-- b4 407b3560 (DjGear `loaded` and `warmed`, ClubShake `loaded`);
+- b4 91df2afe (DjGear `loaded` and `warmed`, ClubShake `loaded`);
 - b5 LiftDisplays `seen`.
 
-ToolStore `lists` and `stowedOf`, ToolWorld and HandServer's `lastAim` key by Player, so the proxy is held elsewhere and they're low risk. The team's own fix pattern (SeatClient b28-3, HousePrompts 719edb3f) is a strong table cleared on PlayerRemoving, Destroying or a CollectionService remove; it should be the rule.
+ToolStore `lists` and `stowedOf`, ToolWorld and HandServer's `lastAim` key by Player, so the proxy is held elsewhere and they're low risk. The team's own fix pattern (SeatClient b28-3, HousePrompts 13b0a434) is a strong table cleared on PlayerRemoving, Destroying or a CollectionService remove; it should be the rule.
 
 ## Findings
 

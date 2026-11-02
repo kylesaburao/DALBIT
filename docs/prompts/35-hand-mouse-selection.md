@@ -41,7 +41,7 @@ mapped paths; no deletes or renames under mapped paths without the user's yes.
 
 ## Status and follow-ups (2026-11-01)
 
-Items 1 to 4 and 6 done by b2, main 62b54e60 (suite 164/0, gate pass). Item 5, the Play check, is deferred to the
+Items 1 to 4 and 6 done by b2, main f60eab7f (suite 164/0, gate pass). Item 5, the Play check, is deferred to the
 next director session (the user: "Defer playtests to NEXT director session - we are only interested in
 implementing, merging to main, and deploying to MOONLIGHT rojo.").
 

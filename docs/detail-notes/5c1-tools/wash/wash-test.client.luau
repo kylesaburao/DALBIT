@@ -20,7 +20,7 @@ local ATTR = {
 	WashAngle = 100, WashRange = 13, WashLevel = 0.5, WashLens = 0.3, BurstAngle = 20, CoreTurn = 16, CoreSharp = 4,
 	PhraseMin = 32, PhraseMax = 32, WashFade = 4, BeamT = 0.65, BeamGlowT = 0.88, BeamGlowW = 1.8, BeamCoreW = 1.5, HazeBurst = 0.5, BeamCapLength = 13, BeamFadeSteps = 50, BeamSoft = 0.5, BeamSwell = 0.4, BeamEase = 1.5, BeamClear = 6.5,
 	LensR = 0.3, HazeBrightness = 2, ParBrightness = 1,
-	-- b2's burst signal (8d4a38e)
+	-- b2's burst signal (27188b3)
 	LaserFade = 0.75, LevelLo = 0.090, LevelHi = 0.215, BurstRatio = 1.05, BurstSwell = 0.72, BurstHold = 2.5, BurstCool = 4,
 }
 local HAZE = { lo = -2 + 4, hi = 13.509, floor = 0, dance = { 176, 134, 214, 206 }, club = { 146, 82, 236.7, 236.7 },

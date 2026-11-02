@@ -137,7 +137,7 @@ its own scope.
 
 ## Architecture patterns (the user approved brief 33, 2026-10-31)
 
-From d3's architecture proposal (`docs/reviews/architecture-proposal.md`, f01898f2), which also holds each system's
+From d3's architecture proposal (`docs/reviews/architecture-proposal.md`, e4a37a42), which also holds each system's
 parts (section 2.1), the owner of every cross-system fact (2.3) and the migration plan per area (4). New and changed
 code follows these patterns; existing code moves to them by the migration plan, add-only.
 

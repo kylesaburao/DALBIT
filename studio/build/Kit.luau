@@ -12789,7 +12789,7 @@ Kit.Celeb = {
 		{ label = "MARA", star = "mara_jung" },
 	},
 	-- the 6b2 animations (studio/anim/out/Celeb; brief 23 answer 8's set of ten), their ids from the user's upload
-	-- (USER_REQUIRED_ACTIONS.md on main, 0b9b58e). They join Kit.Npc.Anim below, one source with the 6a set; an id of 0
+	-- (USER_REQUIRED_ACTIONS.md on main, 8d9c706). They join Kit.Npc.Anim below, one source with the 6a set; an id of 0
 	-- is skipped there, for any added before its upload
 	Anim = {
 		StarWave = 86989254378405,        -- a star's wave back to the room

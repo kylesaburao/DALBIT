@@ -372,7 +372,7 @@ Findings: Medium 2, Low 13, Nit 2 (total 17).
 
 ##### Known-items and spec docs read
 - docs/DIRECTOR-HANDOFF.md (all), docs/builders/b5.md (all; open items: Dispatch/Lifts splits, LiftDisplays weak
-  cache, Lifts.front n>=3, Kit.Lifts.Step comment), docs/builders/b4.md 20-40 (15ddccf6: the HUD review's L1, L4, L6
+  cache, Lifts.front n>=3, Kit.Lifts.Step comment), docs/builders/b4.md 20-40 (0e5136b2: the HUD review's L1, L4, L6
   fixes), docs/reviews/2026-11-01-hud-club-lifts-npc.md (all; lift items L1, L4, L6 are client-side and verified
   fixed), docs/reviews/2026-11-01-npc-efficiency.md (lift mentions only).
 - studio/Workspace.README.lua §22 THE LIFTS (4730-5077) and §25 FLOORS AND LANDINGS (5413-5443).
