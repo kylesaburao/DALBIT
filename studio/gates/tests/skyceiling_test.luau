@@ -9,7 +9,8 @@
 -- seam is built in Kit.SkyArt.DayMaterial (the unlit painting; the client turns the night's Neon); no tile overlaps
 -- a cut-out (the core's rect, or a column with its brass ring, Plan.COL_R + ContextPlan's junction ring_out), nor
 -- another tile, nor leaves the plate; every sub-model holds at most about SkyGardenPlan.CHUNK parts and streams
--- Atomic. Prints the counts, then "ALL PASS" or the failures; errors on a failure.
+-- Atomic; the glow script and its recolour queue module sit in the model, with Kit.SkyArt's values as the model's
+-- attributes. Prints the counts, then "ALL PASS" or the failures; errors on a failure.
 
 -- the context kit: ServerStorage.DalbitContext from studio/context (ModuleScripts, and Scripts for the .client
 -- templates, which are cloned, never run)
@@ -246,6 +247,7 @@ for _, m in methods.GetChildren(ceiling) do
 	end
 end
 local glow = methods.FindFirstChild(ceiling, "SkyCeilingGlow")
+local queue = methods.FindFirstChild(ceiling, KitM.SkyArt.QueueModule)
 
 print(string.format("SkyCeiling: %d tiles, %d seams, %d frame lines, %d collars, %d spill carriers, %d lights, "
 	.. "%d other; %d sub-models", counts.tile, counts.Seam, counts.BrassLine, counts.Collar, counts.Spill, lights,
@@ -267,11 +269,14 @@ check(chunkBad == 0 and atomicBad == 0, string.format("%d sub-models, each at mo
 	.. "(%d over) and Atomic (%d not)", chunks, SG.CHUNK, chunkBad, atomicBad))
 check(glow ~= nil and glow.ClassName == "Script" and glow.Enabled == true,
 	"the SkyCeilingGlow client script, enabled, in the model")
+check(queue ~= nil and queue.ClassName == "ModuleScript",
+	"the glow's recolour queue (Kit.SkyArt.QueueModule), a ModuleScript, in the model beside it")
 check(ceiling:GetAttribute("NightGain") == KitM.SkyArt.NightGain and ceiling:GetAttribute("Tag") == KitM.SkyArt.Tag
 	and ceiling:GetAttribute("NightScale") == KitM.SkyArt.NightScale
 	and ceiling:GetAttribute("HaloScale") == KitM.SkyArt.HaloScale
-	and ceiling:GetAttribute("NightNeon") == table.concat(KitM.SkyArt.NightNeon, ",")
-	and ceiling:GetAttribute("GardenLights") == table.concat(KitM.SkyArt.GardenLights, ","),
+	and ceiling:GetAttribute("NightNeon") == table.concat(KitM.SkyArt.NightNeon, KitM.SkyArt.ListSeparator)
+	and ceiling:GetAttribute("GardenLights") == table.concat(KitM.SkyArt.GardenLights, KitM.SkyArt.ListSeparator)
+	and ceiling:GetAttribute("QueueModule") == KitM.SkyArt.QueueModule,
 	"Kit.SkyArt's values on the model as attributes")
 if #failures > 0 then
 	error("skyceiling_test: " .. #failures .. " failure(s)")
