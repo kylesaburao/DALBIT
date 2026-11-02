@@ -17,6 +17,11 @@
 --                                    a portion tool (its copy rides a utensil) shows its item's MENU model, menu(key),
 --                                    when the item has one; nil (the Tool's own copy, shrinking as it is eaten, answer
 --                                    53) for a whole item, and for a portion whose key has no menu model (a wrap)
+--   HotbarItem.frame(handle, held, box) -> (F, string?)   the frame a slot's picture is seen in, the item's own: the
+--                                    Tool's Handle's when it has one, else its held copy's pivot (the copy's build frame,
+--                                    carried rigidly wherever the hand left it), else the copy's bounding box with why
+--                                    (the caller warns: that box follows the world, not the item). So equipping and
+--                                    putting away, which move the item in the world, never turn the picture
 -- Types: Names (Kit.Food.Tools' attribute names read here), Icons.
 -- ModuleScript at ReplicatedStorage.DalbitFood.HotbarItem. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/HotbarItem.luau in the project folder.
@@ -93,6 +98,15 @@ function HotbarItem.menuPicture<T>(portion: boolean, key: string, menu: (key: st
 		return nil
 	end
 	return menu(key)
+end
+
+function HotbarItem.frame<F>(handle: F?, held: F?, box: F): (F, string?)
+	if handle ~= nil then
+		return handle, nil
+	elseif held ~= nil then
+		return held, nil
+	end
+	return box, "no Handle and no held copy: the picture is framed on its bounding box"
 end
 
 return table.freeze(HotbarItem)

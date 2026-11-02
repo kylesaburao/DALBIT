@@ -430,6 +430,7 @@ local function makeView(tool: Tool): View
 		player = player,
 		reduceMotion = Kit.Motion.ReduceMotion,
 		utensil = T.UtensilAttribute,
+		held = Kit.Food.Eat.HeldName,
 		menu = menuModel,
 		onBuilt = function(has: boolean)
 			local item = itemOf(tool)

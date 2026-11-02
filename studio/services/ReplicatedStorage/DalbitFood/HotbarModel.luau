@@ -11,14 +11,17 @@
 -- The copy keeps only what draws: every BasePart of the Tool that isn't fully clear and isn't its utensil (a part with
 -- the deps.utensil attribute set, Kit.Food.Tools.UtensilAttribute: the item alone, not its chopsticks or spoon),
 -- anchored, with its meshes, decals and appearances; scripts and nested parts are dropped from each copy (a nested part
--- is copied on its own). Its
--- orientation is the Tool's Handle's when it has one, else the parts' bounding box's.
+-- is copied on its own). The copy is seen in the item's own frame (HotbarItem.frame): the Tool's Handle's when it has
+-- one, else its held copy's pivot (the Tool's child Model named deps.held), else, warned once per picture, the copy's
+-- bounding box. The copy is moved so that frame sits at the origin before it is measured and framed, so every equip
+-- and every put-away shows the item in the same pose, at the card view's Yaw and Pitch, however the hand left it.
 --
 --   HotbarModel.new(picture, deps) -> Picture   a clear ViewportFrame filling `picture`
 --       deps.view           Kit.Food.Menu.Card (the card view's values)
 --       deps.player         the LocalPlayer (its reduce motion attribute)
 --       deps.reduceMotion   Kit.Motion.ReduceMotion, the attribute's name
 --       deps.utensil        Kit.Food.Tools.UtensilAttribute, the attribute that marks a part left out
+--       deps.held           Kit.Food.Eat.HeldName, the name of the Tool's held copy (its pivot is the item's frame)
 --       deps.menu(key)      the MENU model of the item with that key, a new copy each call (nil: the item has none)
 --       deps.onBuilt(has)   called after each copy: whether the Tool had anything to draw (the slot shows a glyph if not)
 --   model.show(tool)        copies `tool` now and follows its changes (replacing any Tool shown before)
@@ -42,6 +45,7 @@ local CLASS = table.freeze({
 	Script = "LuaSourceContainer",
 	Joint = "JointInstance",
 	Constraint = "Constraint",
+	Model = "Model",
 })
 local CLEAR = 1 -- a Transparency or ImageTransparency of 1: nothing drawn
 local SQUARE = 1 -- the picture's width over its height: a slot's picture is square
@@ -59,9 +63,13 @@ export type Deps = {
 	player: Player,
 	reduceMotion: string,
 	utensil: string,
+	held: string,
 	menu: (key: string) -> Model?,
 	onBuilt: (has: boolean) -> (),
 }
+
+-- the warnings one picture has given
+type Warned = { box: boolean }
 
 export type Picture = {
 	show: (tool: Tool) -> (),
@@ -85,9 +93,9 @@ local function copyOf(part: BasePart): BasePart?
 	return c
 end
 
--- the Tool's drawing copy, its centre and its size (nil when nothing in it draws), and whether it rides a utensil (a
--- portion tool)
-local function build(tool: Tool, utensil: string): (Model?, CFrame?, Vector3?, boolean)
+-- the Tool's drawing copy in the item's frame (HotbarItem.frame, at the origin), its centre and its size (nil when
+-- nothing in it draws), and whether it rides a utensil (a portion tool)
+local function build(tool: Tool, utensil: string, held: string, warned: Warned): (Model?, CFrame?, Vector3?, boolean)
 	local copy = Instance.new("Model")
 	copy.Name = NAMES.Copy
 	local any, portion = false, false
@@ -106,12 +114,20 @@ local function build(tool: Tool, utensil: string): (Model?, CFrame?, Vector3?, b
 		copy:Destroy()
 		return nil, nil, nil, portion
 	end
+	local found = tool:FindFirstChild(NAMES.Handle)
+	local handle = if found ~= nil and found:IsA(CLASS.Part) then (found :: BasePart).CFrame else nil
+	local carried = tool:FindFirstChild(held)
+	local pivot = if carried ~= nil and carried:IsA(CLASS.Model) then (carried :: Model):GetPivot() else nil
+	local frame, why = HotbarItem.frame(handle, pivot, (copy:GetBoundingBox()))
+	if why ~= nil and not warned.box then
+		warned.box = true
+		warn("HotbarModel: " .. tool.Name .. ": " .. why)
+	end
+	-- the item's frame at the origin: the copy's place in the world no longer shows
+	copy.WorldPivot = frame
+	copy:PivotTo(CFrame.identity)
 	local box, size = copy:GetBoundingBox()
-	local handle = tool:FindFirstChild(NAMES.Handle)
-	local turned = if handle ~= nil and handle:IsA(CLASS.Part)
-		then (handle :: BasePart).CFrame.Rotation
-		else box.Rotation
-	return copy, CFrame.new(box.Position) * turned, size, portion
+	return copy, CFrame.new(box.Position), size, portion
 end
 
 -- a menu model's centre and size, turned as its bounding box
@@ -144,6 +160,7 @@ function HotbarModel.new(picture: Frame, deps: Deps): Picture
 	local tool: Tool? = nil
 	local queued = false
 	local stepping: RBXScriptConnection? = nil
+	local warned: Warned = { box = false }
 
 	local function aim()
 		if centre == nil then
@@ -163,7 +180,7 @@ function HotbarModel.new(picture: Frame, deps: Deps): Picture
 		if shown == nil or shown.Parent == nil then
 			return
 		end
-		local made, at, size, portion = build(shown, deps.utensil)
+		local made, at, size, portion = build(shown, deps.utensil, deps.held, warned)
 		local menu = HotbarItem.menuPicture(portion, shown.Name, deps.menu)
 		if menu ~= nil then
 			if made ~= nil then

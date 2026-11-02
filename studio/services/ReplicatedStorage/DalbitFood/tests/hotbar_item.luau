@@ -1,6 +1,7 @@
 -- Offline test of a carried Tool as the hotbar sees it (brief 37 answers 16, 35, 39, 44, 146): the pure modules
 -- studio/services/ReplicatedStorage/DalbitFood/HotbarItem.luau (a Tool's attributes to a ring item, its name, its
--- fallback glyph, a portion's MENU picture) and HotbarRingPath.luau (a ring segment's pieces on screen).
+-- fallback glyph, a portion's MENU picture, the frame its picture is seen in) and HotbarRingPath.luau (a ring
+-- segment's pieces on screen).
 -- Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitFood/tests/hotbar_item.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The tests use their
@@ -223,6 +224,44 @@ end)
 
 test("a portion tool whose item has no menu model (a wrap) keeps its own copy", function()
 	eq(HotbarItem.menuPicture(true, "Wrap", menuOf({}, {})), nil)
+end)
+
+-- ---------------------------------------------------------------- the slot's picture frame
+-- Frames are yaws in degrees round the vertical (stand-ins for CFrames): each equip grips the item wherever the hand
+-- is, so its world yaw moves a step per toggle while the copy's world-aligned box stays at 0. The picture's pose is
+-- the camera's yaw in the item's frame: the frame's yaw less the item's.
+local STEP = 30 -- degrees the hand turns the item per toggle
+local TOGGLES = 12
+
+local function poseAfter(toggles: number, handle: boolean): number
+	local itemYaw = 0
+	local pose = 0
+	for i = 0, toggles do
+		itemYaw = (i * STEP) % 360
+		local frame = HotbarItem.frame(if handle then itemYaw else nil, itemYaw, 0)
+		pose = (frame - itemYaw) % 360
+	end
+	return pose
+end
+
+test("toggling a tool any number of times leaves its picture's pose unchanged", function()
+	local first = poseAfter(0, false)
+	for n = 1, TOGGLES do
+		eq(poseAfter(n, false), first, "the pose after " .. n .. " toggles")
+	end
+end)
+
+test("the frame: the Handle's, else the held copy's pivot, else the box with why", function()
+	local f, why = HotbarItem.frame("handle", "held", "box")
+	eq(f, "handle")
+	eq(why, nil)
+	f, why = HotbarItem.frame(nil, "held", "box")
+	eq(f, "held")
+	eq(why, nil)
+	f, why = HotbarItem.frame(nil, nil, "box")
+	eq(f, "box")
+	assert(why ~= nil, "a box frame says why")
+	eq(poseAfter(TOGGLES, true), poseAfter(0, true), "a Handle's frame stays put too")
 end)
 
 -- ---------------------------------------------------------------- totals
