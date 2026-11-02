@@ -1,7 +1,7 @@
 --!strict
 -- The grill tables' spots (part of Setting; phase 6b3-B2, brief 31 contract C1): where a held thing can go at a sat grill
 -- table, written through TableItems.spot as Setting lays the table, and gone as it clears. Setting calls these from
--- layoutOf, layCentre, layPlace, drop and clear; nothing else here touches Setting's state.
+-- layoutOf, layCentre, layPlace, relay, drop and clear; nothing else here touches Setting's state.
 --   the table: its top's extent on the Spots/<key> folder (Pivot at the grill's centre on the top, Size the square the
 --     seats reach across) and one Grill spot over the cooking plane (Tables.plane: its half extents doubled; Capacity the
 --     grill record's slots, which Grill v2 counts, C4);
@@ -25,6 +25,9 @@
 --   SettingSpots.centre(m, key, laid)           laid { ToolRest?, Basket? }: Setting's centre entries
 --   SettingSpots.place(m, key, seat, place)     place { Plate, Chopsticks (the Utensils), Cup, Dish }: Setting's entries
 --   SettingSpots.drop(m, place)                 the place's spots go (before its entries)
+--   SettingSpots.move(m, fromKey, key, seat, place)  SWITCH (Setting's relay, after the entries move): the place's
+--                                               spots go from table fromKey and are written at seat on table key from
+--                                               the entries' new Pivots, the Cup's Spot with them
 --   SettingSpots.clear(m, key)                  every spot of the table goes
 -- Values: Kit.Food.Spot.Capacity, Kit.Food.Detail.Attr.Pivot.
 -- ModuleScript at ServerScriptService.DalbitFood.SettingSpots. Mirror of
@@ -192,15 +195,31 @@ function SettingSpots.place(m: Mods, key: string, seat: Inst, place: { [string]:
 	end
 end
 
+-- the place's spots at table key go
+local function unspotAt(m: Mods, key: string, ids: { [string]: string })
+	for _, id in ids do
+		m.TableItems.unspot(key, id)
+	end
+end
+
 function SettingSpots.drop(m: Mods, place: { [string]: Inst })
 	local plate = place.Plate
 	local ids = placeIds(m, place)
 	if ids == nil or plate == nil or plate.Parent == nil then
 		return
 	end
-	for _, id in ids do
-		m.TableItems.unspot(plate.Parent.Name, id)
+	unspotAt(m, plate.Parent.Name, ids)
+end
+
+function SettingSpots.move(m: Mods, fromKey: string, key: string, seat: Inst, place: { [string]: Inst })
+	local plate = place.Plate
+	local ids = placeIds(m, place)
+	if ids == nil or plate == nil or plate.Parent == nil then
+		say("a place moving from " .. fromKey .. " to " .. key .. " has no plate; its spots stay")
+		return
 	end
+	unspotAt(m, fromKey, ids)
+	SettingSpots.place(m, key, seat, place)
 end
 
 -- the height of an Open table's top: its anchor's parent Part's top face, else the anchor's own height
