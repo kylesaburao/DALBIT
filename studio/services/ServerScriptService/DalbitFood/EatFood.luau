@@ -89,7 +89,7 @@ export type Spot = {
 -- FoodBus' side the acts use (C6)
 export type Bus = { postJob: ((kind: string, key: string, spotId: string?) -> number?)? }
 -- FoodBus.JobDone's payload
-export type Job = { kind: string, key: string, spot: string?, id: string? }
+export type Job = { kind: string, key: string, spot: string?, id: number? }
 export type Deps = {
 	Hand: HandNames,
 	Rules: Rules,

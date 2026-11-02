@@ -707,7 +707,9 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   ReplaceWater are each one self-contained job whose taker carries the clean grate or the full bottle itself (b1).
 - Post: `FoodBus.postJob(kind, key, spotId?, opts?) -> id?` (nil: nobody covers that area; the food side warns); one
   open job per (kind, key, spotId), and a repost replaces it. End: `FoodBus.JobDone` fires `{ kind, key, spot, id }`
-  when the taker finishes; the food side then acts (below). Each kind's trigger, place and end:
+  when the taker finishes; the food side then acts (below). The id is one type end to end: Service's `job.id`, a
+  number (`FoodWire.JobId`), returned by postJob and carried back unchanged in JobDone; the food side keys its open
+  jobs by that number and never converts it. Each kind's trigger, place and end:
   - WipeSpill: a spill entry laid (B); at the spill's spot; the entry removed.
   - SwapGrate: `Grill.needsSwap` turns true (C4); at the grill; the taker fetches a clean grate at the pickup (held
     visibly), swaps it and walks back with the dirty one. JobDone fires after the swap; the food side calls
