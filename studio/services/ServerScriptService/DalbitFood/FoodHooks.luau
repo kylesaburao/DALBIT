@@ -8,9 +8,10 @@
 -- the tablet and takes the table's finished dishes away; a server brings it (FoodBus.bill). An order the kitchen takes
 -- on a checked record reopens it (not checked, not billed), so CHECK works again and brings a second bill. An order
 -- goes to the kitchen with the player's seat at that table, else their place's seat when their place is there
--- (Setting.placeOf: a diner standing away within its hold, or in another table's chair). Each acts on the player's
--- record at that table, their meal or their tab (FoodState.mealAt). A gift goes to FoodBus.gift from a player seated at
--- another table; its delivered items carry GiftFrom and GiftName, and GiftEvent fires with the table's seated players.
+-- (Setting.placeOf: a diner standing away within its hold, or in another table's chair), else, for a host desk's lead
+-- with no place there yet, the table's first free seat. Each acts on the player's record at that table, their meal or
+-- their tab (FoodState.mealAt). A gift goes to FoodBus.gift from a player seated at another table; its delivered items
+-- carry GiftFrom and GiftName, and GiftEvent fires with the table's seated players.
 -- No silent refusals (bug triage 2026-10-31, bug 1): a request the MENU refuses (MenuServer.hooks.onRefused) and an
 -- order that can't reach the kitchen (no kitchen running: FoodNotice.REASON.NoKitchen; no ticket taken, the table at no
 -- place the house serves: NotServed) show the player a toast (m.notice, FoodNotice's) besides the server's warning.
@@ -23,11 +24,12 @@
 --       (false for NoKitchen and NotServed), which MenuServer answers the panel with, so it puts a refused basket back;
 --       only a taken order reopens a checked record and holds the place again (Setting.ordered)
 --   sendGift(from, key, itemKey, payload) -> (ok, reason?)   FoodBus.sendGift: a ticket for a table with a seated party,
---       at player priority, each gift its own ticket owner (FoodNames.GIFT)
+--       at player priority, each gift its own ticket owner (FoodNames.GIFT); a table holding Kit.Food.Menu.GiftMaxOpen
+--       unfinished gifts (FoodMeals.giftsAt) refuses the next (GIFT.TooManyGifts)
 --   onDelivered(tray)           FoodBus.Delivered: the tray laid (FoodLay.lay, which marks a gift's entries), GiftEvent for
 --       a gift, the meal's tally (FoodMeals.served). A carried tray (tray.carried = true: Life's server set it down
 --       through FoodBus.setDown, FoodTray's, which laid it) lays nothing more; its GiftEvent and tally still run
--- Values: Kit.Food.Table, Kit.Food.Menu.
+-- Values: Kit.Food.Table, Kit.Food.Menu (GiftMaxOpen).
 local FoodNames = require("./FoodNames")
 local FoodState = require("./FoodState")
 local FoodNotice = require("./FoodNotice")
@@ -61,14 +63,29 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 		warn("FoodHooks: " .. why)
 	end
 
-	-- the seat an order or check at `key` goes to: the player's seat there, else (stood, or in another table's chair)
-	-- their place's seat when their place is there; else the seat they sit on, or nil
+	-- the table's first seat with nobody on it, or nil
+	local function firstFree(key: string): Inst?
+		local taken = world.occupiedSeats(key)
+		for _, seat in Tables.seatsOf(key) do
+			if table.find(taken, seat) == nil then
+				return seat
+			end
+		end
+		return nil
+	end
+
+	-- the seat an order at `key` goes to: the player's seat there, else (stood, or in another table's chair) their
+	-- place's seat when their place is there, else, the host desk holding the table for them with no place there yet
+	-- (Setting.assigned: a lead), its first free seat; else the seat they sit on, or nil
 	local function seatFor(player: Inst, key: string): Inst?
 		local seatKey, seat = seatOf(player)
 		if seatKey ~= key then
 			local placeKey, placeSeat = Setting.placeOf(player)
 			if placeKey == key then
 				return placeSeat
+			end
+			if Setting.assigned(player, key) then
+				return firstFree(key)
 			end
 		end
 		return seat
@@ -203,6 +220,9 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 		end
 		if not world.menuItem(itemKey) then
 			return false, GIFT.UnknownItem
+		end
+		if meals.giftsAt(key) >= Kit.Food.Menu.GiftMaxOpen then
+			return false, GIFT.TooManyGifts
 		end
 		if not FoodBus.order then
 			return false, GIFT.NotRunning

@@ -10580,6 +10580,8 @@ Kit.Food = {
 		OrderGap = 2,       -- seconds between one player's orders: a double press never sends twice
 		CheckGap = 10,      -- seconds between one player's checks
 		GiftGap = 5,        -- seconds between one player's gifts: a gift order is a whole ticket for another table
+		GiftMaxOpen = 4,    -- unfinished gifts a table holds at most (on their way, or laid and not finished); the next
+		                    -- is refused (GiftWordTooManyGifts). Gifts hold no slot of the table's open items
 		GiftMaxTargets = 60, -- tables the server lists for a gift: the nearest numbers first
 		-- the panel's words (all through HudText, in capitals)
 		Title = "MENU",
@@ -10624,6 +10626,7 @@ Kit.Food = {
 		GiftWordLocked = "NOT UNLOCKED",
 		GiftWordOwnTable = "THAT IS YOUR TABLE",
 		GiftWordTooSoon = "WAIT A MOMENT", -- a gift inside GiftGap of the last (MenuRules.Reason.TooSoon)
+		GiftWordTooManyGifts = "TOO MANY GIFTS THERE", -- the table holds GiftMaxOpen unfinished gifts
 		TableFormat = "TABLE %s",       -- string.format with a table's number, in a gift's table list
 		SeatedFormat = "%d SEATED",     -- string.format with the seated count, under a table's name
 		CheckThanks = "THANK YOU",      -- the check (decision 41): the words on the panel and the tablet once it is asked for
