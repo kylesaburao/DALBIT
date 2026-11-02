@@ -1296,7 +1296,7 @@ test("rekey to another floor: before plating the ticket takes the new floor's ri
 	eq(u.lift, false)
 end)
 
-test("rekey: the batch keeps its table while another of its tickets stays there; the moved one takes its own", function()
+test("rekey: the batch keeps its table while another of its tickets stays; the moved one takes its own", function()
 	local k = crew()
 	local ts = Kitchen.order(k, { owner = "p1", key = "T1", zone = "Dining", items = { Drink = 1, MeatSet = 1 } }, 0)
 	eq(#ts, 2)
