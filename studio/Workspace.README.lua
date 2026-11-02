@@ -3672,9 +3672,11 @@ equips or puts away the same Tool (ClubStickTool.set), so the switch and the
 hotbar drive one state. The client equips the Tool itself, so the server puts
 the sticks on or takes them off at most once per Kit.Emotes.SticksGap, with the
 Tool's state once that gap has passed, and quick flips end in the real state.
-Each player's dance reports (ReportGap; a report of no dance always goes
-through), toggles on (SticksGap) and the wheel's Emote and Cheers (ReportGap)
-go through one per-player DalbitShared.Limiter in Emotes (EmoteLimits' acts).
+A player's dance reports apply at most once per ReportGap: one within the gap
+is held (the latest) and applied when it ends, so a quick switch is never
+lost, and a stop, death or leaving applies at once and drops it
+(EmoteLimits.playing). Toggles on (SticksGap) and the wheel's Emote and Cheers
+(ReportGap) go through one per-player DalbitShared.Limiter in Emotes.
 The sticks stay till the Tool is put away, death or
 leaving, and the toggle is lit while the server's Player attribute
 Kit.Emotes.SticksAttribute is true. The crowd's dancers pick them up as a dancing stint starts
