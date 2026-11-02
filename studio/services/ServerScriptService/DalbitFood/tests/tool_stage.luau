@@ -390,8 +390,12 @@ local function newWorld()
 	function world.result(owner, seq, ok, why)
 		table.insert(w.results, { owner = owner, seq = seq, ok = ok, why = why })
 	end
-	-- the carried folder: a whole entry moved (a setting's copied, its own left hidden); a laid-style entry made
+	-- the carried folder: a whole entry moved (a setting's copied, its own left hidden); a laid-style entry made.
+	-- w.carryFails: the move fails (CarriedItems.carry's nil: no parent, or the rehome failed)
 	function world.carry(owner, e)
+		if w.carryFails == true then
+			return nil
+		end
 		if e.setting ~= nil then
 			e.attrs.Held = true
 			local copy = w.entry(e.attrs.Recipe, e.attrs.FoodKind, table.clone(e.attrs))

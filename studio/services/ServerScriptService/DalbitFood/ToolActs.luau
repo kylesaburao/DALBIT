@@ -46,6 +46,8 @@
 --   ToolActs.new(ctx, world, deps) -> Tools   every act returns ok and, refused, a Hand.REASON (or the inner act's why)
 --   tools.gate(char, kind) -> ok, why?        the carry limit (ctx.gates)
 --   tools.adopt(char, into?) -> boolean       the hand's tool kind made a carried tool (into: an existing Tool to reuse)
+--                                             false when it can't be carried; a piece lifted off the grill then goes
+--                                             back on it, else its frozen entry goes (ctx.onSettle, EatHand's)
 --   tools.equip(char, tool) / tools.unequip(char, tool)   a Tool's Equipped and Unequipped
 --   tools.use(char), putBack(char, key, spotId, at?), grill(char, key, spotId, at?), scrap(char, key, spotId, at?),
 --   fold(char, leaf), mix(char, target), drop(char)
@@ -321,6 +323,11 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		local entry = carriedEntry(owner, kind, whole, source, wrapped)
 		if entry == nil then
 			warnOnce("carry" .. kind, "a " .. kind .. " could not be carried: it stays where it was")
+			-- finish ran no settle hook: a piece lifted off the grill goes back on it where it lay, else its frozen
+			-- entry goes (EatHand's settle), so it is never left unheld with no grill record
+			for _, settleHook in ctx.onSettle do
+				settleHook(char, rec)
+			end
 			return false
 		end
 		return carry(
