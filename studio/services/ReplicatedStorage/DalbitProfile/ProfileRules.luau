@@ -352,7 +352,7 @@ function ProfileRules.merge(stored, ledger, R, staff: boolean?)
 			continue
 		end
 		earned += points
-		balance += points - price
+		balance += points - price + (e.refund or 0) -- a refund gives MOON back without earning it
 		if e.item then
 			out.owned[e.item] = true
 			out.gifts[e.item] = e.from
@@ -775,7 +775,7 @@ function ProfileRules.gift(sender, recipient, id: string, fromName: string, now:
 		add(sender, { id = newId(sender, "gave"), kind = "Gift", price = item.price, gave = id, blind = blind })
 	local got = { id = newId(recipient, "gift"), kind = "Gifted", item = id, from = fromName }
 	if hold == true and not blind then
-		sender.memory.gifts[paid.id] = { recipient = recipient, entry = got }
+		sender.memory.gifts[paid.id] = { recipient = recipient, entry = got, price = item.price }
 		return true, paid, got, true
 	end
 	add(recipient, got)
@@ -785,6 +785,13 @@ end
 -- a held gift whose payment landed (saved's deliver): its entry into the recipient's ledger
 function ProfileRules.deliver(recipient, entry)
 	return add(recipient, entry)
+end
+
+-- A held gift whose payment landed after its recipient left (the user: the gift is cancelled): the payment comes
+-- back to the giver as a ledger entry of its own, `refund` MOON added to the balance and not to `earned`, counted once
+-- by its grant id like any entry. `g` is saved's deliver record.
+function ProfileRules.refund(sender, g)
+	return add(sender, { id = newId(sender, "refund"), kind = "Refund", refund = g.price })
 end
 
 -- EQUIP (decision 26): a usable item (usable: owned, or sold in the shop for a STAFF player, `staff`) in its own
