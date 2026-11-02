@@ -549,6 +549,7 @@ function Eat.connect(
 			},
 			snap = Kit.Food.Hand.SnapRadius,
 			sideClass = Kit.Food.Table.SideGrillClass,
+			stripSlots = Kit.Food.Grill.Strip.Pieces,
 		},
 		grill = EatGrill.get,
 	}

@@ -60,6 +60,8 @@ local CFG = {
 	},
 }
 local KEY = "G1"
+-- the grill slots a strip takes (Kit.Food.Grill.Strip.Pieces' role), the tests' own; the stand-in grill holds as many
+local STRIP_SLOTS = 4
 -- the names a lay writes (EatHandWorld.laidAttrs): Kit.Food.Detail.Attr's shape, the tests' own values
 local LAY_NAMES = {
 	A = { FoodKind = "FoodKind", FoodItem = "FoodItem", Food = "Food", Class = "Class" },
@@ -86,8 +88,17 @@ local SHARED =
 -- the stand-in world: an entry { attrs, key, pos, holder, Name }; a spot { id, kind, capacity }; the grill a record of
 -- pieces { id, cut, slots, side, done, needsCut, down } with a slot count
 local function newWorld()
-	local w =
-		{ clock = 0, entries = {}, spots = {}, laid = {}, pieces = {}, slots = 4, used = 0, nextId = 1, warnings = {} }
+	local w = {
+		clock = 0,
+		entries = {},
+		spots = {},
+		laid = {},
+		pieces = {},
+		slots = STRIP_SLOTS,
+		used = 0,
+		nextId = 1,
+		warnings = {},
+	}
 	local world: any = {}
 	function world.spawn(fn, ...)
 		fn(...)
@@ -392,10 +403,11 @@ local function newWorld()
 		return true, nil
 	end
 	function grill.placeStrip(key, platter, at, actor)
-		if w.used + 4 > w.slots then
+		w.stripTries = (w.stripTries or 0) + 1
+		if w.used + STRIP_SLOTS > w.slots then
 			return false, true
 		end
-		w.used += 4
+		w.used += STRIP_SLOTS
 		w.strips = (w.strips or 0) + 1
 		return true, nil
 	end
@@ -455,9 +467,10 @@ local function newWorld()
 				},
 				snap = 0.6,
 				sideClass = { GarlicDish = "Garlic", Banchan = "Kimchi" },
+				stripSlots = STRIP_SLOTS,
 			},
 			grill = function()
-				return grill
+				return if w.noGrill == true then nil else grill
 			end,
 		},
 	})
@@ -603,14 +616,77 @@ test("raw meat: the tongs lift a strip off the platter and it goes on the grill 
 	eq(me.Utensil, U.Chopsticks, "the tongs back on the rest")
 end)
 
-test("a full grill refuses a strip with the tick", function()
+test("a grill that filled while a strip was held refuses its place with the tick, before Grill.placeStrip", function()
 	local w = newWorld()
 	local me = diner("a")
 	local platter = w.entry("MeatPlate", "Meat")
 	w.spot("Grill", K.Grill, 0)
-	w.piece(9)
-	w.api.handPick(me, KEY, platter.Name)
-	eq(select(2, w.api.handPlace(me, KEY, "Grill")), R.Spot)
+	eq(w.api.handPick(me, KEY, platter.Name), true)
+	w.piece(9) -- a tablemate lays one 1-slot piece: room for it, not for a whole strip
+	w.clock += 1
+	local ok, why = w.api.handPlace(me, KEY, "Grill", 2)
+	eq(ok, false)
+	eq(why, R.Spot)
+	eq(w.stripTries, nil, "room() asked for a whole strip's slots and refused it first")
+	eq(me.HeldKind, I.Strip, "still held; a right click returns it")
+	w.clock += 1
+	eq(w.api.handReturn(me), true)
+	eq(me.HeldKind, nil)
+end)
+
+test(
+	"a strip off the platter is refused Spot while the grill has no room for a whole strip; the hand stays empty",
+	function()
+		local w = newWorld() -- a Small grill: one strip fills it
+		local me = diner("a")
+		local platter = w.entry("MeatPlate", "Meat")
+		w.spot("Grill", K.Grill, 0)
+		w.spot("Plate_1", K.Plate, 6)
+		eq(w.api.handPick(me, KEY, platter.Name), true, "the first strip")
+		eq(w.api.handPlace(me, KEY, "Grill", 1), true, "on the grill")
+		eq(w.used, STRIP_SLOTS, "the strip takes every slot")
+		w.clock += 1
+		local ok, why = w.api.handPick(me, KEY, platter.Name)
+		eq(ok, false, "the second strip has nowhere to go")
+		eq(why, R.Spot, "the full spot's refusal: the client ticks")
+		eq(me.HeldKind, nil, "nothing in hand")
+		eq(me.Utensil, U.Chopsticks, "no swap to the tongs")
+		w.clock += 1
+		w.used = 1 -- a quarter left after the rest were eaten: still no room for a whole strip
+		eq(select(2, w.api.handPick(me, KEY, platter.Name)), R.Spot, "a partly full grill refuses too")
+		w.clock += 1
+		w.used = 0
+		eq(w.api.handPick(me, KEY, platter.Name), true, "the grill cleared: the strip picks")
+		w.clock += 1
+		eq(w.api.handPlace(me, KEY, "Grill", 2), true, "and goes on")
+	end
+)
+
+test("a Large grill takes a second strip: picked and placed", function()
+	local w = newWorld()
+	w.slots = 2 * STRIP_SLOTS
+	local me = diner("a")
+	local platter = w.entry("MeatPlate", "Meat")
+	w.spot("Grill", K.Grill, 0)
+	for n = 1, 2 do
+		eq(w.api.handPick(me, KEY, platter.Name), true, "strip " .. n .. " picked")
+		w.clock += 1
+		eq(w.api.handPlace(me, KEY, "Grill", n), true, "strip " .. n .. " placed")
+		w.clock += 1
+	end
+	eq(w.strips, 2)
+	eq(select(2, w.api.handPick(me, KEY, platter.Name)), R.Spot, "a third has no room")
+end)
+
+test("no grill wired: a strip off the platter is refused Spot; other picks are unchanged", function()
+	local w = newWorld()
+	local me = diner("a")
+	w.noGrill = true
+	local platter = w.entry("MeatPlate", "Meat")
+	eq(select(2, w.api.handPick(me, KEY, platter.Name)), R.Spot)
+	eq(me.HeldKind, nil)
+	local glass = w.entry("SojuGlass", "Glass")
+	eq(w.api.handPick(me, KEY, glass.Name), true, "a glass needs no grill room")
 end)
 
 test("a pick and place on the grill flips the piece; a return lays it back unturned", function()
