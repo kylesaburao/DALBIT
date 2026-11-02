@@ -19,8 +19,9 @@ None set. Ask the user.
 - **Open from brief 40:** F1-15 whole held pieces, sides and rice bowl have no chopsticks (the user: "Not now"); a
   standing player holding a strip when the grill fills still gets a silent click; the default camera (about 16 studs)
   is too far to make out a held bottle.
-- **Rojo:** 34872 (main, MOONLIGHT) and 34874 (TestPlace, detached at ccd5e5ff) serving and connected; the main
-  auto-pull with the BuildVersion writer running. TestPlace2 open but not served.
+- **Rojo:** every serve and the auto-pull stopped at the close-out (the user's "Close out"). MOONLIGHT was synced
+  to main 89fe979f (BUILD 3765) before the stop. Test checkouts: TestPlace ccd5e5ff (an ancestor of main), the rest
+  as in the earlier live state. The next director restarts them (DIRECTOR.md "Taking the role").
 - **Process:** the playtest agent now has `screen_capture` (captures only when a brief asks; the user, 2026-11-02).
   Builders end a turn with a hand-back while their own runs go and can stall after; the director watches the run logs
   itself and resumes the builder (the user sent feedback on it).
