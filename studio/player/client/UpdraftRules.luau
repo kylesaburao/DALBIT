@@ -15,7 +15,8 @@
 -- and stepRise (a raised floor along the edge from stepA0 to stepA1, stepRise over floor: the Sky Garden's deck; 0
 -- where none), and pieces (the furniture inside it a set-down keeps clear of: { a0, a1, o0, o1, top }).
 -- UpdraftRules.Kind names the zones (Band, Net, Direct: UpdraftRules.zoneOf's kinds), UpdraftRules.Owner the Kit.Updraft
--- keys an edge's owner is (OwnerBuilding, OwnerSkyGarden) and UpdraftRules.Axis an edge's axis (x, y).
+-- keys an edge's owner is (OwnerBuilding, OwnerSkyGarden), UpdraftRules.Axis an edge's axis (x, y) and
+-- UpdraftRules.Verdict the server's verdicts on a client's Direct request (UpdraftRules.settle).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.UpdraftRules. Mirror of studio/player/client/UpdraftRules.luau in the
 -- project folder.
 local UpdraftRules = {}
@@ -27,6 +28,13 @@ export type PlanData = { [string]: any }
 UpdraftRules.Kind = table.freeze({ Band = "Band", Net = "Net", Direct = "Direct" })
 UpdraftRules.Owner = table.freeze({ Building = "OwnerBuilding", SkyGarden = "OwnerSkyGarden" })
 UpdraftRules.Axis = table.freeze({ X = "x", Y = "y" })
+-- UpdraftRules.settle's verdicts on a client's pending Direct request
+UpdraftRules.Verdict = table.freeze({
+	Play = "Play", -- a set-down the server saw: announce its gust
+	Covered = "Covered", -- a gust already runs for this body (announced by the scan): nothing lost
+	Unseen = "Unseen", -- no scan saw the body out past a guard just before: refused
+	NotSetDown = "NotSetDown", -- no scan saw the body on a set-down row within NetLatency: refused
+})
 local KIND, OWNER, AXIS = UpdraftRules.Kind, UpdraftRules.Owner, UpdraftRules.Axis
 
 export type Piece = { a0: number, a1: number, o0: number, o1: number, top: number }
@@ -67,7 +75,9 @@ export type Move = { p0: number, m0: number, p1: number, from: number, to: numbe
 export type Phase = { T: number, t0: number, a: Move, o: Move, h: Move }
 export type Path = { phases: { Phase }, duration: number, kind: string, ra: number, ro: number, rh: number }
 export type Gust = { rise: number, total: number, fade: number }
-export type Announcements = { busyUntil: number }
+-- a player's announcement record on the server: its last gust's end, the last scan time it was seen out past a live
+-- guard while no gust ran (UpdraftRules.pastGuard), and the time of its client's pending Direct request
+export type Announcements = { busyUntil: number, outAt: number?, requested: number? }
 
 -- the published fields of an edge, by type, and of each of its pieces (UpdraftRules.fromConfig)
 UpdraftRules.STRINGS = { "name", "owner", "axis" }
@@ -556,16 +566,104 @@ function UpdraftRules.gust(kind: string, K: Tuning): Gust
 	return { rise = K.OutTime, total = K.OutTime + K.HangTime + K.BackTime, fade = K.BackTime }
 end
 
--- Whether a gust of `kind` is announced now for a player whose announcement record is s ({ busyUntil }): one per
--- carry, so not while the last one's carry still runs; when it is, s holds this one's end. The server's one gate for
--- every announcement: a carry its scan sees start, a set-down it makes, and a client's request (its own Direct
--- set-down, made before any scan sees the body).
+-- Whether a gust of `kind` is announced now for a player whose announcement record is s: one per carry, so not while
+-- the last one's carry still runs; when it is, s holds this one's end and its set-down record (outAt, requested) is
+-- spent, so no request replays it. The server's one gate for every announcement, across its sources: a carry its scan
+-- sees start, a set-down it makes, and a client's Direct set-down the scan has corroborated (UpdraftRules.settle).
 function UpdraftRules.announce(s: Announcements, kind: string, now: number, K: Tuning): boolean
 	if now < s.busyUntil then
 		return false
 	end
 	s.busyUntil = now + UpdraftRules.gust(kind, K).total
+	s.outAt, s.requested = nil, nil
 	return true
+end
+
+-- Whether a root at plan (x, y, z), standing rootUp over its feet, is out past a live edge's guard: past its outer face
+-- by BodyHalf, out to NetOut and along its span NetOut past its ends, from where its feet are over netBottom up to the
+-- edge's ceil (the band, the net and the open air beside the band between them).
+function UpdraftRules.pastGuard(
+	edges: { Edge },
+	K: Tuning,
+	x: number,
+	y: number,
+	z: number,
+	netBottom: number,
+	rootUp: number
+): boolean
+	for _, e in edges do
+		if e.live == false then
+			continue
+		end
+		local a, o = UpdraftRules.toLocal(e, x, y, z)
+		if
+			o >= e.outer + K.BodyHalf
+			and o <= K.NetOut
+			and a >= e.a0 - K.NetOut
+			and a <= e.a1 + K.NetOut
+			and z <= e.ceil
+			and z - rootUp > netBottom
+		then
+			return true
+		end
+	end
+	return false
+end
+
+-- Whether a root at plan (x, y, z), standing rootUp over its feet, stands on a live edge's set-down row
+-- (UpdraftRules.returnPoint: ReturnInset inside its line, SetSide in from its span's ends, on the floor there), within
+-- RowSlack of it each way.
+function UpdraftRules.atRow(edges: { Edge }, K: Tuning, x: number, y: number, z: number, rootUp: number): boolean
+	for _, e in edges do
+		if e.live == false then
+			continue
+		end
+		local a, o, h = UpdraftRules.toLocal(e, x, y, z)
+		if
+			math.abs(o + K.ReturnInset) <= K.RowSlack
+			and a >= e.a0 + K.SetSide - K.RowSlack
+			and a <= e.a1 - K.SetSide + K.RowSlack
+			and math.abs(h - UpdraftRules.floorAt(e, K, a) - rootUp) <= K.RowSlack
+		then
+			return true
+		end
+	end
+	return false
+end
+
+-- One server scan's look at a player's set-down record s (UpdraftRules.announce's), its root out past a guard
+-- (UpdraftRules.pastGuard) or on a set-down row (UpdraftRules.atRow) at time now. A root out while no gust runs marks
+-- s.outAt. A pending client request (s.requested) is then settled, once:
+--   Covered:    a gust already runs (the scan announced the same fall itself); the request is dropped;
+--   Play:       a scan saw the body out within SetDownWindow before the request (or since) and it stands on a set-down
+--               row: the caller announces its Direct gust (which spends the record);
+--   Unseen:     NetLatency after the request no scan has seen the body out; refused;
+--   NotSetDown: NetLatency after the request it was seen out but never on a row; refused.
+-- Returns nil while the request still waits (a request can arrive before the scans see its body's last moves), or
+-- when there is none.
+function UpdraftRules.settle(s: Announcements, out: boolean, row: boolean, now: number, K: Tuning): string?
+	local VERDICT = UpdraftRules.Verdict
+	if out and now >= s.busyUntil then
+		s.outAt = now
+	end
+	local requested = s.requested
+	if requested == nil then
+		return nil
+	end
+	local outAt = s.outAt
+	local seen = outAt ~= nil and requested - outAt <= K.SetDownWindow
+	local verdict: string? = nil
+	if now < s.busyUntil then
+		verdict = VERDICT.Covered
+	elseif seen and row then
+		return VERDICT.Play
+	elseif now - requested > K.NetLatency then
+		verdict = if seen then VERDICT.NotSetDown else VERDICT.Unseen
+	end
+	if verdict ~= nil then
+		s.requested = nil
+	end
+	return verdict
 end
 
 -- The gust's sound at t seconds into gust g: its volume's share (swelling over the rise, fading over the fade, 0
