@@ -142,6 +142,7 @@ type State = {
 	missing: { string }?, -- the centre pieces with no room (Setting.report)
 	tongs: any?, -- the Tongs id worn on the ToolRest
 	ring: number, -- spots handed out on the fallback ring
+	unplated: { [any]: boolean }, -- seats plateOf has warned about (a placeless diner on a held place), till cleared
 }
 
 local states: { [string]: State } = {}
@@ -164,6 +165,7 @@ local function stateOf(key: string): State
 			owners = {},
 			seated = {},
 			ring = 0,
+			unplated = {},
 		}
 		states[key] = s
 	end
@@ -1645,6 +1647,7 @@ function Setting.clear(key: string)
 	table.clear(s.plans)
 	table.clear(s.places)
 	table.clear(s.diners)
+	table.clear(s.unplated)
 	local gone = {}
 	for diner in s.owners do
 		table.insert(gone, diner)
@@ -1688,10 +1691,14 @@ function Setting.plateOf(key: string, seat: any): Instance?
 	end
 	local placeSeat = M().PlaceRules.placeSeatOf(s.owners, seat, s.seated[seat])
 	if placeSeat == nil then
-		-- what was meant for this plate (a grill take) does not land on the away diner's held place
-		warn("Setting: the diner on a seat at " .. key .. " where another diner's place is held has no plate")
+		-- what was meant for this plate (a grill take) does not land on the away diner's held place; once per seat
+		if not s.unplated[seat] then
+			s.unplated[seat] = true
+			warn("Setting: the diner on a seat at " .. key .. " where another diner's place is held has no plate")
+		end
 		return nil
 	end
+	s.unplated[seat] = nil
 	local place = s.places[placeSeat]
 	local entry = if place ~= nil then place.Plate else nil
 	return if entry ~= nil and entry.Parent ~= nil then entry else nil
