@@ -1,7 +1,8 @@
 -- Offline tests for the drinks (brief 31 B1, brief 22 item 43): the pure rules PourRules and EatDrinks' acts through
 -- Eat.core (the held pour into your own or another diner's glass, the spill and its WipeSpill job (a carried glass's at
 -- the table its holder is by), somaek, the swig,
--- C5's drink ids and the chaser, soju by volume, the water bottle's uses and ReplaceWater), on a stand-in world of plain tables with a
+-- C5's drink ids and the chaser, soju by volume, the water bottle's uses and ReplaceWater, and C6's job ids end to end
+-- through FoodWire.poster and the Service queue), on a stand-in world of plain tables with a
 -- stand-in clock. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/drinks.luau
 -- The values are the tests' own (not Kit's), so the expectations don't move when Kit is tuned. Exits with an error
@@ -9,6 +10,9 @@
 local Eat = require("../Eat")
 local PourRules = require("../PourRules")
 local Interact = require("../../../ReplicatedStorage/DalbitFood/Interact")
+local FoodWire = require("../FoodWire")
+local Service = require("../../../../npc/Service")
+local TableJobs = require("../../../../npc/TableJobs")
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -210,7 +214,8 @@ local function newWorld()
 	-- nil at none), as EatDrinkWorld lays it
 	world.laySpill = function(glass, char)
 		local key = if glass.carried then w.standBy else glass.key
-		local s = { attrs = { Recipe = POUR.SpillRecipe, FoodKind = POUR.SpillKind }, key = key, pos = glass.pos, by = char }
+		local s =
+			{ attrs = { Recipe = POUR.SpillRecipe, FoodKind = POUR.SpillKind }, key = key, pos = glass.pos, by = char }
 		table.insert(w.spills, s)
 		return s, key
 	end
@@ -219,7 +224,7 @@ local function newWorld()
 	end
 	world.postJob = function(kind, key, spot)
 		w.nextJob += 1
-		local id = "job" .. w.nextJob
+		local id = w.nextJob -- a number, as Service's job.id (C6)
 		table.insert(w.jobs, { kind = kind, key = key, spot = spot, id = id })
 		return id
 	end
@@ -355,6 +360,60 @@ test("two diners: a pour into another diner's held glass, held too long, spills 
 	eq(w.api.jobDone({ kind = PourRules.JOB.WipeSpill, key = "T1", id = w.jobs[1].id }), true)
 	eq(w.spills[1].cleared, true, "the wipe clears the spill")
 	eq(w.api.jobDone({ kind = PourRules.JOB.WipeSpill, key = "T1", id = w.jobs[1].id }), false, "once")
+end)
+
+-- C6 end to end through the pure parts: FoodWire.poster over a FoodBus whose postJob is TableJobs.post on a Service
+-- queue (as LifeJobs fills it), and the finished job's TableJobs.payload handed to jobDone (as FoodBus.JobDone fires it)
+local function queueHooks(w)
+	local q = Service.new()
+	local bus = {}
+	bus.postJob = function(kind: string, key: string, spot: string?, _opts: any): number?
+		local job = TableJobs.post(q, {
+			kind = kind,
+			key = key,
+			spot = spot,
+			zone = "Hall",
+			now = w.clock,
+			onDone = function(done)
+				table.insert(w.done, w.api.jobDone(done))
+			end,
+		})
+		return if job ~= nil then job.id else nil
+	end
+	w.done = {}
+	w.api.setHooks({ postJob = FoodWire.poster(bus, function() end) })
+	return q
+end
+
+test("C6: a WipeSpill and a ReplaceWater posted through FoodWire end on the queue's JobDone", function()
+	local w = newWorld()
+	local q = queueHooks(w)
+	local me, you, them = w.diner("me", "T1", 0), w.diner("you", "T1", 2), w.diner("them", "T1", 1)
+	local bottle = w.item("SojuBottle", "Bottle", "T1", 0, { FoodItem = "Soju", Fill = 1 })
+	local glass = w.item("SojuGlass", "Glass", "T1", 2, { Fill = 0, Spot = "drink2" })
+	w.api.pick(me, bottle)
+	w.advance(1)
+	w.api.pick(you, glass)
+	w.advance(1)
+	eq(w.api.pourBegin(me, you), true)
+	w.advance(3)
+	eq(#w.spills, 1, "one spill laid")
+	eq(#q.jobs, 1, "the WipeSpill is on the queue")
+	Service.finish(q, q.jobs[1])
+	eq(w.done[1], true, "the queue's JobDone ends the WipeSpill")
+	eq(w.spills[1].cleared, true, "the wipe clears the spill")
+
+	local steel = w.item("WaterBottle", "Bottle", "T1", 1, { Fill = 1 / 8, Spot = "bottles" })
+	local cup = w.item("SojuGlass", "Glass", "T1", 1, { Fill = 0 })
+	eq(w.api.pick(them, steel), true)
+	w.advance(1)
+	eq(w.api.pourBegin(them, cup), true)
+	w.advance(3)
+	eq(steel.attrs.Fill, 0, "the water bottle ran dry")
+	eq(#q.jobs, 1, "the ReplaceWater is on the queue")
+	Service.finish(q, q.jobs[1])
+	eq(w.done[2], true, "the queue's JobDone ends the ReplaceWater")
+	eq(steel.attrs.Fill, 1, "the new bottle is full")
 end)
 
 -- a pour into a held glass carried as a tool (brief 37): its entry is in the holder's carried folder, so its own key is
