@@ -13383,6 +13383,9 @@ do
 		screens = "WestRoom" .. w .. "_Screens", out = { 1, 0 } })
 	P.RoomFloor = { Plan.Z_LOWER, Plan.Z_MAIN } -- plan z: a room's grill stands at or over the lower floor, under the main
 end
+-- seconds between one player's Party messages of a verb (HostDesk's shared limiter, each verb on its own): one a desk
+-- pass. Runtime only: no Build constructor reads it.
+Kit.Party.RequestGap = Kit.Party.Tick
 -- The booking trail (brief 38, the user's answers 1-3): brass chevrons on the floor from each booking party member's
 -- feet to their booked room, flowing toward it in a slow wave (held still under REDUCE MOTION), redrawn as they walk or
 -- stray, ended when they sit in the room, on RELEASE, CHECK or leaving, hidden off the floors it runs over and in photo
