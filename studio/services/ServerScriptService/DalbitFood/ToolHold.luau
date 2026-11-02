@@ -23,6 +23,14 @@
 --   hold.out(char) -> Carried?              the carried item whose tool is out
 --   hold.release(char) -> boolean           a tool record out of the hand with no carried item to keep (its Tool gone):
 --                                           off the hand and the pose; false when no tool record is held
+--   hold.regrip(char) -> boolean            the owner switched LEFT-HANDED (brief 40 item 8): the tool out gripped again
+--                                           (world.grip reads the side at each grip, so the copy moves to the other
+--                                           hand) and its hold pose restarted (off, then on for the new side); false
+--                                           with no tool out (nothing happens) or, warned, when the grip fails (the
+--                                           copy and pose stay on the old side). It reads the held record, the state
+--                                           ToolFlip last applied: a switch while an equip waits out its gap finds no
+--                                           record (that equip then grips on the new side), and one while an unequip
+--                                           waits moves the copy until that unequip lets it go
 --   hold.sync(carried)                      its Tool's attributes from its entry and the hand (world.syncTool): a
 --                                           food's bites, a drink's fill and its sips (a bottle's swigs) left and in all
 --                                           (answer 35)
@@ -95,6 +103,7 @@ export type Hold = {
 	putAway: (char: Diner) -> Carried?,
 	out: (char: Diner) -> Carried?,
 	release: (char: Diner) -> boolean,
+	regrip: (char: Diner) -> boolean,
 	sync: (carried: Carried) -> (),
 	isDrink: (kind: string) -> boolean,
 	utensilFor: (kind: string) -> string,
@@ -259,12 +268,30 @@ function ToolHold.new(ctx: Ctx, world: World, deps: Deps): Hold
 		return true
 	end
 
+	local function regrip(char: Diner): boolean
+		local carried = out(char)
+		if carried == nil then
+			return false
+		elseif not world.grip(char, carried) then
+			world.warn(
+				"ToolHold: "
+					.. tostring(world.item(carried.entry))
+					.. " can't be gripped in the other hand: it stays in the old one"
+			)
+			return false
+		end
+		world.holdPose(char, false)
+		world.holdPose(char, true)
+		return true
+	end
+
 	return {
 		equip = equip,
 		unequip = unequip,
 		putAway = putAway,
 		out = out,
 		release = release,
+		regrip = regrip,
 		sync = sync,
 		isDrink = isDrink,
 		utensilFor = utensilFor,

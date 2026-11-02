@@ -568,6 +568,22 @@ test("a LEFT-HANDED player's copy is welded to the left hand (R15 and R6)", func
 	end
 end)
 
+test("switching LEFT-HANDED with the copy out moves its one weld to the other hand and back", function()
+	local world = newWorld()
+	local entry = Instance.new("Folder")
+	local tool = toolWith(world.toolLook(sealedLook(2), "Glass"))
+	local char = character(CFrame.identity)
+	eq(world.gripModel(char, entry, tool:FindFirstChild(V.HeldName)), true, "out in the right hand")
+	eq(world.gripModel(Stage.again(char), entry, tool:FindFirstChild(V.HeldName), true), true, "switched")
+	local copy = tool:FindFirstChild(V.HeldName)
+	eq(grips(copy.PrimaryPart), 1, "one grip weld")
+	eq(copy.PrimaryPart:FindFirstChild(PART.HeldGrip).Part0, char:FindFirstChild(V.GripPartLeft), "at the left hand")
+	eq(world.gripModel(Stage.again(char), entry, tool:FindFirstChild(V.HeldName), false), true, "switched back")
+	copy = tool:FindFirstChild(V.HeldName)
+	eq(grips(copy.PrimaryPart), 1, "still one grip weld")
+	eq(copy.PrimaryPart:FindFirstChild(PART.HeldGrip).Part0, char:FindFirstChild(V.GripPart), "at the right hand")
+end)
+
 test("posed only with the hand's hold uploaded: the right's or the left's own", function()
 	local world = newWorld()
 	local copy = world.toolLook(sealedLook(2), "Glass")
