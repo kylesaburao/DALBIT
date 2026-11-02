@@ -1385,8 +1385,9 @@ function Setting.unassign(key: string, player: any): boolean
 	return released
 end
 
--- moves a place's entries from its seat's plan to another seat's, and the pieces on its plate with the plate
--- (fromKey: the table the place comes from, when it moves across tables: its entries go to this table's folders)
+-- moves a place's entries from its seat's plan to another seat's, its spots with them (SettingSpots.move), and the
+-- pieces on its plate with the plate (fromKey: the table the place comes from, when it moves across tables: its
+-- entries go to this table's folders)
 local function relay(s: State, key: string, place: Place, to: any, fromKey: string?)
 	local m = M()
 	local A = m.Kit.Food.Detail.Attr
@@ -1419,6 +1420,7 @@ local function relay(s: State, key: string, place: Place, to: any, fromKey: stri
 			m.TableItems.seat(entry, to)
 		end
 	end
+	m.SettingSpots.move(m, if fromKey ~= nil then fromKey else key, key, to, place)
 	if typeof(was) ~= "CFrame" then
 		return
 	end
