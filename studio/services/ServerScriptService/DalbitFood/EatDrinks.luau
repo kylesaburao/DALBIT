@@ -75,11 +75,11 @@ type DrinkCfg = EatHold.Cfg & { ChaserWindow: number, Pour: DrinkPour, WaterSips
 -- item's Kit.Food.Tipsy.Shots: a sip's share of a full glass, by PourRules.measure, which counts a glass of straight
 -- soju by its volume in shots; or a swig's shots), server time, and the id the sips of one fill share
 export type DrinkInfo = { kind: string, item: string, servings: number, at: number, drink: string? }
--- FoodBus.JobDone's payload (C6)
-export type JobInfo = { kind: string, key: string?, spot: string?, id: string }
+-- FoodBus.JobDone's payload (C6); id is the number postJob returned for the job (Service's job.id, FoodWire.JobId)
+export type JobInfo = { kind: string, key: string?, spot: string?, id: number }
 -- the functions another owner wires later (PourRules.HOOK)
 export type Hooks = {
-	postJob: ((kind: string, key: string, spot: string?) -> string?)?,
+	postJob: ((kind: string, key: string, spot: string?) -> number?)?,
 	noteSpill: ((char: Diner) -> ())?, -- the meal's spill record (FoodMeals' noteSpill, through the character's player)
 	douse: ((key: string) -> boolean)?, -- Grill.douse on that table's grill: true if a flare went out
 	stewWater: ((key: string) -> boolean)?, -- Stew.water on that table's pot: true if it took the splash
@@ -175,13 +175,13 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 	local pours: { [Entry]: number } = {} -- each glass's fills so far
 	local mixed: { [Entry]: boolean } = {} -- glasses not straight (isStraight)
 	local lastShot: { [Diner]: number } = {}
-	local waterJob: { [Entry]: string } = {}
+	local waterJob: { [Entry]: number } = {}
 	setmetatable(running, WEAK)
 	setmetatable(pours, WEAK)
 	setmetatable(mixed, WEAK)
 	setmetatable(lastShot, WEAK)
 	setmetatable(waterJob, WEAK)
-	local jobs: { [string]: Job } = {}
+	local jobs: { [number]: Job } = {}
 	local lastWarn: { [string]: number } = {}
 	local gens = 0
 
@@ -217,7 +217,7 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 		return world.tableOf(entry)
 	end
 
-	local function post(kind: string, key: string?, entry: Entry): string?
+	local function post(kind: string, key: string?, entry: Entry): number?
 		local postJob = world.postJob
 		if postJob == nil then
 			say(HOOK.postJob, "no postJob hook: the " .. kind .. " job is not posted")
