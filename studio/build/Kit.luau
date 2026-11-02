@@ -6509,8 +6509,9 @@ Kit.Emotes = {
 	-- a List slice's key or default emote, or nil when none), so the server sets Kit.Food.Tools.StowFoodAttribute while
 	-- an emote or a dance plays; Cheers (client to server: the wheel picked CheersEmote, the Kit.Profile.Emotes key of
 	-- CHEERS TO ALL; server to client: EmoteNames.Cheers' Glass, the real glass raised through the food's toast, or
-	-- Empty, the client plays the emote as it is). ReportGap: seconds a player's Emote starts, their Cheers asks and their
-	-- Playing reports of a dance are apart at least (a report of no dance always goes through)
+	-- Empty, the client plays the emote as it is). ReportGap: seconds a player's Emote starts, their Cheers asks and the
+	-- Playing reports of a dance the server applies are apart at least (a dance reported within it applies when it ends,
+	-- the latest one; a report of no dance always goes through at once)
 	RemoteEmote = "Emote",
 	RemoteCheers = "Cheers",
 	CheersEmote = "CheersToAll",
