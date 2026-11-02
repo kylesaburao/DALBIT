@@ -1,5 +1,6 @@
 -- Offline tests for ECLIPSE's B2B schedule (the pure module studio/club/B2B.luau): the tempo from a cue map's drops,
--- the phrase grid, the handovers in a track and across track changes, and the rotation. Run from the repo root:
+-- the phrase grid, the handovers in a track and across track changes, the rotation, and a DJ leaving the booth (the
+-- deck's holder among them). Run from the repo root:
 --     luau studio/club/tests/b2b.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The cfg is the tests'
 -- own (Kit.ClubLife.B2B's shape, not its numbers), so the expectations don't move when Kit is tuned; the two maps are
@@ -428,6 +429,36 @@ test("the deck's loops: none once the gear set is uploaded, today's loops withou
 	eq(#B2B.deckLoops(loops, { DjgRide = 123 }, "DjgRide"), 0, "uploaded: the gear layer covers the deck DJ")
 	eq(#B2B.deckLoops(loops, { DjgRide = 0 }, "DjgRide"), 3, "not uploaded: today's loops")
 	eq(#B2B.deckLoops(loops, {}, "DjgRide"), 3, "no key yet: today's loops")
+end)
+
+test("a DJ leaving: the primary follows the list; Hina takes the deck from a primary that leaves", function()
+	local D = "deck"
+	-- Hina, Yena, HEXA (a lent guest body) with HEXA primary at the deck
+	local slots: { string | number } = { 1, 2, D }
+	local after, primary = B2B.leave(slots, 3, 3, D)
+	eq(primary, 1, "the primary left: Hina is primary")
+	eq(#after, 2, "two DJs left")
+	eq(after[primary], D, "the new primary is at the deck")
+	eq(after[2], 2, "Yena keeps her waiting spot")
+	eq(primary <= #after, true, "the primary is in the booth")
+	-- the schedule built next from that primary never names a DJ past the list
+	for t = 0, 10 do
+		local want = B2B.primaryAt({ 2, 4, 6, 8 }, t, primary, #after)
+		eq(want >= 1 and want <= #after, true, "scheduled primary in the booth at " .. t)
+	end
+	after, primary = B2B.leave({ D, 1, 2 }, 1, 2, D)
+	eq(primary, 1, "a DJ after the primary leaves: the primary stays")
+	eq(#after, 2, "two DJs left")
+	eq(after[1], D, "Hina keeps the deck")
+	eq(after[2], 2, "the other keeps its waiting spot")
+	after, primary = B2B.leave({ 1, 2, D }, 3, 2, D)
+	eq(primary, 2, "a DJ before the primary leaves: the primary's index follows it down")
+	eq(after[primary], D, "still at the deck")
+	eq(#slots, 3, "the slots given are left as they were")
+	-- mid-handover: the slots already give Yena the deck, and the outgoing primary HEXA leaves
+	after, primary = B2B.leave({ 1, D, 2 }, 3, 3, D)
+	eq(primary, 2, "the DJ the handover gives the deck to is primary")
+	eq(after[1], 1, "Hina keeps her waiting spot")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
