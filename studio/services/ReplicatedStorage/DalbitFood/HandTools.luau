@@ -3,19 +3,21 @@
 -- on, as ToolIntent's records), ToolIntent (the act a press makes) and ToolAnim with ToolAnimPlayer (the use's gesture
 -- and sounds). HandClient makes one and calls it in a few places; every name is Kit's, ToolNames', Hand's or Spots'.
 --   The tool out (out): the character's equipped Tool carrying Kit.Food.Tools.ToolAttr.Kind of a food or drink kind; gear
--- is none. While one is out the hand targets as empty-handed (the item under the cursor, for a fold, a mix or a
--- bottle's pick) and hover gives the glows: over your own table (seated: the cursor on its top, HandScene's scene.top; on
--- foot: a listed table's spot or item under the ray, else its top's extent) the table's top outline at GlowDim (the
--- Spots/<key> folder's extent, or at a tablet place the found top's part, HandScene.topPart) and its spots as for a held
--- item, the landing spot bright with a ghost of the Tool's model (its utensil left out, standing on its foot) where
--- ToolIntent puts it (answers 18, 73, 141); off it nothing glows, since a click eats.
+-- is none. While one is out the hand targets as empty-handed (the item under the cursor, for a fold, a mix, a bottle
+-- tool's pour or the water bottle's pick) and hover gives the glows: over your own table (seated: the cursor on its
+-- top, HandScene's scene.top; on foot: a listed table's spot or item under the ray, else its top's extent) the table's
+-- top outline at GlowDim (the Spots/<key> folder's extent, or at a tablet place the found top's part, HandScene.topPart)
+-- and its spots as for a held item, the landing spot bright with a ghost of the Tool's model (its utensil left out,
+-- standing on its foot) where ToolIntent puts it (answers 18, 73, 141); off it nothing glows, since a click eats.
 --   A press (press: a click, a tap, the gamepad's trigger, Backspace): ToolIntent.press on the hit. Tools acts go out on
 -- Remotes.Tools (seq, act, ...) as ToolServer reads them: Use (), Drop (), PutBack, Grill, Scrap (key, spotId, at: the
--- landing in the world), Fold (key, leafId), Mix (key, id). A Use plays its gesture and its bite or sip sound at once
--- (answers 5, 54, 84); while it plays a press is ignored (25). A bottle's pick and a pour into a held-out glass go back
--- to the hand as a HandIntent (Remotes.Hand's Pick, PourBegin). An empty glass's sip and a bottle's mismatched pour tick
--- (Kit.Food.Hand.Sounds.Spot); a full spot, or one that can't take the tool, plays nothing and sends nothing (Full,
--- answers 138, 140, 143); a click on nothing with a bottle is the hand's own.
+-- landing in the world), Fold (key, leafId), Mix (key, id). A Use plays its gesture and its bite, sip or swig sound at
+-- once (answers 5, 54, 84, 148); while it plays a press is ignored (25). The water bottle's pick and a pour (the water
+-- bottle's or a bottle tool's, into a held-out glass or, a bottle tool's, a glass on your table: answers 148, 151) go
+-- back to the hand as a HandIntent (Remotes.Hand's Pick, PourBegin, whose server checks reach and table access; the
+-- release is the hand's PourEnd). An empty glass's sip and a mismatched pour tick (Kit.Food.Hand.Sounds.Spot); a full
+-- spot, or one that can't take the tool, plays nothing and sends nothing (Full, answers 138, 140, 143, 152); a click on
+-- nothing with the water bottle is the hand's own.
 --   Remotes.ToolsResult (seq, ok, reason): a refused Use stops its gesture (the server corrects, 84), a put back that
 -- landed clinks or taps (33), Spot ticks. A food or drink Tool that comes into your hand for the first time this session
 -- clinks or taps (a pick-up, 33); a switch plays nothing.
@@ -24,8 +26,9 @@
 -- hand client gates its own presses and hover the same way.
 --   The hand's IK lets go of the arm while a gesture plays (pausedUntil); seated or on foot it carries nothing while a
 -- tool is out (holdsTool) and plays only a click's reach: the server's hold pose has the arm.
---   The pour glow (pourGlow, answers 55, 93): holding a bottle, another diner's held-out glass tool under the cursor that
--- the bottle pours into (ToolHit.pours) is outlined, on the pourer's screen only.
+--   The pour glow (pourGlow, answers 55, 93): holding the water bottle or with a bottle tool out, another diner's
+-- held-out glass tool under the cursor that the bottle pours into (ToolHit.pours) is outlined, on the pourer's screen
+-- only.
 --
 --   HandTools.new(deps) -> Tools   deps: { Kit, play(soundKey), remote(name, class) -> Instance?, listen(name, class, fn),
 --       session (Scope) }
@@ -38,10 +41,8 @@
 --   tools.pausedUntil() -> number?                    the server time the use's gesture ends
 --   tools.dinerOf(part) -> Model?                     the character a part under the cursor belongs to (its own parts,
 --       or a Tool's or held model's in its hand), nil for none
---   tools.overTable(sense) -> boolean                 the cursor is over a table top the hand uses (ToolIntent's own
---       table: seated, its point on the scene's top, HandAim.onTop; on foot, a listed table's spot, item or top extent)
---   tools.pourGlow(character, part) -> Instance?      holding a bottle, the held-out glass tool's model to outline under
---       the cursor's ray hit (part), nil for none
+--   tools.pourGlow(character, part) -> Instance?      holding the water bottle or with a bottle tool out, the held-out
+--       glass tool's model to outline under the cursor's ray hit (part), nil for none
 -- Types: Sense, Deps, Tools.
 -- ModuleScript at ReplicatedStorage.DalbitFood.HandTools. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/HandTools.luau.
@@ -64,6 +65,7 @@ local ToolAnimPlayer = require("./ToolAnimPlayer")
 local ToolHit = require("./ToolHit")
 local ToolIntent = require("./ToolIntent")
 local ToolNames = require("./ToolNames")
+local ToolRules = require("./ToolRules")
 
 type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit)) -- a type only, never run
 
@@ -98,7 +100,6 @@ export type Tools = {
 	press: (sense: Sense?, diner: Model?, input: ToolIntent.Input) -> (boolean, HandIntent.Intent?),
 	pausedUntil: () -> number?,
 	dinerOf: (part: Instance?) -> Model?,
-	overTable: (sense: Sense) -> boolean,
 	pourGlow: (character: Model, part: Instance?) -> Instance?,
 }
 
@@ -223,10 +224,6 @@ function HandTools.new(deps: Deps): Tools
 		return key ~= nil, key, at
 	end
 
-	function tools.overTable(s: Sense): boolean
-		return (under(s))
-	end
-
 	function tools.dinerOf(part: Instance?): Model?
 		local node: Instance? = if part ~= nil then part:FindFirstAncestorWhichIsA(ROBLOX.Model) else nil
 		while node ~= nil do
@@ -239,8 +236,13 @@ function HandTools.new(deps: Deps): Tools
 	end
 
 	function tools.pourGlow(character: Model, part: Instance?): Instance?
+		-- the pourer: the hand-held water bottle with no tool out, or a bottle tool out (its HeldKind names it)
 		local bottle = character:GetAttribute(Hand.ATTR.HeldKind)
-		if type(bottle) ~= "string" or HandTarget.POURS[bottle] ~= true or toolOf(character, A.Kind) ~= nil then
+		if type(bottle) ~= "string" then
+			return nil
+		end
+		local out = toolOf(character, A.Kind) ~= nil
+		if not (if out then ToolRules.isBottle(bottle) else HandTarget.POURS[bottle] == true) then
 			return nil
 		end
 		local diner = tools.dinerOf(part)
