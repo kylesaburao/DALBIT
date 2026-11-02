@@ -5812,7 +5812,7 @@ Profile       The profile server's ReplicatedStorage.DalbitProfile: Config
               (the catalogue and the star roster as JSON), State (the
               player's view as JSON: balance, owned with gift ribbons,
               equipped, album, statRows, saving, welcome, staff), Toast
-              (finished words) and Request (MoonRules.Request: Buy, Gift,
+              (finished words) and Request (Kit.Profile.Actions: Buy, Gift,
               Equip, Hold; sent in order, at most one each RequestGap; the
               server, ProfileRequests and DalbitShared.Limiter, drops any
               other action and applies at most one of an action per player
