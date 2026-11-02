@@ -14,9 +14,11 @@
 --     grab misses (Missed). The entry must be within Kit.Food.Eat.Reach of the diner (HandRules.reaches), else Reach:
 --     a tablet place's key can span a zone (ECLIPSE's booths), so a seat there reaches only what lies near it. A shared
 --     dish with no portion left (dishes.portionsLeft 0: a plate after its portions, a stew pot out of spoonfuls) is
---     refused Gone by HandRules.check before anything is lifted (brief 37 answer 142).
+--     refused Gone by HandRules.check before anything is lifted (brief 37 answer 142). A strip off a platter goes only
+--     on the grill, so its pick is refused Spot (the client ticks, as for a full spot) when the grill has no room for a
+--     whole strip (cfg.stripSlots) or there is no grill: nothing is held that no spot takes.
 --   Place: onto a spot that accepts the held kind and has room (Spots.room over the entries standing there; the grill's
---     room is its slots, C4), at any table, whatever table the item came from (a setting's item, Settings/<key>, at its
+--     room is its slots, C4: a held grill piece its own, a platter strip cfg.stripSlots, anything else one), at any table, whatever table the item came from (a setting's item, Settings/<key>, at its
 --     own table only, else Spot): a whole item moves there (its Pivot the
 --     spot's landing, its Spot the spot, its table the spot's); a morsel, side, wrap or leaf is laid there as a new entry
 --     (the record's laid, where EatFood keeps its bites left); onto the Grill spot a strip off a platter goes on as a
@@ -32,7 +34,7 @@
 --   EatHand.HAND                      the hand dispatch's rows for these acts: { [Hand.ACT] = { call, args } } (Eat.HAND)
 --   EatHand.acts(ctx, world, rules, dishes?) -> HandActs   { handPick, handPlace, handReturn, handCut, utensilOf };
 --       rules: { Hand, HandRules, Spots, cfg = { lift (HandRules.LiftCfg), snap (Kit.Food.Hand.SnapRadius), sideClass
---       (Kit.Food.Table.SideGrillClass) }, grill = () -> FoodGrillHand's acts? (EatGrill.get) }; dishes: EatFood's
+--       (Kit.Food.Table.SideGrillClass), stripSlots (Kit.Food.Grill.Strip.Pieces: the grill slots a strip takes) }, grill = () -> FoodGrillHand's acts? (EatGrill.get) }; dishes: EatFood's
 --       portionsLeft (without it no dish is judged empty at the pick)
 -- Every act returns ok and, refused, a Hand.REASON. Types: HandWorld, Rules, Dishes, HandActs.
 -- ModuleScript at ServerScriptService.DalbitFood.EatHand. Mirror of
@@ -46,6 +48,8 @@ type Diner = any
 type Entry = any
 type Ctx = EatHold.Ctx
 type Rec = EatHold.HeldRecord
+-- what a pick makes, as HandRules.lift returns it (HandRules.Lift)
+type Lift = { kind: string?, whole: boolean, utensil: string, carried: boolean }
 
 -- a spot as the world reads it (TableItems.spotsOf's SpotInfo)
 export type SpotInfo = { id: string, kind: string, capacity: number, pivot: any, size3: any }
@@ -82,7 +86,7 @@ export type Rules = {
 	Hand: any,
 	HandRules: any,
 	Spots: any,
-	cfg: { lift: any, snap: number, sideClass: { [string]: string } },
+	cfg: { lift: any, snap: number, sideClass: { [string]: string }, stripSlots: number },
 	grill: () -> any?,
 }
 
@@ -216,6 +220,16 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules, dishes: Dishes?)
 		return true, nil
 	end
 
+	-- a strip off a platter (it goes on the grill only): 1 when the grill has room for a whole strip, else 0 (no grill
+	-- included); nil for any other lift, which needs no grill room to be held
+	local function stripRoom(key: string, lift: Lift): number?
+		if lift.kind ~= I.Strip or lift.whole or lift.carried then
+			return nil
+		end
+		local g = rules.grill()
+		return if g ~= nil and g.room(key, cfg.stripSlots) then 1 else 0
+	end
+
 	local function handPick(char: Diner, key: string, id: string, pieceId: string?): (boolean, string?)
 		if pieceId ~= nil then
 			return grillPick(char, key, pieceId)
@@ -231,6 +245,8 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules, dishes: Dishes?)
 		end
 		f.gone = entry == nil
 		f.portionsLeft = if entry ~= nil and dishes ~= nil then dishes.portionsLeft(entry) else nil
+		local lift = if entry ~= nil then HandRules.lift(world.liftFacts(entry), cfg.lift) else nil
+		f.room = if lift ~= nil then stripRoom(key, lift) else nil
 		local ok, why = HandRules.check(A.Pick, f)
 		if not ok then
 			return false, why
@@ -239,7 +255,6 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules, dishes: Dishes?)
 		if not HandRules.reaches(ctx.world.distance(char, entry), ctx.cfg.Reach) then
 			return false, R.Reach
 		end
-		local lift = HandRules.lift(world.liftFacts(entry), cfg.lift)
 		if lift == nil then
 			return false, R.Spot
 		end
@@ -279,11 +294,20 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules, dishes: Dishes?)
 		return true, nil
 	end
 
+	-- the slots a held record takes on the grill: a grill piece its own, a platter strip a whole strip's (as
+	-- Grill.placeStrip needs), anything else one
+	local function grillSlots(rec: Rec): number
+		if rec.grill ~= nil then
+			return rec.grill.piece.slots
+		end
+		return if rec.hand == I.Strip then cfg.stripSlots else 1
+	end
+
 	-- the room left on a spot for the held record: the grill's slots, else Capacity less what stands there
 	local function room(key: string, spot: SpotInfo, rec: Rec): number
 		if spot.kind == rules.Spots.KIND.Grill then
 			local g = rules.grill()
-			local slots = if rec.grill ~= nil then rec.grill.piece.slots else 1
+			local slots = grillSlots(rec)
 			return if g ~= nil and g.room(key, slots) then 1 else 0
 		end
 		return spot.capacity - world.standing(key, spot.id)
