@@ -29,6 +29,9 @@
 --       The seat whose place serves the diner sitting on seat (diner nil: nobody sits there): their own place's seat;
 --       with no place of their own, seat itself unless another diner's place is there (held while that diner is away),
 --       then nil; with nobody there, seat.
+--   PlaceRules.blocked(owners, settled) -> { [diner] = seat }
+--       The settled diners (settled { [seat] = diner }) with no place at the table whose seat holds another diner's
+--       place (claim gave them none): Setting tells a player so (the note over that place).
 -- Mirror of studio/services/ServerScriptService/DalbitFood/PlaceRules.luau in the project folder.
 local PlaceRules = {}
 
@@ -147,6 +150,16 @@ function PlaceRules.placeSeatOf(owners: { [any]: Owner }, seat: any, diner: any?
 		return seat
 	end
 	return nil
+end
+
+function PlaceRules.blocked(owners: { [any]: Owner }, settled: { [any]: any }): { [any]: any }
+	local out = {}
+	for seat, diner in settled do
+		if owners[diner] == nil and not PlaceRules.free(owners, seat, diner) then
+			out[diner] = seat
+		end
+	end
+	return out
 end
 
 return PlaceRules

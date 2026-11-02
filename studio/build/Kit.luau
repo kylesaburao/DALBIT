@@ -10830,6 +10830,11 @@ Kit.Food = {
 		OfferHeldAttribute = "OfferHeld",
 		OfferMatAttribute = "OfferMat",
 		OfferMatSizeAttribute = "OfferMatSize",
+		-- a player with no place at the table settled on another diner's place (held while that diner is away): the
+		-- Player carries TakenMatSize and then TakenMat (that place's mat) while they sit there, and their client shows
+		-- TakenText over it
+		TakenMatAttribute = "PlaceTakenMat",
+		TakenMatSizeAttribute = "PlaceTakenMatSize",
 		Remote = "Place",           -- Remotes.<Remote>: the client's (SwitchAction, seat)
 		SwitchAction = "switch",    -- the remote's one action: move the place to that seat
 		MatMargin = 0.1,            -- studs the mat reaches past its pieces' footprints
@@ -10839,6 +10844,7 @@ Kit.Food = {
 		SeatOnlyFormat = "SEAT %d",        -- the same at a table whose plate carries no number (Table "")
 		SwitchFormat = "YOUR PLACE IS SEAT %d", -- over a chair that is not their place, on KEEP (a table with no number)
 		NoteTableFormat = "YOUR PLACE IS %s, SEAT %d", -- the same with the place's table name (item 38)
+		TakenText = "SOMEONE'S PLACE", -- over another diner's place a player with none sits at (TakenMatAttribute)
 		LabelWidth = 3,             -- studs: the user's "about 3 studs wide", the least; a longer text widens it
 		LabelHeight = 0.45,         -- studs: the text's row (a chip's height of the spacing system, as its design px);
 		                            -- the label adds the card's PanelPadding round it at the same scale

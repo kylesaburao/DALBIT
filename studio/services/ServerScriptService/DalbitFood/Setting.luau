@@ -142,6 +142,7 @@ type State = {
 	missing: { string }?, -- the centre pieces with no room (Setting.report)
 	tongs: any?, -- the Tongs id worn on the ToolRest
 	ring: number, -- spots handed out on the fallback ring
+	taken: { [any]: any }, -- player -> the seat holding another diner's place they sit on with none (tellTaken)
 }
 
 local states: { [string]: State } = {}
@@ -164,6 +165,7 @@ local function stateOf(key: string): State
 			owners = {},
 			seated = {},
 			ring = 0,
+			taken = {},
 		}
 		states[key] = s
 	end
@@ -1159,6 +1161,29 @@ local function vacate(s: State, key: string): boolean
 	return any
 end
 
+-- the players with no place at the table settled on another diner's place (PlaceRules.blocked): each one's Player
+-- carries that place's mat (Kit.Food.Place.TakenMatSizeAttribute, then TakenMatAttribute) while they sit there, for
+-- their client's note; nil once they stand, claim or the table clears (settled nil: everyone's goes)
+local function tellTaken(s: State, settled: { [any]: any }?)
+	local P = M().Kit.Food.Place
+	local now = if settled ~= nil then M().PlaceRules.blocked(s.owners, settled) else {}
+	for diner, seat in now do
+		if isPlayer(diner) and s.taken[diner] ~= seat then
+			s.taken[diner] = seat
+			local at, size = matOf(s, seat)
+			diner:SetAttribute(P.TakenMatSizeAttribute, size)
+			diner:SetAttribute(P.TakenMatAttribute, at) -- last: the client shows the note then
+		end
+	end
+	for diner in s.taken do
+		if now[diner] == nil then
+			s.taken[diner] = nil
+			diner:SetAttribute(P.TakenMatAttribute, nil)
+			diner:SetAttribute(P.TakenMatSizeAttribute, nil)
+		end
+	end
+end
+
 function Setting.seat(key: string, now: number?)
 	local s = stateOf(key)
 	local m = M()
@@ -1238,6 +1263,7 @@ function Setting.seat(key: string, now: number?)
 	if not s.centre and next(s.owners) ~= nil then
 		layCentre(s, key, layout)
 	end
+	tellTaken(s, settled)
 	local gone = vacate(s, key)
 	if moved or gone or #claims > 0 or #dropped > 0 then
 		dressAll(s)
@@ -1645,6 +1671,7 @@ function Setting.clear(key: string)
 	table.clear(s.plans)
 	table.clear(s.places)
 	table.clear(s.diners)
+	tellTaken(s, nil)
 	local gone = {}
 	for diner in s.owners do
 		table.insert(gone, diner)
