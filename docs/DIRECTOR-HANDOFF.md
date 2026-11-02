@@ -57,6 +57,22 @@ None set. Ask the user.
   can be used to measure the actual character arm/hand mesh, that should be used to ensure food/drinks/items tools
   are actually positioned in the character hand." So the grip should come from the character's real hand part
   (its size, position and attachments), not a fixed offset, for every held food, drink and item tool.
+  - **What the code does now (read 2026-11-02, not tested in Play):** `EatHeldModel.gripModel` welds the Tool's copy
+    to the `RightHand` part (R6: `Right Arm`; `Kit.Food.Eat.GripPart`) at a frame from `ToolGrip.seat`. That frame
+    starts at the hand part's **centre**. It then pushes the item forward until it clears the bounding boxes
+    (`Size`) of the hand and the forearm (`RightLowerArm`), plus the kind's `gap` (`Kit.Food.Tools.Grip`). It assumes
+    the hand is turned the way the hold pose (`Kit.Food.Tools.HoldPose`) says, not the way it actually is. `hold` and
+    `holdFood` use a fixed offset from the hand's centre (`GripDown`, `GripOut`). No food code reads
+    `RightGripAttachment`. Likely cause: a custom avatar's hand and forearm boxes are larger or offset from the
+    visible mesh, so "clear of the boxes" pushes the item out into the air.
+  - **Proposed fix:** start from the character's `RightGripAttachment` (`LeftGripAttachment` for LEFT-HANDED). Each
+    avatar bundle places that attachment at its own fist, and Roblox scales it with the body. Use the hand's `Size`
+    only to set the gap, never to push the item away from the forearm's box. Fall back to the current centre-based
+    seat only when the hand has no grip attachment. Do the same for `hold`/`holdFood`. Precedent in the repo:
+    `studio/streets/StreetProps.luau` (the grip attachment, else the hand's centre), `studio/club/ClubStick.luau` and
+    the photocard's `Kit` row (`attachment = "RightGripAttachment"`). Roblox doesn't let the game read another
+    player's avatar mesh vertices, so the grip attachment plus the hand's size is as precise as it can get. Check it
+    in Play on the user's own avatar and on a default R15 body.
 - **Unexamined:** a Soju ordered at a table already holding two soju bottles showed no new bottle within about 2
   minutes (b1's last Play run; b1.md).
 - **Review findings not picked:** F2-01 (phone taps above the finger), F1-12 (a swig counts as a whole beer serving),
