@@ -6,7 +6,9 @@
 -- beer bottle's tool (ToolRules.isBottle: EatDrinks' swig and pour take it, answer 148), Glass for any other drink, Food
 -- for food, its utensil the one it rides on, so the bites (EatFood's hold hook resumes them from the entry's
 -- Hand.ATTR.EntryBitesLeft), HeldFill, the held model's trims, the utensil and the cosmetics work as for any held item,
--- and the Tool's own copy is welded at the hand (world.grip). The hold pose plays while it is out (world.holdPose).
+-- and the Tool's own copy is welded at the hand (world.grip). The hold pose is a function of the hand's state, set
+-- after every change to it (world.holdPose): on while a carried item's tool is out, off when none is, whatever order
+-- one Tool's Unequipped and another's Equipped arrive in.
 -- Putting the Tool away (ctx.stow) clears the record without putting the item anywhere; its bites left stay on its
 -- entry.
 --   One thing in hand (answers 61, 135): equipping a tool sets a hand-held item (the water bottle, tongs' strip, a leaf)
@@ -135,6 +137,11 @@ function ToolHold.new(ctx: Ctx, world: World, deps: Deps): Hold
 		return store.byEntry(owner, rec.source)
 	end
 
+	-- the hold pose as the hand's state says: on while a tool is out, else off
+	local function pose(char: Diner)
+		world.holdPose(char, out(char) ~= nil)
+	end
+
 	-- the Tool's numbers: a food's bites left and in all (the hand's while out, else kept on its entry); a drink's fill
 	-- and its sips left and in all, both from its entry's Fill (ToolRules.sipsLeft), so a sip and a refill move them
 	local function sync(carried: Carried)
@@ -176,7 +183,7 @@ function ToolHold.new(ctx: Ctx, world: World, deps: Deps): Hold
 		end
 		stow(char)
 		world.letGo(char, carried.entry)
-		world.holdPose(char, false)
+		pose(char)
 		world.unequip(char)
 		sync(carried)
 		return carried
@@ -241,7 +248,7 @@ function ToolHold.new(ctx: Ctx, world: World, deps: Deps): Hold
 		})
 		world.setHeld(char, world.item(entry), kind)
 		world.setHand(char, utensil, nil)
-		world.holdPose(char, true)
+		pose(char)
 		sync(carried)
 		return true, nil
 	end
@@ -253,7 +260,7 @@ function ToolHold.new(ctx: Ctx, world: World, deps: Deps): Hold
 		end
 		stow(char)
 		world.letGo(char, carried.entry)
-		world.holdPose(char, false)
+		pose(char)
 		sync(carried)
 	end
 
@@ -264,7 +271,7 @@ function ToolHold.new(ctx: Ctx, world: World, deps: Deps): Hold
 		end
 		stow(char)
 		world.letGo(char, rec.source)
-		world.holdPose(char, false)
+		pose(char)
 		return true
 	end
 
