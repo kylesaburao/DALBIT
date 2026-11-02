@@ -51,6 +51,12 @@ None set. Ask the user.
 
 ## Open items for the next session (candidates; ask the user)
 
+- **Bug logged 2026-11-02 (the user), unassigned (brief 40's held items are b1's area):** held items such as the
+  soju bottle float away from the user's own avatar's hand (screenshot: the bottle hangs in the air off the hand).
+  The user suspects default R6/R15 bodies are fine and custom avatar meshes are not. The user's words: "If a way
+  can be used to measure the actual character arm/hand mesh, that should be used to ensure food/drinks/items tools
+  are actually positioned in the character hand." So the grip should come from the character's real hand part
+  (its size, position and attachments), not a fixed offset, for every held food, drink and item tool.
 - **Unexamined:** a Soju ordered at a table already holding two soju bottles showed no new bottle within about 2
   minutes (b1's last Play run; b1.md).
 - **Review findings not picked:** F2-01 (phone taps above the finger), F1-12 (a swig counts as a whole beer serving),
