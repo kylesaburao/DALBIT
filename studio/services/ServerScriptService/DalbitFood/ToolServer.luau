@@ -21,7 +21,9 @@
 --   A Tool's Equipped and Unequipped reach ToolActs (ToolWorld's hooks), and a carried drink's entry changing its Fill,
 -- item or recipe reaches the hold's sync (hooks.sync: its Tool's fill and sips left; a soju or beer bottle run dry by a
 -- pour goes, tools.drain, deferred past the pour's end). A character's StowFoodAttribute changing stows
--- or restores a food tool (tools.stowFood). Each new character gets the carried items' Tools again once its Backpack is
+-- or restores a food tool (tools.stowFood). A player's Kit.Food.Hand.LeftHandedAttr changing (SETTINGS, applied by
+-- the Settings server at most once per its change gap) moves the tool out, if any, to the other hand at once
+-- (tools.hold.regrip: gripped again and its hold pose restarted; brief 40 item 8). Each new character gets the carried items' Tools again once its Backpack is
 -- there (tools.reissue, waiting Kit.Food.Tools.ReissueWait). A leaving player's carried entries and Tools go
 -- (tools.forget, CarriedItems' folder).
 --
@@ -322,6 +324,13 @@ function ToolServer.connect(
 				tools.reissue(player)
 			end)
 		end
+		-- LEFT-HANDED switched: the tool out (ToolHold's applied record) to the new hand
+		playerScope:add(player:GetAttributeChangedSignal(Kit.Food.Hand.LeftHandedAttr):Connect(function()
+			local char = player.Character
+			if char ~= nil then
+				tools.hold.regrip(char)
+			end
+		end))
 		playerScope:add(player.CharacterAdded:Connect(function(char: Model)
 			charScope:clean()
 			character(char)
