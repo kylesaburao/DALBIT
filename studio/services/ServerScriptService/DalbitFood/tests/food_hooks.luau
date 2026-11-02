@@ -8,12 +8,16 @@
 --     bills again; Setting.ordered runs only for an order the kitchen took, so a refused one leaves a checked place
 --     released.
 --   A diner standing away from their held place orders with the place's seat, and the place counts as a diner for the
---     table's open-items cap (FoodMeals.openAt's seated, the hooks' openOf), a seated owner once.
+--     table's open-items cap (FoodMeals.openAt's seated, the hooks' openOf), a seated owner once. A host desk's lead
+--     with no place yet orders to the led table's first free seat.
+--   A table holds at most GiftMaxOpen unfinished gifts (on their way, or laid and not finished): a gift past it is
+--     refused (FoodNames.GIFT.TooManyGifts); a gift's entries count not toward the table's open items (openOf).
 -- The runtime's parts are the test's own stand-ins. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/food_hooks.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local FoodHooks = require("../FoodHooks")
 local FoodMeals = require("../FoodMeals")
+local FoodNames = require("../FoodNames")
 local FoodNotice = require("../FoodNotice")
 local FoodState = require("../FoodState")
 
@@ -52,10 +56,16 @@ local OTHER = "t2"
 local SEAT = { Name = "Seat" }
 local CLASS = { Assigned = "Assigned", Open = "Open" }
 local CAP_DINERS = 1
+local GIFT_MAX = 4
+local GIFT = FoodNames.GIFT
+-- the entries' attribute names, the test's own
+local ATTR = { FoodItem = "FoodItem", FoodKind = "FoodKind", Owner = "Owner", GiftFrom = "GiftFrom" }
 
 -- the stand-ins' options: order is FoodBus.order (nil: no kitchen running); seatOf is the player's (key, seat);
 -- placeOf is Setting.placeOf (the player's place: key, seat); occupied lists the table's taken seats; bill is
--- FoodBus.bill; players are the server's players (FoodMeals' Players)
+-- FoodBus.bill; players are the server's players (FoodMeals' Players); assigned is Setting.assigned (a held place or
+-- the host desk's lead); seats are the table's seats (Tables.seatsOf); tickets are the kitchen's; entries are the
+-- table's delivered entries as attribute maps (TableItems.entries)
 type Options = {
 	order: ((any) -> any)?,
 	seatOf: (any) -> (string?, any),
@@ -63,6 +73,10 @@ type Options = {
 	occupied: { any },
 	bill: ((any) -> boolean)?,
 	players: { any },
+	assigned: (any, string) -> boolean,
+	seats: { any },
+	tickets: { any },
+	entries: { { [string]: any } },
 }
 
 -- what the stand-ins record: the reasons the player was told, Setting's ordered and release calls
@@ -84,6 +98,21 @@ local function options(): Options
 		occupied = { SEAT },
 		bill = nil,
 		players = { PLAYER },
+		assigned = function()
+			return true
+		end,
+		seats = { SEAT },
+		tickets = {},
+		entries = {},
+	}
+end
+
+-- a TableItems entry stand-in over an attribute map
+local function entryOf(attrs: { [string]: any }): any
+	return {
+		GetAttribute = function(_self: any, name: string): any
+			return attrs[name]
+		end,
 	}
 end
 
@@ -112,16 +141,16 @@ local function stubMeals(o: Options)
 end
 
 -- the hooks installed over stand-ins, with the real FoodMeals as their meals (openOf); returns the hooks, the shared
--- state and what the stand-ins saw
-local function installed(o: Options): (any, FoodState.State, Seen)
+-- state, what the stand-ins saw and the FoodHooks (its sendGift)
+local function installed(o: Options): (any, FoodState.State, Seen, FoodHooks.FoodHooks)
 	local seen: Seen = { told = {}, ordered = 0, released = 0 }
 	local MenuServer = { hooks = {} :: any }
 	local Kit = {
 		Food = {
 			Table = { Class = CLASS, SpillEvent = "Spill" },
-			Menu = {},
+			Menu = { GiftMaxOpen = GIFT_MAX },
 			Open = { CapDiners = CAP_DINERS },
-			Detail = { Attr = {} },
+			Detail = { Attr = ATTR },
 			Models = { Levels = {} },
 			Tools = { ToolAttr = {} },
 			Eat = {},
@@ -136,6 +165,12 @@ local function installed(o: Options): (any, FoodState.State, Seen)
 			classOf = function()
 				return CLASS.Assigned
 			end,
+			seatsOf = function(key: string)
+				return if key == KEY then o.seats else {}
+			end,
+			grillOf = function()
+				return true
+			end,
 		},
 		Setting = {
 			ordered = function()
@@ -145,17 +180,30 @@ local function installed(o: Options): (any, FoodState.State, Seen)
 				seen.released += 1
 			end,
 			placeOf = o.placeOf,
+			assigned = o.assigned,
 		},
 		FoodRules = {
 			classes = function(basket)
 				return basket
 			end,
+			finished = function()
+				return false
+			end,
 		},
 		MenuServer = MenuServer,
-		FoodBus = { order = o.order, bill = o.bill },
+		FoodBus = { order = o.order, bill = o.bill, kitchen = { tickets = o.tickets } },
+		Kitchen = {
+			of = function()
+				return {}
+			end,
+		},
 		TableItems = {
 			entries = function()
-				return {}
+				local out = {}
+				for _, attrs in o.entries do
+					table.insert(out, entryOf(attrs))
+				end
+				return out
 			end,
 		},
 		notice = {
@@ -168,6 +216,9 @@ local function installed(o: Options): (any, FoodState.State, Seen)
 	local world = {
 		seatOf = o.seatOf,
 		menuItems = {},
+		menuItem = function()
+			return {}
+		end,
 		occupiedSeats = function(key: string)
 			return if key == KEY then o.occupied else {}
 		end,
@@ -195,8 +246,9 @@ local function installed(o: Options): (any, FoodState.State, Seen)
 	local st = FoodState.new()
 	stubMeals(o)
 	local meals = FoodMeals.new(m, world, st)
-	FoodHooks.new(m, world, st, lay, meals, tablets).install()
-	return MenuServer.hooks, st, seen
+	local foodHooks = FoodHooks.new(m, world, st, lay, meals, tablets)
+	foodHooks.install()
+	return MenuServer.hooks, st, seen, foodHooks
 end
 
 -- ---------------------------------------------------------------- tests: the kitchen's answer
@@ -340,6 +392,89 @@ test("a standing diner beside another seated diner: two", function()
 	o.occupied = { friendSeat }
 	local hooks = installed(o)
 	eq(hooks.openOf(PLAYER, KEY).seated, 2, "two diners")
+end)
+
+test("a host desk's lead with no place yet orders to the led table's first free seat", function()
+	local sent: any = nil
+	local taken, free = { Name = "Taken" }, { Name = "Free" }
+	local o = options()
+	o.order = function(request: any)
+		sent = request
+		return { {} }
+	end
+	o.seatOf = seatedAt(nil, nil)
+	o.placeOf = seatedAt(nil, nil)
+	o.seats = { taken, free }
+	o.occupied = { taken }
+	local hooks = installed(o)
+	eq(hooks.onOrder(PLAYER, KEY, { a = 1 }), true, "taken")
+	eq(sent.seat, free, "the first free seat")
+end)
+
+-- ---------------------------------------------------------------- tests: gifts at a table (F1-02)
+-- n gifts on their way to KEY, each its own owner
+local function giftTickets(n: number): { any }
+	local out = {}
+	for i = 1, n do
+		table.insert(out, { owner = GIFT.OwnerPrefix .. "2" .. GIFT.OwnerSep .. i, key = KEY })
+	end
+	return out
+end
+
+-- a gift's laid plate at KEY, not finished
+local function giftPlate(): { [string]: any }
+	return { [ATTR.FoodItem] = "Hotteok", [ATTR.FoodKind] = "Plate", [ATTR.GiftFrom] = 2 }
+end
+
+test("a table below the most unfinished gifts takes one more", function()
+	local sent: any = nil
+	local o = options()
+	o.order = function(request: any)
+		sent = request
+		return { {} }
+	end
+	o.tickets = giftTickets(GIFT_MAX - 2)
+	o.entries = { giftPlate() }
+	local _, _, _, foodHooks = installed(o)
+	local ok, reason = foodHooks.sendGift(PLAYER, KEY, "Hotteok", {})
+	eq(ok, true, "sent")
+	eq(reason, nil, "no reason")
+	eq(sent ~= nil, true, "a ticket asked for")
+end)
+
+test("a table at the most unfinished gifts (on their way and laid) refuses the next: TooManyGifts", function()
+	local sent: any = nil
+	local o = options()
+	o.order = function(request: any)
+		sent = request
+		return { {} }
+	end
+	o.tickets = giftTickets(GIFT_MAX - 1)
+	o.entries = { giftPlate() }
+	local _, _, _, foodHooks = installed(o)
+	local ok, reason = foodHooks.sendGift(PLAYER, KEY, "Hotteok", {})
+	eq(ok, false, "refused")
+	eq(reason, GIFT.TooManyGifts, "TooManyGifts")
+	eq(sent, nil, "no ticket asked for")
+end)
+
+test("a finished gift frees its slot", function()
+	local o = options()
+	o.tickets = giftTickets(GIFT_MAX - 1)
+	o.entries = { giftPlate() }
+	local finishedFood = o.entries[1]
+	local _, _, _, foodHooks = installed(o)
+	finishedFood[ATTR.FoodItem] = nil -- cleared away: no item left of it
+	eq((foodHooks.sendGift(PLAYER, KEY, "Hotteok", {})), true, "sent")
+end)
+
+test("a gift's laid entries count not toward the table's open items (TABLE FULL)", function()
+	local o = options()
+	o.entries = { giftPlate(), giftPlate(), { [ATTR.FoodItem] = "Galbi", [ATTR.FoodKind] = "Meat", [ATTR.Owner] = 1 } }
+	local hooks = installed(o)
+	local open = hooks.openOf(PLAYER, KEY)
+	eq(open.table, 1, "the table's: the player's meat alone")
+	eq(open.player, 1, "the player's meat")
 end)
 
 -- ---------------------------------------------------------------- totals
