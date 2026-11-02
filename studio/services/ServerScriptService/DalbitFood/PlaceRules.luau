@@ -25,6 +25,10 @@
 --       before the slide along the bench (SeatPrompts' and Life's Tick), never settles: only a settled diner claims.
 --   PlaceRules.free(owners, seat, diner) -> boolean
 --       Whether a diner may move their place to seat: no other diner's place is there.
+--   PlaceRules.placeSeatOf(owners, seat, diner?) -> seat?
+--       The seat whose place serves the diner sitting on seat (diner nil: nobody sits there): their own place's seat;
+--       with no place of their own, seat itself unless another diner's place is there (held while that diner is away),
+--       then nil; with nobody there, seat.
 -- Mirror of studio/services/ServerScriptService/DalbitFood/PlaceRules.luau in the project folder.
 local PlaceRules = {}
 
@@ -129,6 +133,20 @@ function PlaceRules.free(owners: { [any]: Owner }, seat: any, diner: any): boole
 		end
 	end
 	return true
+end
+
+function PlaceRules.placeSeatOf(owners: { [any]: Owner }, seat: any, diner: any?): any?
+	if diner == nil then
+		return seat
+	end
+	local own = owners[diner]
+	if own ~= nil then
+		return own.seat
+	end
+	if PlaceRules.free(owners, seat, diner) then
+		return seat
+	end
+	return nil
 end
 
 return PlaceRules
