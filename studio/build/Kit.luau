@@ -13495,6 +13495,8 @@ Kit.Updraft = {
 	NetLatency = 0.5,         -- s: a round trip's allowance before the server sets down a body still in the net, and
 	                          -- past the end of its gust's carry: the server never sets down a body its client still
 	                          -- carries
+	RowSlack = 4,             -- studs: how far from a set-down row (ReturnInset in, on the floor) the server's scan
+	                          -- still sees a body set down there: a running step between the set-down and that scan
 	-- the gust's sound (the user: "a rising wind gust ... 3D on the player ... once per carry"): a library sound
 	-- already in the place, the portal's gusts (Kit.Sound.Assets.Gusts), as a one-shot rising in over the lift and
 	-- fading over the set-down. An AudioPlayer in a character is the Mixer's Effects group (section 29).
@@ -13538,6 +13540,10 @@ do
 	U.NetRiseMax = U.GustReach / U.NetSpeed
 	-- the server sets down a body still in the net once the client's gust would have lifted it out, plus a round trip
 	U.NetGrace = U.NetRiseMax + U.NetLatency
+	-- a client's GustRequest: at most one a Direct gust's length (UpdraftRules.gust) per player (DalbitShared.Limiter),
+	-- and heard only when a scan saw the body out past a guard within a scan and a round trip before it
+	U.GustRequestGap = U.OutTime + U.BackTime
+	U.SetDownWindow = U.Scan + U.NetLatency
 end
 
 return Kit
