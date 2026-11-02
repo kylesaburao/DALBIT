@@ -9453,6 +9453,10 @@ Kit.Npc.Errands = {
 -- a server passes over a job it could not reach for this long, leaving it to the others, so one unreachable table
 -- does not hold the newer jobs back (seconds)
 Kit.Npc.JobCooldown = 30
+-- the failed walks a job may have, by any servers, before it must be reached (Staff.mustReach): its next taker's walk
+-- that gives up too sets the server onto the place, as a rider off its post's floor is, so a table no walk reaches is
+-- still served (a few tries, each passed over for JobCooldown by the server that failed it)
+Kit.Npc.JobGiveUp = 3
 -- the time an arriving party's deadline allows for its walk from the lift (ArriveLimit; Lifts.OpenHold outlasts it),
 -- seconds: the lobby to the host desk is a short walk, so this leaves room for a crowd. A walk is never cut short for
 -- it; only the party's deadline counts it

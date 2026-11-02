@@ -3,7 +3,9 @@
 -- acts on the Tools remote, and the reasons a tool act is refused. Pure Luau with no Roblox API; it requires only Hand,
 -- whose ITEM and REASON values it reuses. Tool attribute names, the limits and the words live in Kit.Food.Tools.
 --
---   ToolNames.KIND         the tool kinds by name (Hand.ITEM values): Piece, Wrap, Side, Morsel, Rice, Spoonful, Glass, Cup
+--   ToolNames.KIND         the tool kinds by name (Hand.ITEM values): Piece, Wrap, Side, Morsel, Rice, Spoonful, Glass, Cup,
+--                          Bottle (the soju and beer bottles, answer 147; the steel water bottle is Hand.ITEM.Water and
+--                          stays hand-held)
 --   ToolNames.KINDS        the same kinds as a set, { [kind]: true }
 --   ToolNames.ACT          the acts on Remotes.Tools: Use (a bite or sip), PutBack, Drop, Mix (a shot into a beer, answer
 --                          63), Fold (meat and a leaf into a wrap, answer 70), Equip, Grill (a cooked piece back on the
@@ -34,10 +36,11 @@ ToolNames.KIND = table.freeze({
 	Spoonful = I.Spoonful,
 	Glass = I.Glass,
 	Cup = I.Cup,
+	Bottle = I.Bottle,
 })
 
 local kinds: { [string]: boolean } = {}
-for _, kind: ToolKind in { I.Piece, I.Wrap, I.Side, I.Morsel, I.Rice, I.Spoonful, I.Glass, I.Cup } do
+for _, kind: ToolKind in { I.Piece, I.Wrap, I.Side, I.Morsel, I.Rice, I.Spoonful, I.Glass, I.Cup, I.Bottle } do
 	kinds[kind] = true
 end
 ToolNames.KINDS = table.freeze(kinds)

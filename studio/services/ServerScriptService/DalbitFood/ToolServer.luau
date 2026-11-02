@@ -19,7 +19,8 @@
 --     Equip (tool)                    one of the player's own carried Tools out (Humanoid:EquipTool)
 --     Drop ()                         the tool out dropped as a loose item (tools.drop, ToolDrop's world)
 --   A Tool's Equipped and Unequipped reach ToolActs (ToolWorld's hooks), and a carried drink's entry changing its Fill,
--- item or recipe reaches the hold's sync (hooks.sync: its Tool's fill and sips left). A character's StowFoodAttribute changing stows
+-- item or recipe reaches the hold's sync (hooks.sync: its Tool's fill and sips left; a soju or beer bottle run dry by a
+-- pour goes, tools.drain, deferred past the pour's end). A character's StowFoodAttribute changing stows
 -- or restores a food tool (tools.stowFood). Each new character gets the carried items' Tools again once its Backpack is
 -- there (tools.reissue, waiting Kit.Food.Tools.ReissueWait). A leaving player's carried entries and Tools go
 -- (tools.forget, CarriedItems' folder).
@@ -293,7 +294,15 @@ function ToolServer.connect(
 	prepared.hooks.unequipped = function(char: Model, tool: Tool)
 		tools.unequip(char, tool)
 	end
-	prepared.hooks.sync = tools.hold.sync
+	-- a carried drink's entry changed: its Tool's numbers; a bottle a pour ran dry goes once the pour has ended (deferred,
+	-- so EatDrinks' pour finishes on its entries first; answer 149)
+	prepared.hooks.sync = function(carried)
+		if tools.drained(carried) then
+			task.defer(tools.drain, carried)
+		else
+			tools.hold.sync(carried)
+		end
+	end
 	prepared.drops.take = tools.take
 
 	local function joined(player: Player)

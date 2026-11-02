@@ -2,7 +2,8 @@
 -- and ToolStore, through Eat.core with its hand rules and the tools' values), on a stand-in world of plain tables: a pick
 -- becoming a tool, the carry limit and HANDS FULL, bites until it vanishes, sips to an empty tool (a water cup's two),
 -- the put back with the empties' tag and key, the respawn's reissue, StowFood, the tower's coupe, the servers' collect,
--- one thing in hand, the fold, the mix, the grill, the scrap dish and leaving. Run from the repo root:
+-- one thing in hand with the water bottle, the fold, the mix, the grill, the scrap dish and leaving (the soju and beer
+-- bottle tools are tests/bottle_tools.luau's). Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/tool_acts.luau
 -- The values are the tests' own (not Kit's). Exits with an error when a test fails.
 local Eat = require("../Eat")
@@ -196,7 +197,7 @@ test("a mushroom slice off its plate takes one of the plate's pieces", function(
 end)
 
 test(
-	"at the carry limit a tool pick is refused HANDS FULL before anything is lifted; a bottle is still picked",
+	"at the carry limit a tool pick is refused HANDS FULL before anything is lifted; the water bottle is still picked",
 	function()
 		local w = newWorld()
 		local me = player("a")
@@ -215,11 +216,11 @@ test(
 		eq(told.why, R.HandsFull, "the hotbar hears HANDS FULL")
 		eq(told.seq, nil, "on Remotes.ToolsResult, unnumbered")
 		eq(told.owner, me.owner)
-		local bottle = w.entry("SojuBottle", "Bottle", { FoodItem = "Soju" })
+		local bottle = w.entry("WaterBottle", "Bottle", { Fill = 1 })
 		w.clock += 1
-		eq(w.api.handPick(me, KEY, bottle.Name), true, "a bottle is no tool: it is picked at the limit")
-		eq(me.HeldKind, I.Bottle)
-		eq(carried(w, me), nil, "the tool out was put away for the bottle (answer 61)")
+		eq(w.api.handPick(me, KEY, bottle.Name), true, "the water bottle is no tool: it is picked at the limit")
+		eq(me.HeldKind, I.Water)
+		eq(carried(w, me), nil, "the tool out was put away for the water bottle (answer 61)")
 		eq(me.equipped, nil)
 	end
 )
@@ -449,14 +450,14 @@ test(
 	end
 )
 
-test("one thing in hand: equipping a tool sets a held bottle back", function()
+test("one thing in hand: equipping a tool sets the held water bottle back", function()
 	local w = newWorld()
 	local me = player("a")
 	local g = w.entry("SojuGlass", "Glass", { FoodItem = "Soju" })
 	eq(w.api.handPick(me, KEY, g.Name), true)
 	local tool = carried(w, me).tool
 	w.clock += 1
-	local bottle = w.entry("SojuBottle", "Bottle", { FoodItem = "Soju" })
+	local bottle = w.entry("WaterBottle", "Bottle", { Fill = 1 })
 	eq(w.api.handPick(me, KEY, bottle.Name), true)
 	eq(bottle.holder, me)
 	eq(toolsOf(w).equip(me, tool), true)
@@ -698,11 +699,11 @@ test("a hand-held glass that can't become a Tool leaves the hand (warned), never
 	me.player = true
 	w.noTools = true
 	w.clock += 1
-	local bottle = w.entry("SojuBottle", "Bottle", { FoodItem = "Soju" })
+	local bottle = w.entry("WaterBottle", "Bottle", { Fill = 1 })
 	local ok, why = w.api.handPick(me, KEY, bottle.Name)
 	eq(why, nil, "no refusal")
 	eq(ok, true, "the pick stands")
-	eq(me.HeldKind, I.Bottle, "the bottle is in hand")
+	eq(me.HeldKind, I.Water, "the water bottle is in hand")
 	eq(glass.holder, nil, "the glass left the hand")
 	eq(#w.warnings > 0, true, "warned")
 end)

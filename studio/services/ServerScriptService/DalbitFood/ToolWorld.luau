@@ -27,9 +27,12 @@
 --   hooks.equipped(char, tool) / hooks.unequipped(char, tool)   set by ToolServer: a Tool's Equipped and Unequipped
 --   hooks.sync(carried)   set by ToolServer: the hold's sync, run when a carried drink's entry changes its Fill, item or
 --       recipe (a sip, a pour into it, a shot making it somaek)
---   world.sipsOf(entry) -> number   the sips a full glass of the entry's drink gives (PourRules.sipsKey, ToolRules.sipsFor)
+--   world.sipsOf(entry, kind) -> number   the sips a full glass of the entry's drink gives (PourRules.sipsKey,
+--       ToolRules.sipsFor), or for a bottle's tool (ToolRules.isBottle) the swigs a full bottle gives (ToolRules.swigsFor
+--       on Kit.Food.Pour.BottleShots and SwigShots)
 -- Values: Kit.Food.Tools (ToolAttr, UtensilAttribute, EmptyTag, SpotKeyAttribute, StowFoodAttribute, Anims,
--- HoldPriority, BurntAttribute, WaterSips), Kit.Food.Eat.Sips, Kit.Food.Pour.WaterItem, Kit.Food.Grill, Kit.Food.Eat (HeldName, TablesFolder, WorkspaceFolder), Kit.Food.Detail.Attr.Fill, Kit.Npc.Anim,
+-- HoldPriority, BurntAttribute, WaterSips), Kit.Food.Eat.Sips, Kit.Food.Pour (WaterItem, BottleShots, SwigShots),
+-- Kit.Food.Grill, Kit.Food.Eat (HeldName, TablesFolder, WorkspaceFolder), Kit.Food.Detail.Attr.Fill, Kit.Npc.Anim,
 -- Kit.Food.Hand.LeftHandedAttr.
 -- ModuleScript at ServerScriptService.DalbitFood.ToolWorld. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/ToolWorld.luau.
@@ -214,8 +217,14 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 		return char:GetAttribute(T.StowFoodAttribute) == true
 	end
 
-	function world.sipsOf(entry: Instance): number
-		local key = PourRules.sipsKey(world.recipeOf(entry), world.item(entry), Kit.Food.Pour.WaterItem, T.WaterSips)
+	function world.sipsOf(entry: Instance, kind: string): number
+		local P = Kit.Food.Pour
+		local recipe = world.recipeOf(entry)
+		if m.ToolRules.isBottle(kind) then
+			-- a swig draws SwigShots of the bottle's pours (EatDrinks' swig, PourRules.draw)
+			return m.ToolRules.swigsFor(PourRules.byRecipe(P.BottleShots, recipe), P.SwigShots)
+		end
+		local key = PourRules.sipsKey(recipe, world.item(entry), P.WaterItem, T.WaterSips)
 		return m.ToolRules.sipsFor(key, Kit.Food.Eat.Sips)
 	end
 

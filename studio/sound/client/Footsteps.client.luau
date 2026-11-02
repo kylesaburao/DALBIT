@@ -9,8 +9,11 @@
 -- own. A tagged NPC has no RbxCharacterSounds, so it gets its own Running AudioPlayer from the engine's footstep file
 -- (NpcAsset, NpcVolume, NpcSpeed) on an emitter in its root part (NpcMode, NpcNear, NpcFar), played while it moves
 -- faster than NpcMoving over a floor and isn't seated (NpcMode is read on each NPC sound; a name Roblox has no mode for
--- warns once and keeps the emitter's default). Nothing it sets replicates. Values: Kit.Sound.Footsteps,
--- published by the server (Ambience). It reads every Interval seconds (Kit's cadence: FloorMaterial reads Air
+-- warns once and keeps the emitter's default). The sound's own volume and speed are kept on it (OwnVolume, OwnSpeed)
+-- the first time it is seen, so a record made again for the same sound starts from them, never from a scaled one. A
+-- model's record lives while the model is in the round (FootstepRoster): each round drops the records of the models it
+-- no longer walks over (a character respawned or gone, an NPC destroyed or streamed out). Nothing it sets replicates.
+-- Values: Kit.Sound.Footsteps, published by the server (Ambience). It reads every Interval seconds (Kit's cadence: FloorMaterial reads Air
 -- in flight, and an NPC's moving needs its speed, so it samples rather than follows events); a published value that
 -- isn't a number stops it with a warning.
 -- In rain (brief 34 item 6; WetSteps): a character on an outdoor floor with no roof over it steps in the wet group
@@ -27,6 +30,7 @@ local SOUND_NAMES = "SoundNames"
 type SoundNamesT = typeof(require(script.Parent.SoundNames))
 local N = require((script.Parent :: Instance):WaitForChild(SOUND_NAMES)) :: SoundNamesT
 local WetSteps = require("./WetSteps")
+local FootstepRoster = require("./FootstepRoster")
 
 local config = ReplicatedStorage:WaitForChild(N.Inst.SoundSync):WaitForChild(N.Inst.Footsteps)
 local materials = config:WaitForChild(N.Inst.Materials)
@@ -62,9 +66,8 @@ type Follow = {
 	wet: WetSteps.State,
 }
 
--- per character model, weak, so a model gone is dropped with it
-local states: { [Model]: Follow } = {}
-setmetatable(states, { __mode = "k" })
+-- per character model, while the model is in the round (swept after each round)
+local states = FootstepRoster.new() :: FootstepRoster.Roster<Model, Follow>
 
 -- the emitter's attenuation mode NpcMode names, read on each NPC sound so the Configuration can be tuned live; a name
 -- Roblox lacks warns once and leaves the emitter's own default mode
@@ -108,15 +111,31 @@ local function npcSound(root: BasePart): AudioPlayer
 	return player
 end
 
+-- the sound's own volume and speed: kept on it the first time it is seen, so a record made again for the same sound
+-- (its model back in the round) never reads the group's multiple as its own
+local function ownValues(s: any): (number, number)
+	local volume, speed = s:GetAttribute(N.Attr.OwnVolume), s:GetAttribute(N.Attr.OwnSpeed)
+	if type(volume) == "number" and type(speed) == "number" then
+		return volume, speed
+	end
+	s:SetAttribute(N.Attr.OwnVolume, s.Volume)
+	s:SetAttribute(N.Attr.OwnSpeed, s.PlaybackSpeed)
+	return s.Volume, s.PlaybackSpeed
+end
+
 local function follow(model: Model, own: boolean): Follow?
+	-- touched first, so a model in the round keeps its record while its body isn't there yet
+	local kept = FootstepRoster.touch(states, model)
 	local humanoid = model:FindFirstChildOfClass(N.Class.Humanoid) :: Humanoid?
 	local root = if humanoid ~= nil then humanoid.RootPart else nil
 	if humanoid == nil or root == nil then
 		return nil -- not spawned yet, or a model without a body: nothing to follow until it has one
 	end
-	local c = states[model]
-	if c == nil or c.root ~= root then
-		c = {
+	local f: Follow
+	if kept ~= nil and kept.root == root then
+		f = kept
+	else
+		f = {
 			model = model,
 			humanoid = humanoid,
 			root = root,
@@ -127,9 +146,8 @@ local function follow(model: Model, own: boolean): Follow?
 			group = nil,
 			wet = WetSteps.state(),
 		}
-		states[model] = c
+		FootstepRoster.set(states, model, f)
 	end
-	local f = c :: Follow
 	if not (f.sound ~= nil and f.sound.Parent == root) then
 		-- RbxCharacterSounds makes a player's after the character spawns, and makes it again on a rebind
 		f.sound, f.group = nil, nil
@@ -138,7 +156,10 @@ local function follow(model: Model, own: boolean): Follow?
 			s = npcSound(root)
 		end
 		if s ~= nil then
-			f.sound, f.volume, f.speed = s, s.Volume, s.PlaybackSpeed
+			f.sound = s
+			f.volume, f.speed = ownValues(s)
+			-- no group yet: the sound's own, until step sets the floor's
+			s.Volume, s.PlaybackSpeed = f.volume, f.speed
 		end
 	end
 	return if f.sound ~= nil then f else nil
@@ -209,5 +230,6 @@ while true do
 			step(c)
 		end
 	end
+	FootstepRoster.sweep(states)
 	task.wait(interval)
 end
