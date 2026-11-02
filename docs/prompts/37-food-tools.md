@@ -306,6 +306,24 @@ Second round (the user, 2026-11-01, all recommended):
      30 s apart never built up): shots below TIPSY fade after a longer settle, about 90 s, so ordinary paced drinking
      still builds to TIPSY; each reached level still drops every 30 s, and SPINNING still clears in 2 minutes.
 
+## Bottles become tools (the user, 2026-11-01, next session)
+
+The user: "any drink that takes the form of a soju-like bottle does not become a tool on pick-up. It seems to abide to
+the legacy behaviour of object in-hand that must be clicked on character head to consume. I want the drinks taking
+the soju-bottle form to become tools, like the soju shots and beer glasses. Soju-like bottle is inconsistent and
+following the wrong behaviour." These replace answers 1 (for these bottles), 24, 61, 136, 137 and 139 where they
+differ.
+
+147. **The soju and beer bottles are tools** (recipes SojuBottle and BrownBottle: Soju, Grapefruit Soju, Yuja Soju and
+     the beer order's bottle). Picking one equips it as a tool, as a glass does. The steel water bottle stays hand-held,
+     the table's pouring bottle.
+148. **A bottle tool's click: swig or pour.** A click on nothing takes one swig with the game's Swig animation (answer
+     5), stepping its fill down; a click on a diner's held-out glass tool pours into it (answer 13).
+149. **An emptied bottle tool vanishes**, like finished food; nothing refills a bottle.
+150. **Bottle tools work like glasses:** they come with the player when they stand, count toward the 10 (answer 4), and
+     T raises them for the toast. Answers 24 (bottles go back on standing) and 61 (one thing at a time, for these
+     bottles) no longer apply to them; their hand-held bottle paths are removed for these two recipes, not left live.
+
 ## Items
 
 1. Picking a tool item (answer 1) through the cursor hand gives the player a Tool for it and equips it; the
