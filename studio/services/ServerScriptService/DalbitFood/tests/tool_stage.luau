@@ -17,7 +17,7 @@ local CFG = {
 	Reach = 10,
 	ToastRange = 10,
 	Piece = "Piece",
-	Gaps = { pick = 0.5, bite = 1, sip = 1, pour = 1, toast = 5, drop = 0.5, grill = 0.3, pourBegin = 0.5 },
+	Gaps = { pick = 0.5, bite = 1, sip = 1, pour = 1, toast = 5, drop = 0.5, grill = 0.3, pourBegin = 0.5, swig = 1 },
 	Sips = { SojuGlass = 1, BeerGlass = 3, WaterCup = 2, ChampagneTower = 3, Default = 3 },
 	WaterSips = "WaterCup",
 	PourShots = 7,
@@ -86,6 +86,22 @@ local function newWorld()
 	function world.spawn(fn, ...)
 		fn(...)
 	end
+	-- a held pour's ticks: queued until w.tick runs the ones due by w.clock
+	w.timers = {}
+	function world.delay(seconds, fn)
+		table.insert(w.timers, { at = w.clock + seconds, fn = fn })
+	end
+	function w.tick()
+		local due = w.timers
+		w.timers = {}
+		for _, t in due do
+			if t.at <= w.clock then
+				t.fn()
+			else
+				table.insert(w.timers, t)
+			end
+		end
+	end
 	function world.now()
 		return w.clock
 	end
@@ -128,8 +144,11 @@ local function newWorld()
 	function world.recipeOf(e)
 		return e.attrs.Recipe
 	end
-	-- ToolWorld's: the sips a full glass of the entry's drink gives
-	function world.sipsOf(e)
+	-- ToolWorld's: the sips a full glass of the entry's drink gives, or a bottle tool's swigs from full
+	function world.sipsOf(e, kind)
+		if ToolRules.isBottle(kind) then
+			return ToolRules.swigsFor(PourRules.byRecipe(CFG.Pour.BottleShots, e.attrs.Recipe), CFG.Pour.SwigShots)
+		end
 		local key = PourRules.sipsKey(e.attrs.Recipe, e.attrs.FoodItem, CFG.Pour.WaterItem, CFG.WaterSips)
 		return ToolRules.sipsFor(key, CFG.Sips)
 	end
@@ -433,7 +452,7 @@ local function newWorld()
 	-- the drops' (ToolDrop's and CarriedItems' in the game): a parked entry is out of its carried folder; a loose item
 	-- lands at w.landing (a point { key }: the table it is at, or none), unless w.noDrop; a spill lies where spillAt
 	-- is given, its key the point's
-	w.loose, w.spills, w.jobs, w.noted = {}, {}, {}, {}
+	w.loose, w.spills, w.jobs, w.noted, w.spilled = {}, {}, {}, {}, {}
 	function world.park(e)
 		if w.noPark then
 			return false
@@ -450,6 +469,11 @@ local function newWorld()
 		end
 		table.insert(w.loose, { by = c, carried = carried, spills = spills })
 		return true, w.landing
+	end
+	-- where a spilled bottle would land: w.landing, as a loose item's
+	function world.spillPoint(c, carried)
+		table.insert(w.spilled, { by = c, carried = carried })
+		return w.landing
 	end
 	function world.spillAt(at)
 		local s = { at = at, attrs = {} }

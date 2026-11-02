@@ -7,9 +7,9 @@
 -- pourer (HandTarget.POURS), a glass the ray hits; else, holding anything, the spot nearest the ray's hit point
 -- (HandTarget.spotUnder) among the spots HandScene lists (the free ones of a table you may use, within reach).
 --   A right click puts the held item on the free spot nearest you that takes it, among those same spots, else back where
--- it came from (HandIntent.back's Return). A bottle (HandTarget.POURS) always goes back where it came from: no table
--- has a spot of its own for it, and a drink spot is a place glass's. When the server refuses that put back's Place,
--- the client sends the Return instead (HandStand.retry), so nothing stays in hand.
+-- it came from (HandIntent.back's Return). The water bottle (HandTarget.POURS) always goes back where it came from: no
+-- table has a spot of its own for it, and a drink spot is a place glass's. When the server refuses that put back's
+-- Place, the client sends the Return instead (HandStand.retry), so nothing stays in hand.
 --   The arm: empty-handed it keeps the walk's swing (the IK's weight 0) and reaches only on a click, out to what was
 -- clicked and back over StandReachTime; holding something it carries it at chest height (Kit.Food.Hand.Carry) and the
 -- click's reach goes out from there. Another diner's standing arm plays the same reach from what its client sends: the

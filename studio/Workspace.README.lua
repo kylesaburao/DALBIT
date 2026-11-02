@@ -3403,8 +3403,10 @@ meter's amount and activeChanged for the ring and its showing).
 Sky panel (staff only; phase 5d, DECISIONS 5d-19): staff are the place's
 owner (the creating user, or the creating group's owner) and the members of
 Roblox group 802018614 (Kit.Atmosphere.Staff), not phase 6's roleplay staff.
-The server asks Player:IsInGroup once per player and keeps the answer for the
-session (a failed check passes no one and is retried every 30 s), and sets
+The server asks Player:IsInGroupAsync once per player and keeps the answer for the
+session (a failed check passes no one and is retried every 30 s, at join
+and for requests alike, so a failing group service isn't asked per
+request), and sets
 the Player attribute SkyStaff on staff, so only their clients build the
 panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc
 (the shared EdgeDisc, section 29: the HUD spec's ID badge icon, STAFF,
@@ -3449,12 +3451,19 @@ ReplicatedStorage.SkySync.Request with ("Cue", a time), ("RainCue", a rain
 cue), ("Drones", On) (a show from now; nothing while one is live; section
 13), ("Drones", Off) (ends the live show now; nothing while none is) or
 ("Teleport", a floor key); the server drops any request that isn't
-a known cue or floor or isn't from staff. Each control (a request, and for
+a known cue or floor or isn't from staff. Before the staff check or any
+reading of the value, a request must name a known request, carry a value
+of at most Staff.valueMax bytes (the longest banner in four-byte
+characters) and pass the sender's DalbitShared.Limiter, one request of a
+kind per Staff.requestGap (the lifts' tap floor), so scripted spam from
+anyone never reaches the group check or the parsers (StaffRules.admit; a
+refusal there warns once per reason). Each control (a request, and for
 MUSIC its zone; not its value) has its own limit, Staff.gap (0.5 s): pressing
 different controls quickly always works, and a repeat of the same control
 within its limit waits and is applied when the gap ends, a newer repeat
 replacing the waiting one (latest wins): one waits per control at most and
-none is dropped (StaffRules.press, release). The chat commands /sky (a time or cycle), /rain (on, off,
+only a repeat under Staff.requestGap is dropped (StaffRules.press,
+release). The chat commands /sky (a time or cycle), /rain (on, off,
 auto or storm), /drones (DroneConfig.Commands; /drones off ends the live
 show) and /tp (g, 150, 151 or
 181, any case) are the backup for the
@@ -3669,7 +3678,15 @@ player dances, or none; it is Roblox's one equipped tool, so equipping the
 sticks puts a drink away and equipping a drink puts the sticks away. The DANCE
 panel's GLOWSTICKS toggle asks the server (the Sticks RemoteEvent), which
 equips or puts away the same Tool (ClubStickTool.set), so the switch and the
-hotbar drive one state. The sticks stay till the Tool is put away, death or
+hotbar drive one state. The client equips the Tool itself, so the server puts
+the sticks on or takes them off at most once per Kit.Emotes.SticksGap, with the
+Tool's state once that gap has passed, and quick flips end in the real state.
+A player's dance reports apply at most once per ReportGap: one within the gap
+is held (the latest) and applied when it ends, so a quick switch is never
+lost, and a stop, death or leaving applies at once and drops it
+(EmoteLimits.playing). Toggles on (SticksGap) and the wheel's Emote and Cheers
+(ReportGap) go through one per-player DalbitShared.Limiter in Emotes.
+The sticks stay till the Tool is put away, death or
 leaving, and the toggle is lit while the server's Player attribute
 Kit.Emotes.SticksAttribute is true. The crowd's dancers pick them up as a dancing stint starts
 (Kit.ClubLife.StickShare, more in the event, StickClubber times as likely for a
@@ -6335,7 +6352,16 @@ Gusts         The server alone announces each gust, once per carry
               root its scan sees enter a zone, for each set-down it makes, and
               for a client's own Direct set-down, which the client reports
               through the RemoteEvent Kit.Updraft.GustRequest under
-              UpdraftConfig. Every client then plays the gust at that
+              UpdraftConfig. The request is trusted for nothing: it passes
+              DalbitShared.Limiter (one per GustRequestGap, a Direct gust's
+              length, per player) and only marks the player; a scan plays its
+              Direct gust only when a scan saw the root out past a live guard
+              (UpdraftRules.pastGuard) no earlier than SetDownWindow before
+              the request and a scan sees it on a set-down row
+              (UpdraftRules.atRow, within RowSlack), both within NetLatency
+              of the request (UpdraftRules.settle). Every announcement spends that record, so
+              one set-down plays one gust; a refused request is warned once
+              per reason. Every client then plays the gust at that
               character: its sound, Kit.Sound.Assets.Gusts (the portal's city
               gusts, preloaded) as a one-shot, an AudioPlayer in the root
               wired to an emitter there (InverseTapered, SoundNear to
@@ -6355,7 +6381,7 @@ Values        Kit.Updraft; the client reads it from its copy of Kit
               tests: studio/player/tests/updraft.sh (the edges and pieces, the
               zones, the set-down points clear of every piece, the carry's
               peaks, clearances and continuity, the sound's envelope, the
-              streaks).
+              streaks, a client's Direct request and its limiter).
 Build         Facade.portalEnd builds the balustrade's shoe and glass, with
               nothing over them. The zones are script-made and the Sky Garden
               has no parts for them. The live Portal is rebuilt from this kit
