@@ -45,7 +45,11 @@ holds for it (machine_lock.LOCK_HELD_ENV), so it always progresses. Counts don't
 
 A normal run fails on: a file not in the baseline (record it with --rebaseline; it must be strict); a file recorded
 strict that isn't; any count above its baseline; a file with a numeric analyze count that becomes too complex; a
-missing tool; a file whose baseline entry lacks a count key (record it with --rebaseline). Baselines only go down: a
+missing tool; a file whose baseline entry lacks a count key (record it with --rebaseline); a failed tool run, never
+read as zero diagnostics: a file whose luau-lsp run exits nonzero or logs an [ERROR] (luau-lsp exits 0 when it reports
+diagnostics; a failed batch is analyzed file by file, so the failure names the file), or a selene run that exits
+nonzero with no diagnostic, is killed by a signal, writes to stderr or writes a line that isn't JSON (selene exits 1
+when it reports diagnostics, so its exit alone can't tell). Baselines only go down: a
 task that migrates a file runs --rebaseline in the same commit.
 
     python3 studio/gates/tests/code_quality_test.py
@@ -127,6 +131,12 @@ BATCH_FALLBACK = "NOTE analyze batch of {count} files from {first} analyzed file
 BATCH_TIMED_OUT = "the batch timed out after {seconds} s"
 BATCH_STDERR_DIAGNOSTIC = "luau-lsp wrote a diagnostic to stderr, which has no sentinels to place it by file"
 BATCH_SENTINELS_MISSING = "its output's sentinels are missing or out of order"
+BATCH_RUN_FAILED = "the luau-lsp run failed ({why})"
+# A failed luau-lsp run: luau-lsp exits 0 whether or not it reports diagnostics, so a nonzero exit (a missing file, a
+# bad argument, a crash; negative for a signal) is a failure, and so is an [ERROR] log line on stderr (an unreadable
+# definitions file, which it reports and then analyzes without). Such a file's record is ANALYZE_FAILED + the reason.
+ANALYZE_ERROR_LOG = "[ERROR]"
+ANALYZE_FAILED = "luau-lsp failed: "
 DUMP_ANALYZE = "analyze"
 DUMP_TOO_COMPLEX = "too_complex"
 
@@ -135,6 +145,12 @@ SELENE_CONFIG = "selene.toml"
 SELENE_ERROR_SEVERITY = "Error"
 SELENE_DIAGNOSTIC = "Diagnostic"
 SELENE_PARSE_ERROR = "parse_error"
+# selene exits 1 both when it reports diagnostics and when it fails (a bad config or std, an unreadable file), so a
+# failed run is one with a nonzero exit and no diagnostic, a signal, any stderr line or a stdout line that isn't JSON.
+SELENE_NO_DIAGNOSTICS = "exited {code} with no diagnostics"
+SELENE_SIGNAL = "killed by signal {signal}"
+SELENE_STDERR = "wrote to stderr: {line}"
+SELENE_NOT_JSON = "wrote a line that isn't JSON: {line}"
 STYLUA_TOOL = "stylua"
 STYLUA_CONFIG = "stylua.toml"
 TOOL_TIMEOUT_S = 600  # selene's and StyLua's one run over every file
@@ -363,15 +379,32 @@ def analyze_command(sourcemap, files):
     return [ANALYZE_TOOL, *ANALYZE_ARGS, ANALYZE_DEFS_FLAG + ANALYZE_DEFS, ANALYZE_SOURCEMAP_FLAG + sourcemap, *files]
 
 
+def run_failure(r):
+    """Why a finished luau-lsp run failed (a nonzero exit or an [ERROR] log line on stderr), or None."""
+    errors = [line.strip() for line in r.stderr.splitlines() if line.startswith(ANALYZE_ERROR_LOG)]
+    if r.returncode != 0:
+        detail = errors or [line.strip() for line in (r.stderr + "\n" + r.stdout).splitlines() if line.strip()][-1:]
+        return f"exited {r.returncode}" + (f": {detail[0]}" if detail else "")
+    return errors[0] if errors else None
+
+
+def is_failed(record):
+    """True when an analyze record is a failed run (ANALYZE_FAILED + its reason)."""
+    return isinstance(record, str) and record.startswith(ANALYZE_FAILED)
+
+
 def analyze_file(target, sourcemap, slots, runner=subprocess.run):
     """One luau-lsp process on one file, holding one slot: the analyze record of target ((path, absolute path), as
-    analyze_target gives it), or None when it times out."""
+    analyze_target gives it), None when it times out, or ANALYZE_FAILED + the reason when the run failed."""
     try:
         with slots.slot():
             r = runner(analyze_command(sourcemap, [target[1]]), capture_output=True, text=True,
                        timeout=ANALYZE_TIMEOUT_S)
     except subprocess.TimeoutExpired:
         return None
+    why = run_failure(r)
+    if why is not None:
+        return ANALYZE_FAILED + why
     return analyze_count((r.stdout + r.stderr).splitlines(), *target)
 
 
@@ -429,14 +462,18 @@ def batch_records(stdout, stderr, targets):
 
 def analyze_batch(targets, sourcemap, slots, sentinels, runner=subprocess.run):
     """{absolute path: analyze record} for targets ((path, absolute path) pairs) from one luau-lsp process holding one
-    slot, each file charged from its own block (batch_records). When the batch times out or can't be split, it says so
-    and analyzes each of its files alone (analyze_file), after freeing its slot."""
+    slot, each file charged from its own block (batch_records). When the batch times out, fails (run_failure) or
+    can't be split, it says so and analyzes each of its files alone (analyze_file), after freeing its slot."""
     cmd = batch_command(sourcemap, [t[1] for t in targets], sentinels)
     timeout = ANALYZE_TIMEOUT_S * len(targets)
     try:
         with slots.slot():
             r = runner(cmd, capture_output=True, text=True, timeout=timeout)
-        records, why = batch_records(r.stdout, r.stderr, targets)
+        failed = run_failure(r)
+        if failed is not None:
+            records, why = None, BATCH_RUN_FAILED.format(why=failed)
+        else:
+            records, why = batch_records(r.stdout, r.stderr, targets)
     except subprocess.TimeoutExpired:
         records, why = None, BATCH_TIMED_OUT.format(seconds=timeout)
     if records is not None:
@@ -490,25 +527,42 @@ def analyze(paths, per_file=False):
         shutil.rmtree(sentinel_dir, ignore_errors=True)
 
 
-def selene(paths):
-    """{path: [errors, warnings]} from one selene run over every file, and {path: parse error}."""
-    r = subprocess.run([SELENE_TOOL, "--config", SELENE_CONFIG, "--display-style=Json2", "--no-summary", *paths],
-                       capture_output=True, text=True, timeout=TOOL_TIMEOUT_S)
+def selene_failures(r, diagnostics, not_json):
+    """Why a finished selene run failed, as a list (empty when it didn't): r the run, diagnostics how many it reported,
+    not_json its stdout lines that aren't JSON."""
+    errors = [SELENE_STDERR.format(line=line.strip()) for line in r.stderr.splitlines() if line.strip()]
+    errors += [SELENE_NOT_JSON.format(line=line) for line in not_json]
+    if r.returncode < 0:
+        errors.append(SELENE_SIGNAL.format(signal=-r.returncode))
+    elif r.returncode != 0 and diagnostics == 0:
+        errors.append(SELENE_NO_DIAGNOSTICS.format(code=r.returncode))
+    return errors
+
+
+def selene(paths, runner=subprocess.run):
+    """{path: [errors, warnings]} from one selene run over every file, {path: parse error} and why the run failed
+    (selene_failures; the counts are then not to be trusted)."""
+    r = runner([SELENE_TOOL, "--config", SELENE_CONFIG, "--display-style=Json2", "--no-summary", *paths],
+               capture_output=True, text=True, timeout=TOOL_TIMEOUT_S)
     out = {p: [0, 0] for p in paths}
     unparsed = {}
+    diagnostics, not_json = 0, []
     for line in r.stdout.splitlines():
         try:
             d = json.loads(line)
         except json.JSONDecodeError:
+            if line.strip():
+                not_json.append(line.strip())
             continue
         if d.get("type") != SELENE_DIAGNOSTIC:
             continue
+        diagnostics += 1
         path = d["primary_label"]["filename"]
         if d.get("code") == SELENE_PARSE_ERROR:
             unparsed[path] = f"selene: {d['message']} at line {d['primary_label']['span']['start_line'] + 1}"
         elif path in out:
             out[path][0 if d["severity"] == SELENE_ERROR_SEVERITY else 1] += 1
-    return out, unparsed
+    return out, unparsed, selene_failures(r, diagnostics, not_json)
 
 
 def stylua(paths):
@@ -540,12 +594,15 @@ def stylua(paths):
 
 
 def measure(paths, per_file=False):
-    """{path: record} for the tree as it is, {path: why it doesn't parse} (its counts are then partial) and the
-    tools' other errors. per_file: analyze each file in its own luau-lsp process (analyze)."""
+    """{path: record} for the tree as it is, {path: why it doesn't parse} (its counts are then partial), the tools'
+    other errors as "<tool> <error>" and {path: why its luau-lsp run failed}. per_file: analyze each file in its own
+    luau-lsp process (analyze)."""
     analyzed = analyze(paths, per_file)
-    linted, unparsed = selene(paths)
+    failed = {p: rec for p, rec in analyzed.items() if is_failed(rec)}
+    linted, unparsed, selene_errors = selene(paths)
     formatted, unformatted, stylua_errors = stylua(paths)
     unparsed.update(unformatted)
+    tool_errors = [f"{SELENE_TOOL} {e}" for e in selene_errors] + [f"{STYLUA_TOOL} {e}" for e in stylua_errors]
     out = {}
     for p in paths:
         with open(p, "rb") as f:
@@ -560,7 +617,7 @@ def measure(paths, per_file=False):
             STYLUA_HUNKS: formatted[p],
             ANY_CASTS: count_any_casts(src),
         }
-    return out, unparsed, stylua_errors
+    return out, unparsed, tool_errors, failed
 
 
 def keys_absent_everywhere(base, paths):
@@ -682,23 +739,27 @@ def dump_analyze(out, per_file):
                   indent=1, sort_keys=True)
         f.write("\n")
     print(f"wrote {out}: {len(paths)} files analyzed {'file by file' if per_file else 'in batches'}")
+    failed = [p for p in paths if is_failed(analyzed[p])]
+    for p in failed:
+        print(f"FAIL {ANALYZE} {p}: {analyzed[p]}")
     print("DONE")
-    sys.exit(0)
+    sys.exit(1 if failed else 0)
 
 
 def run(rebaseline, allow_raise, per_file=False):
     paths = in_scope()
     base = load_baseline()
-    now, unparsed, tool_errors = measure(paths, per_file)
-    failures = [f"FAIL stylua {e}" for e in tool_errors]
+    now, unparsed, tool_errors, failed = measure(paths, per_file)
+    failures = [f"FAIL {e}" for e in tool_errors]
     new_keys = keys_absent_everywhere(base, paths)
     notes = []
     written = {}
     lowered = []
     for p in paths:
         rec = now[p]
-        if p in unparsed:
-            failures.append(f"FAIL parse {p}: {unparsed[p]} (its baseline is kept)")
+        if p in unparsed or p in failed:
+            why = f"parse {p}: {unparsed[p]}" if p in unparsed else f"{ANALYZE} {p}: {failed[p]}"
+            failures.append(f"FAIL {why} (its baseline is kept)")
             if p in base:
                 written[p] = base[p]
             continue
