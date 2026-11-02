@@ -71,8 +71,16 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
 - Moving a place (brief 22 item 38; builder1's Setting side, builder2's food side). Setting.placeOf(player) -> key?,
   seat?: the player's place wherever they sit. A player holding a place who settles at another table gets an offer
   (Dine's Offer*); SWITCH moves the personal setting (Plate, Utensils, place glass, Dish, the pieces on the plate) and
+  its four hand spots (SettingSpots.move: Plate_, Drink_, Rest_ and Dip_<id> leave the old table and name the new
+  seat; the Cup's Spot follows), and
   then fires Setting.onMoved(fn(player, fromKey, toKey, toSeat, info { oldEmpty, newOccupied, shared })) (task.spawn,
-  so it runs before Setting.move returns); KEEP, or the card's timeout, fires nothing. Food's handler:
+  so it runs before Setting.move returns); KEEP, or the card's timeout, fires nothing. The SWITCH remote takes only
+  Kit.Food.Place.SwitchAction (PlaceRules.admit, before the limiter), one per Kit.Food.Place.SwitchGap per player
+  (DalbitShared.Limiter, forgotten in Setting.leave), and a move across tables only to the seat the server offered
+  (PlaceRules.offered). A placeless diner who sits on another diner's held place gets no place there while the hold
+  lasts (PlaceRules.claim skips it; Setting.plateOf gives them no plate): the server sets the Player's
+  Kit.Food.Place.TakenMatSizeAttribute and TakenMatAttribute (the held place's mat), and PlaceClient shows
+  Kit.Food.Place.TakenText on it; both clear when they stand, claim a place or the table clears. Food's handler:
   - the meal: at a grill seat a player's meal is keyed by Setting.placeOf (so it stays at the old table on an offer or
     after KEEP); onMoved re-keys it to toKey. A tablet place keeps its seated rule.
   - personal, always moved: the held glass or bottle (its entry re-laid at the new table, the held copy's TableKey

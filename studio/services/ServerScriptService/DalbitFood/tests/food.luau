@@ -5,13 +5,16 @@
 -- bookkeeping and the flair store, FoodBus' gift (refused without a rule, the payload it sends), moving a place (brief
 -- 22 item 38: shared, personal, ticketMove, footprintOf, Grill.adopt's fit and overflow), Kit.Food.Table against the
 -- vocabularies it maps between, Kit.Food.Menu.Notice's words for every reason the toast tells, and the hand's
--- refusals the toast tells (FoodNotice.forHand: an empty glass or bottle shows the EMPTY hint, once in NoticeGap), and the rate gaps every hand act and a Tool's equip flip
--- have (F1-47, X15-01). Kit and Plan are passed in as source text and loaded in a shim environment (as
+-- refusals the toast tells (FoodNotice.forHand: an empty glass or bottle shows the EMPTY hint, once in NoticeGap), the
+-- rate gaps every hand act and a Tool's equip flip have (F1-47, X15-01), and the seat an NPC's grill take lands at
+-- (FoodGrill.takerSeat: only an occupied seat with a plate). Kit and Plan are passed in as source text and loaded in a
+-- shim environment (as
 -- tests/../../../ReplicatedStorage/DalbitFood/tests/menu.luau does). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitFood/tests/food.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The expectations are
 -- worked out by hand from the stand-ins, not computed by the code under test.
 local FoodRules = require("../FoodRules")
+local FoodGrill = require("../FoodGrill")
 local Grill = require("../../../ReplicatedStorage/DalbitFood/Grill")
 local Tables = require("../Tables")
 local Setting = require("../Setting")
@@ -1212,6 +1215,29 @@ test("FoodNotice: an empty glass or bottle shows Kit's EMPTY hint, quiet for Not
 	eq(sent[2], hint, "the bottle's toast")
 	now += Kit.Food.Menu.NoticeGap
 	eq(notice.tell(player, FoodNotice.REASON.EmptyGlass), true, "after the gap it shows again")
+end)
+
+test("FoodGrill.takerSeat: an NPC's take goes only to an occupied seat with a plate; none, no take", function()
+	local a, b, c = { n = "a" }, { n = "b" }, { n = "c" }
+	-- b is a placeless diner on another diner's held place: no plate
+	local plated = { [a] = true, [c] = true }
+	local function hasPlate(seat): boolean
+		return plated[seat] == true
+	end
+	local asked = {}
+	-- the pick is handed how many seats qualify and answers an index into them
+	local function pickLast(n: number): number
+		table.insert(asked, n)
+		return n
+	end
+	eq(FoodGrill.takerSeat({ a, b, c }, hasPlate, pickLast), c, "the last of a and c")
+	eq(asked[1], 2, "picked among two")
+	local function pickFirst(_n: number): number
+		return 1
+	end
+	eq(FoodGrill.takerSeat({ b, a }, hasPlate, pickFirst), a, "b is skipped")
+	eq(FoodGrill.takerSeat({ b }, hasPlate, pickFirst), nil, "only b: no take")
+	eq(FoodGrill.takerSeat({}, hasPlate, pickFirst), nil, "nobody seated: no take")
 end)
 
 -- F1-47: a gap of 0 lets every message through, so each act on Remotes.Hand (and Remotes.Tablet) has one above 0;

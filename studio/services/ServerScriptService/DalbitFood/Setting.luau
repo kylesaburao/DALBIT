@@ -88,10 +88,13 @@
 --   Setting.onMoved(fn) -> unhook   -- fn(player, fromKey, toKey, toSeat, { oldEmpty, newOccupied, shared }) after a
 --                                   -- move across tables: oldEmpty and newOccupied count every other diner's place,
 --                                   -- seated or away within its hold; shared = oldEmpty and not newOccupied
---   Setting.connect(remotes)        -- makes Remotes.<Kit.Food.Place.Remote> and takes the client's (Kit.Food.Place.SwitchAction, seat)
+--   Setting.connect(remotes)        -- makes Remotes.<Kit.Food.Place.Remote> and takes the client's (Kit.Food.Place.SwitchAction, seat):
+--                                   -- the action admitted first (PlaceRules.admit), then one per Kit.Food.Place.SwitchGap
+--                                   -- per player (DalbitShared.Limiter, forgotten in Setting.leave); a refusal warns once
+--                                   -- per reason on the server, with no answer to the client
 --   Setting.clear(key)              -- the entries go, the spots free, the empty setting comes back
---   Setting.plateOf(key, seat)      -- the Plate entry of the diner on that seat (their place's), else the seat's, or
---                                   -- nil
+--   Setting.plateOf(key, seat)      -- the Plate entry of the diner on that seat (their place's), else the seat's
+--                                   -- unless another diner's place is there (PlaceRules.placeSeatOf), or nil
 --   Setting.spot(key, r)            -- x, y, z, yaw: the plan point (and bearing from the grill) of the free spot
 --                                   -- nearest the grill for a delivered item of footprint radius r, taken till clear;
 --                                   -- with none free (or the table not sat), the next spot on a ring just past the
@@ -142,6 +145,7 @@ type State = {
 	missing: { string }?, -- the centre pieces with no room (Setting.report)
 	tongs: any?, -- the Tongs id worn on the ToolRest
 	ring: number, -- spots handed out on the fallback ring
+	taken: { [any]: any }, -- player -> the seat holding another diner's place they sit on with none (tellTaken)
 }
 
 local states: { [string]: State } = {}
@@ -164,6 +168,7 @@ local function stateOf(key: string): State
 			owners = {},
 			seated = {},
 			ring = 0,
+			taken = {},
 		}
 		states[key] = s
 	end
@@ -988,6 +993,8 @@ end
 
 local publishedKey: { [any]: string } = {} -- player -> the table whose Seats folder is up
 local offers: { [any]: { key: string, seat: any } } = {} -- player -> the seat at another table they settled in
+-- the SWITCH remote's per-player limiter (Setting.connect makes it; Setting.leave forgets a leaving player)
+local switches: { forget: (any) -> () }? = nil
 local function publish(player: any)
 	local m = M()
 	local P = m.Kit.Food.Place
@@ -1159,6 +1166,29 @@ local function vacate(s: State, key: string): boolean
 	return any
 end
 
+-- the players with no place at the table settled on another diner's place (PlaceRules.blocked): each one's Player
+-- carries that place's mat (Kit.Food.Place.TakenMatSizeAttribute, then TakenMatAttribute) while they sit there, for
+-- their client's note; nil once they stand, claim or the table clears (settled nil: everyone's goes)
+local function tellTaken(s: State, settled: { [any]: any }?)
+	local P = M().Kit.Food.Place
+	local now = if settled ~= nil then M().PlaceRules.blocked(s.owners, settled) else {}
+	for diner, seat in now do
+		if isPlayer(diner) and s.taken[diner] ~= seat then
+			s.taken[diner] = seat
+			local at, size = matOf(s, seat)
+			diner:SetAttribute(P.TakenMatSizeAttribute, size)
+			diner:SetAttribute(P.TakenMatAttribute, at) -- last: the client shows the note then
+		end
+	end
+	for diner in s.taken do
+		if now[diner] == nil then
+			s.taken[diner] = nil
+			diner:SetAttribute(P.TakenMatAttribute, nil)
+			diner:SetAttribute(P.TakenMatSizeAttribute, nil)
+		end
+	end
+end
+
 function Setting.seat(key: string, now: number?)
 	local s = stateOf(key)
 	local m = M()
@@ -1238,6 +1268,7 @@ function Setting.seat(key: string, now: number?)
 	if not s.centre and next(s.owners) ~= nil then
 		layCentre(s, key, layout)
 	end
+	tellTaken(s, settled)
 	local gone = vacate(s, key)
 	if moved or gone or #claims > 0 or #dropped > 0 then
 		dressAll(s)
@@ -1341,6 +1372,10 @@ function Setting.leave(player: any)
 	for key, s in states do
 		unplace(s, key, player)
 	end
+	local limiter = switches
+	if limiter ~= nil then
+		limiter.forget(player)
+	end
 	publishedKey[player] = nil
 	leads[player] = nil
 	offers[player] = nil
@@ -1385,8 +1420,9 @@ function Setting.unassign(key: string, player: any): boolean
 	return released
 end
 
--- moves a place's entries from its seat's plan to another seat's, and the pieces on its plate with the plate
--- (fromKey: the table the place comes from, when it moves across tables: its entries go to this table's folders)
+-- moves a place's entries from its seat's plan to another seat's, its spots with them (SettingSpots.move), and the
+-- pieces on its plate with the plate (fromKey: the table the place comes from, when it moves across tables: its
+-- entries go to this table's folders)
 local function relay(s: State, key: string, place: Place, to: any, fromKey: string?)
 	local m = M()
 	local A = m.Kit.Food.Detail.Attr
@@ -1419,6 +1455,7 @@ local function relay(s: State, key: string, place: Place, to: any, fromKey: stri
 			m.TableItems.seat(entry, to)
 		end
 	end
+	m.SettingSpots.move(m, if fromKey ~= nil then fromKey else key, key, to, place)
 	if typeof(was) ~= "CFrame" then
 		return
 	end
@@ -1478,6 +1515,10 @@ local function moveAcross(player: any, fromKey: string, key: string, toSeat: any
 	local a, s = states[fromKey], states[key]
 	local o = a and a.owners[player]
 	if not (o and s and layoutOf(s, key) and s.plans[toSeat]) or not m.PlaceRules.free(s.owners, toSeat, player) then
+		return false
+	end
+	-- only to the seat the server offered them (item 38): settled there, not on their first pass
+	if not m.PlaceRules.offered(offers[player], key, toSeat) then
 		return false
 	end
 	local left = s.places[toSeat]
@@ -1556,6 +1597,9 @@ end
 
 -- the client's remote (Kit.Food.Place.Remote under remotes): (Kit.Food.Place.SwitchAction, seat). Once, from the runtime.
 local connected = false
+-- the class a SWITCH's seat must be, and the reasons a message is refused after admission (warned once each)
+local SEAT_CLASS = "Seat"
+local REFUSED = table.freeze({ NotSeat = "Setting.NotSeat", Move = "Setting.Move" })
 function Setting.connect(remotes: Instance)
 	if connected then
 		return
@@ -1569,11 +1613,31 @@ function Setting.connect(remotes: Instance)
 		remote.Name = name
 		remote.Parent = remotes
 	end
-	(remote :: RemoteEvent).OnServerEvent:Connect(function(player, action, seat)
-		if action == switchAction and typeof(seat) == "Instance" and seat:IsA("Seat") then
-			Setting.move(player, seat)
+	local shared = game:GetService("ReplicatedStorage").DalbitShared
+	local Limiter = require(shared.Limiter)
+	local SayOnce = require(shared.SayOnce)
+	local gaps = M().PlaceRules.switchGaps(place)
+	local limiter: Limiter.Limiter<Player> = Limiter.new(gaps, SayOnce.new(warn))
+	switches = limiter
+	local say = SayOnce.new(warn)
+	-- the server's lifetime: connected once, never dropped
+	local _switched = (remote :: RemoteEvent).OnServerEvent:Connect(
+		function(player: Player, action: unknown, seat: unknown)
+			if typeof(seat) ~= "Instance" or not seat:IsA(SEAT_CLASS) then
+				say(REFUSED.NotSeat, "Setting: a Place message whose seat is not a Seat is dropped")
+				return
+			end
+			local act = M().PlaceRules.admit(action, gaps, function(a: string): boolean
+				return limiter.allow(player, a, os.clock())
+			end, say)
+			if act ~= switchAction then
+				return
+			end
+			if not Setting.move(player, seat) then
+				say(REFUSED.Move, "Setting: a SWITCH was refused (not on that seat, no offer for it, or a place there)")
+			end
 		end
-	end)
+	)
 end
 
 -- A fully set table for checks: the sitting's setting with a place laid at every seat, sat or not.
@@ -1643,6 +1707,7 @@ function Setting.clear(key: string)
 	table.clear(s.plans)
 	table.clear(s.places)
 	table.clear(s.diners)
+	tellTaken(s, nil)
 	local gone = {}
 	for diner in s.owners do
 		table.insert(gone, diner)
@@ -1681,11 +1746,17 @@ end
 
 function Setting.plateOf(key: string, seat: any): Instance?
 	local s = states[key]
-	local diner = s and s.seated[seat]
-	local o = diner and s.owners[diner]
-	local place = s and (o and s.places[o.seat] or s.places[seat])
-	local entry = place and place.Plate
-	return if entry and entry.Parent then entry else nil
+	if s == nil then
+		return nil
+	end
+	local placeSeat = M().PlaceRules.placeSeatOf(s.owners, seat, s.seated[seat])
+	if placeSeat == nil then
+		-- a placeless diner on another diner's held place: no plate (a query; FoodGrill warns where a piece is lost)
+		return nil
+	end
+	local place = s.places[placeSeat]
+	local entry = if place ~= nil then place.Plate else nil
+	return if entry ~= nil and entry.Parent ~= nil then entry else nil
 end
 
 -- every BasePart a marked instance stands for
