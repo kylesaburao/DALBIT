@@ -4,6 +4,8 @@
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The expectations are
 -- worked out by hand from the stand-ins, not computed by the code under test.
 local PlaceRules = require("../PlaceRules")
+local Limiter = require("../../../ReplicatedStorage/DalbitShared/Limiter")
+local SayOnce = require("../../../ReplicatedStorage/DalbitShared/SayOnce")
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
@@ -281,6 +283,61 @@ test("settled: the open end sat for a moment before a bench slide never settles"
 	-- someone else took the seat between the passes: not settled
 	out = PlaceRules.settled({ [inner] = npc }, { [inner] = player }, {})
 	eq(out[inner], nil, "another diner before")
+end)
+
+-- ---------------------------------------------------------------- the SWITCH remote (F1-22)
+-- the place's names and gap as Kit.Food.Place gives them (the tests' own values)
+local SWITCH_P = { SwitchAction = "switch", SwitchGap = 0.5 }
+
+test("switch remote: junk is dropped before the limiter, warned once per reason, never naming the value", function()
+	local gaps = PlaceRules.switchGaps(SWITCH_P)
+	eq(gaps[SWITCH_P.SwitchAction], SWITCH_P.SwitchGap, "the gap")
+	local said = {}
+	local say = SayOnce.new(function(message: string)
+		table.insert(said, message)
+	end)
+	local asked = 0
+	local function allow(_act: string): boolean
+		asked += 1
+		return true
+	end
+	local long = string.rep("x", 100000)
+	-- each case boxed, so nil is one of them
+	local cases = { { v = nil }, { v = 0 / 0 }, { v = 7 }, { v = {} }, { v = true }, { v = "Switch" }, { v = "" } }
+	table.insert(cases, { v = long })
+	eq(#cases, 8, "every case")
+	for i, case in cases do
+		eq(PlaceRules.admit(case.v, gaps, allow, say), nil, "dropped: case " .. i)
+	end
+	eq(asked, 0, "the limiter never asked")
+	eq(#said, 2, "one warning per reason (not text, no such act)")
+	for _, message in said do
+		eq(string.find(message, long, 1, true), nil, "the client's value is not in the warning")
+		eq(string.find(message, "Switch", 1, true), nil, "nor its act")
+	end
+end)
+
+test("switch remote: one SWITCH per gap per player through the shared limiter", function()
+	local gaps = PlaceRules.switchGaps(SWITCH_P)
+	local limiter = Limiter.new(gaps, SayOnce.new(function(_message: string) end))
+	local say = SayOnce.new(function(_message: string) end)
+	local function admitAt(who: string, now: number): string?
+		return PlaceRules.admit(SWITCH_P.SwitchAction, gaps, function(act: string): boolean
+			return limiter.allow(who, act, now)
+		end, say)
+	end
+	eq(admitAt("A", 10), SWITCH_P.SwitchAction, "the first")
+	eq(admitAt("A", 10.2), nil, "too soon")
+	eq(admitAt("B", 10.2), SWITCH_P.SwitchAction, "another player's own")
+	eq(admitAt("A", 10.5), SWITCH_P.SwitchAction, "a gap after the first")
+end)
+
+test("offered: a move across tables needs the offer for that very seat", function()
+	local here, there = { n = "here" }, { n = "there" }
+	eq(PlaceRules.offered(nil, "T14", here), false, "no offer")
+	eq(PlaceRules.offered({ key = "T14", seat = here }, "T14", here), true, "the offer's seat")
+	eq(PlaceRules.offered({ key = "T14", seat = here }, "T14", there), false, "another seat")
+	eq(PlaceRules.offered({ key = "T12", seat = here }, "T14", here), false, "another table")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
