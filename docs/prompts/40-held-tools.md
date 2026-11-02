@@ -66,6 +66,8 @@ The four captures are in `docs/40-captures/`: `beer-glass-side.png`, `beer-glass
    hand". For a left-handed player the held copy welds to the left hand, upright and at 1.5x by the same grip rule
    (mirrored, from Kit), and tilts with its swig, sip or bite there. Offline test for the left-hand grip; check it in
    item 6's Play run if the playtest can set left-handed.
+   Follow-up (the user, 2026-11-01, to b1's question): switching LEFT-HANDED while a tool is out moves the held copy to
+   the new hand at once (re-grip and restart the hold pose), answer "Yes, move it at once".
 
 Standing rules: never change `HttpEnabled`, never load code over HTTP; no gate tampering; no `:: any`; no deletes or
 renames under mapped paths, no new symlinks; the name is always MOONLIGHT; no middle dot; Play before main for
