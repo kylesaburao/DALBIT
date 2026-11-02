@@ -6,6 +6,11 @@ builder.
 The user (2026-11-01): "correct the orientation of held (tool) food/drinks, and make them larger in the hand. You
 can't really see a e.g. soju bottle being held".
 
+**The user's capture of a held beer glass** (2026-11-01, seated, third person, beer glass equipped in hotbar slot 3):
+the glass lies on its side in the right fist, its axis roughly horizontal with the rim pointing forward and outward,
+and the hand overlaps the glass body. It reads as a small pale block rather than a glass of beer. This is the case to
+reproduce first and the one item 6's Play check must show fixed.
+
 ## The user's answers (2026-11-01)
 
 1. **Orientation: upright, facing out.** Bottles and glasses stand upright in the fist, the label facing outward
