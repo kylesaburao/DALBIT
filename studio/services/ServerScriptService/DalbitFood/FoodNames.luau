@@ -102,6 +102,7 @@ FoodNames.GIFT = table.freeze({
 	UnknownItem = "UnknownItem",
 	NotRunning = "NotRunning",
 	NotServed = "NotServed",
+	TooManyGifts = "TooManyGifts", -- the table holds Kit.Food.Menu.GiftMaxOpen unfinished gifts (GiftWord<Reason>)
 })
 
 return table.freeze(FoodNames)

@@ -111,10 +111,14 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   counts while its ticket has a panel state (FoodRules.stateWord: Sent, Cooking, ChefPlate, OnItsWay), each ticket
   its share of its order's basket (FoodRules.basketOf), and a delivered ticket frees its items. `player` is the
   player's own open items at that table key; `table` is the sum over every player whose meal is at that key (the
-  player included); `seated` is the key's occupied seats now (a grill's or a TabletPlace's, Tables.seatsOf).
-  FoodMeals.openAt counts them; hooks.openOf counts them at the order, so the last order is in them. Gifts are
-  neither counted (a gift ticket's owner is "Gift:...", not a Player) nor held to the caps; NPC parties are not
-  counted. Caps: Kit.Food.Menu.MaxOpenPerPlayer (24) for `player`, MaxOpenPerDiner (24) times `seated` for `table`
+  player included); `seated` is the key's occupied seats now (a grill's or a TabletPlace's, Tables.seatsOf) plus
+  the players whose place there holds while they are away from it (Setting.placeOf), a seated owner once.
+  FoodMeals.openAt counts them; hooks.openOf counts them at the order, so the last order is in them. Gifts are not
+  counted (a gift ticket's owner is "Gift:...", not a Player, and a laid gift's entries, GiftFrom set and no Owner,
+  hold no slot) nor held to these caps; NPC parties are not counted. A table holds at most
+  Kit.Food.Menu.GiftMaxOpen unfinished gifts instead: its gift tickets in the kitchen (one a gift) plus its laid gift
+  items not finished (FoodMeals.giftsAt over TableHolds.giftsInFlight and TableHolds.gifts); FoodBus.sendGift
+  (FoodHooks') refuses the next with FoodNames.GIFT.TooManyGifts, which the panel shows as GiftWordTooManyGifts. Caps: Kit.Food.Menu.MaxOpenPerPlayer (24) for `player`, MaxOpenPerDiner (24) times `seated` for `table`
   (144 at a full 6-top). MenuData.full(n, open, V): PlayerFull when open.player + n passes the player's cap, else
   TableFull when open.table + n passes the table's, else nil. The server refuses a basket that does not fit
   (MenuRules.basket, the same reasons; silently, as for TooMany); the panel's + stops at the caps, and
