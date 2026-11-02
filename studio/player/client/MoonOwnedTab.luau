@@ -6,9 +6,11 @@
 -- a HudChips tag through look.tag); NOTHING YET when empty. Until the catalogue is here it shows
 -- PROFILE UNAVAILABLE, Disabled.
 --   MoonOwnedTab.render(b, draw)   tab box b drawn from draw.state (b already cleared)
--- EQUIP sends the profile server's Equip action (MoonRules.Request) (slot, item or nil to take it off) through draw.send.
+-- EQUIP sends the profile server's Equip action (Kit.Profile.Actions) (slot, item or nil to take it off) through draw.send.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonOwnedTab. Mirror of studio/player/client/MoonOwnedTab.luau in
 -- the project folder.
+local Kit = require("../DalbitShared/Kit")
+
 local HudText = require("./HudText")
 local MoonLook = require("./MoonLook")
 local MoonRules = require("./MoonRules")
@@ -33,7 +35,7 @@ local function itemRow(sec: Frame, r: MoonRules.OwnedItem, draw: Draw)
 	)
 	if a ~= nil then
 		look.action(f, a, function()
-			draw.send(MoonRules.Request.Equip, r.slot, if r.worn then nil else r.item)
+			draw.send(Kit.Profile.Actions.Equip, r.slot, if r.worn then nil else r.item)
 		end)
 	end
 	if r.from ~= nil then

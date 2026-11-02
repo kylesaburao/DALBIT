@@ -26,7 +26,8 @@
 --   Each request from a client is held to MenuRules (a short key, the per-player rate limit, then for an order or a gift
 --   a clean basket within the limits, the table's place and what the player has unlocked, and for an order the
 --   open-items caps on hooks.openOf's counts) before it reaches MenuServer.hooks.onOrder, onCheck or onGift. A gift is
---   not held to the caps (its ticket is not the giver's order).
+--   not held to the caps (its ticket is not the giver's order); the food runtime holds a table to
+--   Kit.Food.Menu.GiftMaxOpen unfinished gifts (FoodBus.sendGift's TooManyGifts, back on GiftResult).
 --   A refused order or check (a bad key, the rate limit, mayOrderAt or mayCheckAt, a basket the rules refuse) goes to
 --   hooks.onRefused(player, kind, reason) (kind MenuRules.KIND's, reason MenuRules.Reason's or MenuData.Reason's),
 --   which the food runtime turns into the player's toast (FoodNotice); until it is set, a warning. A refused gift's

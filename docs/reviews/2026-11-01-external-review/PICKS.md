@@ -59,3 +59,6 @@ second bill); F1-08, a standing member's tablet order goes to their place's seat
 TABLE cap, including a host-desk lead who has not sat yet (the led table's first free seat); every remote, food ones
 included, goes onto DalbitShared.Limiter, SettingsChange excepted (it coalesces). F7-01: when the deck DJ is removed
 mid-set the deck goes to the DJ being handed to, else Hina.
+- F3-03, a refused spend (the user, 2026-11-01): a shop purchase the stored balance can't cover is refused with a
+  one-row NOT ENOUGH MOON toast in the house look; a gift whose payment is refused is cancelled too (no payment, no
+  item for the recipient), with the same toast to the giver.

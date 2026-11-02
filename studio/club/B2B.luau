@@ -58,6 +58,11 @@
 --                                                 -- whoever held it (mid-handover too) on the waiting spot she left;
 --                                                 -- but a guest DJ holding the deck (keep, its index; may be nil)
 --                                                 -- keeps it, its set running on past the event
+--   B2B.leave(slots, primary, gone, deck)         -- the booth's slots and primary once DJ gone leaves it (slots[i] is
+--                                                 -- DJ i's): its entry removed and the primary's index following the
+--                                                 -- list; when gone was the primary, the DJ whose slot is the deck
+--                                                 -- (a handover under way gave it), else Hina (1), at the deck at
+--                                                 -- once, her waiting spot left free
 --   B2B.route(start, side, plan, cfg)             -- a B2B DJ's way between the service lift and its waiting spot on
 --                                                 -- side `side` (1 south, 2 north): plan points { x, y, walk, face },
 --                                                 -- from start ({ x, y }: in front of the lower service lift's door)
@@ -308,6 +313,24 @@ function B2B.primaryFor(eventOn: boolean, scheduled: number, n: number, guest: n
 		return 1
 	end
 	return scheduled
+end
+
+function B2B.leave<S>(slots: { S }, primary: number, gone: number, deck: S): ({ S }, number)
+	local out = table.clone(slots)
+	table.remove(out, gone)
+	if primary > gone then
+		return out, primary - 1
+	elseif primary < gone then
+		return out, primary
+	end
+	local holder = table.find(out, deck)
+	if holder ~= nil then
+		return out, holder
+	end
+	if out[HINA] ~= nil then
+		out[HINA] = deck
+	end
+	return out, HINA
 end
 
 function B2B.deckLoops(loops: { string }, anim: { [string]: number }, uploaded: string): { string }

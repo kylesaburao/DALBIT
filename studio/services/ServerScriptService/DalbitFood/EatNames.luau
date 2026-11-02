@@ -125,6 +125,9 @@ EatNames.MODULE = table.freeze({
 	Scope = "Scope",
 	EatHandWorld = "EatHandWorld",
 	DropRules = "DropRules",
+	Shared = "DalbitShared", -- ReplicatedStorage.DalbitShared, which holds Limiter and SayOnce
+	Limiter = "Limiter",
+	SayOnce = "SayOnce",
 })
 
 EatNames.CONFIG = table.freeze({

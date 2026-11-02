@@ -8,13 +8,18 @@
 --     apart). A load that fails (decision 22; Studio without API access among the causes) warns once and the session
 --     works on: earnings, purchases and equips count, State says saving off, and a background load runs every
 --     RetryEvery until one succeeds or a save does (UpdateAsync sees the store as surely as a load).
---   Save: UpdateAsync with ProfileRules' transform, encode(merge(decode(old), ledger)), on a snapshot of the ledger
---     taken as the save begins; one save per player at a time (a save asked for meanwhile runs after it). It runs
---     SaveDelay after the first unsaved change, again within AutosaveEvery after a failed one, on leaving and at
---     shutdown (BindToClose). A save onto nothing stored grants the welcome there (ProfileRules.merge).
---   Requests (Client.Request): ("Buy", id), ("Gift", id, userId: a player in this server), ("Equip", slot, id or nil),
---     ("Hold", starId or nil), each checked by ProfileRules, a repeat of the player's last request inside
---     Client.RequestGap is dropped (a tap's repeat); a different request is applied, so a client's queue survives jitter.
+--   Save (ProfileSaves): UpdateAsync with ProfileRules' transform, encode(merge(decode(old), ledger)), through
+--     StoreRetry, SaveDelay after the first unsaved change, again within AutosaveEvery after a failed one. A save onto
+--     nothing stored grants the welcome there; a purchase the stored balance can't cover is refused there (review
+--     F3-03), warned, and goes from the view. On leaving and at shutdown (BindToClose) the leaver's state stays, taking
+--     grants (a meal their leave ends, review X17-01), until ProfileLeave has saved it with retries (F3-01). A MOON
+--     event for a player with no state here warns (once per event).
+--   Requests (Client.Request, its actions Kit.Profile.Actions): (Buy, id), (Gift, id, userId: a player in this server),
+--     (Equip, slot, id or nil), (Hold, starId or nil), each checked by ProfileRules. ProfileRequests admits them first
+--     (review F3-02): an action that isn't one of those is dropped and warned once per reason, and the shared limiter
+--     (DalbitShared.Limiter, keyed by the player, the act the action) applies at most one of an action per
+--     Client.ServerGap, a little under the panel's RequestGap so its queue survives jitter; a leaving player's record
+--     is forgotten.
 --   After any change the player's State (Client.State, below) and the public attributes Client.TitleAttribute (the
 --     equipped title's id, "" for none) and Client.UmbraAttribute; a grant's points as a Toast ("+20 MOON MEAL"), a
 --     rule's debit as one too ("-5 MOON SPILL").
@@ -67,6 +72,15 @@ local ProfileRules = require(folder:WaitForChild("ProfileRules"))
 local ProfileAreas = require(folder:WaitForChild("ProfileAreas"))
 local ProfileParts = require(folder:WaitForChild("ProfileParts"))
 local ProfileFlair = require(folder:WaitForChild("ProfileFlair"))
+local ProfileSaves = require("./ProfileSaves")
+local ProfileRequests = require("./ProfileRequests")
+local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
+-- the shared helpers' names under ReplicatedStorage
+local MODULE = table.freeze({ Shared = "DalbitShared", SayOnce = "SayOnce", StoreRetry = "StoreRetry" })
+local shared = ReplicatedStorage:WaitForChild(MODULE.Shared)
+local SayOnce = require(shared:WaitForChild(MODULE.SayOnce))
+local StoreRetry = require(shared:WaitForChild(MODULE.StoreRetry))
+local H = K.Hooks
 
 -- the wearable slots (a rig part to weld to) in the catalogue's order, and those worn on the head (the title stands over
 -- them)
@@ -159,14 +173,15 @@ local sky = nil     -- ReplicatedStorage.SkySync: the night count
 -- ---------------------------------------------------------------- per player
 
 -- per player: session (ProfileRules'), ready (the load has been tried: requests apply from then), saving (a save in
--- flight), again (a save asked for meanwhile), due (os.clock of the next save, nil when none is set), token (the
--- save timer's), equipsDirty (an equip unsaved), lastRequest (os.clock) and lastAsk (its action and arguments), title (the title shown, "" for none),
+-- flight), saveWaiters (threads waiting for it to end), leaving (the player has left: the leave's saves own the state),
+-- left (the leave has settled) and leftWaiters (threads waiting for that: BindToClose), due (os.clock of the next save,
+-- nil when none is set), token (the save timer's), equipsDirty (an equip unsaved), title (the title shown, "" for none),
 -- flairKey (the flair last sent to Setting), welcomeSent, welcomeSaved (a save granted the welcome), areas (entered
 -- this session), umbraEntered, skyNight (the night last counted in the Sky Garden), warned (load and save warnings
 -- given), worn (by wearable slot: { id, model, top (its highest point over its rig part's centre) }) and wornIn (the
 -- character they are on)
 local states = {}
-local inflight = 0 -- saves under way, which BindToClose waits for
+local say = SayOnce.new(warn) -- the warnings that can repeat: a MOON event for a player with no state here
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -193,6 +208,15 @@ local function stateOf(player)
 	end
 	local s = states[player]
 	return if s and s.ready then s else nil
+end
+
+-- the state a MOON event's grant goes to (stateOf's), or nil with a warning, once per event (`hook`, its Kit path)
+local function grantState(player, hook: string)
+	local s = stateOf(player)
+	if not s then
+		say(hook, "DalbitProfile: " .. hook .. " for " .. tostring(player) .. ", who has no profile here: its MOON is lost")
+	end
+	return s
 end
 
 local function toast(player: Player, words: string)
@@ -348,8 +372,8 @@ local function viewJson(s, v, welcome: boolean, staff: boolean): string
 end
 
 local function publish(player: Player, s)
-	if states[player] ~= s then
-		return
+	if states[player] ~= s or s.leaving then
+		return -- gone: nothing to show, and nobody to send it to
 	end
 	local v, welcomed = viewOf(player, s)
 	applyPublic(player, s, v)
@@ -361,75 +385,53 @@ local function publish(player: Player, s)
 	stateRemote:FireClient(player, viewJson(s, v, welcome, isStaff(player)))
 end
 
-local save -- below: the save, which the timer calls
+local schedule -- ProfileSaves' (below)
 
--- a save due `delay` seconds from now, unless one is due sooner
-local function schedule(player: Player, s, delay: number)
-	local at = os.clock() + delay
-	if s.due and s.due <= at then
-		return
-	end
-	s.due = at
-	s.token += 1
-	local my = s.token
-	task.delay(delay, function()
-		if states[player] == s and s.token == my then
-			save(player, s)
+-- a held gift whose payment landed (ProfileRules.saved's deliver): the item into its recipient's ledger, if they are
+-- still here (their state stays while they leave); else the gift is cancelled and the giver refunded
+-- (ProfileRules.refund, saved with their next save), with a warning and no toast (they had the MOON)
+local function deliverGift(player: Player, s, g)
+	for target, ts in states do
+		if ts.session == g.recipient then
+			ProfileRules.deliver(ts.session, g.entry)
+			schedule(target, ts, K.SaveDelay)
+			publish(target, ts)
+			if not ts.leaving then
+				toast(target, string.format(K.GiftToast, g.entry.from))
+			end
+			return
 		end
-	end)
+	end
+	ProfileRules.refund(s.session, g)
+	schedule(player, s, K.SaveDelay)
+	publish(player, s)
+	local item, from = tostring(g.entry.item), tostring(g.entry.from)
+	warn(string.format("DalbitProfile: gift %s from %s paid after its recipient left: cancelled, refunded", item, from))
 end
 
-function save(player: Player, s)
-	if not store then
-		return
+-- a landed save's outcome (ProfileSaves): NOT ENOUGH MOON for a refused purchase or gift, the paid gifts delivered
+local function landed(player: Player, s, outcome)
+	if outcome.notEnough and not s.leaving then
+		toast(player, K.RefusedToast)
 	end
-	if s.saving then
-		s.again = true
-		return
-	end
-	local session = s.session
-	local ledger = session.ledger
-	local covered = #ledger.entries
-	s.due = nil
-	-- nothing to write, unless the store is known to hold nothing yet (a first-ever profile: its welcome is stored)
-	if covered == 0 and not s.equipsDirty and not (ledger.loaded and session.stored == nil) then
-		return
-	end
-	s.saving = true
-	inflight += 1
-	local equipsDirty = s.equipsDirty
-	s.equipsDirty = false
-	-- the ledger as the save begins: entries added while UpdateAsync yields wait for the next save
-	local snap = { loaded = ledger.loaded, entries = table.move(ledger.entries, 1, covered, 1, {}),
-		equips = table.clone(ledger.equips) }
-	local out, welcomed
-	local ok, err = pcall(store.UpdateAsync, store, keyOf(player), function(old)
-		out, welcomed = ProfileRules.merge(ProfileRules.decode(old, R), snap, R)
-		return ProfileRules.encode(out, R)
-	end)
-	s.saving = false
-	inflight -= 1
-	if ok and out then
-		ProfileRules.saved(session, out, covered)
-		s.welcomeSaved = s.welcomeSaved or welcomed
-		s.warned.save = nil
-		publish(player, s)
-	else
-		s.equipsDirty = s.equipsDirty or equipsDirty
-		if not s.warned.save then
-			s.warned.save = true
-			warn("DalbitProfile: profile of " .. player.Name .. " not saved (" .. tostring(err) .. "): tried again within "
-				.. K.AutosaveEvery .. " s")
-		end
-		if states[player] == s then
-			schedule(player, s, K.AutosaveEvery)
-		end
-	end
-	if s.again then
-		s.again = false
-		save(player, s)
+	for _, g in outcome.deliver do
+		deliverGift(player, s, g)
 	end
 end
+
+-- the saves (ProfileSaves): scheduled, on leaving and at shutdown
+local saves = ProfileSaves.new({
+	store = store,
+	key = keyOf,
+	publish = publish,
+	landed = landed,
+	states = states,
+	Rules = ProfileRules,
+	StoreRetry = StoreRetry,
+	R = R,
+	K = K,
+})
+schedule = saves.schedule
 
 -- after any change to a player's ledger: its save due, its State sent
 local function changed(player: Player, s)
@@ -441,6 +443,10 @@ end
 local function grant(player: Player, s, ok, e): boolean
 	if not ok then
 		return false
+	end
+	if s.leaving then
+		changed(player, s) -- counted and saved by the leave; nobody to toast
+		return true
 	end
 	if type(e) == "table" and (e.points or 0) > 0 then
 		toast(player, string.format(K.PointsToast, e.points, K.ToastWords[e.kind] or ""))
@@ -459,7 +465,7 @@ end
 
 -- meeting a celebrity (decision 17): once per star per server night
 local function met(player, star)
-	local s = stateOf(player)
+	local s = grantState(player, H.ToastedWith)
 	if s and type(star) == "string" then
 		grant(player, s, ProfileRules.celeb(s.session, star, game.JobId, (night()), now(), R))
 	end
@@ -469,7 +475,7 @@ end
 local function retryLoad(player: Player, s)
 	while true do
 		task.wait(K.RetryEvery)
-		if states[player] ~= s or s.session.ledger.loaded then
+		if states[player] ~= s or s.leaving or s.session.ledger.loaded then
 			return
 		end
 		local ok, raw = pcall(store.GetAsync, store, keyOf(player))
@@ -486,8 +492,9 @@ local function join(player: Player)
 		return
 	end
 	local id = string.format("%s:%d:%d", game.JobId, player.UserId, math.floor(now() * 1000))
-	local s = { session = ProfileRules.session(id, nil, false), ready = false, saving = false, again = false,
-		due = nil, token = 0, equipsDirty = false, lastRequest = -math.huge, lastAsk = nil, title = nil, flairKey = nil,
+	local s = { session = ProfileRules.session(id, nil, false), ready = false, saving = false, saveWaiters = {},
+		leaving = false, left = false, leftWaiters = {}, due = nil, token = 0, equipsDirty = false,
+		title = nil, flairKey = nil,
 		welcomeSent = false, welcomeSaved = false, areas = {}, umbraEntered = false, skyNight = nil, warned = {},
 		worn = {}, wornIn = nil }
 	states[player] = s
@@ -501,7 +508,7 @@ local function join(player: Player)
 			task.wait(K.LoadRetry)
 		end
 	end
-	if states[player] ~= s then
+	if states[player] ~= s or s.leaving then
 		return -- left while loading
 	end
 	if ok then
@@ -538,36 +545,53 @@ local function hold(player: Player, s, star)
 	end
 end
 
+-- the Request remote's actions, their gaps and the per-player limiter (ProfileRequests.admit); a dropped request's
+-- warning, once per reason; PlayerRemoving forgets a leaving player
+local ACTION = Kit.Profile.Actions
+local requestGaps = ProfileRequests.requestGaps(ACTION, C.ServerGap)
+local requests: Limiter.Limiter<Player> = Limiter.new(requestGaps, SayOnce.new(warn))
+local sayDropped = SayOnce.new(warn)
+
 request.OnServerEvent:Connect(function(player, action, a, b)
+	local name = ProfileRequests.admit(action, requestGaps, function(act: string): boolean
+		return requests.allow(player, act, os.clock())
+	end, sayDropped)
+	if name == nil then
+		return
+	end
 	local s = stateOf(player)
 	if not s then
 		return
 	end
-	local clock = os.clock()
-	local ask = string.format("%s|%s|%s", tostring(action), tostring(a), tostring(b))
-	if ask == s.lastAsk and clock - s.lastRequest < C.RequestGap then
-		return
-	end
-	s.lastRequest, s.lastAsk = clock, ask
 	local t = now()
-	if action == "Buy" and type(a) == "string" then
+	if name == ACTION.Buy and type(a) == "string" then
 		if ProfileRules.buy(s.session, a, t, R) then
 			changed(player, s)
 		end
-	elseif action == "Gift" and type(a) == "string" and type(b) == "number" and b == math.floor(b) then
+	elseif name == ACTION.Gift and type(a) == "string" and type(b) == "number" and b == math.floor(b) then
 		local target = Players:GetPlayerByUserId(b)
 		local ts = target and stateOf(target)
-		if ts and ProfileRules.gift(s.session, ts.session, a, player.DisplayName, t, R) then
-			changed(player, s)
-			changed(target, ts)
-			toast(target, string.format(K.GiftToast, player.DisplayName))
+		local ok, held = false, false
+		if ts then
+			local gave, _, _, isHeld =
+				ProfileRules.gift(s.session, ts.session, a, player.DisplayName, t, R, store ~= nil)
+			ok, held = gave, isHeld == true
 		end
-	elseif action == "Equip" and type(a) == "string" and (b == nil or type(b) == "string") then
+		if ok then
+			changed(player, s)
+			if held then
+				schedule(player, s, 0) -- the payment's save at once: the gift lands when it does (landed)
+			else
+				changed(target, ts)
+				toast(target, string.format(K.GiftToast, player.DisplayName))
+			end
+		end
+	elseif name == ACTION.Equip and type(a) == "string" and (b == nil or type(b) == "string") then
 		if ProfileRules.equip(s.session, a, b, t, R, isStaff(player)) then
 			s.equipsDirty = true
 			changed(player, s)
 		end
-	elseif action == "Hold" and (a == nil or type(a) == "string") then
+	elseif name == ACTION.Hold and (a == nil or type(a) == "string") then
 		hold(player, s, a)
 	end
 end)
@@ -607,7 +631,7 @@ task.spawn(function()
 	while true do
 		task.wait(K.AreaTick)
 		for player, s in states do
-			local character = s.ready and player.Character
+			local character = s.ready and not s.leaving and player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			local area = root and ProfileAreas.areaOf(root.Position, boxes)
 			if area then
@@ -683,8 +707,6 @@ local function module(m: Instance, needs: { string })
 	return nil
 end
 
-local H = K.Hooks
-
 -- MEAL and CHEF (builder2): (player, mealId "<tableKey>:<userId>:<sitting start ms>", { items, bites, checked, chef =
 -- { grilled, burnt }, left = when the player left the seat, the server clock's seconds })
 watch(H.MealComplete, function(e)
@@ -692,7 +714,7 @@ watch(H.MealComplete, function(e)
 		return
 	end
 	e.Event:Connect(function(player, mealId, info)
-		local s = stateOf(player)
+		local s = grantState(player, H.MealComplete)
 		if not s or type(mealId) ~= "string" or type(info) ~= "table" then
 			return
 		end
@@ -717,7 +739,7 @@ watch(H.Spill, function(e)
 		return
 	end
 	e.Event:Connect(function(player, mealId, n)
-		local s = stateOf(player)
+		local s = grantState(player, H.Spill)
 		if s and type(mealId) == "string" and type(n) == "number" then
 			grant(player, s, ProfileRules.spill(s.session, { id = mealId, count = n }, now(), R))
 		end
@@ -725,22 +747,24 @@ watch(H.Spill, function(e)
 end)
 
 -- a toast (builder2): (tableKey or nil for a standing toast, players, count clinking with NPCs, kind "Toast" or
--- "Tower", counted alike). Each player's first toast of a sitting at that table earns Toast; every one counts, and at
--- a table the count is FULL TABLE's
+-- "Tower", counted alike, meals: meals[i] players[i]'s served meal's id or false). Only a toast during a meal earns
+-- Toast, each meal's first (review F3-04, the user: "the toast's +5 MOON pays only during a meal"); every one counts,
+-- and at a table the count is FULL TABLE's
 watch(H.ToastDone, function(e)
 	if not e:IsA("BindableEvent") then
 		return
 	end
-	e.Event:Connect(function(key, players, count)
+	e.Event:Connect(function(key, players, count, _kind, meals)
 		if type(players) ~= "table" then
 			return
 		end
 		local atTable = if type(key) == "string" and type(count) == "number" then count else nil
-		for _, player in players do
-			local s = stateOf(player)
+		for i, player in players do
+			local s = grantState(player, H.ToastDone)
 			if s then
-				grant(player, s, ProfileRules.toast(s.session, { sitting = if type(key) == "string" then key else nil,
-					atTable = atTable }, now(), R))
+				local meal = if type(meals) == "table" then meals[i] else nil
+				local ev = { meal = if type(meal) == "string" then meal else nil, atTable = atTable }
+				grant(player, s, ProfileRules.toast(s.session, ev, now(), R))
 			end
 		end
 	end)
@@ -752,7 +776,7 @@ watch(H.CardGranted, function(e)
 		return
 	end
 	e.Event:Connect(function(player, star)
-		local s = stateOf(player)
+		local s = grantState(player, H.CardGranted)
 		if s and type(star) == "string" then
 			grant(player, s, ProfileRules.card(s.session, star, now(), R))
 			met(player, star)
@@ -794,7 +818,7 @@ watch(H.Setting, function(m)
 	end
 	Setting = t
 	for player, s in states do
-		if s.ready then
+		if s.ready and not s.leaving then
 			s.flairKey = nil
 			applyPublic(player, s, (viewOf(player, s)))
 		end
@@ -883,22 +907,18 @@ for _, player in Players:GetPlayers() do
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	requests.forget(player)
 	local s = states[player]
-	states[player] = nil
 	if not s then
 		return
 	end
 	if Setting then
-		pcall(Setting.equip, player, nil)
+		local ok, err = pcall(Setting.equip, player, nil)
+		if not ok then
+			warn("DalbitProfile: Setting.equip on leaving for " .. player.Name .. ": " .. tostring(err))
+		end
 	end
-	save(player, s)
+	saves.leave(player, s)
 end)
 
-game:BindToClose(function()
-	for player, s in states do
-		task.spawn(save, player, s)
-	end
-	while inflight > 0 do
-		task.wait()
-	end
-end)
+game:BindToClose(saves.closeAll)

@@ -1,25 +1,31 @@
 --!strict
 -- The food and drink tools' rules (brief 37): which held kinds become tools, the carry limit, what a tool leaves after
--- its last bite or sip, the sips a glass gives, which tools a dance or emote stows, one thing in hand at a time and
--- whether a Tool is gear. Pure Luau with no Roblox API: limits and sips are passed in (Kit.Food.Tools, Kit.Food.Eat), so
--- the server, the hotbar client and the offline tests share one set of rules. Kinds are ToolNames' (Hand.ITEM values).
+-- its last bite, sip or swig, the sips a glass and the swigs a bottle give, which tools a dance or emote stows, one thing
+-- in hand at a time with the water bottle and whether a Tool is gear. Pure Luau with no Roblox API: limits, sips and
+-- shots are passed in (Kit.Food.Tools, Kit.Food.Eat, Kit.Food.Pour), so the server, the hotbar client and the offline
+-- tests share one set of rules. Kinds are ToolNames' (Hand.ITEM values).
 --
---   ToolRules.AFTER                   what a tool leaves after its last bite or sip: Vanish, Empty
---   ToolRules.PICKED                  what was just taken into the hand: Bottle, Tool
+--   ToolRules.AFTER                   what a tool leaves after its last bite, sip or swig: Vanish, Empty
+--   ToolRules.PICKED                  what was just taken into the hand: Bottle (the hand-held water bottle), Tool
 --   ToolRules.ONE                     what keeps one thing in hand: Keep, PutToolAway, ReturnBottle
---   ToolRules.isTool(kind) -> boolean            a picked kind becomes a Tool (answer 1: not a raw strip, a leaf, a stem,
---       a bottle, a dish or a photocard)
+--   ToolRules.isTool(kind) -> boolean            a picked kind becomes a Tool (answers 1, 147: not a raw strip, a leaf, a
+--       stem, the water bottle, a dish or a photocard)
+--   ToolRules.isBottle(kind) -> boolean          a soju or beer bottle's tool: a use is a swig, a click on a glass pours
+--       (answers 147, 148)
 --   ToolRules.mayTake(count, max) -> ok, reason?  one more food or drink tool fits beside `count` carried (answers 4, 60;
 --       reason ToolNames.REASON.HandsFull at max)
 --   ToolRules.afterLast(kind) -> After?          a glass or cup stays as an empty tool (answer 23); food vanishes, a rice
---       bowl with it (answer 64); nil for a kind that is no tool
+--       bowl with it (answer 64), and so does an emptied bottle (answer 149); nil for a kind that is no tool
 --   ToolRules.sipsFor(recipe, sips) -> number    the sips a full glass of that recipe gives (Interact.sipsFor; answer 74)
---   ToolRules.sipsLeft(fill, sips) -> number      the whole sips a glass at that fill (0..1) has left of `sips` from full:
---       a sip steps the fill down by 1/sips (Interact.sip), so a drink tool's ring counts them (answers 35, 53)
+--   ToolRules.swigsFor(bottleShots, swigShots) -> number   the swigs a full bottle gives: its pours over a swig's
+--       (Kit.Food.Pour.BottleShots by its recipe, Kit.Food.Pour.SwigShots), at least one
+--   ToolRules.sipsLeft(fill, sips) -> number      the whole sips a glass or swigs a bottle at that fill (0..1) has left of
+--       `sips` from full: a sip or swig steps the fill down by 1/sips (Interact.sip, PourRules.draw), so a drink tool's
+--       ring counts them (answers 35, 53)
 --   ToolRules.stows(kind, stowFood) -> boolean   a food tool goes back to the hotbar while StowFood is set; drinks stay
 --       out (answers 22, 87)
---   ToolRules.oneThing(holdingBottle, toolOut, picked) -> One   answer 61: picking a bottle puts the tool away, equipping
---       a tool sets the held bottle back on the table
+--   ToolRules.oneThing(holdingBottle, toolOut, picked) -> One   answer 61, for the water bottle: picking it puts the tool
+--       away, equipping a tool sets the held water bottle back on the table
 --   ToolRules.isDrink(kind) -> boolean          a kind's name is a drink's (Hand.isDrink on Hand.itemKind)
 --   ToolRules.utensilFor(kind) -> string        the utensil a kind's name rides on (Hand.utensilFor), the chopsticks for a
 --       name that is no Hand.ITEM kind
@@ -28,7 +34,7 @@
 --   ToolRules.isGear(gear) -> boolean            a Tool whose Kit.Food.Tools.GearAttribute is set is gear: it never
 --       counts toward the limit and has no bites (answer 16)
 -- Types: After, Picked, One, Sips.
--- Values: Kit.Food.Tools.Max (max), Kit.Food.Eat.Sips (sips).
+-- Values: Kit.Food.Tools.Max (max), Kit.Food.Eat.Sips (sips), Kit.Food.Pour.BottleShots and SwigShots (swigsFor).
 -- ModuleScript at ReplicatedStorage.DalbitFood.ToolRules. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/ToolRules.luau.
 
@@ -72,6 +78,10 @@ function ToolRules.isTool(kind: string): boolean
 	return ToolNames.KINDS[kind] == true
 end
 
+function ToolRules.isBottle(kind: string): boolean
+	return kind == K.Bottle
+end
+
 function ToolRules.mayTake(count: number, max: number): (boolean, Hand.Reason?)
 	if count >= max then
 		return false, ToolNames.REASON.HandsFull
@@ -90,6 +100,10 @@ end
 
 function ToolRules.sipsFor(recipe: string?, sips: Sips): number
 	return Interact.sipsFor(recipe, { Sips = sips })
+end
+
+function ToolRules.swigsFor(bottleShots: number, swigShots: number): number
+	return math.max(1, math.floor(bottleShots / swigShots + 0.5))
 end
 
 function ToolRules.sipsLeft(fill: number, sips: number): number
