@@ -751,7 +751,7 @@ local function names(t, what: string)
 	truthy(n > 0, what .. " not empty")
 end
 
-test("names: MoonNames' tables and MoonRules' name tables frozen, each name its key", function()
+test("names: MoonNames' tables, MoonRules' name tables and Kit.Profile.Actions frozen, each name its key", function()
 	truthy(table.isfrozen(MoonNames), "MoonNames frozen")
 	names(MoonNames.Config, "Config")
 	names(MoonNames.Roblox, "Roblox")
@@ -761,7 +761,7 @@ test("names: MoonNames' tables and MoonRules' name tables frozen, each name its 
 	names(MoonRules.Motion, "Motion")
 	names(MoonRules.Act, "Act")
 	names(MoonRules.Look, "Look")
-	names(MoonRules.Request, "Request")
+	names(Kit.Profile.Actions, "Profile.Actions")
 	for _, open in { false, true } do
 		for _, live in { false, true } do
 			for _, welcome in { false, true } do
