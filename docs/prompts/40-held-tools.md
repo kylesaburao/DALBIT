@@ -57,6 +57,15 @@ The four captures are in `docs/40-captures/`: `beer-glass-side.png`, `beer-glass
    Play run (one piece on the grill, pick up a second), find the cause, record it in the area file, and fix it so the
    second piece can be placed or dropped like any held piece. Add an offline test for the case; check it in item 6's
    Play run.
+   Answer (the user, 2026-11-01, to b1's question whether Backspace and a left click on the platter should also put a
+   held raw strip back): "No, right click only". Right click stays the only way back to the platter; the fix is that a
+   strip can't be picked up when the grill can't take it (the usual full-spot tick), and a full grill ticks instead of
+   staying silent.
+8. **Left-handed players (the user, 2026-11-01, answer to b1's finding):** a left-handed player plays
+   HoldFoodChestLeft but the held copy welds to the right hand and hangs at the side. Answer: "Move it to the left
+   hand". For a left-handed player the held copy welds to the left hand, upright and at 1.5x by the same grip rule
+   (mirrored, from Kit), and tilts with its swig, sip or bite there. Offline test for the left-hand grip; check it in
+   item 6's Play run if the playtest can set left-handed.
 
 Standing rules: never change `HttpEnabled`, never load code over HTTP; no gate tampering; no `:: any`; no deletes or
 renames under mapped paths, no new symlinks; the name is always MOONLIGHT; no middle dot; Play before main for
