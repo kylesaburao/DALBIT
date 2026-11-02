@@ -8259,15 +8259,13 @@ Kit.Profile = {
 	                           -- in minutes, and one read a minute is a tenth of a player's share of the read budget
 	SaveTries = 1,             -- tries of a scheduled save (StoreRetry): a failed one is tried again by the next
 	                           -- scheduled save, within AutosaveEvery
-	-- the leave and shutdown saves (ProfileLeave, review F3-01 and X17-01), which nothing schedules after them. A leaver's
-	-- state takes grants for LeaveGrace seconds first (a meal ended by the leave fires its MOON in the same frames);
-	-- each write is tried LeaveTries times LeaveGap seconds apart (a DataStore hiccup has usually passed by then, and
-	-- the gap is clear of the one write per key each 6 s); LeaveRounds writes at most, the second for grants that land
-	-- during the first. The grace and every round's gaps together stay well inside BindToClose's 30 s
-	LeaveGrace = 1,
-	LeaveTries = 3,
-	LeaveGap = 5,
-	LeaveRounds = 2,
+	LeaveGrace = 1,            -- the leave and shutdown saves (ProfileLeave, review F3-01 and X17-01), which nothing
+	                           -- schedules after them: a leaver's state takes grants this long first (a meal ended by
+	                           -- the leave fires its MOON in the same frames)
+	LeaveTries = 3,            -- each leave write's tries, LeaveGap seconds apart: a DataStore hiccup has usually
+	LeaveGap = 5,              -- passed by then, and the gap is clear of the one write per key each 6 s
+	LeaveRounds = 2,           -- leave writes at most, the second for grants that land during the first; the grace
+	                           -- and every round's gaps together stay well inside BindToClose's 30 s
 	DaySeconds = 86400,        -- a UTC day: os.time counts seconds from 00:00 UTC, so floor(os.time() / DaySeconds) is
 	                           -- the UTC day number and turns at 00:00 UTC (DAILY, decision 18)
 	GrantMemory = 1000,        -- one-time grant ids the stored value remembers, newest kept: far more than a long

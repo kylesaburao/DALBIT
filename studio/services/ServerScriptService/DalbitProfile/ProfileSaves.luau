@@ -145,15 +145,19 @@ function ProfileSaves.new(d: Deps): Saves
 			end)
 		end, retry, task.wait)
 		s.saving = false
-		if ok and out ~= nil then
+		local landed = ok and out ~= nil
+		if landed then
 			Rules.saved(session, out, covered)
 			s.welcomeSaved = s.welcomeSaved or welcomed
-			warnRefused(player, refused)
-			d.publish(player, s)
 		else
 			s.equipsDirty = s.equipsDirty or equipsDirty
 		end
+		-- the ledger is settled: a write waiting on this one may start (before the publish, which may fail)
 		wakeAll(s.saveWaiters)
+		if landed then
+			warnRefused(player, refused)
+			d.publish(player, s)
+		end
 		if ok and out == nil then
 			return false, NO_TRANSFORM
 		end
