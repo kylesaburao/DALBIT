@@ -89,7 +89,7 @@ export type Spot = {
 -- FoodBus' side the acts use (C6)
 export type Bus = { postJob: ((kind: string, key: string, spotId: string?) -> number?)? }
 -- FoodBus.JobDone's payload
-export type Job = { kind: string, key: string, spot: string?, id: string? }
+export type Job = { kind: string, key: string, spot: string?, id: number? }
 export type Deps = {
 	Hand: HandNames,
 	Rules: Rules,
@@ -656,6 +656,7 @@ local function standAct(s: Shared): Act
 			return true, nil
 		end
 		local item = rec.item
+		ctx.settle(char) -- a piece lifted off a grill goes back on it (EatHand's settle hook)
 		s.clearHand(char)
 		s.restore(char)
 		ctx.emit(char, d.Hand.ACT.Return, item)

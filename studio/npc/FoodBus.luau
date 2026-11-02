@@ -29,17 +29,18 @@
 --   FoodBus.postJob(kind, key, spotId?, opts?) -- a table's own job (contract C6; a Service.KIND table kind: WipeSpill,
 --                                   -- SwapGrate, ReplaceWater, EmptyScrap, ClearPot, ClearOpenTable) at the table with
 --                                   -- that key (a grill key or a TabletPlace Key) and spot (a C1 spot id; nil: the whole
---                                   -- table). Returns the job's id, or nil when nobody covers that table's area (the
---                                   -- food side warns). One open job per (kind, key, spotId): a repost replaces one
---                                   -- not yet taken, and returns the id of one a taker is already on. opts.priority
---                                   -- (default Kit.Npc.Priority.Party). LifeJobs fills it
+--                                   -- table). Returns the job's id (Service's job.id, a number), or nil when nobody
+--                                   -- covers that table's area (the food side warns). One open job per (kind, key,
+--                                   -- spotId): a repost replaces one not yet taken, and returns the id of one a taker
+--                                   -- is already on. opts.priority (default Kit.Npc.Priority.Party). LifeJobs fills it
 --   FoodBus.groupFor(key)           -- the seat group (SeatGroups' Group) a table key names, or nil: the tables an NPC
 --                                   -- party orders at with no grill and no tablet place (Food.foodSpec's g.key, a holder's
 --                                   -- full name, "#<k>" after it for one of several tables carved from it). Nil until Life
 --                                   -- fills it; the food side then resolves the holder by the key's path (FoodTray)
 -- and fires:
 --   FoodBus.JobDone                 -- (BindableEvent) a table job's taker finished it (an NPC or a clocked-in player):
---                                   -- { kind, key, spot, id }, spot the spotId or nil
+--                                   -- { kind, key, spot, id }, spot the spotId or nil, id the number postJob returned
+--                                   -- (one id type end to end: the food side keys its jobs by it unconverted)
 --   FoodBus.Delivered               -- (BindableEvent) each tray Kitchen.update delivers: { owner, key, ticket, batch,
 --                                   -- isPlayer, items, payload, born, lift, lane, place, seat, times, complete,
 --                                   -- carried }; owner is the Player for a player's tray and nil for a party's (a party
