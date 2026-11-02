@@ -51,6 +51,12 @@ The four captures are in `docs/40-captures/`: `beer-glass-side.png`, `beer-glass
    size times the Kit value, and repeated equips leave the grip unchanged.
 6. One short Play check in a test place on a new `playtest` subagent: hold a soju bottle, a beer glass and a piece in
    chopsticks; each is upright and clearly visible from the default camera; a swig, a sip and a bite tilt then return.
+7. **Bug added to scope (the user, 2026-11-01):** "when a meat piece is on the grill, attempting to pick up another
+   meat piece enters a buggy state where the assumed-to-be picked up 2nd piece of meat cannot be dropped or placed
+   anywhere. I have to right click to drop it and regain control of table pickup". Reproduce it offline or in item 6's
+   Play run (one piece on the grill, pick up a second), find the cause, record it in the area file, and fix it so the
+   second piece can be placed or dropped like any held piece. Add an offline test for the case; check it in item 6's
+   Play run.
 
 Standing rules: never change `HttpEnabled`, never load code over HTTP; no gate tampering; no `:: any`; no deletes or
 renames under mapped paths, no new symlinks; the name is always MOONLIGHT; no middle dot; Play before main for
