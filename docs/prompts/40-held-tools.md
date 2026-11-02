@@ -1,0 +1,35 @@
+# Brief 40: held food and drink tools, upright and larger
+
+Area: food and ordering (`DalbitFood`, the brief 37 tools). Next session's scope; route it to that session's food
+builder.
+
+The user (2026-11-01): "correct the orientation of held (tool) food/drinks, and make them larger in the hand. You
+can't really see a e.g. soju bottle being held".
+
+## The user's answers (2026-11-01)
+
+1. **Orientation: upright, facing out.** Bottles and glasses stand upright in the fist, the label facing outward
+   (away from the player). Food sits level on its chopsticks or spoon, in front of the hand. A swig, sip or bite
+   tilts the item only while its animation plays; at rest it returns upright.
+2. **Size: about 1.5x.** A held tool copy is 1.5 times its table size, one Kit value (for example
+   `Kit.Food.Tools.HeldScale = 1.5`). Items on the table, the hotbar picture and dropped items keep their own sizes.
+
+## Items
+
+1. Find how the held copy is built and gripped today (`studio/services/ServerScriptService/DalbitFood/EatHeldModel.luau`
+   `gripModel`, `ToolWorld.luau`; the grip test `tests/tool_grip.luau`) and why the items don't sit upright, and
+   record the cause in the area file.
+2. Grip every tool kind (Piece, Wrap, Side, Morsel, Rice, Spoonful, Glass, Cup, and the SojuBottle and BrownBottle
+   bottles) upright per answer 1, from one grip rule per kind with Kit offsets; no per-item literals.
+3. Scale the held copy by the Kit value (answer 2), keeping its utensil (chopsticks, spoon) at its usual size and the
+   item seated on it; the weld still holds the item firmly in the hand after the scale.
+4. The hotbar picture stays framed on the held model's own pivot (`HotbarItem.frame`, from the hotbar spin fix) and
+   keeps its pose; check it still frames the scaled copy well.
+5. Offline tests: each kind's resting grip is upright with the label facing out, the held copy's size is the table
+   size times the Kit value, and repeated equips leave the grip unchanged.
+6. One short Play check in a test place on a new `playtest` subagent: hold a soju bottle, a beer glass and a piece in
+   chopsticks; each is upright and clearly visible from the default camera; a swig, a sip and a bite tilt then return.
+
+Standing rules: never change `HttpEnabled`, never load code over HTTP; no gate tampering; no `:: any`; no deletes or
+renames under mapped paths, no new symlinks; the name is always MOONLIGHT; no middle dot; Play before main for
+runtime restructures.
