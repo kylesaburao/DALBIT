@@ -552,6 +552,7 @@
   "studio/services/ServerScriptService/DalbitFood/Toast.luau": {"strict": true, "literals": 0, "analyze": 1, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 4},
   "studio/services/ServerScriptService/DalbitFood/ToolActs.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/services/ServerScriptService/DalbitFood/ToolDrop.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
+  "studio/services/ServerScriptService/DalbitFood/ToolFlip.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/services/ServerScriptService/DalbitFood/ToolHold.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/services/ServerScriptService/DalbitFood/ToolServer.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/services/ServerScriptService/DalbitFood/ToolStore.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
