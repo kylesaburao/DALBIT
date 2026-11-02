@@ -384,8 +384,9 @@ end
 local schedule -- ProfileSaves' (below)
 
 -- a held gift whose payment landed (ProfileRules.saved's deliver): the item into its recipient's ledger, if they are
--- still here (their state stays while they leave); else it is lost with a warning
-local function deliverGift(g)
+-- still here (their state stays while they leave); else the gift is cancelled and the giver refunded
+-- (ProfileRules.refund, saved with their next save), with a warning and no toast (they had the MOON)
+local function deliverGift(player: Player, s, g)
 	for target, ts in states do
 		if ts.session == g.recipient then
 			ProfileRules.deliver(ts.session, g.entry)
@@ -397,8 +398,11 @@ local function deliverGift(g)
 			return
 		end
 	end
+	ProfileRules.refund(s.session, g)
+	schedule(player, s, K.SaveDelay)
+	publish(player, s)
 	local item, from = tostring(g.entry.item), tostring(g.entry.from)
-	warn(string.format("DalbitProfile: gift %s from %s paid after its recipient left: not delivered", item, from))
+	warn(string.format("DalbitProfile: gift %s from %s paid after its recipient left: cancelled, refunded", item, from))
 end
 
 -- a landed save's outcome (ProfileSaves): NOT ENOUGH MOON for a refused purchase or gift, the paid gifts delivered
@@ -407,7 +411,7 @@ local function landed(player: Player, s, outcome)
 		toast(player, K.RefusedToast)
 	end
 	for _, g in outcome.deliver do
-		deliverGift(g)
+		deliverGift(player, s, g)
 	end
 end
 
