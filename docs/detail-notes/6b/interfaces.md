@@ -192,9 +192,11 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
 - Act (client -> server): ("toast") only (`Eat.REMOTE_ACT`); the server refuses any other act with no state change (a
   pick, pour, bite, sip or drop is the hand's, C2, or the tools')
 - ToastCue (server -> clients): (cueServerTime, centre Vector3, members {Model}, opts {anim, clink})
-- ToastDone (ServerStorage.DalbitFood, BindableEvent; 6c's earning): (key, players {Player}, count, kind) once per
-  toast at its cue. key is the table's GrillKey (or the opts.key a caller gives Toast.start; nil standing), count is
+- ToastDone (ServerStorage.DalbitFood, BindableEvent; 6c's earning): (key, players {Player}, count, kind, meals) once
+  per toast at its cue. key is the table's GrillKey (or the opts.key a caller gives Toast.start; nil standing), count is
   everyone who clinked, NPCs included, kind is "Toast" unless Toast.start's opts.kind says otherwise (6b2's tower).
+  meals[i] is players[i]'s meal id (FoodMeals.mealIdOf: their meal once a ticket of it is served) or false; the
+  profile pays a toast's MOON only during a meal.
 
 ## Held items (on the character Model)
 - attributes HeldItem (item key), HeldKind ("Glass"|"Bottle"|"Food"|"Card"), SipAt (server time of last sip/bite);

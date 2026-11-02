@@ -197,7 +197,7 @@ local Eat = sibling(MODULE.Eat) :: EatT
 local eatConnected = false
 do
 	local ok, err = pcall(function()
-		Eat.connect(world.remotes, Tables, Setting, notice)
+		Eat.connect(world.remotes, Tables, Setting, notice, meals.mealIdOf)
 	end)
 	eatConnected = ok
 	if not ok then
