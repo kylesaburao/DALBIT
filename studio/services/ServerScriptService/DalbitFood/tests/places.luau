@@ -119,6 +119,27 @@ test("placeSeatOf: a diner's own place; never another diner's held one", functio
 	eq(PlaceRules.placeSeatOf(owners, seat1, nil), seat1, "an empty seat")
 end)
 
+test("blocked: a placeless diner settled on another diner's place, for the note; nobody else", function()
+	local owners = {}
+	local guest, other = { who = "guest" }, { who = "other" }
+	PlaceRules.claim(owners, { [seat1] = player }, 0, holdOf)
+	-- the player away; the guest on seat 1 (the player's held place), the other on seat 3 (free) and claiming it
+	local settled = { [seat1] = guest, [seat3] = other }
+	PlaceRules.claim(owners, settled, 10, holdOf)
+	local out = PlaceRules.blocked(owners, settled)
+	eq(out[guest], seat1, "the guest: seat 1")
+	eq(out[other], nil, "the other has their own place")
+	eq(out[player], nil, "the player is away")
+	-- the player back on seat 2: their own place is elsewhere at the table, so no note for them on any seat
+	out = PlaceRules.blocked(owners, { [seat1] = guest, [seat2] = player })
+	eq(out[player], nil, "the player on seat 2")
+	eq(out[guest], seat1, "the guest still")
+	-- the player's hold over (dropped): the guest is no longer blocked
+	owners[player] = nil
+	out = PlaceRules.blocked(owners, { [seat1] = guest })
+	eq(out[guest], nil, "the hold over")
+end)
+
 test("claim: present diners (just sat, or sliding) hold their place; one off every seat ages", function()
 	local owners = {}
 	PlaceRules.claim(owners, { [seat1] = player, [seat2] = npc }, 0, holdOf)
