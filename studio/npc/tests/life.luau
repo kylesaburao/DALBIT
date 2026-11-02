@@ -1,6 +1,6 @@
 -- Offline tests for the house life's pure parts (phase 6a): HouseRules, the lifts' door and spot formulas (the
 -- pure part of studio/lifts/Lifts.luau), the club's pit spots (ClubSpots), the experienced clubbers' rules (Clubbers,
--- with the sky's NightCount), and the service queue's skip and the servers' job cooldown (Service, Staff). Run from the repo root:
+-- with the sky's NightCount), and the service queue's skip, the servers' job cooldown and its give-up count (Service, Staff). Run from the repo root:
 --     luau studio/npc/tests/life.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. Every expected value
 -- below is worked out by hand from the inputs (the plan numbers are Plan's, typed here as the tests' own), not computed
@@ -766,6 +766,50 @@ test("Staff: a server leaves a job it could not reach to others for JobCooldown,
 	Staff.handle(d, "Arrived", 2, q3, plain)
 	Staff.update(d, q3, 2, plain)
 	eq(d.job, k, "without a cooldown the server retakes it")
+end)
+
+test("Staff: every failed walk on a job counts on it; at JobGiveUp its next taker must reach it", function()
+	local roles = { Order = { Server = true }, Carry = { Server = true } }
+	local cfg = { ActTime = { Order = 6, Carry = 3 }, JobGiveUp = 3, JobRoles = roles }
+	local q = Service.new()
+	local far = Service.post(q, "Order", 1, "Dining", 0)
+	eq(far.fails, 0, "a new job has no failures")
+	eq(Staff.mustReach(far, cfg), false, "a new job is walked as usual")
+	-- three servers fail it in turn: each failure counts, whoever walked
+	for i, name in { "a", "b", "c" } do
+		local s = Staff.newServer(name, { Dining = true }, 0)
+		Staff.update(s, q, i, cfg)
+		eq(s.job, far, name .. " takes it")
+		Staff.handle(s, "Failed", i + 0.5, q, cfg)
+		eq(far.staff, nil, "given back after " .. name .. "'s failure")
+		eq(far.fails, i, "failures after " .. name)
+		eq(Staff.mustReach(far, cfg), i >= 3, "must reach after " .. i .. " failures")
+	end
+	-- the fourth taker is told to reach it (its walk is set onto the table when it gives up) and finishes it
+	local d = Staff.newServer("d", { Dining = true }, 0)
+	Staff.update(d, q, 5, cfg)
+	eq(d.job, far, "d takes it")
+	eq(Staff.mustReach(d.job, cfg), true, "d's walk to it is the reset walk")
+	Staff.handle(d, "Arrived", 6, q, cfg)
+	Staff.update(d, q, 6 + cfg.ActTime.Order, cfg)
+	eq(far.done, true, "the job is finished, not dropped")
+	-- without JobGiveUp in cfg nothing must be reached
+	eq(Staff.mustReach(far, { ActTime = cfg.ActTime, JobRoles = roles }), false, "no JobGiveUp: never")
+end)
+
+test("Staff: of two trays, the one whose table failed counts the failure; the other does not", function()
+	local cfg = { ActTime = { Carry = 3 }, JobGiveUp = 3, JobRoles = { Carry = { Server = true } } }
+	local q = Service.new()
+	local s = Staff.new("s", "Server", { Dining = true }, 0, nil, 2)
+	local a = Service.post(q, "Carry", "t1", "Dining", 0, { ticket = 1 })
+	local b = Service.post(q, "Carry", "t2", "Dining", 0, { ticket = 2 })
+	Staff.update(s, q, 1, cfg)
+	Staff.handle(s, "Arrived", 2, q, cfg)
+	eq(s.job, a)
+	Staff.handle(s, "Failed", 5, q, cfg)
+	eq(a.fails, 1, "the unreachable tray's failure")
+	eq(b.fails, 0, "the other tray is still on its way")
+	eq(s.job, b)
 end)
 
 -- ---------------------------------------------------------------- ClubSpots

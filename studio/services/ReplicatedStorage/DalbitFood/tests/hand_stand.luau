@@ -73,11 +73,11 @@ test("target: empty-handed with the ray on nothing pickable, nothing, whatever s
 	eq(s, nil, "no spot empty-handed")
 end)
 
-test("target: holding a bottle, a glass the ray hits pours; another item under the ray does not", function()
+test("target: holding the water bottle, a glass the ray hits pours; another item under the ray does not", function()
 	local glass = pickable("Glass_1", I.Glass, 0, 0)
-	eq((HandStand.target(I.Bottle, glass, nil, {}, {}, RADIUS)), glass, "the glass under the ray")
+	eq((HandStand.target(I.Water, glass, nil, {}, {}, RADIUS)), glass, "the glass under the ray")
 	local dish = pickable("Dish_1", I.Morsel, 0, 0)
-	eq((HandStand.target(I.Bottle, dish, nil, {}, {}, RADIUS)), nil, "a dish is no pour")
+	eq((HandStand.target(I.Water, dish, nil, {}, {}, RADIUS)), nil, "a dish is no pour")
 	eq((HandStand.target(I.Piece, glass, nil, {}, {}, RADIUS)), nil, "food pours into nothing")
 end)
 
@@ -151,13 +151,11 @@ test("putBack: no free spot that takes it in reach goes back where it came from"
 	)
 end)
 
-test("putBack: a bottle goes back where it came from, never onto a free drink spot", function()
+test("putBack: the water bottle goes back where it came from, never onto a free drink spot", function()
 	local free = { spot("Grill_2/Drink_3", K.Drink, 1, 0) }
-	for _, kind in { I.Bottle, I.Water } do
-		local i = HandStand.putBack({ kind = kind, utensil = U.None }, free, {}, { x = 0, z = 0 }, KEY_OF, ID_OF)
-		eq(i.act, A.Return, kind .. ": back where it came from")
-		eq(i.key, nil, kind .. ": no table key")
-	end
+	local i = HandStand.putBack({ kind = I.Water, utensil = U.None }, free, {}, { x = 0, z = 0 }, KEY_OF, ID_OF)
+	eq(i.act, A.Return, "back where it came from")
+	eq(i.key, nil, "no table key")
 	eq(
 		HandStand.putBack({ kind = I.Glass, utensil = U.None }, free, {}, { x = 0, z = 0 }, KEY_OF, ID_OF).act,
 		A.Place,
