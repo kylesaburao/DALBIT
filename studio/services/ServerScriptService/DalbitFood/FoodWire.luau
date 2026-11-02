@@ -5,7 +5,7 @@
 --   FoodWire.sayOnce(warn) -> Say          say(reason, message): warns the first time a reason comes, then stays quiet
 --       for that reason (the loop's errors use their message as the reason)
 --   FoodWire.poster(bus, say) -> Post   post(kind, key, spot?) -> id?: FoodBus.postJob read at each call (Life sets it
---       after the food server starts), its id as a string; while unset, nil and a warning once
+--       after the food server starts), its id passed on unchanged (a JobId); while unset, nil and a warning once
 --   FoodWire.drinkHooks(d: DrinkDeps) -> Hooks   EatDrinks.Hooks for Eat.drinkHooks:
 --     postJob(kind, key, spot?) -> id?   FoodWire.poster's
 --     noteSpill(char)          the spill on the player's meal (FoodMeals.noteSpill) for a player's character; an NPC's
@@ -25,7 +25,9 @@
 --         d.swap(key) (Grill.swapGrate on that grill at server time, re-encoded) and closes it; true when the grate was
 --         swapped. Another kind is not the grate's (false, quietly); a SwapGrate this did not post, or a grill that is
 --         gone, warns once per reason
--- Types: Say, Post, DrinkDeps, Hooks, StewDeps, GrateDeps, GrateSwap.
+-- A job's id is one type end to end (C6): JobId, Service's job.id (a number), as FoodBus.postJob returns it and
+-- FoodBus.JobDone's { kind, key, spot, id } carries it back (TableJobs.payload); nothing converts it on the way.
+-- Types: Say, JobId, Post, DrinkDeps, Hooks, StewDeps, GrateDeps, GrateSwap.
 local FoodWire = {}
 
 -- a character, a Player or a TableItems entry: Instances, typed as any so the offline luau-analyze reports only real
@@ -53,18 +55,19 @@ function FoodWire.sayOnce(warn: (message: string) -> ()): Say
 	end
 end
 
-export type Post = (kind: string, key: string, spot: string?) -> string?
-export type Bus = { postJob: ((kind: string, key: string, spotId: string?, opts: any) -> any)? } -- FoodBus
+export type JobId = number -- Service's job.id: FoodBus.postJob's return and FoodBus.JobDone's id (C6)
+export type Post = (kind: string, key: string, spot: string?) -> JobId?
+-- FoodBus: its postJob as FoodBus types it
+export type Bus = { postJob: ((kind: string, key: string, spotId: string?, opts: { priority: number? }?) -> JobId?)? }
 
 function FoodWire.poster(bus: Bus, say: Say): Post
-	return function(kind: string, key: string, spot: string?): string?
+	return function(kind: string, key: string, spot: string?): JobId?
 		local post = bus.postJob
 		if post == nil then
 			say(REASON.postJob, "FoodWire: FoodBus.postJob is not set (is Life running?): table jobs are not posted")
 			return nil
 		end
-		local id = post(kind, key, spot, nil)
-		return if id ~= nil then tostring(id) else nil
+		return post(kind, key, spot, nil)
 	end
 end
 
@@ -76,7 +79,7 @@ export type DrinkDeps = {
 	say: Say,
 }
 export type Hooks = {
-	postJob: (kind: string, key: string, spot: string?) -> string?,
+	postJob: Post,
 	noteSpill: (char: Inst) -> (),
 	stewWater: (key: string) -> boolean,
 }
@@ -144,7 +147,7 @@ export type GrateSwap = {
 }
 
 function FoodWire.grateSwap(d: GrateDeps): GrateSwap
-	local open: { [string]: string } = {} -- grill key -> the id of its last posted SwapGrate
+	local open: { [string]: JobId } = {} -- grill key -> the id of its last posted SwapGrate
 	local function due(key: string)
 		local id = d.post(d.kind, key, d.spotId)
 		if id == nil then
@@ -159,7 +162,7 @@ function FoodWire.grateSwap(d: GrateDeps): GrateSwap
 			return false
 		end
 		local key = job.key
-		if type(key) ~= "string" or job.id == nil or open[key] ~= tostring(job.id) then
+		if type(key) ~= "string" or job.id == nil or open[key] ~= job.id then
 			d.say(REASON.grateUnknown, "FoodWire: a SwapGrate finished that was not posted here: no grate swapped")
 			return false
 		end
