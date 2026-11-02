@@ -6,6 +6,7 @@
 -- when a test fails.
 local Eat = require("../Eat")
 local EatFood = require("../EatFood")
+local EatNames = require("../EatNames")
 local Toast = require("../Toast")
 local FoodNotice = require("../FoodNotice")
 local Interact = require("../../../ReplicatedStorage/DalbitFood/Interact")
@@ -563,6 +564,38 @@ test("onAct: listeners hear every act that stands, with the item", function()
 	w.api.sip(me)
 	w.api.sip(me) -- too soon: not heard
 	eq(table.concat(heard, ","), "pick:SOJU,sip:SOJU")
+end)
+
+-- ---------------------------------------------------------------- the Act remote
+local ACT, WHY = EatNames.ACT, EatNames.WHY
+
+test("Act remote: only the toast passes; pick, pour, bite, sip and drop are refused", function()
+	eq(Eat.REMOTE_ACT[ACT.toast] ~= nil, true, "toast")
+	for _, act in { ACT.pick, ACT.pour, ACT.bite, ACT.sip, ACT.drop, "nonsense" } do
+		eq(Eat.REMOTE_ACT[act], nil, act)
+	end
+	local w = newWorld()
+	local me = w.diner("me", true, "T1", 0)
+	eq(Eat.remoteAct(w.api, me, ACT.toast), true)
+	eq(select(2, Eat.remoteAct(w.api, me, 7)), WHY.notRemote, "a non-string act")
+end)
+
+test("Act remote: a pour, sip, bite, drop or pick from a client changes nothing", function()
+	local w = newWorld()
+	local me = w.diner("me", true, "T1", 0)
+	local friend = w.diner("friend", true, "T1", 2)
+	local bottle = w.item("SojuBottle", "Bottle", "T1", 1, { Fill = 1 })
+	local glass = w.item("SojuGlass", "Glass", "T1", 2, { Fill = 0 })
+	w.api.pick(me, bottle)
+	w.advance(1)
+	for _, act in { ACT.pour, ACT.sip, ACT.bite, ACT.drop, ACT.pick } do
+		eq(select(2, Eat.remoteAct(w.api, me, act)), WHY.notRemote, act)
+		w.advance(1)
+	end
+	eq(glass.attrs.Fill, 0, "the glass stays empty")
+	eq(bottle.attrs.Fill, 1, "the bottle keeps its shot")
+	eq(w.api.heldOf(me), EatNames.HELD.Bottle, "the bottle stays in hand")
+	eq(friend.HeldKind, nil, "nothing picked for anyone")
 end)
 
 -- ---------------------------------------------------------------- the toast
