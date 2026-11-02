@@ -39,7 +39,8 @@
 --   openAt(player, key, tables?) -> { player, table, seated }   the open items at the table `key` (MenuData's Open;
 --       brief 22 item 46): what the table holds, the items of every player's orders there still in progress plus the
 --       delivered items on it not yet finished or cleared (TableHolds.count over Tables/<key>'s entries), the player's
---       (their orders, the entries carrying their Owner) and the table's; and its seated diners, at an Open table
+--       (their orders, the entries carrying their Owner) and the table's; and its diners: those seated there and the
+--       players whose place there holds while they are away from it (Setting.placeOf), at an Open table
 --       Kit.Food.Open.CapDiners (so its TABLE cap is one diner's); `tables` caches the table's count per key within
 --       one pass
 --   joined(player)              watches the player's characters' SipAt for the meal's bites and sips
@@ -304,6 +305,18 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		return TableHolds.count(held, player.UserId, holdsCfg)
 	end
 
+	-- the players whose place at the table `key` holds while they are not seated there (standing away within its hold,
+	-- or in another table's chair): diners for its TABLE cap beside the seated ones, a seated owner counted once
+	local function awayAt(key: string): number
+		local n = 0
+		for _, other in Players:GetPlayers() do
+			if Setting.placeOf(other) == key and (world.seatOf(other)) ~= key then
+				n += 1
+			end
+		end
+		return n
+	end
+
 	local function openAt(player: Inst, key: string, tables: { [string]: number }?): Open
 		local heldMine, heldAll = heldAt(player, key)
 		local mine = openItems(player, key) + heldMine
@@ -322,7 +335,7 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		end
 		local seated = if Tables.classOf(key) == Kit.Food.Table.Class.Open
 			then Kit.Food.Open.CapDiners
-			else #world.occupiedSeats(key)
+			else #world.occupiedSeats(key) + awayAt(key)
 		return { player = mine, table = all :: number, seated = seated }
 	end
 
