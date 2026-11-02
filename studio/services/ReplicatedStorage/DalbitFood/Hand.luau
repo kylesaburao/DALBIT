@@ -10,7 +10,8 @@
 --   Hand.ITEM         the kinds a hand can hold (HeldKind's values)
 --   Hand.UTENSIL      the utensils (the Utensil attribute's values); Chopsticks is the resting default
 --   Hand.UTENSIL_FOR  the utensil each item kind is held with (None: the item itself, a glass or bottle)
---   Hand.DRINKS       the item kinds that stay in hand on standing (C3)
+--   Hand.DRINKS       the drink kinds (C3): a glass, a cup, a soju or beer bottle (Bottle: a tool, brief 37 answer 147)
+--                     and the steel water bottle (Water: hand-held, it stays in hand on standing)
 --   Hand.ATTR         the character attributes the server writes (C3: BitesLeft is the bites a held food has left,
 --                     Kit.Food.Eat.Bites at the pick, unset for a drink), HandOn, HandKey (the table the hand is on) and
 --                     HandPause (C2); EntryBitesLeft is a TableItems entry's: the bites a half-eaten food put back on
@@ -39,7 +40,6 @@ export type Act =
 	| "PourEnd"
 	| "Cut"
 	| "Dip"
-	| "Swig"
 	| "Toast"
 	| "Wrap"
 
@@ -86,7 +86,6 @@ Hand.ACT = table.freeze({
 	PourEnd = "PourEnd" :: Act,
 	Cut = "Cut" :: Act,
 	Dip = "Dip" :: Act,
-	Swig = "Swig" :: Act,
 	Toast = "Toast" :: Act,
 	Wrap = "Wrap" :: Act,
 })

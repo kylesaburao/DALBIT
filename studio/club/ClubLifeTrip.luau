@@ -20,7 +20,8 @@
 --       -- inlay is under VipMax), facing the pit, and now and then plays a LoungeMoves gesture (Kit.Npc.Anim); out at
 --       -- the lift it is removed once no player sees it. A lent body goes out only as far as the hand-over point and
 --       -- is given back there (GuestSet.show(star, false)), unanchored, with nothing of the club's left on it. A body
---       -- gone from under it (the house removed a lent one) leaves the booth too
+--       -- gone from under it (the house removed a lent one) leaves the booth too, and when it held the deck Hina
+--       -- takes it (ClubLifeBooth.leave)
 -- Mirror of studio/club/ClubLifeTrip.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -139,14 +140,6 @@ local function gapLegsBut(npc: S.Npc): { D.Leg }
 	return out
 end
 
--- out of the booth's DJs
-local function leaveDjs(booth: number)
-	table.remove(S.djs, booth)
-	if S.primary > booth then
-		S.primary -= 1
-	end
-end
-
 -- the trip's body: a lent one moved into the crowd folder, or a B2B DJ's spawned unseen at the lift; nil when it is no
 -- longer wanted before it could appear, or could not be built (warned by ClubLifeSpots)
 local function bodyFor(key: S.TripKey, route: { D.Point }, start: Vector3, body: S.Npc?): S.Npc?
@@ -245,7 +238,7 @@ local function leaveBooth(t: Trip, booth: number)
 		t.route = B2B.route(Geo.liftFront, t.side, Plan, B)
 		t.pos = #t.route -- it stands at the new side's waiting spot, its route's last point
 	end
-	leaveDjs(booth)
+	Booth.leave(booth)
 	Dj.setRole(npc, LEAVING)
 	npc.model:SetAttribute(CL.DjNext, nil)
 	Booth.markNext()
@@ -331,7 +324,7 @@ local function endTrip(t: Trip, home: Instance?, homeCfg: unknown)
 	local npc = t.npc
 	local booth = table.find(S.djs, npc)
 	if booth ~= nil then
-		leaveDjs(booth)
+		Booth.leave(booth)
 		Booth.markNext()
 	end
 	local k = table.find(S.npcs, npc)

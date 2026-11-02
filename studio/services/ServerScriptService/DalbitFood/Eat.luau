@@ -168,8 +168,9 @@ Eat.CALLS = table.freeze({
 } :: { [string]: boolean })
 
 -- the hand's dispatch (6b3, C2): each Hand.ACT's api call and the shapes of its arguments (EatNames.ARG), which
--- HandServer decodes from Remotes.Hand. Pick, Place, Return and Cut are EatHand's; PourBegin, PourEnd, Swig and Toast
--- EatDrinks'; Dip and Wrap EatFood's. Eat and Feed have no row (brief 37 answers 7, 8): a bite is the tool's Use. A
+-- HandServer decodes from Remotes.Hand. Pick, Place, Return and Cut are EatHand's; PourBegin, PourEnd and Toast
+-- EatDrinks'; Dip and Wrap EatFood's. Eat, Feed and Swig have no row (brief 37 answers 7, 8, 148): a bite, sip or swig
+-- is the tool's Use. A
 -- target is an entry by its table key and id, or a diner's held glass (Hand.TARGET.Held); Wrap's leaf is an entry only
 Eat.HAND = table.freeze({
 	Pick = EatHand.HAND.Pick,
@@ -178,7 +179,6 @@ Eat.HAND = table.freeze({
 	Cut = EatHand.HAND.Cut,
 	PourBegin = { call = "pourBegin", args = { ARG.Target } },
 	PourEnd = { call = "pourEnd", args = {} },
-	Swig = { call = "swig", args = {} },
 	Dip = { call = "dip", args = { ARG.Key, ARG.Name } },
 	Wrap = { call = "wrap", args = { ARG.Entry } },
 	Toast = { call = "toast", args = {} },
@@ -219,7 +219,7 @@ local function toolsOf(
 			takePortion = food.takePortion,
 			scrapped = food.scrapped,
 		},
-		drinks = { sip = drinks.sip, mix = drinks.mix, spillAt = drinks.spillAt },
+		drinks = { sip = drinks.sip, swig = drinks.swig, mix = drinks.mix, spillAt = drinks.spillAt },
 		grill = handRules.grill,
 	})
 end
@@ -298,6 +298,12 @@ function Eat.core(world: any, cfg: any, Interact: any, toast: any, deps: Deps?):
 				return false, GONE
 			end
 			return ok, why
+		end
+		-- a pour heals the hand first too: a bottle tool's record whose Tool is not out never pours (answer 151)
+		local pourBegin = api.pourBegin
+		api.pourBegin = function(char: EatHold.Diner, target: EatHold.Entry): (boolean, string?)
+			tools.heal(char)
+			return pourBegin(char, target)
 		end
 		api.wrap = function(char: EatHold.Diner, leaf: EatHold.Entry): (boolean, string?)
 			local ok, why = food.wrap(char, leaf)

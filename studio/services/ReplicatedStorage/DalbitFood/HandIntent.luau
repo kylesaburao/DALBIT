@@ -2,14 +2,14 @@
 -- HandIntent: the act a click or a tap makes (phase 6b3-A, sub-tasks A2 and A3; contract C2's acts). Pure Luau with no
 -- Roblox API: the hit (what the hand or tap is on) and the held state are passed in, so the offline tests drive it.
 -- The server checks every act; this only picks which one to ask for.
---   Holding something: at your mouth, a bottle is a Swig and anything else Eat; a pourer (HandTarget.POURS) on a glass
--- entry (one standing on the table) or on a diner holding a glass begins a pour (PourBegin; the release is PourEnd);
--- food on another diner feeds them; a Piece or a Wrap on a dipping dish's spot is a Dip; on a spot that takes it, Place
--- (with the landing for an area spot). A drink (Hand.isDrink: a glass or a bottle) onto a spot that takes it but is
--- full (hit.full) is no act and silent: nothing is sent and nothing sounds (brief 37 answer 138); other kinds still
--- send the Place, and the server's Spot refusal ticks. A spot that won't take it, or a diner it can't go to, is no act and
--- the soft tick. A click on nothing (no item, spot or diner, and off every table top) with a bottle in hand takes a swig (Swig, brief 37 answer 136: the
--- head is no target, answer 8, so the mouth hit is set by no client); with anything else it is no act and silent.
+--   Holding something: at your mouth, Eat (the head is no target, brief 37 answer 8, so the mouth hit is set by no
+-- client); the hand-held pourer (HandTarget.POURS: the steel water bottle) on a glass entry (one standing on the table)
+-- or on a diner holding a glass begins a pour (PourBegin; the release is PourEnd); food on another diner feeds them; a
+-- Piece or a Wrap on a dipping dish's spot is a Dip; on a spot that takes it, Place (with the landing for an area spot).
+-- A drink (Hand.isDrink) onto a spot that takes it but is full (hit.full) is no act and silent: nothing is sent and
+-- nothing sounds (answer 138); other kinds still send the Place, and the server's Spot refusal ticks. A spot that won't
+-- take it, or a diner it can't go to, is no act and the soft tick. A click on nothing is no act and silent: a soju or
+-- beer bottle's swig is its tool's (ToolIntent, answers 147, 148).
 -- Empty-handed: holding the scissors, a grill piece is cut where the
 -- hand is (Cut); a leaf on your own plate folds into a Wrap; any other pickable is a Pick; nothing is nothing.
 -- A right click (Return) sends the held item, or the scissors, back.
@@ -37,8 +37,7 @@ export type HeldState = { kind: string?, utensil: string? }
 
 -- What the hand or the tap is on. diner is another diner's character (any: a Model on the client); dinerGlass is true
 -- when that diner holds a glass; glass is true when the pickable is a glass entry; cut is 0..1 along a grill piece;
--- onTable is true when the cursor is over a table top the hand uses (its bare top included); full is true when the spot
--- has no room left (Spots.room on what stands there).
+-- full is true when the spot has no room left (Spots.room on what stands there).
 export type Hit = {
 	key: string?,
 	item: HandTarget.Pickable?,
@@ -46,7 +45,6 @@ export type Hit = {
 	spot: Spots.Spot?,
 	at: Spots.Point?,
 	mouth: boolean,
-	onTable: boolean,
 	full: boolean,
 	diner: any?,
 	dinerName: string?,
@@ -80,12 +78,12 @@ local POURS = HandTarget.POURS
 local DIPS = table.freeze({ [I.Piece] = true, [I.Wrap] = true } :: { [string]: boolean })
 
 function HandIntent.emptyHit(): Hit
-	return { glass = false, mouth = false, onTable = false, full = false, dinerGlass = false, cut = 0.5 }
+	return { glass = false, mouth = false, full = false, dinerGlass = false, cut = 0.5 }
 end
 
 local function holding(kind: string, hit: Hit): Intent
 	if hit.mouth then
-		return act(if kind == I.Bottle then A.Swig else A.Eat)
+		return act(A.Eat)
 	end
 	if POURS[kind] == true then
 		local item = hit.item
@@ -120,11 +118,6 @@ local function holding(kind: string, hit: Hit): Intent
 			i.at = hit.at
 		end
 		return i
-	end
-	local something = spot ~= nil or hit.diner ~= nil or hit.item ~= nil or hit.onTable
-	-- a bottle on nothing: a swig (answer 136)
-	if kind == I.Bottle and not something then
-		return act(A.Swig)
 	end
 	-- the tick only for something there that refused it; a click on nothing is silent
 	return none(spot ~= nil or hit.diner ~= nil)

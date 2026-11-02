@@ -21,7 +21,12 @@
 --       -- sidestepping along the back line while the outgoing one steps back further, to the lane, and goes along that
 --       -- to the spot it left. The event ending under it stops it where it is (eventEnded takes over). The outgoing DJ
 --       -- says its set's end line as it steps back (ClubLifeSpeech.setEnd), unless it is the guest DJ (ClubLifeGuest
---       -- says the guest's at its hand-back)
+--       -- says the guest's at its hand-back). With no DJ at the deck (S.primary past S.djs) it hands nothing, warned
+--       -- once; when the incoming DJ leaves the booth during it, the primary stays as it is (warned once)
+--   ClubLifeBooth.leave(booth)
+--       -- S.djs[booth] leaves the booth (B2B.leave): S.primary follows the list; when it was the primary (a lent body
+--       -- the house took back mid-set), the DJ a handover under way is taking the deck to is primary, else Hina, at
+--       -- once, walking from where she stands to the deck
 --   ClubLifeBooth.eventEnded()
 --       -- the event ends (B2B.primaryFor, B2B.eventOff): Hina is primary at once, whatever the rotation was, unless a
 --       -- guest DJ holds the deck for its set (it keeps it, and Hina hypes); any handover under way stops where it is;
@@ -90,6 +95,12 @@ end
 
 function ClubLifeBooth.handover(to: number)
 	local inc, out = S.djs[to], S.djs[S.primary]
+	if out == nil then
+		if Rules.firstTime(S.warned, N.Warn.NoDeckHolder) then
+			warn("ClubLifeBooth: no DJ at the deck (primary " .. S.primary .. " of " .. #S.djs .. "); no handover")
+		end
+		return
+	end
 	if inc == nil or inc == out then
 		return
 	end
@@ -134,9 +145,15 @@ function ClubLifeBooth.handover(to: number)
 			return
 		end
 	end
-	Dj.setRole(inc, PRIMARY)
-	Dj.setRole(out, HYPE)
-	S.primary = to
+	-- by the DJ, not the index: a DJ may have left the booth during the walks (ClubLifeBooth.leave)
+	local at = table.find(S.djs, inc)
+	if at ~= nil then
+		Dj.setRole(inc, PRIMARY)
+		Dj.setRole(out, HYPE)
+		S.primary = at
+	elseif Rules.firstTime(S.warned, N.Warn.IncomingGone) then
+		warn("ClubLifeBooth: the incoming DJ left the booth during a handover; the deck stays with its holder")
+	end
 	ClubLifeBooth.markNext()
 end
 
@@ -178,6 +195,39 @@ local function clearDeck(slots: { Rules.Slot }, after: { Rules.Slot }, lead: S.N
 	return clear
 end
 
+-- the lead (the new primary, its slot the deck) to the deck from where it stands, after wait seconds (the deck's holder
+-- clear of it), or idle there when it is on it
+local function leadToDeck(lead: S.Npc, wait: number)
+	local at = feetPlan(lead)
+	if math.abs(at[1] - B.Deck[1]) + math.abs(at[2] - B.Deck[2]) > 0 then
+		lead.moving = true
+		task.wait(wait)
+		Dj.djWalk(lead, { djSpot(at), djSpot(B.Deck) }, boothFacing)
+	else
+		standStill(lead)
+	end
+end
+
+function ClubLifeBooth.leave(booth: number)
+	local slots: { Rules.Slot } = {}
+	for i, d in S.djs do
+		slots[i] = d.slot
+	end
+	local held = booth == S.primary
+	local after, primary = B2B.leave(slots, S.primary, booth, DECK)
+	table.remove(S.djs, booth)
+	S.primary = primary
+	local lead = S.djs[primary]
+	if not held or lead == nil or lead.slot == DECK then
+		return -- the primary stays, or a handover under way already walks the new one to the deck
+	end
+	-- the deck's holder gone: nobody to clear the deck, so the new primary walks to it at once
+	Dj.cancelWalk(lead)
+	lead.slot = after[primary]
+	Dj.setRole(lead, PRIMARY)
+	task.spawn(leadToDeck, lead, 0)
+end
+
 function ClubLifeBooth.eventEnded()
 	if #S.djs == 0 then
 		return
@@ -198,14 +248,7 @@ function ClubLifeBooth.eventEnded()
 	local clear = clearDeck(slots, after, lead)
 	ClubLifeBooth.markNext()
 	lead.slot = DECK
-	local at = feetPlan(lead)
-	if math.abs(at[1] - B.Deck[1]) + math.abs(at[2] - B.Deck[2]) > 0 then
-		lead.moving = true
-		task.wait(clear)
-		Dj.djWalk(lead, { djSpot(at), djSpot(B.Deck) }, boothFacing)
-	else
-		standStill(lead)
-	end
+	leadToDeck(lead, clear)
 end
 
 return table.freeze(ClubLifeBooth)

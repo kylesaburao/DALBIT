@@ -1386,8 +1386,10 @@ Kit.Atmosphere.Staff = {
 	                                                 -- applied waits and is applied when the gap ends, a newer repeat
 	                                                 -- replacing the waiting one, so a spammed chip can't thrash the
 	                                                 -- cycle; different controls never wait on each other
-	retry = 30,                                      -- seconds between a joining player's group checks while the
-	                                                 -- group service fails
+	retry = 30,                                      -- seconds between one player's group checks while the group
+	                                                 -- service fails: at join, and for their requests (SkyStaff
+	                                                 -- keeps a failed check's time and asks again only after this)
+	-- requestGap (set with Kit.Lifts below) and valueMax (set with Banner below): SkySync.Request's limits
 }
 
 -- The sky panel (SkyPanel, staff only), published on SkySync as the Panel Configuration. Its look is the house UI
@@ -1467,6 +1469,10 @@ Kit.Atmosphere.Banner = {
 	                                    -- round end and ChipPaddingX more
 	MaxWidth = 0.8,     -- the strip's width at most, a share of the screen's: one line, never wrapped
 }
+-- the longest value a staff request (SkySync.Request) may carry, in bytes, checked before the server reads it: the
+-- longest legal banner at UTF-8's longest encoding of a character (4 bytes, the encoding's limit, not a choice), so
+-- every value the panel or a chat command can send fits; the longer is refused unread
+Kit.Atmosphere.Staff.valueMax = 4 * Kit.Atmosphere.Banner.Max
 -- The staff's event mode (phase 5q, brief 18 §1 item 3, §5 items 1 and 3): one button or /event. On, the server keeps
 -- what is in force (the sky cue, the Party zones' playlists, the crowd level, the club's Event attribute) and sets
 -- the sky to `sky`, those zones to Kit.Sound.Party, the crowd to `crowd` and the club's Event true (b4's dancers);
@@ -6501,12 +6507,17 @@ Kit.Emotes = {
 	RemoteSolo = "Solo",
 	RemoteStop = "Stop",
 	RemoteSticks = "Sticks",
+	-- SticksGap: seconds a player's glowsticks toggles on are apart at least, and the most often the sticks in their
+	-- hands are put on or taken off as their hotbar Tool goes in and out of the hand (each flip makes or destroys the
+	-- welded stick parts every client sees); the latest state applies once the gap has passed
+	SticksGap = 0.5,
 	-- the wheel's emotes and the food hand (brief 37 answers 22, 87, 88): Emote (client to server: the emote now playing,
 	-- a List slice's key or default emote, or nil when none), so the server sets Kit.Food.Tools.StowFoodAttribute while
 	-- an emote or a dance plays; Cheers (client to server: the wheel picked CheersEmote, the Kit.Profile.Emotes key of
 	-- CHEERS TO ALL; server to client: EmoteNames.Cheers' Glass, the real glass raised through the food's toast, or
-	-- Empty, the client plays the emote as it is). ReportGap: seconds a player's Emote starts, and their Cheers asks,
-	-- are apart at least
+	-- Empty, the client plays the emote as it is). ReportGap: seconds a player's Emote starts, their Cheers asks and the
+	-- Playing reports of a dance the server applies are apart at least (a dance reported within it applies when it ends,
+	-- the latest one; a report of no dance always goes through at once)
 	RemoteEmote = "Emote",
 	RemoteCheers = "Cheers",
 	CheersEmote = "CheersToAll",
@@ -7675,6 +7686,10 @@ end
 -- the staff signal and the request remote, for the panel's client (Kit.Atmosphere.Staff)
 Kit.Atmosphere.Panel.StaffAttribute = Kit.Atmosphere.Staff.attribute
 Kit.Atmosphere.Panel.Remote = Kit.Atmosphere.Staff.remote
+-- the seconds between one player's staff requests of one kind (SkySync.Request's attribute) at least, through
+-- DalbitShared.Limiter before the staff check: the lifts' tap floor, under the shortest gap between a person's
+-- deliberate taps, so only scripted spam meets it (a nearer one is dropped); Staff.gap is the press's own pace above it
+Kit.Atmosphere.Staff.requestGap = Kit.Lifts.RequestGap
 -- the cab's ceiling light, on its Glow diffuser: Brightness 1.5, so the cab reads as a lit box against the dim lift
 -- hall it opens onto (Kit.LiftHall); Range 24, twice the cab's height (CarH), puts the cab floor well
 -- inside the light's falloff; shadows on (Kit.light's default). Its colour is the displays' cool white
@@ -8363,6 +8378,7 @@ Kit.Profile = {
 	ToastWords = { Welcome = "WELCOME", Meal = "MEAL", Toast = "TOAST", Job = "JOB", Shift = "SHIFT", Visit = "VISIT",
 		Daily = "DAILY", Celeb = "STAR MET", Umbra = "UMBRA FOUND", Chef = "CHEF", Spill = "SPILL" },
 	GiftToast = "GIFT FROM %s",
+	RefusedToast = "NOT ENOUGH MOON", -- a purchase or gift the stored balance refused at the save (review F3-03)
 	-- the table flair slots (Catalogue) by builder1's Setting.equip keys, which are TableDetail.flair's slots: the four
 	-- sent to the table setting
 	Flair = { CHOPSTICKS = "Chopsticks", CUP = "Cup", PLATE = "Plate", TONGS = "Tongs" },
@@ -9456,6 +9472,10 @@ Kit.Npc.Errands = {
 -- a server passes over a job it could not reach for this long, leaving it to the others, so one unreachable table
 -- does not hold the newer jobs back (seconds)
 Kit.Npc.JobCooldown = 30
+-- the failed walks a job may have, by any servers, before it must be reached (Staff.mustReach): its next taker's walk
+-- that gives up too sets the server onto the place, as a rider off its post's floor is, so a table no walk reaches is
+-- still served (a few tries, each passed over for JobCooldown by the server that failed it)
+Kit.Npc.JobGiveUp = 3
 -- the time an arriving party's deadline allows for its walk from the lift (ArriveLimit; Lifts.OpenHold outlasts it),
 -- seconds: the lobby to the host desk is a short walk, so this leaves room for a crowd. A walk is never cut short for
 -- it; only the party's deadline counts it
@@ -11912,8 +11932,9 @@ Kit.Food.Tools = table.freeze({
 	-- a use's gesture on the player's own screen at once (answers 5, 28, 82, 84; ReplicatedStorage.DalbitFood.ToolAnim):
 	-- Kit.Npc.Anim keys, upper body only, so a seated player plays it as one on foot does (answers 59, 101): the bite
 	-- and the sip the diners' own (Kit.Food.Eat.Anims), a burnt piece the burnt-piece reaction; played at UsePriority,
-	-- above the hold pose. The bottle's swig and the toast's raise have LEFT-HANDED ones; the swig is the server's (the
-	-- hand's Swig), and the raise plays at a house toast's cue on each player's own client (FoodClient, ToolAnim.raisesOwn)
+	-- above the hold pose. The bottle's swig and the toast's raise have LEFT-HANDED ones; the swig is the bottle tool's
+	-- use animation (brief 37 answers 147 to 153), and the raise plays at a house toast's cue on each player's own client
+	-- (FoodClient, ToolAnim.raisesOwn)
 	UseAnims = table.freeze({
 		Bite = Kit.Food.Eat.Anims.bite,
 		Sip = Kit.Food.Eat.Anims.sip,
@@ -13402,6 +13423,9 @@ do
 		screens = "WestRoom" .. w .. "_Screens", out = { 1, 0 } })
 	P.RoomFloor = { Plan.Z_LOWER, Plan.Z_MAIN } -- plan z: a room's grill stands at or over the lower floor, under the main
 end
+-- seconds between one player's Party messages of a verb (HostDesk's shared limiter, each verb on its own): one a desk
+-- pass. Runtime only: no Build constructor reads it.
+Kit.Party.RequestGap = Kit.Party.Tick
 -- The booking trail (brief 38, the user's answers 1-3): brass chevrons on the floor from each booking party member's
 -- feet to their booked room, flowing toward it in a slow wave (held still under REDUCE MOTION), redrawn as they walk or
 -- stray, ended when they sit in the room, on RELEASE, CHECK or leaving, hidden off the floors it runs over and in photo
@@ -13517,6 +13541,8 @@ Kit.Updraft = {
 	NetLatency = 0.5,         -- s: a round trip's allowance before the server sets down a body still in the net, and
 	                          -- past the end of its gust's carry: the server never sets down a body its client still
 	                          -- carries
+	RowSlack = 4,             -- studs: how far from a set-down row (ReturnInset in, on the floor) the server's scan
+	                          -- still sees a body set down there: a running step between the set-down and that scan
 	-- the gust's sound (the user: "a rising wind gust ... 3D on the player ... once per carry"): a library sound
 	-- already in the place, the portal's gusts (Kit.Sound.Assets.Gusts), as a one-shot rising in over the lift and
 	-- fading over the set-down. An AudioPlayer in a character is the Mixer's Effects group (section 29).
@@ -13560,6 +13586,10 @@ do
 	U.NetRiseMax = U.GustReach / U.NetSpeed
 	-- the server sets down a body still in the net once the client's gust would have lifted it out, plus a round trip
 	U.NetGrace = U.NetRiseMax + U.NetLatency
+	-- a client's GustRequest: at most one a Direct gust's length (UpdraftRules.gust) per player (DalbitShared.Limiter),
+	-- and heard only when a scan saw the body out past a guard within a scan and a round trip before it
+	U.GustRequestGap = U.OutTime + U.BackTime
+	U.SetDownWindow = U.Scan + U.NetLatency
 end
 
 return Kit

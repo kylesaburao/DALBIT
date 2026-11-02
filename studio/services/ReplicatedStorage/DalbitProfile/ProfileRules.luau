@@ -352,7 +352,7 @@ function ProfileRules.merge(stored, ledger, R, staff: boolean?)
 			continue
 		end
 		earned += points
-		balance += points - price
+		balance += points - price + (e.refund or 0) -- a refund gives MOON back without earning it
 		if e.item then
 			out.owned[e.item] = true
 			out.gifts[e.item] = e.from
@@ -399,8 +399,8 @@ function ProfileRules.session(id: string, stored, loaded: boolean)
 		stored = stored,
 		ledger = { loaded = loaded, entries = {}, equips = {} },
 		-- this session's memory, never stored: each seat's last sitting ({ left, granted }), the meals (by meal id)
-		-- that earned a toast, the shift on, the entry count for grant ids
-		memory = { seats = {}, toasted = {}, shift = nil, seq = 0 },
+		-- that earned a toast, the shift on, the entry count for grant ids, the gifts held for their payment (gift)
+		memory = { seats = {}, toasted = {}, shift = nil, seq = 0, gifts = {} },
 	}
 end
 
@@ -415,12 +415,30 @@ end
 -- stay (the latest still holds). The store is known from then on, so a background load stops; a failed-load session's
 -- save onto a store that held nothing grants the welcome there. The save's transform is
 -- function(old) return encode(merge(decode(old, R), ledger, R), R) end, safe to run more than once: merge changes
--- neither its arguments.
-function ProfileRules.saved(session, stored, covered: number)
+-- neither its arguments. `refused` is merge's third value. Returns what the save settled (review F3-03, the user's
+-- answer): { notEnough = a purchase or a gift's payment was refused (the server toasts Kit.Profile.RefusedToast),
+-- deliver = the held gifts whose payment landed (each { recipient, entry }: the server hands the entry to the
+-- recipient, deliver), cancelled = the held gifts whose payment was refused (the recipient gets nothing) }.
+function ProfileRules.saved(session, stored, covered: number, refused)
 	local entries = session.ledger.entries
+	local outcome = { notEnough = false, deliver = {}, cancelled = {} }
+	local refusedIds = {}
+	for _, e in refused or {} do
+		refusedIds[e.id] = true
+		outcome.notEnough = true
+	end
+	local held = session.memory.gifts
+	for i = 1, covered do
+		local g = held[entries[i].id]
+		if g ~= nil then
+			held[entries[i].id] = nil
+			table.insert(if refusedIds[entries[i].id] then outcome.cancelled else outcome.deliver, g)
+		end
+	end
 	session.ledger.entries = table.move(entries, covered + 1, #entries, 1, {})
 	session.stored = stored
 	session.ledger.loaded = true
+	return outcome
 end
 
 -- What the player has now (merge's values): the ledger merged onto the stored value, and whether that shows the
@@ -733,8 +751,12 @@ function ProfileRules.buy(session, id: string, now: number, R)
 end
 
 -- GIFT (decision 28): the sender pays; the item lands in the recipient's ledger with the sender's name (the ribbon);
--- never to oneself, never an item the recipient owns. Returns (true, the sender's entry, the recipient's entry).
-function ProfileRules.gift(sender, recipient, id: string, fromName: string, now: number, R)
+-- never to oneself, never an item the recipient owns. With `hold` (the server has a store) and a sender whose load
+-- succeeded, the recipient's entry is held in the sender's memory until the payment's save settles (saved): delivered
+-- when the payment lands, cancelled when the stored balance refuses it (review F3-03, the user's answer: a refused
+-- gift is cancelled, no payment and no item). Otherwise (no store, or a failed load, whose payment merge never
+-- refuses) it lands at once. Returns (true, the sender's entry, the recipient's entry, whether it is held).
+function ProfileRules.gift(sender, recipient, id: string, fromName: string, now: number, R, hold: boolean?)
 	if sender == recipient then
 		return false, "self"
 	end
@@ -751,8 +773,25 @@ function ProfileRules.gift(sender, recipient, id: string, fromName: string, now:
 	local blind = not sender.ledger.loaded -- paid while the sender's load had failed: merge keeps it (b25-15)
 	local _, paid =
 		add(sender, { id = newId(sender, "gave"), kind = "Gift", price = item.price, gave = id, blind = blind })
-	local _, got = add(recipient, { id = newId(recipient, "gift"), kind = "Gifted", item = id, from = fromName })
-	return true, paid, got
+	local got = { id = newId(recipient, "gift"), kind = "Gifted", item = id, from = fromName }
+	if hold == true and not blind then
+		sender.memory.gifts[paid.id] = { recipient = recipient, entry = got, price = item.price }
+		return true, paid, got, true
+	end
+	add(recipient, got)
+	return true, paid, got, false
+end
+
+-- a held gift whose payment landed (saved's deliver): its entry into the recipient's ledger
+function ProfileRules.deliver(recipient, entry)
+	return add(recipient, entry)
+end
+
+-- A held gift whose payment landed after its recipient left (the user: the gift is cancelled): the payment comes
+-- back to the giver as a ledger entry of its own, `refund` MOON added to the balance and not to `earned`, counted once
+-- by its grant id like any entry. `g` is saved's deliver record.
+function ProfileRules.refund(sender, g)
+	return add(sender, { id = newId(sender, "refund"), kind = "Refund", refund = g.price })
 end
 
 -- EQUIP (decision 26): a usable item (usable: owned, or sold in the shop for a STAFF player, `staff`) in its own
