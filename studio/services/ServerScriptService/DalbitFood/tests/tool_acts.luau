@@ -798,6 +798,84 @@ test("switching LEFT-HANDED with no tool out does nothing", function()
 	eq(#w.warnings, warned, "not warned")
 end)
 
+-- the hold pose and the copy's weld as the hand's state says: on, the right side's, with that carried item gripped
+local function holding(w, me, c, what: string)
+	eq(carried(w, me), c, what .. ": out")
+	eq(me.gripped, c, what .. ": gripped")
+	eq(me.weld, SIDE.Right, what .. ": the weld at the right hand")
+	eq(me.pose, true, what .. ": the pose on")
+	eq(me.poseSide, SIDE.Right, what .. ": the right pose playing")
+end
+
+-- two glasses carried, the beer's Tool out (each picked by hand, the soju's put away by the second pick)
+local function twoGlasses(w, me)
+	local soju = w.entry("SojuGlass", "Glass", { FoodItem = "Soju", Fill = 1 })
+	eq(w.api.handPick(me, KEY, soju.Name), true)
+	local a = carried(w, me)
+	w.clock += 1
+	local beer = w.entry("SojuGlass", "Glass", { FoodItem = "Beer", Fill = 1 })
+	eq(w.api.handPick(me, KEY, beer.Name), true)
+	local b = carried(w, me)
+	assert(a ~= nil and b ~= nil and a ~= b, "two carried glasses")
+	return a, b
+end
+
+-- one Tool replacing another (Remotes.Tools Equip: Humanoid:EquipTool): the old Tool's Unequipped and the new one's
+-- Equipped, in either order
+local function switch(w, me, from, to, newFirst: boolean)
+	local tools = toolsOf(w)
+	me.equipped = to.tool -- the stand-in world's equip: the new Tool out on the character
+	if newFirst then
+		tools.equip(me, to.tool)
+		tools.unequip(me, from.tool)
+	else
+		tools.unequip(me, from.tool)
+		tools.equip(me, to.tool)
+	end
+end
+
+test("switching one Tool to another, either event order, keeps the pose on and the copy gripped for it", function()
+	for _, newFirst in { true, false } do
+		local w = newWorld()
+		local me = player("a")
+		local a, b = twoGlasses(w, me)
+		local order = if newFirst then "new first" else "old first"
+		holding(w, me, b, "the second pick (" .. order .. ")")
+		switch(w, me, b, a, newFirst)
+		holding(w, me, a, "switched to the first (" .. order .. ")")
+		switch(w, me, a, b, newFirst)
+		holding(w, me, b, "and back (" .. order .. ")")
+		toolsOf(w).unequip(me, b.tool)
+		eq(carried(w, me), nil, "none out")
+		eq(me.pose, false, "unequipped: the pose off")
+		eq(me.poseSide, nil, "no pose playing")
+		eq(me.weld, nil, "no weld")
+	end
+end)
+
+test("a hand pickup with a Tool out, its Tools' events after in either order, keeps the pose on", function()
+	for _, newFirst in { true, false } do
+		local w = newWorld()
+		local me = player("a")
+		local a, b = twoGlasses(w, me)
+		local tools = toolsOf(w)
+		-- the put away soju's Unequipped and the new beer Tool's Equipped reach the server after the pick
+		if newFirst then
+			tools.equip(me, b.tool)
+			tools.unequip(me, a.tool)
+		else
+			tools.unequip(me, a.tool)
+			tools.equip(me, b.tool)
+		end
+		holding(w, me, b, "the beer picked (" .. (if newFirst then "new first" else "old first") .. ")")
+		switch(w, me, b, a, newFirst)
+		holding(w, me, a, "switched back to the soju")
+		tools.unequip(me, a.tool)
+		eq(me.pose, false, "unequipped: the pose off")
+		eq(me.weld, nil, "no weld")
+	end
+end)
+
 test("Eat and Feed are no hand rows (answers 7, 8): Remotes.Hand refuses them", function()
 	eq(Eat.HAND[Hand.ACT.Eat], nil)
 	eq(Eat.HAND[Hand.ACT.Feed], nil)

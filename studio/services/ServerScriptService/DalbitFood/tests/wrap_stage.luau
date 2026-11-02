@@ -1,6 +1,7 @@
 -- The new-wrapper stand-ins the tools' Roblox-side offline tests share (tool_grip, tool_pose): Instance, CFrame,
--- Vector3, typeof and a module loader, for a server module's source loaded on them (as studio/club/tests/djgear.luau
--- loads Club). Not a suite itself (no run line); each test file requires it.
+-- Vector3, typeof, fadeOut (an Animator's stopped tracks done fading) and a module loader, for a server module's source
+-- loaded on them (as studio/club/tests/djgear.luau loads Club). Not a suite itself (no run line); each test file
+-- requires it.
 --   Every stand-in Instance is one record behind any number of wrappers: each read of an Instance (a child, a parent,
 -- a part, a playing track) hands out a new wrapper, as Roblox does once the old wrapper has been collected. So a table
 -- keyed by a wrapper misses on the next read, and only what lives on the Instance itself (its attributes, its
@@ -174,11 +175,14 @@ end
 function methods.Destroy(self)
 	wrap(unwrap(self)).Parent = nil
 end
--- an Animator's: a loaded track (its Animation the record of the one passed), the tracks playing; a track's Play, Stop
+-- an Animator's: a loaded track (its Animation the record of the one passed), the tracks playing; a track's Play and
+-- Stop. As on Roblox, a stopped track fades out: Stop sets its WeightTarget to 0 and it stays listed as playing until
+-- the fade ends (Stage.fadeOut, time passing)
 function methods.LoadAnimation(self, animation)
 	local track = record("AnimationTrack")
 	track.Animation = unwrap(animation)
 	track.IsPlaying = false
+	track.WeightTarget = 0
 	table.insert(unwrap(self).tracks, track)
 	return wrap(track)
 end
@@ -192,10 +196,21 @@ function methods.GetPlayingAnimationTracks(self)
 	return out
 end
 function methods.Play(self)
-	unwrap(self).IsPlaying = true
+	local track = unwrap(self)
+	track.IsPlaying = true
+	track.WeightTarget = 1
 end
 function methods.Stop(self)
-	unwrap(self).IsPlaying = false
+	unwrap(self).WeightTarget = 0
+end
+
+-- time passing on an Animator: every stopped track's fade ends, and it no longer plays
+local function fadeOut(animator)
+	for _, t in unwrap(animator).tracks do
+		if t.WeightTarget <= 0 then
+			t.IsPlaying = false
+		end
+	end
 end
 
 local Meta = {}
@@ -280,5 +295,6 @@ Stage.Instance = Instance
 Stage.typeof = typeof
 Stage.unwrap = unwrap
 Stage.again = again
+Stage.fadeOut = fadeOut
 Stage.load = load
 return Stage
