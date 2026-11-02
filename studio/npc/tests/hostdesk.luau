@@ -9,6 +9,8 @@ local Claims = require("../Claims")
 local SeatGroups = require("../SeatGroups")
 local Seating = require("../Seating")
 local SeatPrompt = require("../SeatPrompt")
+local Limiter = require("../../services/ReplicatedStorage/DalbitShared/Limiter")
+local SayOnce = require("../../services/ReplicatedStorage/DalbitShared/SayOnce")
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -55,8 +57,17 @@ local function same(actual, expected, what: string?)
 end
 
 -- the test's own values (Kit.Party's names), so a Kit tune does not move them
-local CFG = { Window = 20, MinGroup = 2, ArriveTimeout = 120, RequestTimeout = 180, InviteGap = 5, LeadRise = 10,
-	PlayerNear = 6, FreeTablesFloor = 2, SeatSlack = 0 }
+local CFG = {
+	Window = 20,
+	MinGroup = 2,
+	ArriveTimeout = 120,
+	RequestTimeout = 180,
+	InviteGap = 5,
+	LeadRise = 10,
+	PlayerNear = 6,
+	FreeTablesFloor = 2,
+	SeatSlack = 0,
+}
 
 local function friendsOf(pairs: { { string } })
 	local set = {}
@@ -85,8 +96,10 @@ end)
 test("groups: a shared Roblox party is one group whatever their arrival times", function()
 	-- A and C share party p (100 s apart, past the window); B has none; D is alone in q: one group {A, C}
 	local g = HostRules.groups({
-		{ id = "A", party = "p", at = 0 }, { id = "B", party = "", at = 1 },
-		{ id = "C", party = "p", at = 100 }, { id = "D", party = "q", at = 2 },
+		{ id = "A", party = "p", at = 0 },
+		{ id = "B", party = "", at = 1 },
+		{ id = "C", party = "p", at = 100 },
+		{ id = "D", party = "q", at = 2 },
 	}, NOBODY, CFG)
 	same(g, { { "A", "C" } })
 end)
@@ -95,7 +108,10 @@ test("groups: friends within the window are a group; at the window's edge too; p
 	-- A-B 20 apart (= Window: linked), C-D 21 apart (not linked)
 	local f = friendsOf({ { "A", "B" }, { "C", "D" } })
 	local g = HostRules.groups({
-		{ id = "A", at = 0 }, { id = "B", at = 20 }, { id = "C", at = 50 }, { id = "D", at = 71 },
+		{ id = "A", at = 0 },
+		{ id = "B", at = 20 },
+		{ id = "C", at = 50 },
+		{ id = "D", at = 71 },
 	}, f, CFG)
 	same(g, { { "A", "B" } })
 end)
@@ -110,8 +126,12 @@ test("groups: a chain of links is one group, in entry order; a party joins a fri
 	-- D shares party p with C, so D joins it: {A, B, C, D}; E-F friends 5 apart: a second group
 	local f = friendsOf({ { "A", "B" }, { "B", "C" }, { "E", "F" } })
 	local g = HostRules.groups({
-		{ id = "A", at = 0 }, { id = "B", at = 15 }, { id = "E", at = 200 }, { id = "C", party = "p", at = 30 },
-		{ id = "F", at = 205 }, { id = "D", party = "p", at = 500 },
+		{ id = "A", at = 0 },
+		{ id = "B", at = 15 },
+		{ id = "E", at = 200 },
+		{ id = "C", party = "p", at = 30 },
+		{ id = "F", at = 205 },
+		{ id = "D", party = "p", at = 500 },
 	}, f, CFG)
 	same(g, { { "A", "B", "C", "D" }, { "E", "F" } })
 end)
@@ -138,7 +158,9 @@ end
 test("freeTables: free, big enough, fewest spare seats first, then by key", function()
 	-- size 3: T2 (2 seats) too small; T4a, T4b (4 seats, 1 spare) before T6 (3 spare); T4a before T4b by key
 	local t = {
-		{ key = "T6", seats = seats(6) }, { key = "T4b", seats = seats(4) }, { key = "T2", seats = seats(2) },
+		{ key = "T6", seats = seats(6) },
+		{ key = "T4b", seats = seats(4) },
+		{ key = "T2", seats = seats(2) },
 		{ key = "T4a", seats = seats(4) },
 	}
 	same(HostRules.fits(t, 3), { "T4a", "T4b", "T6" })
@@ -146,23 +168,27 @@ test("freeTables: free, big enough, fewest spare seats first, then by key", func
 	same(HostRules.fits(t, 7), {})
 end)
 
-test("freeTables: an NPC-held, booked, player-held, occupied or disabled seat, or a held place, takes the table out", function()
-	local npc, booking = { party = true }, HostRules.hold("Book", { room = "North1" })
-	local t = {
-		{ key = "A", seats = seats(4, { [2] = { owner = npc } }) },     -- an NPC party holds a seat
-		{ key = "B", seats = seats(4, { [1] = { owner = booking } }) }, -- booked
-		{ key = "C", seats = seats(4, { [3] = { occupied = true } }) }, -- someone sits there
-		{ key = "D", seats = seats(4, { [4] = { disabled = true } }) },
-		{ key = "E", seats = seats(4), held = true },                   -- a player's place is held there, away
-		{ key = "F", seats = seats(4) },                                -- free
-		{ key = "G", seats = {} },                                      -- no seats
-	}
-	same(HostRules.fits(t, 2), { "F" })
-end)
+test(
+	"freeTables: an NPC-held, booked, player-held, occupied or disabled seat, or a held place, takes the table out",
+	function()
+		local npc, booking = { party = true }, HostRules.hold("Book", { room = "North1" })
+		local t = {
+			{ key = "A", seats = seats(4, { [2] = { owner = npc } }) }, -- an NPC party holds a seat
+			{ key = "B", seats = seats(4, { [1] = { owner = booking } }) }, -- booked
+			{ key = "C", seats = seats(4, { [3] = { occupied = true } }) }, -- someone sits there
+			{ key = "D", seats = seats(4, { [4] = { disabled = true } }) },
+			{ key = "E", seats = seats(4), held = true }, -- a player's place is held there, away
+			{ key = "F", seats = seats(4) }, -- free
+			{ key = "G", seats = {} }, -- no seats
+		}
+		same(HostRules.fits(t, 2), { "F" })
+	end
+)
 
 test("freeTables: a room the request's own member booked counts as free for them, and comes first", function()
 	-- K's booking holds R (a 6-top: 2 spare for 4) and X books S; T is a free 4-top (0 spare)
-	local mine, theirs = HostRules.hold("Book", { room = "North1", booker = "K" }), HostRules.hold("Book", { booker = "X" })
+	local mine, theirs =
+		HostRules.hold("Book", { room = "North1", booker = "K" }), HostRules.hold("Book", { booker = "X" })
 	local t = {
 		{ key = "R", seats = seats(6, { [1] = { owner = mine }, [2] = { owner = mine } }) },
 		{ key = "S", seats = seats(4, { [1] = { owner = theirs } }) },
@@ -221,8 +247,16 @@ end)
 
 test("hold: a member who leaves the server or takes a place at another table drops out; none left ends it", function()
 	local h = holdOf({ "A", "B", "C" }, 0)
-	eq(HostRules.holdStep(h, { A = { present = false }, B = { present = true, place = "Other" },
-		C = { present = true } }, 5, CFG), nil, "C still coming")
+	eq(
+		HostRules.holdStep(
+			h,
+			{ A = { present = false }, B = { present = true, place = "Other" }, C = { present = true } },
+			5,
+			CFG
+		),
+		nil,
+		"C still coming"
+	)
 	same(h.members, { "C" }, "A left, B sat elsewhere")
 	eq(HostRules.holdStep(h, { C = { present = false } }, 6, CFG), "gone", "C left too")
 end)
@@ -248,12 +282,129 @@ test("expiry: requests past RequestTimeout are listed to drop whether or not a p
 	same(HostRules.handover(pending, function() end), {}, "nothing handed over")
 end)
 
-test("throttle: per action, so BOOK then RELEASE inside the gap both go; the same action twice does not", function()
-	local last = {}
-	eq(HostRules.throttled(last, "book", 10, 0.5), false, "BOOK")
-	eq(HostRules.throttled(last, "release", 10.1, 0.5), false, "RELEASE right after")
-	eq(HostRules.throttled(last, "release", 10.3, 0.5), true, "RELEASE again within 0.5")
-	eq(HostRules.throttled(last, "release", 10.6, 0.5), false, "RELEASE 0.5 after the last taken")
+-- the Party remote's verbs and gap: the test's own (Kit.Party.Verbs' client-to-server names, a gap of 0.5), plus the
+-- server-to-client verbs Kit.Party.Verbs also names, which a client may not send
+local VERBS = {
+	Table = "table",
+	Book = "book",
+	Release = "release",
+	Invite = "invite",
+	Join = "join",
+	Decline = "decline",
+	Desk = "desk",
+	Lead = "lead",
+}
+local GAP = 0.5
+
+-- a limiter whose allow calls are counted, and a say that records each reason and message it is given
+local function remote()
+	local gaps = HostRules.requestGaps(VERBS, GAP)
+	local limiterSaid = {}
+	local limiter = Limiter.new(gaps, function(reason: string, message: string)
+		table.insert(limiterSaid, reason .. " " .. message)
+	end)
+	local r = { gaps = gaps, limiter = limiter, limiterSaid = limiterSaid, allows = 0, said = {} }
+	function r.admit(who: string, action: unknown, now: number): string?
+		return HostRules.admit(
+			action,
+			gaps,
+			function(verb: string): boolean
+				r.allows += 1
+				return limiter.allow(who, verb, now)
+			end,
+			SayOnce.new(function(message: string)
+				table.insert(r.said, message)
+			end)
+		)
+	end
+	return r
+end
+
+test(
+	"party remote: the gaps name the six client-to-server verbs, each with the gap; desk and lead have none",
+	function()
+		local gaps = HostRules.requestGaps(VERBS, GAP)
+		local n = 0
+		for verb, gap in gaps do
+			n += 1
+			eq(gap, GAP, verb)
+		end
+		eq(n, 6, "six verbs")
+		eq(gaps[VERBS.Desk], nil, "desk is the server's")
+		eq(gaps[VERBS.Lead], nil, "lead is the server's")
+		eq(table.isfrozen(gaps), true, "frozen")
+	end
+)
+
+test(
+	"party remote: nil, NaN, a number, a table, an unknown, a server verb or a 100k-char string never reach the limiter",
+	function()
+		local r = remote()
+		local long = string.rep("x", 100000)
+		local cases: { { value: unknown, reason: string } } = {
+			{ value = nil, reason = HostRules.Dropped.NotText },
+			{ value = 0 / 0, reason = HostRules.Dropped.NotText },
+			{ value = 3, reason = HostRules.Dropped.NotText },
+			{ value = {}, reason = HostRules.Dropped.NotText },
+			{ value = "nope", reason = HostRules.Dropped.NoVerb },
+			{ value = VERBS.Lead, reason = HostRules.Dropped.NoVerb },
+			{ value = long, reason = HostRules.Dropped.NoVerb },
+		}
+		for i, case in cases do
+			local verb, reason = HostRules.partyVerb(case.value, r.gaps)
+			eq(verb, nil, "case " .. i .. " verb")
+			eq(reason, case.reason, "case " .. i .. " reason")
+			-- many messages of each: none is allowed, none is counted by the limiter
+			for k = 1, 100 do
+				eq(r.admit("A", case.value, 10 + k), nil, "case " .. i .. " admitted")
+			end
+		end
+		eq(r.allows, 0, "the limiter is never asked, so it records nothing")
+		same(r.limiterSaid, {}, "the limiter warns of no unknown act")
+		-- each admit above made its own say, so each said its reason's message once; none carries the client's value
+		for _, message in r.said do
+			eq(string.find(message, long, 1, true), nil, "no client string in a warning")
+			eq(string.find(message, "nope", 1, true), nil, "no unknown verb in a warning")
+		end
+		-- a real verb from the same player afterwards is the first of its kind: nothing above was recorded for them
+		eq(r.admit("A", VERBS.Book, 1000), VERBS.Book, "BOOK after the junk")
+	end
+)
+
+test("party remote: one say warns a reason once, however many messages drop", function()
+	local said = {}
+	local say = SayOnce.new(function(message: string)
+		table.insert(said, message)
+	end)
+	local gaps = HostRules.requestGaps(VERBS, GAP)
+	local function never(_: string): boolean
+		error("a dropped message reached the limiter")
+	end
+	for k = 1, 50 do
+		HostRules.admit(nil, gaps, never, say)
+		HostRules.admit("junk" .. k, gaps, never, say)
+		HostRules.admit({}, gaps, never, say)
+	end
+	eq(#said, 2, "one warning per reason (NotText, NoVerb)")
+end)
+
+test("party remote: a verb passes, its repeat within the gap is refused, after the gap it passes; per verb", function()
+	local r = remote()
+	eq(r.admit("A", VERBS.Book, 10), VERBS.Book, "BOOK")
+	eq(r.admit("A", VERBS.Release, 10.1), VERBS.Release, "RELEASE right after: its own gap")
+	eq(r.admit("A", VERBS.Release, 10.3), nil, "RELEASE again within the gap")
+	eq(r.admit("A", VERBS.Release, 10.6), VERBS.Release, "RELEASE the gap after the last taken")
+	eq(r.admit("B", VERBS.Release, 10.6), VERBS.Release, "another player keeps their own")
+	eq(r.allows, 5, "each real verb asked the limiter")
+	same(r.said, {}, "no drop warning")
+end)
+
+test("party remote: forget clears a leaving player's record", function()
+	local r = remote()
+	eq(r.admit("A", VERBS.Table, 10), VERBS.Table, "TABLE")
+	eq(r.admit("A", VERBS.Table, 10.1), nil, "TABLE within the gap")
+	r.limiter.forget("A")
+	eq(r.admit("A", VERBS.Table, 10.2), VERBS.Table, "TABLE again once forgotten")
 end)
 
 test("invites: one pending per invitee, the newest replacing; none to a player already at the table", function()
@@ -370,9 +521,11 @@ test("NPC side: a reserved table is taken to NPC parties, which pick another; it
 	local isParty = function(owner)
 		return owner.party == true
 	end
-	local pick = { NextInteger = function(_, lo)
-		return lo
-	end }
+	local pick = {
+		NextInteger = function(_, lo)
+			return lo
+		end,
+	}
 	-- the control: all three free, an NPC party of 2 is given a table (3 - 1 = 2 free stay, the floor)
 	local v = SeatGroups.view(groups, {}, isParty, CFG)
 	truthy(Seating.choose(v, "Hwa", 2, CFG, pick) ~= nil, "all free: a table for the NPC party")
@@ -419,18 +572,21 @@ test("Sit prompts: a player hold leaves the seat's Sit shown to everyone; an NPC
 	eq(SeatPrompt.shown(s, HostRules.isPlayerHold), false, "sat on: hidden")
 end)
 
-test("bench slide: a player hold on the way or at the end lets the slide pass; an NPC's claim or a sitter stops it", function()
-	local me = {}
-	local a, b, c = seat(), seat(), seat()
-	Claims.claim(b, HostRules.hold("Party", {}))
-	eq(SeatPrompt.pathFree({ a, b, c }, me, HostRules.isPlayerHold), true, "over a held seat")
-	eq(SeatPrompt.pathFree({ a, b, c }, me), false, "without the predicate any claim stops it")
-	Claims.claim(c, { party = true })
-	eq(SeatPrompt.pathFree({ a, b, c }, me, HostRules.isPlayerHold), false, "onto an NPC party's seat")
-	Claims.release(c)
-	a.Occupant = {}
-	eq(SeatPrompt.pathFree({ a, b, c }, me, HostRules.isPlayerHold), false, "someone sits on the way")
-end)
+test(
+	"bench slide: a player hold on the way or at the end lets the slide pass; an NPC's claim or a sitter stops it",
+	function()
+		local me = {}
+		local a, b, c = seat(), seat(), seat()
+		Claims.claim(b, HostRules.hold("Party", {}))
+		eq(SeatPrompt.pathFree({ a, b, c }, me, HostRules.isPlayerHold), true, "over a held seat")
+		eq(SeatPrompt.pathFree({ a, b, c }, me), false, "without the predicate any claim stops it")
+		Claims.claim(c, { party = true })
+		eq(SeatPrompt.pathFree({ a, b, c }, me, HostRules.isPlayerHold), false, "onto an NPC party's seat")
+		Claims.release(c)
+		a.Occupant = {}
+		eq(SeatPrompt.pathFree({ a, b, c }, me, HostRules.isPlayerHold), false, "someone sits on the way")
+	end
+)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
