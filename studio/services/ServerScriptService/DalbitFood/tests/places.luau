@@ -105,6 +105,20 @@ test("claim: a diner on an away diner's held seat gets no place there until the 
 	eq(owners[guest].seat, seat1, "at 181: the guest's place")
 end)
 
+test("placeSeatOf: a diner's own place; never another diner's held one", function()
+	local owners = {}
+	local guest = { who = "guest" }
+	PlaceRules.claim(owners, { [seat1] = player }, 0, holdOf)
+	-- the player on seat 2: their place is seat 1's
+	eq(PlaceRules.placeSeatOf(owners, seat2, player), seat1, "the player's own place")
+	-- the guest, placeless, on seat 1 while the player's place there is held: no place
+	eq(PlaceRules.placeSeatOf(owners, seat1, guest), nil, "the guest on the held seat")
+	-- the guest, placeless, on seat 3 where no diner's place is: the seat's (a place released by the CHECK stays there)
+	eq(PlaceRules.placeSeatOf(owners, seat3, guest), seat3, "the guest on a free seat")
+	-- nobody on seat 1: the seat's own place
+	eq(PlaceRules.placeSeatOf(owners, seat1, nil), seat1, "an empty seat")
+end)
+
 test("claim: present diners (just sat, or sliding) hold their place; one off every seat ages", function()
 	local owners = {}
 	PlaceRules.claim(owners, { [seat1] = player, [seat2] = npc }, 0, holdOf)
