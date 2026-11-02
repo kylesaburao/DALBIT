@@ -411,6 +411,77 @@ test("merge: a purchase the stored balance can't cover is refused there", functi
 	eq(sender.balance, 100, "the sender keeps 100")
 end)
 
+-- a save as the server runs it: merge onto what the store holds, then saved over the ledger it covered
+local function save(session, holds)
+	local covered = #session.ledger.entries
+	local out, _, refused = ProfileRules.merge(holds, session.ledger, R)
+	return ProfileRules.saved(session, out, covered, refused), out
+end
+
+-- F3-03 (the user's answers): a refused purchase shows NOT ENOUGH MOON; a refused gift is cancelled
+test("saved: a refused purchase asks for the NOT ENOUGH MOON toast", function()
+	local s = loaded(stored({ balance = 300 }))
+	ProfileRules.buy(s, "tongs_gilt", T0, R)
+	local outcome = save(s, stored({ balance = 0 }))
+	truthy(outcome.notEnough, "the toast asked for")
+	truthy(not view(s).owned.tongs_gilt, "gone from the view")
+	local s2 = loaded(stored({ balance = 300 }))
+	ProfileRules.buy(s2, "tongs_gilt", T0, R)
+	truthy(not save(s2, stored({ balance = 300 })).notEnough, "covered: no toast")
+end)
+
+test("gift: held until its payment lands; a refused payment gives the recipient nothing", function()
+	local a = loaded(stored({ balance = 300 }), "jobA:1:0")
+	local b = loaded(stored(), "jobA:2:0")
+	local ok, _, _, held = ProfileRules.gift(a, b, "tongs_gilt", "JUN", T0, R, true)
+	truthy(ok and held, "given, held for the payment")
+	truthy(not view(b).owned.tongs_gilt, "the recipient has nothing yet")
+	eq(#b.ledger.entries, 0, "nothing in the recipient's ledger")
+	local outcome, out = save(a, stored({ balance = 100 })) -- another server spent 200 meanwhile
+	truthy(outcome.notEnough, "the giver's toast asked for")
+	eq(#outcome.cancelled, 1, "the gift cancelled")
+	eq(#outcome.deliver, 0, "nothing to deliver")
+	eq(out.balance, 100, "no payment")
+	truthy(not view(b).owned.tongs_gilt, "the recipient never gets it")
+	-- the payment lands: delivered then
+	local c = loaded(stored({ balance = 300 }), "jobA:3:0")
+	local d = loaded(stored(), "jobA:4:0")
+	ProfileRules.gift(c, d, "tongs_gilt", "MINA", T0, R, true)
+	local landed = save(c, stored({ balance = 300 }))
+	truthy(not landed.notEnough, "no toast")
+	eq(#landed.deliver, 1, "one to deliver")
+	ProfileRules.deliver(landed.deliver[1].recipient, landed.deliver[1].entry)
+	truthy(view(d).owned.tongs_gilt, "the recipient owns it")
+	eq(view(d).gifts.tongs_gilt, "MINA", "with the ribbon")
+	-- no store, or a giver whose load failed (merge never refuses that payment): at once, as before
+	local e = ProfileRules.session("jobA:5:0", nil, false)
+	ProfileRules.visit(e, "HwaMain", T0, R)
+	ProfileRules.visit(e, "Street", T0, R)
+	ProfileRules.visit(e, "Terrace", T0, R)
+	ProfileRules.visit(e, "Umbra", T0, R)
+	local f = loaded(stored(), "jobA:6:0")
+	local _, _, _, blindHeld = ProfileRules.gift(e, f, "tongs_copper", "SORA", T0, R, true)
+	truthy(not blindHeld and view(f).owned.tongs_copper, "a failed-load giver's gift lands at once")
+end)
+
+-- the user: a gift whose recipient left before its payment landed is cancelled, the giver refunded
+test("gift: the recipient gone when the payment lands: cancelled, the giver refunded", function()
+	local a = loaded(stored({ balance = 300, earned = 400 }), "jobA:1:0")
+	local b = loaded(stored(), "jobA:2:0")
+	ProfileRules.gift(a, b, "tongs_gilt", "JUN", T0, R, true)
+	local outcome, out = save(a, stored({ balance = 300, earned = 400 }))
+	eq(out.balance, 0, "the payment landed")
+	eq(#outcome.deliver, 1, "a gift to deliver")
+	-- the recipient has left: the server refunds instead of delivering
+	truthy(ProfileRules.refund(a, outcome.deliver[1]), "refunded")
+	eq(view(a).balance, 300, "the 300 back in the view")
+	local after = ProfileRules.merge(out, a.ledger, R)
+	eq(after.balance, 300, "the 300 back in the store")
+	eq(after.earned, 400, "a refund isn't earned")
+	eq(ProfileRules.merge(after, a.ledger, R).balance, 300, "refunded once")
+	truthy(not after.owned.tongs_gilt and #b.ledger.entries == 0, "nobody got the item")
+end)
+
 test("merge: a purchase made while the load had failed is kept, floored at 0 (b25-15)", function()
 	local s = ProfileRules.session("jobA:1:0", nil, false)
 	for _, area in { "HwaMain", "HwaLower", "Umbra", "Eclipse" } do

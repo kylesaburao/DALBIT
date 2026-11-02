@@ -1,5 +1,6 @@
 -- Offline tests for the staff tools' rules (the pure module studio/sky/StaffRules.luau: the MUSIC, CROWD, BANNER and
--- EVENT requests, /music's words, the VISIT press's answer and the LIGHTS request against the club's ClubLightsNames;
+-- EVENT requests, /music's words, the VISIT press's answer, the LIGHTS request against the club's ClubLightsNames, and a
+-- request's front checks before the staff check: StaffRules.admit, the shared Limiter, the group check's retry;
 -- the VISIT row's looks, studio/sky/client/VisitRow.luau; the LIGHTS row's lit chip and momentary windows, studio/sky/client/LightsRow.luau) and the values Kit publishes for them (Kit.Sound.Staff, Party, PartyShare and
 -- Rotation, with ECLIPSE's mix drawn by studio/sound/Shuffle.luau; Kit.Atmosphere.Event, Banner and the Panel's tool
 -- entries; SkyNames' SkySync attributes, requests and commands against Kit's). Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
@@ -17,6 +18,8 @@ local LightsRow = require("../client/LightsRow")
 local ClubLightsNames = require("../../club/client/ClubLightsNames")
 local WeatherConfig = require("../client/WeatherConfig")
 local Shuffle = require("../../sound/Shuffle")
+local Limiter = require("../../services/ReplicatedStorage/DalbitShared/Limiter")
+local SayOnce = require("../../services/ReplicatedStorage/DalbitShared/SayOnce")
 
 local planSrc, kitSrc = ...
 assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
@@ -663,6 +666,117 @@ test("Kit: the weather's storm cue, misty dawn keys and staff command fit Kit's 
 		starts = starts or seg.from == WeatherConfig.Mist.fullAt
 	end
 	eq(starts, true, "Mist.fullAt starts a segment (the morning)")
+end)
+
+-- a request's front as ServerScriptService.DalbitSky.Sky runs it: StaffRules.admit (with the sender's limiter), then
+-- the staff check and the target's parse (spies here, counting their calls); returns the parsed value or the refusal
+local function front(limiter, known, max, isStaff, parse, who, attribute, value, now)
+	local name, text, why = StaffRules.admit(attribute, value, known, max, limiter.allow, who, now)
+	if name == nil or text == nil then
+		return nil, why
+	end
+	if not isStaff(who) then
+		return nil, nil
+	end
+	return parse(text), nil
+end
+
+test("a request's front: an unknown control or a non-string never reaches the limiter", function()
+	local REQ = SkyNames.Request
+	local known = { [REQ.Cue] = true, [REQ.Banner] = true }
+	local acts = {}
+	local said = {}
+	local limiter = Limiter.new(
+		StaffRules.requestGaps(known, 1),
+		SayOnce.new(function(m)
+			table.insert(said, m)
+		end)
+	)
+	local spy = {
+		allow = function(who, act, now)
+			table.insert(acts, act)
+			return limiter.allow(who, act, now)
+		end,
+	}
+	local function ask(attribute, value)
+		return front(spy, known, 10, function()
+			return true
+		end, function(v)
+			return v
+		end, "p", attribute, value, 0)
+	end
+	eq(select(2, ask("Nope", "x")), StaffRules.Refusal.Unknown, "an unknown control")
+	eq(select(2, ask(7, "x")), StaffRules.Refusal.Malformed, "a non-string control")
+	eq(select(2, ask(REQ.Cue, { "x" })), StaffRules.Refusal.Malformed, "a non-string value")
+	eq(#acts, 0, "none reached the limiter")
+	eq(#said, 0, "the limiter warned of no client string")
+	eq(ask(REQ.Cue, "Noon"), "Noon", "a known control goes through")
+	eq(acts[1], REQ.Cue, "as its own act")
+	local gaps = StaffRules.requestGaps(known, 2)
+	eq(gaps[REQ.Cue], 2, "a gap per request")
+	eq(gaps.Nope, nil, "none for anything else")
+end)
+
+test("a request's front: a non-staff burst is limited before the staff check or the parse", function()
+	local REQ = SkyNames.Request
+	local known = { [REQ.Music] = true }
+	local gap, step = 1, 0.25 -- the tests' own: four presses a gap, exact in binary
+	local limiter = Limiter.new(StaffRules.requestGaps(known, gap), SayOnce.new(function() end))
+	local checks, parses = 0, 0
+	local function isStaff()
+		checks += 1
+		return false
+	end
+	local function parse(v)
+		parses += 1
+		return v
+	end
+	local refused = 0
+	for i = 1, 48 do
+		local _, why = front(limiter, known, 100, isStaff, parse, "p", REQ.Music, "Dj Skip", i * step)
+		if why == StaffRules.Refusal.Limited then
+			refused += 1
+		end
+	end
+	eq(refused, 36, "one in each gap passes the limiter")
+	eq(checks, 12, "only those reach the staff check")
+	eq(parses, 0, "and a non-staff sender's value is never parsed")
+	eq(select(2, front(limiter, known, 100, isStaff, parse, "q", REQ.Music, "Dj Skip", 12)), nil, "another sender")
+	limiter.forget("p")
+	eq(select(2, front(limiter, known, 100, isStaff, parse, "p", REQ.Music, "Dj Skip", 12)), nil, "forgotten")
+end)
+
+test("a request's front: an over-long value is refused before the parse", function()
+	local REQ = SkyNames.Request
+	local S, B = Kit.Atmosphere.Staff, Kit.Atmosphere.Banner
+	local known = { [REQ.Banner] = true }
+	local limiter = Limiter.new(StaffRules.requestGaps(known, S.requestGap), SayOnce.new(function() end))
+	local parses = 0
+	local function parse(v)
+		parses += 1
+		return StaffRules.banner(v, B.Max)
+	end
+	local function staff()
+		return true
+	end
+	local long = string.rep(" ", S.valueMax + 1)
+	local _, why = front(limiter, known, S.valueMax, staff, parse, "p", REQ.Banner, long, 0)
+	eq(why, StaffRules.Refusal.Long, "refused")
+	eq(parses, 0, "never parsed")
+	-- the longest legal banner in the widest characters still fits
+	local widest = string.rep(utf8.char(0x1F319), B.Max)
+	eq(#widest <= S.valueMax, true, "Banner.Max four-byte characters fit Staff.valueMax")
+	eq(front(limiter, known, S.valueMax, staff, parse, "p", REQ.Banner, widest, 1), widest, "and parse")
+	eq(S.requestGap > 0 and S.requestGap < S.gap, true, "Staff.requestGap under Staff.gap")
+end)
+
+test("the group check: a failed one is asked again only after Staff.retry", function()
+	local retry = Kit.Atmosphere.Staff.retry
+	eq(StaffRules.checkDue(nil, 0, retry), true, "never failed: ask")
+	eq(StaffRules.checkDue(100, 100, retry), false, "just failed")
+	eq(StaffRules.checkDue(100, 100 + retry / 2, retry), false, "inside the interval")
+	eq(StaffRules.checkDue(100, 100 + retry, retry), true, "at the interval")
+	eq(StaffRules.checkDue(100, 100 + 2 * retry, retry), true, "after it")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

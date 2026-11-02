@@ -53,7 +53,10 @@
 -- has a place at any table ("Place"), and while the inviter still sits there: a free chair of the table (unoccupied,
 -- enabled, unclaimed or held for players) is held for them by a Join hold (claimed when it was free), the table counts
 -- as theirs (Setting.lead), their client marks the seat, and the host leads them when they are at the desk.
--- Messages are throttled per player and action (Tick). Each pass runs its phases (holds first, the desk, the offers, the
+-- The Party remote's messages: HostRules.admit drops any whose verb is not one of Kit.Party.Verbs' client-to-server
+-- verbs (warned once per reason, never naming the client's value, and never recorded), then the shared limiter
+-- (DalbitShared.Limiter, its gaps HostRules.requestGaps) lets each player send one message of a verb per
+-- Kit.Party.RequestGap; a leaving player's record is forgotten. Each pass runs its phases (holds first, the desk, the offers, the
 -- requests, the invites, the rooms) each in its own pcall, so one failing phase never stops the others.
 -- Private rooms (decision 33; Kit.Party.Rooms): the DESK panel (DeskPanel) books one room per player (HostRules.book),
 -- only from the desk; the booking holds every seat of the room's grill tables (those whose grill stands in the room's
@@ -86,8 +89,11 @@ local Claims = require(script.Parent:WaitForChild("Claims"))
 local HostRules = require(script.Parent:WaitForChild("HostRules"))
 local FriendCache = require("./FriendCache")
 local HostTrail = require("./HostTrail")
+local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
+local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
 
 local P = Kit.Party
+local V = P.Verbs
 local HostDesk = {}
 
 HostDesk.Changed = Instance.new("BindableEvent")
@@ -106,8 +112,16 @@ end
 
 -- ---------------------------------------------------------------- state
 type Request = { id: number, players: { Player }, party: string, size: number, at: number }
-type Hold = { id: number, kind: string, key: string, at: number, members: { Player }, arrived: boolean, owner: any,
-	seat: Seat? }
+type Hold = {
+	id: number,
+	kind: string,
+	key: string,
+	at: number,
+	members: { Player },
+	arrived: boolean,
+	owner: any,
+	seat: Seat?,
+}
 
 local nextId = 0
 local pending: { Request } = {}
@@ -120,7 +134,11 @@ local groupOf: { [Player]: { Player } } = {} -- each offered player's group at t
 local friendsCache = FriendCache.new() -- each pair of players' friend answer (FriendCache), pruned as they leave
 local invites: { [number]: { from: Player, to: Player, key: string, at: number } } = {}
 local lastInvite: { [Player]: number } = {}
-local lastMessage: { [Player]: { [any]: number } } = {} -- each player's last message per action
+-- the Party remote's gaps and per-player limiter (onMessage), keyed by the verb; a dropped message's warning, once per
+-- reason; start forgets a leaving player
+local messageGaps = HostRules.requestGaps(V, P.RequestGap)
+local messages: Limiter.Limiter<Player> = Limiter.new(messageGaps, SayOnce.new(warn))
+local sayDropped = SayOnce.new(warn)
 local bookings: { [string]: Player } = {} -- room id -> its booker
 local bookOwner: { [string]: any } = {} -- room id -> its Claims owner
 local bookedSeat: { [any]: string } = {} -- a booked room's seat -> its room id
@@ -192,7 +210,7 @@ local function deskPrompt(at: Attachment)
 		if HostDesk.isHost(player) then
 			HostDesk.openHost(player)
 		else
-			send(player, "desk")
+			send(player, V.Desk)
 		end
 	end)
 	prompt.Parent = at
@@ -229,7 +247,8 @@ local function atDesk(player: Player): boolean
 		return false
 	end
 	local d = root.Position - deskPoint.WorldPosition
-	return Vector2.new(d.X, d.Z).Magnitude <= P.DeskReach and HostRules.leads(deskPoint.WorldPosition.Y, root.Position.Y, P)
+	return Vector2.new(d.X, d.Z).Magnitude <= P.DeskReach
+		and HostRules.leads(deskPoint.WorldPosition.Y, root.Position.Y, P)
 end
 
 -- ---------------------------------------------------------------- tables
@@ -275,7 +294,14 @@ local function roomTables(room): { string }
 		if part then
 			local x, y = planOf(part.Position)
 			local r = room.rect
-			if x >= r[1] and x <= r[3] and y >= r[2] and y <= r[4] and part.Position.Y >= lo and part.Position.Y < hi then
+			if
+				x >= r[1]
+				and x <= r[3]
+				and y >= r[2]
+				and y <= r[4]
+				and part.Position.Y >= lo
+				and part.Position.Y < hi
+			then
 				table.insert(out, key)
 			end
 		end
@@ -296,7 +322,7 @@ local function markLead(members: { Player }, key: string, seat: Seat?)
 	local top = part.Position.Y + part.Size.Y / 2 + Kit.Detail.GRATE_DROP
 	local point = Vector3.new(over.X, top + P.MarkerLift, over.Z)
 	for _, player in members do
-		send(player, "lead", key, point, if seat then P.MarkerSeatText else P.MarkerText)
+		send(player, V.Lead, key, point, if seat then P.MarkerSeatText else P.MarkerText)
 	end
 end
 
@@ -321,7 +347,7 @@ end
 local function letGo(player: Player)
 	heldFor(player, nil)
 	busy[player] = nil
-	send(player, P.Verbs.Lead)
+	send(player, V.Lead)
 end
 
 local function endHold(h: Hold, why: string)
@@ -395,8 +421,10 @@ function HostDesk.assign(id: number, key: string): (boolean, string?)
 			heldFor(player, key)
 		end
 	end
-	table.insert(holds, { id = id, kind = "Party", key = key, at = os.clock(), members = members, arrived = false,
-		owner = owner })
+	table.insert(
+		holds,
+		{ id = id, kind = "Party", key = key, at = os.clock(), members = members, arrived = false, owner = owner }
+	)
 	markLead(members, key, nil)
 	lead(seats[1])
 	changed()
@@ -498,7 +526,7 @@ function HostDesk.invite(from: Player, to: Player): (number?, string?)
 	nextId += 1
 	-- the invitee's one pending invite: a newer one replaces it (its card's answer finds none)
 	HostRules.addInvite(invites, nextId, { from = from, to = to, key = key, at = now })
-	send(to, "invite", nextId, string.format(P.InviteFormat, from.DisplayName, tableWords(from)))
+	send(to, V.Invite, nextId, string.format(P.InviteFormat, from.DisplayName, tableWords(from)))
 	return nextId, nil
 end
 
@@ -542,8 +570,16 @@ function HostDesk.accept(player: Player, id: number): (boolean, string?)
 	end
 	busy[player] = true
 	heldFor(player, inv.key)
-	table.insert(holds, { id = id, kind = "Join", key = inv.key, at = os.clock(), members = { player }, arrived = false,
-		owner = owner, seat = chair })
+	table.insert(holds, {
+		id = id,
+		kind = "Join",
+		key = inv.key,
+		at = os.clock(),
+		members = { player },
+		arrived = false,
+		owner = owner,
+		seat = chair,
+	})
 	markLead({ player }, inv.key, chair)
 	if atDesk(player) then
 		lead(chair)
@@ -678,7 +714,11 @@ local function relook(id: string)
 		end
 	end
 	for _, plate in CollectionService:GetTagged(P.Plate.Tag) do
-		if plate:IsA("BasePart") and plate:IsDescendantOf(workspace) and plate:GetAttribute(P.Plate.RoomAttribute) == id then
+		if
+			plate:IsA("BasePart")
+			and plate:IsDescendantOf(workspace)
+			and plate:GetAttribute(P.Plate.RoomAttribute) == id
+		then
 			local ok, gui, wash = pcall(plateText, plate, room, booker.DisplayName)
 			if ok then
 				table.insert(added, gui)
@@ -877,10 +917,13 @@ local PHASES = {
 	{ "holds", stepHolds },
 	{ "desk", refreshDesk },
 	{ "offers", offers },
-	{ "requests", function()
-		prunePending()
-		serve()
-	end },
+	{
+		"requests",
+		function()
+			prunePending()
+			serve()
+		end,
+	},
 	{ "invites", stepInvites },
 	{ "rooms", stepRooms },
 }
@@ -895,12 +938,14 @@ local function pass()
 end
 
 -- ---------------------------------------------------------------- the remote
-local function onMessage(player: Player, action: any, arg: any)
-	lastMessage[player] = lastMessage[player] or {}
-	if HostRules.throttled(lastMessage[player], action, os.clock(), P.Tick) then
+local function onMessage(player: Player, action: unknown, arg: unknown)
+	local verb = HostRules.admit(action, messageGaps, function(v: string): boolean
+		return messages.allow(player, v, os.clock())
+	end, sayDropped)
+	if verb == nil then
 		return
 	end
-	if action == "table" then
+	if verb == V.Table then
 		local g = groupOf[player]
 		if g and not busy[player] then
 			local list = { player }
@@ -911,21 +956,25 @@ local function onMessage(player: Player, action: any, arg: any)
 			end
 			HostDesk.request(list)
 		end
-	elseif action == "book" and type(arg) == "string" then
+	elseif verb == V.Book and type(arg) == "string" then
 		local root = rootOf(player)
-		if root and deskPoint and (root.Position - deskPoint.WorldPosition).Magnitude <= P.PromptDistance + P.PromptReach then
+		if
+			root
+			and deskPoint
+			and (root.Position - deskPoint.WorldPosition).Magnitude <= P.PromptDistance + P.PromptReach
+		then
 			HostDesk.book(player, arg)
 		end
-	elseif action == "release" then
+	elseif verb == V.Release then
 		HostDesk.release(player)
-	elseif action == "invite" and type(arg) == "number" then
+	elseif verb == V.Invite and type(arg) == "number" then
 		local to = Players:GetPlayerByUserId(arg)
 		if to then
 			HostDesk.invite(player, to)
 		end
-	elseif action == "join" and type(arg) == "number" then
+	elseif verb == V.Join and type(arg) == "number" then
 		HostDesk.accept(player, arg)
-	elseif action == "decline" and type(arg) == "number" then
+	elseif verb == V.Decline and type(arg) == "number" then
 		HostDesk.decline(player, arg)
 	end
 end
@@ -999,8 +1048,14 @@ HostDesk.CALLS = {
 					lights += 1
 				end
 			end
-			table.insert(out, { id = r.id, booker = r.booker and r.booker.UserId, tables = roomTables(roomById[r.id]),
-				lights = lights, plates = plates, washes = washes })
+			table.insert(out, {
+				id = r.id,
+				booker = r.booker and r.booker.UserId,
+				tables = roomTables(roomById[r.id]),
+				lights = lights,
+				plates = plates,
+				washes = washes,
+			})
 		end
 		return out
 	end,
@@ -1010,8 +1065,11 @@ HostDesk.CALLS = {
 		local out = {}
 		for _, seat in M().Tables.seatsOf(key) do
 			local owner = Claims.owner(seat)
-			table.insert(out, { name = seat.Name, occupied = seat.Occupant ~= nil,
-				owner = if HostRules.isPlayerHold(owner) then owner.kind elseif owner ~= nil then "Other" else nil })
+			table.insert(out, {
+				name = seat.Name,
+				occupied = seat.Occupant ~= nil,
+				owner = if HostRules.isPlayerHold(owner) then owner.kind elseif owner ~= nil then "Other" else nil,
+			})
 		end
 		return out
 	end,
@@ -1068,7 +1126,7 @@ function HostDesk.start()
 	r.OnServerEvent:Connect(function(player, action, arg)
 		local ok, err = pcall(onMessage, player, action, arg)
 		if not ok then
-			warn("HostDesk: " .. tostring(action) .. ": " .. tostring(err))
+			warn("HostDesk: a Party message: " .. tostring(err))
 		end
 	end)
 	local config = shared:FindFirstChild(P.RoomsConfig)
@@ -1127,7 +1185,8 @@ function HostDesk.start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		HostDesk.release(player)
-		reached[player], groupOf[player], lastInvite[player], lastMessage[player] = nil, nil, nil, nil
+		reached[player], groupOf[player], lastInvite[player] = nil, nil, nil
+		messages.forget(player)
 		busy[player] = nil
 		FriendCache.forget(friendsCache, player.UserId)
 		for id, inv in invites do

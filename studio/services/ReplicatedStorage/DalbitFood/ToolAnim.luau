@@ -2,16 +2,17 @@
 -- ToolAnim: which gesture and sound a food or drink tool's use plays on the player's own screen, and for how long a
 -- second press is ignored (brief 37 answers 5, 25, 28, 33, 54, 82, 84). Pure Luau with no Roblox API: Kit's names and
 -- times are passed in, so the offline tests (tests/tool_anim.luau) drive it. ToolAnimPlayer plays what it picks.
---   A use (useFor): a sip from a glass or a cup, a grimace for a burnt piece (answer 28), a bite for any other food. The
--- bottle's swig and the toast are uses too (Swig, Toast), named by the hand. At a toast's cue a player raises with the
--- Toast use (ToastRaise, ToastRaiseL LEFT-HANDED) when the cue carries the house toast's gesture or none (raisesOwn); a
--- cue with a gesture of its own (a visit's, the tower's) plays that one as sent. NPCs play the cue's on the server.
+--   A use (useFor): a sip from a glass or a cup, a swig from a soju or beer bottle (the game's Swig, answers 5, 148), a
+-- grimace for a burnt piece (answer 28), a bite for any other food. The toast is a use too (Toast). At a toast's cue a
+-- player raises with the Toast use (ToastRaise, ToastRaiseL LEFT-HANDED) when the cue carries the house toast's gesture
+-- or none (raisesOwn); a cue with a gesture of its own (a visit's, the tower's) plays that one as sent. NPCs play the
+-- cue's on the server.
 --   The animation (animKey): Kit.Food.Tools.UseAnims' Kit.Npc.Anim key for the use; LEFT-HANDED takes the use's Left key
 -- where one is named (answer 82), else the right-handed one.
 --   The pace (window): a press is ignored until the gesture ends, or the server's gap for that act if that is longer
--- (Kit.Food.Eat.Gaps), so one bite or sip lands per gesture (answer 25).
---   The sounds (answers 33, 54): a bite's or a sip's own (soundFor; none for the toast); a put back or a pick-up clinks
--- for a glass or cup and taps for food (placeSound); a switch plays nothing.
+-- (Kit.Food.Eat.Gaps), so one bite, sip or swig lands per gesture (answer 25).
+--   The sounds (answers 33, 54): a bite's or a sip's own (soundFor; a swig's is the sip's; none for the toast); a put back
+-- or a pick-up clinks for a drink (a glass, a cup, a bottle) and taps for food (placeSound); a switch plays nothing.
 --
 --   ToolAnim.USE                              the uses by name: Bite, Sip, Grimace, Swig, Toast
 --   ToolAnim.useFor(kind, burnt) -> Use        kind a Hand.ITEM tool kind
@@ -28,6 +29,7 @@
 
 local Hand = require("./Hand")
 local HandTarget = require("./HandTarget")
+local ToolRules = require("./ToolRules")
 
 local ToolAnim = {}
 
@@ -59,6 +61,8 @@ local U = ToolAnim.USE
 function ToolAnim.useFor(kind: string, burnt: boolean): Use
 	if HandTarget.GLASSES[kind] == true then
 		return U.Sip
+	elseif ToolRules.isBottle(kind) then
+		return U.Swig
 	elseif burnt and kind == Hand.ITEM.Piece then
 		return U.Grimace
 	end
@@ -94,7 +98,7 @@ function ToolAnim.soundFor(use: Use, sounds: Sounds): string?
 end
 
 function ToolAnim.placeSound(kind: string, sounds: Sounds): string
-	return if HandTarget.GLASSES[kind] == true then sounds.Clink else sounds.Tap
+	return if ToolRules.isDrink(kind) then sounds.Clink else sounds.Tap
 end
 
 function ToolAnim.raisesOwn(cueAnim: number?, houseAnim: number?): boolean
