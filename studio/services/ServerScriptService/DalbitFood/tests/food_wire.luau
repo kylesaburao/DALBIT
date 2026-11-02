@@ -92,7 +92,7 @@ test("noteSpill: with no FoodMeals hook a player's spill warns once", function()
 	eq(#said, 1, "one warning")
 end)
 
-test("postJob: read at each call; unset warns once; the id is a string", function()
+test("postJob: read at each call; unset warns once; the id passes on unchanged, a number (C6)", function()
 	local said, warn = recorder()
 	local bus: any = {}
 	local hooks = FoodWire.drinkHooks({
@@ -111,7 +111,7 @@ test("postJob: read at each call; unset warns once; the id is a string", functio
 		table.insert(got, { kind, key, spot })
 		return 7
 	end
-	eq(hooks.postJob("WipeSpill", "T1", "Drink_1"), "7", "the id")
+	eq(hooks.postJob("WipeSpill", "T1", "Drink_1"), 7, "the id, as Service's job.id")
 	eq(got[1][1], "WipeSpill", "kind")
 	eq(got[1][2], "T1", "key")
 	eq(got[1][3], "Drink_1", "spot")
