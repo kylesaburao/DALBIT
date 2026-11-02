@@ -3,9 +3,9 @@
 Brief 33 (`docs/prompts/33-architecture-proposal.md`). Written by d3, the code-architecture improver, on 2026-10-31.
 A proposal only: nothing here has changed code, and nothing here is approved until the user says so.
 
-**Code read.** I started on main at `56e7b12e`. Six area analysts, one per builder area, read their areas between
-`56e7b12e` and `d2d6b3ff`; b2's food area was read on branch `6b3-b2` at `6862de3f`, cited as `6b3-b2:path:line`.
-I merged their reports and checked the ownership findings myself. **Re-checked against main at `0022de1b` (44 files under `studio/` changed since `56e7b12e`, none renamed or deleted)**:
+**Code read.** I started on main at `259287e2`. Six area analysts, one per builder area, read their areas between
+`259287e2` and `bab4d46f`; b2's food area was read on branch `6b3-b2` at `e88d21dd`, cited as `6b3-b2:path:line`.
+I merged their reports and checked the ownership findings myself. **Re-checked against main at `0bbb8c53` (44 files under `studio/` changed since `259287e2`, none renamed or deleted)**:
 every High finding's cite was re-read there, and line numbers elsewhere may have drifted by a few lines since
 (b3's stage 2, b5's streets migration and b1's 6b3-E landed during the read). Plain `path:line` cites are main.
 
@@ -38,7 +38,7 @@ owner folders for runtime sections, not flat siblings in `studio/build`.
 ## 1. Current structure and its problems
 
 The code is about 135,000 lines of Luau in 284 runtime and build files outside `tests/`. The gate's baseline
-(`studio/gates/code_quality_baseline.json` at `56e7b12e`) has 288 entries; 81 are `--!strict` and 75 are at 0 on
+(`studio/gates/code_quality_baseline.json` at `259287e2`) has 288 entries; 81 are `--!strict` and 75 are at 0 on
 every count. The pure-logic core is strong in every area:
 Machine, Service, Seating, Claims, Grill, HandRules, Transport, Dispatch, NightCount, StaffRules, B2B, CueClock, the
 Rave family and many more are pure and tested offline. The problems are at the seams between systems.
@@ -63,7 +63,7 @@ rule must be made in two systems. *Direction:* Eat owns the hand; others call it
 (`studio/sky/Sky.server.luau:952-954`, `club:SetAttribute(CLUB.event, state.club == true)`), Life writes
 `EventDancers` (`LifeController.luau:146`), which nothing reads. The same fact is published a second time as
 `SkySync.Event` (`Sky.server.luau:967`, `put("Event", mode.kept ~= nil)`). "Event" is typed three times in Kit
-(`Kit.luau:5542`, `:5899`, `:9613`, at `56e7b12e`). *Direction:* the sky owns "an event is on"; one reader API; the
+(`Kit.luau:5542`, `:5899`, `:9613`, at `259287e2`). *Direction:* the sky owns "an event is on"; one reader API; the
 copy retires; the club folder gets one creator.
 
 **O3 (High). The crowd level is made by NPCs and written by the sky.** `ReplicatedStorage.DalbitNpcs.Crowd` is created
@@ -144,7 +144,7 @@ Kitchen". *Direction:* headers name systems, never builders.
 `LifeDeps.luau:18-41` casts all 22 of its requires, including siblings; every Life module casts LifeDeps, LifeState
 and LifeNames; the Tipsy files cast Kit and Tipsy (`TipsyTracker.server.luau:36-38`); b5's streets migration on main
 added nine casts to reach 0 (`Streets.server.luau:67-71`, `StreetLooks.luau:19-21`, `StreetGuests.luau:20`,
-`StreetRoute.luau:62`, after `588ce782`; the director has routed these to b5), and b3's stage 2 (`44b6ebb2`) added
+`StreetRoute.luau:62`, after `fdb65755`; the director has routed these to b5), and b3's stage 2 (`8a3564cd`) added
 15 more to files that had none (`Emotes.server.luau:32-40, :124`, `Sprint.server.luau:11, :15`,
 `EmoteWheel.client.luau:46-55`); the food branch uses
 `(require(...) :: any) :: typeof(require("./X"))` idioms (`6b3-b2:studio/services/ReplicatedStorage/DalbitFood/FoodModels.luau:57-74`). Failure: a strict
@@ -476,7 +476,7 @@ The steps marked **split** wait for that; names tables, strict typing and API ad
 
 | # | Step | Kind | Waits for |
 |---|---|---|---|
-| 0 | 6b3-b2 merged as b2.md plans, every new file re-zeroed under luau-lsp. Files added on the branch after `fcfd84dd` (HandServer, FoodWire, MenuCard and the rest) have reached no served checkout, so renaming any of them to fit this plan costs nothing until the merge | in flight | b2.md next steps 1, 2, 6 |
+| 0 | 6b3-b2 merged as b2.md plans, every new file re-zeroed under luau-lsp. Files added on the branch after `692526ee` (HandServer, FoodWire, MenuCard and the rest) have reached no served checkout, so renaming any of them to fit this plan costs nothing until the merge | in flight | b2.md next steps 1, 2, 6 |
 | 1 | `FoodRemotes` (every food remote's name and class, `Hand.REMOTE` re-exported) and `FoodRemotesServer.ensure`; MenuServer, Eat, FoodWorld, Setting and HandServer take their remotes from it; the Place remote gets the limiter | add | 0 |
 | 2 | `FoodEvents` (MealComplete, GiftDelivered, Spill, ToastDone, Drink, Chaser: names, payload types, made once); Profile requires it in place of the dotted hooks; Kit's duplicate `Kit.Food.Tipsy` block goes | add | 0 |
 | 3 | `Eat.hold(character, spec, onTaken)` and `Eat.release(character, kind)` in EatHold; Bars stops listening on `Act`; `Hand.ATTR` the only held names | add, then edits | 0; b2.md next step 4 (multi-bite rework of the same code) |
@@ -492,7 +492,7 @@ The steps marked **split** wait for that; names tables, strict typing and API ad
 
 | # | Step | Kind | Waits for |
 |---|---|---|---|
-| 0 | Stage 2: sound and emotes are on main (`261d4531`, `44b6ebb2`); `b3-cq-settings` is in flight. The 15 `:: any` requires stage 2 added go to P5 typed requires | in flight, in place | b3 |
+| 0 | Stage 2: sound and emotes are on main (`1605a66e`, `8a3564cd`); `b3-cq-settings` is in flight. The 15 `:: any` requires stage 2 added go to P5 typed requires | in flight, in place | b3 |
 | 1 | `PlayerNames` (folder, Configs, Roblox names), feature tables keep only GUI names | add | 0 |
 | 2 | `MusicState` (client and server reader over `SoundNames.Attr`, finds players by the existing tag plus a new `Zone` attribute); `PlaylistRules` (pure transport state machine) with tests; Playlists exports a typed API with verbs from `Kit.Sound.Staff` | add | 0 |
 | 3 | `DanceClient` (typed Emotes config, remotes, attributes in `EmoteNames.Attr`); `DancePlay.musicOf/eventOf` move to the club (b4 step 3) and stop being required here | add | 0; b4 adopts |

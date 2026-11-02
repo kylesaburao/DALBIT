@@ -1201,7 +1201,7 @@ All paths under `studio/services/ReplicatedStorage/DalbitFood/`.
 
 ##### Known items and spec docs read
 - `docs/DIRECTOR-HANDOFF.md` (all), `docs/builders/b2.md` (all), `docs/reviews/2026-11-01-hud-food.md` (all, with its
-  appended answer; fix claims from b2.md "92b3a1d4" checked: H1, H2 (MENU plate), L2, M1 (MENU's EdgeBox), L4 via HudText).
+  appended answer; fix claims from b2.md "9215f993" checked: H1, H2 (MENU plate), L2, M1 (MENU's EdgeBox), L4 via HudText).
 - `docs/detail-notes/6b/interfaces.md` (1-40, 100-215, MENU/TabletPlace parts by grep).
 - `studio/Workspace.README.lua` section 31 "Ordering" and "Cards" (6140-6264), section 15 HUD text/spacing (3360-3420).
 - `docs/ops/rules.md` "Values have one home", "Code quality", "Architecture patterns", "Screen UI".

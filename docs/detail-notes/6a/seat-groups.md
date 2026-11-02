@@ -1,6 +1,6 @@
 # Seat groups and staff posts, from the Build code (6a)
 
-An Explore subagent of b4 read this from the Build code on main at 316a8d4 (studio/build: Build.luau, Plan.luau,
+An Explore subagent of b4 read this from the Build code on main at 8ac6b89 (studio/build: Build.luau, Plan.luau,
 Build/Furniture.luau, Build/Fitout.luau, Build/Core.luau). It is not checked against the live place yet: the runtime
 finds seats at run time, and b4 confirms these rules read-only in Studio when b4 holds the place. 5c3 changes the
 main floor.

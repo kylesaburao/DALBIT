@@ -4,3 +4,10 @@ __pycache__/
 studio/npc/tests/.kitcheck/
 studio/player/tests/.kitcheck/
 studio/sky/client/BuildVersion.txt
+# Screen captures are local diagnostic files, never committed (docs/ops/captures.md)
+docs/*-captures/**/*.png
+docs/*-captures/**/*.jpg
+docs/*-captures/**/*.jpeg
+docs/*-captures/**/*.PNG
+docs/*-captures/**/*.JPG
+docs/feedback-screenshots/

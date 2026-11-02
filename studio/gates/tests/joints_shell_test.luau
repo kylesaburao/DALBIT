@@ -5,7 +5,7 @@
 -- the constructors run as written. Run from the repo root:
 --   python3 studio/gates/luau_bundle.py studio/gates/tests/joints_shell_test.luau studio/build/Plan.luau \
 --     kit studio/build/Build/Facade.luau studio/build/Build/Stair.luau \
---     git:cc8efee:studio/build/Build/Facade.luau git:cc8efee:studio/build/Build/Stair.luau
+--     git:af1953c:studio/build/Build/Facade.luau git:af1953c:studio/build/Build/Stair.luau
 -- The last two (the constructors before the fixes) give the "before" numbers each fix is checked
 -- against; without them only the "after" checks run.
 -- Checks:

@@ -4,7 +4,7 @@ Read-only survey for BA2 (phase 5c), 2026-10-28. Nothing in the repo or the plac
 
 **Sources.** I read the working tree as it is:
 
-- `plans/render_plan.py`, read in full. `git status` shows it clean against HEAD `efffa4c`. The fresh SVG is byte-identical to `plans/sky-junction-c3.svg`, so `plans/sky-junction-c3.png` is current.
+- `plans/render_plan.py`, read in full. `git status` shows it clean against HEAD `c292779`. The fresh SVG is byte-identical to `plans/sky-junction-c3.svg`, so `plans/sky-junction-c3.png` is current.
 - `studio/Workspace.README.lua` §2–§6, §8, §11, §12, §18 and §19.
 - `docs/DECISIONS.md`, read in full.
 - `docs/ROADMAP.md`, the 5c row.

@@ -36,7 +36,7 @@ brief 25's Answers. Interfaces with 6b: `datastore-sketch.md` (this folder), bui
 
 ## Decisions taken in 6c1 (for DECISIONS)
 
-From the rules slice (151e17a, 31f1105), each where the design left it open:
+From the rules slice (21edfd1, 3844b1a), each where the design left it open:
 1. A toast earns MOON on the first toast of each sitting only; every toast still counts in the stats and for FULL TABLE.
 2. MOVE and EMOTE items are owned and played, never equipped.
 3. The scarves are named by colour: "OXBLOOD SILK SCARF" and so on.

@@ -23,7 +23,7 @@ Job 1: the hand selection bug (b2, first).
   does the arm point at the hovered item only as animation; what happens with the cursor over nothing or out of
   reach; touch and gamepad behaviour. Record my answers in a brief (docs/prompts/35-*.md) and commit it before
   relaying them to b2.
-- b2's branch b2-handmouse (worktree ../k-bbq-roblox-b2-handmouse) is at main d3445a6c with no commits; start
+- b2's branch b2-handmouse (worktree ../k-bbq-roblox-b2-handmouse) is at main 8d307c5a with no commits; start
   there or fresh. Offline test that selection follows the mouse even when the arm points elsewhere, gate, Play
   check on b2's test place, full suite, main (runtime only: Rojo carries it to MOONLIGHT).
 

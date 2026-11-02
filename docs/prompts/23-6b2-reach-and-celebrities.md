@@ -87,7 +87,7 @@ Answers (2026-10-31, the user, both as builder4 recommended)
     tablets and the cart call it rather than drawing their own.
 
 12. **Before this session closes (the user, 2026-10-31: "dont pass off issues for the next session").** Deploy
-    the champagne tower's placement (origin/23-builder4-tower e019e33f: bottle service back, TowerAt toward the
+    the champagne tower's placement (origin/23-builder4-tower 4c50b68d: bottle service back, TowerAt toward the
     VIP table's open end) and widen CART_STRIP from 3 to 4.5 so the cart bartender stops sticking. The user
     approved the widening, which moves the cart counter and its stools 1.5 studs west. One builder4 MOONLIGHT
     turn rebuilds Lower/Eclipse and the terrace cart, trial-diffed. It goes after fixA, fixB and builder2's

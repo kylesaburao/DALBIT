@@ -698,7 +698,7 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
 - Stew: `Stew.new`, `spoon`, `water`, `state` (Simmering, Off, Empty, Scorched), and `step`, which returns ClearPot
   once.
 
-### C5 Tipsy (b1's, 6b3-D; draft `6b3-c5-tipsy.md` on 31-b1-tipsy a8fd702d)
+### C5 Tipsy (b1's, 6b3-D; draft `6b3-c5-tipsy.md` on 31-b1-tipsy 31af31eb)
 - The pure machine is `ReplicatedStorage.DalbitPlayer.Tipsy` (studio/player/client/Tipsy.luau; its header is the full
   contract), with values in `Kit.Food.Tipsy`.
 - The drink source (B): Eat fires `ServerStorage.DalbitFood.Drink` (BindableEvent) on every alcoholic sip or swig:

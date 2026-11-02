@@ -17,7 +17,7 @@ against them in its offline tests.
    job-role table) at that bar, and its Carry goes to the seat. Kitchen (builder2) adds it;
    6b2 builds the bartenders' posts, the cart's post and their roster entries, and gives
    builder2 each bar's post and pickup point.
-4. 181 delivery (27). A server rides up with the jeongja's tray (builder2's b2-food d79e15f2,
+4. 181 delivery (27). A server rides up with the jeongja's tray (builder2's b2-food 51a7507e,
    merged on 23-builder4-ride; the contract is docs/detail-notes/6b/interfaces.md's Jobs:
    "Riding along", "The ride itself", "Routes"). Kit sets Kit.Food.Kitchen.LiftRide[GARDEN] =
    { Seconds, RideAlong = true } itself while Kit.Lifts.Service.Floors holds GARDEN (ours does),
@@ -29,7 +29,7 @@ against them in its offline tests.
    as a one-seat table whose area is its place, "Jeongja", covered by the ride-along servers: no
    garden roster entry and no "Jeongja" zone.
    The walk on 181: ServerScriptService.DalbitBars.Bars registers
-   FoodBus.setRoute(Kit.Lifts.GARDEN, fn) (b2-food 7325d925's contract, docs/detail-notes/6b/
+   FoodBus.setRoute(Kit.Lifts.GARDEN, fn) (b2-food c4257aea's contract, docs/detail-notes/6b/
    interfaces.md, "Routes"; merged on 23-builder4-b2). fn(npc, from, to) -> points, hops is
    JeongjaRoute.path (pure, studio/context/JeongjaRoute.luau): for a walk from off the
    pavilion's plinth to on it, the route from its navmesh point nearest from (the pad, the deck,
@@ -83,7 +83,7 @@ against them in its offline tests.
    applies its own once-per-star-per-night rule.
 12. Toast key (builder2, confirmed): a celebrity toast passes the table's GrillKey where it
    has one, else the seat group's key; ToastDone carries it as given.
-13. CHEF ODA RYU at the pass (74; builder2, b2-food a471bf3):
+13. CHEF ODA RYU at the pass (74; builder2, b2-food a58bda5):
    Kitchen.claimPlate(k, key, taker, now) -> ticket? takes the Plate job of the oldest Ready
    ticket for that table key through Service.take, assigns it to taker and sets
    ticket.chefPlate = true (nil when nothing is Ready). Finish with
@@ -96,7 +96,7 @@ against them in its offline tests.
    LiftBuild's service landing; the car's west gate (151's) serves it. The doors rise into
    the head: the landing needs 1.9 of wall on one side and 0.9 on the other and headroom over
    the opening. 181's core is Core.floor with the same SVC_DOOR_MAIN span, so it matches 151.
-   Casing (builder3, 22-builder3 cfb4e25, brief 22 item 18): Core.floor builds a stainless
+   Casing (builder3, 22-builder3 107dbde, brief 22 item 18): Core.floor builds a stainless
    casing (jambs and head CASING_W wide, mitred by Kit.run, with the sill through the wall)
    on every service floor. For 181 add "181" to Kit.Lifts.Service.Floors and a
    Landings["181"] entry: face west, side, clad, trim = CASING_W, and casing = CASING_PROUD
@@ -106,12 +106,12 @@ against them in its offline tests.
    Call panel (builder3): Landings["181"] also takes `side` (-1 or +1, the side of the door
    the call panel stands on, away from the core's corner; 151 uses -1, south) and `clad`
    (the wall covering's depth under the panel: 0 if bare, PANELLING_D on slats).
-   Built (23-builder4 9f2a7c14): Floors { LOWER, MAIN, GARDEN }; Landings[GARDEN] = face west,
+   Built (23-builder4 b347fe7f): Floors { LOWER, MAIN, GARDEN }; Landings[GARDEN] = face west,
    side -1 (south of the door, away from the core's north-west corner 4 studs off), clad 0 and
    casing CASING_PROUD (the bare core wall over the moss bed beside the service pad, as 150's
    bare wall, not 151's panelling), trim CASING_W. Core181's door, the car's stops and the call
    panel come from that data; no ServiceLift or LiftBuild change.
-15. HEXA's guest set (23-builder4-club f9b566d; one body per star on 23-builder4):
+15. HEXA's guest set (23-builder4-club 78e44f0; one body per star on 23-builder4):
    GuestSet.start(body, starKey, opts) (body: the house's NPC for the star, lent at the
    hand-over point Kit.ClubLife.GuestSet.Front, the B2B route's last navmesh point at the DJ
    front), GuestSet.stop(starKey), GuestSet.showing(starKey) (the club has that body: from
@@ -146,7 +146,7 @@ against them in its offline tests.
    nearest seat, the jeongja's through SkyGarden.pavilion (23-builder4). The names live
    in builder2's Kit.Food.Table (TabletPlaceTag, TabletPlaceName, TabletPlaceAttribute,
    TabletPlaceKeyAttribute "Key", TabletPlaceSeats "Seats"), the Folder's name is
-   Kit.Grills.SeatList; 6b2's cart and jeongja build with these names (23-builder4 49ce453a). builder2's Tables.seatsNamed reads the Seats ObjectValue's Folder of
+   Kit.Grills.SeatList; 6b2's cart and jeongja build with these names (23-builder4 57aa13da). builder2's Tables.seatsNamed reads the Seats ObjectValue's Folder of
    ObjectValues (or Seats directly in a Folder or Model) and never the Folder's name. builder2's runtime builds FoodModels.tablet at each, copying Place
    and Key; its tickets go to the Kitchen with that key, at the maker lane Bar:<Place> where
    6b2's lanes exist, else Kitchen; delivering to a bar seat is 6b2's. The jeongja's is on TeaTable
@@ -169,7 +169,7 @@ against them in its offline tests.
    out) or another place's, and build_mock_test checks each group's seats, title and tablet,
    and that no Seat is named twice. Every seat of a place carries builder2's seat MENU prompt
    (Kit.Food.Table.SeatPromptTag "DalbitSeatMenu"). The names are builder2's Kit.Food.Table
-   block (b2-food 7325d925); 6b2 keeps no copy.
+   block (b2-food c4257aea); 6b2 keeps no copy.
 17. Bar lanes (builder2, building on b2-food after its item 22 slice): MenuData marks what a
    place's bar makes (the Cart: all its drinks); a ticket from a tablet whose Place has a bar
    goes to lane "Bar:<Place>": a Plate job (the make; no cook or lift stage), then a Carry,
@@ -180,7 +180,7 @@ against them in its offline tests.
    same for the three lower bars. A bar ticket's Carry walks to its TabletPlace's Seats, and
    6b2's runtime lays the drink at the seat on FoodBus.Delivered (the tray's key is the
    TabletPlace Key). When builder2 says the lane is in, Kit.Npc.Errands.CartDrinks.on goes off.
-   Merged (23-builder4 49ce453a): the CartBartender has pickup "Cart" and zones
+   Merged (23-builder4 57aa13da): the CartBartender has pickup "Cart" and zones
    { Kit.Food.Kitchen.Bar.Prefix .. Kit.Cart.Place }, set by a loop after Kit.Food (the roster
    comes first in Kit); Kit.Npc.Errands.CartDrinks.on is false. Life's POSTS.Cart and
    PICKUPS.Cart come from builder2's guarded block over Plan.CART_BAR_POST and CART_BAR_PICKUP.

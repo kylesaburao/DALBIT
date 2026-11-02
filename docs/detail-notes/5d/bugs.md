@@ -1,7 +1,7 @@
 # 5d: the user's three sound bugs, diagnosed offline
 
-b3, 2026-10-30. From the code on main (49dbe30) and read-only Edit-mode reads of the place (b1's
-window: no writes, no Play, no camera moves). The fix for bugs 1 and 3 is on branch `5d` (cbd5ec0);
+b3, 2026-10-30. From the code on main (3482fe1) and read-only Edit-mode reads of the place (b1's
+window: no writes, no Play, no camera moves). The fix for bugs 1 and 3 is on branch `5d` (2a0f52a);
 it is untested in Play until b3 holds the place.
 
 ## What the reads showed

@@ -128,7 +128,7 @@ A proposed `Kit.umbraBox()` beside `Kit.clubBox()`, the same shape (two world co
   confirmed when they land on `b2-food`.
 - builder2 (6b1), the jobs: `Service.luau` stays the house's one job queue. The kinds Cook, Plate, Lift and Carry
   each name the roles that may take them. A taker is any key (an NPC record or a player key), so a clocked-in player
-  takes and finishes jobs through the same calls an NPC of that role uses (on `b2-food` 5a86017; builder2's
+  takes and finishes jobs through the same calls an NPC of that role uses (on `b2-food` 4e817c9; builder2's
   `docs/detail-notes/6b/interfaces.md`, "Jobs"): kinds Order, Bill, Visit, Cook, Plate, Lift, Carry; who may take
   which is `Kit.Npc.JobRoles[kind][role]`; `Service.takeAs(q, taker, role, zones, now, cfg, skip)`, act for
   `job.duration` (else `cfg.ActTime[kind]`), `Service.finish(q, job)`, `Service.giveBack(q, taker)`; for Lift steps

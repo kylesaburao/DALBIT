@@ -748,7 +748,7 @@ These parts check out (details under Contracts vs code and Spec checks):
   		return
   ```
 - Fix direction: key both caches strongly by model, cleared and the tracks destroyed when scan sees the model leave the crowd folder.
-- Related: review L6 (DjGear's weak tables judged caches); b4.md 407b3560; DIRECTOR-HANDOFF-history "leftover weak-keyed tables (LiftDisplays, ClubShake, DjGear)"
+- Related: review L6 (DjGear's weak tables judged caches); b4.md 91df2afe; DIRECTOR-HANDOFF-history "leftover weak-keyed tables (LiftDisplays, ClubShake, DjGear)"
 
 ### F7-35  DanceTempo's lazy first read can yield inside DanceBounce's Stepped
 - Severity: Low

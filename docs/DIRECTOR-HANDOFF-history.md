@@ -13,13 +13,13 @@ None set. The 2026-11-01 bugs-and-tools session finished its scope and the user'
 role as DIRECTOR.md says, then asks the user what to do; the open items below are candidates, not scope.
 
 **First question to the user: the external code review.** At the end of the session the director built a read-only
-review bundle for the user: `~/Desktop/moonlight-review-a30ef274.zip` (main a30ef274, code and docs without media,
+review bundle for the user: `~/Desktop/moonlight-review-9b0b363f.zip` (main 9b0b363f, code and docs without media,
 plus `REVIEW_INSTRUCTIONS.md`: 14 system passes and 6 cross-cutting passes, findings with severity, angle,
 confidence, file:line and quoted evidence, output `review/REVIEW.md` and `review/passes/NN-*.md`). The user runs it
 outside this repo. On taking the role, ask (AskUserQuestion) whether the review was done and, if so, for its output.
 Then:
 1. File it under `docs/reviews/<date>-external-review/` (REVIEW.md and the pass files as given) and commit.
-2. Note that it reviewed a30ef274: before routing a finding, check it still holds on current main (later commits may
+2. Note that it reviewed 9b0b363f: before routing a finding, check it still holds on current main (later commits may
    have fixed or moved it).
 3. Triage with the user before any builder works on it (the user, 2026-11-01, on scope creep: review findings go to
    the user first). Propose a short list (Critical and High first, grouped by area) and ask which to fix.
@@ -27,26 +27,26 @@ Then:
 
 ## Live state (2026-11-01, end of the bugs-and-tools session): read this first
 
-- **Published (the user):** MOONLIGHT saved and published at main 34800eaa (BUILD 3607). After it, main gained brief 38
-  (the booking trail and its add-ons, d4585393) and the builders' docs: **brief 38 is in MOONLIGHT through Rojo but not
+- **Published (the user):** MOONLIGHT saved and published at main 540a7724 (BUILD 3607). After it, main gained brief 38
+  (the booking trail and its add-ons, 5b3f5410) and the builders' docs: **brief 38 is in MOONLIGHT through Rojo but not
   yet published.**
 - **Done this session, all on main:** handoff scope items 0 to 4 (HousePrompts, the deferred Play checks and the look
   round, the bugs, brief 37 food tools, living photocards and the bigger drone show) and the user's additions: the
   deferred food, NPC, lift and sky bugs; brief 38, the booking trail; brief 39, the build version in the STAFF header
   (`BUILD <count>  <sha8>` from the auto-pull's gitignored `studio/sky/client/BuildVersion.txt`); gate batching
-  (49b8dc37); the STAFF panel review fixes (cf2cd4af; the hover cursor was the CanvasGroup root, the user confirmed
-  it fixed, and DANCE got the same, 3beea11e); the three HUD reviews' fixes; the NPC efficiency review's fixes
-  (34800eaa); the flying trays (10c3bf72: stale stack gap, empties kept, tray food welded about 175 studs off);
-  lost orders (c2ea7767); the round tables, portions and held food (d3a7442c, 92b3a1d4); the 13 animation ids
-  (USER_REQUIRED_ACTIONS, d8945700). Brief answers recorded: 37 answers 137 to 146, 38 answers 4 to 7, 39 answer 3;
+  (305830c9); the STAFF panel review fixes (18265cb2; the hover cursor was the CanvasGroup root, the user confirmed
+  it fixed, and DANCE got the same, 6e576aab); the three HUD reviews' fixes; the NPC efficiency review's fixes
+  (540a7724); the flying trays (0c6fd98c: stale stack gap, empties kept, tray food welded about 175 studs off);
+  lost orders (61c84f4f); the round tables, portions and held food (d90e7916, 9215f993); the 13 animation ids
+  (USER_REQUIRED_ACTIONS, ddbc8463). Brief answers recorded: 37 answers 137 to 146, 38 answers 4 to 7, 39 answer 3;
   the reviews in `docs/reviews/2026-11-01-*.md` carry theirs.
 - **Builders (400k replacement trial, all four replaced once):** b1 a7df44cf0eff08301 (NPCs, staff, animation,
   celebs), b2 a0e5b63c502f778f4 (food, ordering, MOON), b3 a4a55e977278b32e1 (player, sound, HUD helpers, STAFF
   panel), b4 a4889ad2657e8575b (club, lifts, sky). Each `docs/builders/<name>.md` holds its area's state and open
   items. Builders are ephemeral: next session starts fresh ones from those files.
 - **Rojo:** serves running at session end: 34872 MOONLIGHT (main, with the auto-pull script
-  `scratchpad/autopull.sh`, which also writes BuildVersion.txt), 34874 TestPlace (d4585393), 34873 TestPlace2
-  (6b22a6fa), 34875 TestPlace3 (691e3d4d), 34876 TestPlace4 (50b9ac7b). The scratchpad is session-only: the next
+  `scratchpad/autopull.sh`, which also writes BuildVersion.txt), 34874 TestPlace (5b3f5410), 34873 TestPlace2
+  (6be4bd20), 34875 TestPlace3 (3eec6293), 34876 TestPlace4 (e278e841). The scratchpad is session-only: the next
   director recreates the auto-pull with the version writer (brief 39 item 1).
 - **Rules added this session:** rule 6 relaxed (BUILDER.md: a clean merge where main changed only other entries of a
   shared file counts as not shared); no git stash in worktrees; never write into the main checkout; playtests never
@@ -57,7 +57,7 @@ Then:
 
 - **The live NPC walk slowdown (parked, b1.md):** the user sees every NPC glide very slowly live with normal leg
   speed. Ruled out in Studio: group pacing, tipsiness, server load, network ownership, the clock. Studio's MCP can't
-  start a multi-player test. Look again if the user still sees it after the 34800eaa publish.
+  start a multi-player test. Look again if the user still sees it after the 540a7724 publish.
 - **Private-room grill smoke (the user: "Yes, add smoke"):** building-code area, `motion = true` in hwaGrillTable
   (`studio/build/Build/init.luau` about line 2342), live after a Lower/Rooms rebuild at a MOONLIGHT turn.
 - **Slow bartender deliveries to the Sky Garden loungers** (7 to 12 minutes; b1.md).
@@ -82,7 +82,7 @@ then start builders for the areas below from `docs/builders/README.md` and the a
    capture). That points at HousePrompts first.
    The lift halls' call prompts (one ProximityPrompt per way, built by `studio/lifts/LiftBuild.luau`, line 67's
    header) no longer show, so players can't call a lift. Likely a regression from this session's HUD pass. Suspects,
-   in order: b3's `studio/player/client/HousePrompts.client.luau` (cd18278c), which sets every Workspace prompt to
+   in order: b3's `studio/player/client/HousePrompts.client.luau` (dfbb5ece), which sets every Workspace prompt to
    Style Custom on each client and draws its own pill (a lift prompt it adopts but fails to draw, for example a part
    it can't anchor the BillboardGui to, would vanish, since Custom prompts get no Roblox UI); a lift prompt already
    Custom or carrying PromptOff (left undrawn by design); b5's lift HUD rewrite (95972549). Areas: player features
@@ -114,20 +114,20 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   session** (the user: "Defer playtests to NEXT director session - we are only interested in implementing, merging
   to main, and deploying to MOONLIGHT rojo."). Each builder records its deferred Play checklist in its file.
 - **Rojo:** the director serves main on 34872 (MOONLIGHT) with the auto-pull, TestPlace 34874, TestPlace2 34873,
-  TestPlace3 34875, TestPlace4 34876; all connected; every test checkout started at main 465e0708/25b27b6a. TestPlace5
+  TestPlace3 34875, TestPlace4 34876; all connected; every test checkout started at main e712b142/22709d52. TestPlace5
   isn't open.
-- **Brief 35:** done by b2: main 62b54e60, follow-ups 7 and 8 at 0d05457c. Play check deferred (b2.md).
+- **Brief 35:** done by b2: main f60eab7f, follow-ups 7 and 8 at 8deb854d. Play check deferred (b2.md).
 - **Brief 36, the HUD pass (answers 1 to 27; survey `docs/detail-notes/36/hud-survey.md`, components contract
   `docs/detail-notes/36/hud-components.md`): done, every panel on main, runtime only, live in MOONLIGHT through Rojo;
   no Play run yet (next session's point 1).** b5: Kit.Display names, PlateBlack, lift, staff with drone STOP, banner,
-  drone wordmark (efef9c15, 034c54c0, eed29eb4, 95972549, 01ffc80b, 53d8a7c1). b3: shared components, icons, house
-  prompts, discs, settings, photo, emote, tipsy edge, loading (cd18278c, 7b5ecb01, 83354933, 2501755b). b2: MOON,
-  album, toasts, tablet and place, menu, orders, send (7ee1dd07, 0d167d58, 988ecf6b, 0f636231, 3a466b88). b1: party
-  HUD and host desk (a9e2da78, 2ee39fe2). b4: DANCE (23accb15). Each area file holds its Play checklist and leftovers.
+  drone wordmark (a1c4a178, 7bbf6ed9, a4e4aed8, 95972549, 022cf6e5, f5cbaba7). b3: shared components, icons, house
+  prompts, discs, settings, photo, emote, tipsy edge, loading (dfbb5ece, 0aedf306, 83354933, 7cca3dcf). b2: MOON,
+  album, toasts, tablet and place, menu, orders, send (26dc26af, 02497154, 8072d52b, 9381501e, a5b5eb03). b1: party
+  HUD and host desk (3bc1131a, 092b66cb). b4: DANCE (46538a94). Each area file holds its Play checklist and leftovers.
 - **All five builders finished and stopped;** nothing of theirs is running. **Rojo is stopped (the user, 2026-11-01: "Stop
   all rojo"):** all five serves and the auto-pull are stopped, so every place has lost Rojo; the next director starts
   the serves and asks the user to reconnect. Test checkouts were left at main as of this session (TestPlace,
-  TestPlace2, TestPlace3, TestPlace4 from 465e0708/25b27b6a, never moved since).
+  TestPlace2, TestPlace3, TestPlace4 from e712b142/22709d52, never moved since).
 - **Held for the user:** retiring this session's spent worktrees (b3's `k-bbq-roblox-b3-36*` set, b4's
   `-b4-36-dance`, b2's `-b2-hud-*` and `-b2-handmouse`, b5's `-b5-36-*`, b1's `-36-b1`), each after checking it is
   pushed and clean; b5's steps 7 and 8 worktrees stay untouched.
@@ -143,7 +143,7 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   ordered cloudline bingsu but I'm unable to pick it up, and there's no hover animation over it" (capture: a terrace
   table under a slatted canopy, the bingsu on a white plate at the centre, no outline) and "I saw the same issue in
   ECLIPSE club where I ordered a drink, but I can't pick it up". Suspects: brief 35's cursor targeting (main
-  62b54e60: HandTarget.under, HandScene.pickableOf), how served items register as hand targets outside the grill
+  f60eab7f: HandTarget.under, HandScene.pickableOf), how served items register as hand targets outside the grill
   tables (TableItems entries, DalbitBars SeatServe), and brief 22 item 48 (Sky Garden hotteok arriving as empty
   plates). The fix comes with an offline test per serving path that fails before it.
   The rule's shape (the user, 2026-11-01): "for pick up bug, we should structured the rule to operate in reverse: you
@@ -224,7 +224,7 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   default colour frame first. Offline test: a thrown stick's first colour equals the held rule's colour.
 
 - **To verify next session (the user, 2026-11-01: "drone feature still reads \"DALBIT\", when it should've said
-  \"MOONLIGHT\""), sky area:** the drone show's wordmark is already 달빛 MOONLIGHT on main (b5, efef9c15,
+  \"MOONLIGHT\""), sky area:** the drone show's wordmark is already 달빛 MOONLIGHT on main (b5, a1c4a178,
   `studio/sky/client/DroneConfig.luau` Wordmark glyphs) and Rojo carried it to MOONLIGHT; the published game shows
   DALBIT until MOONLIGHT is published again. Play-check the show in MOONLIGHT; if it still reads DALBIT there, it's a
   bug (another source of the strokes or a stale client copy).
@@ -262,7 +262,7 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   timing. Offline test: from NIGHT plus STORM, CYCLE gives no clock jump and the fog eases to the new state.
 
 - **Bug deferred to next session (the user, 2026-11-01), player features (`studio/player`, photo mode, brief 36
-  panel 15, b3's merge 7b5ecb01 this session):** "Photo mode UI is screwed up and is not a thin bar - it's vertically
+  panel 15, b3's merge 0aedf306 this session):** "Photo mode UI is screwed up and is not a thin bar - it's vertically
   expanding across the whole screen". Capture: `docs/bug-captures/2026-11-01-photo-mode-plate-full-height.png`: the
   near-black plate (PlateSolid) runs from the top control row (EXIT, SPEED - 8 +, FOV - 70 +) down past the bottom of
   the screen, darkening the whole view; the hint row (WASD FLY, E Q UP DOWN, DRAG TO LOOK, WHEEL FOV) floats mid-screen
@@ -282,9 +282,9 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   2026-11-01: "Keep shuffling"); only SKIP follows the list, and after a SKIP the shuffle carries on from the track
   SKIP chose. Offline test: SKIP from track n plays track n + 1.
 
-- **Published (the user, 2026-11-01):** MOONLIGHT saved and published at main 8be08f6d (items 0 to 4 except the work
+- **Published (the user, 2026-11-01):** MOONLIGHT saved and published at main 65c766a6 (items 0 to 4 except the work
   still on branches: the tidy, glowstick tool, stow, food bug (a)/(b), npcwalk3, brief 38, gate batching).
-- **Published again (the user, 2026-11-01: "Just get the changes deployed"):** saved and published at main 34800eaa
+- **Published again (the user, 2026-11-01: "Just get the changes deployed"):** saved and published at main 540a7724
   (BUILD 3607): everything above except brief 38 (the booking trail, still on nx-b1-trail).
 - **Look round, brief 36 (the user, 2026-11-01):** fix "Clear defects", "Loading screen" and "Drone 달빛 legibility";
   the menu, shop and send keep their tile grids (not picked). Captures in `docs/hud-captures/`. Defects: the picker over
@@ -312,7 +312,7 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   47). Lifts and sky (after the lift-call bug): confirm VISIT chips work (brief 23 item 15), the leftover weak-keyed
   tables (LiftDisplays, ClubShake, DjGear), the LiftWorld Config startup warning.
   Your-limit word (the user, 2026-11-01): the YOU limit's held ORDER word becomes "YOUR SHARE IS FULL" (was WAIT FOR
-  DELIVERY, wrong now that limits count what the table holds; brief 22 item 46 is fixed on main e5ff8dc1).
+  DELIVERY, wrong now that limits count what the table holds; brief 22 item 46 is fixed on main d084bee7).
   Lost orders (b2's cause, 2026-11-01): (a) a held-place player could order at another grill table and the MENU never
   showed it: now refused with ONLY AT YOUR OWN TABLE; (b) ordering at a cart or bar while holding a grill place threw
   the grill's open orders away. The user (2026-11-01): "They stay at the grill": the grill's open orders are served
@@ -331,15 +331,15 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
 
 - **Closed out.** All six builders sent FINAL; nothing of theirs is running. Each `docs/builders/<name>.md` is the
   area's state and next steps. A new director starts fresh builders from those files.
-- **Brief 31 is NOT publish-ready yet.** Everything is in the live place: brief 31's runtime code on main (c305a18e:
+- **Brief 31 is NOT publish-ready yet.** Everything is in the live place: brief 31's runtime code on main (c45234b6:
   hand and IK arm, pick-up at tables, trays, grill clock, tablets, per-table isolation), b2's 6b3-F turn (shot glasses,
   Building 55,476) and b6's turn (lounger tables, city screens, KitPalette, ClubRig names, District StreetSound; main
-  3115165f, sums 0ba14621: Building 55,740, Context 38,757). The user stopped the last two items ("nevermind. Just stop
+  28fb4cd2, sums b6f4d2de: Building 55,740, Context 38,757). The user stopped the last two items ("nevermind. Just stop
   the fix and playtest, resume for next session."). **First steps next session, both b2's:**
   1. **The hand selection bug** (the user, 2026-11-01): "the food item hover/selection is based on where the IK arm
      points, not where the mouse is over. The food item hover/selection should be based on the mouse and the IK arm is
      just a visual representation." Hover, outline and pick come from the mouse ray; the arm only animates. Branch
-     b2-handmouse at main d3445a6c, not pushed, clean worktree `../k-bbq-roblox-b2-handmouse`.
+     b2-handmouse at main 8d307c5a, not pushed, clean worktree `../k-bbq-roblox-b2-handmouse`.
   2. **The combined Play run on MOONLIGHT** (checklist in b2.md, plus the MOON shop's GIFT, never Play-tested), then
      the one publish-ready push notification. MOONLIGHT was left in Edit mode.
 - **Done (the hand and HUD session):** the prompt `docs/prompts/director-resume-hand-and-ui.md` (the user, 2026-11-01): ONLY the hand
@@ -347,13 +347,13 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   `docs/ui-spec/moonlight-hud/` (zip beside it). The user published MOONLIGHT after this session's turns.
 - **Rojo is stopped (the user, 2026-11-01: "Kill all shells"):** all six serves and the auto-pull are stopped, so
   every place has lost Rojo; no tails, gates or suites are running. Test
-  checkouts as left: TestPlace `../k-bbq-roblox-testplace` 57706425, TestPlace2 b2356a66, TestPlace3 d230a5ee
-  (forward-only: main now has both KitPalette paths, so it can fast-forward to main), TestPlace4 db26c566, TestPlace5
-  d845644a. A new director starts the serves and asks the user to reconnect.
+  checkouts as left: TestPlace `../k-bbq-roblox-testplace` 57706425, TestPlace2 293b79ab, TestPlace3 cbf8823a
+  (forward-only: main now has both KitPalette paths, so it can fast-forward to main), TestPlace4 0528f8d0, TestPlace5
+  a571d3af. A new director starts the serves and asks the user to reconnect.
 - **Done this session (the user's asks):**
-  - The machine lock is a pool of cores − 2 slots (4be464e0; the user: "MAX_CPU_CORES - 2 parallel "threads"").
+  - The machine lock is a pool of cores − 2 slots (09cb4694; the user: "MAX_CPU_CORES - 2 parallel "threads"").
   - The Kit test constraint is gone: every test loads its own Kit, one stub source `studio/npc/tests/kitload.luau`,
-    no serial chain (5615998e; full suite 134 suites in 235 s).
+    no serial chain (375fe9ca; full suite 134 suites in 235 s).
   - Implementers have TaskStop; a Monitor runs its own job and may stay armed across a hand-back; no new symlinks
     under mapped paths (`docs/ops/rojo.md`).
   - b5's architecture steps 7 and 8 approved but not started this session (the user); partial work sits uncommitted
@@ -370,16 +370,16 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
 
 ## Live state (2026-10-29, written before the director's compaction)
 
-- **6e ECLIPSE life (2026-10-29 to 2026-10-30, run by a separate session at the user's direction, brief 11): DONE AND PUBLISHED (fc8954d).** Record: docs/detail-notes/6e.md; DECISIONS 6e-1 to 6e-28; ROADMAP row 6e. Club NPCs (12 dancers + Hina the DJ), 13 uploaded animations (group-owned ids in Kit.ClubLife.Anim), the dance HUD and the camera shake; scripts Rojo-mapped into ServerScriptService.DalbitClub and ReplicatedStorage.DalbitClub (Building 13551 / 766342801 unchanged). Rojo is stopped. b1's 5s-r1 and 5c2-r1 must rebase onto main (Kit, Fitout, Club, ClubRig, default.project.json and the README changed); 5s's lock rules should treat the runtime scripts and Workspace.DalbitCrowd as outside the Building. The dashboard is a fresh board in this login's account, https://claude.ai/artifact/6bVrYoKWYz5KAkD19gppX6 (the user's choice: the old board belongs to another organization), filled from docs/dashboard/*.json with the 6e row, 5p Done and the open questions. Open: the user judges NpcHeft by feel; SpectrumEnabled's client CPU in the live F9 check.
+- **6e ECLIPSE life (2026-10-29 to 2026-10-30, run by a separate session at the user's direction, brief 11): DONE AND PUBLISHED (e18ea0b).** Record: docs/detail-notes/6e.md; DECISIONS 6e-1 to 6e-28; ROADMAP row 6e. Club NPCs (12 dancers + Hina the DJ), 13 uploaded animations (group-owned ids in Kit.ClubLife.Anim), the dance HUD and the camera shake; scripts Rojo-mapped into ServerScriptService.DalbitClub and ReplicatedStorage.DalbitClub (Building 13551 / 766342801 unchanged). Rojo is stopped. b1's 5s-r1 and 5c2-r1 must rebase onto main (Kit, Fitout, Club, ClubRig, default.project.json and the README changed); 5s's lock rules should treat the runtime scripts and Workspace.DalbitCrowd as outside the Building. The dashboard is a fresh board in this login's account, https://claude.ai/artifact/6bVrYoKWYz5KAkD19gppX6 (the user's choice: the old board belongs to another organization), filled from docs/dashboard/*.json with the 6e row, 5p Done and the open questions. Open: the user judges NpcHeft by feel; SpectrumEnabled's client CPU in the live F9 check.
 The pause below is over (resumed 2026-10-29 by director session `k-bbq-roblox-7a`). The user names the builders **b1** [cfe7fc] and **b2** [21b608]; reuse them if `ListAgents` still shows them. The Sonnet `dash-updater` is a subagent of this director session (reuse it by name while the session lasts; spawn a new one otherwise).
 
-- **Stopped (2026-10-29, after the director's compaction):** the user said "STOP ALL WORK - 5 HOUR LIMIT NEAR". The director had sent b1 the 5s phase start, with a place hold until "PUBLISH CONFIRMED", then cancelled it with a stop. On resume, re-send b1 the 5s phase start, then ask the user about the publish. b1 had already rebased onto new branches (no force-push): `5s-r1` (onto f06d5c4; its docs commit was dropped and will be redone) and `5c2-r1` (70af350, pushed; b1 reports columns 2079/0, rings 320/0, corona 16/0, spine 12.05, walkability 102/102 and 174/174). These replace `5s` and `5c2-layout`. b1 confirmed the stop: its lock subagent was cancelled before making any edits; ../k-bbq-roblox-5s is clean on local 5s-r1 (e999cec, not pushed); no Studio calls or place writes.
+- **Stopped (2026-10-29, after the director's compaction):** the user said "STOP ALL WORK - 5 HOUR LIMIT NEAR". The director had sent b1 the 5s phase start, with a place hold until "PUBLISH CONFIRMED", then cancelled it with a stop. On resume, re-send b1 the 5s phase start, then ask the user about the publish. b1 had already rebased onto new branches (no force-push): `5s-r1` (onto 6314097; its docs commit was dropped and will be redone) and `5c2-r1` (13c2433, pushed; b1 reports columns 2079/0, rings 320/0, corona 16/0, spine 12.05, walkability 102/102 and 174/174). These replace `5s` and `5c2-layout`. b1 confirmed the stop: its lock subagent was cancelled before making any edits; ../k-bbq-roblox-5s is clean on local 5s-r1 (86acaaa, not pushed); no Studio calls or place writes.
 - **Published (or about to be):** the user chose "Skip prep, publish now" and publishes 5c1's place as is, publicly (30 players, PC only first). The director gave the user the publish steps. **Ask the user whether it is published, and how the live F9 check went** (errors, audio, frame time with 187 shadowed lights).
-- **5c1 ECLIPSE (b2): DONE, ee37e94, director review PASS** (numbers in the next bullet). b2 is idle. The user runs b2's /compact after publishing; after it, b2 waits for a phase start. b2 is next for 5c3 (main floor) by the alternation, or brief 10 as an update.
-- **5c1 director review: PASS (2026-10-29, ee37e94)**, reproduced by two Sonnet subagents read-only: plan columns 1611/0, rings 218/0, corona 16/0 (tightest 3.20), walkability 102/102 and 111/111; the SVG, Plan.luau (346 constants, 213 targets) and ContextPlan.luau byte-identical; Building 13551 / 766342801 (13,178 parts, 270 lights, 187 shadowed, 0 unanchored, 17 ParticleEmitters = 2 haze-machine nozzles + 15 wash, 30 Beams); context 8930 / 717132973; slice 487 / 393438148; all 23 scripts and the README (94557 / 809204188) equal their mirrors; nothing stray, no test attributes, Cue "Music"; no literals added outside Kit/Plan; DECISIONS covers items 14–17. Note: Context.luau keeps about 31 pre-5c1 literals.
+- **5c1 ECLIPSE (b2): DONE, 5839c3a, director review PASS** (numbers in the next bullet). b2 is idle. The user runs b2's /compact after publishing; after it, b2 waits for a phase start. b2 is next for 5c3 (main floor) by the alternation, or brief 10 as an update.
+- **5c1 director review: PASS (2026-10-29, 5839c3a)**, reproduced by two Sonnet subagents read-only: plan columns 1611/0, rings 218/0, corona 16/0 (tightest 3.20), walkability 102/102 and 111/111; the SVG, Plan.luau (346 constants, 213 targets) and ContextPlan.luau byte-identical; Building 13551 / 766342801 (13,178 parts, 270 lights, 187 shadowed, 0 unanchored, 17 ParticleEmitters = 2 haze-machine nozzles + 15 wash, 30 Beams); context 8930 / 717132973; slice 487 / 393438148; all 23 scripts and the README (94557 / 809204188) equal their mirrors; nothing stray, no test attributes, Cue "Music"; no literals added outside Kit/Plan; DECISIONS covers items 14–17. Note: Context.luau keeps about 31 pre-5c1 literals.
 - **5p / brief 10 (preview publish): deferred** to a later update. b2's survey is recorded in the brief; the update needs the backup deletion (7 Building_* in ServerStorage), the Rojo lock, the README sync and the §2 checks.
 - **5s (b1): next to start.** Code is on branch `5s` (worktree ../k-bbq-roblox-5s). Brief 09 is answered (item 1 plus its follow-up, item 8, the amended precondition). **First action after the director resumes: release b1 into 5s** with a phase-start message. HEAD = latest main; b1 rebases `5s` onto it; Rojo (the user presses Connect; it now maps Workspace.README too); the lock cases for the new ECLIPSE pieces (DancePit, VipLedge, DjPlatform plinth, SunkenLounge) to the director; precondition snapshot = Building 13551 / 766342801, context 8930 / 717132973. b1 holds the place after the release.
-- **5c2 (b1, after 5s):** fully answered in brief 08 items 18–21 (the layout; round 3; round 4 UMBRA extras; round 5: a shallow duct over the trench and one west-room floor platform, both against rec, and the soban gets a grill). The plan is on branch `5c2-layout` (worktree ../k-bbq-roblox-5c2), director-verified at afa3b67: columns 2079/0, rings 320/0, spine 12.05, walkability 102/102 and 174/174. The build design is docs/detail-notes/5c2-layout/build-design.md on that branch.
+- **5c2 (b1, after 5s):** fully answered in brief 08 items 18–21 (the layout; round 3; round 4 UMBRA extras; round 5: a shallow duct over the trench and one west-room floor platform, both against rec, and the soban gets a grill). The plan is on branch `5c2-layout` (worktree ../k-bbq-roblox-5c2), director-verified at 71579cf: columns 2079/0, rings 320/0, spine 12.05, walkability 102/102 and 174/174. The build design is docs/detail-notes/5c2-layout/build-design.md on that branch.
 - **Logged for later:** ROADMAP 5d now also has the user's camera-against-the-floor music mute. The user may want the white mist stronger and the long shallow beams softer (follow-up update).
 - **Standing (new this session, in memory):** parallel work over serial; raise costly process rules with the user (also in DIRECTOR.md's binding rules); builders get compacted by the user, so nothing may live only in a session.
 
@@ -387,7 +387,7 @@ The pause below is over (resumed 2026-10-29 by director session `k-bbq-roblox-7a
 
 The user paused all work after BA2's W3 swap: "Once the ring is in, we will stop and save. The current phase will be stopped and resume from where we left off." This is a full stop. A new director resumes from this section and docs/PAUSE.md "Resume". The session names below are **historical**: ask the user which sessions to use.
 
-- **Verified by a Sonnet subagent, read-only:** HEAD = origin/main = d98d792, tree clean, BA1's 0212cfd included; live Workspace.Dalbit.Building count 14143 checksum 649372306; ServerStorage backups Building_Phase5b (7931 / 259199450), Building_5c1Rig (9276 / 750619669) and Building_5c1Furniture (13286 / 591439003). The user was asked to press Disconnect in the Rojo plugin (`__Rojo_SessionLock` was still present) and to save the place.
+- **Verified by a Sonnet subagent, read-only:** HEAD = origin/main = 68f21c5, tree clean, BA1's 08c7e5d included; live Workspace.Dalbit.Building count 14143 checksum 649372306; ServerStorage backups Building_Phase5b (7931 / 259199450), Building_5c1Rig (9276 / 750619669) and Building_5c1Furniture (13286 / 591439003). The user was asked to press Disconnect in the Rojo plugin (`__Rojo_SessionLock` was still present) and to save the place.
 - **5c1 ECLIPSE (BA2 at the time): mid-phase, W1–W3 built.** Notes and pause record: docs/detail-notes/5c1.md. Reports: 5c1-w2-report.md and 5c1-w3-report.md. Brief: docs/prompts/08-detail-refinement.md §2 items 6–13 (item 12 the subtle kinetic wave, item 13 the double halo replacing the truss, the laser rule in item 10). Left: start Rojo (the user presses Connect), the 23 module checksums, removing the item 12 sine-wave light lines (the user, 2026-10-29: "the current visual look is too crowded") and investigating other options for the ceiling with the user, the post-W3 Play check, captures (forward each to the user), the record step, the phase commit. Then the director's independent review (the checklist in "Current state" below; snapshots by checksum now, not text) and the user's look at the captures.
 - **5s structural lock and lean snapshots (BA1 at the time): not started.** Brief 09, with item 1 answered. Prep: docs/structural-lock-notes.md. It starts after the 5c1 review, when the director releases it.
 - **Then:** 5c2 (layout-survey questions to the user first), 5c3 and 5d (5d includes the club music leak the user heard in the outdoor hallway, and the club's south-west corner, which has no speaker and is silent), as in ROADMAP.
@@ -467,9 +467,9 @@ for detail, and prefer this one where they differ.
 
 | Phase | Builder | State |
 |---|---|---|
-| 0 Vertical slice | building-builder (now named b1) | Done, reviewed: pass. Commit 3cd083a. |
-| 1 Kit lock | builder-builder-2 (now named b3) | Done, reviewed: pass. Commit da41a20. |
-| 2 Full shell | b1 | Done, reviewed: final pass (below). Commit 9b878eb. |
+| 0 Vertical slice | building-builder (now named b1) | Done, reviewed: pass. Commit 255a6fd. |
+| 1 Kit lock | builder-builder-2 (now named b3) | Done, reviewed: pass. Commit 146a42d. |
+| 2 Full shell | b1 | Done, reviewed: final pass (below). Commit f8f076e. |
 | 3 Main floor fit-out | BA1 | Done. Director review: **pass** (2026-10-28), reproduced independently: plan 873/0, main 102/102, lower 42/42; Building 5552 / 164796100, all 15 modules equal to their mirrors. The user approved the commit and the deletion of Building_PreFitout after it. |
 | 4 Lower floor fit-out | BA2 | Brief sent. Answered ahead of its list: ECLIPSE strips plus a loop motion script now (rec); UMBRA bookcases swing via a proximity prompt now (rec). §4 (11 items) answered and relayed 2026-10-28: all as recommended except 8b, the ECLIPSE-side bookcase in **walnut** (against rec: black). Director-verified draft: 900/0, 102/102, 46/46. Built (6948 / 817924739; Building_PreLower kept). Gates pass except a new navmesh failure in the north-rooms lane: the user chose to make the communal counter 6 deep (rec). Prompt fix (one prompt per door, LOS off) approved by the director as made while building. The user then said "Umbra interior is way too sparse. Follow actual dense speakeasy design" (reference saved as reference-images/umbra-dense-speakeasy.jpg). The user then answered the UMBRA redesign directly: round tables (an exception to §8, rec); a coffered ceiling with chandeliers (an exception to §9, rec); patterned rugs (rec); **teal + gold with the full reference palette** (against rec; supersedes F18); dense as the reference (rec). The user also asked to open ECLIPSE's façade walls to a deep black-tinted glass (2026-10-28). UMBRA v2 proposal verified (945/0, 102/102, 55/55; ~68 seats). The user approved TealVelvet, Lacquer and Crystal plus an UMBRA-only Gold (Foil 205,168,92; against rec of reusing Brass); phase 4 target ≤ 2,150 (rec); bookcase inside faces Lacquer (rec). The user then said it is "still too sparse": UMBRA aisles may be **3 studs** (UMBRA-only exception to §4; against my rec of 4); fill with 2-tops, banquettes on every wall, and the band in front of the stools (rec). ECLIPSE tint **T2** (EclipseGlass Glass 12,12,14, refl 0.25, T 0.5; against BA2's rec of T3), and **UMBRA's façade tinted too** (against rec). UMBRA v3 verified (1026/0, 102/102, 65/65; ~96 seats). Phase 4 target ≤ 2,400 (rec); UMBRA's south façade tinted too (against rec). The user then said: "The speakeasy layout should not be a hard grid. Add some natural organic variation in seating and layout"; BA2 re-planned with organic clusters, then (user: "Still too far apart. Make each of the lounge chairs larger") 4×4 lounge chairs packed about 3 apart, ~72 seats. Single rebuild done: 7613 / 600961001; phase 4 is 2,061 parts. Gates round 2 pass. North-rooms lane accepted as a navmesh limit (rec). Chair arms **kept fat at 0.8** (against rec; hands clip slightly when seated). The user then said: "get BA2 finished up on core need and postpone nits for later". No extra rebuild: the live 7613 / 600961001 is phase 4. Underlay and other nits deferred to README §19. BA2 is reverting the repo to match the place, recording, and sending its final report. Backups: Building_PreLower, Building_Phase4v1, and Phase4v2 to come. 5a: signature towers (lineup reviewed); the user approved ~500 of polish on the weak designs (total ~9,100) and SilverGlass, JadeGlass and FrameRed (rec). 5a: the ring's Play checks pass (+1.2–2.0 ms CPU, +16 MB); its commit waits for the signature-tower redesign. 5a test tower approved (transient). |
 | 5a Context | BA1 | Brief `docs/prompts/06-context.md`, from the user's 4 answers (2026-10-28, all as recommended): skyline ring of ~10 massings, own tower visible from the portal, 6–8 air taxis on 3 routes. Runs alongside phase 4 in its own lane (ServerStorage/Workspace.DalbitContext, studio/context/, docs/context-notes.md). Coordinates every write to the place with BA2. §5 answered 2026-10-28: 11-tower ring (rec); detail: the user's own answer "Add even more detail to the latest" (after the second test: ~8,850 parts, LOD-ready, approved by the user as recommended; ≤ 10% over, or BA1 stops). Ring built (8,882 parts, Play checks pending). The user then asked (2026-10-28) for "more architectural variation for each of the exterior towers. Imagine each is the magnus opus for a given developer... keep asian influence. Take influences from Parc One, Lotte World, and others". BA1 is designing per-tower proposals unparented; the director puts them to the user before the ring is rebuilt. The user also told BA1 directly: "Please ensure they are not direct replicas" (each design departs from its reference; docs/context-notes.md §"Amendment: not replicas"); own tower in full with the next junctions (rec); taxis and the 3 finishes approved (rec). The user also told BA1 directly mid-test: "Please add more detail. This is too low poly." |
@@ -515,7 +515,7 @@ for detail, and prefer this one where they differ.
 
 ## Last verified (by the director)
 
-- HEAD `9b878eb` (phase 2, committed by b1 with the user's approval after the user saved the place). The tree was clean apart from this file.
+- HEAD `f8f076e` (phase 2, committed by b1 with the user's approval after the user saved the place). The tree was clean apart from this file.
 - Studio instance id on 2026-10-27: `e4651b8d-da55-4e1e-96b4-d1bc8576149a`. It changes per session.
 
 ## Session notes
@@ -533,9 +533,9 @@ for detail, and prefer this one where they differ.
 
 - 5a signature towers: polished to 8,911; the in-place test passed (the jade and silver glass read; the wedges are oriented correctly). The far towers' features were invisible in the haze, so the user chose to lower them to z 300–500 (rec). The ring rebuild comes after BA2's window.
 - 2026-10-28: Phase 4 director review **pass** (1242/0, 102/102, 77/77; Building 7613 / 600961001; 17 scripts plus the README equal their mirrors). The user approved BA2's commit and the deletion of Building_PreLower and Building_Phase4v1. Phase 5a review **pass** (context 8911 / 510345112; 3 scripts equal their mirrors; ContextPlan regenerates identically). The user approved BA1's two commits (own paths, then the docs merge after phase 4) and the deletion of DalbitContext_Prev.
-- PAUSED by the user until 4:30 (2026-10-28). State at the pause: phase 4 committed f4818bc (backups deleted); 5a own paths committed 263a255 (DalbitContext_Prev deleted; the user must save the place). Pending on resume: BA1's 5a docs-merge commit (b), then the director commits this file and writes the 5b brief (lighting and sound; the user's round-1 answers are recorded above) for BA1. BA2 is idle and next by the alternation.
+- PAUSED by the user until 4:30 (2026-10-28). State at the pause: phase 4 committed 8eea7c0 (backups deleted); 5a own paths committed 792adc6 (DalbitContext_Prev deleted; the user must save the place). Pending on resume: BA1's 5a docs-merge commit (b), then the director commits this file and writes the 5b brief (lighting and sound; the user's round-1 answers are recorded above) for BA1. BA2 is idle and next by the alternation.
 - Resumed 16:30. BA1 is doing its 5a docs-merge commit (b). The phase 5b brief `docs/prompts/07-lighting-sound.md` is committed with this file; it goes to BA1 after (b) lands, and its precondition is the director's commit following (b). If (b) lands after this commit, tell BA1 the precondition is HEAD = (b) with the brief already present. Lessons for later briefs: captures one at a time (a hung screen_capture costs a 5-minute timeout); Studio is slower with ~16,500 parts.
-- 5a closed: BA1's docs merge 12f711e. The phase 5b brief went to BA1 (precondition HEAD 12f711e), with corrections: move dancheong_frame's literals into DESIGNS and grep all of Context for literals (the director's 5a review grepped only the Build modules: a gap to avoid in later reviews); make NE-a's junction floors green; remeasure memory on the 8,911 ring. BA2 is idle, next after 5b.
+- 5a closed: BA1's docs merge bb821d3. The phase 5b brief went to BA1 (precondition HEAD bb821d3), with corrections: move dancheong_frame's literals into DESIGNS and grep all of Context for literals (the director's 5a review grepped only the Build modules: a gap to avoid in later reviews); make NE-a's junction floors green; remeasure memory on the 8,911 ring. BA2 is idle, next after 5b.
 - 5b §5 (2026-10-28): BA1 found the place is ShadowMap/Soft, not Future (DECISIONS S6 is wrong), so local lights cast no pools or shadows. User: run window 2 (Realistic tests) before deciding Realistic, darker ambient and haze (rec); **keep the moon** (against rec); **ember shadows on** (against rec; ~145 shadowed lights); raft uplights off (rec); new Audio API (rec); **thicker club doors** for the leak (against rec of a client filter); music-driven strips in 5b (rec); BA1 picks music, the user reviews (rec). Director calls: audio lines in Snapshot; static screen glow (occupancy in phase 6); context dim glow value to come with window-2 captures.
 - 5b window 2 answered (all recs): Realistic plus set C (Ambient 37,34,32; Exposure −0.3); haze warm2 (Color 250,180,120; Decay 230,140,80); the club leak handled by a client muffle filter (thicker doors tested and had no effect: Roblox occlusion has no thickness term); no context dim glow. Studio RenderCPU 7.4–8.7 ms with 147 shadowed lights (GPU not measurable in Studio; the user should run a published-client F9 check). BA1 is building zone by zone.
 - 2026-10-28, user: **a new phase 5c, detail refinement, before gameplay** ("A lot of the chairs could be refined with further detail. The furniture looks extremely simple. In general, all of the furniture, the table placement could be improved with a high detail pass. The basement BBQ seating area still feels sparse."). Its scope: a high-detail pass on all furniture, chairs first; better table placement on both floors; the lower floor's BBQ seating (HWA lower: the communal grill, the bar lounge, the private rooms) made denser. It is numbered 5c so 6a/6b/7 and their references keep their numbers. ROADMAP.md is BA1's until 5b is committed, so BA1 adds the row in its 5b record (text sent to BA1). By alternation BA2 builds it; the director writes `docs/prompts/08-detail-refinement.md` after 5b and interviews the user first (detail level and part budget, the layout changes per zone, how dense the lower BBQ area should be, whether lights moved with tables are re-tuned).
@@ -543,13 +543,13 @@ for detail, and prefer this one where they differ.
 - 2026-10-28, user: "Raise total part cap to 4x what it is now." No total cap was documented before; the place now has one: 4 × the total part count (Workspace.Dalbit + Workspace.DalbitContext) at BA1's 5b commit. Before 5b that was 7,603 + 8,911 = 16,514, so the cap is about 66,000. The context isn't in 5c's scope, so the headroom is Dalbit's (up to about 57,000 parts). This replaces the "reported, no cap" note above; the frame budget and walk test stay dropped for 5c.
 - 2026-10-28: the user confirmed BA2 for 5c (BA1 is at about 600k tokens). The brief `docs/prompts/08-detail-refinement.md` went to BA2 before its commit: BA2 orients and designs unparented, read-only, until BA1's 5b commit and the director's review, then proposes (§5) and builds. The cap's exact figure goes to BA2 once BA1 reports the part counts at its commit.
 - BA1's counts before its 5b commit: Dalbit 7,627 + context 8,911 = 16,538, so the 4× cap is **66,152** (provisional until the commit; confirm in the 5b review). The ROADMAP 5c row carries the cap gate.
-- 2026-10-28: BA1 committed 5b as **85df4a0** (the user chose "Saved, commit" before the director's hold arrived). Director review **pass**. A Sonnet subagent ran the read-only checks: export_luau identical; all 18 DalbitBuild scripts and the README (72748 / 611940208) equal their mirrors; DalbitContext equals HEAD; Building 7931 / 259199450 live and unparented; slice 487 / 393438148; context 8911 / 510345112; Dalbit 7,627 parts, 201 lights (180 shadowed), 0 unanchored; Lighting as LS1–LS4. The director grepped the 5b Build diff: no stray literals. Context literals: BA1's offline fix in studio/context/ is not yet in the place. The 4× cap is confirmed at **66,152**. Open: lower HWA reads near black between fixtures (lower-03 communal grill); the channel water is still dark; C1/C3 haven't been rechecked; the user's published-client F9 check; deletion of ServerStorage.Building_Phase4 and DalbitBuild_Phase4 needs the user's yes; BA1's context corrections (NE-a greens + 116 literals) wait to be staged.
+- 2026-10-28: BA1 committed 5b as **a39de2c** (the user chose "Saved, commit" before the director's hold arrived). Director review **pass**. A Sonnet subagent ran the read-only checks: export_luau identical; all 18 DalbitBuild scripts and the README (72748 / 611940208) equal their mirrors; DalbitContext equals HEAD; Building 7931 / 259199450 live and unparented; slice 487 / 393438148; context 8911 / 510345112; Dalbit 7,627 parts, 201 lights (180 shadowed), 0 unanchored; Lighting as LS1–LS4. The director grepped the 5b Build diff: no stray literals. Context literals: BA1's offline fix in studio/context/ is not yet in the place. The 4× cap is confirmed at **66,152**. Open: lower HWA reads near black between fixtures (lower-03 communal grill); the channel water is still dark; C1/C3 haven't been rechecked; the user's published-client F9 check; deletion of ServerStorage.Building_Phase4 and DalbitBuild_Phase4 needs the user's yes; BA1's context corrections (NE-a greens + 116 literals) wait to be staged.
 - User's answers after the review (all recs): lower HWA's darkness is fixed in 5c by BA2 with hidden ceiling downlights (added to brief 08 §2 item 5); BA1 pushes, gates and commits its context corrections now; delete Building_Phase4 and DalbitBuild_Phase4. BA2 stays in §0 until BA1's follow-up commit, then the director commits this file and brief 08 and releases BA2.
 - Club lighting interview (2026-10-28), added to brief 08 §2 item 6 for 5c: white + violet/UV accent (against rec ×2: white only, then deep blue); 8 swivel heads in the strip rig (rec); pools only, no visible beams (against rec); down-flashers = dedicated strobes AND heads flashing down (against rec); music-driven now, DJ cue control in phase 6 (against rec of music only); flash cap 3/s (rec); shadows on for movers (against rec).
 - 5c interview (2026-10-28), in brief 08 §2 item 7: Korean modern chairs (rec); very rich, about 40–60k parts (rec); mixed staggered layout (rec); HWA lower as a busy restaurant (rec); upholstery per zone (against rec); detailed hoods (rec); full banchan (rec); coverage everything; **build it all and review at the end** (against rec of prototype approval), so BA2's §5 is reduced to the budget and the plan crops; club rig first (against rec).
 - 5c furniture interview (2026-10-28), in brief 08 §2 item 8: the user chose nearly every option (ECLIPSE high-tops, ledges, glass banquettes, VIP bottle service, champagne wall, DJ-view table, coat check, photo wall, bar back, speaker stacks; main-floor service stations, planters, art, waiting lounge; HWA aging cabinet, soju fridge, dividers, shelving; UMBRA piano, library, humidor, bar detail; lobby benches and signage, terrace heaters, portal telescopes, lawn games; the full kitchen; smoke, ember flicker and candle flicker). Asked what gives if over budget: **"Raise cap to 80k"** (the user's own answer): total ≤ 80,000, so Dalbit may reach 71,070 with the context at 8,930.
-- BA1's follow-up d3ab3c0 (context corrections; context 8930 / 717132973; all backups deleted; the user saved). BA1 is done.
-- d3ab3c0 reviewed by the director: context_plan.py regenerates ContextPlan.luau identically (checks pass); no new literals in Context.luau. BA1 is done (compacting). The director commits this file, ROADMAP (5b pass, 5c cap 80,000) and brief 08; then BA2 starts 5c, club rig first.
+- BA1's follow-up 4e5f471 (context corrections; context 8930 / 717132973; all backups deleted; the user saved). BA1 is done.
+- 4e5f471 reviewed by the director: context_plan.py regenerates ContextPlan.luau identically (checks pass); no new literals in Context.luau. BA1 is done (compacting). The director commits this file, ROADMAP (5b pass, 5c cap 80,000) and brief 08; then BA2 starts 5c, club rig first.
 - More 5c interview (2026-10-28), brief 08 §2 item 9: UMBRA door bookshelf-lamp hint (rec); ECLIPSE door white edge glow, plaque and violet leak (rec); the UMBRA door area gets a reading nook (rec), a display with plants and a waiting bench; restrooms, one pair per floor by the lift lobbies (rec; a plan change); subtle bilingual signage (rec); window bar ledges (against the rec of sheer curtains); ceilings and walls, rugs, stair and lifts in; staff areas left for phase 6 (against rec).
 - **5c split into three phases** (the user: "treat it more like 3 phases"): 5c1 ECLIPSE (BA2), 5c2 HWA lower and UMBRA (BA1, fresh), 5c3 the main floor and everything else (BA2). The split by area is against the rec of splitting by floor; the alternation (rec) and a user review at the end of each phase (rec) replace "build all, review at the end". The brief and the ROADMAP 5c row are updated (uncommitted).
 - Detail catalogue `docs/prompts/08b-detail-catalogue.md` written and the user interviewed on it; the picks are in brief 08 §2 item 10 (nearly everything; dropped: B2, B3, C6, C7, D5, D10, I8, J5, J7, K6). ECLIPSE picks already relayed to BA2. BA2's 5c1 questions: strips stay at 8.3/s, the cap covering only new fixtures (against rec); ClubLeather added (rec). BA2's rough 5c1 budget: ~4,500 parts, ~30 lights, ~188 shadowed in all.
@@ -565,7 +565,7 @@ for detail, and prefer this one where they differ.
   - Social: UMBRA discovery badge (rec), party seating, club dancing, photo mode. Roleplay: simple shifts (rec). Saving: points+cosmetics (rec) and stats.
   - Phasing: **NPCs first** (against the rec of the loop first): 6a NPCs, 6b food loop, 6c roles, progression and social.
 - 2026-10-28, user: "Please assume from now on that you can commit." The director commits its own files without asking; builders' commits and place changes still need the user's yes.
-- 2026-10-28: at the user's request the history was rewritten (git filter-repo in a scratch clone): every commit's author and committer are now 170990857+kylesaburao@users.noreply.github.com, and the Gmail address is replaced in every file version. All hashes changed; the docs' hash references were updated to the new ones (commit 81fe00c is now 548e3da, fb73d85 → d3ab3c0, b94251c → 85df4a0, and so on). The commit that switched the author email became empty and was dropped. The local branch backup-before-email-rewrite keeps the old history and is not pushed. Remote: origin https://github.com/kylesaburao/DALBIT.git.
+- 2026-10-28: at the user's request the history was rewritten (git filter-repo in a scratch clone): every commit's author and committer are now 170990857+kylesaburao@users.noreply.github.com, and the Gmail address is replaced in every file version. All hashes changed; the docs' hash references were updated to the new ones (commit 31624f7 is now fb31005, 502ddc4 → 4e5f471, 27a5d5a → a39de2c, and so on). The commit that switched the author email became empty and was dropped. The local branch backup-before-email-rewrite keeps the old history and is not pushed. Remote: origin https://github.com/kylesaburao/DALBIT.git.
 - 2026-10-28, user: "new standing order: commit and push are allowed automatically." The director commits and pushes main without asking; no force-push without asking.
 - 2026-10-28, user: "in general I want github to be kept up to date automatically." Everyone pushes right after each commit (builders too); reviews happen after the push and their fixes land in follow-up commits.
 - 2026-10-28, user: don't assume session names like "BA1" persist; a director in a fresh session asks the user for the Claude session names to delegate to (DIRECTOR.md "Taking the role" step 3). Builder sessions act as orchestrators for their area, dispatching work to subagents to keep their context clean. The Sonnet rule for trivial, mechanical or other simple work stands, for the director too. **The names below (BA1, BA2) are this session's; a new director must re-ask.**
@@ -575,7 +575,7 @@ for detail, and prefer this one where they differ.
 
 ## Live state superseded 2026-10-31 (night, before the director's second compaction)
 
-**Last updated:** 2026-10-31 late, before the director's compaction (main at or after 363d2032).
+**Last updated:** 2026-10-31 late, before the director's compaction (main at or after 757f1980).
 
 ## Resume attempt (2026-10-31, later; the user restarted Claude before builders started): read this first
 
@@ -583,8 +583,8 @@ for detail, and prefer this one where they differ.
   available for use on MCP and [Rojo]." All six places were listed in the MCP: MOONLIGHT and TestPlace 1 to 5.
 - At the user's word ("Please kill the prior ROJO servers and restart for all of them") the director stopped the
   old serves and the auto-pull, then started six serves from its session: 34872 main → MOONLIGHT, 34874
-  `../k-bbq-roblox-testplace` (still at 5bd48f71, b1's 6b3-L test commit), 34873 `../k-bbq-roblox-testplace2`
-  (still at fcfd84dd, b2's), 34875/34876/34877 TestPlace3/4/5 checkouts, moved to main 060fb73b before their
+  `../k-bbq-roblox-testplace` (still at 192e6a7d, b1's 6b3-L test commit), 34873 `../k-bbq-roblox-testplace2`
+  (still at 692526ee, b2's), 34875/34876/34877 TestPlace3/4/5 checkouts, moved to main edc2eecd before their
   serves started. The user answered "All six connected". Then, at the user's word ("shutdown the rojo
   to[o]"), the director stopped all six serves and the auto-pull: nothing is serving. A new director starts
   all six serves and the auto-pull (`docs/ops/rojo.md`), and asks the user to reconnect every place.
@@ -605,25 +605,25 @@ for detail, and prefer this one where they differ.
   and ask the user whether to lift the pause.
 - **Serving (the director's session, background):** Rojo 34872 main → MOONLIGHT, 34874 TestPlace checkout,
   34873 TestPlace2 checkout, plus the main auto-pull loop (fetch + ff-only every 15 s). The user reconnected all
-  three. Both test checkouts are detached at 1bcc0243 (main at dispatch); move them only by the safe
+  three. Both test checkouts are detached at 9dd8a108 (main at dispatch); move them only by the safe
   fast-forward checks in the director skill.
 - **Builders (subagents of the director's session since 2026-10-31):** the old b1 and b2 sessions handed off
-  (`docs/builders/b1.md` 20ecd361, `b2.md` 5455476c) and closed. New `builder` subagents b1 (TestPlace 34874,
+  (`docs/builders/b1.md` b84a149e, `b2.md` 25f634b4) and closed. New `builder` subagents b1 (TestPlace 34874,
   NPCs/staff/animation/tipsy/celebrities) and b2 (TestPlace2 34873, food/ordering/MOON shop/Bars/Profile) run
   in the background; if this session is lost, start new ones of the same names from their files.
-  - b2: 6b3-away merged into 6b3-b2 (7fd2cfc4); 6b3-f continues on 6b3-f2 (merge blockers: the +8 analyze
+  - b2: 6b3-away merged into 6b3-b2 (814bea2c); 6b3-f continues on 6b3-f2 (merge blockers: the +8 analyze
     raise fixed with no raise, the user's ruling; garlic and mushrooms laid by SideRecipe); HandClient's +1
     raise removed the same way; Food.server split (6b3-foodsplit) and MenuPanel split (6b3-menusplit) before
     B1 to B3 and the cards. Grill v2 Kit values merge with its scripts (no constructor reads them).
-  - b1: first step is 31-b1-life 4fbe0080 (6b3-L) rebase, then the director's TestPlace move and the smoke
-    run; 31-b1-tipsy 38b0ef65 (D1 to D3) merges with D4; then E1 to E4, D4, item 45, E's Play run. Tipsy
+  - b1: first step is 31-b1-life 7ae527e0 (6b3-L) rebase, then the director's TestPlace move and the smoke
+    run; 31-b1-tipsy 5bef9f10 (D1 to D3) merges with D4; then E1 to E4, D4, item 45, E's Play run. Tipsy
     levels 3-4 walk much slower (the user, brief 31).
 - **Subagent pause (the user, 2026-10-31):** "Please do not permit the builders to spawn any more subagents",
   then "Pause until I say". Builders start no new subagents; the ones already running finish and get merged,
   then the builders wait. Lift only on the user's word.
   - Both builders idle, no subagents running (2026-10-31 late). b1: Life split, E2, D4 and the Dining anim ids
-    on main (e895f11c); next steps in b1.md. b2: 6b3-b2 at 4f1b4641 (wave 1 merged except B2); B2 done on
-    6b3-w1-b2 979f6edf, merge held (Eat.core conflict needs an implementer); next steps in b2.md (91d055df).
+    on main (cf784de8); next steps in b1.md. b2: 6b3-b2 at 38efef6b (wave 1 merged except B2); B2 done on
+    6b3-w1-b2 84875932, merge held (Eat.core conflict needs an implementer); next steps in b2.md (adec7850).
     Today's answers in brief 31: soju by volume, all food multi-bite (replaces single bite), spot capacities.
     Gate (main): --allow-raise prints a GATE TAMPERING WARNING; --rebaseline only lowers and refuses new-file
     debt.
@@ -631,15 +631,15 @@ for detail, and prefer this one where they differ.
     Roblox type definitions (gate-tool change, studio/gates, unowned), then every file is rebaselined down and
     this session's new files are fixed to 0 (b1: TipsyTracker 32, TipsyWalk 17, LifeJobs 20, TableJobs 2, the
     Life* modules; b2: its new Food*/Menu* modules).
-  - b1 at the pause: D4 ready on 31-b1-tipsy2 378c8490 (not merged; rebase onto main first, its diff vs main
+  - b1 at the pause: D4 ready on 31-b1-tipsy2 45319e4a (not merged; rebase onto main first, its diff vs main
     shows the pre-split Life files as D). It touches studio/player/client/Sprint.client.luau (player area,
     unowned; the director allowed it as the single WalkSpeed writer). Hiccup sound is a stand-in id 0: a
     library sound, not a user upload, when work resumes. b2 must add the Drink and Chaser BindableEvents in
-    ServerStorage.DalbitFood. E2 done on 31-b1-jobs2 6899fad6 (rebased on main, no DR, 94/0, not merged);
+    ServerStorage.DalbitFood. E2 done on 31-b1-jobs2 1e0d89cd (rebased on main, no DR, 94/0, not merged);
     LifeJobs.SPOT copies b2's spot names until 6b3-b2 merges. b1 has no subagents running.
 - **6b3 (brief 31) state:** contracts C1 to C8 all signed off (b2's interfaces.md "6b3" on 6b3-b2; b1's C5 and
-  keyed-parts list). b1: 6b3-G merged (10 Dining animations, main bb2454de); Tipsy D1 done on 31-b1-tipsy
-  189b0699 (not merged). b2: B0 Eat split and Grill v2 on 6b3-b2 988dda07, held off main until B1 to B3 and one
+  keyed-parts list). b1: 6b3-G merged (10 Dining animations, main 2c1a2dcb); Tipsy D1 done on 31-b1-tipsy
+  2b375951 (not merged). b2: B0 Eat split and Grill v2 on 6b3-b2 b6b6a57a, held off main until B1 to B3 and one
   TestPlace2 run; hand groundwork 6b3-a, away timer 6b3-away. New items added today, all in brief 31: ordering
   cards on every ordering screen and the MOON shop (b2 owns MenuPanel/MenuLayout), the away timer ring, the
   tipsy answers, TableItems and DalbitProfile (C7) to b2.

@@ -2,7 +2,7 @@
 
 Phase 6b3 (`docs/ROADMAP.md` row 6b3). The user made it the first task of the next director session,
 once the 2026-10-31 batch has closed (every MOONLIGHT turn saved). Written by the director
-`k-bbq-roblox-93` on 2026-10-31, with main at 6ed72903.
+`k-bbq-roblox-93` on 2026-10-31, with main at da956933.
 
 The director wrote this as a planning deliverable. Its existence doesn't authorize execution. The next
 director dispatches it after confirming the split and owners with the user (see "Before dispatch").
@@ -22,7 +22,7 @@ The spec is the user's interview of 2026-10-31, recorded in `docs/prompts/22-6b1
 - **Item 46:** the order limits count what the table holds (delivered food counts until finished or cleared), not
   only orders in progress. Fold it into 6b3-B with the empties.
 - **Item 45:** all NPC staff speak in chat bubbles (English sentence case, exempt from upper case).
-  - The user approved b1's line table as written (2026-10-31, "Approve as written"; 31-b1-speech 030a33a5). One line
+  - The user approved b1's line table as written (2026-10-31, "Approve as written"; 31-b1-speech a8dad5c7). One line
     at random per action, no closing full stop; {items} is the order in words ("samgyeopsal, japchae and two soju").
     Order: "Ready to order" / "What can I get for you" / "Let me take your order". Bill: "Here's your bill, thank
     you" / "Your bill, thank you for coming" / "Here's the bill, thanks for dining with us". Visit: "How is
@@ -126,7 +126,7 @@ Non-goals:
 - palette and Lighting, which are frozen (ask the user);
 - performance checks (the user: none).
 
-## Current state to build on (main at 6ed72903; reconfirm before starting)
+## Current state to build on (main at da956933; reconfirm before starting)
 
 Interfaces: `docs/detail-notes/6b/interfaces.md` (builder2 owns it).
 

@@ -45,7 +45,7 @@ performance or FPS work.
 
 ## Outcome
 
-The user approved d3's final proposal (f01898f2) on 2026-10-31 ("Approve"): its pattern guide is now
+The user approved d3's final proposal (e4a37a42) on 2026-10-31 ("Approve"): its pattern guide is now
 `docs/ops/rules.md` "Architecture patterns"; the restructuring hold in `docs/BUILDER.md` is lifted; each builder takes
 its migration steps (section 4) after its current work and brief 34. Open: D1, one beat grid for the club, for a later
 club brief.

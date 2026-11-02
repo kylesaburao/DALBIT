@@ -24,7 +24,7 @@ Priorities, from the handoff's remaining-work list:
   notification.
 - In parallel, each builder runs its own Play run → full suite → main:
   - b1: wave2 plus 31-b1-leave;
-  - b4: TestPlace4 is already at 13c19c35;
+  - b4: TestPlace4 is already at be534ef8;
   - b5: b5-34;
   - b6: the gate's ANALYZE_WORKERS = cores minus 2 first, then b6-cq's turn after b2's.
 - Then each builder's section-4 steps.

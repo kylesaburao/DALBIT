@@ -1,6 +1,6 @@
 # 5d Play-test 3 (b3, 2026-10-30): the day, the SW corner, and the user's sound items
 
-The place was b2's 5c3 swap built from main e73f08f (with the second SW corner speaker). The grids are
+The place was b2's 5c3 swap built from main 98dba58 (with the second SW corner speaker). The grids are
 AudioListener -> AudioAnalyzer RMS in dB (20 log10 RMS), averaged over 3 s, each source alone (every other
 AudioPlayer muted locally), listeners every 24 studs at ear height (main floor Y 25, lower floor Y 5). Columns are plan
 x, rows plan y. "." is silent (under -100 dB) or not streamed.

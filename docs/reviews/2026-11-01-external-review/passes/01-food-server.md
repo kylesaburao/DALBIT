@@ -90,7 +90,7 @@ Notes the scope reviewers wrote ahead of their findings (path conventions, verdi
 - The only other refusal before `may` is BadKey (not a string of 1–64 characters).
 - Both go only to `hooks.onRefused`: a toast that stays quiet for 3 s per reason, and no server log on purpose (`FoodHooks.luau:109-112`).
 - Probes that fire several orders within 2 s, or send the arguments in the wrong order, give exactly the reported result. I found no path that refuses orders spaced more than 2 s apart.
-- b2.md records the lost-orders fix (c2ea7767) and "Bug 1 at carts, bars and the jeongja: PASS".
+- b2.md records the lost-orders fix (61c84f4f) and "Bug 1 at carts, bars and the jeongja: PASS".
 
 
 ## Findings
@@ -126,7 +126,7 @@ Notes the scope reviewers wrote ahead of their findings (path conventions, verdi
 - Where: studio/services/ServerScriptService/DalbitFood/MenuServer.luau:283-308; FoodHooks.luau:171-196; FoodMeals.luau:286-327
 - Scenario: Player A, seated anywhere, sends a free gift every 5 s (GiftGap) to player B's grill table.
   - A gift isn't held to the caps (MenuServer header), and each one gets its own kitchen ticket at player priority (`isPlayer = true`), ahead of every NPC party's order.
-  - Delivered gift entries sit under `Tables/<key>` with a FoodItem and no Owner. Since item 46 (e5ff8dc1), `FoodMeals.heldAt` counts them in the TABLE total.
+  - Delivered gift entries sit under `Tables/<key>` with a FoodItem and no Owner. Since item 46 (d084bee7), `FoodMeals.heldAt` counts them in the TABLE total.
   - After 24 unfinished gift items at a table with one seated diner (cap 24 × 1), every one of B's own orders is refused TABLE FULL until they eat or clear them.
   - Each gift also leaves a GiftCard tent that nothing clears before the sitting ends.
   - A can retarget whenever B moves, and B has no way to decline gifts. The queue of player-priority gift tickets slows service for everyone.

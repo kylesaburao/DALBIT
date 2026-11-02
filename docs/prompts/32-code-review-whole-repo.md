@@ -2,7 +2,7 @@
 
 A task definition to run **only when the user asks for it** ("run brief 32", "run the code review"). It
 isn't part of any phase, and nobody starts it on their own. Written by the director `k-bbq-roblox-93` on
-2026-10-31, with main at 9cc66dee. The slice sizes below were measured then; re-measure at run time.
+2026-10-31, with main at c401d8ac. The slice sizes below were measured then; re-measure at run time.
 
 ## Goal
 

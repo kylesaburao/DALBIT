@@ -753,7 +753,7 @@ test("a seat in reach of a lift call prompt gets no sit prompt: Kit.Seats.CallCl
 	eq(SeatPrompt.nearCall({ X = 59, Y = 0, Z = -128.25 }, { panel }, SE.CallClear), true, "the bench under the panel")
 	eq(SeatPrompt.nearCall({ X = 58.1 + SE.CallClear + 1, Y = 0, Z = -128.25 }, { panel }, SE.CallClear), false,
 		"a seat past the reach")
-	-- the G and 181 halls' benches on the second pier (main 8770cd6): 11.6 from the nearest call prompt, still seats
+	-- the G and 181 halls' benches on the second pier (main f98af99): 11.6 from the nearest call prompt, still seats
 	eq(SeatPrompt.nearCall({ X = 58.1 + 11.6, Y = 0, Z = -128.25 }, { panel }, SE.CallClear), false,
 		"a second-pier bench keeps its prompt")
 end)

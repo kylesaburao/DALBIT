@@ -345,7 +345,7 @@ Not raised: the README has no section on the tipsy level machine (6d). Tipsy.lua
   - **--allow-raise.** gates.md, the gate's procedure page, says `--allow-raise` may be used "with the director's yes". CLAUDE.md :63 lists running `--allow-raise` as gate tampering, and CLAUDE.md :68, rules.md :127, the gate's own header and its TAMPER_RULE all say only the user can accept a raise. A director following gates.md breaks the user's rule and trips the gate's tamper warning.
   - **Install line.** gates.md:67 tells a missing-tool failure to run `brew install luau selene stylua`. The gate checks luau-lsp, rojo, selene and stylua, and CLAUDE.md says luau-lsp has no Homebrew formula.
   - **Per file.** CLAUDE.md:79-80 says luau-lsp runs per file; it runs in batches.
-  - **Baselines.** DIRECTOR-HANDOFF:116-118's baseline totals are the bef91b48 numbers. Per the 14 inventory, today's are 563 of 658 strict, 308 literals and 85 diagnostics.
+  - **Baselines.** DIRECTOR-HANDOFF:116-118's baseline totals are the a3cf160e numbers. Per the 14 inventory, today's are 563 of 658 strict, 308 literals and 85 diagnostics.
 - Evidence: gates.md:77-79 against code_quality_test.py:64-65:
   ```
   rose keeps its old value and fails. `--allow-raise` (with `--rebaseline` only)

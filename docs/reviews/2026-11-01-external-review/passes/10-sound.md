@@ -33,7 +33,7 @@ Findings: High 1, Medium 1, Low 3, Nit 3 (total 8).
   			humanoid = humanoid,
   ```
 - Fix direction: Make the table strong and remove entries explicitly, either on the model's Destroying/AncestryChanged or by sweeping out keys not seen in the round. Keep the sound's own volume and speed somewhere a rebuilt record can't misread, for example an attribute set once on the sound.
-- Related: docs/builders/b3.md "719edb3f item 0: HousePrompts ... (a weak Instance table lost entries ...)", the same bug class with the other failure mode.
+- Related: docs/builders/b3.md "13b0a434 item 0: HousePrompts ... (a weak Instance table lost entries ...)", the same bug class with the other failure mode.
 - Verification: CONFIRMED by an independent re-read. About 90% sure Luau has no ephemerons (5.1 weak-table semantics; luau-lang's compatibility page lists 5.2 ephemeron tables as not implemented), so the values keep their keys alive and nothing ever prunes states. Either way it is a defect.
 
 ### F10-02  One slow load drops a track for the server's life; when none load, the zone loops its built track forever and leaves Track and TrackStart stale for every reader

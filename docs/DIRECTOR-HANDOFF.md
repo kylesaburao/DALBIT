@@ -14,13 +14,13 @@ None set. Ask the user.
 
 - **Brief 40 done** (held tools upright, seated against the palm, 1.5x; the grill strip pick; left-handed hold and
   live switch; the tablet display turned to its face; the tool-to-tool swap pose): b1, on main 24251554, synced into
-  MOONLIGHT through Rojo (main 89fe979f, BUILD 3765). The user saves and publishes; not asked yet. Causes and open
+  MOONLIGHT through Rojo (main 5a67bcab, BUILD 3765). The user saves and publishes; not asked yet. Causes and open
   items in `docs/builders/b1.md`; answers in the brief.
 - **Open from brief 40:** F1-15 whole held pieces, sides and rice bowl have no chopsticks (the user: "Not now"); a
   standing player holding a strip when the grill fills still gets a silent click; the default camera (about 16 studs)
   is too far to make out a held bottle.
 - **Rojo:** every serve and the auto-pull stopped at the close-out (the user's "Close out"). MOONLIGHT was synced
-  to main 89fe979f (BUILD 3765) before the stop. Test checkouts: TestPlace ccd5e5ff (an ancestor of main), the rest
+  to main 5a67bcab (BUILD 3765) before the stop. Test checkouts: TestPlace 2a928538 (an ancestor of main), the rest
   as in the earlier live state. The next director restarts them (DIRECTOR.md "Taking the role").
 - **Process:** the playtest agent now has `screen_capture` (captures only when a brief asks; the user, 2026-11-02).
   Builders end a turn with a hand-back while their own runs go and can stall after; the director watches the run logs
@@ -28,15 +28,15 @@ None set. Ask the user.
 
 ## Live state (2026-11-01, end of the review-fixes session): read this first
 
-- **Main and MOONLIGHT:** main 7ce68f17 (BUILD 3735) was in MOONLIGHT through Rojo at the close. The user saved after the
+- **Main and MOONLIGHT:** main 10bda64b (BUILD 3735) was in MOONLIGHT through Rojo at the close. The user saved after the
   SkyCeiling rebuild and was told publishing is safe; whether they published is theirs to say. Brief 38 rides along.
 - **Rojo:** every serve and the auto-pull stopped at the user's word. The next director restarts them (DIRECTOR.md
   "Taking the role"; the auto-pull with the BuildVersion writer, brief 39 item 1). Each test place serves its untracked
   `testplace.project.json` (`servePlaceIds` pinned), never `default.project.json`: serving the default one gives the
-  plugin a place-id error. Test checkouts at the close: TestPlace d819c7aa, TestPlace2 1935bbed, TestPlace3 fb018cef
+  plugin a place-id error. Test checkouts at the close: TestPlace 9f296d14, TestPlace2 333b3014, TestPlace3 df0bcf51
   (all ancestors of main); TestPlace4 and 5 untouched.
 - **Done this session, all on main:**
-  - the external review of a30ef274, filed with the user's picks and answers in
+  - the external review of 9b0b363f, filed with the user's picks and answers in
     `docs/reviews/2026-11-01-external-review/PICKS.md` (all 14 picked groups fixed);
   - the soju and beer bottles as tools, brief 37 answers 147 to 153;
   - the SkyCeiling recolour queue (F13-04), rebuilt live at a MOONLIGHT context turn (b2's moonlight-writer), saved;
@@ -90,7 +90,7 @@ None set. Ask the user.
 
 ## Where things stand
 
-- **HEXA Play run (builder4's resumed Sonnet agent, TestPlace4 at 1b213313; nothing saved):**
+- **HEXA Play run (builder4's resumed Sonnet agent, TestPlace4 at 3f47eea6; nothing saved):**
   - **Pass:**
     - HEXA's ECLIPSE set, the hand-over and the walk back;
     - UNBROKEN at the rail;
@@ -114,7 +114,7 @@ None set. Ask the user.
 - **Bug logged 2026-11-01 (the user), b2's, STOPPED by the user ("nevermind. Just stop the fix and playtest, resume for next session."); first step next session:** "the food item hover/selection is based on where the IK
   arm points, not where the mouse is over. The food item hover/selection should be based on the mouse and the IK arm
   is just a visual representation." Selection must follow the mouse; the arm only follows it (DalbitFood
-  HandTarget/HandAim/HandArm on main since c305a18e).
+  HandTarget/HandAim/HandArm on main since c45234b6).
 - **Live and published today:**
   - menu batch, item 38 table switch, items 40 and 41 (empty places stay set, clear after CHECK);
   - lift item 12 (load during the ride);
@@ -146,7 +146,7 @@ None set. Ask the user.
   - Roblox type definitions for luau-analyze ("not now");
   - the boutique polish list (brief 25 answer 8);
   - brief 26 item 13's residual lift hitches (phase 7).
-- **Code-quality gate** (bef91b48; `docs/ops/rules.md` "Code quality"; `studio/gates/run_suites.py`):
+- **Code-quality gate** (a3cf160e; `docs/ops/rules.md` "Code quality"; `studio/gates/run_suites.py`):
   baselines are 0 of 235 strict, 1,294 literal accesses, 4,978 analyze diagnostics, selene 11 errors and 233
   warnings, StyLua 4,207 hunks. Ratchets only go down.
 - **On request only:** brief 32 (the whole-codebase read-only review).

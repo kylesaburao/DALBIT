@@ -3,9 +3,9 @@
 ## Live state (updated 2026-10-31)
 - Phase / step: brief 21 built in MOONLIGHT and recorded (DECISIONS b21-1 to b21-13, README, STATE,
   building.sums 57712 / 293417370). Waiting on the director's review and the user's save.
-- Branch brief21-b1-r3, merged into main (a52e428 and on).
-- Place: MOONLIGHT Lower/GlassBar, HwaExtras, HwaDetail swapped from main 1bb23c9; HwaDecor rebuilt from
-  main 87cf6c7 (the Seat and arc-end fixes). Backups deleted after the gates passed.
+- Branch brief21-b1-r3, merged into main (7267170 and on).
+- Place: MOONLIGHT Lower/GlassBar, HwaExtras, HwaDetail swapped from main 9367c83; HwaDecor rebuilt from
+  main 7df2842 (the Seat and arc-end fixes). Backups deleted after the gates passed.
 - Open, not this brief's: the live joints gate's coplanar half fails on 154 overlaps in Envelope.GlassLower*
   (glass against mullions and sills); 0 on the mock of main, so the live Envelope predates main's facade
   code. Reported to the director.

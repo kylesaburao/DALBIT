@@ -1,7 +1,7 @@
 # STAFF panel review (2026-11-01)
 
 Read-only review of the staff menu (the sky panel), requested by the user: "Please run agent to review the staff menu
-code - it just seems buggy in general". Reviewer: the `reviewer` subagent, on main at b03e29f2. Nothing was edited,
+code - it just seems buggy in general". Reviewer: the `reviewer` subagent, on main at 3ca0a197. Nothing was edited,
 committed or run in Studio.
 
 Scope read in full: `studio/sky/client/SkyPanel.client.luau`, PanelUi, PanelFrame, PanelLayout, PanelTime, PanelRain,
@@ -200,5 +200,5 @@ a fade is worth doing on its own merits either way.
 - Click limit: "Per control, no drops": each control has its own short limit, so clicking different controls quickly
   always works; a too-fast repeat of the same control is queued and applied, never silently lost.
 - VISIT: pressing the ON STAGE row again sends the act home, as the server already expects.
-- Hover cursor, after b3-staff (cf2cd4af, the plain Frame root): "it seems fixed on studio" (the user, 2026-11-01, MOONLIGHT
+- Hover cursor, after b3-staff (18265cb2, the plain Frame root): "it seems fixed on studio" (the user, 2026-11-01, MOONLIGHT
   in Studio Play). So the CanvasGroup root was the cause; the DANCE panel (DanceHudView.luau:110) gets the same change.

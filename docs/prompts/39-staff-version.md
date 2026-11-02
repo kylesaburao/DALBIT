@@ -10,7 +10,7 @@ have to commit first, but at least some game version number".
 
 ## The user's answers (2026-11-01)
 
-1. **Text: build number and short ID**, like `BUILD 2847  49b8dc37`: the number of commits on main (only goes up)
+1. **Text: build number and short ID**, like `BUILD 2847  305830c9`: the number of commits on main (only goes up)
    and the first 8 characters of the commit, in small dim text at the right end of the STAFF panel's header row.
 2. **Source: Rojo syncs it.** Nothing is committed for it: the director's auto-pull loop writes the checkout's current
    commit into an untracked, gitignored text file that Rojo syncs into the place, so MOONLIGHT and each publish carry
@@ -20,7 +20,7 @@ have to commit first, but at least some game version number".
 ## Items
 
 1. **The file (director):** `studio/sky/client/BuildVersion.txt`, gitignored, one line `<count> <sha8>` (for example
-   `2847 49b8dc37`), from `git rev-list --count HEAD` and `git rev-parse --short=8 HEAD`. Rojo maps it to a StringValue
+   `2847 305830c9`), from `git rev-list --count HEAD` and `git rev-parse --short=8 HEAD`. Rojo maps it to a StringValue
    `ReplicatedStorage.DalbitSky.BuildVersion`. The auto-pull loop rewrites it only when HEAD changes; the director
    writes it in each test checkout on every move. Worktrees don't have it.
 2. **The header (b4):** a pure rule that parses the value into the header text (`BUILD <count>  <sha8>`), and returns

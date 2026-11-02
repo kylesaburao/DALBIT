@@ -1,4 +1,4 @@
-# MOONLIGHT code review — `k-bbq-roblox` at `a30ef274` (2026-11-01)
+# MOONLIGHT code review — `k-bbq-roblox` at `9b0b363f` (2026-11-01)
 
 A read-only review of the whole repository, done by reading only (no code, tests, Luau tooling or Studio were run).
 It follows `REVIEW_INSTRUCTIONS.md`: 14 system passes and 6 cross-cutting passes, each checked against the eleven

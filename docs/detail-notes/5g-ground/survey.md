@@ -1,7 +1,7 @@
 # 5g survey: the ground level against HWA
 
 Read-only survey for b1 (phase 5g, ground level polish). No Studio calls. Sources: the main checkout at
-`/Users/kyle/Desktop/k-bbq-roblox-5o-merge` (a61736c), README sections 1 to 13 and 21 to 26, the 08b detail
+`/Users/kyle/Desktop/k-bbq-roblox-5o-merge` (be99de6), README sections 1 to 13 and 21 to 26, the 08b detail
 catalogue, `studio/snapshots/building.sums`, `district_plan.py` (run: checks PASS), the district constructors, and
 the captures in `docs/context-captures/5o/`, `scratchpad/dalbitcaps/` and `scratchpad/tp2caps/`.
 
@@ -13,7 +13,7 @@ the captures in `docs/context-captures/5o/`, `scratchpad/dalbitcaps/` and `scrat
   read the split as measured proportions within about 1 percent. Harness and outputs:
   `/private/tmp/claude-501/-Users-kyle-Desktop-k-bbq-roblox-5c2/3d80ea50-b050-4dc0-9a2b-c0415608037d/scratchpad/5g/work/`
   (`all2.luau` gives `names.txt`, counts by area and part name; `all3.luau` the unit costs below).
-- **HWA zone counts: measured**, `studio/snapshots/building.sums` (main 5820ad6). The sums count instances (51,566
+- **HWA zone counts: measured**, `studio/snapshots/building.sums` (main 5dd9c9e). The sums count instances (51,566
   rows against 50,588 parts live), so they run about 2 percent high.
 - **Areas: from plan rects** (README sections 3 to 6 for HWA; `district_plan.py` constants for the district).
 - **Unit costs: measured on the mock** by calling the house constructors once each (table below).
@@ -241,7 +241,7 @@ Close behind: the pavilions (+540, each a front door to a tower) and benches (+2
   most likely the skybox reflecting on a large flat Metal face indoors. Inferred, not verified: needs one Studio look
   in DALBIT at golden hour. Same risk on any large flat Stainless face in the district.
 - **No coplanar or joints gate on the final district** (5o-29 dropped it; the gate ran during 5o development, with
-  offenders fixed in 1200f69 and 22695e5). Z-fighting on the merged build is unassessed; none is visible in the nine
+  offenders fixed in 5f53e4e and 39cef4e). Z-fighting on the merged build is unassessed; none is visible in the nine
   captures. Recommend b2's gate_mock offline on the district as a 5g step before and after the polish.
 - Read as defects but by design (polish items above): the sett joint bands as black sticks (lobby_E_pavilion,
   5o-street-E-pavilion); the median canopy as a green wall (5o-street-boulevard); the bike rack reading as a stray

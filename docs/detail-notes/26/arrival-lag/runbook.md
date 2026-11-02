@@ -14,7 +14,7 @@ place, no Studio call beyond these.
 
 ## Step 0: two blockers (check before anything else)
 
-1. **The place must run main's scripts.** The served worktree was at 1f090c55 (257 commits behind main). Compare
+1. **The place must run main's scripts.** The served worktree was at e46c44bc (257 commits behind main). Compare
    `git -C /Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-testplace3 rev-parse HEAD` with
    `git -C /Users/kyle/Documents/MOONLIGHT/k-bbq-roblox rev-parse main`. If they differ, stop and ask the director to move the
    checkout (fast-forward only; a runner never runs `git checkout` under a live Rojo serve, and a restart loses Rojo for good).

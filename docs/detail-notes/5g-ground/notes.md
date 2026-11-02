@@ -2,7 +2,7 @@
 
 Brief `docs/prompts/17-ground-polish.md`; b1's survey `survey.md` (beside this file, the gap list A to H);
 decisions DECISIONS "5g" 5g-1 to 5g-21; the built state README §23 (and §17 item 7, §25); the numbers
-`docs/STATE.md` "5g". Branch `5g-ground` (from the survey commit 0c90221). b2's 5g notes (the ceiling art) are in
+`docs/STATE.md` "5g". Branch `5g-ground` (from the survey commit a659fd4). b2's 5g notes (the ceiling art) are in
 `docs/detail-notes/5g/`.
 
 ## The agents
@@ -23,12 +23,12 @@ b1 ran the phase and its agents, each in its own worktree off `5g-ground` with o
 The other builders' parts: b2's ceiling art (`5g-ceiling`) takes TestPlace2 and DALBIT first; b3's lift-hall light
 and hall-zone (with `Kit.LiftHall.MoonFloors`, 5g-4) come through main; b4 owns the walkers' routes and agreed the
 moved points, did the light-tight lift doors on b1's behalf, and builds the directory board (`5q-directory`) the G
-fittings clear. Two of b1's agents worked on main at the director's ask: fresh-kit (`BuildRoot`, main 63411f6) and
-the `joints_shell_test` fix (`stair-test`, main 55c5f7b); both are merged into `5g-ground`.
+fittings clear. Two of b1's agents worked on main at the director's ask: fresh-kit (`BuildRoot`, main 5e8c963) and
+the `joints_shell_test` fix (`stair-test`, main ffff9e6); both are merged into `5g-ground`.
 
 ## Integration
 
-`5g-ground` 192ae3a: main through 63411f6 and the three branches merged (no rebase, no force). The one conflict,
+`5g-ground` 411e888: main through 5e8c963 and the three branches merged (no rebase, no force). The one conflict,
 `Circulation.lobby`: main's body (its `Kit.LiftHall` spots, the lift hardware removed) kept with SHOPS' `at`, so G
 gets the spots too. `StreetKit` and District require the kit through `BuildRoot`. Offline: `district_plan.py` 47
 PASS, 0 FAIL (DistrictPlan regenerates unchanged); the district gate 0 joints, 0 coplanar (93,404 parts gated), the
@@ -38,7 +38,7 @@ the Building and Sky Garden byte-identical.
 ## The place run
 
 - Done (DECISIONS 5g-21): TestPlace3's fresh-tree build of all four roots and its locks gate; one Sonnet Play walk
-  (b1's Play agent); captures in `docs/context-captures/5g-ground/`; DALBIT's apply from main 2c2773c by b1's place
+  (b1's Play agent); captures in `docs/context-captures/5g-ground/`; DALBIT's apply from main f5de827 by b1's place
   agent, 192,542 parts, locks PASS. The TREES and FIX agents' rounds and the other builders' branches folded in:
   5g-22 to 5g-24. The walkers: 5g-25 (b1's offline walk agent).
 - The looks to check, by agent. SHOPS: the noodle hood at golden hour, the hanji moon under the coffers, the vista

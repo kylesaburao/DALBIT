@@ -4245,7 +4245,7 @@ detail (phase 5c1), HWA lower and UMBRA in full detail (phase 5c2), every
 joint built by the joint rule (phase 5j) and the main floor, portal and east
 wing in detail with the restrooms, lobbies and stair (phase 5c3), and its
 sound for phase 5d (section 14). The place's live Building is built from
-main 8c5a28a (phases 5c3, 5d, 5o's lift leaves, the ECLIPSE cue reader, the
+main 116e9ef (phases 5c3, 5d, 5o's lift leaves, the ECLIPSE cue reader, the
 lift halls' lighting and the lobby lift hardware removed): 50,559 parts, 415
 lights (252 shadowed), 5,881 structural parts (all locked), 0 unanchored, 650 seats; the 24 lift
 landing leaves are unlocked and not structural (section 22); the slice 536
@@ -4630,7 +4630,7 @@ Workspace.DalbitContext, built by Context.build from the kit in
 ServerStorage.DalbitContext: the skyline, Moonlight's own tower and the air
 taxis (sections 13, 16), every tower at full detail from the ground
 (section 21), and the Sky Garden model (section 24). Built in MOONLIGHT
-(2026-10-30, from main 5820ad6): 20,015 parts without the garden (0 lights,
+(2026-10-30, from main 5dd9c9e): 20,015 parts without the garden (0 lights,
 19,879 structural) and 27,088 with it; the locks gate passes (the garden's
 22,745 structural, all locked; 4,343 not structural, none locked). No
 snapshot rows or .sums for the new context.
@@ -5315,7 +5315,7 @@ Lock            Walkable and fixed pieces structural (slabs, curbs, decks,
                 stairs, buildings' shells and signs, the shops' interior
                 shells, tree grates); furniture, lamps, signal lenses,
                 light boxes, open leaves and cars not.
-Counts          In MOONLIGHT (main 2c2773c): 103,260 parts, 484 lights,
+Counts          In MOONLIGHT (main f5de827): 103,260 parts, 484 lights,
                 65,201 structural (all locked), 570 seats, 63 audio
                 players; the locks gate PASS. The base course's parts are
                 the Context's. No snapshot rows or .sums for the district.
@@ -5570,7 +5570,7 @@ Night glow      SkyCeilingGlow (RunContext Client, cloned into the model
 Counts          Offline (studio/gates/tests/skyceiling_test.py): 7,685
                 tiles, 72 seams, 8 frame lines, 8 collars, 9 spill
                 carriers and lights: 7,782 parts; joints and coplanar PASS
-                on the whole garden offline; in MOONLIGHT from main 14dc965.
+                on the whole garden offline; in MOONLIGHT from main c90ee1e.
 
 28. PHOTO MODE (phase 5q; docs/prompts/18-qol.md item 4)
 --------------------------------------------------------

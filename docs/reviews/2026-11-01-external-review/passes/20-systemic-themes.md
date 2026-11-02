@@ -46,7 +46,7 @@ planned.
 
 **Pattern.** About 45 `__mode` tables stand in for a lifecycle signal. They fail two opposite ways. (A) The key is an
 Instance's Lua proxy that nothing else holds, so the GC drops the entry while the Instance lives. The repo has hit
-this twice already (HousePrompts 719edb3f, SeatClient b28-3). (B) The value references its own key, and Luau's weak
+this twice already (HousePrompts 13b0a434, SeatClient b28-3). (B) The value references its own key, and Luau's weak
 keys are not ephemerons, so the entry is never freed.
 
 **Instances.**

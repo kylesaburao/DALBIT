@@ -1,6 +1,6 @@
 [
 {"metric":"Dalbit parts","value":13178,"note":"Workspace.Dalbit, 5c1 final"},
-{"metric":"Context parts","value":8930,"note":"Workspace.DalbitContext after d3ab3c0"},
+{"metric":"Context parts","value":8930,"note":"Workspace.DalbitContext after 4e5f471"},
 {"metric":"Part cap","value":80000,"note":"The user's cap for Dalbit plus context"},
 {"metric":"Lights","value":270,"note":"Workspace.Dalbit, 5c1 final"},
 {"metric":"Shadowed lights","value":187,"note":"Workspace.Dalbit, 5c1 final"}

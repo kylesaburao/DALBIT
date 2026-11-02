@@ -8,7 +8,7 @@ design is in the place's `Workspace.README` (sections cited as §).
 ## The live numbers
 
 - **Building** `Workspace.Dalbit.Building`: 55,917 parts (the joints gate's count), 6,263 structural (all
-  locked), 50,380 not structural (none locked), 0 unanchored; brief 21 (main 1bb23c9) swapped in Lower's
+  locked), 50,380 not structural (none locked), 0 unanchored; brief 21 (main 9367c83) swapped in Lower's
   GlassBar (smoked bronze), HwaExtras (the moved aging cabinet and soju fridge), HwaDetail (the glass bar's
   portal) and the new HwaDecor (DECISIONS b21-1 to b21-12), the rest as before;
   `studio/snapshots/building.sums` 57712 / 293417370.
@@ -16,7 +16,7 @@ design is in the place's `Workspace.README` (sections cited as §).
   32,755 structural (all locked), 5,890 not structural (none locked). No `.sums` for the 5o context.
 - **District** `Workspace.DalbitDistrict`: 103,232 parts, 484 lights, 65,201 structural (all locked),
   38,031 not structural (none locked), 0 unanchored, 570 seats, 2 scripts, 63 audio players, built
-  from main 1626efd (walk-room-2's street pieces and market tables, G's moon bezel, the MOONLIGHT
+  from main 4bae7f7 (walk-room-2's street pieces and market tables, G's moon bezel, the MOONLIGHT
   signs).
 - **Whole place**: 198,521 of the 250,000 cap (2026-10-31, brief 21).
 - **Slice** (`Build.slice`, unparented): 545 / 227674723, 536 parts
@@ -117,7 +117,7 @@ DECISIONS "Open for the place run (item 16)".
 
 Brief `docs/prompts/16-sky-garden-ceiling-art.md`; DECISIONS "5g" 5g-a to
 5g-n; research `docs/detail-notes/5g/ink-research.md`; README §1, §9, §17,
-§24 and §27; in MOONLIGHT from main 14dc965 (2026-10-30). A Korean ink landscape
+§24 and §27; in MOONLIGHT from main c90ee1e (2026-10-30). A Korean ink landscape
 (Jeong Seon's Geumgang jeondo as a medallion, painted straight onto the
 soffit) as a mosaic of 1-stud tiles under the Sky Garden's deck at floor 181,
 in `Workspace.DalbitContext.SkyGarden.SkyCeiling`: 7,685 tiles, 72 seams, 8
@@ -155,7 +155,7 @@ directories, the six shops' coves, services and splashbacks, the G hall as a
 busy concourse and G's lift lobby fittings. Every solid footprint keeps
 `WALK_CLEAR` off the walkers' legs (`check_walk_clear`).
 
-- **Offline (the mock, `5g-ground` 192ae3a)**: District 70,087 to **94,258**
+- **Offline (the mock, `5g-ground` 411e888)**: District 70,087 to **94,258**
   (+24,171); Context **+2,057** (the base course in `Context.stack`); the
   Building and the Sky Garden unchanged from main (byte-identical dumps).
   District lights 428 to **472** (+44). Projected live about **173,818** of
@@ -169,14 +169,14 @@ busy concourse and G's lift lobby fittings. Every solid footprint keeps
   trees and maples, the market's tents and filled pit, the G hall's runner
   and channels; b3's Korean modern lift halls (G without its moon), b4's
   door seams and held strips, b2's moon jar and b3's bench move folded in.
-  Offline on main 2c2773c: the district's and the garden's joints and
+  Offline on main f5de827: the district's and the garden's joints and
   coplanar gates 0 and 0, `tests/district.luau` ALL PASS.
-- **TestPlace3** (5g-ground dcb6b5f, a fresh-tree build of all four roots):
+- **TestPlace3** (5g-ground 6b683d1, a fresh-tree build of all four roots):
   Building 51,072, Context 38,210 (the garden 16,138), District 102,208;
   locks PASS; the Play walk PASS (lifts G, 181 and 151, the walk from the
   lift hall through the concourse, plaza, market and deck, nothing in the
   way).
-- **Live in MOONLIGHT** (main 2c2773c, 2026-10-30; the context, the district and
+- **Live in MOONLIGHT** (main f5de827, 2026-10-30; the context, the district and
   the garden rebuilt from a fresh tree, the Building b3's): Building 51,072,
   DalbitContext 38,210 (22,072 and the Sky Garden's 16,138, SkyCeiling
   7,782), DalbitDistrict **103,260** (484 lights, 570 seats, 63 audio
@@ -194,7 +194,7 @@ busy concourse and G's lift lobby fittings. Every solid footprint keeps
 Brief `docs/prompts/15-outdoors.md`; DECISIONS "5o" 5o-1 to 5o-32; README
 §16 to §26; the place's steps in order in
 `docs/detail-notes/5o/place-runbook.md`; branch `5o`, in MOONLIGHT from main
-5820ad6 (2026-10-30). Every tower and Moonlight's own tower at full detail from the ground, one
+5dd9c9e (2026-10-30). Every tower and Moonlight's own tower at full detail from the ground, one
 TIER, the parts within the players' reach colliding; the ground district
 round the towers' feet at GROUND_Z (streets, signals, the +24 deck and
 bridges, the sunken market, shophouse rows, six enterable shops with
@@ -290,7 +290,7 @@ Context equalled their pre-lock rows exactly.
 
 ### 6e, ECLIPSE life (published)
 
-fc8954d; brief `docs/prompts/11-eclipse-life.md`; DECISIONS "ECLIPSE life"
+e18ea0b; brief `docs/prompts/11-eclipse-life.md`; DECISIONS "ECLIPSE life"
 6e-1 to 6e-27; full record `docs/detail-notes/6e.md`. Run by a separate
 session at the user's direction, between 5c1 and 5s. 12 NPC dancers and Hina
 the DJ (13 animations the user uploaded under the DALBIT group; ids in
@@ -352,7 +352,7 @@ detail in `_Detail` models for a phase 7 LOD switch. Working notes:
 
 ### Phases 0 to 4
 
-Phases 4, 5a and 5b were committed as f4818bc, 263a255 and 85df4a0. ROADMAP
+Phases 4, 5a and 5b were committed as 8eea7c0, 792adc6 and a39de2c. ROADMAP
 has every phase's scope and verdict.
 
 ## Open items

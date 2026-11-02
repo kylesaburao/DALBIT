@@ -48,7 +48,7 @@ Rules for this phase
   report (docs/ops/merge-and-record.md, "The report").
 
 Answers after the plan (the user, 2026-10-31)
-7. The plan (e41f9f9, seven full-size horseshoes, narrowest aisle 6.00): "Build it" (rec).
+7. The plan (2c5ff3e, seven full-size horseshoes, narrowest aisle 6.00): "Build it" (rec).
 8. The 1-stud slit between the south-west booth's back and the glass bar's north-east corner:
    "Leave it" (against rec of closing it with a screen). Record it in DECISIONS as accepted.
 ```

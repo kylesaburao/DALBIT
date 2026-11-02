@@ -1,7 +1,7 @@
 # 5o place runbook (b1's place work after 6a)
 
 The ordered steps that put phase 5o into the place DALBIT (placeId `104997607967276`) and gate it. Written offline
-(step G) and run in DALBIT on 2026-10-30 (main 5820ad6). The expected numbers are DALBIT's, as measured; b1's
+(step G) and run in DALBIT on 2026-10-30 (main 5dd9c9e). The expected numbers are DALBIT's, as measured; b1's
 TestPlace2 build (5o-28) is the earlier record, and the offline mock's stand where no Studio number exists
 ("offline"). Every Studio step names its call: `execute_luau`
 (datamodel Edit unless stated), `start_stop_play`, `screen_capture`, `character_navigation`, `user_keyboard_input`.
@@ -163,7 +163,7 @@ return table.concat(out, ", ") .. " = " .. n
 ## 5. The Building's joints and coplanar gate, offline
 
 `studio/gates/joints.luau` on the Building's constructors, never in Studio (the user's rule: no long non-yielding
-run), by `python3 studio/gates/tests/joints_mock_test.py` (from the repo root; a few seconds): 0 open. b2 ran it on origin/5o cda5aa6: joints 0 offenders, coplanar 0 overlaps. The district, the
+run), by `python3 studio/gates/tests/joints_mock_test.py` (from the repo root; a few seconds): 0 open. b2 ran it on origin/5o 78278ac: joints 0 offenders, coplanar 0 overlaps. The district, the
 towers and the Sky Garden are not gated.
 
 ## 6. Play: one short run on a Sonnet subagent
