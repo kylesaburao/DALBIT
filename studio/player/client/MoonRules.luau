@@ -51,7 +51,6 @@
 --                                          -- empty (NoPlayers with nobody to pick) } }
 --   MoonRules.ownedAction(r, T)            -- an OWNED row's row action: WORN (Lit) on what's worn, EQUIP otherwise;
 --                                          -- nil in a played slot
---   MoonRules.Request.<r>                  -- the profile server's request actions: Buy, Gift, Equip, Hold
 --   An Action is { act (MoonRules.Act: what a tap does), text, look (MoonRules.Look: Rest, Lit, Unavailable, or
 --   Status: plain text in the row actions' column, no button), target (SEND's user id) }; a Line { label, typed
 --   (the label is a player's DisplayName in its own case), action }.
@@ -119,8 +118,6 @@ MoonRules.Motion = table.freeze({ Still = "Still", Breathe = "Breathe", Pulse = 
 -- what a row action's tap does, and how it looks (an Action's act and look)
 MoonRules.Act =
 	table.freeze({ None = "None", Close = "Close", Buy = "Buy", Gift = "Gift", Equip = "Equip", Send = "Send" })
--- the profile server's request actions (Profile.server's Requests), sent through MoonRequests
-MoonRules.Request = table.freeze({ Buy = "Buy", Gift = "Gift", Equip = "Equip", Hold = "Hold" })
 MoonRules.Look = table.freeze({ Rest = "Rest", Lit = "Lit", Unavailable = "Unavailable", Status = "Status" })
 
 -- ---------------------------------------------------------------- numbers
