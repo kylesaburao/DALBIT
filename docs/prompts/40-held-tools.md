@@ -14,6 +14,14 @@ behind the shoulder, shows it nearer upright but tipped back, with the fist buri
 showing as a dark block out of line with the glass. So the grip also places the item inside the hand: the fix seats
 the item against the palm, not through it.
 
+**The user's capture of chopsticks holding meat, on activate (the bite)** (2026-11-01, seated, the arm reaching
+forward): the chopsticks stand straight up out of the fist like a stick held upright, and no piece of meat is visible
+at their tips. So the food grip is wrong too: per answer 1, the chopsticks point forward from the hand with the piece
+held level at their tips, visible; the bite brings those tips, with the piece, to the mouth.
+
+The three captures are in `docs/40-captures/`: `beer-glass-side.png`, `beer-glass-close.png`,
+`chopsticks-meat-activate.png`.
+
 ## The user's answers (2026-11-01)
 
 1. **Orientation: upright, facing out.** Bottles and glasses stand upright in the fist, the label facing outward
