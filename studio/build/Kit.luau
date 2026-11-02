@@ -8257,6 +8257,17 @@ Kit.Profile = {
 	                           -- server's budget (60 plus 10 per player a minute)
 	RetryEvery = 60,           -- seconds between background loads after a failed load (decision 22): an outage passes
 	                           -- in minutes, and one read a minute is a tenth of a player's share of the read budget
+	SaveTries = 1,             -- tries of a scheduled save (StoreRetry): a failed one is tried again by the next
+	                           -- scheduled save, within AutosaveEvery
+	-- the leave and shutdown saves (ProfileLeave, review F3-01 and X17-01), which nothing schedules after them. A leaver's
+	-- state takes grants for LeaveGrace seconds first (a meal ended by the leave fires its MOON in the same frames);
+	-- each write is tried LeaveTries times LeaveGap seconds apart (a DataStore hiccup has usually passed by then, and
+	-- the gap is clear of the one write per key each 6 s); LeaveRounds writes at most, the second for grants that land
+	-- during the first. The grace and every round's gaps together stay well inside BindToClose's 30 s
+	LeaveGrace = 1,
+	LeaveTries = 3,
+	LeaveGap = 5,
+	LeaveRounds = 2,
 	DaySeconds = 86400,        -- a UTC day: os.time counts seconds from 00:00 UTC, so floor(os.time() / DaySeconds) is
 	                           -- the UTC day number and turns at 00:00 UTC (DAILY, decision 18)
 	GrantMemory = 1000,        -- one-time grant ids the stored value remembers, newest kept: far more than a long
@@ -8369,7 +8380,8 @@ Kit.Profile = {
 	Hooks = {
 		MealComplete = "ServerStorage.DalbitFood.MealComplete", -- (player, mealId, { items, bites, checked, chef })
 		Spill = "ServerStorage.DalbitFood.Spill",               -- (player, mealId, count): each spill in a meal
-		ToastDone = "ServerStorage.DalbitFood.ToastDone",       -- (tableKey or nil, players, count, kind)
+		ToastDone = "ServerStorage.DalbitFood.ToastDone",       -- (tableKey or nil, players, count, kind, meals:
+		                                                        -- each player's served meal id, or false)
 		FoodBus = "ServerScriptService.DalbitNpcs.FoodBus",     -- ModuleScript: setGiftRule
 		Setting = "ServerScriptService.DalbitFood.Setting",     -- ModuleScript: equip
 		TableDetail = "ReplicatedStorage.DalbitFood.TableDetail", -- ModuleScript: flair (the server's and each client's)
@@ -10906,7 +10918,8 @@ Kit.Food = {
 		GrillTag = "DalbitGrill",       -- the grill Part's tag; GrillKeyAttribute names its grill
 		GrillKeyAttribute = "GrillKey",
 		ServerFolder = "DalbitFood",    -- ServerStorage.DalbitFood, which holds CallName
-		ToastEvent = "ToastDone",       -- a BindableEvent there: (key, players, count, kind) once per toast, at its cue
+		ToastEvent = "ToastDone",       -- a BindableEvent there: (key, players, count, kind, meals) once per toast, at
+		                                -- its cue; meals[i] players[i]'s served meal id or false (Toast.bind)
 		CallName = "EatCall",           -- a BindableFunction: Invoke(name, ...) runs Eat.<name> (Eat.CALLS) in the live
 		                                -- server, for a command-bar run (its require is not the game's)
 		HeldName = "Held",              -- the held model under the character
