@@ -29,11 +29,11 @@ local SPECTRUM_TOP_HZ = 24000 -- the top of GetSpectrum's range, from the AudioA
 local WINDOW = Enum.AudioWindowSize.Large -- the largest window: the most bins, so the narrow bass band has several
 -- The bands, in row order: the usual split of dance music into kick and bass, the body (vocals, synths, snares) and
 -- the air (hats, cymbals); the high band stops below the top octave, where the tracks carry little but noise.
-local BANDS = {
-	{ name = "bass", lo = 20, hi = 250 },
-	{ name = "mid", lo = 250, hi = 4000 },
-	{ name = "high", lo = 4000, hi = 16000 },
-}
+local BANDS = table.freeze({
+	table.freeze({ name = "bass", lo = 20, hi = 250 }),
+	table.freeze({ name = "mid", lo = 250, hi = 4000 }),
+	table.freeze({ name = "high", lo = 4000, hi = 16000 }),
+})
 local HEADER = "t,rms,peak,bass,mid,high,wall\n"
 local ROW = "%.3f,%.4f,%.4f,%.4f,%.4f,%.4f,%.3f\n"
 local ROW_NO_BANDS = "%.3f,%.4f,%.4f,,,,%.3f\n" -- an empty spectrum: the band fields stay empty
