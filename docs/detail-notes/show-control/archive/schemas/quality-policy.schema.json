@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:psc:quality-policy:1",
+  "title": "PSC quality-policy v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "const": "quality_policy"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1
+    },
+    "illustrative_only": {
+      "const": true
+    },
+    "allocation_hz": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "true_lights": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "shadow_lights": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "beam_segments": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "particle_rate": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dynamic_raycasts_per_second": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pose_writes_per_second": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "true_lights",
+        "shadow_lights",
+        "beam_segments",
+        "particle_rate",
+        "dynamic_raycasts_per_second",
+        "pose_writes_per_second"
+      ]
+    },
+    "hysteresis_seconds": {
+      "type": "number",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "kind",
+    "schema_version",
+    "label",
+    "illustrative_only",
+    "allocation_hz",
+    "limits",
+    "hysteresis_seconds"
+  ]
+}

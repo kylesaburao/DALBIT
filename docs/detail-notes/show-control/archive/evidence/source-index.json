@@ -1,0 +1,85 @@
+{
+  "input_archive_sha256": "59178b6319e79b692f347c3872072f0b2b091b024937c4cc4bd9d96450fa311e",
+  "files": [
+    {
+      "path": "CLAUDE.md",
+      "sha256": "7eff1639c4f09536da7362452f76db320a9d14f423aab776c85ddc0e689e25e7",
+      "lines": [
+        153,
+        163
+      ]
+    },
+    {
+      "path": "studio/club/client/RaveBus.luau",
+      "sha256": "704d43b6dc44e00040952a0a587415c9e48c3c38f178b80d084392c2d1da3331",
+      "lines": [
+        1,
+        38
+      ]
+    },
+    {
+      "path": "studio/club/client/RaveMoments.luau",
+      "sha256": "63bd5814c986ce4ff90af6a957b80908cd587345f39f8031b78ac861f64f7d63",
+      "lines": [
+        15,
+        33
+      ]
+    },
+    {
+      "path": "studio/club/client/RaveClock.luau",
+      "sha256": "cf25a913dc853fdc0a096de71e6f1c255b9caabb82fd3e4d13afe623a624cdf9",
+      "lines": [
+        23,
+        32
+      ]
+    },
+    {
+      "path": "studio/club/client/RaveLasers.luau",
+      "sha256": "ed773403f59d45f30be7ee0d83cce9e3003c13d32d5608695285c900f95d3440",
+      "lines": [
+        165,
+        179
+      ]
+    },
+    {
+      "path": "studio/club/client/RaveLevel.luau",
+      "sha256": "946bd4d33181120da268cd12262a5fa746c893b7fe7e782c7fa061a3ff455fe0",
+      "lines": [
+        3,
+        14
+      ]
+    },
+    {
+      "path": "studio/build/Kit.luau",
+      "sha256": "4850f7218f15d8bf15bd2c1f5fb27c1ee246efabfad57fd92f3a24c2af1b06a4",
+      "lines": [
+        6734,
+        6748
+      ]
+    },
+    {
+      "path": "studio/club/tests/rave.luau",
+      "sha256": "87ad0bed6f0f88dcc45fd9a47d8f885134bce69397259ab2ec1ae35106c294ef",
+      "lines": [
+        13,
+        17
+      ]
+    },
+    {
+      "path": "studio/sound/client/MusicSync.client.luau",
+      "sha256": "e7411142f14050d49f8dc87594914a2d1e8244dffdba7d17e64b3fa70044aca2",
+      "lines": [
+        2,
+        18
+      ]
+    },
+    {
+      "path": "studio/build/Build/ClubRig.client.luau",
+      "sha256": "c4a82a8fca3432daa130439325363feb8e375beda807280e0e5aa2f7b564d44b",
+      "lines": [
+        66,
+        77
+      ]
+    }
+  ]
+}

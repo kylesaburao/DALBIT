@@ -1,0 +1,29 @@
+digraph G {
+ graph [rankdir=TB, bgcolor="#FFFFFF", pad="0.35", nodesep="0.30", ranksep="0.50", fontname="DejaVu Sans", fontsize=18, labelloc=t, labeljust=l];
+ node [shape=box, style="rounded,filled", fillcolor="#F1F5F9", color="#92A4B7", fontname="DejaVu Sans", fontsize=11, margin="0.16,0.12"];
+ edge [color="#526A80", arrowsize=0.7, fontname="DejaVu Sans", fontsize=9];
+label="01  |  Portable Show Control: system architecture";
+
+ subgraph cluster_offline { label="OFFLINE / PUBLISH"; color="#B9CAD8"; style=rounded;
+ audio [label="Authorized audio\nExact source / edit identity"];
+ analysis [label="Music analysis + corrections\nBeats / sections / features / confidence", fillcolor="#E1F1EC"];
+ profile [label="Preset library + profile\nArtistic policy / variation seed"];
+ score [label="ShowScore\nVenue-independent musical intent", fillcolor="#E1F1EC"];
+ venue [label="VenueManifest\nAny count / capabilities / topology"];
+ compiler [label="Venue + motion compiler\nBinding / constraints / transitions", fillcolor="#E1F1EC"];
+ plan [label="BoundShowPlan\nImmutable versioned bundle", fillcolor="#DCEAF8"];
+ {rank=same; audio; profile; venue;}
+ audio->analysis; analysis->score; profile->score; score->compiler; venue->compiler; compiler->plan;
+ }
+ subgraph cluster_runtime { label="GAME RUNTIME"; color="#B9CAD8"; style=rounded;
+ authority [label="Server authority\nTransport epochs + staff leases",fillcolor="#FFF0DA"];
+ evaluator [label="Client evaluation\nSeekable state + event policies",fillcolor="#DCEAF8"];
+ filter [label="Constraints + accessibility\nView-dependent quality budget"];
+ adapter [label="Single-writer engine adapter\nRoblox first / other engines later"];
+ output [label="Heads / lasers / pixels\nHaze / jets / confetti / virtual sparks"];
+ bus [label="Semantic subscribers\nDJ / dancers / NPCs / UI / camera"];
+ authority->evaluator; evaluator->filter; filter->adapter; adapter->output; evaluator->bus;
+ }
+ plan->evaluator [label="verified hashes"];
+
+}

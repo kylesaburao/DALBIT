@@ -1,0 +1,20 @@
+digraph G {
+ graph [rankdir=TB, bgcolor="#FFFFFF", pad="0.35", nodesep="0.30", ranksep="0.50", fontname="DejaVu Sans", fontsize=18, labelloc=t, labeljust=l];
+ node [shape=box, style="rounded,filled", fillcolor="#F1F5F9", color="#92A4B7", fontname="DejaVu Sans", fontsize=11, margin="0.16,0.12"];
+ edge [color="#526A80", arrowsize=0.7, fontname="DejaVu Sans", fontsize=9];
+label="03  |  Source-backed musical analysis";
+
+ source[label="Authorized source bytes\nSource hash + exact edit"];
+ decode[label="Pinned decode + channel policy\nPCM hash / timing convention"];
+ dsp[label="DSP\nSTFT / RMS / bands / flux / chroma"];
+ rhythm[label="Rhythm + structure\nBeat map / meter / phrases / sections"];
+ mood[label="Optional fixed mood model\nValence / arousal / calibrated confidence"];
+ correction[label="Manual correction overlay\nAnnotation provenance"];
+ align[label="Game playback alignment\nOffset / scale / residual landmarks"];
+ validate[label="Validation\nSilence / order / ranges / identity"];
+ publish[label="TrackAnalysis\nCurves + events + uncertainty",fillcolor="#E1F1EC"];
+ source->decode;decode->dsp;dsp->rhythm;decode->mood;rhythm->correction;mood->correction;correction->align;align->validate;validate->publish;
+ fallback[label="Limited runtime feature log\nNOT equivalent to raw PCM",fillcolor="#FFF0DA"];
+ fallback->dsp [style=dashed,label="reduced feature coverage"];
+
+}

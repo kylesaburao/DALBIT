@@ -1,0 +1,31 @@
+digraph G {
+ graph [rankdir=TB, bgcolor="#FFFFFF", pad="0.35", nodesep="0.30", ranksep="0.50", fontname="DejaVu Sans", fontsize=18, labelloc=t, labeljust=l];
+ node [shape=box, style="rounded,filled", fillcolor="#F1F5F9", color="#92A4B7", fontname="DejaVu Sans", fontsize=11, margin="0.16,0.12"];
+ edge [color="#526A80", arrowsize=0.7, fontname="DejaVu Sans", fontsize=9];
+label="02  |  Core components and ownership";
+
+ subgraph cluster_compile { label="COMPILE: NOT IN A RENDER CALLBACK"; style=rounded;color="#B9CAD8";
+ registry[label="VenueRegistry\nStable logical IDs"];
+ topology[label="TopologyCompiler\nZones / paths / rings / graphs"];
+ planner[label="ScenePlanner\nFeature fit / narrative / rarity"];
+ resolver[label="CapabilityResolver\nRequired / optional / fallback"];
+ assign[label="AssignmentSolver\nBounded compatible clusters"];
+ motion[label="MotionCompiler\nIK branches / path bounds / lead-in"];
+ effects[label="EffectCompiler\nRay / pixel fields / density / events"];
+ store[label="PlanStore\nVersioned generators + assignments",fillcolor="#E1F1EC"];
+ {rank=same; registry; planner;}
+ registry->topology;topology->resolver;planner->resolver;resolver->assign;assign->motion;resolver->effects;motion->store;effects->store;
+ }
+ subgraph cluster_runtime {label="EVALUATE + RENDER";style=rounded;color="#B9CAD8";
+ clock[label="TransportResolver\nSong time / beat phase"];
+ cue[label="CueEvaluator\nPure timestamp sampling"];
+ events[label="EventScheduler\nCrossing / epoch / dedupe"];
+ mix[label="ChannelCompositor\nLeases / one writer per channel"];
+ guard[label="Constraint + accessibility guard"];
+ quality[label="QualityAllocator\nCoherent bundles / proxies"];
+ engine[label="EngineAdapter\nHandles / pools / actual writes",fillcolor="#DCEAF8"];
+ clock->cue;clock->events;cue->mix;events->mix;mix->guard;guard->quality;quality->engine;
+ }
+ store->cue;store->events;
+
+}

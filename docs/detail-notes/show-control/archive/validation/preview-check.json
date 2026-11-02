@@ -1,0 +1,7 @@
+{
+  "status": "partially_checked",
+  "javascript_syntax": "passed: node --check",
+  "browser_smoke": "not completed",
+  "reason": "file navigation was restricted; subsequent in-memory Chromium attempts timed out",
+  "scope": "No claim of browser interaction validation or game-renderer equivalence"
+}

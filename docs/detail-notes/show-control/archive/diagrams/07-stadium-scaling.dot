@@ -1,0 +1,20 @@
+digraph G {
+ graph [rankdir=TB, bgcolor="#FFFFFF", pad="0.35", nodesep="0.30", ranksep="0.50", fontname="DejaVu Sans", fontsize=18, labelloc=t, labeljust=l];
+ node [shape=box, style="rounded,filled", fillcolor="#F1F5F9", color="#92A4B7", fontname="DejaVu Sans", fontsize=11, margin="0.16,0.12"];
+ edge [color="#526A80", arrowsize=0.7, fontname="DejaVu Sans", fontsize=9];
+label="07  |  Stadium scaling without per-fixture networking";
+
+ logical[label="Complete logical venue\nExample: 4,096 devices\n+ ray and pixel subchannels",fillcolor="#E1F1EC"];
+ score[label="Shared compact plan\nOne narrative, bounded zone roles"];
+ partition[label="Offline cluster binding\nSpatial index + bounded assignments"];
+ active[label="Per-client relevant clusters\nFrustum / distance / importance"];
+ tiers[label="Local quality tiers\nFull / simplified / proxy / off",fillcolor="#FFF0DA"];
+ near[label="Nearby\nDetailed shafts + selected true lights"];
+ far[label="Distant\nEmissive geometry / coarse fields"];
+ caps[label="Hard budgets\nLights / shadows / rays / particles / writes"];
+ metrics[label="Profile on target hardware\nNo asserted 4,096-light frame-rate guarantee"];
+ logical->partition;score->partition;partition->active;active->tiers;tiers->near;tiers->far;caps->tiers;near->metrics;far->metrics;
+ network[label="Server sends anchors, revisions and leases\nNOT every direction/intensity each frame",fillcolor="#DCEAF8"];
+ network->score;
+
+}

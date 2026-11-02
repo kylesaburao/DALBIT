@@ -1,0 +1,856 @@
+{
+  "kind": "preset_library",
+  "schema_version": 1,
+  "revision": 1,
+  "presets": [
+    {
+      "id": "rest",
+      "intent": "Steady fallback, without a dramatic event.",
+      "feature_center": {
+        "energy": 0.08,
+        "fluidity": 0.9,
+        "tension": 0.05
+      },
+      "roles": {
+        "primary": "architecture",
+        "secondary": "lasers",
+        "ambient": "architecture"
+      },
+      "heads": {
+        "pattern": "hold",
+        "grouping": "all",
+        "period_beats": 64,
+        "intensity_mode": "steady",
+        "base": 0.12,
+        "peak": 0.2,
+        "active_share": 0.25
+      },
+      "lasers": {
+        "pattern": "negative_space",
+        "relationship": "identical",
+        "period_beats": 64,
+        "active_share": 0
+      },
+      "architecture": {
+        "pattern": "breathing_halo",
+        "intensity": 0.15,
+        "period_beats": 64
+      },
+      "atmosphere": {
+        "preset": "clear",
+        "density_multiplier": 0.5,
+        "response_s": 8
+      },
+      "specials": {
+        "jets": "off",
+        "confetti": "off",
+        "sparks": "off"
+      },
+      "duration_beats": 32,
+      "rare": false,
+      "entry": "crossfade",
+      "exit": "crossfade",
+      "fallback": null,
+      "preferred_profiles": [
+        "ambient"
+      ]
+    },
+    {
+      "id": "nocturne",
+      "intent": "Sparse mysterious introduction or vocal break.",
+      "feature_center": {
+        "energy": 0.18,
+        "fluidity": 0.95,
+        "tension": 0.25
+      },
+      "roles": {
+        "primary": "architecture",
+        "secondary": "lasers",
+        "ambient": "architecture"
+      },
+      "heads": {
+        "pattern": "drifting_arcs",
+        "grouping": "distributed",
+        "period_beats": 64,
+        "intensity_mode": "steady",
+        "base": 0.1,
+        "peak": 0.25,
+        "active_share": 0.4
+      },
+      "lasers": {
+        "pattern": "negative_space",
+        "relationship": "independent",
+        "period_beats": 64,
+        "active_share": 0.08
+      },
+      "architecture": {
+        "pattern": "lunar_drift",
+        "intensity": 0.22,
+        "period_beats": 64
+      },
+      "atmosphere": {
+        "preset": "velvet",
+        "density_multiplier": 0.8,
+        "response_s": 12
+      },
+      "specials": {
+        "jets": "off",
+        "confetti": "off",
+        "sparks": "off"
+      },
+      "duration_beats": 32,
+      "rare": false,
+      "entry": "crossfade",
+      "exit": "morph",
+      "fallback": "rest",
+      "preferred_profiles": [
+        "ambient",
+        "cinematic"
+      ]
+    },
+    {
+      "id": "orbit",
+      "intent": "Flowing coordinated orbits with staggered phase.",
+      "feature_center": {
+        "energy": 0.4,
+        "fluidity": 0.95,
+        "tension": 0.2
+      },
+      "roles": {
+        "primary": "heads",
+        "secondary": "lasers",
+        "ambient": "architecture"
+      },
+      "heads": {
+        "pattern": "orbit",
+        "grouping": "distributed",
+        "period_beats": 32,
+        "intensity_mode": "breathing",
+        "base": 0.3,
+        "peak": 0.5,
+        "active_share": 0.75
+      },
+      "lasers": {
+        "pattern": "curtain",
+        "relationship": "counterphase",
+        "period_beats": 32,
+        "active_share": 0.25
+      },
+      "architecture": {
+        "pattern": "counter_rotation",
+        "intensity": 0.4,
+        "period_beats": 32
+      },
+      "atmosphere": {
+        "preset": "veil",
+        "density_multiplier": 0.95,
+        "response_s": 8
+      },
+      "specials": {
+        "jets": "off",
+        "confetti": "off",
+        "sparks": "off"
+      },
+      "duration_beats": 32,
+      "rare": false,
+      "entry": "morph",
+      "exit": "morph",
+      "fallback": "nocturne",
+      "preferred_profiles": [
+        "melodic",
+        "ambient"
+      ]
+    },
+    {
+      "id": "tidal",
+      "intent": "Broad overlapping waves and gradual expansion.",
+      "feature_center": {
+        "energy": 0.5,
+        "fluidity": 0.9,
+        "tension": 0.3
+      },
+      "roles": {
+        "primary": "heads",
+        "secondary": "lasers",
+        "ambient": "architecture"
+      },
+      "heads": {
+        "pattern": "tidal",
+        "grouping": "spatial_banks",
+        "period_beats": 32,
+        "intensity_mode": "breathing",
+        "base": 0.35,
+        "peak": 0.6,
+        "active_share": 0.8
+      },
+      "lasers": {
+        "pattern": "pendulum",
+        "relationship": "counterphase",
+        "period_beats": 32,
+        "active_share": 0.3
+      },
+      "architecture": {
+        "pattern": "aurora",
+        "intensity": 0.45,
+        "period_beats": 32
+      },
+      "atmosphere": {
+        "preset": "velvet",
+        "density_multiplier": 1.0,
+        "response_s": 10
+      },
+      "specials": {
+        "jets": "off",
+        "confetti": "off",
+        "sparks": "off"
+      },
+      "duration_beats": 32,
+      "rare": false,
+      "entry": "morph",
+      "exit": "collapse",
+      "fallback": "orbit",
+      "preferred_profiles": [
+        "melodic",
+        "progressive"
+      ]
+    },
+    {
+      "id": "hypnosis",
+      "intent": "Stable repetitive geometry with gradual evolution.",
+      "feature_center": {
+        "energy": 0.55,
+        "fluidity": 0.65,
+        "tension": 0.45
+      },
+      "roles": {
+        "primary": "lasers",
+        "secondary": "heads",
+        "ambient": "architecture"
+      },
+      "heads": {
+        "pattern": "pendulum",
+        "grouping": "spatial_banks",
+        "period_beats": 16,
+        "intensity_mode": "soft_pulse",
+        "base": 0.3,
+        "peak": 0.55,
+        "active_share": 0.6
+      },
+      "lasers": {
+        "pattern": "counter_sweep",
+        "relationship": "counterphase",
+        "period_beats": 16,
+        "active_share": 0.35
+      },
+      "architecture": {
+        "pattern": "counter_rotation",
+        "intensity": 0.4,
+        "period_beats": 16
+      },
+      "atmosphere": {
+        "preset": "veil",
+        "density_multiplier": 0.95,
+        "response_s": 8
+      },
+      "specials": {
+        "jets": "off",
+        "confetti": "off",
+        "sparks": "off"
+      },
+      "duration_beats": 32,
+      "rare": false,
+      "entry": "morph",
+      "exit": "crossfade",
+      "fallback": "orbit",
+      "preferred_profiles": [
+        "hypnotic"
+      ]
+    },
+    {
+      "id": "machine",
+      "intent": "Angular organized pairs and crossing arrays.",
+      "feature_center": {
+        "energy": 0.78,
+        "fluidity": 0.25,
+        "tension": 0.6
+      },
+      "roles": {
+        "primary": "lasers",
+        "secondary": "heads",
+        "ambient": "architecture"
+      },
+      "heads": {
+        "pattern": "mechanical_march",
+        "grouping": "mirror_pairs",
+        "period_beats": 8,
+        "intensity_mode": "alternating",
+        "base": 0.12,
+        "peak": 0.75,
+        "active_share": 0.6
+      },
+      "lasers": {
+        "pattern": "lattice",
+        "relationship": "inverted",
+        "period_beats": 8,
+        "active_share": 0.45
+      },
+      "architecture": {
+        "pattern": "clockwork",
+        "intensity": 0.55,
+        "period_beats": 8
+      },
+      "atmosphere": {
+        "preset": "veil",
+        "density_multiplier": 1,
+        "response_s": 6
+      },
+      "specials": {
+        "jets": "off",
+        "confetti": "off",
+        "sparks": "off"
+      },
+      "duration_beats": 32,
+      "rare": false,
+      "entry": "dark_travel",
+      "exit": "freeze",
+      "fallback": "hypnosis",
+      "preferred_profiles": [
+        "industrial",
+        "hardstyle"
+      ]
+    },
+    {
+      "id": "hammer",
+      "intent": "Kick-driven pairs hold a decisive fan.",
+      "feature_center": {
+        "energy": 0.9,
+        "fluidity": 0.12,
+        "tension": 0.4
+      },
+      "roles": {
+        "primary": "heads",
+        "secondary": "lasers",
+        "ambient": "architecture"
+      },
+      "heads": {
+        "pattern": "hold_fan",
+        "grouping": "mirror_pairs",
+        "period_beats": 8,
+        "intensity_mode": "paired_pulse",
+        "base": 0.12,
+        "peak": 0.95,
+        "active_share": 0.5
+      },
+      "lasers": {
+        "pattern": "scissors",
+        "relationship": "counterphase",
+        "period_beats": 8,
+        "active_share": 0.4
+      },
+      "architecture": {
+        "pattern": "alternate",
+        "intensity": 0.6,
+        "period_beats": 8
+      },
+      "atmosphere": {
+        "preset": "veil",
+        "density_multiplier": 1,
+        "response_s": 6
+      },
+      "specials": {
+        "jets": "off",
+        "confetti": "off",
+        "sparks": "off"
+      },
+      "duration_beats": 32,
+      "rare": false,
+      "entry": "dark_travel",
+      "exit": "morph",
+      "fallback": "machine",
+      "preferred_profiles": [
+        "hardstyle",
+        "industrial"
+      ]
+    },
+    {
+      "id": "fracture",
+      "intent": "Sparse deterministic syncopated response.",
+      "feature_center": {
+        "energy": 0.8,
+        "fluidity": 0.3,
+        "tension": 0.6
+      },
+      "roles": {
+        "primary": "lasers",
+        "secondary": "heads",
+        "ambient": "architecture"
+      },
+      "heads": {
+        "pattern": "hold_fan",
+        "grouping": "neighbor_groups",
+        "period_beats": 8,
+        "intensity_mode": "event_pulse",
+        "base": 0.1,
+        "peak": 0.8,
+        "active_share": 0.5
+      },
+      "lasers": {
+        "pattern": "fragmented_chase",
+        "relationship": "independent",
+        "period_beats": 8,
+        "active_share": 0.35
+      },
+      "architecture": {
+        "pattern": "broken_orbit",
+        "intensity": 0.5,
+        "period_beats": 8
+      },
+      "atmosphere": {
+        "preset": "pulse_clouds",
+        "density_multiplier": 0.95,
+        "response_s": 7
+      },
+      "specials": {
+        "jets": "off",
+        "confetti": "off",
+        "sparks": "off"
+      },
+      "duration_beats": 32,
+      "rare": false,
+      "entry": "crossfade",
+      "exit": "crossfade",
+      "fallback": "machine",
+      "preferred_profiles": [
+        "breakbeat"
+      ]
+    },
+    {
+      "id": "convergence",
+      "intent": "Tighten geometry and prepare a future release.",
+      "feature_center": {
+        "energy": 0.65,
+        "fluidity": 0.45,
+        "tension": 0.95
+      },
+      "roles": {
+        "primary": "heads",
+        "secondary": "lasers",
+        "ambient": "architecture"
+      },
+      "heads": {
+        "pattern": "converging_spiral",
+        "grouping": "distributed",
+        "period_beats": 16,
+        "intensity_mode": "rising",
+        "base": 0.2,
+        "peak": 0.75,
+        "active_share": 0.7
+      },
+      "lasers": {
+        "pattern": "progressive_stack",
+        "relationship": "mirrored",
+        "period_beats": 16,
+        "active_share": 0.5
+      },
+      "architecture": {
+        "pattern": "barfill",
+        "intensity": 0.65,
+        "period_beats": 16
+      },
+      "atmosphere": {
+        "preset": "pressure",
+        "density_multiplier": 1.15,
+        "response_s": 10
+      },
+      "specials": {
+        "jets": "off",
+        "confetti": "off",
+        "sparks": "off"
+      },
+      "duration_beats": 32,
+      "rare": false,
+      "entry": "collapse",
+      "exit": "dark_travel",
+      "fallback": "tidal",
+      "preferred_profiles": [
+        "progressive",
+        "hardstyle",
+        "cinematic"
+      ]
+    },
+    {
+      "id": "void",
+      "intent": "Negative space and optional invisible repositioning.",
+      "feature_center": {
+        "energy": 0.08,
+        "fluidity": 0.7,
+        "tension": 0.95
+      },
+      "roles": {
+        "primary": "architecture",
+        "secondary": "lasers",
+        "ambient": "architecture"
+      },
+      "heads": {
+        "pattern": "hold",
+        "grouping": "all",
+        "period_beats": 16,
+        "intensity_mode": "steady",
+        "base": 0,
+        "peak": 0.06,
+        "active_share": 0.1
+      },
+      "lasers": {
+        "pattern": "negative_space",
+        "relationship": "identical",
+        "period_beats": 16,
+        "active_share": 0.05
+      },
+      "architecture": {
+        "pattern": "eclipse",
+        "intensity": 0.08,
+        "period_beats": 16
+      },
+      "atmosphere": {
+        "preset": "residual",
+        "density_multiplier": 1,
+        "response_s": 12
+      },
+      "specials": {
+        "jets": "off",
+        "confetti": "off",
+        "sparks": "off"
+      },
+      "duration_beats": 8,
+      "rare": false,
+      "entry": "layer_removal",
+      "exit": "blackout_reveal",
+      "fallback": "rest",
+      "preferred_profiles": [
+        "cinematic",
+        "hardstyle"
+      ]
+    },
+    {
+      "id": "bloom",
+      "intent": "Expansive melodic release and smooth wide formations.",
+      "feature_center": {
+        "energy": 0.92,
+        "fluidity": 0.85,
+        "tension": 0.15
+      },
+      "roles": {
+        "primary": "heads",
+        "secondary": "lasers",
+        "ambient": "architecture"
+      },
+      "heads": {
+        "pattern": "breathing_crown",
+        "grouping": "radial_sectors",
+        "period_beats": 16,
+        "intensity_mode": "soft_pulse",
+        "base": 0.65,
+        "peak": 0.95,
+        "active_share": 0.9
+      },
+      "lasers": {
+        "pattern": "collapse_bloom",
+        "relationship": "mirrored",
+        "period_beats": 16,
+        "active_share": 0.6
+      },
+      "architecture": {
+        "pattern": "radial_ripple",
+        "intensity": 0.8,
+        "period_beats": 16
+      },
+      "atmosphere": {
+        "preset": "veil",
+        "density_multiplier": 1.1,
+        "response_s": 8
+      },
+      "specials": {
+        "jets": "off",
+        "confetti": "off",
+        "sparks": "off"
+      },
+      "duration_beats": 32,
+      "rare": false,
+      "entry": "expansion",
+      "exit": "morph",
+      "fallback": "tidal",
+      "preferred_profiles": [
+        "progressive",
+        "melodic"
+      ]
+    },
+    {
+      "id": "ignition",
+      "intent": "Short impact reveal, then hand off to a sustained scene.",
+      "feature_center": {
+        "energy": 0.98,
+        "fluidity": 0.35,
+        "tension": 0.1
+      },
+      "roles": {
+        "primary": "heads",
+        "secondary": "lasers",
+        "ambient": "architecture"
+      },
+      "heads": {
+        "pattern": "hold_fan",
+        "grouping": "all",
+        "period_beats": 4,
+        "intensity_mode": "impact",
+        "base": 0.3,
+        "peak": 1,
+        "active_share": 1
+      },
+      "lasers": {
+        "pattern": "fan",
+        "relationship": "mirrored",
+        "period_beats": 4,
+        "active_share": 0.65
+      },
+      "architecture": {
+        "pattern": "concentric_impact",
+        "intensity": 0.9,
+        "period_beats": 4
+      },
+      "atmosphere": {
+        "preset": "impact_plume",
+        "density_multiplier": 1.1,
+        "response_s": 6
+      },
+      "specials": {
+        "jets": "selected_peak",
+        "confetti": "off",
+        "sparks": "off"
+      },
+      "duration_beats": 4,
+      "rare": false,
+      "entry": "blackout_reveal",
+      "exit": "crossfade",
+      "fallback": "bloom",
+      "preferred_profiles": [
+        "hardstyle",
+        "industrial",
+        "progressive"
+      ]
+    },
+    {
+      "id": "supernova",
+      "intent": "Reserved venue-wide climax, not a default drop.",
+      "feature_center": {
+        "energy": 1,
+        "fluidity": 0.5,
+        "tension": 0.05
+      },
+      "roles": {
+        "primary": "heads",
+        "secondary": "lasers",
+        "ambient": "architecture"
+      },
+      "heads": {
+        "pattern": "radial_crown",
+        "grouping": "radial_sectors",
+        "period_beats": 4,
+        "intensity_mode": "impact",
+        "base": 0.65,
+        "peak": 1,
+        "active_share": 1
+      },
+      "lasers": {
+        "pattern": "tunnel",
+        "relationship": "mirrored",
+        "period_beats": 8,
+        "active_share": 0.75
+      },
+      "architecture": {
+        "pattern": "concentric_impact",
+        "intensity": 1,
+        "period_beats": 4
+      },
+      "atmosphere": {
+        "preset": "impact_plume",
+        "density_multiplier": 1.15,
+        "response_s": 8
+      },
+      "specials": {
+        "jets": "selected_peak",
+        "confetti": "event_peak",
+        "sparks": "selected_peak"
+      },
+      "duration_beats": 8,
+      "rare": true,
+      "entry": "blackout_reveal",
+      "exit": "layer_removal",
+      "fallback": "bloom",
+      "preferred_profiles": [
+        "progressive",
+        "hardstyle",
+        "cinematic"
+      ]
+    },
+    {
+      "id": "afterglow",
+      "intent": "Slow residual movement after a climax.",
+      "feature_center": {
+        "energy": 0.35,
+        "fluidity": 0.95,
+        "tension": 0.15
+      },
+      "roles": {
+        "primary": "heads",
+        "secondary": "lasers",
+        "ambient": "architecture"
+      },
+      "heads": {
+        "pattern": "tidal",
+        "grouping": "distributed",
+        "period_beats": 32,
+        "intensity_mode": "steady",
+        "base": 0.25,
+        "peak": 0.45,
+        "active_share": 0.55
+      },
+      "lasers": {
+        "pattern": "curtain",
+        "relationship": "independent",
+        "period_beats": 32,
+        "active_share": 0.15
+      },
+      "architecture": {
+        "pattern": "falling_embers",
+        "intensity": 0.35,
+        "period_beats": 32
+      },
+      "atmosphere": {
+        "preset": "residual",
+        "density_multiplier": 0.9,
+        "response_s": 12
+      },
+      "specials": {
+        "jets": "off",
+        "confetti": "off",
+        "sparks": "off"
+      },
+      "duration_beats": 32,
+      "rare": false,
+      "entry": "morph",
+      "exit": "crossfade",
+      "fallback": "nocturne",
+      "preferred_profiles": [
+        "melodic",
+        "ambient"
+      ]
+    },
+    {
+      "id": "counterpoint",
+      "intent": "One dominant family answered by a restrained second.",
+      "feature_center": {
+        "energy": 0.65,
+        "fluidity": 0.7,
+        "tension": 0.45
+      },
+      "roles": {
+        "primary": "heads",
+        "secondary": "lasers",
+        "ambient": "architecture"
+      },
+      "heads": {
+        "pattern": "orbit",
+        "grouping": "distributed",
+        "period_beats": 32,
+        "intensity_mode": "steady",
+        "base": 0.25,
+        "peak": 0.6,
+        "active_share": 0.65
+      },
+      "lasers": {
+        "pattern": "rhythmic_gate",
+        "relationship": "independent",
+        "period_beats": 8,
+        "active_share": 0.3
+      },
+      "architecture": {
+        "pattern": "phase_lock",
+        "intensity": 0.4,
+        "period_beats": 32
+      },
+      "atmosphere": {
+        "preset": "veil",
+        "density_multiplier": 0.95,
+        "response_s": 8
+      },
+      "specials": {
+        "jets": "off",
+        "confetti": "off",
+        "sparks": "off"
+      },
+      "duration_beats": 32,
+      "rare": false,
+      "entry": "crossfade",
+      "exit": "crossfade",
+      "fallback": "hypnosis",
+      "preferred_profiles": [
+        "melodic",
+        "hypnotic",
+        "breakbeat"
+      ]
+    },
+    {
+      "id": "finale",
+      "intent": "Structured closing reveal or progressive layer removal.",
+      "feature_center": {
+        "energy": 0.55,
+        "fluidity": 0.8,
+        "tension": 0.1
+      },
+      "roles": {
+        "primary": "heads",
+        "secondary": "lasers",
+        "ambient": "architecture"
+      },
+      "heads": {
+        "pattern": "breathing_crown",
+        "grouping": "radial_sectors",
+        "period_beats": 32,
+        "intensity_mode": "falling",
+        "base": 0.2,
+        "peak": 0.8,
+        "active_share": 0.75
+      },
+      "lasers": {
+        "pattern": "progressive_stack",
+        "relationship": "mirrored",
+        "period_beats": 32,
+        "active_share": 0.35
+      },
+      "architecture": {
+        "pattern": "hold_release",
+        "intensity": 0.5,
+        "period_beats": 32
+      },
+      "atmosphere": {
+        "preset": "fade_out",
+        "density_multiplier": 0.7,
+        "response_s": 14
+      },
+      "specials": {
+        "jets": "off",
+        "confetti": "off",
+        "sparks": "off"
+      },
+      "duration_beats": 32,
+      "rare": false,
+      "entry": "expansion",
+      "exit": "layer_removal",
+      "fallback": "afterglow",
+      "preferred_profiles": [
+        "cinematic",
+        "progressive"
+      ]
+    }
+  ]
+}

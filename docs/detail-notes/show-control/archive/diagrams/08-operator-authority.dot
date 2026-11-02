@@ -1,0 +1,18 @@
+digraph G {
+ graph [rankdir=TB, bgcolor="#FFFFFF", pad="0.35", nodesep="0.30", ranksep="0.50", fontname="DejaVu Sans", fontsize=18, labelloc=t, labeljust=l];
+ node [shape=box, style="rounded,filled", fillcolor="#F1F5F9", color="#92A4B7", fontname="DejaVu Sans", fontsize=11, margin="0.16,0.12"];
+ edge [color="#526A80", arrowsize=0.7, fontname="DejaVu Sans", fontsize=9];
+label="08  |  Operator command authority";
+
+ ui[label="Operator UI\nProfile / intensity / hold / next / arm / auto"];
+ validate[label="Server validates\nIdentity / scope / payload / rate / revision",fillcolor="#FFF0DA"];
+ reject[label="Reject with reason\nNo partial application"];
+ schedule[label="Accepted command log\nID / effective boundary / lease expiry"];
+ snapshot[label="Replicated snapshot + revision"];
+ auto[label="Automatic plan\nContinues as underlying current state"];
+ compositor[label="Scoped channel compositor"];
+ filter[label="Hard limits + local accessibility\nStill enforced under staff control"];
+ output[label="Adapter output"];
+ ui->validate;validate->reject[label="invalid"];validate->schedule[label="valid"];schedule->snapshot;snapshot->compositor;auto->compositor;compositor->filter;filter->output;
+
+}

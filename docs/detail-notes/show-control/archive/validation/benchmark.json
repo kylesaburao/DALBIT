@@ -1,0 +1,86 @@
+{
+  "benchmark": "Python target trig + normalization + nearest equivalent local inverse-aim enumeration",
+  "scope": "One scalar target/IK evaluation per logical fixture; no engine/rendering/network/particles",
+  "not_a_game_performance_claim": true,
+  "environment": {
+    "python": "3.13.5 (main, Jul 15 2026, 20:25:40) [GCC 14.2.0]",
+    "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+    "processor": ""
+  },
+  "clock": "time.perf_counter",
+  "results": [
+    {
+      "fixtures": 12,
+      "repeats": 9,
+      "median_ms": 0.06383400022968999,
+      "sample_max_ms": 0.2981980001095508,
+      "raw_ms": [
+        0.07021700002951548,
+        0.06575099996553035,
+        0.062124000123731093,
+        0.2981980001095508,
+        0.06383400022968999,
+        0.06355999994411832,
+        0.0909499999579566,
+        0.06346100008158828,
+        0.0636680001662171
+      ],
+      "checksum": -123.78301156427591
+    },
+    {
+      "fixtures": 256,
+      "repeats": 9,
+      "median_ms": 1.8080320000990469,
+      "sample_max_ms": 1.950639000369847,
+      "raw_ms": [
+        1.884154999970633,
+        1.723733999824617,
+        1.8037229997389659,
+        1.696176000223204,
+        1.8361430002187262,
+        1.8080320000990469,
+        1.950639000369847,
+        1.9280100000287348,
+        1.403809999828809
+      ],
+      "checksum": -2141.1912411034164
+    },
+    {
+      "fixtures": 1024,
+      "repeats": 9,
+      "median_ms": 9.563036000145075,
+      "sample_max_ms": 13.142399000116711,
+      "raw_ms": [
+        8.463443999971787,
+        7.576759000130551,
+        8.8519359997008,
+        13.142399000116711,
+        10.389080999630096,
+        9.563036000145075,
+        9.050800999830244,
+        10.622170999795344,
+        10.43845300000612
+      ],
+      "checksum": -8542.77381583854
+    },
+    {
+      "fixtures": 4096,
+      "repeats": 9,
+      "median_ms": 27.39128199982588,
+      "sample_max_ms": 41.38464400011799,
+      "raw_ms": [
+        32.352388000163046,
+        27.39128199982588,
+        28.976656999930128,
+        24.910891000217816,
+        41.38464400011799,
+        35.7635760001358,
+        26.04961999986699,
+        27.137539999785076,
+        26.120823999917775
+      ],
+      "checksum": -34174.23685600779
+    }
+  ],
+  "interpretation": "Compilation should pre-resolve IK branches and trajectories; repeated brute evaluation is only a reference workload."
+}

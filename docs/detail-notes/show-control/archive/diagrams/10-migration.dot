@@ -1,0 +1,17 @@
+digraph G {
+ graph [rankdir=TB, bgcolor="#FFFFFF", pad="0.35", nodesep="0.30", ranksep="0.50", fontname="DejaVu Sans", fontsize=18, labelloc=t, labeljust=l];
+ node [shape=box, style="rounded,filled", fillcolor="#F1F5F9", color="#92A4B7", fontname="DejaVu Sans", fontsize=11, margin="0.16,0.12"];
+ edge [color="#526A80", arrowsize=0.7, fontname="DejaVu Sans", fontsize=9];
+label="10  |  ECLIPSE migration and rollback boundary";
+
+ baseline[label="Characterize current rig\nRecord golden behavior + ownership"];
+ manifest[label="Import ECLIPSE manifest\nNo visual changes"];
+ shadow[label="Shadow-evaluate new core\nCompare targets; do not write"];
+ heads[label="Opt-in moving-head adapter\nExclusive property ownership"];
+ families[label="Migrate lasers / halo / atmosphere\nOne family at a time"];
+ extract[label="Portable package\nSecond-game synthetic + real rig validation"];
+ rollback[label="Versioned feature flag rollback\nRestore baseline ownership atomically",fillcolor="#FFF0DA"];
+ baseline->manifest->shadow->heads->families->extract;
+ heads->rollback[style=dashed];families->rollback[style=dashed];extract->rollback[style=dashed];
+
+}

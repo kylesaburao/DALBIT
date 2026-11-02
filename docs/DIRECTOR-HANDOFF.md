@@ -10,6 +10,15 @@ user asks the director to stop, or before the session ends or compacts.
 
 None set. Ask the user.
 
+## Live state (2026-11-02, brief 41 session, in progress)
+
+- **Scope:** brief 41 (`docs/prompts/41-show-control.md`), the portable show control's first increment for the
+  ECLIPSE heads. The source archive is in `docs/detail-notes/show-control/archive/`.
+- **Rojo:** 34872 (main, MOONLIGHT), 34874 (TestPlace) and 34873 (TestPlace2) served, with the auto-pull on; all
+  three connected (the user). Both test checkouts are detached at 8927ccc4.
+- **Builders:** b1 (TestPlace) the club and sound; b2 (TestPlace2) the portable core, the music logging and every
+  other area.
+
 ## Live state (2026-11-02, end of the brief 40 session): read this first
 
 - **Brief 40 done** (held tools upright, seated against the palm, 1.5x; the grill strip pick; left-handed hold and

@@ -1,0 +1,367 @@
+{
+  "kind": "venue",
+  "schema_version": 1,
+  "venue_id": "venue-odd-seven",
+  "revision": 1,
+  "units": "meters_radians_seconds",
+  "synthetic": true,
+  "zones": [
+    {
+      "id": "zone-00",
+      "parent_id": null,
+      "center_m": [
+        0,
+        0,
+        0
+      ],
+      "half_extents_m": [
+        8,
+        8,
+        8
+      ],
+      "topology": "ring"
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "moving_head-00000",
+      "family": "moving_head",
+      "zone_id": "zone-00",
+      "position_m": [
+        8.0,
+        8,
+        0.0
+      ],
+      "rotation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "capabilities": [
+        "intensity",
+        "color",
+        "aim",
+        "beam_width"
+      ],
+      "tags": [
+        "synthetic",
+        "bank-0"
+      ],
+      "coordinate": {
+        "ring_phase": 0.0
+      },
+      "binding_key": "moving_head-00000",
+      "motion": {
+        "pan_range_rad": [
+          -4.71238898038469,
+          4.71238898038469
+        ],
+        "tilt_range_rad": [
+          -1.5707963267948966,
+          1.5707963267948966
+        ],
+        "max_velocity_rad_s": 6.283185307179586,
+        "max_acceleration_rad_s2": 31.41592653589793,
+        "max_jerk_rad_s3": 314.1592653589793
+      }
+    },
+    {
+      "id": "moving_head-00001",
+      "family": "moving_head",
+      "zone_id": "zone-00",
+      "position_m": [
+        4.987918,
+        8,
+        6.254652
+      ],
+      "rotation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "capabilities": [
+        "intensity",
+        "color",
+        "aim",
+        "beam_width"
+      ],
+      "tags": [
+        "synthetic",
+        "bank-1"
+      ],
+      "coordinate": {
+        "ring_phase": 0.14285714285714285
+      },
+      "binding_key": "moving_head-00001",
+      "motion": {
+        "pan_range_rad": [
+          -4.71238898038469,
+          4.71238898038469
+        ],
+        "tilt_range_rad": [
+          -1.5707963267948966,
+          1.5707963267948966
+        ],
+        "max_velocity_rad_s": 6.283185307179586,
+        "max_acceleration_rad_s2": 31.41592653589793,
+        "max_jerk_rad_s3": 314.1592653589793
+      }
+    },
+    {
+      "id": "moving_head-00002",
+      "family": "moving_head",
+      "zone_id": "zone-00",
+      "position_m": [
+        -1.780167,
+        8,
+        7.799423
+      ],
+      "rotation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "capabilities": [
+        "intensity",
+        "color",
+        "aim",
+        "beam_width"
+      ],
+      "tags": [
+        "synthetic",
+        "bank-2"
+      ],
+      "coordinate": {
+        "ring_phase": 0.2857142857142857
+      },
+      "binding_key": "moving_head-00002",
+      "motion": {
+        "pan_range_rad": [
+          -4.71238898038469,
+          4.71238898038469
+        ],
+        "tilt_range_rad": [
+          -1.5707963267948966,
+          1.5707963267948966
+        ],
+        "max_velocity_rad_s": 6.283185307179586,
+        "max_acceleration_rad_s2": 31.41592653589793,
+        "max_jerk_rad_s3": 314.1592653589793
+      }
+    },
+    {
+      "id": "moving_head-00003",
+      "family": "moving_head",
+      "zone_id": "zone-00",
+      "position_m": [
+        -7.207751,
+        8,
+        3.47107
+      ],
+      "rotation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "capabilities": [
+        "intensity",
+        "color",
+        "aim",
+        "beam_width"
+      ],
+      "tags": [
+        "synthetic",
+        "bank-3"
+      ],
+      "coordinate": {
+        "ring_phase": 0.42857142857142855
+      },
+      "binding_key": "moving_head-00003",
+      "motion": {
+        "pan_range_rad": [
+          -4.71238898038469,
+          4.71238898038469
+        ],
+        "tilt_range_rad": [
+          -1.5707963267948966,
+          1.5707963267948966
+        ],
+        "max_velocity_rad_s": 6.283185307179586,
+        "max_acceleration_rad_s2": 31.41592653589793,
+        "max_jerk_rad_s3": 314.1592653589793
+      }
+    },
+    {
+      "id": "moving_head-00004",
+      "family": "moving_head",
+      "zone_id": "zone-00",
+      "position_m": [
+        -7.207751,
+        8,
+        -3.47107
+      ],
+      "rotation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "capabilities": [
+        "intensity",
+        "color",
+        "aim",
+        "beam_width"
+      ],
+      "tags": [
+        "synthetic",
+        "bank-0"
+      ],
+      "coordinate": {
+        "ring_phase": 0.5714285714285714
+      },
+      "binding_key": "moving_head-00004",
+      "motion": {
+        "pan_range_rad": [
+          -4.71238898038469,
+          4.71238898038469
+        ],
+        "tilt_range_rad": [
+          -1.5707963267948966,
+          1.5707963267948966
+        ],
+        "max_velocity_rad_s": 6.283185307179586,
+        "max_acceleration_rad_s2": 31.41592653589793,
+        "max_jerk_rad_s3": 314.1592653589793
+      }
+    },
+    {
+      "id": "moving_head-00005",
+      "family": "moving_head",
+      "zone_id": "zone-00",
+      "position_m": [
+        -1.780167,
+        8,
+        -7.799423
+      ],
+      "rotation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "capabilities": [
+        "intensity",
+        "color",
+        "aim",
+        "beam_width"
+      ],
+      "tags": [
+        "synthetic",
+        "bank-1"
+      ],
+      "coordinate": {
+        "ring_phase": 0.7142857142857143
+      },
+      "binding_key": "moving_head-00005",
+      "motion": {
+        "pan_range_rad": [
+          -4.71238898038469,
+          4.71238898038469
+        ],
+        "tilt_range_rad": [
+          -1.5707963267948966,
+          1.5707963267948966
+        ],
+        "max_velocity_rad_s": 6.283185307179586,
+        "max_acceleration_rad_s2": 31.41592653589793,
+        "max_jerk_rad_s3": 314.1592653589793
+      }
+    },
+    {
+      "id": "moving_head-00006",
+      "family": "moving_head",
+      "zone_id": "zone-00",
+      "position_m": [
+        4.987918,
+        8,
+        -6.254652
+      ],
+      "rotation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "capabilities": [
+        "intensity",
+        "color",
+        "aim",
+        "beam_width"
+      ],
+      "tags": [
+        "synthetic",
+        "bank-2"
+      ],
+      "coordinate": {
+        "ring_phase": 0.8571428571428571
+      },
+      "binding_key": "moving_head-00006",
+      "motion": {
+        "pan_range_rad": [
+          -4.71238898038469,
+          4.71238898038469
+        ],
+        "tilt_range_rad": [
+          -1.5707963267948966,
+          1.5707963267948966
+        ],
+        "max_velocity_rad_s": 6.283185307179586,
+        "max_acceleration_rad_s2": 31.41592653589793,
+        "max_jerk_rad_s3": 314.1592653589793
+      }
+    },
+    {
+      "id": "laser-00000",
+      "family": "laser",
+      "zone_id": "zone-00",
+      "position_m": [
+        8.0,
+        8,
+        0.0
+      ],
+      "rotation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "capabilities": [
+        "intensity",
+        "color",
+        "ray_array"
+      ],
+      "tags": [
+        "synthetic",
+        "bank-0"
+      ],
+      "coordinate": {
+        "ring_phase": 0.0
+      },
+      "binding_key": "laser-00000",
+      "ray_count": 7
+    }
+  ],
+  "policy": {
+    "palette_hex": [
+      "#FFFFFF",
+      "#8C4DFF",
+      "#E93445"
+    ],
+    "allow_virtual_sparks": false,
+    "maximum_scene_primary_families": 1
+  }
+}

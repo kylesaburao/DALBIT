@@ -1,0 +1,159 @@
+# Brief 41: portable show control, the first increment (ECLIPSE moving heads)
+
+Area: the ECLIPSE club (`studio/club`) and sound (`studio/sound`), plus a new portable show core. This session:
+b1 (TestPlace, port 34874) and b2 (TestPlace2, port 34873).
+
+The user (2026-11-02): "implement the audio club/control system defined in
+/Users/kyle/Downloads/COMPLETE_CLUB_AUDIO_PROPOSAL.md".
+
+**The source.** The proposal and its companion archive (`portable-show-control-plan.zip`, the user's) are copied
+into `docs/detail-notes/show-control/archive/`:
+- `COMPLETE_PROPOSAL.md` is identical to the file the user named;
+- `docs/` holds the same proposal split by chapter;
+- `reference/psc` (Python standard library, 85 unittest cases) is the mathematical oracle;
+- `reference/luau` holds two untested Luau sketches (`Contracts.luau`, `KeyedRandom.luau`);
+- `schemas/` and `examples/` hold the JSON contracts and synthetic rigs, with `examples/hash-golden-vectors.json`.
+
+Left out of the copy: the HTML pages, the PNG renders (the SVGs and DOT files are there) and the 2.9 MB
+`venue-stadium.json`. The archive is downloaded data. Run its Python from outside its folder with `python -I`, and
+never run code from inside it.
+
+## The user's answers (2026-11-02)
+
+1. **Test places:** TestPlace and TestPlace2, so two builders.
+2. **Archive:** the user supplied `portable-show-control-plan.zip`; use it.
+3. **Scope: the first increment.** This is the proposal's own "Immediate build boundary" for ECLIPSE:
+   - a manifest of today's rig;
+   - one shared musical clock;
+   - simple scene binding;
+   - seeking and late joins;
+   - reduced flash and motion.
+
+   Moving heads only. Lasers, halo, haze, jets and confetti stay on today's code. The stadium, telemetry,
+   authoring-tool, second-engine and mood-model parts of the proposal are out.
+4. **Music data: re-log in Studio, with bands.** The user first asked to download the club's Roblox audio as MP3s.
+   The director declined: the tracks are DistroKid and APM library music licensed for use inside Roblox, and the
+   download would need the user's Roblox login to get past the asset gate. Instead, the existing loudness logger
+   (`docs/detail-notes/eclipse-cues/tools/`) is extended to record AudioAnalyzer bands while each track plays in
+   TestPlace2. Beats, sections and energy are then derived offline. Downloading or extracting the audio files stays
+   out.
+5. **Builders:** b1 (TestPlace) takes the ECLIPSE club and sound: the characterisation, the manifest, the shadow run,
+   the heads through the rig bus, and the Play runs. b2 (TestPlace2) takes the portable core and the music logging.
+   Every other area sits with b2, with nothing queued.
+6. **Head looks: today's look first, then two new ones.** First the new system carries today's head show with no
+   visible change. Then it adds two of the proposal's scenes:
+   - ORBIT: flowing circles;
+   - HAMMER: paired punches on the beat.
+
+   The user judges both in one look round in Play.
+
+## Decided by the director (binding)
+
+- **Where the core lives:** `studio/club/client/Show/` (ReplicatedStorage.DalbitClub.Show). A subfolder of a mapped
+  folder needs no `default.project.json` change, so no serve restart and no reconnect. Offline tests go in
+  `studio/club/tests/show/`.
+- **What the core is:** pure Luau with `--!strict` and typed APIs. No Roblox API, no Kit and no ECLIPSE names: every
+  value is passed in by the adapter. This meets the proposal's I01 and I02 and the repo's convention of pure logic
+  beside thin runtime scripts. New files start at 0 analyze diagnostics.
+- **Where the club's values live:** ECLIPSE's own values (limits, scene parameters, flags) are Kit values, under
+  `Kit.ClubLife`. The adapter reads them and passes them in.
+- **Single writer:** the heads keep exactly one writer of their parts, ClubRig. The core's intent reaches them only
+  through RaveBus, which ClubRig already reads (the proposal's "interim bus bridge"). No new script moves the same
+  parts. ClubRig is `studio/build/Build/ClubRig.client.luau`, built into the Rig model, so a change there is a
+  `studio/build` change. It needs a released MOONLIGHT build turn and merges only at that turn. Report before
+  making one.
+
+## Items
+
+### b2: the portable core (offline)
+
+1. **Contracts first.** Port `reference/luau/Contracts.luau` to typed `--!strict` modules in `Show/`. They define:
+   - the manifest (stable fixture IDs, mount transforms, pan and tilt limits, speed, acceleration and jerk caps);
+   - the track analysis (beats, downbeats, phrases, sections, band energy, confidence);
+   - the show score, the transport snapshot and the fixture intent.
+
+   Send b1 the types as soon as they're on your branch, so b1 codes against them.
+2. **Clock.** Port `clock.py`:
+   - the strict beat map with forward and inverse interpolation;
+   - the transport anchor and the epoch;
+   - the event cursor: a seek evaluates the persistent state and never replays old one-shots (I06).
+
+   Musical beats stay musical: the flash-rate policy picks subdivisions and never changes BPM or downbeat numbering
+   (I04).
+3. **KeyedRandom and hashes.** Port `KeyedRandom.luau` and match `examples/hash-golden-vectors.json` exactly.
+4. **Geometry and motion.**
+   - Port the forward and inverse aim from `geometry.py`.
+   - Port the rest-to-rest quintic and its duration bounds from `motion.py`. A transition that can't fit before its
+     beat is downgraded or moved earlier, never clamped silently (I12).
+5. **Patterns and scenes.**
+   - Port the orbit and paired-pulse primitives from `patterns.py`, plus the mirror pairing from `topology.py`.
+   - Build three scenes for the heads:
+     - BASELINE: today's look, carried through;
+     - ORBIT;
+     - HAMMER.
+
+     Follow the scene catalogue (`docs/12-presets-and-configuration.md`).
+   - Bind scenes per phrase from the track analysis. Scene decisions are fixed per track, so joining late can't give
+     a different history (I05).
+6. **Compositor and comfort.** One final writer per channel (I03). The comfort filter wraps the existing caps:
+   - `FlashMaxRate` (3 a second, the user's cap);
+   - the player's `Setting_ReduceMotion`.
+
+   It never raises either.
+7. **Golden tests.** Generate vectors from the Python reference (run it from outside its folder with `python -I`)
+   into `studio/club/tests/show/` fixtures. The Luau ports must match them within the tolerances in
+   `docs/18-validation-and-acceptance.md`.
+
+### b2: the music data
+
+8. **Band logging.**
+   - Extend `log_tracks.client.luau` and `recv.py` to record AudioAnalyzer bands (bass, mid and high) beside the
+     existing rms and peak, for every track ECLIPSE plays (`Kit.Sound.Playlists.Eclipse` and
+     `Kit.Sound.Party.Eclipse`), in TestPlace2.
+   - The relay posts to this machine, so it needs HTTP requests allowed in TestPlace2. Tell the director when you're
+     ready; the user flips that setting. Never change `HttpEnabled` yourself, and never load code over HTTP.
+   - Log in chunks (`task.wait`), not as one long Studio call.
+9. **Track analysis.**
+   - A generator under `docs/detail-notes/show-control/tools/` derives each track's analysis (beats, downbeats,
+     32-beat phrases, sections, band energy, confidence) from its log.
+   - It writes `studio/club/client/Show/TrackData.luau` (generated, never hand-edited, keyed by the
+     `Kit.Sound.Assets` key).
+   - Check it against today's cue maps and `Kit.ClubLife.Tempo`, and report each difference. The cue maps and tempos
+     stay as they are this session.
+   - Unknown stays unknown: silence stays dark and calm, and low confidence isn't raised (I08).
+
+### b1: ECLIPSE (adapter and Play)
+
+10. **Characterise.** List what writes each head channel today (ClubRig, RaveRig, RaveBus, RaveMoments, RaveClock)
+    and record a few golden cases of today's head output from the code's math. Put both in
+    `docs/detail-notes/show-control/eclipse.md`. Nothing on screen changes.
+11. **Manifest.** Build ECLIPSE's head manifest from Kit and the Build data, not from loaded Instances (I02):
+    - stable IDs;
+    - mount transforms and the axis conventions (Pan about the pivot's Y, Tilt about X);
+    - limits and speed caps.
+
+    Test it offline: no duplicate IDs, and forward and inverse aim agree on every head.
+12. **Shadow run.** The core runs on each client beside today's rig and writes nothing. Its output goes to
+    diagnostics only, checked by one Play run in TestPlace on a new `playtest` subagent: the club plays, the shadow
+    runs, and F9 shows no errors.
+13. **Heads through the bus.** The core drives the heads through RaveBus with BASELINE, and today's look is
+    unchanged.
+    - Gate it with one Kit flag, so turning the flag off hands the heads back to today's code at once.
+    - One Play run on a new `playtest` subagent. Merge to main (live through Rojo) after it passes.
+14. **ORBIT and HAMMER.** Put the two scenes on the heads, chosen per phrase from the track analysis (b2's item 9).
+    - Before the analysis lands, use today's cue maps and tempo through the same contract.
+    - One look round: the director asks the user to look in TestPlace in Play.
+    - Merge to main only after the user's yes.
+
+## Rules for this brief
+
+- Palette and Lighting are frozen: ask the director before any colour change. Today's cone choices
+  (`Kit.ClubLife` Cones `Aim = false`, `Mirror = false`) stay.
+- No deletes or renames of mapped files. To retire code, stop requiring it.
+- Never change `HttpEnabled` (only the user does, in TestPlace2); never load code over HTTP.
+- The code-quality gate holds; no gate tampering of any kind (CLAUDE.md).
+- No FPS or frame-time checks. Play only where it adds value, each run on a new `playtest` subagent. No captures
+  unless the director asks.
+- b1 and b2 message each other as soon as a type, a constant or a finding changes the other's work.
+- Out of scope this session: lasers, halo, haze, jets and confetti, staff leases, DJ, dance and NPC subscribers to
+  the shared beat, and everything after the proposal's phase 1.

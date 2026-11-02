@@ -1,0 +1,254 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:psc:track-analysis:1",
+  "title": "PSC track-analysis v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "const": "track_analysis"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "track_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "synthetic": {
+      "type": "boolean"
+    },
+    "duration_s": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "source_identity": {
+      "type": "string",
+      "minLength": 1
+    },
+    "analysis_revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "calibration": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "offset_s": {
+          "type": "number"
+        },
+        "verified": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "scale",
+        "offset_s",
+        "verified"
+      ]
+    },
+    "beat_times_s": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": 0
+      },
+      "minItems": 2
+    },
+    "meter_segments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "start_beat": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "beats_per_bar": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "beat_unit": {
+            "enum": [
+              1,
+              2,
+              4,
+              8,
+              16
+            ]
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "start_beat",
+          "beats_per_bar",
+          "beat_unit",
+          "confidence"
+        ]
+      },
+      "minItems": 1
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "start_s": {
+            "type": "number",
+            "minimum": 0
+          },
+          "end_s": {
+            "type": "number",
+            "minimum": 0
+          },
+          "label": {
+            "enum": [
+              "intro",
+              "build",
+              "drop",
+              "breakdown",
+              "outro",
+              "unknown"
+            ]
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "id",
+          "start_s",
+          "end_s",
+          "label",
+          "confidence"
+        ]
+      },
+      "minItems": 0
+    },
+    "curves": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "units": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interpolation": {
+            "enum": [
+              "linear",
+              "step"
+            ]
+          },
+          "times_s": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0
+            },
+            "minItems": 1
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "minItems": 1
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "units",
+          "interpolation",
+          "times_s",
+          "values",
+          "confidence"
+        ]
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "time_s": {
+            "type": "number",
+            "minimum": 0
+          },
+          "type": {
+            "enum": [
+              "drop",
+              "peak",
+              "fill",
+              "impact",
+              "break",
+              "build"
+            ]
+          },
+          "strength": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "id",
+          "time_s",
+          "type",
+          "strength",
+          "confidence"
+        ]
+      },
+      "minItems": 0
+    }
+  },
+  "required": [
+    "kind",
+    "schema_version",
+    "track_id",
+    "synthetic",
+    "duration_s",
+    "source_identity",
+    "analysis_revision",
+    "calibration",
+    "beat_times_s",
+    "meter_segments",
+    "sections",
+    "curves",
+    "events"
+  ]
+}
