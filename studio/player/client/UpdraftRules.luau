@@ -635,10 +635,12 @@ end
 -- (UpdraftRules.pastGuard) or on a set-down row (UpdraftRules.atRow) at time now. A root out while no gust runs marks
 -- s.outAt. A pending client request (s.requested) is then settled, once:
 --   Covered:    a gust already runs (the scan announced the same fall itself); the request is dropped;
---   Unseen:     no scan saw the body out within SetDownWindow before the request; refused;
---   Play:       the body stands on a set-down row: the caller announces its Direct gust (which spends the record);
---   NotSetDown: NetLatency after the request no scan has seen it on a row; refused.
--- Returns nil while the request still waits for its row (or there is none).
+--   Play:       a scan saw the body out within SetDownWindow before the request (or since) and it stands on a set-down
+--               row: the caller announces its Direct gust (which spends the record);
+--   Unseen:     NetLatency after the request no scan has seen the body out; refused;
+--   NotSetDown: NetLatency after the request it was seen out but never on a row; refused.
+-- Returns nil while the request still waits (a request can arrive before the scans see its body's last moves), or
+-- when there is none.
 function UpdraftRules.settle(s: Announcements, out: boolean, row: boolean, now: number, K: Tuning): string?
 	local VERDICT = UpdraftRules.Verdict
 	if out and now >= s.busyUntil then
@@ -649,15 +651,14 @@ function UpdraftRules.settle(s: Announcements, out: boolean, row: boolean, now: 
 		return nil
 	end
 	local outAt = s.outAt
+	local seen = outAt ~= nil and requested - outAt <= K.SetDownWindow
 	local verdict: string? = nil
 	if now < s.busyUntil then
 		verdict = VERDICT.Covered
-	elseif outAt == nil or requested - outAt > K.SetDownWindow then
-		verdict = VERDICT.Unseen
-	elseif row then
+	elseif seen and row then
 		return VERDICT.Play
 	elseif now - requested > K.NetLatency then
-		verdict = VERDICT.NotSetDown
+		verdict = if seen then VERDICT.NotSetDown else VERDICT.Unseen
 	end
 	if verdict ~= nil then
 		s.requested = nil

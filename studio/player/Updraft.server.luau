@@ -13,9 +13,9 @@
 --   (usually before any scan sees it in the net) fires the RemoteEvent Kit.Updraft.GustRequest under the
 --   Configuration. The request is trusted for nothing: it passes DalbitShared.Limiter (act GustRequest, gap
 --   GustRequestGap, per player, forgotten when the player leaves) and only marks the player's record; a later scan
---   plays its Direct gust only when an earlier scan saw the root out past a live guard (UpdraftRules.pastGuard) within
---   SetDownWindow before the request and a scan sees it on a set-down row (UpdraftRules.atRow) within NetLatency
---   (UpdraftRules.settle). Every announcement spends the record, so one set-down plays one gust. A refused request
+--   plays its Direct gust only when a scan saw the root out past a live guard (UpdraftRules.pastGuard) no earlier than
+--   SetDownWindow before the request and a scan sees it on a set-down row (UpdraftRules.atRow), both within NetLatency
+--   of the request (UpdraftRules.settle). Every announcement spends the record, so one set-down plays one gust. A refused request
 --   is warned once per reason (DalbitShared.SayOnce).
 --   The net: a root still in the net NetGrace after it got there (NetLatency for one too far for a gust: Direct),
 --   which its client would have lifted out by then, and NetLatency past the end of its gust's carry (never while
@@ -30,7 +30,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
--- the modules' types from their static paths; the runtime requires below wait for them by name
+-- the modules' types from their static paths; the runtime requires below wait for them by name (DalbitShared's
+-- Limiter and SayOnce, required by their static paths, keep their own types)
 type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
 type SkyGardenPlanT = typeof(require(ServerStorage.DalbitContext.SkyGardenPlan))
 type DistrictPlanT = typeof(require(ServerStorage.DalbitContext.DistrictPlan))

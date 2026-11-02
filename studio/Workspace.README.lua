@@ -6338,11 +6338,11 @@ Gusts         The server alone announces each gust, once per carry
               UpdraftConfig. The request is trusted for nothing: it passes
               DalbitShared.Limiter (one per GustRequestGap, a Direct gust's
               length, per player) and only marks the player; a scan plays its
-              Direct gust only when an earlier scan saw the root out past a
-              live guard (UpdraftRules.pastGuard) within SetDownWindow before
+              Direct gust only when a scan saw the root out past a live guard
+              (UpdraftRules.pastGuard) no earlier than SetDownWindow before
               the request and a scan sees it on a set-down row
-              (UpdraftRules.atRow, within RowSlack) within NetLatency
-              (UpdraftRules.settle). Every announcement spends that record, so
+              (UpdraftRules.atRow, within RowSlack), both within NetLatency
+              of the request (UpdraftRules.settle). Every announcement spends that record, so
               one set-down plays one gust; a refused request is warned once
               per reason. Every client then plays the gust at that
               character: its sound, Kit.Sound.Assets.Gusts (the portal's city

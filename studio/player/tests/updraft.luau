@@ -499,9 +499,10 @@ end)
 
 test("a request with no fall seen past a guard is refused", function()
 	local s: Rules.Announcements = { busyUntil = 0, requested = 10 }
-	truthy(Rules.settle(s, false, true, 10, K) == VERDICT.Unseen, "standing on the row, never out: Unseen")
+	truthy(Rules.settle(s, false, true, 10, K) == nil, "standing on the row, never out: waits for a late sight")
+	truthy(Rules.settle(s, false, true, 10 + K.NetLatency * 2, K) == VERDICT.Unseen, "still never out: Unseen")
 	truthy(s.requested == nil, "the request is spent")
-	truthy(Rules.settle(s, false, true, 10 + K.Scan, K) == nil, "nothing pending after")
+	truthy(Rules.settle(s, false, true, 10 + K.NetLatency * 3, K) == nil, "nothing pending after")
 end)
 
 test("a request after a seen set-down plays once; a second for the same set-down is refused", function()
@@ -515,14 +516,17 @@ test("a request after a seen set-down plays once; a second for the same set-down
 	truthy(s.outAt == nil and s.requested == nil, "the announcement spends the record")
 	local later = 10 + 2 * K.Scan + Rules.gust("Direct", K).total
 	s.requested = later
-	truthy(Rules.settle(s, false, true, later, K) == VERDICT.Unseen, "a replay for the same set-down: Unseen")
+	truthy(Rules.settle(s, false, true, later, K) == nil, "a replay for the same set-down: not played")
+	truthy(Rules.settle(s, false, true, later + K.NetLatency * 2, K) == VERDICT.Unseen, "and refused: Unseen")
 end)
 
 test("a request too long after the fall, or never set down, is refused; one the scan announced is covered", function()
 	local s: Rules.Announcements = { busyUntil = 0 }
 	Rules.settle(s, true, false, 10, K)
-	s.requested = 10 + K.SetDownWindow * 2
-	truthy(Rules.settle(s, false, true, s.requested :: number, K) == VERDICT.Unseen, "past SetDownWindow: Unseen")
+	local late = 10 + K.SetDownWindow * 2
+	s.requested = late
+	truthy(Rules.settle(s, false, true, late, K) == nil, "past SetDownWindow: not played")
+	truthy(Rules.settle(s, false, true, late + K.NetLatency * 2, K) == VERDICT.Unseen, "past SetDownWindow: Unseen")
 	Rules.settle(s, true, false, 20, K)
 	s.requested = 20 + K.Scan
 	truthy(Rules.settle(s, false, false, 20 + K.Scan + K.NetLatency / 2, K) == nil, "still waiting for the row")
