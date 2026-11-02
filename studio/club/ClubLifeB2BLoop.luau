@@ -14,6 +14,8 @@
 --       -- DjHandoverAt, and the upcoming DJ carries DjNext (markNext). While a guest has the booth the rotation holds
 --       -- (its schedule made again from the primary after the set). Off the event: Hina takes the deck back (but from a
 --       -- guest at the deck for its set), nobody is upcoming and no swap is coming; the B2B DJs' trips take them out.
+--       -- A tick that errors is warned (once per error) and the next tick runs: the controller lives as long as the
+--       -- Script.
 --
 -- The night clock for the early arrivals: NightCount (ReplicatedStorage.DalbitSky.NightCount, b2's), the rule the sky
 -- server reads the cycle by: the period, dusk and dawn from Kit.Atmosphere (NightCount.cycle), the sky's place from
@@ -283,8 +285,16 @@ function ClubLifeB2BLoop.run(b2bLooks: { Cast.DancerLook })
 		asideFor = nil, -- the NextStart a stand-aside is scheduled for
 		early = EarlyDjs.new(),
 	}
-	while S.script.Parent ~= nil do
+	-- an error in one tick costs that tick, not the controller: each error warned once, the next tick runs
+	local function once(): unknown
 		tick(l, b2bLooks)
+		return nil
+	end
+	while S.script.Parent ~= nil do
+		local ok, err = pcall(once)
+		if not ok and Rules.firstTime(S.warned, N.Warn.B2BTick .. tostring(err)) then
+			warn("ClubLifeB2BLoop: a tick failed (" .. tostring(err) .. "); the controller runs on, said once")
+		end
 		task.wait(C.Tick)
 	end
 end
