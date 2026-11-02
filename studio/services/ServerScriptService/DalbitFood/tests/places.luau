@@ -82,6 +82,29 @@ test("claim: after the check (the owner removed) a seated diner takes their seat
 	eq(claims[1].seat, seat2, "the seat")
 end)
 
+test("claim: a diner on an away diner's held seat gets no place there until the hold ends", function()
+	local owners = {}
+	local guest = { who = "guest" }
+	PlaceRules.claim(owners, { [seat1] = player }, 0, holdOf)
+	-- the player stands at 0; the guest settles on seat 1 at 10, while the player's 180 s hold lasts: no record
+	local claims = PlaceRules.claim(owners, { [seat1] = guest }, 10, holdOf)
+	eq(#claims, 0, "held: claims")
+	eq(owners[guest], nil, "held: no record for the guest")
+	eq(owners[player].seat, seat1, "held: the player's place")
+	-- still there at 179: still none
+	claims = PlaceRules.claim(owners, { [seat1] = guest }, 179, holdOf)
+	eq(#claims, 0, "at 179: claims")
+	eq(owners[guest], nil, "at 179: no record")
+	-- at 180 the hold ends (the player is dropped); at the next pass the guest claims seat 1 as their own place
+	local _, dropped = PlaceRules.claim(owners, { [seat1] = guest }, 180, holdOf)
+	eq(dropped[1], player, "at 180: the player dropped")
+	claims = PlaceRules.claim(owners, { [seat1] = guest }, 181, holdOf)
+	eq(#claims, 1, "at 181: claims")
+	eq(claims[1].diner, guest, "at 181: the guest")
+	eq(claims[1].seat, seat1, "at 181: seat 1")
+	eq(owners[guest].seat, seat1, "at 181: the guest's place")
+end)
+
 test("claim: present diners (just sat, or sliding) hold their place; one off every seat ages", function()
 	local owners = {}
 	PlaceRules.claim(owners, { [seat1] = player, [seat2] = npc }, 0, holdOf)
