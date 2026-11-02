@@ -8,8 +8,9 @@
 -- that spills: ToolActs lays its puddle there and the bottle goes, never lying empty (brief 37 answer 149).
 --   dropItem(char, carried, spills): the loose item is the Tool's own copy (its look and trims) taken out of the Tool, or,
 -- for a drink that spills, a copy built again from its entry with its Fill at 0 (an empty glass), set where the copy was
--- in the hand. Every part unanchored, with mass and colliding, simulated by the server (so it lands on what the server
--- holds, the street included when it rolls off the junction: DropPlace.ground), thrown ahead of the player at
+-- in the hand, at its table size (EatHeldModel.toolScale back from Kit.Food.Tools.HeldScale). Every part unanchored,
+-- with mass and colliding, simulated by the server (so it lands on what the server holds, the street included when it
+-- rolls off the junction: DropPlace.ground), thrown ahead of the player at
 -- Kit.Food.Tools.DropToss and turning at DropSpin, in Workspace.<DropsFolder>. Over a table it lies loose on the top,
 -- never as that table's food. Its ProximityPrompt (on the copy's PrimaryPart, in Roblox's default style, so
 -- HousePrompts draws it in the house look) reads DropRules.promptText(TakeWord, the Tool's ToolTip: the menu's name),
@@ -140,17 +141,24 @@ function ToolDrop.install(world: any, m: Deps): Drops
 		return TableItems.rehome(entry, folder(ServerStorage, T.DroppedFolder))
 	end
 
-	-- the model the item lies as: the Tool's copy, or (a spilled drink) one built again from its entry, now empty
+	-- the model the item lies as, back at its table size (world.toolScale): the Tool's copy, or (a spilled drink) one
+	-- built again from its entry, now empty
 	local function lookOf(carried: Carried, copy: Instance?, spills: boolean): Model?
+		local model: Instance? = nil
 		if copy ~= nil and copy:IsA(CLASS.Model) and not spills then
-			return copy :: Model
+			model = copy
+		else
+			local build = carried.build
+			local built = if build ~= nil then build() else nil
+			model = if build ~= nil
+				then (if built ~= nil then world.toolLook(built, carried.kind) else nil)
+				else world.toolModel(carried.entry, carried.utensil, carried.kind)
 		end
-		local build = carried.build
-		local built = if build ~= nil then build() else nil
-		local model = if build ~= nil
-			then (if built ~= nil then world.toolLook(built) else nil)
-			else world.toolModel(carried.entry, carried.utensil)
-		return if model ~= nil and model:IsA(CLASS.Model) then model :: Model else nil
+		if model == nil or not model:IsA(CLASS.Model) then
+			return nil
+		end
+		world.toolScale(model, 1)
+		return model :: Model
 	end
 
 	-- the prompt, the parts leaving and the tidy-away, for a loose item now in the Workspace
