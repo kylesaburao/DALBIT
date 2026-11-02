@@ -8,7 +8,10 @@
 -- LEDGER of deltas: entries (each with a grant id: points earned or spent, an item gained, stat increments, a set
 -- addition) and the latest equip per slot. `merge(stored, ledger, R)` is the one function the save's UpdateAsync
 -- transform calls, on whatever value the store hands it: counters add, sets union, `earned` only grows, equips take
--- the session's latest, the balance is the stored balance plus the session's earnings less its spends, floored at 0.
+-- the session's latest. The balance runs through the entries in order from the stored balance: each adds its points,
+-- and a purchase (a BUY or a GIFT's payment) made while the store was known is charged only when the running balance
+-- covers it, else it is refused there (no item, no charge; the save warns). A purchase made while the load had failed
+-- (`blind`) is kept and the balance floors at 0 (DECISIONS b25-15), as it does for a rule's debit (SPILL).
 -- Every entry's id is remembered in the stored `grants` (newest GrantMemory kept), so a ledger merged twice, or an
 -- entry already merged by an earlier save, counts once. Once-ever grants (a visit, a card, UMBRA, the day's DAILY) are
 -- also checked against the stored sets, so a session whose load failed can't earn them a second time. A successful
@@ -311,18 +314,28 @@ local function claim(out, e): boolean
 	return true
 end
 
+-- whether an entry is a purchase checked against the stored balance: a BUY or a GIFT's payment made while the store
+-- was known (not `blind`)
+local function checked(e): boolean
+	return e.price ~= nil and (e.item ~= nil or e.gave ~= nil) and e.blind ~= true
+end
+
 -- The stored value after a session: the ledger's entries merged onto `stored` (a decoded profile, or nil when the
--- store holds none), and whether this merge granted the welcome. A first-ever profile (stored nil) gets the welcome,
--- whether or not the session's load succeeded: the save's transform sees what the store really holds. An equip
--- applies when the item is usable (usable): owned, or, in a STAFF player's view (`staff`), sold in the shop; the save
--- merges without `staff`, so an equip of an item not owned is never stored. `stored` is never changed.
+-- store holds none), whether this merge granted the welcome, and the purchases it refused (their entries in order: a
+-- stored balance that can't cover them, as when another server spent it meanwhile; their ids are remembered, so a
+-- refused purchase is never charged later). A first-ever profile (stored nil) gets the welcome, whether or not the
+-- session's load succeeded: the save's transform sees what the store really holds. An equip applies when the item is
+-- usable (usable): owned, or, in a STAFF player's view (`staff`), sold in the shop; the save merges without `staff`, so
+-- an equip of an item not owned (a refused purchase's too) is never stored. `stored` is never changed.
 function ProfileRules.merge(stored, ledger, R, staff: boolean?)
 	local out = if stored then deepCopy(stored) else ProfileRules.fresh()
-	local earned, spent = 0, 0
+	local earned = 0
+	local refused = {}
 	local welcomed = stored == nil
 	if welcomed then
 		earned += R.earn.Welcome
 	end
+	local balance = out.balance + earned
 	local seen = set(out.grants)
 	for _, e in ledger.entries do
 		if seen[e.id] then
@@ -333,8 +346,13 @@ function ProfileRules.merge(stored, ledger, R, staff: boolean?)
 		if not claim(out, e) then
 			continue
 		end
-		earned += e.points or 0
-		spent += e.price or 0
+		local points, price = e.points or 0, e.price or 0
+		if checked(e) and balance + points < price then
+			table.insert(refused, e)
+			continue
+		end
+		earned += points
+		balance += points - price
 		if e.item then
 			out.owned[e.item] = true
 			out.gifts[e.item] = e.from
@@ -352,7 +370,7 @@ function ProfileRules.merge(stored, ledger, R, staff: boolean?)
 			out.met[star] = true
 		end
 	end
-	out.balance = math.max(0, out.balance + earned - spent)
+	out.balance = math.max(0, balance)
 	out.earned += earned
 	for _, id in ProfileRules.unlocked(out, R) do
 		out.owned[id] = true
@@ -368,7 +386,7 @@ function ProfileRules.merge(stored, ledger, R, staff: boolean?)
 	if extra > 0 then
 		out.grants = table.move(out.grants, extra + 1, #out.grants, 1, {})
 	end
-	return out, welcomed
+	return out, welcomed, refused
 end
 
 -- ---------------------------------------------------------------- the session
@@ -380,8 +398,8 @@ function ProfileRules.session(id: string, stored, loaded: boolean)
 		id = id,
 		stored = stored,
 		ledger = { loaded = loaded, entries = {}, equips = {} },
-		-- this session's memory, never stored: each seat's last sitting ({ left, granted }), the sittings that earned
-		-- a toast, the shift on, the entry count for grant ids
+		-- this session's memory, never stored: each seat's last sitting ({ left, granted }), the meals (by meal id)
+		-- that earned a toast, the shift on, the entry count for grant ids
 		memory = { seats = {}, toasted = {}, shift = nil, seq = 0 },
 	}
 end
@@ -463,14 +481,16 @@ end
 
 -- MEAL (decision 18), on builder2's MealComplete: ev = { id = mealId, seat = the seat's key, bites = n, start = the
 -- sitting's start (s), left = when the player left the seat (s; a meal kept for its carried tools completes later,
--- brief 37 answer 80) }. The sitting ended at `left`, or at `now` when it is missing, not a number or after now. It ends the sitting at that seat for toasts too (toast's `sitting`). A sitting that starts AwaySeconds or more after the last one at that seat ended is a new
--- seating; one MEAL per seating, at MinBites bites or more. Every sitting is remembered, granted or not.
+-- brief 37 answer 80) }. The sitting ended at `left`, or at `now` when it is missing, not a number or after now. The
+-- meal's toast memory goes with it (toast's `meal`). A sitting that starts AwaySeconds or more after the last one at
+-- that seat ended is a new seating; one MEAL per seating, at MinBites bites or more. Every sitting is remembered,
+-- granted or not.
 function ProfileRules.meal(session, ev, now: number, R)
 	if type(ev) ~= "table" or type(ev.id) ~= "string" or type(ev.seat) ~= "string" then
 		return false, "event"
 	end
-	-- the sitting has ended: the next toast at this seat is a new sitting's
-	session.memory.toasted[ev.seat] = nil
+	-- the meal has ended: no toast names it again
+	session.memory.toasted[ev.id] = nil
 	local id = "meal:" .. ev.id
 	if known(session, id) then
 		return false, "granted"
@@ -541,9 +561,9 @@ function ProfileRules.spill(session, ev, _now: number, R)
 	return add(session, { id = id, kind = ProfileRules.KIND.Spill, price = price })
 end
 
--- a toast (decision 17): ev = { sitting = the seat's key (meal's `seat`) while seated at a table, else nil; atTable =
--- the number toasting at the table }. Every toast counts (toasts; the best toastTable for FULL TABLE); the first of
--- each sitting earns Toast, a sitting at a seat running until its MealComplete (meal).
+-- a toast (decision 17): ev = { meal = the toaster's meal id (the MealComplete id it will end with) while their meal
+-- has been served, else nil; atTable = the number toasting at the table }. Every toast counts (toasts; the best
+-- toastTable for FULL TABLE); only a toast during a meal earns Toast, the first one of each meal.
 function ProfileRules.toast(session, ev, now: number, R)
 	if type(ev) ~= "table" then
 		return false, "event"
@@ -553,8 +573,8 @@ function ProfileRules.toast(session, ev, now: number, R)
 	if at then
 		e.best = { [TOAST_TABLE] = at }
 	end
-	if type(ev.sitting) == "string" and not session.memory.toasted[ev.sitting] then
-		session.memory.toasted[ev.sitting] = true
+	if type(ev.meal) == "string" and not session.memory.toasted[ev.meal] then
+		session.memory.toasted[ev.meal] = true
 		e.points = R.earn.Toast
 	end
 	return add(session, e)
@@ -708,7 +728,8 @@ function ProfileRules.buy(session, id: string, now: number, R)
 	if v.balance < item.price then
 		return false, "balance"
 	end
-	return add(session, { id = newId(session, "buy"), kind = "Buy", item = id, price = item.price })
+	local blind = not session.ledger.loaded -- bought while the load had failed: merge keeps it (b25-15)
+	return add(session, { id = newId(session, "buy"), kind = "Buy", item = id, price = item.price, blind = blind })
 end
 
 -- GIFT (decision 28): the sender pays; the item lands in the recipient's ledger with the sender's name (the ribbon);
@@ -727,7 +748,9 @@ function ProfileRules.gift(sender, recipient, id: string, fromName: string, now:
 	if ProfileRules.view(sender, R).balance < item.price then
 		return false, "balance"
 	end
-	local _, paid = add(sender, { id = newId(sender, "gave"), kind = "Gift", price = item.price, gave = id })
+	local blind = not sender.ledger.loaded -- paid while the sender's load had failed: merge keeps it (b25-15)
+	local _, paid =
+		add(sender, { id = newId(sender, "gave"), kind = "Gift", price = item.price, gave = id, blind = blind })
 	local _, got = add(recipient, { id = newId(recipient, "gift"), kind = "Gifted", item = id, from = fromName })
 	return true, paid, got
 end

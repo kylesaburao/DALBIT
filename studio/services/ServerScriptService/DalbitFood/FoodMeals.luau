@@ -36,6 +36,8 @@
 --       the table each sits at sent; returns key -> { onItsWay, checked } over the records seated now
 --       (FoodTablets.notes)
 --   endMeal(player)             ends the player's tab, meal and kept meal, if any (leaving)
+--   mealIdOf(player) -> string?  the MealComplete id of the player's meal once a ticket of it has been served, else nil
+--       (no meal, or nothing served yet): the profile pays a toast's MOON only during such a meal (ToastDone's meals)
 --   openAt(player, key, tables?) -> { player, table, seated }   the open items at the table `key` (MenuData's Open;
 --       brief 22 item 46): what the table holds, the items of every player's orders there still in progress plus the
 --       delivered items on it not yet finished or cleared (TableHolds.count over Tables/<key>'s entries), the player's
@@ -101,6 +103,7 @@ export type FoodMeals = {
 	noteChef: (actor: any, grilled: number, burnt: number) -> boolean,
 	noteSpill: (player: Inst) -> number?,
 	setFollow: (fn: Follow) -> (),
+	mealIdOf: (player: Inst) -> string?,
 }
 
 local FoodMealsModule = {}
@@ -653,6 +656,13 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		noteSpill = noteSpill,
 		setFollow = function(fn: Follow)
 			follow = fn
+		end,
+		mealIdOf = function(player: Inst): string?
+			local meal = meals[player]
+			if meal == nil or meal.served < 1 then
+				return nil
+			end
+			return FoodRules.mealId(meal.key, player.UserId, meal.startMs)
 		end,
 	}
 end
