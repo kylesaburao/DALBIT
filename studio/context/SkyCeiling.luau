@@ -224,7 +224,7 @@ function SkyCeiling.build(garden)
 	SkyCeiling.spill(ceiling)
 	-- the glow's queue beside it, before the glow, so the glow finds it as it starts
 	local queue = script.Parent:FindFirstChild(A.QueueModule)
-	assert(queue ~= nil, "SkyCeiling: no " .. A.QueueModule .. " beside SkyCeiling for the glow (Kit.SkyArt.QueueModule)")
+	assert(queue ~= nil, "SkyCeiling: no glow queue (Kit.SkyArt.QueueModule) beside SkyCeiling")
 	queue:Clone().Parent = ceiling
 	local glow = Glow:Clone()
 	glow.Enabled = true
