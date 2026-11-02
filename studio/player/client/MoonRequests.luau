@@ -1,7 +1,8 @@
 --!strict
 -- The MOON panel's requests to the profile server (README section 30): sent through its Request RemoteEvent
 -- (ReplicatedStorage.<Folder>.<Request>, Kit.MoonPanel's names; MoonHud finds it and hands it here) in order, at most one
--- each RequestGap (the server applies no more; SettingsRules.wait), so a quick BUY then GIFT both go. A request made
+-- each RequestGap (SettingsRules.wait), so a quick BUY then GIFT both go: the server applies at most one of an action
+-- each Kit.Profile.Client.ServerGap, a little under RequestGap, so jitter never drops a queued one. A request made
 -- before the profile server's Request is there is dropped with a warning, once per action, as the profile tabs are
 -- Disabled until its State arrives.
 --   MoonRequests.new(gap) -> Requests   gap Kit.MoonPanel.RequestGap
