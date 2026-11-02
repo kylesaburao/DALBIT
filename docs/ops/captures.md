@@ -45,6 +45,8 @@ and checkout that took it, and may be gone later.
 - A doc or report that refers to a capture gives its path and says in words
   what it shows (the finding, the camera position), so it still reads when
   the file is missing.
+- Never commit a capture: no `git add -f`, and no copying one to a tracked
+  path to get it into git.
 - Never make a decision record, gate or tool depend on a capture file.
 - Images that are part of the design (the HUD spec in `docs/ui-spec/`,
   `reference-images/`, the images in `docs/detail-notes/`, the plan render

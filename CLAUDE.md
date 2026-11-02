@@ -91,6 +91,11 @@ Then open a topic doc only when your task needs it:
 - Asset names (the user, `docs/ops/rules.md` "Asset names"): anything the user uploads (animations, sounds,
   images, meshes) gets a plain name that no safety classifier could flag. Roblox rejected "TipsySway". Name the
   motion or the object, never intoxication, alcohol, drugs, violence, bodies or slang.
+- **Never commit screen captures** (the user, 2026-11-02, `docs/ops/captures.md` "Captures are ephemeral"). They
+  are local diagnostic files: save them under `docs/*-captures/`, which git ignores, and never `git add -f` one or
+  move one to a tracked path. A doc or report that cites a capture gives its path and says in words what it shows,
+  since the file may be gone later. Committed images are only design material: `docs/ui-spec/`,
+  `reference-images/`, `docs/detail-notes/` and the plan render.
 - Rojo quirks (the user, `docs/ops/rojo.md` "Rojo quirks"):
   - A Studio console line `Rojo Disconnected from an error: WebSocket error: 400` is transient: the plugin stays
     connected. Don't act on it, restart a serve or ask the user to reconnect.
