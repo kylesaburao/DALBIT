@@ -98,6 +98,17 @@ test("check: a pick off a shared dish with no portion left is Gone, plate or ste
 	eq(HandRules.check(A.Place, place), true, "only a Pick reads it")
 end)
 
+test(
+	"check: a platter strip's pick with no grill room for a whole strip is Spot; with room, or no room fact, it picks",
+	function()
+		eq(select(2, HandRules.check(A.Pick, facts({ room = 0 }))), R.Spot, "the grill can't take a whole strip")
+		eq(HandRules.check(A.Pick, facts({ room = 1 })), true, "room for it")
+		eq(HandRules.check(A.Pick, facts({ room = nil })), true, "any other lift needs no grill room")
+		eq(select(2, HandRules.check(A.Pick, facts({ room = 0, gone = true }))), R.Gone, "gone is judged first")
+		eq(select(2, HandRules.check(A.Pick, facts({ room = 0, holding = I.Piece }))), R.Busy, "a full hand first")
+	end
+)
+
 test("check: the wrong spot or a full one is the soft tick (Spot)", function()
 	eq(select(2, HandRules.check(A.Place, facts({ holding = I.Glass, spotKind = K.Plate, room = 3 }))), R.Spot)
 	eq(select(2, HandRules.check(A.Place, facts({ holding = I.Glass, spotKind = K.Drink, room = 0 }))), R.Spot)

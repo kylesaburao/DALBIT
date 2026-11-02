@@ -614,6 +614,63 @@ test("target: a glass under the cursor beats the near edge's mouth band", functi
 	eq(HandIntent.press({ kind = I.Water, utensil = U.None }, h).act, A.PourBegin, "so the click pours, not a swig")
 end)
 
+-- a table for a held raw strip: a Small grill (one strip fills it; the grill's room is its slots, one Standing per slot,
+-- HandScene.readStanding) and a plate spot
+local STRIP_SLOTS = 4
+local function stripTable(): ({ Spots.Spot }, { Spots.Standing })
+	local spots: { Spots.Spot } = {
+		{ id = "g1", kind = K.Grill, centre = { x = 0, z = 0 }, size = { x = 2, z = 2 }, capacity = STRIP_SLOTS },
+		{ id = "p1", kind = K.Plate, centre = { x = 3, z = 0 }, size = { x = 0.5, z = 0.5 }, capacity = 6 },
+	}
+	local full: { Spots.Standing } = {}
+	for _ = 1, STRIP_SLOTS do
+		table.insert(full, { spot = "g1" })
+	end
+	return spots, full
+end
+
+test("target: a held strip over a full grill gives the grill spot, no landing; the press is a Place", function()
+	local spots, full = stripTable()
+	local held = { kind = I.Strip, utensil = U.Tongs }
+	local item, spot, at = HandTarget.heldUnder({}, nil, 0.3, 0.2, true, spots, full, I.Strip, 1)
+	truthy(item == nil and spot ~= nil and spot.id == "g1", "the full grill under the point")
+	eq(at, nil, "no landing, so no ghost")
+	eq(Spots.room(spots[1], full), 0, "the client's hit.full")
+	local h = hitFrom(item, spot, at)
+	h.full = true
+	local i = HandIntent.press(held, h)
+	truthy(i.act == A.Place and i.key == "G1" and i.id == "g1", "the Place is sent, so the server's Spot refusal ticks")
+	item, spot, at = HandTarget.heldUnder({}, nil, 3, 0, true, spots, full, I.Strip, 1)
+	truthy(item == nil and spot == nil and at == nil, "over the plate: nothing takes a strip there")
+	i = HandIntent.press(held, hitFrom(item, spot, at))
+	truthy(i.act == nil and not i.tick, "silent, as before")
+	_, spot, at = HandTarget.heldUnder({}, nil, 0.3, 0.2, false, spots, full, I.Strip, 1)
+	truthy(spot == nil and at == nil, "off the table: nothing")
+end)
+
+test(
+	"target: a held strip over a grill with room places with a landing; a drink over a full spot stays silent",
+	function()
+		local spots, full = stripTable()
+		local _, spot, at = HandTarget.heldUnder({}, nil, 0.3, 0.2, true, spots, {}, I.Strip, 1)
+		truthy(spot ~= nil and spot.id == "g1" and at ~= nil and at.x == 0.3 and at.z == 0.2, "an empty grill")
+		_, spot, at = HandTarget.heldUnder({}, nil, 0.3, 0.2, true, spots, { full[1] }, I.Strip, 1)
+		truthy(
+			spot ~= nil and spot.id == "g1" and at ~= nil,
+			"one quarter on: room 3 (the server judges a whole strip)"
+		)
+		local drinks: { Spots.Spot } =
+			{ { id = "d1", kind = K.Drink, centre = { x = 0, z = 0 }, size = { x = 1, z = 1 }, capacity = 1 } }
+		local item
+		item, spot, at = HandTarget.heldUnder({}, nil, 0, 0, true, drinks, { { spot = "d1" } }, I.Glass, 1)
+		truthy(spot ~= nil and spot.id == "d1" and at == nil, "the full drink spot under it")
+		local h = hitFrom(item, spot, at)
+		h.full = true
+		local i = HandIntent.press({ kind = I.Glass, utensil = U.None }, h)
+		truthy(i.act == nil and not i.tick, "a drink onto a full spot: nothing (answer 138)")
+	end
+)
+
 -- ---------------------------------------------------------------- HandArm and Scope
 -- ---------------------------------------------------------------- the table's area, per serving path
 -- HandScene's area (HandAim.area): the table's own extent where it has one, else its spots' union, else the arm's reach
