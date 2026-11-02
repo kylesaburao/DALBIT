@@ -8,8 +8,11 @@ user asks the director to stop, or before the session ends or compacts.
 
 ## Next session's scope
 
-None set. The 2026-11-01 review-fixes session finished everything the user picked. A new director takes the role as
-DIRECTOR.md says, then asks the user what to do; the open items below are candidates, not scope.
+1. **Brief 40, held food and drink tools upright and larger** (`docs/prompts/40-held-tools.md`, the user's answers
+   recorded): held tools stand upright facing out and are 1.5x their table size. Food area (`DalbitFood`). The
+   director takes the role as DIRECTOR.md says (confirm MOONLIGHT, ask how many test places, Rojo, reconnect), routes
+   brief 40 to the food builder, and reports when it is done. Anything else only on the user's word; the open items
+   below are candidates.
 
 ## Live state (2026-11-01, end of the review-fixes session): read this first
 
