@@ -185,8 +185,8 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   Food sends it when a ticket's state, the check or the open counts change.
 - Grill (client -> server): ("place", grillKey, the MeatPlate entry's id) | ("flip", grillKey, pieceId) | ("take",
   grillKey, pieceId)
-- Act (client -> server): ("pick", grillKey, id) | ("bite") | ("sip") | ("pour", grillKey, id) | ("toast") | ("drop");
-  id is a TableItems entry's name under Tables/<grillKey> or Settings/<grillKey> (TableItems.find)
+- Act (client -> server): ("toast") only (`Eat.REMOTE_ACT`); the server refuses any other act with no state change (a
+  pick, pour, bite, sip or drop is the hand's, C2, or the tools')
 - ToastCue (server -> clients): (cueServerTime, centre Vector3, members {Model}, opts {anim, clink})
 - ToastDone (ServerStorage.DalbitFood, BindableEvent; 6c's earning): (key, players {Player}, count, kind) once per
   toast at its cue. key is the table's GrillKey (or the opts.key a caller gives Toast.start; nil standing), count is
@@ -561,8 +561,9 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
 
 ### C2 Hand acts and replication
 - The remotes are named in `Hand.REMOTE`, their classes in `Hand.REMOTE_CLASS`; `HandServer` (server) makes them and
-  owns their checks. One reliable RemoteEvent `Remotes.Hand` (client -> server) replaces `Act`'s arguments (Act stays
-  for NPC-free legacy callers until B removes it): `(seq: number, act: Hand.ACT, ...)`. One RemoteEvent
+  owns their checks. One reliable RemoteEvent `Remotes.Hand` (client -> server) replaces `Act`'s arguments (`Act` takes
+  only the toast, `Eat.REMOTE_ACT`; the server refuses a pick, pour, bite, sip or drop there with no state change, so
+  each goes through the hand's or the tools' checks): `(seq: number, act: Hand.ACT, ...)`. One RemoteEvent
   `Remotes.HandResult` (server -> that client): `(seq, ok: boolean, reason: Hand.REASON?)`, for every act, a missed
   grab included. seq is the client's own counter. The dispatch is `Eat.HAND`: each act's Eat api call and its
   arguments' shapes (`EatNames.ARG`), which HandServer type- and range-checks before the call.
@@ -646,7 +647,7 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   one less per bite; unset for a drink and once the hand is empty), `Dipped` (boolean), `Wrap` (the wrapped item keys joined by `Hand.SEP`), `Pouring` (the target glass's ref while a pour
   runs, else unset), `SipAt` (as today). The welded Model `Held` shows it.
 - Bites: every food is several bites (brief 31, the user: "I want all food to support multi bite"; no single-bite path).
-  Each bite is one Act bite (the Hand remote's Eat or Feed, or the Act remote's bite): one `SipAt` on the eater (so one
+  Each bite is one Act bite (the Hand remote's Eat or Feed, or a tool's Use): one `SipAt` on the eater (so one
   MealComplete bite), `HeldBitesLeft` one lower, and the `Held` model trimmed to left / total of its full size (a rice
   bowl shows its Level instead). The last bite empties the hand: a piece, a side or leaf held whole, and a wrap with all
   it holds, are eaten; a morsel's portion leaves its shared dish on its first bite (or as it is laid on a plate
