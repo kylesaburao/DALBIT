@@ -42,7 +42,9 @@
 --                                      the hand (Pick and the scissors need it empty: Busy; the others need it full:
 --                                      Gone), the target (gone: Gone; held by someone else: Missed; a Pick off a shared
 --                                      dish with no portion left, plate or stew alike: Gone, so nothing is lifted or
---                                      carried, brief 37 answer 142), the spot (accepts the held kind and has room: Spot)
+--                                      carried, brief 37 answer 142; a Pick whose lift needs room on the grill, a strip
+--                                      off a platter, with room 0 there: Spot, so no strip is held that nothing takes),
+--                                      the spot (accepts the held kind and has room: Spot)
 --   HandRules.lift(target, cfg) -> Lift?        what picking an entry makes: the held kind, whether the entry lifts whole
 --                                      (your rice bowl, a drink, a taken piece, a leaf on a plate, a morsel laid on a
 --                                      plate) or one morsel, spoonful, strip or side comes off it (the dish stays), and the
@@ -79,7 +81,7 @@ export type Facts = {
 	taken: boolean?, -- the target is in someone else's hand (a contested grab: the first click won)
 	portionsLeft: number?, -- a Pick's target's portions left when it is a shared dish (EatFood's count), else nil
 	spotKind: string?, -- a Place's spot kind
-	room: number?, -- a Place's room left on that spot
+	room: number?, -- a Place's room left on that spot; a Pick's room for its lift on the grill (a platter strip), else nil
 }
 
 -- an entry as the server reads it for a pick
@@ -206,6 +208,9 @@ function HandRules.check(act: string, f: Facts): (boolean, string?)
 	end
 	if act == A.Pick and f.portionsLeft ~= nil and f.portionsLeft <= 0 then
 		return false, R.Gone
+	end
+	if act == A.Pick and f.room ~= nil and f.room <= 0 then
+		return false, R.Spot
 	end
 	if act == A.Place then
 		local kind, holding = f.spotKind, f.holding
