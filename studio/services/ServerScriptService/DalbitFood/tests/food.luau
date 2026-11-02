@@ -5,7 +5,8 @@
 -- bookkeeping and the flair store, FoodBus' gift (refused without a rule, the payload it sends), moving a place (brief
 -- 22 item 38: shared, personal, ticketMove, footprintOf, Grill.adopt's fit and overflow), Kit.Food.Table against the
 -- vocabularies it maps between, Kit.Food.Menu.Notice's words for every reason the toast tells, and the hand's
--- refusals the toast tells (FoodNotice.forHand: an empty glass or bottle shows the EMPTY hint, once in NoticeGap). Kit and Plan are passed in as source text and loaded in a shim environment (as
+-- refusals the toast tells (FoodNotice.forHand: an empty glass or bottle shows the EMPTY hint, once in NoticeGap), and the rate gaps every hand act and a Tool's equip flip
+-- have (F1-47, X15-01). Kit and Plan are passed in as source text and loaded in a shim environment (as
 -- tests/../../../ReplicatedStorage/DalbitFood/tests/menu.luau does). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitFood/tests/food.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The expectations are
@@ -1211,6 +1212,23 @@ test("FoodNotice: an empty glass or bottle shows Kit's EMPTY hint, quiet for Not
 	eq(sent[2], hint, "the bottle's toast")
 	now += Kit.Food.Menu.NoticeGap
 	eq(notice.tell(player, FoodNotice.REASON.EmptyGlass), true, "after the gap it shows again")
+end)
+
+-- F1-47: a gap of 0 lets every message through, so each act on Remotes.Hand (and Remotes.Tablet) has one above 0;
+-- PourEnd's is one fill tick, below PourBegin's, so only a second pour begun and ended inside one tick meets it.
+-- X15-01: a Tool's equip flips are applied at most once per Kit.Food.Tools.Gaps.Equip, above 0 too
+test("every hand act, the Tablet and a Tool's equip flip have a rate gap above 0 (F1-47, X15-01)", function()
+	local gaps = Kit.Food.Hand.Gaps
+	for _, act in Hand.ACT do
+		local gap = gaps[act]
+		eq(type(gap), "number", act .. "'s gap")
+		truthy(gap > 0, act .. "'s gap is above 0")
+	end
+	truthy(gaps[Hand.REMOTE.Tablet] > 0, "the Tablet's gap is above 0")
+	eq(gaps.PourEnd, Kit.Food.Pour.Tick, "PourEnd's gap is one fill tick")
+	truthy(gaps.PourEnd < gaps.PourBegin, "PourEnd's gap is below PourBegin's")
+	eq(Kit.Food.Eat.Gaps.pourEnd, gaps.PourEnd, "EatDrinks' pourEnd gap is the hand's")
+	truthy(Kit.Food.Tools.Gaps.Equip > 0, "a Tool's equip flip gap is above 0")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

@@ -128,6 +128,8 @@ type ToolRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.ToolRules))
 type ToolNamesT = typeof(require(game.ReplicatedStorage.DalbitFood.ToolNames))
 type ScopeT = typeof(require(game.ReplicatedStorage.DalbitFood.Scope))
 type DropRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.DropRules))
+type LimiterT = typeof(require(game.ReplicatedStorage.DalbitShared.Limiter))
+type SayOnceT = typeof(require(game.ReplicatedStorage.DalbitShared.SayOnce))
 type Diner = any -- a character Model
 type Entry = any -- a TableItems entry
 
@@ -678,6 +680,7 @@ function Eat.connect(remotes: any, Tables: any, Setting: any, notice: FoodNotice
 	-- the hand's remotes (C2): Hand, HandResult, HandAim and Tablet, their checks, HandOn and HandKey
 	if typeof(remotes) == "Instance" then
 		local HandServer = require("./HandServer")
+		local dalbitShared = ReplicatedStorage:WaitForChild(MODULE.Shared)
 		hand = HandServer.connect(remotes, api, {
 			Kit = Kit,
 			Tables = Tables,
@@ -686,7 +689,8 @@ function Eat.connect(remotes: any, Tables: any, Setting: any, notice: FoodNotice
 			Hand = handModules.Hand,
 			HandRules = handModules.HandRules,
 			Spots = handModules.Spots,
-			Interact = Interact,
+			Limiter = require(dalbitShared:WaitForChild(MODULE.Limiter)) :: LimiterT,
+			SayOnce = require(dalbitShared:WaitForChild(MODULE.SayOnce)) :: SayOnceT,
 			rows = Eat.HAND,
 			seatKey = world.seatKey,
 			notice = notice,
