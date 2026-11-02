@@ -31,6 +31,8 @@
 --   Service.TABLE_KINDS             -- the table jobs (C6), as a set
 --   Service.EVENT[kind]             -- the party event a finished job sends: OrderTaken, Billed (the others: none)
 --   Service.new()                   -- an empty queue; each job posted on it gets the next id (job.id, from 1)
+--                                   -- and no failures yet (job.fails, 0: the walks to it that gave up, whoever
+--                                   -- walked; Staff counts them)
 --   Service.post(q, kind, party, zone, now, opts) -- raises a job. A party's own job (no opts.ticket): one open per
 --                                   -- party, a new one replaces the old. A ticket's step (opts.ticket, the ticket's
 --                                   -- id): party is the ticket's owner, and it replaces only that ticket's job.
@@ -73,6 +75,7 @@ export type Job = {
 	ride: (boolean | string)?,
 	onDone: ((Job) -> ())?,
 	done: boolean,
+	fails: number,
 }
 export type Queue = { jobs: { Job }, nextId: number }
 export type PostOpts = {
@@ -195,6 +198,7 @@ function Service.post(q: Queue, kind: string, party: any, zone: string, now: num
 		ride = o.ride,
 		onDone = o.onDone,
 		done = false,
+		fails = 0,
 	}
 	table.insert(q.jobs, job)
 	return job

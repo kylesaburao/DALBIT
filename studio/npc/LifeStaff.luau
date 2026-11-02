@@ -82,8 +82,18 @@ end
 -- only when the server's state changes, so a server turning for a bill (Staff's preemption) leaves its walk at once
 local function serverWant(s: Staffer, goal: string): WantRecord
 	local postFloor = POSTS[s.entry.post].floor
+	-- a job that JobGiveUp walks failed to reach (Staff.mustReach): a walk to its pickup, the lift or its table that
+	-- gives up too sets the server onto the place, so the job is served
+	local mustReach = s.m.job ~= nil and Staff.mustReach(s.m.job, C)
 	if goal == N.Goal.Pickup then
-		return { kind = Want.Walk, points = { s.pickup }, reach = C.SpotReach, what = What.Pickup, halt = true }
+		return {
+			kind = Want.Walk,
+			points = { s.pickup },
+			reach = C.SpotReach,
+			what = What.Pickup,
+			halt = true,
+			reset = mustReach or nil,
+		}
 	elseif goal == N.Goal.Ride then
 		-- up from the kitchen's floor: with a ride-along tray (s.m.ride its ticket) from the lift, where it loaded, to the
 		-- tray's floor; for a ride-along Bill (no ticket) by the landing, to the bill's floor (job.ride)
@@ -116,6 +126,7 @@ local function serverWant(s: Staffer, goal: string): WantRecord
 			reach = C.SpotReach,
 			what = What.Lift,
 			halt = true,
+			reset = mustReach or nil,
 		}
 	end
 	-- the table, the job's party's or the visited one: behind its seats (ServeGap past each back edge, where a body
@@ -179,8 +190,8 @@ local function serverWant(s: Staffer, goal: string): WantRecord
 	for _, p in HouseRules.interleave(behindTight, besideTight) do
 		table.insert(points, p)
 	end
-	-- on a floor with a route (FoodBus.setRoute) the walk follows it; off its post's floor (a rider) a walk that gives
-	-- up is set onto its first point, so a ridden tray is always served
+	-- on a floor with a route (FoodBus.setRoute) the walk follows it; off its post's floor (a rider), or on a job that
+	-- must be reached, a walk that gives up is set onto its first point, so a ridden tray or that job is always served
 	local here = LifeGeo.floorAt(s.npc.root.Position)
 	local path, hops = nil, nil
 	if points[1] then
@@ -194,7 +205,7 @@ local function serverWant(s: Staffer, goal: string): WantRecord
 		face = spot or (group and group.centre),
 		what = What.Table,
 		halt = true,
-		reset = here ~= postFloor or nil,
+		reset = here ~= postFloor or mustReach or nil,
 		path = path,
 		hops = hops,
 	}
@@ -251,7 +262,20 @@ local function serverStep(s: Staffer, now: number)
 	local w = s.want
 	if w and w.done and w.since == s.m.since then
 		s.want = nil
+		local job = s.m.job
 		Staff.handle(s.m, if w.ok then N.StaffEvent.Arrived else N.StaffEvent.Failed, now, S.q, C)
+		if not w.ok and job ~= nil and job.fails == C.JobGiveUp then
+			-- once per job: its count reaches the limit once
+			local party = if type(job.party) == "table" then job.party.id else job.party
+			warn(
+				string.format(
+					"Life: a %s job (party %s) failed %d walks: its next taker is set onto the place if its walk fails",
+					tostring(job.kind),
+					tostring(party),
+					job.fails
+				)
+			)
+		end
 	end
 	local acted = if s.m.state == N.Server.Acting then s.m.job else nil -- a Carry whose act ends sets its trays down
 	local done = Staff.update(s.m, S.q, now, C)
