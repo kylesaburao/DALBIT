@@ -69,7 +69,7 @@ test("check: the table acts judge access when given a class; drinks go anywhere"
 	eq(select(2, HandRules.check(A.Pick, facts({ class = C.Assigned, member = false }))), R.Member)
 	eq(HandRules.check(A.Pick, facts({ class = nil, member = false })), true, "no class: judged before")
 	eq(HandRules.check(A.Eat, facts({ class = C.Assigned, member = false, holding = I.Glass })), true)
-	eq(HandRules.check(A.Swig, facts({ holding = I.Bottle, seatedHere = false, inReach = false })), true)
+	eq(HandRules.check(A.Toast, facts({ holding = I.Water, seatedHere = false, inReach = false })), true)
 end)
 
 test("check: one thing in hand: a pick with a hand full is Busy; place and eat need something held", function()

@@ -10,7 +10,7 @@
 -- when it changes). With HandOn and no HandKey you are on foot (HandStand; the user, 2026-11-01): the scene is every
 -- table in reach (HandScene's standing scene), the hover is the cursor's ray alone (the item it hits, or holding, a glass
 -- to pour into or the listed spot nearest its hit point), a right click puts the held item on the free spot nearest you
--- (else Return; a bottle always Returns; a refused Place is followed by the Return, HandStand.retry), and the arm
+-- (else Return; the water bottle always Returns; a refused Place is followed by the Return, HandStand.retry), and the arm
 -- keeps the walk's swing, reaching only on a click (out and back over StandReachTime) and carrying a held item at chest
 -- height (Kit.Food.Hand.Carry). Its aim goes out as the reach point with the reach's share as the lean, and others'
 -- standing arms play it from their own chest (HandStand.otherPulse). It may take any item HandScene lets it
@@ -28,11 +28,11 @@
 -- Remotes.HandResult (seq, ok, reason) answers, Missed with the chopsticks' snap and its click, Spot with the soft tick,
 -- except a drink's: a held glass or bottle clicked onto a full spot does nothing (brief 37 answer 138), so a spot the
 -- client knows is full sends nothing (HandIntent, hit.full) and a drink's clicked Place refused Spot plays nothing.
--- A click on nothing sends nothing and plays nothing, except a bottle's swig (HandIntent, brief 37 answer 136). Holding a
--- bottle, another diner's held-out glass tool it pours into glows (HandTools.pourGlow, answer 55). The toast key is
--- FoodClient's alone (one sender).
+-- A click on nothing sends nothing and plays nothing (a soju or beer bottle's swig is its tool's, brief 37 answer 148).
+-- Holding the water bottle or with a bottle tool out, another diner's held-out glass tool it pours into glows
+-- (HandTools.pourGlow, answer 55). The toast key is FoodClient's alone (one sender).
 --   With a food or drink tool out (brief 37), HandTools has the press first (ToolIntent: a bite or sip, a put back, a
--- fold, a mix, the grill, the scrap dish; a bottle's pick and a pour into a held-out glass come back as the hand's act),
+-- fold, a mix, the grill, the scrap dish; the water bottle's pick and a pour come back as the hand's act),
 -- the hover (your table's glow and the ghost of the Tool's model) and a bite's or sip's gesture, while which the IK lets
 -- go; seated or on foot a tool out carries nothing and the arm plays only a click's reach, as on foot (the server's hold
 -- pose has the arm), and others' arms play it so too.
@@ -366,7 +366,7 @@ local function scan(l: Life)
 		l.input.sx, l.input.sz = sx, sz
 		targetCursor(l, kind)
 	end
-	l.pourTo = if kind ~= nil and l.pick == nil then tools.pourGlow(l.character, l.rayHit) else nil
+	l.pourTo = if l.pick == nil then tools.pourGlow(l.character, l.rayHit) else nil
 	local glowKind, heldModel = tools.hover(l, kind, l.character:FindFirstChild(E.HeldName))
 	local dark = touchOnly or l.still -- a phone shows no hover; photo mode shows nothing
 	HandGlow.spots(l.levels, if dark then nil else glowKind, l.scene.spots, l.hovered, l.scene.standing, T)
@@ -522,7 +522,6 @@ local function hitHere(l: Life, at: Vector2): HandIntent.Hit
 	scan(l)
 	local hit = HandIntent.emptyHit()
 	hit.key, hit.item, hit.spot, hit.at = l.scene.key, l.pick, l.hovered, l.landing
-	hit.onTable = tools.overTable(l)
 	local item = l.pick
 	if item ~= nil then
 		local kind = item.kind
@@ -591,7 +590,7 @@ local function press(l: Life, at: Vector2, input: ToolIntent.Input)
 end
 
 -- a right click: the held item back; on foot onto the free spot nearest you that takes it, else back where it came from
--- (a bottle always back where it came from); a Place sent on foot waits on its answer (HandStand.retry)
+-- (the water bottle always back where it came from); a Place sent on foot waits on its answer (HandStand.retry)
 local function back(l: Life)
 	local held = heldState(l)
 	l.putBackSeq = nil

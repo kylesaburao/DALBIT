@@ -1,7 +1,8 @@
 --!strict
 -- Offline tests for the hand client's tool reads (ReplicatedStorage/DalbitFood/ToolHit.luau): a Tool's attributes as
 -- the tool out, the spot under the cursor, a table's own spots on foot, a held-out glass to pour into or mix with, and
--- the hit ToolIntent judges (brief 37 T9; answers 13, 18, 63, 73, 93).
+-- the hit ToolIntent judges, a bottle tool's pour into a glass on your table included (brief 37 T9; answers 13, 18, 63,
+-- 73, 93, 147, 151).
 -- Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitFood/tests/tool_hit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -98,12 +99,30 @@ test("on foot the bare top between spots is on the table: inside its extent (ans
 	eq(ToolHit.inExtent(0, 1.1, 4, 2), false, "past the short side")
 end)
 
-test("a bottle pours into the glass that matches it (answer 93)", function()
+test("a bottle pours into the glass that matches it (answers 93, 151)", function()
 	eq(ToolHit.pours(I.Water, I.Cup), true)
 	eq(ToolHit.pours(I.Water, I.Glass), false)
 	eq(ToolHit.pours(I.Bottle, I.Glass), true)
 	eq(ToolHit.pours(I.Bottle, I.Cup), false)
 	eq(ToolHit.pours(nil, I.Glass), false)
+end)
+
+test("the glass under the cursor is one a bottle tool pours into, on your table (answer 151)", function()
+	local v = view()
+	v.ownTable, v.key, v.at = true, "T1", { x = 0, z = 0 }
+	v.pick = { key = "T1", id = "g1", kind = I.Glass, x = 0, z = 0, top = 0, radius = 0.1, ownPlate = false }
+	v.bottleKind = I.Bottle
+	local h = ToolHit.hit(v)
+	eq(h.itemPours, true)
+	local held: ToolIntent.Held =
+		{ tool = { kind = I.Bottle, empty = false, fullShot = false }, bottle = false, busy = false }
+	local i = ToolIntent.press(held, h, ToolIntent.INPUT.Click)
+	eq(i.intent, ToolIntent.INTENT.Pour)
+	eq(i.id, "g1")
+	v.bottleKind = I.Glass
+	eq(ToolHit.hit(v).itemPours, false, "a glass tool pours into nothing")
+	v.bottleKind = nil
+	eq(ToolHit.hit(v).itemPours, false, "nothing in hand")
 end)
 
 test("a diner holding out a beer glass is a pour target and a somaek glass (answers 13, 63)", function()
@@ -114,7 +133,10 @@ test("a diner holding out a beer glass is a pour target and a somaek glass (answ
 	eq(h.pours, true)
 	eq(h.beer, true)
 	local held: ToolIntent.Held = { bottle = true, busy = false }
-	eq(ToolIntent.press(held, h, ToolIntent.INPUT.Click).intent, ToolIntent.INTENT.Pour, "a bottle pours")
+	eq(ToolIntent.press(held, h, ToolIntent.INPUT.Click).intent, ToolIntent.INTENT.Pour, "the water bottle pours")
+	local tool: ToolIntent.Held =
+		{ tool = { kind = I.Bottle, empty = false, fullShot = false }, bottle = false, busy = false }
+	eq(ToolIntent.press(tool, h, ToolIntent.INPUT.Click).intent, ToolIntent.INTENT.Pour, "a bottle tool pours")
 	v.dinerKind = I.Piece
 	eq(ToolHit.hit(v).dinerName, nil, "food held out is no glass")
 end)
