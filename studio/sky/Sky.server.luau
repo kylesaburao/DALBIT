@@ -77,18 +77,19 @@
 --
 -- Staff (Kit.Atmosphere.Staff; SkyStaff): mark(player), the one check, passes the place's owner (game.CreatorId when a
 -- user created it; the group's owner when a group did) and any member of the community Staff.group
--- (Player:IsInGroupAsync, kept per player for the session once it answers; a failed call passes no one and is asked
--- again next time). Each player's Staff.attribute is set true once they pass, for their client's sky panel
--- (ReplicatedStorage.DalbitSky.SkyPanel); a failed check at join is retried every Staff.retry seconds while they
--- stay. Two ways in, both through one `request(player, attribute, value)`: the panel fires SkySync's RemoteEvent
--- Staff.remote with ("Cue", a sky cue), ("RainCue", a rain cue) or ("Teleport", a floor key of Panel.Teleports), and
--- the chat commands (TextChatCommands under TextChatService, Staff.commands) "/sky
--- sunrise|noon|golden|sunset|blue|night|cycle", "/rain auto|on|off|storm" and "/tp g|150|151|181", case-insensitive. A
--- request is dropped unless both are strings, the player is staff and the value is one of that attribute's cues; then
--- setCue, setRainCue or teleport. Each control (a request's attribute, with the action inside it for MUSIC: zone and verb; LIGHTS: FOG and CONFETTI each, the cue kinds together; VISIT: the chip's key; the rest one setting, so not its value) has its own
--- limit, Staff.gap: a repeat of the same control within it waits and is applied when the gap ends (checked again), and
--- a newer repeat replaces the waiting one, so at most one waits per control and none is dropped (StaffRules.press).
--- Different controls never wait on each other.
+-- (Player:IsInGroupAsync, kept for the session once it answers; a failed call passes no one, asked again Staff.retry
+-- seconds on, at join too), and sets Staff.attribute true on them for their sky panel (DalbitSky.SkyPanel).
+-- Two ways in, both through one `request(player, attribute, value)`: SkySync's RemoteEvent Staff.remote
+-- (the panel's ("Cue", a sky cue), ("RainCue", a rain cue), ("Teleport", a floor key of Panel.Teleports) and the rest
+-- below) and the chat commands (TextChatCommands, Staff.commands) "/sky sunrise|noon|golden|sunset|blue|night|cycle",
+-- "/rain auto|on|off|storm" and "/tp g|150|151|181", any case. Its checks, in order, each before any work on the
+-- value: StaffRules.admit (both strings, the attribute a request, the value at most Staff.valueMax bytes, then the
+-- player's DalbitShared.Limiter, one per attribute per Staff.requestGap, a nearer one dropped: scripted spam never
+-- reaches the staff check); the player staff; the value one its target reads. A refusal before the staff check warns
+-- once per reason (StaffRules.Refusal). Each control (the attribute, with the action inside it for MUSIC: zone and
+-- verb; LIGHTS: FOG and CONFETTI each, the cue kinds together; VISIT: the chip's key; else one setting, not its value)
+-- has its own pace, Staff.gap: a repeat within it waits and is applied when the gap ends (checked again), a newer one
+-- replacing it, so one waits per control at most and only a repeat under requestGap is dropped (StaffRules.press).
 -- The teleport (to Kit.Lifts.Floors[key].teleport, on that floor's lift lobby floor just outside the west bank's
 -- doors) is refused while the player's Kit.Lifts.PlayerAttribute (LiftCar) is set, while their Humanoid is seated
 -- (SeatPart), without a living character, or while their last teleport is still under way. Otherwise the server fires
@@ -166,6 +167,8 @@ local SkyClock = require(ReplicatedStorage.DalbitSky.SkyClock)
 local RainFade = require(ReplicatedStorage.DalbitSky.RainFade)
 local WeatherConfig = require(ReplicatedStorage.DalbitSky.WeatherConfig)
 local LightsRow = require(ReplicatedStorage.DalbitSky.LightsRow)
+local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
+local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
 local O, ATTR, REQ = N.Other, N.Attr, N.Request
 
 local DalbitBuild = ServerStorage:WaitForChild(O.DalbitBuild)
@@ -924,32 +927,26 @@ local function turnsOf(player: Player, attribute: string, now: number): (Turns, 
 	return t, controls
 end
 
--- The one way a player's request is applied (the panel's remote and the chat commands): both values strings, the
--- attribute a target and the value one its `ok` reads, the player staff, then at the control's turn (StaffRules.press:
--- now, or when Staff.gap ends for a repeat of the same control, the latest repeat winning) the player staff and the
--- request not refused by an event night's lock (StaffRules.refused). Anything else is dropped without a word (a
--- client's malformed or unauthorised request is never the server's to report).
-local function request(player: Player, attribute: unknown, value: unknown)
-	if type(attribute) ~= "string" or type(value) ~= "string" then
+local say = SayOnce.new(warn) -- the limiter's unknown acts and the front's refusals (StaffRules.Refusal), once each
+local requests: Limiter.Limiter<Player> = Limiter.new(StaffRules.requestGaps(targets, A.Staff.requestGap), say)
+connect(Players.PlayerRemoving:Connect(requests.forget))
+-- The one way a player's request is applied (the panel's remote and the chat commands), checked as the header's Staff
+local function request(player: Player, rawAttribute: unknown, rawValue: unknown)
+	local attribute, value, why =
+		StaffRules.admit(rawAttribute, rawValue, targets, A.Staff.valueMax, requests.allow, player, os.clock())
+	if attribute == nil or value == nil then
+		say(tostring(why), "DalbitSky: a staff request was refused before the staff check: " .. tostring(why))
 		return
 	end
 	local target = targets[attribute]
-	if target == nil then
-		return
-	end
-	local read = target.ok(value)
-	if read == nil or mark(player) ~= true then
+	local read = if mark(player) == true then target.ok(value) else nil
+	if read == nil then
 		return
 	end
 	local now = os.clock()
 	local t, controls = turnsOf(player, attribute, now)
-	local key = attribute
-	if target.control ~= nil then
-		local sub = target.control(read)
-		if sub ~= nil then
-			key = sub
-		end
-	end
+	local sub = if target.control ~= nil then target.control(read) else nil
+	local key = if sub ~= nil then sub else attribute
 	local applyNow, wait, control = StaffRules.press(controls[key], now, A.Staff.gap, read)
 	controls[key] = control
 	if applyNow ~= nil then

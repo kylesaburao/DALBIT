@@ -1386,8 +1386,10 @@ Kit.Atmosphere.Staff = {
 	                                                 -- applied waits and is applied when the gap ends, a newer repeat
 	                                                 -- replacing the waiting one, so a spammed chip can't thrash the
 	                                                 -- cycle; different controls never wait on each other
-	retry = 30,                                      -- seconds between a joining player's group checks while the
-	                                                 -- group service fails
+	retry = 30,                                      -- seconds between one player's group checks while the group
+	                                                 -- service fails: at join, and for their requests (SkyStaff
+	                                                 -- keeps a failed check's time and asks again only after this)
+	-- requestGap (set with Kit.Lifts below) and valueMax (set with Banner below): SkySync.Request's limits
 }
 
 -- The sky panel (SkyPanel, staff only), published on SkySync as the Panel Configuration. Its look is the house UI
@@ -1467,6 +1469,10 @@ Kit.Atmosphere.Banner = {
 	                                    -- round end and ChipPaddingX more
 	MaxWidth = 0.8,     -- the strip's width at most, a share of the screen's: one line, never wrapped
 }
+-- the longest value a staff request (SkySync.Request) may carry, in bytes, checked before the server reads it: the
+-- longest legal banner at UTF-8's longest encoding of a character (4 bytes, the encoding's limit, not a choice), so
+-- every value the panel or a chat command can send fits; the longer is refused unread
+Kit.Atmosphere.Staff.valueMax = 4 * Kit.Atmosphere.Banner.Max
 -- The staff's event mode (phase 5q, brief 18 §1 item 3, §5 items 1 and 3): one button or /event. On, the server keeps
 -- what is in force (the sky cue, the Party zones' playlists, the crowd level, the club's Event attribute) and sets
 -- the sky to `sky`, those zones to Kit.Sound.Party, the crowd to `crowd` and the club's Event true (b4's dancers);
@@ -7675,6 +7681,10 @@ end
 -- the staff signal and the request remote, for the panel's client (Kit.Atmosphere.Staff)
 Kit.Atmosphere.Panel.StaffAttribute = Kit.Atmosphere.Staff.attribute
 Kit.Atmosphere.Panel.Remote = Kit.Atmosphere.Staff.remote
+-- the seconds between one player's staff requests of one kind (SkySync.Request's attribute) at least, through
+-- DalbitShared.Limiter before the staff check: the lifts' tap floor, under the shortest gap between a person's
+-- deliberate taps, so only scripted spam meets it (a nearer one is dropped); Staff.gap is the press's own pace above it
+Kit.Atmosphere.Staff.requestGap = Kit.Lifts.RequestGap
 -- the cab's ceiling light, on its Glow diffuser: Brightness 1.5, so the cab reads as a lit box against the dim lift
 -- hall it opens onto (Kit.LiftHall); Range 24, twice the cab's height (CarH), puts the cab floor well
 -- inside the light's falloff; shadows on (Kit.light's default). Its colour is the displays' cool white

@@ -3403,8 +3403,10 @@ meter's amount and activeChanged for the ring and its showing).
 Sky panel (staff only; phase 5d, DECISIONS 5d-19): staff are the place's
 owner (the creating user, or the creating group's owner) and the members of
 Roblox group 802018614 (Kit.Atmosphere.Staff), not phase 6's roleplay staff.
-The server asks Player:IsInGroup once per player and keeps the answer for the
-session (a failed check passes no one and is retried every 30 s), and sets
+The server asks Player:IsInGroupAsync once per player and keeps the answer for the
+session (a failed check passes no one and is retried every 30 s, at join
+and for requests alike, so a failing group service isn't asked per
+request), and sets
 the Player attribute SkyStaff on staff, so only their clients build the
 panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc
 (the shared EdgeDisc, section 29: the HUD spec's ID badge icon, STAFF,
@@ -3449,12 +3451,19 @@ ReplicatedStorage.SkySync.Request with ("Cue", a time), ("RainCue", a rain
 cue), ("Drones", On) (a show from now; nothing while one is live; section
 13), ("Drones", Off) (ends the live show now; nothing while none is) or
 ("Teleport", a floor key); the server drops any request that isn't
-a known cue or floor or isn't from staff. Each control (a request, and for
+a known cue or floor or isn't from staff. Before the staff check or any
+reading of the value, a request must name a known request, carry a value
+of at most Staff.valueMax bytes (the longest banner in four-byte
+characters) and pass the sender's DalbitShared.Limiter, one request of a
+kind per Staff.requestGap (the lifts' tap floor), so scripted spam from
+anyone never reaches the group check or the parsers (StaffRules.admit; a
+refusal there warns once per reason). Each control (a request, and for
 MUSIC its zone; not its value) has its own limit, Staff.gap (0.5 s): pressing
 different controls quickly always works, and a repeat of the same control
 within its limit waits and is applied when the gap ends, a newer repeat
 replacing the waiting one (latest wins): one waits per control at most and
-none is dropped (StaffRules.press, release). The chat commands /sky (a time or cycle), /rain (on, off,
+only a repeat under Staff.requestGap is dropped (StaffRules.press,
+release). The chat commands /sky (a time or cycle), /rain (on, off,
 auto or storm), /drones (DroneConfig.Commands; /drones off ends the live
 show) and /tp (g, 150, 151 or
 181, any case) are the backup for the
