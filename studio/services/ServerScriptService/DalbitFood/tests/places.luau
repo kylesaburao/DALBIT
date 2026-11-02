@@ -4,6 +4,8 @@
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The expectations are
 -- worked out by hand from the stand-ins, not computed by the code under test.
 local PlaceRules = require("../PlaceRules")
+local Limiter = require("../../../ReplicatedStorage/DalbitShared/Limiter")
+local SayOnce = require("../../../ReplicatedStorage/DalbitShared/SayOnce")
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
@@ -80,6 +82,64 @@ test("claim: after the check (the owner removed) a seated diner takes their seat
 	local claims = PlaceRules.claim(owners, { [seat2] = player }, 2, holdOf)
 	eq(#claims, 1, "claims")
 	eq(claims[1].seat, seat2, "the seat")
+end)
+
+test("claim: a diner on an away diner's held seat gets no place there until the hold ends", function()
+	local owners = {}
+	local guest = { who = "guest" }
+	PlaceRules.claim(owners, { [seat1] = player }, 0, holdOf)
+	-- the player stands at 0; the guest settles on seat 1 at 10, while the player's 180 s hold lasts: no record
+	local claims = PlaceRules.claim(owners, { [seat1] = guest }, 10, holdOf)
+	eq(#claims, 0, "held: claims")
+	eq(owners[guest], nil, "held: no record for the guest")
+	eq(owners[player].seat, seat1, "held: the player's place")
+	-- still there at 179: still none
+	claims = PlaceRules.claim(owners, { [seat1] = guest }, 179, holdOf)
+	eq(#claims, 0, "at 179: claims")
+	eq(owners[guest], nil, "at 179: no record")
+	-- at 180 the hold ends (the player is dropped); at the next pass the guest claims seat 1 as their own place
+	local _, dropped = PlaceRules.claim(owners, { [seat1] = guest }, 180, holdOf)
+	eq(dropped[1], player, "at 180: the player dropped")
+	claims = PlaceRules.claim(owners, { [seat1] = guest }, 181, holdOf)
+	eq(#claims, 1, "at 181: claims")
+	eq(claims[1].diner, guest, "at 181: the guest")
+	eq(claims[1].seat, seat1, "at 181: seat 1")
+	eq(owners[guest].seat, seat1, "at 181: the guest's place")
+end)
+
+test("placeSeatOf: a diner's own place; never another diner's held one", function()
+	local owners = {}
+	local guest = { who = "guest" }
+	PlaceRules.claim(owners, { [seat1] = player }, 0, holdOf)
+	-- the player on seat 2: their place is seat 1's
+	eq(PlaceRules.placeSeatOf(owners, seat2, player), seat1, "the player's own place")
+	-- the guest, placeless, on seat 1 while the player's place there is held: no place
+	eq(PlaceRules.placeSeatOf(owners, seat1, guest), nil, "the guest on the held seat")
+	-- the guest, placeless, on seat 3 where no diner's place is: the seat's (a place released by the CHECK stays there)
+	eq(PlaceRules.placeSeatOf(owners, seat3, guest), seat3, "the guest on a free seat")
+	-- nobody on seat 1: the seat's own place
+	eq(PlaceRules.placeSeatOf(owners, seat1, nil), seat1, "an empty seat")
+end)
+
+test("blocked: a placeless diner settled on another diner's place, for the note; nobody else", function()
+	local owners = {}
+	local guest, other = { who = "guest" }, { who = "other" }
+	PlaceRules.claim(owners, { [seat1] = player }, 0, holdOf)
+	-- the player away; the guest on seat 1 (the player's held place), the other on seat 3 (free) and claiming it
+	local settled = { [seat1] = guest, [seat3] = other }
+	PlaceRules.claim(owners, settled, 10, holdOf)
+	local out = PlaceRules.blocked(owners, settled)
+	eq(out[guest], seat1, "the guest: seat 1")
+	eq(out[other], nil, "the other has their own place")
+	eq(out[player], nil, "the player is away")
+	-- the player back on seat 2: their own place is elsewhere at the table, so no note for them on any seat
+	out = PlaceRules.blocked(owners, { [seat1] = guest, [seat2] = player })
+	eq(out[player], nil, "the player on seat 2")
+	eq(out[guest], seat1, "the guest still")
+	-- the player's hold over (dropped): the guest is no longer blocked
+	owners[player] = nil
+	out = PlaceRules.blocked(owners, { [seat1] = guest })
+	eq(out[guest], nil, "the hold over")
 end)
 
 test("claim: present diners (just sat, or sliding) hold their place; one off every seat ages", function()
@@ -182,8 +242,11 @@ test("number: a 6-top of two benches and two ends", function()
 	-- Bearings: (1, 2) 63.4, (3, 0) 0, (1, -2) -63.4, (-1, -2) -116.6, (-3, 0) 180, (-1, 2) 116.6 degrees; clockwise
 	-- from 63.4 the turns are 0, 63.4, 126.8, 180, 243.4, 306.8
 	local a, b, c, d, e, f = {}, {}, {}, {}, {}, {}
-	local out = PlaceRules.number({ { f, -1, 2 }, { a, 1, 2 }, { e, -3, 0 }, { d, -1, -2 }, { c, 1, -2 }, { b, 3, 0 } },
-		{ 0, 0 }, { 1.2, 3 })
+	local out = PlaceRules.number(
+		{ { f, -1, 2 }, { a, 1, 2 }, { e, -3, 0 }, { d, -1, -2 }, { c, 1, -2 }, { b, 3, 0 } },
+		{ 0, 0 },
+		{ 1.2, 3 }
+	)
 	eq(out[a], 1, "(1, 2)")
 	eq(out[b], 2, "(3, 0)")
 	eq(out[c], 3, "(1, -2)")
@@ -220,6 +283,61 @@ test("settled: the open end sat for a moment before a bench slide never settles"
 	-- someone else took the seat between the passes: not settled
 	out = PlaceRules.settled({ [inner] = npc }, { [inner] = player }, {})
 	eq(out[inner], nil, "another diner before")
+end)
+
+-- ---------------------------------------------------------------- the SWITCH remote (F1-22)
+-- the place's names and gap as Kit.Food.Place gives them (the tests' own values)
+local SWITCH_P = { SwitchAction = "switch", SwitchGap = 0.5 }
+
+test("switch remote: junk is dropped before the limiter, warned once per reason, never naming the value", function()
+	local gaps = PlaceRules.switchGaps(SWITCH_P)
+	eq(gaps[SWITCH_P.SwitchAction], SWITCH_P.SwitchGap, "the gap")
+	local said = {}
+	local say = SayOnce.new(function(message: string)
+		table.insert(said, message)
+	end)
+	local asked = 0
+	local function allow(_act: string): boolean
+		asked += 1
+		return true
+	end
+	local long = string.rep("x", 100000)
+	-- each case boxed, so nil is one of them
+	local cases = { { v = nil }, { v = 0 / 0 }, { v = 7 }, { v = {} }, { v = true }, { v = "Switch" }, { v = "" } }
+	table.insert(cases, { v = long })
+	eq(#cases, 8, "every case")
+	for i, case in cases do
+		eq(PlaceRules.admit(case.v, gaps, allow, say), nil, "dropped: case " .. i)
+	end
+	eq(asked, 0, "the limiter never asked")
+	eq(#said, 2, "one warning per reason (not text, no such act)")
+	for _, message in said do
+		eq(string.find(message, long, 1, true), nil, "the client's value is not in the warning")
+		eq(string.find(message, "Switch", 1, true), nil, "nor its act")
+	end
+end)
+
+test("switch remote: one SWITCH per gap per player through the shared limiter", function()
+	local gaps = PlaceRules.switchGaps(SWITCH_P)
+	local limiter = Limiter.new(gaps, SayOnce.new(function(_message: string) end))
+	local say = SayOnce.new(function(_message: string) end)
+	local function admitAt(who: string, now: number): string?
+		return PlaceRules.admit(SWITCH_P.SwitchAction, gaps, function(act: string): boolean
+			return limiter.allow(who, act, now)
+		end, say)
+	end
+	eq(admitAt("A", 10), SWITCH_P.SwitchAction, "the first")
+	eq(admitAt("A", 10.2), nil, "too soon")
+	eq(admitAt("B", 10.2), SWITCH_P.SwitchAction, "another player's own")
+	eq(admitAt("A", 10.5), SWITCH_P.SwitchAction, "a gap after the first")
+end)
+
+test("offered: a move across tables needs the offer for that very seat", function()
+	local here, there = { n = "here" }, { n = "there" }
+	eq(PlaceRules.offered(nil, "T14", here), false, "no offer")
+	eq(PlaceRules.offered({ key = "T14", seat = here }, "T14", here), true, "the offer's seat")
+	eq(PlaceRules.offered({ key = "T14", seat = here }, "T14", there), false, "another seat")
+	eq(PlaceRules.offered({ key = "T12", seat = here }, "T14", here), false, "another table")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

@@ -56,7 +56,8 @@ Branch `6c-builder5`, pushed as `origin/6c1-builder5` (don't force-push the old 
   boutique (district_plan.py) and the vitrine (render_plan.py), crops to the director first, then 6c1's Play run.
 - Interfaces: builder2 (b2-food 1dfc098 and later): Setting.equip, flairOf (flair built on clients via
   TableDetail.flair); FoodBus.setGiftRule and
-  gift; GiftDelivered; MealComplete; ToastDone(key, players, count, kind); StaffBus clockIn/clockOut (6c2);
+  gift; GiftDelivered; MealComplete; ToastDone(key, players, count, kind, meals: each player's served meal id or
+  false); StaffBus clockIn/clockOut (6c2);
   MenuData's `unlock = "Profile_UmbraFound"` for AFTER DARK. builder4 (23-builder4): Kit.Celeb.Stars ids,
   CardGranted, ToastedWith, Celeb.grant(restore), Celeb.hold(player, starId or nil).
 - EventsHud: the user said yes ("delete and I will reconnect"): delete studio/player/client/EventsHud.client.luau and

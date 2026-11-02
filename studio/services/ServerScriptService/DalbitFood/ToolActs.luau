@@ -12,7 +12,10 @@
 --   Use (answers 2, 17, 21, 23, 25, 64, 74): a bite (EatFood's eat) or a sip (EatDrinks' sip), as the hand's Eat did:
 -- Kit.Food.Eat's bites and sips and gaps, SipAt on the eater (the MOON meal's bite, answer 79), Tipsy's drink event. The
 -- last bite eats it up: the entry and the Tool go (a rice bowl too, answer 64). An emptied glass or cup stays as an empty
--- tool (23) until a pour refills it (13, 93: EatDrinks' held-glass pour), it is put back, or dropped.
+-- tool (23) until a pour refills it (13, 93: EatDrinks' held-glass pour), it is put back, or dropped. A soju or beer
+-- bottle's tool (ToolRules.isBottle) swigs instead (EatDrinks' swig, answer 148); its pour is the hand's PourBegin
+-- (Remotes.Hand, HandServer's checks). A bottle drunk or poured to nothing goes, entry and Tool (drain, answer 149):
+-- nothing refills a bottle.
 --   PutBack (answers 18, 76, 99): onto a spot of a table that takes its kind and has room, appearing at once; an empty
 -- vessel is tagged for the servers' tidy (world.tagEmpty: Kit.Food.Tools.EmptyTag and SpotKeyAttribute, answers 29, 81).
 -- A look no recipe makes (the tower's coupe) can't be laid: refused Spot.
@@ -23,9 +26,11 @@
 --   Drop (answers 11, 47, 50, 91): the tool out is put away and leaves the player: its entry goes out of the carried
 -- folder (world.park, the dropped items' folder), the world makes it a loose item that falls from the hand
 -- (world.dropItem, ToolDrop's) and its Tool goes. A drink with any left spills: it lies as an empty glass and its puddle
--- is laid where it lands (deps.drinks.spillAt: no meal spill record, answer 91). Take (12, 60, 132): a loose item taken
--- by a player passes the carry limit (refused HandsFull, also on Remotes.ToolsResult), then its entry moves into the
--- taker's carried folder (world.carry) and it is the taker's tool, equipped.
+-- is laid where it lands (deps.drinks.spillAt: no meal spill record, answer 91); a bottle that spills goes at once,
+-- entry and Tool, and leaves only its puddle where it would land (world.spillPoint; answer 149: no empty bottle to
+-- take). Take (12, 60, 132): a loose item taken by a player passes the carry limit (refused HandsFull, also on
+-- Remotes.ToolsResult), then its entry moves into the taker's carried folder (world.carry) and it is the taker's tool,
+-- equipped.
 --   StowFood (22, 87): set, the food tool out goes back to the hotbar and food can't come out; cleared, it comes back.
 --   Respawn (10, 100): every carried item gets a new Tool in the new Backpack (reissue); gear is not here (its owner
 -- gives it). Leaving (77): every carried entry and Tool goes (forget). CHECK (75) clears tables only: carried items stay.
@@ -41,11 +46,16 @@
 --   ToolActs.new(ctx, world, deps) -> Tools   every act returns ok and, refused, a Hand.REASON (or the inner act's why)
 --   tools.gate(char, kind) -> ok, why?        the carry limit (ctx.gates)
 --   tools.adopt(char, into?) -> boolean       the hand's tool kind made a carried tool (into: an existing Tool to reuse)
+--                                             false when it can't be carried; a piece lifted off the grill then goes
+--                                             back on it, else its frozen entry goes (ctx.onSettle, EatHand's)
 --   tools.equip(char, tool) / tools.unequip(char, tool)   a Tool's Equipped and Unequipped
 --   tools.use(char), putBack(char, key, spotId, at?), grill(char, key, spotId, at?), scrap(char, key, spotId, at?),
 --   fold(char, leaf), mix(char, target), drop(char)
+--   tools.drained(carried) -> boolean         a bottle's tool at nothing left, its entry still there (drain's to do)
+--   tools.drain(carried)                      a drained bottle goes: put away if out, its entry and Tool gone (a pour
+--                                             that ran it dry: ToolServer's sync hook, deferred past the pour's end)
 --   tools.take(char, dropped) -> ok, why?     a loose item (Dropped) taken as the character's tool
---   tools.putAway(char) -> boolean            the tool out put away (a bottle's pick, answer 61)
+--   tools.putAway(char) -> boolean            the tool out put away (a pick, answer 61)
 --   tools.stowFood(char, on)  tools.reissue(owner)  tools.forget(owner)
 --   tools.give(char, recipe, attrs, build?) -> ok, why?
 --   tools.heal(char)                          the hand healed before a hand act (Heal above)
@@ -100,6 +110,9 @@ export type World = ToolHold.World & {
 	-- from the character's hand (a drink that spills lies empty), and where it lands (nil: nowhere under it)
 	park: (entry: Entry) -> boolean,
 	dropItem: (char: Diner, carried: Carried, spills: boolean) -> (boolean, any?),
+	-- where the carried item dropped from the character's hand would land (nil: nowhere under it), for a bottle that
+	-- spills and goes
+	spillPoint: (char: Diner, carried: Carried) -> any?,
 	-- the table's spots (EatHand's world)
 	spotInfo: (key: string, spotId: string) -> SpotInfo?,
 	standing: (key: string, spotId: string) -> number,
@@ -120,6 +133,7 @@ export type Food = {
 -- EatDrinks' acts the tools use
 export type Drinks = {
 	sip: Act,
+	swig: Act,
 	mix: (char: Diner, target: Entry) -> (boolean, string?),
 	spillAt: (at: any) -> boolean,
 }
@@ -154,6 +168,8 @@ export type Tools = {
 	fold: (char: Diner, leaf: Entry) -> (boolean, string?),
 	mix: (char: Diner, target: Entry) -> (boolean, string?),
 	drop: Act,
+	drained: (carried: Carried) -> boolean,
+	drain: (carried: Carried) -> (),
 	take: (char: Diner, dropped: Dropped) -> (boolean, string?),
 	putAway: (char: Diner) -> boolean,
 	stowFood: (char: Diner, on: boolean) -> (),
@@ -306,7 +322,15 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		ctx.finish(char)
 		local entry = carriedEntry(owner, kind, whole, source, wrapped)
 		if entry == nil then
-			warnOnce("carry" .. kind, "a " .. kind .. " could not be carried: it stays where it was")
+			warnOnce(
+				"carry" .. kind,
+				"a " .. kind .. " could not be carried: it stays where it was (a grill piece: back on it, else gone)"
+			)
+			-- finish ran no settle hook: a piece lifted off the grill goes back on it where it lay, else its frozen
+			-- entry goes (EatHand's settle), so it is never left unheld with no grill record
+			for _, settleHook in ctx.onSettle do
+				settleHook(char, rec)
+			end
 			return false
 		end
 		return carry(
@@ -364,6 +388,30 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		letGo(carried)
 	end
 
+	-- a bottle's tool with nothing left whose entry is still there
+	local function drained(carried: Carried): boolean
+		local entry = carried.entry
+		return ToolRules.isBottle(carried.kind)
+			and entry ~= nil
+			and entry.Parent ~= nil
+			and world.fill(entry) <= 0
+			and store.byEntry(carried.owner, entry) == carried
+	end
+
+	-- a drained bottle goes (answer 149): out of the hand if it is out, then its entry and its Tool; any other carried
+	-- item only has its Tool's numbers synced
+	local function drain(carried: Carried)
+		if not drained(carried) then
+			hold.sync(carried)
+			return
+		end
+		local char = world.characterOf(carried.owner)
+		if char ~= nil and hold.out(char) == carried then
+			hold.putAway(char)
+		end
+		finished(carried)
+	end
+
 	local function use(char: Diner): (boolean, string?)
 		local carried, why = outOf(char)
 		if carried == nil then
@@ -381,6 +429,11 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 				hold.sync(carried)
 			end
 			return true, nil
+		end
+		if ToolRules.isBottle(carried.kind) then
+			local ok, refused = deps.drinks.swig(char)
+			drain(carried)
+			return ok, refused
 		end
 		local ok, refused = deps.drinks.sip(char)
 		hold.sync(carried)
@@ -514,6 +567,20 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		return ok, refused
 	end
 
+	-- a bottle with drink left, dropped: it spills where it would land and goes, entry and Tool, leaving no empty bottle
+	-- to take (answer 149)
+	local function spillBottle(char: Diner, carried: Carried): (boolean, string?)
+		local landing = world.spillPoint(char, carried)
+		hold.putAway(char)
+		finished(carried)
+		if landing ~= nil then
+			deps.drinks.spillAt(landing)
+		else
+			warnOnce("spillPoint", "a dropped " .. carried.kind .. " found no ground under it: no puddle is laid")
+		end
+		return true, nil
+	end
+
 	local function drop(char: Diner): (boolean, string?)
 		local carried, why = outOf(char)
 		if carried == nil then
@@ -521,6 +588,9 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		end
 		local entry = carried.entry
 		local spills = not isFood(carried.kind) and world.fill(entry) > 0
+		if spills and ToolRules.isBottle(carried.kind) then
+			return spillBottle(char, carried)
+		end
 		hold.putAway(char)
 		if not world.park(entry) then
 			warnOnce("park", "a " .. carried.kind .. " could not leave the carried folder: it stays carried")
@@ -736,6 +806,8 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		fold = fold,
 		mix = mix,
 		drop = drop,
+		drained = drained,
+		drain = drain,
 		take = take,
 		putAway = putAway,
 		stowFood = stowFood,

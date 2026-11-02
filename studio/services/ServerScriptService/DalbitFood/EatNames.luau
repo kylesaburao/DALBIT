@@ -2,7 +2,8 @@
 -- Eat's names (part of Eat; brief 31 B0): the one constant table for the strings Eat and its modules (EatHold, EatFood,
 -- EatDrinks, EatWorld, EatHeldModel) compare or look up that Kit does not name. Pure, no requires.
 --
---   EatNames.ACT      the acts, the Act remote's first argument: Interact.ACTS by name (EatHold.new checks they match)
+--   EatNames.ACT      the acts: Interact.ACTS by name (EatHold.new checks they match); the Act remote takes only
+--                     Eat.REMOTE_ACT's
 --   EatNames.HELD     the held kinds (HeldKind): Interact's, the kinds a picked item becomes (Interact.heldKindOf)
 --   EatNames.KIND     the FoodKind values Eat tells apart (Kit.Food.Eat.KindAttribute's values)
 --   EatNames.RECIPE   the recipes the hand reads and lays (EatHand, EatHandWorld)
@@ -81,6 +82,7 @@ EatNames.WHY = table.freeze({
 	emptyGlass = "emptyGlass", -- Interact.check's sip refusal for a glass with nothing in it (HandServer tells the player)
 	busy = "busy",
 	far = "far", -- Interact.check's out-of-reach refusal, the drinks' mix's too
+	notRemote = "notRemote", -- an act the Act remote does not take (Eat.REMOTE_ACT): the hand's and the tools' remotes do
 })
 
 EatNames.PART = table.freeze({
@@ -123,6 +125,9 @@ EatNames.MODULE = table.freeze({
 	Scope = "Scope",
 	EatHandWorld = "EatHandWorld",
 	DropRules = "DropRules",
+	Shared = "DalbitShared", -- ReplicatedStorage.DalbitShared, which holds Limiter and SayOnce
+	Limiter = "Limiter",
+	SayOnce = "SayOnce",
 })
 
 EatNames.CONFIG = table.freeze({
