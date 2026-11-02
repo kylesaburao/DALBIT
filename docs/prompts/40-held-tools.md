@@ -76,6 +76,10 @@ The four captures are in `docs/40-captures/`: `beer-glass-side.png`, `beer-glass
    Face or its adornee's orientation, or the tablet part's build), record it in the area file, add an offline test,
    and check it in the Play run. If the cause is in a Build constructor, stop and tell the director.
 
+**Done 2026-11-02 (b1, main 24251554; full suite 220/0; two Play runs on new playtest agents, captures in
+`docs/40-captures/play/`).** The user, on whole cooked pieces, grill sides and the rice bowl held with no chopsticks
+(review F1-15, older than this brief): "Not now". Left open.
+
 Standing rules: never change `HttpEnabled`, never load code over HTTP; no gate tampering; no `:: any`; no deletes or
 renames under mapped paths, no new symlinks; the name is always MOONLIGHT; no middle dot; Play before main for
 runtime restructures.

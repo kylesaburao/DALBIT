@@ -4,15 +4,26 @@ The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
-**Last updated:** 2026-11-01, end of the review-fixes session.
+**Last updated:** 2026-11-02, end of the brief 40 session.
 
 ## Next session's scope
 
-1. **Brief 40, held food and drink tools upright and larger** (`docs/prompts/40-held-tools.md`, the user's answers
-   recorded): held tools stand upright facing out and are 1.5x their table size. Food area (`DalbitFood`). The
-   director takes the role as DIRECTOR.md says (confirm MOONLIGHT, ask how many test places, Rojo, reconnect), routes
-   brief 40 to the food builder, and reports when it is done. Anything else only on the user's word; the open items
-   below are candidates.
+None set. Ask the user.
+
+## Live state (2026-11-02, end of the brief 40 session): read this first
+
+- **Brief 40 done** (held tools upright, seated against the palm, 1.5x; the grill strip pick; left-handed hold and
+  live switch; the tablet display turned to its face; the tool-to-tool swap pose): b1, on main 24251554, synced into
+  MOONLIGHT through Rojo (main 89fe979f, BUILD 3765). The user saves and publishes; not asked yet. Causes and open
+  items in `docs/builders/b1.md`; answers in the brief.
+- **Open from brief 40:** F1-15 whole held pieces, sides and rice bowl have no chopsticks (the user: "Not now"); a
+  standing player holding a strip when the grill fills still gets a silent click; the default camera (about 16 studs)
+  is too far to make out a held bottle.
+- **Rojo:** 34872 (main, MOONLIGHT) and 34874 (TestPlace, detached at ccd5e5ff) serving and connected; the main
+  auto-pull with the BuildVersion writer running. TestPlace2 open but not served.
+- **Process:** the playtest agent now has `screen_capture` (captures only when a brief asks; the user, 2026-11-02).
+  Builders end a turn with a hand-back while their own runs go and can stall after; the director watches the run logs
+  itself and resumes the builder (the user sent feedback on it).
 
 ## Live state (2026-11-01, end of the review-fixes session): read this first
 
