@@ -1,5 +1,7 @@
+--!strict
 -- The Sky Garden ceiling's night glow (phase 5g; brief 16), on each client: a Script with RunContext Client, cloned
--- into the SkyCeiling model by SkyCeiling.build, which puts Kit.SkyArt's values on the model as attributes.
+-- into the SkyCeiling model by SkyCeiling.build, which puts Kit.SkyArt's values on the model as attributes (the lists
+-- joined by ListSeparator) and a clone of the recolour queue module (QueueModule, SkyCeilingQueue) beside it.
 -- By day the tiles show their day colours in DayMaterial (as built: an unlit ink painting) and the spill lights are
 -- off. From WakeAt (the garden's lights' hour, DayNight's) the ceiling wakes over RampS seconds, eased: the NightNeon
 -- roles turn NightMaterial (Neon) as it starts and the rest (the darkest inks, near-black) stay DayMaterial, every
@@ -19,11 +21,15 @@
 -- their built Brightness eased to GardenDim of it with the wake, so the ceiling leads; asleep, exactly their built
 -- Brightness. DayNight switches the same lights on and off (Enabled) and never sets their Brightness, so the two
 -- scripts never write the same property.
--- Cheap: the colours are computed per role (14 of them) each frame, and a role is recoloured only when its colour
--- has moved Recolour (of 255) on some channel since it was last set, its material changes, or a ramp ends (so the
--- day colours come back exactly); then its parts, and the parts that stream in, queue for at most Batch updates a
--- frame, each setting a part's material and colour in one pass. Parts are found by the Tag as they stream in and
--- dropped as they stream out. Only this client's copies change, so nothing replicates.
+-- Cheap: the colours are computed per role (14 of them) each frame into tables made once, and a role is recoloured
+-- only when its colour has moved Recolour (of 255) on some channel since it was last set, its material changes, or a
+-- ramp ends (so the day colours come back exactly); then its parts, and the parts that stream in, join the recolour
+-- queue (SkyCeilingQueue: first in, first out by an explicit head and tail, each part in it at most once) and at most
+-- Batch of them are updated a frame, each setting a part's material and colour in one pass. Parts are found by the
+-- Tag as they stream in and dropped as they stream out (a dropped part still in the queue is skipped when it comes
+-- up). Only this client's copies change, so nothing replicates. A tile whose name is no Kit.SkyArt role, or a material
+-- name Enum.Material doesn't know, is warned once; with an unknown material the ceiling stays as built.
+-- Every connection is disconnected when the script is destroyed.
 -- Mirror of studio/context/SkyCeilingGlow.client.luau in the project folder (the template:
 -- ServerStorage.DalbitContext.SkyCeilingGlow, disabled).
 local CollectionService = game:GetService("CollectionService")
@@ -31,130 +37,294 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local model = script.Parent
-local garden = model.Parent
+-- the one place this script spells them: the sky's folder and its names table, which names the rest
+local SKY_FOLDER = "DalbitSky"
+local SKY_NAMES = "SkyNames"
+-- the prefix of Kit.SkyArt's ink keys, Ink1 (darkest) up to the last it names
+local INK_PREFIX = "Ink"
+-- a Color3 channel's steps: Kit.SkyArt.Recolour is counted in them
+local RGB_STEPS = 255
+-- Deep's place in the night, from Dusk at its start (0) to Predawn at its end (1)
+local DEEP_AT = 1 / 2
+
+type SkyNamesT = typeof(require(ReplicatedStorage.DalbitSky.SkyNames))
+type SkyReadT = typeof(require(ReplicatedStorage.DalbitSky.SkyRead))
+type SkyLitT = typeof(require(ReplicatedStorage.DalbitSky.SkyLit))
+type RainLevelT = typeof(require(ReplicatedStorage.DalbitSky.RainLevel))
+type QueueT = typeof(require("./SkyCeilingQueue"))
+
+-- the Kit.SkyArt values this script reads, from the model's attributes (the materials by name, the lists joined)
+type Art = {
+	WakeAt: number,
+	RampS: number,
+	Recolour: number,
+	Batch: number,
+	NightGain: number,
+	RainDim: number,
+	RainSoft: number,
+	NightScale: number,
+	MoonScale: number,
+	HaloScale: number,
+	GardenDim: number,
+	Halo: number,
+	Seam: number,
+	Paper: Color3,
+	K: Color3,
+	Indigo: Color3,
+	Ochre: Color3,
+	Pavilion: Color3,
+	Moon: Color3,
+	Seal: Color3,
+	Dusk: Color3,
+	Deep: Color3,
+	Predawn: Color3,
+	MoonNight: Color3,
+	SealNight: Color3,
+	DayMaterial: string,
+	NightMaterial: string,
+	NightNeon: string,
+	GardenLights: string,
+	ListSeparator: string,
+	Tag: string,
+	QueueModule: string,
+}
+
+local model = script.Parent :: Instance
+local garden = model.Parent :: Instance
 local A = model:GetAttributes()
-local sky = ReplicatedStorage:WaitForChild("DalbitSky")
-local read = require(sky:WaitForChild("SkyRead"))
-local SkyLit = require(sky:WaitForChild("SkyLit"))
-local rainLevel = require(sky:WaitForChild("RainLevel"))
-local sync = ReplicatedStorage:WaitForChild("SkySync")
+
+-- an attribute's value as its type; a missing or mistyped one stops the script, naming the model
+local function bad(kind: string): never
+	error("SkyCeilingGlow: a Kit.SkyArt " .. kind .. " attribute on " .. model:GetFullName() .. " is missing")
+end
+local function number(v: unknown): number
+	if type(v) == "number" then
+		return v
+	end
+	return bad("number")
+end
+local function colour(v: unknown): Color3
+	if typeof(v) == "Color3" then
+		return v
+	end
+	return bad("Color3")
+end
+local function text(v: unknown): string
+	if type(v) == "string" then
+		return v
+	end
+	return bad("string")
+end
+
+local ART: Art = {
+	WakeAt = number(A.WakeAt),
+	RampS = number(A.RampS),
+	Recolour = number(A.Recolour),
+	Batch = number(A.Batch),
+	NightGain = number(A.NightGain),
+	RainDim = number(A.RainDim),
+	RainSoft = number(A.RainSoft),
+	NightScale = number(A.NightScale),
+	MoonScale = number(A.MoonScale),
+	HaloScale = number(A.HaloScale),
+	GardenDim = number(A.GardenDim),
+	Halo = number(A.Halo),
+	Seam = number(A.Seam),
+	Paper = colour(A.Paper),
+	K = colour(A.K),
+	Indigo = colour(A.Indigo),
+	Ochre = colour(A.Ochre),
+	Pavilion = colour(A.Pavilion),
+	Moon = colour(A.Moon),
+	Seal = colour(A.Seal),
+	Dusk = colour(A.Dusk),
+	Deep = colour(A.Deep),
+	Predawn = colour(A.Predawn),
+	MoonNight = colour(A.MoonNight),
+	SealNight = colour(A.SealNight),
+	DayMaterial = text(A.DayMaterial),
+	NightMaterial = text(A.NightMaterial),
+	NightNeon = text(A.NightNeon),
+	GardenLights = text(A.GardenLights),
+	ListSeparator = text(A.ListSeparator),
+	Tag = text(A.Tag),
+	QueueModule = text(A.QueueModule),
+}
+-- the inks, Ink1 (darkest) up to the last Kit.SkyArt names, each with its coverage over the paper
+type Ink = { role: string, cover: number }
+local INKS: { Ink } = {}
+while A[INK_PREFIX .. #INKS + 1] ~= nil do
+	local role = INK_PREFIX .. #INKS + 1
+	table.insert(INKS, { role = role, cover = number(A[role]) })
+end
+
+local sky = ReplicatedStorage:WaitForChild(SKY_FOLDER)
+local N = require(sky:WaitForChild(SKY_NAMES)) :: SkyNamesT
+local read = require(sky:WaitForChild(N.Module.SkyRead)) :: SkyReadT
+local SkyLit = require(sky:WaitForChild(N.Module.SkyLit)) :: SkyLitT
+local rainLevel = require(sky:WaitForChild(N.Module.RainLevel)) :: RainLevelT
+local Queue = require(model:WaitForChild(ART.QueueModule)) :: QueueT
+local sync = ReplicatedStorage:WaitForChild(N.Inst.SkySync)
 local sun = read(sync).Sun
 local hours = SkyLit(sun)
-local WAKE = A.WakeAt
-local NIGHT_H = (hours.mirror(WAKE) - WAKE) % sun.day -- the night's length in hours, WakeAt to its mirror
-local STEP = A.Recolour / 255
-local DAY_MATERIAL = Enum.Material[A.DayMaterial]
-local NIGHT_MATERIAL = Enum.Material[A.NightMaterial]
-local NIGHT_NEON = {} -- the roles that glow at night
-for role in string.gmatch(A.NightNeon, "[^,]+") do
-	NIGHT_NEON[role] = true
+local DAY_LENGTH = number(sun.day) -- hours in the sky's day
+local WAKE = ART.WakeAt
+local NIGHT_H = (hours.mirror(WAKE) - WAKE) % DAY_LENGTH -- the night's length in hours, WakeAt to its mirror
+local STEP = ART.Recolour / RGB_STEPS
+local DAY_MATERIAL = Enum.Material:FromName(ART.DayMaterial)
+local NIGHT_MATERIAL = Enum.Material:FromName(ART.NightMaterial)
+if DAY_MATERIAL == nil or NIGHT_MATERIAL == nil then
+	warn("SkyCeilingGlow: no Enum.Material named " .. ART.DayMaterial .. " or " .. ART.NightMaterial .. ", so no glow")
+	return
 end
-local GARDEN_LIGHT = {} -- the garden's own light kinds, dimmed while the ceiling is awake
-for kind in string.gmatch(A.GardenLights, "[^,]+") do
-	GARDEN_LIGHT[kind] = true
+
+-- the members of a list attribute, as a set
+local function listSet(list: string): { [string]: boolean }
+	local set = {}
+	for _, item in string.split(list, ART.ListSeparator) do
+		set[item] = true
+	end
+	return set
 end
+local NIGHT_NEON = listSet(ART.NightNeon) -- the roles that glow at night
+local GARDEN_LIGHT = listSet(ART.GardenLights) -- the garden's own light kinds, dimmed while the ceiling is awake
 -- each role's night scale: the moon MoonScale, its halo HaloScale (a band between the paper and the disc), the rest
 -- NightScale
-local NIGHT_SCALE = { Moon = A.MoonScale, Halo = A.HaloScale }
-local function nightScale(role)
-	return NIGHT_SCALE[role] or A.NightScale
+local NIGHT_SCALE: { [string]: number } = { Moon = ART.MoonScale, Halo = ART.HaloScale }
+local function nightScale(role: string): number
+	local k = NIGHT_SCALE[role]
+	if k ~= nil then
+		return k
+	end
+	return ART.NightScale
+end
+
+-- every warning once, by its key
+local warned: { [string]: boolean } = {}
+local function warnOnce(key: string, message: string)
+	if warned[key] == nil then
+		warned[key] = true
+		warn("SkyCeilingGlow: " .. message)
+	end
 end
 
 -- ---------------------------------------------------------------- colours
 local BLACK = Color3.new(0, 0, 0)
 
-local function mix(a, b, s)
+local function mix(a: Color3, b: Color3, s: number): Color3
 	return a:Lerp(b, s)
 end
 
--- c times k on each channel (k a number or a per-channel Color3 ratio), clamped
-local function scale(c, k)
-	local kr, kg, kb = k, k, k
-	if typeof(k) == "Color3" then
-		kr, kg, kb = k.R, k.G, k.B
-	end
-	return Color3.new(math.min(c.R * kr, 1), math.min(c.G * kg, 1), math.min(c.B * kb, 1))
+-- c times k on each channel, clamped
+local function scale(c: Color3, k: number): Color3
+	return Color3.new(math.min(c.R * k, 1), math.min(c.G * k, 1), math.min(c.B * k, 1))
 end
 
-local function ease(s)
+-- c times a per-channel ratio, clamped
+local function scaleBy(c: Color3, k: Color3): Color3
+	return Color3.new(math.min(c.R * k.R, 1), math.min(c.G * k.G, 1), math.min(c.B * k.B, 1))
+end
+
+-- smoothstep on s clamped to 0..1
+local function ease(s: number): number
 	s = math.clamp(s, 0, 1)
 	return s * s * (3 - 2 * s)
 end
 
--- the inks, Ink1 (darkest) up to the last Kit.SkyArt names
-local INKS = {}
-while A["Ink" .. (#INKS + 1)] do
-	table.insert(INKS, "Ink" .. (#INKS + 1))
-end
-local INDIGO_RATIO = Color3.new(A.Indigo.R / A.Paper.R, A.Indigo.G / A.Paper.G, A.Indigo.B / A.Paper.B)
+local PAPER, INDIGO = ART.Paper, ART.Indigo
+local INDIGO_RATIO = Color3.new(INDIGO.R / PAPER.R, INDIGO.G / PAPER.G, INDIGO.B / PAPER.B)
 
--- every role's colour over a paper, the moon's and seal's given
-local function colours(paper, moon, seal)
-	local c = {
-		Paper = paper, Indigo = scale(paper, INDIGO_RATIO), Ochre = A.Ochre, Pavilion = A.Pavilion, Moon = moon,
-		Seal = seal, Halo = mix(paper, moon, A.Halo), Seam = mix(paper, BLACK, A.Seam),
-	}
+-- every role's colour over a paper, the moon's and seal's given, into c
+local function colours(c: { [string]: Color3 }, paper: Color3, moon: Color3, seal: Color3)
+	c.Paper = paper
+	c.Indigo = scaleBy(paper, INDIGO_RATIO)
+	c.Ochre = ART.Ochre
+	c.Pavilion = ART.Pavilion
+	c.Moon = moon
+	c.Seal = seal
+	c.Halo = mix(paper, moon, ART.Halo)
+	c.Seam = mix(paper, BLACK, ART.Seam)
 	for _, ink in INKS do
-		c[ink] = mix(paper, A.K, A[ink])
+		c[ink.role] = mix(paper, ART.K, ink.cover)
 	end
-	return c
 end
 
-local DAY = colours(A.Paper, A.Moon, A.Seal)
+local DAY: { [string]: Color3 } = {}
+colours(DAY, PAPER, ART.Moon, ART.Seal)
+local night: { [string]: Color3 } = {} -- this frame's night colours, refilled each frame
 
 -- the night paper at ClockTime t: the drift keys over the night, times NightGain
-local function nightPaper(t)
-	local f = math.clamp(((t - WAKE) % sun.day) / NIGHT_H, 0, 1)
+local function nightPaper(t: number): Color3
+	local f = math.clamp(((t - WAKE) % DAY_LENGTH) / NIGHT_H, 0, 1)
 	local key
-	if f < 1 / 2 then
-		key = mix(A.Dusk, A.Deep, ease(2 * f))
+	if f < DEEP_AT then
+		key = mix(ART.Dusk, ART.Deep, ease(f / DEEP_AT))
 	else
-		key = mix(A.Deep, A.Predawn, ease(2 * f - 1))
+		key = mix(ART.Deep, ART.Predawn, ease((f - DEEP_AT) / (1 - DEEP_AT)))
 	end
-	return scale(key, A.NightGain)
+	return scale(key, ART.NightGain)
 end
 
 -- ---------------------------------------------------------------- the parts
-local members = {} -- role -> {part = true}
-local roleOf = {} -- part -> role
-local spills = {} -- carrier -> {light, level (its built Brightness), shown (the level set), color (the tint set)}
-local gardenLights = {} -- garden light -> its built Brightness
-local gardenShown = nil -- the share of the built Brightness the garden's lights are set to
-local target = {} -- role -> the colour its parts are set to (committed)
-local material = {} -- role -> the material its parts are set to (committed)
-local queue, head, queued = {}, 1, {}
+type Spill = {
+	light: Light,
+	level: number, -- its built Brightness
+	shown: number?, -- the level set
+	color: Color3, -- the tint set
+}
 
-local function enqueue(part)
-	if not queued[part] then
+local members: { [string]: { [BasePart]: boolean } } = {} -- role -> its parts
+local roleOf: { [BasePart]: string } = {} -- part -> role
+local spills: { [BasePart]: Spill } = {} -- carrier -> its light
+local gardenLights: { [Light]: number } = {} -- garden light -> its built Brightness
+local gardenShown: number? = nil -- the share of the built Brightness the garden's lights are set to
+local target: { [string]: Color3 } = {} -- role -> the colour its parts are set to (committed)
+local material: { [string]: Enum.Material } = {} -- role -> the material its parts are set to (committed)
+local queue = Queue.new()
+local queued: { [BasePart]: boolean } = {} -- the parts waiting in the queue
+
+local function enqueue(part: BasePart)
+	if queued[part] == nil then
 		queued[part] = true
-		table.insert(queue, part)
+		Queue.push(queue, part)
 	end
 end
 
-local function add(inst)
-	if not inst:IsA("BasePart") or roleOf[inst] or spills[inst] then
+local function add(inst: Instance)
+	if not inst:IsA("BasePart") then
+		warnOnce(inst.ClassName, "a tagged " .. inst.ClassName .. " is no part, so it is never recoloured")
+		return
+	end
+	if roleOf[inst] ~= nil or spills[inst] ~= nil then
 		return
 	end
 	local light = inst:FindFirstChildWhichIsA("Light")
-	if light then
+	if light ~= nil then
 		spills[inst] = { light = light, level = light.Brightness, shown = nil, color = light.Color }
 		return
 	end
 	local role = inst.Name
-	if not DAY[role] then
-		warn("SkyCeilingGlow: " .. inst:GetFullName() .. " has no role named in Kit.SkyArt")
+	local day: Color3? = DAY[role]
+	if day == nil then
+		warnOnce(role, "a tile named " .. role .. " has no role in Kit.SkyArt, so it keeps its built colour")
 		return
 	end
 	roleOf[inst] = role
-	members[role] = members[role] or {}
-	members[role][inst] = true
+	local set = members[role]
+	if set == nil then
+		set = {}
+		members[role] = set
+	end
+	set[inst] = true
 	enqueue(inst)
 end
 
-local function remove(inst)
+local function remove(inst: Instance)
+	if not inst:IsA("BasePart") then
+		return
+	end
 	local role = roleOf[inst]
-	if role then
+	if role ~= nil then
 		members[role][inst] = nil
 		roleOf[inst] = nil
 	end
@@ -162,54 +332,48 @@ local function remove(inst)
 	spills[inst] = nil
 end
 
-local function moved(a, b)
+local function moved(a: Color3, b: Color3): boolean
 	return math.abs(a.R - b.R) >= STEP or math.abs(a.G - b.G) >= STEP or math.abs(a.B - b.B) >= STEP
 end
 
 -- ---------------------------------------------------------------- each frame
 local wake = if hours.lit(WAKE, Lighting.ClockTime) then 1 else 0
 
-local function step(dt)
-	local t = Lighting.ClockTime
-	local goal = if hours.lit(WAKE, t) then 1 else 0
-	-- the frame a ramp ends commits every role exactly, so the day colours come back as built
-	local settle = wake ~= goal
-	if wake < goal then
-		wake = math.min(goal, wake + dt / A.RampS)
-	elseif wake > goal then
-		wake = math.max(goal, wake - dt / A.RampS)
-	end
-	settle = settle and wake == goal
-	local e = ease(wake)
-	local rain = if e > 0 then rainLevel(sync, workspace:GetServerTimeNow()) else 0
-	local dim = 1 - A.RainDim * rain
-	local paper = nightPaper(t)
-	local night = colours(paper, A.MoonNight, A.SealNight)
-	-- the roles' colours and materials: commit and queue a role whose colour has moved or whose material changed
+-- the roles' colours and materials at wake e: commit and queue a role whose colour has moved or whose material
+-- changed, or every role when settle (the frame a ramp ends, so the day colours come back as built)
+local function stepRoles(e: number, rain: number, dim: number, settle: boolean)
 	for role, day in DAY do
 		local k = nightScale(role)
-		local c = scale(scale(mix(night[role], night.Paper, A.RainSoft * rain), dim), k)
+		local c = scale(scale(mix(night[role], night.Paper, ART.RainSoft * rain), dim), k)
 		local mat = DAY_MATERIAL
-		if NIGHT_NEON[role] and e > 0 then
+		if NIGHT_NEON[role] == true and e > 0 then
 			mat = NIGHT_MATERIAL
 			c = mix(scale(day, k), c, e)
 		else
 			c = mix(day, c, e)
 		end
-		if settle or not target[role] or mat ~= material[role] or moved(c, target[role]) then
+		local was: Color3? = target[role]
+		if settle or was == nil or mat ~= material[role] or moved(c, was) then
 			target[role], material[role] = c, mat
-			for part in members[role] or {} do
-				enqueue(part)
+			local set = members[role]
+			if set ~= nil then
+				for part in set do
+					enqueue(part)
+				end
 			end
 		end
 	end
-	-- at most Batch recolours a frame, each part to its role's latest material and colour
+end
+
+-- at most Batch recolours a frame, each part to its role's latest material and colour
+local function stepQueue()
 	local n = 0
-	while head <= #queue and n < A.Batch do
-		local part = queue[head]
-		queue[head] = nil
-		head += 1
-		if queued[part] then
+	while n < ART.Batch do
+		local part = Queue.pop(queue)
+		if part == nil then
+			return
+		end
+		if queued[part] == true then
 			queued[part] = nil
 			local role = roleOf[part]
 			if part.Material ~= material[role] then
@@ -219,11 +383,10 @@ local function step(dt)
 			n += 1
 		end
 	end
-	if head > #queue then
-		queue, head = {}, 1
-	end
-	-- the spill: tinted with the night paper, on while the ceiling is awake
-	local level = e * dim
+end
+
+-- the spill, tinted with the night paper, on at level (the wake, rain-dimmed)
+local function stepSpill(level: number, paper: Color3)
 	for _, s in spills do
 		if s.shown ~= level or moved(paper, s.color) then
 			s.shown, s.color = level, paper
@@ -232,8 +395,11 @@ local function step(dt)
 			s.light.Color = paper
 		end
 	end
-	-- the garden's own lights: eased down to GardenDim with the wake
-	local share = 1 - (1 - A.GardenDim) * e
+end
+
+-- the garden's own lights, eased down to GardenDim with the wake e
+local function stepGarden(e: number)
+	local share = 1 - (1 - ART.GardenDim) * e
 	if share ~= gardenShown then
 		gardenShown = share
 		for light, built in gardenLights do
@@ -242,31 +408,74 @@ local function step(dt)
 	end
 end
 
+local function step(dt: number)
+	local t = Lighting.ClockTime
+	local goal = if hours.lit(WAKE, t) then 1 else 0
+	local settle = wake ~= goal
+	if wake < goal then
+		wake = math.min(goal, wake + dt / ART.RampS)
+	elseif wake > goal then
+		wake = math.max(goal, wake - dt / ART.RampS)
+	end
+	settle = settle and wake == goal
+	local e = ease(wake)
+	local rain = if e > 0 then rainLevel(sync, workspace:GetServerTimeNow()) else 0
+	local dim = 1 - ART.RainDim * rain
+	local paper = nightPaper(t)
+	colours(night, paper, ART.MoonNight, ART.SealNight)
+	stepRoles(e, rain, dim, settle)
+	stepQueue()
+	stepSpill(e * dim, paper)
+	stepGarden(e)
+end
+
 -- a garden light as it streams in: its built Brightness, then the current share
-local function addGardenLight(inst)
-	if inst:IsA("Light") and GARDEN_LIGHT[inst.Name] and not gardenLights[inst] and not inst:IsDescendantOf(model) then
-		gardenLights[inst] = inst.Brightness
-		inst.Brightness = inst.Brightness * (gardenShown or 1)
+local function addGardenLight(inst: Instance)
+	if not inst:IsA("Light") or GARDEN_LIGHT[inst.Name] ~= true or gardenLights[inst] ~= nil then
+		return
+	end
+	if inst:IsDescendantOf(model) then
+		return
+	end
+	gardenLights[inst] = inst.Brightness
+	if gardenShown ~= nil then
+		inst.Brightness *= gardenShown
 	end
 end
+
+local function addTagged(inst: Instance)
+	if inst:IsDescendantOf(model) then
+		add(inst)
+	end
+end
+
+-- every connection this script makes, disconnected when it is destroyed
+local connections: { RBXScriptConnection } = {}
 
 for _, inst in garden:GetDescendants() do
 	addGardenLight(inst)
 end
-garden.DescendantAdded:Connect(addGardenLight)
-garden.DescendantRemoving:Connect(function(inst)
-	gardenLights[inst] = nil
-end)
+table.insert(connections, garden.DescendantAdded:Connect(addGardenLight))
+table.insert(
+	connections,
+	garden.DescendantRemoving:Connect(function(inst: Instance)
+		if inst:IsA("Light") then
+			gardenLights[inst] = nil
+		end
+	end)
+)
 
-for _, inst in CollectionService:GetTagged(A.Tag) do
-	if inst:IsDescendantOf(model) then
-		add(inst)
-	end
+for _, inst in CollectionService:GetTagged(ART.Tag) do
+	addTagged(inst)
 end
-CollectionService:GetInstanceAddedSignal(A.Tag):Connect(function(inst)
-	if inst:IsDescendantOf(model) then
-		add(inst)
-	end
-end)
-CollectionService:GetInstanceRemovedSignal(A.Tag):Connect(remove)
-RunService.Heartbeat:Connect(step)
+table.insert(connections, CollectionService:GetInstanceAddedSignal(ART.Tag):Connect(addTagged))
+table.insert(connections, CollectionService:GetInstanceRemovedSignal(ART.Tag):Connect(remove))
+table.insert(connections, RunService.Heartbeat:Connect(step))
+table.insert(
+	connections,
+	script.Destroying:Connect(function()
+		for _, c in connections do
+			c:Disconnect()
+		end
+	end)
+)

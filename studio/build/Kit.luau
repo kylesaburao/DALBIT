@@ -9692,6 +9692,12 @@ for _, kind in Kit.SkyArt.GardenLights do
 end
 -- The CollectionService tag on every tile and seam strip (SkyCeiling.build), so the client finds them as they stream.
 Kit.SkyArt.Tag = "SkyCeiling"
+-- What joins a list's entries (NightNeon, GardenLights) in its attribute on the model (SkyCeiling.build writes them,
+-- SkyCeilingGlow splits them).
+Kit.SkyArt.ListSeparator = ","
+-- The glow's recolour queue module (studio/context/SkyCeilingQueue.luau), by name: SkyCeiling.build clones it from
+-- beside itself into the model, and SkyCeilingGlow finds it there.
+Kit.SkyArt.QueueModule = "SkyCeilingQueue"
 -- The hour the ceiling wakes (and its dawn mirror, when it sleeps): the Sky Garden's own lights' (DayNight), so the
 -- painting glows with the garden's lanterns as the city lights come on.
 Kit.SkyArt.WakeAt = Kit.Atmosphere.DayNight.kinds.GardenLantern
