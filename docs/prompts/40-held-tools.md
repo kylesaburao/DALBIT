@@ -9,7 +9,10 @@ can't really see a e.g. soju bottle being held".
 **The user's capture of a held beer glass** (2026-11-01, seated, third person, beer glass equipped in hotbar slot 3):
 the glass lies on its side in the right fist, its axis roughly horizontal with the rim pointing forward and outward,
 and the hand overlaps the glass body. It reads as a small pale block rather than a glass of beer. This is the case to
-reproduce first and the one item 6's Play check must show fixed.
+reproduce first and the one item 6's Play check must show fixed. A second capture of the same glass, from closer
+behind the shoulder, shows it nearer upright but tipped back, with the fist buried in its side and the beer's liquid
+showing as a dark block out of line with the glass. So the grip also places the item inside the hand: the fix seats
+the item against the palm, not through it.
 
 ## The user's answers (2026-11-01)
 
