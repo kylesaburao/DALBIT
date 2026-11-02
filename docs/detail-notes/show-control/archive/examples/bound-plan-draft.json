@@ -1,0 +1,42 @@
+{
+  "kind": "bound_plan",
+  "schema_version": 1,
+  "show_id": "synthetic-score-v1",
+  "venue_id": "venue-solo",
+  "venue_revision": 1,
+  "track_id": "synthetic-120bpm-160s",
+  "compiler_version": "planning-reference-0.1",
+  "score_digest": "draft-example",
+  "manifest_digest": "draft-example",
+  "groups": [
+    {
+      "id": "solo",
+      "members": [
+        "moving_head-00000"
+      ],
+      "role": "primary"
+    }
+  ],
+  "bindings": [
+    {
+      "cue_id": "cue-001",
+      "group_id": "solo",
+      "generator_id": "orbit",
+      "generator_version": 1,
+      "phase_offsets": [
+        0
+      ],
+      "parameters": {
+        "period_beats": 32,
+        "radius_m": 2
+      }
+    }
+  ],
+  "validation": {
+    "status": "draft",
+    "motion_validated": false,
+    "notes": [
+      "Schema example only. Not a deployable fully bound show."
+    ]
+  }
+}

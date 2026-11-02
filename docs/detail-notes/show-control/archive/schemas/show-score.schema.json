@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:psc:show-score:1",
+  "title": "PSC show-score v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "const": "show_score"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "show_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "track_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "analysis_revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "preset_revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "context": {
+      "enum": [
+        "normal",
+        "club",
+        "rave",
+        "event"
+      ]
+    },
+    "profile": {
+      "type": "string",
+      "minLength": 1
+    },
+    "synthetic": {
+      "type": "boolean"
+    },
+    "cues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "start_beat": {
+            "type": "number"
+          },
+          "end_beat": {
+            "type": "number"
+          },
+          "preset_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "variation_key": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "start_beat",
+          "end_beat",
+          "preset_id",
+          "variation_key"
+        ]
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "kind",
+    "schema_version",
+    "show_id",
+    "track_id",
+    "analysis_revision",
+    "preset_revision",
+    "seed",
+    "context",
+    "profile",
+    "synthetic",
+    "cues"
+  ]
+}

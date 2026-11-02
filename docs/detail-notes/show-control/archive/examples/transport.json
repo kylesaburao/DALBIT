@@ -1,0 +1,15 @@
+{
+  "kind": "transport",
+  "schema_version": 1,
+  "session_id": "demo-session",
+  "epoch": 1,
+  "revision": 1,
+  "track_id": "synthetic-120bpm-160s",
+  "show_digest": "synthetic-not-a-published-digest",
+  "venue_revision": 1,
+  "server_anchor_s": 1000,
+  "song_anchor_s": 0,
+  "rate": 1,
+  "paused": false,
+  "discontinuity": true
+}

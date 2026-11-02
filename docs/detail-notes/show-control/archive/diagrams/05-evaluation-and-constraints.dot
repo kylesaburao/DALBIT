@@ -1,0 +1,19 @@
+digraph G {
+ graph [rankdir=TB, bgcolor="#FFFFFF", pad="0.35", nodesep="0.30", ranksep="0.50", fontname="DejaVu Sans", fontsize=18, labelloc=t, labeljust=l];
+ node [shape=box, style="rounded,filled", fillcolor="#F1F5F9", color="#92A4B7", fontname="DejaVu Sans", fontsize=11, margin="0.16,0.12"];
+ edge [color="#526A80", arrowsize=0.7, fontname="DejaVu Sans", fontsize=9];
+label="05  |  Per-client evaluation and non-bypassable constraints";
+
+ time[label="Authoritative song timestamp"];
+ sample[label="Evaluate plan\nPose / light / field / event intent"];
+ leases[label="Authorized artistic layers\nExclusive + additive staff leases"];
+ compose[label="Channel compositor\nTyped blend / winning aim"];
+ limits[label="Hard limits\nReachability / motor / palette"];
+ access[label="Local accessibility\nReduced flash / motion / shake",fillcolor="#FFF0DA"];
+ budget[label="Rendering budgets\nWhole groups / quality alternatives"];
+ adapter[label="Single engine writer\nNo competing animation scripts",fillcolor="#DCEAF8"];
+ telemetry[label="Diagnostics\nRejection reason / timing / cost"];
+ time->sample;sample->compose;leases->compose;compose->limits;limits->access;access->budget;budget->adapter;
+ limits->telemetry[style=dashed];budget->telemetry[style=dashed];adapter->telemetry[style=dashed];
+
+}

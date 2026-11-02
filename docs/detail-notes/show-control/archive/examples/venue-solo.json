@@ -1,0 +1,79 @@
+{
+  "kind": "venue",
+  "schema_version": 1,
+  "venue_id": "venue-solo",
+  "revision": 1,
+  "units": "meters_radians_seconds",
+  "synthetic": true,
+  "zones": [
+    {
+      "id": "zone-00",
+      "parent_id": null,
+      "center_m": [
+        0,
+        0,
+        0
+      ],
+      "half_extents_m": [
+        5,
+        6,
+        5
+      ],
+      "topology": "ring"
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "moving_head-00000",
+      "family": "moving_head",
+      "zone_id": "zone-00",
+      "position_m": [
+        5.0,
+        6,
+        0.0
+      ],
+      "rotation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "capabilities": [
+        "intensity",
+        "color",
+        "aim",
+        "beam_width"
+      ],
+      "tags": [
+        "synthetic",
+        "bank-0"
+      ],
+      "coordinate": {
+        "ring_phase": 0.0
+      },
+      "binding_key": "moving_head-00000",
+      "motion": {
+        "pan_range_rad": [
+          -4.71238898038469,
+          4.71238898038469
+        ],
+        "tilt_range_rad": [
+          -1.5707963267948966,
+          1.5707963267948966
+        ],
+        "max_velocity_rad_s": 6.283185307179586,
+        "max_acceleration_rad_s2": 31.41592653589793,
+        "max_jerk_rad_s3": 314.1592653589793
+      }
+    }
+  ],
+  "policy": {
+    "palette_hex": [
+      "#FFFFFF",
+      "#8C4DFF",
+      "#E93445"
+    ],
+    "allow_virtual_sparks": false,
+    "maximum_scene_primary_families": 1
+  }
+}

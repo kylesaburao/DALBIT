@@ -1,0 +1,27 @@
+{
+  "artifact": "Portable Show Control planning artifact",
+  "version": "1.0",
+  "date": "2026-11-02",
+  "technical_chapters": 25,
+  "chapter_words": 23848,
+  "diagrams": 10,
+  "diagram_formats": [
+    "DOT",
+    "SVG",
+    "PNG"
+  ],
+  "json_schemas": 8,
+  "preset_count": 16,
+  "synthetic_venues": 7,
+  "python_unittest_cases_passed": 85,
+  "semantic_checks": 25154,
+  "schema_documents_checked": 16,
+  "scope": "Proposal + executed reference mathematics, not a finished game package",
+  "excluded": [
+    "Original game ZIP",
+    "Audio files",
+    "Model weights",
+    "Fonts",
+    "Game engine binaries"
+  ]
+}

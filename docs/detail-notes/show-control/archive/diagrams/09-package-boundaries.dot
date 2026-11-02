@@ -1,0 +1,18 @@
+digraph G {
+ graph [rankdir=TB, bgcolor="#FFFFFF", pad="0.35", nodesep="0.30", ranksep="0.50", fontname="DejaVu Sans", fontsize=18, labelloc=t, labeljust=l];
+ node [shape=box, style="rounded,filled", fillcolor="#F1F5F9", color="#92A4B7", fontname="DejaVu Sans", fontsize=11, margin="0.16,0.12"];
+ edge [color="#526A80", arrowsize=0.7, fontname="DejaVu Sans", fontsize=9];
+label="09  |  Package and engine boundaries";
+
+ contracts[label="psc-contracts\nSchemas / IDs / units"];
+ core[label="psc-core\nClock / geometry / fields / evaluator"];
+ presets[label="psc-presets\nDeclarative scenes and profiles"];
+ compiler[label="psc-compiler\nPlanning / binding / constraints"];
+ tools[label="psc-tools\nAnalysis / authoring / preview / tests"];
+ roblox[label="psc-roblox\nRegistration / audio / render adapter",fillcolor="#DCEAF8"];
+ other[label="Other engine adapters\nSame semantic contracts",fillcolor="#DCEAF8"];
+ game[label="Game-specific integration\nECLIPSE Kit, music, staff, NPCs",fillcolor="#FFF0DA"];
+ contracts->core;contracts->presets;core->compiler;presets->compiler;compiler->tools;core->roblox;core->other;game->roblox;
+ note[label="Arrows show dependency/data flow\nCore never imports game services",shape=note,fillcolor="#FFFFFF"];
+
+}

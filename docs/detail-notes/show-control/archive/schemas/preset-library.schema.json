@@ -1,0 +1,290 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:psc:preset-library:1",
+  "title": "PSC preset-library v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "const": "preset_library"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "presets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "intent": {
+            "type": "string",
+            "minLength": 1
+          },
+          "feature_center": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "energy": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "fluidity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "tension": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "energy",
+              "fluidity",
+              "tension"
+            ]
+          },
+          "roles": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "primary": {
+                "type": "string",
+                "minLength": 1
+              },
+              "secondary": {
+                "type": "string",
+                "minLength": 1
+              },
+              "ambient": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "primary",
+              "secondary",
+              "ambient"
+            ]
+          },
+          "heads": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "pattern": {
+                "type": "string",
+                "minLength": 1
+              },
+              "grouping": {
+                "type": "string",
+                "minLength": 1
+              },
+              "period_beats": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "intensity_mode": {
+                "type": "string",
+                "minLength": 1
+              },
+              "base": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "peak": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "active_share": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "pattern",
+              "grouping",
+              "period_beats",
+              "intensity_mode",
+              "base",
+              "peak",
+              "active_share"
+            ]
+          },
+          "lasers": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "pattern": {
+                "type": "string",
+                "minLength": 1
+              },
+              "relationship": {
+                "type": "string",
+                "minLength": 1
+              },
+              "period_beats": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "active_share": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "pattern",
+              "relationship",
+              "period_beats",
+              "active_share"
+            ]
+          },
+          "architecture": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "pattern": {
+                "type": "string",
+                "minLength": 1
+              },
+              "intensity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "period_beats": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "pattern",
+              "intensity",
+              "period_beats"
+            ]
+          },
+          "atmosphere": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "preset": {
+                "type": "string",
+                "minLength": 1
+              },
+              "density_multiplier": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 2
+              },
+              "response_s": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "preset",
+              "density_multiplier",
+              "response_s"
+            ]
+          },
+          "specials": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "jets": {
+                "enum": [
+                  "off",
+                  "selected_peak"
+                ]
+              },
+              "confetti": {
+                "enum": [
+                  "off",
+                  "event_peak"
+                ]
+              },
+              "sparks": {
+                "enum": [
+                  "off",
+                  "selected_peak"
+                ]
+              }
+            },
+            "required": [
+              "jets",
+              "confetti",
+              "sparks"
+            ]
+          },
+          "duration_beats": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "rare": {
+            "type": "boolean"
+          },
+          "entry": {
+            "type": "string",
+            "minLength": 1
+          },
+          "exit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fallback": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "preferred_profiles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 0
+          }
+        },
+        "required": [
+          "id",
+          "intent",
+          "feature_center",
+          "roles",
+          "heads",
+          "lasers",
+          "architecture",
+          "atmosphere",
+          "specials",
+          "duration_beats",
+          "rare",
+          "entry",
+          "exit",
+          "fallback",
+          "preferred_profiles"
+        ]
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "kind",
+    "schema_version",
+    "revision",
+    "presets"
+  ]
+}

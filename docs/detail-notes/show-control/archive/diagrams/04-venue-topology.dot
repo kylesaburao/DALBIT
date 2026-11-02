@@ -1,0 +1,29 @@
+digraph G {
+ graph [rankdir=TB, bgcolor="#FFFFFF", pad="0.35", nodesep="0.30", ranksep="0.50", fontname="DejaVu Sans", fontsize=18, labelloc=t, labeljust=l];
+ node [shape=box, style="rounded,filled", fillcolor="#F1F5F9", color="#92A4B7", fontname="DejaVu Sans", fontsize=11, margin="0.16,0.12"];
+ edge [color="#526A80", arrowsize=0.7, fontname="DejaVu Sans", fontsize=9];
+label="04  |  Variable cardinality: logical hierarchy versus renderer availability";
+
+ graph [rankdir=TB];
+ venue[label="VenueManifest revision\nComplete logical world",fillcolor="#E1F1EC"];
+ west[label="West bowl region"];
+ floor[label="Field / dance-floor region"];
+ east[label="East bowl region"];
+ venue->west;venue->floor;venue->east;
+ wzone[label="Upper balcony zone"];
+ truss[label="Roof-truss zone"];
+ stage[label="Main-stage zone"];
+ ezone[label="Upper balcony zone"];
+ west->wzone;floor->truss;floor->stage;east->ezone;
+ heads[label="Head clusters\nStable mirror / neighbor groups"];
+ lasers[label="Projector clusters\nDifferent ray counts per unit"];
+ panels[label="Panel / halo domains\nPath, UV or graph coordinates"];
+ atm[label="Atmosphere zones\nDensity graph + jet groups"];
+ truss->heads;stage->lasers;wzone->panels;ezone->panels;stage->atm;
+ rays[label="Ray subchannels\n0..K-1 per projector"];
+ pixels[label="Pixel field samples\nFull detail or proxy sampling"];
+ lasers->rays;panels->pixels;
+ runtime[label="Local renderer handles may stream in/out\nIDs, phases and assignments do NOT change",fillcolor="#FFF0DA"];
+ heads->runtime[style=dashed];rays->runtime[style=dashed];pixels->runtime[style=dashed];atm->runtime[style=dashed];
+
+}

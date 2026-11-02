@@ -1,0 +1,21 @@
+digraph G {
+ graph [rankdir=TB, bgcolor="#FFFFFF", pad="0.35", nodesep="0.30", ranksep="0.50", fontname="DejaVu Sans", fontsize=18, labelloc=t, labeljust=l];
+ node [shape=box, style="rounded,filled", fillcolor="#F1F5F9", color="#92A4B7", fontname="DejaVu Sans", fontsize=11, margin="0.16,0.12"];
+ edge [color="#526A80", arrowsize=0.7, fontname="DejaVu Sans", fontsize=9];
+label="06  |  Join, seek, pause and streaming recovery";
+
+ graph [rankdir=TB];
+ join[label="Join / reconnect"];
+ buffer[label="Subscribe + buffer control revisions"];
+ snap[label="Fetch snapshot\nEpoch / revision / anchors / hashes"];
+ verify[label="Verify bundle + replay newer controls"];
+ sample[label="Evaluate current continuous state\nDo not replay past one-shot events",fillcolor="#E1F1EC"];
+ live[label="Ordinary forward playback\nFire allowed crossings (previous, current]"];
+ join->buffer->snap->verify->sample->live;
+ seek[label="Seek / restart / loop\nNew epoch",fillcolor="#FFF0DA"];
+ pause[label="Pause\nHold song anchor / no repeated events"];
+ stream[label="Renderer streams back\nSame logical ID; dark pose initialization"];
+ live->seek;seek->sample;live->pause;pause->live[label="resume with new anchor"];
+ live->stream[style=dashed];stream->live[style=dashed];
+
+}

@@ -1,0 +1,72 @@
+{
+  "status": "passed",
+  "checks": 25154,
+  "local_markdown_links_checked": 113,
+  "schema_validation": {
+    "available": true,
+    "schemas_checked": 8,
+    "documents_checked": 16,
+    "errors": [],
+    "skipped": []
+  },
+  "semantic_scope": [
+    "unique identities",
+    "zone/fallback acyclicity",
+    "unit rotations",
+    "motion bounds",
+    "beat/curve order",
+    "cue references and coverage",
+    "rare scene count",
+    "draft status",
+    "golden hashes"
+  ],
+  "limitations": [
+    "No production motion feasibility validation",
+    "No Roblox runtime or final-frame accessibility test"
+  ],
+  "venues": [
+    {
+      "id": "venue-arena",
+      "devices": 560,
+      "logical_rays": 496,
+      "logical_pixels": 8192
+    },
+    {
+      "id": "venue-club",
+      "devices": 36,
+      "logical_rays": 18,
+      "logical_pixels": 256
+    },
+    {
+      "id": "venue-empty",
+      "devices": 0,
+      "logical_rays": 0,
+      "logical_pixels": 0
+    },
+    {
+      "id": "venue-irregular",
+      "devices": 15,
+      "logical_rays": 96,
+      "logical_pixels": 0
+    },
+    {
+      "id": "venue-odd-seven",
+      "devices": 8,
+      "logical_rays": 7,
+      "logical_pixels": 0
+    },
+    {
+      "id": "venue-solo",
+      "devices": 1,
+      "logical_rays": 0,
+      "logical_pixels": 0
+    },
+    {
+      "id": "venue-stadium",
+      "devices": 4096,
+      "logical_rays": 2032,
+      "logical_pixels": 65536
+    }
+  ],
+  "failures": []
+}

@@ -1,0 +1,13 @@
+{
+  "kind": "command",
+  "schema_version": 1,
+  "command_id": "cmd-001",
+  "venue_id": "venue-club",
+  "expected_revision": 1,
+  "operation": "set_profile",
+  "effective_boundary": "next_phrase",
+  "lease_seconds": 120,
+  "payload": {
+    "profile": "melodic"
+  }
+}

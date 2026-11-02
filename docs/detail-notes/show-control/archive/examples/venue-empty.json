@@ -1,0 +1,35 @@
+{
+  "kind": "venue",
+  "schema_version": 1,
+  "venue_id": "venue-empty",
+  "revision": 1,
+  "units": "meters_radians_seconds",
+  "synthetic": true,
+  "zones": [
+    {
+      "id": "zone-00",
+      "parent_id": null,
+      "center_m": [
+        0,
+        0,
+        0
+      ],
+      "half_extents_m": [
+        10,
+        6,
+        10
+      ],
+      "topology": "ring"
+    }
+  ],
+  "fixtures": [],
+  "policy": {
+    "palette_hex": [
+      "#FFFFFF",
+      "#8C4DFF",
+      "#E93445"
+    ],
+    "allow_virtual_sparks": false,
+    "maximum_scene_primary_families": 1
+  }
+}
