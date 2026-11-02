@@ -6501,12 +6501,16 @@ Kit.Emotes = {
 	RemoteSolo = "Solo",
 	RemoteStop = "Stop",
 	RemoteSticks = "Sticks",
+	-- SticksGap: seconds a player's glowsticks toggles on are apart at least, and the most often the sticks in their
+	-- hands are put on or taken off as their hotbar Tool goes in and out of the hand (each flip makes or destroys the
+	-- welded stick parts every client sees); the latest state applies once the gap has passed
+	SticksGap = 0.5,
 	-- the wheel's emotes and the food hand (brief 37 answers 22, 87, 88): Emote (client to server: the emote now playing,
 	-- a List slice's key or default emote, or nil when none), so the server sets Kit.Food.Tools.StowFoodAttribute while
 	-- an emote or a dance plays; Cheers (client to server: the wheel picked CheersEmote, the Kit.Profile.Emotes key of
 	-- CHEERS TO ALL; server to client: EmoteNames.Cheers' Glass, the real glass raised through the food's toast, or
-	-- Empty, the client plays the emote as it is). ReportGap: seconds a player's Emote starts, and their Cheers asks,
-	-- are apart at least
+	-- Empty, the client plays the emote as it is). ReportGap: seconds a player's Emote starts, their Cheers asks and their
+	-- Playing reports of a dance are apart at least (a report of no dance always goes through)
 	RemoteEmote = "Emote",
 	RemoteCheers = "Cheers",
 	CheersEmote = "CheersToAll",

@@ -3669,7 +3669,13 @@ player dances, or none; it is Roblox's one equipped tool, so equipping the
 sticks puts a drink away and equipping a drink puts the sticks away. The DANCE
 panel's GLOWSTICKS toggle asks the server (the Sticks RemoteEvent), which
 equips or puts away the same Tool (ClubStickTool.set), so the switch and the
-hotbar drive one state. The sticks stay till the Tool is put away, death or
+hotbar drive one state. The client equips the Tool itself, so the server puts
+the sticks on or takes them off at most once per Kit.Emotes.SticksGap, with the
+Tool's state once that gap has passed, and quick flips end in the real state.
+Each player's dance reports (ReportGap; a report of no dance always goes
+through), toggles on (SticksGap) and the wheel's Emote and Cheers (ReportGap)
+go through one per-player DalbitShared.Limiter in Emotes (EmoteLimits' acts).
+The sticks stay till the Tool is put away, death or
 leaving, and the toggle is lit while the server's Player attribute
 Kit.Emotes.SticksAttribute is true. The crowd's dancers pick them up as a dancing stint starts
 (Kit.ClubLife.StickShare, more in the event, StickClubber times as likely for a
