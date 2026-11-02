@@ -22,7 +22,7 @@
 --       -- to the spot it left. The event ending under it stops it where it is (eventEnded takes over). The outgoing DJ
 --       -- says its set's end line as it steps back (ClubLifeSpeech.setEnd), unless it is the guest DJ (ClubLifeGuest
 --       -- says the guest's at its hand-back). With no DJ at the deck (S.primary past S.djs) it hands nothing, warned
---       -- once; a DJ leaving the booth under it leaves S.primary on whichever DJ holds the deck at its end
+--       -- once; when the incoming DJ leaves the booth during it, the primary stays as it is (warned once)
 --   ClubLifeBooth.leave(booth)
 --       -- S.djs[booth] leaves the booth (B2B.leave): S.primary follows the list; when it was the primary (a lent body
 --       -- the house took back mid-set), the DJ a handover under way is taking the deck to is primary, else Hina, at
@@ -145,12 +145,14 @@ function ClubLifeBooth.handover(to: number)
 			return
 		end
 	end
-	Dj.setRole(inc, PRIMARY)
-	Dj.setRole(out, HYPE)
 	-- by the DJ, not the index: a DJ may have left the booth during the walks (ClubLifeBooth.leave)
 	local at = table.find(S.djs, inc)
 	if at ~= nil then
+		Dj.setRole(inc, PRIMARY)
+		Dj.setRole(out, HYPE)
 		S.primary = at
+	elseif Rules.firstTime(S.warned, N.Warn.IncomingGone) then
+		warn("ClubLifeBooth: the incoming DJ left the booth during a handover; the deck stays with its holder")
 	end
 	ClubLifeBooth.markNext()
 end
