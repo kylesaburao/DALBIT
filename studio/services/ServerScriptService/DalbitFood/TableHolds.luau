@@ -10,20 +10,34 @@
 --       An entry counts when it names its menu item, is not finished and its kind is not in cfg.free (what an item
 --       brings along without being one: a drink's bottle). Entries of one item, kind and owner count as
 --       ceil(n / cfg.per[kind]) items (cfg.per: the entries one item lays, Kit.Food.Table.BanchanPer for banchan;
---       1 when unnamed). `all` is every counted item; `mine` those whose owner is userId.
+--       1 when unnamed). `all` is every counted item; `mine` those whose owner is userId. A gift's entry (gift, with no
+--       owner) is left out: gifts hold no slot of the table's open items (F1-02).
+--   TableHolds.gifts(held, cfg) -> number
+--       the table's unfinished gifts on it: its gift entries (gift, with no owner) as items, counted as `count` counts.
+--   TableHolds.giftsInFlight(tickets, key, prefix) -> number
+--       the gifts on their way to the table `key`: the distinct owners, strings starting with `prefix` (a gift ticket's
+--       owner, FoodNames.GIFT.OwnerPrefix), of the kitchen's tickets ({ owner, key }) at that key; one gift however
+--       many tickets its items split into.
 -- ModuleScript at ServerScriptService.DalbitFood.TableHolds. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/TableHolds.luau in the project folder.
 local TableHolds = {}
 
-export type Held = { item: string?, kind: string?, owner: number?, finished: boolean }
+export type Held = { item: string?, kind: string?, owner: number?, gift: boolean?, finished: boolean }
 export type Cfg = { free: { [string]: boolean }, per: { [string]: number } }
+export type Ticket = { owner: any, key: any }
 
-function TableHolds.count(held: { Held }, userId: number?, cfg: Cfg): (number, number)
+-- whether the entry is a gift's (laid from a gift, no orderer's)
+local function isGift(h: Held): boolean
+	return h.gift == true and h.owner == nil
+end
+
+-- the items of the held entries `wanted` keeps: every item and those whose owner is userId
+local function countItems(held: { Held }, userId: number?, cfg: Cfg, wanted: (Held) -> boolean): (number, number)
 	-- entries per (item, kind, owner), and that group's kind and owner
 	local groups: { [string]: { n: number, kind: string, owner: number? } } = {}
 	for _, h in held do
 		local kind = if h.kind ~= nil then h.kind else ""
-		if h.item ~= nil and not h.finished and cfg.free[kind] ~= true then
+		if h.item ~= nil and not h.finished and cfg.free[kind] ~= true and wanted(h) then
 			local id = h.item .. "\0" .. kind .. "\0" .. tostring(h.owner)
 			local g = groups[id]
 			if g == nil then
@@ -43,6 +57,37 @@ function TableHolds.count(held: { Held }, userId: number?, cfg: Cfg): (number, n
 		end
 	end
 	return mine, all
+end
+
+local function notGift(h: Held): boolean
+	return not isGift(h)
+end
+
+function TableHolds.count(held: { Held }, userId: number?, cfg: Cfg): (number, number)
+	return countItems(held, userId, cfg, notGift)
+end
+
+function TableHolds.gifts(held: { Held }, cfg: Cfg): number
+	local _, all = countItems(held, nil, cfg, isGift)
+	return all
+end
+
+function TableHolds.giftsInFlight(tickets: { Ticket }, key: string, prefix: string): number
+	local owners: { [string]: boolean } = {}
+	local n = 0
+	for _, t in tickets do
+		local owner = t.owner
+		if
+			t.key == key
+			and type(owner) == "string"
+			and string.sub(owner, 1, #prefix) == prefix
+			and owners[owner] == nil
+		then
+			owners[owner] = true
+			n += 1
+		end
+	end
+	return n
 end
 
 return table.freeze(TableHolds)
