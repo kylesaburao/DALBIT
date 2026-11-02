@@ -119,6 +119,6 @@ ClubLifeNames.Change = table.freeze({ New = "new" })
 ClubLifeNames.Cue = table.freeze({ Drop = "drop" })
 ClubLifeNames.Base = keyed({ "Idle" })
 ClubLifeNames.Side = table.freeze({ North = "N" })
-ClubLifeNames.Warn = keyed({ "DropPayload", "NightClock", "StaffSpeech" })
+ClubLifeNames.Warn = keyed({ "DropPayload", "NightClock", "StaffSpeech", "NoDeckHolder", "IncomingGone", "B2BTick" })
 
 return table.freeze(ClubLifeNames)

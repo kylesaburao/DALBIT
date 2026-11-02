@@ -47,7 +47,10 @@
 -- It acts for the job's duration, or cfg.ActTime[kind], finishes the job (a party's job sends the party its event;
 -- a ticket's step is seen finished by Kitchen) and walks back to its post. A walk that fails gives the job back for
 -- another taker, and this worker passes it over for cfg.JobCooldown seconds (when set), so a place it cannot reach
--- does not hold it from the newer jobs; a job gone meanwhile (its party moved on, its ticket dropped, the queue
+-- does not hold it from the newer jobs. Every failed walk counts on the job (job.fails, whoever walked); once it has
+-- cfg.JobGiveUp of them (when set) the job must be reached (Staff.mustReach): the runtime sets its next taker onto the
+-- place when that walk gives up too, as it does a rider off its post's floor, so the job is served, never retried
+-- forever or dropped; a job gone meanwhile (its party moved on, its ticket dropped, the queue
 -- replaced on a new Building) is abandoned on the way or in its act at a table or the lift, which ends then: a gone
 -- Carry's ticket id never reads as one this worker still carries.
 --   AtPost -> ToTable -> Acting -> Returning -> AtPost                 (Order, Bill, Visit)
@@ -69,6 +72,9 @@
 --   Staff.update(s, q, now, cfg)         -- moves a worker on by the queue and its timers; returns { party, event }
 --                                        -- when it finished a party's job (send event to that party), else nil
 --   Staff.handle(s, event, now, q, cfg)  -- Arrived or Failed for the worker's walk; true when the state changed
+--                                        -- (a Failed walk with a job counts on it: job.fails)
+--   Staff.mustReach(job, cfg)            -- true once job has cfg.JobGiveUp failed walks (false without JobGiveUp):
+--                                        -- its walk is set onto its place when it gives up
 --   Staff.goal(s)                        -- where the worker is going: Pickup, Lift, Table, Post, Ride (the
 --                                        -- service car's ride: with a ride-along tray, s.ride its ticket id, to the
 --                                        -- tray's floor; for a ride-along Bill, s.ride nil, to s.job.ride), or nil
@@ -422,6 +428,11 @@ function Staff.update(s: Server, q: any, now: number, cfg: any): { party: any, e
 	return nil
 end
 
+function Staff.mustReach(job: any, cfg: any): boolean
+	local limit = cfg.JobGiveUp
+	return limit ~= nil and job.fails >= limit
+end
+
 function Staff.handle(s: Server, event: string, now: number, q: any, cfg: any): boolean
 	if s.state == STATE.Riding and (event == EVENT.Arrived or event == EVENT.Failed) then
 		-- the ride is over either way (the runtime sets a rider it could not carry onto the floor's landing): it stands
@@ -430,6 +441,9 @@ function Staff.handle(s: Server, event: string, now: number, q: any, cfg: any): 
 		return false
 	end
 	if event == EVENT.Failed and WALKING[s.state] then
+		if s.job ~= nil then
+			s.job.fails += 1
+		end
 		if s.job and cfg.JobCooldown then
 			s.cooldown[s.job] = now + cfg.JobCooldown
 		end

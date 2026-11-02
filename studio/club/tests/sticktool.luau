@@ -1,7 +1,9 @@
 --!strict
 -- Offline tests for the glowsticks Tool's pure parts: ClubStickToolRules (studio/club/ClubStickToolRules.luau: a set
--- call's act, whether the sticks are held), ClubNames' Tool and Module names, and the Kit gear names the Tool carries
--- (Kit.Food.Tools.GearAttribute and GearDance, which the food hotbar's ToolRules.isGear reads). Run from the repo root:
+-- call's act, whether the sticks are held, a flip's step at most once per Kit.Emotes.SticksGap, driven here through
+-- bursts of flips as ClubStickTool's sync and its waiting look use it), ClubNames' Tool and Module names, and the Kit
+-- gear names the Tool carries (Kit.Food.Tools.GearAttribute and GearDance, which the food hotbar's ToolRules.isGear
+-- reads). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/sticktool.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim
 -- (beside this test) loads Kit behind those stubs.
@@ -13,6 +15,8 @@ local Rules = require("../ClubStickToolRules")
 local ClubNames = require("../client/ClubNames")
 
 local ACT = Rules.ACT
+local STEP = Rules.STEP
+local GAP = Kit.Emotes.SticksGap
 
 local passed, failed = 0, {}
 
@@ -70,6 +74,85 @@ test("ACT: three distinct acts, frozen", function()
 	assert(ACT.Equip ~= ACT.Unequip and ACT.Equip ~= ACT.None and ACT.Unequip ~= ACT.None, "acts are distinct")
 end)
 
+test("flip: the state already told does nothing", function()
+	eq((Rules.flip(true, true, 0, GAP / 2, GAP, false)), STEP.None, "on, told on")
+	eq((Rules.flip(false, false, nil, 0, GAP, false)), STEP.None, "off, never told")
+end)
+
+test("flip: the first change and one a gap after the last apply at once", function()
+	eq((Rules.flip(true, false, nil, 0, GAP, false)), STEP.Apply, "never told")
+	eq((Rules.flip(false, true, 10, 10 + GAP, GAP, false)), STEP.Apply, "a gap after")
+end)
+
+test("flip: a change within the gap waits out the rest of it, once", function()
+	local step, wait = Rules.flip(false, true, 10, 10 + GAP / 4, GAP, false)
+	eq(step, STEP.Wait, "within the gap")
+	assert(math.abs(wait - GAP * 3 / 4) < 1e-9, "waits the rest of the gap, got " .. tostring(wait))
+	eq((Rules.flip(false, true, 10, 10 + GAP / 2, GAP, true)), STEP.None, "a look is due already")
+end)
+
+-- ClubStickTool's sync and its waiting look over a list of flips ({ at, want }, in time order): returns the state told
+-- last, how many times it was told, and the times between tells
+local function burst(flips: { { at: number, want: boolean } }): (boolean, number, { number })
+	local told, toldAt, tells, apart = false, nil :: number?, 0, {}
+	local want, due = false, nil :: number?
+	local function look(now: number)
+		local step, wait = Rules.flip(want, told, toldAt, now, GAP, due ~= nil)
+		if step == STEP.Apply then
+			if toldAt ~= nil then
+				table.insert(apart, now - toldAt)
+			end
+			told, toldAt, tells = want, now, tells + 1
+		elseif step == STEP.Wait then
+			due = now + wait
+		end
+	end
+	for _, f in flips do
+		while due ~= nil and due <= f.at do
+			local at = due
+			due = nil
+			look(at)
+		end
+		want = f.want
+		look(f.at)
+	end
+	while due ~= nil do
+		local at = due
+		due = nil
+		look(at)
+	end
+	return told, tells, apart
+end
+
+-- a burst of n flips each `step` seconds apart, starting on
+local function flips(n: number, step: number): { { at: number, want: boolean } }
+	local out = {}
+	for i = 1, n do
+		table.insert(out, { at = (i - 1) * step, want = i % 2 == 1 })
+	end
+	return out
+end
+
+test("flip: a burst ending on ends on, a burst ending off ends off", function()
+	local fast = GAP / 10
+	eq((burst(flips(9, fast))), true, "nine flips, the last on")
+	eq((burst(flips(10, fast))), false, "ten flips, the last off")
+	eq((burst(flips(2, fast))), false, "on then off within the gap")
+end)
+
+test("flip: a burst is told at most once per gap", function()
+	local _, tells, apart = burst(flips(40, GAP / 10))
+	assert(tells >= 2 and tells <= 40, "told a few times, got " .. tells)
+	for _, dt in apart do
+		assert(dt >= GAP - 1e-9, "tells a gap apart at least, got " .. dt)
+	end
+end)
+
+test("flip: flips a gap apart are each told", function()
+	local _, tells = burst(flips(5, GAP))
+	eq(tells, 5, "each of five flips a gap apart")
+end)
+
 test("ClubNames: the Tool's and the module's names", function()
 	assert(table.isfrozen(ClubNames.Tool), "ClubNames.Tool is frozen")
 	assert(table.isfrozen(ClubNames.Module), "ClubNames.Module is frozen")
@@ -80,6 +163,10 @@ end)
 test("Kit: the gear attribute and the DANCE gear value", function()
 	nonEmpty(Kit.Food.Tools.GearAttribute, "Kit.Food.Tools.GearAttribute")
 	nonEmpty(Kit.Food.Tools.GearDance, "Kit.Food.Tools.GearDance")
+end)
+
+test("Kit: the glowsticks' gap is a positive number of seconds", function()
+	assert(type(GAP) == "number" and GAP > 0, "Kit.Emotes.SticksGap is positive")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
