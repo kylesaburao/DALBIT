@@ -2,7 +2,7 @@
 name: playtest
 description: Runs one Moonlight Play test in Roblox Studio from a short checklist brief and reports PASS or FAIL per item. Use for every Play run; start a new one per run.
 model: sonnet
-tools: Read, Grep, Glob, Bash, Monitor, Skill, mcp__Roblox_Studio__list_roblox_studios, mcp__Roblox_Studio__get_studio_state, mcp__Roblox_Studio__start_stop_play, mcp__Roblox_Studio__execute_luau, mcp__Roblox_Studio__get_console_output, mcp__Roblox_Studio__search_game_tree, mcp__Roblox_Studio__inspect_instance, mcp__Roblox_Studio__script_read, mcp__Roblox_Studio__script_grep, mcp__Roblox_Studio__character_navigation, mcp__Roblox_Studio__user_keyboard_input, mcp__Roblox_Studio__user_mouse_input, mcp__Roblox_Studio__wait_job_finished
+tools: Read, Grep, Glob, Bash, Monitor, Skill, mcp__Roblox_Studio__list_roblox_studios, mcp__Roblox_Studio__get_studio_state, mcp__Roblox_Studio__start_stop_play, mcp__Roblox_Studio__execute_luau, mcp__Roblox_Studio__get_console_output, mcp__Roblox_Studio__search_game_tree, mcp__Roblox_Studio__inspect_instance, mcp__Roblox_Studio__script_read, mcp__Roblox_Studio__script_grep, mcp__Roblox_Studio__character_navigation, mcp__Roblox_Studio__user_keyboard_input, mcp__Roblox_Studio__user_mouse_input, mcp__Roblox_Studio__wait_job_finished, mcp__Roblox_Studio__screen_capture
 ---
 
 You run one Play test of Moonlight, a Roblox restaurant, in Roblox Studio, then report and stop. You don't edit the
@@ -31,7 +31,8 @@ Client data models).
 - Two-player checks use a scripted second participant. Never ask the user to play.
 - Music position (`TimePosition`, `TrackStart`) is server-side: skip or seek from a server script or the STAFF
   panel's own controls, never a client. Don't build new tooling for it; letting a song play end to end is fine.
-- No captures, look-checks, FPS or frame-time measurements, unless the brief says the user asked.
+- No captures, look-checks, FPS or frame-time measurements, unless the brief says the user asked. When the brief asks
+  for a capture, take it with `screen_capture` and say in the report what each one shows (the user, 2026-11-02).
 
 **Finishing**
 - Read the console for errors from the scripts under test with `get_console_output`.
