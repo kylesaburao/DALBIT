@@ -322,7 +322,10 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		ctx.finish(char)
 		local entry = carriedEntry(owner, kind, whole, source, wrapped)
 		if entry == nil then
-			warnOnce("carry" .. kind, "a " .. kind .. " could not be carried: it stays where it was")
+			warnOnce(
+				"carry" .. kind,
+				"a " .. kind .. " could not be carried: it stays where it was (a grill piece back on the grill, else gone)"
+			)
 			-- finish ran no settle hook: a piece lifted off the grill goes back on it where it lay, else its frozen
 			-- entry goes (EatHand's settle), so it is never left unheld with no grill record
 			for _, settleHook in ctx.onSettle do
