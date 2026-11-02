@@ -1,24 +1,36 @@
--- Offline test of the MENU's order hook (FoodHooks.install's MenuServer.hooks.onOrder, the module
--- studio/services/ServerScriptService/DalbitFood/FoodHooks.luau): it returns true only when the kitchen took a ticket,
--- and false, with the player told why (FoodNotice.REASON), when no kitchen runs (NoKitchen) or none was taken
--- (NotServed). MenuServer answers the panel with it, so a basket the kitchen never took goes back. The runtime's parts
--- are the test's own stand-ins. Run from the repo root:
+--!strict
+-- Offline test of the MENU's hooks (FoodHooks.install's MenuServer.hooks, the module
+-- studio/services/ServerScriptService/DalbitFood/FoodHooks.luau):
+--   onOrder returns true only when the kitchen took a ticket, and false, with the player told why (FoodNotice.REASON),
+--     when no kitchen runs (NoKitchen) or none was taken (NotServed). MenuServer answers the panel with it, so a basket
+--     the kitchen never took goes back.
+--   An order taken on a checked meal reopens it (checked and billed cleared, its orders sent again), so the next CHECK
+--     bills again; Setting.ordered runs only for an order the kitchen took, so a refused one leaves a checked place
+--     released.
+--   A diner standing away from their held place orders with the place's seat, and the place counts as a diner for the
+--     table's open-items cap (FoodMeals.openAt's seated, the hooks' openOf), a seated owner once.
+-- The runtime's parts are the test's own stand-ins. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/food_hooks.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local FoodHooks = require("../FoodHooks")
+local FoodMeals = require("../FoodMeals")
 local FoodNotice = require("../FoodNotice")
+local FoodState = require("../FoodState")
 
--- the module's warnings go to a list (the luau CLI has no warn)
+-- the modules' warnings go to a list (the luau CLI has no warn)
 local said: { string } = {}
-getfenv(FoodHooks.new).warn = function(why: string)
+local function sayTo(why: string)
 	table.insert(said, why)
 end
+getfenv(FoodHooks.new).warn = sayTo
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
 
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(function()
+		fn()
+	end)
 	if ok then
 		passed += 1
 		print("ok    " .. name)
@@ -28,7 +40,7 @@ local function test(name: string, fn: () -> ())
 	end
 end
 
-local function eq(actual, expected, what: string?)
+local function eq(actual: any, expected: any, what: string?)
 	if actual ~= expected then
 		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
 	end
@@ -36,74 +48,298 @@ end
 
 local PLAYER = { Name = "Diner", UserId = 1 }
 local KEY = "t1"
+local OTHER = "t2"
+local SEAT = { Name = "Seat" }
+local CLASS = { Assigned = "Assigned", Open = "Open" }
+local CAP_DINERS = 1
 
--- the hooks installed over stand-ins: `order` is FoodBus.order (nil: no kitchen running); returns the hooks and the
--- reasons the player was told
-local function installed(order: ((any) -> any)?): (any, { string })
-	local told: { string } = {}
-	local MenuServer = { hooks = {} }
+-- the stand-ins' options: order is FoodBus.order (nil: no kitchen running); seatOf is the player's (key, seat);
+-- placeOf is Setting.placeOf (the player's place: key, seat); occupied lists the table's taken seats; bill is
+-- FoodBus.bill; players are the server's players (FoodMeals' Players)
+type Options = {
+	order: ((any) -> any)?,
+	seatOf: (any) -> (string?, any),
+	placeOf: (any) -> (string?, any),
+	occupied: { any },
+	bill: ((any) -> boolean)?,
+	players: { any },
+}
+
+-- what the stand-ins record: the reasons the player was told, Setting's ordered and release calls
+type Seen = { told: { string }, ordered: number, released: number }
+
+local function seatedAt(key: string?, seat: any): (any) -> (string?, any)
+	return function()
+		return key, seat
+	end
+end
+
+local function options(): Options
+	return {
+		order = function()
+			return { {} }
+		end,
+		seatOf = seatedAt(KEY, SEAT),
+		placeOf = seatedAt(KEY, SEAT),
+		occupied = { SEAT },
+		bill = nil,
+		players = { PLAYER },
+	}
+end
+
+-- FoodMeals' Roblox services and Instance.new, as stand-ins
+local function stubMeals(o: Options)
+	local services = {
+		Players = {
+			GetPlayers = function()
+				return o.players
+			end,
+		},
+		ServerStorage = {},
+	}
+	local env = getfenv(FoodMeals.new)
+	env.game = {
+		GetService = function(_self: any, name: string)
+			return services[name]
+		end,
+	}
+	env.Instance = {
+		new = function()
+			return {}
+		end,
+	}
+	env.warn = sayTo
+end
+
+-- the hooks installed over stand-ins, with the real FoodMeals as their meals (openOf); returns the hooks, the shared
+-- state and what the stand-ins saw
+local function installed(o: Options): (any, FoodState.State, Seen)
+	local seen: Seen = { told = {}, ordered = 0, released = 0 }
+	local MenuServer = { hooks = {} :: any }
+	local Kit = {
+		Food = {
+			Table = { Class = CLASS, SpillEvent = "Spill" },
+			Menu = {},
+			Open = { CapDiners = CAP_DINERS },
+			Detail = { Attr = {} },
+			Models = { Levels = {} },
+			Tools = { ToolAttr = {} },
+			Eat = {},
+		},
+	}
 	local m = {
-		Kit = { Food = { Table = {}, Menu = {} } },
+		Kit = Kit,
 		Tables = {
 			mayOrder = function()
 				return true
 			end,
+			classOf = function()
+				return CLASS.Assigned
+			end,
 		},
-		Setting = {},
+		Setting = {
+			ordered = function()
+				seen.ordered += 1
+			end,
+			release = function()
+				seen.released += 1
+			end,
+			placeOf = o.placeOf,
+		},
 		FoodRules = {
 			classes = function(basket)
 				return basket
 			end,
 		},
 		MenuServer = MenuServer,
-		FoodBus = { order = order },
+		FoodBus = { order = o.order, bill = o.bill },
+		TableItems = {
+			entries = function()
+				return {}
+			end,
+		},
 		notice = {
 			tell = function(_player, reason: string): boolean
-				table.insert(told, reason)
+				table.insert(seen.told, reason)
 				return true
 			end,
 		},
 	}
 	local world = {
-		seatOf = function()
-			return KEY, nil
-		end,
+		seatOf = o.seatOf,
 		menuItems = {},
+		occupiedSeats = function(key: string)
+			return if key == KEY then o.occupied else {}
+		end,
+		tablesRoot = {
+			FindFirstChild = function()
+				return nil
+			end,
+		},
+		mealEvent = {
+			Parent = {
+				FindFirstChild = function()
+					return nil
+				end,
+			},
+		},
 	}
 	local tablets = {
 		placeOf = function()
 			return "Grill"
 		end,
 	}
-	FoodHooks.new(m, world, {} :: any, {}, {}, tablets).install()
-	return MenuServer.hooks, told
+	local lay = {
+		clearFinished = function() end,
+	}
+	local st = FoodState.new()
+	stubMeals(o)
+	local meals = FoodMeals.new(m, world, st)
+	FoodHooks.new(m, world, st, lay, meals, tablets).install()
+	return MenuServer.hooks, st, seen
 end
 
--- ---------------------------------------------------------------- tests
+-- ---------------------------------------------------------------- tests: the kitchen's answer
 test("an order the kitchen takes: true, nothing told", function()
-	local hooks, told = installed(function()
-		return { {} }
-	end)
+	local hooks, _, seen = installed(options())
 	eq(hooks.onOrder(PLAYER, KEY, { a = 1 }), true, "taken")
-	eq(#told, 0, "nothing told")
+	eq(#seen.told, 0, "nothing told")
 end)
 
 test("no kitchen running: false, NoKitchen told", function()
 	table.clear(said)
-	local hooks, told = installed(nil)
+	local o = options()
+	o.order = nil
+	local hooks, _, seen = installed(o)
 	eq(hooks.onOrder(PLAYER, KEY, { a = 1 }), false, "not taken")
-	eq(told[1], FoodNotice.REASON.NoKitchen, "told NoKitchen")
+	eq(seen.told[1], FoodNotice.REASON.NoKitchen, "told NoKitchen")
 	eq(#said, 1, "warned once")
 end)
 
 test("no ticket taken: false, NotServed told", function()
 	table.clear(said)
-	local hooks, told = installed(function()
+	local o = options()
+	o.order = function()
 		return nil
-	end)
+	end
+	local hooks, _, seen = installed(o)
 	eq(hooks.onOrder(PLAYER, KEY, { a = 1 }), false, "not taken")
-	eq(told[1], FoodNotice.REASON.NotServed, "told NotServed")
+	eq(seen.told[1], FoodNotice.REASON.NotServed, "told NotServed")
 	eq(#said, 1, "warned once")
+end)
+
+-- ---------------------------------------------------------------- tests: ordering after CHECK (F1-09)
+test("order, CHECK, order again: the meal reopens and the next CHECK bills again", function()
+	local bills = 0
+	local o = options()
+	o.bill = function(): boolean
+		bills += 1
+		return true
+	end
+	local hooks, st, seen = installed(o)
+	local meal = FoodState.newMeal(KEY, 0)
+	st.meals[PLAYER] = meal
+	eq(hooks.onOrder(PLAYER, KEY, { a = 1 }), true, "first order taken")
+	hooks.onCheck(PLAYER, KEY)
+	eq(meal.checked, true, "checked")
+	eq(meal.billed, true, "billed")
+	eq(bills, 1, "one bill")
+	eq(seen.released, 1, "the place released")
+	meal.sent = "shown"
+	eq(hooks.onOrder(PLAYER, KEY, { a = 1 }), true, "second order taken")
+	eq(meal.checked, false, "not checked after the new order")
+	eq(meal.billed, false, "not billed after the new order")
+	eq(meal.sent, nil, "its orders go out again")
+	hooks.onCheck(PLAYER, KEY)
+	eq(meal.checked, true, "checked again")
+	eq(bills, 2, "a second bill")
+	eq(seen.released, 2, "the place released again")
+end)
+
+test("a refused order after CHECK: the meal stays checked and the place released", function()
+	local o = options()
+	local taken = true
+	o.order = function()
+		return if taken then { {} } else nil
+	end
+	o.bill = function(): boolean
+		return true
+	end
+	local hooks, st, seen = installed(o)
+	local meal = FoodState.newMeal(KEY, 0)
+	st.meals[PLAYER] = meal
+	eq(hooks.onOrder(PLAYER, KEY, { a = 1 }), true, "first order taken")
+	eq(seen.ordered, 1, "the taken order holds the place")
+	hooks.onCheck(PLAYER, KEY)
+	taken = false
+	eq(hooks.onOrder(PLAYER, KEY, { a = 1 }), false, "refused")
+	eq(seen.ordered, 1, "a refused order holds no place")
+	eq(meal.checked, true, "still checked")
+	eq(meal.billed, true, "still billed")
+end)
+
+-- ---------------------------------------------------------------- tests: a standing diner at their place (F1-08)
+test("a standing diner orders at their held place: the place's seat goes to the kitchen", function()
+	local sent: any = nil
+	local o = options()
+	o.order = function(request: any)
+		sent = request
+		return { {} }
+	end
+	o.seatOf = seatedAt(nil, nil)
+	o.occupied = {}
+	local hooks, _, seen = installed(o)
+	eq(hooks.onOrder(PLAYER, KEY, { a = 1 }), true, "taken")
+	eq(#seen.told, 0, "nothing told")
+	eq(sent.seat, SEAT, "the place's seat")
+end)
+
+test("a diner sitting in another table's chair orders at their held place (KEEP): the place's seat", function()
+	local sent: any = nil
+	local o = options()
+	o.order = function(request: any)
+		sent = request
+		return { {} }
+	end
+	o.seatOf = seatedAt(OTHER, { Name = "Elsewhere" })
+	local hooks = installed(o)
+	eq(hooks.onOrder(PLAYER, KEY, { a = 1 }), true, "taken")
+	eq(sent.seat, SEAT, "the place's seat")
+end)
+
+test("a standing diner's held place counts as a diner for the table's cap", function()
+	local o = options()
+	o.seatOf = seatedAt(nil, nil)
+	o.occupied = {}
+	local hooks = installed(o)
+	eq(hooks.openOf(PLAYER, KEY).seated, 1, "the held place is a diner")
+end)
+
+test("a seated owner of a place there counts once", function()
+	local hooks = installed(options())
+	eq(hooks.openOf(PLAYER, KEY).seated, 1, "one diner")
+end)
+
+test("a standing diner beside another seated diner: two", function()
+	local friend = { Name = "Friend", UserId = 2 }
+	local friendSeat = { Name = "FriendSeat" }
+	local o = options()
+	o.players = { PLAYER, friend }
+	o.seatOf = function(player: any)
+		if player == friend then
+			return KEY, friendSeat
+		end
+		return nil, nil
+	end
+	o.placeOf = function(player: any)
+		if player == friend then
+			return KEY, friendSeat
+		end
+		return KEY, SEAT
+	end
+	o.occupied = { friendSeat }
+	local hooks = installed(o)
+	eq(hooks.openOf(PLAYER, KEY).seated, 2, "two diners")
 end)
 
 -- ---------------------------------------------------------------- totals
