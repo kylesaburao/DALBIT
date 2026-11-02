@@ -11,8 +11,10 @@
 -- Kit.Food.Eat.HeldName (EatHeldModel.toolModel, or a given drink's own builder), utensil parts marked
 -- Kit.Food.Tools.UtensilAttribute. Equipped, the copy is welded at the hand where it is (EatHeldModel.gripModel), so
 -- others see it in hand (answer 46). Each Tool's Equipped and Unequipped call the hooks ToolServer sets, an Unequipped
--- with its owner's character; a Tool destroyed calls the Unequipped hook too, so a Tool gone while out (with no
--- Unequipped reaching a Player) never leaves its item held; their connections go with the Tool.
+-- with its owner's character, at most once per Kit.Food.Tools.Gaps.Equip per Tool (ToolFlip: a flip inside the gap
+-- waits it out, then the Tool's state then applies, so a burst ends in its real state); a Tool destroyed calls the
+-- Unequipped hook at once, so a Tool gone while out (with no Unequipped reaching a Player) never leaves its item held;
+-- their connections and any wait go with the Tool.
 --   The hold pose (answers 94, 130, 82): Kit.Food.Tools.Anims' Hold (HoldLeft for a LEFT-HANDED player,
 -- Kit.Food.Hand.LeftHandedAttr) from Kit.Npc.Anim at Kit.Food.Tools.HoldPriority, looped while a tool is out; an id not
 -- uploaded yet is skipped, warned once. Its track is found by its id among the Animator's playing tracks (no Luau table
@@ -31,7 +33,7 @@
 --       ToolRules.sipsFor), or for a bottle's tool (ToolRules.isBottle) the swigs a full bottle gives (ToolRules.swigsFor
 --       on Kit.Food.Pour.BottleShots and SwigShots)
 -- Values: Kit.Food.Tools (ToolAttr, UtensilAttribute, EmptyTag, SpotKeyAttribute, StowFoodAttribute, Anims,
--- HoldPriority, BurntAttribute, WaterSips), Kit.Food.Eat.Sips, Kit.Food.Pour (WaterItem, BottleShots, SwigShots),
+-- HoldPriority, BurntAttribute, WaterSips, Gaps.Equip), Kit.Food.Eat.Sips, Kit.Food.Pour (WaterItem, BottleShots, SwigShots),
 -- Kit.Food.Grill, Kit.Food.Eat (HeldName, TablesFolder, WorkspaceFolder), Kit.Food.Detail.Attr.Fill, Kit.Npc.Anim,
 -- Kit.Food.Hand.LeftHandedAttr.
 -- ModuleScript at ServerScriptService.DalbitFood.ToolWorld. Mirror of
@@ -41,6 +43,7 @@ local Players = game:GetService("Players")
 
 local CarriedItems = require("./CarriedItems")
 local PourRules = require("./PourRules")
+local ToolFlip = require("./ToolFlip")
 local ToolStore = require("./ToolStore")
 
 type KitT = typeof(require(game.ServerStorage.DalbitBuild.Kit))
@@ -341,10 +344,15 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 		return true
 	end
 
-	-- the Tool's Equipped and Unequipped, to ToolServer's hooks; gone with the Tool. Unequipped and Destroying reach the
-	-- unequipped hook with the owner's character (the Tool may have no Player ancestor by then); for a Tool the tools
-	-- let go of first (eaten, put back, dropped) the hook finds no carried item and does nothing
+	-- the Tool's Equipped and Unequipped, to ToolServer's hooks, at most once per T.Gaps.Equip (ToolFlip: the client
+	-- equips at any rate, and each flip applied welds or unwelds the held copy); a flip inside the gap waits out the rest
+	-- of it, then the Tool's state then applies. Destroying reaches the unequipped hook at once and ends any wait. The
+	-- unequipped hook gets the owner's character (the Tool may have no Player ancestor by then); for a Tool the tools let
+	-- go of first (eaten, put back, dropped) the hook finds no carried item and does nothing. Gone with the Tool
 	local function watch(tool: Tool, owner: Player)
+		-- told: the state last applied, at toldAt (os.clock; nil before the first); waiting: the look due once the gap
+		-- has passed
+		local rec = { told = false, toldAt = nil :: number?, waiting = nil :: thread? }
 		local function unequipped()
 			local char = owner.Character
 			local fn = hooks.unequipped
@@ -352,16 +360,43 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 				fn(char, tool)
 			end
 		end
-		local scope = m.Scope.new()
-		scope:add(tool.Equipped:Connect(function()
+		local function equipped()
 			local char = tool.Parent
 			local fn = hooks.equipped
-			if fn ~= nil and char ~= nil and char:IsA(ROBLOX.Model) then
-				fn(char :: Model, tool)
+			if fn == nil or char == nil or not char:IsA(ROBLOX.Model) then
+				warnOnce("noEquipHook", "a Tool's equip found no hook or no character: its copy is not in hand")
+				return
 			end
-		end))
-		scope:add(tool.Unequipped:Connect(unequipped))
+			fn(char :: Model, tool)
+		end
+		local function sync()
+			local char = tool.Parent
+			local want = char ~= nil and char == owner.Character
+			local now = os.clock()
+			local step, wait = ToolFlip.flip(want, rec.told, rec.toldAt, now, T.Gaps.Equip, rec.waiting ~= nil)
+			if step == ToolFlip.STEP.Apply then
+				rec.told, rec.toldAt = want, now
+				if want then
+					equipped()
+				else
+					unequipped()
+				end
+			elseif step == ToolFlip.STEP.Wait then
+				rec.waiting = task.delay(wait, function()
+					rec.waiting = nil
+					sync()
+				end)
+			end
+		end
+		local scope = m.Scope.new()
+		scope:add(tool.Equipped:Connect(sync))
+		scope:add(tool.Unequipped:Connect(sync))
 		scope:add(tool.Destroying:Connect(function()
+			local waiting = rec.waiting
+			if waiting ~= nil then
+				rec.waiting = nil
+				task.cancel(waiting)
+			end
 			unequipped()
 			local f: RBXScriptConnection? = follows[tool]
 			if f ~= nil then

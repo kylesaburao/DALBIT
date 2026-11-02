@@ -11106,7 +11106,7 @@ Kit.Food.Hand = {
 		Eat = Kit.Food.Eat.Gaps.bite,
 		Feed = Kit.Food.Eat.Gaps.bite,
 		PourBegin = 0.5,
-		PourEnd = 0,
+		-- PourEnd: one fill tick (Kit.Food.Pour.Tick), set below Kit.Food.Pour
 		Cut = 0.3,
 		Dip = 0.4,
 		Swig = Kit.Food.Eat.Gaps.sip,
@@ -11177,6 +11177,11 @@ Kit.Food.Pour = {
 	SpillKind = "Spill",
 	WarnGap = 30, -- seconds between repeats of one warning
 }
+-- the hand's PourEnd gap: one fill tick. Two real PourEnds have a release, a press (its PourBegin held PourBegin's gap
+-- after the last) and a release between them, so only a pour held past PourBegin's gap less a tick, then a second
+-- press and release inside one tick, meets it; a PourEnd refused there leaves that pour running to its own end
+-- (PourRules.endsAt: full plus SpillAfter, or the bottle dry)
+Kit.Food.Hand.Gaps.PourEnd = Kit.Food.Pour.Tick
 -- the drinks acts' rate gaps (Interact.limiter on Kit.Food.Eat.Gaps; EatDrinks' PourRules.ACT names): the hand's
 Kit.Food.Eat.Gaps.pourBegin = Kit.Food.Hand.Gaps.PourBegin
 Kit.Food.Eat.Gaps.pourEnd = Kit.Food.Hand.Gaps.PourEnd
@@ -11922,7 +11927,8 @@ Kit.Food.Tools = table.freeze({
 	}),
 	ReissueWait = 10, -- seconds a respawned player's Backpack is waited for before the carried items' Tools go in (warned)
 	-- the least seconds between two of a player's acts on Remotes.Tools, by ToolNames.ACT: a flood guard only, the pace
-	-- of bites and sips is Kit.Food.Eat.Gaps' (answer 25)
+	-- of bites and sips is Kit.Food.Eat.Gaps' (answer 25). Equip is also the least seconds between two of one Tool's
+	-- equip flips the server applies (ToolWorld.watch, ToolFlip)
 	Gaps = table.freeze({
 		Use = Kit.Food.Hand.Gaps.Pick,
 		PutBack = Kit.Food.Hand.Gaps.Place,
