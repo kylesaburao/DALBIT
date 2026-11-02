@@ -25,11 +25,12 @@ from build_mock_test import entries, long_string  # noqa: E402
 # FoodActRules, which FoodRecipes requires);
 # the setting's recipes (SettingRecipes on SettingModels) and Eat's recipe names (EatNames), which every recipe the hand
 # lays or reads must be one of; and what the hand takes off each laid dish (HandRules.lift, ToolRules.laysAs, with
-# ToolNames and Interact, which ToolRules requires) and the entry a portion is carried as (EatHandWorld.laidAttrs)
+# ToolNames and Interact, which ToolRules requires) and the entry a portion is carried as (EatHandWorld.laidAttrs); and
+# where the tablet's screen draws on its Screen part (TabletLayout)
 EXTRA = [("services", "ReplicatedStorage", "DalbitFood", name + ".luau")
          for name in ("MenuData", "FoodRecipes", "TableItems", "TableDetail", "Grill", "GrillPiece", "GrillCuts",
                       "GrillFlare", "GrillGrate", "GrillChef", "Spots", "Hand", "FoodActRules", "SettingRecipes",
-                      "SettingModels", "HandRules", "ToolRules", "ToolNames", "Interact")] + [
+                      "SettingModels", "HandRules", "ToolRules", "ToolNames", "Interact", "TabletLayout")] + [
     ("services", "ServerScriptService", "DalbitFood", name + ".luau")
     for name in ("FoodRules", "EatNames", "EatHandWorld")]
 

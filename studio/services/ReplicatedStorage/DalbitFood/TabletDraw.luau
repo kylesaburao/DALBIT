@@ -1,9 +1,12 @@
 --!strict
 -- Draws the table tablet's screen (brief 36 panel 12 and answer 18) on this client: TabletScreen.content placed by
 -- TabletLayout across the landscape screen, on a SurfaceGui of this client's own on the tablet's lit Screen part (its
--- Top face). A brass frame rings the screen FrameInset in (Kit.Food.Tablet.FrameColor, Kit.Display.RingWidth thick,
--- FrameRadius round). In-world, so every text is HudText's in the world face (HudText.Face.World: LabelFont), and the
--- sizes are the spacing system's px at the screen's own pixels per stud (TabletLayout.pixelsPerStud over the measured
+-- Top face). A Top face's canvas runs its width along the part's local Z (the screen's short side), so everything is
+-- drawn in one root Frame the layout's size, centred on the canvas and turned a quarter (TabletLayout.topFace): the
+-- layout lies along the screen's long side (local X), its top up the slab (local -Z), filling the face. A brass frame
+-- rings the screen FrameInset in (Kit.Food.Tablet.FrameColor, Kit.Display.RingWidth thick, FrameRadius round).
+-- In-world, so every text is HudText's in the world face (HudText.Face.World: LabelFont), and the sizes are the spacing
+-- system's px at the screen's own pixels per stud (TabletLayout.pixelsPerStud over the measured
 -- words: every tablet's text one size); the figure is HudText's Title size scaled to FigureSize. The header row's wordmark stands at its left and TABLE n at its right, quiet; MENU is a lit button
 -- (HudChips' lit row action, RowActionWidth wide, its label in the world face; a drawing only, not clickable: the
 -- tablet's prompt opens the MENU panel); the hint and the order line are quiet (the line cut at its end when it is
@@ -53,8 +56,9 @@ export type Drawn = { show: (TabletScreen.Content) -> (), destroy: () -> () }
 
 local PART = TabletLayout.PART
 local Role, Size = HudText.Role, HudText.Size
-local CONTENT_NAME, FRAME_NAME = "Content", "Frame"
+local CONTENT_NAME, FRAME_NAME, ROOT_NAME = "Content", "Frame", "Root"
 local CLEAR = 1
+local CENTRE = Vector2.new(0.5, 0.5)
 
 -- a world text's width at a HudText size, scaled by `scale` (the figure's FigureSize over TitleTextSize)
 local function measure(text: string, size: string, scale: number?): number
@@ -63,19 +67,7 @@ end
 
 function TabletDraw.sizes(kit: any, deps: Deps): Fit
 	local T, D = kit.Food.Tablet, kit.Display
-	local S: TabletLayout.Sizes = {
-		frameInset = T.FrameInset,
-		edge = T.FrameInset + D.RingWidth + T.FramePadding,
-		headerH = D.LabelHeight,
-		gap = T.Gap,
-		glyph = if deps.icon ~= nil then deps.glyphSize else nil,
-		buttonW = D.RowActionWidth,
-		buttonH = D.ChipHeight,
-		hintH = D.LabelHeight,
-		messageH = T.MessageHeight,
-		subH = D.LabelHeight,
-		figureH = T.FigureHeight,
-	}
+	local S = TabletLayout.sizes(T, D, if deps.icon ~= nil then deps.glyphSize else nil)
 	-- the words every screen shows whatever the order: the order line is cut to the block instead
 	local widest = math.max(
 		D.RowActionWidth,
@@ -133,7 +125,18 @@ function TabletDraw.new(screen: BasePart, parent: Instance, kit: any, deps: Deps
 	gui.ResetOnSpawn = false
 	gui.Adornee = screen
 	gui.Parent = parent
-	frameRing(gui, TabletLayout.place({}, w, h, S).frame, kit)
+	-- the landscape layout's root, turned onto the Top face's canvas
+	local face = TabletLayout.topFace(w, h)
+	local root = Instance.new("Frame")
+	root.Name = ROOT_NAME
+	root.BackgroundTransparency = CLEAR
+	root.BorderSizePixel = 0
+	root.AnchorPoint = CENTRE
+	root.Position = UDim2.fromOffset(face.cx, face.cy)
+	root.Size = UDim2.fromOffset(face.w, face.h)
+	root.Rotation = face.rotation
+	root.Parent = gui
+	frameRing(root, TabletLayout.place({}, w, h, S).frame, kit)
 	local warned = false
 	local content: Frame? = nil
 
@@ -211,7 +214,7 @@ function TabletDraw.new(screen: BasePart, parent: Instance, kit: any, deps: Deps
 		for _, box in placed.boxes do
 			part(frame(into, box), box, c)
 		end
-		into.Parent = gui
+		into.Parent = root
 		content = into
 		rows(screen, kit, true)
 	end
