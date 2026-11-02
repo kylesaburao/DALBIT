@@ -2258,3 +2258,18 @@ The user's answers are in `docs/prompts/37-food-tools.md` (answers 137 to 146).
     Plated looks are the jjigae's `Kit.Finish.Stew` cubes and the gyeran jjim's Ceramic-toward-Brass blend, with no
     Finish or Palette change; `Kit.Food.Table.SeatTop.Fine` = Step / 4; `Kit.Food.Eat.Portions.Dish.Stew` =
     `Kit.Food.Stew.Spoonfuls`.
+
+## External review picks: rate limits on remotes (2026-11-01, b2)
+
+The user's pick from the external review (`docs/reviews/2026-11-01-external-review/PICKS.md`): the shared limiter
+(`DalbitShared.Limiter`) on every client-to-server remote.
+
+1. F6-04, GustRequest: the user picked corroboration plus the limiter ("Only real updrafts"). The server plays a Direct
+   gust only after its own scan saw that player out past an edge's guard and then on that edge's set-down row, within
+   `Kit.Updraft.SetDownWindow`; one gust per set-down. The request also goes through the shared limiter
+   (`Kit.Updraft.GustRequestGap`). This replaces b30-16's "a request can't replay it", which only spaced gusts out.
+2. The director's call within the pick: F9-13 (the staff panel's request is limited, length-capped and staff-checked
+   before any parse), and Emote and Cheers fold onto the shared limiter. SettingsChange keeps its own queue, since it
+   coalesces the latest change rather than dropping.
+3. Food remotes go to their owners on the same limiter: X15-01's food Tool equips and F1-47 (PourEnd) to b1, F1-22
+   (SWITCH) to b3.
