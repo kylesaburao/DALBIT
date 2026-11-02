@@ -167,7 +167,10 @@ local Queue = require(model:WaitForChild(ART.QueueModule)) :: QueueT
 local sync = ReplicatedStorage:WaitForChild(N.Inst.SkySync)
 local sun = read(sync).Sun
 local hours = SkyLit(sun)
-local DAY_LENGTH = number(sun.day) -- hours in the sky's day
+local DAY_LENGTH = sun.day -- hours in the sky's day
+if type(DAY_LENGTH) ~= "number" then
+	error("SkyCeilingGlow: SkySync's Sun has no day length")
+end
 local WAKE = ART.WakeAt
 local NIGHT_H = (hours.mirror(WAKE) - WAKE) % DAY_LENGTH -- the night's length in hours, WakeAt to its mirror
 local STEP = ART.Recolour / RGB_STEPS
