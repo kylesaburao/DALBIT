@@ -10,6 +10,8 @@ local Kit = require("./kit_arg").load(...)
 local SkyGardenPlan = require("../../context/SkyGardenPlan")
 local Rules = require("../client/UpdraftRules")
 local Names = require("../client/UpdraftNames")
+local Limiter = require("../../services/ReplicatedStorage/DalbitShared/Limiter")
+local SayOnce = require("../../services/ReplicatedStorage/DalbitShared/SayOnce")
 
 local Plan = Kit.Plan
 local K = Kit.Updraft
@@ -111,8 +113,11 @@ test("the Sky Garden: the guard ring's centre line, the deck a step on the sides
 	for _, e in { deck, sgSouth, sgEast, byName.SkyGardenNorth } do
 		near(e.guardTop, SkyGardenPlan.Z + g.top, e.name .. " guard top")
 		near(e.ceil, SkyGardenPlan.CEIL, e.name .. " ceil")
-		near(e.line + e.out * e.slab, if e.out < 0 then g.rect[if e.axis == "x" then 2 else 1] else g.rect[if e.axis == "x" then 4 else 3],
-			e.name .. " slab edge on the rect")
+		near(
+			e.line + e.out * e.slab,
+			if e.out < 0 then g.rect[if e.axis == "x" then 2 else 1] else g.rect[if e.axis == "x" then 4 else 3],
+			e.name .. " slab edge on the rect"
+		)
 	end
 end)
 
@@ -210,9 +215,18 @@ test("the net: under the floor by NetDepth, Net within GustReach, Direct beyond"
 end)
 
 test("never inside the plate, never the street, never a dead edge", function()
-	for _, p in { { 68, 138, Plan.Z_MAIN + ROOT_UP }, { 82, 100, Plan.Z_LOWER + ROOT_UP }, { 170, 120, -500 },
-		{ 1, 1, Plan.Z_LOWER + ROOT_UP }, { 239, 239, SkyGardenPlan.Z + ROOT_UP } } do
+	for _, p in
+		{
+			{ 68, 138, Plan.Z_MAIN + ROOT_UP },
+			{ 82, 100, Plan.Z_LOWER + ROOT_UP },
+			{ 170, 120, -500 },
+			{ 1, 1, Plan.Z_LOWER + ROOT_UP },
+			{ 239, 239, SkyGardenPlan.Z + ROOT_UP },
+		}
+	do
 		truthy(not zone(p[1], p[2], p[3]), "a zone inside the plate at " .. table.concat(p, ","))
+		local out = Rules.pastGuard(edges, K, p[1], p[2], p[3], NET_BOTTOM, ROOT_UP)
+		truthy(not out, "out past a guard inside the plate at " .. table.concat(p, ","))
 	end
 	-- the street's players: their feet never over the highest head the street reaches (a body tall prop on the deck,
 	-- jumping, puts the feet there); a body whose feet are over it, out there, is netted
@@ -289,9 +303,17 @@ local function run(label: string, e, a0: number, o0: number, h0: number, va: num
 	near(h, path.rh + ROOT_UP + K.SetDrop, label .. " ends just over standing")
 	near(path.rh, Rules.floorAt(e, K, a), label .. " on the floor there")
 	near(va1 + vo1 + vh1, 0, label .. " ends at rest", 1e-9)
-	print(string.format("      %-34s peak out %.2f past the line, root %.2f (feet %.2f) over the floor, %.2f s%s",
-		label, peakO, peakH, peakH - ROOT_UP, path.duration,
-		if minClear < math.huge then string.format(", feet %.2f over a piece at least", minClear) else ""))
+	print(
+		string.format(
+			"      %-34s peak out %.2f past the line, root %.2f (feet %.2f) over the floor, %.2f s%s",
+			label,
+			peakO,
+			peakH,
+			peakH - ROOT_UP,
+			path.duration,
+			if minClear < math.huge then string.format(", feet %.2f over a piece at least", minClear) else ""
+		)
+	)
 	return peakO, peakH, path.duration
 end
 
@@ -349,18 +371,21 @@ test("the net's gust: up from under the floor, off the slab's edge, set down", f
 	run("net gust, portal south", e, 170, trigger(e) + 3, -K.NetDepth - 20, 0, 5, -90, "Net")
 end)
 
-test("the pieces by the edges: the portal's telescopes and the deck's telescopes and plates, not the loungers", function()
-	local function count(e)
-		return #e.pieces
+test(
+	"the pieces by the edges: the portal's telescopes and the deck's telescopes and plates, not the loungers",
+	function()
+		local function count(e)
+			return #e.pieces
+		end
+		near(count(south), 2, "the south end's telescopes")
+		near(count(north), 2, "the north end's telescopes")
+		near(count(deck), #SkyGardenPlan.SCOPES + #SkyGardenPlan.PLATES, "the deck's telescopes and plates")
+		near(count(sgEast), 0, "nothing by the east side")
+		for _, e in { south, north } do
+			truthy(e.clearTop > e.guardTop, e.name .. ": a telescope stands over the guard's top")
+		end
 	end
-	near(count(south), 2, "the south end's telescopes")
-	near(count(north), 2, "the north end's telescopes")
-	near(count(deck), #SkyGardenPlan.SCOPES + #SkyGardenPlan.PLATES, "the deck's telescopes and plates")
-	near(count(sgEast), 0, "nothing by the east side")
-	for _, e in { south, north } do
-		truthy(e.clearTop > e.guardTop, e.name .. ": a telescope stands over the guard's top")
-	end
-end)
+)
 
 test("no set-down point puts a body in any piece, along every edge", function()
 	local checked = 0
@@ -389,13 +414,25 @@ test("a jump straight at a telescope is set down beside it, over it at a clear h
 	local o0, h0, vo, vh = trigger(south) + 0.01, ROOT_UP + JUMP_V ^ 2 / (2 * GRAVITY), WALK, 0
 	run("walk at a telescope, portal south", south, t[1], o0, h0, 0, vo, vh, "Band")
 	local d = SkyGardenPlan.SCOPES[1]
-	run("walk at a telescope, observation deck", deck, d[2], trigger(deck) + 0.01,
-		SkyGardenPlan.GUARD.top + ROOT_UP, 0, WALK, 0, "Band")
+	run(
+		"walk at a telescope, observation deck",
+		deck,
+		d[2],
+		trigger(deck) + 0.01,
+		SkyGardenPlan.GUARD.top + ROOT_UP,
+		0,
+		WALK,
+		0,
+		"Band"
+	)
 end)
 
-test("the published Configuration's name is not the client script's (both under ReplicatedStorage.DalbitPlayer)", function()
-	truthy(K.Config ~= "Updraft", "Kit.Updraft.Config clashes with the client script Updraft")
-end)
+test(
+	"the published Configuration's name is not the client script's (both under ReplicatedStorage.DalbitPlayer)",
+	function()
+		truthy(K.Config ~= "Updraft", "Kit.Updraft.Config clashes with the client script Updraft")
+	end
+)
 
 test("the descent starts inside the guard's inner pieces on every edge (ReturnInset past them)", function()
 	for _, e in edges do
@@ -431,6 +468,101 @@ test("one announcement per carry: a Direct set-down announces, a second within i
 	near(s.busyUntil, 10 + g.total + Rules.gust("Band", K).total, "its end")
 end)
 
+-- ---------------------------------------------------------------- a client's Direct request (F6-04)
+local VERDICT = Rules.Verdict
+-- whether a root out past edge e's guard, on its set-down row, or standing well inside is out or on a row
+local function outside(e)
+	local x, y, z = Rules.toPlan(e, (e.a0 + e.a1) / 2, K.BandOut * 2, ROOT_UP)
+	return Rules.pastGuard(edges, K, x, y, z, NET_BOTTOM, ROOT_UP)
+end
+local function onRow(e)
+	local ra, ro, rh = Rules.returnPoint(e, K, (e.a0 + e.a1) / 2)
+	local x, y, z = Rules.toPlan(e, ra, ro, rh + ROOT_UP)
+	return Rules.atRow(edges, K, x, y, z, ROOT_UP)
+end
+local function inside(e)
+	local x, y, z = Rules.toPlan(e, (e.a0 + e.a1) / 2, -K.ReturnInset * 4, ROOT_UP)
+	return Rules.pastGuard(edges, K, x, y, z, NET_BOTTOM, ROOT_UP), Rules.atRow(edges, K, x, y, z, ROOT_UP)
+end
+
+test("the request's places: out past every guard, on every set-down row, neither well inside", function()
+	for _, e in edges do
+		truthy(outside(e), e.name .. ": out past the guard")
+		truthy(onRow(e), e.name .. ": on its set-down row")
+		local out, row = inside(e)
+		truthy(not out and not row, e.name .. ": well inside is neither")
+	end
+	local ra, ro, rh = Rules.returnPoint(south, K, (south.a0 + south.a1) / 2)
+	local x, y, z = Rules.toPlan(south, ra, ro, rh + ROOT_UP + K.RowSlack * 2)
+	truthy(not Rules.atRow(edges, K, x, y, z, ROOT_UP), "a body high over the row is not on it")
+end)
+
+test("a request with no fall seen past a guard is refused", function()
+	local s: Rules.Announcements = { busyUntil = 0, requested = 10 }
+	truthy(Rules.settle(s, false, true, 10, K) == VERDICT.Unseen, "standing on the row, never out: Unseen")
+	truthy(s.requested == nil, "the request is spent")
+	truthy(Rules.settle(s, false, true, 10 + K.Scan, K) == nil, "nothing pending after")
+end)
+
+test("a request after a seen set-down plays once; a second for the same set-down is refused", function()
+	local s: Rules.Announcements = { busyUntil = 0 }
+	truthy(Rules.settle(s, true, false, 10, K) == nil, "a scan sees the fall out past the guard")
+	near(s.outAt :: number, 10, "marked out")
+	s.requested = 10 + K.Scan / 2
+	truthy(Rules.settle(s, false, false, 10 + K.Scan, K) == nil, "waits while the set-down hasn't replicated")
+	truthy(Rules.settle(s, false, true, 10 + 2 * K.Scan, K) == VERDICT.Play, "the row seen: Play")
+	truthy(Rules.announce(s, "Direct", 10 + 2 * K.Scan, K), "its gust announced")
+	truthy(s.outAt == nil and s.requested == nil, "the announcement spends the record")
+	local later = 10 + 2 * K.Scan + Rules.gust("Direct", K).total
+	s.requested = later
+	truthy(Rules.settle(s, false, true, later, K) == VERDICT.Unseen, "a replay for the same set-down: Unseen")
+end)
+
+test("a request too long after the fall, or never set down, is refused; one the scan announced is covered", function()
+	local s: Rules.Announcements = { busyUntil = 0 }
+	Rules.settle(s, true, false, 10, K)
+	s.requested = 10 + K.SetDownWindow * 2
+	truthy(Rules.settle(s, false, true, s.requested :: number, K) == VERDICT.Unseen, "past SetDownWindow: Unseen")
+	Rules.settle(s, true, false, 20, K)
+	s.requested = 20 + K.Scan
+	truthy(Rules.settle(s, false, false, 20 + K.Scan + K.NetLatency / 2, K) == nil, "still waiting for the row")
+	truthy(
+		Rules.settle(s, false, false, 20 + K.Scan + K.NetLatency * 2, K) == VERDICT.NotSetDown,
+		"no row within NetLatency: NotSetDown"
+	)
+	local c: Rules.Announcements = { busyUntil = 0 }
+	Rules.settle(c, true, false, 30, K)
+	truthy(Rules.announce(c, "Direct", 30 + K.Scan, K), "the scan saw the net itself and announced")
+	truthy(not Rules.settle(c, true, false, 30 + 2 * K.Scan, K), "no outAt marked while its gust runs")
+	truthy(c.outAt == nil, "out during the gust leaves no record")
+	c.requested = 30 + 2 * K.Scan
+	truthy(Rules.settle(c, false, true, 30 + 3 * K.Scan, K) == VERDICT.Covered, "the late request: Covered")
+	truthy(c.requested == nil, "and spent")
+end)
+
+test(
+	"the request's limiter: one per GustRequestGap per player, the gap a Direct gust's length; forget clears",
+	function()
+		near(K.GustRequestGap, Rules.gust("Direct", K).total, "the gap is a Direct gust's length")
+		near(K.SetDownWindow, K.Scan + K.NetLatency, "the window: a scan and a round trip")
+		local said = {}
+		local limiter = Limiter.new(
+			{ [K.GustRequest] = K.GustRequestGap },
+			SayOnce.new(function(m: string)
+				table.insert(said, m)
+			end)
+		)
+		local a, b = {}, {}
+		truthy(limiter.allow(a, K.GustRequest, 10), "the first")
+		truthy(not limiter.allow(a, K.GustRequest, 10 + K.GustRequestGap / 2), "inside the gap")
+		truthy(limiter.allow(b, K.GustRequest, 10 + K.GustRequestGap / 2), "another player's own")
+		truthy(limiter.allow(a, K.GustRequest, 10 + K.GustRequestGap), "after the gap")
+		limiter.forget(a)
+		truthy(limiter.allow(a, K.GustRequest, 10 + K.GustRequestGap * 1.5), "forget clears the record")
+		truthy(#said == 0, "no warning for a known act")
+	end
+)
+
 test("a streak fades in and out, faint at its most", function()
 	local r0, t0 = Rules.streak(0, K)
 	near(r0, 0, "starts at its base")
@@ -442,23 +574,26 @@ test("a streak fades in and out, faint at its most", function()
 	near(tl, 1, "gone at the end", 1e-9)
 end)
 
-test("names: UpdraftNames' (Attr, Class, Instance) and UpdraftRules' tables frozen; the owners Kit.Updraft's keys", function()
-	truthy(table.isfrozen(Names), "UpdraftNames frozen")
-	for what, t in { Attr = Names.Attr, Class = Names.Class, Instance = Names.Instance, Kind = Rules.Kind } do
-		truthy(table.isfrozen(t), what .. " frozen")
-		for k, v in t do
-			truthy(v == k, what .. "." .. k .. " is its key")
+test(
+	"names: UpdraftNames' (Attr, Class, Instance) and UpdraftRules' tables frozen; the owners Kit.Updraft's keys",
+	function()
+		truthy(table.isfrozen(Names), "UpdraftNames frozen")
+		for what, t in { Attr = Names.Attr, Class = Names.Class, Instance = Names.Instance, Kind = Rules.Kind } do
+			truthy(table.isfrozen(t), what .. " frozen")
+			for k, v in t do
+				truthy(v == k, what .. "." .. k .. " is its key")
+			end
+		end
+		truthy(table.isfrozen(Rules.Owner) and table.isfrozen(Rules.Axis), "Owner and Axis frozen")
+		for _, key in Rules.Owner do
+			truthy(type(K[key]) == "string", "Kit.Updraft." .. key .. " names an owner's path")
+		end
+		for _, e in edges do
+			truthy(table.find({ Rules.Axis.X, Rules.Axis.Y }, e.axis) ~= nil, e.name .. ": an Axis")
+			truthy(K[e.owner] ~= nil, e.name .. ": an Owner")
 		end
 	end
-	truthy(table.isfrozen(Rules.Owner) and table.isfrozen(Rules.Axis), "Owner and Axis frozen")
-	for _, key in Rules.Owner do
-		truthy(type(K[key]) == "string", "Kit.Updraft." .. key .. " names an owner's path")
-	end
-	for _, e in edges do
-		truthy(table.find({ Rules.Axis.X, Rules.Axis.Y }, e.axis) ~= nil, e.name .. ": an Axis")
-		truthy(K[e.owner] ~= nil, e.name .. ": an Owner")
-	end
-end)
+)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
