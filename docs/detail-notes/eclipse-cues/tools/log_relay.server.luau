@@ -1,12 +1,15 @@
--- The loudness logger's relay (docs/ops/adding-music.md, "Log it"). Run in TestPlace during Play with execute_luau,
--- datamodel Server, after recv.py is listening and before log_tracks.client.luau; TestPlace's Rojo worktree must be
--- at the commit with the track's Kit entries. It makes ReplicatedStorage.CueRelay, a RemoteEvent that carries:
+-- The loudness and band logger's relay (docs/ops/adding-music.md, "Log it"). Run in TestPlace2 during Play with
+-- execute_luau, datamodel Server, after recv.py is listening on this machine and before log_tracks.client.luau;
+-- TestPlace2's Rojo worktree must be at the commit with the tracks' Kit entries. HTTP requests must be allowed in
+-- TestPlace2's Game Settings, which only the user changes: no code turns HttpEnabled on, and nothing is loaded over
+-- HTTP (the relay only posts text to recv.py). It makes ReplicatedStorage.CueRelay, a RemoteEvent that carries:
 -- - for the client, from Kit (ServerStorage.DalbitBuild.Kit): the attributes Asset_<key> and Volume_<key> of every key
 --   on every list of Kit.Sound.Playlists and Kit.Sound.Party, and Eclipse, the keys ECLIPSE plays (its playlist, then
 --   its party list) joined by commas;
--- - from the client, (file name, text) batches, which it posts to recv.py with HttpService (the client can't).
+-- - from the client, (file name, text) batches, which it posts to recv.py with HttpService (the client can't). It
+--   passes the text through as it is, so it serves any row format the logger writes.
 -- PORT is recv.py's. Returns the status of a test post: "true 200" means the relay reaches recv.py; anything else,
--- stop (recv.py not running, or HTTP requests not allowed in TestPlace's Game Settings, which only the user changes).
+-- stop (recv.py not running, or HTTP requests not allowed in TestPlace2's Game Settings).
 -- Play's stop removes the RemoteEvent.
 local PORT = 8791
 local HttpService = game:GetService("HttpService")
