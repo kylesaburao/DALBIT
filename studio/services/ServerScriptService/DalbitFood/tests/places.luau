@@ -205,8 +205,11 @@ test("number: a 6-top of two benches and two ends", function()
 	-- Bearings: (1, 2) 63.4, (3, 0) 0, (1, -2) -63.4, (-1, -2) -116.6, (-3, 0) 180, (-1, 2) 116.6 degrees; clockwise
 	-- from 63.4 the turns are 0, 63.4, 126.8, 180, 243.4, 306.8
 	local a, b, c, d, e, f = {}, {}, {}, {}, {}, {}
-	local out = PlaceRules.number({ { f, -1, 2 }, { a, 1, 2 }, { e, -3, 0 }, { d, -1, -2 }, { c, 1, -2 }, { b, 3, 0 } },
-		{ 0, 0 }, { 1.2, 3 })
+	local out = PlaceRules.number(
+		{ { f, -1, 2 }, { a, 1, 2 }, { e, -3, 0 }, { d, -1, -2 }, { c, 1, -2 }, { b, 3, 0 } },
+		{ 0, 0 },
+		{ 1.2, 3 }
+	)
 	eq(out[a], 1, "(1, 2)")
 	eq(out[b], 2, "(3, 0)")
 	eq(out[c], 3, "(1, -2)")

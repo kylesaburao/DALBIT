@@ -1,3 +1,4 @@
+--!strict
 -- A diner's place at a table, the pure rules (brief 22 items 27-29, the user; Setting runs them, the offline tests
 -- tests/places.luau drive them with stand-ins). No Roblox API.
 --
@@ -5,12 +6,13 @@
 --       The one-place rule. owners { [diner] = { seat, lastAt, checked? } } is the table's, kept between passes;
 --       seated { [seat] = diner } is who has settled there this pass; present { [diner] = true } every other diner on
 --       one of the table's seats this pass (just sat, or sliding along a bench). A seated diner with no place takes
---       their seat as it (a claim { diner, seat }); every seated or present diner's lastAt is now; a diner neither, off
---       the table's seats for holdOf(diner) seconds or more, is dropped, and at once when their place is checked
---       (item 41: a place re-taken after the CHECK with no order since has no hold). checked { [diner] = true }: the
---       diners whose place the CHECK released (Setting.release); a claim by one is a checked place, and the mark goes
---       with it, or when that diner is neither seated nor present. Moving to another seat changes nothing: the place
---       stays the first seat's.
+--       their seat as it (a claim { diner, seat }), unless another diner's place is there (PlaceRules.free; held while
+--       that diner is away), where they get none while it lasts and claim at the pass after it ends; every seated or
+--       present diner's lastAt is now; a diner neither, off the table's seats for holdOf(diner) seconds or more, is
+--       dropped, and at once when their place is checked (item 41: a place re-taken after the CHECK with no order since
+--       has no hold). checked { [diner] = true }: the diners whose place the CHECK released (Setting.release); a claim
+--       by one is a checked place, and the mark goes with it, or when that diner is neither seated nor present. Moving
+--       to another seat changes nothing: the place stays the first seat's.
 --   PlaceRules.ordered(owners, checked, diner)
 --       The diner ordered (item 41): their checked place, or the claim they make next (checked), holds as usual again.
 --   PlaceRules.number(seats, centre, from) -> { [seat] = n }
@@ -28,14 +30,21 @@ local PlaceRules = {}
 
 export type Owner = { seat: any, lastAt: number, at: number?, checked: boolean? }
 
-function PlaceRules.claim(owners: { [any]: Owner }, seated: { [any]: any }, now: number, holdOf: (any) -> number,
-	present: { [any]: boolean }?, checked: { [any]: boolean? }?)
+function PlaceRules.claim(
+	owners: { [any]: Owner },
+	seated: { [any]: any },
+	now: number,
+	holdOf: (any) -> number,
+	present: { [any]: boolean }?,
+	checked: { [any]: boolean? }?
+)
 	local claims, dropped = {}, {}
 	local here = if present ~= nil then table.clone(present) else {}
 	local marks: { [any]: boolean? } = if checked ~= nil then checked else {}
 	for seat, diner in seated do
 		here[diner] = true
-		if owners[diner] == nil then
+		-- another diner's place on this seat (held while they are away) is not theirs: none till it ends
+		if owners[diner] == nil and PlaceRules.free(owners, seat, diner) then
 			owners[diner] = { seat = seat, lastAt = now, checked = marks[diner] }
 			marks[diner] = nil
 			table.insert(claims, { diner = diner, seat = seat })
