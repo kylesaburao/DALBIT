@@ -9,14 +9,19 @@
 -- own (Kit.MoonPanel's EmotePage, named its ButtonText), every item listed
 -- whether the player owns it or not (the clients dim one they may not use, through ProfileState).
 -- Its RemoteEvents (Kit.Emotes.Remote*) keep the server's picture of the players' dances (DanceSession): the client
--- reports the dance it plays (Playing) and whether it wants the glowsticks (Sticks), and the server
+-- reports the dance it plays (Playing) and whether it wants the glowsticks (Sticks). A player's dance reports apply at
+-- most once per Kit.Emotes.ReportGap (EmoteLimits.playing): one within the gap is held, replacing any held before, and
+-- applied when the gap ends if the character still lives, so a quick switch is never lost; a report of no dance, death,
+-- a new character, the server's own stop and leaving apply at once and drop the held one. A glowsticks toggle on goes
+-- through one DalbitShared.Limiter (EmoteLimits' Sticks act, SticksGap); a toggle off always goes through. The server
 --   gives each player the club's glowsticks hotbar Tool for each character, once its Humanoid arrives
 --   (ClubStickTool.give, ServerScriptService.DalbitClub.ClubStickTool, found by ClubNames.Module.ClubStickTool);
 --   turns a Sticks toggle into equipping or unequipping that Tool (ClubStickTool.set), so the DANCE panel's switch
 --   and the hotbar drive one state, and equipping the sticks puts a drink away and the reverse (Roblox's one
 --   equipped tool);
 --   puts the glowsticks in the hands of a player whose Tool is equipped, over any dance or none, for everyone to see
---   (ClubStickTool.changed, then ClubDance.sticks, ServerScriptService.DalbitClub.ClubDance), setting the Player
+--   (ClubStickTool.changed, at most once per Kit.Emotes.SticksGap with the Tool's latest state, then ClubDance.sticks,
+--   ServerScriptService.DalbitClub.ClubDance), setting the Player
 --   attribute Kit.Emotes.SticksAttribute true while they are held, till the Tool is put away, the player dies or
 --   leaves;
 --   hands a throw (Sticks with EmoteNames.Sticks.Throw and an aim Vector3) from a living player holding the
@@ -31,15 +36,15 @@
 --   dance (told Stop when it was the server's call); the other is told (Solo) to carry on alone and offers the pair
 --   again.
 -- The food hand (brief 37 answers 22, 87, 88; EmoteFood, the pure rules): the wheel reports the emote it plays (Emote,
--- Kit.Emotes.RemoteEmote: a wheel emote's key or default emote, ReportGap after the player's last start, from a living
--- character; nil when it ends), and DanceSession tells each dance's start and end (its dancing effect). While either
+-- Kit.Emotes.RemoteEmote: a wheel emote's key or default emote, from a living character, through the limiter's Emote act
+-- (ReportGap); nil when it ends), and DanceSession tells each dance's start and end (its dancing effect). While either
 -- plays the server sets the character attribute Kit.Food.Tools.StowFoodAttribute true, and clears it when neither
 -- does, at death, a new character or leaving: DalbitFood puts a food tool away meanwhile (drinks stay in hand); this
 -- script never touches tools. CHEERS TO ALL (Kit.Emotes.CheersEmote) asks first (Cheers, Kit.Emotes.RemoteCheers): with
 -- a drink out (the character's Kit.Food.Eat.HeldKindAttribute, a kind of ReplicatedStorage.DalbitFood's Hand.DRINKS)
 -- the server starts the food's toast (Eat.toast, ServerScriptService.DalbitFood.Eat, found by FoodNames), which raises
--- the real glass, and replies EmoteNames.Cheers.Glass; else, or when the toast is refused or fails (warned once), it
--- replies Empty and the client plays the emote as it is.
+-- the real glass, and replies EmoteNames.Cheers.Glass; else, or when the toast is refused or fails (warned once), or
+-- the ask is within the limiter's Cheers act (ReportGap), it replies Empty and the client plays the emote as it is.
 -- Script (RunContext Legacy) at ServerScriptService.DalbitPlayer.Emotes. Mirror of studio/player/Emotes.server.luau in
 -- the project folder.
 local HttpService = game:GetService("HttpService")
@@ -63,6 +68,9 @@ type ClubStickToolT = typeof(require(ServerScriptService.DalbitClub.ClubStickToo
 type FoodNamesT = typeof(require(ServerScriptService.DalbitFood.FoodNames))
 type EatT = typeof(require(ServerScriptService.DalbitFood.Eat))
 type HandT = typeof(require(ReplicatedStorage.DalbitFood.Hand))
+-- the shared limiter and its warning, required by their static paths (the server has the place's tree at start)
+local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
+local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
 
 -- the club's folder (one name in ServerScriptService and ReplicatedStorage): ClubNames.Inst.DalbitClub, ClubNames
 -- required by its static path (ReplicatedStorage.DalbitClub.ClubNames; the server has the place's tree at start), nil
@@ -93,7 +101,15 @@ local DanceSession = require("./DanceSession")
 local ThrowRules = require("./ThrowRules")
 local ThrowConfig = require("./ThrowConfig")
 local EmoteFood = require("./EmoteFood")
+local EmoteLimits = require("./EmoteLimits")
 local E = Kit.Emotes
+local ACT = EmoteLimits.ACT
+-- each player's Emote, Cheers and Sticks acts (EmoteLimits); a leaving player's record goes (PlayerRemoving, below)
+local limits: Limiter.Limiter<Player> = Limiter.new(EmoteLimits.gaps(E), SayOnce.new(warn))
+-- each player's dance reports, the latest at most once per ReportGap, and the task that applies a held one when the
+-- gap ends (cancelled by a stop, death, a new character or leaving: dropHeld, below)
+local dancesIn: EmoteLimits.Playing<Player> = EmoteLimits.playing(E.ReportGap)
+local heldTasks: { [Player]: thread } = {}
 local STOW_FOOD, HELD_KIND = Kit.Food.Tools.StowFoodAttribute, Kit.Food.Eat.HeldKindAttribute
 assert(Kit.Profile.Emotes[E.CheersEmote] ~= nil, "Emotes: Kit.Emotes.CheersEmote is no Kit.Profile.Emotes key")
 local ROBLOX = PlayerNames.Roblox
@@ -292,26 +308,61 @@ session = DanceSession.new({
 })
 
 -- ---------------------------------------------------------------- the clients
+local function isAlive(player: Player): boolean
+	local who = humanoidOf(player)
+	return who ~= nil and who.Health > 0
+end
+
+-- the player's held dance report goes, and its task with it
+local function dropHeld(player: Player)
+	dancesIn.stop(player)
+	local held = heldTasks[player]
+	if held ~= nil then
+		heldTasks[player] = nil
+		task.cancel(held)
+	end
+end
+
+-- the gap ended: the player's held dance report applies, if their character still lives
+local function applyHeld(player: Player)
+	heldTasks[player] = nil
+	local report = dancesIn.due(player, os.clock())
+	if report == nil then
+		return
+	end
+	if not isAlive(player) then
+		warnOnce("a held Playing report for a player with no living character is dropped")
+		return
+	end
+	session:report(player, report.key, report.pair)
+end
+
 -- the remotes' handlers last as long as the script (the remotes are its own)
 playing.OnServerEvent:Connect(function(player: Player, key: unknown, pair: unknown)
 	if key ~= nil and not (type(key) == "string" and dances[key] == true) then
 		warnOnce("a Playing report of a dance that is not on the List is ignored")
 		return
 	end
-	local who = humanoidOf(player)
-	if key ~= nil and (who == nil or who.Health <= 0) then
+	if key == nil then
+		dropHeld(player)
+		session:report(player, nil, false)
+		return
+	end
+	if not isAlive(player) then
 		warnOnce("a Playing report from a player with no living character is ignored")
 		return
 	end
-	session:report(player, key, pair == true and key == pairKey)
+	local now, report = os.clock(), { key = key :: string, pair = pair == true and key == pairKey }
+	local apply, wait = dancesIn.report(player, report, now)
+	if apply ~= nil then
+		session:report(player, apply.key, apply.pair)
+	elseif wait ~= nil then
+		heldTasks[player] = task.delay(wait, applyHeld, player)
+	end
 end)
 
--- each player's last Emote start and Cheers ask (os.clock), cleared when they leave; ThrowRules.allow is the limiter
-local lastEmote: { [Player]: number } = {}
-local lastCheers: { [Player]: number } = {}
-
 -- the Emote report: nil (the emote ended) always goes through; a start must be a wheel emote, from a living character,
--- ReportGap after the player's last
+-- through the limiter's Emote act (ReportGap)
 emoteRemote.OnServerEvent:Connect(function(player: Player, key: unknown)
 	if key == nil then
 		stow:emote(player, false)
@@ -326,12 +377,10 @@ emoteRemote.OnServerEvent:Connect(function(player: Player, key: unknown)
 		warnOnce("an Emote report from a player with no living character is ignored")
 		return
 	end
-	local now = os.clock()
-	if not ThrowRules.allow(lastEmote[player], now, E.ReportGap) then
+	if not limits.allow(player, ACT.Emote, os.clock()) then
 		warnOnce("an Emote start within Kit.Emotes.ReportGap of the player's last is ignored, so no food is put away")
 		return
 	end
-	lastEmote[player] = now
 	stow:emote(player, true)
 end)
 
@@ -385,14 +434,12 @@ end
 cheersRemote.OnServerEvent:Connect(function(player: Player)
 	local character = player.Character
 	local who = humanoidOf(player)
-	local now = os.clock()
 	local glass = false
 	if character == nil or who == nil or who.Health <= 0 then
 		warnOnce("a Cheers ask from a player with no living character raises no glass")
-	elseif not ThrowRules.allow(lastCheers[player], now, E.ReportGap) then
+	elseif not limits.allow(player, ACT.Cheers, os.clock()) then
 		warnOnce("a Cheers ask within Kit.Emotes.ReportGap of the player's last raises no glass")
 	else
-		lastCheers[player] = now
 		local f = foodModules()
 		if f ~= nil then
 			local hand = f.hand
@@ -440,7 +487,8 @@ if stickTool ~= nil then
 	end)
 end
 
--- the toggle equips or puts away the Tool: on needs a living character; off always goes through
+-- the toggle equips or puts away the Tool: on needs a living character and the limiter's Sticks act (SticksGap); off
+-- always goes through
 local function toggle(player: Player, on: boolean)
 	local who = humanoidOf(player)
 	if on and (who == nil or who.Health <= 0) then
@@ -449,6 +497,10 @@ local function toggle(player: Player, on: boolean)
 	end
 	if stickTool == nil then
 		warnOnce("a Sticks toggle with no ClubStickTool is ignored")
+		return
+	end
+	if on and not limits.allow(player, ACT.Sticks, os.clock()) then
+		warnOnce("a Sticks toggle on within Kit.Emotes.SticksGap of the player's last is ignored")
 		return
 	end
 	stickTool.set(player, on)
@@ -549,6 +601,7 @@ local function watch(player: Player)
 			died:Disconnect()
 		end
 		w.died = (who :: Humanoid).Died:Once(function()
+			dropHeld(player)
 			session:gone(player)
 			stow:gone(player)
 		end)
@@ -560,6 +613,7 @@ local function watch(player: Player)
 	table.insert(
 		w.connections,
 		player.CharacterRemoving:Connect(function()
+			dropHeld(player)
 			session:gone(player)
 			stow:gone(player)
 		end)
@@ -574,10 +628,12 @@ for _, player in Players:GetPlayers() do
 	watch(player)
 end
 Players.PlayerRemoving:Connect(function(player: Player)
+	dropHeld(player)
+	dancesIn.forget(player)
 	session:gone(player)
 	stow:gone(player)
 	lastThrow[player] = nil
-	lastEmote[player], lastCheers[player] = nil, nil
+	limits.forget(player)
 	local w = watching[player]
 	watching[player] = nil
 	if w ~= nil then
@@ -598,6 +654,7 @@ RunService.Heartbeat:Connect(function()
 	for _, player in session:paired(pairedNow) do
 		local who = humanoidOf(player)
 		if who ~= nil and who.MoveDirection.Magnitude * who.WalkSpeed > E.StopSpeed then
+			dropHeld(player)
 			session:leave(player)
 			stop:FireClient(player)
 		end

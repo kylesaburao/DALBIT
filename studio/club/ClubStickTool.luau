@@ -10,18 +10,23 @@
 --                                      -- the previous character's taken away (reported off first if it was on).
 --                                      -- Emotes.server calls it as each character's Humanoid arrives
 --   ClubStickTool.equipped(player) -> boolean -- whether the sticks are on: the Tool in the character's hand and the
---                                      -- character alive (ClubStickToolRules.held), as last reported
+--                                      -- character alive (ClubStickToolRules.held), as last told to the handlers
 --   ClubStickTool.set(player, on)      -- on equips the Tool (Humanoid:EquipTool); off unequips (Humanoid:UnequipTools)
 --                                      -- only when this Tool is the one in hand; asking for the state it is in does
 --                                      -- nothing (ClubStickToolRules.act). Dropped, warned, with no Tool, a stale
 --                                      -- character or no living Humanoid for on
 --   ClubStickTool.changed(handler) -> disconnect -- handler(player, on) runs (task.spawn) each time the state flips:
---                                      -- from the Tool's Equipped, Unequipped and AncestryChanged, the Humanoid's Died
---                                      -- and the Tool's Destroying (off), a new character's give and the player
---                                      -- leaving (off). The returned function unsubscribes
+--                                      -- from the Tool's Equipped, Unequipped and AncestryChanged and the Humanoid's
+--                                      -- Died at most once per Kit.Emotes.SticksGap (the client equips the Tool itself,
+--                                      -- at any rate, and each flip makes or destroys the sticks in the hands): a flip
+--                                      -- within the gap waits out the rest of it, then the Tool's state then applies
+--                                      -- (ClubStickToolRules.flip), so a burst ends in the real final state. The Tool's
+--                                      -- Destroying, a new character's give and the player leaving tell off at once.
+--                                      -- The returned function unsubscribes
 -- State: this module owns `state` (below), written here alone: each player's record (their Tool, the character it was
--- given for, on or off, its connections), the changed handlers, the player-leave hook (made on the first give, kept
--- for the server's life) and the warnings said.
+-- given for, the state last told and when, the waiting look's task, its connections), the changed handlers, the
+-- player-leave hook (made on the first give, kept for the server's life) and the warnings said. A record's waiting
+-- task is cancelled when the record goes (release) or its Tool is destroyed.
 -- Names ClubNames (ReplicatedStorage.DalbitClub), the module and folder names ClubLifeNames; decisions
 -- ClubStickToolRules; offline test studio/club/tests/sticktool.luau.
 -- ModuleScript at ServerScriptService.DalbitClub.ClubStickTool. Mirror of studio/club/ClubStickTool.luau in the
@@ -41,7 +46,8 @@ local ClubNames = require(ReplicatedStorage:WaitForChild(M.DalbitClub):WaitForCh
 local Kit = require(ServerStorage:WaitForChild(M.DalbitBuild):WaitForChild(M.Kit)) :: Kit
 
 local TOOLS = Kit.Food.Tools
-local ACT = Rules.ACT
+local GAP = Kit.Emotes.SticksGap
+local ACT, STEP = Rules.ACT, Rules.STEP
 -- the class names made or found
 local CLASS = table.freeze({ Tool = "Tool", Backpack = "Backpack", Humanoid = "Humanoid" })
 local WARN_PREFIX = "ClubStickTool: "
@@ -49,7 +55,16 @@ local WARN_PREFIX = "ClubStickTool: "
 local ClubStickTool = {}
 
 export type Handler = (player: Player, on: boolean) -> ()
-type Record = { tool: Tool, character: Model, on: boolean, connections: { RBXScriptConnection } }
+-- on: the state last told to the handlers, at onAt (os.clock; nil before the first); waiting: the task that looks at
+-- the Tool again once the gap has passed
+type Record = {
+	tool: Tool,
+	character: Model,
+	on: boolean,
+	onAt: number?,
+	waiting: thread?,
+	connections: { RBXScriptConnection },
+}
 
 local state = {
 	records = {} :: { [Player]: Record },
@@ -73,29 +88,48 @@ local function isAlive(humanoid: Humanoid?): boolean
 	return humanoid ~= nil and humanoid.Health > 0
 end
 
--- the record's state becomes on; the handlers hear a flip
+-- the record's state becomes on, now; the handlers hear a flip
 local function report(player: Player, rec: Record, on: boolean)
 	if rec.on == on then
 		return
 	end
-	rec.on = on
+	rec.on, rec.onAt = on, os.clock()
 	for _, handler in table.clone(state.handlers) do
 		task.spawn(handler, player, on)
 	end
 end
 
--- the record's state from the world: the Tool in its character's hand and the character alive. A record that is no
--- longer the player's (a later character's give replaced it) is left as it is
+-- the record's waiting look, if any, is cancelled
+local function stopWaiting(rec: Record)
+	local waiting = rec.waiting
+	if waiting ~= nil then
+		rec.waiting = nil
+		task.cancel(waiting)
+	end
+end
+
+-- the record's state from the world: the Tool in its character's hand and the character alive, told at most once per
+-- GAP (a flip within it looks again once the gap has passed). A record that is no longer the player's (a later
+-- character's give replaced it) is left as it is
 local function sync(player: Player, rec: Record)
 	if state.records[player] ~= rec then
 		return
 	end
-	local inHand = rec.tool.Parent == rec.character
-	report(player, rec, Rules.held(inHand, isAlive(humanoidOf(rec.character))))
+	local want = Rules.held(rec.tool.Parent == rec.character, isAlive(humanoidOf(rec.character)))
+	local step, wait = Rules.flip(want, rec.on, rec.onAt, os.clock(), GAP, rec.waiting ~= nil)
+	if step == STEP.Apply then
+		report(player, rec, want)
+	elseif step == STEP.Wait then
+		rec.waiting = task.delay(wait, function()
+			rec.waiting = nil
+			sync(player, rec)
+		end)
+	end
 end
 
--- the record's connections go, then its Tool
+-- the record's waiting look and connections go, then its Tool
 local function release(rec: Record)
+	stopWaiting(rec)
 	for _, c in rec.connections do
 		c:Disconnect()
 	end
@@ -140,6 +174,7 @@ local function watch(player: Player, rec: Record, humanoid: Humanoid)
 	table.insert(
 		rec.connections,
 		tool.Destroying:Connect(function()
+			stopWaiting(rec)
 			if state.records[player] == rec then
 				report(player, rec, false)
 			end
@@ -164,7 +199,8 @@ function ClubStickTool.give(player: Player)
 		release(old)
 	end
 	hookLeaving()
-	local rec: Record = { tool = makeTool(), character = character, on = false, connections = {} }
+	local rec: Record =
+		{ tool = makeTool(), character = character, on = false, onAt = nil, waiting = nil, connections = {} }
 	state.records[player] = rec
 	watch(player, rec, humanoid)
 	rec.tool.Parent = backpack
