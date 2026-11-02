@@ -32,10 +32,31 @@
 --   PlaceRules.blocked(owners, settled) -> { [diner] = seat }
 --       The settled diners (settled { [seat] = diner }) with no place at the table whose seat holds another diner's
 --       place (claim gave them none): Setting tells a player so (the note over that place).
+-- The SWITCH remote (Setting.connect; F1-22): a message is admitted before the shared limiter (DalbitShared.Limiter)
+-- sees it, so a client's string never reaches the limiter's records.
+--   PlaceRules.switchGaps(P) -> Gaps              the limiter's gaps: Kit.Food.Place's SwitchGap for its SwitchAction
+--   PlaceRules.admit(action, gaps, allow, say) -> act?   the act to carry out, or nil: an action that is not text, or
+--       names no act in gaps, is dropped and warned through say once per reason (PlaceRules.Dropped), never naming the
+--       client's value, and never reaches allow; an act goes to allow(act) (the limiter, which records it)
+--   PlaceRules.offered(offer?, key, seat) -> boolean   whether the player's offer ({ key, seat }, Setting's) is for that
+--       seat at that table: a move across tables needs one (item 38)
+--   PlaceRules.Dropped                            why a message is dropped before the limiter: NotText, NoAct
 -- Mirror of studio/services/ServerScriptService/DalbitFood/PlaceRules.luau in the project folder.
 local PlaceRules = {}
 
 export type Owner = { seat: any, lastAt: number, at: number?, checked: boolean? }
+export type Gaps = { [string]: number }
+export type SwitchNames = { SwitchAction: string, SwitchGap: number }
+export type Offer = { key: string, seat: any }
+
+PlaceRules.Dropped = table.freeze({
+	NotText = "PlaceRules.NotText",
+	NoAct = "PlaceRules.NoAct",
+})
+local DROPPED_SAY: { [string]: string } = table.freeze({
+	[PlaceRules.Dropped.NotText] = "Setting: a Place message whose action is not text is dropped",
+	[PlaceRules.Dropped.NoAct] = "Setting: a Place message with no such action is dropped",
+})
 
 function PlaceRules.claim(
 	owners: { [any]: Owner },
@@ -160,6 +181,31 @@ function PlaceRules.blocked(owners: { [any]: Owner }, settled: { [any]: any }): 
 		end
 	end
 	return out
+end
+
+function PlaceRules.switchGaps(P: SwitchNames): Gaps
+	return table.freeze({ [P.SwitchAction] = P.SwitchGap })
+end
+
+function PlaceRules.admit(
+	action: unknown,
+	gaps: Gaps,
+	allow: (act: string) -> boolean,
+	say: (reason: string, message: string) -> ()
+): string?
+	if type(action) ~= "string" then
+		say(PlaceRules.Dropped.NotText, DROPPED_SAY[PlaceRules.Dropped.NotText])
+		return nil
+	end
+	if gaps[action] == nil then
+		say(PlaceRules.Dropped.NoAct, DROPPED_SAY[PlaceRules.Dropped.NoAct])
+		return nil
+	end
+	return if allow(action) then action else nil
+end
+
+function PlaceRules.offered(offer: Offer?, key: string, seat: any): boolean
+	return offer ~= nil and offer.key == key and offer.seat == seat
 end
 
 return PlaceRules

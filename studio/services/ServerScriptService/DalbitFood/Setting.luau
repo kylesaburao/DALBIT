@@ -88,7 +88,10 @@
 --   Setting.onMoved(fn) -> unhook   -- fn(player, fromKey, toKey, toSeat, { oldEmpty, newOccupied, shared }) after a
 --                                   -- move across tables: oldEmpty and newOccupied count every other diner's place,
 --                                   -- seated or away within its hold; shared = oldEmpty and not newOccupied
---   Setting.connect(remotes)        -- makes Remotes.<Kit.Food.Place.Remote> and takes the client's (Kit.Food.Place.SwitchAction, seat)
+--   Setting.connect(remotes)        -- makes Remotes.<Kit.Food.Place.Remote> and takes the client's (Kit.Food.Place.SwitchAction, seat):
+--                                   -- the action admitted first (PlaceRules.admit), then one per Kit.Food.Place.SwitchGap
+--                                   -- per player (DalbitShared.Limiter, forgotten in Setting.leave); a refusal warns once
+--                                   -- per reason on the server, with no answer to the client
 --   Setting.clear(key)              -- the entries go, the spots free, the empty setting comes back
 --   Setting.plateOf(key, seat)      -- the Plate entry of the diner on that seat (their place's), else the seat's
 --                                   -- unless another diner's place is there (PlaceRules.placeSeatOf), or nil
@@ -990,6 +993,8 @@ end
 
 local publishedKey: { [any]: string } = {} -- player -> the table whose Seats folder is up
 local offers: { [any]: { key: string, seat: any } } = {} -- player -> the seat at another table they settled in
+-- the SWITCH remote's per-player limiter (Setting.connect makes it; Setting.leave forgets a leaving player)
+local switches: { forget: (any) -> () }? = nil
 local function publish(player: any)
 	local m = M()
 	local P = m.Kit.Food.Place
@@ -1367,6 +1372,10 @@ function Setting.leave(player: any)
 	for key, s in states do
 		unplace(s, key, player)
 	end
+	local limiter = switches
+	if limiter ~= nil then
+		limiter.forget(player)
+	end
 	publishedKey[player] = nil
 	leads[player] = nil
 	offers[player] = nil
@@ -1508,6 +1517,10 @@ local function moveAcross(player: any, fromKey: string, key: string, toSeat: any
 	if not (o and s and layoutOf(s, key) and s.plans[toSeat]) or not m.PlaceRules.free(s.owners, toSeat, player) then
 		return false
 	end
+	-- only to the seat the server offered them (item 38): settled there, not on their first pass
+	if not m.PlaceRules.offered(offers[player], key, toSeat) then
+		return false
+	end
 	local left = s.places[toSeat]
 	if left then
 		drop(left)
@@ -1584,6 +1597,9 @@ end
 
 -- the client's remote (Kit.Food.Place.Remote under remotes): (Kit.Food.Place.SwitchAction, seat). Once, from the runtime.
 local connected = false
+-- the class a SWITCH's seat must be, and the reasons a message is refused after admission (warned once each)
+local SEAT_CLASS = "Seat"
+local REFUSED = table.freeze({ NotSeat = "Setting.NotSeat", Move = "Setting.Move" })
 function Setting.connect(remotes: Instance)
 	if connected then
 		return
@@ -1597,11 +1613,31 @@ function Setting.connect(remotes: Instance)
 		remote.Name = name
 		remote.Parent = remotes
 	end
-	(remote :: RemoteEvent).OnServerEvent:Connect(function(player, action, seat)
-		if action == switchAction and typeof(seat) == "Instance" and seat:IsA("Seat") then
-			Setting.move(player, seat)
+	local shared = game:GetService("ReplicatedStorage").DalbitShared
+	local Limiter = require(shared.Limiter)
+	local SayOnce = require(shared.SayOnce)
+	local gaps = M().PlaceRules.switchGaps(place)
+	local limiter: Limiter.Limiter<Player> = Limiter.new(gaps, SayOnce.new(warn))
+	switches = limiter
+	local say = SayOnce.new(warn)
+	-- the server's lifetime: connected once, never dropped
+	local _switched = (remote :: RemoteEvent).OnServerEvent:Connect(
+		function(player: Player, action: unknown, seat: unknown)
+			if typeof(seat) ~= "Instance" or not seat:IsA(SEAT_CLASS) then
+				say(REFUSED.NotSeat, "Setting: a Place message whose seat is not a Seat is dropped")
+				return
+			end
+			local act = M().PlaceRules.admit(action, gaps, function(a: string): boolean
+				return limiter.allow(player, a, os.clock())
+			end, say)
+			if act ~= switchAction then
+				return
+			end
+			if not Setting.move(player, seat) then
+				say(REFUSED.Move, "Setting: a SWITCH was refused (not on that seat, no offer for it, or a place there)")
+			end
 		end
-	end)
+	)
 end
 
 -- A fully set table for checks: the sitting's setting with a place laid at every seat, sat or not.
