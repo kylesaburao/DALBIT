@@ -11010,8 +11010,10 @@ Kit.Food = {
 		ClinkCarrier = Kit.Detail.CARRIER_T, -- the clink's hidden carrier part: the house's sound carriers' size
 		-- the held item in the hand: the hand part (R15, and R6's arm), the item's pivot this fraction of its height
 		-- under the hand's centre (a glass held round its middle) and this many studs ahead of it along the hand's look;
-		-- tuned in Play
+		-- tuned in Play. GripPartLeft and GripPartLeftR6: the LEFT-HANDED hand a food or drink Tool's copy is held in
+		-- (Kit.Food.Hand.LeftHandedAttr; EatHeldModel.gripModel)
 		GripPart = "RightHand", GripPartR6 = "Right Arm",
+		GripPartLeft = "LeftHand", GripPartLeftR6 = "Left Arm",
 		GripDown = 0.5, GripOut = 0.15,
 		-- the chopsticks and the morsel they hold (a held Food): stainless Korean chopsticks, a pair Gap apart; the morsel
 		-- takes its colour from the dish
@@ -11167,7 +11169,7 @@ Kit.Food.Hand = {
 	-- turns
 	Arm = {
 		Right = { Upper = "RightUpperArm", Lower = "RightLowerArm", Hand = Kit.Food.Eat.GripPart },
-		Left = { Upper = "LeftUpperArm", Lower = "LeftLowerArm", Hand = "LeftHand" },
+		Left = { Upper = "LeftUpperArm", Lower = "LeftLowerArm", Hand = Kit.Food.Eat.GripPartLeft },
 	},
 	UpperTorso = "UpperTorso",
 	Waist = "Waist",
@@ -11934,9 +11936,37 @@ Kit.Food.Tools = table.freeze({
 	LooseSpillKey = "LooseSpills",
 	-- boolean attribute on a food Tool's utensil parts (its chopsticks or spoon): the hotbar's model leaves them out
 	UtensilAttribute = "ToolUtensil",
-	-- CFrame attribute on a food or drink Tool's visible copy: where the copy sits on the hand (EatHeldModel), kept on the
-	-- copy itself so it lasts as long as the copy does
+	-- attributes on a food or drink Tool's visible copy, set once when it is built at HeldScale (EatHeldModel) and kept
+	-- on the copy itself so they last as long as it does: GripAttribute (CFrame), its grip box's centre in its pivot's
+	-- axes (the box round its parts; a utensil copy's round the food at the tips); GripSizeAttribute (Vector3), that
+	-- box's size; GripKindAttribute (string), the Hand.ITEM kind whose Grip row seats it; ScaleAttribute (number), the
+	-- copy's scale from its table size (HeldScale in a Tool, 1 once dropped)
 	GripAttribute = "ToolGrip",
+	GripSizeAttribute = "ToolGripSize",
+	GripKindAttribute = "ToolGripKind",
+	ScaleAttribute = "ToolScale",
+	-- a food or drink Tool's copy is this many times its table size (brief 40 answer 2): the glass, bottle or dish, or
+	-- the food on a utensil (the chopsticks or spoon keep their size); items on the table, the hotbar picture and
+	-- dropped items keep their own sizes
+	HeldScale = 1.5,
+	-- how a Tool's copy sits in the hand by its Hand.ITEM kind (brief 40 answer 1; ServerScriptService.DalbitFood
+	-- .ToolGrip): turned yaw degrees about the vertical after pitch degrees about the character's x (positive tips its
+	-- front up), in the character's frame. A copy with no utensil stands upright with the hand's centre hold of its
+	-- height up from its foot; one on a utensil points it ahead of the hand with the food level at the tips. Either is
+	-- pushed out only as far as it must go to stand gap studs clear of the hand and the forearm (a finger pad's
+	-- thickness). A bottle's yaw turns its label's name strip (on its pivot's +x, FoodDrinks) to face ahead, away from
+	-- the player; a glass and a cup are round. A whole food (a rice bowl) stands as a vessel does
+	Grip = table.freeze({
+		Glass = table.freeze({ yaw = 0, pitch = 0, hold = 0.4, gap = 0.05 }),
+		Cup = table.freeze({ yaw = 0, pitch = 0, hold = 0.4, gap = 0.05 }),
+		Bottle = table.freeze({ yaw = 90, pitch = 0, hold = 0.3, gap = 0.05 }),
+		Piece = table.freeze({ yaw = 0, pitch = 0, hold = 0.5, gap = 0.05 }),
+		Wrap = table.freeze({ yaw = 0, pitch = 0, hold = 0.5, gap = 0.05 }),
+		Side = table.freeze({ yaw = 0, pitch = 0, hold = 0.5, gap = 0.05 }),
+		Morsel = table.freeze({ yaw = 0, pitch = 0, hold = 0.5, gap = 0.05 }),
+		Rice = table.freeze({ yaw = 0, pitch = 0, hold = 0.5, gap = 0.05 }),
+		Spoonful = table.freeze({ yaw = 0, pitch = 0, hold = 0.5, gap = 0.05 }),
+	}),
 	-- Vector3 and CFrame attributes on each part of a held copy (a Tool's or one in the hand) as first trimmed: its full
 	-- size and its place on the copy's PrimaryPart, so every bite scales from the full copy (EatHeldModel.trimHeld)
 	FullSizeAttribute = "HeldFullSize",
@@ -11947,6 +11977,12 @@ Kit.Food.Tools = table.freeze({
 	-- the hold pose while a food or drink tool is out (answers 94, 130, 82): Kit.Npc.Anim keys, the left one for
 	-- LEFT-HANDED; an id not there yet is skipped (warned once). Played at HoldPriority, above the walk and the emotes
 	Anims = table.freeze({ Hold = "HoldFoodChest", HoldLeft = "HoldFoodChestLeft" }),
+	-- the hold pose's rest key (Anims.Hold, HoldFoodChest: studio/anim/anims/sets/tools.py HOLD_HAND and HOLD_WRIST,
+	-- turned through anims.rig.fk; the breath moves the hand under 2 degrees): hand, the R15 right hand's turn in the
+	-- character's frame, degrees in CFrame.Angles order; wrist, its pitch at the wrist from the forearm, degrees.
+	-- HoldLeft is its mirror (ToolGrip.mirror). The held copy's grip (ToolGrip) and the photocard's (Kit.Celeb.Card.hold)
+	-- turn by it
+	HoldPose = table.freeze({ hand = table.freeze({ 104.39, 12.93, -40.14 }), wrist = -10 }),
 	HoldPriority = "Action2",
 	-- a use's gesture on the player's own screen at once (answers 5, 28, 82, 84; ReplicatedStorage.DalbitFood.ToolAnim):
 	-- Kit.Npc.Anim keys, upper body only, so a seated player plays it as one on foot does (answers 59, 101): the bite
@@ -12658,15 +12694,14 @@ Kit.Celeb = {
 		-- a 0 id leaves the arm hanging and the card at the side) looped at priority (an Enum.AnimationPriority
 		-- name, above the emotes' and dances' Action, as the glass in hand's is), faded in and out over fade seconds.
 		-- hand: the R15 right hand's turn in the character's frame in that hold, degrees in CFrame.Angles order, and
-		-- wrist: its pitch at the wrist from the forearm, degrees; both HoldFoodChest's rest key (studio/anim/anims/
-		-- sets/tools.py HOLD_HAND and HOLD_WRIST, turned through anims.rig.fk; the breath moves the hand under 2
-		-- degrees), so the server's grip turns the card to face ahead once the hand is in the hold
+		-- wrist: its pitch at the wrist from the forearm, degrees; both HoldFoodChest's rest key (Kit.Food.Tools.HoldPose),
+		-- so the server's grip turns the card to face ahead once the hand is in the hold
 		hold = {
 			anim = Kit.Npc.Anim.HoldFoodChest,
 			priority = "Action2",
 			fade = Kit.Emotes.FadeTime,
-			hand = { 104.39, 12.93, -40.14 },
-			wrist = -10,
+			hand = Kit.Food.Tools.HoldPose.hand,
+			wrist = Kit.Food.Tools.HoldPose.wrist,
 		},
 		portrait = { 0.62, 0.48 },      -- the screen's usual box on the front (the living portrait's; each motif lays
 		                                -- its own round it, CelebCardFaces.screen), a share of the face (width,
