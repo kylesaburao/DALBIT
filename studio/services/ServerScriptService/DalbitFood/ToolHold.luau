@@ -2,26 +2,30 @@
 -- A carried food or drink tool in the hand and out of it (brief 37 answers 15, 22, 61, 87, 94, 95, 135): pure Luau on
 -- EatHold's act context and a world of functions, no Roblox API, so the offline tests (tests/tool_acts.luau) drive it.
 -- Equipping a carried item's Tool puts a held record (tool = true) into EatHold, as a pick does: its source and model are
--- the carried entry, its HeldKind the item's Hand.ITEM kind, its utensil the one it rides on, so the bites
--- (EatFood's hold hook resumes them from the entry's Hand.ATTR.EntryBitesLeft), HeldFill, the held model's trims, the
--- utensil and the cosmetics work as for any held item, and the Tool's own copy is welded at the hand (world.grip). The
--- hold pose plays while it is out (world.holdPose). Putting the Tool away (ctx.stow) clears the record without putting the
--- item anywhere; its bites left stay on its entry.
---   One thing in hand (answers 61, 135): equipping a tool sets a hand-held item (a bottle, tongs' strip, a leaf) back
--- where it came from (the hand's Return, else as a drop), and puts another tool out away first.
+-- the carried entry, its HeldKind the item's Hand.ITEM kind, its legacy held kind (EatNames.HELD) Bottle for a soju or
+-- beer bottle's tool (ToolRules.isBottle: EatDrinks' swig and pour take it, answer 148), Glass for any other drink, Food
+-- for food, its utensil the one it rides on, so the bites (EatFood's hold hook resumes them from the entry's
+-- Hand.ATTR.EntryBitesLeft), HeldFill, the held model's trims, the utensil and the cosmetics work as for any held item,
+-- and the Tool's own copy is welded at the hand (world.grip). The hold pose plays while it is out (world.holdPose).
+-- Putting the Tool away (ctx.stow) clears the record without putting the item anywhere; its bites left stay on its
+-- entry.
+--   One thing in hand (answers 61, 135): equipping a tool sets a hand-held item (the water bottle, tongs' strip, a leaf)
+-- back where it came from (the hand's Return, else as a drop), and puts another tool out away first.
 --   While the character's Kit.Food.Tools.StowFoodAttribute is set (a dance or an emote), a food tool is not equipped: it
 -- goes straight back to the hotbar (ToolRules.stows; drinks stay out).
 --
 --   ToolHold.new(ctx, world, deps) -> Hold
 --   hold.equip(char, carried) -> ok, why?   the Tool's Equipped: the record in the hand
 --   hold.unequip(char, carried)             the Tool's Unequipped: the record out of the hand, if it is this one's
---   hold.putAway(char) -> Carried?          the tool out put away now (an act that takes it, StowFood, a bottle's pick);
+--   hold.putAway(char) -> Carried?          the tool out put away now (an act that takes it, StowFood, a pick, a drained
+--                                           bottle);
 --                                           the Tool's own Unequipped then finds nothing to do
 --   hold.out(char) -> Carried?              the carried item whose tool is out
 --   hold.release(char) -> boolean           a tool record out of the hand with no carried item to keep (its Tool gone):
 --                                           off the hand and the pose; false when no tool record is held
 --   hold.sync(carried)                      its Tool's attributes from its entry and the hand (world.syncTool): a
---                                           food's bites, a drink's fill and its sips left and in all (answer 35)
+--                                           food's bites, a drink's fill and its sips (a bottle's swigs) left and in all
+--                                           (answer 35)
 --   hold.isDrink(kind), hold.utensilFor(kind)   ToolRules', on a kind's name
 -- Types: World, Deps, Hold.
 -- ModuleScript at ServerScriptService.DalbitFood.ToolHold. Mirror of
@@ -50,8 +54,8 @@ export type World = {
 	recipeOf: (entry: Entry) -> string?,
 	fill: (entry: Entry) -> number,
 	-- the sips a full glass of the entry's drink gives (Kit.Food.Eat.Sips by PourRules.sipsKey: a cup of water sips as
-	-- Kit.Food.Tools.WaterSips)
-	sipsOf: (entry: Entry) -> number,
+	-- Kit.Food.Tools.WaterSips), or for a bottle's tool (kind) the swigs a full bottle gives
+	sipsOf: (entry: Entry, kind: string) -> number,
 	-- a half-eaten food's bites left on its entry (Hand.ATTR.EntryBitesLeft), nil when whole
 	keptBites: (entry: Entry) -> number?,
 	setHeld: (char: Diner, item: string?, kind: string?) -> (),
@@ -103,8 +107,12 @@ function ToolHold.new(ctx: Ctx, world: World, deps: Deps): Hold
 	local store = deps.store
 
 	local isDrink, utensilFor = ToolRules.isDrink, ToolRules.utensilFor
-	-- the legacy HeldKind EatHold's acts and Interact's checks read: a glass or a cup is a Glass, the rest is Food
+	-- the legacy HeldKind EatHold's acts and Interact's checks read: a soju or beer bottle is a Bottle, a glass or a cup
+	-- a Glass, the rest Food
 	local function legacy(kind: string): string
+		if ToolRules.isBottle(kind) then
+			return HELD.Bottle
+		end
 		return if isDrink(kind) then HELD.Glass else HELD.Food
 	end
 	local held = ctx.held
@@ -127,7 +135,7 @@ function ToolHold.new(ctx: Ctx, world: World, deps: Deps): Hold
 		end
 		if isDrink(carried.kind) then
 			local fill = world.fill(entry)
-			local sips = world.sipsOf(entry)
+			local sips = world.sipsOf(entry, carried.kind)
 			local afterLast = ToolRules.afterLast(carried.kind)
 			local empty = fill <= 0 and afterLast == ToolRules.AFTER.Empty
 			world.syncTool(carried, ToolRules.sipsLeft(fill, sips), sips, fill, empty)

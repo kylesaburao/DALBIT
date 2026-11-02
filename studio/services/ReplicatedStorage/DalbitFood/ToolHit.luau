@@ -9,9 +9,10 @@
 -- of the listed spot under the ray's point, else of the pickable it hits (HandScene lists only tables you may use).
 -- Its spots (forTable: on foot only that table's, by HandScene's spotKey) and the spot at the point (spotAt: the spot of
 -- any kind whose landing lies within radius, the nearest; ToolIntent judges what each kind takes).
---   A diner holding out a glass tool: pours says whether the bottle in hand pours into it (water into a cup, a bottle
--- into a glass, answer 93; which drink goes into which glass is the server's to judge); beer whether it holds a beer
--- glass (Kit.Food.Pour.SomaekInto, answer 63).
+--   A diner holding out a glass tool: pours says whether the bottle in hand (the water bottle, or a bottle tool out:
+-- HeldKind names both) pours into it (water into a cup, a bottle into a glass, answer 93; which drink goes into which
+-- glass is the server's to judge); beer whether it holds a beer glass (Kit.Food.Pour.SomaekInto, answer 63). itemPours
+-- says the same of the entry under the cursor (a bottle tool's pour into a glass on your table, answer 151).
 --   An intent's spot on foot is a listed id (Hand.ref): wireSpot gives the table's own spot id the act sends.
 --
 --   ToolHit.FULL                                    a full glass's Fill (ToolAttr.Fill runs 0 to 1)
@@ -44,8 +45,8 @@ export type Attrs = { kind: any, empty: any, fill: any, id: any }
 -- What the hand client found under the cursor or the tap. ownTable: on a table you may put back on (key, its spots and
 -- standing entries; at: the point on its top, in the scene's frame; radius: Kit.Food.Hand.SpotRadius). pick: the
 -- pickable under it and pickItem its entry's FoodItem. dinerName: another diner holding out a drink tool there, its
--- kind and item (dinerKind, dinerItem). bottleKind: the Hand.ITEM kind of a bottle in your hand. beerItem:
--- Kit.Food.Pour.SomaekInto.
+-- kind and item (dinerKind, dinerItem). bottleKind: the Hand.ITEM kind of a bottle in your hand or out as a tool.
+-- beerItem: Kit.Food.Pour.SomaekInto.
 export type View = {
 	ownTable: boolean,
 	key: string?,
@@ -121,6 +122,7 @@ function ToolHit.hit(view: View): ToolIntent.Hit
 	if pick ~= nil then
 		h.item, h.itemKind, h.ownPlate = pick.id, pick.kind, pick.ownPlate
 		h.beer = pick.kind == I.Glass and view.pickItem == view.beerItem
+		h.itemPours = ToolHit.pours(view.bottleKind, pick.kind)
 	end
 	local diner, dinerKind = view.dinerName, view.dinerKind
 	if diner ~= nil and dinerKind ~= nil and HandTarget.GLASSES[dinerKind] == true then

@@ -1,9 +1,11 @@
 --!strict
 -- The dropped food and drink items on Roblox (brief 37 T7, answers 11, 12, 31, 47, 48, 50, 60, 66, 67): the world
--- functions ToolActs' drop reads (park, dropItem), added to Eat's world, and each loose item's life. DropRules decides
+-- functions ToolActs' drop reads (park, dropItem, spillPoint), added to Eat's world, and each loose item's life. DropRules decides
 -- the limit and the tidy-away; ToolActs decides what drops, spills and is taken.
 --   park(entry): a dropped item's entry leaves its owner's carried folder for ServerStorage.<Kit.Food.Tools.DroppedFolder>,
 -- so it outlives a leaving dropper and no longer counts as carried (the MOON meal's count).
+--   spillPoint(char, carried): where the item would land from the hand (DropPlace.ground), for a soju or beer bottle
+-- that spills: ToolActs lays its puddle there and the bottle goes, never lying empty (brief 37 answer 149).
 --   dropItem(char, carried, spills): the loose item is the Tool's own copy (its look and trims) taken out of the Tool, or,
 -- for a drink that spills, a copy built again from its entry with its Fill at 0 (an empty glass), set where the copy was
 -- in the hand. Every part unanchored, with mass and colliding, simulated by the server (so it lands on what the server
@@ -210,7 +212,8 @@ function ToolDrop.install(world: any, m: Deps): Drops
 		primary.AssemblyAngularVelocity = ahead.RightVector * T.DropSpin
 	end
 
-	function world.dropItem(char: Model, carried: Carried, spills: boolean): (boolean, Vector3?)
+	-- where a dropped item falls from: the Tool's copy in the hand, else the character's root; the copy and the root
+	local function fallFrom(char: Model, carried: Carried): (CFrame?, Instance?, BasePart?)
 		local tool = carried.tool
 		local copy = if tool ~= nil then tool:FindFirstChild(E.HeldName) else nil
 		local found = char:FindFirstChild(Kit.Food.Hand.Root)
@@ -219,6 +222,21 @@ function ToolDrop.install(world: any, m: Deps): Drops
 			then (copy :: Model):GetPivot()
 			elseif root ~= nil then root.CFrame
 			else nil
+		return from, copy, root
+	end
+
+	function world.spillPoint(char: Model, carried: Carried): Vector3?
+		local from = fallFrom(char, carried)
+		if from == nil then
+			warnOnce("spillFrom", "a spilled drop with no hand or root to fall from: no puddle")
+			return nil
+		end
+		return m.place.ground(from.Position, { char })
+	end
+
+	function world.dropItem(char: Model, carried: Carried, spills: boolean): (boolean, Vector3?)
+		local tool = carried.tool
+		local from, copy, root = fallFrom(char, carried)
 		local owner = carried.owner
 		if from == nil or owner == nil or not owner:IsA(CLASS.Player) then
 			warnOnce("from", "a drop with no hand or root to fall from: it stays carried")

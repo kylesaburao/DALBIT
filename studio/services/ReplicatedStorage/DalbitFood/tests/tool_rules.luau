@@ -1,7 +1,8 @@
 --!strict
 -- Offline tests for the food and drink tools' names and rules (ReplicatedStorage/DalbitFood/ToolNames.luau and
--- ToolRules.luau): which kinds become tools, the carry limit, what a tool leaves after its last bite, the sips a glass
--- gives, stowing for a dance, one thing in hand and gear.
+-- ToolRules.luau): which kinds become tools (the soju and beer bottles among them, the water bottle not), the carry
+-- limit, what a tool leaves after its last bite, the sips a glass and the swigs a bottle give, stowing for a dance, one
+-- thing in hand and gear.
 -- Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitFood/tests/tool_rules.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -36,12 +37,35 @@ local MAX = 10
 local SIPS: ToolRules.Sips = { SojuGlass = 1, BeerGlass = 3, WaterCup = 2, ChampagneTower = 3, Default = 3 }
 local GEAR = "Dance"
 
-local TOOLS = { I.Piece, I.Wrap, I.Side, I.Morsel, I.Rice, I.Spoonful, I.Glass, I.Cup }
-local NOT_TOOLS = { I.Strip, I.Leaf, I.Stem, I.Bottle, I.Water, I.Dish, I.Card }
+local TOOLS = { I.Piece, I.Wrap, I.Side, I.Morsel, I.Rice, I.Spoonful, I.Glass, I.Cup, I.Bottle }
+local NOT_TOOLS = { I.Strip, I.Leaf, I.Stem, I.Water, I.Dish, I.Card }
 
-test("ready food and glasses and cups are tools (answer 1)", function()
+test("ready food, glasses, cups and the soju and beer bottles are tools (answers 1, 147)", function()
 	for _, kind in TOOLS do
 		eq(ToolRules.isTool(kind), true, kind)
+	end
+end)
+
+test("the steel water bottle stays hand-held; only a soju or beer bottle swigs (answers 147, 148)", function()
+	eq(ToolRules.isTool(I.Water), false, "the water bottle")
+	eq(ToolRules.isBottle(I.Bottle), true, "a soju or beer bottle")
+	for _, kind in { I.Water, I.Glass, I.Cup, I.Piece } do
+		eq(ToolRules.isBottle(kind), false, kind)
+	end
+	eq(ToolRules.isDrink(I.Bottle), true, "a drink: it stays out while dancing")
+	eq(ToolRules.stows(I.Bottle, true), false, "a bottle tool is not stowed")
+	eq(ToolRules.utensilFor(I.Bottle), Hand.UTENSIL.None, "held as itself")
+end)
+
+test("a bottle's swigs: its pours over a swig's, at least one", function()
+	eq(ToolRules.swigsFor(7, 1), 7)
+	eq(ToolRules.swigsFor(8, 2), 4)
+	eq(ToolRules.swigsFor(1, 2), 1, "never none")
+	-- a swig draws one of the bottle's whole pours (PourRules.draw's step), so the ring loses one segment a swig
+	local pours = 7
+	local swigs = ToolRules.swigsFor(pours, 1)
+	for drawn = 1, pours do
+		eq(ToolRules.sipsLeft((pours - drawn) / pours, swigs), swigs - drawn, "a swig takes one from the ring")
 	end
 end)
 
@@ -90,7 +114,8 @@ test("an emptied glass or cup stays as an empty tool; food and a rice bowl vanis
 	for _, kind in { I.Piece, I.Wrap, I.Side, I.Morsel, I.Rice, I.Spoonful } do
 		eq(ToolRules.afterLast(kind), AF.Vanish, kind)
 	end
-	eq(ToolRules.afterLast(I.Bottle), nil, "a bottle is no tool")
+	eq(ToolRules.afterLast(I.Bottle), AF.Vanish, "an emptied bottle vanishes (answer 149)")
+	eq(ToolRules.afterLast(I.Water), nil, "the water bottle is no tool")
 end)
 
 test("sips: a soju shot 1, beer and champagne 3, a water cup 2, any other glass Default (answer 74)", function()
@@ -128,7 +153,7 @@ test("a dance or emote stows food tools; drinks stay out (answers 22, 87)", func
 	eq(ToolRules.stows(I.Leaf, true), false, "no tool")
 end)
 
-test("one thing at a time: a bottle puts the tool away, a tool sets the bottle back (answer 61)", function()
+test("one thing at a time: the water bottle puts the tool away, a tool sets it back (answer 61)", function()
 	eq(ToolRules.oneThing(false, true, PK.Bottle), ONE.PutToolAway)
 	eq(ToolRules.oneThing(true, false, PK.Tool), ONE.ReturnBottle)
 	eq(ToolRules.oneThing(false, false, PK.Bottle), ONE.Keep, "a bottle with nothing out")

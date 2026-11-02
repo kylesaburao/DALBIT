@@ -21,11 +21,14 @@
 --     every client sounds the clink at the centre. Each player
 --     member's hand pauses from the start until `settle` after the cue (opts.pause). An NPC member (no Player) plays it
 --     here on the server at the cue. At the cue the toast is done: ServerStorage.DalbitFood.ToastDone (BindableEvent)
---     fires (key, players {Player} in it, count of everyone in it, NPCs included, kind).
+--     fires (key, players {Player} in it, count of everyone in it, NPCs included, kind, meals): meals[i] is
+--     players[i]'s served meal's MealComplete id (bind's mealOf), or false when they have none (the profile pays the
+--     toast's MOON only during a meal).
 --   Toast.gesture(model, id)           -- plays an animation once at Action on the model's Humanoid's Animator
 --   Toast.busy(model)                  -> true while the model is in a toast (from its start to `settle` after its cue)
---   Toast.bind(cueRemote, defaults, doneEvent) -> Runner   the ToastCue RemoteEvent, the default opts and the ToastDone
---                                      BindableEvent (Eat.connect calls it)
+--   Toast.bind(cueRemote, defaults, doneEvent, mealOf?) -> Runner   the ToastCue RemoteEvent, the default opts, the
+--                                      ToastDone BindableEvent and mealOf(player) -> the player's served meal's id or nil
+--                                      (FoodMeals.mealIdOf; unset, every player's is false) (Eat.connect calls it)
 --   Toast.new(world) -> Runner         -- a toast runner on a world of functions (the offline tests' stand-in)
 -- Types: Opts, World, Runner, Handle.
 -- ModuleScript at ServerScriptService.DalbitFood.Toast. Mirror of
@@ -156,7 +159,7 @@ function Toast.gesture(model: Model, id: number)
 	track:Play()
 end
 
-function Toast.bind(cueRemote: any, defaults: Opts, doneEvent: any): Runner
+function Toast.bind(cueRemote: any, defaults: Opts, doneEvent: any, mealOf: ((player: Player) -> string?)?): Runner
 	local Players = game:GetService("Players")
 	local runner = Toast.new({
 		now = function(): number
@@ -186,17 +189,19 @@ function Toast.bind(cueRemote: any, defaults: Opts, doneEvent: any): Runner
 		end,
 		play = Toast.gesture,
 		done = function(key: string?, members: { Model }, kind: string)
-			local players, count = {}, 0
+			local players, meals, count = {}, {}, 0
 			for _, m in members do
 				if m.Parent ~= nil then
 					count += 1
 					local p = Players:GetPlayerFromCharacter(m)
 					if p ~= nil then
 						table.insert(players, p)
+						local meal = if mealOf ~= nil then mealOf(p) else nil
+						table.insert(meals, if meal ~= nil then meal else false)
 					end
 				end
 			end
-			doneEvent:Fire(key, players, count, kind)
+			doneEvent:Fire(key, players, count, kind, meals)
 		end,
 	})
 	runner.defaults = defaults

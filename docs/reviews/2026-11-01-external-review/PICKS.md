@@ -42,3 +42,23 @@ session.
 - Question 1, the staff group: joining group 802018614 is closed (the user), so any member at any rank stays staff.
 - Question 2: as under Double-spend lock above.
 - Question 9: as under Toast MOON farming above.
+
+## Design answers given while fixing (the user, 2026-11-01)
+
+- F6-04, the gust: the server plays a gust only after it saw that player set down at an edge, plus the shared limiter.
+- F1-02, gifts: a table holds at most 4 unfinished gifts (in flight, delivered and not finished; a Kit.Food value); a
+  gift past that is refused with a short panel reason; gift entries no longer count toward the recipient's TABLE FULL.
+- F1-05, a held seat: the sit still works; the sitter gets no place there until the hold ends or the owner clears it,
+  with a one-row note on their screen that it is someone's place.
+- F4-04, an unreachable job: after 3 failed walks (a Kit.Npc value) the next staff member is set at the job's stand
+  point and finishes it, with one warning per job.
+- The bottle tool's drop: brief 37 answer 153.
+
+The director's calls within the picked fixes: F1-09, an order on a checked meal reopens it (a second CHECK brings a
+second bill); F1-08, a standing member's tablet order goes to their place's seat and their held place counts for the
+TABLE cap, including a host-desk lead who has not sat yet (the led table's first free seat); every remote, food ones
+included, goes onto DalbitShared.Limiter, SettingsChange excepted (it coalesces). F7-01: when the deck DJ is removed
+mid-set the deck goes to the DJ being handed to, else Hina.
+- F3-03, a refused spend (the user, 2026-11-01): a shop purchase the stored balance can't cover is refused with a
+  one-row NOT ENOUGH MOON toast in the house look; a gift whose payment is refused is cancelled too (no payment, no
+  item for the recipient), with the same toast to the giver.

@@ -1,8 +1,8 @@
 --!strict
 -- Offline tests for the food and drink tools' click intent (ReplicatedStorage/DalbitFood/ToolIntent.luau): a bite or
 -- sip anywhere off your table, put back on your table, somaek, the wrap fold, the grill, the scrap dish, the drop, the
--- pour into a held-out glass and one thing in hand (brief 37 answers 2, 11, 13, 17, 18, 25, 27, 55, 61, 63, 70 to 73, 93,
--- 99, 140, 143).
+-- pour into a held-out glass, one thing in hand with the water bottle and the soju and beer bottle tools' swig, pour and
+-- put back (brief 37 answers 2, 11, 13, 17, 18, 25, 27, 55, 61, 63, 70 to 73, 93, 99, 140, 143, 147 to 152).
 -- Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitFood/tests/tool_intent.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -52,6 +52,7 @@ end
 local function held(t: ToolIntent.Tool?): ToolIntent.Held
 	return { tool = t, bottle = false, busy = false }
 end
+-- the steel water bottle in the hand (the hand-held pourer)
 local BOTTLE: ToolIntent.Held = { bottle = true, busy = false }
 
 -- a hit on your own table at (x, z), over `over` when given
@@ -239,7 +240,7 @@ test("the scrap dish takes any food tool, no drink (answer 72)", function()
 	end
 end)
 
-test("a bottle in hand pours into a held-out glass that matches it (answers 13, 55, 93)", function()
+test("the water bottle in hand pours into a held-out glass that matches it (answers 13, 55, 93)", function()
 	local out = ToolIntent.emptyHit()
 	out.dinerName, out.pours = "Mina", true
 	local i = ToolIntent.press(BOTTLE, out, IN.Click)
@@ -255,20 +256,75 @@ test("a bottle in hand pours into a held-out glass that matches it (answers 13, 
 	eq(table_.why, W.Nothing)
 end)
 
-test("one thing at a time: a bottle under the cursor is picked and the tool put away (answer 61)", function()
+test("one thing at a time: the water bottle under the cursor is picked and the tool put away (answer 61)", function()
 	local h = own(2, 0, DRINK)
-	h.item, h.itemKind = "soju1", I.Bottle
+	h.item, h.itemKind = "water1", I.Water
 	local i = ToolIntent.press(held(PIECE), h, IN.Click)
 	eq(i.intent, N.Pick)
 	eq(i.stow, true)
 	eq(i.key, KEY)
-	eq(i.id, "soju1")
+	eq(i.id, "water1")
+	local soju = own(2, 0, DRINK)
+	soju.item, soju.itemKind = "soju1", I.Bottle
+	eq(ToolIntent.press(held(PIECE), soju, IN.Click).intent, N.None, "a soju bottle is like a glass (answer 150)")
 	local both = held(PIECE)
 	both.bottle = true
 	eq(ToolIntent.press(both, ToolIntent.emptyHit(), IN.Click).why, W.Busy, "a tool and a bottle both in hand")
 	local nothing = ToolIntent.press(held(nil), ToolIntent.emptyHit(), IN.Click)
 	eq(nothing.intent, N.None, "nothing in hand")
 	eq(nothing.why, W.Nothing)
+end)
+
+local SOJU = tool(I.Bottle)
+
+test("a bottle tool's click on nothing takes a swig, its Use (answer 148)", function()
+	eq(ToolIntent.press(held(SOJU), ToolIntent.emptyHit(), IN.Click).intent, N.Use, "nothing")
+	eq(ToolIntent.press(held(SOJU), own(1, 0, nil), IN.Click).intent, N.Use, "the bare top of your table")
+	local h = held(SOJU)
+	h.busy = true
+	eq(ToolIntent.press(h, ToolIntent.emptyHit(), IN.Click).why, W.Busy, "one swig per gesture")
+end)
+
+test("a bottle tool pours into a held-out glass it fills (answers 13, 148)", function()
+	local out = ToolIntent.emptyHit()
+	out.dinerName, out.pours = "Mina", true
+	local i = ToolIntent.press(held(SOJU), out, IN.Click)
+	eq(i.intent, N.Pour)
+	eq(i.key, Hand.TARGET.Held)
+	eq(i.id, "Mina")
+	out.pours = false
+	local m = ToolIntent.press(held(SOJU), out, IN.Click)
+	eq(m.intent, N.None, "a glass the bottle doesn't fill")
+	eq(m.why, W.Mismatch)
+end)
+
+test("a bottle tool pours into a glass on your own table, not one elsewhere (answer 151)", function()
+	local h = own(2, 0, DRINK)
+	h.item, h.itemKind, h.itemPours = "glass1", I.Glass, true
+	local i = ToolIntent.press(held(SOJU), h, IN.Click)
+	eq(i.intent, N.Pour, "before the full spot it stands on")
+	eq(i.key, KEY)
+	eq(i.id, "glass1")
+	h.itemPours = false
+	eq(ToolIntent.press(held(SOJU), h, IN.Click).intent, N.PutBack, "a glass it doesn't fill: the drink spot")
+	local away = ToolIntent.emptyHit()
+	away.item, away.itemKind, away.itemPours = "glass2", I.Glass, true
+	eq(ToolIntent.press(held(SOJU), away, IN.Click).intent, N.Use, "off your table: a swig")
+	local glass = own(2, 0, DRINK)
+	glass.item, glass.itemKind, glass.itemPours = "glass1", I.Glass, true
+	eq(ToolIntent.press(held(GLASS), glass, IN.Click).intent, N.PutBack, "a glass tool never pours")
+end)
+
+test("a bottle tool goes back on a free Drink spot of your table; a full one does nothing (answer 152)", function()
+	local i = ToolIntent.press(held(SOJU), own(2, 0, DRINK), IN.Click)
+	eq(i.intent, N.PutBack)
+	eq(i.spot, DRINK)
+	local h = own(2, 0, DRINK)
+	h.standing = { { spot = DRINK.id } }
+	local full = ToolIntent.press(held(SOJU), h, IN.Click)
+	eq(full.intent, N.None, "a full spot")
+	eq(full.why, W.Full)
+	eq(ToolIntent.press(held(SOJU), own(0, 0, PLATE), IN.Click).why, W.Full, "a plate doesn't take it")
 end)
 
 test("intents are acts: the tool remote's, the hand's, and None", function()

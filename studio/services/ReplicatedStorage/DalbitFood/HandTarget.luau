@@ -15,7 +15,9 @@
 -- the table top and a kind that does not pour, the nearest spot that takes it and has room (a click anywhere on the
 -- table sets it down; off the table, nothing).
 --
---   HandTarget.POURS, HandTarget.GLASSES   the held kinds a pour comes from, and the kinds it goes into
+--   HandTarget.POURS, HandTarget.GLASSES   the hand-held kinds a pour comes from (the steel water bottle; a soju or beer
+--                                          bottle is a tool, ToolIntent's, brief 37 answer 147), and the kinds it goes
+--                                          into
 --   HandTarget.under(list, rayPick, x, z, inside, kinds?) -> Pickable?   rayPick: the ray's; inside: (x, z) is on the
 --                                          table; kinds: only pickables of those kinds count (nil: all)
 --   HandTarget.heldUnder(pickables, rayPick, x, z, inside, spots, standing, kind, radius) -> Pickable?, Spot?, Point?
@@ -39,7 +41,7 @@ local HandTarget = {}
 export type Kinds = { [string]: boolean }
 
 local I = Hand.ITEM
-HandTarget.POURS = table.freeze({ [I.Bottle] = true, [I.Water] = true } :: Kinds)
+HandTarget.POURS = table.freeze({ [I.Water] = true } :: Kinds)
 HandTarget.GLASSES = table.freeze({ [I.Glass] = true, [I.Cup] = true } :: Kinds)
 
 -- A thing the hand can take: a TableItems entry (key, id) or a grill piece (key the grill's, pieceId), its footprint's

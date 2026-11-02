@@ -68,6 +68,17 @@
 --                                           -- control, and none is dropped but by being replaced. control nil: free
 --   StaffRules.release(control, now, gap)  -- the gap's end: the pending value to apply (nil: none) and the control's
 --                                           -- new state (the gap restarts when a value is applied)
+--   StaffRules.admit(attribute, value, known, max, allow, who, now) -> (string?, string?, string?)
+--                                           -- a request's front checks, before the staff check or any parse: both
+--                                           -- strings, attribute a key of known (the requests' names, so no client
+--                                           -- string reaches the limiter as an act), value at most max bytes
+--                                           -- (Kit.Atmosphere.Staff.valueMax), then allow(who, attribute, now) (the
+--                                           -- sender's Limiter). Returns the two, or nil, nil and the reason (one of
+--                                           -- StaffRules.Refusal)
+--   StaffRules.requestGaps(known, gap)     -- the Limiter's gaps: gap for every key of known
+--   StaffRules.checkDue(failedAt, now, retry)
+--                                           -- whether a player's group check may be asked: none failed (failedAt
+--                                           -- nil), or retry seconds have passed since the last failed
 -- ModuleScript at ServerScriptService.DalbitSky.StaffRules. Mirror of studio/sky/StaffRules.luau in the project folder.
 local StaffRules = {}
 
@@ -351,6 +362,51 @@ function StaffRules.release(control: Control, now: number, gap: number): (string
 		return nil, control
 	end
 	return value, { free = now + gap, pending = nil }
+end
+
+-- why StaffRules.admit refused a request
+StaffRules.Refusal = table.freeze({
+	Malformed = "Malformed", -- the attribute or the value isn't a string
+	Unknown = "Unknown", -- the attribute names no request
+	Long = "Long", -- the value is longer than the cap
+	Limited = "Limited", -- the sender's rate limit refused it
+})
+local Refusal = StaffRules.Refusal
+
+function StaffRules.admit<K>(
+	attribute: unknown,
+	value: unknown,
+	known: { [string]: unknown },
+	max: number,
+	allow: (who: K, act: string, now: number) -> boolean,
+	who: K,
+	now: number
+): (string?, string?, string?)
+	if type(attribute) ~= "string" or type(value) ~= "string" then
+		return nil, nil, Refusal.Malformed
+	end
+	if known[attribute] == nil then
+		return nil, nil, Refusal.Unknown
+	end
+	if #value > max then
+		return nil, nil, Refusal.Long
+	end
+	if not allow(who, attribute, now) then
+		return nil, nil, Refusal.Limited
+	end
+	return attribute, value, nil
+end
+
+function StaffRules.requestGaps(known: { [string]: unknown }, gap: number): { [string]: number }
+	local gaps = {}
+	for name in known do
+		gaps[name] = gap
+	end
+	return gaps
+end
+
+function StaffRules.checkDue(failedAt: number?, now: number, retry: number): boolean
+	return failedAt == nil or now - failedAt >= retry
 end
 
 return table.freeze(StaffRules)

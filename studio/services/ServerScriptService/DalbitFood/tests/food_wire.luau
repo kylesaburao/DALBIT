@@ -1,7 +1,9 @@
 -- Offline tests for the food server's 6b3 hooks (interfaces.md "6b3" C1, C6, C7): FoodWire (sayOnce, the drinks' hooks
 -- with the late FoodBus.postJob and the player-only spill, the stew's water, the grate's SwapGrate job: a due grate
 -- posts a job at its Grill spot and keeps its id, its JobDone swaps the grate; a job it did not post is ignored) and SettingSpots' extents (an Open
--- table's Spots folder gets its class, Pivot and Size; a grill table's class comes from Tables). Run from the repo root:
+-- table's Spots folder gets its class, Pivot and Size; a grill table's class comes from Tables) and a place's spots
+-- moving with it (SWITCH within a table and across tables: the new seat's spots, none left behind, the Cup's Spot).
+-- Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/food_wire.luau
 -- The values are the tests' own (not Kit's), worked out by hand. It prints one line per test and ends with the totals;
 -- it exits with an error when a test fails.
@@ -92,7 +94,7 @@ test("noteSpill: with no FoodMeals hook a player's spill warns once", function()
 	eq(#said, 1, "one warning")
 end)
 
-test("postJob: read at each call; unset warns once; the id is a string", function()
+test("postJob: read at each call; unset warns once; the id passes on unchanged, a number (C6)", function()
 	local said, warn = recorder()
 	local bus: any = {}
 	local hooks = FoodWire.drinkHooks({
@@ -111,7 +113,7 @@ test("postJob: read at each call; unset warns once; the id is a string", functio
 		table.insert(got, { kind, key, spot })
 		return 7
 	end
-	eq(hooks.postJob("WipeSpill", "T1", "Drink_1"), "7", "the id")
+	eq(hooks.postJob("WipeSpill", "T1", "Drink_1"), 7, "the id, as Service's job.id")
 	eq(got[1][1], "WipeSpill", "kind")
 	eq(got[1][2], "T1", "key")
 	eq(got[1][3], "Drink_1", "spot")
@@ -361,6 +363,152 @@ test("table: a grill table's extent takes its class from Tables", function()
 	eq(grill.Size.X, 2, "the plane's width")
 	eq(extents.GrillTable_1.size.X, 6, "the seats' reach across")
 	eq(extents.GrillTable_1.pivot.at.Y, 2, "pivot at the centre")
+end)
+
+-- ---------------------------------------------------------------- a place's spots moving with it (SWITCH)
+local PLACE_KIND = { Plate = "Plate", Drink = "Drink", Rest = "Rest", Dip = "Dip" }
+local PLACE_SPOTS = {
+	CLASS = CLASS,
+	KIND = PLACE_KIND,
+	ATTR = {
+		Capacity = "Capacity",
+		Kind = "SpotKind",
+		Pivot = "Pivot",
+		Size = "Size",
+		Class = "Class",
+		Seat = "Seat",
+		Spot = "Spot",
+	},
+}
+local PIVOT = "Pivot" -- the entries' Pivot attribute (Kit.Food.Detail.Attr.Pivot's stand-in)
+-- a table's spots by key and id, and the attributes TableItems.set wrote on each entry
+local function placeWorld()
+	local spots: { [string]: { [string]: any } } = {}
+	local set: { [any]: { [string]: any } } = {}
+	local m = {
+		Spots = PLACE_SPOTS,
+		Geom = GEOM,
+		Kit = {
+			Food = {
+				Spot = { Capacity = { Plate = 6, Drink = 1, Rest = 2, Dip = 3 } },
+				Detail = { Attr = { Pivot = PIVOT } },
+			},
+		},
+		Tables = {
+			classOf = function(_key: string): string?
+				return CLASS.Assigned
+			end,
+		},
+		FoodModels = {
+			footprint = function(_recipe: string): number
+				return 0.5
+			end,
+		},
+		SettingModels = {
+			half = function(_recipe: string): (number, number)
+				return 0.4, 0.2
+			end,
+		},
+		TableItems = {
+			spot = function(key: string, spotId: string, attrs: { [string]: any })
+				local into = spots[key] or {}
+				spots[key] = into
+				into[spotId] = attrs
+			end,
+			unspot = function(key: string, spotId: string?)
+				local of = spots[key]
+				if of ~= nil and spotId ~= nil then
+					of[spotId] = nil
+				end
+			end,
+			set = function(entry: any, attrs: { [string]: any })
+				set[entry] = attrs
+			end,
+		},
+	}
+	return m, spots, set
+end
+-- a setting folder named for its table, and an entry in it with a Pivot (a plain string standing in for a CFrame)
+local function folder(key: string): any
+	return { Name = key }
+end
+local function entry(name: string, parent: any, pivot: string): any
+	local attrs = { [PIVOT] = pivot }
+	return {
+		Name = name,
+		Parent = parent,
+		GetAttribute = function(_self: any, attr: string): any
+			return attrs[attr]
+		end,
+		SetAttribute = function(_self: any, attr: string, value: any)
+			attrs[attr] = value
+		end,
+	}
+end
+-- a place laid at seat on the table of folder f, at pivots tagged at (the four slots' Pivots "<at>/<slot>")
+local function placeAt(f: any, at: string): { [string]: any }
+	return {
+		Plate = entry("7", f, at .. "/Plate"),
+		Chopsticks = entry("8", f, at .. "/Utensils"),
+		Cup = entry("9", f, at .. "/Cup"),
+		Dish = entry("10", f, at .. "/Dish"),
+	}
+end
+-- the place's entries relaid as Setting's relay does: each Pivot the new seat's, and into the new table's folder
+local function relaid(place: { [string]: any }, f: any, at: string)
+	for slot, e in place do
+		local name = if slot == "Chopsticks" then "Utensils" else slot
+		e:SetAttribute(PIVOT, at .. "/" .. name)
+		e.Parent = f
+	end
+end
+local PLACE_IDS = { Plate = "Plate_7", Drink = "Drink_7", Rest = "Rest_7", Dip = "Dip_7" }
+local function count(of: { [string]: any }?): number
+	local n = 0
+	for _ in of or {} do
+		n += 1
+	end
+	return n
+end
+
+test("move: SWITCH within a table takes the place's four spots to the new seat", function()
+	local m, spots, set = placeWorld()
+	local seat3, seat5 = { Name = "Seat3" }, { Name = "Seat5" }
+	local t1 = folder("GrillTable_1")
+	local place = placeAt(t1, "s3")
+	SettingSpots.place(m, "GrillTable_1", seat3, place)
+	eq(spots.GrillTable_1[PLACE_IDS.Plate].Seat, seat3, "laid at seat 3")
+	relaid(place, t1, "s5")
+	SettingSpots.move(m, "GrillTable_1", "GrillTable_1", seat5, place)
+	local of = spots.GrillTable_1
+	eq(count(of), 4, "the place's four spots, none left behind")
+	eq(of[PLACE_IDS.Plate].Pivot, "s5/Plate", "Plate at the new seat")
+	eq(of[PLACE_IDS.Drink].Pivot, "s5/Cup", "Drink at the new seat")
+	eq(of[PLACE_IDS.Rest].Pivot, "s5/Utensils", "Rest at the new seat")
+	eq(of[PLACE_IDS.Dip].Pivot, "s5/Dish", "Dip at the new seat")
+	for kind, id in PLACE_IDS do
+		eq(of[id].Seat, seat5, kind .. " names seat 5")
+	end
+	eq(set[place.Cup].Spot, PLACE_IDS.Drink, "the Cup stands on its Drink spot")
+end)
+
+test("move: SWITCH across tables leaves no spot at the old table and lays them at the new one", function()
+	local m, spots, set = placeWorld()
+	local seat2, seat4 = { Name = "Seat2" }, { Name = "Seat4" }
+	local a, b = folder("GrillTable_1"), folder("GrillTable_14")
+	local place = placeAt(a, "a2")
+	SettingSpots.place(m, "GrillTable_1", seat2, place)
+	relaid(place, b, "b4")
+	SettingSpots.move(m, "GrillTable_1", "GrillTable_14", seat4, place)
+	eq(count(spots.GrillTable_1), 0, "none at the old table")
+	local of = spots.GrillTable_14
+	eq(count(of), 4, "four at the new table")
+	eq(of[PLACE_IDS.Plate].Pivot, "b4/Plate", "Plate at the new seat")
+	eq(of[PLACE_IDS.Drink].Pivot, "b4/Cup", "Drink at the new seat")
+	for kind, id in PLACE_IDS do
+		eq(of[id].Seat, seat4, kind .. " names seat 4")
+	end
+	eq(set[place.Cup].Spot, PLACE_IDS.Drink, "the Cup stands on its Drink spot")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

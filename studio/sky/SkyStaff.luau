@@ -5,7 +5,8 @@
 --     staff.mark(player): the one check, passing the place's owner (game.CreatorId when a user created it; the
 --       group's owner when a group did, read once at start) and any member of the community Staff.group
 --       (Player:IsInGroupAsync, kept per player for the session once it answers; a failed call passes no one, warns once
---       per player and is asked again next time). On a pass it sets the player's Staff.attribute true, for their
+--       per player and is asked again only Staff.retry seconds after it failed (StaffRules.checkDue), so no stream of
+--       requests re-asks a failing group service). On a pass it sets the player's Staff.attribute true, for their
 --       client's sky panel. Yields while the group service answers; nil when it couldn't. Each joining player (and
 --       those already in) is checked at start, again every Staff.retry seconds while the service fails, while they
 --       stay and running() holds.
@@ -25,6 +26,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local N = require(ReplicatedStorage.DalbitSky.SkyNames)
+local StaffRules = require("./StaffRules")
 
 -- Kit as passed in, typed from its fixed place (a type only; Sky requires it)
 type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
@@ -85,15 +87,15 @@ function SkyStaff.start(Kit: KitApi, remote: RemoteEvent, running: () -> boolean
 	local member: { [Player]: boolean } = {}
 	-- the players whose teleport is under way (from the fade out to the fade in)
 	local moving: { [Player]: true } = {}
-	-- the players whose group check has failed and been warned of (once each, though it is retried)
-	local warned: { [Player]: true } = {}
+	-- each player's last failed group check (os.clock), warned of once; asked again only Staff.retry after it
+	local failedAt: { [Player]: number } = {}
 	local connections: { RBXScriptConnection } = {}
 	table.insert(
 		connections,
 		Players.PlayerRemoving:Connect(function(player: Player)
 			member[player] = nil
 			moving[player] = nil
-			warned[player] = nil
+			failedAt[player] = nil
 		end)
 	)
 
@@ -106,13 +108,18 @@ function SkyStaff.start(Kit: KitApi, remote: RemoteEvent, running: () -> boolean
 		if answer ~= nil then
 			return answer
 		end
+		if not StaffRules.checkDue(failedAt[player], os.clock(), A.Staff.retry) then
+			return nil -- failed under Staff.retry ago: not asked again yet
+		end
 		local ok, inGroup = pcall(function(): boolean
 			return player:IsInGroupAsync(A.Staff.group)
 		end)
 		if not ok then
-			if warned[player] == nil and player.Parent ~= nil then
-				warned[player] = true
+			if player.Parent ~= nil and failedAt[player] == nil then
 				warn("DalbitSky: the group check for " .. player.Name .. " failed (retrying): " .. tostring(inGroup))
+			end
+			if player.Parent ~= nil then
+				failedAt[player] = os.clock()
 			end
 			return nil
 		end

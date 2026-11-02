@@ -2,20 +2,24 @@
 -- Eating, drinking, pouring and the toast on the server (phase 6b1, decisions 8, 9, 22, e; brief 22 A6 and item 22). The
 -- server owns what a diner holds: the character attributes HeldItem, HeldKind and SipAt, and the held model welded under
 -- the character as Model "Held" (docs/detail-notes/6b/interfaces.md). Diners are character Models, players' and NPCs'
--- alike, so the NPC runtime calls the same functions a player's click reaches through the Act remote.
+-- alike: the NPC runtime calls the same functions a player's hand reaches through Remotes.Hand (HandServer).
 -- What lies on a table is TableItems entries (data, Workspace.DalbitFood/Tables/<key> and Settings/<key>): every act
 -- works on entries, an entry's place is its Pivot. Holding a glass or a bottle builds a server copy of it from its
 -- recipe's full (FoodRecipes, through TableDetail), welded in the hand as "Held" and carrying TableKey and ItemId, and
 -- marks the entry Held (the clients hide theirs); a sip or a pour writes the entry's Fill and shows it on the copy; the
 -- put-back destroys the copy and clears Held. Food is eaten with chopsticks from the dish where it lies.
 --
---   Eat.connect(remotes, Tables, Setting, notice?) -> api   publishes Kit.Food.Eat (Eat.publish), binds Toast to remotes.ToastCue,
---       wires remotes.Act (the client's ("pick", key, id) | ("bite") | ("sip") | ("pour", key, id) | ("toast") |
---       ("drop"): key the table's GrillKey, id the entry's name, TableItems.find), puts a held item back when its
---       holder's character goes, and makes the command-bar bridge ServerStorage.DalbitFood.EatCall. The runtime calls it
---       once, with its Tables registry (and Setting, the contract's); remotes is ReplicatedStorage.DalbitFood.Remotes,
---       where it makes Act and ToastCue if they are missing (or a table of them). notice (FoodNotice's, the runtime's)
---       shows the player the toast for a hand act refused because the held glass or bottle is empty (HandServer).
+--   Eat.connect(remotes, Tables, Setting, notice?, mealOf?) -> api   publishes Kit.Food.Eat (Eat.publish), binds Toast
+--       to remotes.ToastCue (mealOf, FoodMeals.mealIdOf, names each player's served meal in ToastDone),
+--       wires remotes.Act (the client's ("toast") only, Eat.remoteAct over Eat.REMOTE_ACT; any other act is refused
+--       with no state change and warned once per act), puts a held item back when its holder's character goes, and
+--       makes the command-bar bridge ServerStorage.DalbitFood.EatCall. The runtime calls it once, with its Tables
+--       registry (and Setting, the contract's); remotes is ReplicatedStorage.DalbitFood.Remotes, where it makes Act
+--       and ToastCue if they are missing (or a table of them). notice (FoodNotice's, the runtime's) shows the player
+--       the toast for a hand act refused because the held glass or bottle is empty (HandServer).
+--   Eat.REMOTE_ACT, Eat.remoteAct(api, char, act) -> ok, why?   the Act remote's dispatch, pure: the toast's api call,
+--       or false and EatNames.WHY.notRemote for any other act (a pick, pour, bite, sip or drop is the hand's or the
+--       tools')
 --   After connect, for the NPC runtime (each returns true, or false and Interact's reason; an item is an entry):
 --   Eat.pick(model, item)        picks up a dish's food with chopsticks (HeldKind Food), a glass or a bottle
 --   Eat.bite(model) / Eat.sip(model)   a bite of the held food (EatFood's, as Eat.eat: every food is several bites,
@@ -61,7 +65,8 @@
 -- Api is the logic on a world of functions, which the offline tests drive with stand-ins. It is composed from EatHold
 -- (the held record, the act context, pick, drop, forget, heldOf, seatInfo, onAct), EatFood (bite and the hand's food
 -- acts) and EatDrinks (sip, pour, the toast); the game's world is EatWorld's, with EatHeldModel's held model in the hand. Names: EatNames.
--- Types: Api (the acts of EatHold, EatFood and EatDrinks; each module types the world it reads).
+-- Types: Api (the acts of EatHold, EatFood and EatDrinks; each module types the world it reads), RemoteCall (an
+-- Eat.REMOTE_ACT row).
 -- ModuleScript at ServerScriptService.DalbitFood.Eat. Mirror of studio/services/ServerScriptService/DalbitFood/Eat.luau
 -- in the project folder.
 local EatHold = require("./EatHold")
@@ -124,6 +129,8 @@ type ToolRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.ToolRules))
 type ToolNamesT = typeof(require(game.ReplicatedStorage.DalbitFood.ToolNames))
 type ScopeT = typeof(require(game.ReplicatedStorage.DalbitFood.Scope))
 type DropRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.DropRules))
+type LimiterT = typeof(require(game.ReplicatedStorage.DalbitShared.Limiter))
+type SayOnceT = typeof(require(game.ReplicatedStorage.DalbitShared.SayOnce))
 type Diner = any -- a character Model
 type Entry = any -- a TableItems entry
 
@@ -163,8 +170,9 @@ Eat.CALLS = table.freeze({
 } :: { [string]: boolean })
 
 -- the hand's dispatch (6b3, C2): each Hand.ACT's api call and the shapes of its arguments (EatNames.ARG), which
--- HandServer decodes from Remotes.Hand. Pick, Place, Return and Cut are EatHand's; PourBegin, PourEnd, Swig and Toast
--- EatDrinks'; Dip and Wrap EatFood's. Eat and Feed have no row (brief 37 answers 7, 8): a bite is the tool's Use. A
+-- HandServer decodes from Remotes.Hand. Pick, Place, Return and Cut are EatHand's; PourBegin, PourEnd and Toast
+-- EatDrinks'; Dip and Wrap EatFood's. Eat, Feed and Swig have no row (brief 37 answers 7, 8, 148): a bite, sip or swig
+-- is the tool's Use. A
 -- target is an entry by its table key and id, or a diner's held glass (Hand.TARGET.Held); Wrap's leaf is an entry only
 Eat.HAND = table.freeze({
 	Pick = EatHand.HAND.Pick,
@@ -173,7 +181,6 @@ Eat.HAND = table.freeze({
 	Cut = EatHand.HAND.Cut,
 	PourBegin = { call = "pourBegin", args = { ARG.Target } },
 	PourEnd = { call = "pourEnd", args = {} },
-	Swig = { call = "swig", args = {} },
 	Dip = { call = "dip", args = { ARG.Key, ARG.Name } },
 	Wrap = { call = "wrap", args = { ARG.Entry } },
 	Toast = { call = "toast", args = {} },
@@ -214,7 +221,7 @@ local function toolsOf(
 			takePortion = food.takePortion,
 			scrapped = food.scrapped,
 		},
-		drinks = { sip = drinks.sip, mix = drinks.mix, spillAt = drinks.spillAt },
+		drinks = { sip = drinks.sip, swig = drinks.swig, mix = drinks.mix, spillAt = drinks.spillAt },
 		grill = handRules.grill,
 	})
 end
@@ -293,6 +300,12 @@ function Eat.core(world: any, cfg: any, Interact: any, toast: any, deps: Deps?):
 				return false, GONE
 			end
 			return ok, why
+		end
+		-- a pour heals the hand first too: a bottle tool's record whose Tool is not out never pours (answer 151)
+		local pourBegin = api.pourBegin
+		api.pourBegin = function(char: EatHold.Diner, target: EatHold.Entry): (boolean, string?)
+			tools.heal(char)
+			return pourBegin(char, target)
 		end
 		api.wrap = function(char: EatHold.Diner, leaf: EatHold.Entry): (boolean, string?)
 			local ok, why = food.wrap(char, leaf)
@@ -404,7 +417,32 @@ local function foodWiring(here: any, shared: any, Kit: any, world: any, modules:
 	return foodDeps, bus
 end
 
-function Eat.connect(remotes: any, Tables: any, Setting: any, notice: FoodNotice.Notice?): Api
+-- the Act remote's dispatch (C2): the acts a client may still send by Act, each to its api call. Only the toast: a
+-- pick, pour, bite, sip or drop goes through the hand (Remotes.Hand, HandServer's access, reach and carry checks) or
+-- the tools (Remotes.Tools), and the NPC runtime and the bars call Eat's functions directly
+export type RemoteCall = (api: Api, char: Diner) -> (boolean, string?)
+Eat.REMOTE_ACT = table.freeze({
+	[ACT.toast] = function(api: Api, char: Diner): (boolean, string?)
+		return api.toast(char)
+	end,
+} :: { [string]: RemoteCall })
+
+-- one Act remote request: the allowed act's call, else refused (WHY.notRemote) with no state change
+function Eat.remoteAct(api: Api, char: Diner, act: unknown): (boolean, string?)
+	local call = if type(act) == "string" then Eat.REMOTE_ACT[act] else nil
+	if call == nil then
+		return false, EatNames.WHY.notRemote
+	end
+	return call(api, char)
+end
+
+function Eat.connect(
+	remotes: any,
+	Tables: any,
+	Setting: any,
+	notice: FoodNotice.Notice?,
+	mealOf: ((player: Player) -> string?)?
+): Api
 	local here, say = script.Parent, warn
 	local Players = game:GetService("Players")
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -455,7 +493,7 @@ function Eat.connect(remotes: any, Tables: any, Setting: any, notice: FoodNotice
 		clink = V.Clink.id,
 		lead = V.ToastLead,
 		settle = V.ToastSettle,
-	}, doneEvent)
+	}, doneEvent, mealOf)
 	local modules = {
 		V = V,
 		A = Kit.Food.Detail.Attr,
@@ -546,28 +584,30 @@ function Eat.connect(remotes: any, Tables: any, Setting: any, notice: FoodNotice
 		say("Eat: FoodBus has no JobDone: an emptied scrap dish and a cleared pot stay on the table")
 	end
 
-	-- a player's clicks: the act's name, and for pick and pour the entry it is on (its table's key and its id); the
-	-- rest is Interact's
+	-- a player's Act: only Eat.REMOTE_ACT's acts (the toast); any other is refused with no state change and warned
+	-- once per act (an act not among Interact.ACTS shares one warning, so a client's made-up names stay bounded)
 	local acts: { [string]: boolean } = {}
 	for _, a in Interact.ACTS do
 		acts[a] = true
 	end
-	-- the acts by name, as the remote and the command-bar bridge name them: a lookup by a run-time name, which Api's
-	-- intersection type cannot index
-	local calls = api :: any
-	remotes[V.RemoteAct].OnServerEvent:Connect(function(player: any, act: unknown, key: unknown, id: unknown)
+	local warned: { [any]: boolean } = {}
+	local otherAct = {} -- the warned key for every act not among Interact.ACTS
+	remotes[V.RemoteAct].OnServerEvent:Connect(function(player: any, act: unknown)
 		local char = player.Character
-		if char == nil or type(act) ~= "string" or acts[act] ~= true then
+		if char == nil then
 			return
 		end
-		if act == ACT.pick or act == ACT.pour then
-			local target = if type(key) == "string" and type(id) == "string" then TableItems.find(key, id) else nil
-			if target == nil then
-				return
-			end
-			calls[act](char, target)
-		else
-			calls[act](char)
+		local ok, why = Eat.remoteAct(api, char, act)
+		local bucket = if type(act) == "string" and acts[act] == true then act else otherAct
+		if not ok and why == EatNames.WHY.notRemote and warned[bucket] ~= true then
+			warned[bucket] = true
+			say(
+				"Eat: the Act remote refused "
+					.. tostring(act)
+					.. " from "
+					.. player.Name
+					.. ": only the toast (Eat.REMOTE_ACT)"
+			)
 		end
 	end)
 
@@ -633,6 +673,9 @@ function Eat.connect(remotes: any, Tables: any, Setting: any, notice: FoodNotice
 	if old ~= nil then
 		old:Destroy()
 	end
+	-- the calls by name, as the command-bar bridge names them: a lookup by a run-time name, which Api's intersection
+	-- type cannot index
+	local calls = api :: any
 	local bridge = Instance.new("BindableFunction")
 	bridge.Name = V.CallName
 	bridge.OnInvoke = function(name: string, ...: any): ...any
@@ -644,6 +687,7 @@ function Eat.connect(remotes: any, Tables: any, Setting: any, notice: FoodNotice
 	-- the hand's remotes (C2): Hand, HandResult, HandAim and Tablet, their checks, HandOn and HandKey
 	if typeof(remotes) == "Instance" then
 		local HandServer = require("./HandServer")
+		local dalbitShared = ReplicatedStorage:WaitForChild(MODULE.Shared)
 		hand = HandServer.connect(remotes, api, {
 			Kit = Kit,
 			Tables = Tables,
@@ -652,7 +696,8 @@ function Eat.connect(remotes: any, Tables: any, Setting: any, notice: FoodNotice
 			Hand = handModules.Hand,
 			HandRules = handModules.HandRules,
 			Spots = handModules.Spots,
-			Interact = Interact,
+			Limiter = require(dalbitShared:WaitForChild(MODULE.Limiter)) :: LimiterT,
+			SayOnce = require(dalbitShared:WaitForChild(MODULE.SayOnce)) :: SayOnceT,
 			rows = Eat.HAND,
 			seatKey = world.seatKey,
 			notice = notice,

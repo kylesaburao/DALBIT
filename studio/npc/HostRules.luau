@@ -49,8 +49,18 @@
 --   HostRules.expired(request, now, cfg) -- whether it has waited past cfg.RequestTimeout
 --   HostRules.expiredOf(pending, now, cfg) -- the expired requests, picker or not (they are dropped, never assigned)
 --   HostRules.mayInvite(last, now, cfg)  -- whether a player whose last invite was at last (nil: none) may invite now
---   HostRules.throttled(last, action, now, gap) -- last: one player's { action -> when }; true when that action came
---                                       -- within gap of its last (dropped), else records now and gives false
+--
+-- The Party remote (Kit.Party.Remote): a client's message is (verb, arg). Its verbs are Kit.Party.Verbs' client-to-server
+-- ones (Table, Book, Release, Invite, Join, Decline); HostDesk's shared limiter (DalbitShared.Limiter) holds each
+-- player to one message of a verb per gap.
+--   HostRules.requestGaps(verbs, gap)   -- the limiter's gaps: gap for each client-to-server verb, nothing else
+--   HostRules.partyVerb(action, gaps)   -- the verb, or nil and why it is dropped (one of Dropped): NotText when the
+--                                       -- action is not a string, NoVerb when it is a string with no gap
+--   HostRules.admit(action, gaps, allow, say) -- the verb to act on, or nil: a dropped action is warned through
+--                                       -- say(reason, message) under its fixed reason (never the client's value) and
+--                                       -- never reaches allow; a verb goes to allow(verb) (the limiter, which records
+--                                       -- it when it lets it through)
+--   HostRules.Dropped                   -- why a message is dropped before the limiter: NotText, NoVerb
 --
 -- JOIN MY TABLE: invites maps an id to { from, to, key, at }.
 --   HostRules.addInvite(invites, id, inv) -- records it as its invitee's one pending invite; the ids it replaced
@@ -81,6 +91,28 @@ local HostRules = {}
 -- a table as the desk sees it (the Tables section above)
 export type Seat = { occupied: boolean?, disabled: boolean?, owner: any }
 export type TableView = { key: string, seats: { Seat }, held: boolean? }
+
+-- the Party remote's client-to-server verbs (Kit.Party.Verbs' names for them) and the limiter's gaps
+export type PartyVerbs = {
+	Table: string,
+	Book: string,
+	Release: string,
+	Invite: string,
+	Join: string,
+	Decline: string,
+}
+export type Gaps = { [string]: number }
+
+HostRules.Dropped = table.freeze({
+	NotText = "NotText",
+	NoVerb = "NoVerb",
+})
+
+-- each drop's warning, said once per reason (the client's value is never in it)
+local DROPPED_SAY: { [string]: string } = table.freeze({
+	[HostRules.Dropped.NotText] = "HostDesk: a Party message whose verb is not text is dropped",
+	[HostRules.Dropped.NoVerb] = "HostDesk: a Party message with no such verb is dropped",
+})
 
 HostRules.Ends = table.freeze({
 	Done = "done",
@@ -264,12 +296,42 @@ function HostRules.mayInvite(last: number?, now: number, cfg): boolean
 	return last == nil or now - last >= cfg.InviteGap
 end
 
-function HostRules.throttled(last: { [any]: number }, action: any, now: number, gap: number): boolean
-	if last[action] ~= nil and now - last[action] < gap then
-		return true
+-- ---------------------------------------------------------------- the Party remote
+function HostRules.requestGaps(verbs: PartyVerbs, gap: number): Gaps
+	return table.freeze({
+		[verbs.Table] = gap,
+		[verbs.Book] = gap,
+		[verbs.Release] = gap,
+		[verbs.Invite] = gap,
+		[verbs.Join] = gap,
+		[verbs.Decline] = gap,
+	})
+end
+
+function HostRules.partyVerb(action: unknown, gaps: Gaps): (string?, string?)
+	if type(action) ~= "string" then
+		return nil, HostRules.Dropped.NotText
 	end
-	last[action] = now
-	return false
+	if gaps[action] == nil then
+		return nil, HostRules.Dropped.NoVerb
+	end
+	return action, nil
+end
+
+function HostRules.admit(
+	action: unknown,
+	gaps: Gaps,
+	allow: (verb: string) -> boolean,
+	say: (reason: string, message: string) -> ()
+): string?
+	local verb, reason = HostRules.partyVerb(action, gaps)
+	if verb == nil then
+		if reason ~= nil then
+			say(reason, DROPPED_SAY[reason])
+		end
+		return nil
+	end
+	return if allow(verb) then verb else nil
 end
 
 -- ---------------------------------------------------------------- invites

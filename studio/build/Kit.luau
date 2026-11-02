@@ -1386,8 +1386,10 @@ Kit.Atmosphere.Staff = {
 	                                                 -- applied waits and is applied when the gap ends, a newer repeat
 	                                                 -- replacing the waiting one, so a spammed chip can't thrash the
 	                                                 -- cycle; different controls never wait on each other
-	retry = 30,                                      -- seconds between a joining player's group checks while the
-	                                                 -- group service fails
+	retry = 30,                                      -- seconds between one player's group checks while the group
+	                                                 -- service fails: at join, and for their requests (SkyStaff
+	                                                 -- keeps a failed check's time and asks again only after this)
+	-- requestGap (set with Kit.Lifts below) and valueMax (set with Banner below): SkySync.Request's limits
 }
 
 -- The sky panel (SkyPanel, staff only), published on SkySync as the Panel Configuration. Its look is the house UI
@@ -1467,6 +1469,10 @@ Kit.Atmosphere.Banner = {
 	                                    -- round end and ChipPaddingX more
 	MaxWidth = 0.8,     -- the strip's width at most, a share of the screen's: one line, never wrapped
 }
+-- the longest value a staff request (SkySync.Request) may carry, in bytes, checked before the server reads it: the
+-- longest legal banner at UTF-8's longest encoding of a character (4 bytes, the encoding's limit, not a choice), so
+-- every value the panel or a chat command can send fits; the longer is refused unread
+Kit.Atmosphere.Staff.valueMax = 4 * Kit.Atmosphere.Banner.Max
 -- The staff's event mode (phase 5q, brief 18 §1 item 3, §5 items 1 and 3): one button or /event. On, the server keeps
 -- what is in force (the sky cue, the Party zones' playlists, the crowd level, the club's Event attribute) and sets
 -- the sky to `sky`, those zones to Kit.Sound.Party, the crowd to `crowd` and the club's Event true (b4's dancers);
@@ -6501,12 +6507,17 @@ Kit.Emotes = {
 	RemoteSolo = "Solo",
 	RemoteStop = "Stop",
 	RemoteSticks = "Sticks",
+	-- SticksGap: seconds a player's glowsticks toggles on are apart at least, and the most often the sticks in their
+	-- hands are put on or taken off as their hotbar Tool goes in and out of the hand (each flip makes or destroys the
+	-- welded stick parts every client sees); the latest state applies once the gap has passed
+	SticksGap = 0.5,
 	-- the wheel's emotes and the food hand (brief 37 answers 22, 87, 88): Emote (client to server: the emote now playing,
 	-- a List slice's key or default emote, or nil when none), so the server sets Kit.Food.Tools.StowFoodAttribute while
 	-- an emote or a dance plays; Cheers (client to server: the wheel picked CheersEmote, the Kit.Profile.Emotes key of
 	-- CHEERS TO ALL; server to client: EmoteNames.Cheers' Glass, the real glass raised through the food's toast, or
-	-- Empty, the client plays the emote as it is). ReportGap: seconds a player's Emote starts, and their Cheers asks,
-	-- are apart at least
+	-- Empty, the client plays the emote as it is). ReportGap: seconds a player's Emote starts, their Cheers asks and the
+	-- Playing reports of a dance the server applies are apart at least (a dance reported within it applies when it ends,
+	-- the latest one; a report of no dance always goes through at once)
 	RemoteEmote = "Emote",
 	RemoteCheers = "Cheers",
 	CheersEmote = "CheersToAll",
@@ -7675,6 +7686,10 @@ end
 -- the staff signal and the request remote, for the panel's client (Kit.Atmosphere.Staff)
 Kit.Atmosphere.Panel.StaffAttribute = Kit.Atmosphere.Staff.attribute
 Kit.Atmosphere.Panel.Remote = Kit.Atmosphere.Staff.remote
+-- the seconds between one player's staff requests of one kind (SkySync.Request's attribute) at least, through
+-- DalbitShared.Limiter before the staff check: the lifts' tap floor, under the shortest gap between a person's
+-- deliberate taps, so only scripted spam meets it (a nearer one is dropped); Staff.gap is the press's own pace above it
+Kit.Atmosphere.Staff.requestGap = Kit.Lifts.RequestGap
 -- the cab's ceiling light, on its Glow diffuser: Brightness 1.5, so the cab reads as a lit box against the dim lift
 -- hall it opens onto (Kit.LiftHall); Range 24, twice the cab's height (CarH), puts the cab floor well
 -- inside the light's falloff; shadows on (Kit.light's default). Its colour is the displays' cool white
@@ -8257,6 +8272,15 @@ Kit.Profile = {
 	                           -- server's budget (60 plus 10 per player a minute)
 	RetryEvery = 60,           -- seconds between background loads after a failed load (decision 22): an outage passes
 	                           -- in minutes, and one read a minute is a tenth of a player's share of the read budget
+	SaveTries = 1,             -- tries of a scheduled save (StoreRetry): a failed one is tried again by the next
+	                           -- scheduled save, within AutosaveEvery
+	LeaveGrace = 1,            -- the leave and shutdown saves (ProfileLeave, review F3-01 and X17-01), which nothing
+	                           -- schedules after them: a leaver's state takes grants this long first (a meal ended by
+	                           -- the leave fires its MOON in the same frames)
+	LeaveTries = 3,            -- each leave write's tries, LeaveGap seconds apart: a DataStore hiccup has usually
+	LeaveGap = 5,              -- passed by then, and the gap is clear of the one write per key each 6 s
+	LeaveRounds = 2,           -- leave writes at most, the second for grants that land during the first; the grace
+	                           -- and every round's gaps together stay well inside BindToClose's 30 s
 	DaySeconds = 86400,        -- a UTC day: os.time counts seconds from 00:00 UTC, so floor(os.time() / DaySeconds) is
 	                           -- the UTC day number and turns at 00:00 UTC (DAILY, decision 18)
 	GrantMemory = 1000,        -- one-time grant ids the stored value remembers, newest kept: far more than a long
@@ -8320,8 +8344,11 @@ Kit.Profile = {
 		State = "State",             -- RemoteEvent, server to its own player only: the player's view as JSON (points
 		                             -- and stats stay private, decision 23, so never player attributes)
 		Toast = "Toast",             -- RemoteEvent, server to its own player: one toast's words
-		RequestGap = Kit.Settings.Client.ChangeGap, -- seconds inside which a repeat of a player's last request is
-		                             -- dropped, as the settings' changes: a tap's repeat can't buy twice
+		RequestGap = Kit.Settings.Client.ChangeGap, -- seconds between the MOON panel's requests at least, as the
+		                             -- settings' changes: MoonRequests sends its queue one each gap
+		ServerGapShare = 0.8,        -- the server's limit (ServerGap, below) as a share of RequestGap: requests sent one
+		                             -- each RequestGap can arrive closer after network jitter, so the server's gap is a
+		                             -- little shorter and the panel's queue is never cut
 		ToastSeconds = 3,            -- the points toast's time on screen (decision 20)
 		PulseBreaths = 2,            -- the MOON disc's welcome pulse (decision 17: "briefly"), in breaths of the event
 		                             -- ring's Kit.Events.PulsePeriod, so it reads as the same breathing
@@ -8351,6 +8378,7 @@ Kit.Profile = {
 	ToastWords = { Welcome = "WELCOME", Meal = "MEAL", Toast = "TOAST", Job = "JOB", Shift = "SHIFT", Visit = "VISIT",
 		Daily = "DAILY", Celeb = "STAR MET", Umbra = "UMBRA FOUND", Chef = "CHEF", Spill = "SPILL" },
 	GiftToast = "GIFT FROM %s",
+	RefusedToast = "NOT ENOUGH MOON", -- a purchase or gift the stored balance refused at the save (review F3-03)
 	-- the table flair slots (Catalogue) by builder1's Setting.equip keys, which are TableDetail.flair's slots: the four
 	-- sent to the table setting
 	Flair = { CHOPSTICKS = "Chopsticks", CUP = "Cup", PLATE = "Plate", TONGS = "Tongs" },
@@ -8369,7 +8397,8 @@ Kit.Profile = {
 	Hooks = {
 		MealComplete = "ServerStorage.DalbitFood.MealComplete", -- (player, mealId, { items, bites, checked, chef })
 		Spill = "ServerStorage.DalbitFood.Spill",               -- (player, mealId, count): each spill in a meal
-		ToastDone = "ServerStorage.DalbitFood.ToastDone",       -- (tableKey or nil, players, count, kind)
+		ToastDone = "ServerStorage.DalbitFood.ToastDone",       -- (tableKey or nil, players, count, kind, meals:
+		                                                        -- each player's served meal id, or false)
 		FoodBus = "ServerScriptService.DalbitNpcs.FoodBus",     -- ModuleScript: setGiftRule
 		Setting = "ServerScriptService.DalbitFood.Setting",     -- ModuleScript: equip
 		TableDetail = "ReplicatedStorage.DalbitFood.TableDetail", -- ModuleScript: flair (the server's and each client's)
@@ -8412,6 +8441,11 @@ Kit.Profile = {
 		Tongs = { size = Vector3.new(1, 2 * 0.035, 2 * 0.09) },
 	},
 }
+-- The Request remote's actions (Client.Request's contract; ProfileRequests admits only these) and the server's limit:
+-- one applied request of an action per ServerGap per player (review F3-02), so flipping an equip or a held card can't
+-- rebuild the wearables, the table flair or the photocard faster. Runtime only: no Build or context constructor reads them
+Kit.Profile.Actions = table.freeze({ Buy = "Buy", Gift = "Gift", Equip = "Equip", Hold = "Hold" })
+Kit.Profile.Client.ServerGap = Kit.Profile.Client.RequestGap * Kit.Profile.Client.ServerGapShare
 -- The parts' finishes by name (Catalogue.Parts' f): a Palette entry where one fits, else a composition of two
 -- ({ Base, Toward, Mix, Material, Transparency, Reflectance }, as Kit.Food.Models writes them) or the item's own
 -- colour, each with its reason. Built-in materials only.
@@ -9438,6 +9472,10 @@ Kit.Npc.Errands = {
 -- a server passes over a job it could not reach for this long, leaving it to the others, so one unreachable table
 -- does not hold the newer jobs back (seconds)
 Kit.Npc.JobCooldown = 30
+-- the failed walks a job may have, by any servers, before it must be reached (Staff.mustReach): its next taker's walk
+-- that gives up too sets the server onto the place, as a rider off its post's floor is, so a table no walk reaches is
+-- still served (a few tries, each passed over for JobCooldown by the server that failed it)
+Kit.Npc.JobGiveUp = 3
 -- the time an arriving party's deadline allows for its walk from the lift (ArriveLimit; Lifts.OpenHold outlasts it),
 -- seconds: the lobby to the host desk is a short walk, so this leaves room for a crowd. A walk is never cut short for
 -- it; only the party's deadline counts it
@@ -9673,6 +9711,12 @@ for _, kind in Kit.SkyArt.GardenLights do
 end
 -- The CollectionService tag on every tile and seam strip (SkyCeiling.build), so the client finds them as they stream.
 Kit.SkyArt.Tag = "SkyCeiling"
+-- What joins a list's entries (NightNeon, GardenLights) in its attribute on the model (SkyCeiling.build writes them,
+-- SkyCeilingGlow splits them).
+Kit.SkyArt.ListSeparator = ","
+-- The glow's recolour queue module (studio/context/SkyCeilingQueue.luau), by name: SkyCeiling.build clones it from
+-- beside itself into the model, and SkyCeilingGlow finds it there.
+Kit.SkyArt.QueueModule = "SkyCeilingQueue"
 -- The hour the ceiling wakes (and its dawn mirror, when it sleeps): the Sky Garden's own lights' (DayNight), so the
 -- painting glows with the garden's lanterns as the city lights come on.
 Kit.SkyArt.WakeAt = Kit.Atmosphere.DayNight.kinds.GardenLantern
@@ -10580,6 +10624,8 @@ Kit.Food = {
 		OrderGap = 2,       -- seconds between one player's orders: a double press never sends twice
 		CheckGap = 10,      -- seconds between one player's checks
 		GiftGap = 5,        -- seconds between one player's gifts: a gift order is a whole ticket for another table
+		GiftMaxOpen = 4,    -- unfinished gifts a table holds at most (on their way, or laid and not finished); the next
+		                    -- is refused (GiftWordTooManyGifts). Gifts hold no slot of the table's open items
 		GiftMaxTargets = 60, -- tables the server lists for a gift: the nearest numbers first
 		-- the panel's words (all through HudText, in capitals)
 		Title = "MENU",
@@ -10624,6 +10670,7 @@ Kit.Food = {
 		GiftWordLocked = "NOT UNLOCKED",
 		GiftWordOwnTable = "THAT IS YOUR TABLE",
 		GiftWordTooSoon = "WAIT A MOMENT", -- a gift inside GiftGap of the last (MenuRules.Reason.TooSoon)
+		GiftWordTooManyGifts = "TOO MANY GIFTS THERE", -- the table holds GiftMaxOpen unfinished gifts
 		TableFormat = "TABLE %s",       -- string.format with a table's number, in a gift's table list
 		SeatedFormat = "%d SEATED",     -- string.format with the seated count, under a table's name
 		CheckThanks = "THANK YOU",      -- the check (decision 41): the words on the panel and the tablet once it is asked for
@@ -10830,6 +10877,11 @@ Kit.Food = {
 		OfferHeldAttribute = "OfferHeld",
 		OfferMatAttribute = "OfferMat",
 		OfferMatSizeAttribute = "OfferMatSize",
+		-- a player with no place at the table settled on another diner's place (held while that diner is away): the
+		-- Player carries TakenMatSize and then TakenMat (that place's mat) while they sit there, and their client shows
+		-- TakenText over it
+		TakenMatAttribute = "PlaceTakenMat",
+		TakenMatSizeAttribute = "PlaceTakenMatSize",
 		Remote = "Place",           -- Remotes.<Remote>: the client's (SwitchAction, seat)
 		SwitchAction = "switch",    -- the remote's one action: move the place to that seat
 		MatMargin = 0.1,            -- studs the mat reaches past its pieces' footprints
@@ -10839,6 +10891,7 @@ Kit.Food = {
 		SeatOnlyFormat = "SEAT %d",        -- the same at a table whose plate carries no number (Table "")
 		SwitchFormat = "YOUR PLACE IS SEAT %d", -- over a chair that is not their place, on KEEP (a table with no number)
 		NoteTableFormat = "YOUR PLACE IS %s, SEAT %d", -- the same with the place's table name (item 38)
+		TakenText = "SOMEONE'S PLACE", -- over another diner's place a player with none sits at (TakenMatAttribute)
 		LabelWidth = 3,             -- studs: the user's "about 3 studs wide", the least; a longer text widens it
 		LabelHeight = 0.45,         -- studs: the text's row (a chip's height of the spacing system, as its design px);
 		                            -- the label adds the card's PanelPadding round it at the same scale
@@ -10906,7 +10959,8 @@ Kit.Food = {
 		GrillTag = "DalbitGrill",       -- the grill Part's tag; GrillKeyAttribute names its grill
 		GrillKeyAttribute = "GrillKey",
 		ServerFolder = "DalbitFood",    -- ServerStorage.DalbitFood, which holds CallName
-		ToastEvent = "ToastDone",       -- a BindableEvent there: (key, players, count, kind) once per toast, at its cue
+		ToastEvent = "ToastDone",       -- a BindableEvent there: (key, players, count, kind, meals) once per toast, at
+		                                -- its cue; meals[i] players[i]'s served meal id or false (Toast.bind)
 		CallName = "EatCall",           -- a BindableFunction: Invoke(name, ...) runs Eat.<name> (Eat.CALLS) in the live
 		                                -- server, for a command-bar run (its require is not the game's)
 		HeldName = "Held",              -- the held model under the character
@@ -10987,6 +11041,8 @@ do
 	menu.Notice.EmptyBottle = menu.Notice.EmptyGlass
 end
 Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
+-- seconds between one player's SWITCH requests the server acts on (Setting.connect's limiter): one per runtime pass
+Kit.Food.Place.SwitchGap = Kit.Food.Table.Tick
 -- studs from a toaster's root to the diners who join a toast beside its table's seats (brief 37 answer 96): a pick's reach
 Kit.Food.Eat.ToastRange = Kit.Food.Eat.Reach
 -- the shared dishes' portions (brief 22 item 43: "stew pot 8 spoonfuls for the table, a banchan dish 6 pieces"; "A
@@ -11099,7 +11155,7 @@ Kit.Food.Hand = {
 		Eat = Kit.Food.Eat.Gaps.bite,
 		Feed = Kit.Food.Eat.Gaps.bite,
 		PourBegin = 0.5,
-		PourEnd = 0,
+		-- PourEnd: one fill tick (Kit.Food.Pour.Tick), set below Kit.Food.Pour
 		Cut = 0.3,
 		Dip = 0.4,
 		Swig = Kit.Food.Eat.Gaps.sip,
@@ -11170,6 +11226,11 @@ Kit.Food.Pour = {
 	SpillKind = "Spill",
 	WarnGap = 30, -- seconds between repeats of one warning
 }
+-- the hand's PourEnd gap: one fill tick. Two real PourEnds have a release, a press (its PourBegin held PourBegin's gap
+-- after the last) and a release between them, so only a pour held past PourBegin's gap less a tick, then a second
+-- press and release inside one tick, meets it; a PourEnd refused there leaves that pour running to its own end
+-- (PourRules.endsAt: full plus SpillAfter, or the bottle dry)
+Kit.Food.Hand.Gaps.PourEnd = Kit.Food.Pour.Tick
 -- the drinks acts' rate gaps (Interact.limiter on Kit.Food.Eat.Gaps; EatDrinks' PourRules.ACT names): the hand's
 Kit.Food.Eat.Gaps.pourBegin = Kit.Food.Hand.Gaps.PourBegin
 Kit.Food.Eat.Gaps.pourEnd = Kit.Food.Hand.Gaps.PourEnd
@@ -11890,8 +11951,9 @@ Kit.Food.Tools = table.freeze({
 	-- a use's gesture on the player's own screen at once (answers 5, 28, 82, 84; ReplicatedStorage.DalbitFood.ToolAnim):
 	-- Kit.Npc.Anim keys, upper body only, so a seated player plays it as one on foot does (answers 59, 101): the bite
 	-- and the sip the diners' own (Kit.Food.Eat.Anims), a burnt piece the burnt-piece reaction; played at UsePriority,
-	-- above the hold pose. The bottle's swig and the toast's raise have LEFT-HANDED ones; the swig is the server's (the
-	-- hand's Swig), and the raise plays at a house toast's cue on each player's own client (FoodClient, ToolAnim.raisesOwn)
+	-- above the hold pose. The bottle's swig and the toast's raise have LEFT-HANDED ones; the swig is the bottle tool's
+	-- use animation (brief 37 answers 147 to 153), and the raise plays at a house toast's cue on each player's own client
+	-- (FoodClient, ToolAnim.raisesOwn)
 	UseAnims = table.freeze({
 		Bite = Kit.Food.Eat.Anims.bite,
 		Sip = Kit.Food.Eat.Anims.sip,
@@ -11915,7 +11977,8 @@ Kit.Food.Tools = table.freeze({
 	}),
 	ReissueWait = 10, -- seconds a respawned player's Backpack is waited for before the carried items' Tools go in (warned)
 	-- the least seconds between two of a player's acts on Remotes.Tools, by ToolNames.ACT: a flood guard only, the pace
-	-- of bites and sips is Kit.Food.Eat.Gaps' (answer 25)
+	-- of bites and sips is Kit.Food.Eat.Gaps' (answer 25). Equip is also the least seconds between two of one Tool's
+	-- equip flips the server applies (ToolWorld.watch, ToolFlip)
 	Gaps = table.freeze({
 		Use = Kit.Food.Hand.Gaps.Pick,
 		PutBack = Kit.Food.Hand.Gaps.Place,
@@ -13380,6 +13443,9 @@ do
 		screens = "WestRoom" .. w .. "_Screens", out = { 1, 0 } })
 	P.RoomFloor = { Plan.Z_LOWER, Plan.Z_MAIN } -- plan z: a room's grill stands at or over the lower floor, under the main
 end
+-- seconds between one player's Party messages of a verb (HostDesk's shared limiter, each verb on its own): one a desk
+-- pass. Runtime only: no Build constructor reads it.
+Kit.Party.RequestGap = Kit.Party.Tick
 -- The booking trail (brief 38, the user's answers 1-3): brass chevrons on the floor from each booking party member's
 -- feet to their booked room, flowing toward it in a slow wave (held still under REDUCE MOTION), redrawn as they walk or
 -- stray, ended when they sit in the room, on RELEASE, CHECK or leaving, hidden off the floors it runs over and in photo
@@ -13495,6 +13561,8 @@ Kit.Updraft = {
 	NetLatency = 0.5,         -- s: a round trip's allowance before the server sets down a body still in the net, and
 	                          -- past the end of its gust's carry: the server never sets down a body its client still
 	                          -- carries
+	RowSlack = 4,             -- studs: how far from a set-down row (ReturnInset in, on the floor) the server's scan
+	                          -- still sees a body set down there: a running step between the set-down and that scan
 	-- the gust's sound (the user: "a rising wind gust ... 3D on the player ... once per carry"): a library sound
 	-- already in the place, the portal's gusts (Kit.Sound.Assets.Gusts), as a one-shot rising in over the lift and
 	-- fading over the set-down. An AudioPlayer in a character is the Mixer's Effects group (section 29).
@@ -13538,6 +13606,10 @@ do
 	U.NetRiseMax = U.GustReach / U.NetSpeed
 	-- the server sets down a body still in the net once the client's gust would have lifted it out, plus a round trip
 	U.NetGrace = U.NetRiseMax + U.NetLatency
+	-- a client's GustRequest: at most one a Direct gust's length (UpdraftRules.gust) per player (DalbitShared.Limiter),
+	-- and heard only when a scan saw the body out past a guard within a scan and a round trip before it
+	U.GustRequestGap = U.OutTime + U.BackTime
+	U.SetDownWindow = U.Scan + U.NetLatency
 end
 
 return Kit

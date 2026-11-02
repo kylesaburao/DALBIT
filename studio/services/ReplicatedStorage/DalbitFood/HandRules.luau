@@ -5,7 +5,7 @@
 -- the facts from the world; nothing here trusts a client value.
 --
 --   HandRules.TABLE_ACTS[act]          true for the acts that need the table (C8's access): Pick, Place, Cut, Dip, Wrap,
---                                      PourBegin and Feed; Eat, Swig, Toast, Return and PourEnd go anywhere
+--                                      PourBegin and Feed; Eat, Toast, Return and PourEnd go anywhere
 --   HandRules.access(class, member, seatedHere, inReach) -> ok, reason?   an Assigned table: a member (Member) seated at
 --                                      it (Reach); an Open table: within reach (Reach)
 --   HandRules.presence(seated, itemsInReach, holding) -> on, key?   C2's HandOn and HandKey: seated at any table (a
