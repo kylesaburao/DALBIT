@@ -30,7 +30,7 @@ local function eq(actual, expected, what: string?)
 	end
 end
 
-local Instance, unwrap, again = Stage.Instance, Stage.unwrap, Stage.again
+local Instance, unwrap, again, fadeOut = Stage.Instance, Stage.unwrap, Stage.again, Stage.fadeOut
 
 -- ---------------------------------------------------------------- ToolWorld, loaded on the stand-ins
 local LEFT = "TestLeftHanded"
@@ -97,8 +97,9 @@ end
 local function loaded(char)
 	return #unwrap(animatorOf(char)).tracks
 end
--- the content ids of the tracks playing
+-- the content ids of the tracks playing once every stopped track has faded out (time passing)
 local function playing(char)
+	fadeOut(animatorOf(char))
 	local ids = {}
 	for _, t in animatorOf(char):GetPlayingAnimationTracks() do
 		table.insert(ids, t.Animation.AnimationId)
@@ -143,6 +144,28 @@ test("stow and equip again: one pose playing", function()
 	end
 	world.holdPose(again(char), true)
 	eq(playing(char), HOLD, "one playing")
+end)
+
+test("a stow and an equip in one frame (one Tool replacing another): the pose plays on", function()
+	local world = newWorld()
+	local char = character()
+	world.holdPose(again(char), true)
+	world.holdPose(again(char), false)
+	world.holdPose(again(char), true) -- the stopped track still fades out, listed as playing
+	eq(loaded(char), 2, "a new track for the fading one")
+	eq(playing(char), HOLD, "one pose playing once the fade ends")
+	world.holdPose(again(char), true)
+	eq(loaded(char), 2, "and no third")
+end)
+
+test("an equip while a stopped pose fades, then a stow: nothing playing", function()
+	local world = newWorld()
+	local char = character()
+	world.holdPose(again(char), true)
+	world.holdPose(again(char), false)
+	world.holdPose(again(char), true)
+	world.holdPose(again(char), false)
+	eq(playing(char), "", "nothing playing after the fades")
 end)
 
 test("turning LEFT-HANDED between equips swaps the pose, never both", function()
