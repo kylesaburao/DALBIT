@@ -423,10 +423,10 @@ function ProfileRules.saved(session, stored, covered: number)
 	session.ledger.loaded = true
 end
 
--- What the player has now: the ledger merged onto the stored value, and whether that shows the welcome; `staff` a
--- STAFF player's view (their equips of items they don't own show). A session whose load hasn't succeeded can't know
--- whether the store holds a profile, so it views its ledger on an empty one: no welcome until the store answers (a
--- load, or a save that merged onto nothing).
+-- What the player has now (merge's values): the ledger merged onto the stored value, and whether that shows the
+-- welcome; `staff` a STAFF player's view (their equips of items they don't own show). A session whose load hasn't
+-- succeeded can't know whether the store holds a profile, so it views its ledger on an empty one: no welcome until the
+-- store answers (a load, or a save that merged onto nothing).
 function ProfileRules.view(session, R, staff: boolean?)
 	local stored = session.stored
 	if stored == nil and not session.ledger.loaded then
