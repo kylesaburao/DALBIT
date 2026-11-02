@@ -10993,6 +10993,8 @@ do
 	menu.Notice.EmptyBottle = menu.Notice.EmptyGlass
 end
 Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
+-- seconds between one player's SWITCH requests the server acts on (Setting.connect's limiter): one per runtime pass
+Kit.Food.Place.SwitchGap = Kit.Food.Table.Tick
 -- studs from a toaster's root to the diners who join a toast beside its table's seats (brief 37 answer 96): a pick's reach
 Kit.Food.Eat.ToastRange = Kit.Food.Eat.Reach
 -- the shared dishes' portions (brief 22 item 43: "stew pot 8 spoonfuls for the table, a banchan dish 6 pieces"; "A
