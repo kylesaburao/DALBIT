@@ -2125,7 +2125,7 @@ Source: docs/prompts/30-updraft-edges.md (the user's answers 1 to 5, all as the 
 | b30-13 | The server's set-down and the client's carry (review) | — | **The server waits out the carry**: it sets down a netted body only NetLatency past the end of the gust it announced (Rules.gust(kind).total), so a Direct body its client already set down isn't set down, or gusted, again; and the client lets a carry go when the root is CarryBreak (12) off the curve's point (moved by something else) | Current |
 | b30-14 | A failing scan (review) | — | The server's scan runs in pcall; each distinct error is warned once and the net keeps running | Current |
 | b30-15 | The client's values (review) | Attributes the server publishes / **Kit itself** | The client reads Kit.Updraft (Config included) from ReplicatedStorage.DalbitShared.Kit, as the food clients do, and Kit.world's mapping; the server publishes only NetBottom and the edges (SkyGardenPlan and DistrictPlan aren't on the clients). The gust's sound is preloaded once (ContentProvider:PreloadAsync) | Current |
-| b30-16 | A client's own Direct set-down is silent (TestPlace: set down within 0.1 s, before any scan saw it) | The client plays it locally / **the server announces it** | **One owner of the announcement, the server**: the client fires the RemoteEvent Kit.Updraft.GustRequest (under UpdraftConfig) as it sets itself down, and the server announces a Direct gust through `UpdraftRules.announce`, the one gate for every announcement (its scan's, its own set-downs', a client's request): one per carry, none while the last one's carry runs, so a request can't replay it. Every client, the one set down included, plays it from the character's attributes. The client preloads the sound through an unparented AudioPlayer carrying it (a bare id is asked for as the wrong type) | Current |
+| b30-16 | A client's own Direct set-down is silent (TestPlace: set down within 0.1 s, before any scan saw it) | The client plays it locally / **the server announces it** | **One owner of the announcement, the server**: the client fires the RemoteEvent Kit.Updraft.GustRequest (under UpdraftConfig) as it sets itself down, and the server announces a Direct gust through `UpdraftRules.announce`, the one gate for every announcement (its scan's, its own set-downs', a client's request): one per carry, none while the last one's carry runs, so a request can't replay it. Every client, the one set down included, plays it from the character's attributes. The client preloads the sound through an unparented AudioPlayer carrying it (a bare id is asked for as the wrong type) | Amended: a request plays only after a seen set-down (rate-limit picks 1, 2026-11-01) |
 
 
 ## Brief 22 item 36: empty tables hold only the cutlery set (2026-10-31, builder1)
@@ -2258,3 +2258,18 @@ The user's answers are in `docs/prompts/37-food-tools.md` (answers 137 to 146).
     Plated looks are the jjigae's `Kit.Finish.Stew` cubes and the gyeran jjim's Ceramic-toward-Brass blend, with no
     Finish or Palette change; `Kit.Food.Table.SeatTop.Fine` = Step / 4; `Kit.Food.Eat.Portions.Dish.Stew` =
     `Kit.Food.Stew.Spoonfuls`.
+
+## External review picks: rate limits on remotes (2026-11-01, b2)
+
+The user's pick from the external review (`docs/reviews/2026-11-01-external-review/PICKS.md`): the shared limiter
+(`DalbitShared.Limiter`) on every client-to-server remote.
+
+1. F6-04, GustRequest: the user picked corroboration plus the limiter ("Only real updrafts"). The server plays a Direct
+   gust only after its own scan saw that player out past an edge's guard and then on that edge's set-down row, within
+   `Kit.Updraft.SetDownWindow`; one gust per set-down. The request also goes through the shared limiter
+   (`Kit.Updraft.GustRequestGap`). This replaces b30-16's "a request can't replay it", which only spaced gusts out.
+2. The director's call within the pick: F9-13 (the staff panel's request is limited, length-capped and staff-checked
+   before any parse), and Emote and Cheers fold onto the shared limiter. SettingsChange keeps its own queue, since it
+   coalesces the latest change rather than dropping.
+3. Food remotes go to their owners on the same limiter: X15-01's food Tool equips and F1-47 (PourEnd) to b1, F1-22
+   (SWITCH) to b3.
