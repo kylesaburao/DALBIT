@@ -8360,6 +8360,7 @@ Kit.Profile = {
 	ToastWords = { Welcome = "WELCOME", Meal = "MEAL", Toast = "TOAST", Job = "JOB", Shift = "SHIFT", Visit = "VISIT",
 		Daily = "DAILY", Celeb = "STAR MET", Umbra = "UMBRA FOUND", Chef = "CHEF", Spill = "SPILL" },
 	GiftToast = "GIFT FROM %s",
+	RefusedToast = "NOT ENOUGH MOON", -- a purchase or gift the stored balance refused at the save (review F3-03)
 	-- the table flair slots (Catalogue) by builder1's Setting.equip keys, which are TableDetail.flair's slots: the four
 	-- sent to the table setting
 	Flair = { CHOPSTICKS = "Chopsticks", CUP = "Cup", PLATE = "Plate", TONGS = "Tongs" },

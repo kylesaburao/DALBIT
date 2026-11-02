@@ -14,7 +14,9 @@
 --     can't save warns. Then the state goes, and s.left is set.
 --   closeAll(): BindToClose's: leaves every state still here and waits (on events, not a poll) until every leave has
 --     settled.
--- Deps: the store, the key, the server's publish and states, ProfileRules and its values R, StoreRetry, Kit.Profile.
+-- Deps: the store, the key, the server's publish, landed and states, ProfileRules and its values R, StoreRetry,
+-- Kit.Profile. landed(player, s, outcome) gets each landed write's outcome (ProfileRules.saved's: a refused purchase's
+-- toast, the held gifts to deliver), before the publish.
 -- Owner: the profile server. Values: Kit.Profile (SaveTries, AutosaveEvery, LeaveGrace, LeaveTries, LeaveGap,
 -- LeaveRounds). ModuleScript at ServerScriptService.DalbitProfile.ProfileSaves. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/ProfileSaves.luau.
@@ -52,17 +54,20 @@ export type State = {
 	welcomeSaved: boolean,
 	warned: { [string]: boolean },
 }
+-- what a landed write settled (ProfileRules.saved): a refusal to toast, the held gifts delivered or cancelled
+export type Outcome = { notEnough: boolean, deliver: { any }, cancelled: { any } }
 -- ProfileRules' functions a write calls, with the rules' values R
 export type Rules = {
 	decode: (raw: any, R: any) -> any,
 	encode: (p: any, R: any) -> any,
 	merge: (stored: any, ledger: any, R: any, staff: boolean?) -> (any, boolean, { any }),
-	saved: (session: any, stored: any, covered: number) -> (),
+	saved: (session: any, stored: any, covered: number, refused: { any }) -> Outcome,
 }
 export type Deps = {
 	store: DataStore?,
 	key: (player: Player) -> string,
 	publish: (player: Player, s: State) -> (),
+	landed: (player: Player, s: State, outcome: Outcome) -> (),
 	states: { [Player]: State },
 	Rules: Rules,
 	StoreRetry: StoreRetry,
@@ -146,16 +151,18 @@ function ProfileSaves.new(d: Deps): Saves
 		end, retry, task.wait)
 		s.saving = false
 		local landed = ok and out ~= nil
+		local outcome: Outcome? = nil
 		if landed then
-			Rules.saved(session, out, covered)
+			outcome = Rules.saved(session, out, covered, refused)
 			s.welcomeSaved = s.welcomeSaved or welcomed
 		else
 			s.equipsDirty = s.equipsDirty or equipsDirty
 		end
 		-- the ledger is settled: a write waiting on this one may start (before the publish, which may fail)
 		wakeAll(s.saveWaiters)
-		if landed then
+		if outcome ~= nil then
 			warnRefused(player, refused)
+			d.landed(player, s, outcome)
 			d.publish(player, s)
 		end
 		if ok and out == nil then
