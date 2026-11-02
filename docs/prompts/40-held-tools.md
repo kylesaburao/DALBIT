@@ -19,8 +19,14 @@ forward): the chopsticks stand straight up out of the fist like a stick held upr
 at their tips. So the food grip is wrong too: per answer 1, the chopsticks point forward from the hand with the piece
 held level at their tips, visible; the bite brings those tips, with the piece, to the mouth.
 
-The three captures are in `docs/40-captures/`: `beer-glass-side.png`, `beer-glass-close.png`,
-`chopsticks-meat-activate.png`.
+**The user's capture of a held soju bottle** (2026-11-01, seated, soju bottle in hotbar slot 4): the bottle lies on
+its side pointing into the fist and is almost entirely inside the hand; only a dark green disc (the bottle's end) shows
+through the fist's side, and no neck, label or shape reads. This is the user's original complaint ("You can't really
+see a e.g. soju bottle being held"): upright, seated against the palm and at 1.5x, the bottle's neck, shoulder and
+label should all show above and around the fist.
+
+The four captures are in `docs/40-captures/`: `beer-glass-side.png`, `beer-glass-close.png`,
+`chopsticks-meat-activate.png`, `soju-bottle.png`.
 
 ## The user's answers (2026-11-01)
 
@@ -32,7 +38,7 @@ The three captures are in `docs/40-captures/`: `beer-glass-side.png`, `beer-glas
 
 ## Items
 
-1. Find how the held copy is built and gripped today (`studio/services/ServerScriptService/DalbitFood/EatHeldModel.luau`
+1. Reproduce the four captures first. Find how the held copy is built and gripped today (`studio/services/ServerScriptService/DalbitFood/EatHeldModel.luau`
    `gripModel`, `ToolWorld.luau`; the grip test `tests/tool_grip.luau`) and why the items don't sit upright, and
    record the cause in the area file.
 2. Grip every tool kind (Piece, Wrap, Side, Morsel, Rice, Spoonful, Glass, Cup, and the SojuBottle and BrownBottle
