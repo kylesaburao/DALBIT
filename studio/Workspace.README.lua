@@ -5829,8 +5829,12 @@ Profile       The profile server's ReplicatedStorage.DalbitProfile: Config
               (the catalogue and the star roster as JSON), State (the
               player's view as JSON: balance, owned with gift ribbons,
               equipped, album, statRows, saving, welcome, staff), Toast
-              (finished words) and Request (MoonRules.Request: Buy, Gift,
-              Equip, Hold; sent in order, at most one each RequestGap). None
+              (finished words) and Request (Kit.Profile.Actions: Buy, Gift,
+              Equip, Hold; sent in order, at most one each RequestGap; the
+              server, ProfileRequests and DalbitShared.Limiter, drops any
+              other action and applies at most one of an action per player
+              each Kit.Profile.Client.ServerGap, a little under RequestGap
+              for network jitter). None
               of it is waited on: until State arrives the header reads
               PROFILE UNAVAILABLE, the profile tabs are unavailable and
               EVENTS is shown, so the disc and its EVENTS tab work without the

@@ -8344,8 +8344,11 @@ Kit.Profile = {
 		State = "State",             -- RemoteEvent, server to its own player only: the player's view as JSON (points
 		                             -- and stats stay private, decision 23, so never player attributes)
 		Toast = "Toast",             -- RemoteEvent, server to its own player: one toast's words
-		RequestGap = Kit.Settings.Client.ChangeGap, -- seconds inside which a repeat of a player's last request is
-		                             -- dropped, as the settings' changes: a tap's repeat can't buy twice
+		RequestGap = Kit.Settings.Client.ChangeGap, -- seconds between the MOON panel's requests at least, as the
+		                             -- settings' changes: MoonRequests sends its queue one each gap
+		ServerGapShare = 0.8,        -- the server's limit (ServerGap, below) as a share of RequestGap: requests sent one
+		                             -- each RequestGap can arrive closer after network jitter, so the server's gap is a
+		                             -- little shorter and the panel's queue is never cut
 		ToastSeconds = 3,            -- the points toast's time on screen (decision 20)
 		PulseBreaths = 2,            -- the MOON disc's welcome pulse (decision 17: "briefly"), in breaths of the event
 		                             -- ring's Kit.Events.PulsePeriod, so it reads as the same breathing
@@ -8438,6 +8441,11 @@ Kit.Profile = {
 		Tongs = { size = Vector3.new(1, 2 * 0.035, 2 * 0.09) },
 	},
 }
+-- The Request remote's actions (Client.Request's contract; ProfileRequests admits only these) and the server's limit:
+-- one applied request of an action per ServerGap per player (review F3-02), so flipping an equip or a held card can't
+-- rebuild the wearables, the table flair or the photocard faster. Runtime only: no Build or context constructor reads them
+Kit.Profile.Actions = table.freeze({ Buy = "Buy", Gift = "Gift", Equip = "Equip", Hold = "Hold" })
+Kit.Profile.Client.ServerGap = Kit.Profile.Client.RequestGap * Kit.Profile.Client.ServerGapShare
 -- The parts' finishes by name (Catalogue.Parts' f): a Palette entry where one fits, else a composition of two
 -- ({ Base, Toward, Mix, Material, Transparency, Reflectance }, as Kit.Food.Models writes them) or the item's own
 -- colour, each with its reason. Built-in materials only.

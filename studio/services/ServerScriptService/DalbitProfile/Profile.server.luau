@@ -14,9 +14,12 @@
 --     F3-03), warned, and goes from the view. On leaving and at shutdown (BindToClose) the leaver's state stays, taking
 --     grants (a meal their leave ends, review X17-01), until ProfileLeave has saved it with retries (F3-01). A MOON
 --     event for a player with no state here warns (once per event).
---   Requests (Client.Request): ("Buy", id), ("Gift", id, userId: a player in this server), ("Equip", slot, id or nil),
---     ("Hold", starId or nil), each checked by ProfileRules, a repeat of the player's last request inside
---     Client.RequestGap is dropped (a tap's repeat); a different request is applied, so a client's queue survives jitter.
+--   Requests (Client.Request, its actions Kit.Profile.Actions): (Buy, id), (Gift, id, userId: a player in this server),
+--     (Equip, slot, id or nil), (Hold, starId or nil), each checked by ProfileRules. ProfileRequests admits them first
+--     (review F3-02): an action that isn't one of those is dropped and warned once per reason, and the shared limiter
+--     (DalbitShared.Limiter, keyed by the player, the act the action) applies at most one of an action per
+--     Client.ServerGap, a little under the panel's RequestGap so its queue survives jitter; a leaving player's record
+--     is forgotten.
 --   After any change the player's State (Client.State, below) and the public attributes Client.TitleAttribute (the
 --     equipped title's id, "" for none) and Client.UmbraAttribute; a grant's points as a Toast ("+20 MOON MEAL"), a
 --     rule's debit as one too ("-5 MOON SPILL").
@@ -70,6 +73,8 @@ local ProfileAreas = require(folder:WaitForChild("ProfileAreas"))
 local ProfileParts = require(folder:WaitForChild("ProfileParts"))
 local ProfileFlair = require(folder:WaitForChild("ProfileFlair"))
 local ProfileSaves = require("./ProfileSaves")
+local ProfileRequests = require("./ProfileRequests")
+local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
 -- the shared helpers' names under ReplicatedStorage
 local MODULE = table.freeze({ Shared = "DalbitShared", SayOnce = "SayOnce", StoreRetry = "StoreRetry" })
 local shared = ReplicatedStorage:WaitForChild(MODULE.Shared)
@@ -170,8 +175,7 @@ local sky = nil     -- ReplicatedStorage.SkySync: the night count
 -- per player: session (ProfileRules'), ready (the load has been tried: requests apply from then), saving (a save in
 -- flight), saveWaiters (threads waiting for it to end), leaving (the player has left: the leave's saves own the state),
 -- left (the leave has settled) and leftWaiters (threads waiting for that: BindToClose), due (os.clock of the next save,
--- nil when none is set), token (the save timer's), equipsDirty (an equip unsaved), lastRequest (os.clock) and lastAsk
--- (its action and arguments), title (the title shown, "" for none),
+-- nil when none is set), token (the save timer's), equipsDirty (an equip unsaved), title (the title shown, "" for none),
 -- flairKey (the flair last sent to Setting), welcomeSent, welcomeSaved (a save granted the welcome), areas (entered
 -- this session), umbraEntered, skyNight (the night last counted in the Sky Garden), warned (load and save warnings
 -- given), worn (by wearable slot: { id, model, top (its highest point over its rig part's centre) }) and wornIn (the
@@ -490,7 +494,7 @@ local function join(player: Player)
 	local id = string.format("%s:%d:%d", game.JobId, player.UserId, math.floor(now() * 1000))
 	local s = { session = ProfileRules.session(id, nil, false), ready = false, saving = false, saveWaiters = {},
 		leaving = false, left = false, leftWaiters = {}, due = nil, token = 0, equipsDirty = false,
-		lastRequest = -math.huge, lastAsk = nil, title = nil, flairKey = nil,
+		title = nil, flairKey = nil,
 		welcomeSent = false, welcomeSaved = false, areas = {}, umbraEntered = false, skyNight = nil, warned = {},
 		worn = {}, wornIn = nil }
 	states[player] = s
@@ -541,23 +545,30 @@ local function hold(player: Player, s, star)
 	end
 end
 
+-- the Request remote's actions, their gaps and the per-player limiter (ProfileRequests.admit); a dropped request's
+-- warning, once per reason; PlayerRemoving forgets a leaving player
+local ACTION = Kit.Profile.Actions
+local requestGaps = ProfileRequests.requestGaps(ACTION, C.ServerGap)
+local requests: Limiter.Limiter<Player> = Limiter.new(requestGaps, SayOnce.new(warn))
+local sayDropped = SayOnce.new(warn)
+
 request.OnServerEvent:Connect(function(player, action, a, b)
+	local name = ProfileRequests.admit(action, requestGaps, function(act: string): boolean
+		return requests.allow(player, act, os.clock())
+	end, sayDropped)
+	if name == nil then
+		return
+	end
 	local s = stateOf(player)
 	if not s then
 		return
 	end
-	local clock = os.clock()
-	local ask = string.format("%s|%s|%s", tostring(action), tostring(a), tostring(b))
-	if ask == s.lastAsk and clock - s.lastRequest < C.RequestGap then
-		return
-	end
-	s.lastRequest, s.lastAsk = clock, ask
 	local t = now()
-	if action == "Buy" and type(a) == "string" then
+	if name == ACTION.Buy and type(a) == "string" then
 		if ProfileRules.buy(s.session, a, t, R) then
 			changed(player, s)
 		end
-	elseif action == "Gift" and type(a) == "string" and type(b) == "number" and b == math.floor(b) then
+	elseif name == ACTION.Gift and type(a) == "string" and type(b) == "number" and b == math.floor(b) then
 		local target = Players:GetPlayerByUserId(b)
 		local ts = target and stateOf(target)
 		local ok, held = false, false
@@ -575,12 +586,12 @@ request.OnServerEvent:Connect(function(player, action, a, b)
 				toast(target, string.format(K.GiftToast, player.DisplayName))
 			end
 		end
-	elseif action == "Equip" and type(a) == "string" and (b == nil or type(b) == "string") then
+	elseif name == ACTION.Equip and type(a) == "string" and (b == nil or type(b) == "string") then
 		if ProfileRules.equip(s.session, a, b, t, R, isStaff(player)) then
 			s.equipsDirty = true
 			changed(player, s)
 		end
-	elseif action == "Hold" and (a == nil or type(a) == "string") then
+	elseif name == ACTION.Hold and (a == nil or type(a) == "string") then
 		hold(player, s, a)
 	end
 end)
@@ -896,6 +907,7 @@ for _, player in Players:GetPlayers() do
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	requests.forget(player)
 	local s = states[player]
 	if not s then
 		return
