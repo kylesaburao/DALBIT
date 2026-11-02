@@ -32,7 +32,7 @@ local Stage = require("./tool_stage")
 
 local R, I, K = Hand.REASON, Hand.ITEM, Spots.KIND
 local newWorld, player, toolsOf, carried = Stage.newWorld, Stage.player, Stage.toolsOf, Stage.carried
-local KEY, MAX = Stage.KEY, Stage.MAX
+local KEY, MAX, SIDE = Stage.KEY, Stage.MAX, Stage.SIDE
 
 test("a glass picked becomes a carried tool, equipped, held as the glass itself", function()
 	local w = newWorld()
@@ -748,6 +748,54 @@ test("a Tool lost while out (ToolWorld's Destroying) clears the hand at once", f
 	toolsOf(w).unequip(me, tool)
 	eq(me.HeldKind, nil, "HeldKind cleared")
 	eq(w.api.heldOf(me), nil)
+end)
+
+test(
+	"switching LEFT-HANDED with a tool out moves it to the other hand and back, its pose with it (brief 40 item 8)",
+	function()
+		local w = newWorld()
+		local me = player("a")
+		local glass = w.entry("SojuGlass", "Glass", { FoodItem = "Soju", Fill = 1 })
+		eq(w.api.handPick(me, KEY, glass.Name), true)
+		local c = carried(w, me)
+		eq(me.weld, SIDE.Right, "out in the right hand")
+		eq(me.poseSide, SIDE.Right)
+		local grips, starts = me.grips, me.poseStarts
+		me.owner.leftHanded = true
+		eq(toolsOf(w).hold.regrip(me), true, "moved")
+		eq(me.weld, SIDE.Left, "the copy's one weld at the left hand")
+		eq(me.poseSide, SIDE.Left, "the left pose playing")
+		eq(me.grips, grips + 1, "gripped once again")
+		eq(me.poseStarts, starts + 1, "the pose restarted once")
+		me.owner.leftHanded = false
+		eq(toolsOf(w).hold.regrip(me), true, "moved back")
+		eq(me.weld, SIDE.Right, "back at the right hand")
+		eq(me.poseSide, SIDE.Right, "the right pose again")
+		eq(me.gripped, c, "the same carried item, still out")
+		eq(glass.holder, me, "held by the one character")
+		eq(carried(w, me), c)
+	end
+)
+
+test("switching LEFT-HANDED with no tool out does nothing", function()
+	local w = newWorld()
+	local me = player("a")
+	local glass = w.entry("SojuGlass", "Glass", { FoodItem = "Soju", Fill = 1 })
+	eq(w.api.handPick(me, KEY, glass.Name), true)
+	local c = carried(w, me)
+	toolsOf(w).unequip(me, c.tool) -- put away into the hotbar
+	local grips, starts = me.grips, me.poseStarts
+	me.owner.leftHanded = true
+	eq(toolsOf(w).hold.regrip(me), false, "nothing to move")
+	eq(me.grips, grips, "no grip")
+	eq(me.poseStarts, starts, "no pose")
+	eq(me.weld, nil, "no weld")
+	eq(me.pose, false, "the pose stays off")
+	local warned = #w.warnings
+	local other = player("b")
+	other.owner.leftHanded = true
+	eq(toolsOf(w).hold.regrip(other), false, "a player who never had a tool")
+	eq(#w.warnings, warned, "not warned")
 end)
 
 test("Eat and Feed are no hand rows (answers 7, 8): Remotes.Hand refuses them", function()

@@ -6,7 +6,8 @@
 -- keyed by a wrapper misses on the next read, and only what lives on the Instance itself (its attributes, its
 -- children, its tracks) is found again. The collection itself can't happen offline (the stand-ins are plain tables,
 -- held for as long as a test holds them); the new wrapper per read is what it leaves behind.
---   CFrame is a translation only (the offsets under test have no rotation): CFrame.Angles is the identity.
+--   CFrame is a translation only (the offsets under test have no rotation): CFrame.Angles is the identity, and
+-- CFrame.fromMatrix keeps only its position (the turn a grip gives is ToolGrip's, tested in tool_seat.luau).
 local Stage = {}
 
 -- ---------------------------------------------------------------- Vector3
@@ -26,6 +27,7 @@ local Vector3 = {
 		return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, V3)
 	end,
 }
+Vector3.zero = Vector3.new(0, 0, 0)
 
 -- ---------------------------------------------------------------- CFrame
 local CF = {}
@@ -41,6 +43,12 @@ CF.__index = function(self, k)
 		return Vector3.new(self.x, self.y, self.z)
 	elseif k == "Rotation" then
 		return cframe(0, 0, 0)
+	elseif k == "XVector" then
+		return Vector3.new(1, 0, 0)
+	elseif k == "YVector" then
+		return Vector3.new(0, 1, 0)
+	elseif k == "ZVector" then
+		return Vector3.new(0, 0, 1)
 	end
 	return CFMethods[k]
 end
@@ -57,13 +65,20 @@ CF.__tostring = function(a)
 	return string.format("CFrame(%g, %g, %g)", a.x, a.y, a.z)
 end
 local CFrame = {
+	-- CFrame.new(x, y, z), or CFrame.new(position) from a Vector3
 	new = function(x, y, z)
+		if getmetatable(x) == V3 then
+			return cframe(x.X, x.Y, x.Z)
+		end
 		return cframe(x or 0, y or 0, z or 0)
 	end,
 }
 CFrame.identity = CFrame.new(0, 0, 0)
 CFrame.Angles = function(_x, _y, _z)
 	return cframe(0, 0, 0)
+end
+CFrame.fromMatrix = function(pos, _right, _up, _back)
+	return cframe(pos.X, pos.Y, pos.Z)
 end
 
 -- ---------------------------------------------------------------- Instance: one record, a new wrapper at every read
