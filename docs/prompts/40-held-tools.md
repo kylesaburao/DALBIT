@@ -68,6 +68,13 @@ The four captures are in `docs/40-captures/`: `beer-glass-side.png`, `beer-glass
    item 6's Play run if the playtest can set left-handed.
    Follow-up (the user, 2026-11-01, to b1's question): switching LEFT-HANDED while a tool is out moves the held copy to
    the new hand at once (re-grip and restart the hold pose), answer "Yes, move it at once".
+9. **Bug added to scope (the user, 2026-11-01):** "tablet display is rendering at incorrect orientation w.r.t. the
+   tablet physical part". The user's capture `docs/40-captures/tablet-display.png` (a table tablet seen from above):
+   the screen's picture is a portrait card turned about 90 degrees to the tablet's landscape face, smaller than the
+   face and not lying on it, so it crosses the bowl behind. Fix: the display lies flat on the tablet's screen face,
+   in the face's orientation, filling it (margins and padding from Kit.Display). Find the cause (the SurfaceGui's
+   Face or its adornee's orientation, or the tablet part's build), record it in the area file, add an offline test,
+   and check it in the Play run. If the cause is in a Build constructor, stop and tell the director.
 
 Standing rules: never change `HttpEnabled`, never load code over HTTP; no gate tampering; no `:: any`; no deletes or
 renames under mapped paths, no new symlinks; the name is always MOONLIGHT; no middle dot; Play before main for
