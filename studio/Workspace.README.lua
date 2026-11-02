@@ -6352,7 +6352,16 @@ Gusts         The server alone announces each gust, once per carry
               root its scan sees enter a zone, for each set-down it makes, and
               for a client's own Direct set-down, which the client reports
               through the RemoteEvent Kit.Updraft.GustRequest under
-              UpdraftConfig. Every client then plays the gust at that
+              UpdraftConfig. The request is trusted for nothing: it passes
+              DalbitShared.Limiter (one per GustRequestGap, a Direct gust's
+              length, per player) and only marks the player; a scan plays its
+              Direct gust only when a scan saw the root out past a live guard
+              (UpdraftRules.pastGuard) no earlier than SetDownWindow before
+              the request and a scan sees it on a set-down row
+              (UpdraftRules.atRow, within RowSlack), both within NetLatency
+              of the request (UpdraftRules.settle). Every announcement spends that record, so
+              one set-down plays one gust; a refused request is warned once
+              per reason. Every client then plays the gust at that
               character: its sound, Kit.Sound.Assets.Gusts (the portal's city
               gusts, preloaded) as a one-shot, an AudioPlayer in the root
               wired to an emitter there (InverseTapered, SoundNear to
@@ -6372,7 +6381,7 @@ Values        Kit.Updraft; the client reads it from its copy of Kit
               tests: studio/player/tests/updraft.sh (the edges and pieces, the
               zones, the set-down points clear of every piece, the carry's
               peaks, clearances and continuity, the sound's envelope, the
-              streaks).
+              streaks, a client's Direct request and its limiter).
 Build         Facade.portalEnd builds the balustrade's shoe and glass, with
               nothing over them. The zones are script-made and the Sky Garden
               has no parts for them. The live Portal is rebuilt from this kit
