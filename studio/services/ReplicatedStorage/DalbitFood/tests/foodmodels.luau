@@ -5,7 +5,9 @@
 -- It builds each constructor, prints each model's part count and signature (every part's name, size, place, colour,
 -- material and transparency, rounded), and checks: the facade re-exports every composed module's function; each model
 -- has parts, every one decor (anchored, no collision, touch or shadow); the glasses' and bottles' Liquid fills and
--- empties (setFill); the banchan's levels hide and show (setLevel); every footprint kind gives a positive radius.
+-- empties (setFill); the banchan's levels hide and show (setLevel); every footprint kind gives a positive radius; the
+-- tablet's Screen lies on its slab, its Top the landscape lit face, and the screen's drawing (TabletLayout.topFace) lies
+-- on that face along its long side, the face less Kit.Food.Tablet.FrameInset all round.
 -- Prints "ALL PASS" or the failures; errors on a failure.
 
 local failures = {}
