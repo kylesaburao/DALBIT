@@ -90,8 +90,8 @@
 --                                   -- seated or away within its hold; shared = oldEmpty and not newOccupied
 --   Setting.connect(remotes)        -- makes Remotes.<Kit.Food.Place.Remote> and takes the client's (Kit.Food.Place.SwitchAction, seat)
 --   Setting.clear(key)              -- the entries go, the spots free, the empty setting comes back
---   Setting.plateOf(key, seat)      -- the Plate entry of the diner on that seat (their place's), else the seat's, or
---                                   -- nil
+--   Setting.plateOf(key, seat)      -- the Plate entry of the diner on that seat (their place's), else the seat's
+--                                   -- unless another diner's place is there (PlaceRules.placeSeatOf), or nil
 --   Setting.spot(key, r)            -- x, y, z, yaw: the plan point (and bearing from the grill) of the free spot
 --                                   -- nearest the grill for a delivered item of footprint radius r, taken till clear;
 --                                   -- with none free (or the table not sat), the next spot on a ring just past the
@@ -1683,11 +1683,18 @@ end
 
 function Setting.plateOf(key: string, seat: any): Instance?
 	local s = states[key]
-	local diner = s and s.seated[seat]
-	local o = diner and s.owners[diner]
-	local place = s and (o and s.places[o.seat] or s.places[seat])
-	local entry = place and place.Plate
-	return if entry and entry.Parent then entry else nil
+	if s == nil then
+		return nil
+	end
+	local placeSeat = M().PlaceRules.placeSeatOf(s.owners, seat, s.seated[seat])
+	if placeSeat == nil then
+		-- what was meant for this plate (a grill take) does not land on the away diner's held place
+		warn("Setting: the diner on a seat at " .. key .. " where another diner's place is held has no plate")
+		return nil
+	end
+	local place = s.places[placeSeat]
+	local entry = if place ~= nil then place.Plate else nil
+	return if entry ~= nil and entry.Parent ~= nil then entry else nil
 end
 
 -- every BasePart a marked instance stands for
