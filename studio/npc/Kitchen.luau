@@ -94,10 +94,13 @@
 --                                   -- new floor changes its lift ride only while its tray is not yet plated; after
 --                                   -- that it is refused (false: the tray rides where it was going). A posted Carry
 --                                   -- moves to the new zone in place, taken or open (its age and taker kept). The batch
---                                   -- follows when all its open tickets have. True when moved
+--                                   -- follows when t was its only open ticket; else t takes a batch of its own at the new
+--                                   -- table (as split gives one), so a batch's tickets always share its table. True when
+--                                   -- moved
 --   Kitchen.drop(k, owner, key?)    -- removes the owner's tickets and their jobs (the party left or went on); with
---                                    -- key, only those at that table (a player's meal ending: the food orders they left
---                                    -- at another table when they moved their place are that table's, item 38)
+--                                   -- key, only those at that table (a player's meal ending: the food orders they left
+--                                   -- at another table when they moved their place are that table's, item 38). A batch
+--                                   -- goes with its last ticket, so the table's open orders count only what is left
 --   Kitchen.rail(k)                 -- the kitchen's tickets still on the rail (Held to Plating), in the order they will
 --                                   -- be taken: those a worker has first, then a player's tickets, then oldest
 --   Kitchen.lamps(k)                -- the kitchen's trays under the lamps (Plated), a player's first, then plated first
@@ -127,6 +130,14 @@ Kitchen.STATES = table.freeze({ "Held", "Rail", "Cooking", "Ready", "Plating", "
 
 function Kitchen.new(q: Service.Queue, cfg): Kitchen
 	return { q = q, cfg = cfg, tickets = {}, batches = {}, nextTicket = 1, nextBatch = 1 }
+end
+
+-- a new batch of the owner's at the table key, counting no tickets yet
+local function newBatch(k: Kitchen, owner: any, key: any, released: boolean): Batch
+	local batch = { id = k.nextBatch, owner = owner, key = key, released = released, open = 0 }
+	k.nextBatch += 1
+	table.insert(k.batches, batch)
+	return batch
 end
 
 local function batchOf(k: Kitchen, id: number): Batch?
@@ -270,9 +281,7 @@ function Kitchen.order(k: Kitchen, spec, now: number): { Ticket }
 		any = true
 	end
 	assert(any, "Kitchen.order: an empty order")
-	local batch = { id = k.nextBatch, owner = spec.owner, key = spec.key, released = false, open = 0 }
-	k.nextBatch += 1
-	table.insert(k.batches, batch)
+	local batch = newBatch(k, spec.owner, spec.key, false)
 	local out = {}
 	for _, lane in { "fast", "cooked", "bar" } do
 		local items = lanes[lane]
@@ -403,11 +412,15 @@ function Kitchen.update(k: Kitchen, now: number): ({ any }, { Ticket })
 			t.times.served = now
 			t.state = "Served"
 			remove(k, t)
-			local b = batchOf(k, t.batch) :: Batch
-			b.open -= 1
-			local complete = b.open == 0
-			if complete then
-				table.remove(k.batches, table.find(k.batches, b) :: number)
+			-- a ticket whose batch is gone has nothing of its order left to wait for: its tray is the last
+			local b = batchOf(k, t.batch)
+			local complete = true
+			if b ~= nil then
+				b.open -= 1
+				complete = b.open == 0
+				if complete then
+					table.remove(k.batches, table.find(k.batches, b) :: number)
+				end
 			end
 			table.insert(delivered, trayOf(t, complete))
 		elseif t.stage == "cook" and job and job.done then
@@ -491,9 +504,8 @@ function Kitchen.split(k: Kitchen, t: Ticket, classes: { [string]: number }, now
 		return cookTime, plateTime
 	end
 	local old = batchOf(k, t.batch)
-	local batch = { id = k.nextBatch, owner = t.owner, key = t.key, released = old == nil or old.released, open = 1 }
-	k.nextBatch += 1
-	table.insert(k.batches, batch)
+	local batch = newBatch(k, t.owner, t.key, old == nil or old.released)
+	batch.open = 1
 	local cookTime, plateTime = times(moved)
 	local n: Ticket = table.clone(t)
 	n.id, n.batch, n.items, n.times = k.nextTicket, batch.id, moved, table.clone(t.times)
@@ -537,7 +549,7 @@ function Kitchen.rekey(k: Kitchen, t: Ticket, to: { key: any, seat: any, zone: s
 		job.zone = t.zone
 	end
 	local b = batchOf(k, t.batch)
-	if b then
+	if b ~= nil then
 		local all = true
 		for _, other in k.tickets do
 			if other.batch == b.id and other.key ~= to.key then
@@ -547,6 +559,12 @@ function Kitchen.rekey(k: Kitchen, t: Ticket, to: { key: any, seat: any, zone: s
 		end
 		if all then
 			b.key = to.key
+		else
+			-- another of its tickets stays: t's order at the new table is a batch of its own
+			b.open -= 1
+			local own = newBatch(k, t.owner, to.key, b.released)
+			own.open = 1
+			t.batch = own.id
 		end
 	end
 	return true
@@ -557,11 +575,15 @@ function Kitchen.drop(k: Kitchen, owner: any, key: any?)
 		local t = k.tickets[i]
 		if t.owner == owner and (key == nil or t.key == key) then
 			remove(k, t)
+			local b = batchOf(k, t.batch)
+			if b ~= nil then
+				b.open -= 1
+			end
 		end
 	end
 	for i = #k.batches, 1, -1 do
 		local b = k.batches[i]
-		if b.owner == owner and (key == nil or b.key == key) then
+		if b.owner == owner and (key == nil or b.open <= 0) then
 			table.remove(k.batches, i)
 		end
 	end
