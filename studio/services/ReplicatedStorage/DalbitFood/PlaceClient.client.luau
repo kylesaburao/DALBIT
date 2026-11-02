@@ -24,6 +24,9 @@
 --     (HudIcons pin, IconSmall) before its words, over the chair's place (at
 --     another table, its OfferMat), as the place's line shows (the lit place); straight away in a chair where another
 --     diner's place is;
+--   the taken note: with no place at the table, settling in a chair where another diner's place is (the server's
+--     TakenMat and TakenMatSize on the Player, Kit.Food.Place), the same label reading SOMEONE'S PLACE (TakenText) with
+--     the pin over that place's mat, with no lit place (they have none);
 --   the way-back disc: while they are away, a small black-glass disc with a brass rim and their seat number, DiscLift
 --     over the top of their place's chair, above its back (the chair's far side from the grill), captioned WAY BACK
 --     (WayBackText) under it;
@@ -593,6 +596,17 @@ local _workspaceAdded = workspace.DescendantAdded:Connect(function(d)
 end)
 local _placeTagged = CollectionService:GetInstanceAddedSignal(T.TabletPlaceTag):Connect(sortTablets)
 local _ledChanged = player:GetAttributeChangedSignal(Kit.Party.LedAttribute):Connect(sortTablets)
+
+-- ---------------------------------------------------------------- the taken note
+-- another diner's place the player sits on with none of their own (the server's TakenMat, written after its size)
+local function onTaken()
+	local mat = player:GetAttribute(P.TakenMatAttribute)
+	if mat ~= nil then
+		showLabelAt(mat, player:GetAttribute(P.TakenMatSizeAttribute), P.TakenText, true)
+	end
+end
+local _takenChanged = player:GetAttributeChangedSignal(P.TakenMatAttribute):Connect(onTaken)
+onTaken()
 
 -- ---------------------------------------------------------------- following the Dine folder and the chair
 local shownKey: any = nil -- the table the first-sit label was shown for

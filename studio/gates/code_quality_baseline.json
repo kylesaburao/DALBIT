@@ -540,7 +540,7 @@
   "studio/services/ServerScriptService/DalbitFood/Menu.server.luau": {"strict": false, "literals": 1, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/services/ServerScriptService/DalbitFood/MenuRules.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/services/ServerScriptService/DalbitFood/MenuServer.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
-  "studio/services/ServerScriptService/DalbitFood/PlaceRules.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1, "any_casts": 0},
+  "studio/services/ServerScriptService/DalbitFood/PlaceRules.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/services/ServerScriptService/DalbitFood/PourRules.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/services/ServerScriptService/DalbitFood/SeatServe.luau": {"strict": false, "literals": 8, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 4, "any_casts": 1},
   "studio/services/ServerScriptService/DalbitFood/Setting.luau": {"strict": false, "literals": 14, "analyze": 7, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 1},

@@ -14,14 +14,17 @@
 --   onRemote(player, action, key, arg)   a player's Grill remote act: seated at that table (anyone seated there, any
 --       piece), Kit.Food.Eat.Gaps.grill apart; forgetPlayer(player) drops their rate record
 --   npcGrill(key, rng) -> { action }   an NPC diner's turn (FoodBus.npcGrill): a place when the grill holds fewer than
---       Table.NpcOnGrill and Table.NpcPlaceGap has passed, then Grill.npcStep's flips, takes (onto an occupied seat's
---       plate) and burns
+--       Table.NpcOnGrill and Table.NpcPlaceGap has passed, then Grill.npcStep's flips, takes (onto the plate of an
+--       occupied seat that has one, FoodGrill.takerSeat; with none, the piece stays on the grill) and burns
 --   help(key) -> action?        a passing server's flip (FoodBus.help, Grill.helpStep)
 --   spotsOf(key) -> { Vector3 } the cooking area's spots for the largest cut (FoodRules.grillSpots, Table.GrillGap
 --       between), nearest the centre first; caps the grill's record at its count
 --   mirrorPlace(key, piece), forget(key, id), onPlate(key, piece, seat?)   a piece's slab placed, a slab gone, a taken
 --       piece on a seat's plate (FoodMoves moves a grill's pieces with them)
 --   clearTable(key)             every piece off the grill and every entry off the table (a sitting's end)
+--   FoodGrill.takerSeat(seats, hasPlate, pick) -> seat?   pure: the seat an NPC's take lands at, drawn by pick(n) -> 1..n
+--       among the seats where hasPlate(seat) (Setting.plateOf: never a placeless diner on another diner's held place);
+--       nil when none has a plate
 --   reset()                     forgets the spots (a new Building)
 --   step(t)                     Grill v2's clock (C4), once a Table.Tick: Grill.step's flare-ups and SwapGrate on every
 --       grill, the grill Part's flare and grate (Grill.encodeGrill), each piece's boost re-encoded, a burn's CHEF count
@@ -85,6 +88,19 @@ export type FoodGrill = {
 }
 
 local FoodGrillModule = {}
+
+function FoodGrillModule.takerSeat(seats: { Inst }, hasPlate: (Inst) -> boolean, pick: (n: number) -> number): Inst?
+	local plated = {}
+	for _, seat in seats do
+		if hasPlate(seat) then
+			table.insert(plated, seat)
+		end
+	end
+	if #plated == 0 then
+		return nil
+	end
+	return plated[pick(#plated)]
+end
 
 function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 	local Kit, Tables, Setting, FoodRules, Grill, FoodModels, TableItems =
@@ -198,12 +214,13 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 		s.pieces[id], s.shownDown[id], s.spots[id] = nil, nil, nil
 	end
 
-	-- a taken piece on the taker's plate, frozen: a Piece entry at the plate's well, its Down side down; nowhere when
-	-- the seat has no plate
+	-- a taken piece on the taker's plate, frozen: a Piece entry at the plate's well, its Down side down; nowhere, with a
+	-- warning, when the seat has no plate (a player's take is Gaps.grill apart; an NPC's only goes to a plate)
 	local function onPlate(key: string, piece: Piece, seat: Inst?)
 		local plate = seat and Setting.plateOf(key, seat)
 		local pivot = plate and plate:GetAttribute(A.Pivot)
 		if typeof(pivot) ~= "CFrame" then
+			log("FoodGrill: a piece taken at " .. key .. " has no plate at the taker's seat; it is not laid")
 			return
 		end
 		local v = MODELS.Plate
@@ -325,9 +342,12 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 			if (a.kind == ACTION.Flip and act.flip(key, a.id)) or a.kind == ACTION.Burn or cut then
 				table.insert(done, a)
 			elseif a.kind == ACTION.Take then
-				local seats = world.occupiedSeats(key)
-				local seat = if #seats > 0 then seats[r:NextInteger(1, #seats)] else nil
-				if act.take(key, a.id, seat) then
+				local seat = FoodGrillModule.takerSeat(world.occupiedSeats(key), function(other: Inst): boolean
+					return Setting.plateOf(key, other) ~= nil
+				end, function(n: number): number
+					return r:NextInteger(1, n)
+				end)
+				if seat ~= nil and act.take(key, a.id, seat) then
 					table.insert(done, a)
 				end
 			end
