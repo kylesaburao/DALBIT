@@ -19,7 +19,9 @@
 --   The hold pose (answers 94, 130, 82): Kit.Food.Tools.Anims' Hold (HoldLeft for a LEFT-HANDED player,
 -- Kit.Food.Hand.LeftHandedAttr) from Kit.Npc.Anim at Kit.Food.Tools.HoldPriority, looped while a tool is out; an id not
 -- uploaded yet is skipped, warned once. Its track is found by its id among the Animator's playing tracks (no Luau table
--- keyed by the character): a stow stops every hold pose playing, an equip with one playing loads no second.
+-- keyed by the character): a stow stops every hold pose playing, an equip with one playing loads no second. A track
+-- stopped and still fading out (listed as playing, its WeightTarget 0) is not the pose playing: a stow and an equip in
+-- one frame (one Tool replacing another, a pick with a tool out) plays a new track.
 --   The servers' empties (answers 29, 81): a laid-back empty vessel's entry carries the CollectionService tag
 -- Kit.Food.Tools.EmptyTag and Kit.Food.Tools.SpotKeyAttribute (its table's key); one counts while it lies in a table
 -- folder still empty.
@@ -146,16 +148,19 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 		local found = if h ~= nil then h:FindFirstChildOfClass(ROBLOX.Animator) else nil
 		return if found ~= nil and found:IsA(ROBLOX.Animator) then found :: Animator else nil
 	end
-	-- the hold pose tracks playing on the animator: stopped (all but `keep`'s id), and whether one of `keep` plays
+	-- the hold pose tracks playing on the animator: stopped (all but `keep`'s id), and whether one of `keep` plays. A
+	-- stopped track stays listed while it fades out, its WeightTarget 0: it is never kept, so an equip right after a
+	-- stow plays a new track rather than finding the one fading
 	local function stopPoses(animator: Animator, keep: string?): boolean
 		local hold, holdLeft = poseId(T.Anims.Hold), poseId(T.Anims.HoldLeft)
 		local kept = false
 		for _, track in animator:GetPlayingAnimationTracks() do
 			local animation: Animation? = track.Animation
 			local id = if animation ~= nil then animation.AnimationId else nil
-			if id ~= nil and id == keep then
+			local fading = track.WeightTarget <= 0
+			if id ~= nil and id == keep and not fading then
 				kept = true
-			elseif id ~= nil and (id == hold or id == holdLeft) then
+			elseif id ~= nil and not fading and (id == hold or id == holdLeft) then
 				track:Stop()
 			end
 		end
