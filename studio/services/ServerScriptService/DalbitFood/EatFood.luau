@@ -656,6 +656,7 @@ local function standAct(s: Shared): Act
 			return true, nil
 		end
 		local item = rec.item
+		ctx.settle(char) -- a piece lifted off a grill goes back on it (EatHand's settle hook)
 		s.clearHand(char)
 		s.restore(char)
 		ctx.emit(char, d.Hand.ACT.Return, item)
