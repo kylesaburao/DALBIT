@@ -464,6 +464,24 @@ test("gift: held until its payment lands; a refused payment gives the recipient 
 	truthy(not blindHeld and view(f).owned.tongs_copper, "a failed-load giver's gift lands at once")
 end)
 
+-- the user: a gift whose recipient left before its payment landed is cancelled, the giver refunded
+test("gift: the recipient gone when the payment lands: cancelled, the giver refunded", function()
+	local a = loaded(stored({ balance = 300, earned = 400 }), "jobA:1:0")
+	local b = loaded(stored(), "jobA:2:0")
+	ProfileRules.gift(a, b, "tongs_gilt", "JUN", T0, R, true)
+	local outcome, out = save(a, stored({ balance = 300, earned = 400 }))
+	eq(out.balance, 0, "the payment landed")
+	eq(#outcome.deliver, 1, "a gift to deliver")
+	-- the recipient has left: the server refunds instead of delivering
+	truthy(ProfileRules.refund(a, outcome.deliver[1]), "refunded")
+	eq(view(a).balance, 300, "the 300 back in the view")
+	local after = ProfileRules.merge(out, a.ledger, R)
+	eq(after.balance, 300, "the 300 back in the store")
+	eq(after.earned, 400, "a refund isn't earned")
+	eq(ProfileRules.merge(after, a.ledger, R).balance, 300, "refunded once")
+	truthy(not after.owned.tongs_gilt and #b.ledger.entries == 0, "nobody got the item")
+end)
+
 test("merge: a purchase made while the load had failed is kept, floored at 0 (b25-15)", function()
 	local s = ProfileRules.session("jobA:1:0", nil, false)
 	for _, area in { "HwaMain", "HwaLower", "Umbra", "Eclipse" } do
