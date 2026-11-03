@@ -58,7 +58,8 @@ ClubBeat.follow() -> Follower                -- seek-safe event follower over th
 follower:step(track: Track?, seconds: number, now: number, paused: boolean, seekJump: number) -> { SemanticEvent }
     -- the events crossed since the last step, via EventCursor; a new track (key change or restart), a seek (seconds
     -- off where the last step and the time since put it by more than seekJump; paused: off the last seconds) or a
-    -- first step resets the cursor and returns nothing (no replay). Shared frozen empty list when none.
+    -- first step resets the cursor: within seekJump of the track's start it fires the events from 0 (CueClock's
+    -- rule), joined further in or after a seek it returns nothing (no replay). Shared frozen empty list when none.
 ClubBeat.isPeak(e) / ClubBeat.isMajor(e) / ClubBeat.isDrop(e) -> boolean   -- kind peak; peak with major; section drop
 ```
 

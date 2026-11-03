@@ -3731,7 +3731,7 @@ player attribute Kit.Emotes.SpeedAttribute) steps through the on-beat steps the
 move offers (DanceTempo.scales: Kit.ClubLife.SliderSteps 0.5x, 1x, 1.5x and,
 for a double-time move only (HardCycle under its own beats), DoubleStep 2x, its
 HardCycle; each a multiple of the move's own beats at the playing track's
-Tempo_<key> bpm, DanceTempo.speed, kept within MaxRate where its loop's start
+tempo (the shared beat's with ShowBeatDancers on, else Tempo_<key>), DanceTempo.speed, kept within MaxRate where its loop's start
 lands back on the beat grid, in whole bars from a bar up; a slow move offers
 0.5x, 1x and 1.5x, a double-time one all four), on club tracks and hard tracks
 alike, one notch per step, the label showing the step ("1.5×"). Untouched (the
