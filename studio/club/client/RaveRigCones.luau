@@ -26,11 +26,14 @@
 -- once per reason and track. The heads' sections, levels and moments come from their own State (RaveHeadCues) on the
 -- logged track's cue list (RaveShow.cuesOf, made by RaveShow.trackCues from the track's analysis with
 -- Kit.ClubLife.Show.Cues); a track with none, and every other fixture, keeps ctx.state (the Kit map).
--- The heads' drop flash (bus.headDown): on a frame the core fills from the heads' own State, true while that State is
--- in a drop within ClubRig's own drop flash time (its DropTime, RigCache's dropTime) of the drop's start, else false;
--- ClubRig then flashes the heads on it in place of its own drops, its strobes and wash cut keeping the Kit map's. Nil
--- on every other frame (the flag off, a track with no list, a special moment and its ease, the core's fallback), so
--- ClubRig's own drops flash the heads.
+-- The heads' flashes (bus.headDown, bus.headBoost): on a frame the core fills from the heads' own State, headDown is
+-- true while that State is in a drop within ClubRig's own drop flash time (its DropTime, RigCache's dropTime) of the
+-- drop's start (a burst inside a drop starts it again), or while its beat flash is on (RaveRig's rule for Rave_Flash on
+-- the heads' State: FlashOn seconds from each new flash key), else false; headBoost is the level's FlashBoost while the
+-- beat flash alone is on. ClubRig then flashes the heads on them in place of its own drops and RaveRig's beat flashes,
+-- its strobes and wash cut keeping the Kit map's. Both nil on every other frame (the flag off, a track with no list, a
+-- special moment and its ease, the core's fallback), so ClubRig's own drops and RaveRig's beat flashes flash the heads.
+-- State: the heads' beat flash's last key, drop and end (h.headFlash), written here only.
 -- State: the handle's show, comfort, warner and the heads' own cue State, written here only (comfort.reduceMotion by
 -- RaveRig); the bus is RaveBus's table.
 -- ModuleScript at ReplicatedStorage.DalbitClub.RaveRigCones. Mirror of studio/club/client/RaveRigCones.luau in the
@@ -52,12 +55,15 @@ local TURN = 2 * math.pi -- a full turn, in radians
 local NO_TRACK = "no track on the club set; RaveRig keeps its own cones"
 
 export type Comfort = { flashMaxRate: number, reduceMotion: boolean }
+-- the heads' beat flash: the flash key and drop it last saw, and when its flash ends (RaveRig's clock)
+export type HeadFlash = { key: number?, drop: number?, ends: number }
 export type Cones = {
 	bus: ClubRave.Bus,
 	show: Show?,
 	comfort: Comfort,
 	warnShow: ClubWarn.Warner,
 	headCues: RaveHeadCues.HeadCues,
+	headFlash: HeadFlash,
 }
 
 local RaveRigCones = {}
@@ -106,13 +112,16 @@ function RaveRigCones.new(warnOnce: RigCache.Warn): Cones
 		comfort = { flashMaxRate = 0, reduceMotion = false },
 		warnShow = warnShow,
 		headCues = RaveHeadCues.new(),
+		headFlash = { key = nil, drop = nil, ends = -math.huge },
 	}
 end
 
 function RaveRigCones.off(h: Cones)
 	local bus = h.bus
 	bus.active = false
-	bus.accel, bus.blend, bus.headDown = nil, nil, nil
+	bus.accel, bus.blend, bus.headDown, bus.headBoost = nil, nil, nil, nil
+	local f = h.headFlash
+	f.key, f.drop, f.ends = nil, nil, -math.huge
 	table.clear(bus.heads)
 	table.clear(bus.aim)
 	table.clear(bus.headWhite)
@@ -181,13 +190,28 @@ local function headState(
 	return RaveHeadCues.frame(h.headCues, list, params, f)
 end
 
--- the heads' own drop flash this frame from their own State hs (RaveRig's State s: none, nil): in a drop within
--- ClubRig's drop flash time of its start
-local function headDown(c: Cache, hs: ClubRave.State, s: ClubRave.State): boolean?
-	if hs == s then
-		return nil
+-- the heads' own beat flash this frame (RaveRig's rule for Rave_Flash, on the heads' State hs and section sec): the
+-- level's FlashBoost for FlashOn seconds from each new flash key, else nil
+local function headBeat(
+	f: HeadFlash,
+	hs: ClubRave.State,
+	sec: ClubRave.Section,
+	clock: number,
+	flashOn: number
+): number?
+	if hs.flashKey ~= nil and (hs.flashKey ~= f.key or sec.dropAt ~= f.drop) then
+		f.ends = clock + flashOn
 	end
-	return hs.section == ClubRave.DROP and hs.dropAge * hs.beatLen < c.dropTime
+	f.key, f.drop = hs.flashKey, sec.dropAt
+	return if clock < f.ends and hs.L ~= nil then hs.L.FlashBoost else nil
+end
+
+-- the heads' own flashes on the bus from their own State hs and beat flash beat: headDown in a drop within ClubRig's
+-- drop flash time of its start or with beat on, headBoost beat when the drop's flash is not on
+local function headDown(bus: ClubRave.Bus, c: Cache, hs: ClubRave.State, beat: number?)
+	local drop = hs.section == ClubRave.DROP and hs.dropAge * hs.beatLen < c.dropTime
+	bus.headDown = drop or beat ~= nil
+	bus.headBoost = if drop then nil else beat
 end
 
 -- the heads' and pars' levels and colours on the bus, from hs (the heads') and state (the pars')
@@ -215,7 +239,7 @@ function RaveRigCones.write(
 	track: string?
 )
 	local bus, state = h.bus, ctx.state
-	bus.headDown = nil
+	bus.headDown, bus.headBoost = nil, nil
 	local n = if C.Mirror then c.half else c.count
 	ClubRave.cones(state, params, n, c.fastest)
 	if c.momentAir ~= C.Air then
@@ -229,6 +253,9 @@ function RaveRigCones.write(
 	local factor = ClubRave.momentFactor(ring, c.momentHeads)
 	ClubRave.moment(state, params, n, ctx.momentAge, ctx.momentShape, c.fastest, factor)
 	local hs = headState(h, ctx, params, n, c.fastest, factor, track)
+	-- the heads' own State (not the Kit map's): their beat flash, followed on every frame
+	local own = hs ~= state
+	local beat = if own then headBeat(h.headFlash, hs, h.headCues.sec, ctx.clock, c.flashOn) else nil
 	local L = state.L
 	local fixtures = if L ~= nil and L.fixtures ~= nil then L.fixtures else params.clubFixtures
 	local wash = fixtures.Wash == true
@@ -251,7 +278,9 @@ function RaveRigCones.write(
 	-- the heads' aims: the show core's (its speed, accel and blend over the above) and their own drop flash, else this
 	-- module's own aims
 	if headsShown(h, c, hs, music, track) then
-		bus.headDown = headDown(c, hs, state)
+		if own then
+			headDown(bus, c, hs, beat)
+		end
 	else
 		aimHeads(h, c, C, ledge, hs)
 	end

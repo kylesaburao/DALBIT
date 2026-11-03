@@ -456,10 +456,11 @@ RunService.RenderStepped:Connect(function(dt)
 	-- the bus's accel), its speed kept every frame so a moment starts from the head's own motion; with reduce motion
 	-- they move at most the CalmSpeed of their speeds
 	local calmCap = calm and life and life:GetAttribute("RaveCone_CalmSpeed") or nil
-	-- while the bus carries headDown (under Kit.ClubLife.Show.Heads, RaveRig's timing of the heads' own drop flash on
-	-- their own cues), the heads flash on it, on the "Strobe" cue and on RaveRig's beat flashes, in place of this
-	-- script's own drops; the strobes and the wash cut keep this script's drops, and the heads and strobes share one
-	-- FlashMaxRate gate
+	-- while the bus carries headDown (under Kit.ClubLife.Show.Heads, RaveRig's timing of the heads' own drop and beat
+	-- flashes on their own cues), the heads flash on it and on the "Strobe" cue, in place of this script's own drops
+	-- and RaveRig's beat flashes: a beat flash (the bus's headBoost set) that the cap holds back is left out, and lights
+	-- the heads headBoost times as bright; the strobes and the wash cut keep this script's drops and RaveRig's beat
+	-- flashes, and the heads and strobes share one FlashMaxRate gate
 	-- ---- rave hook (end) ----
 	local holdDrops, holdPeaks = false, false
 	if music and music:GetAttribute("PausedAt") ~= nil then
@@ -525,11 +526,14 @@ RunService.RenderStepped:Connect(function(dt)
 	local ownDown = down -- rave hook
 	local raveDown = raveFlash and (clock - lastFlash >= flashGap or clock - lastFlash < flashOn) -- rave hook
 	down = down or raveDown -- rave hook
-	local busDown, headsDown = cones and cones.headDown, down -- rave hook
-	if busDown ~= nil then -- rave hook
-		headsDown = cue == ClubNames.Cue.Strobe or busDown or raveDown -- rave hook
-	end -- rave hook
 	local raveBoost = raveFlash and not ownDown and boostAt or 1 -- rave hook
+	local busDown, headsDown, headBoost = cones and cones.headDown, down, raveBoost -- rave hook
+	if busDown ~= nil then -- rave hook
+		local busBeat = cones.headBoost -- rave hook
+		local held = busBeat ~= nil and clock - lastFlash < flashGap and clock - lastFlash >= flashOn -- rave hook
+		headsDown = cue == ClubNames.Cue.Strobe or busDown and not held -- rave hook
+		headBoost = if busBeat ~= nil and cue ~= ClubNames.Cue.Strobe then busBeat else 1 -- rave hook
+	end -- rave hook
 	-- the flashes: none with reduce motion on, the heads holding their wash instead
 	local strobing = down and not calm
 	if strobing and clock - lastFlash >= flashGap then
@@ -593,7 +597,7 @@ RunService.RenderStepped:Connect(function(dt)
 	local ease = 1 - math.exp(-dt / headEase)
 	table.clear(parts)
 	table.clear(frames)
-	local headFlash = headFlash * raveBoost -- rave hook
+	local headFlash = headFlash * headBoost -- rave hook
 	local openAll = open -- rave hook
 	if cones and cones.open then open = cones.open end -- rave hook
 	local strobingAll, flashingAll = strobing, flashing -- rave hook

@@ -2676,6 +2676,7 @@ end)
 local FLASH_HEADS = { { 10, 0 }, { 8, -10 }, { 8, 10 }, { 0, -14 }, { 0, 14 }, { -8, -10 }, { -8, 10 } }
 local RIG_PATH = "game%.Workspace%.Dalbit%.Building%.Eclipse%.Rig%."
 local HEAD_COLOR = "^(%d+) %S+ " .. RIG_PATH .. "Heads%.Head_1%.Pan%.Tilt%.Lens%.SpotLight%.Color=(%S+)$"
+local HEAD_BRIGHT = "^(%d+) %S+ " .. RIG_PATH .. "Heads%.Head_1%.Pan%.Tilt%.Lens%.SpotLight%.Brightness=(%S+)$"
 local STROBE_LIT = "^(%d+) %S+ " .. RIG_PATH .. "Strobes%.Strobe_1%.Lens%.SpotLight%.Brightness=(%S+)$"
 local FLASH_FRAMES = math.ceil(RIG_ATTRS.FlashOn / DT) -- the frames a flash stays lit
 
@@ -2756,8 +2757,9 @@ end)
 test("headDown: ClubRig flashes the heads on the bus's headDown, its strobes on the cue map's drops; nil is PREV's", function()
 	-- ClubRig alone under RaveRig's ask (Rave_OwnAll, no beat flash), the bus scripted each frame: every head at half
 	-- level in the room's colour (so white is a flash), ClubRig's own aims, speed and cone opening, and headDown true
-	-- over [on, off) frames, false elsewhere (or nil throughout)
-	local on, off = 10 * 60, 11 * 60
+	-- over [on, off) frames (a drop flash, headBoost nil) and [beatOn, beatOff) (a beat flash at headBoost BOOST), false
+	-- elsewhere (or nil throughout)
+	local on, off, beatOn, beatOff, BOOST, LEVEL = 10 * 60, 11 * 60, 15 * 60, 16 * 60, 2, 0.5
 	local function run1(src: string, scripted: boolean): { string }
 		local w = world({ track = TRACK_HARD, heads = FLASH_HEADS })
 		data[w.rig].attrs[CLIENT.Rave_Own] = CLIENT.Rave_OwnAll
@@ -2769,9 +2771,11 @@ test("headDown: ClubRig flashes the heads on the bus's headDown, its strobes on 
 			bus.active, bus.shaft = true, 0
 			bus.speed, bus.open, bus.openRange = nil, nil, nil
 			for i in FLASH_HEADS do
-				bus.heads[i], bus.headWhite[i] = 0.5, false
+				bus.heads[i], bus.headWhite[i] = LEVEL, false
 			end
-			bus.headDown = if scripted then f >= on and f < off else nil
+			local beat = f >= beatOn and f < beatOff
+			bus.headDown = if scripted then f >= on and f < off or beat else nil
+			bus.headBoost = if scripted and beat then BOOST else nil
 		end)
 		local out = log
 		log = nil
@@ -2791,8 +2795,27 @@ test("headDown: ClubRig flashes the heads on the bus's headDown, its strobes on 
 	local now = run1(rigSrc, true)
 	local heads = framesOf(now, HEAD_COLOR, isWhite)
 	truthy(#heads > 0 and heads[1] == on, "the heads' first flash at frame " .. tostring(heads[1]) .. ", not " .. on)
+	local inBeat = false
 	for _, f in heads do
-		truthy(f >= on and f < off + FLASH_FRAMES, "a head flash off headDown at frame " .. f)
+		local beat = f >= beatOn and f < beatOff + FLASH_FRAMES
+		inBeat = inBeat or beat
+		truthy(f >= on and f < off + FLASH_FRAMES or beat, "a head flash off headDown at frame " .. f)
+	end
+	truthy(inBeat, "no head flash on the beat flash's headDown")
+	-- a drop flash at the heads' own brightness, dark between its flashes; a beat flash BOOST times as bright, the heads
+	-- at their bus level between (a beat the cap holds back is left out)
+	local flash, white = RIG_ATTRS.HeadBrightness * RIG_ATTRS.HeadFlash, {}
+	for _, f in heads do
+		white[f] = true
+	end
+	for _, line in now do
+		local f, v = string.match(line, HEAD_BRIGHT)
+		f, v = tonumber(f), tonumber(v)
+		if f ~= nil and f >= on and f < off then
+			near(v, if white[f] then flash else 0, "a drop flash's head at frame " .. f)
+		elseif f ~= nil and f >= beatOn and f < beatOff then
+			near(v, if white[f] then flash * BOOST else RIG_ATTRS.HeadBrightness * LEVEL, "a beat flash's head at frame " .. f)
+		end
 	end
 	local strobes = framesOf(now, STROBE_LIT, isLit)
 	local seen = {}
@@ -2810,7 +2833,7 @@ test("headDown: ClubRig flashes the heads on the bus's headDown, its strobes on 
 	end
 end)
 
-test("headDown on the bus: Show.Heads times it on the heads' own drops (DropTime long); off, nil; the strobes PREV's", function()
+test("headDown on the bus: Show.Heads times it on the heads' own drop and beat flashes; off, nil; the strobes PREV's", function()
 	local list = RaveShow.trackCues(Kit.ClubLife.Show.Cues, ClubWarn.new("test", function() end))(TRACK_HARD,
 		TrackData[TRACK_HARD])
 	local starts = {}
@@ -2820,6 +2843,10 @@ test("headDown on the bus: Show.Heads times it on the heads' own drops (DropTime
 		end
 	end
 	truthy(#starts > 0, "no heads' drop in the run")
+	-- a heads' drop's flashes: its drop flash (DropTime), then its beat flashes through the level's FlashBeats (Event's
+	-- the longer, for a peak drop)
+	local beatLen = ClubRave.tempoBeat(120, RIG_ATTRS.FlashMaxRate)
+	local span = math.max(CLIENT.Rave_Rave_FlashBeats, CLIENT.Rave_Event_FlashBeats) * beatLen + RIG_ATTRS.FlashOn
 	-- a run of ClubRig (src) with RaveRig, Show.Heads on or off: its writes, the song times RaveRig had headDown true
 	-- and the frames it had any headDown
 	local function run1(src: string, heads: boolean): ({ string }, { number }, number)
@@ -2827,32 +2854,43 @@ test("headDown on the bus: Show.Heads times it on the heads' own drops (DropTime
 		put(w.music, "TimeLength", FRAMES * DT)
 		run(w, "ClubRig", src)
 		run(w, "RaveRig", raveSrc)
-		local bus, down, set = ClubRave.bus, {}, 0
+		local bus, down, set, beats = ClubRave.bus, {}, 0, {}
 		log = {}
 		play(w, 0, FRAMES, false, function(f)
-			-- RaveRig's value from the frame before (this runs before the frame's handlers)
+			-- RaveRig's values from the frame before (this runs before the frame's handlers)
 			if bus.headDown ~= nil then
 				set += 1
 			end
+			truthy(bus.headBoost == nil or bus.headDown == true, "headBoost without headDown at frame " .. f)
 			if bus.headDown == true then
 				table.insert(down, (f - 1) * DT)
+			end
+			if bus.headBoost ~= nil then
+				table.insert(beats, (f - 1) * DT)
 			end
 		end)
 		local lines = log
 		log = nil
 		clearBus()
-		return lines, down, set
+		return lines, down, set, beats
 	end
 	local _, _, offSet = run1(rigSrc, false)
 	truthy(offSet == 0, "Show.Heads off: headDown on the bus in " .. offSet .. " frames")
-	local lines, down = run1(rigSrc, true)
+	local lines, down, _, beats = run1(rigSrc, true)
 	truthy(#down > 0, "Show.Heads: headDown never on the bus")
 	for _, pos in down do
 		local inside = false
 		for _, t in starts do
-			inside = inside or pos >= t - 2 * DT and pos < t + RIG_ATTRS.DropTime + 2 * DT
+			inside = inside or pos >= t - 2 * DT and pos < t + span + 2 * DT
 		end
 		truthy(inside, "headDown off the heads' drops at " .. pos)
+	end
+	-- the beat flashes: some, and none inside a drop flash
+	truthy(#beats > 0, "Show.Heads: no heads' beat flash")
+	for _, pos in beats do
+		for _, t in starts do
+			truthy(not (pos >= t + 2 * DT and pos < t + RIG_ATTRS.DropTime - 2 * DT), "a beat boost in a drop flash at " .. pos)
+		end
 	end
 	for _, t in starts do
 		local hit = false
