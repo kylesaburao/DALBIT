@@ -4,32 +4,50 @@ The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
-**Last updated:** 2026-11-02, end of the brief 40 session.
+**Last updated:** 2026-11-02, brief 41 session, before compaction.
 
 ## Next session's scope
 
 None set. Ask the user.
 
-## Live state (2026-11-02, brief 41 session, in progress)
+## Live state (2026-11-02, brief 41 session, before compaction): read this first
 
-- **Scope:** brief 41 (`docs/prompts/41-show-control.md`), the portable show control's first increment for the
-  ECLIPSE heads. The source archive is in `docs/detail-notes/show-control/archive/`.
-- **Rojo:** 34872 (main, MOONLIGHT), 34874 (TestPlace) and 34873 (TestPlace2) served, with the auto-pull on; all
-  three connected (the user). Both test checkouts are detached at 8927ccc4.
-- **Builders:** per brief 41's file-owner table ("Maximum practical parallelization"):
-  - b1 (TestPlace): the ECLIPSE lights wiring, the ClubRig set and the look round;
-  - b2 (TestPlace2): the head scenes, ScenePlan, the shared types, song registration and every other area (a
-    fresh b2; the first stopped past 400k);
-  - b3 (offline): the core effect generators;
-  - b4 (offline): the shake, DJs, dancers and NPCs on the shared beat.
-- **d2** (a second director, peer session `d2`, reporting to this director; the user, 2026-11-02): the Seoul 2100
-  construction project (/Users/kyle/Desktop/Seoul_2100_Complete). TestPlace5 (34877) is d2's only place. d2 reports
-  every merge to main before it lands; MOONLIGHT turns come only from this director. TestPlace5's old untracked
-  `plans/sky-junction-c3.png` was moved to this session's scratchpad (testplace5-untracked/), not deleted.
-- **Rojo:** 34872 MOONLIGHT, 34874 TestPlace, 34873 TestPlace2, 34875 TestPlace3, 34876 TestPlace4, 34877 TestPlace5, 34878 TestPlace6
-  (d2's, with TestPlace5), all connected.
-- **Live:** the heads run on the new core in MOONLIGHT (main b0f7a11c, `Kit.ClubLife.Show.Heads`); the grip fix
-  (4d3013da). The band-logger playtest may toggle HTTP in TestPlace2 (the user).
+- **Scope:** brief 41 (`docs/prompts/41-show-control.md`, answers 1 to 24, items 1 to 21), widened by the user from
+  the heads-only first increment to every head scene (16), every ECLIPSE effect, the beat consumers, continuous
+  song registration and multiple venues. The source archive is `docs/detail-notes/show-control/archive/`.
+- **Live in MOONLIGHT (main, through Rojo):** the heads on the new core with BASELINE (b0f7a11c,
+  `Kit.ClubLife.Show.Heads = true`, off = today's code); the held-item grip fix (4d3013da); song registration
+  (31532378). The user saves and publishes.
+- **Rule: nothing else from brief 41 merges to main before the user's look round** (item 16): the new ScenePlan would
+  put new scenes live. Everything merges together after the user's yes.
+- **Rojo (all connected):** 34872 MOONLIGHT (main, auto-pull on); 34874 TestPlace (b1, at 9dce09b1); 34873 TestPlace2
+  (b2, 4d3013da); 34875 TestPlace3 (b3, e0ea379d); 34876 TestPlace4 (b4, 0213d974); 34877 TestPlace5 and 34878
+  TestPlace6 (d2's only, d1810dcc and 1738abb5). TestPlace6's worktree and untracked testplace.project.json were made
+  this session.
+- **Builders (agent ids; message by id, names don't resolve):**
+  - b1 old `ad2c467fe777dabc2`, winding down near 400k: four implementers finishing (ClubRig split on b1-hook,
+    scenes/leases on b1-41-scenes, lasers on b1-41-lasers, haze on b1-41-haze); then its final b1.md sha.
+  - b1 new `a9d018a2706ba73dc`: ramped up (read only), waiting for the director's take-over message after the old
+    b1's final report. Next: the integration branch, the per-venue session, the client runner, item 18 part 2, the
+    full suite, a Play run, then the ClubRig build-turn request (expected diff from
+    `git log b6f4d2de..main -- studio/build studio/context`), then the look round.
+  - b2 `a4686fa0135080192` (TestPlace2): 41-sc with all 16 scenes and answer 24 (26b20b92); transitions, MACHINE dim
+    and head onsets running; then the full suite and gate, then the sha to b1. Held off main.
+  - b3 `aef29e7fed06db084` (TestPlace3): item 19 room generators done (b3-41 6a52caa0, DECISIONS 5b261b7a); now
+    d2's liaison: FALL_Z, three lift banks, 18 stadium tracks (candidates to the user via the director), the stadium
+    sound zone, and the STAFF panel's per-venue crowd and music rows.
+  - b4 `ae630e7efd9202697` (TestPlace4): item 20 beat consumers green (b4-41-beat 0213d974); one Play run in
+    TestPlace4 next; then the stadium crowd/DJ fields for d2. Held off main. Its sub-worktrees wait for a delete yes.
+- **d2** (peer session `d2`, socket uds:/tmp/cc-socks/77178.sock): the Seoul 2100 project, brief 42
+  (`docs/prompts/42-seoul-2100.md`), placement approved (answer 39). Builders s1 to s5 (s1 TestPlace5 integrates, s4
+  TestPlace6). Owns `district_plan.py`, DistrictPlan, Ground_Streets and new Seoul files in studio/context; may add a
+  seoul kind to Build5o. Tells the director before every merge; studio/context reaches MOONLIGHT only at a released
+  turn. The stadium is the second venue through b1's contract (`venues.md` v1.1: `Kit.ShowVenues`, `RaveBuses.of`).
+- **Rules set this session (the user):** subagent cap 8 per builder; part cap about 500,000 (the "build limit");
+  the band-logger playtest may toggle HTTP in TestPlace2; the restaurant's CROWD row stays.
+- **Waiting on the user later:** the ClubRig build turn's expected diff; the look round of all 16 scenes and the
+  whole room (b1 gives the ForceScene command-bar line); b3's stadium track candidates; deleting the retired
+  `studio/club/tests/show/fixtures/trackkeys.luau` and the spent worktrees at the close-out.
 
 ## Live state (2026-11-02, end of the brief 40 session): read this first
 
