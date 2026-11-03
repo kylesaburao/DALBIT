@@ -29,7 +29,7 @@ def main():
         harness = f.read()
     paths = {name: "studio/lifts/" + name + ".luau"
              for name in ("Lifts", "LiftGeometry", "Dispatch", "LiftBuild", "LiftParts", "ServiceBuild",
-                         "LiftRules", "LiftTypes")}
+                         "LiftRules", "LiftTypes", "LiftTowers")}
     paths.update({name: "studio/lifts/client/" + name + ".luau" for name in ("LiftGui", "LiftNames")})
     paths["joints"] = "studio/gates/joints.luau"
     sources = "return { %s }" % ", ".join("%s = %s" % (name, source(path)) for name, path in paths.items())

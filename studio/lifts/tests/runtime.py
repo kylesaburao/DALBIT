@@ -61,7 +61,7 @@ def main():
         harness = PROLOGUE + f.read()
     paths = {name: "studio/lifts/" + name + ".luau"
              for name in ("Lifts", "LiftGeometry", "LiftBodies", "LiftConfig", "LiftBuild", "LiftParts", "ServiceBuild", "Dispatch",
-                         "ServiceLift", "LiftRules", "LiftTypes")}
+                         "ServiceLift", "LiftRules", "LiftTypes", "LiftTowers", "LiftBanks")}
     paths.update({name: "studio/lifts/client/" + name + ".luau"
                   for name in ("LiftGui", "LiftNames", "Rumble", "LiftRead", "LiftWorld", "LiftDoors", "LiftDisplays",
                                "LiftHud", "LiftHudLayout", "LiftRide", "LiftPrompts", "LiftLoad")})
