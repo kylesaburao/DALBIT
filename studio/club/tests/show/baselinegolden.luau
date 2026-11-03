@@ -466,8 +466,8 @@ local function printRates(label: string, s: RateStats)
 	print("      worst x cap by degrees from the nadir (outside the blends): " .. table.concat(bands, ", "))
 end
 
--- each head's spread after the rate check, at energy 1 and 0, with b1's caps
-local function printSpreads(prepared: { ScanFixture })
+-- each head's spread after the rate check, at energy 1 and 0
+local function printSpreads(label: string, prepared: { ScanFixture })
 	local parts = {}
 	for i, h in Eclipse.heads do
 		local p = prepared[i]
@@ -481,19 +481,21 @@ local function printSpreads(prepared: { ScanFixture })
 			)
 		)
 	end
-	print("      spread at energy 1/0 after the rate check (b1's caps): " .. table.concat(parts, ", "))
+	print("      spread at energy 1/0 after the rate check (" .. label .. "): " .. table.concat(parts, ", "))
 end
 
 test("spread and speed stay in today's caps; rates within today's caps away from the nadir (b1's caps)", function()
 	local prepared = prepareAll(MOMENT_LIMITS)
-	printSpreads(prepared)
+	printSpreads("b1's caps", prepared)
 	local s = sweepRates(prepared)
 	printRates("b1's manifest caps (the moments')", s)
 	assert(s.worstOut <= 1 + RATE_SLACK, string.format("rate %.3f x today's cap at %s", s.worstOut, s.whereOut))
 end)
 
 test("with today's caps as the limits, rates stay within today's caps away from the nadir", function()
-	local s = sweepRates(prepareAll(TODAY_LIMITS))
+	local prepared = prepareAll(TODAY_LIMITS)
+	printSpreads("today's caps as the limits", prepared)
+	local s = sweepRates(prepared)
 	printRates("today's caps as the limits", s)
 	assert(s.worstOut <= 1 + RATE_SLACK, string.format("rate %.3f x today's cap at %s", s.worstOut, s.whereOut))
 end)
