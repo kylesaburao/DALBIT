@@ -50,8 +50,9 @@ API
     checks(ctx, tables) -> [(passed, message)]: members per tower, every part within MAX_SIZE, every member's ends
         on a node within NODE_TOL and every collar shared, no member or collar inside the facade's outer line (its
         least clearance), NEEDLE's top and its ridges clear of the glass and each other, the aperture frame against
-        the archive within APERTURE_TOL, the sky pod's slot clear, the chunks within the cap; the show lines (one ShowLines row and one unique name per strip, every
-        domain's samples 1..sampleCount, ids unique); then the part counts per tower.
+        the archive within APERTURE_TOL, the sky pod's slot clear, the chunks within the cap; the show lines (one
+        ShowLines row and one unique name per strip, every domain's samples 1..sampleCount, ids unique); then the part
+        counts per tower.
 Lobby openings: seoul_towers_lobby's `openings(ctx, record)` (plan polygons [(x, y), ...]: the street entrance with
 its canopy, the gallery junction); the legs keep FOOT_CLEAR off them. Without that module a NOTE line says the legs
 clear the galleries only.
