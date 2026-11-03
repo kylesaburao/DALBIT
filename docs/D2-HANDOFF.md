@@ -16,7 +16,7 @@ acting on it.
 |---|---|---|---|---|---|
 | TestPlace5 | 87187194299516 | 0a1a61f2-26f7-40bf-9c1c-1180cac66bc0 | 34877 | ../k-bbq-roblox-testplace5 (detached at old main d1810dcc) | s1 |
 | TestPlace6 | 108603495422362 | bdf2dd81-b003-48cf-8848-e17c777e0f07 | 34878 | ../k-bbq-roblox-testplace6 (detached at main 1738abb5) | s4 |
-| TestPlace7 | 111075347620240 | (find by placeId) | 34879 | ../k-bbq-roblox-testplace7 (detached at main 4ff44f6a) | s2 |
+| TestPlace7 | 111075347620240 | (find by placeId) | 34879 | ../k-bbq-roblox-testplace7 (detached at seoul-s2 b99dbdf9) | s2 |
 
 The main director serves both and alone moves their checkouts: send it the sha, which must descend from the HEAD
 with no deletes or renames. d2 never touches a serve, MOONLIGHT or TestPlace to TestPlace4, and never changes
@@ -27,7 +27,8 @@ HttpEnabled. TestPlace5 has no skyline (no Workspace.DalbitContext).
 - s1 (TestPlace5): the plan core `seoul_plan.py`, the site, the district side (boulevard, edge-row cut, plate cut),
   the `seoul` integration branch, the `seoul` kind in Build5o (the main director said yes), and every TestPlace5
   build.
-- s2 (TestPlace7, given 2026-11-02): the stadium shell (floor, finned drum, concourse, entrances and exits, DJ platform).
+- s2 (TestPlace7, given 2026-11-02; replaced at 400k tokens, the new s2 is addressed by its agent id, its file
+  main 0f1f1a82): the stadium shell (floor, finned drum, concourse, entrances and exits, DJ platform).
 - s3 (offline): production compounds and pylons, the rig, the fixtures as data, SeoulManifest, the Kit.ShowVenues
   entry (after b1's venue contract merges), the sound zone's points, and the crowd and DJ data for b4.
 - s4 (TestPlace6): the three towers, megaframes, lobbies, sky floors and bars.
@@ -69,7 +70,7 @@ core sha); the others had not reported yet.
 - Answers 41 to 62 (the main director's 49 and 50 among them) and d2's settlements are in brief 42.
 - Settled with the main director's builders: b1's venues.md v1.2 (heads-only manifest, Plan and Room fields, dormant
   entry); b3 adds hanmadang's dormant Kit.ShowVenues entry on b3-42-reg, which s3 extends; b3 writes the sound zone
-  row and binds the three tower banks and six lifts below; b4's Spots shape; s3 writes studio/club/SeoulLookData.luau
+  row and binds the three tower banks and five lifts below; b4's Spots shape; s3 writes studio/club/SeoulLookData.luau
   for b4's review. All of it lands with brief 41's set, after the user's look round.
 - Out to the main director (s4's asks): CityLights over Workspace.DalbitSeoul.Towers; DalbitSeoul in Kit.Seats.Roots;
   SkyBar keys in Kit.Food.Menu.Places. Owed through d2: s5's per-lift fields and s4's per-tower door counts for b3.
