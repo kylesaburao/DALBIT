@@ -58,7 +58,7 @@ local PATHS: { CityRoots.Path } = { { CONTEXT }, { SEOUL, TOWERS } }
 
 -- runs watch on top, recording what it finds, what it waits for and what it keeps
 local function run(top: Node)
-	local log = { found = {} :: { Node }, waiting = {} :: { string }, kept = {} :: { () -> () } }
+	local log = { found = {} :: { Node }, kept = {} :: { () -> () } }
 	CityRoots.watch(top, PATHS, {
 		find = function(p: Node, name: string): Node?
 			for _, c in p.children do
@@ -82,9 +82,6 @@ local function run(top: Node)
 		found = function(root: Node, _path: CityRoots.Path)
 			table.insert(log.found, root)
 		end,
-		waiting = function(_path: CityRoots.Path, segment: string)
-			table.insert(log.waiting, segment)
-		end,
 		keep = function(disconnect: () -> ())
 			table.insert(log.kept, disconnect)
 		end,
@@ -101,7 +98,6 @@ test("both roots present: each found once, nothing waits", function()
 	eq(#log.found, 2, "roots found")
 	eq(log.found[1], context, "the context root")
 	eq(log.found[2], towers, "the towers root")
-	eq(#log.waiting, 0, "waits")
 	eq(#log.kept, 0, "listeners kept")
 	eq(listening(ws), 0, "listeners on Workspace")
 end)
@@ -112,8 +108,7 @@ test("only the context: it is found, the Seoul path waits on Workspace without e
 	local log = run(ws)
 	eq(#log.found, 1, "roots found")
 	eq(log.found[1], context, "the context root")
-	eq(#log.waiting, 1, "waits")
-	eq(log.waiting[1], SEOUL, "waits for")
+	eq(#log.kept, 1, "one listener kept for the absent root")
 	eq(listening(ws), 1, "listeners on Workspace")
 	-- another child is not the root
 	parent(node("Other"), ws)
@@ -134,8 +129,7 @@ test("Seoul appears later, its towers after it: found once, every listener gone"
 	parent(seoul, ws)
 	eq(listening(ws), 0, "Workspace listener disconnected on the hit")
 	eq(#log.found, 1, "towers not there yet")
-	eq(#log.waiting, 2, "waits")
-	eq(log.waiting[2], TOWERS, "then waits for")
+	eq(#log.kept, 2, "listeners kept: Workspace's, then Seoul's")
 	eq(listening(seoul), 1, "listening on Seoul")
 	local towers = node(TOWERS)
 	parent(towers, seoul)
@@ -150,13 +144,24 @@ end)
 test("Seoul appears later with its towers already in it: found at once", function()
 	local ws = node("Workspace")
 	local log = run(ws)
-	eq(#log.waiting, 2, "both paths wait")
+	eq(#log.found, 0, "nothing found yet")
+	eq(#log.kept, 2, "one listener per absent root")
 	local seoul, towers = node(SEOUL), node(TOWERS)
 	parent(towers, seoul)
 	parent(seoul, ws)
 	eq(#log.found, 1, "roots found")
 	eq(log.found[1], towers, "the towers root")
 	eq(listening(ws), 1, "the context's listener stays")
+end)
+
+-- the module has no warning channel (its Watcher reports only found roots and listeners to keep), and the offline
+-- luau has no warn global, so a warning from it would raise here
+test("an absent root warns nothing", function()
+	local ws = node("Workspace")
+	local log = run(ws)
+	parent(node(SEOUL), ws)
+	eq(#log.found, 0, "nothing found")
+	eq(#log.kept, 3, "listeners kept: the context's, Seoul's on Workspace, then Towers' on Seoul")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
