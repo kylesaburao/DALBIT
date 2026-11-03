@@ -36,9 +36,10 @@ Tone         Quiet future. Technology is invisible; the future shows through
              Sky Garden's lit ceiling art, a mosaic in many colours, matte
              by day and Neon at night only (section 27), for that ceiling
              only. One exception (brief 42 answers 54 and 63, the user):
-             the Seoul towers' megaframe edges, Neon in Tower white, show
-             fixtures steadily lit until the stadium's show drives them
-             (sections 7 and 9), for those edges only.
+             the Seoul towers' megaframe edges and the stadium rig's
+             strips, Neon in Tower white, the tower lines show fixtures
+             steadily lit until the stadium's show drives them (sections 7
+             and 9), for those lines only.
 Identity    Korean identity is subtle and abstracted: proportion, materials,
              rhythm. No literal motifs.
 Brand        MOONLIGHT (달빛, "moonlight"): one house, three venues, one evening
@@ -1097,9 +1098,11 @@ user's approval; built-in Material, Color3 RGB):
   Seal red           SmoothPlastic  178, 40, 30  the calligraphy scrolls'
                                                 seals (낙관) only
   Tower white        Neon           236,244,255  the Seoul towers' megaframe
-                                                edges only, show fixtures
-                                                steadily lit until the
-                                                stadium's show drives them;
+                                                edges and the stadium rig's
+                                                strips only, the tower lines
+                                                show fixtures steadily lit
+                                                until the stadium's show
+                                                drives them;
                                                 outside the frozen
                                                 Kit.Palette, in
                                                 Kit.SeoulTowers.Finish (the
@@ -1323,8 +1326,9 @@ Neon              The only self-lit material. Use it only recessed and at low
                   (Build/Moon, section 5: the hall's, G's and the lift
                   halls'), Neon at a calibrated scale of their tones
                   (Kit.Moon), a steady soft glow, and the Seoul towers'
-                  megaframe edges in Tower white, steadily lit until the
-                  stadium's show drives them (section 7). The stair's
+                  megaframe edges and the stadium rig's strips in Tower
+                  white, the tower lines steadily lit until the stadium's
+                  show drives them (section 7). The stair's
                   Glow nosings, under each tread's nosing, are lit parts
                   without lights.
 Fixtures          Every light is built by Kit.light from its fixture type's
