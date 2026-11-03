@@ -87,9 +87,9 @@ Kit.Sound.PlacedZoneAttribute is set; the roll-off comes from the Placed row (b3
 
 ### Spots (for b4's crowd and DJ consumers; b4's shape, 2026-11-02)
 
-- `Counters` (10): `{ Station, Stand, Facing, Wait, Gear }`. Stand and Facing come from experience.dj_location
-  (position, azimuth_deg) and stage.dj_counter (facing_azimuth_deg): the stand point on the deck behind each counter,
-  facing out. `Wait` and `Gear` are nil for the stadium (no waiting spot, no console gear animations).
+- `Counters` (10): `{ Id, Station, Stand }`, in plan azimuth order round the ring (b4's rotation spreads DJs by index):
+  the stand point on the deck behind each counter, from experience.dj_location. No Wait or Gear (absent: no waiting
+  spot, no console gear animations).
 - `Approach` (10, by station): `{ Points }`: each counter's last walked points from the floor to its Stand (up the
   stage's stair head, s2's, to the deck, then to the stand).
 - `Floor`: `{ Centre, InnerR, OuterR, Z, Exclusions }`: an annulus, InnerR the platform's edge, OuterR about 223 (the
@@ -139,7 +139,7 @@ Kit.Sound.PlacedZoneAttribute is set; the roll-off comes from the Placed row (b3
 
 ## Built tree (`Workspace.DalbitSeoul.Production`)
 
-- `Compounds`: one Atomic model per compound (plinth, fence, gate, cabinets, pylon structure).
+- `Compound01`..`Compound08`: one Atomic model per compound, holding Ground, Fence, Cabinets, Pylon, Ladder and Gate.
 - `Frame`: the rig's structure in Atomic chunks (footings and columns, trusses, rings, PA steel).
 - `Rig`: the show rig model, attribute `ShowVenue` = the venue id and tag `ShowRig` (names from VenueNames once on
   main; until then SeoulNames.Production), holding every fixture model in folders by Group. Each fixture model's Name
@@ -164,6 +164,6 @@ inward normal for ring heads, as EclipseManifest). Zones: one per ring sector, o
 Minimal and dormant until the show is designed: Id, Zone, Lists, Manifest = "SeoulManifest", Plan = "SeoulShowPlan",
 Show = { Heads = false, Families = {} }, Beat = { Shake = false, Djs = false, Dancers = false, Npcs = false,
 EnergyStep = Kit.ClubLife.ShowBeat.EnergyStep, MaxLate = Kit.ClubLife.ShowBeat.MaxLate } (by reference), Crowd =
-{ Counts = { Day = 60, Night = 90, Event = 120 }, StartDancing, Shake = { Club, Pit, Rim } }, Djs = { Cast =
+{ Counts = { Low = 60, Night = 90, Full = 120 }, StartDancing, Shake = { Club, Pit, Rim } }, Djs = { Cast =
 { Headliner, Hype (6) } (placeholder looks), Rotation = { Kind = "counter", Every = "track" } }; no Rave, no Room. All
 frozen. The crowd level attribute's name is b3's. Lands only after b1's contract is on main.
