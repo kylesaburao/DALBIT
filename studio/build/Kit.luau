@@ -10014,6 +10014,45 @@ Kit.SwingDoors = {
 	ScriptName = "DoorSwing", -- the template's name (studio/build/Build/DoorSwing.server.luau), its clone's in each door
 }
 
+-- The show venues' crowd levels (brief 42 answers 34, 36, 37, 49 and 50): each venue's staff setting and the level it
+-- resolves to, on one Configuration, ReplicatedStorage.<folder>.<name>, written only by the sky server
+-- (ServerScriptService.DalbitSky.Sky through SkyVenueCrowd); the show system's crowds read it. Per venue (`id`) three
+-- attributes: settingPrefix .. id, the staff's choice (one of Setting, `default` until set); levelPrefix .. id, the
+-- level in force (one of Level); and, for a venue with its own event (ownEvent), eventPrefix .. id, true while that
+-- event is on. Auto follows the clock (Clock: the day's, the night's and the event's level; the stadium follows its
+-- own event, ECLIPSE the house's); Off, Low, Night and Full hold their level (Holds) until set back to Auto
+-- (ReplicatedStorage.DalbitSky.VenueCrowdRules). `order` is the STAFF panel's tabs; each venue's row stands after its
+-- music zone's MUSIC section (`zone`, a Kit.Sound.Playlists key), headed CROWD and its `label`; `autoFormat` is Auto's
+-- state with the level it resolves to, e.g. AUTO (NIGHT). A venue with its own event starts it with its party list
+-- (Kit.Sound.Party[zone]) and ends it with the list it kept; the house's events and event nights leave its zone alone.
+do
+	local Setting = table.freeze({ Auto = "Auto", Off = "Off", Low = "Low", Night = "Night", Full = "Full" })
+	local Level = table.freeze({ Off = "Off", Low = "Low", Night = "Night", Full = "Full" })
+	Kit.ShowCrowd = {
+		folder = "DalbitShow",
+		name = "VenueCrowd",
+		settingPrefix = "Setting_",
+		levelPrefix = "Level_",
+		eventPrefix = "Event_",
+		Setting = Setting,
+		Level = Level,
+		default = Setting.Auto,
+		order = table.freeze({ Setting.Auto, Setting.Off, Setting.Low, Setting.Night, Setting.Full }),
+		Holds = table.freeze({
+			[Setting.Off] = Level.Off,
+			[Setting.Low] = Level.Low,
+			[Setting.Night] = Level.Night,
+			[Setting.Full] = Level.Full,
+		}),
+		Clock = table.freeze({ day = Level.Low, night = Level.Night, event = Level.Full }),
+		Venues = table.freeze({
+			table.freeze({ id = "eclipse", zone = "Eclipse", label = "ECLIPSE", ownEvent = false }),
+			table.freeze({ id = "hanmadang", zone = "Hanmadang", label = "STADIUM", ownEvent = true }),
+		}),
+		autoFormat = "%s (%s)",
+	}
+end
+
 -- The STAFF panel's MUSIC, CROWD, EVENT and BANNER sections (phase 5q, brief 18 §1 item 3), published on SkySync's
 -- Panel with the rest: the music zones in order with their labels and the verbs (Kit.Sound.Staff), each track's
 -- short title for its pick chip (TrackTitles, by key, every track a staff zone may play), the crowd levels in order
