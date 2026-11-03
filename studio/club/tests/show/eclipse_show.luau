@@ -1,8 +1,11 @@
 --!strict
 -- Offline tests for ECLIPSE's show adapter (studio/club/client/EclipseShow.luau) and the shadow run's counts
--- (studio/club/client/EclipseShadowStats.luau) on the real Plan and Kit: for every ECLIPSE track (both lists, each with
--- a Kit tempo) a valid config and Show, one intent per head at sampled times, the same intents at a song time whether
--- reached in order or after a seek either way (I05, I06), every world aim point finite and within Throw (the core's
+-- (studio/club/client/EclipseShadowStats.luau) on the real Plan and Kit and Show/TrackData: for every ECLIPSE track
+-- (both lists, each with a Kit tempo) its source TrackData, a valid config and Show from its logged analysis, prepared
+-- ahead and stepped with no duration, one intent per head at sampled times; the same track with its key left out of
+-- the analyses on the interim analysis instead (only then); the same intents at a song time whether reached in order
+-- or after a seek either way on each source (I05, I06); each track's source printed as a SOURCE line; every world aim
+-- point finite and within Throw (the core's
 -- intents, and a sweep of poses on every head, so the check bites while the core gives no aim), a track with no cue
 -- map calm (no aim or BASELINE's light only), a track with no tempo refused with one warning, a track before its length
 -- is known waiting with none, an unknown scene name refused, HAMMER's mirror plane along the pit's length, the scene
@@ -19,6 +22,7 @@ local Manifest = require("../../client/Show/Manifest")
 local ShowCore = require("../../client/Show/ShowCore")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local ShowNames = require("../../client/Show/ShowNames")
+local TrackData = require("../../client/Show/TrackData")
 local kitSrc, stubsHostSrc = ...
 local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
 
@@ -26,9 +30,10 @@ type FixtureIntent = ShowTypes.FixtureIntent
 type BaselineLight = ShowTypes.BaselineLight
 type ComfortPolicy = ShowTypes.ComfortPolicy
 type Adapter = EclipseShow.Adapter
+type TrackAnalysis = ShowTypes.TrackAnalysis
 
--- seconds: a stand-in length for the tracks whose TimeLength the tests don't know (Kit holds no lengths; at runtime
--- the shadow passes the playing track's)
+-- seconds: a stand-in length for an interim track, whose TimeLength the tests don't know (Kit holds no lengths; at
+-- runtime the shadow passes the playing track's)
 local STAND_IN_LENGTH = 180
 -- seconds between the in-order run's frames, and how far it runs
 local FRAME = 1 / 30
@@ -42,6 +47,9 @@ local TOL = 1e-9
 local POSE_SHARES = { 0, 0.25, 0.5, 0.75, 1 }
 -- a key on neither list, with no tempo and no cue map
 local NO_TEMPO_KEY = "EclipseShowTestNoTempo"
+-- no logged analyses: every track on the interim one
+local NO_TRACKS: { [string]: TrackAnalysis } = table.freeze({})
+local SOURCE = EclipseShow.Source
 
 local passed, failed = 0, {}
 
@@ -82,12 +90,24 @@ local function lit(_id: string, _t: number, _b: number): BaselineLight
 	return LIT
 end
 
--- an adapter over the given Kit view, its warnings collected
-local function adapterOf(kit: any, source: ShowTypes.BaselineSource?): (Adapter, { string })
+-- the logged analyses with one key left out
+local function without(key: string): { [string]: TrackAnalysis }
+	local copy = table.clone(TrackData)
+	copy[key] = nil
+	return copy
+end
+
+-- an adapter over the given Kit view and analyses (TrackData when nil), its warnings collected
+local function adapterOf(
+	kit: any,
+	source: ShowTypes.BaselineSource?,
+	analyses: { [string]: TrackAnalysis }?
+): (Adapter, { string })
 	local warnings: { string } = {}
 	local made = EclipseShow.new({
 		manifest = manifest,
 		kit = kit,
+		tracks = if analyses ~= nil then analyses else TrackData,
 		baselineSource = if source ~= nil then source else dark,
 		warn = function(message: string)
 			table.insert(warnings, message)
@@ -180,7 +200,7 @@ local SCENE_BY_NAME: { [string]: ShowTypes.SceneId } = {
 }
 
 test("Kit's scene set names ShowNames scenes, and every fit does", function()
-	local cfg = EclipseShow.config(manifest, Kit, tracks[1], STAND_IN_LENGTH, dark, function() end)
+	local cfg = EclipseShow.config(manifest, Kit, TrackData, tracks[1], STAND_IN_LENGTH, dark, function() end)
 	assert(cfg.ok, "config failed")
 	eq(#cfg.value.scenes, #SHOW.Scenes, "scenes")
 	for i, name in SHOW.Scenes do
@@ -191,62 +211,116 @@ test("Kit's scene set names ShowNames scenes, and every fit does", function()
 	end
 end)
 
+-- the intents an adapter gives at the sampled times all fit: one per head in order, finite, aims within Throw
+local function checkSamples(adapter: Adapter, key: string, duration: number?)
+	for _, t in SAMPLES do
+		local out, count, reason = adapter:step(key, t, duration, comfort)
+		eq(reason, nil, "reason at " .. t)
+		eq(count, #manifest.fixtures, "count at " .. t)
+		for i = 1, count do
+			eq(out[i].fixtureId, manifest.fixtures[i].id, "fixture order")
+			assert(finite(out[i].intensity), "intensity finite")
+		end
+		checkAims(adapter, out, count, key .. " at " .. t)
+	end
+end
+
+-- the same song time gives the same intents in order and after a seek either way
+local function checkSeeks(analyses: { [string]: TrackAnalysis }, key: string, duration: number?)
+	local inOrder = adapterOf(Kit, nil, analyses)
+	local seeking = adapterOf(Kit, nil, analyses)
+	local want: { [number]: { { [string]: any } } } = {}
+	local t = 0
+	local frame = 0
+	while t <= RUN do
+		local out, count = inOrder:step(key, t, duration, comfort)
+		if frame % 97 == 0 then
+			want[frame] = snapshot(out, count)
+		end
+		frame += 1
+		t = frame * FRAME
+	end
+	-- the seeking adapter visits the kept frames last first, then first again, never in order
+	local frames: { number } = {}
+	for f in want do
+		table.insert(frames, f)
+	end
+	table.sort(frames, function(a, b)
+		return a > b
+	end)
+	for _, f in frames do
+		local out, count = seeking:step(key, f * FRAME, duration, comfort)
+		sameIntents(want[f], snapshot(out, count), key .. " backward seek to frame " .. f)
+	end
+	local first = frames[#frames]
+	local out, count = seeking:step(key, first * FRAME, duration, comfort)
+	sameIntents(want[first], snapshot(out, count), key .. " forward seek to frame " .. first)
+end
+
 for _, key in tracks do
-	test(key .. ": a valid config and Show, one intent per head at sampled times", function()
-		assert(Kit.ClubLife.Tempo[key] ~= nil, "no tempo")
-		local cfg = EclipseShow.config(manifest, Kit, key, STAND_IN_LENGTH, dark, function() end)
+	test(
+		key .. ": TrackData's analysis gives a valid config and Show, prepared ahead, stepped with no duration",
+		function()
+			assert(Kit.ClubLife.Tempo[key] ~= nil, "no tempo")
+			local logged = TrackData[key]
+			assert(logged ~= nil, "no TrackData analysis")
+			eq(EclipseShow.sourceOf(TrackData, key), SOURCE.TrackData, "source")
+			local cfg = EclipseShow.config(manifest, Kit, TrackData, key, nil, dark, function() end)
+			assert(cfg.ok, "config failed")
+			assert(rawequal(cfg.value.analysis, logged), "the config's analysis isn't TrackData's")
+			eq(cfg.value.baselineScan.zoneId, Names.Zone.Pit, "scan zone")
+			eq(cfg.value.baselineScan.alternateDuty, SHOW.AlternateDuty, "alternate duty")
+			local built = ShowCore.new(cfg.value)
+			assert(built.ok, "ShowCore.new failed: " .. (if not built.ok then built.reason else ""))
+			eq(built.value.score.fallback, nil, "the plan fell back")
+			local adapter, warnings = adapterOf(Kit)
+			eq(adapter:sourceOf(key), SOURCE.TrackData, "adapter source")
+			local prepared = adapter:prepare(key)
+			assert(prepared.ok, "prepare failed")
+			local again = adapter:prepare(key, STAND_IN_LENGTH)
+			assert(again.ok and rawequal(again.value, prepared.value), "a duration recompiled a TrackData track")
+			checkSamples(adapter, key, nil)
+			local _, count = adapter:step(key, 1, 0, comfort)
+			eq(count, #manifest.fixtures, "a TrackData track waits on no TimeLength")
+			eq(#warnings, 0, "warnings")
+			print("SOURCE  " .. key .. ": " .. adapter:sourceOf(key))
+		end
+	)
+
+	test(key .. ": left out of the analyses, the interim analysis gives a valid config and Show", function()
+		local analyses = without(key)
+		eq(EclipseShow.sourceOf(analyses, key), SOURCE.Interim, "source")
+		local cfg = EclipseShow.config(manifest, Kit, analyses, key, STAND_IN_LENGTH, dark, function() end)
 		assert(cfg.ok, "config failed")
 		eq(cfg.value.analysis.key, key, "analysis key")
-		eq(cfg.value.baselineScan.zoneId, Names.Zone.Pit, "scan zone")
-		eq(cfg.value.baselineScan.alternateDuty, SHOW.AlternateDuty, "alternate duty")
+		assert(not rawequal(cfg.value.analysis, TrackData[key]), "the interim config took TrackData's analysis")
+		eq(cfg.value.analysis.duration, STAND_IN_LENGTH, "the interim analysis's length is the duration passed")
 		local built = ShowCore.new(cfg.value)
 		assert(built.ok, "ShowCore.new failed")
 		eq(built.value.score.fallback, nil, "the plan fell back")
-		local adapter, warnings = adapterOf(Kit)
-		for _, t in SAMPLES do
-			local out, count, reason = adapter:step(key, t, STAND_IN_LENGTH, comfort)
-			eq(reason, nil, "reason at " .. t)
-			eq(count, #manifest.fixtures, "count at " .. t)
-			for i = 1, count do
-				eq(out[i].fixtureId, manifest.fixtures[i].id, "fixture order")
-				assert(finite(out[i].intensity), "intensity finite")
-			end
-			checkAims(adapter, out, count, key .. " at " .. t)
-		end
+		local adapter, warnings = adapterOf(Kit, nil, analyses)
+		eq(adapter:sourceOf(key), SOURCE.Interim, "adapter source")
+		checkSamples(adapter, key, STAND_IN_LENGTH)
 		eq(#warnings, 0, "warnings")
 	end)
 
-	test(key .. ": the same song time gives the same intents in order and after a seek", function()
-		local inOrder = adapterOf(Kit)
-		local seeking = adapterOf(Kit)
-		local want: { [number]: { { [string]: any } } } = {}
-		local t = 0
-		local frame = 0
-		while t <= RUN do
-			local out, count = inOrder:step(key, t, STAND_IN_LENGTH, comfort)
-			if frame % 97 == 0 then
-				want[frame] = snapshot(out, count)
-			end
-			frame += 1
-			t = frame * FRAME
-		end
-		-- the seeking adapter visits the kept frames last first, then first again, never in order
-		local frames: { number } = {}
-		for f in want do
-			table.insert(frames, f)
-		end
-		table.sort(frames, function(a, b)
-			return a > b
-		end)
-		for _, f in frames do
-			local out, count = seeking:step(key, f * FRAME, STAND_IN_LENGTH, comfort)
-			sameIntents(want[f], snapshot(out, count), key .. " backward seek to frame " .. f)
-		end
-		local first = frames[#frames]
-		local out, count = seeking:step(key, first * FRAME, STAND_IN_LENGTH, comfort)
-		sameIntents(want[first], snapshot(out, count), key .. " forward seek to frame " .. first)
+	test(key .. ": the same song time gives the same intents in order and after a seek, on TrackData", function()
+		checkSeeks(TrackData, key, nil)
+	end)
+
+	test(key .. ": the same song time gives the same intents in order and after a seek, on the interim", function()
+		checkSeeks(without(key), key, STAND_IN_LENGTH)
 	end)
 end
+
+test("only a key absent from TrackData uses the interim analysis", function()
+	local adapter = adapterOf(Kit)
+	for key in TrackData do
+		eq(adapter:sourceOf(key), SOURCE.TrackData, key .. "'s source")
+	end
+	eq(TrackData[NO_TEMPO_KEY], nil, "the no-tempo key has an analysis")
+	eq(adapter:sourceOf(NO_TEMPO_KEY), SOURCE.Interim, "an absent key's source")
+end)
 
 test("every head's world aim point at a sweep of poses is finite and exactly Throw along its beam", function()
 	local adapter = adapterOf(Kit)
@@ -279,7 +353,7 @@ end)
 
 test("a track with no cue map stays calm: no aim, or BASELINE's light only", function()
 	local key = tracks[1]
-	local adapter, warnings = adapterOf(kitWith(nil, {}, nil), lit)
+	local adapter, warnings = adapterOf(kitWith(nil, {}, nil), lit, NO_TRACKS)
 	for _, t in SAMPLES do
 		local out, count, reason = adapter:step(key, t, STAND_IN_LENGTH, comfort)
 		eq(reason, nil, "reason")
@@ -305,12 +379,17 @@ test("a track with no tempo is refused with one warning, every step", function()
 	eq(adapter:sceneAt(NO_TEMPO_KEY, 1), nil, "scene")
 end)
 
-test("a track before its length is known waits with no warning, then compiles", function()
+test("an interim track before its length is known waits with no warning, then compiles", function()
 	local key = tracks[1]
-	local adapter, warnings = adapterOf(Kit)
+	local adapter, warnings = adapterOf(Kit, nil, without(key))
 	local _, count, reason = adapter:step(key, 0, 0, comfort)
 	eq(count, 0, "count while waiting")
 	eq(reason, ShowNames.Reason.Unknown, "reason while waiting")
+	local _, empty, unknown = adapter:step(key, 0, nil, comfort)
+	eq(empty, 0, "count with no duration")
+	eq(unknown, ShowNames.Reason.Unknown, "reason with no duration")
+	local early = adapter:prepare(key)
+	eq(early.ok, false, "prepare with no duration")
 	eq(#warnings, 0, "warnings while waiting")
 	local _, after, none = adapter:step(key, 0, STAND_IN_LENGTH, comfort)
 	eq(after, #manifest.fixtures, "count once known")
@@ -320,7 +399,15 @@ end)
 test("an unknown scene name is refused as invalid input", function()
 	local show = table.clone(SHOW)
 	show.Scenes = { "NotAScene" }
-	local cfg = EclipseShow.config(manifest, kitWith(nil, nil, show), tracks[1], STAND_IN_LENGTH, dark, function() end)
+	local cfg = EclipseShow.config(
+		manifest,
+		kitWith(nil, nil, show),
+		TrackData,
+		tracks[1],
+		STAND_IN_LENGTH,
+		dark,
+		function() end
+	)
 	eq(cfg.ok, false, "ok")
 	if not cfg.ok then
 		eq(cfg.reason, ShowNames.Reason.InvalidInput, "reason")
@@ -328,7 +415,7 @@ test("an unknown scene name is refused as invalid input", function()
 end)
 
 test("HAMMER's mirror plane runs through the pit's middle along its length", function()
-	local cfg = EclipseShow.config(manifest, Kit, tracks[1], STAND_IN_LENGTH, dark, function() end)
+	local cfg = EclipseShow.config(manifest, Kit, TrackData, tracks[1], STAND_IN_LENGTH, dark, function() end)
 	assert(cfg.ok, "config failed")
 	local h = cfg.value.hammer
 	local pit
