@@ -2,7 +2,7 @@
 -- Offline tests for the room's atmosphere (studio/club/client/Show/Atmosphere.luau): the analytic walk against many
 -- small steps, seek invariance, each preset's behaviour, BASELINE spans, zones, the puffs (stable, inside their spans,
 -- capped, cooled, unique ids, never replayed by EventCursor after a backward seek) and a sample that allocates
--- nothing. Run from the repo root:
+-- nothing, and two tracks sampled interleaved. Run from the repo root:
 --     luau studio/club/tests/show/atmosphere.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The tests use their
 -- own small calibration, so the expectations don't move when the venue's is tuned.
@@ -438,6 +438,36 @@ test("EventCursor over the puffs never replays an old puff after a backward seek
 			check(fired[e.id] == nil, "nothing at or before the landing: " .. e.id)
 		end
 	end
+end)
+
+test("two tracks from different inputs sample independently when interleaved", function()
+	local otherParams = params()
+	otherParams.initialDensity = 2
+	otherParams.noiseDepth = 0.7
+	otherParams.puffs.seedKey = "track-b"
+	local otherSpans = { span(0, 50, row(PRESET.Veil, 1.3, 4)), span(50, 120, row(PRESET.Residual, 1, 9)) }
+	local times = { 3, 12.5, 33, 47, 61, 88, 111 }
+	local function separate(spans: { AtmosphereSpan }, p: AtmosphereParams): { RoomTypes.AtmosphereSample }
+		local track = compile(spans, p)
+		local out = {}
+		for i, t in times do
+			out[i] = sampleAt(track, 2, t) :: RoomTypes.AtmosphereSample
+		end
+		return out
+	end
+	local aAlone, bAlone = separate(showSpans(), params()), separate(otherSpans, otherParams)
+	local a, b = compile(showSpans()), compile(otherSpans, otherParams)
+	local outA, outB = Atmosphere.newSample(), Atmosphere.newSample()
+	for i, t in times do
+		check(Atmosphere.sample(a, 2, t, ROLE.Base, outA), "a at " .. t)
+		check(Atmosphere.sample(b, 2, t, ROLE.Accent, outB), "b at " .. t)
+		local ea, eb = aAlone[i], bAlone[i]
+		check(outA.density == ea.density and outA.patchPhase == ea.patchPhase and outA.lift == ea.lift, "a at " .. t)
+		check(outB.density == eb.density and outB.patchPhase == eb.patchPhase and outB.lift == eb.lift, "b at " .. t)
+		check(outA.role == ROLE.Base and outB.role == ROLE.Accent, "roles at " .. t)
+	end
+	local puffsA = puffsOf(a)
+	check(#puffsOf(b) == 0 and #puffsA == #puffsOf(compile(showSpans())), "puffs per track")
 end)
 
 test("sample fills its buffer and allocates nothing", function()
