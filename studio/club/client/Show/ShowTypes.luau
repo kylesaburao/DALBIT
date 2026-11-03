@@ -224,6 +224,8 @@ export type BaselineSource = (fixtureId: string, songTime: number, beat: number)
 -- that zone instead for the first alternateDuty share of each alternatePeriod (seconds), the switch blended over
 -- alternateBlend seconds. limitSpread (nil means true) lowers the spread, with reason Downgraded, where the path would
 -- pass the head's rate caps at the speed share; false never lowers it and leaves the whole path to the renderer's caps.
+-- speedScale (nil means 1) in (0, 1] scales the speed share, a share of the fixture's Limits, when the venue's everyday
+-- scan caps sit below those limits (ECLIPSE: today's head caps over its moment caps).
 export type BaselineScan = {
 	zoneId: string,
 	period: number,
@@ -236,6 +238,7 @@ export type BaselineScan = {
 	alternateDuty: number,
 	alternateBlend: number,
 	limitSpread: boolean?,
+	speedScale: number?,
 }
 
 -- a one-shot event at a song time: it fires on a forward crossing (previous, current] no later than maxLate seconds
