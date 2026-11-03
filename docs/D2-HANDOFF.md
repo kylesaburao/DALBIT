@@ -52,10 +52,13 @@ core sha); the others had not reported yet.
 - b3:
   - FALL_Z to about -2085 (it gates play on the lower technical level);
   - three lift banks (it sends what a bank needs, for s4);
-  - 18 stadium tracks (b3 proposes candidates; the user picks through the main director) and the stadium sound zone;
+  - the stadium sound zone. The tracks are settled: 25 (b3's 18 plus 7 alternates; brief 42 answer 40), which b3 is
+    registering;
   - per-venue STAFF rows: ECLIPSE and stadium music, crowd AUTO/OFF/LOW/NIGHT/FULL. The restaurant's CROWD row
     stays.
 - b4: the crowd and DJ fields for s3's venue data (7 DJs, the headliner moving round the deck; 60/90/120 dancers).
+  b4's Play run passed (the per-venue beat consumers work); it is surveying ClubLife's venue data. b3 and b4 agree in
+  principle on one crowd-level attribute per venue (auto/off/low/night/full, unset = auto); b3 confirms the names.
 
 ## Next
 
