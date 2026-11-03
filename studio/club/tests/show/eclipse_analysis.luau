@@ -263,6 +263,11 @@ for key in LENGTH do
 		eq(a.beats[1], 0, "first knot")
 		assert(BeatMap.fromAnalysis(a).ok, "BeatMap.fromAnalysis refused it")
 		missingAllUnknown(a)
+		-- an unmapped track's published map is the empty string: the same as none
+		local empty = EclipseAnalysis.fromCues(key, Kit.ClubLife.Tempo[key], "", LENGTH[key], cfg)
+		eq(#empty.sections, 1, "empty map's sections")
+		eq(empty.sections[1].label, ShowNames.SectionLabel.Unknown, "empty map's label")
+		eq(empty.reason, ShowNames.Reason.Unknown, "empty map's reason")
 	end)
 
 	test(key .. ": no tempo: no beats, no sections, Reason Unknown; BeatMap refuses it", function()
