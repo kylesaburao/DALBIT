@@ -30,7 +30,7 @@ What it builds, all in each tower's Frame chunk models (<Key>_Frame_<n>, Persist
   archive size and place (SourceObjectId on each; the posts' faces across plan x set COPLANAR_SET inside the
   lintel's), P:Stainless, Tower white strips on the frame's outer edges, P:Grate panel joints round the posts and
   P:Stainless node plates at the post heads and feet. Nothing stands in the slot between the posts round the sky
-  pod (POD_*: provisional, the sky implementer confirms its box).
+  pod: the sky module's pod_box (seoul_towers_sky), read at its floor's level.
 
 The show's lit lines (answer 63): each continuous Tower white line is a run, one ArchDomain (RoomTypes.ArchDomain):
 NEEDLE's 16 diagrid helices (R rising CCW, L rising CW, each from its leg up to the point's ridge), GUST's 8 columns
@@ -160,11 +160,12 @@ JOINT_PROUD = 0.2        # and how far it stands off the post's faces
 PLATE_T = 0.6            # a node plate's thickness, on the lintel's face plane
 PLATE_DROP = 24.0        # a head plate reaches this far below the lintel; a foot plate this far up the post
 PLATE_INSET = 1.0        # plates stop this far inside the post's edges and the lintel's top (clear of the strips)
-# The sky pod's box (answer 53; provisional, the sky implementer confirms): between the posts' inner faces, POD_HALF
-# either way along the lintel's cross axis from its centre, POD_Z0 to POD_Z1 above the street.
+# The sky pod (answer 53: about 96 long across the slot, past the posts both ways): the slot's reach either way of
+# the lintel's centre along its cross axis, which seoul_towers_sky.pod_box takes for the pod's ends (less a coplanar
+# set). The pod's box itself is the sky module's pod_box at its level.
 POD_HALF = 48.0
-POD_Z0, POD_Z1 = 2480.0, 2560.0
 POD_MARGIN = 2.0         # aperture detail keeps this far above and below the pod
+SKY_STEM = "seoul_towers_sky"             # the sky module: level(ctx, key) and pod_box(ctx, z)
 
 # Checks
 NODE_TOL = 0.05          # a member's end within this of its node's centre (the tables keep 3 places)
@@ -628,7 +629,7 @@ def pod_frame(ctx):
     faces)."""
     boxes = aperture_boxes(ctx)
     lintel = next(b for b in boxes if b[1] == ST.ROLE_LINTEL)
-    u, v, _ = TR.axes(lintel[4], 0, 0)
+    u, _, v = TR.axes(lintel[4], 0, 0)   # local X along the lintel; local Z across it (local Y is up)
     c = lintel[2]
     faces = []
     for _, role, pc, ps, _ in boxes:
@@ -645,6 +646,13 @@ def aperture(frame):
     lc, ls = lintel[2], lintel[3]
     l_bottom, l_top = lc[2] - ls[2] / 2, lc[2] + ls[2] / 2
     c, u, v, slot = pod_frame(ctx)
+    pod = sky_pod(ctx, t["key"])
+    if pod is None:
+        print("NOTE seoul_towers_frame: %s.py not yet written; the aperture's slot detail runs through the pod's "
+              "height" % SKY_STEM)
+        band = None
+    else:
+        band = (pod["z0"], pod["z1"])
     posts = 0
     for oid, role, pc, ps, yaw in boxes:
         meta = rows.meta(oid, ST.GROUP, role, t["key"])
@@ -659,7 +667,7 @@ def aperture(frame):
         rows.box(*pc, ps[0], ps[1] - 2 * SET, ps[2], yaw, finish=STEEL, meta=meta, flags=STRUCT, model=model)
         frame.parts += 1
         posts += 1
-        post_detail(frame, (pc, ps, yaw, posts), u, v, (t["top"], l_bottom, l_top), lc, detail)
+        post_detail(frame, (pc, ps, yaw, posts), u, v, (t["top"], l_bottom, l_top, band), lc, detail)
 
 
 def _run(frame, a, b, up, detail, label):
@@ -681,22 +689,33 @@ def lintel_strips(frame, c, s, u, v, slot, detail):
              LINTEL_LABEL % (LINTEL_BOTTOM, EDGE[side]))
 
 
-def _pod_clear_runs(z0, z1):
-    """The parts of z0..z1 clear of the sky pod by POD_MARGIN."""
-    lo, hi = POD_Z0 - POD_MARGIN, POD_Z1 + POD_MARGIN
+def sky_pod(ctx, key):
+    """The sky module's pod box at its floor's level ({x0, y0, x1, y1, z0, z1, slot}), or None without the module."""
+    path = HERE / (SKY_STEM + ".py")
+    if not path.exists():
+        return None
+    sky = runpy.run_path(str(path), run_name="notmain")
+    return sky["pod_box"](ctx, sky["level"](ctx, key)[0])
+
+
+def _pod_clear_runs(z0, z1, band):
+    """The parts of z0..z1 clear of the pod's height band (z0, z1) by POD_MARGIN (all of it without a band)."""
+    if band is None:
+        return [(z0, z1)]
+    lo, hi = band[0] - POD_MARGIN, band[1] + POD_MARGIN
     return [(a, b) for a, b in ((z0, min(z1, lo)), (max(z0, hi), z1)) if b > a]
 
 
 def post_detail(frame, post, u, v, heights, lc, detail):
     """A post's lit edges, panel joints and node plates. post: (centre, size, yaw, its number from 1); heights:
-    (shaft top, lintel bottom, lintel top)."""
+    (shaft top, lintel bottom, lintel top, the pod's height band or None)."""
     rows = frame.rows
     pc, ps, yaw, number = post
-    shaft, l_bottom, l_top = heights
+    shaft, l_bottom, l_top, band = heights
     sy = ps[1] - 2 * SET
     inward = 1 if TR.dot(TR.sub(lc, pc), u) > 0 else -1
     for face, label, runs in ((-inward, FACE_OUT, [(shaft, l_bottom)]),
-                              (inward, FACE_SLOT, _pod_clear_runs(shaft, l_bottom))):
+                              (inward, FACE_SLOT, _pod_clear_runs(shaft, l_bottom, band))):
         for side in SIDE:
             edge = TR.add(TR.add(pc, TR.scale(u, face * ps[0] / 2)), TR.scale(v, side * sy / 2))
             for n, (z0, z1) in enumerate(runs, start=1):
@@ -705,7 +724,7 @@ def post_detail(frame, post, u, v, heights, lc, detail):
     step = (l_bottom - shaft) / POST_PANELS
     for i in range(1, POST_PANELS):
         z = shaft + i * step
-        if _pod_clear_runs(z - JOINT_H / 2, z + JOINT_H / 2) != [(z - JOINT_H / 2, z + JOINT_H / 2)]:
+        if _pod_clear_runs(z - JOINT_H / 2, z + JOINT_H / 2, band) != [(z - JOINT_H / 2, z + JOINT_H / 2)]:
             continue
         model = frame.chunks.take(1)
         rows.box(pc[0], pc[1], z, ps[0] + 2 * JOINT_PROUD, sy + 2 * JOINT_PROUD, JOINT_H, yaw, finish=JOINT_FINISH,
@@ -845,16 +864,13 @@ def _check_aperture(ctx, parts):
     return found, worst
 
 
-def _pod_hits(ctx, parts):
-    c, u, v, slot = pod_frame(ctx)
+def _pod_hits(pod, parts):
+    """Frame parts whose plan bounding box overlaps the pod's box by more than NODE_TOL on every axis."""
     hits = 0
     for p in parts:
         pts = SR.corners([p[col] for col in SR.COLUMNS[SR.KEY_PARTS]])
-        us = [TR.dot(TR.sub(q, c), u) for q in pts]
-        vs = [TR.dot(TR.sub(q, c), v) for q in pts]
-        zs = [q[2] for q in pts]
-        over = (min(max(us), slot[1]) - max(min(us), slot[0]), min(max(vs), POD_HALF) - max(min(vs), -POD_HALF),
-                min(max(zs), POD_Z1) - max(min(zs), POD_Z0))
+        over = [min(max(q[i] for q in pts), pod[hi]) - max(min(q[i] for q in pts), pod[lo])
+                for i, lo, hi in ((0, "x0", "x1"), (1, "y0", "y1"), (2, "z0", "z1"))]
         if all(o > NODE_TOL for o in over):
             hits += 1
     return hits
@@ -947,9 +963,14 @@ def _tower_checks(ctx, record, f, parts):
         out.append((found == len(ST.FRAME_IDS) and worst <= APERTURE_TOL,
                     "%s aperture frame: %d of %d archive boxes, off by at most %.3f (within %s)"
                     % (record["key"], found, len(ST.FRAME_IDS), worst, APERTURE_TOL)))
-        hits = _pod_hits(ctx, parts)
-        out.append((hits == 0, "%s aperture slot: %d frame parts in the sky pod's box (z %s to %s)"
-                    % (record["key"], hits, POD_Z0, POD_Z1)))
+        pod = sky_pod(ctx, record["key"])
+        if pod is None:
+            out.append((False, "%s aperture slot: no %s.py, so no pod box to check" % (record["key"], SKY_STEM)))
+        else:
+            hits = _pod_hits(pod, parts)
+            out.append((hits == 0, "%s aperture slot: %d frame parts in the sky pod's box (x %.2f to %.2f, y %.2f "
+                        "to %.2f, z %.2f to %.2f)" % (record["key"], hits, pod["x0"], pod["x1"], pod["y0"], pod["y1"],
+                                                      pod["z0"], pod["z1"])))
     return out
 
 

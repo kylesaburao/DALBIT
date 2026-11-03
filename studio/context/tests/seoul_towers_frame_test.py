@@ -145,6 +145,19 @@ def main():
     check(len(fails(ctx, moved, "aperture frame")) == 1 and len(fails(ctx, moved, "slot")) == 1,
           "a post moved into the slot fails the aperture and slot checks")
 
+    pod = FRAME["sky_pod"](ctx, towers[-1]["key"])
+
+    def is_detail(d, m):
+        return m[2] == FRAME["C_APERTURE_DETAIL"]
+
+    def into_pod(d):
+        d["cx"], d["cy"], d["cz"] = ((pod["x0"] + pod["x1"]) / 2, (pod["y0"] + pod["y1"]) / 2,
+                                     (pod["z0"] + pod["z1"]) / 2)
+
+    probe = fails(ctx, tamper(tables, is_detail, into_pod), "slot")
+    check(len(probe) == 1 and probe[0].split(": ", 1)[1].startswith("1 frame parts"),
+          "an aperture part placed in the sky pod's box fails the slot check (%s)" % (probe[0] if probe else "none"))
+
     # a lobby opening across every foot: no legs at all
     rows = ctx.rows()
     t0 = ST.tower_records(ctx, rows)[0]
