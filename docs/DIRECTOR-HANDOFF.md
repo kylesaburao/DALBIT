@@ -16,8 +16,20 @@ None set. Ask the user.
   ECLIPSE heads. The source archive is in `docs/detail-notes/show-control/archive/`.
 - **Rojo:** 34872 (main, MOONLIGHT), 34874 (TestPlace) and 34873 (TestPlace2) served, with the auto-pull on; all
   three connected (the user). Both test checkouts are detached at 8927ccc4.
-- **Builders:** b1 (TestPlace) the club and sound; b2 (TestPlace2) the portable core, the music logging and every
-  other area.
+- **Builders:** per brief 41's file-owner table ("Maximum practical parallelization"):
+  - b1 (TestPlace): the ECLIPSE lights wiring, the ClubRig set and the look round;
+  - b2 (TestPlace2): the head scenes, ScenePlan, the shared types, song registration and every other area (a
+    fresh b2; the first stopped past 400k);
+  - b3 (offline): the core effect generators;
+  - b4 (offline): the shake, DJs, dancers and NPCs on the shared beat.
+- **d2** (a second director, peer session `d2`, reporting to this director; the user, 2026-11-02): the Seoul 2100
+  construction project (/Users/kyle/Desktop/Seoul_2100_Complete). TestPlace5 (34877) is d2's only place. d2 reports
+  every merge to main before it lands; MOONLIGHT turns come only from this director. TestPlace5's old untracked
+  `plans/sky-junction-c3.png` was moved to this session's scratchpad (testplace5-untracked/), not deleted.
+- **Rojo:** 34872 MOONLIGHT, 34874 TestPlace, 34873 TestPlace2, 34875 TestPlace3, 34876 TestPlace4, 34877 TestPlace5,
+  all connected.
+- **Live:** the heads run on the new core in MOONLIGHT (main b0f7a11c, `Kit.ClubLife.Show.Heads`); the grip fix
+  (4d3013da). The band-logger playtest may toggle HTTP in TestPlace2 (the user).
 
 ## Live state (2026-11-02, end of the brief 40 session): read this first
 
