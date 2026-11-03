@@ -77,6 +77,23 @@ local function eq(a: unknown, b: unknown, what: string)
 	end
 end
 
+-- venues.md's dormant venue: its heads off, every show family off (an empty or absent Families) and no Rave
+type ShowSwitches = { Show: { Heads: boolean?, Families: { [string]: boolean }? }, Rave: unknown? }
+local function isDormant(venue: ShowSwitches): boolean
+	if venue.Show.Heads == true or venue.Rave ~= nil then
+		return false
+	end
+	local families = venue.Show.Families
+	if families ~= nil then
+		for _, on in families do
+			if on == true then
+				return false
+			end
+		end
+	end
+	return true
+end
+
 test("Kit.ShowVenues' ECLIPSE entry is VenueNames.Default's, its Show and Rave Kit.ClubLife's own tables", function()
 	local venue = Kit.ShowVenues[VenueNames.Default]
 	assert(venue ~= nil, "no Kit.ShowVenues entry for VenueNames.Default")
@@ -102,9 +119,12 @@ test(
 			if venue.Lists.Hard ~= nil then
 				assert(Kit.Sound.Party[venue.Lists.Hard] ~= nil, id .. ".Lists.Hard: not a Kit.Sound.Party key")
 			end
-			-- a dormant venue (venues.md's "A dormant venue") names no manifest builder yet; the default venue always does
+			-- a dormant venue (venues.md's "A dormant venue") may name no manifest builder, and one it names is only a
+			-- module name (the runner never builds a dormant venue's manifest); the default venue always names one
 			assert(venue.Manifest ~= nil or id ~= VenueNames.Default, id .. ".Manifest: the default venue names none")
-			if venue.Manifest ~= nil then
+			if venue.Manifest ~= nil and isDormant(venue) then
+				eq(type(venue.Manifest), "string", id .. ".Manifest's type")
+			elseif venue.Manifest ~= nil then
 				local builder = MANIFESTS[venue.Manifest]
 				assert(builder ~= nil, id .. ".Manifest: no such builder module " .. tostring(venue.Manifest))
 				local built = builder.build(Plan, Kit)
