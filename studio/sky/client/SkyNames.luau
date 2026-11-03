@@ -20,8 +20,8 @@
 --                           -- DronesEnd, and its Drones Configuration's (DroneConfig.Attributes); and the weather's
 --                           -- own (WeatherConfig.Attributes: Storm, FlashStrength, FlashAt, MistNight)
 --   SkyNames.Request.<r>    -- the staff requests on SkySync's RemoteEvent (Kit.Atmosphere.Staff.remote): the first
---                           -- argument a client fires, and Fade, VisitAnswer and BannerAnswer, the ones the server
---                           -- fires back
+--                           -- argument a client fires (VenueCrowd and VenueEvent: a show venue's CROWD row,
+--                           -- VenueCrowdRules), and Fade, VisitAnswer and BannerAnswer, the ones the server fires back
 --   SkyNames.BannerAnswer.<b> -- BannerAnswer's second argument: Taken (the banner is up) or Refused (its filter failed)
 --   SkyNames.ListSeparator  -- what joins the entries of a list the sky publishes as one attribute (the Panel's)
 --   SkyNames.Fade.<f>       -- the teleport fade's ways (Out, In), Fade's second argument
@@ -87,6 +87,11 @@ SkyNames.Module = table.freeze({
 	LightsRow = "LightsRow",
 	PanelMusic = "PanelMusic",
 	PanelCrowd = "PanelCrowd",
+	VenueCrowdRules = "VenueCrowdRules",
+	VenueCrowdRow = "VenueCrowdRow",
+	PanelVenueCrowd = "PanelVenueCrowd",
+	SkyVenueCrowd = "SkyVenueCrowd",
+	SkyVisit = "SkyVisit",
 	PanelBanner = "PanelBanner",
 	PanelVisit = "PanelVisit",
 	PanelTeleport = "PanelTeleport",
@@ -152,6 +157,8 @@ SkyNames.Request = table.freeze({
 	Teleport = "Teleport",
 	Music = "Music",
 	Crowd = "Crowd",
+	VenueCrowd = "VenueCrowd",
+	VenueEvent = "VenueEvent",
 	Banner = "Banner",
 	Event = "Event",
 	Visit = "Visit",
