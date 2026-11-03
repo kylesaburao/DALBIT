@@ -15,6 +15,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import seoul_production as sp  # noqa: E402
+import seoul_production_rig as rig  # noqa: E402
+import seoul_production_strips as strips  # noqa: E402
+import seoul_rows as sr  # noqa: E402
 
 GENERATOR = HERE.parent / "seoul_plan.py"
 KEY = "Production"
@@ -78,10 +81,41 @@ def test_tables(ctx, prod):
     expect(isinstance(prod["SoundPoints"][0]["Position"], tuple), "server-side points stay tuples")
     washes = [f for f in prod["Fixtures"] if f["Family"] == "Wash"]
     expect(washes[0]["Id"] == sp.WASH_ID % 1, "wash ids start at 001")
+    test_strips(prod)
+
+
+def test_strips(prod):
+    """The LED strip runs: ids numbered by ring then sector, their rows in the shared shape, Show.Runs and ArchDomains
+    in step, and both strip finishes in the Finish table under the keys the row modules read."""
+    rows = [f for f in prod["Fixtures"] if f["Family"] == sp.FAMILY["LedStrip"]]
+    count = len(prod["Rig"]["Rings"]) * sp.SECTOR_COUNT
+    expect([f["Id"] for f in rows] == [sp.LED_ID % n for n in range(1, count + 1)], "LED strip ids 001..%d" % count)
+    expect([f["Sector"] for f in rows] == list(range(1, sp.SECTOR_COUNT + 1)) * len(prod["Rig"]["Rings"]),
+           "LED strip runs by ring, then sector 1..6")
+    expect([f["Mount"] for f in rows[::sp.SECTOR_COUNT]] == [r["Id"] for r in prod["Rig"]["Rings"]],
+           "LED strip runs on the production, secondary and tertiary rings in turn")
+    shape = set(prod["Fixtures"][0])
+    expect(all(set(f) == shape for f in rows), "LED strip rows share the Fixtures rows' keys")
+    expect([set(r) for r in prod["Show"]["Runs"]] == [{"Model", "Run"}] * count
+           and [r["Run"] for r in prod["Show"]["Runs"]] == [f["Id"] for f in rows], "Show.Runs: {Model, Run} per run")
+    keys = {"id", "group", "topology", "sampleCount", "origin", "direction", "radius"}
+    domains = prod["ArchDomains"]
+    expect(all(set(d) == keys for d in domains), "ArchDomains rows share RoomTypes.ArchDomain's keys and group")
+    expect([d["id"] for d in domains] == [f["Id"] for f in rows], "an ArchDomain per run")
+    expect([d["group"] for d in domains] == ["%s%d" % (sp.ZONE["SectorPrefix"], f["Sector"]) for f in rows],
+           "each domain's group its sector zone")
+    expect(all(d["topology"] == sp.DOMAIN_PATH and d["origin"] == sp.DOMAIN_ORIGIN
+               and d["direction"] == sp.DOMAIN_DIRECTION for d in domains), "domains are paths from 0, direction +1")
+    expect(domains[0]["radius"] == 1 and all(0 < d["radius"] <= 1 for d in domains),
+           "domain radii over the production ring's")
+    expect(sp.FINISH.get(rig.FINISH_LIT) == sr.FINISH_KIT + "SeoulTowers.TowerWhite",
+           "the Tower white finish under the rig's lit key")
+    expect(sp.FINISH.get(strips.FINISH_LED) == sr.FINISH_PALETTE + "LedWhite",
+           "the LED white finish under the strips' key")
 
 
 def test_client(data):
-    for key in ("Names", "Fixtures", "Zones", "HeadLimits", "HeadRest", "SoundPoints", "Spots"):
+    for key in ("Names", "Fixtures", "Zones", "HeadLimits", "HeadRest", "SoundPoints", "Spots", "ArchDomains"):
         expect(key in data, "client has " + key)
     row_keys = {"Id", "Family", "Group", "Sector", "Station", "Pylon", "Position", "Yaw", "Tilt", "Azimuth", "Mount",
                 "BindingKey", "Zone"}

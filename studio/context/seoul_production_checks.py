@@ -4,7 +4,8 @@
 checks(ctx, tables) -> list of (passed, message): one for one against the archive, the fixture counts, the
 structure's rules (ring sag, ladder pitch, gates, the rig's clearances, the risers), the spots, and the part rows
 (read back through seoul_rows.reader: the per-model part cap, every archive object's id in Meta, the part total, the
-gates, every light, beam and emitter dark, the fixture models' names and every fixture touching its mount).
+gates, every light, beam and emitter dark, the fixture models' names, every fixture touching its mount, the LED strip
+runs with their show attributes and domains, and the Tower white strips).
 Loaded by seoul_production.py (its checks(ctx, tables) calls this file's), which it loads by path in turn for the
 names it shares: the archive roles, the table names, the sentinels and the geometry helpers.
 """
@@ -15,16 +16,16 @@ from pathlib import Path
 
 SP = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production.py"), run_name="notmain")
 # the section's shared names
-(Role, PRODUCTION_ROLES, RIGGING_ROLES, EXPERIENCE_ROLES, FAMILY, FINISH, PALETTE, KIT_PALETTE_LUAU,
+(Role, PRODUCTION_ROLES, RIGGING_ROLES, EXPERIENCE_ROLES, FAMILY, FINISH, PALETTE, KIT, KIT_LUAU, KIT_PALETTE_LUAU,
  WASH_MOUNT_ID, ARRIVAL_AZIMUTH, SECTOR_COUNT, FIT_TOL, ANGLE_TOL, _tables, _stadium_value,
  _placeholders_in_use, _plinths, _unit, _local, _angle_gap) = (
     SP[k] for k in ("Role", "PRODUCTION_ROLES", "RIGGING_ROLES", "EXPERIENCE_ROLES", "FAMILY", "FINISH", "PALETTE",
-                    "KIT_PALETTE_LUAU", "WASH_MOUNT_ID", "ARRIVAL_AZIMUTH", "SECTOR_COUNT", "FIT_TOL",
-                    "ANGLE_TOL", "_tables", "_stadium_value", "_placeholders_in_use", "_plinths", "_unit", "_local",
-                    "_angle_gap"))
+                    "KIT", "KIT_LUAU", "KIT_PALETTE_LUAU", "WASH_MOUNT_ID", "ARRIVAL_AZIMUTH", "SECTOR_COUNT",
+                    "FIT_TOL", "ANGLE_TOL", "_tables", "_stadium_value", "_placeholders_in_use", "_plinths", "_unit",
+                    "_local", "_angle_gap"))
 AVATAR_H = SP["AVATAR_H"]
 RW = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_rows.py"), run_name="notmain")
-sr, fx = RW["sr"], RW["fixtures"]
+sr, fx, rig = RW["sr"], RW["fixtures"], RW["rig"]
 
 # Brief 42's acceptance counts (answers 22 and 24, the contract's Counts).
 FIXTURE_COUNTS = dict(Head=72, Laser=28, LedBar=24, Haze=8, Speaker=124, Wash=24, Reveal=10)
@@ -40,6 +41,7 @@ SOUND_POINT_COUNT = 18
 # Fixture rows that name a member built elsewhere in the table (a haze cabinet, a speaker module): data references,
 # not a second part.
 REFERENCE_FAMILIES = ("Haze", "Speaker")
+COLUMN_STRIPS = 4   # Tower white strips per megacolumn: one on each corner
 
 
 
@@ -305,10 +307,12 @@ def _check_mounts(ctx, prod, t):
     surfaces = RW["mount_surfaces"](prod, t, SP["fascia"](ctx))
     by_name, kids = _fixture_models(prod, t)
     skipped = prod["Names"]["Group"][fx.GROUP_SKIPPED]
+    strip = prod["Names"]["Family"][RW["STRIP_FAMILY"]]
     built = [f for f in prod["Fixtures"] if f["Group"] != skipped]
     want = sorted(f["BindingKey"] for f in built)
     out = [(sorted(by_name) == want, "rows: the fixture models are the %d fixture rows' BindingKeys, one for one"
             % len(want))]
+    built = [f for f in built if f["Family"] != strip]  # a strip lies on its ring's face: _check_strips reads it
     family_key = {v: k for k, v in prod["Names"]["Family"].items()}
     names = {part: name for part, name in t[sr.KEY_PART_NAMES]}
     in_model = {}
@@ -344,10 +348,110 @@ def _check_ring_clearance(prod, t):
              % (clear, AVATAR_H))]
 
 
+def _part_attrs(t):
+    """{Parts index: {attribute name: value}} from the decoded PartAttrs."""
+    out = {}
+    for part, name, value in t[sr.KEY_PART_ATTRS]:
+        out.setdefault(part, {})[name] = value
+    return out
+
+
+def _check_strip_runs(prod, t):
+    """The LED strip runs: one per ring per sector, and each run's id a domain, a Fixtures row and a Show.Runs entry
+    whose model is named by that row's BindingKey."""
+    strip = prod["Names"]["Family"][RW["STRIP_FAMILY"]]
+    rows = {f["Id"]: f for f in prod["Fixtures"] if f["Family"] == strip}
+    rings = len(prod["Rig"]["Rings"])
+    per_sector = [sum(1 for f in rows.values() if f["Sector"] == n) for n in range(1, SECTOR_COUNT + 1)]
+    out = [(len(rows) == rings * SECTOR_COUNT and per_sector == [rings] * SECTOR_COUNT,
+            "rows: %d LED strip runs, per sector %s (expected %d, %d per sector)"
+            % (len(rows), per_sector, rings * SECTOR_COUNT, rings))]
+    domains = [d["id"] for d in prod["ArchDomains"]]
+    runs = prod["Show"]["Runs"]
+    named = all(r["Run"] in rows and t[sr.KEY_MODELS][r["Model"] - 1][0] == rows[r["Run"]]["BindingKey"]
+                for r in runs)
+    same = sorted(domains) == sorted(rows) == sorted(r["Run"] for r in runs) and len(set(domains)) == len(domains)
+    out.append((same and named, "rows: every one of %d domain ids is a Fixtures row and a Show.Runs entry, each run "
+                "model named by its row's BindingKey" % len(domains)))
+    return out
+
+
+def _check_strip_parts(prod, t):
+    """Every LED strip part carries its run's domain and a sample, 1..sampleCount with no gaps, and meets its ring."""
+    P = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
+    attrs = _part_attrs(t)
+    domains = {d["id"]: d for d in prod["ArchDomains"]}
+    mounts = {f["Id"]: f["Mount"] for f in prod["Fixtures"]}
+    meta = t[sr.KEY_META]
+    ring_parts = {}
+    for i, row in enumerate(t[sr.KEY_PARTS], 1):
+        if row[P["meta"]] > 0:
+            ring_parts.setdefault(meta[row[P["meta"]] - 1][0], []).append(i)
+    count, bad, worst = 0, [], 0.0
+    for run in prod["Show"]["Runs"]:
+        mine = [i for i, row in enumerate(t[sr.KEY_PARTS], 1) if row[P["model"]] == run["Model"]]
+        count += len(mine)
+        marks = [attrs.get(i, {}) for i in mine]
+        samples = sorted(m.get(sr.ATTR_SHOW_SAMPLE, 0) for m in marks)
+        if (any(m.get(sr.ATTR_SHOW_DOMAIN) != run["Run"] for m in marks)
+                or samples != list(range(1, domains[run["Run"]]["sampleCount"] + 1))):
+            bad.append(run["Run"])
+        ring = [sr.corners(t[sr.KEY_PARTS][j - 1]) for j in ring_parts[mounts[run["Run"]]]]
+        for i in mine:
+            gap = min(fx.mount_gap(t[sr.KEY_PARTS][i - 1], {"Kind": fx.MOUNT_BOX, "Corners": c}) for c in ring)
+            worst = max(worst, gap)
+    return [(not bad, "rows: every one of %d LED strip parts carries %s and %s, samples 1..sampleCount with no gaps%s"
+             % (count, sr.ATTR_SHOW_DOMAIN, sr.ATTR_SHOW_SAMPLE, ": " + ", ".join(bad[:5]) if bad else "")),
+            (worst <= MOUNT_TOL, "rows: every LED strip part meets its ring within %.2f (worst %.4f)"
+             % (MOUNT_TOL, worst))]
+
+
+def _check_tower_white(prod, t):
+    """The Tower white strips: COLUMN_STRIPS on every megacolumn and one under every ring piece."""
+    P = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
+    white = FINISH[rig.FINISH_LIT]
+    meta = t[sr.KEY_META]
+    by_source = {}
+    for row in t[sr.KEY_PARTS]:
+        if row[P["finish"]] == white and row[P["meta"]] > 0:
+            source = meta[row[P["meta"]] - 1][0]
+            by_source[source] = by_source.get(source, 0) + 1
+    rig_table = prod["Rig"]
+    columns = [by_source.get(c["Id"], 0) for c in rig_table["Columns"]]
+    rings = [(by_source.get(r["Id"], 0), r["Segments"]) for r in rig_table["Rings"]]
+    total = sum(by_source.values())
+    return [(columns == [COLUMN_STRIPS] * len(columns), "rows: Tower white strips on every megacolumn: %s (expected %d "
+             "each)" % (columns, COLUMN_STRIPS)),
+            (all(n == want for n, want in rings), "rows: a Tower white strip under every ring piece: %s"
+             % ", ".join("%d of %d" % r for r in rings)),
+            (total == sum(columns) + sum(n for n, _ in rings), "rows: %d Tower white strips, all on the columns and "
+             "rings" % total)]
+
+
 def _check_rows(ctx, prod):
     t = sr.reader(prod).decoded()
     return (_check_parts(ctx, prod, t) + _check_dark(t) + _check_mounts(ctx, prod, t)
-            + _check_ring_clearance(prod, t))
+            + _check_ring_clearance(prod, t) + _check_strip_runs(prod, t) + _check_strip_parts(prod, t)
+            + _check_tower_white(prod, t))
+
+
+def _kit_finishes():
+    """{(table, entry)}: every Kit.<table>.Finish entry Kit.luau assigns, read as text (Python can't require Kit)."""
+    out = set()
+    for table, body in re.findall(r"^Kit\.(\w+) = \{\n\tFinish = \{\n(.*?)\n\t\},", KIT_LUAU.read_text(),
+                                  re.M | re.S):
+        out |= {(table, entry) for entry in re.findall(r"^\t\t(\w+) = ", body, re.M)}
+    return out
+
+
+def _finish_known(v, palette, kit):
+    """A finish value names a Kit.Palette entry (PALETTE) or a Kit table's Finish entry (KIT)."""
+    if v.startswith(PALETTE):
+        return v[len(PALETTE):] in palette
+    if v.startswith(KIT):
+        table, _, entry = v[len(KIT):].partition(sr.FINISH_KIT_SEP)
+        return (table, entry) in kit
+    return False
 
 
 def checks(ctx, tables):
@@ -362,8 +466,10 @@ def checks(ctx, tables):
                       for o in ctx.role(r)} - set(FINISH))
     out.append((not missing, "every archive material has a finish%s" % (": " + ", ".join(missing) if missing else "")))
     palette = set(re.findall(r"^\t([A-Za-z]+) = \{", KIT_PALETTE_LUAU.read_text(), re.M))
-    unknown = sorted(v for v in FINISH.values() if not (v.startswith(PALETTE) and v[len(PALETTE):] in palette))
-    out.append((not unknown, "every finish is a Kit.Palette entry%s" % (": " + ", ".join(unknown) if unknown else "")))
+    kit = _kit_finishes()
+    unknown = sorted(v for v in FINISH.values() if not _finish_known(v, palette, kit))
+    out.append((not unknown, "every finish is a Kit.Palette entry or a Kit table's Finish entry%s"
+                % (": " + ", ".join(unknown) if unknown else "")))
     held = _placeholders_in_use(ctx)
     out.append((True, "stadium values: %d placeholders until s2's Stadium table%s"
                 % (len(held), " (" + ", ".join(held) + ")" if held else "")))
