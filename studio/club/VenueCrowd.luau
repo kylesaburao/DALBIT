@@ -160,18 +160,20 @@ local function freeSpot(d: RunnerData): number?
 	return nil
 end
 
-local function removeEntry(list: { Entry }, entry: Entry)
+-- removes entry from list; false when the list no longer holds it (a stop() already retired it)
+local function removeEntry(list: { Entry }, entry: Entry): boolean
 	local i = table.find(list, entry)
-	if i ~= nil then
-		table.remove(list, i)
+	if i == nil then
+		return false
 	end
+	table.remove(list, i)
+	return true
 end
 
 local function retireLeaver(d: RunnerData, entry: Entry)
-	if not d.running or entry.state ~= STATE.Leaving then
+	if not d.running or entry.state ~= STATE.Leaving or not removeEntry(d.leaving, entry) then
 		return
 	end
-	removeEntry(d.leaving, entry)
 	d.o.adapter.retire(entry.body)
 end
 

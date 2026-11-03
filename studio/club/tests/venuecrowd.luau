@@ -385,6 +385,24 @@ test("stop() retires every body, mid-walk included, and disconnects", function()
 	eq(s.disconnected, 2, "stop is idempotent")
 end)
 
+test("a restarted runner ignores the walks of the run before it", function()
+	local w, s = world(), signals(LEVELS.Full)
+	local r = runner(w, s, STADIUM, "Stadium", 10)
+	r:start()
+	run(w, s, SETTLE)
+	s.set(LEVELS.Low)
+	s.now += TICK
+	for _, cb in table.clone(s.onTick) do
+		cb(s.now)
+	end
+	r:stop()
+	r:start()
+	w.finish()
+	eq(#w.retired, 120, "no body retired twice")
+	eq(r:bodies(), 0, "the restart holds none of the old bodies")
+	r:stop()
+end)
+
 test("failures warn: no spots, a failed spawn, an unknown level", function()
 	local w, s = world(), signals("loud")
 	local spots = VenueCrowd.spots({ spacing = SPACING, inset = INSET }, s.warn)
