@@ -59,13 +59,15 @@ local SECTION_LABEL: {
 	}
 ShowNames.SectionLabel = table.freeze(SECTION_LABEL)
 
--- a track analysis's band-energy curves; each is a field of ShowTypes.Curves under the same name
-export type CurveName = "rms" | "bass" | "mid" | "high"
-local CURVE: { Rms: CurveName, Bass: CurveName, Mid: CurveName, High: CurveName } = {
+-- a track analysis's curves; each is a field of ShowTypes.Curves under the same name. rms, bass, mid and high are the
+-- logged levels as measured; energy is the analysis's musical energy in [0, 1], normalised as its generator states
+export type CurveName = "rms" | "bass" | "mid" | "high" | "energy"
+local CURVE: { Rms: CurveName, Bass: CurveName, Mid: CurveName, High: CurveName, Energy: CurveName } = {
 	Rms = "rms",
 	Bass = "bass",
 	Mid = "mid",
 	High = "high",
+	Energy = "energy",
 }
 ShowNames.Curve = table.freeze(CURVE)
 
