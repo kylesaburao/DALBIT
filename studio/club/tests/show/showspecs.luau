@@ -13,7 +13,6 @@
 local ShowTypes = require("../../client/Show/ShowTypes")
 local ShowNames = require("../../client/Show/ShowNames")
 local ShowCore = require("../../client/Show/ShowCore")
-local Scenes = require("../../client/Show/Scenes")
 local SceneTypes = require("../../client/Show/SceneTypes")
 local Groupings = require("../../client/Show/Groupings")
 local BeatMap = require("../../client/Show/BeatMap")
@@ -35,6 +34,8 @@ local SCENE = ShowNames.SceneId
 local REASON = ShowNames.Reason
 local NORMAL: ComfortPolicy = { flashMaxRate = 3, reduceMotion = false }
 local CALM: ComfortPolicy = { flashMaxRate = 3, reduceMotion = true }
+-- a zone id the rig doesn't have, so Scenes.valid refuses the spec
+local NO_ZONE = "no_such_zone"
 local TIMES = { 0.5, 9, 17.25, 33, 47.5, 61, 75.75, 89 }
 
 local passed, failed = 0, {}
@@ -215,7 +216,7 @@ test("a grouping fallback reports Downgraded", function()
 	assert(downgraded > 0, "mirror_pairs without a plane falls back, reason Downgraded")
 end)
 
-test("a listed scene with no family or no spec fails new", function()
+test("a listed scene with no spec or an invalid spec fails new", function()
 	local config = Rig.config({ SCENE.Baseline, SCENE.Rest })
 	config.fits[SCENE.Rest] = { energy = 0.08, fluidity = 0.9, rare = false }
 	local bare = ShowCore.new(config)
@@ -223,12 +224,11 @@ test("a listed scene with no family or no spec fails new", function()
 	if not bare.ok then
 		eq(bare.reason, REASON.InvalidInput, "no spec reason")
 	end
-	config.specs = { [SCENE.Rest] = Specs.spec(SCENE.Rest, Rig.PIT) }
-	eq(Scenes.family(Specs.row(SCENE.Rest).pattern), nil, "hold has no family yet")
-	local unregistered = ShowCore.new(config)
-	eq(unregistered.ok, false, "no family")
-	if not unregistered.ok then
-		eq(unregistered.reason, REASON.InvalidInput, "no family reason")
+	config.specs = { [SCENE.Rest] = Specs.spec(SCENE.Rest, NO_ZONE) }
+	local unplayable = ShowCore.new(config)
+	eq(unplayable.ok, false, "a spec Scenes.valid refuses")
+	if not unplayable.ok then
+		eq(unplayable.reason, REASON.InvalidInput, "a refused spec's reason")
 	end
 	local bad = Rig.config({ SCENE.Counterpoint })
 	bad.fits[SCENE.Counterpoint] = { energy = 0.65, fluidity = 0.7, rare = false }
