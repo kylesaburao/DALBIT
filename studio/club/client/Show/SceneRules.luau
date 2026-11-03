@@ -18,14 +18,15 @@
 -- with reason Downgraded on the phrase.
 -- A scene is playable when config.scenes lists it and config.fits holds its fit; the rest are dropped from each set.
 --
--- Choosing inside the sets: a dynamic program over the phrases, the planner's (ScenePlan.planScenes) with maxRepeat 1,
--- restricted per phrase to its set. A path's value is first its downgrades (fewer wins), then the sum of each pick's
--- score (the injected Scorer, ScenePlan.sceneScore of the scene's fit at the phrase's energy; higher wins), then the
--- lexicographically smaller path of scene ids. No scene follows itself; the rare budget and the repetition penalty
--- don't apply (the rule places the rare scenes). Each phrase may also take BASELINE as a downgrade (reason Downgraded
--- on it) when its set lacks it, playable or not, scoring NO_FIT_SCORE without a fit. BASELINE following BASELINE is
--- allowed only as a downgrade. So an empty set, or a set that can only repeat its
--- neighbour (two build phrases running), plays a downgrade, and the plan is never infeasible. `previous` is the scene
+-- Choosing inside the sets: this module's own dynamic program over the phrases, restricted per phrase to its set (not
+-- ScenePlan.planScenes, which takes one scene list for every phrase); it scores as planScenes does and breaks ties the
+-- same way. A path's value is first its downgrades (fewer wins), then the sum of each pick's score (the injected
+-- Scorer, ScenePlan.sceneScore of the scene's fit at the phrase's energy; higher wins), then the lexicographically
+-- smaller path of scene ids. No scene follows itself; the rare budget and the repetition penalty don't apply (the rule
+-- places the rare scenes). Each phrase may also take BASELINE as a downgrade (reason Downgraded on it) when its set
+-- lacks it, playable or not, scoring NO_FIT_SCORE without a fit. BASELINE following BASELINE is allowed only as a
+-- downgrade. So an empty set, or a set that can only repeat its neighbour (two build phrases running), plays a
+-- downgrade, and the plan is never infeasible. `previous` is the scene
 -- before the first phrase (BASELINE when ScenePlan leads with a BASELINE cue), which the first pick doesn't repeat.
 --
 -- IGNITION: on the first phrase of each drop run, other than the last phrase, IGNITION plays the phrase's first
