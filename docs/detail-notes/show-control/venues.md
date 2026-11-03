@@ -23,6 +23,8 @@ through this contract.
 | `Show` | the venue's show values: the shape of today's `Kit.ClubLife.Show` (Heads and Families switches, Scenes, Rooms rows, Cues, scan values, ForceScene, ...) |
 | `Rave` | optional: the venue's rig values, the shape of today's `Kit.ClubLife.Rave` (RaveParams needs every listed key, so a venue gives all of them or none). Absent: no RaveRig session (a dormant venue, below) |
 | `Beat` | the venue's beat-consumer switches and values (b4's): the shape of `Kit.ClubLife.ShowBeat` (Shake, Djs, Dancers, Npcs, EnergyStep, MaxLate) |
+| `Crowd` | optional: the venue's club-NPC crowd values (b4's per-venue consumers: Counts by level, the dancing and shake values by reference where they are ECLIPSE's own); absent: b4's default |
+| `Djs` | optional: the venue's DJ values (b4's: the cast, the rotation rule and the drop moves by reference); absent: b4's default |
 
 ECLIPSE is `Kit.ShowVenues.eclipse`, whose `Show` and `Rave` are the same tables as `Kit.ClubLife.Show` and
 `Kit.ClubLife.Rave` (and `Beat` the same table as `Kit.ClubLife.ShowBeat`) (one table, two names), so every existing reader keeps working. `Kit.ShowVenues` is additive and no
