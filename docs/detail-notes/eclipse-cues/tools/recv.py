@@ -30,4 +30,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
 
 
-http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+class Server(http.server.ThreadingHTTPServer):
+    # the logger's ten tracks post at once; the default listen backlog (5) refuses some of them
+    request_queue_size = 64
+
+
+Server(("127.0.0.1", port), Handler).serve_forever()
