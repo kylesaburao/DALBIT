@@ -135,6 +135,9 @@ never run code from inside it.
 22. **Players' own dances follow the shared beat too** (the user, 2026-11-02). That's one change in
     `studio/player/client/DancePlay`, made by b4.
     - Decided by the director: b4 also owns `ClubDance` and `DanceCrowd` (the NPC dancers' timing).
+23. **More than one venue** (the user, 2026-11-02, choosing "yes, add it now" over later or no): the club rig
+    runs independently in more than one place, for example ECLIPSE and d2's Seoul 2100 stadium. Each venue has its
+    own rig, music zone, scene plan and off switches, with no copied scripts. ECLIPSE is the first venue.
 
 ## Decided by the director from answer 7 (2026-11-02)
 
@@ -338,6 +341,26 @@ Play at a time per place, booked through the director. MOONLIGHT writes stay ser
 | b4 | TestPlace4 | 20 (shake, DJs, dancers, NPCs) | `ClubShake`, `ShakeMath`, `ClubLife*`, `DanceBeats`, `DanceTempo`, `DanceBounce`, `DjGear*`, `DjPlan`, `B2B`, `CueClock`, `ClubDance`, `DanceCrowd`, and DancePlay's one beat change |
 
 Shared core types (`ShowTypes`, `ShowNames`) stay b2's: others ask b2 for changes.
+
+### More than one venue (answer 23)
+
+21. **One generic venue runner** instead of ECLIPSE-only wiring.
+    - **Declaring a venue:** each venue is declared once in Kit, in a venues table keyed by venue id. A venue's entry
+      holds its rig model, music zone, values and family switches. ECLIPSE's current `Kit.ClubLife.Show` values
+      become its entry, and the existing names keep reading them.
+    - **Finding rigs:** each rig model carries its venue id (attribute or tag). The client runner finds rigs as they
+      stream in and drops them on removal; there are no WaitForChild chains across the place.
+    - **Per venue:** each venue gets its own manifest (from Plan/Kit build data, as `EclipseManifest` does), bus,
+      ShowCore, scene plan and track source. The core stays venue-neutral.
+    - **The rig scripts:** RaveRig and ClubRig become one copy of each script per rig, reading only their own
+      venue's bus. ClubRig's change goes into the same MOONLIGHT build turn.
+    - **Server systems:** the server-side DJs, dancers and NPCs run per venue on that venue's music.
+    - **Owners:** b1 owns the runner, the venue table and the rig scripts. b4 owns the per-venue server consumers.
+      b2 adds any venue type to ShowTypes. d2's stadium registers through this API and does not copy the scripts.
+    - **Order:** b1 sends the venue contract to all builders and d2 first, and the in-flight family branches adopt
+      it.
+    - **Proof:** an offline test with two synthetic venues at once (different rigs, tracks and scenes, no shared
+      state). One Play check that ECLIPSE runs unchanged as venue one.
 
 ## Rules for this brief
 
