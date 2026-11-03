@@ -455,7 +455,7 @@ local function planLeg(c: Compiled, span: Span, motion: number, light: Word?): L
 	for i, plan in c.fixtures do
 		ends[i] = fixtureEnds(c, span, i, plan, motion, zone)
 	end
-	local asked = span.asked
+	local asked: Word = span.asked
 	local calm = motion < FULL_MOTION
 	local word: Word? = asked
 	local reason: Reason? = nil
@@ -471,7 +471,7 @@ local function planLeg(c: Compiled, span: Span, motion: number, light: Word?): L
 			end
 		end
 	end
-	local lightWord = if prepositioned then word elseif calm then light else word
+	local lightWord: Word? = if prepositioned then word elseif calm then light else word
 	return table.freeze({
 		word = word,
 		reason = reason,
