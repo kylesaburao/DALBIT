@@ -35,10 +35,14 @@
 -- Invalid parameters (a non-positive period, interval, every or tau; a width outside (0, every]; intensities outside
 -- 0 <= floor <= peak <= 1) raise an error naming the function, as the reference raises ValueError: they are
 -- configuration errors the adapter rejects when it builds a scene, so the per-frame path allocates no failure record.
+-- orbit and figureEight allocate their result and one offset record; the envelopes allocate nothing. Requires
+-- ShowTypes, KeyedRandom, Motion (smooth5) and Vec (add).
 -- Pure: no Roblox API, no Kit, no state. ModuleScript at ReplicatedStorage.DalbitClub.Show.Patterns. Mirror of
 -- studio/club/client/Show/Patterns.luau.
 local ShowTypes = require("./ShowTypes")
 local KeyedRandom = require("./KeyedRandom")
+local Motion = require("./Motion")
+local Vec = require("./Vec")
 
 type Vec3 = ShowTypes.Vec3
 
@@ -60,16 +64,6 @@ local function fail(name: string, what: string): never
 	error("Patterns." .. name .. ": " .. what, 3)
 end
 
-local function add(a: Vec3, b: Vec3): Vec3
-	return { x = a.x + b.x, y = a.y + b.y, z = a.z + b.z }
-end
-
--- the reference's motion.smooth5: the rest-to-rest quintic 10u^3 - 15u^4 + 6u^5 on u clamped to [0, 1]
-local function smooth5(u: number): number
-	local c = math.clamp(u, 0, 1)
-	return c * c * c * (10 + c * (-15 + 6 * c))
-end
-
 -- floor <= peak, both in [0, 1]; written positively so a NaN fails
 local function validLevels(floor: number, peak: number): boolean
 	return floor >= INTENSITY_MIN and floor <= peak and peak <= INTENSITY_MAX
@@ -77,12 +71,12 @@ end
 
 function Patterns.orbit(center: Vec3, radiusX: number, radiusZ: number, phase: number, height: number): Vec3
 	local a = TAU * phase
-	return add(center, { x = radiusX * math.cos(a), y = height, z = radiusZ * math.sin(a) })
+	return Vec.add(center, { x = radiusX * math.cos(a), y = height, z = radiusZ * math.sin(a) })
 end
 
 function Patterns.figureEight(center: Vec3, radiusX: number, radiusZ: number, phase: number): Vec3
 	local a = TAU * phase
-	return add(center, { x = radiusX * math.sin(a), y = 0, z = radiusZ * math.sin(2 * a) })
+	return Vec.add(center, { x = radiusX * math.sin(a), y = 0, z = radiusZ * math.sin(2 * a) })
 end
 
 function Patterns.travelingWave(coordinate: number, beat: number, period: number, cycles: number): number
@@ -119,7 +113,7 @@ function Patterns.smoothNoise(key: string, time: number, interval: number): numb
 	local keyed = KeyedRandom.extend(KeyedRandom.EMPTY, key)
 	local a = KeyedRandom.toUnit(KeyedRandom.extend(keyed, KeyedRandom.fromInt(index)))
 	local b = KeyedRandom.toUnit(KeyedRandom.extend(keyed, KeyedRandom.fromInt(index + 1)))
-	return a + (b - a) * smooth5(time / interval - index)
+	return a + (b - a) * Motion.smooth5(time / interval - index)
 end
 
 function Patterns.steady(level: number): number

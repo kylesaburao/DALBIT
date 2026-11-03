@@ -1,0 +1,203 @@
+--!strict
+-- The show core's BASELINE aim (brief 41 item 5, answer 7): today's ClubRig scan as a pure function of song time, the
+-- same on every client, as ShowTypes.BaselineScan defines it. At song time t, with E the smoothed energy:
+--   - spread = spreadMin + (1 - spreadMin) E and speed share = speedMin + (1 - speedMin) E;
+--   - a zone's target is (c.x + h.x spread sin(2 pi t / period + phi), c.y - h.y, c.z + h.z spread
+--     sin(2 pi t / (period ratio) + phi)), at the zone's floor, phi = 2 pi Fixture.phase;
+--   - a fixture listed in alternates blends toward its alternate zone's target by the weight w(t): with u = t mod
+--     alternatePeriod and d = alternateDuty alternatePeriod, w = smooth5(u / alternateBlend) for u < d, else
+--     1 - smooth5((u - d) / alternateBlend) (Motion.smooth5). w is continuous when alternateBlend <= d and
+--     alternateBlend <= alternatePeriod - d; a duty of 0 never alternates and a duty of 1 always does;
+--   - pan and tilt are Aim.aimAt's pose nearest the fixture's rest, so the pose is stateless: the same target gives
+--     the same pose whatever came before. An unreachable target gives pan and tilt nil with reason Unreachable,
+--     never a clamped pose (I12); another aim failure passes its own reason through;
+--   - the rate check: at prepare, PathRate measures each zone's full-spread scan (a GRID by GRID mesh over the two
+--     sine phases, with the path's analytic velocity) and keeps its headroom. Per frame the spread is at most
+--     headroom * speed, speed = speed share * the comfort motion scale, so the path stays within the caps the
+--     renderer may use; a spread lowered by this carries reason Downgraded. During the alternate blend the lower
+--     headroom of the two zones applies; the blend's own travel between zones is left to the renderer's caps.
+-- The energy (Energy.smoothed over energySmooth seconds) is computed once per frame by the caller.
+--
+-- API:
+--   BaselineScan.GRID                                          the rate mesh's steps per phase
+--   BaselineScan.valid(scan, zones) -> boolean                 every value in range and every zone id known
+--   BaselineScan.prepare(fixture, rest, scan, zones) -> ScanFixture   a fixture's constants (after valid)
+--   BaselineScan.spread(scan, energy) -> number / BaselineScan.speedShare(scan, energy) -> number
+--   BaselineScan.alternateWeight(scan, time) -> number         w(t) in [0, 1]
+--   BaselineScan.aim(prepared, scan, time, energy, motionScale) -> (pan?, tilt?, speed, reason?)
+-- aim allocates its target record and what Aim.aimAt returns. Pure: no Roblox API, no Kit; requires ShowTypes,
+-- ShowNames, Aim, Motion, PathRate and Vec. ModuleScript at ReplicatedStorage.DalbitClub.Show.BaselineScan. Mirror of
+-- studio/club/client/Show/BaselineScan.luau.
+local ShowTypes = require("./ShowTypes")
+local ShowNames = require("./ShowNames")
+local Aim = require("./Aim")
+local Motion = require("./Motion")
+local PathRate = require("./PathRate")
+local Vec = require("./Vec")
+
+type ScanParams = ShowTypes.BaselineScan
+type Fixture = ShowTypes.Fixture
+type Zone = ShowTypes.Zone
+type RestPose = ShowTypes.RestPose
+type Reason = ShowTypes.Reason
+type Vec3 = ShowTypes.Vec3
+
+-- one fixture's scan constants: its rest, phase angle, zones and each zone's rate headroom
+export type ScanFixture = {
+	fixture: Fixture,
+	rest: RestPose,
+	phi: number,
+	primary: Zone,
+	alternate: Zone?,
+	headroom: number,
+	alternateHeadroom: number,
+}
+
+local REASON = ShowNames.Reason
+local TAU = 2 * math.pi
+-- shares are in [0, 1]
+local SHARE_MIN = 0
+local SHARE_MAX = 1
+
+local BaselineScan = {}
+
+BaselineScan.GRID = 24
+
+local function inShare(x: number): boolean
+	return x >= SHARE_MIN and x <= SHARE_MAX
+end
+
+local function positive(x: number): boolean
+	return Vec.finite(x) and x > 0
+end
+
+function BaselineScan.valid(scan: ScanParams, zones: { [string]: Zone }): boolean
+	local ranges = positive(scan.period)
+		and positive(scan.ratio)
+		and inShare(scan.spreadMin)
+		and inShare(scan.speedMin)
+		and Vec.finite(scan.energySmooth)
+		and scan.energySmooth >= 0
+		and positive(scan.alternatePeriod)
+		and inShare(scan.alternateDuty)
+		and Vec.finite(scan.alternateBlend)
+		and scan.alternateBlend >= 0
+	if not ranges or zones[scan.zoneId] == nil then
+		return false
+	end
+	for _, zoneId in scan.alternates do
+		if zones[zoneId] == nil then
+			return false
+		end
+	end
+	return true
+end
+
+-- the zone's target at full spread and its velocity, for phases (a, b) of the two sines
+local function meshPoint(scan: ScanParams, zone: Zone, a: number, b: number): (Vec3, Vec3)
+	local c, h = zone.center, zone.halfExtents
+	local wx, wz = TAU / scan.period, TAU / (scan.period * scan.ratio)
+	local point = Vec.new(c.x + h.x * math.sin(a), c.y - h.y, c.z + h.z * math.sin(b))
+	return point, Vec.new(h.x * wx * math.cos(a), 0, h.z * wz * math.cos(b))
+end
+
+local function headroomOf(fixture: Fixture, rest: RestPose, scan: ScanParams, zone: Zone): number
+	local limits = fixture.limits
+	if limits == nil then
+		return math.huge
+	end
+	local panMax, tiltMax = 0, 0
+	for i = 0, BaselineScan.GRID - 1 do
+		for j = 0, BaselineScan.GRID - 1 do
+			local point, velocity = meshPoint(scan, zone, TAU * i / BaselineScan.GRID, TAU * j / BaselineScan.GRID)
+			local pan, tilt = PathRate.rates(fixture, rest, point, velocity)
+			if pan ~= nil and tilt ~= nil then
+				panMax, tiltMax = math.max(panMax, pan), math.max(tiltMax, tilt)
+			end
+		end
+	end
+	return PathRate.headroom(limits, panMax, tiltMax)
+end
+
+function BaselineScan.prepare(
+	fixture: Fixture,
+	rest: RestPose,
+	scan: ScanParams,
+	zones: { [string]: Zone }
+): ScanFixture
+	local primary = zones[scan.zoneId]
+	local alternateId = scan.alternates[fixture.id]
+	local alternate = if alternateId ~= nil then zones[alternateId] else nil
+	return table.freeze({
+		fixture = fixture,
+		rest = rest,
+		phi = TAU * fixture.phase,
+		primary = primary,
+		alternate = alternate,
+		headroom = headroomOf(fixture, rest, scan, primary),
+		alternateHeadroom = if alternate ~= nil then headroomOf(fixture, rest, scan, alternate) else math.huge,
+	})
+end
+
+function BaselineScan.spread(scan: ScanParams, energy: number): number
+	return scan.spreadMin + (1 - scan.spreadMin) * energy
+end
+
+function BaselineScan.speedShare(scan: ScanParams, energy: number): number
+	return scan.speedMin + (1 - scan.speedMin) * energy
+end
+
+function BaselineScan.alternateWeight(scan: ScanParams, time: number): number
+	local duty = scan.alternateDuty
+	if duty <= SHARE_MIN then
+		return 0
+	end
+	if duty >= SHARE_MAX then
+		return 1
+	end
+	local u = time % scan.alternatePeriod
+	local d = duty * scan.alternatePeriod
+	local blend = scan.alternateBlend
+	if u < d then
+		return if blend > 0 then Motion.smooth5(u / blend) else 1
+	end
+	return if blend > 0 then 1 - Motion.smooth5((u - d) / blend) else 0
+end
+
+function BaselineScan.aim(
+	prepared: ScanFixture,
+	scan: ScanParams,
+	time: number,
+	energy: number,
+	motionScale: number
+): (number?, number?, number, Reason?)
+	local speed = BaselineScan.speedShare(scan, energy) * motionScale
+	local alternate = prepared.alternate
+	local w = if alternate ~= nil then BaselineScan.alternateWeight(scan, time) else 0
+	local room = prepared.headroom
+	if w >= SHARE_MAX then
+		room = prepared.alternateHeadroom
+	elseif w > SHARE_MIN then
+		room = math.min(room, prepared.alternateHeadroom)
+	end
+	local wanted = BaselineScan.spread(scan, energy)
+	local spread = math.min(wanted, room * speed)
+	local reason: Reason? = if spread < wanted then REASON.Downgraded else nil
+	local sx = math.sin(TAU * time / scan.period + prepared.phi) * spread
+	local sz = math.sin(TAU * time / (scan.period * scan.ratio) + prepared.phi) * spread
+	local p = prepared.primary
+	local x, y, z = p.center.x + p.halfExtents.x * sx, p.center.y - p.halfExtents.y, p.center.z + p.halfExtents.z * sz
+	if alternate ~= nil and w > SHARE_MIN then
+		local c, h = alternate.center, alternate.halfExtents
+		x += (c.x + h.x * sx - x) * w
+		y += (c.y - h.y - y) * w
+		z += (c.z + h.z * sz - z) * w
+	end
+	local pose = Aim.aimAt(prepared.fixture, Vec.new(x, y, z), prepared.rest)
+	if not pose.ok then
+		return nil, nil, speed, pose.reason
+	end
+	return pose.value.pan, pose.value.tilt, speed, reason
+end
+
+return table.freeze(BaselineScan)
