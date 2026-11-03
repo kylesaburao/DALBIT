@@ -7,7 +7,8 @@ crowd and DJ spots, in plan studs. The contract is docs/detail-notes/seoul/produ
 for construction, read as data through s1's ctx.
 
 API (s1's seoul_plan.py loads this file with runpy and calls these with its ctx):
-    section(ctx) -> dict            the Production table
+    section(ctx) -> dict            the Production table: the data below, Show, and every part row (seoul_rows'
+                                    encoded keys, from seoul_production_rows.py)
     checks(ctx, tables) -> list     (passed, message) pairs, from seoul_production_checks.py
     client(ctx, tables) -> dict     SeoulShowPlan.Production, from seoul_production_client.py
     riser_boxes(ctx) -> list        the eight service riser boxes (s2 cuts its slab at their plan bounding boxes)
@@ -176,6 +177,11 @@ STADIUM_HEIGHTS = ("washZ0", "washZ1", "drumTop")  # the placeholders that are h
 ENTRANCES_PLACEHOLDER = ("GalleryA", "GalleryB", "GalleryC", "Arrival")  # s2's grand entrance keys
 EXITS_PLACEHOLDER = tuple("Exit%02d" % n for n in range(1, 13))          # s2's exit keys
 REVEAL_MODEL = "Reveal%02d"   # s2's reveal Models under its Stage, by station: the reveal rows' BindingKey
+BINDING_KEY = "%s%03d"        # every other fixture's BindingKey: its family and its count in that family
+# s2's inner fascia is a regular polygon with a vertex every FASCIA_FACET_DEG archive degrees from 0 (s2's 3-degree
+# grid) and vertex radius washR; the washes sit mid-facet, so each mounts on its facet's plane at the apothem. The plan
+# turns the archive by a quarter turn, a multiple of the step, so the vertices fall on the same multiples in plan.
+FASCIA_FACET_DEG = 3
 WASH_MOUNT_ID = "house.stadium.inner_fascia.001"  # the washes' Mount: s2's inner fascia, a placeholder id
 DECK_TOP_KEY = "deckTop"      # s2's deck top; until it lands, the archive's stage top
 L1_FLOOR_M = -6.0             # s5's L1 finished floor (the archive's -6 m level): every riser's foot
@@ -527,7 +533,8 @@ def _rings(ctx):
         g = o["geometry"]
         cx, cy = ctx.xy(*g["center_xy"])
         outer = ctx.studs(g["outer_radius_m"])
-        out.append(dict(Id=o["id"], Role=role, Centre=_v((cx, cy)), InnerR=_r(ctx.studs(g["inner_radius_m"])),
+        out.append(dict(Id=o["id"], Role=role, Material=o["material"], Centre=_v((cx, cy)),
+                        InnerR=_r(ctx.studs(g["inner_radius_m"])),
                         OuterR=_r(outer), ZMin=_r(ctx.z(g["z_min"])), ZMax=_r(ctx.z(g["z_max"])),
                         Segments=_segments(outer, sag)))
     return out
@@ -717,8 +724,15 @@ def _reveals(ctx):
 
 
 def _fixtures(ctx):
+    """Every fixture row in table order, each with its BindingKey: the reveals' s2 model names, the rest
+    BINDING_KEY by family and their count in that family so far (the fixture model's name and the client's key)."""
     rows = _pylon_fixtures(ctx) + _ring_fixtures(ctx) + _drum_washes(ctx) + _reveals(ctx)
-    return sorted(rows, key=lambda f: (FAMILY_ORDER.index(f["Family"]), f["Id"]))
+    rows.sort(key=lambda f: (FAMILY_ORDER.index(f["Family"]), f["Id"]))
+    counts = {}
+    for f in rows:
+        counts[f["Family"]] = counts.get(f["Family"], 0) + 1
+        f.setdefault("BindingKey", BINDING_KEY % (f["Family"], counts[f["Family"]]))
+    return rows
 
 
 def _fixture_sizes(ctx):
@@ -821,13 +835,26 @@ def _point_rows(ctx, role):
             for o in sorted(ctx.role(role), key=lambda o: o["id"])]
 
 
+def fascia(ctx):
+    """The washes' mount surface, s2's inner fascia: {Id, Centre (x, y) plan studs, R the facets' apothem in studs,
+    Facet the step between its vertices in plan degrees}."""
+    stage = _one(ctx, Role.STAGE)["geometry"]
+    return dict(Id=WASH_MOUNT_ID, Centre=ctx.xy(*stage["center_xy"]),
+                R=_stadium_value(ctx, "washR") * math.cos(math.radians(FASCIA_FACET_DEG / 2)), Facet=FASCIA_FACET_DEG)
+
+
 def section(ctx):
     compounds = _compounds(ctx)
     rig = _rig(ctx)
-    return dict(
-        Compounds=compounds, Rig=rig, Fixtures=_fixtures(ctx), Sensors=_point_rows(ctx, Role.SENSOR),
+    table = dict(
+        Names=NAMES, Compounds=compounds, Rig=rig, Fixtures=_fixtures(ctx), Sensors=_point_rows(ctx, Role.SENSOR),
         Monitors=_point_rows(ctx, Role.MONITOR), SoundPoints=_sound_points(ctx, compounds, rig), Spots=_spots(ctx),
         Detail=_detail(ctx), Finish=dict(FINISH))
+    parts, show = _part("seoul_production_rows")["build"](ctx, table, fascia(ctx))
+    # Show: plain data for the Luau constructor, which applies VenueNames' venue attribute and rig tag to the Models
+    # row Show.Rig names (the strips step adds Show.Runs).
+    table.update(parts, Show=show)
+    return table
 
 
 def _plan_azimuth(p, centre):

@@ -52,11 +52,12 @@ def mock_rig():
                                 (270 - 59 * k, 50, chord_hi), 0.8, 0.8) for k in range(4)],
              "Diagonals": [beam("rigging.radial_truss_diagonal.%03d" % (k + 1), (270 - 59 * k, 50, chord_lo),
                                 (211 - 59 * k, 50, chord_hi), 0.6, 0.6) for k in range(3)]}
-    rings = [{"Id": "rigging.%s_annulus.001" % role, "Role": role, "Centre": [0, 0, 0], "InnerR": ri, "OuterR": ro,
-              "ZMin": z0, "ZMax": z1, "Segments": n}
-             for role, ri, ro, z0, z1, n in (("production", 87.5, 93.3, 105.0, 109.3, 48),
-                                            ("secondary", 65.3, 68.0, 105.7, 107.8, 40),
-                                            ("tertiary", 50.3, 52.3, 106.7, 108.5, 32))]
+    rings = [{"Id": "rigging.%s_annulus.001" % role, "Role": role, "Material": mat, "Centre": [0, 0, 0],
+              "InnerR": ri, "OuterR": ro, "ZMin": z0, "ZMax": z1, "Segments": n}
+             for role, mat, ri, ro, z0, z1, n in (
+                 ("production", rig.MATERIAL_STRUCTURAL, 87.5, 93.3, 105.0, 109.3, 48),
+                 ("secondary", rig.MATERIAL_STEEL_LIGHT, 65.3, 68.0, 105.7, 107.8, 40),
+                 ("tertiary", rig.MATERIAL_STEEL_LIGHT, 50.3, 52.3, 106.7, 108.5, 32))]
     cross = [beam("rigging.cross_member.%03d" % (k + 1), (67.3 * math.cos(t), 67.3 * math.sin(t), 107.3),
                   (90.3 * math.cos(t), 90.3 * math.sin(t), 107.3), 0.6, 0.7)
              for k, t in enumerate((0.0, 1.0, 2.0))]
@@ -139,6 +140,9 @@ def check_members(rs, tables, report, tag):
         bands = report["rings"].get(rid, [])
         check(tag + " ring pieces = Segments " + rid, len(bands) == ring["Segments"], "%d" % len(bands))
         check(tag + " ring bands carry its id " + rid, all(rs.source(p) == rid for p in bands))
+        want = tables["Finish"][ring["Material"]]
+        check(tag + " ring bands wear its own material's finish " + rid,
+              all(rs.part(p)[sr.FIELDS[sr.KEY_PARTS].index("finish")] == want for p in bands))
 
 
 def check_rings(tables, report, tag):

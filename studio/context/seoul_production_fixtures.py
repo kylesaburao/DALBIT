@@ -4,20 +4,36 @@ docs/detail-notes/seoul/production.md, the row schema docs/detail-notes/seoul/ro
 s3's seoul_production.py calls it with its own tables.
 
 API
-    rows(rs, tables) -> {"Rig": Models index, "Sensors": Models index, "PartsByFamily": {family: [parts per unit]}}
+    rows(rs, tables) -> {"Rig": Models index, "Sensors": Models index, "PartsByFamily": {family: [parts per unit]},
+                         "Scale": {binding key: the share of its row's Size a fixture is built at, where under 1}}
         rs a seoul_rows.RowWriter; tables the section's Production tables, read only through the adapter below
-        (Fixtures, Sensors, Monitors, Names, Detail.LaserMinZ, Finish and Spots.Floor). Raises ValueError on a row
-        it can't build (an unknown family, a head or LED bar not at rest straight down, a laser below LaserMinZ, a
-        monitor under the floor, a repeated binding key) or on a model whose own parts (rs.parts_in) pass
-        MODEL_PART_CAP.
+        (Fixtures, Sensors, Monitors, Names, Detail.LaserMinZ, Finish, Spots.Floor and Mounts). Raises ValueError on
+        a row it can't build (an unknown family, a head or LED bar not at rest straight down, a laser below
+        LaserMinZ, a monitor under the floor, a repeated binding key, a mount it has no surface for or can't reach)
+        or on a model whose own parts (rs.parts_in) pass MODEL_PART_CAP.
+    Mounts (in tables): {mount id: surface}, the surface each fixture's Mount offers, built by the caller from what
+        the section builds before the fixtures: {"Kind": MOUNT_UNDERSIDE, "Z": z} (a ring band's underside),
+        {"Kind": MOUNT_BOX, "Corners": the member part's 8 plan corners} (a column, a hanger, a cabinet) or
+        {"Kind": MOUNT_FASCIA, "Centre": (x, y), "R": apothem, "Facet": degrees} (the drum's inner fascia, a
+        regular polygon of vertical facets with vertices every Facet degrees of plan angle from 0 about Centre, each
+        facet's plane Apothem from it).
+    MOUNT_PART[(Names.Family key, mount kind)] -> the part name that meets the mount; mount_gap(row, surface) -> how
+        far a Parts row (decoded) stands from a surface (0 when it touches or overlaps a box); box_of(corners) -> a
+        part's (centre, [(unit axis, half extent)] x 3) from seoul_rows.corners.
 
 What it builds
-- Model RIG_MODEL (atomic), attribute VENUE_ATTR = Names.Venue, tag RIG_TAG; under it one model per fixture Group
+- Model RIG_MODEL (atomic; the Luau constructor gives it the show's venue attribute and rig tag); under it one model
+  per fixture Group
   (named by Names.Group, in GROUP_ORDER, only groups with fixtures); under each, one model per fixture named by its
   BindingKey with FIXTURE_ATTRS. Platform rows (Names.Group.Platform) are s2's geometry and emit nothing.
 - Every part carries Meta: the fixture's SourceObjectId (its Id for a house fixture without one), the family, the
   part's role and the fixture's group. Fixtures are unlocked; lights, beams and emitters are built dark.
-- Head: a clamp to its mount (ring clamp, or a bracket for a pylon head), base, pan bearing; model PAN_MODEL (yoke,
+- Every fixture meets its Mount (MOUNT_PART names the part that does): a hung unit under a ring band reaches its
+  underside (a head's clamp, a ring laser's base, an LED bar's hangers), built at a smaller share of its Size where its
+  model is taller than the room under the band (at least FIT_MIN); a pylon unit carries a wall plate on its column's
+  nearest face and an arm to it; a wash's bracket runs out to the fascia; a haze flange sits on its cabinet; a speaker
+  module's cabinet holds its hanger.
+- Head: a clamp to its ring (or a column bracket for a pylon head), base, pan bearing; model PAN_MODEL (yoke,
   arms, tilt hubs) holding model TILT_MODEL (body, axle, side panels, fins, snout, bezel, lens with "kit:ClubHead" and
   the Core and Glow beams between attachments Origin and End, as Club.headBeams). Pan's and Tilt's PIVOT_ATTR are
   the pan axis (the yoke's top) and the tilt axis (the row's Position). Built at rest straight down; local -Z (the
@@ -30,6 +46,8 @@ What it builds
   "haze" emitter on the outlet.
 - Speaker (line and main array modules): cabinet, grille, waveguide, two rigging plates with bolts, at its own box.
 - Wash: can, back cap, bezel, lens with "kit:ClubPar", a yoke and a bracket back to the drum's inner fascia.
+- Beams take Kit.Detail's transparencies as Club's: a head's Core BEAM_T and Glow BEAM_GLOW_T, a laser's LASER_T.
+  Attachments are in a part's own plan axes (rows.md: ox along sx, oy along sy, oz up).
 - Model SENSORS_MODEL beside the Rig: one model per sensor (housing, lens, a bracket to the rig) and per monitor
   (housing, lens, a mast on a base plate on the floor), each tagged NON_SHOW_TAG; lenses face the floor's centre.
 
@@ -43,9 +61,9 @@ import re
 import seoul_rows as sr
 
 # ---------------------------------------------------------------- names
-# Names the show runtime reads, mirrored here because Python can't require the Luau tables that own them.
-VENUE_ATTR = "ShowVenue"  # VenueNames.Attr.Venue (studio/club/client/VenueNames.luau)
-RIG_TAG = "ShowRig"  # VenueNames.Tag.Rig (studio/club/client/VenueNames.luau)
+# Names the moving-head runtime reads, mirrored here because Python can't require the Luau tables that own them. The
+# show's own names (VenueNames' venue attribute and rig tag) are the Luau constructor's: it applies them to the Rig
+# model the section's Show table names.
 PIVOT_ATTR = "Pivot"  # BuildNames.Motion.Pivot (studio/build/BuildNames.luau)
 PAN_MODEL = "Pan"  # BuildNames' moving-head Pan model (studio/build/BuildNames.luau)
 TILT_MODEL = "Tilt"  # BuildNames' moving-head Tilt model (studio/build/BuildNames.luau)
@@ -71,7 +89,7 @@ META_MONITOR = "monitor"
 
 # Part names, also each part's Meta component.
 PART = dict(
-    CLAMP="Clamp", JAW="ClampJaw", BOLT="Bolt", BRACKET="Bracket", GUSSET="Gusset", BASE="Base", DISPLAY="Display",
+    CLAMP="Clamp", BOLT="Bolt", BRACKET="Bracket", BASE="Base", DISPLAY="Display",
     VENT="Vent", BEARING="PanBearing", YOKE="YokeBar", ARM="YokeArm", HUB="TiltHub", BODY="Head", AXLE="Axle",
     PANEL="SidePanel", FIN="Fin", SNOUT="Snout", BEZEL="Bezel", LENS="Lens", EMITTER="Emitter", HOUSING="Housing",
     CAP="EndCap", HANGER="Hanger", FLANGE="Flange", COLLAR="Collar", NOZZLE="Nozzle", OUTLET="Outlet",
@@ -98,17 +116,14 @@ STRAIGHT_DOWN = -90  # the contract's Tilt for straight down
 VERTICAL = 90  # a cyl's pitch with its axis (local X) up
 DOWN = -90  # a cyl's pitch with its axis down
 ACROSS = 90  # a cyl's yaw added to its frame's to lie along the frame's local y
+AXIS_EPS = 1e-12  # a cross product this short is two parallel axes, no separating axis
 AT_REST_TOL = 1e-6  # degrees: how far a head's or LED bar's Tilt may sit from STRAIGHT_DOWN
 BEAM_EMISSION = 1  # beams emit fully (LightEmission), as Club.headBeams and Club's lasers
 BEAM_SEGMENTS = 1  # straight beams
 
 # Head proportions, fractions of the row's Size (sx along the mount yaw, sy across, sz up), and counts.
 HEAD = dict(
-    CLAMP_H=0.06, CLAMP_L=0.5, CLAMP_W=0.5,  # the ring clamp plate on the base
-    JAW_T=0.05, JAW_H=0.1,  # the clamp's two jaws, up from the plate either side of the ring's flange
-    BOLT_R=0.03, BOLT_L=0.08,  # clamp and bracket bolts
-    BRACKET_T=0.05, BRACKET_H=0.35,  # a pylon head's back plate, up from the base at its back edge
-    GUSSET_T=0.04,
+    CLAMP_H=0.06, CLAMP_L=0.5, CLAMP_W=0.5,  # the ring clamp on the base: its least height, length, width
     BASE_H=0.15, BASE_L=0.7, BASE_W=0.6,
     DISPLAY_W=0.25, DISPLAY_H=0.08, LINE=0.02,  # the base's display and vent, and the side panels' thickness
     BEARING_H=0.06, BEARING_R=0.2,
@@ -143,8 +158,24 @@ SPEAKER = dict(GRILLE_T=0.04, SEAM_W=0.03, WAVEGUIDE_H=0.2, WAVEGUIDE_W=0.8, WAV
 
 # Wash proportions (fractions of Size: sx the can's length along the aim, sy and sz its diameter), the bracket studs.
 WASH = dict(CAN_L=0.7, CAP_L=0.12, CAP_R=0.8, BEZEL_R=0.08, LENS_T=0.06, BEZEL_T=0.06,
-            YOKE_T=0.08, GAP=0.05, HUB_T=0.06, HUB_R=0.25,
-            BRACKET_L=2.0, BRACKET_W=0.3, PLATE_T=0.15, PLATE_S=1.2, BOLT_R=0.08, BOLT_L=0.1)
+            YOKE_T=0.08, GAP=0.05, HUB_T=0.06, HUB_R=0.25)
+
+# A wall bracket (a wash's to the fascia, a pylon unit's to its column), studs: the arm's square section, the wall
+# plate's thickness and side, its two bolts.
+BRACKET = dict(ARM_W=0.3, PLATE_T=0.15, PLATE_S=1.2, BOLT_R=0.08, BOLT_L=0.1)
+
+# Mount surfaces (the Mounts table's kinds) and the fitting rule.
+MOUNT_UNDERSIDE = "underside"
+MOUNT_BOX = "box"
+MOUNT_FASCIA = "fascia"
+FIT_MIN = 0.75  # the least share of its row's Size a hung unit is built at to fit under its band; less raises
+# The part that meets each family's mount, by (Names.Family key, mount kind): the check's reading of "touches".
+MOUNT_PART = {
+    ("Head", MOUNT_UNDERSIDE): PART["CLAMP"], ("Head", MOUNT_BOX): PART["WALL_PLATE"],
+    ("Laser", MOUNT_UNDERSIDE): PART["BASE"], ("Laser", MOUNT_BOX): PART["WALL_PLATE"],
+    ("LedBar", MOUNT_UNDERSIDE): PART["HANGER"], ("Haze", MOUNT_BOX): PART["FLANGE"],
+    ("Speaker", MOUNT_BOX): PART["CABINET"], ("Wash", MOUNT_FASCIA): PART["WALL_PLATE"],
+}
 
 # Sensors and monitors, studs (their rows are points).
 SENSOR = dict(BOX=(1.0, 0.8, 0.8), LENS_R=0.3, LENS_T=0.08, BRACKET=(0.6, 0.6, 0.3))
@@ -155,7 +186,10 @@ MONITOR = dict(BOX=(1.4, 1.0, 1.0), LENS_R=0.3, LENS_T=0.08, MAST_R=0.15, COLLAR
 KIT_LUAU = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "build", "Kit.luau")
 KIT_BEAM_CORE_W = "BEAM_CORE_W"  # Kit.Detail: a head beam's width at the lens over the lens's diameter
 KIT_BEAM_GLOW_W = "BEAM_GLOW_W"  # Kit.Detail: the glow beam's width over the core's
+KIT_BEAM_T = "BEAM_T"  # Kit.Detail: a head beam's core transparency
+KIT_BEAM_GLOW_T = "BEAM_GLOW_T"  # Kit.Detail: its glow's transparency
 KIT_LASER_WIDTH = "LASER_WIDTH"  # Kit.Detail: a laser beam's width
+KIT_LASER_T = "LASER_T"  # Kit.Detail: a laser beam's transparency
 KIT_ANGLE = "Angle"
 KIT_RANGE = "Range"
 KIT_NO_SHADOWS = "Shadows = false"
@@ -192,13 +226,20 @@ GROUP_SKIPPED = "Platform"  # Names.Group's key whose rows s2 builds
 
 
 def _vec(v):
+    """A fixture row's Position or Size: an {x, y, z} dict (the manifest's PlanVec)."""
     return (float(v["x"]), float(v["y"]), float(v["z"]))
 
 
-class _Row:
-    """One fixture row, as the contract's Fixtures list gives it."""
+def _pt(p):
+    """A server-side point (Sensors, Monitors, Spots.Floor.Centre): an (x, y, z) tuple."""
+    x, y, z = p
+    return (float(x), float(y), float(z))
 
-    def __init__(self, f):
+
+class _Row:
+    """One fixture row, as the contract's Fixtures list gives it, with its mount's surface."""
+
+    def __init__(self, f, mounts):
         self.id = f["Id"]
         source = f.get("SourceObjectId")
         self.source = source if source is not None and source != "" else self.id
@@ -211,6 +252,7 @@ class _Row:
         self.size = _vec(f["Size"])
         self.mount = f["Mount"]
         self.key = f["BindingKey"]
+        self.surface = mounts.get(self.mount)
 
 
 class _Point:
@@ -218,24 +260,24 @@ class _Point:
 
     def __init__(self, p):
         self.id = p["Id"]
-        self.position = _vec(p["Position"])
+        self.position = _pt(p["Position"])
 
 
 class _Data:
     def __init__(self, tables, kit):
         self.kit = kit
         names = tables["Names"]
-        self.venue = names["Venue"]
         self.family = {k: names["Family"][k] for k in FAMILY_KEYS}
+        self.family_key = {v: k for k, v in self.family.items()}
         self.group = {k: names["Group"][k] for k in GROUP_ORDER + (GROUP_SKIPPED,)}
-        self.fixtures = [_Row(f) for f in tables["Fixtures"]]
+        self.fixtures = [_Row(f, tables["Mounts"]) for f in tables["Fixtures"]]
         self.sensors = [_Point(p) for p in tables["Sensors"]]
         self.monitors = [_Point(p) for p in tables["Monitors"]]
         self.laser_min_z = float(tables["Detail"]["LaserMinZ"])
         self.finish = {k: tables["Finish"][k] for k in (FINISH_BODY, FINISH_METAL, FINISH_LENS, FINISH_CABLE)}
         floor = tables["Spots"]["Floor"]
         self.floor_z = float(floor["Z"])
-        self.centre = _vec(floor["Centre"])
+        self.centre = _pt(floor["Centre"])
 
 
 # ---------------------------------------------------------------- frames (rows.md "The exact transform")
@@ -281,6 +323,89 @@ def _dir(yaw, elevation):
     return (ce * math.cos(math.radians(yaw)), ce * math.sin(math.radians(yaw)), math.sin(math.radians(elevation)))
 
 
+def _sub(p, q):
+    return (p[0] - q[0], p[1] - q[1], p[2] - q[2])
+
+
+def _dot(p, q):
+    return p[0] * q[0] + p[1] * q[1] + p[2] * q[2]
+
+
+def _along(p, d, k):
+    return (p[0] + k * d[0], p[1] + k * d[1], p[2] + k * d[2])
+
+
+def _unit(v):
+    n = math.sqrt(_dot(v, v))
+    return (v[0] / n, v[1] / n, v[2] / n)
+
+
+def _cross(p, q):
+    return (p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0])
+
+
+# seoul_rows.corners lists a box's corners with local X in the slowest place, local Z (plan-local y) in the fastest:
+# these corner pairs span its three edges.
+EDGE_X, EDGE_UP, EDGE_Y = (0, 4), (0, 2), (0, 1)
+BOX_CORNERS = 8
+
+
+def box_of(corners):
+    """A part's (centre, [(unit axis, half extent)] for local x, up and plan-local y) from its seoul_rows.corners."""
+    n = len(corners)
+    if n != BOX_CORNERS:
+        raise ValueError("seoul_production_fixtures: box_of takes a box's %d corners, got %d" % (BOX_CORNERS, n))
+    centre = tuple(sum(p[i] for p in corners) / n for i in range(3))
+    axes = []
+    for a, b in (EDGE_X, EDGE_UP, EDGE_Y):
+        edge = _sub(corners[b], corners[a])
+        axes.append((_unit(edge), math.sqrt(_dot(edge, edge)) / 2))
+    return centre, axes
+
+
+def _separation(a, b):
+    """The largest gap between two point sets' projections over the separating axes of two boxes: 0 or less when
+    they touch or overlap (the separating-axis test)."""
+    ua = [u for u, _ in box_of(a)[1]]
+    ub = [u for u, _ in box_of(b)[1]]
+    axes = ua + ub + [_cross(p, q) for p in ua for q in ub]
+    gap = -math.inf
+    for axis in axes:
+        if _dot(axis, axis) <= AXIS_EPS:
+            continue
+        pa, pb = [_dot(p, axis) for p in a], [_dot(p, axis) for p in b]
+        gap = max(gap, (max(min(pb) - max(pa), min(pa) - max(pb))) / math.sqrt(_dot(axis, axis)))
+    return gap
+
+
+def _facet_normal(surface, p):
+    """The outward plan normal of the fascia facet that point p faces: the mid-angle of its Facet-degree step."""
+    cx, cy = surface["Centre"]
+    step = surface["Facet"]
+    a = math.degrees(math.atan2(p[1] - cy, p[0] - cx))
+    mid = math.radians((math.floor(a / step) + 0.5) * step)
+    return (math.cos(mid), math.sin(mid))
+
+
+def mount_gap(row, surface):
+    """How far a decoded Parts row stands from a mount surface (the Mounts table's kinds): a box by the separating
+    axes (0 when touching or overlapping), an underside by the row's top against its z, a fascia by the row's
+    outermost reach along the normal of the facet its centre faces against the facet's plane."""
+    pts = sr.corners(row)
+    kind = surface["Kind"]
+    if kind == MOUNT_BOX:
+        return max(0.0, _separation(pts, surface["Corners"]))
+    if kind == MOUNT_UNDERSIDE:
+        return abs(max(p[2] for p in pts) - surface["Z"])
+    if kind == MOUNT_FASCIA:
+        c = box_of(pts)[0]
+        n = _facet_normal(surface, c)
+        cx, cy = surface["Centre"]
+        return abs(max((p[0] - cx) * n[0] + (p[1] - cy) * n[1] for p in pts) - surface["R"])
+    raise ValueError("seoul_production_fixtures: mount kind %r isn't one of %s"
+                     % (kind, (MOUNT_UNDERSIDE, MOUNT_BOX, MOUNT_FASCIA)))
+
+
 def _spread(lo, hi, n):
     """n centres evenly across [lo, hi], inset by half a step (Props.spread)."""
     step = (hi - lo) / n
@@ -293,6 +418,7 @@ class _Unit:
 
     def __init__(self, rs, data, source, group, placement):
         self.rs, self.data, self.source, self.group, self.placement = rs, data, source, group, placement
+        self.scale = 1.0  # the share of its row's Size the unit is built at (a hung unit fitted under its band)
 
     def put(self, shape, role, model, pos, size, angles, finish, flags=""):
         meta = self.rs.meta(self.source, self.group, role, self.placement)
@@ -315,68 +441,122 @@ class _Unit:
         return self.put(sr.SHAPE_CYL, role, model, f.point(a, b, c), (length, 2 * r, 2 * r),
                         (f.yaw + ACROSS, 0.0, 0.0), finish, flags)
 
+    def member(self, role, model, a, b, w, finish, flags=""):
+        """A square bar w across from plan point a to plan point b."""
+        meta = self.rs.meta(self.source, self.group, role, self.placement)
+        p = self.rs.member(a[0], a[1], a[2], b[0], b[1], b[2], w, w, finish=self.data.finish[finish], meta=meta,
+                           flags=flags, model=model)
+        self.rs.name(p, role)
+        return p
+
     def post(self, role, model, f, a, b, c, height, r, finish, flags="", pitch=VERTICAL):
         """A vertical cyl (frame yaw-only), its axis up (or down for a lens: pitch DOWN)."""
         return self.put(sr.SHAPE_CYL, role, model, f.point(a, b, c), (height, 2 * r, 2 * r), (f.yaw, pitch, 0.0),
                         finish, flags)
 
 
-def _bolts(u, model, f, points, length, r):
-    for a, b, c in points:
-        u.post(PART["BOLT"], model, f, a, b, c, length, r, FINISH_CABLE, sr.FLAG_DECOR)
+# ---------------------------------------------------------------- mounts
+def _surface(row, kinds):
+    """The row's mount surface from Mounts, which must be one of kinds."""
+    s = row.surface
+    if s is None:
+        raise ValueError("seoul_production_fixtures: %s's Mount %s has no surface in Mounts" % (row.id, row.mount))
+    if s["Kind"] not in kinds:
+        raise ValueError("seoul_production_fixtures: %s's Mount %s is a %s, not one of %s"
+                         % (row.id, row.mount, s["Kind"], kinds))
+    return s
+
+
+def _fit(row, room, need):
+    """The share of its Size a hung unit is built at so that `need` (its reach above its origin at full size) fits
+    the `room` under its band: 1 when it fits, never under FIT_MIN."""
+    if need <= room:
+        return 1.0
+    k = room / need
+    if k < FIT_MIN:
+        raise ValueError("seoul_production_fixtures: %s needs %.3f under its mount %s and has %.3f (under %.2f of its "
+                         "size)" % (row.id, need, row.mount, room, FIT_MIN))
+    return k
+
+
+def _scaled(size, k):
+    return tuple(k * v for v in size)
+
+
+def _clamp(v, lim):
+    return max(-lim, min(lim, v))
+
+
+def _wall_bracket(u, m, start, surface):
+    """A wall plate on the mount box's face nearest start (its back on the face, kept inside the face's edges), two
+    bolts and an arm from the plate's front to start."""
+    b = BRACKET
+    ps, pt = b["PLATE_S"], b["PLATE_T"]
+    c, axes = box_of(surface["Corners"])
+    up = max(axes, key=lambda a: abs(a[0][2]))
+    flat = [a for a in axes if a is not up]
+    rel = _sub(start, c)
+    sign, face = max(((s, a) for a in flat for s in (-1, 1)), key=lambda f: f[0] * _dot(rel, f[1][0]) - f[1][1])
+    n = tuple(sign * v for v in face[0])
+    if _dot(rel, n) <= face[1]:
+        raise ValueError("seoul_production_fixtures: %s's mount point lies inside its mount" % (u.source,))
+    side = next(a for a in flat if a is not face)
+    q = _along(c, n, face[1])
+    q = _along(q, side[0], _clamp(_dot(rel, side[0]), max(0.0, side[1] - ps / 2)))
+    q = _along(q, up[0], _clamp(_dot(rel, up[0]), max(0.0, up[1] - ps / 2)))
+    g = _Frame(q, math.degrees(math.atan2(n[1], n[0])))
+    u.box(PART["WALL_PLATE"], m, g, pt / 2, 0, 0, (pt, ps, ps), FINISH_METAL)
+    for k in (-1, 1):
+        u.rod(PART["BOLT"], m, g, pt + b["BOLT_L"] / 2, k * ps / 3, 0, b["BOLT_L"], b["BOLT_R"], FINISH_CABLE,
+              sr.FLAG_DECOR)
+    front = g.point(pt, 0, 0)
+    if math.dist(front, start) > 0:
+        u.member(PART["BRACKET"], m, front, start, b["ARM_W"], FINISH_METAL)
 
 
 # ---------------------------------------------------------------- families
-def _head_mount(u, m, f, z_top, sx, sy, sz, pylon):
-    """The clamp above the base (ring) or the bracket behind it (pylon), from the base's top at z_top (frame c)."""
-    h = HEAD
-    if pylon:
-        t, bh = h["BRACKET_T"] * sy, h["BRACKET_H"] * sz
-        back = -h["BASE_W"] * sy / 2 - t / 2
-        u.box(PART["BRACKET"], m, f, 0, back, z_top - h["BASE_H"] * sz / 2 + bh / 2,
-              (h["BASE_L"] * sx, t, h["BASE_H"] * sz + bh), FINISH_METAL)
-        for s in (-1, 1):
-            u.box(PART["GUSSET"], m, f, s * h["BASE_L"] * sx / 4, back + t, z_top + bh / 2,
-                  (h["GUSSET_T"] * sx, t, bh), FINISH_METAL)
-        bolts = [(s * h["BASE_L"] * sx / 3, back - t / 2 - h["BOLT_L"] * sz / 2, z_top + bh * k)
-                 for s in (-1, 1) for k in (0.25, 0.75)]
-        for a, b, c in bolts:
-            u.rod_across(PART["BOLT"], m, f, a, b, c, h["BOLT_L"] * sz, h["BOLT_R"] * sz, FINISH_CABLE,
-                         sr.FLAG_DECOR)
-        return
-    ch = h["CLAMP_H"] * sz
-    u.box(PART["CLAMP"], m, f, 0, 0, z_top + ch / 2, (h["CLAMP_L"] * sx, h["CLAMP_W"] * sy, ch), FINISH_METAL)
-    jt, jh = h["JAW_T"] * sy, h["JAW_H"] * sz
-    for s in (-1, 1):
-        u.box(PART["JAW"], m, f, 0, s * (h["CLAMP_W"] * sy / 2 - jt / 2), z_top + ch + jh / 2,
-              (h["CLAMP_L"] * sx, jt, jh), FINISH_METAL)
-    _bolts(u, m, f, [(s * h["CLAMP_L"] * sx / 3, 0, z_top + ch + h["BOLT_L"] * sz / 2) for s in (-1, 1)],
-           h["BOLT_L"] * sz, h["BOLT_R"] * sz)
-
-
 def _head_beams(rs, lens, lt, lens_r, kit, colour):
     angle, reach, _ = kit["head"]
     origin = rs.attach(lens, ATT_ORIGIN, lt / 2, 0, 0)
     stop = rs.attach(lens, ATT_END, lt / 2 + reach, 0, 0)
     w0 = 2 * lens_r * kit["core_w"]
     w1 = w0 + 2 * reach * math.tan(math.radians(angle) / 2)
-    for scale in (1.0, kit["glow_w"]):  # Core, then Glow (Club.headBeams' order)
-        rs.beam(lens, origin, lens, stop, w0 * scale, w1 * scale, BEAM_EMISSION, BEAM_SEGMENTS, True, False, colour)
+    for scale, t in ((1.0, kit["core_t"]), (kit["glow_w"], kit["glow_t"])):  # Core, then Glow (Club.headBeams')
+        rs.beam(lens, origin, lens, stop, w0 * scale, w1 * scale, BEAM_EMISSION, BEAM_SEGMENTS, True, False, colour,
+                t)
 
 
-def _head(u, m, row, kit, pylon):
+def _head_heights(sx, sy, sz):
+    """A head's heights above its tilt axis: (the yoke's underside, the pan bearing's foot, the base's foot and
+    its top)."""
+    h = HEAD
+    z_arm = h["ARM_H"] * sz - h["ARM_W"] * sy / 2
+    z_pan = z_arm + h["YOKE_T"] * sz
+    z_base = z_pan + h["BEARING_H"] * sz
+    return z_arm, z_pan, z_base, z_base + h["BASE_H"] * sz
+
+
+def _head(u, m, row, kit):
+    """A head; under a ring its clamp rises from the base to the band's underside, on a column a wall bracket."""
     if abs(row.tilt - STRAIGHT_DOWN) > AT_REST_TOL:
         raise ValueError("seoul_production_fixtures: head %s has Tilt %r, not straight down (%d)"
                          % (row.id, row.tilt, STRAIGHT_DOWN))
     rs, h = u.rs, HEAD
-    sx, sy, sz = row.size
+    surface = _surface(row, (MOUNT_UNDERSIDE, MOUNT_BOX))
+    hung = surface["Kind"] == MOUNT_UNDERSIDE
+    room = surface["Z"] - row.position[2] if hung else 0.0
+    if hung:
+        u.scale = _fit(row, room, _head_heights(*row.size)[3] + h["CLAMP_H"] * row.size[2])
+    sx, sy, sz = _scaled(row.size, u.scale)
     f = _Frame(row.position, row.yaw)
     aw, yt = h["ARM_W"] * sy, h["YOKE_T"] * sz
-    z_arm = h["ARM_H"] * sz - aw / 2  # the yoke's underside above the tilt axis
-    z_pan = z_arm + yt
-    z_base = z_pan + h["BEARING_H"] * sz
-    bh = h["BASE_H"] * sz
-    _head_mount(u, m, f, z_base + bh, sx, sy, sz, pylon)
+    z_arm, z_pan, z_base, z_top = _head_heights(sx, sy, sz)
+    bh = z_top - z_base
+    if hung:
+        ch = room - z_top
+        u.box(PART["CLAMP"], m, f, 0, 0, z_top + ch / 2, (h["CLAMP_L"] * sx, h["CLAMP_W"] * sy, ch), FINISH_METAL)
+    else:
+        _wall_bracket(u, m, f.point(0, 0, z_base + bh / 2), surface)
     u.box(PART["BASE"], m, f, 0, 0, z_base + bh / 2, (h["BASE_L"] * sx, h["BASE_W"] * sy, bh), FINISH_BODY)
     line = h["LINE"] * sy
     u.box(PART["DISPLAY"], m, f, 0, h["BASE_W"] * sy / 2 + line / 2, z_base + bh / 2,
@@ -398,7 +578,16 @@ def _head(u, m, row, kit, pylon):
               h["HUB_R"] * sz, FINISH_METAL)
     tilt = rs.model(TILT_MODEL, parent=pan, stream=sr.STREAM_DEFAULT, pivot_attr=PIVOT_ATTR,
                     pivot=[x, y, z, row.yaw, 0, 0])
-    bd, bhh = h["BODY_D"] * sy, h["BODY_H"] * sz
+    _head_body(u, tilt, f, (sx, sy, sz), kit)
+    return [m, pan, tilt]
+
+
+def _head_body(u, tilt, f, size, kit):
+    """The tilting body: the head, its axle, side panels, fins, snout, bezel and lens with its light and beams."""
+    rs, h = u.rs, HEAD
+    sx, sy, sz = size
+    bl, bd, bhh = h["BODY_L"] * sx, h["BODY_D"] * sy, h["BODY_H"] * sz
+    line = h["LINE"] * sy
     u.box(PART["BODY"], tilt, f, 0, 0, 0, (bl, bd, bhh), FINISH_BODY)
     u.rod(PART["AXLE"], tilt, f, 0, 0, 0, bl + 2 * h["GAP"] * sx, h["HUB_R"] * sz / 2, FINISH_METAL)
     for s in (-1, 1):
@@ -416,11 +605,11 @@ def _head(u, m, row, kit, pylon):
     lens = u.post(PART["LENS"], tilt, f, 0, 0, z_nose - lt / 2, lt, lens_r, FINISH_LENS, sr.FLAG_DECOR, pitch=DOWN)
     rs.light(lens, sr.LIGHT_KIT + LIGHT_HEAD, FACE_RIGHT, 0, 0, 0, "", kit["head"][2], False)
     _head_beams(rs, lens, lt, lens_r, kit, u.data.finish[FINISH_LENS])
-    return [m, pan, tilt]
 
 
 def _laser_targets(rs, lens, row, lens_pos, lt, data):
-    """Origin at the lens face and LASER["BEAMS"] targets, each beam clipped at LaserMinZ."""
+    """Origin at the lens face and LASER["BEAMS"] targets, each beam clipped at LaserMinZ. Attachment offsets are in
+    the lens's own plan axes (rows.md): along sx, along sy, up."""
     if row.position[2] < data.laser_min_z:
         raise ValueError("seoul_production_fixtures: laser %s's lens z %r is under LaserMinZ %r"
                          % (row.id, row.position[2], data.laser_min_z))
@@ -436,29 +625,52 @@ def _laser_targets(rs, lens, row, lens_pos, lt, data):
         if d[2] < 0:
             reach = min(reach, (row.position[2] - data.laser_min_z) / -d[2])
         rel = tuple(row.position[k] + reach * d[k] - lens_pos[k] for k in range(3))
-        ox, oy, oz = _to_part(rel, *angles)
-        target = rs.attach(lens, "%s%d" % (ATT_TARGET, i + 1), ox, oy, oz)
+        px, py, pz = _to_part(rel, *angles)  # Roblox part space: X along sx, Y up, Z along sy toward plan -y
+        target = rs.attach(lens, "%s%d" % (ATT_TARGET, i + 1), px, -pz, py)
         rs.beam(lens, origin, lens, target, width, width, BEAM_EMISSION, BEAM_SEGMENTS, True, False,
-                data.finish[FINISH_LENS])
+                data.finish[FINISH_LENS], data.kit["laser_t"])
 
 
-def _laser(u, m, row, hung):
-    rs, l = u.rs, LASER
-    sx, sy, sz = row.size
+def _laser_sizes(size):
+    """A laser's (lens thickness, body length, the arms' least reach from the body's centre, the base's thickness)."""
+    l = LASER
+    sx, _, sz = size
     lt, bl = l["LENS_T"] * sx, l["BODY_L"] * sx
-    f = _Frame(row.position, row.yaw, row.tilt)
-    centre = f.point(-lt - bl / 2, 0, 0)
-    g = _Frame(centre, row.yaw)
-    s = 1 if hung else -1  # the base's side of the tilt axis: below a standing laser, above a hung one
     swing = math.hypot(bl / 2 + lt, sz / 2) + l["GAP"] * sz  # the body clears the base at any tilt
+    return lt, bl, swing, l["BASE_T"] * sz
+
+
+def _laser_centre(row, size):
+    lt, bl, _, _ = _laser_sizes(size)
+    return _Frame(row.position, row.yaw, row.tilt).point(-lt - bl / 2, 0, 0)
+
+
+def _laser(u, m, row):
+    """A laser: hung from a ring with its base on the band's underside, or standing on a column bracket."""
+    rs, l = u.rs, LASER
+    surface = _surface(row, (MOUNT_UNDERSIDE, MOUNT_BOX))
+    hung = surface["Kind"] == MOUNT_UNDERSIDE
+    if hung:
+        _, _, swing, bt = _laser_sizes(row.size)
+        u.scale = _fit(row, surface["Z"] - _laser_centre(row, row.size)[2], swing + bt)
+    size = _scaled(row.size, u.scale)
+    sx, sy, sz = size
+    lt, bl, swing, bt = _laser_sizes(size)
+    f = _Frame(row.position, row.yaw, row.tilt)
+    centre = _laser_centre(row, size)
+    g = _Frame(centre, row.yaw)
+    s = 1 if hung else -1  # the base's side of the tilt axis: above a hung laser, below a standing one
+    arm = surface["Z"] - centre[2] - bt if hung else swing
     yt, gap = l["YOKE_T"] * sy, l["GAP"] * sy
     arm_b = sy / 2 + gap + yt / 2
     for k in (-1, 1):
-        u.box(PART["ARM"], m, g, 0, k * arm_b, s * swing / 2, (l["HUB_R"] * sz * 2, yt, swing), FINISH_BODY)
+        u.box(PART["ARM"], m, g, 0, k * arm_b, s * arm / 2, (l["HUB_R"] * sz * 2, yt, arm), FINISH_BODY)
         u.rod_across(PART["HUB"], m, g, 0, k * (arm_b + yt / 2 + l["HUB_T"] * sy / 2), 0, l["HUB_T"] * sy,
                      l["HUB_R"] * sz, FINISH_METAL)
-    bt = l["BASE_T"] * sz
-    u.box(PART["BASE"], m, g, 0, 0, s * (swing + bt / 2), (l["BASE_L"] * sx, 2 * arm_b + yt, bt), FINISH_BODY)
+    base_c = s * (arm + bt / 2)
+    u.box(PART["BASE"], m, g, 0, 0, base_c, (l["BASE_L"] * sx, 2 * arm_b + yt, bt), FINISH_BODY)
+    if not hung:
+        _wall_bracket(u, m, g.point(0, 0, base_c), surface)
     u.box(PART["EMITTER"], m, f, -lt - bl / 2, 0, 0, (bl, sy, sz), FINISH_BODY)
     for a in _spread(-lt - bl, -lt, l["FINS"]):
         fh = l["FIN_H"] * sz
@@ -470,19 +682,25 @@ def _laser(u, m, row, hung):
 
 
 def _ledbar(u, m, row):
+    """An LED bar; its hangers rise from the housing to the band's underside."""
     if abs(row.tilt - STRAIGHT_DOWN) > AT_REST_TOL:
         raise ValueError("seoul_production_fixtures: LED bar %s has Tilt %r, not straight down (%d)"
                          % (row.id, row.tilt, STRAIGHT_DOWN))
     b = LEDBAR
+    surface = _surface(row, (MOUNT_UNDERSIDE,))
     sx, sy, sz = row.size
+    hh = surface["Z"] - row.position[2] - sz / 2
+    if hh <= 0:
+        raise ValueError("seoul_production_fixtures: LED bar %s's top passes its band's underside %r"
+                         % (row.id, surface["Z"]))
     f = _Frame(row.position, row.yaw)
     cap = b["CAP_L"] * sx
     u.box(PART["HOUSING"], m, f, 0, 0, 0, (sx - 2 * cap, sy, sz), FINISH_BODY)
     grow = 1 + b["CAP_GROW"]
     for s in (-1, 1):
         u.box(PART["CAP"], m, f, s * (sx / 2 - cap / 2), 0, 0, (cap, sy * grow, sz * grow), FINISH_METAL)
-        hl, hh = b["HANGER_L"] * sx, b["HANGER_H"] * sz
-        u.box(PART["HANGER"], m, f, s * b["HANGER_AT"] * sx, 0, sz / 2 + hh / 2, (hl, sy, hh), FINISH_METAL)
+        u.box(PART["HANGER"], m, f, s * b["HANGER_AT"] * sx, 0, sz / 2 + hh / 2, (b["HANGER_L"] * sx, sy, hh),
+              FINISH_METAL)
     lt = b["LENS_T"] * sz
     lens = u.box(PART["LENS"], m, f, 0, 0, -sz / 2 - lt / 2, (sx - 2 * cap, b["LENS_W"] * sy, lt), FINISH_LENS,
                  sr.FLAG_DECOR)
@@ -529,8 +747,20 @@ def _speaker(u, m, row):
     return [m]
 
 
+def _fascia_reach(p0, d, surface):
+    """How far from p0 along the horizontal unit d the plane of the fascia's facet in front of p0 lies."""
+    n = _facet_normal(surface, p0)
+    cx, cy = surface["Centre"]
+    toward = d[0] * n[0] + d[1] * n[1]
+    if toward <= 0:
+        return -math.inf
+    return (surface["R"] - (p0[0] - cx) * n[0] - (p0[1] - cy) * n[1]) / toward
+
+
 def _wash(u, m, row):
-    w = WASH
+    """A wash; its bracket runs out to the fascia, the wall plate's back on it."""
+    w, b = WASH, BRACKET
+    surface = _surface(row, (MOUNT_FASCIA,))
     sx, sy, sz = row.size
     r = min(sy, sz) / 2
     f = _Frame(row.position, row.yaw, row.tilt)
@@ -552,13 +782,18 @@ def _wash(u, m, row):
         u.rod_across(PART["HUB"], m, g, 0, k * (arm_b + yt / 2 + w["HUB_T"] * sy / 2), 0, w["HUB_T"] * sy,
                      w["HUB_R"] * sz, FINISH_METAL)
     u.box(PART["YOKE"], m, g, 0, 0, top + yt / 2, (2 * w["HUB_R"] * sz, 2 * arm_b + yt, yt), FINISH_BODY)
-    bl, bw = w["BRACKET_L"], w["BRACKET_W"]
-    u.box(PART["BRACKET"], m, g, -bl / 2, 0, top + yt / 2, (bl, bw, bw), FINISH_METAL)
-    pt, ps = w["PLATE_T"], w["PLATE_S"]
-    u.box(PART["WALL_PLATE"], m, g, -bl - pt / 2, 0, top + yt / 2, (pt, ps, ps), FINISH_METAL)
+    zb = top + yt / 2
+    p0 = g.point(0, 0, zb)
+    pt, ps = b["PLATE_T"], b["PLATE_S"]
+    bl = _fascia_reach(p0, _sub(g.point(-1, 0, zb), p0), surface) - pt
+    if bl <= 0:
+        raise ValueError("seoul_production_fixtures: wash %s's yoke reaches past its fascia %s" % (row.id, row.mount))
+    bw = b["ARM_W"]
+    u.box(PART["BRACKET"], m, g, -bl / 2, 0, zb, (bl, bw, bw), FINISH_METAL)
+    u.box(PART["WALL_PLATE"], m, g, -bl - pt / 2, 0, zb, (pt, ps, ps), FINISH_METAL)
     for k in (-1, 1):
-        u.put(sr.SHAPE_CYL, PART["BOLT"], m, g.point(-bl + w["BOLT_L"] / 2, k * ps / 3, top + yt / 2),
-              (w["BOLT_L"], 2 * w["BOLT_R"], 2 * w["BOLT_R"]), (row.yaw, 0.0, 0.0), FINISH_CABLE, sr.FLAG_DECOR)
+        u.put(sr.SHAPE_CYL, PART["BOLT"], m, g.point(-bl + b["BOLT_L"] / 2, k * ps / 3, zb),
+              (b["BOLT_L"], 2 * b["BOLT_R"], 2 * b["BOLT_R"]), (row.yaw, 0.0, 0.0), FINISH_CABLE, sr.FLAG_DECOR)
     return [m]
 
 
@@ -601,7 +836,10 @@ def _kit():
     return {
         "core_w": _kit_detail(text, KIT_BEAM_CORE_W),
         "glow_w": _kit_detail(text, KIT_BEAM_GLOW_W),
+        "core_t": _kit_detail(text, KIT_BEAM_T),
+        "glow_t": _kit_detail(text, KIT_BEAM_GLOW_T),
         "laser_w": _kit_detail(text, KIT_LASER_WIDTH),
+        "laser_t": _kit_detail(text, KIT_LASER_T),
         "head": _kit_light(text, LIGHT_HEAD),
         "wash": _kit_light(text, LIGHT_WASH),
         "ledbar": _kit_light(text, LIGHT_LEDBAR),
@@ -609,22 +847,23 @@ def _kit():
 
 
 def _fixture(rs, data, groups, row, kit):
-    fam, grp = data.family, data.group
+    """The fixture's model and parts: (its models, the share of its Size it is built at)."""
+    fam = data.family
     m = rs.model(row.key, parent=groups[row.group], stream=sr.STREAM_DEFAULT, attrs={
         ATTR_ID: row.id, ATTR_FAMILY: row.family, ATTR_GROUP: row.group, ATTR_SECTOR: row.sector})
     u = _Unit(rs, data, row.source, row.family, row.group)
     if row.family == fam["Head"]:
-        return _head(u, m, row, kit, row.group == grp["Pylon"])
+        return _head(u, m, row, kit), u.scale
     if row.family == fam["Laser"]:
-        return _laser(u, m, row, row.group == grp["Ring"])
+        return _laser(u, m, row), u.scale
     if row.family == fam["LedBar"]:
-        return _ledbar(u, m, row)
+        return _ledbar(u, m, row), u.scale
     if row.family == fam["Haze"]:
-        return _haze(u, m, row)
+        return _haze(u, m, row), u.scale
     if row.family == fam["Speaker"]:
-        return _speaker(u, m, row)
+        return _speaker(u, m, row), u.scale
     if row.family == fam["Wash"]:
-        return _wash(u, m, row)
+        return _wash(u, m, row), u.scale
     raise ValueError("seoul_production_fixtures: fixture %s has family %r, which builds outside the rig"
                      % (row.id, row.family))
 
@@ -639,7 +878,7 @@ def _check_cap(rs, models):
 def rows(rs, tables):
     kit = _kit()
     data = _Data(tables, kit)
-    rig = rs.model(RIG_MODEL, attrs={VENUE_ATTR: data.venue}, tags=[RIG_TAG])
+    rig = rs.model(RIG_MODEL)
     built = [r for r in data.fixtures if r.group != data.group[GROUP_SKIPPED]]
     keys = [r.key for r in built]
     if len(set(keys)) != len(keys):
@@ -651,13 +890,16 @@ def rows(rs, tables):
         if any(r.group == name for r in built):
             groups[name] = rs.model(name, parent=rig, stream=sr.STREAM_DEFAULT)
     models = [rig] + list(groups.values())
-    by_family = {}
+    by_family, scale = {}, {}
     for row in built:
         if row.group not in groups:
             raise ValueError("seoul_production_fixtures: fixture %s has group %r, not one of %s"
                              % (row.id, row.group, sorted(groups)))
         before = rs.count()
-        models += _fixture(rs, data, groups, row, kit)
+        built_models, k = _fixture(rs, data, groups, row, kit)
+        models += built_models
+        if k < 1:
+            scale[row.key] = k
         by_family.setdefault(row.family, []).append(rs.count() - before)
     sensors = rs.model(SENSORS_MODEL, stream=sr.STREAM_DEFAULT)
     models.append(sensors)
@@ -669,4 +911,4 @@ def rows(rs, tables):
             by_family.setdefault(group, []).append(rs.count() - before)
             models.append(m)
     _check_cap(rs, models)
-    return {"Rig": rig, "Sensors": sensors, "PartsByFamily": by_family}
+    return {"Rig": rig, "Sensors": sensors, "PartsByFamily": by_family, "Scale": scale}

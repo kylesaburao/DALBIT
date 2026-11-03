@@ -2,7 +2,9 @@
 """Seoul 2100 (brief 42): the production section's checks, s3's.
 
 checks(ctx, tables) -> list of (passed, message): one for one against the archive, the fixture counts, the
-structure's rules (ring sag, ladder pitch, gates, the rig's clearances, the risers) and the spots.
+structure's rules (ring sag, ladder pitch, gates, the rig's clearances, the risers), the spots, and the part rows
+(read back through seoul_rows.reader: the per-model part cap, every archive object's id in Meta, the part total, the
+gates, every light, beam and emitter dark, the fixture models' names and every fixture touching its mount).
 Loaded by seoul_production.py (its checks(ctx, tables) calls this file's), which it loads by path in turn for the
 names it shares: the archive roles, the table names, the sentinels and the geometry helpers.
 """
@@ -20,6 +22,8 @@ SP = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production.py")
                     "KIT_PALETTE_LUAU", "WASH_MOUNT_ID", "ARRIVAL_AZIMUTH", "SECTOR_COUNT", "FIT_TOL",
                     "ANGLE_TOL", "_tables", "_stadium_value", "_placeholders_in_use", "_plinths", "_unit", "_local",
                     "_angle_gap"))
+RW = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_rows.py"), run_name="notmain")
+sr, fx = RW["sr"], RW["fixtures"]
 
 # Brief 42's acceptance counts (answers 22 and 24, the contract's Counts).
 FIXTURE_COUNTS = dict(Head=72, Laser=28, LedBar=24, Haze=8, Speaker=124, Wash=24, Reveal=10)
@@ -28,6 +32,8 @@ GROUP_COUNTS = dict(Head={"pylon": 24, "ring": 48}, Laser={"pylon": 16, "ring": 
 PYLON_COUNTS = dict(Columns=4, Horizontals=44, Diagonals=20, Stiles=2, Rungs=57, Platforms=2, Guards=2, Modules=8)
 TRUSS_COUNTS = dict(Chords=2, Verticals=10, Diagonals=9)
 PA_MODULES = 6
+GATE_COUNT = 8      # one working gate per compound
+MOUNT_TOL = 0.01    # studs: a fixture's mount part this close to its mount's surface touches it
 SOUND_POINT_COUNT = 18
 # Fixture rows that name a member built elsewhere in the table (a haze cabinet, a speaker module): data references,
 # not a second part.
@@ -223,6 +229,108 @@ def _check_spots(ctx, prod):
     return out
 
 
+def _subtrees(models):
+    """{Models index: its top-level ancestor (parent 0)}, and {index: [children]}; a parent precedes its children."""
+    parent = sr.FIELDS[sr.KEY_MODELS].index("parent")
+    top, kids = {}, {}
+    for i, m in enumerate(models, 1):
+        p = m[parent]
+        top[i] = i if p == 0 else top[p]
+        kids.setdefault(p, []).append(i)
+    return top, kids
+
+
+def _under(kids, root):
+    out, todo = set(), [root]
+    while todo:
+        m = todo.pop()
+        out.add(m)
+        todo += kids.get(m, [])
+    return out
+
+
+def _check_parts(ctx, prod, t):
+    P = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
+    models, parts = t[sr.KEY_MODELS], t[sr.KEY_PARTS]
+    per_model = {}
+    for row in parts:
+        per_model[row[P["model"]]] = per_model.get(row[P["model"]], 0) + 1
+    worst = max(per_model.values())
+    out = [(worst <= RW["PART_CAP"], "rows: every model at or under %d parts (the most %d)" % (RW["PART_CAP"], worst))]
+    sources = {t[sr.KEY_META][row[P["meta"]] - 1][0] for row in parts if row[P["meta"]] > 0}
+    roles = PRODUCTION_ROLES + RIGGING_ROLES + EXPERIENCE_ROLES
+    ids = [o["id"] for r in roles for o in ctx.role(r)]
+    missing = [i for i in ids if i not in sources]
+    out.append((not missing, "rows: every archive object of the %d roles (%d) carries its id in Meta%s"
+                % (len(roles), len(ids), ": missing " + ", ".join(missing[:5]) if missing else "")))
+    top, _ = _subtrees(models)
+    compounds = {RW["COMPOUND_NAME"] % c["Index"] for c in prod["Compounds"]}
+    groups = {}
+    for row in parts:
+        m = row[P["model"]]
+        name = models[top[m] - 1][0] if m > 0 else "section"
+        key = "Compounds" if name in compounds else name
+        groups[key] = groups.get(key, 0) + 1
+    total = ", ".join("%s %d" % kv for kv in groups.items())
+    out.append((True, "rows: %d Production parts (%s)" % (len(parts), total)))
+    return out
+
+
+def _check_dark(t):
+    out = []
+    gates = len(t[sr.KEY_GATES])
+    out.append((gates == GATE_COUNT, "rows: %d gates (expected %d)" % (gates, GATE_COUNT)))
+    for key in (sr.KEY_LIGHTS, sr.KEY_BEAMS, sr.KEY_EMITTERS):
+        on = sr.FIELDS[key].index("enabled")
+        lit = sum(1 for row in t[key] if row[on])
+        out.append((lit == 0, "rows: every one of %d %s disabled%s" % (len(t[key]), key, " (%d on)" % lit if lit
+                                                                         else "")))
+    return out
+
+
+def _fixture_models(prod, t):
+    """{fixture model name: Models index}: the models under the Rig's group models."""
+    _, kids = _subtrees(t[sr.KEY_MODELS])
+    rig = prod["Show"]["Rig"]
+    return {t[sr.KEY_MODELS][m - 1][0]: m for g in kids.get(rig, []) for m in kids.get(g, [])}, kids
+
+
+def _check_mounts(ctx, prod, t):
+    P = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
+    surfaces = RW["mount_surfaces"](prod, t, SP["fascia"](ctx))
+    by_name, kids = _fixture_models(prod, t)
+    skipped = prod["Names"]["Group"][fx.GROUP_SKIPPED]
+    built = [f for f in prod["Fixtures"] if f["Group"] != skipped]
+    want = sorted(f["BindingKey"] for f in built)
+    out = [(sorted(by_name) == want, "rows: the fixture models are the %d fixture rows' BindingKeys, one for one"
+            % len(want))]
+    family_key = {v: k for k, v in prod["Names"]["Family"].items()}
+    names = {part: name for part, name in t[sr.KEY_PART_NAMES]}
+    in_model = {}
+    for i, row in enumerate(t[sr.KEY_PARTS], 1):
+        in_model.setdefault(row[P["model"]], []).append(i)
+    worst, bad = {}, []
+    for f in built:
+        surface = surfaces[f["Mount"]]
+        role = fx.MOUNT_PART.get((family_key[f["Family"]], surface["Kind"]))
+        mine = [i for m in _under(kids, by_name.get(f["BindingKey"], -1)) for i in in_model.get(m, [])
+                if names.get(i) == role]
+        gap = max((fx.mount_gap(t[sr.KEY_PARTS][i - 1], surface) for i in mine), default=math.inf)
+        key = "%s %s" % (f["Group"], f["Family"])
+        worst[key] = max(worst.get(key, 0.0), gap)
+        if gap > MOUNT_TOL:
+            bad.append(f["Id"])
+    detail = ", ".join("%s %.4f" % kv for kv in sorted(worst.items()))
+    out.append((not bad, "rows: every fixture's mount part within %.2f of its mount (worst: %s)%s"
+                % (MOUNT_TOL, detail, ": " + ", ".join(bad[:5]) if bad else "")))
+    return out
+
+
+def _check_rows(ctx, prod):
+    t = sr.reader(prod).decoded()
+    return _check_parts(ctx, prod, t) + _check_dark(t) + _check_mounts(ctx, prod, t)
+
+
 def checks(ctx, tables):
     prod = _tables(tables)
     out = []
@@ -230,6 +338,7 @@ def checks(ctx, tables):
     out += _check_fixtures(ctx, prod)
     out += _check_structure(ctx, prod)
     out += _check_spots(ctx, prod)
+    out += _check_rows(ctx, prod)
     missing = sorted({o["material"] for r in PRODUCTION_ROLES + RIGGING_ROLES + EXPERIENCE_ROLES
                       for o in ctx.role(r)} - set(FINISH))
     out.append((not missing, "every archive material has a finish%s" % (": " + ", ".join(missing) if missing else "")))
