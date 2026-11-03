@@ -74,7 +74,6 @@ type SceneId = ShowTypes.SceneId
 type Fixture = ShowTypes.Fixture
 type FixtureIntent = ShowTypes.FixtureIntent
 type ComfortPolicy = ShowTypes.ComfortPolicy
-type Zone = ShowTypes.Zone
 type Reason = ShowTypes.Reason
 type Vec3 = ShowTypes.Vec3
 type Layer = ShowTypes.Layer
@@ -100,14 +99,6 @@ local ShowCore = {}
 
 local function fail<T>(reason: Reason): Outcome<T>
 	return { ok = false, reason = reason }
-end
-
-local function zonesOf(config: ShowConfig): { [string]: Zone }
-	local zones: { [string]: Zone } = {}
-	for _, zone in config.manifest.zones do
-		zones[zone.id] = zone
-	end
-	return zones
 end
 
 local function write(
@@ -249,7 +240,7 @@ function ShowCore.new(config: ShowConfig): Outcome<Show>
 	if not map.ok then
 		return fail(map.reason)
 	end
-	local zones = zonesOf(config)
+	local zones = ShowCompile.zonesOf(config)
 	if not ShowCompile.valid(config, zones) then
 		return fail(REASON.InvalidInput)
 	end
