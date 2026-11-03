@@ -17,6 +17,7 @@ local Transport = require("../../sound/client/Transport")
 local SoundNames = require("../../sound/client/SoundNames")
 local ClubBeat = require("../client/ClubBeat")
 local TrackData = require("../client/Show/TrackData")
+local VenueNames = require("../client/VenueNames")
 
 local CL = Kit.ClubLife
 local SECONDS_A_MINUTE = 60 -- a BPM's minute
@@ -28,7 +29,7 @@ local DOWNBEAT = 1.85 -- the tests' first cue
 local passed, failed = 0, {}
 
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok: boolean, err: unknown = pcall(fn)
 	if ok then
 		passed += 1
 		print("PASS  " .. name)
@@ -187,6 +188,7 @@ end)
 
 test("grids: off, no key or no Track give nil (no Track warned once); on, each track's beats at its bpm", function()
 	local source = ClubBeat.new({
+		venue = VenueNames.Default,
 		tracks = TrackData,
 		tempo = if CL.Tempo ~= nil then CL.Tempo else {},
 		beatsPerBar = CL.BarBeats,
@@ -252,6 +254,7 @@ end)
 test("grids: a key with no Track is warned once and not asked again", function()
 	local asked, warned = 0, 0
 	local source: ClubBeat.Source = {
+		venue = VenueNames.Default,
 		track = function(_self: ClubBeat.Source, _key: string?): (ClubBeat.Track?, string?)
 			asked += 1
 			return nil, ClubBeat.Reason.NoData
