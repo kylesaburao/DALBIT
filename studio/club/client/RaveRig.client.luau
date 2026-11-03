@@ -130,9 +130,12 @@ local function warnOnce(key: string, message: string)
 	end
 end
 
+-- the names the registry resolves a rig's venue by: VenueNames' own, in VenueRigs.Names' shape
+local rigNames: VenueRigs.Names =
+	table.freeze({ Attr = table.freeze({ Venue = VenueNames.Attr.Venue }), Default = VenueNames.Default })
 local registry = VenueRigs.registry({
 	venues = Kit.ShowVenues,
-	names = VenueNames,
+	names = rigNames,
 	start = function(rig: Model, venue: Venue): Session
 		local reason = VenueRigs.idle(venue, ClubRave.SHOW_SWITCHES)
 		if reason ~= nil then
