@@ -8,10 +8,15 @@
 --     concerns; the scenes playable leaves out are warned once in one line, and Kit spec rows that name nothing fail
 --     with Reason.InvalidInput, warned once
 --     deps.tracks is the logged analyses by track key (Show/TrackData); a track it holds uses that analysis, any other
---     track the interim one
+--     track the interim one (config), warned once per track key when it first compiles, naming the key (brief 41 item
+--     18: a listed track with no data plays BASELINE, never an error)
 --   EclipseShow.Source.TrackData, EclipseShow.Source.Interim: a track's analysis source (TrackSource)
 --   EclipseShow.sourceOf(tracks, trackKey) -> TrackSource
 --     TrackData when tracks holds the key, else Interim
+--   EclipseShow.withhold(tracks, value) -> ({ [string]: TrackAnalysis }, string?)
+--     the analyses a Play check runs on (EclipseShowNames.Attr.NoData, read once by RaveRigCones): for a string value
+--     tracks holds, a copy of tracks without that key and a warning line naming it; for a value tracks doesn't hold,
+--     tracks itself and a warning line saying so; for nil, tracks itself and no line
 --   EclipseShow.sceneId(value) -> SceneId?
 --     value when it is one of Show/ShowNames.SceneId's values (a forced scene, Kit.ClubLife.Show.ForceScene), else nil
 --   EclipseShow.setOf(kit, trackKey) -> SetKind
@@ -29,8 +34,10 @@
 --     BASELINE's scan as config writes it (below): RaveShow reads its VIP heads' alternates and weight from it
 --   EclipseShow.config(manifest, kit, tracks, trackKey, duration?, baseline, warn) -> Outcome<ShowConfig>
 --     one track's config: its analysis, tracks[trackKey] when present (its length the analysis's own duration, the
---     duration argument unused), else the interim one (EclipseAnalysis.fromCues with the track's Kit.ClubLife.Tempo
---     and Kit.ClubLife.Cues and duration, nil read as 0; the cue entries it can't read warned once), the seed
+--     duration argument unused), else the interim one, EclipseAnalysis.steady: a beat grid at the track's
+--     Kit.ClubLife.Tempo, or with none the club set's nominal tempo (Kit.Detail.WASH_BPM), over duration (nil read as
+--     0), under one section at the default energy (Kit.ClubLife.Show.Energy.Main); its cue map is the lasers' and
+--     halo's alone (warn is unused, kept for callers), the seed
 --     KeyedRandom.hash of the track key, the scenes playable gives with their Fits and specs (EclipseShow.specs), the
 --     track's set (setOf), so the core's scene rule picks each phrase's scene; a track on the interim analysis plays
 --     BASELINE alone (I08: its energy is not measured), BASELINE's scan over the pit from Kit.Detail
@@ -40,7 +47,7 @@
 --     ledge zone (EclipseManifest.vipZoneId), ORBIT and HAMMER's own parameters over the pit from Kit.ClubLife.Show
 --     (HAMMER's mirror plane the pit's middle line along its length, its normal the shorter half extent's axis, the
 --     pairing's tolerances from metres to studs), CalmShare, HardMax and the planner's policy (Planner).
---     A track whose analysis has no beat grid (no tempo, or a tempo or duration that isn't positive) is refused with
+--     A track whose analysis has no beat grid (a tempo or duration that isn't positive and finite) is refused with
 --     the analysis's reason, as ShowCore refuses it; an unknown scene name or spec row is InvalidInput.
 --   adapter:prepare(trackKey, duration?) -> Outcome<Show>
 --     compiles the track's Show and caches it with its intents table, as its first step would; the caller runs it
@@ -120,8 +127,12 @@ local NONE: { FixtureIntent } = table.freeze({})
 local NO_FIT = "no fit in Kit.ClubLife.Show.Fits"
 local NO_FAMILY = "no pattern family registered in Show/Scenes"
 local NO_SPEC = "no spec in Kit.ClubLife.Show.Specs"
+-- the warnings of a track with no logged analysis, and of withhold's attribute value
+local NO_DATA = " has no Show/TrackData analysis; its heads play BASELINE alone at the default energy"
+local WITHHELD = " is withheld from Show/TrackData by the test attribute "
+local NOT_LOGGED = " names no Show/TrackData track, so nothing is withheld: the test attribute "
 
--- a track's analysis source: the logged analysis (Show/TrackData) or the interim one from its cue map
+-- a track's analysis source: the logged analysis (Show/TrackData) or the interim one (EclipseAnalysis.steady)
 export type TrackSource = "trackData" | "interim"
 local SOURCE: { TrackData: TrackSource, Interim: TrackSource } = table.freeze({
 	TrackData = "trackData" :: TrackSource,
@@ -180,10 +191,11 @@ export type ShowKit = {
 	ForceScene: string,
 }
 
--- the Kit values the adapter reads: BASELINE's scan's in Detail, each track's tempo and cue map, the rave's bar,
--- phrase and ramp lengths, Show's, and the hard set's tracks (Sound.Party.Eclipse)
+-- the Kit values the adapter reads: BASELINE's scan's and the club set's nominal tempo in Detail, each track's tempo
+-- and cue map, the rave's bar, phrase and ramp lengths, Show's, and the hard set's tracks (Sound.Party.Eclipse)
 export type KitInput = {
 	Detail: {
+		WASH_BPM: number,
 		HEAD_SCAN_PERIOD: number,
 		HEAD_SCAN_RATIO: number,
 		HEAD_SPREAD_MIN: number,
@@ -257,6 +269,22 @@ end
 
 function EclipseShow.sourceOf(tracks: { [string]: TrackAnalysis }, trackKey: string): TrackSource
 	return if tracks[trackKey] ~= nil then SOURCE.TrackData else SOURCE.Interim
+end
+
+function EclipseShow.withhold(
+	tracks: { [string]: TrackAnalysis },
+	value: unknown
+): ({ [string]: TrackAnalysis }, string?)
+	if value == nil then
+		return tracks, nil
+	end
+	local key = tostring(value)
+	if type(value) ~= "string" or tracks[key] == nil then
+		return tracks, MODULE .. ": " .. key .. NOT_LOGGED .. Names.Attr.NoData
+	end
+	local copy = table.clone(tracks)
+	copy[key] = nil
+	return table.freeze(copy), MODULE .. ": " .. key .. WITHHELD .. Names.Attr.NoData
 end
 
 function EclipseShow.setOf(kit: KitInput, trackKey: string): SetKind
@@ -432,16 +460,12 @@ local function hammerOf(show: ShowKit, pit: Zone): ShowTypes.HammerParams
 	}
 end
 
--- the interim analysis from the track's tempo and cue map, its unreadable cue entries warned
-local function interimOf(
-	kit: KitInput,
-	trackKey: string,
-	duration: number,
-	warn: (message: string) -> ()
-): TrackAnalysis
+-- the interim analysis: a beat grid at the track's tempo, else the club set's nominal tempo, at the default energy
+local function interimOf(kit: KitInput, trackKey: string, duration: number): TrackAnalysis
 	local life, show = kit.ClubLife, kit.ClubLife.Show
 	local rave = life.Rave
-	local analysis, bad = EclipseAnalysis.fromCues(trackKey, life.Tempo[trackKey], life.Cues[trackKey], duration, {
+	local tempo = life.Tempo[trackKey]
+	return EclipseAnalysis.steady(trackKey, if tempo ~= nil then tempo else kit.Detail.WASH_BPM, duration, {
 		barBeats = rave.BarBeats,
 		phraseBeats = rave.PhraseBeats,
 		rampBeats = rave.RampBeats,
@@ -449,10 +473,6 @@ local function interimOf(
 		confidence = show.CueConfidence,
 		revision = show.AnalysisRevision,
 	})
-	if #bad > 0 then
-		warn(MODULE .. ": " .. trackKey .. "'s cue map has entries it can't read: " .. table.concat(bad, ", "))
-	end
-	return analysis
 end
 
 function EclipseShow.config(
@@ -462,13 +482,11 @@ function EclipseShow.config(
 	trackKey: string,
 	duration: number?,
 	baseline: BaselineSource,
-	warn: (message: string) -> ()
+	_warn: (message: string) -> ()
 ): Outcome<ShowConfig>
 	local show = kit.ClubLife.Show
 	local logged = tracks[trackKey]
-	local analysis = if logged ~= nil
-		then logged
-		else interimOf(kit, trackKey, if duration ~= nil then duration else 0, warn)
+	local analysis = if logged ~= nil then logged else interimOf(kit, trackKey, if duration ~= nil then duration else 0)
 	if not BeatMap.fromAnalysis(analysis).ok then
 		return fail(if analysis.reason ~= nil then analysis.reason else ShowNames.Reason.InvalidInput)
 	end
@@ -479,7 +497,7 @@ function EclipseShow.config(
 	if pit == nil or specs == nil or fits == nil or playable == nil then
 		return fail(ShowNames.Reason.InvalidInput)
 	end
-	-- a track with no logged analysis plays BASELINE alone: its interim energy is a guess, and an unknown stays calm
+	-- a track with no logged analysis plays BASELINE alone: its energy isn't measured (I08)
 	local scenes: { SceneId } = if logged ~= nil then playable else { SCENE.Baseline }
 	local orbit = show.Orbit
 	return {
@@ -607,6 +625,8 @@ function EclipseShow.new(deps: Deps): Outcome<Adapter>
 	local cache: { [string]: Entry } = {}
 	-- the (track, forced scene) pairs whose show doesn't list the scene, warned once each
 	local unlisted: { [string]: { [SceneId]: boolean } } = {}
+	-- the tracks with no logged analysis, warned once each
+	local unlogged: { [string]: boolean } = {}
 
 	-- the track's cached entry, compiled when missing or (interim) its duration changed; nil while an interim track's
 	-- length isn't known
@@ -619,6 +639,10 @@ function EclipseShow.new(deps: Deps): Outcome<Adapter>
 		end
 		if length == nil or not (length > 0) then
 			return nil
+		end
+		if logged == nil and unlogged[trackKey] == nil then
+			unlogged[trackKey] = true
+			deps.warn(MODULE .. ": " .. trackKey .. NO_DATA)
 		end
 		local made = compile(deps, manifest, trackKey, length)
 		cache[trackKey] = made
