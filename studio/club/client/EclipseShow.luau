@@ -18,7 +18,8 @@
 --     KeyedRandom.hash of the
 --     track key, the scenes Kit.ClubLife.Show.Scenes names (ShowNames.SceneId field names) with their Fits, BASELINE's
 --     scan over the pit from Kit.Detail (HEAD_SCAN_PERIOD, HEAD_SCAN_RATIO, HEAD_SPREAD_MIN, HEAD_SPEED_MIN,
---     MOTION_SMOOTH, HEAD_VIP_PERIOD) and Kit.ClubLife.Show (AlternateDuty, AlternateBlend, LimitSpread), each VIP-tagged head
+--     MOTION_SMOOTH, HEAD_VIP_PERIOD) and Kit.ClubLife.Show (AlternateDuty, AlternateBlend, LimitSpread), its speed
+--     share scaled by 1 / Kit.ClubLife.Rave.Cones.MomentSpeed (BaselineScan.speedScale), each VIP-tagged head
 --     alternating with its ledge zone (EclipseManifest.vipZoneId), ORBIT and HAMMER over the pit from
 --     Kit.ClubLife.Show (HAMMER's mirror plane the pit's middle line along its length), CalmShare, HardMax and the
 --     planner's policy (Planner).
@@ -130,7 +131,7 @@ export type KitInput = {
 	ClubLife: {
 		Tempo: { [string]: number },
 		Cues: { [string]: string },
-		Rave: { BarBeats: number, PhraseBeats: number, RampBeats: number },
+		Rave: { BarBeats: number, PhraseBeats: number, RampBeats: number, Cones: { MomentSpeed: number } },
 		Show: ShowKit,
 	},
 }
@@ -242,6 +243,8 @@ local function baselineScan(kit: KitInput, manifest: ManifestT): ShowTypes.Basel
 		alternateDuty = show.AlternateDuty,
 		alternateBlend = show.AlternateBlend,
 		limitSpread = show.LimitSpread,
+		-- the manifest's caps are the moments' (MomentSpeed times ClubRig's own): BASELINE's share is of ClubRig's
+		speedScale = 1 / kit.ClubLife.Rave.Cones.MomentSpeed,
 	}
 end
 
