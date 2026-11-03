@@ -25,8 +25,8 @@ None set. Ask the user.
   seoul-s3-looks (the hanmadang entry must land with Kit.ShowVenues). b3-42 (lifts, sound zone, CityLights, STAFF
   rows, FALL_Z, Kit) is held for Seoul's MOONLIGHT turn.
 - **Rojo (all connected, moves by the four checks):** 34872 MOONLIGHT main + auto-pull; 34874 TestPlace (b1, 9dce09b1,
-  next move = b1-41-cand); 34873 TestPlace2 (b3, 23f8246b, the logging place); 34875 TestPlace3 (handed to d2 by the user's ask 2026-11-03, e0ea379d, d2's only now);
-  34876 TestPlace4 (b4, 006b9152); d2's only: 34877 TestPlace5 (s1, 81f6bd4a: seoul towers iteration 1 + s1 SeoulShow), 34878 TestPlace6 (s4, 5a91395b = b1a3e0fb + b3's 61e52998),
+  next move = b1-41-cand); 34873 TestPlace2 (handed to d2 at the user's ask 2026-11-03, 23f8246b, HttpEnabled read false; the logging exception does not pass with it); 34875 TestPlace3 (handed to d2 by the user's ask 2026-11-03, e0ea379d, d2's only now);
+  34876 TestPlace4 (handed to d2 at the user's ask 2026-11-03, 006b9152); d2's only: 34877 TestPlace5 (s1, 81f6bd4a: seoul towers iteration 1 + s1 SeoulShow), 34878 TestPlace6 (s4, 5a91395b = b1a3e0fb + b3's 61e52998),
   34879 TestPlace7 (s2, c335db96; worktree ../k-bbq-roblox-testplace7 made this session, placeId 111075347620240).
 - **Builders (message by id):**
   - b1 `a389c446c53e42e2f` (third b1, took over from b1.md at cfa05c57 after the second passed 400k; the old b1's implementers a6d2f054 (cand) and abf1e549 (full) report to it): b1-41-cand (room 666a94e1, nodata, wire-throw, forced scene reaching the room 1728bcfd) is
