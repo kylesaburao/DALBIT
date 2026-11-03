@@ -12,11 +12,14 @@
 --       -- npc (spawned, not yet in the world) set in on a clear row point, facing into the club, once no player sees
 --       -- it there; false, and the body destroyed and dropped from the books, when back() turns true first (it is
 --       -- no longer wanted)
+--   ClubLifeExit.walkOut(S, npc, back) -> Vector3
+--       -- npc (standing, off its spot) out on the navmesh to a row point clear as it sets off (with none clear, the
+--       -- point its place in S.npcs picks, so leavers still spread), set onto a clear one only when truly stuck and
+--       -- back() is still false (the reason warned): the row point it ends on
 --   ClubLifeExit.leave(S, npc, back) -> boolean
---       -- npc off its seat and spot and out on the navmesh to a row point clear as it sets off (with none clear, the
---       -- point its place in S.npcs picks, so leavers still spread), set onto a clear one only when truly stuck (the
---       -- reason warned), then removed once no player sees it there: true once removed; false when back() turns true
---       -- before that (wanted again: it stands where it is, for its loop to take it back in)
+--       -- npc off its seat and spot and out by walkOut, then removed once no player sees it there: true once removed;
+--       -- false when back() turns true before that (wanted again: it stands where it is, for its loop to take it back
+--       -- in)
 --   ClubLifeExit.remove(S, npc)        -- npc out of the books (its claims, S.npcs, ClubDance's dancers, its cast slot in
 --                                      -- S.castBodies) and destroyed
 -- Mirror of studio/club/ClubLifeExit.luau in the project folder.
@@ -26,7 +29,7 @@ local Spots = require("./ClubLifeSpots")
 local Sight = require("./ClubLifeSight")
 local FrontRow = require("./ClubLifeFrontRow")
 
-local Kit, Plan, NpcBody, NpcWalk, Claims = D.Kit, D.Plan, D.NpcBody, D.NpcWalk, D.Claims
+local Kit, NpcBody, NpcWalk, Claims = D.Kit, D.NpcBody, D.NpcWalk, D.Claims
 local C = Kit.ClubLife
 -- the B2B route a body walks out along: its first side's (both start at the lift front)
 local ROUTE_SIDE = 1
@@ -39,14 +42,14 @@ function ClubLifeExit.front(S: S): Vector3
 	return S.geo.routeFeet(S.geo.route(ROUTE_SIDE)[1])
 end
 
--- the world direction along the lower service lift's door line (the door rect ClubLifeGeo's liftFront stands off)
-local function doorLine(): Vector3
-	local along = FrontRow.axis({ Plan.SVC_DOOR_LOWER[1], Plan.CORE[4], Plan.SVC_DOOR_LOWER[2], Plan.CORE[4] })
-	return Kit.world(along[1], along[2], 0) - Kit.world(0, 0, 0)
+-- the world direction along the lower service lift's door line (S.geo.liftDoor, the rect liftFront stands off)
+local function doorLine(S: S): Vector3
+	local along = FrontRow.axis(S.geo.liftDoor)
+	return S.geo.worldDir(along)
 end
 
 function ClubLifeExit.row(S: S): { Vector3 }
-	local front, along = ClubLifeExit.front(S), doorLine()
+	local front, along = ClubLifeExit.front(S), doorLine(S)
 	local out: { Vector3 } = {}
 	for _, d in FrontRow.offsets(C.LiftFront.Points, C.LiftFront.Step) do
 		table.insert(out, front + along * d)
@@ -120,12 +123,7 @@ local function leaveGoal(S: S, npc: State.Npc): Vector3
 	return row[((if k ~= nil then k else 1) - 1) % #row + 1]
 end
 
-function ClubLifeExit.leave(S: S, npc: State.Npc, back: () -> boolean): boolean
-	if npc.humanoid.SeatPart ~= nil then
-		Spots.standUp(npc)
-	end
-	Spots.release(npc)
-	NpcBody.setAction(npc, nil)
+function ClubLifeExit.walkOut(S: S, npc: State.Npc, back: () -> boolean): Vector3
 	local feet = leaveGoal(S, npc)
 	local ok, why = NpcWalk.walkTo(npc, feet, C.SpotReach)
 	if not ok and not back() then
@@ -142,6 +140,16 @@ function ClubLifeExit.leave(S: S, npc: State.Npc, back: () -> boolean): boolean
 		)
 		NpcWalk.setOnto(npc, feet)
 	end
+	return feet
+end
+
+function ClubLifeExit.leave(S: S, npc: State.Npc, back: () -> boolean): boolean
+	if npc.humanoid.SeatPart ~= nil then
+		Spots.standUp(npc)
+	end
+	Spots.release(npc)
+	NpcBody.setAction(npc, nil)
+	local feet = ClubLifeExit.walkOut(S, npc, back)
 	while not back() and npc.model.Parent ~= nil and not Sight.unseen(S, feet) do
 		task.wait(C.Tick)
 	end
