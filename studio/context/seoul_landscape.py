@@ -8,8 +8,6 @@ API
     tables(ctx, district) -> dict     the Site's tables: the encoded part rows (docs/detail-notes/seoul/rows.md, written
                                       through ctx.rows()), plus Pieces, PieceKinds and Lowest
     checks(ctx, tables, district) -> list of (passed, message)   (seoul_landscape_checks)
-    plate_openings(ctx, district) -> [{x0, y0, x1, y1, name}]    the stair openings into the ground in the service
-                                      heads (the section protocol's plate_openings; s5 builds the stairs below)
     stand_in() -> dict                the stand-in district values (until the district side's real ones arrive)
     python3 studio/context/seoul_landscape.py    runs both on the stand-in and prints PASS/FAIL lines, the counts and
                                                  ALL PASS or FAILED (exit 1 on a FAIL)
@@ -348,6 +346,7 @@ def footpaths(s, o):
     P1, P2, pd = D["primary"], D["path"], D["pad"]
     south_walk = min(y for _, y in s.legs) + s.reach
     path(o, "south", (s.cx, s.cy - R), (s.cx, south_walk + JOINT), P1, "primary")
+    north(s, o, 2 * s.cy - south_walk)
     west = [a[0] for a, b in zip(s.legs, s.legs[1:]) if a[0] == b[0] and a[0] < s.cx - R]
     xw = (max(west) + s.reach + JOINT) if west else s.bounds[0] + JOINT
     xl = xw + D["link_in"]
@@ -370,6 +369,26 @@ def footpaths(s, o):
     fx0 = min(p[0] for p in needle)
     tx = min(max((yx0 + yx1) / 2, fx0 + P2 / 2), yx1 - P2 / 2)   # on the yard's edge, in line with NEEDLE's face
     tower_link(s, o, "yard_needle", tx, yy1 + JOINT, needle, upper=False)
+
+
+def north(s, o, yn):
+    """The grounds north of the axis, as the south's: a primary path north from the plaza to a promenade at yn (the
+    service road's walk mirrored about the axis), running from over SKY GATE's north-east side to over NEEDLE, with a
+    path down to each tower's walk on that side. Junctions under dark-stone pads."""
+    R = D["plaza_r"] + JOINT
+    P1, P2, pd = D["primary"], D["path"], D["pad"]
+    north_side = [f for f in s.foundations if poly_center(f)[1] > s.cy]
+    sky = min(north_side, key=lambda f: poly_center(f)[0])
+    needle = max(s.foundations, key=lambda f: poly_center(f)[0])
+    top = max(sky, key=lambda p: p[1])
+    xw = top[0] + D["link"] / 4                       # over SKY GATE's north-east face, clear of its top corner
+    xe = poly_center(needle)[0]
+    path(o, "north", (s.cx, s.cy + R), (s.cx, yn - P1 / 2), P1, "primary")
+    path(o, "promenade", (xw - P2 / 2 - pd, yn), (xe + P2 / 2 + pd, yn), P1, "primary")
+    for x in (xw, s.cx, xe):
+        pad(o, x, yn, P1 + 2 * pd, P1 + 2 * pd, 0, "promenade")
+    tower_link(s, o, "promenade_skygate", xw, yn, sky, upper=True)
+    tower_link(s, o, "promenade_needle", xe, yn, needle, upper=True)
 
 
 def yard(s, o):
@@ -430,13 +449,15 @@ def booth(o, cx, cy):
 
 
 def service_heads(s, o):
-    """The two service entrance heads: east of the yard (its own stair opening, a path from the yard to its door), and
-    north-east over s5's service stair between NEEDLE and SKY GATE (its door onto the plaza)."""
-    head, ne = s.heads
-    x0, y0, x1, y1 = head["box"]
-    pavilion(o, head["name"], (x0 + x1) / 2, (y0 + y1) / 2)
-    path(o, "head_yard", (s.yard[2] + JOINT, (y0 + y1) / 2), (x0 - JOINT, (y0 + y1) / 2), D["path"], "path")
-    pavilion_over(o, ne)
+    """The service entrance heads, each a pavilion over one of s5's stairs (district heads), its door on the west: one
+    standing east of the yard gets a path from the yard to its door; the north-east one opens onto the plaza."""
+    yx0, yy0, yx1, yy1 = s.yard
+    for head in s.heads:
+        pavilion_over(o, head)
+        x0, y0, x1, y1 = head["box"]
+        cy = (head["opening"][1] + head["opening"][3]) / 2
+        if x0 > yx1 and yy0 < cy < yy1:
+            path(o, f"{head['name']} path", (yx1 + JOINT, cy), (x0 - JOINT, cy), D["path"], "path")
 
 
 def walls_round(o, box, opening, sides, h, meta):
@@ -465,7 +486,7 @@ def head_top(o, name, box, opening, door, h, sides, meta):
     """A head's roof with brass lines along its long edges, its door (one bronze leaf hinged at its south jamb,
     swinging out west; any player opens it), the lit sign over the door (서비스 출입구 over SERVICE ENTRANCE: dark
     letters on glowing plates) and a glowing ceiling panel with its light over the opening. The roof overhangs the
-    walled sides (0 west, 1 south, 2 east, 3 north) by a wall's thickness and stops at the others."""
+    sides (0 west, 1 south, 2 east, 3 north) in `sides` by a wall's thickness and stops at the others."""
     x0, y0, x1, y1 = box
     roof, t = D["roof"], D["wall"]
     over = [t if k in sides else 0.0 for k in range(4)]
@@ -496,12 +517,12 @@ def head_top(o, name, box, opening, door, h, sides, meta):
 
 
 def pavilion_over(o, head):
-    """The north-east head: a dark-stone pavilion over s5's service stair (s5 builds the stair in its opening), walls
-    on the sides no other owner closes, its door on the west onto the plaza."""
+    """A service head: a dark-stone pavilion over s5's stair (s5 builds the stair in its opening), walls on the sides
+    no other owner closes, its door on the west."""
     meta = house_meta(o, "service_head", head["name"])
-    h = D["pavilion"][2]
+    h = D["pavilion_h"]
     door = walls_round(o, head["box"], head["opening"], head["walls"], h, meta)
-    head_top(o, head["name"], head["box"], head["opening"], door, h, head["walls"], meta)
+    head_top(o, head["name"], head["box"], head["opening"], door, h, head["eaves"], meta)
 
 
 def frames(s, o):
@@ -512,9 +533,8 @@ def frames(s, o):
     meta = house_meta(o, "kerb", "site")
     f = D["frame"]
     jobs = [(S5 + "ramp", s.ramp, (0, 2, 3), True)]
-    jobs += [(S5 + n, b, (0, 1, 2, 3), False) for b, n in s.shafts if n != s.d["head_over"]]
-    jobs += [(h["name"], h["box"], (0, 1, 2, 3) if h["opening"] is None else tuple(h["walls"]), False)
-             for h in s.heads]
+    jobs += [(S5 + n, b, (0, 1, 2, 3), False) for b, n in s.shafts if n not in s.d["heads"]]
+    jobs += [(h["name"], h["box"], tuple(h["walls"]), False) for h in s.heads]
     for name, (x0, y0, x1, y1), sides, railed in jobs:
         g = JOINT
         strips = {0: (x0 - f, y0 - f, x0 - g, y1 + f), 2: (x1 + g, y0 - f, x1 + f, y1 + f),
@@ -575,32 +595,6 @@ def rail(o, r, side, meta):
     for d in frange(-half + pr, half - pr, D["rail_step"]):
         x, y = (cx + d, cy) if along_x else (cx, cy + d)
         o.box((x, y, pr / 2, pr / 2, 0), L(L_FRAME), rh - pr, F_BRONZE, "Kerbs", meta)
-
-
-def pavilion(o, name, cx, cy):
-    """The yard's service head: a dark-stone pavilion (walls all round, the door on the west), inside it the stair
-    opening at the back (a PlateOpening; s5 builds the stair below) with a brass rail along its long sides and the
-    floor round it; the roof, door, sign and light as head_top's."""
-    meta = house_meta(o, "service_head", name)
-    w, dpt, h = D["pavilion"]
-    t = D["wall"]
-    ow, ol = D["opening"]
-    box = (cx - dpt / 2, cy - w / 2, cx + dpt / 2, cy + w / 2)
-    inner = (box[0] + t, box[1] + t, box[2] - t, box[3] - t)
-    ox1 = inner[2] - JOINT
-    ox0, oy0, oy1 = ox1 - ol, cy - ow / 2, cy + ow / 2
-    o.openings.append((ox0, oy0, ox1, oy1, name))
-    for r in (((inner[0] + ox0) / 2, cy, (ox0 - inner[0]) / 2, (inner[3] - inner[1]) / 2, 0),
-              ((ox0 + ox1) / 2, (inner[1] + oy0) / 2, ol / 2, (oy0 - inner[1]) / 2, 0),
-              ((ox0 + ox1) / 2, (oy1 + inner[3]) / 2, ol / 2, (inner[3] - oy1) / 2, 0)):
-        o.box(r, ROAD_Z, 0, F_SLAB, "Service", meta, surface=SURF_PAVE, base=True)
-    door = walls_round(o, box, inner, (0, 1, 2, 3), h, meta)
-    head_top(o, name, box, (ox0, oy0, ox1, oy1), door, h, (0, 1, 2, 3), meta)
-    rh, pr = D["rail_h"], D["post"]
-    for y in (oy0 - pr, oy1 + pr):
-        o.box(((ox0 + ox1) / 2, y, ol / 2, pr / 2, 0), rh - pr, rh, F_BRASS, "Service", meta)
-        for x in (ox0, ox1):
-            o.box((x, y, pr / 2, pr / 2, 0), 0, rh - pr, F_BRONZE, "Service", meta)
 
 
 def lawn_keep_out(s):
@@ -749,13 +743,6 @@ def lowest(t):
 def tables(ctx, district):
     """The Site's tables (module docstring)."""
     return generate(ctx, district)[0]
-
-
-def plate_openings(ctx, district):
-    """The stair openings into the ground in the service heads: [{x0, y0, x1, y1, name}] (the section protocol's
-    plate_openings; seoul_site's plate_openings(ctx) passes its district values)."""
-    _, _, o = generate(ctx, district)
-    return [dict(x0=a, y0=b, x1=c, y1=d, name=n) for a, b, c, d, n in o.openings]
 
 
 def checks(ctx, t, district):

@@ -112,7 +112,6 @@ def check_coverage(s, o, t):
     lies under a top (within hole_tol: a joint), in an opening, or inside another owner's outline or the drum."""
     tops = Index([r for r, _ in o.surfaces], 16)
     owners = [p for _, p in s.owners()]
-    openings = [op[:4] for op in o.openings]
     tol = D["hole_tol"]
     x0, y0, x1, y1 = s.bounds
     holes = []
@@ -120,7 +119,7 @@ def check_coverage(s, o, t):
     def test(p):
         if math.dist(p, (s.cx, s.cy)) < s.drum + tol or tops.covered(p, tol):
             return
-        if any(b[0] - tol <= p[0] <= b[2] + tol and b[1] - tol <= p[1] <= b[3] + tol for b in openings + s.head_boxes):
+        if any(b[0] - tol <= p[0] <= b[2] + tol and b[1] - tol <= p[1] <= b[3] + tol for b in s.head_boxes):
             return
         if any(dist_pt_poly(p, poly) <= tol for poly in owners):
             return
@@ -207,7 +206,7 @@ def check_walk(s, o):
     missed = [name for name, p in targets
               if not any((cell(p)[0] + a, cell(p)[1] + b) in seen for a in (-1, 0, 1) for b in (-1, 0, 1))]
     out = [(not missed, f"walkable over paving from the entry plaza to {len(targets) - len(missed)} of {len(targets)} "
-                        f"targets (12 exits, each tower's 4 sides, the yard, 2 service heads, the doors of s5's heads)"
+                        f"targets (12 exits, each tower's 4 sides, the yard, the service heads, the doors of s5's heads)"
             + (f"; missed {missed}" if missed else ""))]
     for box, name, face in s.doors:   # a primary route's width paved before each door
         w = D["primary"]
@@ -223,8 +222,8 @@ def check_frames(s, o):
     """The ramp's trench kerbed on both long sides and its north end, each of s5's openings (but the one the north-east
     head stands over) kerbed all round, each head kerbed on its walled sides."""
     want = [(S5 + "ramp", side) for side in (0, 2, 3)]
-    want += [(S5 + n, side) for _, n in s.shafts if n != s.d["head_over"] for side in range(4)]
-    want += [(h["name"], side) for h in s.heads for side in (range(4) if h["opening"] is None else h["walls"])]
+    want += [(S5 + n, side) for _, n in s.shafts if n not in s.d["heads"] for side in range(4)]
+    want += [(h["name"], side) for h in s.heads for side in h["walls"]]
     have = {(n, side) for n, side, _ in o.frames}
     boxes = {S5 + "ramp": s.ramp, **{S5 + n: b for b, n in s.shafts}, **{h["name"]: h["box"] for h in s.heads}}
     owners = [p for _, p in s.owners()]
@@ -236,7 +235,8 @@ def check_frames(s, o):
         return any(in_poly(p, q) for q in owners)
     inner = [w for w in want if w not in have and inside(*w)]
     missed = [w for w in want if w not in have and w not in inner]
-    return [(not missed, f"kerbs round the ramp's trench, s5's {len(s.shafts) - 1} openings and the 2 heads "
+    return [(not missed, f"kerbs round the ramp's trench, s5's {len(s.shafts) - len(s.heads)} openings and the "
+                         f"{len(s.heads)} heads "
                          f"({len(want) - len(inner)} sides; {len(inner)} more lie inside another owner: {inner})"
              + (f"; missing {missed}" if missed else ""))]
 

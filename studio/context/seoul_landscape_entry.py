@@ -155,21 +155,18 @@ def wordmark(s, o, x0):
 
 
 TOTEM_LINES = (("한마당", "CONVERGENCE", ""), ("바늘", "NEEDLE", "needle"), ("바람", "GUST", "gust"),
-               ("하늘문", "SKY GATE", "skyGate"))   # Korean, English, the landmark its arrow points at
+               ("하늘문", "SKY GATE", "skyGate"))   # Korean, English, the landmark the name stands for
 
 
-ARROWS = ((0, "↑"), (90, "←"), (-90, "→"), (180, "↓"))   # ahead, left, right, behind
-
-
-def arrow(bearing, view):
-    rel = (bearing - view + 540) % 360 - 180
-    return min(ARROWS, key=lambda a: abs((rel - a[0] + 540) % 360 - 180))[1]
+def relative(bearing, view):
+    """A bearing's angle to a reader looking along view (degrees, in (-180, 180]: positive to the left)."""
+    return (bearing - view + 540) % 360 - 180
 
 
 def totem(s, o, x0):
     """A dark-stone stele on a base with a brass cap on the entry plaza's south walk, its west face to arrivals and its
-    east face to leavers: on each, 한마당 / CONVERGENCE and the three towers' names, each in two rows (Korean over
-    English, the arrow after the English), as lettered plates down the face."""
+    east face to leavers: on each, 한마당 / CONVERGENCE, then the three towers' names in the order they stand from the
+    reader's left to right, each name in two rows (Korean over English), as lettered plates down the face."""
     meta = house_meta(o, "entry_totem", "entry")
     w, dpt, h, base, cap = D["totem"]
     cx, cy = x0 + GRID + dpt / 2 + base, s.d["boulevard"][0] + s.walk_w / 2
@@ -180,10 +177,12 @@ def totem(s, o, x0):
     sh, gap, t = D["sign_h"], D["sign_gap"], D["sign_t"]
     for side, face, view in ((-1, FACE_LEFT, 0), (1, FACE_RIGHT, 180)):
         z = h - cap - gap
-        for kr, en, mark in TOTEM_LINES:
-            if mark:
-                tx, ty = marks[mark]
-                en = f"{en} {arrow(math.degrees(math.atan2(ty - cy, tx - cx)), view)}"
+
+        def left_first(line, view=view):
+            tx, ty = marks[line[2]]
+            return -relative(math.degrees(math.atan2(ty - cy, tx - cx)), view)
+        lines = [TOTEM_LINES[0]] + sorted(TOTEM_LINES[1:], key=left_first)
+        for kr, en, _ in lines:
             for text in (kr, en):
                 plate = o.box((cx + side * (dpt / 2 + t / 2), cy, t / 2, w / 2 - gap, 0), z - sh, z, F_DARK, "Entry",
                               meta)

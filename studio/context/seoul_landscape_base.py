@@ -12,7 +12,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the site's sibling modules
-from seoul_landscape_geom import MIN_PIECE, box_poly, ccw, clip_all, cut_round, grow_box, overlap  # noqa: E402
+from seoul_landscape_geom import MIN_PIECE, box_poly, ccw, clip_all, cut_round, edges, grow_box, overlap  # noqa: E402
 
 SP = runpy.run_path(str(HERE / "seoul_plan.py"), run_name="notmain")     # the plan core (ctx, CHUNK, the landmarks)
 ROWS = SP["ROWS"]                                                       # seoul_rows (the shared row writer)
@@ -106,10 +106,9 @@ D = dict(
     yard_panel=20,        # the yard's concrete pour panels
     mark=0.5, mark_in=2, bay=14, bay_d=40, bays=3,   # yard markings: line width, inset, truck bays
     booth=(8, 8, 9, 1),   # the guard booth: width, depth, height, base
-    pavilion=(14, 32, 14),   # a service head: width across its door, depth, height
-    wall=1, roof=1, door=6, opening=(8, 20),   # its walls, roof, door width and the stair opening
-    head_gap=8,           # a service head stands this far east of the yard
-    rail_h=3.5, post=0.3,   # the rail round the stair opening
+    pavilion_h=14,        # a service head's walls' height
+    wall=1, roof=1, door=6,   # its walls, roof and door width
+    rail_h=3.5, post=0.3,   # the ramp's guard rail: its height and a post's side
     totem=(3, 1, 12, 0.6, 0.4),   # the wayfinding totem: width, depth, height, base, cap
     sign_h=0.8, sign_t=0.1, sign_gap=0.3,   # a lettered plate's height, its proud depth, the gap between rows
     glyph=1.25, stroke=0.75,   # the wordmark inlay: a glyph unit and its stroke width
@@ -170,24 +169,26 @@ class Site:
         self.district_boxes = [self.boulevard, *self.roads, self.slot]
         # s5's: the truck ramp's open trench (from the road's end north) and the openings it builds heads on
         self.ramp = tuple(district["ramp"])
-        self.shafts = [((o["x0"], o["y0"], o["x1"], o["y1"]), o["name"]) for o in district["openings"]]
-        # the openings whose head has a door onto the site: (box, name, the face it opens to: W, S, E or N)
-        self.doors = [((o["x0"], o["y0"], o["x1"], o["y1"]), o["name"], o["door"]) for o in district["openings"]
-                      if o.get("door")]
-        t, (w, dpt, _) = D["wall"], D["pavilion"]
-        # the yard's service head east of the yard (its own stair opening), and the north-east one over s5's service
-        # stair (district head_over): walls round the opening on each side no other owner closes
-        hx, ym = self.yard[2] + D["head_gap"] + dpt / 2, (self.yard[1] + self.yard[3]) / 2
-        self.heads = [dict(name="head1", box=(hx - dpt / 2, ym - w / 2, hx + dpt / 2, ym + w / 2), opening=None)]
-        over = next(b for b, n in self.shafts if n == district["head_over"])
-        sides = [k for k in range(4) if not self.closed(over, k)]
-        grow = [t if k in sides else 0.0 for k in range(4)]   # west, south, east, north
-        box = (over[0] - grow[0], over[1] - grow[1], over[2] + grow[2], over[3] + grow[3])
-        # the walls stop a joint short of an owner that closes a side (s5's opening may touch it)
-        cut = clip_all(((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, (box[2] - box[0]) / 2, (box[3] - box[1]) / 2, 0),
-                       self.galleries + self.foundations + self.columns, JOINT)
-        box = (cut[0] - cut[2], cut[1] - cut[3], cut[0] + cut[2], cut[1] + cut[3])
-        self.heads.append(dict(name="head2", box=box, opening=over, walls=sides))
+        # s5's openings on the site (one inside the drum or another owner's outline isn't the site's)
+        on_site = [o for o in district["openings"] if self.on_site(((o["x0"] + o["x1"]) / 2, (o["y0"] + o["y1"]) / 2))]
+        self.shafts = [((o["x0"], o["y0"], o["x1"], o["y1"]), o["name"]) for o in on_site]
+        # the openings whose head (s5's) has a door onto the site: (box, name, the face it opens to: W, S, E or N)
+        self.doors = [((o["x0"], o["y0"], o["x1"], o["y1"]), o["name"], o["door"]) for o in on_site if o.get("door")]
+        # the service heads over s5's stairs (district heads): walls round each opening on the sides no other owner
+        # closes, stopping a joint short of one that does (s5's opening may touch it)
+        t = D["wall"]
+        self.heads = []
+        for name in district["heads"]:
+            over = next(b for b, n in self.shafts if n == name)
+            sides = [k for k in range(4) if not self.closed(over, k)]
+            grow = [t if k in sides else 0.0 for k in range(4)]   # west, south, east, north
+            box = (over[0] - grow[0], over[1] - grow[1], over[2] + grow[2], over[3] + grow[3])
+            cut = clip_all(((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, (box[2] - box[0]) / 2,
+                            (box[3] - box[1]) / 2, 0), self.galleries + self.foundations + self.columns, JOINT)
+            box = (cut[0] - cut[2], cut[1] - cut[3], cut[0] + cut[2], cut[1] + cut[3])
+            # the roof overhangs a walled side by a wall's thickness where no owner stands that near
+            eaves = [k for k in sides if not self.closed(box, k)]
+            self.heads.append(dict(name=name, box=box, opening=over, walls=sides, eaves=eaves))
         self.head_boxes = [h["box"] for h in self.heads]
         # what my surfaces keep off besides the owners: the ramp's long trench (cut straight along) and the small
         # boxes, s5's openings and the heads (carved round)
@@ -195,6 +196,13 @@ class Site:
         self.small_blocks = [box_poly(grow_box(b, JOINT)) for b in [b for b, _ in self.shafts] + self.head_boxes]
         self.blocks = self.long_blocks + self.small_blocks
         self.block_boxes = [self.ramp] + [b for b, _ in self.shafts] + self.head_boxes
+
+    def on_site(self, p):
+        """Whether plan point p lies on the site: outside the drum and every other owner's outline."""
+        if math.dist(p, (self.cx, self.cy)) < self.drum:
+            return False
+        polys = self.galleries + self.foundations + self.columns + [box_poly(b) for b in self.district_boxes]
+        return not any(all(n[0] * p[0] + n[1] * p[1] <= c for n, c in edges(ccw(q))) for q in polys)
 
     def closed(self, box, side):
         """Whether another owner's outline (a gallery, foundation or column) closes side (0 west, 1 south, 2 east,
@@ -240,7 +248,6 @@ class Out:
         self.surfaces = []    # (rect, family): every walkable or planted top
         self.bases = []       # rects of the solid pieces that close the site from below (beds, lawn, solid overlays)
         self.pieces = []
-        self.openings = []    # (x0, y0, x1, y1, name)
         self.paths = []       # (name, width, class, a, b, top)
         self.blocks = []      # polygons a path is cut round (Site.blocks)
         self.frames = []      # (owner name, side, rect): the kerbs round the ramp, s5's openings and the heads
@@ -329,10 +336,9 @@ def stand_in():
         plate_cuts=[(1450, -450, 1950, 50)],
         ramp=(1998, -489.6, 2022, -297.6),
         openings=[dict(x0=1991.7, y0=-245.3, x1=2025.7, y1=-230.3, name="GoodsLiftPlaza", door="E"),
-                  dict(x0=2011.5, y0=-171.7, x1=2044.5, y1=-149.7, name="service_stair_ne"),
-                  dict(x0=1547.1, y0=-514.8, x1=1571.1, y1=-495.8, name="service_lift_b"),
-                  dict(x0=1547.1, y0=95.8, x1=1571.1, y1=114.8, name="service_lift_c")],
-        head_over="service_stair_ne",
+                  dict(x0=2011.5, y0=-170.6, x1=2044.5, y1=-148.6, name="North-east service stair"),
+                  dict(x0=2138.0, y0=-538.6, x1=2158.0, y1=-530.6, name="Yard service stair")],
+        heads=["North-east service stair", "Yard service stair"],
     )
 
 
