@@ -22,7 +22,7 @@ None set. Ask the user.
   put new scenes live. Everything merges together after the user's yes.
 - **Rojo (all connected):** 34872 MOONLIGHT (main, auto-pull on); 34874 TestPlace (b1, at 9dce09b1); 34873 TestPlace2
   (b2, 4d3013da); 34875 TestPlace3 (b3, e0ea379d); 34876 TestPlace4 (b4, 0213d974); 34877 TestPlace5 and 34878
-  TestPlace6 (d2's only, d1810dcc and 1738abb5). TestPlace6's worktree and untracked testplace.project.json were made
+  TestPlace6 (d2's only, d1810dcc and 1738abb5); 34879 TestPlace7 (d2's only, its s2 the stadium shell, 4ff44f6a, connected 2026-11-02). TestPlace6's worktree and untracked testplace.project.json were made
   this session.
 - **Builders (agent ids; message by id, names don't resolve):**
   - b1 `a9d018a2706ba73dc` (took over from the old b1 `ad2c467fe777dabc2`, whose hand-off is on main at 1fcbcf1c):
