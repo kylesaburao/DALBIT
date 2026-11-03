@@ -1989,7 +1989,8 @@ local function world(opts)
 	local rig = new("Model", "Rig", new("Folder", "Eclipse", building))
 	local headsFolder = new("Folder", "Heads", rig)
 	-- with opts.floods, Kit's floods alone (the last heads by number, so here every one), each lit and showing its
-	-- beams as built, and the DJ front light
+	-- beams as built (their attachments at the lens, as a head's, so with Kit's cones on they run as heads), and the
+	-- DJ front light
 	if opts.floods then
 		for i = 1, CLIENT.RaveCone_Floods do
 			local pan = new("Model", "Pan", new("Model", "Head_" .. i, headsFolder))
@@ -1998,8 +1999,8 @@ local function world(opts)
 			data[tilt].attrs.Pivot = cframe(v3(4 * i, 13, 0))
 			local lens = new("Part", "Lens", tilt, { CFrame = cframe(v3(4 * i, 12, 0)), Transparency = 0 })
 			new("SpotLight", "SpotLight", lens, { Enabled = true, Brightness = 3 })
-			new("Attachment", "Origin", lens)
-			new("Attachment", "End", lens)
+			new("Attachment", "Origin", lens, { Position = v3(0, 0, 0) })
+			new("Attachment", "End", lens, { Position = v3(0, 0, 0) })
 			new("Beam", "Core", lens, { Enabled = true })
 			new("Beam", "Glow", lens, { Enabled = true })
 		end
