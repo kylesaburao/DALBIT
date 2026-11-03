@@ -44,55 +44,28 @@ local Comfort = require("./Comfort")
 local Compositor = require("./Compositor")
 local Energy = require("./Energy")
 local Manifest = require("./Manifest")
-local ScenePlan = require("./ScenePlan")
 local BaselineScan = require("./BaselineScan")
 local Orbit = require("./Orbit")
 local Hammer = require("./Hammer")
-local Patterns = require("./Patterns")
+local Envelopes = require("./Envelopes")
+local ShowCompile = require("./ShowCompile")
 local Vec = require("./Vec")
 
 type ShowConfig = ShowTypes.ShowConfig
 type Show = ShowTypes.Show
-type ShowScore = ShowTypes.ShowScore
-type ScoreCue = ShowTypes.ScoreCue
+type SceneId = ShowTypes.SceneId
 type Fixture = ShowTypes.Fixture
 type FixtureIntent = ShowTypes.FixtureIntent
 type ComfortPolicy = ShowTypes.ComfortPolicy
-type RestPose = ShowTypes.RestPose
 type Zone = ShowTypes.Zone
 type Reason = ShowTypes.Reason
 type Vec3 = ShowTypes.Vec3
 type Layer = ShowTypes.Layer
 type Outcome<T> = ShowTypes.Outcome<T>
 type BeatMap = BeatMap.BeatMap
-type EnergyTrack = Energy.EnergyTrack
-type ScanFixture = BaselineScan.ScanFixture
-type OrbitFixture = Orbit.OrbitFixture
-type HammerGroups = Hammer.HammerGroups
-type HammerPlan = Hammer.HammerPlan
-type PairGroup = Patterns.PairGroup
-
--- one fixture's compiled constants; scan and orbit are nil without Aim (orbit also when no cue plays ORBIT)
-type FixturePlan = {
-	fixture: Fixture,
-	aims: boolean,
-	scan: ScanFixture?,
-	orbit: OrbitFixture?,
-	group: PairGroup,
-}
-
--- one cue's compiled data: its orbit direction and, for HAMMER, its plans at full motion and at the calm share
-type CuePlan = { cue: ScoreCue, direction: number, full: HammerPlan?, calm: HammerPlan? }
-
--- everything an evaluator reads, compiled once
-type Compiled = {
-	config: ShowConfig,
-	map: BeatMap,
-	energy: EnergyTrack,
-	fixtures: { FixturePlan },
-	cues: { CuePlan },
-	starts: { number },
-}
+type Compiled = ShowCompile.Compiled
+type CuePlan = ShowCompile.CuePlan
+type FixturePlan = ShowCompile.FixturePlan
 
 local REASON = ShowNames.Reason
 local SCENE = ShowNames.SceneId
@@ -101,31 +74,13 @@ local INTENSITY_MAX = 1
 local DARK = 0
 -- no compositor layers: the core is the channel's one writer
 local NO_LAYERS: { Layer } = table.freeze({})
--- full motion, the calm share's upper bound: comfort never speeds up
+-- full motion: comfort never speeds up
 local FULL_MOTION = 1
--- the neutral optical direction (ShowTypes: pan 0, tilt 0 is the mount's -Z), the rest of a fixture without limits
-local NEUTRAL: RestPose = table.freeze({ pan = 0, tilt = 0 })
 
 local ShowCore = {}
 
 local function fail<T>(reason: Reason): Outcome<T>
 	return { ok = false, reason = reason }
-end
-
-local function aims(f: Fixture): boolean
-	return f.limits ~= nil and table.find(f.capabilities, ShowNames.Capability.Aim) ~= nil
-end
-
--- the pose a stateless aim stays nearest: the fixture's rest, else the middle of its limits
-local function restOf(f: Fixture): RestPose
-	local rest, limits = f.rest, f.limits
-	if rest ~= nil then
-		return rest
-	end
-	if limits == nil then
-		return NEUTRAL
-	end
-	return { pan = (limits.panMin + limits.panMax) / 2, tilt = (limits.tiltMin + limits.tiltMax) / 2 }
 end
 
 local function zonesOf(config: ShowConfig): { [string]: Zone }
@@ -134,92 +89,6 @@ local function zonesOf(config: ShowConfig): { [string]: Zone }
 		zones[zone.id] = zone
 	end
 	return zones
-end
-
-local function configValid(config: ShowConfig, zones: { [string]: Zone }): boolean
-	local seed, calm, hardMax = config.seed, config.calmShare, config.hardMax
-	if not (Vec.finite(seed) and seed == math.floor(seed)) then
-		return false
-	end
-	if not (calm > 0 and calm <= FULL_MOTION) or not (Vec.finite(hardMax) and hardMax >= 0) then
-		return false
-	end
-	if not BaselineScan.valid(config.baselineScan, zones) then
-		return false
-	end
-	for _, scene in config.scenes do
-		if scene == SCENE.Orbit and not Orbit.valid(config.orbit, zones) then
-			return false
-		elseif scene == SCENE.Hammer and not Hammer.valid(config.hammer, zones) then
-			return false
-		end
-	end
-	return true
-end
-
-local function plays(score: ShowScore, scene: string): boolean
-	for _, cue in score.cues do
-		if cue.sceneId == scene then
-			return true
-		end
-	end
-	return false
-end
-
-local function shortestBeat(map: BeatMap): number
-	local shortest = math.huge
-	for i = 2, #map.times do
-		shortest = math.min(shortest, map.times[i] - map.times[i - 1])
-	end
-	return shortest
-end
-
-local function fixturePlans(
-	config: ShowConfig,
-	zones: { [string]: Zone },
-	score: ShowScore,
-	map: BeatMap,
-	groups: HammerGroups
-): ({ FixturePlan }, { RestPose })
-	local orbitZone = if plays(score, SCENE.Orbit) then zones[config.orbit.zoneId] else nil
-	local beat = shortestBeat(map)
-	local plans: { FixturePlan }, rests: { RestPose } = {}, {}
-	for i, f in config.manifest.fixtures do
-		local rest = restOf(f)
-		local aiming = aims(f)
-		local group: PairGroup? = groups.group[f.id]
-		rests[i] = rest
-		plans[i] = table.freeze({
-			fixture = f,
-			aims = aiming,
-			scan = if aiming then BaselineScan.prepare(f, rest, config.baselineScan, zones) else nil,
-			orbit = if aiming and orbitZone ~= nil then Orbit.prepare(f, rest, config.orbit, orbitZone, beat) else nil,
-			group = if group ~= nil then group else Patterns.PairGroup.A,
-		})
-	end
-	return table.freeze(plans), rests
-end
-
-local function cuePlans(
-	config: ShowConfig,
-	zones: { [string]: Zone },
-	score: ShowScore,
-	map: BeatMap,
-	groups: HammerGroups,
-	rests: { RestPose }
-): { CuePlan }
-	local plans: { CuePlan } = {}
-	local fixtures = config.manifest.fixtures
-	for i, cue in score.cues do
-		local full: HammerPlan?, calm: HammerPlan? = nil, nil
-		if cue.sceneId == SCENE.Hammer then
-			local zone = zones[config.hammer.zoneId]
-			full = Hammer.compile(fixtures, rests, groups, config.hammer, zone, map, cue, FULL_MOTION)
-			calm = Hammer.compile(fixtures, rests, groups, config.hammer, zone, map, cue, config.calmShare)
-		end
-		plans[i] = table.freeze({ cue = cue, direction = Orbit.direction(cue.variationKey), full = full, calm = calm })
-	end
-	return table.freeze(plans)
 end
 
 -- the seconds of the beat map segment holding beat
@@ -273,6 +142,12 @@ local function aimOf(
 	if not plan.aims then
 		return nil, nil, nil, REASON.MissingCapability
 	end
+	local spec = if cue ~= nil then cue.spec else nil
+	if spec ~= nil then
+		local compiled = if motion < FULL_MOTION then spec.calm else spec.full
+		local pan, tilt, speed, reason = compiled.aim(i, songTime, beat, motion)
+		return pan, tilt, speed, if reason ~= nil then reason else spec.reason
+	end
 	local orbit = plan.orbit
 	if cue ~= nil and cue.cue.sceneId == SCENE.Orbit and orbit ~= nil then
 		return Orbit.aim(orbit, c.config.orbit, cue.cue.startBeat, cue.direction, beat, motion)
@@ -291,8 +166,21 @@ local function aimOf(
 end
 
 -- one fixture's light under the cue's scene: (intensity, colour)
-local function lightOf(c: Compiled, plan: FixturePlan, cue: CuePlan?, songTime: number, beat: number, every: number?)
+local function lightOf(
+	c: Compiled,
+	i: number,
+	plan: FixturePlan,
+	cue: CuePlan?,
+	songTime: number,
+	beat: number,
+	every: number?
+)
 	local config = c.config
+	local spec = if cue ~= nil then cue.spec else nil
+	if spec ~= nil then
+		local light = if spec.lit[i] then Envelopes.light(spec.envelope, spec.slots[i], beat, every) else DARK
+		return light, nil :: Vec3?
+	end
 	if cue ~= nil and cue.cue.sceneId == SCENE.Orbit then
 		return Orbit.light(config.orbit, cue.cue.startBeat, beat), nil :: Vec3?
 	end
@@ -303,6 +191,21 @@ local function lightOf(c: Compiled, plan: FixturePlan, cue: CuePlan?, songTime: 
 	return source.intensity, source.color
 end
 
+-- the frame's pulse subdivision for the cue's scene: a spec's envelope, HAMMER's pairs, else none
+local function everyOf(c: Compiled, cue: CuePlan?, beat: number, comfort: ComfortPolicy): number?
+	if cue == nil then
+		return nil
+	end
+	local spec = cue.spec
+	if spec ~= nil then
+		return Envelopes.every(spec.envelope.spec, beatSeconds(c.map, beat), comfort)
+	end
+	if cue.cue.sceneId == SCENE.Hammer then
+		return Hammer.every(c.config.hammer, beatSeconds(c.map, beat), comfort)
+	end
+	return nil
+end
+
 local function darkAll(c: Compiled, out: { FixtureIntent }): number
 	for i, plan in c.fixtures do
 		write(intentAt(out, i, plan.fixture), nil, nil, nil, DARK, nil, REASON.InvalidInput)
@@ -310,59 +213,53 @@ local function darkAll(c: Compiled, out: { FixtureIntent }): number
 	return #c.fixtures
 end
 
+-- every fixture's intent under cue (nil: BASELINE) at songTime and its beat
+local function frame(
+	c: Compiled,
+	cue: CuePlan?,
+	songTime: number,
+	beat: number,
+	comfort: ComfortPolicy,
+	out: { FixtureIntent }
+): number
+	local config = c.config
+	local motion = Comfort.motionScale(comfort, config.calmShare)
+	local energy = Energy.smoothed(c.energy, songTime, config.baselineScan.energySmooth)
+	local every = everyOf(c, cue, beat, comfort)
+	for i, plan in c.fixtures do
+		local pan: number?, tilt: number?, speed: number?, reason: Reason? =
+			aimOf(c, i, plan, cue, songTime, beat, energy, motion)
+		local light, color = lightOf(c, i, plan, cue, songTime, beat, every)
+		if not (Vec.finite(light) and light >= 0) then
+			light, reason = DARK, REASON.InvalidInput
+		end
+		local intensity = Compositor.composeScalar(light, NO_LAYERS, config.hardMax, INTENSITY_MAX)
+		write(intentAt(out, i, plan.fixture), pan, tilt, speed, intensity, color, reason)
+	end
+	return #c.fixtures
+end
+
 local function evaluator(c: Compiled): (number, ComfortPolicy, { FixtureIntent }) -> number
-	local config, map = c.config, c.map
 	return function(songTime: number, comfort: ComfortPolicy, out: { FixtureIntent }): number
-		local beat = BeatMap.beatAt(map, songTime)
+		local beat = BeatMap.beatAt(c.map, songTime)
 		if beat == nil then
 			return darkAll(c, out)
 		end
-		local motion = Comfort.motionScale(comfort, config.calmShare)
-		local energy = Energy.smoothed(c.energy, songTime, config.baselineScan.energySmooth)
 		local k = BeatMap.bisectRight(c.starts, beat)
 		local cue = if k > 0 and beat < c.cues[k].cue.endBeat then c.cues[k] else nil
-		local hammering = cue ~= nil and cue.cue.sceneId == SCENE.Hammer
-		local every = if hammering then Hammer.every(config.hammer, beatSeconds(map, beat), comfort) else nil
-		for i, plan in c.fixtures do
-			local pan: number?, tilt: number?, speed: number?, reason: Reason? =
-				aimOf(c, i, plan, cue, songTime, beat, energy, motion)
-			local light, color = lightOf(c, plan, cue, songTime, beat, every)
-			if not (Vec.finite(light) and light >= 0) then
-				light, reason = DARK, REASON.InvalidInput
-			end
-			local intensity = Compositor.composeScalar(light, NO_LAYERS, config.hardMax, INTENSITY_MAX)
-			write(intentAt(out, i, plan.fixture), pan, tilt, speed, intensity, color, reason)
-		end
-		return #c.fixtures
+		return frame(c, cue, songTime, beat, comfort, out)
 	end
 end
 
-local function compileShow(config: ShowConfig, map: BeatMap, zones: { [string]: Zone }): Outcome<Show>
-	local energy = Energy.build(config.analysis, map)
-	local score = ScenePlan.compile(config, map, energy)
-	local groups: HammerGroups = { group = {}, slot = {}, partner = {} }
-	if plays(score, SCENE.Hammer) then
-		local grouped = Hammer.groups(config.manifest.fixtures, config.hammer)
-		if not grouped.ok then
-			return fail(grouped.reason)
+local function forcedEvaluator(c: Compiled): (SceneId, number, ComfortPolicy, { FixtureIntent }) -> number
+	return function(sceneId: SceneId, songTime: number, comfort: ComfortPolicy, out: { FixtureIntent }): number
+		local beat = BeatMap.beatAt(c.map, songTime)
+		local cue = c.forced[sceneId]
+		if beat == nil or cue == nil then
+			return darkAll(c, out)
 		end
-		groups = grouped.value
+		return frame(c, cue, songTime, beat, comfort, out)
 	end
-	local fixtures, rests = fixturePlans(config, zones, score, map, groups)
-	local starts: { number } = {}
-	for i, cue in score.cues do
-		starts[i] = cue.startBeat
-	end
-	local compiled: Compiled = table.freeze({
-		config = config,
-		map = map,
-		energy = energy,
-		fixtures = fixtures,
-		cues = cuePlans(config, zones, score, map, groups, rests),
-		starts = table.freeze(starts),
-	})
-	local show: Show = table.freeze({ score = score, evaluate = evaluator(compiled) })
-	return { ok = true, value = show }
 end
 
 function ShowCore.new(config: ShowConfig): Outcome<Show>
@@ -378,10 +275,16 @@ function ShowCore.new(config: ShowConfig): Outcome<Show>
 		return fail(map.reason)
 	end
 	local zones = zonesOf(config)
-	if not configValid(config, zones) then
+	if not ShowCompile.valid(config, zones) then
 		return fail(REASON.InvalidInput)
 	end
-	return compileShow(config, map.value, zones)
+	local compiled = ShowCompile.compile(config, map.value, zones)
+	if not compiled.ok then
+		return fail(compiled.reason)
+	end
+	local c = compiled.value
+	local show: Show = table.freeze({ score = c.score, evaluate = evaluator(c), evaluateForced = forcedEvaluator(c) })
+	return { ok = true, value = show }
 end
 
 return table.freeze(ShowCore)
