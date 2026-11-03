@@ -3,10 +3,13 @@
 -- hand-edit: change seoul_plan.py or its section script and re-run it from the repo root.
 -- Root: x, y, z, mPerStud and version, the same as SeoulPlan.Root's (plan studs; z the street's world height). Then
 -- each section's client table (its fixtures, zones and spots, from its script's client()), in plan studs above the
--- street.
+-- street. The exported type SeoulShowPlan is the full type of the returned table, generated from the same data; an
+-- empty list is typed as a row of numbers. A consumer names it as require(...).SeoulShowPlan.
 -- ModuleScript at ReplicatedStorage.DalbitShared.SeoulShowPlan. Mirror of
 -- studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau in the project folder.
-return {
+export type SeoulShowPlan = { Root: { x: number, y: number, z: number, mPerStud: number, version: string } }
+
+local plan: SeoulShowPlan = {
 	Root = {
 		x = 1700,
 		y = -200,
@@ -15,3 +18,5 @@ return {
 		version = "297c9fd95d55",
 	},
 }
+
+return plan
