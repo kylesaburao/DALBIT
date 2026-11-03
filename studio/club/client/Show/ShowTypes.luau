@@ -204,6 +204,11 @@ export type FixtureIntent = {
 	reason: Reason?,
 }
 
+-- one fixture's light as the venue's own show computes it, injected by the adapter for the BASELINE scene: the core
+-- emits no aim in BASELINE (pan and tilt nil, the renderer keeps its own) and takes intensity and colour from here
+export type BaselineLight = { intensity: number, color: Vec3? }
+export type BaselineSource = (fixtureId: string, songTime: number, beat: number) -> BaselineLight
+
 -- a one-shot event at a song time: it fires on a forward crossing (previous, current] no later than maxLate seconds
 -- after time, and recovery says what a join or seek does with it
 export type ShowEvent = { id: string, time: number, maxLate: number, recovery: Recovery }
