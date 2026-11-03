@@ -7148,8 +7148,10 @@ do
 	assert(H.PeakHold >= 1, "Kit.ClubLife.Rave.Halo.PeakHold: a peak's flash shorter than a drop's")
 	assert(H.StrobeOn > 0 and H.StrobeOn < 1, "Kit.ClubLife.Rave.Halo.StrobeOn: not a share of a beat")
 end
--- The show core's manifest of ECLIPSE's moving heads (brief 41 item 11; studio/club/client/EclipseManifest.luau builds
--- it from Plan and Kit.Detail, and the show adapter reads these). No Build constructor reads them.
+-- The show core's values for ECLIPSE's moving heads: their manifest (brief 41 item 11; studio/club/client/
+-- EclipseManifest.luau builds it from Plan and Kit.Detail), the interim track analysis (item 14,
+-- studio/club/client/EclipseAnalysis.luau) and the scan's alternate blend; the show adapter reads these. No Build
+-- constructor reads them.
 Kit.ClubLife.Show = table.freeze({
 	-- the contract's venue schema version (the archive's schemas/venue.schema.json) and this venue's manifest revision,
 	-- one more on each edit of the rig a manifest describes
@@ -7163,7 +7165,29 @@ Kit.ClubLife.Show = table.freeze({
 	-- studs along the beam at which the adapter places a world aim point: the heads' Range, so ClubRig's HeadRange
 	-- floor approach never moves it
 	Throw = Kit.Light.ClubHead.Range,
+	-- the interim track analysis from today's cue maps and tempos (studio/club/client/EclipseAnalysis.luau): each
+	-- section's energy (0..1) by RaveSection's section, by which BASELINE's scan spreads and speeds as ClubRig's own
+	-- scan does by its smoothed level `move` (spread = HEAD_SPREAD_MIN + (1 - HEAD_SPREAD_MIN) * energy); a track with
+	-- no cue map has no section energy, so its scan stays calm
+	Energy = table.freeze({
+		Peak = 1, -- a drop the map flags peak: the set's loudest, where `move` reaches 1 (full spread)
+		Drop = 0.85, -- any other drop: near the running peak, a little under the set's biggest
+		Build = 0.6, -- the ramp into a drop: the riser climbing back toward the drop's level
+		Main = 0.5, -- the track's start before its first drop or break: the groove, mid
+		Break = 0.25, -- a break: the kick out, the level well under its running peak, the scan at its narrowest
+	}),
+	-- the confidence of a section read from a cue map: the maps hold only cues.md's high-confidence rows
+	CueConfidence = 1,
+	-- the interim analysis's revision (invariant I09), one more on each change to how it reads the cue maps
+	AnalysisRevision = 1,
+	-- seconds the VIP heads' switch between the ledge and the pit blends over: ClubRig's switch is a hard cut its heads
+	-- ease across with time constant HEAD_EASE
+	AlternateBlend = Kit.Detail.HEAD_EASE,
 })
+for name, energy in Kit.ClubLife.Show.Energy do
+	assert(energy >= 0 and energy <= 1, "Kit.ClubLife.Show.Energy." .. name .. ": not 0..1")
+end
+assert(Kit.ClubLife.Show.Energy.Peak > Kit.ClubLife.Show.Energy.Drop, "Kit.ClubLife.Show.Energy.Peak: not over Drop")
 
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
 -- lobbies' doors, one dispatch per bank (studio/lifts/Dispatch.luau), run by ServerScriptService.DalbitLifts (Lifts,
