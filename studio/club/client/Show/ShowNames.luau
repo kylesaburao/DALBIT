@@ -1,9 +1,9 @@
 --!strict
 -- The show core's names (brief 41 items 1 and 15): every family, capability, topology, section label, curve, scene,
--- pattern, grouping, envelope, transition, set, recovery policy, layer operation, outcome reason and cue kind the core
--- compares, in frozen tables, with a string-union type beside each table. Each table is typed by its union, so a value
--- outside the union fails the type check, and a caller that writes ShowNames.Capability.Aim gets the singleton type,
--- not a bare string. ShowTypes re-exports the unions.
+-- pattern, grouping, envelope, transition, set, recovery policy, layer operation and id, outcome reason and cue kind
+-- the core compares, in frozen tables, with a string-union type beside each table. Each table is typed by its union, so
+-- a value outside the union fails the type check, and a caller that writes ShowNames.Capability.Aim gets the singleton
+-- type, not a bare string. ShowTypes re-exports the unions.
 -- Values are the portable contract's own strings (the archive's schemas, docs/detail-notes/show-control/archive/), so a
 -- manifest or score written for the reference reads unchanged. No Roblox API, no Kit and no ECLIPSE names; requires
 -- nothing.
@@ -283,6 +283,12 @@ local LAYER_OP: { Replace: LayerOp, Multiply: LayerOp, Add: LayerOp, Cap: LayerO
 	Cap = "cap",
 }
 ShowNames.LayerOp = table.freeze(LAYER_OP)
+
+-- the ids of the compositor layers the core itself writes: SceneCap is the light ceiling of a family's cue
+-- (SceneTypes.CompiledCue.cap) or a transition window's darkness
+export type LayerId = "scene_cap"
+local LAYER_ID: { SceneCap: LayerId } = { SceneCap = "scene_cap" }
+ShowNames.LayerId = table.freeze(LAYER_ID)
 
 -- why a value is missing or an action failed (invariants I08 and I12): every explicit failure names one
 export type Reason =
