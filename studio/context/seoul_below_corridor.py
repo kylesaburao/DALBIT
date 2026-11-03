@@ -23,8 +23,8 @@ What it builds
   opening, or an end with no opening and no chord, gets an end wall with the opening centred on the axis.
 - Every Riser record (layout["Risers"]): the vestibule Room (kit.room_shell) with a cable cabinet, a junction box and a
   sign naming the compound on its freest wall; the well's concrete walls round its clear w x d from z0 to z1, open at
-  its foot toward the vestibule, its floor and interior zone, and the ladder slot on the far wall, left clear: s3's
-  ladder_rows builds the ladder from ladder_points.
+  its foot toward the vestibule, its floor and interior zone, and the ladder in the slot on the far wall: s3's
+  ladder_rows (seoul_production_compounds) from ladder_points.
 - Long corridors are split into models of SEGMENT_TILES floor tiles (a few hundred parts each).
 
 API
@@ -64,6 +64,9 @@ import runpy
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from seoul_production_compounds import ladder_rows  # noqa: E402 (s3's ladder: stiles and rungs as rows)
+
 WHO = "seoul_below_corridor"
 
 # ---------------------------------------------------------------------------------------------------- layout keys
@@ -1132,9 +1135,13 @@ def _vestibule_fit(w, kit, d, ids, riser, shell, side, x):
 
 
 def build_riser(ctx, w, kit, d, ids, riser):
-    """The riser's well (its own model) and its vestibule (the room's model, its fit in a third)."""
+    """The riser's well (its own model, with s3's ladder in its slot) and its vestibule (the room's model, its fit in a
+    third)."""
     m_well = w.model("%s%swell" % (riser["vestibule"]["name"], MODEL_SEP))
     _well(ctx, w, kit, d, ids, riser, m_well)
+    pts = ladder_points(ctx, riser, d)   # s3's ladder (seoul_production_compounds) in the slot on the far wall
+    ladder_rows(w, pts["stile_a"], pts["stile_b"], pts["rungs"], finish=d.fin["steel"], model=m_well,
+                meta=ids.house("riser_ladder", "ladder", riser["vestibule"]["name"]))
     m_room = w.model(riser["vestibule"]["name"])
     _vestibule(w, kit, d, ids, riser, m_room)
 
