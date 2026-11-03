@@ -4,16 +4,27 @@
 -- deck (its real storey as the figure, 전망대 SKY DECK), its directory plate titled with the tower's names, its staff
 -- teleports in the Towers group. The rows are s4's (studio/context/seoul_towers_lobby.py's lifts_row, one per tower
 -- and landing): SeoulPlan.Towers.Lifts[towerKey][floorKey], floorKey Lobby or SkyFloor, every z above the street; the
--- names are SeoulPlan.Towers.Facade.towers' (key, nameKo, nameEn). The shaft's sizes are not in a row: they are the
+-- names are SeoulPlan.Towers.Facade.towers' (key, nameKo, nameEn). A row's path is the LiftLobby model's dotted path,
+-- with or without its leading Workspace segment; a Tower's lobby is the path under Workspace. The shaft's sizes are the
 -- house's (Plan's LIFT_SIZE, LIFT_DOOR, LIFT_DOOR_H, LIFT_PITCH, LOBBY_WALL and the shaft depth from LOBBY and CORE),
--- which s4 builds the landing from. Pure Luau: no Roblox API, the plan passed in, so the offline tests drive it
+-- which s4 builds the landing from. A row may also carry, each optional (a wrong type refuses the bank):
+--   depth: number    the shaft's depth (> 0), used for the bank in place of the house's; one apart from the house's by
+--                    more than DEPTH_TOL is used with a problem line naming the tower
+--   framed: boolean  its floor's doors have architraves (TowerFloor.framed); absent, false
+--   panelD: number   the depth (>= 0) of the cladding on the hall's return wall past the directory bay: the plate's far
+--                    edge stays clear of it by Kit.Lifts.Directory.Margin, the plate centred on the row's directory
+--                    point, the return wall as far past that point as the last door's opening is before it; a plate
+--                    that cannot clear it is placed as without, with a problem line
+-- A bank reads depth and panelD from its Lobby row, or its SkyFloor row when the Lobby row has none; the two rows giving
+-- different values refuse the bank. Pure Luau: no Roblox API, the plan passed in, so the offline tests drive it
 -- (studio/lifts/tests/liftfields.luau). It builds new tables and never changes the plan's.
 --   LiftTowerRows.Key                    -- the plan's and the rows' keys it reads
 --   LiftTowerRows.config(lifts, plan, frameW) -> Cfg   the values a bank is built with, from Kit.Lifts, Plan and
 --       Kit.Detail.LIFT_FRAME_W
 --   LiftTowerRows.towers(plan, cfg) -> ({ Tower }, { string })   a bank per tower with both rows, in the names' order
 --       (the rest by key), and a problem line for each tower left out (no SkyFloor row yet, a row that is not a plan-x
---       wall or not the house's shaft, the two rows' walls apart) or built without its directory (no names); none at
+--       wall or not the house's shaft, the two rows' walls apart), built without its directory (no names), built with a
+--       depth apart from the house's or with its plate placed as without panelD (it cannot clear the panel); none at
 --       all when plan has no Towers.Lifts
 --   LiftTowerRows.seoul(plan, cfg) -> ({ Tower }, { LiftFields.Chip }, { string })   every bank the Seoul plan gives
 --       (the towers' banks, then LiftFields.towers' lifts below the street), their staff teleport chips (the Towers
@@ -40,7 +51,7 @@ LiftTowerRows.Key = table.freeze({
 	NameEn = "nameEn",
 	Lobby = "Lobby",
 	SkyFloor = "SkyFloor",
-	Workspace = "Workspace", -- a row's path starts at it; a Tower's lobby is the path under it
+	Workspace = "Workspace", -- a row's path may start at it; a Tower's lobby is the path under it
 })
 
 -- a floor's role names (Kit.Lifts.TowerFloors' entry): its Korean and English names and, for the lobby, its figure
@@ -48,7 +59,7 @@ export type Role = { ko: string, en: string, label: string? }
 -- the values a bank is built with: group (its teleports' TeleportGroup), below (the levels below's), roles (by floor
 -- key), carName (Kit.Lifts.CarName, after the tower's key and before the car's number), groundN (the lobby's counter
 -- number), wall, size, depth, door, height and pitch (the house's shaft: Plan's), gap (the directory plate clear of the
--- last door's opening: an architrave and the directory's margin)
+-- last door's opening: an architrave and the directory's margin) and margin (Kit.Lifts.Directory.Margin)
 export type Cfg = {
 	group: string,
 	below: string,
@@ -62,6 +73,7 @@ export type Cfg = {
 	height: number,
 	pitch: number,
 	gap: number,
+	margin: number,
 }
 
 -- a point of a row: plan x, y and z above the street
@@ -79,10 +91,16 @@ type Row = {
 	directory: Point,
 	teleport: Point,
 	storey: number?,
+	depth: number?,
+	framed: boolean?,
+	panelD: number?,
 }
 
-local TABLE, STRING, NUMBER = "table", "string", "number"
+local TABLE, STRING, NUMBER, BOOLEAN = "table", "string", "number", "boolean"
 local PROBLEM = "LiftTowerRows: %s: %s"
+-- a row's depth within this of the house's is the same depth: both come from one formula, the row's through s4's
+-- plan export, which rounds its numbers
+local DEPTH_TOL = 1e-3
 local KEY_JOIN = "_" -- between a tower's key and its floor's (a floor key), as the levels below join theirs
 local PATH_DOT = "." -- between a path's names
 
@@ -101,6 +119,12 @@ local ROW_FIELDS: { [string]: string } = table.freeze({
 	callPanel = TABLE,
 	directory = TABLE,
 	teleport = TABLE,
+})
+-- the fields an s4 row may carry, by their types
+local OPTIONAL_FIELDS: { [string]: string } = table.freeze({
+	depth = NUMBER,
+	framed = BOOLEAN,
+	panelD = NUMBER,
 })
 local POINTS: { string } = table.freeze({ "callPanel", "directory", "teleport" })
 local POINT_FIELDS: { string } = table.freeze({ "x", "y", "z" })
@@ -147,7 +171,16 @@ function LiftTowerRows.config(
 		height = plan.LIFT_DOOR_H,
 		pitch = plan.LIFT_PITCH,
 		gap = frameW + lifts.Directory.Margin,
+		margin = lifts.Directory.Margin,
 	}
+end
+
+-- a row's path as the path under Workspace: its leading Workspace segment, if it has one, taken off
+local function lobbyPath(path: string): string
+	if string.find(path, ROOT, 1, true) == 1 then
+		return string.sub(path, #ROOT + 1)
+	end
+	return path
 end
 
 -- why row (one of s4's) cannot be read, or nil when it can; sky: whether it is a sky floor's (it then needs storey)
@@ -159,6 +192,11 @@ local function rowRefusal(row: unknown, sky: boolean, cfg: Cfg): string?
 	for name, kind in ROW_FIELDS do
 		if type(r[name]) ~= kind then
 			return name .. " is not a " .. kind
+		end
+	end
+	for name, kind in OPTIONAL_FIELDS do
+		if r[name] ~= nil and type(r[name]) ~= kind then
+			return name .. " is given but is not a " .. kind
 		end
 	end
 	for _, name in POINTS do
@@ -179,21 +217,24 @@ local function rowRefusal(row: unknown, sky: boolean, cfg: Cfg): string?
 		{ ok.inward * (ok.directory.x - ok.faceX) >= 0, "its directory plate stands behind its wall" },
 		{ ok.pitch == cfg.pitch, "its pitch is not the house's shafts' (Plan LIFT_PITCH)" },
 		{ ok.doors >= 1 and ok.doors == math.floor(ok.doors), "doors is not a count of cars" },
+		{ ok.depth == nil or ok.depth > 0, "depth is not positive" },
+		{ ok.panelD == nil or ok.panelD >= 0, "panelD is negative" },
+		{ #lobbyPath(ok.path) > 0, "its path names no model" },
 	}
 	for _, rule in rules do
 		if rule[1] ~= true then
 			return rule[2] :: string
 		end
 	end
-	if string.find(ok.path, ROOT, 1, true) ~= 1 then
-		return "its path is not under " .. Key.Workspace
-	end
 	return nil
 end
 
--- whether the two rows' walls are one: a tower's landings stack, so its bank has one wall
+-- whether the two rows' walls are one: a tower's landings stack, so its bank has one wall (an optional value given by
+-- one row only is the bank's)
 local function sameWall(a: Row, b: Row): boolean
 	return a.faceX == b.faceX
+		and (a.depth == nil or b.depth == nil or a.depth == b.depth)
+		and (a.panelD == nil or b.panelD == nil or a.panelD == b.panelD)
 		and a.inward == b.inward
 		and a.door1Y == b.door1Y
 		and a.pitch == b.pitch
@@ -223,18 +264,70 @@ end
 local function floorOf(row: Row, rootZ: number, role: Role, label: string, n: number): TowerFloor
 	return {
 		z = row.z + rootZ,
-		lobby = string.sub(row.path, #ROOT + 1),
+		lobby = lobbyPath(row.path),
 		ko = role.ko,
 		en = role.en,
 		label = label,
 		n = n,
-		framed = false, -- s4's landing has no architraves: the held strips sit tight round the openings
+		-- absent: s4's landing has no architraves, so the held strips sit tight round the openings
+		framed = if row.framed ~= nil then row.framed else false,
 		teleport = { row.teleport.x, row.teleport.y },
 	}
 end
 
--- the bank of tower key from its two checked rows; names its directory's title (none: no plate)
-local function towerOf(key: string, lobby: Row, sky: Row, rootZ: number, names: { ko: string, en: string }?, cfg: Cfg)
+-- the bank's value of an optional field: the Lobby row's, or the SkyFloor row's when the Lobby row has none
+local function bankValue(lobby: number?, sky: number?): number?
+	return if lobby ~= nil then lobby else sky
+end
+
+-- the bank's shaft depth: the rows' when they give one, else the house's; a note when the two are apart
+local function depthOf(lobby: Row, sky: Row, cfg: Cfg): (number, string?)
+	local depth = bankValue(lobby.depth, sky.depth)
+	if depth == nil then
+		return cfg.depth, nil
+	end
+	if math.abs(depth - cfg.depth) > DEPTH_TOL then
+		return depth,
+			string.format(
+				"its rows' shaft depth %s is not the house's %s: the rows' is used",
+				tostring(depth),
+				tostring(cfg.depth)
+			)
+	end
+	return depth, nil
+end
+
+-- the directory plate's span along the wall, a0 to a1, in the bay past the last door, centred on the row's directory
+-- point, clear of that door's opening by gap; with panelD, its far edge also clear of the return wall's cladding by
+-- the margin, the return wall as far past the point as the opening is before it. A note when the plate cannot clear
+-- the cladding: it is then placed as without panelD.
+local function plateSpan(lobby: Row, panelD: number?, cfg: Cfg): (number, number, string?)
+	local lastA1 = lobby.door1Y + (lobby.doors - 1) * lobby.pitch + cfg.door / 2
+	local bayHalf = lobby.directory.y - lastA1
+	local half = bayHalf - cfg.gap
+	local note: string? = nil
+	if panelD ~= nil then
+		local clear = bayHalf - panelD - cfg.margin
+		if clear > 0 then
+			half = math.min(half, clear)
+		else
+			note = "its directory plate cannot clear the return wall's panelD: placed as without it"
+		end
+	end
+	return lobby.directory.y - half, lobby.directory.y + half, note
+end
+
+-- the bank of tower key from its two checked rows; names its directory's title (none: no plate); a note on the tower
+-- (built, not as its rows say) goes in notes
+local function towerOf(
+	key: string,
+	lobby: Row,
+	sky: Row,
+	rootZ: number,
+	names: { ko: string, en: string }?,
+	cfg: Cfg,
+	notes: { string }
+): Tower
 	local lobbyRole, skyRole = cfg.roles[Key.Lobby], cfg.roles[Key.SkyFloor]
 	local storey = sky.storey :: number
 	local floors: { [string]: TowerFloor } = {
@@ -246,9 +339,14 @@ local function towerOf(key: string, lobby: Row, sky: Row, rootZ: number, names: 
 		table.insert(carNames, key .. cfg.carName .. i)
 		table.insert(numbers, tostring(i))
 	end
-	-- the plate in the bay past the last door, centred on the row's directory point, clear of that door by gap
-	local lastA1 = lobby.door1Y + (lobby.doors - 1) * lobby.pitch + cfg.door / 2
-	local half = lobby.directory.y - lastA1 - cfg.gap
+	local depth, depthNote = depthOf(lobby, sky, cfg)
+	local a0, a1, plateNote = plateSpan(lobby, bankValue(lobby.panelD, sky.panelD), cfg)
+	if depthNote ~= nil then
+		table.insert(notes, depthNote)
+	end
+	if plateNote ~= nil and names ~= nil then
+		table.insert(notes, plateNote)
+	end
 	local tower: Tower = {
 		id = key,
 		group = cfg.group,
@@ -263,7 +361,7 @@ local function towerOf(key: string, lobby: Row, sky: Row, rootZ: number, names: 
 			a0 = lobby.door1Y - cfg.size / 2,
 			pitch = lobby.pitch,
 			size = cfg.size,
-			depth = cfg.depth,
+			depth = depth,
 			door = cfg.door,
 			height = cfg.height,
 			panel = lobby.callPanel.y,
@@ -272,8 +370,8 @@ local function towerOf(key: string, lobby: Row, sky: Row, rootZ: number, names: 
 			then {
 				ko = names.ko,
 				en = names.en,
-				a0 = lobby.directory.y - half,
-				a1 = lobby.directory.y + half,
+				a0 = a0,
+				a1 = a1,
 				clad = lobby.inward * (lobby.directory.x - lobby.faceX),
 			}
 			else nil,
@@ -301,13 +399,14 @@ local function orderOf(lifts: { [unknown]: unknown }, named: { string }): { stri
 	return out
 end
 
--- the bank of tower key from its rows, or nil and why
+-- the bank of tower key from its rows, or nil and why; a note on a bank built goes in notes
 local function bankOf(
 	key: string,
 	rows: unknown,
 	rootZ: number,
 	names: { ko: string, en: string }?,
-	cfg: Cfg
+	cfg: Cfg,
+	notes: { string }
 ): (Tower?, string?)
 	local lobby, sky = field(rows, Key.Lobby), field(rows, Key.SkyFloor)
 	if sky == nil then
@@ -326,7 +425,7 @@ local function bankOf(
 	if not sameWall(lobby :: Row, sky :: Row) then
 		return nil, "its two rows' lift walls differ: no bank"
 	end
-	return towerOf(key, lobby :: Row, sky :: Row, rootZ, names, cfg), nil
+	return towerOf(key, lobby :: Row, sky :: Row, rootZ, names, cfg, notes), nil
 end
 
 function LiftTowerRows.towers(plan: unknown, cfg: Cfg): ({ Tower }, { string })
@@ -343,9 +442,13 @@ function LiftTowerRows.towers(plan: unknown, cfg: Cfg): ({ Tower }, { string })
 	end
 	local names, named = namesOf(towers)
 	for _, key in orderOf(lifts :: { [unknown]: unknown }, named) do
-		local tower, why = bankOf(key, (lifts :: { [string]: unknown })[key], rootZ :: number, names[key], cfg)
+		local notes: { string } = {}
+		local tower, why = bankOf(key, (lifts :: { [string]: unknown })[key], rootZ :: number, names[key], cfg, notes)
 		if tower ~= nil then
 			table.insert(out, tower)
+			for _, note in notes do
+				table.insert(problems, string.format(PROBLEM, key, note))
+			end
 			if tower.directory == nil then
 				table.insert(problems, string.format(PROBLEM, key, "has no names in Towers.Facade: no directory plate"))
 			end

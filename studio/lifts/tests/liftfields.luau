@@ -591,23 +591,161 @@ test("rows: a wall not across plan x, a pitch not the house's or two walls apart
 	assert(string.find(problems[3], "walls differ", 1, true) ~= nil, "SkyGate's: " .. problems[3])
 end)
 
-test("rows: a sky row with no storey, a path not under Workspace or no names", function()
+test("rows: a sky row with no storey or no names", function()
 	local plan = towersPlan(true)
 	local lifts = plan.Towers.Lifts
 	lifts.Needle.SkyFloor.storey = nil
-	lifts.Gust.Lobby.path = "DalbitSeoul.Towers.Gust.Lobby.LiftLobby"
 	plan.Towers.Facade = nil
 	local towers, problems = LiftTowerRows.towers(plan, ROWS_CFG)
-	eq(#towers, 1, "SkyGate alone")
+	-- with no names the towers go by key: Gust, Needle, SkyGate
+	eq(#towers, 2, "Gust and SkyGate")
 	eq(towers[1].directory, nil, "no names: no plate")
 	eq(#problems, 3, "a problem each")
-	-- with no names the towers go by key: Gust, Needle, SkyGate
-	assert(string.find(problems[1], "Gust", 1, true) ~= nil, "Gust's path: " .. problems[1])
-	assert(string.find(problems[1], "Workspace", 1, true) ~= nil, "the path: " .. problems[1])
+	assert(string.find(problems[1], "Gust", 1, true) ~= nil, "Gust's names: " .. problems[1])
 	assert(string.find(problems[2], "Needle", 1, true) ~= nil, "Needle's storey: " .. problems[2])
 	assert(string.find(problems[2], "storey", 1, true) ~= nil, "the storey: " .. problems[2])
 	assert(string.find(problems[3], "SkyGate", 1, true) ~= nil, "SkyGate's names: " .. problems[3])
 	assert(string.find(problems[3], "directory", 1, true) ~= nil, "no plate: " .. problems[3])
+end)
+
+-- ---------------------------------------------------------------- LiftTowerRows: the rows' optional fields
+-- the house's shaft depth, as config computes it from Plan
+local HOUSE_DEPTH = (PLAN.LOBBY[1] - PLAN.LOBBY_WALL) - (PLAN.CORE[1] + PLAN.CORE_WALL)
+
+-- the Seoul plan's rows with field set to value on every row
+local function rowsWith(name: string, value: any): any
+	local plan = towersPlan(true)
+	for _, rows in plan.Towers.Lifts do
+		for _, r in rows do
+			r[name] = value
+		end
+	end
+	return plan
+end
+
+-- the last door's opening's far edge along the wall, plan y, of fixture tower t
+local function lastJamb(t: TowerFix): number
+	return t.door1Y + PITCH + PLAN.LIFT_DOOR / 2
+end
+
+test("depth: a row's depth is the shaft's; one within the tolerance gives no problem", function()
+	local depth = HOUSE_DEPTH + 1e-4
+	local towers, problems = LiftTowerRows.towers(rowsWith("depth", depth), ROWS_CFG)
+	eq(table.concat(problems, "; "), "", "problems")
+	eq(#towers, #FIX, "banks")
+	for k, t in FIX do
+		eq(towers[k].doors.depth, depth, t.key .. "'s shaft depth, the row's")
+	end
+end)
+
+test("depth: a row's depth apart from the house's is used, with one problem naming the tower", function()
+	local depth = HOUSE_DEPTH + 1
+	local towers, problems = LiftTowerRows.towers(rowsWith("depth", depth), ROWS_CFG)
+	eq(#towers, #FIX, "banks")
+	eq(#problems, #FIX, "one problem a tower")
+	for k, t in FIX do
+		eq(towers[k].doors.depth, depth, t.key .. "'s shaft depth, the row's")
+		assert(string.find(problems[k], t.key, 1, true) ~= nil, "names " .. t.key .. ": " .. problems[k])
+		assert(string.find(problems[k], "depth", 1, true) ~= nil, "the depth: " .. problems[k])
+	end
+	local valid, found = LiftTowers.check(towers, moonTaken(), CHECK)
+	eq(table.concat(found, "; "), "", "check's problems")
+	eq(#valid, #FIX, "valid banks")
+end)
+
+test("depth: absent, the house's; not a number or not positive refuses the bank", function()
+	local towers, problems = LiftTowerRows.towers(towersPlan(true), ROWS_CFG)
+	eq(#problems, 0, "absent: no problems")
+	eq(towers[1].doors.depth, HOUSE_DEPTH, "absent: the house's depth")
+	for _, bad in { "12", 0 } do
+		local none, why = LiftTowerRows.towers(rowsWith("depth", bad), ROWS_CFG)
+		eq(#none, 0, tostring(bad) .. ": no banks")
+		eq(#why, #FIX, tostring(bad) .. ": a problem a tower")
+		assert(string.find(why[1], "depth", 1, true) ~= nil, "the depth: " .. why[1])
+	end
+end)
+
+test("path: with or without its Workspace segment, the lobby is the path under Workspace", function()
+	local plan = towersPlan(true)
+	for _, t in FIX do
+		for _, r in plan.Towers.Lifts[t.key] do
+			r.path = string.sub(r.path, #(LiftTowerRows.Key.Workspace .. ".") + 1)
+		end
+	end
+	local towers, problems = LiftTowerRows.towers(plan, ROWS_CFG)
+	eq(table.concat(problems, "; "), "", "problems")
+	eq(#towers, #FIX, "banks")
+	local full = LiftTowerRows.towers(towersPlan(true), ROWS_CFG)
+	for k, t in FIX do
+		for key, f in towers[k].floors do
+			eq(f.lobby, full[k].floors[key].lobby, key .. "'s lobby, the same either way")
+		end
+		eq(towers[k].floors[t.key .. "_Lobby"].lobby, "DalbitSeoul.Towers." .. t.key .. ".Lobby.LiftLobby", t.key)
+	end
+	local empty = towersPlan(true)
+	empty.Towers.Lifts.Gust.Lobby.path = "Workspace."
+	local some, why = LiftTowerRows.towers(empty, ROWS_CFG)
+	eq(#some, #FIX - 1, "an empty path refuses its bank")
+	assert(string.find(why[1], "Gust", 1, true) ~= nil and string.find(why[1], "path", 1, true) ~= nil, why[1])
+end)
+
+test("framed: a row's framed is its floor's; absent, false; not a boolean refuses the bank", function()
+	local plan = towersPlan(true)
+	plan.Towers.Lifts.Needle.SkyFloor.framed = true
+	plan.Towers.Lifts.Needle.Lobby.framed = false
+	local towers, problems = LiftTowerRows.towers(plan, ROWS_CFG)
+	eq(table.concat(problems, "; "), "", "problems")
+	eq(towers[1].floors.Needle_SkyFloor.framed, true, "the sky floor's, true")
+	eq(towers[1].floors.Needle_Lobby.framed, false, "the lobby's, false")
+	eq(towers[2].floors.Gust_SkyFloor.framed, false, "absent: false")
+	local none, why = LiftTowerRows.towers(rowsWith("framed", 1), ROWS_CFG)
+	eq(#none, 0, "not a boolean: no banks")
+	assert(string.find(why[1], "framed", 1, true) ~= nil, "the field: " .. why[1])
+end)
+
+test("panelD: absent, the plate spans the bay clear of the last door by the frame and the margin", function()
+	local towers = LiftTowerRows.towers(towersPlan(true), ROWS_CFG)
+	for k, t in FIX do
+		local dir = towers[k].directory
+		near(dir.a0, lastJamb(t) + KIT.Detail.LIFT_FRAME_W + L.Directory.Margin, t.key .. "'s near edge")
+		near(dir.a1, 2 * t.dirY - lastJamb(t) - KIT.Detail.LIFT_FRAME_W - L.Directory.Margin, t.key .. "'s far edge")
+	end
+end)
+
+test("panelD: the plate's far edge is clear of the return wall by panelD and the margin, centred", function()
+	local panelD = KIT.Detail.LIFT_FRAME_W + 0.5
+	local towers, problems = LiftTowerRows.towers(rowsWith("panelD", panelD), ROWS_CFG)
+	eq(table.concat(problems, "; "), "", "problems")
+	for k, t in FIX do
+		local dir = towers[k].directory
+		local wall = 2 * t.dirY - lastJamb(t) -- the return wall: the bay is centred on the row's directory point
+		near(dir.a1, wall - panelD - L.Directory.Margin, t.key .. "'s far edge")
+		near((dir.a0 + dir.a1) / 2, t.dirY, t.key .. "'s plate centred")
+	end
+	local valid, found = LiftTowers.check(towers, moonTaken(), CHECK)
+	eq(table.concat(found, "; "), "", "check's problems")
+	eq(#valid, #FIX, "valid banks")
+	local thin = LiftTowerRows.towers(rowsWith("panelD", KIT.Detail.LIFT_FRAME_W / 2), ROWS_CFG)
+	local plain = LiftTowerRows.towers(towersPlan(true), ROWS_CFG)
+	eq(thin[1].directory.a1, plain[1].directory.a1, "a panel thinner than the frame: the plate as without")
+end)
+
+test("panelD: a panel the plate cannot clear places it as without, with a problem; not a number refuses", function()
+	local t = FIX[1]
+	local panelD = t.dirY - lastJamb(t)
+	local towers, problems = LiftTowerRows.towers(rowsWith("panelD", panelD), ROWS_CFG)
+	local plain = LiftTowerRows.towers(towersPlan(true), ROWS_CFG)
+	eq(#towers, #FIX, "banks")
+	eq(#problems, #FIX, "a problem a tower")
+	assert(string.find(problems[1], t.key, 1, true) ~= nil, "names it: " .. problems[1])
+	assert(string.find(problems[1], "panelD", 1, true) ~= nil, "the field: " .. problems[1])
+	for k in FIX do
+		eq(towers[k].directory.a0, plain[k].directory.a0, "near edge as without")
+		eq(towers[k].directory.a1, plain[k].directory.a1, "far edge as without")
+	end
+	local none, why = LiftTowerRows.towers(rowsWith("panelD", "0.1"), ROWS_CFG)
+	eq(#none, 0, "not a number: no banks")
+	assert(string.find(why[1], "panelD", 1, true) ~= nil, "the field: " .. why[1])
 end)
 
 test("rows and seoul: absent data gives nothing", function()
