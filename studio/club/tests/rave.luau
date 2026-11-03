@@ -4315,6 +4315,46 @@ local function fakeFrames(h, c)
 	return lasers, arch
 end
 
+test("room: a beat flash on when the level drops from Rave to Club while the room holds the lasers ends, and stays off", function()
+	-- LASER SWEEP lifts the club set to Rave; the room's scene (ORBIT, fed frames) keeps Rave_OwnAll at both levels.
+	-- On the first frame the flash flag is a number, the sweep goes off, so the level drops to Club inside the window
+	local opts = { track = TRACK_CLUB, kit = withShow({ Families = ROOM_ON }), scene = ShowNames.SceneId.Orbit }
+	opts.frames = fakeFrames
+	local w = world(opts)
+	local sweep = ClubLightsNames.Player.Sweep
+	data[w.lp].attrs[sweep] = true
+	run(w, "ClubRig", rigSrc)
+	run(w, "RaveRig", raveSrc)
+	log = {}
+	local dropped: number? = nil
+	local stuck = 0
+	play(w, 0, ROOM_FRAMES, false, function(f: number)
+		local flag = data[w.rig].attrs[CLIENT.Rave_Flash]
+		if dropped == nil then
+			if type(flag) == "number" then
+				dropped = f
+				data[w.lp].attrs[sweep] = false
+			end
+		elseif f > dropped + 1 and type(flag) == "number" then
+			stuck += 1
+		end
+	end)
+	local lines = log
+	log = nil
+	truthy(dropped ~= nil, "the flash never came on at Rave: the test proves nothing")
+	truthy(asked(lines, CLIENT.Rave_OwnAll), "Rave_OwnAll never asked")
+	truthy(stuck == 0, "the flash flag stayed on " .. stuck .. " frames at Club")
+	-- the room kept the lasers at Club: no hand-back to Rave_OwnLoop after the drop
+	local after = false
+	for _, line in lines do
+		local f = tonumber(string.match(line, "^(%d+) "))
+		if f ~= nil and dropped ~= nil and f > dropped and string.find(line, "@" .. CLIENT.Rave_Own .. "=" .. CLIENT.Rave_OwnLoop, 1, true) then
+			after = true
+		end
+	end
+	truthy(not after, "the scope fell back to Rave_OwnLoop at Club: the test doesn't hold the lasers")
+end)
+
 test("room: frames fed through the seam reach RaveRigLasers' and RaveRigLoop's writes, white or the one accent", function()
 	for _, base in ROOM_LEVELS do
 		local lines, w = roomRun(base, ROOM_ON, ShowNames.SceneId.Orbit, fakeFrames)
