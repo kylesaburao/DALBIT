@@ -17,8 +17,9 @@
 -- bus untouched; a fixture key that names no head fails new and baselineSource with one warning; the heads compile
 -- once per track however many frames fill (Kit's Planner read once per compile); a logged track's heads' cue list is
 -- its builder's, made once (a nil answer too), and none without it; through RaveShow.trackCues with
--- Kit.ClubLife.Show.Cues (RaveRig's wiring) every logged track gets a list with drops and at least one peak (one line
--- per track gives its drop, peak, break, build and burst counts), and a report with a reason gives nil (the Kit cue
+-- Kit.ClubLife.Show.Cues (RaveRig's wiring) every ECLIPSE track (its Kit.ShowVenues entry's club and hard sets,
+-- VenueLists.keys over VenueNames.Default's venue alone) gets a list with drops and at least one peak (one line per
+-- track gives its drop, peak, break, build and burst counts), and a report with a reason gives nil (the Kit cue
 -- map) with one warning naming RaveShow. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/rave_show.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
@@ -38,6 +39,8 @@ local BaselineScan = require("../../client/Show/BaselineScan")
 local BeatMap = require("../../client/Show/BeatMap")
 local VenueShow = require("../../client/VenueShow")
 local VenueStep = require("../../client/VenueStep")
+local VenueLists = require("../../client/VenueLists")
+local VenueNames = require("../../client/VenueNames")
 local kitSrc, stubsHostSrc = ...
 local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
 
@@ -108,6 +111,13 @@ for key in TrackData do
 end
 table.sort(keys)
 assert(#keys > 0, "Show/TrackData holds no track")
+
+-- ECLIPSE's own tracks, in list order: its Kit.ShowVenues entry's club and hard sets (the venue the heads' rig wires)
+local eclipseVenue = Kit.ShowVenues[VenueNames.Default]
+assert(eclipseVenue ~= nil, "no Kit.ShowVenues entry " .. VenueNames.Default .. " (VenueNames.Default)")
+local eclipseKeys =
+	VenueLists.keys({ [VenueNames.Default] = eclipseVenue }, Kit.Sound.Playlists, Kit.Sound.Party, VenueNames.Default)
+assert(#eclipseKeys > 0, "ECLIPSE lists no track")
 
 local function newBus(): Bus
 	return { heads = {}, aim = {}, headWhite = {} }
@@ -676,9 +686,9 @@ local function wiredOf(cueKit: RaveShow.CueKit): (RaveShow.RaveShow<Vec3>, { str
 	return made.value, warnings
 end
 
-test("trackCues: every logged track's heads' list through RaveRig's wiring has drops and a peak", function()
+test("trackCues: every ECLIPSE track's heads' list through RaveRig's wiring has drops and a peak", function()
 	local show = wiredOf(SHOW.Cues)
-	for _, key in keys do
+	for _, key in eclipseKeys do
 		local list = show.cuesOf(key)
 		assert(list ~= nil, key .. ": no list")
 		local count: { [string]: number } = {}
