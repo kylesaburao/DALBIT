@@ -67,11 +67,11 @@ LAYOUT = dict(rooms=ROOMS, dock=DOCK)
 # --- reading the rows -----------------------------------------------------------------------------------------------
 def meta_components(w):
     """Meta index -> component (the Meta table, read once)."""
-    return {i + 1: m[2] for i, m in enumerate(w.tables().get(sr.KEY_META, []))}
+    return {i + 1: m[2] for i, m in enumerate(w.decoded()[sr.KEY_META])}
 
 
 def model_names(w):
-    return {i + 1: m[0] for i, m in enumerate(w.tables().get(sr.KEY_MODELS, []))}
+    return {i + 1: m[0] for i, m in enumerate(w.decoded()[sr.KEY_MODELS])}
 
 
 def local(f, p):
@@ -83,7 +83,7 @@ def local(f, p):
 
 def element_of(w, model):
     """The element a model belongs to: its top model's name, the dock's platform, truck and ramp apart."""
-    models = w.tables().get(sr.KEY_MODELS, [])
+    models = w.decoded()[sr.KEY_MODELS]
     while models[model - 1][1] != 0:
         model = models[model - 1][1]
     name = models[model - 1][0]
@@ -206,9 +206,9 @@ def check_rows(w):
     bad_fin, bad_flag, no_meta = [], [], []
     for i in range(1, w.count() + 1):
         row = w.part(i)
-        fin, flags = row[10], row[12]
-        ok = (fin.startswith(sr.FINISH_PALETTE) and fin[2:] in kit.PALETTE_OK) or \
-             (fin.startswith(sr.FINISH_CONTEXT) and fin[2:] in CONTEXT_FINISHES)
+        fin, flags = row[10].split(sr.FINISH_TONE_SEP)[0], row[12]  # a board course's tone suffix aside
+        ok = sr.is_finish(row[10]) and ((fin.startswith(sr.FINISH_PALETTE) and fin[2:] in kit.PALETTE_OK) or
+                                        (fin.startswith(sr.FINISH_CONTEXT) and fin[2:] in CONTEXT_FINISHES))
         if not ok:
             bad_fin.append((i, fin))
         if any(f not in sr.FLAGS for f in flags):
@@ -427,12 +427,12 @@ def check_pieces(w, comps):
     roles = dict(st.ROLES, **dk.ROLES)
     missing = [k for k in need if count.get(roles[k], 0) == 0]
     check("every piece built", not missing, missing)
-    texts = [s[2] for s in w.tables().get(sr.KEY_SIGNS, [])]
+    texts = [s[2] for s in w.decoded()[sr.KEY_SIGNS]]
     want = [st.SIGNS["store"][1], st.SIGNS["workshop"][1], dk.SIGNS["dock"][1], dk.SIGNS["bay"][1] % 3]
     check("the signs: STORE, WORKSHOP, DOCK, BAY 3, the height limit",
           all(x in texts for x in want) and any(x.startswith("HEIGHT LIMIT") for x in texts),
           [x for x in want if x not in texts])
-    lights = [l for l in w.tables().get(sr.KEY_LIGHTS, []) if l[1] == dk.KIT_LIGHT + dk.WALK_LIGHT]
+    lights = [l for l in w.decoded()[sr.KEY_LIGHTS] if l[1] == dk.KIT_LIGHT + dk.WALK_LIGHT]
     check("the hall and ramp lit HwaWalkDown (%d lights)" % len(lights), len(lights) > 0)
 
 
@@ -443,7 +443,7 @@ def counts(w):
         e = element_of(w, w.part(i)[13])
         model_of[i] = e
         parts[e] = parts.get(e, 0) + 1
-    for l in w.tables().get(sr.KEY_LIGHTS, []):
+    for l in w.decoded()[sr.KEY_LIGHTS]:
         e = model_of[l[0]]
         lights[e] = lights.get(e, 0) + 1
     for e in sorted(parts):
@@ -452,9 +452,10 @@ def counts(w):
 
 
 def main():
-    w = sr.RowWriter()
-    st.build(None, LAYOUT, w, kit)
-    dk.build(None, LAYOUT, w, kit)
+    writer = sr.RowWriter()
+    st.build(None, LAYOUT, writer, kit)
+    dk.build(None, LAYOUT, writer, kit)
+    w = sr.reader(writer.tables())  # every row read back through the reader, never tables() cells
     comps = meta_components(w)
     check_rows(w)
     check_models(w)

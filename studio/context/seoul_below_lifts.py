@@ -10,8 +10,7 @@ label, z, lobby: Room or None, head: bool}]}`):
   to the car's roof and gap over the top stop, a pit slab and a roof slab over the void. One door face: the wall whose
   outward normal is door_yaw (0 or 180: b3's banks have their door wall across plan x), every stop's door on it at
   the shaft's middle, so the stops stack at one plan x, y. The door wall is tiled round each landing (the landing's
-  own wall, its lobby's slabs and corner walls), so no piece is built twice. Plain faces (no proud bands): a band
-  course would stand into the car's running gap.
+  own wall, its lobby's slabs and corner walls), so no piece is built twice. The shaft's faces are plain concrete.
 - At each stop, its landing model (`<id>_<key>`, the path b3's lobby lookup walks): the landing wall with Moonlight's
   lift door in it: two LiftDoor leaves (DOOR_LEAF_T, unlocked, unflagged: the runtime switches their collision), the
   first stopped SEAM_W short of the middle with the LiftSeam strip in the gap (decor, the seam's d back from both
@@ -39,11 +38,11 @@ API
     lift_values(house) -> mapping           the values the lifts use (the kit's house() and the lift's own)
     NAMES                                   every name the lift runtime finds, read from its own tables
 
-Values: the kit's house() and, for the lift's own, Kit.Lifts', Kit.Detail's and Plan's entries read from the Luau text
-here (LuauValues); names from studio/lifts/client/LiftNames.luau, Kit.Lifts and SeoulNames.luau.
+Values: the kit's house() (Kit.Lifts' and Kit.Detail's lift values included); names from studio/lifts/client/
+LiftNames.luau, Kit.Lifts and SeoulNames.luau, read through the kit's one Luau reader (VALUES, luau_block, luau_fields,
+luau_string). Teleports (answer 61, one per level): only the stops keyed TELEPORT_KEYS carry a floor's teleport.
 The suite: python3 studio/context/tests/seoul_below_lifts_test.py
 """
-import ast
 import math
 import os
 import re
@@ -51,14 +50,12 @@ import sys
 from types import MappingProxyType
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
-sys.path.insert(0, os.path.join(REPO, "studio", "gates"))
 sys.path.insert(0, HERE)
-from kit_source import kit_text  # noqa: E402
-from seoul_rows import FLAG_DECOR, FLAG_STRUCTURAL, FINISH_CONTEXT, FINISH_PALETTE, STREAM_ATOMIC  # noqa: E402
+import seoul_below_kit as KIT  # noqa: E402 (the one Luau value reader; build() is handed the same module)
+from seoul_rows import FLAG_DECOR, FLAG_STRUCTURAL, FINISH_CONTEXT, STREAM_ATOMIC  # noqa: E402
 from seoul_rows import STREAM_DEFAULT, corners  # noqa: E402
 
-PLAN_LUAU = os.path.join(REPO, "studio", "build", "Plan.luau")
+REPO = os.path.dirname(os.path.dirname(HERE))
 LIFT_NAMES_LUAU = os.path.join(REPO, "studio", "lifts", "client", "LiftNames.luau")
 SEOUL_NAMES_LUAU = os.path.join(HERE, "SeoulNames.luau")
 
@@ -68,134 +65,28 @@ FULL_TURN = 360.0
 QUARTER_TURN = 90.0
 HALF_TURN = 180.0
 TOL = 1e-6               # why: float noise in plan arithmetic, far under any part size
-
-
-# ------------------------------------------------------------------ reading Luau tables (values and names)
-
-def _read(path):
-    with open(path, encoding="utf-8") as fh:
-        return fh.read()
-
-
-def _strip_comments(text):
-    return re.sub(r"--[^\n]*", "", text)
-
-
-def _block(text, header):
-    """The first table after the regex `header`, braces included, by depth."""
-    m = re.search(header, text, re.M)
-    if m is None:
-        raise ValueError("%s: no %r in the Luau text" % (MODULE, header))
-    start = text.index("{", m.end() - 1)
-    depth = 0
-    for i in range(start, len(text)):
-        depth += {"{": 1, "}": -1}.get(text[i], 0)
-        if depth == 0:
-            return text[start:i + 1]
-    raise ValueError("%s: unclosed table after %r" % (MODULE, header))
-
-
-def _fields(table):
-    """A table's top-level `key = value` fields, each value as its source text."""
-    parts, cur, depth = [], [], 0
-    for ch in table[1:-1]:
-        depth += {"{": 1, "(": 1, "}": -1, ")": -1}.get(ch, 0)
-        if ch == "," and depth == 0:
-            parts.append("".join(cur))
-            cur = []
-        else:
-            cur.append(ch)
-    parts.append("".join(cur))
-    out = {}
-    for p in parts:
-        m = re.match(r"\s*([A-Za-z_]\w*)\s*=\s*(.+?)\s*$", p, re.S)
-        if m is not None:
-            out[m.group(1)] = m.group(2)
-    return out
-
-
-def _string(src):
-    m = re.fullmatch(r"\s*\"([^\"]*)\"\s*", src)
-    if m is None:
-        raise ValueError("%s: %r isn't a string literal" % (MODULE, src))
-    return m.group(1)
-
-
-_ARITH = (ast.Expression, ast.BinOp, ast.UnaryOp, ast.Constant, ast.Add, ast.Sub, ast.Mult, ast.Div, ast.USub,
-          ast.UAdd)
-
-
-class LuauValues:
-    """Plan's and Kit's number values, each evaluated from its own expression (numbers, Plan.X, Kit.<Table>.X and d.X
-    references, + - * /), so no value is retyped here. A Kit.<Table> entry is its table's field, else a top-level
-    `Kit.<Table>.X = ...` line; Kit.Detail's also `d.X = ...` lines (the last wins, as Kit runs)."""
-
-    def __init__(self):
-        self.kit = _strip_comments(kit_text())
-        self._plan = _fields(_block(_strip_comments(_read(PLAN_LUAU)), r"^return\s*\{|^local Plan\s*=\s*\{"))
-        self._tables = {}
-
-    def table(self, name):
-        if name not in self._tables:
-            self._tables[name] = _fields(_block(self.kit, r"^Kit\.%s\s*=\s*\{" % name))
-        return self._tables[name]
-
-    def _expr(self, table, name):
-        local = r"\s+d" if table == "Detail" else "Kit\\." + table  # Kit.Detail's do-blocks name it d
-        found = re.findall(r"^(?:Kit\.%s|%s)\.%s\s*=\s*(.+)$" % (table, local, name), self.kit, re.M)
-        if len(found) > 0:
-            return found[-1]
-        fields = self.table(table)
-        if name not in fields:
-            raise ValueError("%s: no Kit.%s.%s in Kit's text" % (MODULE, table, name))
-        return fields[name]
-
-    def plan(self, name):
-        if name not in self._plan:
-            raise ValueError("%s: no Plan.%s in Plan.luau" % (MODULE, name))
-        return self.number(self._plan[name])
-
-    def kit_number(self, table, name):
-        return self.number(self._expr(table, name))
-
-    def number(self, expr):
-        src = expr.strip().rstrip(",")
-        src = re.sub(r"\bPlan\.(\w+)", lambda m: repr(self.plan(m.group(1))), src)
-        src = re.sub(r"\bKit\.(\w+)\.(\w+)", lambda m: repr(self.kit_number(m.group(1), m.group(2))), src)
-        src = re.sub(r"(?<![\w.])d\.(\w+)", lambda m: repr(self.kit_number("Detail", m.group(1))), src)
-        tree = ast.parse(src, mode="eval")
-        if not all(isinstance(n, _ARITH) for n in ast.walk(tree)):
-            raise ValueError("%s: %r isn't a number expression" % (MODULE, expr))
-        return float(eval(compile(tree, MODULE, "eval")))  # numbers and + - * / only (checked above)
-
-    def finish_palette(self, name):
-        """A Kit.Finish entry that is a Kit.Palette entry, as its row finish key."""
-        m = re.search(r"^Kit\.Finish\.%s\s*=\s*Kit\.Palette\.(\w+)\s*$" % name, self.kit, re.M)
-        if m is None:
-            raise ValueError("%s: Kit.Finish.%s isn't a Kit.Palette entry" % (MODULE, name))
-        return FINISH_PALETTE + m.group(1)
-
-
-VALUES = LuauValues()
+TELEPORT_KEYS = frozenset(("PIT", "DOCK", "PLANT"))  # answer 61: the stage pit, the dock and the plant level's stops
+GROUP = "Below"          # the banks' staff teleport group, its own field (b3: never derived from a model's name)
+KEY_WORD = re.compile(r"[A-Za-z0-9]+")  # a stop key is one word (PIT, DOCK, L1), so <id>_<key> splits once
 
 
 def _names():
-    part = _fields(_block(_strip_comments(_read(LIFT_NAMES_LUAU)), r"^LiftNames\.Part\s*="))
-    seoul = _strip_comments(_read(SEOUL_NAMES_LUAU))
+    part = KIT.luau_fields(KIT.luau_block(KIT.strip_comments(KIT.read_text(LIFT_NAMES_LUAU)), r"^LiftNames\.Part\s*="))
+    seoul = KIT.strip_comments(KIT.read_text(SEOUL_NAMES_LUAU))
     root = re.search(r"^local ROOT\s*=\s*(\"[^\"]*\")", seoul, re.M)
     if root is None:
         raise ValueError("%s: no ROOT in SeoulNames.luau" % MODULE)
-    lifts = VALUES.table("Lifts")
+    lifts = KIT.VALUES.table("Lifts")
     return MappingProxyType({
         # the runtime's (Lifts.tagLandings finds a landing's leaves and seam strips by these names under its lobby)
-        "door": _string(lifts["DoorName"]),
-        "seam": _string(_fields(lifts["Seam"])["name"]),
+        "door": KIT.luau_string(lifts["DoorName"]),
+        "seam": KIT.luau_string(KIT.luau_fields(lifts["Seam"])["name"]),
         # the call panel's and floor display's spots: LiftBuild's part names plus SPOT (this module's own)
-        "call_spot": _string(part["CallPanel"]) + SPOT,
-        "display_spot": _string(part["Display"]) + SPOT,
+        "call_spot": KIT.luau_string(part["CallPanel"]) + SPOT,
+        "display_spot": KIT.luau_string(part["Display"]) + SPOT,
         # the landing paths' heads (SeoulNames: the Workspace root and the section's model, also the bank's group)
-        "root": _string(root.group(1)),
-        "below": _string(_fields(_block(seoul, r"^local Models\s*="))["Below"]),
+        "root": KIT.luau_string(root.group(1)),
+        "below": KIT.luau_string(KIT.luau_fields(KIT.luau_block(seoul, r"^local Models\s*="))["Below"]),
     })
 
 
@@ -212,9 +103,7 @@ NAMES = _names()
 
 
 def lift_values(house):
-    """The values the lifts use: the kit's house constants and the lift's own (Kit.Lifts, Kit.Detail)."""
-    seam = _fields(VALUES.table("Lifts")["Seam"])
-    call = _fields(VALUES.table("Lifts")["CallPanel"])
+    """The values the lifts use, all from the kit's house constants (Kit.Lifts' and Kit.Detail's lift values too)."""
     return MappingProxyType({
         "DOOR_H": house["DOOR_H"],
         "LEAF_T": house["DOOR_LEAF_T"],
@@ -225,24 +114,24 @@ def lift_values(house):
         "WALL_T": house["WALL_T"],     # the shaft's and landing's walls: the kit's room walls, so a lobby's meet them
         "SLAB_T": house["SLAB_T"],     # a lobby's floor and roof slabs (room_shell's), which run under its omitted side
         "SIGN_W": house["SIGN_W"],
-        "GLASS_T": VALUES.kit_number("Detail", "GLASS_T"),
-        "FRAME_W": VALUES.kit_number("Detail", "LIFT_FRAME_W"),
-        "FRAME_D": VALUES.kit_number("Detail", "LIFT_FRAME_D"),
-        "SEAM_W": VALUES.number(seam["w"]),
-        "SEAM_D": VALUES.number(seam["d"]),
-        "CAR_GAP": VALUES.kit_number("Lifts", "CarGap"),
-        "CAR_WALL": VALUES.kit_number("Lifts", "CarWall"),
-        "CAR_FRONT": VALUES.kit_number("Lifts", "CarFront"),
-        "CAR_FLOOR_T": VALUES.kit_number("Lifts", "CarFloorT"),
-        "CAR_CEILING_T": VALUES.kit_number("Lifts", "CarCeilingT"),
-        "FRONT_STEP": VALUES.kit_number("Lifts", "FrontStep"),
-        "CALL_W": VALUES.number(call["w"]),
-        "CALL_Z": VALUES.number(call["z"]),
+        "GLASS_T": house["GLASS_T"],
+        "FRAME_W": house["LIFT_FRAME_W"],
+        "FRAME_D": house["LIFT_FRAME_D"],
+        "SEAM_W": house["LIFT_SEAM_W"],
+        "SEAM_D": house["LIFT_SEAM_D"],
+        "CAR_GAP": house["LIFT_CAR_GAP"],
+        "CAR_WALL": house["LIFT_CAR_WALL"],
+        "CAR_FRONT": house["LIFT_CAR_FRONT"],
+        "CAR_FLOOR_T": house["LIFT_CAR_FLOOR_T"],
+        "CAR_CEILING_T": house["LIFT_CAR_CEILING_T"],
+        "FRONT_STEP": house["LIFT_FRONT_STEP"],
+        "CALL_W": house["LIFT_CALL_W"],
+        "CALL_Z": house["LIFT_CALL_Z"],
     })
 
 
 # finishes: the kit's roles, and the lift's own where Moonlight's has its own
-SEAM_FINISH = VALUES.finish_palette("LiftDoorSeam")
+SEAM_FINISH = KIT.VALUES.finish_palette("LiftDoorSeam")
 # why: Moonlight's leaves and architraves are Kit.Finish.LiftDoorDark (graphite metal), not a Palette entry; answer 20
 # allows Palette and Context.Finish only, and CarGraphite is the Context graphite nearest it (an open question to s5)
 LEAF_FINISH = FINISH_CONTEXT + "CarGraphite"
@@ -324,6 +213,8 @@ def _check_stops(rec):
         for k in ("key", "ko", "en", "label", "z"):
             if k not in s:
                 _fail(rec, "a stop has no %s" % k)
+        if KEY_WORD.fullmatch(s["key"]) is None:
+            _fail(rec, "stop key %r isn't one word (letters and digits)" % s["key"])
     if len(stops) < 2 or len({s["key"] for s in stops}) != len(stops) or len({s["label"] for s in stops}) != len(
             stops):
         _fail(rec, "needs two or more stops with distinct keys and labels")
@@ -503,8 +394,11 @@ def _landing(w, kit, f, rec, g, b, val, ids, model):
         v0, v1, z0, z1 = max(v0, b["v0"]), min(v1, b["v1"]), max(z0, b["b0"]), min(z1, b["b1"])
         if v1 - v0 > TOL and z1 - z0 > TOL:
             openings.append(((v0 + v1) / 2 - b["v0"], v1 - v0, z1 - b["b0"], z0 - b["b0"]))
+    lobby = stop.get("lobby")
+    # a wall facing a lobby is board-formed as the lobby's own walls (room_shell's): floor to lining
+    face = None if lobby is None else (ft, ft + lobby["h"])
     kit.wall(w, f, u, b["v0"], u, b["v1"], b["b0"], b["b1"] - b["b0"], g["T"], finish=finish, model=model,
-             openings=openings, meta=ids("landing_wall", place))
+             openings=openings, meta=ids("landing_wall", place), bands=lobby is not None, face=face)
     _door(w, kit, f, g, b, val, ids, model, place)
     kit.sign(w, f, g["U"] / 2, b["plate_v"], stop["z"] + val["AVATAR_H"], 0.0, stop["ko"], stop["en"], model=model,
              meta=ids("stop_plate", place))
@@ -571,11 +465,12 @@ def _counters(stops):
 def lift_fields(layout, kit):
     """LiftFields: one record per lift in b3's Kit.Lifts.Towers shape (studio/lifts/LiftTowers.luau's Tower, branch
     b3-42-lifts): plan studs, every z above the street (SeoulPlan.Root.z adds GROUND_Z).
-        id (the bank), group (the staff teleport group: the section's name), cars {names [id], numbers ["1"]} (one
+        id (the bank), group (GROUP, the staff teleport group), cars {names [id], numbers ["1"]} (one
         car), home (the stop nearest the street, where players come from), tickets False,
         floors {<id>_<key>: {z (finished floor), lobby (the landing model's path under Workspace), ko, en, label (the
-            figure), n (the counter: 0 at the street, down negative, up positive), framed True, teleport [x, y]
-            (FrontStep out from the door's middle on the landing face)}},
+            figure), n (the counter: 0 at the street, down negative, up positive), framed True, and on a stop keyed
+            TELEPORT_KEYS only (answer 61) teleport [x, y] (FrontStep out from the door's middle on the landing
+            face)}},
         doors {axis "x", face (the landing face's plan x), inward (+1 or -1 along plan x into the landing), wall (its
             thickness), a0 (the shaft's low edge along plan y), pitch and size (the car's outer width: the void's
             less a running gap each side), depth (the door wall's back face to the back wall's inner face), door,
@@ -593,13 +488,15 @@ def lift_fields(layout, kit):
         for b in g["bands"]:
             s = b["stop"]
             reach = U / 2 + val["FRONT_STEP"]
-            floors[_landing_name(rec, s)] = {
+            floor = {
                 "z": s["z"], "lobby": PATH_SEP.join((NAMES["root"], NAMES["below"], rec["id"], _landing_name(rec, s))),
                 "ko": s["ko"], "en": s["en"], "label": s["label"], "n": n[s["key"]], "framed": True,
-                "teleport": [cx + reach * out_dir[0], cy + reach * out_dir[1]],
             }
+            if s["key"] in TELEPORT_KEYS:
+                floor["teleport"] = [cx + reach * out_dir[0], cy + reach * out_dir[1]]
+            floors[_landing_name(rec, s)] = floor
         out.append({
-            "id": rec["id"], "group": NAMES["below"], "cars": {"names": [rec["id"]], "numbers": [str(1)]},
+            "id": rec["id"], "group": GROUP, "cars": {"names": [rec["id"]], "numbers": [str(1)]},
             "home": _landing_name(rec, min(stops, key=lambda s: abs(s["z"]))), "tickets": False, "floors": floors,
             "doors": {
                 "axis": AXIS_X, "face": cx + U / 2 * out_dir[0], "inward": round(out_dir[0]), "wall": T,
