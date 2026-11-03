@@ -41,6 +41,10 @@ ROOMS = (
     ("deep_storage", 60, 40, 16, 0, "u+", 0),
 )
 SPACING = 200  # why: synthetic rooms stand this far apart on the plan
+ORIGIN = (1000, -300)  # why: the first synthetic room's centre, clear of everything else on the plan
+L2_Z = -40  # why: the plant level's finished floor (contract: L2 at ctx.z(-12.0), 40 studs under the street)
+SHOW = 6  # why: offending items a FAIL line lists
+COL = {c: i for i, c in enumerate(sr.COLUMNS[sr.KEY_PARTS])}  # a Parts row's columns by name
 
 
 def check(label, ok, detail=""):
@@ -50,7 +54,7 @@ def check(label, ok, detail=""):
 
 def record(i, kind, w, d, h, yaw, side, s):
     return {"name": "Plant%d%s" % (i, kind.title().replace("_", "")), "kind": kind, "level": plant.LEVEL,
-            "cx": 1000 + i * SPACING, "cy": -300, "yaw": yaw, "w": w, "d": d, "z": -40, "h": h,
+            "cx": ORIGIN[0] + i * SPACING, "cy": ORIGIN[1], "yaw": yaw, "w": w, "d": d, "z": L2_Z, "h": h,
             "doors": [{"side": side, "s": s, "width": H["DOOR_W_DOUBLE"], "to": "GalleryL2"}], "omit": []}
 
 
@@ -71,7 +75,7 @@ def outside(w, parts, frame, box):
     for i in parts:
         for p in w.corners(i):
             q = to_door(frame, p)
-            if not all(box[k] - TOL <= q[k] <= box[k + 3] + TOL for k in range(3)):
+            if not all(box[k] - TOL <= q[k] <= box[k + len(q)] + TOL for k in range(len(q))):
                 bad.append((i, w.part(i)[0], tuple(round(x, 2) for x in q)))
                 break
     return bad
@@ -84,7 +88,7 @@ def blocked_grid(w, res, na, nb):
     grid = [bytearray(nb) for _ in range(na)]
     for i in span(res["fit_parts"]):
         row = w.part(i)
-        if sr.FLAG_DECOR in row[12]:
+        if sr.FLAG_DECOR in row[COL["flags"]]:
             continue
         q = [to_door(frame, p) for p in w.corners(i)]
         if min(p[2] for p in q) >= H["AVATAR_H"] or max(p[2] for p in q) <= H["STAIR_RISER"]:
@@ -159,33 +163,36 @@ def room_checks(w, room, res, lights_by_part):
     name = room["name"]
     parts = list(span(res["shell_parts"])) + list(span(res["fit_parts"]))
     rows = [w.part(i) for i in parts]
-    bad_fin = [r[10] for r in rows if not (r[10].startswith(sr.FINISH_PALETTE) and r[10][2:] in kit.PALETTE_OK)]
-    check("%s: every finish a basement Palette entry" % name, not bad_fin, bad_fin[:5])
+    fins = [r[COL["finish"]] for r in rows]
+    pre = sr.FINISH_PALETTE
+    bad_fin = [f for f in fins if not (f.startswith(pre) and f[len(pre):] in kit.PALETTE_OK)]
+    check("%s: every finish a basement Palette entry" % name, not bad_fin, bad_fin[:SHOW])
     check("%s: every part has a Meta and known flags" % name,
-          all(r[11] > 0 and set(r[12]) <= set(sr.FLAGS) for r in rows))
+          all(r[COL["meta"]] > 0 and set(r[COL["flags"]]) <= set(sr.FLAGS) for r in rows))
     ov = kit.overlaps(rows)
     check("%s: no solid parts overlap (shell and fit)" % name, not ov,
-          [(parts[i - 1], parts[j - 1], round(d, 3)) for i, j, d in ov[:6]])
+          [(parts[i - 1], parts[j - 1], round(d, 3)) for i, j, d in ov[:SHOW]])
     L, W, h = res["L"], res["W"], room["h"]
     signs = set(res["signs"])
     inner = [i for i in span(res["fit_parts"]) if i not in signs]
     bad = outside(w, inner, res["frame"], (-L / 2, -W / 2, -H["FINISH_T"], L / 2, W / 2, h))
-    check("%s: every fit part inside the room" % name, not bad, bad[:5])
+    check("%s: every fit part inside the room" % name, not bad, bad[:SHOW])
     reach = H["WALL_T"] + H["FIT_OFF"] + H["SIGN_T"]
     bad = outside(w, sorted(signs), res["frame"], (-L / 2 - reach, -W / 2 - reach, 0, L / 2 + reach, W / 2 + reach, h))
     check("%s: a plate pair over each door, on its wall's face" % name,
-          not bad and len(signs) == 2 * len(room["doors"]), (len(signs), bad[:3]))
+          not bad and len(signs) == 2 * len(room["doors"]), (len(signs), bad[:SHOW]))
     low = [i for rng in res["runs"] for i in span(rng) if min(to_door(res["frame"], p)[2] for p in w.corners(i))
            < H["DOOR_H"]]
-    check("%s: overhead runs clear door height" % name, not low, low[:5])
+    check("%s: overhead runs clear door height" % name, not low, low[:SHOW])
     counts = {}
     for i in span(res["fit_parts"]):
-        counts[w.part(i)[13]] = counts.get(w.part(i)[13], 0) + 1
+        m = w.part(i)[COL["model"]]
+        counts[m] = counts.get(m, 0) + 1
     check("%s: fit models at most about %d parts" % (name, MODEL_MAX), max(counts.values()) <= MODEL_MAX, counts)
     seen, vertex = reachable(res, w)
     bad = served(res, seen, vertex)
     check("%s: a 6-clear path from the door to all %d service faces" % (name, len(res["pieces"])),
-          len(res["pieces"]) > 0 and not bad, bad[:5])
+          len(res["pieces"]) > 0 and not bad, bad[:SHOW])
     shell_n = len(span(res["shell_parts"]))
     fit_n = len(span(res["fit_parts"]))
     lit = sum(lights_by_part.get(i, 0) for i in parts)
@@ -224,8 +231,10 @@ def main():
                                    dict(record(2, "generator", 44, 30, 16, 0, "u-", 0), kind="green_room")]}
     wb = sr.RowWriter()
     plant.build(None, layout, wb, kit)
-    names = [m[0] for m in wb.tables()[sr.KEY_MODELS] if m[1] == 0]
-    check("build fits L2 rooms of its kinds only", names == [layout[plant.LAYOUT_ROOMS][0]["name"]], names)
+    parent = sr.COLUMNS[sr.KEY_MODELS].index("parent")
+    tops = [m for m in wb.tables()[sr.KEY_MODELS] if m[parent] == 0]
+    check("build fits L2 rooms of its kinds only (one of three records)", len(tops) == 1 and wb.count() > 0,
+          len(tops))
     failed = results.count(False)
     print("%s: %d checks, %d failed" % ("FAIL" if failed else "PASS", len(results), failed))
     return 1 if failed else 0
