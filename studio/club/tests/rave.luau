@@ -27,7 +27,6 @@ local RaveShow = require("../client/RaveShow")
 local RaveHeadCues = require("../client/RaveHeadCues")
 local EclipseManifest = require("../client/EclipseManifest")
 local TrackData = require("../client/Show/TrackData")
-local Atmosphere = require("../client/Show/Atmosphere")
 local RoomHaze = require("../client/RoomHaze")
 local BuildNames = require("../../build/BuildNames")
 
@@ -1924,10 +1923,7 @@ local function world(opts)
 		data[ms].source, data[ms].sourceName = partSrcs[k], name
 	end
 	-- the show core's logged analyses (RaveRig builds the heads' show from them with Kit.ClubLife.Show.Heads)
-	-- and the room's atmosphere (RaveRig's RoomHaze runs over it with Kit.ClubLife.Show.Families.Haze)
-	local showFolder = new("Folder", "Show", club)
-	data[new("ModuleScript", "TrackData", showFolder)].module = TrackData
-	data[new("ModuleScript", "Atmosphere", showFolder)].module = Atmosphere
+	data[new("ModuleScript", "TrackData", new("Folder", "Show", club))].module = TrackData
 	-- the sound system's names (RaveRig reads the set's Track by them)
 	data[new("ModuleScript", "SoundNames", new("Folder", "DalbitSound", rs))].module = SoundNames
 	-- the build's names (ClubRig reads the rig's parts and attributes by BuildNames.Rig)
