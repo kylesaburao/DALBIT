@@ -31,9 +31,9 @@ chosen fix (per-track cue maps, approved for after the publish). Run the tools f
 ## Cue maps: the data format
 
 The fix is built: `studio/club/client/ClubCues.luau` (ReplicatedStorage.DalbitClub.ClubCues) reads the maps for ClubRig;
-`studio/club/tests/cues.luau` tests it offline (the run line, with its three arguments, is in its header), checks
-Kit's strings against `cues.md` and is the release check's gate on the maps. Adding or removing a track:
-`docs/ops/adding-music.md`.
+`studio/club/tests/cues.luau` tests it offline (the run line, with its four sources (Kit, cues.md, the folder's file
+names and the Kit shim, studio/npc/tests/kit.luau), is in its header), checks Kit's strings against `cues.md` and is the
+release check's gate on the maps. Adding or removing a track: `docs/ops/adding-music.md`.
 
 - **Where:** `Kit.ClubLife.Cues` in `studio/build/Kit.luau`, one string per track ECLIPSE plays: the club's playlist
   (`Kit.Sound.Playlists.Eclipse`) and its party set (`Kit.Sound.Party.Eclipse`), keyed by its `Kit.Sound.Assets` key. ClubLife publishes each as the attribute `CueMap_<key>` of
