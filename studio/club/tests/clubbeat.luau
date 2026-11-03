@@ -66,7 +66,9 @@ local function cueMap(key: string): string
 end
 
 local cuesAsked: { [string]: number } = {}
+local VENUE, OTHER_VENUE = "VenueA", "VenueB" -- the tests' venue names
 local source = ClubBeat.new({
+	venue = VENUE,
 	tracks = TrackData,
 	tempo = { [FIRST] = FIRST_TEMPO },
 	beatsPerBar = BAR,
@@ -254,6 +256,61 @@ test("a key with no TrackData, or none, gives nil and a reason", function()
 	local none, why = source:track(nil)
 	check(none == nil and why == ClubBeat.Reason.NoKey, "nil key: " .. tostring(why))
 	check(cuesAsked[MISSING] == nil, "cues read for a missing key")
+end)
+
+-- the count of a track's peak events
+local function peakCount(track: Track): number
+	local n = 0
+	for _ in peakIds(track) do
+		n += 1
+	end
+	return n
+end
+
+test("two venues' sources share nothing", function()
+	local mine = trackOf(FIRST)
+	local before = peakCount(mine)
+	local other = ClubBeat.new({
+		venue = OTHER_VENUE,
+		tracks = { [SECOND] = TrackData[SECOND], [FIRST] = TrackData[FIRST] },
+		tempo = {},
+		beatsPerBar = BAR,
+		params = PARAMS,
+		cuesOf = function(): { Cue }?
+			return nil
+		end,
+	})
+	local only = ClubBeat.new({
+		venue = OTHER_VENUE,
+		tracks = { [SECOND] = TrackData[SECOND] },
+		tempo = {},
+		beatsPerBar = BAR,
+		params = PARAMS,
+		cuesOf = function(): { Cue }?
+			return nil
+		end,
+	})
+	check(source.venue == VENUE and other.venue == OTHER_VENUE, "the venues")
+	local theirs = (other:track(FIRST)) :: Track
+	check(theirs ~= nil and theirs ~= mine, "the other venue's track is not its own")
+	check(peakCount(theirs) == 0 and peakCount(mine) == before, "one venue's cues reached the other")
+	check(
+		theirs.bpm == BeatMap.meanBpm(TrackData[FIRST]) and mine.bpm == FIRST_TEMPO,
+		"one venue's tempo reached the other"
+	)
+	local missing, reason = only:track(FIRST)
+	check(missing == nil and reason == ClubBeat.Reason.NoData, "a venue without the track built it")
+	check(trackOf(FIRST) == mine, "building another venue's track changed this one's")
+	-- stepping one venue's follower leaves another's results as they were
+	local a, b = ClubBeat.follow(), ClubBeat.follow()
+	local seenA: { [string]: number } = {}
+	local seenB: { [string]: number } = {}
+	local times = mine.clock.map.times
+	run(a, mine, times[1], times[#times], 0, seenA)
+	run(b, theirs, times[1], times[#times], 0, seenB)
+	for id in peakIds(mine) do
+		check(seenA[id] == 1 and seenB[id] == nil, id .. ": the followers crossed")
+	end
 end)
 
 test("the event kinds and the cue parse", function()
