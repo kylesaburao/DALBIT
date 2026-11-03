@@ -490,7 +490,12 @@ def _landing(w, kit, f, rec, g, b, val, ids, model):
     taken = []
     if stop.get("lobby") is not None:
         taken = _band_rects(w, rec, g, kit.room_shell(w, stop["lobby"], model=model)["parts"])
-    finish = kit.FIN["steel"] if b["head"] else kit.FIN["wall"]
+    # the deck's short wall is steel, a lobby's side its walls' finish (room_shell's wall_dark), else concrete
+    finish = kit.FIN["wall"]
+    if b["head"]:
+        finish = kit.FIN["steel"]
+    elif stop.get("lobby") is not None:
+        finish = kit.FIN["wall_dark"]
     u, ft = g["U"] / 2 - g["T"] / 2, val["FINISH_T"]
     # the door, centred, from the slab to its head; then a cut for each lobby piece in the wall's span and height
     openings = [(-b["v0"], 2 * g["dh"], ft + val["LIFT_DOOR_H"])]
