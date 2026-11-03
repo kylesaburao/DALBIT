@@ -235,10 +235,12 @@ def _arc_pieces(glass, s0, s1):
     return out
 
 
-def entrance_leaves(rows, plan, kw):
-    """The sliding leaves, parked open behind the glass beside the opening (always walkable)."""
+def entrance_leaves(rows, plan, kw, set_in=None):
+    """The sliding leaves, parked open behind the glass beside the opening (always walkable), their middle set_in in
+    from the glass's centre line (LEAF_SET past its inner face when None)."""
     e0, e1 = plan["entrance"]
-    set_in = GLASS_T / 2 + LEAF_SET
+    if set_in is None:
+        set_in = GLASS_T / 2 + LEAF_SET
     for s0, s1 in ((e0 - ENTRANCE_W / 2, e0), (e1, e1 + ENTRANCE_W / 2)):
         for p0, p1, t in _arc_pieces(plan["glass"], s0, s1):
             n_in = (-_out(t)[0], -_out(t)[1])

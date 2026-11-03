@@ -2,8 +2,9 @@
 """A design tower's ground lobby, its plan (brief 42, s4; answers 87 to 91, 96 to 100, 105 and 106): pure Python on
 ctx, the tower record (seoul_towers.tower_records, source DESIGN) and its joint with the drum
 (seoul_towers_joint.joint), with no rows of its own. seoul_towers_lobby_design builds from it and
-seoul_towers_lobby_checks checks against it. The rig's columns and the archive's portal jambs come from the Production
-and Stadium sections' rows through ctx.section (both run before Towers); nothing else here reads another section.
+seoul_towers_lobby_checks checks against it. The rig's clearance boxes come from s3's seoul_production.rig_envelopes
+(ctx and the archive only) and the archive's portal jambs from the Stadium section's rows through ctx.section (run
+before Towers); nothing else here reads another section.
 
 API (plan studs; z above the street)
     design_plan(ctx, tower) -> dict, the lobby's plan:
@@ -16,8 +17,11 @@ API (plan studs; z above the street)
         band       the ring's roof (the terrace), from the base line (SET out, clear of the facade's slab edge) to the
                    ring's outer face, ending at the joint's end lines
         seam       the seam's chain over the opening, edge to edge; edges the opening's two edge points
-        drum_chain the hall's drum side over the neck, end ray to end ray (the clerestory's line)
-        end_glass  the end lines' two short glass runs, each from the ring's end to the end ray
+        drum_chain the hall's drum side over the neck, end ray to end ray
+        clerestory the clerestory's line: the drum chain, starting at the ring glass's end where an end ray meets
+                   the end line outside the ring's glass (the end run glazes that stretch to the ceiling)
+        end_glass  the end lines' two short glass runs, each from the ring's glass (its centre line's crossing of the
+                   end line) to the end ray, which may cross the ring's skin (the foot band stops short of it)
         neck_walls the neck's two glass end walls [(seam edge, end line point)] along the opening's end rays
         exits      the seam's points on the exits' axes either side of the bearing (answer 91); opening its point on
                    the bearing
@@ -30,14 +34,19 @@ API (plan studs; z above the street)
     ring_dims(ctx) -> dict: s2's fins and foot band in studs: fin_d, fin_t, pitch (the drum's FIN_STEP of arc at
         FIN_R0), bay_fins, plinth_h, glow_w, glow_h, lip_w, lip_h, and skin (the glass's outer face to the ring's
         outer face, as the drum's FIN_R0 to its plinth face)
-    ring_layer(plan, out_from, out_to) -> [quad]: the ring's band between out_from and out_to (studs in from its outer
-        face), a convex quad per base facet, those across an end line cut at it, those inside it left out
+    ring_layer(plan, out_from, out_to, inset=0.0) -> [quad]: the ring's band between out_from and out_to (studs in
+        from its outer face), a convex quad per base facet, those across an end line (moved inset toward the hall)
+        cut at it, those inside it left out
+    end_glazing() -> how far the end lines' glazing stands toward the hall from the end line (its glass and mullions)
     canopy_rect(plan) -> (u0, u1, half): the canopy in the entrance's frame (entrance_at, entrance_normal): from the
         glass's outer face out CANOPY_D past the ring's outer face, CANOPY_W wide
-    site_obstacles(ctx) -> {COLUMNS: [{id, foot, env, z0, z1}], JAMBS: [{id, poly, z0, z1}]}: s3's megacolumns, each
-        the plan hull of its rows up to FOOT_TOP (the foot zone, foot, z 0 to FOOT_TOP) and of the rest (env, z0 to
-        z1), and the archive's portal jambs (s2's rows), read back from ctx.section
-    near(site, plan) -> the same, only those standing in the lobby
+    site_obstacles(ctx) -> {COLUMNS: [{id, foot, foot_z0, foot_top, env, z0, z1}], JAMBS: [{id, poly, z0, z1}],
+        RIG: [{id, role, poly, z0, z1}]}: s3's rig envelopes (seoul_production.rig_envelopes, every margin s3's) as
+        plan polygons with their z ranges (RIG: the footings, columns, column feet, collecting beams and radial
+        trusses), each megacolumn's foot zone (foot, foot_z0 to foot_top) and shaft (env, z0 to z1) paired from them,
+        and the archive's portal jambs (s2's rows, read back from ctx.section)
+    envelope_block(envelope) -> (plan polygon, z0, z1): one of rig_envelopes' boxes
+    near(site, plan) -> the same, only the columns and jambs standing in the lobby (RIG whole)
     arrival_zone(plan, lay, site) -> (x0, y0, x1, y1): s5's arrival zone (answer 100), axis-aligned: ARRIVAL_DEPTH
         along plan x, ARRIVAL_STAIR_W + ARRIVAL_LIFT_W along plan y; inside the base CLEAR_AISLE in from its line,
         CLEAR_PRIMARY off the axis, the core and every column and jamb; the nearest the axis, then the nearest the
@@ -46,6 +55,8 @@ API (plan studs; z above the street)
     fitout_spots(plan, lay, zone, site) -> {desk, groups, planters, pylon}: (along, across) about the centre
     terrace_plan(plan) -> the Terraces table's row: {z, outline, outerEdge, ends}
     core_poly(lay), rect_poly((x0, y0, x1, y1)), xy_row(p): the core's plan footprint, a rect's polygon, a point's row
+    glass_in() -> how far the glazing stands in from the ring glass's centre line (half the glass, a mullion's depth)
+    leaf_set_in() -> the street door's parked leaves' middle, in from that line: SET inward of the mullions
     openings(plan) -> [(kind, polygon, z0, z1)]: the street entrance's canopy and the joint (the neck's hull)
 
 Decisions
@@ -66,27 +77,29 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "gates"))
+import seoul_production as PRODUCTION  # noqa: E402
 import seoul_production_rig as PR  # noqa: E402
 import seoul_rows as SR  # noqa: E402
 import seoul_stadium_dims as dims  # noqa: E402
 import seoul_stadium_drum as SD  # noqa: E402
+import seoul_stadium_geom as SG  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_joint as TJ  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
     CANOPY_D, CANOPY_T, CANOPY_W, CHAIR_DEPTH, CHAIR_GAP, CLEAR_AISLE, CLEAR_PRIMARY, ENTRANCE_W, EPS, FIN2_D,
     GLASS_T, KIND_ENTRANCE, KIND_JOINT, LOBBY_H, PCOL, RP, SET, TABLE_HALF, TOP_GLASS, ZC, Chain, ccw, clip, contains,
-    dedupe, hull, inside, kit_detail, vdot, vlen, vsub, vunit)
+    dedupe, hull, inside, kit_detail, seg_dist, vdot, vlen, vsub, vunit)
 from seoul_towers_lift import local_rect  # noqa: E402
 
 # ---------------------------------------------------------------------------------------------------- names
 SECTION_STADIUM, SECTION_PRODUCTION = "Stadium", "Production"   # seoul_plan.SECTIONS' keys (SeoulNames.Plan's)
-COLUMNS, JAMBS = "columns", "jambs"                             # site_obstacles' keys
+COLUMNS, JAMBS, RIG = "columns", "jambs", "rig"                 # site_obstacles' keys
+ENV_ID, ENV_ROLE, ENV_C, ENV_S, ENV_YAW = "Id", "Role", "C", "S", "Yaw"   # s3's rig_envelopes record fields
 ROUTE_OPENING, ROUTE_HALL, ROUTE_STREET = "opening", "liftHall", "street"
 ROUTE_EXIT = "exit%d"                                           # route_points' exits, numbered CCW from 1
 
 # ---------------------------------------------------------------------------------------------------- others' values
-FOOT_TOP = PR.STREET_Z + PR.BASE_PLATE_T + PR.STIFF_H   # s3: a megacolumn's foot zone, its base plate and stiffeners
 BAND = kit_detail("BAND")                               # board-formed concrete's band (seoul_towers_lobby's)
 
 # ---------------------------------------------------------------------------------------------------- decisions
@@ -187,6 +200,14 @@ def _ends(ctx, base, end_line, edges, bearing):
     return o_out, b_in, (e_enter, e_leave), (p_enter, p_leave)
 
 
+def _from_point(chain, p):
+    """An open chain from p on, when p lies on it (within SET): its points before p dropped; else the whole chain."""
+    for k in range(len(chain) - 1):
+        if seg_dist(p, chain[k], chain[k + 1]) <= SET:
+            return [p] + chain[k + 1:]
+    return chain
+
+
 def design_plan(ctx, tower):
     j = TJ.joint(ctx, tower["nameEn"])
     base = ccw(tower["rings"][0][1])
@@ -206,8 +227,10 @@ def design_plan(ctx, tower):
     band = ccw(dedupe(o_out + DL.between(ctx, end_line, o_enter, bs_in[0]) + bs_out[::-1]
                       + DL.between(ctx, end_line, bs_in[-1], o_leave)))
     rd = ring_dims(ctx)
-    glass = Chain(dedupe(DL.split(DL.offset(base, TJ.TERRACE_OUT - rd["skin"] - GLASS_T / 2),
-                                  DL.offset(end_line, GLASS_T / 2))[0]))
+    glass_line = DL.offset(base, TJ.TERRACE_OUT - rd["skin"] - GLASS_T / 2)
+    glass = Chain(dedupe(DL.split(glass_line, DL.offset(end_line, GLASS_T / 2))[0]))
+    g_out = DL.split(glass_line, end_line)[0]
+    g_leave, g_enter = g_out[0], g_out[-1]
     frame = TowerFrame(centre, bearing)
     s_e = glass.nearest(_axis_hit(glass, centre, frame.d))
     e_at, _, e_t = glass.point(s_e)
@@ -220,16 +243,18 @@ def design_plan(ctx, tower):
                 half=j[TJ.J_OPENING][TJ.O_HALF], frame=frame, axis=frame.d, base=base,
                 hall=ccw(j[TJ.J_RING][TJ.R_OUTLINE]), lobby=lobby, neck=ccw(dedupe(drum_chain + seam_chain[::-1])),
                 band=band, seam=seam_chain, edges=[e_enter, e_leave], drum_chain=drum_chain, outer=o_out,
-                end_glass=[dedupe([o_enter] + DL.between(ctx, end_line, o_enter, p_enter) + [p_enter]),
-                           dedupe([p_leave] + DL.between(ctx, end_line, p_leave, o_leave) + [o_leave])],
+                end_glass=[dedupe([g_enter] + DL.between(ctx, end_line, g_enter, p_enter) + [p_enter]),
+                           dedupe([p_leave] + DL.between(ctx, end_line, p_leave, g_leave) + [g_leave])],
+                clerestory=_from_point(_from_point(drum_chain, g_enter)[::-1], g_leave)[::-1],
                 neck_walls=[(e_enter, p_enter), (e_leave, p_leave)], joint=j, end_line=end_line, seam_line=seam,
                 exits=_exits(ctx, seam, bearing, j[TJ.J_OPENING][TJ.O_HALF]), opening=_ray_far(ctx, seam, bearing),
                 glass=glass, entrance=(s_e - ENTRANCE_W / 2, s_e + ENTRANCE_W / 2), entrance_at=e_at,
                 entrance_normal=(e_t[1], -e_t[0]), ring=rd, z=z)
 
 
-def ring_layer(plan, out_from, out_to):
-    base, end_line, root = plan["base"], plan["end_line"], plan["root"]
+def ring_layer(plan, out_from, out_to, inset=0.0):
+    base, root = plan["base"], plan["root"]
+    end_line = DL.offset(plan["end_line"], inset) if inset > 0 else plan["end_line"]
     a = DL.offset(base, TJ.TERRACE_OUT - out_to)
     b = DL.offset(base, TJ.TERRACE_OUT - out_from)
     a_far, b_far = DL.split(a, end_line)[0], DL.split(b, end_line)[0]
@@ -287,37 +312,54 @@ def _hull_of(parts):
     return ccw(hull([(p[0], p[1]) for cs in parts for p in cs]))
 
 
+def envelope_block(envelope):
+    """One of s3's rig envelopes as (its plan polygon, CCW; z0; z1)."""
+    c, size = envelope[ENV_C], envelope[ENV_S]
+    return ccw(SG.rect(c[0], c[1], size[0], size[1], envelope[ENV_YAW])), c[2] - size[2] / 2, c[2] + size[2] / 2
+
+
+def _columns(rig):
+    """Each megacolumn's shaft and foot envelopes, paired by their shared Id."""
+    by_id = {}
+    for e in rig:
+        by_id.setdefault(e["id"], {})[e["role"]] = e
+    out = []
+    for cid, roles in by_id.items():
+        shaft, foot = roles.get(PR.ENVELOPE_COLUMN), roles.get(PR.ENVELOPE_COLUMN_FOOT)
+        if shaft is None:
+            continue
+        if foot is None:
+            raise ValueError(f"seoul_towers_lobby_design_plan: s3's rig_envelopes give {cid} no column foot")
+        out.append(dict(id=cid, foot=foot["poly"], foot_z0=foot["z0"], foot_top=foot["z1"], env=shaft["poly"],
+                        z0=shaft["z0"], z1=shaft["z1"]))
+    return out
+
+
 def site_obstacles(ctx):
-    prod = ctx.section(SECTION_PRODUCTION)
-    col_ids = [PR._box(row)[0] for row in prod[PR.RIG][PR.RIG_COLUMNS]]   # s3's adapter reads the Rig rows
-    columns = []
-    for cid, parts in _corners_by_source(prod, col_ids).items():
-        if len(parts) == 0:
-            raise ValueError(f"seoul_towers_lobby_design_plan: Production has no rows for {cid}")
-        foot = [cs for cs in parts if max(p[2] for p in cs) <= FOOT_TOP + SET]
-        rest = [cs for cs in parts if max(p[2] for p in cs) > FOOT_TOP + SET]
-        columns.append(dict(id=cid, foot=_hull_of(foot), env=_hull_of(rest),
-                            z0=min(p[2] for cs in rest for p in cs), z1=max(p[2] for cs in rest for p in cs)))
+    rig = []
+    for e in PRODUCTION.rig_envelopes(ctx):
+        poly, z0, z1 = envelope_block(e)
+        rig.append(dict(id=e[ENV_ID], role=e[ENV_ROLE], poly=poly, z0=z0, z1=z1))
     jamb_ids = [obj["id"] for obj in ctx.role(ST.ROLE_JAMB)]
     jambs = []
     for jid, parts in _corners_by_source(ctx.section(SECTION_STADIUM), jamb_ids).items():
         if len(parts) > 0:
             jambs.append(dict(id=jid, poly=_hull_of(parts), z0=min(p[2] for cs in parts for p in cs),
                               z1=max(p[2] for cs in parts for p in cs)))
-    return {COLUMNS: columns, JAMBS: jambs}
+    return {COLUMNS: _columns(rig), JAMBS: jambs, RIG: rig}
 
 
 def near(site, plan):
     rings = [plan["lobby"]]
     return {COLUMNS: [c for c in site[COLUMNS] if any(contains(rings, p) for p in c["foot"])],
-            JAMBS: [j for j in site[JAMBS] if any(contains(rings, p) for p in j["poly"])]}
+            JAMBS: [j for j in site[JAMBS] if any(contains(rings, p) for p in j["poly"])], RIG: site[RIG]}
 
 
 def blocks(site):
     """Every standing obstacle of the site: (plan polygon, z0, z1)."""
     out = []
     for c in site[COLUMNS]:
-        out += [(c["foot"], 0.0, FOOT_TOP), (c["env"], c["z0"], c["z1"])]
+        out += [(c["foot"], c["foot_z0"], c["foot_top"]), (c["env"], c["z0"], c["z1"])]
     out += [(j["poly"], j["z0"], j["z1"]) for j in site[JAMBS]]
     return out
 
@@ -393,9 +435,21 @@ def _glass_cross(plan, axis, value, far):
     return best
 
 
-def _glass_in():
+def glass_in():
     """How far the glazing stands in from the glass's centre line: half the glass and an inside mullion."""
     return GLASS_T / 2 + FIN2_D
+
+
+def end_glazing():
+    """How far the end lines' glazing (seoul_towers_lobby_design.joint_glazing, moved GLASS_T / 2 toward the hall)
+    stands toward the hall from the end line: its glass and the mullions inside it."""
+    return GLASS_T / 2 + glass_in()
+
+
+def leaf_set_in():
+    """The street door's parked leaves: their middle in from the glass's centre line, SET inward of the mullions
+    (seoul_towers_lobby.entrance_leaves' leaf head is GLASS_T + 2 SET thick)."""
+    return glass_in() + SET + GLASS_T / 2 + SET
 
 
 def fitout_spots(plan, lay, zone, site):
@@ -407,12 +461,12 @@ def fitout_spots(plan, lay, zone, site):
     groups = [(front, -(CLEAR_PRIMARY + GROUP_HALF)), (0.0, side), (0.0, -side)]
     for sgn in (1, -1):   # one more each side, against the ring's glass on the cross axis
         edge = min(sgn * _glass_cross(plan, 0, u, sgn > 0) for u in (-GROUP_HALF, 0.0, GROUP_HALF))
-        groups.append((0.0, sgn * (edge - _glass_in() - CLEAR_AISLE - GROUP_HALF)))
+        groups.append((0.0, sgn * (edge - glass_in() - CLEAR_AISLE - GROUP_HALF)))
     p_across = ENTRANCE_W / 2 + CLEAR_AISLE + PLANTER / 2
     planters = []
     for sgn in (-1, 1):   # inside the street door, either side of it
         edge = min(_glass_cross(plan, 1, sgn * p_across + d, True) for d in (-PLANTER / 2, PLANTER / 2))
-        planters.append((edge - _glass_in() - CLEAR_AISLE - PLANTER / 2, sgn * p_across))
+        planters.append((edge - glass_in() - CLEAR_AISLE - PLANTER / 2, sgn * p_across))
     zone_side = 1 if f.uv(((zone[0] + zone[2]) / 2, (zone[1] + zone[3]) / 2))[1] > 0 else -1
     pylon = None
     for j in sorted(site[JAMBS], key=lambda jb: -zone_side * sum(f.uv(p)[1] for p in jb["poly"])):
