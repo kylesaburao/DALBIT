@@ -73,6 +73,12 @@ core sha); the others had not reported yet.
 - Out to the main director (s4's asks): CityLights over Workspace.DalbitSeoul.Towers; DalbitSeoul in Kit.Seats.Roots;
   SkyBar keys in Kit.Food.Menu.Places. Owed through d2: s5's per-lift fields and s4's per-tower door counts for b3.
 
+## Open items for later briefs
+
+- **Sky bars' switch-on** (answer 31, the food and bars area): tag each bar's tablet places and order points from the
+  anchors in SeoulPlan, then add the place's Kit.Food.Menu.PlaceNames words, MenuData's item lists, BarPlaces, one
+  Kit.Bars.Places entry per bar (post, pickup, groups) and bartenders in Kit.Npc.Staff.
+
 ## Next
 
 Relay each builder's report and route its cross-builder needs. Pass b3's lift-bank fields to s4 and b4's fields to
