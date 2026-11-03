@@ -19,21 +19,8 @@ API
     cove(rows, glass_poly, kw, z_ceiling=ZC), core_skin(rows, lay, kw, z_floor=0.0, z_ceiling=ZC): the hidden cove
         round a glass line and the board-formed core over a lift lobby, at any floor
 
-The `Lifts` table (b3's fields; one row per tower and landing): Lifts[towerKey][floorKey] with floorKey "Lobby" (here)
-or "SkyFloor" (the sky floors, through lift_lobby):
-    z            the finished floor's z (studs above the street)
-    path         the LiftLobby model's dotted path, Workspace.DalbitSeoul.Towers.<Key>.Lobby.LiftLobby
-    faceX        the lift wall's hall face, plan x
-    inward       +1 or -1 along plan x from the lift wall into the hall (LiftGeometry's Door.inward)
-    door1Y       door 1's middle, plan y; door i's middle is door1Y + (i - 1) * pitch (plan +y), each LIFT_DOOR wide
-    pitch        the shafts' pitch along y (Plan LIFT_PITCH)
-    doors        the bank's cars (answer 52: two, 1호기 and 2호기)
-    callPanel    {x, y, z}: the call panel's centre on the wall face, between the two doors (Kit.Lifts.CallPanel.z up)
-    directory    {x, y, z}: the directory plate's centre on the wall face, in the bay past door 2
-                 (Kit.Lifts.Directory.z up)
-    teleport     {x, y, z}: the staff teleport point on the hall floor, in front of the directory bay
-The sky module adds its rows to the same Lifts[towerKey] (seoul_towers merges modules' tables by key: s4 to settle
-whether the sky returns its own key or base merges per tower).
+The `Lifts` table: Lifts[towerKey]["Lobby"], the rows lift_lobby returns; their fields are listed in
+seoul_towers_lift's docstring.
 
 The `LobbyOpenings` table: per tower key, a list of {kind ("entrance" | "gallery"), poly = [{x, y}, ...] (plan polygon,
 as openings()), z0, z1}.
@@ -81,8 +68,6 @@ from seoul_towers_lift import (  # noqa: E402
 from seoul_towers_lobby_checks import (  # noqa: E402
     check_kit, check_routes, checks)
 
-# the names the sky floors read from here before the split (seoul_towers_sky; it repoints to the modules above)
-_overlap, _hits, _free_grid, _reach, _cell = overlap, hits, free_grid, reach, cell
 # this module's API and the names it hands on from the modules above
 __all__ = [
     "add", "build_lobby", "canopy", "core_skin", "cove", "desk", "entrance_leaves", "facet_splits", "fitout_spots",
@@ -92,8 +77,7 @@ __all__ = [
     "PATH_ROOT", "FRONT_CLEAR", "PATH_SEP", "PCOL", "ROUTE_CELL", "RP", "STAND_Z", "TABLE_H", "TABLE_HALF", "View",
     "area", "box_at", "ccw", "cell", "check_clear", "check_doors", "check_kit", "check_routes", "check_wall",
     "checks", "clip", "facing", "flat_wedge", "free_grid", "front_clear", "hits", "hull", "inset", "inside",
-    "lift_layout", "lift_lobby", "overlap", "plate", "poly_dist", "reach", "shaft_voids", "_overlap", "_hits",
-    "_free_grid", "_reach", "_cell"]
+    "lift_layout", "lift_lobby", "overlap", "plate", "poly_dist", "reach", "shaft_voids"]
 
 # ---------------------------------------------------------------------------------------------------- plan values
 DESK_L, DESK_D = 2 * RP["HOST_DESK_W"], RP["HOST_DESK_D"]  # the reception desk: two of the house's host desks long
