@@ -9,7 +9,7 @@ archive is copied to `docs/detail-notes/seoul/archive/`. d2 coordinates and neve
 design question (AskUserQuestion, recommended option first, plain words) and records each answer in brief 42 before
 relaying it. Rebase right before adding an answer: the main director numbers answers in the same list.
 
-**Last updated:** 2026-11-02, after answers 1 to 107 (brief 42); the nine tower questions are answered (93 to 104), plus the terrace (105 to 107). Main 711dfd35; `seoul` 92ed1ed0;
+**Last updated:** 2026-11-02, after answers 1 to 108 (brief 42); the nine tower questions are answered (93 to 104), plus the terrace (105 to 107). Main 711dfd35; `seoul` 92ed1ed0;
 TestPlace5 at 81f6bd4a, TestPlace6 at b1a3e0fb, TestPlace7 at c335db96.
 
 ## Places (d2's only)
@@ -130,6 +130,9 @@ Also from the analyst: the trial checks (12, in the file) and an estimate of abo
 
 - **For the user's one look round** (batched nits, no change until then): between each concourse well's glass-wall
   opening (answer 80 (d)) and the next exit about 0.97 m of wall remains: two posts and a 0.73 m sliver of glass (s2).
+- **Look round:** the arrival lobby's light panel hangs 25.2 studs over the floor, but its Range is 24, so its pool may not
+  reach the floor (s2). The walnut ceiling is built in TestPlace7 (cb12280e). Camera from the portal, over real floor:
+  world (1458, -1994, 182) looking at (1475, -1974, 200).
 
 - **The stadium show's drop cues** (b3's analysis, via the main director): StadiumCelestialDance, StadiumLegendaryHardstyle,
   StadiumRave and StadiumUndergroundRave have no detected drop section; a stadium show needs a fallback cue for them
