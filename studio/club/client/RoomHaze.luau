@@ -21,7 +21,7 @@
 --   RoomHaze.write(h, frame) -> { RoomEvent }
 --     this frame's bus.haze, and the puffs that fire now (a shared empty list when none; read-only). bus.haze is nil
 --     (ClubRig's own haze, and the caller's own puff on a drop) with deps.show.Families.Haze off, under the player's
---     reduce motion or Normal (frame.calm), with no track, before the track's score is ready, and under BASELINE, a
+--     reduce motion or Normal (frame.calm), on a bus with no ROLE (warned once), with no track, before the track's score is ready, and under BASELINE, a
 --     gap or after the last span (Atmosphere.sample false). Otherwise, from the atmosphere's pit and field samples:
 --       pit   the pit zone's density, a multiple of the pit's build rate;
 --       field, patch the field zone's density (of the pit's whole build rate), patch its accent share
@@ -75,7 +75,8 @@ local PIT, FIELD = 1, 2
 -- the bus's haze field (RaveBus.Haze) and its colour roles (RaveBus.Roles)
 export type HazeField = { pit: number, field: number, patch: number, mist: number, role: string, burst: number? }
 export type Roles = { White: string, Accent: string, Blue: string, Wash: string }
-export type HazeBus = { haze: HazeField?, ROLE: Roles }
+-- ROLE nil: a bus with no haze field yet, so the haze keeps its own (warned once)
+export type HazeBus = { haze: HazeField?, ROLE: Roles? }
 
 export type Rect = { number }
 -- the Plan values the zones read
@@ -402,7 +403,7 @@ local function roleOf(roles: Roles, role: ColourRole): string
 end
 
 -- fills h.out from the samples at songTime; false when the atmosphere has no intent there
-local function sampleInto<T>(h: Handle<T>, track: T, bus: HazeBus, frame: Frame): boolean
+local function sampleInto<T>(h: Handle<T>, track: T, roles: Roles, frame: Frame): boolean
 	local gen = h.deps.atmosphere
 	local role: ColourRole = if frame.accent then COLOUR.Accent else COLOUR.Base
 	if not gen.sample(track, PIT, frame.songTime, role, h.pit) then
@@ -417,15 +418,19 @@ local function sampleInto<T>(h: Handle<T>, track: T, bus: HazeBus, frame: Frame)
 	out.pit = pit.density
 	out.field, out.patch = total * (1 - share), total * share
 	out.mist = h.deps.rave.Haze.MistShare * pit.mistShare
-	out.role = roleOf(bus.ROLE, pit.role)
+	out.role = roleOf(roles, pit.role)
 	out.burst = math.max(pit.lift, puffLift(h, frame.songTime))
 	return true
 end
 
 function RoomHaze.write<T>(h: Handle<T>, frame: Frame): { RoomEvent }
 	local bus = h.bus
-	local trackKey = frame.trackKey
-	if not h.deps.show.Families.Haze or frame.calm or trackKey == nil then
+	local trackKey, roles = frame.trackKey, bus.ROLE
+	local on = h.deps.show.Families.Haze
+	if on and roles == nil then
+		h.warnOnce("the bus carries no haze roles (RaveBus without its haze field); the haze keeps its own")
+	end
+	if roles == nil or not on or frame.calm or trackKey == nil then
 		RoomHaze.off(h)
 		return NONE
 	end
@@ -445,7 +450,7 @@ function RoomHaze.write<T>(h: Handle<T>, frame: Frame): { RoomEvent }
 		h.current, h.epoch, jumped = score, h.epoch + 1, true
 	end
 	local fired = puffs(h, entry, frame.songTime, jumped)
-	h.active = sampleInto(h, track, bus, frame)
+	h.active = sampleInto(h, track, roles, frame)
 	bus.haze = if h.active then h.out else nil
 	return if h.active then fired else NONE
 end

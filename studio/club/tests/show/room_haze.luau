@@ -2,7 +2,7 @@
 -- Offline tests for the haze on the show's scenes (studio/club/client/RoomHaze.luau) on the real Plan and Kit: the
 -- pit and field zones from Plan, Kit.world and RaveHaze's cutter; Kit's atmosphere rows matching the catalogue
 -- fixture (b3's room_specs.py) for all sixteen scenes, a row for every SceneId but BASELINE; the bus's haze nil with the
--- switch off, under Normal or reduce motion, with no track or score, and under BASELINE; a fake generator's sample
+-- switch off, under Normal or reduce motion, with no track or score, under BASELINE, and on a bus with no ROLE; a fake generator's sample
 -- reaching the bus field (zone densities, accent patches, mist, roles, burst); a puff firing once on forward play and
 -- never on a seek (I06), its lift cleared by one, and the peak rule; Kit's calibration compiling on the real
 -- Show/Atmosphere; and two venues stepping side by side, each bus holding only its own venue's haze. Run from the
@@ -136,7 +136,7 @@ local function fakeGenerator(baselineUntil: number): RoomHaze.Generator<FakeTrac
 	}
 end
 
-type Bus = { haze: RoomHaze.HazeField?, ROLE: RoomHaze.Roles }
+type Bus = { haze: RoomHaze.HazeField?, ROLE: RoomHaze.Roles? }
 local function newBus(): Bus
 	return { haze = nil, ROLE = ROLES }
 end
@@ -234,6 +234,15 @@ test("the bus's haze is nil with the switch off, under Normal, with no track or 
 	check(bus4.haze ~= nil, "a scene after it")
 	RoomHaze.off(h4)
 	check(bus4.haze == nil and not RoomHaze.isActive(h4), "off")
+end)
+
+test("a bus with no ROLE (RaveBus without its haze field) keeps the haze its own, warned once", function()
+	local h, bus, warnings = handle(fakeGenerator(0), ORBIT)
+	bus.ROLE = nil
+	RoomHaze.write(h, frame(5))
+	RoomHaze.write(h, frame(5 + FRAME))
+	check(bus.haze == nil and not RoomHaze.isActive(h), "nil")
+	check(#warnings == 1, "warned once: " .. #warnings)
 end)
 
 test("a fake sample reaches the bus field", function()
