@@ -71,8 +71,9 @@ LIGHT_FACE_DOWN = "Bottom"         # a ceiling fitting's light shines down
 SIDES = ("u-", "u+", "v-", "v+")   # a Room record's walls: at u = -w/2, u = +w/2, v = -d/2, v = +d/2
 SERVICE_ORDER = ("sprinkler", "detector", "sprinkler", "speaker", "sprinkler", "diffuser")  # Build/init's HWA_SERVICES
 STYLE_PLATE, STYLE_EXIT = "plate", "exit"
-DOOR_LIFT = "lift"   # a Room door's kind: a lift's landing in that wall, a plain opening the wall's full height that the
-                     # shaft's door wall fills (no leaves, no casing)
+# a Room door's kind: a lift's landing in that wall, a plain opening the wall's full height that the shaft's door wall
+# fills (no leaves, no casing)
+DOOR_LIFT = "lift"
 FLAG_DECOR, FLAG_STRUCT, FLAG_NOSHADOW = "d", "s", "n"
 FLAGS_DECOR = FLAG_DECOR + FLAG_NOSHADOW
 

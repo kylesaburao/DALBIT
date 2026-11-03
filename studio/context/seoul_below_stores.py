@@ -205,6 +205,13 @@ def store_layout(inside, zones, off):
     return dict(racks=racks, aisles=aisles, main=(a0, -half, a1, half))
 
 
+def _span(a0, a1, end, start, length, wall, depth):
+    """A rect against the wall from end (+1 the a0 end, -1 the a1 end) `start` in, `length` long, `depth` deep."""
+    if end > 0:
+        return (a0 + start, wall, a0 + start + length, wall + depth)
+    return (a1 - start - length, wall, a1 - start, wall + depth)
+
+
 def workshop_layout(inside, zones, off):
     """The workshop's pieces in its fit frame: benches [rect] on the v+ wall, the welding bay, the cabinet and the drill
     on the v- wall (a rect each, or None where a door's mouth is), and the clear floor between (rect)."""
@@ -221,12 +228,15 @@ def workshop_layout(inside, zones, off):
         benches.append(rect)
         u += BENCH["l"]
     wall = v0 + off
-    weld = (a0, wall, a0 + WELD["l"], wall + WELD["d"])
-    drill = (a1 - DRILL["base"], wall, a1, wall + DRILL["base"])
-    mid = (weld[2] + drill[0]) / 2
-    cabinet = (mid - CABINET["l"] / 2, wall, mid + CABINET["l"] / 2, wall + CABINET["d"])
-    spots = {k: (None if any(rect_hits(r, z) for z in zones) else r)
-             for k, r in (("weld", weld), ("drill", drill), ("cabinet", cabinet))}
+    spots = None
+    for flip in (1, -1):    # the welding bay and its cabinet at one end, the drill at the other: the way that fits
+        weld = _span(a0, a1, flip, 0.0, WELD["l"], wall, WELD["d"])
+        cabinet = _span(a0, a1, flip, WELD["l"] + off, CABINET["l"], wall, CABINET["d"])
+        drill = _span(a0, a1, -flip, 0.0, DRILL["base"], wall, DRILL["base"])
+        trial = {k: (None if any(rect_hits(r, z) for z in zones) else r)
+                 for k, r in (("weld", weld), ("drill", drill), ("cabinet", cabinet))}
+        if spots is None or sum(r is not None for r in trial.values()) > sum(r is not None for r in spots.values()):
+            spots = trial
     front = max([wall] + [r[3] for r in spots.values() if r is not None])
     rear = min([back] + [b[1] for b in benches])
     return dict(benches=benches, spots=spots, clear=(a0, front, a1, rear))
