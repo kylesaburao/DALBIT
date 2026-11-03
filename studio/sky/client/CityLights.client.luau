@@ -8,8 +8,9 @@
 -- server's parts never change, so the context's snapshot doesn't.
 -- Roots (Kit.Atmosphere.Client, on SkySync): Workspace[ContextRoot] (the context) and
 -- Workspace[SeoulRoot][SeoulTowers] (the Seoul district's towers, brief 42). CityRoots finds each one on its own,
--- never waiting on it: a root absent at start is warned once and picked up when it appears; a place without it has
--- one idle listener and nothing else. Each root keeps its own floor lines.
+-- never waiting on it: a root absent at start (the normal state in a place without the Seoul district) is silent and
+-- picked up when it appears; a place without it has one idle listener and nothing else. Each root keeps its own floor
+-- lines.
 -- Floor lines: every panel and person under a root belongs to one, in its tower (the outermost model under the root:
 -- a skyline slot, the own tower or a Seoul tower): a panel and its people share the bottom up to float error, so a
 -- part joins the tower's line whose bottom is within City.key_step of its own (floor lines are a floor-to-floor
@@ -131,7 +132,6 @@ local function sayOnce(): (reason: string, message: string) -> ()
 	end
 end
 local sayTowerless = sayOnce() -- by root
-local sayWaiting = sayOnce() -- by root
 
 -- the tower a part belongs to: the outermost model under its root
 local function towerOf(part: BasePart, root: Instance): Model?
@@ -281,16 +281,6 @@ CityRoots.watch(workspace :: Instance, ROOTS, {
 		return node.Name
 	end,
 	found = found,
-	waiting = function(path: CityRoots.Path, segment: string)
-		sayWaiting(
-			table.concat(path, PATH_SEPARATOR),
-			"CityLights: no "
-				.. segment
-				.. " yet for "
-				.. table.concat(path, PATH_SEPARATOR)
-				.. "; its lights switch when it appears"
-		)
-	end,
 	keep = function(disconnect: () -> ())
 		scope:add(disconnect)
 	end,
