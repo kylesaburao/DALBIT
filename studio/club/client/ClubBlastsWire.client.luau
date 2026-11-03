@@ -9,8 +9,11 @@
 -- ClubBlasts.co2Nozzles and ClubBlasts.confetti (deferred a frame, as today) itself; every other frame takes today's
 -- path exactly. ClubPeaks steps on every frame either way, so today's path never fires a peak it passed while the show
 -- drove the blasts. The
--- room's event source (b3's event generator, its scene source and the room flash guard) plugs in at `source` below;
--- with none wired every frame takes today's path. The set's player is DancePlay.musicOf's (ClubRig's Music value);
+-- room's event source is ECLIPSE's venue show session (VenueShows.of(VenueNames.Default), which its rig session sets
+-- and clears): its blastsSource (the session's compiled rooms' events, its heads' scenes and the room flash guard).
+-- The wire takes it as the session comes and goes (a new RoomBlasts on each change, never per frame); with no
+-- session (the rig not streamed in, or a venue running none) every frame takes today's path, warned once while
+-- Families.Blasts is on. The set's player is DancePlay.musicOf's (ClubRig's Music value);
 -- while it is not streamed in nothing fires, and the frame after it returns starts afresh (a cue or event it passed
 -- never fires). The emitters and the staff's on-demand confetti (ClubLightsRig, an override on either path) are
 -- ClubBlasts'; this script starts it and stops it when the script goes. Every name is ClubBlastsNames',
@@ -25,6 +28,8 @@ local ClubBlasts = require("./ClubBlasts")
 local ClubPeaks = require("./ClubPeaks")
 local ClubWarn = require("./ClubWarn")
 local RoomBlasts = require("./RoomBlasts")
+local VenueNames = require("./VenueNames")
+local VenueShows = require("./VenueShows")
 local N = require("./ClubBlastsNames")
 local CN = require("./ClubClientNames")
 local R = require("./RaveRigNames")
@@ -45,22 +50,37 @@ local eventOn = DancePlay.eventOf(life)
 ClubBlasts.start()
 
 local Kit = require(ReplicatedStorage.DalbitShared.Kit)
--- the room's event source (brief 41 item 19's event generator, scene source and flash guard); none is wired yet. Its
--- jets' emitters are ClubBlastsLayout.nozzleIds(ClubBlastsNames.Made.NozzlePrefix, ClubBlastsConfig.Co2)
-local source: RoomBlasts.Source? = nil
-local blasts = RoomBlasts.new({
-	show = Kit.ClubLife.Show, -- ECLIPSE's venue Show values (Kit.Venues.eclipse.Show, docs/detail-notes/show-control/venues.md)
-	source = source,
-	fire = {
-		co2Nozzles = ClubBlasts.co2Nozzles,
-		confetti = function()
-			task.defer(ClubBlasts.confetti)
-		end,
-	},
-	warn = function(message: string)
-		warn(message)
+-- ECLIPSE's venue Show values (Kit.ShowVenues.eclipse.Show, docs/detail-notes/show-control/venues.md)
+local show = Kit.ClubLife.Show
+local fire: RoomBlasts.Fire = {
+	co2Nozzles = ClubBlasts.co2Nozzles,
+	confetti = function()
+		task.defer(ClubBlasts.confetti)
 	end,
-})
+}
+local function warnLine(message: string)
+	warn(message)
+end
+-- the blasts over a venue session's event source (nil: none, today's path)
+local function blastsOf(session: VenueShows.Session?): RoomBlasts.RoomBlasts
+	return RoomBlasts.new({
+		show = show,
+		source = if session ~= nil then session.blastsSource() else nil,
+		fire = fire,
+		warn = warnLine,
+	})
+end
+local session: VenueShows.Session? = nil
+local blasts = blastsOf(nil)
+-- the venue's session this frame: the blasts made again when it changes; none warned once while the switch is on
+local function follow()
+	local now = VenueShows.of(VenueNames.Default)
+	if now == session then
+		return
+	end
+	session, blasts = now, blastsOf(now)
+end
+local enabled = RoomBlasts.enabledOf(show)
 -- the one frame record RoomBlasts reads, filled in place each Heartbeat
 local frame: RoomBlasts.Frame =
 	{ trackKey = nil, songTime = 0, discontinuity = true, reduceMotion = false, eventNight = false }
@@ -79,6 +99,10 @@ local prev: number? = nil
 local mapTrack: string?, mapName: string? = nil, nil
 
 local function onHeartbeat(dt: number)
+	follow()
+	if session == nil and enabled then
+		warnOnce("no venue show session runs for ECLIPSE", "today's peak blasts")
+	end
 	local audio = music()
 	if audio == nil or not audio:IsA(N.Class.AudioPlayer) then
 		prev = nil
