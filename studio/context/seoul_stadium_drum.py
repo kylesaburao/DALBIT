@@ -39,24 +39,23 @@ faces are square to its own ray at dims.FIN_R0 and dims.FIN_R1.
 
 API
 - opening_spans(ctx) -> list[dict]: every opening in the glazing line (dims.EXITS, dims.GALLERIES, dims.ARRIVAL),
-  sorted by angle (a span's region is SPAN_HALF either side of its axis, square to it), each {SPAN_KEY, SPAN_KIND (KIND_EXIT, KIND_GALLERY or KIND_ARRIVAL), SPAN_SOURCE (its archive or
+  sorted by angle, each {SPAN_KEY, SPAN_KIND (KIND_EXIT, KIND_GALLERY or KIND_ARRIVAL), SPAN_SOURCE (its archive or
   house id), SPAN_DEG (its axis, archive degrees), SPAN_HALF (clear / 2 + dims.OPENING_FRAME, metres: the glazing's
   stop measured across the axis, as the archive's portal jambs stand), SPAN_HALF_DEG (asin(SPAN_HALF /
   dims.GLAZING_R)), SPAN_A0 and SPAN_A1 (the axis -/+ SPAN_HALF_DEG), SPAN_HEAD (the opening's head, metres),
   SPAN_WIDTH (outside the glazing line, the half width kept clear: dims.GALLERY_WALL_OUTER for a gallery, else
-  SPAN_HALF)}. Pure: dims only (ctx is the section's contract). The glazing line inside a span, up to
-  dims.CONCOURSE_CLEAR, is the entrances module's.
-- build(ctx, w, openings) -> dict: emits every row through the writer `w` and returns {RECORD_KEY: {RECORD_MODELS:
-  {model name: Models index}}}. `openings` (the facade's peer_openings) cut nothing here: s5's stair wells go down
-  from the concourse floor, under the roof.
-- checks(ctx, tables) -> list[(bool, str)]: rebuilds the drum on a fresh writer (ctx.rows()) and reads it through
-  the writer (part, corners), so it does not depend on the section tables' row format. Checks every surviving
-  fascia and column id in one Meta row and the omitted ones absent, no surviving arc cut by an opening, nothing
-  inside an opening's span below its head nor, but the arch band, in the glazing line there below
-  dims.CONCOURSE_CLEAR (it lists the spans the band crosses: their transoms stop under it), nothing inside
-  a gallery's width below dims.GALLERY_ROOF_TOP outside the glazing line, the inner fascia face clear and whole,
-  every part clear of the rig's megacolumns by MEGACOLUMN_MARGIN, every fin built, the arch's crown on the arrival,
-  parts per model at most seoul_plan.CHUNK, no coplanar overlap (seoul_stadium_checks.coplanar) and the totals.
+  SPAN_HALF)}. Pure: dims only (ctx is the section's contract). A span's region is span_region(span): SPAN_HALF
+  either side of its axis, square to it. The glazing line inside it, up to dims.CONCOURSE_CLEAR, is the entrances
+  module's.
+- arch_underside(deg) -> float or None: the arch band's underside (archive metres) where the ray at archive angle
+  deg crosses the glazing's inner face, None outside the arch's span; the entrances' frames and transoms in Exit08's
+  and Exit11's spans stop under it.
+- build(ctx, w, openings) -> dict: emits every row through the writer `w` (emit) and returns {RECORD_KEY:
+  {RECORD_MODELS: {model name: Models index}}}. `openings` (the facade's peer_openings) cut nothing here: s5's stair
+  wells go down from the concourse floor, under the roof.
+- checks(ctx, tables) -> list[(bool, str)]: the entry the facade calls; seoul_stadium_drum_checks holds them.
+- For seoul_stadium_drum_checks: emit(ctx, w) -> (Record, Plan), and the plane helpers polar, theta, facet_of,
+  cross, clip, strip and span_region.
 
 Units: sizes are archive metres (named below with their reason or archive id, or from dims) and archive degrees (CCW
 from archive +x); plan studs and plan yaws come only through ctx.xy, ctx.z, ctx.studs and ctx.yaw.
@@ -68,7 +67,6 @@ from typing import Any, NamedTuple, Optional, Sequence
 
 import seoul_rows as rows
 import seoul_stadium as stadium
-import seoul_stadium_checks as sc
 import seoul_stadium_dims as dims
 import seoul_stadium_geom as geom
 import seoul_stadium_parts as parts
@@ -84,8 +82,7 @@ Check = tuple[bool, str]
 GROUP = "stadium"
 ROLE_FASCIA = "perimeter_fascia"
 ROLE_COLUMN = "perimeter_column"
-ROLE_MEGACOLUMN = "portal_column"  # rigging.portal_column.*: s3's six rig megacolumns
-GEOM, CENTRE, SIZE, ROTATION, START = "geometry", "center", "size", "rotation_z_deg", "start_deg"
+GEOM, CENTRE, SIZE, START = "geometry", "center", "size", "start_deg"
 ID = "id"
 HOUSE_ID = "house.stadium.%s.%03d"
 H_GLAZING, H_FIN, H_FOOT, H_CORNICE = "glazing", "fin", "foot_band", "cornice"
@@ -186,19 +183,15 @@ ARCH_LAYERS = ((0.0, ARCH_LIP_H, STAINLESS, C_ARCH_BAND, False),
                (ARCH_LIP_H, ARCH_LIP_H + ARCH_GLOW_H, GLOW, C_ARCH_GLOW, True),
                (ARCH_LIP_H + ARCH_GLOW_H, ARCH_BAND_H, STAINLESS, C_ARCH_BAND, False))
 
-# --- checks --------------------------------------------------------------------------------------------------------
-MEGACOLUMN_MARGIN = 1.0  # every drum part at least this clear of a megacolumn's faces (a walkway's width)
-DRUM_BUDGET = 5000       # the brief: drum and concourse under about 5,000 of answer 39 item 6's 6,500
+# --- tolerances ----------------------------------------------------------------------------------------------------
 LENGTH_EPS = 1e-6        # metres: closer than this is touching
 AREA_EPS = 1e-6          # square metres: a smaller overlap is a shared edge
-PREFILTER_DEG = 2 * FACET_DEG  # a part whose centroid is further than this outside a span cannot reach it
-MAX_LISTED = 5
 QUARTER_TURN = 90.0
 FULL_TURN = 360.0
 
 
 # --- plane geometry (archive metres) -------------------------------------------------------------------------------
-def _polar(r: float, deg: float) -> Point:
+def polar(r: float, deg: float) -> Point:
     a = math.radians(deg)
     return (r * math.cos(a), r * math.sin(a))
 
@@ -207,16 +200,16 @@ def _add(a: Point, b: Point, k: float = 1.0) -> Point:
     return (a[0] + k * b[0], a[1] + k * b[1])
 
 
-def _cross(a: Point, b: Point) -> float:
+def cross(a: Point, b: Point) -> float:
     return a[0] * b[1] - a[1] * b[0]
 
 
-def _theta(k: int) -> float:
+def theta(k: int) -> float:
     """Facet k's first bay line (archive degrees)."""
     return dims.RING_PHASE + k * FACET_DEG
 
 
-def _facet_of(deg: float) -> int:
+def facet_of(deg: float) -> int:
     return int(((deg - dims.RING_PHASE) % FULL_TURN) // FACET_DEG)
 
 
@@ -229,7 +222,7 @@ class Frame:
     to it, outward. A point (s, rho) is origin + s t + rho n."""
 
     def __init__(self, k: int, r: float):
-        p0, p1 = _polar(r, _theta(k)), _polar(r, _theta(k + 1))
+        p0, p1 = polar(r, theta(k)), polar(r, theta(k + 1))
         self.k = k
         self.o = p0
         self.length = math.dist(p0, p1)
@@ -241,15 +234,15 @@ class Frame:
 
     def ray_s(self, rho: float, deg: float) -> float:
         """Where the ray from the centre at deg crosses the line rho."""
-        d = _polar(1.0, deg)
-        return -_cross(d, self.at(0.0, rho)) / _cross(d, self.t)
+        d = polar(1.0, deg)
+        return -cross(d, self.at(0.0, rho)) / cross(d, self.t)
 
 
 def _apothem_frame(k: int, apothem: float) -> Frame:
     return Frame(k, apothem / math.cos(HALF_FACET))
 
 
-def _clip(poly: Sequence[Point], region: Region) -> list[Point]:
+def clip(poly: Sequence[Point], region: Region) -> list[Point]:
     out = list(poly)
     for a, b, c in region:
         cur, out = out, []
@@ -267,11 +260,11 @@ def _clip(poly: Sequence[Point], region: Region) -> list[Point]:
 
 
 def _overlap(poly: Sequence[Point], region: Region) -> float:
-    inter = _clip(poly, region)
+    inter = clip(poly, region)
     return geom.polygon_area(inter) if len(inter) >= geom.MIN_POLYGON_SIDES else 0.0
 
 
-def _strip(deg: float, half_w: float) -> Region:
+def strip(deg: float, half_w: float) -> Region:
     """The strip half_w either side of the axis at deg, on its forward side."""
     s, c = math.sin(math.radians(deg)), math.cos(math.radians(deg))
     return [(s, -c, half_w), (-s, c, half_w), (c, s, 0.0)]
@@ -329,7 +322,7 @@ def _cut(poly: list[Point], regions: Sequence[Region]) -> Optional[list[Point]]:
             raise ValueError("seoul_stadium_drum: a region crosses facet polygon %r along %d lines" % (
                 poly, len(crossing)))
         a, b, c = crossing[0]
-        poly = _clip(poly, [(-a, -b, -c)])
+        poly = clip(poly, [(-a, -b, -c)])
     return poly
 
 
@@ -352,14 +345,14 @@ def opening_spans(ctx: Any) -> list[Span]:
     return sorted(out, key=lambda s: s[SPAN_DEG])
 
 
-def _span_region(span: Span) -> Region:
+def span_region(span: Span) -> Region:
     """What an opening keeps clear in the glazing line: SPAN_HALF either side of its axis, square to it."""
-    return _strip(span[SPAN_DEG], span[SPAN_HALF])
+    return strip(span[SPAN_DEG], span[SPAN_HALF])
 
 
 def _outside_region(span: Span) -> Region:
     """What an opening keeps clear outside the glazing line: SPAN_WIDTH either side of its axis."""
-    return _strip(span[SPAN_DEG], span[SPAN_WIDTH])
+    return strip(span[SPAN_DEG], span[SPAN_WIDTH])
 
 
 def _fin_base(span: Span) -> float:
@@ -377,7 +370,7 @@ class Arch:
         self.chord = Frame(0, R_IN).length
         self.k0, self.u0 = self._spring(by_key[ARCH_FROM], SPAN_A1)
         self.k1, self.u1 = self._spring(by_key[ARCH_TO], SPAN_A0)
-        crown = _facet_of(dims.ARRIVAL[1])
+        crown = facet_of(dims.ARRIVAL[1])
         self.crown_u = crown * self.chord + Frame(crown, R_IN).ray_s(0.0, dims.ARRIVAL[1])
         half = (self.u1 - self.u0) / 2
         rise = dims.ARCH_CROWN_Z - dims.ARCH_SPRING_Z
@@ -386,9 +379,9 @@ class Arch:
 
     def _spring(self, span: Span, edge: str) -> tuple[int, float]:
         """(facet, u) of the span's edge on the arch's side, clear of the span through the glazing's whole depth."""
-        k = _facet_of(span[edge])
+        k = facet_of(span[edge])
         fr = Frame(k, R_IN)
-        cuts = [c for c in (_line_cut(fr, rho, _span_region(span)) for rho in (0.0, T_EFF)) if c is not None]
+        cuts = [c for c in (_line_cut(fr, rho, span_region(span)) for rho in (0.0, T_EFF)) if c is not None]
         s = max(c[1] for c in cuts) if edge == SPAN_A1 else min(c[0] for c in cuts)
         return k, k * self.chord + s
 
@@ -396,10 +389,11 @@ class Arch:
         d = u - self.mid
         return dims.ARCH_CROWN_Z - (self.radius - math.sqrt(self.radius * self.radius - d * d))
 
-    def at(self, deg: float) -> float:
-        """The underside where the ray at deg crosses the glazing's inner face."""
-        k = _facet_of(deg)
-        return self.z(k * self.chord + Frame(k, R_IN).ray_s(0.0, deg))
+    def underside(self, deg: float) -> Optional[float]:
+        """The band's underside where the ray at deg crosses the glazing's inner face, or None off the arch."""
+        k = facet_of(deg)
+        u = k * self.chord + Frame(k, R_IN).ray_s(0.0, deg)
+        return self.z(u) if self.u0 <= u <= self.u1 else None
 
     def line(self, k: int) -> Optional[tuple[float, float, float, float]]:
         """Facet k's band: (sa, sb, z at sa, z at sb), or None outside the arch."""
@@ -425,6 +419,12 @@ class Arch:
         return self.k0 < j <= self.k1
 
 
+def arch_underside(deg: float) -> Optional[float]:
+    """The arch band's underside (archive metres) at archive angle deg on the glazing's inner face, or None outside
+    the arch's span: the entrances' frames and transoms in a span the arch crosses stop under it."""
+    return Arch(opening_spans(None)).underside(deg)
+
+
 # --- the plan of the drum ------------------------------------------------------------------------------------------
 class Plan:
     """What the builders share: the spans, the regions they keep clear, the bays' ids and the arch."""
@@ -434,8 +434,8 @@ class Plan:
         self.omitted = {o[stadium.OMITTED_ID] for o in stadium.omitted()}
         self.arcs: dict[int, str] = {}
         for obj in ctx.role(ROLE_FASCIA):
-            self.arcs[_facet_of(obj[GEOM][START])] = obj[ID]
-        self.glazing_keep = [_span_region(s) for s in self.spans]
+            self.arcs[facet_of(obj[GEOM][START])] = obj[ID]
+        self.glazing_keep = [span_region(s) for s in self.spans]
         self.outside_keep = [_outside_region(s) for s in self.spans]
         self.fin_rules = [(_outside_region(s), _fin_base(s)) for s in self.spans]
         self.arch = Arch(self.spans)
@@ -518,7 +518,7 @@ def _plane_tri(ctx: Any, rec: Record, fr: Frame, c: Point, p: Point, q: Point, r
                st: Style) -> int:
     """A wedge in facet fr's elevation: the right triangle with its right angle at c and legs to p and q."""
     e1, e2 = (p[0] - c[0], p[1] - c[1]), (q[0] - c[0], q[1] - c[1])
-    y_leg, z_leg = (e1, e2) if _cross(e1, e2) > 0 else (e2, e1)  # the Z leg is the Y leg turned a quarter CCW
+    y_leg, z_leg = (e1, e2) if cross(e1, e2) > 0 else (e2, e1)  # the Z leg is the Y leg turned a quarter CCW
     ly, lz = math.hypot(*y_leg), math.hypot(*z_leg)
     roll = math.degrees(math.atan2(y_leg[0], y_leg[1]))
     s, z = c[0] + (y_leg[0] + z_leg[0]) / 2, c[1] + (y_leg[1] + z_leg[1]) / 2
@@ -597,7 +597,7 @@ def _parallelogram(ctx: Any, rec: Record, fr: Frame, line: tuple[float, float, f
 def _radial_box(ctx: Any, rec: Record, deg: float, r0: float, r1: float, width: float, z0: float, z1: float,
                 st: Style) -> int:
     """A box along the ray at deg, r0..r1 out, `width` across, z0..z1."""
-    px, py = ctx.xy(*_polar((r0 + r1) / 2, deg))
+    px, py = ctx.xy(*polar((r0 + r1) / 2, deg))
     i = rec.w.box(px, py, ctx.z((z0 + z1) / 2), ctx.studs(r1 - r0), ctx.studs(width), ctx.studs(z1 - z0),
                   ctx.yaw(deg), 0.0, 0.0, **_kw(st))
     rec.add(st.model, [i])
@@ -608,7 +608,7 @@ def _ring_facet(ctx: Any, rec: Record, k: int, r0: float, r1: float, z0: float, 
     """Facet k of the exact n-gon ring band r0..r1 (vertex radii), z0..z1."""
     cx, cy = ctx.xy(0.0, 0.0)
     segs = parts.ring(rec.w, cx, cy, ctx.studs(r0), ctx.studs(r1), dims.RING_FACETS, ctx.yaw(dims.RING_PHASE),
-                      ctx.z(z0), ctx.z(z1), a0_deg=ctx.yaw(_theta(k)), a1_deg=ctx.yaw(_theta(k + 1)), **_kw(st))
+                      ctx.z(z0), ctx.z(z1), a0_deg=ctx.yaw(theta(k)), a1_deg=ctx.yaw(theta(k + 1)), **_kw(st))
     if len(segs) != 1:
         raise ValueError("seoul_stadium_drum: facet %d's ring sweep selected %d segments" % (k, len(segs)))
     rec.add(st.model, segs[0])
@@ -655,7 +655,7 @@ def _glazing_bay(ctx: Any, rec: Record, plan: Plan, k: int) -> None:
         rec.full.add(k)
     line = plan.arch.line(k)
     holes = [] if line is None else [_band_hole(fr, line, ARCH_BAND_H)]
-    model = rec.model(MODEL_DRUM, _theta(k) + FACET_DEG / 2)
+    model = rec.model(MODEL_DRUM, theta(k) + FACET_DEG / 2)
     sid = plan.bay_id(k)
     for s0, s1 in spans:
         rec.glazed.add(k)
@@ -705,19 +705,19 @@ def _mullion_segments(plan: Plan, j: int, concourse: bool) -> tuple[list[Interva
 
 
 def _mullion(ctx: Any, rec: Record, plan: Plan, j: int) -> None:
-    deg = _theta(j)
+    deg = theta(j)
     r0, r1 = R_IN + MULLION_INSET, R_OUT - MULLION_INSET
-    footprint = geom.rect(*_polar((r0 + r1) / 2, deg), r1 - r0, MULLION_W, deg)
+    footprint = geom.rect(*polar((r0 + r1) / 2, deg), r1 - r0, MULLION_W, deg)
     clear = all(_overlap(footprint, region) < AREA_EPS for region in plan.glazing_keep)
     k = j % dims.RING_FACETS if j % dims.RING_FACETS in rec.glazed else (j - 1) % dims.RING_FACETS
     low, upper = _mullion_segments(plan, j, clear and k in rec.glazed)
-    model = rec.model(MODEL_DRUM, _theta(k) + FACET_DEG / 2)
+    model = rec.model(MODEL_DRUM, theta(k) + FACET_DEG / 2)
     for z0, z1 in low:
         _radial_box(ctx, rec, deg, r0, r1, MULLION_W, z0, z1,
                     rec.style(STAINLESS, PLAIN, plan.bay_id(k), C_FASCIA, model))
     for z0, z1 in upper:
         st = rec.style(STAINLESS, PLAIN, HOUSE_ID % (H_ARCH_GLAZING, j + 1), C_ARCH_GLAZING,
-                       rec.model(MODEL_DRUM, _theta(j) + FACET_DEG / 2))
+                       rec.model(MODEL_DRUM, theta(j) + FACET_DEG / 2))
         _radial_box(ctx, rec, deg, r0, r1, MULLION_W, z0, z1, st)
 
 
@@ -725,7 +725,7 @@ def _mullion(ctx: Any, rec: Record, plan: Plan, j: int) -> None:
 def _fins(ctx: Any, rec: Record, plan: Plan) -> None:
     for j in range(dims.RING_FACETS * FINS_PER_BAY):
         deg = dims.RING_PHASE + j * FIN_STEP
-        footprint = geom.rect(*_polar((dims.FIN_R0 + dims.FIN_R1) / 2, deg), dims.FIN_R1 - dims.FIN_R0, FIN_T, deg)
+        footprint = geom.rect(*polar((dims.FIN_R0 + dims.FIN_R1) / 2, deg), dims.FIN_R1 - dims.FIN_R0, FIN_T, deg)
         bases = [z for region, z in plan.fin_rules if _overlap(footprint, region) > AREA_EPS]
         z0 = max(bases) if len(bases) > 0 else PLINTH_H
         model = rec.model(MODEL_DRUM, deg)
@@ -735,12 +735,12 @@ def _fins(ctx: Any, rec: Record, plan: Plan) -> None:
 
 def _foot_facet(ctx: Any, rec: Record, plan: Plan, k: int) -> None:
     r1 = PLINTH_APOTHEM / math.cos(HALF_FACET)
-    quad = [_polar(dims.FIN_R0, _theta(k)), _polar(dims.FIN_R0, _theta(k + 1)), _polar(r1, _theta(k + 1)),
-            _polar(r1, _theta(k))]
+    quad = [polar(dims.FIN_R0, theta(k)), polar(dims.FIN_R0, theta(k + 1)), polar(r1, theta(k + 1)),
+            polar(r1, theta(k))]
     piece = _cut(quad, plan.outside_keep)
     if piece is None:
         return
-    model = rec.model(MODEL_DRUM, _theta(k) + FACET_DEG / 2)
+    model = rec.model(MODEL_DRUM, theta(k) + FACET_DEG / 2)
     sid = HOUSE_ID % (H_FOOT, k + 1)
     st = rec.style(STONE, LOCKED, sid, C_PLINTH, model)
     rec.add(model, parts.prism(rec.w, [ctx.xy(*p) for p in piece], ctx.z(dims.SLAB_TOP), ctx.z(PLINTH_H),
@@ -752,7 +752,7 @@ def _foot_facet(ctx: Any, rec: Record, plan: Plan, k: int) -> None:
 
 
 def _cornice_facet(ctx: Any, rec: Record, k: int) -> None:
-    model = rec.model(MODEL_DRUM, _theta(k) + FACET_DEG / 2)
+    model = rec.model(MODEL_DRUM, theta(k) + FACET_DEG / 2)
     sid = HOUSE_ID % (H_CORNICE, k + 1)
     _ring_facet(ctx, rec, k, dims.FIN_R0, dims.FIN_R1 / math.cos(HALF_FACET), FIN_TOP, dims.DRUM_TOP,
                 rec.style(STAINLESS, LOCKED, sid, C_CORNICE, model))
@@ -763,7 +763,7 @@ def _cornice_facet(ctx: Any, rec: Record, k: int) -> None:
 
 # --- the concourse roof and the columns ----------------------------------------------------------------------------
 def _roof_facet(ctx: Any, rec: Record, k: int) -> None:
-    model = rec.model(MODEL_CONCOURSE, _theta(k) + FACET_DEG / 2)
+    model = rec.model(MODEL_CONCOURSE, theta(k) + FACET_DEG / 2)
     sid = HOUSE_ID % (H_ROOF, k + 1)
     cove0, cove1 = COVE_R - COVE_W / 2, COVE_R + COVE_W / 2
     slab_z = dims.CONCOURSE_CLEAR + COVE_DEPTH
@@ -810,7 +810,7 @@ def _column(ctx: Any, rec: Record, obj: dict[str, Any]) -> None:
 
 
 # --- the build -----------------------------------------------------------------------------------------------------
-def _emit(ctx: Any, w: Any) -> tuple[Record, Plan]:
+def emit(ctx: Any, w: Any) -> tuple[Record, Plan]:
     plan = Plan(ctx)
     rec = Record(w)
     for k in range(dims.RING_FACETS):
@@ -829,205 +829,11 @@ def _emit(ctx: Any, w: Any) -> tuple[Record, Plan]:
 
 
 def build(ctx: Any, w: Any, openings: Any) -> dict[str, Any]:
-    rec, _ = _emit(ctx, w)
+    rec, _ = emit(ctx, w)
     return {RECORD_KEY: {RECORD_MODELS: dict(rec.models)}}
 
 
-# --- checks --------------------------------------------------------------------------------------------------------
-class Solid(NamedTuple):
-    index: int
-    hull: list[Point]  # its plan footprint's convex hull, archive metres
-    z0: float
-    z1: float
-
-
-def _hull(points: Sequence[Point]) -> list[Point]:
-    pts = sorted(set(points))
-    if len(pts) < geom.MIN_POLYGON_SIDES:
-        return list(pts)
-
-    def half(seq: Sequence[Point]) -> list[Point]:
-        out: list[Point] = []
-        for p in seq:
-            while len(out) >= 2 and _cross((out[-1][0] - out[-2][0], out[-1][1] - out[-2][1]),
-                                           (p[0] - out[-2][0], p[1] - out[-2][1])) <= 0:
-                out.pop()
-            out.append(p)
-        return out
-
-    lower, upper = half(pts), half(pts[::-1])
-    return lower[:-1] + upper[:-1]
-
-
-def _solids(ctx: Any, rec: Record) -> list[Solid]:
-    per_m = ctx.studs(1.0)
-    ox, oy = ctx.xy(0.0, 0.0)
-    out: list[Solid] = []
-    for i in rec.parts:
-        pts = rec.w.corners(i)
-        xy = [((oy - p[1]) / per_m, (p[0] - ox) / per_m) for p in pts]  # ctx.xy inverted
-        out.append(Solid(i, _hull(xy), min(p[2] for p in pts) / per_m, max(p[2] for p in pts) / per_m))
-    return out
-
-
-def _facet_proj(p: Point) -> float:
-    """p's distance out along its facet's normal (an apothem)."""
-    deg = math.degrees(math.atan2(p[1], p[0]))
-    n = _polar(1.0, _theta(_facet_of(deg)) + FACET_DEG / 2)
-    return p[0] * n[0] + p[1] * n[1]
-
-
-def _near(solid: Solid, deg: float, half_deg: float) -> bool:
-    cx = sum(p[0] for p in solid.hull) / len(solid.hull)
-    cy = sum(p[1] for p in solid.hull) / len(solid.hull)
-    off = (math.degrees(math.atan2(cy, cx)) - deg + FULL_TURN / 2) % FULL_TURN - FULL_TURN / 2
-    return abs(off) <= half_deg + PREFILTER_DEG
-
-
-def _listed(bad: Sequence[Any]) -> str:
-    return "%d%s" % (len(bad), (": " + ", ".join(str(b) for b in bad[:MAX_LISTED])) if len(bad) > 0 else "")
-
-
-def _check_ids(ctx: Any, rec: Record, plan: Plan) -> list[Check]:
-    out: list[Check] = []
-    for role in (ROLE_FASCIA, ROLE_COLUMN):
-        objs = ctx.role(role)
-        wrong = [o[ID] for o in objs if o[ID] not in plan.omitted and len(rec.metas.get(o[ID], ())) != 1]
-        present = [o[ID] for o in objs if o[ID] in plan.omitted and o[ID] in rec.metas]
-        kept = len([o for o in objs if o[ID] not in plan.omitted])
-        out.append((len(wrong) == 0, "every surviving %s id in one Meta row (%d kept; wrong %s)" % (
-            role, kept, _listed(wrong))))
-        out.append((len(present) == 0, "the omitted %s ids absent (built %s)" % (role, _listed(present))))
-    cut = []
-    for obj in ctx.role(ROLE_FASCIA):
-        if obj[ID] in plan.omitted:
-            continue
-        a0 = obj[GEOM][START]
-        hit = [s[SPAN_KEY] for s in plan.spans if a0 < s[SPAN_A1] and a0 + FACET_DEG > s[SPAN_A0]]
-        if len(hit) > 0 or _facet_of(a0) not in rec.full:
-            cut.append(obj[ID])
-    out.append((len(cut) == 0, "no surviving archive arc cut by an opening, each a full bay (cut %s)" % _listed(cut)))
-    return out
-
-
-def _r_range(poly: Sequence[Point]) -> Interval:
-    """The polygon's nearest and furthest distance from the centre (the nearest may lie on an edge)."""
-    near = math.inf
-    for i, p in enumerate(poly):
-        q = poly[(i + 1) % len(poly)]
-        d = (q[0] - p[0], q[1] - p[1])
-        dd = d[0] * d[0] + d[1] * d[1]
-        f = 0.0 if dd == 0 else max(0.0, min(1.0, -(p[0] * d[0] + p[1] * d[1]) / dd))
-        near = min(near, math.hypot(p[0] + f * d[0], p[1] + f * d[1]))
-    return near, max(math.hypot(*p) for p in poly)
-
-
-def _check_openings(solids: Sequence[Solid], plan: Plan, rec: Record) -> list[Check]:
-    inner = R_IN * math.cos(HALF_FACET)
-    head_bad, line_bad = [], []
-    crossed: dict[str, float] = {}
-    for span in plan.spans:
-        region = _span_region(span)
-        for s in solids:
-            if not _near(s, span[SPAN_DEG], span[SPAN_HALF_DEG]):
-                continue
-            clipped = _clip(s.hull, region)
-            if len(clipped) < geom.MIN_POLYGON_SIDES or geom.polygon_area(clipped) < AREA_EPS:
-                continue
-            near, far = _r_range(clipped)
-            if far <= inner + LENGTH_EPS:
-                continue
-            if s.z0 < span[SPAN_HEAD] - LENGTH_EPS:
-                head_bad.append((span[SPAN_KEY], s.index))
-            if near >= R_OUT - LENGTH_EPS or s.z0 >= dims.CONCOURSE_CLEAR - LENGTH_EPS:
-                continue
-            if s.index in rec.band:
-                crossed[span[SPAN_KEY]] = min(plan.arch.at(span[SPAN_A0]), plan.arch.at(span[SPAN_A1]))
-            else:
-                line_bad.append((span[SPAN_KEY], s.index))
-    over = ", ".join("%s from %.2f m" % (key, z) for key, z in sorted(crossed.items())) or "none"
-    return [(len(head_bad) == 0, "nothing inside an opening's span below its head (%s)" % _listed(head_bad)),
-            (len(line_bad) == 0, "nothing but the arch band in the glazing line inside a span below the concourse's "
-             "clear height (%s)" % _listed(line_bad)),
-            (True, "the arch band's underside crosses these spans under the concourse's clear height, so their "
-             "transoms stop under it: %s" % over)]
-
-
-def _check_galleries(solids: Sequence[Solid], plan: Plan) -> list[Check]:
-    outside = R_OUT * math.cos(HALF_FACET) + LENGTH_EPS
-    bad = []
-    for span in [s for s in plan.spans if s[SPAN_KIND] == KIND_GALLERY]:
-        region = _strip(span[SPAN_DEG], span[SPAN_WIDTH])
-        for s in solids:
-            if s.z0 >= dims.GALLERY_ROOF_TOP - LENGTH_EPS or not _near(s, span[SPAN_DEG], 2 * span[SPAN_HALF_DEG]):
-                continue
-            clipped = _clip(s.hull, region)
-            if len(clipped) < geom.MIN_POLYGON_SIDES or geom.polygon_area(clipped) < AREA_EPS:
-                continue
-            if max(_facet_proj(p) for p in clipped) > outside:
-                bad.append((span[SPAN_KEY], s.index))
-    return [(len(bad) == 0, "nothing inside a gallery's width below its roof outside the glazing line (%s)" %
-             _listed(bad))]
-
-
-def _check_fascia(solids: Sequence[Solid], rec: Record) -> list[Check]:
-    face = dims.INNER_FASCIA_R * math.cos(HALF_FACET) - LENGTH_EPS
-    lo, hi = dims.CONCOURSE_CLEAR + LENGTH_EPS, dims.CONCOURSE_ROOF_TOP - LENGTH_EPS
-    bad = [s.index for s in solids if s.z1 > lo and s.z0 < hi and min(_facet_proj(p) for p in s.hull) < face]
-    return [(len(bad) == 0, "the inner fascia's face clear from %.1f to %.1f m (proud: %s)" % (
-        dims.CONCOURSE_CLEAR, dims.CONCOURSE_ROOF_TOP, _listed(bad))),
-            (rec.roof_facets == dims.RING_FACETS, "the roof and its inner fascia whole: %d of %d bays" % (
-                rec.roof_facets, dims.RING_FACETS))]
-
-
-def _check_megacolumns(ctx: Any, solids: Sequence[Solid], rec: Record) -> list[Check]:
-    bad = []
-    for obj in ctx.role(ROLE_MEGACOLUMN):
-        g = obj[GEOM]
-        keep = geom.rect(g[CENTRE][0], g[CENTRE][1], g[SIZE][0] + 2 * MEGACOLUMN_MARGIN,
-                         g[SIZE][1] + 2 * MEGACOLUMN_MARGIN, g[ROTATION])
-        bad += [(obj[ID], s.index) for s in solids if len(geom.clip_convex(s.hull, keep)) >= geom.MIN_POLYGON_SIDES
-                and geom.polygon_area(geom.clip_convex(s.hull, keep)) > AREA_EPS]
-    fins = len(rec.fins) == dims.RING_FACETS * FINS_PER_BAY
-    return [(len(bad) == 0, "every part (the fins included) %.1f m clear of the rig's megacolumns (%s)" % (
-        MEGACOLUMN_MARGIN, _listed(bad))),
-            (fins, "every fin built: %d of %d" % (len(rec.fins), dims.RING_FACETS * FINS_PER_BAY))]
-
-
-def _check_arch(plan: Plan) -> list[Check]:
-    arch = plan.arch
-    off = abs(arch.mid - arch.crown_u)
-    crown = arch.z(arch.crown_u)
-    ends = (arch.z(arch.u0), arch.z(arch.u1))
-    ok = off < MIN_PIECE and abs(crown - dims.ARCH_CROWN_Z) < MIN_PIECE and all(
-        abs(z - dims.ARCH_SPRING_Z) < LENGTH_EPS for z in ends)
-    return [(ok, "the arch springs at %.2f and %.2f m and crowns at %.2f m over the arrival (%.4f m off its axis)" % (
-        ends[0], ends[1], crown, off))]
-
-
-def _check_models(rec: Record) -> list[Check]:
-    import seoul_plan  # the core's chunk cap, read where it is checked (the facade does the same)
-
-    big = [(n, c) for n, c in sorted(rec.counts.items()) if c > seoul_plan.CHUNK]
-    drum_models = {MODEL_DRUM % (i + 1) for i in range(SECTORS)}
-    drum = sum(c for n, c in rec.counts.items() if n in drum_models)
-    total = sum(rec.counts.values())
-    listing = ", ".join("%s %d" % (n, c) for n, c in sorted(rec.counts.items()))
-    return [(len(big) == 0, "every drum and concourse model at most %d parts (%s)" % (seoul_plan.CHUNK, listing)),
-            (total <= DRUM_BUDGET, "drum %d and concourse %d parts, %d in all (aim under %d); %d lights; %d slivers "
-             "under %.3f m left out" % (drum, total - drum, total, DRUM_BUDGET, rec.lights, rec.dropped, MIN_PIECE))]
-
-
-def _check_coplanar(rec: Record) -> list[Check]:
-    found = sc.coplanar([rec.w.part(i) for i in rec.parts], rows.corners)
-    pairs = [(rec.parts[i - 1], rec.parts[j - 1]) for i, j, _ in found["offenders"]]
-    return [(len(pairs) == 0, "no coplanar overlap among the drum's %d parts (%s)" % (found["checked"],
-                                                                                       _listed(pairs)))]
-
-
 def checks(ctx: Any, tables: dict[str, Any]) -> list[Check]:
-    rec, plan = _emit(ctx, ctx.rows())
-    solids = _solids(ctx, rec)
-    return (_check_ids(ctx, rec, plan) + _check_openings(solids, plan, rec) + _check_galleries(solids, plan)
-            + _check_fascia(solids, rec) + _check_megacolumns(ctx, solids, rec) + _check_arch(plan)
-            + _check_models(rec) + _check_coplanar(rec))
+    import seoul_stadium_drum_checks  # the checks import this module, so they load where they run
+
+    return seoul_stadium_drum_checks.checks(ctx, tables)
