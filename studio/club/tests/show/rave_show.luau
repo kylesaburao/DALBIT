@@ -7,12 +7,15 @@
 -- colour or the reader's, blend 1, speed the largest share any intent asks for times Kit.ClubLife.Rave.Cones.MomentSpeed
 -- (the manifest's caps over ClubRig's own), accel MomentAccel in radians in every phrase but BASELINE and nil there,
 -- and no aim point kept at Throw; under reduce motion accel nil and speed at most CalmShare; a pit beyond Throw keeps
--- every point at Throw, counted each frame and warned once a head; a forcing value runs that scene (every scene) on the
--- track's show, and an unknown one keeps the plan with one warning; a head the reader doesn't know is left alone; a
--- track not yet warmed, a refused track (no tempo) and an interim track whose length isn't known each return a reason
--- and leave the bus untouched; a fixture key that names no head fails new and baselineSource with one warning; the
--- heads compile once per track however many frames fill (Kit's Planner read once per compile); a logged track's heads'
--- cue list is its builder's, made once (a nil answer too), and none without it; through RaveShow.trackCues with
+-- every point at Throw, counted each frame and warned once a head with the Beyond case's warning; ontoFloor gives nil
+-- on a hit (the point on the plane, along the beam) and Rising, Above or Beyond for a miss, p untouched; the session
+-- forced to BASELINE over every logged track (a SWEEP_STEP grid to SWEEP_PAST past each end) keeps a point at Throw
+-- only inside the song and only in the Beyond case; a forcing value runs that scene (every scene) on the track's show,
+-- and an unknown one keeps the plan with one warning; a head the reader doesn't know is left alone; a track not yet
+-- warmed, a refused track (no tempo) and an interim track whose length isn't known each return a reason and leave the
+-- bus untouched; a fixture key that names no head fails new and baselineSource with one warning; the heads compile
+-- once per track however many frames fill (Kit's Planner read once per compile); a logged track's heads' cue list is
+-- its builder's, made once (a nil answer too), and none without it; through RaveShow.trackCues with
 -- Kit.ClubLife.Show.Cues (RaveRig's wiring) every logged track gets a list with drops and at least one peak (one line
 -- per track gives its drop, peak, break, build and burst counts), and a report with a reason gives nil (the Kit cue
 -- map) with one warning naming RaveShow. Run from the repo root:
@@ -55,6 +58,9 @@ local BEFORE_BLEND = 0.25
 local CUE_SHARE = 0.4
 -- studs the beam-misses-the-floor test drops the pit by: past Throw below every head
 local FAR_BELOW = 1000
+-- the forced BASELINE sweep's step and how far past each track's end it runs, in seconds
+local SWEEP_STEP = 0.1
+local SWEEP_PAST = 5
 
 local passed, failed = 0, {}
 
@@ -384,13 +390,62 @@ test("fill: a beam that meets no floor within Throw keeps the Throw point, count
 	end
 	assert(aimed > 0, "no head aimed")
 	eq(show.show.fallbacks(), 2 * aimed, "fallbacks counted every frame")
+	local beyond = "RaveShow: " .. RaveShow.MissWarning[RaveShow.Miss.Beyond]
 	local floorWarnings = 0
 	for _, w in warnings do
-		if string.find(w, "meets no floor", 1, true) ~= nil then
+		if string.sub(w, 1, #beyond) == beyond then
 			floorWarnings += 1
 		end
 	end
-	eq(floorWarnings, aimed, "one warning a head")
+	eq(floorWarnings, aimed, "one Beyond warning a head")
+end)
+
+test("ontoFloor: a hit lands on the plane along the beam; a miss names its case and leaves the point", function()
+	local origin = point(0, 10, 0)
+	local hit = point(30, -20, 0)
+	eq(RaveShow.ontoFloor(origin, hit, 0), nil, "hit")
+	assert(math.abs(hit.x - 10) <= TOL and hit.y == 0 and hit.z == 0, "hit point on the plane along the beam")
+	local edge = point(30, -20, 0)
+	eq(RaveShow.ontoFloor(origin, edge, -20), nil, "the plane at the Throw point")
+	local cases: { { p: Vec3, floor: number, miss: RaveShow.Miss } } = {
+		{ p = point(30, 10, 0), floor = 0, miss = RaveShow.Miss.Rising },
+		{ p = point(30, 40, 0), floor = 0, miss = RaveShow.Miss.Rising },
+		{ p = point(30, -20, 0), floor = 10, miss = RaveShow.Miss.Above },
+		{ p = point(30, -20, 0), floor = 15, miss = RaveShow.Miss.Above },
+		{ p = point(30, -20, 0), floor = -20.5, miss = RaveShow.Miss.Beyond },
+	}
+	for k, c in cases do
+		local x, y, z = c.p.x, c.p.y, c.p.z
+		eq(RaveShow.ontoFloor(origin, c.p, c.floor), c.miss, "case " .. k)
+		assert(c.p.x == x and c.p.y == y and c.p.z == z, "case " .. k .. ": the point moved")
+		assert(RaveShow.MissWarning[c.miss] ~= nil, "case " .. k .. ": no warning")
+	end
+end)
+
+test("forced BASELINE on every track: a point kept at Throw is the Beyond case and inside the song", function()
+	local beyond = "RaveShow: " .. RaveShow.MissWarning[RaveShow.Miss.Beyond]
+	for _, key in keys do
+		local bus = prefilled()
+		local r = rigOf(bus, {
+			forced = function(): unknown
+				return ShowNames.SceneId.Baseline
+			end,
+		})
+		assert(warm(r, key), key .. ": warm failed")
+		local show = r.show
+		local duration = TrackData[key].duration
+		local steps = math.floor((duration + SWEEP_PAST) / SWEEP_STEP)
+		for k = 0, steps do
+			local t = k * SWEEP_STEP
+			local before = show.fallbacks()
+			eq(fillAt(r, bus, key, t, comfort), nil, key .. " at " .. t .. ": reason")
+			assert(t <= duration or show.fallbacks() == before, key .. " at " .. t .. ": kept at Throw past the end")
+		end
+		for _, w in r.warnings do
+			assert(string.sub(w, 1, #beyond) == beyond, key .. ": a warning not the Beyond case: " .. w)
+		end
+		print(string.format("  %s: %d kept at Throw (Beyond), %d warnings", key, show.fallbacks(), #r.warnings))
+	end
 end)
 
 test(
