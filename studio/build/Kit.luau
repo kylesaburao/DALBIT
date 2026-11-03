@@ -7479,14 +7479,13 @@ Kit.ClubLife.Client.ShowBeatNpcs = Kit.ClubLife.ShowBeat.Npcs
 Kit.ClubLife.Client.ShowBeatEnergyStep = Kit.ClubLife.ShowBeat.EnergyStep
 Kit.ClubLife.Client.ShowBeatMaxLate = Kit.ClubLife.ShowBeat.MaxLate
 -- The show venues (brief 41 item 21, docs/detail-notes/show-control/venues.md section 1): every venue the show rig runs
--- in, by venue id (lower case, stable for the venue's life). Each entry: Id (the key again), Zone (its music zone, a
--- Kit.Sound.Zones and Kit.Sound.Playlists key), Lists (its club set's Kit.Sound.Playlists key and its hard set's
--- Kit.Sound.Party key), Manifest (the name of its pure manifest builder module in ReplicatedStorage.DalbitClub), Show
--- and Rave (its show and rig values). ECLIPSE's Show and Rave are the tables Kit.ClubLife.Show and Kit.ClubLife.Rave
--- (one table, two names), so every reader of those keeps working. Each venue's id is written here once, its single
--- definition in Kit: Kit can't require studio/club/client/VenueNames.luau, and the venues test
--- (studio/club/tests/show/venues.luau) checks that VenueNames.Default is ECLIPSE's key. The beat consumers' values
--- are Beat (ECLIPSE's: the table Kit.ClubLife.ShowBeat, one table, two names). No Build constructor reads this table.
+-- in, by venue id (lower case, stable for the venue's life). Each entry's fields, whose meanings venues.md section 1
+-- gives: Id, Zone, Lists, Manifest (optional while the venue is dormant), Plan (optional), Room (optional), Show, Rave
+-- (optional), Beat, Crowd (optional) and Djs (optional). ECLIPSE's Show, Rave and Beat are the tables
+-- Kit.ClubLife.Show, Kit.ClubLife.Rave and Kit.ClubLife.ShowBeat (one table, two names), so every reader of those
+-- keeps working. Each venue's id is written here once, its single definition in Kit: Kit can't require
+-- studio/club/client/VenueNames.luau, and the venues test (studio/club/tests/show/venues.luau) checks that
+-- VenueNames.Default is ECLIPSE's key. No Build constructor reads this table.
 Kit.ShowVenues = table.freeze({
 	eclipse = table.freeze({
 		Id = "eclipse",
