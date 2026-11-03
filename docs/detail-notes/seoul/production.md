@@ -21,7 +21,7 @@ s3's contract for `SeoulPlan.Production` (written by `studio/context/seoul_produ
 
 ## Tables
 
-`Production = { Compounds, Rig, Fixtures, Sensors, Monitors, Sound, Spots, Detail, Finish }`
+`Production = { Compounds, Rig, Fixtures, Sensors, Monitors, Sound, Spots, Detail, Finish }`, plus `client()` below.
 
 ### Compounds (8, archive tower_index order 1..8)
 
@@ -33,6 +33,9 @@ Each: `{ Index, Id (the plinth's), Centre, Yaw, Azimuth (archive azimuth_deg),`
   archive's 1.6 m gap in the fence line, a working swing gate (answer 7; the house's Walls.swing / DoorSwing, reached
   through BuildRoot). Any player opens it.
 - `Cabinets` boxes with `Kind` (Distribution, Network, Haze),
+- `Riser` box: the service riser well notched into the pad's face toward s5's branch corridor (s5's option a; s5 builds
+  the well walls and its ladder through s3's ladder helper and reads this box; s3 builds the pad round it, the plinth
+  opening and a hatch inside the fence),
 - `Pylon` `{ Columns (4 beams), Horizontals (44), Diagonals (20), Cap (box), Ladder { Stiles (2), Rungs (57) },
   Platforms (2 boxes), Guards (2 beams), Tray (box), Array { Hanger, Suspension (beams), Modules (8 boxes, with
   Index and Aim yaw) } } }`.
@@ -78,14 +81,28 @@ on short floor masts). Not show fixtures: built one for one, tagged non-show (d2
 `Sound.Emitters`: 18 `{ Id, Position, Yaw }`, one per hang (8 pylon arrays, 10 central PA hangs), at the hang's
 centre, facing its aim. The Kit.Sound.Zones row is drafted with the Kit entry (OPEN 11); the lists are b3's.
 
-### Spots (for b4's crowd and DJ consumers; field names are placeholders until b3/b4 confirm)
+### Spots (for b4's crowd and DJ consumers; b4's shape, 2026-11-02)
 
-- `Counters` (10): `{ Station, Stand, Facing }` from experience.dj_location (position, azimuth_deg) and
-  stage.dj_counter (facing_azimuth_deg): the stand point on the deck behind each counter, facing out.
-- `Floor`: `{ Centre, InnerR, OuterR, Exclusions }`: the audience floor's ring from the stage's edge plus a margin to
-  the drum's inside face less a margin; `Exclusions` the eight compounds' fenced boxes and the monitor masts.
-- `Entrances`: references to s2's Stadium entrance keys (four grand entrances, twelve exits), never copies.
-- Crowd sizes (answers 32, 36: 60 day, 90 night, 120 events) are values in the venue's Kit entry, not plan data.
+- `Counters` (10): `{ Station, Stand, Facing, Wait, Gear }`. Stand and Facing come from experience.dj_location
+  (position, azimuth_deg) and stage.dj_counter (facing_azimuth_deg): the stand point on the deck behind each counter,
+  facing out. `Wait` and `Gear` are nil for the stadium (no waiting spot, no console gear animations).
+- `Approach` (10, by station): `{ Points }`: each counter's last walked points from the floor to its Stand (up the
+  stage's stair head, s2's, to the deck, then to the stand).
+- `Floor`: `{ Centre, InnerR, OuterR, Z, Exclusions }`: an annulus, InnerR the platform's edge, OuterR about 223 (the
+  drum's inside face less a margin), Z the floor's level; `Exclusions` the eight compounds' fenced boxes and the
+  monitor masts. Dancers face Centre.
+- `Entrances` (s2's 4 grand-entrance keys) and `Exits` (s2's 12 exit keys), separate lists of references, never copies
+  (placeholder keys in SeoulNames.Production until s2's table lands). Spawn and despawn happen there, out of sight.
+- `Zone`: `{ Min, Max }`: the "in the venue" box (the shake, glowsticks, the DANCE HUD tab).
+- The behaviour values (crowd counts 60/90/120, StartDancing, Shake, the DJs' cast and rotation, the dormant Beat) are
+  the venue's Kit entry's (seoul-s3-kit), not plan data.
+
+### Client data (`SeoulShowPlan`)
+
+`client(ctx, tables) -> dict`: what the show runner and the manifest read, written by s1's generator into
+`studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau` as `Production` (beside `Root`): `Fixtures` (flat
+rows: Id, Family, Group, Sector, Station, Pylon, Position, Yaw, Tilt, Mount, BindingKey), `Zones` (the ring sectors,
+the pylons, the floor) and `Spots`.
 
 ## Built tree (`Workspace.DalbitSeoul.Production`)
 
@@ -100,8 +117,20 @@ centre, facing its aim. The Kit.Sound.Zones row is drafted with the Kit entry (O
 
 ## The manifest builder
 
-`SeoulManifest.build(data, kit) -> ShowTypes.Manifest`: pure, from the Fixtures list (never loaded Instances). Heads:
-`family = moving_head`, `bindingKey` the fixture model's Name, `zoneId` its group/sector zone, `coordinate.ringPhase`
-its azimuth in cycles for ring heads, `rest` straight down, `limits` from the venue's Kit values, rotation from Yaw
-(mount -Z the inward normal for ring heads, as EclipseManifest). Zones: one per ring sector, one per pylon, the floor.
-Where it lives and which data module it reads: OPEN 2.
+`studio/club/client/SeoulManifest.luau` (s3's file; b1 owns the contract, venues.md v1.2):
+`SeoulManifest.build(plan, kit) -> ShowTypes.Manifest`, where `plan` is `SeoulShowPlan` (the runner passes the module
+the venue entry's `Plan` field names, in place of the house Plan). Pure, from the data, never loaded Instances. It
+emits only the 72 moving heads (`family = moving_head`); every other family stays as ids in the data (b1: room
+families reach the core through an optional `Room` module later; speakers are not show fixtures). Per head:
+`bindingKey` the fixture model's Name, `zoneId` its ring sector or pylon zone, `coordinate.ringPhase` its azimuth in
+cycles for ring heads, `rest` straight down, `limits` from the venue's Kit values, rotation from Yaw (mount -Z the
+inward normal for ring heads, as EclipseManifest). Zones: one per ring sector, one per pylon, the floor.
+
+## The venue's Kit entry (`Kit.ShowVenues.hanmadang`, drafted on seoul-s3-kit)
+
+Minimal and dormant until the show is designed: Id, Zone, Lists, Manifest = "SeoulManifest", Plan = "SeoulShowPlan",
+Show = { Heads = false, Families = {} }, Beat = { Shake = false, Djs = false, Dancers = false, Npcs = false,
+EnergyStep = Kit.ClubLife.ShowBeat.EnergyStep, MaxLate = Kit.ClubLife.ShowBeat.MaxLate } (by reference), Crowd =
+{ Counts = { Day = 60, Night = 90, Event = 120 }, StartDancing, Shake = { Club, Pit, Rim } }, Djs = { Cast =
+{ Headliner, Hype (6) } (placeholder looks), Rotation = { Kind = "counter", Every = "track" } }; no Rave, no Room. All
+frozen. The crowd level attribute's name is b3's. Lands only after b1's contract is on main.
