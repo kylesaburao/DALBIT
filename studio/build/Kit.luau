@@ -5649,6 +5649,10 @@ Kit.ClubLife.SpotInset = Kit.ClubLife.AgentRadius + Kit.ClubLife.VoxelSize
 Kit.ClubLife.EventDancers = Kit.ClubLife.Dancers
 -- the share of the event dancers in the club at the Night crowd level (the user's answer 50: half)
 Kit.ClubLife.NightShare = 0.5
+-- the row of points along the lower service lift's door line where the club's dancers appear and wait to leave
+-- (ClubLifeFrontRow, ClubLifeExit): Points of them centred on the lift front, Step apart (a pit spot's spacing), each
+-- taken only while no body stands within the path agent's radius of it
+Kit.ClubLife.LiftFront = { Points = 3, Step = Kit.ClubLife.SpotSpacing }
 -- the moves: Dances is every set's in MoveOrder; Mix.Hype is the hard row without its club share
 do
 	local CL = Kit.ClubLife
