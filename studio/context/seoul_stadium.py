@@ -68,12 +68,19 @@ OMITTED_ID, OMITTED_REASON = "id", "reason"
 # peer_openings' keys.
 OPEN_RISERS, OPEN_WELLS, OPEN_ARRIVAL, OPEN_DECK = "risers", "wells", "arrival", "deck"
 
+FULL_TURN, HALF_TURN = 360.0, 180.0
+AXIS_TOL_DEG = 0.5    # a column within this of an exit's axis stands on it (columns sit on the 15-degree grid)
+
 # --- the omitted archive objects (answer 14, as corrected by d2's settlement) --------------------------------------
 ARRIVAL_COLUMN = "stadium.perimeter_column.017"  # "Perimeter facade column 19", on the arrival axis (archive 270)
 FASCIA_ID = "stadium.perimeter_fascia.%03d"
 ARRIVAL_FASCIAS = range(59, 63)  # the fascia arcs 264 to 276 degrees, where the arrival portal stands
 OMIT_COLUMN_REASON = "answer 14: the arrival portal stands in place of perimeter column 19"
 OMIT_FASCIA_REASON = "answer 14: the arrival portal replaces the drum's glazing across its width"
+# answer 64: the columns standing on the twelve exits' axes (15 + 30k degrees) go, so each exit is one clear 5 m
+# opening; checks confirm every id here stands on an exit axis and that no other column does
+EXIT_COLUMNS = tuple("stadium.perimeter_column.%03d" % n for n in (2, 4, 6, 7, 9, 11, 13, 14, 16, 18, 20, 21))
+OMIT_EXIT_COLUMN_REASON = "answer 64: each exit is one clear 5 m opening; the column on its axis is dropped"
 
 # --- s3's risers (provisional until seoul_production.riser_boxes merges) -------------------------------------------
 PRODUCTION = "seoul_production"
@@ -135,7 +142,23 @@ def _merge(out: dict[str, Any], extras: dict[str, Any], name: str) -> None:
 def omitted() -> list[dict[str, str]]:
     out = [{OMITTED_ID: ARRIVAL_COLUMN, OMITTED_REASON: OMIT_COLUMN_REASON}]
     out += [{OMITTED_ID: FASCIA_ID % n, OMITTED_REASON: OMIT_FASCIA_REASON} for n in ARRIVAL_FASCIAS]
+    out += [{OMITTED_ID: c, OMITTED_REASON: OMIT_EXIT_COLUMN_REASON} for c in EXIT_COLUMNS]
     return out
+
+
+def _check_exit_columns(ctx: Any) -> list[Check]:
+    """Answer 64's list matches the archive: each dropped column stands on an exit's axis, and no kept one does."""
+    exit_degs = [deg for _, deg, _ in dims.EXITS]
+
+    def on_exit(obj: dict[str, Any]) -> bool:
+        x, y = obj["geometry"]["center"][:2]
+        a = math.degrees(math.atan2(y, x)) % FULL_TURN
+        return any(abs((a - d + HALF_TURN) % FULL_TURN - HALF_TURN) < AXIS_TOL_DEG for d in exit_degs)
+
+    cols = ctx.role("perimeter_column")
+    on = sorted(o["id"] for o in cols if on_exit(o))
+    return [(on == sorted(EXIT_COLUMNS), "answer 64: the columns on the exit axes are exactly the dropped ones (%d)"
+             % len(on))]
 
 
 def interfaces(ctx: Any) -> dict[str, float]:
@@ -368,7 +391,7 @@ def _section_checks(ctx: Any, tables: dict[str, Any], complete: bool) -> list[Ch
     read, d = _decode(tables)
     return (_check_metas(d) + _check_coverage(ctx, tables, d, complete) + _check_models(d)
             + _check_budgets(tables, read) + _check_signs(d) + _check_coplanar(read, d)
-            + _check_solids(read, d) + _check_deck_openings(ctx))
+            + _check_solids(read, d) + _check_deck_openings(ctx) + _check_exit_columns(ctx))
 
 
 def checks(ctx: Any, tables: dict[str, Any]) -> list[Check]:
