@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Offline checks of studio/context/seoul_production_rig.py on a mock rig (2 footings and columns, a collecting beam, 1
 radial truss, a primary hanger, the 3 rings, a few cross members and a PA hang, in plan studs), run with and without
-the lit key: one own part per archive member and one Meta per member, ring piece ends meeting, neighbouring bands
+the lit key (Tower white): one own part per archive member and one Meta per member, ring piece ends meeting,
+four Tower white corner strips per column and one under every ring piece (split round a mount hung
+across it, LIT_CLEAR each side), neighbouring bands
 sharing their inner corners and Segments pieces per ring, chunks at or under CHUNK_MAX and splitting under a small
 limit, the flags, a tilted member's ends and the base stiffeners' tall faces. Parts are read back through
 RowWriter.part and corners. Prints a FAIL line per failed check and one DONE line (with the truss's lowest chord z),
@@ -23,7 +25,8 @@ P = sr.FINISH_PALETTE
 
 FINISH = {rig.MATERIAL_CONCRETE: P + "Concrete", rig.MATERIAL_STEEL_LIGHT: P + "Stainless",
           rig.MATERIAL_STRUCTURAL: P + "Fin"}
-LIT = P + "LedWhite"
+LIT = sr.FINISH_KIT + "SeoulTowers.TowerWhite"  # s4's Kit.SeoulTowers.Finish.TowerWhite
+COLUMN_STRIPS = 4  # Tower white strips per column, one per corner
 
 
 def check(label, ok, detail=""):
@@ -113,14 +116,45 @@ class Recorder(sr.RowWriter):
         return self.sources.get(self.part(part)[COL["meta"]])
 
 
-def run(lit):
+def run(lit, clear=()):
     finish = dict(FINISH)
     if lit:
         finish[rig.FINISH_LIT] = LIT
     tables = {"Rig": mock_rig(), "Finish": finish}
     rs = Recorder()
     report = rig.rows(rs, tables)
+    rig.underside_rows(rs, tables, report, list(clear))
     return rs, tables, report
+
+
+MOUNT_S = 1.0  # a mock mount's side, studs: a cube hung under a ring piece's middle, its top on the underside
+
+
+def check_underside_breaks():
+    """A mount hung across a piece's underside line splits it in two, each run LIT_CLEAR clear of the mount; a mount
+    as long as the piece takes its whole line; the other pieces keep one run each."""
+    ring = mock_rig()["Rings"][2]
+    pieces = rig.ring_pieces(ring)
+    a, b = pieces[0]
+    mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, ring["ZMin"] - MOUNT_S / 2)
+    yaw = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+    ref = sr.RowWriter()
+    mount = ref.corners(ref.box(mid[0], mid[1], mid[2], MOUNT_S, MOUNT_S, MOUNT_S, yaw, finish=P + "Fin", model=0))
+    _, runs = rig.underside_segments(ring, pieces, 0, [mount])
+    check("a mount splits the line in two", len(runs) == 2, str(len(runs)))
+    for c, length in runs:
+        gap = math.dist(c[:2], mid[:2]) - length / 2 - MOUNT_S / 2
+        check("each run clear of the mount by LIT_CLEAR", abs(gap - rig.LIT_CLEAR) <= TOL, "%.4f" % gap)
+    check("the other pieces keep one run", all(len(rig.underside_segments(ring, pieces, k, [mount])[1]) == 1
+                                               for k in range(1, len(pieces))))
+    long_mount = ref.corners(ref.box(mid[0], mid[1], mid[2], math.dist(a, b), MOUNT_S, MOUNT_S, yaw,
+                                     finish=P + "Fin", model=0))
+    check("a mount the piece's length takes its whole line",
+          rig.underside_segments(ring, pieces, 0, [long_mount])[1] == [])
+    rs, tables, _ = run(lit=True, clear=[mount])
+    fin = sr.FIELDS[sr.KEY_PARTS].index("finish")
+    lines = [i for i in range(1, rs.count() + 1) if rs.part(i)[fin] == LIT and rs.source(i) == ring["Id"]]
+    check("underside_rows writes the split line", len(lines) == ring["Segments"] + 1, str(len(lines)))
 
 
 def check_members(rs, tables, report, tag):
@@ -216,6 +250,27 @@ def check_geometry(rs, tables, report):
         check("stiffener tall face on the column", all(abs(r - half) <= TOL for r in reach), repr(reach))
 
 
+def check_tower_white(rs, tables):
+    """COLUMN_STRIPS Tower white strips on each column, full height, and one under every ring piece, each flagged
+    decor and no shadow."""
+    fin = sr.FIELDS[sr.KEY_PARTS].index("finish")
+    white = [i for i in range(1, rs.count() + 1) if rs.part(i)[fin] == LIT]
+    by_source = {}
+    for i in white:
+        by_source.setdefault(rs.source(i), []).append(i)
+    for column in tables["Rig"]["Columns"]:
+        mine = by_source.get(column["Id"], [])
+        check("Tower white on every corner " + column["Id"], len(mine) == COLUMN_STRIPS, str(len(mine)))
+        top = column["C"][2] + column["S"][2] / 2
+        check("Tower white to the column top " + column["Id"],
+              all(abs(max(q[2] for q in rs.corners(i)) - top) <= TOL for i in mine))
+    for ring in tables["Rig"]["Rings"]:
+        mine = by_source.get(ring["Id"], [])
+        check("Tower white under every ring piece " + ring["Id"], len(mine) == ring["Segments"], str(len(mine)))
+    check("Tower white flags decor and no shadow",
+          all(rs.part(i)[COL["flags"]] == sr.FLAG_DECOR + sr.FLAG_NO_SHADOW for i in white))
+
+
 def check_split():
     """With a small chunk limit, a group goes on in numbered chunks, each within the limit."""
     keep = rig.CHUNK_MAX
@@ -239,9 +294,11 @@ def main():
     check_rings(tables, report, "lit")
     lit_count, parts = check_chunks_and_flags(rs, report, "lit")
     check("lit strips with the lit key", lit_count > 0)
+    check_tower_white(rs, tables)
     check_geometry(rs, tables, report)
     check_bands_meet(rs, tables, report)
     check_split()
+    check_underside_breaks()
     rs0, tables0, report0 = run(lit=False)
     check_members(rs0, tables0, report0, "unlit")
     dark_count, _ = check_chunks_and_flags(rs0, report0, "unlit")
