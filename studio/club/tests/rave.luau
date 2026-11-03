@@ -1755,6 +1755,10 @@ V3.__index = function(v, k)
 	elseif k == "Unit" then
 		local m = math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z)
 		return setmetatable({ X = v.X / m, Y = v.Y / m, Z = v.Z / m }, V3)
+	elseif k == "Lerp" then
+		return function(a, b, t)
+			return setmetatable({ X = a.X + (b.X - a.X) * t, Y = a.Y + (b.Y - a.Y) * t, Z = a.Z + (b.Z - a.Z) * t }, V3)
+		end
 	end
 	return nil
 end
@@ -1783,14 +1787,21 @@ V3.__tostring = function(v)
 	return string.format("(%.17g,%.17g,%.17g)", v.X, v.Y, v.Z)
 end
 local Vector3 = { new = v3, zero = v3(0, 0, 0) }
--- a CFrame with no turn (the mock's lenses face +X): enough for the lasers
+-- a CFrame with no turn (the mock's lenses face +X): enough for the lasers, and for ClubRig's head loop, whose aims
+-- then turn nothing (the tests read the heads' levels and the bus, never their angles)
 local CF = {}
 CF.__index = {
 	VectorToWorldSpace = function(_, v)
 		return v
 	end,
+	VectorToObjectSpace = function(_, v)
+		return v
+	end,
 }
 CF.__mul = function(cf, v)
+	if getmetatable(v) == CF then
+		return setmetatable({ Position = cf.Position + v.Position }, CF)
+	end
 	return cf.Position + v
 end
 CF.__tostring = function(cf)
@@ -2112,7 +2123,12 @@ envFor = function(w, s)
 			end,
 		},
 		Vector3 = Vector3, Color3 = { new = color }, NumberSequence = NumberSequence, ColorSequence = ColorSequence,
-		CFrame = { new = cframe },
+		CFrame = {
+			new = cframe,
+			Angles = function()
+				return cframe(Vector3.zero)
+			end,
+		},
 		NumberSequenceKeypoint = {
 			new = function(_, v)
 				return v
@@ -2704,8 +2720,8 @@ local function leaseWorld(opts)
 		data[tilt].attrs.Pivot = cframe(v3(q[1], 13, q[2]))
 		local lens = new("Part", "Lens", tilt, { CFrame = cframe(v3(q[1], 12, q[2])), Transparency = 0 })
 		new("SpotLight", "SpotLight", lens, { Enabled = true, Brightness = 3 })
-		new("Attachment", "Origin", lens)
-		new("Attachment", "End", lens)
+		new("Attachment", "Origin", lens, { Position = Vector3.zero })
+		new("Attachment", "End", lens, { Position = Vector3.zero })
 		new("Beam", "Core", lens, { Enabled = true })
 		new("Beam", "Glow", lens, { Enabled = true })
 	end
@@ -2765,22 +2781,23 @@ test("leases: with Show.Heads on, Strobe keeps the level; ClubRig flashes the he
 	local w = leaseWorld({ track = TRACK_HARD, tempo = 120, cue = "Strobe", kit = withHeads(true) })
 	local bus, driven, starts, lit = ClubRave.bus, 0, {}, false
 	play(w, 0, FRAMES, false, function(f)
+		-- the heads' light is followed from the first frame, so a flash already on at frame 2 is no new start
+		local b = w.rig.Heads.Head_1.Pan.Tilt.Lens.SpotLight.Brightness
+		local on, was = b > 0, lit
+		lit = on
 		if f < 2 then
-			return
+			return -- the first ask and ClubRig's answer
 		end
 		truthy(data[w.rig].attrs[CLIENT.Rave_Own] == CLIENT.Rave_OwnAll, "Strobe at Rave asks all")
 		if bus.active then
 			driven += 1
 		end
-		local b = w.rig.Heads.Head_1.Pan.Tilt.Lens.SpotLight.Brightness
 		for _, h in w.rig.Heads:GetChildren() do
 			truthy(h.Pan.Tilt.Lens.SpotLight.Brightness == b, "frame " .. f .. ": the heads flash apart")
 		end
-		local on = b > 0
-		if on and not lit then
+		if on and not was then
 			table.insert(starts, f)
 		end
-		lit = on
 	end)
 	truthy(driven > 0, "the bus never driven under the Strobe lease")
 	truthy(#starts > FRAMES * DT * RIG_ATTRS.FlashMaxRate / 2, "the heads flashed " .. #starts .. " times")
