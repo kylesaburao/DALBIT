@@ -157,6 +157,11 @@ STOP_NAMES = dict(   # b3 (answers 59 to 61): each stop's names, Korean over Eng
 TELEPORT_STOPS = ("PIT", "DOCK", "PLANT")   # answer 61: the staff teleport's three stops
 ENTRANCE_COLUMN = "stadium.perimeter_column.017"   # answer 14: the grand entrance stands in its place
 LIFT_IDS = dict(stage="StageLift", goods="GoodsLift", A="ServiceLiftA", B="ServiceLiftB", C="ServiceLiftC")
+SERVICE_SHAFT = "Service lift %s shaft"     # a service lift's shaft head (a plate opening) by its gallery's key
+# Plate openings agreed to cross a podium gallery's side wall (name -> the reason the checks print): B's and C's
+# shafts can't fit inside their galleries; they move when answer 88 takes the podium galleries away.
+PODIUM_CROSSINGS = {SERVICE_SHAFT % k: "agreed with s4 to cross its side wall; re-placed under answer 88"
+                    for k in ("B", "C")}
 
 # The other sections' agreed figures until their tables publish them (s5's messages, 2026-11-02).
 S2_DECK_SLAB_M = 0.3            # s2: the deck slab, top +2.5 m, underside +2.2 m
