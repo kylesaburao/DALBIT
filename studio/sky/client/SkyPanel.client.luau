@@ -12,7 +12,8 @@
 -- kit (PanelUi) and the frame (PanelFrame: the disc, the panel, its heading STAFF and the scrolling list), the build
 -- version at the heading row's right end (PanelVersion, from this script's folder's BuildVersion value), then the
 -- sections in PanelLayout.ORDER with a rule between each: TIME (PanelTime), RAIN (PanelRain), DRONES (PanelDrones), a
--- MUSIC section per staff zone (PanelMusic), CROWD (PanelCrowd), LIGHTS (PanelLights: ECLIPSE's LIGHTS cues, the club's
+-- MUSIC section per staff zone (PanelMusic), each show venue's CROWD row (PanelVenueCrowd, Kit.ShowCrowd) right after its
+-- zone's MUSIC section, CROWD (PanelCrowd), LIGHTS (PanelLights: ECLIPSE's LIGHTS cues, the club's
 -- names from ReplicatedStorage.DalbitClub), BANNER (PanelBanner), VISIT (PanelVisit) and TELEPORT with the teleport's
 -- fade (PanelTeleport). Each control fires SkySync's RemoteEvent Request (the Panel's Remote,
 -- Kit.Atmosphere.Staff.remote) with (request, value); each section's module names its requests.
@@ -41,6 +42,8 @@ local PanelRain = require("./PanelRain")
 local PanelDrones = require("./PanelDrones")
 local PanelMusic = require("./PanelMusic")
 local PanelCrowd = require("./PanelCrowd")
+local PanelVenueCrowd = require("./PanelVenueCrowd")
+local VenueCrowdRules = require("./VenueCrowdRules")
 local PanelLights = require("./PanelLights")
 local PanelBanner = require("./PanelBanner")
 local PanelVisit = require("./PanelVisit")
@@ -105,6 +108,12 @@ local function refresh()
 	end
 	frame.refreshDisc()
 end
+-- the show venues' CROWD rows (Kit.ShowCrowd), each after its music zone's MUSIC section
+local showCrowd: VenueCrowdRules.Rules = Kit.ShowCrowd
+local venueZones: { string } = {}
+for _, venue in showCrowd.Venues do
+	table.insert(venueZones, venue.zone)
+end
 local visit: PanelVisit.Visit? = nil
 local banner: PanelBanner.Banner? = nil
 local teleport: PanelTeleport.Teleport? = nil
@@ -119,7 +128,12 @@ local builders: { [string]: () -> PanelUi.Section } = {
 		return PanelDrones.new(ui, list, sync, refresh)
 	end,
 	[S.Music] = function()
-		return PanelMusic.new(ui, list, titles, refresh)
+		return PanelMusic.new(ui, list, titles, refresh, {
+			zones = venueZones,
+			build = function(index: number): PanelUi.Section
+				return PanelVenueCrowd.new(ui, list, showCrowd.Venues[index], showCrowd, refresh)
+			end,
+		})
 	end,
 	[S.Crowd] = function()
 		return PanelCrowd.new(ui, list, sync, refresh)

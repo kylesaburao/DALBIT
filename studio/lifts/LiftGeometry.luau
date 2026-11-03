@@ -9,6 +9,9 @@
 -- doorway's middle keeps the path agent's radius (Kit.Npc.AgentRadius, passed in) clear of both jambs.
 --   LiftGeometry.Axis.<a>   -- a door's axis: X ("x", its wall's normal along plan x) or Y ("y")
 --   LiftGeometry.Face.<f>   -- the core's outer faces (Core.floor's names; Kit.Lifts.Service.Landings' face)
+-- Moonlight's doors and shafts (doors, shaft) are one wall's doors (wallDoors) and a shaft between a landing wall and a
+-- back face (shaftAt), which the tower banks (LiftTowers) build from their own data; FloorRec and Served are a bank's
+-- floors and look as its build and runtime read them.
 -- ModuleScript at ServerScriptService.DalbitLifts.LiftGeometry. Mirror of studio/lifts/LiftGeometry.luau in the
 -- project folder.
 local Dispatch = require("./Dispatch")
@@ -71,6 +74,21 @@ export type BankSpec = {
 	service: boolean,
 }
 
+-- a floor a bank serves, as its build and runtime read it (Kit.Lifts.Floors' entries, or a tower bank's: LiftTowers):
+-- its level z, its counter number n, its Korean and English names, the figure its displays show (label; the key where
+-- there is none) and whether its doors have architraves (framed)
+export type FloorRec = { z: number, n: number, ko: string, en: string, label: string?, framed: boolean? }
+-- A bank's floors and look for its build and runtime: floors (key -> FloorRec, every floor it may serve), numbers (car
+-- name -> its number: every car its displays and call LEDs size their number for), doorH (its doors' height), carH (its
+-- cabs' height, floor to ceiling) and home (where its cars stand at server start)
+export type Served = {
+	floors: { [string]: FloorRec },
+	numbers: { [string]: string },
+	doorH: number,
+	carH: number,
+	home: string,
+}
+
 -- Kit.Plan's numbers read here
 export type Plan = {
 	LOBBY: Rect,
@@ -112,26 +130,58 @@ function LiftGeometry.at(door: Door, u: number, v: number): Point
 	return { u, v }
 end
 
--- the six lift doors (the passenger banks'), each across plan x
+-- A wall of lift doors (wallDoors): axis (Axis.X: the wall's normal along plan x; the only axis built so far), face
+-- (the wall's hall face along the normal), inward (+1 or -1 along the normal, into the hall), wall (the wall's
+-- thickness), a0 (the first shaft's low edge along the wall), pitch (shaft to shaft along it), size (a shaft's width
+-- along it), door (a door's width) and count (its doors)
+export type WallSpec = {
+	axis: string,
+	face: number,
+	inward: number,
+	wall: number,
+	a0: number,
+	pitch: number,
+	size: number,
+	door: number,
+	count: number,
+}
+
+-- the doors of wall w (WallSpec), lowest along the wall first, each centred in its shaft's width; into out (indexed on
+-- from #out + 1)
+function LiftGeometry.wallDoors(w: WallSpec, out: { Door }?): { Door }
+	local list: { Door } = if out ~= nil then out else {}
+	local jamb = (w.size - w.door) / 2
+	for i = 0, w.count - 1 do
+		local a0 = w.a0 + i * w.pitch + jamb
+		table.insert(list, {
+			index = #list + 1,
+			axis = w.axis,
+			x = w.face - w.inward * w.wall / 2,
+			face = w.face,
+			inward = w.inward,
+			a0 = a0,
+			a1 = a0 + w.door,
+			mid = a0 + w.door / 2,
+		})
+	end
+	return list
+end
+
+-- the six lift doors (the passenger banks'), each across plan x: the lobby's west wall's, then its east wall's
 function LiftGeometry.doors(plan: Plan): { Door }
-	local lx0, ly0, lx1 = plan.LOBBY[1], plan.LOBBY[2], plan.LOBBY[3]
-	local lw = plan.LOBBY_WALL
-	local jamb = (plan.LIFT_SIZE - plan.LIFT_DOOR) / 2
 	local out: { Door } = {}
-	for _, wall in { { x = lx0 - lw / 2, face = lx0, inward = 1 }, { x = lx1 + lw / 2, face = lx1, inward = -1 } } do
-		for i = 0, plan.LIFTS_PER_BANK - 1 do
-			local a0 = ly0 + i * plan.LIFT_PITCH + jamb
-			table.insert(out, {
-				index = #out + 1,
-				axis = Axis.X,
-				x = wall.x,
-				face = wall.face,
-				inward = wall.inward,
-				a0 = a0,
-				a1 = a0 + plan.LIFT_DOOR,
-				mid = a0 + plan.LIFT_DOOR / 2,
-			})
-		end
+	for _, wall in { { face = plan.LOBBY[1], inward = 1 }, { face = plan.LOBBY[3], inward = -1 } } do
+		LiftGeometry.wallDoors({
+			axis = Axis.X,
+			face = wall.face,
+			inward = wall.inward,
+			wall = plan.LOBBY_WALL,
+			a0 = plan.LOBBY[2],
+			pitch = plan.LIFT_PITCH,
+			size = plan.LIFT_SIZE,
+			door = plan.LIFT_DOOR,
+			count = plan.LIFTS_PER_BANK,
+		}, out)
 	end
 	return out
 end
@@ -187,19 +237,26 @@ end
 --                  every car's (LiftGeometry.serviceShaft): what LiftGeometry.inShaft, LiftGeometry.aboard and LiftGeometry.depth read
 function LiftGeometry.shaft(plan: Plan, door: Door, cfg: CarCfg): Shaft
 	local out = -door.inward
-	local front = door.face + out * (plan.LOBBY_WALL + cfg.CarGap)
 	local core = if out < 0 then plan.CORE[1] + plan.CORE_WALL else plan.CORE[3] - plan.CORE_WALL
-	local back = core - out * cfg.CarGap
-	local y0, y1 = door.mid - plan.LIFT_SIZE / 2, door.mid + plan.LIFT_SIZE / 2
-	local frontIn, backIn = front + out * cfg.CarFront, back - out * cfg.CarWall
+	return LiftGeometry.shaftAt(door, plan.LOBBY_WALL, core, plan.LIFT_SIZE, cfg)
+end
+
+-- The car behind door (as LiftGeometry.shaft's) in a shaft from the landing wall's back face (wall thick) to back (the
+-- shaft's back face along the door's normal), size wide about the door's middle
+function LiftGeometry.shaftAt(door: Door, wall: number, back: number, size: number, cfg: CarCfg): Shaft
+	local out = -door.inward
+	local front = door.face + out * (wall + cfg.CarGap)
+	local carBack = back - out * cfg.CarGap
+	local y0, y1 = door.mid - size / 2, door.mid + size / 2
+	local frontIn, backIn = front + out * cfg.CarFront, carBack - out * cfg.CarWall
 	return {
-		outer = { math.min(front, back), y0, math.max(front, back), y1 },
+		outer = { math.min(front, carBack), y0, math.max(front, carBack), y1 },
 		inner = { math.min(frontIn, backIn), y0 + cfg.CarWall, math.max(frontIn, backIn), y1 - cfg.CarWall },
 		out = out,
 		front = front,
 		frontIn = front + out * cfg.CarFront,
-		back = back,
-		backIn = back - out * cfg.CarWall,
+		back = carBack,
+		backIn = carBack - out * cfg.CarWall,
 		y0 = y0,
 		y1 = y1,
 		yIn0 = y0 + cfg.CarWall,

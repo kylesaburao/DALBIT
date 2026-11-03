@@ -3,13 +3,18 @@
 -- Config (the live floors with their numbers and names, Kit.Lifts' entries the clients read by their own names
 -- (LiftNames.Published), the held strips' colours, every Kit.Lifts.Hud and Kit.Lifts.Rumble entry), the cars' state
 -- folder (Cars), the hall lamps (Kit.Lifts.HallsName) and the request remote (LiftRequest), each made afresh.
---   LiftConfig.make(floors) -> (Cars, LiftRequest, Halls)   -- floors: the live floor keys, lowest first
+-- The tower banks' floors (LiftTowers) are published beside Moonlight's: Towers (their bank names, comma-separated; set
+-- only while a tower bank runs), Tower_<bank> (its floor keys, lowest first) and, per tower floor, N_, Ko_, En_ as
+-- Moonlight's and Fig_<key> (the figure it shows: its label). Moonlight's floors show their keys and carry no Fig_.
+--   LiftConfig.make(floors, groups) -> (Cars, LiftRequest, Halls)   -- floors: Moonlight's live floor keys, lowest
+--       first; groups: the tower banks' (Group: each one's name, live floors, lowest first, and floors' records)
 -- ModuleScript at ServerScriptService.DalbitLifts.LiftConfig. Mirror of studio/lifts/LiftConfig.luau in the project
 -- folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local N = require(ReplicatedStorage.DalbitLifts.LiftNames)
+local LiftGeometry = require("./LiftGeometry")
 -- Kit's type from its static path; the runtime require waits for it by name
 type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
 local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.Kit)) :: KitApi
@@ -18,9 +23,22 @@ local L = Kit.Lifts
 
 local LiftConfig = {}
 
+-- a tower bank's floors for the clients: its bank's name, its live floor keys (lowest first) and its floors' records
+export type Group = { id: string, floors: { string }, served: LiftGeometry.Served }
+
+-- config's attributes for the floor key: its counter number, its names and, given, its figure
+local function floorValues(config: Configuration, key: string, f: LiftGeometry.FloorRec, figure: string?)
+	config:SetAttribute(N.Prefix.Number .. key, f.n)
+	config:SetAttribute(N.Prefix.Ko .. key, f.ko)
+	config:SetAttribute(N.Prefix.En .. key, f.en)
+	if figure ~= nil then
+		config:SetAttribute(N.Prefix.Figure .. key, figure)
+	end
+end
+
 -- publishes the client values (ReplicatedStorage.DalbitLifts.Config) and returns the cars' state folder, the request
 -- remote and the hall lamps; the folder is kept, the rest replaced
-function LiftConfig.make(floors: { string }): (Folder, RemoteEvent, Configuration)
+function LiftConfig.make(floors: { string }, groups: { Group }): (Folder, RemoteEvent, Configuration)
 	local found = ReplicatedStorage:FindFirstChild(L.Folder)
 	local folder: Instance
 	if found ~= nil then
@@ -41,10 +59,19 @@ function LiftConfig.make(floors: { string }): (Folder, RemoteEvent, Configuratio
 	config.Name = N.Inst.Config
 	config:SetAttribute(N.Config.Floors, table.concat(floors, N.Separator))
 	for _, key in floors do
-		local f = L.Floors[key]
-		config:SetAttribute(N.Prefix.Number .. key, f.n)
-		config:SetAttribute(N.Prefix.Ko .. key, f.ko)
-		config:SetAttribute(N.Prefix.En .. key, f.en)
+		floorValues(config, key, L.Floors[key], nil)
+	end
+	local ids = {}
+	for _, group in groups do
+		table.insert(ids, group.id)
+		config:SetAttribute(N.Prefix.Tower .. group.id, table.concat(group.floors, N.Separator))
+		for _, key in group.floors do
+			local f = group.served.floors[key]
+			floorValues(config, key, f, if f.label ~= nil then f.label else key)
+		end
+	end
+	if #ids > 0 then
+		config:SetAttribute(N.Config.Towers, table.concat(ids, N.Separator))
 	end
 	for _, name in N.Published do
 		config:SetAttribute(name, L[name])
