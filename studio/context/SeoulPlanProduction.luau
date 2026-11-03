@@ -18225,7 +18225,7 @@ return {
 				},
 			},
 		},
-		Entrances = { "GalleryA", "GalleryB", "GalleryC", "Arrival" },
+		Entrances = { "Arrival" },
 		Exits = {
 			"Exit01",
 			"Exit02",

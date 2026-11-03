@@ -105,7 +105,7 @@ local plan: SeoulShowPlan = {
 		y = -200,
 		z = -2000,
 		mPerStud = 0.3,
-		version = "b2a9f2f8d077",
+		version = "7529af191abc",
 	},
 	Production = {
 		Names = {
@@ -7111,7 +7111,7 @@ local plan: SeoulShowPlan = {
 					},
 				},
 			},
-			Entrances = { "GalleryA", "GalleryB", "GalleryC", "Arrival" },
+			Entrances = { "Arrival" },
 			Exits = {
 				"Exit01",
 				"Exit02",

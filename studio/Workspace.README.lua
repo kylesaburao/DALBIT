@@ -6528,10 +6528,10 @@ Files          Generators: seoul_plan.py, seoul_rows.py, seoul_site.py (and
 ------------
 Workspace.DalbitSeoul.Stadium, round the DJ platform at the root. Archive
 metres (plan studs = m / 0.3) and degrees (CCW from archive east) here.
-Built          9,344 parts (6,040 structural and locked), 61 models, 25
-               SurfaceLights, 31 signs, as built in TestPlace7 and TestPlace5.
-               The lit lines are Glow strips; real lights only in the
-               concourse's coves and the lobby.
+Built          8,919 parts (5,709 structural and locked), 61 models, 25
+               SurfaceLights, 31 signs, in the generated plan (the joints are
+               not yet built in a place). The lit lines are Glow strips; real
+               lights only in the concourse's coves and the lobby.
 Floor          Floor01..06 (60-degree sectors): the slab, top 0 and underside
                -0.5, from the stage pit's edge (r 8.25) to the drum (r 75.0).
                The audience floor (answer 58) is BlackStone to r 66.6 in
@@ -6539,14 +6539,21 @@ Floor          Floor01..06 (60-degree sectors): the slab, top 0 and underside
                every 7.0; then a Grate channel, the concourse's Stone with a
                Brass line every 15 degrees, the arrival runner (BlackStone in
                Brass). Each stair well head: a brass nosing, a glass guard on
-               all but its step-off side, a 계단 STAIRS sign.
+               all but its step-off side, a 계단 STAIRS sign. Inside a joint
+               the concourse stops at the seam, the glazing's outer face
+               (r 74.81), where the tower's lobby floor runs on at 0.
 Drum           Drum01..06 (answers 15, 57): the glazing line at r 74.6, a bay
                every 3 degrees, 0 to 8.0; 480 pale Stainless fins (four a
                bay, r 74.81 to 75.6) from the lit foot band (a Glow strip
                behind a stone lip, washing the fins) to the cornice at 20.1
                (67 studs), a Stainless ring with a Glow line, full round. The
-               arch (answer 55), a lit band, springs at 6.2 at GalleryC's and
-               GalleryB's glazing edges and crowns at 13.5 over the arrival.
+               arch (answers 55, 99), a lit band, springs at 6.2 where SKY
+               GATE's and GUST's foot rings meet the drum (227.2 and 303.5
+               degrees; SKY GATE's ring ends inside its joint, so that spring
+               sits on the joint's edge) and crowns at 13.5 over the arrival,
+               level there. Six end screens (answer 106): glass and mullions
+               in the glazing line behind the fins over each terrace end's
+               bays, from the terrace floor (12.0, 40 studs) to 20.1.
 Concourse      Concourse01..06 (answer 18): the roof, 8.0 clear to its top at
                9.0, from the inner fascia (r 67.0) to the glazing: a Charcoal
                soffit with a recessed Glow cove and a Kit.Light.Soffit every
@@ -6555,18 +6562,28 @@ Concourse      Concourse01..06 (answer 18): the roof, 8.0 clear to its top at
                Concrete. InnerWall01..06 (answer 56): the glazed inner wall
                just outside r 67.0, slab to soffit, cut on every entrance's
                path and round every stair well head.
-Entrances      Four grand entrances (answers 14, 55), 14.7 (49 studs) clear,
-               glazed sliding pairs parked open: GalleryA (90), GalleryB (330)
-               and GalleryC (210), the tower galleries' ends on the archive's
-               bronze portal jambs, open to 5.6 (s4 builds each gallery);
-               Arrival (270), the double-height portal under the arch with a
-               canopy signed 한마당 CONVERGENCE toward the boulevard and the
-               lit lobby (a Kit.Light.LobbyCeiling, totems 무대 STAGE and
-               출구 EXITS).
+Joints         GalleryA (90, NEEDLE), GalleryB (330, GUST), GalleryC (210,
+               SKY GATE) (answers 88 to 91; the keys stay the galleries'):
+               where each tower stands against the drum, one opening from the
+               exit before its bearing to the exit after it, 17.15 degrees
+               either side (147 studs at the seam), open to 8.0. No glazing,
+               no doors: a post at each end where that exit's frame stood, a
+               head bar and a brass threshold on the seam. Inside it the
+               glazing, the foot band and the fins below 8.3 go; the fins
+               carry on over it to the cornice. The archive's bronze portal
+               jambs stand free in the shared lobby. The two exits inside
+               keep their records and their 출구 EXIT n signs, hung under the
+               head bar on their axes, signed both ways.
+Entrances      Arrival (270, answer 14), 14.7 (49 studs) clear, glazed
+               sliding pairs parked open: the double-height portal under the
+               arch with a canopy signed 한마당 CONVERGENCE toward the
+               boulevard and the lit lobby (a Kit.Light.LobbyCeiling, totems
+               무대 STAGE and 출구 EXITS).
 Exits          Exit01..12 (answer 64) at 15 + 30(n - 1) degrees: one clear
                5 m (16.67-stud) opening each, no middle column, glazed sliding
                pairs parked open (always walkable), the door head 3.6, a dark
                panel signed 출구 EXIT n on both faces; attribute RouteId.
+               Exit03, 04, 07, 08, 11 and 12 open into the joints (above).
 DJ platform    Stage (r 12.0): a faceted BlackStone base, the PolishedBlack
                deck (2.2 to 2.5) and the parapet with a Brass cap line. Two
                deck openings inside r 7.0 (s5's lift head and spiral stair),
@@ -6578,22 +6595,33 @@ DJ platform    Stage (r 12.0): a faceted BlackStone base, the PolishedBlack
                LED white screens. Both carry Station; counters FacingYaw.
 Sources        studio/context/seoul_stadium.py (the facade) over
                seoul_stadium_floor, _drum (+ _drum_checks), _entrances and
-               _stage, with _dims (shared values), _geom, _parts and _checks;
-               generated into SeoulPlan.Stadium (SeoulPlanStadium and its
-               pages, never hand-edited); built by SeoulStadium.luau through
+               _stage, with _dims (shared values), _joints (the joints'
+               geometry and checks), _geom, _parts and _checks; generated
+               into SeoulPlan.Stadium (SeoulPlanStadium and its pages, never
+               hand-edited); built by SeoulStadium.luau through
                SeoulRows.build; names in SeoulNames.Stadium.
 Interfaces     Stadium.interfaces (plan studs): washR, washZ0, washZ1 (s3's
                washes), drumTop, finR, glazingR, slabBottom, deckTop,
-               deckBottom, deckOpeningR. Stadium.entrances: GalleryA, B, C,
-               Arrival, Exit01..12. Stadium.omitted: column .017 and fascia
-               .059 to .062 (the arrival portal), the 12 exit-axis columns.
-               Openings cut from peers: s3's seoul_production.riser_boxes
-               (required: without it the section stops with an error), and
-               s5's seoul_below.stadium_heads, used when present on the
-               branch, else provisional values printing PROVISIONAL lines.
+               deckBottom, deckOpeningR. Stadium.entrances: GalleryA, B, C
+               (kind joint), Arrival (grand), Exit01..12 (exit).
+               Stadium.omitted: column .017 and fascia .059 to .062 (the
+               arrival portal), the 12 exit-axis columns, fascia .021, .022,
+               .047, .048, .073 and .074 (the joints). Openings cut from
+               peers: s3's seoul_production.riser_boxes (required: without it
+               the section stops with an error), and s5's
+               seoul_below.stadium_heads, used when present on the branch,
+               else provisional values printing PROVISIONAL lines. The
+               towers' side of each joint (face, terrace ends, arch springs)
+               is s4's seoul_towers.joint, used when present, else s4's
+               values in seoul_stadium.py printing PROVISIONAL lines.
 Checks         seoul_plan.py prints: every s2 archive id built or omitted, the
                part budgets, no coplanar overlap, no interpenetration, the
-               lanes round the well heads, the deck's openings inside r 7.0.
+               lanes round the well heads, the deck's openings inside r 7.0;
+               per joint its half-angle against s4's, its arc clear from the
+               concourse to the seam up to the house door height but for the
+               jambs, a 12-stud lane on its bearing and on each of its exits'
+               axes into the lobby, and no part but the jambs in the tower's
+               foot ring or footprint.
                Tests: studio/context/tests/seoul_stadium*_test.py and
                tests/seoul_stadium.luau (a mock build).
 ]==]

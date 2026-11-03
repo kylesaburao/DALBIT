@@ -3,7 +3,8 @@
 
 Run from the repo root: python3 studio/context/tests/seoul_stadium_drum_test.py
 
-It checks opening_spans() against dims and arch_underside() at the crown, the springs and off the arch, probes the
+It checks opening_spans() against dims (the exits inside the joints folded into them), the arch (arch(ctx): its
+underside at the crown, just past the springs and off the arch, level at the crown from both sides), probes the
 elevation-piece mapping (a tilted box and wedges in a facet's plane, turned by yaw and roll) against the builder's
 own composition (seoul_rows.corners), builds the drum, runs its checks (seoul_stadium_drum_checks, through
 seoul_stadium_drum.checks), prints the parts per model, and ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
@@ -27,9 +28,12 @@ TOL = 1e-6           # studs: two corners this close are the same point
 PROBE_FACET = 7      # any facet: the probe's frame
 PROBE_TILT = 20.0    # degrees: a slope steeper than the arch's
 PROBE_SIZE = (1.5, 0.4, 0.0, 0.3)  # the probe's length, height, rho0, rho1 (archive metres)
-SPRING_STEP = 0.05   # degrees past a gallery's glazing edge, on the arch's side: just inside its spring
+SPRING_STEP = 0.05   # degrees past a spring, on the arch's side: just inside it
 SPRING_TOL = 0.05    # metres: the underside that close past the spring is still at the spring's height
-EXPECTED_KINDS = {drum.KIND_EXIT: len(dims.EXITS), drum.KIND_GALLERY: len(dims.GALLERIES), drum.KIND_ARRIVAL: 1}
+CROWN_STEP = 1e-3    # metres along the unrolled glazing line either side of the crown
+EXITS_PER_JOINT = 2  # answer 91: the exits either side of a tower's bearing open into its joint
+EXPECTED_KINDS = {drum.KIND_EXIT: len(dims.EXITS) - EXITS_PER_JOINT * len(dims.GALLERIES),
+                  drum.KIND_JOINT: len(dims.GALLERIES), drum.KIND_ARRIVAL: 1}
 
 results: list[tuple[bool, str]] = []
 
@@ -52,30 +56,37 @@ def test_spans(ctx: Any) -> None:
     check(kinds == EXPECTED_KINDS, "opening_spans: %s" % kinds)
     check([s[drum.SPAN_DEG] for s in spans] == sorted(s[drum.SPAN_DEG] for s in spans), "spans sorted by angle")
     ok = True
-    for s in spans:
+    for s in [s for s in spans if s[drum.SPAN_KIND] != drum.KIND_JOINT]:
         clear = dims.EXIT_CLEAR if s[drum.SPAN_KIND] == drum.KIND_EXIT else dims.GRAND_CLEAR
         half = clear / 2 + dims.OPENING_FRAME
         lateral = dims.GLAZING_R * math.sin(math.radians(s[drum.SPAN_A1] - s[drum.SPAN_DEG]))
         ok = ok and abs(s[drum.SPAN_HALF] - half) < TOL and abs(lateral - half) < TOL
         ok = ok and abs(s[drum.SPAN_DEG] - s[drum.SPAN_A0] - s[drum.SPAN_HALF_DEG]) < TOL
-    check(ok, "each span stops clear / 2 + the frame across its axis on the glazing line")
-    gallery = [s for s in spans if s[drum.SPAN_KIND] == drum.KIND_GALLERY]
-    check(all(s[drum.SPAN_WIDTH] == dims.GALLERY_WALL_OUTER and s[drum.SPAN_HEAD] == dims.GALLERY_HEAD
-              for s in gallery), "galleries keep dims.GALLERY_WALL_OUTER clear outside, head dims.GALLERY_HEAD")
+    check(ok, "each exit and the arrival stop clear / 2 + the frame across its axis on the glazing line")
+    joint = [s for s in spans if s[drum.SPAN_KIND] == drum.KIND_JOINT]
+    check(all(abs(s[drum.SPAN_HALF_DEG] - dims.JOINT_HALF_DEG) < SPRING_STEP and s[drum.SPAN_HEAD] == dims.JOINT_HEAD
+              for s in joint), "each joint spans its half-angle %.4f deg either side of its bearing, head %.1f m" % (
+                  dims.JOINT_HALF_DEG, dims.JOINT_HEAD))
+    folded = [e[0] for e in dims.EXITS if e[0] not in {s[drum.SPAN_KEY] for s in spans}]
+    check(len(folded) == EXITS_PER_JOINT * len(dims.GALLERIES), "the exits inside the joints: %s" % ", ".join(folded))
 
 
 def test_arch(ctx: Any) -> None:
     spans = {s[drum.SPAN_KEY]: s for s in drum.opening_spans(ctx)}
-    crown = drum.arch_underside(dims.ARRIVAL[1])
-    check(crown is not None and abs(crown - dims.ARCH_CROWN_Z) < TOL, "arch_underside: the crown over the arrival "
-          "at %s m" % crown)
-    left = drum.arch_underside(spans[drum.ARCH_FROM][drum.SPAN_A1] + SPRING_STEP)
-    right = drum.arch_underside(spans[drum.ARCH_TO][drum.SPAN_A0] - SPRING_STEP)
+    arch = drum.arch(ctx)
+    crown = arch.underside(dims.ARRIVAL[1])
+    check(crown is not None and abs(crown - dims.ARCH_CROWN_Z) < TOL, "the arch's crown over the arrival at %s m"
+          % crown)
+    level = [arch.z(arch.crown_u + side * CROWN_STEP) for side in (-1.0, 1.0)]
+    check(all(abs(z - dims.ARCH_CROWN_Z) < TOL for z in level), "level at the crown from both sides: %s" % level)
+    left = arch.underside(arch.spring_degs[0] + SPRING_STEP)
+    right = arch.underside(arch.spring_degs[1] - SPRING_STEP)
     check(left is not None and right is not None and abs(left - dims.ARCH_SPRING_Z) < SPRING_TOL
-          and abs(right - dims.ARCH_SPRING_Z) < SPRING_TOL, "arch_underside: just inside the springs at %s and %s m" % (
-              left, right))
-    outside = [drum.arch_underside(spans[k][drum.SPAN_DEG]) for k in (drum.ARCH_FROM, drum.ARCH_TO)]
-    check(outside == [None, None], "arch_underside: None over the framing galleries")
+          and abs(right - dims.ARCH_SPRING_Z) < SPRING_TOL, "just inside the springs at %.2f and %.2f deg: %s and %s m"
+          % (arch.spring_degs[0], arch.spring_degs[1], left, right))
+    outside = [arch.underside(spans[k][drum.SPAN_DEG]) for k in (drum.ARCH_FROM, drum.ARCH_TO)]
+    check(outside == [None, None], "None over the arch towers' joints")
+    check(drum.arch_underside(ctx, dims.ARRIVAL[1]) == crown, "arch_underside(ctx, deg) is the arch's")
 
 
 def _plan_point(ctx: Any, fr: drum.Frame, s: float, z: float, rho: float) -> tuple[float, float, float]:

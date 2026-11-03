@@ -11,7 +11,8 @@ What it owns
     span (the drainage channel's grate, site.drainage_channel.001; the brass edge line; the concourse's Stone,
     site.concourse_slab.001) and the facet's two side triangles in the concourse's Stone (narrower than a hair where
     they pass the channel and the edge line); a facet an opening or the runner touches is strip-filled per zone in its
-    own frame instead;
+    own frame instead; inside a joint's wedge (seoul_stadium_joints) the concourse stops at the seam, the glazing's
+    outer face (the RING_FACETS-gon at dims.FIN_R0), and s4's lobby floor runs on from it;
   - the arrival runner on the arrival axis: BlackStone edged in Brass, from the slab's edge in to dims.CONCOURSE_R0,
     either side of the arrival well (Moonlight's G hall runner).
 - Inlays laid on the slab's top, Kit.Detail.INLAY_STEP or two proud (flush to the eye, never sunk into the slab or
@@ -65,6 +66,7 @@ import seoul_stadium_checks as sc  # noqa: E402
 import seoul_stadium_dims as dims  # noqa: E402
 import seoul_stadium_entrances as ent  # noqa: E402  (the inner glazed wall's line, read at build time)
 import seoul_stadium_geom as geom  # noqa: E402
+import seoul_stadium_joints as joints  # noqa: E402
 import seoul_stadium_parts as parts  # noqa: E402
 
 Point = geom.Point
@@ -85,7 +87,7 @@ SLOT_W = (dims.DRAIN_R1 - dims.DRAIN_R0) / 3   # the channel's slot: the grate's
 BRASS_W = dims.CONCOURSE_R0 - dims.DRAIN_R1   # every floor brass line as wide as the archive's channel-to-concourse edge
 BRASS_LINE_EVERY = 5      # bays: a line every 15 degrees,
 LINE_PHASE = BRASS_LINE_EVERY * dims.BAY_DEG / 2   # half way between the archive's columns (every 15 degrees, on
-                                                   # every exit's and gallery's axis): clear of columns and portals
+                                                   # every exit's and joint's axis): clear of columns and portals
 LINE_END_R = dims.GLAZING_R - dims.GLAZING_T / 2   # the glazing's inner face's vertex radius (the drum's chords)
 RUNNER_W = dims.ENTRY_PATH_W   # the arrival runner: the grand entrances' radial path width
 
@@ -161,7 +163,7 @@ class FloorRecord(NamedTuple):
     last: int                    # its last
     models: dict[int, int]       # Models index -> parts written into it
     tiling: list[int]            # the slab's rows (SLAB_BOTTOM to SLAB_TOP)
-    openings: list[Polygon]      # the risers', wells' and arrival well's polygons, the ones cut here
+    openings: list[Polygon]      # the risers', wells' and arrival well's polygons and the joints' seam cuts
     signs: int                   # signs written
     wells: int                   # well heads built
     slab_sources: set[str]       # the source ids the slab's rows carry
@@ -440,15 +442,21 @@ def _outer_ring(out: _Out, holes: Sequence[Polygon], runner: Polygon) -> None:
     c = ctx.xy(0.0, 0.0)
     segs = geom.ring_trapezoids(c[0], c[1], ctx.studs(dims.DRAIN_R0), ctx.studs(dims.SLAB_R), dims.RING_FACETS,
                                 ctx.yaw(dims.RING_PHASE))
-    for seg in segs:
+    for k, seg in enumerate(segs):
         plan = [seg["inner_start"], seg["outer_start"], seg["outer_end"], seg["inner_end"]]
         hit = [h for h in list(holes) + [runner] if _overlap(plan, h) > geom.AREA_EPS]
-        if len(hit) == 0:
+        keep = joints.seam_keep(k)
+        if len(hit) == 0 and keep is None:
             _column(out, seg, zones)
             continue
         for i, (ra, rb, style) in enumerate(zones):
+            last = i == len(zones) - 1
+            zone_holes = list(holes) + ([runner] if last else [])
+            if last and keep is not None:
+                rb = dims.FIN_R0
+                for piece in keep:
+                    _fill(out, [ctx.xy(*p) for p in piece], zone_holes, seg["centre"], seg["yaw"], style)
             quad = [_add(seg["centre"], _turn(q, seg["yaw"])) for q in _zone_quad(ctx, seg, dims.DRAIN_R0, ra, rb)]
-            zone_holes = list(holes) + ([runner] if i == len(zones) - 1 else [])
             _fill(out, quad, zone_holes, seg["centre"], seg["yaw"], style)
 
 
@@ -728,6 +736,8 @@ def floor(ctx: Any, w: Any, openings: dict[str, Any]) -> FloorRecord:
     wells = list(openings.get(facade.OPEN_WELLS, []))
     arrival = list(openings.get(facade.OPEN_ARRIVAL, []))
     holes = risers + wells + arrival
+    cuts = [joints.seam_cut(k) for k in range(dims.RING_FACETS)]
+    seams = [[ctx.xy(*p) for p in cut] for cut in cuts if len(cut) > 0]
     keep: list[Polygon] = []
     lanes: list[Polygon] = []
     heads = head_specs(openings)
@@ -743,7 +753,7 @@ def floor(ctx: Any, w: Any, openings: dict[str, Any]) -> FloorRecord:
     _joints(out, keep)
     _lines(out, keep + [runner])
     _slot(out, keep)
-    return FloorRecord(out.first, w.count(), dict(out.counts), list(out.tiling), holes, out.signs, len(heads),
+    return FloorRecord(out.first, w.count(), dict(out.counts), list(out.tiling), holes + seams, out.signs, len(heads),
                        set(out.slab_sources), lanes)
 
 
