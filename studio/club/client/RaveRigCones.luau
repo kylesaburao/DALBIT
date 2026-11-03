@@ -24,7 +24,8 @@
 -- from the core's BASELINE (RaveShow.fill, its light the levels and white put on the bus first) in place of this
 -- module's own head aim. A frame the core gives a reason for (or with no track) keeps this module's cone maths, warned
 -- once per reason and track. The heads' sections, levels and moments come from their own State (RaveHeadCues) on the
--- logged track's cue list (RaveShow.cuesOf); a track with none, and every other fixture, keeps ctx.state (the Kit map).
+-- logged track's cue list (RaveShow.cuesOf, made by RaveShow.trackCues from the track's analysis with
+-- Kit.ClubLife.Show.Cues); a track with none, and every other fixture, keeps ctx.state (the Kit map).
 -- State: the handle's show, comfort, warner and the heads' own cue State, written here only (comfort.reduceMotion by
 -- RaveRig); the bus is RaveBus's table.
 -- ModuleScript at ReplicatedStorage.DalbitClub.RaveRigCones. Mirror of studio/club/client/RaveRigCones.luau in the
@@ -57,7 +58,7 @@ export type Cones = {
 local RaveRigCones = {}
 
 -- the heads' show core, or nil with one warning
-local function startHeads(bus: ClubRave.Bus, warnOnce: RigCache.Warn): Show?
+local function startHeads(bus: ClubRave.Bus, warnOnce: RigCache.Warn, warnShow: ClubWarn.Warner): Show?
 	local Plan = require("../DalbitShared/Plan")
 	local EclipseManifest = require("./EclipseManifest")
 	local built = RaveShow.new({
@@ -69,6 +70,7 @@ local function startHeads(bus: ClubRave.Bus, warnOnce: RigCache.Warn): Show?
 		end,
 		point = Vector3.new,
 		capShare = Kit.ClubLife.Rave.Cones.MomentSpeed,
+		cues = RaveShow.trackCues(Kit.ClubLife.Show.Cues, warnShow),
 		warn = warn,
 	})
 	if not built.ok then
@@ -89,7 +91,7 @@ end
 function RaveRigCones.new(warnOnce: RigCache.Warn): Cones
 	local bus = ClubRave.bus
 	local warnShow = ClubWarn.new("RaveShow", warn)
-	local show = if Kit.ClubLife.Show.Heads then startHeads(bus, warnOnce) else nil
+	local show = if Kit.ClubLife.Show.Heads then startHeads(bus, warnOnce, warnShow) else nil
 	if show ~= nil then
 		task.defer(warmHeads, show)
 	end

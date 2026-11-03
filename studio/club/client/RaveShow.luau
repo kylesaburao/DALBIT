@@ -11,8 +11,15 @@
 --     its fields at once). A fixture whose bindingKey names no head number fails with Reason.InvalidInput, warned once.
 --   show.keys: every logged track's key (deps.tracks), sorted: the tracks to warm
 --   show.cuesOf(trackKey) -> { ClubRave.Cue }?
---     the heads' cue list for a logged track, deps.cues of its analysis, made once per track; nil for a track
---     deps.tracks lacks or with no deps.cues, where the heads keep the Kit cue map (brief 41 answer 9)
+--     the heads' cue list for a logged track, deps.cues of its key and analysis, made once per track (a nil result
+--     kept too); nil for a track deps.tracks lacks, with no deps.cues or where deps.cues gives nil: there the heads
+--     keep the Kit cue map (brief 41 answer 9)
+--   RaveShow.trackCues(cueKit, warnOnce) -> (trackKey, analysis) -> { ClubRave.Cue }?
+--     the deps.cues RaveRig passes: Show/TrackCues.fromAnalysis over the analysis with cueKit
+--     (Kit.ClubLife.Show.Cues) mapped onto TrackCues.CueParams once, so under Kit.ClubLife.Show.Heads the heads take
+--     their drops, breaks, builds and bursts from the logged analysis. A report with a reason gives nil (the Kit cue
+--     map for that track) and one with no bursts keeps the list; each warned through warnOnce (ClubWarn, module
+--     RaveShow) with the track's key as the detail, so once per track.
 --   show.warm(trackKey) -> boolean
 --     compiles the track's Show ahead of the frames (EclipseShow's prepare, in pcall); true once it is prepared or
 --     refused (the refusal cached), false when prepare raised (warned once). RaveRig runs it for every Show/TrackData
@@ -39,6 +46,7 @@ local ClubWarn = require("./ClubWarn")
 local Aim = require("./Show/Aim")
 local ClubRave = require("./ClubRave")
 local Names = require("./EclipseShowNames")
+local TrackCues = require("./Show/TrackCues")
 
 type Vec3 = ShowTypes.Vec3
 type Reason = ShowTypes.Reason
@@ -52,6 +60,9 @@ local MODULE = "RaveShow"
 local REASON = ShowNames.Reason
 -- the warn key of a raised prepare
 local PREPARE_FAILED = "a track's show failed to compile; RaveRig keeps its own cones on it"
+-- the warn keys of a track's cue report: no cue list (the heads keep the Kit cue map), no bursts looked for
+local NO_CUES = "a track's analysis made no head cues; the heads keep the Kit cue map"
+local NO_BURSTS = "a track's analysis gave no bursts; the heads take its drops, breaks and builds alone"
 -- the full blend: every head's aim is the bus's
 local FULL_BLEND = 1
 -- white light, in the core's linear RGB: a BASELINE head RaveRig lights white
@@ -67,6 +78,12 @@ export type Target<V> = {
 	blend: number?,
 }
 
+-- Kit.ClubLife.Show.Cues: TrackCues.CueParams' values by Kit's names (Kit's comments say each)
+export type CueKit = { PeakMargin: number, PeakMax: number, BurstRise: number, BurstWindow: number, BurstGap: number }
+
+-- a logged track's heads' cue list from its key and analysis, or nil for the Kit cue map
+export type CueMaker = (trackKey: string, analysis: TrackAnalysis) -> { ClubRave.Cue }?
+
 export type Deps<V> = {
 	-- the heads' manifest, EclipseManifest.build(Plan, Kit)
 	manifest: Manifest,
@@ -79,8 +96,9 @@ export type Deps<V> = {
 	point: (x: number, y: number, z: number) -> V,
 	-- the manifest's rate caps as a share of the renderer's own (ClubRig's): Kit.ClubLife.Rave.Cones.MomentSpeed
 	capShare: number,
-	-- the heads' cue list from a logged analysis (Show/TrackCues); nil: the heads keep the Kit cue map
-	cues: ((analysis: TrackAnalysis) -> { ClubRave.Cue })?,
+	-- the heads' cue list from a logged track's key and analysis (RaveShow.trackCues); nil, or a nil list: the heads
+	-- keep the Kit cue map
+	cues: CueMaker?,
 	-- prints one warning line (Roblox's warn at runtime)
 	warn: (message: string) -> (),
 }
@@ -220,16 +238,46 @@ function RaveShow.new<V>(deps: Deps<V>): Outcome<RaveShow<V>>
 	end
 	table.sort(keys)
 	local cueLists: { [string]: { ClubRave.Cue } } = {}
+	-- the tracks whose list was asked of deps.cues, a nil answer kept too, so none is made twice
+	local asked: { [string]: boolean } = {}
 	local function cuesOf(trackKey: string): { ClubRave.Cue }?
-		local made = cueLists[trackKey]
 		local analysis, build = deps.tracks[trackKey], deps.cues
-		if made == nil and analysis ~= nil and build ~= nil then
-			made = build(analysis)
-			cueLists[trackKey] = made
+		if asked[trackKey] == nil and analysis ~= nil and build ~= nil then
+			asked[trackKey] = true
+			local made = build(trackKey, analysis)
+			if made ~= nil then
+				cueLists[trackKey] = made
+			end
 		end
-		return made
+		return cueLists[trackKey]
 	end
 	return { ok = true, value = { keys = keys, cuesOf = cuesOf, warm = warm, fill = fill } }
+end
+
+function RaveShow.trackCues(cueKit: CueKit, warnOnce: ClubWarn.Warner): CueMaker
+	local params: TrackCues.CueParams = {
+		peakMargin = cueKit.PeakMargin,
+		peakMax = cueKit.PeakMax,
+		burstRise = cueKit.BurstRise,
+		burstWindow = cueKit.BurstWindow,
+		burstGap = cueKit.BurstGap,
+	}
+	return function(trackKey: string, analysis: TrackAnalysis): { ClubRave.Cue }?
+		local made, report = TrackCues.fromAnalysis(analysis, params)
+		local reason, bursts = report.reason, report.bursts
+		if reason ~= nil then
+			warnOnce(NO_CUES, trackKey .. ": " .. reason)
+			return nil
+		end
+		if bursts ~= nil then
+			warnOnce(NO_BURSTS, trackKey .. ": " .. bursts)
+		end
+		local list: { ClubRave.Cue } = table.create(#made)
+		for i, cue in made do
+			list[i] = { t = cue.t, kind = cue.kind, peak = cue.peak }
+		end
+		return list
+	end
 end
 
 return table.freeze(RaveShow)

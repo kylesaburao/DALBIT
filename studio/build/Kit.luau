@@ -7222,12 +7222,28 @@ Kit.ClubLife.Show = table.freeze({
 	-- every intensity the core asks for is at most this
 	HardMax = 1,
 	-- the shadow run (studio/club/client/EclipseShadow.client.luau, brief 41 item 12): on, the core runs on each
-	-- client beside today's rig, writes nothing and prints a summary line every ShadowLogGap seconds
+	-- client beside today's rig, writes nothing and prints a summary line every ShadowLogGap seconds; the shadow
+	-- stands down while Heads is on, the heads then running on the core itself
 	Shadow = true,
 	ShadowLogGap = 10,
 	-- the heads through the show core (brief 41 item 13; RaveRig wires studio/club/client/RaveShow.luau): true hands
 	-- the heads' aim and levels to the show core through RaveRig; false is today's code at once
-	Heads = false,
+	Heads = true,
+	-- the heads' cue list from a logged track's analysis under Heads (brief 41 answer 9; studio/club/client/
+	-- RaveShow.luau's trackCues maps these onto Show/TrackCues' CueParams): the heads' drops, breaks, builds and
+	-- bursts, while every other fixture keeps the Kit cue map
+	Cues = table.freeze({
+		-- energy share a drop may sit under the track's highest drop and still be a peak (the cue maps' peak margin)
+		PeakMargin = 0.02,
+		-- the most peak drops a track has: the cue maps' own peak count
+		PeakMax = Kit.ClubLife.CuePeaks,
+		-- energy share a burst's rise inside a drop reaches at least (the cue-map picker's step on the energy scale)
+		BurstRise = 0.095,
+		-- seconds each side of a sample a burst's rise compares (the cue-map picker's step windows)
+		BurstWindow = 2.6,
+		-- seconds a burst keeps from its drop's start and from the previous burst: the cue reader's peak window
+		BurstGap = Kit.ClubLife.Client.CuePeakWindow,
+	}),
 	-- BASELINE's rate check (Show/BaselineScan's limitSpread): false keeps today's spread exactly, and ClubRig's caps
 	-- carry the path; the user is deciding
 	LimitSpread = false,
