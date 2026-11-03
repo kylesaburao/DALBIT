@@ -22,12 +22,12 @@ TestPlace5 at 81f6bd4a, TestPlace6 at b1a3e0fb, TestPlace7 at c335db96.
 | TestPlace3 | 115358272845375 | 34875 | ../k-bbq-roblox-testplace3 (e0ea379d, b3's old lifts work) | s4 | nothing yet; towers v2 trials (the user: "Use the new testplace handed to you for expediting tower v2") |
 | TestPlace5 | 87187194299516 | 34877 | ../k-bbq-roblox-testplace5 (seoul-s1 81f6bd4a) | s1 | district rebuilt (boulevard, Hanmadang-gil, plate cut), Site, Stadium, Production: 204,468 parts; build 4 adds the towers |
 | TestPlace6 | 108603495422362 | 34878 | ../k-bbq-roblox-testplace6 (s4-trial 5a91395b, fall height -2085) | s4 | the towers, iteration 1 with sky floors and storey: 41,115 parts |
-| TestPlace7 | 111075347620240 | 34879 | ../k-bbq-roblox-testplace7 (seoul-s3-trial c335db96, trial only) | s2 | Stadium plus Production with the stadium's AudioPlayer: 19,348 parts |
+| TestPlace7 | 111075347620240 | 34879 | ../k-bbq-roblox-testplace7 (s2-trial 740377ab, trial only) | s2 | Stadium plus Production with the stadium's AudioPlayer: 19,348 parts |
 
 The main director serves all seven and alone moves their checkouts. Before asking for a move, d2 checks itself:
 the checkout HEAD is an ancestor of the sha, `git diff --name-status --diff-filter=DR <HEAD> <sha>` is empty over the
 whole tree, and no `*.project.json` changed (this caught s3's first TestPlace7 candidate, which would have deleted
-s2's files). TestPlace7's later moves must descend from c335db96. A trial needs only the seoul suites and
+s2's files). TestPlace7's later moves must descend from 740377ab. A trial needs only the seoul suites and
 `seoul_plan.py --check`; the full suite gates merges into `seoul`. Studio caches `require` in Edit, so builds run from
 a fresh clone of DalbitBuild and DalbitContext. d2 never touches a serve, MOONLIGHT or TestPlace to TestPlace4, never
 changes HttpEnabled, never saves. Every Play run is a new Sonnet `playtest`.
