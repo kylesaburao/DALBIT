@@ -9854,6 +9854,16 @@ Kit.CityScreen = {
 	Inset = 0.25,
 }
 
+-- ======== brief 42: the Seoul 2100 towers (studio/context's Seoul constructors, Workspace.DalbitSeoul) ========
+-- The towers' own finishes, outside the frozen Kit.Palette. TowerWhite lights the towers' megaframe edges only, always
+-- on: a Neon cool white, brighter and bluer than Kit.Palette.LedWhite, approved by the user in brief 42 answer 54. Each
+-- entry is shaped as a Kit.Palette swatch ({ material, colour }), so a finish resolver applies it as any swatch.
+Kit.SeoulTowers = {
+	Finish = {
+		TowerWhite = { M.Neon, rgb(236, 244, 255) },
+	},
+}
+
 -- The food loop's grills (phase 6b1, brief 22 item 7; docs/detail-notes/6b/interfaces.md): the names the Build gives a
 -- grill Part and the food runtime (ServerScriptService.DalbitFood: Tables, Setting) reads. A grill is a Part tagged Tag,
 -- its top face the cooking plane; the Build makes the communal trench's sections such Parts (Zones.Lower.Communal).
@@ -9875,9 +9885,11 @@ Kit.Grills = {
 -- of six shows one "Sit", on the seat the player is nearest.
 Kit.Seats = {
 	-- the Workspace paths whose Seats get a prompt: the Building, the ground district and the Sky Garden (the paths the
-	-- lift floors' lobbies resolve under, Kit.Lifts.Floors); the rest of DalbitContext (the towers, the air taxis,
-	-- whose "Seat" parts are plain Parts) has no Seat
-	Roots = { "Dalbit.Building", "DalbitDistrict", "DalbitContext.SkyGarden" },
+	-- lift floors' lobbies resolve under, Kit.Lifts.Floors), and the Seoul development (brief 42: its sky bars' stools
+	-- and lounge seats), which only some places build: SeatPrompts looks each root up every Tick, so a root a place
+	-- lacks gets prompts once it appears; the rest of DalbitContext (the towers, the air taxis, whose "Seat" parts are
+	-- plain Parts) has no Seat
+	Roots = { "Dalbit.Building", "DalbitDistrict", "DalbitContext.SkyGarden", "DalbitSeoul" },
 	Name = "SitPrompt",         -- the prompt's name in its seat, and its CollectionService tag (the clients find the
 	                            -- prompts by it: SeatClient)
 	-- unread: SeatPrompts and SeatClient take this attribute's name from NpcNames.Attr.SitPromptName
@@ -9919,6 +9931,45 @@ Kit.SwingDoors = {
 	ActionText = "OPEN",
 	ScriptName = "DoorSwing", -- the template's name (studio/build/Build/DoorSwing.server.luau), its clone's in each door
 }
+
+-- The show venues' crowd levels (brief 42 answers 34, 36, 37, 49 and 50): each venue's staff setting and the level it
+-- resolves to, on one Configuration, ReplicatedStorage.<folder>.<name>, written only by the sky server
+-- (ServerScriptService.DalbitSky.Sky through SkyVenueCrowd); the show system's crowds read it. Per venue (`id`) three
+-- attributes: settingPrefix .. id, the staff's choice (one of Setting, `default` until set); levelPrefix .. id, the
+-- level in force (one of Level); and, for a venue with its own event (ownEvent), eventPrefix .. id, true while that
+-- event is on. Auto follows the clock (Clock: the day's, the night's and the event's level; the stadium follows its
+-- own event, ECLIPSE the house's); Off, Low, Night and Full hold their level (Holds) until set back to Auto
+-- (ReplicatedStorage.DalbitSky.VenueCrowdRules). `order` is the STAFF panel's tabs; each venue's row stands after its
+-- music zone's MUSIC section (`zone`, a Kit.Sound.Playlists key), headed CROWD and its `label`; `autoFormat` is Auto's
+-- state with the level it resolves to, e.g. AUTO (NIGHT). A venue with its own event starts it with its party list
+-- (Kit.Sound.Party[zone]) and ends it with the list it kept; the house's events and event nights leave its zone alone.
+do
+	local Setting = table.freeze({ Auto = "Auto", Off = "Off", Low = "Low", Night = "Night", Full = "Full" })
+	local Level = table.freeze({ Off = "Off", Low = "Low", Night = "Night", Full = "Full" })
+	Kit.ShowCrowd = {
+		folder = "DalbitShow",
+		name = "VenueCrowd",
+		settingPrefix = "Setting_",
+		levelPrefix = "Level_",
+		eventPrefix = "Event_",
+		Setting = Setting,
+		Level = Level,
+		default = Setting.Auto,
+		order = table.freeze({ Setting.Auto, Setting.Off, Setting.Low, Setting.Night, Setting.Full }),
+		Holds = table.freeze({
+			[Setting.Off] = Level.Off,
+			[Setting.Low] = Level.Low,
+			[Setting.Night] = Level.Night,
+			[Setting.Full] = Level.Full,
+		}),
+		Clock = table.freeze({ day = Level.Low, night = Level.Night, event = Level.Full }),
+		Venues = table.freeze({
+			table.freeze({ id = "eclipse", zone = "Eclipse", label = "ECLIPSE", ownEvent = false }),
+			table.freeze({ id = "hanmadang", zone = "Hanmadang", label = "STADIUM", ownEvent = true }),
+		}),
+		autoFormat = "%s (%s)",
+	}
+end
 
 -- The STAFF panel's MUSIC, CROWD, EVENT and BANNER sections (phase 5q, brief 18 §1 item 3), published on SkySync's
 -- Panel with the rest: the music zones in order with their labels and the verbs (Kit.Sound.Staff), each track's
