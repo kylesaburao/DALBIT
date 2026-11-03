@@ -9,8 +9,9 @@
 -- doesn't read, or when its count is not that track's high-confidence rows other than builds. The test of the real
 -- peaks and tempos fails when a map has no peak or over Kit.ClubLife.CuePeaks of them, or a peak off a drop, or when a
 -- track's given Kit.ClubLife.Tempo (optional: a track without one uses its analysis's) is not two decimals inside
--- Kit.ClubLife.B2B.TempoRange, or unlike its cues.md section's "Tempo:" line. It warns (and passes) for a playlist track with no map, which plays on
--- the rig's loudness detector, for a track with no log, and for a cues.md section or log of a key off the playlist;
+-- Kit.ClubLife.B2B.TempoRange, or unlike its cues.md section's "Tempo:" line. It warns (and passes) for a playlist
+-- track with no map, whose cues come from its analysis (CueMaps) or, without one, the rig's loudness detector, for a
+-- track with no log, and for a cues.md section or log of a key off the playlist;
 -- each message points to docs/ops/adding-music.md. It prints one line per test, the warnings, and ends with the
 -- totals; it exits with an error when a test fails. The lead, the seek jump and the other maps are the tests' own
 -- (Kit.ClubLife.Client's shape, not its numbers), so the expectations don't move when Kit is tuned.
@@ -336,6 +337,47 @@ local warnings = {}
 
 -- the real data's sources: Kit's maps by key, every track ECLIPSE plays (its playlist and its party list, the event
 -- mode's, mixed into its normal nights) as one quoted list, and a track's cues.md section (from its heading to the next)
+-- the parsed cues match want's, each time within half a hundredth (the map's precision), kind and peak exactly
+local function sameCues(got, want, what: string)
+	truthy(#got == #want, what .. ": " .. #got .. " cues, want " .. #want)
+	for i, c in want do
+		local g = got[i]
+		truthy(math.abs(g.t - c.t) <= 0.005 + 1e-9, what .. ": cue " .. i .. " at " .. g.t .. ", want " .. c.t)
+		local said = what .. ": cue " .. i .. " is " .. g.kind .. " " .. tostring(g.peak)
+		truthy(g.kind == c.kind and g.peak == c.peak, said)
+	end
+end
+
+test("encode: parse reads its string back as the cues, peaks flagged on drops, times to two decimals", function()
+	local cues = {
+		{ t = 3.14159, kind = "build", peak = false },
+		{ t = 10.004, kind = "drop", peak = true },
+		{ t = 10.004, kind = "burst", peak = false },
+		{ t = 42.996, kind = "break", peak = false },
+		{ t = 96.05, kind = "drop", peak = false },
+	}
+	local map, left = ClubCues.encode(cues)
+	truthy(left == 0, "left out " .. left)
+	truthy(map == "3.14 build, 10.00 drop peak, 10.00 burst, 43.00 break, 96.05 drop", map)
+	local back, bad = ClubCues.parse(map)
+	truthy(#bad == 0, "unreadable: " .. table.concat(bad, "|"))
+	sameCues(back, cues, "round trip")
+end)
+
+test("encode: a peak flag off a drop is not written; cues parse would skip are left out and counted", function()
+	local map, left = ClubCues.encode({
+		{ t = 1, kind = "burst", peak = true },
+		{ t = 0 / 0, kind = "drop", peak = false },
+		{ t = -1, kind = "drop", peak = false },
+		{ t = math.huge, kind = "drop", peak = false },
+		{ t = 2, kind = "loud", peak = false },
+		{ t = 0, kind = "drop", peak = false },
+	})
+	truthy(map == "1.00 burst, 0.00 drop" and left == 4, map .. " / " .. left)
+	local map2, left2 = ClubCues.encode({})
+	truthy(map2 == "" and left2 == 0, "empty list: '" .. map2 .. "' / " .. left2)
+end)
+
 local function realMaps(): ({ [string]: string }, string)
 	truthy(kitSrc and cuesMd and cueFiles,
 		"pass Kit.luau, cues.md and the eclipse-cues folder's file names as arguments (see the header)")
@@ -377,8 +419,8 @@ test("the real maps: each Kit string is cues.md's high-confidence string, every 
 		end
 		local map = kit[key]
 		if not map or map == "" then
-			table.insert(warnings, key .. ": no cue map in Kit.ClubLife.Cues; it plays on the loudness detector until "
-				.. "mapped; " .. GUIDE)
+			table.insert(warnings, key .. ": no cue map in Kit.ClubLife.Cues; its cues come from its analysis, else the "
+				.. "loudness detector, until mapped; " .. GUIDE)
 			continue
 		end
 		local text = section(key)
@@ -423,6 +465,16 @@ test("the real maps: each Kit string is cues.md's high-confidence string, every 
 		end
 	end
 	truthy(#problems == 0, table.concat(problems, "; ") .. "; " .. GUIDE)
+end)
+
+test("encode: every real map read and encoded parses back to the same cues", function()
+	local kit = realMaps()
+	for key, map in kit do
+		local cues = ClubCues.parse(map)
+		local encoded, left = ClubCues.encode(cues)
+		truthy(left == 0, key .. ": left out " .. left)
+		sameCues((ClubCues.parse(encoded)), cues, key)
+	end
 end)
 
 test("the real peaks and tempos: 1 to CuePeaks peaks a map, each a drop; every track's Tempo in range, as cues.md's",

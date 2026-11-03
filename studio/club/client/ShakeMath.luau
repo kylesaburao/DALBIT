@@ -9,7 +9,11 @@
 --                                       -- easing back over rim (ShakeRim, a share of the radii) outside it
 --   ShakeMath.pulse(beat, swell, jolt, swellMin, drop) -- the pulse: the Beat envelope scaled from swellMin at no swell
 --                                       -- to 1 at full swell, plus drop (ShakeDrop) times the jolt
--- Points need only .X and .Z, radii .X and .Y. Tested by studio/club/tests/clubclient.luau.
+--   ShakeMath.gridBeat(since, decay)    -- the beat envelope on the show's beat grid, the shape of ClubRig's Beat: 1 on
+--                                       -- a grid beat, falling by e every decay seconds (BeatDecay) over the `since`
+--                                       -- seconds after it; 0 for a negative or non-finite since
+-- Points need only .X and .Z, radii .X and .Y. Tested by studio/club/tests/clubclient.luau and (gridBeat)
+-- studio/club/tests/shakebeat.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.ShakeMath. Mirror of studio/club/client/ShakeMath.luau in the project
 -- folder.
 local ShakeMath = {}
@@ -42,6 +46,14 @@ end
 
 function ShakeMath.pulse(beat: number, swell: number, jolt: number, swellMin: number, drop: number): number
 	return beat * (swellMin + (1 - swellMin) * swell) + drop * jolt
+end
+
+function ShakeMath.gridBeat(since: number, decay: number): number
+	-- since ~= since: NaN; math.huge passes and falls to 0
+	if since ~= since or since < 0 then
+		return 0
+	end
+	return math.exp(-since / decay)
 end
 
 return table.freeze(ShakeMath)
