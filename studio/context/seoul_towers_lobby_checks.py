@@ -150,7 +150,7 @@ def checks(ctx, tables):
     view = View(tables)
     out = []
     lifts = tables.get(KEY_LIFTS, {})
-    for tower in ST.tower_records(ctx):
+    for tower in ST.archive_towers(ST.tower_records(ctx)):
         key = tower["key"]
         model = view.model_named(key, 0)
         lobby = view.model_named(M_LOBBY, model)

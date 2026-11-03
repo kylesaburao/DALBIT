@@ -69,8 +69,8 @@ curves are in elevation only. Profiles interpolate by monotone cubic, so a hollo
 control points (Catmull-Rom would lift a hollow face's neighbours past full).
 
 Decisions
-- SOURCE is ARCHIVE for every tower: the committed plan is the archive's until s4 switches a tower (the generated
-  rows stay byte-identical).
+- SOURCE is DESIGN for every tower (iteration 2's shells-only trial): the committed plan builds the design lofts;
+  the towers' modules that build for archive towers only skip them (seoul_towers.archive_towers).
 - DESIGN_SPECS are the user's iteration-2 shapes (answers 69, 70, 73, 81, 82, 93, 94, 95; s4's values), every axis
   TO_ROOT. GUST: twice the archive's width at 1.3 to 1 with its long faces toward the stadium, the archive's taper,
   a quarter turn anticlockwise, the loft to 97% of the archive's top (the stepped top's lower half). NEEDLE: twice
@@ -124,7 +124,7 @@ def _row(key):
 
 
 # ---------------------------------------------------------------------------------------------------- the specs
-SOURCE = dict(Needle=ARCHIVE, Gust=ARCHIVE, SkyGate=ARCHIVE)
+SOURCE = dict(Needle=DESIGN, Gust=DESIGN, SkyGate=DESIGN)
 
 # The user's shapes (answers 69, 70, 73, 81, 82 and 93 to 95; s4's values): heights from the archive or the brief.
 WIDTH_SCALE = 2.0            # answer 69: about twice as wide on each axis (GUST's and NEEDLE's feet)

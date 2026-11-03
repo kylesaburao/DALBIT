@@ -25,6 +25,11 @@ sys.path.insert(0, str(CONTEXT))
 PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
 import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
+import seoul_towers_loft as TL  # noqa: E402
+
+# The module builds archive towers only (seoul_towers.archive_towers); the suite exercises that build on every
+# tower, so it sets the loft's shared SOURCE to the archive's before any record is made.
+TL.SOURCE.update(dict.fromkeys(TL.SOURCE, TL.ARCHIVE))
 
 FRAME = runpy.run_path(str(CONTEXT / "seoul_towers_frame.py"), run_name="notmain")
 FL = FRAME["FL"]

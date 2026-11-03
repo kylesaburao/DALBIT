@@ -46,19 +46,20 @@ LintelTopR), stable across regenerations. Its samples are its members from the b
 
 API
     add(ctx, rows, towers, specs=SPEC) -> {Frame, ArchDomains, ShowLines, ShowVenue} (rows: the section's
-        seoul_rows.RowWriter; towers: seoul_towers.tower_records(ctx, rows); specs: the per-tower spec by letter,
-        SPEC's shape):
+        seoul_rows.RowWriter; towers: seoul_towers.tower_records(ctx, rows), of which it builds the archive towers'
+        frames (seoul_towers.archive_towers: a design tower is iteration 2's, a NOTE names it); specs: the per-tower
+        spec by letter, SPEC's shape):
         Frame: [per tower {key, offset, members, nodes, legs, legsLeft, parts, chunks, top}]
         ArchDomains: [{id, group (the tower key), topology "path" | "ring", sampleCount, origin 0, direction 1,
             radius 1}]
         ShowLines: [{part (Parts index), run (its domain id), sample (1-based)}], one per strip part
         ShowVenue: the stadium's Kit.ShowVenues id, "hanmadang"
-    checks(ctx, tables) -> [(passed, message)]: members per tower, every part within MAX_SIZE, every member's ends
-        on a node within NODE_TOL and every collar shared, no member or collar inside the facade's outer line (its
-        least clearance), NEEDLE's top and its ridges clear of the glass and each other, the aperture frame against
-        the archive within APERTURE_TOL, the sky pod's slot clear, the chunks within the cap; the show lines (one
-        ShowLines row and one unique name per strip, every domain's samples 1..sampleCount, ids unique); then the part
-        counts per tower.
+    checks(ctx, tables) -> [(passed, message)]: per archive tower (a design tower is skipped): members, every part
+        within MAX_SIZE, every member's ends on a node within NODE_TOL and every collar shared, no member or collar
+        inside the facade's outer line (its least clearance), NEEDLE's top and its ridges clear of the glass and each
+        other, the aperture frame against the archive within APERTURE_TOL, the sky pod's slot clear, the chunks within
+        the cap; the show lines (one ShowLines row and one unique name per strip, every domain's samples
+        1..sampleCount, ids unique, some domains when a frame is built); then the part counts per tower.
     Frame(ctx, rows, ids, tower, spec): one tower's frame; .levels (the levels' z), .polys (the loft's polygon at
         each), .verts (the frame's loft vertex indices), .foot (the foot level), .off (the offset), .nodes
         ({key: (point, outward normal)}, a vertex node's key (level, frame vertex)); build(keep_off) plans and
@@ -91,6 +92,7 @@ WHITE = SR.FINISH_KIT + "SeoulTowers" + SR.FINISH_KIT_SEP + "TowerWhite"   # ans
 STRUCT = SR.FLAG_STRUCTURAL
 LIT = SR.FLAG_DECOR + SR.FLAG_NO_SHADOW   # the strips: decor, no shadow
 NEEDLE, GUST, SKY_GATE = "A", "B", "C"    # the archive's tower letters (seoul_towers.TOWERS)
+MODULE = Path(__file__).stem              # this module's stem, for seoul_towers.archive_towers' NOTE
 LOBBY_STEM = "seoul_towers_lobby"         # the lobby module, read for its openings
 LOBBY_OPENINGS_FN = "openings"            # its openings(ctx, record) -> [[(x, y), ...], ...]
 
@@ -777,7 +779,7 @@ def add(ctx, rows, towers, specs=SPEC):
     ids = TR.HouseIds()
     lobby = _lobby_openings()
     out, domains, lines = [], [], []
-    for tower in towers:
+    for tower in ST.archive_towers(towers, MODULE):
         frame = Frame(ctx, rows, ids, tower, specs[tower["letter"]])
         sizes = frame.build(_keep_off(ctx, tower, lobby))
         top = tower["top"]
@@ -913,7 +915,8 @@ def checks(ctx, tables):
     frames = {f["key"]: f for f in tables.get(FRAME_KEY, [])}
     dec = SR.reader(tables).decoded()
     total = 0
-    for record in ST.tower_records(ctx):
+    built = ST.archive_towers(ST.tower_records(ctx))
+    for record in built:
         key, f = record["key"], frames.get(record["key"])
         if f is None:
             out.append((False, "%s frame: no %s entry" % (key, FRAME_KEY)))
@@ -943,14 +946,15 @@ def checks(ctx, tables):
         out += _tower_checks(ctx, record, f, parts)
         out.append((True, "%s frame: %d parts, %d members, %d nodes, %d legs (%d left out for the gallery or an "
                     "opening)" % (key, len(parts), f["members"], f["nodes"], f["legs"], f["legsLeft"])))
-    out += _check_show(dec, tables)
-    out.append((True, "frames: %d parts over the three towers" % total))
+    out += _check_show(dec, tables, len(built) > 0)
+    out.append((True, "frames: %d parts over the %d archive towers" % (total, len(built))))
     return out
 
 
-def _check_show(dec, tables):
+def _check_show(dec, tables, any_built=True):
     """Every strip part is named once and on one ShowLines row; every domain's samples run 1..sampleCount; ids
-    unique. dec: the decoded rows; tables: the section's own tables (ArchDomains, ShowLines, ShowVenue)."""
+    unique; some domains when any frame is built (any_built). dec: the decoded rows; tables: the section's own tables
+    (ArchDomains, ShowLines, ShowVenue)."""
     domains = tables.get(DOMAINS_KEY, [])
     lines = tables.get(LINES_KEY, [])
     ids = [d["id"] for d in domains]
@@ -967,7 +971,8 @@ def _check_show(dec, tables):
     gaps = [rid for rid in ids if seen.get(rid, set()) != set(range(1, count[rid] + 1))]
     unknown = sorted(set(seen) - set(count))
     all_names = [n for v in names.values() for n in v]
-    out = [(len(ids) == len(set(ids)) and len(ids) > 0, "show lines: %d domains, ids unique" % len(ids)),
+    out = [(len(ids) == len(set(ids)) and (len(ids) > 0 or not any_built), "show lines: %d domains, ids unique"
+            % len(ids)),
            (sorted(on_lines) == sorted(strips), "show lines: %d ShowLines rows for %d Tower white strips, one each"
             % (len(on_lines), len(strips))),
            (len(gaps) == 0 and len(unknown) == 0, "show lines: every domain's samples 1..sampleCount present (%d "

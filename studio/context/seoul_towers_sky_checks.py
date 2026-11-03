@@ -3,7 +3,7 @@
 with its own namespace as `sky`, so the build module stays within the house's file size. Pure Python; it reads the
 section's tables back through seoul_rows.reader (the lobby's View).
 
-Per tower:
+Per archive tower (seoul_towers.archive_towers; a design tower has no sky floor here):
 - the level: the floor line nearest LEVEL_M, STOREYS storeys tall; NEEDLE's and GUST's room inside the loft with its
   ClearBands row; SKY GATE's over its shaft's top with none;
 - the floor fits: every SkyFloor part inside the facade glass's inner face at its height (the envelope floors), or
@@ -299,7 +299,7 @@ def checks(ctx, tables, sky):
     anchors = tables.get(sky["KEY_ANCHORS"], {})
     towers = ST.tower_records(ctx)
     out = []
-    for tower in towers:
+    for tower in ST.archive_towers(towers):   # every tower stays in view (towers_in_view's towers)
         key = tower["key"]
         fl = sky["Floor"](ctx, tower)
         sky_model = view.model_named(sky["M_SKY"], view.model_named(key, 0))

@@ -34,7 +34,8 @@ front, turned as the stools' sitters face) and its seats, and the lounge's, for 
 
 API
     add(ctx, rows, towers) -> {"ClearBands": {key: [{z0, z1}]}, "Lifts": {key: {"SkyFloor": Lifts row}},
-        "SkyFloors": [...], "BarAnchors": {...}}
+        "SkyFloors": [...], "BarAnchors": {...}}: the archive towers' floors (seoul_towers.archive_towers: a design
+        tower is iteration 2's, a NOTE names it, and it has no rows here); every tower stays in each floor's view
         Lifts: the sky landings' rows in the lobby's Lifts layout (seoul_towers.section merges the nested dicts).
         SkyFloors: per tower {key, z, top, kind ("envelope" | "pod"), barFace, staffLane, stools, scopes, names
         [[ko, en], ...], benches, view (towers in view)}.
@@ -56,6 +57,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+MODULE = Path(__file__).stem   # this module's stem, for seoul_towers.archive_towers' NOTE
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "gates"))
 import seoul_rows as SR  # noqa: E402
@@ -741,7 +743,7 @@ def _seat(s):
 def add(ctx, rows, towers):
     ids = TR.HouseIds()
     bands, lifts, floors, anchors = {}, {}, [], {}
-    for tower in towers:
+    for tower in ST.archive_towers(towers, MODULE):   # every tower stays in view (build_floor's towers)
         fl, row, anchor, info = build_floor(ctx, rows, tower, towers, ids)
         bands[tower["key"]] = [dict(z0=fl.z, z1=fl.top)] if fl.kind == KIND_ENVELOPE else []
         lifts[tower["key"]] = {M_SKY: row}
