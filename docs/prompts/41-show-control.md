@@ -29,7 +29,7 @@ never run code from inside it.
    - seeking and late joins;
    - reduced flash and motion.
 
-   Moving heads only. Lasers, halo, haze, jets and confetti stay on today's code. The stadium, telemetry,
+   Moving heads only at first (answers 11, 14 and 15 later widened it to every head scene and every club effect). The stadium, telemetry,
    authoring-tool, second-engine and mood-model parts of the proposal are out.
 4. **Music data: re-log in Studio, with bands.** The user first asked to download the club's Roblox audio as MP3s.
    The director declined: the tracks are DistroKid and APM library music licensed for use inside Roblox, and the
@@ -327,5 +327,5 @@ Shared core types (`ShowTypes`, `ShowNames`) stay b2's: others ask b2 for change
 - No FPS or frame-time checks. Play only where it adds value, each run on a new `playtest` subagent. No captures
   unless the director asks.
 - b1 and b2 message each other as soon as a type, a constant or a finding changes the other's work.
-- Out of scope this session: lasers, halo, haze, jets and confetti, staff leases, DJ, dance and NPC subscribers to
-  the shared beat, and everything after the proposal's phase 1.
+- Out of scope this session: the stadium, telemetry, authoring-tool, second-engine and mood-model parts of the
+  proposal. Every ECLIPSE effect and beat consumer is in scope (answers 14 and 15).
