@@ -451,7 +451,8 @@ check(place ~= nil and place:GetAttribute(TP.TabletPlaceAttribute) == "bar", "a 
 local list = place ~= nil and place:FindFirstChild(Kit.Grills.SeatList) or nil
 local ref = list ~= nil and list:FindFirstChild("1") or nil
 check(ref ~= nil and ref.Value == seat, "a tablet seat names its Seat")
-check(section:GetAttribute("Lowest") == nil, "a section-level key is left alone")
+-- the section holds Deck and the two model-0 parts, nothing from its section-level key (Lowest)
+check(#section:GetChildren() == 3, `the section holds its model and model-0 parts only ({#section:GetChildren()})`)
 
 -- ---------------------------------------------------------------- bad rows
 -- a base set with one cell changed (key's first row, column col), or none
