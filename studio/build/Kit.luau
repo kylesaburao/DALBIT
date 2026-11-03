@@ -7151,6 +7151,9 @@ do
 	assert(H.PeakHold >= 1, "Kit.ClubLife.Rave.Halo.PeakHold: a peak's flash shorter than a drop's")
 	assert(H.StrobeOn > 0 and H.StrobeOn < 1, "Kit.ClubLife.Rave.Halo.StrobeOn: not a share of a beat")
 end
+-- the room flash guard's cluster window in seconds (brief 41 answer 20: flashes within one short window count as one):
+-- b3's room tests' default (studio/club/tests/show/roomshow.luau CLUSTER), for the look round; Kit.ClubLife.Show.Flash
+local SHOW_FLASH_CLUSTER = 1 / 16
 -- ORBIT's own parameters (the archive's docs/12 "ORBIT"): one circle every PeriodBeats, RadiusShare of the pit's half
 -- size, the light breathing between Floor and Peak once every BreathBeats. Kit.ClubLife.Show.Orbit, and Specs.Orbit
 -- reads its period, levels and radius from it
@@ -7874,16 +7877,63 @@ Kit.ClubLife.Show = table.freeze({
 		holdBeats = 4,
 		washAccentEnergy = 0.7,
 	}),
-	-- the room's flash guard (Show/FlashGuard, brief 41 answer 20): at most MaxRate flashes a second over Window
-	-- seconds room-wide, onsets within ClusterWindow (a flash's lit time) counted as one, the families kept in Rank's
-	-- order (heads, then the architecture tier: strobes, halo impacts, VIP inlay; then lasers, then events), and a gate
-	-- accepting a frame within Tolerance seconds (a flash's lit time) of an accepted onset
+	-- the room's flash guard (Show/FlashGuard, brief 41 answer 20; studio/club/client/EclipseRoom.luau reads it): at
+	-- most MaxRate flashes a second (the house cap) over Window seconds room-wide, onsets within ClusterWindow counted as
+	-- one (SHOW_FLASH_CLUSTER above), and each family's gate accepting a frame within Tolerance seconds of an accepted
+	-- onset: half the cluster window, as b3's tests set it, so a gate never reaches into a neighbouring cluster. Rank is
+	-- the user's order by Show/RoomNames.RoomFamily field name, higher kept first: the heads, then the architecture tier
+	-- (strobes, halo impacts, VIP inlay), then the lasers, then the events (the jets); the atmosphere makes no flashes
 	Flash = table.freeze({
 		MaxRate = Kit.Detail.FLASH_MAX_RATE,
 		Window = 1,
-		ClusterWindow = Kit.Detail.FLASH_ON,
-		Tolerance = Kit.Detail.FLASH_ON,
-		Rank = table.freeze({ heads = 4, architecture = 3, lasers = 2, events = 1 }),
+		ClusterWindow = SHOW_FLASH_CLUSTER,
+		Tolerance = SHOW_FLASH_CLUSTER / 2,
+		Rank = table.freeze({ Heads = 4, Architecture = 3, Lasers = 2, Events = 1, Atmosphere = 0 }),
+	}),
+	-- the room's semantic stream (Show/Semantic, studio/club/client/EclipseRoom.luau): the energy change that makes an
+	-- energy event, and the seconds a semantic event may fire late: the values b4's beat consumers take (its ShowBeat
+	-- EnergyStep and MaxLate), so the room and the shake, DJs and dancers bucket a track alike: a fifth of the scale,
+	-- so a break, the groove and a drop each land in their own step; two of the crowd's ticks late
+	Semantic = table.freeze({ EnergyStep = 0.2, MaxLate = 2 * Kit.ClubLife.Tick }),
+	-- the room's special-effect events (Show/RoomEvents, studio/club/client/EclipseRoom.luau), per event family by
+	-- Show/RoomNames.EventFamily field name: Cooldown seconds between two of its bursts, at most Cap a track, the
+	-- Sequences (Show/RoomNames.EventSequence values) a burst may step its emitters in, Stagger seconds between steps,
+	-- MinIntensity the burst's intensity on a peak of no energy, MaxLate the seconds a burst may still fire late, Flash
+	-- whether its bursts are flashes the room guard ranks (the jets: answer 20's last tier), Priority its onsets'
+	-- priority. Each burst lasts its renderer's own length (ClubBlastsConfig's Seconds). b3's room tests' family values
+	-- (studio/club/tests/show/roomshow.luau familyParams), for the look round. Sparks have no emitter in ECLIPSE: their
+	-- values only complete the families RoomEvents needs
+	Events = table.freeze({
+		Jets = table.freeze({
+			Cooldown = 4,
+			Cap = 8,
+			Sequences = table.freeze({ "left_right", "mirrored", "all_at_once" }),
+			Stagger = 0.1,
+			MinIntensity = 0.5,
+			MaxLate = 0.25,
+			Flash = true,
+			Priority = 1,
+		}),
+		Confetti = table.freeze({
+			Cooldown = 4,
+			Cap = 8,
+			Sequences = table.freeze({ "all_at_once" }),
+			Stagger = 0.1,
+			MinIntensity = 0.5,
+			MaxLate = 0.25,
+			Flash = false,
+			Priority = 0,
+		}),
+		Sparks = table.freeze({
+			Cooldown = 4,
+			Cap = 8,
+			Sequences = table.freeze({ "all_at_once" }),
+			Stagger = 0.1,
+			MinIntensity = 0.5,
+			MaxLate = 0.25,
+			Flash = false,
+			Priority = 0,
+		}),
 	}),
 	-- the lasers at Club on the room generators (RaveRigLasers: Rave and Event take their level's values): the club
 	-- show's own beam transparency, its full brightness and built width, and its sweep either way of the aim
@@ -7943,8 +7993,9 @@ assert(Kit.ClubLife.Show.Energy.Peak > Kit.ClubLife.Show.Energy.Drop, "Kit.ClubL
 -- The show venues (brief 41 item 21, docs/detail-notes/show-control/venues.md section 1): every venue the show rig runs
 -- in, by venue id (lower case, stable for the venue's life). Each entry: Id (the key again), Zone (its music zone, a
 -- Kit.Sound.Zones and Kit.Sound.Playlists key), Lists (its club set's Kit.Sound.Playlists key and its hard set's
--- Kit.Sound.Party key), Manifest (the name of its pure manifest builder module in ReplicatedStorage.DalbitClub), Show
--- and Rave (its show and rig values). ECLIPSE's Show and Rave are the tables Kit.ClubLife.Show and Kit.ClubLife.Rave
+-- Kit.Sound.Party key), Manifest (the name of its pure manifest builder module in ReplicatedStorage.DalbitClub), Room
+-- (the name of its pure room builder module there, venues.md's RoomVenue: the lasers, architecture, atmosphere and
+-- events the show's RoomShow drives), Show and Rave (its show and rig values). ECLIPSE's Show and Rave are the tables Kit.ClubLife.Show and Kit.ClubLife.Rave
 -- (one table, two names), so every reader of those keeps working. Each venue's id is written here once, its single
 -- definition in Kit: Kit can't require studio/club/client/VenueNames.luau, and the venues test
 -- (studio/club/tests/show/venues.luau) checks that VenueNames.Default is ECLIPSE's key. The beat consumers' values
@@ -7955,6 +8006,7 @@ Kit.ShowVenues = table.freeze({
 		Zone = Kit.ClubLife.SoundZone,
 		Lists = table.freeze({ Club = Kit.ClubLife.SoundZone, Hard = Kit.ClubLife.SoundZone }),
 		Manifest = "EclipseManifest",
+		Room = "EclipseRoom",
 		Show = Kit.ClubLife.Show,
 		Rave = Kit.ClubLife.Rave,
 	}),

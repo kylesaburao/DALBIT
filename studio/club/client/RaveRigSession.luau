@@ -34,7 +34,8 @@
 -- this frame's), else just after the cones. Its frame then feeds every family, one path each:
 --   - the heads: RaveShow.fill of frame.heads and frame.headCount (no show compiled anywhere else);
 --   - the lasers and the loop: RaveRigRoom.step with frame.room and frame.row (VenueStep.lasers) for a venue whose
---     session has a room; with none (ECLIPSE: its entry names no Room builder) RaveRigRoom's RoomLights, as today;
+--     session has a room (ECLIPSE: EclipseRoom); with none (no Room builder, or its module missing) RaveRigRoom's
+--     RoomLights;
 --   - the haze: the haze frame from frame.roomShow's puffs and frame.room's atmosphere (VenueStep.haze), nil with
 --     no room, so RoomHaze keeps today's haze;
 --   - the blasts: ClubBlastsWire reads the session through VenueShows (its blastsSource).
@@ -112,8 +113,9 @@ function RaveRigSession.start(deps: Deps): Session
 	local venueShow = deps.show
 	local room = RaveRigRoom.new({
 		show = venue.Show,
-		-- the venue session's RoomShow drives the room when it has one (none yet: no venue names a Room builder)
-		fromSession = false,
+		-- the venue session's RoomShow drives the room when the session has the venue's room values (its Room
+		-- builder's); without them RoomLights, today's
+		fromSession = venueShow ~= nil and venueShow.room ~= nil,
 		mounts = Plan.CLUB_LASERS,
 		centre = Plan.HALO_OUTER,
 		rays = Kit.Detail.LASER_BEAMS,
