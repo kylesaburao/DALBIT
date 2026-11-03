@@ -22,7 +22,7 @@
 --     (1 - minIntensity) * the peak's energy; seed KeyedRandom.hash(track key, id); recovery
 --     ShowNames.Recovery.SkipOnSeek;
 --   - the output is sorted by (time, id), the order EventCursor uses, and frozen with each event and its emitter list.
--- Flash: a family whose params set flash (the jets, at the lowest flash rank) sends one onset per event to the
+-- Flash: a family whose params set flash (the jets, by the venue's params) sends one onset per event to the
 -- aggregate flash guard; RoomEvents.accept keeps the guard's accepted ones and passes every non-flash event through.
 -- Reduce motion changes nothing here: the guard drops flash onsets under it.
 --
@@ -31,13 +31,21 @@
 --       finite integer; a peak with a non-finite time or beat or an energy outside [0, 1]; more than one selected
 --       peak; a missing or invalid family params entry (negative or non-finite cooldown, stagger or maxLate, a cap
 --       that is not a finite integer >= 0, a duration <= 0, minIntensity outside [0, 1], no sequences, a non-finite
---       priority); an empty or repeated emitter id within a family; two peaks with one beat key. Beat keys are
---       unique, so every event id is
+--       priority); an empty or repeated emitter id within a family; two peaks with one beat key (so every event id
+--       is unique)
 --   RoomEvents.onsets(events: { RoomEvent }, params: EventParams, out: { Onset }) -> number
 --       appends to out one onset (the event's id and time, its family's priority) per event of a flash family, in the
 --       events' order, and returns how many it appended
 --   RoomEvents.accept(events: { RoomEvent }, params: EventParams, acceptedIds: { [string]: boolean }) -> { RoomEvent }
 --       a frozen list of the events in order, a flash family's only when acceptedIds[id] is true
+--   RoomEvents.cursorEvents(events: { RoomEvent }) -> { ShowEvent }
+--       a frozen list of frozen ShowEvents with each event's id, time, maxLate and recovery, in the events' order, for
+--       EventCursor.new (strict Luau won't take a { RoomEvent } as a { ShowEvent }). Build it once per compiled list,
+--       never per frame. Every RoomEvent list (jets, confetti, sparks and the atmosphere's puffs) goes to EventCursor
+--       through it
+--   RoomEvents.byId(events: { RoomEvent }) -> { [string]: RoomEvent }
+--       a frozen map from each event's id to the event, so a fired ShowEvent finds its RoomEvent; ids are unique in a
+--       compiled list (EventCursor.new fails on a repeat), and a repeated id keeps its first event
 --   RoomEvents.Sequence: the EventSequence names (LeftRight, Mirrored, AllAtOnce)
 --   RoomEvents.FAMILIES: the event-row families in compile order
 -- Pure Luau: no Roblox API, no Kit, no venue names; no module-level mutable state (only frozen constants), so two
@@ -61,6 +69,7 @@ type EventFamilyParams = RoomTypes.EventFamilyParams
 type EventEmitters = RoomTypes.EventEmitters
 type PeakMark = RoomTypes.PeakMark
 type Onset = RoomTypes.Onset
+type ShowEvent = ShowTypes.ShowEvent
 
 -- one cue as the composer passes it: its beat span, its variation (an integer) and its event row (nil: BASELINE)
 export type EventCue = { startBeat: number, endBeat: number, variation: number, row: EventRow? }
@@ -380,6 +389,24 @@ function RoomEvents.accept(
 		end
 	end
 	return table.freeze(kept)
+end
+
+function RoomEvents.cursorEvents(events: { RoomEvent }): { ShowEvent }
+	local list: { ShowEvent } = table.create(#events)
+	for i, event in events do
+		list[i] = table.freeze({ id = event.id, time = event.time, maxLate = event.maxLate, recovery = event.recovery })
+	end
+	return table.freeze(list)
+end
+
+function RoomEvents.byId(events: { RoomEvent }): { [string]: RoomEvent }
+	local map: { [string]: RoomEvent } = {}
+	for _, event in events do
+		if map[event.id] == nil then
+			map[event.id] = event
+		end
+	end
+	return table.freeze(map)
 end
 
 return table.freeze(RoomEvents)
