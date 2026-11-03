@@ -22,9 +22,52 @@ return {
 			skyGate = { 1458.333, 218.579 },
 			needle = { 2183.333, -200 },
 		},
-		version = "297c9fd95d55",
+		version = "1c265030134c",
 	},
-	Site = {},
+	Site = {
+		District = {
+			Boulevard = {
+				y = -200,
+				endX = 1405,
+			},
+			ServiceRoad = {
+				legs = {
+					{
+						x = 1253,
+						y = -200,
+					},
+					{
+						x = 1253,
+						y = -791,
+					},
+					{
+						x = 2050,
+						y = -791,
+					},
+					{
+						x = 2050,
+						y = -420,
+					},
+				},
+				half = 11,
+				sidewalk = 8,
+			},
+			Yard = {
+				x0 = 2000,
+				y0 = -420,
+				x1 = 2100,
+				y1 = -330,
+			},
+			PlateCuts = {
+				{
+					x0 = 1450,
+					y0 = -450,
+					x1 = 1950,
+					y1 = 50,
+				},
+			},
+		},
+	},
 	Stadium = {},
 	Production = {},
 	Towers = {},
