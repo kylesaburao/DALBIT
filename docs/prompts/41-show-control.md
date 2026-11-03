@@ -29,7 +29,7 @@ never run code from inside it.
    - seeking and late joins;
    - reduced flash and motion.
 
-   Moving heads only. Lasers, halo, haze, jets and confetti stay on today's code. The stadium, telemetry,
+   Moving heads only at first (answers 11, 14 and 15 later widened it to every head scene and every club effect). The stadium, telemetry,
    authoring-tool, second-engine and mood-model parts of the proposal are out.
 4. **Music data: re-log in Studio, with bands.** The user first asked to download the club's Roblox audio as MP3s.
    The director declined: the tracks are DistroKid and APM library music licensed for use inside Roblox, and the
@@ -67,6 +67,50 @@ never run code from inside it.
 10. **b2 takes the held-item grip bug** (the user, 2026-11-02). Held items float off custom avatars' hands: grip from
     the character's own `RightGripAttachment` (`LeftGripAttachment` when left-handed), as the director handoff
     proposes, and Play-check it in TestPlace2.
+
+11. **Build every head scene, in parallel** (the user, 2026-11-02: "Begin building ALL of them in parallel"). That
+    means the proposal's other thirteen scenes, for the heads: REST, NOCTURNE, VOID, AFTERGLOW, TIDAL, HYPNOSIS,
+    COUNTERPOINT, MACHINE, FRACTURE, CONVERGENCE, IGNITION, BLOOM, SUPERNOVA and FINALE. Each one's heads row in the
+    catalogue (`archive/docs/12-presets-and-configuration.md`) is its spec. The lasers, halo and haze rows stay out
+    of scope.
+12. **Scene picks by section and set** (the user, 2026-11-02, over "by energy only"). Per phrase, fixed per track:
+    - breaks: REST, NOCTURNE or VOID;
+    - builds: CONVERGENCE;
+    - a drop's first 4 beats: IGNITION;
+    - drops on the hard set (`Kit.Sound.Party.Eclipse`): HAMMER, MACHINE or FRACTURE, by energy;
+    - drops on the club set: ORBIT, TIDAL, BLOOM or COUNTERPOINT, by energy;
+    - the track's biggest peak: SUPERNOVA, once per track, then AFTERGLOW after it;
+    - the track's last phrase: FINALE;
+    - otherwise BASELINE or HYPNOSIS.
+
+    No scene repeats back to back.
+13. **Songs can be added continuously** (the user, 2026-11-02: "Design the system and music registration such that
+    we can continuously add new songs in"). The user chose "analysis only" over keeping cue maps required:
+    - A new club song needs only its asset in Kit (`Kit.Sound.Assets` and its playlist), then one command that logs
+      it in Studio (three at a time) and regenerates the track data.
+    - The heads use that data.
+    - Lasers and halo use the hand cue map if the track has one, else the analysis's cues (TrackCues).
+    - A listed song with no data yet still plays, on BASELINE, never an error.
+    - The offline tests fail if any listed song lacks data.
+
+14. **Migrate every other club effect, in parallel** (the user, 2026-11-02: "Begin migrating all of the other club
+    effects to the new system in parallel"). That covers:
+    - the lasers;
+    - the halo and corona;
+    - the LED walls, the north glass's lines and the door leak;
+    - the haze and mist;
+    - the strobes, the wash and the pars;
+    - the CO2 jets and confetti;
+    - the VIP dance inlay.
+
+    The staff's LIGHTS cues (Off, Hold, Strobe, Scan) keep working, as scoped overrides (the proposal's leases).
+15. **Shake, DJs, dancers and club NPCs too** (the user, 2026-11-02). The camera shake becomes a consumer of the
+    show's events with its own comfort limit. DJs, dancers and club NPCs read the shared musical beat (no lighting
+    half-time). Their look and behaviour otherwise stay.
+16. **New looks straight away** (the user, 2026-11-02, over "same as today first"). Each migrated effect follows each
+    scene's own row in the catalogue at once (for example HAMMER's scissor lasers, BLOOM's radial halo ripple), with
+    no step that copies today's look. Each family still has its own Kit off switch, which hands it back to today's
+    code. All of it goes into the one look round.
 
 ## Decided by the director from answer 7 (2026-11-02)
 
@@ -176,15 +220,112 @@ never run code from inside it.
     - One look round: the director asks the user to look in TestPlace in Play.
     - Merge to main only after the user's yes.
 
+### Every head scene (answers 11 and 12)
+
+15. **b2: the scenes in the core.** Build the thirteen head scenes in `Show/` from the shared motion patterns in the
+    catalogue:
+    - hold;
+    - drifting arcs;
+    - tidal waves;
+    - pendulum;
+    - mechanical march;
+    - hold fan (HAMMER's);
+    - converging spiral;
+    - breathing and radial crowns.
+
+    Build them from the shared illumination envelopes too: steady, breathing, soft pulse, alternating, paired pulse,
+    event pulse, rising, impact and falling.
+
+    Groupings come from the manifest (mirror pairs, neighbour groups, spatial banks, radial sectors), with an explicit
+    fallback when a group can't be formed (I12). Each scene's entry and exit (crossfade, morph, dark travel,
+    collapse, blackout reveal, layer removal, expansion) fit inside the heads' limits, or downgrade.
+
+    Then extend ScenePlan to answer 12's rule. The comfort filter still caps IGNITION and SUPERNOVA's impacts at
+    `FlashMaxRate`, and under reduce motion only lowers them. Offline tests for each scene:
+    - deterministic;
+    - within the manifest's limits;
+    - the plan for every ECLIPSE track follows answer 12.
+
+    Use implementers in parallel, one per pattern family.
+16. **b1: wire them in and one look round.** The adapter runs every scene through RaveRig, as for ORBIT and HAMMER.
+    - Add a scene-forcing attribute that only the adapter reads (named in Kit), so the look round can show each scene
+      on demand. The director gives the user the one command-bar line that sets it.
+    - One Play run on a new `playtest`.
+    - Then one look round with the user, covering all sixteen scenes together (this replaces item 14's separate
+      round).
+    - Merge to main only after the user's yes.
+
+### Adding songs (answer 13)
+
+17. **b2: one registration path.**
+    - The logger takes the keys to log (only songs without data, by default), in groups of three.
+    - `track_analysis.py` regenerates `TrackData` for every listed key, and the existing tracks' output stays
+      byte-identical.
+    - Write one command that runs both, with recv.py.
+    - Rewrite `docs/ops/adding-music.md` as that short path. Tempo and the cue map become optional: when a track has
+      no `Kit.ClubLife.Tempo` value, the analysis's own tempo is used, and Kit's assert allows that.
+    - The offline test checks every ECLIPSE list key against TrackData, from live Kit.
+18. **b1: the fallbacks.**
+    - ClubCues and the laser and halo paths take TrackCues when a track has no hand cue map.
+    - Any listed track without TrackData runs BASELINE on the default energy, with a single warning.
+    - Show it with a Play run on one track temporarily given no data.
+
+### Every other club effect (answers 14 to 16)
+
+19. **b2: the core generators**, from the catalogue rows and the archive's solver docs (`08-laser-solvers.md`,
+    `09-architectural-and-pixel-fields.md`, `10-atmosphere-and-special-effects.md`,
+    `11-composition-budgets-and-constraints.md`). Each family is a pure generator per scene row, deterministic in song
+    time:
+    - lasers: every laser look the sixteen scenes name, with the projector relationships (identical, mirrored,
+      counterphase, inverted, independent);
+    - architecture: every halo, corona and LED field the scenes name, as a sampled ring or strip field;
+    - atmosphere: the density presets (clear, velvet, veil, pressure, pulse clouds, residual, impact plume, fade
+      out) on the archive's scalar model;
+    - events: jets and confetti on the scene's permissions (selected peak, event peak), with no replay on seek (I06);
+    - one semantic event stream (phrase, section, scene, peak, energy) and the canonical beat, for the shake, DJs,
+      dancers and NPCs.
+
+    The aggregate flash guard keeps the whole room within `FlashMaxRate`. Colours use only the frozen palette's
+    existing ECLIPSE colours. Offline tests per family.
+20. **b1: the ECLIPSE wiring**, one family at a time behind its own Kit switch, each with a single writer:
+    - the lasers and the halo loop through RaveRig;
+    - the haze through RaveHaze;
+    - the jets and confetti through ClubBlasts;
+    - the strobes, wash, pars, LED walls, glass lines, door leak, VIP inlay and corona lights through ClubRig's
+      bus hook. These need ClubRig changes, so they go into the same MOONLIGHT build turn as the headDown hook,
+      released by the director with the full expected diff.
+    - the staff LIGHTS cues as scoped overrides;
+    - the shake (ClubShake), the DJs, the dancers and the club NPCs reading the shared beat and events.
+
+    One Play run on a new `playtest` once the families are in. The look round then covers the whole room per scene.
+    Merge to main only after the user's yes.
+
+### Maximum practical parallelization (the user, 2026-11-02)
+
+The user: "Implement under maximum practical parallelization". Two offline builders join (the b6 precedent, a
+builder with no test place). Each builder keeps its cap of five subagents. Play runs share the two test places, one
+Play at a time per place, booked through the director. MOONLIGHT writes stay serial. Each file has one owner:
+
+| Builder | Place | Items | Owns this brief |
+|---|---|---|---|
+| b1 | TestPlace | 13, 14, 16, 18, 20 (lights) | the adapter (`Eclipse*`), `RaveRig*`, `RaveShow`, `RaveHeadCues`, `RaveHaze`, `ClubBlasts*`, `ClubLights*`, `ClubCues`, ClubRig's hook and the build turn, the look round |
+| b2 | TestPlace2 | 15, 17 | the head scenes and `ScenePlan` in `Show/`, the logger and `track_analysis.py`, `docs/ops/adding-music.md` |
+| b3 | offline | 19 (core generators) | new `Show/` modules for lasers, architecture, atmosphere, events and the semantic stream |
+| b4 | offline | 20 (shake, DJs, dancers, NPCs) | `ClubShake`, `ShakeMath`, `ClubLife*`, `DanceBeats`, `DanceTempo`, `DanceBounce`, `DjGear*`, `DjPlan`, `B2B`, `CueClock` |
+
+Shared core types (`ShowTypes`, `ShowNames`) stay b2's: others ask b2 for changes.
+
 ## Rules for this brief
 
 - Palette and Lighting are frozen: ask the director before any colour change. Today's cone choices
   (`Kit.ClubLife` Cones `Aim = false`, `Mirror = false`) stay.
 - No deletes or renames of mapped files. To retire code, stop requiring it.
-- Never change `HttpEnabled` (only the user does, in TestPlace2); never load code over HTTP.
+- `HttpEnabled`: the playtest running the band logger in TestPlace2 may turn it on for that run and must turn it off
+  before its report (the user, 2026-11-02: "Permit the agent to turn on/off HTTP"). Nobody changes it anywhere
+  else, and nothing loads code over HTTP.
 - The code-quality gate holds; no gate tampering of any kind (CLAUDE.md).
 - No FPS or frame-time checks. Play only where it adds value, each run on a new `playtest` subagent. No captures
   unless the director asks.
 - b1 and b2 message each other as soon as a type, a constant or a finding changes the other's work.
-- Out of scope this session: lasers, halo, haze, jets and confetti, staff leases, DJ, dance and NPC subscribers to
-  the shared beat, and everything after the proposal's phase 1.
+- Out of scope this session: the stadium, telemetry, authoring-tool, second-engine and mood-model parts of the
+  proposal. Every ECLIPSE effect and beat consumer is in scope (answers 14 and 15).
