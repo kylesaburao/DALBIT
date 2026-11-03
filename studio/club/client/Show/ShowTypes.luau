@@ -1,0 +1,225 @@
+--!strict
+-- The show core's contract (brief 41 item 1): the record types every core module and every venue adapter shares, the
+-- moving-heads subset of the portable contract (docs/detail-notes/show-control/archive/docs/02-contracts-and-data.md).
+-- Types only: the module returns an empty frozen table. The names these records hold (families, capabilities, scenes,
+-- reasons and the rest) come from ShowNames, whose unions are re-exported here, so a caller needs only this module for
+-- types. No Roblox API, no Kit and no ECLIPSE names: an adapter builds these records from its own values.
+--
+-- Conventions, binding on every record:
+--   - the frame is right-handed with +Y up; a mount maps a local vector to world as v_world = R * v_local (Mat3);
+--   - in mount-local space the neutral optical direction is -Z; pan is positive toward +X, tilt positive upward, so
+--     d(pan, tilt) = (sin pan cos tilt, sin tilt, -cos pan cos tilt), and a world target P seen from a fixture at L
+--     has the local direction normalize(R^T (P - L));
+--   - angles are radians, rates rad/s, accelerations rad/s^2, jerk rad/s^3, times seconds of song time;
+--   - every length (positions, zone extents, pattern radii, targets) is in the manifest's one unit (Units); the core
+--     never assumes a unit is a metre;
+--   - every interval is [start, end), in seconds or in beats as its field names say;
+--   - beat numbers are musical coordinates: the knot beats[i] is beat firstBeat + i - 1, so a beat number (in
+--     downbeats, phrases, sections and cues) is never a Luau array position;
+--   - an unknown value is nil with a Reason beside it, never 0 (invariant I08); an explicit failure is an Outcome
+--     with a Reason (I12).
+-- ModuleScript at ReplicatedStorage.DalbitClub.Show.ShowTypes. Mirror of studio/club/client/Show/ShowTypes.luau.
+local ShowNames = require("./ShowNames")
+
+export type Family = ShowNames.Family
+export type Capability = ShowNames.Capability
+export type Topology = ShowNames.Topology
+export type SectionLabel = ShowNames.SectionLabel
+export type CurveName = ShowNames.CurveName
+export type SceneId = ShowNames.SceneId
+export type Recovery = ShowNames.Recovery
+export type LayerOp = ShowNames.LayerOp
+export type Reason = ShowNames.Reason
+
+-- a point or direction in the manifest's frame, or a linear RGB colour in [0, 1] per channel
+export type Vec3 = { x: number, y: number, z: number }
+
+-- a mount's rotation, row-major, in the order and meaning of the rotation part of a CFrame's GetComponents():
+-- v_world = R * v_local, and column 0 (r00, r10, r20) is the local +X axis in world. Valid when R^T R = I and
+-- det R = +1 within tolerance.
+export type Mat3 = {
+	r00: number,
+	r01: number,
+	r02: number,
+	r10: number,
+	r11: number,
+	r12: number,
+	r20: number,
+	r21: number,
+	r22: number,
+}
+
+-- the manifest's length unit: its name and how many metres one unit is
+export type Units = { name: string, metersPerUnit: number }
+
+-- a head's mechanical limits: ranges in radians, velocity in rad/s, acceleration in rad/s^2, jerk in rad/s^3 (nil:
+-- jerk is not constrained)
+export type Limits = {
+	panMin: number,
+	panMax: number,
+	tiltMin: number,
+	tiltMax: number,
+	velocity: number,
+	acceleration: number,
+	jerk: number?,
+}
+
+-- a head's rest pose, in radians
+export type RestPose = { pan: number, tilt: number }
+
+-- a fixture's logical topology coordinates, each in [0, 1): its place around a ring and along a path. Which side of
+-- a mirror plane a fixture is on comes from its position (the mirror pairing), not from a field.
+export type Coordinate = { ringPhase: number?, pathU: number? }
+
+-- one fixture of the manifest. id is stable for the manifest's life; bindingKey is what the adapter binds to a
+-- render handle. phase is the fixture's own phase offset in cycles. limits is required when capabilities hold Aim.
+export type Fixture = {
+	id: string,
+	family: Family,
+	zoneId: string,
+	bindingKey: string,
+	position: Vec3,
+	rotation: Mat3,
+	capabilities: { Capability },
+	tags: { string },
+	coordinate: Coordinate,
+	phase: number,
+	limits: Limits?,
+	rest: RestPose?,
+}
+
+-- a zone: its box (center and half extents) and topology, its parent zone, and the height above center its patterns
+-- aim at (nil: the center's height)
+export type Zone = {
+	id: string,
+	parentId: string?,
+	center: Vec3,
+	halfExtents: Vec3,
+	topology: Topology,
+	focusHeight: number?,
+}
+
+-- a venue's versioned manifest; a venue edit is a new revision
+export type Manifest = {
+	schemaVersion: number,
+	venueId: string,
+	revision: number,
+	units: Units,
+	fixtures: { Fixture },
+	zones: { Zone },
+}
+
+-- a track section in beats, [startBeat, endBeat); energy in [0, 1], nil with reason when unknown
+export type Section = {
+	startBeat: number,
+	endBeat: number,
+	label: SectionLabel,
+	energy: number?,
+	confidence: number,
+	reason: Reason?,
+}
+
+-- a span of song time in seconds, [startTime, endTime)
+export type TimeSpan = { startTime: number, endTime: number }
+
+-- a sampled curve: values[i] is at start + (i - 1) * hop seconds, in units; inside a gap the value is unknown
+export type Curve = {
+	hop: number,
+	start: number,
+	values: { number },
+	units: string,
+	gaps: { TimeSpan }?,
+}
+
+-- a track's band-energy curves, each named by ShowNames.Curve; an absent curve has its reason in TrackAnalysis.missing
+export type Curves = { rms: Curve?, bass: Curve?, mid: Curve?, high: Curve? }
+
+-- one track's analysis, keyed by the venue's asset key. beats are the beat knots' song times, strictly increasing,
+-- at least two, and the first knot is beat firstBeat. downbeats and phrases list beat numbers (bar starts and phrase
+-- starts). revision identifies this analysis (I09). confidence is nil with reason when unknown.
+export type TrackAnalysis = {
+	key: string,
+	revision: number,
+	duration: number,
+	beats: { number },
+	firstBeat: number,
+	downbeats: { number },
+	phrases: { number },
+	sections: { Section },
+	curves: Curves,
+	missing: { [CurveName]: Reason },
+	confidence: number?,
+	reason: Reason?,
+}
+
+-- one cue of a score: a scene over beats [startBeat, endBeat), with its variation index and stable variation key
+export type ScoreCue = {
+	id: string,
+	sceneId: SceneId,
+	startBeat: number,
+	endBeat: number,
+	variation: number,
+	variationKey: string,
+}
+
+-- a track's show score, fixed per track (I05) and identified by the analysis, venue, preset and compiler versions
+-- plus the seed (I09)
+export type ShowScore = {
+	trackKey: string,
+	seed: number,
+	analysisRevision: number,
+	venueRevision: number,
+	presetRevision: number,
+	compilerVersion: number,
+	cues: { ScoreCue },
+}
+
+-- the authoritative transport: song time = songAnchor + (serverTime - serverAnchor) * rate, or songAnchor while
+-- paused. A new epoch is a discontinuity (seek, restart, track change, loop); a revision within an epoch is
+-- continuous. discontinuity marks the snapshot that starts an epoch, so a seek is never inferred from a frame gap.
+export type TransportSnapshot = {
+	sessionId: string,
+	epoch: number,
+	revision: number,
+	serverAnchor: number,
+	songAnchor: number,
+	rate: number,
+	paused: boolean,
+	discontinuity: boolean,
+	trackKey: string,
+	showDigest: string,
+	venueRevision: number,
+}
+
+-- what the core asks of one fixture this frame. pan and tilt in radians (nil: no aim), intensity in [0, 1], color
+-- linear RGB (nil: the venue's own), beamWidth in radians. valid false carries the reason.
+export type FixtureIntent = {
+	fixtureId: string,
+	pan: number?,
+	tilt: number?,
+	intensity: number,
+	color: Vec3?,
+	beamWidth: number?,
+	valid: boolean,
+	reason: Reason?,
+}
+
+-- one fixture's light as the venue's own show computes it, injected by the adapter for the BASELINE scene: the core
+-- emits no aim in BASELINE (pan and tilt nil, the renderer keeps its own) and takes intensity and colour from here
+export type BaselineLight = { intensity: number, color: Vec3? }
+export type BaselineSource = (fixtureId: string, songTime: number, beat: number) -> BaselineLight
+
+-- a one-shot event at a song time: it fires on a forward crossing (previous, current] no later than maxLate seconds
+-- after time, and recovery says what a join or seek does with it
+export type ShowEvent = { id: string, time: number, maxLate: number, recovery: Recovery }
+
+-- the player's comfort caps: flashes per second at most, and reduced motion
+export type ComfortPolicy = { flashMaxRate: number, reduceMotion: boolean }
+
+-- one compositor layer on a scalar channel; layers apply in (priority, id) order
+export type Layer = { id: string, priority: number, op: LayerOp, value: number }
+
+-- a result that is either a value or an explicit failure with its reason
+export type Outcome<T> = { ok: true, value: T } | { ok: false, reason: Reason }
+
+return table.freeze({})
