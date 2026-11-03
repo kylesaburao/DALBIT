@@ -341,7 +341,9 @@ def _others(ctx):
         pads = [_plan_box(ctx, c["Pad"], c["Pad"]["Id"]) for c in comps]
         risers = [_plan_box(ctx, c["Riser"], c["Riser"]["Id"]) for c in comps]
     else:
-        pads = [_archive_box(ctx, o) for o in ctx.role("independent_foundation")]
+        # the archive stores a plinth's size (along y, along x) of its own frame: swapped to (w along x, d along y)
+        boxes = [_archive_box(ctx, o) for o in ctx.role("independent_foundation")]
+        pads = [dict(b, w=b["d"], d=b["w"]) for b in boxes]
         risers = _riser_fallback(ctx, pads)
     foot = (prod.get("Rig") or {}).get("Footings") or []
     footings = ([_plan_box(ctx, f, f["Id"]) for f in foot] if foot
