@@ -2686,7 +2686,9 @@ def st_clear(r, level, legs, room=WALK_ROOM):
 
 def st_sides():
     """Each sidewalk of the street furniture's model: (model, rect, curb side, width, corner cut at each end), the
-    block sides between their fillets and the edge strips (g_bands' sidewalks)."""
+    block sides between their fillets and the edge strips (g_bands' sidewalks). A site walk's side is cut only at a
+    built fillet (g_curbed_corner), so it runs to a node's box corner where no fillet stands (BVxEE's south kerb, the
+    service road's bends); a district block's at every node corner."""
     out = []
     for b in BLOCKS:
         r = b["rect"]
@@ -2699,7 +2701,8 @@ def st_sides():
                     cx, cy = (r[0] if k == 0 else r[2]), (r[1] if side == "S" else r[3])
                 else:
                     cx, cy = (r[0] if side == "W" else r[2]), (r[1] if k == 0 else r[3])
-                ends.append(FILLET if g_corner_kind(cx, cy) else 0)
+                cut = g_curbed_corner(r, cx, cy) if b.get("site") else g_corner_kind(cx, cy)
+                ends.append(FILLET if cut else 0)
             out.append(("Block_" + b["id"], r, side, sw, ends[0], ends[1]))
     for side, r in edge_strips().items():
         out.append(("Edge_" + side, r, dict(W="E", N="S", E="W", S="N")[side], EDGE_SIDEWALK, 0, 0))
