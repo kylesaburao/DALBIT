@@ -31,7 +31,7 @@ None set. Ask the user.
     build-turn request (expected diff from `git log b6f4d2de..main -- studio/build studio/context`), the look round.
   - b2 `a4686fa0135080192` (TestPlace2): 41-sc with all 16 scenes and answer 24 (26b20b92); transitions, MACHINE dim
     and head onsets running; then the full suite and gate, then the sha to b1. Held off main.
-  - b3 new `aaaeeb973843f1ab7` ramping up (read only) since the old b3 passed 400k; old b3 `aef29e7fed06db084` (TestPlace3) winding down, then its b3.md sha and the take-over: item 19 room generators done (b3-41 6a52caa0, DECISIONS 5b261b7a); now
+  - b3 `aaaeeb973843f1ab7` (TestPlace3; took over from the old b3 `aef29e7fed06db084`, b3.md on main at 53e39afd). Next: the b3-42-reg sound fix, the TestPlace2 move and the band-logging re-run (stopped in group 2 of 9). Earlier state: item 19 room generators done (b3-41 6a52caa0, DECISIONS 5b261b7a); now
     d2's liaison: FALL_Z, three lift banks, 18 stadium tracks (candidates to the user via the director), the stadium
     sound zone, and the STAFF panel's per-venue crowd and music rows.
   - b4 `ae630e7efd9202697` (TestPlace4): item 20 beat consumers green (b4-41-beat 0213d974); one Play run in
