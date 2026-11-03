@@ -1076,7 +1076,17 @@ do
 	Kit.Sound.Playlists.Hanmadang = keys(festival, Kit.Sound.Playlists.Eclipse)
 	stadiumHard = keys(hard, {})
 	Kit.Sound.Placed = {
-		Hanmadang = { sounds = { Kit.Sound.Playlists.Hanmadang[1] }, players = 1 },
+		-- the stadium's roll-off for its 18 emitters round the ring (the drum about 250 studs in radius, the floor to
+		-- about 223): linear like the Hall's Dj zone, the other room-filling music; near and far are set so the
+		-- floor's centre, about 230 from every emitter, hears each at about 0.4 and so the whole ring together, while
+		-- outside the drum only the nearest few still reach, fading out across the plaza (gone about 340 past the ring)
+		Hanmadang = {
+			sounds = { Kit.Sound.Playlists.Hanmadang[1] },
+			players = 1,
+			mode = LINEAR,
+			near = 60,
+			far = 340,
+		},
 	}
 end
 for zone, placed in Kit.Sound.Placed do
