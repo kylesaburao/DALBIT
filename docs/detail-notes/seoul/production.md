@@ -21,7 +21,7 @@ s3's contract for `SeoulPlan.Production` (written by `studio/context/seoul_produ
 
 ## Tables
 
-`Production = { Compounds, Rig, Fixtures, Sensors, Monitors, Sound, Spots, Detail, Finish }`, plus `client()` below.
+`Production = { Compounds, Rig, Fixtures, Sensors, Monitors, SoundPoints, Spots, Detail, Finish }`, plus `client()` below.
 
 ### Compounds (8, archive tower_index order 1..8)
 
@@ -78,10 +78,12 @@ segments (d2: the archive's lighting_reveal only, built by s2 as 10 segments; id
 `Sensors`: the 12 rig_sensor points (small units on the rig). `Monitors`: the 24 perimeter_monitor points (small units
 on short floor masts). Not show fixtures: built one for one, tagged non-show (d2).
 
-### Sound (the stadium zone's emitter points)
+### SoundPoints (the stadium zone's emitter points)
 
-`Sound.Emitters`: 18 `{ Id, Position, Yaw }`, one per hang (8 pylon arrays, 10 central PA hangs), at the hang's
-centre, facing its aim. The Kit.Sound.Zones row is drafted with the Kit entry (OPEN 11); the lists are b3's.
+`SoundPoints`: 18 `{ Name, Position, Yaw }`, one per hang, named by the hang (`Pylon01`..`Pylon08`, `Pa01`..`Pa10`), at
+the hang's centre, facing its aim. `SeoulProductionSound` builds one AudioPlayer (named after
+Kit.Sound.Placed.Hanmadang.sounds[1]) wired to an emitter at each point, the player tagged Kit.Sound.PlacedTag after its
+Kit.Sound.PlacedZoneAttribute is set; the roll-off comes from the Placed row (b3's). The lists are b3's.
 
 ### Spots (for b4's crowd and DJ consumers; b4's shape, 2026-11-02)
 
