@@ -2,7 +2,10 @@
 """Seoul 2100 (brief 42): the production section's checks, s3's.
 
 checks(ctx, tables) -> list of (passed, message): one for one against the archive, the fixture counts, the
-structure's rules (ring sag, ladder pitch, gates, the rig's clearances, the risers) and the spots.
+structure's rules (ring sag, ladder pitch, gates, the rig's clearances, the risers), the spots, and the part rows
+(read back through seoul_rows.reader: the per-model part cap, every archive object's id in Meta, the part total, the
+gates, every light, beam and emitter dark, the fixture models' names, every fixture touching its mount, the LED strip
+runs with their show attributes and domains, and the Tower white strips).
 Loaded by seoul_production.py (its checks(ctx, tables) calls this file's), which it loads by path in turn for the
 names it shares: the archive roles, the table names, the sentinels and the geometry helpers.
 """
@@ -13,13 +16,16 @@ from pathlib import Path
 
 SP = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production.py"), run_name="notmain")
 # the section's shared names
-(Role, PRODUCTION_ROLES, RIGGING_ROLES, EXPERIENCE_ROLES, FAMILY, FINISH, PALETTE, KIT_PALETTE_LUAU,
+(Role, PRODUCTION_ROLES, RIGGING_ROLES, EXPERIENCE_ROLES, FAMILY, FINISH, PALETTE, KIT, KIT_LUAU, KIT_PALETTE_LUAU,
  WASH_MOUNT_ID, ARRIVAL_AZIMUTH, SECTOR_COUNT, FIT_TOL, ANGLE_TOL, _tables, _stadium_value,
  _placeholders_in_use, _plinths, _unit, _local, _angle_gap) = (
     SP[k] for k in ("Role", "PRODUCTION_ROLES", "RIGGING_ROLES", "EXPERIENCE_ROLES", "FAMILY", "FINISH", "PALETTE",
-                    "KIT_PALETTE_LUAU", "WASH_MOUNT_ID", "ARRIVAL_AZIMUTH", "SECTOR_COUNT", "FIT_TOL",
-                    "ANGLE_TOL", "_tables", "_stadium_value", "_placeholders_in_use", "_plinths", "_unit", "_local",
-                    "_angle_gap"))
+                    "KIT", "KIT_LUAU", "KIT_PALETTE_LUAU", "WASH_MOUNT_ID", "ARRIVAL_AZIMUTH", "SECTOR_COUNT",
+                    "FIT_TOL", "ANGLE_TOL", "_tables", "_stadium_value", "_placeholders_in_use", "_plinths", "_unit",
+                    "_local", "_angle_gap"))
+AVATAR_H = SP["AVATAR_H"]
+RW = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_rows.py"), run_name="notmain")
+sr, fx, rig = RW["sr"], RW["fixtures"], RW["rig"]
 
 # Brief 42's acceptance counts (answers 22 and 24, the contract's Counts).
 FIXTURE_COUNTS = dict(Head=72, Laser=28, LedBar=24, Haze=8, Speaker=124, Wash=24, Reveal=10)
@@ -28,10 +34,14 @@ GROUP_COUNTS = dict(Head={"pylon": 24, "ring": 48}, Laser={"pylon": 16, "ring": 
 PYLON_COUNTS = dict(Columns=4, Horizontals=44, Diagonals=20, Stiles=2, Rungs=57, Platforms=2, Guards=2, Modules=8)
 TRUSS_COUNTS = dict(Chords=2, Verticals=10, Diagonals=9)
 PA_MODULES = 6
+GATE_COUNT = 8      # one working gate per compound
+MOUNT_TOL = 0.01    # studs: a fixture's mount part this close to its mount's surface touches it
+POINT_KIND = "point"  # an archive object's kind when it is a point (a spot or a small unit)
 SOUND_POINT_COUNT = 18
 # Fixture rows that name a member built elsewhere in the table (a haze cabinet, a speaker module): data references,
 # not a second part.
 REFERENCE_FAMILIES = ("Haze", "Speaker")
+COLUMN_STRIPS = 4   # Tower white strips per megacolumn: one on each corner
 
 
 
@@ -223,6 +233,265 @@ def _check_spots(ctx, prod):
     return out
 
 
+def _subtrees(models):
+    """{Models index: its top-level ancestor (parent 0)}, and {index: [children]}; a parent precedes its children."""
+    parent = sr.FIELDS[sr.KEY_MODELS].index("parent")
+    top, kids = {}, {}
+    for i, m in enumerate(models, 1):
+        p = m[parent]
+        top[i] = i if p == 0 else top[p]
+        kids.setdefault(p, []).append(i)
+    return top, kids
+
+
+def _under(kids, root):
+    out, todo = set(), [root]
+    while todo:
+        m = todo.pop()
+        out.add(m)
+        todo += kids.get(m, [])
+    return out
+
+
+def _check_parts(ctx, prod, t):
+    P = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
+    models, parts = t[sr.KEY_MODELS], t[sr.KEY_PARTS]
+    per_model = {}
+    for row in parts:
+        per_model[row[P["model"]]] = per_model.get(row[P["model"]], 0) + 1
+    worst = max(per_model.values())
+    out = [(worst <= RW["PART_CAP"], "rows: every model at or under %d parts (the most %d)" % (RW["PART_CAP"], worst))]
+    sources = {t[sr.KEY_META][row[P["meta"]] - 1][0] for row in parts if row[P["meta"]] > 0}
+    spots = {c["Id"] for c in prod["Spots"]["Counters"]}  # point objects that are spots, not geometry (dj_location)
+    roles = PRODUCTION_ROLES + RIGGING_ROLES + EXPERIENCE_ROLES
+    objs = [o for r in roles for o in ctx.role(r)]
+    as_spot = [o["id"] for o in objs if o["id"] not in sources and o["kind"] == POINT_KIND and o["id"] in spots]
+    missing = [o["id"] for o in objs if o["id"] not in sources and o["id"] not in as_spot]
+    out.append((not missing, "rows: every archive object of the %d roles (%d) carries its id in Meta, or as a spot in "
+                "Spots.Counters (%d point objects, not geometry)%s"
+                % (len(roles), len(objs), len(as_spot), ": missing " + ", ".join(missing[:5]) if missing else "")))
+    top, _ = _subtrees(models)
+    compounds = {RW["COMPOUND_NAME"] % c["Index"] for c in prod["Compounds"]}
+    groups = {}
+    for row in parts:
+        m = row[P["model"]]
+        name = models[top[m] - 1][0] if m > 0 else "section"
+        key = "Compounds" if name in compounds else name
+        groups[key] = groups.get(key, 0) + 1
+    total = ", ".join("%s %d" % kv for kv in groups.items())
+    out.append((True, "rows: %d Production parts (%s)" % (len(parts), total)))
+    return out
+
+
+def _check_dark(t):
+    out = []
+    gates = len(t[sr.KEY_GATES])
+    out.append((gates == GATE_COUNT, "rows: %d gates (expected %d)" % (gates, GATE_COUNT)))
+    for key in (sr.KEY_LIGHTS, sr.KEY_BEAMS, sr.KEY_EMITTERS):
+        on = sr.FIELDS[key].index("enabled")
+        lit = sum(1 for row in t[key] if row[on])
+        out.append((lit == 0, "rows: every one of %d %s disabled%s" % (len(t[key]), key, " (%d on)" % lit if lit
+                                                                         else "")))
+    return out
+
+
+def _fixture_models(prod, t):
+    """{fixture model name: Models index}: the models under the Rig's group models."""
+    _, kids = _subtrees(t[sr.KEY_MODELS])
+    rig = prod["Show"]["Rig"]
+    return {t[sr.KEY_MODELS][m - 1][0]: m for g in kids.get(rig, []) for m in kids.get(g, [])}, kids
+
+
+def _check_mounts(ctx, prod, t):
+    P = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
+    surfaces = RW["mount_surfaces"](prod, t, SP["fascia"](ctx))
+    by_name, kids = _fixture_models(prod, t)
+    skipped = prod["Names"]["Group"][fx.GROUP_SKIPPED]
+    strip = prod["Names"]["Family"][RW["STRIP_FAMILY"]]
+    built = [f for f in prod["Fixtures"] if f["Group"] != skipped]
+    want = sorted(f["BindingKey"] for f in built)
+    out = [(sorted(by_name) == want, "rows: the fixture models are the %d fixture rows' BindingKeys, one for one"
+            % len(want))]
+    built = [f for f in built if f["Family"] != strip]  # a strip lies on its ring's face: _check_strips reads it
+    family_key = {v: k for k, v in prod["Names"]["Family"].items()}
+    names = {part: name for part, name in t[sr.KEY_PART_NAMES]}
+    in_model = {}
+    for i, row in enumerate(t[sr.KEY_PARTS], 1):
+        in_model.setdefault(row[P["model"]], []).append(i)
+    worst, bad = {}, []
+    for f in built:
+        surface = surfaces[f["Mount"]]
+        role = fx.MOUNT_PART.get((family_key[f["Family"]], surface["Kind"]))
+        mine = [i for m in _under(kids, by_name.get(f["BindingKey"], -1)) for i in in_model.get(m, [])
+                if names.get(i) == role]
+        gap = max((fx.mount_gap(t[sr.KEY_PARTS][i - 1], surface) for i in mine), default=math.inf)
+        key = "%s %s" % (f["Group"], f["Family"])
+        worst[key] = max(worst.get(key, 0.0), gap)
+        if gap > MOUNT_TOL:
+            bad.append(f["Id"])
+    detail = ", ".join("%s %.4f" % kv for kv in sorted(worst.items()))
+    out.append((not bad, "rows: every fixture's mount part within %.2f of its mount (worst: %s)%s"
+                % (MOUNT_TOL, detail, ": " + ", ".join(bad[:5]) if bad else "")))
+    return out
+
+
+def _check_ring_clearance(prod, t):
+    """The ring fixtures' lowest part against the floor: far more than a standing avatar above it."""
+    P = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
+    by_name, kids = _fixture_models(prod, t)
+    ring = prod["Names"]["Group"]["Ring"]
+    keys = {f["BindingKey"] for f in prod["Fixtures"] if f["Group"] == ring}
+    models = {m for k in keys for m in _under(kids, by_name[k])}
+    low = min(c[2] for row in t[sr.KEY_PARTS] if row[P["model"]] in models for c in sr.corners(row))
+    clear = low - prod["Spots"]["Floor"]["Z"]
+    return [(clear > AVATAR_H, "rows: the ring fixtures' lowest part %.1f above the floor (a standing avatar %.1f)"
+             % (clear, AVATAR_H))]
+
+
+def _part_attrs(t):
+    """{Parts index: {attribute name: value}} from the decoded PartAttrs."""
+    out = {}
+    for part, name, value in t[sr.KEY_PART_ATTRS]:
+        out.setdefault(part, {})[name] = value
+    return out
+
+
+def _check_strip_runs(prod, t):
+    """The LED strip runs: one per ring per sector, and each run's id a domain, a Fixtures row and a Show.Runs entry
+    whose model is named by that row's BindingKey."""
+    strip = prod["Names"]["Family"][RW["STRIP_FAMILY"]]
+    rows = {f["Id"]: f for f in prod["Fixtures"] if f["Family"] == strip}
+    rings = len(prod["Rig"]["Rings"])
+    per_sector = [sum(1 for f in rows.values() if f["Sector"] == n) for n in range(1, SECTOR_COUNT + 1)]
+    out = [(len(rows) == rings * SECTOR_COUNT and per_sector == [rings] * SECTOR_COUNT,
+            "rows: %d LED strip runs, per sector %s (expected %d, %d per sector)"
+            % (len(rows), per_sector, rings * SECTOR_COUNT, rings))]
+    domains = [d["id"] for d in prod["ArchDomains"]]
+    runs = prod["Show"]["Runs"]
+    named = all(r["Run"] in rows and t[sr.KEY_MODELS][r["Model"] - 1][0] == rows[r["Run"]]["BindingKey"]
+                for r in runs)
+    same = sorted(domains) == sorted(rows) == sorted(r["Run"] for r in runs) and len(set(domains)) == len(domains)
+    out.append((same and named, "rows: every one of %d domain ids is a Fixtures row and a Show.Runs entry, each run "
+                "model named by its row's BindingKey" % len(domains)))
+    return out
+
+
+def _check_strip_parts(prod, t):
+    """Every LED strip part carries its run's domain and a sample, 1..sampleCount with no gaps, and meets its ring."""
+    P = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
+    attrs = _part_attrs(t)
+    domains = {d["id"]: d for d in prod["ArchDomains"]}
+    mounts = {f["Id"]: f["Mount"] for f in prod["Fixtures"]}
+    meta = t[sr.KEY_META]
+    ring_parts = {}
+    for i, row in enumerate(t[sr.KEY_PARTS], 1):
+        if row[P["meta"]] > 0:
+            ring_parts.setdefault(meta[row[P["meta"]] - 1][0], []).append(i)
+    count, bad, worst = 0, [], 0.0
+    for run in prod["Show"]["Runs"]:
+        mine = [i for i, row in enumerate(t[sr.KEY_PARTS], 1) if row[P["model"]] == run["Model"]]
+        count += len(mine)
+        marks = [attrs.get(i, {}) for i in mine]
+        samples = sorted(m.get(sr.ATTR_SHOW_SAMPLE, 0) for m in marks)
+        if (any(m.get(sr.ATTR_SHOW_DOMAIN) != run["Run"] for m in marks)
+                or samples != list(range(1, domains[run["Run"]]["sampleCount"] + 1))):
+            bad.append(run["Run"])
+        ring = [sr.corners(t[sr.KEY_PARTS][j - 1]) for j in ring_parts[mounts[run["Run"]]]]
+        for i in mine:
+            gap = min(fx.mount_gap(t[sr.KEY_PARTS][i - 1], {"Kind": fx.MOUNT_BOX, "Corners": c}) for c in ring)
+            worst = max(worst, gap)
+    return [(not bad, "rows: every one of %d LED strip parts carries %s and %s, samples 1..sampleCount with no gaps%s"
+             % (count, sr.ATTR_SHOW_DOMAIN, sr.ATTR_SHOW_SAMPLE, ": " + ", ".join(bad[:5]) if bad else "")),
+            (worst <= MOUNT_TOL, "rows: every LED strip part meets its ring within %.2f (worst %.4f)"
+             % (MOUNT_TOL, worst))]
+
+
+def _check_tower_white(prod, t):
+    """The Tower white strips: COLUMN_STRIPS on every megacolumn, and a run under every ring piece (the pieces found by
+    each run's centre angle about the ring's centre)."""
+    P = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
+    white = FINISH[rig.FINISH_LIT]
+    meta = t[sr.KEY_META]
+    by_source = {}
+    for row in t[sr.KEY_PARTS]:
+        if row[P["finish"]] == white and row[P["meta"]] > 0:
+            by_source.setdefault(meta[row[P["meta"]] - 1][0], []).append(row)
+    rig_table = prod["Rig"]
+    columns = [len(by_source.get(c["Id"], [])) for c in rig_table["Columns"]]
+    rings = []
+    for r in rig_table["Rings"]:
+        runs = by_source.get(r["Id"], [])
+        step = 360 / r["Segments"]
+        pieces = {math.floor(((math.degrees(math.atan2(row[P["cy"]] - r["Centre"][1], row[P["cx"]] - r["Centre"][0]))
+                               - rig.RING_PHASE) % 360) / step) for row in runs}
+        rings.append((len(runs), len(pieces), r["Segments"]))
+    total = sum(len(v) for v in by_source.values())
+    return [(columns == [COLUMN_STRIPS] * len(columns), "rows: Tower white strips on every megacolumn: %s (expected %d "
+             "each)" % (columns, COLUMN_STRIPS)),
+            (all(n == want for _, n, want in rings), "rows: Tower white under every ring piece, broken round its "
+             "mounts: %s" % ", ".join("%d runs under %d of %d pieces" % r for r in rings)),
+            (total == sum(columns) + sum(n for n, _, _ in rings), "rows: %d Tower white strips, all on the columns "
+             "and rings" % total)]
+
+
+def _check_strips_clear(prod, t):
+    """No Tower white or LED strip part touches or overlaps a fixture part (every part under the Rig and Sensors models
+    but the strips)."""
+    P = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
+    _, kids = _subtrees(t[sr.KEY_MODELS])
+    rig_model = prod["Show"]["Rig"]
+    runs = {r["Model"] for r in prod["Show"]["Runs"]}
+    sensors = [m for m in kids.get(0, []) if t[sr.KEY_MODELS][m - 1][0] == fx.SENSORS_MODEL]
+    fixture_models = (_under(kids, rig_model) | {m for s in sensors for m in _under(kids, s)}) - runs
+    white, led = FINISH[rig.FINISH_LIT], FINISH[RW["strips"].FINISH_LED]
+    strips, fixtures = [], []
+    for row in t[sr.KEY_PARTS]:
+        if row[P["model"]] in runs or (row[P["finish"]] == white and row[P["model"]] not in fixture_models):
+            strips.append(row)
+        elif row[P["model"]] in fixture_models:
+            fixtures.append(row)
+    boxes = [(_aabb(sr.corners(row)), row) for row in fixtures]
+    hits = 0
+    for row in strips:
+        box = _aabb(sr.corners(row))
+        near = [c for b, c in boxes if all(b[0][i] <= box[1][i] and box[0][i] <= b[1][i] for i in range(3))]
+        if any(fx.mount_gap(row, {"Kind": fx.MOUNT_BOX, "Corners": sr.corners(c)}) <= 0 for c in near):
+            hits += 1
+    count = (sum(1 for r in strips if r[P["finish"]] == white), sum(1 for r in strips if r[P["finish"]] == led))
+    return [(hits == 0, "rows: no Tower white (%d) or LED strip (%d) part touches or overlaps any of %d fixture parts%s"
+             % (count + (len(fixtures),) + (": %d do" % hits if hits else "",)))]
+
+
+def _aabb(points):
+    return tuple(min(p[i] for p in points) for i in range(3)), tuple(max(p[i] for p in points) for i in range(3))
+
+
+def _check_rows(ctx, prod):
+    t = sr.reader(prod).decoded()
+    return (_check_parts(ctx, prod, t) + _check_dark(t) + _check_mounts(ctx, prod, t)
+            + _check_ring_clearance(prod, t) + _check_strip_runs(prod, t) + _check_strip_parts(prod, t)
+            + _check_tower_white(prod, t) + _check_strips_clear(prod, t))
+
+
+def _kit_finishes():
+    """{(table, entry)}: every Kit.<table>.Finish entry Kit.luau assigns, read as text (Python can't require Kit)."""
+    out = set()
+    for table, body in re.findall(r"^Kit\.(\w+) = \{\n\tFinish = \{\n(.*?)\n\t\},", KIT_LUAU.read_text(),
+                                  re.M | re.S):
+        out |= {(table, entry) for entry in re.findall(r"^\t\t(\w+) = ", body, re.M)}
+    return out
+
+
+def _finish_known(v, palette, kit):
+    """A finish value names a Kit.Palette entry (PALETTE) or a Kit table's Finish entry (KIT)."""
+    if v.startswith(PALETTE):
+        return v[len(PALETTE):] in palette
+    if v.startswith(KIT):
+        table, _, entry = v[len(KIT):].partition(sr.FINISH_KIT_SEP)
+        return (table, entry) in kit
+    return False
+
+
 def checks(ctx, tables):
     prod = _tables(tables)
     out = []
@@ -230,12 +499,15 @@ def checks(ctx, tables):
     out += _check_fixtures(ctx, prod)
     out += _check_structure(ctx, prod)
     out += _check_spots(ctx, prod)
+    out += _check_rows(ctx, prod)
     missing = sorted({o["material"] for r in PRODUCTION_ROLES + RIGGING_ROLES + EXPERIENCE_ROLES
                       for o in ctx.role(r)} - set(FINISH))
     out.append((not missing, "every archive material has a finish%s" % (": " + ", ".join(missing) if missing else "")))
     palette = set(re.findall(r"^\t([A-Za-z]+) = \{", KIT_PALETTE_LUAU.read_text(), re.M))
-    unknown = sorted(v for v in FINISH.values() if not (v.startswith(PALETTE) and v[len(PALETTE):] in palette))
-    out.append((not unknown, "every finish is a Kit.Palette entry%s" % (": " + ", ".join(unknown) if unknown else "")))
+    kit = _kit_finishes()
+    unknown = sorted(v for v in FINISH.values() if not _finish_known(v, palette, kit))
+    out.append((not unknown, "every finish is a Kit.Palette entry or a Kit table's Finish entry%s"
+                % (": " + ", ".join(unknown) if unknown else "")))
     held = _placeholders_in_use(ctx)
     out.append((True, "stadium values: %d placeholders until s2's Stadium table%s"
                 % (len(held), " (" + ", ".join(held) + ")" if held else "")))
