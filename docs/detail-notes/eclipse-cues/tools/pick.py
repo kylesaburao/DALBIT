@@ -3,11 +3,12 @@
 Run from the repo root:
     python3 docs/detail-notes/eclipse-cues/tools/pick.py docs/detail-notes/eclipse-cues/<key>.csv \
         [--title "Store name"] [--length <TimeLength>]
-Input: a log written by log_tracks.client.luau (columns t, rms, peak, wall; t is the player's TimePosition). The key is
-the CSV's file name. --title and --length (the AudioPlayer's TimeLength, which the logger prints) fill the section's
-second line. Output (stdout): the track's cues.md section: its heading, the "All" and "High confidence only (no
-builds)" strings and the table. Paste it into cues.md, then check every row by the timeline views and the ear check
-before its high string goes into Kit (docs/ops/adding-music.md).
+Input: a log written by log_tracks.client.luau, read by its header's column names: t (the player's TimePosition) and
+rms are used, the rest (peak, wall, and in the band logs bass, mid and high) are not. The key is the CSV's file name.
+--title and --length (the AudioPlayer's TimeLength, which the logger prints) fill the section's second line. Output
+(stdout): the track's cues.md section: its heading, the "All" and "High confidence only (no builds)" strings and the
+table. Paste it into cues.md, then check every row by the timeline views and the ear check before its high string goes
+into Kit (docs/ops/adding-music.md).
 
 The method is cues.md's "How it was measured" and "Kinds and confidence": the levels binned to BIN seconds; a step
 where the median peak-hold over a window WIN after the point differs by STEP or more from the window before; a drop
