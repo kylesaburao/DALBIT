@@ -14,7 +14,7 @@
 -- The music player's Track attribute (the playing Kit.Sound.Assets key) is the sound system's SoundNames.Attr.Track
 -- (ReplicatedStorage.DalbitSound.SoundNames), which the runner requires itself: that folder is a runtime path no
 -- offline test reaches, so this table doesn't re-export it.
--- Test: studio/club/tests/show/venuenames.luau.
+-- Tests: studio/club/tests/show/venuenames.luau and venues.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.VenueNames. Mirror of studio/club/client/VenueNames.luau.
 local EclipseShowNames = require("./EclipseShowNames")
 local RaveRigNames = require("./RaveRigNames")

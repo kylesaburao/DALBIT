@@ -9,7 +9,8 @@
 --                          -- RbxCharacterSounds name, which an NPC's own copies) and an NPC's RunningEmitter
 --   SoundNames.Class.<c>   -- Roblox class names the scripts find children by (FindFirstChildOfClass) or check (IsA)
 --   SoundNames.Attr.<a>    -- attributes: a playlist player's (Track, TrackStart, NextStart, PausedAt, NextAsset, and
---                          -- Zone: its Kit.Sound.Playlists zone, set with the tag),
+--                          -- Zone: its Kit.Sound.Playlists zone, set with the tag; a placed player's
+--                          -- Kit.Sound.PlacedZoneAttribute is this name too),
 --                          -- SoundSync's (Tag, Tolerance), SoundSync.Footsteps' (Interval, Probe, NpcTag, the Npc
 --                          -- values), a footstep group's (Volume, Speed) and a footstep sound's own volume and speed
 --                          -- as Footsteps first saw them (OwnVolume, OwnSpeed; set on this client only)

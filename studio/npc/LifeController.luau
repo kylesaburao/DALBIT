@@ -215,7 +215,13 @@ local function pass()
 	end
 	local e = Population.eventArrival(
 		S.pop,
-		{ event = S.eventOn, extras = extras, vipExtras = vipExtras, canSeat = canSeat },
+		-- the pit's event dancers are ECLIPSE's crowd runner's while it is on: counted as all in, so none come
+		{
+			event = S.eventOn,
+			extras = if C.ClubExtrasRunner then C.EventDancers else extras,
+			vipExtras = vipExtras,
+			canSeat = canSeat,
+		},
 		now,
 		C,
 		S.rng

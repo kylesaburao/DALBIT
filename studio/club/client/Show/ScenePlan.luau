@@ -15,15 +15,22 @@
 --     so every beat of the track has exactly one cue:
 --       - one cue per phrase: phrase k is [phrases[k], phrases[k + 1]) in beats, the last ending at the last knot,
 --         each clipped to the track; a phrase that ends at or before its start (after clipping) has no cue. The last
---         phrase cue so always ends at the last knot (a phrase past it is empty and its predecessor is clipped there);
+--         phrase cue so always ends at the last knot (a phrase past it is empty and its predecessor is clipped there).
+--         A last span shorter than TAIL_SHARE of the phrase length (phrases[n] - phrases[n - 1]) joins the span before
+--         it, so the score never ends in a short fragment (the last phrase, FINALE's, takes the tail);
 --       - a BASELINE cue over [first knot, the first phrase cue's start) when the first phrase starts after the first
 --         knot; with no phrase cue (a failure below) one BASELINE cue covers the whole track;
---       - a cue's index keys its id (KeyedRandom.fromInt) and variation: phrase cues 1 to n and the leading cue
---         LEAD_INDEX, so adding it moves no phrase cue's id or variation;
+--       - a phrase whose pick has ignitionBeats (SceneRules) is two cues: IGNITION over its first ignitionBeats beats,
+--         keyed ignitionIndex(k), then its scene over the rest, keyed k;
+--       - a cue's index keys its id (KeyedRandom.fromInt) and variation: phrase cues 1 to n, the leading cue
+--         LEAD_INDEX and phrase k's IGNITION cue ignitionIndex(k) = FORCED_INDEX - k (from FORCED_INDEX - 1 down), so
+--         adding the lead or an IGNITION cue moves no other cue's id or variation;
 --   - a phrase's features: energy the Energy mean over the phrase's song time (unknown is 0, calm, I08); fluidity
 --     absent, so the planner reads its default;
 --   - the scenes: config.scenes with a config.fits entry. One scene binds every cue to it with no plan; two or more
---     run planScenes with config.planner (REFERENCE_POLICY when nil);
+--     run the scene rule (SceneRules.plan, the scene before the first phrase BASELINE when the lead cue plays, the
+--     scorer sceneScore over config.fits), and its reasons become ShowScore.notes: one per downgraded phrase cue, by
+--     its id, and the plan's own with cueId nil. config.planner (REFERENCE_POLICY when nil) gives presetRevision;
 --   - each cue's variation: variation is KeyedRandom.hash of (seed, track key, cue index, scene id), variationKey its
 --     8-digit hex text, so a scene's choices key on the cue alone;
 --   - a failure (no phrases: Unknown; phrases not finite and increasing, an empty scene list or a scene without a fit:
@@ -32,21 +39,28 @@
 --
 -- API:
 --   ScenePlan.START, ScenePlan.FEATURE_DEFAULT, ScenePlan.REFERENCE_POLICY, ScenePlan.COMPILER_VERSION,
---   ScenePlan.LEAD_INDEX
+--   ScenePlan.LEAD_INDEX, ScenePlan.FORCED_INDEX
+--   ScenePlan.ignitionIndex(k) -> number                   the index keying phrase k's IGNITION cue
+--   ScenePlan.TAIL_SHARE, ScenePlan.phraseSpans(phrases, firstBeat, lastBeat) -> { { number } }?
+--       the phrase cues' [start, end) spans, above; nil when the phrases are not finite and strictly increasing
 --   ScenePlan.sceneScore(scene, feature) -> number
 --   ScenePlan.planScenes(features, scenes, policy) -> Outcome<PlanResult>
 --       InvalidInput for no scenes, duplicate scene ids, rareBudget < 0, maxRepeat < 1, a negative
 --       repetitionPenalty or a non-forbidden transition cost that is negative or non-finite; Infeasible when no
 --       sequence fits (the reference's ValueError, so the caller applies its fallback)
 --   ScenePlan.compile(config, map, energy) -> ShowScore      frozen; never fails (failures fall back, above)
+--   ScenePlan.forcedCue(config, scene, map) -> ScoreCue      scene over the whole track, [first knot, last knot), keyed
+--                                                            as a cue of index FORCED_INDEX (ShowCompile.forced, for
+--                                                            ShowCore's evaluateForced); never part of a score
 -- Compile time only: it allocates freely. Pure: no Roblox API, no Kit; requires ShowTypes, ShowNames, BeatMap,
--- Energy, KeyedRandom and Vec. ModuleScript at ReplicatedStorage.DalbitClub.Show.ScenePlan. Mirror of
+-- Energy, KeyedRandom, SceneRules and Vec. ModuleScript at ReplicatedStorage.DalbitClub.Show.ScenePlan. Mirror of
 -- studio/club/client/Show/ScenePlan.luau.
 local ShowTypes = require("./ShowTypes")
 local ShowNames = require("./ShowNames")
 local BeatMap = require("./BeatMap")
 local Energy = require("./Energy")
 local KeyedRandom = require("./KeyedRandom")
+local SceneRules = require("./SceneRules")
 local Vec = require("./Vec")
 
 type ShowConfig = ShowTypes.ShowConfig
@@ -58,6 +72,8 @@ type PlannerParams = ShowTypes.PlannerParams
 type Outcome<T> = ShowTypes.Outcome<T>
 type BeatMap = BeatMap.BeatMap
 type EnergyTrack = Energy.EnergyTrack
+type Pick = SceneRules.Pick
+type ScoreNote = ShowTypes.ScoreNote
 
 -- a scene the planner may pick: its id and its fit (ShowTypes.SceneFit)
 export type PlanScene = { id: string, energy: number, fluidity: number, rare: boolean }
@@ -93,9 +109,17 @@ ScenePlan.REFERENCE_POLICY = table.freeze({
 	presetRevision = 0,
 }) :: PlannerParams
 -- this compiler's version, recorded in every score (I09)
-ScenePlan.COMPILER_VERSION = 2
+ScenePlan.COMPILER_VERSION = 3
 -- the index that keys the leading BASELINE cue's id and variation, below every phrase cue's
 ScenePlan.LEAD_INDEX = 0
+-- the index that keys a forced cue's id and variation (forcedCue), below the leading cue's
+ScenePlan.FORCED_INDEX = -1
+-- a trailing span shorter than this share of the phrase length (the last two phrase starts' step) joins the span before
+ScenePlan.TAIL_SHARE = 0.5
+
+function ScenePlan.ignitionIndex(k: number): number
+	return ScenePlan.FORCED_INDEX - k
+end
 
 -- sceneScore's weight on the energy term
 local ENERGY_WEIGHT = 2
@@ -235,9 +259,7 @@ function ScenePlan.planScenes(features: { PlanFeature }, scenes: { PlanScene }, 
 	return { ok = true, value = { path = best.path, score = best.score } }
 end
 
--- the phrases' [start, end) spans in beats, clipped to [firstBeat, lastBeat]; nil when the phrases are not finite and
--- strictly increasing
-local function phraseSpans(phrases: { number }, firstBeat: number, lastBeat: number): { { number } }?
+function ScenePlan.phraseSpans(phrases: { number }, firstBeat: number, lastBeat: number): { { number } }?
 	local spans: { { number } } = {}
 	for k, start in phrases do
 		if not Vec.finite(start) or (k > 1 and start <= phrases[k - 1]) then
@@ -247,6 +269,14 @@ local function phraseSpans(phrases: { number }, firstBeat: number, lastBeat: num
 		local from = math.max(start, firstBeat)
 		if finish > from then
 			table.insert(spans, { from, finish })
+		end
+	end
+	local n = #spans
+	if n >= 2 and #phrases >= 2 then
+		local tail, length = spans[n], phrases[#phrases] - phrases[#phrases - 1]
+		if tail[2] - tail[1] < ScenePlan.TAIL_SHARE * length then
+			spans[n - 1] = { spans[n - 1][1], tail[2] }
+			spans[n] = nil
 		end
 	end
 	return spans
@@ -269,48 +299,40 @@ local function planScenesOf(config: ShowConfig): { PlanScene }?
 	return out
 end
 
--- the scene of each span, or the reason the plan failed
+-- each span's pick and the plan's own reason, or nil and the reason the plan failed
 local function choose(
 	config: ShowConfig,
 	spans: { { number } },
 	map: BeatMap,
 	energy: EnergyTrack
-): ({ string }?, Reason?)
+): ({ Pick }?, Reason?)
 	local scenes = planScenesOf(config)
 	if scenes == nil then
 		return nil, REASON.InvalidInput
 	end
 	if #scenes == 1 then
-		local path: { string } = table.create(#spans, scenes[1].id)
-		return path, nil
+		local picks: { Pick } = {}
+		for k in spans do
+			picks[k] = { scene = config.scenes[1], ignitionBeats = nil, reason = nil }
+		end
+		return picks, nil
 	end
-	local features: { PlanFeature } = {}
+	local energies: { number } = {}
 	for _, span in spans do
 		local t0, t1 = BeatMap.timeAt(map, span[1]), BeatMap.timeAt(map, span[2])
-		local e = if t0 ~= nil and t1 ~= nil then Energy.mean(energy, t0, t1) else 0
-		table.insert(features, { energy = e })
+		table.insert(energies, if t0 ~= nil and t1 ~= nil then Energy.mean(energy, t0, t1) else 0)
 	end
-	local policy = if config.planner ~= nil then config.planner else ScenePlan.REFERENCE_POLICY
-	local planned = ScenePlan.planScenes(features, scenes, {
-		rareBudget = policy.rareBudget,
-		maxRepeat = policy.maxRepeat,
-		repetitionPenalty = policy.repetitionPenalty,
-		transitions = {},
-	})
-	if not planned.ok then
-		return nil, planned.reason
-	end
-	return planned.value.path, nil
-end
-
--- a scene id the config's scenes name, so the cue's type holds a SceneId
-local function sceneOf(config: ShowConfig, id: string): SceneId
-	for _, scene: SceneId in config.scenes do
-		if scene == id then
-			return scene
+	local function scorer(scene: SceneId, e: number, f: number?): number
+		local fit = config.fits[scene]
+		if fit == nil then
+			return SceneRules.NO_FIT_SCORE
 		end
+		local planned: PlanScene = { id = scene, energy = fit.energy, fluidity = fit.fluidity, rare = fit.rare }
+		return ScenePlan.sceneScore(planned, { energy = e, fluidity = f })
 	end
-	return ShowNames.SceneId.Baseline
+	local previous: SceneId? = if spans[1][1] > map.firstBeat then ShowNames.SceneId.Baseline else nil
+	local plan = SceneRules.plan(config, spans, energies, previous, scorer, map)
+	return plan.picks, plan.reason
 end
 
 local function cue(config: ShowConfig, index: number, scene: SceneId, span: { number }): ScoreCue
@@ -330,17 +352,27 @@ local function cue(config: ShowConfig, index: number, scene: SceneId, span: { nu
 	})
 end
 
+function ScenePlan.forcedCue(config: ShowConfig, scene: SceneId, map: BeatMap): ScoreCue
+	return cue(config, ScenePlan.FORCED_INDEX, scene, { map.firstBeat, map.firstBeat + #map.times - 1 })
+end
+
 function ScenePlan.compile(config: ShowConfig, map: BeatMap, energy: EnergyTrack): ShowScore
 	local analysis = config.analysis
 	local firstBeat, lastBeat = map.firstBeat, map.firstBeat + #map.times - 1
-	local spans = phraseSpans(analysis.phrases, firstBeat, lastBeat)
-	local path: { string }?, reason: Reason? = nil, nil
+	local spans = ScenePlan.phraseSpans(analysis.phrases, firstBeat, lastBeat)
+	local picks: { Pick }?, reason: Reason? = nil, nil
 	if spans == nil then
 		reason = REASON.InvalidInput
 	elseif #spans == 0 then
 		reason = REASON.Unknown
 	else
-		path, reason = choose(config, spans, map, energy)
+		picks, reason = choose(config, spans, map, energy)
+	end
+	-- a plan's own reason is a note; a failure's is the fallback
+	local notes: { ScoreNote } = {}
+	if picks ~= nil and reason ~= nil then
+		table.insert(notes, table.freeze({ cueId = nil, reason = reason }))
+		reason = nil
 	end
 	local cues: { ScoreCue } = {}
 	local bound: { { number } } = if spans ~= nil then spans else {}
@@ -349,8 +381,18 @@ function ScenePlan.compile(config: ShowConfig, map: BeatMap, energy: EnergyTrack
 		table.insert(cues, cue(config, ScenePlan.LEAD_INDEX, ShowNames.SceneId.Baseline, { firstBeat, head }))
 	end
 	for index, span in bound do
-		local scene: SceneId = if path ~= nil then sceneOf(config, path[index]) else ShowNames.SceneId.Baseline
-		table.insert(cues, cue(config, index, scene, span))
+		local pick = if picks ~= nil then picks[index] else nil
+		local scene: SceneId = if pick ~= nil then pick.scene else ShowNames.SceneId.Baseline
+		local from = span[1]
+		if pick ~= nil and pick.ignitionBeats ~= nil then
+			from += pick.ignitionBeats
+			local ignition = { span[1], from }
+			table.insert(cues, cue(config, ScenePlan.ignitionIndex(index), ShowNames.SceneId.Ignition, ignition))
+		end
+		table.insert(cues, cue(config, index, scene, { from, span[2] }))
+		if pick ~= nil and pick.reason ~= nil then
+			table.insert(notes, table.freeze({ cueId = KeyedRandom.fromInt(index), reason = pick.reason }))
+		end
 	end
 	local policy = if config.planner ~= nil then config.planner else ScenePlan.REFERENCE_POLICY
 	return table.freeze({
@@ -362,6 +404,7 @@ function ScenePlan.compile(config: ShowConfig, map: BeatMap, energy: EnergyTrack
 		compilerVersion = ScenePlan.COMPILER_VERSION,
 		cues = table.freeze(cues),
 		fallback = reason,
+		notes = table.freeze(notes),
 	})
 end
 

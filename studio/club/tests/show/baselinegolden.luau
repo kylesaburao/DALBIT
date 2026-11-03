@@ -16,7 +16,13 @@
 --      inside the cone and in the blends the renderer's caps limit the motion, so the worst ratios there are printed
 --      as diagnostics, not asserted;
 --   3. VIP alternation: ledge for the first half of each VipPeriod, pit for the rest, the blend continuous;
---   4. determinism: the same time gives the same intent in any evaluation order.
+--   4. the reach bound (scan.reach = HEAD_RANGE, the Range ClubRig's floor approach uses, which b1 passes as
+--      Kit.ClubLife.Show.Throw): a target past reach lands on the floor exactly reach from the head in the same plan
+--      direction, as ClubRig's floor approach puts it; a target inside reach gets the unbounded pose exactly; over the
+--      sweep every beam is at most reach long and the bound never raises a joint rate on these mounts; at b1's times
+--      (EclipseHardstyle 12.0-12.3, 75.0-75.2, 106.6-106.8 s, EclipseDarkMatter 180.1-180.3 s) Head_2's unbounded beam
+--      passes reach and every beam of Head_2 and Head_4 is within it at every energy;
+--   5. determinism: the same time gives the same intent in any evaluation order, with and without the reach bound.
 -- The heads mirror b1's EclipseManifest (b1-41:studio/club/client/EclipseManifest.luau): tilt axis origin, plan-yaw
 -- mount, rest straight down, phase (n - 1) / 12, tilt from straight down to HEAD_TILT_MAX, pan PanHalfTurns half turns
 -- each way, rate caps the moments' (HEAD speeds times MomentSpeed).
@@ -162,11 +168,22 @@ local SCAN: ScanParams = {
 	speedScale = SPEED_SCALE,
 }
 local SWEEP_END = SWEEP_PERIODS * SCAN.period * SCAN.ratio
+-- the same scan with the reach bound at today's HeadRange
+local SCAN_REACH: ScanParams = table.clone(SCAN)
+SCAN_REACH.reach = K.HEAD_RANGE
+-- a bounded beam is reach long to this much (doubles through Aim's inverse and back)
+local REACH_TOLERANCE = 1e-9
+-- b1's times (seconds) where Head_2's beam met the floor past Throw (Head_4's, its mirror, is bounded at other times of
+-- the sweep), the heads checked there, and the energies sampled (the track's own energy is not offline, so every
+-- energy in [0, 1] at this step is checked)
+local B1_WINDOWS = { { 12.0, 12.3 }, { 75.0, 75.2 }, { 106.6, 106.8 }, { 180.1, 180.3 } }
+local B1_HEADS = { 2, 4 }
+local B1_ENERGY_STEP = 0.1
 
-local function prepareAll(lim: Limits): { ScanFixture }
+local function prepareAll(lim: Limits, scan: ScanParams?): { ScanFixture }
 	local out = {}
 	for _, h in Eclipse.heads do
-		table.insert(out, BaselineScan.prepare(fixtureOf(h, lim), REST, SCAN, ZONES))
+		table.insert(out, BaselineScan.prepare(fixtureOf(h, lim), REST, if scan ~= nil then scan else SCAN, ZONES))
 	end
 	return out
 end
@@ -537,37 +554,227 @@ test("VIP heads scan the ledge for the first half of each VipPeriod, the pit for
 	assert(worstOff <= LENGTH_TOLERANCE, "the beam passes through the contract's target")
 end)
 
--- ---------------------------------------------------------------- 4. determinism
+-- ---------------------------------------------------------------- 4. the reach bound
+
+-- ClubRig's floor approach, written out apart from BaselineScan: a target farther than range comes in along the floor
+-- to sqrt(range^2 - dy^2) from the point under the head
+local function clubRigApproach(origin: Vec3, target: Vec3, range: number): Vec3
+	local r = Vec.sub(target, origin)
+	local flat = math.sqrt(r.x * r.x + r.z * r.z)
+	local reachFlat = math.sqrt(math.max(range * range - r.y * r.y, 0))
+	if flat <= reachFlat then
+		return target
+	end
+	return Vec.new(origin.x + r.x / flat * reachFlat, target.y, origin.z + r.z / flat * reachFlat)
+end
+
+local function bearing(origin: Vec3, p: Vec3): number
+	return math.atan2(p.z - origin.z, p.x - origin.x)
+end
+
+-- one still target in a box with no extent, for a fixture, with or without the reach bound
+local function stillAim(h: Head, at: Vec3, reach: number?): (number, number, Fixture)
+	local id = "still"
+	local zones =
+		{ [id] = { id = id, center = at, halfExtents = Vec.new(0, 0, 0), topology = ShowNames.Topology.Surface } }
+	local scan = table.clone(SCAN)
+	scan.zoneId, scan.alternates, scan.reach = id, {}, reach
+	assert(BaselineScan.valid(scan, zones), "the still scan is valid")
+	local f = fixtureOf(h, OPEN_LIMITS)
+	local pan, tilt, _, reason = BaselineScan.aim(BaselineScan.prepare(f, REST, scan, zones), scan, 0, 1, 1)
+	assert(pan ~= nil and tilt ~= nil, "still target aimable: " .. tostring(reason))
+	return pan, tilt, f
+end
+
+test(
+	"reach: a target past reach lands on the floor exactly reach away in its plan direction; inside, unchanged",
+	function()
+		local h = Eclipse.heads[Eclipse.cases[5].head]
+		local far = Eclipse.cases[5].target
+		local pan, tilt, f = stillAim(h, far, K.HEAD_RANGE)
+		local hit = floorPoint(f, pan, tilt, far.y)
+		local length = Vec.norm(Vec.sub(hit, f.position))
+		assert(math.abs(length - K.HEAD_RANGE) <= REACH_TOLERANCE, string.format("beam %.12f long", length))
+		assert(math.abs(wrap(bearing(f.position, hit) - bearing(f.position, far))) <= REACH_TOLERANCE, "same bearing")
+		assert(math.abs(hit.y - far.y) <= REACH_TOLERANCE, "on the floor plane")
+		local today = clubRigApproach(f.position, far, K.HEAD_RANGE)
+		assert(planDistance(hit, today) <= LENGTH_TOLERANCE, "where ClubRig's floor approach puts it")
+		local inside = Eclipse.cases[1].target
+		local p0, t0 = stillAim(h, inside, nil)
+		local p1, t1 = stillAim(h, inside, K.HEAD_RANGE)
+		assert(p0 == p1 and t0 == t1, "a target inside reach keeps its pose exactly")
+		-- a reach shorter than the drop to the floor: the fixture's floor point, the nearest the floor offers
+		local drop = f.position.y - far.y
+		local sp, st = stillAim(h, far, drop / 2)
+		assert(planDistance(floorPoint(f, sp, st, far.y), f.position) <= REACH_TOLERANCE, "straight down")
+		print(string.format("      case E: beam %.12f, ClubRig's point off by %.3e", length, planDistance(hit, today)))
+	end
+)
+
+test(
+	"reach: over the sweep every beam is within reach, bounded where ClubRig's approach moves it, else exact",
+	function()
+		local open, bound = prepareAll(OPEN_LIMITS), prepareAll(OPEN_LIMITS, SCAN_REACH)
+		local counts, worstOpen, worstBound, worstOff, samples = {}, 0, 0, 0, 0
+		for _, energy in ENERGIES do
+			local spread = BaselineScan.spread(SCAN, energy)
+			for i, h in Eclipse.heads do
+				local f = bound[i].fixture
+				for k = 0, math.floor(SWEEP_END / SWEEP_STEP) do
+					local t = k * SWEEP_STEP
+					local target = contractTarget(open[i], t, spread)
+					local pan, tilt, _, reason = BaselineScan.aim(bound[i], SCAN_REACH, t, energy, 1)
+					assert(pan ~= nil and tilt ~= nil, string.format("%s t=%g: %s", h.name, t, tostring(reason)))
+					local hit = floorPoint(f, pan, tilt, target.y)
+					local length = Vec.norm(Vec.sub(hit, f.position))
+					local openLength = Vec.norm(Vec.sub(target, f.position))
+					worstOpen, worstBound = math.max(worstOpen, openLength), math.max(worstBound, length)
+					assert(
+						length <= K.HEAD_RANGE + REACH_TOLERANCE,
+						string.format("%s t=%g: beam %.6f", h.name, t, length)
+					)
+					local today = clubRigApproach(f.position, target, K.HEAD_RANGE)
+					if today ~= target then
+						counts[h.name] = (counts[h.name] or 0) + 1
+						worstOff = math.max(worstOff, planDistance(hit, today))
+					else
+						local p0, t0 = BaselineScan.aim(open[i], SCAN, t, energy, 1)
+						assert(
+							p0 == pan and t0 == tilt,
+							string.format("%s t=%g: inside reach, the unbounded pose", h.name, t)
+						)
+					end
+					samples += 1
+				end
+			end
+		end
+		local list = {}
+		for _, h in Eclipse.heads do
+			table.insert(list, string.format("%s %d", h.name, counts[h.name] or 0))
+		end
+		print(
+			string.format(
+				"      %d samples: unbounded beams up to %.3f, bounded up to %.12f, off ClubRig's point %.3e; bounded: %s",
+				samples,
+				worstOpen,
+				worstBound,
+				worstOff,
+				table.concat(list, ", ")
+			)
+		)
+		assert(worstOff <= LENGTH_TOLERANCE, "bounded targets sit where ClubRig's floor approach puts them")
+		for _, n in B1_HEADS do
+			assert((counts[Eclipse.heads[n].name] or 0) > 0, Eclipse.heads[n].name .. " is bounded somewhere")
+		end
+	end
+)
+
+test("reach: at b1's times Head_2's and Head_4's beams are within reach at every energy", function()
+	local open, bound = prepareAll(OPEN_LIMITS), prepareAll(OPEN_LIMITS, SCAN_REACH)
+	for _, n in B1_HEADS do
+		local h = Eclipse.heads[n]
+		local f = bound[n].fixture
+		local worstOpen, worstBound = 0, 0
+		for _, window in B1_WINDOWS do
+			for k = 0, math.floor((window[2] - window[1]) / SWEEP_STEP + 0.5) do
+				local t = window[1] + k * SWEEP_STEP
+				for e = 0, math.floor(1 / B1_ENERGY_STEP + 0.5) do
+					local energy = e * B1_ENERGY_STEP
+					local target = contractTarget(open[n], t, BaselineScan.spread(SCAN, energy))
+					local pan, tilt = BaselineScan.aim(bound[n], SCAN_REACH, t, energy, 1)
+					assert(pan ~= nil and tilt ~= nil, string.format("%s t=%g: aimable", h.name, t))
+					local length = Vec.norm(Vec.sub(floorPoint(f, pan, tilt, target.y), f.position))
+					worstOpen = math.max(worstOpen, Vec.norm(Vec.sub(target, f.position)))
+					worstBound = math.max(worstBound, length)
+				end
+			end
+		end
+		print(string.format("      %s: unbounded up to %.3f, bounded up to %.12f", h.name, worstOpen, worstBound))
+		if n == B1_HEADS[1] then
+			assert(worstOpen > K.HEAD_RANGE, h.name .. ": b1's case reproduces unbounded")
+		end
+		assert(worstBound <= K.HEAD_RANGE + REACH_TOLERANCE, h.name .. ": within reach")
+	end
+end)
+
+test("reach: under option A the bound never raises a joint rate on ECLIPSE's mounts", function()
+	local open, bound = prepareAll(MOMENT_LIMITS), prepareAll(MOMENT_LIMITS, SCAN_REACH)
+	local dt, slower, samples = PathRate.STEP, 0, 0
+	for _, energy in ENERGIES do
+		for i, h in Eclipse.heads do
+			local lim = open[i].fixture.limits :: Limits
+			for k = 0, math.floor(SWEEP_END / SWEEP_STEP) do
+				local t = k * SWEEP_STEP
+				local a0, b0, speed = BaselineScan.aim(open[i], SCAN, t, energy, 1)
+				local a1, b1 = BaselineScan.aim(open[i], SCAN, t + dt, energy, 1)
+				local c0, d0, boundSpeed, reason = BaselineScan.aim(bound[i], SCAN_REACH, t, energy, 1)
+				local c1, d1 = BaselineScan.aim(bound[i], SCAN_REACH, t + dt, energy, 1)
+				assert(
+					reason ~= REASON.Downgraded and boundSpeed == speed,
+					"option A: never Downgraded, the same speed"
+				)
+				if
+					a0 == nil
+					or b0 == nil
+					or a1 == nil
+					or b1 == nil
+					or c0 == nil
+					or d0 == nil
+					or c1 == nil
+					or d1 == nil
+				then
+					continue
+				end
+				local function ratio(p0: number, q0: number, p1: number, q1: number): number
+					return math.max(
+						math.abs(wrap(p1 - p0)) / dt / (lim.panVelocity * speed),
+						math.abs(q1 - q0) / dt / (lim.tiltVelocity * speed)
+					)
+				end
+				local was, now = ratio(a0, b0, a1, b1), ratio(c0, d0, c1, d1)
+				assert(now <= was + REACH_TOLERANCE, string.format("%s t=%g: %.6f over %.6f", h.name, t, now, was))
+				slower += if now < was then 1 else 0
+				samples += 1
+			end
+		end
+	end
+	print(string.format("      %d steps: none faster, %d slower under the bound", samples, slower))
+	assert(slower > 0, "the bound holds some tilt")
+end)
+
+-- ---------------------------------------------------------------- 5. determinism
 
 test("the same time gives the same intent in any evaluation order", function()
-	local prepared = prepareAll(MOMENT_LIMITS)
-	local times = {}
-	for k = 0, 400 do
-		table.insert(times, (k * 7919) % 401 * SWEEP_END / 401)
-	end
-	local function run(order: { number }): { [number]: string }
-		local out = {}
-		for _, t in order do
-			local row = {}
-			for i = 1, #prepared do
-				local pan, tilt, speed, reason = BaselineScan.aim(prepared[i], SCAN, t, 0.5, 1)
-				table.insert(
-					row,
-					string.format("%.17g %.17g %.17g %s", pan or 0 / 0, tilt or 0 / 0, speed, tostring(reason))
-				)
-			end
-			out[t] = table.concat(row, ";")
+	for _, scan in { SCAN, SCAN_REACH } do
+		local prepared = prepareAll(MOMENT_LIMITS, scan)
+		local times = {}
+		for k = 0, 400 do
+			table.insert(times, (k * 7919) % 401 * SWEEP_END / 401)
 		end
-		return out
-	end
-	local forward = run(times)
-	local reversed = {}
-	for k = #times, 1, -1 do
-		table.insert(reversed, times[k])
-	end
-	local back = run(reversed)
-	for _, t in times do
-		assert(forward[t] == back[t], string.format("t=%g differs by order", t))
+		local function run(order: { number }): { [number]: string }
+			local out = {}
+			for _, t in order do
+				local row = {}
+				for i = 1, #prepared do
+					local pan, tilt, speed, reason = BaselineScan.aim(prepared[i], scan, t, 0.5, 1)
+					table.insert(
+						row,
+						string.format("%.17g %.17g %.17g %s", pan or 0 / 0, tilt or 0 / 0, speed, tostring(reason))
+					)
+				end
+				out[t] = table.concat(row, ";")
+			end
+			return out
+		end
+		local forward = run(times)
+		local reversed = {}
+		for k = #times, 1, -1 do
+			table.insert(reversed, times[k])
+		end
+		local back = run(reversed)
+		for _, t in times do
+			assert(forward[t] == back[t], string.format("t=%g differs by order", t))
+		end
 	end
 end)
 
