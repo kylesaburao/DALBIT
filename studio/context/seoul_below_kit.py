@@ -706,7 +706,9 @@ def _side_geometry(room, t):
 
 def room_shell(w, room, *, finishes=None, model, ceiling_services=True, lights="HwaDown", floor_cuts=(), meta=0):
     """A fitted back-of-house room from a Room record (contract "Layout records"): w by d clear between the walls'
-    faces, h from the finished floor to the ceiling lining. Builds the floor slab (SLAB_T) and its BlackStone tiles
+    faces, h from the finished floor to the ceiling lining. Sides: "u-" is the wall at u = -w/2 (running along v),
+    "v+" the wall at v = +d/2 (running along u); a door's s runs along +v on the u walls and +u on the v walls, from
+    the wall's centre; a door wider than DOOR_W_SINGLE is a double. Builds the floor slab (SLAB_T) and its BlackStone tiles
     (tile joints JOINT wide show the slab FINISH_T below; floor_cuts, room-local rects, are left untiled for drains),
     the board-formed walls (WALL_T, the room's doors as openings with door(), the sides in `omit` skipped), BlackStone
     skirting SKIRTING_D proud along each wall face but the door casings, the roof slab and its Charcoal lining, glow
