@@ -9,10 +9,11 @@
 -- or a wait on ReplicatedStorage.DalbitClub). The rest are names other systems own, written here once with their owner:
 --   ClubLifeNames.Attr.<a>    -- the attributes ClubLife publishes on ReplicatedStorage.ClubLife besides Kit.ClubLife.Client's
 --                             -- (ClubMin, ClubMax, VestibuleMin, VestibuleMax, PitCenter, PitRadii) and AnimPrefix, the
---                             -- prefix of one Anim_<Name> per Kit.ClubLife.Anim id
---   ClubLifeNames.Music.<a>   -- the ECLIPSE player's attributes (studio/sound Playlists'): Track, TrackStart, PausedAt,
---                             -- NextStart; ZonePrefix, the prefix of a zone's folder in the Building's Sound
---                             -- (Sound_<zone>)
+--                             -- prefix of one Anim_<Name> per Kit.ClubLife.Anim id; and the shared beat's live switches
+--                             -- (ShowBeatShake, ShowBeatDjs, ShowBeatDancers, ShowBeatNpcs: Kit.ClubLife.Client entries)
+--   ClubLifeNames.Music.<a>   -- a zone player's attributes (studio/sound Playlists'): Track, TrackStart, PausedAt,
+--                             -- NextStart, Zone (its zone, SoundNames.Attr.Zone); ZonePrefix, the prefix of a zone's
+--                             -- folder in the Building's Sound (Sound_<zone>)
 --   ClubLifeNames.Sky.<a>     -- ReplicatedStorage.SkySync's attributes the night clock reads (studio/sky Sky's):
 --                             -- CycleStart, HoldAt, Cue
 --   ClubLifeNames.Inst.<i>    -- instances found or made by name: the client values' Configuration (ClubLife), the
@@ -35,6 +36,9 @@
 --   ClubLifeNames.Base.Idle   -- NpcBody's idle base animation (a Kit.ClubLife.Default key)
 --   ClubLifeNames.Side.North  -- HouseRules.post's north side
 --   ClubLifeNames.Warn.<w>    -- the reasons of warnings said once (ClubLifeRules.firstTime)
+--   ClubLifeNames.CastKind.<k> -- the fixed cast's kinds (an NPC's castKind): Pit, Vip
+--   ClubLifeNames.Looks.<m>   -- the look data modules a venue's Crowd.Looks may name (siblings in DalbitClub)
+--   ClubLifeNames.LookList.<l> -- a look data module's lists a venue reads: Crowd (CROWD_LOOKS), Djs (DJ_LOOKS)
 -- Mirror of studio/club/ClubLifeNames.luau in the project folder.
 
 local ClubLifeNames = {}
@@ -55,12 +59,18 @@ ClubLifeNames.Attr = table.freeze({
 	PitCenter = "PitCenter",
 	PitRadii = "PitRadii",
 	AnimPrefix = "Anim_",
+	-- the shared beat's switches (Kit.ClubLife.ShowBeat, published as Client entries; ClubClientNames.Config's)
+	ShowBeatShake = "ShowBeatShake",
+	ShowBeatDjs = "ShowBeatDjs",
+	ShowBeatDancers = "ShowBeatDancers",
+	ShowBeatNpcs = "ShowBeatNpcs",
 })
 ClubLifeNames.Music = table.freeze({
 	Track = "Track",
 	TrackStart = "TrackStart",
 	PausedAt = "PausedAt",
 	NextStart = "NextStart",
+	Zone = "Zone",
 	ZonePrefix = "Sound_",
 })
 ClubLifeNames.Sky = keyed({ "CycleStart", "HoldAt", "Cue" })
@@ -86,6 +96,12 @@ ClubLifeNames.Module = keyed({
 	"DalbitClub",
 	"ClubNames",
 	"ClubCues",
+	"CueMaps",
+	"Show",
+	"TrackData",
+	"BeatMap",
+	"ClubBeat",
+	"VenueNames",
 	"DanceTempo",
 	"GlassHold",
 	"DjPlan",
@@ -109,6 +125,12 @@ ClubLifeNames.Module = keyed({
 	"LifeNames",
 	-- the sky's, found on first use
 	"NightCount",
+	-- the sky's crowd level rules (ReplicatedStorage.DalbitSky), the show core's keyed variation (Show), the club's
+	-- one-time warner, and the context plans' folder (ServerStorage.DalbitContext)
+	"VenueCrowdRules",
+	"KeyedRandom",
+	"ClubWarn",
+	"DalbitContext",
 })
 ClubLifeNames.Phase = table.freeze({ Wait = "wait", In = "in", Deck = "deck", Out = "out" })
 ClubLifeNames.Want = table.freeze({ Booth = "booth", Lounge = "lounge", Gone = "gone" })
@@ -119,6 +141,9 @@ ClubLifeNames.Change = table.freeze({ New = "new" })
 ClubLifeNames.Cue = table.freeze({ Drop = "drop" })
 ClubLifeNames.Base = keyed({ "Idle" })
 ClubLifeNames.Side = table.freeze({ North = "N" })
+ClubLifeNames.CastKind = table.freeze({ Pit = "pit", Vip = "vip" })
+ClubLifeNames.Looks = keyed({ "EventLooks", "SeoulLookData" })
+ClubLifeNames.LookList = table.freeze({ Crowd = "CROWD_LOOKS", Djs = "DJ_LOOKS" })
 ClubLifeNames.Warn = keyed({ "DropPayload", "NightClock", "StaffSpeech", "NoDeckHolder", "IncomingGone", "B2BTick" })
 
 return table.freeze(ClubLifeNames)

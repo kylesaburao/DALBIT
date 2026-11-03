@@ -1,12 +1,13 @@
 --!strict
 -- Offline tests for the generated track analyses (studio/club/client/Show/TrackData.luau, written by
--- docs/detail-notes/show-control/tools/track_analysis.py): every key ECLIPSE plays has one, BeatMap takes each, and
+-- docs/detail-notes/show-control/tools/track_analysis.py): every key a show venue plays has one, BeatMap takes each, and
 -- each keeps the contract (ShowTypes.TrackAnalysis): beats strictly increasing from firstBeat, downbeats and phrases on
 -- whole bar and phrase steps, sections covering [firstBeat, last knot) without overlap, every energy in [0, 1] or nil
 -- with a reason, curves in [0, 1] with sorted gaps inside them, every absent curve's reason in missing, and each
 -- track's BeatMap.meanBpm inside Kit.ClubLife.B2B.TempoRange and, for the logged tracks, equal to the generator's
--- report. The keys (Kit.Sound.Playlists.Eclipse, then Kit.Sound.Party.Eclipse), bar and phrase (Kit.ClubLife's BarBeats
--- and PhraseBeats) come from live Kit, so a song added to ECLIPSE's lists without its data fails here
+-- report. The keys (every Kit.ShowVenues entry's club and hard sets, VenueLists.keys: ECLIPSE's
+-- first), bar and phrase (Kit.ClubLife's BarBeats and PhraseBeats) come from live Kit, so a song added to any venue's
+-- lists without its data fails here
 -- (docs/ops/adding-music.md). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/trackdata.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
@@ -16,6 +17,8 @@ local BeatMap = require("../../client/Show/BeatMap")
 local ShowNames = require("../../client/Show/ShowNames")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local TrackData = require("../../client/Show/TrackData")
+local VenueLists = require("../../client/VenueLists")
+local VenueNames = require("../../client/VenueNames")
 local kitSrc, stubsHostSrc = ...
 local Kit = require("../KitShim")(kitSrc, stubsHostSrc)
 
@@ -23,14 +26,9 @@ type TrackAnalysis = ShowTypes.TrackAnalysis
 type Curve = ShowTypes.Curve
 type CurveName = ShowTypes.CurveName
 
--- the keys ECLIPSE plays, in list order, and Kit's bar and phrase
-local function eclipseKeys(): { string }
-	local keys = table.clone(Kit.Sound.Playlists.Eclipse)
-	table.move(Kit.Sound.Party.Eclipse, 1, #Kit.Sound.Party.Eclipse, #keys + 1, keys)
-	return keys
-end
+-- every show venue's keys, in VenueLists' order, and Kit's bar and phrase
 local expected: { keys: { string }, barBeats: number, phraseBeats: number } = {
-	keys = eclipseKeys(),
+	keys = VenueLists.keys(Kit.ShowVenues, Kit.Sound.Playlists, Kit.Sound.Party, VenueNames.Default),
 	barBeats = Kit.ClubLife.BarBeats,
 	phraseBeats = Kit.ClubLife.PhraseBeats,
 }
@@ -104,14 +102,20 @@ local function steps(list: { number }, step: number, first: number, last: number
 	check(list[#list] <= last and list[#list] + step > last, what .. ": doesn't run to the last knot")
 end
 
-test("every key ECLIPSE plays has an analysis under its own key, and no other", function()
+test("every key a show venue plays has an analysis under its own key, and no other", function()
 	local count = 0
 	for key, a in TrackData do
 		count += 1
 		check(a.key == key, key .. ": key field " .. a.key)
-		check(table.find(expected.keys, key) ~= nil, key .. ": not a key ECLIPSE plays")
+		check(table.find(expected.keys, key) ~= nil, key .. ": not a key a show venue plays")
 	end
-	eachTrack(function() end)
+	local missing: { string } = {}
+	for _, key in expected.keys do
+		if TrackData[key] == nil then
+			table.insert(missing, key)
+		end
+	end
+	check(#missing == 0, #missing .. " keys with no analysis: " .. table.concat(missing, " "))
 	check(count == #expected.keys, string.format("%d analyses for %d keys", count, #expected.keys))
 end)
 

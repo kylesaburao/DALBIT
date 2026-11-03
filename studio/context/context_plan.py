@@ -488,9 +488,12 @@ OWN_TOWER_CROWN_PARTS = 41                # an offline count of Context.crown wi
 # ---- 5o place settings (b1) ----
 # Workspace.FallenPartsDestroyHeight (Build5o.settings; b1's N1): the engine removes a falling body below it, and its
 # default lies far above the ground, so a player on the street would be removed. FALL_Z stands FALL_MARGIN under the
-# ground: two floor modules, under the district's lowest built part (the sunken market's slab; district_plan.py
-# checks it) with a floor to spare.
-FALL_MARGIN = 2 * OWN_TOWER_FLOOR
+# ground, under every built part (district_plan.py checks the district's lowest).
+# STADIUM_LOW_DEPTH: under the Seoul 2100 stadium's lower technical level (about 40 studs under the street, its slab
+# about 42 under it, brief 42 answer 11), taken as 45 until SeoulPlan gives the real depth; derive from SeoulPlan's
+# lowest depth once SeoulPlan is on main (brief 42 answer 39). FALL_MARGIN adds a two-floor margin (two floor modules).
+STADIUM_LOW_DEPTH = 45
+FALL_MARGIN = STADIUM_LOW_DEPTH + 2 * OWN_TOWER_FLOOR
 FALL_Z = GROUND_Z - FALL_MARGIN
 # ---- end 5o place settings ----
 

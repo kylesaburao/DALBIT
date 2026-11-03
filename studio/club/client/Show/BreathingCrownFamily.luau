@@ -1,0 +1,147 @@
+--!strict
+-- The breathing_crown pattern's PatternFamily (brief 41 item 15; archive docs/07 "Breathing crown", docs/12 BLOOM and
+-- FINALE): a fan of heads round the zone, each on a ring at its radial sector's angle, the ring breathing out and in.
+-- In a cue from beat b0:
+--   - the target is RingPath's ring of the spec's zone at angle u turns, u the fixture's GroupSlot.u (radial_sectors:
+--     its angle round the zone centre; a fallback grouping's rank still spreads the heads round the ring), and radius
+--     share r = r0 + g dr (1 - cos psi) / 2 with psi = 2 pi (beat - b0) / periodBeats: r0 = spreadShare * innerShare,
+--     r0 + dr = spreadShare, so the crown starts in, opens to spreadShare half a period later and closes again;
+--   - g is the breath's depth factor, min(motionScale, allowed). The radius derivative is the crown's whole motor
+--     demand (the angle holds): at prepare each Aim fixture's worst share of its caps along its own radial line is
+--     measured at LEVELS depths k / LEVELS, SAMPLES points round the breath each, with the target's analytic
+--     velocity dr/dt = g dr sin(psi) pi / (periodBeats * the beat map's shortest beat) (RingPath.share; the singular
+--     cone and unreachable samples are skipped, as Orbit's), kept nondecreasing (PathRate.levelShares); the scene
+--     keeps each level's worst over its fixtures, so the crown breathes as one. allowed is PathRate.allowedScale at
+--     speed motionScale. Under comfort the breath is motionScale as deep; a breath the caps can't follow is shallower
+--     with reason Downgraded on every frame of the cue (I12). Depth 0 is a still crown at r0, which always fits;
+--   - speed is the frame's motionScale; pan and tilt are RingPath.aim's (Unreachable gives nil, never clamped).
+-- innerShare is the spec's extra breathing_inner_share (SceneExtras), the closed crown's radius as a share of the open
+-- one: default INNER_SHARE, in (0, 1), so the crown never closes onto one point and always breathes; valid checks it.
+-- The light is Envelopes' (soft_pulse, falling), never this module's.
+-- Returns its PatternFamily (SceneTypes), frozen. Pure: no Roblox API, no Kit; requires ShowTypes, ShowNames,
+-- SceneTypes, PathRate, RingPath, SceneExtras and Vec. ModuleScript at
+-- ReplicatedStorage.DalbitClub.Show.BreathingCrownFamily. Mirror of studio/club/client/Show/BreathingCrownFamily.luau.
+local ShowTypes = require("./ShowTypes")
+local ShowNames = require("./ShowNames")
+local SceneTypes = require("./SceneTypes")
+local PathRate = require("./PathRate")
+local RingPath = require("./RingPath")
+local SceneExtras = require("./SceneExtras")
+local Vec = require("./Vec")
+
+type SceneSpec = ShowTypes.SceneSpec
+type Zone = ShowTypes.Zone
+type Fixture = ShowTypes.Fixture
+type Reason = ShowTypes.Reason
+type ScoreCue = ShowTypes.ScoreCue
+type SceneContext = SceneTypes.SceneContext
+type CompiledCue = SceneTypes.CompiledCue
+type PreparedScene = SceneTypes.PreparedScene
+type PatternFamily = SceneTypes.PatternFamily
+type Ring = RingPath.Ring
+type ExtraDef = SceneExtras.ExtraDef
+
+local REASON = ShowNames.Reason
+local TAU = 2 * math.pi
+-- the default of the closed crown's radius as a share of the open one (spreadShare)
+local INNER_SHARE = 0.5
+-- the rate check: breath depth levels, and points round one breath at each
+local LEVELS = 32
+local SAMPLES = 96
+-- shares are in (0, 1]
+local SHARE_MIN = 0
+local SHARE_MAX = 1
+
+local INNER_SHARE_DEF = SceneExtras.def(
+	ShowNames.Extra.BreathingInnerShare,
+	INNER_SHARE,
+	SHARE_MIN,
+	SHARE_MAX,
+	SceneExtras.OPEN,
+	SceneExtras.OPEN
+)
+local EXTRAS: { ExtraDef } = table.freeze({ INNER_SHARE_DEF })
+
+local function positive(x: number): boolean
+	return Vec.finite(x) and x > 0
+end
+
+local function valid(spec: SceneSpec, zones: { [string]: Zone }): boolean
+	return zones[spec.zoneId] ~= nil
+		and positive(spec.periodBeats)
+		and spec.spreadShare > SHARE_MIN
+		and spec.spreadShare <= SHARE_MAX
+		and SceneExtras.valid(spec, EXTRAS)
+end
+
+-- the worst share of fixture f's caps round one breath of depth g along its line at angle turns
+local function breathShare(
+	f: Fixture,
+	ring: Ring,
+	turns: number,
+	inner: number,
+	depth: number,
+	periodSeconds: number
+): number
+	local worst = 0
+	for i = 0, SAMPLES - 1 do
+		local psi = TAU * i / SAMPLES
+		local rho = inner + depth * (1 - math.cos(psi)) / 2
+		local rhoRate = depth * math.sin(psi) * math.pi / periodSeconds
+		worst = math.max(worst, RingPath.share(f, ring, turns, 0, rho, rhoRate))
+	end
+	return worst
+end
+
+-- each depth level's worst share over the scene's Aim fixtures
+local function measure(scene: SceneContext, ring: Ring, inner: number, depth: number): { number }
+	local period = scene.spec.periodBeats * scene.shortestBeat
+	local worst: { number } = table.create(LEVELS + 1, 0)
+	for i, f in scene.fixtures do
+		if scene.aims[i] and f.limits ~= nil then
+			local turns = scene.grouped.slots[i].u
+			local shares = PathRate.levelShares(LEVELS, function(g: number): number
+				return breathShare(f, ring, turns, inner, depth * g, period)
+			end)
+			for k, share in shares do
+				worst[k] = math.max(worst[k], share)
+			end
+		end
+	end
+	return table.freeze(worst)
+end
+
+local function prepare(scene: SceneContext): PreparedScene
+	local spec = scene.spec
+	local ring = RingPath.of(scene.zone)
+	local inner = spec.spreadShare * SceneExtras.value(spec, INNER_SHARE_DEF)
+	local depth = spec.spreadShare - inner
+	local shares = measure(scene, ring, inner, depth)
+	local slots = scene.grouped.slots
+	local period = spec.periodBeats
+	local function compile(cue: ScoreCue, motionScale: number): CompiledCue
+		local g = math.min(motionScale, PathRate.allowedScale(shares, motionScale, motionScale))
+		local reason: Reason? = if g < motionScale then REASON.Downgraded else nil
+		local breath = depth * g
+		local startBeat = cue.startBeat
+		return table.freeze({
+			aim = function(
+				index: number,
+				_songTime: number,
+				beat: number,
+				scale: number
+			): (number?, number?, number, Reason?)
+				if not scene.aims[index] then
+					return nil, nil, scale, REASON.MissingCapability
+				end
+				local rho = inner + breath * (1 - math.cos(TAU * (beat - startBeat) / period)) / 2
+				return RingPath.aim(scene.fixtures[index], scene.rests[index], ring, slots[index].u, rho, scale, reason)
+			end,
+		})
+	end
+	return table.freeze({ compile = compile })
+end
+
+local BreathingCrownFamily: PatternFamily = table.freeze({ valid = valid, prepare = prepare })
+
+return BreathingCrownFamily

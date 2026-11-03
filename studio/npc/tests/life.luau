@@ -841,7 +841,7 @@ test("ClubSpots: ECLIPSE's pit and its 57 spots, as ClubLife lays them out", fun
 	eq(spots[1][3], -2, "on the pit floor")
 	same({ spots[10] }, "(191,146)", "the second column starts two rows south")
 	same({ spots[57] }, "(203,186)", "the last: the east column's northmost")
-	eq(ClubSpots.key(12), "Pit:12")
+	eq(ClubSpots.key("eclipse", 12), "eclipse:Pit:12", "the venue-prefixed pit key")
 end)
 
 -- the walks' timing values (Kit.Npc's, typed here as the tests' own)
@@ -947,7 +947,7 @@ test("ClubSpots: the VIP floor's 8 spots, the dance inlay's tile centres in Plan
 	for i, p in spots do
 		eq(p[3], 1, "spot " .. i .. " on the ledge, VIP_RISE up")
 	end
-	eq(ClubSpots.vipKey(7), "Vip:7")
+	eq(ClubSpots.vipKey("eclipse", 7), "eclipse:Vip:7", "the venue-prefixed VIP key")
 end)
 
 test("ClubSpots.nearBooth: the share of the pit's spots nearest the club console's centre, ties to the lower index", function()
