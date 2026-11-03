@@ -42,10 +42,10 @@ library only):
     python3 -I docs/detail-notes/show-control/tools/track_analysis.py docs/detail-notes/eclipse-cues/bands
 
 It prints, per track, its rows and skipped lines, then the comparison report: the derived BPM against
-`Kit.ClubLife.Tempo` (where the track has one) with the fold (half, same or double), the band lag, bar phase, phrase offset and confidence, the
-sections, and each cue map drop and break (`Kit.ClubLife.Cues`) against the derived ones, in seconds. It warns for a
-key with no log. The method and every constant's reason are in the script's header. Two runs on the same logs write
-byte-identical files. After a run, check the outputs from the repo root:
+`Kit.ClubLife.Tempo` (where the track has one) with the fold (half, same or double), the band lag, bar phase, phrase
+offset and confidence, the sections, and each cue map drop and break (`Kit.ClubLife.Cues`) against the derived ones, in
+seconds. It warns for a key with no log. The method and every constant's reason are in the script's header. Two runs on
+the same logs write byte-identical files. After a run, check the outputs from the repo root:
 
     python3 studio/gates/luau_bundle.py studio/club/tests/show/trackdata.luau kit studio/npc/tests/kit.luau
     luau studio/club/tests/show/trackcodec.luau
