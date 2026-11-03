@@ -132,6 +132,7 @@ ROOM_SIGNS = dict(
 )
 RING_SIGNS = dict(pit=("무대", "STAGE"), hub=("허브", "HUB"))   # a gallery's open end onto the pit or the hub
 SIGN_KO, SIGN_EN = "ko", "en"                                   # an opening's `sign` fields
+NO_SIGN = ("", "")                                              # an opening's sign the corridor's names choose
 # Rooms by gallery: (name, kind, side, s0, length, depth, door width); side +1 left, -1 right walking out from the pit.
 ROOMS = dict(   # the fit-out modules' kinds and least clear sizes (crew, stores)
     A=[("Headliner suite", "green_headliner", 1, 32, 36, 26, BOH), ("DJ green room", "green_dj", 1, 72, 32, 24, BOH),
@@ -479,16 +480,16 @@ def side_yaw(r, side):
 
 def open_corridor(cor, p, width, to, height=DOOR_H, sign=None):
     """An opening in corridor cor's wall at p: a side wall (L or R) or an end (A at a, B at b); sign (ko, en), the
-    plate over it where `to` names no wayfinding destination."""
+    plate over it where `to` names no wayfinding destination. Every opening carries a sign, empty strings where the
+    corridor module's names choose the plate (one record shape for the generated plan's typed rows)."""
     s, t = project(p, cor["a"], cor["yaw"])
     length = math.dist(cor["a"], cor["b"])
     if abs(t) < cor["width"] / 2 - 1e-6:
         side = "A" if s < length / 2 else "B"
     else:
         side = "L" if t > 0 else "R"
-    cor["openings"].append(dict(side=side, s=s, width=width, height=height, to=to))
-    if sign is not None:
-        cor["openings"][-1]["sign"] = {SIGN_KO: sign[0], SIGN_EN: sign[1]}
+    ko, en = NO_SIGN if sign is None else sign
+    cor["openings"].append(dict(side=side, s=s, width=width, height=height, to=to, sign={SIGN_KO: ko, SIGN_EN: en}))
 
 
 def patch(L, p, yaw, width, depth, level, a, b, cls="aisle"):

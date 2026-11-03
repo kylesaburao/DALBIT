@@ -77,7 +77,7 @@ STAIRS = "Stairs"
 LIFTS = "Lifts"
 DOCK = "Dock"
 SIDE_L, SIDE_R, END_A, END_B = "L", "R", "A", "B"
-OPENING_SIGN, SIGN_KO, SIGN_EN = "sign", "ko", "en"   # an opening's optional plate text {ko, en}
+OPENING_SIGN, SIGN_KO, SIGN_EN = "sign", "ko", "en"   # an opening's plate text {ko, en} (empty: the names choose)
 ROOM_SIDES = ("u-", "u+", "v-", "v+")
 
 # ---------------------------------------------------------------------------------------------------- archive roles
@@ -825,9 +825,9 @@ def _band(r, o):
 
 
 def _text(r, o):
-    """(ko, en) for the plate at an opening: its record's `sign` when it has one, else the layout's names."""
+    """(ko, en) for the plate at an opening: its record's `sign` when it has text, else the layout's names."""
     sign = o.get(OPENING_SIGN)
-    if sign is not None:
+    if sign is not None and sign[SIGN_KO] != "" and sign[SIGN_EN] != "":
         return (sign[SIGN_KO], sign[SIGN_EN])
     return r.names.sign_for(o["to"], r.ch.name)
 
