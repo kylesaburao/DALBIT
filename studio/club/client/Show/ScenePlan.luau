@@ -15,7 +15,9 @@
 --     so every beat of the track has exactly one cue:
 --       - one cue per phrase: phrase k is [phrases[k], phrases[k + 1]) in beats, the last ending at the last knot,
 --         each clipped to the track; a phrase that ends at or before its start (after clipping) has no cue. The last
---         phrase cue so always ends at the last knot (a phrase past it is empty and its predecessor is clipped there);
+--         phrase cue so always ends at the last knot (a phrase past it is empty and its predecessor is clipped there).
+--         A last span shorter than TAIL_SHARE of the phrase length (phrases[n] - phrases[n - 1]) joins the span before
+--         it, so the score never ends in a short fragment (the last phrase, FINALE's, takes the tail);
 --       - a BASELINE cue over [first knot, the first phrase cue's start) when the first phrase starts after the first
 --         knot; with no phrase cue (a failure below) one BASELINE cue covers the whole track;
 --       - a phrase whose pick has ignitionBeats (SceneRules) is two cues: IGNITION over its first ignitionBeats beats,
@@ -39,6 +41,8 @@
 --   ScenePlan.START, ScenePlan.FEATURE_DEFAULT, ScenePlan.REFERENCE_POLICY, ScenePlan.COMPILER_VERSION,
 --   ScenePlan.LEAD_INDEX, ScenePlan.FORCED_INDEX
 --   ScenePlan.ignitionIndex(k) -> number                   the index keying phrase k's IGNITION cue
+--   ScenePlan.TAIL_SHARE, ScenePlan.phraseSpans(phrases, firstBeat, lastBeat) -> { { number } }?
+--       the phrase cues' [start, end) spans, above; nil when the phrases are not finite and strictly increasing
 --   ScenePlan.sceneScore(scene, feature) -> number
 --   ScenePlan.planScenes(features, scenes, policy) -> Outcome<PlanResult>
 --       InvalidInput for no scenes, duplicate scene ids, rareBudget < 0, maxRepeat < 1, a negative
@@ -110,6 +114,8 @@ ScenePlan.COMPILER_VERSION = 3
 ScenePlan.LEAD_INDEX = 0
 -- the index that keys a forced cue's id and variation (forcedCue), below the leading cue's
 ScenePlan.FORCED_INDEX = -1
+-- a trailing span shorter than this share of the phrase length (the last two phrase starts' step) joins the span before
+ScenePlan.TAIL_SHARE = 0.5
 
 function ScenePlan.ignitionIndex(k: number): number
 	return ScenePlan.FORCED_INDEX - k
@@ -253,9 +259,7 @@ function ScenePlan.planScenes(features: { PlanFeature }, scenes: { PlanScene }, 
 	return { ok = true, value = { path = best.path, score = best.score } }
 end
 
--- the phrases' [start, end) spans in beats, clipped to [firstBeat, lastBeat]; nil when the phrases are not finite and
--- strictly increasing
-local function phraseSpans(phrases: { number }, firstBeat: number, lastBeat: number): { { number } }?
+function ScenePlan.phraseSpans(phrases: { number }, firstBeat: number, lastBeat: number): { { number } }?
 	local spans: { { number } } = {}
 	for k, start in phrases do
 		if not Vec.finite(start) or (k > 1 and start <= phrases[k - 1]) then
@@ -265,6 +269,14 @@ local function phraseSpans(phrases: { number }, firstBeat: number, lastBeat: num
 		local from = math.max(start, firstBeat)
 		if finish > from then
 			table.insert(spans, { from, finish })
+		end
+	end
+	local n = #spans
+	if n >= 2 and #phrases >= 2 then
+		local tail, length = spans[n], phrases[#phrases] - phrases[#phrases - 1]
+		if tail[2] - tail[1] < ScenePlan.TAIL_SHARE * length then
+			spans[n - 1] = { spans[n - 1][1], tail[2] }
+			spans[n] = nil
 		end
 	end
 	return spans
@@ -310,16 +322,16 @@ local function choose(
 		local t0, t1 = BeatMap.timeAt(map, span[1]), BeatMap.timeAt(map, span[2])
 		table.insert(energies, if t0 ~= nil and t1 ~= nil then Energy.mean(energy, t0, t1) else 0)
 	end
-	local function scorer(scene: SceneId, e: number): number
+	local function scorer(scene: SceneId, e: number, f: number?): number
 		local fit = config.fits[scene]
 		if fit == nil then
 			return SceneRules.NO_FIT_SCORE
 		end
 		local planned: PlanScene = { id = scene, energy = fit.energy, fluidity = fit.fluidity, rare = fit.rare }
-		return ScenePlan.sceneScore(planned, { energy = e })
+		return ScenePlan.sceneScore(planned, { energy = e, fluidity = f })
 	end
 	local previous: SceneId? = if spans[1][1] > map.firstBeat then ShowNames.SceneId.Baseline else nil
-	local plan = SceneRules.plan(config, spans, energies, previous, scorer)
+	local plan = SceneRules.plan(config, spans, energies, previous, scorer, map)
 	return plan.picks, plan.reason
 end
 
@@ -347,7 +359,7 @@ end
 function ScenePlan.compile(config: ShowConfig, map: BeatMap, energy: EnergyTrack): ShowScore
 	local analysis = config.analysis
 	local firstBeat, lastBeat = map.firstBeat, map.firstBeat + #map.times - 1
-	local spans = phraseSpans(analysis.phrases, firstBeat, lastBeat)
+	local spans = ScenePlan.phraseSpans(analysis.phrases, firstBeat, lastBeat)
 	local picks: { Pick }?, reason: Reason? = nil, nil
 	if spans == nil then
 		reason = REASON.InvalidInput

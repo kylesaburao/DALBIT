@@ -14,7 +14,7 @@
 --   - Groups: a fixture in group 2 with a partner (mirror_pairs' right side) takes its partner's target reflected
 --     across spec.mirror, as HAMMER's B side does; every other Aim fixture (the left side, the solos, any other
 --     grouping's fixtures) is a fan fixture. Under the alternating envelope the pairs' crossing lines alternate.
---   - Moves (the beats the light's dim phase covers): the move into step k >= 1 occupies the tail of
+--   - Moves (the windows the cap holds at the floor, below): the move into step k >= 1 occupies the tail of
 --     [b0 + (k - 1) P, b0 + k P): it is Motion.planMove from step k - 1's pose, landing exactly on beat b0 + k P and
 --     starting as late as it can (its duration d before that beat's time); between moves every head is still. A move
 --     that can't fit in its step is downgraded: the fixture holds its previous pose through the step, reason
@@ -22,7 +22,10 @@
 --     unreachable target gives pan and tilt nil with reason Unreachable for that step. StepMoves plans the holds.
 --   - Comfort: each cue compiles at its motion scale s (StepMoves.scaled: velocity times s, acceleration s^2, jerk
 --     s^3, so a move takes 1/s as long and may downgrade); speed is the frame's motion scale. Aim is Hammer.aim's.
--- The light is never the family's: the core runs the spec's envelope.
+-- The light is the core's (the spec's envelope); the family only caps it: its compiled cue's cap is spec.floor while
+-- the fixture's own move runs, [moveStart, moveStart + d) in song seconds, and 1 elsewhere, so every move runs at or
+-- below the floor and the envelope plays unchanged between moves (the core applies it as one Cap layer, which only
+-- lowers). cap allocates nothing.
 -- Returns its PatternFamily (SceneTypes), frozen. Pure: no Roblox API, no Kit; requires ShowTypes, SceneTypes, Aim,
 -- BeatMap, Hammer, KeyedRandom, StepMoves and Vec. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.MechanicalMarchFamily. Mirror of
@@ -183,11 +186,33 @@ local function compileCue(scene: SceneContext, roles: { [number]: Role }, cue: S
 	return table.freeze({ scale = scale, holdStarts = table.freeze(starts), fixtures = table.freeze(perFixture) })
 end
 
+-- the ceiling that leaves the light alone
+local UNCAPPED = 1
+
+-- fixture index's light ceiling at (time, beat): floor while its move into the next step runs, else UNCAPPED
+local function capAt(plan: HammerPlan, floor: number, index: number, time: number, beat: number): number
+	local holds = plan.fixtures[index]
+	if holds == nil or #holds == 0 then
+		return UNCAPPED
+	end
+	local k = math.clamp(BeatMap.bisectRight(plan.holdStarts, beat), 1, #holds)
+	local nextHold = holds[k + 1]
+	if nextHold == nil or nextHold.moveDuration <= 0 then
+		return UNCAPPED
+	end
+	local start = nextHold.moveStart
+	return if time >= start and time < start + nextHold.moveDuration then floor else UNCAPPED
+end
+
 local function prepare(scene: SceneContext): PreparedScene
 	local roles = rolesOf(scene)
+	local floor = scene.spec.floor
 	local function compile(cue: ScoreCue, motionScale: number): CompiledCue
 		local plan = compileCue(scene, roles, cue, motionScale)
 		return table.freeze({
+			cap = function(index: number, songTime: number, beat: number): number
+				return capAt(plan, floor, index, songTime, beat)
+			end,
 			aim = function(
 				index: number,
 				songTime: number,
