@@ -194,11 +194,13 @@ export type TransportSnapshot = {
 }
 
 -- what the core asks of one fixture this frame. pan and tilt in radians (nil: no aim), intensity in [0, 1], color
--- linear RGB (nil: the venue's own), beamWidth in radians. valid false carries the reason.
+-- linear RGB (nil: the venue's own), beamWidth in radians, speed the share of the fixture's rate caps its renderer may
+-- use to follow the aim (nil: the renderer's own). valid false carries the reason.
 export type FixtureIntent = {
 	fixtureId: string,
 	pan: number?,
 	tilt: number?,
+	speed: number?,
 	intensity: number,
 	color: Vec3?,
 	beamWidth: number?,
@@ -206,10 +208,31 @@ export type FixtureIntent = {
 	reason: Reason?,
 }
 
--- one fixture's light as the venue's own show computes it, injected by the adapter for the BASELINE scene: the core
--- emits no aim in BASELINE (pan and tilt nil, the renderer keeps its own) and takes intensity and colour from here
+-- one fixture's light as the venue's own show computes it, injected by the adapter for the BASELINE scene: BASELINE
+-- takes intensity and colour from here and its aim from BaselineScan
 export type BaselineLight = { intensity: number, color: Vec3? }
 export type BaselineSource = (fixtureId: string, songTime: number, beat: number) -> BaselineLight
+
+-- BASELINE's aim: a Lissajous over a zone's floor box as a pure function of song time t (seconds), the same on every
+-- client. target = center + halfExtents * spread * (sin(2pi*t/period + phi), sin(2pi*t/(period*ratio) + phi)) on the
+-- zone's x and z, at the zone's floor (center.y - halfExtents.y), with phi = 2pi * Fixture.phase.
+-- spread = spreadMin + (1 - spreadMin) * energy and speed share = speedMin + (1 - speedMin) * energy, where energy in
+-- [0, 1] comes from the track analysis (its band curve, else its sections' energy); unknown energy is 0, calm (I08).
+-- energySmooth (seconds) smooths the energy so spread and speed never jump. A fixture listed in alternates scans
+-- that zone instead for the first alternateDuty share of each alternatePeriod (seconds), the switch blended over
+-- alternateBlend seconds.
+export type BaselineScan = {
+	zoneId: string,
+	period: number,
+	ratio: number,
+	spreadMin: number,
+	speedMin: number,
+	energySmooth: number,
+	alternates: { [string]: string },
+	alternatePeriod: number,
+	alternateDuty: number,
+	alternateBlend: number,
+}
 
 -- a one-shot event at a song time: it fires on a forward crossing (previous, current] no later than maxLate seconds
 -- after time, and recovery says what a join or seek does with it
