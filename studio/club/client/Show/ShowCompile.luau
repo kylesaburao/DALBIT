@@ -108,7 +108,6 @@ type Setup = {
 	specs: { [string]: SpecScene },
 }
 
-local REASON = ShowNames.Reason
 local SCENE = ShowNames.SceneId
 -- full motion, the calm share's upper bound: comfort never speeds up
 local FULL_MOTION = 1
@@ -185,7 +184,7 @@ function ShowCompile.valid(config: ShowConfig, zones: { [string]: Zone }): boole
 	if not BaselineScan.valid(config.baselineScan, zones) or not increasing(config.eventBeats) then
 		return false
 	end
-	for _, scene in config.scenes do
+	for _, scene: SceneId in config.scenes do
 		if not sceneValid(config, zones, scene) then
 			return false
 		end
@@ -234,7 +233,7 @@ local function specScenes(config: ShowConfig, zones: { [string]: Zone }, map: Be
 	for i, f in fixtures do
 		aims[i] = Groupings.aims(f)
 	end
-	for _, scene in config.scenes do
+	for _, scene: SceneId in config.scenes do
 		local spec = specOf(config, scene)
 		local family = if spec ~= nil then Scenes.family(spec.pattern) else nil
 		if spec ~= nil and family ~= nil then
@@ -296,7 +295,7 @@ local function cuePlans(setup: Setup, score: ShowScore): ({ CuePlan }, { number 
 		starts[i] = cue.startBeat
 	end
 	local forced: { [string]: CuePlan } = {}
-	for _, scene in setup.config.scenes do
+	for _, scene: SceneId in setup.config.scenes do
 		forced[scene] = cuePlan(setup, ScenePlan.forcedCue(setup.config, scene, setup.map))
 	end
 	return table.freeze(plans), table.freeze(starts), table.freeze(forced)
