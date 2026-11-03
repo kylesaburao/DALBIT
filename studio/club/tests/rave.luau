@@ -1611,6 +1611,8 @@ end)
 -- A small Roblox: instances with properties, children and attributes; every property and attribute write is logged as
 -- "<frame> <writer> <path>.<name>=<value>" while a log is open; the writer is the script whose handler is running.
 local log, writer, frame = nil, "-", 0
+-- while on (withPoses), every BulkMoveTo is logged too, a line per part: "<frame> <writer> <path>.Pose=<its frame>"
+local posesOn = false
 local data = setmetatable({}, { __mode = "k" })
 local Inst = {}
 local ISA = {
@@ -1981,7 +1983,13 @@ local function world(opts)
 	function methods.Raycast()
 		return nil
 	end
-	function methods.BulkMoveTo() end
+	function methods.BulkMoveTo(_, parts, frames)
+		if posesOn and log then
+			for i, p in parts do
+				table.insert(log, frame .. " " .. writer .. " " .. path(p) .. ".Pose=" .. tostring(frames[i]))
+			end
+		end
+	end
 	function methods.GetPlayers()
 		return {}
 	end
@@ -2089,7 +2097,8 @@ local function world(opts)
 	local rig = new("Model", "Rig", new("Folder", "Eclipse", building))
 	local headsFolder = new("Folder", "Heads", rig)
 	-- with opts.floods, Kit's floods alone (the last heads by number, so here every one), each lit and showing its
-	-- beams as built, and the DJ front light
+	-- beams as built (their attachments at the lens, as a head's, so with Kit's cones on they run as heads), and the
+	-- DJ front light
 	if opts.floods then
 		for i = 1, CLIENT.RaveCone_Floods do
 			local pan = new("Model", "Pan", new("Model", "Head_" .. i, headsFolder))
@@ -2098,8 +2107,8 @@ local function world(opts)
 			data[tilt].attrs.Pivot = cframe(v3(4 * i, 13, 0))
 			local lens = new("Part", "Lens", tilt, { CFrame = cframe(v3(4 * i, 12, 0)), Transparency = 0 })
 			new("SpotLight", "SpotLight", lens, { Enabled = true, Brightness = 3 })
-			new("Attachment", "Origin", lens)
-			new("Attachment", "End", lens)
+			new("Attachment", "Origin", lens, { Position = v3(0, 0, 0) })
+			new("Attachment", "End", lens, { Position = v3(0, 0, 0) })
 			new("Beam", "Core", lens, { Enabled = true })
 			new("Beam", "Glow", lens, { Enabled = true })
 		end
@@ -3282,21 +3291,25 @@ local SPLIT_RUNS = {
 	{ track = TRACK_HARD, heads = FLASH_HEADS, room = true, showHeads = true },
 	{ track = TRACK_CLUB, event = true, heads = FLASH_HEADS, room = true, showHeads = true },
 }
--- runs fn with every BulkMoveTo logged (each part's path and its frame), as the split's compare sees the poses
+-- runs fn with every BulkMoveTo logged (each part's path and its frame; world's BulkMoveTo writes them while posesOn),
+-- as the split's compare sees the poses
 local function withPoses(fn: () -> ())
-	local bulk = methods.BulkMoveTo
-	methods.BulkMoveTo = function(_, parts, frames)
-		if log then
-			for i, p in parts do
-				table.insert(log, frame .. " " .. writer .. " " .. path(p) .. ".Pose=" .. tostring(frames[i]))
-			end
-		end
-	end
+	posesOn = true
 	local ok, err = pcall(fn)
-	methods.BulkMoveTo = bulk
+	posesOn = false
 	if not ok then
 		error(err, 0)
 	end
+end
+-- the pose lines in a log (withPoses)
+local function poseCount(lines: { string }): number
+	local n = 0
+	for _, line in lines do
+		if string.find(line, ".Pose=", 1, true) then
+			n += 1
+		end
+	end
+	return n
 end
 
 test("the split: today's ClubRig writes what SPLIT's one-file ClubRig does, poses too, alone and with RaveRig", function()
@@ -3319,6 +3332,7 @@ test("the split: today's ClubRig writes what SPLIT's one-file ClubRig does, pose
 					local before = writes(opts, withRave and { "Split", "RaveRig" } or { "Split" }, reversed)
 					clearBus()
 					truthy(#now > 0, what .. ": nothing written")
+					truthy(poseCount(now) > 0 and poseCount(before) > 0, what .. ": no poses logged")
 					sameLogs(now, before, what)
 				end
 			end
@@ -3362,7 +3376,9 @@ test("the split: under a scripted bus today's ClubRig writes what SPLIT's does, 
 				local opts = table.clone(o)
 				opts.angles = true
 				local what = set[1] .. (o.calm and " calm" or "") .. (o.cue and " " .. o.cue or "")
-				sameLogs(busRun(rigSrc, set[2], opts), busRun(splitSrc, set[2], opts), what)
+				local now, before = busRun(rigSrc, set[2], opts), busRun(splitSrc, set[2], opts)
+				truthy(poseCount(now) > 0 and poseCount(before) > 0, what .. ": no poses logged")
+				sameLogs(now, before, what)
 			end
 		end
 	end)
