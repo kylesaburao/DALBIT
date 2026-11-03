@@ -2,9 +2,11 @@
 -- ECLIPSE's crowd level extras (brief 42 answer 50): the bodies of the VenueCrowd runner that holds the event dancers
 -- at Night and Full (ClubLifeLevel's), on the pit's spots beside the fixed cast. Each appears unseen at the lift front
 -- (ClubLifeExit.appear), walks to the spot the runner gave it (claimed in Claims under the venue's pit key, so the
--- fixed cast and the house's guests never take it), and dances there stint after stint, drifting like the cast
--- (ClubLifeDancer.extraLoop); sent out, it stops dancing, walks to the lift front and is removed once no player sees
--- it. State in the venue's ClubLifeState, S first; each body's own record lives in the adapter's closure.
+-- fixed cast and the house's guests never take it; set onto it, the reason warned, when the walk fails, so it never
+-- dances at the lift front), and dances there stint after stint, drifting like the cast
+-- (ClubLifeDancer.extraLoop); sent out, it stops dancing, walks to a clear point of the lift front's row
+-- (ClubLifeExit.walkOut) and is removed once no player sees it. State in the venue's ClubLifeState, S first; each
+-- body's own record lives in the adapter's closure.
 --
 --   ClubLifeExtras.points(S) -> { Point }
 --       -- the pit's spots as the runner's points (world x and z as plan x and y, world y as the height), in the pit
@@ -75,18 +77,29 @@ local function enter(S: S, b: Body)
 	b.entered = came
 end
 
--- the arrival: to its spot (claimed when still free), then dancing until it is sent out
+-- the arrival: to its spot (claimed when still free; set onto it only when truly stuck, the reason warned), then
+-- dancing until it is sent out
 local function arrive(S: S, b: Body, spot: number?, at: Vector3, mine: number, done: () -> ())
 	local npc = b.npc
 	b.busy = true
 	if spot ~= nil and Claims.claim(S.geo.pitArea.key(spot), npc) then
 		npc.spot = spot
 	end
-	NpcWalk.walkTo(npc, at, C.SpotReach)
+	local ok, why = NpcWalk.walkTo(npc, at, C.SpotReach)
 	if b.walks ~= mine or b.retired or npc.model.Parent == nil then
 		Spots.release(npc)
 		b.busy = false
 		return
+	end
+	if not ok then
+		warn(
+			"ClubLifeExtras: "
+				.. tostring(npc.name)
+				.. " stuck on the way to its spot ("
+				.. tostring(why)
+				.. "); set onto its spot"
+		)
+		NpcWalk.setOnto(npc, at)
 	end
 	done()
 	Spots.loadDances(npc)
@@ -94,8 +107,9 @@ local function arrive(S: S, b: Body, spot: number?, at: Vector3, mine: number, d
 	b.busy = false
 end
 
--- the way out: the dance ended, then to the exit
-local function depart(b: Body, at: Vector3, mine: number, done: () -> ())
+-- the way out: the dance ended, then to a clear point of the lift front's row (ClubLifeExit.walkOut: set onto one only
+-- when truly stuck, the reason warned), where it waits for the runner to retire it
+local function depart(S: S, b: Body, mine: number, done: () -> ())
 	local npc = b.npc
 	npc.leaving = true
 	hold(function(): boolean
@@ -103,7 +117,9 @@ local function depart(b: Body, at: Vector3, mine: number, done: () -> ())
 	end)
 	Spots.release(npc)
 	b.busy = true
-	NpcWalk.walkTo(npc, at, C.SpotReach)
+	Exit.walkOut(S, npc, function(): boolean
+		return b.walks ~= mine or b.retired or npc.model.Parent == nil
+	end)
 	b.busy = false
 	if b.walks == mine and not b.retired then
 		done()
@@ -154,7 +170,7 @@ function ClubLifeExtras.adapter(S: S, looks: { VenueLooks.Look }, points: { Poin
 				if mine == 1 then
 					arrive(S, b, spot, ClubLifeExtras.world(point), mine, done)
 				else
-					depart(b, ClubLifeExtras.world(point), mine, done)
+					depart(S, b, mine, done)
 				end
 			end)
 		end,
