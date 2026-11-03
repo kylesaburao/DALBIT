@@ -53,13 +53,13 @@ return {
 			Pad = {
 				Id = "production.independent_foundation.001",
 				C = { 1687.909, -372.911, -7.5 },
-				S = { 31.667, 38.333, 15 },
+				S = { 38.333, 31.667, 15 },
 				Yaw = -94,
 			},
 			Plinth = {
 				Id = "production.compound_plinth.001",
 				C = { 1687.909, -372.911, 0.4 },
-				S = { 26.667, 33.333, 0.8 },
+				S = { 33.333, 26.667, 0.8 },
 				Yaw = -94,
 			},
 			Fences = {
@@ -135,7 +135,7 @@ return {
 				Index = 1,
 				Id = "house.production.service_riser.001",
 				SourceObjectId = "basement.production_shaft.001",
-				C = { 1678.17, -369.306, -10 },
+				C = { 1678.144, -369.204, -10 },
 				S = { 6.333, 5.667, 20 },
 				Yaw = 176,
 			},
@@ -1176,13 +1176,13 @@ return {
 			Pad = {
 				Id = "production.independent_foundation.002",
 				C = { 1801.883, -340.23, -7.5 },
-				S = { 31.667, 38.333, 15 },
+				S = { 38.333, 31.667, 15 },
 				Yaw = -54,
 			},
 			Plinth = {
 				Id = "production.compound_plinth.002",
 				C = { 1801.883, -340.23, 0.4 },
-				S = { 26.667, 33.333, 0.8 },
+				S = { 33.333, 26.667, 0.8 },
 				Yaw = -54,
 			},
 			Fences = {
@@ -2299,13 +2299,13 @@ return {
 			Pad = {
 				Id = "production.independent_foundation.003",
 				C = { 1858.348, -270.501, -7.5 },
-				S = { 31.667, 38.333, 15 },
+				S = { 38.333, 31.667, 15 },
 				Yaw = -24,
 			},
 			Plinth = {
 				Id = "production.compound_plinth.003",
 				C = { 1858.348, -270.501, 0.4 },
-				S = { 26.667, 33.333, 0.8 },
+				S = { 33.333, 26.667, 0.8 },
 				Yaw = -24,
 			},
 			Fences = {
@@ -3422,13 +3422,13 @@ return {
 			Pad = {
 				Id = "production.independent_foundation.004",
 				C = { 1858.348, -129.499, -7.5 },
-				S = { 31.667, 38.333, 15 },
+				S = { 38.333, 31.667, 15 },
 				Yaw = 24,
 			},
 			Plinth = {
 				Id = "production.compound_plinth.004",
 				C = { 1858.348, -129.499, 0.4 },
-				S = { 26.667, 33.333, 0.8 },
+				S = { 33.333, 26.667, 0.8 },
 				Yaw = 24,
 			},
 			Fences = {
@@ -3504,7 +3504,7 @@ return {
 				Index = 4,
 				Id = "house.production.service_riser.004",
 				SourceObjectId = "basement.production_shaft.004",
-				C = { 1859.737, -139.791, -10 },
+				C = { 1859.659, -139.861, -10 },
 				S = { 6.333, 5.667, 20 },
 				Yaw = -66,
 			},
@@ -4545,13 +4545,13 @@ return {
 			Pad = {
 				Id = "production.independent_foundation.005",
 				C = { 1775.984, -44.209, -7.5 },
-				S = { 31.667, 38.333, 15 },
+				S = { 38.333, 31.667, 15 },
 				Yaw = 64,
 			},
 			Plinth = {
 				Id = "production.compound_plinth.005",
 				C = { 1775.984, -44.209, 0.4 },
-				S = { 26.667, 33.333, 0.8 },
+				S = { 33.333, 26.667, 0.8 },
 				Yaw = 64,
 			},
 			Fences = {
@@ -5668,13 +5668,13 @@ return {
 			Pad = {
 				Id = "production.independent_foundation.006",
 				C = { 1658.067, -31.815, -7.5 },
-				S = { 31.667, 38.333, 15 },
+				S = { 38.333, 31.667, 15 },
 				Yaw = 104,
 			},
 			Plinth = {
 				Id = "production.compound_plinth.006",
 				C = { 1658.067, -31.815, 0.4 },
-				S = { 26.667, 33.333, 0.8 },
+				S = { 33.333, 26.667, 0.8 },
 				Yaw = 104,
 			},
 			Fences = {
@@ -6791,13 +6791,13 @@ return {
 			Pad = {
 				Id = "production.independent_foundation.007",
 				C = { 1563.411, -93.285, -7.5 },
-				S = { 31.667, 38.333, 15 },
+				S = { 38.333, 31.667, 15 },
 				Yaw = 142,
 			},
 			Plinth = {
 				Id = "production.compound_plinth.007",
 				C = { 1563.411, -93.285, 0.4 },
-				S = { 26.667, 33.333, 0.8 },
+				S = { 33.333, 26.667, 0.8 },
 				Yaw = 142,
 			},
 			Fences = {
@@ -6873,7 +6873,7 @@ return {
 				Index = 7,
 				Id = "house.production.service_riser.007",
 				SourceObjectId = "basement.production_shaft.007",
-				C = { 1571.846, -87.227, -10 },
+				C = { 1571.945, -87.263, -10 },
 				S = { 6.333, 5.667, 20 },
 				Yaw = 52,
 			},
@@ -7914,13 +7914,13 @@ return {
 			Pad = {
 				Id = "production.independent_foundation.008",
 				C = { 1528.354, -224.123, -7.5 },
-				S = { 31.667, 38.333, 15 },
+				S = { 38.333, 31.667, 15 },
 				Yaw = -172,
 			},
 			Plinth = {
 				Id = "production.compound_plinth.008",
 				C = { 1528.354, -224.123, 0.4 },
-				S = { 26.667, 33.333, 0.8 },
+				S = { 33.333, 26.667, 0.8 },
 				Yaw = -172,
 			},
 			Fences = {

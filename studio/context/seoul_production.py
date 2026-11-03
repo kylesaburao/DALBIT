@@ -11,7 +11,8 @@ API (s1's seoul_plan.py loads this file with runpy and calls these with its ctx)
                                     encoded keys, from seoul_production_rows.py)
     checks(ctx, tables) -> list     (passed, message) pairs, from seoul_production_checks.py
     client(ctx, tables) -> dict     SeoulShowPlan.Production, from seoul_production_client.py
-    riser_boxes(ctx) -> list        the eight service riser boxes (s2 cuts its slab at their plan bounding boxes)
+    riser_boxes(ctx) -> list        the eight service riser boxes, each square to its compound (s2 cuts its slab at
+                                    each box as it stands, turned to its Yaw)
 
 ctx gives role(name) (archive objects with that role), xy(x_m, y_m) and z(m) (plan studs), studs(m), yaw(deg) (an
 archive angle to a plan yaw, Kit.yaw's convention), beam(obj) and box(obj). Only _beam and _box know the shape
@@ -87,6 +88,17 @@ class Role:
     SHAFT = "production_shaft"
     CABLE_ROUTE = "buried_cable_route"
 
+
+# The archive's box size is (x, y, z) in the box's own axes (scene.json's geometry_type_contract), and every box role
+# here keeps that order except the two sized from scene.json's constants.compound_size_m: the compound plinth and its
+# founded pad (the plinth's size plus 1.5 m each way). Their size reads (along y, along x, z). The evidence is each
+# compound's five fence panels, beams with exact end points: they run 9.6 m along the plinth's own x (+-4.8 m) and 8 m
+# along its y (+-4.0 m), identically in all eight compounds. Read in the contract's order the plinth (+-4 by +-5 m)
+# leaves the fence's ends 0.8 m past its x edges; read swapped it holds the fence (the long sides on its y edges, the
+# short sides 0.2 m inside its x edges) and the pad keeps an even 0.75 m round the plinth. The other box roles fit
+# their bounds in the contract's order (the fences, columns, horizontals, guards and ladder), and line_array_module
+# turns rotation + 90 to set its tangential width, the contract's convention.
+SIZE_YX_ROLES = frozenset((Role.PAD, Role.PLINTH))
 
 PRODUCTION_ROLES = (Role.PAD, Role.PLINTH, Role.FENCE, Role.COLUMN, Role.HORIZONTAL, Role.DIAGONAL, Role.CAP,
                     Role.STILE, Role.RUNG, Role.PLATFORM, Role.GUARD, Role.TRAY, Role.ARRAY_HANGER,
@@ -278,10 +290,15 @@ def _beam(ctx, obj):
     return dict(Id=obj["id"], A=_v(a), B=_v(e), W=_r(w), H=_r(h))
 
 
+def _own_axes(obj, s):
+    """A box object's size s (archive order, any units) in its own axes (x, y, z): SIZE_YX_ROLES' read swapped."""
+    return (s[1], s[0], s[2]) if obj["role"] in SIZE_YX_ROLES else tuple(s)
+
+
 def _box(ctx, obj):
     b = ctx.box(obj)
     c, s, yaw = (b["C"], b["S"], b["Yaw"]) if isinstance(b, dict) else b
-    return dict(Id=obj["id"], C=_v(c), S=_v(s), Yaw=_r(yaw))
+    return dict(Id=obj["id"], C=_v(c), S=_v(_own_axes(obj, s)), Yaw=_r(yaw))
 
 
 def _pt(ctx, p):
@@ -432,11 +449,49 @@ def _riser_across(blocked, limit):
     return min(ok, key=abs)
 
 
-def _riser(ctx, index, plinth, fences, cabinets):
+def _house_detail(ctx):
+    """The house detail on the plinth that the riser well clears, from the compounds module that builds it: (a column's
+    base plate side as a multiple of the column's width, a cabinet base's reveal past its body in metres)."""
+    compounds = _part("seoul_production_rows")["compounds"]
+    return compounds.BASE_PLATE[0], _metres(ctx, compounds.CAB_BASE[1])
+
+
+def _cabinet_spans(frame, s_n, riser, cabinets, reveal):
+    """The offsets across the route face (frame: the plinth's centre and the face's normal) where a riser of size
+    riser (along the normal, across) at s_n along the normal would meet a cabinet with its base's reveal."""
+    depth, across = riser
+    out = []
+    for cab in cabinets:
+        cg = cab["geometry"]
+        cn, ct = _local(frame[0], frame[1], cg["center"])
+        cs = _own_axes(cab, cg["size"])
+        if abs(cn - s_n) < _extent(cs, cg["rotation_z_deg"], frame[1]) + reveal + depth / 2:
+            reach = _extent(cs, cg["rotation_z_deg"], frame[1] + 90) + reveal + across / 2
+            out.append((ct - reach, ct + reach))
+    return out
+
+
+def _plate_floor(frame, s_n, s_t, riser, columns, plate_share):
+    """The least offset along the normal at which the riser's inner face clears every column base plate standing across
+    from it on the plinth's centre side (s_n when none reaches it)."""
+    depth, across = riser
+    floor = s_n
+    for col in columns:
+        cg = col["geometry"]
+        half = cg["section_width_m"] * plate_share / 2
+        cn, ct = _local(frame[0], frame[1], cg["start"])
+        if cn < s_n and abs(ct - s_t) < half + across / 2 and cn + half > s_n - depth / 2:
+            floor = max(floor, cn + half + depth / 2)
+    return floor
+
+
+def _riser(ctx, index, plinth, fences, cabinets, columns, detail):
     """One riser box: the archive shaft's section, its long side along the route, at the plinth face whose outward
     normal is nearest the compound's buried cable route (the contract; the archive's shaft sits at the plinth's
-    centre). It stands inside the fence and the plinth (its plan bounding box too, where s2 cuts the slab), and
-    slides along that face to clear the cabinets standing over it."""
+    centre), square to the compound (its Yaw that normal). It stands against the fence's inner face, inside the
+    plinth in the compound's frame, slid along that face to clear the cabinets and their bases, and where a column's
+    base plate stands across from it, pushed out to clear the plate, into the fence line's thickness but never past the
+    plinth's edge."""
     g = plinth["geometry"]
     centre, rot = g["center"], g["rotation_z_deg"]
     shaft = _nearest(ctx.role(Role.SHAFT), centre)
@@ -444,28 +499,28 @@ def _riser(ctx, index, plinth, fences, cabinets):
     across, depth = sg["size"][0], sg["size"][1]  # the shaft's x across the face, its longer y along the route
     route = _route_direction(ctx, centre)
     k = max(range(4), key=lambda i: math.cos(math.radians(rot + 90 * i - route)))
-    normal = rot + 90 * k
-    plinth_half = (g["size"][0] / 2, g["size"][1] / 2) if k % 2 == 0 else (g["size"][1] / 2, g["size"][0] / 2)
+    frame = (centre, rot + 90 * k)
+    size = _own_axes(plinth, g["size"])
+    plinth_half = (size[0] / 2, size[1] / 2) if k % 2 == 0 else (size[1] / 2, size[0] / 2)
     _, fence_half, fence_t = _fence_frame(plinth, fences)
     fence_half = fence_half if k % 2 == 0 else (fence_half[1], fence_half[0])
-    aabb = (_extent((depth, across), normal, 0), _extent((depth, across), normal, 90))
-    ext_n = _extent((2 * aabb[0], 2 * aabb[1]), 0, normal)
-    ext_t = _extent((2 * aabb[0], 2 * aabb[1]), 0, normal + 90)
-    s_n = min(plinth_half[0] - ext_n, fence_half[0] - fence_t / 2 - depth / 2)
-    blocked = []
-    for cab in cabinets:
-        cg = cab["geometry"]
-        cn, ct = _local(centre, normal, cg["center"])
-        if abs(cn - s_n) < _extent(cg["size"], cg["rotation_z_deg"], normal) + depth / 2:
-            reach = _extent(cg["size"], cg["rotation_z_deg"], normal + 90) + across / 2
-            blocked.append((ct - reach, ct + reach))
-    s_t = _riser_across(blocked, min(plinth_half[1] - ext_t, fence_half[1] - fence_t / 2 - across / 2))
+    plate_share, reveal = detail  # _house_detail's
+    s_n = min(plinth_half[0], fence_half[0] - fence_t / 2) - depth / 2
+    s_t = _riser_across(_cabinet_spans(frame, s_n, (depth, across), cabinets, reveal),
+                        min(plinth_half[1], fence_half[1] - fence_t / 2) - across / 2)
     if s_t is None:
         raise ValueError("seoul_production: %s has no clear place for its riser on its route face" % plinth["id"])
+    s_n = _plate_floor(frame, s_n, s_t, (depth, across), columns, plate_share)
+    if s_n > plinth_half[0] - depth / 2 + FIT_TOL:
+        raise ValueError("seoul_production: %s's riser can't clear its column base plates inside the plinth"
+                         % plinth["id"])
+    if any(lo < s_t < hi for lo, hi in _cabinet_spans(frame, s_n, (depth, across), cabinets, reveal)):
+        raise ValueError("seoul_production: %s's riser, pushed clear of its base plates, meets a cabinet"
+                         % plinth["id"])
     street = _one(ctx, Role.STAGE)["geometry"]["z_min"]  # the riser runs from the street down to s5's L1 floor
-    c = _world(centre, normal, s_n, s_t, (street + L1_FLOOR_M) / 2)
+    c = _world(centre, frame[1], s_n, s_t, (street + L1_FLOOR_M) / 2)
     return dict(Index=index, Id=RISER_ID % index, SourceObjectId=shaft["id"], C=_pt(ctx, c),
-                S=_size(ctx, (depth, across, street - L1_FLOOR_M)), Yaw=_r(ctx.yaw(normal)))
+                S=_size(ctx, (depth, across, street - L1_FLOOR_M)), Yaw=_r(ctx.yaw(frame[1])))
 
 
 def riser_boxes(ctx):
@@ -474,11 +529,13 @@ def riser_boxes(ctx):
          C (x, y, z) plan studs, S (x along Yaw, y, z) studs, Yaw plan degrees}
     Computed from ctx and the archive only (no Stadium table), so s2's section can cut its slab at the same boxes."""
     fences = _by_compound(ctx, Role.FENCE)
+    columns = _by_compound(ctx, Role.COLUMN)
+    detail = _house_detail(ctx)
     out = []
     for plinth in _plinths(ctx):
         i = plinth["metadata"]["tower_index"]
         cabinets = [o for role in CABINET_KIND for o in _by_compound(ctx, role)[i]]
-        out.append(_riser(ctx, i, plinth, fences[i], cabinets))
+        out.append(_riser(ctx, i, plinth, fences[i], cabinets, columns[i], detail))
     return out
 
 

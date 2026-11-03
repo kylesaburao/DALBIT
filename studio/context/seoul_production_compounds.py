@@ -46,6 +46,8 @@ API
     WELL_GUARD_ID, HATCH_ID: the riser guard's and hatch's house id patterns, by compound index (for checks).
     ACCESS_SIDE, WELL_GUARD_H: the riser box's u side left open (-1: its -u wall), and the guard's top above the
         plinth (Plan.BALUSTRADE_H), in studs (for checks).
+    BASE_PLATE, CAB_BASE: a column's base plate and a cabinet's base, house detail on the plinth (seoul_production's
+        riser fit reads them to keep the well clear of both).
 
 Units: plan studs, z above the street; yaw in plan degrees (Kit.yaw). Every detail size below is studs.
 The suite: python3 studio/context/tests/seoul_production_compounds_test.py
