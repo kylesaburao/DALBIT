@@ -1263,6 +1263,8 @@ Kit.Atmosphere.Client = {
 	Ease = 20,              -- seconds a staff cue takes to ease from the old look to the new
 	LowerExposure = Kit.Atmosphere.Keys.Golden.Lighting.ExposureCompensation,
 	ContextRoot = "DalbitContext",   -- Workspace's context folder (README section 20)
+	SeoulRoot = "DalbitSeoul", -- Workspace's Seoul district root (brief 42): CityLights lights its towers
+	SeoulTowers = "Towers", -- the Seoul root's towers model, one Model per tower, lit like the context's
 }
 
 -- The staff cue besides the Jumps: Cycle runs the automatic day on the shared clock (the default); from a staff jump
