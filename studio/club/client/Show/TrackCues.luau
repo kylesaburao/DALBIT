@@ -16,8 +16,9 @@
 --     drop energy, the highest first (equal energies: the earlier first), at most peakMax of them. A track with any
 --     drop has at least one peak: when no drop's energy is known, the first drop is the peak. Every other cue's flag
 --     is false.
---   - Break: at the start of each breakdown or outro section that follows a drop, that is with a drop since the
---     last break, so one break ends each run of drops and a section between (main, build, unknown) carries the drop on.
+--   - Break: at the start of the first section after a run of drops that isn't a drop, whatever its label (main,
+--     build, breakdown, outro or unknown), so one break ends each run of drops; an unknown section ends the drop on the
+--     calm side (I08). A build after a drop gets its break first, then its build, at the same time.
 --   - Build: at the start of each build section.
 --   - Burst: an extra rise inside a drop section, read from the analysis's energy curve (ShowNames.Curve.Energy). The
 --     rise at a curve sample is the mean of the burstWindow seconds from it minus the mean of the burstWindow seconds
@@ -27,7 +28,9 @@
 --     a tie), among the samples at least burstGap seconds after the section's start and after the previous burst.
 --     With no energy curve, or one without a finite positive hop, there are no bursts and report.bursts is
 --     Reason.Unknown.
---   - A section of any other label (intro, main, unknown) gives no cue (I08: unknown stays unknown).
+--   - Otherwise an intro, main or unknown section gives no cue of its own (I08: unknown stays unknown).
+--   Bursts are rare by design: the analysis already labels a track's strong rises as drop sections, so they arrive
+--   as drops; a burst is only a rise left inside one.
 -- An analysis whose beats make no valid beat map gives no cues, report.reason Reason.InvalidInput; so do params that
 -- are non-finite, a negative peakMargin, burstRise, burstGap or peakMax, or a burstWindow of 0 or less.
 -- Pure Luau: no Roblox API, no Kit and no venue names; every value comes in through CueParams. Allocates per call,
@@ -242,14 +245,12 @@ local function sortedSections(sections: { Section }): ({ Section }, number)
 	return out, #sections - #order
 end
 
--- the cue a section starts, if any; running says a drop has run since the last break
-local function startKind(label: SectionLabel, running: boolean): CueKind?
+-- the cue a section starts of its own, if any (a break comes from the run of drops before it, not its label)
+local function ownKind(label: SectionLabel): CueKind?
 	if label == Label.Drop then
 		return Kind.Drop
 	elseif label == Label.Build then
 		return Kind.Build
-	elseif (label == Label.Breakdown or label == Label.Outro) and running then
-		return Kind.Break
 	end
 	return nil
 end
@@ -284,15 +285,27 @@ function TrackCues.fromAnalysis(analysis: TrackAnalysis, params: CueParams): ({ 
 	end
 	local peaks = peakDrops(drops, params)
 	local made: { Made } = {}
+	-- running: a drop has started since the last break; dropIndex: the section's place among the drops
 	local running, dropIndex = false, 0
 	local function add(t: number, kind: CueKind, peak: boolean)
 		table.insert(made, { cue = { t = t, kind = kind, peak = peak }, seq = #made + 1 })
 	end
+	local function addBursts(curve: Samples?, span: Span)
+		if curve == nil then
+			return
+		end
+		local times: { number } = {}
+		sectionBursts(curve, span, params, times)
+		for _, t in times do
+			add(t, Kind.Burst, false)
+		end
+	end
 	for _, s in sections do
 		local isDrop = s.label == Label.Drop
 		dropIndex += if isDrop then 1 else 0
-		local kind: CueKind? = startKind(s.label, running)
-		if kind == nil then
+		local kind: CueKind? = ownKind(s.label)
+		local ends = running and not isDrop
+		if kind == nil and not ends then
 			continue
 		end
 		local span = spanOf(map, s)
@@ -300,18 +313,16 @@ function TrackCues.fromAnalysis(analysis: TrackAnalysis, params: CueParams): ({ 
 			skipped += 1
 			continue
 		end
-		add(span.t0, kind, isDrop and peaks[dropIndex] == true)
+		if ends then
+			add(span.t0, Kind.Break, false)
+			running = false
+		end
+		if kind ~= nil then
+			add(span.t0, kind, isDrop and peaks[dropIndex] == true)
+		end
 		if isDrop then
 			running = true
-			if samples ~= nil then
-				local times: { number } = {}
-				sectionBursts(samples, span, params, times)
-				for _, t in times do
-					add(t, Kind.Burst, false)
-				end
-			end
-		elseif kind == Kind.Break then
-			running = false
+			addBursts(samples, span)
 		end
 	end
 	local report: CueReport =
