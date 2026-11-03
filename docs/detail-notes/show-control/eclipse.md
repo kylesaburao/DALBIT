@@ -549,3 +549,36 @@ Across the wrap, from (3.0, 0.2) towards (−3.0, 0.25) with dt 1/60 and speed 1
   RaveRig's own. The core's intents take over again once the ease ends.
 - **The shadow run** (`EclipseShadow.client.luau`) stands down while the flag is on: the heads then run on the core
   itself.
+
+## Beat consumers (b4, item 20)
+
+The club's consumers take their timing from the show's shared beat (Show/Beat over Show/TrackData) and its semantic
+events (Show/Semantic) through `studio/club/client/ClubBeat.luau`: one Source per venue, on the server through
+ClubLifeDeps and on each client through `ClubBeatPlace.luau`. The switches are `Kit.ClubLife.ShowBeat` (also
+`Kit.ShowVenues.eclipse.Beat`), published as ReplicatedStorage.ClubLife's `ShowBeat*` attributes and read at each
+use. With a switch on but no Track for the playing key, its consumer warns once per track and runs the off path.
+Contract: `b4-consumers-contract.md`.
+
+- **Camera shake** (ClubShake, ShakeMath; `ShowBeatShake`). On: the pulse is `ShakeMath.gridBeat` over the seconds
+  since the last grid beat with BeatDecay's shape, the swell is the semantic stream's energy (`ClubBeat.state`), and
+  the jolt and the primary DJ's drop hands-up come on each peak event the follower crosses. Off: the Rig's Beat,
+  Swell and Drop from ClubRig.
+- **DJs** (DjGear and DjPlan over DjPlanGrid on the clients, ClubLifeMusic's djStart and djSteer on the server;
+  `ShowBeatDjs`). On: the idle chain and the crate dig take their bars from the track's beat map (`DjPlan.idleOn`,
+  `digOn`), and the loops play and steer on its beats (`DanceTempo.positionAt`, `steerAt`); the mix and the drop
+  actions stay on NextStart and the cue map. Off: Tempo_<key> from the cue map's first downbeat.
+- **Dancers** (ClubDance and DanceCrowd for the crowd and the hype DJs' dances, DanceBounce, the players' DancePlay;
+  `ShowBeatDancers`). On: DanceTempo's grid is the shared beat's downbeats (`positionAt`, `steerAt`, `dipAt` at the
+  Track's bpm); a client's grid is the cue map's until its spawned setup is ready. Off: Tempo_<key> from the cue
+  map's first cue.
+- **Club NPCs** (ClubLifeMusic's drop signal and B2B phrases; `ShowBeatNpcs`). On: the drop signal fires once per
+  peak event the server's follower crosses (`kind` drop, `peak` = `ClubBeat.isMajor`), and the B2B swaps and
+  handovers fall on the analysis's phrase starts (`ClubBeat.phrases`, `B2B.swapOn`, `trackHandoversOn`). Off:
+  CueClock over the cue map, and phrases of PhraseBeats from the drops and the track's tempo (`B2B.swapAt`,
+  `trackHandovers`). The track changes (DjOnAir, DjMixEnd) are CueClock's either way.
+
+**The follower's no-replay rule** (`ClubBeat.follow`, `follower:step`). Each event fires at most once, and only while
+no later than its MaxLate (`ShowBeat.MaxLate`). A first step, or a new track (another key, or the same key back by
+more than SeekJump), within SeekJump of the track's start fires the events from 0 to there, as CueClock fires a
+start's cues. Joined further in, a seek (more than SeekJump off where the last step and the server time since put
+it), or a nil track resets the follower and fires nothing, so nothing replays. Paused, nothing fires.

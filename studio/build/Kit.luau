@@ -7454,6 +7454,101 @@ for name, energy in Kit.ClubLife.Show.Energy do
 	assert(energy >= 0 and energy <= 1, "Kit.ClubLife.Show.Energy." .. name .. ": not 0..1")
 end
 assert(Kit.ClubLife.Show.Energy.Peak > Kit.ClubLife.Show.Energy.Drop, "Kit.ClubLife.Show.Energy.Peak: not over Drop")
+-- The club's shared beat (brief 41 item 20; studio/club/client/ClubBeat.luau): each switch true hands its consumer's
+-- musical timing to the show's canonical beat and semantic events, false keeps today's timing at once. Shake: the
+-- camera shake (ClubShake). Djs: DjGear and DjPlan on the clients and the DJs' deck dances on the server. Dancers: the
+-- NPC crowd's dance grid (ClubDance, DanceCrowd), DanceBounce and players' own dances (DancePlay). Npcs: the server's
+-- drop signal (the hype DJ's jumps, the moments, the glowstick throws) and the B2B's phrase grid. No Build constructor
+-- reads these.
+Kit.ClubLife.ShowBeat = table.freeze({
+	Shake = true,
+	Djs = true,
+	Dancers = true,
+	Npcs = true,
+	-- the energy change (0..1) that makes a semantic energy event: about a fifth of the scale, so a track's sections
+	-- (a break, the groove, a drop) each land in their own step and a bar's wobble stays inside one
+	EnergyStep = 0.2,
+	-- seconds a semantic event may fire late and still fire: two of the crowd's ticks, so one late server tick still
+	-- fires its drop
+	MaxLate = 2 * Kit.ClubLife.Tick,
+})
+assert(
+	Kit.ClubLife.ShowBeat.EnergyStep > 0 and Kit.ClubLife.ShowBeat.EnergyStep <= 1,
+	"Kit.ClubLife.ShowBeat.EnergyStep: not in (0, 1]"
+)
+assert(
+	Kit.ClubLife.ShowBeat.MaxLate >= Kit.ClubLife.Tick,
+	"Kit.ClubLife.ShowBeat.MaxLate: under one tick, so a tick may skip an event"
+)
+-- the switches for the clients (ClubLife publishes Client's entries as ReplicatedStorage.ClubLife attributes)
+Kit.ClubLife.Client.ShowBeatShake = Kit.ClubLife.ShowBeat.Shake
+Kit.ClubLife.Client.ShowBeatDjs = Kit.ClubLife.ShowBeat.Djs
+Kit.ClubLife.Client.ShowBeatDancers = Kit.ClubLife.ShowBeat.Dancers
+Kit.ClubLife.Client.ShowBeatNpcs = Kit.ClubLife.ShowBeat.Npcs
+-- the semantic params for the clients' sources (ClubBeatPlace)
+Kit.ClubLife.Client.ShowBeatEnergyStep = Kit.ClubLife.ShowBeat.EnergyStep
+Kit.ClubLife.Client.ShowBeatMaxLate = Kit.ClubLife.ShowBeat.MaxLate
+-- The show venues (brief 41 item 21, docs/detail-notes/show-control/venues.md section 1): every venue the show rig runs
+-- in, by venue id (lower case, stable for the venue's life). Each entry's fields, whose meanings venues.md section 1
+-- gives: Id, Zone, Lists, Manifest (optional while the venue is dormant), Plan (optional), Room (optional), Show, Rave
+-- (optional), Beat, Crowd (optional) and Djs (optional). Crowd's and Djs' own fields are the ones that table lists; a
+-- venue without Crowd runs no crowd, and one without Djs runs no DJs. ECLIPSE's Show, Rave and Beat are the tables
+-- Kit.ClubLife.Show, Kit.ClubLife.Rave and Kit.ClubLife.ShowBeat (one table, two names), so every reader of those
+-- keeps working. Each venue's id is written here once, its single definition in Kit: Kit can't require
+-- studio/club/client/VenueNames.luau, and the venues test (studio/club/tests/show/venues.luau) checks that
+-- VenueNames.Default is ECLIPSE's key. No Build constructor reads this table.
+Kit.ShowVenues = table.freeze({
+	eclipse = table.freeze({
+		Id = "eclipse",
+		Zone = Kit.ClubLife.SoundZone,
+		Lists = table.freeze({ Club = Kit.ClubLife.SoundZone, Hard = Kit.ClubLife.SoundZone }),
+		Manifest = "EclipseManifest",
+		Show = Kit.ClubLife.Show,
+		Rave = Kit.ClubLife.Rave,
+		Beat = Kit.ClubLife.ShowBeat,
+	}),
+	-- the Seoul 2100 stadium 한마당 CONVERGENCE (brief 42), dormant (venues.md "A dormant venue"); d2's s3 owns it.
+	-- Manifest: its manifest builder module in ReplicatedStorage.DalbitClub; Plan: its generated plan data module in
+	-- ReplicatedStorage.DalbitShared (venues.md v1.2). Beat: every switch off, EnergyStep and MaxLate ShowBeat's.
+	-- Crowd: Counts, the dancers at each crowd level (the user's answers 32 and 36); StartDancing and Shake (the camera
+	-- shake's Club and Pit strengths and Rim falloff) ECLIPSE's. Djs: Cast, the headliner and the six hype DJs by their
+	-- look names in studio/club/SeoulLookData.luau's DJ_LOOKS, placeholder until b4 wires the stadium's cast; Rotation,
+	-- the "counter" kind (b4's DjRotation.KIND.COUNTER) with the headliner moving every track ("track", b4's
+	-- Kit.ShowVenueRotation.Track); DropMove, the hype DJs' move on each drop, ECLIPSE's.
+	hanmadang = table.freeze({
+		Id = "hanmadang",
+		Zone = "Hanmadang",
+		Lists = table.freeze({ Club = "Hanmadang", Hard = "Hanmadang" }),
+		Manifest = "SeoulManifest",
+		Plan = "SeoulShowPlan",
+		Show = table.freeze({ Heads = false, Families = table.freeze({}) }),
+		Beat = table.freeze({
+			Shake = false,
+			Djs = false,
+			Dancers = false,
+			Npcs = false,
+			EnergyStep = Kit.ClubLife.ShowBeat.EnergyStep,
+			MaxLate = Kit.ClubLife.ShowBeat.MaxLate,
+		}),
+		Crowd = table.freeze({
+			Counts = table.freeze({ Low = 60, Night = 90, Full = 120 }),
+			StartDancing = Kit.ClubLife.StartDancing,
+			Shake = table.freeze({
+				Club = Kit.ClubLife.Client.ShakeClub,
+				Pit = Kit.ClubLife.Client.ShakePit,
+				Rim = Kit.ClubLife.Client.ShakeRim,
+			}),
+		}),
+		Djs = table.freeze({
+			Cast = table.freeze({
+				Headliner = "Dain",
+				Hype = table.freeze({ "Yeseo", "Lumi", "Ahyoung", "Saebom", "Junho", "Kai" }),
+			}),
+			Rotation = table.freeze({ Kind = "counter", Every = "track" }),
+			DropMove = Kit.ClubLife.B2B.DropMove,
+		}),
+	}),
+})
 
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
 -- lobbies' doors, one dispatch per bank (studio/lifts/Dispatch.luau), run by ServerScriptService.DalbitLifts (Lifts,

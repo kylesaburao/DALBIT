@@ -1,0 +1,322 @@
+#!/usr/bin/env python3
+"""Writes the golden vectors for RoomMath, the room families' shared primitives, computed by the archive's reference.
+
+The archive (docs/detail-notes/show-control/archive) is downloaded data, so its Python never runs from inside it.
+Copy its `reference/` folder somewhere else first, then run this script with Python's isolated mode, giving the
+copy's path:
+
+    python3 -I docs/detail-notes/show-control/tools/goldens_room.py <path to the copy of reference/>
+
+It imports `psc` from that path and writes one `--!strict` ModuleScript, studio/club/tests/show/fixtures/roommath.luau
+(found from this file's place in the repo, not the working directory), in goldens.py's format: one frozen table of
+plain data, every input needed to replay a case beside the reference's output, keys in the Luau port's camelCase.
+Numbers are printed with `repr`, and a non-finite number, a missing value or a row whose keys differ from its
+siblings' stops the run. Each `errors` array lists inputs the reference rejects with ValueError, checked here when
+generated. The output is deterministic: two runs write byte-identical files.
+
+The emitter below is goldens.py's, copied: goldens.py runs its own main() when loaded, which would rewrite every
+other fixture, so it can't be imported for its helpers.
+"""
+from __future__ import annotations
+
+import math
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
+OUT_DIR = os.path.join(REPO, "studio", "club", "tests", "show", "fixtures")
+OUT_NAME = "roommath.luau"
+GENERATOR = "docs/detail-notes/show-control/tools/goldens_room.py"
+COLUMN_WIDTH = 120  # stylua.toml column_width
+TAB_WIDTH = 4  # stylua.toml indent_width, the width StyLua counts a tab as
+
+if len(sys.argv) != 2:
+    sys.exit("usage: python3 -I " + GENERATOR + " <path to a copy of the archive's reference/ folder>")
+REF = os.path.abspath(sys.argv[1])
+if os.path.commonpath([REF, REPO]) == REPO:
+    sys.exit("run the reference from a copy outside the repo, not from the archive itself")
+sys.path.insert(0, REF)
+
+from psc import atmosphere, budget, patterns  # noqa: E402
+
+
+# ---------------------------------------------------------------- Luau emitter (goldens.py's)
+
+
+IDENT_OK = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
+
+
+def lua_string(s: str) -> str:
+    out = ['"']
+    for byte in s.encode("utf-8"):
+        ch = chr(byte)
+        if ch == "\\":
+            out.append("\\\\")
+        elif ch == '"':
+            out.append('\\"')
+        elif 0x20 <= byte < 0x7F:
+            out.append(ch)
+        else:
+            out.append("\\x%02X" % byte)
+    out.append('"')
+    return "".join(out)
+
+
+def lua_number(x) -> str:
+    if isinstance(x, bool):
+        raise TypeError("bool is not a number")
+    if isinstance(x, int):
+        return str(x)
+    if not math.isfinite(x):
+        raise ValueError("non-finite number in a fixture")
+    return repr(float(x))
+
+
+def inline(v) -> str:
+    if v is None:
+        raise ValueError("nil in a fixture")
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return lua_number(v)
+    if isinstance(v, str):
+        return lua_string(v)
+    if isinstance(v, (list, tuple)):
+        if not v:
+            return "{}"
+        return "{ " + ", ".join(inline(x) for x in v) + " }"
+    if isinstance(v, dict):
+        return "{ " + ", ".join(key(k) + " = " + inline(x) for k, x in v.items()) + " }"
+    raise TypeError("unsupported fixture value %r" % (v,))
+
+
+def key(k: str) -> str:
+    if not k or not set(k) <= IDENT_OK or k[0].isdigit():
+        raise ValueError("fixture keys are identifiers: %r" % (k,))
+    return k
+
+
+def check_rows(v) -> None:
+    if isinstance(v, (list, tuple)):
+        shapes = {tuple(x.keys()) for x in v if isinstance(x, dict)}
+        if len(shapes) > 1:
+            raise ValueError("rows of one array differ in keys: %r" % (sorted(shapes),))
+        for x in v:
+            check_rows(x)
+    elif isinstance(v, dict):
+        for x in v.values():
+            check_rows(x)
+
+
+def emit(v, depth: int, prefix: str, suffix: str) -> list[str]:
+    """Lines for `prefix .. v .. suffix` at `depth` tabs: one line when it fits the column width, else expanded."""
+    pad = "\t" * depth
+    one = pad + prefix + inline(v) + suffix
+    if depth * TAB_WIDTH + len(one) - depth <= COLUMN_WIDTH or not isinstance(v, (list, tuple, dict)) or not v:
+        return [one]
+    lines = [pad + prefix + "{"]
+    items = v.items() if isinstance(v, dict) else ((None, x) for x in v)
+    for k, x in items:
+        lines.extend(emit(x, depth + 1, "" if k is None else key(k) + " = ", ","))
+    lines.append(pad + "}" + suffix)
+    return lines
+
+
+def write_fixture(name: str, header: list[str], data: dict) -> str:
+    check_rows(data)
+    lines = ["--!strict", "-- Generated by " + GENERATOR + "; never hand-edited."]
+    lines += [("-- " + h).rstrip() for h in header]
+    lines += emit(data, 0, "local data = ", "")
+    lines += ["", "return table.freeze(data)", ""]
+    text = "\n".join(lines)
+    path = os.path.join(OUT_DIR, name)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    return path
+
+
+def vec(v) -> list:
+    return [float(x) for x in v]
+
+
+def rejected(fn, *args) -> bool:
+    try:
+        fn(*args)
+    except ValueError:
+        return True
+    return False
+
+
+def error_rows(fn, names: list[str], cases: list[tuple]) -> list[dict]:
+    rows = []
+    for case in cases:
+        if not rejected(fn, *case):
+            raise ValueError("%s accepts %r, listed as an error case" % (fn.__name__, case))
+        rows.append(dict(zip(names, (float(x) for x in case))))
+    return rows
+
+
+# ---------------------------------------------------------------- patterns
+
+
+def ring_fixture() -> dict:
+    pairs = [(0.0, 0.0), (0.1, 0.3), (0.9, 0.1), (0.1, 0.9), (0.25, 0.75), (1.3, 0.2), (-0.4, 0.45), (2.0, -3.0),
+             (0.5, 0.0), (-1e-9, 1e-9), (7.125, -2.375)]
+    rings = [{"a": a, "b": b, "distance": patterns.ring_distance(a, b)} for a, b in pairs]
+    lobes = []
+    for coord, phase, width in [(0.0, 0.0, 0.1), (0.1, 0.0, 0.1), (0.95, 0.05, 0.1), (0.5, 0.0, 0.2),
+                                (0.3, 1.25, 0.05), (-0.2, 0.6, 0.3), (0.0, 0.5, 0.01), (0.7, 0.7, 2.0)]:
+        lobes.append({"coordinate": coord, "phase": phase, "width": width,
+                      "value": patterns.halo_lobe(coord, phase, width)})
+    lobe_errors = error_rows(patterns.halo_lobe, ["coordinate", "phase", "width"],
+                             [(0.0, 0.0, 0.0), (0.2, 0.1, -0.5)])
+    return {"ringDistance": rings, "haloLobe": lobes, "haloLobeErrors": lobe_errors}
+
+
+def fan_fixture() -> dict:
+    fans = []
+    for count, spread, center, tilt in [(0, 1.0, 0.0, 0.2), (1, 1.2, 0.3, -0.1), (2, 1.0, 0.0, 0.0),
+                                        (7, 1.5, -0.25, 0.4), (7, 0.0, 1.0, 0.0), (3, 2.0, 0.5, 0.3),
+                                        (12, 0.9, -1.1, -0.6)]:
+        rays = patterns.laser_fan(count, spread, center, tilt)
+        if any(t != tilt for _, t in rays):
+            raise ValueError("laser_fan changed the tilt")
+        fans.append({"count": count, "spread": spread, "centerPan": center, "tilt": tilt,
+                     "pans": [p for p, _ in rays]})
+    errors = []
+    for count, spread in [(-1, 1.0), (3, -0.5), (0, -1.0)]:
+        if not rejected(patterns.laser_fan, count, spread, 0.0, 0.0):
+            raise ValueError("laser_fan accepts count %r spread %r" % (count, spread))
+        errors.append({"count": count, "spread": spread})
+    return {"laserFan": fans, "laserFanErrors": errors}
+
+
+# ---------------------------------------------------------------- atmosphere
+
+
+def atmosphere_fixture() -> dict:
+    density_cases = [
+        (0.0, 0.0, 0.0, 0.0),
+        (0.4, 0.0, 0.0, 3.0),
+        (0.2, 0.5, 0.0, 2.0),       # loss 0: linear
+        (1.0, 0.0, 0.5, 2.0),       # pure decay
+        (0.0, 1.0, 0.5, 2.0),
+        (0.3, 0.8, 1.5, 0.25),
+        (0.6, 0.2, 0.25, 0.0),      # seconds 0 holds the initial density
+        (0.0, 1.0, 2.0, 1e-9),      # expm1: a naive 1 - exp loses about seven digits here
+        (0.5, 3.0, 0.7, 1e-12),
+        (0.0, 2.0, 1e-12, 4.0),     # tiny loss: nearly linear through the expm1 branch
+        (0.9, 0.1, 4.0, 30.0),      # settles at source / loss
+        (5.0, 12.0, 0.05, 90.0),
+    ]
+    density = [{"initial": i, "source": s, "loss": l, "seconds": t, "value": atmosphere.density_at(i, s, l, t)}
+               for i, s, l, t in density_cases]
+    density_errors = error_rows(atmosphere.density_at, ["initial", "source", "loss", "seconds"],
+                                [(-0.1, 0.0, 0.0, 1.0), (0.0, -1.0, 0.0, 1.0), (0.0, 0.0, -0.5, 1.0),
+                                 (0.0, 0.0, 0.0, -1.0)])
+    prep_cases = [
+        (0.0, 0.5, 0.0, 2.0, 10.0),     # loss 0: linear
+        (0.6, 0.2, 0.0, 2.0, 10.0),     # falling with no loss: clamped at 0
+        (0.0, 0.5, 0.5, 2.0, 10.0),
+        (0.3, 0.8, 1.5, 0.25, 10.0),
+        (0.3, 0.8, 1.5, 0.25, 0.5),     # clamped at the cap
+        (0.9, 0.1, 0.25, 4.0, 10.0),    # decay alone overshoots: clamped at 0
+        (0.0, 1.0, 2.0, 1e-9, 5.0),     # expm1 at tiny seconds, then the cap
+        (0.0, 1e-9, 2.0, 1e-9, 5.0),    # expm1 at tiny seconds, unclamped
+        (0.2, 0.2, 0.7, 3.0, 1.0),      # holding a level costs loss * level
+        (0.0, 0.4, 1e-12, 2.0, 1.0),    # tiny loss: nearly linear through the expm1 branch
+    ]
+    prep = [{"initial": i, "desired": d, "loss": l, "seconds": t, "cap": c,
+             "value": atmosphere.preparation_source(i, d, l, t, c)} for i, d, l, t, c in prep_cases]
+    prep_errors = error_rows(atmosphere.preparation_source, ["initial", "desired", "loss", "seconds", "cap"],
+                             [(0.0, 0.5, 0.5, 0.0, 1.0), (0.0, 0.5, 0.5, -1.0, 1.0), (-0.1, 0.5, 0.5, 1.0, 1.0),
+                              (0.0, -0.5, 0.5, 1.0, 1.0), (0.0, 0.5, -0.5, 1.0, 1.0), (0.0, 0.5, 0.5, 1.0, -1.0)])
+    optical_cases = [(0.0, 5.0, 1.0), (0.5, 2.0, 0.3), (1.0, 1.0, 1.0), (0.2, 40.0, 0.8), (1e-9, 1.0, 1.0),
+                     (0.3, 1e-10, 2.0), (3.0, 100.0, 5.0)]
+    optical = [{"density": d, "length": l, "extinction": e, "value": atmosphere.optical_visibility(d, l, e)}
+               for d, l, e in optical_cases]
+    optical_errors = error_rows(atmosphere.optical_visibility, ["density", "length", "extinction"],
+                                [(-0.1, 1.0, 1.0), (0.1, -1.0, 1.0), (0.1, 1.0, -1.0)])
+    particles = []
+    # Rows at the drag threshold have no acceleration, so they test the branch, not the a / drag cancellation.
+    for origin, velocity, accel, drag, age in [
+        ((0.0, 0.0, 0.0), (1.0, 2.0, 3.0), (0.0, -9.8, 0.0), 0.0, 0.0),
+        ((1.0, 5.0, -2.0), (1.0, 2.0, 3.0), (0.0, -9.8, 0.0), 0.0, 1.5),
+        ((1.0, 5.0, -2.0), (1.0, 2.0, 3.0), (0.0, -9.8, 0.0), 0.8, 1.5),
+        ((0.0, 3.0, 0.0), (0.0, 0.0, 0.0), (0.0, -2.0, 0.5), 0.25, 4.0),
+        ((-4.0, 1.0, 6.0), (3.0, -1.0, 0.5), (0.2, 0.0, -0.1), 2.5, 10.0),
+        ((0.0, 0.0, 0.0), (1.0, -1.0, 2.0), (0.0, 0.0, 0.0), 5e-11, 3.0),
+        ((0.0, 0.0, 0.0), (1.0, -1.0, 2.0), (0.0, 0.0, 0.0), 1e-10, 3.0),
+        ((0.0, 0.0, 0.0), (1.0, -1.0, 2.0), (0.0, 0.0, 0.0), 2e-10, 3.0),
+        ((2.0, 2.0, 2.0), (0.5, 0.5, 0.5), (0.0, -1.0, 0.0), 1e-3, 1e-9),
+    ]:
+        particles.append({"origin": vec(origin), "velocity": vec(velocity), "acceleration": vec(accel),
+                          "drag": drag, "age": age,
+                          "position": vec(atmosphere.particle_position(origin, velocity, accel, drag, age))})
+    zero = (0.0, 0.0, 0.0)
+    particle_errors = []
+    for drag, age in [(-0.1, 1.0), (0.5, -1.0)]:
+        if not rejected(atmosphere.particle_position, zero, zero, zero, drag, age):
+            raise ValueError("particle_position accepts drag %r age %r" % (drag, age))
+        particle_errors.append({"drag": drag, "age": age})
+    return {"densityAt": density, "densityAtErrors": density_errors, "preparationSource": prep,
+            "preparationSourceErrors": prep_errors, "opticalVisibility": optical,
+            "opticalVisibilityErrors": optical_errors, "particlePosition": particles,
+            "particlePositionErrors": particle_errors}
+
+
+# ---------------------------------------------------------------- budget
+
+
+def flash_fixture() -> dict:
+    rows = []
+    for name, times, maximum, window in [
+        ("empty", [], 3, 1.0),
+        ("underCap", [0.0, 0.4, 0.8], 3, 1.0),
+        ("overCap", [0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2], 3, 1.0),
+        ("simultaneous", [0.5, 0.5, 0.5, 0.7, 0.7], 1, 1.0),
+        ("unsorted", [2.0, 0.3, 1.1, 0.3, 0.9, 2.05], 2, 1.0),
+        ("maximumZero", [0.0, 1.0, 2.0], 0, 1.0),
+        ("boundaryExact", [0.0, 1.0], 1, 1.0),              # 0 <= 1 - 1 + 1e-12: 0 has left the window
+        ("insideSlack", [0.0, 1.0 - 5e-13], 1, 1.0),        # within the 1e-12 slack: accepted
+        ("outsideSlack", [0.0, 1.0 - 5e-12], 1, 1.0),       # beyond the slack: still in the window
+        ("boundaryChain", [0.0, 0.25, 0.5, 0.75, 1.0, 1.25], 2, 0.5),
+        ("longWindow", [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0], 3, 4.0),
+        ("negativeTimes", [-2.0, -1.5, -1.0, -0.5], 2, 1.0),
+    ]:
+        rows.append({"name": name, "times": vec(times), "maximum": maximum, "window": window,
+                     "accepted": vec(budget.flash_schedule(times, maximum, window))})
+    errors = []
+    for maximum, window in [(-1, 1.0), (3, 0.0), (3, -1.0)]:
+        if not rejected(budget.flash_schedule, [0.0], maximum, window):
+            raise ValueError("flash_schedule accepts maximum %r window %r" % (maximum, window))
+        errors.append({"maximum": maximum, "window": window})
+    return {"flashSchedule": rows, "flashScheduleErrors": errors}
+
+
+# ---------------------------------------------------------------- main
+
+HEADER = [
+    "Golden vectors for RoomMath, the room families' shared primitives. Arrays and the Python each came from:",
+    "  ringDistance: psc/patterns.py ring_distance(a, b) -> distance.",
+    "  haloLobe: patterns.halo_lobe(coordinate, phase, width) -> value.",
+    "  laserFan: patterns.laser_fan(count, spread, center_pan, tilt) -> the pans of its rays in order (each ray's",
+    "    tilt is `tilt`, checked when generated); count 0 is the empty list.",
+    "  densityAt, preparationSource, opticalVisibility, particlePosition: psc/atmosphere.py density_at,",
+    "    preparation_source, optical_visibility and particle_position -> value or position.",
+    "  flashSchedule: psc/budget.py flash_schedule(times, maximum, window) -> the accepted times.",
+    "Each *Errors array holds inputs the reference rejects with ValueError, checked when generated.",
+]
+
+
+def main() -> None:
+    os.makedirs(OUT_DIR, exist_ok=True)
+    data = {}
+    for build in (ring_fixture, fan_fixture, atmosphere_fixture, flash_fixture):
+        data.update(build())
+    path = write_fixture(OUT_NAME, HEADER, data)
+    print("wrote", os.path.relpath(path, REPO))
+
+
+main()

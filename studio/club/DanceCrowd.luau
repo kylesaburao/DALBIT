@@ -6,7 +6,11 @@
 --                                -- held, and its dancers in .npcs
 --   DanceCrowd.weights, momentCount, lag, stickChance, stickSwitch -- ClubDance's pure functions of the same names
 --   DanceCrowd.BUSY              -- what holds a dancer (npc.club.busy): BUSY.Moment, BUSY.Pair
--- Types: Track, State, Npc, Tempo, Values, Env, Crowd (ClubDance's, re-exported there).
+-- Types: Track, State, Npc, Tempo, Values, Env, Grid, Crowd (ClubDance's, re-exported there). Grid is a track's shared
+-- beat (the show's, brief 41 item 20): { bpm (the nominal tempo), at (seconds) -> beats since the grid's zero }. With
+-- env.grid giving one for the playing track, every move's place and lock is on it (DanceTempo.positionAt, steerAt) at
+-- its bpm; with no env.grid, or nil back (the Dancers switch off, no Track), the cue map's grid as before. A track's
+-- tempo is Kit.ClubLife.Tempo's, else env.published's (the Tempo_<key> ClubLife publishes).
 -- No Roblox API but the types and Random.new (ClubDance.lag's default, called only when no newRandom is given).
 -- ModuleScript at ServerScriptService.DalbitClub.DanceCrowd. Mirror of studio/club/DanceCrowd.luau in the project
 -- folder.
@@ -69,6 +73,15 @@ export type Tempo = {
 	rate: (string, number?, boolean, number?) -> number,
 	position: (string, number?, number, number, boolean, number?) -> number?,
 	steer: (Track, string, number?, number?, number, boolean, number?) -> (),
+	positionAt: (string, number?, number, boolean, number?) -> number?,
+	steerAt: (Track, string, number?, number?, boolean, number?) -> (),
+}
+
+-- a track's shared beat (the show's, ClubBeat's): its nominal bpm and the beats since the grid's zero at song seconds
+-- (nil when not finite)
+export type Grid = {
+	bpm: number,
+	at: (seconds: number) -> number?,
 }
 
 -- the Kit.ClubLife values the controller reads (Kit.ClubLife in the place, the generated Kit's offline)
@@ -118,6 +131,10 @@ export type Env = {
 	random: ((number) -> Random)?,
 	drop: string,
 	warn: (string) -> (),
+	-- the playing track's shared beat while the Dancers switch is on (nil, or nil back: the cue map's grid)
+	grid: ((key: string) -> Grid?)?,
+	-- a track's published tempo (ClubLife's Tempo_<key>: its analysis's when Kit.ClubLife.Tempo names none)
+	published: ((key: string) -> number?)?,
 }
 
 function DanceCrowd.weights(C: Values, kind: string, boosted: boolean, clubber: boolean): { [string]: number }
@@ -191,12 +208,45 @@ function Crowd.state(self: Crowd, npc: Npc): State
 	return s :: State
 end
 
--- the playing track's key, its tempo (nil when unpublished) and seconds into it
-function Crowd.music(self: Crowd): (string?, number?, number?)
-	local tempo = self.env.C.Tempo
-	local key, seconds = self.env.music()
-	local bpm = if key ~= nil and tempo ~= nil then tempo[key] else nil
-	return key, bpm, seconds
+-- the playing track's key, its tempo (nil when unpublished; the shared beat's nominal one on it), seconds into it
+-- and its shared beat (nil: the cue map's grid)
+function Crowd.music(self: Crowd): (string?, number?, number?, Grid?)
+	local env = self.env
+	local key, seconds = env.music()
+	local grid = if key ~= nil and env.grid ~= nil then env.grid(key) else nil
+	if grid ~= nil then
+		return key, grid.bpm, seconds, grid
+	end
+	return key, if key ~= nil then self:bpmOf(key) else nil, seconds, nil
+end
+
+-- key's tempo: Kit.ClubLife.Tempo's, else the published one (nil when neither names it)
+function Crowd.bpmOf(self: Crowd, key: string): number?
+	local env = self.env
+	local tempo = env.C.Tempo
+	local bpm = if tempo ~= nil then tempo[key] else nil
+	if bpm == nil and env.published ~= nil then
+		bpm = env.published(key)
+	end
+	return bpm
+end
+
+-- name's loop position at `seconds` into track key: on the shared beat (grid) or counted from the cue map's first cue
+function Crowd.place(
+	self: Crowd,
+	name: string,
+	key: string?,
+	bpm: number?,
+	seconds: number,
+	grid: Grid?,
+	hyped: boolean
+): number?
+	local tempo = self.env.tempo
+	if grid ~= nil then
+		local beats = grid.at(seconds)
+		return if beats ~= nil then tempo.positionAt(name, bpm, beats, hyped) else nil
+	end
+	return tempo.position(name, bpm, seconds, self:downbeat(key), hyped)
 end
 
 function Crowd.kind(self: Crowd, key: string?): string
@@ -266,13 +316,13 @@ function Crowd.perform(self: Crowd, npc: Npc, name: string, offset: number?): Tr
 	env.setAction(npc, t)
 	s.on, s.onTrack = name, t
 	if t ~= nil then
-		local key, bpm, seconds = self:music()
+		local key, bpm, seconds, grid = self:music()
 		local hyped = env.tempo.hyped(env.eventOn(), key)
 		t:AdjustSpeed(env.tempo.rate(name, bpm, hyped))
 		local at = offset
 		if at == nil and seconds ~= nil then
 			local lagged = seconds - (if s.lag ~= nil then s.lag else 0)
-			at = env.tempo.position(name, bpm, lagged, self:downbeat(key), hyped)
+			at = self:place(name, key, bpm, lagged, grid, hyped)
 		end
 		if at ~= nil then
 			t.TimePosition = at
@@ -463,7 +513,7 @@ function Crowd.cue(self: Crowd, cue: any)
 	if cue.kind ~= env.drop then
 		return
 	end
-	local bpm = if C.Tempo ~= nil then C.Tempo[cue.track] else nil
+	local bpm = if type(cue.track) == "string" then self:bpmOf(cue.track) else nil
 	if bpm ~= nil and env.tempo.hyped(env.eventOn(), cue.track) then
 		self.boostUntil = env.clock() + C.DropBoost * C.PhraseBeats * SECONDS_A_MINUTE / bpm
 		for _, npc in self:free() do
@@ -506,7 +556,7 @@ end
 
 function Crowd.pair(self: Crowd)
 	local env, C = self.env, self.env.C
-	local _, bpm, seconds = self:music()
+	local key, bpm, seconds, grid = self:music()
 	local beat = self:beat(C.PairMove, bpm)
 	if beat == nil then
 		self:once("pair", "no beat to time a pair's " .. C.PairMove .. " (no tempo, no DanceBeats): no pair")
@@ -519,11 +569,10 @@ function Crowd.pair(self: Crowd)
 	local p = couples[env.rng:NextInteger(1, #couples)]
 	local untilT = env.clock() + C.PairBeats * beat
 	-- one start for both: PairMove's beat-synced place (its loop's start when no track plays)
-	local key = self:music()
 	local hyped = env.tempo.hyped(env.eventOn(), key)
 	local offset = 0
 	if seconds ~= nil then
-		local at = env.tempo.position(C.PairMove, bpm, seconds, self:downbeat(key), hyped)
+		local at = self:place(C.PairMove, key, bpm, seconds, grid, hyped)
 		if at ~= nil then
 			offset = at
 		end
@@ -581,15 +630,19 @@ end
 -- ClubDance did not start is left alone)
 function Crowd.lock(self: Crowd)
 	local env = self.env
-	local key, bpm, seconds = self:music()
+	local key, bpm, seconds, grid = self:music()
 	local hyped = env.tempo.hyped(env.eventOn(), key)
-	local downbeat = self:downbeat(key)
+	local downbeat = if grid == nil then self:downbeat(key) else 0
 	for _, npc in self.npcs do
 		local s = stateOf(npc)
 		local on, onTrack = s.on, s.onTrack
 		if npc.model.Parent ~= nil and on ~= nil and onTrack ~= nil and npc.action == onTrack then
 			local lagged = if seconds ~= nil then seconds - (if s.lag ~= nil then s.lag else 0) else nil
-			env.tempo.steer(onTrack, on, bpm, lagged, downbeat, hyped)
+			if grid ~= nil then
+				env.tempo.steerAt(onTrack, on, bpm, if lagged ~= nil then grid.at(lagged) else nil, hyped)
+			else
+				env.tempo.steer(onTrack, on, bpm, lagged, downbeat, hyped)
+			end
 		end
 	end
 end

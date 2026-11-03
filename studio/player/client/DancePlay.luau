@@ -12,7 +12,10 @@
 -- dance to dance3) has no beat: it plays at the slider's value everywhere, with no beat start and no lock. The bpm
 -- is the playing track's Tempo attribute on ReplicatedStorage.ClubLife, the downbeat the first cue of its CueMap
 -- attribute, and its time DanceTempo.track's (all read when a dance starts, again when the track or the event
--- changes, and at each lock). A track with no tempo plays the move at its authored speed (its one step is 1x), and
+-- changes, and at each lock). With ReplicatedStorage.ClubLife's ShowBeatDancers on and a shared-beat grid for the
+-- track (env.tempo.grid, DanceTempo.grid: the show's beat), the bpm and the downbeat come from the shared beat instead:
+-- the Track's nominal bpm, and the beats since the grid's zero as seconds at that bpm from a downbeat of 0; else from
+-- the Tempo_<key> and CueMap_<key> attributes as above. A track with no tempo plays the move at its authored speed (its one step is 1x), and
 -- with no tempo or no cue map the start stays where it is. A pair's dance also starts at the server time its pair began (sync.startedAt) when
 -- the beat gives no place, and while it is a pair's it ignores the slider and takes the default (the two players'
 -- sliders may differ, and the halves must stay together); a dance continues from a position (sync.position) when it
@@ -245,7 +248,9 @@ function DancePlay.new(env: Env): Dance
 		end
 	end
 
-	-- the playing track's key, bpm, time and first downbeat; nil each when unknown
+	-- the playing track's key, bpm, time and first downbeat; nil each when unknown. On the show's shared beat (the
+	-- Dancers switch on and a beat for the track: tempo.grid) the time is the beats since the grid's zero as seconds at
+	-- its nominal bpm (tempo.gridSeconds) from a downbeat of 0, so position and steer run on the shared beat
 	local function context(): (string?, number?, number?, number?)
 		local audio = env.music()
 		if audio == nil then
@@ -254,6 +259,11 @@ function DancePlay.new(env: Env): Dance
 		local key, seconds = env.tempo.track(audio)
 		if key == nil then
 			return nil, nil, nil, nil
+		end
+		local grid = if env.tempo.grid ~= nil then env.tempo.grid(key) else nil
+		if grid ~= nil then
+			local beats = if seconds ~= nil then grid.at(seconds) else nil
+			return key, grid.bpm, if beats ~= nil then env.tempo.gridSeconds(grid.bpm, beats) else nil, 0
 		end
 		local bpm = env.life:GetAttribute(env.tempoPrefix .. key)
 		local map = env.life:GetAttribute(env.cuePrefix .. key)
