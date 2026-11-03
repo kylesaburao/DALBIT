@@ -39,6 +39,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import seoul_below_structure as structure  # noqa: E402 (the dock sumps it builds in the hall's floor)
 from seoul_below_stores import Fit, Space, check_fin, door_zones, local_xy, plan_xy, rect_hits, warn  # noqa: E402
 
 # The district's street vocabulary (curbs, bollards, lines, guards, the van), read from its plan: one source.
@@ -53,6 +54,7 @@ M_PER_STUD = _DP["M_PER_STUD"]
 KERB_H = -_G["road_z"]  # the district's road sits this far under its paving: the curb's height
 
 LAYOUT_DOCK = "Dock"  # the layout's Dock record (the contract's step A key)
+LAYOUT_LIFTS = "Lifts"  # the layout's Lift records (a shaft standing in the hall's wall)
 LIGHT_FACE_DOWN = "Bottom"
 WALK_LIGHT = "HwaWalkDown"  # a Kit.Light kind (contract: existing kinds only)
 KIT_LIGHT = "kit:"
@@ -209,15 +211,28 @@ def build(ctx, layout, w, kit):
     if dock is None:
         return
     check_fin(OWN_FIN, kit)
-    _dock(w, kit, kit.house(), dock, {})
+    _dock(w, kit, kit.house(), dock, {}, layout)
 
 
-def _dock(w, kit, hs, dock, ids):
+def _local_rect(hall, rec):
+    """A record's rect {cx, cy, yaw, w, d} (square to the hall) as a hall-local rect (u0, v0, u1, v1)."""
+    c, s = math.cos(math.radians(rec["yaw"])), math.sin(math.radians(rec["yaw"]))
+    pts = [local_xy(hall, rec["cx"] + a * c - b * s, rec["cy"] + a * s + b * c)
+           for a in (-rec["w"] / 2, rec["w"] / 2) for b in (-rec["d"] / 2, rec["d"] / 2)]
+    return (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
+
+
+def _dock(w, kit, hs, dock, ids, layout):
     hall, pl, ramp = dock["hall"], dock["platform"], dock["ramp"]
     plan = dock_layout(dock, hs)
     sp = Space(w, kit, hs, hall["name"], ids)
+    # a lift shaft whose door wall stands in the hall's wall (a DOOR_LIFT door) rises through the hall's slabs there
+    shafts = [_local_rect(hall, lf["shaft"]) for lf in layout.get(LAYOUT_LIFTS, ())
+              if any(d.get("to") == lf["id"] and d.get("kind") == kit.DOOR_LIFT for d in hall.get("doors", ()))]
     kit.room_shell(w, hall, model=sp.model, lights=WALK_LIGHT, finishes=dict(floor=kit.FIN["floor_plant"]),
-                   keep=(plan["face_side"],))   # the portal wall (_hall_wall) stands on the hall's slabs
+                   keep=(plan["face_side"],),   # the portal wall (_hall_wall) stands on the hall's slabs
+                   slab_cuts=[_local_rect(hall, sm) for sm in structure.dock_sumps(layout)] + shafts,
+                   roof_cuts=shafts)
     hfit = Fit(sp, kit.Frame.of(hall))
     _hall_wall(hfit, hall, plan)
     pfit = Fit(Space(w, kit, hs, hall["name"] + " Platform", ids), kit.Frame(pl["cx"], pl["cy"], pl["z0"], pl["yaw"]))

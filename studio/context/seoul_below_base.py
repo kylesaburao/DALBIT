@@ -76,6 +76,7 @@ LIFTS = runpy.run_path(str(HERE / "seoul_below_lifts.py"), run_name="notmain")
 # layout's spaces sit exactly inside what the kit builds round them.
 KIT = runpy.run_path(str(HERE / "seoul_below_kit.py"), run_name="notmain")
 HOUSE = KIT["house"]()
+DOOR_LIFT = KIT["DOOR_LIFT"]                 # a Room door's kind: a lift's landing in its wall (the kit's)
 WALL_T = HOUSE["WALL_T"]                     # a back-of-house wall (the house's partition)
 SLAB_T = HOUSE["SLAB_T"]                     # a room's floor and roof slab (the house's landing slab)
 LIFT_VALUES = LIFTS["lift_values"](HOUSE)    # the lifts module's car walls and running gaps
@@ -157,6 +158,7 @@ STOP_NAMES = dict(   # b3 (answers 59 to 61): each stop's names, Korean over Eng
 TELEPORT_STOPS = ("PIT", "DOCK", "PLANT")   # answer 61: the staff teleport's three stops
 ENTRANCE_COLUMN = "stadium.perimeter_column.017"   # answer 14: the grand entrance stands in its place
 LIFT_IDS = dict(stage="StageLift", goods="GoodsLift", A="ServiceLiftA", B="ServiceLiftB", C="ServiceLiftC")
+GOODS_PLAZA = "GoodsLiftPlaza"              # the goods lift's head at the street (shaft and landing), s1's name
 SERVICE_SHAFT = "Service lift %s shaft"     # a service lift's shaft head (a plate opening) by its gallery's key
 # Plate openings agreed to cross a podium gallery's side wall (name -> the reason the checks print): B's and C's
 # shafts can't fit inside their galleries; they move when answer 88 takes the podium galleries away.
