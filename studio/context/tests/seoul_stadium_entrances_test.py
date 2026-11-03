@@ -76,21 +76,21 @@ def _centre(poly: list[geom.Point]) -> geom.Point:
 
 
 def test_signs(ctx: Any, o: ent.Out) -> None:
-    """Each sign's face points the way it reads: the exits' inner plates in, every other plate out."""
+    """Each sign's face points the way it reads: an exit's panel carries its sign out and in, every other sign out."""
     centre = ctx.xy(0.0, 0.0)
     exit_texts = {ent.EXIT_SIGN % n for n in range(1, len(dims.EXITS) + 1)}
-    bad = []
-    for part, face, text in o.signs:
+    ways: dict[int, list[bool]] = {}
+    for part, face, _ in o.signs:
         pts = o.w.corners(part)
         mid = [sum(p[i] for p in pts) / len(pts) for i in range(2)]
         f = [sum(pts[k][i] for k in FACE_CORNERS[face]) / len(FACE_CORNERS[face]) for i in range(2)]
         radial = (mid[0] - centre[0], mid[1] - centre[1])
-        outward = (f[0] - mid[0]) * radial[0] + (f[1] - mid[1]) * radial[1] > 0
-        reads_out = text not in exit_texts or math.hypot(*radial) > ctx.studs(dims.GLAZING_R)
-        if outward != reads_out:
-            bad.append(part)
-    check(len(bad) == 0 and len(o.signs) > 0, "%d signs face the way they read (%d wrong: %s)" % (
-        len(o.signs), len(bad), bad[:5]))
+        ways.setdefault(part, []).append((f[0] - mid[0]) * radial[0] + (f[1] - mid[1]) * radial[1] > 0)
+    texts = {part: text for part, _, text in o.signs}
+    bad = [part for part, w in ways.items()
+           if sorted(w) != ([False, True] if texts[part] in exit_texts else [True])]
+    check(len(bad) == 0 and len(ways) > 0, "%d signs on %d parts face the way they read (%d wrong: %s)" % (
+        len(o.signs), len(ways), len(bad), bad[:5]))
 
 
 def test_records(ctx: Any, records: list[dict[str, Any]]) -> None:
@@ -110,18 +110,19 @@ def test_records(ctx: Any, records: list[dict[str, Any]]) -> None:
 
 
 def test_well_cuts(ctx: Any, o: ent.Out, openings: dict[str, Any]) -> None:
-    """The inner wall stops on each concourse well's edges: its cut there is the well's span along the wall, plus at
-    most the wall band's depth where the well's end crosses the band at a slant."""
+    """The inner wall stops on each concourse well's head (ent.well_heads): its cut there is the head's span along the
+    wall, plus at most the wall band's depth where the head's end crosses the band at a slant."""
     wall = [n for n in o.notes if n.model.startswith(ent.MODEL_INNER_WALL[:-4])]
     rw = ctx.studs(ent._wall_radius())
     reach = ctx.studs(ent.CUT_REACH)
     slant = ctx.studs(ent.WALL_D + 2 * ent.SILL_PROUD)
-    for deg, poly in zip(WELL_DEGS, openings[ent.OPEN_WELLS]):
+    heads = ent.well_heads(ctx, {ent.OPEN_WELLS: openings[ent.OPEN_WELLS], ent.OPEN_ARRIVAL: []})
+    for deg, poly in zip(WELL_DEGS, heads):
         spans = ent._in_band(ctx, deg, wall, rw - reach, rw + reach, 0.0, ctx.z(dims.EXIT_HEAD), ctx.studs(WELL_LEN))
         gap = ent._gap(spans, -ctx.studs(WELL_LEN), ctx.studs(WELL_LEN))
         t0, t1, _, _ = ent._extent(ctx, deg, poly)
         check(t1 - t0 - EPS <= gap <= t1 - t0 + slant, "the inner wall's cut at the %g-degree well %.2f studs "
-              "(the well %.2f)" % (deg, gap, t1 - t0))
+              "(its head %.2f)" % (deg, gap, t1 - t0))
 
 
 def test_negatives(ctx: Any, openings: dict[str, Any], tables: dict[str, Any]) -> None:
