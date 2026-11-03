@@ -5,7 +5,7 @@
 -- (Kit.Lifts.Towers and ExtraTeleports stay empty with one beside it). The below fixture is a synthetic SeoulPlan in
 -- lift_fields' shape (studio/context/seoul_below_lifts.py): the stage lift (pit and deck), the goods lift (plant, dock
 -- and yard) and three podium service lifts, every z above the street, a teleport on the pit, dock and plant stops
--- only. The towers' fixture is s4's rows (studio/context/seoul_towers_lobby.py's lifts_row: the lobbies' figures as
+-- only. The towers' fixture is s4's rows (studio/context/seoul_towers_lift.py's lifts_row: the lobbies' figures as
 -- SeoulPlan holds them, the sky floors' levels s4 gave, their storeys the tests' own) and its names (Towers.Facade).
 -- Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as studio/lifts/tests/hud.luau
 -- does). Run from the repo root:

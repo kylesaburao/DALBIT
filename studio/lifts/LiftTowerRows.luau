@@ -2,7 +2,7 @@
 -- The Seoul towers' lift banks (brief 42 answers 6, 10, 19, 26 and 49): one bank per tower, two cars (1호기 and 2호기:
 -- the numbers 1 and 2 with Kit.Lifts.Display's CarUnit) between its ground lobby (figure L, 로비 LOBBY) and its sky
 -- deck (its real storey as the figure, 전망대 SKY DECK), its directory plate titled with the tower's names, its staff
--- teleports in the Towers group. The rows are s4's (studio/context/seoul_towers_lobby.py's lifts_row, one per tower
+-- teleports in the Towers group. The rows are s4's (studio/context/seoul_towers_lift.py's lifts_row, one per tower
 -- and landing): SeoulPlan.Towers.Lifts[towerKey][floorKey], floorKey Lobby or SkyFloor, every z above the street; the
 -- names are SeoulPlan.Towers.Facade.towers' (key, nameKo, nameEn). A row's path is the LiftLobby model's dotted path,
 -- with or without its leading Workspace segment; a Tower's lobby is the path under Workspace. The shaft's sizes are the
