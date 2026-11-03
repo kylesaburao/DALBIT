@@ -6,6 +6,7 @@
 -- offline tests load it.
 --
 --   ClubLookData.DANCER, .DJ, .EVENT  -- the roles: a pit dancer, the DJ (Hina), an event or VIP floor dancer
+--   ClubLookData.KIND                 -- the item kinds (NpcLooks' slot kinds), shared by every look data module
 --   ClubLookData.LOOKS                -- { Look }: the 16 pit dancers (11 women, then 5 men), then Hina, the DJ
 --   ClubLookData.B2B_LOOKS            -- { Look }: the two DJs who join Hina in the booth for the club event's B2B
 --                                     -- (role DJ; Kit.ClubLife.B2B), in the rotation's order after her
@@ -702,5 +703,7 @@ ClubLookData.EVENT_LOOKS = table.freeze({
 			.. "black curly fade; caramel skin",
 	}),
 })
+
+ClubLookData.KIND = KIND
 
 return table.freeze(ClubLookData)
