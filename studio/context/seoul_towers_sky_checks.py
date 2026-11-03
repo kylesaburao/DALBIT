@@ -97,7 +97,7 @@ def check_pod(sky, ctx, view, mine, fl):
         corners = SR.corners([SR.SHAPE_BOX, pc[0], pc[1], pc[2], ps[0], ps[1], ps[2], yaw, 0.0, 0.0, "", 0, "", 0])
         box = (min(p[0] for p in corners), min(p[1] for p in corners), min(p[2] for p in corners),
                max(p[0] for p in corners), max(p[1] for p in corners), max(p[2] for p in corners))
-        hits += sum(1 for i in mine if sky["LOBBY"]["_hits"](view, i, box, sky["SET"] / 2))
+        hits += sum(1 for i in mine if sky["LY"].hits(view, i, box, sky["SET"] / 2))
     return [(box_ok and slot_ok and hits == 0,
              "SkyGate pod: x %.2f to %.2f (the frame's %.2f +/- %g), y %.2f to %.2f (the posts' inner faces %.2f, %.2f "
              "less the set), z %.2f to %.2f (pod_box's %g to %g); %d parts in a post"
@@ -106,11 +106,11 @@ def check_pod(sky, ctx, view, mine, fl):
 
 
 def check_lift(sky, view, sky_model, fl, tower, lifts):
-    key, LIFT = tower["key"], sky["LIFT"]
-    lift = view.model_named(LIFT["M_LIFT"], sky_model)
+    key, LY, LF = tower["key"], sky["LY"], sky["LF"]
+    lift = view.model_named(LY.M_LIFT, sky_model)
     row = lifts.get(key, {}).get(sky["M_SKY"])
-    ground = lifts.get(key, {}).get(LIFT["FLOOR_LOBBY"])
-    path = LIFT["PATH_SEP"].join([LIFT["PATH_ROOT"], key, sky["M_SKY"], LIFT["M_LIFT"]])
+    ground = lifts.get(key, {}).get(LY.FLOOR_LOBBY)
+    path = LY.PATH_SEP.join([LY.PATH_ROOT, key, sky["M_SKY"], LY.M_LIFT])
     ok = lift != 0 and row is not None and row["path"] == path and abs(row["z"] - fl.z) < sky["TOL"]
     out = [(ok, "%s: %s and its Lifts row at z %g" % (key, path, fl.z))]
     if not ok:
@@ -119,14 +119,14 @@ def check_lift(sky, view, sky_model, fl, tower, lifts):
         same = all(abs(row[f] - ground[f]) < sky["TOL"] for f in ("faceX", "inward", "door1Y", "pitch"))
         out.append((same, "%s: the sky landing over the ground's (faceX %.3f, inward %d, door1Y %.3f, pitch %g)"
                     % (key, row["faceX"], row["inward"], row["door1Y"], row["pitch"])))
-    out += LIFT["check_doors"](view, lift, fl.lay, fl.z, key + " sky")
-    out += LIFT["check_clear"](view, fl.lay, fl.z, key + " sky")
-    out += LIFT["check_wall"](view, lift, fl.lay, fl.z, key + " sky")
+    out += LF.check_doors(view, lift, fl.lay, fl.z, key + " sky")
+    out += LF.check_clear(view, fl.lay, fl.z, key + " sky")
+    out += LF.check_wall(view, lift, fl.lay, fl.z, key + " sky")
     return out
 
 
 def _faces_reached(sky, fl, cells, x0, y0):
-    cell = sky["LOBBY"]["ROUTE_CELL"]
+    cell = sky["LY"].ROUTE_CELL
     got = set()
     for name, (n, c, t, h) in fl.faces().items():
         depth = fl.depth(name)
@@ -140,30 +140,30 @@ def _faces_reached(sky, fl, cells, x0, y0):
 
 
 def check_routes(sky, view, mine, fl, tower, scopes):
-    key, LOBBY = tower["key"], sky["LOBBY"]
-    cell = LOBBY["ROUTE_CELL"]
+    key, LY = tower["key"], sky["LY"]
+    cell = LY.ROUTE_CELL
     half = sky["CLEAR_PRIMARY"] / 2
-    grid, x0, y0 = LOBBY["_free_grid"](view, fl.glass, fl.z, half + cell)
+    grid, x0, y0 = LY.free_grid(view, fl.glass, fl.z, half + cell)
     L = fl.lay
     start = fl.p(L["um"] + half, (L["v0"] + L["v1"]) / 2)
-    si, sj = LOBBY["_cell"](x0, y0, start)
+    si, sj = LY.cell(x0, y0, start)
     wide = 0 <= sj < len(grid) and 0 <= si < len(grid[0]) and grid[sj][si] >= half - cell / 2
     aisle = (sky["CLEAR_AISLE"] - cell) / 2     # an aisle's half, less half a cell: a passage exactly CLEAR_AISLE
-    walk = LOBBY["_reach"](grid, x0, y0, start, aisle)   # wide may have no cell centre on its middle line
+    walk = LY.reach(grid, x0, y0, start, aisle)   # wide may have no cell centre on its middle line
     faces = _faces_reached(sky, fl, walk, x0, y0)
     lo, hi = aisle, half
     for _ in range(8):                      # the widest agent round the core
         mid = (lo + hi) / 2
-        if len(_faces_reached(sky, fl, LOBBY["_reach"](grid, x0, y0, start, mid), x0, y0)) == 4:
+        if len(_faces_reached(sky, fl, LY.reach(grid, x0, y0, start, mid), x0, y0)) == 4:
             lo = mid
         else:
             hi = mid
-    step = LOBBY["_reach"](grid, x0, y0, start, LOBBY["AGENT_R"])   # one avatar steps off the aisle to a seat
+    step = LY.reach(grid, x0, y0, start, LY.AGENT_R)   # one avatar steps off the aisle to a seat
     lost_seats, seats = _lost(sky, view, [i for i in mine if SR.FLAG_SEAT in view.col(i, "flags")], step, x0, y0,
-                              LOBBY["AGENT_R"])
+                              LY.AGENT_R)
     spots = [dict(c=(s["at"][0] + s["inward"][0] * sky["SCOPE_SPOT"], s["at"][1] + s["inward"][1] * sky["SCOPE_SPOT"]))
              for s in scopes]
-    lost_spots = sum(1 for s in spots if not _near(step, x0, y0, s["c"], LOBBY["AGENT_R"] + 2 * cell, cell))
+    lost_spots = sum(1 for s in spots if not _near(step, x0, y0, s["c"], LY.AGENT_R + 2 * cell, cell))
     return [(wide, "%s sky: a %g-wide route out of the lift hall's mouth" % (key, sky["CLEAR_PRIMARY"])),
             (len(faces) == 4, "%s sky: a %g aisle round the core reaches its faces %s"
              % (key, sky["CLEAR_AISLE"], sorted(faces))),
@@ -182,7 +182,7 @@ def _near(cells, x0, y0, p, reach, cell):
 
 
 def _lost(sky, view, seats, walk, x0, y0, aisle):
-    cell = sky["LOBBY"]["ROUTE_CELL"]
+    cell = sky["LY"].ROUTE_CELL
     lost = 0
     for i in seats:
         a = view.aabb(i)
@@ -287,14 +287,14 @@ def check_counts(sky, view, mine, tower):
     per = {}
     for i in mine:
         per[view.col(i, "model")] = per.get(view.col(i, "model"), 0) + 1
-    MCOL = sky["LOBBY"]["MCOL"]
+    MCOL = sky["LY"].MCOL
     detail = ", ".join("%s %d" % (view.models[m - 1][MCOL["name"]], n) for m, n in sorted(per.items()))
     ok = len(mine) <= sky["SKY_BUDGET"] and all(n <= ST.CHUNK_CAP for n in per.values())
     return [(ok, "%s sky: %d parts (about %d): %s" % (tower["key"], len(mine), sky["SKY_BUDGET"], detail))]
 
 
 def checks(ctx, tables, sky):
-    view = sky["LOBBY"]["View"](tables)
+    view = sky["LY"].View(tables)
     floors, lifts, bands = _info(sky, ctx, tables)
     anchors = tables.get(sky["KEY_ANCHORS"], {})
     towers = ST.tower_records(ctx)

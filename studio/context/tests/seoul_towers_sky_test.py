@@ -20,7 +20,7 @@ import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 
 SKY = runpy.run_path(str(CONTEXT / "seoul_towers_sky.py"), run_name="notmain")
-LOBBY = SKY["LOBBY"]
+LOBBY = runpy.run_path(str(CONTEXT / "seoul_towers_lobby.py"), run_name="notmain")
 FRAME = SKY["FRAME"]
 PROBE = 1.0          # a probe part's side
 OUT = 50.0           # a probe this far outside the floor's outline
@@ -97,7 +97,7 @@ def main():
         check(bands == want and f["kind"] == (SKY["KIND_POD"] if pod else SKY["KIND_ENVELOPE"]),
               "%s: %s, clear bands %s" % (key, f["kind"], bands))
         sky_row = tables[SKY["KEY_LIFTS"]][key][SKY["M_SKY"]]
-        ground = tables[SKY["KEY_LIFTS"]][key][LOBBY["FLOOR_LOBBY"]]
+        ground = tables[SKY["KEY_LIFTS"]][key][SKY["LY"].FLOOR_LOBBY]
         check(sky_row["z"] == z and sky_row["faceX"] == ground["faceX"] and sky_row["door1Y"] == ground["door1Y"],
               "%s: the sky landing at z %g over the ground's (faceX %.3f, door1Y %.3f)"
               % (key, z, sky_row["faceX"], sky_row["door1Y"]))
@@ -125,7 +125,7 @@ def main():
     def before_doors(rows, towers_, extra):
         fl = SKY["Floor"](ctx, towers_[1])
         lay = fl.lay
-        p = fl.p(lay["uf"] + SKY["LIFT"]["FRONT_CLEAR"] / 2, sum(lay["doors"][0]) / 2)
+        p = fl.p(lay["uf"] + SKY["LF"].FRONT_CLEAR / 2, sum(lay["doors"][0]) / 2)
         rows.box(p[0], p[1], fl.z + PROBE, PROBE, PROBE, PROBE, finish=SKY["FIN_STONE"],
                  model=sky_model(rows, towers_[1]["key"]))
 
