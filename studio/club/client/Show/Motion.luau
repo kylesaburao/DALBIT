@@ -17,6 +17,9 @@
 --   Motion.sample(transition, time) -> Outcome<MotionSample>
 --       position, velocity, acceleration and jerk; before the start the start at rest, after the end the finish at
 --       rest; at exactly the start and end times the jerk is the one-sided value, not 0
+--   Motion.scaledLimits(limits, s) -> Limits
+--       the caps at motion scale s (the comfort calm share, in (0, 1]): velocity times s, acceleration times s^2, jerk
+--       times s^3, so a move takes 1/s as long; the ranges unchanged
 --   Motion.planMove(from, to, limits, available) -> MoveOutcome
 --       the common duration both axes need (the longest axis' bound under its own caps and the shared jerk), so they
 --       finish together. A move needing more than available seconds (beyond FIT_SLACK) is Infeasible with the
@@ -125,6 +128,20 @@ function Motion.sample(tr: Transition, time: number): Outcome<MotionSample>
 			acceleration = d * (60 * u - 180 * u ^ 2 + 120 * u ^ 3) / t ^ 2,
 			jerk = d * (60 - 360 * u + 360 * u ^ 2) / t ^ 3,
 		},
+	}
+end
+
+function Motion.scaledLimits(l: Limits, s: number): Limits
+	return {
+		panMin = l.panMin,
+		panMax = l.panMax,
+		tiltMin = l.tiltMin,
+		tiltMax = l.tiltMax,
+		panVelocity = l.panVelocity * s,
+		tiltVelocity = l.tiltVelocity * s,
+		panAcceleration = l.panAcceleration * s * s,
+		tiltAcceleration = l.tiltAcceleration * s * s,
+		jerk = if l.jerk ~= nil then l.jerk * s * s * s else nil,
 	}
 end
 
