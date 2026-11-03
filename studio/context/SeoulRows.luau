@@ -17,15 +17,13 @@
 --     "S" (a cyl or ball sets its Shape to Cylinder or Ball). Size is SeoulRowsRead.sizeOf's; CFrame =
 --     CFrame.new(Kit.world(cx, cy, Root.z + cz)) * Kit.yaw(yaw) * CFrame.Angles(0, 0, rad(pitch))
 --     * CFrame.Angles(rad(roll), 0, 0) (rows.md "The exact transform"); finish through Kit.finish ("d" decor, "n"
---     CastShadow false); "s" Kit.structural after (nothing else is locked); meta through SeoulParts.stamp. It yields
---     (task.wait) after each model's run of parts, and after every Root.chunk parts or other instances, whichever
---     comes first, so no Studio call runs long.
+--     CastShadow false); "s" Kit.structural after (nothing else is locked); meta through SeoulParts.stamp.
 --   PartNames, PartTags, PartAttrs; Lights (spot, surface, point: Brightness, Range, Color from the colour finish,
 --     Shadows, Enabled, and a spot's or surface's Angle and Face; "kit:<kind>" through Kit.light with the face, then
 --     Enabled and Shadows as the row says); Attachments (offsets in the part's own plan axes: ox along sx, oy along
 --     sy, oz up, so Position = (ox, oz, -oy) as Size is (sx, sz, sy)); Beams (Attachment0 and 1, widths,
---     LightEmission, Segments, FaceCamera, Enabled, Color and Transparency from the colour finish (opaque when it
---     carries none), unlit by the scene, parented to part0, as Club's head beams); Emitters ("haze": a
+--     LightEmission, Segments, FaceCamera, Enabled, Color from the colour finish, Transparency the row's, unlit by
+--     the scene, parented to part0, as Club's head beams); Emitters ("haze": a
 --     ParticleEmitter named SeoulNames.Rows.HazeEmitter filling the part's box as ECLIPSE's wash haze does
 --     (Club.hazeBox's shape, Kit.Detail's HAZE_* values, in LightColorUv; its rate HAZE_WASH_DENSITY times the part's
 --     plan area), Enabled as given); Signs (a SurfaceGui on the face, PixelsPerStud WORDMARK_PPS, one TextLabel fitted
@@ -36,7 +34,12 @@
 --     CFrame: the row's part is the tablet's anchor) and TabletSeats (Kit.tabletSeat into that place's seat Folder);
 --     Gates (kit.Walls.park(leaf model, hx, hy, openYaw), then kit.Walls.swing(leaf, hx, hy, Root.z + hz, width,
 --     openYaw, {cx, cy}, carrier part, sound)).
---   Last, each model with parent 0 goes into sectionModel, a write and a yield each.
+--   Last, each model with parent 0 goes into sectionModel.
+-- Yields: one task.wait() after every Root.chunk writes, counted across models and passes (a part, a model, a light,
+-- an attachment, a beam, an emitter, a sign, an interior, a tablet place or seat, a gate each count one; putting a top
+-- model into sectionModel counts the parts under it), and one at the end, so no Studio call runs long. The model tree
+-- is outside the DataModel while it builds (SeoulBuild builds its root unparented), so no write lands in the place
+-- before the end.
 -- Types: Counts; the row records and Tables are SeoulRowsRead's.
 -- ModuleScript at ServerStorage.DalbitContext.SeoulRows. Mirror of studio/context/SeoulRows.luau in the project folder.
 local SeoulNames = require("./SeoulNames")
@@ -58,9 +61,9 @@ local S, F, L = R.Shape, R.Flag, R.Light
 local hasFlag, fail = SeoulRowsRead.hasFlag, SeoulRowsRead.fail
 local TURN = 2 * math.pi -- a full turn, in radians
 -- The engine's ends of a 0..1 range, not tuned values: LightInfluence 0 is unlit by the scene (self-lit, as Club's
--- beams and Circulation's exit signs), LightEmission 1 full additive glow (as Club.hazeBox's puffs), Transparency 0
--- opaque; a sequence runs from time 0 to 1.
-local ENGINE = table.freeze({ Unlit = 0, FullEmission = 1, Opaque = 0, SequenceStart = 0, SequenceEnd = 1 })
+-- beams and Circulation's exit signs), LightEmission 1 full additive glow (as Club.hazeBox's puffs); a sequence runs
+-- from time 0 to 1.
+local ENGINE = table.freeze({ Unlit = 0, FullEmission = 1, SequenceStart = 0, SequenceEnd = 1 })
 
 local STREAMING = table.freeze({
 	[R.Stream.Atomic] = Enum.ModelStreamingMode.Atomic,
@@ -79,8 +82,9 @@ local function frame(kit: SeoulKit, plan: SeoulPlan, p: { number }): CFrame
 		* CFrame.Angles(math.rad(p[6]), 0, 0)
 end
 
--- yields after every `cap` writes, and on flush() when any are pending
-type Pacer = { tick: () -> (), flush: () -> () }
+-- yields once `cap` writes have built up since the last yield (add counts k, tick one), and on flush() when any are
+-- pending
+type Pacer = { add: (k: number) -> (), tick: () -> (), flush: () -> () }
 local function pacer(cap: number): Pacer
 	local n = 0
 	local function flush()
@@ -89,12 +93,16 @@ local function pacer(cap: number): Pacer
 			task.wait()
 		end
 	end
+	local function add(k: number)
+		n += k
+		if n >= cap then
+			flush()
+		end
+	end
 	return {
+		add = add,
 		tick = function()
-			n += 1
-			if n >= cap then
-				flush()
-			end
+			add(1)
 		end,
 		flush = flush,
 	}
@@ -140,9 +148,6 @@ end
 local function buildParts(set: Set, kit: SeoulKit, plan: SeoulPlan, into: { Model }, section: Model, pace: Pacer)
 	local out: { BasePart } = {}
 	for i, row in set.parts do
-		if i > 1 and set.parts[i - 1].model ~= row.model then
-			pace.flush()
-		end
 		local p = newPart(row)
 		p.Size = SeoulRowsRead.sizeOf(row)
 		p.CFrame = frame(kit, plan, { row.cx, row.cy, row.cz, row.yaw, row.pitch, row.roll })
@@ -162,7 +167,6 @@ local function buildParts(set: Set, kit: SeoulKit, plan: SeoulPlan, into: { Mode
 		out[i] = p
 		pace.tick()
 	end
-	pace.flush()
 	return out
 end
 
@@ -239,8 +243,7 @@ local function buildPartRows(set: Set, kit: SeoulKit, parts: { BasePart }, pace:
 		b.Segments = row.segments
 		b.FaceCamera = row.faceCamera
 		b.Color = ColorSequence.new(colourOf(set, row.colour))
-		local t = set.swatches[row.colour].Transparency
-		b.Transparency = NumberSequence.new(if t ~= nil then t else ENGINE.Opaque)
+		b.Transparency = NumberSequence.new(row.transparency)
 		b.Enabled = row.enabled
 		b.Parent = parts[row.part0]
 		pace.tick()
@@ -377,6 +380,23 @@ local function buildGates(set: Set, kit: SeoulKit, plan: SeoulPlan, models: { Mo
 	end
 end
 
+-- the parts under each top model (parent 0), nested models' included, by its Models index
+local function partsUnderTops(set: Set): { [number]: number }
+	local top: { number } = {}
+	local out: { [number]: number } = {}
+	for i, row in set.models do
+		top[i] = if row.parent == 0 then i else top[row.parent]
+		out[top[i]] = 0
+	end
+	for _, row in set.parts do
+		if row.model ~= 0 then
+			local t = top[row.model]
+			out[t] += 1
+		end
+	end
+	return out
+end
+
 function SeoulRows.build(sectionModel: Model, tables: unknown, plan: SeoulPlan, kit: SeoulKit): Counts
 	if type(tables) ~= "table" then
 		return fail(sectionModel.Name, "the table set must be a table")
@@ -388,13 +408,14 @@ function SeoulRows.build(sectionModel: Model, tables: unknown, plan: SeoulPlan, 
 	buildPartRows(set, kit, parts, pace)
 	buildFixtures(set, kit, parts, pace)
 	buildGates(set, kit, plan, models, parts, pace)
-	pace.flush()
+	local under = partsUnderTops(set)
 	for i, row in set.models do
 		if row.parent == 0 then
 			models[i].Parent = sectionModel
-			task.wait()
+			pace.add(under[i])
 		end
 	end
+	pace.flush()
 	return { parts = #set.parts, lights = #set.lights, models = #set.models }
 end
 

@@ -144,6 +144,7 @@ local Rows = table.freeze({
 			faceCamera = 9,
 			enabled = 10,
 			colour = 11,
+			transparency = 12,
 		}),
 		Gates = table.freeze({
 			model = 1,

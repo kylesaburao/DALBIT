@@ -104,7 +104,7 @@ def test_validation():
         "light bad colour": lambda: r.light(p, sr.LIGHT_SPOT, "Top", 8, 45, 1, "red"),
         "sign with a middle dot": lambda: r.sign(p, "Front", "A " + sr.MIDDLE_DOT + " B", "Gotham", P),
         "missing model keyword": lambda: r.box(0, 0, 0, 1, 1, 1, finish=P, model=None),
-        "beam missing attachment": lambda: r.beam(p, 1, p, 1, 1, 1, 1, 1, False, True, P),
+        "beam missing attachment": lambda: r.beam(p, 1, p, 1, 1, 1, 1, 1, False, True, P, 0.5),
         "gate missing carrier": lambda: r.gate(m, 0, 0, 0, 4, 0, 0, 90, 9, "Flush"),
         "gate missing model": lambda: r.gate(7, 0, 0, 0, 4, 0, 0, 90, p, "Flush"),
         "emitter bad kind": lambda: r.emitter(p, "smoke"),
@@ -119,7 +119,10 @@ def test_validation():
     check("rejects tablet seat on a part not flagged S", raises(lambda: r.tablet_seat(tp, p, "1")))
     a = r.attach(p, "A", 0, 0, 0)
     q = r.box(0, 0, 0, 1, 1, 1, finish=P, model=0)
-    check("rejects beam attachment on another part", raises(lambda: r.beam(q, a, p, a, 1, 1, 1, 1, False, True, P)))
+    check("rejects beam transparency past 1",
+          raises(lambda: r.beam(p, a, p, a, 1, 1, 1, 1, False, True, P, 1.5)))
+    check("rejects beam attachment on another part",
+          raises(lambda: r.beam(q, a, p, a, 1, 1, 1, 1, False, True, P, 0.5)))
     check("accepts K: finish", r.box(0, 0, 0, 1, 1, 1, finish=sr.FINISH_KIT + "SeoulTowers.TowerWhite", model=0) == 3)
     check("accepts F: finish", r.box(0, 0, 0, 1, 1, 1, finish=sr.FINISH_CONTEXT + "Glass", model=0) == 4)
     check("count", r.count() == 4, str(r.count()))
@@ -143,7 +146,7 @@ def build_all():
     r.light(p, sr.LIGHT_SPOT, "Bottom", 12, 60, 2, P, False, True)
     a0 = r.attach(p, "A0", 0, 1, 0)
     a1 = r.attach(seat, "A1", 0, -1, 0)
-    r.beam(p, a0, seat, a1, 0.2, 0.4, 1, 8, True, False, P)
+    r.beam(p, a0, seat, a1, 0.2, 0.4, 1, 8, True, False, P, 0.65)
     r.gate(m, 1, 2, 0, 4, 3, 2, 90, p, "Flush")
     r.emitter(p, sr.EMITTER_HAZE, False)
     r.sign(p, "Front", "EXIT", "Gotham", P, sr.SIGN_EXIT)
@@ -174,7 +177,7 @@ def test_tables():
         "PartAttrs": [[1, ix("Level"), sr.ATTR_KIND_NUMBER, 3]],
         "Lights": [[1, ix("spot"), ix("Bottom"), 12, 60, 2, ix("P:Steel"), sr.BOOL_FALSE, sr.BOOL_TRUE]],
         "Attachments": [[1, ix("A0"), 0, 1, 0], [2, ix("A1"), 0, -1, 0]],
-        "Beams": [[1, 1, 2, 2, 0.2, 0.4, 1, 8, sr.BOOL_TRUE, sr.BOOL_FALSE, ix("P:Steel")]],
+        "Beams": [[1, 1, 2, 2, 0.2, 0.4, 1, 8, sr.BOOL_TRUE, sr.BOOL_FALSE, ix("P:Steel"), 0.65]],
         "Gates": [[1, 1, 2, 0, 4, 3, 2, 90, 1, ix("Flush")]],
         "Emitters": [[1, ix("haze"), sr.BOOL_FALSE]],
         "Signs": [[1, ix("Front"), ix("EXIT"), ix("Gotham"), ix("P:Steel"), ix("exit")]],
