@@ -245,7 +245,9 @@ function DancePlay.new(env: Env): Dance
 		end
 	end
 
-	-- the playing track's key, bpm, time and first downbeat; nil each when unknown
+	-- the playing track's key, bpm, time and first downbeat; nil each when unknown. On the show's shared beat (the
+	-- Dancers switch on and a beat for the track: tempo.grid) the time is the beats since the grid's zero as seconds at
+	-- its nominal bpm (tempo.gridSeconds) from a downbeat of 0, so position and steer run on the shared beat
 	local function context(): (string?, number?, number?, number?)
 		local audio = env.music()
 		if audio == nil then
@@ -254,6 +256,11 @@ function DancePlay.new(env: Env): Dance
 		local key, seconds = env.tempo.track(audio)
 		if key == nil then
 			return nil, nil, nil, nil
+		end
+		local grid = if env.tempo.grid ~= nil then env.tempo.grid(key) else nil
+		if grid ~= nil then
+			local beats = if seconds ~= nil then grid.at(seconds) else nil
+			return key, grid.bpm, if beats ~= nil then env.tempo.gridSeconds(grid.bpm, beats) else nil, 0
 		end
 		local bpm = env.life:GetAttribute(env.tempoPrefix .. key)
 		local map = env.life:GetAttribute(env.cuePrefix .. key)
