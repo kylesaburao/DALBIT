@@ -34,7 +34,7 @@
 -- stab (every periodBeats, attack and decay) and heartbeat (every periodBeats, two pulses heartbeatSpacingBeats apart).
 -- Accent uses: none, group (group 1 takes the accent) and all.
 -- API: LaserLooks.spec(look) -> LookSpec? (nil for an unknown look); LaserLooks.chaseGroups(count, size) -> number;
--- LaserLooks.PulseKind and LaserLooks.AccentUse, the frozen names.
+-- LaserLooks.PulseKind and LaserLooks.AccentUse, the frozen names; LaserLooks.Group, the two group numbers (A 0, B 1).
 -- Pure: no Roblox API, no Kit, no state; allocates nothing. ModuleScript at ReplicatedStorage.DalbitClub.Show.LaserLooks.
 -- Mirror of studio/club/client/Show/LaserLooks.luau.
 local Motion = require("./Motion")
@@ -89,6 +89,7 @@ local TAU = 2 * math.pi
 local GROUP_A = 0
 local GROUP_B = 1
 local GROUPS = 2
+LaserLooks.Group = table.freeze({ A = GROUP_A, B = GROUP_B })
 -- u above this is a fan's second half (the centre ray stays in the first)
 local HALF = 0.5
 -- a lattice's second plane drifts a quarter turn behind its first

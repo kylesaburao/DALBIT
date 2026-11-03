@@ -108,6 +108,7 @@ local ROLE = RoomNames.ColourRole
 local REL = RoomNames.Relationship
 local PULSE = LaserLooks.PulseKind
 local ACCENT_USE = LaserLooks.AccentUse
+local GROUP = LaserLooks.Group
 
 -- the purposes a keyed value is drawn for: one field each after the variation
 local KEY = table.freeze({ Phase = "phase", Leader = "leader", Chase = "chase", Stride = "stride", Select = "select" })
@@ -495,7 +496,7 @@ local function rayLevel(spec: LookSpec, st: FrameState, group: number, p: LaserP
 end
 
 local function rayRole(spec: LookSpec, st: FrameState, group: number, allAccent: boolean): ColourRole
-	if allAccent or spec.accent == ACCENT_USE.All or (spec.accent == ACCENT_USE.Group and group == 1) then
+	if allAccent or spec.accent == ACCENT_USE.All or (spec.accent == ACCENT_USE.Group and group == GROUP.B) then
 		return ROLE.Accent
 	end
 	if spec.pulse == PULSE.Stab and st.accepted then
@@ -531,7 +532,7 @@ local function fillProjector(rig: LaserRig, j: number, spec: LookSpec, row: Lase
 			mask = 1 - mask
 		end
 		if invert and spec.pulse == PULSE.Alternate then
-			group = 1 - group
+			group = GROUP.A + GROUP.B - group
 		end
 		local inside = x >= X_MIN and x <= X_MAX and s.y >= Y_MIN and s.y <= Y_MAX
 		local chosen = isRepresentative(i - 1, count, lit, rig.selectOffset)
