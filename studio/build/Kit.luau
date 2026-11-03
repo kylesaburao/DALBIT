@@ -7225,6 +7225,9 @@ Kit.ClubLife.Show = table.freeze({
 	-- client beside today's rig, writes nothing and prints a summary line every ShadowLogGap seconds
 	Shadow = true,
 	ShadowLogGap = 10,
+	-- the heads through the show core (brief 41 item 13; RaveRig wires studio/club/client/RaveShow.luau): true hands
+	-- the heads' aim and levels to the show core through RaveRig; false is today's code at once
+	Heads = false,
 })
 for name, energy in Kit.ClubLife.Show.Energy do
 	assert(energy >= 0 and energy <= 1, "Kit.ClubLife.Show.Energy." .. name .. ": not 0..1")

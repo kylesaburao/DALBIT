@@ -1,0 +1,205 @@
+--!strict
+-- ECLIPSE's heads through the show core (brief 41 item 13), for RaveRig: with Kit.ClubLife.Show.Heads on, RaveRig
+-- (RaveBus's only writer) takes the core's intents for the heads' aim and levels in place of its own cone maths. This
+-- module owns RaveRig's EclipseShow adapter and turns its intents into the bus's head fields. Pure Luau, no Roblox API:
+-- the caller passes the manifest, Kit, the logged analyses, a reader of its own head levels, the point maker and a warn
+-- function in, and the bus is passed to each fill.
+--   RaveShow.new(deps) -> Outcome<RaveShow<V>>
+--     builds the adapter (EclipseShow.new) with a BASELINE light source backed by deps.levels: for a fixture it reads
+--     the head numbered by its bindingKey (EclipseShowNames.HeadPrefix .. N) and gives that level as the intensity and
+--     white (WHITE) or the venue's own colour (nil). The source fills one record, reused on every call (ShowCore copies
+--     its fields at once). A fixture whose bindingKey names no head number fails with Reason.InvalidInput, warned once.
+--   show.keys: every logged track's key (deps.tracks), sorted: the tracks to warm
+--   show.warm(trackKey) -> boolean
+--     compiles the track's Show ahead of the frames (EclipseShow's prepare, in pcall); true once it is prepared or
+--     refused (the refusal cached), false when prepare raised (warned once). RaveRig runs it for every Show/TrackData
+--     key at start, off its frame handler.
+--   show.fill(target, trackKey, songTime, duration?, comfort) -> Reason?
+--     steps the adapter and, for each fixture whose head deps.levels knows (a level that isn't nil), writes
+--     target.aim[N] = the world point adapter:worldAim gives (deps.point of it; nil when the intent has no aim),
+--     target.heads[N] = the intent's intensity and target.headWhite[N] = whether its colour is WHITE (the reader's own
+--     choice where the intent's colour is nil, the venue's own). Then target.blend = 1, target.accel = nil (ClubRig's
+--     own ease and caps) and target.speed = the largest speed share any intent asks for (the bus carries one speed for
+--     every head, so the fastest head's share caps them all; nil when none asks, ClubRig's own).
+--     A TrackData track not yet warmed returns Reason.Unknown (no compile lands in a frame); a step that is refused
+--     returns its reason, and one with no intents Reason.Unknown (EclipseShow's step returns its errors, never
+--     throws). On any reason the target is left untouched, so RaveRig keeps its own cone maths for that frame.
+-- Allocation per fill: the core's (ShowCore's header), and each aimed head's world point and deps.point's result.
+-- Names from EclipseShowNames and Show/ShowNames. Test: studio/club/tests/show/rave_show.luau.
+-- ModuleScript at ReplicatedStorage.DalbitClub.RaveShow. Mirror of studio/club/client/RaveShow.luau.
+local ShowTypes = require("./Show/ShowTypes")
+local ShowNames = require("./Show/ShowNames")
+local EclipseShow = require("./EclipseShow")
+local ClubWarn = require("./ClubWarn")
+local Names = require("./EclipseShowNames")
+
+type Vec3 = ShowTypes.Vec3
+type Reason = ShowTypes.Reason
+type Manifest = ShowTypes.Manifest
+type Outcome<T> = ShowTypes.Outcome<T>
+type ComfortPolicy = ShowTypes.ComfortPolicy
+type TrackAnalysis = ShowTypes.TrackAnalysis
+type BaselineLight = ShowTypes.BaselineLight
+
+local MODULE = "RaveShow"
+local REASON = ShowNames.Reason
+-- the warn key of a raised prepare
+local PREPARE_FAILED = "a track's show failed to compile; RaveRig keeps its own cones on it"
+-- the full blend: every head's aim is the bus's
+local FULL_BLEND = 1
+-- white light, in the core's linear RGB: a BASELINE head RaveRig lights white
+local WHITE: Vec3 = table.freeze({ x = 1, y = 1, z = 1 })
+
+-- the bus fields fill writes (RaveBus.Bus has them all), the aim points of type V (Vector3 at runtime)
+export type Target<V> = {
+	heads: { [number]: number },
+	aim: { [number]: V },
+	headWhite: { [number]: boolean },
+	speed: number?,
+	accel: number?,
+	blend: number?,
+}
+
+export type Deps<V> = {
+	-- the heads' manifest, EclipseManifest.build(Plan, Kit)
+	manifest: Manifest,
+	kit: EclipseShow.KitInput,
+	-- the logged analyses by track key (Show/TrackData)
+	tracks: { [string]: TrackAnalysis },
+	-- head N's level this frame and whether it is white (else the room's colour); a nil level: no such head
+	levels: (head: number) -> (number?, boolean),
+	-- a world point from the core's (Vector3.new at runtime)
+	point: (x: number, y: number, z: number) -> V,
+	-- prints one warning line (Roblox's warn at runtime)
+	warn: (message: string) -> (),
+}
+
+export type RaveShow<V> = {
+	keys: { string },
+	warm: (trackKey: string) -> boolean,
+	fill: (
+		target: Target<V>,
+		trackKey: string,
+		songTime: number,
+		duration: number?,
+		comfort: ComfortPolicy
+	) -> Reason?,
+}
+
+local RaveShow = {}
+
+-- each fixture's head number from its bindingKey, or the first key that names none
+local function headsOf(manifest: Manifest): ({ number }, { [string]: number }, string?)
+	local prefix = Names.HeadPrefix
+	local byIndex: { number }, byId: { [string]: number } = {}, {}
+	for i, f in manifest.fixtures do
+		local key = f.bindingKey
+		local n = if string.sub(key, 1, #prefix) == prefix then tonumber(string.sub(key, #prefix + 1)) else nil
+		if n == nil then
+			return byIndex, byId, key
+		end
+		byIndex[i], byId[f.id] = n, n
+	end
+	return byIndex, byId, nil
+end
+
+local function isWhite(color: Vec3): boolean
+	return color.x == WHITE.x and color.y == WHITE.y and color.z == WHITE.z
+end
+
+function RaveShow.new<V>(deps: Deps<V>): Outcome<RaveShow<V>>
+	local headOf, headById, bad = headsOf(deps.manifest)
+	if bad ~= nil then
+		deps.warn(MODULE .. ": the fixture key " .. bad .. " names no head; RaveRig keeps its own cones")
+		return { ok = false, reason = REASON.InvalidInput }
+	end
+	local light: BaselineLight = { intensity = 0 }
+	local function source(fixtureId: string, _songTime: number, _beat: number): BaselineLight
+		local n = headById[fixtureId]
+		local level, white = nil, false
+		if n ~= nil then
+			level, white = deps.levels(n)
+		end
+		light.intensity = if level ~= nil then level else 0
+		light.color = if white then WHITE else nil
+		return light
+	end
+	local built = EclipseShow.new({
+		manifest = deps.manifest,
+		kit = deps.kit,
+		tracks = deps.tracks,
+		baselineSource = source,
+		warn = deps.warn,
+	})
+	if not built.ok then
+		return { ok = false, reason = built.reason }
+	end
+	local adapter: EclipseShow.Adapter = built.value
+	local warnOnce = ClubWarn.new(MODULE, deps.warn)
+	local warmed: { [string]: boolean } = {}
+
+	local function warm(trackKey: string): boolean
+		local ok, err = pcall(adapter.prepare, adapter, trackKey, nil)
+		warmed[trackKey] = ok
+		if not ok then
+			warnOnce(PREPARE_FAILED, trackKey .. ": " .. tostring(err))
+		end
+		return ok
+	end
+
+	-- the intents on the target, every reason already ruled out
+	local function write(target: Target<V>, out: { ShowTypes.FixtureIntent }, count: number)
+		local speed: number? = nil
+		for i = 1, count do
+			local n, intent = headOf[i], out[i]
+			local level, white = deps.levels(n)
+			if level ~= nil then
+				local p = adapter:worldAim(i, intent)
+				if p ~= nil then
+					target.aim[n] = deps.point(p.x, p.y, p.z)
+				else
+					target.aim[n] = nil
+				end
+				target.heads[n] = intent.intensity
+				local color = intent.color
+				target.headWhite[n] = if color ~= nil then isWhite(color) else white
+			end
+			local share = intent.speed
+			if share ~= nil and (speed == nil or share > speed) then
+				speed = share
+			end
+		end
+		target.speed, target.accel, target.blend = speed, nil, FULL_BLEND
+	end
+
+	local function fill(
+		target: Target<V>,
+		trackKey: string,
+		songTime: number,
+		duration: number?,
+		comfort: ComfortPolicy
+	): Reason?
+		if adapter:sourceOf(trackKey) == EclipseShow.Source.TrackData and warmed[trackKey] ~= true then
+			return REASON.Unknown
+		end
+		local out: { ShowTypes.FixtureIntent }, count: number, reason: Reason? =
+			adapter:step(trackKey, songTime, duration, comfort)
+		if reason ~= nil then
+			return reason
+		end
+		if count == 0 then
+			return REASON.Unknown
+		end
+		write(target, out, count)
+		return nil
+	end
+
+	local keys: { string } = {}
+	for key in deps.tracks do
+		table.insert(keys, key)
+	end
+	table.sort(keys)
+	return { ok = true, value = { keys = keys, warm = warm, fill = fill } }
+end
+
+return table.freeze(RaveShow)

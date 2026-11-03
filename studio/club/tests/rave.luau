@@ -22,6 +22,8 @@ local ClubFixtures = require("../client/ClubFixtures")
 local ClubLightsNames = require("../client/ClubLightsNames")
 local SoundNames = require("../../sound/client/SoundNames")
 local ClubNames = require("../client/ClubNames")
+local ClubWarn = require("../client/ClubWarn")
+local RaveShow = require("../client/RaveShow")
 local BuildNames = require("../../build/BuildNames")
 
 local planSrc, kitSrc, rigSrc, baseSrc, raveSrc = ...
@@ -1896,6 +1898,8 @@ local function world(opts)
 		ClubFixtures = ClubFixtures,
 		ClubLightsNames = ClubLightsNames,
 		ClubNames = ClubNames,
+		ClubWarn = ClubWarn,
+		RaveShow = RaveShow,
 	} do
 		local ms = new("ModuleScript", name, club)
 		data[ms].module = m
@@ -1903,7 +1907,11 @@ local function world(opts)
 	-- the sound system's names (RaveRig reads the set's Track by them)
 	data[new("ModuleScript", "SoundNames", new("Folder", "DalbitSound", rs))].module = SoundNames
 	-- the build's names (ClubRig reads the rig's parts and attributes by BuildNames.Rig)
-	data[new("ModuleScript", "BuildNames", new("Folder", "DalbitShared", rs))].module = BuildNames
+	local shared = new("Folder", "DalbitShared", rs)
+	data[new("ModuleScript", "BuildNames", shared)].module = BuildNames
+	-- Kit and Plan (RaveRig reads Kit.ClubLife.Show.Heads; with opts.kit, that Kit in place of the repo's)
+	data[new("ModuleScript", "Kit", shared)].module = opts.kit or Kit
+	data[new("ModuleScript", "Plan", shared)].module = Plan
 	-- the rig
 	local building = new("Folder", "Building", new("Folder", "Dalbit", ws))
 	local rig = new("Model", "Rig", new("Folder", "Eclipse", building))
@@ -2049,9 +2057,17 @@ local function run(w, name: string, src: string)
 		},
 		Enum = enumProxy("Enum"),
 		task = {
-			defer = function(fn)
-				table.insert(w.deferred, { fn = fn, writer = writer })
+			defer = function(fn, ...)
+				local args = table.pack(...)
+				table.insert(w.deferred, {
+					fn = function()
+						fn(table.unpack(args, 1, args.n))
+					end,
+					writer = writer,
+				})
 			end,
+			-- a yield is no wait offline: the deferred work runs on to its end
+			wait = function() end,
 		},
 		warn = function() end,
 	}, { __index = _G })
@@ -2542,6 +2558,51 @@ test("cones: RaveRig mirrors the heads and runs them by place round the rig; Vip
 			truthy(ledge == 0 and joined > 0, "VipJoin: a VIP head off the looks")
 		else
 			truthy(ledge > 0 and joined > 0, "VipJoin off: the VIP heads never on their ledge, or never in the looks")
+		end
+	end
+end)
+
+-- Kit with Kit.ClubLife.Show.Heads on (the heads through the show core, RaveShow), every other value the repo's
+local function withHeads()
+	local show = setmetatable({ Heads = true }, { __index = Kit.ClubLife.Show })
+	local life = setmetatable({ Show = show }, { __index = Kit.ClubLife })
+	return setmetatable({ ClubLife = life }, { __index = Kit })
+end
+
+test("cones: Show.Heads aims every head through the core outside a moment; off, Kit's Aim off leaves them ClubRig's", function()
+	local places = { { 10, 0 }, { 8, -10 }, { 8, 10 }, { 0, -14 }, { 0, 14 }, { -8, -10 }, { -8, 10 } }
+	for _, heads in { false, true } do
+		local w = world({ track = TRACK_HARD, tempo = 120, kit = if heads then withHeads() else nil })
+		put(w.music, "TimeLength", FRAMES * DT)
+		for i, q in places do
+			local tilt = new("Model", "Tilt", new("Model", "Pan", new("Model", "Head_" .. i, w.rig.Heads)))
+			data[tilt].attrs.Pivot = cframe(v3(q[1], 13, q[2]))
+		end
+		run(w, "RaveRig", raveSrc)
+		local bus, shown, own = ClubRave.bus, 0, 0
+		play(w, 0, FRAMES, false, function()
+			data[w.rig].attrs[CLIENT.Rave_Yield] = data[w.rig].attrs[CLIENT.Rave_Own]
+			if not bus.active or bus.accel ~= nil then
+				return -- off the bus, or a special moment (RaveRig's own, flag or not)
+			end
+			local aimed = 0
+			for i in places do
+				local a = bus.aim[i]
+				if a ~= nil then
+					truthy(a.X == a.X and a.Y == a.Y and a.Z == a.Z, "a head's aim not finite")
+					aimed += 1
+				end
+			end
+			if aimed == #places and bus.blend == 1 then
+				shown += 1
+			elseif aimed == 0 and bus.blend == nil then
+				own += 1
+			end
+		end)
+		if heads then
+			truthy(shown > 0, "Show.Heads: no frame with every head aimed by the core")
+		else
+			truthy(shown == 0 and own > 0, "Show.Heads off: a head aimed on the bus outside a moment")
 		end
 	end
 end)
