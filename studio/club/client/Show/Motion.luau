@@ -22,7 +22,7 @@
 --       finish together. A move needing more than available seconds (beyond FIT_SLACK) is Infeasible with the
 --       duration it needs, so the caller starts it earlier or downgrades it: it is never squeezed into the window (I12).
 -- Every failure is InvalidInput for non-finite or non-positive limits, except planMove's Infeasible.
--- Pure: no Roblox API, no Kit; requires ShowTypes, ShowNames and Vec.
+-- Each call allocates only its result record. Pure: no Roblox API, no Kit; requires ShowTypes, ShowNames and Vec.
 -- ModuleScript at ReplicatedStorage.DalbitClub.Show.Motion. Mirror of studio/club/client/Show/Motion.luau.
 local ShowTypes = require("./ShowTypes")
 local ShowNames = require("./ShowNames")

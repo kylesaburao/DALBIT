@@ -22,7 +22,7 @@
 --   Aim.worldPoint(fixture, pan, tilt, throw) -> Vec3       the point throw units along the beam from the fixture
 --   Aim.reflect(point, planePoint, normal) -> Outcome<Vec3> the mirror image across a plane; InvalidInput for a
 --                                                           zero or non-finite normal
--- Pure: no Roblox API, no Kit; requires ShowTypes, ShowNames and Vec.
+-- Each call allocates only its result record. Pure: no Roblox API, no Kit; requires ShowTypes, ShowNames and Vec.
 -- ModuleScript at ReplicatedStorage.DalbitClub.Show.Aim. Mirror of studio/club/client/Show/Aim.luau.
 local ShowTypes = require("./ShowTypes")
 local ShowNames = require("./ShowNames")
@@ -153,15 +153,16 @@ local function nearest(d: Vec3, previous: RestPose, limits: Limits): (boolean, R
 		return true, best
 	end
 	local pan, tilt = math.atan2(d.x, -d.z), math.atan2(d.y, horizontal)
-	local best: RestPose?, bestCost = nil, math.huge
-	for _, branch in { { pan, tilt }, { pan + math.pi, math.pi - tilt } } do
-		local p0, p1 = wrapRange(branch[1], limits.panMin, limits.panMax)
-		local t0, t1 = wrapRange(branch[2], limits.tiltMin, limits.tiltMax)
-		if p0 == nil or t0 == nil then
-			return false, nil
-		end
-		best, bestCost = scan(branch[1], p0, p1, branch[2], t0, t1, previous, best, bestCost)
+	local flipPan, flipTilt = pan + math.pi, math.pi - tilt
+	local p0, p1 = wrapRange(pan, limits.panMin, limits.panMax)
+	local t0, t1 = wrapRange(tilt, limits.tiltMin, limits.tiltMax)
+	local q0, q1 = wrapRange(flipPan, limits.panMin, limits.panMax)
+	local s0, s1 = wrapRange(flipTilt, limits.tiltMin, limits.tiltMax)
+	if p0 == nil or t0 == nil or q0 == nil or s0 == nil then
+		return false, nil
 	end
+	local best, bestCost = scan(pan, p0, p1, tilt, t0, t1, previous, nil, math.huge)
+	best = scan(flipPan, q0, q1, flipTilt, s0, s1, previous, best, bestCost)
 	return true, best
 end
 
