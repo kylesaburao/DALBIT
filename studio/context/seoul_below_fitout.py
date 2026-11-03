@@ -22,6 +22,7 @@ import seoul_below_pit as pit  # noqa: E402
 import seoul_below_plant as plant  # noqa: E402
 import seoul_below_stair as stair  # noqa: E402
 import seoul_below_stores as stores  # noqa: E402
+import seoul_below_structure as structure  # noqa: E402
 import seoul_rows  # noqa: E402
 
 # The fit-out modules in build order: (the key the checks print, the module).
@@ -34,6 +35,7 @@ MODULES = (
     ("stores", stores),
     ("dock", dock),
     ("plant", plant),
+    ("structure", structure),
 )
 # The layout's keys (the contract's step A tables) this module reads to know who builds a room.
 ROOMS, LIFTS, RISERS, DOCK = "Rooms", "Lifts", "Risers", "Dock"
