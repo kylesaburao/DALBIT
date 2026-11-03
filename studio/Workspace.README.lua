@@ -2507,7 +2507,7 @@ does not build them, so the Building snapshot is unchanged.
         of the EventDancers and Full all of them, in EventLooks' looks,
         appearing unseen at the lift front and walking to free pit spots
         (a VenueCrowd runner, ClubLifeLevel and ClubLifeExtras), and the
-        Life script brings no pit event dancers (Kit.Npc.EventDancers 0).
+        Life script brings no pit event dancers (Kit.Npc.ClubExtrasRunner).
         Hina and the B2B DJs stay at every level. With Crowd.Runner off
         the fixed cast dances at every level.
   Clubbers     the experienced clubbers (brief 18 item 25): dark

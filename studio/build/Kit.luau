@@ -7327,7 +7327,7 @@ Kit.ClubLife.Client.ShowBeatMaxLate = Kit.ClubLife.ShowBeat.MaxLate
 -- ECLIPSE's levels (the user's answer 50): Off empties the club's dancers, Low is the fixed cast (Dancers), Night the
 -- cast and NightShare of the event dancers (rounded down), Full the cast and every event dancer (EventDancers). While
 -- its Crowd.Runner is on, its event dancers are the runner's (by the lift front, in EventLooks' looks) and the house
--- life brings none to the pit (Kit.Npc.EventDancers is 0).
+-- life brings none to the pit (Kit.Npc.ClubExtrasRunner).
 Kit.ShowVenueRotation = table.freeze({ Handover = "handover", Counter = "counter", Track = "track" })
 do
 	local CL = Kit.ClubLife
@@ -9670,8 +9670,10 @@ Kit.Npc.MoveChange = Kit.ClubLife.MoveChange
 Kit.Npc.DanceSpeed = Kit.ClubLife.DanceSpeed
 -- the club event: its attributes and its event-only dancers, which the Life script brings in as house parties
 Kit.Npc.Event = Kit.ClubLife.Event
--- none while ECLIPSE's crowd runner brings the event's dancers (Kit.ShowVenues.eclipse.Crowd.Runner)
-Kit.Npc.EventDancers = if Kit.ShowVenues.eclipse.Crowd.Runner then 0 else Kit.ClubLife.EventDancers
+Kit.Npc.EventDancers = Kit.ClubLife.EventDancers
+-- ECLIPSE's crowd runner brings the pit's event dancers (Kit.ShowVenues.eclipse.Crowd.Runner): while it is on the Life
+-- script brings none (LifeController), the VIP floor's VipEventDancers still its own
+Kit.Npc.ClubExtrasRunner = Kit.ShowVenues.eclipse.Crowd.Runner
 Kit.Npc.EventGap = Kit.ClubLife.EventGap
 Kit.Npc.EventItinerary = Kit.ClubLife.EventItinerary
 Kit.Npc.VipEventDancers = Kit.ClubLife.VipEventDancers

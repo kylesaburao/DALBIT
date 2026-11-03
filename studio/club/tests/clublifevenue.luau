@@ -119,11 +119,7 @@ test("ECLIPSE's crowd fields are references to Kit.ClubLife's values", function(
 	end
 	eq(e.Djs.DropMove, CL.B2B.DropMove, "Djs.DropMove")
 	eq(e.Djs.Runner, false, "ECLIPSE keeps the B2B")
-	eq(
-		Kit.Npc.EventDancers,
-		if e.Crowd.Runner then 0 else CL.EventDancers,
-		"the house brings no pit extras under the runner"
-	)
+	eq(Kit.Npc.ClubExtrasRunner, e.Crowd.Runner, "the house's pit extras follow ECLIPSE's runner")
 	eq(Kit.Celeb.ClubStands.key, Kit.ClubLife.Venue .. ":VipStand:", "the VIP stands' key carries the venue")
 	eq(e.Crowd.StartDancing, CL.StartDancing, "StartDancing")
 	eq(e.Crowd.Shake.Pit, CL.Client.ShakePit, "Shake.Pit")
