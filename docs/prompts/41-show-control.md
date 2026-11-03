@@ -61,6 +61,19 @@ never run code from inside it.
    track at a time, keeps its retries, and re-logs any track with gaps on its own.
    Amended by the user the same day: "Parallelize on batch size 3". Tracks are logged in groups of three. The next
    group starts only after every batch from the current group is acknowledged.
+9. **The new analysis for everything** (the user, 2026-11-02, choosing it over cue maps for drops and breaks). Under
+   the new show, the heads take their drops, breaks and extra rises from `Show/TrackData` (b2's band analysis). The
+   cue maps stay as they are for everything the new show doesn't drive.
+10. **b2 takes the held-item grip bug** (the user, 2026-11-02). Held items float off custom avatars' hands: grip from
+    the character's own `RightGripAttachment` (`LeftGripAttachment` when left-handed), as the director handoff
+    proposes, and Play-check it in TestPlace2.
+
+## Decided by the director from answer 7 (2026-11-02)
+
+- **Fast swings near a head's nadir:** option A. The core emits today's scan spread unchanged
+  (`BaselineScan.limitSpread = false`), ClubRig's own speed caps limit those passes as they do today, and the core
+  records "renderer-limited" spans in its diagnostics. Option B shrank the scan to 0.21 to 0.62 of today's at full
+  energy, which is not "roughly like today".
 
 ## Decided by the director (binding)
 
