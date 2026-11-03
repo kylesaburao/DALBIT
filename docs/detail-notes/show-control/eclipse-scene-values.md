@@ -98,8 +98,8 @@ Pulse knobs that apply to every scene:
 | CONVERGENCE | 0.35 | 1 | 1 | 0.22 | no | the widest start whose spiral runs without being lowered at the fastest tempo: measured, 0.4 is lowered at 151 bpm, and 0.5 or more at 120 bpm too |
 | VOID | 0.3 | 1 | 1 | 0.22 | no | two near-dark beams held close to the pit's centre |
 | BLOOM | 0.95 | 4 | 1 | 0.5 | no | four sectors of 3 (one outer head, one inner and one flood each); the crown opens almost to the rim; a soft pulse on every beat |
-| IGNITION | 1 | 1 | 1 | 0.25 | no | the widest fan, every head thrown out on the drop; a quarter-beat decay, sharp on each beat |
-| SUPERNOVA | 1 | 4 | 1 | 0.35 | no | the crown at the rim over four sectors of 3; a longer decay than IGNITION's, so the crown stays bright between hits |
+| IGNITION | 0.9 | 1 | 1 | 0.25 | no | the widest fan whose rim beams still meet the floor within Throw (a forced sweep over all ten tracks: 0.9 has no fallback, 0.95 has 1,744); a quarter-beat decay, sharp on each beat |
+| SUPERNOVA | 0.85 | 4 | 1 | 0.35 | no | the crown as near the rim as its beams still meet the floor within Throw (the same sweep: 0.85 has no fallback, 0.9 has 4,755), over four sectors of 3; a longer decay than IGNITION's, so the crown stays bright between hits |
 | AFTERGLOW | 0.7 | 1 | 1 | 0.22 | no | TIDAL's wave, narrower, settling after the peak |
 | COUNTERPOINT | 0.8 | 1 | 1 | 0.22 | no | wider than ORBIT's 0.6, so the two orbit scenes read apart; 0.85 was lowered on half the heads at both tempos measured |
 | FINALE | 0.9 | 4 | 1 | 0.22 | no | BLOOM's four sectors, a little narrower, under the falling light |
@@ -295,12 +295,12 @@ local SHOW_HAMMER = table.freeze({
 		Ignition = table.freeze({
 			Pattern = "HoldFan", Grouping = "All", PeriodBeats = 4, Envelope = "Impact", Floor = 0.3, Peak = 1,
 			ActiveShare = 1, Entry = "BlackoutReveal", Exit = "Crossfade", DurationBeats = 4,
-			SpreadShare = 1, Groups = 1, PulseEvery = 1, PulseWidth = 0.25,
+			SpreadShare = 0.9, Groups = 1, PulseEvery = 1, PulseWidth = 0.25,
 		}),
 		Supernova = table.freeze({
 			Pattern = "RadialCrown", Grouping = "RadialSectors", PeriodBeats = 4, Envelope = "Impact", Floor = 0.65,
 			Peak = 1, ActiveShare = 1, Entry = "BlackoutReveal", Exit = "LayerRemoval", DurationBeats = 8,
-			SpreadShare = 1, Groups = 4, PulseEvery = 1, PulseWidth = 0.35,
+			SpreadShare = 0.85, Groups = 4, PulseEvery = 1, PulseWidth = 0.35,
 		}),
 		Afterglow = table.freeze({
 			Pattern = "Tidal", Grouping = "Distributed", PeriodBeats = 32, Envelope = "Steady", Floor = 0.25,
