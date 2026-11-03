@@ -1,0 +1,611 @@
+#!/usr/bin/env python3
+"""The Seoul 2100 development's plan core (brief 42, answer 39): the source of truth for Workspace.DalbitSeoul.
+
+Usage, from the repo root:
+    python3 studio/context/seoul_plan.py            prints every check and writes SeoulPlan.luau and SeoulShowPlan.luau
+    python3 studio/context/seoul_plan.py --check    prints every check and writes nothing
+Exit status 1 on any FAIL. A GATED line (the fall limit) and an INFO line never fail the run.
+
+It reads the archive (data only, never its code): docs/detail-notes/seoul/archive/geometry/chunks/*.ndjson (every
+object: id, name, parent_group, role, kind, material, geometry, tags, physical, metadata) and scene.json's `constants`.
+GROUND_Z and M_PER_STUD come from context_plan.py. The one placement value here is ROOT_XY, the DJ platform's centre on
+the plan; nothing else carries world coordinates.
+
+Frames. Archive: metres, x east, y north, z up, origin at the audience floor's centre at grade, angles in degrees
+counter-clockwise from +x. Plan: studs, x east, y north (as ContextPlan), z in studs above the street (the street is 0,
+as DistrictPlan's levels; world height = Root.z + z, Root.z = GROUND_Z). The archive's south faces the city (plan west):
+plan (x, y) = (ROOT x + y_m / M_PER_STUD, ROOT y - x_m / M_PER_STUD), a pure rotation, so plan angle = archive angle - 90.
+
+Sections. Each of SECTIONS (seoul_site, seoul_stadium, seoul_production, seoul_towers, seoul_below, beside this file) is
+loaded with runpy when its file exists; a missing one prints "not yet written" and its table is empty; an error inside a
+present one raises. They run in that fixed order, so a later section may read an earlier one's tables (ctx.section). A
+section script exposes:
+    section(ctx) -> dict            its plan table, in plan studs (SeoulPlan.<Key>)
+    checks(ctx, tables) -> list     of (passed, message), printed after the core's
+    client(ctx, tables) -> dict     optional: its client-readable table (fixtures, zones, spots), SeoulShowPlan.<Key>
+A section table may carry `Lowest` (LOWEST_KEY): its lowest built z, studs above the street; the core compares the
+lowest of them with context_plan's FALL_Z. Large tables are flat rows of numbers, a string column written as an index
+into a names list (SkyCeilingPlan's ROLES), so luau-lsp's type inference stays inside its complexity limit.
+
+The ctx a section receives:
+    ctx.objects               archive id -> object (dicts as in the ndjson)
+    ctx.role(role)            the objects of a role, sorted by id
+    ctx.group(group)          the objects of a parent_group, sorted by id
+    ctx.constants             scene.json's constants (radii, angles, heights in metres and degrees)
+    ctx.xy(x_m, y_m)          archive metres -> plan studs (x, y)
+    ctx.z(m)                  archive height -> studs above the street
+    ctx.studs(m)              a length in metres -> studs
+    ctx.yaw(deg)              an archive angle -> a plan yaw in degrees, CCW from plan +x (Kit.yaw, Kit.boxAt), in
+                              (-180, 180]
+    ctx.outline(obj)          plan points (x, y) sampling the object's footprint: a box's turned corners; a cylinder's,
+                              annulus's, arc wall's or sector's rims over its sweep (RIM_SAMPLES a full turn); a beam's,
+                              polyline's or point's points; every ring point of a loft
+    ctx.bounds(obj)           (x0, y0, x1, y1) of its outline
+    ctx.beam(obj)             ((x0, y0, z0), (x1, y1, z1), w, h): a beam's plan ends (z above the street) and its
+                              section's width and height, all in studs
+    ctx.box(obj)              ((x, y, z), (sx, sy, sz), yaw): a box's plan centre, its size in studs (sx along the box's
+                              own x, sy its own y, sz vertical) and its plan yaw, for Kit.boxAt
+    ctx.section(key)          the table of a section already run ("Site", "Stadium", ...); ctx.tables holds them all
+    ctx.root                  Root(x, y, z): the DJ platform's centre and the street's world height (GROUND_Z)
+    ctx.M_PER_STUD, ctx.GROUND_Z
+Points are tuples of floats. Tables reach Luau rounded to DIGITS places.
+
+Outputs, never hand-edited: studio/context/SeoulPlan.luau (ServerStorage.DalbitContext.SeoulPlan: Root and one table per
+section) and studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau (the clients' part: Root's x, y, z,
+mPerStud and version, and each section's client table). Both pass through StyLua with the repo's stylua.toml, and both
+carry the same Root.version, a hash of the whole content of both. studio/context/tests/seoul_plan_check.py checks that
+the committed files are what this script writes now.
+"""
+import collections
+import hashlib
+import json
+import math
+import re
+import runpy
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent.parent
+CP = runpy.run_path(str(HERE / "context_plan.py"), run_name="notmain")
+GROUND_Z = CP["GROUND_Z"]
+M_PER_STUD = CP["M_PER_STUD"]
+
+# The root (answer 39 item 1): the DJ platform's centre on the plan, on Dalbit-daero's centre line. The one placement
+# value in this file.
+ROOT_XY = (1700, -200)
+
+ARCHIVE = REPO / "docs" / "detail-notes" / "seoul" / "archive" / "geometry"
+CHUNKS = ARCHIVE / "chunks"
+CHUNK_GLOB = "*.ndjson"
+SCENE = ARCHIVE / "scene.json"
+SCENE_INDEX = ARCHIVE / "scene_index.json"
+
+PLAN_OUT = HERE / "SeoulPlan.luau"
+# The clients' module. s3's Kit.ShowVenues entry for the stadium names it in its Plan field.
+SHOW_PLAN_MODULE = "SeoulShowPlan"
+SHOW_OUT = REPO / "studio" / "services" / "ReplicatedStorage" / "DalbitShared" / (SHOW_PLAN_MODULE + ".luau")
+STYLUA = "stylua"
+STYLUA_CONFIG = REPO / "stylua.toml"
+
+# The sections in build order: (SeoulPlan key, script stem). The order is fixed: a section may read the tables of the
+# ones before it. The keys are SeoulNames.Plan's.
+SECTIONS = (
+    ("Site", "seoul_site"),
+    ("Stadium", "seoul_stadium"),
+    ("Production", "seoul_production"),
+    ("Towers", "seoul_towers"),
+    ("Below", "seoul_below"),
+)
+ROOT_KEY = "Root"
+LOWEST_KEY = "Lowest"
+SHOW_ROOT_FIELDS = ("x", "y", "z", "mPerStud", "version")
+
+CHUNK = 1000          # parts per chunk model, and per write of a swap, at most (the brief's "about 1,000")
+RIM_SAMPLES = 72      # outline samples per full turn of a round footprint
+DIGITS = 3            # decimal places in the generated tables
+VERSION_LEN = 12      # hex digits of Root.version
+FULL_TURN = 360.0
+HALF_TURN = 180.0
+PLAN_FROM_ARCHIVE = -90.0   # plan angle = archive angle + this (the archive's south faces plan west)
+
+# The grand entrance's landmark: the drum's facade column on the south axis, where the entrance's centre line meets
+# the facade (answer 39 item 2's "grand entrance (4th)").
+ENTRANCE_ID = "stadium.perimeter_column.017"
+# The supertowers' archive ids (scene.json constants super_towers) and their landmark names in Root.landmarks.
+TOWER_LANDMARKS = (("B", "gust"), ("C", "skyGate"), ("A", "needle"))
+ENTRANCE_LANDMARK = "entrance"
+DJ_COUNTER_ROLE = "dj_counter"
+TOWER_MASS_ROLE = "tower_mass_"
+TOWER_B_FOUNDATION_ID = "skyscrapers.tower_foundation.002"
+
+# The record answer 39 approved (the user, "Approve as written"), reproduced by check 3 within APPROVED_TOLERANCE.
+# These are the approved figures, not inputs: each is measured afresh from the archive and the district.
+APPROVED_LANDMARKS = dict(entrance=(1455, -200), gust=(1458, -619), skyGate=(1458, 219), needle=(2183, -200))
+APPROVED_SPAN = (1335, -742, 2273, 342)
+APPROVED_CLEARANCE = dict(bamboo=199, jade=433, plate=143, district=319, taxi=337)
+LANDMARK_TOLERANCE = 1
+APPROVED_TOLERANCE = 2
+BAMBOO_PRISM = "ESE-mid"     # context_plan TOWERS names
+JADE_PAGODA = "E"
+EAST_TAXI = "east"           # context_plan TAXI_ROUTES name
+
+Root = collections.namedtuple("Root", "x y z")
+
+
+# ---------------------------------------------------------------------------------------------------- the archive
+def load_archive():
+    """(objects by id in id order, constants, scene_index) from the archive's data files."""
+    objects = {}
+    for path in sorted(CHUNKS.glob(CHUNK_GLOB)):
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    o = json.loads(line)
+                    if o["id"] in objects:
+                        raise ValueError(f"seoul_plan: archive id {o['id']} appears twice")
+                    objects[o["id"]] = o
+    with open(SCENE, encoding="utf-8") as f:
+        constants = json.load(f)["constants"]
+    with open(SCENE_INDEX, encoding="utf-8") as f:
+        index = json.load(f)
+    return dict(sorted(objects.items())), constants, index
+
+
+# ---------------------------------------------------------------------------------------------------- the ctx
+class Ctx:
+    """What a section script receives (the module docstring lists the API)."""
+
+    def __init__(self, objects, constants):
+        self.objects = objects
+        self.constants = constants
+        self.root = Root(float(ROOT_XY[0]), float(ROOT_XY[1]), GROUND_Z)
+        self.M_PER_STUD = M_PER_STUD
+        self.GROUND_Z = GROUND_Z
+        self.tables = {}
+        self._roles = collections.defaultdict(list)
+        self._groups = collections.defaultdict(list)
+        for o in objects.values():
+            self._roles[o["role"]].append(o)
+            self._groups[o["parent_group"]].append(o)
+
+    def role(self, role):
+        return list(self._roles.get(role, ()))
+
+    def group(self, group):
+        return list(self._groups.get(group, ()))
+
+    def section(self, key):
+        if key not in self.tables:
+            raise KeyError(f"seoul_plan: section {key} has not run yet (the order is {[k for k, _ in SECTIONS]})")
+        return self.tables[key]
+
+    def studs(self, m):
+        return m / M_PER_STUD
+
+    def z(self, m):
+        return m / M_PER_STUD
+
+    def xy(self, x_m, y_m):
+        return (self.root.x + y_m / M_PER_STUD, self.root.y - x_m / M_PER_STUD)
+
+    def yaw(self, deg):
+        a = math.fmod(deg + PLAN_FROM_ARCHIVE, FULL_TURN)
+        if a <= -HALF_TURN:
+            a += FULL_TURN
+        elif a > HALF_TURN:
+            a -= FULL_TURN
+        return a + 0.0
+
+    def _rim(self, centre, r, start, sweep):
+        n = max(2, math.ceil(RIM_SAMPLES * abs(sweep) / FULL_TURN) + 1)
+        out = []
+        for i in range(n):
+            a = math.radians(start + sweep * i / (n - 1))
+            out.append(self.xy(centre[0] + r * math.cos(a), centre[1] + r * math.sin(a)))
+        return out
+
+    def outline(self, obj):
+        g, kind = obj["geometry"], obj["kind"]
+        if kind == "box":
+            (cx, cy, _), (sx, sy, _) = g["center"], g["size"]
+            r = math.radians(g.get("rotation_z_deg", 0))
+            c, s = math.cos(r), math.sin(r)
+            return [self.xy(cx + a * sx / 2 * c - b * sy / 2 * s, cy + a * sx / 2 * s + b * sy / 2 * c)
+                    for a, b in ((1, 1), (1, -1), (-1, -1), (-1, 1))]
+        if kind == "cylinder":
+            return self._rim(g["center_xy"], g["radius_m"], 0, FULL_TURN)
+        if kind == "annulus":
+            return self._rim(g["center_xy"], g["outer_radius_m"], 0, FULL_TURN)
+        if kind == "arc_wall":
+            c, r, t = g["center_xy"], g["centerline_radius_m"], g["thickness_m"] / 2
+            return self._rim(c, r + t, g["start_deg"], g["sweep_deg"]) + self._rim(c, r - t, g["start_deg"], g["sweep_deg"])
+        if kind == "annular_sector":
+            c = g["center_xy"]
+            return (self._rim(c, g["outer_radius_m"], g["start_deg"], g["sweep_deg"])
+                    + self._rim(c, g["inner_radius_m"], g["start_deg"], g["sweep_deg"]))
+        if kind == "beam":
+            return [self.xy(*g["start"][:2]), self.xy(*g["end"][:2])]
+        if kind == "polyline":
+            return [self.xy(*p[:2]) for p in g["points_m"]]
+        if kind == "point":
+            return [self.xy(*g["position_m"][:2])]
+        if kind == "loft":
+            return [self.xy(*p[:2]) for ring in g["rings_m"] for p in ring]
+        raise ValueError(f"seoul_plan: {obj['id']} has kind {kind}, which ctx.outline doesn't know")
+
+    def bounds(self, obj):
+        pts = self.outline(obj)
+        return (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
+
+    def beam(self, obj):
+        g = obj["geometry"]
+        ends = tuple((*self.xy(p[0], p[1]), self.z(p[2])) for p in (g["start"], g["end"]))
+        return ends[0], ends[1], self.studs(g["section_width_m"]), self.studs(g["section_height_m"])
+
+    def box(self, obj):
+        g = obj["geometry"]
+        (cx, cy, cz), (sx, sy, sz) = g["center"], g["size"]
+        return ((*self.xy(cx, cy), self.z(cz)), (self.studs(sx), self.studs(sy), self.studs(sz)),
+                self.yaw(g.get("rotation_z_deg", 0)))
+
+
+# ---------------------------------------------------------------------------------------------------- Root
+def development_points(ctx):
+    return [p for o in ctx.objects.values() for p in ctx.outline(o)]
+
+
+def span(points):
+    return (min(p[0] for p in points), min(p[1] for p in points), max(p[0] for p in points), max(p[1] for p in points))
+
+
+def tower_point(ctx, tower_id):
+    t = next(t for t in ctx.constants["super_towers"] if t["id"] == tower_id)
+    a = math.radians(t["angle_deg"])
+    return ctx.xy(t["radius_m"] * math.cos(a), t["radius_m"] * math.sin(a))
+
+
+def landmarks(ctx):
+    c = ctx.objects[ENTRANCE_ID]["geometry"]["center"]
+    out = {ENTRANCE_LANDMARK: ctx.xy(c[0], c[1])}
+    for tower_id, name in TOWER_LANDMARKS:
+        out[name] = tower_point(ctx, tower_id)
+    return out
+
+
+def root_table(ctx, points):
+    return {
+        "x": ctx.root.x,
+        "y": ctx.root.y,
+        "z": ctx.root.z,
+        "mPerStud": M_PER_STUD,
+        "chunk": CHUNK,
+        "bounds": list(span(points)),
+        "landmarks": {k: list(v) for k, v in landmarks(ctx).items()},
+    }
+
+
+# ---------------------------------------------------------------------------------------------------- core checks
+def check_counts(ctx, index):
+    """1. The archive's acceptance counts (scene.json's constants and scene_index.json)."""
+    k = ctx.constants
+    roles = collections.Counter(o["role"] for o in ctx.objects.values())
+    towers = [t["id"] for t in k["super_towers"]]
+    expected = {
+        "compound_plinth": k["production_compounds"],
+        DJ_COUNTER_ROLE: k["dj_stations"],
+        "dj_console": k["dj_stations"],
+        "portal_column": 2 * len(towers),     # a pair of rig megacolumns at each tower's portal
+        **{TOWER_MASS_ROLE + t: 1 for t in towers},
+        "production_annulus": 1,
+    }
+    out = [(roles[r] == n, f"role {r}: {roles[r]} (expect {n})") for r, n in expected.items()]
+    ring = ctx.role("production_annulus")[0]["geometry"]["outer_radius_m"]
+    out.append((ring == k["production_ring_outer_radius"],
+                f"production_annulus outer radius {ring} m (expect {k['production_ring_outer_radius']})"))
+    for role, want in (("stage_base", k["stage_z"]), ("grade_slab", k["floor_z"]), ("concourse_slab", k["floor_z"])):
+        tops = [o["geometry"]["z_max"] for o in ctx.role(role)]
+        out.append((bool(tops) and all(t == want for t in tops), f"{role} z_max {tops} m (expect {want})"))
+    out.append((len(ctx.objects) == index["object_count"],
+                f"objects {len(ctx.objects)} (scene_index {index['object_count']})"))
+    groups = collections.Counter(o["parent_group"] for o in ctx.objects.values())
+    bad = [g["id"] for g in index["groups"] if groups[g["id"]] != g["object_count"]]
+    out.append((not bad and len(groups) == len(index["groups"]),
+                f"per-group counts equal scene_index's over {len(index['groups'])} groups"
+                + (f" (differ: {bad})" if bad else "")))
+    return out
+
+
+def check_transform(ctx):
+    """2. The transform and the landmarks."""
+    out = []
+    marks = landmarks(ctx)
+    for name, want in APPROVED_LANDMARKS.items():
+        got = marks[name]
+        d = math.hypot(got[0] - want[0], got[1] - want[1])
+        out.append((d <= LANDMARK_TOLERANCE, f"{name} at ({got[0]:.1f}, {got[1]:.1f}), approved {want}, off {d:.2f}"))
+    needle = marks["needle"]
+    out.append((needle[0] > ctx.root.x and abs(needle[1] - ctx.root.y) <= LANDMARK_TOLERANCE,
+                "tower A (archive angle 90) lands east of the centre on its axis"))
+    counter = ctx.objects[f"stage.{DJ_COUNTER_ROLE}.001"]["metadata"]["facing_azimuth_deg"]
+    out.append((ctx.yaw(counter) == 0, f"DJ01's facing azimuth {counter} maps to plan yaw {ctx.yaw(counter)} (expect 0)"))
+    return out
+
+
+def tower_slot(name):
+    return CP["rect"](next(t for t in CP["TOWERS"] if t["name"] == name))
+
+
+def clearance(points, rect):
+    return min(CP["rect_dist"](x, y, rect) for x, y in points)
+
+
+def plate_seams(plates, dev):
+    """The ground plates' y edges inside the development's span, on plates under it (the seams the cut absorbs)."""
+    under = [r for r in plates if r[0] < dev[2] and r[2] > dev[0]]
+    return sorted({e for r in under for e in (r[1], r[3]) if dev[1] < e < dev[3]})
+
+
+def check_clearances(ctx, points):
+    """3. Answer 39 item 3, reproduced. Returns (checks, info lines)."""
+    district = runpy.run_path(str(HERE / "district_plan.py"), run_name="notmain")
+    edge = district["g_district_bounds"]()
+    plate_east = edge[2] + district["G"]["reach"]
+    dev = span(points)
+    out = []
+    names = ("x0", "y0", "x1", "y1")
+    for n, got, want in zip(names, dev, APPROVED_SPAN):
+        out.append((abs(got - want) <= APPROVED_TOLERANCE, f"span {n} {got:.1f} (approved {want})"))
+    measured = dict(
+        bamboo=clearance(points, tower_slot(BAMBOO_PRISM)),
+        jade=clearance(points, tower_slot(JADE_PAGODA)),
+        plate=plate_east - dev[2],
+        district=dev[0] - edge[2],
+        taxi=min(math.hypot(x - p[0], y - p[1]) for x, y in points for p in east_route()["pts"]),
+    )
+    what = dict(bamboo=f"the Bamboo Prism ({BAMBOO_PRISM} slot)", jade=f"the Jade Pagoda ({JADE_PAGODA} slot)",
+                plate=f"the ground plate's east edge (x {plate_east:.0f})",
+                district=f"the district's east edge (x {edge[2]:.0f})",
+                taxi=f"the {EAST_TAXI} taxi route's waypoints")
+    for k, want in APPROVED_CLEARANCE.items():
+        out.append((abs(measured[k] - want) <= APPROVED_TOLERANCE,
+                    f"{measured[k]:.1f} to {what[k]} (approved {want})"))
+    seams = plate_seams(district["g_ground_plates"](), dev)
+    south = ctx.bounds(ctx.objects[TOWER_B_FOUNDATION_ID])[1]
+    crossed = [s for s in seams if south < s]
+    info = [f"tower B's foundation ({TOWER_B_FOUNDATION_ID}) reaches plan y {south:.1f}; plate seams under the "
+            f"development at y {[round(s) for s in seams]}; it crosses {[round(s) for s in crossed]} "
+            "(absorbed by the plate cut)"]
+    return out, info
+
+
+def east_route():
+    return next(r for r in CP["TAXI_ROUTES"] if r["name"] == EAST_TAXI)
+
+
+def check_taxi_spline(points):
+    """4. The east taxi route's flown spline (TaxiMotion's Catmull-Rom) to the development's outline."""
+    pts, samples = east_route()["pts"], CP["TAXI_SAMPLES"]
+    n = len(pts)
+    spline = [CP["catmull"](pts[(i - 1) % n], pts[i], pts[(i + 1) % n], pts[(i + 2) % n], s / samples)
+              for i in range(n) for s in range(samples)]
+    d = min(math.hypot(x - q[0], y - q[1]) for x, y in points for q in spline)
+    margin = CP["TAXI_TOWER_MARGIN"]
+    return [(d >= margin, f"{d:.1f} from the {EAST_TAXI} taxi route's spline to the outline (margin {margin})")]
+
+
+def fall_line(tables):
+    """The lowest Lowest over the sections against context_plan's FALL_Z: (word, message); GATED never fails."""
+    lows = {k: t[LOWEST_KEY] for k, t in tables.items() if LOWEST_KEY in t}
+    if not lows:
+        return "PASS", "fall limit: no section reports a Lowest yet"
+    key = min(lows, key=lows.get)
+    world = GROUND_Z + lows[key]
+    msg = f"{key}'s lowest z {lows[key]} is world y {world:.1f}; FALL_Z {CP['FALL_Z']:.1f}"
+    if world < CP["FALL_Z"]:
+        return "GATED", f"fall limit: {msg}: below it; moving the fall limit is b3's (answer 39 item 8)"
+    return "PASS", f"fall limit: {msg}"
+
+
+# ---------------------------------------------------------------------------------------------------- sections
+def load_section(stem, log):
+    """The section script's namespace, or None (with a "not yet written" line) when its file doesn't exist."""
+    path = HERE / (stem + ".py")
+    if not path.exists():
+        log(f"NOTE {stem}.py not yet written: its table is empty")
+        return None
+    return runpy.run_path(str(path), run_name="notmain")
+
+
+def run_sections(ctx, log):
+    """Runs every section in order: (tables by key, client tables by key, check results as (key, passed, msg))."""
+    clients, results = {}, []
+    for key, stem in SECTIONS:
+        mod = load_section(stem, log)
+        if mod is None:
+            ctx.tables[key] = {}
+            continue
+        tables = mod["section"](ctx)
+        if not isinstance(tables, dict):
+            raise TypeError(f"seoul_plan: {stem}.section returned {type(tables).__name__}, not a dict")
+        ctx.tables[key] = tables
+        for passed, msg in mod["checks"](ctx, tables):
+            results.append((key, bool(passed), msg))
+        if "client" in mod:
+            client = mod["client"](ctx, tables)
+            if not isinstance(client, dict):
+                raise TypeError(f"seoul_plan: {stem}.client returned {type(client).__name__}, not a dict")
+            clients[key] = client
+    return dict(ctx.tables), clients, results
+
+
+# ---------------------------------------------------------------------------------------------------- the Luau writer
+IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+RESERVED = frozenset(("and", "break", "do", "else", "elseif", "end", "false", "for", "function", "if", "in", "local",
+                      "nil", "not", "or", "repeat", "return", "then", "true", "until", "while", "continue", "export",
+                      "type", "typeof"))
+ESCAPES = {"\\": "\\\\", '"': '\\"', "\n": "\\n", "\r": "\\r", "\t": "\\t"}
+CONTROL = 0x20
+
+
+def normalise(v, path="plan"):
+    """The value as it is written: tuples as lists, floats rounded to DIGITS places, -0 as 0, integral floats as ints.
+    None, a non-finite number or another type is an error naming its path."""
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, int):
+        return v
+    if isinstance(v, float):
+        if not math.isfinite(v):
+            raise ValueError(f"seoul_plan: {path} is {v}")
+        r = round(v, DIGITS)
+        return int(r) if r == int(r) else r
+    if isinstance(v, str):
+        return v
+    if isinstance(v, dict):
+        out = {}
+        for k, x in v.items():
+            if not isinstance(k, str):
+                raise TypeError(f"seoul_plan: {path} has the key {k!r}, not a string")
+            out[k] = normalise(x, f"{path}.{k}")
+        return out
+    if isinstance(v, (list, tuple)):
+        return [normalise(x, f"{path}[{i + 1}]") for i, x in enumerate(v)]
+    raise TypeError(f"seoul_plan: {path} is {v!r} ({type(v).__name__}), which SeoulPlan can't hold")
+
+
+def lua_string(s):
+    out = []
+    for ch in s:
+        if ch in ESCAPES:
+            out.append(ESCAPES[ch])
+        elif ord(ch) < CONTROL:
+            out.append(f"\\{ord(ch)}")
+        else:
+            out.append(ch)
+    return '"' + "".join(out) + '"'
+
+
+def lua_key(k):
+    return k if IDENT.fullmatch(k) and k not in RESERVED else f"[{lua_string(k)}]"
+
+
+def lua(v, ind):
+    """A normalised value as Luau; StyLua then sets the layout (a dict or a list of tables one entry a line)."""
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return repr(v)
+    if isinstance(v, str):
+        return lua_string(v)
+    pad = "\t" * (ind + 1)
+    if isinstance(v, dict):
+        if not v:
+            return "{}"
+        body = "".join(f"{pad}{lua_key(k)} = {lua(x, ind + 1)},\n" for k, x in v.items())
+        return "{\n" + body + "\t" * ind + "}"
+    if any(isinstance(x, (dict, list)) for x in v):
+        return "{\n" + "".join(f"{pad}{lua(x, ind + 1)},\n" for x in v) + "\t" * ind + "}"
+    return "{" + ", ".join(lua(x, ind) for x in v) + "}"
+
+
+def stylua(text, path):
+    """text formatted by StyLua with the repo's config, as the code-quality gate checks it."""
+    try:
+        done = subprocess.run([STYLUA, "--config-path", str(STYLUA_CONFIG), "--stdin-filepath", str(path), "-"],
+                              input=text, capture_output=True, text=True, check=False)
+    except FileNotFoundError:
+        raise RuntimeError(f"seoul_plan: {STYLUA} isn't on PATH (the code-quality gate needs it too)") from None
+    if done.returncode != 0:
+        raise RuntimeError(f"seoul_plan: {STYLUA} failed on {path.name}: {done.stderr.strip()}")
+    return done.stdout
+
+
+PLAN_HEADER = """--!strict
+-- Generated by studio/context/seoul_plan.py (brief 42, Seoul 2100): the development's plan. Never hand-edit: change
+-- seoul_plan.py or its section script (seoul_<section>.py) and re-run it from the repo root.
+-- Units: studs. Plan x east, y north (as ContextPlan); every z is studs above the street, at world height Root.z + z.
+-- Root: x, y the DJ platform's centre; z the street's world height (ContextPlan.GROUND_Z); mPerStud the metres a stud;
+-- chunk the parts a chunk model holds at most; bounds x0, y0, x1, y1 over every archive object; landmarks {x, y}: the
+-- grand entrance (the south axis's facade column), GUST (B), SKY GATE (C) and NEEDLE (A); version a hash of the whole
+-- plan (the root's BuildVersion attribute). Then one table per section, from its script: Site, Stadium, Production,
+-- Towers, Below; a section's Lowest is its lowest built z.
+-- ModuleScript at ServerStorage.DalbitContext.SeoulPlan. Mirror of studio/context/SeoulPlan.luau in the project folder.
+"""
+
+SHOW_HEADER = """--!strict
+-- Generated by studio/context/seoul_plan.py (brief 42, Seoul 2100): the clients' part of the Seoul plan. Never
+-- hand-edit: change seoul_plan.py or its section script and re-run it from the repo root.
+-- Root: x, y, z, mPerStud and version, the same as SeoulPlan.Root's (plan studs; z the street's world height). Then
+-- each section's client table (its fixtures, zones and spots, from its script's client()), in plan studs above the
+-- street.
+-- ModuleScript at ReplicatedStorage.DalbitShared.SeoulShowPlan. Mirror of
+-- studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau in the project folder.
+"""
+
+
+def module_text(header, data, path):
+    return stylua(header + "return " + lua(data, 0) + "\n", path)
+
+
+def version_of(plan, show):
+    blob = json.dumps([plan, show], sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:VERSION_LEN]
+
+
+def outputs(root, tables, clients):
+    """{path: text} for both generated modules, sharing one version."""
+    plan = normalise({ROOT_KEY: root, **{k: tables[k] for k, _ in SECTIONS}})
+    show = normalise({ROOT_KEY: {k: root[k] for k in SHOW_ROOT_FIELDS if k in root},
+                      **{k: clients[k] for k, _ in SECTIONS if k in clients}})
+    version = version_of(plan, show)
+    plan[ROOT_KEY]["version"] = version
+    show[ROOT_KEY]["version"] = version
+    return {PLAN_OUT: module_text(PLAN_HEADER, plan, PLAN_OUT), SHOW_OUT: module_text(SHOW_HEADER, show, SHOW_OUT)}
+
+
+# ---------------------------------------------------------------------------------------------------- the run
+def generate(log=print):
+    """Runs every check, printing each through log. Returns (passed, {path: text})."""
+    objects, constants, index = load_archive()
+    ctx = Ctx(objects, constants)
+    points = development_points(ctx)
+    ok = True
+
+    def report(num, results):
+        nonlocal ok
+        for passed, msg in results:
+            ok &= passed
+            log(f"{'PASS' if passed else 'FAIL'} {num} {msg}")
+
+    report("1.", check_counts(ctx, index))
+    report("2.", check_transform(ctx))
+    results, info = check_clearances(ctx, points)
+    report("3.", results)
+    for line in info:
+        log(f"INFO 3. {line}")
+    report("4.", check_taxi_spline(points))
+    tables, clients, section_results = run_sections(ctx, log)
+    word, msg = fall_line(tables)
+    log(f"{word} {msg}")
+    for key, passed, msg in section_results:
+        ok &= passed
+        log(f"{'PASS' if passed else 'FAIL'} {key}: {msg}")
+    log(f"client tables: {len(clients)} sections")
+    return ok, outputs(root_table(ctx, points), tables, clients)
+
+
+def main(argv):
+    check_only = "--check" in argv
+    ok, texts = generate()
+    if not check_only:
+        for path, text in texts.items():
+            path.write_text(text, encoding="utf-8")
+            print(f"wrote {path.relative_to(REPO)}")
+    print("ALL PASS" if ok else "FAILED")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
