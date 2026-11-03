@@ -1,0 +1,124 @@
+--!strict
+-- A show venue's runner signals on the server (brief 42 answer 39 item 8): its crowd level, read from the sky's
+-- Configuration, and its clock. Thin glue: the runners (VenueCrowd, VenueDjs) take these as their injected readers and
+-- subscriptions. Every connection made goes into the caller's list, disconnected with the venue's other connections;
+-- no module state.
+--
+--   VenueSignals.level(o) -> Level
+--       -- the venue's resolved crowd level: the attribute o.attribute (VenueCrowdRules.levelAttribute(Kit.ShowCrowd,
+--       -- id)) on ReplicatedStorage.<o.folder>.<o.name> (Kit.ShowCrowd's folder and name, written by the sky server).
+--       -- While that Configuration or its attribute is absent (the sky not started) the level reads nil, which the
+--       -- crowd reads as Low, said once through o.warn. o: { id, folder, name, attribute, warn (a ClubWarn warner),
+--       -- connections (the venue's list) }
+--   level.read() -> string?                  -- the level now (nil: unset)
+--   level.changed(callback) -> disconnect    -- calls back on each change of the attribute, and when the
+--                                            -- Configuration appears
+--   VenueSignals.clock(alive, period) -> (callback(now)) -> disconnect
+--       -- one loop for the venue: every period seconds (Kit.ClubLife.Tick) while alive() it calls each subscriber with
+--       -- os.clock(); it starts with the first subscriber and ends once alive() is false
+-- Mirror of studio/club/VenueSignals.luau in the project folder.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local VenueSignals = {}
+
+export type Warner = (reason: string, detail: string?) -> ()
+export type LevelOpts = {
+	id: string,
+	folder: string,
+	name: string,
+	attribute: string,
+	warn: Warner,
+	connections: { RBXScriptConnection },
+}
+export type Level = {
+	read: () -> string?,
+	changed: (callback: () -> ()) -> () -> (),
+}
+
+local REASON = table.freeze({
+	NoLevel = "no crowd level published yet (the sky's Configuration or its attribute is absent): the level is Low",
+})
+
+function VenueSignals.level(o: LevelOpts): Level
+	local attribute = o.attribute
+	local listeners: { () -> () } = {}
+	local config: Instance? = nil
+	local function fire()
+		for _, fn in table.clone(listeners) do
+			fn()
+		end
+	end
+	local function read(): string?
+		local value = if config ~= nil then config:GetAttribute(attribute) else nil
+		if type(value) ~= "string" then
+			o.warn(REASON.NoLevel, o.id)
+			return nil
+		end
+		return value
+	end
+	local function hookConfig(child: Instance)
+		if child.Name ~= o.name or config == child then
+			return
+		end
+		config = child
+		table.insert(o.connections, child:GetAttributeChangedSignal(attribute):Connect(fire))
+		fire()
+	end
+	local function hookFolder(child: Instance)
+		if child.Name ~= o.folder then
+			return
+		end
+		table.insert(o.connections, child.ChildAdded:Connect(hookConfig))
+		local found = child:FindFirstChild(o.name)
+		if found ~= nil then
+			hookConfig(found)
+		end
+	end
+	table.insert(o.connections, ReplicatedStorage.ChildAdded:Connect(hookFolder))
+	local folder = ReplicatedStorage:FindFirstChild(o.folder)
+	if folder ~= nil then
+		hookFolder(folder)
+	end
+	return table.freeze({
+		read = read,
+		changed = function(callback: () -> ()): () -> ()
+			table.insert(listeners, callback)
+			return function()
+				local i = table.find(listeners, callback)
+				if i ~= nil then
+					table.remove(listeners, i)
+				end
+			end
+		end,
+	})
+end
+
+function VenueSignals.clock(alive: () -> boolean, period: number): (callback: (now: number) -> ()) -> () -> ()
+	local subscribers: { (now: number) -> () } = {}
+	local running = false
+	local function loop()
+		while alive() do
+			task.wait(period)
+			local now = os.clock()
+			for _, fn in table.clone(subscribers) do
+				fn(now)
+			end
+		end
+		running = false
+	end
+	return function(callback: (now: number) -> ()): () -> ()
+		table.insert(subscribers, callback)
+		if not running then
+			running = true
+			task.spawn(loop)
+		end
+		return function()
+			local i = table.find(subscribers, callback)
+			if i ~= nil then
+				table.remove(subscribers, i)
+			end
+		end
+	end
+end
+
+return table.freeze(VenueSignals)
