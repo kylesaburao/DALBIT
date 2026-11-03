@@ -76,6 +76,9 @@
 --   RaveRigLoop    the overhead loop's glow and colour
 --   RaveRigRoom    the lasers' and the loop's room frames (RoomLights) and the scope they need at Club
 --   RaveRigHaze    the haze machines' puffs on a drop
+--   RoomHaze       the haze and mist on the show's scenes (Kit.ClubLife.Show.Families.Haze): the bus's haze field,
+--                  nil under BASELINE, Normal, reduce motion, the switch off or with no room show (hazeFrame's
+--                  fields from the venue session's evaluated RoomShow); its puffs replace the drop's own
 --   RaveRigDj      the DJ front light
 -- Nothing it sets replicates. Script (RunContext Client) at ReplicatedStorage.DalbitClub.RaveRig. Mirror of
 -- studio/club/client/RaveRig.client.luau in the project folder.
@@ -98,6 +101,7 @@ local RaveRigHaze = require("./RaveRigHaze")
 local RaveRigDj = require("./RaveRigDj")
 local RaveRigRoom = require("./RaveRigRoom")
 local ClubWarn = require("./ClubWarn")
+local RoomHaze = require("./RoomHaze")
 local Kit = require("../DalbitShared/Kit")
 local Plan = require("../DalbitShared/Plan")
 -- the sound system's names, once its folder has replicated
@@ -185,6 +189,17 @@ local function blackout(bus: ClubRave.Bus)
 		bus.pars[lens] = 0
 	end
 end
+-- the haze on the show's scenes, ECLIPSE's values and bus passed in (venues.md), its frame refilled each frame; the
+-- frame's puffs, hasAtmosphere and atmosphere come from the venue session's RoomShow, evaluated at the frame's song
+-- time (puffs nil until the session sets them)
+local roomHaze = RoomHaze.new({
+	show = Kit.ClubLife.Show,
+	rave = Kit.ClubLife.Rave,
+	plan = Plan,
+	warn = warn,
+}, ClubRave.bus)
+local hazeFrame: RoomHaze.Frame =
+	{ puffs = nil, hasAtmosphere = false, atmosphere = {}, songTime = 0, jumped = false, calm = false, accent = false }
 
 -- hands back what this script no longer keeps (loop, lasers: whether it may go on writing each): the loop's built
 -- colours, the beams' built widths (and, after "over", the club show's beam transparency), the beat flash, and the
@@ -228,6 +243,9 @@ local function cones(on: boolean, music: AudioPlayer?, track: string?)
 		end
 	elseif coneBus.bus.active then
 		RaveRigCones.off(coneBus)
+	end
+	if not on then
+		RoomHaze.off(roomHaze)
 	end
 	if on and not off and cache ~= nil and params ~= nil and C ~= nil then
 		RaveRigDj.drive(djLight, ctx, cache, params, C)
@@ -453,7 +471,18 @@ local function onRender(dt: number)
 	local hf = coneBus.headCues.frame
 	hf.level, hf.b, hf.beatLen, hf.pos, hf.breath, hf.base, hf.phraseBase =
 		ctx.level, b, beatLen, pos, breath, base, phraseBase
-	if newDrop and ctx.lease ~= ClubRave.LEASE.OFF then
+	hazeFrame.songTime, hazeFrame.jumped = pos, jumped
+	hazeFrame.calm, hazeFrame.accent = ctx.level == ClubRave.NORMAL, ctx.state.accent ~= nil
+	-- no haze puff under the Off lease (RaveLevel)
+	local puffs = ctx.lease ~= ClubRave.LEASE.OFF
+	if mode == ClubRave.DRIVE.OWN then
+		for _, e in RoomHaze.write(roomHaze, hazeFrame) do
+			if puffs then
+				RaveRigHaze.puff(haze, ctx, RoomHaze.isPeak(roomHaze, e))
+			end
+		end
+	end
+	if newDrop and puffs and not RoomHaze.isActive(roomHaze) then
 		RaveRigHaze.puff(haze, ctx, sec.peak)
 	end
 	writeAll, writeOver = scope == params.OwnAll, mode == ClubRave.DRIVE.OVER
