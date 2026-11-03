@@ -2,9 +2,12 @@
 """Derives each ECLIPSE track's analysis from its band log and writes studio/club/client/Show/TrackData.luau.
 
 Run from the repo root in Python's isolated mode, giving the folder of band logs (one <key>.csv per Kit.Sound.Assets
-key, written by docs/detail-notes/eclipse-cues/tools/recv.py from the band logger):
+key, written by docs/detail-notes/eclipse-cues/tools/recv.py from the band logger). The committed TrackData comes
+from the committed logs in docs/detail-notes/eclipse-cues/bands, by exactly this command:
 
-    python3 -I docs/detail-notes/show-control/tools/track_analysis.py <folder of band logs>
+    python3 -I docs/detail-notes/show-control/tools/track_analysis.py docs/detail-notes/eclipse-cues/bands
+
+TrackData's header records the folder and command of the run that wrote it.
 
 Standard library only. Inputs read from the repo (found from this file's place, not the working directory):
 studio/build/Kit.luau (ECLIPSE's two track lists, Kit.ClubLife.B2B.TempoRange, PhraseBeats, BarBeats, CLUB_QUIET,
@@ -38,14 +41,20 @@ The method, one step per function below:
 - sections: the rms level per bar in dB; a boundary where the mean of the NOVELTY_BARS bars after a bar line differs
   from the mean before by the picker's step or more, the strongest first, no two closer than MIN_SECTION_BARS;
 - phrases: every PhraseBeats beats, aligned to the strongest boundary;
-- labels: high sections (within HIGH_MARGIN_DB of the loudest, and at least DROP_MIN_ENERGY) entered by a step up are
+- labels: high sections (within HIGH_MARGIN_DB of the loudest, and at least DROP_MIN_ENERGY of rms energy) entered by a step up are
   drops; sections BREAK_MARGIN_DB or more under the loudest are breakdowns, or an intro before the first drop and an
   outro after the last; a breakdown that rises by the picker's step into a drop is a build; any other section is main;
   a section mostly in gaps is unknown;
 - energy: absolute, never stretched per track (I08): energy = clip((dB - (CEIL - SPAN)) / SPAN, 0, 1) of the level in
   dBFS, with one fixed ceiling per curve (CEIL_DB) and one span (ENERGY_SPAN_DB) for every track, so silence is 0, a
   quiet track stays low and only a level near the ceiling reads 1;
-- curves: rms, bass, mid and high, the mean level per HOP bin mapped to energy; a bin with no rows is a gap, its value
+- musical energy (the energy curve and every Section.energy): the drive of the beat, the bass (the rms where the bass
+  is missing) on the energy scale above, times PULSE_FLOOR + (1 - PULSE_FLOOR) * pulse, where pulse is the band's
+  modulation depth over one beat around the bin ((p90 - p10) / p90 of its GRID levels): a kick on every beat keeps all
+  of the bass's energy, a held bass note keeps PULSE_FLOOR of it, and silence is 0 whatever its pulse. A section's
+  energy is the mean of the curve's known bins in it;
+- curves: rms, bass, mid and high, the measured mean level per HOP bin mapped to energy, and energy as above, on the
+  same bins; a bin with no rows is a gap, its value
   interpolated between the known bins either side (held at the ends) as a placeholder and its span listed in the
   curve's gaps, which are the record of what is unknown; a curve under CURVE_MIN_COVERAGE known is missing;
 - confidence: a section's is its known share times its clarity (its weaker edge step against two picker steps, and its
@@ -91,8 +100,9 @@ LOCAL_MEDIAN = 5  # windows in the local beat's median filter, so one window loc
 SMOOTH_CELLS = 2  # cells either side of the comb's triangular smoothing, so a tooth tolerates a block's jitter
 DRIFT_CLEAR = 0.05  # s: the integrated grid's largest distance from a straight line past which the tempo clearly
 #                     changes (a flash this far off the beat reads late); under it the tempo is held constant
-DRIFT_GAIN = 0.05  # share: the drifting knots replace the constant ones only when their comb on the rms onsets is
-#                    this much stronger, so a noisy local period never bends a steady track
+DRIFT_GAIN = 0.03  # share: the drifting knots replace the constant ones only when their comb on the rms onsets is
+#                    this much stronger, so a noisy local period never bends a steady track (on a steady track the
+#                    drifting comb scores no better than the constant one)
 PHASE_STEP = 0.001  # s: the beat phase's candidate spacing
 PHASE_TOL = 0.125  # beats: a window whose local beat lies within this of a knot agrees with the knots
 CHANGE_BEATS = (2, 4)  # beats either side of a beat in the bar phase's bass energy change: half a bar catches a
@@ -101,7 +111,7 @@ NOVELTY_BARS = 2  # bars either side of a bar line in the section novelty
 MIN_SECTION_BARS = 2  # bars: a shorter step is a fill, not a section
 HIGH_MARGIN_STEPS = 2  # picker steps under the loudest section that still read as high (a drop)
 BREAK_MARGIN_STEPS = 3  # picker steps under the loudest section from which a section reads as a breakdown
-DROP_MIN_ENERGY = 0.5  # energy: a quiet track's loudest section is no drop
+DROP_MIN_ENERGY = 0.5  # the rms curve's energy: a quiet track's loudest section is no drop
 MIN_COVERAGE = 0.5  # share: a section, curve or band with less known is unknown or missing
 HOP = 0.25  # s: the curves' hop
 ENERGY_SPAN_DB = 24  # dB from energy 0 to 1: a drop sits about 12 dB over its breakdown in the logged tracks, so the
@@ -111,6 +121,10 @@ ENERGY_SPAN_DB = 24  # dB from energy 0 to 1: a drop sits about 12 dB over its b
 # the logged tracks' loud sections), so each band has its own ceiling, the same for every track
 CEIL_DB = {"rms": -6.0, "bass": -6.0, "mid": -14.0, "high": -20.0}
 UNITS = "energy"  # the curves' units: the energy scale above
+PULSE_HIGH, PULSE_LOW = 0.9, 0.1  # the quantiles of a beat's drive levels whose spread is its pulse (robust to one
+#                                   stray block)
+PULSE_FLOOR = 0.5  # the share of the drive band's energy a beatless stretch keeps: a held bass reads half as driven
+#                    as the same level on a kick
 MATCH_WINDOW = 4.0  # s: a cue map entry further than this from every derived boundary of its kind is unmatched
 TRACK_REVISION_BITS = 0xFFFFFFFF  # a revision is the CRC-32 of the track's emitted analysis
 
@@ -545,7 +559,7 @@ def label_sections(sections: list, labels: dict) -> None:
     for i, s in enumerate(sections):
         if s["db"] is None or s["share"] < MIN_COVERAGE:
             s["kind"] = "unknown"
-        elif s["db"] >= loud - HIGH_MARGIN_DB and s["energy"] >= DROP_MIN_ENERGY:
+        elif s["db"] >= loud - HIGH_MARGIN_DB and s["loud"] >= DROP_MIN_ENERGY:
             s["kind"] = "high"
         elif s["db"] <= loud - BREAK_MARGIN_DB:
             s["kind"] = "low"
@@ -578,7 +592,8 @@ def label_sections(sections: list, labels: dict) -> None:
             s["labelMargin"] = min(1.0, min(abs(s["db"] - e) for e in edges) / STEP_DB)
 
 
-def sections_of(knots: list, rms: list, energy_bins: list, downbeat: int, kit: dict, quiet: float, labels: dict):
+def sections_of(knots: list, rms: list, loud_bins: list, energy_bins: list, downbeat: int, kit: dict, quiet: float,
+                labels: dict):
     """the sections over beats [0, last knot) and the beat of the strongest boundary"""
     last = len(knots) - 1
     bar = kit["barBeats"]
@@ -592,6 +607,7 @@ def sections_of(knots: list, rms: list, energy_bins: list, downbeat: int, kit: d
     for i, (a, b) in enumerate(zip(beat_edges, beat_edges[1:])):
         ta, tb = knots[a], knots[b]
         bins = [e for t, e in energy_bins if ta <= t < tb and e is not None]
+        louds = [e for t, e in loud_bins if ta <= t < tb and e is not None]
         level = mean_db(rms, ta, tb, quiet)
         first_bars = [edges.index(a), edges.index(b)]
         inner = bar_db[first_bars[0]:first_bars[1]]
@@ -603,6 +619,7 @@ def sections_of(knots: list, rms: list, energy_bins: list, downbeat: int, kit: d
         sections.append({
             "start": a, "end": b, "db": level, "rise": rise,
             "energy": sum(bins) / len(bins) if bins else None,
+            "loud": sum(louds) / len(louds) if louds else 0.0,
             "share": known_share(rms, ta, tb),
             "clarity": min(1.0, min(left, right) / (2 * STEP_DB)),
         })
@@ -618,8 +635,8 @@ def sections_of(knots: list, rms: list, energy_bins: list, downbeat: int, kit: d
 # ---------------------------------------------------------------- curves
 
 
-def curve_of(points: list, duration: float, name: str, quiet: float):
-    """(values, gaps) of one curve on the HOP bins, or None when under MIN_COVERAGE is known"""
+def binned(points: list, duration: float, name: str, quiet: float) -> list:
+    """one measured curve's energy per HOP bin, None where the bin has no rows"""
     n = math.ceil(duration / HOP)
     total, count = [0.0] * n, [0] * n
     for t, v in points:
@@ -627,8 +644,40 @@ def curve_of(points: list, duration: float, name: str, quiet: float):
         if 0 <= i < n:
             total[i] += v
             count[i] += 1
-    values = [energy_of(DB * math.log10(max(total[i] / count[i], quiet)), name) if count[i] else None
-              for i in range(n)]
+    return [energy_of(DB * math.log10(max(total[i] / count[i], quiet)), name) if count[i] else None
+            for i in range(n)]
+
+
+def pulse_depth(levels: list, period: float, bins: int, quiet: float) -> list:
+    """per HOP bin, the drive band's modulation depth over one beat centred on it: (p90 - p10) / p90 of its GRID
+    levels, in [0, 1] (a kick on every beat swings it near 1, a held bass note barely moves it); None with under half
+    the beat known"""
+    half = int(period / GRID / 2)
+    out = []
+    for i in range(bins):
+        centre = int((i + 0.5) * HOP / GRID)
+        window = sorted(v for v in levels[max(0, centre - half):centre + half] if v is not None)
+        if len(window) < half:
+            out.append(None)
+            continue
+        hi = window[int(len(window) * PULSE_HIGH)]
+        lo = window[int(len(window) * PULSE_LOW)]
+        out.append((hi - lo) / hi if hi > quiet else 0.0)
+    return out
+
+
+def drive_energy(drive: list, depth: list) -> list:
+    """the musical energy per bin: the drive band's energy, scaled from PULSE_FLOOR of it with no beat to all of it
+    with a full pulse; None where either is unknown"""
+    return [None if e is None or d is None else e * (PULSE_FLOOR + (1 - PULSE_FLOOR) * d)
+            for e, d in zip(drive, depth)]
+
+
+def filled(values: list):
+    """(values, gaps) of a binned curve, each gap's bins interpolated between the known bins either side (held at the
+    ends) as a placeholder; None when under MIN_COVERAGE is known"""
+    values = list(values)
+    n = len(values)
     known = [i for i in range(n) if values[i] is not None]
     if len(known) < MIN_COVERAGE * n:
         return None
@@ -653,7 +702,7 @@ def curve_of(points: list, duration: float, name: str, quiet: float):
 # ---------------------------------------------------------------- one track
 
 
-def analyse(key: str, rows: list, kit: dict, labels: dict, reasons: dict, curve_names: list) -> dict:
+def analyse(key: str, rows: list, kit: dict, labels: dict, reasons: dict, curve_names: list, energy_name: str) -> dict:
     quiet = kit["quiet"]
     duration = rows[-1][0]
     rms = shifted(rows, "rms", 0.0)
@@ -661,7 +710,7 @@ def analyse(key: str, rows: list, kit: dict, labels: dict, reasons: dict, curve_
     bass_raw = shifted(rows, "bass", 0.0)
     has_bass = coverage(bass_raw, duration, HOP) >= MIN_COVERAGE
     lag = band_lag(rms_env, onset(grid(bass_raw, duration), quiet)[0]) if has_bass else 0.0
-    bands = {name: shifted(rows, name, lag) for name in curve_names if name != "rms"}
+    bands = {name: shifted(rows, name, lag) for name in curve_names if name not in ("rms", energy_name)}
     bands["rms"] = rms
     if has_bass:
         env, valid = onset(grid(bands["bass"], duration), quiet)
@@ -680,16 +729,18 @@ def analyse(key: str, rows: list, kit: dict, labels: dict, reasons: dict, curve_
             knots = warped_knots
     drifts = drift_gain is not None and drift_gain >= DRIFT_GAIN
     downbeat, bar_margin = bar_phase(knots, bands["bass"] if has_bass else rms, kit, quiet)
-    rms_curve = curve_of(rms, duration, "rms", quiet)
-    energy_bins = []
-    if rms_curve is not None:
-        gap_cells = {int(a / HOP + k) for a, b in rms_curve[1] for k in range(int(round((b - a) / HOP)))}
-        energy_bins = [(i * HOP, None if i in gap_cells else v) for i, v in enumerate(rms_curve[0])]
-    sections, strongest = sections_of(knots, rms, energy_bins, downbeat, kit, quiet, labels)
+    measured = {name: binned(bands[name], duration, name, quiet) for name in curve_names if name != energy_name}
+    drive_name = "bass" if has_bass else "rms"
+    depth = pulse_depth(grid(bands[drive_name], duration), period, len(measured[drive_name]), quiet)
+    binned_curves = dict(measured)
+    binned_curves[energy_name] = drive_energy(measured[drive_name], depth)
+    loud_bins = [(i * HOP, v) for i, v in enumerate(measured["rms"])]
+    energy_bins = [(i * HOP, v) for i, v in enumerate(binned_curves[energy_name])]
+    sections, strongest = sections_of(knots, rms, loud_bins, energy_bins, downbeat, kit, quiet, labels)
     phrase = strongest % kit["phraseBeats"]
     curves, missing = {}, {}
     for name in curve_names:
-        c = curve_of(bands[name], duration, name, quiet)
+        c = filled(binned_curves[name])
         if c is None:
             missing[name] = reasons["unknown"]
         else:
@@ -797,13 +848,19 @@ def track_lines(a: dict, codec: dict, kit: dict, label_field: dict, reason_field
 
 HEADER = """--!strict
 -- Generated by {generator}; never hand-edited.
+-- Written from the band logs in {source} by:
+--     python3 -I {generator} {source}
 -- Each ECLIPSE track's analysis (brief 41 item 9), keyed by its Kit.Sound.Assets key: a ShowTypes.TrackAnalysis
 -- derived offline from the track's band log (the levels AudioAnalyzer reads while it plays). The generator's header
 -- gives the method. Read it as data: frozen, with every curve and beat list decoded once here by TrackCodec.
 --   beats: the knots' song times; firstBeat 0 at the first knot. downbeats every bar and phrases every phrase, as
 --     beat numbers up to the last knot. sections cover beats [0, last knot) without overlap.
---   energy (a section's and every curve's values): absolute, the same scale for every track, so silence is 0 and a
---     quiet track never reads loud: clip((level in dBFS - floor) / span, 0, 1), with a fixed ceiling per curve.
+--   curve values: absolute, the same scale for every track, so silence is 0 and a quiet track never reads loud:
+--     clip((level in dBFS - ceiling + span) / span, 0, 1), with one fixed ceiling per curve and one span. rms, bass,
+--     mid and high are the measured levels on that scale. energy is the musical energy, the drive of the beat: the
+--     bass's value times (floor + (1 - floor) * pulse), pulse being the bass's modulation depth over one beat, so a
+--     kick keeps all of it, a held note a fixed share and silence 0. A section's energy is the mean of the energy
+--     curve over its known bins.
 --   curves: one value per hop seconds from start. A curve's gaps are spans the log has no data for; there the value
 --     is unknown, and the number held is only a placeholder interpolated between the known values either side, so a
 --     reader must check gaps before using a value. An absent curve has its reason in missing.
@@ -821,8 +878,7 @@ type TimeSpan = ShowTypes.TimeSpan
 type Reason = ShowTypes.Reason
 
 local Label = ShowNames.SectionLabel
-local Reason = ShowNames.Reason
-
+{reason_local}
 -- the curves' hop (seconds) and units
 local HOP = {hop}
 local UNITS = "{units}"
@@ -873,12 +929,17 @@ end
 """
 
 
-def write_luau(analyses: list, codec: dict, kit: dict, label_field: dict, reason_field: dict) -> int:
-    parts = [HEADER.format(generator=GENERATOR, hop=number(HOP), units=UNITS)]
+def write_luau(analyses: list, codec: dict, kit: dict, label_field: dict, reason_field: dict, source: str) -> int:
+    bodies = []
     for a in analyses:
         body = track_lines(a, codec, kit, label_field, reason_field)
         revision = zlib.crc32("\n".join(body).encode("utf-8")) & TRACK_REVISION_BITS
-        body = [line.replace("REVISION", str(revision)) for line in body]
+        bodies.append([line.replace("REVISION", str(revision)) for line in body])
+    # the Reason alias only when a track names a reason, so the file has no unused local
+    uses_reason = any("Reason." in line for body in bodies for line in body)
+    parts = [HEADER.format(generator=GENERATOR, source=source, hop=number(HOP), units=UNITS,
+                           reason_local="local Reason = ShowNames.Reason\n" if uses_reason else "")]
+    for body in bodies:
         parts.append("\nadd({\n" + "\n".join(body) + "\n})\n")
     parts.append("\nreturn table.freeze(TrackData)\n")
     text = "".join(parts)
@@ -928,7 +989,7 @@ def report(a: dict, kit: dict, labels: dict) -> None:
     print("== %s" % key)
     print("  tempo: derived %.2f BPM (mean over the knots; autocorrelation %.2f, %s onsets, z %.1f)%s" % (
         bpm, SECONDS / a["period"], a["tempoSource"], a["z"], (", drifting knots" if a["drifts"] else ", constant") + (
-        "" if a["driftGain"] is None else " (drifting comb %+.0f%%)" % (100 * a["driftGain"]))))
+        "" if a["driftGain"] is None else " (drifting comb %+.1f%%)" % (100 * a["driftGain"]))))
     if kit_bpm is not None:
         ratio = (SECONDS / a["period"]) / kit_bpm
         print("  Kit.ClubLife.Tempo %.2f: difference %+.2f BPM, fold %s" % (kit_bpm, SECONDS / a["period"] - kit_bpm,
@@ -956,6 +1017,23 @@ def report(a: dict, kit: dict, labels: dict) -> None:
                                                                ", ".join("%.2f" % d for d in extra) or "none"))
 
 
+def curve_field_value(curve_names: list, field: str) -> str:
+    """the ShowNames.Curve value of a field (Energy): the curve this generator derives rather than measures"""
+    by_field = {v: k for k, v in names("CURVE").items()}
+    value = by_field[field]
+    assert value in curve_names
+    return value
+
+
+def source_name(folder: str) -> str:
+    """the logs' folder as TrackData's header records it: repo-relative, or a warning that the run can't be
+    reproduced from the repo"""
+    if os.path.commonpath([folder, REPO]) == REPO:
+        return os.path.relpath(folder, REPO)
+    print("WARN the logs' folder is outside the repo, so TrackData's header can't name a reproducible source")
+    return "a folder outside the repo (" + os.path.basename(folder) + ")"
+
+
 def main() -> None:
     if len(sys.argv) != 2:
         sys.exit("usage: python3 -I " + GENERATOR + " <folder of band logs>")
@@ -964,7 +1042,8 @@ def main() -> None:
     codec = codec_values()
     label_field = names("SECTION_LABEL")
     reason_field = names("REASON")
-    curve_names = list(names("CURVE"))
+    curve_field = names("CURVE")
+    curve_names = list(curve_field)
     labels = {v: v for v in label_field}
     reasons = {v: v for v in reason_field}
     analyses = []
@@ -978,10 +1057,10 @@ def main() -> None:
         if len(rows) < 2:
             print("WARN %s: its log has no rows, so TrackData has no analysis for it" % key)
             continue
-        a = analyse(key, rows, kit, labels, reasons, curve_names)
+        a = analyse(key, rows, kit, labels, reasons, curve_names, curve_field_value(curve_names, "Energy"))
         analyses.append(a)
         report(a, kit, labels)
-    size = write_luau(analyses, codec, kit, label_field, reason_field)
+    size = write_luau(analyses, codec, kit, label_field, reason_field, source_name(folder))
     write_keys(kit)
     print("wrote %s (%d bytes, %d tracks) and %s" % (os.path.relpath(OUT_PATH, REPO), size, len(analyses),
                                                     os.path.relpath(KEYS_PATH, REPO)))
