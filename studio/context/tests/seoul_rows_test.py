@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Offline checks of studio/context/seoul_rows.py (docs/detail-notes/seoul/rows.md): Meta de-duplication, index and
-value validation, tables()' column order for every key, finish keys, and corners() against hand-worked transforms
-(unrotated, yaw 90, pitch 90, roll 90, yaw with pitch, a wedge's tall face). Prints PASS or FAIL per check and a final
+value validation, finish keys (with a tone step), tables()' encoding (all-number rows in COLUMNS order, Strings,
+ModelAttrs, ModelTags, 0/1 booleans), reader() round-tripping it (members too) and refusing bad cells, corners()
+against hand-worked transforms (unrotated, yaw 90, pitch 90, roll 90, yaw with pitch, a wedge's tall face), member()
+(horizontal, plumb and diagonal members whose end faces land at a and b through the same transform) and parts_in().
+Prints PASS or FAIL per check and a final
 line, and exits nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_rows_test.py
 """
@@ -101,7 +104,7 @@ def test_validation():
         "light bad colour": lambda: r.light(p, sr.LIGHT_SPOT, "Top", 8, 45, 1, "red"),
         "sign with a middle dot": lambda: r.sign(p, "Front", "A " + sr.MIDDLE_DOT + " B", "Gotham", P),
         "missing model keyword": lambda: r.box(0, 0, 0, 1, 1, 1, finish=P, model=None),
-        "beam missing attachment": lambda: r.beam(p, 1, p, 1, 1, 1, 1, 1, False, True, P),
+        "beam missing attachment": lambda: r.beam(p, 1, p, 1, 1, 1, 1, 1, False, True, P, 0.5),
         "gate missing carrier": lambda: r.gate(m, 0, 0, 0, 4, 0, 0, 90, 9, "Flush"),
         "gate missing model": lambda: r.gate(7, 0, 0, 0, 4, 0, 0, 90, p, "Flush"),
         "emitter bad kind": lambda: r.emitter(p, "smoke"),
@@ -116,10 +119,17 @@ def test_validation():
     check("rejects tablet seat on a part not flagged S", raises(lambda: r.tablet_seat(tp, p, "1")))
     a = r.attach(p, "A", 0, 0, 0)
     q = r.box(0, 0, 0, 1, 1, 1, finish=P, model=0)
-    check("rejects beam attachment on another part", raises(lambda: r.beam(q, a, p, a, 1, 1, 1, 1, False, True, P)))
+    check("rejects beam transparency past 1",
+          raises(lambda: r.beam(p, a, p, a, 1, 1, 1, 1, False, True, P, 1.5)))
+    check("rejects beam attachment on another part",
+          raises(lambda: r.beam(q, a, p, a, 1, 1, 1, 1, False, True, P, 0.5)))
     check("accepts K: finish", r.box(0, 0, 0, 1, 1, 1, finish=sr.FINISH_KIT + "SeoulTowers.TowerWhite", model=0) == 3)
     check("accepts F: finish", r.box(0, 0, 0, 1, 1, 1, finish=sr.FINISH_CONTEXT + "Glass", model=0) == 4)
     check("count", r.count() == 4, str(r.count()))
+    for key in ("P:Concrete@5", "P:Concrete@-5", "K:SeoulTowers.TowerWhite@2"):
+        check("accepts toned finish " + key, sr.is_finish(key))
+    for key in ("P:Concrete@", "P:Concrete@x", "P:Concrete@1.5", "P:@3"):
+        check("rejects toned finish " + key, not sr.is_finish(key))
 
 
 def build_all():
@@ -136,7 +146,7 @@ def build_all():
     r.light(p, sr.LIGHT_SPOT, "Bottom", 12, 60, 2, P, False, True)
     a0 = r.attach(p, "A0", 0, 1, 0)
     a1 = r.attach(seat, "A1", 0, -1, 0)
-    r.beam(p, a0, seat, a1, 0.2, 0.4, 1, 8, True, False, P)
+    r.beam(p, a0, seat, a1, 0.2, 0.4, 1, 8, True, False, P, 0.65)
     r.gate(m, 1, 2, 0, 4, 3, 2, 90, p, "Flush")
     r.emitter(p, sr.EMITTER_HAZE, False)
     r.sign(p, "Front", "EXIT", "Gotham", P, sr.SIGN_EXIT)
@@ -148,36 +158,83 @@ def build_all():
 
 def test_tables():
     t = build_all().tables()
+    strings = t.get(sr.KEY_STRINGS, [])
+
+    def ix(text):
+        return strings.index(text) + 1
+
     want = {
-        "Models": [["Chunk", 0, "persistent", {"Kind": "deck"}, ["SeoulDeck"], "Pivot", [1, 2, 3, 90, 0, 0]]],
-        "Parts": [["box", 1, 2, 3, 4, 5, 6, 7, 8, 9, "P:Steel", 1, "ds", 1],
-                  ["wedge", 0, 0, 0, 1, 1, 1, 0, 0, 0, "P:Steel", 0, "S", 0],
-                  ["cyl", 0, 0, 0, 2, 1, 1, 0, 0, 0, "P:Steel", 0, "", 0],
-                  ["ball", 0, 0, 0, 1, 1, 1, 0, 0, 0, "P:Steel", 0, "", 0]],
-        "Meta": [["house.deck.slab.001", "deck", "slab", "deck"]],
-        "PartNames": [[1, "Slab"]],
-        "PartTags": [[1, "Deck"]],
-        "PartAttrs": [[1, "Level", 3]],
-        "Lights": [[1, "spot", "Bottom", 12, 60, 2, "P:Steel", False, True]],
-        "Attachments": [[1, "A0", 0, 1, 0], [2, "A1", 0, -1, 0]],
-        "Beams": [[1, 1, 2, 2, 0.2, 0.4, 1, 8, True, False, "P:Steel"]],
-        "Gates": [[1, 1, 2, 0, 4, 3, 2, 90, 1, "Flush"]],
-        "Emitters": [[1, "haze", False]],
-        "Signs": [[1, "Front", "EXIT", "Gotham", "P:Steel", "exit"]],
-        "Interiors": [[1, "Lounge"]],
-        "TabletPlaces": [[1, "bar", "bar1", "BAR", False]],
-        "TabletSeats": [[1, 2, "1"]],
+        "Models": [[ix("Chunk"), 0, ix("persistent"), ix("Pivot"), 1, 2, 3, 90, 0, 0]],
+        "ModelAttrs": [[1, ix("Kind"), sr.ATTR_KIND_STRING, ix("deck")]],
+        "ModelTags": [[1, ix("SeoulDeck")]],
+        "Parts": [[ix("box"), 1, 2, 3, 4, 5, 6, 7, 8, 9, ix("P:Steel"), 1, ix("ds"), 1],
+                  [ix("wedge"), 0, 0, 0, 1, 1, 1, 0, 0, 0, ix("P:Steel"), 0, ix("S"), 0],
+                  [ix("cyl"), 0, 0, 0, 2, 1, 1, 0, 0, 0, ix("P:Steel"), 0, sr.NO_STRING, 0],
+                  [ix("ball"), 0, 0, 0, 1, 1, 1, 0, 0, 0, ix("P:Steel"), 0, sr.NO_STRING, 0]],
+        "Meta": [[ix("house.deck.slab.001"), ix("deck"), ix("slab"), ix("deck")]],
+        "PartNames": [[1, ix("Slab")]],
+        "PartTags": [[1, ix("Deck")]],
+        "PartAttrs": [[1, ix("Level"), sr.ATTR_KIND_NUMBER, 3]],
+        "Lights": [[1, ix("spot"), ix("Bottom"), 12, 60, 2, ix("P:Steel"), sr.BOOL_FALSE, sr.BOOL_TRUE]],
+        "Attachments": [[1, ix("A0"), 0, 1, 0], [2, ix("A1"), 0, -1, 0]],
+        "Beams": [[1, 1, 2, 2, 0.2, 0.4, 1, 8, sr.BOOL_TRUE, sr.BOOL_FALSE, ix("P:Steel"), 0.65]],
+        "Gates": [[1, 1, 2, 0, 4, 3, 2, 90, 1, ix("Flush")]],
+        "Emitters": [[1, ix("haze"), sr.BOOL_FALSE]],
+        "Signs": [[1, ix("Front"), ix("EXIT"), ix("Gotham"), ix("P:Steel"), ix("exit")]],
+        "Interiors": [[1, ix("Lounge")]],
+        "TabletPlaces": [[1, ix("bar"), ix("bar1"), ix("BAR"), sr.BOOL_FALSE]],
+        "TabletSeats": [[1, 2, ix("1")]],
     }
-    check("tables has every key once", sorted(t) == sorted(want), repr(sorted(t)))
+    check("tables has every key once, and Strings", sorted(t) == sorted(list(want) + [sr.KEY_STRINGS]),
+          repr(sorted(t)))
+    check("Strings unique and non-empty", len(set(strings)) == len(strings) and "" not in strings, repr(strings))
     for k, rows in want.items():
         check("tables column order " + k, t.get(k) == rows, repr(t.get(k)))
-        check("COLUMNS width " + k, all(len(row) == len(sr.COLUMNS[k]) for row in rows))
+        check("COLUMNS width " + k, all(len(row) == len(sr.COLUMNS[k]) for row in t.get(k, [])))
+        check("every cell a number " + k, all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                                               for row in t.get(k, []) for v in row))
     model = sr.Rows().model("Bare")
     check("Models row defaults", sr.Rows().tables() == {} and model == 1)
     r = sr.Rows()
     r.model("Bare")
-    check("Models empty pivot and tags", r.tables() == {"Models": [["Bare", 0, "atomic", {}, [], "", []]]},
+    check("Models empty pivot and tags",
+          r.tables() == {"Models": [[1, 0, 2, sr.NO_STRING, 0, 0, 0, 0, 0, 0]], "Strings": ["Bare", "atomic"]},
           repr(r.tables()))
+
+
+def test_reader():
+    w = build_all()
+    w.attr(1, "Open", True)
+    w.attr(1, "Label", "")
+    w.model("Inner", 1, sr.STREAM_DEFAULT, {"On": False, "N": 2.5, "S": "x"}, ["A", "B"])
+    beam = w.member(0, 0, 0, 3, 4, 12, 0.5, 0.25, finish=P, flags=sr.FLAG_STRUCTURAL, model=2)
+    r = sr.reader(w.tables())
+    check("reader member row and corners", r.part(beam) == w.part(beam) and r.corners(beam) == w.corners(beam))
+    check("reader round-trips every key", r.decoded() == w.decoded(), repr(r.decoded()))
+    check("reader count", r.count() == w.count())
+    check("reader part", all(r.part(i) == w.part(i) for i in range(1, w.count() + 1)))
+    check("reader corners", all(r.corners(i) == w.corners(i) for i in range(1, w.count() + 1)))
+    check("reader bounds", r.bounds() == w.bounds())
+    check("reader meta", r.meta(1) == {"source_id": "house.deck.slab.001", "group": "deck", "component": "slab",
+                                       "placement": "deck"}, repr(r.meta(1)))
+    check("reader model attrs and tags reassembled",
+          r.model(2) == {"name": "Inner", "parent": 1, "stream": sr.STREAM_DEFAULT,
+                         "attrs": {"On": False, "N": 2.5, "S": "x"}, "tags": ["A", "B"], "pivot_attr": "",
+                         "pivot": []}, repr(r.model(2)))
+    check("reader model pivot", r.model(1)["pivot"] == [1, 2, 3, 90, 0, 0] and r.model(1)["pivot_attr"] == "Pivot")
+    t = w.tables()
+    bad = {
+        "a string index past Strings": {**t, "PartNames": [[1, len(t["Strings"]) + 1]]},
+        "a required string left 0": {**t, "PartNames": [[1, sr.NO_STRING]]},
+        "a boolean of 2": {**t, "Emitters": [[1, 1, 2]]},
+        "a non-number cell": {**t, "PartTags": [[1, "Deck"]]},
+        "a short row": {**t, "PartTags": [[1]]},
+        "an unknown attribute kind": {**t, "PartAttrs": [[1, 1, 9, 0]]},
+        "a ModelTags row on no model": {**t, "ModelTags": [[9, 1]]},
+    }
+    for label, tables in bad.items():
+        check("reader rejects " + label, raises(lambda tables=tables: sr.reader(tables)))
+    check("reader part out of range", raises(lambda: r.part(99)))
 
 
 def test_corners():
@@ -243,14 +300,81 @@ def test_bounds():
     check("bounds rejects no parts", raises(lambda: sr.Rows().bounds()))
 
 
+def member_ends(r, part):
+    """The plan points at the middle of a part's local -X and +X end faces, by corners() (the builder's transform)."""
+    row = r.part(part)
+    half = row[sr.COLUMNS[sr.KEY_PARTS].index("sx")] / 2
+    return sr._to_plan(row, (-half, 0, 0)), sr._to_plan(row, (half, 0, 0))
+
+
+def test_member():
+    r = sr.Rows()
+    cols = sr.COLUMNS[sr.KEY_PARTS]
+
+    def field(part, name):
+        return r.part(part)[cols.index(name)]
+
+    cases = (
+        ("horizontal", (1, 2, 3), (4, 6, 3)),
+        ("vertical up", (5, -5, 0), (5, -5, 7)),
+        ("vertical down", (5, -5, 7), (5, -5, 0)),
+        ("diagonal", (-2, 1, 0), (1, -3, 4)),
+    )
+    for label, a, b in cases:
+        m = r.member(*a, *b, 0.5, 0.25, finish=P, model=0)
+        ends = member_ends(r, m)
+        check("member %s ends land at a and b" % label, close(ends[0], a) and close(ends[1], b), repr(ends))
+        check("member %s length |b - a|" % label, math.isclose(field(m, "sx"), math.dist(a, b), abs_tol=TOL))
+        check("member %s w across, h up, roll 0" % label,
+              (field(m, "sy"), field(m, "sz"), field(m, "roll")) == (0.5, 0.25, 0.0))
+        xs = [p[0] for p in r.corners(m)] + [p[1] for p in r.corners(m)]
+        check("member %s corners finite" % label, all(math.isfinite(v) for v in xs))
+    h = r.member(1, 2, 3, 4, 6, 3, 0.5, 0.25, finish=P, model=0)
+    check("horizontal member yaw is the plan angle, pitch 0",
+          math.isclose(field(h, "yaw"), math.degrees(math.atan2(4, 3)), abs_tol=TOL) and field(h, "pitch") == 0)
+    up = r.member(5, -5, 0, 5, -5, 7, 1, 1, finish=P, model=0)
+    down = r.member(5, -5, 7, 5, -5, 0, 1, 1, finish=P, model=0)
+    check("plumb member up yaw 0 pitch 90", (field(up, "yaw"), field(up, "pitch")) == (0.0, 90.0))
+    check("plumb member down yaw 0 pitch -90", (field(down, "yaw"), field(down, "pitch")) == (0.0, -90.0))
+    # A horizontal member's w runs across in plan and h stands up: the corners of a member along plan +y.
+    side = r.member(0, 0, 0, 0, 4, 0, 2, 6, finish=P, model=0)
+    want = [(x, y, z) for x in (-1, 1) for y in (0, 4) for z in (-3, 3)]
+    check("member along plan +y: w across x, h up", same_points(r.corners(side), want), repr(r.corners(side)))
+    c = r.member(0, 0, 0, 3, 0, 4, 1, 1, shape=sr.SHAPE_CYL, finish=P, model=0)
+    check("member shape cyl", field(c, "shape") == sr.SHAPE_CYL)
+    check("member pitch from the rise", math.isclose(field(c, "pitch"), math.degrees(math.atan2(4, 3)), abs_tol=TOL))
+    check("member rejects zero length", raises(lambda: r.member(1, 1, 1, 1, 1, 1, 1, 1, finish=P, model=0)))
+    check("member rejects an unknown shape",
+          raises(lambda: r.member(0, 0, 0, 1, 0, 0, 1, 1, shape="cone", finish=P, model=0)))
+    check("member rejects a non-positive section", raises(lambda: r.member(0, 0, 0, 1, 0, 0, 0, 1, finish=P, model=0)))
+    check("member rejects a non-finite end",
+          raises(lambda: r.member(0, 0, 0, math.inf, 0, 0, 1, 1, finish=P, model=0)))
+
+
+def test_parts_in():
+    r = sr.Rows()
+    a = r.model("A")
+    b = r.model("B", parent=a)
+    for _ in range(3):
+        r.box(0, 0, 0, 1, 1, 1, finish=P, model=a)
+    r.member(0, 0, 0, 1, 0, 0, 1, 1, finish=P, model=b)
+    r.box(0, 0, 0, 1, 1, 1, finish=P, model=0)
+    check("parts_in counts a model's own parts", (r.parts_in(a), r.parts_in(b), r.parts_in(0)) == (3, 1, 1))
+    check("parts_in of an empty model", r.parts_in(r.model("C")) == 0)
+    check("parts_in rejects an unknown model", raises(lambda: r.parts_in(9)))
+
+
 def main():
     test_interface()
     test_meta()
     test_validation()
     test_tables()
+    test_reader()
     test_corners()
     test_wedge()
     test_bounds()
+    test_member()
+    test_parts_in()
     failed = results.count(False)
     print("%s seoul_rows %d checks, %d failed" % ("PASS" if failed == 0 else "FAIL", len(results), failed))
     sys.exit(1 if failed else 0)

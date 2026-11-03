@@ -14,10 +14,14 @@
 --   Build5o.context(folder)   Context.build: the skyline, Dalbit's own tower and the air taxis
 --   Build5o.district(folder)  District.build: the ground district (with Shophouse, Shops, Traffic, DistrictSound)
 --   Build5o.garden(folder)    SkyGarden.build: the Sky Garden model (with SkyGardenSound)
+--   Build5o.seoul(folder)     SeoulBuild.build: the Seoul 2100 development's root model (Workspace.DalbitSeoul once
+--                             swapped), holding only what SeoulPlan's sections hold: a section whose plan table is
+--                             empty, or whose module is absent, is left empty with a warning (SeoulBuild's header)
+-- Build5o.Kinds names the kinds (context, district, garden, seoul): each is the name of its build function.
 -- Build5o.spawn(kind, folder) runs one of them in its own thread so each Studio call stays short, and
 -- Build5o.status(kind) reports it (the job lives in _G.Build5oJobs, which persists between execute_luau calls).
--- Build5o.swap(kind, built) moves the live model to ServerStorage as a backup (<name>_Pre5o) and parents the new one
--- where Kit.Lifts.Floors' lobby paths expect it, a chunk per write with a task.wait() after each.
+-- Build5o.swap(kind, built) moves the live model to ServerStorage as a backup and parents the new one where it is
+-- expected (Kit.Lifts.Floors' lobby paths; for seoul, Workspace), a chunk per write with a task.wait() after each.
 -- Build5o.settings() sets Workspace.FallenPartsDestroyHeight from ContextPlan.FALL_Z.
 -- Nothing here runs long without a yield (the user's rule): the constructors yield after every chunk (Kit.chunk's
 -- flush), the swap after every write, the counts after every chunk's worth of parts.
@@ -36,6 +40,22 @@ local Build5o = {}
 local CONTEXT = "DalbitContext"
 -- the backups' names: <root>_Pre<phase>, as the house's (Building_Pre5c2)
 local BACKUP = "_Pre5o"
+
+-- The kinds spawn, status and swap take; each is the name of its build function below.
+local KINDS = table.freeze({
+	context = "context",
+	district = "district",
+	garden = "garden",
+	seoul = "seoul",
+})
+Build5o.Kinds = KINDS
+
+-- a spawned job's states (Build5o.status prints them)
+local JOB = table.freeze({
+	running = "running",
+	done = "done",
+	failed = "failed",
+})
 
 -- the Kit the constructors require
 local function kit()
@@ -146,15 +166,20 @@ function Build5o.garden(folder)
 	return Build5o.counts(require(Modules.SkyGarden).build(folder))
 end
 
+-- The Seoul development's root model SeoulBuild.build makes inside folder.
+function Build5o.seoul(folder)
+	return Build5o.counts(require(Modules.SeoulBuild).build(folder))
+end
+
 -- One build in its own thread: Build5o.spawn("district", folder), then Build5o.status("district") until it reads done.
 function Build5o.spawn(kind, folder)
-	assert(kind == "context" or kind == "district" or kind == "garden", "Build5o.spawn: no build " .. tostring(kind))
+	assert(KINDS[kind] ~= nil, "Build5o.spawn: no build " .. tostring(kind))
 	_G.Build5oJobs = _G.Build5oJobs or {}
-	local job = { state = "running", folder = folder, t0 = os.clock() }
+	local job = { state = JOB.running, folder = folder, t0 = os.clock() }
 	_G.Build5oJobs[kind] = job
 	task.spawn(function()
 		local ok, res = pcall(Build5o[kind], folder)
-		job.state = ok and "done" or "failed"
+		job.state = if ok then JOB.done else JOB.failed
 		job.result = res
 		job.seconds = os.clock() - job.t0
 	end)
@@ -163,10 +188,10 @@ end
 
 function Build5o.status(kind)
 	local job = (_G.Build5oJobs or {})[kind]
-	if not job then
+	if job == nil then
 		return kind .. ": no job"
 	end
-	if job.state == "running" then
+	if job.state == JOB.running then
 		local parts = 0
 		walk(job.folder, function(d)
 			if d:IsA("BasePart") then
@@ -228,40 +253,61 @@ local function move(inst, parent, cap)
 	end
 end
 
--- Moves the live root to ServerStorage as <name>_Pre5o (refusing an existing backup) and parents built in its place.
+-- The seoul swap: SeoulBuild.swap's own chunked move, with built the root model or the folder Build5o.seoul built into.
+local function swapSeoul(built)
+	local root = require(Modules.SeoulNames).Root
+	if built.Name ~= root then
+		built = built:FindFirstChild(root)
+	end
+	assert(built ~= nil, "Build5o.swap: no " .. root .. " model in what was built")
+	return Build5o.counts(require(Modules.SeoulBuild).swap(built))
+end
+
+-- Moves the live root to ServerStorage as a backup (refusing an existing one) and parents built in its place.
 --   "context":  built (Context.build's folder) becomes Workspace.DalbitContext; a Sky Garden in the old context moves
 --               across to the new one, so a context rebuild keeps the live garden (the backup holds the rest)
 --   "district": built (District.build's folder) becomes Workspace.<district root>
 --   "garden":   built (the SkyGarden model, or the folder Build5o.garden built into) goes into Workspace.DalbitContext,
 --               which must be the new context: swap the context first
+--   these three back up as <name>_Pre5o
+--   "seoul":    built (the root model, or the folder Build5o.seoul built into) becomes Workspace.DalbitSeoul through
+--               SeoulBuild.swap, which backs the live one up as ServerStorage.DalbitSeoul<SeoulNames.BackupSuffix>
+--               and refuses a Workspace holding more than one root
 -- Returns the new root's counts.
 function Build5o.swap(kind, built)
+	if kind == KINDS.seoul then
+		return swapSeoul(built)
+	end
 	local districtName, gardenName = rootNames()
 	local cap = chunkSize()
 	local parent, name
-	if kind == "context" then
+	if kind == KINDS.context then
 		parent, name = workspace, CONTEXT
-	elseif kind == "district" then
+	elseif kind == KINDS.district then
 		parent, name = workspace, districtName
-	elseif kind == "garden" then
+	elseif kind == KINDS.garden then
 		parent, name = workspace:FindFirstChild(CONTEXT), gardenName
-		assert(parent, "Build5o.swap: no Workspace." .. CONTEXT .. " for the garden: swap the context first")
+		assert(parent ~= nil, "Build5o.swap: no Workspace." .. CONTEXT .. " for the garden: swap the context first")
 		if built.Name ~= gardenName then
 			built = built:FindFirstChild(gardenName)
 		end
-		assert(built, "Build5o.swap: no " .. gardenName .. " model in what was built")
+		assert(built ~= nil, "Build5o.swap: no " .. gardenName .. " model in what was built")
 	else
 		error("Build5o.swap: no swap " .. tostring(kind))
 	end
 	assert(not live(built), "Build5o.swap: the new " .. name .. " must be outside the DataModel (built by Build5o)")
 	local old = parent:FindFirstChild(name)
-	local keep
-	if old then
+	local keep = nil
+	if old ~= nil then
 		local backup = name .. BACKUP
-		assert(not ServerStorage:FindFirstChild(backup), "Build5o.swap: ServerStorage." .. backup .. " exists already: "
-			.. "delete it or keep the live " .. name)
-		keep = kind == "context" and old:FindFirstChild(gardenName) or nil
-		if keep then
+		assert(
+			ServerStorage:FindFirstChild(backup) == nil,
+			"Build5o.swap: ServerStorage." .. backup .. " exists already: delete it or keep the live " .. name
+		)
+		if kind == KINDS.context then
+			keep = old:FindFirstChild(gardenName)
+		end
+		if keep ~= nil then
 			move(keep, nil, cap)
 		end
 		old.Name = backup
@@ -269,8 +315,8 @@ function Build5o.swap(kind, built)
 	end
 	built.Name = name
 	move(built, parent, cap)
-	if keep then
-		assert(not built:FindFirstChild(gardenName), "Build5o.swap: the new context already holds a " .. gardenName)
+	if keep ~= nil then
+		assert(built:FindFirstChild(gardenName) == nil, "Build5o.swap: the new context already holds a " .. gardenName)
 		move(keep, built, cap)
 	end
 	return Build5o.counts(built)
