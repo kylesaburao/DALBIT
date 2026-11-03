@@ -30,8 +30,15 @@ API (seoul_plan's section contract):
 - step_edge(ctx, edges, step) -> int: the index of the edge (a pair of plan points) nearest a step-off point; a
   ValueError when none lies within STEP_OFF_TOL of it (the floor's and the stage's open side).
 - checks(ctx, tables) -> list[(bool, str)]: each module's checks(ctx, tables), then the section's (_section_checks:
-  metas, coverage, models, budgets, signs, no coplanar overlap, no two parts interpenetrating, the deck's openings),
-  which read the encoded row tables only through seoul_rows.reader(tables).
+  metas, coverage, models, budgets, signs, no coplanar overlap, no two parts interpenetrating, the deck's openings,
+  the exit columns, and the walkability round every stair and lift head), which read the encoded row tables only
+  through seoul_rows.reader(tables).
+- The walkability (seoul_stadium_checks.walk_round), a PASS or FAIL line per head with its least clearance in studs:
+  the concourse wells and the arrival well (each grown by the floor's head_reach; walkway the floor's LANE_W; the
+  step-off lane LANE_W deep off the floor's step-off side; the floor's top to Plan.luau's DOOR_H), and the deck's lift
+  and spiral stair (grown by the stage's trim, and trim and shoe; walkway Plan.luau's CLEAR_AISLE; the spiral's lane
+  off the edge the stage's step-off stands on; one head when the two touch, as s5's spiral wraps the lift). Every
+  other opening on the same floor blocks walking.
 
 Units: archive metres and degrees in the constants (seoul_stadium_dims for shared ones); plan studs only through
 ctx.xy, ctx.z, ctx.studs and ctx.yaw.
@@ -129,7 +136,8 @@ ARRIVAL_WELL_W = 4.3              # 12 studs clear plus two 0.35 m walls
 
 # --- the deck's two openings (PROVISIONAL until stadium_heads is here) ----------------------------------------------
 STAGE_LIFT_ID = "stage.access_lift.001"  # the archive's lift footprint
-SPIRAL_CENTRE = (-2.6, -1.0)      # the spiral stair's opening, beside the lift (answer 45), inside OPENINGS_INSIDE_R
+SPIRAL_CENTRE = (-3.6, -1.0)      # the spiral stair's opening, beside the lift (answer 45), inside OPENINGS_INSIDE_R,
+                                  # a house aisle (Plan.luau CLEAR_AISLE) clear between its guard and the lift's trim
 SPIRAL_SIDE = 3.6                 # its square opening
 
 # --- the omitted list's settled ids and the section's own share of the archive -------------------------------------
@@ -143,6 +151,15 @@ BUDGETS = (("drum, concourse and entrances", 6500, (DRUM, ENTRANCES)),
            ("floor and DJ platform", 3000, (FLOOR, STAGE)))
 BUDGET_LIMIT = 1.5    # a group fails above this many times its budget
 MAX_LISTED = 5        # offenders listed per failing check
+
+# --- the walkability round every stair and lift head (seoul_stadium_checks.walk_round) ------------------------------
+PLAN_DOOR_H, PLAN_CLEAR_AISLE = "DOOR_H", "CLEAR_AISLE"   # Plan.luau's door height and aisle minimum, studs (rules.md
+                                                          # "Clearance standard": aisles at least 6 studs)
+STAGE_OPENINGS, STAGE_STEP_OFF = "openings", "stepOff"    # seoul_stadium_stage's record fields (its docstring)
+WELL_HEAD_NAME = "concourse well at archive %03.0f deg"
+ARRIVAL_HEAD_NAME = "arrival well"
+DECK_LIFT_NAME, DECK_SPIRAL_NAME = "deck lift", "deck spiral stair"
+DECK_JOINT_NAME = "deck lift and spiral stair (one opening)"
 
 
 # --- the section modules -------------------------------------------------------------------------------------------
@@ -478,11 +495,99 @@ def _overlap_area(a: Polygon, b: Polygon) -> float:
     return geom.polygon_area(clip) if len(clip) >= geom.MIN_POLYGON_SIDES else 0.0
 
 
+# --- the walkability round every stair and lift head ----------------------------------------------------------------
+WalkSpec = tuple[sc.WalkHead, list[Polygon]]   # a head and the openings round it that block walking (all but its own)
+
+
+def _strip(poly: Polygon, k: int, depth: float) -> Polygon:
+    """The strip `depth` deep off edge k of a CCW polygon, outward, CCW."""
+    a, b = poly[k], poly[(k + 1) % len(poly)]
+    length = math.dist(a, b)
+    n = ((b[1] - a[1]) / length * depth, -(b[0] - a[0]) / length * depth)
+    return [a, (a[0] + n[0], a[1] + n[1]), (b[0] + n[0], b[1] + n[1]), b]
+
+
+def _archive_deg(ctx: Any, poly: Polygon) -> float:
+    """The archive angle of a plan polygon's centre round the stadium's."""
+    c, o = (sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly)), ctx.xy(0.0, 0.0)
+    return (math.degrees(math.atan2(c[1] - o[1], c[0] - o[0])) - ctx.yaw(0.0)) % FULL_TURN
+
+
+def _floor_heads(ctx: Any, openings: Openings) -> list[WalkSpec]:
+    """The concourse wells' and the arrival well's heads: each well grown by the floor's head reach, the walkway
+    LANE_W, the step-off lane LANE_W deep off the floor's step-off side."""
+    import seoul_plan  # the house's door height (Plan.luau); loaded here so the section's import stays light
+    import seoul_stadium_entrances as ent  # grow; loaded here, as the section modules import this one
+    import seoul_stadium_floor as fl
+
+    reach, lane = fl.head_reach(ctx), ctx.studs(fl.LANE_W)
+    holes = [p for key in (OPEN_RISERS, OPEN_WELLS, OPEN_ARRIVAL) for p in openings[key]]
+    out: list[WalkSpec] = []
+    for n, spec in enumerate(fl.head_specs(openings)):
+        grown = ent.grow(spec.poly, reach)
+        well = n < len(openings[OPEN_WELLS])
+        name = WELL_HEAD_NAME % _archive_deg(ctx, spec.poly) if well else ARRIVAL_HEAD_NAME
+        head = sc.WalkHead(name, [spec.poly], [grown], lane, _strip(grown, fl.step_side(ctx, spec), lane),
+                           ctx.z(dims.SLAB_TOP), fl.INLAY_RISE, seoul_plan.CP["P"][PLAN_DOOR_H])
+        out.append((head, [p for p in holes if p is not spec.poly]))
+    return out
+
+
+def _deck_heads(ctx: Any, openings: Openings, tables: dict[str, Any]) -> list[WalkSpec]:
+    """The deck's heads: the lift's footprint grown by the stage's trim, the spiral stair's pieces by its trim and
+    guard shoe; one head when the two touch (one opening, one guard), else two. The walkway is the house's aisle
+    minimum; the spiral's step-off lane LANE_W deep off the edge the stage's step-off stands on."""
+    import seoul_plan
+    import seoul_stadium_entrances as ent
+    import seoul_stadium_floor as fl
+    import seoul_stadium_stage as stage  # its trim and shoe widths and the step-off it built with
+
+    record = tables.get(stage.RECORD_KEY)
+    if record is None:
+        return []
+    deck = openings[OPEN_DECK]
+    lift = ent.grow(deck[0], ctx.studs(stage.TRIM_W))
+    stair = [ent.grow(p, ctx.studs(stage.TRIM_W + stage.SHOE_D)) for p in deck[1:]]
+    step = record[STAGE_OPENINGS][STAGE_STEP_OFF]
+    edges = [(i, j) for i, p in enumerate(deck[1:]) for j in range(len(p))]
+    i, j = edges[step_edge(ctx, [(deck[1 + i][j], deck[1 + i][(j + 1) % len(deck[1 + i])]) for i, j in edges],
+                           (step[0], step[1]))]
+    lane = _strip(stair[i], j, ctx.studs(fl.LANE_W))
+    kw = {"walk": seoul_plan.CP["P"][PLAN_CLEAR_AISLE], "floor": ctx.z(dims.STAGE_TOP), "flush": fl.INLAY_RISE,
+          "height": seoul_plan.CP["P"][PLAN_DOOR_H]}
+    if any(sc.polygon_distance(lift, p) <= sc.OWN_TOL for p in stair):
+        return [(sc.WalkHead(DECK_JOINT_NAME, list(deck), [lift] + stair, lane=lane, **kw), [])]
+    return [(sc.WalkHead(DECK_LIFT_NAME, [deck[0]], [lift], lane=None, **kw), list(deck[1:])),
+            (sc.WalkHead(DECK_SPIRAL_NAME, list(deck[1:]), stair, lane=lane, **kw), [deck[0]])]
+
+
+def _check_walk(ctx: Any, tables: dict[str, Any], read: Any, d: Decoded) -> list[Check]:
+    """The walkability round every stair and lift head (seoul_stadium_checks.walk_round), a line per head."""
+    openings = peer_openings(ctx, log=lambda _line: None)
+    parts = sc.blockers(d[rows.KEY_PARTS], rows.corners)
+    out: list[Check] = []
+    deck = _deck_heads(ctx, openings, tables)
+    if len(deck) == 0:
+        out.append((True, "%s the deck's heads: the stage's record is not in the section (its module not yet "
+                    "written), skipped" % PENDING))
+    for head, holes in _floor_heads(ctx, openings) + deck:
+        r = sc.walk_round(head, parts + [sc.opening(p) for p in holes])
+        nearest = "an opening" if r.nearest == 0 else _describe(read, r.nearest)
+        out.append((r.ok, "walkable round the %s: clearance %.2f studs (at least %g; nearest %s), step-off lane %s, "
+                    "ring of %d samples %s" % (
+                        head.name, r.clearance, head.walk, nearest,
+                        "none" if head.lane is None else "clear" if len(r.lane_hits) == 0
+                        else "blocked by rows %s" % r.lane_hits[:MAX_LISTED],
+                        r.samples, "clear" if r.ring_hits == 0 else "%d on a blocker" % r.ring_hits)))
+    return out
+
+
 def _section_checks(ctx: Any, tables: dict[str, Any], complete: bool) -> list[Check]:
     read, d = _decode(tables)
     return (_check_metas(d) + _check_coverage(ctx, tables, d, complete) + _check_models(d)
             + _check_budgets(tables, read) + _check_signs(d) + _check_coplanar(read, d)
-            + _check_solids(read, d) + _check_deck_openings(ctx) + _check_exit_columns(ctx))
+            + _check_solids(read, d) + _check_deck_openings(ctx) + _check_exit_columns(ctx)
+            + _check_walk(ctx, tables, read, d))
 
 
 def checks(ctx: Any, tables: dict[str, Any]) -> list[Check]:

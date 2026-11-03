@@ -10,7 +10,10 @@ overlapping by half the tolerance, and a box above a wedge's slope inside its bo
 left out and counted), then checks peer_openings(), heads_openings() on a fake seoul_below.stadium_heads record
 (fake_heads: s5's values today, plan studs; the floor's and the stage's tests build on it too) and step_edge(),
 builds section(ctx) with whichever section modules exist (the others print PENDING), runs checks(ctx, tables), prints
-the parts per model and the totals, and ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
+the parts per model and the totals, and ends `ALL PASS` (exit 0) or lists each FAIL (exit 1). The walkability round
+the stair and lift heads (seoul_stadium_checks.walk_round) is tested on hand-made rows (a box inside the walkway, in
+the step-off lane or another opening fails; flush, overhead and the head's own parts don't count) and on the section's
+parts with the inner wall's glass laid back across a concourse well's head, the layout before answer 80, which fails.
 """
 from __future__ import annotations
 
@@ -27,6 +30,8 @@ import seoul_plan  # noqa: E402
 import seoul_rows as rows  # noqa: E402
 import seoul_stadium  # noqa: E402
 import seoul_stadium_checks as sc  # noqa: E402
+import seoul_stadium_dims as dims  # noqa: E402
+import seoul_stadium_entrances as ent  # noqa: E402
 import seoul_stadium_geom as geom  # noqa: E402
 
 FINISH = rows.FINISH_PALETTE + "Concrete"  # any finish key; the check reads geometry only
@@ -35,6 +40,12 @@ STAND_OFF = sc.kit_detail("COPLANAR_SET")  # the house's one offset that keeps t
 MIN_DECK = 2                               # the lift's opening and at least one piece of the spiral's
 DEEP = UNIT / 4                            # the offending boxes' overlap, studs: far past the tolerance
 TURN = 30.0                                # the crossing box's yaw, degrees: off every axis of the other
+P = seoul_plan.CP["P"]
+WALK = P[seoul_stadium.PLAN_CLEAR_AISLE]   # the hand-made head's walkway: the house's aisle minimum, studs
+WALK_H = P[seoul_stadium.PLAN_DOOR_H]      # its walking height
+FLUSH = sc.kit_detail("INLAY_STEP")        # its flush height: an inlay's step
+NEAR = WALK / 3                            # a box this far off the head stands inside the walkway
+GUARD = UNIT / 4                           # the hand-made head's guard band: outline to opening
 
 # s5's stadium_heads today (plan studs and plan degrees), for fake_heads: the deck's spiral U and the lift head round
 # which it wraps, on the grid SPIRAL_XS by SPIRAL_YS; the arrival well; the 180-degree concourse well (the other two
@@ -204,6 +215,70 @@ def test_step_edge(ctx: Any) -> None:
         check(True, "step_edge: a step-off on no edge is refused")
 
 
+def _square(half: float) -> list[geom.Point]:
+    return [(-half, -half), (half, -half), (half, half), (-half, half)]
+
+
+def _walk_head(lane: bool) -> sc.WalkHead:
+    """A head at the origin: a UNIT-square guard outline round an opening GUARD in from it, the house's walkway, its
+    step-off lane off its -x side when asked."""
+    half = UNIT / 2
+    strip = [(-half, half), (-half - WALK, half), (-half - WALK, -half), (-half, -half)]
+    return sc.WalkHead("test head", [_square(half - GUARD)], [_square(half)], WALK, strip if lane else None, 0.0,
+                       FLUSH, WALK_H)
+
+
+def test_walk_round() -> None:
+    """walk_round on hand-made rows: a box inside the walkway fails, the same box past it passes; a flush plate, a box
+    above the walking height and the head's own guard don't count; a box in the step-off lane fails."""
+    head, half = _walk_head(lane=False), UNIT / 2
+
+    def run(rows_: list[list[Any]], h: sc.WalkHead = head) -> sc.WalkResult:
+        return sc.walk_round(h, sc.blockers(rows_, rows.corners))
+
+    near = run([_box(half + NEAR + WALK / 2, 0, UNIT / 2, WALK, UNIT, UNIT)])  # it reaches past the ring
+    check(not near.ok and abs(near.clearance - NEAR) < 1e-9 and near.ring_hits > 0,
+          "walk: a box %g studs off a head fails (clearance %.2f, %d ring samples on it)" % (NEAR, near.clearance,
+                                                                                           near.ring_hits))
+    far = run([_box(half + WALK + 1 + UNIT / 2, 0, UNIT / 2, UNIT, UNIT, UNIT)])
+    check(far.ok and far.samples > 0, "walk: the same box past the walkway passes (clearance %.2f, %d samples)" % (
+        far.clearance, far.samples))
+    guard = _box(0, half - GUARD / 2, UNIT / 2, UNIT, GUARD / 2, UNIT)   # in the outline, clear of the opening
+    ignored = run([_box(half + NEAR, 0, FLUSH / 2, UNIT, UNIT, FLUSH),
+                   _box(half + NEAR, 0, WALK_H + UNIT, UNIT, UNIT, UNIT), guard])
+    check(ignored.ok, "walk: a flush plate, a box over the walking height and the head's own guard don't block")
+    over = run([_box(0, 0, UNIT / 2, GUARD, GUARD, UNIT)])
+    check(not over.ok, "walk: a part standing over the head's opening is not its own and fails")
+    in_lane = run([_box(-half - WALK + UNIT / 2, 0, UNIT / 2, UNIT / 2, UNIT / 2, UNIT)], _walk_head(lane=True))
+    check(not in_lane.ok and len(in_lane.lane_hits) == 1, "walk: a box in the step-off lane fails")
+    hole = sc.walk_round(head, [sc.opening(geom.rect(half + NEAR + UNIT / 2, 0, UNIT, UNIT, 0.0))])
+    check(not hole.ok, "walk: another opening inside the walkway fails")
+
+
+def test_walk_wall(ctx: Any) -> None:
+    """The walkability on the section's own parts, with the inner wall's glass laid back across the first concourse
+    well's head on the wall's line (the layout before answer 80): that head fails, the others still pass."""
+    tables = seoul_stadium.section(ctx)
+    parts = rows.reader(tables).decoded()[rows.KEY_PARTS]
+    ops = seoul_stadium.peer_openings(ctx, log=lambda _line: None)
+    heads = seoul_stadium._floor_heads(ctx, ops)
+    well = ops[seoul_stadium.OPEN_WELLS][0]
+    deg = seoul_stadium._archive_deg(ctx, well)
+    a = math.radians(deg)
+    rw = ent.wall_radius()
+    cx, cy = ctx.xy(rw * math.cos(a), rw * math.sin(a))
+    span = max(math.dist(p, q) for p in well for q in well) + 2 * WALK   # past the head both ways, as the wall ran
+    z0, z1 = ctx.z(dims.SLAB_TOP), ctx.z(dims.CONCOURSE_CLEAR)
+    glass = _box(cx, cy, (z0 + z1) / 2, span, ctx.studs(ent.PANE_T), z1 - z0, yaw=ctx.yaw(deg + ent.QUARTER_TURN))
+    found = sc.blockers(parts + [glass], rows.corners)
+    results_ = [sc.walk_round(h, found + [sc.opening(p) for p in holes]) for h, holes in heads]
+    check(not results_[0].ok and results_[0].clearance == 0.0,
+          "walk: the inner wall's glass across the %s fails it (clearance %.2f studs)" % (heads[0][0].name,
+                                                                                         results_[0].clearance))
+    check(all(r.ok for r in results_[1:]), "walk: the other floor heads still pass (%s)" % ", ".join(
+        "%.2f" % r.clearance for r in results_[1:]))
+
+
 def _print_counts(tables: dict[str, Any]) -> None:
     decoded = rows.reader(tables).decoded()
     models = decoded[rows.KEY_MODELS]
@@ -236,11 +311,13 @@ def test_section(ctx: Any) -> None:
 def main() -> int:
     test_coplanar()
     test_solids()
+    test_walk_round()
     objects, constants, _ = seoul_plan.load_archive()
     ctx = seoul_plan.Ctx(objects, constants)
     test_openings(ctx)
     test_heads(ctx)
     test_step_edge(ctx)
+    test_walk_wall(ctx)
     test_section(ctx)
     failed = [msg for passed, msg in results if not passed]
     if len(failed) > 0:

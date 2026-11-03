@@ -6554,7 +6554,13 @@ Concourse      Concourse01..06 (answer 18): the roof, 8.0 clear to its top at
                washes); the 8 surviving perimeter columns in board-formed
                Concrete. InnerWall01..06 (answer 56): the glazed inner wall
                just outside r 67.0, slab to soffit, cut on every entrance's
-               path and round every stair well head.
+               path and round every stair well head, each cut framed by Fin
+               posts. Answer 80: at each concourse well (60, 180, 300) it
+               opens over the well head's arc plus a 12-stud lane at each
+               end (from the head's guard to the wall), so the head stands
+               across the wall's line with open floor on both sides; the
+               arrival's cut is its path widened to its well's head plus a
+               12-stud lane each side.
 Entrances      Four grand entrances (answers 14, 55), 14.7 (49 studs) clear,
                glazed sliding pairs parked open: GalleryA (90), GalleryB (330)
                and GalleryC (210), the tower galleries' ends on the archive's
@@ -6592,7 +6598,14 @@ Interfaces     Stadium.interfaces (plan studs): washR, washZ0, washZ1 (s3's
                branch, else a provisional value printing a PROVISIONAL line.
 Checks         seoul_plan.py prints: every s2 archive id built or omitted, the
                part budgets, no coplanar overlap, no interpenetration, the
-               lanes round the well heads, the deck's openings inside r 7.0.
+               lanes round the well heads, the deck's openings inside r 7.0,
+               and a walkability line per stair or lift head (the concourse
+               wells, the arrival well, the deck's lift and spiral stair; one
+               head where the two touch) with its least clearance: nothing
+               standing from the floor to the door height (10 studs) within
+               12 studs of a well head's guard (6, the aisle, on the deck),
+               the step-off side clear 12 studs out, and the ring round it
+               clear of every part and other opening.
                Tests: studio/context/tests/seoul_stadium*_test.py and
                tests/seoul_stadium.luau (a mock build).
 ]==]
