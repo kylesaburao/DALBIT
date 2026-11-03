@@ -9,7 +9,8 @@
 -- or a wait on ReplicatedStorage.DalbitClub). The rest are names other systems own, written here once with their owner:
 --   ClubLifeNames.Attr.<a>    -- the attributes ClubLife publishes on ReplicatedStorage.ClubLife besides Kit.ClubLife.Client's
 --                             -- (ClubMin, ClubMax, VestibuleMin, VestibuleMax, PitCenter, PitRadii) and AnimPrefix, the
---                             -- prefix of one Anim_<Name> per Kit.ClubLife.Anim id
+--                             -- prefix of one Anim_<Name> per Kit.ClubLife.Anim id; and the shared beat's live switches
+--                             -- (ShowBeatShake, ShowBeatDjs, ShowBeatDancers, ShowBeatNpcs: Kit.ClubLife.Client entries)
 --   ClubLifeNames.Music.<a>   -- the ECLIPSE player's attributes (studio/sound Playlists'): Track, TrackStart, PausedAt,
 --                             -- NextStart; ZonePrefix, the prefix of a zone's folder in the Building's Sound
 --                             -- (Sound_<zone>)
@@ -55,6 +56,11 @@ ClubLifeNames.Attr = table.freeze({
 	PitCenter = "PitCenter",
 	PitRadii = "PitRadii",
 	AnimPrefix = "Anim_",
+	-- the shared beat's switches (Kit.ClubLife.ShowBeat, published as Client entries; ClubClientNames.Config's)
+	ShowBeatShake = "ShowBeatShake",
+	ShowBeatDjs = "ShowBeatDjs",
+	ShowBeatDancers = "ShowBeatDancers",
+	ShowBeatNpcs = "ShowBeatNpcs",
 })
 ClubLifeNames.Music = table.freeze({
 	Track = "Track",
