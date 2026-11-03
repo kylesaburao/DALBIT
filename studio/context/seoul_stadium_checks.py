@@ -29,6 +29,17 @@ API:
   its depth is the least overlap over those axes (the distance that would part them). Cylinders and balls are skipped
   and counted, as coplanar skips them, over the same CELL plan hash. Returns {"offenders": [(i, j, depth)] with
   1-based row indices i < j, each pair once, sorted; "checked": parts compared; "skipped": cylinder and ball rows}.
+- walk_round(head, blockers) -> WalkResult: the walkability round one stair or lift head (WalkHead: its openings and
+  its guard outline as convex plan pieces, the walkway minimum, the step-off lane, the floor's top, the flush height
+  and the walking height, plan studs). Blockers are every part row standing at walking height (its top more than
+  `flush` over the floor, its foot under the walking height) and every other opening in the floor, less the head's
+  own parts (their footprints inside its outline and over none of its openings). (1) clearance: the least distance
+  from the outline to a blocker's footprint, at least the walkway minimum, and no blocker in the step-off lane;
+  (2) ring: samples RING_STEP apart on the closed ring the walkway minimum out from the outline, none on a blocker's
+  footprint. ok when both hold.
+- blockers(parts, corners) -> list[Blocker]: each row's plan footprint (the hull of its corners) and z range;
+  opening(poly) -> Blocker: an opening, blocking at every height. hull(points), point_distance(poly, p) and
+  polygon_distance(a, b): the convex helpers it uses; ring(pieces, d): the ring's samples.
 """
 from __future__ import annotations
 
@@ -37,7 +48,7 @@ import math
 import os
 import re
 import sys
-from typing import Any, Callable, Optional, Sequence
+from typing import Any, Callable, NamedTuple, Optional, Sequence
 
 import seoul_stadium_geom as geom
 
@@ -350,3 +361,184 @@ def solids(parts: Sequence[Row], corners: CornersFn, tol: float = PENETRATION_TO
             offenders.append((i, j, depth))
     offenders.sort()
     return {"offenders": offenders, "checked": len(found), "skipped": skipped}
+
+
+# --- walkability round the stair and lift heads ----------------------------------------------------------------------
+Point = geom.Point
+Polygon = list[Point]
+RING_STEP = 0.25          # studs between the ring's samples: finer than any standing member's face in the section
+OWN_TOL = COPLANAR_TOL    # a footprint this far past a head's guard outline still lies inside it (its own parts)
+
+
+class WalkHead(NamedTuple):
+    """A stair or lift head the walkability check walks round, in plan studs."""
+    name: str
+    openings: list[Polygon]      # its openings in the floor (convex pieces): a part over one is not the head's own
+    outline: list[Polygon]       # its guard outline: convex pieces whose union it is (its openings grown by the reach)
+    walk: float                  # the walkway minimum round it
+    lane: Optional[Polygon]      # the strip off its step-off side that stays clear (LANE_W deep), or None
+    floor: float                 # the floor's top it stands on
+    flush: float                 # a part whose top is at most this over the floor is walked over (inlays, thresholds)
+    height: float                # the walking height over the floor (the house's door height)
+
+
+class Blocker(NamedTuple):
+    """Something walking stops at: a part row's plan footprint and z range, or an opening (row 0, every height)."""
+    row: int
+    foot: Polygon
+    z0: float
+    z1: float
+
+
+class WalkResult(NamedTuple):
+    clearance: float             # the least distance from the outline to a blocker at walking height (inf: none near)
+    nearest: int                 # that blocker's row (0 an opening or none)
+    lane_hits: list[int]         # the blockers standing in the step-off lane (their rows)
+    samples: int                 # the ring's samples
+    ring_hits: int               # the samples standing on a blocker's footprint
+    ok: bool
+
+
+def hull(points: Sequence[Point]) -> Polygon:
+    """The convex hull, CCW (a part's plan footprint from its corners)."""
+    pts = sorted(set(points))
+    if len(pts) < geom.MIN_POLYGON_SIDES:
+        return list(pts)
+
+    def half(seq: list[Point]) -> Polygon:
+        out: Polygon = []
+        for p in seq:
+            while len(out) >= 2 and ((out[-1][0] - out[-2][0]) * (p[1] - out[-2][1])
+                                     - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0])) <= 0:
+                out.pop()
+            out.append(p)
+        return out
+
+    lower, upper = half(pts), half(pts[::-1])
+    return lower[:-1] + upper[:-1]
+
+
+def blockers(parts: Sequence[Row], corners: CornersFn) -> list[Blocker]:
+    """Every part row (1-based) as a Blocker: the hull of its corners' plan points and their z range."""
+    out: list[Blocker] = []
+    for index, row in enumerate(parts, start=1):
+        points = list(corners(row))
+        out.append(Blocker(index, hull([(p[0], p[1]) for p in points]), min(p[2] for p in points),
+                           max(p[2] for p in points)))
+    return out
+
+
+def opening(poly: Sequence[Point]) -> Blocker:
+    """An opening in the floor as a Blocker at every height: nobody walks over a well or a riser."""
+    return Blocker(0, list(poly), -math.inf, math.inf)
+
+
+def _segment_distance(a: Point, b: Point, p: Point) -> float:
+    d = (b[0] - a[0], b[1] - a[1])
+    length2 = d[0] * d[0] + d[1] * d[1]
+    t = 0.0 if length2 == 0.0 else min(1.0, max(0.0, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / length2))
+    return math.dist(p, (a[0] + t * d[0], a[1] + t * d[1]))
+
+
+def point_distance(poly: Sequence[Point], p: Point) -> float:
+    """The distance from a point to a convex polygon (0 inside it)."""
+    if len(poly) >= geom.MIN_POLYGON_SIDES and geom.inside_convex(poly, p, 0.0):
+        return 0.0
+    n = len(poly)
+    return min(_segment_distance(poly[i], poly[(i + 1) % n], p) for i in range(n))
+
+
+def polygon_distance(a: Sequence[Point], b: Sequence[Point]) -> float:
+    """The distance between two convex polygons (0 when they overlap or touch)."""
+    if len(a) >= geom.MIN_POLYGON_SIDES and len(b) >= geom.MIN_POLYGON_SIDES:
+        shared = geom.clip_convex(a, b)
+        if len(shared) >= geom.MIN_POLYGON_SIDES and geom.polygon_area(shared) > geom.AREA_EPS:
+            return 0.0
+    return min(min(point_distance(b, p) for p in a), min(point_distance(a, p) for p in b))
+
+
+def _union_distance(pieces: Sequence[Polygon], p: Point) -> float:
+    return min(point_distance(piece, p) for piece in pieces)
+
+
+def _own(head: WalkHead, b: Blocker) -> bool:
+    """A part of the head itself (its nosing, guard, sign): its footprint inside the guard outline and over none of
+    its openings."""
+    if b.row == 0 or any(_union_distance(head.outline, p) > OWN_TOL for p in b.foot):
+        return False
+    return all(_shared_area(b.foot, o) <= SLIVER_AREA for o in head.openings)
+
+
+def _shared_area(a: Sequence[Point], b: Sequence[Point]) -> float:
+    if len(a) < geom.MIN_POLYGON_SIDES or len(b) < geom.MIN_POLYGON_SIDES:
+        return 0.0
+    shared = geom.clip_convex(a, b)
+    return geom.polygon_area(shared) if len(shared) >= geom.MIN_POLYGON_SIDES else 0.0
+
+
+def _bounds(polys: Sequence[Sequence[Point]]) -> tuple[float, float, float, float]:
+    xs = [p[0] for poly in polys for p in poly]
+    ys = [p[1] for poly in polys for p in poly]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _near(head: WalkHead, all_blockers: Sequence[Blocker]) -> list[Blocker]:
+    """The blockers standing at walking height within reach of the head's outline and lane (a box test), less its
+    own parts."""
+    reach = [*head.outline] + ([head.lane] if head.lane is not None else [])
+    x0, y0, x1, y1 = _bounds(reach)
+    pad = head.walk + RING_STEP
+    lo, hi = head.floor + head.flush, head.floor + head.height
+    out = []
+    for b in all_blockers:
+        if b.z1 <= lo or b.z0 >= hi or len(b.foot) == 0:
+            continue
+        bx0, by0, bx1, by1 = _bounds([b.foot])
+        if bx1 < x0 - pad or bx0 > x1 + pad or by1 < y0 - pad or by0 > y1 + pad or _own(head, b):
+            continue
+        out.append(b)
+    return out
+
+
+def _arc(c: Point, r: float, a0: float, a1: float) -> list[Point]:
+    """Points on the circle round c from angle a0 CCW to a1 (radians), RING_STEP apart along it."""
+    sweep = (a1 - a0) % (2 * math.pi)
+    n = max(1, math.ceil(r * sweep / RING_STEP))
+    return [(c[0] + r * math.cos(a0 + sweep * k / n), c[1] + r * math.sin(a0 + sweep * k / n)) for k in range(n + 1)]
+
+
+def ring(pieces: Sequence[Polygon], d: float) -> list[Point]:
+    """Samples of the closed ring d out from the union of convex CCW pieces: each piece's offset outline (its edges
+    moved out d, arcs round its corners), keeping the points no nearer than d to any piece."""
+    out: list[Point] = []
+    for poly in pieces:
+        n = len(poly)
+        for i in range(n):
+            a, b, c = poly[i - 1], poly[i], poly[(i + 1) % n]
+            n0 = math.atan2(-(b[0] - a[0]), b[1] - a[1])   # the outward normal's angle of the edge into b
+            n1 = math.atan2(-(c[0] - b[0]), c[1] - b[1])   # and of the edge out of it
+            out += _arc(b, d, n0, n1)
+            steps = max(1, math.ceil(math.dist(b, c) / RING_STEP))
+            off = (d * math.cos(n1), d * math.sin(n1))
+            out += [(b[0] + (c[0] - b[0]) * k / steps + off[0], b[1] + (c[1] - b[1]) * k / steps + off[1])
+                    for k in range(1, steps)]
+    return [p for p in out if _union_distance(pieces, p) >= d - OWN_TOL]
+
+
+def walk_round(head: WalkHead, all_blockers: Sequence[Blocker]) -> WalkResult:
+    """(1) the least clearance from the head's guard outline to anything blocking at walking height, at least the
+    walkway minimum, and nothing in the step-off lane; (2) every sample of the ring the walkway minimum out from the
+    outline clear of every blocker's footprint."""
+    near = _near(head, all_blockers)
+    clearance, nearest = math.inf, 0
+    for b in near:
+        d = min(polygon_distance(piece, b.foot) for piece in head.outline)
+        if d < clearance:
+            clearance, nearest = d, b.row
+    lane = head.lane
+    lane_hits = [] if lane is None else [b.row for b in near if _shared_area(lane, b.foot) > SLIVER_AREA]
+    samples = ring(head.outline, head.walk)
+    hits = sum(1 for p in samples if any(len(b.foot) >= geom.MIN_POLYGON_SIDES
+                                         and geom.inside_convex(b.foot, p, OWN_TOL) for b in near))
+    ok = clearance >= head.walk - OWN_TOL and len(lane_hits) == 0 and hits == 0
+    return WalkResult(clearance, nearest, lane_hits, len(samples), hits, ok)
