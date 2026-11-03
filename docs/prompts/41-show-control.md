@@ -327,7 +327,7 @@ never run code from inside it.
 ### Maximum practical parallelization (the user, 2026-11-02)
 
 The user: "Implement under maximum practical parallelization". Two offline builders join (the b6 precedent, a
-builder with no test place). Each builder keeps its cap of five subagents. Play runs share the two test places, one
+builder with no test place). Each builder may run up to eight subagents (the user raised the cap from five, 2026-11-02). Play runs share the two test places, one
 Play at a time per place, booked through the director. MOONLIGHT writes stay serial. Each file has one owner:
 
 | Builder | Place | Items | Owns this brief |
