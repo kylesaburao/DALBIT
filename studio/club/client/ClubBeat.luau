@@ -5,9 +5,12 @@
 -- module, on the server and on every client. Pure Luau: no Roblox API, no Kit, every value passed in through Deps.
 --
 --   ClubBeat.new(deps: Deps) -> Source
---       a source over the tracks' analyses. Deps: tracks (Show/TrackData), tempo (Kit.ClubLife.Tempo), beatsPerBar
---       (Kit.ClubLife.BarBeats), params (Show/RoomTypes.SemanticParams from Kit.ClubLife.ShowBeat; accent nil: no
---       accent events) and cuesOf (a track's cues, ClubBeat.parseCues of its published CueMap_<key>; nil: no peaks)
+--       one venue's source over its tracks' analyses; nothing here assumes a venue, and two sources share nothing (all
+--       state lives in the Source and Follower objects; the module holds only frozen constants). Deps: venue (its name,
+--       source.venue, for the caller's warnings), tracks (Show/TrackData), tempo (ECLIPSE: Kit.ClubLife.Tempo), beatsPerBar
+--       (Kit.ClubLife.BarBeats), params (Show/RoomTypes.SemanticParams, ECLIPSE's from Kit.ClubLife.ShowBeat; accent
+--       nil: no accent events) and cuesOf (a track's cues, ECLIPSE's ClubBeat.parseCues of its published
+--       CueMap_<key>; nil: no peaks)
 --   source:track(key: string?) -> (Track?, string?)
 --       the key's Track, built once and kept (a failure is kept too, so it is built once): nil plus a reason
 --       (ClubBeat.Reason) when the key is nil, has no TrackData, has no tempo (none in Kit and BeatMap.meanBpm nil),
@@ -71,6 +74,7 @@ export type Track = {
 }
 
 export type Deps = {
+	venue: string,
 	tracks: { [string]: ShowTypes.TrackAnalysis },
 	tempo: { [string]: number },
 	beatsPerBar: number,
@@ -79,6 +83,7 @@ export type Deps = {
 }
 
 export type Source = {
+	venue: string,
 	track: (self: Source, key: string?) -> (Track?, string?),
 }
 
@@ -176,7 +181,7 @@ end
 function ClubBeat.new(deps: Deps): Source
 	local built: { [string]: Track } = {}
 	local failed: { [string]: string } = {}
-	local source = {}
+	local source = { venue = deps.venue }
 	function source.track(_: Source, key: string?): (Track?, string?)
 		if key == nil then
 			return nil, REASON.NoKey
