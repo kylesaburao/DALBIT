@@ -152,6 +152,7 @@ test("curves in [0, 1] with gaps sorted inside them; every absent curve has a re
 			{ name = ShowNames.Curve.Bass, curve = a.curves.bass },
 			{ name = ShowNames.Curve.Mid, curve = a.curves.mid },
 			{ name = ShowNames.Curve.High, curve = a.curves.high },
+			{ name = ShowNames.Curve.Energy, curve = a.curves.energy },
 		}
 		for _, entry in curves do
 			local name: CurveName = entry.name

@@ -34,11 +34,12 @@ Derives each ECLIPSE track's analysis (brief 41 item 9: beats, downbeats, 32-bea
 confidence) from its band log and writes `studio/club/client/Show/TrackData.luau`, decoded by
 `studio/club/client/Show/TrackCodec.luau`, plus the test's list of keys from Kit
 (`studio/club/tests/show/fixtures/trackkeys.luau`). Both are generated, never hand-edited. The input is a folder of
-band logs, one `<key>.csv` per track (`docs/detail-notes/eclipse-cues/tools/recv.py`'s output from the band logger);
-the logs are local scratch data and never committed. Run from the repo root in Python's isolated mode (standard
+band logs, one `<key>.csv` per track (`docs/detail-notes/eclipse-cues/tools/recv.py`'s output from the band logger).
+The committed TrackData comes from the committed logs in `docs/detail-notes/eclipse-cues/bands`, and its header
+records the folder and command of the run that wrote it. Run from the repo root in Python's isolated mode (standard
 library only):
 
-    python3 -I docs/detail-notes/show-control/tools/track_analysis.py <folder of band logs>
+    python3 -I docs/detail-notes/show-control/tools/track_analysis.py docs/detail-notes/eclipse-cues/bands
 
 It prints, per track, its rows and skipped lines, then the comparison report: the derived BPM against
 `Kit.ClubLife.Tempo` with the fold (half, same or double), the band lag, bar phase, phrase offset and confidence, the
