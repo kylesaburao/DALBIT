@@ -113,7 +113,7 @@ def lift_values(house):
         "FINISH_T": house["FINISH_T"],
         "AVATAR_H": house["AVATAR_H"],
         "WALL_T": house["WALL_T"],     # the shaft's and landing's walls: the kit's room walls, so a lobby's meet them
-        "SLAB_T": house["SLAB_T"],     # a lobby's floor and roof slabs (room_shell's), which run under its omitted side
+        "SLAB_T": house["SLAB_T"],     # a lobby's floor and roof slabs (room_shell's), which run under its landing side
         "SIGN_W": house["SIGN_W"],
         "GLASS_T": house["GLASS_T"],
         "FRAME_W": house["LIFT_FRAME_W"],
@@ -165,27 +165,38 @@ def _room_pt(room, u, v):
     return (room["cx"] + u * du[0] + v * dv[0], room["cy"] + u * du[1] + v * dv[1])
 
 
-def _lobby(rec, stop, U, val):
-    """The landing wall's span along the lobby's side on the door face, in the lift's v: room_shell's v walls run past
-    the corners, so an omitted u side is its clear span and an omitted v side its outer length."""
+def _facing(rec, stop):
+    """The lobby's side on the shaft's door face (its landing wall, which the lifts build: room_shell's `keep`) and
+    that side's ends in the room's frame, its v walls' reach past the corners included (kit.shell_pad)."""
     room, key = stop["lobby"], stop["key"]
-    if abs(room["z"] - stop["z"]) > TOL:
-        _fail(rec, "stop %s: its lobby's floor z %s isn't the stop's %s" % (key, room["z"], stop["z"]))
     hw, hd = room["w"] / 2, room["d"] / 2
-    sides = (("u+", 0.0, (hw, -hd), (hw, hd)), ("u-", HALF_TURN, (-hw, -hd), (-hw, hd)),
-             ("v+", QUARTER_TURN, (-hw, hd), (hw, hd)), ("v-", -QUARTER_TURN, (-hw, -hd), (hw, -hd)))
+    sides = (("u+", 0.0), ("u-", HALF_TURN), ("v+", QUARTER_TURN), ("v-", -QUARTER_TURN))
     facing = [s for s in sides if _same_yaw(room["yaw"] + s[1], rec["door_yaw"] + HALF_TURN)]
     if len(facing) != 1:
         _fail(rec, "stop %s: its lobby isn't square to the door face" % key)
-    side, _, a, b = facing[0]
+    side = facing[0][0]
+    pad = KIT.shell_pad(room, keep=(side,))
+    if side[0] == "u":
+        sgn = 1 if side == "u+" else -1
+        return side, (sgn * hw, -hd), (sgn * hw, hd)
+    sgn = 1 if side == "v+" else -1
+    return side, (-hw - pad["u-"], sgn * hd), (hw + pad["u+"], sgn * hd)
+
+
+def _lobby(rec, stop, U, val):
+    """The landing wall's span along the lobby's side on the door face, in the lift's v: the clear span of an
+    omitted u side, an omitted v side's length with the v walls' reach past the corners (kit.shell_pad)."""
+    del val
+    room, key = stop["lobby"], stop["key"]
+    if abs(room["z"] - stop["z"]) > TOL:
+        _fail(rec, "stop %s: its lobby's floor z %s isn't the stop's %s" % (key, room["z"], stop["z"]))
+    side, a, b = _facing(rec, stop)
     if side not in room.get("omit", ()):
         _fail(rec, "stop %s: its lobby must omit side %s (the landing wall is that side)" % (key, side))
     pts = [_to_frame(rec["shaft"]["cx"], rec["shaft"]["cy"], rec["door_yaw"], *_room_pt(room, *p)) for p in (a, b)]
     if any(abs(u - U / 2) > TOL for u, _ in pts):
         _fail(rec, "stop %s: its lobby's side %s isn't on the shaft's door face" % (key, side))
-    c0, c1 = sorted(p[1] for p in pts)
-    t = val["WALL_T"]
-    return (c0 - t, c1 + t) if side[0] == "v" else (c0, c1)
+    return tuple(sorted(p[1] for p in pts))
 
 
 def _band(rec, stop, U, V, val):
@@ -386,7 +397,8 @@ def _landing(w, kit, f, rec, g, b, val, ids, model):
     place = _landing_name(rec, stop)
     taken = []
     if stop.get("lobby") is not None:
-        taken = _band_rects(w, rec, g, kit.room_shell(w, stop["lobby"], model=model)["parts"])
+        keep = (_facing(rec, stop)[0],)   # the landing wall stands on the lobby's slabs
+        taken = _band_rects(w, rec, g, kit.room_shell(w, stop["lobby"], model=model, keep=keep)["parts"])
     # the deck's short wall is steel, a lobby's side its walls' finish (room_shell's wall_dark), else concrete
     finish = kit.FIN["wall"]
     if b["head"]:

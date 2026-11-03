@@ -16,8 +16,14 @@ Reading a Stair record (contract "Layout records")
   last (the nosing at the upper floor). risers n rise exactly STAIR_RISER each from z0 to z1 (ValueError otherwise),
   over n - 1 treads of the record's tread |ab| / (n - 1). The flight is width wide, centred on ab.
 - A landing is a flat rect (cx, cy, yaw, w, d) at z, LANDING_SLAB thick; a landing at the well's floor is the floor.
-- The well (cx, cy, yaw, w, d, z0, z1) is the clear rect inside its walls (CORE_WALL thick, board-formed) from its
-  finished floor z0 to z1, the underside of whatever is above. The core (the stage lift's shaft) is another owner's;
+- The well (cx, cy, yaw, w, d, z0, z1, beside) is the clear rect inside its walls (CORE_WALL thick, board-formed) from
+  its finished floor z0 to z1, the underside of whatever is above. beside (optional): [{side, z0, z1, t}], a side
+  ("u-" | "u+" | "v-" | "v+", as a Room's) whose wall another element builds from z0 to z1, t thick (a corridor
+  alongside: one wall between them): the stair builds that side's wall only outside those heights and stops its
+  slabs at the clear face there; the other element's wall carries the exits on that side. A well with beside or
+  openings records cuts no foot or head exit of its own (its corridors' openings are its exits). openings (optional):
+  [{side, s, width, z, height}], a plain opening cut in that side's wall (s from the side's middle along +u on a v
+  side, +v on a u side; its sill z absolute) where a corridor ends on the well's outer face. The core (the stage lift's shaft) is another owner's;
   the flights wrap it, and its faces count as walls.
 - The foot exit is an opening DOOR_H high, a flight wide, where the first flight's walking line runs back into the
   well wall; the head exit is the same where the last flight's line runs on into the wall, when the stair arrives
@@ -233,27 +239,39 @@ def settle(surfs, floor_z, H):
         s.solid = clear < H["DOOR_H"]
 
 
-def edge_state(s, x, y, z_s, surfs, well_f, well, core_f, core, floor_z, R):
+def edge_state(s, x, y, z_s, surfs, well_f, well, core_f, core, floor_z, R, reach=0.0):
     """What lies beyond a surface's edge at plan (x, y) (a probe just past it), for walking height z_s: EDGE_WALL
-    (outside the well, inside the core, or a solid mass rising beside), EDGE_JOINED (another surface within a riser,
-    or a drop of a riser at most) or EDGE_GUARD (a drop of more than a riser). Returns (state, the top below)."""
+    (outside the well, inside the core or within `reach` of it, where a guard would stand against its face, or a
+    solid mass rising beside), EDGE_JOINED (another surface within a riser, or a drop of a riser at most) or EDGE_GUARD
+    (a drop of more than a riser, to the floor when nothing else is under it). Returns (state, the top below)."""
     if well is not None:
         u, v = _local(well_f, x, y)
         if not (abs(u) < well["w"] / 2 and abs(v) < well["d"] / 2):
             return EDGE_WALL, None
-    if core is not None:
-        u, v = _local(core_f, x, y)
-        if abs(u) <= core["w"] / 2 and abs(v) <= core["d"] / 2:
-            return EDGE_WALL, None
+    if _near_core(core_f, core, x, y, reach):
+        return EDGE_WALL, None
     others = [o for o in surfs if o is not s and o.kind != SURF_FLOOR and o.contains(x, y, 0.0)]
     zs = [(o, o.z_at(x, y)) for o in others]
     if any(abs(z - z_s) <= R + RISER_TOL for _, z in zs):
         return EDGE_JOINED, None
     if any(o.solid and z > z_s for o, z in zs):
         return EDGE_WALL, None
-    below = [z for _, z in zs if z < z_s] + ([floor_z] if well is not None else [])
+    below = [z for _, z in zs if z < z_s] + [floor_z]
     top = max(below) if below else -math.inf
     return (EDGE_GUARD if z_s - top > R + RISER_TOL else EDGE_JOINED), top
+
+
+def _near_core(core_f, core, x, y, reach=0.0):
+    """Whether plan (x, y) lies inside the core (the stage lift's shaft) grown by reach."""
+    if core is None:
+        return False
+    u, v = _local(core_f, x, y)
+    return abs(u) <= core["w"] / 2 + reach and abs(v) <= core["d"] / 2 + reach
+
+
+def guard_reach(H):
+    """How far past a surface's edge its guard and cap rail stand from the probe: the glass's half and the rail's."""
+    return H["GLASS_T"] / 2 + H["CAP_RAIL_W"] / 2
 
 
 def edges(s):
@@ -308,7 +326,7 @@ def classify(s, surfs, ctxs, H):
             t = (t0 + t1) / 2
             u, v = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
             x, y = s.f.pt(u + o[0] * probe, v + o[1] * probe)
-            state, top = edge_state(s, x, y, s.z_at_u(u), surfs, *ctxs, H["STAIR_RISER"])
+            state, top = edge_state(s, x, y, s.z_at_u(u), surfs, *ctxs, H["STAIR_RISER"], guard_reach(H))
             segs.append((t0, t1, state, top))
         out[name] = segs
     return out
@@ -374,8 +392,9 @@ def _landing(em, s, kit, H):
            kit.FIN["wall"], "landing", kit.FLAG_STRUCT)
 
 
-def _guards(em, s, states, surfs, kit, H):
-    """The glass guards and their cap rails on a surface's open edges (EDGE_GUARD runs)."""
+def _guards(em, s, states, surfs, kit, H, core_f=None, core=None):
+    """The glass guards and their cap rails on a surface's open edges (EDGE_GUARD runs), stopping on the core's
+    face."""
     g, cs, cw, ch = H["GLASS_T"], H["COPLANAR_SET"], H["CAP_RAIL_W"], H["CAP_RAIL_H"]
     R, slab, bal = H["STAIR_RISER"], H["LANDING_SLAB"], H["BALUSTRADE_H"]
     S, FIN = kit.FLAG_STRUCT, kit.FIN
@@ -407,7 +426,10 @@ def _guards(em, s, states, surfs, kit, H):
             ext = {}
             for end, at_corner, idx, nb in ((0, i0 == 0, i0 - 1, prev_name), (1, i1 == m - 1, i1 + 1, next_name)):
                 nb_guarded = at_corner and states[nb][-1 if end == 0 else 0][2] == EDGE_GUARD
-                if at_corner and nb_guarded:  # a free corner: the edge ending there runs through it
+                corner = _edge_point(a, b, L, (t0, t1)[end] * L + (-1, 1)[end] * (cs + g))
+                if _near_core(core_f, core, *s.f.pt(corner[0] + o[0] * (cs + g), corner[1] + o[1] * (cs + g))):
+                    ext[end] = (0.0, 0.0)     # the guard stops on the shaft's face
+                elif at_corner and nb_guarded:  # a free corner: the edge ending there runs through it
                     ext[end] = (cs + g, cs + g / 2 + cw / 2) if end == 1 else (cs, cs + g / 2 - cw / 2)
                 elif not at_corner and _beside_flight(s, a, b, o, sum(segs[idx][:2]) / 2, surfs, cs):
                     ext[end] = (-(cs + g / 2 + cw / 2),) * 2  # stop at the flight guard's cap rail's face
@@ -552,10 +574,15 @@ def _well(em, stair, surfs, base, in_pit, kit, H, levels):
     hw, hd = well["w"] / 2, well["d"] / 2
     S, FIN = kit.FLAG_STRUCT, kit.FIN
     wf, exits = _exits(stair, surfs, H, kit.Frame)
+    if well.get("beside") or well.get("openings"):
+        exits = []   # the corridors beside it or ending on it carry its openings
     z0, z1 = well["z0"], well["z1"]
     if not in_pit:
-        em.box(wf, 0.0, 0.0, base - slab, well["w"] + 2 * t, well["d"] + 2 * t, slab, FIN["slab"], "slab", S)
+        _slab(em, wf, well, t, base - slab, slab, FIN["slab"], "slab", S)
         em.box(wf, 0.0, 0.0, base, well["w"], well["d"], ft, FIN["floor"], "floor", S)
+    beside = {}
+    for b in well.get("beside", ()):
+        beside.setdefault(b["side"], []).append(b)
     geo = {  # side: (start, end, the start's offset along the side from its centre, inward yaw)
         "v-": ((-hw - t, -hd - t / 2), (hw + t, -hd - t / 2), hw + t, 90.0),
         "v+": ((-hw - t, hd + t / 2), (hw + t, hd + t / 2), hw + t, -90.0),
@@ -564,14 +591,19 @@ def _well(em, stair, surfs, base, in_pit, kit, H, levels):
     }
     for side, (p0, p1, off, _) in geo.items():
         ops = [(pos + off, width, zs - base + H["DOOR_H"], zs - base) for sd, pos, width, zs, _ in exits if sd == side]
+        ops += [(o["s"] + off, o["width"], o["z"] - base + o["height"], o["z"] - base)
+                for o in well.get("openings", ()) if o["side"] == side]
         _check_openings(ops, side, stair["name"])
-        kit.wall(em.w, wf, p0[0], p0[1], p1[0], p1[1], base, z1 - base, t, finish=FIN["wall"], model=em.model,
-                 openings=ops, bands=WELL_BANDS, face=(z0 - base, z1 - base))
+        for za, zb in _uncovered(base, z1, beside.get(side, ())):
+            kit.wall(em.w, wf, p0[0], p0[1], p1[0], p1[1], za, zb - za, t, finish=FIN["wall"], model=em.model,
+                     openings=[(o[0], o[1], o[2] - (za - base), o[3] - (za - base)) for o in ops
+                               if o[3] < zb - base and o[2] > za - base],
+                     bands=WELL_BANDS, face=(z0 - za, z1 - za))
     if not any(e[4] == END_HEAD for e in exits):
         ceiling = False
     else:
         ceiling = True
-        em.box(wf, 0.0, 0.0, z1, well["w"] + 2 * t, well["d"] + 2 * t, slab, FIN["ceiling"], "ceiling", S)
+        _slab(em, wf, well, t, z1, slab, FIN["ceiling"], "ceiling", S)
     for side, pos, width, zs, end in exits:
         _, _, _, inward = geo[side]
         face = (-hw if side == "u-" else hw) if side[0] == "u" else (-hd if side == "v-" else hd)
@@ -585,12 +617,33 @@ def _well(em, stair, surfs, base, in_pit, kit, H, levels):
             if zc + ph / 2 > z1:
                 _warn("%s: no wall over the foot exit for its level plate" % stair["name"])
                 continue
-            out_u, out_v = (face + (-t if side == "u-" else t), pos) if side[0] == "u" else \
-                (pos, face + (-t if side == "v-" else t))
+            ot = beside[side][0]["t"] if side in beside else t   # the plate on that wall's outer face
+            out_u, out_v = (face + (-ot if side == "u-" else ot), pos) if side[0] == "u" else \
+                (pos, face + (-ot if side == "v-" else ot))
             ko, en = _level_name(levels, stair["flights"][-1]["z1"])
             kit.sign(em.w, wf, out_u, out_v, zc, inward + 180.0, ko, en, model=em.model, off=H["FIT_OFF"])
     kit.interior_zone(em.w, wf, -hw, -hd, hw, hd, z0, z1, model=em.model)
     return wf, ceiling
+
+
+def _uncovered(z0, z1, covers):
+    """The parts of z0..z1 a side's beside records leave to the stair's own wall: [(za, zb)]."""
+    out = [(z0, z1)]
+    for c in covers:
+        out = [p for a, b in out for p in ((a, min(b, c["z0"])), (max(a, c["z1"]), b)) if p[1] - p[0] > EPS]
+    return out
+
+
+def _slab(em, wf, well, t, z, thick, finish, component, flags):
+    """A slab over the well's clear rect and its walls, stopping at the clear face on a side whose height at the
+    slab another element's wall covers (beside)."""
+    pad = {side: t for side in ("u-", "u+", "v-", "v+")}
+    for b in well.get("beside", ()):
+        if b["z0"] <= z + EPS and z + thick <= b["z1"] + EPS:
+            pad[b["side"]] = 0.0
+    u0, u1 = -well["w"] / 2 - pad["u-"], well["w"] / 2 + pad["u+"]
+    v0, v1 = -well["d"] / 2 - pad["v-"], well["d"] / 2 + pad["v+"]
+    em.box(wf, (u0 + u1) / 2, (v0 + v1) / 2, z, u1 - u0, v1 - v0, thick, finish, component, flags)
 
 
 def _check_openings(ops, side, name):
@@ -683,7 +736,7 @@ def _stair(w, kit, H, stair, counter, in_pit, levels):
         else:
             _landing(em, s, kit, H)
             lights += _landing_dress(em, s, states, surfs, ceiling_z, levels, kit, H)
-        _guards(em, s, states, surfs, kit, H)
+        _guards(em, s, states, surfs, kit, H, core_f, core)
         _rails(em, s, states, kit, H)
     return model, lights
 
@@ -712,7 +765,11 @@ def ring(pit):
 
 
 def _in_pit(stair, pit, rg):
-    well = stair.get("well")
+    return _rect_in_pit(stair.get("well"), pit, rg)
+
+
+def _rect_in_pit(well, pit, rg):
+    """Whether a rect {cx, cy, yaw, w, d} lies inside the pit wall's inner face."""
     if well is None or pit is None:
         return False
     apothem = rg["ri"] * math.cos(rg["half"])
@@ -735,12 +792,12 @@ def _without_edge_steps(stair):
 
 
 def pit_cores(layout):
-    """The cores (the stage lift's shaft) of the stairs whose wells stand inside the Pit: the pit floor's holes."""
+    """The cores (the stage lift's shaft) of the stairs standing inside the Pit: the pit floor's holes."""
     pit = layout.get("Pit")
     if pit is None:
         return []
     rg = ring(pit)
-    return [st["core"] for st in layout.get("Stairs", []) if _in_pit(st, pit, rg) and st.get("core") is not None]
+    return [st["core"] for st in layout.get("Stairs", []) if _rect_in_pit(st.get("core"), pit, rg)]
 
 
 def build(ctx, layout, w, kit):

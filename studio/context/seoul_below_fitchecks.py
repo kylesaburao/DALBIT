@@ -10,14 +10,13 @@ encoded rows, read back through seoul_rows.reader) and the fit-out's Parts spans
 - every part inside the levels' envelope: nothing under Lowest; nothing over the roof slab's top (Levels.RoofTop)
   but inside a space's interior zone, up to its roof (the zone's top, the lining and Levels.CorridorSlab), or inside a
   declared head, up to that head's top (a lift's: its shaft's; the TruckRamp: the dock's height bar; any other: the
-  head's floor and the house's BALUSTRADE_H over it), a riser well up to its top, or the pit up to the deck's heads
-  (zones and heads grown by a wall, the walls round them);
+  head's floor and the house's BALUSTRADE_H over it), a riser well up to its top, the pit up to the deck's heads
+  (zones and heads grown by a wall, the walls round them), or inside a Structure record's rect up to its own z1;
 - every model at most MODEL_CAP parts (its own parts, as SeoulRows yields after each);
 - the part and light counts per module and in all against answer 39's PARTS_RANGE (under it a WARN, over it a FAIL);
 - each PlateOpenings rect a kerb's width (GALLERY_GAP) clear of every tower gallery's footprint (ctx.footprints()'
   PART_GALLERY: the archive's podium galleries, none in iteration 2), and each head s4 owns inside a tower's footprint;
-- the TruckRamp's plate opening, the dock hall and every head of mine on the plaza (s1's: the goods lift's, the
-  service stairs') at least the district's SETBACK off NEEDLE's footprint (answer 78);
+- every plate opening and the dock hall at least the district's SETBACK off every tower's footprint (ctx.footprints());
 - every lift stop at the street flush with the surface its owner builds round the landing (the Towers' lobby floor,
   the Site's plaza): the topmost of the owner's parts under the landing's middle, within STREET_REACH of the stop.
 """
@@ -30,24 +29,26 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 import seoul_below_fitout as fitout  # noqa: E402
 import seoul_rows  # noqa: E402
-from seoul_below_base import GALLERY_GAP, PARTS_RANGE, RAMP_HEAD, SETBACK, grow, sat_depth  # noqa: E402
-from seoul_below_clear import gap, inside  # noqa: E402
+from seoul_below_base import GALLERY_GAP, PARTS_RANGE, RAMP_HEAD, grow, sat_depth  # noqa: E402
+from seoul_below_clear import inside  # noqa: E402
 from seoul_below_overlap import OVERLAP_TOL, overlaps  # noqa: E402
 
 HASH_CELL = 16.0       # why: a cell about a room bay across, so a wall's parts share few cells and a slab spans several
 MODEL_CAP = 1000       # why: the brief's "about 1,000" parts a model (seoul_plan's CHUNK)
 SHOW = 6               # why: offending items a FAIL line names
 TOL = 1e-3             # why: rows round to 3 decimals in SeoulPlan
-NEEDLE_ID = "A"                                      # NEEDLE's archive tower id (ctx.TOWER_NAMES' key)
-OWNER_S4, OWNER_S1 = "s4", "s1"
-DOCK, HALL = "Dock", "hall"
+NEEDLE_FOUNDATION = "skyscrapers.tower_foundation.001"   # NEEDLE's raft (tower A), the archive's id
+FP_NAME, FP_PART, FP_POINTS, FP_TOWER = "name", "part", "points", "tower"   # ctx.footprints() fields (the core's)
+DISTRICT_SETBACK = "SETBACK"                         # district_plan.py's plaza setback name
+OWNER_S4 = "s4"
 STREET_TOL = 0.01      # why: a street landing's floor and its surroundings' surface agree to a hundredth of a stud
 STREET_REACH = 2.0     # why: an owner's part counts as the surface round a landing when its top is this near the stop
 STREET_KEYS = {"LOBBY": "Towers", "PLAZA": "Site"}   # a street stop's key -> the section whose surface it meets
 # the Below table's keys these checks read
 LEVELS, LOWEST, HEADS, LIFTS, PLATE = "Levels", "Lowest", "Heads", "Lifts", "PlateOpenings"
-RISERS, PIT = "Risers", "Pit"
+RISERS, PIT, DOCK = "Risers", "Pit", "Dock"
 ROOF_TOP, CORRIDOR_SLAB, ZONES = "RoofTop", "CorridorSlab", "Zones"
+STRUCTURE, STRUCTURE_RECTS = "Structure", ("Footing", "Lintels", "Columns")   # the Structure records with a rect
 _P = {c: i for i, c in enumerate(seoul_rows.FIELDS[seoul_rows.KEY_PARTS])}
 
 
@@ -166,9 +167,20 @@ def _zone_tops(T, kit):
     return [(grow(_box_poly(z), wall), z["z1"] + over) for z in T.get(ZONES, [])]
 
 
+def _structure_tops(T):
+    """[(name, plan poly, top)] for every Structure record with a rect (the footing's segments, the lintels, the
+    columns): its own z1, the record being the source of what the structure module builds there."""
+    out = []
+    for key in STRUCTURE_RECTS:
+        for n, rec in enumerate(T.get(STRUCTURE, {}).get(key, []), 1):
+            out.append((rec.get("name", f"{key} {n}"), _box_poly(rec), rec["z1"]))
+    return out
+
+
 def check_envelope(T, boxes, spans, kit, ramp_top):
     low, roof = T[LOWEST], T[LEVELS][ROOF_TOP]
     heads = _head_tops(T, kit, ramp_top) + [("zone", poly, top) for poly, top in _zone_tops(T, kit)]
+    heads += _structure_tops(T)
     under, over = [], []
     for i, row, lo, hi in boxes:
         if lo[2] < low - TOL:
@@ -226,35 +238,68 @@ def check_galleries(ctx, T):
     return out
 
 
+def _seg_dist(p, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    L2 = dx * dx + dy * dy
+    k = 0.0 if L2 == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2))
+    return math.hypot(p[0] - a[0] - k * dx, p[1] - a[1] - k * dy)
+
+
+def _in_poly(poly, p):
+    """Whether p lies inside a simple polygon (either winding, convex or not), by the crossings of a ray to +x."""
+    inside = False
+    for a, b in zip(poly, poly[1:] + poly[:1]):
+        if (a[1] > p[1]) != (b[1] > p[1]) and p[0] < a[0] + (p[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1]):
+            inside = not inside
+    return inside
+
+
+def _poly_gap(P, Q):
+    """The plan gap between two simple polygons (0 when one's vertex lies inside the other)."""
+    if any(_in_poly(Q, p) for p in P) or any(_in_poly(P, q) for q in Q):
+        return 0.0
+    return min(min(_seg_dist(p, a, b) for p in P for a, b in zip(Q, Q[1:] + Q[:1])),
+               min(_seg_dist(q, a, b) for q in Q for a, b in zip(P, P[1:] + P[:1])))
+
+
+def _rect_pts(r):
+    return [(r["x0"], r["y0"]), (r["x1"], r["y0"]), (r["x1"], r["y1"]), (r["x0"], r["y1"])]
+
+
 def check_setback(ctx, T):
-    """The TruckRamp's plate opening, the dock hall (with its walls) and every plaza head of mine (s1's) at least the
-    district's SETBACK off NEEDLE's footprint."""
-    needle = [tuple(p) for p in ctx.tower_footprint(NEEDLE_ID)[0]]
-    items = []
-    ramp = [p for p in T.get(PLATE, []) if p["name"] == RAMP_HEAD]
-    if not ramp:
-        return [(False, f"no {RAMP_HEAD} plate opening to hold off NEEDLE")]
-    r = ramp[0]
-    items.append((RAMP_HEAD, [(r["x0"], r["y0"]), (r["x1"], r["y0"]), (r["x1"], r["y1"]), (r["x0"], r["y1"])]))
+    """Every plate opening of mine and the dock hall at least the district's SETBACK off every tower's footprint
+    (ctx.footprints(), the towers' ground polygons; NEEDLE's foundation, the archive's raft, when the core has none)."""
+    setback = ctx.district()[DISTRICT_SETBACK]
+    if hasattr(ctx, "footprints"):
+        towers = [(f[FP_NAME], [tuple(q) for q in f[FP_POINTS]]) for f in ctx.footprints()
+                  if f.get(FP_PART, FP_TOWER) == FP_TOWER]
+    else:
+        fx0, fy0, fx1, fy1 = ctx.bounds(ctx.objects[NEEDLE_FOUNDATION])
+        towers = [(NEEDLE_FOUNDATION, _rect_pts(dict(x0=fx0, y0=fy0, x1=fx1, y1=fy1)))]
+    mine = [(p["name"], _rect_pts(p)) for p in T.get(PLATE, [])]
     dock = T.get(DOCK)
     if dock is not None:
-        hall = dock[HALL]
-        items.append((hall["name"], grow(_box_poly(hall), fitout.kit.house()["WALL_T"])))
-    items += [(h["name"], [tuple(p) for p in h["points"]]) for h in T.get(HEADS, [])
-              if h["owner"] == OWNER_S1 and h["name"] != RAMP_HEAD]
-    gaps = [(round(gap(poly, needle), 1), name) for name, poly in items]
-    short = [f"{name} {g:.1f}" for g, name in gaps if g < SETBACK - TOL]
-    return [(not short, f"{len(items)} of my plaza pieces at least the district's SETBACK {SETBACK:g} off NEEDLE's "
-             f"footprint ({ctx.footprint_source()}); nearest {min(gaps)}" + (f": short {short}" if short else ""))]
+        mine.append((dock["hall"]["name"], _box_poly(dock["hall"])))
+    if not any(n == RAMP_HEAD for n, _ in mine):
+        return (False, f"no {RAMP_HEAD} plate opening to hold off the towers")
+    gaps = sorted((min(_poly_gap(pl, q) for _, q in towers), n) for n, pl in mine)
+    close = [f"{n} {g:.1f}" for g, n in gaps if g < setback - TOL]
+    return (not close, f"{len(mine)} plate openings and the dock hall at least the district's SETBACK {setback:g} off "
+            f"the {len(towers)} towers' footprints (the nearest {gaps[0][1]} {gaps[0][0]:.1f})"
+            + (f": {close}" if close else ""))
 
 
-def _surface(ctx, key, x, y, z):
-    """The top of the section key's topmost part under plan point (x, y) whose top is within STREET_REACH of z, or
-    None (the section absent or nothing there)."""
-    table = ctx.tables.get(key) or {}
-    if seoul_rows.KEY_PARTS not in table:
-        return None
-    rows = seoul_rows.reader({k: v for k, v in table.items() if k in fitout.ROW_KEYS}).decoded()[seoul_rows.KEY_PARTS]
+def _section_rows(ctx, key, cache):
+    """The section key's decoded Parts rows (once per check run), [] when it has none."""
+    if key not in cache:
+        table = ctx.tables.get(key) or {}
+        cache[key] = (seoul_rows.reader({k: v for k, v in table.items() if k in fitout.ROW_KEYS})
+                      .decoded()[seoul_rows.KEY_PARTS] if seoul_rows.KEY_PARTS in table else [])
+    return cache[key]
+
+
+def _surface(rows, x, y, z):
+    """The top of the topmost of rows under plan point (x, y) whose top is within STREET_REACH of z, or None."""
     best = None
     for row in rows:
         if abs(row[_P["cx"]] - x) > max(row[_P["sx"]], row[_P["sy"]]) or \
@@ -273,7 +318,7 @@ def _surface(ctx, key, x, y, z):
 
 def check_street_surfaces(ctx, T):
     """Each lift stop at the street flush with its owner's surface round the landing (the module docstring)."""
-    out = []
+    out, cache = [], {}
     for rec in T.get(LIFTS, []):
         for stop in rec["stops"]:
             key = STREET_KEYS.get(stop["key"])
@@ -282,7 +327,7 @@ def check_street_surfaces(ctx, T):
             a = math.radians(rec["door_yaw"])
             reach = rec["shaft"]["w"] / 2 + fitout.lifts.lift_values(fitout.kit.house())["FRONT_STEP"]
             x, y = rec["shaft"]["cx"] + reach * math.cos(a), rec["shaft"]["cy"] + reach * math.sin(a)
-            top = _surface(ctx, key, x, y, stop["z"])
+            top = _surface(_section_rows(ctx, key, cache), x, y, stop["z"])
             if top is None:
                 out.append((True, f"lift {rec['id']} stop {stop['key']} z {stop['z']:.3f}: NOTE {key} builds no "
                             f"surface at the landing ({x:.1f}, {y:.1f}) yet"))
@@ -300,6 +345,6 @@ def fit_checks(ctx, T, spans, kit, ramp_top):
     out = [check_rooms(T), check_cross_overlaps(boxes, spans), check_envelope(T, boxes, spans, kit, ramp_top),
            check_models(r, rows), check_counts(r, rows, spans)]
     out += check_galleries(ctx, T)
-    out += check_setback(ctx, T)
+    out.append(check_setback(ctx, T))
     out += check_street_surfaces(ctx, T)
     return out

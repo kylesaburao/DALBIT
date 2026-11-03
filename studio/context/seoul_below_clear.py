@@ -13,10 +13,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
-    L12_STAIRS, PRIMARY, STAIR_RISER, STAIR_TREAD, at, box_poly, cpoly, dirv, grow, level_z, rect_poly, rpoly, sat_depth,
+    L12_STAIRS, PRIMARY, STAIR_RISER, STAIR_TREAD, at, box_poly, cpoly, dirv, grow, inside_convex, level_z, rect_poly, rpoly, sat_depth,
 )
 
 TOL = 1e-6
+EDGE = 1e-3     # why: polygons closer than this to touching count as touching (rows round to 3 decimals)
 
 
 def _seg_dist(p, a, b):
@@ -50,8 +51,10 @@ def _edges_cross(P, Q):
 
 
 def overlap(P, Q):
-    """Whether two simple polygons (convex or not) share area: a vertex of one inside the other, or crossing edges."""
-    return any(point_in(Q, p) for p in P) or any(point_in(P, q) for q in Q) or _edges_cross(P, Q)
+    """Whether convex P and simple Q (convex or not) share area: a vertex of one inside the other, or crossing edges.
+    P is shrunk by EDGE first, so polygons that only touch don't count."""
+    Ps = grow(P, -EDGE)
+    return any(point_in(Q, p) for p in Ps) or any(inside_convex(q, Ps) for q in Q) or _edges_cross(Ps, Q)
 
 
 def gap(P, Q):
