@@ -6,7 +6,9 @@
 -- head's wave shrunk and flagged Downgraded exactly when lowered, Unreachable frames nil; the tide's own properties
 -- (the slots spread along the zone's long axis, the beam on the wave's target, the wave travelling in the cue's keyed
 -- direction, the slow swell, the travel reversing at every keyed interval with position and rate continuous, a cue of
--- one interval never reversing inside); and every Aim head aimed whatever the count. Run from the repo root:
+-- one interval never reversing inside); every Aim head aimed whatever the count; and the tide's extras (two cycles, no
+-- swell, a wider reversal window) shaping the wave as Tide's header says, out-of-range and foreign ones refused. Run
+-- from the repo root:
 --     luau studio/club/tests/show/tidal.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local ShowTypes = require("../../client/Show/ShowTypes")
@@ -19,6 +21,7 @@ local Vec = require("../../client/Show/Vec")
 local Tide = require("../../client/Show/Tide")
 local TidalFamily = require("../../client/Show/TidalFamily")
 local WaveScenes = require("./fixtures/wavescenes")
+local SpecExtras = require("./fixtures/specextras")
 local Rig = require("./rig")
 
 type Fixture = ShowTypes.Fixture
@@ -29,6 +32,7 @@ type Venue = WaveScenes.Venue
 type TideFixture = Tide.TideFixture
 
 local REASON = ShowNames.Reason
+local EXTRA = ShowNames.Extra
 local SCENE = ShowNames.SceneId
 -- the scenes by id: the suite passes them as text (fixtures/wavescenes.luau)
 local SCENES: { string } = { SCENE.Tidal, SCENE.Afterglow }
@@ -51,6 +55,12 @@ local KEY_SEARCH = 64
 -- a small step in beats for continuity checks, and the jump allowed across it
 local EPSILON = 1e-4
 local CONTINUITY = 1e-3
+-- a non-default tide: two wave cycles, no swell (its floor full), reversals turning over a quarter of the interval
+local SHAPED_CYCLES = 2
+local SHAPED_SWELL_FLOOR = 1
+local SHAPED_REVERSAL = 1 / 4
+-- how far the shaped tide's aims must differ from the row's, summed over the sampled frames (radians)
+local SHAPED_DIFFERENCE = 1e-3
 
 local function venues(): { Venue }
 	return { WaveScenes.eclipse(), WaveScenes.synthetic(1), WaveScenes.synthetic(2), WaveScenes.synthetic(5) }
@@ -345,6 +355,69 @@ test("every Aim head is aimed at any count, an odd one and a single head include
 				end
 			end
 		end
+	end
+end)
+
+test("the tide's extras shape the wave; out-of-range or foreign ones are refused", function()
+	local venue = WaveScenes.synthetic(5)
+	local base = WaveScenes.spec(SCENE.Tidal, venue.zoneId)
+	local shaped = SpecExtras.with(base, {
+		[EXTRA.TideCycles] = SHAPED_CYCLES,
+		[EXTRA.TideSwellFloor] = SHAPED_SWELL_FLOOR,
+		[EXTRA.TideReversalShare] = SHAPED_REVERSAL,
+	})
+	assert(TidalFamily.valid(shaped, venue.zones), "the shaped spec is valid")
+	local shape, defaults = Tide.shape(shaped), Tide.shape(base)
+	near(defaults.cycles, Tide.CYCLES, "a missing key reads the default")
+	near(shape.swellPeriods, Tide.SWELL_PERIODS, "an unset extra keeps its default")
+	local p = base.periodBeats
+	near(Tide.swell(0, p, shape), 1, "a full swell floor holds the wave full from the cue start")
+	near(Tide.swell(0, p, defaults), Tide.SWELL_FLOOR, "the default swell starts at its floor")
+	local h = p * SHAPED_REVERSAL
+	near(Tide.travel(p, p, SHAPED_REVERSAL), p - h + 2 * h / math.pi, "the reversal turns over the shaped window")
+	-- the offset is the full wave at the shaped cycles across the slots
+	local slowed = WaveScenes.slowed(venue, FAST_SHARE)
+	local context = WaveScenes.context(SCENE.Tidal, shaped, slowed, WaveScenes.map(Rig.BPM))
+	local cue = Tide.compile(0, "shaped", p, shape)
+	for i, f in slowed.fixtures do
+		if context.aims[i] then
+			local u = context.grouped.slots[i].u
+			local fixture = Tide.prepare(f, context.rests[i], u, shaped, context.zone, context.shortestBeat)
+			for _, beat in { 0, 3.5, 9, p } do
+				local travel = cue.direction * Tide.travel(beat, cue.reversalBeats, SHAPED_REVERSAL)
+				local wave = Patterns.travelingWave(u, travel, p, SHAPED_CYCLES)
+				near(Tide.offset(fixture, cue, beat, 1), fixture.amplitude * wave, "the shaped offset")
+			end
+		end
+	end
+	-- through the family, the shaped tide aims differently from the row
+	local function familyCue(spec: SceneSpec): CompiledCue
+		local ctx = WaveScenes.context(SCENE.Tidal, spec, venue, WaveScenes.map(Rig.BPM))
+		return TidalFamily.prepare(ctx).compile(WaveScenes.cue(SCENE.Tidal, CUE_START, CUE_START + CUE_BEATS, "x"), 1)
+	end
+	local a, b = familyCue(base), familyCue(shaped)
+	local difference = 0
+	for i = 1, #venue.fixtures do
+		for _, beat in { 33, 40, 51 } do
+			local panA = a.aim(i, 0, beat, 1)
+			local panB = b.aim(i, 0, beat, 1)
+			if panA ~= nil and panB ~= nil then
+				difference += math.abs(panA - panB)
+			end
+		end
+	end
+	assert(difference > SHAPED_DIFFERENCE, "the extras change the motion")
+	local refused: { { [string]: number } } = {
+		{ [EXTRA.TideCycles] = 0 },
+		{ [EXTRA.TideSwellFloor] = SHAPED_SWELL_FLOOR + SHAPED_REVERSAL },
+		{ [EXTRA.TideSwellPeriods] = -1 },
+		{ [EXTRA.TideReversalShare] = 0 },
+		{ [EXTRA.TideReversalShare] = 2 * SHAPED_REVERSAL + SHAPED_REVERSAL },
+		{ [EXTRA.TideCycles] = math.huge },
+		{ [EXTRA.PendulumSlotLag] = SHAPED_REVERSAL },
+	}
+	for k, extras in refused do
+		assert(not TidalFamily.valid(SpecExtras.with(base, extras), venue.zones), "refused case " .. k)
 	end
 end)
 
