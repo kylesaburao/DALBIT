@@ -1,8 +1,8 @@
 """Seoul 2100 (brief 42), s5's Below section: the service layout steps, the whole layout and its plan records.
 
-The podium stairs and service lifts, show control, the north-east service entrance, the dock with its ramp and the goods
-lift, level 2, the structure (perimeter footing, columns) and drainage; `layout(ctx)` runs every step (these and
-seoul_below_routes') in order and caches the Layout on ctx; the Exporter and the record functions turn the local frame
+The goods lift's stops, level 2, the structure (perimeter footing, columns) and drainage; `layout(ctx)` runs every step
+(these, seoul_below_routes', seoul_below_slots' raft slots and seoul_below_service's show control, north-east service
+stair and dock) in order and caches the Layout on ctx; the Exporter and the record functions turn the local frame
 into the plan records of the Below table (the contract's Room, Corridor, Stair, Lift, Pit shapes); `spaces(L)` lists
 every space with its walls for the footing and the checks. seoul_below.py is the entry.
 """
@@ -10,266 +10,28 @@ import math
 import sys
 from pathlib import Path
 
-import numpy as np
-
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
-    AISLE, APRON, BAYS, BAY_W, BOH, CEILING_GAP, CHOICES, CHORD_DEG, COL, DOCK_D, DOCK_H, DRAIN_FALL, DRAIN_W, EST,
-    FINISH_T, GALLERY_GAP, GRID, IMPLEMENTED, L12_STAIRS, LIFT_DOOR, LOBBY, M_PER_STUD, NE_SERVICE, PIT_SIDES,
-    PLANT_L2, PODIUM_SIDE, PRIMARY, RAMP_DRAIN_W, RAMP_HEAD, RAMP_SLOPE, RAMP_W, SHOW_CONTROL, SLAB_SPAN, SLAB_T,
-    STAIR_RISER, STAIR_TREAD, STOP_NAMES, SUMP, SVC_SHAFT, TELEPORT_STOPS, WIDE, Layout, add, angle_gap, at,
-    box_poly, corridor, cpoly, dirv, door_to_corridor, grow, heading, inside_convex, level_table, level_z,
-    open_corridor, patch, project, rect_poly, room, room_on, rpoly, seg_poly, side_point, side_yaw, _others,
+    AISLE, BOH, CHOICES, CHORD_DEG, COL, DRAIN_FALL, DRAIN_W, EST, FINISH_T, IMPLEMENTED, L12_STAIRS,
+    LIFT_DOOR, LOBBY, M_PER_STUD, PIT_SIDES, PLANT_L2, PRIMARY, SLAB_SPAN, SLAB_T, STAIR_RISER, STAIR_TREAD,
+    STOP_NAMES, SVC_SHAFT, TELEPORT_STOPS, WIDE, Layout, add, angle_gap, at, box_poly, corridor, cpoly, dirv, grow,
+    heading, level_table, level_z, open_corridor, patch, project, rect_poly, room, room_on, rpoly, _others,
 )
 from seoul_below_routes import (  # noqa: E402
-    add_lift, concourse_stairs, galleries, gallery_rooms, l12_stairs, ring_opening, risers, stage, switchback,
+    add_lift, concourse_stairs, galleries, gallery_rooms, l12_stairs, ring_opening, risers, stage,
 )
+from seoul_below_service import dock, ne_service, show_control  # noqa: E402
+from seoul_below_slots import tower_slots  # noqa: E402
 
 
-# ---- the podium stairs, service lifts, show control and the north-east service entrance ----------------------------
-def podium_box(L, key):
-    g = L.gallery[key]
-    return min(L.O["podium"], key=lambda p: abs(angle_gap(heading((0, 0), p["c"]), g["axis"])))
-
-
-def podium(L, key):
-    """At r 100 to 110 m (s4): a back-of-house switchback on PODIUM_SIDE whose head lies inside the podium gallery
-    against its side wall (its foot's run reaching on past r 110 m below), and on the other side the service lift."""
-    O, H = L.O, L.H
-    g = L.gallery[key]
-    pod = podium_box(L, key)
-    r0 = O["podium_r"][0]
-    side = PODIUM_SIDE[key]
-    t_out = min(pod["w"], pod["d"]) / 2 - L.RWT        # inside s4's side wall (a wall of my thickness assumed)
-    t_in = t_out - 2 * BOH - L.RWT
-    st, k = switchback(L, f"Podium stair {key}", g, side, r0, 1, t_in, t_out, H["L1"], 0.0, BOH, n_low=12)
-    st["well"]["z1"] = 0.0
-    head = rect_poly(k["P"]((r0 + k["top_s"]) / 2, (t_in + t_out) / 2), g["yaw"], k["top_s"] - r0, t_out - t_in)
-    L.heads.append(dict(name=f"Podium stair {key}", owner="s4", poly=head, z=0.0, limit=f"podium {key}"))
-    L.solids.append((st["name"], grow(box_poly(st["well"]), L.RWT), H["L1Slab"], 0.0, "stair"))
-    s_d = k["s_near"] - BOH / 2
-    wall = k["P"](s_d, g["width"] / 2 + L.WT)
-    open_corridor(g, wall, BOH, st["name"])
-    gap = t_in - (g["width"] / 2 + L.WT)
-    patch(L, k["P"](s_d, (g["width"] / 2 + t_in) / 2), g["yaw"] + 90 * side, BOH, gap + 2 * L.WT, "L1",
-          st["name"], g["name"])
-    foot = k["P"](s_d, t_in + BOH / 2)
-    L.floors.append((f"{st['name']} foot", rect_poly(foot, g["yaw"], BOH, BOH), "L1", "aisle"))
-    L.arrivals.append((f"{st['name']} foot", foot, "L1", "aisle"))
-    service_lift(L, key, g, -side, pod)
-
-
-def service_lift(L, key, g, side, pod):
-    """The service lift on the gallery's other side: an axis-aligned shaft (b3: its door faces plan +x or -x, archive
-    +v or -v) inside the podium's footprint, its lobby in front of the door with the podium landing over it at r 100
-    to 110 m. Beside A (on the archive's axes) the lobby abuts the gallery; beside B and C a passage runs on along -v
-    from the lobby's far side to the gallery's wall."""
-    O, H = L.O, L.H
-    across, deep = SVC_SHAFT
-    oa, od = across + 2 * L.RWT, deep + 2 * L.RWT              # the shaft's outer envelope
-    inside = grow(box_poly(pod), -L.RWT)
-    toward = dirv(g["yaw"] - 90 * side)
-    along = abs(toward[1]) < 0.5                               # the gallery runs along v (A)
-    door_yaw = 90.0 if along or toward[1] > 0 else -90.0
-    wall_t = g["width"] / 2 + L.WT
-    ld = LOBBY if along else BOH          # beside B and C a back-of-house door's depth, so it fits the podium's band
-    best = None
-    # plain floats (numpy's would reach the plan's records)
-    for s_c in (float(v) for v in np.arange(O["podium_r"][0], O["podium_r"][1], GRID)):
-        if along:
-            t_list = [wall_t + oa / 2]
-        else:
-            # nearest the gallery first
-            t_list = [float(v) for v in np.arange(wall_t, min(pod["w"], pod["d"]) / 2 + od + ld, GRID)]
-        for t_c in t_list:
-            c = at(g["o"], g["yaw"], s_c, side * t_c)
-            lobby_c = at(c, door_yaw, od / 2 + ld / 2, 0)
-            lobby = rect_poly(lobby_c, 0, oa, ld)
-            pieces = rect_poly(c, 0, oa, od) + grow(lobby, L.RWT)
-            r_s = [project(p, g["o"], g["yaw"])[0] for p in lobby]
-            t_min = min(side * project(p, g["o"], g["yaw"])[1] for p in pieces)
-            need = (rect_poly(c, 0, oa, od) if along else []) + lobby
-            if (all(inside_convex(p, inside) for p in need) and min(r_s) >= O["podium_r"][0]
-                    and max(r_s) <= O["podium_r"][1] and (along or t_min >= wall_t + GRID)):
-                best = (c, lobby_c)
-                break
-        if best is not None:
-            break
-    if best is None:
-        L.notes.append(f"service lift {key}: no axis-aligned place inside the podium with its landing at r 100-110 m")
-        return
-    c, lobby_c = best
-    omit = ["v-" if door_yaw > 0 else "v+"]
-    if along:
-        omit.append("u+" if toward[0] > 0 else "u-")         # the gallery's wall is its side there
-    lob = room(L, f"Service lift lobby {key}", "lobby", "L1", lobby_c, 0.0, oa, ld, omit=omit)
-    if along:
-        sname = omit[1]
-        p = side_point(lob, sname, 0.0)
-        lob["doors"].append(dict(side=sname, s=0.0, width=BOH, to=g["name"]))
-        open_corridor(g, p, BOH, lob["name"])
-        patch(L, at(p, side_yaw(lob, sname), L.WT / 2, 0), side_yaw(lob, sname), BOH, L.WT, "L1", lob["name"], g["name"])
-        lob["on"] = g["name"]
-    else:
-        start = at(lobby_c, -90.0 if door_yaw > 0 else 90.0, -ld / 2 - L.RWT, 0)
-        pd_yaw = heading(lobby_c, start)
-        s_st, t_st = project(start, g["o"], g["yaw"])
-        rate = dirv(pd_yaw)[0] * dirv(g["yaw"] + 90)[0] + dirv(pd_yaw)[1] * dirv(g["yaw"] + 90)[1]
-        end = add(start, dirv(pd_yaw), (side * wall_t - t_st) / rate)
-        slant = 1 / abs(rate)
-        pas = corridor(L, f"Service lift passage {key}", start, end, BOH, "L1", "aisle")
-        sname = "v-" if door_yaw > 0 else "v+"
-        lob["doors"].append(dict(side=sname, s=0.0, width=BOH, to=pas["name"]))
-        open_corridor(pas, start, BOH, lob["name"])
-        patch(L, at(start, pd_yaw, -L.RWT / 2, 0), pd_yaw, BOH, L.RWT, "L1", lob["name"], pas["name"])
-        open_corridor(g, end, BOH * slant, pas["name"])
-        open_corridor(pas, end, BOH, g["name"])
-        patch(L, end, pd_yaw, BOH, 2 * L.WT * slant + BOH, "L1", pas["name"], g["name"])
-    front = at(c, door_yaw, od / 2 + LIFT_DOOR, 0)
-    add_lift(L, key, c, across, deep, door_yaw, [("SERVICE", H["L1"], lob["name"], False, None),
-                                                ("PODIUM", L.O["street"], None, True, None)])
-    L.lifts[-1]["top_z"] = O["podium_ceiling"][pod["id"]] - CEILING_GAP   # s4: the shaft closes the gallery's envelope
-    L.targets.append((f"service lift {key} door", front, "L1", "aisle"))
-    landing = rect_poly(lobby_c, 0, oa, ld)
-    shaft = rect_poly(c, 0, oa, od)
-    L.heads.append(dict(name=f"Service lift {key} landing", owner="s4", poly=landing, z=L.O["street"],
-                        limit=f"podium {key}"))
-    in_pod = all(inside_convex(p, inside) for p in shaft)
-    L.heads.append(dict(name=f"Service lift {key} shaft", owner="s4" if in_pod else "s1", poly=shaft, z=L.O["street"],
-                        limit=f"podium footprint {key}" if in_pod else "plaza"))
-    L.solids.append((f"Service lift {key} shaft", shaft, H["L1Slab"], L.O["street"], "shaft"))
-    L.obstacles.append((f"service lift {key} shaft", shaft, "L1"))
-    L.lobby_end[key] = max(project(p, g["o"], g["yaw"])[0] for p in grow(landing, L.RWT) + shaft)
-
-
-def show_control(L):
-    """Show control on A's left from past the service lift's lobby to the gallery's end, under NEEDLE's podium: turned
-    so a short wall (its u- side) is on the gallery, the door there, the long walls free for the screen wall."""
-    g = L.gallery["A"]
-    side = SHOW_CONTROL["side"]
-    s0 = L.lobby_end.get("A", L.O["podium_r"][0]) + L.RWT
-    length, depth = SHOW_CONTROL["length"], SHOW_CONTROL["depth"]
-    t0 = g["width"] / 2 + L.WT
-    c = at(g["o"], g["yaw"], s0 + length / 2, side * (t0 + depth / 2))
-    sc = room(L, "Show control", "show_control", "L1", c, g["yaw"] + 90 * side, depth, length, omit=("u-",))
-    sc["on"] = g["name"]
-    door_to_corridor(L, sc, "u-", 0.0, BOH, g)
-    end = s0 + length + L.RWT
-    face = math.dist(g["o"], g["b"]) + L.WT
-    if end > face + 1e-6:
-        L.notes.append(f"show control: its end wall reaches r {end:.1f}, past the foundation's face {face:.1f}")
-    L.notes.append(f"show control centred at r {s0 + length / 2:.1f} studs (the archive point "
-                   f"{L.ctx.studs(L.ctx.objects['operations.show_control_center.001']['geometry']['position_m'][1]):.1f})")
-
-
-def ne_service(L):
-    """The north-east service entrance: a back-of-house switchback beyond A's podium side wall (its head on the plaza,
-    s1's), its foot reached from A by a passage at L1."""
-    O, H = L.O, L.H
-    g = L.gallery["A"]
-    pod = podium_box(L, "A")
-    side = NE_SERVICE["side"]
-    t_in = min(pod["w"], pod["d"]) / 2 + GALLERY_GAP + L.RWT     # its wall a kerb's width clear of the gallery
-    t_out = t_in + 2 * BOH + L.RWT
-    n = math.ceil((0.0 - H["L1"]) / STAIR_RISER - 1e-9)
-    land, run1 = BOH, (12 - 1) * STAIR_TREAD
-    near = [grow(box_poly(f), L.RWT) for f in O["footings"]
-            if abs(angle_gap(heading((0, 0), f["c"]), g["axis"])) < 30 and project(f["c"], g["o"], g["yaw"])[1] * side > 0]
-    s0 = max([NE_SERVICE["s0"]] + [max(project(q, g["o"], g["yaw"])[0] for q in poly) + L.RWT for poly in near])
-    s_far = s0 + 2 * land + run1
-    st, k = switchback(L, "North-east service stair", g, side, s_far, -1, t_in, t_out, H["L1"], 0.0, BOH, n_low=12)
-    st["well"]["z1"] = 0.0
-    head = rect_poly(k["P"]((s_far + k["top_s"]) / 2, (t_in + t_out) / 2), g["yaw"], abs(s_far - k["top_s"]),
-                     t_out - t_in)
-    L.heads.append(dict(name="North-east service stair", owner="s1", poly=head, z=0.0, limit="plaza"))
-    L.solids.append((st["name"], grow(box_poly(st["well"]), L.RWT), H["L1Slab"], 0.0, "stair"))
-    s_p = k["s_near"] + BOH / 2
-    a = k["P"](s_p, g["width"] / 2 + L.WT)
-    b = k["P"](s_p, t_in)
-    pas = corridor(L, "North-east service passage", a, b, BOH, "L1", "aisle")
-    open_corridor(g, a, BOH, pas["name"])
-    open_corridor(pas, a, BOH, g["name"])
-    patch(L, a, pas["yaw"], BOH, 2 * L.WT, "L1", g["name"], pas["name"])
-    open_corridor(pas, b, BOH, st["name"])
-    patch(L, b, pas["yaw"], BOH, 2 * L.WT, "L1", pas["name"], st["name"])
-    L.floors.append((f"{st['name']} foot", rect_poly(k["P"](s_p, t_in + BOH / 2), g["yaw"], BOH, BOH), "L1",
-                     "aisle"))
-    L.arrivals.append((f"{st['name']} foot", k["P"](s_p, t_in + BOH / 2), "L1", "aisle"))
-
-
-# ---- the dock, its ramp and the goods lift --------------------------------------------------------------------------
-def dock(L):
-    """The dock hall on A's right between the +u megacolumn footing and the podium stair: a raised dock along the
-    gallery (its top at L1) with BAYS bays on its edge, the apron a dock's height down, the goods lift on the dock
-    outside the podium's footprint, and the truck ramp from the hall's portal up to the yard, running +u."""
-    O, H = L.O, L.H
-    g = L.gallery["A"]
-    side = PODIUM_SIDE["A"]
-    t0 = g["width"] / 2 + L.WT
-    # the ramp's level foot: the hall's portal wall and the dock module's drain across it, part of the apron's run
-    flat = L.RWT + RAMP_DRAIN_W
-    depth = DOCK_D + APRON - flat
-    near = [grow(box_poly(f), L.WT) for f in O["footings"]
-            if abs(angle_gap(heading((0, 0), f["c"]), g["axis"])) < 30 and project(f["c"], g["o"], g["yaw"])[1] * side > 0]
-    s_lo = max(max(project(p, g["o"], g["yaw"])[0] for p in poly) for poly in near) + L.WT
-    s_hi = O["podium_r"][0] - 2 * L.RWT
-    hall = room_on(L, g, side, s_lo, s_hi - s_lo, depth, "Dock hall", "dock", door_w=0)
-    door_to_corridor(L, hall, "v-", 0.0, WIDE, g)
-    hall["floor"] = H["L1"] - DOCK_H
-    L.walk_skip.add(hall["name"])
-
-    def P(s, t):
-        return at(g["o"], g["yaw"], s, side * t)
-
-    s_m = (s_lo + s_hi) / 2
-    platform = dict(c=P(s_m, t0 + DOCK_D / 2), yaw=g["yaw"], w=s_hi - s_lo, d=DOCK_D, z0=H["L1"] - DOCK_H,
-                    z1=H["L1"])
-    L.floors.append(("dock platform", box_poly(platform), "L1", "aisle"))
-    edge = t0 + DOCK_D
-    bays = [dict(c=P(s_m + (k - (BAYS - 1) / 2) * BAY_W, edge), yaw=g["yaw"] - 90 * side, width=BAY_W)
-            for k in range(BAYS)]
-    for k in range(1, BAYS):
-        L.columns.append(dict(name=f"Dock column {k}", c=P(s_m + (k - BAYS / 2) * BAY_W, edge), w=COL,
-                              z0=H["L1"] - DOCK_H, z1=H["RoofUnder"]))
-    # the goods lift on the dock, outside the podium's footprint, its door toward plan +x
-    across, deep = SVC_SHAFT
-    pod_half = min(podium_box(L, "A")["w"], podium_box(L, "A")["d"]) / 2
-    c = P(s_lo + L.RWT + deep / 2, pod_half + 2 * L.RWT + across / 2)
-    door_yaw = 90.0
-    front = at(c, door_yaw, deep / 2 + L.RWT + LIFT_DOOR, 0)
-    L.solids.append(("Goods lift shaft", grow(rect_poly(c, 0, across, deep), L.RWT), H["L2Slab"], O["street"],
-                     "shaft"))
-    L.obstacles.append(("goods lift shaft", grow(rect_poly(c, 0, across, deep), L.RWT), "L1"))
-    L.goods = dict(c=c, door_yaw=door_yaw, across=across, deep=deep)
-    # the ramp
-    rise = O["street"] - (H["L1"] - DOCK_H)
-    length = rise / RAMP_SLOPE + flat
-    s_r = float(round(s_m))          # the hall's middle on a whole stud (s1's road runs on its axis)
-    foot = P(s_r, t0 + depth)
-    head = P(s_r, t0 + depth + length)
-    hall["omit"].append("v+")        # the ramp meets the hall square on that side: its portal
-    ramp = dict(a=head, b=foot, width=RAMP_W, z_top=O["street"], z_bottom=H["L1"] - DOCK_H, drain_w=RAMP_DRAIN_W)
-    ramp_poly = seg_poly(foot, head, RAMP_W)
-    for sgn in (-1, 1):      # the ramp's width takes in its retaining walls
-        L.retaining.append(dict(name=f"Ramp wall {'LR'[(sgn + 1) // 2]}",
-                                a=at(foot, heading(foot, head), 0, sgn * (RAMP_W - L.RWT) / 2),
-                                b=at(head, heading(foot, head), 0, sgn * (RAMP_W - L.RWT) / 2),
-                                t=L.RWT, z0=H["L1"] - DOCK_H - SLAB_T, z1=O["street"]))
-    L.solids.append(("Truck ramp", ramp_poly, H["L1"] - DOCK_H - SLAB_T, O["street"], "ramp"))
-    L.heads.append(dict(name=RAMP_HEAD, owner="s1", poly=ramp_poly, z=O["street"], limit="plaza", walls_in=True))
-    L.dock = dict(hall=hall, platform=platform, bays=bays, ramp=ramp)
-    L.sumps.append(dict(name="Dock sump", c=P(s_r, t0 + depth - SUMP["w"]), level="L1", w=SUMP["w"],
-                        z0=H["L1"] - DOCK_H - FINISH_T - SLAB_T - SUMP["depth"], z1=H["L1"] - DOCK_H))
-    L.arrivals.append(("dock", P(s_m, t0 + AISLE), "L1", "aisle"))
-    L.targets.append(("goods lift door", front, "L1", "aisle"))
-    L.spots.append(("L1 dock", P(s_hi - AISLE - BAY_W / 2, t0 + DOCK_D / 2), H["L1"], g["yaw"] - 90 * side))
-
-
+# ---- the goods lift's stops ---------------------------------------------------------------------------------------
 def goods_lift(L):
     """The goods lift's stops: the plaza beside the dock hall at the street (a head for s1), the dock at L1, and L2 (a
     lobby off A's L2 corridor by a passage)."""
     H = L.H
+    if L.goods is None:
+        return              # the dock found no place (a note says so): no goods lift
     gl, g2 = L.goods, L.l2["A"]
     c, door_yaw, across, deep = gl["c"], gl["door_yaw"], gl["across"], gl["deep"]
     front = at(c, door_yaw, deep / 2 + L.RWT + LIFT_DOOR, 0)
@@ -292,11 +54,11 @@ def goods_lift(L):
     patch(L, b, pas["yaw"], BOH, 2 * L.WT, "L2", pas["name"], lob["name"])
     add_lift(L, "goods", c, across, deep, door_yaw, [
         ("PLANT", H["L2"], lob["name"], False, at(c, door_yaw, deep / 2 + L.RWT + LIFT_DOOR, 0)),
-        ("DOCK", H["L1"], None, False, front), ("PLAZA", L.O["street"], None, True, None)])
+        ("DOCK", H["L1"], None, False, front), ("PLAZA", L.O["plaza_floor"], None, True, None)])
     L.arrivals.append(("goods lift L2", at(lobby_c, door_yaw, 0, 0), "L2", "aisle"))
     L.heads.append(dict(name="Goods lift plaza landing", owner="s1",
-                        poly=rect_poly(lobby_c, 0, across, LOBBY), z=L.O["street"], limit="plaza"))
-    L.heads.append(dict(name="Goods lift shaft", owner="s1", poly=rect_poly(c, 0, across, deep), z=L.O["street"],
+                        poly=rect_poly(lobby_c, 0, across, LOBBY), z=L.O["plaza_floor"], limit="plaza"))
+    L.heads.append(dict(name="Goods lift shaft", owner="s1", poly=rect_poly(c, 0, across, deep), z=L.O["plaza_floor"],
                         limit="plaza"))
     L.solids.append(("Goods lift lobby L2", grow(rect_poly(lobby_c, 0, across, LOBBY), L.RWT), H["L2Slab"],
                      H["L2RoofTop"], "room"))
@@ -316,7 +78,7 @@ def level2(L):
         reach = [s + ln for name, kind, k, side, s, ln, dp in PLANT_L2 if k == key]
         if key in L12_STAIRS:
             reach.append(L12_STAIRS[key][1] + l12_len)
-        if key == "A":
+        if key == "A" and L.goods is not None:
             reach.append(project(L.goods["c"], g["o"], g["yaw"])[0] + SVC_SHAFT[1] / 2 + L.RWT + LOBBY)
         s1 = max(reach) + AISLE
         c2 = corridor(L, f"Level 2 {key}", at(hub["c"], g["axis"], s0, 0), at(hub["c"], g["axis"], s1, 0), L.GW, "L2",
@@ -452,11 +214,10 @@ def layout(ctx):
     stage(L)
     galleries(L)
     risers(L)
-    gallery_rooms(L)
     concourse_stairs(L)
-    for key in ("A", "B", "C"):
-        podium(L, key)
+    tower_slots(L)
     show_control(L)
+    gallery_rooms(L)
     ne_service(L)
     dock(L)
     level2(L)

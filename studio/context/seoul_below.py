@@ -20,13 +20,16 @@ plan point, ctx.yaw(angle) for a plan yaw (a pure rotation, so a record's left s
 origin (cx, cy), u along yaw, v 90 degrees to its left, z its finished floor.
 
 Sources. Archive objects come through ctx; every other section's solid or datum (s2's slabs, deck and head limits, s3's
-pads, risers and rig footings, s4's tower foundations and podium galleries, s1's yard) only through `_others(ctx)`
+pads, risers, rig footings and megacolumns, s4's towers' footprints (ctx.footprints()), s1's yard) only through
+`_others(ctx)`
 (seoul_below_base), which reads their tables when present and otherwise derives the same shapes from the archive or
 their agreed figures. House values come from Plan.luau's and Kit.luau's text and the district plate from
 district_plan.py's DETAIL_GROUND text; none is retyped.
 
 Exports: Levels, Pit, Hub, Rooms, Corridors, Galleries, Stairs, Lifts, Risers, Dock, Structure, Drainage, Zones, Heads,
-PlateOpenings, StaffSpots, Lowest, PartEstimate, Choices. Records as the contract's Room, Corridor, Stair, Lift, Pit,
+RaftSlots, PlateOpenings, StaffSpots, Lowest, PartEstimate, Choices. RaftSlots (answer 100, s4's to cut): per tower
+gallery {tower (its English name), poly (the slot's plan rect, counter-clockwise), z0 (my L1 slab's underside), z1 (the
+lobby floor)}; seoul_below_slots places them. Records as the contract's Room, Corridor, Stair, Lift, Pit,
 Riser and Dock; Hub is a Pit-shaped record (the round L2 hall under the pit). Room door `s` runs along the wall in the
 room's +u (sides v-, v+) or +v (sides u-, u+) direction from the wall's middle. Walls and slabs are built from the
 Room and Corridor records (the kit's room_shell and the corridor module); Structure holds what isn't: the perimeter
@@ -51,7 +54,7 @@ from seoul_below_layout import (  # noqa: E402
     zones,
 )
 
-OWNER_S4 = "s4"    # a head in a podium gallery's floor: s4's, no plate opening
+OWNER_S4 = "s4"    # a head in a tower lobby's floor (over its raft slot): s4's, no plate opening
 
 
 def _fitout():
@@ -157,7 +160,7 @@ def stadium_heads(ctx):
 
 def plate_openings(ctx):
     """Everything of mine piercing the district plate outside s1's cut under the stadium: each head (with my walls
-    round it) that isn't wholly inside S1_PLATE_CUT and isn't one s4 takes in its podium gallery's floor, as a plan
+    round it) that isn't wholly inside S1_PLATE_CUT and isn't one s4 takes in its tower lobby's floor, as a plan
     rect {x0, y0, x1, y1, name}. Reads no section table, so district_plan.py can call it before the sections run."""
     L = layout(ctx)
     E = Exporter(ctx)
@@ -221,8 +224,8 @@ def layout_table(ctx):
         Pit=ring_record(E, L.pit), Hub=ring_record(E, L.hub),
         Rooms=[rooms[r["name"]] for r in L.rooms if r["name"] not in vest and r["name"] != hall],
         Corridors=[corridor_record(E, L, c) for c in L.corridors],
-        Galleries=[dict(key=k, name=g["name"], axis=E.y(g["axis"]), level2=L.l2[k]["name"] if k in L.l2 else "")
-                   for k, g in L.gallery.items()],
+        Galleries=[dict(key=k, name=g["name"], axis=E.y(g["axis"]), level2=L.l2[k]["name"] if k in L.l2 else "",
+                        tower=g.get("tower", "")) for k, g in L.gallery.items()],
         Stairs=[stair_record(E, st) for st in L.stairs],
         Lifts=[lift_record(E, L, lf, rooms) for lf in L.lifts],
         Risers=[dict(compound=rz["compound"], riser=rz["riser"]["id"],
@@ -247,6 +250,8 @@ def layout_table(ctx):
                                   z0=sm["z0"], z1=sm["z1"]) for sm in L.sumps]),
         Zones=zones(E, L),
         Heads=heads, PlateOpenings=plate,
+        RaftSlots=[dict(tower=sl["tower"], poly=ccw(E.poly(sl["poly"])), z0=sl["z0"], z1=sl["z1"])
+                   for _, sl in sorted(getattr(L, "slots", {}).items())],
         StaffSpots=[dict(name=n, x=E.p(p)[0], y=E.p(p)[1], z=z, yaw=E.y(a)) for n, p, z, a in L.spots],
         Lowest=lowest(L), PartEstimate=part_estimate(L),
     )
