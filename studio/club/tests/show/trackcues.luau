@@ -166,7 +166,7 @@ test("a drop at each drop section's start, a build at each build's", function()
 	check(cues[3].kind == Kind.Drop and near(cues[3].t, 64 * BEAT), "drop at beat 64")
 end)
 
-test("a break at a breakdown or outro after a drop, once per run of drops", function()
+test("a break at the first non-drop section after a run of drops, once per run", function()
 	local cues = TrackCues.fromAnalysis(
 		track({
 			section(0, 8, Label.Breakdown, 0.2),
@@ -182,7 +182,7 @@ test("a break at a breakdown or outro after a drop, once per run of drops", func
 	)
 	local breaks = ofKind(cues, Kind.Break)
 	check(#breaks == 2, "two breaks: " .. times(cues))
-	check(near(breaks[1].t, 32 * BEAT), "the breakdown after the drop and a main: " .. times(cues))
+	check(near(breaks[1].t, 24 * BEAT), "the main after the drop: " .. times(cues))
 	check(near(breaks[2].t, 64 * BEAT), "the first outro after the last drop: " .. times(cues))
 	for _, c in cues do
 		check(c.peak == false or c.kind == Kind.Drop, "only a drop is a peak")
@@ -237,7 +237,20 @@ test("peaks: at least one when there is a drop", function()
 	check(one[1].peak and not one[2].peak, "peakMax 0 still gives one: " .. times(one))
 end)
 
-test("no cue for unknown, intro or main sections, and a drop through one carries on", function()
+test("a build after a drop: its break, then its build, at the same time", function()
+	local cues = TrackCues.fromAnalysis(
+		track(
+			{ section(0, 16, Label.Drop, 0.5), section(16, 24, Label.Build, 0.3), section(24, 40, Label.Drop, 0.5) },
+			flat
+		),
+		PARAMS
+	)
+	check(#cues == 4, "drop, break, build, drop: " .. times(cues))
+	check(cues[2].kind == Kind.Break and cues[3].kind == Kind.Build and near(cues[2].t, cues[3].t), times(cues))
+	check(near(cues[2].t, 16 * BEAT) and cues[4].kind == Kind.Drop, times(cues))
+end)
+
+test("no cue of their own for unknown, intro or main sections; an unknown after a drop ends it", function()
 	local cues = TrackCues.fromAnalysis(
 		track({
 			section(0, 16, Label.Unknown, nil),
@@ -249,7 +262,7 @@ test("no cue for unknown, intro or main sections, and a drop through one carries
 		PARAMS
 	)
 	check(#cues == 2, "a drop and its break: " .. times(cues))
-	check(cues[1].kind == Kind.Drop and cues[2].kind == Kind.Break and near(cues[2].t, 64 * BEAT), times(cues))
+	check(cues[1].kind == Kind.Drop and cues[2].kind == Kind.Break and near(cues[2].t, 48 * BEAT), times(cues))
 	local unknown = TrackCues.fromAnalysis(track({ section(0, BEATS, Label.Unknown, nil) }, flat), PARAMS)
 	check(#unknown == 0, "an unknown track has no cues")
 end)
@@ -272,7 +285,12 @@ test("sorted by time, with equal times in their sections' order", function()
 		track({ section(16, 48, Label.Drop, 0.5), section(16, 16, Label.Build, 0.3) }, flat),
 		PARAMS
 	)
-	check(reversed[1].kind == Kind.Drop and reversed[2].kind == Kind.Build, "input order kept: " .. times(reversed))
+	-- the drop first, then the empty build after it, which ends the drop: its break, then its build
+	local order = { Kind.Drop, Kind.Break, Kind.Build }
+	check(#reversed == #order, "three cues: " .. times(reversed))
+	for i, kind in order do
+		check(reversed[i].kind == kind, "input order kept: " .. times(reversed))
+	end
 	for i = 2, #forward do
 		check(forward[i - 1].t <= forward[i].t, "ascending")
 	end
