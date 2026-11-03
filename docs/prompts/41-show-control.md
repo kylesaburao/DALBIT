@@ -300,6 +300,21 @@ never run code from inside it.
     One Play run on a new `playtest` once the families are in. The look round then covers the whole room per scene.
     Merge to main only after the user's yes.
 
+### Maximum practical parallelization (the user, 2026-11-02)
+
+The user: "Implement under maximum practical parallelization". Two offline builders join (the b6 precedent, a
+builder with no test place). Each builder keeps its cap of five subagents. Play runs share the two test places, one
+Play at a time per place, booked through the director. MOONLIGHT writes stay serial. Each file has one owner:
+
+| Builder | Place | Items | Owns this brief |
+|---|---|---|---|
+| b1 | TestPlace | 13, 14, 16, 18, 20 (lights) | the adapter (`Eclipse*`), `RaveRig*`, `RaveShow`, `RaveHeadCues`, `RaveHaze`, `ClubBlasts*`, `ClubLights*`, `ClubCues`, ClubRig's hook and the build turn, the look round |
+| b2 | TestPlace2 | 15, 17 | the head scenes and `ScenePlan` in `Show/`, the logger and `track_analysis.py`, `docs/ops/adding-music.md` |
+| b3 | offline | 19 (core generators) | new `Show/` modules for lasers, architecture, atmosphere, events and the semantic stream |
+| b4 | offline | 20 (shake, DJs, dancers, NPCs) | `ClubShake`, `ShakeMath`, `ClubLife*`, `DanceBeats`, `DanceTempo`, `DanceBounce`, `DjGear*`, `DjPlan`, `B2B`, `CueClock` |
+
+Shared core types (`ShowTypes`, `ShowNames`) stay b2's: others ask b2 for changes.
+
 ## Rules for this brief
 
 - Palette and Lighting are frozen: ask the director before any colour change. Today's cone choices
