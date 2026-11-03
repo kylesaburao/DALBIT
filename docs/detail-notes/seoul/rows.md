@@ -94,7 +94,14 @@ written. A section's checks get the encoded tables: `seoul_rows.reader(tables)` 
 and `decoded()`, and raises ValueError on a cell it can't decode. Every method raises ValueError on an index that names
 no row yet, a non-positive or non-finite size, a finish that isn't a finish key (with an optional "@<signed integer>"
 tone) or a flag outside "dsnS". The key, column, shape, flag, stream, finish-prefix and kind names are the module's
-constants (`KEY_*`, `COLUMNS`, `SHAPE_*`, `FLAG_*`, `STREAM_*`, `FINISH_*`). `corners(row)` (or
+constants (`KEY_*`, `COLUMNS`, `SHAPE_*`, `FLAG_*`, `STREAM_*`, `FINISH_*`). The show's: `ATTR_SHOW_DOMAIN` and
+`ATTR_SHOW_SAMPLE` (a lit strip's PartAttrs names, mirrors of SeoulNames.Attr, which the suite checks) and `VENUE_ID`
+(the stadium's venue id, data: the suite checks it is a `Kit.ShowVenues` key once Kit has that table, and prints an
+INFO line until then). The show rig's and fixture runs' tag and attribute names are VenueNames' alone (d2's ruling) and
+have no Python copy: a section's plan carries only each run's id and the venue id, and its Luau constructor marks the
+rig and runs through `SeoulShow.of(kit)`: on built instances `run(target, runId, venueId)` and `rig(model, venueId)`,
+or on the encoded set before `SeoulRows.build` `rows(tables)`'s `partRun(part, runId, venueId)`,
+`modelRun(model, runId, venueId)` and `modelRig(model, venueId)` (PartTags/PartAttrs or ModelTags/ModelAttrs rows). `corners(row)` (or
 `RowWriter.corners(index)`) returns a box's or wedge's plan-space corners (8 or 6 points) by the same composition (a
 cyl's or ball's are its bounding box's 8), so a section checks overlaps, coplanar faces and joints against what the
 builder makes; `bounds(rows)` (or `RowWriter.bounds()`) is the plan box over every part, a cyl or ball by its bounding

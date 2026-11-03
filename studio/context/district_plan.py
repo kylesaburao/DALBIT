@@ -17,6 +17,7 @@ import math
 import random
 import re
 import runpy
+import subprocess
 import sys
 from pathlib import Path
 
@@ -103,21 +104,96 @@ STREETS = [
          note="east edge"),
 ]
 ST = {s["id"]: s for s in STREETS}
-for s in STREETS:
+
+
+def street_half(s):
     s["half"] = s["median"] / 2 + s["lanes"] * LANE
     s["width"] = 2 * s["half"]
 
 
-def street_at(s, k):
-    """Bounds of a street's roadway: x0, y0, x1, y1 between its end streets' far curbs."""
-    a, b = s["span"]
+for s in STREETS:
+    street_half(s)
+
+# --- the Seoul site (brief 42, answers 17, 39 and 62 as revised: route A2) ---------------------------------------
+# Dalbit-daero runs on east of Saebyeok-gil to a dead end at the stadium's entry plaza (BVxEE a T with an east leg),
+# and the stadium's service road leaves it at a signalled T east of the Bamboo Prism, one lane each way with
+# sidewalks as Saebyeok-gil's: south, east and north to a dead end at the loading yard, its two bends unsignalled L
+# corners. The places come from seoul_site.py through seoul_plan.district_interface (SITE), loaded once here while
+# STREETS is built; seoul_plan reads this module back only at its own run, never at its top level.
+DEAD_END = "dead"         # a street's `ends` entry: its roadway stops at that end of its span (no cross street)
+NO_ENDS = (None, None)    # a cross street at both ends (the default)
+SITE_PROFILE = dict(setback=SETBACK, half=ST["EE"]["half"], sidewalk=ST["EE"]["sw"][1])   # the service road's section
+_SITE = {}
+
+
+def seoul_site():
+    """The site's district-facing values (seoul_site.py's district block, PlateOpenings), loaded once."""
+    if not _SITE:
+        core = runpy.run_path(str(HERE / "seoul_plan.py"), run_name="notmain")
+        _SITE.update(core["district_interface"](SITE_PROFILE))
+    return _SITE
+
+
+SITE = seoul_site()
+SERVICE = ("HG", "HE", "HY")   # the service road's legs from the boulevard, in order (seoul_site's ServiceRoad legs)
+SERVICE_NAME = dict(name="Hanmadang-gil", kr="한마당길",
+                    note="the stadium's service road (한마당 CONVERGENCE): Dalbit-daero to the loading yard")
+_BV = ST["BV"]
+_BV["core"] = _BV["span"]                                        # the district's own length, west of the extension
+_BV["span"] = (_BV["span"][0], SITE["Boulevard"]["endX"] - _BV["sw"][1])   # an end sidewalk as deep as its own
+_BV["ends"] = (None, DEAD_END)
+
+
+def service_streets():
+    """The service road's legs as streets, from seoul_site's centre line: each leg's ends are the next and previous
+    legs (the boulevard at the first), its last a dead end at the yard."""
+    pts = [(q["x"], q["y"]) for q in SITE["ServiceRoad"]["legs"]]
+    out = []
+    for i, (sid, a, b) in enumerate(zip(SERVICE, pts, pts[1:])):
+        axis = "NS" if a[0] == b[0] else "EW"
+        c, start, stop = (a[0], a[1], b[1]) if axis == "NS" else (a[1], a[0], b[0])
+        ends = NO_ENDS if i < len(SERVICE) - 1 else ((None, DEAD_END) if stop > start else (DEAD_END, None))
+        out.append(dict(id=sid, axis=axis, c=c, span=(min(start, stop), max(start, stop)), ends=ends,
+                        lanes=ST["EE"]["lanes"],
+                        median=ST["EE"]["median"], sw=ST["EE"]["sw"], service=True, **SERVICE_NAME))
+    return out
+
+
+for s in service_streets():
+    street_half(s)
+    STREETS.append(s)
+    ST[s["id"]] = s
+
+
+def street_rect(s, span, ends=NO_ENDS):
+    """A street's roadway over span: x0, y0, x1, y1 between its end streets' far curbs, or to a dead end's line."""
+    cross = "NS" if s["axis"] == "EW" else "EW"
+
+    def reach(v, end):
+        if end == DEAD_END:
+            return 0
+        at = [o for o in STREETS if o["axis"] == cross and o["c"] == v]
+        if not at:
+            raise ValueError(f"district_plan: street {s['id']} has no cross street at {v} and no dead end there")
+        return at[0]["half"]
+    a, b = span
+    a0, b1 = a - reach(a, ends[0]), b + reach(b, ends[1])
     if s["axis"] == "EW":
-        ea = [o for o in STREETS if o["axis"] == "NS" and o["c"] == a][0]
-        eb = [o for o in STREETS if o["axis"] == "NS" and o["c"] == b][0]
-        return (a - ea["half"], s["c"] - s["half"], b + eb["half"], s["c"] + s["half"])
-    ea = [o for o in STREETS if o["axis"] == "EW" and o["c"] == a][0]
-    eb = [o for o in STREETS if o["axis"] == "EW" and o["c"] == b][0]
-    return (s["c"] - s["half"], a - ea["half"], s["c"] + s["half"], b + eb["half"])
+        return (a0, s["c"] - s["half"], b1, s["c"] + s["half"])
+    return (s["c"] - s["half"], a0, s["c"] + s["half"], b1)
+
+
+def street_at(s, k):
+    """Bounds of a street's roadway: x0, y0, x1, y1 between its end streets' far curbs (a dead end: its span's end)."""
+    return street_rect(s, s["span"], s.get("ends", NO_ENDS))
+
+
+def core_roadway(s):
+    """A district street's roadway within the district itself (the boulevard short of its extension); None for the
+    service road. The ground plates' tiling is laid from these."""
+    if s.get("service"):
+        return None
+    return street_rect(s, s["core"]) if "core" in s else street_at(s, 0)
 
 
 # --- intersections ------------------------------------------------------------------
@@ -143,16 +219,22 @@ for e in STREETS:
         if e["span"][0] < n["c"]:
             legs.append("W")
         nid = f'{e["id"]}x{n["id"]}'
+        # corners too: two loops turn at each; the service road's own bends (both legs its) are unsignalled
+        signal = not (e.get("service") and n.get("service"))
         NODES[nid] = dict(id=nid, ew=e["id"], ns=n["id"], x=n["c"], y=e["c"], hx=n["half"], hy=e["half"],
-                          legs=legs, signal=True, offset=0)   # corners too: two loops turn at each
+                          legs=legs, signal=signal, offset=0)
+# the service road's nodes after the district's own, so every list laid from NODES keeps the district's order first
+NODES = dict(sorted(NODES.items(), key=lambda kv: bool(ST[kv[1]["ew"]].get("service") or ST[kv[1]["ns"]].get("service"))))
 for nd in NODES.values():
     nd["box"] = (nd["x"] - nd["hx"], nd["y"] - nd["hy"], nd["x"] + nd["hx"], nd["y"] + nd["hy"])
 
 
 def crosswalks(nd):
-    """Crosswalk rects on a node's legs: (leg, rect, length across the roadway)."""
+    """Crosswalk rects on a signalled node's legs: (leg, rect, length across the roadway)."""
     x0, y0, x1, y1 = nd["box"]
     out = []
+    if not nd["signal"]:
+        return out
     for leg in nd["legs"]:
         if leg == "N":
             out.append((leg, (x0 - 1, y1 + CW_GAP, x1 + 1, y1 + CW_GAP + CW), x1 - x0))
@@ -218,6 +300,7 @@ TURN_LEG = dict(right=20, left=24)
 RIGHT_SWING = 3           # right turns bow this far out from the inner corner at their apex x 2
 ALLOWED_CYCLES = (2, 3, 4, 6, 8)   # preferred laps in whole cycles: the schedule repeats every CYCLE x 24
 UTURN_R = (ST["BV"]["median"] + LANE) / 2     # inner lane to inner lane across the median
+UTURN_GAP = UTURN_R + 6   # a U-turn's median gap reaches this far either side of its centre
 BUS_DWELL = 15
 
 # arrow: a right-turn arrow moves a loop's turn at a node into another phase (the bus turning
@@ -371,6 +454,66 @@ BL = {b["id"]: b for b in BLOCKS}
 # Outer frontage across the edge streets, so the edges don't end in a void (lower detail).
 EDGE_DEPTH = 32
 EDGE_SIDEWALK = 8
+
+
+# The Seoul site's walks: sidewalk-only blocks (site=True: no lots, no back buildings) along the boulevard's extension
+# and the service road, each region (its id, one streaming model Block_<id>) a union of rects laid out so its outline
+# has a curb exactly where it meets a roadway. A sidewalk is as wide as its street's; at each node corner its curb
+# turns on a pad FILLET square, so the corner's fillet lies on its slab; the boulevard's end is a sidewalk across it,
+# as deep as the boulevard's. The boulevard's south walk starts at BVxEE's box (the T's far kerb runs across it); its
+# north walk at the east edge frontage row's back (the edge row carries it from Saebyeok-gil). The regions (a
+# block-sized model each) meet only at the middles of the service road's straight runs, never at a fillet's end, so
+# each region's curb runs on past its fillets. Rows: (region, rect, sidewalks by side, streets by side).
+def site_walks():
+    bv, hg, he, hy = (street_at(ST[k], 0) for k in ("BV",) + SERVICE)
+    nb, sb = ST["BV"]["sw"][1], ST["BV"]["sw"][0]
+    w, F = ST[SERVICE[0]]["sw"][0], FILLET
+    end = SITE["Boulevard"]["endX"]
+    x_ee = NODES["BVx" + ST["EE"]["id"]]["box"][0]
+    x_row = street_at(ST["EE"], 0)[2] + EDGE_SIDEWALK + EDGE_DEPTH
+    mid = (hg[0] + hy[2]) / 2            # the regions' seams: half way along the east leg,
+    mid_y = (bv[1] + he[1]) / 2          # and half way down the south leg
+
+    def row(region, r, **sides):
+        sw = dict(W=0, S=0, E=0, N=0)
+        streets = dict(w=None, s=None, e=None, n=None)
+        for side, sid in sides.items():
+            depth = (r[3] - r[1]) if side in "SN" else (r[2] - r[0])
+            sw[side], streets[side.lower()] = depth, sid
+        return (region, r, sw, streets)
+    return [
+        row("BVX_S", (x_ee, bv[1] - sb, hg[0] - F, bv[1]), N="BV"),
+        row("BVX_S", (hg[0] - F, bv[1] - F, hg[0], bv[1]), N="BV", E="HG"),
+        row("BVX_S", (hg[0] - w, mid_y, hg[0], bv[1] - F), E="HG"),
+        row("BVX_N", (x_row, bv[3], end, bv[3] + nb), S="BV"),
+        row("BVX_N", (bv[2], bv[1], end, bv[3]), W="BV"),
+        row("BVX_N", (hg[2] + F, bv[1] - sb, end, bv[1]), N="BV"),
+        row("BVX_N", (hg[2], bv[1] - F, hg[2] + F, bv[1]), N="BV", W="HG"),
+        row("BVX_N", (hg[2], mid_y, hg[2] + w, bv[1] - F), W="HG"),
+        row("HG_W", (hg[0] - w, he[1], hg[0], mid_y), E="HG"),
+        row("HG_W", (hg[0] - w, he[1] - w, hg[0], he[1])),
+        row("HG_W", (hg[0], he[1] - w, mid, he[1]), N="HE"),
+        row("HE_S", (mid, he[1] - w, hy[2], he[1]), N="HE"),
+        row("HE_S", (hy[2], he[1] - w, hy[2] + w, he[1])),
+        row("HE_S", (hy[2], he[1], hy[2] + w, hy[3]), W="HY"),
+        row("HG_E", (hg[2], he[3] + F, hg[2] + w, mid_y), W="HG"),
+        row("HG_E", (hg[2], he[3], hg[2] + F, he[3] + F), W="HG", S="HE"),
+        row("HG_E", (hg[2] + F, he[3], mid, he[3] + w), S="HE"),
+        row("HE_N", (mid, he[3], hy[0] - F, he[3] + w), S="HE"),
+        row("HE_N", (hy[0] - F, he[3], hy[0], he[3] + F), S="HE", E="HY"),
+        row("HE_N", (hy[0] - w, he[3] + F, hy[0], hy[3]), E="HY"),
+    ]
+
+
+SITE_BLOCKS = [dict(id=region, rect=r, sw=sw, tower=None, density=None, site=True, **streets)
+               for region, r, sw, streets in site_walks()]
+BLOCKS += SITE_BLOCKS
+CORE_BLOCKS = [b for b in BLOCKS if not b.get("site")]
+
+
+def site_walk_rects():
+    """The Seoul site's walks (SITE_BLOCKS' rects), in order."""
+    return [b["rect"] for b in SITE_BLOCKS]
 
 # --- rect helpers -------------------------------------------------------------------
 def area(r):
@@ -2663,7 +2806,7 @@ def street_plan(g, bld):
     for key, ls in sorted(by_side.items()):
         for i, l in enumerate(sorted(ls, key=lambda q: (q[0], q[1]))):
             (lanterns if i % 2 == 0 else poles).append(l)
-    walks = [q for _, q in sidewalk_rects()] + list(edge_strips().values())
+    walks = [q for _, q in sidewalk_rects()] + list(edge_strips().values()) + site_walk_rects()
 
     def settled(rows, kind, keep=False):
         """rows moved clear of the walkers' lines (st_settle); a row that can't be is kept where it is when `keep`
@@ -2758,12 +2901,16 @@ def street_plan(g, bld):
 
     # benches, bins and bike racks in the wide sidewalks' bench and bin slots (every rack_step-th a rack); the
     # plazas' benches; bollards; planters; racks at the forecourts and the transit stop
+    # (the district's slots first, benches then bins, then the Seoul site's, so the district's turns stay as they are)
     benches, bins, racks = [], [], []
-    for i, b in enumerate(F["bench"] + F["bin"]):
+    on_site = [any(contains(r, b[0], b[1]) for r in site_walk_rects()) for b in F["bench"] + F["bin"]]
+    slots = [(b, i < len(F["bench"])) for i, b in enumerate(F["bench"] + F["bin"]) if not on_site[i]]
+    slots += [(b, i < len(F["bench"])) for i, b in enumerate(F["bench"] + F["bin"]) if on_site[i]]
+    for i, (b, is_bench) in enumerate(slots):
         if i % S["rack_step"] == S["rack_step"] - 1 and any(contains(w_, b[0], b[1]) for w_ in walks[:len(sidewalk_rects())]):
             racks.append(list(b))           # along the curb's furniture band, the bikes on the walk's side
             continue
-        (benches if i < len(F["bench"]) else bins).append(list(b))
+        (benches if is_bench else bins).append(list(b))
     racks += [[r[0], r[1], r[2], r[3]] for r in F["rack"]]
     # the doors' forecourt between the two maple troughs stays open (the axis and the wordmark inlay)
     benches = [b for b in benches if not (contains(STONE_N, b[0], b[1]) and abs(b[0] - LOBBY_AXIS) < gap)]
@@ -3040,8 +3187,11 @@ def medians():
     for c in LOOPS:
         for k in c["corners"]:
             if isinstance(k, tuple):
-                cuts.append((k[1] - UTURN_R - 6, k[1] + UTURN_R + 6))
+                cuts.append((k[1] - UTURN_GAP, k[1] + UTURN_GAP))
     r = street_at(s, 0)
+    if s.get("ends", NO_ENDS)[1] == DEAD_END:
+        # the median's nose stands a U-turn's gap short of the dead end, so a car can turn there
+        cuts.append((r[2] - 2 * UTURN_GAP, r[2]))
     segs = [(r[0], r[2])]
     for a, b in sorted(cuts):
         nxt = []
@@ -3058,8 +3208,9 @@ def medians():
 
 
 def sidewalk_rects():
+    """The district blocks' sidewalks (the site's walks are site_walk_rects)."""
     out = []
-    for b in BLOCKS:
+    for b in CORE_BLOCKS:
         x0, y0, x1, y1 = b["rect"]
         w = b["sw"]
         if w["S"]:
@@ -3073,14 +3224,23 @@ def sidewalk_rects():
     return out
 
 
+# The east edge row's lots are laid from the boulevard's south curb, as before the boulevard ran on east of
+# Saebyeok-gil (the row's own draws then stay as they were), and the lots on the boulevard's line (its roadway and
+# sidewalks: BV_CORRIDOR) are cut back to its north sidewalk's back or dropped (answer 17's cut). The east edge strip's
+# lamps keep that start's phase.
+EDGE_E_ROW_Y0 = curb("BV", -1)
+BV_CORRIDOR = (curb("BV", -1) - sidewalk("BV", -1), curb("BV", +1) + sidewalk("BV", +1))
+
+
 def edge_strips():
-    """The outer sides of the edge streets: sidewalk and frontage row rects."""
+    """The outer sides of the edge streets: sidewalk and frontage row rects (the east side from the boulevard's
+    north curb)."""
     we, ne, ee, se = (street_at(ST[k], 0) for k in ("WE", "NE", "EE", "SE"))
     sw = EDGE_SIDEWALK
     out = dict(
         W=(we[0] - sw, se[1], we[0], ne[3]),
         N=(we[0] - sw, ne[3], ee[2] + sw, ne[3] + sw),
-        E=(ee[2], street_at(ST["BV"], 0)[1], ee[2] + sw, ne[3]),
+        E=(ee[2], street_at(ST["BV"], 0)[3], ee[2] + sw, ne[3]),
         S=(we[0] - sw, se[1] - sw, se[2], se[1]),
     )
     return out
@@ -3245,6 +3405,8 @@ def walkways():
     street = [r for _, r, lv, _ in w if lv == "street"]
     for n, r in stair_courts(street):
         w.append(("stair court " + n, r, "street", "plaza"))
+    for i, b in enumerate(SITE_BLOCKS):      # last, so the district's own pieces keep their order
+        w.append((f"site walk {b['id']} {i}", b["rect"], "street", "sidewalk"))
     return w
 
 
@@ -3259,6 +3421,9 @@ def building_exclusions():
     return ex
 
 
+FILL_MIN_LEN = 16         # a lot is at least this long along its street
+
+
 def fill_strip(rng, strip, front, depth_cap, density, placed, ex, tag):
     """Split a strip into lots along its length; front = the side facing the street."""
     out = []
@@ -3266,7 +3431,7 @@ def fill_strip(rng, strip, front, depth_cap, density, placed, ex, tag):
         horizontal = front in ("N", "S")
         a0, a1 = (piece[0], piece[2]) if horizontal else (piece[1], piece[3])
         depth = (piece[3] - piece[1]) if horizontal else (piece[2] - piece[0])
-        if a1 - a0 < 16 or depth < 14:
+        if a1 - a0 < FILL_MIN_LEN or depth < 14:
             continue
         a = round(a0, 1)
         while a1 - a > 0.05:
@@ -3286,6 +3451,20 @@ def fill_strip(rng, strip, front, depth_cap, density, placed, ex, tag):
     return out
 
 
+def corridor_cut(lots):
+    """Edge lots clear of the boulevard's corridor (BV_CORRIDOR): a lot reaching into it from the north starts at its
+    north back; one inside it, or left shorter than a lot may be, goes."""
+    lo, hi = BV_CORRIDOR
+    out = []
+    for bd in lots:
+        r = bd["rect"]
+        if r[3] <= lo or r[1] >= hi:
+            out.append(bd)
+        elif r[3] - hi >= FILL_MIN_LEN:
+            out.append(dict(bd, rect=(r[0], hi, r[2], r[3])))
+    return out
+
+
 def lot_rng(*key):
     """Each strip of lots draws from its own stream, seeded by the plan's seed and the strip's name, so a change
     to one strip (a deck, a stair or an alley moving) leaves every other strip's lots as they were."""
@@ -3295,7 +3474,7 @@ def lot_rng(*key):
 def buildings():
     placed = []
     ex = building_exclusions()
-    for b in BLOCKS:
+    for b in CORE_BLOCKS:
         x0, y0, x1, y1 = b["rect"]
         w = b["sw"]
         ix0, iy0, ix1, iy1 = x0 + w["W"], y0 + w["S"], x1 - w["E"], y1 - w["N"]
@@ -3323,7 +3502,7 @@ def buildings():
                                          [e for e in ex if e != ar], b["id"])
     # block interiors: back buildings behind the rows, with SERVICE_LANE gaps (not shopfronts)
     if INTERIOR_FILL and not TRIM_BACK:
-        for b in BLOCKS:
+        for b in CORE_BLOCKS:
             x0, y0, x1, y1 = b["rect"]
             w = b["sw"]
             inner = (x0 + w["W"], y0 + w["S"], x1 - w["E"], y1 - w["N"])
@@ -3349,10 +3528,11 @@ def buildings():
     es = edge_strips()
     rows = dict(W=((es["W"][0] - EDGE_DEPTH, es["W"][1], es["W"][0], es["W"][3]), "E"),
                 N=((es["N"][0], es["N"][3], es["N"][2], es["N"][3] + EDGE_DEPTH), "S"),
-                E=((es["E"][2], es["E"][1], es["E"][2] + EDGE_DEPTH, es["E"][3]), "W"),
+                E=((es["E"][2], EDGE_E_ROW_Y0, es["E"][2] + EDGE_DEPTH, es["E"][3]), "W"),
                 S=((es["S"][0], es["S"][1] - EDGE_DEPTH, es["S"][2], es["S"][1]), "N"))
     for k, (r, front) in ([] if TRIM_BACK else rows.items()):
-        placed += fill_strip(lot_rng("edge", k), r, front, EDGE_DEPTH, "edge", placed, [grow(t, SETBACK) for t in tower_rects().values()], "edge")
+        lots = fill_strip(lot_rng("edge", k), r, front, EDGE_DEPTH, "edge", placed, [grow(t, SETBACK) for t in tower_rects().values()], "edge")
+        placed += corridor_cut(lots) if k == "E" else lots
     # the sunken market's units
     for i, r in enumerate(MARKET_UNITS):
         placed.append(dict(rect=r, front="E" if r[0] < 150 else "W", storeys=1, tag="market",
@@ -3398,21 +3578,8 @@ def furniture():
     avoid = [grow(r, 4) for nd in NODES.values() if nd["signal"] for _, r, _ in crosswalks(nd)]
     avoid += [grow(SHELTER, 4)] + [grow(st[1], 2) for st in STAIRS]
     avoid += [grow(r, 6) for _, r in forecourts()] + [grow(FORECOURT, -1)]
-    for b in BLOCKS:
-        x0, y0, x1, y1 = b["rect"]
-        for side, w in b["sw"].items():
-            if w < 12:
-                continue
-            if side in ("S", "N"):
-                y = y0 + 3 if side == "S" else y1 - 3
-                pts = [(x, y) for x in frange(x0 + 14, x1 - 14, FURNITURE_STEP["tree"])]
-            else:
-                x = x0 + 3 if side == "W" else x1 - 3
-                pts = [(x, y) for y in frange(y0 + 14, y1 - 14, FURNITURE_STEP["tree"])]
-            for i, (x, y) in enumerate(pts):
-                if any(contains(a, x, y) for a in avoid):
-                    continue
-                out.append(("tree" if i % 3 else "lamp", (round(x, 1), round(y, 1))))
+    for b in CORE_BLOCKS:
+        out += kerb_trees(b, avoid)
     for x in frange(-25, 35, 12):
         out.append(("tree", (x, -134)))
         out.append(("tree", (x, -48)))
@@ -3428,6 +3595,28 @@ def furniture():
         x0, y0, x1, y1 = nd["box"]
         for cx, cy in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
             out.append(("bollard", (cx, cy)))
+    for b in SITE_BLOCKS:      # last, so the district's own points keep their order
+        out += kerb_trees(b, avoid)
+    return out
+
+
+def kerb_trees(b, avoid):
+    """A block's trees and lamps along its wider sidewalks' curbs (every third slot a lamp), clear of avoid."""
+    out = []
+    x0, y0, x1, y1 = b["rect"]
+    for side, w in b["sw"].items():
+        if w < 12:
+            continue
+        if side in ("S", "N"):
+            y = y0 + 3 if side == "S" else y1 - 3
+            pts = [(x, y) for x in frange(x0 + 14, x1 - 14, FURNITURE_STEP["tree"])]
+        else:
+            x = x0 + 3 if side == "W" else x1 - 3
+            pts = [(x, y) for y in frange(y0 + 14, y1 - 14, FURNITURE_STEP["tree"])]
+        for i, (x, y) in enumerate(pts):
+            if any(contains(a, x, y) for a in avoid):
+                continue
+            out.append(("tree" if i % 3 else "lamp", (round(x, 1), round(y, 1))))
     return out
 
 
@@ -4728,18 +4917,38 @@ def g_pavilions():
 
 
 def g_district_bounds():
-    rs = [b["rect"] for b in BLOCKS] + list(edge_strips().values()) + list(roadways().values())
+    """The district's own extent (its blocks, edge strips and core roadways, without the Seoul site's extension,
+    service road and walks), grown by an edge row."""
+    rs = [b["rect"] for b in CORE_BLOCKS] + list(edge_strips().values())
+    rs += [r for r in (core_roadway(s) for s in STREETS) if r is not None]
     r = (min(q[0] for q in rs), min(q[1] for q in rs), max(q[2] for q in rs), max(q[3] for q in rs))
     return grow(r, EDGE_DEPTH)
 
 
+def g_plate_tiles():
+    """The ground's tiling: the district's bounds grown to the haze, in plates no larger than a part may be."""
+    return g_split_long(grow(g_district_bounds(), G["reach"]), G["max_part"])
+
+
+def rect_of(d):
+    return (d["x0"], d["y0"], d["x1"], d["y1"])
+
+
+def site_plate_cuts():
+    """The Seoul site's openings in the ground plates: its cut under the stadium and its sections' openings."""
+    return [rect_of(d) for d in SITE["PlateCuts"] + SITE["PlateOpenings"]]
+
+
+def g_plate_cuts():
+    """What the ground plates leave open: the pit, the moon pool's basin and the Seoul site's (site_plate_cuts)."""
+    return [PIT, POOL] + site_plate_cuts()
+
+
 def g_ground_plates():
-    """The ground under the asphalt: the district's bounds grown to the haze, in plates no larger
-    than a part may be, with the pit and the moon pool's basin cut out."""
-    big = grow(g_district_bounds(), G["reach"])
+    """The ground under the asphalt: the plate tiles (g_plate_tiles) with g_plate_cuts cut out."""
     out = []
-    for r in g_split_long(big, G["max_part"]):
-        cuts = [q for q in (PIT, POOL) if overlaps(r, q)]
+    for r in g_plate_tiles():
+        cuts = [q for q in g_plate_cuts() if overlaps(r, q)]
         out += subtract(r, cuts) if cuts else [r]
     return out
 
@@ -4955,7 +5164,7 @@ def g_regions():
     curb_edge = g_road_edge(roads)
     zones = g_zones()
     out = {}
-    for b in BLOCKS:
+    for b in CORE_BLOCKS:
         out["Block_" + b["id"]] = g_slab_region([b["rect"]], curb_edge, zones, [SUNKEN, POOL])
     rows = g_edge_rows()
     frame = g_slab_region([r for rs in rows.values() for r in rs], curb_edge)
@@ -4991,6 +5200,12 @@ def g_regions():
         out.setdefault("Street_BV", dict(slabs=[], fills=[], curbs=[], aprons=[]))
         for k in ("slabs", "fills", "curbs", "aprons"):
             out["Street_BV"][k] += reg[k]
+    # the Seoul site's walks: one region of their rects each (SITE_BLOCKS)
+    site = {}
+    for b in SITE_BLOCKS:
+        site.setdefault(b["id"], []).append(b["rect"])
+    for region, rects in site.items():
+        out["Block_" + region] = g_slab_region(rects, curb_edge)
     return out
 
 
@@ -5000,7 +5215,9 @@ def g_depth(x, y):
     outside every slab). In a fillet's corner square the face is the arc FILLET_CORE about the
     fillet's centre; elsewhere the slab's edge."""
     best = -math.inf
-    for b in BLOCKS:
+    for b in SITE_BLOCKS:
+        best = max(best, g_curbed_depth(b["rect"], x, y))
+    for b in CORE_BLOCKS:
         r = b["rect"]
         if not contains(r, x, y):
             continue
@@ -5016,7 +5233,35 @@ def g_depth(x, y):
         for r in rs:
             if contains(r, x, y):
                 best = max(best, min(x - r[0], r[2] - x, y - r[1], r[3] - y))
+        u = (min(r[0] for r in rs), min(r[1] for r in rs), max(r[2] for r in rs), max(r[3] for r in rs))
+        if any(g_curbed_corner(u, cx, cy) for cx in (u[0], u[2]) for cy in (u[1], u[3])):
+            best = max(best, g_curbed_depth(u, x, y))     # the east side's fillet at the boulevard (its strip and
+                                                          # row side by side, one slab)
     return best
+
+
+def g_curbed_corner(r, cx, cy):
+    """A rect's corner is a built fillet: a node's corner whose two faces of r both meet a roadway."""
+    if not g_corner_kind(cx, cy):
+        return False
+    sx, sy = (1 if cx == r[2] else -1), (1 if cy == r[3] else -1)
+    roads = roadways().values()
+    side = (cx + sx * 0.5, cy - sy * FILLET / 2)       # just outside the x face, along it
+    end = (cx - sx * FILLET / 2, cy + sy * 0.5)        # just outside the y face, along it
+    return any(contains(q, *side) for q in roads) and any(contains(q, *end) for q in roads)
+
+
+def g_curbed_depth(r, x, y):
+    """How far (x, y) stands inside rect r's faces, its built fillets (g_curbed_corner) rounding them; -inf outside."""
+    if not contains(r, x, y):
+        return -math.inf
+    d = min(x - r[0], r[2] - x, y - r[1], r[3] - y)
+    for cx, sx in ((r[0], -1), (r[2], 1)):
+        for cy, sy in ((r[1], -1), (r[3], 1)):
+            ox, oy = cx - sx * FILLET, cy - sy * FILLET
+            if (x - ox) * sx >= 0 and (y - oy) * sy >= 0 and g_curbed_corner(r, cx, cy):
+                d = min(d, FILLET_CORE - math.hypot(x - ox, y - oy))
+    return d
 
 
 def g_node_zones(sid):
@@ -5029,6 +5274,14 @@ def g_node_zones(sid):
         b = nd["box"]
         lo, hi = (b[0], b[2]) if s["axis"] == "EW" else (b[1], b[3])
         out.append((lo - APPROACH, hi + APPROACH))
+    # a dead end: the lane lines stop an approach short of it, as at a node
+    r = street_at(s, 0)
+    lo, hi = (r[0], r[2]) if s["axis"] == "EW" else (r[1], r[3])
+    ends = s.get("ends", NO_ENDS)
+    if ends[0] == DEAD_END:
+        out.append((lo, lo + APPROACH))
+    if ends[1] == DEAD_END:
+        out.append((hi - APPROACH, hi))
     return out
 
 
@@ -5725,13 +5978,15 @@ def g_furniture(bld, esc, cols):
     for k, (x, y) in plan:
         if k == "tree":
             out["tree"].append([x, y])
-    # benches and bins in the wide sidewalks' lamp slots, facing the sidewalk (back to the road)
+    # benches and bins in the wide sidewalks' lamp slots, facing the sidewalk (back to the road); the Seoul site's
+    # after the district's own (below)
     i = 0
+    site_slots = [(k, p) for k, p in plan if k == "lamp" and any(contains(r, *p) for r in site_walk_rects())]
     for k, (x, y) in plan:
+        if k == "lamp" and (k, (x, y)) in site_slots:
+            continue
         if k == "lamp":
-            b = [q for q in BLOCKS if contains(q["rect"], x, y)][0]["rect"]
-            side = min((abs(x - b[0]), "W"), (abs(x - b[2]), "E"), (abs(y - b[1]), "S"), (abs(y - b[3]), "N"))[1]
-            face = dict(W=(1, 0), E=(-1, 0), S=(0, 1), N=(0, -1))[side]
+            face = slot_face(x, y)
             out["bench" if i % 2 == 0 else "bin"].append([x, y, face[0], face[1]])
             i += 1
         if k == "bench":
@@ -5740,36 +5995,23 @@ def g_furniture(bld, esc, cols):
     # lamps along every block side's furniture line, outside the fillets
     line = (G["curb_w"] + G["fz"]) / 2
     L = G["lamp"]
-    for b in BLOCKS:
-        x0, y0, x1, y1 = b["rect"]
-        for side, sw in b["sw"].items():
-            if not sw:
-                continue
-            wide = sw >= 12
-            step = 2 * FURNITURE_STEP["tree"] if wide else L["step"]
-            first = 14 + FURNITURE_STEP["tree"] / 2 if wide else FILLET + L["step"] / 2
-            if side in "SN":
-                a0, a1, fixed = x0, x1, (y0 + line if side == "S" else y1 - line)
-            else:
-                a0, a1, fixed = y0, y1, (x0 + line if side == "W" else x1 - line)
-            face = dict(S=(0, 1), N=(0, -1), W=(1, 0), E=(-1, 0))[side]
-            a = a0 + first
-            while a <= a1 - FILLET:
-                x, y = (a, fixed) if side in "SN" else (fixed, a)
-                if not any(contains(q, x, y) for q in avoid) and not any(math.dist((x, y), t) < 4 for t in out["tree"]):
-                    out["lamp"].append([round(x, 2), round(y, 2), face[0], face[1]])
-                a += step
+    for b in CORE_BLOCKS:
+        out["lamp"] += kerb_lamps(b, avoid, out["tree"])
     for side, r in edge_strips().items():
         horizontal = side in "NS"
         a0, a1 = (r[0], r[2]) if horizontal else (r[1], r[3])
         face = dict(N=(0, 1), S=(0, -1), W=(-1, 0), E=(1, 0))[side]     # the street side of an edge strip
         fixed = (r[1] + line if side == "N" else r[3] - line) if horizontal else (r[2] - line if side == "W" else r[0] + line)
-        a = a0 + L["edge_step"] / 2
+        a = (EDGE_E_ROW_Y0 if side == "E" else a0) + L["edge_step"] / 2   # the east row's phase (EDGE_E_ROW_Y0)
+        while a < a0:
+            a += L["edge_step"]
         while a <= a1:
             x, y = (a, fixed) if horizontal else (fixed, a)
             if not any(contains(q, x, y) for q in avoid):
                 out["lamp"].append([round(x, 2), round(y, 2), -face[0], -face[1]])
             a += L["edge_step"]
+    for b in SITE_BLOCKS:      # last, so the district's own lamps keep their order
+        out["lamp"] += kerb_lamps(b, avoid, out["tree"])
     # bollards: a pair at each crosswalk end, on the crosswalk's two edges, just behind the curb
     Bo = G["bollard"]
     for nd in NODES.values():
@@ -5811,6 +6053,43 @@ def g_furniture(bld, esc, cols):
             out["rack"].append([round(lx + dx * (off + Pl["l"]), 2), round(r[1] + Pl["w"], 2), 1, 0])
     out["rack"].append([SHELTER[0] - G["rack"]["l"], (SHELTER[1] + SHELTER[3]) / 2, 1, 0])
     out["bin"].append([SHELTER[2] + G["bin"]["w"] * 2, (SHELTER[1] + SHELTER[3]) / 2, 0, -1])
+    for _, (x, y) in site_slots:
+        face = slot_face(x, y)
+        out["bench" if i % 2 == 0 else "bin"].append([x, y, face[0], face[1]])
+        i += 1
+    return out
+
+
+def slot_face(x, y):
+    """A lamp slot's bench or bin faces into its block from the nearest side (its back to the road)."""
+    b = [q for q in BLOCKS if contains(q["rect"], x, y)][0]["rect"]
+    side = min((abs(x - b[0]), "W"), (abs(x - b[2]), "E"), (abs(y - b[1]), "S"), (abs(y - b[3]), "N"))[1]
+    return dict(W=(1, 0), E=(-1, 0), S=(0, 1), N=(0, -1))[side]
+
+
+def kerb_lamps(b, avoid, trees):
+    """A block's lamps along each sidewalk's furniture line, outside the fillets, clear of avoid and the trees."""
+    line = (G["curb_w"] + G["fz"]) / 2
+    L = G["lamp"]
+    out = []
+    x0, y0, x1, y1 = b["rect"]
+    for side, sw in b["sw"].items():
+        if not sw:
+            continue
+        wide = sw >= 12
+        step = 2 * FURNITURE_STEP["tree"] if wide else L["step"]
+        first = 14 + FURNITURE_STEP["tree"] / 2 if wide else FILLET + L["step"] / 2
+        if side in "SN":
+            a0, a1, fixed = x0, x1, (y0 + line if side == "S" else y1 - line)
+        else:
+            a0, a1, fixed = y0, y1, (x0 + line if side == "W" else x1 - line)
+        face = dict(S=(0, 1), N=(0, -1), W=(1, 0), E=(-1, 0))[side]
+        a = a0 + first
+        while a <= a1 - FILLET:
+            x, y = (a, fixed) if side in "SN" else (fixed, a)
+            if not any(contains(q, x, y) for q in avoid) and not any(math.dist((x, y), t) < 4 for t in trees):
+                out.append([round(x, 2), round(y, 2), face[0], face[1]])
+            a += step
     return out
 
 
@@ -5825,6 +6104,9 @@ def g_all(bld):
         arrows = g_arrow_legs()
         nodes = {}
         for nd in NODES.values():
+            if not nd["signal"]:      # the service road's bends: no stop lines, crossings or signals
+                nodes[nd["id"]] = dict(stops=[], zebras=[], poles=[], cabinet=None, missing=[])
+                continue
             sig = g_signals(nd, arrows)
             nodes[nd["id"]] = dict(stops=g_stop_lines(nd), zebras=g_zebras(nd), **sig)
         _GROUND.update(regions=g_regions(), lines=g_markings(), nodes=nodes, esc=esc, deck=deck,
@@ -6038,6 +6320,7 @@ def estimate(bld):
         roads += c["edge_line_per_80"][0] * 3 * length / 80
     roads += sum(c["sidewalk_per_40"][0] * max(r[2] - r[0], r[3] - r[1]) / 40 for _, r in sidewalk_rects())
     roads += sum(c["sidewalk_per_40"][0] * max(r[2] - r[0], r[3] - r[1]) / 40 for r in edge_strips().values())
+    roads += sum(c["sidewalk_per_40"][0] * max(r[2] - r[0], r[3] - r[1]) / 40 for r in site_walk_rects())
     roads += sum(c["median_per_24"][0] * (r[2] - r[0]) / 24 for r in medians())
     for nd in NODES.values():
         roads += c["fillet"][0] * 4
@@ -6091,7 +6374,8 @@ def estimate(bld):
 # drawing
 # ======================================================================================
 SC = 1.0                       # px per stud
-VIEW = (-500, -800, 1060, 900)  # plan window x0, y0, x1, y1
+VIEW = (-500, -840, 2140, 900)  # plan window x0, y0, x1, y1: the district, the boulevard's extension and the
+                                # service road to the loading yard
 MARG_TOP, MARG_RIGHT = 90, 380
 WIDTH = int((VIEW[2] - VIEW[0]) * SC) + MARG_RIGHT
 HEIGHT = int((VIEW[3] - VIEW[1]) * SC) + MARG_TOP + 20
@@ -6148,6 +6432,8 @@ def svg(bld, furn, pieces, seen):
     for _, r in sidewalk_rects():
         o.append(R(r, fill="#cfc8bb"))
     for r in edge_strips().values():
+        o.append(R(r, fill="#cfc8bb"))
+    for r in site_walk_rects():
         o.append(R(r, fill="#cfc8bb"))
     # lane lines (dashed between same-direction lanes, solid centre)
     for s in STREETS:
@@ -6274,9 +6560,14 @@ def svg(bld, furn, pieces, seen):
             x, y = s["c"], (r[1] + r[3]) / 2 + (60 if s["id"] == "AV" else 0)
             o.append(f'<text x="{X(x) + 4:.1f}" y="{Y(y):.1f}" font-size="11" fill="#fff" font-weight="bold" '
                      f'text-anchor="middle" transform="rotate(-90 {X(x) + 4:.1f} {Y(y):.1f})">{lab}</text>')
-    for b in BLOCKS:
+    for b in CORE_BLOCKS:
         x0, y0, x1, y1 = b["rect"]
         o.append(T(x0 + 6, y1 - 12, "block " + b["id"], size=10, fill="#6a6050", text_anchor="start", font_style="italic"))
+    for c in site_plate_cuts():
+        o.append(R(c, fill="none", stroke="#8a5a00", stroke_width=1.2, stroke_dasharray="8 4"))
+    yd = rect_of(SITE["Yard"])
+    o.append(R(yd, fill="none", stroke="#2e4053", stroke_width=1.2, stroke_dasharray="4 3"))
+    o.append(T((yd[0] + yd[2]) / 2, yd[3] + 4, "loading yard (Seoul site)", size=10, fill="#2e4053"))
     o.append(T((SUNKEN[0] + SUNKEN[2]) / 2, -125, f"sunken market {SUNKEN_Z}", size=10, fill="#fff", font_weight="bold"))
     o.append(T((POOL[0] + POOL[2]) / 2, -92, "pool", size=9, fill="#fff"))
     # title, legend, scale
@@ -6376,7 +6667,8 @@ def export_luau(path_out, bld, furn):
         NODES=nodes,
         SIGNALS=dict(cycle=CYCLE, reaction=REACTION, phases=[dict(name=n, green=g, amber=a, allred=r) for n, g, a, r in PHASES]),
         BLOCKS=[dict(id=b["id"], rect=rr(b["rect"]), sidewalks=b["sw"]) for b in BLOCKS],
-        SIDEWALKS=[rr(r) for _, r in sidewalk_rects()] + [rr(r) for r in edge_strips().values()],
+        SIDEWALKS=[rr(r) for _, r in sidewalk_rects()] + [rr(r) for r in edge_strips().values()]
+        + [rr(r) for r in site_walk_rects()],
         PLAZAS=dict(stone=rr(STONE_N), forecourt=rr(FORECOURT), south=rr(PLAZA_S), east=rr(PLAZA_E),
                     pool=rr(POOL), pocket_park=rr(POCKET_PARK),
                     lobby_hall=rr(LOBBY_HALL), lobby_doors=list(LOBBY_DOORS), lobby_h=LOBBY_H,
@@ -6417,7 +6709,7 @@ def export_luau(path_out, bld, furn):
     )
     lines = ["-- Generated by studio/context/district_plan.py (the source of truth for the ground",
              "-- district; it prints the checks and draws the plan). Do not edit; change the script",
-             "-- and re-export. Units: studs. Plan frame: x east, y north; heights above the street",
+             "-- and re-export (laid out by StyLua). Units: studs. Plan frame: x east, y north; heights above the street",
              "-- (world Y = GROUND_Z + z, world X = x, world Z = -y).",
              "-- Car model (t = workspace:GetServerTimeNow()): a car's front is at s = S(t - delay) - back.",
              "-- S(u): tau = u - start, k = floor(tau / period), tau -= k * period; take the profile row",
@@ -6432,8 +6724,59 @@ def export_luau(path_out, bld, furn):
              "return {"]
     lines += [f"\t{k} = {lua(v)}," for k, v in data.items()]
     lines.append("}")
-    Path(path_out).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    Path(path_out).write_text(stylua("\n".join(lines) + "\n", Path(path_out)), encoding="utf-8")
     return Path(path_out).stat().st_size
+
+
+STYLUA = "stylua"
+STYLUA_CONFIG = HERE.parent.parent / "stylua.toml"
+
+
+STYLUA_PASSES = 3   # StyLua settles the export's nested tables in two passes; one more proves it settled
+
+
+def stylua(text, path):
+    """text laid out by StyLua with the repo's config (the code-quality gate's check), as seoul_plan.py's exports,
+    pass after pass until it stops changing (an error if it hasn't within STYLUA_PASSES)."""
+    for _ in range(STYLUA_PASSES):
+        try:
+            done = subprocess.run([STYLUA, "--config-path", str(STYLUA_CONFIG), "--stdin-filepath", str(path), "-"],
+                                  input=text, capture_output=True, text=True, check=False)
+        except FileNotFoundError:
+            raise RuntimeError(f"district_plan: {STYLUA} isn't on PATH (the code-quality gate needs it too)") from None
+        if done.returncode != 0:
+            raise RuntimeError(f"district_plan: {STYLUA} failed on {path.name}: {done.stderr.strip()}")
+        if done.stdout == text:
+            return text
+        text = done.stdout
+    raise RuntimeError(f"district_plan: {STYLUA} still changes {path.name} after {STYLUA_PASSES} passes")
+
+
+# ---- brief 42: the roadways stay clear (the Seoul site's streets and walks among the district's) ----
+def check_roadways(bld):
+    """Nothing built or walked on stands on a roadway: no lot, building, sidewalk, edge strip or edge row, and no
+    Seoul site walk overlaps any street's roadway (its medians are the roadway's own). No roadway or site walk comes
+    within SETBACK of a tower's slot (the context towers' and Dalbit's), and no sidewalk stands on one."""
+    print("\nI. the roadways (brief 42: the boulevard's extension and the service road among the district's streets)")
+    roads = roadways()
+    pieces = [(f"{b['tag']} lot {b['rect']}", b["rect"]) for b in bld]
+    pieces += [("sidewalk " + n, r) for n, r in sidewalk_rects()]
+    pieces += [(f"edge {k} {i}", r) for k, rs in g_edge_rows().items() for i, r in enumerate(rs)]
+    pieces += [(f"site walk {b['id']} {b['rect']}", b["rect"]) for b in SITE_BLOCKS]
+    bad = [(n, k) for n, r in pieces for k, q in roads.items() if overlaps(r, q)]
+    for n, k in bad[:6]:
+        print(f"    on the roadway of {k}: {n}")
+    ok = report(not bad, f"{len(pieces)} lots, sidewalks, edge rows and site walks off all {len(roads)} roadways")
+    slots = {n: grow(r, SETBACK) for n, r in tower_rects().items()}
+    near = [(k, n) for k, q in roads.items() for n, s in slots.items() if overlaps(q, s)]
+    near += [(f"site walk {b['id']}", n) for b in SITE_BLOCKS for n, s in slots.items() if overlaps(b["rect"], s)]
+    near += [(f"sidewalk {k}", n) for k, r in sidewalk_rects() for n, s in tower_rects().items() if overlaps(r, s)]
+    for k, n in near[:6]:
+        print(f"    by tower {n}: {k}")
+    ok &= report(not near, f"every roadway and site walk at least {SETBACK} off each of {len(slots)} towers' slots, "
+                 "and no sidewalk on one")
+    return ok
+# ---- end brief 42 ----
 
 
 # ---- 5o place settings (b1): the fall height under the district ----
@@ -6475,6 +6818,7 @@ def main():
     ok &= check_boutique(bld)
     ok &= check_fall()
     ok &= check_street(bld)
+    ok &= check_roadways(bld)
     est = estimate(bld)
     nb = len([b for b in bld if b["tag"] != "edge"])
     ne = len([b for b in bld if b["tag"] == "edge"])
