@@ -1845,6 +1845,9 @@ local LED_WHITE = color(1, 1, 1)
 local BUILT_BLUE = ColorSequence.new(color(0.1, 0.25, 1))
 local BUILT_LENS = RIG_ATTRS.LensB
 
+-- the VIP inlay's tiles in a world with opts.room
+local ROOM_TILES = 3
+
 local function world(opts)
 	local w = { handlers = {}, deferred = {}, time = 0 }
 	local game = new("DataModel", "game")
@@ -1884,6 +1887,9 @@ local function world(opts)
 	for _, t in { ClubRave.bus.heads, ClubRave.bus.aim, ClubRave.bus.headWhite, ClubRave.bus.pars, ClubRave.bus.parWhite } do
 		table.clear(t)
 	end
+	-- the room's families (brief 41 item 20), nil: ClubRig's own
+	local bus0 = ClubRave.bus
+	bus0.strobe, bus0.wash, bus0.led, bus0.vip, bus0.haze = nil, nil, nil, nil, nil
 	-- with opts.conesOff, Kit's Cones.Enabled switch off
 	if opts.conesOff then
 		data[life].attrs[ClubRave.CONE_PREFIX .. "Enabled"] = false
@@ -2046,7 +2052,18 @@ local function world(opts)
 	local music = new("AudioPlayer", "Music", nil, { TimePosition = 0, PlaybackSpeed = 1 })
 	data[music].attrs.Track = opts.track
 	new("ObjectValue", "Music", cs, { Value = music })
-	new("ObjectValue", "Door", cs, { Value = nil })
+	-- with opts.room, the door's leak (its light) and the VIP inlay (ROOM_TILES tiles), which stream in (else absent)
+	local leak = nil
+	if opts.room then
+		leak = new("Part", "DoorLeak", rig, { Transparency = 0.85 })
+		new("SurfaceLight", "Light", leak, { Brightness = 0 })
+		local inlay = new("Model", "VipDance", rig)
+		for _ = 1, ROOM_TILES do
+			new("Part", "DanceTile", inlay, { Transparency = 0.85 })
+		end
+		new("ObjectValue", "VipDance", cs, { Value = inlay })
+	end
+	new("ObjectValue", "Door", cs, { Value = leak })
 	if opts.floods then
 		w.dj = new("SurfaceLight", "DjFront", new("Part", "Console", rig), { Brightness = 1, Color = LED_WHITE })
 		new("ObjectValue", "DjLight", cs, { Value = w.dj })
@@ -2707,10 +2724,17 @@ local function strobeLines(lines: { string }): { string }
 	end
 	return out
 end
+-- the door's leak and the VIP inlay's tiles (a world's opts.room)
+local LEAK_T = "^(%d+) %S+ " .. RIG_PATH .. "DoorLeak%.Transparency=(%S+)$"
+local TILE_T = "^(%d+) %S+ " .. RIG_PATH .. "VipDance%.DanceTile%.Transparency=(%S+)$"
+local function isAny(_: string): boolean
+	return true
+end
 -- the bus cleared, as RaveRigCones.off leaves it, so nothing a test scripted reaches the next
 local function clearBus()
 	local bus = ClubRave.bus
-	bus.active, bus.accel, bus.blend, bus.headDown = false, nil, nil, nil
+	bus.active, bus.accel, bus.blend, bus.headDown, bus.headBoost = false, nil, nil, nil, nil
+	bus.strobe, bus.wash, bus.led, bus.vip, bus.haze = nil, nil, nil, nil, nil
 	table.clear(bus.heads)
 	table.clear(bus.aim)
 	table.clear(bus.headWhite)
@@ -2734,7 +2758,7 @@ local function samePrev(kit, check: ((opts: any, lines: { string }, what: string
 	for _, reversed in { false, true } do
 		for _, run0 in PREV_RUNS do
 			local opts = table.clone(run0)
-			opts.heads, opts.kit = FLASH_HEADS, kit
+			opts.heads, opts.kit, opts.room = FLASH_HEADS, kit, true
 			local what = opts.track .. (opts.tempo and " tempo" or "") .. (opts.event and " event" or "")
 				.. (opts.calm and " calm" or "") .. (opts.cue and " " .. opts.cue or "") .. (reversed and " reversed" or "")
 			local now = writes(opts, { "ClubRig", "RaveRig" }, reversed)
@@ -2747,10 +2771,15 @@ local function samePrev(kit, check: ((opts: any, lines: { string }, what: string
 	end
 end
 
-test("headDown nil: today's ClubRig with RaveRig and heads writes exactly what PREV's does, Show.Heads off", function()
+test("headDown and the room's fields nil: today's ClubRig with RaveRig, heads, leak and inlay writes what PREV's does", function()
 	samePrev(withHeads(false), function(opts, lines, what)
 		truthy(#framesOf(lines, HEAD_COLOR, isWhite) > 0 or opts.calm, what .. ": the heads never flashed")
-		truthy(ClubRave.bus.headDown == nil, what .. ": headDown left on the bus with Show.Heads off")
+		local bus = ClubRave.bus
+		truthy(bus.headDown == nil, what .. ": headDown left on the bus with Show.Heads off")
+		truthy(bus.strobe == nil and bus.wash == nil and bus.led == nil and bus.vip == nil and bus.haze == nil,
+			what .. ": a room field on the bus")
+		-- the leak and the inlay are in the compare
+		truthy(#framesOf(lines, LEAK_T, isAny) > 0 and #framesOf(lines, TILE_T, isAny) > 0, what .. ": no leak or tile write")
 	end)
 end)
 
@@ -2901,6 +2930,263 @@ test("headDown on the bus: Show.Heads times it on the heads' own drop and beat f
 	end
 	-- the strobes keep the cue map's drops: PREV's ClubRig beside the same RaveRig writes them the same
 	sameLogs(strobeLines(lines), strobeLines((run1(prevSrc, true))), "the strobes beside PREV's")
+end)
+
+-- ---------------------------------------------------------------- the room's families on the bus (brief 41 item 20)
+-- ClubRig alone under RaveRig's ask (Rave_OwnAll, no beat flash), the leak and the inlay in the room, the bus scripted
+-- each frame as the headDown runs script it (every head at half level in the room's colour, ClubRig's own aims and
+-- cones), and set(bus, f), if given, adding the room's fields over [ROOM_ON, ROOM_OFF) (opts.window: {on, off}; the
+-- rest of opts the world's). The mock logs property and
+-- attribute writes only: the heads' CFrames (BulkMoveTo), Emit, Clear and the raycasts are not seen, and warn is silent.
+local ROOM_ON, ROOM_OFF = 8 * 60, 12 * 60 -- between the test map's drops (4 s and 22 s)
+local ROOM_FRAMES = ROOM_OFF + 2 * 60
+local function roomRun(src: string, set: ((bus: any, f: number) -> ())?, opts: { [string]: any }?): { string }
+	local o = { track = TRACK_HARD, heads = FLASH_HEADS, room = true }
+	local on, off = ROOM_ON, ROOM_OFF
+	for k, v in opts or {} do
+		if k == "window" then
+			on, off = v[1], v[2]
+		else
+			o[k] = v
+		end
+	end
+	local w = world(o)
+	data[w.rig].attrs[CLIENT.Rave_Own] = CLIENT.Rave_OwnAll
+	run(w, "ClubRig", src)
+	local bus = ClubRave.bus
+	log = {}
+	play(w, 0, ROOM_FRAMES, false, function(f)
+		clearBus()
+		bus.active, bus.shaft = true, 0
+		bus.speed, bus.open, bus.openRange = nil, nil, nil
+		for i in FLASH_HEADS do
+			bus.heads[i], bus.headWhite[i] = 0.5, false
+		end
+		if set ~= nil and f >= on and f < off then
+			set(bus, f)
+		end
+	end)
+	local out = log
+	log = nil
+	clearBus()
+	return out
+end
+-- by frame, the values a target's writes took in order (target: a pattern on the written "path.Property")
+local function valuesOf(lines: { string }, target: string): { [number]: { string } }
+	local out = {}
+	for _, line in lines do
+		local f, at, v = string.match(line, "^(%d+) %S+ ([^=]+)=(.*)$")
+		if f ~= nil and string.find(at, target) then
+			local k = assert(tonumber(f))
+			out[k] = out[k] or {}
+			table.insert(out[k], v)
+		end
+	end
+	return out
+end
+local RIG_AT = "^" .. RIG_PATH
+local DIM = RIG_ATTRS.Dim
+local FLASH_GAP = 1 / RIG_ATTRS.FlashMaxRate
+
+test("room fields: with none set (and every one set under reduce motion) ClubRig writes what PREV's does", function()
+	sameLogs(roomRun(rigSrc), roomRun(prevSrc), "the scripted cones, no room field, beside PREV's")
+	local ROLE, LED = ClubRave.bus.ROLE, ClubRave.bus.LED
+	local function all(bus)
+		bus.strobe = true
+		bus.wash = { from = ROLE.White, to = ROLE.Blue, mix = 0.5 }
+		bus.led = { [LED.Wall] = { 1, 1 }, [LED.Glass] = { 1, 1 }, [LED.Leak] = { 1 } }
+		bus.vip = { 1, 1, 1 }
+		bus.haze = { pit = 3, field = 1, patch = 1, mist = 0, role = ROLE.White, burst = 1 }
+	end
+	-- reduce motion hands the room back: every field set, every write PREV's
+	sameLogs(roomRun(rigSrc, all, { calm = true }), roomRun(prevSrc, nil, { calm = true }), "reduce motion beside PREV's")
+end)
+
+test("room strobe: the strobes flash on the bus's strobe through ClubRig's FlashMaxRate gate; false holds a drop's", function()
+	local lines = roomRun(rigSrc, function(bus)
+		bus.strobe = true
+	end)
+	local lit, starts = {}, {}
+	for _, f in framesOf(lines, STROBE_LIT, isLit) do
+		lit[f] = true
+	end
+	for f in lit do
+		if not lit[f - 1] then
+			table.insert(starts, f)
+		end
+	end
+	table.sort(starts)
+	local inWindow = 0
+	for k, f in starts do
+		if f >= ROOM_ON and f < ROOM_OFF then
+			inWindow += 1
+		else
+			-- outside the window only the cue map's 4 s drop flashes them
+			truthy(f >= 4 * 60 and f < (4 + RIG_ATTRS.DropTime) * 60 + FLASH_FRAMES, "a strobe flash at frame " .. f)
+		end
+		if k > 1 then
+			truthy((f - starts[k - 1]) * DT >= FLASH_GAP - 1e-9, "two strobe flashes within a flash gap at frame " .. f)
+		end
+	end
+	-- held on, the gate lets one through each flash gap
+	local most = math.floor((ROOM_OFF - ROOM_ON) * DT / FLASH_GAP) + 1
+	truthy(inWindow >= most - 1 and inWindow <= most, "the strobe's flashes in the window: " .. inWindow .. " of " .. most)
+	-- false over the 4 s drop: the strobes stay dark through it, the heads still flash on it (their own path)
+	local over = { window = { 3 * 60, 6 * 60 } }
+	local held = roomRun(rigSrc, function(bus)
+		bus.strobe = false
+	end, over)
+	truthy(#framesOf(roomRun(rigSrc, nil, over), STROBE_LIT, isLit) > 0, "the drop never flashed the strobes")
+	truthy(#framesOf(held, STROBE_LIT, isLit) == 0, "a strobe flash with the bus's strobe false")
+	truthy(#framesOf(held, HEAD_COLOR, isWhite) > 0, "the heads lost the drop's flash")
+end)
+
+test("room wash: the heads, pars and the glowsticks' colour take the bus's roles' mix; Accent with none is ClubRig's", function()
+	local ROLE, MIX = ClubRave.bus.ROLE, 0.25
+	local lines = roomRun(rigSrc, function(bus)
+		bus.wash = { from = ROLE.White, to = ROLE.Blue, mix = MIX }
+	end)
+	local light = tostring(RIG_ATTRS.White:Lerp(RIG_ATTRS.WashB, MIX))
+	local lens = tostring(RIG_ATTRS.LensWhite:Lerp(RIG_ATTRS.LensB, MIX))
+	local targets = {
+		{ RIG_AT .. "Pars%.Par_1%.Lens%.SpotLight%.Color$", light },
+		{ RIG_AT .. "Pars%.Par_1%.Lens%.Color$", lens },
+		{ RIG_AT .. "Heads%.Head_1%.Pan%.Tilt%.Lens%.SpotLight%.Color$", light },
+		{ RIG_AT .. "Heads%.Head_1%.Pan%.Tilt%.Lens%.Color$", lens },
+	}
+	for _, q in targets do
+		local by = valuesOf(lines, q[1])
+		for f = ROOM_ON, ROOM_OFF - 1 do
+			truthy(by[f] ~= nil and by[f][1] == q[2], q[1] .. " at frame " .. f .. ": " .. tostring(by[f] and by[f][1]))
+		end
+		truthy(by[ROOM_OFF] ~= nil and by[ROOM_OFF][1] ~= q[2], q[1] .. ": the bus's wash after its window")
+	end
+	-- ClubRig publishes what it shows for the glowsticks (ClubLife's StickWashAttribute)
+	local stick = valuesOf(lines, "%.ClubLife@" .. Kit.ClubLife.StickWashAttribute .. "$")
+	truthy(stick[ROOM_ON] ~= nil and stick[ROOM_ON][1] == light, "the glowsticks' colour off the bus's wash")
+	-- Accent with no accent on the rig, or a role ClubRig has no colour for: its own wash
+	local own = roomRun(rigSrc)
+	sameLogs(roomRun(rigSrc, function(bus)
+		bus.wash = { from = ROLE.Accent, to = ROLE.White, mix = MIX }
+	end), own, "an Accent wash with no accent")
+	sameLogs(roomRun(rigSrc, function(bus)
+		bus.wash = { from = "NoSuchRole", to = ROLE.White, mix = MIX }
+	end), own, "an unknown role")
+	-- Wash to Wash is the wash as ClubRig shows it
+	sameLogs(roomRun(rigSrc, function(bus)
+		bus.wash = { from = ROLE.Wash, to = ROLE.Wash, mix = MIX }
+	end), own, "Wash to Wash")
+end)
+
+test("room led: the walls' panels, the glass's lines and the leak show the bus's levels by the LED rule; gaps own", function()
+	local LED = ClubRave.bus.LED
+	local WALL, GLASS, LEAK = 0.3, 0.7, 0.4
+	local levels = { [LED.Wall] = { WALL }, [LED.Glass] = { [2] = GLASS }, [LED.Leak] = { LEAK } }
+	local lines = roomRun(rigSrc, function(bus)
+		bus.led = levels
+	end)
+	local own = roomRun(rigSrc)
+	-- n writes a frame; want[k] the k-th's value, nil for ClubRig's own
+	local function check(target: string, n: number, want: { string? }, what: string)
+		local by, was = valuesOf(lines, target), valuesOf(own, target)
+		for f = ROOM_ON, ROOM_OFF - 1 do
+			truthy(by[f] ~= nil and #by[f] == n, what .. ": the writes at frame " .. f)
+			for k = 1, n do
+				-- a level the bus gives, else ClubRig's own write at that frame
+				local v = want[k] or was[f][k]
+				truthy(by[f][k] == v, what .. " " .. k .. " at frame " .. f .. ": " .. by[f][k] .. " vs " .. v)
+			end
+		end
+	end
+	-- the wall's panels in their order: Col 1 (panel (1 - 1) * Cols + 1), then Col 2 (none on the bus)
+	check(RIG_AT .. "LedWall%.Panel%.Transparency$", 2, { fmt(DIM * (1 - WALL)), nil }, "the wall's panels")
+	check(RIG_AT .. "LedWall%.LedBacking%.Light%.Brightness$", 1, { nil }, "the wall's backing light")
+	-- the glass's lines by Order: line 1 its own, line 2 the bus's
+	check(RIG_AT .. "GlassLines%.Line%.Transparency$", 2, { nil, fmt(DIM * (1 - GLASS)) }, "the glass's lines")
+	-- the leak and its light follow the bus's level
+	check(RIG_AT .. "DoorLeak%.Transparency$", 1, { fmt(DIM * (1 - LEAK)) }, "the leak")
+	check(RIG_AT .. "DoorLeak%.Light%.Brightness$", 1, { fmt(RIG_ATTRS.LeakBrightness * LEAK) }, "the leak's light")
+	-- no colour write on any of them
+	for _, line in lines do
+		truthy(not string.find(line, "LedWall%.[%w%.]*Color=") and not string.find(line, "GlassLines%.[%w%.]*Color=")
+			and not string.find(line, "DoorLeak%.[%w%.]*Color="), "a colour write: " .. line)
+	end
+end)
+
+test("room vip: the inlay's tiles take the bus's levels through its own FlashMaxRate gate; the rest their own", function()
+	-- tile 1 asked to flash full every other frame: full at most once a flash gap, held-back rises ramping
+	local lines = roomRun(rigSrc, function(bus, f)
+		bus.vip = { if f % 2 == 0 then 1 else 0 }
+	end)
+	local own = valuesOf(roomRun(rigSrc), RIG_AT .. "VipDance%.DanceTile%.Transparency$")
+	local by = valuesOf(lines, RIG_AT .. "VipDance%.DanceTile%.Transparency$")
+	local full, ramped, last = 0, 0, nil
+	local rampT = fmt(DIM * (1 - DT / FLASH_GAP))
+	for f = ROOM_ON, ROOM_OFF - 1 do
+		local v = by[f][1]
+		if v == fmt(0) then
+			full += 1
+			truthy(last == nil or (f - last) * DT >= FLASH_GAP - 1e-9, "two tile flashes within a flash gap at frame " .. f)
+			last = f
+		elseif v == rampT then
+			ramped += 1
+		else
+			truthy(v == fmt(DIM), "tile 1 at frame " .. f .. ": " .. v)
+		end
+		-- tiles 2 and 3 have no level on the bus: their own glow
+		truthy(by[f][2] == own[f][2] and by[f][3] == own[f][3], "an unset tile off its own glow at frame " .. f)
+	end
+	local most = math.floor((ROOM_OFF - ROOM_ON) * DT / FLASH_GAP) + 1
+	truthy(full >= most - 1 and full <= most, "tile 1's flashes: " .. full .. " of " .. most)
+	truthy(ramped > 0, "no held-back rise ramped")
+	-- after the window, every tile its own again
+	for f = ROOM_OFF, ROOM_FRAMES - 1 do
+		truthy(by[f][1] == own[f][1], "tile 1 off its own glow after the window at frame " .. f)
+	end
+	-- a steady level shows as the LED rule
+	local steady = valuesOf(roomRun(rigSrc, function(bus)
+		bus.vip = { 0.5, 0.5, 0.5 }
+	end), RIG_AT .. "VipDance%.DanceTile%.Transparency$")
+	for k = 1, ROOM_TILES do
+		truthy(steady[ROOM_ON + 30][k] == fmt(DIM * (1 - 0.5)), "a steady tile level " .. k)
+	end
+end)
+
+test("room haze: the pit, the field, the patches and the mist run at the bus's zones' rates in its role's colour", function()
+	local ROLE = ClubRave.bus.ROLE
+	local PIT, FIELD, MIST = 2, 0.5, 0.25
+	local lines = roomRun(rigSrc, function(bus)
+		bus.haze = { pit = PIT, field = FIELD, patch = 0, mist = MIST, role = ROLE.White, burst = 0 }
+	end)
+	-- the mock's pit emitter is built at Rate 4, its mist at 1
+	local PIT_BUILT, MIST_BUILT = 4, 1
+	local pit = valuesOf(lines, RIG_AT .. "Wash%.HazeWash%.Haze%.Rate$")
+	local color = valuesOf(lines, RIG_AT .. "Wash%.HazeWash%.Haze%.Color$")
+	local mist = valuesOf(lines, RIG_AT .. "Wash%.HazeWash%.Mist%.Rate$")
+	local fieldRates = valuesOf(lines, RIG_AT .. "Wash%.HazeField%.HazeField%.Rate$")
+	local patchRates = valuesOf(lines, RIG_AT .. "Wash%.HazePatch%.HazePatch%.Rate$")
+	for f = ROOM_ON, ROOM_OFF - 1 do
+		-- burst 0: no lift
+		near(tonumber(pit[f][1]), PIT_BUILT * PIT, "the pit's rate at frame " .. f)
+		local sum = 0
+		for _, v in fieldRates[f] do
+			sum += tonumber(v)
+		end
+		near(sum, PIT_BUILT * FIELD, "the field's rate at frame " .. f)
+		for _, v in patchRates[f] or {} do
+			near(tonumber(v), 0, "a patch's rate at frame " .. f)
+		end
+	end
+	truthy(color[ROOM_ON] ~= nil and color[ROOM_ON][1] == "CS" .. tostring(RIG_ATTRS.White), "the haze's role colour")
+	truthy(mist[ROOM_ON] ~= nil and tonumber(mist[ROOM_ON][1]) == MIST_BUILT * MIST, "the mist's rate")
+	-- after the window, ClubRig's own: the mist back to MistShare of its build rate
+	truthy(mist[ROOM_OFF] ~= nil and tonumber(mist[ROOM_OFF][1]) == MIST_BUILT * CLIENT.RaveHaze_MistShare,
+		"the mist's own rate after the window")
+	-- the burst's lift: full, the pit at 1 + HazeBurst of its rate
+	local lifted = valuesOf(roomRun(rigSrc, function(bus)
+		bus.haze = { pit = PIT, field = FIELD, patch = 0, mist = MIST, role = ROLE.White, burst = 1 }
+	end), RIG_AT .. "Wash%.HazeWash%.Haze%.Rate$")
+	near(tonumber(lifted[ROOM_ON][1]), PIT_BUILT * PIT * (1 + RIG_ATTRS.HazeBurst), "the burst's lift on the pit")
 end)
 
 test("cones: Mirror off (Kit's): every cone its own place, so a cone and its mirror flash apart", function()
