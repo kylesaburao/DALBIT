@@ -6,7 +6,9 @@
 --                               -- the bus, and with Kit.ClubLife.Show.Heads on (read once, here) the heads' show core
 --                               -- (RaveShow, built from EclipseManifest, Kit and Show/TrackData; a failed build warned
 --                               -- through warnOnce and left off) with every logged track's show compiled ahead of the
---                               -- frames, one a frame, off the frame handler
+--                               -- frames, one a frame, off the frame handler. Workspace's EclipseShowNames.Attr.NoData,
+--                               -- read once here, withholds one track key from Show/TrackData (EclipseShow.withhold,
+--                               -- warned), so a Play check runs it as a listed track with no data
 --   RaveRigCones.write(h, ctx, c, params, C, music, track)
 --                               -- this frame's cones on the bus, from ctx.state (below); the bus active
 --   RaveRigCones.off(h)         -- the bus cleared, so nothing carries over a hand-off
@@ -42,6 +44,8 @@ local ClubRave = require("./ClubRave")
 local RigCache = require("./RigCache")
 local ClubWarn = require("./ClubWarn")
 local RaveShow = require("./RaveShow")
+local EclipseShow = require("./EclipseShow")
+local EclipseShowNames = require("./EclipseShowNames")
 local RaveHeadCues = require("./RaveHeadCues")
 local RaveRigState = require("./RaveRigState")
 local Kit = require("../DalbitShared/Kit")
@@ -73,10 +77,16 @@ local RaveRigCones = {}
 local function startHeads(bus: ClubRave.Bus, warnOnce: RigCache.Warn, warnShow: ClubWarn.Warner): Show?
 	local Plan = require("../DalbitShared/Plan")
 	local EclipseManifest = require("./EclipseManifest")
+	-- a Play check's one track run as if it had no data (EclipseShowNames.Attr.NoData), warned when set
+	local tracks, withheld =
+		EclipseShow.withhold(require("./Show/TrackData"), workspace:GetAttribute(EclipseShowNames.Attr.NoData))
+	if withheld ~= nil then
+		warn(withheld)
+	end
 	local built = RaveShow.new({
 		manifest = EclipseManifest.build(Plan, Kit),
 		kit = Kit,
-		tracks = require("./Show/TrackData"),
+		tracks = tracks,
 		levels = function(n: number): (number?, boolean)
 			return bus.heads[n], bus.headWhite[n] == true
 		end,

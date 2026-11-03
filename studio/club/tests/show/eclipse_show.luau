@@ -6,8 +6,9 @@
 -- the analyses on the interim analysis instead (only then); the same intents at a song time whether reached in order
 -- or after a seek either way on each source (I05, I06); each track's source printed as a SOURCE line; every world aim
 -- point finite and within Throw (the core's
--- intents, and a sweep of poses on every head, so the check bites while the core gives no aim), a track with no cue
--- map calm (no aim or BASELINE's light only), a track with no tempo refused with one warning, a track before its length
+-- intents, and a sweep of poses on every head, so the check bites while the core gives no aim), a track with no
+-- data and no cue map on BASELINE's light only and a track with no data and no tempo on BASELINE at the nominal
+-- tempo, each warned once (the no-data case's own suite is eclipse_nodata.luau), a track before its length
 -- is known waiting with none, an unknown scene name refused, HAMMER's mirror plane along the pit's length, the scene
 -- set from Kit (every scene, each with a fit, the core playing them all), Kit's spec rows the catalogue's
 -- (fixtures/scenespecs) with the venue's knobs and HAMMER's plane, every track's Show built with every spec and its set
@@ -398,7 +399,8 @@ for _, key in tracks do
 		local adapter, warnings = adapterOf(Kit, nil, analyses)
 		eq(adapter:sourceOf(key), SOURCE.Interim, "adapter source")
 		checkSamples(adapter, key, STAND_IN_LENGTH)
-		eq(#warnings, 0, "warnings")
+		eq(#warnings, 1, "warnings")
+		assert(string.find(warnings[1], key, 1, true) ~= nil, "the no-data warning doesn't name the key")
 	end)
 
 	test(key .. ": the same song time gives the same intents in order and after a seek, on TrackData", function()
@@ -448,7 +450,7 @@ test("every head's world aim point at a sweep of poses is finite and exactly Thr
 	eq(stats.badAim, 0, "badAim")
 end)
 
-test("a track with no cue map stays calm: no aim, or BASELINE's light only", function()
+test("a track with no data and no cue map plays BASELINE's light only, warned once", function()
 	local key = tracks[1]
 	local adapter, warnings = adapterOf(kitWith(nil, {}, nil), lit, NO_TRACKS)
 	for _, t in SAMPLES do
@@ -462,18 +464,19 @@ test("a track with no cue map stays calm: no aim, or BASELINE's light only", fun
 			assert(calm, "head " .. i .. " at " .. t .. " is neither unaimed nor BASELINE's light")
 		end
 	end
-	eq(#warnings, 0, "warnings")
+	eq(#warnings, 1, "warnings")
 end)
 
-test("a track with no tempo is refused with one warning, every step", function()
+test("a track with no data and no tempo plays BASELINE on the nominal tempo, warned once", function()
 	local adapter, warnings = adapterOf(kitWith({}, nil, nil))
 	for _, t in SAMPLES do
 		local _, count, reason = adapter:step(NO_TEMPO_KEY, t, STAND_IN_LENGTH, comfort)
-		eq(count, 0, "count")
-		eq(reason, ShowNames.Reason.Unknown, "reason")
+		eq(count, #manifest.fixtures, "count")
+		eq(reason, nil, "reason")
+		local scene = adapter:sceneAt(NO_TEMPO_KEY, t)
+		assert(scene == nil or scene == ShowNames.SceneId.Baseline, "not BASELINE at " .. t)
 	end
 	eq(#warnings, 1, "warnings")
-	eq(adapter:sceneAt(NO_TEMPO_KEY, 1), nil, "scene")
 end)
 
 test("an interim track before its length is known waits with no warning, then compiles", function()
