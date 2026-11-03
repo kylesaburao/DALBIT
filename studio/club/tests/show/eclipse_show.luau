@@ -10,13 +10,14 @@
 -- map calm (no aim or BASELINE's light only), a track with no tempo refused with one warning, a track before its length
 -- is known waiting with none, an unknown scene name refused, HAMMER's mirror plane along the pit's length, the scene
 -- set from Kit (every scene, each with a fit, the core playing them all), Kit's spec rows the catalogue's
--- (fixtures/scenespecs) with the venue's knobs and HAMMER's plane, every track's Show built with every spec and its set
+-- (fixtures/scenespecs) with each row's knobs and family extras (ShowNames.Extra values), HAMMER's plane and Kit's
+-- transition window, every track's Show built with every spec and its set
 -- (hard for Kit.Sound.Party.Eclipse), and no new table per step after a track's first; and (items 14 to 16) every
 -- track's plan playing only the scenes the core can with no fallback (a SCENES line per track), its intents within the
--- manifest's limits and the same after a seek, HAMMER's pulses never closer than 1 / flashMaxRate at FLASH_MAX_RATE
--- and a stricter cap, under reduce motion HAMMER at its floor and every speed at most CalmShare, every forced scene on
--- a track's own show within the limits and the same after a seek, and a forced scene an interim track's show doesn't
--- list keeping the plan with one warning. Run from the repo root:
+-- manifest's limits and the same after a seek, HAMMER's pulses (inside its cue, before its exit window) never closer
+-- than 1 / flashMaxRate at FLASH_MAX_RATE and a stricter cap, under reduce motion HAMMER at its floor and every speed
+-- at most CalmShare, every forced scene on a track's own show within the limits and the same after a seek, and a
+-- forced scene an interim track's show doesn't list keeping the plan with one warning. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/eclipse_show.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
 -- Kit behind those stubs and gives back studio/build/Plan.luau. It prints one line per test and ends with the totals;
@@ -31,7 +32,6 @@ local ShowTypes = require("../../client/Show/ShowTypes")
 local ShowNames = require("../../client/Show/ShowNames")
 local TrackData = require("../../client/Show/TrackData")
 local BeatMap = require("../../client/Show/BeatMap")
-local Transitions = require("../../client/Show/Transitions")
 local Scenes = require("../../client/Show/Scenes")
 local SpecRows = require("./fixtures/scenespecs")
 local kitSrc, stubsHostSrc = ...
@@ -252,10 +252,15 @@ test("Kit's scene set is every ShowNames scene, each with a fit, and the core pl
 	end
 end)
 
-test("Kit's spec rows are the catalogue's (fixtures/scenespecs), with the venue's knobs and HAMMER's plane", function()
+test("Kit's spec rows are the catalogue's (fixtures/scenespecs), their knobs and extras, HAMMER's plane", function()
 	local cfg = EclipseShow.config(manifest, Kit, TrackData, tracks[1], nil, dark, function() end)
 	assert(cfg.ok, "config failed")
+	eq(cfg.value.transitionBeats, SHOW.TransitionBeats, "transitionBeats")
 	local h = cfg.value.hammer
+	local kitRows: { [string]: EclipseShow.SpecInput } = {}
+	for name, kitRow in SHOW.Specs do
+		kitRows[SCENE_BY_NAME[name]] = kitRow
+	end
 	local count = 0
 	for _ in SHOW.Specs do
 		count += 1
@@ -268,10 +273,26 @@ test("Kit's spec rows are the catalogue's (fixtures/scenespecs), with the venue'
 			eq((spec :: any)[field], (row :: any)[field], row.sceneId .. "." .. field)
 		end
 		eq(spec.zoneId, PIT.id, row.sceneId .. ".zoneId")
-		eq(spec.spreadShare, SHOW.SpecKnobs.SpreadShare, row.sceneId .. ".spreadShare")
-		eq(spec.groups, SHOW.SpecKnobs.Groups, row.sceneId .. ".groups")
-		eq(spec.pulseEvery, SHOW.Hammer.Every, row.sceneId .. ".pulseEvery")
-		eq(spec.pulseWidth, SHOW.Hammer.Width, row.sceneId .. ".pulseWidth")
+		local kitRow = kitRows[row.sceneId]
+		eq(spec.spreadShare, kitRow.SpreadShare, row.sceneId .. ".spreadShare")
+		eq(spec.groups, kitRow.Groups, row.sceneId .. ".groups")
+		eq(spec.pulseEvery, kitRow.PulseEvery, row.sceneId .. ".pulseEvery")
+		eq(spec.pulseWidth, kitRow.PulseWidth, row.sceneId .. ".pulseWidth")
+		local kitExtras, extras = kitRow.Extras, spec.extras
+		if kitExtras == nil then
+			eq(extras, nil, row.sceneId .. ": extras without Kit's")
+		else
+			assert(extras ~= nil, row.sceneId .. ": no extras")
+			local unmatched = 0
+			for name, x in kitExtras do
+				eq(extras[ShowNames.Extra[name]], x, row.sceneId .. ".extras " .. name)
+				unmatched += 1
+			end
+			for _ in extras do
+				unmatched -= 1
+			end
+			eq(unmatched, 0, row.sceneId .. ": extras Kit doesn't name")
+		end
 		local mirror = spec.mirror
 		if spec.grouping == ShowNames.Grouping.MirrorPairs then
 			assert(mirror ~= nil, row.sceneId .. ": no mirror plane")
@@ -592,8 +613,8 @@ local CUE_SHARES = { 0, 0.13, 0.5, 0.77, 0.99 }
 
 -- each cue of a track's planned score with its song-time span
 -- each cue of the track's score, t0 and t1 its start and end in seconds and exit the start of its exit window (the
--- boundary's transition window spans the outgoing cue's last beats, at most Transitions.DEFAULT_BEATS: ECLIPSE's
--- config gives no transitionBeats)
+-- boundary's transition window spans the outgoing cue's last beats, Kit's TransitionBeats clipped to half of either
+-- neighbouring cue as Transitions clips it; the last cue has none)
 local function cuesOf(
 	adapter: Adapter,
 	key: string
@@ -602,10 +623,18 @@ local function cuesOf(
 	assert(prepared.ok, key .. ": prepare failed")
 	local beats = BeatMap.fromAnalysis(TrackData[key])
 	assert(beats.ok, key .. ": no beat map")
+	local cues = prepared.value.score.cues
 	local out = {}
-	for _, cue in prepared.value.score.cues do
+	for k, cue in cues do
 		local t0, t1 = BeatMap.timeAt(beats.value, cue.startBeat), BeatMap.timeAt(beats.value, cue.endBeat)
-		local exit = BeatMap.timeAt(beats.value, math.max(cue.startBeat, cue.endBeat - Transitions.DEFAULT_BEATS))
+		local nextCue = cues[k + 1]
+		local window = 0
+		if nextCue ~= nil then
+			local halfOut = (cue.endBeat - cue.startBeat) / 2
+			local halfIn = (nextCue.endBeat - nextCue.startBeat) / 2
+			window = math.min(SHOW.TransitionBeats, halfOut, halfIn)
+		end
+		local exit = BeatMap.timeAt(beats.value, cue.endBeat - window)
 		assert(t0 ~= nil and t1 ~= nil and exit ~= nil, key .. ": a cue off the beat map")
 		table.insert(out, { cue = cue, t0 = t0, t1 = t1, exit = exit })
 	end
@@ -710,7 +739,9 @@ test("HAMMER's paired pulses never flash faster than FlashMaxRate, nor a stricte
 				sampled += 1
 				for _, rate in { Kit.Detail.FLASH_MAX_RATE, STRICT_RATE } do
 					local policy: ComfortPolicy = { flashMaxRate = rate, reduceMotion = false }
-					local onsets = pulseOnsets(adapter, key, c.t0, c.t1, policy)
+					-- before the exit window: inside it the next cue's light mixes in (Transitions) and its level
+					-- can cross the onset mark on a smooth ramp, which this threshold would misread as a pulse
+					local onsets = pulseOnsets(adapter, key, c.t0, c.exit, policy)
 					assert(#onsets > 1, key .. ": HAMMER pulses fewer than twice at " .. rate .. "/s")
 					for k = 2, #onsets do
 						local gap = onsets[k] - onsets[k - 1]

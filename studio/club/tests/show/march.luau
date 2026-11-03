@@ -6,7 +6,8 @@
 -- on the step's beat; the targets inside the spread, mirror partners reflected, a small set of poses and every step a
 -- real step; a move the caps can't fit downgraded to holding, never squeezed; any cue span (4 beats, the whole track);
 -- every Aim head aimed whatever the count; and through ShowCore on ECLIPSE, no head above floor while its joints move
--- and the alternating light unchanged between moves. Prints an INFO line with ECLIPSE's longest move in beats. Run
+-- and the alternating light unchanged between moves; and the shift share extra moving a lone head's poses by its
+-- share, out-of-range and foreign ones refused. Prints an INFO line with ECLIPSE's longest move in beats. Run
 -- from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/march.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
@@ -27,6 +28,7 @@ local CueFrame = require("../../client/Show/CueFrame")
 local Ctx = require("./scenectx")
 local Specs = require("./specs")
 local Rig = require("./rig")
+local SpecExtras = require("./fixtures/specextras")
 local kitSrc, stubsHostSrc = ...
 local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
 
@@ -63,6 +65,9 @@ local SHOW_BEATS = 2 * PHRASE
 local NO_LAYERS = table.freeze({})
 -- the compositor's accessibility ceiling the core passes
 local INTENSITY_MAX = 1
+-- a non-default pose shift: a tenth of the spread
+local SHAPED_SHIFT = 0.1
+local EXTRA = ShowNames.Extra
 
 local passed, failed = 0, {}
 
@@ -412,6 +417,39 @@ test(
 		end
 	end
 )
+
+test("the shift share extra sets how far each pose's centre shifts; out-of-range ones are refused", function()
+	local venue = Ctx.synthetic(1)
+	local scene: ShowTypes.SceneId = SCENE.Machine
+	local base = Specs.spec(scene, venue.zoneId, venue.mirror)
+	local shaped = SpecExtras.with(base, { [EXTRA.MarchShiftShare] = SHAPED_SHIFT })
+	eq(MechanicalMarchFamily.valid(shaped, venue.zones), true, "the shaped spec")
+	local ctx = Ctx.context(scene, shaped, venue.manifest, venue.map)
+	local cue = phrase("march-shift")
+	local c = MechanicalMarchFamily.prepare(ctx).compile(cue, 1)
+	local beats, times = steps(venue, cue)
+	local z, s = ctx.zone, base.spreadShare
+	local f = venue.manifest.fixtures[1]
+	for k, t in times do
+		local pan, tilt = c.aim(1, t, beats[k], 1)
+		assert(pan ~= nil and tilt ~= nil, "the lone head aims at step " .. k)
+		-- a lone head sits at the fan's centre (slot 0), so its target is the pose's shift alone
+		local p = Ctx.floorPoint(f, pan, tilt, z)
+		assert(p ~= nil, "the lone head's beam meets the floor at step " .. k)
+		local dx = math.abs(p.x - z.center.x) / (s * z.halfExtents.x)
+		local dz = math.abs(p.z - z.center.z) / (s * z.halfExtents.z)
+		assert(math.abs(math.max(dx, dz) - SHAPED_SHIFT) <= TOL, "shifted by the shaped share at step " .. k)
+		assert(math.min(dx, dz) <= TOL, "along one axis at step " .. k)
+	end
+	local refused: { { [string]: number } } = {
+		{ [EXTRA.MarchShiftShare] = 0 },
+		{ [EXTRA.MarchShiftShare] = 1 },
+		{ [EXTRA.SpiralRotation] = 1 },
+	}
+	for k, extras in refused do
+		eq(MechanicalMarchFamily.valid(SpecExtras.with(base, extras), venue.zones), false, "refused case " .. k)
+	end
+end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

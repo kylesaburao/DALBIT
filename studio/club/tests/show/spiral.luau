@@ -5,7 +5,9 @@
 -- against a finite difference, its rate scale; the spiral deterministic in any evaluation order, every frame within
 -- the caps times the speed share (or Downgraded), a slow rig downgraded and still within them, comfort only lowering,
 -- the radius falling monotonically from the spread to a floor above zero and holding it after the scene's duration,
--- the heads spaced round the circle by their slot, and every head aimed whatever their count. Run from the repo root:
+-- the heads spaced round the circle by their slot, every head aimed whatever their count, and the spiral's extras (a
+-- wider floor, a still ring, a tiny shrink budget downgraded) shaping it, out-of-range and foreign ones refused. Run
+-- from the repo root:
 --     luau studio/club/tests/show/spiral.luau
 -- It prints one line per test, each venue's sweep (its worst share and Downgraded frames: ECLIPSE's four inner heads
 -- sit near the floor ring, so its spiral turns slower, explicitly), and ends with the totals; it exits with an error
@@ -17,6 +19,7 @@ local PathRate = require("../../client/Show/PathRate")
 local RingPath = require("../../client/Show/RingPath")
 local Family = require("../../client/Show/ConvergingSpiralFamily")
 local RingScenes = require("./fixtures/ringscenes")
+local SpecExtras = require("./fixtures/specextras")
 local Rig = require("./rig")
 
 type Fixture = ShowTypes.Fixture
@@ -38,6 +41,10 @@ local SLOW_SHARE = 0.03
 -- the beats the property checks sample a cue at
 local STEP = 0.25
 local CUE_KEYS = { "spiral-a", "spiral-b", "spiral-c" }
+-- a non-default spiral: a wider floor, a still ring, and a shrink budget too small for the stock rig's shrink
+local SHAPED_FLOOR = 0.6
+local TINY_BUDGET = 1e-3
+local EXTRA = ShowNames.Extra
 
 local passed, failed = 0, {}
 
@@ -250,6 +257,41 @@ test("a fixture without Aim gets nil and MissingCapability", function()
 	local cue = phraseCue(CUE_KEYS[1])
 	local pan, tilt, _, reason = compiled(v, cue, 1).aim(2, 0, cue.startBeat, 1)
 	assert(pan == nil and tilt == nil and reason == REASON.MissingCapability, "MissingCapability")
+end)
+
+test("the spiral's extras set its floor, its turn and its shrink budget; out-of-range ones are refused", function()
+	local v = RingScenes.rig()
+	local base = specOf(v)
+	local shaped = SpecExtras.with(base, { [EXTRA.SpiralFloorShare] = SHAPED_FLOOR, [EXTRA.SpiralRotation] = 0 })
+	assert(Family.valid(shaped, v.zones), "the shaped spec is valid")
+	local cue = RingScenes.cue(SCENE, 0, 2 * base.durationBeats, CUE_KEYS[1])
+	local c = Family.prepare(RingScenes.context(v, SCENE, shaped)).compile(cue, 1)
+	for i = 1, #v.fixtures do
+		local first, angle = polarAt(v, c, i, 0)
+		near(first, base.spreadShare, "starts at the spread")
+		local last, lastAngle = polarAt(v, c, i, cue.endBeat)
+		near(last, base.spreadShare * SHAPED_FLOOR, "lands on the shaped floor")
+		near(math.abs((lastAngle - angle + 0.5) % 1 - 0.5), 0, "a still ring holds its angle")
+		local _, _, _, reason = c.aim(i, 0, cue.endBeat, 1)
+		assert(reason == nil, "the shaped spiral fits the stock rig")
+	end
+	local tight = SpecExtras.with(base, { [EXTRA.SpiralRadialBudget] = TINY_BUDGET })
+	local t = Family.prepare(RingScenes.context(v, SCENE, tight)).compile(cue, 1)
+	local start = polarAt(v, t, 1, 0)
+	assert(start < base.spreadShare - TOLERANCE, "a tiny budget shrinks the span")
+	local _, _, _, reason = t.aim(1, 0, 0, 1)
+	assert(reason == REASON.Downgraded, "and flags it Downgraded")
+	local refused: { { [string]: number } } = {
+		{ [EXTRA.SpiralFloorShare] = 0 },
+		{ [EXTRA.SpiralFloorShare] = 1 },
+		{ [EXTRA.SpiralRadialBudget] = 0 },
+		{ [EXTRA.SpiralRadialBudget] = 1 + SHAPED_FLOOR },
+		{ [EXTRA.SpiralRotation] = -1 },
+		{ [EXTRA.RadialRotation] = 1 },
+	}
+	for k, extras in refused do
+		assert(not Family.valid(SpecExtras.with(base, extras), v.zones), "refused case " .. k)
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
