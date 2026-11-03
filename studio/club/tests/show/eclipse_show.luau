@@ -31,6 +31,7 @@ local ShowTypes = require("../../client/Show/ShowTypes")
 local ShowNames = require("../../client/Show/ShowNames")
 local TrackData = require("../../client/Show/TrackData")
 local BeatMap = require("../../client/Show/BeatMap")
+local Transitions = require("../../client/Show/Transitions")
 local Scenes = require("../../client/Show/Scenes")
 local SpecRows = require("./fixtures/scenespecs")
 local kitSrc, stubsHostSrc = ...
@@ -590,7 +591,13 @@ local STRICT_RATE = 1
 local CUE_SHARES = { 0, 0.13, 0.5, 0.77, 0.99 }
 
 -- each cue of a track's planned score with its song-time span
-local function cuesOf(adapter: Adapter, key: string): { { cue: ShowTypes.ScoreCue, t0: number, t1: number } }
+-- each cue of the track's score, t0 and t1 its start and end in seconds and exit the start of its exit window (the
+-- boundary's transition window spans the outgoing cue's last beats, at most Transitions.DEFAULT_BEATS: ECLIPSE's
+-- config gives no transitionBeats)
+local function cuesOf(
+	adapter: Adapter,
+	key: string
+): { { cue: ShowTypes.ScoreCue, t0: number, t1: number, exit: number } }
 	local prepared = adapter:prepare(key)
 	assert(prepared.ok, key .. ": prepare failed")
 	local beats = BeatMap.fromAnalysis(TrackData[key])
@@ -598,8 +605,9 @@ local function cuesOf(adapter: Adapter, key: string): { { cue: ShowTypes.ScoreCu
 	local out = {}
 	for _, cue in prepared.value.score.cues do
 		local t0, t1 = BeatMap.timeAt(beats.value, cue.startBeat), BeatMap.timeAt(beats.value, cue.endBeat)
-		assert(t0 ~= nil and t1 ~= nil, key .. ": a cue off the beat map")
-		table.insert(out, { cue = cue, t0 = t0, t1 = t1 })
+		local exit = BeatMap.timeAt(beats.value, math.max(cue.startBeat, cue.endBeat - Transitions.DEFAULT_BEATS))
+		assert(t0 ~= nil and t1 ~= nil and exit ~= nil, key .. ": a cue off the beat map")
+		table.insert(out, { cue = cue, t0 = t0, t1 = t1, exit = exit })
 	end
 	return out
 end
@@ -730,7 +738,9 @@ test("reduce motion: HAMMER holds at its floor, ORBIT and every head move at Cal
 				for i = 1, count do
 					local speed = out[i].speed
 					assert(speed == nil or speed <= SHOW.CalmShare + TOL, what .. ": speed over CalmShare")
-					if c.cue.sceneId == SCENE.Hammer then
+					-- inside HAMMER's exit window the next cue's light mixes in (Transitions), so the floor is
+					-- checked before it
+					if c.cue.sceneId == SCENE.Hammer and t < c.exit then
 						assert(math.abs(out[i].intensity - SHOW.Hammer.Floor) <= TOL, what .. ": a pulse")
 					elseif c.cue.sceneId == SCENE.Orbit and speed ~= nil then
 						assert(math.abs(speed - SHOW.CalmShare) <= TOL, what .. ": ORBIT's speed")

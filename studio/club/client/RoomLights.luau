@@ -69,7 +69,7 @@ export type RoomRows = { laser: LaserRow, arch: ArchRow }
 export type Families = { Lasers: boolean, Loop: boolean }
 export type Ring = { id: string, oval: { number }, count: number, origin: number }
 export type Warn = (reason: string, detail: string?) -> ()
-export type Gates = { lasers: ((time: number) -> boolean)?, architecture: ArchFields.Gate? }
+export type Gates = { lasers: RoomTypes.FlashGate?, architecture: RoomTypes.FlashGate? }
 export type Deps = {
 	projectors: { Projector },
 	domains: { ArchDomain },
@@ -133,7 +133,7 @@ local function setOf(values: { string }): { [string]: boolean }
 	return table.freeze(set)
 end
 -- a scene's preset id by its ShowNames.SceneId field name (Show.Rooms' keys)
-local SCENE_ID: { [string]: string } = ShowNames.SceneId
+local SCENE_ID: { [string]: ShowNames.SceneId } = table.clone(ShowNames.SceneId)
 local L, R, F = RoomNames.LaserLook, RoomNames.Relationship, RoomNames.ArchField
 local LOOKS = setOf({
 	L.NegativeSpace,

@@ -24,8 +24,9 @@ type Input = RoomLights.Input
 
 local S = Kit.ClubLife.Show
 -- a scene's ShowNames.SceneId field name by its preset id (Kit's Show.Rooms keys by field name)
+local SCENE_IDS: { [string]: ShowNames.SceneId } = table.clone(ShowNames.SceneId)
 local NAME_OF: { [string]: string } = {}
-for name, id in ShowNames.SceneId do
+for name, id in SCENE_IDS do
 	NAME_OF[id] = name
 end
 local D = Kit.Detail
@@ -341,7 +342,7 @@ test(
 				asked.lasers += 1
 				return false
 			end,
-			architecture = function(_time: number, _beat: number): boolean
+			architecture = function(_time: number): boolean
 				asked.architecture += 1
 				return false
 			end,
