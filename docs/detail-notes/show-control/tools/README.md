@@ -65,6 +65,39 @@ generated, never hand-edited, and two runs write byte-identical files. Run from 
     python3 -I docs/detail-notes/show-control/tools/scene_specs.py
     stylua --check studio/club/tests/show/fixtures/scenespecs.luau
 
+## goldens_room.py (b3's)
+
+Writes the room primitives' golden vectors into `studio/club/tests/show/fixtures/roommath.luau`, from the archive's
+Python reference:
+- patterns: `ring_distance`, `halo_lobe` and `laser_fan`;
+- atmosphere: `density_at`, `preparation_source`, `optical_visibility` and `particle_position`;
+- budget: `flash_schedule`.
+
+It writes every error case the reference raises on. Copy the archive's `reference/` folder to a scratch folder
+first, then run from the repo root:
+
+    python3 -I docs/detail-notes/show-control/tools/goldens_room.py <scratch>/reference
+
+Two runs are byte-identical. It copies goldens.py's emitter rather than loading it, since loading goldens.py runs it.
+`studio/club/tests/show/roommath.luau` replays every row within 1e-9.
+
+## room_specs.py (b3's)
+
+Writes each scene's room row into `studio/club/tests/show/fixtures/roomspecs.luau`, in `RoomTypes.RoomRow`'s shape:
+the lasers, the architecture, the atmosphere and the jets, confetti and sparks permissions. It reads
+`archive/examples/presets.json` in place as data. Run from the repo root with no arguments:
+
+    python3 -I docs/detail-notes/show-control/tools/room_specs.py
+
+It stops on:
+- a missing or non-finite value;
+- a name outside the RoomNames unions (parsed from `RoomNames.luau`);
+- a scene that is only in one of presets.json and the catalogue prose (`archive/docs/12-presets-and-configuration.md`);
+- any disagreement between the two on a room field.
+
+BASELINE has no row. `studio/club/tests/show/roomspecs.luau` checks the fixture against RoomNames and
+`ShowNames.SceneId`.
+
 ## The scene families (SceneSpec and PatternFamily)
 
 A scene's heads row is a `ShowTypes.SceneSpec`; `ShowConfig.specs` gives one per scene, and a listed scene with a spec

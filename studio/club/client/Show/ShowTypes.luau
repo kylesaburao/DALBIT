@@ -171,10 +171,14 @@ export type ScoreCue = {
 	variationKey: string,
 }
 
+-- why a cue (cueId) or, with cueId nil, the whole score plays other than its rule asks
+export type ScoreNote = { cueId: string?, reason: Reason }
+
 -- a track's show score, fixed per track (I05) and identified by the analysis, venue, preset and compiler versions
 -- plus the seed (I09). Its cues cover the track's beats from the first knot to the last, in order, with no gap or
 -- overlap (ScenePlan.compile). fallback is nil for a planned score; set, every cue is BASELINE because the plan failed
--- for that reason (A18: the fallback terminates).
+-- for that reason (A18: the fallback terminates). notes says where a planned score plays other than the scene rule
+-- asks (SceneRules): a note per such cue, and one with cueId nil for the whole score; nil or empty when none.
 export type ShowScore = {
 	trackKey: string,
 	seed: number,
@@ -184,6 +188,7 @@ export type ShowScore = {
 	compilerVersion: number,
 	cues: { ScoreCue },
 	fallback: Reason?,
+	notes: { ScoreNote }?,
 }
 
 -- the authoritative transport: song time = songAnchor + (serverTime - serverAnchor) * rate, or songAnchor while
@@ -298,7 +303,8 @@ export type SceneFit = { energy: number, fluidity: number, rare: boolean }
 
 -- the per-phrase planner's policy (the archive's planner.py plan_scenes): at most rareBudget rare scenes per track, no
 -- scene more than maxRepeat phrases running, and repetitionPenalty off a phrase's score for repeating the previous
--- scene. presetRevision identifies the scene parameters in the score (I09).
+-- scene. ScenePlan.planScenes takes these; ScenePlan.compile plans by SceneRules (answer 12) and reads only
+-- presetRevision, which identifies the scene parameters in the score (I09).
 export type PlannerParams = {
 	rareBudget: number,
 	maxRepeat: number,
@@ -367,9 +373,10 @@ export type Onset = { id: string, time: number, priority: number }
 -- pattern's PatternFamily (Scenes) and Envelopes' light, ORBIT and HAMMER included; ORBIT and HAMMER without one run
 -- from orbit and hammer, and any other listed scene without one fails ShowCore.new (InvalidInput). eventBeats are the
 -- beat numbers of the track's approved events (onsets and peaks), strictly increasing, the event_pulse envelope's
--- mask; nil pulses event_pulse on every beat. set is the track's set (answer 12's drop picks); the core doesn't read
--- it yet. transitionBeats is each cue boundary's transition window in beats (Transitions), clipped to half of the
--- shorter neighbouring cue: finite and non-negative, 0 plays no windows, nil plays Transitions.DEFAULT_BEATS.
+-- mask; nil pulses event_pulse on every beat. set is the track's set (answer 12's drop picks, SceneRules); nil plays
+-- the club set with a score note. transitionBeats is each cue boundary's transition window in beats (Transitions),
+-- clipped to half of the shorter neighbouring cue: finite and non-negative, 0 plays no windows, nil plays
+-- Transitions.DEFAULT_BEATS.
 export type ShowConfig = {
 	manifest: Manifest,
 	analysis: TrackAnalysis,
