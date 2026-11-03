@@ -14,15 +14,17 @@ What it owns
     own frame instead;
   - the arrival runner on the arrival axis: BlackStone edged in Brass, from the slab's edge in to dims.CONCOURSE_R0,
     either side of the arrival well (Moonlight's G hall runner).
-- Inlays standing proud of the slab and as far into it in steps of Kit.Detail.INLAY_STEP (flush to the eye, never
-  coplanar): the pale Stone bands every RING_PITCH (BAND_LAYER steps; each piece a facet's common span, so a V of the
-  joint shows where two pieces meet), the radial joints (F_JOINT) on every JOINT_EVERY-th facet line and the
-  concourse's brass lines every BRASS_LINE_EVERY bays and the channel's slot (F_SLOT, SLOT_W down the grate's
-  middle, a piece per facet) (LINE_LAYER steps). Each stops at every opening's head (its
-  nosing, guard and sign plate), at a riser's trim and at the runner.
-- Each well's head: a brass nosing round the opening; the house glass balustrade (a Fin shoe, Glass flag "n", a brass
-  cap rail, GUARD_H tall) on its three sides other than the side people step down from; one "계단 STAIRS" sign on a
-  small BlackStone plate beside the step-off side, facing the approach. A riser's opening gets only a thin trim.
+- Inlays laid on the slab's top, Kit.Detail.INLAY_STEP or two proud (flush to the eye, never sunk into the slab or
+  into each other): the pale Stone bands every RING_PITCH (BAND_LAYER steps; each piece a facet's common span, its
+  ends cut back to the sides of the radial joint between it and the next); the radial joints (F_JOINT) on every
+  JOINT_EVERY-th facet line, running on between the band pieces; the concourse's brass lines every BRASS_LINE_EVERY
+  bays, mid-way between the columns, from the inner glazed wall's kick to the drum's glazing; the channel's slot
+  (F_SLOT, SLOT_W down the grate's middle, a piece per facet); LINE_LAYER steps for all but the bands. Each stops at
+  every well's head (head_reach round it), at a riser's trim and at the runner.
+- Each well's head: a brass nosing round the opening; the house glass balustrade (a Fin shoe on the slab, the glass on
+  the shoe, a brass cap rail on the glass, GUARD_H tall) on its three sides other than the side people step down
+  from; one "계단 STAIRS" sign on a small BlackStone plate on the far guard's glass, facing the approach across the
+  well. No part above the inlays stands in the LANE_W lanes round a head. A riser's opening gets only a thin trim.
 - The models Floor01..FloorNN (parent 0, Atomic): one per SECTOR_DEG sector of the floor, by each part's centre.
 
 The step-off side (the openings carry polygons only): the arrival well's short edge farther from the stage (the
@@ -33,6 +35,8 @@ API
 - build(ctx, w, openings) -> dict: writes the floor's rows through w; returns {} (no extra tables).
 - floor(ctx, w, openings) -> FloorRecord: the same, returning what verify needs.
 - verify(ctx, w, record) -> list[(bool, str)]: the floor's checks on the rows it wrote.
+- head_reach(ctx) -> float: studs from a well's edge to its head's outer extent on every side (nosing and guard): a
+  well head occupies the well's rectangle grown by this (for the inner glazed wall's posts).
 - checks(ctx, tables) -> list[(bool, str)]: builds the floor again on a fresh writer with the facade's openings and
   verifies it (the section's tables are only used for the count the facade recorded).
 `openings` is the facade's peer_openings dict: plan-stud convex polygons, CCW, per key (risers, wells, arrival; the
@@ -54,6 +58,7 @@ import seoul_rows as rows  # noqa: E402
 import seoul_stadium as facade  # noqa: E402
 import seoul_stadium_checks as sc  # noqa: E402
 import seoul_stadium_dims as dims  # noqa: E402
+import seoul_stadium_entrances as ent  # noqa: E402  (the inner glazed wall's line, read at build time)
 import seoul_stadium_geom as geom  # noqa: E402
 import seoul_stadium_parts as parts  # noqa: E402
 
@@ -68,13 +73,15 @@ FIRST_BAND_R = dims.STAGE_R + RING_PITCH   # the first band one pitch out from t
 LAST_BAND_CLEAR = RING_PITCH / 2           # the last band ends at least half a pitch inside the audience floor's edge
 BAND_FACETS = dims.STAGE_FACETS            # each band piece spans two of the floor edge's facets
 JOINT_EVERY = dims.RING_FACETS // BAND_FACETS   # a radial joint on every second facet line: where band pieces meet
-JOINT_W = 0.07            # just over a band piece's open outer corner (2 BAND_W tan 3 deg), so that V shows the joint
+JOINT_W = 0.07            # a fine dark line, about a quarter stud: reads at a stride, quiet across the floor
 SLOT_W = (dims.DRAIN_R1 - dims.DRAIN_R0) / 3   # the channel's slot: the grate's middle third (a slot drain)
 
 # --- the concourse -------------------------------------------------------------------------------------------------
 BRASS_W = dims.CONCOURSE_R0 - dims.DRAIN_R1   # every floor brass line as wide as the archive's channel-to-concourse edge
-BRASS_LINE_EVERY = 5      # bays: every 15 degrees, so a line runs on every exit's axis and every gallery's
-LINE_END_R = dims.GLAZING_R - dims.GLAZING_T / 2   # the concourse's lines stop at the glazing's inner face
+BRASS_LINE_EVERY = 5      # bays: a line every 15 degrees,
+LINE_PHASE = BRASS_LINE_EVERY * dims.BAY_DEG / 2   # half way between the archive's columns (every 15 degrees, on
+                                                   # every exit's and gallery's axis): clear of columns and portals
+LINE_END_R = dims.GLAZING_R - dims.GLAZING_T / 2   # the glazing's inner face's vertex radius (the drum's chords)
 RUNNER_W = dims.ENTRY_PATH_W   # the arrival runner: the grand entrances' radial path width
 
 # --- the wells' heads and the risers' trims ------------------------------------------------------------------------
@@ -83,9 +90,9 @@ GUARD_H = 1.05            # the house balustrade's 3.5 studs, the cap rail's top
 CAP_W = 0.12              # the cap rail: wider than the glass (Kit GLASS_T), narrower than the shoe (Kit SHOE_D)
 CAP_H = 0.05              # the cap rail's depth
 PLATE_W = 1.2             # the stair sign's plate: wide enough for one row of "계단 STAIRS"
-PLATE_H = 0.9             # its height: read at a stride's distance
-PLATE_T = 0.12            # its thickness
-PLATE_GAP = 0.3           # the plate's face stands this far in from the step-off side's line, beside the guard
+PLATE_H = 0.45            # its height: about half the glass between the shoe and the cap rail, which carries it
+PLATE_T = 0.12            # its thickness, off the glass's inner face (still clear of the opening's edge)
+LANE_W = 3.6              # a walking lane beside a well head: the house's primary route, 12 studs (docs/ops/rules.md)
 SIGN_TEXT = "계단 STAIRS"
 SIGN_FONT = "LabelFont"   # the house's in-world display font
 SIGN_FACE = "Front"       # the plate's face toward the approach (Enum.NormalId)
@@ -95,7 +102,6 @@ STEP = sc.kit_detail("INLAY_STEP")   # an inlay's offset from the face it lies o
 SHOE_H = sc.kit_detail("SHOE_H")
 SHOE_D = sc.kit_detail("SHOE_D")
 GLASS_T = sc.kit_detail("GLASS_T")
-SLOT_INSET = 2            # steps each slot piece stops short of its facet line: clear of the grate column's ends
 BAND_LAYER = 2            # the bands lie two steps proud (and deep), over the joints' one
 LINE_LAYER = 1            # joints, brass lines, nosings and trims: one step proud and deep
 
@@ -154,6 +160,7 @@ class FloorRecord(NamedTuple):
     signs: int                   # signs written
     wells: int                   # well heads built
     slab_sources: set[str]       # the source ids the slab's rows carry
+    lanes: list[Polygon]         # the walking lanes round the well heads (no part above the inlays in them)
 
 
 class Rect(NamedTuple):
@@ -319,8 +326,9 @@ def _slab_z(ctx: Any) -> tuple[float, float]:
 
 
 def _layer_z(ctx: Any, layer: int) -> tuple[float, float]:
+    """An inlay laid on the slab's top, `layer` steps proud."""
     top = ctx.z(dims.SLAB_TOP)
-    return (top - layer * STEP, top + layer * STEP)
+    return (top, top + layer * STEP)
 
 
 def _bar(out: _Out, a: Point, b: Point, width: float, z: tuple[float, float], style: Style,
@@ -340,7 +348,10 @@ def _cut(a: Point, b: Point, width: float, keepouts: Sequence[Sequence[Point]]) 
     u = _unit(_sub(b, a))
     strip = geom.rect((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, length, width, _heading(u))
     runs = [(0.0, length)]
+    box = _bbox(strip)
     for k in keepouts:
+        if not _bbox_meet(box, _bbox(k)):
+            continue
         clip = geom.clip_convex(k, strip)
         if len(clip) < geom.MIN_POLYGON_SIDES or geom.polygon_area(clip) <= geom.AREA_EPS:
             continue
@@ -348,6 +359,14 @@ def _cut(a: Point, b: Point, width: float, keepouts: Sequence[Sequence[Point]]) 
         lo, hi = min(ts), max(ts)
         runs = [r for s, e in runs for r in ((s, min(e, lo)), (max(s, hi), e)) if r[1] - r[0] > STEP]
     return [(_add(a, u, s), _add(a, u, e)) for s, e in runs]
+
+
+def _bbox(poly: Sequence[Point]) -> tuple[float, float, float, float]:
+    return (min(p[0] for p in poly), min(p[1] for p in poly), max(p[0] for p in poly), max(p[1] for p in poly))
+
+
+def _bbox_meet(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> bool:
+    return a[0] <= b[2] and b[0] <= a[2] and a[1] <= b[3] and b[1] <= a[3]
 
 
 def _inlay(out: _Out, a: Point, b: Point, width: float, layer: int, style: Style,
@@ -455,9 +474,11 @@ def _centroid(poly: Sequence[Point]) -> Point:
 
 # --- the inlays ------------------------------------------------------------------------------------------------------
 def _bands(out: _Out, keepouts: Sequence[Polygon]) -> None:
-    """The pale bands: each band's pieces are the common spans of its BAND_FACETS-gon ring's facets."""
+    """The pale bands: each band's pieces are the common spans of its BAND_FACETS-gon ring's facets, each end cut back
+    to the side of the radial joint on its facet line (the joint runs on between them)."""
     ctx = out.ctx
     c = ctx.xy(0.0, 0.0)
+    inset = ctx.studs(JOINT_W) / 2 / math.cos(math.pi / BAND_FACETS)
     r, n = FIRST_BAND_R, 1
     while r + BAND_W <= dims.AUDIENCE_R - LAST_BAND_CLEAR:
         style = Style(F_BAND, out.house(ROLE_BAND, n, AT_AUDIENCE), rows.FLAG_DECOR)
@@ -465,8 +486,8 @@ def _bands(out: _Out, keepouts: Sequence[Polygon]) -> None:
                                         ctx.yaw(dims.RING_PHASE)):
             box = geom.trapezoid_pieces(seg["trap"])[0]
             ym = (box["y0"] + box["y1"]) / 2
-            a = _add(seg["centre"], _turn((box["x0"], ym), seg["yaw"]))
-            b = _add(seg["centre"], _turn((box["x1"], ym), seg["yaw"]))
+            a = _add(seg["centre"], _turn((box["x0"] + inset, ym), seg["yaw"]))
+            b = _add(seg["centre"], _turn((box["x1"] - inset, ym), seg["yaw"]))
             _inlay(out, a, b, box["y1"] - box["y0"], BAND_LAYER, style, keepouts)
         r, n = r + RING_PITCH, n + 1
 
@@ -484,18 +505,23 @@ def _joints(out: _Out, keepouts: Sequence[Polygon]) -> None:
 
 
 def _lines(out: _Out, keepouts: Sequence[Polygon]) -> None:
-    """The concourse's brass lines on the bay grid, from its edge to the glazing."""
+    """The concourse's brass lines across it, each on a facet's middle, a step clear of the inner glazed wall's kick
+    (seoul_stadium_entrances) and of the drum's glazing."""
     ctx = out.ctx
+    half_bay = math.radians(dims.BAY_DEG / 2)
+    start = ctx.studs(ent._wall_radius() * math.cos(half_bay) + ent.WALL_D / 2) + STEP
+    end = ctx.studs(LINE_END_R * math.cos(half_bay)) - STEP   # the face's chord, at the facet's middle
     for j in range(dims.RING_FACETS // BRASS_LINE_EVERY):
-        deg = dims.RING_PHASE + j * BRASS_LINE_EVERY * dims.BAY_DEG
+        deg = dims.RING_PHASE + LINE_PHASE + j * BRASS_LINE_EVERY * dims.BAY_DEG
+        u = _unit(_sub(_polar(ctx, dims.SLAB_R, deg), out.centre))
         style = Style(F_BRASS, out.house(ROLE_LINE, j + 1, AT_CONCOURSE), rows.FLAG_DECOR)
-        _inlay(out, _polar(ctx, dims.CONCOURSE_R0, deg), _polar(ctx, LINE_END_R, deg), ctx.studs(BRASS_W),
-               LINE_LAYER, style, keepouts)
+        _inlay(out, _add(out.centre, u, start), _add(out.centre, u, end), ctx.studs(BRASS_W), LINE_LAYER, style,
+               keepouts)
 
 
 def _slot(out: _Out, keepouts: Sequence[Polygon]) -> None:
     """The channel's slot down the grate's middle: per facet of the RING_FACETS-gon, the common span of the slot's
-    ring, SLOT_INSET steps short of each facet line (a hairline joint in the slot)."""
+    ring (neighbouring pieces meet at the facet line's inner end, open by a sliver at its outer)."""
     ctx = out.ctx
     c = ctx.xy(0.0, 0.0)
     mid = (dims.DRAIN_R0 + dims.DRAIN_R1) / 2
@@ -504,9 +530,8 @@ def _slot(out: _Out, keepouts: Sequence[Polygon]) -> None:
                                     dims.RING_FACETS, ctx.yaw(dims.RING_PHASE)):
         box = geom.trapezoid_pieces(seg["trap"])[0]
         ym = (box["y0"] + box["y1"]) / 2
-        inset = SLOT_INSET * STEP   # out of the end planes of the grate's own column boxes, a hair wider
-        a = _add(seg["centre"], _turn((box["x0"] + inset, ym), seg["yaw"]))
-        b = _add(seg["centre"], _turn((box["x1"] - inset, ym), seg["yaw"]))
+        a = _add(seg["centre"], _turn((box["x0"], ym), seg["yaw"]))
+        b = _add(seg["centre"], _turn((box["x1"], ym), seg["yaw"]))
         _inlay(out, a, b, box["y1"] - box["y0"], LINE_LAYER, style, keepouts)
 
 
@@ -567,51 +592,75 @@ def _guard_run(out: _Out, h: Head, off: float, across: float, z: tuple[float, fl
 
 
 def _guard(out: _Out, h: Head, meta: int, model: int) -> None:
-    """The house glass balustrade on the two sides and the far side: a Fin shoe, the glass (flag "n") seated a step
-    into the shoe and the cap, and a brass cap rail; corners butt, the sides running through."""
+    """The house glass balustrade on the two sides and the far side: a Fin shoe on the slab, the glass (flag "n")
+    standing on the shoe and a brass cap rail on the glass, each resting on the one below; corners butt, the sides
+    running through."""
     ctx = out.ctx
     top, gh, ch, cw = ctx.z(dims.SLAB_TOP), ctx.studs(GUARD_H), ctx.studs(CAP_H), ctx.studs(CAP_W)
     d1 = STEP + ctx.studs(BRASS_W)
     off = d1 + SHOE_D / 2
     half = h.width / 2
-    _guard_run(out, h, off, SHOE_D, (top - STEP, top + SHOE_H), (-d1, h.length + d1 + SHOE_D, half + d1),
+    _guard_run(out, h, off, SHOE_D, (top, top + SHOE_H), (-d1, h.length + d1 + SHOE_D, half + d1),
                Style(F_SHOE, meta, ""), model)
-    _guard_run(out, h, off, GLASS_T, (top + SHOE_H - STEP, top + gh - ch + STEP),
-               (-d1 + STEP, h.length + off + GLASS_T / 2, half + off - GLASS_T / 2),
+    _guard_run(out, h, off, GLASS_T, (top + SHOE_H, top + gh - ch),
+               (-d1, h.length + off + GLASS_T / 2, half + off - GLASS_T / 2),
                Style(F_GLASS, meta, rows.FLAG_NO_SHADOW), model)
     _guard_run(out, h, off, cw, (top + gh - ch, top + gh), (-d1, h.length + off + cw / 2, half + off - cw / 2),
                Style(F_BRASS, meta, ""), model)
 
 
-def _sign(out: _Out, h: Head, side: int, meta: int, model: int) -> Polygon:
-    """The stair sign's plate beside the guard at the step-off side, its face toward the approach; returns its
-    footprint."""
+def _sign(out: _Out, h: Head, meta: int, model: int) -> None:
+    """The stair sign's plate on the far guard's glass, on its inner face (toward the step-off side) and centred on
+    it: it faces the approach across the well and stands in no lane."""
     ctx = out.ctx
-    pw, ph, pt, gap = ctx.studs(PLATE_W), ctx.studs(PLATE_H), ctx.studs(PLATE_T), ctx.studs(PLATE_GAP)
-    t = side * (h.width / 2 + STEP + ctx.studs(BRASS_W) + SHOE_D + gap + pw / 2)
-    centre = h.at(gap + pt / 2, t)
+    pw, ph, pt = ctx.studs(PLATE_W), ctx.studs(PLATE_H), ctx.studs(PLATE_T)
+    off = STEP + ctx.studs(BRASS_W) + SHOE_D / 2
+    centre = h.at(h.length + off - GLASS_T / 2 - pt / 2, 0.0)
     top = ctx.z(dims.SLAB_TOP)
+    glass_mid = top + (SHOE_H + ctx.studs(GUARD_H) - ctx.studs(CAP_H)) / 2
     facing = _turn(h.a, 180.0)
     yaw = _heading(facing) - 90.0   # a box's Front (local -Z) faces plan (-sin yaw, cos yaw)
-    idx = out.w.box(centre[0], centre[1], top + (ph - STEP) / 2, pw, pt, ph + STEP, yaw, finish=F_PLATE, meta=meta,
-                    flags="", model=model)
+    idx = out.w.box(centre[0], centre[1], glass_mid, pw, pt, ph, yaw, finish=F_PLATE, meta=meta, flags="",
+                    model=model)
     out.took([idx], model, meta, tiling=False)
     out.w.sign(idx, SIGN_FACE, SIGN_TEXT, SIGN_FONT, F_BRASS)
     out.signs += 1
-    return geom.rect(centre[0], centre[1], pw + 2 * STEP, pt + 2 * STEP, _heading(h.c))
 
 
-def _well_head(out: _Out, poly: Sequence[Point], rule: str, n: int) -> list[Polygon]:
-    """A well's nosing, guard and sign; returns the keep-outs the inlays stop at."""
+def _span(h: Head, s0: float, s1: float, t0: float, t1: float) -> Polygon:
+    """The rectangle s0..s1 by t0..t1 in a head's frame, in plan studs."""
+    c = h.at((s0 + s1) / 2, (t0 + t1) / 2)
+    return geom.rect(c[0], c[1], s1 - s0, t1 - t0, _heading(h.a))
+
+
+def _lanes(ctx: Any, h: Head) -> list[Polygon]:
+    """The walking lanes round a well head, LANE_W each, from the guard's outer faces: one across the step-off side's
+    approach and one beside each guarded side, from the approach's far edge to the far guard's line."""
+    d1 = STEP + ctx.studs(BRASS_W)
+    e1, lane, half = head_reach(ctx), ctx.studs(LANE_W), h.width / 2
+    out = [_span(h, -d1 - lane, -d1, -(half + e1), half + e1)]
+    for side in (-1, 1):
+        t = sorted((side * (half + e1), side * (half + e1 + lane)))
+        out.append(_span(h, -d1 - lane, h.length + e1, t[0], t[1]))
+    return out
+
+
+def head_reach(ctx: Any) -> float:
+    """Studs from a well's edge out to its head's outer extent, the same on every side: the nosing (set back STEP,
+    BRASS_W wide) and then the guard's shoe (Kit SHOE_D, its widest layer; the glass, the cap rail and the sign plate
+    stand inside it). A well head occupies the well's rectangle grown by this; nothing else may stand there."""
+    return STEP + ctx.studs(BRASS_W) + SHOE_D
+
+
+def _well_head(out: _Out, poly: Sequence[Point], rule: str, n: int) -> tuple[Polygon, list[Polygon]]:
+    """A well's nosing, guard and sign; returns the keep-out the inlays stop at and the lanes round it."""
     r = _rect(poly)
-    k = _open_edge(poly, out.centre, rule)
-    h = _head(poly, k)
+    h = _head(poly, _open_edge(poly, out.centre, rule))
     model = out.model_at(r.centre)
     _nosing(out, h, Style(F_BRASS, out.house(ROLE_NOSING, n, AT_WELL), rows.FLAG_DECOR), model)
     _guard(out, h, out.house(ROLE_GUARD, n, AT_WELL), model)
-    side = max((-1, 1), key=lambda sd: (math.dist(h.at(h.length / 2, sd * h.width), out.centre), sd))
-    plate = _sign(out, h, side, out.house(ROLE_SIGN, n, AT_WELL), model)
-    return [_grow(r, STEP + out.ctx.studs(BRASS_W) + SHOE_D), plate]
+    _sign(out, h, out.house(ROLE_SIGN, n, AT_WELL), model)
+    return _grow(r, head_reach(out.ctx)), _lanes(out.ctx, h)
 
 
 def _riser_trim(out: _Out, poly: Sequence[Point], n: int) -> Polygon:
@@ -638,9 +687,12 @@ def floor(ctx: Any, w: Any, openings: dict[str, list[Polygon]]) -> FloorRecord:
     arrival = list(openings.get(facade.OPEN_ARRIVAL, []))
     holes = risers + wells + arrival
     keep: list[Polygon] = []
+    lanes: list[Polygon] = []
     heads = [(p, STEP_OFF_CCW) for p in wells] + [(p, STEP_OFF_OUTER) for p in arrival]
     for n, (poly, rule) in enumerate(heads, start=1):
-        keep += _well_head(out, poly, rule, n)
+        head_keep, head_lanes = _well_head(out, poly, rule, n)
+        keep.append(head_keep)
+        lanes += head_lanes
     keep += [_riser_trim(out, poly, n) for n, poly in enumerate(risers, start=1)]
     _audience(out, holes)
     runner = _runner(out, arrival)
@@ -650,7 +702,7 @@ def floor(ctx: Any, w: Any, openings: dict[str, list[Polygon]]) -> FloorRecord:
     _lines(out, keep + [runner])
     _slot(out, keep)
     return FloorRecord(out.first, w.count(), dict(out.counts), list(out.tiling), holes, out.signs, len(heads),
-                       set(out.slab_sources))
+                       set(out.slab_sources), lanes)
 
 
 def build(ctx: Any, w: Any, openings: dict[str, list[Polygon]]) -> dict[str, Any]:
@@ -694,14 +746,42 @@ def _check_ids(rec: FloorRecord) -> list[Check]:
     return [(sid in rec.slab_sources, "floor: the slab carries %s" % sid) for sid in ARCHIVE_IDS]
 
 
+def _pairs_text(found: dict[str, Any], first: int, unit: str) -> str:
+    listed = ["rows %d and %d (%.4f %s)" % (first + i - 1, first + j - 1, v, unit)
+              for i, j, v in found["offenders"][:facade.MAX_LISTED]]
+    return "" if len(listed) == 0 else ": " + "; ".join(listed)
+
+
+def _check_solids(w: Any, rec: FloorRecord) -> list[Check]:
+    mine = [w.part(i) for i in range(rec.first, rec.last + 1)]
+    flat = sc.coplanar(mine, rows.corners)
+    deep = sc.solids(mine, rows.corners)
+    return [(len(flat["offenders"]) == 0, "floor: no coplanar overlap among its %d parts%s" % (
+                flat["checked"], _pairs_text(flat, rec.first, "sq studs"))),
+            (len(deep["offenders"]) == 0, "floor: no two of its %d parts interpenetrate%s" % (
+                deep["checked"], _pairs_text(deep, rec.first, "studs deep")))]
+
+
+def _check_lanes(ctx: Any, w: Any, rec: FloorRecord) -> list[Check]:
+    """No part standing above the inlays inside a walking lane round a well head."""
+    inlay_top = ctx.z(dims.SLAB_TOP) + max(BAND_LAYER, LINE_LAYER) * STEP + sc.COPLANAR_TOL
+    bad: list[str] = []
+    for i in range(rec.first, rec.last + 1):
+        if max(p[2] for p in w.corners(i)) <= inlay_top:
+            continue
+        foot = _footprint(w, i)
+        for n, lane in enumerate(rec.lanes, start=1):
+            area = _overlap(foot, lane)
+            if area > sc.SLIVER_AREA:
+                bad.append("row %d in lane %d (%.4f sq studs)" % (i, n, area))
+    return [(len(bad) == 0, "floor: nothing above the inlays in the %d lanes round the well heads%s" % (
+        len(rec.lanes), "" if len(bad) == 0 else ": " + "; ".join(bad[:facade.MAX_LISTED])))]
+
+
 def verify(ctx: Any, w: Any, rec: FloorRecord) -> list[Check]:
-    found = sc.coplanar([w.part(i) for i in range(rec.first, rec.last + 1)], rows.corners)
-    pairs = ["rows %d and %d (%.4f sq studs)" % (rec.first + i - 1, rec.first + j - 1, a)
-             for i, j, a in found["offenders"][:facade.MAX_LISTED]]
     total = rec.last - rec.first + 1
-    out = _check_area(ctx, w, rec) + _check_openings(w, rec) + _check_ids(rec)
-    out.append((len(pairs) == 0, "floor: no coplanar overlap among its %d parts%s" % (
-        found["checked"], "" if len(pairs) == 0 else ": " + "; ".join(pairs))))
+    out = _check_area(ctx, w, rec) + _check_openings(w, rec) + _check_ids(rec) + _check_solids(w, rec)
+    out += _check_lanes(ctx, w, rec)
     out += [(n <= MAX_PARTS, "floor: model %d holds %d parts (cap %d)" % (m, n, MAX_PARTS))
             for m, n in sorted(rec.models.items())]
     out.append((rec.signs == rec.wells, "floor: %d stair signs for %d wells" % (rec.signs, rec.wells)))

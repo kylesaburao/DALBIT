@@ -5,10 +5,11 @@ openings (the facade's are provisional): the three concourse wells (archive 60, 
 (basement.production_shaft.00n's centres, sizes and turns).
 
 It runs the module's own verify (the slab's area less the openings, nothing over an opening, the archive ids, no
-coplanar overlap, each model under its cap, a sign per well, the part budget), then checks what verify doesn't: every
-inlay, guard, nosing, trim and plate stands above the slab's top with no face in its plane (never coplanar with it); each well's
-guard stands on three sides and leaves the step-off side open; each sign faces the approach with the house's text,
-font and colour; and the module's checks(ctx, tables) pass on the facade's openings. Prints the parts per model.
+coplanar overlap and no interpenetration among the floor's parts, nothing above the inlays in the lanes round the well
+heads, each model under its cap, a sign per well, the part count), then checks what verify doesn't: every inlay, guard,
+nosing, trim and plate stands on or above the slab's top, none sunk into it; each well's guard stands on three sides and
+leaves the step-off side open; each sign faces the approach with the house's text, font and colour; and the module's
+checks(ctx, tables) pass on the facade's openings. Prints the parts per model.
 Run from the repo root: python3 studio/context/tests/seoul_stadium_floor_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -65,7 +66,7 @@ def openings(ctx: seoul_plan.Ctx) -> dict[str, list[list[geom.Point]]]:
 
 
 def col(key: str, name: str) -> int:
-    return rows.COLUMNS[key].index(name)
+    return rows.FIELDS[key].index(name)
 
 
 def source_of(w: rows.RowWriter, metas: list[list], i: int) -> str:
@@ -74,8 +75,7 @@ def source_of(w: rows.RowWriter, metas: list[list], i: int) -> str:
 
 
 def check_standing(ctx: seoul_plan.Ctx, w: rows.RowWriter, rec: fl.FloorRecord) -> None:
-    """The slab spans its depth; every other row stands above its top and never rests a face in its plane (one on
-    the slab sits from inside it; the glass and cap rails stand on the shoes)."""
+    """The slab spans its depth; every other row stands on or above its top, none sunk into it."""
     top, bottom = ctx.z(dims.SLAB_TOP), ctx.z(dims.SLAB_BOTTOM)
     tiling = set(rec.tiling)
     bad = []
@@ -84,11 +84,10 @@ def check_standing(ctx: seoul_plan.Ctx, w: rows.RowWriter, rec: fl.FloorRecord) 
         if i in tiling:
             ok = abs(min(zs) - bottom) < geom.LENGTH_EPS and abs(max(zs) - top) < geom.LENGTH_EPS
         else:
-            ok = abs(min(zs) - top) > POINT_TOL and bottom < min(zs) and top < max(zs)
+            ok = min(zs) > top - POINT_TOL and max(zs) > top
         if not ok:
             bad.append(i)
-    check(len(bad) == 0, "the slab spans its depth and no other part rests a face on its top (%d off: %s)"
-          % (len(bad), bad[:5]))
+    check(len(bad) == 0, "the slab spans its depth and no other part sinks into it (%d off: %s)" % (len(bad), bad[:5]))
 
 
 def edge_bands(poly: list[geom.Point]) -> list[list[geom.Point]]:
@@ -105,7 +104,7 @@ def edge_bands(poly: list[geom.Point]) -> list[list[geom.Point]]:
 
 
 def check_guards(ctx: seoul_plan.Ctx, w: rows.RowWriter, rec: fl.FloorRecord, ops: dict) -> None:
-    metas = w.tables()[rows.KEY_META]
+    metas = w.decoded()[rows.KEY_META]
     heads = [(p, fl.STEP_OFF_CCW) for p in ops[facade.OPEN_WELLS]]
     heads += [(p, fl.STEP_OFF_OUTER) for p in ops[facade.OPEN_ARRIVAL]]
     centre = ctx.xy(0.0, 0.0)
@@ -125,7 +124,7 @@ def check_guards(ctx: seoul_plan.Ctx, w: rows.RowWriter, rec: fl.FloorRecord, op
 
 
 def check_signs(w: rows.RowWriter, rec: fl.FloorRecord, ops: dict, ctx: seoul_plan.Ctx) -> None:
-    signs = w.tables().get(rows.KEY_SIGNS, [])
+    signs = w.decoded().get(rows.KEY_SIGNS, [])
     check(len(signs) == rec.wells, "%d signs for %d wells" % (len(signs), rec.wells))
     heads = [(p, fl.STEP_OFF_CCW) for p in ops[facade.OPEN_WELLS]]
     heads += [(p, fl.STEP_OFF_OUTER) for p in ops[facade.OPEN_ARRIVAL]]
@@ -157,7 +156,7 @@ def main() -> int:
     check(fl.build(ctx, ctx.rows(), ops) == {}, "build returns no extra tables")
     for ok, message in fl.checks(ctx, {}):
         check(ok, "checks on the facade's openings: " + message)
-    names = {i + 1: m[col(rows.KEY_MODELS, "name")] for i, m in enumerate(w.tables()[rows.KEY_MODELS])}
+    names = {i + 1: m[col(rows.KEY_MODELS, "name")] for i, m in enumerate(w.decoded()[rows.KEY_MODELS])}
     for model, n in sorted(rec.models.items()):
         print("%s %d parts" % (names[model], n))
     print("floor %d parts" % (rec.last - rec.first + 1))
