@@ -25,7 +25,8 @@ What it builds (house detail per answer 22; every size is a named constant below
   meets a chord.
 - Primary hangers, cross members, PA carriers and PA hangers: the archive members.
 - Rings: Segments straight box pieces whose centre-line ends are the shared corners of a regular polygon on the ring's
-  mid radius; a collar sleeve at every corner that encloses the joint; for a section at least RING_CHORD_MIN_DEPTH
+  mid radius, each band stopping short of the corners so neighbours' inner edges meet there without overlapping; a
+  collar sleeve at every corner that encloses the joint; for a section at least RING_CHORD_MIN_DEPTH
   deep, round chords along the lower inner and outer edges, running between the inner and outer polygons' shared
   corners; and a lit line under each piece when the Finish table has the lit key.
 Every part carries its member's Meta (archive id, group, role, placement Frame). Steel and concrete are flagged "s";
@@ -386,7 +387,11 @@ def ring_piece_parts(ring, pieces, k, fin, lit):
     if collar / 2 * math.sin(math.pi / n) >= RING_COLLAR_T:
         raise ValueError("seoul_production_rig: ring %s's %d pieces are too few for its collar" % (rid, n))
     zm = (z0 + z1) / 2
-    out = [_member_spec(a, b, w, d, finish=fin)]
+    # the band stops short of each corner so its inner edge meets the next band's there and the two never overlap in
+    # one plane; the collar closes the gap on the outer edge
+    _, _, _, along, _, _ = _axes(a, b)
+    short = w / 2 * math.tan(math.pi / n)
+    out = [_member_spec(_add(a, along, short), _add(b, along, -short), w, d, finish=fin)]
     t = RING_PHASE + k * FULL_TURN / n
     out.append(_spec(sr.SHAPE_BOX, a, (collar, w + 2 * RING_COLLAR_T, d + 2 * RING_COLLAR_T), t + QUARTER_TURN,
                      finish=fin, flags=FLAGS_STEEL))
@@ -398,7 +403,7 @@ def ring_piece_parts(ring, pieces, k, fin, lit):
                                     shape=sr.SHAPE_CYL))
     if lit is not None:
         out.append(_spec(sr.SHAPE_BOX, (a[0] / 2 + b[0] / 2, a[1] / 2 + b[1] / 2, zm - d / 2),
-                         (length, LIT_W, LIT_W), yaw, finish=lit, flags=FLAGS_LIT))
+                         (length - LIT_W * math.tan(math.pi / n), LIT_W, LIT_W), yaw, finish=lit, flags=FLAGS_LIT))
     return out
 
 

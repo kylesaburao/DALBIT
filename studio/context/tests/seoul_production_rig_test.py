@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Offline checks of studio/context/seoul_production_rig.py on a mock rig (2 footings and columns, a collecting beam, 1
 radial truss, a primary hanger, the 3 rings, a few cross members and a PA hang, in plan studs), run with and without
-the lit key: one own part per archive member and one Meta per member, ring piece ends meeting and Segments pieces per
-ring, chunks at or under CHUNK_MAX, chunks splitting under a small limit, the flags, a tilted member's ends and the base stiffeners' tall faces. Prints a
-FAIL line per failed check and one DONE line (with the truss's lowest chord z), and exits nonzero on a failure.
+the lit key: one own part per archive member and one Meta per member, ring piece ends meeting, neighbouring bands
+sharing their inner corners and Segments pieces per ring, chunks at or under CHUNK_MAX and splitting under a small
+limit, the flags, a tilted member's ends and the base stiffeners' tall faces. Parts are read back through
+RowWriter.part and corners. Prints a FAIL line per failed check and one DONE line (with the truss's lowest chord z),
+and exits nonzero on a failure.
 Run from the repo root: python3 studio/context/tests/seoul_production_rig_test.py
 """
 import math
@@ -41,8 +43,8 @@ def box(i, c, s, yaw):
 def mock_rig():
     """A small rig in the archive's proportions (studs: the archive's metres / 0.3), the truss along plan -x."""
     top, chord_lo, chord_hi = 121.7, 117.7, 129.7
-    columns = [box("rigging.portal_column.%03d" % k, (x, 0, 58.3), (10.7, 10.7, 126.7), 0) for k, x in ((1, 272), (2, 272))]
-    columns[1]["C"][1] = 100.0
+    columns = [box("rigging.portal_column.%03d" % k, (272, y, 58.3), (10.7, 10.7, 126.7), 0)
+               for k, y in ((1, 0), (2, 100))]
     truss = {"Azimuth": 0,
              "Chords": [beam("rigging.radial_truss_chord.001", (270, 50, chord_lo), (93, 50, chord_lo), 2.8, 3.2),
                         beam("rigging.radial_truss_chord.002", (270, 50, chord_hi), (93, 50, chord_hi), 2.8, 3.2)],
@@ -82,19 +84,46 @@ def archive_ids(r):
     return ids
 
 
+# A Parts row's columns, by name (rows.md); parts are read back through RowWriter.part(i).
+COL = {c: i for i, c in enumerate(sr.COLUMNS[sr.KEY_PARTS])}
+
+
+class Recorder(sr.RowWriter):
+    """The writer, noting each Meta row's source id and each model's (name, parent, stream) as they are written."""
+
+    def __init__(self):
+        super().__init__()
+        self.sources, self.models = {}, {}
+
+    def meta(self, source_id, group, component, placement):
+        index = super().meta(source_id, group, component, placement)
+        self.sources[index] = source_id
+        return index
+
+    def model(self, name, parent=0, stream=sr.STREAM_ATOMIC, **kw):
+        index = super().model(name, parent, stream, **kw)
+        self.models[index] = (name, parent, stream)
+        return index
+
+    def parts(self):
+        return [self.part(i) for i in range(1, self.count() + 1)]
+
+    def source(self, part):
+        return self.sources.get(self.part(part)[COL["meta"]])
+
+
 def run(lit):
     finish = dict(FINISH)
     if lit:
         finish[rig.FINISH_LIT] = LIT
     tables = {"Rig": mock_rig(), "Finish": finish}
-    rs = sr.RowWriter()
+    rs = Recorder()
     report = rig.rows(rs, tables)
     return rs, tables, report
 
 
 def check_members(rs, tables, report, tag):
-    out = rs.tables()
-    meta, parts = out[sr.KEY_META], out[sr.KEY_PARTS]
+    parts = rs.parts()
     ids = archive_ids(tables["Rig"])
     rings = {r["Id"]: r for r in tables["Rig"]["Rings"]}
     check(tag + " ids unique in the mock", len(set(ids)) == len(ids))
@@ -102,14 +131,14 @@ def check_members(rs, tables, report, tag):
     check(tag + " one own part per member", sorted(report["members"]) == sorted(plain),
           "%d of %d" % (len(report["members"]), len(plain)))
     for i, p in report["members"].items():
-        check(tag + " member part carries its id " + i, meta[parts[p - 1][11] - 1][0] == i)
-    check(tag + " one Meta per member", sorted(m[0] for m in meta) == sorted(ids),
-          "%d Meta rows, %d members" % (len(meta), len(ids)))
-    check(tag + " every part has a Meta", all(p[11] > 0 for p in parts))
+        check(tag + " member part carries its id " + i, rs.source(p) == i)
+    check(tag + " one Meta per member", sorted(rs.sources.values()) == sorted(ids),
+          "%d Meta rows, %d members" % (len(rs.sources), len(ids)))
+    check(tag + " every part has a Meta", all(p[COL["meta"]] in rs.sources for p in parts))
     for rid, ring in rings.items():
         bands = report["rings"].get(rid, [])
         check(tag + " ring pieces = Segments " + rid, len(bands) == ring["Segments"], "%d" % len(bands))
-        check(tag + " ring bands carry its id " + rid, all(meta[parts[p - 1][11] - 1][0] == rid for p in bands))
+        check(tag + " ring bands carry its id " + rid, all(rs.source(p) == rid for p in bands))
 
 
 def check_rings(tables, report, tag):
@@ -123,27 +152,40 @@ def check_rings(tables, report, tag):
         check(tag + " ring corners on the mid radius " + ring["Id"], far <= TOL)
 
 
+def check_bands_meet(rs, tables, report):
+    """Neighbouring bands share their inner edge's two corners (top and bottom) at each polygon corner."""
+    for ring in tables["Rig"]["Rings"]:
+        bands = report["rings"][ring["Id"]]
+        for k, p in enumerate(bands):
+            here, there = rs.corners(p), rs.corners(bands[(k + 1) % len(bands)])
+            shared = sum(1 for q in here if min(math.dist(q, r) for r in there) <= TOL)
+            if shared != 2:
+                check("bands meet at their inner corners " + ring["Id"], False, "piece %d shares %d" % (k + 1, shared))
+                break
+
+
 def check_chunks_and_flags(rs, report, tag):
-    parts = rs.tables()[sr.KEY_PARTS]
+    parts = rs.parts()
     counts = {}
     for p in parts:
-        counts[p[13]] = counts.get(p[13], 0) + 1
+        counts[p[COL["model"]]] = counts.get(p[COL["model"]], 0) + 1
     for model, name, n in report["chunks"]:
         check(tag + " chunk tally " + name, counts.get(model, 0) == n, "%d vs %d" % (counts.get(model, 0), n))
         check(tag + " chunk at most CHUNK_MAX " + name, n <= rig.CHUNK_MAX, str(n))
-    models = rs.tables()[sr.KEY_MODELS]
-    frame = [i + 1 for i, m in enumerate(models) if m[0] == rig.PLACEMENT and m[1] == 0]
+    models = rs.models
+    frame = [i for i, m in models.items() if m[0] == rig.PLACEMENT and m[1] == 0]
     check(tag + " one Frame model", len(frame) == 1)
     check(tag + " chunks atomic under Frame",
-          all(models[m - 1][1] == frame[0] and models[m - 1][2] == sr.STREAM_ATOMIC for m, _, _ in report["chunks"]))
-    check(tag + " no part outside a chunk", all(p[13] in counts and p[13] != frame[0] for p in parts))
+          all(models[m][1] == frame[0] and models[m][2] == sr.STREAM_ATOMIC for m, _, _ in report["chunks"]))
+    chunked = {m for m, _, _ in report["chunks"]}
+    check(tag + " no part outside a chunk", all(p[COL["model"]] in chunked for p in parts))
     for p in parts:
-        f = p[12]
+        f = p[COL["flags"]]
         ok = f == rig.FLAGS_STEEL or (sr.FLAG_STRUCTURAL not in f and sr.FLAG_DECOR in f)
         if not ok:
             check(tag + " flags steel or lit", False, repr(f))
             break
-    lit = [p for p in parts if sr.FLAG_DECOR in p[12]]
+    lit = [p for p in parts if sr.FLAG_DECOR in p[COL["flags"]]]
     return len(lit), parts
 
 
@@ -157,8 +199,9 @@ def check_geometry(rs, tables, report):
         check("member end face at its end", math.dist(centre, end) <= TOL, "%s vs %s" % (centre, end))
     column = tables["Rig"]["Columns"][0]
     first = report["members"][column["Id"]]
-    parts = rs.tables()[sr.KEY_PARTS]
-    wedges = [i + 1 for i, p in enumerate(parts) if p[0] == sr.SHAPE_WEDGE and p[11] == parts[first - 1][11]]
+    parts = rs.parts()
+    wedges = [i + 1 for i, p in enumerate(parts)
+              if p[COL["shape"]] == sr.SHAPE_WEDGE and p[COL["meta"]] == parts[first - 1][COL["meta"]]]
     check("eight stiffeners", len(wedges) == 8, str(len(wedges)))
     half = column["S"][0] / 2
     for w in wedges:
@@ -170,7 +213,7 @@ def check_geometry(rs, tables, report):
 
 
 def check_split():
-    """With a small chunk limit, a group goes on in numbered chunks, each within the limit and none splitting a member."""
+    """With a small chunk limit, a group goes on in numbered chunks, each within the limit."""
     keep = rig.CHUNK_MAX
     rig.CHUNK_MAX = SPLIT_MAX
     try:
@@ -193,6 +236,7 @@ def main():
     lit_count, parts = check_chunks_and_flags(rs, report, "lit")
     check("lit strips with the lit key", lit_count > 0)
     check_geometry(rs, tables, report)
+    check_bands_meet(rs, tables, report)
     check_split()
     rs0, tables0, report0 = run(lit=False)
     check_members(rs0, tables0, report0, "unlit")
