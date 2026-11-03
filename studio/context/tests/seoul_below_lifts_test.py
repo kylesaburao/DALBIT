@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+"""Offline test of seoul_below_lifts (brief 42, s5's lifts): builds the five lifts from synthetic records (the stage
+lift with its deck head, the goods lift over three levels with two lobbies, one turned a quarter, and the three
+service lifts, one facing plan -x) through the real RowWriter and seoul_below_kit, and checks:
+- every finish a valid key (a Palette entry the basement may use, or a Context.Finish entry), every flag a known one;
+- each landing has two LiftDoor leaves, unflagged (never structural, never decor), and one decor LiftSeam strip;
+- the shaft's void clear of every solid part from the pit to the roof, and no two solid parts overlapping;
+- every part inside its lift's envelope (the shaft, its landing apron and its lobbies), every model under the cap;
+- LiftFields against b3's LiftTowers rules (plan-x walls, a door narrower than its shaft, a deep enough shaft, doors
+  under the cab's ceiling, a call panel clear of the door, unique labels and counters, the home a floor), its lobby
+  paths naming the built models, its wall face where the leaves stand;
+- bad records refused (a door off plan x, a lobby that keeps the shaft's side);
+and prints the parts (and lights) per lift and the LiftFields.
+Run from the repo root: python3 studio/context/tests/seoul_below_lifts_test.py
+"""
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CONTEXT = os.path.dirname(HERE)
+sys.path.insert(0, CONTEXT)
+import seoul_below_kit as kit  # noqa: E402
+import seoul_below_lifts as lifts  # noqa: E402
+from seoul_rows import FINISH_CONTEXT, FINISH_PALETTE, FLAGS, RowWriter, corners, is_finish  # noqa: E402
+
+H = kit.house()
+VAL = lifts.lift_values(H)
+TOL = 1e-3          # why: the kit's overlap tolerance (rows round to 3 decimals in SeoulPlan)
+MODEL_CAP = 1000    # why: the contract's "each at most about 1,000 parts" a model
+with open(os.path.join(CONTEXT, "Context.luau"), encoding="utf-8") as _fh:
+    CONTEXT_FINISHES = set(re.findall(r"^\t(\w+) = \{", _fh.read(), re.M))  # Context.Finish's entries
+
+
+class Recorder(RowWriter):
+    """The writer, noting the names, models and attachments it is given (the test reads its own notes, not tables())."""
+
+    def __init__(self):
+        super().__init__()
+        self.names, self.models, self.parents, self.atts, self.lights = {}, {}, {}, [], 0
+
+    def model(self, name, parent=0, **kw):
+        i = super().model(name, parent=parent, **kw)
+        self.models[i], self.parents[i] = name, parent
+        return i
+
+    def name(self, part, name):
+        self.names[part] = name
+        return super().name(part, name)
+
+    def attach(self, part, name, ox, oy, oz):
+        self.atts.append((part, name, ox, oy, oz))
+        return super().attach(part, name, ox, oy, oz)
+
+    def light(self, *a, **kw):
+        self.lights += 1
+        return super().light(*a, **kw)
+
+
+def room(name, cx, cy, yaw, w, d, z, h, omit, doors=()):
+    return dict(name=name, kind="lobby", level="L1", cx=cx, cy=cy, yaw=yaw, w=w, d=d, z=z, h=h, omit=list(omit),
+                doors=list(doors))
+
+
+def stop(key, ko, en, label, z, lobby=None, head=False):
+    return dict(key=key, ko=ko, en=en, label=label, z=z, lobby=lobby, head=head)
+
+
+SHAFT = 14   # why: a synthetic shaft's outer size, room for a car, the leaves' parking and the plate beside the door
+L1, L2, DECK = -20.0, -40.0, 8.3   # why: the contract's levels (ctx.z(-6), ctx.z(-12)) and a stage deck near 2.5 m
+
+
+def records():
+    half = SHAFT / 2
+    gx, gy = 1900.0, -400.0
+    goods_u = 16.0  # the goods shaft's size across its door face (shaft yaw 90: its d)
+    return [
+        dict(id="StageLift", shaft=dict(cx=1700.0, cy=-200.0, yaw=0.0, w=SHAFT, d=SHAFT),
+             car=dict(w=8, d=7, h=12), door_yaw=180.0,
+             stops=[stop("PIT", "무대 아래", "STAGE PIT", "B1", L1),
+                    stop("DECK", "무대", "STAGE", "S", DECK, head=True)]),
+        dict(id="GoodsLift", shaft=dict(cx=gx, cy=gy, yaw=90.0, w=16.0, d=goods_u),
+             car=dict(w=10, d=10, h=12), door_yaw=0.0,
+             stops=[
+                 # turned a quarter: its v+ side faces the shaft, narrower than the shaft's face
+                 stop("PLANT", "기계층", "PLANT", "B2", L2,
+                      room("GoodsPlantLobby", gx + goods_u / 2 + 7.0, gy, 90.0, 10.0, 14.0, L2, 12.0, ["v+"])),
+                 stop("DOCK", "하역장", "DOCK", "B1", L1,
+                      room("GoodsDockLobby", gx + goods_u / 2 + 8.0, gy, 0.0, 16.0, 24.0, L1, 12.0, ["u-"],
+                           [dict(side="u+", s=0.0, width=12.0, to="DockHall")])),
+                 stop("YARD", "하역 마당", "YARD", "L", 0.0),
+             ]),
+        dict(id="ServiceLiftA", shaft=dict(cx=1500.0, cy=-600.0, yaw=0.0, w=SHAFT, d=SHAFT),
+             car=dict(w=8, d=8, h=11), door_yaw=0.0,
+             stops=[stop("L1", "서비스층", "SERVICE", "B1", L1,
+                         room("ServiceALobby", 1500.0 + half + 6.0, -600.0, 0.0, 12.0, 16.0, L1, 11.0, ["u-"])),
+                    stop("PODIUM", "포디움", "PODIUM", "L", 0.0)]),
+        dict(id="ServiceLiftB", shaft=dict(cx=1500.0, cy=200.0, yaw=0.0, w=SHAFT, d=SHAFT),
+             car=dict(w=8, d=8, h=11), door_yaw=0.0,
+             stops=[stop("L1", "서비스층", "SERVICE", "B1", L1), stop("PODIUM", "포디움", "PODIUM", "L", 0.0)]),
+        dict(id="ServiceLiftC", shaft=dict(cx=2200.0, cy=-200.0, yaw=180.0, w=SHAFT, d=SHAFT),
+             car=dict(w=8, d=8, h=11), door_yaw=180.0,
+             stops=[stop("L1", "서비스층", "SERVICE", "B1", L1,
+                         room("ServiceCLobby", 2200.0 - half - 6.0, -200.0, 180.0, 12.0, 16.0, L1, 11.0,
+                              ["u-"])),
+                    stop("PODIUM", "포디움", "PODIUM", "L", 0.0)]),
+    ]
+
+
+FAILS = []
+
+
+def expect(ok, what):
+    if not ok:
+        FAILS.append(what)
+
+
+def frame_box(rec, g, row):
+    """A part's box in its lift's frame (u, v, z) from its corners."""
+    pts = [lifts._to_frame(rec["shaft"]["cx"], rec["shaft"]["cy"], rec["door_yaw"], p[0], p[1]) + (p[2],)
+           for p in corners(row)]
+    return [(min(p[k] for p in pts), max(p[k] for p in pts)) for k in range(3)]
+
+
+def inside(box, lo_hi):
+    return all(box[k][0] >= lo_hi[k][0] - TOL and box[k][1] <= lo_hi[k][1] + TOL for k in range(3))
+
+
+def lift_models(w, lift_index):
+    return {i for i, p in w.parents.items() if p == lift_index} | {lift_index}
+
+
+def check_lift(w, rec, g, own):
+    """The checks on one lift's parts (own: its Parts indices)."""
+    U, V, T = g["U"], g["V"], g["T"]
+    void = [(g["void"][0], g["void"][1]), (g["void"][2], g["void"][3]), (g["z_bot"], g["z_top"])]
+    apron = max(VAL["FRAME_D"], H["SIGN_T"])  # the architrave and the plate stand on the landing face
+    shaft_env = [(-U / 2, U / 2 + apron), (-V / 2, V / 2), (g["z_bot"] - T, g["z_top"] + T)]
+    lobby_envs = []
+    for b in g["bands"]:
+        lob = b["stop"]["lobby"]
+        if lob is not None:
+            grow = T + H["CASING_D"]  # the outer wall and a door's casing on its outer face
+            lobby_envs.append((lob, (lob["w"] / 2 + grow, lob["d"] / 2 + grow),
+                               (lob["z"] - H["FINISH_T"] - H["SLAB_T"], lob["z"] + lob["h"] + H["FINISH_T"]
+                                + H["SLAB_T"])))
+    for i in own:
+        row = w.part(i)
+        box = frame_box(rec, g, row)
+        if "d" not in row[12]:
+            deep = all(min(box[k][1], void[k][1]) - max(box[k][0], void[k][0]) > TOL for k in range(3))
+            expect(not deep, "%s: part %d (%s) stands in the shaft's void" % (rec["id"], i, w.names.get(i, row[0])))
+        if inside(box, shaft_env):
+            continue
+        ok = False
+        for lob, (ru, rv), (z0, z1) in lobby_envs:
+            pts = [lifts._to_frame(lob["cx"], lob["cy"], lob["yaw"], p[0], p[1]) + (p[2],) for p in corners(row)]
+            if all(abs(p[0]) <= ru + TOL and abs(p[1]) <= rv + TOL and z0 - TOL <= p[2] <= z1 + TOL for p in pts):
+                ok = True
+                break
+        expect(ok, "%s: part %d (%s) outside its envelope" % (rec["id"], i, row[0]))
+
+
+def check_fields(w, fields, built_paths, leaf_rows):
+    cfg = VAL
+    for t in fields:
+        d = t["doors"]
+        expect(d["axis"] == "x" and d["inward"] in (1, -1), "%s: wall not across plan x" % t["id"])
+        expect(d["door"] < d["size"] <= d["pitch"], "%s: door not narrower than its shaft" % t["id"])
+        expect(d["depth"] > 2 * cfg["CAR_GAP"] + cfg["CAR_FRONT"] + cfg["CAR_WALL"], "%s: shaft too shallow" % t["id"])
+        expect(d["height"] < d["carH"], "%s: doors reach the cab's ceiling" % t["id"])
+        mid = d["a0"] + d["size"] / 2
+        expect(abs(d["panel"] - mid) - (cfg["CALL_W"] / 2 + cfg["FRAME_W"]) > d["door"] / 2, "%s: panel on the door"
+               % t["id"])
+        labels = [f["label"] for f in t["floors"].values()]
+        ns = [f["n"] for f in t["floors"].values()]
+        expect(len(set(labels)) == len(labels) and len(set(ns)) == len(ns), "%s: labels or counters repeat" % t["id"])
+        expect(t["home"] in t["floors"] and t["tickets"] is False, "%s: home or tickets" % t["id"])
+        for key, f in t["floors"].items():
+            expect(f["lobby"] in built_paths, "%s: floor %s's lobby %s isn't a built model" % (t["id"], key,
+                                                                                               f["lobby"]))
+        # the leaves stand on the wall's centre line, face - inward * wall / 2, about the door's middle
+        x = d["face"] - d["inward"] * d["wall"] / 2
+        for row in leaf_rows[t["id"]]:
+            expect(abs(row[1] - x) < TOL and abs(row[2] - mid) < d["door"] / 2, "%s: a leaf off the wall's line"
+                   % t["id"])
+
+
+def refused(rec):
+    try:
+        lifts.check(rec, VAL)
+    except ValueError:
+        return True
+    return False
+
+
+def main():
+    w = Recorder()
+    layout = {lifts.LAYOUT_KEY: records()}
+    lifts.build(None, layout, w, kit)
+    fields = lifts.lift_fields(layout, kit)
+    # finishes and flags
+    for i in range(1, w.count() + 1):
+        row = w.part(i)
+        fin = row[10]
+        ok = is_finish(fin) and ((fin.startswith(FINISH_PALETTE) and fin[len(FINISH_PALETTE):] in kit.PALETTE_OK)
+                                 or (fin.startswith(FINISH_CONTEXT) and fin[len(FINISH_CONTEXT):] in CONTEXT_FINISHES))
+        expect(ok, "part %d: finish %r" % (i, fin))
+        expect(all(c in FLAGS for c in row[12]), "part %d: flags %r" % (i, row[12]))
+    # models: paths and part counts
+    path_of = {}
+    for i, name in w.models.items():
+        chain, p = [name], w.parents[i]
+        while p != 0:
+            chain.insert(0, w.models[p])
+            p = w.parents[p]
+        path_of[i] = ".".join([lifts.NAMES["root"], lifts.NAMES["below"]] + chain)
+    per_model = {}
+    for i in range(1, w.count() + 1):
+        per_model.setdefault(w.part(i)[13], []).append(i)
+    for m, parts in per_model.items():
+        expect(len(parts) <= MODEL_CAP, "model %s: %d parts" % (w.models.get(m), len(parts)))
+    # per lift
+    leaf_rows = {}
+    for rec in layout[lifts.LAYOUT_KEY]:
+        g = lifts.check(rec, VAL)
+        lift_index = next(i for i, n in w.models.items() if n == rec["id"] and w.parents[i] == 0)
+        models = lift_models(w, lift_index)
+        own = [i for m in models for i in per_model.get(m, [])]
+        check_lift(w, rec, g, own)
+        leaf_rows[rec["id"]] = []
+        for b in g["bands"]:
+            m = next(i for i in models if w.models[i] == lifts._landing_name(rec, b["stop"]))
+            parts = per_model.get(m, [])
+            leaves = [i for i in parts if w.names.get(i) == lifts.NAMES["door"]]
+            seams = [i for i in parts if w.names.get(i) == lifts.NAMES["seam"]]
+            expect(len(leaves) == 2 and len(seams) == 1, "%s %s: %d leaves, %d seams" % (rec["id"], b["stop"]["key"],
+                                                                                       len(leaves), len(seams)))
+            expect(all(w.part(i)[12] == "" for i in leaves), "%s %s: a leaf is flagged" % (rec["id"],
+                                                                                         b["stop"]["key"]))
+            expect(all("d" in w.part(i)[12] for i in seams), "%s %s: a seam isn't decor" % (rec["id"],
+                                                                                          b["stop"]["key"]))
+            leaf_rows[rec["id"]] += [w.part(i) for i in leaves]
+            spots = {a[1] for a in w.atts if w.part(a[0])[13] == m}
+            expect(spots == {lifts.NAMES["call_spot"], lifts.NAMES["display_spot"]}, "%s %s: spots %s" % (
+                rec["id"], b["stop"]["key"], spots))
+        print("%-13s %4d parts in %d models (%s)" % (rec["id"], len(own), len(models), ", ".join(
+            "%s %d" % (w.models[m], len(per_model.get(m, []))) for m in sorted(models) if m != lift_index)))
+    for i, j, d in kit.overlaps(w):
+        FAILS.append("solid parts %d (%s) and %d (%s) overlap by %.3f" % (i, w.part(i)[0], j, w.part(j)[0], d))
+    check_fields(w, fields, set(path_of.values()), leaf_rows)
+    # bad records
+    bad = records()[3]
+    bad["door_yaw"], bad["shaft"]["yaw"] = 90.0, 90.0
+    expect(refused(bad), "a door off plan x was built")
+    bad = records()[2]
+    bad["stops"][0]["lobby"]["omit"] = []
+    expect(refused(bad), "a lobby keeping the shaft's side was built")
+    print("total %d parts, %d lights" % (w.count(), w.lights))
+    print("LiftFields:")
+    for t in fields:
+        print(json.dumps(t, ensure_ascii=False, sort_keys=True))
+    for f in FAILS:
+        print("FAIL", f)
+    print("%s seoul_below_lifts (%d failures)" % ("PASS" if len(FAILS) == 0 else "FAIL", len(FAILS)))
+    return 0 if len(FAILS) == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
