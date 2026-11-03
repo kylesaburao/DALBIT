@@ -1,8 +1,12 @@
 --!strict
 -- The STAFF panel's TELEPORT section and its fade (README section 15; the HUD spec's 04 Staff): a card-footer action
--- per lift floor lowest first (the Panel's Teleports, labelled by its TeleportLabels: the key and the English name, as
--- the lift HUD shows them), two to a row in an equal grid (ui.actions: 2 x 2 for the four floors); an action asks for
--- ("Teleport", its floor key) and lights for nothing. The server fires Request back with ("Fade",
+-- per teleport target, group by group (TeleportTargets.groups over the Panel's Teleports, TeleportLabels and
+-- TeleportGroupOf, in TeleportGroupIds' order: Moonlight's lift floors lowest first, labelled by the key and the English
+-- name as the lift HUD shows them, then the Seoul towers' floors and the levels below), each group's actions two to a
+-- row in an equal grid (ui.actions: 2 x 2 for Moonlight's four floors). Each group with chips stands under its
+-- sub-heading (TeleportGroupLabels, Secondary) while more than one group has chips (TeleportTargets.headed); a group
+-- with none draws nothing. A chip the published lists can't place warns once and is left out. An action asks for
+-- ("Teleport", its key) and lights for nothing. The server fires Request back with ("Fade",
 -- "Out") once it takes a teleport (from a chip or /tp in chat) and ("Fade", "In") once the character stands on the new
 -- floor: a full-screen sheet (the Panel's TeleportFadeColor, black) in its own ScreenGui (TeleportFade, above the
 -- panel) fades in over the Panel's TeleportFadeOut and out over its TeleportFadeIn (ui.fadeOver). The fade's ScreenGui
@@ -19,6 +23,7 @@ local TweenService = game:GetService("TweenService")
 
 local N = require("./SkyNames")
 local PanelUi = require("./PanelUi")
+local TeleportTargets = require("./TeleportTargets")
 
 local PanelTeleport = {}
 
@@ -43,14 +48,42 @@ local function sheetOf(ui: PanelUi.Ui, gui: ScreenGui): (ScreenGui, Frame)
 	return fadeGui, black
 end
 
+-- each group's sub-heading (while more than one has chips) and its chips, two to a row, each asking for its key
+local function chipsOf(ui: PanelUi.Ui, box: Frame)
+	local v = ui.values
+	local split = PanelUi.split
+	local groups, skipped = TeleportTargets.groups(
+		split(v.Teleports),
+		split(v.TeleportLabels),
+		split(v.TeleportGroupOf),
+		split(v.TeleportGroupIds),
+		split(v.TeleportGroupLabels)
+	)
+	if #skipped > 0 then
+		warn("PanelTeleport: teleports with no label or group are left out: " .. table.concat(skipped, " "))
+	end
+	local headed = TeleportTargets.headed(groups)
+	for _, group in groups do
+		if headed then
+			local heading = ui.label(box, group.label, UDim2.new(1, 0, 0, v.LabelHeight), N.Role.Secondary)
+			heading.TextXAlignment = Enum.TextXAlignment.Left
+			heading.LayoutOrder = ui.nextOrder()
+		end
+		local labels: { string } = {}
+		for i, chip in group.chips do
+			labels[i] = chip.label
+		end
+		ui.actions(box, labels, function(index: number)
+			ui.ask(N.Request.Teleport, group.chips[index].key)
+		end)
+	end
+end
+
 function PanelTeleport.new(ui: PanelUi.Ui, parent: Instance, gui: ScreenGui): Teleport
 	local v = ui.values
 	local box = ui.section(parent)
 	ui.row(box, PanelUi.WORDS.Teleport)
-	local floors = PanelUi.split(v.Teleports)
-	ui.actions(box, PanelUi.split(v.TeleportLabels), function(index: number)
-		ui.ask(N.Request.Teleport, floors[index])
-	end)
+	chipsOf(ui, box)
 	local fadeGui, black = sheetOf(ui, gui)
 	local times: { [string]: number } = { [N.Fade.Out] = v.TeleportFadeOut, [N.Fade.In] = v.TeleportFadeIn }
 	local rest: thread? = nil -- the fade In's end, when the fade's ScreenGui is disabled again
