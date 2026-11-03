@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Offline test of studio/context/seoul_production.py (brief 42, s3): its section, checks and client run by s1's plan
+core, every check passing, and the contract's counts and client shape. Prints a FAIL line
+per failure and one DONE line at the end; exits nonzero on a failure. Run from the repo root:
+    python3 studio/context/tests/seoul_production_plan.py
+
+Runs s1's plan core (seoul_plan.py's archive, ctx and section protocol, the sections before this one included) and
+reads the Production results from it. The archive is read as JSON only, by the core.
+"""
+import math
+import runpy
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+import seoul_production as sp  # noqa: E402
+
+GENERATOR = HERE.parent / "seoul_plan.py"
+KEY = "Production"
+QUARTER = 90  # a head's mount yaw is a quarter turn past its azimuth (SeoulManifest's rule)
+
+
+FAILS = []
+
+
+def expect(ok, message):
+    if not ok:
+        FAILS.append(message)
+        print("FAIL " + message)
+
+
+def test_checks(results):
+    mine = [(ok, msg) for key, ok, msg in results if key == KEY]
+    expect(len(mine) > 0, "the core prints Production's checks")
+    for ok, message in mine:
+        expect(ok, "check: " + message)
+
+
+def has_none(v):
+    if v is None:
+        return True
+    if isinstance(v, dict):
+        return any(has_none(x) for x in v.values())
+    if isinstance(v, (list, tuple)):
+        return any(has_none(x) for x in v)
+    return False
+
+
+def test_sectors():
+    for azimuth, sector in ((269, 1), (210, 1), (209, 2), (150, 2), (90, 3), (30, 4), (0, 5), (330, 5), (356, 5),
+                            (270, 6), (329, 6)):
+        expect(sp.sector_of(azimuth) == sector, "sector_of(%g) == %d, got %d" % (azimuth, sector,
+                                                                                 sp.sector_of(azimuth)))
+
+
+def test_tables(ctx, prod):
+    expect(not has_none(prod), "no None in the Production table")
+    expect(len(prod["Compounds"]) == sp.COMPOUND_COUNT, "8 compounds")
+    expect([c["Index"] for c in prod["Compounds"]] == list(range(1, sp.COMPOUND_COUNT + 1)), "compounds by index")
+    for c in prod["Compounds"]:
+        expect(len(c["Fences"]) == 5, "compound %d: 5 fence panels" % c["Index"])
+        expect(len(c["Cabinets"]) == 3, "compound %d: 3 cabinets" % c["Index"])
+    rig = prod["Rig"]
+    for key, n in (("Footings", 6), ("Columns", 6), ("Beams", 3), ("Trusses", 3), ("Hangers", 3), ("Rings", 3),
+                   ("CrossMembers", 36), ("Pa", 10)):
+        expect(len(rig[key]) == n, "Rig.%s: %d (expected %d)" % (key, len(rig[key]), n))
+    expect(len(prod["Sensors"]) == 12, "12 sensors")
+    expect(len(prod["Monitors"]) == 24, "24 monitors")
+    expect(len(prod["Spots"]["Floor"]["Exclusions"]) == 32, "32 floor exclusions (8 compounds, 24 masts)")
+    names = [p["Name"] for p in prod["SoundPoints"]]
+    expect(names[:2] == ["Pylon01", "Pylon02"] and names[8] == "Pa01" and names[-1] == "Pa10", "sound point names")
+    risers = sp.riser_boxes(ctx)
+    expect(len(risers) == sp.COMPOUND_COUNT, "riser_boxes gives 8")
+    foot = ctx.z(sp.L1_FLOOR_M)
+    expect(all(abs(r["C"][2] - r["S"][2] / 2 - foot) < 1e-6 and abs(r["C"][2] + r["S"][2] / 2) < 1e-6 for r in risers),
+           "every riser runs from the street down to s5's L1 floor")
+    expect(isinstance(prod["SoundPoints"][0]["Position"], tuple), "server-side points stay tuples")
+    washes = [f for f in prod["Fixtures"] if f["Family"] == "Wash"]
+    expect(washes[0]["Id"] == sp.WASH_ID % 1, "wash ids start at 001")
+
+
+def test_client(data):
+    for key in ("Names", "Fixtures", "Zones", "HeadLimits", "HeadRest", "SoundPoints", "Spots"):
+        expect(key in data, "client has " + key)
+    row_keys = {"Id", "Family", "Group", "Sector", "Station", "Pylon", "Position", "Yaw", "Tilt", "Azimuth", "Mount",
+                "BindingKey", "Zone"}
+    expect(all(set(r) == row_keys for r in data["Fixtures"]), "client fixture rows share the contract's keys")
+    expect(all((r["Pylon"] != sp.NO_PYLON) == (r["Group"] == "pylon") for r in data["Fixtures"]),
+           "Pylon set on pylon rows only")
+    expect(all((r["Station"] != sp.NO_STATION) == (r["Group"] == "platform") for r in data["Fixtures"]),
+           "Station set on platform rows only")
+    zone_keys = {"Id", "Topology", "Center", "HalfExtents", "FocusHeight", "ParentId"}
+    expect(all(set(z) == zone_keys for z in data["Zones"]), "zone rows share one shape")
+    expect(not has_none(data), "no None in the client table")
+    spots = data["Spots"]
+    points = [c["Stand"] for c in spots["Counters"]] + [p for a in spots["Approach"] for p in a["Points"]] + [
+        spots["Floor"]["Centre"], spots["Zone"]["Min"], spots["Zone"]["Max"]] + [
+        b[k] for b in spots["Floor"]["Exclusions"] for k in ("C", "S")] + [p["Position"] for p in data["SoundPoints"]]
+    expect(all(isinstance(p, dict) and set(p) == {"x", "y", "z"} for p in points), "every client point is {x, y, z}")
+    keys = [r["BindingKey"] for r in data["Fixtures"]]
+    expect(len(keys) == len(set(keys)), "binding keys unique")
+    zone_ids = {z["Id"] for z in data["Zones"]}
+    expect(len(data["Zones"]) == 1 + sp.SECTOR_COUNT + sp.COMPOUND_COUNT, "zones: floor, 6 sectors, 8 pylons")
+    expect(all(r["Zone"] in zone_ids for r in data["Fixtures"]), "every fixture's zone exists")
+    for r in data["Fixtures"]:
+        if r["Family"] == "Head":
+            expect(abs((r["Yaw"] - r["Azimuth"] - QUARTER + 180) % 360 - 180) < 1e-2,
+                   "%s: head Yaw = Azimuth + 90" % r["Id"])
+            expect(r["Tilt"] == -90, "%s: head hangs straight down" % r["Id"])
+    lim = data["HeadLimits"]
+    expect(math.isclose(lim["PanMax"], 3 * math.pi) and math.isclose(lim["TiltMax"], math.pi / 6),
+           "head limits: pan 1.5 turns, tilt up to pi/6")
+
+
+def main():
+    plan = runpy.run_path(str(GENERATOR), run_name="notmain")
+    objects, constants, _ = plan["load_archive"]()
+    ctx = plan["Ctx"](objects, constants)
+    tables, clients, results = plan["run_sections"](ctx, lambda *_: None)
+    test_checks(results)
+    test_sectors()
+    test_tables(ctx, tables[KEY])
+    test_client(clients[KEY])
+    print("DONE seoul_production: %d failed" % len(FAILS))
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
