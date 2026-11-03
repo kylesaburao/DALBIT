@@ -7462,6 +7462,13 @@ Kit.ShowVenues = table.freeze({
 		Show = Kit.ClubLife.Show,
 		Rave = Kit.ClubLife.Rave,
 	}),
+	-- the Seoul 2100 stadium (brief 42), dormant; d2's s3 owns and extends it
+	hanmadang = table.freeze({
+		Id = "hanmadang",
+		Zone = "Hanmadang",
+		Lists = table.freeze({ Club = "Hanmadang", Hard = "Hanmadang" }),
+		Show = table.freeze({ Heads = false, Families = table.freeze({}) }),
+	}),
 })
 
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
