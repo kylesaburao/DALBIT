@@ -26,6 +26,8 @@
 --     house sign's, (height - 2 SIGN_MARGIN) / SIGN_LEADING; "exit", Circulation's exit sign's, EXIT_SIGN_TEXT /
 --     EXIT_SIGN_H of the height.
 --   SeoulRowsRead.hasFlag(flags, flag) -> boolean; SeoulRowsRead.fail(where, why) errors as the reader does.
+--   SeoulRowsRead.lookup(t: unknown, k: string) -> unknown: t[k] when t is a table, else nil; a typed read of a kit or
+--     plan table whose shape isn't known here, for any module that needs one.
 -- Types: Row ({ number }), Strings ({ string }), Tables, AttrValue, Set and one decoded record per row kind (ModelRow, PartRow, MetaRow, NameRow, TagRow, AttrRow,
 -- LightRow, AttachmentRow, BeamRow, GateRow, EmitterRow, SignRow, InteriorRow, TabletPlaceRow, TabletSeatRow).
 -- ModuleScript at ServerStorage.DalbitContext.SeoulRowsRead. Mirror of studio/context/SeoulRowsRead.luau in the
@@ -296,12 +298,13 @@ local function rowsOf(tables: { [string]: unknown }, key: string, strings: Strin
 end
 
 -- ---------------------------------------------------------------- lookups in the kit
-local function lookup(t: unknown, k: string): unknown
+function SeoulRowsRead.lookup(t: unknown, k: string): unknown
 	if type(t) == "table" then
 		return (t :: { [string]: unknown })[k]
 	end
 	return nil
 end
+local lookup = SeoulRowsRead.lookup
 
 local function startsWith(s: string, prefix: string): boolean
 	return string.sub(s, 1, #prefix) == prefix
