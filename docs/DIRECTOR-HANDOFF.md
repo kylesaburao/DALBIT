@@ -34,7 +34,7 @@ None set. Ask the user.
     (playchecklist.md, look-round steps, standing spot). In parallel b1-41-full folds b4-42-venue, b3-42-reg,
     seoul-s3-kit (VenueNames = main's superset), Show.Semantic -> ShowBeat, main; full suite + gate. Ready files in the
     session scratchpad: lookround.md (TestPlace, 17 Client command-bar lines, Seek_Eclipse 12/92), buildturn.md (b2:
-    121-commit expected diff, the rig attribute/tag hand check), playchecklist.md. b4's Q fixes still to re-fold.
+    121-commit expected diff, the rig attribute/tag hand check), playchecklist.md. b4's 8a98181d to fold.
   - b2 `a4686fa0135080192` (TestPlace2's old owner; ~390k tokens, replace if it passes 400k): idle except a
     read-only review of b1-41-cand. 41-sc at 74b9314e (reach bound), b1-41-fits merged.
   - b3 `aaaeeb973843f1ab7` (took over at 53e39afd): 24 stadium tracks logged (answer 66 keeps the short ones; answer
@@ -43,8 +43,8 @@ None set. Ask the user.
     tower-car Play is running (s4 holds writes until I say it's over); a second Play for the five below-street
     lifts waits for s5's Below built (TestPlace5).
   - b4 `ae630e7efd9202697`: b4-42-venue 006b9152 (per-venue crowd and DJs, ECLIPSE levels Off/Low/Night/Full =
-    Hina/22/30/38, Play passed); the NoPath was the navmesh not ready early in Play, not its code; implementer Q's
-    robustness fixes, then the sha to b1. At b1's fold it switches the Rotation strings to Kit.ShowVenueRotation.
+    Hina/22/30/38, Play passed); the NoPath was the navmesh not ready early in Play, not its code; Q's robustness fixes
+    done: b4-42-venue 8a98181d sent to b1 to fold (gate down only). At b1's fold it switches the Rotation strings to Kit.ShowVenueRotation.
 - **d2** (socket uds:/tmp/cc-socks/77178.sock): five builders s1-s5 at full parallel, s4 being replaced on its side;
   the user is redesigning the towers (iteration 2, answers 69+: same heights, about twice as wide). It asks me for
   every test-place move; I relay builder answers both ways.
