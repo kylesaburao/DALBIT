@@ -63,7 +63,8 @@ F_BRASS, F_LAWN, F_YARD, F_YARD_BED = P + "Brass", P + "Lawn", P + "Concrete", P
 F_MARK, F_GLASS, F_BRONZE, F_GLOW, F_INK = P + "Ceramic", P + "Glass", P + "Fin", P + "Glow", P + "Hood"
 FLAG_S, FLAG_D, FLAG_N = ROWS["FLAG_STRUCTURAL"], ROWS["FLAG_DECOR"], ROWS["FLAG_NO_SHADOW"]
 SIGN_FONT = "LabelFont"              # Kit.Display's in-world display face
-FACE_RIGHT, FACE_LEFT, FACE_FRONT = "Right", "Left", "Front"   # Enum.NormalId: local +X, -X, -Z (plan yaw + 90)
+FACE_RIGHT, FACE_LEFT, FACE_FRONT, FACE_BACK = "Right", "Left", "Front", "Back"   # Enum.NormalId: local +X, -X,
+# -Z (plan yaw + 90), +Z (plan yaw - 90)
 DOOR_SOUND = "Flush"                 # Kit.Sound.Doors key
 PAVILION_LIGHT = ROWS["LIGHT_KIT"] + "ShopDown"   # Kit.Light.ShopDown: the pavilion's ceiling light
 
@@ -173,7 +174,8 @@ class Site:
         on_site = [o for o in district["openings"] if self.on_site(((o["x0"] + o["x1"]) / 2, (o["y0"] + o["y1"]) / 2))]
         self.shafts = [((o["x0"], o["y0"], o["x1"], o["y1"]), o["name"]) for o in on_site]
         # the openings whose head (s5's) has a door onto the site: (box, name, the face it opens to: W, S, E or N)
-        self.doors = [((o["x0"], o["y0"], o["x1"], o["y1"]), o["name"], o["door"]) for o in on_site if o.get("door")]
+        self.doors = [((o["x0"], o["y0"], o["x1"], o["y1"]), o["name"], o["door"]) for o in on_site
+                      if o.get("door") and o["name"] not in district["heads"]]
         # the service heads over s5's stairs (district heads): walls round each opening on the sides no other owner
         # closes, stopping a joint short of one that does (s5's opening may touch it)
         t = D["wall"]
@@ -188,7 +190,8 @@ class Site:
             box = (cut[0] - cut[2], cut[1] - cut[3], cut[0] + cut[2], cut[1] + cut[3])
             # the roof overhangs a walled side by a wall's thickness where no owner stands that near
             eaves = [k for k in sides if not self.closed(box, k)]
-            self.heads.append(dict(name=name, box=box, opening=over, walls=sides, eaves=eaves))
+            door = next((o.get("door") for o in on_site if o["name"] == name and o.get("door")), "W")
+            self.heads.append(dict(name=name, box=box, opening=over, walls=sides, eaves=eaves, door=door))
         self.head_boxes = [h["box"] for h in self.heads]
         # what my surfaces keep off besides the owners: the ramp's long trench (cut straight along) and the small
         # boxes, s5's openings and the heads (carved round)
@@ -337,7 +340,7 @@ def stand_in():
         ramp=(1998, -489.6, 2022, -297.6),
         openings=[dict(x0=1991.7, y0=-245.3, x1=2025.7, y1=-230.3, name="GoodsLiftPlaza", door="E"),
                   dict(x0=2011.5, y0=-170.6, x1=2044.5, y1=-148.6, name="North-east service stair"),
-                  dict(x0=2138.0, y0=-538.6, x1=2158.0, y1=-530.6, name="Yard service stair")],
+                  dict(x0=2029, y0=-489.6, x1=2037, y1=-469.6, name="Yard service stair", door="N")],
         heads=["North-east service stair", "Yard service stair"],
     )
 

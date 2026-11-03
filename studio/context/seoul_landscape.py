@@ -46,10 +46,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # the site's sibling modules
 from seoul_landscape_base import (  # noqa: E402
-    BAND, BAND_EVERY, BENCH, BIN, BOLLARD, BRASS_W, D, DOOR_H, DOOR_SOUND, FACE_FRONT, FACE_LEFT, FLAG_D, FLAG_N,
+    FACE_BACK, FACE_RIGHT, BAND, BAND_EVERY, BENCH, BIN, BOLLARD, BRASS_W, D, DOOR_H, DOOR_SOUND, FACE_FRONT, FACE_LEFT, FLAG_D, FLAG_N,
     FLAG_S, F_BAND, F_BED, F_BRASS, F_BRONZE, F_DARK, F_GLASS, F_GLOW, F_INK, F_LAWN, F_MARK, F_SLAB, F_YARD,
     F_YARD_BED, GRATE, GRID, JOINT, KEY_KINDS, KEY_LOWEST, KEY_PIECES, L, LAMP, L_BAY, L_COLLAR, L_EXIT, L_FRAME, L_PAD,
-    S5, door_point, L_EXIT_LINE, L_FOOT, L_MARK, L_THRESHOLD, L_THRESHOLD_LINE, L_WALK, MAX_PART, Out, PAVILION_LIGHT, PIECE_KINDS,
+    S5, door_point, L_EXIT_LINE, L_FOOT, L_MARK, L_THRESHOLD, L_THRESHOLD_LINE, L_WALK, MAX_PART, Out,
+    PAVILION_LIGHT, PIECE_KINDS,
     ROAD_Z, ROWS, SET, SIGN_FONT, SP, STREET, SURF_LAWN, SURF_OVER, SURF_PAVE, Site, TREE, house_meta, pad, path,
     stand_in,
 )
@@ -58,7 +59,7 @@ from seoul_landscape_entry import (  # noqa: E402
     entry,
 )
 from seoul_landscape_geom import (  # noqa: E402
-    Index, band_xrange, box_poly, carve_all, ccw, clip_all, convex_hull, dist_pt_poly, edge_hit, frange, free_spans,
+    Index, band_xrange, box_poly, carve_all, ccw, in_poly, clip_all, convex_hull, dist_pt_poly, edge_hit, frange, free_spans,
     cut_round, grow_box, overlap, poly_center, rect_pts,
 )
 
@@ -368,6 +369,7 @@ def footpaths(s, o):
     needle = max(s.foundations, key=lambda f: poly_center(f)[0])
     fx0 = min(p[0] for p in needle)
     tx = min(max((yx0 + yx1) / 2, fx0 + P2 / 2), yx1 - P2 / 2)   # on the yard's edge, in line with NEEDLE's face
+    s.yard_link_x = tx
     tower_link(s, o, "yard_needle", tx, yy1 + JOINT, needle, upper=False)
 
 
@@ -419,9 +421,9 @@ def yard(s, o):
     clear = D["bay"] * bays / 2 + GRID
     for x in frange(x0 + GRID, x1 - GRID, GRID):
         if abs(x - xm) > clear:
-            o.piece(BOLLARD, x, y1 - k / 2, 0, 0)
+            put(s, o, BOLLARD, x, y1 - k / 2, 0, 0, 0, STREET["bollard"]["r"] + D["frame"])
     for x, y in ((x0 + k, y0 + k), (x1 - k, y0 + k), (x0 + k, y1 - k), (x1 - k, y1 - k)):
-        o.piece(LAMP, x, y, 0, math.degrees(math.atan2((y0 + y1) / 2 - y, xm - x)))
+        put(s, o, LAMP, x, y, 0, math.degrees(math.atan2((y0 + y1) / 2 - y, xm - x)), 0, D["frame"])
     bw, bd, _, _ = D["booth"]
     booth(o, x0 + k + m + bw / 2, y0 + k + m + bd / 2)
 
@@ -449,42 +451,64 @@ def booth(o, cx, cy):
 
 
 def service_heads(s, o):
-    """The service entrance heads, each a pavilion over one of s5's stairs (district heads), its door on the west: one
-    standing east of the yard gets a path from the yard to its door; the north-east one opens onto the plaza."""
-    yx0, yy0, yx1, yy1 = s.yard
+    """The service entrance heads, each a pavilion over one of s5's stairs (district heads). A head off the plaza gets
+    a path from its door, past its kerb, east or west to the yard's path to NEEDLE (s.yard_link_x), under a pad there;
+    the north-east one opens onto the plaza."""
     for head in s.heads:
-        pavilion_over(o, head)
-        x0, y0, x1, y1 = head["box"]
-        cy = (head["opening"][1] + head["opening"][3]) / 2
-        if x0 > yx1 and yy0 < cy < yy1:
-            path(o, f"{head['name']} path", (yx1 + JOINT, cy), (x0 - JOINT, cy), D["path"], "path")
+        face, edge, g0, g1 = pavilion_over(s, o, head)
+        if face not in ("N", "S") or math.dist(door_point(head["box"], face, 0), (s.cx, s.cy)) < D["plaza_r"]:
+            continue
+        out = 1 if face == "N" else -1
+        y = edge + out * (D["frame"] + D["path"] / 2)
+        xd = (g0 + g1) / 2
+        x = s.yard_link_x
+        path(o, f"{head['name']} path", (xd - D["door"] / 2, y), (x, y), D["path"], "path")
+        pad(o, x, y, D["path"] + 2 * D["pad"], D["path"] + 2 * D["pad"], 0, "head")
 
 
-def walls_round(o, box, opening, sides, h, meta):
+FACE_SIDE = {"W": 0, "S": 1, "E": 2, "N": 3}   # a door's face to its wall side (Site.closed's numbering)
+FACE_NORMAL = {"W": FACE_LEFT, "S": FACE_BACK, "E": FACE_RIGHT, "N": FACE_FRONT}   # a yaw-0 plate's face toward it
+
+
+def walls_round(o, box, opening, sides, h, face, owners, meta):
     """The walls of a head between box (their outline) and opening, on sides (0 west, 1 south, 2 east, 3 north; west
-    and east run the full depth), the west one round a door centred on the opening: returns the door's (x, y0, y1)."""
+    and east run the full depth, south and north between them), the one on `face` round a door centred on the
+    opening, with its header and a threshold; each piece cut clear of the other owners (a corner may meet a road):
+    returns the door (face, its wall's outer coordinate, the gap's ends)."""
     x0, y0, x1, y1 = box
     ox0, oy0, ox1, oy1 = opening
-    cy, door = (oy0 + oy1) / 2, D["door"]
-    if 0 not in sides:
-        raise ValueError(f"seoul_landscape: a head over {opening} has no west wall for its door")
-    for ya, yb in ((y0, cy - door / 2), (cy + door / 2, y1)):
-        o.box(((x0 + ox0) / 2, (ya + yb) / 2, (ox0 - x0) / 2, (yb - ya) / 2, 0), ROAD_Z, h, F_DARK, "Service", meta)
-    o.box(((x0 + ox0) / 2, cy, (ox0 - x0) / 2, door / 2, 0), DOOR_H, h, F_DARK, "Service", meta)
-    o.box(((x0 + ox0) / 2, cy, (ox0 - x0) / 2, door / 2, 0), ROAD_Z, 0, F_SLAB, "Service", meta, surface=SURF_PAVE,
-          base=True)
-    if 2 in sides:
-        o.box(((ox1 + x1) / 2, (y0 + y1) / 2, (x1 - ox1) / 2, (y1 - y0) / 2, 0), ROAD_Z, h, F_DARK, "Service", meta)
-    for side, ya, yb in ((1, y0, oy0), (3, oy1, y1)):
-        if side in sides:
-            o.box(((ox0 + ox1) / 2, (ya + yb) / 2, (ox1 - ox0) / 2, (yb - ya) / 2, 0), ROAD_Z, h, F_DARK, "Service",
-                  meta)
-    return x0, cy - door / 2, cy + door / 2
+    door = D["door"]
+    if FACE_SIDE[face] not in sides:
+        raise ValueError(f"seoul_landscape: a head over {opening} has no {face} wall for its door")
+    # each wall: (side, its rect across (a0, a1) and along (b0, b1) the wall, along x or not)
+    spans = {0: (x0, ox0, y0, y1, False), 2: (ox1, x1, y0, y1, False), 1: (y0, oy0, ox0, ox1, True),
+             3: (oy1, y1, ox0, ox1, True)}
+    out = None
+    for side in sides:
+        a0, a1, b0, b1, along_x = spans[side]
+
+        def put(c0, c1, z0, z1, finish=F_DARK, surface=None, base=False):
+            r = ((c0 + c1) / 2, (a0 + a1) / 2, (c1 - c0) / 2, (a1 - a0) / 2, 0) if along_x else \
+                ((a0 + a1) / 2, (c0 + c1) / 2, (a1 - a0) / 2, (c1 - c0) / 2, 0)
+            r = clip_all(r, owners, JOINT)
+            if r is not None:
+                o.box(r, z0, z1, finish, "Service", meta, surface=surface, base=base)
+        if side != FACE_SIDE[face]:
+            put(b0, b1, ROAD_Z, h)
+            continue
+        mid = ((ox0 + ox1) if along_x else (oy0 + oy1)) / 2
+        g0, g1 = mid - door / 2, mid + door / 2
+        put(b0, g0, ROAD_Z, h)
+        put(g1, b1, ROAD_Z, h)
+        put(g0, g1, DOOR_H, h)
+        put(g0, g1, ROAD_Z, 0, F_SLAB, SURF_PAVE, True)
+        out = (face, a0 if face in ("W", "S") else a1, g0, g1)
+    return out
 
 
-def head_top(o, name, box, opening, door, h, sides, meta):
-    """A head's roof with brass lines along its long edges, its door (one bronze leaf hinged at its south jamb,
-    swinging out west; any player opens it), the lit sign over the door (서비스 출입구 over SERVICE ENTRANCE: dark
+def head_top(o, name, box, opening, door, h, sides, owners, meta):
+    """A head's roof with brass lines along its south and north edges, its door (one bronze leaf hinged at the gap's
+    low end, swinging out; any player opens it), the lit sign over the door (서비스 출입구 over SERVICE ENTRANCE: dark
     letters on glowing plates) and a glowing ceiling panel with its light over the opening. The roof overhangs the
     sides (0 west, 1 south, 2 east, 3 north) in `sides` by a wall's thickness and stops at the others."""
     x0, y0, x1, y1 = box
@@ -492,37 +516,51 @@ def head_top(o, name, box, opening, door, h, sides, meta):
     over = [t if k in sides else 0.0 for k in range(4)]
     rx0, ry0, rx1, ry1 = x0 - over[0], y0 - over[1], x1 + over[2], y1 + over[3]
     ox0, oy0, ox1, oy1 = max(opening[0], x0), max(opening[1], y0), min(opening[2], x1), min(opening[3], y1)
-    dx, dy0, dy1 = door
-    o.box(((rx0 + rx1) / 2, (ry0 + ry1) / 2, (rx1 - rx0) / 2, (ry1 - ry0) / 2, 0), h, h + roof, F_DARK, "Service",
-          meta)
-    for side, y in ((1, ry0 - BRASS_W / 2), (3, ry1 + BRASS_W / 2)):
-        if side in sides:
-            o.box(((rx0 + rx1) / 2, y, (rx1 - rx0) / 2, BRASS_W / 2, 0), h + (roof - BRASS_W) / 2,
+    top = clip_all(((rx0 + rx1) / 2, (ry0 + ry1) / 2, (rx1 - rx0) / 2, (ry1 - ry0) / 2, 0), owners, JOINT)
+    o.box(top, h, h + roof, F_DARK, "Service", meta)
+    for side, y, planned in ((1, top[1] - top[3] - BRASS_W / 2, ry0), (3, top[1] + top[3] + BRASS_W / 2, ry1)):
+        if side in sides and abs(abs(y - planned) - BRASS_W / 2) < JOINT:   # not where the roof was cut short
+            o.box((top[0], y, top[2], BRASS_W / 2, 0), h + (roof - BRASS_W) / 2,
                   h + (roof + BRASS_W) / 2, F_BRASS, "Service", meta, flags=FLAG_S + FLAG_N)
-    width, cy = dy1 - dy0, (dy0 + dy1) / 2
+    face, edge, g0, g1 = door
+    width, mid = g1 - g0, (g0 + g1) / 2
+    along_x = face in ("S", "N")
+    out = 1 if face in ("E", "N") else -1               # the door's outward direction along its wall's normal
+    inner = edge - out * t / 2                          # the leaf in the wall's middle
     gm = o.w.model(f"{name}Door")
-    leaf = o.w.box(dx + t / 2, cy, DOOR_H / 2, 2 * D["sign_t"], width - JOINT, DOOR_H - JOINT, 0, finish=F_BRONZE,
-                   meta=meta, flags="", model=gm)
-    o.w.gate(gm, dx + t / 2, dy0, 0, width, dx + t / 2, cy, 90, leaf, DOOR_SOUND)
-    sh, gap = D["sign_h"], D["sign_gap"]
+    lt = 2 * D["sign_t"]
+    if along_x:
+        leaf = o.w.box(mid, inner, DOOR_H / 2, width - JOINT, lt, DOOR_H - JOINT, 0, finish=F_BRONZE, meta=meta,
+                       flags="", model=gm)
+        o.w.gate(gm, g0, inner, 0, width, mid, inner, 90 * out, leaf, DOOR_SOUND)
+    else:
+        leaf = o.w.box(inner, mid, DOOR_H / 2, lt, width - JOINT, DOOR_H - JOINT, 0, finish=F_BRONZE, meta=meta,
+                       flags="", model=gm)
+        o.w.gate(gm, inner, g0, 0, width, inner, mid, -90 * out, leaf, DOOR_SOUND)
+    sh, gap, st = D["sign_h"], D["sign_gap"], D["sign_t"]
     z = h - gap
     for text in ("서비스 출입구", "SERVICE ENTRANCE"):
-        plate = o.box((x0 - D["sign_t"] / 2, cy, D["sign_t"] / 2, (y1 - y0) / 2 - t, 0), z - sh, z, F_GLOW, "Service",
-                      meta, flags=FLAG_S + FLAG_N)
-        o.w.sign(plate, FACE_LEFT, text, SIGN_FONT, F_INK)
+        if along_x:
+            r = ((x0 + x1) / 2, edge + out * st / 2, (x1 - x0) / 2 - t, st / 2, 0)
+        else:
+            r = (edge + out * st / 2, (y0 + y1) / 2, st / 2, (y1 - y0) / 2 - t, 0)
+        plate = o.box(r, z - sh, z, F_GLOW, "Service", meta, flags=FLAG_S + FLAG_N)
+        o.w.sign(plate, FACE_NORMAL[face], text, SIGN_FONT, F_INK)
         z -= sh + gap
-    light = o.box(((ox0 + ox1) / 2, (oy0 + oy1) / 2, (ox1 - ox0) / 2, (oy1 - oy0) / 2, 0), h - D["sign_t"], h, F_GLOW,
+    light = o.box(((ox0 + ox1) / 2, (oy0 + oy1) / 2, (ox1 - ox0) / 2, (oy1 - oy0) / 2, 0), h - st, h, F_GLOW,
                   "Service", meta, flags=FLAG_D + FLAG_N)
     o.w.light(light, PAVILION_LIGHT, "", 0, 0, 0, "")
 
 
-def pavilion_over(o, head):
+def pavilion_over(s, o, head):
     """A service head: a dark-stone pavilion over s5's stair (s5 builds the stair in its opening), walls on the sides
-    no other owner closes, its door on the west."""
+    no other owner closes, its door on the face s5 gives (west when none)."""
     meta = house_meta(o, "service_head", head["name"])
     h = D["pavilion_h"]
-    door = walls_round(o, head["box"], head["opening"], head["walls"], h, meta)
-    head_top(o, head["name"], head["box"], head["opening"], door, h, head["eaves"], meta)
+    owners = [p for _, p in s.owners() if not in_poly(poly_center(p), box_poly(head["opening"]))]
+    door = walls_round(o, head["box"], head["opening"], head["walls"], h, head["door"], owners, meta)
+    head_top(o, head["name"], head["box"], head["opening"], door, h, head["eaves"], owners, meta)
+    return door
 
 
 def frames(s, o):
@@ -535,6 +573,7 @@ def frames(s, o):
     jobs = [(S5 + "ramp", s.ramp, (0, 2, 3), True)]
     jobs += [(S5 + n, b, (0, 1, 2, 3), False) for b, n in s.shafts if n not in s.d["heads"]]
     jobs += [(h["name"], h["box"], tuple(h["walls"]), False) for h in s.heads]
+    ramp_kerb = [box_poly(grow_box(s.ramp, f))]    # a head beside the ramp leaves that side to the ramp's kerb
     for name, (x0, y0, x1, y1), sides, railed in jobs:
         g = JOINT
         strips = {0: (x0 - f, y0 - f, x0 - g, y1 + f), 2: (x1 + g, y0 - f, x1 + f, y1 + f),
@@ -542,10 +581,11 @@ def frames(s, o):
         for side in sides:
             a, b, c, d = strips[side]
             whole = ((a + c) / 2, (b + d) / 2, (c - a) / 2, (d - b) / 2, 0)
-            if not any(overlap(rect_pts(whole), p, JOINT) for p in owners):
+            keep_off = owners + (ramp_kerb if not name.startswith(S5) else [])
+            if not any(overlap(rect_pts(whole), p, JOINT) for p in keep_off):
                 pieces = [whole]
             else:   # an owner crosses it: in short lengths, each cut clear, so the kerb follows the owner's edge
-                pieces = [clip_all(q, owners, JOINT) for q in kerb_lengths((a, b, c, d), D["kerb_step"])]
+                pieces = [clip_all(q, keep_off, JOINT) for q in kerb_lengths((a, b, c, d), D["kerb_step"])]
             for r in pieces:
                 if r is None or math.dist(r[:2], (s.cx, s.cy)) < s.drum + max(r[2], r[3]):
                     continue
