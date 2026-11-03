@@ -364,6 +364,25 @@ def test_parts_in():
     check("parts_in rejects an unknown model", raises(lambda: r.parts_in(9)))
 
 
+def test_mirrors():
+    """The show names seoul_rows mirrors from Luau equal their sources (VenueNames, SeoulNames)."""
+    import re
+    studio = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    venue = open(os.path.join(studio, "club", "client", "VenueNames.luau"), encoding="utf-8").read()
+    names = open(os.path.join(studio, "context", "SeoulNames.luau"), encoding="utf-8").read()
+
+    def field(text, table, key):
+        m = re.search(r"\b" + table + r"\s*=\s*table\.freeze\(\{[^}]*\b" + key + r'\s*=\s*"([^"]*)"', text, re.S)
+        return m.group(1) if m else None
+
+    for got, table, key in ((sr.ATTR_VENUE, "Attr", "Venue"), (sr.ATTR_RUN, "Attr", "Run"),
+                            (sr.TAG_FIXTURE, "Tag", "Fixture"), (sr.TAG_RIG, "Tag", "Rig")):
+        check("%s mirrors VenueNames.%s.%s" % (got, table, key), field(venue, table, key) == got, field(venue, table, key))
+    for got, key in ((sr.ATTR_SHOW_DOMAIN, "ShowDomain"), (sr.ATTR_SHOW_SAMPLE, "ShowSample")):
+        m = re.search(r"\b" + key + r'\s*=\s*"([^"]*)"', names)
+        check("%s mirrors SeoulNames.Attr.%s" % (got, key), m is not None and m.group(1) == got)
+
+
 def main():
     test_interface()
     test_meta()
@@ -375,6 +394,7 @@ def main():
     test_bounds()
     test_member()
     test_parts_in()
+    test_mirrors()
     failed = results.count(False)
     print("%s seoul_rows %d checks, %d failed" % ("PASS" if failed == 0 else "FAIL", len(results), failed))
     sys.exit(1 if failed else 0)
