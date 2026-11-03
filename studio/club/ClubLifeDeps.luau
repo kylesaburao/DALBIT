@@ -1,11 +1,11 @@
 --!strict
 -- The modules the club life uses (ClubLife, the club's crowd), required once here in the order ClubLife has always
 -- required them, so the ClubLife modules share one copy, and the types of theirs the ClubLife modules name. Owns
--- nothing else but the staff speech's lookup (below): no other state, no instances. The club's own modules (siblings in ServerScriptService.DalbitClub) are
+-- nothing else: no state, no instances. The club's own modules (siblings in ServerScriptService.DalbitClub) are
 -- required by string; the rest (Kit and Plan from ServerStorage.DalbitBuild, ReplicatedStorage.DalbitClub's shared
 -- ones, the sound's Transport, ServerScriptService.DalbitNpcs' shared NPC modules) are each waited for by name
 -- (ClubLifeNames.Module) and typed from their fixed location (a type only, never run). The first require of this
--- module yields until each is there.
+-- module yields until each is there. Owns no state: what a lookup or a source keeps is the venue's (ClubLifeState's).
 --
 --   ClubLifeDeps.Kit, .Plan                          -- the build's data
 --   ClubLifeDeps.ClubLooks, .EventLooks, .B2B, .CueClock, .EarlyDjs, .GuestSet, .ClubDance, .ClubberLookData
@@ -22,20 +22,16 @@
 --       -- ClubBeat.parseCues of the track's published <cueMapAttribute><key> on ReplicatedStorage.<config>, read when
 --       -- the source first builds that track: with that Configuration absent it warns and the track has no peaks; a
 --       -- map's unreadable entries are warned
---   ClubLifeDeps.beatSource                          -- ECLIPSE's source (sourceFor): venue VenueNames.Default
---       -- (ReplicatedStorage.DalbitClub.VenueNames), TrackData, Kit.ClubLife.Tempo, BarBeats, the venue's Beat values
---       -- (Kit.ShowVenues[VenueNames.Default].Beat: Kit.ClubLife.ShowBeat) EnergyStep and MaxLate, its maps the
---       -- CueMap_<key> on ReplicatedStorage.ClubLife (ClubLifeSetup's)
+--   ClubLifeDeps.VenueNames                          -- ReplicatedStorage.DalbitClub.VenueNames (the show venues' names)
 --   ClubLifeDeps.Transport                           -- ReplicatedStorage.DalbitSound.Transport
 --   ClubLifeDeps.NpcBody, .NpcWalk, .Claims, .HouseRules, .ClubSpots, .SeatGroups, .Clubbers
 --                                                    -- ServerScriptService.DalbitNpcs'
---   ClubLifeDeps.staffSpeech() -> StaffSpeech?       -- ServerScriptService.DalbitNpcs.StaffSpeech (the staff's chat
+--   ClubLifeDeps.staffSpeech(lookup) -> StaffSpeech? -- ServerScriptService.DalbitNpcs.StaffSpeech (the staff's chat
 --       -- bubbles), found on first use, not waited for, by the name the house life's LifeNames.Module gives it, and
---       -- kept once found. nil while it is absent (looked for again at the next call; ClubLifeSpeech warns once) and
---       -- for good once its require fails (warned once here, with the error, and not retried). Its first require waits
---       -- on the folders the house life's LifeDeps waits on
--- State: the staff speech's lookup (the module once found, whether its require failed); only staffSpeech reads or
--- writes it. beatSource keeps its own built tracks inside itself (ClubBeat.new's).
+--       -- kept in lookup (a venue's S.speech: { found, failed }) once found. nil while it is absent (looked for again
+--       -- at the next call; ClubLifeSpeech warns once) and for good once its require fails (warned once here, with the
+--       -- error, and not retried). Its first require waits on the folders the house life's LifeDeps waits on
+-- A source keeps its own built tracks inside itself (ClubBeat.new's); each venue keeps its own (S.beatSource).
 -- Types:
 --   ClubLifeDeps.ClubCfg     -- Kit.ClubLife's
 --   ClubLifeDeps.Clock       -- CueClock.Clock, a cue clock
@@ -44,7 +40,9 @@
 --   ClubLifeDeps.Cues        -- a track's parsed cues (ClubCues.parse's)
 --   ClubLifeDeps.Leg, .Point -- B2B.Leg (a leg under way) and B2B.Point (a route's point)
 --   ClubLifeDeps.DjPlanCfg   -- DjPlan.Cfg's shape
---   ClubLifeDeps.BeatSource, .BeatTrack -- ClubBeat.Source and ClubBeat.Track (by typeof: the cast require hides them)
+--   ClubLifeDeps.BeatSource, .BeatTrack -- ClubBeat.Source and ClubBeat.Track (by typeof: the cast require hides them;
+--                            -- a type only, never run)
+--   ClubLifeDeps.SpeechLookup, .StaffSpeech -- staffSpeech's lookup (ClubLifeState's) and what it finds
 --   ClubLifeDeps.BeatVenue   -- a venue's values for sourceFor
 -- Mirror of studio/club/ClubLifeDeps.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -77,7 +75,7 @@ type ClubSpots = typeof(require(ServerScriptService.DalbitNpcs.ClubSpots))
 type SeatGroups = typeof(require(ServerScriptService.DalbitNpcs.SeatGroups))
 type Clubbers = typeof(require(ServerScriptService.DalbitNpcs.Clubbers))
 type LifeNames = typeof(require(ServerScriptService.DalbitNpcs.LifeNames))
-type StaffSpeech = typeof(require(ServerScriptService.DalbitNpcs.StaffSpeech))
+export type StaffSpeech = typeof(require(ServerScriptService.DalbitNpcs.StaffSpeech))
 
 local DalbitBuild = ServerStorage:WaitForChild(M.DalbitBuild)
 local Kit = require(DalbitBuild:WaitForChild(M.Kit)) :: Kit
@@ -114,14 +112,13 @@ local SeatGroups = require(DalbitNpcs:WaitForChild(M.SeatGroups)) :: SeatGroups
 local Clubbers = require(DalbitNpcs:WaitForChild(M.Clubbers)) :: Clubbers
 local LifeNames = require(DalbitNpcs:WaitForChild(M.LifeNames)) :: LifeNames
 
--- the staff speech's lookup (see the header)
-local speechFound: StaffSpeech? = nil
-local speechFailed = false
+-- the staff speech's lookup (a venue's S.speech)
+export type SpeechLookup = { found: StaffSpeech?, failed: boolean }
 
 -- the staff's speech, required on first use: nil while the module is absent, and for good once its require fails
-local function staffSpeech(): StaffSpeech?
-	if speechFound ~= nil or speechFailed then
-		return speechFound
+local function staffSpeech(lookup: SpeechLookup): StaffSpeech?
+	if lookup.found ~= nil or lookup.failed then
+		return lookup.found
 	end
 	local child = DalbitNpcs:FindFirstChild(LifeNames.Module.StaffSpeech)
 	if child == nil or not child:IsA(Names.Class.ModuleScript) then
@@ -129,12 +126,12 @@ local function staffSpeech(): StaffSpeech?
 	end
 	local ok, result = pcall(require, child)
 	if not ok then
-		speechFailed = true
+		lookup.failed = true
 		warn("ClubLifeDeps: the staff's speech failed to load, so the DJs say no lines: " .. tostring(result))
 		return nil
 	end
-	speechFound = result :: StaffSpeech
-	return speechFound
+	lookup.found = result :: StaffSpeech
+	return lookup.found
 end
 
 type BeatCues = typeof((ClubBeat.parseCues(nil)))
@@ -191,19 +188,6 @@ local function sourceFor(venue: BeatVenue)
 	})
 end
 
--- ECLIPSE's beat source
-local eclipseBeat = Kit.ShowVenues[VenueNames.Default].Beat
-local beatSource = sourceFor({
-	name = VenueNames.Default,
-	tracks = TrackData,
-	tempo = Kit.ClubLife.Tempo,
-	beatsPerBar = Kit.ClubLife.BarBeats,
-	energyStep = eclipseBeat.EnergyStep,
-	maxLate = eclipseBeat.MaxLate,
-	config = ClubNames.Inst.ClubLife,
-	cueMapAttribute = Kit.ClubLife.CueMapAttribute,
-})
-
 export type ClubCfg = typeof(Kit.ClubLife)
 export type Clock = CueClock.Clock
 export type EarlyState = EarlyDjs.State
@@ -211,9 +195,9 @@ export type EarlyRng = EarlyDjs.Rng
 export type Request = GuestSet.Request
 -- a track's parsed cues, as ClubCues.parse returns them (its types are not reachable through the cast require)
 export type Cues = typeof((ClubCues.parse()))
-export type BeatSource = typeof(beatSource)
--- (a type only: typeof never runs the call)
-export type BeatTrack = typeof(assert((beatSource:track(nil)), "a track"))
+-- (types only: typeof never runs the calls)
+export type BeatSource = typeof(sourceFor(nil :: never))
+export type BeatTrack = typeof(assert((sourceFor(nil :: never):track(nil)), "a track"))
 export type Leg = B2B.Leg
 export type Point = B2B.Point
 -- DjPlan.Cfg's shape (its types are not reachable through the cast require): DjPlan.aside checks it at each call
@@ -248,7 +232,7 @@ return table.freeze({
 	BeatMap = BeatMap,
 	ClubBeat = ClubBeat,
 	sourceFor = sourceFor,
-	beatSource = beatSource,
+	VenueNames = VenueNames,
 	Transport = Transport,
 	ClubDance = ClubDance,
 	DanceTempo = DanceTempo,
