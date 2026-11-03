@@ -2,10 +2,14 @@
 """Offline checks of studio/context/seoul_production_compounds.py on one hand-written mock compound (the contract's
 Compounds shapes, docs/detail-notes/seoul/production.md, turned by MOCK_YAW): one member part per archive member with
 its id, every part inside its compound's model and every model within the chunk limit, the gate row, rung pitch,
-structural flags on structure only, finishes from the Finish table only, the riser well and the ladder's opening left
-open, and ladder_rows on its own. Parts are read through RowWriter.part and corners, the Meta, Models and Gates rows as
-the writer was given them (tables()' encoding is the builder's). Prints each failure and one DONE line; exits nonzero
-on a failure. Run from the repo root:
+structural flags on structure only, finishes from the Finish table only, the riser well left open, and ladder_rows on
+its own. The climb, on the mock and on each real compound: the climbing line's box (the ladder's width by
+CLIMB_ROOM inward from its inner face, from the plinth top to the cap's top) meets no collidable part but the ladder's
+own, the rungs stand at the archive's pitch up to the cap's top, and the stiles stand LADDER_HANDHOLD above it. The
+riser guard: every open side of the well but the hatch's is guarded, the hatch's side is clear, and the guard meets
+neither the fence, the gate nor the climbing line. Parts are read through RowWriter.part and corners, the Meta, Models
+and Gates rows as the writer was given them (tables()' encoding is the builder's). Prints each failure and one DONE
+line; exits nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_production_compounds_test.py
 """
 import math
@@ -27,7 +31,16 @@ PLINTH_TOP = 0.8
 FENCE = (12.5, 15.5, 8.0, 0.4)  # the fence rectangle's half sizes (u, v), its height and thickness
 GAP = (-0.65, 4.65)           # the gate gap's u range on the -v side
 CLEARANCE = 0.1
-LADDER_V = -5.1               # the ladder's line, on the pylon's -v face
+PYLON_HALF = 5.0              # the mock pylon's columns stand at (+-PYLON_HALF, +-PYLON_HALF)
+HORIZONTAL_W = 0.73           # its horizontals' section
+LADDER_V = -PYLON_HALF + HORIZONTAL_W / 2  # the ladder's line: on the inner face of the -v face's horizontals, as the
+#                                           archive's ladders stand
+RISER = ((0.0, 12.135), (5.67, 6.33))  # the mock riser well's centre and size (u, v): against the +v fence's inner face
+ROUND_TOL = 2e-3              # two of the real table's thousandth roundings: its rung heights' scatter
+GUARD_ROOM = spc.KICK[0] + spc.GUARD_POST[0]  # the strip outside a well side where its guard (or the fence) stands
+HOUSE_ROLES = ("ladder_rung", "ladder_stile")  # the house parts the ladder's extension adds
+END_GAP = 1.0                 # the most a guarded well side may stay open at an end (where the guard stops short of the
+#                               fence): half an R15's 2-stud width, too narrow to walk into the well
 FINISH = dict(concrete=("Palette", "Concrete"), structural=("Palette", "Fin"), steel_light=("Palette", "Stainless"),
               fence=("Palette", "Grate"), technical=("Palette", "Hood"), bronze=("Palette", "Brass"))
 
@@ -65,14 +78,15 @@ def mock_fences():
 
 
 def mock_frame():
-    corners = [(-5, -5), (5, -5), (5, 5), (-5, 5)]
+    h = PYLON_HALF
+    corners = [(-h, -h), (h, -h), (h, h), (-h, h)]
     cols = [beam("pylon_column", i + 1, (u, v, -1.7), (u, v, 83.3), 1.7) for i, (u, v) in enumerate(corners)]
     hor, dia = [], []
     for level in range(11):
         z = level * 25 / 3
         for k in range(4):
             a, b = corners[k], corners[(k + 1) % 4]
-            hor.append(beam("pylon_horizontal", len(hor) + 1, (a[0], a[1], z), (b[0], b[1], z), 0.73))
+            hor.append(beam("pylon_horizontal", len(hor) + 1, (a[0], a[1], z), (b[0], b[1], z), HORIZONTAL_W))
             if level < 5:
                 z1 = (2 * level + 1) * 25 / 3
                 z0 = 2 * level * 25 / 3
@@ -105,7 +119,8 @@ def mock_compound():
         b["Kind"] = kind
         cabinets.append(b)
     hinge = at(GAP[0], -FENCE[1], PLINTH_TOP)
-    riser = box("service_riser", 1, (9.1, 5, -20), (6.33, 5.67, 40), prefix="house.production")
+    riser = box("service_riser", 1, (RISER[0][0], RISER[0][1], -20), (RISER[1][0], RISER[1][1], 40),
+                prefix="house.production")
     riser.update(Index=1, SourceObjectId="basement.production_shaft.001")
     return dict(
         Index=1, Id="production.compound_plinth.001", Centre=at(0, 0, 0.4), Yaw=MOCK_YAW, Azimuth=-4.0,
@@ -204,9 +219,18 @@ def test_members(prod, t):
         role = spc._component(mid)[1]
         own = [r for r in parts if meta_of(t, r)[ME["sourceId"]] == mid and meta_of(t, r)[ME["component"]] == role]
         check("one member part for %s" % mid, len(own) == 1, "%d" % len(own))
-    known = set(ids) | {spc.HATCH_ID % c["Index"]}
-    stray = {meta_of(t, r)[ME["sourceId"]] for r in parts} - known
-    check("every part carries a member's id", len(stray) == 0, repr(sorted(stray)))
+    known = set(ids) | {spc.HATCH_ID % c["Index"], spc.WELL_GUARD_ID % c["Index"]}
+    house = {meta_of(t, r)[ME["sourceId"]] for r in parts if meta_of(t, r)[ME["component"]] in HOUSE_ROLES
+             and meta_of(t, r)[ME["sourceId"]].startswith(spc.HOUSE + spc.ID_SEP)}
+    stray = {meta_of(t, r)[ME["sourceId"]] for r in parts} - known - house
+    check("every part carries a member's id or a house id", len(stray) == 0, repr(sorted(stray)))
+    for r in parts:
+        sid, comp = meta_of(t, r)[ME["sourceId"]], meta_of(t, r)[ME["component"]]
+        if sid in house:
+            bits = sid.split(spc.ID_SEP)
+            group = spc._component(c["Pylon"]["Ladder"]["Rungs"][0]["Id"])[0]
+            ok = len(bits) == 4 and bits[1] == group and bits[2] == comp and bits[3].isdigit()
+            check("house id %s in the house.<group>.<role>.<nnn> form with its parent's role" % sid, ok)
     check("every part has a Meta", all(r[P["meta"]] > 0 for r in parts))
     placements = {m[ME["placement"]] for m in t[sr.KEY_META]}
     check("one placement group", placements == {spc.PLACEMENT % c["Index"]}, repr(placements))
@@ -264,9 +288,11 @@ def test_gate(prod, t):
 def test_ladder(prod, t):
     rungs = sorted((r for r in t[sr.KEY_PARTS] if meta_of(t, r)[ME["component"]] == "ladder_rung"),
                    key=lambda r: r[P["cz"]])
-    check("one part per rung", len(rungs) == RUNGS, "%d" % len(rungs))
+    archive = [r for r in rungs if not meta_of(t, r)[ME["sourceId"]].startswith(spc.HOUSE + spc.ID_SEP)]
+    check("one part per archive rung", len(archive) == RUNGS, "%d" % len(archive))
     steps = [b[P["cz"]] - a[P["cz"]] for a, b in zip(rungs, rungs[1:])]
-    check("compound rung pitch is the archive's", all(math.isclose(s, RUNG_PITCH, abs_tol=TOL) for s in steps))
+    check("compound rung pitch is the archive's, house rungs too",
+          all(math.isclose(s, RUNG_PITCH, abs_tol=TOL) for s in steps))
     check("rungs collide and are cylinders", all(sr.FLAG_DECOR not in r[P["flags"]] and r[P["shape"]] == sr.SHAPE_CYL
                                                   for r in rungs))
     rs = sr.Rows()
@@ -341,21 +367,179 @@ def test_openings(prod, t):
     lip = [r for r in hatch if meta_of(t, r)[ME["component"]] == "riser_hatch.kick"]
     check("a kick-plate lip on each side of the opening", len(lip) == 4
           and all(sr.FLAG_DECOR not in r[P["flags"]] for r in lip))
-    for deck in c["Pylon"]["Platforms"]:
+    for deck in c["Pylon"]["Platforms"] + [c["Pylon"]["Cap"]]:
+        role = spc._component(deck["Id"])[1]
         pieces = [r for r in parts if meta_of(t, r)[ME["sourceId"]] == deck["Id"]
-                  and meta_of(t, r)[ME["component"]] in ("service_platform", "service_platform.piece")]
-        f = (deck["C"][0], deck["C"][1], deck["Yaw"])
-        stile_v = [spc._to_local(f, s["A"])[1] for s in c["Pylon"]["Ladder"]["Stiles"]]
-        stile_u = [spc._to_local(f, s["A"])[0] for s in c["Pylon"]["Ladder"]["Stiles"]]
-        climb = (min(stile_u), max(stile_u), min(stile_v) - spc.LADDER_HOLE[2], max(stile_v))
-        check("landing %s keeps the ladder's opening" % deck["Id"],
-              len(pieces) > 1 and not any(overlaps(local_aabb(r, deck), climb) for r in pieces))
-        check("landing %s pieces collide" % deck["Id"], all(sr.FLAG_DECOR not in r[P["flags"]] for r in pieces))
+                  and meta_of(t, r)[ME["component"]] in (role, role + spc.DETAIL_SEP + spc.D["piece"])]
+        check("%s opens round the climbing line in pieces" % deck["Id"], len(pieces) > 1, "%d" % len(pieces))
+        check("%s pieces collide" % deck["Id"], all(sr.FLAG_DECOR not in r[P["flags"]] for r in pieces))
+    for deck in c["Pylon"]["Platforms"]:
         posts = [r for r in parts if meta_of(t, r)[ME["component"]] == "safety_guard.post"
                  and r[P["cz"]] > deck["C"][2] and r[P["cz"]] - deck["C"][2] < spc.GUARD_POST[1]]
-        front = (climb[0], climb[1], -math.inf, climb[3])
-        check("landing %s's guard posts stand clear of the climb" % deck["Id"],
-              len(posts) > 0 and not any(overlaps(local_aabb(r, deck), front) for r in posts))
+        mids = [r for r in parts if meta_of(t, r)[ME["component"]] == "safety_guard.rail"
+                and r[P["cz"]] > deck["C"][2] and r[P["cz"]] - deck["C"][2] < spc.GUARD_POST[1]]
+        check("landing %s's guard keeps its posts and mid rails" % deck["Id"],
+              len(posts) > 1 and len(mids) == len(posts) - 1, "%d posts, %d mid rails" % (len(posts), len(mids)))
+
+
+# ---- the climb and the riser guard (the mock and each real compound) -----------------------------------------------
+def _sub(a, b):
+    return tuple(x - y for x, y in zip(a, b))
+
+
+def _dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def _cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _axes(cs):
+    """A box's three edge directions from its 8 corners (seoul_rows' order: x, then y, then z bits)."""
+    return [_sub(cs[4], cs[0]), _sub(cs[2], cs[0]), _sub(cs[1], cs[0])]
+
+
+def intersects(a, b):
+    """Two oriented boxes (8 corners each) overlap by more than TOL (separating axes: both boxes' faces and the 9 edge
+    crosses); touching is clear."""
+    aa, bb = _axes(a), _axes(b)
+    for ax in aa + bb + [_cross(x, y) for x in aa for y in bb]:
+        n = math.sqrt(_dot(ax, ax))
+        if n <= TOL:
+            continue
+        pa = [_dot(q, ax) / n for q in a]
+        pb = [_dot(q, ax) / n for q in b]
+        if max(pa) <= min(pb) + TOL or max(pb) <= min(pa) + TOL:
+            return False
+    return True
+
+
+def climb_box(c):
+    """The climbing line's 8 corners from the table's data alone: the ladder's width (each stile's outer face) by
+    CLIMB_ROOM inward (toward the cap's centre) from its inner face, from the plinth top to the cap's top."""
+    p = c["Pylon"]
+    a, b = p["Ladder"]["Stiles"]
+    rung = p["Ladder"]["Rungs"][0]
+    wl = math.dist(a["A"][:2], b["A"][:2])
+    across = ((b["A"][0] - a["A"][0]) / wl, (b["A"][1] - a["A"][1]) / wl)
+    mid = ((a["A"][0] + b["A"][0]) / 2, (a["A"][1] + b["A"][1]) / 2)
+    inward = (-across[1], across[0])
+    if _dot(inward, _sub(p["Cap"]["C"][:2], mid)) < 0:
+        inward = (-inward[0], -inward[1])
+    half = wl / 2 + max(a["W"], b["W"]) / 2
+    face = max(a["H"], b["H"], rung["W"]) / 2
+    z0 = c["Plinth"]["C"][2] + c["Plinth"]["S"][2] / 2
+    top = p["Cap"]["C"][2] + p["Cap"]["S"][2] / 2
+    out = []
+    for s in (-half, half):
+        for n in (face, face + spc.CLIMB_ROOM):
+            for z in (z0, top):
+                out.append((mid[0] + across[0] * s + inward[0] * n, mid[1] + across[1] * s + inward[1] * n, z))
+    return out
+
+
+def own_parts(t, c):
+    placement = spc.PLACEMENT % c["Index"]
+    return [r for r in t[sr.KEY_PARTS] if meta_of(t, r)[ME["placement"]] == placement]
+
+
+def test_climb(c, t, label):
+    """The climbing line clear, the rungs at the archive's pitch to the cap's top, the stiles past it."""
+    parts = own_parts(t, c)
+    box = climb_box(c)
+    ladder = ("ladder_stile", "ladder_rung")
+    hits = sorted({meta_of(t, r)[ME["sourceId"]] + ":" + meta_of(t, r)[ME["component"]] for r in parts
+                   if sr.FLAG_DECOR not in r[P["flags"]] and meta_of(t, r)[ME["component"]] not in ladder
+                   and intersects(box, sr.corners(r))})
+    check("%s: the climbing line meets no collidable part but the ladder" % label, len(hits) == 0, repr(hits[:6]))
+    top = c["Pylon"]["Cap"]["C"][2] + c["Pylon"]["Cap"]["S"][2] / 2
+    archive = sorted(r["A"][2] for r in c["Pylon"]["Ladder"]["Rungs"])
+    pitch = (archive[-1] - archive[0]) / (len(archive) - 1)
+    zs = sorted(r[P["cz"]] for r in parts if meta_of(t, r)[ME["component"]] == "ladder_rung")
+    steps = [b - a for a, b in zip(zs, zs[1:])]
+    check("%s: consecutive rungs at the archive's pitch %.4f" % (label, pitch),
+          all(math.isclose(d, pitch, abs_tol=ROUND_TOL) for d in steps), "%.4f to %.4f" % (min(steps), max(steps)))
+    check("%s: the top rung within a pitch under the cap's top" % (label,), zs[-1] <= top + TOL
+          and top - zs[-1] < pitch, "%.3f under %.3f" % (zs[-1], top))
+    stiles = [r for r in parts if meta_of(t, r)[ME["component"]] == "ladder_stile"]
+    for s in c["Pylon"]["Ladder"]["Stiles"]:
+        mine = sorted((min(q[2] for q in sr.corners(r)), max(q[2] for q in sr.corners(r))) for r in stiles
+                      if math.dist((r[P["cx"]], r[P["cy"]]), s["A"][:2]) <= TOL)
+        joined = all(b[0] <= a[1] + TOL for a, b in zip(mine, mine[1:]))
+        reach = mine[-1][1] if mine else -math.inf
+        check("%s: stile %s runs unbroken to LADDER_HANDHOLD over the cap's top" % (label, s["Id"]),
+              joined and math.isclose(reach, top + spc.LADDER_HANDHOLD, abs_tol=TOL), "%.3f" % reach)
+
+
+def well_sides(c):
+    """The riser well's sides in the plinth's frame: (name, outward unit (du, dv), the edge's coordinate, span)."""
+    r = c["Riser"]
+    row = [sr.SHAPE_BOX, *r["C"], r["S"][0], r["S"][1], r["S"][2], r["Yaw"], 0, 0, "", 0, "", 0]
+    u0, u1, v0, v1 = local_aabb(row, c["Plinth"])
+    return [("v0", (0, -1), v0, (u0, u1)), ("v1", (0, 1), v1, (u0, u1)), ("u0", (-1, 0), u0, (v0, v1)),
+            ("u1", (1, 0), u1, (v0, v1))]
+
+
+def strip(side, depth):
+    """A side's strip outside the edge, depth deep, as a local (u0, u1, v0, v1) box."""
+    _, (du, dv), at, (lo, hi) = side
+    if du == 0:
+        return (lo, hi) + tuple(sorted((at, at + dv * depth)))
+    return tuple(sorted((at, at + du * depth))) + (lo, hi)
+
+
+def test_well_guard(c, t, label):
+    """Each well side is closed by the fence, at the plinth's edge, the hatch's, or guarded; the hatch side clear; the
+    guard clear of the fence, the gate and the climbing line."""
+    parts = own_parts(t, c)
+    gid = spc.WELL_GUARD_ID % c["Index"]
+    comp = lambda r: meta_of(t, r)[ME["component"]]  # noqa: E731
+    guard = [r for r in parts if meta_of(t, r)[ME["sourceId"]] == gid]
+    rails = [r for r in guard if comp(r) == spc._component(gid)[1]]
+    fence = [r for r in parts if comp(r).split(spc.DETAIL_SEP)[0] == "fence_panel"]
+    plate = [r for r in parts if comp(r) == "riser_hatch"]
+    hu, hv = c["Plinth"]["S"][0] / 2, c["Plinth"]["S"][1] / 2
+    hatch_c = spc._to_local((c["Plinth"]["C"][0], c["Plinth"]["C"][1], c["Plinth"]["Yaw"]),
+                            (plate[0][P["cx"]], plate[0][P["cy"]])) if plate else None
+    guarded = 0
+    for side in well_sides(c):
+        name, (du, dv), at, (lo, hi) = side
+        room = strip(side, GUARD_ROOM)
+        if abs(abs(at) - (hv if du == 0 else hu)) <= TOL or any(
+                overlaps(local_aabb(r, c["Plinth"]), room) for r in fence):
+            continue  # at the plinth's edge or closed by the fence
+        near = strip(side, 2 * GUARD_ROOM)
+        if hatch_c is not None and near[0] <= hatch_c[0] <= near[1] and near[2] <= hatch_c[1] <= near[3]:
+            check("%s: the well's hatch side (%s) stays clear of the guard" % (label, name),
+                  not any(overlaps(local_aabb(r, c["Plinth"]), room) for r in guard))
+            continue
+        cover = sorted((b[0], b[1]) if du == 0 else (b[2], b[3]) for b in
+                       (local_aabb(r, c["Plinth"]) for r in guard) if overlaps(b, room))
+        reach, ok = lo + END_GAP, True
+        for a, b in cover:
+            ok = ok and a <= reach + TOL
+            reach = max(reach, b)
+        guarded += 1
+        check("%s: the well's open side %s is guarded along its length" % (label, name),
+              len(cover) > 0 and ok and reach >= hi - END_GAP, repr(cover))
+    check("%s: the well has a guarded side" % label, guarded > 0)
+    leaf = [r for r in t[sr.KEY_PARTS] if meta_of(t, r)[ME["sourceId"]] == c["Gate"]["Id"]
+            and meta_of(t, r)[ME["placement"]] == spc.PLACEMENT % c["Index"]]
+    box = climb_box(c)
+    hit = [comp(r) for r in guard if intersects(box, sr.corners(r))
+           or any(intersects(sr.corners(r), sr.corners(o)) for o in fence + leaf)]
+    check("%s: the riser guard clear of the fence, the gate and the climbing line" % label, len(hit) == 0,
+          repr(sorted(set(hit))))
+    posts = [r for r in guard if comp(r) == "riser_guard.post"]
+    check("%s: the riser guard's posts structural, its rails not" % label,
+          len(posts) > 0 and all(sr.FLAG_STRUCTURAL in r[P["flags"]] for r in posts)
+          and all(sr.FLAG_STRUCTURAL not in r[P["flags"]] and sr.FLAG_DECOR not in r[P["flags"]]
+                  for r in guard if r not in posts))
+    tops = [max(q[2] for q in sr.corners(r)) for r in rails]
+    ptop = c["Plinth"]["C"][2] + c["Plinth"]["S"][2] / 2
+    check("%s: the riser guard stands WELL_GUARD_H" % label,
+          len(tops) > 0 and all(math.isclose(z - ptop, spc.WELL_GUARD_H, abs_tol=TOL) for z in tops))
 
 
 def test_real_data():
@@ -386,6 +570,12 @@ def test_real_data():
               math.dist(swung, comp["Centre"][:2]) > math.dist((g[G["cx"]], g[G["cy"]]), comp["Centre"][:2]))
     sizes = [rs.parts_in(m) for m in rs.models]
     check("real data: every model within the chunk limit", max(sizes) <= spc.CHUNK_LIMIT, repr(max(sizes)))
+    t = rs.view()
+    for comp in prod["Compounds"]:
+        label = "real data: compound %d" % comp["Index"]
+        test_climb(comp, t, label)
+        test_well_guard(comp, t, label)
+    print("NOTE real data: %d compound parts" % rs.count())
 
 
 def main():
@@ -397,6 +587,8 @@ def main():
     test_structural(t)
     test_finishes(t)
     test_openings(prod, t)
+    test_climb(prod["Compounds"][0], t, "mock")
+    test_well_guard(prod["Compounds"][0], t, "mock")
     test_real_data()
     wrapped = sr.Rows()
     spc.rows(wrapped, dict(Production=dict(Compounds=[mock_compound()], Finish=FINISH,
