@@ -336,8 +336,9 @@ local function machineConfig(): (ShowConfig, ShowTypes.SceneSpec)
 	local config = table.clone(base)
 	local spec = Specs.spec(MACHINE, eclipse.zoneId, eclipse.mirror)
 	-- every scene ECLIPSE lists keeps its own spec (ShowCompile.valid checks each), MACHINE's the test's
-	config.specs = if base.specs ~= nil then table.clone(base.specs) else {}
-	config.specs[MACHINE] = spec
+	local specs = table.clone(assert(base.specs, "ECLIPSE's config has no specs"))
+	specs[MACHINE] = spec
+	config.specs = specs
 	config.scenes = table.clone(base.scenes)
 	if table.find(config.scenes, MACHINE) == nil then
 		table.insert(config.scenes, MACHINE)
