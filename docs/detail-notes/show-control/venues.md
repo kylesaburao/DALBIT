@@ -55,10 +55,10 @@ Each rig session holds its own:
 - **RaveRig session:** RaveRig's code runs once per rig session (the script becomes the runner over a per-rig module),
   writing only its venue's bus;
 - **ClubRig:** stays one script per rig (inside the rig, as built); it reads its rig's `ShowVenue` and its bus through
-  `RaveBus.of`. ClubRig's change joins the one build turn.
+  `RaveBuses.of`. ClubRig's change joins the one build turn.
 
 Nothing is shared between venues but pure modules: no module-level mutable state outside the per-venue registries
-(`RaveBus.of`, the runner's sessions), each with one owner.
+(`RaveBuses.of`, the runner's sessions), each with one owner.
 
 ## 5. Server side (b4)
 
