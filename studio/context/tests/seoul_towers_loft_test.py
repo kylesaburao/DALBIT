@@ -4,8 +4,11 @@ the archive source gives today's rings and rafts exactly; every design spec, swi
 check_lofts and the lobby's inset; GUST's top turns its spec's twist against its base and stops at its share of the
 archive top; each design tower sits on its bearing touching the drum's outer line (answer 88); NEEDLE's width law
 (answer 95) and SKY GATE's foot, waist and crown (answer 94); footprints gives the design towers' CCW plan polygons
-(no gallery) without section(), ctx.section(), ctx.district() or ctx.plate_openings(); joint() gives the opening, face,
-gaps, foot ring and arch spring on the same ctx. Run from the repo root:
+(no gallery) without section(), ctx.section(), ctx.district() or ctx.plate_openings(), each simple and CCW with no edge
+inside the drum's outer line; joint() gives the opening, face, gaps, foot ring and arch spring on the same ctx, the foot
+ring holding the base envelope at the street and the terrace; answer 109's pads: GUST north of the arrival axis on tower
+C's bearing, SKY GATE south on tower B's, GUST's taller step half and SKY GATE's frame side derived from the axis, and
+each framing tower's arch spring on its arrival side. Run from the repo root:
     python3 studio/context/tests/seoul_towers_loft_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -39,6 +42,8 @@ HULL_TOL = 1e-5         # studs: a point on a footprint's edge, after the hull's
 PROFILE_EPS = 1e-12     # a profile's sample against its control values: float rounding only
 TERRACE_STOREY = 3      # answer 104: the terrace stop reads 3층 TERRACE
 ON_LINE_TOL = 1e-6      # studs: a terrace end point on the end line
+BEARING_TOL = 1e-3      # degrees: a placed centre on its pad's archive bearing, after FACADE_DIGITS rounding
+FRAMING = (GUST, SKY_GATE)   # the two towers that frame the arrival (answer 109 swaps their pads)
 
 
 def make_ctx():
@@ -225,17 +230,98 @@ def check_footprints(report):
     report(ST.FOOTPRINT_SOURCE == TL.DESIGN and sorted((f["name"], f["part"]) for f in got)
            == sorted((n, ST.FOOTPRINT_TOWER) for n in names),
            f"footprints: {len(got)} polygons, one design tower part per tower and no gallery, without section()")
-    report(all(TL.convex_ccw(f["points"]) for f in got), "footprints: every polygon convex and CCW")
+    report(all(ST.simple_ccw(f["points"]) for f in got), "footprints: every polygon simple and CCW")
+    for passed, msg in ST.check_drum_clear(ctx):
+        report(passed, f"footprints: {msg}")
     for t in _design_towers(ctx).values():
         poly = next(f["points"] for f in got if f["name"] == t["nameEn"])
         ring = TJ.foot_ring(ctx, t["rings"][0][1])[0]
-        report(all(TLY.inside(poly, p) or _line_dist(poly, p) <= HULL_TOL for p in t["rings"][0][1] + ring),
+        report(all(_covers(poly, p) for p in t["rings"][0][1] + ring),
                f"{t['nameEn']}: the tower polygon holds the base and the foot ring")
     archive = ST.footprints(ctx, sources={k: TL.ARCHIVE for k in TL.SOURCE})
     report(sorted((f["name"], f["part"]) for f in archive) == sorted((n, p) for n in names for p in FOOTPRINT_PARTS),
            f"footprints (archive sources): {len(archive)} polygons, a tower and a gallery per tower")
     reach = ST.reach(ctx)
     report(sorted(reach) == sorted(names) and all(v > 0 for v in reach.values()), f"reach: {reach}")
+
+
+def _covers(poly, p):
+    """p inside a simple polygon (even-odd) or within HULL_TOL of its boundary."""
+    n = len(poly)
+    if min(_line_dist([poly[k], poly[(k + 1) % n]], p) for k in range(n)) <= HULL_TOL:
+        return True
+    odd = False
+    for k in range(n):
+        a, b = poly[k], poly[(k + 1) % n]
+        if (a[1] > p[1]) != (b[1] > p[1]) and p[0] < a[0] + (p[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1]):
+            odd = not odd
+    return odd
+
+
+def check_ring_holds_base(report):
+    """s2 checks its stadium parts against the ring outline plus the crescent: the outline holds the base envelope at
+    the street and at the ring's top (every vertex covered, no edge crossing the outline)."""
+    ctx = refusing_ctx()
+    for t in _design_towers(ctx).values():
+        outline = ST.joint(ctx, t["nameEn"])[TJ.J_RING][TJ.R_OUTLINE]
+        n = len(outline)
+        for z in (0.0, TJ.TERRACE_Z):
+            env = ST.envelope(t, z)
+            m = len(env)
+            loose = [p for p in env if not _covers(outline, p)]
+            crossing = [k for k in range(m) for j in range(n)
+                        if ST.segments_cross(env[k], env[(k + 1) % m], outline[j], outline[(j + 1) % n])]
+            report(not loose and not crossing, f"{t['nameEn']} joint: the ring outline holds the base envelope at z "
+                                               f"{z} ({len(loose)} vertices out, {len(crossing)} edges crossing)")
+
+
+def check_pads(report):
+    """Answer 109: GUST on tower C's bearing north of the arrival axis, SKY GATE on tower B's south of it, NEEDLE on
+    its own; the crown sides from the axis; each framing tower's arch spring on its arrival side."""
+    ctx = refusing_ctx()
+    towers = _design_towers(ctx)
+    root = (ctx.root.x, ctx.root.y)
+    arrival = DL.archive_dir(ctx, SDIM.ARRIVAL[1])
+    letters = {row[0]: row[1] for row in ST.TOWERS}
+    for key, t in towers.items():
+        pad = TL.PADS[key]
+        off = abs(DL.wrap(DL.angle_of(ctx, t["centre"]) - DL.angle_of(ctx, TL.pad_centre(ctx, key))))
+        report(off <= BEARING_TOL and t["sourceId"] == next(r[4] for r in ST.TOWERS if r[0] == key),
+               f"{key} design: on {pad}'s (tower {letters[pad]}'s) archive bearing within {off:.2e} degrees, its own "
+               f"source {t['sourceId']}")
+    side = {key: math.sin(math.radians(DL.angle_of(ctx, towers[key]["centre"]) - arrival)) for key in FRAMING}
+    north = DL.angle_of(ctx, (root[0], root[1] + 1)) - arrival
+    report(side[GUST] * math.sin(math.radians(north)) > 0 > side[SKY_GATE] * math.sin(math.radians(north))
+           and towers[GUST]["centre"][1] > root[1] > towers[SKY_GATE]["centre"][1],
+           f"pads: GUST {towers[GUST]['centre']} north of the arrival axis (y {root[1]}), SKY GATE "
+           f"{towers[SKY_GATE]['centre']} south")
+    spec = TL.DESIGN_SPECS[GUST]
+    tall = TL.axis_side(ctx, GUST, spec["step_tall"])
+    along = TL.axis_side(ctx, GUST, spec["step_line"])
+    gc = towers[GUST]["centre"]
+    out = (gc[0] - root[0], gc[1] - root[1])
+    report(spec["step_tall"] == TL.AWAY_FROM_AXIS and tall[1] > 0 and tall[0] * out[0] + tall[1] * out[1] > 0
+           and abs(tall[0] * along[0] + tall[1] * along[1]) < BEARING_TOL,
+           f"Gust: the taller step half lies {tall} from its centre, away from the axis (north)")
+    frame = TL.axis_side(ctx, SKY_GATE, TL.DESIGN_SPECS[SKY_GATE]["frame_side"])
+    report(TL.DESIGN_SPECS[SKY_GATE]["frame_side"] == TL.TOWARD_AXIS and frame[1] > 0,
+           f"SkyGate: the frame opens {frame}, toward the axis (north)")
+    try:
+        TL.axis_side(ctx, NEEDLE, TL.AWAY_FROM_AXIS)
+        report(False, "Needle: on the axis, axis_side should raise")
+    except ValueError:
+        report(True, "Needle: on the axis, it has no side")
+    for key in FRAMING:
+        j = ST.joint(ctx, towers[key]["nameEn"])
+        ends = [e[TJ.E_OUTER] for e in j[TJ.J_TERRACE][TJ.T_ENDS]]
+        far = [e for e in ends if e != j[TJ.J_ARCH]]
+        gap = abs(DL.wrap(DL.angle_of(ctx, j[TJ.J_ARCH]) - arrival))
+        report(len(far) == 1 and gap < abs(DL.wrap(DL.angle_of(ctx, far[0]) - arrival)),
+               f"{key} joint: the arch springs at {j[TJ.J_ARCH]}, the terrace end on the arrival side ({gap:.2f} "
+               f"degrees from it)")
+        mid = DL.wrap(sum(DL.angle_of(ctx, e) for e in j[TJ.J_OPENING][TJ.O_EDGES]) / 2)
+        report(abs(DL.wrap(mid - DL.angle_of(ctx, j[TJ.J_CENTRE]))) <= BEARING_TOL,
+               f"{key} joint: the opening centred on the pad's bearing ({mid:.3f} degrees)")
 
 
 def main():
@@ -254,6 +340,8 @@ def main():
     check_profiles(report)
     check_footprints(report)
     check_joint(report)
+    check_ring_holds_base(report)
+    check_pads(report)
     print("ALL PASS" if not fails else f"{len(fails)} FAILED")
     return 1 if fails else 0
 
