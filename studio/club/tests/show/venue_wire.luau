@@ -324,6 +324,46 @@ test("RaveRigRoom with fromSession: the session frame's lasers and loop drive th
 	eq(RaveRigRoom.loopOf(h), nil, "no row: the loop today's")
 	RaveRigRoom.step(h, ctx, c, ShowNames.SceneId.Orbit, 2 * FRAME, FRAME, KEY, false, nil)
 	eq(h.lasersOn, false, "no frame: the lasers today's")
+	-- the scene the scope decides by: BASELINE (or none) is today's room whatever the frame holds (answer 19)
+	RaveRigRoom.step(
+		h,
+		ctx,
+		c,
+		ShowNames.SceneId.Baseline,
+		3 * FRAME,
+		FRAME,
+		KEY,
+		false,
+		roomFrame({}, lasers, arch, true)
+	)
+	eq(h.lasersOn, false, "BASELINE: the lasers today's")
+	eq(RaveRigRoom.loopOf(h), nil, "BASELINE: the loop today's")
+	RaveRigRoom.step(h, ctx, c, nil, 4 * FRAME, FRAME, KEY, false, roomFrame({}, lasers, arch, true))
+	eq(h.lasersOn, false, "no scene: the lasers today's")
+	eq(RaveRigRoom.loopOf(h), nil, "no scene: the loop today's")
+end)
+
+test("RaveRigRoom with fromSession: a family whose switch is off stays today's", function()
+	local c = fakeCache()
+	local arch: { RoomTypes.ArchFrame } = {}
+	for _, ring in HaloShow.RINGS do
+		table.insert(arch, { domainId = ring, levels = table.create(4, 0.5), accentShares = table.create(4, 0) })
+	end
+	local show = (
+		setmetatable({ Families = { Lasers = false, Loop = false } }, { __index = Kit.ClubLife.Show }) :: unknown
+	) :: RaveRigRoom.Show
+	local h = RaveRigRoom.new({
+		show = show,
+		mounts = Plan.CLUB_LASERS,
+		centre = Plan.HALO_OUTER,
+		rays = Kit.Detail.LASER_BEAMS,
+		ovals = { Plan.HALO_OUTER, Plan.HALO_INNER, Plan.CORONA },
+		fromSession = true,
+	}, function(_reason: string, _detail: string?) end)
+	local ctx = ({ state = { L = nil } } :: unknown) :: RaveRigState.State
+	RaveRigRoom.step(h, ctx, c, ShowNames.SceneId.Orbit, 0, FRAME, KEY, false, roomFrame({}, {}, arch, true))
+	eq(h.lasersOn, false, "switch off: the lasers today's")
+	eq(RaveRigRoom.loopOf(h), nil, "switch off: the loop today's")
 end)
 
 -- RoomHaze over a bus, with the haze family on

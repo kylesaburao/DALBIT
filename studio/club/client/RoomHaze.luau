@@ -16,9 +16,12 @@
 --     the venue's atmosphere rows by SceneId (h.rows, deps.show.Rooms by ShowNames.SceneId field name; a SceneId
 --     other than BASELINE with no row warned once, it keeps today's haze) and its zones (h.zones). bus is the venue's
 --     bus (RaveBus.of its id), whose haze field (bus.haze, colour roles from bus.ROLE) it alone writes
+--   RoomHaze.params(atmosphere, seedKey) -> AtmosphereParams
+--     a venue's calibration (its Show.Atmosphere) as the composer's AtmosphereParams, the puffs' seed keyed by seedKey
+--     (the track's key) and their one emitter Puffs.Emitter; a preset name that is no AtmospherePreset is left out
 --   RoomHaze.atmosphereConfig(h, trackKey, puffBeats) -> RoomShow.AtmosphereConfig
---     the composer's atmosphere input for one track: h.zones, the calibration (deps.show.Atmosphere) as
---     AtmosphereParams with the puffs' seed keyed by the track, and the beats a pulse_clouds puff may land on
+--     the composer's atmosphere input for one track: h.zones, RoomHaze.params of deps.show.Atmosphere keyed by the
+--     track, and the beats a pulse_clouds puff may land on
 --   RoomHaze.write(h, frame) -> { RoomEvent }
 --     this frame's bus.haze, and the puffs that fire now (a shared empty list when none; read-only). bus.haze is nil
 --     (ClubRig's own haze, and the caller's own puff on a drop) with deps.show.Families.Haze off, under the player's
@@ -213,8 +216,7 @@ local function rowsOf(show: ShowInput, warnOnce: ClubWarn.Warner): { [SceneId]: 
 	return rows
 end
 
--- the calibration as AtmosphereParams, its puffs' seed keyed by the track
-local function paramsOf(a: AtmosphereInput, seedKey: string): AtmosphereParams
+function RoomHaze.params(a: AtmosphereInput, seedKey: string): AtmosphereParams
 	local presets: { [AtmospherePreset]: PresetShape } = {}
 	for name, shape in a.Presets do
 		local preset: AtmospherePreset? = PRESETS[name]
@@ -280,7 +282,7 @@ function RoomHaze.new(deps: Deps, bus: HazeBus): Handle
 end
 
 function RoomHaze.atmosphereConfig(h: Handle, trackKey: string, puffBeats: { number }): RoomShow.AtmosphereConfig
-	return { zones = h.zones, params = paramsOf(h.deps.show.Atmosphere, trackKey), puffBeats = puffBeats }
+	return { zones = h.zones, params = RoomHaze.params(h.deps.show.Atmosphere, trackKey), puffBeats = puffBeats }
 end
 
 -- the show's puff cursor, made on its first frame (a cursor that can't be made warned once)

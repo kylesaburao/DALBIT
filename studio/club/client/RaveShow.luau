@@ -24,6 +24,9 @@
 --     their drops, breaks, builds and bursts from the logged analysis. A report with a reason gives nil (the Kit cue
 --     map for that track) and one with no bursts keeps the list; each warned through warnOnce (ClubWarn, module
 --     RaveShow) with the track's key as the detail, so once per track.
+--   RaveShow.showCues(cueKit, warnOnce) -> (trackKey, analysis) -> { TrackCues.Cue }?
+--     the same cues as Show/TrackCues' own records (trackCues maps them onto ClubRave.Cue), the venue session's
+--     trackCues (VenueTrack.CuesOf: the room's semantic stream takes its drops from them), with the same warnings
 --   show.forcedScene() -> SceneId?
 --     the scene deps.forced asks for (the player's Kit.ClubLife.Show.ForceScene attribute at runtime) when it is a
 --     Show/ShowNames.SceneId value; nil without deps.forced, for no value, and for a value that names no scene (warned
@@ -369,7 +372,10 @@ function RaveShow.new<V>(deps: Deps<V>): Outcome<RaveShow<V>>
 	}
 end
 
-function RaveShow.trackCues(cueKit: CueKit, warnOnce: ClubWarn.Warner): CueMaker
+function RaveShow.showCues(
+	cueKit: CueKit,
+	warnOnce: ClubWarn.Warner
+): (trackKey: string, analysis: TrackAnalysis) -> { TrackCues.Cue }?
 	local params: TrackCues.CueParams = {
 		peakMargin = cueKit.PeakMargin,
 		peakMax = cueKit.PeakMax,
@@ -377,7 +383,7 @@ function RaveShow.trackCues(cueKit: CueKit, warnOnce: ClubWarn.Warner): CueMaker
 		burstWindow = cueKit.BurstWindow,
 		burstGap = cueKit.BurstGap,
 	}
-	return function(trackKey: string, analysis: TrackAnalysis): { ClubRave.Cue }?
+	return function(trackKey: string, analysis: TrackAnalysis): { TrackCues.Cue }?
 		local made, report = TrackCues.fromAnalysis(analysis, params)
 		local reason, bursts = report.reason, report.bursts
 		if reason ~= nil then
@@ -386,6 +392,17 @@ function RaveShow.trackCues(cueKit: CueKit, warnOnce: ClubWarn.Warner): CueMaker
 		end
 		if bursts ~= nil then
 			warnOnce(NO_BURSTS, trackKey .. ": " .. bursts)
+		end
+		return made
+	end
+end
+
+function RaveShow.trackCues(cueKit: CueKit, warnOnce: ClubWarn.Warner): CueMaker
+	local cuesOf = RaveShow.showCues(cueKit, warnOnce)
+	return function(trackKey: string, analysis: TrackAnalysis): { ClubRave.Cue }?
+		local made = cuesOf(trackKey, analysis)
+		if made == nil then
+			return nil
 		end
 		local list: { ClubRave.Cue } = table.create(#made)
 		for i, cue in made do

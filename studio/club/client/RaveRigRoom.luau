@@ -20,7 +20,9 @@
 --   RaveRigRoom.step(h, ctx, c, scene, pos, dt, track, reduceMotion, frame?)
 --     this frame's room, after ClubRave.frame, its frames fed (feed below), one path a venue: with venue.fromSession,
 --     the venue session's frame (VenueShow.Frame: frame.room's laser and arch frames where frame.row gives intent,
---     VenueStep.lasers; no frame, room or row: none, today's lasers and loop), RoomLights never stepped; else
+--     VenueStep.lasers, each only while its Show.Families switch, Lasers or Loop, is on, and only in a scene other
+--     than BASELINE, the scene scope decides by, so the scope and the frames agree; no frame, room or row: none,
+--     today's lasers and loop), RoomLights never stepped; else
 --     RoomLights.step from ctx.state (RaveFrame's: the beat grid, its phrase, the section's energy by Show.Energy,
 --     the room's one accent; the variation the track key's KeyedRandom hash). The records are (re)built when c is a
 --     new cache
@@ -35,12 +37,13 @@
 --     light's sample, for RaveRigLoop.write (nil while the loop is today's)
 -- ModuleScript at ReplicatedStorage.DalbitClub.RaveRigRoom. Mirror of studio/club/client/RaveRigRoom.luau.
 local ClubRave = require("./ClubRave")
+local EclipseRoom = require("./EclipseRoom")
 local HaloShow = require("./HaloShow")
 local RigCache = require("./RigCache")
 local RaveRigState = require("./RaveRigState")
 local RoomLights = require("./RoomLights")
-local RoomNames = require("./Show/RoomNames")
 local RoomTypes = require("./Show/RoomTypes")
+local ShowNames = require("./Show/ShowNames")
 local ShowTypes = require("./Show/ShowTypes")
 local KeyedRandom = require("./Show/KeyedRandom")
 local VenueShow = require("./VenueShow")
@@ -91,11 +94,8 @@ export type RoomRig = {
 
 local NO_FRAME = "a laser unit has no room frame of its beam count; the lasers stay today's this frame"
 
--- RaveFrame's accents as the room's: violet the first, red the second
-local ACCENTS: { [string]: RoomTypes.RoomAccent } = table.freeze({
-	[ClubRave.VIOLET] = RoomNames.Accent.AccentA,
-	[ClubRave.RED] = RoomNames.Accent.AccentB,
-})
+-- RaveFrame's accents as the room's (ECLIPSE's: violet the first, red the second)
+local ACCENTS: { [string]: RoomTypes.RoomAccent } = EclipseRoom.Accents
 
 local RaveRigRoom = {}
 
@@ -321,8 +321,10 @@ function RaveRigRoom.step(
 	end
 	local room = h.room
 	if h.venue.fromSession then
-		if frame ~= nil then
-			RaveRigRoom.feed(h, c, VenueStep.lasers(frame))
+		if frame ~= nil and scene ~= nil and scene ~= ShowNames.SceneId.Baseline then
+			local lasers, arch = VenueStep.lasers(frame)
+			local on = h.venue.show.Families
+			RaveRigRoom.feed(h, c, if on.Lasers then lasers else nil, if on.Loop then arch else nil)
 		else
 			RaveRigRoom.feed(h, c, nil, nil)
 		end
