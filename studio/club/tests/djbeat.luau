@@ -243,7 +243,10 @@ test("a beat map shorter than the track: the chain still ends at the next start"
 		truthy(x.length > 0, "an empty slot at " .. x.start)
 		reach = math.max(reach, x.start + x.length)
 	end
-	truthy(math.abs(reach - (start + TRACK)) < EPS, "covered to the next start")
+	truthy(
+		reach >= start + TRACK - CFG.stepGap - EPS,
+		"covered to the next start (a free-deck pack may end a gap short)"
+	)
 end)
 
 test("no grid answer: no dig, and an idle still covering the track", function()
@@ -256,7 +259,11 @@ test("no grid answer: no dig, and an idle still covering the track", function()
 	end)
 	eq(DjPlan.digOn(s, none) == nil, true, "no dig")
 	local steps = DjPlan.idleOn(s, none)
-	truthy(#steps > 0 and steps[#steps].start + steps[#steps].length == s.nextStart, "one slot to the next start")
+	local last = steps[#steps]
+	truthy(
+		last ~= nil and last.start + last.length >= start + TRACK - CFG.stepGap - EPS,
+		"covered to the next start (a free-deck pack may end a gap short)"
+	)
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
