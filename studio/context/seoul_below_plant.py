@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""The plant level's rooms (brief 42 answer 43): the fit-out of every L2 plant room below the stadium, in the house's
-back-of-house language (studio/Workspace.README.lua sections 6, 7, 9: Stainless plant, matte black Hood, Grate,
-board-formed Concrete, brass only as trim). s5's fit-out contract binds it (seoul_below_kit.py, the row writer, the
+"""The plant rooms (brief 42 answer 43): the fit-out of every L2 plant room below the stadium and of the L1 substation
+and comms room, in the house's back-of-house language (studio/Workspace.README.lua sections 6, 7, 9: Stainless plant,
+matte black Hood, Grate, board-formed Concrete, brass only as trim). s5's fit-out contract binds it (seoul_below_kit.py, the row writer, the
 layout records). Python 3, stdlib only; not run by Rojo (.py). It emits rows into the writer and returns nothing.
 
 API
     KINDS                          the room kinds this module fits, each with its door sign (Korean over English)
-    build(ctx, layout, w, kit)     every Room record in layout[LAYOUT_ROOMS] on LEVEL whose kind is in KINDS: fit_room
+    build(ctx, layout, w, kit)     every Room record in layout[LAYOUT_ROOMS] whose kind is in KINDS, on that kind's level
+                                   (KIND_LEVEL: the plant rooms on LEVEL, the substation and comms room on L1): fit_room
     fit_room(w, room, kit, ids=None) -> dict
         one room: its model, the shell (kit.room_shell: the Concrete plant floor, a floor cut for the trench, the
         HwaWalkDown light lines over the walkway, kit.walkway_lines), the Grate trench down the walkway, the equipment in fit models under the room's (each
@@ -63,7 +64,12 @@ KINDS = {  # why= answer 43's rooms and the brief's bilingual door signs (Korean
     "pump": ("펌프실", "PUMP ROOM"),
     "water_tanks": ("물탱크", "WATER TANKS"),
     "data": ("데이터실", "DATA ROOM"),
-    "deep_storage": ("지하 창고", "DEEP STORAGE"),
+    "substation": ("변전실", "SUBSTATION"),
+    "comms": ("통신실", "COMMS ROOM"),
+}
+L1 = "L1"  # why= the service level: the substation's and the comms room's (step A's gallery C rooms)
+KIND_LEVEL = {  # why= each kind's level: the plant rooms on LEVEL, the L1 electrical and comms rooms on L1
+    kind: (L1 if kind in ("substation", "comms") else LEVEL) for kind in KINDS
 }
 WARNING_SIGN = ("위험", "DANGER HIGH VOLTAGE")  # why= the transformer enclosures' warning plates
 
@@ -231,16 +237,7 @@ CYL_N = 4  # why= cylinders in the bank
 CYL_HEAD = (0.4, 0.6)  # why= a cylinder's valve head: diameter, height
 CYL_RAIL = (0.3, 0.6)  # why= the bank's rail: thickness, its height as a share of a cylinder's
 CYL_LABEL = (0.5, 0.8, 0.6)  # why= a cylinder's label: width share, height, height share up it
-STORE_BAY = 6.0  # why= a pallet racking bay along its row
-STORE_D = 3.5  # why= a racking row's depth
-STORE_LEVELS = 3  # why= racking levels
-STORE_FOOT = 0.4  # why= the lowest beam's height
 UPRIGHT = 0.3  # why= the battery rack's posts
-LOADS = 2  # why= stored loads on a deck
-CRATE = (0.55, 0.8, 0.45, 0.1, 0.4)  # why= crate pair: lower share, upper scale, strap rise and height, strap width
-DRUM_LID = 0.9  # why= a drum lid's diameter as a share of its drum's
-LOAD_GAP = 0.6  # why= a stored load's clearance inside its bay, each side
-LOAD_H = (1.2, 2.4)  # why= a load's headroom under the next beam, its tallest
 
 
 KIND_DEPTH = {  # why= each kind's deepest row piece: the room keeps a row each side only when both take it
@@ -251,7 +248,8 @@ KIND_DEPTH = {  # why= each kind's deepest row piece: the room keeps a row each 
     "pump": PUMP[1],
     "water_tanks": TANK[1],
     "data": RACKS_MAX * RACK[0],
-    "deep_storage": 3 * STORE_BAY,
+    "substation": TX[1],
+    "comms": RACKS_MAX * RACK[0],
 }
 
 
@@ -1120,55 +1118,22 @@ def fit_data(fit):
     suppression_bank(fit, fit.bays[-1])
 
 
-# ---------------------------------------------------------------------------------------------------- deep storage
-def store_row(fit, bay, a_back, facing, length):
-    """A row of pallet racking set across a bay (the kit's pallet_rack, STORE_D deep in STORE_BAY bays, STORE_LEVELS
-    decks from STORE_FOOT), its back at a_back and its front facing +a or -a, with stored loads on its decks."""
-    p = fit.piece("racking")
-    a_front = a_back + facing * STORE_D
-    ac = (a_back + a_front) / 2
-    level_h = (fit.top - STORE_FOOT) / STORE_LEVELS
-    levels = [STORE_FOOT + lv * level_h + fit.house["RACK_BEAM_H"] for lv in range(STORE_LEVELS)]
-    rack = fit.kit.pallet_rack(fit.w, fit.f, ac, bay.b(0), bay.b(length), levels, model=fit.model, top=fit.top,
-                               depth=STORE_D, bay=STORE_BAY, facing=facing, meta=p.meta)
-    for sl in rack["slots"]:
-        h = min(sl["z1"] - sl["z0"] - LOAD_H[0], LOAD_H[1])
-        if sl["level"] > 0 and h > 0:
-            loads(fit, p, ac, (sl["v0"] + sl["v1"]) / 2, sl["z0"], sl["v1"] - sl["v0"], h, sl["bay"] + sl["level"])
-    fit.serve(p, a_front, bay.b(0), a_front, bay.b(length), facing, 0)
-
-
-def loads(fit, p, a, b, z0, span, h, k):
-    """Two stored loads on a deck, alternating: a pair of stacked crates, or two drums with their lids."""
-    w = (span - (LOADS + 1) * LOAD_GAP) / LOADS
-    deep = STORE_D - 2 * LOAD_GAP
-    low_share, upper, strap_z, strap_h, strap_w = CRATE
-    for j in (-1, 1):
-        bj = b + j * (w / 2 + LOAD_GAP / 2)
-        if (k + j) % 2 == 0:
-            low = h * low_share
-            fit.box(p, a, bj, z0, deep, w, low, "oak")
-            fit.box(p, a, bj, z0 + low, deep * upper, w * upper, h - low, "oak")
-            fit.box(p, a, bj, z0 + low * strap_z, deep + LED_T * 2, w * strap_w, low * strap_h, "black", DECOR)
-        else:
-            d = min(w, deep / 2)
-            for e in (-1, 1):  # two drums, each centred in its half of the depth
-                fit.vcyl(p, a + e * deep / 4, bj, z0, z0 + h, d, "hood")
-                fit.vcyl(p, a + e * deep / 4, bj, z0 + h, z0 + h + LED_T, d * DRUM_LID, "steel", DECOR)
-
-
-def storage(fit, bay):
-    """Back-to-back racking rows across a bay, AISLE between them, as the stores'."""
-    pair = 2 * STORE_D
-    while bay.room_left() >= pair:
-        a = bay.take(pair, bay.depth - FACE_SET)
-        store_row(fit, bay, a, -1, bay.depth - FACE_SET)
-        store_row(fit, bay, a, 1, bay.depth - FACE_SET)
-
-
-def fit_deep_storage(fit):
+# ---------------------------------------------------------------------------------------------------- L1 rooms
+def fit_substation(fit):
+    """The L1 substation: a cast-resin transformer in its enclosure in the first bay and the LV switchboards in what is
+    left, as the transformer rooms' and the HV switch room's."""
+    transformer(fit, fit.bays[0], 1)
     for bay in fit.bays:
-        storage(fit, bay)
+        count = min(CAB_MAX, int(bay.room_left() // CAB[0]))
+        if count >= LINEUP_MIN:
+            switch_lineup(fit, bay, count)
+
+
+def fit_comms(fit):
+    """The L1 comms room: rack rows in cold-aisle pairs, as the data room's (no suppression bank in a room this
+    size: the data room's covers the network)."""
+    for bay in fit.bays:
+        data_racks(fit, bay)
 
 
 FITS = {
@@ -1179,7 +1144,8 @@ FITS = {
     "pump": fit_pump,
     "water_tanks": fit_water_tanks,
     "data": fit_data,
-    "deep_storage": fit_deep_storage,
+    "substation": fit_substation,
+    "comms": fit_comms,
 }
 assert set(FITS) == set(KINDS), "seoul_below_plant: every kind has a fit"
 
@@ -1193,7 +1159,7 @@ def door_signs(fit):
     p = fit.piece(SIGN_ROLE)
     first = fit.w.count() + 1
     line = H["SIGN_LINE"] * H["SIGN_LEADING"] + H["SIGN_MARGIN"]  # a plate row's height (kit.sign's)
-    zc = H["DOOR_OPENING_H"] + H["CASING_W"] + H["SIGN_OVER_HEAD"] + line + line / 2  # the upper plate's centre
+    zc = H["DOOR_OPENING_H"] + H["CASING_W"] + H["SIGN_OVER_HEAD"] + line  # the pair's centre (kit.sign centres it)
     for door in room["doors"]:
         u, v = door_centre(room, door)
         out = DOOR_OUT[door["side"]]
@@ -1240,9 +1206,9 @@ def fit_room(w, room, kit, ids=None):
 
 
 def build(ctx, layout, w, kit):
-    """Every L2 plant room's shell and fit (module header)."""
+    """Every plant room's shell and fit on its kind's level (module header)."""
     del ctx  # the rooms carry every position; the ctx isn't read
     ids = {}
     for room in layout[LAYOUT_ROOMS]:
-        if room["level"] == LEVEL and room["kind"] in KINDS:
+        if room["kind"] in KINDS and room["level"] == KIND_LEVEL[room["kind"]]:
             fit_room(w, room, kit, ids)

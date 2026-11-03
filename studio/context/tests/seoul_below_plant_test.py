@@ -6,7 +6,7 @@ entry, every flag known, every part with a Meta, no two solid parts overlapping 
 together), every fit part inside the room (the door plates on the walls' corridor faces), the overhead runs over door
 height, every model at most about 1,000 parts, a plate pair over every door, and a 6-clear path from the main door to
 every piece's service face (a grid flood fill over the solid fit parts a player meets). Then build() over a layout
-(L2 rooms only, known kinds only). Prints PASS or FAIL per check and the shell parts, fit parts and lights per room and
+(each kind on its level only, known kinds only). Prints PASS or FAIL per check and the shell parts, fit parts and lights per room and
 in all, and exits nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_below_plant_test.py
 """
@@ -37,8 +37,8 @@ ROOMS = (
     ("pump", 50, 40, 14, 180, "v-", 8),
     ("water_tanks", 50, 36, 16, 15, "u-", 0),
     ("data", 60, 40, 16, 0, "v-", 0),
-    ("deep_storage", 30, 24, 14, 60, "v-", 0),
-    ("deep_storage", 60, 40, 16, 0, "u+", 0),
+    ("substation", 36, 23, 13, 60, "v-", 0),
+    ("comms", 24, 28, 13, 0, "v-", 0),
 )
 SPACING = 200  # why: synthetic rooms stand this far apart on the plan
 ORIGIN = (1000, -300)  # why: the first synthetic room's centre, clear of everything else on the plan
@@ -53,7 +53,7 @@ def check(label, ok, detail=""):
 
 
 def record(i, kind, w, d, h, yaw, side, s):
-    return {"name": "Plant%d%s" % (i, kind.title().replace("_", "")), "kind": kind, "level": plant.LEVEL,
+    return {"name": "Plant%d%s" % (i, kind.title().replace("_", "")), "kind": kind, "level": plant.KIND_LEVEL[kind],
             "cx": ORIGIN[0] + i * SPACING, "cy": ORIGIN[1], "yaw": yaw, "w": w, "d": d, "z": L2_Z, "h": h,
             "doors": [{"side": side, "s": s, "width": H["DOOR_W_DOUBLE"], "to": "GalleryL2"}], "omit": []}
 
@@ -236,7 +236,7 @@ def main():
     rb = sr.reader(wb.tables())
     parent = sr.FIELDS[sr.KEY_MODELS].index("parent")
     tops = [m for m in rb.decoded()[sr.KEY_MODELS] if m[parent] == 0]
-    check("build fits L2 rooms of its kinds only (one of three records)", len(tops) == 1 and rb.count() > 0,
+    check("build fits rooms of its kinds on their levels only (one of three records)", len(tops) == 1 and rb.count() > 0,
           len(tops))
     failed = results.count(False)
     print("%s: %d checks, %d failed" % ("FAIL" if failed else "PASS", len(results), failed))

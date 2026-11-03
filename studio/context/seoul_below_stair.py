@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""The stairs and the stage pit below the Seoul 2100 stadium (brief 42 answers 8, 44, 45 and 46; builder s5's
-contract): every Stair record (the stage pit's square spiral round the stage lift, the switchbacks, the straight
-concourse stairs) and the Pit record (the stage pit's 60-gon retaining wall, its gallery openings and its floor), as
-rows in the writer w. Python 3, stdlib only; not run by Rojo (.py). Called by seoul_below.py as
+"""The stairs below the Seoul 2100 stadium (brief 42 answers 8, 44, 45 and 46; builder s5's contract): every Stair
+record (the stage pit's square spiral round the stage lift, the switchbacks, the straight concourse stairs), as rows
+in the writer w. Python 3, stdlib only; not run by Rojo (.py). Called by seoul_below.py as
 `build(ctx, layout, w, kit)`; every helper and house constant comes through `kit` (seoul_below_kit), so a test may pass
 a wrapper.
 
@@ -33,18 +32,10 @@ Reading a Stair record (contract "Layout records")
 - Level names come from the lift stops (layout["Lifts"][i]["stops"], {ko, en, z}): a landing at a stop's level is
   signed with it, any other landing with the level the stair climbs to.
 
-Reading the Pit record
-- A ring wall t thick between two regular n-gons inscribed in r - t/2 and r + t/2 (s2's convention: vertices on the
-  radius, one at vertex_yaw), so its outer face meets s2's slab hole; finished floor z0 to z1; each facet a box on
-  the inner chord with right-triangle wedges closing the outer corner at each vertex. Each opening {yaw, width,
-  height} is cut where the wall's centre line lies within width / 2 of the radial line at yaw, from z0 to z0 +
-  height; the wall over it is its lintel.
-- The floor: a FINISH_T BlackStone finish over a LANDING_SLAB slab, in strips inside the outer face (under the wall,
-  so the thresholds run through), cut round every Stair core inside the pit. The ring between the spiral's well and
-  the pit wall gets nothing else.
+The Pit and the Hub (the ring walls, floors, thresholds, the hub's sump and roof) are seoul_below_pit's; this module
+keeps their ring geometry (ring) and names the stair cores standing inside the pit (pit_cores), the pit floor's holes.
 
-Lights: a HwaWalkDown glow line under each flat soffit over a landing, one Led on the middle nosing of each flight,
-a HwaWalkDown wash under the pit wall's head on every PIT_WASH_EVERY-th whole facet.
+Lights: a HwaWalkDown glow line under each flat soffit over a landing, one Led on the middle nosing of each flight.
 """
 import math
 import sys
@@ -52,19 +43,16 @@ import sys
 from seoul_rows import LIGHT_KIT
 
 ROLE_STAIR = "stair"   # the Meta role of the stairs' parts: house.basement.stair.<nnn>
-ROLE_PIT = "pit"       # the stage pit's: house.basement.pit.<nnn>
 KIND_SPIRAL, KIND_SWITCHBACK, KIND_STRAIGHT = "spiral", "switchback", "straight"
 KINDS = (KIND_SPIRAL, KIND_SWITCHBACK, KIND_STRAIGHT)
 SURF_FLIGHT, SURF_LANDING, SURF_FLOOR = "flight", "landing", "floor"
 EDGE_WALL, EDGE_JOINED, EDGE_GUARD = "wall", "joined", "guard"
 END_FOOT, END_HEAD = "foot", "head"
-PIT_MODEL = "StagePit"
 LIGHT_DOWN = "HwaWalkDown"   # Kit.Light: the walkways' downlight (no shadows)
 LIGHT_NOSING = "Led"         # Kit.Light: a small cool strip light
 NOSING_FACE = "Left"         # the nosing strip's -x face (built along the flight's u): toward the tread below
 # The well's walls are board-formed: the kit's flush courses in alternate tones (README section 7).
 WELL_BANDS = True
-PIT_WASH_EVERY = 6           # why: one wash per 36 degrees of the 60-gon, the stage's ten stations
 RISER_TOL = 1e-3             # why: rows round to 3 decimals (seoul_plan.DIGITS)
 EPS = 1e-9
 
@@ -700,7 +688,7 @@ def _stair(w, kit, H, stair, counter, in_pit, levels):
     return model, lights
 
 
-# ---------------------------------------------------------------- the stage pit (pure geometry, then parts)
+# ---------------------------------------------------------------- the stage pit's ring (its parts: seoul_below_pit)
 
 
 def ring(pit):
@@ -718,214 +706,6 @@ def ring(pit):
     normals = [pit["vertex_yaw"] + (i + 0.5) * step for i in range(n)]
     return dict(n=n, inner=poly(ri), outer=poly(ro), d=t * math.cos(half), c=2 * ri * math.sin(half),
                 e=t * math.cos(half) * math.tan(half), normals=normals, ri=ri, ro=ro, half=half)
-
-
-def _lateral(pit, op, x, y):
-    """A point's (lateral, forward) distance from an opening's radial line."""
-    a = math.radians(op["yaw"])
-    dx, dy = x - pit["cx"], y - pit["cy"]
-    return (-dx * math.sin(a) + dy * math.cos(a), dx * math.cos(a) + dy * math.sin(a))
-
-
-def facet_cuts(pit, rg, i):
-    """The openings crossing facet i: [(u0, u1, top)] in the facet frame (u along the inner chord from its middle),
-    where the wall's centre line lies within each opening's half width."""
-    p0, p1 = rg["inner"][i], rg["inner"][(i + 1) % rg["n"]]
-    mx, my = (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2
-    nrm = math.radians(rg["normals"][i])
-    nx, ny = math.cos(nrm), math.sin(nrm)
-    ux, uy = -ny, nx
-    cx, cy = mx + nx * rg["d"] / 2, my + ny * rg["d"] / 2  # the centre line's middle
-    out = []
-    for op in pit.get("openings", []):
-        l0, fwd = _lateral(pit, op, cx, cy)
-        if fwd <= 0:
-            continue
-        a = math.radians(op["yaw"])
-        dl = -ux * math.sin(a) + uy * math.cos(a)  # lateral change per u
-        if abs(dl) <= EPS:
-            if abs(l0) < op["width"] / 2:
-                out.append((-rg["c"] / 2, rg["c"] / 2, pit["z0"] + op["height"]))
-            continue
-        ua, ub = sorted(((-op["width"] / 2 - l0) / dl, (op["width"] / 2 - l0) / dl))
-        ua, ub = max(ua, -rg["c"] / 2), min(ub, rg["c"] / 2)
-        if ub > ua:
-            out.append((ua, ub, pit["z0"] + op["height"]))
-    return out
-
-
-def vertex_low(pit, rg, i):
-    """The lowest wall height at vertex i's outer corner: z0, or an opening's top when the corner is in it."""
-    vin, vout = rg["inner"][i], rg["outer"][i]
-    x, y = (vin[0] + vout[0]) / 2, (vin[1] + vout[1]) / 2
-    low = pit["z0"]
-    for op in pit.get("openings", []):
-        lat, fwd = _lateral(pit, op, x, y)
-        if fwd > 0 and abs(lat) < op["width"] / 2:
-            low = max(low, pit["z0"] + op["height"])
-    return low
-
-
-def floor_strips(pit, rg, holes, frame_yaw, max_strip):
-    """The pit floor's strips: [(u0, v0, u1, v1)] in the frame at the pit's centre turned frame_yaw, covering the inner
-    polygon, each inside the outer one, none crossing a hole (rects (u0, v0, u1, v1) in that frame)."""
-    c, s = math.cos(math.radians(frame_yaw)), math.sin(math.radians(frame_yaw))
-
-    def loc(p):
-        dx, dy = p[0] - pit["cx"], p[1] - pit["cy"]
-        return (dx * c + dy * s, -dx * s + dy * c)
-
-    pin, pout = [loc(p) for p in rg["inner"]], [loc(p) for p in rg["outer"]]
-    vlo, vhi = min(p[1] for p in pin), max(p[1] for p in pin)
-    breaks = sorted({h[1] for h in holes} | {h[3] for h in holes})
-
-    def span(poly, v):
-        xs = []
-        for (a, b) in zip(poly, poly[1:] + poly[:1]):
-            if (a[1] - v) * (b[1] - v) <= 0 and abs(b[1] - a[1]) > EPS:
-                xs.append(a[0] + (v - a[1]) * (b[0] - a[0]) / (b[1] - a[1]))
-        return (min(xs), max(xs)) if xs else None
-
-    def reach(va, vb):
-        vs = [va, vb] + [p[1] for p in pin if va < p[1] < vb]
-        sp = [span(pin, v) for v in vs]
-        sp = [q for q in sp if q is not None]
-        return min(q[0] for q in sp), max(q[1] for q in sp)
-
-    def inside_out(u, v):
-        for (a, b) in zip(pout, pout[1:] + pout[:1]):
-            if (b[0] - a[0]) * (v - a[1]) - (b[1] - a[1]) * (u - a[0]) < -EPS:
-                return False
-        return True
-
-    def fits(va, vb):
-        u0, u1 = reach(va, vb)
-        return all(inside_out(u, v) for u in (u0, u1) for v in (va, vb))
-
-    out, v = [], vlo
-    while v < vhi - EPS:
-        cap = min(vhi, v + max_strip)
-        nxt = [b for b in breaks if b > v + EPS]
-        if nxt:
-            cap = min(cap, nxt[0])
-        if fits(v, cap):
-            h = cap - v
-        else:
-            lo, hi = 0.0, cap - v
-            for _ in range(40):
-                mid = (lo + hi) / 2
-                lo, hi = (mid, hi) if fits(v, v + mid) else (lo, mid)
-            h = lo
-            if h <= EPS:
-                raise ValueError("seoul_below_stair: the pit floor can't be stripped at v %.3f" % v)
-        vb = v + h
-        u0, u1 = reach(v, vb)
-        pieces = [(u0, u1)]
-        for hu0, hv0, hu1, hv1 in holes:
-            if hv0 - EPS <= v and vb <= hv1 + EPS:
-                cut = []
-                for a, b in pieces:
-                    if hu1 <= a or hu0 >= b:
-                        cut.append((a, b))
-                        continue
-                    if hu0 > a:
-                        cut.append((a, hu0))
-                    if hu1 < b:
-                        cut.append((hu1, b))
-                pieces = cut
-        out += [(a, v, b, vb) for a, b in pieces if b - a > EPS]
-        v = vb
-    return out
-
-
-def _pit(w, kit, H, pit, cores, counter):
-    """The Pit record into its own model. Returns (model, lights)."""
-    model = w.model(PIT_MODEL)
-    em = _Emit(w, kit, ROLE_PIT, counter, model, PIT_MODEL)
-    rg = ring(pit)
-    S, FIN = kit.FLAG_STRUCT, kit.FIN
-    z0, z1 = pit["z0"], pit["z1"]
-    lights = 0
-    origin = kit.Frame(0.0, 0.0, 0.0, 0.0)  # plan studs as they are
-    for i in range(rg["n"]):
-        p0, p1 = rg["inner"][i], rg["inner"][(i + 1) % rg["n"]]
-        f = kit.Frame((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, 0.0, rg["normals"][i] + 90.0)
-        # in f, u runs p0 -> p1 along the inner chord and +v points into the pit: the wall is v -d..0
-        cuts = facet_cuts(pit, rg, i)
-        edges_u = sorted({-rg["c"] / 2, rg["c"] / 2} | {x for c in cuts for x in c[:2]})
-        whole = True
-        for ua, ub in zip(edges_u, edges_u[1:]):
-            mid = (ua + ub) / 2
-            low = max([z0] + [c[2] for c in cuts if c[0] - EPS <= mid <= c[1] + EPS])
-            whole = whole and low == z0
-            if low < z1 - EPS:
-                em.box(f, mid, -rg["d"] / 2, low, ub - ua, rg["d"], z1 - low, FIN["wall"], "wall", S)
-        low = vertex_low(pit, rg, i)
-        if low < z1 - EPS:
-            _kites(em, rg, i, low, z1, origin, FIN, S)
-        if whole and i % PIT_WASH_EVERY == 0:
-            gw, ring_w = H["GLOW_W"], H["DOWNLIGHT_RING"]
-            vg = H["COPLANAR_SET"] + gw / 2 + ring_w
-            kit.glow_line(w, f, -rg["c"] / 2 + ring_w, vg, rg["c"] / 2 - ring_w, vg, z1, model=model,
-                          light_kind=LIGHT_DOWN)
-            lights += 1
-    _pit_signs(em, kit, H, pit, rg)
-    _pit_floor(em, kit, H, pit, rg, cores)
-    pf = kit.Frame(pit["cx"], pit["cy"], 0.0, 0.0)
-    ri = rg["ri"]
-    kit.interior_zone(w, pf, -ri, -ri, ri, ri, z0, z1, model=model)
-    return model, lights
-
-
-def _kites(em, rg, i, z_lo, z_hi, origin, FIN, S):
-    """The outer corner at vertex i between facet i - 1's and facet i's boxes: two right-triangle wedges, each pitched
-    upright (its own x vertical), from z_lo to z_hi."""
-    n = rg["n"]
-    vin, vout = rg["inner"][i], rg["outer"][i]
-    cx, cy = (vin[0] + vout[0]) / 2, (vin[1] + vout[1]) / 2
-    h, d, e = z_hi - z_lo, rg["d"], rg["e"]
-    a_prev, a_this = rg["normals"][(i - 1) % n], rg["normals"][i]
-    em.wedge(origin, cx, cy, z_lo + h / 2 - d / 2, h, e, d, FIN["wall"], "wall", S, yaw=a_prev, pitch=90.0)
-    em.wedge(origin, cx, cy, z_lo + h / 2 - e / 2, h, d, e, FIN["wall"], "wall", S, yaw=a_this + 90.0, pitch=90.0)
-
-
-def _pit_signs(em, kit, H, pit, rg):
-    """An exit sign over each opening on the wall's inner face, when the lintel has room for it."""
-    step = 360.0 / rg["n"]
-    for op in pit.get("openings", []):
-        i = int(math.floor(((op["yaw"] - pit["vertex_yaw"]) % 360.0) / step)) % rg["n"]
-        p0, p1 = rg["inner"][i], rg["inner"][(i + 1) % rg["n"]]
-        f = kit.Frame((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, 0.0, rg["normals"][i] + 90.0)
-        top = pit["z0"] + op["height"] + H["SIGN_OVER_HEAD"]
-        zc = top + 1.5 * H["EXIT_SIGN_H"]
-        if zc + H["EXIT_SIGN_H"] / 2 > pit["z1"]:
-            _warn("pit opening at yaw %s: no lintel room for its exit sign" % op["yaw"])
-            continue
-        u = rg["ri"] * math.cos(rg["half"]) * math.tan(math.radians(op["yaw"] - rg["normals"][i]))
-        kit.sign(em.w, f, u, 0.0, zc, 90.0, kit.EXIT_KO, kit.EXIT_EN, model=em.model, style=kit.STYLE_EXIT,
-                 off=H["COPLANAR_SET"])
-
-
-def _pit_floor(em, kit, H, pit, rg, cores):
-    """The pit floor: strips of BlackStone finish on a slab, cut round each core inside the pit."""
-    yaw = cores[0]["yaw"] if cores else 0.0
-    c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
-    holes = []
-    for core in cores:
-        if abs(((core["yaw"] - yaw) + 45.0) % 90.0 - 45.0) > RISER_TOL:
-            raise ValueError("seoul_below_stair: the pit's cores aren't square to each other")
-        dx, dy = core["cx"] - pit["cx"], core["cy"] - pit["cy"]
-        cu, cv = dx * c + dy * s, -dx * s + dy * c
-        turned = abs(((core["yaw"] - yaw) % 180.0) - 90.0) < RISER_TOL
-        hw, hd = (core["d"], core["w"]) if turned else (core["w"], core["d"])
-        holes.append((cu - hw / 2, cv - hd / 2, cu + hw / 2, cv + hd / 2))
-    strips = floor_strips(pit, rg, holes, yaw, H["LOWER_TILE"] / 2)
-    pf = kit.Frame(pit["cx"], pit["cy"], 0.0, yaw)
-    ft, slab = H["FINISH_T"], H["LANDING_SLAB"]
-    for u0, v0, u1, v1 in strips:
-        um, vm = (u0 + u1) / 2, (v0 + v1) / 2
-        em.box(pf, um, vm, pit["z0"] - ft, u1 - u0, v1 - v0, ft, kit.FIN["floor"], "floor", kit.FLAG_STRUCT)
-        em.box(pf, um, vm, pit["z0"] - ft - slab, u1 - u0, v1 - v0, slab, kit.FIN["slab"], "slab", kit.FLAG_STRUCT)
 
 
 # ---------------------------------------------------------------- entry
@@ -954,19 +734,23 @@ def _without_edge_steps(stair):
     return dict(stair, flights=flights)
 
 
+def pit_cores(layout):
+    """The cores (the stage lift's shaft) of the stairs whose wells stand inside the Pit: the pit floor's holes."""
+    pit = layout.get("Pit")
+    if pit is None:
+        return []
+    rg = ring(pit)
+    return [st["core"] for st in layout.get("Stairs", []) if _in_pit(st, pit, rg) and st.get("core") is not None]
+
+
 def build(ctx, layout, w, kit):
-    """Every Stair record and the Pit record into w: a model per stair (named for its record) and the StagePit."""
+    """Every Stair record into w: a model per stair, named for its record (seoul_below_pit builds the pit round the
+    stage's spiral)."""
     H = _house(kit)
     counter = {}
     levels = _levels(layout)
     pit = layout.get("Pit")
     rg = ring(pit) if pit is not None else None
-    cores = []
     for stair in layout.get("Stairs", []):
         stair = _without_edge_steps(stair)
-        in_pit = _in_pit(stair, pit, rg)
-        _stair(w, kit, H, stair, counter, in_pit, levels)
-        if in_pit and stair.get("core") is not None:
-            cores.append(stair["core"])
-    if pit is not None:
-        _pit(w, kit, H, pit, cores, counter)
+        _stair(w, kit, H, stair, counter, _in_pit(stair, pit, rg), levels)
