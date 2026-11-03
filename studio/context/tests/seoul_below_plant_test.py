@@ -44,7 +44,7 @@ SPACING = 200  # why: synthetic rooms stand this far apart on the plan
 ORIGIN = (1000, -300)  # why: the first synthetic room's centre, clear of everything else on the plan
 L2_Z = -40  # why: the plant level's finished floor (contract: L2 at ctx.z(-12.0), 40 studs under the street)
 SHOW = 6  # why: offending items a FAIL line lists
-COL = {c: i for i, c in enumerate(sr.COLUMNS[sr.KEY_PARTS])}  # a Parts row's columns by name
+COL = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}  # a decoded Parts row's fields by name
 
 
 def check(label, ok, detail=""):
@@ -165,7 +165,8 @@ def room_checks(w, room, res, lights_by_part):
     rows = [w.part(i) for i in parts]
     fins = [r[COL["finish"]] for r in rows]
     pre = sr.FINISH_PALETTE
-    bad_fin = [f for f in fins if not (f.startswith(pre) and f[len(pre):] in kit.PALETTE_OK)]
+    bad_fin = [f for f in fins if not (sr.is_finish(f) and f.startswith(pre)
+                                       and f.split(sr.FINISH_TONE_SEP)[0][len(pre):] in kit.PALETTE_OK)]
     check("%s: every finish a basement Palette entry" % name, not bad_fin, bad_fin[:SHOW])
     check("%s: every part has a Meta and known flags" % name,
           all(r[COL["meta"]] > 0 and set(r[COL["flags"]]) <= set(sr.FLAGS) for r in rows))
@@ -201,7 +202,7 @@ def room_checks(w, room, res, lights_by_part):
 
 def lights_index(w):
     out = {}
-    for row in w.tables().get(sr.KEY_LIGHTS, []):
+    for row in w.decoded()[sr.KEY_LIGHTS]:
         out[row[0]] = out.get(row[0], 0) + 1
     return out
 
@@ -213,6 +214,7 @@ def main():
     for i, spec in enumerate(ROOMS):
         room = record(i, *spec)
         made.append((room, plant.fit_room(w, room, kit, ids)))
+    w = sr.reader(w.tables())  # every row read back through the reader, never tables() cells
     lights = lights_index(w)
     totals = [0, 0, 0]
     print("%-14s %8s %8s %8s %8s %7s" % ("kind", "room", "shell", "fit", "parts", "lights"))
@@ -223,7 +225,7 @@ def main():
         lines.append("%-14s %3dx%-4d %8d %8d %8d %7d" % (room["kind"], room["w"], room["d"], s, f, s + f, n))
     print("\n".join(lines))
     print("%-14s %8s %8d %8d %8d %7d" % ("all", "", totals[0], totals[1], totals[0] + totals[1], totals[2]))
-    mine = [m[0] for m in w.tables()[sr.KEY_META] if m[0].startswith(kit.hid(plant.ROLE_PREFIX.rstrip("."), 0)[:-3])]
+    mine = [m[0] for m in w.decoded()[sr.KEY_META] if m[0].startswith(kit.hid(plant.ROLE_PREFIX.rstrip("."), 0)[:-3])]
     check("the plant's house ids unique, one a piece", len(mine) == len(set(mine)) and len(mine) > 0, len(mine))
 
     layout = {plant.LAYOUT_ROOMS: [record(0, "chiller", 50, 36, 16, 0, "v+", 0),
@@ -231,9 +233,10 @@ def main():
                                    dict(record(2, "generator", 44, 30, 16, 0, "u-", 0), kind="green_room")]}
     wb = sr.RowWriter()
     plant.build(None, layout, wb, kit)
-    parent = sr.COLUMNS[sr.KEY_MODELS].index("parent")
-    tops = [m for m in wb.tables()[sr.KEY_MODELS] if m[parent] == 0]
-    check("build fits L2 rooms of its kinds only (one of three records)", len(tops) == 1 and wb.count() > 0,
+    rb = sr.reader(wb.tables())
+    parent = sr.FIELDS[sr.KEY_MODELS].index("parent")
+    tops = [m for m in rb.decoded()[sr.KEY_MODELS] if m[parent] == 0]
+    check("build fits L2 rooms of its kinds only (one of three records)", len(tops) == 1 and rb.count() > 0,
           len(tops))
     failed = results.count(False)
     print("%s: %d checks, %d failed" % ("FAIL" if failed else "PASS", len(results), failed))

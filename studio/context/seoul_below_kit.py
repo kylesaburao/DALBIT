@@ -19,19 +19,25 @@ API
     FIN                         finish roles -> "P:<Kit.Palette entry>"
     Frame(cx, cy, z, yaw); Frame.of(record); .pt(u, v); .yaw(a); .box/.wedge/.cyl/.vcyl
     hid(role, n); meta(w, role, n, component, placement)
-    wall(w, f, u0, v0, u1, v1, z0, h, t, *, finish, model, openings=(), meta=0, bands=False) -> [part]
+    wall(w, f, u0, v0, u1, v1, z0, h, t, *, finish, model, openings=(), meta=0, bands=False, face=None) -> [part]
     door(w, f, u, v, z, width, wall_yaw, *, model, double=False, swing=True, wall_t=None, meta=0) -> [part]
-    room_shell(w, room, *, finishes=None, model, ceiling_services=True, lights="HwaDown", floor_cuts=(), meta=0)
-        -> dict
-    ceiling_services(w, f, u0, v0, u1, v1, z, *, model, spacing, meta=0) -> [part]
+    room_shell(w, room, *, finishes=None, model, ceiling_services=True, lights="HwaDown", floor_cuts=(), meta=0,
+               glow=None) -> dict
+    ceiling_services(w, f, u0, v0, u1, v1, z, *, model, spacing, meta=0, clear_of=()) -> [part]
     glow_line(w, f, u0, v0, u1, v1, z, *, model, light_kind=None, every=None, meta=0) -> [part]
     sign(w, f, u, v, z, face_yaw, ko, en, *, model, style="plate", width=None, off=0, meta=0) -> [part]
     cable_tray(w, f, u0, v0, u1, v1, z, *, model, ceiling=None, meta=0) -> [part]
     pipe_run(w, f, u0, v0, u1, v1, z, r, *, model, finish, ceiling=None, meta=0) -> [part]
     drain_channel(w, f, u0, v0, u1, v1, z, width, *, model, meta=0) -> [part]
     column(w, f, u, v, z0, z1, size, *, model, meta=0) -> [part]
+    pallet_rack(w, f, u, v0, v1, levels, *, model, top, depth=None, bay=None, facing=0, meta=0) -> dict(parts, slots)
+    walkway_lines(a0, b0, a1, b1, width) -> [line]; clear_of_lines(p, lines, reach) -> bool
+    toned(finish, step) -> finish; EXIT_KO, EXIT_EN (Build/Circulation.luau's TEXT.exit)
+    VALUES (LuauValues: plan, detail, kit_number, table, number, finish_palette); luau_block, luau_fields,
+        luau_string, strip_comments, read_text: the one Luau value reader every module uses (seoul_below_luau.py,
+        re-exported here)
     interior_zone(w, f, u0, v0, u1, v1, z0, z1, *, model, meta=0) -> part
-    overlaps(rows) -> [(i, j, depth)]
+    overlaps(rows) -> [(i, j, depth)]   (seoul_below_overlap.py, re-exported here)
     Every helper takes meta=0: given, every part it makes carries that Meta; 0 mints one id per call,
     house.basement.<role>.<nnn> (group "basement", component the piece, placement the part's model's name).
 
@@ -49,12 +55,11 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-sys.path.insert(0, os.path.join(REPO, "studio", "gates"))
 sys.path.insert(0, HERE)
-from kit_source import kit_text  # noqa: E402
-from seoul_rows import corners as _corners  # noqa: E402 (the writer's own composition)
+from seoul_below_luau import LuauValues, luau_block, luau_fields, luau_string, read_text, strip_comments  # noqa: E402
+from seoul_below_overlap import OVERLAP_TOL, overlaps  # noqa: E402 (re-exported: the kit's API)
+from seoul_rows import FINISH_TONE_SEP, KEY_MODELS  # noqa: E402
 
-PLAN_PATH = os.path.join(REPO, "studio", "build", "Plan.luau")
 
 # ---------------------------------------------------------------- names (one definition each)
 GROUP = "basement"                 # the Meta group of every house-added part below the stadium (contract "Ids")
@@ -113,12 +118,24 @@ FIN = _Frozen(
     sign_plate=_p("Brass"),     # Kit.Finish.SignPlate
     sign_text=_p("BlackStone"), # Kit.Finish.SignText
     led=_p("LedWhite"),
+    water=_p("Water"),          # still water: a sump's pool
     black=_p("Black"),
 )
 
+# ---------------------------------------------------------------- the Luau value reader (seoul_below_luau, re-exported)
+REEXPORTED = (LuauValues, luau_block, luau_fields, luau_string, read_text, strip_comments, OVERLAP_TOL, overlaps)
+CIRCULATION_PATH = os.path.join(REPO, "studio", "build", "Build", "Circulation.luau")
+VALUES = LuauValues()
+
 # ---------------------------------------------------------------- house constants (read, never retyped)
 _PLAN_NAMES = ("DOOR_H", "DOOR_LEAF_T", "STAIR_RISER", "STAIR_TREAD", "LIFT_DOOR", "LIFT_DOOR_H", "AVATAR_H",
-               "LOWER_TILE", "PARTITION_T", "LANDING_SLAB", "HWA_CEILING_CLEAR", "PAVING", "ROOM_WALL", "CORE_WALL")
+               "LOWER_TILE", "PARTITION_T", "LANDING_SLAB", "HWA_CEILING_CLEAR", "PAVING", "ROOM_WALL", "CORE_WALL",
+               "BALUSTRADE_H",
+               # the crew rooms' furniture
+               "SEAT_Z", "BAR_SEAT_Z", "COUNTER_Z", "FOOTREST_Z", "CLEAR_AISLE", "CHAIR_W", "CHAIR_DEPTH",
+               "CHAIR_GAP", "STOOL_PITCH", "STOOL_HALF", "SEAT_PITCH", "TABLE_TOP_Z", "TABLE_TOP_T", "LOUNGE_TABLE_H",
+               "LOUNGE_SOFA_H", "BAR_DEPTH", "BAR_STOOL_SET", "PEDESTAL_W", "RR_STALL_W", "RR_STALL_D",
+               "RR_VANITY_D", "RR_WALL")
 _DETAIL_NAMES = ("FINISH_T", "JOINT", "BAND", "TONE", "RECESS", "BRASS_LINE", "BRASS_LINE_D", "RING_H", "DIFFUSER_T",
                  "GLOW_W", "CARRIER_T", "SKIRTING_H", "SKIRTING_D", "CROWN_H", "CROWN_D", "SERVICE_R", "SERVICE_T",
                  "SERVICE_GRILLE", "SERVICE_RIM", "DOWNLIGHT", "DOWNLIGHT_RING", "DOWNLIGHT_H", "EXIT_SIGN_W",
@@ -128,62 +145,43 @@ _DETAIL_NAMES = ("FINISH_T", "JOINT", "BAND", "TONE", "RECESS", "BRASS_LINE", "B
                  "CASING_PROUD", "MULLION", "COVE_DROP", "COVE_D", "COVE_T", "LEAF_T", "CLAD_BASE_H", "CLAD_PROUD",
                  "GRATE_BAR", "GRATE_PITCH", "GRATE_DROP", "COPLANAR_SET", "DUCT_HANG", "WALL_DATUM", "PUSH_PLATE_W",
                  "PUSH_PLATE_H", "LOBBY_CEILING_T", "ROD", "KICK_H", "KICK_D", "BRACKET_T", "SEAM_W", "HANGER",
-                 "CEILING_PLATE", "CEILING_PLATE_T", "THRESHOLD_T")
-
-_NUM = r"-?[0-9]+(?:\.[0-9]+)?"
-
-
-def _plan_values(text):
-    return {m.group(1): float(m.group(2)) for m in re.finditer(r"^\t([A-Z_0-9]+) = (" + _NUM + r"),$", text, re.M)}
-
-
-def _detail_exprs(text):
-    """Every Kit.Detail definition in Kit's text, name -> expression text (the last one wins, as Kit's run order):
-    the table's own `\\tNAME = v,` lines, `Kit.Detail.NAME = expr` lines and `d.NAME = expr` lines in its do-blocks."""
-    out = {}
-    start = text.index("Kit.Detail = {")
-    end = text.index("\n}", start)
-    for m in re.finditer(r"^\t([A-Z_0-9]+) = ([^,\n]+),", text[start:end], re.M):
-        out[m.group(1)] = m.group(2)
-    for m in re.finditer(r"^(?:Kit\.Detail|\s+d)\.([A-Z_0-9]+) = ([^\n]+)$", text, re.M):
-        out[m.group(1)] = m.group(2).split("--")[0].strip().rstrip(",")
-    return out
+                 "CEILING_PLATE", "CEILING_PLATE_T", "THRESHOLD_T",
+                 # stair guards
+                 "GLASS_T", "CAP_RAIL_W", "CAP_RAIL_H",
+                 # the crew rooms' furniture
+                 "SEAT_T", "BACK_T", "CUSHION_T", "SOFA_BACK_T", "SOFA_ARM_W", "SOFA_ARM_H", "BASE_INSET", "MIRROR_T",
+                 "RUG_T", "RUG_BAND", "STOOL_BACK_H", "CLUB_BACK_H", "RR_STALL_T", "RR_STALL_GAP", "RR_STALL_TOP",
+                 "WC_W", "WC_D", "WC_CISTERN_D", "WC_CISTERN_H", "WC_SEAT_T", "RR_VANITY_Z", "TAP", "TAP_H",
+                 "PLAQUE_Z",
+                 # the lifts' architraves
+                 "LIFT_FRAME_W", "LIFT_FRAME_D")
+# Kit.Lifts' values the lifts read: house() key -> (Kit.Lifts field, sub-field or None)
+_LIFT_NAMES = {
+    "LIFT_CAR_GAP": ("CarGap", None), "LIFT_CAR_WALL": ("CarWall", None), "LIFT_CAR_FRONT": ("CarFront", None),
+    "LIFT_CAR_FLOOR_T": ("CarFloorT", None), "LIFT_CAR_CEILING_T": ("CarCeilingT", None),
+    "LIFT_FRONT_STEP": ("FrontStep", None), "LIFT_SEAM_W": ("Seam", "w"), "LIFT_SEAM_D": ("Seam", "d"),
+    "LIFT_CALL_W": ("CallPanel", "w"), "LIFT_CALL_Z": ("CallPanel", "z"),
+}
 
 
-def _evaluate(name, exprs, plan, seen=()):
-    expr = exprs.get(name)
-    if expr is None:
-        raise KeyError("seoul_below_kit: Kit.Detail.%s isn't defined in Kit's text" % name)
-    if name in seen:
-        raise ValueError("seoul_below_kit: Kit.Detail.%s refers to itself" % name)
-
-    def sub(m):
-        scope, ref = m.group(1), m.group(2)
-        if scope == "Plan":
-            return repr(plan[ref])
-        return repr(_evaluate(ref, exprs, plan, seen + (name,)))
-
-    py = re.sub(r"\b(Plan|Kit\.Detail|d|D)\.([A-Z_0-9]+)\b", sub, expr)
-    if not re.fullmatch(r"[0-9.eE+\-*/() ]+", py):
-        raise ValueError("seoul_below_kit: Kit.Detail.%s = %r isn't a plain number expression" % (name, expr))
-    return float(eval(py, {"__builtins__": {}}, {}))  # noqa: S307 (digits and operators only, checked above)
+def _lift_value(field, sub):
+    if sub is None:
+        return VALUES.kit_number("Lifts", field)
+    return VALUES.number(luau_fields(VALUES.table("Lifts")[field])[sub])
 
 
 def _read_house():
-    plan_text = open(PLAN_PATH, encoding="utf-8").read()
-    kit = kit_text()
-    plan = _plan_values(plan_text)
-    exprs = _detail_exprs(kit)
-    out = {n: plan[n] for n in _PLAN_NAMES}
-    out.update({n: _evaluate(n, exprs, plan) for n in _DETAIL_NAMES})
-    font = re.search(r"^\tSIGN_FONT = Enum\.Font\.(\w+),", kit, re.M)
+    out = {n: VALUES.plan(n) for n in _PLAN_NAMES}
+    out.update({n: VALUES.detail(n) for n in _DETAIL_NAMES})
+    out.update({k: _lift_value(*v) for k, v in _LIFT_NAMES.items()})
+    font = re.fullmatch(r"\s*Enum\.Font\.(\w+)\s*", VALUES.table("Detail")["SIGN_FONT"])
     out["SIGN_FONT"] = font.group(1)
     # The kit's own sizes, derived from the house's (each with why).
     out["WALL_T"] = out["PARTITION_T"]       # why: a back-of-house wall is the house's partition
     out["SLAB_T"] = out["LANDING_SLAB"]      # why: a room's floor and roof slab, as the house's landing slab
     out["DOOR_OPENING_H"] = out["DOOR_H"] + out["CASING_W"]  # why: a frame's head lining over a DOOR_H clear leaf
     out["LEAF_GAP"] = out["SEAM_W"]          # why: a swing leaf's undercut over the threshold, a panel seam's width
-    out["FIT_OFF"] = max(out["SKIRTING_D"], out["RECESS"])  # why: fit-out stands clear of a wall's skirting and bands
+    out["FIT_OFF"] = max(out["SKIRTING_D"], out["RECESS"])  # why: fit-out stands clear of a wall's skirting
     out["CASING_D"] = out["FIT_OFF"] + out["CASING_PROUD"]  # why: a casing past the skirting (Kit.Lifts' casing rule)
     out["DOOR_W_SINGLE"] = 8.0               # why: the contract's single back-of-house door width
     out["DOOR_W_DOUBLE"] = 12.0              # why: the contract's double door width (docks, stores, plant)
@@ -193,6 +191,19 @@ def _read_house():
     out["HANG_STEP"] = out["LOWER_TILE"] / 2  # why: tray and pipe hangers every half slate tile (8)
     out["PIPE_JOINT"] = out["LOWER_TILE"] / 2  # why: a flanged joint every half tile, a pipe length's read
     out["CABLE_H"] = out["TRAY_RAIL_H"] * 2 / 3  # why: the cable bundle lies below the rails' top
+    out["GLOW_CLEAR"] = out["GLOW_W"] / 2 + out["DOWNLIGHT_RING"] + out["HWA_CEILING_CLEAR"]  # why: a fitting keeps
+    # the HWA ceiling's clearance from a glow line's channel (the strip and its ring-wide lips)
+    # pallet racking (the stores' and the plant's): selective racking at 0.3 m a stud
+    out["RACK_DEPTH"] = 4.0                  # why: a 1.2 m frame
+    out["RACK_BAY"] = 8.0                    # why: a 2.4 m beam, two pallets
+    out["RACK_POST"] = 0.4                   # why: a 12 cm upright
+    out["RACK_BEAM_H"] = 0.5                 # why: a 15 cm step beam
+    out["RACK_BEAM_T"] = 0.3                 # why: its 9 cm flange
+    out["RACK_DECK_T"] = 0.2                 # why: a mesh deck on the beams
+    out["RACK_BRACE_T"] = 0.15               # why: an end frame's diagonal
+    out["RACK_FOOT_T"] = out["BRASS_LINE_D"]  # why: a foot plate under each upright, as thin as a brass line
+    out["RACK_LABEL_W"] = 1.0                # why: a beam label, legible from the aisle
+    out["RACK_LABEL_H"] = out["RACK_BEAM_H"] / 2  # why: half the beam it sits on
     return out
 
 
@@ -202,6 +213,18 @@ H = _read_house()  # read once at import; never written after
 def house():
     """The house constants (a fresh copy each call)."""
     return dict(H)
+
+
+def _exit_words():
+    """The house's exit sign words, Build/Circulation.luau's TEXT.exit ("<Korean> <English>"), Korean over English."""
+    text = luau_string(luau_fields(luau_block(strip_comments(read_text(CIRCULATION_PATH)), r"^local TEXT\s*=\s*\{"))
+                       ["exit"])
+    ko, _, en = text.partition(" ")
+    return ko, en
+
+
+EXIT_KO, EXIT_EN = _exit_words()
+
 
 # ---------------------------------------------------------------- frames
 
@@ -292,11 +315,11 @@ class _Ids:
 
 
 def _model_name(w, model):
+    """A Models index's name (the writer's decoded rows; cached on the writer, refreshed for a model not yet seen)."""
     cache = w.__dict__.setdefault("_seoul_below_model_names", {})
     if model not in cache:
-        names = [m[0] if isinstance(m, list) else m["name"] for m in w.tables().get("Models", [])]
-        for i, nm in enumerate(names):
-            cache[i + 1] = nm
+        for i, row in enumerate(w.decoded()[KEY_MODELS]):
+            cache[i + 1] = row[0]
     return cache.get(model, GROUP)
 
 
@@ -316,16 +339,19 @@ def _cut(intervals, a, b):
     return out
 
 
-def wall(w, f, u0, v0, u1, v1, z0, h, t, *, finish, model, openings=(), meta=0, bands=False, inset=0.0,
-         face=None):
+def toned(finish, step):
+    """A finish toned `step` Kit.tone steps (seoul_rows' "@<step>" suffix): board-formed bands, README section 7."""
+    return "%s%s%d" % (finish, FINISH_TONE_SEP, step)
+
+
+def wall(w, f, u0, v0, u1, v1, z0, h, t, *, finish, model, openings=(), meta=0, bands=False, face=None):
     """A straight wall from (u0, v0) to (u1, v1), t thick centred on that line, z0 to z0 + h (frame heights).
     openings: (s from the start to the opening's centre, width, height[, sill]) with height (and sill) above z0; the
-    wall over each is its lintel. bands: board-formed, a piece per BAND course from z0, every other course (the odd
-    ones) RECESS proud of both faces, so the boards read (rows carry no tone; the house's +/-TONE shade is a builder
-    matter). inset: the proud courses stop this far in from the wall's ends (RECESS where a wall butts another's
-    banded face, so the two walls' proud courses meet flush instead of crossing). Structure ("s"). Returns the
-    parts. face: (lo, hi) above z0, the height of the wall's exposed face (the courses count from lo; nothing proud
-    outside it, where floors and linings meet the wall); default the whole wall."""
+    wall over each is its lintel. bands: board-formed, a piece per BAND course, flush, in alternate tones of the finish
+    (+TONE and -TONE through Kit.tone, as the house's board-formed concrete, README section 7). face: (lo, hi) above
+    z0, the height of the wall's exposed face: the courses count from lo, and the wall outside it (where floors and
+    linings meet it) is the plain finish; default the whole wall. Flush courses meet a butting wall flush. Structure
+    ("s"). Returns the parts."""
     ids = _Ids(w, "wall", model, meta)
     lo, hi = (0.0, h) if face is None else face
     L, a, _ = f.run(u0, v0, u1, v1)
@@ -345,22 +371,22 @@ def wall(w, f, u0, v0, u1, v1, z0, h, t, *, finish, model, openings=(), meta=0, 
         zs.update(z for z in (c[2], c[3]) if 0 < z < h)
     zs = sorted(zs)
     parts = []
+    tone = int(H["TONE"])
     for za, zb in zip(zs, zs[1:]):
         mid = (za + zb) / 2
         spans = [(0.0, L)]
         for c in cuts:
             if c[2] < mid < c[3]:
                 spans = _cut(spans, c[0], c[1])
-        proud = bands and lo < mid < hi and int((mid - lo) // H["BAND"]) % 2 == 1
-        th = t + 2 * H["RECESS"] if proud else t
+        fin = finish
+        if bands and lo < mid < hi:
+            fin = toned(finish, tone if int((mid - lo) // H["BAND"]) % 2 == 0 else -tone)
         for sa, sb in spans:
-            if proud:
-                sa, sb = (sa + inset if sa <= 0 else sa), (sb - inset if sb >= L else sb)
             if sb - sa <= H["JOINT"] / 2:
                 continue
             cu, cv = f.along(u0, v0, u1, v1, (sa + sb) / 2)
-            parts.append(f.box(w, cu, cv, z0 + za, sb - sa, th, zb - za, finish=finish, model=model,
-                               flags=FLAG_STRUCT, meta=ids("band" if bands else "wall"), yaw=a))
+            parts.append(f.box(w, cu, cv, z0 + za, sb - sa, t, zb - za, finish=fin, model=model, flags=FLAG_STRUCT,
+                               meta=ids("band" if bands else "wall"), yaw=a))
     return parts
 
 
@@ -438,17 +464,19 @@ def _leaf(w, g, model, ids, hinge, out, lw, swing):
 # ---------------------------------------------------------------- ceilings and light
 
 
-def ceiling_services(w, f, u0, v0, u1, v1, z, *, model, spacing, meta=0):
+def ceiling_services(w, f, u0, v0, u1, v1, z, *, model, spacing, meta=0, clear_of=()):
     """The HWA ceiling's services (Fitout.ceilingService, README section 6) on a grid `spacing` apart, centred in the
     rect (u0, v0)-(u1, v1) and at least HWA_CEILING_CLEAR in from its edges, under a ceiling at z, their kinds in
     SERVICE_ORDER: sprinklers (a brass escutcheon and pendant head), detectors (a Hood disc), speakers (a Hood plate, a
     round Grate grille) and diffusers (a Hood plate, a Grate face, a Grate core), each piece SERVICE_T deep under the
-    last. Structure ("s"), as the house's. Returns the parts."""
+    last. Structure ("s"), as the house's. clear_of: glow lines (u0, v0, u1, v1) in f; a point too near one
+    (clear_of_lines) is left out. Returns the parts."""
     ids = _Ids(w, "service", model, meta)
     clear = H["HWA_CEILING_CLEAR"]
     us, vs = _grid(u0, u1, spacing, clear), _grid(v0, v1, spacing, clear)
     parts = []
-    for i, (pu, pv) in enumerate(itertools.product(us, vs)):
+    points = [p for p in itertools.product(us, vs) if clear_of_lines(p, clear_of, H["SERVICE_GRILLE"] / 2)]
+    for i, (pu, pv) in enumerate(points):
         parts += _service(w, f, pu, pv, z, SERVICE_ORDER[i % len(SERVICE_ORDER)], model, ids)
     return parts
 
@@ -639,6 +667,60 @@ def column(w, f, u, v, z0, z1, size, *, model, meta=0):
     return parts
 
 
+def pallet_rack(w, f, u, v0, v1, levels, *, model, top, depth=None, bay=None, facing=0, meta=0):
+    """A run of selective pallet racking (the stores' and the plant's, one owner): its depth (RACK_DEPTH, or depth)
+    across u centred at u, running along v from v0 to v1 in equal bays about RACK_BAY (or bay) long. Each end frame:
+    two Grate uprights RACK_POST square up to the top deck plus a post, Hood foot plates, two steel diagonals (decor).
+    At each level (the beam tops' heights in `levels`, ascending): steel step beams front and back, a Grate deck on
+    them; given facing (+1 or -1 along u, the front), a steel label on each front beam. The uprights, beams and decks
+    are solid. Returns dict(parts, slots): slots, the room for goods, [dict(bay, level, v0, v1, z0, z1)] per bay and
+    level, level 0 the floor (z0 0) and level k on the kth deck, z1 the next beam's underside or `top`."""
+    ids = _Ids(w, "rack", model, meta)
+    d = H["RACK_DEPTH"] if depth is None else depth
+    post, bh, bt, dt = H["RACK_POST"], H["RACK_BEAM_H"], H["RACK_BEAM_T"], H["RACK_DECK_T"]
+    v0, v1 = min(v0, v1), max(v0, v1)
+    n = max(1, int(round((v1 - v0 - post) / (H["RACK_BAY"] if bay is None else bay))))
+    pitch = (v1 - v0 - post) / n
+    ends = [v0 + post / 2 + i * pitch for i in range(n + 1)]
+    post_h = levels[-1] + dt + post
+    parts = []
+    for v in ends:
+        for k in (-1, 1):
+            uk = u + k * (d / 2 - post / 2)
+            parts.append(f.box(w, uk, v, 0, post, post, post_h, finish=FIN["grate"], model=model, meta=ids("upright")))
+            parts.append(f.box(w, uk, v, 0, 2 * post, 2 * post, H["RACK_FOOT_T"], finish=FIN["hood"], model=model,
+                               flags=FLAG_DECOR, meta=ids("foot")))
+        parts += _rack_braces(w, f, model, ids, u, v, d, levels[0], post_h)
+    slots = []
+    for b in range(n):
+        va, vb = ends[b] + post / 2, ends[b + 1] - post / 2
+        vm, span = (va + vb) / 2, vb - va
+        for zt in levels:
+            for k in (-1, 1):
+                parts.append(f.box(w, u + k * (d / 2 - bt / 2), vm, zt - bh, bt, span, bh, finish=FIN["steel"],
+                                   model=model, meta=ids("beam")))
+            parts.append(f.box(w, u, vm, zt, d, span, dt, finish=FIN["grate"], model=model, meta=ids("deck")))
+            if facing != 0:
+                lt = H["HARDWARE_T"]
+                parts.append(f.box(w, u + facing * (d / 2 + lt / 2), vm, zt - bh / 2 - H["RACK_LABEL_H"] / 2, lt,
+                                   H["RACK_LABEL_W"], H["RACK_LABEL_H"], finish=FIN["steel"], model=model,
+                                   flags=FLAG_DECOR, meta=ids("label")))
+        floors = [0.0] + [zt + dt for zt in levels]
+        roofs = [zt - bh for zt in levels] + [top]
+        for lv, (z0, z1) in enumerate(zip(floors, roofs)):
+            slots.append(dict(bay=b, level=lv, v0=va, v1=vb, z0=z0, z1=z1))
+    return dict(parts=parts, slots=slots)
+
+
+def _rack_braces(w, f, model, ids, u, v, d, z0, z1):
+    """Two diagonals in an end frame's plane between its uprights (decor: their ends meet the uprights askew)."""
+    span, rise, bt = d - 2 * H["RACK_POST"], (z1 - z0) / 2, H["RACK_BRACE_T"]
+    ang = math.degrees(math.atan2(rise, span))
+    return [f.box(w, u, v, z0 + rise * (k + 0.5) - bt / 2, math.hypot(span, rise), bt, bt, finish=FIN["steel"],
+                  model=model, flags=FLAG_DECOR, meta=ids("brace"), pitch=sgn * ang)
+            for k, sgn in ((0, 1), (1, -1))]
+
+
 def interior_zone(w, f, u0, v0, u1, v1, z0, z1, *, model, meta=0):
     """An invisible decor box over the rect from z0 to z1, registered as an interior zone (Kit.interior, LiftHall)."""
     ids = _Ids(w, "zone", model, meta)
@@ -704,7 +786,8 @@ def _side_geometry(room, t):
     }
 
 
-def room_shell(w, room, *, finishes=None, model, ceiling_services=True, lights="HwaDown", floor_cuts=(), meta=0):
+def room_shell(w, room, *, finishes=None, model, ceiling_services=True, lights="HwaDown", floor_cuts=(), meta=0,
+               glow=None):
     """A fitted back-of-house room from a Room record (contract "Layout records"): w by d clear between the walls'
     faces, h from the finished floor to the ceiling lining. Sides: "u-" is the wall at u = -w/2 (running along v),
     "v+" the wall at v = +d/2 (running along u); a door's s runs along +v on the u walls and +u on the v walls, from
@@ -712,11 +795,14 @@ def room_shell(w, room, *, finishes=None, model, ceiling_services=True, lights="
     (tile joints JOINT wide show the slab FINISH_T below; floor_cuts, room-local rects, are left untiled for drains),
     the board-formed walls (WALL_T, the room's doors as openings with door(), the sides in `omit` skipped), BlackStone
     skirting SKIRTING_D proud along each wall face but the door casings, the roof slab and its Charcoal lining, glow
-    lines LOWER_TILE apart along the long axis with `lights` (a Kit.Light kind, or None) every LOWER_TILE, the
-    ceiling services between them (when ceiling_services), and the interior zone. finishes overrides FIN's roles
-    (wall, floor, ceiling, skirting). Returns dict(frame, inside (u0, v0, u1, v1), z 0, h, faces {side: dict(a, b
-    (the face's ends), inward (frame yaw into the room), off (fit-out stands this far out from the face), doors
-    [(s0, s1)] spans kept clear)}, zone, parts)."""
+    lines with `lights` (a Kit.Light kind, or None) every LOWER_TILE, the ceiling services clear of them (when
+    ceiling_services), and the interior zone. glow: the glow lines' positions, None for the default (LOWER_TILE apart
+    along the long axis, the services in rows between them), or a list of room-local (u0, v0, u1, v1) lines (as
+    walkway_lines makes for a walkway band; [] for none), the services then on a LOWER_TILE grid kept SERVICE_CLEAR
+    from every line. finishes overrides FIN's roles (wall, floor, ceiling, skirting). Returns dict(frame, inside (u0,
+    v0, u1, v1), z 0, h, faces {side: dict(a, b (the face's ends), inward (frame yaw into the room), off (fit-out
+    stands this far out from the face), doors [(s0, s1)] spans kept clear)}, glow [(u0, v0, u1, v1)] (the lines
+    built, room-local), zone, parts)."""
     fin = dict(wall=FIN["wall_dark"], floor=FIN["floor"], ceiling=FIN["ceiling"], skirting=FIN["skirting"])
     fin.update(finishes or {})
     ids = _Ids(w, "room", model, meta)
@@ -745,10 +831,11 @@ def room_shell(w, room, *, finishes=None, model, ceiling_services=True, lights="
         if side in omit:
             continue
         parts += _room_wall(w, f, model, ids, side, g, doors, h, fin, meta)
-    parts += _room_ceiling(w, f, model, hw, hd, h, ceiling_services, lights, meta)
+    lines, ceiling = _room_ceiling(w, f, model, hw, hd, h, ceiling_services, lights, meta, glow)
+    parts += ceiling
     zone = interior_zone(w, f, -hw, -hd, hw, hd, 0, h, model=model, meta=meta)
     parts.append(zone)
-    return dict(frame=f, inside=(-hw, -hd, hw, hd), z=0.0, h=h, faces=faces, zone=zone, parts=parts)
+    return dict(frame=f, inside=(-hw, -hd, hw, hd), z=0.0, h=h, faces=faces, glow=lines, zone=zone, parts=parts)
 
 
 def _face_point(g, side, s):
@@ -763,9 +850,8 @@ def _room_wall(w, f, model, ids, side, g, doors, h, fin, meta):
     s0, s1 = g["span"]
     lead = s0 - (au if side[0] == "v" else av)  # the wall's start before its face's span (past the corner)
     ops = [(lead + (s1 - s0) / 2 + d["s"], d["width"], H["DOOR_OPENING_H"] + ft) for d in doors]
-    inset = H["RECESS"] if side[0] == "u" else 0.0  # the u walls butt the v walls' banded faces
     parts = wall(w, f, au, av, bu, bv, -ft, h + 2 * ft, t, finish=fin["wall"], model=model, openings=ops,
-                 meta=meta, bands=True, inset=inset, face=(ft, h + ft))
+                 meta=meta, bands=True, face=(ft, h + ft))
     wall_yaw = f.run(au, av, bu, bv)[1]
     for d, op in zip(doors, ops):
         cu, cv = f.along(au, av, bu, bv, op[0])
@@ -788,120 +874,64 @@ def _room_wall(w, f, model, ids, side, g, doors, h, fin, meta):
     return parts
 
 
-def _room_ceiling(w, f, model, hw, hd, h, services, lights, meta):
+def _default_glow(hw, hd):
+    """The default glow lines: LOWER_TILE apart across the short axis, along the long one, HWA_CEILING_CLEAR short of
+    the walls; and the bands between them (and the walls) the services' rows fill, as (lo, hi) across."""
     along_u = hw >= hd
     long_half, short_half = (hw, hd) if along_u else (hd, hw)
-    tile = H["LOWER_TILE"]
-    n = max(1, int(round(2 * short_half / tile)))
-    lines = [-short_half + (i + 0.5) * 2 * short_half / n for i in range(n)]
-    margin = H["HWA_CEILING_CLEAR"]
-    parts = []
-
-    def uv(a, b):
-        return (a, b) if along_u else (b, a)
-
-    for c in lines:
-        (pu0, pv0), (pu1, pv1) = uv(-long_half + margin, c), uv(long_half - margin, c)
-        parts += glow_line(w, f, pu0, pv0, pu1, pv1, h, model=model, light_kind=lights,
-                           every=tile if lights is not None else None, meta=meta)
-    if services:
-        edges = [-short_half] + lines + [short_half]
-        for lo, hi in zip(edges, edges[1:]):
-            (r0u, r0v), (r1u, r1v) = uv(-long_half, lo), uv(long_half, hi)
-            parts += ceiling_services(w, f, min(r0u, r1u), min(r0v, r1v), max(r0u, r1u), max(r0v, r1v), h,
-                                      model=model, spacing=tile, meta=meta)
-    return parts
+    n = max(1, int(round(2 * short_half / H["LOWER_TILE"])))
+    across = [-short_half + (i + 0.5) * 2 * short_half / n for i in range(n)]
+    m = H["HWA_CEILING_CLEAR"]
+    lines = [(-long_half + m, c, long_half - m, c) if along_u else (c, -long_half + m, c, long_half - m)
+             for c in across]
+    edges = [-short_half] + across + [short_half]
+    rects = [(-long_half, lo, long_half, hi) if along_u else (lo, -long_half, hi, long_half)
+             for lo, hi in zip(edges, edges[1:])]
+    return lines, rects
 
 
-# ---------------------------------------------------------------- the overlap check
-
-
-def _rows_of(rows):
-    if hasattr(rows, "tables"):
-        return rows.tables().get("Parts", [])
-    return list(rows)
-
-
-def _axes(row, pts):
-    """A part's face normals and edge directions in plan space, from its corners (box: 0-4, 0-2, 0-1 edges; a wedge
-    adds its slope)."""
-    shape = row[0]
-    if shape == "wedge":
-        # corners: (x-, y-, z+), (x-, y+, z+), (x+, y-, z+), (x+, y+, z+), (x-, y-, z-), (x+, y-, z-)
-        ex = _sub(pts[2], pts[0])
-        ey = _sub(pts[1], pts[0])
-        ez = _sub(pts[4], pts[0])
-        slope = _sub(pts[4], pts[1])
-        edges = [ex, ey, ez, slope]
-        normals = [_cross(ey, ez), _cross(ex, ez), _cross(ex, ey), _cross(ex, slope)]
-    else:
-        ex, ey, ez = _sub(pts[4], pts[0]), _sub(pts[2], pts[0]), _sub(pts[1], pts[0])
-        edges = [ex, ey, ez]
-        normals = [_cross(ey, ez), _cross(ex, ez), _cross(ex, ey)]
-    return normals, edges
-
-
-def _sub(a, b):
-    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
-
-
-def _cross(a, b):
-    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
-
-
-def _unit(v):
-    n = math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
-    return None if n < 1e-9 else (v[0] / n, v[1] / n, v[2] / n)
-
-
-def _depth(pa, axa, pb, axb):
-    """The least penetration of two convex point sets over the separating axes; <= 0 when apart or touching."""
-    na, ea = axa
-    nb, eb = axb
-    axes = na + nb + [_cross(x, y) for x in ea for y in eb]
-    best = math.inf
-    for ax in axes:
-        u = _unit(ax)
-        if u is None:
-            continue
-        a = [p[0] * u[0] + p[1] * u[1] + p[2] * u[2] for p in pa]
-        b = [p[0] * u[0] + p[1] * u[1] + p[2] * u[2] for p in pb]
-        d = min(max(a), max(b)) - max(min(a), min(b))
-        if d < best:
-            best = d
-            if best <= 0:
-                return best
-    return best
-
-
-OVERLAP_TOL = 1e-3  # why: rows round to 3 decimals in SeoulPlan (seoul_plan.DIGITS); touching faces aren't overlaps
-
-
-def overlaps(rows, tol=OVERLAP_TOL):
-    """Pairs (i, j, depth) of solid parts (no "d" flag) that intersect deeper than tol, 1-based Parts indices, by the
-    writer's corners() and the separating-axis test (a cyl or ball by its bounding box). rows: a writer or a list of
-    Parts rows."""
-    parts = _rows_of(rows)
-    solid = []
-    for i, row in enumerate(parts):
-        if FLAG_DECOR in row[12]:
-            continue
-        pts = _corners(row)
-        lo = tuple(min(p[k] for p in pts) for k in range(3))
-        hi = tuple(max(p[k] for p in pts) for k in range(3))
-        solid.append((lo[0], i + 1, row, pts, lo, hi))
-    solid.sort(key=lambda s: s[0])
+def walkway_lines(a0, b0, a1, b1, width):
+    """Glow lines over a walkway band from (a0, b0) to (a1, b1) (its centre line, room-local) `width` wide: one line
+    per LOWER_TILE of its width (at least one), evenly across it, HWA_CEILING_CLEAR short of each end."""
+    L = math.hypot(a1 - a0, b1 - b0)
+    ca, cb = (a1 - a0) / L, (b1 - b0) / L
+    m = H["HWA_CEILING_CLEAR"]
+    n = max(1, int(round(width / H["LOWER_TILE"])))
     out = []
-    for n, (x0, i, ra, pa, lo, hi) in enumerate(solid):
-        axa = None
-        for _, j, rb, pb, lo2, hi2 in solid[n + 1:]:
-            if lo2[0] >= hi[0] - tol:
-                break
-            if lo2[1] >= hi[1] - tol or hi2[1] <= lo[1] + tol or lo2[2] >= hi[2] - tol or hi2[2] <= lo[2] + tol:
-                continue
-            axa = axa or _axes(ra, pa)
-            d = _depth(pa, axa, pb, _axes(rb, pb))
-            if d > tol:
-                out.append((min(i, j), max(i, j), d))
+    for i in range(n):
+        o = -width / 2 + (i + 0.5) * width / n
+        pa, pb = -cb * o, ca * o
+        out.append((a0 + ca * m + pa, b0 + cb * m + pb, a1 - ca * m + pa, b1 - cb * m + pb))
     return out
 
+
+def _room_ceiling(w, f, model, hw, hd, h, services, lights, meta, glow):
+    tile = H["LOWER_TILE"]
+    lines, rects = _default_glow(hw, hd)
+    if glow is not None:
+        lines, rects = [tuple(x) for x in glow], [(-hw, -hd, hw, hd)]
+    parts = []
+    for u0, v0, u1, v1 in lines:
+        parts += glow_line(w, f, u0, v0, u1, v1, h, model=model, light_kind=lights,
+                           every=tile if lights is not None else None, meta=meta)
+    if services:
+        for r in rects:
+            parts += ceiling_services(w, f, r[0], r[1], r[2], r[3], h, model=model, spacing=tile, meta=meta,
+                                      clear_of=lines if glow is not None else ())
+    return lines, parts
+
+
+def seg_dist(p, seg):
+    """A point's plan distance from a segment (u0, v0, u1, v1)."""
+    (u0, v0, u1, v1), (pu, pv) = seg, p
+    du, dv = u1 - u0, v1 - v0
+    L2 = du * du + dv * dv
+    k = 0.0 if L2 == 0 else max(0.0, min(1.0, ((pu - u0) * du + (pv - v0) * dv) / L2))
+    return math.hypot(pu - (u0 + k * du), pv - (v0 + k * dv))
+
+
+def clear_of_lines(p, lines, reach):
+    """Whether a point is at least `reach` plus GLOW_CLEAR from every glow line (its channel's half width and the
+    HWA ceiling's clearance)."""
+    need = reach + H["GLOW_CLEAR"]
+    return all(seg_dist(p, seg) >= need for seg in lines)

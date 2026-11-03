@@ -16,8 +16,8 @@ What it builds
 - Chords sharing an end point (an arc) meet mitred: each layer of the section (slab, tiles, walls, skirting, lining,
   roof) stops square where its inner edge meets the mitre line, and two right wedges fill the triangle on its outer
   side, so the layers meet flush with no gap and no overlap. The overhead runs (tray, pipes, glow line) stop at the
-  same point and leave their small outer triangle open. The walls' proud board courses stop Dims.mitre_inset short of a
-  mitred end, so the two chords' courses never cross.
+  same point and leave their small outer triangle open. The walls' board courses are flush (the kit's toned bands),
+  so the two chords' courses meet in the mitre fill.
 - An end with an "A"/"B" opening at least the clear width is open: the corridor stops at its end point, which lies on
   the face of what it meets (a gallery's wall face carrying a matching side opening, a room's wall). A narrower end
   opening, or an end with no opening and no chord, gets an end wall with the opening centred on the axis.
@@ -168,8 +168,6 @@ WAYFINDING = {                  # destination key -> (Korean, English): one plat
 COMPOUND_KO, COMPOUND_EN = "%s 구역", "COMPOUND %s"
 FIRE_HOSE = ("소화전", "FIRE HOSE")
 EXTINGUISHER = ("소화기", "EXTINGUISHER")
-EXIT_SIGN = WAYFINDING["EXIT"]
-SIGN_EXIT = "exit"
 # A `to` name's words -> its destination key, most specific first (a "ConcourseStair" signs the CONCOURSE).
 KEYWORDS = (
     (("stage",), "STAGE"), (("needle",), "NEEDLE"), (("gust",), "GUST"), (("sky", "gate"), "SKY_GATE"),
@@ -193,9 +191,9 @@ def _warn(msg):
 
 # ---------------------------------------------------------------------------------------------------- dims
 Dims = collections.namedtuple("Dims", (
-    "t slab_t roof_t lining_t door_h door_open_h door_single finish_t skirting_h skirting_d recess fit_off casing_w "
+    "t slab_t roof_t lining_t door_h door_open_h door_single finish_t skirting_h skirting_d fit_off casing_w "
     "casing_d tile joint set band_w tray_w glow_half ceiling_clear sign_w sign_ph sign_margin segment_len light_every "
-    "hose_every wall_zone mitre_inset studs fin"))
+    "hose_every wall_zone studs fin"))
 
 
 def _archive_section(ctx, role, field):
@@ -220,7 +218,7 @@ def dims(ctx, kit):
         roof_t=slab_t,               # the buried roof as thick as the floor slab the archive gives
         lining_t=h["FINISH_T"],      # the ceiling lining: a finish layer, as the kit's room lining
         door_h=h["DOOR_H"], door_open_h=h["DOOR_OPENING_H"], door_single=h["DOOR_W_SINGLE"],
-        finish_t=h["FINISH_T"], skirting_h=h["SKIRTING_H"], skirting_d=h["SKIRTING_D"], recess=h["RECESS"],
+        finish_t=h["FINISH_T"], skirting_h=h["SKIRTING_H"], skirting_d=h["SKIRTING_D"],
         fit_off=fit, casing_w=h["CASING_W"], casing_d=h["CASING_D"], tile=tile, joint=h["JOINT"],
         set=h["COPLANAR_SET"], band_w=district["DETAIL_PLACES"]["band_w"], tray_w=h["TRAY_W"],
         glow_half=h["GLOW_W"] / 2 + h["DOWNLIGHT_RING"],  # kit.glow_line's channel: the strip and a lip each side
@@ -232,8 +230,6 @@ def dims(ctx, kit):
                                      # across, so a light every tile makes the pools meet along the walk
         hose_every=ctx.studs(HOSE_EVERY_M),
         wall_zone=fit + max(CAB_D + CAB_DOOR_T + HANDLE, EXT_STANDOFF + 2 * EXT_R),
-        mitre_inset=h["RECESS"] * math.tan(math.radians(MITRE_MAX)),  # a proud course's corner clear of the next
-                                                                       # chord's at the sharpest mitre
         studs=ctx.studs, fin=kit.FIN)
 
 
@@ -399,10 +395,10 @@ Envelope = collections.namedtuple("Envelope", "chord v0 v1 z0 z1 back")
 
 
 def envelope(ch, d):
-    """The corridor's volume: across the clear width, both walls and the trim off their back faces (proud board
-    courses, the door casings on a room's side), from the slab's underside to the roof's top, between its end lines
-    (the mitre line at a mitred end; past an end wall by the same trim)."""
-    back = max(d.recess, d.casing_d)
+    """The corridor's volume: across the clear width, both walls and the trim off their back faces (the door casings
+    on a room's side), from the slab's underside to the roof's top, between its end lines (the mitre line at a mitred
+    end; past an end wall by the same trim)."""
+    back = d.casing_d
     half = ch.W / 2 + d.t + back
     return Envelope(ch, -half, half, ch.z - d.finish_t - d.slab_t, ch.z + ch.h + d.lining_t + d.roof_t, back)
 
@@ -420,11 +416,8 @@ def contains(env, p, tol=1e-6):
 
 def clear_box(ch, d):
     """(u0, u1, v0, v1, z0, z1): the walking space kept free of solid parts from the floor to DOOR_H, leaving
-    wall_zone beside each wall for its fixtures, over the u range every layer covers (clear of an end wall's proud
-    board courses)."""
+    wall_zone beside each wall for its fixtures, over the u range every layer covers."""
     lo, hi = span(ch, -ch.W / 2, ch.W / 2, True, d)
-    lo += d.recess if ch.end[END_A] == END_WALL else 0.0
-    hi -= d.recess if ch.end[END_B] == END_WALL else 0.0
     return (lo, hi, -ch.W / 2 + d.wall_zone, ch.W / 2 - d.wall_zone, ch.z, ch.z + d.door_h)
 
 
@@ -706,9 +699,8 @@ def _walls(r):
         for u0, u1, m in r.pieces(lo, hi):
             ops = [(o["s"] - u0, o["width"], _opening_h(r, o) + d.finish_t) for o in ch.side_openings(side)
                    if u0 < o["s"] < u1]
-            mitred = (u0 == lo and ch.mitred(END_A)) or (u1 == hi and ch.mitred(END_B))
             r.kit.wall(r.w, r.f, u0, vc, u1, vc, z0, top - z0, d.t, finish=d.fin["wall"], model=m, openings=ops,
-                       meta=r.meta[side], bands=True, inset=d.mitre_inset if mitred else 0.0, face=face)
+                       meta=r.meta[side], bands=True, face=face)
         mitre_fill(r.w, ch, v_lo, v_hi, z0, top, finish=d.fin["wall"], meta=r.meta[side], flags=FLAG_STRUCT,
                    model=r.models[-1])
         for o in ch.side_openings(side):
@@ -720,7 +712,7 @@ def _walls(r):
         o = ch.end_opening[end]
         ops = [] if o is None else [(ch.W / 2, o["width"], _opening_h(r, o) + d.finish_t)]
         r.kit.wall(r.w, r.f, u, -ch.W / 2, u, ch.W / 2, z0, top - z0, d.t, finish=d.fin["wall"], model=r.seg(u),
-                   openings=ops, meta=r.meta["end_wall"], bands=True, inset=d.recess, face=face)
+                   openings=ops, meta=r.meta["end_wall"], bands=True, face=face)
         if o is not None:
             _door(r, o, u, 0.0, 90.0)
 
@@ -813,7 +805,7 @@ def _pair_h(d):
 
 def _sign(r, u, v, zc, face_yaw, text, m, style=None):
     """A bilingual sign whose pair is centred at zc (kit.sign takes its upper row's centre), standing FIT_OFF off
-    the face at (u, v), clear of the proud board courses."""
+    the face at (u, v), clear of the skirting."""
     d = r.d
     kw = {} if style is None else {"style": style}
     r.kit.sign(r.w, r.f, u, v, zc + d.sign_ph / 2, face_yaw, text[0], text[1], model=m, off=d.fit_off,
@@ -857,7 +849,7 @@ def _opening_sign(r, o, u, v, face_yaw, text, kind):
         _warn("%s: no room over the opening to %r for its sign" % (r.ch.name, o["to"]))
         return
     if kind == KIND_STAIR:
-        _sign(r, u, v, (z0 + z1) / 2, face_yaw, EXIT_SIGN, r.seg(u), style=SIGN_EXIT)
+        _sign(r, u, v, (z0 + z1) / 2, face_yaw, (r.kit.EXIT_KO, r.kit.EXIT_EN), r.seg(u), style=r.kit.STYLE_EXIT)
         return
     if text is None:
         _warn("%s: no destination for the opening to %r; no sign over it" % (r.ch.name, o["to"]))
@@ -1001,9 +993,9 @@ def _well_open_side(riser):
 
 
 def riser_envelope(riser, d):
-    """(u0, u1, v0, v1, z0, z1) of the well's parts in its frame: its walls and their proud courses, its slab."""
+    """(u0, u1, v0, v1, z0, z1) of the well's parts in its frame: its walls, its slab."""
     wl = riser["well"]
-    hu, hv = wl["w"] / 2 + d.t + d.recess, wl["d"] / 2 + d.t + d.recess
+    hu, hv = wl["w"] / 2 + d.t, wl["d"] / 2 + d.t
     return (-hu, hu, -hv, hv, wl["z0"] - d.finish_t - d.slab_t, wl["z1"])
 
 
@@ -1064,16 +1056,16 @@ def _well(ctx, w, kit, d, ids, riser, m):
     f.box(w, 0.0, 0.0, zf, 2 * hu, 2 * hv, d.finish_t, finish=d.fin["slab"], model=m, flags=FLAG_STRUCT, meta=meta)
     side = _well_open_side(riser)
     walls = {
-        "v+": (-hu - d.t, hv + d.t / 2, hu + d.t, hv + d.t / 2, 2 * hu, 0.0),
-        "v-": (-hu - d.t, -hv - d.t / 2, hu + d.t, -hv - d.t / 2, 2 * hu, 0.0),
-        "u+": (hu + d.t / 2, -hv, hu + d.t / 2, hv, 2 * hv, d.recess),
-        "u-": (-hu - d.t / 2, -hv, -hu - d.t / 2, hv, 2 * hv, d.recess),
+        "v+": (-hu - d.t, hv + d.t / 2, hu + d.t, hv + d.t / 2, 2 * hu),
+        "v-": (-hu - d.t, -hv - d.t / 2, hu + d.t, -hv - d.t / 2, 2 * hu),
+        "u+": (hu + d.t / 2, -hv, hu + d.t / 2, hv, 2 * hv),
+        "u-": (-hu - d.t / 2, -hv, -hu - d.t / 2, hv, 2 * hv),
     }
-    for s, (u0, v0, u1, v1, clear, inset) in walls.items():
+    for s, (u0, v0, u1, v1, clear) in walls.items():
         length = _len((u1 - u0, v1 - v0))
         ops = [(length / 2, clear, room["h"] + d.finish_t)] if s == side else []
         kit.wall(w, f, u0, v0, u1, v1, zf, wl["z1"] - zf, d.t, finish=d.fin["wall"], model=m, openings=ops,
-                 meta=meta, bands=True, inset=inset, face=(d.finish_t, wl["z1"] - zf))
+                 meta=meta, bands=True, face=(d.finish_t, wl["z1"] - zf))
     kit.interior_zone(w, f, -hu, -hv, hu, hv, wl["z0"], wl["z1"], model=m, meta=meta)
 
 
