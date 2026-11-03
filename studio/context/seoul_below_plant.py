@@ -9,7 +9,7 @@ API
     build(ctx, layout, w, kit)     every Room record in layout[LAYOUT_ROOMS] on LEVEL whose kind is in KINDS: fit_room
     fit_room(w, room, kit, ids=None) -> dict
         one room: its model, the shell (kit.room_shell: the Concrete plant floor, a floor cut for the trench, the
-        HwaWalkDown light lines), the Grate trench down the walkway, the equipment in fit models under the room's (each
+        HwaWalkDown light lines over the walkway, kit.walkway_lines), the Grate trench down the walkway, the equipment in fit models under the room's (each
         at most about FIT_MODEL_CAP parts) and a bilingual plate over each door. Returns what the offline test checks:
             "frame"   (cx, cy, z, yaw): the door frame; its a runs in from the main door's wall, b to a's left
             "L", "W"  the room's clear length along a and width along b; "door" (a, b), the main door's centre
@@ -235,8 +235,7 @@ STORE_BAY = 6.0  # why= a pallet racking bay along its row
 STORE_D = 3.5  # why= a racking row's depth
 STORE_LEVELS = 3  # why= racking levels
 STORE_FOOT = 0.4  # why= the lowest beam's height
-UPRIGHT = 0.3  # why= racking uprights and beams
-LABEL = (1.0, 0.2, 0.2)  # why= a beam label: width, height, its rise as a share of the beam's
+UPRIGHT = 0.3  # why= the battery rack's posts
 LOADS = 2  # why= stored loads on a deck
 CRATE = (0.55, 0.8, 0.45, 0.1, 0.4)  # why= crate pair: lower share, upper scale, strap rise and height, strap width
 DRUM_LID = 0.9  # why= a drum lid's diameter as a share of its drum's
@@ -344,6 +343,12 @@ class Fit:
     def trench(self):
         """The walkway trench's ends (a0, a1) and line b, in the door frame."""
         return -self.L / 2 + AISLE, self.L / 2 - WALL_CLEAR, (self.walk[0] + self.walk[1]) / 2
+
+    def walk_glow(self):
+        """The shell's glow lines over the walkway (kit.walkway_lines), room-local: the room's length down its middle."""
+        b = (self.walk[0] + self.walk[1]) / 2
+        (u0, v0), (u1, v1) = self.to_room(-self.L / 2, b), self.to_room(self.L / 2, b)
+        return self.kit.walkway_lines(u0, v0, u1, v1, self.walk[1] - self.walk[0])
 
     def trench_cut(self):
         """The trench's rect in the room frame, for room_shell's floor_cuts."""
@@ -890,14 +895,14 @@ def pump_set(fit, bay, n):
 
 
 def sump(fit, bay):
-    """The sump pit: a kerb ring, its dark bottom, the Grate cover on the kerb, the float switch on its post."""
+    """The sump pit: a kerb ring, its water, the Grate cover on the kerb, the float switch on its post."""
     a = bay.take(SUMP[0], SUMP[1])
     if a is None:
         return no_room(fit, "the sump")
     p = fit.piece("sump")
     s, bc = bay.side, bay.b(SUMP[1] / 2)
     k = SUMP[3]
-    fit.box(p, a, bc, 0, SUMP[0] - 2 * k, SUMP[1] - 2 * k, PROUD, "black")
+    fit.box(p, a, bc, 0, SUMP[0] - 2 * k, SUMP[1] - 2 * k, PROUD, "water")
     for kb in (-1, 1):
         fit.box(p, a, bc + kb * (SUMP[1] / 2 - k / 2), 0, SUMP[0], k, SUMP[2], "wall")
     for ka in (-1, 1):
@@ -1117,34 +1122,19 @@ def fit_data(fit):
 
 # ---------------------------------------------------------------------------------------------------- deep storage
 def store_row(fit, bay, a_back, facing, length):
-    """A row of pallet racking set across a bay, its back at a_back and its front facing +a or -a: upright frames with
-    foot plates and ties, front and back beams a level, Grate decks, beam labels and stored loads."""
+    """A row of pallet racking set across a bay (the kit's pallet_rack, STORE_D deep in STORE_BAY bays, STORE_LEVELS
+    decks from STORE_FOOT), its back at a_back and its front facing +a or -a, with stored loads on its decks."""
     p = fit.piece("racking")
     a_front = a_back + facing * STORE_D
     ac = (a_back + a_front) / 2
-    bays_n = max(1, int(length // STORE_BAY))
     level_h = (fit.top - STORE_FOOT) / STORE_LEVELS
-    post_h = STORE_FOOT + (STORE_LEVELS - 1) * level_h + UPRIGHT + PROUD
-    for i in range(bays_n + 1):
-        bi = bay.b(min(i * STORE_BAY + UPRIGHT / 2, length - UPRIGHT / 2))
-        for k in (-1, 1):
-            ak = ac + k * (STORE_D / 2 - UPRIGHT / 2)
-            fit.box(p, ak, bi, 0, UPRIGHT, UPRIGHT, post_h, "steel")
-            fit.box(p, ak, bi, 0, 2 * UPRIGHT, 2 * UPRIGHT, LED_T, "hood", DECOR)
-        for zt in frange(STORE_FOOT + level_h / 2, post_h - level_h / 2, level_h):
-            fit.box(p, ac, bi, zt, STORE_D - 2 * UPRIGHT, UPRIGHT / 2, UPRIGHT / 2, "steel", DECOR)
-    for i in range(bays_n):
-        b0, b1 = i * STORE_BAY + UPRIGHT, min((i + 1) * STORE_BAY, length - UPRIGHT)
-        bm, span = bay.b((b0 + b1) / 2), b1 - b0
-        for lv in range(STORE_LEVELS):
-            zl = STORE_FOOT + lv * level_h
-            for k in (-1, 1):
-                fit.box(p, ac + k * (STORE_D / 2 - UPRIGHT / 2), bm, zl, UPRIGHT, span, UPRIGHT, "steel")
-            fit.box(p, ac, bm, zl + UPRIGHT, STORE_D, span, PROUD, "grate")
-            fit.box(p, a_front + facing * LED_T / 2, bm, zl + UPRIGHT * LABEL[2], LED_T, LABEL[0], LABEL[1], "steel",
-                    DECOR)
-            if lv < STORE_LEVELS - 1 or level_h - UPRIGHT - PROUD > LOAD_H[0]:
-                loads(fit, p, ac, bm, zl + UPRIGHT + PROUD, span, min(level_h - LOAD_H[0], LOAD_H[1]), i + lv)
+    levels = [STORE_FOOT + lv * level_h + fit.house["RACK_BEAM_H"] for lv in range(STORE_LEVELS)]
+    rack = fit.kit.pallet_rack(fit.w, fit.f, ac, bay.b(0), bay.b(length), levels, model=fit.model, top=fit.top,
+                               depth=STORE_D, bay=STORE_BAY, facing=facing, meta=p.meta)
+    for sl in rack["slots"]:
+        h = min(sl["z1"] - sl["z0"] - LOAD_H[0], LOAD_H[1])
+        if sl["level"] > 0 and h > 0:
+            loads(fit, p, ac, (sl["v0"] + sl["v1"]) / 2, sl["z0"], sl["v1"] - sl["v0"], h, sl["bay"] + sl["level"])
     fit.serve(p, a_front, bay.b(0), a_front, bay.b(length), facing, 0)
 
 
@@ -1230,7 +1220,7 @@ def fit_room(w, room, kit, ids=None):
     fit = Fit(w, kit, room, model, ids)
     first_shell = w.count() + 1
     shell = kit.room_shell(w, room, finishes={"floor": kit.FIN["floor_plant"]}, model=model, lights=LIGHT_KIND,
-                           floor_cuts=(fit.trench_cut(),))
+                           floor_cuts=(fit.trench_cut(),), glow=fit.walk_glow())
     last_shell = w.count()
     fit.model_start = w.count()
     first_fit = w.count() + 1

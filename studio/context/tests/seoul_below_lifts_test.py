@@ -23,7 +23,8 @@ CONTEXT = os.path.dirname(HERE)
 sys.path.insert(0, CONTEXT)
 import seoul_below_kit as kit  # noqa: E402
 import seoul_below_lifts as lifts  # noqa: E402
-from seoul_rows import FINISH_CONTEXT, FINISH_PALETTE, FLAGS, RowWriter, corners, is_finish  # noqa: E402
+from seoul_rows import FINISH_CONTEXT, FINISH_PALETTE, FINISH_TONE_SEP, FLAGS, KEY_ATTACHMENTS, KEY_LIGHTS  # noqa: E402
+from seoul_rows import KEY_MODELS, KEY_PART_NAMES, RowWriter, corners, is_finish, reader  # noqa: E402
 
 H = kit.house()
 VAL = lifts.lift_values(H)
@@ -33,29 +34,27 @@ with open(os.path.join(CONTEXT, "Context.luau"), encoding="utf-8") as _fh:
     CONTEXT_FINISHES = set(re.findall(r"^\t(\w+) = \{", _fh.read(), re.M))  # Context.Finish's entries
 
 
-class Recorder(RowWriter):
-    """The writer, noting the names, models and attachments it is given (the test reads its own notes, not tables())."""
+class Read:
+    """The built rows read back only through seoul_rows.reader: part names, models and parents, attachments, the
+    light count, and the reader's part, count and corners."""
 
-    def __init__(self):
-        super().__init__()
-        self.names, self.models, self.parents, self.atts, self.lights = {}, {}, {}, [], 0
+    def __init__(self, w):
+        self.rd = reader(w.tables())
+        t = self.rd.decoded()
+        self.names = {r[0]: r[1] for r in t[KEY_PART_NAMES]}
+        self.models = {i: m[0] for i, m in enumerate(t[KEY_MODELS], 1)}
+        self.parents = {i: m[1] for i, m in enumerate(t[KEY_MODELS], 1)}
+        self.atts = [tuple(r) for r in t[KEY_ATTACHMENTS]]
+        self.lights = len(t[KEY_LIGHTS])
 
-    def model(self, name, parent=0, **kw):
-        i = super().model(name, parent=parent, **kw)
-        self.models[i], self.parents[i] = name, parent
-        return i
+    def part(self, i):
+        return self.rd.part(i)
 
-    def name(self, part, name):
-        self.names[part] = name
-        return super().name(part, name)
+    def count(self):
+        return self.rd.count()
 
-    def attach(self, part, name, ox, oy, oz):
-        self.atts.append((part, name, ox, oy, oz))
-        return super().attach(part, name, ox, oy, oz)
-
-    def light(self, *a, **kw):
-        self.lights += 1
-        return super().light(*a, **kw)
+    def decoded(self):
+        return self.rd.decoded()
 
 
 def room(name, cx, cy, yaw, w, d, z, h, omit, doors=()):
@@ -196,15 +195,16 @@ def refused(rec):
 
 
 def main():
-    w = Recorder()
+    writer = RowWriter()
     layout = {lifts.LAYOUT_KEY: records()}
-    lifts.build(None, layout, w, kit)
+    lifts.build(None, layout, writer, kit)
+    w = Read(writer)  # every row read back through the reader, never tables() cells
     fields = lifts.lift_fields(layout, kit)
     # finishes and flags
     for i in range(1, w.count() + 1):
         row = w.part(i)
-        fin = row[10]
-        ok = is_finish(fin) and ((fin.startswith(FINISH_PALETTE) and fin[len(FINISH_PALETTE):] in kit.PALETTE_OK)
+        fin = row[10].split(FINISH_TONE_SEP)[0]  # a board course's tone suffix aside
+        ok = is_finish(row[10]) and ((fin.startswith(FINISH_PALETTE) and fin[len(FINISH_PALETTE):] in kit.PALETTE_OK)
                                  or (fin.startswith(FINISH_CONTEXT) and fin[len(FINISH_CONTEXT):] in CONTEXT_FINISHES))
         expect(ok, "part %d: finish %r" % (i, fin))
         expect(all(c in FLAGS for c in row[12]), "part %d: flags %r" % (i, row[12]))
@@ -250,6 +250,28 @@ def main():
     for i, j, d in kit.overlaps(w):
         FAILS.append("solid parts %d (%s) and %d (%s) overlap by %.3f" % (i, w.part(i)[0], j, w.part(j)[0], d))
     check_fields(w, fields, set(path_of.values()), leaf_rows)
+    # b3: the group is its own field; floor keys are <id>_<one-word key>; a floor's z is its stop's finished floor
+    stop_z = {lifts._landing_name(rec, st): st["z"] for rec in layout[lifts.LAYOUT_KEY] for st in rec["stops"]}
+    for t in fields:
+        expect(t["group"] == lifts.GROUP == "Below", "%s: group %r" % (t["id"], t["group"]))
+        for key, f in t["floors"].items():
+            head, sep, word = key.partition(lifts.SEP)
+            expect(head == t["id"] and sep == lifts.SEP and lifts.KEY_WORD.fullmatch(word) is not None,
+                   "%s: floor key %r isn't <id>_<one word>" % (t["id"], key))
+            expect(abs(f["z"] - stop_z[key]) < TOL, "%s: floor %s's z %s isn't its stop's" % (t["id"], key, f["z"]))
+    bad = records()[4]
+    bad["stops"][0]["key"] = "L1_EAST"
+    expect(refused(bad), "a two-word stop key was built")
+    # answer 61: a teleport on the stage pit, dock and plant stops only
+    for t in fields:
+        for key, f in t["floors"].items():
+            want = key.split(lifts.SEP, 1)[1] in lifts.TELEPORT_KEYS
+            expect(("teleport" in f) == want, "%s: floor %s %s a teleport" % (t["id"], key, "lacks" if want else "has"))
+    tele = sum(1 for t in fields for f in t["floors"].values() if "teleport" in f)
+    expect(tele == len(lifts.TELEPORT_KEYS), "%d teleports, not one per TELEPORT_KEYS stop" % tele)
+    # a landing wall facing a lobby is board-formed (toned courses)
+    toned = [i for i in range(1, w.count() + 1) if FINISH_TONE_SEP in w.part(i)[10]]
+    expect(len(toned) > 0, "no landing wall facing a lobby is board-formed")
     # bad records
     bad = records()[3]
     bad["door_yaw"], bad["shaft"]["yaw"] = 90.0, 90.0

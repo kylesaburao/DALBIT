@@ -62,12 +62,8 @@ PIT_MODEL = "StagePit"
 LIGHT_DOWN = "HwaWalkDown"   # Kit.Light: the walkways' downlight (no shadows)
 LIGHT_NOSING = "Led"         # Kit.Light: a small cool strip light
 NOSING_FACE = "Left"         # the nosing strip's -x face (built along the flight's u): toward the tread below
-# The house's exit sign words (Build/Circulation.luau TEXT.exit, "비상구 EXIT"): Korean over English on the kit's two
-# exit plates. Not in Kit; the kit's house() doesn't carry text.
-EXIT_KO, EXIT_EN = "비상구", "EXIT"
-# The kit's banded courses stand RECESS proud into the well, into the treads that meet its walls: plain walls until
-# the kit's flush toned bands (contract "The kit as built", "Coming") land, then True.
-WELL_BANDS = False
+# The well's walls are board-formed: the kit's flush courses in alternate tones (README section 7).
+WELL_BANDS = True
 PIT_WASH_EVERY = 6           # why: one wash per 36 degrees of the 60-gon, the stage's ten stations
 RISER_TOL = 1e-3             # why: rows round to 3 decimals (seoul_plan.DIGITS)
 EPS = 1e-9
@@ -572,28 +568,28 @@ def _well(em, stair, surfs, base, in_pit, kit, H, levels):
     if not in_pit:
         em.box(wf, 0.0, 0.0, base - slab, well["w"] + 2 * t, well["d"] + 2 * t, slab, FIN["slab"], "slab", S)
         em.box(wf, 0.0, 0.0, base, well["w"], well["d"], ft, FIN["floor"], "floor", S)
-    geo = {  # side: (start, end, the start's offset along the side from its centre, inset, inward yaw)
-        "v-": ((-hw - t, -hd - t / 2), (hw + t, -hd - t / 2), hw + t, 0.0, 90.0),
-        "v+": ((-hw - t, hd + t / 2), (hw + t, hd + t / 2), hw + t, 0.0, -90.0),
-        "u-": ((-hw - t / 2, -hd), (-hw - t / 2, hd), hd, H["RECESS"], 0.0),
-        "u+": ((hw + t / 2, -hd), (hw + t / 2, hd), hd, H["RECESS"], 180.0),
+    geo = {  # side: (start, end, the start's offset along the side from its centre, inward yaw)
+        "v-": ((-hw - t, -hd - t / 2), (hw + t, -hd - t / 2), hw + t, 90.0),
+        "v+": ((-hw - t, hd + t / 2), (hw + t, hd + t / 2), hw + t, -90.0),
+        "u-": ((-hw - t / 2, -hd), (-hw - t / 2, hd), hd, 0.0),
+        "u+": ((hw + t / 2, -hd), (hw + t / 2, hd), hd, 180.0),
     }
-    for side, (p0, p1, off, inset, _) in geo.items():
+    for side, (p0, p1, off, _) in geo.items():
         ops = [(pos + off, width, zs - base + H["DOOR_H"], zs - base) for sd, pos, width, zs, _ in exits if sd == side]
         _check_openings(ops, side, stair["name"])
         kit.wall(em.w, wf, p0[0], p0[1], p1[0], p1[1], base, z1 - base, t, finish=FIN["wall"], model=em.model,
-                 openings=ops, bands=WELL_BANDS, inset=inset, face=(z0 - base, z1 - base))
+                 openings=ops, bands=WELL_BANDS, face=(z0 - base, z1 - base))
     if not any(e[4] == END_HEAD for e in exits):
         ceiling = False
     else:
         ceiling = True
         em.box(wf, 0.0, 0.0, z1, well["w"] + 2 * t, well["d"] + 2 * t, slab, FIN["ceiling"], "ceiling", S)
     for side, pos, width, zs, end in exits:
-        _, _, _, _, inward = geo[side]
+        _, _, _, inward = geo[side]
         face = (-hw if side == "u-" else hw) if side[0] == "u" else (-hd if side == "v-" else hd)
         fu, fv = (face, pos) if side[0] == "u" else (pos, face)
         top = zs + H["DOOR_H"] + H["SIGN_OVER_HEAD"]
-        kit.sign(em.w, wf, fu, fv, top + 1.5 * H["EXIT_SIGN_H"], inward, EXIT_KO, EXIT_EN, model=em.model,
+        kit.sign(em.w, wf, fu, fv, top + 1.5 * H["EXIT_SIGN_H"], inward, kit.EXIT_KO, kit.EXIT_EN, model=em.model,
                  style=kit.STYLE_EXIT, off=H["FIT_OFF"])
         if end == END_FOOT:
             ph = H["SIGN_LINE"] * H["SIGN_LEADING"] + H["SIGN_MARGIN"]
@@ -906,7 +902,7 @@ def _pit_signs(em, kit, H, pit, rg):
             _warn("pit opening at yaw %s: no lintel room for its exit sign" % op["yaw"])
             continue
         u = rg["ri"] * math.cos(rg["half"]) * math.tan(math.radians(op["yaw"] - rg["normals"][i]))
-        kit.sign(em.w, f, u, 0.0, zc, 90.0, EXIT_KO, EXIT_EN, model=em.model, style=kit.STYLE_EXIT,
+        kit.sign(em.w, f, u, 0.0, zc, 90.0, kit.EXIT_KO, kit.EXIT_EN, model=em.model, style=kit.STYLE_EXIT,
                  off=H["COPLANAR_SET"])
 
 

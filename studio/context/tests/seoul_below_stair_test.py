@@ -21,7 +21,6 @@ import seoul_below_kit as kit  # noqa: E402
 import seoul_below_stair as stair  # noqa: E402
 import seoul_rows as sr  # noqa: E402
 import seoul_plan  # noqa: E402
-from kit_source import kit_text  # noqa: E402 (on the path once the kit is imported)
 
 TOL = 1e-3
 MODEL_CAP = 1000  # the contract's "each at most about 1,000 parts"
@@ -33,35 +32,9 @@ def check(label, ok, detail=""):
     print("%s %s%s" % ("PASS" if ok else "FAIL", label, "" if ok else ": " + str(detail)[:600]))
 
 
-# ---------------------------------------------------------------- the kit, with the stair constants house() lacks
+# ---------------------------------------------------------------- the kit (house() carries every stair value)
 
-# kit.house() doesn't carry these yet (asked of the kit's owner); read through the kit's own readers, by name.
-EXTRA_PLAN = ("BALUSTRADE_H",)
-EXTRA_DETAIL = ("GLASS_T", "CAP_RAIL_W", "CAP_RAIL_H")
-
-
-class KitWithStair:
-    """The kit with house() extended by the stair keys it lacks (dropped once the kit carries them)."""
-
-    def __init__(self, base):
-        self._base = base
-        plan = base._plan_values(open(base.PLAN_PATH, encoding="utf-8").read())
-        exprs = base._detail_exprs(kit_text())
-        extra = {n: plan[n] for n in EXTRA_PLAN}
-        extra.update({n: base._evaluate(n, exprs, plan) for n in EXTRA_DETAIL})
-        self._extra = extra
-
-    def house(self):
-        h = self._base.house()
-        for k, v in self._extra.items():
-            h.setdefault(k, v)
-        return h
-
-    def __getattr__(self, name):
-        return getattr(self._base, name)
-
-
-K = KitWithStair(kit)
+K = kit
 H = K.house()
 R, DOOR_H, SLAB = H["STAIR_RISER"], H["DOOR_H"], H["LANDING_SLAB"]
 
@@ -143,11 +116,12 @@ LAYOUT = dict(Stairs=STAIRS, Pit=PIT, Lifts=LIFTS)
 w = sr.RowWriter()
 stair.build(None, LAYOUT, w, K)
 N = w.count()
-rows = [w.part(i) for i in range(1, N + 1)]
-P = {c: i for i, c in enumerate(sr.COLUMNS[sr.KEY_PARTS])}
-tabs = w.tables()
-models = tabs.get("Models", [])
-lights = tabs.get("Lights", [])
+RD = sr.reader(w.tables())  # every row read back through the reader, never tables() cells
+tabs = RD.decoded()
+rows = tabs[sr.KEY_PARTS]
+P = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
+models = tabs[sr.KEY_MODELS]
+lights = tabs[sr.KEY_LIGHTS]
 check("one model a stair and the pit", len(models) == len(STAIRS) + 1, len(models))
 
 # ---------------------------------------------------------------- column geometry (independent of the module)
@@ -227,8 +201,15 @@ def column(x, y):
 
 # ---------------------------------------------------------------- checks
 
+
+def fin(r):
+    """A part's finish without its tone suffix (the kit's board-formed courses are toned, seoul_rows' "@<step>")."""
+    return r[P["finish"]].split(sr.FINISH_TONE_SEP)[0]
+
+
+
 palette = {"P:" + e for e in kit.PALETTE_OK}
-bad_fin = [i + 1 for i, r in enumerate(rows) if r[P["finish"]] not in palette]
+bad_fin = [i + 1 for i, r in enumerate(rows) if fin(r) not in palette or not sr.is_finish(r[P["finish"]])]
 check("every finish a basement Palette entry", not bad_fin, bad_fin[:10])
 bad_flag = [i + 1 for i, r in enumerate(rows) if set(r[P["flags"]]) - set(sr.FLAGS)]
 check("every flag known", not bad_flag, bad_flag[:10])
@@ -331,7 +312,7 @@ check("every open edge over a drop guarded (%d edge points)" % checked, not bad,
 
 # sloped guards inside their plumb-ended bands (catches a wedge rolled the wrong way into the air)
 bad = []
-glass = [i for i, r in enumerate(rows) if r[P["finish"]] == kit.FIN["glass"] and "d" not in r[P["flags"]]]
+glass = [i for i, r in enumerate(rows) if fin(r) == kit.FIN["glass"] and "d" not in r[P["flags"]]]
 for st in STAIRS:
     for s in surfs_of[st["name"]]:
         if s.kind != stair.SURF_FLIGHT:
@@ -366,8 +347,8 @@ for i, r in enumerate(rows):
     cx, cy = r[P["cx"]], r[P["cy"]]
     u, v = stair._local(last.f, cx, cy)
     if not (-TOL - H["DIFFUSER_T"] <= u <= last.fl["L"] + TOL and abs(v) <= last.fl["W"] / 2 + TOL
-            and r[P["finish"]] in (kit.FIN["wall"], kit.FIN["glow"])) and r[P["finish"]] != kit.FIN["ceiling"]:
-        bad.append((st["name"], i + 1, r[0], r[P["finish"]], round(top, 2)))
+            and fin(r) in (kit.FIN["wall"], kit.FIN["glow"])) and fin(r) != kit.FIN["ceiling"]:
+        bad.append((st["name"], i + 1, r[0], fin(r), round(top, 2)))
 check("nothing over a well's head but the top treads", not bad, bad[:5])
 
 # every stair part inside its well's envelope: the clear rect grown by its wall, a fit-out stand-off and a plate (the
@@ -385,8 +366,8 @@ for i, r in enumerate(rows):
     for p in sr.corners(r):
         u, v = stair._local(wf, p[0], p[1])
         if abs(u) > wl["w"] / 2 + grow or abs(v) > wl["d"] / 2 + grow or p[2] < z_lo or \
-                (p[2] > z_hi and r[P["finish"]] not in (kit.FIN["wall"], kit.FIN["glow"])):
-            bad.append((st["name"], i + 1, r[0], r[P["finish"]], tuple(round(c, 2) for c in (u, v, p[2]))))
+                (p[2] > z_hi and fin(r) not in (kit.FIN["wall"], kit.FIN["glow"])):
+            bad.append((st["name"], i + 1, r[0], fin(r), tuple(round(c, 2) for c in (u, v, p[2]))))
             break
 check("every stair part inside its well's envelope", not bad, bad[:5])
 
@@ -396,7 +377,7 @@ rg = stair.ring(PIT)
 ap_in = rg["ri"] * math.cos(rg["half"])
 bad, on_vertex = [], set()
 for i, r in enumerate(rows):
-    if r[P["model"]] != pit_model or r[P["finish"]] != kit.FIN["wall"] or r[P["cz"]] < PIT["z0"]:
+    if r[P["model"]] != pit_model or fin(r) != kit.FIN["wall"] or r[P["cz"]] < PIT["z0"]:
         continue  # the wall, not the slab under the floor
     for p in sr.corners(r):
         d = math.hypot(p[0] - PIT["cx"], p[1] - PIT["cy"])
@@ -408,7 +389,7 @@ for i, r in enumerate(rows):
 check("pit wall between its inscribed 60-gons", not bad, bad[:5])
 check("pit wall's outer vertices on r + t/2 (%d of %d)" % (len(on_vertex), rg["n"]), len(on_vertex) == rg["n"],
       len(on_vertex))
-inner_floor = [r for r in rows if r[P["model"]] == pit_model and r[P["finish"]] == kit.FIN["floor"]]
+inner_floor = [r for r in rows if r[P["model"]] == pit_model and fin(r) == kit.FIN["floor"]]
 area = sum(r[P["sx"]] * r[P["sy"]] for r in inner_floor)
 poly_area = 0.5 * rg["n"] * rg["ri"] ** 2 * math.sin(2 * rg["half"])
 core_area = CORE_W * CORE_D
@@ -429,7 +410,7 @@ for k, nm in enumerate(names):
 print("  %-14s parts %5d  lights %3d" % ("total", N, len(lights)))
 big = [(names[k - 1], c) for k, c in counts.items() if c > MODEL_CAP]
 check("every model at most %d parts" % MODEL_CAP, not big, big)
-signs = tabs.get("Signs", [])
+signs = tabs[sr.KEY_SIGNS]
 check("no middle dot in any sign", all(sr.MIDDLE_DOT not in s[2] for s in signs), "")
 check("exit and level signs placed", len(signs) >= 2 * (len(STAIRS) + len(PIT["openings"])), len(signs))
 

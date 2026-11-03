@@ -70,6 +70,7 @@ SIDE_UM, SIDE_UP, SIDE_VM, SIDE_VP = "u-", "u+", "v-", "v+"
 SIDES = (SIDE_UM, SIDE_UP, SIDE_VM, SIDE_VP)
 INWARD = {SIDE_UM: 0, SIDE_UP: 180, SIDE_VM: 90, SIDE_VP: 270}  # frame yaw into the room from each wall
 F_FRAME = "frame"      # room_shell's returned frame
+F_GLOW = "glow"        # room_shell's returned glow lines
 ROLE = "crew_%s"                       # Meta role of a crew piece: house.basement.crew_<piece>.<nnn>
 MODEL_FIT, MODEL_WALLS = "Fit", "WallFit"  # the room's child models: floating groups, wall pieces
 LIGHT_DOWN, LIGHT_WALK, LIGHT_COVE, LIGHT_PANEL = "HwaDown", "HwaWalkDown", "Cove", "Panel"  # Kit.Light kinds
@@ -85,7 +86,7 @@ PAL = {
     "lacquer": "Lacquer",     # vending fronts' frames
 }
 
-# The house's values this module reads (Plan.luau and Kit.Detail, through the kit's readers; never retyped).
+# The house's values this module reads (Plan.luau and Kit.Detail, through kit.house(); never retyped).
 PLAN_KEYS = ("SEAT_Z", "BAR_SEAT_Z", "COUNTER_Z", "FOOTREST_Z", "CLEAR_AISLE", "CHAIR_W", "CHAIR_DEPTH", "CHAIR_GAP",
              "STOOL_PITCH", "STOOL_HALF", "SEAT_PITCH", "TABLE_TOP_Z", "TABLE_TOP_T", "LOUNGE_TABLE_H",
              "LOUNGE_SOFA_H", "BAR_DEPTH", "BAR_STOOL_SET", "PEDESTAL_W", "RR_STALL_W", "RR_STALL_D", "RR_VANITY_D",
@@ -168,6 +169,7 @@ SCREENS = "screens"    # the screen wall's piece name
 BESIDE_SCREENS = frozenset((SCREENS, RACKS))  # the pieces the screen wall's side takes: its racks flank the screens
 DOWN_PITCH = 8.0       # why: one downlight per this run of seats, half the HWA ceiling's tile
 FLOOR_BOX_T = 0.05     # why: a floor box's lid proud of the tiles
+DODGE_TOL = 1e-6       # why: float noise; a point closer than this to a glow line sits on it
 PROUD = 0.5            # why: room in a wall piece's band for what stands proud of its front (glass, glow, pulls)
 
 
@@ -176,17 +178,12 @@ def rooms_of(layout):
 
 
 def _house(kit):
-    """kit.house() plus the house values this module reads (PLAN_KEYS, DETAIL_KEYS). Values kit.house() lacks are
-    read through the kit's own Plan and Kit.Detail readers, with a warning: the kit should list them."""
+    """kit.house(), which carries every house value this module reads (PLAN_KEYS, DETAIL_KEYS); a missing one is a
+    kit fault, raised."""
     h = kit.house()
     missing = [n for n in PLAN_KEYS + DETAIL_KEYS if n not in h]
     if missing:
-        print("seoul_below_crew: WARN kit.house() lacks %d keys the crew rooms read (%s); read through the kit's "
-              "readers until the kit lists them" % (len(missing), ", ".join(missing)))
-        plan = kit._plan_values(open(kit.PLAN_PATH, encoding="utf-8").read())
-        exprs = kit._detail_exprs(kit.kit_text())
-        for n in missing:
-            h[n] = plan[n] if n in PLAN_KEYS else kit._evaluate(n, exprs, plan)
+        raise KeyError("seoul_below_crew: kit.house() lacks %s" % ", ".join(missing))
     return h
 
 
@@ -237,6 +234,7 @@ class Fit:
         self.w, self.kit, self.H, self.room, self.ids = w, kit, H, room, ids
         self.name, self.kind, self.h = room[R_NAME], room[R_KIND], room[R_H]
         self.f = None
+        self.glow = []  # the shell's glow lines (room-local), which the downlights keep clear of
         self.top = self.h - H["COVE_DROP"] - H["RECESS"]  # why: tall pieces stop under the coves and the services
 
     def fin(self, key):
@@ -273,11 +271,33 @@ class Fit:
     def light(self, part, kind, face):
         self.w.light(part, SR.LIGHT_KIT + kind, face, KIT_LIGHT_UNUSED, KIT_LIGHT_UNUSED, KIT_LIGHT_UNUSED, "")
 
+    def dodge(self, p, reach):
+        """p, or p moved square off the nearest glow line it is too near to, so a fitting `reach` across its centre
+        keeps the kit's clearance (kit.clear_of_lines); None when no such point is clear of every line."""
+        if self.kit.clear_of_lines(p, self.glow, reach):
+            return p
+        need = reach + self.H["GLOW_CLEAR"] + DODGE_TOL  # just past the clearance, so float noise can't fall short
+        u0, v0, u1, v1 = min(self.glow, key=lambda seg: self.kit.seg_dist(p, seg))
+        du, dv = u1 - u0, v1 - v0
+        n = math.hypot(du, dv)
+        k = max(0.0, min(1.0, ((p[0] - u0) * du + (p[1] - v0) * dv) / (n * n)))
+        cu, cv = u0 + k * du, v0 + k * dv
+        off = math.hypot(p[0] - cu, p[1] - cv)
+        nu, nv = ((p[0] - cu) / off, (p[1] - cv) / off) if off > DODGE_TOL else (-dv / n, du / n)
+        q = (cu + nu * need, cv + nv * need)
+        return q if self.kit.clear_of_lines(q, self.glow, reach) else None
+
     def downlight(self, s, a, b, model, kind=LIGHT_DOWN):
         """A hidden downlight under the ceiling over (a, b): a Hood trim ring DOWNLIGHT square, a Glow lens under it."""
         H = self.H
         m = self.meta("downlight")
         u, v = s.at(a, b)
+        p = self.dodge((u, v), H["DOWNLIGHT"] / 2)
+        if p is None:
+            print("seoul_below_crew: WARN %s: a downlight at (%.1f, %.1f) finds no room clear of the glow lines; "
+                  "left out" % (self.name, u, v))
+            return None
+        u, v = p
         sq = Sub(u, v, 0)
         dl, dh = H["DOWNLIGHT"], H["DOWNLIGHT_H"]
         dh += H["COPLANAR_SET"]  # why: its face never coplanar with the shell's glow channels (DOWNLIGHT_H deep)
@@ -1444,6 +1464,7 @@ def build_room(w, kit, H, room, ids):
     shell = kit.room_shell(w, room, model=rm, finishes={"wall": kit.FIN["wall"]} if staff else None,
                            lights=LIGHT_WALK, floor_cuts=plan.floor_cuts())
     fx.f = shell[F_FRAME]
+    fx.glow = shell[F_GLOW]
     walls_m = w.model(MODEL_WALLS, parent=rm)
     fit_m = w.model(MODEL_FIT, parent=rm)
     for s, it in plan.walls:

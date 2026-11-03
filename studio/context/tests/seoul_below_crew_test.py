@@ -36,31 +36,36 @@ def check(label, ok, detail=""):
     print("%s %s%s" % ("PASS" if ok else "FAIL", label, "" if ok else ": " + str(detail)[:400]))
 
 
-class Rec(sr.RowWriter):
-    """The writer, recording what the checks read back (never tables() cells): each Meta's id, each model's name and
-    parent, each light's class, each sign's text."""
+class Read:
+    """The built rows read back only through seoul_rows.reader: each Meta's id, each model's name and parent, each
+    light's class, each sign's text, and the reader's part, count and corners."""
 
-    def __init__(self):
-        super().__init__()
-        self.meta_ids, self.model_rows, self.light_rows, self.sign_rows = {}, {}, [], []
+    def __init__(self, writer):
+        self.rd = sr.reader(writer.tables())
+        t = self.rd.decoded()
+        self.meta_ids = {i: m[0] for i, m in enumerate(t[sr.KEY_META], 1)}
+        self.model_rows = {i: (m[0], m[1]) for i, m in enumerate(t[sr.KEY_MODELS], 1)}
+        self.light_rows = [(lt[0], lt[1]) for lt in t[sr.KEY_LIGHTS]]
+        self.sign_rows = [(sg[0], sg[2], sg[5]) for sg in t[sr.KEY_SIGNS]]
 
-    def meta(self, source_id, group, component, placement):
-        i = super().meta(source_id, group, component, placement)
-        self.meta_ids[i] = source_id
-        return i
+    def part(self, i):
+        return self.rd.part(i)
 
-    def model(self, name, parent=0, **k):
-        i = super().model(name, parent, **k)
-        self.model_rows[i] = (name, parent)
-        return i
+    def count(self):
+        return self.rd.count()
 
-    def light(self, part, cls, face, rng, angle, brightness, colour, shadows=False, enabled=True):
-        self.light_rows.append((part, cls))
-        return super().light(part, cls, face, rng, angle, brightness, colour, shadows, enabled)
+    def corners(self, i):
+        return self.rd.corners(i)
 
-    def sign(self, part, face, text, font, colour, style=sr.SIGN_PLATE):
-        self.sign_rows.append((part, text, style))
-        return super().sign(part, face, text, font, colour, style)
+    def decoded(self):
+        return self.rd.decoded()
+
+
+def built(rooms):
+    """The crew rooms built into a fresh writer, read back."""
+    writer = sr.RowWriter()
+    crew.build(None, {crew.LAYOUT_ROOMS: rooms}, writer, kit)
+    return Read(writer)
 
 
 def door(side, s, width=None):
@@ -194,6 +199,25 @@ def flood(rm, w, f, seats):
     return out
 
 
+def base(finish):
+    """A finish without its tone suffix (the kit's board-formed courses are toned, seoul_rows' "@<step>")."""
+    return finish.split(sr.FINISH_TONE_SEP)[0]
+
+
+def glow_lines(w, f, rows):
+    """The shell's glow strips as room-local centre lines (u0, v0, u1, v1) along each strip's long side."""
+    out = []
+    for i, r in enumerate(rows, 1):
+        if r[10] != kit.FIN["glow"] or not w.meta_ids[r[11]].startswith(kit.hid("glowline", 0)[:-3]):
+            continue
+        b = local_box(w, f, i)
+        if b[3] - b[0] >= b[4] - b[1]:
+            out.append((b[0], (b[1] + b[4]) / 2, b[3], (b[1] + b[4]) / 2))
+        else:
+            out.append(((b[0] + b[3]) / 2, b[1], (b[0] + b[3]) / 2, b[4]))
+    return out
+
+
 def under(w, model, root):
     while model != 0:
         if model == root:
@@ -204,14 +228,13 @@ def under(w, model, root):
 
 totals = Counter()
 for rm in ROOMS:
-    w = Rec()
-    crew.build(None, {crew.LAYOUT_ROOMS: [rm]}, w, kit)
+    w = built([rm])
     tag = "%s (%s)" % (rm["name"], rm["kind"])
     n = w.count()
     rows = [w.part(i) for i in range(1, n + 1)]
     f = kit.Frame.of(rm)
-    bad_fin = sorted({r[10] for r in rows if not (r[10].startswith(sr.FINISH_PALETTE)
-                                                 and r[10][len(sr.FINISH_PALETTE):] in kit.PALETTE_OK)})
+    bad_fin = sorted({r[10] for r in rows if not (sr.is_finish(r[10]) and r[10].startswith(sr.FINISH_PALETTE)
+                                                 and base(r[10])[len(sr.FINISH_PALETTE):] in kit.PALETTE_OK)})
     check(tag + ": every finish a basement Palette entry", not bad_fin, bad_fin)
     check(tag + ": every flag known", all(set(r[12]) <= set(sr.FLAGS) for r in rows))
     check(tag + ": every part has a Meta", all(r[11] > 0 for r in rows))
@@ -256,6 +279,14 @@ for rm in ROOMS:
     if rm["kind"] in (crew.KIND_SHOW, crew.KIND_SECURITY):
         want_l.add(crew.LIGHT_PANEL)
     check(tag + ": its lights (%s)" % ", ".join(sorted(want_l)), all(lights[k] > 0 for k in want_l), lights)
+    lines = glow_lines(w, f, rows)
+    lenses = [i for i in mine if ".crew_downlight." in w.meta_ids[rows[i - 1][11]] and rows[i - 1][10] == kit.FIN["glow"]]
+    near = []
+    for i in lenses:
+        b = local_box(w, f, i)
+        if not kit.clear_of_lines(((b[0] + b[3]) / 2, (b[1] + b[4]) / 2), lines, H["DOWNLIGHT"] / 2 - TOL):
+            near.append(i)
+    check(tag + ": downlights clear of the shell's glow lines", len(lines) > 0 and not near, (len(lines), near[:4]))
     miss = flood(rm, w, f, seats)
     check(tag + ": a %g-clear path from every door to every seat" % H["CLEAR_AISLE"],
           all(not m for m in miss.values()),
@@ -265,9 +296,8 @@ for rm in ROOMS:
     totals["lights"] += len(w.light_rows)
 
 # the whole layout in one writer: every room, ids unique across them, other kinds skipped
-w = Rec()
 other = room("Equipment store", "store", 26, 24, [door("v-", 0, WIDE)])
-crew.build(None, {crew.LAYOUT_ROOMS: ROOMS + [other]}, w, kit)
+w = built(ROOMS + [other])
 names = [name for name, parent in w.model_rows.values() if parent == 0]
 check("layout: one model per crew room, other kinds skipped", names == [r["name"] for r in ROOMS], names)
 ids = Counter(v for v in w.meta_ids.values() if ".crew_" in v)
