@@ -7255,7 +7255,112 @@ Kit.ClubLife.Show = table.freeze({
 	-- BASELINE's rate check (Show/BaselineScan's limitSpread): false keeps today's spread exactly, and ClubRig's caps
 	-- carry the path; the user is deciding
 	LimitSpread = false,
+	-- each room family's switch (brief 41 item 20): true runs the family on the show's scenes through RaveRig, false
+	-- hands it back to today's code at once. Haze: the haze and mist (studio/club/client/RoomHaze.luau)
+	Families = table.freeze({ Haze = true }),
+	-- each scene's room rows by ShowNames.SceneId field name, from the archive's catalogue (docs/12, each scene's
+	-- "Atmosphere uses" row, as docs/detail-notes/show-control/tools/room_specs.py reads it): atmosphere is a
+	-- Show/RoomTypes.AtmosphereRow, its preset a Show/RoomNames.AtmospherePreset value, its multiplier the density on
+	-- the venue's calibration (Atmosphere below), responseSeconds its response target. BASELINE has none: it keeps
+	-- today's haze (brief 41 answer 19)
+	Rooms = table.freeze({
+		Rest = table.freeze({
+			atmosphere = table.freeze({ preset = "clear", multiplier = 0.5, responseSeconds = 8 }),
+		}),
+		Nocturne = table.freeze({
+			atmosphere = table.freeze({ preset = "velvet", multiplier = 0.8, responseSeconds = 12 }),
+		}),
+		Orbit = table.freeze({
+			atmosphere = table.freeze({ preset = "veil", multiplier = 0.95, responseSeconds = 8 }),
+		}),
+		Tidal = table.freeze({
+			atmosphere = table.freeze({ preset = "velvet", multiplier = 1, responseSeconds = 10 }),
+		}),
+		Hypnosis = table.freeze({
+			atmosphere = table.freeze({ preset = "veil", multiplier = 0.95, responseSeconds = 8 }),
+		}),
+		Machine = table.freeze({
+			atmosphere = table.freeze({ preset = "veil", multiplier = 1, responseSeconds = 6 }),
+		}),
+		Hammer = table.freeze({
+			atmosphere = table.freeze({ preset = "veil", multiplier = 1, responseSeconds = 6 }),
+		}),
+		Fracture = table.freeze({
+			atmosphere = table.freeze({ preset = "pulse_clouds", multiplier = 0.95, responseSeconds = 7 }),
+		}),
+		Convergence = table.freeze({
+			atmosphere = table.freeze({ preset = "pressure", multiplier = 1.15, responseSeconds = 10 }),
+		}),
+		Void = table.freeze({
+			atmosphere = table.freeze({ preset = "residual", multiplier = 1, responseSeconds = 12 }),
+		}),
+		Bloom = table.freeze({
+			atmosphere = table.freeze({ preset = "veil", multiplier = 1.1, responseSeconds = 8 }),
+		}),
+		Ignition = table.freeze({
+			atmosphere = table.freeze({ preset = "impact_plume", multiplier = 1.1, responseSeconds = 6 }),
+		}),
+		Supernova = table.freeze({
+			atmosphere = table.freeze({ preset = "impact_plume", multiplier = 1.15, responseSeconds = 8 }),
+		}),
+		Afterglow = table.freeze({
+			atmosphere = table.freeze({ preset = "residual", multiplier = 0.9, responseSeconds = 12 }),
+		}),
+		Counterpoint = table.freeze({
+			atmosphere = table.freeze({ preset = "veil", multiplier = 0.95, responseSeconds = 8 }),
+		}),
+		Finale = table.freeze({
+			atmosphere = table.freeze({ preset = "fade_out", multiplier = 0.7, responseSeconds = 14 }),
+		}),
+	}),
+	-- the atmosphere's calibration for ECLIPSE (Show/Atmosphere's AtmosphereParams, studio/club/client/RoomHaze.luau):
+	-- a density of 1 is today's haze (Rave.Haze's Density of the pit's build rate, Base of it in the pit and the rest
+	-- in the field), so a preset's Target 1 at multiplier 1 is today's look.
+	Atmosphere = table.freeze({
+		-- per preset (a RoomNames.AtmospherePreset value): Target the density it settles on, Drift its patch phase in
+		-- cycles a second, Lift the burst's lift it holds (0..1, ClubRig's burst opening), MistShare the white mist's
+		-- share of Rave.Haze.MistShare; SourceScale (absent: 1) the share of the steady source it feeds
+		Presets = table.freeze({
+			clear = table.freeze({ Target = 0.4, Drift = 0.01, Lift = 0, MistShare = 0.6 }),
+			velvet = table.freeze({ Target = 1, Drift = 0.005, Lift = 0, MistShare = 1 }),
+			veil = table.freeze({ Target = 1, Drift = 0.02, Lift = 0.1, MistShare = 1 }),
+			pressure = table.freeze({ Target = 1.2, Drift = 0.02, Lift = 0.2, MistShare = 1 }),
+			pulse_clouds = table.freeze({ Target = 1, Drift = 0.04, Lift = 0.2, MistShare = 1 }),
+			residual = table.freeze({ Target = 0.8, Drift = 0.005, Lift = 0, MistShare = 0.8 }),
+			impact_plume = table.freeze({ Target = 1.2, Drift = 0.04, Lift = 0.4, MistShare = 1 }),
+			fade_out = table.freeze({ Target = 0.6, Drift = 0.005, Lift = 0, MistShare = 0.6 }),
+		}),
+		SourceCap = 2, -- the most source any preset feeds, density a second
+		InitialDensity = 1, -- the density at song time 0: today's haze fills the room as a set starts
+		BaselineResponseSeconds = 12, -- the decay outside every scene (BASELINE, a gap)
+		FadeSteps = 8, -- fade_out's constant-source steps
+		TransitionSeconds = 2, -- the seconds lift and mist cross over between two scenes
+		NoiseInterval = 4, -- the patch noise's knot spacing, seconds
+		NoiseDepth = 0.2, -- the patch noise's depth, cycles
+		-- the puffs: Share the chance an eligible pulse_clouds bar start puffs, at most MaxPerSong a track, Cooldown
+		-- seconds apart, each fired at most MaxLate seconds late and lifting the haze over Duration seconds; Pulse and
+		-- Impact the intensities of a pulse cloud's and an impact plume's puff. A puff at least PeakPuff intense blows
+		-- the machines' peak puff (Rave.Haze.PeakBurst times Burst), a weaker one the plain Burst. Emitter the one id
+		-- every haze machine puffs as (they puff together, as today)
+		Puffs = table.freeze({
+			Enabled = true,
+			Share = 0.5,
+			MaxPerSong = 8,
+			Cooldown = 8,
+			MaxLate = 0.25,
+			Duration = 2,
+			Pulse = 0.5,
+			Impact = 1,
+			PeakPuff = 0.75,
+			Emitter = "HazeMachines",
+		}),
+	}),
 })
+for scene, rows in Kit.ClubLife.Show.Rooms do
+	local row, what = rows.atmosphere, "Kit.ClubLife.Show.Rooms." .. scene
+	assert(Kit.ClubLife.Show.Atmosphere.Presets[row.preset] ~= nil, what .. ": no preset")
+	assert(row.multiplier > 0 and row.responseSeconds > 0, what .. ": not positive")
+end
 for name, energy in Kit.ClubLife.Show.Energy do
 	assert(energy >= 0 and energy <= 1, "Kit.ClubLife.Show.Energy." .. name .. ": not 0..1")
 end

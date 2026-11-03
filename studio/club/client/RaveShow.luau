@@ -31,6 +31,10 @@
 --   show.sceneAt(trackKey, songTime) -> SceneId?
 --     the scene the heads play at songTime: the forced scene's show when forcedScene gives one, else the plan's
 --     (EclipseShow's sceneAt; nil before the show is compiled or where no cue covers the beat, BASELINE)
+--   show.scoreOf(trackKey) -> (ShowScore?, BeatMap?)
+--     the score the heads play (the forced scene's show when forcedScene gives one) and its beat map, EclipseShow's
+--     scoreOf; nil for both for a planned TrackData track not yet warmed (so no compile lands in a frame) and before
+--     the show is compiled. The room families (RoomHaze) build their spans from it
 --   show.fill(target, trackKey, songTime, duration?, comfort) -> Reason?
 --     steps the adapter (with forcedScene's scene: that scene alone on the track, its show compiled once per track
 --     and scene on its first frame, a look-round aid) and, for each fixture whose head deps.levels knows (a level
@@ -67,6 +71,7 @@ local ClubRave = require("./ClubRave")
 local Names = require("./EclipseShowNames")
 local TrackCues = require("./Show/TrackCues")
 local BaselineScan = require("./Show/BaselineScan")
+local BeatMap = require("./Show/BeatMap")
 
 type Vec3 = ShowTypes.Vec3
 type Reason = ShowTypes.Reason
@@ -135,6 +140,7 @@ export type RaveShow<V> = {
 	keys: { string },
 	forcedScene: () -> SceneId?,
 	sceneAt: (trackKey: string, songTime: number) -> SceneId?,
+	scoreOf: (trackKey: string) -> (ShowTypes.ShowScore?, BeatMap.BeatMap?),
 	fallbacks: () -> number,
 	cuesOf: (trackKey: string) -> { ClubRave.Cue }?,
 	warm: (trackKey: string) -> boolean,
@@ -335,6 +341,15 @@ function RaveShow.new<V>(deps: Deps<V>): Outcome<RaveShow<V>>
 		return adapter:sceneAt(trackKey, songTime, forcedScene())
 	end
 
+	local function scoreOf(trackKey: string): (ShowTypes.ShowScore?, BeatMap.BeatMap?)
+		local forced: SceneId? = forcedScene()
+		local planned = forced == nil and adapter:sourceOf(trackKey) == EclipseShow.Source.TrackData
+		if planned and warmed[trackKey] ~= true then
+			return nil, nil
+		end
+		return adapter:scoreOf(trackKey, forced)
+	end
+
 	local function fill(
 		target: Target<V>,
 		trackKey: string,
@@ -385,6 +400,7 @@ function RaveShow.new<V>(deps: Deps<V>): Outcome<RaveShow<V>>
 			keys = keys,
 			forcedScene = forcedScene,
 			sceneAt = sceneAt,
+			scoreOf = scoreOf,
 			fallbacks = function(): number
 				return fallbacks
 			end,
