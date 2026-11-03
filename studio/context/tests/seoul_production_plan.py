@@ -75,6 +75,9 @@ def test_tables(ctx, prod):
         expect(len(rig[key]) == n, "Rig.%s: %d (expected %d)" % (key, len(rig[key]), n))
     expect(len(prod["Sensors"]) == 12, "12 sensors")
     expect(len(prod["Monitors"]) == 24, "24 monitors")
+    expect(all(set(m) == {"Id", "Position", "Archive", "Moved"} and isinstance(m["Position"], tuple)
+               and isinstance(m["Moved"], bool) for m in prod["Monitors"]),
+           "monitor rows {Id, Position, Archive, Moved}, Position a tuple, Moved a bool")
     expect(len(prod["Spots"]["Floor"]["Exclusions"]) == 32, "32 floor exclusions (8 compounds, 24 masts)")
     names = [p["Name"] for p in prod["SoundPoints"]]
     expect(names[:2] == ["Pylon01", "Pylon02"] and names[8] == "Pa01" and names[-1] == "Pa10", "sound point names")
