@@ -114,10 +114,11 @@ Kit.Sound.PlacedZoneAttribute is set; the roll-off comes from the Placed row (b3
   Azimuth, Mount, BindingKey, Zone }`. Position plan studs (z above the street); Yaw and Tilt degrees (Tilt -90 =
   straight down); Azimuth the plan angle about the stadium centre in degrees [0, 360); Zone the fixture's zone id.
 - `Zones`: rows `{ Id, Topology, Center {x,y,z}, HalfExtents {x,y,z}, FocusHeight (or nil), ParentId (or nil) }`
-  (ShowNames.Topology values): `floor` (surface: the audience floor's box, half height 0), `ring` (ring: the
-  production annulus at the ring heads' tilt height; the ring heads' zone, with ringPhase = Azimuth / 360),
-  `sector.<n>` (surface: the floor under ring sector n, parent `floor`), `pylon.<n>` (volume: the floor in front of
-  pylon n that its heads light; pylon n's heads' zone).
+  (ShowNames.Topology values): `floor` (surface: the audience floor's box, half height 0), `sector.<n>` (surface: the
+  floor under ring sector n, parent `floor`; ring heads' zone), `pylon.<n>` (volume: the floor in front of pylon n that
+  its heads light; pylon n's heads' zone). Ring heads also carry ringPhase = Azimuth / 360.
+- Heads' `Yaw` is the mount yaw (Kit.yaw): mount-local -Z faces the stadium centre, Yaw = Azimuth + 90. `Root.version`
+  is a number (the manifest's revision).
 - `HeadLimits`: `{ PanMin, PanMax, TiltMin, TiltMax, PanVelocity, TiltVelocity, PanAcceleration, TiltAcceleration }`
   in radians, rad/s and rad/s^2 (ShowTypes.Limits), one set for every stadium head; `HeadRest = { Pan, Tilt }`.
 - `Spots`: as above.
