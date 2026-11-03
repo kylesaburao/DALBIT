@@ -905,6 +905,189 @@ Kit.Sound.Playlists = {
 	Eclipse = { "MusicEclipse", "EclipseDarkTechno", "EclipseDarkHouse", "EclipseTechnoPulse", "EclipseMinimalTechno" },
 	Umbra = { "MusicUmbra", "UmbraEmptyJazzBar", "UmbraPianoBarJazz", "UmbraSeatNearStage" },
 }
+-- Placed zones (brief 42 answers 25, 30, 35, 40): playlist zones whose music player a context constructor builds outside
+-- the Building, so they are not Kit.Sound.Zones (Build's Systems.Sound never builds them). Per zone, in the shape of a
+-- Zones entry: `sounds`, the player's key (its Kit.Sound.Playlists list's first, which names the player and whose
+-- Assets entry it is built at), and `players`, how many playlist players the constructor builds for it (one). The
+-- constructor sets the zone's name as the player's PlacedZoneAttribute (the same attribute name as the Building's
+-- players' Zone, which DalbitSound's SoundNames owns) and then adds the tag PlacedTag; the server
+-- (ServerScriptService.DalbitSound.PlacedZones) finds it by them, each zone on its own, so a place without it never
+-- holds up the house zones, and warns once when none has appeared PlacedWait seconds after the music starts (it keeps
+-- looking). Hanmadang: the Seoul 2100 stadium (venue hanmadang), its festival list and then ECLIPSE's club set; its
+-- party list, the hard set and then ECLIPSE's, mixed in at its PartyShare. Its tracks are the user's picks (brief 42
+-- answer 40), each at ECLIPSE's club set's volume.
+Kit.Sound.PlacedTag = "DalbitPlacedMusic"
+Kit.Sound.PlacedZoneAttribute = "Zone"
+Kit.Sound.PlacedWait = 60
+local stadiumHard -- the stadium's hard set's keys, for Kit.Sound.Party.Hanmadang below
+do
+	local volume = Kit.Sound.Assets.MusicEclipse.volume
+	-- each track: its Assets key, id, store title (library in brackets) and style line, in list order
+	local festival = {
+		{ "StadiumBigRoomHouseD", 9040443897, "Big Room House D (APM)", "big room for the stadium's festival list" },
+		{
+			"StadiumEuphoriaRide",
+			86517564657735,
+			"Euphoria Ride (EDM / Big Room House) (DistroKid)",
+			"big room EDM for the stadium's festival list",
+		},
+		{
+			"StadiumVoltageEuphoria",
+			101377042421871,
+			"Voltage Euphoria (DistroKid)",
+			"euphoric festival EDM for the stadium's festival list",
+		},
+		{
+			"StadiumReactorSurge",
+			85754762336568,
+			"Reactor Surge (DistroKid)",
+			"a surging festival build for the stadium's festival list",
+		},
+		{
+			"StadiumMelodicProgressive",
+			115767212629752,
+			"Melodic Progressive House (DistroKid)",
+			"melodic progressive house for the stadium's festival list",
+		},
+		{
+			"StadiumUndergroundMelodic",
+			92552089717511,
+			"Underground Melodic Deep Progressive House (DistroKid)",
+			"deep progressive house for the stadium's festival list",
+		},
+		{
+			"StadiumDreamySynthHouse",
+			93804954284783,
+			"Melodic Deep House with Dreamy Synthwave Textures (DistroKid)",
+			"dreamy synthwave deep house for the stadium's festival list",
+		},
+		{
+			"StadiumFrostLine",
+			132785568312489,
+			"Frost Line (DistroKid)",
+			"cool melodic house for the stadium's festival list",
+		},
+		{
+			"StadiumGlassHorizon",
+			137985285316419,
+			"Glass Horizon (DistroKid)",
+			"bright melodic house for the stadium's festival list",
+		},
+		{
+			"StadiumEarthriseTrance",
+			76359440123699,
+			"Uplifting Trance Over Earthrise (DistroKid)",
+			"uplifting trance for the stadium's festival list",
+		},
+		{
+			"StadiumCelestialDance",
+			73090101592233,
+			"Uplifting Trance : Celestial Dance (DistroKid)",
+			"uplifting trance for the stadium's festival list",
+		},
+		{
+			"StadiumIgniteTheHorizon",
+			109889476784286,
+			"Uplifting Trance : Ignite the Horizon (DistroKid)",
+			"uplifting trance for the stadium's festival list",
+		},
+		{
+			"StadiumRisingBeyondTheStars",
+			90927947072890,
+			"Uplifting Trance : Rising Beyond the Stars (DistroKid)",
+			"uplifting trance for the stadium's festival list",
+		},
+	}
+	local hard = {
+		{
+			"StadiumHardstyle",
+			131532099124744,
+			"DJ Music edm-hardstyle (DistroKid)",
+			"hardstyle for the stadium's hard set",
+		},
+		{
+			"StadiumLegendaryHardstyle",
+			124123236103398,
+			"Legendary (Hardstyle) (DistroKid)",
+			"anthem hardstyle for the stadium's hard set",
+		},
+		{
+			"StadiumEtherealHardstyle",
+			112213134510310,
+			"Turn It On (Ethereal Hardstyle) (DistroKid)",
+			"ethereal hardstyle for the stadium's hard set",
+		},
+		{
+			"StadiumPlainHardstyle",
+			128186476216166,
+			"Hardstyle (DistroKid)",
+			"straight hardstyle for the stadium's hard set",
+		},
+		{ "StadiumRave", 1846368080, "Stadium Rave (A) (APM)", "a stadium rave for the stadium's hard set" },
+		{
+			"StadiumUndergroundRave",
+			137205555016181,
+			"Underground Rave (DistroKid)",
+			"an underground rave for the stadium's hard set",
+		},
+		{
+			"StadiumOverdriveRave",
+			130914696507013,
+			"Overdrive (Acid Techno Rave) (DistroKid)",
+			"acid techno rave for the stadium's hard set",
+		},
+		{ "StadiumTechnoRave", 125418384596720, "Techno Rave (DistroKid)", "techno rave for the stadium's hard set" },
+		{
+			"StadiumPeakTimeTechno",
+			112611630145553,
+			"Peak Time Techno (DistroKid)",
+			"peak-time techno for the stadium's hard set",
+		},
+		{
+			"StadiumDrivingTechno",
+			70851901337232,
+			"Peak-Time Driving Techno (DistroKid)",
+			"driving peak-time techno for the stadium's hard set",
+		},
+		{
+			"StadiumTribalTechno",
+			131897447813172,
+			"Peak-Time Tribal Techno (DistroKid)",
+			"tribal peak-time techno for the stadium's hard set",
+		},
+		{
+			"StadiumPeakHourVelocity",
+			114819383192465,
+			"Peak Hour Velocity (DistroKid)",
+			"fast peak-hour techno for the stadium's hard set",
+		},
+	}
+	-- the keys of `tracks` in order, each added to Kit.Sound.Assets, then `tail`'s
+	local function keys(tracks, tail)
+		local out = {}
+		for _, t in tracks do
+			assert(Kit.Sound.Assets[t[1]] == nil, "Kit.Sound: the stadium's " .. t[1] .. " is an asset already")
+			Kit.Sound.Assets[t[1]] = { id = t[2], name = t[3], why = t[4], volume = volume }
+			table.insert(out, t[1])
+		end
+		table.move(tail, 1, #tail, #out + 1, out)
+		return out
+	end
+	Kit.Sound.Playlists.Hanmadang = keys(festival, Kit.Sound.Playlists.Eclipse)
+	stadiumHard = keys(hard, {})
+	Kit.Sound.Placed = {
+		Hanmadang = { sounds = { Kit.Sound.Playlists.Hanmadang[1] }, players = 1 },
+	}
+end
+for zone, placed in Kit.Sound.Placed do
+	local list = Kit.Sound.Playlists[zone]
+	assert(
+		list and placed.sounds[1] == list[1],
+		"Kit.Sound.Placed." .. zone .. ": its sound isn't its playlist's first"
+	)
+	assert(Kit.Sound.Zones[zone] == nil, "Kit.Sound.Placed." .. zone .. ": a Building zone too")
+	assert(Kit.Sound.Assets[placed.sounds[1]], "Kit.Sound.Placed." .. zone .. ": no asset " .. placed.sounds[1])
+end
 Kit.Sound.Sync = {
 	tag = "DalbitMusic",
 	tolerance = 0.5,   -- a seek is heard as a skip, so only past half a second
@@ -917,12 +1100,12 @@ Kit.Sound.Sync.lead = 2 * Kit.Sound.Sync.loadTimeout
 Kit.Sound.Sync.PressLead = 0.6
 
 -- The staff's music controls (phase 5q, brief 18 §1 item 3; §5 item 5, the director's call: the hall, HWA and ECLIPSE,
--- not the dining rooms or UMBRA): the Kit.Sound.Playlists zones the staff may skip, pause and resume and pick a track
--- on, in the panel's order, each with its label in the STAFF panel and in /music ("/music hall skip"); and the verbs, by
+-- not the dining rooms or UMBRA; brief 42: the stadium, a placed zone): the Kit.Sound.Playlists zones the staff may skip,
+-- pause and resume and pick a track on, in the panel's order, each with its label in the STAFF panel and in /music ("/music hall skip"); and the verbs, by
 -- the Playlists function each calls, as a request names them (README section 14)
 Kit.Sound.Staff = {
-	zones = { "Dj", "Hwa", "Eclipse" },
-	labels = { Dj = "Hall", Hwa = "HWA", Eclipse = "ECLIPSE" },
+	zones = { "Dj", "Hwa", "Eclipse", "Hanmadang" },
+	labels = { Dj = "Hall", Hwa = "HWA", Eclipse = "ECLIPSE", Hanmadang = "STADIUM" },
 	verbs = { skip = "Skip", pause = "Pause", resume = "Resume", pick = "Pick" },
 	-- a Studio and staff test hook (the music Script's watch, server only): a number set on ReplicatedStorage.SoundSync
 	-- as this prefix and the zone ("Seek_Eclipse") seeks that zone's track there (Playlists.seek), then is cleared
@@ -936,6 +1119,10 @@ Kit.Sound.Party = {
 		"EclipseHardstyle" },
 	Dj = { "DjPartyMesmerize", "DjPartyMoon" },
 }
+-- the stadium (brief 42 answer 40): its hard set, then ECLIPSE's; the list its own event mode plays (the sky server's,
+-- apart from the house's event)
+Kit.Sound.Party.Hanmadang = table.clone(stadiumHard)
+table.move(Kit.Sound.Party.Eclipse, 1, #Kit.Sound.Party.Eclipse, #stadiumHard + 1, Kit.Sound.Party.Hanmadang)
 for zone, list in Kit.Sound.Party do
 	assert(Kit.Sound.Playlists[zone], "Kit.Sound.Party." .. zone .. ": not a playlist zone")
 	for _, key in list do
@@ -945,9 +1132,11 @@ end
 -- The party list mixed into a zone's normal nights (brief 18 §5 item 9): per zone, the share of plays its
 -- Kit.Sound.Party list takes while the event is off, never one of its tracks right after another (DalbitSound.Shuffle).
 -- The share is of plays, not of time: it is what the server's draw sets directly, and it holds whatever the tracks'
--- lengths. At most half, since no two run back to back. ECLIPSE: about 70% the club set, 30% the hard set
+-- lengths. At most half, since no two run back to back. ECLIPSE: about 70% the club set, 30% the hard set; the
+-- stadium: 60% its festival list and ECLIPSE's club set, 40% the hard sets (brief 42 answer 49)
 Kit.Sound.PartyShare = {
 	Eclipse = 0.3,
+	Hanmadang = 0.4,
 }
 for zone, share in Kit.Sound.PartyShare do
 	assert(Kit.Sound.Party[zone], "Kit.Sound.PartyShare." .. zone .. ": no party list")
