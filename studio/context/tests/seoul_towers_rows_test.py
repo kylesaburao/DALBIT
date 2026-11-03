@@ -97,6 +97,27 @@ def check_triangles(rng):
     return done > CASES // 2, f"triangles land on their corners, offset to the inside side ({done} cases)"
 
 
+def check_right_triangles(rng):
+    for _ in range(CASES):
+        corner = rand_point(rng)
+        y = TR["unit"](rand_point(rng))
+        z = TR["unit"](TR["cross"](y, rand_point(rng)))
+        a = TR["add"](corner, TR["scale"](y, rng.uniform(1, SPAN)))
+        b = TR["sub"](corner, TR["scale"](z, rng.uniform(1, SPAN)))
+        n = TR["cross"](y, z)
+        rows = SR["RowWriter"]()
+        m = rows.model("T")
+        probe = TR["add"](corner, n)
+        i = TR["right_triangle"](rows, corner, a, b, 0.4, finish=FINISH, model=m, inside=probe)
+        pts = rows.corners(i)
+        for v in (corner, a, b):
+            if not any(close(p, v) for p in pts):
+                return False, f"right triangle vertex {v} isn't a wedge corner on its plane"
+        if any(TR["dot"](TR["sub"](p, corner), n) < -TOL for p in pts):
+            return False, "an inside-offset right triangle crosses its plane"
+    return True, f"right triangles land on their corners, on the inside side ({CASES} cases)"
+
+
 def check_house_ids():
     ids = TR["HouseIds"]()
     got = [ids.next("lobby_floor"), ids.next("lobby_floor"), ids.next("cove")]
@@ -106,7 +127,8 @@ def check_house_ids():
 
 def main():
     rng = random.Random(SEED)
-    results = [check_axes(rng), check_members(rng), check_triangles(rng), check_house_ids()]
+    results = [check_axes(rng), check_members(rng), check_triangles(rng), check_right_triangles(rng),
+               check_house_ids()]
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1

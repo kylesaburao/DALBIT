@@ -22,6 +22,10 @@ API
         point), the slab lies on that side of the triangle's plane with its other face on the plane; else it is
         centred on the plane. Raises when a half would have a side under MIN_LEG (a near-right or degenerate
         triangle), so a caller's count of two wedges a triangle always holds.
+    right_triangle(rows, corner, a, b, thickness, *, finish, meta=0, flags="", model, inside=None) -> wedge: the
+        triangle with its right angle at `corner` and legs to a and b, as one wedge (local Y along corner -> a, local
+        Z along b -> corner), thickness and `inside` as triangle's. Raises when a leg is under MIN_LEG or the legs
+        aren't square within RIGHT_TOL.
 
 The suite: python3 studio/context/tests/seoul_towers_rows_test.py
 """
@@ -33,6 +37,7 @@ HOUSE_DIGITS = 3                 # <nnn>: three digits, as the archive's own ids
 MIN_LEG = 1e-2                   # studs: a wedge side shorter than this is degenerate (the tables keep 3 places)
 UNIT_EPS = 1e-9                  # a vector shorter than this has no direction
 UP = (0.0, 0.0, 1.0)             # plan +z, a member's default depth direction
+RIGHT_TOL = 1e-6                 # right_triangle: the legs' unit vectors' dot product at most this (square)
 
 
 class HouseIds:
@@ -140,10 +145,7 @@ def triangle(rows, a, b, c, thickness, *, finish, meta=0, flags="", model, insid
         raise ValueError("seoul_towers_rows.triangle: a degenerate triangle %r" % (pts,))
     y = scale(y, 1 / h)
     normal = unit(cross(base, y), "triangle")
-    shift = (0.0, 0.0, 0.0)
-    if inside is not None:
-        side = 1 if dot(sub(inside, foot), normal) > 0 else -1
-        shift = scale(normal, side * thickness / 2)
+    shift = _shift(foot, normal, thickness, inside)
     halves = []
     for end in (b, c):
         z = sub(foot, end)
@@ -151,12 +153,34 @@ def triangle(rows, a, b, c, thickness, *, finish, meta=0, flags="", model, insid
         if dz < MIN_LEG:
             raise ValueError("seoul_towers_rows.triangle: a near-right triangle %r (a half under MIN_LEG)" % (pts,))
         halves.append((scale(z, 1 / dz), dz))
-    out = []
-    for z, dz in halves:
-        # the right angle at the foot: local Y up the altitude to the apex, local Z from the base's end to the foot,
-        # local X = Y x Z (a proper rotation; Kit.world's plan mapping keeps handedness)
-        centre = add(add(add(foot, scale(y, h / 2)), scale(z, -dz / 2)), shift)
-        yaw, pitch, roll = angles(cross(y, z), y)
-        out.append(rows.wedge(centre[0], centre[1], centre[2], thickness, dz, h, yaw, pitch, roll,
-                              finish=finish, meta=meta, flags=flags, model=model))
-    return out
+    return [_wedge(rows, foot, y, h, z, dz, thickness, shift, finish, meta, flags, model) for z, dz in halves]
+
+
+def right_triangle(rows, corner, a, b, thickness, *, finish, meta=0, flags="", model, inside=None):
+    corner, a, b = tuple(corner), tuple(a), tuple(b)
+    y, z = sub(a, corner), sub(corner, b)
+    h, dz = length(y), length(z)
+    if h < MIN_LEG or dz < MIN_LEG:
+        raise ValueError("seoul_towers_rows.right_triangle: a leg under MIN_LEG %r" % ((corner, a, b),))
+    y, z = scale(y, 1 / h), scale(z, 1 / dz)
+    if abs(dot(y, z)) > RIGHT_TOL:
+        raise ValueError("seoul_towers_rows.right_triangle: the legs aren't square %r" % ((corner, a, b),))
+    shift = _shift(corner, unit(cross(y, z), "right_triangle"), thickness, inside)
+    return _wedge(rows, corner, y, h, z, dz, thickness, shift, finish, meta, flags, model)
+
+
+def _shift(on_plane, normal, thickness, inside):
+    """The offset that puts a slab on the `inside` side of its plane (none without one)."""
+    if inside is None:
+        return (0.0, 0.0, 0.0)
+    side = 1 if dot(sub(inside, on_plane), normal) > 0 else -1
+    return scale(normal, side * thickness / 2)
+
+
+def _wedge(rows, corner, y, h, z, dz, thickness, shift, finish, meta, flags, model):
+    """One wedge with its right angle at `corner`: local Y (unit y) up the h leg, local Z (unit z) from the dz leg's
+    far end to the corner, local X = Y x Z (a proper rotation; Kit.world's plan mapping keeps handedness)."""
+    centre = add(add(add(corner, scale(y, h / 2)), scale(z, -dz / 2)), shift)
+    yaw, pitch, roll = angles(cross(y, z), y)
+    return rows.wedge(centre[0], centre[1], centre[2], thickness, dz, h, yaw, pitch, roll,
+                      finish=finish, meta=meta, flags=flags, model=model)
