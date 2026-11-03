@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The machine-wide pool of thread slots that shares the machine between the heavy offline processes of every
 worktree: the code-quality gate's luau-lsp processes and its one-shot rojo sourcemap, and run_suites.py's suite
-processes. The pool has pool_size() slots, the CPU cores minus ANALYZE_FREE_CORES; one slot is one running heavy
-process.
+processes. The pool has pool_size() slots, SLOTS_PER_CORE times the CPU cores minus ANALYZE_FREE_CORES; one slot is
+one running heavy process.
 
 The pool at path is a queue file (path itself), a gate file (path + GATE_SUFFIX) and one slot file per slot (slot_path:
 path + SLOT_SUFFIX + the slot's index), each taken with fcntl.flock, so the OS frees a killed process's slots.
@@ -33,6 +33,8 @@ SLOT_SUFFIX = ".slot"
 GATE_SUFFIX = ".gate"
 # "What I intended was MAX_CPU_CORES - 2 parallel "threads" could be happening at the same time" (the user, 2026-11-01)
 ANALYZE_FREE_CORES = 2
+# "Increase the builder lock limit to 2x what it is now", meaning the luau checkers (the user, 2026-11-02)
+SLOTS_PER_CORE = 2
 LOCK_FILE_MODE = 0o644
 LOCK_HOLDER = "pid {pid} in {cwd} since {start}"
 LOCK_HOLDER_SLOTS = "{holder} ({count} slots)"
@@ -46,8 +48,9 @@ INHERITED = None  # the handle take() returns for the inherited slot (no slot fi
 
 
 def pool_size():
-    """The number of slots in the machine's pool: the CPU cores minus ANALYZE_FREE_CORES, at least 1."""
-    return max(1, (os.cpu_count() or 1) - ANALYZE_FREE_CORES)
+    """The number of slots in the machine's pool: SLOTS_PER_CORE times the CPU cores minus ANALYZE_FREE_CORES, at least
+    1."""
+    return max(1, SLOTS_PER_CORE * ((os.cpu_count() or 1) - ANALYZE_FREE_CORES))
 
 
 def slot_path(path, index):
