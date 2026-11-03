@@ -12,9 +12,10 @@ the frame's pod box along plan x, past the posts both ways (pod_box).
 
 Each floor holds (placement only through ctx, the tower records and the lift layout; no world coordinates):
 - the LiftLobby (seoul_towers_lobby.lift_lobby, floor key SkyFloor: the same plan x, y as the ground lobby's, so the
-  landings stack), its shaft walls up to the ceiling, the core's upper sides and lintel over the hall, brass rings;
-- the floor slab (stone, cut round the shafts), the oak ceiling, a brass inlay ring round the core, the hidden cove
-  round the glass under the ceiling (Fitout.cove's ledge, lip and glow strip, a Kit.Light Cove);
+  landings stack), its shaft walls up to the ceiling, and the lobby's core_skin over it to the ceiling (the hall's
+  upper sides and lintel, board-formed bands, brass rings);
+- the floor slab (stone, cut round the shafts), the oak ceiling, a brass inlay ring round the core, and the lobby's
+  cove round the glass under the ceiling (Fitout.cove's ledge, lip and glow strip, a Kit.Light Cove);
 - the low guards inside the glass as the Sky Garden's (stone shoe, glass on its centre line, brass rail, the rail's
   top GUARD_H over the floor), GUARD_SET in from the glass's inner face; on the pod, none against a post, and each
   run stops an aisle short of a post so the passages beside the core keep CLEAR_AISLE;
@@ -61,13 +62,14 @@ import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 from kit_source import kit_text  # noqa: E402
+import seoul_towers_layout as LY  # noqa: E402
+import seoul_towers_lift as LF  # noqa: E402
+import seoul_towers_lobby as LB  # noqa: E402
 import seoul_towers_sky_view as SV  # noqa: E402
 
-LOBBY = runpy.run_path(str(HERE / "seoul_towers_lobby.py"), run_name="notmain")
-LIFT = LOBBY                # lift_layout and lift_lobby's module (repoint here when they move to seoul_towers_lift.py)
 FRAME = runpy.run_path(str(HERE / "seoul_towers_frame.py"), run_name="notmain")
 SG = runpy.run_path(str(HERE / "skygarden_plan.py"), run_name="notmain")   # the Sky Garden's guard, scopes, benches
-RP = LOBBY["RP"]                                                           # Moonlight's plan values
+RP = LY.RP                                                           # Moonlight's plan values
 CP = ST.CP
 _KIT = kit_text()
 
@@ -86,19 +88,18 @@ SET = ST.SET
 SLAB_T = ST.ROOF_SLAB_T                     # the towers' slab (the galleries' roof, the lobby's ceiling)
 MULLION_W, MULLION_D, MULLION_PITCH = ST.MULLION_W, ST.MULLION_D, ST.MULLION_PITCH
 BRASS_LINE, BRASS_LINE_D = ST.BRASS_LINE, ST.BRASS_LINE_D
-COVE_D, COVE_DROP, COVE_T, GLOW_W, DIFFUSER_T = ST.COVE_D, ST.COVE_DROP, ST.COVE_T, ST.GLOW_W, ST.DIFFUSER_T
+GLOW_W, DIFFUSER_T = ST.GLOW_W, ST.DIFFUSER_T
 CLEAR_PRIMARY, CLEAR_AISLE, AVATAR_H = RP["CLEAR_PRIMARY"], RP["CLEAR_AISLE"], RP["AVATAR_H"]
 COUNTER_Z, BAR_SEAT_Z, FOOTREST_Z = RP["COUNTER_Z"], RP["BAR_SEAT_Z"], RP["FOOTREST_Z"]
 BAR_DEPTH, BACK_BAR_D, BAR_STOOL_SET = RP["BAR_DEPTH"], RP["BACK_BAR_D"], RP["BAR_STOOL_SET"]
 STOOL_HALF, STOOL_PITCH, DOOR_H = RP["STOOL_HALF"], RP["STOOL_PITCH"], RP["DOOR_H"]
 SEAT_Z, SEAT_PITCH = RP["SEAT_Z"], RP["SEAT_PITCH"]
 CHAIR_W, CHAIR_DEPTH, CHAIR_GAP = RP["CHAIR_W"], RP["CHAIR_DEPTH"], RP["CHAIR_GAP"]
-TABLE_HALF, TABLE_H = LOBBY["TABLE_HALF"], LOBBY["TABLE_H"]   # the lobby's lounge groups' low table
-BACK_TOP_LOUNGE, BACK_T = LOBBY["BACK_TOP"], LOBBY["BACK_T"]   # a lounge chair's back: the house's lounge sofas'
-LOBBY_H, CAR_SLAB, CORE_WALL = LOBBY["LOBBY_H"], LOBBY["CAR_SLAB"], LOBBY["CORE_WALL"]
-AGENT_R = LOBBY["AGENT_R"]
+TABLE_HALF, TABLE_H = LY.TABLE_HALF, LY.TABLE_H   # the lobby's lounge groups' low table
+BACK_TOP_LOUNGE, BACK_T = LY.BACK_TOP, LY.BACK_T   # a lounge chair's back: the house's lounge sofas'
+CORE_WALL = LY.CORE_WALL
+AGENT_R = LY.AGENT_R
 RECESS = ST.kit_scalar("RECESS")
-RING_H = ST.kit_scalar("RING_H")
 SEAT_T = ST.kit_scalar("SEAT_T")
 KICK_H, KICK_D = ST.kit_scalar("KICK_H"), ST.kit_scalar("KICK_D")
 BAR_OVERHANG = ST.kit_scalar("BAR_OVERHANG")
@@ -141,7 +142,7 @@ CEIL_BOARD = SHELF_T        # the pod's oak ceiling board under its concrete roo
 SKY_BUDGET = 1500           # the brief's parts per sky floor, about
 BAR_KEY, LOUNGE_KEY = "SkyBar", "SkyLounge"   # d2's settlement: SkyBar keys per tower (+ the tower's key)
 TOL = 0.05
-STAND_Z = LOBBY["STAND_Z"]
+STAND_Z = LY.STAND_Z
 
 # ---------------------------------------------------------------------------------------------------- names
 P = SR.FINISH_PALETTE
@@ -149,23 +150,21 @@ FIN_GLASS, FIN_STAINLESS, FIN_BRASS = P + "Glass", P + "Stainless", P + "Brass"
 FIN_STONE, FIN_BLACKSTONE, FIN_CONCRETE, FIN_OAK = P + "Stone", P + "BlackStone", P + "Concrete", P + "Oak"
 FIN_WALNUT, FIN_GLOW, FIN_INVISIBLE = P + "Walnut", P + "Glow", P + "Invisible"
 FIN_LINEN, FIN_LEATHER = P + "OatmealLinen", P + "CognacLeather"
-LIGHT_COVE = ST.LIGHT_COVE
 LIGHT_BACK_BAR = SR.LIGHT_KIT + "BackBar"
 LIGHT_LED = SR.LIGHT_KIT + "Led"
 FACE_BOTTOM = "Bottom"
-M_SKY = LOBBY["FLOOR_SKY"]                  # the model's name is the Lifts floor key: SkyFloor
-M_SHELL, M_GLAZING = LOBBY["M_SHELL"], LOBBY["M_GLAZING"]
-M_CORE, M_DECK, M_BAR, M_LOUNGE = LOBBY["M_CORE"], "Deck", "Bar", "Lounge"
+M_SKY = LY.FLOOR_SKY                  # the model's name is the Lifts floor key: SkyFloor
+M_SHELL, M_GLAZING = LY.M_SHELL, LY.M_GLAZING
+M_CORE, M_DECK, M_BAR, M_LOUNGE = LY.M_CORE, "Deck", "Bar", "Lounge"
 N_COUNTER_TOP = "CounterTop"                # Moonlight's bars' top (Build's lowerBar finds it by this name)
-N_COVE = ST.COVE_NAMES
 N = dict(floor="SkyFloorSlab", ceiling="SkyCeiling", inlay="SkyInlay", shoe="GuardShoe", guard="GuardGlass",
          rail="GuardRail", bench_leg="BenchLeg", bench_slat="BenchSlat", seat="Seat", back_bar="BackBar",
          shelf="BackBarShelf", canopy="BackBarCanopy", front="BarFront", kick="BarKick", edge="BarEdge",
          under="BarUnderGlow", rail_bar="FootRail", rail_post="FootRailPost", stool="Stool", table="LoungeTable",
-         chair="LoungeChair", core="CoreWall", ring="CoreRing", pod_wall="PodGlass", mullion="PodMullion",
+         chair="LoungeChair", pod_wall="PodGlass", mullion="PodMullion",
          fascia="PodFascia")
 KIND_ENVELOPE, KIND_POD = "envelope", "pod"
-KEY_CLEAR, KEY_LIFTS, KEY_FLOORS, KEY_ANCHORS = ST.CLEAR_BANDS, LIFT["KEY_LIFTS"], "SkyFloors", "BarAnchors"
+KEY_CLEAR, KEY_LIFTS, KEY_FLOORS, KEY_ANCHORS = ST.CLEAR_BANDS, LY.KEY_LIFTS, "SkyFloors", "BarAnchors"
 GROUP = TR.GROUP
 ROLE = dict(shell="sky_shell", glazing="sky_glazing", core="sky_core", guard="sky_guard", cove="sky_cove",
             scope="sky_telescope", plate="sky_plate", bench="sky_bench", bar="sky_bar", stool="sky_stool",
@@ -173,11 +172,11 @@ ROLE = dict(shell="sky_shell", glazing="sky_glazing", core="sky_core", guard="sk
 S, D, DN, SEAT = SR.FLAG_STRUCTURAL, SR.FLAG_DECOR, SR.FLAG_DECOR + SR.FLAG_NO_SHADOW, SR.FLAG_SEAT
 EPS = 1e-6
 
-inset, clip, inside, ccw, hull = LOBBY["inset"], LOBBY["clip"], LOBBY["inside"], LOBBY["ccw"], LOBBY["hull"]
+inset, clip, inside, ccw, hull = LY.inset, LY.clip, LY.inside, LY.ccw, LY.hull
 _sub, _add, _dot, _len, _unit = SV.sub, SV.add, SV.dot, SV.norm, SV.unit
 _bearing, _yaw_facing, _angle_gap, _rect_poly, _cyl = SV.bearing, SV.yaw_facing, SV.angle_gap, SV.rect_poly, SV.cyl
 towers_in_view, scope_spots, telescope, scope_plate = SV.towers_in_view, SV.scope_spots, SV.telescope, SV.scope_plate
-plate, box_at, facing, poly_dist = LOBBY["plate"], LOBBY["box_at"], LOBBY["facing"], LOBBY["poly_dist"]
+plate, box_at, facing, poly_dist = LY.plate, LY.box_at, LY.facing, LY.poly_dist
 
 
 def ray_hit(poly, p, d):
@@ -224,7 +223,7 @@ class Floor:
         self.ctx, self.tower, self.key = ctx, tower, tower["key"]
         self.z, self.j = level(ctx, self.key)
         self.top = self.z + BAND_H
-        self.lay = LIFT["lift_layout"](ctx, tower)
+        self.lay = LF.lift_layout(ctx, tower)
         self.kind = KIND_POD if self.z > tower["top"] else KIND_ENVELOPE
         if self.kind == KIND_POD:
             self.pod = pod_box(ctx, self.z)
@@ -288,7 +287,7 @@ class Floor:
 # ---------------------------------------------------------------------------------------------------- the shell
 def _models(rows, tower, ids):
     key = tower["key"]
-    placement = key + LOBBY["PATH_SEP"] + M_SKY
+    placement = key + LY.PATH_SEP + M_SKY
     sky = rows.model(M_SKY, tower["model"], SR.STREAM_DEFAULT, attrs={
         ST.ATTR_SOURCE: ids.next(ROLE["shell"]), ST.ATTR_GROUP: GROUP, ST.ATTR_COMPONENT: "sky_floor",
         ST.ATTR_PLACEMENT: placement})
@@ -367,54 +366,11 @@ def guards(rows, fl, kw):
             rows.name(_ring_member(rows, a, b, ext, w, z0, z1, dict(kw, finish=finish, flags=S)), name)
 
 
-def cove(rows, fl, kw):
-    """Fitout.cove round the glass's inner face under the ceiling (seoul_towers_lobby.cove's, at this floor's
-    ceiling): ledge, lip and glow strip per facet, a Cove light on each strip."""
+def cove_glass(fl):
+    """The glass line the lobby's cove takes (it runs the cove's wall GLASS_T / 2 inside it): the envelope floors' cove
+    stands on the facade glass's inner face less the coplanar set; the pod's on its mullions' inner faces."""
     wall = fl.ceiling_poly if fl.kind == KIND_ENVELOPE else ccw(inset(fl.glass, GLASS_T / 2 + MULLION_D / 2))
-    zc = fl.top - SLAB_T - (CEIL_BOARD if fl.kind == KIND_POD else 0.0)
-    inner, lip, glow = (ccw(inset(wall, d)) for d in (COVE_D, COVE_D - COVE_T / 2, COVE_D - COVE_T - GLOW_W / 2))
-    z0, z_top, z_lip = zc - COVE_DROP, zc - COVE_DROP + COVE_T, zc - COVE_DROP / 2
-    n = len(wall)
-    for k in range(n):
-        j = (k + 1) % n
-        t = _unit(_sub(wall[j], wall[k]))
-        yaw = math.degrees(math.atan2(t[1], t[0]))
-        for part in plate(rows, [wall[k], wall[j], inner[j], inner[k]], z0, z_top, yaw, finish=FIN_CONCRETE,
-                          flags=S, **kw):
-            rows.name(part, N_COVE[0])
-        zl = (z_top + z_lip) / 2
-        rows.name(TR.member(rows, lip[k] + (zl,), lip[j] + (zl,), COVE_T, z_lip - z_top, finish=FIN_CONCRETE,
-                            flags=S, **kw), N_COVE[1])
-        zg = z_top + DIFFUSER_T / 2
-        part = TR.member(rows, glow[k] + (zg,), glow[j] + (zg,), GLOW_W, DIFFUSER_T, finish=FIN_GLOW, flags=DN, **kw)
-        rows.name(part, N_COVE[2])
-        rows.light(part, LIGHT_COVE, "", 0, 0, 0, "", shadows=True)
-
-
-def core_upper(rows, fl, kw):
-    """Over the hall to the ceiling: its upper sides and lintel; brass rings at the core's foot and head."""
-    L = fl.lay
-    ub, uf, um, vb0, vb1, v0, v1 = L["ub"], L["uf"], L["um"], L["vb0"], L["vb1"], L["v0"], L["v1"]
-    zh, zc = fl.z + LOBBY_H + CAR_SLAB, _ceiling_z(fl)
-
-    def lbox(u0, u1, a, b, z0, z1, finish, name):
-        x0, y0, x1, y1 = fl.rect(u0, u1, a, b)
-        rows.name(rows.box((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, finish=finish,
-                           flags=S, **kw), name)
-
-    for a, b in ((vb0, v0), (v1, vb1)):
-        lbox(uf, um, a, b, zh, zc, FIN_CONCRETE, N["core"])
-    lbox(um - CORE_WALL, um, v0, v1, zh, zc, FIN_CONCRETE, N["core"])
-    r2 = 2 * RECESS
-    for z0, z1 in ((fl.z, fl.z + RING_H), (zc - RING_H, zc)):
-        lbox(ub - r2, ub, vb0 - r2, vb1 + r2, z0, z1, FIN_BRASS, N["ring"])
-        lbox(ub, um, vb0 - r2, vb0, z0, z1, FIN_BRASS, N["ring"])
-        lbox(ub, um, vb1, vb1 + r2, z0, z1, FIN_BRASS, N["ring"])
-        if z0 > fl.z:
-            lbox(um, um + r2, vb0 - r2, vb1 + r2, z0, z1, FIN_BRASS, N["ring"])
-        else:
-            lbox(um, um + r2, vb0 - r2, v0, z0, z1, FIN_BRASS, N["ring"])
-            lbox(um, um + r2, v1, vb1 + r2, z0, z1, FIN_BRASS, N["ring"])
+    return ccw(inset(wall, -GLASS_T / 2))
 
 
 def _ceiling_z(fl):
@@ -498,7 +454,7 @@ class Layout:
 
 def _poly_gap(a, b):
     """The plan gap between two convex polygons (0 when they touch or overlap)."""
-    if LOBBY["_overlap"](ccw(a), ccw(b), 0.0):
+    if LY.overlap(ccw(a), ccw(b), 0.0):
         return 0.0
     return min(min(poly_dist(ccw(b), p) for p in a), min(poly_dist(ccw(a), p) for p in b))
 
@@ -739,11 +695,11 @@ def build_floor(ctx, rows, tower, towers, ids):
     sky, sub, meta = _models(rows, tower, ids)
     shell(rows, fl, meta("shell", M_SHELL))
     guards(rows, fl, meta("guard", M_SHELL))
-    cove(rows, fl, meta("cove", M_SHELL))
+    LB.cove(rows, cove_glass(fl), meta("cove", M_SHELL), z_ceiling=_ceiling_z(fl))
     if fl.kind == KIND_POD:
         pod_glazing(rows, fl, meta("pod", M_GLAZING))
-    _, row = LIFT["lift_lobby"](rows, tower, fl.z, sky, ctx=ctx, ids=ids, floor_key=M_SKY, z_top=_ceiling_z(fl))
-    core_upper(rows, fl, meta("core", M_CORE))
+    _, row = LF.lift_lobby(rows, tower, fl.z, sky, ctx=ctx, ids=ids, floor_key=M_SKY, z_top=_ceiling_z(fl))
+    LB.core_skin(rows, fl.lay, meta("core", M_CORE), z_floor=fl.z, z_ceiling=_ceiling_z(fl))
     view = towers_in_view(ctx, fl, towers)
     scopes = scope_spots(fl, view)
     names = []

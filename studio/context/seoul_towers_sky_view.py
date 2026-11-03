@@ -39,11 +39,11 @@ sys.path.insert(0, str(HERE.parent / "gates"))
 import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
+import seoul_towers_layout as LY  # noqa: E402
 from kit_source import kit_text  # noqa: E402
 
-LOBBY = runpy.run_path(str(HERE / "seoul_towers_lobby.py"), run_name="notmain")
 SG = runpy.run_path(str(HERE / "skygarden_plan.py"), run_name="notmain")   # the Sky Garden's scopes and plates
-RP = LOBBY["RP"]
+RP = LY.RP
 CP = ST.CP
 _WORDMARK = re.search(r'^\tTitle = "([^"]+)",\s+-- the directories\' heading', kit_text(), re.M)
 if _WORDMARK is None:
@@ -78,11 +78,11 @@ EPS = 1e-6
 P = SR.FINISH_PALETTE
 FIN_SCOPE, FIN_SCOPE_STAND = P + "Brass", P + "Fin"   # the garden's scope (Brass on a Fin stand)
 FIN_PLATE, FIN_PLATE_TEXT = P + "Hood", P + "Ceramic"  # the garden's plates
-SIGN_FONT, SIGN_FACE = LOBBY["SIGN_FONT"], LOBBY["SIGN_FACE"]
+SIGN_FONT, SIGN_FACE = LY.SIGN_FONT, LY.SIGN_FACE
 N = dict(scope_base="ScopeBase", scope_post="ScopePost", scope_yoke="ScopeYoke", scope_tube="ScopeTube",
          scope_obj="ScopeObjective", scope_eye="ScopeEyepiece", plate_post="PlatePost", plate="Plate")
 
-inside, ccw, poly_dist = LOBBY["inside"], LOBBY["ccw"], LOBBY["poly_dist"]
+inside, ccw, poly_dist = LY.inside, LY.ccw, LY.poly_dist
 
 
 # ---------------------------------------------------------------------------------------------------- plan vectors
