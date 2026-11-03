@@ -60,9 +60,10 @@ local BACKUP_SUFFIX = "_PreSeoul"
 -- the chunk models' names: <prefix><ChunkSeparator><n>
 local CHUNK_SEPARATOR = "_"
 
--- The part rows' names (docs/detail-notes/seoul/rows.md, SeoulRows), the same strings as seoul_rows.py's KEY_*,
--- COLUMNS, SHAPE_*, FLAG_*, STREAM_*, FINISH_*, LIGHT_*, EMITTER_* and SIGN_* constants. Columns gives each key's
--- column positions in a row (1-based, COLUMNS' order).
+-- The part rows' names (docs/detail-notes/seoul/rows.md, SeoulRows), the same strings and numbers as seoul_rows.py's
+-- KEY_*, COLUMNS, SHAPE_*, FLAG_*, STREAM_*, FINISH_*, LIGHT_*, EMITTER_*, SIGN_*, ATTR_*, BOOL_* and NO_STRING
+-- constants. Columns gives each encoded key's column positions in a row (1-based, COLUMNS' order): every cell is a
+-- number, a string cell an index into the table set's Strings (NoString for an empty optional one), a boolean 0 or 1.
 local Rows = table.freeze({
 	Key = table.freeze({
 		Models = "Models",
@@ -80,9 +81,25 @@ local Rows = table.freeze({
 		Interiors = "Interiors",
 		TabletPlaces = "TabletPlaces",
 		TabletSeats = "TabletSeats",
+		ModelAttrs = "ModelAttrs",
+		ModelTags = "ModelTags",
+		Strings = "Strings",
 	}),
 	Columns = table.freeze({
-		Models = table.freeze({ name = 1, parent = 2, stream = 3, attrs = 4, tags = 5, pivotAttr = 6, pivot = 7 }),
+		Models = table.freeze({
+			name = 1,
+			parent = 2,
+			stream = 3,
+			pivotAttr = 4,
+			px = 5,
+			py = 6,
+			pz = 7,
+			pyaw = 8,
+			ppitch = 9,
+			proll = 10,
+		}),
+		ModelAttrs = table.freeze({ model = 1, name = 2, kind = 3, value = 4 }),
+		ModelTags = table.freeze({ model = 1, tag = 2 }),
 		Parts = table.freeze({
 			shape = 1,
 			cx = 2,
@@ -102,7 +119,7 @@ local Rows = table.freeze({
 		Meta = table.freeze({ sourceId = 1, group = 2, component = 3, placement = 4 }),
 		PartNames = table.freeze({ part = 1, name = 2 }),
 		PartTags = table.freeze({ part = 1, tag = 2 }),
-		PartAttrs = table.freeze({ part = 1, name = 2, value = 3 }),
+		PartAttrs = table.freeze({ part = 1, name = 2, kind = 3, value = 4 }),
 		Lights = table.freeze({
 			part = 1,
 			class = 2,
@@ -153,6 +170,8 @@ local Rows = table.freeze({
 	-- a finish key's prefixes: a Kit.Palette entry, a Context.Finish entry, "<Kit table><KitSeparator><entry>" (that
 	-- Kit table's Finish entry)
 	Finish = table.freeze({ Palette = "P:", Context = "F:", Kit = "K:", KitSeparator = "." }),
+	-- a finish key's optional tone: <key><ToneSeparator><signed integer>, its colour toned by Kit.tone that many steps
+	ToneSeparator = "@",
 	-- the field of a Kit table that holds its finishes (a K: key's Kit[table].Finish)
 	FinishTable = "Finish",
 	-- a light row's classes, and the prefix of a Kit.Light kind
@@ -163,6 +182,11 @@ local Rows = table.freeze({
 	HazeEmitter = "Haze",
 	-- the pivot's length: {x, y, z, yaw, pitch, roll}
 	PivotLength = 6,
+	-- the Strings index of an empty optional string, and a boolean's two numbers
+	NoString = 0,
+	Bool = table.freeze({ False = 0, True = 1 }),
+	-- an attribute row's kind: its value a number, a Strings index, or a boolean's number
+	AttrKind = table.freeze({ Number = 1, String = 2, Boolean = 3 }),
 })
 
 -- ------------------------------------------------------------------ Site (s1's seoul_site; s1 adds its names here)

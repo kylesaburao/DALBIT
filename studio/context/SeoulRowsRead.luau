@@ -1,14 +1,19 @@
 --!strict
--- The Seoul 2100 part rows' reader (brief 42): SeoulRows' first pass, which reads a section's table set
--- (docs/detail-notes/seoul/rows.md) into typed records and checks every row before anything is built, so a bad set
--- errors whole and never half-builds. The names are SeoulNames.Rows. No instance is made here.
---   SeoulRowsRead.read(tables, kit) -> Set: every row key of tables (a { [key]: { row } } table, each row a flat list
---     in its key's column order; other keys are left alone) read into the Set's lists, with the swatches its finish
---     keys name and the Enum.NormalId of each face it names. It errors, naming SeoulRows, the key and the row, on: a
---     cell of the wrong type; a non-finite number; a size or width that isn't positive; an index that names no row
---     (1-based; 0 for none only in Parts' meta and model and Models' parent, which must name an earlier row); an
---     unknown shape, stream, flag (or a repeated one), emitter kind or sign style; a finish key that names no swatch
---     (P:<Kit.Palette entry>, F:<Context.Finish entry>, K:<Kit table>.<entry>, Kit[table].Finish[entry]); a light
+-- The Seoul 2100 part rows' reader (brief 42): SeoulRows' first pass, which decodes a section's table set
+-- (docs/detail-notes/seoul/rows.md, its "Encoding") into typed records and checks every row before anything is
+-- built, so a bad set errors whole and never half-builds. The names are SeoulNames.Rows. No instance is made here.
+--   SeoulRowsRead.read(tables, kit) -> Set: every row key of tables (each row a flat list of numbers in its key's
+--     column order, SeoulNames.Rows.Columns; a string cell an index into tables.Strings, NoString for an empty
+--     optional one; a boolean 0 or 1; a model's attrs and tags in ModelAttrs and ModelTags, a part's attrs in
+--     PartAttrs, each value by its AttrKind; other keys are left alone) decoded into the Set's lists, with the swatches
+--     its finish keys name and the Enum.NormalId of each face it names. It errors, naming SeoulRows, the key and the
+--     row, on: a cell that isn't a finite number; a Strings index that names no string (or 0 where the string is
+--     required); a boolean that isn't 0 or 1; an attribute kind that isn't an AttrKind; a size or width that isn't
+--     positive; an index that names no row (1-based; 0 for none only in Parts' meta and model and Models' parent,
+--     which must name an earlier row); an unknown shape, stream, flag (or a repeated one), emitter kind or sign
+--     style; a finish key that names no swatch (P:<Kit.Palette entry>, F:<Context.Finish entry>, K:<Kit
+--     table>.<entry>, Kit[table].Finish[entry]; each may end in @<signed integer>, the colour toned by Kit.tone that
+--     many steps, the material kept); a light
 --     class that isn't spot, surface, point or kit:<Kit.Light kind>, or a point light with a face; a face that isn't
 --     an Enum.NormalId name; a wedge flagged a Seat; a beam whose att0 or att1 isn't on its part0 or part1; a sign
 --     font that is neither a Kit.Display font family (LabelFont) nor an Enum.Font, or a face too short for its
@@ -21,7 +26,7 @@
 --     house sign's, (height - 2 SIGN_MARGIN) / SIGN_LEADING; "exit", Circulation's exit sign's, EXIT_SIGN_TEXT /
 --     EXIT_SIGN_H of the height.
 --   SeoulRowsRead.hasFlag(flags, flag) -> boolean; SeoulRowsRead.fail(where, why) errors as the reader does.
--- Types: Tables, AttrValue, Set and one record per row kind (ModelRow, PartRow, MetaRow, NameRow, TagRow, AttrRow,
+-- Types: Row ({ number }), Strings ({ string }), Tables, AttrValue, Set and one decoded record per row kind (ModelRow, PartRow, MetaRow, NameRow, TagRow, AttrRow,
 -- LightRow, AttachmentRow, BeamRow, GateRow, EmitterRow, SignRow, InteriorRow, TabletPlaceRow, TabletSeatRow).
 -- ModuleScript at ServerStorage.DalbitContext.SeoulRowsRead. Mirror of studio/context/SeoulRowsRead.luau in the
 -- project folder.
@@ -31,8 +36,11 @@ local SeoulParts = require("./SeoulParts")
 type SeoulKit = SeoulParts.SeoulKit
 type Swatch = SeoulParts.Swatch
 
--- a table set: each row key a list of rows, each row a flat list in that key's column order (SeoulNames.Rows.Columns)
-export type Tables = { [string]: { { unknown } } }
+-- an encoded row: numbers in its key's column order (SeoulNames.Rows.Columns); the table set's strings
+export type Row = { number }
+export type Strings = { string }
+-- a table set: each row key a list of rows, and Strings
+export type Tables = { [string]: { Row } | Strings }
 export type AttrValue = string | number | boolean
 
 export type ModelRow = {
@@ -126,15 +134,18 @@ export type Set = {
 	tabletSeats: { TabletSeatRow },
 	swatches: { [string]: Swatch },
 	faces: { [string]: Enum.NormalId },
+	strings: Strings,
 }
 
--- one row being read: its cells, its key and where it is (for the errors)
-type Cell = { row: { unknown }, key: string, where: string }
+-- one row being read: its cells, its key, where it is (for the errors) and the set's Strings
+type Cell = { row: { unknown }, key: string, where: string, strings: Strings }
 
 -- the module the errors name: the builder, whose first pass this is
 local MODULE = "SeoulRows"
 local R = SeoulNames.Rows
 local K, C, S, F, L = R.Key, R.Columns, R.Shape, R.Flag, R.Light
+-- a tone step after ToneSeparator: a signed integer (a Lua pattern)
+local TONE_STEP = "^%-?%d+$"
 
 local SeoulRowsRead = {}
 
@@ -180,20 +191,28 @@ local function positive(c: Cell, pos: number): number
 	return fail(c.where, `{columnName(c.key, pos)} must be positive, got {v}`)
 end
 
-local function str(c: Cell, pos: number, allowEmpty: boolean): string
-	local v = c.row[pos]
-	if type(v) == "string" and (allowEmpty or v ~= "") then
+-- the string a Strings index names; NoString is "" where allowEmpty
+local function stringAt(c: Cell, i: number, what: string, allowEmpty: boolean): string
+	if i == R.NoString and allowEmpty then
+		return ""
+	end
+	local v = c.strings[i]
+	if i == math.floor(i) and v ~= nil then
 		return v
 	end
-	return fail(c.where, `{columnName(c.key, pos)} must be a{if allowEmpty then "" else " non-empty"} string`)
+	return fail(c.where, `{what} {i} isn't a Strings index (1..{#c.strings})`)
+end
+
+local function str(c: Cell, pos: number, allowEmpty: boolean): string
+	return stringAt(c, num(c, pos), columnName(c.key, pos), allowEmpty)
 end
 
 local function bool(c: Cell, pos: number): boolean
-	local v = c.row[pos]
-	if type(v) == "boolean" then
-		return v
+	local v = num(c, pos)
+	if v == R.Bool.True or v == R.Bool.False then
+		return v == R.Bool.True
 	end
-	return fail(c.where, `{columnName(c.key, pos)} must be a boolean, got {tostring(v)}`)
+	return fail(c.where, `{columnName(c.key, pos)} must be {R.Bool.False} or {R.Bool.True}, got {v}`)
 end
 
 -- an index into a list of `count` rows: 1..count, or 0..count when `none` allows 0
@@ -206,29 +225,17 @@ local function index(c: Cell, pos: number, count: number, none: boolean): number
 	return fail(c.where, `{columnName(c.key, pos)} {v} isn't an index ({lo}..{count})`)
 end
 
-local function listAt(c: Cell, pos: number): { unknown }
-	local v = c.row[pos]
-	if type(v) == "table" then
-		return v :: { unknown }
+-- an attribute row's value by its kind column (AttrKind) and value column
+local function attrValue(c: Cell, kindPos: number, valuePos: number): AttrValue
+	local kind, A = num(c, kindPos), R.AttrKind
+	if kind == A.Number then
+		return num(c, valuePos)
+	elseif kind == A.String then
+		return str(c, valuePos, true)
+	elseif kind == A.Boolean then
+		return bool(c, valuePos)
 	end
-	return fail(c.where, `{columnName(c.key, pos)} must be a list`)
-end
-
-local function mapAt(c: Cell, pos: number): { [unknown]: unknown }
-	local v = c.row[pos]
-	if type(v) == "table" then
-		return v :: { [unknown]: unknown }
-	end
-	return fail(c.where, `{columnName(c.key, pos)} must be a map`)
-end
-
-local function attrValue(c: Cell, v: unknown, what: string): AttrValue
-	if type(v) == "string" or type(v) == "boolean" then
-		return v
-	elseif type(v) == "number" and finite(v) then
-		return v
-	end
-	return fail(c.where, `{what} must be a string, finite number or boolean, got {tostring(v)}`)
+	return fail(c.where, `{columnName(c.key, kindPos)} {kind} isn't an attribute kind`)
 end
 
 local function oneOf(c: Cell, pos: number, choices: { [string]: string }): string
@@ -257,7 +264,7 @@ local function flagsOf(c: Cell, pos: number): string
 end
 
 -- the rows under key (none when the key is absent), each a list
-local function rowsOf(tables: { [string]: unknown }, key: string): { Cell }
+local function rowsOf(tables: { [string]: unknown }, key: string, strings: Strings): { Cell }
 	local list = tables[key]
 	if list == nil then
 		return {}
@@ -271,7 +278,7 @@ local function rowsOf(tables: { [string]: unknown }, key: string): { Cell }
 		if type(row) ~= "table" then
 			return fail(where, "must be a list")
 		end
-		out[i] = { row = row :: { unknown }, key = key, where = where }
+		out[i] = { row = row :: { unknown }, key = key, where = where, strings = strings }
 	end
 	return out
 end
@@ -307,14 +314,38 @@ local function finishOf(kit: SeoulKit, key: string): unknown
 	return nil
 end
 
+-- a finish key's swatch, toned when the key ends in ToneSeparator and a step (nil when it names none)
+local function toned(kit: SeoulKit, key: string): Swatch?
+	local cut = string.find(key, R.ToneSeparator, 1, true)
+	local base = finishOf(kit, if cut ~= nil then string.sub(key, 1, cut - 1) else key)
+	if type(base) ~= "table" or (base :: { unknown })[1] == nil or (base :: { unknown })[2] == nil then
+		return nil
+	end
+	local sw = base :: Swatch
+	if cut == nil then
+		return sw
+	end
+	local step = string.sub(key, cut + #R.ToneSeparator)
+	local n = tonumber(step)
+	if string.match(step, TONE_STEP) == nil or n == nil then
+		return nil
+	end
+	-- a swatch is { material, colour, ... } (SeoulParts.Swatch)
+	local colour = kit.Kit.tone(sw[2] :: Color3, n)
+	return { sw[1], colour, Transparency = sw.Transparency, Reflectance = sw.Reflectance }
+end
+
 local function swatch(set: Set, kit: SeoulKit, c: Cell, pos: number): string
 	local key = str(c, pos, false)
 	if set.swatches[key] == nil then
-		local v = finishOf(kit, key)
-		if type(v) ~= "table" or (v :: { unknown })[1] == nil or (v :: { unknown })[2] == nil then
-			return fail(c.where, `{columnName(c.key, pos)} {key} isn't a finish key (P:, F: or K:<table>.<entry>)`)
+		local sw = toned(kit, key)
+		if sw == nil then
+			return fail(
+				c.where,
+				`{columnName(c.key, pos)} {key} isn't a finish key (P:, F: or K:<table>.<entry>, @step)`
+			)
 		end
-		set.swatches[key] = v :: Swatch
+		set.swatches[key] = sw
 	end
 	return key
 end
@@ -360,47 +391,36 @@ function SeoulRowsRead.signLine(kit: SeoulKit, style: string, height: number): n
 end
 
 -- ---------------------------------------------------------------- the rows
-local function readModels(set: Set, tables: { [string]: unknown })
-	local P = C.Models
-	for i, c in rowsOf(tables, K.Models) do
-		local attrs: { [string]: AttrValue } = {}
-		for k, v in mapAt(c, P.attrs) do
-			if type(k) ~= "string" then
-				fail(c.where, "an attribute's name must be a string")
-			end
-			attrs[tostring(k)] = attrValue(c, v, `attribute {k}`)
-		end
-		local tags: { string } = {}
-		for _, t in ipairs(listAt(c, P.tags)) do
-			if type(t) ~= "string" or t == "" then
-				fail(c.where, "a tag must be a non-empty string")
-			end
-			table.insert(tags, tostring(t))
-		end
-		local pc: Cell = { row = listAt(c, P.pivot), key = K.Models, where = `{c.where} pivot` }
-		local pivot: { number } = {}
-		for j = 1, #pc.row do
-			pivot[j] = num(pc, j)
-		end
+local function readModels(set: Set, tables: { [string]: unknown }, strings: Strings)
+	local P, MA, MT = C.Models, C.ModelAttrs, C.ModelTags
+	for i, c in rowsOf(tables, K.Models, strings) do
 		local pivotAttr = str(c, P.pivotAttr, true)
-		if #pivot ~= (if pivotAttr == "" then 0 else R.PivotLength) then
-			fail(c.where, `pivotAttr and a pivot of {R.PivotLength} numbers come together`)
+		local pivot: { number } = {}
+		if pivotAttr ~= "" then
+			pivot = { num(c, P.px), num(c, P.py), num(c, P.pz), num(c, P.pyaw), num(c, P.ppitch), num(c, P.proll) }
 		end
 		set.models[i] = {
 			name = str(c, P.name, false),
 			parent = index(c, P.parent, i - 1, true),
 			stream = oneOf(c, P.stream, R.Stream),
-			attrs = attrs,
-			tags = tags,
+			attrs = {},
+			tags = {},
 			pivotAttr = pivotAttr,
 			pivot = pivot,
 		}
+	end
+	for _, c in rowsOf(tables, K.ModelAttrs, strings) do
+		local m = set.models[index(c, MA.model, #set.models, false)]
+		m.attrs[str(c, MA.name, false)] = attrValue(c, MA.kind, MA.value)
+	end
+	for _, c in rowsOf(tables, K.ModelTags, strings) do
+		table.insert(set.models[index(c, MT.model, #set.models, false)].tags, str(c, MT.tag, false))
 	end
 end
 
 local function readParts(set: Set, tables: { [string]: unknown }, kit: SeoulKit)
 	local M, P = C.Meta, C.Parts
-	for _, c in rowsOf(tables, K.Meta) do
+	for _, c in rowsOf(tables, K.Meta, set.strings) do
 		table.insert(set.meta, {
 			sourceId = str(c, M.sourceId, false),
 			group = str(c, M.group, false),
@@ -408,7 +428,7 @@ local function readParts(set: Set, tables: { [string]: unknown }, kit: SeoulKit)
 			placement = str(c, M.placement, false),
 		})
 	end
-	for i, c in rowsOf(tables, K.Parts) do
+	for i, c in rowsOf(tables, K.Parts, set.strings) do
 		local row: PartRow = {
 			shape = oneOf(c, P.shape, S),
 			cx = num(c, P.cx),
@@ -435,18 +455,18 @@ end
 local function readPartRows(set: Set, tables: { [string]: unknown })
 	local n = #set.parts
 	local PN, PT, PA, A = C.PartNames, C.PartTags, C.PartAttrs, C.Attachments
-	for _, c in rowsOf(tables, K.PartNames) do
+	for _, c in rowsOf(tables, K.PartNames, set.strings) do
 		table.insert(set.names, { part = index(c, PN.part, n, false), name = str(c, PN.name, false) })
 	end
-	for _, c in rowsOf(tables, K.PartTags) do
+	for _, c in rowsOf(tables, K.PartTags, set.strings) do
 		table.insert(set.tags, { part = index(c, PT.part, n, false), tag = str(c, PT.tag, false) })
 	end
-	for _, c in rowsOf(tables, K.PartAttrs) do
+	for _, c in rowsOf(tables, K.PartAttrs, set.strings) do
 		local name = str(c, PA.name, false)
-		local value = attrValue(c, c.row[PA.value], `attribute {name}`)
+		local value = attrValue(c, PA.kind, PA.value)
 		table.insert(set.attrs, { part = index(c, PA.part, n, false), name = name, value = value })
 	end
-	for _, c in rowsOf(tables, K.Attachments) do
+	for _, c in rowsOf(tables, K.Attachments, set.strings) do
 		table.insert(set.attachments, {
 			part = index(c, A.part, n, false),
 			name = str(c, A.name, false),
@@ -459,7 +479,7 @@ end
 
 local function readLights(set: Set, tables: { [string]: unknown }, kit: SeoulKit)
 	local P = C.Lights
-	for _, c in rowsOf(tables, K.Lights) do
+	for _, c in rowsOf(tables, K.Lights, set.strings) do
 		local class = str(c, P.class, false)
 		local isKit = startsWith(class, L.Kit)
 		if isKit and lookup(kit.Kit.Light, string.sub(class, #L.Kit + 1)) == nil then
@@ -488,7 +508,7 @@ end
 
 local function readBeams(set: Set, tables: { [string]: unknown }, kit: SeoulKit)
 	local P = C.Beams
-	for _, c in rowsOf(tables, K.Beams) do
+	for _, c in rowsOf(tables, K.Beams, set.strings) do
 		local row: BeamRow = {
 			part0 = index(c, P.part0, #set.parts, false),
 			att0 = index(c, P.att0, #set.attachments, false),
@@ -511,7 +531,7 @@ end
 
 local function readSigns(set: Set, tables: { [string]: unknown }, kit: SeoulKit)
 	local P = C.Signs
-	for _, c in rowsOf(tables, K.Signs) do
+	for _, c in rowsOf(tables, K.Signs, set.strings) do
 		local row: SignRow = {
 			part = index(c, P.part, #set.parts, false),
 			face = face(set, c, P.face, false),
@@ -534,18 +554,18 @@ end
 local function readFixtures(set: Set, tables: { [string]: unknown }, kit: SeoulKit)
 	local n = #set.parts
 	local E, I, TP, TS = C.Emitters, C.Interiors, C.TabletPlaces, C.TabletSeats
-	for _, c in rowsOf(tables, K.Emitters) do
+	for _, c in rowsOf(tables, K.Emitters, set.strings) do
 		local kind = oneOf(c, E.kind, R.Emitter)
 		table.insert(set.emitters, { part = index(c, E.part, n, false), kind = kind, enabled = bool(c, E.enabled) })
 	end
-	for _, c in rowsOf(tables, K.Interiors) do
+	for _, c in rowsOf(tables, K.Interiors, set.strings) do
 		local entry = str(c, I.entry, false)
 		if lookup(kit.Kit.Atmosphere.Interiors.Entries, entry) == nil then
 			fail(c.where, `{entry} isn't a Kit.Atmosphere.Interiors entry`)
 		end
 		table.insert(set.interiors, { part = index(c, I.part, n, false), entry = entry })
 	end
-	for _, c in rowsOf(tables, K.TabletPlaces) do
+	for _, c in rowsOf(tables, K.TabletPlaces, set.strings) do
 		table.insert(set.tabletPlaces, {
 			part = index(c, TP.part, n, false),
 			place = str(c, TP.place, false),
@@ -554,7 +574,7 @@ local function readFixtures(set: Set, tables: { [string]: unknown }, kit: SeoulK
 			tablet = bool(c, TP.tablet),
 		})
 	end
-	for _, c in rowsOf(tables, K.TabletSeats) do
+	for _, c in rowsOf(tables, K.TabletSeats, set.strings) do
 		local seat = index(c, TS.seat, n, false)
 		if not hasFlag(set.parts[seat].flags, F.Seat) then
 			fail(c.where, `part {seat} isn't flagged {F.Seat} (a Seat)`)
@@ -566,7 +586,7 @@ end
 
 local function readGates(set: Set, tables: { [string]: unknown }, kit: SeoulKit)
 	local P = C.Gates
-	for _, c in rowsOf(tables, K.Gates) do
+	for _, c in rowsOf(tables, K.Gates, set.strings) do
 		if kit.Walls == nil then
 			fail(c.where, "the kit has no Walls (Build.Walls), which a gate needs")
 		end
@@ -589,7 +609,27 @@ local function readGates(set: Set, tables: { [string]: unknown }, kit: SeoulKit)
 	end
 end
 
+-- the table set's Strings: a list of non-empty strings (none when absent)
+local function stringsOf(tables: { [string]: unknown }): Strings
+	local list = tables[K.Strings]
+	local out: Strings = {}
+	if list == nil then
+		return out
+	end
+	if type(list) ~= "table" then
+		return fail(K.Strings, "must be a list of strings")
+	end
+	for i, v in ipairs(list :: { unknown }) do
+		if type(v) ~= "string" or v == "" then
+			return fail(`{K.Strings} {i}`, "must be a non-empty string")
+		end
+		out[i] = v
+	end
+	return out
+end
+
 function SeoulRowsRead.read(tables: { [string]: unknown }, kit: SeoulKit): Set
+	local strings = stringsOf(tables)
 	local set: Set = {
 		models = {},
 		parts = {},
@@ -608,8 +648,9 @@ function SeoulRowsRead.read(tables: { [string]: unknown }, kit: SeoulKit): Set
 		tabletSeats = {},
 		swatches = {},
 		faces = {},
+		strings = strings,
 	}
-	readModels(set, tables)
+	readModels(set, tables, strings)
 	readParts(set, tables, kit)
 	readPartRows(set, tables)
 	readLights(set, tables, kit)
