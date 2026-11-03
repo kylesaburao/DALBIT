@@ -43,6 +43,7 @@ GALLERY_ROOF_TOP = 6.2    # s4's gallery roof top (20.67 studs); the fins over a
 GALLERY_WALL_INNER = 8.379        # s4's gallery glass, inner face from the axis (27.93 studs)
 GALLERY_WALL_OUTER = 8.5  # s4's gallery side walls' outer line from the axis
 ARRIVAL_HEAD = CONCOURSE_CLEAR     # the arrival portal is the concourse's full double height
+OPENING_FRAME = 0.3      # every opening's frame width in the glazing line: the drum glazing stops at clear / 2 + this
 ENTRY_PATH_W = 8.0        # operations.public_entry_route.* width_m: the grand entrances' radial path
 
 
@@ -62,4 +63,5 @@ STAGE_R = 12.0            # stage.stage_base.001
 STAGE_TOP = 2.5           # the deck's top (the archive's stage top)
 DECK_BOTTOM = 2.2         # the deck slab's underside (s5's shaft and stair stop under it)
 STAGE_FACETS = 60         # 6-degree facets: each station's 36 degrees is six
+PARAPET_INNER_R = 11.56  # stage.parapet.001: centreline 11.78, 0.44 thick
 OPENINGS_INSIDE_R = 7.0   # s5's lift head and spiral opening stay inside this radius (the DJs' walkway outside it)
