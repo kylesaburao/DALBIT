@@ -324,9 +324,8 @@ test("every field is deterministic and seekable", function()
 	end
 end)
 
-test("every field but the impacts and barfill moves within the cue", function()
+test("every field changes within the cue", function()
 	local p = params()
-	local still = { [FIELD.BreathingHalo] = false }
 	for _, field: ArchField in ALL_FIELDS do
 		local r, ctx, ro = rig(), context(), row(field)
 		local lo, hi = math.huge, -math.huge
@@ -337,7 +336,7 @@ test("every field but the impacts and barfill moves within the cue", function()
 				hi = math.max(hi, level)
 			end)
 		end
-		check(hi - lo > 0.05 or still[field] ~= nil, field .. " never changes")
+		check(hi - lo > 0.05, field .. " never changes")
 	end
 end)
 
