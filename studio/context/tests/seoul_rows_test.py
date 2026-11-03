@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Offline checks of studio/context/seoul_rows.py (docs/detail-notes/seoul/rows.md): Meta de-duplication, index and
 value validation, tables()' column order for every key, finish keys, and corners() against hand-worked transforms
-(unrotated, yaw 90, pitch 90, roll 90, yaw with pitch, a wedge's tall face). Prints PASS or FAIL per check and a final
+(unrotated, yaw 90, pitch 90, roll 90, yaw with pitch, a wedge's tall face), member() (horizontal, plumb and diagonal
+members whose end faces land at a and b through the same transform) and parts_in(). Prints PASS or FAIL per check and a final
 line, and exits nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_rows_test.py
 """
@@ -243,6 +244,70 @@ def test_bounds():
     check("bounds rejects no parts", raises(lambda: sr.Rows().bounds()))
 
 
+def member_ends(r, part):
+    """The plan points at the middle of a part's local -X and +X end faces, by corners() (the builder's transform)."""
+    row = r.part(part)
+    half = row[sr.COLUMNS[sr.KEY_PARTS].index("sx")] / 2
+    return sr._to_plan(row, (-half, 0, 0)), sr._to_plan(row, (half, 0, 0))
+
+
+def test_member():
+    r = sr.Rows()
+    cols = sr.COLUMNS[sr.KEY_PARTS]
+
+    def field(part, name):
+        return r.part(part)[cols.index(name)]
+
+    cases = (
+        ("horizontal", (1, 2, 3), (4, 6, 3)),
+        ("vertical up", (5, -5, 0), (5, -5, 7)),
+        ("vertical down", (5, -5, 7), (5, -5, 0)),
+        ("diagonal", (-2, 1, 0), (1, -3, 4)),
+    )
+    for label, a, b in cases:
+        m = r.member(*a, *b, 0.5, 0.25, finish=P, model=0)
+        ends = member_ends(r, m)
+        check("member %s ends land at a and b" % label, close(ends[0], a) and close(ends[1], b), repr(ends))
+        check("member %s length |b - a|" % label, math.isclose(field(m, "sx"), math.dist(a, b), abs_tol=TOL))
+        check("member %s w across, h up, roll 0" % label,
+              (field(m, "sy"), field(m, "sz"), field(m, "roll")) == (0.5, 0.25, 0.0))
+        xs = [p[0] for p in r.corners(m)] + [p[1] for p in r.corners(m)]
+        check("member %s corners finite" % label, all(math.isfinite(v) for v in xs))
+    h = r.member(1, 2, 3, 4, 6, 3, 0.5, 0.25, finish=P, model=0)
+    check("horizontal member yaw is the plan angle, pitch 0",
+          math.isclose(field(h, "yaw"), math.degrees(math.atan2(4, 3)), abs_tol=TOL) and field(h, "pitch") == 0)
+    up = r.member(5, -5, 0, 5, -5, 7, 1, 1, finish=P, model=0)
+    down = r.member(5, -5, 7, 5, -5, 0, 1, 1, finish=P, model=0)
+    check("plumb member up yaw 0 pitch 90", (field(up, "yaw"), field(up, "pitch")) == (0.0, 90.0))
+    check("plumb member down yaw 0 pitch -90", (field(down, "yaw"), field(down, "pitch")) == (0.0, -90.0))
+    # A horizontal member's w runs across in plan and h stands up: the corners of a member along plan +y.
+    side = r.member(0, 0, 0, 0, 4, 0, 2, 6, finish=P, model=0)
+    want = [(x, y, z) for x in (-1, 1) for y in (0, 4) for z in (-3, 3)]
+    check("member along plan +y: w across x, h up", same_points(r.corners(side), want), repr(r.corners(side)))
+    c = r.member(0, 0, 0, 3, 0, 4, 1, 1, shape=sr.SHAPE_CYL, finish=P, model=0)
+    check("member shape cyl", field(c, "shape") == sr.SHAPE_CYL)
+    check("member pitch from the rise", math.isclose(field(c, "pitch"), math.degrees(math.atan2(4, 3)), abs_tol=TOL))
+    check("member rejects zero length", raises(lambda: r.member(1, 1, 1, 1, 1, 1, 1, 1, finish=P, model=0)))
+    check("member rejects an unknown shape",
+          raises(lambda: r.member(0, 0, 0, 1, 0, 0, 1, 1, shape="cone", finish=P, model=0)))
+    check("member rejects a non-positive section", raises(lambda: r.member(0, 0, 0, 1, 0, 0, 0, 1, finish=P, model=0)))
+    check("member rejects a non-finite end",
+          raises(lambda: r.member(0, 0, 0, math.inf, 0, 0, 1, 1, finish=P, model=0)))
+
+
+def test_parts_in():
+    r = sr.Rows()
+    a = r.model("A")
+    b = r.model("B", parent=a)
+    for _ in range(3):
+        r.box(0, 0, 0, 1, 1, 1, finish=P, model=a)
+    r.member(0, 0, 0, 1, 0, 0, 1, 1, finish=P, model=b)
+    r.box(0, 0, 0, 1, 1, 1, finish=P, model=0)
+    check("parts_in counts a model's own parts", (r.parts_in(a), r.parts_in(b), r.parts_in(0)) == (3, 1, 1))
+    check("parts_in of an empty model", r.parts_in(r.model("C")) == 0)
+    check("parts_in rejects an unknown model", raises(lambda: r.parts_in(9)))
+
+
 def main():
     test_interface()
     test_meta()
@@ -251,6 +316,8 @@ def main():
     test_corners()
     test_wedge()
     test_bounds()
+    test_member()
+    test_parts_in()
     failed = results.count(False)
     print("%s seoul_rows %d checks, %d failed" % ("PASS" if failed == 0 else "FAIL", len(results), failed))
     sys.exit(1 if failed else 0)
