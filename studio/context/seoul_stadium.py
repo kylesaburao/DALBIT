@@ -1,10 +1,11 @@
 """The Seoul 2100 stadium shell's section (brief 42, s2): the facade seoul_plan.py loads as `seoul_stadium`. It owns
 the section's assembly (one rows writer through the four section modules, in order), the openings other builders cut
-into s2's floors (`peer_openings`), the numbers peers read (`interfaces`), the archive objects deliberately not built
-(`omitted`), and the section's checks across modules.
+into s2's floors (`peer_openings`), the towers' joints with the drum (`tower_joint`, s4's), the numbers peers read
+(`interfaces`), the archive objects deliberately not built (`omitted`), and the section's checks across modules.
 
 API (seoul_plan's section contract):
-- section(ctx) -> dict: w = ctx.rows(); openings = peer_openings(ctx); then seoul_stadium_floor, seoul_stadium_drum,
+- section(ctx) -> dict: w = ctx.rows(); openings = peer_openings(ctx); each tower's joint (tower_joint, printing a
+  PROVISIONAL line per tower while s4's is not here); then seoul_stadium_floor, seoul_stadium_drum,
   seoul_stadium_entrances and seoul_stadium_stage, each `build(ctx, w, openings) -> dict` of extra tables, in that
   order. Returns w.tables() plus every module's extra tables (a key two modules return is an error, except OMITTED,
   whose lists are joined), plus:
@@ -12,7 +13,7 @@ API (seoul_plan's section contract):
     interfaces  plan studs peers read: washR, washZ0, washZ1 (s3's wash mounts on the concourse roof's inner fascia),
                 drumTop, finR (the fins' outer radius), glazingR (the glazing's outer face), slabBottom, deckTop,
                 deckBottom, deckOpeningR (s5's heads stay inside it)
-    omitted     [{id, reason}]: archive objects deliberately not built
+    omitted     [{id, reason}]: archive objects deliberately not built (omitted(ctx))
     built       [{module, parts}]: the modules that ran, in order, and the Parts rows each added (rows are appended
                 in that order, so module k owns the rows after the first k - 1 modules' counts)
   A module whose file is not yet written prints `PENDING <module>` and is skipped.
@@ -28,11 +29,27 @@ API (seoul_plan's section contract):
 - heads_openings(heads) -> Openings: the wells', arrival's and deck's keys above from a stadium_heads record (s5's
   contract: "concourse" and "arrival" records {name, poly, step_off {x, y, yaw}}, "deck_lift" {name, poly},
   "deck_spiral" {name, poly, step_off, pieces}; the deck is cut by the spiral's pieces, never its non-convex poly).
+- tower_joint(ctx, name, log=None) -> dict: the joint record of the tower `name` (dims.GALLERIES' fourth field) with
+  the drum, plan studs: s4's seoul_towers.joint(ctx, name) when that module has it, else the PROVISIONAL stand-in
+  (_provisional_joint: s4's values on s4-loft 507b7968, printing a PROVISIONAL line through `log`). Its fields (J_*,
+  s4's names): centre; face (the tower's drum-side face, points CCW about the stadium's centre); opening {halfDeg,
+  edges (its two edge points on the seam, CCW), width (their distance)}; seam (the glazing's outer face, the
+  dims.RING_FACETS-gon at vertex dims.FIN_R0); crescent (between the seam and the face over the opening); gaps (the
+  face to the plinth's outer line along each end ray); ring {outline (the foot ring's horseshoe closed across the
+  tower's base between its inner ends, so it holds the base too, CCW), topZ}; terrace {z, ends [{inner, outer}] CCW};
+  arch_spring (the outer end nearer the arrival, for the two towers the entrance arch springs from; None for the
+  other). The stand-in's ring outline is an arc about the centre through the terrace ends' outer points, closed by
+  the line between their inner points (s4's follows the tower's base), its face the face's two end points; the rest
+  is s4's.
+- radial_rect(ctx, deg, r0, r1, across) -> plan polygon: the rectangle r0..r1 out along archive angle deg, `across`
+  wide (archive metres).
 - step_edge(ctx, edges, step) -> int: the index of the edge (a pair of plan points) nearest a step-off point; a
   ValueError when none lies within STEP_OFF_TOL of it (the floor's and the stage's open side).
 - checks(ctx, tables) -> list[(bool, str)]: each module's checks(ctx, tables), then the section's (_section_checks:
-  metas, coverage, models, budgets, signs, no coplanar overlap, no two parts interpenetrating, the deck's openings),
-  which read the encoded row tables only through seoul_rows.reader(tables).
+  metas, coverage, models, budgets, signs, no coplanar overlap, no two parts interpenetrating, the deck's openings,
+  and seoul_stadium_joints' checks on every part: the joints' half-angles against s4's, the towers' footprints and
+  foot rings clear, each joint's arc and lanes walkable), which read the encoded row tables only through
+  seoul_rows.reader(tables).
 
 Units: archive metres and degrees in the constants (seoul_stadium_dims for shared ones); plan studs only through
 ctx.xy, ctx.z, ctx.studs and ctx.yaw.
@@ -63,6 +80,7 @@ Check = tuple[bool, str]
 # The section modules, in build order (each exposes build(ctx, w, openings) and checks(ctx, tables)).
 FLOOR, DRUM, ENTRANCES, STAGE = ("seoul_stadium_floor", "seoul_stadium_drum", "seoul_stadium_entrances",
                                  "seoul_stadium_stage")
+JOINTS_MODULE = "seoul_stadium_joints"   # the joints' geometry and checks (not a section module: it writes no rows)
 SIBLINGS = (FLOOR, DRUM, ENTRANCES, STAGE)
 PENDING = "PENDING"
 PROVISIONAL = "PROVISIONAL"
@@ -104,6 +122,8 @@ OMIT_FASCIA_REASON = "answer 14: the arrival portal replaces the drum's glazing 
 # opening; checks confirm every id here stands on an exit axis and that no other column does
 EXIT_COLUMNS = tuple("stadium.perimeter_column.%03d" % n for n in (2, 4, 6, 7, 9, 11, 13, 14, 16, 18, 20, 21))
 OMIT_EXIT_COLUMN_REASON = "answer 64: each exit is one clear 5 m opening; the column on its axis is dropped"
+ROLE_FASCIA, FASCIA_START = "perimeter_fascia", "start_deg"   # the archive's fascia arcs and their first angle
+OMIT_JOINT_FASCIA_REASON = "answers 88 and 89: the tower's joint opens the drum's glazing across its arc"
 
 # --- s3's risers: seoul_production.riser_boxes(ctx), required ------------------------------------------------------
 PRODUCTION = "seoul_production"
@@ -116,6 +136,31 @@ STADIUM_HEADS = "stadium_heads"
 HEADS_CONCOURSE, HEADS_ARRIVAL, HEADS_DECK_LIFT, HEADS_DECK_SPIRAL = "concourse", "arrival", "deck_lift", "deck_spiral"
 HEAD_NAME, HEAD_POLY, HEAD_STEP_OFF, HEAD_PIECES = "name", "poly", "step_off", "pieces"
 STEP_X, STEP_Y, STEP_YAW = "x", "y", "yaw"
+
+# --- s4's joints: seoul_towers.joint(ctx, name) when that file has it (docs/builders/s2.md "Interfaces") ----------
+TOWERS = "seoul_towers"
+TOWER_JOINT = "joint"
+# a joint record's fields (s4's seoul_towers_joint names; plan studs, z in studs above the street)
+J_CENTRE, J_FACE, J_OPENING, J_SEAM, J_CRESCENT, J_GAPS = "centre", "face", "opening", "seam", "crescent", "gaps"
+J_RING, J_TERRACE, J_ARCH = "ring", "terrace", "arch_spring"
+O_HALF, O_EDGES, O_WIDTH = "halfDeg", "edges", "width"
+R_OUTLINE, R_TOP = "outline", "topZ"
+T_Z, T_ENDS, E_INNER, E_OUTER = "z", "ends", "inner", "outer"
+JOINT_FIELDS = (J_CENTRE, J_FACE, J_OPENING, J_SEAM, J_CRESCENT, J_GAPS, J_RING, J_TERRACE, J_ARCH)
+
+# --- the joints' stand-in (PROVISIONAL until s4's joint() is here): s4's values from seoul_towers.joint on s4-loft
+# 507b7968 (plan studs) that the stand-in cannot derive; the rest it derives from dims ----------------------------
+S4_SOURCE = "s4-loft 507b7968"
+JOINT_CENTRE = {"NEEDLE": (2096.34, -200.0), "GUST": (1507.03, -534.24), "SKY GATE": (1497.0, 151.61)}
+JOINT_FACE = {"NEEDLE": ((1974.2, -284.62), (1974.2, -115.38)),        # the face's end points, CCW
+              "GUST": ((1505.56, -380.37), (1641.02, -458.58)),
+              "SKY GATE": ((1634.49, 87.17), (1484.05, 0.32))}
+JOINT_ENDS = {"NEEDLE": (((1955.8, -224.13), (1945.06, -277.22)), ((1955.8, -175.87), (1945.06, -122.78))),
+              "GUST": (((1535.41, -397.27), (1485.69, -341.73)), ((1611.45, -441.17), (1684.41, -456.47))),
+              "SKY GATE": (((1591.33, 32.79), (1640.4, 49.89)), ((1552.73, 10.51), (1513.39, -23.44)))}
+# each terrace end's (inner, outer) points, CCW about the stadium's centre
+JOINT_TOP = 40.0          # studs: the foot ring's top and the terrace floor (s4's TERRACE_Z, the lobby's top)
+RING_ARC_STEP = 10.0      # degrees: the stand-in ring's arcs about the tower's centre, a point at least this often
 
 # --- s5's concourse stair wells (PROVISIONAL until stadium_heads is here) -------------------------------------------
 WELL_DEGS = (60.0, 180.0, 300.0)  # three straight tangential wells, centred on these archive angles
@@ -168,10 +213,23 @@ def _merge(out: dict[str, Any], extras: dict[str, Any], name: str) -> None:
             out[key] = value
 
 
-def omitted() -> list[dict[str, str]]:
+def omitted(ctx: Any) -> list[dict[str, str]]:
     out = [{OMITTED_ID: ARRIVAL_COLUMN, OMITTED_REASON: OMIT_COLUMN_REASON}]
     out += [{OMITTED_ID: FASCIA_ID % n, OMITTED_REASON: OMIT_FASCIA_REASON} for n in ARRIVAL_FASCIAS]
     out += [{OMITTED_ID: c, OMITTED_REASON: OMIT_EXIT_COLUMN_REASON} for c in EXIT_COLUMNS]
+    out += [{OMITTED_ID: f, OMITTED_REASON: OMIT_JOINT_FASCIA_REASON} for f in _joint_fascias(ctx)]
+    return out
+
+
+def _joint_fascias(ctx: Any) -> list[str]:
+    """The archive's fascia arcs a joint's arc reaches (its half-angle either side of its bearing)."""
+    out = []
+    for obj in ctx.role(ROLE_FASCIA):
+        a0 = obj["geometry"][FASCIA_START]
+        for _, deg, _, _ in dims.GALLERIES:
+            off = (a0 - deg + HALF_TURN) % FULL_TURN - HALF_TURN
+            if off < dims.JOINT_HALF_DEG and off + dims.BAY_DEG > -dims.JOINT_HALF_DEG:
+                out.append(obj["id"])
     return out
 
 
@@ -209,7 +267,9 @@ def interfaces(ctx: Any) -> dict[str, float]:
 def section(ctx: Any) -> dict[str, Any]:
     w = ctx.rows()
     openings = peer_openings(ctx)
-    extras: dict[str, Any] = {OMITTED_KEY: omitted()}
+    for _, _, _, name in dims.GALLERIES:
+        tower_joint(ctx, name, log=print)
+    extras: dict[str, Any] = {OMITTED_KEY: omitted(ctx)}
     built: list[dict[str, Any]] = []
     for name in SIBLINGS:
         mod = sibling(name)
@@ -240,7 +300,7 @@ def _risers(ctx: Any) -> list[Polygon]:
             for b in getattr(mod, RISER_BOXES)(ctx)]
 
 
-def _radial_rect(ctx: Any, deg: float, r0: float, r1: float, across: float) -> Polygon:
+def radial_rect(ctx: Any, deg: float, r0: float, r1: float, across: float) -> Polygon:
     """A rectangle r0..r1 out along archive angle deg, `across` wide (archive metres), in plan studs."""
     r = (r0 + r1) / 2
     a = math.radians(deg)
@@ -259,10 +319,10 @@ def _provisional(ctx: Any, log: Log) -> Openings:
     """The wells', arrival's and deck's PROVISIONAL openings (no step-offs: each consumer's own rule stands in)."""
     log("%s wells: s5's concourse stairs at archive %s deg, r %.1f to %.1f m, %.1f m long" % (
         PROVISIONAL, "/".join("%g" % d for d in WELL_DEGS), WELL_R0, WELL_R1, WELL_LEN))
-    out: Openings = {OPEN_WELLS: [_radial_rect(ctx, d, WELL_R0, WELL_R1, WELL_LEN) for d in WELL_DEGS]}
+    out: Openings = {OPEN_WELLS: [radial_rect(ctx, d, WELL_R0, WELL_R1, WELL_LEN) for d in WELL_DEGS]}
     log("%s arrival: s5's arrival stair on archive %g deg, r %.1f to %.1f m, %.2f m wide" % (
         PROVISIONAL, ARRIVAL_DEG, ARRIVAL_R0, ARRIVAL_R1, ARRIVAL_WELL_W))
-    out[OPEN_ARRIVAL] = [_radial_rect(ctx, ARRIVAL_DEG, ARRIVAL_R0, ARRIVAL_R1, ARRIVAL_WELL_W)]
+    out[OPEN_ARRIVAL] = [radial_rect(ctx, ARRIVAL_DEG, ARRIVAL_R0, ARRIVAL_R1, ARRIVAL_WELL_W)]
     log("%s deck: the lift at %s's footprint, the spiral %.1f m square at archive %s" % (
         PROVISIONAL, STAGE_LIFT_ID, SPIRAL_SIDE, SPIRAL_CENTRE))
     out[OPEN_DECK] = _deck(ctx)
@@ -307,6 +367,116 @@ def peer_openings(ctx: Any, log: Log = print) -> Openings:
     else:
         out.update(_provisional(ctx, log))
     return out
+
+
+# --- the towers' joints ---------------------------------------------------------------------------------------------
+def tower_joint(ctx: Any, name: str, log: Optional[Log] = None) -> dict[str, Any]:
+    """The joint record of the tower `name` (module docstring): s4's when seoul_towers has joint(), else the
+    stand-in."""
+    mod = sibling(TOWERS, log=None)
+    if mod is not None and hasattr(mod, TOWER_JOINT):
+        return getattr(mod, TOWER_JOINT)(ctx, name)
+    if log is not None:
+        log("%s joint %s: %s.%s is not here; s4's centre, face ends and terrace ends from %s, ring and terrace at %g "
+            "studs, the rest derived" % (PROVISIONAL, name, TOWERS, TOWER_JOINT, S4_SOURCE, JOINT_TOP))
+    return _provisional_joint(ctx, name)
+
+
+def to_archive(ctx: Any, p: Sequence[float]) -> geom.Point:
+    """A plan point (studs) in archive metres: ctx.xy inverted."""
+    o, ex, ey = ctx.xy(0.0, 0.0), ctx.xy(1.0, 0.0), ctx.xy(0.0, 1.0)
+    a, b = (ex[0] - o[0], ex[1] - o[1]), (ey[0] - o[0], ey[1] - o[1])
+    det = a[0] * b[1] - a[1] * b[0]
+    dx, dy = p[0] - o[0], p[1] - o[1]
+    return ((dx * b[1] - dy * b[0]) / det, (a[0] * dy - a[1] * dx) / det)
+
+
+def archive_angle(ctx: Any, p: Sequence[float]) -> float:
+    """A plan point's archive angle about the stadium's centre, degrees in [0, 360)."""
+    x, y = to_archive(ctx, p)
+    return math.degrees(math.atan2(y, x)) % FULL_TURN
+
+
+def wrap(deg: float) -> float:
+    """An angle in (-180, 180]."""
+    a = (deg + HALF_TURN) % FULL_TURN - HALF_TURN
+    return HALF_TURN if a == -HALF_TURN else a
+
+
+def ngon_reach(vertex_r: float, deg: float) -> float:
+    """How far the ray at archive angle deg runs to the dims.RING_FACETS-gon of this vertex radius (metres)."""
+    half = dims.BAY_DEG / 2
+    mid = dims.RING_PHASE + (math.floor((deg - dims.RING_PHASE) / dims.BAY_DEG) + 0.5) * dims.BAY_DEG
+    return vertex_r * math.cos(math.radians(half)) / math.cos(math.radians(deg - mid))
+
+
+def _plan_polar(ctx: Any, r: float, deg: float) -> geom.Point:
+    a = math.radians(deg)
+    return ctx.xy(r * math.cos(a), r * math.sin(a))
+
+
+def _joint_bearing(name: str) -> float:
+    for _, deg, _, tower in dims.GALLERIES:
+        if tower == name:
+            return deg
+    raise ValueError("seoul_stadium: no joint stands against a tower named %r" % name)
+
+
+def _stand_in_ring(ctx: Any, name: str, ends: list[dict[str, Any]]) -> list[geom.Point]:
+    """The stand-in foot ring with its base: from the first end's outer point an arc about the tower's centre the far
+    way round to the second end's outer point (its radius eased between theirs), then the two inner points."""
+    c = JOINT_CENTRE[name]
+    root = ctx.xy(0.0, 0.0)
+
+    def about(p: Sequence[float]) -> float:
+        return math.degrees(math.atan2(p[1] - c[1], p[0] - c[0]))
+
+    a0, a1 = about(ends[0][E_OUTER]), about(ends[1][E_OUTER])
+    sweep = (a1 - a0) % FULL_TURN
+    if (about(root) - a0) % FULL_TURN < sweep:
+        raise ValueError("seoul_stadium: %s's stand-in ring would sweep through the stadium" % name)
+    steps = max(1, math.ceil(sweep / RING_ARC_STEP))
+    r0, r1 = math.dist(c, ends[0][E_OUTER]), math.dist(c, ends[1][E_OUTER])
+    arc = []
+    for i in range(steps + 1):
+        f = i / steps
+        a = math.radians(a0 + f * sweep)
+        r = r0 + f * (r1 - r0)
+        arc.append((c[0] + r * math.cos(a), c[1] + r * math.sin(a)))
+    return arc + [ends[1][E_INNER], ends[0][E_INNER]]
+
+
+def _provisional_joint(ctx: Any, name: str) -> dict[str, Any]:
+    """The stand-in joint record in s4's shape (tower_joint): s4's centre, face ends and terrace ends, the rest
+    derived from dims as s4's joint() derives it."""
+    import seoul_stadium_drum as drum  # the arch's two joints; loaded here, as the drum imports this module
+
+    bearing = _joint_bearing(name)
+    rays = [bearing + side * dims.JOINT_HALF_DEG for side in (-1.0, 1.0)]
+    edges = [_plan_polar(ctx, ngon_reach(dims.FIN_R0, a), a) for a in rays]
+    face = [tuple(p) for p in JOINT_FACE[name]]
+    seam = [_plan_polar(ctx, dims.FIN_R0, dims.RING_PHASE + k * dims.BAY_DEG) for k in range(dims.RING_FACETS)]
+    inside = sorted((wrap(archive_angle(ctx, p) - bearing), p) for p in seam
+                    if abs(wrap(archive_angle(ctx, p) - bearing)) < dims.JOINT_HALF_DEG)
+    plinth = dims.outer_apothem() / math.cos(math.radians(dims.BAY_DEG / 2))
+    root = ctx.xy(0.0, 0.0)
+    gaps = [math.dist(root, p) - ctx.studs(ngon_reach(plinth, a)) for p, a in zip(face, rays)]
+    ends = [{E_INNER: tuple(i), E_OUTER: tuple(o)} for i, o in JOINT_ENDS[name]]
+    arch = None
+    if _joint_key(name) in (drum.ARCH_FROM, drum.ARCH_TO):
+        arch = min((e[E_OUTER] for e in ends), key=lambda p: abs(wrap(archive_angle(ctx, p) - dims.ARRIVAL[1])))
+    return {J_CENTRE: JOINT_CENTRE[name], J_FACE: face,
+            J_OPENING: {O_HALF: dims.JOINT_HALF_DEG, O_EDGES: edges, O_WIDTH: math.dist(*edges)},
+            J_SEAM: seam, J_CRESCENT: edges[:1] + [p for _, p in inside] + edges[1:] + face[::-1], J_GAPS: gaps,
+            J_RING: {R_OUTLINE: _stand_in_ring(ctx, name, ends), R_TOP: JOINT_TOP},
+            J_TERRACE: {T_Z: JOINT_TOP, T_ENDS: ends}, J_ARCH: arch}
+
+
+def _joint_key(name: str) -> str:
+    for key, _, _, tower in dims.GALLERIES:
+        if tower == name:
+            return key
+    raise ValueError("seoul_stadium: no joint stands against a tower named %r" % name)
 
 
 def _segment_distance(a: geom.Point, b: geom.Point, p: geom.Point) -> float:
@@ -476,10 +646,12 @@ def _overlap_area(a: Polygon, b: Polygon) -> float:
 
 
 def _section_checks(ctx: Any, tables: dict[str, Any], complete: bool) -> list[Check]:
+    joints = importlib.import_module(JOINTS_MODULE)  # loaded here: it imports this module
     read, d = _decode(tables)
     return (_check_metas(d) + _check_coverage(ctx, tables, d, complete) + _check_models(d)
             + _check_budgets(tables, read) + _check_signs(d) + _check_coplanar(read, d)
-            + _check_solids(read, d) + _check_deck_openings(ctx) + _check_exit_columns(ctx))
+            + _check_solids(read, d) + _check_deck_openings(ctx) + _check_exit_columns(ctx)
+            + joints.checks(ctx, read, d))
 
 
 def checks(ctx: Any, tables: dict[str, Any]) -> list[Check]:
