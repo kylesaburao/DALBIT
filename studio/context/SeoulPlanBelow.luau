@@ -2669,7 +2669,7 @@ return {
 					head = true,
 				},
 			},
-			top_z = 18.65,
+			top_z = 18.647,
 		},
 		{
 			id = "ServiceLiftB",
@@ -2726,7 +2726,7 @@ return {
 					head = true,
 				},
 			},
-			top_z = 18.65,
+			top_z = 18.647,
 		},
 		{
 			id = "ServiceLiftC",
@@ -2783,7 +2783,7 @@ return {
 					head = true,
 				},
 			},
-			top_z = 18.65,
+			top_z = 18.647,
 		},
 		{
 			id = "GoodsLift",
