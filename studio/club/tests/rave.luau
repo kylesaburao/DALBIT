@@ -7,8 +7,8 @@
 -- DalbitShared.BuildNames, as in the place. Run
 -- from the repo root:
 --     sh studio/club/tests/rave.sh
--- (it passes the sources of Plan, Kit, both ClubRigs and RaveRig in, as the luau CLI has no file IO). It prints one line
--- per test and ends with the totals; it exits with an error when a test fails. The pure tests use their own values
+-- (it passes the sources of Plan, Kit, both ClubRigs, RaveRig and RaveRig's parts in, as the luau CLI has no file IO).
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. The pure tests use their own values
 -- (Kit's shape, not its numbers); the mock runs use Kit's published client values with the test's own tracks, cue
 -- maps and rig. The mock rig has no moving heads (their CFrame maths is not mocked): the head and strobe flashes are
 -- checked on the strobes, which share them.
@@ -31,6 +31,12 @@ local BuildNames = require("../../build/BuildNames")
 
 local planSrc, kitSrc, rigSrc, baseSrc, raveSrc = ...
 assert(planSrc and kitSrc and rigSrc and baseSrc and raveSrc, "run through studio/club/tests/rave.sh (see the header)")
+-- RaveRig's parts (its strict siblings, rave.sh's sources after RaveRig, in this order): each runs in the mock's
+-- globals, as RaveRig does, on its first require in a world
+local RAVE_PARTS =
+	{ "RaveRigState", "RaveRigBeat", "RaveRigCones", "RaveRigLasers", "RaveRigLoop", "RaveRigHaze", "RaveRigDj" }
+local partSrcs = { select(6, ...) }
+assert(#partSrcs == #RAVE_PARTS, "rave.sh passes RaveRig's parts in RAVE_PARTS's order")
 
 -- ClubRig without its rave hook lines: the (begin)...(end) blocks and the lines ending "-- rave hook" or "-- stick wash".
 -- The template (baseSrc) is ClubRig at BASE through this, and the hook pin checks today's ClubRig through it matches.
@@ -1909,6 +1915,11 @@ local function world(opts)
 		local ms = new("ModuleScript", name, club)
 		data[ms].module = m
 	end
+	-- RaveRig's parts, from their sources (run in the mock's globals on their first require)
+	for k, name in RAVE_PARTS do
+		local ms = new("ModuleScript", name, club)
+		data[ms].source, data[ms].sourceName = partSrcs[k], name
+	end
 	-- the show core's logged analyses (RaveRig builds the heads' show from them with Kit.ClubLife.Show.Heads)
 	data[new("ModuleScript", "TrackData", new("Folder", "Show", club))].module = TrackData
 	-- the sound system's names (RaveRig reads the set's Track by them)
@@ -2020,10 +2031,11 @@ local function world(opts)
 	return w
 end
 
--- a script's source run in world w as `name`, its handlers labelled with it
-local function run(w, name: string, src: string)
-	local s = w.scripts[name]
-	local env = setmetatable({
+-- the mock's globals in world w for the script or module s: its string requires resolve from s's parent, and a module
+-- with a source (one of RAVE_PARTS) runs in the same globals, as s's sibling, on its first require
+local envFor
+envFor = function(w, s)
+	return setmetatable({
 		game = w.game, workspace = w.ws, script = s,
 		require = function(m)
 			-- a string require ("./Name" a sibling, "../Folder/Name" one in the parent's folder), as Roblox's
@@ -2038,7 +2050,13 @@ local function run(w, name: string, src: string)
 				end
 				m = at
 			end
-			return assert(data[m] and data[m].module, "require " .. tostring(m))
+			local d = data[m]
+			if d ~= nil and d.module == nil and d.source ~= nil then
+				local f = assert(loadstring(d.source, d.sourceName))
+				setfenv(f, envFor(w, m))
+				d.module = f()
+			end
+			return assert(d and d.module, "require " .. tostring(m))
 		end,
 		Instance = {
 			new = function(class)
@@ -2078,8 +2096,12 @@ local function run(w, name: string, src: string)
 		},
 		warn = function() end,
 	}, { __index = _G })
+end
+
+-- a script's source run in world w as `name`, its handlers labelled with it
+local function run(w, name: string, src: string)
 	local f = assert(loadstring(src, name))
-	setfenv(f, env)
+	setfenv(f, envFor(w, w.scripts[name]))
 	writer = name
 	f()
 	writer = "-"

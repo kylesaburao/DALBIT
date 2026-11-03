@@ -530,3 +530,22 @@ Across the wrap, from (3.0, 0.2) towards (−3.0, 0.25) with dt 1/60 and speed 1
 | 1.0 | 3.0 | 6.283185307 | 0.058726646 | 3.523598776 | accelerating |
 | 0.01 | 1.0 | 6.283185307 | 0.010000000 | 0.600000000 | lands exactly (`|step| ≥ |err|`) |
 | −0.5 | 0 | 4.712388980 (tilt) | −0.008726646 | −0.523598776 | accel-limited, negative |
+
+## Item 13: the heads through the show core (brief 41 item 13)
+
+- **The flag.** `Kit.ClubLife.Show.Heads`, read once when RaveRig starts. Off, the heads run today's code. On,
+  RaveRig's cones part (`studio/club/client/RaveRigCones.luau`) builds the show core for the heads.
+- **RaveShow** (`studio/club/client/RaveShow.luau`) is RaveRig's EclipseShow adapter. On each frame outside a special
+  moment and its ease, it fills the heads' aims, levels and speed share on the bus from the core's BASELINE. The
+  BASELINE light is the levels and white RaveRig has just put on the bus. At start, every Show/TrackData track's show
+  compiles, one a frame, off the frame handler. The pars, the shaft, the cone opening, the lasers, the halo, the
+  flashes, the DJ front light, the rave's levels and the handshake with ClubRig stay RaveRig's.
+- **RaveHeadCues** (`studio/club/client/RaveHeadCues.luau`) is the heads' own State, run on the logged track's cue
+  list (`RaveShow.cuesOf`). It gives the heads their sections, levels and moments. A track with no list keeps the
+  Kit cue map, and so does every other fixture.
+- **The fallback rule.** RaveRig keeps its own cone maths for any frame where the core returns a reason, or where the
+  club set has no track. It warns once per reason and track.
+- **Moments stay today's.** A special moment and its ease (its aim, speed, acceleration and blend) are still
+  RaveRig's own. The core's intents take over again once the ease ends.
+- **The shadow run** (`EclipseShadow.client.luau`) stands down while the flag is on: the heads then run on the core
+  itself.
