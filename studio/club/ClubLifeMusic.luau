@@ -7,8 +7,9 @@
 --       -- Building swap, and where its track is: key, pos (seconds into it: Transport.at, GetServerTimeNow() -
 --       -- TrackStart, or PausedAt while paused), now (the server time), paused, length (0 until loaded), start
 --       -- (TrackStart) and nextStart (NextStart); nil without a track
---   ClubLifeMusic.cuesOf(key) -> { Cue }     -- a track's cues (Kit.ClubLife.Cues, parsed once per key; an unknown or
---                                            -- empty map has none)
+--   ClubLifeMusic.cuesOf(key) -> { Cue }     -- a track's cues (its published map, <CueMapAttribute><key> on
+--                                            -- ReplicatedStorage.ClubLife: its hand map, else its analysis's cues;
+--                                            -- parsed once per key; an unknown or empty map has none)
 --   ClubLifeMusic.beatOf(key) -> number?     -- a track's beat period for B2B: its published tempo (the BPM attribute
 --       -- <TempoAttribute><key> on ReplicatedStorage.ClubLife) when there is one, else nil (B2B takes it from the cue
 --       -- map, or NominalBpm)
@@ -95,9 +96,15 @@ function ClubLifeMusic.playing(): Playing?
 	}
 end
 
+-- the track's published cue map (<CueMapAttribute><key> on ReplicatedStorage.ClubLife, ClubLifeSetup's), or nil
+local function publishedMap(key: string): string?
+	local map = S.config:GetAttribute(C.CueMapAttribute .. key)
+	return if type(map) == "string" then map else nil
+end
+
 function ClubLifeMusic.cuesOf(key: string): D.Cues
 	if S.cues[key] == nil then
-		S.cues[key] = (ClubCues.parse(C.Cues[key]))
+		S.cues[key] = (ClubCues.parse(publishedMap(key)))
 	end
 	return S.cues[key]
 end
@@ -125,7 +132,7 @@ local function djBeat(): (number?, number?, number, boolean)
 		bpm = C.Tempo[key]
 	end
 	if S.djDownbeats[key] == nil then
-		S.djDownbeats[key] = DanceTempo.downbeat(C.Cues[key])
+		S.djDownbeats[key] = DanceTempo.downbeat(publishedMap(key))
 	end
 	return bpm, p.pos, S.djDownbeats[key], DanceTempo.hyped(S.eventOn, key)
 end
