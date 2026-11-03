@@ -418,10 +418,10 @@ def gallery_rooms(L):
 
 
 def moved_rooms(L):
-    """The rooms gallery_rooms couldn't hold beside their own gallery, each beside another (in reverse key order), a
-    note naming the move; one that fits nowhere is left out with a note."""
+    """The rooms gallery_rooms couldn't hold beside their own gallery, each beside another (in reverse key order, the
+    arrival spur D first), a note naming the move; one that fits nowhere is left out with a note."""
     for key, row in L.room_moves:
-        if not any(_place_room(L, key, k, row) for k in reversed(list(ROOMS)) if k != key):
+        if not any(_place_room(L, key, k, row) for k in reversed(list(L.gallery)) if k != key):
             L.notes.append(f"room {row[0]}: no place beside any gallery short of its tower; left out")
 
 
