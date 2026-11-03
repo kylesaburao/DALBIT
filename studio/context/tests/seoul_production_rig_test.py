@@ -5,9 +5,10 @@ the lit key (Tower white): one own part per archive member and one Meta per memb
 four Tower white corner strips per column and one under every ring piece (split round a mount hung
 across it, LIT_CLEAR each side), neighbouring bands
 sharing their inner corners and Segments pieces per ring, chunks at or under CHUNK_MAX and splitting under a small
-limit, the flags, a tilted member's ends and the base stiffeners' tall faces. Parts are read back through
-RowWriter.part and corners. Prints a FAIL line per failed check and one DONE line (with the truss's lowest chord z),
-and exits nonzero on a failure.
+limit, the flags, a tilted member's ends and the base stiffeners' tall faces, and the clearance envelopes (every
+footing, column, collecting beam and truss part inside one of its member's envelopes, each envelope's faces reached).
+Parts are read back through RowWriter.part and corners. Prints a FAIL line per failed check and one DONE line (with
+the truss's lowest chord z), and exits nonzero on a failure.
 Run from the repo root: python3 studio/context/tests/seoul_production_rig_test.py
 """
 import math
@@ -288,6 +289,49 @@ def check_split():
 SPLIT_MAX = 100  # under one mock column pair's parts, over one column's
 
 
+def faces_touched(e, corners):
+    """How many of the envelope's six faces some corner reaches within TOL."""
+    t = math.radians(e["Yaw"])
+    local = []
+    for q in corners:
+        dx, dy = q[0] - e["C"][0], q[1] - e["C"][1]
+        local.append((dx * math.cos(t) + dy * math.sin(t), -dx * math.sin(t) + dy * math.cos(t), q[2] - e["C"][2]))
+    return sum(1 for i in range(3) for sgn in (-1, 1) if any(abs(sgn * p[i] - e["S"][i] / 2) <= TOL for p in local))
+
+
+def check_envelopes(rs, tables, tag):
+    """Every part written for a footing, column, collecting beam or truss member lies inside one of its member's
+    envelopes, and every envelope's six faces are reached by its parts (no margin past the detail's)."""
+    r = tables["Rig"]
+    boxes = rig.envelopes(r)
+    roles = [e["Role"] for e in boxes]
+    want = {rig.ENVELOPE_FOOTING: len(r["Footings"]), rig.ENVELOPE_COLUMN: len(r["Columns"]),
+            rig.ENVELOPE_COLUMN_FOOT: len(r["Columns"]), rig.ENVELOPE_BEAM: len(r["Beams"]),
+            rig.ENVELOPE_TRUSS: len(r["Trusses"])}
+    check(tag + " an envelope per footing, column, foot, beam and truss",
+          all(roles.count(k) == n for k, n in want.items()) and len(roles) == sum(want.values()), repr(roles))
+    members = rig.member_envelopes(r, boxes)
+    inside, outside, reached = 0, [], {id(e): [] for e in boxes}
+    for i in range(1, rs.count() + 1):
+        mine = members.get(rs.source(i))
+        if mine is None:
+            continue
+        corners = rs.corners(i)
+        home = [e for e in mine if all(rig.envelope_contains(e, q, TOL) for q in corners)]
+        if len(home) == 0:
+            outside.append("%s part %d" % (rs.source(i), i))
+        else:
+            inside += 1
+            for e in home:
+                reached[id(e)] += corners
+    check(tag + " every rig part inside its member's envelope", len(outside) == 0 and inside > 0,
+          "%d inside, outside: %s" % (inside, ", ".join(outside[:5])))
+    loose = ["%s %s %d" % (e["Role"], e["Id"], faces_touched(e, reached[id(e)])) for e in boxes
+             if faces_touched(e, reached[id(e)]) != 6]
+    check(tag + " every envelope's faces reached by its parts", len(loose) == 0, ", ".join(loose[:5]))
+    check(tag + " envelopes leave the Rig table as it was", tables["Rig"] == mock_rig())
+
+
 def main():
     rs, tables, report = run(lit=True)
     check_members(rs, tables, report, "lit")
@@ -299,9 +343,11 @@ def main():
     check_bands_meet(rs, tables, report)
     check_split()
     check_underside_breaks()
+    check_envelopes(rs, tables, "lit")
     rs0, tables0, report0 = run(lit=False)
     check_members(rs0, tables0, report0, "unlit")
     dark_count, _ = check_chunks_and_flags(rs0, report0, "unlit")
+    check_envelopes(rs0, tables0, "unlit")
     check("no lit strips without the lit key", dark_count == 0, str(dark_count))
     chords = tables["Rig"]["Trusses"][0]["Chords"]
     want = min(min(c["A"][2], c["B"][2]) for c in chords)
