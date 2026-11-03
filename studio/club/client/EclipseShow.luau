@@ -36,7 +36,7 @@
 --     track's set (setOf), so the core's scene rule picks each phrase's scene; a track on the interim analysis plays
 --     BASELINE alone (I08: its energy is not measured), BASELINE's scan over the pit from Kit.Detail
 --     (HEAD_SCAN_PERIOD, HEAD_SCAN_RATIO, HEAD_SPREAD_MIN, HEAD_SPEED_MIN, MOTION_SMOOTH, HEAD_VIP_PERIOD) and
---     Kit.ClubLife.Show (AlternateDuty, AlternateBlend, LimitSpread), its speed share scaled by
+--     Kit.ClubLife.Show (AlternateDuty, AlternateBlend, LimitSpread, Throw as its reach), its speed share scaled by
 --     1 / Kit.ClubLife.Rave.Cones.MomentSpeed (BaselineScan.speedScale), each VIP-tagged head alternating with its
 --     ledge zone (EclipseManifest.vipZoneId), ORBIT and HAMMER's own parameters over the pit from Kit.ClubLife.Show
 --     (HAMMER's mirror plane the pit's middle line along its length, its normal the shorter half extent's axis, the
@@ -439,6 +439,9 @@ function EclipseShow.baselineScan(kit: KitInput, manifest: ManifestT): ShowTypes
 		limitSpread = show.LimitSpread,
 		-- the manifest's caps are the moments' (MomentSpeed times ClubRig's own): BASELINE's share is of ClubRig's
 		speedScale = 1 / kit.ClubLife.Rave.Cones.MomentSpeed,
+		-- the farthest beam the heads draw (Show.Throw, their Range): a target beyond it slides in along the floor, as
+		-- ClubRig's HeadRange floor approach does
+		reach = show.Throw,
 	}
 end
 
