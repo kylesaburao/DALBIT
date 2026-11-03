@@ -17,7 +17,7 @@ encoded rows, read back through seoul_rows.reader) and the fit-out's Parts spans
 - each PlateOpenings rect a kerb's width (GALLERY_GAP) clear of every podium gallery's outline, but the declared
   PODIUM_CROSSINGS (seoul_below_base), printed with their reason; and each head s4 owns inside its podium gallery's
   outline;
-- the TruckRamp at least the district's SETBACK off NEEDLE's foundation.
+- every plate opening and the dock hall at least the district's SETBACK off every tower's footprint (ctx.footprints()).
 """
 import collections
 import math
@@ -37,11 +37,12 @@ SHOW = 6               # why: offending items a FAIL line names
 TOL = 1e-3             # why: rows round to 3 decimals in SeoulPlan
 ROLE_PODIUM = "podium_gallery"                       # the archive's podium galleries (s4's)
 NEEDLE_FOUNDATION = "skyscrapers.tower_foundation.001"   # NEEDLE's raft (tower A), the archive's id
+FP_NAME, FP_PART, FP_POINTS, FP_TOWER = "name", "part", "points", "tower"   # ctx.footprints() fields (the core's)
 DISTRICT_SETBACK = "SETBACK"                         # district_plan.py's plaza setback name
 OWNER_S4 = "s4"
 # the Below table's keys these checks read
 LEVELS, LOWEST, HEADS, LIFTS, PLATE = "Levels", "Lowest", "Heads", "Lifts", "PlateOpenings"
-RISERS, PIT = "Risers", "Pit"
+RISERS, PIT, DOCK = "Risers", "Pit", "Dock"
 ROOF_TOP, CORRIDOR_SLAB, ZONES = "RoofTop", "CorridorSlab", "Zones"
 STRUCTURE, STRUCTURE_RECTS = "Structure", ("Footing", "Lintels", "Columns")   # the Structure records with a rect
 _P = {c: i for i, c in enumerate(seoul_rows.FIELDS[seoul_rows.KEY_PARTS])}
@@ -234,19 +235,55 @@ def check_galleries(ctx, T):
     return out
 
 
+def _seg_dist(p, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    L2 = dx * dx + dy * dy
+    k = 0.0 if L2 == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2))
+    return math.hypot(p[0] - a[0] - k * dx, p[1] - a[1] - k * dy)
+
+
+def _in_poly(poly, p):
+    """Whether p lies inside a simple polygon (either winding, convex or not), by the crossings of a ray to +x."""
+    inside = False
+    for a, b in zip(poly, poly[1:] + poly[:1]):
+        if (a[1] > p[1]) != (b[1] > p[1]) and p[0] < a[0] + (p[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1]):
+            inside = not inside
+    return inside
+
+
+def _poly_gap(P, Q):
+    """The plan gap between two simple polygons (0 when one's vertex lies inside the other)."""
+    if any(_in_poly(Q, p) for p in P) or any(_in_poly(P, q) for q in Q):
+        return 0.0
+    return min(min(_seg_dist(p, a, b) for p in P for a, b in zip(Q, Q[1:] + Q[:1])),
+               min(_seg_dist(q, a, b) for q in Q for a, b in zip(P, P[1:] + P[:1])))
+
+
+def _rect_pts(r):
+    return [(r["x0"], r["y0"]), (r["x1"], r["y0"]), (r["x1"], r["y1"]), (r["x0"], r["y1"])]
+
+
 def check_setback(ctx, T):
-    """The TruckRamp's head rect at least the district's SETBACK off NEEDLE's foundation (the archive's raft)."""
+    """Every plate opening of mine and the dock hall at least the district's SETBACK off every tower's footprint
+    (ctx.footprints(), the towers' ground polygons; NEEDLE's foundation, the archive's raft, when the core has none)."""
     setback = ctx.district()[DISTRICT_SETBACK]
-    ramp = [p for p in T.get(PLATE, []) if p["name"] == RAMP_HEAD]
-    if not ramp:
-        return (False, f"no {RAMP_HEAD} plate opening to hold off NEEDLE")
-    r = ramp[0]
-    fx0, fy0, fx1, fy1 = ctx.bounds(ctx.objects[NEEDLE_FOUNDATION])
-    dx = max(fx0 - r["x1"], r["x0"] - fx1, 0.0)
-    dy = max(fy0 - r["y1"], r["y0"] - fy1, 0.0)
-    gap = math.hypot(dx, dy)
-    return (gap >= setback - TOL, f"{RAMP_HEAD} {gap:.1f} off NEEDLE's foundation (the district's SETBACK "
-            f"{setback:g})")
+    if hasattr(ctx, "footprints"):
+        towers = [(f[FP_NAME], [tuple(q) for q in f[FP_POINTS]]) for f in ctx.footprints()
+                  if f.get(FP_PART, FP_TOWER) == FP_TOWER]
+    else:
+        fx0, fy0, fx1, fy1 = ctx.bounds(ctx.objects[NEEDLE_FOUNDATION])
+        towers = [(NEEDLE_FOUNDATION, _rect_pts(dict(x0=fx0, y0=fy0, x1=fx1, y1=fy1)))]
+    mine = [(p["name"], _rect_pts(p)) for p in T.get(PLATE, [])]
+    dock = T.get(DOCK)
+    if dock is not None:
+        mine.append((dock["hall"]["name"], _box_poly(dock["hall"])))
+    if not any(n == RAMP_HEAD for n, _ in mine):
+        return (False, f"no {RAMP_HEAD} plate opening to hold off the towers")
+    gaps = sorted((min(_poly_gap(pl, q) for _, q in towers), n) for n, pl in mine)
+    close = [f"{n} {g:.1f}" for g, n in gaps if g < setback - TOL]
+    return (not close, f"{len(mine)} plate openings and the dock hall at least the district's SETBACK {setback:g} off "
+            f"the {len(towers)} towers' footprints (the nearest {gaps[0][1]} {gaps[0][0]:.1f})"
+            + (f": {close}" if close else ""))
 
 
 def fit_checks(ctx, T, spans, kit, ramp_top):
