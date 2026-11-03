@@ -20,13 +20,19 @@ The values (district(ctx, profile)):
                 the Bamboo Prism (context tower BAMBOO_PRISM) and GUST's foundation (GUST_FOUNDATION_ID), midway between
                 the prism's slot plus the setback and the half width and the foundation's west edge less the same; to
                 the foundation's south edge less the setback, the half width and the sidewalk (the north sidewalk's back
-                stands the setback off it); east to the yard's centre x; north to the yard. A dead end at the yard
-    Yard        {x0, y0, x1, y1}: the loading yard (answer 47) east of the drum: YARD_DRUM_GAP east of the drum's east
-                face, YARD_NEEDLE_CLEAR south of NEEDLE's foundation (NEEDLE_FOUNDATION_ID), YARD_SIZE
+                stands the setback off it); east to the truck ramp's axis; north on that axis to the ramp's head, a dead
+                end with no kerb across it: the roadway runs on into s5's ramp, so a truck drives straight down it (s5's
+                option a). The ramp is the plate opening named RAMP_OPENING among the sections' plate openings
+                (ctx.plate_openings(), seoul_below's): its axis is the opening's middle x, its head the opening's
+                south edge (where the plate stops and the ramp begins). Until s5's section is on this branch the ramp is
+                S5_RAMP_FALLBACK, s5's figures, and a check holds the leg to the ramp's axis once s5's ramp is present
+    Yard        {x0, y0, x1, y1}: the loading yard (answer 47) on the service road's east side, YARD_SIZE, from the east
+                sidewalk's back to the east, its north edge on the ramp's head; the east sidewalk stops at its south
+                edge (the district's), so the yard's whole frontage is a driveway off the road
     PlateCuts   [{x0, y0, x1, y1}]: the ground plate's cut under the stadium: the drum's bounding square about the root
                 (the site paves between the cut and the drum)
-Coordinates on whole studs (WHOLE): the centre line's x and the yard rounded, the service road's south y rounded down
-(further from the foundation).
+The south leg's x is rounded to a whole stud and the east leg's y rounded down (further from the foundation); the
+ramp's figures are s5's as they come.
 """
 import math
 import runpy
@@ -41,11 +47,14 @@ ENTRY_PLAZA_DEPTH = 45        # from the boulevard's paving end to the drum's we
 BAMBOO_PRISM = "ESE-mid"      # context_plan TOWERS: the service road passes east of its slot
 GUST_FOUNDATION_ID = "skyscrapers.tower_foundation.002"     # tower B: the service road passes west and south of it
 NEEDLE_FOUNDATION_ID = "skyscrapers.tower_foundation.001"   # tower A: the yard stands south of it
+RAMP_OPENING = "TruckRamp"    # seoul_below's plate opening for its truck ramp
+# s5's ramp opening (seoul-s5 11da9e8e, plate_openings' "TruckRamp": the ramp 24 wide on axis x 2010, its head at the
+# opening's south edge, y -489.6) until seoul_below.py is on this branch; check_ramp compares the leg with the real
+# opening once it is.
+S5_RAMP_FALLBACK = dict(x0=1998.0, y0=-489.6, x1=2022.0, y1=-297.6, name=RAMP_OPENING)
 STADIUM_RADIUS = "stadium_outer_radius"                     # scene.json constants: the drum's outer radius, metres
 FOOTING_ROLE = "portal_footing"                             # the rig's footings at grade
-YARD_SIZE = (100, 90)         # the loading yard along plan x and y (a truck's turn and the ramp's head, s5's)
-YARD_DRUM_GAP = 50            # from the drum's east face to the yard's west edge
-YARD_NEEDLE_CLEAR = 40        # from NEEDLE's foundation to the yard's north edge
+YARD_SIZE = (100, 90)         # the loading yard along plan x and y (a truck's turn beside the ramp's head)
 PROFILE_KEYS = ("setback", "half", "sidewalk")
 APPROVED_EXTENSION = 440      # answer 39 item 5's "about 440 studs east from Saebyeok-gil": reproduced by a check, not
 APPROVED_TOLERANCE = 2        # an input
@@ -68,21 +77,31 @@ def boulevard(ctx):
     return dict(y=ctx.root.y, endX=ctx.root.x - drum_radius(ctx) - ENTRY_PLAZA_DEPTH)
 
 
-def yard(ctx):
-    needle = ctx.bounds(ctx.objects[NEEDLE_FOUNDATION_ID])
-    x0 = whole(ctx.root.x + drum_radius(ctx) + YARD_DRUM_GAP)
-    y1 = whole(needle[1] - YARD_NEEDLE_CLEAR)
-    return dict(x0=x0, y0=y1 - YARD_SIZE[1], x1=x0 + YARD_SIZE[0], y1=y1)
+def ramp(ctx):
+    """(the truck ramp's plate opening, whether it is s5's own): seoul_below's, else S5_RAMP_FALLBACK."""
+    found = [o for o in ctx.plate_openings() if o.get("name") == RAMP_OPENING]
+    return (found[0], True) if found else (dict(S5_RAMP_FALLBACK), False)
 
 
-def service_road(ctx, profile, bv, yd):
+def ramp_axis(opening):
+    """The ramp's axis x and its head's y (the opening's middle x and south edge)."""
+    return (opening["x0"] + opening["x1"]) / 2, opening["y0"]
+
+
+def yard(profile, opening):
+    x, head = ramp_axis(opening)
+    x0 = x + profile["half"] + profile["sidewalk"]
+    return dict(x0=x0, y0=head - YARD_SIZE[1], x1=x0 + YARD_SIZE[0], y1=head)
+
+
+def service_road(ctx, profile, bv, opening):
     setback, half, sw = (profile[k] for k in PROFILE_KEYS)
     prism = tower_slot(BAMBOO_PRISM)
     gust = ctx.bounds(ctx.objects[GUST_FOUNDATION_ID])
     x = whole(((prism[2] + setback + half) + (gust[0] - setback - half)) / 2)
     y = float(math.floor(gust[1] - setback - half - sw))
-    xy = whole((yd["x0"] + yd["x1"]) / 2)
-    legs = [dict(x=x, y=bv["y"]), dict(x=x, y=y), dict(x=xy, y=y), dict(x=xy, y=yd["y0"])]
+    xr, head = ramp_axis(opening)
+    legs = [dict(x=x, y=bv["y"]), dict(x=x, y=y), dict(x=xr, y=y), dict(x=xr, y=head)]
     return dict(legs=legs, half=half, sidewalk=sw)
 
 
@@ -96,8 +115,9 @@ def district(ctx, profile):
     missing = [k for k in PROFILE_KEYS if k not in profile]
     if missing:
         raise KeyError(f"seoul_site: the district profile lacks {missing}")
-    bv, yd = boulevard(ctx), yard(ctx)
-    return dict(Boulevard=bv, ServiceRoad=service_road(ctx, profile, bv, yd), Yard=yd, PlateCuts=plate_cuts(ctx))
+    bv, (opening, _) = boulevard(ctx), ramp(ctx)
+    return dict(Boulevard=bv, ServiceRoad=service_road(ctx, profile, bv, opening), Yard=yard(profile, opening),
+                PlateCuts=plate_cuts(ctx))
 # ==================================================================================== end of the district-facing block
 
 
@@ -152,9 +172,38 @@ def check_yard(ctx, v):
     out.append((bool(feet) and min(rect_dist(yd, p) for p in feet) > 0,
                 f"the rig's footings ({FOOTING_ROLE}) {min(rect_dist(yd, p) for p in feet):.1f} off the yard"))
     needle = ctx.bounds(ctx.objects[NEEDLE_FOUNDATION_ID])
-    out.append((needle[1] - yd[3] >= YARD_NEEDLE_CLEAR,
-                f"NEEDLE's foundation {needle[1] - yd[3]:.1f} north of the yard (at least {YARD_NEEDLE_CLEAR})"))
+    gap = rect_gap(yd, needle)
+    out.append((gap > 0, f"NEEDLE's foundation {gap:.1f} off the yard"))
+    D = ctx.district()
+    plate = D["grow"](D["g_district_bounds"](), D["G"]["reach"])
+    inside = plate[0] <= yd[0] and plate[1] <= yd[1] and yd[2] <= plate[2] and yd[3] <= plate[3]
+    out.append((inside, f"the yard on the ground plate, {plate[2] - yd[2]:.1f} in from its east edge (x {plate[2]:.0f})"))
+    opening, _ = ramp(ctx)
+    out.append((not D["overlaps"](yd, as_rect(opening)), f"the yard beside the ramp's opening {as_rect(opening)}, "
+                "not over it"))
     return out
+
+
+def rect_gap(a, b):
+    return math.hypot(max(b[0] - a[2], 0, a[0] - b[2]), max(b[1] - a[3], 0, a[1] - b[3]))
+
+
+def check_ramp(ctx, v):
+    """The last leg runs on the truck ramp's axis to its head, once s5's ramp is present."""
+    opening, own = ramp(ctx)
+    x, head = ramp_axis(opening)
+    road = v["ServiceRoad"]
+    end = road["legs"][-1]
+    wide = opening["x1"] - opening["x0"]
+    out = [(2 * road["half"] <= wide and opening["x0"] <= end["x"] - road["half"]
+            and end["x"] + road["half"] <= opening["x1"],
+            f"the carriageway {2 * road['half']:g} runs inside the ramp's {wide:g}")]
+    if not own:
+        return out + [(True, f"s5's {RAMP_OPENING} isn't on this branch yet: the last leg runs on its figures "
+                             f"(S5_RAMP_FALLBACK: axis x {x:g}, head y {head:g})")]
+    on = abs(end["x"] - x) < 1e-6 and abs(end["y"] - head) < 1e-6
+    return out + [(on, f"the last leg ends at ({end['x']:g}, {end['y']:g}) on s5's {RAMP_OPENING} axis x {x:g} at "
+                       f"its head y {head:g}")]
 
 
 def check_district(ctx, v):
@@ -175,9 +224,9 @@ def check_district(ctx, v):
                 f"the extension reaches {reach:.0f} east of Saebyeok-gil's centre line (x {saebyeok}; approved about "
                 f"{APPROVED_EXTENSION})"))
     keep = list(D["roadways"]().values()) + list(D["site_walk_rects"]())
-    cut = [as_rect(c) for c in v["PlateCuts"]]
+    cut = [as_rect(c) for c in v["PlateCuts"] + ctx.plate_openings()]
     hit = [r for r in keep for c in cut if D["overlaps"](r, c)]
-    out.append((not hit, f"the plate cut {cut} leaves every roadway and site walk on the plate"
+    out.append((not hit, f"the plate's cut and openings {cut} leave every roadway and site walk on the plate"
                 + ("" if not hit else f": {hit[:3]}")))
     return out
 
@@ -185,4 +234,4 @@ def check_district(ctx, v):
 def checks(ctx, tables):
     v = tables[DISTRICT_KEY]
     profile = ctx.district()["SITE_PROFILE"]
-    return check_road(ctx, v, profile) + check_yard(ctx, v) + check_district(ctx, v)
+    return check_road(ctx, v, profile) + check_ramp(ctx, v) + check_yard(ctx, v) + check_district(ctx, v)
