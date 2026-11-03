@@ -7,13 +7,21 @@ API
     rows(rs, tables) -> report
         rs is a seoul_rows.RowWriter; tables the Production section's tables (reads "Rig" and "Finish"). Adds the model
         Frame (stream default, under the section's model) holding Atomic chunk models of at most CHUNK_MAX parts each,
-        and every part of the rig's structure. Returns a dict:
+        and every part of the rig's structure but the rings' underside lines (underside_rows). Returns a dict:
             members   archive id -> the Parts index of that member's own part (rings excluded)
             rings     ring id -> its band pieces' Parts indices, in order round the ring (Segments of them)
             pieces    ring id -> its band pieces' centre-line ends [(a, b)], a and b plan points (x, y, z)
-            chunks    [(Models index, name, parts)]
+            chunks    [(Models index, name, parts)] (underside_rows appends its own)
+            frame     the Frame model's Models index
             lowestChordZ, lowestChordUnder: the lowest truss chord's centre-line z and its underside z
     ring_pieces(ring) -> [(a, b)]: a ring's band pieces' centre-line ends, the shared corners of its polygon.
+    underside_rows(rs, tables, report, clear) -> [Parts indices]
+        The rings' Tower white underside lines (when the Finish table has the lit key; none otherwise), written after
+        whatever hangs from the rings: each piece's line is broken round every part in clear (a list of part corner
+        lists, seoul_rows.corners) that comes within LIT_CLEAR of it, leaving LIT_CLEAR each side, and a run shorter
+        than LIT_MIN_RUN is left out. Its parts go in chunk CHUNK_RING_LINES under report's Frame, and report's chunks
+        gain that chunk.
+    underside_segments(ring, pieces, k, clear) -> (yaw, [(centre, length)]): piece k's underside line runs.
     collar_reach(ring) -> how far a ring's joint collar reaches along a band piece from the piece's corner (the part a
         strip on the band's face stops short of).
 
@@ -31,8 +39,8 @@ What it builds (house detail per answer 22; every size is a named constant below
   corners of a regular polygon on the ring's mid radius, each band stopping short of the corners so neighbours' inner
   edges meet there without overlapping; a collar sleeve at every corner that encloses the joint; for a section at
   least RING_CHORD_MIN_DEPTH deep, round chords along the lower inner and outer edges, running between the inner and
-  outer polygons' shared corners; and a Tower white strip along each piece's underside when the Finish table has the
-  lit key.
+  outer polygons' shared corners; and (underside_rows) a Tower white line along each piece's underside, broken round
+  the mounts hung there, when the Finish table has the lit key.
 Every part carries its member's Meta (archive id, group, role, placement Frame). Steel and concrete are flagged "s";
 the Tower white strips (architecture, always lit by their Neon finish) "d" and "n"; nothing else.
 
@@ -144,6 +152,8 @@ SPLICE_BOLT_UP = 0.25        # bolt offset up and down, a fraction of the band's
 CAP_OVERHANG = 0.6
 CAP_T = 0.8
 LIT_W = 0.3                  # the Tower white strips' square section (column corners, ring undersides)
+LIT_CLEAR = 0.2              # the clear gap each side between a ring's underside line and a mount hung across it
+LIT_MIN_RUN = 0.6            # an underside line run shorter than this between two mounts is left out
 
 FLANGE_OUT = 0.6             # collecting beams: flange plates' reach past each side face, and thickness
 FLANGE_T = 0.5
@@ -175,6 +185,7 @@ CHUNK_HANGERS = "Hangers"
 CHUNK_RINGS = "Rings"
 CHUNK_CROSS = "CrossMembers"
 CHUNK_PA = "PaSteel"
+CHUNK_RING_LINES = "RingLines"
 CHUNK_SEP = "_"
 
 FLAGS_STEEL = sr.FLAG_STRUCTURAL
@@ -388,18 +399,15 @@ def collar_reach(ring):
     return _collar_length(w, n) / 2 * math.cos(half) + (w / 2 + RING_COLLAR_T) * math.sin(half)
 
 
-def ring_piece_parts(ring, pieces, k, fin, lit):
-    """Ring piece k: its band first, then its collar at its start corner, its edge chords and its Tower white
-    underside strip."""
+def ring_piece_parts(ring, pieces, k, fin):
+    """Ring piece k: its band first, then its collar at its start corner and its edge chords."""
     rid, centre, ri, ro, z0, z1, n = _ring(ring)
     w, d = ro - ri, z1 - z0
     a, b = pieces[k]
-    yaw, _, length, _, _, _ = _axes(a, b)
     collar = _collar_length(w, n)
     # the band's side faces leave the collar's axis at pi / n: the collar's wall must still clear them at its ends
     if collar / 2 * math.sin(math.pi / n) >= RING_COLLAR_T:
         raise ValueError("seoul_production_rig: ring %s's %d pieces are too few for its collar" % (rid, n))
-    zm = (z0 + z1) / 2
     # the band stops short of each corner so its inner edge meets the next band's there and the two never overlap in
     # one plane; the collar closes the gap on the outer edge
     _, _, _, along, _, _ = _axes(a, b)
@@ -414,10 +422,38 @@ def ring_piece_parts(ring, pieces, k, fin, lit):
             poly = _polygon(centre, r, z0, n)
             out.append(_member_spec(poly[k], poly[(k + 1) % n], RING_CHORD_D, RING_CHORD_D, finish=fin,
                                     shape=sr.SHAPE_CYL))
-    if lit is not None:
-        out.append(_spec(sr.SHAPE_BOX, (a[0] / 2 + b[0] / 2, a[1] / 2 + b[1] / 2, zm - d / 2),
-                         (length - LIT_W * math.tan(math.pi / n), LIT_W, LIT_W), yaw, finish=lit, flags=FLAGS_LIT))
     return out
+
+
+def _blocked(corners, mid, along, across, half):
+    """The (lo, hi) stretch along a piece's underside line (from its mid) that a part with these corners keeps clear,
+    LIT_CLEAR each side of its reach; None when the part stays LIT_CLEAR clear of the line's section or its length."""
+    reach = LIT_W / 2 + LIT_CLEAR
+    rel = [(p[0] - mid[0], p[1] - mid[1], p[2] - mid[2]) for p in corners]
+    cs = [q[0] * across[0] + q[1] * across[1] for q in rel]
+    zs = [q[2] for q in rel]
+    ts = [q[0] * along[0] + q[1] * along[1] for q in rel]
+    if max(cs) <= -reach or min(cs) >= reach or max(zs) <= -reach or min(zs) >= reach:
+        return None
+    if max(ts) <= -half - LIT_CLEAR or min(ts) >= half + LIT_CLEAR:
+        return None
+    return min(ts) - LIT_CLEAR, max(ts) + LIT_CLEAR
+
+
+def underside_segments(ring, pieces, k, clear):
+    """Piece k's underside line: (its yaw, [(centre, length)] the runs left between the parts in clear)."""
+    _, _, _, _, z0, _, n = _ring(ring)
+    a, b = pieces[k]
+    yaw, _, length, along, across, _ = _axes(a, b)
+    mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z0)
+    half = (length - LIT_W * math.tan(math.pi / n)) / 2
+    cuts = sorted(c for c in (_blocked(corners, mid, along, across, half) for corners in clear) if c is not None)
+    runs, start = [], -half
+    for lo, hi in cuts + [(half, half)]:
+        if lo - start >= LIT_MIN_RUN:
+            runs.append((start, min(lo, half)))
+        start = max(start, hi)
+    return yaw, [(_add(mid, along, (lo + hi) / 2), hi - lo) for lo, hi in runs if hi - lo >= LIT_MIN_RUN]
 
 
 # ---------------------------------------------------------------------------------------------------- writing
@@ -494,7 +530,7 @@ def _trusses(chunks, trusses, fin, members):
     return low
 
 
-def _rings(chunks, rings, finish, lit, report):
+def _rings(chunks, rings, finish, report):
     """Every ring in its own archive material's finish."""
     for ring in rings:
         rid = _ring(ring)[0]
@@ -504,7 +540,7 @@ def _rings(chunks, rings, finish, lit, report):
         pieces = ring_pieces(ring)
         report["pieces"][rid] = pieces
         fin = finish[material]
-        report["rings"][rid] = [chunks.write(CHUNK_RINGS, rid, ring_piece_parts(ring, pieces, k, fin, lit))[0]
+        report["rings"][rid] = [chunks.write(CHUNK_RINGS, rid, ring_piece_parts(ring, pieces, k, fin))[0]
                                 for k in range(len(pieces))]
 
 
@@ -529,11 +565,40 @@ def rows(rs, tables):
         members[beam[0]] = chunks.write(CHUNK_BEAMS, beam[0], beam_parts(beam, structural))[0]
     low = _trusses(chunks, rig[RIG_TRUSSES], structural, members)
     _plain(chunks, CHUNK_HANGERS, [_beam(r) for r in rig[RIG_HANGERS]], light, members)
-    _rings(chunks, rig[RIG_RINGS], finish, lit, report)
+    _rings(chunks, rig[RIG_RINGS], finish, report)
     _plain(chunks, CHUNK_CROSS, [_beam(r) for r in rig[RIG_CROSS]], structural, members)
     hangs = [_pa(r) for r in rig[RIG_PA]]
     _plain(chunks, CHUNK_PA, [carrier for carrier, _ in hangs], structural, members)
     _plain(chunks, CHUNK_PA, [hanger for _, hanger in hangs], light, members)
     report["chunks"] = [(m, name, rs.parts_in(m)) for m, name in chunks.listed]
+    report["frame"] = frame
     report["lowestChordZ"], report["lowestChordUnder"] = (None, None) if low is None else low
     return report
+
+
+def _near_underside(ring, corners):
+    """Whether a part reaches the band of heights round a ring's underside where it could meet the line."""
+    z0 = _ring(ring)[4]
+    reach = LIT_W / 2 + LIT_CLEAR
+    return min(p[2] for p in corners) < z0 + reach and max(p[2] for p in corners) > z0 - reach
+
+
+def underside_rows(rs, tables, report, clear):
+    """Writes the rings' underside lines into rs (module docstring) and returns their Parts indices."""
+    _, lit = _finishes(tables)
+    if lit is None:
+        return []
+    chunks = _Chunks(rs, report["frame"])
+    out = []
+    for ring in tables[RIG][RIG_RINGS]:
+        rid = _ring(ring)[0]
+        near = [c for c in clear if _near_underside(ring, c)]
+        pieces = ring_pieces(ring)
+        for k in range(len(pieces)):
+            yaw, runs = underside_segments(ring, pieces, k, near)
+            specs = [_spec(sr.SHAPE_BOX, c, (length, LIT_W, LIT_W), yaw, finish=lit, flags=FLAGS_LIT)
+                     for c, length in runs]
+            if len(specs) > 0:
+                out += chunks.write(CHUNK_RING_LINES, rid, specs)
+    report["chunks"] += [(m, name, rs.parts_in(m)) for m, name in chunks.listed]
+    return out

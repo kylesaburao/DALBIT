@@ -407,32 +407,70 @@ def _check_strip_parts(prod, t):
 
 
 def _check_tower_white(prod, t):
-    """The Tower white strips: COLUMN_STRIPS on every megacolumn and one under every ring piece."""
+    """The Tower white strips: COLUMN_STRIPS on every megacolumn, and a run under every ring piece (the pieces found by
+    each run's centre angle about the ring's centre)."""
     P = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
     white = FINISH[rig.FINISH_LIT]
     meta = t[sr.KEY_META]
     by_source = {}
     for row in t[sr.KEY_PARTS]:
         if row[P["finish"]] == white and row[P["meta"]] > 0:
-            source = meta[row[P["meta"]] - 1][0]
-            by_source[source] = by_source.get(source, 0) + 1
+            by_source.setdefault(meta[row[P["meta"]] - 1][0], []).append(row)
     rig_table = prod["Rig"]
-    columns = [by_source.get(c["Id"], 0) for c in rig_table["Columns"]]
-    rings = [(by_source.get(r["Id"], 0), r["Segments"]) for r in rig_table["Rings"]]
-    total = sum(by_source.values())
+    columns = [len(by_source.get(c["Id"], [])) for c in rig_table["Columns"]]
+    rings = []
+    for r in rig_table["Rings"]:
+        runs = by_source.get(r["Id"], [])
+        step = 360 / r["Segments"]
+        pieces = {math.floor(((math.degrees(math.atan2(row[P["cy"]] - r["Centre"][1], row[P["cx"]] - r["Centre"][0]))
+                               - rig.RING_PHASE) % 360) / step) for row in runs}
+        rings.append((len(runs), len(pieces), r["Segments"]))
+    total = sum(len(v) for v in by_source.values())
     return [(columns == [COLUMN_STRIPS] * len(columns), "rows: Tower white strips on every megacolumn: %s (expected %d "
              "each)" % (columns, COLUMN_STRIPS)),
-            (all(n == want for n, want in rings), "rows: a Tower white strip under every ring piece: %s"
-             % ", ".join("%d of %d" % r for r in rings)),
-            (total == sum(columns) + sum(n for n, _ in rings), "rows: %d Tower white strips, all on the columns and "
-             "rings" % total)]
+            (all(n == want for _, n, want in rings), "rows: Tower white under every ring piece, broken round its "
+             "mounts: %s" % ", ".join("%d runs under %d of %d pieces" % r for r in rings)),
+            (total == sum(columns) + sum(n for n, _, _ in rings), "rows: %d Tower white strips, all on the columns "
+             "and rings" % total)]
+
+
+def _check_strips_clear(prod, t):
+    """No Tower white or LED strip part touches or overlaps a fixture part (every part under the Rig and Sensors models
+    but the strips)."""
+    P = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
+    _, kids = _subtrees(t[sr.KEY_MODELS])
+    rig_model = prod["Show"]["Rig"]
+    runs = {r["Model"] for r in prod["Show"]["Runs"]}
+    sensors = [m for m in kids.get(0, []) if t[sr.KEY_MODELS][m - 1][0] == fx.SENSORS_MODEL]
+    fixture_models = (_under(kids, rig_model) | {m for s in sensors for m in _under(kids, s)}) - runs
+    white, led = FINISH[rig.FINISH_LIT], FINISH[RW["strips"].FINISH_LED]
+    strips, fixtures = [], []
+    for row in t[sr.KEY_PARTS]:
+        if row[P["model"]] in runs or (row[P["finish"]] == white and row[P["model"]] not in fixture_models):
+            strips.append(row)
+        elif row[P["model"]] in fixture_models:
+            fixtures.append(row)
+    boxes = [(_aabb(sr.corners(row)), row) for row in fixtures]
+    hits = 0
+    for row in strips:
+        box = _aabb(sr.corners(row))
+        near = [c for b, c in boxes if all(b[0][i] <= box[1][i] and box[0][i] <= b[1][i] for i in range(3))]
+        if any(fx.mount_gap(row, {"Kind": fx.MOUNT_BOX, "Corners": sr.corners(c)}) <= 0 for c in near):
+            hits += 1
+    count = (sum(1 for r in strips if r[P["finish"]] == white), sum(1 for r in strips if r[P["finish"]] == led))
+    return [(hits == 0, "rows: no Tower white (%d) or LED strip (%d) part touches or overlaps any of %d fixture parts%s"
+             % (count + (len(fixtures),) + (": %d do" % hits if hits else "",)))]
+
+
+def _aabb(points):
+    return tuple(min(p[i] for p in points) for i in range(3)), tuple(max(p[i] for p in points) for i in range(3))
 
 
 def _check_rows(ctx, prod):
     t = sr.reader(prod).decoded()
     return (_check_parts(ctx, prod, t) + _check_dark(t) + _check_mounts(ctx, prod, t)
             + _check_ring_clearance(prod, t) + _check_strip_runs(prod, t) + _check_strip_parts(prod, t)
-            + _check_tower_white(prod, t))
+            + _check_tower_white(prod, t) + _check_strips_clear(prod, t))
 
 
 def _kit_finishes():

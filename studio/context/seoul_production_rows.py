@@ -10,8 +10,9 @@ API
         fascia s2's inner fascia as seoul_production.fascia(ctx) gives it; runs the LED strip runs [{Id, Ring, Pieces,
         BindingKey}]. On one writer (ctx.rows()) it runs the compounds (seoul_production_compounds), the rig's
         structure (seoul_production_rig), the fixtures (seoul_production_fixtures), handing them the surfaces of the
-        mounts written before them and every Fixtures row but the strips' (STRIP_FAMILY), then the LED strips
-        (seoul_production_strips) last, under the fixtures' Rig.
+        mounts written before them and every Fixtures row but the strips' (STRIP_FAMILY), then the rings' Tower white
+        underside lines (seoul_production_rig.underside_rows), broken round every part the fixtures wrote, then the
+        LED strips (seoul_production_strips) last, under the fixtures' Rig.
         show is {Venue: Names.Venue, Rig: the fixtures' Rig Models index, Runs: [{Model, Run}] each LED strip run's
         Models index and id}.
     mount_surfaces(table, decoded, fascia) -> {mount id: surface}: the surface each built fixture's Mount offers,
@@ -75,10 +76,12 @@ def build(ctx, table, fascia, runs):
     """The module docstring's build."""
     rs = ctx.rows()
     compounds.rows(rs, table)
-    rig.rows(rs, table)
+    structure = rig.rows(rs, table)
     strip = table["Names"]["Family"][STRIP_FAMILY]
     hung = dict(table, Fixtures=[f for f in table["Fixtures"] if f["Family"] != strip])
     mounts = mount_surfaces(hung, rs.decoded(), fascia)
+    before = rs.count()
     report = fixtures.rows(rs, dict(hung, Mounts=mounts))
+    rig.underside_rows(rs, table, structure, [rs.corners(i) for i in range(before + 1, rs.count() + 1)])
     show_runs = strips.rows(rs, table, report["Rig"], runs)
     return rs.tables(), dict(Venue=table["Names"]["Venue"], Rig=report["Rig"], Runs=show_runs)

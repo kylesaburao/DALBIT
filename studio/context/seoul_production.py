@@ -354,9 +354,10 @@ def _angle_gap(a, b):
 
 def sector_of(azimuth):
     """The 1-based sector of an archive azimuth: arcs of 360 / SECTOR_COUNT clockwise from ARRIVAL_AZIMUTH, each
-    holding its clockwise-most boundary (sector 1 is [210, 270))."""
+    holding its clockwise-most boundary (sector 1 is [210, 270)). The azimuth is rounded to PRECISION first, so one a
+    hair off a boundary takes that boundary's sector."""
     width = 360 / SECTOR_COUNT
-    u = (ARRIVAL_AZIMUTH - azimuth) % 360
+    u = (ARRIVAL_AZIMUTH - round(azimuth, PRECISION)) % 360
     if u == 0:
         u = 360
     return math.ceil(u / width - ANGLE_TOL)
@@ -782,13 +783,12 @@ def _fixture_sizes(ctx):
 def _led_runs(ctx, rig):
     """The LED strip runs (seoul_production_strips.runs: a ring's pieces in one sector, clockwise from the run's start)
     over Rig.Rings, in RING_ROLES' order then by sector, each with its Id: LED_ID numbered in that order. A piece's
-    sector is sector_of its mid's archive azimuth, rounded to PRECISION so a mid on a boundary takes that boundary's
-    sector."""
+    sector is sector_of its mid's archive azimuth."""
     strips = _part("seoul_production_rows")["strips"]
     turn = ctx.yaw(0)  # the plan angle of archive azimuth 0: the transform turns every angle by it
 
     def sector(plan_deg):
-        return sector_of(_r((plan_deg - turn) % 360))
+        return sector_of((plan_deg - turn) % 360)
 
     out = strips.runs(rig["Rings"], sector)
     for n, run in enumerate(out, 1):

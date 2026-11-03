@@ -132,8 +132,8 @@ def check_geometry(rs, rings, named, show):
         mine = [i for i in range(1, rs.count() + 1) if rs.part(i)[COL["model"]] == s["Model"]]
         ref = sr.RowWriter()
         for i, k in zip(mine, r["Pieces"]):
-            frame = rig.ring_piece_parts(ring, pieces, k, P + "Fin", None)
-            nxt = rig.ring_piece_parts(ring, pieces, (k + 1) % n, P + "Fin", None)
+            frame = rig.ring_piece_parts(ring, pieces, k, P + "Fin")
+            nxt = rig.ring_piece_parts(ring, pieces, (k + 1) % n, P + "Fin")
             band, collar_a, collar_b = (_write(ref, frame[0]), _write(ref, frame[1]), _write(ref, nxt[1]))
             strip = rs.part(i)
             gap = fx.mount_gap(strip, {"Kind": fx.MOUNT_BOX, "Corners": ref.corners(band)})

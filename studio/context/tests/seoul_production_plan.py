@@ -52,7 +52,7 @@ def has_none(v):
 
 def test_sectors():
     for azimuth, sector in ((269, 1), (210, 1), (209, 2), (150, 2), (90, 3), (30, 4), (0, 5), (330, 5), (356, 5),
-                            (270, 6), (329, 6)):
+                            (270, 6), (329, 6), (270 - 1e-9, 6), (360 - 1e-9, 5)):
         expect(sp.sector_of(azimuth) == sector, "sector_of(%g) == %d, got %d" % (azimuth, sector,
                                                                                  sp.sector_of(azimuth)))
 
