@@ -11,8 +11,9 @@ Site, Stadium and Production sections run, add() given tower_records(ctx, rows, 
 design lobby (seoul_towers_lobby_design) and every lobby check passes on it (the drum's parts across each joint listed
 as INFO); its Lifts rows carry b3's fields and stack at a sky floor; openings() gives the canopy and the joint; the
 Arrivals and Terraces rows are there for every design tower and absent with none; the checks catch a part in a
-megacolumn's envelope, a block across the joint's opening and a part in s5's arrival zone; and the design rows are the
-same on a second run. Run from the repo root:
+megacolumn's envelope, a block across the joint's opening, a part in s5's arrival zone and a part through the ring's
+glass in the middle of a bay (the self-overlap sweep); and the design rows are the same on a second run.
+Run from the repo root:
     python3 studio/context/tests/seoul_towers_lobby_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -189,7 +190,8 @@ def design_tables(rows, extra):
 
 
 def design_negatives(ctx, towers, rows, extra):
-    """A part in a megacolumn's envelope, a block across the joint's opening, a part in s5's zone: each caught."""
+    """A part in a megacolumn's envelope, a block across the joint's opening, a part in s5's zone, a part through the
+    ring's glass mid-bay: each caught."""
     tower = towers[0]
     plan = DPL.design_plan(ctx, tower)
     site = DPL.near(DPL.site_obstacles(ctx), plan)
@@ -203,12 +205,18 @@ def design_negatives(ctx, towers, rows, extra):
     zone = extra[LY["KEY_ARRIVALS"]][tower["key"]]
     rows.box((zone["x0"] + zone["x1"]) / 2, (zone["y0"] + zone["y1"]) / 2, 1.0, 1.0, 1.0, 1.0, finish=FINISH,
              model=model)
+    glass, (e0, e1) = plan["glass"], plan["entrance"]
+    bays = [k for k in range(glass.n) if glass.cum[k + 1] < e0 or glass.cum[k] > e1]   # facets clear of the door
+    a, b, _ = glass.edge(max(bays, key=lambda k: glass.cum[k + 1] - glass.cum[k]))
+    mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    rows.box(mid[0], mid[1], 1.0, 1.0, 1.0, 1.0, finish=FINISH, model=model)
     got = LC["checks"](ctx, design_tables(rows, extra), towers)
     key = tower["key"]
     caught = [any(not ok and key in msg and what in msg for ok, msg in got)
-              for what in (column["id"], "route from the street door to " + DPL.ROUTE_OPENING, "arrival zone open")]
+              for what in (column["id"], "route from the street door to " + DPL.ROUTE_OPENING, "arrival zone open",
+                           "non-decor parts overlap")]
     check(all(caught), f"{key}: the checks catch a part in {column['id']}'s envelope, a block across the joint's "
-                       f"opening and a part in s5's arrival zone ({caught})")
+                       f"opening, a part in s5's arrival zone and a part through the ring's glass mid-bay ({caught})")
 
 
 def design_cases():
