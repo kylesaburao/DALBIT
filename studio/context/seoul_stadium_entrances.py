@@ -69,6 +69,8 @@ JAMB_ROLE = "portal_jamb"
 EXIT_ROLE, ROUTE_ROLE, COLUMN_ROLE = "exit_threshold", "exit_route", "perimeter_column"
 HOUSE = "house"                                           # house ids: house.<group>.<role>.<nnn>
 ARRIVAL_JAMB_ID = "house.stadium.portal_jamb.%03d"
+GALLERY_PORTAL_ID = "house.stadium.gallery_portal.%03d"   # the gallery ends' frames and doors (the route ids are
+# operations', not s2's; the records keep dims.GALLERIES' ids)
 ARRIVAL_CANOPY_ID = "house.stadium.arrival_canopy.001"
 LOBBY_PANEL_ID = "house.stadium.lobby_ceiling.001"
 TOTEM_ID = "house.stadium.wayfinding_totem.%03d"
@@ -581,6 +583,7 @@ def _build(ctx: Any, w: Any, openings: dict[str, list[Polygon]]) -> tuple[Out, l
     o = Out(ctx, w)
     spec_list = specs(ctx, openings)
     exit_numbers = {e[0]: n for n, e in enumerate(dims.EXITS, start=1)}
+    gallery_numbers = {g[0]: n for n, g in enumerate(dims.GALLERIES, start=1)}
     for s in spec_list:
         if s.kind == KIND_EXIT:
             o.use(s.key, s.source_id, {ATTR_ROUTE_ID: _route_id(ctx, s.source_id)})
@@ -594,7 +597,7 @@ def _build(ctx: Any, w: Any, openings: dict[str, list[Polygon]]) -> tuple[Out, l
             _lobby_panel(o, s)
             _totems(o, s)
         else:
-            o.use(s.key, s.source_id)
+            o.use(s.key, GALLERY_PORTAL_ID % gallery_numbers[s.key])
             _opening(o, s)
             _gallery_jambs(o, s)
     _inner_wall(o, spec_list, openings)
