@@ -23,11 +23,11 @@ return {
 			skyGate = { 1458.333, 218.579 },
 			needle = { 2183.333, -200 },
 		},
-		version = "25238b25e8d9",
+		version = "2d09a100dae9",
 	},
 	Site = require("./SeoulPlanSite"),
 	Stadium = require("./SeoulPlanStadium"),
 	Production = require("./SeoulPlanProduction"),
-	Towers = {},
+	Towers = require("./SeoulPlanTowers"),
 	Below = require("./SeoulPlanBelow"),
 }
