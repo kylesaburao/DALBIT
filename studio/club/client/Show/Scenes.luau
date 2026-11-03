@@ -19,6 +19,10 @@ local Groupings = require("./Groupings")
 local Vec = require("./Vec")
 local OrbitFamily = require("./OrbitFamily")
 local HoldFanFamily = require("./HoldFanFamily")
+local HoldFamily = require("./HoldFamily")
+local DriftingArcsFamily = require("./DriftingArcsFamily")
+local TidalFamily = require("./TidalFamily")
+local PendulumFamily = require("./PendulumFamily")
 
 type SceneSpec = ShowTypes.SceneSpec
 type Zone = ShowTypes.Zone
@@ -35,10 +39,10 @@ local function registry(): { [string]: PatternFamily }
 	local families: { [string]: PatternFamily } = {}
 	families[PATTERN.Orbit] = OrbitFamily
 	families[PATTERN.HoldFan] = HoldFanFamily
-	-- REGISTER hold: families[PATTERN.Hold] = HoldFamily
-	-- REGISTER drifting_arcs: families[PATTERN.DriftingArcs] = DriftingArcsFamily
-	-- REGISTER tidal: families[PATTERN.Tidal] = TidalFamily
-	-- REGISTER pendulum: families[PATTERN.Pendulum] = PendulumFamily
+	families[PATTERN.Hold] = HoldFamily
+	families[PATTERN.DriftingArcs] = DriftingArcsFamily
+	families[PATTERN.Tidal] = TidalFamily
+	families[PATTERN.Pendulum] = PendulumFamily
 	-- REGISTER mechanical_march: families[PATTERN.MechanicalMarch] = MechanicalMarchFamily
 	-- REGISTER converging_spiral: families[PATTERN.ConvergingSpiral] = ConvergingSpiralFamily
 	-- REGISTER breathing_crown: families[PATTERN.BreathingCrown] = BreathingCrownFamily
