@@ -12,10 +12,14 @@ API
     rooms_of(layout)            the layout's Room records (the one place the layout's key is read)
 
 How a room is fitted
-    1. A plan (pure, room-local u, v): corner blocks first (the headliner's WC, the producer's booth), then the wall
-       pieces (counters, lockers, racks, shelves, fridges, showers) along the walls by least added depth, each clear of
-       every door's approach; then the floating groups (lounges, tables, desks, benches, consoles) packed in rows in
-       the field left over, CLEAR_AISLE from the wall pieces and from each other, with space behind their backs.
+    1. A plan (pure, room-local u, v; class Plan): the show control's screen wall, the headliner's WC in a corner,
+       then the wall pieces (counters, lockers, racks, shelves, fridges, showers), each where it leaves the most for
+       the seating (every candidate scored by a trial packing of the group slots), clear of every door's approach;
+       then the floating groups (lounges, tables, desks, benches, the show control's tiers with the producer's
+       booth) packed from the front wall, CLEAR_AISLE from every wall piece, door approach and other group,
+       SPACE_BEHIND off bare walls, and moved together toward the room's middle. A required piece or group that
+       finds no room warns; optional pieces (opt) and fill slots take what room is left, silently: the room's
+       capacity at CLEAR_AISLE.
     2. The shell (kit.room_shell; floor cuts under the WC's partitions), then each piece's rows, the coves, the
        downlights over the seats and a bilingual plate beside every door on its corridor face.
 Lights: the shell's glow lines carry HwaWalkDown; HwaDown over every seating group, bar and bench; Cove in each cove
@@ -65,7 +69,7 @@ D_SIDE, D_S, D_WIDTH = "side", "s", "width"                  # a door's fields
 SIDE_UM, SIDE_UP, SIDE_VM, SIDE_VP = "u-", "u+", "v-", "v+"
 SIDES = (SIDE_UM, SIDE_UP, SIDE_VM, SIDE_VP)
 INWARD = {SIDE_UM: 0, SIDE_UP: 180, SIDE_VM: 90, SIDE_VP: 270}  # frame yaw into the room from each wall
-F_INSIDE, F_FRAME, F_FACES, F_OFF = "inside", "frame", "faces", "off"  # room_shell's returned keys
+F_FRAME = "frame"      # room_shell's returned frame
 ROLE = "crew_%s"                       # Meta role of a crew piece: house.basement.crew_<piece>.<nnn>
 MODEL_FIT, MODEL_WALLS = "Fit", "WallFit"  # the room's child models: floating groups, wall pieces
 LIGHT_DOWN, LIGHT_WALK, LIGHT_COVE, LIGHT_PANEL = "HwaDown", "HwaWalkDown", "Cove", "Panel"  # Kit.Light kinds
@@ -92,7 +96,7 @@ DETAIL_KEYS = ("SEAT_T", "BACK_T", "CUSHION_T", "SOFA_BACK_T", "SOFA_ARM_W", "SO
                "PLAQUE_Z")
 
 # ---------------------------------------------------------------- the crew rooms' own sizes (each with why)
-SPACE_BEHIND = 2.5     # why: a floating group's back off a bare wall: an avatar's 2 across and a half, seats never on a wall
+SPACE_BEHIND = 2.5     # why: a floating group's back off a bare wall: an avatar's 2 across and a half
 ITEM_GAP = 1.0         # why: a stud between neighbouring wall pieces, so each reads on its own and no faces meet
 LOUNGE_SEAT_D = 2.6    # why: a lounge seat's depth before its back: a seated R15's thigh and the cushion's front roll
 LOW_TABLE_L = 5.0      # why: a low table across a two-seat sofa
@@ -132,7 +136,11 @@ COAT_PITCH, COAT_T, COAT_L = 1.0, 0.4, 3.0    # why: coats on the rail, each a h
 POST = 0.3             # why: rail posts, uprights and feet
 DECKS_L, DECKS_D = 6.0, 2.5  # why: a practice table for two decks and a mixer
 CDJ_W, CDJ_D, CDJ_H = 1.3, 1.5, 0.3  # why: a deck at 0.3 m a stud
-MIXER_W = 1.1          # why: a two-channel club mixer between the decks
+MIXER_W, MIXER_H = 1.1, 0.25  # why: a two-channel club mixer between the decks, a little lower than them
+PLATTER_D = 0.9        # why: a deck's jog wheel, two thirds of its width
+CUP_D = 0.45           # why: a headphone ear cup
+PULL_L = 2.0           # why: a fridge or cabinet door's pull bar, centred at counter height
+SHOWER_HEAD_OVER = 1.0  # why: a shower head a stud over a standing avatar's head
 MIRROR_H = 4.0         # why: a mirror from counter to over a standing head
 MIRROR_GAP = 0.5       # why: a mirror's foot over the counter it hangs above
 MAKEUP_PITCH = 4.0     # why: one makeup place per mirror, a seat pitch apart
@@ -272,6 +280,7 @@ class Fit:
         u, v = s.at(a, b)
         sq = Sub(u, v, 0)
         dl, dh = H["DOWNLIGHT"], H["DOWNLIGHT_H"]
+        dh += H["COPLANAR_SET"]  # why: its face never coplanar with the shell's glow channels (DOWNLIGHT_H deep)
         self.bx(sq, -dl / 2, -dl / 2, dl / 2, dl / 2, self.h - dh, self.h, "hood", m, model, SR.FLAG_DECOR)
         r = dl / 2 - H["DOWNLIGHT_RING"]
         lens = self.bx(sq, -r, -r, r, r, self.h - dh - H["DIFFUSER_T"], self.h - dh, "glow", m, model,
@@ -783,7 +792,8 @@ def fridge_item(vending=False):
         fx.bx(s, -w_ / 2 + b, d_ + H["DIFFUSER_T"], w_ / 2 - b, d_ + H["DIFFUSER_T"] + H["GLASS_T"], H["KICK_H"] + b,
               top - b, "glass", m, model, SR.FLAG_DECOR)
         fx.bx(s, w_ / 2 - 2 * b, d_ + H["DIFFUSER_T"] + H["GLASS_T"], w_ / 2 - b,
-              d_ + H["DIFFUSER_T"] + H["GLASS_T"] + H["RECESS"], H["COUNTER_Z"] - 1, H["COUNTER_Z"] + 1, "trim", m,
+              d_ + H["DIFFUSER_T"] + H["GLASS_T"] + H["RECESS"], H["COUNTER_Z"] - PULL_L / 2,
+              H["COUNTER_Z"] + PULL_L / 2, "trim", m,
               model, SR.FLAG_DECOR)
 
     return WallItem("vending" if vending else "fridge", w_, d_ + PROUD, fn)
@@ -823,17 +833,17 @@ def decks_item():
             a = k * (MIXER_W / 2 + H["RECESS"] + CDJ_W / 2)
             fx.bx(s, a - CDJ_W / 2, bc - CDJ_D / 2, a + CDJ_W / 2, bc + CDJ_D / 2, cz, cz + CDJ_H, "hood", m, model,
                   SR.FLAG_DECOR)
-            fx.post(s, a, bc, cz + CDJ_H, cz + CDJ_H + H["RECESS"], CDJ_W * 2 / 3, "grate", m, model, SR.FLAG_DECOR)
-        fx.bx(s, -MIXER_W / 2, bc - CDJ_D / 2, MIXER_W / 2, bc + CDJ_D / 2, cz, cz + CDJ_H * 0.8, "hood", m, model,
+            fx.post(s, a, bc, cz + CDJ_H, cz + CDJ_H + H["RECESS"], PLATTER_D, "grate", m, model, SR.FLAG_DECOR)
+        fx.bx(s, -MIXER_W / 2, bc - CDJ_D / 2, MIXER_W / 2, bc + CDJ_D / 2, cz, cz + MIXER_H, "hood", m, model,
               SR.FLAG_DECOR)
         for k in (-1, 1):
             fx.bx(s, k * MIXER_W / 4 - H["RECESS"], bc, k * MIXER_W / 4 + H["RECESS"], bc + 2 * H["RECESS"],
-                  cz + CDJ_H * 0.8, cz + CDJ_H * 0.8 + H["RECESS"], "led", m, model, SR.FLAG_DECOR)
+                  cz + MIXER_H, cz + MIXER_H + H["RECESS"], "led", m, model, SR.FLAG_DECOR)
         # headphones on the table's end: a band and two cups
         hx = DECKS_L / 2 - CDJ_W / 2
         fx.rail(s, hx - CDJ_W / 3, hx + CDJ_W / 3, bc, cz + CDJ_H, H["ROD"] / 2, "hood", m, model, SR.FLAG_DECOR)
         for k in (-1, 1):
-            fx.post(s, hx + k * CDJ_W / 3, bc, cz, cz + CDJ_H, CDJ_H * 1.5, "hood", m, model, SR.FLAG_DECOR)
+            fx.post(s, hx + k * CDJ_W / 3, bc, cz, cz + CDJ_H, CUP_D, "hood", m, model, SR.FLAG_DECOR)
 
     return WallItem("decks", DECKS_L, DECKS_D, fn)
 
@@ -889,7 +899,8 @@ def cabinets_item(l):
             fx.bx(s, a0 + POST, CABINET_D, a0 + cw - POST, CABINET_D + H["GLASS_T"], H["COUNTER_Z"], top - POST,
                   "glass", m, model, SR.FLAG_DECOR)
             fx.bx(s, a0 + cw - 2 * POST, CABINET_D + H["GLASS_T"], a0 + cw - POST,
-                  CABINET_D + H["GLASS_T"] + H["RECESS"], H["COUNTER_Z"] - 1, H["COUNTER_Z"], "trim", m, model,
+                  CABINET_D + H["GLASS_T"] + H["RECESS"], H["COUNTER_Z"] - PULL_L / 2, H["COUNTER_Z"] + PULL_L / 2,
+                  "trim", m, model,
                   SR.FLAG_DECOR)
 
     return WallItem("cabinets", l, CABINET_D + PROUD, fn)
@@ -1021,10 +1032,11 @@ def showers_item(H, n):
             a = -l / 2 + i * sw
             a0, a1 = max(-l / 2, a - t / 2), min(l / 2, a + t / 2)
             fx.bx(s, a0, 0, a1, sd, gap, top, "floor", m, model)
+        head_z = H["AVATAR_H"] + SHOWER_HEAD_OVER
         for i in range(n):
             a = -l / 2 + (i + 0.5) * sw
             fx.bx(s, a - sw / 2 + t, 0, a + sw / 2 - t, sd, 0, H["RUG_T"], "floor", m, model, SR.FLAG_DECOR)
-            fx.bx(s, a - H["TAP"], 0, a + H["TAP"], H["TAP"], H["AVATAR_H"] + 1, H["AVATAR_H"] + 1 + H["TAP"], "steel",
+            fx.bx(s, a - H["TAP"], 0, a + H["TAP"], H["TAP"], head_z, head_z + H["TAP"], "steel",
                   m, model, SR.FLAG_DECOR)
             fx.bx(s, a - H["TAP"] / 2, 0, a + H["TAP"] / 2, H["TAP"] / 2, H["COUNTER_Z"], H["COUNTER_Z"] + H["TAP"],
                   "trim", m, model, SR.FLAG_DECOR)
@@ -1214,7 +1226,6 @@ class Plan:
     def _across(self, along, ws, end):
         """The wall a block's end meets: the side whose face holds the wall frame's point at `end`."""
         u, v = ws.at(end, 0)
-        hw, hd = self.inside[2], self.inside[3]
         if along[0] == "v":
             return SIDE_UP if u > 0 else SIDE_UM
         return SIDE_VP if v > 0 else SIDE_VM
