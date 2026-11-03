@@ -8,8 +8,9 @@
 --       Workspace.Dalbit.Building is missing
 --   LiftBanks.moonlight(specs, built, doors, shafts, service, states, now) -> { Bank }   Moonlight's banks
 --   LiftBanks.tagLandings(lobbies, doors, carOf, levels), LiftBanks.tagServiceLandings(lobbies, spec, car)
---   LiftBanks.towers() -> { TowerRun }   the tower banks of Kit.Lifts.Towers that are valid (LiftTowers.check) and
---       whose every lobby is in Workspace, each with its doors, shafts and floors; a bank left out warns why
+--   LiftBanks.towers() -> { TowerRun }   the tower banks of Kit.Lifts.Towers and the Seoul plan's (SeoulBanks.read:
+--       none where no SeoulPlan is) that are valid (LiftTowers.check) and whose every lobby is in Workspace, each with
+--       its doors, shafts and floors; a bank or record left out warns why
 --   LiftBanks.tower(run, folder, states, now) -> Bank   a tower bank built (LiftBuild.tower), started and its landing
 --       leaves tagged
 -- ModuleScript at ServerScriptService.DalbitLifts.LiftBanks. Mirror of studio/lifts/LiftBanks.luau in the project
@@ -29,6 +30,7 @@ local LiftParts = require("./LiftParts")
 local LiftRules = require("./LiftRules")
 local LiftTowers = require("./LiftTowers")
 local LiftTypes = require("./LiftTypes")
+local SeoulBanks = require("./SeoulBanks")
 
 local L = Kit.Lifts
 local ATTR = N.Attr
@@ -419,7 +421,12 @@ local function towerLobbies(tower: LiftTowers.Tower): { [string]: Instance }?
 end
 
 function LiftBanks.towers(): { TowerRun }
-	local list: { LiftTowers.Tower } = L.Towers
+	local list: { LiftTowers.Tower } = table.clone(L.Towers)
+	local seoul, _, seoulProblems = SeoulBanks.read(Kit)
+	for _, problem in seoulProblems do
+		warn(problem)
+	end
+	table.move(seoul, 1, #seoul, #list + 1, list)
 	local valid, problems = LiftTowers.check(list, moonTaken(), checkCfg())
 	for _, problem in problems do
 		warn(problem .. " (the bank stays off)")

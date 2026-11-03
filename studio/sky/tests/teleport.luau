@@ -268,6 +268,65 @@ test("landable: the keys with a landing in order, and the keys without one", fun
 	eq(table.concat(missing, " "), "B", "the missing")
 end)
 
+-- ---------------------------------------------------------------- the server's extra targets (SkyTeleports' rules)
+test(
+	"extend: the Seoul chips after Kit's, the panel's groups then holding them, Kit's lists left as they are",
+	function()
+		local panel = Kit.Atmosphere.Panel
+		local published = {
+			keys = split(panel.Teleports),
+			labels = split(panel.TeleportLabels),
+			groupOf = split(panel.TeleportGroupOf),
+		}
+		local before = #published.keys
+		local T, B = Kit.Lifts.TeleportGroup.Towers, Kit.Lifts.TeleportGroup.Below
+		local extras: { TeleportTargets.Extra } = {
+			{ key = "Needle_Lobby", label = "L LOBBY", group = T, x = 1, y = 2, z = 0 },
+			{ key = "Needle_SkyFloor", label = "270 SKY DECK", group = T, x = 1, y = 2, z = 2660 },
+			{ key = "StageLift_PIT", label = "B1 STAGE PIT", group = B, x = 3, y = 4, z = -20 },
+		}
+		local out, accepted, refused = TeleportTargets.extend(published, extras, split(panel.TeleportGroupIds), SEP)
+		eq(#refused, 0, "refused")
+		eq(#accepted, 3, "accepted")
+		eq(#published.keys, before, "Kit's lists unchanged")
+		eq(#out.keys, before + 3, "the new keys")
+		eq(out.keys[before + 2], "Needle_SkyFloor", "after Kit's, in order")
+		local groups = TeleportTargets.groups(
+			out.keys,
+			out.labels,
+			out.groupOf,
+			split(panel.TeleportGroupIds),
+			split(panel.TeleportGroupLabels)
+		)
+		eq(#groups, 3, "Moonlight, SEOUL TOWERS and BELOW")
+		eq(groups[2].id, T, "the towers second")
+		eq(groups[2].chips[2].label, "270 SKY DECK", "the sky deck's chip")
+		eq(groups[3].chips[1].key, "StageLift_PIT", "the pit under BELOW")
+	end
+)
+
+test(
+	"extend: a taken key, a key of two words, a label with the separator, no landing and no group are refused",
+	function()
+		local T = Kit.Lifts.TeleportGroup.Towers
+		local published = { keys = { "150" }, labels = { "150 HALL" }, groupOf = { Kit.Lifts.TeleportGroup.Moonlight } }
+		local ids = split(Kit.Atmosphere.Panel.TeleportGroupIds)
+		local extras: { any } = {
+			{ key = "150", label = "TAKEN", group = T, x = 0, y = 0, z = 0 },
+			{ key = "TWO WORDS", label = "TWO", group = T, x = 0, y = 0, z = 0 },
+			{ key = "SEP", label = "A" .. SEP .. "B", group = T, x = 0, y = 0, z = 0 },
+			{ key = "NOWHERE", label = "NOWHERE", group = T, x = 0, y = 0 },
+			{ key = "LOST", label = "LOST", group = "Elsewhere", x = 0, y = 0, z = 0 },
+			{ key = "OK", label = "OK", group = T, x = 0, y = 0, z = 0 },
+			{ key = "OK", label = "TWICE", group = T, x = 0, y = 0, z = 0 },
+		}
+		local out, accepted, refused = TeleportTargets.extend(published, extras, ids, SEP)
+		eq(table.concat(refused, " "), "150 TWO WORDS SEP NOWHERE LOST OK", "refused, in order")
+		eq(#accepted, 1, "one taken")
+		eq(table.concat(out.keys, " "), "150 OK", "the lists")
+	end
+)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("FAILED: " .. table.concat(failed, ", "))

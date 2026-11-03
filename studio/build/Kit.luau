@@ -7938,21 +7938,19 @@ Kit.Lifts.RequestGap = 0.1
 -- floors, doors and cars of its own, run by the lifts' runtime as Moonlight's banks are (Lifts.start: each starts on
 -- its own lobbies alone, no NPC tickets ride it). A list of ServerScriptService.DalbitLifts.LiftTowers' Tower records
 -- (that module's header and types have the shape, and LiftTowers.check the rules); their floors never enter Floors.
--- The five lifts below the Seoul stadium's street fill it below, from the Seoul plan (SeoulPlan.Below.LiftFields, read
--- by ServerScriptService.DalbitLifts.LiftFields at their absolute levels); it stays empty where no SeoulPlan is (the
--- clients, the offline tests that load this module alone, a place before the stadium is built)
+-- These are the static banks; the Seoul plan's banks (the three towers' and the five lifts below the stadium's street)
+-- are added at server start by the lifts' runtime from SeoulPlan (ServerScriptService.DalbitLifts.SeoulBanks), so Kit
+-- reads no SeoulPlan and requires no runtime module
 Kit.Lifts.Towers = {}
--- the context plans' names: the DalbitContext folder and its ContextPlan and SeoulPlan modules, and the lift module
--- that reads SeoulPlan's lift records (ServerScriptService.DalbitLifts.LiftFields)
-local CONTEXT = table.freeze({
-	Folder = "DalbitContext",
-	Plan = "ContextPlan",
-	Seoul = "SeoulPlan",
-	Storage = "ServerStorage",
-	Scripts = "ServerScriptService",
-	Lifts = "DalbitLifts",
-	LiftFields = "LiftFields",
-})
+-- The Seoul towers' banks' two floors (brief 42 answers 6, 10 and 19), by the floor keys of the Seoul plan's lift rows
+-- (SeoulPlan.Towers.Lifts[tower]; LiftTowerRows): each floor's names on the displays and the directory, and the lobby's
+-- figure, the street level's as the levels below label theirs (the sky deck's figure is its real storey, from its row)
+Kit.Lifts.TowerFloors = {
+	Lobby = { ko = "로비", en = "LOBBY", label = "L" },
+	SkyFloor = { ko = "전망대", en = "SKY DECK" },
+}
+-- the context plan's names: the DalbitContext folder, its ContextPlan module and ServerStorage, which holds it
+local CONTEXT = table.freeze({ Folder = "DalbitContext", Plan = "ContextPlan", Storage = "ServerStorage" })
 -- the DalbitContext beside this DalbitBuild (ServerStorage's, or the fresh clone a build tree holds: BuildRoot), else
 -- ServerStorage's; nil when neither holds one
 local function contextFolder()
@@ -8010,45 +8008,14 @@ Kit.Lifts.TeleportGroups = {
 	{ id = Kit.Lifts.TeleportGroup.Towers, label = "SEOUL TOWERS" },
 	{ id = Kit.Lifts.TeleportGroup.Below, label = "BELOW" },
 }
--- The teleport targets beyond Moonlight's floors, filled above the publish below (by the tower lift banks' floors and
--- SeoulPlan's levels), in each group's chip order: { key, label, group, x, y, z }. key: one word, unique across every
+-- The static teleport targets beyond Moonlight's floors, in each group's chip order (the Seoul plan's, the towers'
+-- lobbies and sky decks and the levels below, are added at server start by DalbitSky's SkyTeleports from the lifts'
+-- SeoulBanks, after these and under the same rules): { key, label, group, x, y, z }. key: one word, unique across every
 -- target and Moonlight's floor keys (what /tp and the request name); label: the chip's text in capitals; group: an id
 -- of TeleportGroup; x, y, z: the landing in plan studs (z the finished floor), whose world point (teleport) the
 -- publish sets. Every landing faces Teleport.toward. No key or label holds the list separator (a comma). An entry
 -- that breaks these warns and is left out of the panel and the server's targets.
 Kit.Lifts.ExtraTeleports = {}
--- The tower banks below the street (brief 42 answers 44, 59, 60 and 61: the stage lift, the goods lift and the three
--- podium service lifts, players only) and their staff teleports (answer 61: the floors whose record carries one, the
--- stage pit, the dock and the plant level), from SeoulPlan.Below.LiftFields, all in TeleportGroup.Below. No SeoulPlan
--- (the clients, the offline loads, a place before the stadium): none, silently; a SeoulPlan or LiftFields module that
--- fails to load, or a record LiftFields refuses, warns and is left out
-do
-	local okFind, seoulModule = pcall(function()
-		local context = contextFolder()
-		return if context ~= nil then context:FindFirstChild(CONTEXT.Seoul) else nil
-	end)
-	if okFind and seoulModule ~= nil then
-		local okLoad, seoulPlan, liftFields = pcall(function()
-			local lifts = game:GetService(CONTEXT.Scripts):FindFirstChild(CONTEXT.Lifts)
-			return require(seoulModule), require(lifts:FindFirstChild(CONTEXT.LiftFields))
-		end)
-		if not okLoad then
-			warn(
-				"Kit: SeoulPlan or DalbitLifts.LiftFields did not load (" .. tostring(seoulPlan) .. "): no lifts below"
-			)
-		else
-			local below = Kit.Lifts.TeleportGroup.Below
-			local towers, problems = liftFields.towers(seoulPlan, below)
-			for _, problem in problems do
-				warn("Kit: " .. problem .. ": the record is left out")
-			end
-			table.move(towers, 1, #towers, #Kit.Lifts.Towers + 1, Kit.Lifts.Towers)
-			for _, chip in liftFields.chips(towers, below) do
-				table.insert(Kit.Lifts.ExtraTeleports, chip)
-			end
-		end
-	end
-end
 -- the sky panel's teleport chips (published on SkySync's Panel), group by group in TeleportGroups' order: Moonlight's
 -- floors lowest first, as the lifts' Floors, each labelled by the floor's key and its English name as the lift HUD
 -- shows them (Lifts publishes both), then each group's ExtraTeleports in table order. Teleports, TeleportLabels and

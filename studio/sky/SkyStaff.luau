@@ -1,7 +1,7 @@
 --!strict
 -- Who is staff, and the staff teleport (phase 5d, brief 13 section 5 item 6; Kit.Atmosphere.Staff), for
 -- ServerScriptService.DalbitSky.Sky's requests.
---   SkyStaff.start(Kit, remote, running) -> Staff
+--   SkyStaff.start(Kit, remote, running, extra) -> Staff   (extra: the Seoul plan's targets SkyTeleports.extend added)
 --     staff.mark(player): the one check, passing the place's owner (game.CreatorId when a user created it; the
 --       group's owner when a group did, read once at start) and any member of the community Staff.group
 --       (Player:IsInGroupAsync, kept per player for the session once it answers; a failed call passes no one, warns once
@@ -11,14 +11,14 @@
 --       those already in) is checked at start, again every Staff.retry seconds while the service fails, while they
 --       stay and running() holds.
 --     staff.teleport(key, player): to the target's landing, Kit.Lifts.Floors[key].teleport (that floor's lift lobby
---       floor just outside the west bank's doors) or the Kit.Lifts.ExtraTeleports entry's teleport by its key, facing
+--       floor just outside the west bank's doors), the Kit.Lifts.ExtraTeleports entry's teleport or extra's by its key, facing
 --       Kit.Lifts.Teleport.toward. A key with no landing warns and is refused. Refused (nothing fired) while the player's
 --       Kit.Lifts.PlayerAttribute (LiftCar) is set, while their Humanoid is seated (SeatPart), without a living
 --       character, or while their last teleport is still under way. Otherwise it fires `remote` back at the player
 --       with (Fade, Out) and their SkyPanel fades the screen to black over Panel.TeleportFadeOut; it waits that long,
 --       checks again, streams the spot in (RequestStreamAroundAsync; a failure warns and goes on), stands the
 --       character's root on it (PivotTo) and fires (Fade, In) whatever happened. Yields.
---     staff.floors: the keys a teleport may name: Kit.Atmosphere.Panel.Teleports' with a landing
+--     staff.floors: the keys a teleport may name: Kit.Atmosphere.Panel.Teleports' and extra's with a landing
 --       (TeleportTargets.landable; one without warns at start and is left out).
 --     staff.stop(): ends its connections.
 -- ModuleScript at ServerScriptService.DalbitSky.SkyStaff. Mirror of studio/sky/SkyStaff.luau in the project folder.
@@ -30,6 +30,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local N = require(ReplicatedStorage.DalbitSky.SkyNames)
 local TeleportTargets = require(ReplicatedStorage.DalbitSky.TeleportTargets)
 local StaffRules = require("./StaffRules")
+local SkyTeleports = require("./SkyTeleports")
 
 -- Kit as passed in, typed from its fixed place (a type only; Sky requires it)
 type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
@@ -82,7 +83,12 @@ local function free(player: Player, liftAttribute: string): (Humanoid?, BasePart
 	return humanoid, root
 end
 
-function SkyStaff.start(Kit: KitApi, remote: RemoteEvent, running: () -> boolean): Staff
+function SkyStaff.start(
+	Kit: KitApi,
+	remote: RemoteEvent,
+	running: () -> boolean,
+	extra: { SkyTeleports.Landing }
+): Staff
 	local A, L = Kit.Atmosphere, Kit.Lifts
 	local ownerId = readOwner()
 	local into: Vector3 = Kit.world(L.Teleport.toward, 0, 0) - Kit.world(0, 0, 0) -- the way a landed teleporter faces
@@ -158,7 +164,7 @@ function SkyStaff.start(Kit: KitApi, remote: RemoteEvent, running: () -> boolean
 		end
 	end
 
-	-- each target's landing by key: Moonlight's floors and the extra targets Kit placed
+	-- each target's landing by key: Moonlight's floors, the extra targets Kit placed and the Seoul plan's (extra)
 	local spots: { [string]: Vector3 } = {}
 	for key, f in L.Floors do
 		spots[key] = f.teleport
@@ -168,7 +174,12 @@ function SkyStaff.start(Kit: KitApi, remote: RemoteEvent, running: () -> boolean
 			spots[t.key] = t.teleport
 		end
 	end
-	local floors, unplaced = TeleportTargets.landable(string.split(A.Panel.Teleports, LIST_SEPARATOR), spots)
+	local keys = string.split(A.Panel.Teleports, LIST_SEPARATOR)
+	for _, landing in extra do
+		spots[landing.key] = landing.teleport
+		table.insert(keys, landing.key)
+	end
+	local floors, unplaced = TeleportTargets.landable(keys, spots)
 	if #unplaced > 0 then
 		warn("DalbitSky: teleports with no landing are refused: " .. table.concat(unplaced, " "))
 	end

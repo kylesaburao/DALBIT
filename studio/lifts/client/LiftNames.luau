@@ -33,6 +33,9 @@ LiftNames.Module = table.freeze({
 	Rumble = "Rumble",
 	Build = "DalbitBuild",
 	Kit = "Kit",
+	-- the context folder in ServerStorage and its Seoul plan, which the server reads for the Seoul banks (SeoulBanks)
+	Context = "DalbitContext",
+	SeoulPlan = "SeoulPlan",
 	Player = "DalbitPlayer",
 	HudText = "HudText",
 	HudChips = "HudChips",
@@ -95,6 +98,7 @@ LiftNames.Class = table.freeze({
 	TextButton = "TextButton",
 	SurfaceGui = "SurfaceGui",
 	ProximityPrompt = "ProximityPrompt",
+	ModuleScript = "ModuleScript",
 })
 
 LiftNames.Attr = table.freeze({

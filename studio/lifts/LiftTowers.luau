@@ -6,9 +6,10 @@
 -- house code that reads that table sees them; its keys are its own, unique across every bank, and the figure its
 -- displays show is the floor's label, apart from its key. A tower bank takes no NPC tickets, starts its cars at its
 -- home floor and starts on its own lobbies alone (Lifts.start: a bank whose lobby is missing warns and stays off).
--- The records come from the Seoul plan: the five lifts below the stadium's street are SeoulPlan.Below.LiftFields
--- (studio/context/seoul_below_lifts.py), which Kit reads through LiftFields (their levels made absolute, their group
--- checked as TeleportGroup.Below).
+-- The Seoul plan's banks join Kit's at server start (SeoulBanks, by LiftBanks.towers): the three towers' from s4's lift
+-- rows (SeoulPlan.Towers.Lifts, through LiftTowerRows) and the five lifts below the stadium's street from
+-- SeoulPlan.Below.LiftFields (studio/context/seoul_below_lifts.py, through LiftFields: their levels made absolute,
+-- their group checked as TeleportGroup.Below).
 --   LiftTowers.Reserved           -- the names Moonlight's lifts hold (Taken's seeds: banks, cars, floors)
 --   LiftTowers.taken(banks, cars, floors) -> Taken   the names in use, for check
 --   LiftTowers.problems(tower, taken, cfg) -> { string }   what is wrong with one tower's data (none: it is valid;

@@ -12,13 +12,24 @@
 --     one group has chips (one group alone stands under the TELEPORT heading as it is)
 --   TeleportTargets.landable(keys, spots) -> ({ string }, { string })   the keys with a landing in `spots` (by key), in
 --     keys' order, and the keys without one, for the caller to warn of
--- Types: Chip, Group.
+--   TeleportTargets.extend(published, extras, ids, separator) -> (Published, { Extra }, { string })   the published
+--     chips with the server's extra targets after them (the Seoul plan's: SkyTeleports), under Kit's rules for
+--     ExtraTeleports (a key one word, unique and free of the separator, a label free of it, a landing, a group of
+--     ids); the new lists, the extras taken, in order, and the keys refused, for the caller to warn of
+-- Types: Chip, Group, Published, Extra.
 -- ModuleScript at ReplicatedStorage.DalbitSky.TeleportTargets. Mirror of studio/sky/client/TeleportTargets.luau in the
 -- project folder.
 local TeleportTargets = {}
 
 export type Chip = { key: string, label: string }
 export type Group = { id: string, label: string, chips: { Chip } }
+-- the chips as published, one entry per chip: its key, its label and its group's id
+export type Published = { keys: { string }, labels: { string }, groupOf: { string } }
+-- an extra target: its key, its chip's text, its group's id and its landing (plan x, y and the finished floor's z)
+export type Extra = { key: string, label: string, group: string, x: number, y: number, z: number }
+
+local STRING, NUMBER = "string", "number"
+local SPACE = "%s" -- a key is one word
 
 function TeleportTargets.groups(
 	keys: { string },
@@ -63,6 +74,50 @@ function TeleportTargets.landable<P>(keys: { string }, spots: { [string]: P }): 
 		table.insert(if spots[key] ~= nil then ok else missing, key)
 	end
 	return ok, missing
+end
+
+-- whether extra may join: its key one word, free of separator and not in taken, its label free of separator, its
+-- landing numbers and its group one of ids
+local function takes(extra: Extra, taken: { [string]: boolean }, ids: { string }, separator: string): boolean
+	local key, label = extra.key, extra.label
+	local placed = type(extra.x) == NUMBER and type(extra.y) == NUMBER and type(extra.z) == NUMBER
+	local named = type(key) == STRING
+		and key ~= ""
+		and string.find(key, separator, 1, true) == nil
+		and string.find(key, SPACE) == nil
+		and type(label) == STRING
+		and string.find(label, separator, 1, true) == nil
+	return placed and named and taken[key] == nil and table.find(ids, extra.group) ~= nil
+end
+
+function TeleportTargets.extend(
+	published: Published,
+	extras: { Extra },
+	ids: { string },
+	separator: string
+): (Published, { Extra }, { string })
+	local out: Published = {
+		keys = table.clone(published.keys),
+		labels = table.clone(published.labels),
+		groupOf = table.clone(published.groupOf),
+	}
+	local taken: { [string]: boolean } = {}
+	for _, key in out.keys do
+		taken[key] = true
+	end
+	local accepted: { Extra }, refused: { string } = {}, {}
+	for _, extra in extras do
+		if takes(extra, taken, ids, separator) then
+			taken[extra.key] = true
+			table.insert(out.keys, extra.key)
+			table.insert(out.labels, extra.label)
+			table.insert(out.groupOf, extra.group)
+			table.insert(accepted, extra)
+		else
+			table.insert(refused, tostring(extra.key))
+		end
+	end
+	return out, accepted, refused
 end
 
 return table.freeze(TeleportTargets)

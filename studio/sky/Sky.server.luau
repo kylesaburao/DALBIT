@@ -167,6 +167,7 @@ local StaffRules = require("./StaffRules")
 local SkyValues = require("./SkyValues")
 local SkyCarriers = require("./SkyCarriers")
 local SkyStaff = require("./SkyStaff")
+local SkyTeleports = require("./SkyTeleports")
 local SkyVisit = require("./SkyVisit")
 local SkyCommands = require("./SkyCommands")
 local SkyVenueCrowd = require("./SkyVenueCrowd")
@@ -239,6 +240,7 @@ fill(config, A.Client)
 -- the RAIN row's chips with the storm's (WeatherConfig.Storm.cue) after Kit's
 local panel: { [string]: any } = table.clone(A.Panel)
 panel.RainCues ..= LIST_SEPARATOR .. WeatherConfig.Storm.cue
+local seoulLandings = SkyTeleports.extend(Kit, panel) -- the Seoul plan's teleport chips after Kit's
 fill(config, {
 	Keys = A.Keys,
 	Segments = A.Segments,
@@ -519,7 +521,7 @@ end))
 -- ---------------------------------------------------------------- staff: the check and the teleport (SkyStaff)
 local staff = SkyStaff.start(Kit, remote, function(): boolean
 	return config.Parent ~= nil
-end)
+end, seoulLandings)
 connect(script.Destroying:Connect(staff.stop))
 local mark, teleport, floors = staff.mark, staff.teleport, staff.floors
 -- each player's controls by attribute and control key (StaffRules.Control: next free time in os.clock, and the value
