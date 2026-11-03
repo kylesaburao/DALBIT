@@ -6,8 +6,9 @@
 --   ClubLifeGuest.step()
 --       -- the guest set, each Tick. Phases (ClubLifeNames.Phase): Wait (its body lent at the hand-over point, no
 --       -- waiting spot free yet), In (its body on its way to its waiting spot, then taking the deck), Deck (at the
---       -- deck, counting the tracks it mixes in), Out (handed back, walking out to the hand-over point; the request
---       -- leaves the board once it has left the booth and its trip is over: the body given back). In the event, a
+--       -- deck, counting the tracks it mixes in; handing back at the last one's swap, ClubLifeMusic.swapAt), Out
+--       -- (handed back, walking out to the hand-over point; the request leaves the board once it has left the booth
+--       -- and its trip is over: the body given back). In the event, a
 --       -- B2B DJ heading for a waiting spot Hina or the guest holds stays out (the event started mid-set); the benched
 --       -- B2B DJs walk back in once the guest has left the booth. The guest DJ says its set's end line at its hand-back
 --       -- (ClubLifeSpeech.setEnd; ClubLifeBooth.handover leaves the guest's to it)
@@ -174,7 +175,7 @@ local function stepDeck(g: S.Guest)
 	end
 	local over = g.req.stopped
 	if not over and p ~= nil and p.length > 0 then
-		local swap = B2B.swapAt(p.length, Music.cuesOf(p.key), Music.beatOf(p.key), B, C.Gear.MixPhrases)
+		local swap = Music.swapAt(p)
 		over = GuestSet.handBack(g.changes, tracks, p.pos, swap)
 	end
 	local taker = S.djs[if S.eventOn then B2B.nextPrimary(i, #S.djs) else 1]
