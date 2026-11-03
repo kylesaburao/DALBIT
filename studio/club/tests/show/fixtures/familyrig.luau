@@ -6,16 +6,17 @@
 --     moment caps, over today's pit box;
 --   - ring(n, limits?): n synthetic heads (Rig.fixture) evenly round Rig's outer ring over Rig's pit, at Rig's caps or
 --     the limits given;
---   - spec(row): a SceneSpec from a catalogue heads row (the scene's numbers in FamilyRig.Row);
---   - context(venue, spec): the SceneContext ShowCore.new forms (Groupings.form's slots, Rig's track at Rig.BPM);
+--   - spec(row, zoneId): a SceneSpec from a catalogue heads row (the scene's numbers in FamilyRig.Row);
+--   - context(venue, sceneId, spec): the SceneContext ShowCore.new forms (Groupings.form's slots, Rig's track at Rig.BPM);
 --   - cue(sceneId, startBeat, endBeat, variationKey): a ScoreCue;
 --   - slowLimits(): Rig's caps at SLOW_SHARE of their speed, for a rate downgrade;
 --   - floorHit(fixture, pan, tilt, floorY): where the beam meets the horizontal plane at floorY (nil when it points
 --     away from it);
 --   - sweep(compiled, venue, map, startBeat, endBeat, motionScale, visit): steps the cue every STEP_BEATS beats,
 --     calling visit(index, beat, pan?, tilt?, speed, reason?) for each Aim fixture;
---   - rateFault(compiled, venue, map, startBeat, endBeat, motionScale): the first frame-to-frame joint rate above the
---     fixture's caps times the speed share (by RATE_SLACK) on a frame not marked Downgraded, as text, or nil;
+--   - rateFault(compiled, venue, map, startBeat, endBeat, motionScale, includeDowngraded?): the first frame-to-frame
+--     joint rate above the fixture's caps times the speed share (by RATE_SLACK), as text, or nil; a frame marked
+--     Downgraded is skipped unless includeDowngraded (a shrunk path must fit too);
 --   - aimedFault(...): the same sweep's first Aim fixture with no pose and a reason other than Unreachable, or an
 --     Unreachable frame with a pose, as text, or nil.
 local ShowTypes = require("../../../client/Show/ShowTypes")
@@ -259,11 +260,13 @@ function FamilyRig.rateFault(
 	map: BeatMap.BeatMap,
 	startBeat: number,
 	endBeat: number,
-	motionScale: number
+	motionScale: number,
+	includeDowngraded: boolean?
 ): string?
 	local fault: string? = nil
+	local skipDowngraded = includeDowngraded ~= true
 	FamilyRig.sweep(compiled, venue, map, startBeat, endBeat, motionScale, function(i, beat, pan, tilt, speed, reason)
-		if fault ~= nil or pan == nil or tilt == nil or reason == REASON.Downgraded then
+		if fault ~= nil or pan == nil or tilt == nil or (skipDowngraded and reason == REASON.Downgraded) then
 			return
 		end
 		local t = BeatMap.timeAt(map, beat) :: number
