@@ -7,7 +7,8 @@ crowd and DJ spots, in plan studs. The contract is docs/detail-notes/seoul/produ
 for construction, read as data through s1's ctx.
 
 API (s1's seoul_plan.py loads this file with runpy and calls these with its ctx):
-    section(ctx) -> dict            the Production table
+    section(ctx) -> dict            the Production table: the data below, Show, and every part row (seoul_rows'
+                                    encoded keys, from seoul_production_rows.py)
     checks(ctx, tables) -> list     (passed, message) pairs, from seoul_production_checks.py
     client(ctx, tables) -> dict     SeoulShowPlan.Production, from seoul_production_client.py
     riser_boxes(ctx) -> list        the eight service riser boxes (s2 cuts its slab at their plan bounding boxes)
@@ -99,12 +100,12 @@ RING_ROLES = (Role.PRODUCTION_RING, Role.SECONDARY_RING, Role.TERTIARY_RING)
 
 # Every string the client compares against, written once (SeoulShowPlan.Production.Names).
 FAMILY = dict(Head="Head", Laser="Laser", LedBar="LedBar", Haze="Haze", Speaker="Speaker", Wash="Wash",
-              Reveal="Reveal")
+              Reveal="Reveal", LedStrip="LedStrip")
 GROUP = dict(Ring="ring", Pylon="pylon", Drum="drum", Platform="platform")
 ZONE = dict(Floor="floor", SectorPrefix="sector.", PylonPrefix="pylon.")
 NAMES = dict(Venue="hanmadang", Family=FAMILY, Group=GROUP, Zone=ZONE)
 CABINET_KIND = {Role.DISTRIBUTION: "Distribution", Role.NETWORK: "Network", Role.HAZE: "Haze"}
-FAMILY_ORDER = ("Head", "Laser", "LedBar", "Haze", "Speaker", "Wash", "Reveal")
+FAMILY_ORDER = ("Head", "Laser", "LedBar", "Haze", "Speaker", "Wash", "Reveal", "LedStrip")
 # Sentinels: rows in one list share one shape and the core's writer takes no None, so a field that doesn't apply
 # holds one of these.
 NO_STATION = 0      # a fixture's Station when it isn't a platform fixture (stations are 1..10)
@@ -116,6 +117,7 @@ SOUND_PREFIX = dict(Pylon="Pylon", Pa="Pa")  # SoundPoints names: Pylon01..Pylon
 WASH_ID = "house.rigging.drum_wash.%03d"
 REVEAL_ID = "house.stage.platform_reveal.%02d"
 GATE_ID = "house.production.compound_gate.%03d"
+LED_ID = "house.rigging.led_strip.%03d"  # an LED strip run: its fixture id, show domain id and run id
 RISER_ID = "house.production.service_riser.%03d"
 
 COMPOUND_COUNT = 8
@@ -126,11 +128,20 @@ WASH_COUNT = 24
 # 14: the archive's south faces the city), so their boundaries fall on the three radial trusses and their mid-lines.
 ARRIVAL_AZIMUTH = 270
 QUARTER_TURN = 90
+LEVEL = 0  # a fixture's Tilt when it stands level (an LED strip run)
+
+# The LED strip runs as the stadium Room module's architecture domains (b3's RoomTypes.ArchDomain): ShowSample counts
+# the samples clockwise from each run's start, so u starts at the first sample and rises with it.
+DOMAIN_PATH = "path"  # RoomNames.DomainTopology.Path: an open arc within one sector
+DOMAIN_ORIGIN = 0     # u of sample 1
+DOMAIN_DIRECTION = 1  # u rises with the sample number
 
 # Finishes (answer 20: existing swatches only), as s1's row prefixes: PALETTE + a Kit.Palette entry, CONTEXT + a
-# Context.Finish entry. Keyed by archive material, then by the detail roles the constructor adds.
+# Context.Finish entry, KIT + "<Kit table>.<entry>" (Kit[table].Finish[entry]). Keyed by archive material, then by the
+# detail roles the constructor adds.
 PALETTE = "P:"
 CONTEXT = "F:"
+KIT = "K:"
 KIT_PALETTE_LUAU = KIT_LUAU.parent.parent / "services" / "ReplicatedStorage" / "DalbitShared" / "KitPalette.luau"
 FINISH = dict(
     concrete=PALETTE + "Concrete",      # pads, plinths, footings: board-formed concrete
@@ -147,6 +158,11 @@ FINISH = dict(
     fixture_metal=PALETTE + "Grate",    # ClubMetal
     lens=PALETTE + "LedWhite",          # ClubLens
     cable=PALETTE + "Stainless",        # ClubCable
+    # the rig's strips (answer 63): seoul_production_rig.FINISH_LIT, the always-lit Tower white on the megacolumns'
+    # corners and the rings' undersides (s4's Kit.SeoulTowers.Finish.TowerWhite); seoul_production_strips.FINISH_LED,
+    # the show-driven LED white strips on the rings' outer faces
+    tower_white=KIT + "SeoulTowers.TowerWhite",
+    led_strip=PALETTE + "LedWhite",
 )
 
 # Detail rules.
@@ -176,6 +192,11 @@ STADIUM_HEIGHTS = ("washZ0", "washZ1", "drumTop")  # the placeholders that are h
 ENTRANCES_PLACEHOLDER = ("GalleryA", "GalleryB", "GalleryC", "Arrival")  # s2's grand entrance keys
 EXITS_PLACEHOLDER = tuple("Exit%02d" % n for n in range(1, 13))          # s2's exit keys
 REVEAL_MODEL = "Reveal%02d"   # s2's reveal Models under its Stage, by station: the reveal rows' BindingKey
+BINDING_KEY = "%s%03d"        # every other fixture's BindingKey: its family and its count in that family
+# s2's inner fascia is a regular polygon with a vertex every FASCIA_FACET_DEG archive degrees from 0 (s2's 3-degree
+# grid) and vertex radius washR; the washes sit mid-facet, so each mounts on its facet's plane at the apothem. The plan
+# turns the archive by a quarter turn, a multiple of the step, so the vertices fall on the same multiples in plan.
+FASCIA_FACET_DEG = 3
 WASH_MOUNT_ID = "house.stadium.inner_fascia.001"  # the washes' Mount: s2's inner fascia, a placeholder id
 DECK_TOP_KEY = "deckTop"      # s2's deck top; until it lands, the archive's stage top
 L1_FLOOR_M = -6.0             # s5's L1 finished floor (the archive's -6 m level): every riser's foot
@@ -333,9 +354,10 @@ def _angle_gap(a, b):
 
 def sector_of(azimuth):
     """The 1-based sector of an archive azimuth: arcs of 360 / SECTOR_COUNT clockwise from ARRIVAL_AZIMUTH, each
-    holding its clockwise-most boundary (sector 1 is [210, 270))."""
+    holding its clockwise-most boundary (sector 1 is [210, 270)). The azimuth is rounded to PRECISION first, so one a
+    hair off a boundary takes that boundary's sector."""
     width = 360 / SECTOR_COUNT
-    u = (ARRIVAL_AZIMUTH - azimuth) % 360
+    u = (ARRIVAL_AZIMUTH - round(azimuth, PRECISION)) % 360
     if u == 0:
         u = 360
     return math.ceil(u / width - ANGLE_TOL)
@@ -527,7 +549,8 @@ def _rings(ctx):
         g = o["geometry"]
         cx, cy = ctx.xy(*g["center_xy"])
         outer = ctx.studs(g["outer_radius_m"])
-        out.append(dict(Id=o["id"], Role=role, Centre=_v((cx, cy)), InnerR=_r(ctx.studs(g["inner_radius_m"])),
+        out.append(dict(Id=o["id"], Role=role, Material=o["material"], Centre=_v((cx, cy)),
+                        InnerR=_r(ctx.studs(g["inner_radius_m"])),
                         OuterR=_r(outer), ZMin=_r(ctx.z(g["z_min"])), ZMax=_r(ctx.z(g["z_max"])),
                         Segments=_segments(outer, sag)))
     return out
@@ -631,25 +654,39 @@ def _pylon_fixtures(ctx):
     return out
 
 
+def _hang(ctx, fixtures, row, ring, family_key):
+    """A hung ring unit's row with its Position lowered so its model, at its archive size, meets the ring band's
+    underside: the fixtures module's hang_reach under the ring's z_min, floored to PRECISION so it never rises past."""
+    reach = fixtures.hang_reach(family_key, _tuple(row["Size"]), row["Tilt"])
+    scale = 10 ** PRECISION
+    row["Position"]["z"] = math.floor((ctx.z(ring["geometry"]["z_min"]) - reach) * scale) / scale
+    return row
+
+
 def _ring_fixtures(ctx):
     rings = [_one(ctx, r) for r in RING_ROLES]
+    fixtures = _part("seoul_production_rows")["fixtures"]  # the fixture models' heights (hang_reach)
 
     def ring_of(p):
         r = _radius(ctx, p)
-        g = min(rings, key=lambda o: abs((o["geometry"]["inner_radius_m"] + o["geometry"]["outer_radius_m"]) / 2 - r))
-        return g["id"]
+        return min(rings, key=lambda o: abs((o["geometry"]["inner_radius_m"] + o["geometry"]["outer_radius_m"]) / 2
+                                            - r))
 
     out = []
     for o in ctx.role(Role.RING_HEAD):
         p = tuple(o["geometry"]["center"])
-        out.append(_fixture(ctx, o, FAMILY["Head"], GROUP["Ring"], p, _head_yaw(ctx, p), -90, ring_of(p)))
+        ring = ring_of(p)
+        row = _fixture(ctx, o, FAMILY["Head"], GROUP["Ring"], p, _head_yaw(ctx, p), -90, ring["id"])
+        out.append(_hang(ctx, fixtures, row, ring, "Head"))
     for o in ctx.role(Role.LED_BAR):
         p = tuple(o["geometry"]["center"])
         out.append(_fixture(ctx, o, FAMILY["LedBar"], GROUP["Ring"], p, o["geometry"]["rotation_z_deg"], -90,
-                            ring_of(p)))
+                            ring_of(p)["id"]))
     for o in ctx.role(Role.RING_LASER):
         rot = o["geometry"]["rotation_z_deg"]
-        out.append(_fixture(ctx, o, FAMILY["Laser"], GROUP["Ring"], _face(o, rot), rot, 0, ring_of(_mid(o))))
+        ring = ring_of(_mid(o))
+        row = _fixture(ctx, o, FAMILY["Laser"], GROUP["Ring"], _face(o, rot), rot, 0, ring["id"])
+        out.append(_hang(ctx, fixtures, row, ring, "Laser"))
     for hang in _pa_hangs(ctx):
         for row in hang["Modules"]:
             o = next(m for m in ctx.role(Role.PA_MODULE) if m["id"] == row["Id"])
@@ -716,9 +753,17 @@ def _reveals(ctx):
     return out
 
 
-def _fixtures(ctx):
-    rows = _pylon_fixtures(ctx) + _ring_fixtures(ctx) + _drum_washes(ctx) + _reveals(ctx)
-    return sorted(rows, key=lambda f: (FAMILY_ORDER.index(f["Family"]), f["Id"]))
+def _fixtures(ctx, led_rows):
+    """Every fixture row in table order (led_rows the LED strip runs' rows), each with its BindingKey: the reveals' s2
+    model names, the rest BINDING_KEY by family and their count in that family so far (the fixture model's name and the
+    client's key)."""
+    rows = _pylon_fixtures(ctx) + _ring_fixtures(ctx) + _drum_washes(ctx) + _reveals(ctx) + led_rows
+    rows.sort(key=lambda f: (FAMILY_ORDER.index(f["Family"]), f["Id"]))
+    counts = {}
+    for f in rows:
+        counts[f["Family"]] = counts.get(f["Family"], 0) + 1
+        f.setdefault("BindingKey", BINDING_KEY % (f["Family"], counts[f["Family"]]))
+    return rows
 
 
 def _fixture_sizes(ctx):
@@ -731,6 +776,54 @@ def _fixture_sizes(ctx):
             raise ValueError("seoul_production: %s comes in %d sizes, expected one" % (role, len(sizes)))
         out["".join(w.title() for w in role.split("_"))] = _size(ctx, sizes.pop())
     return out
+
+
+# ---- the LED strips -----------------------------------------------------------------------------------------------
+
+def _led_runs(ctx, rig):
+    """The LED strip runs (seoul_production_strips.runs: a ring's pieces in one sector, clockwise from the run's start)
+    over Rig.Rings, in RING_ROLES' order then by sector, each with its Id: LED_ID numbered in that order. A piece's
+    sector is sector_of its mid's archive azimuth."""
+    strips = _part("seoul_production_rows")["strips"]
+    turn = ctx.yaw(0)  # the plan angle of archive azimuth 0: the transform turns every angle by it
+
+    def sector(plan_deg):
+        return sector_of((plan_deg - turn) % 360)
+
+    out = strips.runs(rig["Rings"], sector)
+    for n, run in enumerate(out, 1):
+        run["Id"] = LED_ID % n
+    return out
+
+
+def _led_fixtures(ctx, rig, runs):
+    """One fixture row per run, in the shared row shape: Position the run's mid point on its strips' line, Yaw the
+    clockwise tangent there (the way its samples run), Size one strip part's, Mount its ring."""
+    strips = _part("seoul_production_rows")["strips"]
+    rings = {r["Id"]: r for r in rig["Rings"]}
+    turn = ctx.yaw(0)
+    out = []
+    for run in runs:
+        ring = rings[run["Ring"]]
+        point, angle = strips.run_point(ring, run["Pieces"])
+        out.append(dict(Id=run["Id"], SourceObjectId=NO_SOURCE, Family=FAMILY["LedStrip"], Group=GROUP["Ring"],
+                        Sector=run["Sector"], Station=NO_STATION, Pylon=NO_PYLON, Position=_xyz(_v(point)),
+                        Yaw=_r(ctx.yaw(angle - turn - QUARTER_TURN)), Tilt=LEVEL,
+                        Size=_xyz(_v(strips.strip_size(ring))), Mount=ring["Id"]))
+    return out
+
+
+def _arch_domains(rig, runs):
+    """ArchDomains: each run as the stadium Room module's architecture domain (b3's RoomTypes.ArchDomain with its
+    group), radius its ring's mid radius over the production ring's."""
+    def mid(ring):
+        return (ring["InnerR"] + ring["OuterR"]) / 2
+
+    rings = {r["Id"]: r for r in rig["Rings"]}
+    unit = mid(next(r for r in rig["Rings"] if r["Role"] == Role.PRODUCTION_RING))
+    return [dict(id=run["Id"], group="%s%d" % (ZONE["SectorPrefix"], run["Sector"]), topology=DOMAIN_PATH,
+                 sampleCount=len(run["Pieces"]), origin=DOMAIN_ORIGIN, direction=DOMAIN_DIRECTION,
+                 radius=_r(mid(rings[run["Ring"]]) / unit)) for run in runs]
 
 
 # ---- sound, spots, detail ------------------------------------------------------------------------------------------
@@ -821,13 +914,31 @@ def _point_rows(ctx, role):
             for o in sorted(ctx.role(role), key=lambda o: o["id"])]
 
 
+def fascia(ctx):
+    """The washes' mount surface, s2's inner fascia: {Id, Centre (x, y) plan studs, R the facets' apothem in studs,
+    Facet the step between its vertices in plan degrees}."""
+    stage = _one(ctx, Role.STAGE)["geometry"]
+    return dict(Id=WASH_MOUNT_ID, Centre=ctx.xy(*stage["center_xy"]),
+                R=_stadium_value(ctx, "washR") * math.cos(math.radians(FASCIA_FACET_DEG / 2)), Facet=FASCIA_FACET_DEG)
+
+
 def section(ctx):
     compounds = _compounds(ctx)
     rig = _rig(ctx)
-    return dict(
-        Compounds=compounds, Rig=rig, Fixtures=_fixtures(ctx), Sensors=_point_rows(ctx, Role.SENSOR),
+    runs = _led_runs(ctx, rig)
+    fixtures = _fixtures(ctx, _led_fixtures(ctx, rig, runs))
+    keys = {f["Id"]: f["BindingKey"] for f in fixtures}
+    table = dict(
+        Names=NAMES, Compounds=compounds, Rig=rig, Fixtures=fixtures, Sensors=_point_rows(ctx, Role.SENSOR),
         Monitors=_point_rows(ctx, Role.MONITOR), SoundPoints=_sound_points(ctx, compounds, rig), Spots=_spots(ctx),
-        Detail=_detail(ctx), Finish=dict(FINISH))
+        Detail=_detail(ctx), Finish=dict(FINISH), ArchDomains=_arch_domains(rig, runs))
+    parts, show = _part("seoul_production_rows")["build"](ctx, table, fascia(ctx),
+                                                          [dict(r, BindingKey=keys[r["Id"]]) for r in runs])
+    # Show: plain data for the Luau constructor, which applies VenueNames' venue attribute and rig tag to the Models
+    # row Show.Rig names, and each run's marks (VenueNames' run attribute, venue attribute and fixture tag) to the
+    # Models row each Show.Runs entry names.
+    table.update(parts, Show=show)
+    return table
 
 
 def _plan_azimuth(p, centre):
