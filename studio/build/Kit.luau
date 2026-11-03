@@ -7453,13 +7453,15 @@ Kit.ClubLife.Show = table.freeze({
 	-- the scene knobs the catalogue leaves to the venue: the share of the pit's half extents a pattern spans, and the
 	-- groups the neighbour, bank and sector groupings form
 	SpecKnobs = table.freeze({ SpreadShare = 0.7, Groups = 4 }),
-	-- ORBIT over the pit (the archive's docs/12 "ORBIT"): one circle every PeriodBeats, RadiusShare of the pit's
-	-- half size, the light breathing between Floor and Peak once every BreathBeats
+	-- ORBIT's own parameters (the archive's docs/12 "ORBIT"), the core's for ORBIT without a spec: one circle every
+	-- PeriodBeats, RadiusShare of the pit's half size, the light breathing between Floor and Peak once every
+	-- BreathBeats. With Specs.Orbit (as now) ORBIT plays its spec row and these stay unread
 	Orbit = table.freeze({ PeriodBeats = 32, RadiusShare = 0.6, Floor = 0.3, Peak = 0.5, BreathBeats = 16 }),
-	-- HAMMER over the pit (docs/12 "HAMMER"): mirror pairs across the pit's middle line along its length hold a fan
-	-- SpreadShare of the pit's half size for HoldBeats; paired pulses Every beats, Width beats wide, between Floor and
-	-- Peak. The pairing's tolerances are in metres (the archive's topology.py defaults), the adapter turns them into
-	-- studs by MetersPerStud
+	-- HAMMER's own parameters (docs/12 "HAMMER"), the core's for HAMMER without a spec: mirror pairs across the pit's
+	-- middle line along its length hold a fan SpreadShare of the pit's half size for HoldBeats; paired pulses Every
+	-- beats, Width beats wide, between Floor and Peak. With Specs.Hammer (as now) HAMMER plays its spec row; every
+	-- spec still takes its pulse from Every and Width and a MirrorPairs spec its plane's tolerances, in metres here
+	-- (the archive's topology.py defaults), turned into studs by MetersPerStud
 	Hammer = table.freeze({
 		HoldBeats = 8,
 		SpreadShare = 0.8,
