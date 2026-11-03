@@ -9,33 +9,15 @@
 -- .. 1 the burst cone), each nil while ClubRig uses its own (RaveRig's cones with Aim off); through a special moment and its ease (ClubRave.moment) accel the heads' acceleration limit in
 -- radians a second a second (ClubRig moves them by ClubRave.slew), and blend the share of each head's aim that is the
 -- bus's (the rest ClubRig's own scan target; nil: all the bus's)
+-- This table is ECLIPSE's (VenueNames.Default) entry in RaveBuses (studio/club/client/RaveBuses.luau), the per-venue
+-- registry of buses that owns the Bus type and the defaults; another venue's bus is RaveBuses.of(its venue id).
 -- ModuleScript at ReplicatedStorage.DalbitClub.RaveBus. Mirror of studio/club/client/RaveBus.luau in the project folder.
-export type Bus = {
-	active: boolean,
-	heads: { [number]: number },
-	aim: { [number]: Vector3 },
-	headWhite: { [number]: boolean },
-	pars: { [BasePart]: number },
-	parWhite: { [BasePart]: boolean },
-	shaft: number,
-	speed: number?, -- nil: ClubRig uses its own
-	open: number?, -- nil: ClubRig uses its own
-	openRange: number?, -- nil: ClubRig uses its own
-	accel: number?,
-	blend: number?,
-}
+local RaveBuses = require("./RaveBuses")
+local VenueNames = require("./VenueNames")
 
-local bus: Bus = {
-	active = false,
-	heads = {},
-	aim = {},
-	headWhite = {},
-	pars = {},
-	parWhite = {},
-	shaft = 0,
-	speed = 1,
-	open = 1,
-	openRange = 1,
-}
+export type Bus = RaveBuses.Bus
+
+-- ECLIPSE's bus: the default venue's entry in RaveBuses' registry (its defaults RaveBuses.new's)
+local bus: Bus = RaveBuses.of(VenueNames.Default)
 
 return bus

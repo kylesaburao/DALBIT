@@ -12,13 +12,14 @@
 -- ReduceMotion names). The offset is taken back off before the camera's own update and laid on after it, so it
 -- never accumulates; outside the club, at a scale of 0, or with no signal (below) it is zero.
 -- The signal: with ReplicatedStorage.ClubLife's ShowBeatShake attribute true (Kit.ClubLife.ShowBeat.Shake), the
--- show's shared beat (ClubBeat over Show/TrackData, Kit.ClubLife's Tempo, BarBeats and ShowBeat, and ClubLife's
--- published CueMap_<key>; the song seconds DanceTempo.track's on the ECLIPSE AudioPlayer, DancePlay.musicOf's, on the
--- server clock): the Beat envelope is ShakeMath.gridBeat over the seconds since the last grid beat, with
--- Kit.ClubLife.Client.BeatDecay, the decay ClubRig's own Beat uses (published to it as ClubLife's BeatDecay); the
+-- show's shared beat (ECLIPSE's one client source, ClubBeatPlace.source(VenueNames.Default), obtained in a spawned
+-- setup; the song seconds DanceTempo.track's on the ECLIPSE AudioPlayer, DancePlay.musicOf's, on the server clock):
+-- the Beat envelope is ShakeMath.gridBeat over the seconds since the last grid beat, with ClubLife's BeatDecay
+-- (Kit.ClubLife.Client.BeatDecay, the decay ClubRig's own Beat uses); the
 -- swell is the semantic stream's energy (ClubBeat.state); the jolt and the hands-up come on each peak event (a drop
 -- cue, ClubBeat.isPeak) a ClubBeat follower crosses, so a join or seek replays none. That signal needs a playing
--- track, not the Rig. With the switch false, or no song position or ClubBeat Track for the key (each warned once),
+-- track, not the Rig. With the switch false, or no source (its setup failed, warned once), no song position or no
+-- ClubBeat Track for the key (each warned once),
 -- or no AudioPlayer streamed in, the signal is the Rig's: ClubRig's Beat, Swell and Drop on its Rig model, and no
 -- Rig, no shake.
 -- The primary DJ's drop hands-up: on each Drop (or peak event), Anim_DjgHandsUp (authored for the deck spot; while
@@ -43,10 +44,10 @@ local ClubZone = require("./ClubZone")
 local ShakeMath = require("./ShakeMath")
 local ClubWarn = require("./ClubWarn")
 local ClubBeat = require("./ClubBeat")
+local ClubBeatPlace = require("./ClubBeatPlace")
+local VenueNames = require("./VenueNames")
 local DanceTempo = require("./DanceTempo")
 local RoomTypes = require("./Show/RoomTypes")
-local TrackData = require("./Show/TrackData")
-local Kit = require("../DalbitShared/Kit")
 local C, G, RIG = N.Config, N.Geometry, N.Rig
 local warnOnce = ClubWarn.new(script.Name, warn)
 
@@ -195,34 +196,19 @@ local function syncDrop(r: Model)
 	end
 end
 
--- the source's deps from the place: TrackData, Kit's tempos, bar and ShowBeat params, the published cue maps
-local function gridDeps(cuePrefix: string): ClubBeat.Deps
-	local showBeat = Kit.ClubLife.ShowBeat
-	return {
-		tracks = TrackData,
-		tempo = Kit.ClubLife.Tempo,
-		beatsPerBar = Kit.ClubLife.BarBeats,
-		params = { energyStep = showBeat.EnergyStep, maxLate = showBeat.MaxLate, accent = nil },
-		cuesOf = function(key: string): { ClubBeat.Cue }?
-			local map = a(cuePrefix .. key)
-			return (ClubBeat.parseCues(if type(map) == "string" then map else nil))
-		end,
-	}
-end
-
 -- builds the grid once its folders have arrived (a string require does not wait for replication)
 local function gridStart()
-	local emotes = ReplicatedStorage:WaitForChild(N.Inst.DalbitPlayer):WaitForChild(N.Inst.Emotes)
+	ReplicatedStorage:WaitForChild(N.Inst.DalbitPlayer)
 	ReplicatedStorage:WaitForChild(N.Inst.DalbitSound)
 	local DancePlay = require("../DalbitPlayer/DancePlay")
 	local SoundNames = require("../DalbitSound/SoundNames")
-	local cuePrefix = emotes:GetAttribute(N.Emotes.CueMapPrefix)
-	if type(cuePrefix) ~= "string" then
-		warnOnce("no CueMapPrefix published: the shake stays on the Rig")
+	local ok, made = pcall(ClubBeatPlace.source, VenueNames.Default)
+	if not ok then
+		warnOnce("no shared beat source: the shake stays on the Rig", tostring(made))
 		return
 	end
 	grid = {
-		source = ClubBeat.new(gridDeps(cuePrefix)),
+		source = made,
 		follower = ClubBeat.follow(),
 		music = DancePlay.musicOf(),
 		state = ClubBeat.newState(),
@@ -272,7 +258,7 @@ local function readSignal(r: Model?): (number, number, boolean)
 	local g = grid
 	if a(C.ShowBeatShake) == true and g ~= nil then
 		-- SeekJump is published with the values the apply step waits for (ShakeDropDecay), so it is here
-		local beat, swell = readGrid(g, Kit.ClubLife.Client.BeatDecay, a(ClubNames.Config.SeekJump))
+		local beat, swell = readGrid(g, a(C.BeatDecay), a(ClubNames.Config.SeekJump))
 		if beat ~= nil and swell ~= nil then
 			if r ~= nil then
 				syncDrop(r)
