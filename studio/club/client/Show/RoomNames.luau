@@ -163,12 +163,13 @@ local EVENT_PERMISSION: { Off: EventPermission, SelectedPeak: EventPermission, E
 }
 RoomNames.EventPermission = table.freeze(EVENT_PERMISSION)
 
--- a one-shot special effect's family (archive docs/10)
-export type EventFamily = "jets" | "confetti" | "sparks"
-local EVENT_FAMILY: { Jets: EventFamily, Confetti: EventFamily, Sparks: EventFamily } = {
+-- a one-shot special effect's family (archive docs/10); puffs are atmosphere bursts
+export type EventFamily = "jets" | "confetti" | "sparks" | "puffs"
+local EVENT_FAMILY: { Jets: EventFamily, Confetti: EventFamily, Sparks: EventFamily, Puffs: EventFamily } = {
 	Jets = "jets",
 	Confetti = "confetti",
 	Sparks = "sparks",
+	Puffs = "puffs",
 }
 RoomNames.EventFamily = table.freeze(EVENT_FAMILY)
 
