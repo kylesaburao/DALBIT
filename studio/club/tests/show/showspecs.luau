@@ -3,8 +3,9 @@
 -- and hold_fan families) on the tests' synthetic rig (rig.luau) and the catalogue's heads rows (specs.luau): the new
 -- names tables and the catalogue fixture's words, ORBIT and HAMMER run as specs matching their own paths exactly,
 -- COUNTERPOINT as a pure catalogue row, the active share's lit subset, a grouping fallback's Downgraded reason, a
--- scene with no registered family or no spec failing new, evaluateForced (listed and unlisted scenes, comfort), a
--- 4-beat cue through both families, and a minimal synthesized analysis (beats from one BPM, one section, every curve
+-- scene with no registered family or no spec failing new, evaluateForced (listed and unlisted scenes, comfort, a
+-- scene the score never plays prepared on its first ask and cached equal to a fresh compile), a 4-beat cue through
+-- both families, and a minimal synthesized analysis (beats from one BPM, one section, every curve
 -- unknown) playing BASELINE, and two Shows from different configs evaluated interleaved agreeing with each alone
 -- (answer 23: no module-level state is shared). Run from the repo root:
 --     luau studio/club/tests/show/showspecs.luau
@@ -270,6 +271,42 @@ test("evaluateForced plays a listed scene over the whole track, an unlisted one 
 		end
 	end
 	eq(show.evaluateForced(SCENE.Orbit, 0 / 0, NORMAL, {}), #config.manifest.fixtures, "a NaN time writes every intent")
+end)
+
+test("a listed scene the score never plays is prepared on its first forced ask, cached as a fresh compile", function()
+	local function config(): ShowConfig
+		local c = Rig.config({ SCENE.Baseline, SCENE.Hammer })
+		c.fits[SCENE.Hammer] = { energy = 0.9, fluidity = 0.12, rare = true }
+		c.planner = { rareBudget = 0, maxRepeat = 99, repetitionPenalty = 0, presetRevision = 1 }
+		return c
+	end
+	local show = build(config())
+	for _, cue in show.score.cues do
+		eq(cue.sceneId, SCENE.Baseline, "the score never plays HAMMER")
+	end
+	local plain = build(Rig.config({ SCENE.Baseline }))
+	for _, t in TIMES do
+		local a, b = snapshot(show, t, NORMAL), snapshot(plain, t, NORMAL)
+		for i, intent in a do
+			sameIntent(intent, b[i], "the score plays as BASELINE alone " .. i)
+		end
+	end
+	for k = #TIMES, 1, -1 do
+		local t = TIMES[k]
+		local fresh = forced(build(config()), SCENE.Hammer, t, NORMAL)
+		for _ = 1, 2 do
+			for i, intent in forced(show, SCENE.Hammer, t, NORMAL) do
+				sameIntent(intent, fresh[i], "cached forced HAMMER " .. i)
+				eq(intent.valid, true, "valid " .. i)
+			end
+		end
+	end
+	for _ = 1, 2 do
+		for i, intent in forced(show, SCENE.Orbit, 20, NORMAL) do
+			eq(intent.reason, REASON.InvalidInput, "an unlisted scene, asked twice " .. i)
+			eq(intent.valid, false, "invalid " .. i)
+		end
+	end
 end)
 
 test("a 4-beat cue compiles through both families (cues aren't phrases)", function()

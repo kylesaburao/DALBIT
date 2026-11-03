@@ -40,8 +40,8 @@
 --       sequence fits (the reference's ValueError, so the caller applies its fallback)
 --   ScenePlan.compile(config, map, energy) -> ShowScore      frozen; never fails (failures fall back, above)
 --   ScenePlan.forcedCue(config, scene, map) -> ScoreCue      scene over the whole track, [first knot, last knot), keyed
---                                                            as a cue of index FORCED_INDEX (ShowCore's evaluateForced);
---                                                            never part of a score
+--                                                            as a cue of index FORCED_INDEX (ShowCompile.forced, for
+--                                                            ShowCore's evaluateForced); never part of a score
 -- Compile time only: it allocates freely. Pure: no Roblox API, no Kit; requires ShowTypes, ShowNames, BeatMap,
 -- Energy, KeyedRandom and Vec. ModuleScript at ReplicatedStorage.DalbitClub.Show.ScenePlan. Mirror of
 -- studio/club/client/Show/ScenePlan.luau.

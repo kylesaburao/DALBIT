@@ -10,13 +10,18 @@
 --       without a spec fails. BASELINE never reads a spec.
 --   ShowCompile.compile(config, map, zones) -> Outcome<Compiled>
 --       the Energy signal; the score (ScenePlan.compile: fixed per track, I05; a plan failure is an all-BASELINE
---       score with ShowScore.fallback set, A18); every fixture's constants; HAMMER's mirror groups (Hammer.groups,
---       its failure passed through) when HAMMER is listed without a spec; per listed spec scene its grouping
---       (Groupings.form) and its family prepared once (PatternFamily.prepare); and a CuePlan for every score cue and
---       for one whole-track forced cue per listed scene (ScenePlan.forcedCue). A spec cue holds its family's cue
---       compiled at full motion and at calmShare, its envelope (Envelopes.compile over config.eventBeats) and its lit
---       subset (Groupings.lit at spec.activeShare, keyed by the cue's variationKey). A cue is any span the score gives
---       (a phrase or part of one): nothing here assumes one cue per phrase.
+--       score with ShowScore.fallback set, A18); then the score's cues, preparing only the scenes they play: every
+--       fixture's constants (ORBIT's when the score plays ORBIT without a spec), HAMMER's mirror groups (Hammer.groups,
+--       its failure passed through) when it plays HAMMER without a spec, each played spec scene's grouping
+--       (Groupings.form) and its family prepared once (PatternFamily.prepare), and a CuePlan per cue. A spec cue holds
+--       its family's cue compiled at full motion and at calmShare, its envelope (Envelopes.compile over
+--       config.eventBeats) and its lit subset (Groupings.lit at spec.activeShare, keyed by the cue's variationKey). A
+--       cue is any span the score gives (a phrase or part of one): nothing here assumes one cue per phrase. A scene
+--       config.scenes lists but the score never plays costs nothing here and can't fail compile.
+--   ShowCompile.forced(compiled, scene) -> Outcome<Compiled>
+--       scene's whole-track forced cue (ScenePlan.forcedCue) compiled the same way, preparing that scene alone, over
+--       compiled's beat map, energy and score: InvalidInput for a scene config.scenes doesn't list, and a preparation
+--       failure (Hammer.groups') passed through. ShowCore calls it the first time evaluateForced asks for a scene.
 -- Requires ShowTypes, ShowNames, SceneTypes, BeatMap, Energy, ScenePlan, BaselineScan, Orbit, Hammer, Patterns,
 -- Envelopes, Groupings, Scenes and Vec. ModuleScript at ReplicatedStorage.DalbitClub.Show.ShowCompile. Mirror of
 -- studio/club/client/Show/ShowCompile.luau.
@@ -83,19 +88,19 @@ export type SpecCue = {
 -- scene's SpecCue
 export type CuePlan = { cue: ScoreCue, direction: number, full: HammerPlan?, calm: HammerPlan?, spec: SpecCue? }
 
--- everything an evaluator reads: the score's cue plans with their start beats, and each listed scene's forced cue
+-- everything an evaluator reads: the cue plans in order with their start beats (the score's, or one forced cue)
 export type Compiled = {
 	config: ShowConfig,
+	zones: { [string]: Zone },
 	map: BeatMap,
 	energy: EnergyTrack,
 	score: ShowScore,
 	fixtures: { FixturePlan },
 	cues: { CuePlan },
 	starts: { number },
-	forced: { [string]: CuePlan },
 }
 
--- a listed spec scene, prepared once
+-- a spec scene the cues play, prepared once
 type SpecScene = { spec: SceneSpec, grouped: Grouped, prepared: PreparedScene }
 
 -- what the cue plans are built from
@@ -109,6 +114,7 @@ type Setup = {
 }
 
 local SCENE = ShowNames.SceneId
+local REASON = ShowNames.Reason
 -- full motion, the calm share's upper bound: comfort never speeds up
 local FULL_MOTION = 1
 -- the neutral optical direction (ShowTypes: pan 0, tilt 0 is the mount's -Z), the rest of a fixture without limits
@@ -141,9 +147,9 @@ local function specOf(config: ShowConfig, scene: SceneId): SceneSpec?
 	return specs[scene]
 end
 
--- whether the scene is listed and runs from its own parameters rather than a spec
-local function listedPlain(config: ShowConfig, scene: SceneId): boolean
-	return table.find(config.scenes, scene) ~= nil and specOf(config, scene) == nil
+-- whether the cues play the scene from its own parameters rather than a spec
+local function playsPlain(config: ShowConfig, scenes: { SceneId }, scene: SceneId): boolean
+	return table.find(scenes, scene) ~= nil and specOf(config, scene) == nil
 end
 
 local function increasing(beats: { number }?): boolean
@@ -204,9 +210,10 @@ local function fixturePlans(
 	config: ShowConfig,
 	zones: { [string]: Zone },
 	map: BeatMap,
-	groups: HammerGroups
+	groups: HammerGroups,
+	scenes: { SceneId }
 ): ({ FixturePlan }, { RestPose })
-	local orbitZone = if listedPlain(config, SCENE.Orbit) then zones[config.orbit.zoneId] else nil
+	local orbitZone = if playsPlain(config, scenes, SCENE.Orbit) then zones[config.orbit.zoneId] else nil
 	local beat = shortestBeat(map)
 	local plans: { FixturePlan }, rests: { RestPose } = {}, {}
 	for i, f in config.manifest.fixtures do
@@ -225,15 +232,21 @@ local function fixturePlans(
 	return table.freeze(plans), rests
 end
 
--- every listed spec scene's grouping and prepared family
-local function specScenes(config: ShowConfig, zones: { [string]: Zone }, map: BeatMap, rests: { RestPose })
+-- every played spec scene's grouping and prepared family
+local function specScenes(
+	config: ShowConfig,
+	zones: { [string]: Zone },
+	map: BeatMap,
+	rests: { RestPose },
+	scenes: { SceneId }
+)
 	local out: { [string]: SpecScene } = {}
 	local fixtures = config.manifest.fixtures
 	local aims: { boolean } = {}
 	for i, f in fixtures do
 		aims[i] = Groupings.aims(f)
 	end
-	for _, scene: SceneId in config.scenes do
+	for _, scene: SceneId in scenes do
 		local spec = specOf(config, scene)
 		local family = if spec ~= nil then Scenes.family(spec.pattern) else nil
 		if spec ~= nil and family ~= nil then
@@ -288,51 +301,80 @@ local function cuePlan(setup: Setup, cue: ScoreCue): CuePlan
 	})
 end
 
-local function cuePlans(setup: Setup, score: ShowScore): ({ CuePlan }, { number }, { [string]: CuePlan })
+local function cuePlans(setup: Setup, cues: { ScoreCue }): ({ CuePlan }, { number })
 	local plans: { CuePlan }, starts: { number } = {}, {}
-	for i, cue in score.cues do
+	for i, cue in cues do
 		plans[i] = cuePlan(setup, cue)
 		starts[i] = cue.startBeat
 	end
-	local forced: { [string]: CuePlan } = {}
-	for _, scene: SceneId in setup.config.scenes do
-		forced[scene] = cuePlan(setup, ScenePlan.forcedCue(setup.config, scene, setup.map))
-	end
-	return table.freeze(plans), table.freeze(starts), table.freeze(forced)
+	return table.freeze(plans), table.freeze(starts)
 end
 
-function ShowCompile.compile(config: ShowConfig, map: BeatMap, zones: { [string]: Zone }): Outcome<Compiled>
-	local energy = Energy.build(config.analysis, map)
-	local score = ScenePlan.compile(config, map, energy)
+-- the distinct scenes the cues play
+local function scenesOf(cues: { ScoreCue }): { SceneId }
+	local out: { SceneId } = {}
+	for _, cue in cues do
+		if table.find(out, cue.sceneId) == nil then
+			table.insert(out, cue.sceneId)
+		end
+	end
+	return out
+end
+
+-- the plans for cues, preparing only the scenes they play
+local function build(
+	config: ShowConfig,
+	zones: { [string]: Zone },
+	map: BeatMap,
+	energy: EnergyTrack,
+	score: ShowScore,
+	cues: { ScoreCue }
+): Outcome<Compiled>
+	local scenes = scenesOf(cues)
 	local groups: HammerGroups = { group = {}, slot = {}, partner = {} }
-	if listedPlain(config, SCENE.Hammer) then
+	if playsPlain(config, scenes, SCENE.Hammer) then
 		local grouped = Hammer.groups(config.manifest.fixtures, config.hammer)
 		if not grouped.ok then
 			return fail(grouped.reason)
 		end
 		groups = grouped.value
 	end
-	local fixtures, rests = fixturePlans(config, zones, map, groups)
+	local fixtures, rests = fixturePlans(config, zones, map, groups, scenes)
 	local setup: Setup = {
 		config = config,
 		zones = zones,
 		map = map,
 		groups = groups,
 		rests = rests,
-		specs = specScenes(config, zones, map, rests),
+		specs = specScenes(config, zones, map, rests, scenes),
 	}
-	local cues, starts, forced = cuePlans(setup, score)
+	local plans, starts = cuePlans(setup, cues)
 	local compiled: Compiled = table.freeze({
 		config = config,
+		zones = zones,
 		map = map,
 		energy = energy,
 		score = score,
 		fixtures = fixtures,
-		cues = cues,
+		cues = plans,
 		starts = starts,
-		forced = forced,
 	})
 	return { ok = true, value = compiled }
+end
+
+function ShowCompile.compile(config: ShowConfig, map: BeatMap, zones: { [string]: Zone }): Outcome<Compiled>
+	local energy = Energy.build(config.analysis, map)
+	local score = ScenePlan.compile(config, map, energy)
+	return build(config, zones, map, energy, score, score.cues)
+end
+
+function ShowCompile.forced(compiled: Compiled, scene: SceneId): Outcome<Compiled>
+	local config = compiled.config
+	if table.find(config.scenes, scene) == nil then
+		return fail(REASON.InvalidInput)
+	end
+	local cue = ScenePlan.forcedCue(config, scene, compiled.map)
+	return build(config, compiled.zones, compiled.map, compiled.energy, compiled.score, { cue })
 end
 
 return table.freeze(ShowCompile)
