@@ -17,11 +17,14 @@
 --                                                    -- analyses (CueMaps' source for a track without a hand map)
 --   ClubLifeDeps.ClubBeat, .BeatMap                  -- ReplicatedStorage.DalbitClub.ClubBeat (the club's shared beat)
 --                                                    -- and Show.BeatMap (BeatMap.meanBpm: a track's own tempo)
---   ClubLifeDeps.beatSource                          -- the server's ClubBeat source: ClubBeat.new over TrackData,
---       -- Kit.ClubLife.Tempo, BarBeats and Kit.ClubLife.ShowBeat's EnergyStep and MaxLate (no accent policy), its
---       -- cuesOf ClubBeat.parseCues of the track's published CueMap_<key> on ReplicatedStorage.ClubLife (ClubLifeSetup's),
---       -- read when the source first builds that track: with ReplicatedStorage.ClubLife absent it warns and the track
---       -- has no peaks; a map's unreadable entries are warned
+--   ClubLifeDeps.sourceFor(venue: BeatVenue) -> BeatSource
+--       -- one venue's ClubBeat source over its values (BeatVenue, below; no accent policy), its cuesOf
+--       -- ClubBeat.parseCues of the track's published <cueMapAttribute><key> on ReplicatedStorage.<config>, read when
+--       -- the source first builds that track: with that Configuration absent it warns and the track has no peaks; a
+--       -- map's unreadable entries are warned
+--   ClubLifeDeps.beatSource                          -- ECLIPSE's source (sourceFor): venue Kit.ClubLife.SoundZone,
+--       -- TrackData, Kit.ClubLife.Tempo, BarBeats, Kit.ClubLife.ShowBeat's EnergyStep and MaxLate, its maps the
+--       -- CueMap_<key> on ReplicatedStorage.ClubLife (ClubLifeSetup's)
 --   ClubLifeDeps.Transport                           -- ReplicatedStorage.DalbitSound.Transport
 --   ClubLifeDeps.NpcBody, .NpcWalk, .Claims, .HouseRules, .ClubSpots, .SeatGroups, .Clubbers
 --                                                    -- ServerScriptService.DalbitNpcs'
@@ -41,6 +44,7 @@
 --   ClubLifeDeps.Leg, .Point -- B2B.Leg (a leg under way) and B2B.Point (a route's point)
 --   ClubLifeDeps.DjPlanCfg   -- DjPlan.Cfg's shape
 --   ClubLifeDeps.BeatSource, .BeatTrack -- ClubBeat.Source and ClubBeat.Track (by typeof: the cast require hides them)
+--   ClubLifeDeps.BeatVenue   -- a venue's values for sourceFor
 -- Mirror of studio/club/ClubLifeDeps.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -130,29 +134,70 @@ local function staffSpeech(): StaffSpeech?
 	return speechFound
 end
 
--- a track's drop cues for the beat source: its published map on ReplicatedStorage.ClubLife, parsed by ClubBeat
 type BeatCues = typeof((ClubBeat.parseCues(nil)))
 
-local function beatCuesOf(key: string): BeatCues?
-	local config = ReplicatedStorage:FindFirstChild(ClubNames.Inst.ClubLife)
-	if config == nil then
-		warn("ClubLifeDeps: no ReplicatedStorage.ClubLife yet, so the shared beat has no peaks for " .. key)
-		return nil
+-- one venue's values for its beat source: its name, its tracks' analyses and hand tempos, its bar, its semantic
+-- params, and where its cue maps are published (the Configuration under ReplicatedStorage and the attribute prefix)
+export type BeatVenue = {
+	name: string,
+	tracks: TrackData,
+	tempo: { [string]: number },
+	beatsPerBar: number,
+	energyStep: number,
+	maxLate: number,
+	config: string,
+	cueMapAttribute: string,
+}
+
+-- a venue's beat source: ClubBeat.new over its values, its cues read from its published maps when a track is first
+-- built (warned when the Configuration is not there yet, and for each unreadable entry)
+local function sourceFor(venue: BeatVenue)
+	local function cuesOf(key: string): BeatCues?
+		local config = ReplicatedStorage:FindFirstChild(venue.config)
+		if config == nil then
+			warn(
+				"ClubLifeDeps: "
+					.. venue.name
+					.. " has no published cue maps yet, so the shared beat has no peaks for "
+					.. key
+			)
+			return nil
+		end
+		local map = config:GetAttribute(venue.cueMapAttribute .. key)
+		local cues, bad = ClubBeat.parseCues(if type(map) == "string" then map else nil)
+		for _, entry in bad do
+			warn(
+				"ClubLifeDeps: "
+					.. venue.name
+					.. " "
+					.. key
+					.. " cue entry '"
+					.. entry
+					.. "' skipped by the shared beat"
+			)
+		end
+		return cues
 	end
-	local map = config:GetAttribute(Kit.ClubLife.CueMapAttribute .. key)
-	local cues, bad = ClubBeat.parseCues(if type(map) == "string" then map else nil)
-	for _, entry in bad do
-		warn("ClubLifeDeps: " .. key .. " cue entry '" .. entry .. "' skipped by the shared beat")
-	end
-	return cues
+	return ClubBeat.new({
+		venue = venue.name,
+		tracks = venue.tracks,
+		tempo = venue.tempo,
+		beatsPerBar = venue.beatsPerBar,
+		params = { energyStep = venue.energyStep, maxLate = venue.maxLate, accent = nil },
+		cuesOf = cuesOf,
+	})
 end
 
-local beatSource = ClubBeat.new({
+-- ECLIPSE's beat source
+local beatSource = sourceFor({
+	name = Kit.ClubLife.SoundZone,
 	tracks = TrackData,
 	tempo = Kit.ClubLife.Tempo,
 	beatsPerBar = Kit.ClubLife.BarBeats,
-	params = { energyStep = Kit.ClubLife.ShowBeat.EnergyStep, maxLate = Kit.ClubLife.ShowBeat.MaxLate, accent = nil },
-	cuesOf = beatCuesOf,
+	energyStep = Kit.ClubLife.ShowBeat.EnergyStep,
+	maxLate = Kit.ClubLife.ShowBeat.MaxLate,
+	config = ClubNames.Inst.ClubLife,
+	cueMapAttribute = Kit.ClubLife.CueMapAttribute,
 })
 
 export type ClubCfg = typeof(Kit.ClubLife)
@@ -198,6 +243,7 @@ return table.freeze({
 	TrackData = TrackData,
 	BeatMap = BeatMap,
 	ClubBeat = ClubBeat,
+	sourceFor = sourceFor,
 	beatSource = beatSource,
 	Transport = Transport,
 	ClubDance = ClubDance,
