@@ -11,12 +11,14 @@
 --     written; marks the clone through SeoulShow.of(kit).rows: modelRig(Show.Rig, Show.Venue) and, for each run,
 --     modelRun(Model, Run, Show.Venue); then SeoulRows.build(parent, clone, plan, kit), which checks every row first and
 --     errors whole on a bad one. So the built rig model carries VenueNames.Tag.Rig and VenueNames.Attr.Venue, and each
---     run's model VenueNames.Tag.Fixture, VenueNames.Attr.Run and VenueNames.Attr.Venue.
+--     run's model VenueNames.Tag.Fixture, VenueNames.Attr.Run and VenueNames.Attr.Venue. Then
+--     SeoulProductionSound.build(parent, plan, kit.Kit) builds the stadium's music zone from Production.SoundPoints
+--     (it warns and builds no music when one of its inputs is missing).
 -- A missing input warns once, naming SeoulProduction and the reason, and the rest is built: no Production table builds
 -- nothing; no Show, no venue id or a kit without VenueNames builds the rows with no marks; a Rig index that names no
 -- Models row leaves the rig unmarked; a run whose Model names no Models row or whose Run is empty is left unmarked (one
--- warning listing them). Reads no Kit value; the requires are SeoulNames, SeoulParts (types), SeoulRowsRead (types),
--- SeoulRows and SeoulShow.
+-- warning listing them). Reads no Kit value itself; the requires are SeoulNames, SeoulParts (types), SeoulRowsRead
+-- (types), SeoulRows, SeoulShow and SeoulProductionSound.
 -- Test: python3 studio/gates/luau_bundle.py studio/context/tests/seoul_production.luau kit
 --     studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau
 --     studio/context/SeoulShow.luau studio/context/SeoulProduction.luau
@@ -24,6 +26,7 @@
 -- project folder.
 local SeoulNames = require("./SeoulNames")
 local SeoulParts = require("./SeoulParts")
+local SeoulProductionSound = require("./SeoulProductionSound")
 local SeoulRows = require("./SeoulRows")
 local SeoulRowsRead = require("./SeoulRowsRead")
 local SeoulShow = require("./SeoulShow")
@@ -31,6 +34,8 @@ local SeoulShow = require("./SeoulShow")
 type SeoulPlan = SeoulParts.SeoulPlan
 type SeoulKit = SeoulParts.SeoulKit
 type Tables = SeoulRowsRead.Tables
+type SoundPlan = SeoulProductionSound.PlanInput
+type SoundKit = SeoulProductionSound.KitInput
 
 -- a fixture run to mark: its Models index and run id
 export type RunMark = { model: number, run: string }
@@ -155,6 +160,9 @@ local function build(parent: Model, plan: SeoulPlan, kit: SeoulKit)
 		mark(tables, marks, kit)
 	end
 	SeoulRows.build(parent, tables, plan, kit)
+	-- SeoulProductionSound reads narrow views (PlanInput, KitInput) of the generated plan and the untyped Kit, which the
+	-- checker can't relate to their whole types; it checks that each field it reads is there before building
+	SeoulProductionSound.build(parent, (plan :: unknown) :: SoundPlan, (kit.Kit :: unknown) :: SoundKit)
 end
 
 local SeoulProduction: SeoulParts.SectionModule = table.freeze({ build = build })

@@ -22,15 +22,17 @@ local function check(ok: boolean, what: string)
 	end
 end
 
--- CollectionService in the mock DataModel: records each tag and the zone attribute the instance held when tagged
+-- the mock DataModel's CollectionService, its AddTag wrapped to record each tag and the zone attribute the instance
+-- held when tagged
 local tagged = {} -- { inst, tag, zoneAtTag }
 local Kit = Mock.kit(kitSrc)
 local S = Kit.Sound
-local collection = Mock.new("CollectionService")
-collection.AddTag = function(_, inst, tag)
+local collection = Mock.CollectionService
+local addTag = rawget(collection, "AddTag")
+rawset(collection, "AddTag", function(self, inst, tag)
 	table.insert(tagged, { inst = inst, tag = tag, zone = inst:GetAttribute(S.PlacedZoneAttribute) })
-end
-collection.Parent = Mock.game
+	addTag(self, inst, tag)
+end)
 
 local SeoulParts = Mock.load(partsSrc, "SeoulParts", { SeoulNames = SeoulNames, SeoulPlan = SeoulPlan })
 local Sound = Mock.load(soundSrc, "SeoulProductionSound", { SeoulNames = SeoulNames, SeoulParts = SeoulParts })
