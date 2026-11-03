@@ -7,7 +7,7 @@ What it owns
 - The key names (KEY_*), the encoded column order (COLUMNS) and the decoded one (FIELDS), the shape names (SHAPE_*),
   the part flag letters (FLAG_*), the stream modes (STREAM_*), the finish prefixes (FINISH_*), the light, sign and
   emitter kinds, the attribute kinds (ATTR_KIND_*) and the show's attribute names and venue id (ATTR_SHOW_DOMAIN,
-  ATTR_SHOW_SAMPLE, ATTR_VENUE, VENUE_ID, mirrors of their Luau sources): one definition each, imported by the core and
+  ATTR_SHOW_SAMPLE, ATTR_VENUE, VENUE_ID, ATTR_RUN, TAG_FIXTURE, TAG_RIG, mirrors of their Luau sources): one definition each, imported by the core and
   the sections.
 - `is_finish(key)`: whether a string is a finish key (FINISH_*).
 - `RowWriter` (alias `Rows`), the writer. The plan core hands one out as `ctx.rows()`; it needs no ctx. Every index
@@ -190,6 +190,9 @@ ATTR_SHOW_DOMAIN = "ShowDomain"  # mirrors SeoulNames.Attr.ShowDomain (a lit str
 ATTR_SHOW_SAMPLE = "ShowSample"  # mirrors SeoulNames.Attr.ShowSample (a lit strip's sample)
 ATTR_VENUE = "ShowVenue"  # mirrors VenueNames.Attr.Venue (b1's venues.md v1.3)
 VENUE_ID = "hanmadang"  # mirrors the stadium's Kit.ShowVenues id (s3's entry)
+ATTR_RUN = "ShowRun"  # mirrors VenueNames.Attr.Run (a fixture run's stable id)
+TAG_FIXTURE = "ShowFixture"  # mirrors VenueNames.Tag.Fixture (a fixture run outside its rig model)
+TAG_RIG = "ShowRig"  # mirrors VenueNames.Tag.Rig (a show rig model)
 
 SHAPE_BOX = "box"
 SHAPE_WEDGE = "wedge"
