@@ -86,12 +86,16 @@ local function newBus(): Bus
 	return { haze = nil, ROLE = ROLES }
 end
 
--- a handle over show and rave (Kit.ClubLife's unless given), every warning collected
+-- Kit.ClubLife.Show with the haze's switch on (Kit ships it off until the venue session feeds it)
+local SHOW_ON = table.clone(Kit.ClubLife.Show)
+SHOW_ON.Families = { Haze = true }
+
+-- a handle over show and rave (Kit.ClubLife's, the haze's switch on, unless given), every warning collected
 local function handle(show: any?, rave: any?): (RoomHaze.Handle, Bus, { string })
 	local warnings: { string } = {}
 	local bus = newBus()
 	local h = RoomHaze.new({
-		show = if show ~= nil then show else Kit.ClubLife.Show,
+		show = if show ~= nil then show else SHOW_ON,
 		rave = if rave ~= nil then rave else Kit.ClubLife.Rave,
 		plan = Plan,
 		warn = function(m: string)
