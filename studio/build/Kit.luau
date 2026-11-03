@@ -1055,12 +1055,6 @@ do
 			"Peak-Time Tribal Techno (DistroKid)",
 			"tribal peak-time techno for the stadium's hard set",
 		},
-		{
-			"StadiumPeakHourVelocity",
-			114819383192465,
-			"Peak Hour Velocity (DistroKid)",
-			"fast peak-hour techno for the stadium's hard set",
-		},
 	}
 	-- the keys of `tracks` in order, each added to Kit.Sound.Assets, then `tail`'s
 	local function keys(tracks, tail)
