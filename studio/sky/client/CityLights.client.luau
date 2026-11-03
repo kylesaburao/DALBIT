@@ -45,12 +45,33 @@ local v = read(ReplicatedStorage:WaitForChild(N.Inst.SkySync))
 local city = v.City
 local hours = SkyLit(v.Sun)
 local mirror, lit, noon = hours.mirror, hours.lit, hours.noon
--- the roots, each a path of child names from Workspace (Kit.Atmosphere.Client's names, on SkySync)
-local ROOTS: { CityRoots.Path } = table.freeze({
-	table.freeze({ v.ContextRoot }),
-	table.freeze({ v.SeoulRoot, v.SeoulTowers }),
-})
 local PATH_SEPARATOR = "." -- between a root path's names in a warning
+
+-- a root's path from SkySync's names, leaving out (with a warning) a root whose names SkySync lacks, so a missing name
+-- never makes a shorter path that would light the wrong folder
+local function rootPath(...: string?): CityRoots.Path?
+	local path: CityRoots.Path = {}
+	for i = 1, select("#", ...) do
+		local name = select(i, ...)
+		if name == nil then
+			warn("CityLights: SkySync lacks a root's name (Kit.Atmosphere.Client); that root's lights stay as built")
+			return nil
+		end
+		table.insert(path, name)
+	end
+	return table.freeze(path)
+end
+
+-- the roots, each a path of child names from Workspace (Kit.Atmosphere.Client's names, on SkySync)
+local ROOTS: { CityRoots.Path } = {}
+local contextPath, towersPath = rootPath(v.ContextRoot), rootPath(v.SeoulRoot, v.SeoulTowers)
+if contextPath ~= nil then
+	table.insert(ROOTS, contextPath)
+end
+if towersPath ~= nil then
+	table.insert(ROOTS, towersPath)
+end
+table.freeze(ROOTS)
 local OWN = "own" -- the own tower's window in City.windows (ContextPlan.CITY)
 local OFF = 1 -- an off part's Transparency: fully transparent
 local LINE_SEPARATOR = "|" -- between a tower's name and its line's bucket in a line key
