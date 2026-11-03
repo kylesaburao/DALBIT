@@ -29,18 +29,27 @@ API
 The `Lifts` table (b3's fields; one row per tower and landing): Lifts[towerKey][floorKey] with floorKey "Lobby" (here)
 or "SkyFloor" (the sky floors, through lift_lobby):
     z            the finished floor's z (studs above the street)
-    path         the LiftLobby model's dotted path, Workspace.DalbitSeoul.Towers.<Key>.Lobby.LiftLobby
+    storey       the figure the ride counter runs to: storey(z), round(z * M_PER_STUD * Kit.Lifts.LOWER / ALTITUDE_M)
+                 (answer 67); the street lobby (z 0) is 1
+    path         the LiftLobby model's dotted path, always the full form from Workspace:
+                 Workspace.DalbitSeoul.Towers.<Key>.<Floor model>.LiftLobby (the lobby's Workspace.DalbitSeoul.Towers.
+                 <Key>.Lobby.LiftLobby; the sky's under its SkyFloor model)
     faceX        the lift wall's hall face, plan x
     inward       +1 or -1 along plan x from the lift wall into the hall (LiftGeometry's Door.inward)
     door1Y       door 1's middle, plan y; door i's middle is door1Y + (i - 1) * pitch (plan +y), each LIFT_DOOR wide
     pitch        the shafts' pitch along y (Plan LIFT_PITCH)
     doors        the bank's cars (answer 52: two, 1호기 and 2호기)
+    depth        the shaft's depth along x, the lift wall's back face to the back wall's inner face: Moonlight's
+                 (LOBBY[1] - LOBBY_WALL) - (CORE[1] + CORE_WALL), the void b3's car fills
+    framed       false: the doors have no architraves (FRAMED)
+    bayWidth     the directory bay's clear width along the lift wall's face: door 2's far jamb to the return wall's
+                 cladding face (the return wall less panelD)
+    panelD       the cladding's depth off the hall's return walls (Kit.Detail.PANELLING_D)
     callPanel    {x, y, z}: the call panel's centre on the wall face, between the two doors (Kit.Lifts.CallPanel.z up)
     directory    {x, y, z}: the directory plate's centre on the wall face, in the bay past door 2
                  (Kit.Lifts.Directory.z up)
     teleport     {x, y, z}: the staff teleport point on the hall floor, in front of the directory bay
-The sky module adds its rows to the same Lifts[towerKey] (seoul_towers merges modules' tables by key: s4 to settle
-whether the sky returns its own key or base merges per tower).
+The sky module returns its rows under the same key; seoul_towers merges Lifts a floor at a time (NESTED_TABLES).
 """
 import sys
 from pathlib import Path
@@ -53,7 +62,7 @@ import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
-    CAR_SLAB, CORE_WALL, D, DN, DOOR_H, DOWNLIGHT, DOWN_FACE, FIN_BLACKSTONE, FIN_CONCRETE, FIN_GLOW, FIN_HOOD,
+    CAR_SLAB, CORE_WALL, CP, D, DN, DOOR_H, DOWNLIGHT, DOWN_FACE, FIN_BLACKSTONE, FIN_CONCRETE, FIN_GLOW, FIN_HOOD,
     FIN_INVISIBLE, FIN_LIFT_DOOR, FIN_STAINLESS, FIN_WALNUT, GROUP, INTERIOR_LIFT_HALL, LIGHT_DOOR_SPOT, LOBBY_H,
     MCOL, MULLION_W, M_LIFT, N_CEILING, N_DOOR, N_HALL_CEILING, N_INFILL, N_PANEL, N_SEAM, N_SHAFT, N_SILL, N_SLOT,
     N_SPOT, N_WAINSCOT, N_WALL, N_ZONE, PATH_ROOT, PATH_SEP, RECESS, ROLE, RP, S, SEAM_W, SET, STAND_Z, WAINSCOT_H,
@@ -86,6 +95,14 @@ FRONT_CLEAR = 7.5              # b3: clear floor in front of the doors (its NPC 
 HALL_D = FRONT_CLEAR + CORE_WALL   # the hall's depth: the clear floor plus a core wall, so the mouth stands clear of it
 DIR_BAY = LIFT_PITCH - LIFT_DOOR   # the wall past the bank for the directory: as wide as the wall between two doors
 TOL = 0.05                     # b3's door and void dimensions: within this
+# answer 67 (the user): a landing's storey figure is the house's convention, the lower floor's key (Kit.Lifts.LOWER,
+# 150) at the junction's height (context_plan ALTITUDE_M), scaled to the landing's height in metres
+LOWER_STOREY = int(kit_number(r'^\tLOWER = "(\d+)",', "Kit.Lifts.LOWER"))
+ALTITUDE_M = CP["ALTITUDE_M"]
+M_PER_STUD = CP["M_PER_STUD"]
+LOBBY_STOREY = 1               # the street lobby's figure (b3 shows it as L)
+FRAMED = False                 # the doors open in the lift wall's plain reveal: no brass architrave (Kit.Lifts.Floors'
+                               # framed), so b3's held strip runs tight round the opening on the wall's face
 
 
 
@@ -145,10 +162,17 @@ def front_clear(lay, z_floor):
                 z0=z_floor + STAND_Z, z1=z_floor + DOOR_H)
 
 
+def storey(z_floor):
+    """The figure a landing's ride counter runs to (answer 67): round(height_m * Kit.Lifts.LOWER / ALTITUDE_M), the
+    landing's height in metres over the street; the street lobby (z 0) is LOBBY_STOREY."""
+    return LOBBY_STOREY if z_floor <= 0 else round(z_floor * M_PER_STUD * LOWER_STOREY / ALTITUDE_M)
+
+
 def lifts_row(lay, tower, z_floor, path):
     x = lay["faceX"]
-    return dict(z=z_floor, path=path, faceX=x, inward=lay["s"], door1Y=lay["cy"] + sum(lay["doors"][0]) / 2,
-                pitch=LIFT_PITCH, doors=LIFTS,
+    return dict(z=z_floor, storey=storey(z_floor), path=path, faceX=x, inward=lay["s"],
+                door1Y=lay["cy"] + sum(lay["doors"][0]) / 2, pitch=LIFT_PITCH, doors=LIFTS, depth=SHAFT_D,
+                framed=FRAMED, bayWidth=(lay["v1"] - PANEL_D) - lay["doors"][-1][1], panelD=PANEL_D,
                 callPanel=dict(x=x, y=lay["cy"] + lay["call_v"], z=z_floor + CALL_Z),
                 directory=dict(x=x, y=lay["cy"] + lay["dir_v"], z=z_floor + DIRECTORY_Z),
                 teleport=dict(x=lay["x"](lay["uf"] + HALL_D / 2), y=lay["cy"] + lay["dir_v"], z=z_floor))
