@@ -8,9 +8,10 @@
 --
 --   ClubLifeSetup.publish(owner)      -- S.script = owner (the ClubLife Script); the old client values and crowd
 --       -- removed; ReplicatedStorage.ClubLife made with one attribute per Kit.ClubLife.Client entry (same name and
---       -- value), the club's geometry (ClubMin and ClubMax: the club box; VestibuleMin and VestibuleMax; PitCenter;
---       -- PitRadii) and one Anim_<Name> per Kit.ClubLife.Anim id; the crowd folder made; the thrown sticks' floor
---       -- (ClubThrow.start)
+--       -- value) but each ECLIPSE track's CueMap_<key>, which is CueMaps.resolve's: its hand map (Kit.ClubLife.Cues),
+--       -- else its analysis's cues (Show/TrackData), else "" (each of CueMaps' warning lines warned once); the club's
+--       -- geometry (ClubMin and ClubMax: the club box; VestibuleMin and VestibuleMax; PitCenter; PitRadii) and one
+--       -- Anim_<Name> per Kit.ClubLife.Anim id; the crowd folder made; the thrown sticks' floor (ClubThrow.start)
 --   ClubLifeSetup.floorExclude()      -- S.cfg: Kit.ClubLife's values, with the floor raycast ignoring the crowd and
 --       -- the house's NPCs (the Life script's Workspace.DalbitHouse, whenever it exists), and Kit.Npc.WalkFail's, so a
 --       -- club walk that finally gives up warns its walk-failure line (NpcWalk.reportFail) as the house's and the
@@ -46,6 +47,18 @@ local GEOMETRY = SHARED.Geometry
 
 local ClubLifeSetup = {}
 
+-- each ECLIPSE track's cue map on config: its hand map, else its analysis's cues, else none (CueMaps.resolve)
+local function publishCueMaps(config: Configuration)
+	local lists = { Kit.Sound.Playlists.Eclipse, Kit.Sound.Party.Eclipse }
+	local maps, lines = D.CueMaps.resolve(lists, C.Cues, D.TrackData, D.CueMaps.params(C.Show.Cues))
+	for _, line in lines do
+		warn(line)
+	end
+	for key, map in maps do
+		config:SetAttribute(C.CueMapAttribute .. key, map)
+	end
+end
+
 local function cleanOld(parent: Instance, name: string)
 	local old = parent:FindFirstChild(name)
 	if old ~= nil then
@@ -63,6 +76,7 @@ function ClubLifeSetup.publish(owner: Script)
 	for name, value in C.Client do
 		config:SetAttribute(name, value)
 	end
+	publishCueMaps(config)
 	config:SetAttribute(GEOMETRY.ClubMin, Geo.clubMin)
 	config:SetAttribute(GEOMETRY.ClubMax, Geo.clubMax)
 	config:SetAttribute(GEOMETRY.VestibuleMin, Geo.vestMin)
