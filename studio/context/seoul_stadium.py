@@ -1,0 +1,399 @@
+"""The Seoul 2100 stadium shell's section (brief 42, s2): the facade seoul_plan.py loads as `seoul_stadium`. It owns
+the section's assembly (one rows writer through the four section modules, in order), the openings other builders cut
+into s2's floors (`peer_openings`), the numbers peers read (`interfaces`), the archive objects deliberately not built
+(`omitted`), and the section's checks across modules.
+
+API (seoul_plan's section contract):
+- section(ctx) -> dict: w = ctx.rows(); openings = peer_openings(ctx); then seoul_stadium_floor, seoul_stadium_drum,
+  seoul_stadium_entrances and seoul_stadium_stage, each `build(ctx, w, openings) -> dict` of extra tables, in that
+  order. Returns w.tables() plus every module's extra tables (a key two modules return is an error, except OMITTED,
+  whose lists are joined), plus:
+    entrances   the entrances module's records {key, sourceId, kind, x, y, inX, inY, yaw, width} ([] until it exists)
+    interfaces  plan studs peers read: washR, washZ0, washZ1 (s3's wash mounts on the concourse roof's inner fascia),
+                drumTop, finR (the fins' outer radius), glazingR (the glazing's outer face), slabBottom, deckTop,
+                deckBottom, deckOpeningR (s5's heads stay inside it)
+    omitted     [{id, reason}]: archive objects deliberately not built
+    built       [{module, parts}]: the modules that ran, in order, and the Parts rows each added (rows are appended
+                in that order, so module k owns the rows after the first k - 1 modules' counts)
+  A module whose file is not yet written prints `PENDING <module>` and is skipped.
+- peer_openings(ctx, log=print) -> dict: plan-stud convex polygons (CCW vertex lists), a list per key: OPEN_RISERS
+  (s3's eight service risers), OPEN_WELLS (s5's three concourse stair wells), OPEN_ARRIVAL (s5's arrival stair well),
+  OPEN_DECK (the deck's two openings: the stage lift's, then the spiral stair's). Every value not yet sent by its owner
+  is a named PROVISIONAL constant here and prints a PROVISIONAL line through `log`.
+- checks(ctx, tables) -> list[(bool, str)]: each module's checks(ctx, tables), then the section's (_section_checks:
+  metas, coverage, models, budgets, signs, no coplanar overlap, no two parts interpenetrating, the deck's openings),
+  which read the encoded row tables only through seoul_rows.reader(tables).
+
+Units: archive metres and degrees in the constants (seoul_stadium_dims for shared ones); plan studs only through
+ctx.xy, ctx.z, ctx.studs and ctx.yaw.
+"""
+from __future__ import annotations
+
+import importlib
+import importlib.util
+import math
+import os
+import sys
+from types import ModuleType
+from typing import Any, Callable, Optional
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+import seoul_rows as rows  # noqa: E402
+import seoul_stadium_checks as sc  # noqa: E402
+import seoul_stadium_dims as dims  # noqa: E402
+import seoul_stadium_geom as geom  # noqa: E402
+
+Polygon = list[geom.Point]
+Log = Callable[[str], None]
+Check = tuple[bool, str]
+
+# The section modules, in build order (each exposes build(ctx, w, openings) and checks(ctx, tables)).
+FLOOR, DRUM, ENTRANCES, STAGE = ("seoul_stadium_floor", "seoul_stadium_drum", "seoul_stadium_entrances",
+                                 "seoul_stadium_stage")
+SIBLINGS = (FLOOR, DRUM, ENTRANCES, STAGE)
+PENDING = "PENDING"
+PROVISIONAL = "PROVISIONAL"
+
+# The section table's keys beside the row tables.
+ENTRANCES_KEY = "entrances"
+INTERFACES_KEY = "interfaces"
+OMITTED_KEY = "omitted"
+BUILT_KEY = "built"
+BUILT_MODULE, BUILT_PARTS = "module", "parts"
+OMITTED_ID, OMITTED_REASON = "id", "reason"
+
+# peer_openings' keys.
+OPEN_RISERS, OPEN_WELLS, OPEN_ARRIVAL, OPEN_DECK = "risers", "wells", "arrival", "deck"
+
+FULL_TURN, HALF_TURN = 360.0, 180.0
+AXIS_TOL_DEG = 0.5    # a column within this of an exit's axis stands on it (columns sit on the 15-degree grid)
+
+# --- the omitted archive objects (answer 14, as corrected by d2's settlement) --------------------------------------
+ARRIVAL_COLUMN = "stadium.perimeter_column.017"  # "Perimeter facade column 19", on the arrival axis (archive 270)
+FASCIA_ID = "stadium.perimeter_fascia.%03d"
+ARRIVAL_FASCIAS = range(59, 63)  # the fascia arcs 264 to 276 degrees, where the arrival portal stands
+OMIT_COLUMN_REASON = "answer 14: the arrival portal stands in place of perimeter column 19"
+OMIT_FASCIA_REASON = "answer 14: the arrival portal replaces the drum's glazing across its width"
+# answer 64: the columns standing on the twelve exits' axes (15 + 30k degrees) go, so each exit is one clear 5 m
+# opening; checks confirm every id here stands on an exit axis and that no other column does
+EXIT_COLUMNS = tuple("stadium.perimeter_column.%03d" % n for n in (2, 4, 6, 7, 9, 11, 13, 14, 16, 18, 20, 21))
+OMIT_EXIT_COLUMN_REASON = "answer 64: each exit is one clear 5 m opening; the column on its axis is dropped"
+
+# --- s3's risers (provisional until seoul_production.riser_boxes merges) -------------------------------------------
+PRODUCTION = "seoul_production"
+RISER_BOXES = "riser_boxes"
+RISER_CENTRE, RISER_SIZE, RISER_YAW = "C", "S", "Yaw"  # riser_boxes' record fields: plan studs and plan degrees
+SHAFT_ROLE = "production_shaft"  # basement.production_shaft.00n: the archive's eight risers, the provisional boxes
+
+# --- s5's concourse stair wells (PROVISIONAL: s2's ask to s5, docs/builders/s2.md) --------------------------------
+WELL_DEGS = (60.0, 180.0, 300.0)  # three straight tangential wells, centred on these archive angles
+WELL_R0, WELL_R1 = 64.7, 69.0     # their radial band, clear of the perimeter columns' inner faces (73.05)
+WELL_LEN = 19.8                   # 66 studs: 20 risers of tread 3 studs plus a 6-stud landing
+
+# --- s5's arrival stair well (PROVISIONAL: answer 46, s5 sends the rect) ------------------------------------------
+ARRIVAL_DEG = dims.ARRIVAL[1]     # on the arrival axis
+ARRIVAL_R0, ARRIVAL_R1 = 56.0, 74.0   # from the drum's inner side in toward corridor D (answer 46)
+ARRIVAL_WELL_W = 4.3              # 12 studs clear plus two 0.35 m walls
+
+# --- the deck's two openings (PROVISIONAL: s5 sends the rects) -----------------------------------------------------
+STAGE_LIFT_ID = "stage.access_lift.001"  # the archive's lift footprint
+SPIRAL_CENTRE = (-2.6, -1.0)      # the spiral stair's opening, beside the lift (answer 45), inside OPENINGS_INSIDE_R
+SPIRAL_SIDE = 3.6                 # its square opening
+
+# --- the omitted list's settled ids and the section's own share of the archive -------------------------------------
+S2_PREFIXES = ("stadium.", "stage.", "operations.exit_threshold.")
+S2_IDS = ("site.grade_slab.001", "site.concourse_slab.001", "site.drainage_channel.001")
+# stage.* objects below the deck are s5's (the working lift and the pit, docs/builders/s2.md)
+S5_STAGE_IDS = (STAGE_LIFT_ID, "stage.stage_service_pit.001")
+
+# --- answer 39 item 6's part budgets: (label, parts, the modules charged) -----------------------------------------
+BUDGETS = (("drum, concourse and entrances", 6500, (DRUM, ENTRANCES)),
+           ("floor and DJ platform", 3000, (FLOOR, STAGE)))
+BUDGET_LIMIT = 1.5    # a group fails above this many times its budget
+MAX_LISTED = 5        # offenders listed per failing check
+
+
+# --- the section modules -------------------------------------------------------------------------------------------
+def sibling(name: str, log: Optional[Log] = print) -> Optional[ModuleType]:
+    """The section module, or None (printing `PENDING <name>`) while its file is not yet written. An error inside a
+    present module raises."""
+    if importlib.util.find_spec(name) is None:
+        if log is not None:
+            log("%s %s: not yet written, skipped" % (PENDING, name))
+        return None
+    return importlib.import_module(name)
+
+
+def _merge(out: dict[str, Any], extras: dict[str, Any], name: str) -> None:
+    if not isinstance(extras, dict):
+        raise TypeError("seoul_stadium: %s.build returned %s, not a dict" % (name, type(extras).__name__))
+    for key, value in extras.items():
+        if key == OMITTED_KEY:
+            out.setdefault(OMITTED_KEY, []).extend(value)
+        elif key in out:
+            raise ValueError("seoul_stadium: %s returns %r, which the section already has" % (name, key))
+        else:
+            out[key] = value
+
+
+def omitted() -> list[dict[str, str]]:
+    out = [{OMITTED_ID: ARRIVAL_COLUMN, OMITTED_REASON: OMIT_COLUMN_REASON}]
+    out += [{OMITTED_ID: FASCIA_ID % n, OMITTED_REASON: OMIT_FASCIA_REASON} for n in ARRIVAL_FASCIAS]
+    out += [{OMITTED_ID: c, OMITTED_REASON: OMIT_EXIT_COLUMN_REASON} for c in EXIT_COLUMNS]
+    return out
+
+
+def _check_exit_columns(ctx: Any) -> list[Check]:
+    """Answer 64's list matches the archive: each dropped column stands on an exit's axis, and no kept one does."""
+    exit_degs = [deg for _, deg, _ in dims.EXITS]
+
+    def on_exit(obj: dict[str, Any]) -> bool:
+        x, y = obj["geometry"]["center"][:2]
+        a = math.degrees(math.atan2(y, x)) % FULL_TURN
+        return any(abs((a - d + HALF_TURN) % FULL_TURN - HALF_TURN) < AXIS_TOL_DEG for d in exit_degs)
+
+    cols = ctx.role("perimeter_column")
+    on = sorted(o["id"] for o in cols if on_exit(o))
+    return [(on == sorted(EXIT_COLUMNS), "answer 64: the columns on the exit axes are exactly the dropped ones (%d)"
+             % len(on))]
+
+
+def interfaces(ctx: Any) -> dict[str, float]:
+    """The numbers peers read, in plan studs (s3's keys)."""
+    return {
+        "washR": ctx.studs(dims.INNER_FASCIA_R),
+        "washZ0": ctx.z(dims.CONCOURSE_CLEAR),
+        "washZ1": ctx.z(dims.CONCOURSE_ROOF_TOP),
+        "drumTop": ctx.z(dims.DRUM_TOP),
+        "finR": ctx.studs(dims.FIN_R1),
+        "glazingR": ctx.studs(dims.GLAZING_R + dims.GLAZING_T / 2),
+        "slabBottom": ctx.z(dims.SLAB_BOTTOM),
+        "deckTop": ctx.z(dims.STAGE_TOP),
+        "deckBottom": ctx.z(dims.DECK_BOTTOM),
+        "deckOpeningR": ctx.studs(dims.OPENINGS_INSIDE_R),
+    }
+
+
+def section(ctx: Any) -> dict[str, Any]:
+    w = ctx.rows()
+    openings = peer_openings(ctx)
+    extras: dict[str, Any] = {OMITTED_KEY: omitted()}
+    built: list[dict[str, Any]] = []
+    for name in SIBLINGS:
+        mod = sibling(name)
+        if mod is None:
+            continue
+        before = w.count()
+        _merge(extras, mod.build(ctx, w, openings), name)
+        built.append({BUILT_MODULE: name, BUILT_PARTS: w.count() - before})
+    out: dict[str, Any] = w.tables()
+    out[ENTRANCES_KEY] = []
+    out[INTERFACES_KEY] = interfaces(ctx)
+    out[BUILT_KEY] = built
+    for key, value in extras.items():
+        if key in out and key != ENTRANCES_KEY:
+            raise ValueError("seoul_stadium: a module returns %r, which the section already has" % key)
+        out[key] = value
+    return out
+
+
+# --- the peers' openings -------------------------------------------------------------------------------------------
+def _risers(ctx: Any, log: Log) -> list[Polygon]:
+    mod = sibling(PRODUCTION, log=None)
+    if mod is not None and hasattr(mod, RISER_BOXES):
+        return [geom.rect(b[RISER_CENTRE][0], b[RISER_CENTRE][1], b[RISER_SIZE][0], b[RISER_SIZE][1], b[RISER_YAW])
+                for b in getattr(mod, RISER_BOXES)(ctx)]
+    log("%s risers from basement.%s (%s.%s is not yet here)" % (PROVISIONAL, SHAFT_ROLE, PRODUCTION, RISER_BOXES))
+    out = []
+    for obj in ctx.role(SHAFT_ROLE):
+        (cx, cy, _), (sx, sy, _), yaw = ctx.box(obj)
+        out.append(geom.rect(cx, cy, sx, sy, yaw))
+    return out
+
+
+def _radial_rect(ctx: Any, deg: float, r0: float, r1: float, across: float) -> Polygon:
+    """A rectangle r0..r1 out along archive angle deg, `across` wide (archive metres), in plan studs."""
+    r = (r0 + r1) / 2
+    a = math.radians(deg)
+    cx, cy = ctx.xy(r * math.cos(a), r * math.sin(a))
+    return geom.rect(cx, cy, ctx.studs(r1 - r0), ctx.studs(across), ctx.yaw(deg))
+
+
+def _deck(ctx: Any) -> list[Polygon]:
+    (lx, ly, _), (sx, sy, _), yaw = ctx.box(ctx.objects[STAGE_LIFT_ID])
+    sx_, sy_ = ctx.xy(*SPIRAL_CENTRE)
+    side = ctx.studs(SPIRAL_SIDE)
+    return [geom.rect(lx, ly, sx, sy, yaw), geom.rect(sx_, sy_, side, side, ctx.yaw(0.0))]
+
+
+def peer_openings(ctx: Any, log: Log = print) -> dict[str, list[Polygon]]:
+    out = {OPEN_RISERS: _risers(ctx, log)}
+    log("%s wells: s5's concourse stairs at archive %s deg, r %.1f to %.1f m, %.1f m long" % (
+        PROVISIONAL, "/".join("%g" % d for d in WELL_DEGS), WELL_R0, WELL_R1, WELL_LEN))
+    out[OPEN_WELLS] = [_radial_rect(ctx, d, WELL_R0, WELL_R1, WELL_LEN) for d in WELL_DEGS]
+    log("%s arrival: s5's arrival stair on archive %g deg, r %.1f to %.1f m, %.2f m wide" % (
+        PROVISIONAL, ARRIVAL_DEG, ARRIVAL_R0, ARRIVAL_R1, ARRIVAL_WELL_W))
+    out[OPEN_ARRIVAL] = [_radial_rect(ctx, ARRIVAL_DEG, ARRIVAL_R0, ARRIVAL_R1, ARRIVAL_WELL_W)]
+    log("%s deck: the lift at %s's footprint, the spiral %.1f m square at archive %s" % (
+        PROVISIONAL, STAGE_LIFT_ID, SPIRAL_SIDE, SPIRAL_CENTRE))
+    out[OPEN_DECK] = _deck(ctx)
+    return out
+
+
+# --- checks --------------------------------------------------------------------------------------------------------
+Decoded = dict[str, list[Any]]
+
+
+def _col(key: str, name: str) -> int:
+    """A field's position in a decoded row (seoul_rows FIELDS)."""
+    return rows.FIELDS[key].index(name)
+
+
+def _decode(tables: dict[str, Any]) -> tuple[Any, Decoded]:
+    """The section's row tables through seoul_rows.reader: the reader and its decoded rows (read once per checks)."""
+    read = rows.reader(tables)
+    return read, read.decoded()
+
+
+def _sibling_checks(ctx: Any, tables: dict[str, Any]) -> tuple[list[Check], set[str]]:
+    out: list[Check] = []
+    ran = {b[BUILT_MODULE] for b in tables.get(BUILT_KEY, [])}
+    for name in SIBLINGS:
+        if name not in ran:
+            out.append((True, "%s %s (not yet written): its checks are skipped" % (PENDING, name)))
+            continue
+        mod = sibling(name)
+        if mod is None:
+            out.append((False, "%s ran in section() but is gone now" % name))
+            continue
+        out += mod.checks(ctx, tables)
+    return out, ran
+
+
+def _check_metas(d: Decoded) -> list[Check]:
+    meta = _col(rows.KEY_PARTS, "meta")
+    bad = [i for i, row in enumerate(d[rows.KEY_PARTS], start=1) if row[meta] <= 0]
+    return [(len(bad) == 0, "every part carries a Meta row (%d without: %s)" % (len(bad), bad[:MAX_LISTED]))]
+
+
+def _s2_ids(ctx: Any) -> set[str]:
+    return {k for k in ctx.objects if (k.startswith(S2_PREFIXES) or k in S2_IDS) and k not in S5_STAGE_IDS}
+
+
+def _check_coverage(ctx: Any, tables: dict[str, Any], d: Decoded, complete: bool) -> list[Check]:
+    source = _col(rows.KEY_META, "sourceId")
+    used = {m[source] for m in d[rows.KEY_META]}
+    left_out = {o[OMITTED_ID] for o in tables.get(OMITTED_KEY, [])}
+    mine = _s2_ids(ctx)
+    missing = sorted(mine - used - left_out)
+    foreign = sorted((used | left_out) & set(ctx.objects) - mine)
+    out: list[Check] = [(len(foreign) == 0, "no other builder's archive id (%d: %s)" % (
+        len(foreign), foreign[:MAX_LISTED]))]
+    if complete:
+        out.append((len(missing) == 0, "every s2 archive object built or omitted (%d of %d missing: %s)" % (
+            len(missing), len(mine), missing[:MAX_LISTED])))
+    else:
+        out.append((True, "%s coverage, modules not yet written (%d of %d s2 archive ids unbuilt)" % (
+            PENDING, len(missing), len(mine))))
+    return out
+
+
+def _top(models: list[Any], index: int) -> int:
+    parent = _col(rows.KEY_MODELS, "parent")
+    while index != 0 and models[index - 1][parent] != 0:
+        index = models[index - 1][parent]
+    return index
+
+
+def _model_name(models: list[Any], index: int) -> str:
+    return "(section)" if index == 0 else models[index - 1][_col(rows.KEY_MODELS, "name")]
+
+
+def _check_models(d: Decoded) -> list[Check]:
+    import seoul_plan  # the core's chunk size (its CHUNK); loaded here so the section's import stays light
+
+    models = d[rows.KEY_MODELS]
+    col = _col(rows.KEY_PARTS, "model")
+    per_model: dict[int, int] = {}
+    per_top: dict[int, int] = {}
+    for row in d[rows.KEY_PARTS]:
+        per_model[row[col]] = per_model.get(row[col], 0) + 1
+        top = _top(models, row[col])
+        per_top[top] = per_top.get(top, 0) + 1
+    big = sorted((n, _model_name(models, m)) for m, n in per_model.items() if n > seoul_plan.CHUNK)
+    out: list[Check] = [(len(big) == 0, "every model at most %d parts (%d over: %s)" % (
+        seoul_plan.CHUNK, len(big), big[-MAX_LISTED:]))]
+    for top, n in sorted(per_top.items()):
+        out.append((True, "%s holds %d parts" % (_model_name(models, top), n)))
+    return out
+
+
+def _check_budgets(tables: dict[str, Any], read: Any) -> list[Check]:
+    counts = {b[BUILT_MODULE]: b[BUILT_PARTS] for b in tables.get(BUILT_KEY, [])}
+    out: list[Check] = []
+    for label, budget, modules in BUDGETS:
+        n = sum(counts.get(m, 0) for m in modules)
+        out.append((n <= BUDGET_LIMIT * budget, "%s %d parts (answer 39 item 6: about %d, at most %d)" % (
+            label, n, budget, BUDGET_LIMIT * budget)))
+    out.append((True, "%d parts in all" % read.count()))
+    return out
+
+
+def _check_signs(d: Decoded) -> list[Check]:
+    text = _col(rows.KEY_SIGNS, "text")
+    bad = [s[text] for s in d[rows.KEY_SIGNS] if rows.MIDDLE_DOT in s[text]]
+    return [(len(bad) == 0, "no sign text with the middle dot (%d: %s)" % (len(bad), bad[:MAX_LISTED]))]
+
+
+def _describe(read: Any, index: int) -> str:
+    row = read.part(index)
+    meta, model = row[_col(rows.KEY_PARTS, "meta")], row[_col(rows.KEY_PARTS, "model")]
+    source = read.meta(meta)["source_id"] if meta > 0 else "(no meta)"
+    return "row %d (%s, %s)" % (index, "(section)" if model == 0 else read.model(model)["name"], source)
+
+
+def _listed(read: Any, offenders: list[tuple[int, int, float]], unit: str) -> str:
+    listed = ["%s and %s, %.4f %s" % (_describe(read, i), _describe(read, j), v, unit)
+              for i, j, v in offenders[:MAX_LISTED]]
+    return ": " + "; ".join(listed) if len(listed) > 0 else ""
+
+
+def _check_coplanar(read: Any, d: Decoded) -> list[Check]:
+    found = sc.coplanar(d[rows.KEY_PARTS], rows.corners)
+    offenders = found["offenders"]
+    return [(len(offenders) == 0, "no coplanar overlap (%d parts compared, %d cylinders and balls left out; "
+             "%d offenders%s)" % (found["checked"], found["skipped"], len(offenders),
+                                  _listed(read, offenders, "sq studs")))]
+
+
+def _check_solids(read: Any, d: Decoded) -> list[Check]:
+    found = sc.solids(d[rows.KEY_PARTS], rows.corners)
+    offenders = found["offenders"]
+    return [(len(offenders) == 0, "no two parts interpenetrate (%d parts compared, %d cylinders and balls left out; "
+             "%d offenders%s)" % (found["checked"], found["skipped"], len(offenders),
+                                  _listed(read, offenders, "studs deep")))]
+
+
+def _check_deck_openings(ctx: Any) -> list[Check]:
+    centre = ctx.xy(0.0, 0.0)
+    limit = ctx.studs(dims.OPENINGS_INSIDE_R)
+    deck = peer_openings(ctx, log=lambda _line: None)[OPEN_DECK]
+    reach = max(math.dist(centre, p) for poly in deck for p in poly)
+    apart = all(len(geom.clip_convex(a, b)) < geom.MIN_POLYGON_SIDES for a, b in zip(deck, deck[1:]))
+    return [(reach <= limit and apart, "the deck's openings apart and inside r %.1f studs (reach %.1f)" % (
+        limit, reach))]
+
+
+def _section_checks(ctx: Any, tables: dict[str, Any], complete: bool) -> list[Check]:
+    read, d = _decode(tables)
+    return (_check_metas(d) + _check_coverage(ctx, tables, d, complete) + _check_models(d)
+            + _check_budgets(tables, read) + _check_signs(d) + _check_coplanar(read, d)
+            + _check_solids(read, d) + _check_deck_openings(ctx) + _check_exit_columns(ctx))
+
+
+def checks(ctx: Any, tables: dict[str, Any]) -> list[Check]:
+    out, ran = _sibling_checks(ctx, tables)
+    return out + _section_checks(ctx, tables, complete=ran == set(SIBLINGS))

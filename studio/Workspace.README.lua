@@ -1064,8 +1064,12 @@ user's approval; built-in Material, Color3 RGB):
   Soju glass         Glass           90,150,100  Transparency 0.3, bottles
   Brown glass        Glass          110, 70, 40  Transparency 0.3, bottles
   Oxblood            Fabric          92, 32, 34  unused (U4)
-  LED white          Neon           222,228,236  ECLIPSE's LED lines, glow
-                                                lines, corona, panels, lenses
+  LED white          Neon           222,228,236  ECLIPSE and the stadium
+                                                only: ECLIPSE's LED lines,
+                                                glow lines, corona, panels,
+                                                lenses; the stadium's rig and
+                                                DJ console screens (brief 42
+                                                answer 63 and its settlement)
   Polished black     Marble          24, 24, 26  Reflectance 0.25: dance pit
   Teal velvet        Fabric          24, 78, 82  UMBRA seating
   Lacquer            SmoothPlastic   22, 24, 30  Reflectance 0.12: UMBRA
