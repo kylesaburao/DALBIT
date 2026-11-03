@@ -6528,9 +6528,8 @@ Files          Generators: seoul_plan.py, seoul_rows.py, seoul_site.py (and
 ------------
 Workspace.DalbitSeoul.Stadium, round the DJ platform at the root. Archive
 metres (plan studs = m / 0.3) and degrees (CCW from archive east) here.
-Built          9,344 parts (6,040 structural and locked), 61 models, 25
-               SurfaceLights, 31 signs, as built in TestPlace7 and TestPlace5.
-               The lit lines are Glow strips; real lights only in the
+Built          9,389 parts in the plan, 61 models, 25 SurfaceLights, 31
+               signs. The lit lines are Glow strips; real lights only in the
                concourse's coves and the lobby.
 Floor          Floor01..06 (60-degree sectors): the slab, top 0 and underside
                -0.5, from the stage pit's edge (r 8.25) to the drum (r 75.0).
@@ -6569,6 +6568,18 @@ Entrances      Four grand entrances (answers 14, 55), 14.7 (49 studs) clear,
                canopy signed 한마당 CONVERGENCE toward the boulevard and the
                lit lobby (a Kit.Light.LobbyCeiling, totems 무대 STAGE and
                출구 EXITS).
+Lobby          The arrival lobby's ceiling (d2's settlement), 93 parts in
+               Arrival: the G hall's walnut slats (Palette Walnut, the
+               LiftHallWalnut swatch; Kit.LiftHall's ceiling section, 0.3 by
+               0.6 studs, 61 across the portal's 14.7 at its rule's 0.80-stud
+               pitch) running in along the passage under a dark backing
+               (Palette Hood, the LiftHallBacking swatch; BACK_T 0.05 studs),
+               Kit.Detail.COPLANAR_SET under the soffit, from the inner
+               wall's outer face (r 67.17) to the glazing's inner faces;
+               open over the cove (r 70.11 to 70.91), clear round the lit
+               panel's hangers by Kit.LiftHall.REVEAL. Decor, no shadows;
+               the panel and its light hang under it, the slats' underside
+               at 7.80.
 Exits          Exit01..12 (answer 64) at 15 + 30(n - 1) degrees: one clear
                5 m (16.67-stud) opening each, no middle column, glazed sliding
                pairs parked open (always walkable), the door head 3.6, a dark
@@ -6583,8 +6594,9 @@ DJ platform    Stage (r 12.0): a faceted BlackStone base, the PolishedBlack
                Brass, a Glow task strip (parts TaskLightNN), a console with
                LED white screens. Both carry Station; counters FacingYaw.
 Sources        studio/context/seoul_stadium.py (the facade) over
-               seoul_stadium_floor, _drum (+ _drum_checks), _entrances and
-               _stage, with _dims (shared values), _geom, _parts and _checks;
+               seoul_stadium_floor, _drum (+ _drum_checks), _entrances,
+               _lobby and _stage, with _dims (shared values), _geom, _parts
+               and _checks (which reads Kit's values: kit_number, kit_detail);
                generated into SeoulPlan.Stadium (SeoulPlanStadium and its
                pages, never hand-edited); built by SeoulStadium.luau through
                SeoulRows.build; names in SeoulNames.Stadium.
@@ -6606,7 +6618,9 @@ Checks         seoul_plan.py prints: every s2 archive id built or omitted, the
                standing from the floor to the door height (10 studs) within
                12 studs of a well head's guard (6, the aisle, on the deck),
                the step-off side clear 12 studs out, and the ring round it
-               clear of every part and other opening.
+               clear of every part and other opening;
+               the lobby ceiling's slat section and pitch (Kit.LiftHall's),
+               its light unobstructed and its headroom.
                Tests: studio/context/tests/seoul_stadium*_test.py and
                tests/seoul_stadium.luau (a mock build).
 ]==]
