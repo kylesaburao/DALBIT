@@ -5123,7 +5123,10 @@ Plan            studio/context/district_plan.py, the source of truth, prints
                 docs/context-captures/district/.
 Streets         11 original streets (Dalbit-daero, the 76-wide boulevard
                 south of Moonlight's plaza, and ten ro and gil), lanes 11
-                wide, granite curbs with 24-radius fillets and flush
+                wide, and Hanmadang-gil 한마당길, the Seoul stadium's service
+                road (three legs, section 33); the boulevard runs on east of
+                Saebyeok-gil to a dead end at x 1405, the stadium's entry
+                plaza. Granite curbs with 24-radius fillets and flush
                 aprons, crosswalks, medians.
 Paving          Joints on the house's 8-stud tile grid (0.1 wide, README
                 section 7), every second line a 1-stud band of the darker
@@ -6407,4 +6410,113 @@ Build         Facade.portalEnd builds the balustrade's shoe and glass, with
               nothing over them. The zones are script-made and the Sky Garden
               has no parts for them. The live Portal is rebuilt from this kit
               at builder1's MOONLIGHT turn (brief 30).
+
+
+33. THE SEOUL 2100 DEVELOPMENT: 한마당 CONVERGENCE (brief 42)
+------------------------------------------------------------
+Status: built offline; TestPlace5 builds in progress; not in MOONLIGHT.
+A stadium and three towers east of the city, built from the Seoul_2100
+archive (1,806 objects) one for one, at full scale (0.3 m a stud), from parts
+and built-in materials. Finishes are Kit.Palette and Context.Finish only,
+plus Kit.SeoulTowers.Finish.TowerWhite, the towers' lit edges (answer 54).
+Where          The root is the DJ platform's centre at plan (1700, -200) on
+               the street (GROUND_Z), on Dalbit-daero's centre line, about
+               1,610 studs east of Moonlight: the only placement value
+               (ROOT_XY in seoul_plan.py). Archive metres (x east, y north)
+               map to plan studs (1700 + y / 0.3, -200 - x / 0.3), a pure
+               rotation: plan yaw = archive angle - 90, plan z = archive z /
+               0.3 above the street. The archive's south faces plan west.
+Axis           Arrival runs straight east along the boulevard to the grand
+               entrance (the 4th) at (1455, -200): a double-height glazed
+               portal in the finned drum, the fins arching over it. 바람 GUST
+               (B, the twisting tower) at (1458, -619) and 하늘문 SKY GATE
+               (C, the open crown) at (1458, 219) frame it; 바늘 NEEDLE (A,
+               the faceted spire) at (2183, -200) stands behind the stadium
+               on the axis. The development spans plan x 1335 to 2273 and y
+               -742 to 342.
+Root           Workspace.DalbitSeoul (SeoulNames.Root), a Model carrying
+               BuildVersion (SeoulPlan.Root.version), with five section
+               models in this order, each built by its module in
+               ServerStorage.DalbitContext (SeoulNames.Models, .Modules):
+                 Site        SeoulSite        plaza, grounds, exits' paving,
+                                              service heads, the loading yard
+                 Stadium     SeoulStadium     drum, concourse, floor, entrances
+                 Production  SeoulProduction  DJ platform, compounds, pylons, rig
+                 Towers      SeoulTowers      NEEDLE, GUST, SKY GATE, lobbies,
+                                              sky floors
+                 Below       SeoulBelow       the technical levels, tunnels
+Streaming      The towers are Persistent, as the city's. Everything else is
+               Atomic chunks streamed near the player, each a model of at
+               most Root.chunk (1,000) parts, named <prefix>_<n>.
+Attributes     Every built object carries SourceObjectId (its archive id),
+               SemanticGroup (the archive's parent_group), ComponentType and
+               PlacementGroup (SeoulParts.stamp). An object the archive lacks
+               has the id "house.<archive group>.<role>.<nnn>". A lit strip
+               in the show's data carries ShowDomain and ShowSample (its
+               1-based index in that domain). The names are SeoulNames.Attr.
+Plan           studio/context/seoul_plan.py is the source of truth. It reads
+               the archive (data only) and runs the sections seoul_site,
+               seoul_stadium, seoul_production, seoul_towers, seoul_below in
+               that order (a later one reads the earlier tables through ctx),
+               prints its checks (1 the archive's counts, 2 the transform and
+               landmarks, 3 the clearances: 199 to the Bamboo Prism, 433 to the
+               Jade Pagoda, 143 to the plate's east edge, 337 to the east taxi
+               route, 4 its spline; each section's own checks; the fall limit
+               against FALL_Z, GATED until a section reports Lowest) and
+               writes SeoulPlan.luau (Root and one table per section, split
+               per section) and DalbitShared/SeoulShowPlan.luau (Root's x, y,
+               z, mPerStud, version and each section's client table, for
+               clients and Kit.ShowVenues, with its export type SeoulShowPlan).
+               --check prints and writes nothing. Both are generated, never
+               hand-edited; studio/context/tests/seoul_plan_check.py checks
+               they are current.
+Rows           A section emits geometry through the shared row writer
+               (seoul_rows.py, RowWriter via ctx.rows(); schema in
+               docs/detail-notes/seoul/rows.md): Models, Parts (box, wedge,
+               cyl, ball; finish "P:" Kit.Palette, "F:" Context.Finish or
+               "K:" Kit table, each with an optional tone step), Meta, names,
+               tags, attributes, Lights, Attachments, Beams, Gates, Emitters,
+               Signs, Interiors, TabletPlaces and TabletSeats. Every row is
+               a flat list of numbers (strings are indexes into Strings, so
+               the plan types as { { number } }). SeoulRows.build(sectionModel,
+               tables, plan, kit) builds them after SeoulRowsRead.read has
+               checked every row, so a bad set errors whole before anything
+               is built; it yields after every Root.chunk writes. SeoulShow
+               marks the show's rig and fixture runs with VenueNames' tag and
+               attributes (the plan carries only run ids and the venue id).
+Build          Build5o's seoul kind: Build5o.seoul(folder) runs SeoulBuild.
+               build (SeoulParts the shared helpers: Kit's helpers at heights
+               above the street, stamp, model, chunker) in Edit through
+               execute_luau, nothing at server start; Build5o.spawn("seoul",
+               folder) and Build5o.status("seoul") run it in its own thread.
+               Build5o.swap("seoul", built) is SeoulBuild.swap: the live
+               Workspace.DalbitSeoul goes to ServerStorage.DalbitSeoul_PreSeoul
+               (an existing backup refuses it) and the sibling build takes its
+               place a chunk per write; a Workspace holding two roots refuses.
+District       district_plan.py takes the Site's district-facing values
+               (seoul_site.district, through seoul_plan.district_interface):
+                 Boulevard   Dalbit-daero runs on east of Saebyeok-gil (a
+                             3-way there) to a dead end at x 1405, the entry
+                             plaza 45 studs short of the drum's face.
+                 Hanmadang-gil 한마당길, the stadium's service road, one
+                             lane each way with Saebyeok-gil's sidewalks,
+                             from a signalled T at x 1253 (east of the Bamboo
+                             Prism, west of GUST's foundation): south to y
+                             -791, east to x 2050, north to a dead end at
+                             the loading yard (2000, -420, 2100, -330) and
+                             the truck ramp; two unsignalled bends.
+                 Edge row    the east edge row is cut only on the boulevard's
+                             line (2 lots dropped, 1 trimmed).
+                 Plates      the ground plate is cut under the stadium
+                             (1450, -450, 1950, 50) and at each section's
+                             PlateOpenings (the tunnels, the ramp).
+               The Site's walks are sidewalk-only blocks along both streets.
+               Check I of district_plan.py keeps every lot, sidewalk, edge
+               row and site walk off all roadways and every roadway and walk
+               the setback off each tower's slot.
+Files          Generators: seoul_plan.py, seoul_rows.py, seoul_site.py (and
+               the section scripts); constructors and names: SeoulBuild,
+               SeoulParts, SeoulNames, SeoulRows, SeoulRowsRead, SeoulShow;
+               suites in studio/context/tests/ (seoul_core, seoul_plan_check,
+               seoul_rows_test, seoul_show).
 ]==]
