@@ -4,10 +4,10 @@ seoul_towers.py's section, which loads it with runpy and calls `add(ctx, rows, t
 Crowns build only for towers whose loft is the design source (seoul_towers_loft DESIGN); an archive tower (today's
 committed plan, SOURCE archive) gets nothing here, and add() then returns {} so SeoulPlan doesn't change.
 
-Every crown stands on its loft's crown foot (crown_foot: the spec's level, not the record's top, so the crown is right
-before and after the loft is trimmed there) and takes its plan from the loft's polygon at that height (seoul_towers
-envelope), its centre the polygon's vertex mean; nothing assumes a tower's spot. The crown's parts go in the tower's
-Persistent chunk models <Key>_Crown_<n> (at most CHUNK_CAP parts each); its lit show lines in one run model each.
+Every crown stands on its loft's crown foot (crown_foot: the loft's own design top, seoul_towers_loft.design_top, so
+the loft ends exactly there) and takes its plan from the loft's polygon at that height (seoul_towers envelope), its
+centre the polygon's vertex mean; nothing assumes a tower's spot. The crown's parts go in the tower's Persistent chunk
+models <Key>_Crown_<n> (at most CHUNK_CAP parts each); its lit show lines in one run model each.
 - NEEDLE (answers 51, 82, 95, 102): the glass point from the foot (the 800 m level). Its first tier is the sky floor's
   room: clear P:Glass STOREYS floors tall (seoul_towers_sky BAND_H; no slab edges, the facade's clear-band rule), "the
   lit ring" of answer 102, roofed by a ledge. Then TIERS stepped tiers, each a setback ledge (a roof slab SLAB_OUT past
@@ -15,30 +15,35 @@ Persistent chunk models <Key>_Crown_<n> (at most CHUNK_CAP parts each); its lit 
   apex at the archive's top (1,000 m), then the mast in diminishing sections to NEEDLE_TOP (seoul_towers_frame's, answer
   51) with the house mast lamp at its tip: a P:Glow cube named MastGlow, DETAIL mast glow on a side, steady (CityLights
   never switches the name). No show lines here (the bands and node plates are seoul_towers_lines').
-- GUST (answers 81, 93): the stepped top. A flat roof over the whole loft top at the foot (97% of the archive's top),
-  and on the outer half (away from the arrival axis: the plan -y side of the line through the top's centre along the
-  axis) a glazed band in the facade's look up to the archive's top, roofed. The roof outline is the show run
-  house.Gust.outline.001 (ring): both roofs' outer edges and the riser's two ends.
+- GUST (answers 81, 93, 109): the stepped top. A flat roof over the whole loft top at the foot (97% of the archive's
+  top), and on the outer half (the half away from the arrival axis, cut by the line through the top's centre along the
+  axis: derived from the axis, so it follows the tower wherever its pad is) a glazed band in the facade's look up to
+  the archive's top, roofed. The roof outline is the show run house.Gust.outline.001 (ring): both roofs' outer edges
+  and the riser's two ends, four separate strips' chains (the Runs API's gaps between them).
 - SKY GATE (answers 71, 76, 83, 84, 94, 103): seoul_towers_crown_gate.py's (its docstring).
 The facade (seoul_towers_facade) builds nothing above a loft's top, so nothing here meets it except at the foot, where a
 slab-edge ring or a roof covers the joint.
 
-THE RUNS ADAPTER (LocalRuns, below): the crowns' lit lines go through it, with the contract of s4-lines' Runs API
-(seoul_towers_lines): one run model per run under the tower's model; an ArchDomains row {id, group (the tower key),
-topology "ring" | "path", sampleCount, origin 0, direction 1, radius 1}; a Show.Runs row {Model, Run}; and each strip
-part with PartAttrs ShowDomain (the run id) and ShowSample (its 1-based sample). Run ids are house.<Key>.<kind>.<nnn>.
-Its tables go out under this module's own keys (CROWN_DOMAINS, CROWN_SHOW), since seoul_towers_frame already returns
-ArchDomains: switching to the Runs API is the one line marked RUNS ADAPTER in add().
+The crowns' lit lines go through seoul_towers_lines' Runs API (one Runs per tower): one run model per run under the
+tower's model, named by its run id house.<Key>.<role>.<nnn>; an ArchDomains row; a Show.Runs row {Model, Run}; each
+strip part Tower white with PartAttrs ShowDomain and ShowSample, LINE_W across and the lines' BAND_D deep. add() returns
+them under the section's shared keys (seoul_towers ARCH_DOMAINS and SHOW), which seoul_towers.merge_module joins with
+the lines module's, so the Towers section has one ArchDomains list and one Show.Runs list; seoul_towers_lines'
+EXPECTED counts the crowns' runs with its own and its checks check them.
 
 API
     add(ctx, rows, towers) -> {} with no design tower, else {Crowns: [per design tower {key, foot, archiveTop, parts,
-        chunks, runs, ...its shape's figures}], CrownDomains: [ArchDomains rows], CrownShow: {Venue, Runs: [{Model,
-        Run}]}}
+        chunks, runs (its run ids), figures [{name, value}] (its shape's figures, nested names joined by ".", e.g.
+        room.z0; one record shape for every tower, so the exported table type-checks)}], ArchDomains: [the crowns'
+        domain rows], Show: {Venue, Runs: [{Model, Run}]}}
+    figure(entry, name) -> value: a Crowns entry's figure
     checks(ctx, tables, towers=None) -> [(passed, message)]: seoul_towers_crown_checks.py's on the design towers among
         towers (default seoul_towers.tower_records(ctx)); an INFO line when there is none
     archive_top(ctx, key) -> z: the archive loft's top (the brief's heights: NEEDLE 1,000 m, GUST 900 m, SKY GATE 800 m)
-    crown_foot(ctx, record) -> z: where the crown starts: NEEDLE the spec's body_top_m, GUST the archive's top less the
-        spec's top_step of it, SKY GATE the spec's frame_foot_m
+    crown_foot(ctx, record) -> z: where the crown starts: the design loft's top (seoul_towers_loft.design_top: NEEDLE
+        800 m, GUST 97% of the archive's top, SKY GATE the archive's top, 700 m)
+    nodes(points, normals) -> [(point, normal)]: Runs API nodes, each point closer than TR.MIN_LEG to the last kept
+        dropped (so no segment is degenerate)
     is_design(record) -> bool
     For the sky step:
     needle_room(ctx, record) -> {key, z0, level, z1, outline, glass}: the room tier: z0 the loft's top (the floor slab's
@@ -52,7 +57,7 @@ API
     sky_gate_core_offset(ctx, record) -> {x, y, studs, need, have}: the plan offset (studs) the lift core takes at both
         landings so the hall keeps LOBBY_STRIP of floor between the core and the opening's far face at the sky floor:
         need LOBBY_STRIP, have the strip without the offset
-The module is four files under the house's size: this one (the API, the writer, the runs adapter, NEEDLE and GUST),
+The module is four files under the house's size: this one (the API, the writer, NEEDLE and GUST),
 seoul_towers_crown_band.py (the solids and the glazed bands), seoul_towers_crown_gate.py (SKY GATE) and
 seoul_towers_crown_checks.py (the checks).
 
@@ -70,23 +75,23 @@ import seoul_towers as ST  # noqa: E402
 import seoul_towers_crown_band as CB  # noqa: E402
 import seoul_towers_frame as FR  # noqa: E402
 import seoul_towers_layout as LY  # noqa: E402
+import seoul_towers_lines as LN  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 
 SKY = runpy.run_path(str(HERE / "seoul_towers_sky.py"), run_name="notmain")   # the sky floors' BAND_H
 
 # ---------------------------------------------------------------------------------------------------- names
-CROWNS_KEY, DOMAINS_KEY, SHOW_KEY = "Crowns", "CrownDomains", "CrownShow"     # add()'s tables
-SHOW_VENUE, SHOW_RUNS = "Venue", "Runs"            # SeoulNames.Production.Show's keys (a Show table's shape)
-RUN_MODEL_KEY, RUN_ID_KEY = "Model", "Run"         # a Show.Runs row's keys (SeoulNames.Production.Show.RunModel, RunId)
+CROWNS_KEY = "Crowns"                              # add()'s own table
+FIGURES_KEY, FIGURE_NAME, FIGURE_VALUE = "figures", "name", "value"   # a Crowns entry's figures records
+FIGURE_JOIN = "."                                  # a nested figure's name: <outer>.<inner>
+DOMAINS_KEY, SHOW_KEY = ST.ARCH_DOMAINS, ST.SHOW   # the section's shared tables (seoul_towers.merge_module)
+SHOW_VENUE, SHOW_RUNS = ST.SHOW_VENUE, ST.SHOW_RUNS
+RUN_MODEL_KEY, RUN_ID_KEY = LN.RUN_MODEL, LN.RUN_ID   # a Show.Runs row's keys
 CHUNK_MARK = "_Crown_"                             # a tower's crown chunk model: <Key>_Crown_<n>, n from 1
-RUN_MODEL = "%s_CrownLine_%s_%03d"                 # a run's model: <Key>_CrownLine_<kind>_<nnn>
-RUN_ID = TR.HOUSE_PREFIX + ".%s.%s.%0" + str(TR.HOUSE_DIGITS) + "d"   # house.<Key>.<kind>.<nnn> (the brief's run ids)
-STRIP_NAME = "ShowStrip"                           # every lit strip part's name (not a CityLights name)
 TOPOLOGY_PATH, TOPOLOGY_RING = FR.TOPOLOGY_PATH, FR.TOPOLOGY_RING
-DOMAIN_ORIGIN, DOMAIN_DIRECTION, DOMAIN_RADIUS = FR.DOMAIN_ORIGIN, FR.DOMAIN_DIRECTION, FR.DOMAIN_RADIUS
-OUTLINE = "outline"                                # GUST's roof outline run kind
-C_LINE, C_MAST, C_GLOW, C_POINT = "crown_line", "crown_mast", "crown_mast_lamp", "crown_point"
+OUTLINE = LN.OUTLINE                               # GUST's roof outline run's role
+C_MAST, C_GLOW, C_POINT = "crown_mast", "crown_mast_lamp", "crown_point"
 GLOW_NAME = "MastGlow"                             # the house mast lamp's name (Context.mast's; CityLights keeps it on)
 NEEDLE, GUST, SKY_GATE = FR.NEEDLE, FR.GUST, FR.SKY_GATE   # the archive's tower letters
 
@@ -112,7 +117,7 @@ MIN_POINT = ST.FLOOR     # the point keeps at least a floor's height over the to
 # The lit lines (answer 74: "few bold lit lines"): a strip's section, between the frame's 1-stud member strips and
 # NEEDLE's 10-stud bands, read from Moonlight's plaza.
 LINE_W = 2.0             # across the line, on its face
-LINE_D = 1.0             # off its face
+LINE_D = LN.BAND_D       # off its face: the Runs API's band depth
 LINE_OUT = CB.SLAB_OUT + ST.SET + LINE_D / 2   # a line's centre off the outline: clear of the slab edges' outer line
 
 
@@ -133,16 +138,9 @@ def archive_top(ctx, key):
 
 
 def crown_foot(ctx, record):
-    """Rounded to FACADE_DIGITS, as the loft's rings are, so a loft trimmed there ends exactly on it."""
-    key, letter = record["key"], record["letter"]
-    spec = TL.DESIGN_SPECS[key]
-    if letter == NEEDLE:
-        return _r(ctx.z(spec["body_top_m"]))
-    if letter == GUST:
-        return _r(archive_top(ctx, key) * (1 - spec["top_step"]))
-    if letter == SKY_GATE:
-        return _r(ctx.z(spec["frame_foot_m"]))
-    raise ValueError("seoul_towers_crown: no crown foot for %s" % key)
+    """The design loft's top (seoul_towers_loft.design_top, rounded to FACADE_DIGITS as the rings are)."""
+    key = record["key"]
+    return TL.design_top(ctx, TL.record_base(ctx, key), TL.DESIGN_SPECS[key])
 
 
 def foot_polygon(ctx, record):
@@ -187,47 +185,13 @@ class CrownWriter:
         return self.models[-1], self.metas[component]
 
 
-class LocalRuns:
-    """THE RUNS ADAPTER (module docstring): lit show lines with the Runs API's contract, until s4-lines' lands."""
-
-    def __init__(self, rows):
-        self.rows = rows
-        self.runs = []
-
-    def open(self, tower, kind, topology):
-        n = 1 + sum(1 for r in self.runs if r["group"] == tower["key"] and r["kind"] == kind)
-        rid = RUN_ID % (tower["key"], kind, n)
-        model = self.rows.model(RUN_MODEL % (tower["key"], kind, n), tower["model"], SR.STREAM_PERSISTENT, attrs={
-            ST.ATTR_SOURCE: rid, ST.ATTR_GROUP: ST.GROUP, ST.ATTR_COMPONENT: C_LINE,
-            ST.ATTR_PLACEMENT: tower["key"]})
-        run = dict(id=rid, kind=kind, group=tower["key"], topology=topology, model=model, samples=0,
-                   meta=self.rows.meta(rid, ST.GROUP, C_LINE, tower["key"]))
-        self.runs.append(run)
-        return run
-
-    def strip(self, run, p0, p1, up):
-        """The run's next sample: a Tower white strip p0 to p1, LINE_W across and LINE_D along `up` (a plan
-        3-vector square to it)."""
-        run["samples"] += 1
-        part = TR.member(self.rows, p0, p1, LINE_W, LINE_D, finish=WHITE, meta=run["meta"], flags=LIT,
-                         model=run["model"], up=up)
-        self.rows.name(part, STRIP_NAME)
-        self.rows.attr(part, SR.ATTR_SHOW_DOMAIN, run["id"])
-        self.rows.attr(part, SR.ATTR_SHOW_SAMPLE, run["samples"])
-        return part
-
-    def path(self, run, points, ups):
-        """Strips between consecutive points (ups[i] for segment i)."""
-        for i in range(len(points) - 1):
-            if TR.length(TR.sub(points[i + 1], points[i])) > TR.MIN_LEG:
-                self.strip(run, points[i], points[i + 1], ups[i])
-
-    def tables(self):
-        domains = [dict(id=r["id"], group=r["group"], topology=r["topology"], sampleCount=r["samples"],
-                        origin=DOMAIN_ORIGIN, direction=DOMAIN_DIRECTION, radius=DOMAIN_RADIUS) for r in self.runs]
-        show = {SHOW_VENUE: SR.VENUE_ID,
-                SHOW_RUNS: [{RUN_MODEL_KEY: r["model"], RUN_ID_KEY: r["id"]} for r in self.runs]}
-        return domains, show
+def nodes(points, normals):
+    """Runs API nodes [(point, normal)], each point closer than TR.MIN_LEG to the last kept dropped."""
+    out = []
+    for p, n in zip(points, normals):
+        if len(out) == 0 or TR.length(TR.sub(p, out[-1][0])) > TR.MIN_LEG:
+            out.append((p, n))
+    return out
 
 
 # ---------------------------------------------------------------------------------------------------- NEEDLE
@@ -319,11 +283,11 @@ def gust(ctx, w, runs, record):
     low = g["foot"] + ROOF_T
     count = CB.plate(w, LY.inset(g["whole"], -CB.SLAB_OUT), g["foot"], low, CB.C_ROOF, CB.FIN_SLAB)
     count += CB.band(w, CB.Solid(g["outer"], low, g["top"]))
-    count += gust_outline(runs, record, g, low)
+    count += gust_outline(runs, g, low)
     return dict(step=dict(z0=g["foot"], low=low, top=g["top"]), outerSides=len(g["outer"]))
 
 
-def gust_outline(runs, record, g, low):
+def gust_outline(runs, g, low):
     """house.Gust.outline.001: on the high roof's outer edges, down the riser's far end, round the low roof's outer
     edges and up the riser's near end (a ring)."""
     off = CB.SLAB_OUT + ST.SET - LINE_W / 2        # the strip's outer face SET past the roof's edge
@@ -332,17 +296,18 @@ def gust_outline(runs, record, g, low):
     lo = LY.clip(LY.inset(g["whole"], -off), (-g["out"][0], -g["out"][1]), -c0)
     hi_chain = _chain(hi, g, inward=False)
     lo_chain = _chain(LY.ccw(lo), g, inward=True)
-    run = runs.open(record, OUTLINE, TOPOLOGY_RING)
     zt, zl = g["top"] + LINE_D / 2, low + LINE_D / 2
     up = TR.UP
-    runs.path(run, [(*p, zt) for p in hi_chain], [up] * len(hi_chain))
-    riser = (g["out"][0], g["out"][1], 0.0)
-    end = _riser_foot(hi_chain[-1], g)
-    runs.strip(run, (*end, zt + LINE_D / 2), (*end, low), TR.scale(riser, -1))
-    runs.path(run, [(*p, zl) for p in lo_chain], [up] * len(lo_chain))
-    start = _riser_foot(hi_chain[0], g)
-    runs.strip(run, (*start, low), (*start, zt + LINE_D / 2), TR.scale(riser, -1))
-    return run["samples"]
+    inward = TR.scale((g["out"][0], g["out"][1], 0.0), -1)   # the riser strips face the low roof
+    end, start = _riser_foot(hi_chain[-1], g), _riser_foot(hi_chain[0], g)
+    high = nodes([(*p, zt) for p in hi_chain], [up] * len(hi_chain))
+    down = [((*end, zt + LINE_D / 2), inward), ((*end, low), inward)]
+    lower = nodes([(*p, zl) for p in lo_chain], [up] * len(lo_chain))
+    back = [((*start, low), inward), ((*start, zt + LINE_D / 2), inward)]
+    chain = high + down + lower + back
+    gaps = {len(high) - 1, len(high) + 1, len(high) + 2 + len(lower) - 1, len(chain) - 1}   # between the four chains
+    runs.ring(OUTLINE, chain, LINE_W, gaps=gaps)
+    return runs.domains[-1]["sampleCount"]
 
 
 def _riser_foot(p, g):
@@ -370,11 +335,11 @@ def add(ctx, rows, towers):
         return {}
     gate = runpy.run_path(str(HERE / "seoul_towers_crown_gate.py"), run_name="notmain")
     ids = TR.HouseIds()
-    runs = LocalRuns(rows)          # RUNS ADAPTER: becomes s4-lines' Runs API (seoul_towers_lines) by this one call
-    out = []
+    out, domains, show = [], [], []
     for t in design:
         w = CrownWriter(rows, ids, t)
-        before, before_runs = rows.count(), len(runs.runs)
+        runs = LN.Runs(rows, ids, t)
+        before = rows.count()
         if t["letter"] == NEEDLE:
             info = needle(ctx, w, t)
         elif t["letter"] == GUST:
@@ -383,23 +348,32 @@ def add(ctx, rows, towers):
             info = gate["sky_gate"](ctx, w, runs, t)
         out.append(dict(key=t["key"], foot=_r(crown_foot(ctx, t)), archiveTop=_r(archive_top(ctx, t["key"])),
                         parts=rows.count() - before, chunks=len(w.models),
-                        runs=[r["id"] for r in runs.runs[before_runs:]], **_rounded(info)))
-    domains, show = runs.tables()
-    return {CROWNS_KEY: out, DOMAINS_KEY: domains, SHOW_KEY: show}
+                        runs=[r[RUN_ID_KEY] for r in runs.show], **{FIGURES_KEY: figures(info)}))
+        domains += runs.domains
+        show += runs.show
+    return {CROWNS_KEY: out, DOMAINS_KEY: domains, SHOW_KEY: {SHOW_VENUE: SR.VENUE_ID, SHOW_RUNS: show}}
 
 
 def _r(v):
     return round(v, ST.FACADE_DIGITS)
 
 
-def _rounded(v):
-    if isinstance(v, float):
-        return _r(v)
-    if isinstance(v, dict):
-        return {k: _rounded(x) for k, x in v.items()}
-    if isinstance(v, (list, tuple)):
-        return [_rounded(x) for x in v]
-    return v
+def figures(info, prefix=""):
+    """A shape's figures as [{name, value}] (nested names joined by FIGURE_JOIN, values rounded): one record shape for
+    every tower, so the exported Crowns table type-checks."""
+    out = []
+    for k, v in info.items():
+        name = prefix + k
+        if isinstance(v, dict):
+            out += figures(v, name + FIGURE_JOIN)
+        else:
+            out.append({FIGURE_NAME: name, FIGURE_VALUE: _r(v) if isinstance(v, float) else v})
+    return out
+
+
+def figure(entry, name):
+    """A Crowns entry's figure (figures' record named name)."""
+    return next(f[FIGURE_VALUE] for f in entry[FIGURES_KEY] if f[FIGURE_NAME] == name)
 
 
 # ---------------------------------------------------------------------------------------------------- the sky step

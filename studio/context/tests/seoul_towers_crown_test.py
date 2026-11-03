@@ -1,17 +1,15 @@
 #!/usr/bin/env python3
 """The towers' crowns (studio/context/seoul_towers_crown.py and its band, gate and checks files) on the plan core's
-real ctx. On the archive records (today's committed plan) add() writes nothing and returns {}. On the design records
+real ctx. On the archive records (every tower switched to the archive source in this test only) add() writes nothing
+and returns {}. On the design records
 (every tower switched to the design source in this test only) it builds the three crowns on its own writer, and every
 check of the crowns' passes: the heights (NEEDLE's apex at the archive's top and the mast at NEEDLE_TOP, GUST's step at
-the archive's top, SKY GATE's beam at 785 m and top at 800 m), part sizes, the runs' rows, the pod inside the opening,
-no face coplanar with the facade's top, the chunk models. Unit checks cover the solids, the runs adapter and the
-exports for the sky and lift steps. Run from the repo root:
+the archive's top, SKY GATE's beam at 785 m and top at 800 m), each loft ending at its crown's foot, part sizes, the
+runs' rows (five: GUST's outline, SKY GATE's two frame edges and two curved lines, through seoul_towers_lines' Runs API),
+the pod inside the opening, no face coplanar with the facade's top, the chunk models. Unit checks cover the solids, the
+Runs API's gaps (GUST's outline) and the exports for the sky and lift steps. Run from the repo root:
     python3 studio/context/tests/seoul_towers_crown_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
-
-Until s4-loft trims the design lofts at the crown's foot (NEEDLE's body at 800 m, GUST's at 97% of its top), `trimmed`
-ends a design record's rings there (the loft's envelope at the foot as the last ring), as the trimmed loft will; for a
-loft that already ends there it returns the record unchanged.
 """
 import math
 import runpy
@@ -25,6 +23,7 @@ import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_crown_band as CB  # noqa: E402
 import seoul_towers_layout as LY  # noqa: E402
+import seoul_towers_lines as LN  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 
@@ -40,28 +39,17 @@ def make_ctx():
     return PLAN["Ctx"](objects, constants)
 
 
-def trimmed(ctx, record):
-    foot = CR["crown_foot"](ctx, record)
-    if record["top"] <= foot + TOL:
-        return record
-    last = [(round(p[0], ST.FACADE_DIGITS), round(p[1], ST.FACADE_DIGITS)) for p in ST.envelope(record, foot)]
-    rings = [(z, pts) for z, pts in record["rings"] if z < foot - TOL] + [(foot, last)]
-    return dict(record, rings=rings, top=foot)
-
-
 def design_records(ctx, rows=None):
-    towers = ST.tower_records(ctx, rows, sources={k: TL.DESIGN for k in TL.SOURCE})
-    return [trimmed(ctx, t) for t in towers]
+    return ST.tower_records(ctx, rows, sources={k: TL.DESIGN for k in TL.SOURCE})
 
 
 # ---------------------------------------------------------------------------------------------------- the checks
 def check_archive(ctx, report):
     rows = ctx.rows()
-    towers = ST.tower_records(ctx, rows)
+    towers = ST.tower_records(ctx, rows, sources={k: TL.ARCHIVE for k in TL.SOURCE})
     before = rows.count()
     got = CR["add"](ctx, rows, towers)
-    report(got == {} and rows.count() == before, "archive towers: add() writes no row and returns {} (SeoulPlan as "
-                                                 "committed)")
+    report(got == {} and rows.count() == before, "archive towers: add() writes no row and returns {}")
     lines = CR["checks"](ctx, {}, towers)
     report(len(lines) == 1 and lines[0][0] and INFO in lines[0][1], "archive towers: checks give one INFO line")
 
@@ -77,14 +65,18 @@ def check_design(ctx, report):
     for passed, msg in CR["checks"](ctx, tables, towers):
         report(passed, f"crown check: {msg}")
     crowns = {c["key"]: c for c in got[CR["CROWNS_KEY"]]}
-    needle = crowns["Needle"]
-    report(needle["tiers"] == CR["TIERS"] and needle["apex"] - needle["pointBase"] >= CR["MIN_POINT"],
-           f"Needle: {needle['tiers']} tiers, the point {needle['apex'] - needle['pointBase']:.1f} tall (at least "
-           f"{CR['MIN_POINT']})")
+    tiers, apex, base = (CR["figure"](crowns["Needle"], n) for n in ("tiers", "apex", "pointBase"))
+    report(tiers == CR["TIERS"] and apex - base >= CR["MIN_POINT"],
+           f"Needle: {tiers} tiers, the point {apex - base:.1f} tall (at least {CR['MIN_POINT']})")
+    shapes = {tuple(sorted(c)) for c in got[CR["CROWNS_KEY"]]}
+    report(len(shapes) == 1, f"Crowns: one entry shape for every tower {sorted(shapes)}")
     domains = {d["id"]: d for d in got[CR["DOMAINS_KEY"]]}
     want = {"house.Gust.outline.001": CR["TOPOLOGY_RING"], "house.SkyGate.frame_edge.001": CR["TOPOLOGY_RING"],
-            "house.SkyGate.curve_line.001": CR["TOPOLOGY_PATH"], "house.SkyGate.curve_line.002": CR["TOPOLOGY_PATH"]}
-    report({k: d["topology"] for k, d in domains.items()} == want, f"runs: the brief's four, {sorted(domains)}")
+            "house.SkyGate.frame_edge.002": CR["TOPOLOGY_RING"], "house.SkyGate.curve_line.001": CR["TOPOLOGY_PATH"],
+            "house.SkyGate.curve_line.002": CR["TOPOLOGY_PATH"]}
+    report({k: d["topology"] for k, d in domains.items()} == want, f"runs: the brief's five, {sorted(domains)}")
+    for rid, d in sorted(domains.items()):
+        print(f"{INFO} {rid}: {d['topology']}, {d['sampleCount']} samples")
     return towers
 
 
@@ -123,26 +115,24 @@ def check_solids(report):
     report(len(tri) == 4 and max(p[0] for p in tri) <= UNIT / 2 + TOL, "clip3: half the square stays")
 
 
-def check_adapter(ctx, report):
+def check_gaps(ctx, report):
+    """seoul_towers_lines' Runs.ring with gaps, as GUST's outline uses it: a gap builds no segment and takes no sample."""
     rows = ctx.rows()
-    tower = dict(key="Probe", model=rows.model("Probe", 0, SR.STREAM_PERSISTENT))
-    runs = CR["LocalRuns"](rows)
-    run = runs.open(tower, CR["OUTLINE"], CR["TOPOLOGY_RING"])
-    pts = [(0.0, 0.0, 0.0), (UNIT, 0.0, 0.0), (UNIT, UNIT, 0.0), (0.0, 0.0, 0.0)]
-    runs.path(run, pts, [(0.0, 0.0, 1.0)] * len(pts))
-    domains, show = runs.tables()
+    tower = dict(key="Probe", sourceId="Probe", model=rows.model("Probe", 0, SR.STREAM_PERSISTENT))
+    runs = LN.Runs(rows, TR.HouseIds(), tower)
+    up = (0.0, 0.0, 1.0)
+    square = [((0.0, 0.0, 0.0), up), ((UNIT, 0.0, 0.0), up), ((UNIT, UNIT, 0.0), up), ((0.0, UNIT, 0.0), up)]
+    rid = runs.ring(CR["OUTLINE"], square, CR["LINE_W"], gaps={1, 3})
     dec = rows.decoded()
     attrs = {}
     for part, name, value in dec[SR.KEY_PART_ATTRS]:
         attrs.setdefault(part, {})[name] = value
     samples = sorted(a[SR.ATTR_SHOW_SAMPLE] for a in attrs.values())
-    report(domains == [dict(id="house.Probe.outline.001", group="Probe", topology=CR["TOPOLOGY_RING"], sampleCount=3,
-                            origin=0, direction=1, radius=1)]
-           and show[CR["SHOW_RUNS"]] == [{CR["RUN_MODEL_KEY"]: run["model"], CR["RUN_ID_KEY"]: run["id"]}]
-           and samples == [1, 2, 3] and all(a[SR.ATTR_SHOW_DOMAIN] == run["id"] for a in attrs.values())
-           and dec[SR.KEY_MODELS][run["model"] - 1][1] == tower["model"],
-           f"LocalRuns: one ring run, its domain row, its Show.Runs row and three strips with ShowDomain and "
-           f"ShowSample {samples}")
+    model = runs.show[0][CR["RUN_MODEL_KEY"]]
+    report(rid == "house.Probe.outline.001" and runs.domains[0]["sampleCount"] == 2 and samples == [1, 2]
+           and runs.parts == 2 and all(a[SR.ATTR_SHOW_DOMAIN] == rid for a in attrs.values())
+           and dec[SR.KEY_MODELS][model - 1][1] == tower["model"],
+           f"Runs.ring with gaps 1 and 3: the square's two other sides, samples {samples}, in its run model")
 
 
 def main():
@@ -158,7 +148,7 @@ def main():
     towers = check_design(ctx, report)
     check_exports(ctx, towers, report)
     check_solids(report)
-    check_adapter(ctx, report)
+    check_gaps(ctx, report)
     print("ALL PASS" if not fails else f"{len(fails)} FAILED")
     return 1 if fails else 0
 

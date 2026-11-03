@@ -18,16 +18,18 @@ From the boulevard the opening is a window through the crown, open along the axi
   planter a guard's height tall, a lawn top and shrubs: answer 71's planted ledge at the frame's foot);
 - the pod (answer 84): its box on the deck between the ledges and the opening's sides, an aisle off each (pod(); the
   sky floors build it), looking out through the frame both ways;
-- the show runs (answers 74, 103): house.SkyGate.frame_edge.001 (ring) round the opening's mouth on the boulevard side,
+- the show runs (answers 74, 103, 110), through seoul_towers_lines' Runs API: house.SkyGate.frame_edge.001 (ring)
+  round the opening's mouth on the boulevard side and .002 round its stadium mouth, each LINE_OUT out along the axis;
   house.SkyGate.curve_line.001 (the post's outer line down the loft's surface to the lobby's top, then up the post)
-  and house.SkyGate.curve_line.002 (the far face's foot down the loft's surface), each LINE_OUT off the outline.
+  and house.SkyGate.curve_line.002 (the far face's foot down the loft's surface), at the lines' clearance off the
+  facade (seoul_towers_lines.clear_offset on the vertex lines: every run on the loft clears it alike).
 
 API (seoul_towers_crown re-exports pod and core_offset as sky_gate_pod and sky_gate_core_offset)
     geometry(ctx, record) -> dict: the frame's figures (poly, centre, along, across, s_min, s_max, s_post, s_far0,
         s_far1, foot, deck, beam, low, top, slope (the far face's ds/dz))
     pod(ctx, record), core_offset(ctx, record): seoul_towers_crown's docstring
-    sky_gate(ctx, w, runs, record) -> dict: builds the crown through the crown's writer and the runs adapter; returns
-        the figures the Crowns table records
+    sky_gate(ctx, w, runs, record) -> dict: builds the crown through the crown's writer and the tower's Runs
+        (seoul_towers_lines); returns the figures the Crowns table records
 """
 import math
 import runpy
@@ -40,13 +42,14 @@ import seoul_towers as ST  # noqa: E402
 import seoul_towers_crown_band as CB  # noqa: E402
 import seoul_towers_layout as LY  # noqa: E402
 import seoul_towers_lift as LF  # noqa: E402
+import seoul_towers_lines as LN  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 
 CROWN = runpy.run_path(str(HERE / "seoul_towers_crown.py"), run_name="notmain")
 SG = runpy.run_path(str(HERE / "skygarden_plan.py"), run_name="notmain")   # the Sky Garden's guard height
 
 # ---------------------------------------------------------------------------------------------------- names
-FRAME_EDGE, CURVE_LINE = "frame_edge", "curve_line"     # the show runs' kinds (the brief's run ids)
+FRAME_EDGE, CURVE_LINE = LN.FRAME_EDGE, LN.CURVE_LINE   # the show runs' roles (the brief's run ids)
 C_DECK, C_SOFFIT, C_RIB = "crown_deck", "crown_soffit", "crown_rib"
 C_LEDGE, C_LAWN, C_SHRUB = "crown_ledge", "crown_lawn", "crown_shrub"
 P = ST.SR.FINISH_PALETTE
@@ -54,15 +57,14 @@ FIN_DECK, FIN_SOFFIT, FIN_PLANTER = ST.FIN_STONE, P + "Charcoal", ST.FIN_CONCRET
 FIN_LAWN, FIN_SHRUB = P + "Lawn", P + "Foliage"
 
 # ---------------------------------------------------------------------------------------------------- sources
-ROOF_T, GLASS_IN, SLAB_OUT, SET = CB.ROOF_T, CB.GLASS_IN, CB.SLAB_OUT, ST.SET
+ROOF_T, GLASS_IN = CB.ROOF_T, CB.GLASS_IN
 BAND_H = CROWN["BAND_H"]
 CLEAR_AISLE, CLEAR_PRIMARY = LY.RP["CLEAR_AISLE"], LY.RP["CLEAR_PRIMARY"]
 LEDGE_H = SG["GUARD_H"]                      # the planter stands a guard's height: the ledge's edge is its guard
 LAWN = ST.DETAIL["lawn"]                     # junction and garden lawns: in from the edge, height
 RIB_PITCH = ST.TIER["fin_step"]              # the ribs: the facade fins' step
 RIB = (ST.TIER["fin_w"], ST.TIER["fin_d"])   # a rib's section (across, deep): the facade's fin
-LINE_OUT, LINE_W, LINE_D = CROWN["LINE_OUT"], CROWN["LINE_W"], CROWN["LINE_D"]
-TOPOLOGY_PATH, TOPOLOGY_RING = CROWN["TOPOLOGY_PATH"], CROWN["TOPOLOGY_RING"]
+LINE_OUT, LINE_W = CROWN["LINE_OUT"], CROWN["LINE_W"]
 
 # ---------------------------------------------------------------------------------------------------- decisions
 BEAM_M = 785.0           # answer 84: the opening runs to a beam at about 785 m
@@ -73,6 +75,7 @@ OPEN_FOOT = 0.30         # the opening across at the foot, of W: room for the po
 OPEN_TOP = 0.45          # and at the beam: wider at the top, the far face stepping back (the board's frame)
 LEDGE_D = 2 * CLEAR_AISLE   # the planted ledge's least depth from the mouth: a planter bed two aisles deep
 SHRUBS = 3               # shrubs on each ledge, evenly across it
+MOUTHS = (1, -1)         # the opening's mouths along the axis: the boulevard's (+1) then the stadium's (-1)
 SHRUB = (2.0, 3.0)       # a shrub's side and height: low against the guard-tall planter
 LOBBY_STRIP = CLEAR_PRIMARY + CLEAR_AISLE   # the hall's floor between the core and the opening's far face (the
                                             # analyst's trial check 8: at least 18, a primary route and an aisle)
@@ -205,7 +208,7 @@ def sky_gate(ctx, w, runs, record):
     deck = band_poly(g, g["s_far0"], g["s_post"])
     count += CB.plate(w, deck, g["foot"], g["deck"], C_DECK, FIN_DECK)
     count += sum(ledge(w, g, deck, sign) for sign in (1, -1))
-    lines = frame_edge(runs, record, g) + curve_lines(runs, record, g)
+    lines = sum(frame_edge(runs, g, sign) for sign in MOUTHS) + curve_lines(runs, record, g)
     p = pod(ctx, record)
     return dict(beam=g["beam"], low=g["low"], top=g["top"], width=g["width"],
                 opening=dict(post=g["s_post"], far0=g["s_far0"], far1=g["s_far1"]),
@@ -263,53 +266,50 @@ def ledge(w, g, deck, sign):
 
 
 # ---------------------------------------------------------------------------------------------------- the show runs
-def _mouth(g, s, z, sign=1):
-    """The boulevard mouth's point at across s and height z, LINE_OUT out along the axis."""
+def _mouth(g, s, z, sign):
+    """A mouth's point at across s and height z, LINE_OUT out along the axis (sign +1 the boulevard's mouth, -1 the
+    stadium's)."""
     span = t_span(g, s)
     t = span[1] + LINE_OUT if sign > 0 else span[0] - LINE_OUT
     return (*plan(g, s, t), z)
 
 
-def _between(g, lo, hi):
-    """The across values of the polygon's vertices strictly between lo and hi on the boulevard's side, rising."""
+def _between(g, lo, hi, sign):
+    """The across values of the polygon's vertices strictly between lo and hi on that mouth's side, rising."""
     return sorted(s for s in {s_of(g, p) for p in g["poly"]
-                              if (p[0] - g["centre"][0]) * g["along"][0]
-                              + (p[1] - g["centre"][1]) * g["along"][1] > 0} if lo < s < hi)
+                              if sign * ((p[0] - g["centre"][0]) * g["along"][0]
+                                         + (p[1] - g["centre"][1]) * g["along"][1]) > 0} if lo < s < hi)
 
 
-def frame_edge(runs, record, g):
-    """house.SkyGate.frame_edge.001 (ring): up the post's inner edge, along the soffit's mouth to the far face, down the
-    far face's mouth, back along the deck's mouth; every corner on the mouth LINE_OUT out along the axis."""
-    run = runs.open(record, FRAME_EDGE, TOPOLOGY_RING)
-    up = (g["along"][0], g["along"][1], 0.0)
+def frame_edge(runs, g, sign):
+    """house.SkyGate.frame_edge.NNN (ring) round one mouth (MOUTHS: .001 the boulevard's, .002 the stadium's): up the
+    post's inner edge, along the soffit's mouth to the far face, down the far face's mouth, back along the deck's mouth;
+    every corner on the mouth LINE_OUT out along the axis, the strips facing out of it. Returns its samples."""
+    up = (g["along"][0] * sign, g["along"][1] * sign, 0.0)
     z_open = g["beam"] - ROOF_T
     s_top = far_s(g, z_open)
-    pts = [_mouth(g, g["s_post"], g["deck"]), _mouth(g, g["s_post"], z_open)]
-    pts += [_mouth(g, s, z_open) for s in reversed(_between(g, s_top, g["s_post"]))]
-    pts.append(_mouth(g, s_top, z_open))
-    for s in _between(g, s_top, g["s_far0"]):
-        pts.append(_mouth(g, s, g["foot"] + (s - g["s_far0"]) / g["slope"]))
-    pts.append(_mouth(g, g["s_far0"], g["deck"]))
-    pts += [_mouth(g, s, g["deck"]) for s in _between(g, g["s_far0"], g["s_post"])]
-    pts.append(pts[0])
-    runs.path(run, pts, [up] * len(pts))
-    return run["samples"]
+    pts = [_mouth(g, g["s_post"], g["deck"], sign), _mouth(g, g["s_post"], z_open, sign)]
+    pts += [_mouth(g, s, z_open, sign) for s in reversed(_between(g, s_top, g["s_post"], sign))]
+    pts.append(_mouth(g, s_top, z_open, sign))
+    for s in _between(g, s_top, g["s_far0"], sign):
+        pts.append(_mouth(g, s, g["foot"] + (s - g["s_far0"]) / g["slope"], sign))
+    pts.append(_mouth(g, g["s_far0"], g["deck"], sign))
+    pts += [_mouth(g, s, g["deck"], sign) for s in _between(g, g["s_far0"], g["s_post"], sign)]
+    runs.ring(FRAME_EDGE, CROWN["nodes"](pts, [up] * len(pts)), LINE_W)
+    return runs.domains[-1]["sampleCount"]
 
 
 def _vertex_line(record, k, z0, z1):
-    """Loft vertex k's line from z0 up to z1 through every ring between, each point LINE_OUT out along its corner's
-    bisector (past the slab edges' mitred outer corner), with each segment's outward plan normal."""
+    """Loft vertex k's line from z0 up to z1 through every ring between, as Runs API nodes on the loft: each the vertex
+    with its corner's outward bisector (seoul_towers_lines.lift puts them off the surface)."""
     zs = [z0] + [z for z, _ in record["rings"] if z0 < z < z1] + [z1]
-    pts, outs = [], []
+    out = []
     for z in zs:
         poly = LY.ccw(ST.envelope(record, z))
         n0, n1 = CB.outward(poly, k - 1), CB.outward(poly, k)
         b = _unit((n0[0] + n1[0], n0[1] + n1[1]))
-        cos_h = b[0] * n1[0] + b[1] * n1[1]
-        d = (SLAB_OUT + SET) / cos_h + LINE_D / 2
-        pts.append((poly[k][0] + b[0] * d, poly[k][1] + b[1] * d, z))
-        outs.append((b[0], b[1], 0.0))
-    return pts, outs
+        out.append(((poly[k][0], poly[k][1], z), (b[0], b[1], 0.0)))
+    return out
 
 
 def _nearest_vertex(poly, p):
@@ -319,18 +319,21 @@ def _nearest_vertex(poly, p):
 def curve_lines(runs, record, g):
     """house.SkyGate.curve_line.001: the post's outer vertex line from the lobby's top up the loft and the post to the
     roof; .002: the loft's vertex line nearest the far face's foot on the boulevard's mouth, from the lobby's top to
-    the foot. Both from the bottom up."""
-    count = 0
+    the foot. Both from the bottom up, at one offset: the least that clears the facade by the lines' LINE_CLEAR
+    (seoul_towers_lines.clear_offset on both loft legs). Returns their samples."""
     k_post = max(range(len(g["poly"])), key=lambda k: s_of(g, g["poly"][k]))
     span = t_span(g, g["s_far0"])
     k_far = _nearest_vertex(g["poly"], plan(g, g["s_far0"], span[1]))
-    for k, z_end in ((k_post, roof_z(g, s_of(g, g["poly"][k_post]))), (k_far, g["foot"])):
-        run = runs.open(record, CURVE_LINE, TOPOLOGY_PATH)
-        pts, outs = _vertex_line(record, k, ST.LOBBY_TOP, g["foot"])
+    legs = [(k, _vertex_line(record, k, ST.LOBBY_TOP, g["foot"]))
+            for k in (k_post, k_far)]
+    off = LN.clear_offset(record, [leg for _, leg in legs], LINE_W)
+    count = 0
+    for k, leg in legs:
+        z_end = roof_z(g, s_of(g, g["poly"][k])) if k == k_post else g["foot"]
         if z_end > g["foot"]:
             prism = dict(record, rings=[(g["foot"], g["poly"]), (z_end, g["poly"])])
-            post, out = _vertex_line(prism, k, g["foot"], z_end)
-            pts, outs = pts + post[1:], outs + out[1:]
-        runs.path(run, pts, outs)
-        count += run["samples"]
+            leg = leg + _vertex_line(prism, k, g["foot"], z_end)[1:]
+        lifted = LN.lift(leg, off)
+        runs.path(CURVE_LINE, CROWN["nodes"]([p for p, _ in lifted], [n for _, n in lifted]), LINE_W)
+        count += runs.domains[-1]["sampleCount"]
     return count

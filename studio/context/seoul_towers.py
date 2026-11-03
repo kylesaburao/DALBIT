@@ -6,7 +6,8 @@ from the archive's lofts; their foundations; the podium galleries from the drum 
 through ctx (seoul_plan.py's docstring lists it); no world coordinates here. Rows through ctx.rows() (s1's
 seoul_rows.RowWriter, docs/detail-notes/seoul/rows.md); the towers' geometry helpers are seoul_towers_rows.py.
 
-API (for the towers' modules: seoul_towers_frame, seoul_towers_lobby, seoul_towers_sky)
+API (for the towers' modules: seoul_towers_frame, seoul_towers_lobby, seoul_towers_crown, seoul_towers_sky,
+seoul_towers_lines)
     FLOOR, LOBBY_TOP           the house floor step (context_plan OWN_TOWER_FLOOR) and the lobby's top
                                (OWN lobby_floors floors over the street), studs
     tower_records(ctx, rows=None, sources=None) -> [record]: per tower, in TOWERS order, {key, letter, nameKo,
@@ -39,8 +40,13 @@ API (for the towers' modules: seoul_towers_frame, seoul_towers_lobby, seoul_towe
         extra tables of each towers module that exists (`add(ctx, rows, towers) -> dict`, run in MODULES order; a
         module's `ClearBands` {towerKey: [{z0, z1}]} joins the Facade's clear bands). Each module keeps its own
         seoul_towers_rows.HouseIds, so its house roles start with its own prefix (frame_, lobby_, sky_; this
-        module's are gallery_) and no two modules number the same role. NESTED_TABLES (Lifts) are merged a
-        tower and floor at a time ({towerKey: {floorKey: row}}); the same tower and floor from two modules raises
+        module's are gallery_) and no two modules number the same role. Tables two modules return merge by
+        merge_module: NESTED_TABLES (Lifts) a tower and floor at a time ({towerKey: {floorKey: row}}; the same tower
+        and floor from two modules raises), LIST_TABLES (ArchDomains) concatenated in MODULES order, SHOW_TABLES (Show
+        = {Venue, Runs}) by merge_show (one venue, else it raises; the runs concatenated); any other key from two
+        modules raises
+    merge_module(extra, bands, stem, got): one module's add() output into the section's tables (section() calls it per
+        module; tests that build a few modules on their own writer merge through it too)
     checks(ctx, tables) -> [(passed, message)], each module's `checks(ctx, tables)` after the section's own
     check_lofts(ctx, towers) -> [(passed, message)]: per tower, for either source: every ring the same sides, level,
         strictly rising, strictly convex and CCW; the top within TOP_TOL of the brief's (EXPECTED_TOPS; a design loft's
@@ -110,6 +116,10 @@ MODULES = ("seoul_towers_frame", "seoul_towers_lobby", "seoul_towers_crown",   #
 SKIP_NOTE = "NOTE %s: iteration 2: built by its v2 module, skipped here: %s"   # archive_towers' line: stem, keys
 CLEAR_BANDS = "ClearBands"                                                   # a module's clear bands table key
 NESTED_TABLES = ("Lifts",)   # tables the modules share as {towerKey: {floorKey: row}}, merged a floor at a time
+ARCH_DOMAINS = "ArchDomains"                         # the section's show domains: one list, every module's rows
+SHOW, SHOW_VENUE, SHOW_RUNS = "Show", "Venue", "Runs"   # SeoulPlan.Towers.Show = {Venue, Runs}: one venue, every run
+LIST_TABLES = (ARCH_DOMAINS,)   # list tables the modules share, concatenated in MODULES order
+SHOW_TABLES = (SHOW,)           # {Venue, Runs} tables the modules share: one venue, the runs concatenated
 
 # Answer 39 item 2 (the approved landmarks) and the brief's loft tops, quoted for the checks only.
 APPROVED_CENTRES = dict(Needle=(2183, -200), Gust=(1458, -619), SkyGate=(1458, 219))
@@ -221,6 +231,35 @@ def merge_nested(into, value, stem, key):
             have[fkey] = row
 
 
+def merge_show(into, value, stem, key):
+    """Merges a module's {Venue, Runs} into the section's: the same venue, its runs after the others'."""
+    if SHOW_VENUE in into and into[SHOW_VENUE] != value[SHOW_VENUE]:
+        raise ValueError(f"seoul_towers: {stem} returns {key}.{SHOW_VENUE} {value[SHOW_VENUE]}, another module "
+                         f"gave {into[SHOW_VENUE]}")
+    into[SHOW_VENUE] = value[SHOW_VENUE]
+    into.setdefault(SHOW_RUNS, []).extend(value[SHOW_RUNS])
+
+
+def merge_module(extra, bands, stem, got):
+    """Merges one module's add() output into the section's extra tables and clear bands: ClearBands joined per tower,
+    NESTED_TABLES a tower and floor at a time, LIST_TABLES concatenated, SHOW_TABLES by merge_show; any other key two
+    modules return raises."""
+    for key, value in got.items():
+        if key == CLEAR_BANDS:
+            for tkey, tb in value.items():
+                bands[tkey].extend(tb)
+        elif key in NESTED_TABLES:
+            merge_nested(extra.setdefault(key, {}), value, stem, key)
+        elif key in LIST_TABLES:
+            extra.setdefault(key, []).extend(value)
+        elif key in SHOW_TABLES:
+            merge_show(extra.setdefault(key, {}), value, stem, key)
+        elif key in extra:
+            raise ValueError(f"seoul_towers: {stem} returns {key}, which another module already gave")
+        else:
+            extra[key] = value
+
+
 def section(ctx):
     rows = ctx.rows()
     ids = TR.HouseIds()
@@ -233,17 +272,7 @@ def section(ctx):
     extra = {}
     bands = {t["key"]: [] for t in towers}
     for stem, mod in load_modules():
-        got = mod["add"](ctx, rows, towers)
-        for key, value in got.items():
-            if key == CLEAR_BANDS:
-                for tkey, tb in value.items():
-                    bands[tkey].extend(tb)
-            elif key in NESTED_TABLES:
-                merge_nested(extra.setdefault(key, {}), value, stem, key)
-            elif key in extra:
-                raise ValueError(f"seoul_towers: {stem} returns {key}, which another module already gave")
-            else:
-                extra[key] = value
+        merge_module(extra, bands, stem, mod["add"](ctx, rows, towers))
     out = rows.tables()
     out.update(extra)
     out["Facade"] = dict(detail=facade_detail(), towers=[facade_table(t, bands[t["key"]]) for t in towers])

@@ -26,7 +26,8 @@ API
         behind it, under the roofs; and the roofs: a plate over the polygon SLAB_OUT out (top ROOF) and a slab under
         every ROOF cut's face.
     plate(w, poly, z0, z1, component, finish) -> parts: a flat convex plate (seoul_towers_layout.plate)
-    slab_ring(w, poly, z) -> parts: the facade's slab edge on every facet of poly at floor line z (a band's joint)
+    slab_ring(w, poly, z) -> parts: the facade's slab edge on every facet of poly at floor line z (a band's joint),
+        JOINT_DEPTH deep: the facade's mullions ending at the loft's top stop inside it
     slab(w, face, t, inside, component, finish) -> parts: a planar convex 3D polygon as a slab t thick on the side of
         its plane toward `inside` (a fan of triangles)
     floor_lines(z0, z1) -> [z]: the house's floor lines (seoul_towers LOBBY_TOP + j FLOOR) strictly inside z0..z1 with a
@@ -63,6 +64,9 @@ EDGE_IN = SET + FIN_D / 2                               # the facet edges' centr
 MULLION_IN = GLASS_IN + SET - FIN2_D / 2                # the mullions' centre line
 SLAB_IN = (GLASS_IN + SET - SLAB_OUT) / 2               # a slab edge's centre line
 SLAB_DEPTH = GLASS_IN + SET + SLAB_OUT                  # its depth: SET into the glass out to SLAB_OUT past the outline
+JOINT_DEPTH = SLAB_DEPTH + SET                          # a slab ring's: SET deeper, so the facade's mullions ending in it
+                                                        # (their inner face SET into the glass too) stop inside it, no
+                                                        # face shared
 ROOF_T = ST.ROOF_SLAB_T                                 # the towers' slab (the galleries' roof, the lobby's ceiling)
 STRUCT = ST.SR.FLAG_STRUCTURAL
 UP = TR.UP
@@ -310,13 +314,15 @@ def vertical_member(w, p, span, size, out, component, finish=FIN_FIN):
     return 1
 
 
-def slab_edge(w, a, b, nrm, z, extend=(0.0, 0.0)):
-    """The facade's slab edge along the outline segment a-b (outward normal nrm) at floor line z."""
+def slab_edge(w, a, b, nrm, z, extend=(0.0, 0.0), depth=SLAB_DEPTH):
+    """The facade's slab edge along the outline segment a-b (outward normal nrm) at floor line z: SLAB_OUT past the
+    outline, depth deep inward."""
     t = LY.vunit(LY.vsub(b, a))
-    p0 = (a[0] - t[0] * extend[0] - nrm[0] * SLAB_IN, a[1] - t[1] * extend[0] - nrm[1] * SLAB_IN, z)
-    p1 = (b[0] + t[0] * extend[1] - nrm[0] * SLAB_IN, b[1] + t[1] * extend[1] - nrm[1] * SLAB_IN, z)
+    inset = SLAB_IN + (depth - SLAB_DEPTH) / 2
+    p0 = (a[0] - t[0] * extend[0] - nrm[0] * inset, a[1] - t[1] * extend[0] - nrm[1] * inset, z)
+    p1 = (b[0] + t[0] * extend[1] - nrm[0] * inset, b[1] + t[1] * extend[1] - nrm[1] * inset, z)
     model, meta = w.put(C_SLAB_EDGE, 1)
-    TR.member(w.rows, p0, p1, SLAB_DEPTH, 2 * EDGE, finish=FIN_SLAB, meta=meta, flags=STRUCT, model=model, up=UP)
+    TR.member(w.rows, p0, p1, depth, 2 * EDGE, finish=FIN_SLAB, meta=meta, flags=STRUCT, model=model, up=UP)
     return 1
 
 
@@ -334,7 +340,8 @@ def slab_ring(w, poly, z):
     count = 0
     for k in range(n):
         a, b = poly[k], poly[(k + 1) % n]
-        count += slab_edge(w, a, b, outward(poly, k), z, (_corner_reach(poly, k), _corner_reach(poly, (k + 1) % n)))
+        count += slab_edge(w, a, b, outward(poly, k), z, (_corner_reach(poly, k), _corner_reach(poly, (k + 1) % n)),
+                           JOINT_DEPTH)
     return count
 
 
