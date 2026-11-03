@@ -6,6 +6,19 @@
 -- offline tests load it.
 --
 --   ClubLookData.DANCER, .DJ, .EVENT  -- the roles: a pit dancer, the DJ (Hina), an event or VIP floor dancer
+--   ClubLookData.KIND                 -- the item kinds (NpcLooks' slot kinds), shared by every look data module
+--   ClubLookData.GARMENT              -- the Part garments a look wears (Garments' kinds): { Harness }
+--   ClubLookData.ITEMS                -- { [name] = Item }: the shared Roblox-made catalogue items (heads, bodies, faces,
+--                                     -- hair, accessories, classic pants, layered clothes), by catalogue name
+--   ClubLookData.SHOES                -- { [name] = Shoes }: the shared layered shoe pairs, by bundle
+--   ClubLookData.SKIN                 -- { [name] = Rgb }: the shared skin tones
+--   ClubLookData.BUILDS               -- { FEMALE: Build, MALE: Build }: each presentation's classic head and body
+--   ClubLookData.rgb(r, g, b): Rgb    -- a skin colour from 0-255 channels (Color3 in Roblox, its channels off it)
+--   ClubLookData.item(id: number, name: string, kind: string): Item  -- a catalogue item (frozen)
+--   ClubLookData.shoes(left: Item, right: Item): Shoes                -- a layered shoe pair (frozen)
+--   ClubLookData.scales(height: number, width: number, head: number, proportion: number, bodyType: number): Scales
+--                                     -- the six body scales, depth following width (frozen)
+--   ClubLookData.look(build: Build, spec: Spec): Look  -- a look: the spec with its build's head and body (frozen)
 --   ClubLookData.LOOKS                -- { Look }: the 16 pit dancers (11 women, then 5 men), then Hina, the DJ
 --   ClubLookData.B2B_LOOKS            -- { Look }: the two DJs who join Hina in the booth for the club event's B2B
 --                                     -- (role DJ; Kit.ClubLife.B2B), in the rotation's order after her
@@ -111,6 +124,7 @@ local KIND = table.freeze({
 	RIGHT_LEG = "RightLeg",
 	RIGHT_SHOE = "RightShoe",
 	SHIRT = "Shirt",
+	SHORTS = "Shorts",
 	SWEATER = "Sweater",
 	T_SHIRT = "TShirt",
 	TORSO = "Torso",
@@ -236,6 +250,7 @@ local SHOES = table.freeze({
 
 -- The Part garments a look wears (Garments' kinds), dressed by ClubLooks.build.
 local HARNESS = "Harness"
+local GARMENT = table.freeze({ Harness = HARNESS })
 
 -- One plain colour for the head, arms and legs of a look: the club's six light tones, then six deeper ones (the same
 -- twelve as HouseLookData's).
@@ -702,5 +717,17 @@ ClubLookData.EVENT_LOOKS = table.freeze({
 			.. "black curly fade; caramel skin",
 	}),
 })
+
+ClubLookData.KIND = KIND
+ClubLookData.GARMENT = GARMENT
+ClubLookData.ITEMS = ITEMS
+ClubLookData.SHOES = SHOES
+ClubLookData.SKIN = SKIN
+ClubLookData.BUILDS = table.freeze({ FEMALE = FEMALE_BUILD, MALE = MALE_BUILD })
+ClubLookData.rgb = rgb
+ClubLookData.item = item
+ClubLookData.shoes = shoes
+ClubLookData.scales = scales
+ClubLookData.look = look
 
 return table.freeze(ClubLookData)

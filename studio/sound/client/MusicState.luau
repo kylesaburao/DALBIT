@@ -2,7 +2,9 @@
 -- The zone music's state, for any reader on the server or a client (README section 14): where a zone's playlist player
 -- is and what it plays, read from the attributes DalbitSound.Playlists (their one writer) publishes on it, with the
 -- names in SoundNames.Attr. A zone's player is the AudioPlayer with the playlist tag (ReplicatedStorage.SoundSync's
--- Tag) whose Zone attribute is the zone's Kit.Sound.Playlists name; on a client it is there only while streamed in.
+-- Tag) whose Zone attribute is the zone's Kit.Sound.Playlists name; on a client it is there only while streamed in. A
+-- placed zone's player (Kit.Sound.Placed: the stadium's, built outside the Building) carries the same tag and attribute
+-- once Playlists has found and started it, so find and watch serve it too (watch picks it up when it appears).
 --   MusicState.Attrs                     -- the transport's attributes, in a frozen list: Track, TrackStart, PausedAt,
 --                                        -- NextStart (what changed() follows)
 --   MusicState.decode(track, start, pausedAt, nextStart, length, now, into) -- pure: the Music for those attribute

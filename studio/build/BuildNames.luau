@@ -143,6 +143,11 @@ export type BuildNames = {
 		-- the rig's attribute: the lighting cue, and its value at build
 		Cue: string,
 		CueDefault: string,
+		-- the rig's show venue (docs/detail-notes/show-control/venues.md section 2): the attribute naming its venue id (a
+		-- Kit.ShowVenues key) and the CollectionService tag every show rig carries; the club's VenueNames spells both the
+		-- same (Attr.Venue, Tag.Rig), which studio/club/tests/show/venues.luau checks
+		Venue: string,
+		Tag: string,
 		-- the ObjectValues in the rig's script: the set's AudioPlayer, the club door's leak, the VIP dance inlay and the
 		-- DJ's front light
 		Music: string,
@@ -346,6 +351,8 @@ local BuildNames: BuildNames = table.freeze({
 		Model = "Rig",
 		Cue = "Cue",
 		CueDefault = "Music",
+		Venue = "ShowVenue",
+		Tag = "ShowRig",
 		Music = "Music",
 		Door = "Door",
 		VipDance = "VipDance",

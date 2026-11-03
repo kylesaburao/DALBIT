@@ -1,17 +1,22 @@
 --!strict
 -- Offline tests for ECLIPSE's blasts' pure modules: ClubPeaks (which peak drops a frame reaches), ClubBlastsLayout
--- (the nozzles and the confetti box) and ClubBlastsConfig (its shape). Run from the repo root:
+-- (the nozzles, their ids and the confetti box), ClubBlastsJets (each nozzle's blast, on a fake clock) and
+-- ClubBlastsConfig (its shape). Run from the repo root:
 --     luau studio/club/tests/blasts.luau
 -- The maps, frames and plan rects are the tests' own (Plan's shape, not its numbers), so the expectations don't move
 -- when Plan or the Config is tuned. It prints one line per test and the totals, and exits with an error when one fails.
 local ClubPeaks = require("../client/ClubPeaks")
 local Layout = require("../client/ClubBlastsLayout")
 local Config = require("../client/ClubBlastsConfig")
+local Jets = require("../client/ClubBlastsJets")
 
 local passed, failed = 0, {}
 
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(function(): unknown
+		fn()
+		return nil
+	end)
 	if ok then
 		passed += 1
 		print("PASS  " .. name)
@@ -105,6 +110,146 @@ test("the nozzles stand evenly in front of the console's pit face", function()
 	near(n[2].y - n[1].y, n[3].y - n[2].y, "even spacing")
 	local one = Layout.nozzles(CONSOLE, 0, { Nozzles = 1, EndInset = 2, FrontGap = 0.5, Height = 0 })
 	near(one[1].y, 52, "a single nozzle at the middle")
+end)
+
+test("the nozzle ids run left to right as the pit sees them: from the north end (the last nozzle) south", function()
+	local co2 = { Nozzles = 3, EndInset = 2, FrontGap = 0.5, Height = 0 }
+	local ids = Layout.nozzleIds("N", co2)
+	assert(#ids == 3, "one id a nozzle")
+	local n = Layout.nozzles(CONSOLE, 0, co2)
+	for k, id in ids do
+		local i = #n + 1 - k
+		assert(id == Layout.nozzleId("N", i), "id " .. k .. " is nozzle " .. i .. "'s")
+	end
+	assert(n[#n].y > n[1].y, "the last nozzle is the north one, on the left facing the console's west face")
+end)
+
+-- a fake clock for ClubBlastsJets: after() queues fn at now + seconds, run() plays every pending end up to a time in
+-- time order, and offs records each nozzle as it goes off
+type Pending = { at: number, fn: () -> (), handle: thread }
+type Clock = { now: number, pending: { Pending }, offs: { number }, io: Jets.Io, run: (to: number) -> () }
+
+local function clock(): Clock
+	local c: Clock = nil :: never
+	c = {
+		now = 0,
+		pending = {},
+		offs = {},
+		io = {
+			off = function(index: number)
+				table.insert(c.offs, index)
+			end,
+			after = function(seconds: number, fn: () -> ()): thread
+				local handle = coroutine.create(function() end)
+				table.insert(c.pending, { at = c.now + seconds, fn = fn, handle = handle })
+				return handle
+			end,
+			cancel = function(handle: thread)
+				for i, p in c.pending do
+					if p.handle == handle then
+						table.remove(c.pending, i)
+						return
+					end
+				end
+			end,
+		},
+		run = function(to: number)
+			while true do
+				local due: number? = nil
+				for i, p in c.pending do
+					if p.at <= to and (due == nil or p.at < c.pending[due].at) then
+						due = i
+					end
+				end
+				if due == nil then
+					break
+				end
+				local p = c.pending[due]
+				table.remove(c.pending, due)
+				c.now = p.at
+				p.fn()
+			end
+			c.now = to
+		end,
+	}
+	return c
+end
+
+local IDS = { "a", "b", "c", "d" }
+local SECONDS = 1
+
+local function joined(t: { number }): string
+	local out: { string } = {}
+	for _, v in t do
+		table.insert(out, tostring(v))
+	end
+	return table.concat(out, " ")
+end
+
+test("a per-nozzle blast never restarts or cuts off another nozzle", function()
+	local c = clock()
+	local j = Jets.new(IDS, c.io)
+	assert(joined(j.blast({ "a" }, SECONDS).indices) == "1", "a starts")
+	c.run(0.4)
+	assert(joined(j.blast({ "b" }, SECONDS).indices) == "2", "only b starts")
+	assert(j.blasting(1), "a still blasting")
+	c.run(1)
+	assert(joined(c.offs) == "1", "a ends on its own time, got " .. joined(c.offs))
+	assert(j.blasting(2) and not j.blasting(1), "b still blasting after a")
+	c.run(1.4)
+	assert(joined(c.offs) == "1 2", "b ends on its own time")
+	c.run(2)
+	j.blast({ "c" }, SECONDS)
+	c.run(2.5)
+	j.blast({ "c" }, SECONDS)
+	c.run(3.2)
+	assert(joined(c.offs) == "1 2", "a repeat on c restarts c's own blast")
+	c.run(3.5)
+	assert(joined(c.offs) == "1 2 3", "c ends once, from its restart")
+end)
+
+test("a left_right sequence lights the nozzles in order, each blast overlapping the next", function()
+	local c = clock()
+	local j = Jets.new(IDS, c.io)
+	local on: { number } = {}
+	local stagger = SECONDS / 4
+	for k, id in IDS do
+		c.run((k - 1) * stagger)
+		for _, index in j.blast({ id }, SECONDS).indices do
+			table.insert(on, index)
+		end
+		for i = 1, k do
+			assert(j.blasting(i), "nozzle " .. i .. " still blasting at step " .. k)
+		end
+	end
+	assert(joined(on) == "1 2 3 4", "lit in order, got " .. joined(on))
+	c.run(10)
+	assert(joined(c.offs) == "1 2 3 4", "off in order, got " .. joined(c.offs))
+end)
+
+test("all (co2) blasts every nozzle and a call during a blast restarts it, as one blast", function()
+	local c = clock()
+	local j = Jets.new(IDS, c.io)
+	assert(joined(j.all(SECONDS).indices) == "1 2 3 4", "every nozzle")
+	c.run(0.5)
+	j.all(SECONDS)
+	c.run(1.2)
+	assert(#c.offs == 0, "the second call restarted every nozzle")
+	c.run(1.5)
+	assert(joined(c.offs) == "1 2 3 4", "each off once, from the restart")
+	assert(#c.pending == 0, "nothing left pending")
+end)
+
+test("unknown ids are reported and skipped, a repeated id starts once, stop cancels without an off", function()
+	local c = clock()
+	local j = Jets.new(IDS, c.io)
+	local s = j.blast({ "b", "x", "b", "d" }, SECONDS)
+	assert(joined(s.indices) == "2 4", "b and d once each")
+	assert(#s.unknown == 1 and s.unknown[1] == "x", "x reported")
+	j.stop()
+	assert(#c.pending == 0 and not j.blasting(2), "every end cancelled")
+	c.run(5)
+	assert(#c.offs == 0, "stop calls no off")
 end)
 
 test("the confetti box covers the pit less its inset and every piece vanishes by the floor", function()
