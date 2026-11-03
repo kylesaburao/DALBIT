@@ -1423,9 +1423,13 @@ def build(ctx, layout, w, kit):
     """Every crew room of the layout into w (module docstring)."""
     H = _house(kit)
     ids = {}
-    for room in rooms_of(layout):
-        if room[R_KIND] in ROOM_KINDS:
-            build_room(w, kit, H, room, ids)
+    rooms = rooms_of(layout)
+    mine = [room for room in rooms if room[R_KIND] in ROOM_KINDS]
+    for room in mine:
+        build_room(w, kit, H, room, ids)
+    if rooms and not mine:
+        print("seoul_below_crew: WARN none of the layout's %d rooms has a crew kind (%s); kinds seen: %s"
+              % (len(rooms), ", ".join(ROOM_KINDS), ", ".join(sorted({r[R_KIND] for r in rooms}))))
 
 
 def build_room(w, kit, H, room, ids):
@@ -1461,6 +1465,7 @@ def _wc(fx, plan, bl, model):
     H, kit = fx.H, fx.kit
     t = H["RR_WALL"]
     top = fx.h - H["RECESS"] * 3  # why: under the ceiling services' deepest piece, a shadow gap at the lining
+    assert top > H["DOOR_OPENING_H"] + H["CASING_W"], "seoul_below_crew: %s is too low for its WC's door" % fx.name
     parts = plan._partitions(bl, t)
     ws = plan.wall_sub(bl["along"])
     m = fx.meta("wc")
