@@ -456,6 +456,10 @@ RunService.RenderStepped:Connect(function(dt)
 	-- the bus's accel), its speed kept every frame so a moment starts from the head's own motion; with reduce motion
 	-- they move at most the CalmSpeed of their speeds
 	local calmCap = calm and life and life:GetAttribute("RaveCone_CalmSpeed") or nil
+	-- while the bus carries headDown (under Kit.ClubLife.Show.Heads, RaveRig's timing of the heads' own drop flash on
+	-- their own cues), the heads flash on it, on the "Strobe" cue and on RaveRig's beat flashes, in place of this
+	-- script's own drops; the strobes and the wash cut keep this script's drops, and the heads and strobes share one
+	-- FlashMaxRate gate
 	-- ---- rave hook (end) ----
 	local holdDrops, holdPeaks = false, false
 	if music and music:GetAttribute("PausedAt") ~= nil then
@@ -519,14 +523,24 @@ RunService.RenderStepped:Connect(function(dt)
 	local burst = clock < dropUntil or clock < peakUntil or clock < rampUntil
 	local down = cue == ClubNames.Cue.Strobe or (cue == BuildNames.Rig.CueDefault and clock < dropUntil)
 	local ownDown = down -- rave hook
-	down = down or raveFlash and (clock - lastFlash >= flashGap or clock - lastFlash < flashOn) -- rave hook
+	local raveDown = raveFlash and (clock - lastFlash >= flashGap or clock - lastFlash < flashOn) -- rave hook
+	down = down or raveDown -- rave hook
+	local busDown, headsDown = cones and cones.headDown, down -- rave hook
+	if busDown ~= nil then -- rave hook
+		headsDown = cue == ClubNames.Cue.Strobe or busDown or raveDown -- rave hook
+	end -- rave hook
 	local raveBoost = raveFlash and not ownDown and boostAt or 1 -- rave hook
 	-- the flashes: none with reduce motion on, the heads holding their wash instead
 	local strobing = down and not calm
 	if strobing and clock - lastFlash >= flashGap then
 		lastFlash = clock
 	end
+	local headStrobing = headsDown and not calm -- rave hook
+	if headStrobing and clock - lastFlash >= flashGap then -- rave hook
+		lastFlash = clock -- rave hook
+	end -- rave hook
 	local flashing = strobing and clock - lastFlash < flashOn
+	local headFlashing = headStrobing and clock - lastFlash < flashOn -- rave hook
 	local off, hold = cue == ClubNames.Cue.Off, cue == ClubNames.Cue.Hold
 	local glow = off and 0 or (hold or cue == ClubNames.Cue.Scan) and 1 or lvl
 	-- the lasers' fan (moved up from the lasers: the heads' beams and wash open with it): dark under "Off"; under
@@ -582,6 +596,8 @@ RunService.RenderStepped:Connect(function(dt)
 	local headFlash = headFlash * raveBoost -- rave hook
 	local openAll = open -- rave hook
 	if cones and cones.open then open = cones.open end -- rave hook
+	local strobingAll, flashingAll = strobing, flashing -- rave hook
+	strobing, flashing = headStrobing, headFlashing -- rave hook
 	for i, e in heads do
 		local washColor, lensColor = washColor, lensColor -- rave hook
 		if cones and cones.headWhite[e.index] then washColor, lensColor = white, lensWhite end -- rave hook
@@ -658,6 +674,7 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 	open = openAll -- rave hook
+	strobing, flashing = strobingAll, flashingAll -- rave hook
 	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 	-- the heads' beams (item 17): at the beams' level (shaft); each runs along its light's aim to beamClear over the
 	-- floor it aims at (at most its Range), as wide as the head's burst cone there, fading out at its end

@@ -8,7 +8,9 @@
 -- head's level, speed the heads' share of their pan and tilt caps, open and openRange their cones' opening (0 the wash
 -- .. 1 the burst cone), each nil while ClubRig uses its own (RaveRig's cones with Aim off); through a special moment and its ease (ClubRave.moment) accel the heads' acceleration limit in
 -- radians a second a second (ClubRig moves them by ClubRave.slew), and blend the share of each head's aim that is the
--- bus's (the rest ClubRig's own scan target; nil: all the bus's)
+-- bus's (the rest ClubRig's own scan target; nil: all the bus's); headDown true while the heads' own drop flash runs
+-- (under Kit.ClubLife.Show.Heads, on the heads' own cue list: ClubRig then flashes the heads on it in place of its own
+-- drops, its strobes and wash cut keeping its own), nil while ClubRig uses its own
 -- ModuleScript at ReplicatedStorage.DalbitClub.RaveBus. Mirror of studio/club/client/RaveBus.luau in the project folder.
 export type Bus = {
 	active: boolean,
@@ -23,6 +25,7 @@ export type Bus = {
 	openRange: number?, -- nil: ClubRig uses its own
 	accel: number?,
 	blend: number?,
+	headDown: boolean?, -- nil: ClubRig uses its own
 }
 
 local bus: Bus = {

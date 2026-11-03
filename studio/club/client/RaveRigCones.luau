@@ -26,6 +26,11 @@
 -- once per reason and track. The heads' sections, levels and moments come from their own State (RaveHeadCues) on the
 -- logged track's cue list (RaveShow.cuesOf, made by RaveShow.trackCues from the track's analysis with
 -- Kit.ClubLife.Show.Cues); a track with none, and every other fixture, keeps ctx.state (the Kit map).
+-- The heads' drop flash (bus.headDown): on a frame the core fills from the heads' own State, true while that State is
+-- in a drop within ClubRig's own drop flash time (its DropTime, RigCache's dropTime) of the drop's start, else false;
+-- ClubRig then flashes the heads on it in place of its own drops, its strobes and wash cut keeping the Kit map's. Nil
+-- on every other frame (the flag off, a track with no list, a special moment and its ease, the core's fallback), so
+-- ClubRig's own drops flash the heads.
 -- State: the handle's show, comfort, warner and the heads' own cue State, written here only (comfort.reduceMotion by
 -- RaveRig); the bus is RaveBus's table.
 -- ModuleScript at ReplicatedStorage.DalbitClub.RaveRigCones. Mirror of studio/club/client/RaveRigCones.luau in the
@@ -107,7 +112,7 @@ end
 function RaveRigCones.off(h: Cones)
 	local bus = h.bus
 	bus.active = false
-	bus.accel, bus.blend = nil, nil
+	bus.accel, bus.blend, bus.headDown = nil, nil, nil
 	table.clear(bus.heads)
 	table.clear(bus.aim)
 	table.clear(bus.headWhite)
@@ -176,6 +181,15 @@ local function headState(
 	return RaveHeadCues.frame(h.headCues, list, params, f)
 end
 
+-- the heads' own drop flash this frame from their own State hs (RaveRig's State s: none, nil): in a drop within
+-- ClubRig's drop flash time of its start
+local function headDown(c: Cache, hs: ClubRave.State, s: ClubRave.State): boolean?
+	if hs == s then
+		return nil
+	end
+	return hs.section == ClubRave.DROP and hs.dropAge * hs.beatLen < c.dropTime
+end
+
 -- the heads' and pars' levels and colours on the bus, from hs (the heads') and state (the pars')
 local function levels(h: Cones, c: Cache, C: ClubRave.Values, wash: boolean, hs: ClubRave.State, state: ClubRave.State)
 	local bus = h.bus
@@ -201,6 +215,7 @@ function RaveRigCones.write(
 	track: string?
 )
 	local bus, state = h.bus, ctx.state
+	bus.headDown = nil
 	local n = if C.Mirror then c.half else c.count
 	ClubRave.cones(state, params, n, c.fastest)
 	if c.momentAir ~= C.Air then
@@ -233,8 +248,11 @@ function RaveRigCones.write(
 	else
 		bus.accel, bus.blend = nil, nil
 	end
-	-- the heads' aims: the show core's (its speed, accel and blend over the above), else this module's own
-	if not headsShown(h, c, hs, music, track) then
+	-- the heads' aims: the show core's (its speed, accel and blend over the above) and their own drop flash, else this
+	-- module's own aims
+	if headsShown(h, c, hs, music, track) then
+		bus.headDown = headDown(c, hs, state)
+	else
 		aimHeads(h, c, C, ledge, hs)
 	end
 	bus.active = true
