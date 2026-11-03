@@ -4,6 +4,10 @@
 -- and attributes the venue runner reads, in one frozen table. Pure Luau, no Roblox API.
 --   VenueNames.Attr.Venue  -- the attribute on a rig model naming its venue id (a Kit.ShowVenues key)
 --   VenueNames.Tag.Rig     -- the CollectionService tag on every show rig model
+--   VenueNames.Tag.Fixture -- the CollectionService tag on a show fixture run that stands outside its rig model (venues.md
+--                          -- v1.3: the rig session takes it by tag as it streams in); it carries Attr.Venue and Attr.Run
+--   VenueNames.Attr.Run    -- the attribute on such a run naming its stable run id (the id its venue's Room builder keys
+--                          -- the run's domain by)
 --   VenueNames.Default     -- the venue of a rig with no venue attribute: ECLIPSE (EclipseShowNames.Venue, the id
 --                          -- ECLIPSE's manifest carries; Kit.ShowVenues' ECLIPSE key, which the venues test checks)
 --   VenueNames.Rig.Music   -- the rig's ObjectValue pointing at its zone's AudioPlayer (RaveRigNames.Rig.Music)
@@ -16,15 +20,15 @@ local EclipseShowNames = require("./EclipseShowNames")
 local RaveRigNames = require("./RaveRigNames")
 
 export type VenueNames = {
-	Attr: { Venue: string },
-	Tag: { Rig: string },
+	Attr: { Venue: string, Run: string },
+	Tag: { Rig: string, Fixture: string },
 	Default: string,
 	Rig: { Music: string },
 }
 
 local NAMES: VenueNames = {
-	Attr = table.freeze({ Venue = "ShowVenue" }),
-	Tag = table.freeze({ Rig = "ShowRig" }),
+	Attr = table.freeze({ Venue = "ShowVenue", Run = "ShowRun" }),
+	Tag = table.freeze({ Rig = "ShowRig", Fixture = "ShowFixture" }),
 	Default = EclipseShowNames.Venue,
 	Rig = table.freeze({ Music = RaveRigNames.Rig.Music }),
 }
