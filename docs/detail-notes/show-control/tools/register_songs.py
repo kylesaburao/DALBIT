@@ -99,16 +99,18 @@ def main() -> None:
     keys = default_keys(listed, data_keys())
     groups = -(-len(keys) // GROUP_SIZE)
     print("listed %d, without data %d (%d groups of up to %d): %s" % (len(listed), len(keys), groups, GROUP_SIZE,
-                                                                     " ".join(keys) or "nothing to log"))
+                                                                     " ".join(keys) or "nothing to log"), flush=True)
     if args.dry_run:
         print("DONE")
         return
     scratch = tempfile.mkdtemp(prefix=SCRATCH_PREFIX)
-    print("receiving into %s until the logger's summary %s; run the relay, then the logger" % (scratch, DONE_FILE))
+    print("receiving into %s until the logger's summary %s; run the relay, then the logger" % (scratch, DONE_FILE),
+          flush=True)
     recv = [sys.executable, "-I", RECV, scratch] + ([str(args.port)] if args.port is not None else [])
     subprocess.run(recv + ["--until", DONE_FILE], check=True)
     kept = keep_logs(scratch, read_summary(os.path.join(scratch, DONE_FILE)))
-    print("kept %d logs in %s: %s" % (len(kept), os.path.relpath(LOGS, REPO), " ".join(kept) or "none"))
+    print("kept %d logs in %s: %s" % (len(kept), os.path.relpath(LOGS, REPO), " ".join(kept) or "none"),
+          flush=True)
     subprocess.run([sys.executable, "-I", ANALYSIS, LOGS], check=True, cwd=REPO)
     print("then check, from the repo root:\n    " + "\n    ".join(CHECKS))
     print("DONE")
