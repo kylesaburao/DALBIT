@@ -30,11 +30,12 @@ section script exposes:
                                     (wells, the truck ramp), from the archive alone: it never calls ctx.district() or
                                     ctx.section(), since district_interface runs it while district_plan.py is loading
     footprints(ctx) -> list         optional: {name, part, points} per plan polygon of what it stands on or cuts the
-                                    ground with: points a convex CCW polygon in plan studs; name one of TOWER_NAMES'
-                                    values for a tower's parts; part PART_TOWER (a tower's ground footprint, the default
-                                    when absent) or PART_GALLERY (a podium gallery: the site walks beside it), which
-                                    matters only under a tower's name. Callable without section(), under
-                                    plate_openings' rule (never ctx.district() or ctx.section())
+                                    ground with: points a simple (non-self-intersecting) CCW polygon in plan studs,
+                                    convex or not (a tower clipped to the drum's line is concave along its arc); name
+                                    one of TOWER_NAMES' values for a tower's parts; part PART_TOWER (a tower's ground
+                                    footprint, the default when absent) or PART_GALLERY (a podium gallery: the site
+                                    walks beside it), which matters only under a tower's name. Callable without
+                                    section(), under plate_openings' rule (never ctx.district() or ctx.section())
 A section table may carry `Lowest` (LOWEST_KEY): its lowest built z, studs above the street; the core compares the
 lowest of them with context_plan's FALL_Z. Large tables are flat rows of numbers, a string column written as an index
 into a names list (SkyCeilingPlan's ROLES), so luau-lsp's type inference stays inside its complexity limit.
@@ -69,6 +70,8 @@ The ctx a section receives:
                               outside it) and its podium_gallery outline as PART_GALLERY; ctx.footprint_source() is
                               then ARCHIVE_SOURCE and the run prints a NOTE line
     ctx.tower_footprint(id)   the polygons of the tower with archive id (A, B, C) among ctx.footprints(), every part
+    side_tower(ctx, side)     (a module function) the archive id of the tower standing on a side of the stadium, found
+                              by position, never by name (answer 109): SIDE_EAST, SIDE_SOUTH or SIDE_NORTH
     ctx.ground_objects()      the archive's objects but the towers' (foundations, galleries, masses), in id order:
                               with ctx.footprints(), what stands on the ground
     ctx.district()            district_plan.py's namespace (its STREETS, ST, roadways(), SITE_PROFILE and the rest),
@@ -208,7 +211,9 @@ TOWER_LANDMARKS = (("B", "gust"), ("C", "skyGate"), ("A", "needle"))
 ENTRANCE_LANDMARK = "entrance"
 DJ_COUNTER_ROLE = "dj_counter"
 TOWER_MASS_ROLE = "tower_mass_"
-GUST_ID = "B"                # the archive id of the tower whose footprint check 3's plate-seam line follows
+# The towers' sides of the stadium (side_tower): found by where each footprint stands, so no derivation names a tower
+# for its side (answer 109).
+SIDE_EAST, SIDE_SOUTH, SIDE_NORTH = "east", "south", "north"
 
 # The record answer 39 approved (the user, "Approve as written") for the archive's extents, reproduced by check 3 within
 # APPROVED_TOLERANCE while the footprints stay inside the archive's span, and compared on INFO lines once they pass it
@@ -405,14 +410,19 @@ class Ctx:
 # ---------------------------------------------------------------------------------------------------- footprints
 def footprint_entry(f, stem):
     """A section's footprint as {name, part, points}, checked: a name, a part of FP_PARTS (PART_TOWER when absent),
-    three or more points."""
+    three or more points forming a simple CCW polygon (no edge meeting another but its neighbours at their shared
+    vertex; convex or not)."""
     name, part, pts = f.get(FP_NAME), f.get(FP_PART, PART_TOWER), f.get(FP_POINTS)
     ok = (isinstance(name, str) and part in FP_PARTS and isinstance(pts, (list, tuple)) and len(pts) >= 3
           and all(len(q) == 2 and all(isinstance(v, (int, float)) and math.isfinite(v) for v in q) for q in pts))
     if not ok:
         raise ValueError(f"seoul_plan: {stem}.{FOOTPRINTS_FN} gave {f!r}: an entry is {{{FP_NAME}: str, "
                          f"{FP_PART}: one of {FP_PARTS}, {FP_POINTS}: three or more (x, y)}}")
-    return {FP_NAME: name, FP_PART: part, FP_POINTS: [(float(x), float(y)) for x, y in pts]}
+    points = [(float(x), float(y)) for x, y in pts]
+    if not GEOM["is_simple"](points) or GEOM["ccw"](points) != points:
+        raise ValueError(f"seoul_plan: {stem}.{FOOTPRINTS_FN} gave {name}'s {part} as {points}: not a simple CCW "
+                         "polygon (it crosses itself, has no area or winds clockwise)")
+    return {FP_NAME: name, FP_PART: part, FP_POINTS: points}
 
 
 def is_tower_object(obj):
@@ -462,6 +472,30 @@ def tower_point(ctx, tower_id):
     t = next(t for t in ctx.constants["super_towers"] if t["id"] == tower_id)
     a = math.radians(t["angle_deg"])
     return ctx.xy(t["radius_m"] * math.cos(a), t["radius_m"] * math.sin(a))
+
+
+def side_tower(ctx, side):
+    """The archive id of the tower on `side` of the stadium, by its PART_TOWER footprint's centre (the vertex mean):
+    SIDE_EAST the one furthest east (on the axis, east of the drum); of the other two, SIDE_SOUTH the one whose centre
+    lies south of the root's y and SIDE_NORTH the one north of it. Raises when the two don't stand one each side."""
+    centres = {}
+    for tid, name in TOWER_NAMES.items():
+        pts = [p for f in ctx.footprints() if f[FP_NAME] == name and f[FP_PART] == PART_TOWER for p in f[FP_POINTS]]
+        if not pts:
+            raise KeyError(f"seoul_plan: no {PART_TOWER} footprint is named {name} (tower {tid})")
+        centres[tid] = GEOM["poly_center"](pts)
+    east = max(centres, key=lambda t: centres[t][0])
+    if side == SIDE_EAST:
+        return east
+    rest = [t for t in centres if t != east]
+    south = [t for t in rest if centres[t][1] < ctx.root.y]
+    north = [t for t in rest if centres[t][1] > ctx.root.y]
+    if len(south) != 1 or len(north) != 1:
+        raise ValueError(f"seoul_plan: the towers but the east one ({TOWER_NAMES[east]}) don't stand one south and one "
+                         f"north of the axis y {ctx.root.y}: centres {centres}")
+    if side not in (SIDE_SOUTH, SIDE_NORTH):
+        raise KeyError(f"seoul_plan: side {side!r} isn't one of {(SIDE_EAST, SIDE_SOUTH, SIDE_NORTH)}")
+    return (south if side == SIDE_SOUTH else north)[0]
 
 
 def tower_landmark(ctx, tower_id):
@@ -621,9 +655,11 @@ def check_clearances(ctx, points):
         info = [f"the footprints ({ctx.footprint_source()}) pass the archive's span: the approved figures are compared "
                 "here and the rules decide"] + info
     seams = plate_seams(district["g_plate_tiles"](), dev)
-    south = min(y for poly in ctx.tower_footprint(GUST_ID) for _, y in poly)
+    south_id = side_tower(ctx, SIDE_SOUTH)
+    south = min(y for poly in ctx.tower_footprint(south_id) for _, y in poly)
     crossed = [s for s in seams if south < s]
-    info.append(f"{TOWER_NAMES[GUST_ID]}'s footprint reaches plan y {south:.1f}; plate seams under the development at "
+    info.append(f"the south tower ({TOWER_NAMES[south_id]})'s footprint reaches plan y {south:.1f}; plate seams under "
+                "the development at "
                 f"y {[round(s) for s in seams]}; it crosses {[round(s) for s in crossed]} (absorbed by the plate cut)")
     return out, info
 
