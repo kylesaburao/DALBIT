@@ -108,6 +108,15 @@ local raveSlew = require(ReplicatedStorage:WaitForChild(ClubNames.Inst.DalbitClu
 
 local TURN = 2 * math.pi -- a full turn, in radians
 local GOLDEN = (1 + math.sqrt(5)) / 2 -- the golden ratio: the haze patches' second axis, so a path never repeats -- rave hook
+local ROLE, LED = raveBus.ROLE, raveBus.LED -- rave hook
+-- the room's families on the bus (RaveBus): a warning said once per reason (rules "No silent failures") -- rave hook
+local said = {} -- rave hook
+local function warnOnce(reason) -- rave hook
+	if said[reason] == nil then -- rave hook
+		said[reason] = true -- rave hook
+		warn("ClubRig: " .. reason) -- rave hook
+	end -- rave hook
+end -- rave hook
 local rig = script.Parent
 local function a(name)
 	return script:GetAttribute(name)
@@ -146,6 +155,21 @@ local coronaGlow, coronaBright = a("CoronaGlow"), a("CoronaBrightness")
 local laserFade, laserT = a("LaserFade"), a("LaserT")
 local burstRatio, burstSwell, burstHold, burstCool = a("BurstRatio"), a("BurstSwell"), a("BurstHold"), a("BurstCool")
 local pitMin, pitMax = a("PitMin"), a("PitMax")
+-- a bus colour role (RaveBus.ROLE) as this script's light and lens colours: White its white, Blue the wash's blue, -- rave hook
+-- Accent the accent given (nil with none), Wash the wash's own given; an unknown role is nil, with a warning -- rave hook
+local function roleColor(role, own, ownLens, accent, accentLens) -- rave hook
+	if role == ROLE.White then -- rave hook
+		return white, lensWhite -- rave hook
+	elseif role == ROLE.Blue then -- rave hook
+		return washB, lensB -- rave hook
+	elseif role == ROLE.Accent then -- rave hook
+		return accent, accentLens -- rave hook
+	elseif role == ROLE.Wash then -- rave hook
+		return own, ownLens -- rave hook
+	end -- rave hook
+	warnOnce("an unknown colour role on the bus keeps the room's own colour (" .. tostring(role) .. ")") -- rave hook
+	return nil, nil -- rave hook
+end -- rave hook
 
 -- the heads: per head its parts' offsets from the Pan and Tilt pivots, its lens and light
 local heads = {}
@@ -239,6 +263,7 @@ for _, name in { "LedWall", "LedFace" } do
 	if m then
 		local w = { cols = m:GetAttribute("Cols"), rows = m:GetAttribute("Rows"), panels = {},
 			light = m:FindFirstChild("LedBacking") and m.LedBacking:FindFirstChildWhichIsA("Light") }
+		w.key = name -- rave hook
 		for _, p in m:GetChildren() do
 			if p:IsA("BasePart") and p:GetAttribute("Col") then
 				table.insert(w.panels, { p, p:GetAttribute("Col"), p:GetAttribute("Row") })
@@ -377,6 +402,17 @@ local rays = RaycastParams.new()
 rays.FilterType = Enum.RaycastFilterType.Exclude
 local exclude = {}
 local parts, frames = {}, {}
+-- the bus's LED levels: the wall being drawn's levels, and its own pattern and lift for a panel the bus leaves out -- rave hook
+local ledLevels, ledOwn, ledOwnLift = nil, nil, 1 -- rave hook
+local function ledFromBus(t, col, row, w, glow) -- rave hook
+	local g = ledLevels[(row - 1) * w.cols + col] -- rave hook
+	if g ~= nil then -- rave hook
+		return g -- rave hook
+	end -- rave hook
+	return ledOwn(t, col, row, w, glow) * ledOwnLift -- rave hook
+end -- rave hook
+-- the bus's VIP tile levels this frame (the handler below sets them for the inlay's), nil for the inlay's own -- rave hook
+local vipLevels = nil -- rave hook
 
 -- a drop starts now: the heads flash where they are, with the strobes, for dropTime (the club signal counts it)
 local function startDrop()
@@ -461,6 +497,10 @@ RunService.RenderStepped:Connect(function(dt)
 	-- and RaveRig's beat flashes: a beat flash (the bus's headBoost set) that the cap holds back is left out, and lights
 	-- the heads headBoost times as bright; the strobes and the wash cut keep this script's drops and RaveRig's beat
 	-- flashes, and the heads and strobes share one FlashMaxRate gate
+	-- the room's families (RaveBus: strobe, wash, led, vip, haze), each in place of this script's own while it is set,
+	-- read with the cones and with reduce motion off (reduce motion hands the room back as without this block)
+	local room = if cones ~= nil and not calm then cones else nil
+	vipLevels = if room ~= nil then room.vip else nil
 	-- ---- rave hook (end) ----
 	local holdDrops, holdPeaks = false, false
 	if music and music:GetAttribute("PausedAt") ~= nil then
@@ -534,6 +574,9 @@ RunService.RenderStepped:Connect(function(dt)
 		headsDown = cue == ClubNames.Cue.Strobe or busDown and not held -- rave hook
 		headBoost = if busBeat ~= nil and cue ~= ClubNames.Cue.Strobe then busBeat else 1 -- rave hook
 	end -- rave hook
+	if room ~= nil and room.strobe ~= nil then -- rave hook
+		down = cue == ClubNames.Cue.Strobe or room.strobe -- rave hook
+	end -- rave hook
 	-- the flashes: none with reduce motion on, the heads holding their wash instead
 	local strobing = down and not calm
 	if strobing and clock - lastFlash >= flashGap then
@@ -582,6 +625,14 @@ RunService.RenderStepped:Connect(function(dt)
 	mix = (1 - math.cos(TURN / 2 * mix)) / 2
 	local washColor, lensColor = washA:Lerp(washB, mix), lensA:Lerp(lensB, mix)
 	if raveAccent and raveAccentLens then washColor, lensColor = raveAccent, raveAccentLens end -- rave hook
+	if room ~= nil and room.wash ~= nil then -- rave hook
+		local fromC, fromL = roleColor(room.wash.from, washColor, lensColor, raveAccent, raveAccentLens) -- rave hook
+		local toC, toL = roleColor(room.wash.to, washColor, lensColor, raveAccent, raveAccentLens) -- rave hook
+		if fromC ~= nil and fromL ~= nil and toC ~= nil and toL ~= nil then -- rave hook
+			local m = math.clamp(room.wash.mix, 0, 1) -- rave hook
+			washColor, lensColor = fromC:Lerp(toC, m), fromL:Lerp(toL, m) -- rave hook
+		end -- rave hook
+	end -- rave hook
 	if washColor ~= washLast then
 		-- the glowsticks' one source (StickColor): the wash, a client-local ClubLife attribute, any cue -- stick wash
 		clubLife:SetAttribute(clubLife:GetAttribute(ClubNames.Config.StickWashAttribute), washColor) -- stick wash
@@ -730,15 +781,38 @@ RunService.RenderStepped:Connect(function(dt)
 		return life and life:GetAttribute("RaveHaze_" .. name)
 	end
 	local hazeOn = h("Density") ~= nil
+	-- the bus's haze (RaveBus.haze): each zone's rate a multiple of its build rate, its colour by role, its burst's lift
+	local hz = if hazeOn and room ~= nil then room.haze else nil
+	if room ~= nil and room.haze ~= nil and not hazeOn then
+		warnOnce("the bus's haze waits for ClubLife's RaveHaze_ values; the haze stays its own")
+	end
 	local accentShare = hazeOn and raveAccent and h("AccentShare") or 0
 	local hazeBuilt = 0
 	for _, q in hazes do
 		q[2] = q[3] * (hazeOn and h("Base") or 1)
+		if hz ~= nil then
+			q[2] = q[3] * hz.pit
+		end
 		hazeBuilt += q[3]
 	end
 	local fieldRate = hazeOn and hazeBuilt * math.max(h("Density") - h("Base"), 0) or 0
+	if hz ~= nil then
+		-- the field's and the patches' rates, of the pit's whole build rate, as the field shares them out below
+		local both = math.max(hz.field, 0) + math.max(hz.patch, 0)
+		fieldRate = hazeBuilt * both
+		accentShare = if both > 0 then math.max(hz.patch, 0) / both else 0
+	end
 	local hazeBright = hazeBright * (hazeOn and h("Glow") or 1)
 	local hazeColor = raveAccent and white:Lerp(raveAccent, h("Tone") or 1) or washColor
+	if hz ~= nil then
+		local toned = if raveAccent then white:Lerp(raveAccent, h("Tone") or 1) else nil
+		hazeColor = roleColor(hz.role, washColor, nil, toned, nil) or hazeColor
+	end
+	-- the burst's lift on the pit and the field (the opening, put back after the field)
+	local openOwn = open
+	if hz ~= nil and hz.burst ~= nil then
+		open = math.clamp(hz.burst, 0, 1)
+	end
 	local washSeq = nil
 	if hazeColor ~= hazeLast then
 		hazeLast, washSeq = hazeColor, ColorSequence.new(hazeColor)
@@ -754,12 +828,13 @@ RunService.RenderStepped:Connect(function(dt)
 	-- LightEmission Emission, so it never stacks to white; with an accent in the haze's colour (one accent only), else
 	-- its own white. Written only when one of those changes
 	local mistColor = raveAccent and hazeColor or nil
-	local mistLook = hazeOn and table.concat({ h("MistShare"), h("Glow"), emission, tostring(mistColor) }, " ") or nil
+	local mistShare = if hz ~= nil then hz.mist else h("MistShare")
+	local mistLook = hazeOn and table.concat({ mistShare, h("Glow"), emission, tostring(mistColor) }, " ") or nil
 	if mistLook and mistLook ~= mistLast then
 		mistLast = mistLook
 		local seq = mistColor and ColorSequence.new(mistColor)
 		for _, m in mists do
-			m.e.Rate, m.e.Brightness, m.e.LightEmission = m.rate * h("MistShare"), m.bright * h("Glow"), emission
+			m.e.Rate, m.e.Brightness, m.e.LightEmission = m.rate * mistShare, m.bright * h("Glow"), emission
 			m.e.Color = seq or m.color
 		end
 	end
@@ -879,6 +954,7 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 		end
 	end
+	open = openOwn
 	-- ---- rave hook (end) ----
 	-- the par cans: the room's colour, breathing with the swell
 	local breathAll = breath -- rave hook
@@ -908,10 +984,17 @@ RunService.RenderStepped:Connect(function(dt)
 	-- the walls sit at LedBase and rise toward LedPeak only as the level passes LedKnee (a peak)
 	local ledGlow = off and 0 or steady and 1 or ledLvl
 	local lift = steady and ledPeak or ledBase + (ledPeak - ledBase) * math.clamp((ledGlow - ledKnee) / (1 - ledKnee), 0, 1)
+	local led = if room ~= nil then room.led else nil -- rave hook
+	local ownPattern, ownLift = pattern, lift -- rave hook
 	for _, w in walls do
+		ledLevels = if led ~= nil then led[w.key] else nil -- rave hook
+		if ledLevels ~= nil then -- rave hook
+			ledOwn, ledOwnLift, pattern, lift = ownPattern, ownLift, ledFromBus, 1 -- rave hook
+		end -- rave hook
 		for _, q in w.panels do
 			q[1].Transparency = dim * (1 - pattern(t, q[2], q[3], w, ledGlow) * lift)
 		end
+		pattern, lift = ownPattern, ownLift -- rave hook
 		if w.light then
 			w.light.Brightness = ledBright * ledGlow * lift
 		end
@@ -959,8 +1042,12 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	end -- rave hook
 	-- the north glass: a wave chasing along its lines
+	local glassLevels = if led ~= nil then led[LED.Glass] else nil -- rave hook
 	for _, q in lines do
 		local on = glow * (1 + math.cos(TURN * (t / glassChase - q[2] / lineCount))) / 2
+		if glassLevels ~= nil and glassLevels[q[2]] ~= nil then -- rave hook
+			on = glassLevels[q[2]] -- rave hook
+		end -- rave hook
 		q[1].Transparency = dim * (1 - on)
 	end
 	if not looping then -- rave hook
@@ -979,6 +1066,10 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	end -- rave hook
 	-- the light under the flush door (it streams in with HWA, so it may not be here yet)
+	local leakLevels = if led ~= nil then led[LED.Leak] else nil -- rave hook
+	if leakLevels ~= nil and leakLevels[1] ~= nil then -- rave hook
+		glow = leakLevels[1] -- rave hook
+	end -- rave hook
 	local leak = script.Door.Value
 	if leak then
 		leak.Transparency = dim * (1 - glow)
@@ -1035,6 +1126,24 @@ do
 	-- burst's start is due to flash (clock; nil for none)
 	local danceFlash, danceClock, danceLastFlash, danceDrops, danceBurst = 0, 0, -math.huge, nil, nil
 	local dancePending = nil
+	-- the bus's tile levels (RaveBus.vip) through the inlay's own FlashMaxRate gate: each tile's level as last shown, -- rave hook
+	-- the bus's last flash (this block's clock). A rise steeper than a flash gap's ramp is a flash, at most one a flash -- rave hook
+	-- gap across the inlay (the gate open this frame); a rise it holds back ramps over a flash gap instead -- rave hook
+	local vipShown, vipLastFlash = {}, -math.huge -- rave hook
+	local function vipGate(tile, level, ownGlow, dt, gateOpen, flashed) -- rave hook
+		local was = vipShown[tile] or ownGlow -- rave hook
+		local ramp = dt / flashGap -- rave hook
+		local shown = level -- rave hook
+		if level - was > ramp then -- rave hook
+			if gateOpen then -- rave hook
+				flashed = true -- rave hook
+			else -- rave hook
+				shown = was + ramp -- rave hook
+			end -- rave hook
+		end -- rave hook
+		vipShown[tile] = shown -- rave hook
+		return shown, flashed -- rave hook
+	end -- rave hook
 	RunService.RenderStepped:Connect(function(dt)
 		danceClock += dt
 		local floor = danceRef and danceRef.Value
@@ -1074,11 +1183,23 @@ do
 				+ beatShare * (rig:GetAttribute(ClubNames.Signal.Beat) or 0)
 			danceGlow = breath + (life:GetAttribute("VipDanceFlash") - breath) * danceFlash
 		end
+		local ownGlow, tile, gateOpen, flashed = danceGlow, 0, danceClock - vipLastFlash >= flashGap, false -- rave hook
+		if vipLevels == nil and next(vipShown) ~= nil then -- rave hook
+			table.clear(vipShown) -- rave hook
+		end -- rave hook
 		for _, p in floor:GetChildren() do
 			if p:IsA("BasePart") and p.Name == "DanceTile" then
+				tile += 1 -- rave hook
+				danceGlow = ownGlow -- rave hook
+				if vipLevels ~= nil and vipLevels[tile] ~= nil then -- rave hook
+					danceGlow, flashed = vipGate(tile, vipLevels[tile], ownGlow, dt, gateOpen, flashed) -- rave hook
+				end -- rave hook
 				p.Transparency = dim * (1 - danceGlow)
 			end
 		end
+		if flashed then -- rave hook
+			vipLastFlash = danceClock -- rave hook
+		end -- rave hook
 	end)
 end
 -- ---- VIP dance inlay (end) ----
