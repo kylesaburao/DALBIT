@@ -85,10 +85,10 @@ test("levels map to their counts", function()
 	eq(reason, nil, "a known level's reason")
 end)
 
-test("an unset level is low with a reason", function()
+test("an unset level is low, with no reason", function()
 	local n, reason = CrowdLevel.target(nil, COUNTS, LEVELS)
 	eq(n, COUNTS.Low, "unset")
-	eq(reason, CrowdLevel.Reason.Unset, "unset's reason")
+	eq(reason, nil, "unset's reason")
 end)
 
 test("an unknown level is low with a reason", function()
