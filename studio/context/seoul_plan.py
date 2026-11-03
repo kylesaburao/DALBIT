@@ -19,7 +19,9 @@ plan (x, y) = (ROOT x + y_m / M_PER_STUD, ROOT y - x_m / M_PER_STUD), a pure rot
 
 Sections. Each of SECTIONS (seoul_site, seoul_stadium, seoul_production, seoul_towers, seoul_below, beside this file) is
 loaded with runpy when its file exists; a missing one prints "not yet written" and its table is empty; an error inside a
-present one raises. They run in that fixed order, so a later section may read an earlier one's tables (ctx.section). A
+present one raises. They run in that fixed order, so a later section's section() may read an earlier one's tables
+(ctx.section); every checks() and client() runs after all the sections, so a check sees every section's tables in
+ctx.tables. A
 section script exposes:
     section(ctx) -> dict            its plan table, in plan studs (SeoulPlan.<Key>)
     checks(ctx, tables) -> list     of (passed, message), printed after the core's
@@ -684,8 +686,10 @@ def district_interface(profile):
 
 
 def run_sections(ctx, log):
-    """Runs every section in order: (tables by key, client tables by key, check results as (key, passed, msg))."""
-    clients, results = {}, []
+    """Runs every section's section() in order, then every section's checks() and client() in the same order, so each
+    check sees every section's tables in ctx.tables: (tables by key, client tables by key, check results as (key,
+    passed, msg))."""
+    clients, results, mods = {}, [], []
     for key, stem in SECTIONS:
         mod = load_section(stem, log)
         if mod is None:
@@ -695,6 +699,9 @@ def run_sections(ctx, log):
         if not isinstance(tables, dict):
             raise TypeError(f"seoul_plan: {stem}.section returned {type(tables).__name__}, not a dict")
         ctx.tables[key] = tables
+        mods.append((key, stem, mod))
+    for key, stem, mod in mods:
+        tables = ctx.tables[key]
         for passed, msg in mod["checks"](ctx, tables):
             results.append((key, bool(passed), msg))
         if "client" in mod:
