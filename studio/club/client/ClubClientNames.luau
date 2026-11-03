@@ -18,7 +18,6 @@
 --   ClubClientNames.Class.<n>     -- class names found or checked (FindFirstChildOfClass, IsA, Instance.new)
 --   ClubClientNames.Bind.<n>      -- ClubShake's render-step bindings
 --   ClubClientNames.AssetPrefix   -- an uploaded animation's id prefix
---   ClubClientNames.CueMapPrefix, .TempoPrefix -- the per-track attributes' prefixes on ReplicatedStorage.ClubLife
 --   ClubClientNames.Venue.<v>     -- the shared beat's venue ids (ClubBeatPlace.source)
 --   ClubClientNames.ListSep, .PairSep -- how Kit.ClubLife.Client joins a list ("a,b") and a map's pairs ("a=1")
 -- Modules are required by the string form (require("./X")), so none is named here. The music player's attributes
@@ -144,10 +143,6 @@ ClubClientNames.Bind = table.freeze({
 })
 
 ClubClientNames.AssetPrefix = "rbxassetid://"
--- the prefixes of ReplicatedStorage.ClubLife's per-track attributes: CueMap_<key> and Tempo_<key>
--- (Kit.ClubLife.CueMapAttribute and TempoAttribute)
-ClubClientNames.CueMapPrefix = "CueMap_"
-ClubClientNames.TempoPrefix = "Tempo_"
 -- the venues a shared-beat source is built for (ClubBeatPlace); Eclipse is Kit.ClubLife.SoundZone
 ClubClientNames.Venue = table.freeze({ Eclipse = "Eclipse" })
 ClubClientNames.ListSep = ClubNames.ListSep
