@@ -24,6 +24,8 @@ local SoundNames = require("../../sound/client/SoundNames")
 local ClubNames = require("../client/ClubNames")
 local ClubWarn = require("../client/ClubWarn")
 local RaveShow = require("../client/RaveShow")
+local EclipseManifest = require("../client/EclipseManifest")
+local TrackData = require("../client/Show/TrackData")
 local BuildNames = require("../../build/BuildNames")
 
 local planSrc, kitSrc, rigSrc, baseSrc, raveSrc = ...
@@ -1900,10 +1902,13 @@ local function world(opts)
 		ClubNames = ClubNames,
 		ClubWarn = ClubWarn,
 		RaveShow = RaveShow,
+		EclipseManifest = EclipseManifest,
 	} do
 		local ms = new("ModuleScript", name, club)
 		data[ms].module = m
 	end
+	-- the show core's logged analyses (RaveRig builds the heads' show from them with Kit.ClubLife.Show.Heads)
+	data[new("ModuleScript", "TrackData", new("Folder", "Show", club))].module = TrackData
 	-- the sound system's names (RaveRig reads the set's Track by them)
 	data[new("ModuleScript", "SoundNames", new("Folder", "DalbitSound", rs))].module = SoundNames
 	-- the build's names (ClubRig reads the rig's parts and attributes by BuildNames.Rig)
