@@ -21,6 +21,9 @@ API (RowWriter)
     box / wedge / cyl / ball(cx, cy, cz, sx, sy, sz, yaw=0.0, pitch=0.0, roll=0.0, *, finish, meta=0, flags="", model)
         -> Parts index; sizes positive and finite, finish "P:<Kit.Palette entry>", "F:<Context.Finish entry>" or
         "K:<Kit table>.<entry>" (Kit[table].Finish[entry]), flags letters from FLAGS (no repeats)
+    member(ax, ay, az, bx, by, bz, w, h, *, shape=SHAPE_BOX, finish, meta=0, flags="", model) -> Parts index: a part
+        from plan point a to b, |b - a| long on local +X, w across (sy), h up (sz), yaw and pitch from a -> b, roll 0
+        (a plumb member yaw 0, pitch +-90); a zero length raises ValueError
     name(part, name); tag(part, tag); attr(part, name, value) -> their row index
     light(part, cls, face, rng, angle, brightness, colour, shadows=False, enabled=True)
         (a "kit:<Kit.Light kind>" class may give colour "")
@@ -31,7 +34,8 @@ API (RowWriter)
     sign(part, face, text, font, colour, style=SIGN_PLATE) (no middle dot in text)
     interior(part, entry); tablet_place(part, place, key, name, tablet=True) -> TabletPlaces index;
     tablet_seat(list_, seat, name) (seat a Parts index flagged FLAG_SEAT)
-    count() -> parts written; part(index) -> its Parts row; corners(index); bounds()
+    count() -> parts written; parts_in(model) -> parts written into that Models index itself (its chunk);
+    part(index) -> its Parts row; corners(index); bounds()
     tables() -> {key: [row, ...]} with only the non-empty keys, each row a flat list in COLUMNS[key] order (a Models
         row's attrs a dict, tags a list, pivot a 6-list or [])
 
@@ -324,6 +328,25 @@ class RowWriter:
     def ball(self, cx, cy, cz, sx, sy, sz, yaw=0.0, pitch=0.0, roll=0.0, *, finish, meta=0, flags="", model):
         return self._part(SHAPE_BALL, cx, cy, cz, sx, sy, sz, yaw, pitch, roll, finish, meta, flags, model)
 
+    def member(self, ax, ay, az, bx, by, bz, w, h, *, shape=SHAPE_BOX, finish, meta=0, flags="", model):
+        """A part from plan point a to plan point b: length |b - a| along local +X (sx), w across (sy), h up (sz),
+        centred on the midpoint, roll 0. Yaw and pitch come from a -> b by the exact transform: yaw the plan angle
+        of b - a, pitch its rise (positive lifts the +X end, b's); a plumb member takes yaw 0 and pitch +-90."""
+        what = "member"
+        for field, v in (("ax", ax), ("ay", ay), ("az", az), ("bx", bx), ("by", by), ("bz", bz)):
+            _number(what, field, v)
+        if shape not in SHAPES:
+            _fail(what, "shape must be one of %s, got %r" % (SHAPES, shape))
+        dx, dy, dz = bx - ax, by - ay, bz - az
+        run = math.hypot(dx, dy)
+        length = math.hypot(run, dz)
+        if length <= 0:
+            _fail(what, "a and b are the same point %r" % ((ax, ay, az),))
+        yaw = math.degrees(math.atan2(dy, dx)) if run > 0 else 0.0
+        pitch = math.degrees(math.atan2(dz, run))
+        return self._part(shape, (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, length, w, h, yaw, pitch, 0.0, finish,
+                          meta, flags, model)
+
     # Per-part rows
     def name(self, part, name):
         self._ref("name", KEY_PARTS, part)
@@ -447,6 +470,13 @@ class RowWriter:
     def part(self, index):
         self._ref("part", KEY_PARTS, index)
         return list(self._t[KEY_PARTS][index - 1])
+
+    def parts_in(self, model):
+        """The parts written into Models index model itself (0 the section's model), not its sub-models': the size of
+        the chunk the builder yields after."""
+        self._ref("parts_in", KEY_MODELS, model, allow_none=True)
+        col = _P["model"]
+        return sum(1 for row in self._t[KEY_PARTS] if row[col] == model)
 
     def corners(self, index):
         return corners(self.part(index))
