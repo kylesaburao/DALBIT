@@ -25,16 +25,19 @@
 --           else BASELINE. A cue is whatever span the score gives (a phrase or part of one);
 --         - inside the window that ends the cue (Transitions.at), each fixture's raw aim and light are
 --           Transitions.sample's (the exit and the next cue's entry, Transitions' header); elsewhere CueFrame's below;
---         - CueFrame: BASELINE: intensity and colour from config.baselineSource, aim from BaselineScan; a spec scene: its
---           family's compiled cue for the aim, and Envelopes.light by the spec's envelope for a lit fixture (dark, 0,
---           for one outside the active share's subset); ORBIT and HAMMER without a spec: their own light and aim.
+--         - CueFrame: BASELINE: intensity and colour from config.baselineSource, aim from BaselineScan; a spec scene:
+--           its family's compiled cue for the aim, and Envelopes.light by the spec's envelope for a lit fixture (dark,
+--           0, for one outside the active share's subset); ORBIT and HAMMER without a spec: their own light and aim.
 --           Scenes write colour nil (the venue's own). A spec aim with no reason of its own carries the grouping's
 --           Downgraded reason when its grouping fell back;
 --         - comfort: Comfort.motionScale lowers motion (BASELINE's speed and spread, ORBIT's circle, HAMMER's and a
 --           spec cue's calm plan), and pulses take Envelopes.every or Hammer.every (the flash cap, or the floor under
 --           reduced motion); comfort only lowers (I04: the beat map never changes);
---         - intensity = Compositor.composeScalar(light, no layers, hardMax, 1): never above hardMax or the unit
---           range. A light that isn't finite and non-negative is dark, valid false, reason InvalidInput;
+--         - intensity = Compositor.composeScalar(light, layers, hardMax, 1): never above hardMax or the unit range.
+--           layers is none, or one Cap layer (ShowNames.LayerId.SceneCap) holding the frame's light ceiling: a spec
+--           cue's family cap (CueFrame.cap, SceneTypes.CompiledCue.cap) or a transition window's (Transitions.sample),
+--           so a ceiling only lowers. A light or ceiling that isn't finite and non-negative is dark, valid false,
+--           reason InvalidInput;
 --         - a fixture without Aim gets pan, tilt and speed nil with reason MissingCapability; an unreachable target
 --           gives pan and tilt nil with reason Unreachable (valid stays true, I12); a lowered path gives Downgraded.
 --   show.evaluateForced(sceneId: SceneId, songTime: number, comfort: ComfortPolicy, out: { FixtureIntent }) -> number
@@ -47,8 +50,9 @@
 --       seek and a late join all agree (A04, A11).
 --       Allocation per frame: none in the core itself. The calls it makes allocate: Aim.aimAt's result records (every
 --       aiming fixture), BaselineScan's target record, Patterns.orbit's two records (ORBIT), Compositor.composeScalar's
---       layer copy and id set (every fixture), whatever a family's aim allocates, and whatever config.baselineSource
---       returns (BASELINE). HAMMER's aim and light and Envelopes.light allocate nothing.
+--       layer copy and id set (every capped fixture; the cap layer itself is the Show's own, reused), whatever a
+--       family's aim and cap allocate, and whatever config.baselineSource returns (BASELINE). HAMMER's aim and light
+--       and Envelopes.light allocate nothing.
 -- Requires ShowTypes, ShowNames, BeatMap, Comfort, Compositor, Energy, Manifest, ShowCompile, CueFrame, Transitions
 -- and Vec. ModuleScript at ReplicatedStorage.DalbitClub.Show.ShowCore. Mirror of
 -- studio/club/client/Show/ShowCore.luau.
@@ -87,6 +91,10 @@ local INTENSITY_MAX = 1
 local DARK = 0
 -- no compositor layers: the core is the channel's one writer
 local NO_LAYERS: { Layer } = table.freeze({})
+local LAYER_ID = ShowNames.LayerId
+local LAYER_OP = ShowNames.LayerOp
+-- the cap layer's order among layers: the only layer the core writes, so any number orders it
+local CAP_PRIORITY = 0
 
 local ShowCore = {}
 
@@ -142,7 +150,25 @@ local function darkAll(c: Compiled, out: { FixtureIntent }, reason: Reason): num
 	return #c.fixtures
 end
 
--- every fixture's intent under cue (nil: BASELINE) at songTime and its beat, through window when the beat is in one
+-- a Show's own one-layer list for a light ceiling, its value set per fixture where a ceiling applies
+local function capLayers(): { Layer }
+	return { { id = LAYER_ID.SceneCap, priority = CAP_PRIORITY, op = LAYER_OP.Cap, value = INTENSITY_MAX } }
+end
+
+-- the intensity of light under the ceiling cap (nil: none) through the compositor, with cap's InvalidInput
+local function compose(c: Compiled, light: number, cap: number?, layers: { Layer }, reason: Reason?): (number, Reason?)
+	if not (Vec.finite(light) and light >= 0) or (cap ~= nil and not (Vec.finite(cap) and cap >= 0)) then
+		return DARK, REASON.InvalidInput
+	end
+	if cap == nil then
+		return Compositor.composeScalar(light, NO_LAYERS, c.config.hardMax, INTENSITY_MAX), reason
+	end
+	layers[1].value = cap
+	return Compositor.composeScalar(light, layers, c.config.hardMax, INTENSITY_MAX), reason
+end
+
+-- every fixture's intent under cue (nil: BASELINE) at songTime and its beat, through window when the beat is in one;
+-- layers is the Show's cap layer list
 local function frame(
 	c: Compiled,
 	cue: CuePlan?,
@@ -150,31 +176,32 @@ local function frame(
 	songTime: number,
 	beat: number,
 	comfort: ComfortPolicy,
-	out: { FixtureIntent }
+	out: { FixtureIntent },
+	layers: { Layer }
 ): number
 	local config = c.config
 	local motion = Comfort.motionScale(comfort, config.calmShare)
 	local energy = Energy.smoothed(c.energy, songTime, config.baselineScan.energySmooth)
 	local every = CueFrame.every(c, cue, beat, comfort)
 	for i, plan in c.fixtures do
-		local pan: number?, tilt: number?, speed: number?, reason: Reason?, light: number, color: Vec3?
+		local pan: number?, tilt: number?, speed: number?, reason: Reason?, light: number, color: Vec3?, cap: number?
 		if window ~= nil then
-			pan, tilt, speed, reason, light, color =
+			pan, tilt, speed, reason, light, color, cap =
 				Transitions.sample(c, window, i, plan, songTime, beat, energy, comfort, motion)
 		else
 			pan, tilt, speed, reason = CueFrame.aim(c, i, plan, cue, songTime, beat, energy, motion)
 			light, color = CueFrame.light(c, i, plan, cue, songTime, beat, every)
+			cap = CueFrame.cap(i, cue, songTime, beat, motion)
 		end
-		if not (Vec.finite(light) and light >= 0) then
-			light, reason = DARK, REASON.InvalidInput
-		end
-		local intensity = Compositor.composeScalar(light, NO_LAYERS, config.hardMax, INTENSITY_MAX)
+		local intensity
+		intensity, reason = compose(c, light, cap, layers, reason)
 		write(intentAt(out, i, plan.fixture), pan, tilt, speed, intensity, color, reason)
 	end
 	return #c.fixtures
 end
 
 local function evaluator(c: Compiled, windows: Windows): (number, ComfortPolicy, { FixtureIntent }) -> number
+	local layers = capLayers()
 	return function(songTime: number, comfort: ComfortPolicy, out: { FixtureIntent }): number
 		local beat = BeatMap.beatAt(c.map, songTime)
 		if beat == nil then
@@ -183,7 +210,7 @@ local function evaluator(c: Compiled, windows: Windows): (number, ComfortPolicy,
 		local k = BeatMap.bisectRight(c.starts, beat)
 		local cue = if k > 0 and beat < c.cues[k].cue.endBeat then c.cues[k] else nil
 		local window = if cue ~= nil then Transitions.at(windows, k, beat) else nil
-		return frame(c, cue, window, songTime, beat, comfort, out)
+		return frame(c, cue, window, songTime, beat, comfort, out, layers)
 	end
 end
 
@@ -191,6 +218,7 @@ end
 -- kept too, so a scene compiles once and answers the same ever after
 local function forcedEvaluator(c: Compiled): (SceneId, number, ComfortPolicy, { FixtureIntent }) -> number
 	local forced: { [string]: Outcome<Compiled> } = {}
+	local layers = capLayers()
 	return function(sceneId: SceneId, songTime: number, comfort: ComfortPolicy, out: { FixtureIntent }): number
 		local made = forced[sceneId]
 		if made == nil then
@@ -205,7 +233,7 @@ local function forcedEvaluator(c: Compiled): (SceneId, number, ComfortPolicy, { 
 		if beat == nil then
 			return darkAll(f, out, REASON.InvalidInput)
 		end
-		return frame(f, f.cues[1], nil, songTime, beat, comfort, out)
+		return frame(f, f.cues[1], nil, songTime, beat, comfort, out, layers)
 	end
 end
 

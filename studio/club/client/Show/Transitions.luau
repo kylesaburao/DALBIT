@@ -26,18 +26,22 @@
 --     a = 1 - u, b = u;
 --   - expansion: on the incoming cue's zone, aim out + (centre - out) s5(2u) for u < 1/2, then centre + (into -
 --     centre) s5(2u - 1), growing from the centre to the incoming spread; a = 1 - u, b = u;
---   - dark_travel: dark while each head moves from hold to into by Motion.planMove, timed to arrive at B and starting
---     as late as it can; revealed on arrival, the incoming cue lit from B;
---   - blackout_reveal: dark with aim into from the window's start (prepositioned), revealed at B, which the fit check
---     guarantees the pose has reached (Motion.planMove's bound within Motion.FIT_SLACK, the pose tolerance);
+--   - dark_travel: b = 1 under a ceiling of 0 (dark) while each head moves from hold to into by Motion.planMove, timed
+--     to arrive at B and starting as late as it can; revealed on arrival, the incoming cue lit from B;
+--   - blackout_reveal: dark as dark_travel, with aim into from the window's start (prepositioned), revealed at B,
+--     which the fit check guarantees the pose has reached (Motion.planMove's bound within Motion.FIT_SLACK, the pose
+--     tolerance);
 --   - layer_removal: aim out, a = 1 - 2u for u < 1/2; then aim into, b = 2u - 1 (out fades to dark, into rises);
 --   - freeze: aim hold and light hold through the window, a = 1 (the outgoing cue's last look held).
 -- Comfort: the light weights follow the full-motion plan's word under either motion scale, and each side's light
 -- under reduced motion is at most its full-motion light (pulses at floor), so reduced motion never raises an
 -- intensity; the incoming cue's pulses hold at floor inside the window, so a window never pulses faster than the
 -- outgoing cue alone, and the dark words' one reveal at B is the cue change's own.
--- Colour is the colour of the side with the larger weight (ties to into; nil while both are dark): scenes give nil
--- (the venue's own), BASELINE its source's.
+-- Each side's light is held under its family's ceiling (CueFrame.cap) before the mix, and the window's darkness is a
+-- ceiling too: sample returns it, and ShowCore applies it as the compositor's Cap layer, so it only lowers (I03); a
+-- side's ceiling that isn't finite and non-negative is returned instead, so ShowCore reports it InvalidInput.
+-- Colour is the colour of the side with the larger weight (ties to into; nil where neither side is lit): scenes give
+-- nil (the venue's own), BASELINE its source's.
 -- Limits (I12): each window is compiled twice, at full motion and at the calm share s (velocity times s, acceleration
 -- s^2, jerk s^3, as HAMMER), and the frame uses the one for its motion scale. A word that can't fit is downgraded to
 -- crossfade, and a crossfade that can't fit to a cut (the outgoing cue plays to B, as with no window), each with reason
@@ -46,7 +50,7 @@
 --   - morph, collapse, expansion: the played path sampled at SAMPLES + 1 points across the window keeps every joint
 --     velocity and acceleration (finite differences) within the scaled caps, and collapse and expansion's centre is
 --     reachable (Aim.aimAt);
---   - dark_travel, blackout_reveal: Motion.planMove from hold to into fits before the reveal;
+--   - dark_travel, blackout_reveal: Motion.planMove from hold to into fits in the window;
 --   - crossfade: Motion.planMove from hold to into fits in the window; layer_removal: from out at the midpoint to into
 --     in the second half; freeze always fits.
 -- A fixture without Aim keeps MissingCapability; a fixture whose blend end is unknown (unreachable) takes into's aim
@@ -59,8 +63,9 @@
 --                                                                 ends cue k, nil where there is none
 --   Transitions.at(windows, k, beat) -> Window?                   cue k's window when beat is inside it
 --   Transitions.sample(c, window, i, plan, songTime, beat, energy, comfort, motion)
---       -> (pan?, tilt?, speed?, reason?, light, colour?)          one fixture's raw aim and light inside the window;
---                                                                 ShowCore composes the intensity (I03)
+--       -> (pan?, tilt?, speed?, reason?, light, colour?, cap?)    one fixture's raw aim, light and light ceiling
+--                                                                 (nil: none) inside the window; ShowCore composes
+--                                                                 the intensity (I03)
 -- sample allocates nothing itself; the CueFrame calls it makes allocate as ShowCore's header lists. Requires
 -- ShowTypes, ShowNames, Aim, BeatMap, Energy, Motion, Vec, CueFrame and ShowCompile (types). ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Transitions. Mirror of studio/club/client/Show/Transitions.luau.
@@ -134,6 +139,8 @@ local SCENE = ShowNames.SceneId
 local FULL_MOTION = 1
 -- the two halves of a split window (expansion, layer_removal)
 local HALF = 0.5
+-- the dark words' light ceiling
+local DARK = 0
 -- a sample whose pose is unknown, so the rate check breaks the path there
 local UNKNOWN = 0 / 0
 
@@ -448,7 +455,7 @@ local function fits(c: Compiled, span: Span, ends: { FixtureEnds }, word: Word, 
 end
 
 -- one motion scale's plan: the asked word, downgraded to crossfade and then to a cut until it fits
-local function leg(c: Compiled, span: Span, motion: number): Leg
+local function planLeg(c: Compiled, span: Span, motion: number): Leg
 	local zone = centreZone(c, span)
 	local ends: { FixtureEnds } = {}
 	for i, plan in c.fixtures do
@@ -499,9 +506,9 @@ function Transitions.compile(c: Compiled): Windows
 		local out, into = c.cues[k], c.cues[k + 1]
 		local span = if isBaseline(out) and isBaseline(into) then nil else spanOf(c, out, into, beats)
 		if span ~= nil then
-			local full = leg(c, span, FULL_MOTION)
+			local full = planLeg(c, span, FULL_MOTION)
 			windows[k] =
-				table.freeze({ span = span, full = full, calm = leg(c, span, config.calmShare), light = full.word })
+				table.freeze({ span = span, full = full, calm = planLeg(c, span, config.calmShare), light = full.word })
 		end
 	end
 	return table.freeze(windows)
@@ -520,7 +527,7 @@ local function weights(word: Word?, u: number): (number, number)
 	if word == nil or word == WORD.Freeze then
 		return 1, 0
 	elseif word == WORD.DarkTravel or word == WORD.BlackoutReveal then
-		return 0, 0
+		return 0, 1
 	elseif word == WORD.LayerRemoval then
 		if u < HALF then
 			return 1 - 2 * u, 0
@@ -530,8 +537,21 @@ local function weights(word: Word?, u: number): (number, number)
 	return 1 - u, u
 end
 
--- the window's light and colour: the outgoing cue's live (freeze: held at the start) and the incoming cue's live with
--- its pulses held at floor, so the window never pulses faster than the outgoing cue alone
+-- one side's light under its family's ceiling (CueFrame.cap), and the ceiling itself when it isn't finite and
+-- non-negative, so ShowCore reports it
+local function capped(light: number, cap: number?): (number, number?)
+	if cap == nil then
+		return light, nil
+	end
+	if not (Vec.finite(cap) and cap >= 0) then
+		return light, cap
+	end
+	return math.min(light, cap), nil
+end
+
+-- the window's light, colour and ceiling: the outgoing cue's live (freeze: held at the start) and the incoming cue's
+-- live with its pulses held at floor, so the window never pulses faster than the outgoing cue alone, each under its
+-- family's ceiling; the dark words' ceiling is DARK
 local function lightOf(
 	c: Compiled,
 	window: Window,
@@ -540,24 +560,31 @@ local function lightOf(
 	songTime: number,
 	beat: number,
 	comfort: ComfortPolicy,
+	motion: number,
 	u: number
-): (number, Vec3?)
+): (number, Vec3?, number?)
 	local span = window.span
 	local word: Word? = window.light
 	local a, b = weights(word, u)
-	local outLight, outColour: Vec3? = 0, nil
+	local outLight, outColour: Vec3?, outBad: number? = 0, nil, nil
 	if a > 0 then
 		local t, at = songTime, beat
 		if word == WORD.Freeze then
 			t, at = span.startTime, span.startBeat
 		end
 		outLight, outColour = CueFrame.light(c, i, plan, span.out, t, at, CueFrame.every(c, span.out, at, comfort))
+		outLight, outBad = capped(outLight, CueFrame.cap(i, span.out, t, at, motion))
 	end
-	local intoLight, intoColour: Vec3? = 0, nil
+	local intoLight, intoColour: Vec3?, intoBad: number? = 0, nil, nil
 	if b > 0 then
 		intoLight, intoColour = CueFrame.light(c, i, plan, span.into, songTime, beat, nil)
+		intoLight, intoBad = capped(intoLight, CueFrame.cap(i, span.into, songTime, beat, motion))
 	end
-	return a * outLight + b * intoLight, if a > b then outColour else intoColour
+	local cap: number? = if word == WORD.DarkTravel or word == WORD.BlackoutReveal then DARK else nil
+	if outBad ~= nil or intoBad ~= nil then
+		cap = if outBad ~= nil then outBad else intoBad
+	end
+	return a * outLight + b * intoLight, if a > b then outColour else intoColour, cap
 end
 
 function Transitions.sample(
@@ -570,7 +597,7 @@ function Transitions.sample(
 	energy: number,
 	comfort: ComfortPolicy,
 	motion: number
-): (number?, number?, number?, Reason?, number, Vec3?)
+): (number?, number?, number?, Reason?, number, Vec3?, number?)
 	local span = window.span
 	local leg = if motion < FULL_MOTION then window.calm else window.full
 	local u = math.clamp((beat - span.startBeat) / (span.endBeat - span.startBeat), 0, 1)
@@ -581,8 +608,8 @@ function Transitions.sample(
 	if reason == nil then
 		reason = leg.reason
 	end
-	local light, colour = lightOf(c, window, i, plan, songTime, beat, comfort, u)
-	return pan, tilt, speed, reason, light, colour
+	local light, colour, cap = lightOf(c, window, i, plan, songTime, beat, comfort, motion, u)
+	return pan, tilt, speed, reason, light, colour, cap
 end
 
 return table.freeze(Transitions)

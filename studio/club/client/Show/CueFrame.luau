@@ -13,6 +13,9 @@
 --       the fixture's light and colour: a spec scene Envelopes.light by its envelope for a lit fixture (dark, 0, for
 --       one outside the active share's subset), ORBIT and HAMMER without a spec their own, BASELINE
 --       config.baselineSource's. Scenes give colour nil (the venue's own)
+--   CueFrame.cap(i, cue, songTime, beat, motion) -> number?
+--       the fixture's light ceiling: a spec scene's family cue's cap for the motion scale (SceneTypes.CompiledCue.cap),
+--       nil where the family gives none and for every other scene
 --   CueFrame.every(c, cue, beat, comfort) -> number?
 --       the frame's pulse subdivision: a spec's envelope (Envelopes.every), HAMMER's pairs (Hammer.every), else nil
 --   CueFrame.zoneOf(c, cue) -> Zone      the zone the cue plays over: a spec's zoneId, ORBIT's, HAMMER's, else
@@ -115,6 +118,16 @@ function CueFrame.light(
 	end
 	local source = config.baselineSource(plan.fixture.id, songTime, beat)
 	return source.intensity, source.color
+end
+
+function CueFrame.cap(i: number, cue: CuePlan?, songTime: number, beat: number, motion: number): number?
+	local spec = if cue ~= nil then cue.spec else nil
+	if spec == nil then
+		return nil
+	end
+	local compiled = if motion < FULL_MOTION then spec.calm else spec.full
+	local cap = compiled.cap
+	return if cap ~= nil then cap(i, songTime, beat) else nil
 end
 
 function CueFrame.every(c: Compiled, cue: CuePlan?, beat: number, comfort: ComfortPolicy): number?
