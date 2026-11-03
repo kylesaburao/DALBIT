@@ -367,7 +367,8 @@ def wall(w, f, u0, v0, u1, v1, z0, h, t, *, finish, model, openings=(), meta=0, 
         zs.update(z for z in (lo, hi) if 0 < z < h)
         k = 1
         while lo + k * H["BAND"] < hi - H["JOINT"]:
-            zs.add(lo + k * H["BAND"])
+            if 0 < lo + k * H["BAND"] < h:      # a face reaching past the wall (a piece of a taller one) is cut to it
+                zs.add(lo + k * H["BAND"])
             k += 1
     for c in cuts:
         zs.update(z for z in (c[2], c[3]) if 0 < z < h)

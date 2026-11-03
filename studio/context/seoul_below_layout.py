@@ -15,17 +15,17 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
-    DOOR_LIFT, GOODS_PLAZA, LIFT_IDS,
-    AISLE, APRON, BAYS, BAY_W, BOH, CEILING_GAP, CHOICES, CHORD_DEG, COL, DOCK_D, DOCK_H, DRAIN_FALL,
-    DRAIN_W, EST, FINISH_T, GALLERY_GAP, GRID, IMPLEMENTED, L12_STAIRS, LIFT_DOOR, LOBBY, M_PER_STUD, NE_SERVICE,
-    PIT_SIDES, PLANT_L2, PODIUM_SIDE, PRIMARY, RAMP_DRAIN_W, RAMP_HEAD, RAMP_SLOPE, RAMP_W, SERVICE_SHAFT,
-    SHOW_CONTROL, SLAB_SPAN, SLAB_T, STAIR_RISER, STAIR_TREAD, STOP_NAMES, SUMP, SVC_SHAFT, TELEPORT_STOPS, WIDE,
-    Layout, add, angle_gap, at, box_poly, corridor, cpoly, dirv, door_to_corridor, grow, heading, inside_convex,
-    level_table, level_z, open_corridor, patch, project, rect_poly, room, room_on, rpoly, seg_poly, side_point,
-    side_yaw, _others,
+    DOOR_H, DOOR_LIFT, GOODS_PLAZA, LIFT_IDS, AISLE, APRON, BAYS, BAY_W, BOH, CEILING_GAP, CHOICES, CHORD_DEG, COL, DOCK_D,
+    DOCK_H, DRAIN_FALL, DRAIN_W, EST, FINISH_T, GALLERY_GAP, GRID, IMPLEMENTED, L12_STAIRS, LIFT_DOOR, LOBBY,
+    M_PER_STUD, NE_SERVICE, PIT_SIDES, PLANT_L2, PODIUM_SIDE, PRIMARY, RAMP_DRAIN_W, RAMP_HEAD, RAMP_SLOPE, RAMP_W,
+    SERVICE_SHAFT, SHOW_CONTROL, SLAB_SPAN, SLAB_T, STAIR_RISER, STAIR_TREAD, STOP_NAMES, SUMP, SVC_SHAFT,
+    TELEPORT_STOPS, WIDE, Layout, add, angle_gap, at, box_poly, corridor, cpoly, dirv, door_to_corridor, grow, heading,
+    inside_convex, level_table, level_z, open_corridor, ring_reach, patch, project, rect_poly, room, room_on, rpoly,
+    seg_poly, side_point, side_yaw, _others,
 )
 from seoul_below_routes import (  # noqa: E402
-    add_lift, concourse_stairs, galleries, gallery_rooms, l12_stairs, ring_opening, risers, stage, switchback,
+    add_lift, beside_corridors, concourse_stairs, galleries, gallery_rooms, l12_stairs, ring_opening, risers, stage,
+    switchback,
 )
 
 
@@ -44,20 +44,23 @@ def podium(L, key):
     r0 = O["podium_r"][0]
     side = PODIUM_SIDE[key]
     t_out = min(pod["w"], pod["d"]) / 2 - L.RWT        # inside s4's side wall (a wall of my thickness assumed)
-    t_in = t_out - 2 * BOH - L.RWT
-    st, k = switchback(L, f"Podium stair {key}", g, side, r0, 1, t_in, t_out, H["L1"], 0.0, BOH, n_low=12)
+    t_in = g["width"] / 2 + L.WT                        # on the gallery's wall: one wall between them, the gallery's
+    width = (t_out - t_in - L.RWT) / 2                  # the flights take the rest (each at least BOH)
+    if width < BOH:
+        raise ValueError(f"seoul_below: podium stair {key}'s flights {width:.2f} wide, under BOH")
+    st, k = switchback(L, f"Podium stair {key}", g, side, r0, 1, t_in, t_out, H["L1"], 0.0, width, n_low=12)
     st["well"]["z1"] = 0.0
+    beside_corridors(L, st, side, (g,))
     head = rect_poly(k["P"]((r0 + k["top_s"]) / 2, (t_in + t_out) / 2), g["yaw"], k["top_s"] - r0, t_out - t_in)
     L.heads.append(dict(name=f"Podium stair {key}", owner="s4", poly=head, z=0.0, limit=f"podium {key}"))
     L.solids.append((st["name"], grow(box_poly(st["well"]), L.RWT), H["L1Slab"], 0.0, "stair"))
-    s_d = k["s_near"] - BOH / 2
+    s_d = k["s_near"] - width / 2
     wall = k["P"](s_d, g["width"] / 2 + L.WT)
-    open_corridor(g, wall, BOH, st["name"])
-    gap = t_in - (g["width"] / 2 + L.WT)
-    patch(L, k["P"](s_d, (g["width"] / 2 + t_in) / 2), g["yaw"] + 90 * side, BOH, gap + 2 * L.WT, "L1",
-          st["name"], g["name"])
-    foot = k["P"](s_d, t_in + BOH / 2)
-    L.floors.append((f"{st['name']} foot", rect_poly(foot, g["yaw"], BOH, BOH), "L1", "aisle"))
+    open_corridor(g, wall, width, st["name"])
+    patch(L, k["P"](s_d, g["width"] / 2 + L.WT / 2), g["yaw"] + 90 * side, width, 2 * L.WT, "L1", st["name"],
+          g["name"])
+    foot = k["P"](s_d, t_in + width / 2)
+    L.floors.append((f"{st['name']} foot", rect_poly(foot, g["yaw"], width, width), "L1", "aisle"))
     L.arrivals.append((f"{st['name']} foot", foot, "L1", "aisle"))
     service_lift(L, key, g, -side, pod)
 
@@ -188,13 +191,16 @@ def ne_service(L):
     L.solids.append((st["name"], grow(box_poly(st["well"]), L.RWT), H["L1Slab"], 0.0, "stair"))
     s_p = k["s_near"] + BOH / 2
     a = k["P"](s_p, g["width"] / 2 + L.WT)
-    b = k["P"](s_p, t_in)
+    b = k["P"](s_p, t_in - L.RWT)          # on the well wall's outer face: the well's opening carries it in
     pas = corridor(L, "North-east service passage", a, b, BOH, "L1", "aisle")
     open_corridor(g, a, BOH, pas["name"])
     open_corridor(pas, a, BOH, g["name"])
     patch(L, a, pas["yaw"], BOH, 2 * L.WT, "L1", g["name"], pas["name"])
     open_corridor(pas, b, BOH, st["name"])
-    patch(L, b, pas["yaw"], BOH, 2 * L.WT, "L1", pas["name"], st["name"])
+    patch(L, b, pas["yaw"], BOH, 2 * L.RWT, "L1", pas["name"], st["name"])
+    well = st["well"]
+    st["well"]["openings"] = [dict(side="v-" if side > 0 else "v+", s=project(b, well["c"], well["yaw"])[0],
+                                   width=BOH, z=H["L1"], height=DOOR_H)]
     L.floors.append((f"{st['name']} foot", rect_poly(k["P"](s_p, t_in + BOH / 2), g["yaw"], BOH, BOH), "L1",
                      "aisle"))
     L.arrivals.append((f"{st['name']} foot", k["P"](s_p, t_in + BOH / 2), "L1", "aisle"))
@@ -315,12 +321,11 @@ def level2(L):
     """The compact level 2: corridors under A, B and C from the hub to their plant rooms (A's on to the goods lift)."""
     H = L.H
     hub = L.hub
-    r_out = max(math.dist(hub["c"], p) for p in hub["outer"])
     n = math.ceil((H["L1"] - H["L2"]) / STAIR_RISER - 1e-9)
     l12_len = 2 * PRIMARY + (n - n // 2 - 1) * STAIR_TREAD
     for key in ("A", "B", "C"):
         g = L.gallery[key]
-        s0 = math.sqrt(r_out ** 2 - (L.GW / 2 + L.WT) ** 2)
+        s0 = ring_reach(hub, g["axis"], 0.0, L.GW / 2 + L.WT)    # on the hub wall's outer face
         reach = [s + ln for name, kind, k, side, s, ln, dp in PLANT_L2 if k == key]
         if key in L12_STAIRS:
             reach.append(L12_STAIRS[key][1] + l12_len)
@@ -529,6 +534,9 @@ def stair_record(E, st):
     if st.get("well") is not None:
         w = st["well"]
         rec["well"] = E.box(w["c"], w["yaw"], w["w"], w["d"], z0=w["z0"], z1=w["z1"])
+        for key in ("beside", "openings"):     # in the well's own frame: unchanged by the export's turn
+            if w.get(key):
+                rec["well"][key] = [dict(x) for x in w[key]]
     if st.get("core") is not None:
         c = st["core"]
         rec["core"] = E.box(c["c"], c["yaw"], c["w"], c["d"])
@@ -562,7 +570,8 @@ def ring_record(E, ring, sides=PIT_SIDES):
     x, y = E.p(ring["c"])
     return dict(cx=x, cy=y, r=ring["r"], t=ring["t"], z0=ring["z0"], z1=ring["z1"], sides=sides,
                 vertex_yaw=E.y(0.0), openings=[dict(yaw=E.y(o["yaw"]), width=o["width"], height=o["height"],
-                                                   to=o["to"]) for o in ring["openings"]])
+                                                   to=o["to"], offset=o["offset"], portal=dict(o["portal"]))
+                                              for o in ring["openings"]])
 
 
 def part_estimate(L):

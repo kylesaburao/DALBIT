@@ -110,6 +110,8 @@ DRAIN_FALL = 1 / 200   # why: a trench's fall toward its sump
 PIT_SIDES = 60         # s2: the pit retaining wall is a 60-gon, a vertex at archive 0 deg
 SPIRAL_PER_SIDE = 4    # why: s5's spiral, four whole risers (three treads) a side round the stage lift's core
 CHORD_DEG = 4          # why: an arc corridor's chords turn at most this much (a wall joint under a stud)
+LEAD_IN = 12           # why: an arc's straight lead-in off a stair's foot, a primary route's width, so the walk leaves
+                       # the stair square before the arc turns
 GRID = 0.5             # why: the walk check's point grid (README section 4)
 PARTS_RANGE = (25000, 60000)   # answer 39 item 6: the two fitted technical levels
 # Rough parts per element for the estimate (Moonlight's lower floor fitted at about these densities): a room's
@@ -218,6 +220,22 @@ def project(p, a, yaw):
     d, n = dirv(yaw), dirv(yaw + 90)
     q = (p[0] - a[0], p[1] - a[1])
     return (q[0] * d[0] + q[1] * d[1], q[0] * n[0] + q[1] * n[1])
+
+
+def ring_reach(ring, yaw, off, half):
+    """How far along yaw from a ring's centre its outer face reaches at most across the band of laterals off - half
+    to off + half (lateral to yaw's left): where a corridor of that outer half width, its axis off the radial line
+    by off, starts clear of the ring's wall (the ring squares its opening off to that line)."""
+    pts = [project(p, ring["c"], yaw) for p in ring["outer"]]
+    lo, hi = off - half, off + half
+    best = -math.inf
+    for (fa, la), (fb, lb) in zip(pts, pts[1:] + pts[:1]):
+        cand = [(fa, la), (fb, lb)]
+        for x in (lo, hi):
+            if (la - x) * (lb - x) < 0:
+                cand.append((fa + (fb - fa) * (x - la) / (lb - la), x))
+        best = max([best] + [f for f, lt in cand if lo - 1e-9 <= lt <= hi + 1e-9])
+    return best
 
 
 def angle_gap(a, b):
@@ -491,10 +509,12 @@ def cpoly(c):
     return seg_poly(c["a"], c["b"], c["width"])
 
 
-def chord_corridors(L, name, centre, radius, a0, a1, width, level, cls):
-    """An arc at `radius` from angle a0 to a1 as straight chords whose ends meet (each turning at most CHORD_DEG)."""
+def chord_corridors(L, name, centre, radius, a0, a1, width, level, cls, lead=None):
+    """An arc at `radius` from angle a0 to a1 as straight chords whose ends meet (each turning at most CHORD_DEG),
+    after a straight lead-in chord from the point `lead` to the arc's start when one is given."""
     n = max(1, math.ceil(abs(a1 - a0) / CHORD_DEG))
-    pts = [add(centre, dirv(a0 + (a1 - a0) * k / n), radius) for k in range(n + 1)]
+    pts = ([] if lead is None else [lead]) + [add(centre, dirv(a0 + (a1 - a0) * k / n), radius) for k in range(n + 1)]
+    n = len(pts) - 1
     out = []
     for k in range(n):
         out.append(corridor(L, f"{name} chord {k + 1}", pts[k], pts[k + 1], width, level, cls, kind="arc"))
