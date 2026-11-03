@@ -7228,6 +7228,9 @@ Kit.ClubLife.Show = table.freeze({
 	-- the heads through the show core (brief 41 item 13; RaveRig wires studio/club/client/RaveShow.luau): true hands
 	-- the heads' aim and levels to the show core through RaveRig; false is today's code at once
 	Heads = false,
+	-- BASELINE's rate check (Show/BaselineScan's limitSpread): false keeps today's spread exactly, and ClubRig's caps
+	-- carry the path; the user is deciding
+	LimitSpread = false,
 })
 for name, energy in Kit.ClubLife.Show.Energy do
 	assert(energy >= 0 and energy <= 1, "Kit.ClubLife.Show.Energy." .. name .. ": not 0..1")

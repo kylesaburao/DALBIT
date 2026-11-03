@@ -18,7 +18,7 @@
 --     KeyedRandom.hash of the
 --     track key, the scenes Kit.ClubLife.Show.Scenes names (ShowNames.SceneId field names) with their Fits, BASELINE's
 --     scan over the pit from Kit.Detail (HEAD_SCAN_PERIOD, HEAD_SCAN_RATIO, HEAD_SPREAD_MIN, HEAD_SPEED_MIN,
---     MOTION_SMOOTH, HEAD_VIP_PERIOD) and Kit.ClubLife.Show (AlternateDuty, AlternateBlend), each VIP-tagged head
+--     MOTION_SMOOTH, HEAD_VIP_PERIOD) and Kit.ClubLife.Show (AlternateDuty, AlternateBlend, LimitSpread), each VIP-tagged head
 --     alternating with its ledge zone (EclipseManifest.vipZoneId), ORBIT and HAMMER over the pit from
 --     Kit.ClubLife.Show (HAMMER's mirror plane the pit's middle line along its length), CalmShare, HardMax and the
 --     planner's policy (Planner).
@@ -96,6 +96,7 @@ export type ShowKit = {
 	CueConfidence: number,
 	AnalysisRevision: number,
 	AlternateBlend: number,
+	LimitSpread: boolean,
 	AlternateDuty: number,
 	Scenes: { string },
 	Fits: { [string]: FitInput },
@@ -240,6 +241,7 @@ local function baselineScan(kit: KitInput, manifest: ManifestT): ShowTypes.Basel
 		alternatePeriod = d.HEAD_VIP_PERIOD,
 		alternateDuty = show.AlternateDuty,
 		alternateBlend = show.AlternateBlend,
+		limitSpread = show.LimitSpread,
 	}
 end
 

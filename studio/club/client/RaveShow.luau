@@ -16,21 +16,24 @@
 --     key at start, off its frame handler.
 --   show.fill(target, trackKey, songTime, duration?, comfort) -> Reason?
 --     steps the adapter and, for each fixture whose head deps.levels knows (a level that isn't nil), writes
---     target.aim[N] = the world point adapter:worldAim gives (deps.point of it; nil when the intent has no aim),
+--     target.aim[N] = deps.point of the world point Kit.ClubLife.Show.Throw along its beam at the intent's aim
+--     (Show/Aim.worldPointInto, into one record per fixture; nil when the intent has no aim),
 --     target.heads[N] = the intent's intensity and target.headWhite[N] = whether its colour is WHITE (the reader's own
 --     choice where the intent's colour is nil, the venue's own). Then target.blend = 1, target.accel = nil (ClubRig's
 --     own ease and caps) and target.speed = the largest speed share any intent asks for (the bus carries one speed for
---     every head, so the fastest head's share caps them all; nil when none asks, ClubRig's own).
+--     every head, so the fastest head's share caps them all; nil when none asks, ClubRig's own) times deps.capShare:
+--     an intent's share is of the manifest's caps, the bus's of ClubRig's own.
 --     A TrackData track not yet warmed returns Reason.Unknown (no compile lands in a frame); a step that is refused
 --     returns its reason, and one with no intents Reason.Unknown (EclipseShow's step returns its errors, never
 --     throws). On any reason the target is left untouched, so RaveRig keeps its own cone maths for that frame.
--- Allocation per fill: the core's (ShowCore's header), and each aimed head's world point and deps.point's result.
+-- Allocation per fill: the core's (ShowCore's header) and deps.point's result (a Vector3 value at runtime).
 -- Names from EclipseShowNames and Show/ShowNames. Test: studio/club/tests/show/rave_show.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.RaveShow. Mirror of studio/club/client/RaveShow.luau.
 local ShowTypes = require("./Show/ShowTypes")
 local ShowNames = require("./Show/ShowNames")
 local EclipseShow = require("./EclipseShow")
 local ClubWarn = require("./ClubWarn")
+local Aim = require("./Show/Aim")
 local Names = require("./EclipseShowNames")
 
 type Vec3 = ShowTypes.Vec3
@@ -70,6 +73,8 @@ export type Deps<V> = {
 	levels: (head: number) -> (number?, boolean),
 	-- a world point from the core's (Vector3.new at runtime)
 	point: (x: number, y: number, z: number) -> V,
+	-- the manifest's rate caps as a share of the renderer's own (ClubRig's): Kit.ClubLife.Rave.Cones.MomentSpeed
+	capShare: number,
 	-- prints one warning line (Roblox's warn at runtime)
 	warn: (message: string) -> (),
 }
@@ -136,6 +141,12 @@ function RaveShow.new<V>(deps: Deps<V>): Outcome<RaveShow<V>>
 	end
 	local adapter: EclipseShow.Adapter = built.value
 	local warnOnce = ClubWarn.new(MODULE, deps.warn)
+	local fixtures, throw = adapter.manifest.fixtures, deps.kit.ClubLife.Show.Throw
+	-- each fixture's world aim point, rewritten in place every fill
+	local points: { Vec3 } = table.create(#fixtures)
+	for i in fixtures do
+		points[i] = { x = 0, y = 0, z = 0 }
+	end
 	local warmed: { [string]: boolean } = {}
 
 	local function warm(trackKey: string): boolean
@@ -153,9 +164,10 @@ function RaveShow.new<V>(deps: Deps<V>): Outcome<RaveShow<V>>
 		for i = 1, count do
 			local n, intent = headOf[i], out[i]
 			local level, white = deps.levels(n)
+			local pan, tilt = intent.pan, intent.tilt
 			if level ~= nil then
-				local p = adapter:worldAim(i, intent)
-				if p ~= nil then
+				if pan ~= nil and tilt ~= nil then
+					local p = Aim.worldPointInto(fixtures[i], pan, tilt, throw, points[i])
 					target.aim[n] = deps.point(p.x, p.y, p.z)
 				else
 					target.aim[n] = nil
@@ -169,7 +181,8 @@ function RaveShow.new<V>(deps: Deps<V>): Outcome<RaveShow<V>>
 				speed = share
 			end
 		end
-		target.speed, target.accel, target.blend = speed, nil, FULL_BLEND
+		target.speed = if speed ~= nil then speed * deps.capShare else nil
+		target.accel, target.blend = nil, FULL_BLEND
 	end
 
 	local function fill(

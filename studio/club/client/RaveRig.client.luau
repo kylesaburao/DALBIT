@@ -279,6 +279,7 @@ local function startHeads(): RaveShow.RaveShow<Vector3>?
 			return bus.heads[n], bus.headWhite[n] == true
 		end,
 		point = Vector3.new,
+		capShare = Kit.ClubLife.Rave.Cones.MomentSpeed,
 		warn = warn,
 	})
 	if not built.ok then

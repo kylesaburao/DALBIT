@@ -3,7 +3,7 @@
 -- Show/TrackData, filling a plain table shaped as RaveBus: on every logged track, at sampled song times, every head
 -- gets a finite world aim within Kit.ClubLife.Show.Throw of its fixture's position, its level equal to the BASELINE
 -- source's (the reader's) and its white the reader's, blend 1, accel nil and speed the largest share any intent asks
--- for; a head the reader doesn't know is left alone; a track not yet warmed, a refused track (no tempo) and an interim
+-- for times Kit.ClubLife.Rave.Cones.MomentSpeed (the manifest's caps over ClubRig's own); a head the reader doesn't know is left alone; a track not yet warmed, a refused track (no tempo) and an interim
 -- track whose length isn't known each return a reason and leave the bus untouched; a fixture key that names no head
 -- fails new with one warning. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/rave_show.luau kit studio/npc/tests/kit.luau
@@ -111,6 +111,7 @@ local function showOf(bus: Bus, analyses: { [string]: TrackAnalysis }?): (RaveSh
 			return bus.heads[n], bus.headWhite[n] == true
 		end,
 		point = point,
+		capShare = Kit.ClubLife.Rave.Cones.MomentSpeed,
 		warn = function(message: string)
 			table.insert(warnings, message)
 		end,
@@ -184,7 +185,8 @@ test("fill: every head aimed within Throw, levels and white the reader's, blend 
 					fastest = share
 				end
 			end
-			eq(bus.speed, fastest, key .. " at " .. t .. ": speed")
+			local share = if fastest ~= nil then fastest * Kit.ClubLife.Rave.Cones.MomentSpeed else nil
+			eq(bus.speed, share, key .. " at " .. t .. ": speed")
 			eq(bus.blend, 1, key .. ": blend")
 			eq(bus.accel, nil, key .. ": accel")
 		end
@@ -244,6 +246,7 @@ test("new: a fixture key that names no head fails with one warning", function()
 			return nil, false
 		end,
 		point = point,
+		capShare = Kit.ClubLife.Rave.Cones.MomentSpeed,
 		warn = function(message: string)
 			table.insert(warnings, message)
 		end,
