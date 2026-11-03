@@ -30,8 +30,9 @@ the encoding "Encoding" gives (the fields below are the decoded ones). Every ind
   says, other fields ignored); colour a finish key.
 - `Attachments` {part, name, ox, oy, oz} (local studs in the part's own plan axes: ox along sx, oy along sy, oz up,
   so the Attachment's Position is (ox, oz, -oy) as Size is (sx, sz, sy)); `Beams` {part0, att0, part1, att1, width0,
-  width1, emission, segments, faceCamera, enabled, colour} (LightInfluence 0, parented to part0; att0 on part0 and att1
-  on part1; Color and Transparency from the colour finish), as Club's head beams and lasers.
+  width1, emission, segments, faceCamera, enabled, colour, transparency} (LightInfluence 0, parented to part0; att0 on
+  part0 and att1 on part1; Color from the colour finish; transparency 0..1, required: use Kit.Detail's BEAM_T as Club's
+  head beams do, or the beam's own value), as Club's head beams and lasers.
 - `Gates` {model, hx, hy, hz, width, cx, cy, openYaw, carrier, sound}: a working swing door or gate through the
   house's Walls (the leaf rows are emitted CLOSED at their absolute yaw; the builder calls Walls.park(leaf, hx, hy,
   openYaw) then Walls.swing(leaf, hx, hy, Root.z + hz, width, openYaw, centre {cx, cy}, carrier part, sound));

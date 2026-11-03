@@ -43,7 +43,9 @@ API (RowWriter)
     light(part, cls, face, rng, angle, brightness, colour, shadows=False, enabled=True)
         (a "kit:<Kit.Light kind>" class may give colour "")
     attach(part, name, ox, oy, oz) -> Attachments index (Beams name it)
-    beam(part0, att0, part1, att1, width0, width1, emission, segments, face_camera, enabled, colour)
+    beam(part0, att0, part1, att1, width0, width1, emission, segments, face_camera, enabled, colour, transparency)
+        (transparency 0..1, required: Python can't read Kit, so a section passes Kit.Detail's BEAM_T as Club's head
+        beams use it, or its own beam's value)
     gate(model, hx, hy, hz, width, cx, cy, open_yaw, carrier, sound)
     emitter(part, kind=EMITTER_HAZE, enabled=True)
     sign(part, face, text, font, colour, style=SIGN_PLATE) (no middle dot in text)
@@ -123,7 +125,7 @@ FIELDS = {
     KEY_LIGHTS: ("part", "class", "face", "range", "angle", "brightness", "colour", "shadows", "enabled"),
     KEY_ATTACHMENTS: ("part", "name", "ox", "oy", "oz"),
     KEY_BEAMS: ("part0", "att0", "part1", "att1", "width0", "width1", "emission", "segments", "faceCamera",
-                "enabled", "colour"),
+                "enabled", "colour", "transparency"),
     KEY_GATES: ("model", "hx", "hy", "hz", "width", "cx", "cy", "openYaw", "carrier", "sound"),
     KEY_EMITTERS: ("part", "kind", "enabled"),
     KEY_SIGNS: ("part", "face", "text", "font", "colour", "style"),
@@ -482,7 +484,8 @@ class RowWriter:
             _number(what, field, v)
         return self._add(KEY_ATTACHMENTS, [part, name, ox, oy, oz])
 
-    def beam(self, part0, att0, part1, att1, width0, width1, emission, segments, face_camera, enabled, colour):
+    def beam(self, part0, att0, part1, att1, width0, width1, emission, segments, face_camera, enabled, colour,
+             transparency):
         what = "beam"
         atts = self._t[KEY_ATTACHMENTS]
         for pf, part, af, att in (("part0", part0, "att0", att0), ("part1", part1, "att1", att1)):
@@ -497,8 +500,11 @@ class RowWriter:
         _flag(what, "face_camera", face_camera)
         _flag(what, "enabled", enabled)
         _finish(what, "colour", colour)
+        _number(what, "transparency", transparency)
+        if not 0 <= transparency <= 1:
+            _fail(what, "transparency must be from 0 to 1, got %r" % (transparency,))
         return self._add(KEY_BEAMS, [part0, att0, part1, att1, width0, width1, emission, segments, face_camera,
-                                     enabled, colour])
+                                     enabled, colour, transparency])
 
     def gate(self, model, hx, hy, hz, width, cx, cy, open_yaw, carrier, sound):
         what = "gate"

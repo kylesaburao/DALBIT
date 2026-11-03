@@ -5,9 +5,10 @@
 -- upright parts' CFrames against an independent mirror of seoul_rows.py's composition (roll about X, then pitch about
 -- Z, then yaw about Y); the wedge's class; Meta's attributes, tags and attributes on parts and models; the model
 -- pivot; the structural lock only on "s"; P:, F:, K: and toned finishes; lights, attachments, beams, the gate (through
--- a stand-in Walls), the haze, both sign styles, the interior and the tablet place and seat; the parenting and the
--- yields; and that bad rows (an index, a shape, a finish, a tone, a Strings index, a boolean, a face, a gate with no
--- Walls) error naming SeoulRows and the row, building nothing.
+-- a stand-in Walls), the haze, both sign styles, the interior and the tablet place and seat; the parenting; the yields
+-- (one per Root.chunk writes, counted across models, against a small chunk); and that bad rows (an index, a shape, a
+-- finish, a tone, a Strings index, a boolean, a face, a beam's attachment or transparency, a gate with no Walls) error
+-- naming SeoulRows and the row, building nothing.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_rows.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau
 -- Prints PASS or FAIL per check, then "ALL PASS" or the failures; errors on a failure.
@@ -200,6 +201,7 @@ local function base(): Set
 			faceCamera = B.True,
 			enabled = B.False,
 			colour = s(LED),
+			transparency = Kit.Detail.BEAM_T,
 		}),
 	}
 	t[K.Gates] = {
@@ -242,7 +244,7 @@ check(
 	counts.parts == 11 and counts.lights == 3 and counts.models == 2,
 	`counts {counts.parts}, {counts.lights}, {counts.models}`
 )
-check(Mock.waits >= counts.models, `it yields ({Mock.waits} waits)`)
+check(Mock.waits == 1, `under Root.chunk writes it yields once, at the end ({Mock.waits} waits)`)
 
 local deck = section:FindFirstChild("Deck")
 local gate = deck ~= nil and deck:FindFirstChild("Gate") or nil
@@ -394,6 +396,7 @@ local a0 = tilted ~= nil and tilted:FindFirstChild("A0") or nil
 check(a0 ~= nil and vnear(a0.Position, 1, 3, -2), "an attachment's offset (ox, oy, oz) is Position (ox, oz, -oy)")
 local beam = tilted ~= nil and tilted:FindFirstChild("Beam") or nil
 check(beam ~= nil and beam.Attachment0 == a0 and beam.LightInfluence == 0 and beam.Segments == 8, "a beam on part0")
+check(beam ~= nil and beam.Transparency.Keypoints == Kit.Detail.BEAM_T, "a beam's transparency is the row's")
 
 -- gate, haze, signs, interior, tablet
 check(
@@ -454,6 +457,46 @@ check(ref ~= nil and ref.Value == seat, "a tablet seat names its Seat")
 -- the section holds Deck and the two model-0 parts, nothing from its section-level key (Lowest)
 check(#section:GetChildren() == 3, `the section holds its model and model-0 parts only ({#section:GetChildren()})`)
 
+-- the yields under a small chunk: one per `cap` writes, counted across models and passes, then the parts under each
+-- top model as it goes into the section, then one at the end for any left
+local CAP = 5
+do
+	local t = base()
+	local writes = 0
+	for _, key in { K.Models, K.Parts, K.Lights, K.Attachments, K.Beams, K.Emitters, K.Signs, K.Interiors } do
+		writes += #(t[key] :: { { number } })
+	end
+	for _, key in { K.TabletPlaces, K.TabletSeats, K.Gates } do
+		writes += #(t[key] :: { { number } })
+	end
+	local under = 0
+	for _, r in t[K.Parts] :: { { number } } do
+		if r[C.Parts.model] ~= 0 then
+			under += 1
+		end
+	end
+	local n, want = 0, 0
+	for _ = 1, writes do
+		n += 1
+		if n >= CAP then
+			n, want = 0, want + 1
+		end
+	end
+	n += under
+	if n >= CAP then
+		n, want = 0, want + 1
+	end
+	if n > 0 then
+		want += 1
+	end
+	local small = table.clone(SeoulPlan)
+	small.Root = table.clone(SeoulPlan.Root)
+	small.Root.chunk = CAP
+	Mock.waits = 0
+	SeoulRows.build(Mock.new("Model"), t, small, kit)
+	check(Mock.waits == want, `one yield per {CAP} writes across models: {Mock.waits} waits, want {want}`)
+end
+
 -- ---------------------------------------------------------------- bad rows
 -- a base set with one cell changed (key's first row, column col), or none
 local function fails(what: string, key: string?, col: number?, value: number?)
@@ -476,6 +519,7 @@ fails("a Strings index past Strings", K.PartNames, C.PartNames.name, #strings + 
 fails("a boolean of 2", K.Emitters, C.Emitters.enabled, 2)
 fails("a face that isn't an Enum.NormalId", K.Signs, C.Signs.face, s("front"))
 fails("a beam attachment on another part", K.Beams, C.Beams.att0, 2)
+fails("a beam transparency past 1", K.Beams, C.Beams.transparency, 2)
 local walls = kit.Walls
 kit.Walls = nil
 fails("a gate with no Walls", nil, nil, nil)

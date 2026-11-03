@@ -15,7 +15,7 @@
 --     table>.<entry>, Kit[table].Finish[entry]; each may end in @<signed integer>, the colour toned by Kit.tone that
 --     many steps, the material kept); a light
 --     class that isn't spot, surface, point or kit:<Kit.Light kind>, or a point light with a face; a face that isn't
---     an Enum.NormalId name; a wedge flagged a Seat; a beam whose att0 or att1 isn't on its part0 or part1; a sign
+--     an Enum.NormalId name; a wedge flagged a Seat; a beam whose att0 or att1 isn't on its part0 or part1, or whose transparency is outside 0..1; a sign
 --     font that is neither a Kit.Display font family (LabelFont) nor an Enum.Font, or a face too short for its
 --     style's margins; an interior entry that isn't Kit.Atmosphere.Interiors'; a tablet seat that isn't flagged a
 --     Seat; a gate whose sound isn't a Kit.Sound.Doors kind, or any gate when the kit has no Walls.
@@ -96,6 +96,7 @@ export type BeamRow = {
 	faceCamera: boolean,
 	enabled: boolean,
 	colour: string,
+	transparency: number,
 }
 export type GateRow = {
 	model: number,
@@ -144,6 +145,8 @@ type Cell = { row: { unknown }, key: string, where: string, strings: Strings }
 local MODULE = "SeoulRows"
 local R = SeoulNames.Rows
 local K, C, S, F, L = R.Key, R.Columns, R.Shape, R.Flag, R.Light
+-- the engine's Transparency range, not tuned values: 0 opaque, 1 clear
+local TRANSPARENCY = table.freeze({ Opaque = 0, Clear = 1 })
 -- a tone step after ToneSeparator: a signed integer (a Lua pattern)
 local TONE_STEP = "^%-?%d+$"
 
@@ -201,6 +204,15 @@ local function stringAt(c: Cell, i: number, what: string, allowEmpty: boolean): 
 		return v
 	end
 	return fail(c.where, `{what} {i} isn't a Strings index (1..{#c.strings})`)
+end
+
+-- a transparency, inside the engine's range (Opaque to Clear)
+local function unit(c: Cell, pos: number): number
+	local v = num(c, pos)
+	if v >= TRANSPARENCY.Opaque and v <= TRANSPARENCY.Clear then
+		return v
+	end
+	return fail(c.where, `{columnName(c.key, pos)} must be from {TRANSPARENCY.Opaque} to {TRANSPARENCY.Clear}, got {v}`)
 end
 
 local function str(c: Cell, pos: number, allowEmpty: boolean): string
@@ -521,6 +533,7 @@ local function readBeams(set: Set, tables: { [string]: unknown }, kit: SeoulKit)
 			faceCamera = bool(c, P.faceCamera),
 			enabled = bool(c, P.enabled),
 			colour = swatch(set, kit, c, P.colour),
+			transparency = unit(c, P.transparency),
 		}
 		if set.attachments[row.att0].part ~= row.part0 or set.attachments[row.att1].part ~= row.part1 then
 			fail(c.where, "att0 and att1 must be attachments on part0 and part1")
