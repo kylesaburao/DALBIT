@@ -11,9 +11,15 @@
 -- the first phrase.
 --
 -- compile binds the score:
---   - one cue per phrase: phrase k is [phrases[k], phrases[k + 1]) in beats, the last ending at the beat map's last
---     knot; a phrase that ends at or before its start has no cue. Before the first cue and after the last no cue
---     plays, and the show plays BASELINE there;
+--   - the cues cover the track, [the beat map's first knot, its last knot) in beats, in order, with no gap or overlap,
+--     so every beat of the track has exactly one cue:
+--       - one cue per phrase: phrase k is [phrases[k], phrases[k + 1]) in beats, the last ending at the last knot,
+--         each clipped to the track; a phrase that ends at or before its start (after clipping) has no cue. The last
+--         phrase cue so always ends at the last knot (a phrase past it is empty and its predecessor is clipped there);
+--       - a BASELINE cue over [first knot, the first phrase cue's start) when the first phrase starts after the first
+--         knot; with no phrase cue (a failure below) one BASELINE cue covers the whole track;
+--       - a cue's index keys its id (KeyedRandom.fromInt) and variation: phrase cues 1 to n and the leading cue
+--         LEAD_INDEX, so adding it moves no phrase cue's id or variation;
 --   - a phrase's features: energy the Energy mean over the phrase's song time (unknown is 0, calm, I08); fluidity
 --     absent, so the planner reads its default;
 --   - the scenes: config.scenes with a config.fits entry. One scene binds every cue to it with no plan; two or more
@@ -21,11 +27,12 @@
 --   - each cue's variation: variation is KeyedRandom.hash of (seed, track key, cue index, scene id), variationKey its
 --     8-digit hex text, so a scene's choices key on the cue alone;
 --   - a failure (no phrases: Unknown; phrases not finite and increasing, an empty scene list or a scene without a fit:
---     InvalidInput; no feasible sequence: Infeasible) binds every phrase's cue to BASELINE and records the reason in
+--     InvalidInput; no feasible sequence: Infeasible) binds every cue to BASELINE and records the reason in
 --     ShowScore.fallback (A18: the fallback terminates).
 --
 -- API:
---   ScenePlan.START, ScenePlan.FEATURE_DEFAULT, ScenePlan.REFERENCE_POLICY, ScenePlan.COMPILER_VERSION
+--   ScenePlan.START, ScenePlan.FEATURE_DEFAULT, ScenePlan.REFERENCE_POLICY, ScenePlan.COMPILER_VERSION,
+--   ScenePlan.LEAD_INDEX
 --   ScenePlan.sceneScore(scene, feature) -> number
 --   ScenePlan.planScenes(features, scenes, policy) -> Outcome<PlanResult>
 --       InvalidInput for no scenes, duplicate scene ids, rareBudget < 0, maxRepeat < 1, a negative
@@ -86,7 +93,9 @@ ScenePlan.REFERENCE_POLICY = table.freeze({
 	presetRevision = 0,
 }) :: PlannerParams
 -- this compiler's version, recorded in every score (I09)
-ScenePlan.COMPILER_VERSION = 1
+ScenePlan.COMPILER_VERSION = 2
+-- the index that keys the leading BASELINE cue's id and variation, below every phrase cue's
+ScenePlan.LEAD_INDEX = 0
 
 -- sceneScore's weight on the energy term
 local ENERGY_WEIGHT = 2
@@ -226,16 +235,18 @@ function ScenePlan.planScenes(features: { PlanFeature }, scenes: { PlanScene }, 
 	return { ok = true, value = { path = best.path, score = best.score } }
 end
 
--- the phrases' [start, end) spans in beats; nil when the phrases are not finite and strictly increasing
-local function phraseSpans(phrases: { number }, lastBeat: number): { { number } }?
+-- the phrases' [start, end) spans in beats, clipped to [firstBeat, lastBeat]; nil when the phrases are not finite and
+-- strictly increasing
+local function phraseSpans(phrases: { number }, firstBeat: number, lastBeat: number): { { number } }?
 	local spans: { { number } } = {}
 	for k, start in phrases do
 		if not Vec.finite(start) or (k > 1 and start <= phrases[k - 1]) then
 			return nil
 		end
-		local finish = if k < #phrases then phrases[k + 1] else lastBeat
-		if finish > start then
-			table.insert(spans, { start, finish })
+		local finish = math.min(if k < #phrases then phrases[k + 1] else lastBeat, lastBeat)
+		local from = math.max(start, firstBeat)
+		if finish > from then
+			table.insert(spans, { from, finish })
 		end
 	end
 	return spans
@@ -321,7 +332,8 @@ end
 
 function ScenePlan.compile(config: ShowConfig, map: BeatMap, energy: EnergyTrack): ShowScore
 	local analysis = config.analysis
-	local spans = phraseSpans(analysis.phrases, map.firstBeat + #map.times - 1)
+	local firstBeat, lastBeat = map.firstBeat, map.firstBeat + #map.times - 1
+	local spans = phraseSpans(analysis.phrases, firstBeat, lastBeat)
 	local path: { string }?, reason: Reason? = nil, nil
 	if spans == nil then
 		reason = REASON.InvalidInput
@@ -332,6 +344,10 @@ function ScenePlan.compile(config: ShowConfig, map: BeatMap, energy: EnergyTrack
 	end
 	local cues: { ScoreCue } = {}
 	local bound: { { number } } = if spans ~= nil then spans else {}
+	local head = if #bound > 0 then bound[1][1] else lastBeat
+	if head > firstBeat then
+		table.insert(cues, cue(config, ScenePlan.LEAD_INDEX, ShowNames.SceneId.Baseline, { firstBeat, head }))
+	end
 	for index, span in bound do
 		local scene: SceneId = if path ~= nil then sceneOf(config, path[index]) else ShowNames.SceneId.Baseline
 		table.insert(cues, cue(config, index, scene, span))

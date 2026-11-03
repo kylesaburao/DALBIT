@@ -1,7 +1,8 @@
 --!strict
 -- Offline tests for the show core's scenes and their helpers (studio/club/client/Show/Energy.luau, PathRate.luau,
 -- BaselineScan.luau, Orbit.luau and Hammer.luau) on the tests' synthetic rig (rig.luau): the energy signal and its
--- smoothing, BASELINE's scan formula, alternation and rate downgrade, ORBIT's circle and comfort scale, HAMMER's mirror
+-- smoothing, BASELINE's scan formula, alternation and rate downgrade, ORBIT's circle, comfort scale and measured rate
+-- check (a slow head's circle shrunk, flagged and within the caps frame to frame), HAMMER's mirror
 -- groups, flash subdivisions, held fans and downgraded moves, and unreachable targets reported, never clamped. Run
 -- from the repo root:
 --     luau studio/club/tests/show/scenes.luau
@@ -28,6 +29,17 @@ type ScoreCue = ShowTypes.ScoreCue
 -- the aim tolerance (brief 41: a forward aim within 1e-6 of the target direction)
 local TOLERANCE = 1e-6
 local REASON = ShowNames.Reason
+-- ORBIT's rate test: the share of the stock caps a slow head keeps (its full circle can't fit) and a fast one gets,
+-- and how far a frame-difference ratio may pass 1 (the table is sampled, the frames are finite differences)
+local ORBIT_SLOW_SHARE = 0.05
+local ORBIT_FAST_SHARE = 100
+local ORBIT_RATE_SLACK = 0.05
+-- the foot-point case: cap shares, mount radii inside the full circle's radius (the rig's pit at its orbit share),
+-- the mount's angle round the pit and a rest tilt near straight down
+local ORBIT_FOOT_SHARES = { 0.1, 0.05 }
+local ORBIT_FOOT_RADII = { 1, 1.5, 2, 2.5 }
+local ORBIT_FOOT_DEGREES = 30
+local ORBIT_FOOT_TILT = -1.4
 
 local passed, failed = 0, {}
 
@@ -162,18 +174,26 @@ test("BASELINE's alternate weight runs 0 to 1 and back, continuously", function(
 	end
 end)
 
-test("BASELINE lowers its spread explicitly where the caps can't follow, and reduce motion lowers more", function()
-	local config = Rig.config({})
-	local f = Rig.fixture("slow", Rig.RING_OUTER, Rig.OUTER, 45, 0)
-	local limits = f.limits :: ShowTypes.Limits
-	limits.panVelocity, limits.tiltVelocity = 0.05, 0.05
-	local prepared = BaselineScan.prepare(f, f.rest :: ShowTypes.RestPose, config.baselineScan, zones())
-	assert(prepared.shares[#prepared.shares] > 1, "slow head's full spread passes its caps")
-	local _, _, speed, reason = BaselineScan.aim(prepared, config.baselineScan, 3, 1, 1)
-	eq(reason, REASON.Downgraded, "reason")
-	local _, _, calmSpeed = BaselineScan.aim(prepared, config.baselineScan, 3, 1, Rig.CALM)
-	assert(calmSpeed < speed, "reduce motion lowers speed")
-end)
+test(
+	"BASELINE with limitSpread lowers its spread explicitly where the caps can't follow; reduce motion lowers more",
+	function()
+		local config = Rig.config({})
+		local f = Rig.fixture("slow", Rig.RING_OUTER, Rig.OUTER, 45, 0)
+		local limits = f.limits :: ShowTypes.Limits
+		limits.panVelocity, limits.tiltVelocity = 0.05, 0.05
+		local scan = table.clone(config.baselineScan)
+		scan.limitSpread = true
+		local prepared = BaselineScan.prepare(f, f.rest :: ShowTypes.RestPose, scan, zones())
+		assert(prepared.shares[#prepared.shares] > 1, "slow head's full spread passes its caps")
+		local _, _, speed, reason = BaselineScan.aim(prepared, scan, 3, 1, 1)
+		eq(reason, REASON.Downgraded, "reason")
+		local _, _, calmSpeed = BaselineScan.aim(prepared, scan, 3, 1, Rig.CALM)
+		local unlimited = BaselineScan.prepare(f, f.rest :: ShowTypes.RestPose, config.baselineScan, zones())
+		local _, _, _, defaultReason = BaselineScan.aim(unlimited, config.baselineScan, 3, 1, 1)
+		eq(defaultReason, nil, "the default never lowers")
+		assert(calmSpeed < speed, "reduce motion lowers speed")
+	end
+)
 
 test("an unreachable target is reported with nil aim, never clamped", function()
 	local config = Rig.config({})
@@ -196,7 +216,7 @@ test("ORBIT circles the pit floor at its phase, and reduce motion shrinks the ci
 	local pit = z[Rig.PIT]
 	for _, beat in { 32, 40, 47.5 } do
 		local pan, tilt, speed = Orbit.aim(prepared, config.orbit, 32, 1, beat, 1)
-		local f0 = math.min(1, prepared.headroom)
+		local f0 = Orbit.radiusFactor(prepared, 1)
 		local target = Patterns.orbit(
 			Vec.new(pit.center.x, pit.center.y - pit.halfExtents.y, pit.center.z),
 			pit.halfExtents.x * config.orbit.radiusShare * f0,
@@ -216,6 +236,95 @@ test("ORBIT circles the pit floor at its phase, and reduce motion shrinks the ci
 	local d = Orbit.direction("abc")
 	assert(d == 1 or d == -1, "direction")
 	eq(Orbit.direction("abc"), d, "keyed direction")
+end)
+
+-- a copy of f with its rate caps times share
+local function slowedBy(f: ShowTypes.Fixture, share: number): ShowTypes.Fixture
+	local copy = table.clone(f)
+	local limits = table.clone(f.limits :: ShowTypes.Limits)
+	limits.panVelocity *= share
+	limits.tiltVelocity *= share
+	copy.limits = limits
+	return copy
+end
+
+-- ORBIT's emitted path over one circle at the shortest beat, sampled at the renderer's frame: the worst wrapped rate
+-- ratio against the caps times the speed outside PathRate's singular cone, and how many frames were flagged
+local function orbitRates(f: ShowTypes.Fixture, motionScale: number): (number, number)
+	local config = Rig.config({ ShowNames.SceneId.Orbit })
+	local beatSeconds = 60 / Rig.BPM
+	local prepared = Orbit.prepare(f, f.rest :: ShowTypes.RestPose, config.orbit, zones()[Rig.PIT], beatSeconds)
+	local limits = f.limits :: ShowTypes.Limits
+	local frame = 1 / 60
+	local worst, flagged = 0, 0
+	local previousPan: number?, previousTilt: number? = nil, nil
+	for i = 0, math.ceil(config.orbit.periodBeats * beatSeconds / frame) do
+		local beat = i * frame / beatSeconds
+		local pan, tilt, speed, reason = Orbit.aim(prepared, config.orbit, 0, 1, beat, motionScale)
+		local factor, lowered = Orbit.radiusFactor(prepared, motionScale)
+		eq(lowered, reason == REASON.Downgraded, f.id .. " flagged exactly when shrunk")
+		assert(factor <= motionScale, f.id .. " factor within the comfort scale")
+		flagged += if lowered then 1 else 0
+		if pan ~= nil and tilt ~= nil and previousPan ~= nil and previousTilt ~= nil then
+			local cone = PathRate.SINGULAR_COSINE
+			if math.abs(math.cos(tilt)) >= cone and math.abs(math.cos(previousTilt)) >= cone then
+				local panRate = math.abs(Aim.wrapAngle(pan - previousPan)) / frame
+				local tiltRate = math.abs(tilt - previousTilt) / frame
+				worst =
+					math.max(worst, panRate / (limits.panVelocity * speed), tiltRate / (limits.tiltVelocity * speed))
+			end
+		end
+		previousPan, previousTilt = pan, tilt
+	end
+	return worst, flagged
+end
+
+test(
+	"ORBIT's measured rate check shrinks a slow head's circle, flagged, within the caps; a fast head keeps it",
+	function()
+		local config = Rig.config({ ShowNames.SceneId.Orbit })
+		local shrunk = 0
+		for _, f in config.manifest.fixtures do
+			for _, motionScale in { 1, Rig.CALM } do
+				local worst, flagged = orbitRates(slowedBy(f, ORBIT_SLOW_SHARE), motionScale)
+				print(
+					string.format(
+						"      %s motion %.2f: worst %.3f x cap, %d frames shrunk",
+						f.id,
+						motionScale,
+						worst,
+						flagged
+					)
+				)
+				assert(worst <= 1 + ORBIT_RATE_SLACK, string.format("%s over the caps: %.3f", f.id, worst))
+				shrunk += flagged
+				local _, fastFlagged = orbitRates(slowedBy(f, ORBIT_FAST_SHARE), motionScale)
+				eq(fastFlagged, 0, f.id .. " flagged with caps to spare")
+			end
+		end
+		assert(shrunk > 0, "some circle shrunk")
+	end
+)
+
+-- heads mounted over the pit whose foot point lies on a smaller circle than the full one: there the shrunk circle can
+-- pass close to the foot point, so its rate doesn't drop with the radius (the linear headroom model's flaw), and only
+-- the measured levels keep the shrunk path within the caps
+test("ORBIT's shrunk circle stays within the caps when it passes near a head's foot point", function()
+	local shrunk = 0
+	for _, share in ORBIT_FOOT_SHARES do
+		for _, radius in ORBIT_FOOT_RADII do
+			local f = Rig.fixture("foot", Rig.PIT, radius, ORBIT_FOOT_DEGREES, 0)
+			f.rest = { pan = 0, tilt = ORBIT_FOOT_TILT }
+			local worst, flagged = orbitRates(slowedBy(f, share), 1)
+			print(string.format("      caps x %.2f, mount radius %.1f: worst %.3f x cap", share, radius, worst))
+			assert(
+				worst <= 1 + ORBIT_RATE_SLACK,
+				string.format("radius %g share %g over the caps: %.3f", radius, share, worst)
+			)
+			shrunk += flagged
+		end
+	end
+	assert(shrunk > 0, "some circle shrunk")
 end)
 
 test("HAMMER pairs mirror images, solos join A, an odd count included (A02)", function()
