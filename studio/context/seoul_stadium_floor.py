@@ -509,7 +509,7 @@ def _lines(out: _Out, keepouts: Sequence[Polygon]) -> None:
     (seoul_stadium_entrances) and of the drum's glazing."""
     ctx = out.ctx
     half_bay = math.radians(dims.BAY_DEG / 2)
-    start = ctx.studs(ent._wall_radius() * math.cos(half_bay) + ent.WALL_D / 2) + STEP
+    start = ctx.studs(ent.wall_radius() * math.cos(half_bay) + ent.WALL_D / 2) + STEP
     end = ctx.studs(LINE_END_R * math.cos(half_bay)) - STEP   # the face's chord, at the facet's middle
     for j in range(dims.RING_FACETS // BRASS_LINE_EVERY):
         deg = dims.RING_PHASE + LINE_PHASE + j * BRASS_LINE_EVERY * dims.BAY_DEG
