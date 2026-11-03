@@ -90,8 +90,9 @@
 -- id) and reads its venue's Kit.ShowVenues entry. A rig whose venue id names no venue warns once and runs nothing; a
 -- venue whose rigs run no session (no Rave values: a dormant venue, VenueRigs.idle) warns once per venue and runs
 -- nothing. A rig's session stops (its Scope cleaned, everything handed back) when the rig leaves the place or loses
--- its tag (a rig the Building path found keeps its session while it is in the place). The venue session's seam is
--- RaveRigSession's deps.show (its header).
+-- its tag (a rig the Building path found keeps its session while it is in the place). Each rig session gets its own
+-- venue show session (RaveRigVenue.start over the venue's entry: its manifest, hard list and the heads' BASELINE on
+-- its bus), through RaveRigSession's deps.show (its header: the heads, the room's families and the blasts read it).
 -- Nothing it sets replicates. Script (RunContext Client) at ReplicatedStorage.DalbitClub.RaveRig. Mirror of
 -- studio/club/client/RaveRig.client.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -101,6 +102,7 @@ local ClubFixtures = require("./ClubFixtures")
 local N = require("./RaveRigNames")
 local RaveBuses = require("./RaveBuses")
 local RaveRigSession = require("./RaveRigSession")
+local RaveRigVenue = require("./RaveRigVenue")
 local VenueNames = require("./VenueNames")
 local VenueRigs = require("./VenueRigs")
 local ClubRave = require("./ClubRave")
@@ -139,15 +141,19 @@ local registry = VenueRigs.registry({
 			return RaveRigSession.idle()
 		end
 		local zone = rig.Parent
+		local bus = RaveBuses.of(venue.Id)
+		local module = script.Parent
 		return RaveRigSession.start({
 			rig = rig,
 			venueId = venue.Id,
 			venue = venue,
-			bus = RaveBuses.of(venue.Id),
+			bus = bus,
 			zone = if zone ~= nil then zone else rig,
 			fallback = script,
 			track = SoundNames.Attr.Track,
-			show = nil,
+			show = if module ~= nil
+				then RaveRigVenue.start({ venueId = venue.Id, venue = venue, bus = bus, module = module, warn = warn })
+				else nil,
 		})
 	end,
 	stop = RaveRigSession.stop,

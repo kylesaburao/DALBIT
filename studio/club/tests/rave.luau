@@ -38,6 +38,10 @@ local BuildNames = require("../../build/BuildNames")
 local VenueNames = require("../client/VenueNames")
 local VenueRigs = require("../client/VenueRigs")
 local RaveBuses = require("../client/RaveBuses")
+local VenueShow = require("../client/VenueShow")
+local VenueShows = require("../client/VenueShows")
+local VenueStep = require("../client/VenueStep")
+local ShowTypes = require("../client/Show/ShowTypes")
 local Scope = require("../../services/ReplicatedStorage/DalbitShared/Scope")
 
 -- prevSrc: ClubRig at rave.sh's PREV, the hook before the bus's headDown (the headDown tests run it beside today's)
@@ -55,6 +59,7 @@ local RAVE_PARTS = {
 	"RaveRigHaze",
 	"RaveRigDj",
 	"RaveRigSession",
+	"RaveRigVenue",
 }
 -- ClubRig at rave.sh's SPLIT (the last one-file ClubRig) after them, then ClubRig's parts (its strict ClubRig* modules,
 -- in this order), each run in the mock's globals on its first require, as RaveRig's
@@ -2094,6 +2099,9 @@ local function world(opts)
 		VenueNames = VenueNames,
 		VenueRigs = VenueRigs,
 		RaveBuses = RaveBuses,
+		VenueShow = VenueShow,
+		VenueShows = VenueShows,
+		VenueStep = VenueStep,
 	} do
 		local ms = new("ModuleScript", name, club)
 		data[ms].module = m
@@ -2112,6 +2120,8 @@ local function world(opts)
 	data[new("ModuleScript", "TrackData", showFolder)].module = TrackData
 	-- the room generators' types (RaveRigLasers requires them for its room frames)
 	data[new("ModuleScript", "RoomTypes", showFolder)].module = RoomTypes
+	-- the show core's types (RaveRigVenue requires them for the session's records)
+	data[new("ModuleScript", "ShowTypes", showFolder)].module = ShowTypes
 	-- the sound system's names (RaveRig reads the set's Track by them)
 	data[new("ModuleScript", "SoundNames", new("Folder", "DalbitSound", rs))].module = SoundNames
 	-- the build's names (ClubRig reads the rig's parts and attributes by BuildNames.Rig)

@@ -2,11 +2,12 @@
 -- ECLIPSE's rave (README "ECLIPSE rave"; brief 18 items 39 to 42 and 51, brief 41 item 13): the cones on the bus, for
 -- RaveRig on each client: the moving heads' and the pars' levels and colours, the heads' aims, speed, cone opening and
 -- the beams' shaft, through ClubRig's rave hook (RaveBus; RaveRig is its only writer, through this module).
---   RaveRigCones.new(warnOnce, bus) -> Cones
---                               -- the venue's bus (RaveBuses.of its id, which the rig session passes), and with Kit.ClubLife.Show.Heads on (read once, here) the heads' show core
---                               -- (RaveShow, built from EclipseManifest, Kit and Show/TrackData; a failed build warned
---                               -- through warnOnce and left off) with every logged track's show compiled ahead of the
---                               -- frames, one a frame, off the frame handler
+--   RaveRigCones.new(warnOnce, bus, venue?) -> Cones
+--                               -- the venue's bus (RaveBuses.of its id, which the rig session passes), and with the
+--                               -- venue's show session (venue: RaveRigVenue's handle, nil when the venue runs none) the
+--                               -- heads' renderer (RaveShow over the session's manifest, its scenes the session's; a
+--                               -- failed build warned through warnOnce and left off). The session compiles and steps the
+--                               -- heads' show (VenueStep: once a frame); h.comfort is the handle's comfort record
 --   RaveRigCones.write(h, ctx, c, params, C, music, track)
 --                               -- this frame's cones on the bus, from ctx.state (below); the bus active
 --   RaveRigCones.off(h)         -- the bus cleared, so nothing carries over a hand-off
@@ -21,8 +22,8 @@
 -- moving at the moment's speed share and acceleration, the bus's share of its aim blending back to ClubRig's scan
 -- after it. The lap comes from the circle's fastest-turning beam (ClubRave.momentFactor).
 -- The heads through the show core: outside a special moment and its ease, the heads' aims, levels and speed share come
--- from the core's BASELINE (RaveShow.fill, its light the levels and white put on the bus first) in place of this
--- module's own head aim. A frame the core gives a reason for (or with no track) keeps this module's cone maths, warned
+-- from the core's BASELINE (RaveShow.fill of the venue session's frame, VenueStep.frame: the session steps there, its
+-- light the levels and white put on the bus first) in place of this module's own head aim. A frame the core gives a reason for (or with no track) keeps this module's cone maths, warned
 -- once per reason and track. The heads' sections, levels and moments come from their own State (RaveHeadCues) on the
 -- logged track's cue list (RaveShow.cuesOf, made by RaveShow.trackCues from the track's analysis with
 -- Kit.ClubLife.Show.Cues); a track with none, and every other fixture, keeps ctx.state (the Kit map).
@@ -44,6 +45,8 @@ local ClubWarn = require("./ClubWarn")
 local RaveShow = require("./RaveShow")
 local RaveHeadCues = require("./RaveHeadCues")
 local RaveRigState = require("./RaveRigState")
+local RaveRigVenue = require("./RaveRigVenue")
+local VenueStep = require("./VenueStep")
 local Kit = require("../DalbitShared/Kit")
 local Players = game:GetService("Players")
 
@@ -61,6 +64,7 @@ export type HeadFlash = { key: number?, drop: number?, ends: number }
 export type Cones = {
 	bus: ClubRave.Bus,
 	show: Show?,
+	stepper: VenueStep.Stepper?,
 	comfort: Comfort,
 	warnShow: ClubWarn.Warner,
 	headCues: RaveHeadCues.HeadCues,
@@ -69,12 +73,15 @@ export type Cones = {
 
 local RaveRigCones = {}
 
--- the heads' show core, or nil with one warning
-local function startHeads(bus: ClubRave.Bus, warnOnce: RigCache.Warn, warnShow: ClubWarn.Warner): Show?
-	local Plan = require("../DalbitShared/Plan")
-	local EclipseManifest = require("./EclipseManifest")
+-- the heads' renderer over the venue session, or nil with one warning
+local function startHeads(
+	venue: RaveRigVenue.Handle,
+	bus: ClubRave.Bus,
+	warnOnce: RigCache.Warn,
+	warnShow: ClubWarn.Warner
+): Show?
 	local built = RaveShow.new({
-		manifest = EclipseManifest.build(Plan, Kit),
+		manifest = venue.manifest,
 		kit = Kit,
 		tracks = require("./Show/TrackData"),
 		levels = function(n: number): (number?, boolean)
@@ -87,6 +94,7 @@ local function startHeads(bus: ClubRave.Bus, warnOnce: RigCache.Warn, warnShow: 
 		forced = function()
 			return Players.LocalPlayer:GetAttribute(Kit.ClubLife.Show.ForceScene)
 		end,
+		scenes = venue.session,
 	})
 	if not built.ok then
 		warnOnce(built.reason, "the heads keep their own cones, the show core failed (" .. built.reason .. ")")
@@ -95,24 +103,14 @@ local function startHeads(bus: ClubRave.Bus, warnOnce: RigCache.Warn, warnShow: 
 	return built.value
 end
 
--- every logged track's show compiled ahead of the frames, one a frame, off the frame handler
-local function warmHeads(show: Show)
-	for _, key in show.keys do
-		show.warm(key)
-		task.wait()
-	end
-end
-
-function RaveRigCones.new(warnOnce: RigCache.Warn, bus: ClubRave.Bus): Cones
+function RaveRigCones.new(warnOnce: RigCache.Warn, bus: ClubRave.Bus, venue: RaveRigVenue.Handle?): Cones
 	local warnShow = ClubWarn.new("RaveShow", warn)
-	local show = if Kit.ClubLife.Show.Heads then startHeads(bus, warnOnce, warnShow) else nil
-	if show ~= nil then
-		task.defer(warmHeads, show)
-	end
+	local show = if venue ~= nil then startHeads(venue, bus, warnOnce, warnShow) else nil
 	return {
 		bus = bus,
 		show = show,
-		comfort = { flashMaxRate = 0, reduceMotion = false },
+		stepper = if venue ~= nil then venue.stepper else nil,
+		comfort = if venue ~= nil then venue.comfort else { flashMaxRate = 0, reduceMotion = false },
 		warnShow = warnShow,
 		headCues = RaveHeadCues.new(),
 		headFlash = { key = nil, drop = nil, ends = -math.huge },
@@ -163,8 +161,12 @@ local function headsShown(h: Cones, c: Cache, hs: ClubRave.State, music: AudioPl
 		h.warnShow(NO_TRACK)
 		return false
 	end
+	local stepper = h.stepper
+	if stepper == nil then
+		return false
+	end
 	h.comfort.flashMaxRate = 1 / c.fastest
-	local reason = show.fill(h.bus, track, music.TimePosition, music.TimeLength, h.comfort)
+	local reason = show.fill(h.bus, VenueStep.frame(stepper), music.TimePosition, h.comfort)
 	if reason ~= nil then
 		h.warnShow(reason, track)
 		return false

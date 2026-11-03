@@ -47,6 +47,7 @@ sources = [
     "studio/club/client/RaveRigHaze.luau",
     "studio/club/client/RaveRigDj.luau",
     "studio/club/client/RaveRigSession.luau",
+    "studio/club/client/RaveRigVenue.luau",
     os.path.join(tmp, "split.luau"),
     # ClubRig's parts, in rave.luau's CLUB_PARTS order
     "studio/club/client/ClubRigNames.luau",
