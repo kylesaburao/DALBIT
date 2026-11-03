@@ -75,6 +75,47 @@ export type AtmosphereZone = { id: string, weight: number, bias: number }
 export type AtmosphereSample =
 	{ density: number, lift: number, patchPhase: number, mistShare: number, role: ColourRole }
 
+-- one atmosphere preset's venue calibration: target the density (a multiple of the venue's rate) the row's multiplier
+-- scales, drift the patch phase's rate in cycles a second, lift and mistShare the sample's, and sourceScale (nil: 1)
+-- the share of the steady source a steady preset feeds (0 lets the density decay)
+export type PresetShape = { target: number, drift: number, lift: number, mistShare: number, sourceScale: number? }
+
+-- the puff bursts' policy: enabled (false: no puffs), share the chance an eligible pulse_clouds time puffs, the
+-- per-song cap and the cooldown in seconds between any two puffs, each puff's maxLate and duration in seconds, the
+-- pulse and impact intensities (the burst's share of the venue's calibrated burst), the emitters and the seed key
+export type PuffParams = {
+	enabled: boolean,
+	share: number,
+	maxPerSong: number,
+	cooldown: number,
+	maxLate: number,
+	duration: number,
+	pulseIntensity: number,
+	impactIntensity: number,
+	emitterIds: { string },
+	seedKey: string,
+}
+
+-- the atmosphere's venue calibration: each preset's shape, the source cap, the density at song time 0, the response
+-- in seconds outside every scene (a BASELINE span, a gap, after the last span), fade_out's constant-source steps, the
+-- seconds lift and mistShare take to cross between scenes, the patch noise's knot interval in seconds and its depth
+-- in cycles, and the puffs
+export type AtmosphereParams = {
+	presets: { [AtmospherePreset]: PresetShape },
+	sourceCap: number,
+	initialDensity: number,
+	baselineResponseSeconds: number,
+	fadeSteps: number,
+	transitionSeconds: number,
+	noiseInterval: number,
+	noiseDepth: number,
+	puffs: PuffParams,
+}
+
+-- one stretch of the track under one scene: row nil is the BASELINE scene, and puffTimes the song times in the span a
+-- pulse_clouds puff may land on (phrase or bar starts the caller takes from its beat clock; nil: none)
+export type AtmosphereSpan = { startTime: number, endTime: number, row: AtmosphereRow?, puffTimes: { number }? }
+
 -- one special-effect event: a ShowEvent with its family, emitters, duration in seconds, intensity and its own seed
 export type RoomEvent = {
 	id: string,
