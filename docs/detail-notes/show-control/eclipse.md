@@ -801,3 +801,31 @@ EclipseHardstyle (127.52 s, 11 cues)
    119.60 s -  127.15 s  phrase 10    orbit     energy 0.00
   count: baseline 6, orbit 1, hammer 4
 ```
+
+## Item 20: staff cues as leases (brief 41 item 20)
+
+- **The rule** (RaveLevel's header, `studio/club/client/RaveLevel.luau`). With every show family switch off, a staff
+  cue other than Music sends the rave to Normal, ClubRig's own show, as it always has. With any switch on, the cues
+  Off and Strobe no longer do: the level stays Club, Rave or Event by the track, the event mode and the LASER SWEEP,
+  and the cue is handed on as a lease (`RaveLevel.lease`). Reduce motion is Normal under every cue, switch or not.
+- **The switches.** `RaveNames.SHOW_SWITCHES` lists the family switches by their field names in `Kit.ClubLife.Show`
+  (Heads today). RaveRig reads them once at start (`RaveLevel.showOn`). A family that adds a switch adds its name
+  there.
+- **The table** (cue, reduce motion, switch → level, lease, what RaveRig asks):
+
+  | Cue | Reduce motion | Any switch on | Level | Lease | Asks |
+  |---|---|---|---|---|---|
+  | none or Music | off | either | by track | none | the loop (Club), all (Rave, Event) |
+  | Off | off | no | Normal | none | nothing |
+  | Off | off | yes | by track | Off | the loop alone, at every level |
+  | Strobe | off | no | Normal | none | nothing |
+  | Strobe | off | yes | by track | Strobe | the loop (Club), all (Rave, Event) |
+  | Hold or Scan | off | either | Normal | none | nothing |
+  | any | on | either | Normal | none | nothing |
+
+- **Off.** RaveRig asks the loop alone, so ClubRig keeps the lasers, dark under Off, with no beat flashes. RaveRig
+  writes the halo and the corona dark in their built colours (`RaveRigLoop.dark`), puts every head's and par's level at
+  0 on the bus while the core's aims go on, puffs no haze and hands the DJ front light back.
+- **Strobe.** The scope follows the level. ClubRig flashes the heads and the strobes at FlashMaxRate as its own
+  Strobe cue does: it reads the cue, and its flashes win over the bus's levels.
+- **Hold and Scan** have no writer today, so they keep Normal, unchanged.
