@@ -117,6 +117,8 @@ def sibling(name: str, log: Optional[Log] = print) -> Optional[ModuleType]:
 
 
 def _merge(out: dict[str, Any], extras: dict[str, Any], name: str) -> None:
+    if not isinstance(extras, dict):
+        raise TypeError("seoul_stadium: %s.build returned %s, not a dict" % (name, type(extras).__name__))
     for key, value in extras.items():
         if key == OMITTED_KEY:
             out.setdefault(OMITTED_KEY, []).extend(value)
