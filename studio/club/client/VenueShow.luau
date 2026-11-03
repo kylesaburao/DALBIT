@@ -17,7 +17,8 @@
 --         track (or one not compilable yet) gives an empty frame: headCount 0, room nil, no events. A comfort other
 --         than the one its room was compiled under (the player's flash rate or reduce motion) recompiles the room
 --         (VenueTrack.compileRoom: the heads' onsets under it), a frame that allocates, and resets the cursors;
---       - the heads, with deps.show.Heads on and a compiled Show: show.evaluate (or evaluateForced with input.scene)
+--       - the heads, with deps.show.Heads on and a compiled Show: show.evaluate (or evaluateForced with input.scene,
+--         when the track's config lists it; an unlisted forced scene keeps the plan, warned once per track and scene)
 --         into the track's intents, frame.heads and frame.headCount. Through the room's headsGate: the last heads' onset
 --         at or before songTime whose flash the guard refused (read once at compile) holds the pulse at its floor until
 --         the next onset, the frame evaluated under the held comfort (reduceMotion true, comfort's flashMaxRate) into a
@@ -31,9 +32,13 @@
 --         own EventCursor (skip_on_seek): a track change, a switch between the two lists and input.jumped reset them,
 --         so a seek or a join never replays a burst (I06). frame.events and frame.puffs are the RoomEvents fired this
 --         frame (RoomBlasts' and RoomHaze's), in (time, id) order, buffers reused every frame.
+--   session.sceneAt(trackKey, songTime, scene?) -> SceneId?
+--     the heads' scene at songTime, on the heads' beat map (no room needed): with scene, a scene the track's config
+--     lists, that scene within the track's beats (the forced cue spans them); else the score cue's at songTime's beat.
+--     nil before the track is compiled, outside its beats or where no cue covers the beat (BASELINE). Allocates nothing
 --   session.blastsSource() -> RoomBlasts.Source
 --     the compiled tracks as RoomBlasts' event source: events a prepared track's room.events (nil: not compiled or
---     no room), sceneAt the heads' score cue at songTime's beat (nil: none, BASELINE), accept the room's flash plan's
+--     no room), sceneAt the session's sceneAt with no forced scene (nil: none, BASELINE), accept the room's flash plan's
 --     verdict (FlashGuard.accepted of RoomShow.requestId(request.family, request.id))
 --   session.trackOf(trackKey) -> VenueTrack.Track?   the compiled track, for tests and diagnostics
 -- Allocation per step: none after a track's first frame, beyond what ShowCore's evaluate documents and deps'
@@ -93,6 +98,7 @@ export type Frame = {
 export type Session = {
 	prepare: (trackKey: string, duration: number?, comfort: ComfortPolicy) -> boolean,
 	step: (input: Input) -> Frame,
+	sceneAt: (trackKey: string, songTime: number, scene: SceneId?) -> SceneId?,
 	blastsSource: () -> RoomBlasts.Source,
 	trackOf: (trackKey: string) -> Track?,
 }
@@ -147,13 +153,22 @@ local function refusedAt(t: Track, songTime: number): boolean
 	return i > 0 and t.refused[i] == true
 end
 
-local function stepHeads(deps: Deps, s: State, t: Track, input: Input)
+-- the forced scene the heads play: scene when the track lists it, else nil (the plan), warned once per track and scene
+local function forcedOn(t: Track, scene: SceneId?, warnOnce: ClubWarn.Warner): SceneId?
+	if scene == nil or t.scenes[scene] == true then
+		return scene
+	end
+	warnOnce("the track's show doesn't list the forced scene; the heads keep the plan", t.key .. ": " .. scene)
+	return nil
+end
+
+local function stepHeads(deps: Deps, s: State, t: Track, input: Input, warnOnce: ClubWarn.Warner)
 	local frame, show = s.frame, t.heads
 	if not deps.show.Heads or show == nil then
 		return
 	end
 	local comfort = input.comfort
-	local scene: SceneId? = input.scene
+	local scene: SceneId? = forcedOn(t, input.scene, warnOnce)
 	if scene ~= nil then
 		frame.heads, frame.headCount = t.out, show.evaluateForced(scene, input.songTime, comfort, t.out)
 	elseif not comfort.reduceMotion and refusedAt(t, input.songTime) then
@@ -212,12 +227,15 @@ local function stepEvents(s: State, t: Track, input: Input)
 	fire(t.puffs, s.epoch, input.songTime, jumped, frame.puffs)
 end
 
--- the scene of the heads' score cue at songTime's beat, nil when none covers it
-local function sceneOf(t: Track, songTime: number): SceneId?
-	local show, clock = t.heads, t.clock
-	local beat = if clock ~= nil then BeatMap.beatAt(clock.map, songTime) else nil
+-- the heads' scene at songTime: a listed forced scene within the track's beats, else the score cue's at its beat
+local function sceneOf(t: Track, songTime: number, scene: SceneId?): SceneId?
+	local show, beats = t.heads, t.beats
+	local beat = if beats ~= nil then BeatMap.beatAt(beats, songTime) else nil
 	if show == nil or beat == nil then
 		return nil
+	end
+	if scene ~= nil and t.scenes[scene] == true then
+		return if beat >= t.firstBeat and beat < t.lastBeat then scene else nil
 	end
 	for _, cue in show.score.cues do
 		if beat >= cue.startBeat and beat < cue.endBeat then
@@ -275,10 +293,15 @@ function VenueShow.new(deps: Deps): Session
 			VenueTrack.compileRoom(deps, t, input.comfort, warnOnce)
 			s.epoch += 1
 		end
-		stepHeads(deps, s, t, input)
+		stepHeads(deps, s, t, input, warnOnce)
 		stepRoom(t, frame, input, warnOnce)
 		stepEvents(s, t, input)
 		return frame
+	end
+
+	local function sceneAt(trackKey: string, songTime: number, scene: SceneId?): SceneId?
+		local t = tracks[trackKey]
+		return if t ~= nil then sceneOf(t, songTime, scene) else nil
 	end
 
 	local source: RoomBlasts.Source = {
@@ -288,8 +311,7 @@ function VenueShow.new(deps: Deps): Session
 			return if room ~= nil then room.events else nil
 		end,
 		sceneAt = function(trackKey: string, songTime: number): SceneId?
-			local t = tracks[trackKey]
-			return if t ~= nil then sceneOf(t, songTime) else nil
+			return sceneAt(trackKey, songTime, nil)
 		end,
 		accept = function(request: RoomTypes.FlashRequest): boolean
 			local t = if s.trackKey ~= nil then tracks[s.trackKey :: string] else nil
@@ -303,6 +325,7 @@ function VenueShow.new(deps: Deps): Session
 			return trackFor(trackKey, duration, comfort) ~= nil
 		end,
 		step = step,
+		sceneAt = sceneAt,
 		blastsSource = function(): RoomBlasts.Source
 			return source
 		end,
