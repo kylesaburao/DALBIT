@@ -134,7 +134,7 @@ export type Curve = {
 }
 
 -- a track's band-energy curves, each named by ShowNames.Curve; an absent curve has its reason in TrackAnalysis.missing
-export type Curves = { rms: Curve?, bass: Curve?, mid: Curve?, high: Curve? }
+export type Curves = { rms: Curve?, bass: Curve?, mid: Curve?, high: Curve?, energy: Curve? }
 
 -- one track's analysis, keyed by the venue's asset key. beats are the beat knots' song times, strictly increasing,
 -- at least two, and the first knot is beat firstBeat. downbeats and phrases list beat numbers (bar starts and phrase

@@ -4,7 +4,7 @@
 -- pure function of time: a seek, a late join and every frame agree (A04, A11).
 --
 -- The source, in order:
---   - the analysis's CURVE band curve (ShowNames.Curve.Rms), its samples clamped to [0, 1] (the analysis normalises
+--   - the analysis's CURVE curve (ShowNames.Curve.Energy), its samples clamped to [0, 1] (the analysis normalises
 --     the curve to [0, 1]; a value outside is clamped, never rescaled), linear between samples. A sample inside one of
 --     the curve's gaps or non-finite is unknown and counts as 0, calm (I08). Outside the curve's span the energy is 0;
 --   - else the sections: each Section.energy over its [startBeat, endBeat) in song time (BeatMap.timeAt), stepped
@@ -44,7 +44,7 @@ local FULL = 1
 
 local Energy = {}
 
-Energy.CURVE = ShowNames.Curve.Rms :: CurveName
+Energy.CURVE = ShowNames.Curve.Energy :: CurveName
 
 local function share(x: number?): number
 	if x == nil or not Vec.finite(x) then
