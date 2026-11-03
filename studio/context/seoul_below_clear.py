@@ -13,7 +13,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
-    L12_STAIRS, PRIMARY, STAIR_RISER, STAIR_TREAD, at, box_poly, cpoly, dirv, grow, inside_convex, level_z, rect_poly, rpoly, sat_depth,
+    L12_STAIRS, PLANT_L2, PRIMARY, STAIR_RISER, STAIR_TREAD, at, box_poly, cpoly, dirv, grow, inside_convex, level_z, rect_poly, rpoly, sat_depth,
 )
 
 TOL = 1e-6
@@ -209,4 +209,16 @@ def l12_reserve(L):
         t_out = t_in + 2 * PRIMARY + L.RWT
         out.append((f"Stair L1-L2 {key}", Block(frame_rect(g, s0 - L.RWT, s0 + 2 * PRIMARY + run1 + L.RWT,
                                                            side * (t_in - L.RWT), side * (t_out + L.RWT)))))
+    return out
+
+
+def l2_reserve(L):
+    """The L2 plant rooms' envelopes (seoul_below_layout.level2 places them after the dock, on the galleries' axes
+    from the hub), so the goods lift's L2 passage keeps off them now: (name, poly) as blocks gives."""
+    out = []
+    t_face = L.GW / 2 + L.WT
+    for name, kind, key, side, s0, length, depth in PLANT_L2:
+        g = L.gallery[key]
+        out.append((name, Block(frame_rect(g, s0 - L.RWT, s0 + length + L.RWT, side * t_face,
+                                           side * (t_face + depth + L.RWT)))))
     return out

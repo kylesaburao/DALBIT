@@ -30,7 +30,7 @@ from seoul_below_base import (  # noqa: E402
     grow, heading, open_corridor, patch, project, rect_poly, room, seg_poly,
 )
 from seoul_below_clear import (  # noqa: E402
-    blocks, clear, frame_rect, gallery_gap, l12_reserve, on_plaza, towers_clear,
+    blocks, clear, frame_rect, gallery_gap, l12_reserve, l2_reserve, on_plaza, towers_clear,
 )
 from seoul_below_routes import switchback  # noqa: E402
 from seoul_below_slots import N_LOW  # noqa: E402
@@ -131,7 +131,7 @@ def _build_ne(L, g, side, s_near, t_in, t_out, run):
 
 
 # ---- the dock, its ramp and the goods lift --------------------------------------------------------------------------
-def _goods_place(L, P, s_hi, t0, depth, blk):
+def _goods_place(L, P, s_hi, t0, depth, blk, low):
     """The goods lift's centre past the hall's far end along A (s_hi, its clear end), its door wall in the hall's end
     wall and its door toward the pit onto the platform: the first t out from the hall's near wall where the shaft and
     its plaza head (the shaft and the landing in front of its door) stand on the plaza, SETBACK off the towers and
@@ -146,8 +146,13 @@ def _goods_place(L, P, s_hi, t0, depth, blk):
         c = P(s_c, t_c)
         shaft = grow(rect_poly(c, 0, across, deep), L.RWT)
         head = rect_poly(at(c, GOODS_DOOR, reach / 2 - deep / 2, 0), GOODS_DOOR, reach, across)
+        # its L2 stop: the lobby in front of the door and a passage square from L2 A's wall (goods_lift's)
+        s_l = s_c - deep / 2 - L.RWT - LOBBY / 2
+        l2 = frame_rect(L.gallery["A"], s_l - LOBBY / 2 - L.RWT, s_l + LOBBY / 2 + L.RWT, DOCK_SIDE * (L.GW / 2 + L.WT),
+                        DOCK_SIDE * (t_c + across / 2 + L.RWT))
         if on_plaza(L, shaft + head) and towers_clear(L, shaft, SETBACK) and towers_clear(L, head, SETBACK) and \
-                gallery_gap(L, shaft) >= GALLERY_GAP and gallery_gap(L, head) >= GALLERY_GAP and not clear(shaft, blk):
+                gallery_gap(L, shaft) >= GALLERY_GAP and gallery_gap(L, head) >= GALLERY_GAP and \
+                not clear(shaft, blk) and not clear(l2, low):
             return c
     return None
 
@@ -167,6 +172,7 @@ def dock(L):
     blk = blocks(L, "L1", skip=(g["name"],)) + l12_reserve(L)
     reach_at = _passage_reach(L, g, side, top, blk)
     bends = _bend_starts(L, blk)
+    low = blocks(L, "L2") + l2_reserve(L) + l12_reserve(L)
     seen = {}
 
     def P(s, t):
@@ -201,7 +207,7 @@ def dock(L):
                     _bend_route(L, P, bends, s_m, t_h, blk, seen)
             if route is None:
                 continue
-            c = _goods_place(L, P, s_m + DOCK_LEN / 2, t0, depth, blk)
+            c = _goods_place(L, P, s_m + DOCK_LEN / 2, t0, depth, blk, low)
             if c is None:
                 continue
             _build_dock(L, g, side, P, s_m, route, t_h, t0, depth, length, c)
