@@ -1,7 +1,9 @@
 #!/bin/sh
-# Runs studio/club/tests/rave.luau with the sources it needs: Plan, Kit, ClubRig (with its rave hook), ClubRig at BASE
-# (the test strips its hook lines to make the template), RaveRig, ClubRig at PREV (the hook before the bus's headDown,
-# which the headDown tests run beside today's) and RaveRig's parts (RaveRigState and the rest). Run from the repo root: sh studio/club/tests/rave.sh
+# Runs studio/club/tests/rave.luau with the sources it needs: Plan, Kit, ClubRig (the facade over its ClubRig* parts),
+# ClubRig at BASE (the test strips its hook lines to make the template), RaveRig, ClubRig at PREV (the hook before the
+# bus's headDown, which the headDown tests run beside today's), RaveRig's parts (RaveRigState and the rest), ClubRig at
+# SPLIT (the last one-file ClubRig, which the split test runs beside today's) and ClubRig's parts (ClubRigNames and the
+# rest). Run from the repo root: sh studio/club/tests/rave.sh
 # The sources go in through a bundle file (the test wrapped in a function called with them as long strings), not as
 # command-line arguments, which together pass macOS's argument limit. The bundle sits in a temporary club/tests/ folder
 # beside copies of studio/club/client, studio/sound/client and studio/build/BuildNames.luau laid out as in studio/, so
@@ -9,6 +11,7 @@
 set -e
 BASE=946df14e
 PREV=b0f7a11c
+SPLIT=d336b6bf
 TMP=$(mktemp -d)
 trap 'rm -r "$TMP"' EXIT
 mkdir -p "$TMP/club/tests" "$TMP/sound" "$TMP/build"
@@ -17,6 +20,7 @@ cp -R studio/sound/client "$TMP/sound/client"
 cp studio/build/BuildNames.luau "$TMP/build/BuildNames.luau"
 git show $BASE:studio/build/Build/ClubRig.client.luau > "$TMP/base.luau"
 git show $PREV:studio/build/Build/ClubRig.client.luau > "$TMP/prev.luau"
+git show $SPLIT:studio/build/Build/ClubRig.client.luau > "$TMP/split.luau"
 python3 studio/gates/kit_source.py > "$TMP/Kit.luau"
 python3 - "$TMP" <<'EOF'
 import os, sys
@@ -39,6 +43,24 @@ sources = [
     "studio/club/client/RaveRigLoop.luau",
     "studio/club/client/RaveRigHaze.luau",
     "studio/club/client/RaveRigDj.luau",
+    os.path.join(tmp, "split.luau"),
+    # ClubRig's parts, in rave.luau's CLUB_PARTS order
+    "studio/club/client/ClubRigNames.luau",
+    "studio/club/client/ClubRigBus.luau",
+    "studio/club/client/ClubRigConfig.luau",
+    "studio/club/client/ClubRigFixtures.luau",
+    "studio/club/client/ClubRigState.luau",
+    "studio/club/client/ClubRigLevels.luau",
+    "studio/club/client/ClubRigHook.luau",
+    "studio/club/client/ClubRigDrops.luau",
+    "studio/club/client/ClubRigLook.luau",
+    "studio/club/client/ClubRigHeads.luau",
+    "studio/club/client/ClubRigHaze.luau",
+    "studio/club/client/ClubRigPars.luau",
+    "studio/club/client/ClubRigLed.luau",
+    "studio/club/client/ClubRigLasers.luau",
+    "studio/club/client/ClubRigHalo.luau",
+    "studio/club/client/ClubRigInlay.luau",
 ]
 texts = []
 for path in sources:

@@ -1,13 +1,13 @@
 -- Offline tests for ECLIPSE's rave (README "ECLIPSE rave"): the pure module studio/club/client/ClubRave.luau (the
 -- levels, the ownership, the beat clock, the sections, the laser patterns), the values Kit publishes for it
--- (Kit.ClubLife.Rave), and the scripts on a mock rig: ClubRig (studio/build/Build/ClubRig.client.luau, with its rave
--- hook) and RaveRig (studio/club/client/RaveRig.client.luau, with ClubRave, HaloShow and ClubCues) run frame by frame
+-- (Kit.ClubLife.Rave), and the scripts on a mock rig: ClubRig (studio/build/Build/ClubRig.client.luau, the facade over
+-- its ClubRig* parts in studio/club/client, with its rave hook) and RaveRig (studio/club/client/RaveRig.client.luau, with ClubRave, HaloShow and ClubCues) run frame by frame
 -- against today's ClubRig (the template: ClubRig at BASE without its hook lines), every property and attribute write
--- logged. The mock's ReplicatedStorage holds the modules ClubRig requires: DalbitClub (ClubNames and the club's) and
--- DalbitShared.BuildNames, as in the place. Run
+-- logged. The mock's ReplicatedStorage holds the modules ClubRig requires: DalbitClub (ClubNames, ClubRig's parts and
+-- the club's) and DalbitShared.BuildNames, as in the place. Run
 -- from the repo root:
 --     sh studio/club/tests/rave.sh
--- (it passes the sources of Plan, Kit, the ClubRigs, RaveRig and RaveRig's parts in, as the luau CLI has no file IO).
+-- (it passes the sources of Plan, Kit, the ClubRigs, RaveRig and the parts in, as the luau CLI has no file IO).
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The pure tests use their own values
 -- (Kit's shape, not its numbers); the mock runs use Kit's published client values with the test's own tracks, cue
 -- maps and rig. The mock rig has no moving heads (their CFrame maths is not mocked): the head and strobe flashes are
@@ -22,6 +22,7 @@ local ClubFixtures = require("../client/ClubFixtures")
 local ClubLightsNames = require("../client/ClubLightsNames")
 local SoundNames = require("../../sound/client/SoundNames")
 local ClubNames = require("../client/ClubNames")
+local RaveNames = require("../client/RaveNames")
 local ClubWarn = require("../client/ClubWarn")
 local RaveShow = require("../client/RaveShow")
 local RaveHeadCues = require("../client/RaveHeadCues")
@@ -37,11 +38,38 @@ assert(planSrc and kitSrc and rigSrc and baseSrc and raveSrc and prevSrc,
 -- globals, as RaveRig does, on its first require in a world
 local RAVE_PARTS =
 	{ "RaveRigState", "RaveRigBeat", "RaveRigCones", "RaveRigLasers", "RaveRigLoop", "RaveRigHaze", "RaveRigDj" }
-local partSrcs = { select(7, ...) }
-assert(#partSrcs == #RAVE_PARTS, "rave.sh passes RaveRig's parts in RAVE_PARTS's order")
+-- ClubRig at rave.sh's SPLIT (the last one-file ClubRig) after them, then ClubRig's parts (its strict ClubRig* modules,
+-- in this order), each run in the mock's globals on its first require, as RaveRig's
+local CLUB_PARTS = {
+	"ClubRigNames",
+	"ClubRigBus",
+	"ClubRigConfig",
+	"ClubRigFixtures",
+	"ClubRigState",
+	"ClubRigLevels",
+	"ClubRigHook",
+	"ClubRigDrops",
+	"ClubRigLook",
+	"ClubRigHeads",
+	"ClubRigHaze",
+	"ClubRigPars",
+	"ClubRigLed",
+	"ClubRigLasers",
+	"ClubRigHalo",
+	"ClubRigInlay",
+}
+local sources = table.pack(...)
+assert(sources.n == 6 + #RAVE_PARTS + 1 + #CLUB_PARTS, "rave.sh passes RaveRig's parts, SPLIT and ClubRig's parts in order")
+local partSrcs = table.move(sources, 7, 6 + #RAVE_PARTS, 1, {})
+local splitSrc = sources[7 + #RAVE_PARTS]
+local clubPartSrcs = table.move(sources, 8 + #RAVE_PARTS, sources.n, 1, {})
+-- ClubRig's part by name, for the pins on its source
+local function clubPart(name: string): string
+	return assert(clubPartSrcs[table.find(CLUB_PARTS, name) :: number], name)
+end
 
 -- ClubRig without its rave hook lines: the (begin)...(end) blocks and the lines ending "-- rave hook" or "-- stick wash".
--- The template (baseSrc) is ClubRig at BASE through this, and the hook pin checks today's ClubRig through it matches.
+-- The template (baseSrc) is ClubRig at BASE through this.
 local function withoutHook(src: string): string
 	local stripped = string.gsub(src, "\t%-%- %-%-%-%- rave hook %(begin%) %-%-%-%-\n.-\t%-%- %-%-%-%- rave hook %(end%) %-%-%-%-\n", "")
 	local lines = {}
@@ -1219,10 +1247,11 @@ test("moments: a moment lasts its phrases, every cone on; then the blend eases b
 	end
 	truthy(momentAt(50, "Rave", -ClubRave.momentLead(MC) - 1, ClubRave.FAN).momentBlend == nil, "a moment before its lead")
 	-- the aim ClubRig follows, its scan target blended toward the shape's, moves at most the shape's or the blend's rate
-	truthy(string.find(rigSrc, "target:Lerp(cones.aim[e.index], cones.blend or 1)", 1, true)
-		and string.find(rigSrc, "raveSlew(wrap(phi - phi0), e.panVel or 0, panSpeed * cones.speed, cones.accel, dt)", 1, true)
-		and string.find(rigSrc, "raveSlew(theta - theta0, e.tiltVel or 0, tiltSpeed * cones.speed, cones.accel, dt)", 1, true),
-		"ClubRig: the hook's blend and slew")
+	local heads = clubPart("ClubRigHeads")
+	truthy(string.find(heads, "aim:Lerp(busAim, cones.blend or 1)", 1, true)
+		and string.find(heads, "raveSlew(wrap(phi - phi0), e.panVel or 0, panSpeed * busSpeed, accel, dt)", 1, true)
+		and string.find(heads, "raveSlew(theta - theta0, e.tiltVel or 0, tiltSpeed * busSpeed, accel, dt)", 1, true),
+		"ClubRigHeads: the hook's blend and slew")
 end)
 
 test("moments: the circle a true circle on the pit's short half, each head out on its bearing, a lap each momentLap", function()
@@ -1352,9 +1381,10 @@ test("slew: a held target met and kept with no hunting; one past the tilt limit 
 	local limit = math.rad(60) -- a stand-in limit: the case is a target past whatever the head's limit is
 	local pos, reversals = follow(0, math.min(math.rad(80), limit), tiltCap, false)
 	truthy(reversals == 0 and math.abs(pos - limit) < 1e-9, "past the limit: not settled at the limit")
-	local clampAt = string.find(rigSrc, "local theta = math.min(math.atan2(", 1, true)
-	local slewAt = string.find(rigSrc, "raveSlew(theta - theta0", 1, true)
-	truthy(clampAt and slewAt and clampAt < slewAt, "ClubRig: the tilt target not clamped to tiltMax before the slew")
+	local heads = clubPart("ClubRigHeads")
+	local clampAt = string.find(heads, "local theta = math.min(math.atan2(", 1, true)
+	local slewAt = string.find(heads, "raveSlew(theta - theta0", 1, true)
+	truthy(clampAt and slewAt and clampAt < slewAt, "ClubRigHeads: the tilt target not clamped to tiltMax before the slew")
 end)
 
 test("moments: dark from the gap beat until the drop, the heads already in the shape; lit in it on the drop", function()
@@ -1930,14 +1960,19 @@ local function world(opts)
 		RaveShow = RaveShow,
 		RaveHeadCues = RaveHeadCues,
 		EclipseManifest = EclipseManifest,
+		RaveNames = RaveNames,
 	} do
 		local ms = new("ModuleScript", name, club)
 		data[ms].module = m
 	end
-	-- RaveRig's parts, from their sources (run in the mock's globals on their first require)
+	-- RaveRig's parts and ClubRig's, from their sources (run in the mock's globals on their first require)
 	for k, name in RAVE_PARTS do
 		local ms = new("ModuleScript", name, club)
 		data[ms].source, data[ms].sourceName = partSrcs[k], name
+	end
+	for k, name in CLUB_PARTS do
+		local ms = new("ModuleScript", name, club)
+		data[ms].source, data[ms].sourceName = clubPartSrcs[k], name
 	end
 	-- the show core's logged analyses (RaveRig builds the heads' show from them with Kit.ClubLife.Show.Heads)
 	data[new("ModuleScript", "TrackData", new("Folder", "Show", club))].module = TrackData
@@ -2072,6 +2107,11 @@ local function world(opts)
 	w.game, w.ws, w.rig, w.music, w.life, w.sky, w.lp, w.club = game, ws, rig, music, life, sky, lp, club
 	w.scripts = { ClubRig = cs, RaveRig = raveScript }
 	w.analyzers = {}
+	if opts.angles then
+		w.angles = function(x, y, z)
+			return cframe(v3(x, y, z))
+		end
+	end
 	return w
 end
 
@@ -2115,7 +2155,8 @@ envFor = function(w, s)
 		Vector3 = Vector3, Color3 = { new = color }, NumberSequence = NumberSequence, ColorSequence = ColorSequence,
 		CFrame = {
 			new = cframe,
-			Angles = function()
+			-- no turn, or with w.angles (opts.angles) the angles as a position, so a pose's writes carry its turns
+			Angles = w.angles or function()
 				return cframe(v3(0, 0, 0))
 			end,
 		},
@@ -2199,9 +2240,14 @@ local FRAMES = 40 * 60
 local function writes(opts, scripts: { string }, reversed: boolean?)
 	local w = world(opts)
 	for _, name in scripts do
-		-- today's ClubRig (Base) and PREV's (Prev) run as the ClubRig script
-		local src = name == "Base" and baseSrc or name == "Prev" and prevSrc or name == "ClubRig" and rigSrc or raveSrc
-		run(w, (name == "Base" or name == "Prev") and "ClubRig" or name, src)
+		-- today's ClubRig (Base), PREV's (Prev) and SPLIT's (Split) run as the ClubRig script
+		local src = name == "Base" and baseSrc
+			or name == "Prev" and prevSrc
+			or name == "Split" and splitSrc
+			or name == "ClubRig" and rigSrc
+			or raveSrc
+		local asClubRig = name == "Base" or name == "Prev" or name == "Split"
+		run(w, asClubRig and "ClubRig" or name, src)
 	end
 	log = {}
 	play(w, 0, FRAMES, reversed)
@@ -2274,18 +2320,6 @@ local function sameLogs(a: { string }, b: { string }, what: string)
 		end
 	end
 end
-
-test("the hook: ClubRig without its rave hook lines is today's ClubRig, byte for byte", function()
-	local lines = {}
-	for line in string.gmatch(withoutHook(rigSrc) .. "\n", "(.-)\n") do
-		table.insert(lines, line)
-	end
-	local base = {}
-	for line in string.gmatch(baseSrc .. "\n", "(.-)\n") do
-		table.insert(base, line)
-	end
-	sameLogs(lines, base, "stripped ClubRig vs today's")
-end)
 
 test("Normal: reduce motion and staff cues write exactly what today's ClubRig writes, with RaveRig running", function()
 	for _, opts in {
@@ -3000,6 +3034,113 @@ test("room fields: with none set (and every one set under reduce motion) ClubRig
 	end
 	-- reduce motion hands the room back: every field set, every write PREV's
 	sameLogs(roomRun(rigSrc, all, { calm = true }), roomRun(prevSrc, nil, { calm = true }), "reduce motion beside PREV's")
+end)
+
+-- the split (P7): today's ClubRig, the facade over its ClubRig* parts, writes what SPLIT's (the last one-file ClubRig)
+-- does, write for write, with the heads' poses seen: each BulkMoveTo logged per part, and CFrame.Angles kept as a
+-- position (opts.angles), so a pose's turns show in its writes. Alone and with RaveRig, both handler orders, on the
+-- staff's cues, reduce motion, the event, the floods, Kit's cones off and the headDown Kit; then ClubRig alone under
+-- RaveRig's ask with the bus scripted (no field, every room field, the cones' aim, blend, slew and openings, headDown,
+-- white heads, the haze's and wash's roles, partial LED and VIP levels), with and without reduce motion.
+local SPLIT_RUNS = {
+	{ track = TRACK_CLUB, heads = FLASH_HEADS, room = true },
+	{ track = TRACK_HARD, heads = FLASH_HEADS, room = true },
+	{ track = TRACK_HARD, tempo = 120, heads = FLASH_HEADS, room = true },
+	{ track = TRACK_CLUB, event = true, heads = FLASH_HEADS, room = true },
+	{ track = TRACK_HARD, calm = true, heads = FLASH_HEADS, room = true },
+	{ track = TRACK_HARD, event = true, cue = "Strobe", heads = FLASH_HEADS, room = true },
+	{ track = TRACK_CLUB, cue = "Scan", heads = FLASH_HEADS },
+	{ track = TRACK_HARD, cue = "Hold", heads = FLASH_HEADS },
+	{ track = TRACK_CLUB, cue = "Off", heads = FLASH_HEADS, room = true },
+	{ track = TRACK_HARD, floods = true },
+	{ track = TRACK_HARD, conesOff = true, heads = FLASH_HEADS },
+	{ track = TRACK_HARD, heads = FLASH_HEADS, room = true, showHeads = true },
+	{ track = TRACK_CLUB, event = true, heads = FLASH_HEADS, room = true, showHeads = true },
+}
+-- runs fn with every BulkMoveTo logged (each part's path and its frame), as the split's compare sees the poses
+local function withPoses(fn: () -> ())
+	local bulk = methods.BulkMoveTo
+	methods.BulkMoveTo = function(_, parts, frames)
+		if log then
+			for i, p in parts do
+				table.insert(log, frame .. " " .. writer .. " " .. path(p) .. ".Pose=" .. tostring(frames[i]))
+			end
+		end
+	end
+	local ok, err = pcall(fn)
+	methods.BulkMoveTo = bulk
+	if not ok then
+		error(err, 0)
+	end
+end
+
+test("the split: today's ClubRig writes what SPLIT's one-file ClubRig does, poses too, alone and with RaveRig", function()
+	withPoses(function()
+		for _, run0 in SPLIT_RUNS do
+			for _, reversed in { false, true } do
+				for _, withRave in { false, true } do
+					local opts = table.clone(run0)
+					opts.angles, opts.showHeads = true, nil
+					if run0.showHeads then
+						opts.kit = withHeads(true)
+					end
+					local what = opts.track .. (opts.tempo and " tempo" or "") .. (opts.event and " event" or "")
+						.. (opts.calm and " calm" or "") .. (opts.cue and " " .. opts.cue or "")
+						.. (opts.floods and " floods" or "") .. (opts.conesOff and " conesOff" or "")
+						.. (run0.showHeads and " heads" or "") .. (reversed and " reversed" or "")
+						.. (withRave and " with RaveRig" or " alone")
+					local now = writes(opts, withRave and { "ClubRig", "RaveRig" } or { "ClubRig" }, reversed)
+					clearBus()
+					local before = writes(opts, withRave and { "Split", "RaveRig" } or { "Split" }, reversed)
+					clearBus()
+					truthy(#now > 0, what .. ": nothing written")
+					sameLogs(now, before, what)
+				end
+			end
+		end
+	end)
+end)
+
+test("the split: under a scripted bus today's ClubRig writes what SPLIT's does, poses too", function()
+	local ROLE, LED = ClubRave.bus.ROLE, ClubRave.bus.LED
+	local function all(bus)
+		bus.strobe = true
+		bus.wash = { from = ROLE.White, to = ROLE.Blue, mix = 0.5 }
+		bus.led = { [LED.Wall] = { 1, 1 }, [LED.Glass] = { 1, 1 }, [LED.Leak] = { 1 } }
+		bus.vip = { 1, 1, 1 }
+		bus.haze = { pit = 3, field = 1, patch = 1, mist = 0, role = ROLE.White, burst = 1 }
+	end
+	local function motion(bus, f)
+		bus.speed, bus.open, bus.openRange, bus.accel, bus.blend = 0.5, 0.7, 0.4, 2, 0.5
+		for i in FLASH_HEADS do
+			bus.aim[i] = v3(3 * i - 10, -2, 12 - 4 * i)
+		end
+		bus.headWhite[2] = true
+		bus.shaft = 0.6
+		bus.headDown = f % 30 < 4
+		bus.headBoost = if f % 60 < 4 then 2 else nil
+	end
+	local function roles(bus, f)
+		bus.wash = { from = ROLE.Wash, to = if f % 120 < 60 then ROLE.Accent else "Unknown", mix = (f % 90) / 90 }
+		bus.led = { [LED.Wall] = { 0.25 }, [LED.Face] = { 0.5, 0.75 }, [LED.Glass] = { [2] = 0.3 } }
+		bus.vip = { [1] = (f % 20) / 20, [3] = 1 }
+		bus.haze = { pit = 1.5, field = 0.5, patch = 0, mist = 0.4, role = ROLE.Wash }
+		bus.strobe = f % 50 < 10
+	end
+	local function openOnly(bus)
+		bus.openRange = 0.3
+	end
+	withPoses(function()
+		local sets = { { "none" }, { "all", all }, { "motion", motion }, { "roles", roles }, { "openRange", openOnly } }
+		for _, set in sets do
+			for _, o in { {}, { calm = true }, { cue = "Scan" }, { cue = "Hold" }, { cue = "Off" } } do
+				local opts = table.clone(o)
+				opts.angles = true
+				local what = set[1] .. (o.calm and " calm" or "") .. (o.cue and " " .. o.cue or "")
+				sameLogs(roomRun(rigSrc, set[2], opts), roomRun(splitSrc, set[2], opts), what)
+			end
+		end
+	end)
 end)
 
 test("room strobe: the strobes flash on the bus's strobe through ClubRig's FlashMaxRate gate; false holds a drop's", function()
