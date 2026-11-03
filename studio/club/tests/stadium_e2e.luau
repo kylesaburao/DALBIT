@@ -75,6 +75,7 @@ local PLAYS = 5 -- tracks the night plays: the fixture's two in turn, so four tr
 local STADIUM_SEED, ECLIPSE_SEED = 42, 7
 local KEYED: DjRotation.Keyed = { unit = KeyedRandom.unit, fromInt = KeyedRandom.fromInt }
 
+assert(Kit.ShowCrowd ~= nil, "stadium_e2e: Kit.ShowCrowd (b3's 3ca18a4c) is not on this branch")
 local LEVEL = Kit.ShowCrowd.Level
 local SPACING, INSET = Kit.ClubLife.SpotSpacing, Kit.ClubLife.SpotInset
 local VENUE, PLAN = Fixture.venue, Fixture.plan
@@ -711,6 +712,7 @@ test("stop retires every body and disconnects", function()
 	stadiumRunner:stop();
 	(djRunner :: VenueDjs.Runner).stop()
 	eq(eclipseRunner:bodies(), 0, "ECLIPSE bodies after stop")
+	eq(next(eclipseCrowd.live), nil, "an ECLIPSE body not retired at stop")
 	for _, body in stadiumDjs.bodies do
 		check(body.removed, body.look .. " not removed")
 	end
