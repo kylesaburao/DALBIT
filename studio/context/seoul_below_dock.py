@@ -216,7 +216,8 @@ def _dock(w, kit, hs, dock, ids):
     hall, pl, ramp = dock["hall"], dock["platform"], dock["ramp"]
     plan = dock_layout(dock, hs)
     sp = Space(w, kit, hs, hall["name"], ids)
-    kit.room_shell(w, hall, model=sp.model, lights=WALK_LIGHT, finishes=dict(floor=kit.FIN["floor_plant"]))
+    kit.room_shell(w, hall, model=sp.model, lights=WALK_LIGHT, finishes=dict(floor=kit.FIN["floor_plant"]),
+                   keep=(plan["face_side"],))   # the portal wall (_hall_wall) stands on the hall's slabs
     hfit = Fit(sp, kit.Frame.of(hall))
     _hall_wall(hfit, hall, plan)
     pfit = Fit(Space(w, kit, hs, hall["name"] + " Platform", ids), kit.Frame(pl["cx"], pl["cy"], pl["z0"], pl["yaw"]))
