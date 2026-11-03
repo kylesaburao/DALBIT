@@ -7513,6 +7513,245 @@ Kit.ClubLife.Show = table.freeze({
 	-- BASELINE's rate check (Show/BaselineScan's limitSpread): false keeps today's spread exactly, and ClubRig's caps
 	-- carry the path; the user is deciding
 	LimitSpread = false,
+	-- the room's families on the show's room generators (brief 41 item 20; studio/club/client/RoomLights.luau, wired by
+	-- RaveRig): each true drives that family from its scene's room row below in every scene but BASELINE (answer 19:
+	-- today's room), at Club, Rave and Event; false hands it back to today's code at once. Lasers: both laser units'
+	-- beams; Loop: the halo's two glow lines and the corona (glow parts and lights). The heads' scene plan picks the
+	-- scene, so both need Heads on
+	Families = table.freeze({ Lasers = true, Loop = true }),
+	-- each scene's laser and architecture rows by scene preset id (Show/ShowNames.SceneId's values), the archive's
+	-- strings (Show/RoomNames' values): the catalogue's rows (archive docs/12, b3's
+	-- studio/club/tests/show/fixtures/roomspecs.luau). BASELINE has none
+	Rooms = table.freeze({
+		rest = table.freeze({
+			laser = table.freeze({
+				look = "negative_space",
+				relationship = "identical",
+				periodBeats = 64,
+				activeShare = 0,
+			}),
+			arch = table.freeze({ field = "breathing_halo", intensity = 0.15, periodBeats = 64 }),
+		}),
+		nocturne = table.freeze({
+			laser = table.freeze({
+				look = "negative_space",
+				relationship = "independent",
+				periodBeats = 64,
+				activeShare = 0.08,
+			}),
+			arch = table.freeze({ field = "lunar_drift", intensity = 0.22, periodBeats = 64 }),
+		}),
+		orbit = table.freeze({
+			laser = table.freeze({
+				look = "curtain",
+				relationship = "counterphase",
+				periodBeats = 32,
+				activeShare = 0.25,
+			}),
+			arch = table.freeze({ field = "counter_rotation", intensity = 0.4, periodBeats = 32 }),
+		}),
+		tidal = table.freeze({
+			laser = table.freeze({
+				look = "pendulum",
+				relationship = "counterphase",
+				periodBeats = 32,
+				activeShare = 0.3,
+			}),
+			arch = table.freeze({ field = "aurora", intensity = 0.45, periodBeats = 32 }),
+		}),
+		hypnosis = table.freeze({
+			laser = table.freeze({
+				look = "counter_sweep",
+				relationship = "counterphase",
+				periodBeats = 16,
+				activeShare = 0.35,
+			}),
+			arch = table.freeze({ field = "counter_rotation", intensity = 0.4, periodBeats = 16 }),
+		}),
+		machine = table.freeze({
+			laser = table.freeze({ look = "lattice", relationship = "inverted", periodBeats = 8, activeShare = 0.45 }),
+			arch = table.freeze({ field = "clockwork", intensity = 0.55, periodBeats = 8 }),
+		}),
+		hammer = table.freeze({
+			laser = table.freeze({
+				look = "scissors",
+				relationship = "counterphase",
+				periodBeats = 8,
+				activeShare = 0.4,
+			}),
+			arch = table.freeze({ field = "alternate", intensity = 0.6, periodBeats = 8 }),
+		}),
+		fracture = table.freeze({
+			laser = table.freeze({
+				look = "fragmented_chase",
+				relationship = "independent",
+				periodBeats = 8,
+				activeShare = 0.35,
+			}),
+			arch = table.freeze({ field = "broken_orbit", intensity = 0.5, periodBeats = 8 }),
+		}),
+		convergence = table.freeze({
+			laser = table.freeze({
+				look = "progressive_stack",
+				relationship = "mirrored",
+				periodBeats = 16,
+				activeShare = 0.5,
+			}),
+			arch = table.freeze({ field = "barfill", intensity = 0.65, periodBeats = 16 }),
+		}),
+		void = table.freeze({
+			laser = table.freeze({
+				look = "negative_space",
+				relationship = "identical",
+				periodBeats = 16,
+				activeShare = 0.05,
+			}),
+			arch = table.freeze({ field = "eclipse", intensity = 0.08, periodBeats = 16 }),
+		}),
+		bloom = table.freeze({
+			laser = table.freeze({
+				look = "collapse_bloom",
+				relationship = "mirrored",
+				periodBeats = 16,
+				activeShare = 0.6,
+			}),
+			arch = table.freeze({ field = "radial_ripple", intensity = 0.8, periodBeats = 16 }),
+		}),
+		ignition = table.freeze({
+			laser = table.freeze({ look = "fan", relationship = "mirrored", periodBeats = 4, activeShare = 0.65 }),
+			arch = table.freeze({ field = "concentric_impact", intensity = 0.9, periodBeats = 4 }),
+		}),
+		supernova = table.freeze({
+			laser = table.freeze({ look = "tunnel", relationship = "mirrored", periodBeats = 8, activeShare = 0.75 }),
+			arch = table.freeze({ field = "concentric_impact", intensity = 1, periodBeats = 4 }),
+		}),
+		afterglow = table.freeze({
+			laser = table.freeze({
+				look = "curtain",
+				relationship = "independent",
+				periodBeats = 32,
+				activeShare = 0.15,
+			}),
+			arch = table.freeze({ field = "falling_embers", intensity = 0.35, periodBeats = 32 }),
+		}),
+		counterpoint = table.freeze({
+			laser = table.freeze({
+				look = "rhythmic_gate",
+				relationship = "independent",
+				periodBeats = 8,
+				activeShare = 0.3,
+			}),
+			arch = table.freeze({ field = "phase_lock", intensity = 0.4, periodBeats = 32 }),
+		}),
+		finale = table.freeze({
+			laser = table.freeze({
+				look = "progressive_stack",
+				relationship = "mirrored",
+				periodBeats = 32,
+				activeShare = 0.35,
+			}),
+			arch = table.freeze({ field = "hold_release", intensity = 0.5, periodBeats = 32 }),
+		}),
+	}),
+	-- the lasers' tuning for Show/Lasers (Show/RoomTypes.LaserParams gives each field and its range): ECLIPSE's first
+	-- values for the look round, the generator's reference ones; calmShare the heads' CalmShare; each look's beam width
+	-- scale 1 (the level's own width)
+	Lasers = table.freeze({
+		fadeBeats = 2,
+		floor = 0.2,
+		peak = 0.9,
+		spreadShare = 0.5,
+		curtainSpread = 0.1,
+		scanAmplitude = 0.3,
+		driftAmplitude = 0.1,
+		baseTilt = 0.2,
+		tiltAmplitude = 0.3,
+		fanClosing = 0.5,
+		latticeCrossing = 0.3,
+		tunnelRadius = 0.3,
+		tunnelCenterY = 0.5,
+		gateStepBeats = 1,
+		gateWidthBeats = 0.5,
+		stabAttackBeats = 0.25,
+		stabDecayBeats = 1,
+		heartbeatSpacingBeats = 0.5,
+		chaseGroupSize = 2,
+		stackEdge = 0.25,
+		bloomStartShare = 0.1,
+		bloomEndShare = 0.6,
+		calmShare = 0.25,
+		onsetPriority = 1,
+		widths = table.freeze({
+			negative_space = 1,
+			curtain = 1,
+			pendulum = 1,
+			counter_sweep = 1,
+			lattice = 1,
+			scissors = 1,
+			fragmented_chase = 1,
+			progressive_stack = 1,
+			collapse_bloom = 1,
+			fan = 1,
+			tunnel = 1,
+			rhythmic_gate = 1,
+		}),
+	}),
+	-- the loop's tuning for Show/ArchFields (Show/RoomTypes.ArchParams gives each field and its range): ECLIPSE's first
+	-- values for the look round, the generator's reference ones; floor the halo's idle glow (HALO_GLOW_MIN) and
+	-- calmShare the heads' CalmShare
+	Arch = table.freeze({
+		floor = Kit.Detail.HALO_GLOW_MIN,
+		accentShare = 0.7,
+		fadeBeats = 2,
+		calmShare = 0.25,
+		strobe = true,
+		strobeBeats = 0.25,
+		lobeWidth = 0.08,
+		cometTrail = 0.1,
+		driftWidth = 0.2,
+		driftContrast = 0.4,
+		auroraLobes = 3,
+		auroraWidth = 0.15,
+		auroraSpread = 0.5,
+		clockworkSteps = 8,
+		clockworkGlide = 0.25,
+		clockworkStrobe = true,
+		alternateEvery = 1,
+		alternateWidth = 0.5,
+		alternateFlashes = true,
+		gapShare = 0.3,
+		gapEvery = 8,
+		barfillEdge = 0.1,
+		eclipseWidth = 0.05,
+		eclipseDrift = 0.1,
+		rippleSpeed = 1,
+		rippleWidth = 0.1,
+		impactPeriods = 1,
+		impactDelay = 0.5,
+		impactDecay = 0.5,
+		sparkleDensity = 0.3,
+		emberEvery = 4,
+		emberStagger = 0.5,
+		emberAttack = 0.1,
+		emberDecay = 1,
+		holdAnchor = 8,
+		holdBeats = 4,
+		washAccentEnergy = 0.7,
+	}),
+	-- the room's flash guard (Show/FlashGuard, brief 41 answer 20): at most MaxRate flashes a second over Window
+	-- seconds room-wide, onsets within ClusterWindow (a flash's lit time) counted as one, the families kept in Rank's
+	-- order (heads, then the architecture tier: strobes, halo impacts, VIP inlay; then lasers, then events), and a gate
+	-- accepting a frame within Tolerance seconds (a flash's lit time) of an accepted onset
+	Flash = table.freeze({
+		MaxRate = Kit.Detail.FLASH_MAX_RATE,
+		Window = 1,
+		ClusterWindow = Kit.Detail.FLASH_ON,
+		Tolerance = Kit.Detail.FLASH_ON,
+		Rank = table.freeze({ heads = 4, architecture = 3, lasers = 2, events = 1 }),
+	}),
+	-- the lasers at Club on the room generators (RaveRigLasers: Rave and Event take their level's values): the club
+	-- show's own beam transparency, its full brightness and built width, and its sweep either way of the aim
+	RoomClub = table.freeze({ LaserT = Kit.Detail.LASER_T, LaserBrightness = 1, LaserWidth = 1, SweepScale = 1 }),
 })
 for name, energy in Kit.ClubLife.Show.Energy do
 	assert(energy >= 0 and energy <= 1, "Kit.ClubLife.Show.Energy." .. name .. ": not 0..1")

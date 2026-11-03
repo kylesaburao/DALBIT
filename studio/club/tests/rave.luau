@@ -27,6 +27,11 @@ local RaveShow = require("../client/RaveShow")
 local RaveHeadCues = require("../client/RaveHeadCues")
 local EclipseManifest = require("../client/EclipseManifest")
 local TrackData = require("../client/Show/TrackData")
+local RoomTypes = require("../client/Show/RoomTypes")
+local RaveRigRoom = require("../client/RaveRigRoom")
+local RoomLights = require("../client/RoomLights")
+local RoomNames = require("../client/Show/RoomNames")
+local ShowNames = require("../client/Show/ShowNames")
 local BuildNames = require("../../build/BuildNames")
 
 local planSrc, kitSrc, rigSrc, baseSrc, raveSrc = ...
@@ -1886,6 +1891,50 @@ local LED_WHITE = color(1, 1, 1)
 local BUILT_BLUE = ColorSequence.new(color(0.1, 0.25, 1))
 local BUILT_LENS = RIG_ATTRS.LensB
 
+-- RaveShow, its show's scene the given one (a scene, or a function of the song time; nil: the plan's), so a run picks
+-- the room's scene
+local function sceneShow(scene)
+	if scene == nil then
+		return RaveShow
+	end
+	return setmetatable({
+		new = function(deps)
+			local built = RaveShow.new(deps)
+			if built.ok then
+				built.value.sceneAt = function(_, t)
+					return if type(scene) == "function" then scene(t) else scene
+				end
+			end
+			return built
+		end,
+	}, { __index = RaveShow })
+end
+-- RaveRigRoom, with frames (fake(h, c) -> lasers?, arch?) fed through its seam in place of the generators' after each
+-- step (nil: the module as it is)
+local function roomModule(frames)
+	if frames == nil then
+		return RaveRigRoom
+	end
+	return setmetatable({
+		step = function(h, ctx, c, ...)
+			RaveRigRoom.step(h, ctx, c, ...)
+			local lasers, arch = frames(h, c)
+			RaveRigRoom.feed(h, c, lasers, arch)
+		end,
+	}, { __index = RaveRigRoom })
+end
+
+-- Kit with Kit.ClubLife.Show's fields overridden (every other value the repo's)
+local function withShow(fields: { [string]: any })
+	local show = setmetatable(table.clone(fields), { __index = Kit.ClubLife.Show })
+	local life = setmetatable({ Show = show }, { __index = Kit.ClubLife })
+	return setmetatable({ ClubLife = life }, { __index = Kit })
+end
+-- the room's families (brief 41 item 20) off and on: the runs of today's code take them off
+local ROOM_OFF = table.freeze({ Lasers = false, Loop = false })
+local ROOM_ON = table.freeze({ Lasers = true, Loop = true })
+local KIT_TODAY = withShow({ Families = ROOM_OFF })
+
 local function world(opts)
 	local w = { handlers = {}, deferred = {}, time = 0 }
 	local game = new("DataModel", "game")
@@ -1962,9 +2011,11 @@ local function world(opts)
 		ClubLightsNames = ClubLightsNames,
 		ClubNames = ClubNames,
 		ClubWarn = ClubWarn,
-		RaveShow = RaveShow,
+		RaveShow = sceneShow(opts.scene),
 		RaveHeadCues = RaveHeadCues,
 		EclipseManifest = EclipseManifest,
+		RaveRigRoom = roomModule(opts.frames),
+		RoomLights = RoomLights,
 	} do
 		local ms = new("ModuleScript", name, club)
 		data[ms].module = m
@@ -1975,14 +2026,18 @@ local function world(opts)
 		data[ms].source, data[ms].sourceName = partSrcs[k], name
 	end
 	-- the show core's logged analyses (RaveRig builds the heads' show from them with Kit.ClubLife.Show.Heads)
-	data[new("ModuleScript", "TrackData", new("Folder", "Show", club))].module = TrackData
+	local showFolder = new("Folder", "Show", club)
+	data[new("ModuleScript", "TrackData", showFolder)].module = TrackData
+	-- the room generators' types (RaveRigLasers requires them for its room frames)
+	data[new("ModuleScript", "RoomTypes", showFolder)].module = RoomTypes
 	-- the sound system's names (RaveRig reads the set's Track by them)
 	data[new("ModuleScript", "SoundNames", new("Folder", "DalbitSound", rs))].module = SoundNames
 	-- the build's names (ClubRig reads the rig's parts and attributes by BuildNames.Rig)
 	local shared = new("Folder", "DalbitShared", rs)
 	data[new("ModuleScript", "BuildNames", shared)].module = BuildNames
-	-- Kit and Plan (RaveRig reads Kit.ClubLife.Show.Heads; with opts.kit, that Kit in place of the repo's)
-	data[new("ModuleScript", "Kit", shared)].module = opts.kit or Kit
+	-- Kit and Plan (RaveRig reads Kit.ClubLife.Show.Heads and .Families; with opts.kit, that Kit in place of the repo's
+	-- with the room's families off)
+	data[new("ModuleScript", "Kit", shared)].module = opts.kit or KIT_TODAY
 	data[new("ModuleScript", "Plan", shared)].module = Plan
 	-- the rig
 	local building = new("Folder", "Building", new("Folder", "Dalbit", ws))
@@ -2297,11 +2352,9 @@ test("the hook: ClubRig without its rave hook lines is today's ClubRig, byte for
 end)
 
 -- Kit with Kit.ClubLife.Show.Heads set to on (true: the heads through the show core, RaveShow; false: RaveRig's own
--- cone maths), every other value the repo's
+-- cone maths), the room's families off
 local function withHeads(on)
-	local show = setmetatable({ Heads = on }, { __index = Kit.ClubLife.Show })
-	local life = setmetatable({ Show = show }, { __index = Kit.ClubLife })
-	return setmetatable({ ClubLife = life }, { __index = Kit })
+	return withShow({ Heads = on, Families = ROOM_OFF })
 end
 
 test("Normal: reduce motion and staff cues write exactly what today's ClubRig writes, with RaveRig running", function()
@@ -3338,6 +3391,209 @@ test("the silhouette haze's field: full over the pit, thinning with distance fro
 			truthy(far > H.Spread, "the room within one Spread of the pit")
 			near(a[5], math.exp(-far / H.Spread), "the far corner's weight")
 		end
+	end
+end)
+
+-- ---------------------------------------------------------------- the room's lasers and loop (brief 41 item 20)
+-- The scene comes from the heads' show (sceneShow forces one); the families from Kit.ClubLife.Show.Families
+local ROOM_FRAMES = 20 * 60
+local ROOM_LEVELS = {
+	{ track = TRACK_CLUB },
+	{ track = TRACK_HARD, tempo = 120 },
+	{ track = TRACK_CLUB, event = true },
+}
+local function roomRun(base, families, scene: string?, frames)
+	local opts = table.clone(base)
+	opts.kit, opts.scene, opts.frames = withShow({ Families = families }), scene, frames
+	local w = world(opts)
+	run(w, "ClubRig", rigSrc)
+	run(w, "RaveRig", raveSrc)
+	log = {}
+	play(w, 0, ROOM_FRAMES)
+	local out = log
+	log = nil
+	return out, w
+end
+-- the lines on the lasers or the loop
+local function lasersAndLoop(lines: { string }): { string }
+	local out = {}
+	for _, line in lines do
+		local target = string.match(line, "^%d+ %S+ ([^=]+)=") or ""
+		if isLoop(target) or string.find(target, "%.Lasers%.") then
+			table.insert(out, line)
+		end
+	end
+	return out
+end
+-- whether RaveRig asked a scope (the Rave_Own attribute's value) in the lines
+local function asked(lines: { string }, scope: string): boolean
+	for _, line in lines do
+		if string.find(line, "@" .. CLIENT.Rave_Own .. "=" .. scope, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+test("room: BASELINE with the families on is today's code, write for write, at Club, Rave and Event", function()
+	for _, base in ROOM_LEVELS do
+		local off = roomRun(base, ROOM_OFF, ShowNames.SceneId.Baseline)
+		local on = roomRun(base, ROOM_ON, ShowNames.SceneId.Baseline)
+		sameLogs(on, off, "BASELINE, " .. base.track .. (if base.event then ", Event" else ""))
+	end
+end)
+
+test("room: with the families off the lasers and the loop are today's in any scene", function()
+	for _, base in ROOM_LEVELS do
+		local baseline = roomRun(base, ROOM_OFF, ShowNames.SceneId.Baseline)
+		local orbit = roomRun(base, ROOM_OFF, ShowNames.SceneId.Orbit)
+		sameLogs(lasersAndLoop(orbit), lasersAndLoop(baseline), "families off, " .. base.track)
+	end
+end)
+
+test("room: a scene with a row drives the lasers and the loop; at Club RaveRig asks Rave_OwnAll and never flashes", function()
+	for _, base in ROOM_LEVELS do
+		local today = roomRun(base, ROOM_OFF, ShowNames.SceneId.Orbit)
+		local room = roomRun(base, ROOM_ON, ShowNames.SceneId.Orbit)
+		local a, b = lasersAndLoop(room), lasersAndLoop(today)
+		local same = #a == #b
+		for i = 1, math.min(#a, #b) do
+			same = same and a[i] == b[i]
+		end
+		truthy(not same, base.track .. ": the room's lasers and loop are today's")
+		truthy(asked(room, CLIENT.Rave_OwnAll), base.track .. ": Rave_OwnAll never asked")
+		if base.track == TRACK_CLUB and not base.event then
+			truthy(asked(today, CLIENT.Rave_OwnLoop) and not asked(today, CLIENT.Rave_OwnAll), "Club today: not the loop")
+			for _, line in room do
+				local value = string.match(line, "@" .. CLIENT.Rave_Flash .. "=(%S+)$")
+				truthy(value == nil or value == "false", "a beat flash at Club")
+			end
+		end
+	end
+end)
+
+test("room: at Club a scene's turn to and from BASELINE moves the lasers between ClubRig and RaveRig, the cones held", function()
+	local function scene(t: number): string
+		return if t >= 6 and t < 14 then ShowNames.SceneId.Orbit else ShowNames.SceneId.Baseline
+	end
+	local opts = { track = TRACK_CLUB, kit = withShow({ Families = ROOM_ON }), scene = scene }
+	local w = world(opts)
+	run(w, "ClubRig", rigSrc)
+	run(w, "RaveRig", raveSrc)
+	log = {}
+	local bus, on, dropped = ClubRave.bus, false, 0
+	play(w, 0, ROOM_FRAMES, false, function()
+		if bus.active then
+			on = true
+		elseif on then
+			dropped += 1
+		end
+	end)
+	local lines = log
+	log = nil
+	truthy(on, "the cones never on the bus")
+	truthy(dropped == 0, "the cones dropped " .. dropped .. " frames at a scene's turn")
+	truthy(asked(lines, CLIENT.Rave_OwnAll), "Rave_OwnAll never asked")
+	local rave, clubAfter = 0, 0
+	for _, line in lines do
+		local f, who, target = string.match(line, "^(%d+) (%S+) ([^=]+)=")
+		if target ~= nil and string.find(target, "%.Lasers%..-%.Beam%.Enabled$") then
+			local t = tonumber(f) * DT
+			if who == "RaveRig" and t >= 6 and t < 14 then
+				rave += 1
+			elseif who == "ClubRig" and t >= 15 then
+				clubAfter += 1
+			end
+		end
+	end
+	truthy(rave > 0, "RaveRig never drove the lasers in the scene")
+	truthy(clubAfter > 0, "ClubRig's fan never back after the scene")
+end)
+
+-- fake frames for the seam: unit k's odd rays lit (ray 1 the accent's role, the rest base) at the middle of the tilt,
+-- the even ones invalid, the frame's brightness FAKE_BRIGHT; every loop sample at FAKE_LEVEL, white
+local FAKE_BRIGHT, FAKE_LEVEL = 0.5, 0.5
+local function fakeFrames(h, c)
+	local lasers = {}
+	for k, l in c.lasers do
+		local rays = {}
+		for i = 1, #l.beams do
+			local lit = i % 2 == 1
+			table.insert(rays, {
+				x = 0,
+				y = 0.5,
+				intensity = if lit then 1 else 0,
+				role = if i == 1 then RoomNames.ColourRole.Accent else RoomNames.ColourRole.Base,
+				valid = lit,
+			})
+		end
+		table.insert(lasers, { projectorId = RoomLights.Id.Projector .. k, rays = rays, width = 1, brightness = FAKE_BRIGHT })
+	end
+	local counts = {}
+	for _, e in c.loop do
+		counts[e.ring] = (counts[e.ring] or 0) + 1
+	end
+	local arch = {}
+	for ring, n in counts do
+		table.insert(arch, { domainId = ring, levels = table.create(n, FAKE_LEVEL), accentShares = table.create(n, 0) })
+	end
+	return lasers, arch
+end
+
+test("room: frames fed through the seam reach RaveRigLasers' and RaveRigLoop's writes, white or the one accent", function()
+	for _, base in ROOM_LEVELS do
+		local lines, w = roomRun(base, ROOM_ON, ShowNames.SceneId.Orbit, fakeFrames)
+		local what = base.track .. (if base.event then ", Event" else "")
+		local white = "CS" .. tostring(RIG_ATTRS.White)
+		for _, unit in w.rig.Lasers:GetChildren() do
+			local beams = {}
+			for _, b in unit.Lens:GetChildren() do
+				if b.ClassName == "Beam" then
+					beams[data[b].props.Attachment1:GetAttribute("Index")] = b
+				end
+			end
+			for i, b in beams do
+				truthy(b.Enabled == (i % 2 == 1), what .. ": beam " .. i .. " lit as its ray")
+				if i % 2 == 1 then
+					-- the frame's brightness times the beams' values: the level's (Event's through a peak drop), Club's own
+					local ratio, ok = b.Brightness / FAKE_BRIGHT, false
+					for _, v in { Kit.ClubLife.Show.RoomClub, Kit.ClubLife.Rave.Levels.Rave, Kit.ClubLife.Rave.Levels.Event } do
+						ok = ok or math.abs(ratio - v.LaserBrightness) < 1e-9
+					end
+					truthy(ok, what .. ": beam " .. i .. " brightness off the frame's")
+				end
+			end
+			truthy(tostring(beams[3].Color) == white, what .. ": a base ray not white")
+			truthy(tostring(beams[1].Color) ~= white, what .. ": the accent ray white")
+		end
+		local dim = RIG_ATTRS.Dim
+		for _, model in { w.rig.Halo, w.rig.Corona } do
+			for _, g in model:GetDescendants() do
+				if g.Name == "Glow" then
+					local scale = if model == w.rig.Corona then RIG_ATTRS.CoronaGlow else 1
+					near(g.Transparency, dim * (1 - FAKE_LEVEL * scale), what .. ": a glow off its sample")
+				end
+			end
+		end
+		-- every laser colour written is white or the accent the room shows that frame, never two accents at once
+		local byFrame = {}
+		for _, line in lines do
+			local f, who, target, value = string.match(line, "^(%d+) (%S+) ([^=]+)=(.*)$")
+			if who == "RaveRig" and string.find(target, "%.Lasers%..-%.Beam%.Color$") then
+				byFrame[f] = byFrame[f] or {}
+				byFrame[f][value] = true
+			end
+		end
+		for f, values in byFrame do
+			local n = 0
+			for value in values do
+				if value ~= white then
+					n += 1
+				end
+			end
+			truthy(n <= 1, what .. ": two accents on the lasers in frame " .. f)
+		end
+		truthy(asked(lines, CLIENT.Rave_OwnAll), what .. ": Rave_OwnAll never asked")
 	end
 end)
 
