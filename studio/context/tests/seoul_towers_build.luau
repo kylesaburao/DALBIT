@@ -3,8 +3,8 @@
 -- with the real Kit, SeoulRowsRead and SeoulRows, against seoul_towers.py through its driver's data chunk.
 -- - Geometry: SeoulTowersFacade.Geometry's triangle and member give seoul_towers_rows.py's rows (centre, size,
 --   angles); mix gives seoul_towers.py's values.
--- - The real section: SeoulTowers.buildWith on the whole Towers section (its encoded rows, Facade, ShowLines and
---   ShowVenue) with SeoulRows.build. Per tower the facade parts (the chunk models' parts) equal FacadeCount, and each
+-- - The real section: SeoulTowers.tables on the whole Towers section (its encoded rows, Facade, ShowLines and
+--   ShowVenue) built by SeoulRows.build. Per tower the facade parts (the chunk models' parts) equal FacadeCount, and each
 --   family (by Meta component) the rule's count; no part is left out; every chunk is within detail.chunkCap; every
 --   facade part's size is in (0, 2048]; the Lit and Person parts carry exactly the CITY names, a person's bottom
 --   (Position.Y - Size.Y / 2, as CityLights reads it) is within keyStep of a panel's; no part takes a reserved name;
@@ -12,14 +12,15 @@
 --   own parts build as well, and the plan's tables are unchanged.
 -- - The fixture: a small tower with a clear band, on the section's second model: its count and families, and its clear
 --   glass (detail.clearFinish) as the rule counts it.
--- - Reading and merging: a bad section errors naming SeoulTowers; show lines with no names warn and build untagged.
+-- - Reading and merging: a bad section errors naming SeoulTowers; with no kit.VenueNames the lines warn and build
+--   unmarked, their show data still set. SeoulTowers.build itself builds the fixture.
 -- Run from the repo root:
 --     python3 studio/context/tests/seoul_towers_build.py
--- (the driver bundles Kit, SeoulParts, SeoulRowsRead, SeoulRows, SeoulTowersFacade, SeoulTowers and its data chunk
--- with this test). Prints PASS or FAIL per check, then "ALL PASS" or the failures; errors on a failure.
-local kitSrc, partsSrc, readSrc, rowsSrc, facadeSrc, towersSrc, dataSrc = ...
+-- (the driver bundles Kit, SeoulParts, SeoulRowsRead, SeoulRows, SeoulShow, SeoulTowersFacade, SeoulTowers and its data
+-- chunk with this test). Prints PASS or FAIL per check, then "ALL PASS" or the failures; errors on a failure.
+local kitSrc, partsSrc, readSrc, rowsSrc, showSrc, facadeSrc, towersSrc, dataSrc = ...
 assert(
-	kitSrc and partsSrc and readSrc and rowsSrc and facadeSrc and towersSrc and dataSrc,
+	kitSrc and partsSrc and readSrc and rowsSrc and showSrc and facadeSrc and towersSrc and dataSrc,
 	"run through studio/context/tests/seoul_towers_build.py (see the header)"
 )
 local Mock = require("./seoul_mock")
@@ -44,15 +45,22 @@ local SeoulRows = Mock.load(rowsSrc, "SeoulRows", {
 	SeoulRowsRead = SeoulRowsRead,
 	SeoulPlan = SeoulPlan,
 })
+local SeoulShow = Mock.load(showSrc, "SeoulShow", {
+	SeoulNames = SeoulNames,
+	SeoulParts = SeoulParts,
+	SeoulRowsRead = SeoulRowsRead,
+})
 local Facade = Mock.load(facadeSrc, "SeoulTowersFacade", { SeoulNames = SeoulNames })
 local Towers = Mock.load(towersSrc, "SeoulTowers", {
 	SeoulNames = SeoulNames,
 	SeoulParts = SeoulParts,
 	SeoulRows = SeoulRows,
+	SeoulShow = SeoulShow,
 	SeoulTowersFacade = Facade,
 })
 local data = (assert(loadstring(dataSrc)) :: () -> any)()
 local kit = Mock.seoulKit(kitSrc)
+kit.VenueNames = VenueNames -- as SeoulBuild.deps injects it
 local section = data.section
 local detail = section[Towers.Names.Facade].detail
 local A = SeoulNames.Attr
@@ -176,23 +184,17 @@ for key, want in data.counts do
 end
 
 -- ---------------------------------------------------------------------------------------------------- the real build
-local function build(sec: any, show: any): (any, any, any)
+-- the section built as SeoulTowers.build builds it, with the set it hands SeoulRows
+local function build(sec: any, k: any): (any, any, any)
 	local plan = { Root = SeoulPlan.Root, Towers = sec }
 	local model = Mock.new("Model")
-	local got: any, counts: any = nil, nil
-	Towers.buildWith(model, plan, kit, {
-		rows = function(m, t, p, k)
-			got = t
-			counts = SeoulRows.build(m, t, p, k)
-		end,
-		show = show,
-	})
-	return model, got, counts
+	local got = Towers.tables(plan, k)
+	return model, got, SeoulRows.build(model, got, plan, k)
 end
 
 local ownParts = #section.Parts
 Mock.clearWarnings()
-local model, tables, counts = build(section, VenueNames)
+local model, tables, counts = build(section, kit)
 local facadeTotal = 0
 for _, n in data.counts do
 	facadeTotal += n
@@ -293,14 +295,34 @@ check(#fixRows.parts == fixture.count, `fixture: {#fixRows.parts} facade parts, 
 local fixOk, fixText = familiesMatch(fixTally[fixture.tower.key], fixture.families)
 check(fixOk, `fixture families: {fixText}`)
 check(clear == fixture.clearGlass and clear > 0, `fixture: {clear} clear glass parts, the rule's {fixture.clearGlass}`)
-local _, fixTables, fixCounts = build(fixed, VenueNames)
+local fixModel = Mock.new("Model")
+Towers.build(fixModel, { Root = SeoulPlan.Root, Towers = fixed }, kit)
+local built = 0
+for _, c in fixModel:GetDescendants() do
+	if c:IsA("BasePart") then
+		built += 1
+	end
+end
+check(built == ownParts + fixture.count, `fixture through SeoulTowers.build: {built} parts`)
+local _, fixTables, fixCounts = build(fixed, kit)
 check(fixCounts.parts == ownParts + fixture.count, `fixture build: {fixCounts.parts} parts`)
 check(fixTables.Strings ~= section.Strings, "the merge copies Strings")
 
 -- ---------------------------------------------------------------------------------------------------- reading
 Mock.clearWarnings()
-local _, untagged = build(fixed, nil)
-check(#Mock.warnings == 1 and #(untagged.PartTags or {}) == #(section.PartTags or {}), "no VenueNames: one warning")
+local bare = table.clone(kit)
+bare.VenueNames = nil
+local unmarkedModel, unmarked = build(fixed, bare)
+local withData = 0
+for _, c in unmarkedModel:GetDescendants() do
+	if c:IsA("BasePart") and c:GetAttribute(A.ShowDomain) ~= nil and not c:HasTag(VenueNames.Tag.Fixture) then
+		withData += 1
+	end
+end
+check(
+	#Mock.warnings == 1 and #(unmarked.PartTags or {}) == #(section.PartTags or {}) and withData == #lines,
+	`no kit.VenueNames: one warning, the lines unmarked, their show data set ({withData})`
+)
 check(not pcall(Towers.read, 5), "a section that isn't a table errors")
 local orphan = table.clone(fixture.tower)
 orphan.model = #section.Models + 1
