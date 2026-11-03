@@ -7148,6 +7148,22 @@ do
 	assert(H.PeakHold >= 1, "Kit.ClubLife.Rave.Halo.PeakHold: a peak's flash shorter than a drop's")
 	assert(H.StrobeOn > 0 and H.StrobeOn < 1, "Kit.ClubLife.Rave.Halo.StrobeOn: not a share of a beat")
 end
+-- The show core's manifest of ECLIPSE's moving heads (brief 41 item 11; studio/club/client/EclipseManifest.luau builds
+-- it from Plan and Kit.Detail, and the show adapter reads these). No Build constructor reads them.
+Kit.ClubLife.Show = table.freeze({
+	-- the contract's venue schema version (the archive's schemas/venue.schema.json) and this venue's manifest revision,
+	-- one more on each edit of the rig a manifest describes
+	SchemaVersion = 1,
+	Revision = 1,
+	-- metres in one stud: the project's scale (studio/context/context_plan.py M_PER_STUD, from an R15 avatar's height)
+	MetersPerStud = 0.3,
+	-- the pan range each way, in half turns: ClubRig's pan wraps with no stop, and a range wider than one turn each
+	-- way keeps the core's inverse aim on a continuous branch as a target circles a head
+	PanHalfTurns = 3,
+	-- studs along the beam at which the adapter places a world aim point: the heads' Range, so ClubRig's HeadRange
+	-- floor approach never moves it
+	Throw = Kit.Light.ClubHead.Range,
+})
 
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
 -- lobbies' doors, one dispatch per bank (studio/lifts/Dispatch.luau), run by ServerScriptService.DalbitLifts (Lifts,
