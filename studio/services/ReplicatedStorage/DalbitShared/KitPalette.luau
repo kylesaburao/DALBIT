@@ -43,7 +43,7 @@ local Palette: { [string]: Swatch } = {
 	SojuGlass = { M.Glass, rgb(90, 150, 100), Transparency = 0.3 }, -- green soju bottles
 	BrownGlass = { M.Glass, rgb(110, 70, 40), Transparency = 0.3 }, -- brown beer bottles
 	Oxblood = { M.Fabric, rgb(92, 32, 34) }, -- unused since UMBRA went teal and gold (U4)
-	LedWhite = { M.Neon, rgb(222, 228, 236) }, -- ECLIPSE only: cool-white LED strips (F14, F16)
+	LedWhite = { M.Neon, rgb(222, 228, 236) }, -- ECLIPSE and the stadium only: cool-white LED strips (F14, F16; brief 42)
 	PolishedBlack = { M.Marble, rgb(24, 24, 26), Reflectance = 0.25 }, -- ECLIPSE dance pit: polished black stone (F15)
 	TealVelvet = { M.Fabric, rgb(24, 78, 82) }, -- UMBRA seating (U4, U6)
 	RoyalVelvet = { M.Fabric, rgb(30, 44, 112) }, -- UMBRA's second velvet: half its lounge clusters (5c3-27)
