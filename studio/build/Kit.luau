@@ -7286,6 +7286,9 @@ Kit.ClubLife.Client.ShowBeatShake = Kit.ClubLife.ShowBeat.Shake
 Kit.ClubLife.Client.ShowBeatDjs = Kit.ClubLife.ShowBeat.Djs
 Kit.ClubLife.Client.ShowBeatDancers = Kit.ClubLife.ShowBeat.Dancers
 Kit.ClubLife.Client.ShowBeatNpcs = Kit.ClubLife.ShowBeat.Npcs
+-- the semantic params for the clients' sources (ClubBeatPlace)
+Kit.ClubLife.Client.ShowBeatEnergyStep = Kit.ClubLife.ShowBeat.EnergyStep
+Kit.ClubLife.Client.ShowBeatMaxLate = Kit.ClubLife.ShowBeat.MaxLate
 
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
 -- lobbies' doors, one dispatch per bank (studio/lifts/Dispatch.luau), run by ServerScriptService.DalbitLifts (Lifts,

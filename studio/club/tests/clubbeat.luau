@@ -10,6 +10,7 @@
 local ClubBeat = require("../client/ClubBeat")
 local BeatMap = require("../client/Show/BeatMap")
 local TrackData = require("../client/Show/TrackData")
+local RoomTypes = require("../client/Show/RoomTypes")
 
 type Track = ClubBeat.Track
 type Cue = ClubBeat.Cue
@@ -66,7 +67,9 @@ local function cueMap(key: string): string
 end
 
 local cuesAsked: { [string]: number } = {}
+local VENUE, OTHER_VENUE = "VenueA", "VenueB" -- the tests' venue names
 local source = ClubBeat.new({
+	venue = VENUE,
 	tracks = TrackData,
 	tempo = { [FIRST] = FIRST_TEMPO },
 	beatsPerBar = BAR,
@@ -146,6 +149,20 @@ local function peakIds(track: Track): { [string]: boolean }
 	return ids
 end
 
+-- the time of a track's n-th peak event
+local function peakTime(track: Track, n: number): number
+	local i = 0
+	for _, e in track.stream.events do
+		if ClubBeat.isPeak(e) then
+			i += 1
+			if i == n then
+				return e.time
+			end
+		end
+	end
+	error("no peak " .. n)
+end
+
 -- steps a follower from `from` to `to` seconds, the server time keeping pace; counts each event id fired
 local function run(
 	follower: ClubBeat.Follower,
@@ -166,7 +183,7 @@ local function run(
 	return now
 end
 
-test("forward steps fire each peak once; the first step fires nothing", function()
+test("forward steps fire each peak once; a first step joined in fires nothing", function()
 	local track = trackOf(FIRST)
 	local ids = peakIds(track)
 	local count = 0
@@ -182,23 +199,10 @@ test("forward steps fire each peak once; the first step fires nothing", function
 		check(seen[id] == 1, id .. " fired " .. tostring(seen[id]) .. " times")
 	end
 	local fresh = ClubBeat.follow()
-	local events = fresh:step(track, track.stream.events[1].time, 0, false, JUMP)
-	check(#events == 0, "a first step fired " .. #events)
+	local drop = peakTime(track, 1)
+	local events = fresh:step(track, drop + 2 * STEP, 0, false, JUMP)
+	check(#events == 0, "a first step joined after a drop fired " .. #events)
 end)
-
--- the time of a track's n-th peak event
-local function peakTime(track: Track, n: number): number
-	local i = 0
-	for _, e in track.stream.events do
-		if ClubBeat.isPeak(e) then
-			i += 1
-			if i == n then
-				return e.time
-			end
-		end
-	end
-	error("no peak " .. n)
-end
 
 test("a seek over a peak fires nothing and replays nothing", function()
 	local track = trackOf(FIRST)
@@ -248,12 +252,101 @@ test("a pause fires nothing", function()
 	check(#follower:step(track, drop + 0.01, now + 21, true, JUMP) == 0, "a paused step past the drop fired")
 end)
 
+test("a start within the seek jump fires the events in [0, seconds]; paused or further in, nothing", function()
+	local early = STEP / 2 -- a drop just after the start, inside the first step
+	local function startSource(): ClubBeat.Source
+		return ClubBeat.new({
+			venue = VENUE,
+			tracks = TrackData,
+			tempo = {},
+			beatsPerBar = BAR,
+			params = PARAMS,
+			cuesOf = function(): { Cue }?
+				return (ClubBeat.parseCues(string.format("%.2f drop", early)))
+			end,
+		})
+	end
+	local track = (startSource():track(FIRST)) :: Track
+	local function firesDrop(events: { RoomTypes.SemanticEvent }): boolean
+		for _, e in events do
+			if ClubBeat.isPeak(e) then
+				return true
+			end
+		end
+		return false
+	end
+	check(firesDrop(ClubBeat.follow():step(track, STEP, 0, false, JUMP)), "a start did not fire its drop")
+	check(not firesDrop(ClubBeat.follow():step(track, STEP, 0, true, JUMP)), "a paused start fired")
+	check(not firesDrop(ClubBeat.follow():step(track, JUMP + STEP, 0, false, JUMP)), "a join past the jump fired")
+	-- a track change onto the start fires too; a seek back near the start is a restart and fires again
+	local follower = ClubBeat.follow()
+	follower:step(trackOf(SECOND), 30, 0, false, JUMP)
+	check(firesDrop(follower:step(track, STEP, STEP, false, JUMP)), "a change onto the start did not fire")
+	follower:step(track, 30, 30, false, JUMP)
+	check(firesDrop(follower:step(track, STEP, 30 + STEP, false, JUMP)), "a restart did not fire")
+end)
+
 test("a key with no TrackData, or none, gives nil and a reason", function()
 	local track, reason = source:track(MISSING)
 	check(track == nil and reason == ClubBeat.Reason.NoData, "missing key: " .. tostring(reason))
 	local none, why = source:track(nil)
 	check(none == nil and why == ClubBeat.Reason.NoKey, "nil key: " .. tostring(why))
 	check(cuesAsked[MISSING] == nil, "cues read for a missing key")
+end)
+
+-- the count of a track's peak events
+local function peakCount(track: Track): number
+	local n = 0
+	for _ in peakIds(track) do
+		n += 1
+	end
+	return n
+end
+
+test("two venues' sources share nothing", function()
+	local mine = trackOf(FIRST)
+	local before = peakCount(mine)
+	local other = ClubBeat.new({
+		venue = OTHER_VENUE,
+		tracks = { [SECOND] = TrackData[SECOND], [FIRST] = TrackData[FIRST] },
+		tempo = {},
+		beatsPerBar = BAR,
+		params = PARAMS,
+		cuesOf = function(): { Cue }?
+			return nil
+		end,
+	})
+	local only = ClubBeat.new({
+		venue = OTHER_VENUE,
+		tracks = { [SECOND] = TrackData[SECOND] },
+		tempo = {},
+		beatsPerBar = BAR,
+		params = PARAMS,
+		cuesOf = function(): { Cue }?
+			return nil
+		end,
+	})
+	check(source.venue == VENUE and other.venue == OTHER_VENUE, "the venues")
+	local theirs = (other:track(FIRST)) :: Track
+	check(theirs ~= nil and theirs ~= mine, "the other venue's track is not its own")
+	check(peakCount(theirs) == 0 and peakCount(mine) == before, "one venue's cues reached the other")
+	check(
+		theirs.bpm == BeatMap.meanBpm(TrackData[FIRST]) and mine.bpm == FIRST_TEMPO,
+		"one venue's tempo reached the other"
+	)
+	local missing, reason = only:track(FIRST)
+	check(missing == nil and reason == ClubBeat.Reason.NoData, "a venue without the track built it")
+	check(trackOf(FIRST) == mine, "building another venue's track changed this one's")
+	-- stepping one venue's follower leaves another's results as they were
+	local a, b = ClubBeat.follow(), ClubBeat.follow()
+	local seenA: { [string]: number } = {}
+	local seenB: { [string]: number } = {}
+	local times = mine.clock.map.times
+	run(a, mine, times[1], times[#times], 0, seenA)
+	run(b, theirs, times[1], times[#times], 0, seenB)
+	for id in peakIds(mine) do
+		check(seenA[id] == 1 and seenB[id] == nil, id .. ": the followers crossed")
+	end
 end)
 
 test("the event kinds and the cue parse", function()

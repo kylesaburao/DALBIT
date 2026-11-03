@@ -5,9 +5,12 @@
 -- module, on the server and on every client. Pure Luau: no Roblox API, no Kit, every value passed in through Deps.
 --
 --   ClubBeat.new(deps: Deps) -> Source
---       a source over the tracks' analyses. Deps: tracks (Show/TrackData), tempo (Kit.ClubLife.Tempo), beatsPerBar
---       (Kit.ClubLife.BarBeats), params (Show/RoomTypes.SemanticParams from Kit.ClubLife.ShowBeat; accent nil: no
---       accent events) and cuesOf (a track's cues, ClubBeat.parseCues of its published CueMap_<key>; nil: no peaks)
+--       one venue's source over its tracks' analyses; nothing here assumes a venue, and two sources share nothing (all
+--       state lives in the Source and Follower objects; the module holds only frozen constants). Deps: venue (its name,
+--       source.venue, for the caller's warnings), tracks (Show/TrackData), tempo (ECLIPSE: Kit.ClubLife.Tempo), beatsPerBar
+--       (Kit.ClubLife.BarBeats), params (Show/RoomTypes.SemanticParams, ECLIPSE's from Kit.ClubLife.ShowBeat; accent
+--       nil: no accent events) and cuesOf (a track's cues, ECLIPSE's ClubBeat.parseCues of its published
+--       CueMap_<key>; nil: no peaks)
 --   source:track(key: string?) -> (Track?, string?)
 --       the key's Track, built once and kept (a failure is kept too, so it is built once): nil plus a reason
 --       (ClubBeat.Reason) when the key is nil, has no TrackData, has no tempo (none in Kit and BeatMap.meanBpm nil),
@@ -25,19 +28,20 @@
 --   ClubBeat.follow() -> Follower               a seek-safe event follower over the current track
 --   follower:step(track: Track?, seconds: number, now: number, paused: boolean, seekJump: number) -> { SemanticEvent }
 --       the events crossed since the last step (Show/EventCursor, each at most once and only while no later than its
---       maxLate). A first step, a new track (another key, or the same key back by more than seekJump: a restart), a
---       seek (seconds more than seekJump off where the last step and the server time since put it; paused, off the
---       last seconds) or a nil track resets the follower and returns nothing, so nothing replays. Paused, nothing
---       fires. A step with nothing returns one shared frozen empty list; treat every result as read-only
+--       maxLate). A first step or a new track (another key, or the same key back by more than seekJump: a restart)
+--       within seekJump of the track's start fires the events in [0, seconds], as CueClock fires a start's cues;
+--       joined further in, a seek (seconds more than seekJump off where the last step and the server time since put
+--       it; paused, off the last seconds) or a nil track resets the follower and returns nothing, so nothing replays.
+--       Paused, nothing fires. A step with nothing returns one shared frozen empty list; treat every result as
+--       read-only
 --   ClubBeat.isPeak(e)   a peak event (a drop cue);   ClubBeat.isMajor(e)   a peak whose cue is flagged peak;
 --   ClubBeat.isDrop(e)   a section event whose label is a drop
 --   ClubBeat.parseCues(map: string?) -> ({ Cue }, { string })
 --       a published cue map's cues as Semantic reads them (ClubCues.parse's, typed by Show/ShowNames.CueKind), and the
 --       entries ClubCues.parse could not read
 --   ClubBeat.Reason      the reasons track returns
--- The follower's seek rule is CueClock.step's (ServerScriptService.DalbitClub.CueClock, which a client can't require),
--- with one difference: a changed track's start never fires, since a semantic event at song time 0 is state, read
--- through ClubBeat.state.
+-- The follower's seek and start rules are CueClock.step's (ServerScriptService.DalbitClub.CueClock, which a client
+-- can't require).
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubBeat. Mirror of studio/club/client/ClubBeat.luau in the project
 -- folder. Tested by studio/club/tests/clubbeat.luau.
 local Beat = require("./Show/Beat")
@@ -71,6 +75,7 @@ export type Track = {
 }
 
 export type Deps = {
+	venue: string,
 	tracks: { [string]: ShowTypes.TrackAnalysis },
 	tempo: { [string]: number },
 	beatsPerBar: number,
@@ -79,6 +84,7 @@ export type Deps = {
 }
 
 export type Source = {
+	venue: string,
 	track: (self: Source, key: string?) -> (Track?, string?),
 }
 
@@ -176,7 +182,7 @@ end
 function ClubBeat.new(deps: Deps): Source
 	local built: { [string]: Track } = {}
 	local failed: { [string]: string } = {}
-	local source = {}
+	local source = { venue = deps.venue }
 	function source.track(_: Source, key: string?): (Track?, string?)
 		if key == nil then
 			return nil, REASON.NoKey
@@ -261,13 +267,19 @@ function ClubBeat.follow(): Follower
 		end
 		local last, lastAt = lastSeconds, lastNow
 		if track ~= current or cursor == nil or last == nil or lastAt == nil or seconds < last - seekJump then
-			restart(track, seconds, now)
-			return NONE
-		end
-		local expected = if paused then last else last + (now - lastAt)
-		if math.abs(seconds - expected) > seekJump then
-			restart(track, seconds, now)
-			return NONE
+			-- a start: within seekJump of the track's start (and playing), the window opens just before 0, so a cue in
+			-- [0, seconds] fires; joined further in, or paused, nothing fires
+			if paused or seconds > seekJump then
+				restart(track, seconds, now)
+				return NONE
+			end
+			restart(track, -seekJump, now)
+		else
+			local expected = if paused then last else last + (now - lastAt)
+			if math.abs(seconds - expected) > seekJump then
+				restart(track, seconds, now)
+				return NONE
+			end
 		end
 		lastNow = now
 		if paused then

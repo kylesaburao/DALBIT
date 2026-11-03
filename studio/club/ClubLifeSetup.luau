@@ -25,7 +25,7 @@
 --       -- seats and spots freed, its connections disconnected, the thrown sticks taken down (ClubThrow.stop)
 --   ClubLifeSetup.findBuilding()      -- waits for Workspace.Dalbit.Building.Lower.Eclipse; S.dalbit
 --   ClubLifeSetup.startDance()        -- S.clubDance (ClubDance.start: the moves, crowd moments, pairs and glowsticks;
---       -- it hears the drop signal)
+--       -- it hears the drop signal; its shared beat ClubLifeDeps.beatSource)
 --   ClubLifeSetup.listenDrops()       -- the DJs' drop moves on the drop signal (ClubLifeMusic.onDrop) and the pit's
 --       -- glowstick throws on a peak (ClubLifeDancer.throwOnDrop)
 -- Mirror of studio/club/ClubLifeSetup.luau in the project folder.
@@ -219,6 +219,7 @@ function ClubLifeSetup.startDance()
 		dalbit = S.dalbit,
 		rng = S.rng,
 		owner = S.script,
+		beatSource = D.beatSource,
 	})
 end
 
