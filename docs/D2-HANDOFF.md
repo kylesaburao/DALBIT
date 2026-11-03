@@ -17,7 +17,7 @@ TestPlace5 at 81f6bd4a, TestPlace6 at b1a3e0fb, TestPlace7 at c335db96.
 | Place | placeId | Rojo | Checkout (detached at) | Builder | Built there |
 |---|---|---|---|---|---|
 | TestPlace2 | 72231162201649 | 34873 | ../k-bbq-roblox-testplace2 (b3-42-tp2 0245cedc = s5 06bf26d2 + b3-42-below; HttpEnabled false, no exception) | s5 | Below built (61,353 Seoul parts, no towers); b3's below-street lift Play running, s5 writes held |
-| TestPlace4 | 132261704591630 | 34876 | ../k-bbq-roblox-testplace4 (seoul-s3-tp4 e2406753) | s3 | production trials; the ladder and well-guard re-trial |
+| TestPlace4 | 132261704591630 | 34876 | ../k-bbq-roblox-testplace4 (seoul-s3-tp4 32861523) | s3 | production trials; ladders PASS at e2406753; answer 108 well-guard re-trial |
 | TestPlace8 | 101926913549033 | 34880 | ../k-bbq-roblox-testplace8 (main cabe4e5c; testplace.project.json) | s4 | nothing yet; towers v2 lobbies, terraces and sky floors |
 | TestPlace3 | 115358272845375 | 34875 | ../k-bbq-roblox-testplace3 (s4-v2t2 ffcb5ace, v2 shells and 12 lines) | s4 | towers v2 trial 1 built (46,619 parts, captures in s4's worktree), trial 2 building; towers v2 trials (the user: "Use the new testplace handed to you for expediting tower v2") |
 | TestPlace5 | 87187194299516 | 34877 | ../k-bbq-roblox-testplace5 (seoul-s1 81f6bd4a) | s1 | district rebuilt (boulevard, Hanmadang-gil, plate cut), Site, Stadium, Production: 204,468 parts; build 4 adds the towers |
