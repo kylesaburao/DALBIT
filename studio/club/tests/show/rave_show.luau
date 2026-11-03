@@ -1,0 +1,259 @@
+--!strict
+-- Offline tests for ECLIPSE's heads through the show core (studio/club/client/RaveShow.luau) on the real Plan, Kit and
+-- Show/TrackData, filling a plain table shaped as RaveBus: on every logged track, at sampled song times, every head
+-- gets a finite world aim within Kit.ClubLife.Show.Throw of its fixture's position, its level equal to the BASELINE
+-- source's (the reader's) and its white the reader's, blend 1, accel nil and speed the largest share any intent asks
+-- for; a head the reader doesn't know is left alone; a track not yet warmed, a refused track (no tempo) and an interim
+-- track whose length isn't known each return a reason and leave the bus untouched; a fixture key that names no head
+-- fails new with one warning. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/club/tests/show/rave_show.luau kit studio/npc/tests/kit.luau
+-- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
+-- Kit behind those stubs and gives back studio/build/Plan.luau. It prints one line per test and ends with the totals;
+-- it exits with an error when a test fails.
+local RaveShow = require("../../client/RaveShow")
+local EclipseShow = require("../../client/EclipseShow")
+local EclipseManifest = require("../../client/EclipseManifest")
+local Names = require("../../client/EclipseShowNames")
+local ShowTypes = require("../../client/Show/ShowTypes")
+local ShowNames = require("../../client/Show/ShowNames")
+local TrackData = require("../../client/Show/TrackData")
+local kitSrc, stubsHostSrc = ...
+local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
+
+type Vec3 = ShowTypes.Vec3
+type Bus = RaveShow.Target<Vec3>
+type TrackAnalysis = ShowTypes.TrackAnalysis
+
+-- song times sampled on each track: its start, inside and near its end
+local SAMPLES = { 0, 0.5, 7.25, 16.05, 33.3, 61, 119.9 }
+-- how far past Throw a world aim may sit (rounding)
+local TOL = 1e-6
+-- a key on neither list, with no tempo and no cue map
+local NO_TEMPO_KEY = "RaveShowTestNoTempo"
+-- the bus's values before a fill, to see a failed fill leaves them
+local BEFORE_LEVEL = 0.37
+local BEFORE_SPEED = 0.5
+local BEFORE_BLEND = 0.25
+
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(function(): unknown
+		fn()
+		return nil
+	end)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(a: unknown, b: unknown, what: string)
+	if a ~= b then
+		error(string.format("%s: expected %s, got %s", what, tostring(b), tostring(a)), 2)
+	end
+end
+
+local function finite(x: number): boolean
+	return x == x and x ~= math.huge and x ~= -math.huge
+end
+
+local manifest = EclipseManifest.build(Plan, Kit)
+local SHOW = Kit.ClubLife.Show
+local comfort: ShowTypes.ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = false }
+
+-- each fixture's head number, from its bindingKey
+local headOf: { number } = {}
+for i, f in manifest.fixtures do
+	local n = tonumber(string.sub(f.bindingKey, #Names.HeadPrefix + 1))
+	assert(n ~= nil, f.bindingKey .. ": no head number")
+	headOf[i] = n
+end
+
+-- the logged tracks, sorted
+local keys: { string } = {}
+for key in TrackData do
+	table.insert(keys, key)
+end
+table.sort(keys)
+assert(#keys > 0, "Show/TrackData holds no track")
+
+local function newBus(): Bus
+	return { heads = {}, aim = {}, headWhite = {} }
+end
+
+-- the bus as RaveRig leaves it before a fill: every head's level and white (white on even heads), a speed and a blend
+local function prefilled(): Bus
+	local bus = newBus()
+	for i, n in headOf do
+		bus.heads[n] = BEFORE_LEVEL * i / #headOf
+		bus.headWhite[n] = n % 2 == 0
+	end
+	bus.speed, bus.blend = BEFORE_SPEED, BEFORE_BLEND
+	return bus
+end
+
+local function point(x: number, y: number, z: number): Vec3
+	return { x = x, y = y, z = z }
+end
+
+-- a RaveShow reading the bus's levels (as RaveRig's reader does), its warnings collected
+local function showOf(bus: Bus, analyses: { [string]: TrackAnalysis }?): (RaveShow.RaveShow<Vec3>, { string })
+	local warnings: { string } = {}
+	local made = RaveShow.new({
+		manifest = manifest,
+		kit = Kit,
+		tracks = if analyses ~= nil then analyses else TrackData,
+		levels = function(n: number): (number?, boolean)
+			return bus.heads[n], bus.headWhite[n] == true
+		end,
+		point = point,
+		warn = function(message: string)
+			table.insert(warnings, message)
+		end,
+	})
+	assert(made.ok, "RaveShow.new failed")
+	return made.value, warnings
+end
+
+-- a copy of the bus's fields, to compare
+local function snapshot(bus: Bus): string
+	local parts: { string } = {}
+	for _, n in headOf do
+		local a = bus.aim[n]
+		table.insert(
+			parts,
+			string.format(
+				"%d %s %s %s",
+				n,
+				tostring(bus.heads[n]),
+				tostring(bus.headWhite[n]),
+				if a ~= nil then string.format("%g,%g,%g", a.x, a.y, a.z) else "-"
+			)
+		)
+	end
+	table.insert(parts, string.format("%s %s %s", tostring(bus.speed), tostring(bus.accel), tostring(bus.blend)))
+	return table.concat(parts, ";")
+end
+
+test("fill: every head aimed within Throw, levels and white the reader's, blend 1, accel nil, speed the max", function()
+	for _, key in keys do
+		local bus = prefilled()
+		local show = showOf(bus)
+		assert(show.warm(key), key .. ": warm failed")
+		-- the same intents from an adapter with the reader's light, to read the speeds the fill folds into one
+		local light: ShowTypes.BaselineLight = { intensity = 0 }
+		local made = EclipseShow.new({
+			manifest = manifest,
+			kit = Kit,
+			tracks = TrackData,
+			baselineSource = function(id: string, _t: number, _b: number): ShowTypes.BaselineLight
+				for i, f in manifest.fixtures do
+					if f.id == id then
+						light.intensity = bus.heads[headOf[i]]
+					end
+				end
+				return light
+			end,
+			warn = function(_message: string) end,
+		})
+		assert(made.ok, "EclipseShow.new failed")
+		for _, t in SAMPLES do
+			local levels: { [number]: number } = table.clone(bus.heads)
+			local whites: { [number]: boolean } = table.clone(bus.headWhite)
+			local out, count = made.value:step(key, t, nil, comfort)
+			local reason = show.fill(bus, key, t, nil, comfort)
+			eq(reason, nil, key .. " at " .. t .. ": reason")
+			eq(count, #manifest.fixtures, key .. ": intents")
+			local fastest: number? = nil
+			for i, f in manifest.fixtures do
+				local n = headOf[i]
+				local what = key .. " at " .. t .. ", " .. f.bindingKey
+				local a = bus.aim[n]
+				assert(a ~= nil, what .. ": no aim")
+				assert(finite(a.x) and finite(a.y) and finite(a.z), what .. ": aim not finite")
+				local d = math.sqrt((a.x - f.position.x) ^ 2 + (a.y - f.position.y) ^ 2 + (a.z - f.position.z) ^ 2)
+				assert(d <= SHOW.Throw + TOL, what .. ": aim " .. d .. " from the head, past Throw")
+				eq(bus.heads[n], levels[n], what .. ": level")
+				eq(bus.headWhite[n], whites[n], what .. ": white")
+				local share = out[i].speed
+				if share ~= nil and (fastest == nil or share > fastest) then
+					fastest = share
+				end
+			end
+			eq(bus.speed, fastest, key .. " at " .. t .. ": speed")
+			eq(bus.blend, 1, key .. ": blend")
+			eq(bus.accel, nil, key .. ": accel")
+		end
+	end
+end)
+
+test("fill: a head the reader doesn't know is left alone", function()
+	local bus = prefilled()
+	local gone = headOf[1]
+	bus.heads[gone], bus.headWhite[gone] = nil, nil
+	local show = showOf(bus)
+	assert(show.warm(keys[1]), "warm failed")
+	eq(show.fill(bus, keys[1], SAMPLES[3], nil, comfort), nil, "reason")
+	eq(bus.aim[gone], nil, "an unknown head aimed")
+	eq(bus.heads[gone], nil, "an unknown head lit")
+	assert(bus.aim[headOf[2]] ~= nil, "a known head not aimed")
+end)
+
+test("fill: a failing step leaves the bus untouched and returns a reason", function()
+	-- a logged track not yet warmed: no compile in a frame
+	local bus = prefilled()
+	local show, warnings = showOf(bus)
+	local before = snapshot(bus)
+	eq(show.fill(bus, keys[1], SAMPLES[3], nil, comfort), ShowNames.Reason.Unknown, "unwarmed: reason")
+	eq(snapshot(bus), before, "unwarmed: the bus")
+	-- a track with no tempo: refused, warned once
+	local refused = show.fill(bus, NO_TEMPO_KEY, SAMPLES[3], SHOW.Throw, comfort)
+	assert(refused ~= nil, "no tempo: no reason")
+	eq(snapshot(bus), before, "no tempo: the bus")
+	eq(#warnings, 1, "no tempo: warnings")
+	-- an interim track (a logged one's analysis left out) before its length is known
+	local analyses = table.clone(TrackData)
+	analyses[keys[1]] = nil
+	local interim = showOf(bus, analyses)
+	eq(interim.fill(bus, keys[1], SAMPLES[3], nil, comfort), ShowNames.Reason.Unknown, "no length: reason")
+	eq(snapshot(bus), before, "no length: the bus")
+end)
+
+test("new: a fixture key that names no head fails with one warning", function()
+	local fixtures = table.clone(manifest.fixtures)
+	local broken = table.clone(fixtures[1])
+	broken.bindingKey = Names.Venue
+	fixtures[1] = broken
+	local warnings: { string } = {}
+	local made = RaveShow.new({
+		manifest = {
+			schemaVersion = manifest.schemaVersion,
+			venueId = manifest.venueId,
+			revision = manifest.revision,
+			units = manifest.units,
+			fixtures = fixtures,
+			zones = manifest.zones,
+		},
+		kit = Kit,
+		tracks = TrackData,
+		levels = function(_n: number): (number?, boolean)
+			return nil, false
+		end,
+		point = point,
+		warn = function(message: string)
+			table.insert(warnings, message)
+		end,
+	})
+	assert(not made.ok, "new took a key with no head number")
+	eq(made.reason, ShowNames.Reason.InvalidInput, "reason")
+	eq(#warnings, 1, "warnings")
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("rave_show: " .. table.concat(failed, ", "))
+end

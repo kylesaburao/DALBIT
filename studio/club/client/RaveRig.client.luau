@@ -44,6 +44,14 @@
 -- lit as its brightest lit beam (Transparency Dim * (1 - its step)) and at Dim while none is, in the accent while any
 -- lit beam takes it (with none lit, while any of its beams does), else white, so even a dim lens never shows an old
 -- accent beside the room's.
+-- The heads through the show core (brief 41 item 13): with Kit.ClubLife.Show.Heads on (read once at start), the heads'
+-- aims, levels and speed share on the bus come from the show core's BASELINE (RaveShow.fill, its light the levels and
+-- white this script puts on the bus first) in place of this script's own head aim; the pars, the shaft, the cone
+-- opening, the lasers, the halo, the flashes, the DJ front light, the levels and the handshake stay this script's. A
+-- special moment and its ease stay this script's as below (its aim, speed, acceleration and blend); the core's intents
+-- resume once the ease ends. A frame the core gives a reason for keeps this script's own cone maths, warned once per
+-- reason and track. At start it compiles every Show/TrackData track's show, one a frame, off its frame handler. Off,
+-- the heads run today's code.
 -- Values: the rave's from ReplicatedStorage.ClubLife (Kit.ClubLife.Rave), the rig's from ClubRig's own build
 -- attributes. Names: RaveNames' (through ClubRave), the music player's SoundNames', the rest RaveRigNames'. A rig part
 -- it can't read (a laser with no lens, a head with no pivot, a wash with no haze) is left out with one warning.
@@ -60,6 +68,9 @@ local RigCache = require("./RigCache")
 local ClubFixtures = require("./ClubFixtures")
 local LightsNames = require("./ClubLightsNames")
 local N = require("./RaveRigNames")
+local ClubWarn = require("./ClubWarn")
+local RaveShow = require("./RaveShow")
+local Kit = require("../DalbitShared/Kit")
 -- the sound system's names, once its folder has replicated
 ReplicatedStorage:WaitForChild(N.Module.SoundFolder):WaitForChild(N.Module.SoundNames)
 local SoundNames = require("../DalbitSound/SoundNames")
@@ -251,6 +262,43 @@ local function djBack()
 	end
 end
 
+-- the heads through the show core (Kit.ClubLife.Show.Heads, RaveShow), built at start with the flag on (else nil):
+-- the BASELINE light it reads is each head's level and white this frame as busCones has put them on the bus
+local headComfort = { flashMaxRate = 0, reduceMotion = false }
+local warnShow = ClubWarn.new("RaveShow", warn)
+-- the warning of a frame with no track to show
+local NO_TRACK = "no track on the club set; RaveRig keeps its own cones"
+local function startHeads(): RaveShow.RaveShow<Vector3>?
+	local Plan = require("../DalbitShared/Plan")
+	local EclipseManifest = require("./EclipseManifest")
+	local built = RaveShow.new({
+		manifest = EclipseManifest.build(Plan, Kit),
+		kit = Kit,
+		tracks = require("./Show/TrackData"),
+		levels = function(n: number): (number?, boolean)
+			return bus.heads[n], bus.headWhite[n] == true
+		end,
+		point = Vector3.new,
+		warn = warn,
+	})
+	if not built.ok then
+		warnOnce(built.reason, "the heads keep their own cones, the show core failed (" .. built.reason .. ")")
+		return nil
+	end
+	return built.value
+end
+local showHeads = if Kit.ClubLife.Show.Heads then startHeads() else nil
+-- every logged track's show compiled ahead of the frames, one a frame, off the frame handler
+local function warmHeads(show: RaveShow.RaveShow<Vector3>)
+	for _, key in show.keys do
+		show.warm(key)
+		task.wait()
+	end
+end
+if showHeads ~= nil then
+	task.defer(warmHeads, showHeads)
+end
+
 -- the cones' bus cleared
 local function busOff()
 	bus.active = false
@@ -288,9 +336,30 @@ local function aimHeads(c: Cache, C: ClubRave.Values, ledge: boolean)
 	end
 end
 
+-- with Kit.ClubLife.Show.Heads, outside a special moment and its ease: the core's aim, levels and speed for every head
+-- on the bus (RaveShow.fill, BASELINE lit by the levels just put there); false when RaveRig keeps its own cone maths
+-- this frame (the flag off, a moment running, or the core's reason, warned once per reason and track)
+local function headsShown(c: Cache, music: AudioPlayer?, track: string?): boolean
+	local show = showHeads
+	if show == nil or state.momentBlend ~= nil then
+		return false
+	end
+	if music == nil or track == nil then
+		warnShow(NO_TRACK)
+		return false
+	end
+	headComfort.flashMaxRate = 1 / c.fastest
+	local reason = show.fill(bus, track, music.TimePosition, music.TimeLength, headComfort)
+	if reason ~= nil then
+		warnShow(reason, track)
+		return false
+	end
+	return true
+end
+
 -- the cones this frame on the bus, from state: each head's and par's level and colour (white, or the room's accent where
 -- the wash takes it) at its place (its pair's with Kit's Mirror, else its own), and each head's aim into the pit's box
-local function busCones(c: Cache, params: ClubRave.Params, C: ClubRave.Values)
+local function busCones(c: Cache, params: ClubRave.Params, C: ClubRave.Values, music: AudioPlayer?, track: string?)
 	local n = if C.Mirror then c.half else c.count
 	ClubRave.cones(state, params, n, c.fastest)
 	if c.momentAir ~= C.Air then
@@ -311,7 +380,6 @@ local function busCones(c: Cache, params: ClubRave.Params, C: ClubRave.Values)
 		bus.heads[e.index] = state.coneG[k]
 		bus.headWhite[e.index] = not (wash and state.coneAccent[k])
 	end
-	aimHeads(c, C, ledge)
 	for _, e in c.pars do
 		local k = if C.Mirror and e.pair ~= nil then e.pair else e.own
 		bus.pars[e.lens] = state.coneG[k]
@@ -330,6 +398,10 @@ local function busCones(c: Cache, params: ClubRave.Params, C: ClubRave.Values)
 		bus.speed, bus.accel, bus.blend = C.MomentSpeed, math.rad(C.MomentAccel), blend
 	else
 		bus.accel, bus.blend = nil, nil
+	end
+	-- the heads' aims: the show core's (its speed, accel and blend over the above), else this script's own
+	if not headsShown(c, music, track) then
+		aimHeads(c, C, ledge)
 	end
 	bus.active = true
 end
@@ -364,11 +436,11 @@ end
 -- heads and floods too, aims by the shape at Air of the way up to its own height, moving at the moment's speed share
 -- and acceleration, the bus's share of its aim blending back to ClubRig's scan after it. The lap comes from the
 -- circle's fastest-turning beam (ClubRave.momentFactor)
-local function cones(on: boolean)
+local function cones(on: boolean, music: AudioPlayer?, track: string?)
 	local params = P
 	local C = if params ~= nil then params.cones else nil
 	if on and cache ~= nil and params ~= nil and C ~= nil and C.Enabled then
-		busCones(cache, params, C)
+		busCones(cache, params, C, music, track)
 	elseif bus.active then
 		busOff()
 	end
@@ -704,6 +776,7 @@ local function ask(r: Model, lf: Instance, params: ClubRave.Params, track: strin
 	local event = sky ~= nil and type(eventName) == "string" and sky:GetAttribute(eventName) == true
 	local calmName = lf:GetAttribute(N.Life.ReduceMotion)
 	local calm = type(calmName) == "string" and player:GetAttribute(calmName) == true
+	headComfort.reduceMotion = calm
 	-- the staff's LASER SWEEP (ClubLightsRig sets the flag on this client): Rave at least, every laser group in unison
 	local sweep = player:GetAttribute(LightsNames.Player.Sweep) == true
 	state.unison = sweep
@@ -872,7 +945,7 @@ local function onRender(dt: number)
 	end
 	writeAll, writeOver = scope == params.OwnAll, mode == ClubRave.DRIVE.OVER
 	-- the cones, through ClubRig's hook (a ClubRig without it never reads them)
-	cones(mode == ClubRave.DRIVE.OWN)
+	cones(mode == ClubRave.DRIVE.OWN, music, track)
 	if mode == ClubRave.DRIVE.OWN then
 		if writeAll then
 			flash(c, r, params)
