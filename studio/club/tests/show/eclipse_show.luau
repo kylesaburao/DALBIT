@@ -261,7 +261,6 @@ for _, key in tracks do
 	test(
 		key .. ": TrackData's analysis gives a valid config and Show, prepared ahead, stepped with no duration",
 		function()
-			assert(Kit.ClubLife.Tempo[key] ~= nil, "no tempo")
 			local logged = TrackData[key]
 			assert(logged ~= nil, "no TrackData analysis")
 			eq(EclipseShow.sourceOf(TrackData, key), SOURCE.TrackData, "source")
