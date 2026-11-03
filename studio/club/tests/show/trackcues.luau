@@ -357,12 +357,23 @@ test("an invalid beat map or params give no cues, with the reason", function()
 	end
 end)
 
-test("a non-finite section beat is skipped and counted", function()
+test("a non-finite section beat is skipped and counted, wherever it sits", function()
+	local nan = 0 / 0
 	local cues, report = TrackCues.fromAnalysis(
-		track({ section(0 / 0, 16, Label.Drop, 0.5), section(16, 32, Label.Build, 0.3) }, flat),
+		track({
+			section(32, 48, Label.Drop, 0.5),
+			section(nan, 16, Label.Drop, 0.9),
+			section(0, 16, Label.Main, 0.4),
+			section(16, 32, Label.Build, 0.3),
+			section(48, nan, Label.Breakdown, 0.2),
+			section(64, 80, Label.Breakdown, 0.2),
+		}, flat),
 		PARAMS
 	)
-	check(#cues == 1 and cues[1].kind == Kind.Build and report.skipped == 1, times(cues))
+	check(report.skipped == 2, "two skipped: " .. report.skipped)
+	check(#cues == 3, "build, drop, break: " .. times(cues))
+	check(cues[1].kind == Kind.Build and cues[2].kind == Kind.Drop and cues[3].kind == Kind.Break, times(cues))
+	check(cues[2].peak, "the skipped drop takes no peak")
 end)
 
 -- the summary's params: this test's stand-ins for the adapter's, each the cue-map value TrackCues.CueParams names

@@ -8,7 +8,7 @@
 --       times keep the order they are made in (sections by start beat, each section's start cue before its bursts),
 --       by an explicit (time, sequence) comparator. The report says what the list lacks and why, for the adapter
 --       to warn: reason when no cue could be made at all, bursts when no burst could be looked for, skipped the
---       sections given no cue for a non-finite beat.
+--       sections left out for a non-finite beat (whatever their label).
 --
 -- The rules, over the sections ordered by start beat (a copy; the input is never changed):
 --   - Drop: at the start of each drop section.
@@ -67,7 +67,7 @@ export type CueParams = {
 }
 
 -- what a cue list lacks: reason when no cue could be made, bursts when no burst could be looked for, skipped how many
--- sections gave no cue for a non-finite beat
+-- sections were left out for a non-finite beat
 export type CueReport = { reason: Reason?, bursts: Reason?, skipped: number }
 
 -- a cue with the order it was made in, for the stable sort
@@ -219,10 +219,14 @@ local function spanOf(map: BeatMap, s: Section): Span?
 	return { t0 = t0, t1 = t1 }
 end
 
-local function sortedSections(sections: { Section }): { Section }
-	local order: { number } = table.create(#sections)
-	for i in sections do
-		order[i] = i
+-- the sections with finite beats, ordered by start beat (equal starts in input order), and how many were left out for a
+-- non-finite beat: they are dropped before the sort, so its comparator is a total order
+local function sortedSections(sections: { Section }): ({ Section }, number)
+	local order: { number } = {}
+	for i, s in sections do
+		if BeatMap.isFinite(s.startBeat) and BeatMap.isFinite(s.endBeat) then
+			table.insert(order, i)
+		end
 	end
 	table.sort(order, function(a: number, b: number): boolean
 		local sa, sb = sections[a].startBeat, sections[b].startBeat
@@ -231,11 +235,11 @@ local function sortedSections(sections: { Section }): { Section }
 		end
 		return a < b
 	end)
-	local out: { Section } = table.create(#sections)
+	local out: { Section } = table.create(#order)
 	for i, k in order do
 		out[i] = sections[k]
 	end
-	return out
+	return out, #sections - #order
 end
 
 -- the cue a section starts, if any; running says a drop has run since the last break
@@ -271,7 +275,7 @@ function TrackCues.fromAnalysis(analysis: TrackAnalysis, params: CueParams): ({ 
 	end
 	local map = mapped.value
 	local samples = samplesOf(analysis.curves[ShowNames.Curve.Energy])
-	local sections = sortedSections(analysis.sections)
+	local sections, skipped = sortedSections(analysis.sections)
 	local drops: { Section } = {}
 	for _, s in sections do
 		if s.label == Label.Drop then
@@ -280,7 +284,7 @@ function TrackCues.fromAnalysis(analysis: TrackAnalysis, params: CueParams): ({ 
 	end
 	local peaks = peakDrops(drops, params)
 	local made: { Made } = {}
-	local running, dropIndex, skipped = false, 0, 0
+	local running, dropIndex = false, 0
 	local function add(t: number, kind: CueKind, peak: boolean)
 		table.insert(made, { cue = { t = t, kind = kind, peak = peak }, seq = #made + 1 })
 	end
