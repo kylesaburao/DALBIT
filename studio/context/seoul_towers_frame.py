@@ -30,13 +30,26 @@ What it builds, all in each tower's Frame chunk models (<Key>_Frame_<n>, Persist
   P:Stainless node plates at the post heads and feet. Nothing stands in the slot between the posts round the sky
   pod (POD_*: provisional, the sky implementer confirms its box).
 
+The show's lit lines (answer 63): each continuous Tower white line is a run, one ArchDomain (RoomTypes.ArchDomain):
+NEEDLE's 16 diagrid helices (R rising CCW, L rising CW, each from its leg up to the point's ridge), GUST's 8 columns
+and 8 counter-helix braces, SKY GATE's 8 columns and 16 X-brace helices, each tower's two girdles (rings), and each
+edge run of the aperture frame. A run's id is <Key>.Line.<label> from the line's structure (R03, C05, G02, Post1OutL1,
+LintelTopR), stable across regenerations. Its samples are its members from the bottom up (a girdle's CCW from vertex
+0); a member's two edge strips share its sample. Each strip part is named <run>_<sample>_<edge> (edge L or R).
+
 API
-    add(ctx, rows, towers) -> {"Frame": [per tower {key, offset, members, nodes, strips, legs, legsLeft, parts,
-        chunks, top}]} (rows: the section's seoul_rows.RowWriter; towers: seoul_towers.tower_records(ctx, rows))
+    add(ctx, rows, towers) -> {Frame, ArchDomains, ShowLines, ShowVenue} (rows: the section's seoul_rows.RowWriter;
+        towers: seoul_towers.tower_records(ctx, rows)):
+        Frame: [per tower {key, offset, members, nodes, legs, legsLeft, parts, chunks, top}]
+        ArchDomains: [{id, group (the tower key), topology "path" | "ring", sampleCount, origin 0, direction 1,
+            radius 1}]
+        ShowLines: [{part (Parts index), run (its domain id), sample (1-based)}], one per strip part
+        ShowVenue: the stadium's Kit.ShowVenues id, "hanmadang"
     checks(ctx, tables) -> [(passed, message)]: members per tower, every part within MAX_SIZE, every member's ends
         on a node within NODE_TOL and every collar shared, no member or collar inside the facade's outer line (its
         least clearance), NEEDLE's mast top, the aperture frame against the archive within APERTURE_TOL, the sky pod's
-        slot clear, the chunks within the cap; then the part counts per tower.
+        slot clear, the chunks within the cap; the show lines (one ShowLines row and one unique name per strip, every
+        domain's samples 1..sampleCount, ids unique); then the part counts per tower.
 Lobby openings: if seoul_towers_lobby.py exists and defines `openings(ctx, record)` (plan polygons [(x, y), ...] of
 the lobby's entrances), legs keep FOOT_CLEAR off them; until then a NOTE line says the legs clear the gallery only.
 
@@ -65,6 +78,24 @@ LIT = SR.FLAG_DECOR + SR.FLAG_NO_SHADOW   # the strips: decor, no shadow
 NEEDLE, GUST, SKY_GATE = "A", "B", "C"    # the archive's tower letters (seoul_towers.TOWERS)
 LOBBY_STEM = "seoul_towers_lobby"         # the lobby module, read for its openings
 LOBBY_OPENINGS_FN = "openings"            # its openings(ctx, record) -> [[(x, y), ...], ...]
+
+# The show's lit lines (answer 63; agreed by s4 with s3, the rig's shape): each continuous Tower white line is one
+# ArchDomain (RoomTypes.ArchDomain); ShowLines gives each strip part its run and sample, and SeoulTowers.luau tags
+# them (the fixture tag and the run, venue, domain and sample attributes are the Luau side's names).
+VENUE_ID = "hanmadang"                    # the stadium's Kit.ShowVenues id (seoul_rows.VENUE_ID when s1 adds it)
+VENUE_KEY = "ShowVenue"                   # the section's venue id for its lit lines
+DOMAINS_KEY = "ArchDomains"               # the section table of domains
+LINES_KEY = "ShowLines"                   # the section table of {part, run, sample}, one row per strip part
+TOPOLOGY_PATH, TOPOLOGY_RING = "path", "ring"   # RoomTypes.DomainTopology
+DOMAIN_ORIGIN, DOMAIN_DIRECTION, DOMAIN_RADIUS = 0, 1, 1   # u from 0 at sample 1, running bottom to top (or CCW)
+RUN_ID = "%s.Line.%s"                     # a run's id: <tower key>.Line.<label>, the label from the line's structure
+RUN_LABEL = "%s%02d"                      # a pattern line's label: its family letter and index
+RISE, FALL, COLUMN, BRACE, GIRDLE = "R", "L", "C", "B", "G"   # diagonals rising CCW / CW, columns, braces, girdles
+POST_LABEL = "Post%d%s%s%d"               # an aperture post's edge run: post (1, 2), face, edge, run up the post
+LINTEL_LABEL = "Lintel%s%s"               # a lintel edge: Top or Bottom, edge
+FACE_OUT, FACE_SLOT, LINTEL_TOP, LINTEL_BOTTOM = "Out", "Slot", "Top", "Bottom"
+EDGE = {-1: "L", 1: "R"}                  # a member's two edges across its width
+STRIP_NAME = "%s_%d_%s"                   # a strip part's name: run id, sample, edge (unique in the section)
 
 # Components (Meta.component); a house object's role (house.skyscrapers.<role>.<nnn>) is ROLE_PREFIX + its component
 ROLE_PREFIX = "frame_"                    # keeps this module's house ids apart from the other towers modules'
@@ -271,6 +302,8 @@ class Frame:
         self.parts = 0
         self.legs, self.legs_left = 0, 0
         self.members = 0
+        self.runs = {}           # run id -> [topology, samples]
+        self.lines = []          # ShowLines rows
 
     # nodes
     def vertex(self, i, k):
@@ -288,46 +321,57 @@ class Frame:
         self.nodes[key] = (p, _radial(self.centre, p))
         return key
 
-    def bar(self, a, b, size, comp=C_MEMBER):
-        self.plan.append((a, b, size, comp))
+    def bar(self, a, b, size, run, comp=C_MEMBER):
+        self.plan.append((a, b, size, comp, run))
+
+    def run(self, family, index, topology=TOPOLOGY_PATH):
+        rid = RUN_ID % (self.tower["key"], RUN_LABEL % (family, index % self.n))
+        self.runs.setdefault(rid, [topology, 0])
+        return rid
 
     # patterns
     def needle(self):
         for s in range(FOOT_RING, self.last - BRACE_SECTIONS + 1, BRACE_SECTIONS):
             for k in range(0, self.n, 2):
                 mid = self.vertex(s + 1, k + 1)
-                for a, b in ((k, k + 2), (k + 2, k)):
-                    self.bar(self.vertex(s, a), mid, self.spec["diag"])
-                    self.bar(mid, self.vertex(s + 2, b), self.spec["diag"])
+                rise = self.run(RISE, (k - s) % self.n // 2)
+                fall = self.run(FALL, (k + 2 + s) % self.n // 2)
+                for a, b, run in ((k, k + 2, rise), (k + 2, k, fall)):
+                    self.bar(self.vertex(s, a), mid, self.spec["diag"], run)
+                    self.bar(mid, self.vertex(s + 2, b), self.spec["diag"], run)
 
     def columns(self):
         for i in range(FOOT_RING, self.last):
             for k in range(0, self.n, self.spec["column_step"]):
-                self.bar(self.vertex(i, k), self.vertex(i + 1, k), self.spec["column"])
+                run = self.run(COLUMN, k // self.spec["column_step"])
+                self.bar(self.vertex(i, k), self.vertex(i + 1, k), self.spec["column"], run)
 
     def gust_braces(self):
         step = self.spec["column_step"]
         for s in range(FOOT_RING, self.last - BRACE_SECTIONS + 1, BRACE_SECTIONS):
             for k in range(0, self.n, step):
                 mid = self.vertex(s + 1, k + step // 2)
-                self.bar(self.vertex(s, k + step), mid, self.spec["brace"])
-                self.bar(mid, self.vertex(s + 2, k), self.spec["brace"])
+                run = self.run(BRACE, (k + step + step // 2 * s) % self.n // step)   # constant along the brace line
+                self.bar(self.vertex(s, k + step), mid, self.spec["brace"], run)
+                self.bar(mid, self.vertex(s + 2, k), self.spec["brace"], run)
 
     def x_braces(self):
         for s in range(FOOT_RING, self.last - BRACE_SECTIONS + 1, BRACE_SECTIONS):
             for k in range(self.n):
                 corners = [self.vertex(s, k), self.vertex(s, k + 1), self.vertex(s + 2, k), self.vertex(s + 2, k + 1)]
                 x = self.mean(("x", s, k), corners)
-                for c in corners:
-                    if c[0] == s:
-                        self.bar(c, x, self.spec["brace"])
-                    else:
-                        self.bar(x, c, self.spec["brace"])
+                rise = self.run(RISE, k - s // 2)       # (s, k) up to (s + 2, k + 1)
+                fall = self.run(FALL, k + 1 + s // 2)   # (s, k + 1) up to (s + 2, k)
+                self.bar(corners[0], x, self.spec["brace"], rise)
+                self.bar(x, corners[3], self.spec["brace"], rise)
+                self.bar(corners[1], x, self.spec["brace"], fall)
+                self.bar(x, corners[2], self.spec["brace"], fall)
 
     def girdle(self, i):
         step = self.spec["girdle_step"]
+        run = self.run(GIRDLE, i, TOPOLOGY_RING)
         for k in range(0, self.n, step):
-            self.bar(self.vertex(i, k), self.vertex(i, k + step), self.spec["girdle"], C_GIRDLE)
+            self.bar(self.vertex(i, k), self.vertex(i, k + step), self.spec["girdle"], run, C_GIRDLE)
 
     # the foot
     def legs_down(self, keep_off):
@@ -348,8 +392,14 @@ class Frame:
                 self.legs_left += 1
                 continue
             self.nodes[("foot", k)] = (foot, r)
-            self.bar(top, ("foot", k), size, C_LEG)
+            self.bar(top, ("foot", k), size, self.foot_run(k), C_LEG)
             self.legs += 1
+
+    def foot_run(self, k):
+        """The line a leg at vertex k starts: NEEDLE's rising diagonal from its foot node, else the column."""
+        if self.tower["letter"] == NEEDLE:
+            return self.run(RISE, (k - FOOT_RING) % self.n // 2)
+        return self.run(COLUMN, k // self.spec["column_step"])
 
     def _foot_reach(self, p, r, c, u, v, hu, hv):
         """How far out along r from p a foot goes: FOOT_SPLAY past the offset, kept over the raft."""
@@ -364,19 +414,43 @@ class Frame:
     # writing
     def node_sizes(self):
         size = {}
-        for a, b, (w, d), _ in self.plan:
+        for a, b, (w, d), _, _ in self.plan:
             for k in (a, b):
                 w0, d0 = size.get(k, (0.0, 0.0))
                 size[k] = (max(w0, w), max(d0, d))
         return size
 
-    def write_members(self, sizes):
-        for a, b, (w, d), comp in self.plan:
-            self.member(self.nodes[a][0], self.nodes[b][0], w, d, comp,
-                        COLLAR_SPAN * sizes[a][0] / 2, COLLAR_SPAN * sizes[b][0] / 2)
+    def samples(self):
+        """Each planned member's sample on its run: a path's from the bottom up (by its ends' mean height), a ring's
+        in plan order (CCW round the tower)."""
+        by_run = {}
+        for i, (a, b, _, _, run) in enumerate(self.plan):
+            by_run.setdefault(run, []).append(i)
+        out = [0] * len(self.plan)
+        for run, members in by_run.items():
+            if self.runs[run][0] == TOPOLOGY_PATH:
+                members.sort(key=lambda i: (self.nodes[self.plan[i][0]][0][2] + self.nodes[self.plan[i][1]][0][2], i))
+            for n, i in enumerate(members, start=1):
+                out[i] = n
+            self.runs[run][1] = len(members)
+        return out
 
-    def member(self, p0, p1, w, d, comp, trim0, trim1):
-        """A P:Stainless member p0 to p1 (its depth radial off the tower's axis) and its two lit edges."""
+    def write_members(self, sizes):
+        for (a, b, (w, d), comp, run), sample in zip(self.plan, self.samples()):
+            self.member(self.nodes[a][0], self.nodes[b][0], w, d, comp,
+                        (COLLAR_SPAN * sizes[a][0] / 2, COLLAR_SPAN * sizes[b][0] / 2), (run, sample))
+
+    def strip(self, a, b, up, model, meta, show, edge):
+        """A Tower white strip a to b (depth along up), named for its run, sample and edge, in ShowLines."""
+        part = TR.member(self.rows, a, b, STRIP, STRIP, finish=WHITE, meta=meta, flags=LIT, model=model, up=up)
+        run, sample = show
+        self.rows.name(part, STRIP_NAME % (run, sample, edge))
+        self.lines.append(dict(part=part, run=run, sample=sample))
+        self.parts += 1
+
+    def member(self, p0, p1, w, d, comp, trims, show):
+        """A P:Stainless member p0 to p1 (its depth radial off the tower's axis) and its two lit edges, trims[0] and
+        trims[1] short of its ends; show the (run, sample) its strips light."""
         model = self.chunks.take(1 + len(SIDE))
         meta = self.rows.meta(self.ids.next(ROLE_PREFIX + comp), ST.GROUP, comp, self.tower["key"])
         part = TR.member(self.rows, p0, p1, w, d, finish=STEEL, meta=meta, flags=STRUCT, model=model,
@@ -385,10 +459,10 @@ class Frame:
         x, y, z = TR.axes(row[7], row[8], row[9])
         for side in SIDE:
             off = TR.add(TR.scale(y, d / 2), TR.scale(z, side * w / 2))
-            a = TR.add(TR.add(p0, off), TR.scale(x, trim0))
-            b = TR.add(TR.add(p1, off), TR.scale(x, -trim1))
-            TR.member(self.rows, a, b, STRIP, STRIP, finish=WHITE, meta=meta, flags=LIT, model=model, up=y)
-        self.parts += 1 + len(SIDE)
+            a = TR.add(TR.add(p0, off), TR.scale(x, trims[0]))
+            b = TR.add(TR.add(p1, off), TR.scale(x, -trims[1]))
+            self.strip(a, b, y, model, meta, show, EDGE[side])
+        self.parts += 1
         self.members += 1
 
     def write_nodes(self, sizes):
@@ -417,6 +491,10 @@ class Frame:
         yaw = math.degrees(math.atan2(normal[1], normal[0]))
         self.rows.box(p[0], p[1], SHOE_H - h / 2, s, s, h, yaw, finish=STEEL, meta=meta, flags=STRUCT, model=model)
         self.parts += 1
+
+    def domains(self):
+        return [dict(id=rid, group=self.tower["key"], topology=topo, sampleCount=n, origin=DOMAIN_ORIGIN,
+                     direction=DOMAIN_DIRECTION, radius=DOMAIN_RADIUS) for rid, (topo, n) in sorted(self.runs.items())]
 
     def build(self, keep_off):
         letter = self.tower["letter"]
@@ -489,8 +567,10 @@ def needle_top(frame, sizes):
         frame.parts += 2
     for k in range(0, frame.n, 2):
         key = frame.vertex(frame.last, k)
-        frame.member(frame.nodes[key][0], apex, RIDGE[0], RIDGE[1], C_RIDGE, COLLAR_SPAN * sizes[key][0] / 2,
-                     CROWN_D / 2)
+        run = frame.run(RISE, (k - frame.last) % frame.n // 2)   # the rising diagonal ending at this node goes on
+        frame.runs[run][1] += 1
+        frame.member(frame.nodes[key][0], apex, RIDGE[0], RIDGE[1], C_RIDGE,
+                     (COLLAR_SPAN * sizes[key][0] / 2, CROWN_D / 2), (run, frame.runs[run][1]))
     frame.collar(apex, UP, CROWN_LEN, CROWN_D, C_CROWN)
     mast(frame, apex_z + CROWN_LEN / 2, mast_top)
 
@@ -503,7 +583,7 @@ def mast(frame, z0, z1):
     x, y = t["centre"]
     for i in range(MAST_PIECES):
         d = MAST_D * MAST_TAPER ** i
-        model = frame.chunks.take(2)
+        model = frame.chunks.take(1 if i == 0 else 2)
         rows.cyl(x, y, z0 + piece * (i + 0.5), piece, d, d, yaw, pitch, roll, finish=STEEL, meta=meta, flags=STRUCT,
                  model=model)
         frame.parts += 1
@@ -547,6 +627,7 @@ def aperture(frame):
     lc, ls = lintel[2], lintel[3]
     l_bottom, l_top = lc[2] - ls[2] / 2, lc[2] + ls[2] / 2
     c, u, v, slot = pod_frame(ctx)
+    posts = 0
     for oid, role, pc, ps, yaw in boxes:
         meta = rows.meta(oid, ST.GROUP, role, t["key"])
         detail = rows.meta(oid, ST.GROUP, C_APERTURE_DETAIL, t["key"])
@@ -559,14 +640,15 @@ def aperture(frame):
         model = frame.chunks.take(1)
         rows.box(*pc, ps[0], ps[1] - 2 * SET, ps[2], yaw, finish=STEEL, meta=meta, flags=STRUCT, model=model)
         frame.parts += 1
-        post_detail(frame, pc, ps, yaw, u, v, (t["top"], l_bottom, l_top), lc, detail)
+        posts += 1
+        post_detail(frame, (pc, ps, yaw, posts), u, v, (t["top"], l_bottom, l_top), lc, detail)
 
 
-def _run(frame, a, b, up, detail):
-    """A Tower white strip a to b, its depth along up."""
-    model = frame.chunks.take(1)
-    TR.member(frame.rows, a, b, STRIP, STRIP, finish=WHITE, meta=detail, flags=LIT, model=model, up=up)
-    frame.parts += 1
+def _run(frame, a, b, up, detail, label):
+    """A Tower white edge run a to b of the aperture frame (depth along up): a domain of one sample."""
+    rid = RUN_ID % (frame.tower["key"], label)
+    frame.runs[rid] = [TOPOLOGY_PATH, 1]
+    frame.strip(a, b, up, frame.chunks.take(1), detail, (rid, 1), label)
 
 
 def lintel_strips(frame, c, s, u, v, slot, detail):
@@ -574,9 +656,11 @@ def lintel_strips(frame, c, s, u, v, slot, detail):
     for side in SIDE:
         e = TR.scale(v, side * s[1] / 2)
         top = TR.add(TR.add(c, e), (0.0, 0.0, s[2] / 2))
-        _run(frame, TR.add(top, TR.scale(u, -s[0] / 2)), TR.add(top, TR.scale(u, s[0] / 2)), UP, detail)
+        _run(frame, TR.add(top, TR.scale(u, -s[0] / 2)), TR.add(top, TR.scale(u, s[0] / 2)), UP, detail,
+             LINTEL_LABEL % (LINTEL_TOP, EDGE[side]))
         bottom = TR.add(TR.add(c, e), (0.0, 0.0, -s[2] / 2))
-        _run(frame, TR.add(bottom, TR.scale(u, slot[0])), TR.add(bottom, TR.scale(u, slot[1])), UP, detail)
+        _run(frame, TR.add(bottom, TR.scale(u, slot[0])), TR.add(bottom, TR.scale(u, slot[1])), UP, detail,
+             LINTEL_LABEL % (LINTEL_BOTTOM, EDGE[side]))
 
 
 def _pod_clear_runs(z0, z1):
@@ -585,17 +669,21 @@ def _pod_clear_runs(z0, z1):
     return [(a, b) for a, b in ((z0, min(z1, lo)), (max(z0, hi), z1)) if b > a]
 
 
-def post_detail(frame, pc, ps, yaw, u, v, heights, lc, detail):
-    """A post's lit edges, panel joints and node plates. heights: (shaft top, lintel bottom, lintel top)."""
+def post_detail(frame, post, u, v, heights, lc, detail):
+    """A post's lit edges, panel joints and node plates. post: (centre, size, yaw, its number from 1); heights:
+    (shaft top, lintel bottom, lintel top)."""
     rows = frame.rows
+    pc, ps, yaw, number = post
     shaft, l_bottom, l_top = heights
     sy = ps[1] - 2 * SET
     inward = 1 if TR.dot(TR.sub(lc, pc), u) > 0 else -1
-    for face, runs in ((-inward, [(shaft, l_bottom)]), (inward, _pod_clear_runs(shaft, l_bottom))):
+    for face, label, runs in ((-inward, FACE_OUT, [(shaft, l_bottom)]),
+                              (inward, FACE_SLOT, _pod_clear_runs(shaft, l_bottom))):
         for side in SIDE:
             edge = TR.add(TR.add(pc, TR.scale(u, face * ps[0] / 2)), TR.scale(v, side * sy / 2))
-            for z0, z1 in runs:
-                _run(frame, (edge[0], edge[1], z0), (edge[0], edge[1], z1), TR.scale(u, face), detail)
+            for n, (z0, z1) in enumerate(runs, start=1):
+                _run(frame, (edge[0], edge[1], z0), (edge[0], edge[1], z1), TR.scale(u, face), detail,
+                     POST_LABEL % (number, label, EDGE[side], n))
     step = (l_bottom - shaft) / POST_PANELS
     for i in range(1, POST_PANELS):
         z = shaft + i * step
@@ -619,7 +707,7 @@ def post_detail(frame, pc, ps, yaw, u, v, heights, lc, detail):
 def add(ctx, rows, towers):
     ids = TR.HouseIds()
     lobby = _lobby_openings()
-    out = []
+    out, domains, lines = [], [], []
     for tower in towers:
         frame = Frame(ctx, rows, ids, tower)
         sizes = frame.build(_keep_off(ctx, tower, lobby))
@@ -632,7 +720,9 @@ def add(ctx, rows, towers):
         out.append(dict(key=tower["key"], offset=round(frame.off, ROUND), members=frame.members,
                         nodes=len(sizes), legs=frame.legs, legsLeft=frame.legs_left, parts=frame.parts,
                         chunks=len(frame.chunks.models), top=round(top, ROUND)))
-    return {FRAME_KEY: out}
+        domains += frame.domains()
+        lines += frame.lines
+    return {FRAME_KEY: out, DOMAINS_KEY: domains, LINES_KEY: lines, VENUE_KEY: VENUE_ID}
 
 
 # ---------------------------------------------------------------------------------------------------- checks
@@ -779,7 +869,39 @@ def checks(ctx, tables):
         out += _tower_checks(ctx, record, f, parts)
         out.append((True, "%s frame: %d parts, %d members, %d nodes, %d legs (%d left out for the gallery or an "
                     "opening)" % (key, len(parts), f["members"], f["nodes"], f["legs"], f["legsLeft"])))
+    out += _check_show(tables)
     out.append((True, "frames: %d parts over the three towers" % total))
+    return out
+
+
+def _check_show(tables):
+    """Every strip part is named once and on one ShowLines row; every domain's samples run 1..sampleCount; ids
+    unique."""
+    domains = tables.get(DOMAINS_KEY, [])
+    lines = tables.get(LINES_KEY, [])
+    ids = [d["id"] for d in domains]
+    count = {d["id"]: d["sampleCount"] for d in domains}
+    strips = {i + 1 for i, r in enumerate(tables.get(SR.KEY_PARTS, [])) if r[_col("finish")] == WHITE}
+    names = {}
+    for part, name in tables.get(SR.KEY_PART_NAMES, []):
+        if part in strips:
+            names.setdefault(part, []).append(name)
+    seen = {}
+    for row in lines:
+        seen.setdefault(row["run"], set()).add(row["sample"])
+    on_lines = [row["part"] for row in lines]
+    gaps = [rid for rid in ids if seen.get(rid, set()) != set(range(1, count[rid] + 1))]
+    unknown = sorted(set(seen) - set(count))
+    all_names = [n for v in names.values() for n in v]
+    out = [(len(ids) == len(set(ids)) and len(ids) > 0, "show lines: %d domains, ids unique" % len(ids)),
+           (sorted(on_lines) == sorted(strips), "show lines: %d ShowLines rows for %d Tower white strips, one each"
+            % (len(on_lines), len(strips))),
+           (len(gaps) == 0 and len(unknown) == 0, "show lines: every domain's samples 1..sampleCount present (%d "
+            "with gaps %s, %d runs without a domain %s)" % (len(gaps), gaps[:3], len(unknown), unknown[:3])),
+           (len(names) == len(strips) and all(len(v) == 1 for v in names.values())
+            and len(all_names) == len(set(all_names)), "show lines: every strip has one name, %d names unique"
+            % len(set(all_names))),
+           (tables.get(VENUE_KEY) == VENUE_ID, "show lines: venue %s" % tables.get(VENUE_KEY))]
     return out
 
 

@@ -2,9 +2,10 @@
 """The towers' megaframes (studio/context/seoul_towers_frame.py) on the plan core's real ctx (seoul_plan.py's archive
 and Ctx) and seoul_towers' tower records: every module check passes; the pattern counts per tower (NEEDLE's diamonds,
 GUST's columns and braces, SKY GATE's columns and X-braces, the girdles, the legs, the point's ridges) follow from the
-loft's rings; every member carries two Tower white strips; the module's own geometry checks catch a member pushed
-inside the facade, a member end off its node and a frame part in the sky pod; a leg's footprint keeps clear of a
-lobby opening it is given; and the rows are the same on a second run. Run from the repo root:
+loft's rings; every member carries two Tower white strips; the show's domains per tower (its lines and two girdle
+rings); the module's own checks catch a member pushed inside the facade, a member end off its node, a frame part in
+the sky pod and a strip without its ShowLines row; a leg's footprint keeps clear of a lobby opening it is given; and
+the rows, domains and names are the same on a second run. Run from the repo root:
     python3 studio/context/tests/seoul_towers_frame_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -150,9 +151,37 @@ def main():
     check(frame.legs == 0 and frame.legs_left == t0["sides"] // FRAME["SPEC"][t0["letter"]]["leg_step"],
           "%s: an opening over the whole foot leaves every leg out (%d built)" % (t0["key"], frame.legs))
 
+    domains = {}
+    for d in tables[FRAME["DOMAINS_KEY"]]:
+        domains.setdefault(d["group"], []).append(d)
+    for t in towers:
+        n, spec = t["sides"], FRAME["SPEC"][t["letter"]]
+        if t["letter"] == FRAME["NEEDLE"]:
+            lines = n                                   # 8 rising and 8 falling helices
+        elif t["letter"] == FRAME["GUST"]:
+            lines = 2 * n // spec["column_step"]        # 8 columns, 8 braces
+        else:
+            # columns, rising and falling helices; the lintel's top and bottom edges; per post its outer face's two
+            # edges whole and its slot face's two edges in two runs round the sky pod
+            lines = 3 * n + 2 * 2 + 2 * 2 * (1 + 2)
+        got = domains.get(t["key"], [])
+        rings = sum(1 for d in got if d["topology"] == FRAME["TOPOLOGY_RING"])
+        check(len(got) == lines + 2 and rings == 2, "%s: %d show domains (%d lines and 2 girdle rings)"
+              % (t["key"], len(got), lines))
+
+    def drop_line(tbl):
+        out = dict(tbl)
+        out[FRAME["LINES_KEY"]] = tbl[FRAME["LINES_KEY"]][1:]
+        return out
+
+    check(len([m for ok, m in FRAME["checks"](ctx, drop_line(tables)) if not ok and "ShowLines rows" in m]) == 1,
+          "a strip without its ShowLines row fails the show-line checks")
+
     _, again = build(ctx)
-    check(again[SR.KEY_PARTS] == tables[SR.KEY_PARTS] and again[FRAME["FRAME_KEY"]] == tables[FRAME["FRAME_KEY"]],
-          "the same rows on a second run")
+    check(again[SR.KEY_PARTS] == tables[SR.KEY_PARTS] and again[FRAME["FRAME_KEY"]] == tables[FRAME["FRAME_KEY"]]
+          and again[FRAME["DOMAINS_KEY"]] == tables[FRAME["DOMAINS_KEY"]]
+          and again[SR.KEY_PART_NAMES] == tables[SR.KEY_PART_NAMES],
+          "the same rows, domains and names on a second run")
 
     failed = results.count(False)
     print("ALL PASS" if failed == 0 else "%d FAILED" % failed)
