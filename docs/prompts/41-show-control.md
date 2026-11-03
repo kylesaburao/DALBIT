@@ -93,6 +93,25 @@ never run code from inside it.
     - A listed song with no data yet still plays, on BASELINE, never an error.
     - The offline tests fail if any listed song lacks data.
 
+14. **Migrate every other club effect, in parallel** (the user, 2026-11-02: "Begin migrating all of the other club
+    effects to the new system in parallel"). That covers:
+    - the lasers;
+    - the halo and corona;
+    - the LED walls, the north glass's lines and the door leak;
+    - the haze and mist;
+    - the strobes, the wash and the pars;
+    - the CO2 jets and confetti;
+    - the VIP dance inlay.
+
+    The staff's LIGHTS cues (Off, Hold, Strobe, Scan) keep working, as scoped overrides (the proposal's leases).
+15. **Shake, DJs, dancers and club NPCs too** (the user, 2026-11-02). The camera shake becomes a consumer of the
+    show's events with its own comfort limit. DJs, dancers and club NPCs read the shared musical beat (no lighting
+    half-time). Their look and behaviour otherwise stay.
+16. **New looks straight away** (the user, 2026-11-02, over "same as today first"). Each migrated effect follows each
+    scene's own row in the catalogue at once (for example HAMMER's scissor lasers, BLOOM's radial halo ripple), with
+    no step that copies today's look. Each family still has its own Kit off switch, which hands it back to today's
+    code. All of it goes into the one look round.
+
 ## Decided by the director from answer 7 (2026-11-02)
 
 - **Fast swings near a head's nadir:** option A. The core emits today's scan spread unchanged
@@ -250,6 +269,36 @@ never run code from inside it.
     - ClubCues and the laser and halo paths take TrackCues when a track has no hand cue map.
     - Any listed track without TrackData runs BASELINE on the default energy, with a single warning.
     - Show it with a Play run on one track temporarily given no data.
+
+### Every other club effect (answers 14 to 16)
+
+19. **b2: the core generators**, from the catalogue rows and the archive's solver docs (`08-laser-solvers.md`,
+    `09-architectural-and-pixel-fields.md`, `10-atmosphere-and-special-effects.md`,
+    `11-composition-budgets-and-constraints.md`). Each family is a pure generator per scene row, deterministic in song
+    time:
+    - lasers: every laser look the sixteen scenes name, with the projector relationships (identical, mirrored,
+      counterphase, inverted, independent);
+    - architecture: every halo, corona and LED field the scenes name, as a sampled ring or strip field;
+    - atmosphere: the density presets (clear, velvet, veil, pressure, pulse clouds, residual, impact plume, fade
+      out) on the archive's scalar model;
+    - events: jets and confetti on the scene's permissions (selected peak, event peak), with no replay on seek (I06);
+    - one semantic event stream (phrase, section, scene, peak, energy) and the canonical beat, for the shake, DJs,
+      dancers and NPCs.
+
+    The aggregate flash guard keeps the whole room within `FlashMaxRate`. Colours use only the frozen palette's
+    existing ECLIPSE colours. Offline tests per family.
+20. **b1: the ECLIPSE wiring**, one family at a time behind its own Kit switch, each with a single writer:
+    - the lasers and the halo loop through RaveRig;
+    - the haze through RaveHaze;
+    - the jets and confetti through ClubBlasts;
+    - the strobes, wash, pars, LED walls, glass lines, door leak, VIP inlay and corona lights through ClubRig's
+      bus hook. These need ClubRig changes, so they go into the same MOONLIGHT build turn as the headDown hook,
+      released by the director with the full expected diff.
+    - the staff LIGHTS cues as scoped overrides;
+    - the shake (ClubShake), the DJs, the dancers and the club NPCs reading the shared beat and events.
+
+    One Play run on a new `playtest` once the families are in. The look round then covers the whole room per scene.
+    Merge to main only after the user's yes.
 
 ## Rules for this brief
 
