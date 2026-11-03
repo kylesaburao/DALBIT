@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Offline test of studio/context/seoul_stadium_geom.py: the strip fill's and the pieces' areas, that no two pieces
-overlap and every piece stays in its region, the validation errors, the same-lean band cut, vertical sides,
+"""Offline test of studio/context/seoul_stadium_geom.py: the strip fill's and the pieces' areas (holes inside the
+region, across its edges, overlapping, inside the inner polygon and outside it all), that no two pieces overlap and
+every piece stays in its region, the validation errors, oblique pieces for leaning spans, vertical sides,
 ring_trapezoids and chord rings.
 Run from the repo root: python3 studio/context/tests/seoul_stadium_geom_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
@@ -76,13 +77,29 @@ def count_overlaps(polys: list[list[geom.Point]]) -> int:
     return bad
 
 
+def region_part(shape, outer, inner) -> float:
+    """The area of a convex shape's part inside the region (inside outer, outside inner)."""
+    return overlap(shape, outer) - (overlap(shape, inner) if inner is not None else 0.0)
+
+
+def expected_area(outer, inner, holes) -> float:
+    """The region's area less the holes', by inclusion and exclusion over hole pairs (test data has no point in
+    three holes)."""
+    want = geom.polygon_area(outer) - (geom.polygon_area(inner) if inner is not None else 0.0)
+    want -= sum(region_part(h, outer, inner) for h in holes)
+    for i, h in enumerate(holes):
+        for g in holes[i + 1:]:
+            both = geom.clip_convex(h, g)
+            if len(both) >= 3:
+                want += region_part(both, outer, inner)
+    return want
+
+
 def check_region(name: str, outer, inner, holes) -> list[geom.Piece]:
     """Fills the region and checks every property the brief names; returns the pieces."""
     traps = geom.strip_fill(outer, inner, holes)
-    want = geom.polygon_area(outer) - (geom.polygon_area(inner) if inner is not None else 0.0)
-    want -= sum(geom.polygon_area(h) for h in holes)
+    want = expected_area(outer, inner, holes)
     check(close(sum(trap_area(t) for t in traps), want), name + ": trapezoid area")
-    check(all(max(t[2], t[4]) <= min(t[3], t[5]) + geom.LENGTH_EPS for t in traps), name + ": common spans")
     pieces = [p for t in traps for p in geom.trapezoid_pieces(t)]
     check(close(geom.pieces_area(pieces), want), name + ": pieces area")
     polys = [geom.piece_polygon(p) for p in pieces]
@@ -108,6 +125,12 @@ def test_stadium_annulus() -> None:
         geom.rect(-120, -40, 18, 50, -4),  # touching nothing else
         geom.rect(-60, 170, 25, 40, 60),
         geom.regular_polygon(0, -180, 20, 6, 15),
+        geom.rect(-STADIUM_INNER_R, 8, 12, 9, 36),  # straddles the inner polygon's edge
+        geom.rect(0, STADIUM_OUTER_R, 30, 14, -4),  # straddles the outer polygon's edge
+        geom.rect(-200, -60, 30, 20, 66),  # these two overlap each other
+        geom.rect(-185, -60, 30, 20, 0),
+        geom.rect(0, 0, 12, 4, 0),  # wholly inside the inner polygon
+        geom.rect(400, 0, 10, 10, 0),  # wholly outside the outer polygon
     ]
     check_region("stadium annulus", outer, inner, holes)
 
@@ -115,27 +138,23 @@ def test_stadium_annulus() -> None:
 def test_errors() -> None:
     outer = geom.regular_polygon(0, 0, STADIUM_OUTER_R, STADIUM_SIDES, 0)
     inner = geom.regular_polygon(0, 0, STADIUM_INNER_R, STADIUM_SIDES, 0)
-    check(raises(lambda: geom.strip_fill(outer, inner, [geom.rect(30, 0, 20, 10, 0)])), "hole across the inner edge")
-    check(raises(lambda: geom.strip_fill(outer, inner, [geom.rect(0, 0, 10, 10, 0)])), "hole inside the inner one")
-    check(raises(lambda: geom.strip_fill(outer, inner, [geom.rect(245, 0, 20, 10, 0)])), "hole across the outer edge")
-    check(raises(lambda: geom.strip_fill(outer, inner, [geom.rect(100, 0, 20, 20, 0),
-                                                        geom.rect(110, 5, 20, 20, 30)])), "overlapping holes")
     bent = [(0, 0), (10, 0), (5, 2), (10, 10), (0, 10)]
     check(raises(lambda: geom.strip_fill(bent)), "non-convex outer")
     check(raises(lambda: geom.strip_fill(inner, outer)), "inner larger than outer")
-    check(raises(lambda: geom.trapezoid_pieces((0, 1, 0, 1, 5, 6))), "trapezoid with no common span")
 
 
 def test_disc_and_thin_ring() -> None:
     disc = geom.regular_polygon(5, -3, STADIUM_OUTER_R, STADIUM_SIDES, 7)
-    check_region("disc", disc, None, [geom.rect(40, 60, 30, 20, 36), geom.rect(-100, 0, 10, 80, 0)])
+    check_region("disc", disc, None, [geom.rect(40, 60, 30, 20, 36), geom.rect(-100, 0, 10, 80, 0),
+                                      geom.rect(-STADIUM_OUTER_R, 0, 40, 40, 60)])
     outer = geom.regular_polygon(0, 0, THIN_OUTER_R, THIN_SIDES, 0)
     inner = geom.regular_polygon(0, 0, THIN_INNER_R, THIN_SIDES, 0)
     check_region("48-gon thin ring", outer, inner, [])
-    vertex_ys = {round(p[1], 6) for p in outer + inner}
-    banded = [t for t in geom.strip_fill(outer, inner) if round(t[0], 6) not in vertex_ys]
-    check(len(banded) > 0, "48-gon thin ring: a leaning span is cut into bands")
-    check_region("48-gon wide ring", outer, geom.regular_polygon(0, 0, 12, THIN_SIDES, 3), [geom.rect(20, 0, 3, 3, 36)])
+    leaning = [t for t in geom.strip_fill(outer, inner) if max(t[2], t[4]) > min(t[3], t[5]) + geom.LENGTH_EPS]
+    check(len(leaning) > 0, "48-gon thin ring: some spans lean past their width")
+    check_region("48-gon wide ring", outer, geom.regular_polygon(0, 0, 12, THIN_SIDES, 3),
+                 [geom.rect(20, 0, 3, 3, 36), geom.rect(12, 12, 6, 30, 36)])
+    check_region("48-gon thin ring, a riser across it", outer, inner, [geom.rect(0, 29.5, 4, 6, -4)])
 
 
 def test_vertical_sides_and_triangles() -> None:
@@ -152,6 +171,15 @@ def test_vertical_sides_and_triangles() -> None:
             if p["kind"] == geom.KIND_TRI:
                 corner, h_end, v_end = p["points"]
                 check(corner[1] == h_end[1] and corner[0] == v_end[0], "triangle vertex order %r" % (p["points"],))
+    for t in ((0, 1, 0, 1, 5, 6), (0, 1, 0, 0, 1, 2), (0, 1, 5, 7, 0, 1), (0, 2, 0, 1, 3, 3)):
+        pieces = geom.trapezoid_pieces(t)
+        check(close(geom.pieces_area(pieces), trap_area(t)), "oblique pieces tile trapezoid %r" % (t,))
+        polys = [geom.piece_polygon(p) for p in pieces]
+        check(count_overlaps(polys) == 0, "oblique pieces of %r overlap" % (t,))
+        for p in pieces:
+            corner, a_end, b_end = p["points"]
+            dot = (a_end[0] - corner[0]) * (b_end[0] - corner[0]) + (a_end[1] - corner[1]) * (b_end[1] - corner[1])
+            check(p["kind"] == geom.KIND_TRI and abs(dot) < POINT_EPS, "oblique piece of %r is a right triangle" % (t,))
 
 
 def test_rect_and_area() -> None:
