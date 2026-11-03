@@ -14,19 +14,20 @@ What it owns
     from the terrace's floor to dims.DRUM_TOP: a sill, glass and a head per bay and a Stainless mullion on each bay
     line, so no player steps between the fins onto the drum.
   - the fins (answer 57): FINS_PER_BAY radial Stainless blades a bay, dims.FIN_R0 to dims.FIN_R1, FIN_T thick, from
-    the foot band to the cornice. Over an opening (an exit, a joint or the arrival) a fin starts at the opening's head
-    plus dims.OPENING_FRAME.
+    the foot band to the cornice. Over an exit or the arrival a fin starts at the opening's head plus
+    dims.OPENING_FRAME; over a joint at its tower's ring top (seoul_stadium_joints.fin_bases: answer 89's wrap, rising
+    from s4's double-height lobby in the crescent below).
   - the foot band: a BlackStone plinth under the fins, and in front of them a Glow strip behind a stone lip that
     hides it, washing the fins upward; it stops at the exits, the arrival and the joints.
   - the cornice: a Stainless ring beam over the fin tops up to dims.DRUM_TOP, with a Glow line on its outer face,
     full round.
   - the arch (answer 55): a lit band in the glazing line (Stainless lips round a recessed Glow line), its underside
-    springing at dims.ARCH_SPRING_Z where SKY GATE's and GUST's foot rings meet the drum (their joints'
-    arch_spring, answer 99; a spring inside an opening moves out to that opening's edge, clear through the glazing's
-    depth) and crowning at dims.ARCH_CROWN_Z over the arrival: two circular arcs in the unrolled elevation, level at
-    the crown, one straight piece per bay meeting its neighbours on the bay lines. Under it, over the concourse
-    roof, the glazing line is glazed up to the band; wherever the band dips below the concourse's clear height, the
-    concourse glazing is cut round it.
+    springing at dims.ARCH_SPRING_Z where the foot rings of the towers at ARCH_FROM and ARCH_TO meet the drum
+    (their joints' arch_spring, answer 99; a spring inside an opening moves out to that opening's edge, clear through
+    the glazing's depth) and crowning at dims.ARCH_CROWN_Z over the arrival: two circular arcs in the unrolled
+    elevation, level at the crown, one straight piece per bay meeting its neighbours on the bay lines. Under it, over
+    the concourse roof, the glazing line is glazed up to the band; wherever the band dips below the concourse's clear
+    height, the concourse glazing is cut round it.
 - Concourse01..ConcourseNN (the same sectors): the concourse roof from dims.INNER_FASCIA_R to the glazing's inner
   face, dims.CONCOURSE_CLEAR to dims.CONCOURSE_ROOF_TOP: a Charcoal slab whose underside is the soffit, with a
   recessed Glow cove ring (a kit LIGHT_KIND light every ROOF_LIGHT_EVERY bays); the inner fascia is the slab's
@@ -114,8 +115,8 @@ SPAN_KEY, SPAN_KIND, SPAN_SOURCE, SPAN_DEG = "key", "kind", "sourceId", "deg"
 SPAN_HALF, SPAN_HALF_DEG, SPAN_A0, SPAN_A1 = "half", "halfDeg", "a0", "a1"
 SPAN_HEAD = "head"
 KIND_EXIT, KIND_JOINT, KIND_ARRIVAL = "exit", "joint", "arrival"
-ARCH_FROM = dims.GALLERIES[2][0]  # GalleryC (SKY GATE's joint, 210 degrees): the arch springs from its foot ring
-ARCH_TO = dims.GALLERIES[1][0]    # GalleryB (GUST's joint, 330 degrees): and lands on its foot ring
+ARCH_FROM = dims.GALLERIES[2][0]  # GalleryC (210 degrees): the arch springs from its tower's foot ring
+ARCH_TO = dims.GALLERIES[1][0]    # GalleryB (330 degrees): and lands on its tower's foot ring
 
 # --- finishes and flags (answers 20 and 57: frozen Palette swatches) -----------------------------------------------
 GLASS = rows.FINISH_PALETTE + "Glass"
@@ -345,7 +346,7 @@ def opening_spans(ctx: Any) -> list[Span]:
     joint_half = dims.GLAZING_R * math.sin(math.radians(dims.JOINT_HALF_DEG))
     out = [_span(key, KIND_EXIT, sid, deg, dims.EXIT_CLEAR / 2 + frame, dims.EXIT_HEAD) for key, deg, sid in dims.EXITS
            if joints.host(deg) is None]
-    out += [_span(key, KIND_JOINT, sid, deg, joint_half, dims.JOINT_HEAD) for key, deg, sid, _ in dims.GALLERIES]
+    out += [_span(key, KIND_JOINT, sid, deg, joint_half, dims.JOINT_HEAD) for key, deg, sid in dims.GALLERIES]
     key, deg, sid = dims.ARRIVAL
     out.append(_span(key, KIND_ARRIVAL, sid, deg, dims.GRAND_CLEAR / 2 + frame, dims.ARRIVAL_HEAD))
     return sorted(out, key=lambda s: s[SPAN_DEG])
@@ -357,6 +358,13 @@ def span_region(span: Span) -> Region:
     if span[SPAN_KIND] == KIND_JOINT:
         return joints.region(span[SPAN_DEG])
     return strip(span[SPAN_DEG], span[SPAN_HALF])
+
+
+def _outside_region(span: Span) -> Region:
+    """What an opening keeps clear outside the glazing line: its span region, or a joint's arc."""
+    if span[SPAN_KIND] == KIND_JOINT:
+        return joints.outside_region(span[SPAN_DEG])
+    return span_region(span)
 
 
 def _fin_base(span: Span) -> float:
@@ -463,8 +471,10 @@ class Plan:
         for obj in ctx.role(ROLE_FASCIA):
             self.arcs[facet_of(obj[GEOM][START])] = obj[ID]
         self.glazing_keep = [span_region(s) for s in self.spans]
-        self.outside_keep = self.glazing_keep
-        self.fin_rules = [(span_region(s), _fin_base(s)) for s in self.spans]
+        self.outside_keep = [_outside_region(s) for s in self.spans]
+        joint_bases = joints.fin_bases(ctx)
+        self.fin_rules = [(_outside_region(s), joint_bases[s[SPAN_KEY]] if s[SPAN_KIND] == KIND_JOINT else
+                           _fin_base(s)) for s in self.spans]
         self.arch = Arch(self.spans, joints.arch_springs(ctx))
         self.screens = joints.screens(ctx)
 

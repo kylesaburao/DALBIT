@@ -7,7 +7,9 @@ It checks the half-angle against its derivation from the exits, the wedge (its e
 edges, the bearing inside, the next exits outside), the six exits the joints hold, the seam (each facet's band from
 the glazing's outer face to the slab's edge split exactly into the cut and the kept pieces), the stand-in joint
 record's fields and its derived values (edges on the seam, the width, the arch spring the end nearer the arrival,
-none for NEEDLE), the arch springs as angles and the end screens' bays covering each terrace end; then builds the
+none for the tower at GalleryA), that which tower stands at which joint follows the records' centres and not their
+names (swapped records swap the joints; two towers nearest one joint raise), the arch springs as angles and the end
+screens' bays covering each terrace end; then builds the
 section and runs the joint checks on its parts, and that a part dropped into a joint's middle lane fails them. Ends
 `ALL PASS` (exit 0) or lists each FAIL (exit 1).
 """
@@ -61,7 +63,7 @@ def test_wedge() -> None:
           "the half-angle %.4f deg: the exits' offset %.1f plus the far frame's arc on the glazing" % (
               dims.JOINT_HALF_DEG, dims.JOINT_EXIT_OFFSET))
     ok = True
-    for _, deg, _, _ in dims.GALLERIES:
+    for _, deg, _ in dims.GALLERIES:
         region = joints.region(deg)
         hi = math.radians(deg + dims.JOINT_EXIT_OFFSET)
         u, n = (math.cos(hi), math.sin(hi)), (-math.sin(hi), math.cos(hi))
@@ -92,7 +94,7 @@ def test_seam() -> None:
 
 
 def test_records(ctx: Any) -> None:
-    for key, deg, _, name in dims.GALLERIES:
+    for key, deg, name, _ in facade.joints_at(ctx):
         j = facade._provisional_joint(ctx, name)
         missing = [f for f in facade.JOINT_FIELDS if f not in j]
         edges = j[facade.J_OPENING][facade.O_EDGES]
@@ -108,6 +110,27 @@ def test_records(ctx: Any) -> None:
                                               j[facade.J_OPENING][facade.O_WIDTH], spring))
 
 
+def test_mapping(ctx: Any) -> None:
+    records = {name: facade._provisional_joint(ctx, name) for name in facade.TOWER_NAMES}
+    at = facade.towers_by_gallery(ctx, records)
+    by_centre = {facade.nearest_gallery(ctx, r[facade.J_CENTRE])[0]: name for name, r in records.items()}
+    check(at == by_centre, "each tower at the joint nearest its centre: %s" % at)
+    a, b = facade.TOWER_NAMES[1], facade.TOWER_NAMES[2]
+    swapped = dict(records)
+    swapped[a], swapped[b] = records[b], records[a]
+    flipped = facade.towers_by_gallery(ctx, swapped)
+    want = {k: (b if n == a else a if n == b else n) for k, n in at.items()}
+    check(flipped == want, "swapping %s's and %s's records swaps their joints: %s" % (a, b, flipped))
+    crowded = dict(records)
+    crowded[b] = records[a]
+    try:
+        facade.towers_by_gallery(ctx, crowded)
+        raised = False
+    except ValueError:
+        raised = True
+    check(raised, "two towers nearest one joint raise")
+
+
 def facade_arch_keys() -> tuple[str, str]:
     import seoul_stadium_drum as drum
 
@@ -120,8 +143,8 @@ def test_springs_and_screens(ctx: Any) -> None:
         ", ".join(sorted(springs)), ", ".join("%.2f" % springs[k] for k in sorted(springs))))
     ok = True
     screens = joints.screens(ctx)
-    for (key, deg, _, name), pair in zip(dims.GALLERIES, zip(screens[::2], screens[1::2])):
-        ends = facade.tower_joint(ctx, name)[facade.J_TERRACE][facade.T_ENDS]
+    for (key, deg, _, record), pair in zip(facade.joints_at(ctx), zip(screens[::2], screens[1::2])):
+        ends = record[facade.J_TERRACE][facade.T_ENDS]
         for screen, end in zip(pair, ends):
             for p in end.values():
                 a = deg + facade.wrap(facade.archive_angle(ctx, p) - deg)
@@ -138,7 +161,7 @@ def test_section(ctx: Any) -> None:
     found = joints.checks(ctx, read, read.decoded())
     for ok, msg in found:
         check(ok, "joints: " + msg)
-    key, deg, _, _ = dims.GALLERIES[0]
+    key, deg, _ = dims.GALLERIES[0]
     w = ctx.rows()
     model = w.model(key)
     meta = w.meta(BLOCK_ID, BLOCK_GROUP, key, key)
@@ -155,6 +178,7 @@ def main() -> int:
     test_wedge()
     test_seam()
     test_records(ctx)
+    test_mapping(ctx)
     test_springs_and_screens(ctx)
     test_section(ctx)
     bad = [m for ok, m in results if not ok]

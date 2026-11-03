@@ -6547,11 +6547,11 @@ Drum           Drum01..06 (answers 15, 57): the glazing line at r 74.6, a bay
                bay, r 74.81 to 75.6) from the lit foot band (a Glow strip
                behind a stone lip, washing the fins) to the cornice at 20.1
                (67 studs), a Stainless ring with a Glow line, full round. The
-               arch (answers 55, 99), a lit band, springs at 6.2 where SKY
-               GATE's and GUST's foot rings meet the drum (227.2 and 303.5
-               degrees; SKY GATE's ring ends inside its joint, so that spring
-               sits on the joint's edge) and crowns at 13.5 over the arrival,
-               level there. Six end screens (answer 106): glass and mullions
+               arch (answers 55, 99), a lit band, springs at 6.2 where the
+               foot rings of the towers at GalleryC and GalleryB meet the
+               drum (GUST's at 236.5 degrees; SKY GATE's ring ends inside its
+               joint, so that spring sits on the joint's edge at 312.8) and
+               crowns at 13.5 over the arrival, level there. Six end screens (answer 106): glass and mullions
                in the glazing line behind the fins over each terrace end's
                bays, from the terrace floor (12.0, 40 studs) to 20.1.
 Concourse      Concourse01..06 (answer 18): the roof, 8.0 clear to its top at
@@ -6562,15 +6562,19 @@ Concourse      Concourse01..06 (answer 18): the roof, 8.0 clear to its top at
                Concrete. InnerWall01..06 (answer 56): the glazed inner wall
                just outside r 67.0, slab to soffit, cut on every entrance's
                path and round every stair well head.
-Joints         GalleryA (90, NEEDLE), GalleryB (330, GUST), GalleryC (210,
-               SKY GATE) (answers 88 to 91; the keys stay the galleries'):
-               where each tower stands against the drum, one opening from the
+Joints         GalleryA (90), GalleryB (330), GalleryC (210) (answers 88 to
+               91; the keys stay the galleries'): where each tower stands
+               against the drum. Which tower stands at which follows the
+               towers' data, each at the bearing nearest its centre (answer
+               109: NEEDLE at 90, SKY GATE at 330, GUST at 210). One opening
+               from the
                exit before its bearing to the exit after it, 17.15 degrees
                either side (147 studs at the seam), open to 8.0. No glazing,
                no doors: a post at each end where that exit's frame stood, a
                head bar and a brass threshold on the seam. Inside it the
-               glazing, the foot band and the fins below 8.3 go; the fins
-               carry on over it to the cornice. The archive's bronze portal
+               glazing and the foot band go; over it the fins start at the
+               tower's ring top (12.0, 40 studs), over s4's double-height
+               lobby, and rise to the cornice (answer 89's wrap). The archive's bronze portal
                jambs stand free in the shared lobby. The two exits inside
                keep their records and their 출구 EXIT n signs, hung under the
                head bar on their axes, signed both ways.
@@ -6613,15 +6617,17 @@ Interfaces     Stadium.interfaces (plan studs): washR, washZ0, washZ1 (s3's
                else provisional values printing PROVISIONAL lines. The
                towers' side of each joint (face, terrace ends, arch springs)
                is s4's seoul_towers.joint, used when present, else s4's
-               values in seoul_stadium.py printing PROVISIONAL lines.
+               values (GUST and SKY GATE mirrored by answer 109) in
+               seoul_stadium.py printing PROVISIONAL lines.
 Checks         seoul_plan.py prints: every s2 archive id built or omitted, the
                part budgets, no coplanar overlap, no interpenetration, the
                lanes round the well heads, the deck's openings inside r 7.0;
                per joint its half-angle against s4's, its arc clear from the
                concourse to the seam up to the house door height but for the
                jambs, a 12-stud lane on its bearing and on each of its exits'
-               axes into the lobby, and no part but the jambs in the tower's
-               foot ring or footprint.
+               axes into the lobby, and no part but the jambs below the ring's
+               top in the tower's ring outline (base and foot ring) or its
+               crescent (s4's lobby between the seam and its face).
                Tests: studio/context/tests/seoul_stadium*_test.py and
                tests/seoul_stadium.luau (a mock build).
 ]==]
