@@ -1,7 +1,8 @@
 --!strict
 -- ECLIPSE's shadow run (brief 41 item 12), on each client: the show core runs beside today's rig and writes nothing
 -- (no part, no attribute, nothing on the bus). Its output goes to diagnostics only. Off (Kit.ClubLife.Show.Shadow
--- false), it returns at once.
+-- false), it returns at once. It returns at once too while Kit.ClubLife.Show.Heads is on: the heads then run on the
+-- show core itself (RaveRig's RaveRigCones, through RaveShow), so the shadow stands down.
 -- Each RenderStepped frame while the club set plays it reads the set the way RaveRig does: the ClubRig script's
 -- ObjectValue Music (an AudioPlayer), its Track attribute (a Kit.Sound.Assets key, SoundNames.Attr.Track) and its
 -- TimePosition and TimeLength. Nothing runs while there is no rig, no player or no track, or while the player carries
@@ -27,7 +28,7 @@ local RunService = game:GetService("RunService")
 
 local Kit = require("../DalbitShared/Kit")
 local Show = Kit.ClubLife.Show
-if not Show.Shadow then
+if not Show.Shadow or Show.Heads then
 	return
 end
 local Plan = require("../DalbitShared/Plan")

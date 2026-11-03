@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs studio/club/tests/rave.luau with the sources it needs: Plan, Kit, ClubRig (with its rave hook), ClubRig at BASE
-# (the test strips its hook lines to make the template) and RaveRig. Run from the repo root: sh studio/club/tests/rave.sh
+# (the test strips its hook lines to make the template), RaveRig and RaveRig's parts (RaveRigState and the rest). Run from the repo root: sh studio/club/tests/rave.sh
 # The sources go in through a bundle file (the test wrapped in a function called with them as long strings), not as
 # command-line arguments, which together pass macOS's argument limit. The bundle sits in a temporary club/tests/ folder
 # beside copies of studio/club/client, studio/sound/client and studio/build/BuildNames.luau laid out as in studio/, so
@@ -27,6 +27,14 @@ sources = [
     "studio/build/Build/ClubRig.client.luau",
     os.path.join(tmp, "base.luau"),
     "studio/club/client/RaveRig.client.luau",
+    # RaveRig's parts, in rave.luau's RAVE_PARTS order
+    "studio/club/client/RaveRigState.luau",
+    "studio/club/client/RaveRigBeat.luau",
+    "studio/club/client/RaveRigCones.luau",
+    "studio/club/client/RaveRigLasers.luau",
+    "studio/club/client/RaveRigLoop.luau",
+    "studio/club/client/RaveRigHaze.luau",
+    "studio/club/client/RaveRigDj.luau",
 ]
 texts = []
 for path in sources:
