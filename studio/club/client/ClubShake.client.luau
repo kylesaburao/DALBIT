@@ -18,8 +18,8 @@
 -- Kit.ClubLife.Client.BeatDecay, the decay ClubRig's own Beat uses (published to it as ClubLife's BeatDecay); the
 -- swell is the semantic stream's energy (ClubBeat.state); the jolt and the hands-up come on each peak event (a drop
 -- cue, ClubBeat.isPeak) a ClubBeat follower crosses, so a join or seek replays none. That signal needs a playing
--- track, not the Rig. With the switch false, or no track, song position or ClubBeat Track for the key (each warned
--- once), the signal is the Rig's: ClubRig's Beat, Swell and Drop on its Rig model, and no Rig, no shake.
+-- track, not the Rig. With the switch false, or no song position or ClubBeat Track for the key (each warned once),
+-- or no AudioPlayer streamed in, the signal is the Rig's: ClubRig's Beat, Swell and Drop on its Rig model, and no Rig, no shake.
 -- The primary DJ's drop hands-up: on each Drop (or peak event), Anim_DjgHandsUp (authored for the deck spot; while
 -- its id is 0, Anim_DjHandsUp; skipped while that is 0 too) plays once, locally, on the DJ in
 -- Workspace.DalbitCrowd whose DjRole attribute (ClubLife's) is DjPrimary: Hina outside the club event, whoever holds
@@ -231,11 +231,12 @@ end
 task.spawn(gridStart)
 
 -- the grid's beat and swell this frame, and a jolt (and the DJ's hands-up) on a peak event; nil when the grid has no
--- playing track to follow (warned once), so the Rig's signal stands in
+-- playing track to follow (warned once, but for no AudioPlayer), so the Rig's signal stands in
 local function readGrid(g: Grid, decay: number, seekJump: number): (number?, number?)
 	local audio = g.music()
+	-- the AudioPlayer streams in with the Rig: without it the Rig's signal is none too, so nothing the player sees
+	-- changes and nothing warns
 	if audio == nil then
-		warnOnce("no ECLIPSE AudioPlayer: the shake stays on the Rig")
 		return nil, nil
 	end
 	local key, seconds = DanceTempo.track(audio)
@@ -269,6 +270,7 @@ end
 local function readSignal(r: Model?): (number, number, boolean)
 	local g = grid
 	if a(C.ShowBeatShake) == true and g ~= nil then
+		-- SeekJump is published with the values the apply step waits for (ShakeDropDecay), so it is here
 		local beat, swell = readGrid(g, Kit.ClubLife.Client.BeatDecay, a(ClubNames.Config.SeekJump))
 		if beat ~= nil and swell ~= nil then
 			if r ~= nil then
