@@ -125,10 +125,11 @@ def test_reflex_corner():
     edges = land["tower_edges"](NOTCHED)
     reflex = [e for e in edges if e[5] < 0]
     check(len(reflex) == 1 and reflex[0][1] == (20.0, 20.0), "tower_edges finds the one reflex corner, at (10, 8)")
-    run, flush = land["corner_reach"](12.0, reflex[0][5])
-    check(run == 0.0 and flush, "a walk runs no further past a reflex corner")
-    check(land["reflex_trim"](12.0, reflex[0][5]) > 0 and land["reflex_trim"](12.0, math.pi / 2) == 0.0,
-          "a walk stops short of a reflex corner only")
+    run, lap, over = land["corner_reach"](12.0, reflex[0][5])
+    check(run == 0.0 and lap > 0 and over, "at a reflex corner a walk runs no further and its last lap lies over the "
+          "next one")
+    run, lap, over = land["corner_reach"](12.0, math.pi / 2)
+    check(run > 0 and lap == 0.0 and not over, "at a right angle a walk runs past the corner, flush with the next")
 
 
 def main():
