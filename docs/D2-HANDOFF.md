@@ -12,7 +12,8 @@ relaying it. Rebase right before adding an answer: the main director numbers ans
 **Last updated:** 2026-11-02, at the close-out (the user: "Please start to close up and let work up right now run to
 natural completion. The next director will pick up"). Brief 42 runs to answer 111 (main d897483c); `seoul` 3a8ba67c.
 **The main director absorbs this work** (the user, 2026-11-02, asked whether "the next director" meant the main director:
-"absorb"); no new d2 is started. No question waits on the user. The builders are finishing their running implementers and writing their area files
+"absorb"; the main director confirmed with the user that it absorbs brief 42 in its next session, not this one); no new
+d2 is started, and no place moves until then. No question waits on the user. The builders are finishing their running implementers and writing their area files
 (`docs/builders/s1.md` to `s5.md`); read those for the latest branches, shas and candidates.
 
 ## Places (d2's only)
