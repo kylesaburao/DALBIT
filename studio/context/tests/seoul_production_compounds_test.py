@@ -3,8 +3,9 @@
 Compounds shapes, docs/detail-notes/seoul/production.md, turned by MOCK_YAW): one member part per archive member with
 its id, every part inside its compound's model and every model within the chunk limit, the gate row, rung pitch,
 structural flags on structure only, finishes from the Finish table only, the riser well and the ladder's opening left
-open, and ladder_rows on its own. Prints each failure and one DONE line; exits nonzero on a failure. Run from the repo
-root:
+open, and ladder_rows on its own. Parts are read through RowWriter.part and corners, the Meta, Models and Gates rows as
+the writer was given them (tables()' encoding is the builder's). Prints each failure and one DONE line; exits nonzero
+on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_production_compounds_test.py
 """
 import math
@@ -134,11 +135,42 @@ ME = {c: i for i, c in enumerate(sr.COLUMNS[sr.KEY_META])}
 G = {c: i for i, c in enumerate(sr.COLUMNS[sr.KEY_GATES])}
 
 
+class Recorder(sr.RowWriter):
+    """The writer, recording the Meta, Models and Gates rows it is given as written (tables()' encoding is the
+    builder's, so the checks read parts through part(i) and these records)."""
+
+    def __init__(self):
+        super().__init__()
+        self.metas, self.models, self.gates = {}, {}, []
+
+    def meta(self, source_id, group, component, placement):
+        index = super().meta(source_id, group, component, placement)
+        self.metas[index] = [source_id, group, component, placement]
+        return index
+
+    def model(self, name, parent=0, stream=sr.STREAM_ATOMIC, attrs=None, tags=None, pivot_attr="", pivot=None):
+        index = super().model(name, parent, stream, attrs, tags, pivot_attr, pivot)
+        self.models[index] = [name, parent, stream, attrs, tags, pivot_attr, pivot]
+        return index
+
+    def gate(self, model, hx, hy, hz, width, cx, cy, open_yaw, carrier, sound):
+        index = super().gate(model, hx, hy, hz, width, cx, cy, open_yaw, carrier, sound)
+        self.gates.append([model, hx, hy, hz, width, cx, cy, open_yaw, carrier, sound])
+        return index
+
+    def view(self):
+        """The rows as written, keyed as the schema: parts read through part(i)."""
+        return {sr.KEY_PARTS: [self.part(i) for i in range(1, self.count() + 1)],
+                sr.KEY_META: [self.metas[i] for i in range(1, len(self.metas) + 1)],
+                sr.KEY_MODELS: [self.models[i] for i in range(1, len(self.models) + 1)],
+                sr.KEY_GATES: list(self.gates)}
+
+
 def build():
     prod = dict(Compounds=[mock_compound()], Finish=FINISH, Detail=dict(GateClearance=CLEARANCE))
-    rs = sr.Rows()
+    rs = Recorder()
     models = spc.rows(rs, prod)
-    return prod, rs, models, rs.tables()
+    return prod, rs, models, rs.view()
 
 
 def meta_of(t, row):
@@ -301,7 +333,14 @@ def test_openings(prod, t):
         check("%s split into pieces" % key, len(own) > 1, "%d" % len(own))
         check("%s leaves the riser well open" % key, not any(overlaps(local_aabb(r, c[key]), hole) for r in own))
     hatch = [r for r in parts if meta_of(t, r)[ME["sourceId"]] == spc.HATCH_ID % c["Index"]]
-    check("a hatch over the riser", len(hatch) > 0)
+    hole = local_aabb(riser_row, c["Plinth"])
+    check("the riser hatch stands propped open beside the well",
+          len(hatch) > 0 and not any(overlaps(local_aabb(r, c["Plinth"]), hole) for r in hatch))
+    plate = [r for r in hatch if meta_of(t, r)[ME["component"]] == "riser_hatch"]
+    check("the hatch plate stands up", len(plate) == 1 and plate[0][P["sz"]] > plate[0][P["sy"]])
+    lip = [r for r in hatch if meta_of(t, r)[ME["component"]] == "riser_hatch.kick"]
+    check("a kick-plate lip on each side of the opening", len(lip) == 4
+          and all(sr.FLAG_DECOR not in r[P["flags"]] for r in lip))
     for deck in c["Pylon"]["Platforms"]:
         pieces = [r for r in parts if meta_of(t, r)[ME["sourceId"]] == deck["Id"]
                   and meta_of(t, r)[ME["component"]] in ("service_platform", "service_platform.piece")]
@@ -319,6 +358,36 @@ def test_openings(prod, t):
               len(posts) > 0 and not any(overlaps(local_aabb(r, deck), front) for r in posts))
 
 
+def test_real_data():
+    """The real Production table, once seoul_production.py is on the branch: every gate opens a quarter turn,
+    outward, and every model stays within the chunk limit."""
+    here = os.path.dirname(HERE)
+    path = os.path.join(here, "seoul_production.py")
+    if not os.path.exists(path):
+        print("NOTE seoul_production.py isn't on this branch yet: the real-data checks run once it lands")
+        return
+    import runpy
+    import seoul_plan
+    objects, constants, _ = seoul_plan.load_archive()
+    ctx = seoul_plan.Ctx(objects, constants)
+    prod = runpy.run_path(path, run_name="notmain")["section"](ctx)
+    rs = Recorder()
+    spc.rows(rs, prod)
+    gates = rs.gates
+    check("real data: a gate per compound", len(gates) == len(prod["Compounds"]), "%d" % len(gates))
+    check("real data: every gate opens a quarter turn",
+          all(math.isclose(abs(g[G["openYaw"]]), 90, abs_tol=TOL) for g in gates),
+          repr([g[G["openYaw"]] for g in gates]))
+    for comp, g in zip(prod["Compounds"], gates):
+        h, ang = (g[G["hx"]], g[G["hy"]]), math.radians(g[G["openYaw"]])
+        dx, dy = g[G["cx"]] - h[0], g[G["cy"]] - h[1]
+        swung = (h[0] + dx * math.cos(ang) - dy * math.sin(ang), h[1] + dx * math.sin(ang) + dy * math.cos(ang))
+        check("real data: compound %d's gate swings outward" % comp["Index"],
+              math.dist(swung, comp["Centre"][:2]) > math.dist((g[G["cx"]], g[G["cy"]]), comp["Centre"][:2]))
+    sizes = [rs.parts_in(m) for m in rs.models]
+    check("real data: every model within the chunk limit", max(sizes) <= spc.CHUNK_LIMIT, repr(max(sizes)))
+
+
 def main():
     prod, rs, models, t = build()
     test_members(prod, t)
@@ -328,6 +397,7 @@ def main():
     test_structural(t)
     test_finishes(t)
     test_openings(prod, t)
+    test_real_data()
     wrapped = sr.Rows()
     spc.rows(wrapped, dict(Production=dict(Compounds=[mock_compound()], Finish=FINISH,
                                            Detail=dict(GateClearance=CLEARANCE))))
