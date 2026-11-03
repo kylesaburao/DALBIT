@@ -67,8 +67,9 @@
 -- Values: the rave's from ReplicatedStorage.ClubLife (Kit.ClubLife.Rave), the rig's from ClubRig's own build
 -- attributes. Names: RaveNames' (through ClubRave), the music player's SoundNames', the rest RaveRigNames'. A rig part
 -- it can't read (a laser with no lens, a head with no pivot, a wash with no haze) is left out with one warning.
--- Its parts: this script is the wiring (the rig's and ClubLife's streams, the handshake with ClubRig, the hand-backs, the
--- beat flashes and the frame handler); the rest are its strict siblings, each handed the one frame record:
+-- Its parts: this script is the venue runner (below); RaveRigSession is one rig's wiring (the rig's and ClubLife's
+-- streams, the handshake with ClubRig, the hand-backs, the beat flashes and the frame handler); the rest are its strict
+-- siblings, each handed the session's one frame record:
 --   RaveRigState   the frame record and each field's writer
 --   RaveRigBeat    the beat clock, the sections and the special moments
 --   RaveRigCones   the cones on the bus, the heads through the show core (RaveShow, RaveHeadCues) with the flag on
@@ -80,434 +81,158 @@
 --                  nil under BASELINE, Normal, reduce motion, the switch off or with no room show (hazeFrame's
 --                  fields from the venue session's evaluated RoomShow); its puffs replace the drop's own
 --   RaveRigDj      the DJ front light
+-- The venue runner (brief 41 item 21, docs/detail-notes/show-control/venues.md sections 2 to 4): this script finds the
+-- show rigs and runs one RaveRigSession per rig (the per-rig body: everything above, per rig), through
+-- VenueRigs.registry. It finds rigs by the CollectionService tag VenueNames.Tag.Rig (the tagged rigs already present
+-- and those added), and, until the build turn tags the ECLIPSE rig, by the Building's descendants (a ClubRig script
+-- arriving is its rig arriving, ClubFixtures.rigOf), the Building found by its folders' ChildAdded with no yield. A
+-- rig's venue is its VenueNames.Attr.Venue (nil: VenueNames.Default); each session writes only RaveBuses.of(its venue
+-- id) and reads its venue's Kit.ShowVenues entry. A rig whose venue id names no venue warns once and runs nothing; a
+-- venue whose rigs run no session (no Rave values: a dormant venue, VenueRigs.idle) warns once per venue and runs
+-- nothing. A rig's session stops (its Scope cleaned, everything handed back) when the rig leaves the place or loses
+-- its tag (a rig the Building path found keeps its session while it is in the place). The venue session's seam is
+-- RaveRigSession's deps.show (its header).
 -- Nothing it sets replicates. Script (RunContext Client) at ReplicatedStorage.DalbitClub.RaveRig. Mirror of
 -- studio/club/client/RaveRig.client.luau in the project folder.
-local Players = game:GetService("Players")
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
-local ClubRave = require("./ClubRave")
-local HaloShow = require("./HaloShow")
-local RigCache = require("./RigCache")
 local ClubFixtures = require("./ClubFixtures")
-local LightsNames = require("./ClubLightsNames")
 local N = require("./RaveRigNames")
-local RaveRigState = require("./RaveRigState")
-local RaveRigBeat = require("./RaveRigBeat")
-local RaveRigCones = require("./RaveRigCones")
-local RaveRigLasers = require("./RaveRigLasers")
-local RaveRigLoop = require("./RaveRigLoop")
-local RaveRigHaze = require("./RaveRigHaze")
-local RaveRigDj = require("./RaveRigDj")
-local RaveRigRoom = require("./RaveRigRoom")
-local ClubWarn = require("./ClubWarn")
-local RoomHaze = require("./RoomHaze")
+local RaveBuses = require("./RaveBuses")
+local RaveRigSession = require("./RaveRigSession")
+local VenueNames = require("./VenueNames")
+local VenueRigs = require("./VenueRigs")
+local ClubRave = require("./ClubRave")
 local Kit = require("../DalbitShared/Kit")
-local Plan = require("../DalbitShared/Plan")
+local Scope = require("../DalbitShared/Scope")
 -- the sound system's names, once its folder has replicated
 ReplicatedStorage:WaitForChild(N.Module.SoundFolder):WaitForChild(N.Module.SoundNames)
 local SoundNames = require("../DalbitSound/SoundNames")
 
-type Cache = RigCache.Cache
+local MODULE = "RaveRig"
 
-local player = Players.LocalPlayer
-local building = workspace:WaitForChild(N.Place.Root):WaitForChild(N.Place.Building)
-local connections: { RBXScriptConnection } = {} -- the script's own, disconnected as it is destroyed
+type Venue = RaveRigSession.Venue
+type Session = RaveRigSession.Session
 
--- one warning per reason
+-- the script's own lifetime, cleaned as it is destroyed; each rig's removal watch, disconnected at its removal
+local scope = Scope.new()
+local watches: { [Instance]: RBXScriptConnection } = {}
+
+-- one warning per reason (venue ids, rig shapes)
 local warned: { [string]: boolean } = {}
 local function warnOnce(key: string, message: string)
-	if not warned[key] then
+	if warned[key] == nil then
 		warned[key] = true
-		warn("RaveRig: " .. message)
+		warn(MODULE .. ": " .. message)
 	end
 end
 
--- the frame record every part reads (RaveRigState lists each field's writer), and the parts' own state
-local ctx = RaveRigState.new()
-local beat = RaveRigBeat.new()
-local haze = RaveRigHaze.new()
-local beams = RaveRigLasers.new(script)
-local djLight = RaveRigDj.new()
--- ECLIPSE's lasers and loop on the room generators: the venue's values (Kit.ClubLife.Show is Kit.Venues.eclipse.Show)
-local room = RaveRigRoom.new({
-	show = Kit.ClubLife.Show,
-	mounts = Plan.CLUB_LASERS,
-	centre = Plan.HALO_OUTER,
-	rays = Kit.Detail.LASER_BEAMS,
-	ovals = { Plan.HALO_OUTER, Plan.HALO_INNER, Plan.CORONA },
-}, ClubWarn.new("RaveRigRoom", warn))
-
--- the rig's cache (RigCache), with the lasers' rays (characters and the lasers excluded)
-local function build(m: Model, cs: Instance): Cache
-	local rays = RaycastParams.new()
-	rays.FilterType = Enum.RaycastFilterType.Exclude
-	return RigCache.build(m, cs, rays, warnOnce)
-end
-
--- the rig's parts, cached when a Rig streams in (it streams whole); the haze machines' nozzle emitters as they stream in
-local function take(inst: Instance)
-	local found = ClubFixtures.rigOf(inst)
-	local machine = if found == nil then ClubFixtures.machineOf(inst) else nil
-	if found ~= nil then
-		ctx.rig, ctx.cache = found, nil
-	elseif machine ~= nil then
-		RaveRigHaze.add(haze, machine)
-	end
-end
-for _, d in building:GetDescendants() do
-	take(d)
-end
-table.insert(connections, building.DescendantAdded:Connect(take))
-
--- the rave's values, read again whenever ClubLife's attributes change (or ClubLife is replaced)
-local dirty = true
-local lifeConn: RBXScriptConnection? = nil
-
--- the handshake: the scope asked and for how long; the flash; the accent ClubRig's wash was last handed (nil: none set)
-local asked = 0
-local asking: string? = nil
-local flashUntil = -math.huge
-local flashKey: number?, flashDrop: number? = nil, nil
-local flashing: number | false = false
-local washAccent: string? = nil
--- the level of the last ask, and whether the scope asked last changed for the room alone (RaveRigRoom.scope)
-local askedLevel: string? = nil
-local roomTurn = false
-
--- the cones' bus, and the heads' show core with Kit.ClubLife.Show.Heads on (RaveRigCones builds it once, here)
-local coneBus = RaveRigCones.new(warnOnce)
--- whether any show family switch is on (read once): the staff's Off and Strobe then run as leases (RaveLevel)
-local shows = ClubRave.showOn(Kit.ClubLife.Show, ClubRave.SHOW_SWITCHES)
-
--- the Off lease on the bus: every head's and par's level 0, the aims kept
-local function blackout(bus: ClubRave.Bus)
-	for n in bus.heads do
-		bus.heads[n] = 0
-	end
-	for lens in bus.pars do
-		bus.pars[lens] = 0
-	end
-end
--- the haze on the show's scenes, ECLIPSE's values and bus passed in (venues.md), its frame refilled each frame; the
--- frame's puffs, hasAtmosphere and atmosphere come from the venue session's RoomShow, evaluated at the frame's song
--- time (puffs nil until the session sets them)
-local roomHaze = RoomHaze.new({
-	show = Kit.ClubLife.Show,
-	rave = Kit.ClubLife.Rave,
-	plan = Plan,
+local registry = VenueRigs.registry({
+	venues = Kit.ShowVenues,
+	names = VenueNames,
+	start = function(rig: Model, venue: Venue): Session
+		local reason = VenueRigs.idle(venue, ClubRave.SHOW_SWITCHES)
+		if reason ~= nil then
+			-- a venue whose rigs run no session: an idle one, which holds and hands back nothing
+			warnOnce(reason, reason)
+			return RaveRigSession.idle()
+		end
+		local zone = rig.Parent
+		return RaveRigSession.start({
+			rig = rig,
+			venueId = venue.Id,
+			venue = venue,
+			bus = RaveBuses.of(venue.Id),
+			zone = if zone ~= nil then zone else rig,
+			fallback = script,
+			track = SoundNames.Attr.Track,
+			show = nil,
+		})
+	end,
+	stop = RaveRigSession.stop,
 	warn = warn,
-}, ClubRave.bus)
-local hazeFrame: RoomHaze.Frame =
-	{ puffs = nil, hasAtmosphere = false, atmosphere = {}, songTime = 0, jumped = false, calm = false, accent = false }
+})
 
--- hands back what this script no longer keeps (loop, lasers: whether it may go on writing each): the loop's built
--- colours, the beams' built widths (and, after "over", the club show's beam transparency), the beat flash, and the
--- wash's own colours back to ClubRig
-local function handBack(loop: boolean, lasers: boolean)
-	local cache, rig, P = ctx.cache, ctx.rig, ctx.params
-	if cache ~= nil and ctx.ownedLasers and not lasers then
-		RaveRigLasers.handBack(ctx, cache)
+-- a rig's session stopped and its watch dropped
+local function remove(rig: Instance)
+	local watch: RBXScriptConnection? = watches[rig]
+	if watch ~= nil then
+		watches[rig] = nil
+		watch:Disconnect()
 	end
-	if not lasers then
-		ctx.ownedLasers, ctx.overLasers = false, false
-		if flashing ~= false and rig ~= nil and P ~= nil then
-			rig:SetAttribute(P.Flash, false)
-		end
-		flashing = false
-	end
-	if cache ~= nil and ctx.ownedLoop and not loop then
-		RaveRigLoop.handBack(cache)
-		RaveRigLasers.handBackColours(cache)
-	end
-	if not loop then
-		ctx.ownedLoop = false
-		if washAccent ~= nil and rig ~= nil and P ~= nil then
-			rig:SetAttribute(P.AccentAttr, nil)
-			rig:SetAttribute(P.AccentLensAttr, nil)
-		end
-		washAccent = nil
+	if registry:session(rig :: Model) ~= nil then
+		registry:remove(rig :: Model)
 	end
 end
 
--- the cones (RaveRigCones: the heads and pars, only while Kit's Cones.Enabled; dark under the Off lease) and the DJ
--- front light (RaveRigDj, whenever on but under the Off lease) this frame, or handed back
-local function cones(on: boolean, music: AudioPlayer?, track: string?)
-	local cache, params = ctx.cache, ctx.params
-	local C = if params ~= nil then params.cones else nil
-	local off = ctx.lease == ClubRave.LEASE.OFF
-	if on and cache ~= nil and params ~= nil and C ~= nil and C.Enabled then
-		RaveRigCones.write(coneBus, ctx, cache, params, C, music, track)
-		if off then
-			blackout(coneBus.bus)
-		end
-	elseif coneBus.bus.active then
-		RaveRigCones.off(coneBus)
-	end
-	if not on then
-		RoomHaze.off(roomHaze)
-	end
-	if on and not off and cache ~= nil and params ~= nil and C ~= nil then
-		RaveRigDj.drive(djLight, ctx, cache, params, C)
-	else
-		RaveRigDj.back(djLight)
-	end
-end
-
--- hands everything back and stops asking
-local function release()
-	cones(false)
-	handBack(false, false)
-	local rig, P = ctx.rig, ctx.params
-	if asking ~= nil and rig ~= nil and P ~= nil then
-		rig:SetAttribute(P.Own, false)
-	end
-	asking = nil
-end
-
--- the accents' colours (lights and lenses): violet ClubRig's, red Kit's
-local function accents(c: Cache, params: ClubRave.Params)
-	ctx.accentLight[ClubRave.VIOLET], ctx.accentLens[ClubRave.VIOLET] = c.violet, c.violetLens
-	ctx.accentLight[ClubRave.RED], ctx.accentLens[ClubRave.RED] = params.RedLight, params.RedLens
-end
-
--- the loop, and with writeAll the lasers, for this frame's state
-local writeAll, writeOver = false, false
-local accentDirty = true
-local function write()
-	local c, r, params, halo = ctx.cache, ctx.rig, ctx.params, ctx.halo
-	if c == nil or r == nil or r.Parent == nil or params == nil or halo == nil then
+-- a rig's session started (once), watched for its leaving the place
+local function add(rig: Instance)
+	if not rig:IsA("Model") then
+		warnOnce(rig:GetFullName(), "a " .. rig.ClassName .. " carries the show rig tag; only a rig model runs a show")
 		return
 	end
-	ctx.ownedLoop = true
-	local state = ctx.state
-	local accent = state.accent
-	local L = state.L
-	local fixtures = if L ~= nil and L.fixtures ~= nil then L.fixtures else params.clubFixtures
-	-- the wash's accent, through ClubRig's hook. ClubRig takes a new one on its next frame, or this one, whichever
-	-- order the two run in, so for the frame the accent is handed over this script's own fixtures show white: the old
-	-- and the new accent never show together
-	local wash = if fixtures.Wash then accent else nil
-	if wash ~= washAccent then
-		washAccent = wash
-		r:SetAttribute(params.AccentAttr, if wash ~= nil then ctx.accentLight[wash] else nil)
-		r:SetAttribute(params.AccentLensAttr, if wash ~= nil then ctx.accentLens[wash] else nil)
-		accent = nil
-	end
-	if ctx.lease == ClubRave.LEASE.OFF then
-		RaveRigLoop.dark(c)
-	else
-		RaveRigLoop.write(ctx, c, params, halo, accent, fixtures.Halo == true, RaveRigRoom.loopOf(room))
-	end
-	if not writeAll then
-		RaveRigLasers.writeClub(beams, ctx, c, params, accent)
+	local watching: RBXScriptConnection? = watches[rig]
+	if watching ~= nil then
 		return
 	end
-	ctx.ownedLasers, ctx.overLasers = true, writeOver
-	if room.lasersOn then
-		RaveRigLasers.writeRoom(beams, ctx, c, params, accent, room.beams)
-	elseif state.L ~= nil then
-		RaveRigLasers.write(beams, ctx, c, params, accent)
-	else
-		warnOnce("roomLasers", "the room's lasers have no frame at Club this frame; the beams hold")
-	end
-end
-
--- ClubLife, its values read again when they change
-local function refreshLife()
-	local now = ReplicatedStorage:FindFirstChild(N.Life.Folder)
-	if now ~= ctx.life then
-		ctx.life, dirty = now, true
-		if lifeConn ~= nil then
-			lifeConn:Disconnect()
+	watches[rig] = rig.AncestryChanged:Connect(function()
+		if not rig:IsDescendantOf(game) then
+			remove(rig)
 		end
-		lifeConn = if now ~= nil
-			then now.AttributeChanged:Connect(function()
-				dirty = true
-			end)
-			else nil
-	end
-	local life = ctx.life
-	if dirty and life ~= nil then
-		local attrs = life:GetAttributes()
-		local P = ClubRave.params(attrs)
-		ctx.params = P
-		ctx.halo = if P ~= nil then HaloShow.params(attrs) else nil
-		RaveRigLasers.clearLevels(beams)
-		RaveRigLasers.clearColours(beams)
-		accentDirty = true
-		dirty = false
-	end
+	end)
+	registry:add(rig, rig:GetAttribute(VenueNames.Attr.Venue))
 end
 
--- the rig's cache, made when a Rig has streamed in and dropped when it streams out
-local function refreshRig()
-	local old = ctx.rig
-	if old ~= nil and old.Parent == nil then
-		ctx.rig, ctx.cache = nil, nil
-	end
-	local rig = ctx.rig
-	local cs = if rig ~= nil then rig:FindFirstChild(N.Rig.Script) else nil
-	if rig ~= nil and ctx.cache == nil and cs ~= nil then
-		ctx.cache = build(rig, cs)
-		RaveRigLasers.clearColours(beams)
-		accentDirty = true
+-- the tagged rigs, present and to come, and their untagging
+for _, rig in CollectionService:GetTagged(VenueNames.Tag.Rig) do
+	add(rig)
+end
+scope:add(CollectionService:GetInstanceAddedSignal(VenueNames.Tag.Rig):Connect(add))
+scope:add(CollectionService:GetInstanceRemovedSignal(VenueNames.Tag.Rig):Connect(remove))
+
+-- the untagged ECLIPSE rig (until the build turn tags it): a ClubRig script in the Building is its rig arriving
+local function take(inst: Instance)
+	local rig = ClubFixtures.rigOf(inst)
+	if rig ~= nil then
+		add(rig)
 	end
 end
-
--- the club set's player (ClubRig's ObjectValue Music)
-local function musicOf(c: Cache): AudioPlayer?
-	local ref = c.script:FindFirstChild(N.Rig.Music)
-	local value = if ref ~= nil and ref:IsA("ObjectValue") then ref.Value else nil
-	return if value ~= nil and value:IsA("AudioPlayer") then value else nil
-end
-
--- the level and the scope asked for it, and how to write given ClubRig's answer; hands back what is no longer kept
-local function ask(
-	r: Model,
-	lf: Instance,
-	params: ClubRave.Params,
-	track: string?,
-	dt: number,
-	scene: string?
-): (string?, string)
-	local sky = ReplicatedStorage:FindFirstChild(N.Sky.Sync)
-	local eventName = lf:GetAttribute(N.Life.EventAttribute)
-	local event = sky ~= nil and type(eventName) == "string" and sky:GetAttribute(eventName) == true
-	local calmName = lf:GetAttribute(N.Life.ReduceMotion)
-	local calm = type(calmName) == "string" and player:GetAttribute(calmName) == true
-	coneBus.comfort.reduceMotion = calm
-	-- the staff's LASER SWEEP (ClubLightsRig sets the flag on this client): Rave at least, every laser group in unison
-	local sweep = player:GetAttribute(LightsNames.Player.Sweep) == true
-	ctx.state.unison = sweep
-	local cue = r:GetAttribute(N.Live.Cue) :: string?
-	ctx.level = ClubRave.level(track, params.hard, event, cue, calm, sweep, shows)
-	ctx.lease = ClubRave.lease(cue, calm, shows)
-	local c = ctx.cache
-	local scope = ClubRave.scope(ctx.level, params, ctx.lease)
-	-- the room's lasers take the fan at Club, but never under the Off lease (ClubRig keeps the lasers dark)
-	scope = if c ~= nil and ctx.lease ~= ClubRave.LEASE.OFF
-		then RaveRigRoom.scope(room, c, ctx.level, scope, params, scene)
-		else scope
-	if scope ~= asking then
-		-- the room's turn at Club (Rave_OwnLoop and Rave_OwnAll, the level kept): the cones hold while ClubRig answers
-		roomTurn = scope ~= nil and asking ~= nil and ctx.level == askedLevel
-		asking, asked = scope, 0
-		r:SetAttribute(params.Own, if scope ~= nil then scope else false)
+local function watchBuilding(building: Instance)
+	for _, d in building:GetDescendants() do
+		take(d)
 	end
-	askedLevel = ctx.level
-	asked += dt
-	local mode = ClubRave.drive(scope, r:GetAttribute(params.Yield), asked, params.HookWait, params)
-	-- what may stay this script's: the scope asked, while ClubRig answers it or the answer is awaited
-	local holding = mode ~= ClubRave.DRIVE.NONE
-	handBack(holding, holding and scope == params.OwnAll)
-	return scope, mode
+	scope:add(building.DescendantAdded:Connect(take))
 end
-
--- the beat flashes, through ClubRig (one with the hook), under Rave_OwnAll only: the flag carries the level's
--- FlashBoost while on (false while off)
-local function flash(c: Cache, r: Model, params: ClubRave.Params)
-	local state, sec = ctx.state, ctx.sec
-	if state.flashKey ~= nil and (state.flashKey ~= flashKey or sec.dropAt ~= flashDrop) then
-		flashUntil = ctx.clock + c.flashOn
-	end
-	flashKey, flashDrop = state.flashKey, sec.dropAt
-	local on = if ctx.clock < flashUntil then state.L.FlashBoost else false
-	if on ~= flashing then
-		flashing = on
-		r:SetAttribute(params.Flash, on)
-	end
-end
-
-local function onRender(dt: number)
-	ctx.clock += dt
-	refreshLife()
-	refreshRig()
-	local c, r, params, lf = ctx.cache, ctx.rig, ctx.params, ctx.life
-	local music = if c ~= nil then musicOf(c) else nil
-	if c == nil or r == nil or params == nil or ctx.halo == nil or lf == nil or music == nil then
-		release()
+-- the folder named name in parent, now or once it arrives (no yield)
+local function onChild(parent: Instance, name: string, found: (Instance) -> ())
+	local now = parent:FindFirstChild(name)
+	if now ~= nil then
+		found(now)
 		return
 	end
-	local value = music:GetAttribute(SoundNames.Attr.Track)
-	local track = if type(value) == "string" then value else nil
-	local scene = RaveRigRoom.scene(room, coneBus.show, track, music.TimePosition)
-	local scope, mode = ask(r, lf, params, track, dt, scene)
-	local pos = music.TimePosition
-	local clockNow, b, beatLen, base, phraseBase, bpm = RaveRigBeat.tick(beat, ctx, c, r, lf, params, track, pos)
-	-- a seek (the set's TimePosition jumping more than a beat off its run): the onset clock starts a phrase there (the
-	-- tempo grid and the sections follow the position by themselves)
-	local lastPos = beat.lastPos
-	local jumped = lastPos ~= nil and math.abs(pos - lastPos - dt * music.PlaybackSpeed) > clockNow.len
-	beat.lastPos = pos
-	RaveRigBeat.sections(beat, ctx, r, params, pos, b, beatLen)
-	-- a drop's start (not a seek into one): the haze machines puff, at Club, Rave and Event only; on the onset clock
-	-- each drop starts a phrase
-	local sec = ctx.sec
-	local newDrop = sec.dropAt ~= nil and sec.dropAt ~= beat.lastDropAt and not jumped
-	if sec.dropAt ~= beat.lastDropAt or jumped then
-		beat.lastDropAt = sec.dropAt
-		if (sec.dropAt ~= nil or jumped) and bpm == nil then
-			ClubRave.reanchor(clockNow, ctx.clock, params.PhraseBeats)
-			base, phraseBase = clockNow.base, clockNow.phrases
+	local conn: RBXScriptConnection
+	conn = scope:add(parent.ChildAdded:Connect(function(child: Instance)
+		if child.Name == name then
+			conn:Disconnect()
+			found(child)
 		end
-	end
-	if mode ~= ClubRave.DRIVE.OWN and mode ~= ClubRave.DRIVE.OVER then
-		if not (roomTurn and mode == ClubRave.DRIVE.WAIT) then
-			cones(false)
-		end
-		return
-	end
-	roomTurn = false
-	RaveRigBeat.moment(beat, ctx, params, pos, beatLen)
-	if accentDirty then
-		accents(c, params)
-		accentDirty = false
-	end
-	local swell = r:GetAttribute(N.Live.Swell) :: number?
-	local breath = c.glowMin + (1 - c.glowMin) * (if swell ~= nil then swell else 0)
-	ClubRave.frame(ctx.state, params, ctx.level, b, beatLen, sec, breath, base, phraseBase, ctx.lsec)
-	RaveRigRoom.step(room, ctx, c, scene, pos, dt, track, coneBus.comfort.reduceMotion)
-	local hf = coneBus.headCues.frame
-	hf.level, hf.b, hf.beatLen, hf.pos, hf.breath, hf.base, hf.phraseBase =
-		ctx.level, b, beatLen, pos, breath, base, phraseBase
-	hazeFrame.songTime, hazeFrame.jumped = pos, jumped
-	hazeFrame.calm, hazeFrame.accent = ctx.level == ClubRave.NORMAL, ctx.state.accent ~= nil
-	-- no haze puff under the Off lease (RaveLevel)
-	local puffs = ctx.lease ~= ClubRave.LEASE.OFF
-	if mode == ClubRave.DRIVE.OWN then
-		for _, e in RoomHaze.write(roomHaze, hazeFrame) do
-			if puffs then
-				RaveRigHaze.puff(haze, ctx, RoomHaze.isPeak(roomHaze, e))
-			end
-		end
-	end
-	if newDrop and puffs and not RoomHaze.isActive(roomHaze) then
-		RaveRigHaze.puff(haze, ctx, sec.peak)
-	end
-	writeAll, writeOver = scope == params.OwnAll, mode == ClubRave.DRIVE.OVER
-	-- the cones, through ClubRig's hook (a ClubRig without it never reads them)
-	cones(mode == ClubRave.DRIVE.OWN, music, track)
-	if mode == ClubRave.DRIVE.OWN then
-		if writeAll and ctx.state.L ~= nil then
-			flash(c, r, params)
-		end
-		write()
-	else
-		task.defer(write)
-	end
+	end))
 end
-table.insert(connections, RunService.RenderStepped:Connect(onRender))
+onChild(workspace, N.Place.Root, function(root: Instance)
+	onChild(root, N.Place.Building, watchBuilding)
+end)
 
--- destroyed (a script sync): its connections off and everything handed back to ClubRig
+-- destroyed (a script sync): every session stopped and handed back to ClubRig
 local stopping: RBXScriptConnection
 stopping = script.Destroying:Connect(function()
 	stopping:Disconnect()
-	for _, conn in connections do
-		conn:Disconnect()
+	scope:clean()
+	local rigs = {}
+	for rig in watches do
+		table.insert(rigs, rig)
 	end
-	if lifeConn ~= nil then
-		lifeConn:Disconnect()
+	for _, rig in rigs do
+		remove(rig)
 	end
-	release()
 end)

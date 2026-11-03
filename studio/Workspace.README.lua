@@ -1732,7 +1732,14 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   normal night, hands the overhead loop (the halo's two glow
                   lines and the corona) to RaveRig
                   (ReplicatedStorage.DalbitClub, RunContext Client) for
-                  HaloShow's calm show; everything else stays ClubRig's, with
+                  HaloShow's calm show. RaveRig is the venue runner: one
+                  RaveRigSession per show rig (the rig model's CollectionService
+                  tag ShowRig, and until the build turn the untagged ECLIPSE
+                  rig), the rig's ShowVenue attribute (unset: eclipse) naming
+                  its Kit.ShowVenues entry; each session writes only its
+                  venue's bus (RaveBuses), which that rig's ClubRig reads
+                  (ClubRigBus). A venue with no Rave values (a dormant one)
+                  runs no session and warns once; everything else stays ClubRig's, with
                   no beat flashes. Rave, a hard track
                   (Kit.Sound.Party.Eclipse) on a normal night, and Event, the
                   staff's event mode (SkySync's Event), hand it the lasers too

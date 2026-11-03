@@ -4,10 +4,11 @@
 -- its zone and lists Kit.Sound keys, its manifest builder a module whose manifest validates); RaveBuses (the default
 -- venue's bus the very table RaveBus and ClubRave.bus are, any other venue's a bus of its own at the same defaults);
 -- VenueRigs (a rig with no venue attribute is ECLIPSE's, an unknown or non-string one runs nothing and warns once, a
--- rig's session starts once and stops on removal); and the two-venue proof: two synthetic venues (their own manifests
--- through Show/Manifest.validate, their own Show/TrackData tracks and scene lists) as two EclipseShow adapters stepped
--- interleaved, each one's intents exactly its own solo run's and each venue's bus holding only its own. Run from the
--- repo root:
+-- rig's session starts once and stops on removal, a venue with no Rave values runs no session: VenueRigs.idle);
+-- BuildNames.Rig's venue attribute and rig tag spelled as VenueNames'; and the two-venue proof: two synthetic venues
+-- (their own manifests through Show/Manifest.validate, their own Show/TrackData tracks and scene lists) as two
+-- EclipseShow adapters stepped interleaved, each one's intents exactly its own solo run's and each venue's bus holding
+-- only its own. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/venues.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
 -- Kit behind those stubs and gives back studio/build/Plan.luau. It prints one line per test and ends with the totals;
@@ -24,6 +25,7 @@ local Manifest = require("../../client/Show/Manifest")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local ShowNames = require("../../client/Show/ShowNames")
 local TrackData = require("../../client/Show/TrackData")
+local BuildNames = require("../../../build/BuildNames")
 local kitSrc, stubsHostSrc = ...
 local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
 
@@ -184,6 +186,37 @@ test("VenueRigs.registry: a rig starts once, an unknown venue warns once and run
 	eq(registry:count(), 0, "count after removal")
 	assert(registry:add("rig1", VenueNames.Default) ~= nil, "rig1 back after removal")
 	eq(started, 2, "starts after rig1 came back")
+end)
+
+test("VenueRigs.idle: a venue with Rave values runs a session; one without runs none, dormant or not", function()
+	local eclipse = Kit.ShowVenues[VenueNames.Default]
+	eq(VenueRigs.idle(eclipse, ClubRave.SHOW_SWITCHES), nil, "ECLIPSE's reason")
+	-- the dormant venue's smallest entry (venues.md section 1): Heads off, no family on, no Rave
+	local dormant = { Id = VENUE_A, Show = { Heads = false, Families = {} } }
+	local why = VenueRigs.idle(dormant, ClubRave.SHOW_SWITCHES)
+	assert(why ~= nil and string.find(why, "dormant", 1, true) ~= nil, "the dormant venue's reason")
+	assert(string.find(why, VENUE_A, 1, true) ~= nil, "the dormant reason names its venue")
+	local absent = VenueRigs.idle({ Id = VENUE_A, Show = { Heads = false } }, ClubRave.SHOW_SWITCHES)
+	assert(
+		absent ~= nil and string.find(absent, "dormant", 1, true) ~= nil,
+		"an absent Families reads as every family off"
+	)
+	-- a family on, or the heads on, with no Rave: no session, and not called dormant
+	for _, show in { { Heads = false, Families = { Lasers = true } }, { Heads = true, Families = {} } } do
+		local reason = VenueRigs.idle({ Id = VENUE_B, Show = show }, ClubRave.SHOW_SWITCHES)
+		assert(reason ~= nil and string.find(reason, "dormant", 1, true) == nil, "a venue with a switch on, no Rave")
+	end
+	-- a venue with every switch off but Rave values runs one
+	eq(
+		VenueRigs.idle({ Id = VENUE_B, Show = { Heads = false }, Rave = eclipse.Rave }, ClubRave.SHOW_SWITCHES),
+		nil,
+		"Rave on"
+	)
+end)
+
+test("the Build writes VenueNames' venue attribute and rig tag: BuildNames.Rig spells them the same", function()
+	eq(BuildNames.Rig.Venue, VenueNames.Attr.Venue, "BuildNames.Rig.Venue")
+	eq(BuildNames.Rig.Tag, VenueNames.Tag.Rig, "BuildNames.Rig.Tag")
 end)
 
 -- The two-venue proof: two small synthetic venues, each its own manifest, track and scene list
