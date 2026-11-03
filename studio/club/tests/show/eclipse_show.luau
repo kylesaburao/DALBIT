@@ -9,7 +9,10 @@
 -- intents, and a sweep of poses on every head, so the check bites while the core gives no aim), a track with no cue
 -- map calm (no aim or BASELINE's light only), a track with no tempo refused with one warning, a track before its length
 -- is known waiting with none, an unknown scene name refused, HAMMER's mirror plane along the pit's length, the scene
--- set from Kit, and no new table per step after a track's first. Run from the repo root:
+-- set from Kit, and no new table per step after a track's first; and (item 14) every track's plan holds HAMMER
+-- phrases and the set ORBIT ones (a SCENES line per track names a track with none), their intents within the manifest's limits and the same after a seek,
+-- HAMMER's pulses never closer than 1 / flashMaxRate at FLASH_MAX_RATE and a stricter cap, under reduce motion HAMMER
+-- at its floor and every speed at most CalmShare, and a forced scene playing alone. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/eclipse_show.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
 -- Kit behind those stubs and gives back studio/build/Plan.luau. It prints one line per test and ends with the totals;
@@ -23,6 +26,9 @@ local ShowCore = require("../../client/Show/ShowCore")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local ShowNames = require("../../client/Show/ShowNames")
 local TrackData = require("../../client/Show/TrackData")
+local BeatMap = require("../../client/Show/BeatMap")
+local ScenePlan = require("../../client/Show/ScenePlan")
+local KeyedRandom = require("../../client/Show/KeyedRandom")
 local kitSrc, stubsHostSrc = ...
 local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
 
@@ -480,6 +486,200 @@ test("the shadow's counts: aimed, the rate share, forget, jumps and aim checks",
 	local nan = { x = 0 / 0, y = 0, z = 0 }
 	assert(not Stats.aimFits(stats, f.position, nan, SHOW.Throw), "not finite")
 	eq(stats.badAim, 2, "badAim")
+end)
+
+-- brief 41 item 14: ORBIT and HAMMER on the heads, chosen per phrase
+local SCENE = ShowNames.SceneId
+-- seconds between the flash check's samples, and the gap two pulse onsets may lose to sampling
+local PULSE_STEP = 1 / 240
+local PULSE_SLACK = 2 * PULSE_STEP
+-- the HAMMER cues per track the flash check samples, and the stricter cap it also tries (flashes a second)
+local PULSE_CUES = 2
+local STRICT_RATE = 1
+-- the points sampled in each ORBIT and HAMMER cue, as shares of its length
+local CUE_SHARES = { 0, 0.13, 0.5, 0.77, 0.99 }
+local HALF = 0.5
+
+-- each cue of a track's planned score with its song-time span
+local function cuesOf(adapter: Adapter, key: string): { { cue: ShowTypes.ScoreCue, t0: number, t1: number } }
+	local prepared = adapter:prepare(key)
+	assert(prepared.ok, key .. ": prepare failed")
+	local beats = BeatMap.fromAnalysis(TrackData[key])
+	assert(beats.ok, key .. ": no beat map")
+	local out = {}
+	for _, cue in prepared.value.score.cues do
+		local t0, t1 = BeatMap.timeAt(beats.value, cue.startBeat), BeatMap.timeAt(beats.value, cue.endBeat)
+		assert(t0 ~= nil and t1 ~= nil, key .. ": a cue off the beat map")
+		table.insert(out, { cue = cue, t0 = t0, t1 = t1 })
+	end
+	return out
+end
+
+-- every intent in the out table fits the manifest: finite, pose inside its limits, speed a share, intensity in range
+local function checkLimits(out: { FixtureIntent }, count: number, what: string)
+	for i = 1, count do
+		local o, l = out[i], manifest.fixtures[i].limits
+		assert(l ~= nil, what .. ": no limits")
+		assert(finite(o.intensity) and o.intensity >= 0 and o.intensity <= SHOW.HardMax, what .. ": intensity")
+		local pan, tilt, speed = o.pan, o.tilt, o.speed
+		if pan ~= nil and tilt ~= nil then
+			assert(finite(pan) and pan >= l.panMin - TOL and pan <= l.panMax + TOL, what .. ": pan " .. pan)
+			assert(finite(tilt) and tilt >= l.tiltMin - TOL and tilt <= l.tiltMax + TOL, what .. ": tilt " .. tilt)
+		end
+		if speed ~= nil then
+			assert(finite(speed) and speed > 0 and speed <= 1, what .. ": speed " .. speed)
+		end
+	end
+end
+
+test("every ECLIPSE track's plan holds HAMMER phrases, the set ORBIT ones (a SCENES line per track)", function()
+	local adapter = adapterOf(Kit)
+	-- a cue shorter than half a phrase (a track's clipped last phrase) is not counted as playing its scene
+	local least = Kit.ClubLife.Rave.PhraseBeats * HALF
+	local orbits = 0
+	for _, key in tracks do
+		local counts: { [string]: number } = {}
+		for _, c in cuesOf(adapter, key) do
+			if c.cue.endBeat - c.cue.startBeat >= least then
+				counts[c.cue.sceneId] = (counts[c.cue.sceneId] or 0) + 1
+			end
+		end
+		local orbit, hammer = counts[SCENE.Orbit] or 0, counts[SCENE.Hammer] or 0
+		local note = if orbit == 0 then " (no ORBIT phrase: no phrase near the breaks' energy)" else ""
+		print(
+			string.format(
+				"SCENES  %s: baseline %d, orbit %d, hammer %d%s",
+				key,
+				counts[SCENE.Baseline] or 0,
+				orbit,
+				hammer,
+				note
+			)
+		)
+		assert(hammer > 0, key .. ": the planner picks no HAMMER phrase")
+		orbits += orbit
+	end
+	assert(orbits > 0, "the planner picks no ORBIT phrase on any track")
+end)
+
+test("ORBIT and HAMMER phrases: intents within the limits, the same in order and after a seek", function()
+	for _, key in tracks do
+		local inOrder, seeking = adapterOf(Kit), adapterOf(Kit)
+		local want: { { { [string]: any } } } = {}
+		local times: { number } = {}
+		for _, c in cuesOf(inOrder, key) do
+			if c.cue.sceneId ~= SCENE.Baseline then
+				for _, share in CUE_SHARES do
+					local t = c.t0 + (c.t1 - c.t0) * share
+					local out, count, reason = inOrder:step(key, t, nil, comfort)
+					eq(reason, nil, key .. " at " .. t .. ": reason")
+					eq(inOrder:sceneAt(key, t), c.cue.sceneId, key .. " at " .. t .. ": scene")
+					checkLimits(out, count, key .. " " .. c.cue.sceneId .. " at " .. t)
+					table.insert(times, t)
+					table.insert(want, snapshot(out, count))
+				end
+			end
+		end
+		for k = #times, 1, -1 do
+			local out, count = seeking:step(key, times[k], nil, comfort)
+			sameIntents(want[k], snapshot(out, count), key .. " seek to " .. times[k])
+		end
+	end
+end)
+
+-- the song times at which any head's HAMMER pulse rises past the middle of floor and peak, through a cue
+local function pulseOnsets(adapter: Adapter, key: string, t0: number, t1: number, policy: ComfortPolicy): { number }
+	local mid = (SHOW.Hammer.Floor + SHOW.Hammer.Peak) / 2
+	local onsets: { number } = {}
+	local wasLit = true
+	local t = t0
+	while t < t1 do
+		local out, count = adapter:step(key, t, nil, policy)
+		local anyLit = false
+		for i = 1, count do
+			anyLit = anyLit or out[i].intensity > mid
+		end
+		if anyLit and not wasLit then
+			table.insert(onsets, t)
+		end
+		wasLit = anyLit
+		t += PULSE_STEP
+	end
+	return onsets
+end
+
+test("HAMMER's paired pulses never flash faster than FlashMaxRate, nor a stricter cap", function()
+	for _, key in tracks do
+		local adapter = adapterOf(Kit)
+		local sampled = 0
+		for _, c in cuesOf(adapter, key) do
+			if c.cue.sceneId == SCENE.Hammer and sampled < PULSE_CUES then
+				sampled += 1
+				for _, rate in { Kit.Detail.FLASH_MAX_RATE, STRICT_RATE } do
+					local policy: ComfortPolicy = { flashMaxRate = rate, reduceMotion = false }
+					local onsets = pulseOnsets(adapter, key, c.t0, c.t1, policy)
+					assert(#onsets > 1, key .. ": HAMMER pulses fewer than twice at " .. rate .. "/s")
+					for k = 2, #onsets do
+						local gap = onsets[k] - onsets[k - 1]
+						assert(
+							gap >= 1 / rate - PULSE_SLACK,
+							string.format("%s: pulses %.3f s apart at %g/s", key, gap, rate)
+						)
+					end
+				end
+			end
+		end
+	end
+end)
+
+test("reduce motion: HAMMER holds at its floor, ORBIT and every head move at CalmShare at most", function()
+	local calm: ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = true }
+	for _, key in tracks do
+		local adapter = adapterOf(Kit)
+		for _, c in cuesOf(adapter, key) do
+			for _, share in CUE_SHARES do
+				local t = c.t0 + (c.t1 - c.t0) * share
+				local out, count = adapter:step(key, t, nil, calm)
+				local what = key .. " " .. c.cue.sceneId .. " at " .. t
+				checkLimits(out, count, what)
+				for i = 1, count do
+					local speed = out[i].speed
+					assert(speed == nil or speed <= SHOW.CalmShare + TOL, what .. ": speed over CalmShare")
+					if c.cue.sceneId == SCENE.Hammer then
+						assert(math.abs(out[i].intensity - SHOW.Hammer.Floor) <= TOL, what .. ": a pulse")
+					elseif c.cue.sceneId == SCENE.Orbit and speed ~= nil then
+						assert(math.abs(speed - SHOW.CalmShare) <= TOL, what .. ": ORBIT's speed")
+					end
+				end
+			end
+		end
+	end
+end)
+
+test("a forced scene plays alone on a track, cached apart from the plan; an unknown name is no scene", function()
+	local adapter = adapterOf(Kit)
+	local key = tracks[1]
+	local planned = adapter:prepare(key)
+	assert(planned.ok, "prepare failed")
+	local scenes: { ShowTypes.SceneId } = { SCENE.Baseline, SCENE.Orbit, SCENE.Hammer }
+	for _, scene: ShowTypes.SceneId in scenes do
+		eq(EclipseShow.sceneId(scene), scene, "sceneId " .. scene)
+		local forced = adapter:prepare(key, nil, scene)
+		assert(forced.ok, scene .. ": prepare failed")
+		assert(not rawequal(forced.value, planned.value), scene .. ": the plan's show")
+		for _, cue in forced.value.score.cues do
+			if cue.id ~= KeyedRandom.fromInt(ScenePlan.LEAD_INDEX) then
+				eq(cue.sceneId, scene, scene .. ": a phrase cue")
+			end
+		end
+		local _, count, reason = adapter:step(key, SAMPLES[4], nil, comfort, scene)
+		eq(reason, nil, scene .. ": reason")
+		eq(count, #manifest.fixtures, scene .. ": count")
+		eq(adapter:sceneAt(key, SAMPLES[4], scene), scene, scene .. ": sceneAt")
+	end
+	eq(EclipseShow.sceneId("NotAScene"), nil, "an unknown name")
+	eq(EclipseShow.sceneId(7), nil, "a number")
+	eq(EclipseShow.sceneId(nil), nil, "nil")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

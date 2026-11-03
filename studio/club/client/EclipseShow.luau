@@ -11,12 +11,19 @@
 --   EclipseShow.Source.TrackData, EclipseShow.Source.Interim: a track's analysis source (TrackSource)
 --   EclipseShow.sourceOf(tracks, trackKey) -> TrackSource
 --     TrackData when tracks holds the key, else Interim
---   EclipseShow.config(manifest, kit, tracks, trackKey, duration?, baseline, warn) -> Outcome<ShowConfig>
+--   EclipseShow.sceneId(value) -> SceneId?
+--     value when it is one of Show/ShowNames.SceneId's values (a forced scene, Kit.ClubLife.Show.ForceScene), else nil
+--   EclipseShow.baselineScan(kit, manifest) -> ShowTypes.BaselineScan
+--     BASELINE's scan as config writes it (below): RaveShow reads its VIP heads' alternates and weight from it
+--   EclipseShow.config(manifest, kit, tracks, trackKey, duration?, baseline, warn, scene?) -> Outcome<ShowConfig>
 --     one track's config: its analysis, tracks[trackKey] when present (its length the analysis's own duration, the
 --     duration argument unused), else the interim one (EclipseAnalysis.fromCues with the track's Kit.ClubLife.Tempo
 --     and Kit.ClubLife.Cues and duration, nil read as 0; the cue entries it can't read warned once), the seed
 --     KeyedRandom.hash of the
---     track key, the scenes Kit.ClubLife.Show.Scenes names (ShowNames.SceneId field names) with their Fits, BASELINE's
+--     track key, the scenes Kit.ClubLife.Show.Scenes names (ShowNames.SceneId field names; any SceneId, so a new
+--     scene plugs in with its Kit values) with their Fits, or with scene given that scene alone (a one-scene list:
+--     every cue plays it, no plan; the forced path's one call into the core is compile's ShowCore.new); a track on
+--     the interim analysis plays BASELINE alone unless forced (I08: its energy is not measured), BASELINE's
 --     scan over the pit from Kit.Detail (HEAD_SCAN_PERIOD, HEAD_SCAN_RATIO, HEAD_SPREAD_MIN, HEAD_SPEED_MIN,
 --     MOTION_SMOOTH, HEAD_VIP_PERIOD) and Kit.ClubLife.Show (AlternateDuty, AlternateBlend, LimitSpread), its speed
 --     share scaled by 1 / Kit.ClubLife.Rave.Cones.MomentSpeed (BaselineScan.speedScale), each VIP-tagged head
@@ -24,26 +31,30 @@
 --     Kit.ClubLife.Show (HAMMER's mirror plane the pit's middle line along its length), CalmShare, HardMax and the
 --     planner's policy (Planner).
 --     A track whose analysis has no beat grid (no tempo, or a tempo or duration that isn't positive) is refused with
---     the analysis's reason, as ShowCore refuses it; an unknown scene name is InvalidInput.
---   adapter:prepare(trackKey, duration?) -> Outcome<Show>
+--     the analysis's reason, as ShowCore refuses it; an unknown scene name, or a scene given with no Fits entry, is
+--     InvalidInput.
+--   adapter:prepare(trackKey, duration?, scene?) -> Outcome<Show>
 --     compiles the track's Show and caches it with its intents table, as its first step would; the caller runs it
 --     ahead of the frames (the shadow does every TrackData track at start) so no compile lands in a frame. A TrackData
 --     track is compiled once per track key, its duration argument unused. An interim track is compiled once per
 --     (track key, duration); a duration that is nil, 0 or less (the AudioPlayer's TimeLength before its asset loads)
 --     fails with Reason.Unknown, no warning and nothing cached, so the track compiles once its length is known. A
---     refused track fails with its reason, warned once per track and reason.
---   adapter:step(trackKey, songTime, duration?, comfort) -> ({ FixtureIntent }, number, Reason?)
+--     refused track fails with its reason, warned once per track and reason. With scene, the track's show with that
+--     scene alone (config's scene), compiled and cached once per (track, scene) beside the planned one.
+--   adapter:step(trackKey, songTime, duration?, comfort, scene?) -> ({ FixtureIntent }, number, Reason?)
 --     the track's intents at songTime, one per manifest fixture in order, and their count, through prepare's cache
 --     (compiled on the first step when not prepared), so a step allocates nothing after its track's first and every
 --     later step refills the intents table in place. A refused track returns count 0 and its reason every step; an
---     interim track whose length isn't known returns count 0 and Reason.Unknown.
+--     interim track whose length isn't known returns count 0 and Reason.Unknown. With scene, the forced show's
+--     (prepare's), compiled on its first step when not prepared.
 --   adapter:sourceOf(trackKey) -> TrackSource
 --     the track's analysis source, EclipseShow.sourceOf over deps.tracks
 --   adapter:worldAim(i, intent) -> Vec3?
 --     the world point Kit.ClubLife.Show.Throw along fixture i's beam at the intent's aim (Show/Aim.worldPoint, which
 --     allocates its result); nil when the intent has no pan or tilt
---   adapter:sceneAt(trackKey, songTime) -> SceneId?
---     the scene of the compiled score's cue at songTime's beat; nil when the track isn't compiled or no cue covers it
+--   adapter:sceneAt(trackKey, songTime, scene?) -> SceneId?
+--     the scene of the compiled score's cue at songTime's beat (the forced show's with scene); nil when that show isn't
+--     compiled or no cue covers it (the core then plays BASELINE)
 --   adapter.manifest: the validated manifest
 -- Errors are Outcomes or returned reasons, never thrown. Names from EclipseShowNames and Show/ShowNames.
 -- Test: studio/club/tests/show/eclipse_show.luau.
@@ -74,6 +85,16 @@ type Outcome<T> = ShowTypes.Outcome<T>
 type TrackAnalysis = ShowTypes.TrackAnalysis
 
 local MODULE = "EclipseShow"
+-- joins a track key and a forced scene in the cache's key: a byte no key or scene id holds
+local KEY_SEPARATOR = "\0"
+-- every scene by its ShowNames.SceneId field name, and every SceneId value
+local SCENE_BY_NAME: { [string]: SceneId } = table.clone(ShowNames.SceneId)
+local SCENE_IDS: { [string]: SceneId } = {}
+for _, id: SceneId in SCENE_BY_NAME do
+	SCENE_IDS[id] = id
+end
+table.freeze(SCENE_BY_NAME)
+table.freeze(SCENE_IDS)
 -- the intents a step returns while its track can't compile yet: none, shared and never written
 local NONE: { FixtureIntent } = table.freeze({})
 
@@ -115,6 +136,7 @@ export type ShowKit = {
 	Planner: { RareBudget: number, MaxRepeat: number, RepetitionPenalty: number, PresetRevision: number },
 	CalmShare: number,
 	HardMax: number,
+	ForceScene: string,
 }
 
 -- the Kit values the adapter reads: BASELINE's scan's in Detail, each track's tempo and cue map, the rave's bar,
@@ -131,7 +153,12 @@ export type KitInput = {
 	ClubLife: {
 		Tempo: { [string]: number },
 		Cues: { [string]: string },
-		Rave: { BarBeats: number, PhraseBeats: number, RampBeats: number, Cones: { MomentSpeed: number } },
+		Rave: {
+			BarBeats: number,
+			PhraseBeats: number,
+			RampBeats: number,
+			Cones: { MomentSpeed: number, MomentAccel: number },
+		},
 		Show: ShowKit,
 	},
 }
@@ -160,22 +187,27 @@ type Entry = {
 
 export type Adapter = {
 	manifest: ManifestT,
-	prepare: (self: Adapter, trackKey: string, duration: number?) -> Outcome<Show>,
+	prepare: (self: Adapter, trackKey: string, duration: number?, scene: SceneId?) -> Outcome<Show>,
 	step: (
 		self: Adapter,
 		trackKey: string,
 		songTime: number,
 		duration: number?,
-		comfort: ComfortPolicy
+		comfort: ComfortPolicy,
+		scene: SceneId?
 	) -> ({ FixtureIntent }, number, Reason?),
 	sourceOf: (self: Adapter, trackKey: string) -> TrackSource,
 	worldAim: (self: Adapter, i: number, intent: FixtureIntent) -> Vec3?,
-	sceneAt: (self: Adapter, trackKey: string, songTime: number) -> SceneId?,
+	sceneAt: (self: Adapter, trackKey: string, songTime: number, scene: SceneId?) -> SceneId?,
 }
 
 local EclipseShow = {}
 
 EclipseShow.Source = SOURCE
+
+function EclipseShow.sceneId(value: unknown): SceneId?
+	return if type(value) == "string" then SCENE_IDS[value] else nil
+end
 
 function EclipseShow.sourceOf(tracks: { [string]: TrackAnalysis }, trackKey: string): TrackSource
 	return if tracks[trackKey] ~= nil then SOURCE.TrackData else SOURCE.Interim
@@ -194,26 +226,32 @@ local function zoneOf(manifest: ManifestT, id: string): Zone?
 	return nil
 end
 
--- the scenes Kit names, by ShowNames.SceneId field name, and their fits; nil for an unknown name
-local function scenesOf(show: ShowKit): ({ SceneId }?, { [SceneId]: SceneFit }?)
-	local ids = ShowNames.SceneId
-	local byName: { [string]: SceneId } = { Baseline = ids.Baseline, Orbit = ids.Orbit, Hammer = ids.Hammer }
+-- the scenes Kit names (or the forced scene alone), by ShowNames.SceneId field name, and their fits; nil for an
+-- unknown name or a forced scene without a fit
+local function scenesOf(show: ShowKit, forced: SceneId?): ({ SceneId }?, { [SceneId]: SceneFit }?)
 	local scenes: { SceneId } = {}
-	for _, name in show.Scenes do
-		local id = byName[name]
-		if id == nil then
-			return nil, nil
+	if forced ~= nil then
+		scenes[1] = forced
+	else
+		for _, name in show.Scenes do
+			local id = SCENE_BY_NAME[name]
+			if id == nil then
+				return nil, nil
+			end
+			table.insert(scenes, id)
 		end
-		table.insert(scenes, id)
 	end
 	local fits: { [SceneId]: SceneFit } = {}
 	for name, fit in show.Fits do
-		local id: SceneId? = byName[name]
+		local id: SceneId? = SCENE_BY_NAME[name]
 		if id == nil then
 			return nil, nil
 		end
 		local fitOf: SceneFit = { energy = fit.Energy, fluidity = fit.Fluidity, rare = fit.Rare }
 		fits[id] = fitOf
+	end
+	if forced ~= nil and fits[forced] == nil then
+		return nil, nil
 	end
 	return scenes, fits
 end
@@ -229,7 +267,7 @@ local function alternatesOf(manifest: ManifestT): { [string]: string }
 	return out
 end
 
-local function baselineScan(kit: KitInput, manifest: ManifestT): ShowTypes.BaselineScan
+function EclipseShow.baselineScan(kit: KitInput, manifest: ManifestT): ShowTypes.BaselineScan
 	local d, show = kit.Detail, kit.ClubLife.Show
 	return {
 		zoneId = Names.Zone.Pit,
@@ -298,7 +336,8 @@ function EclipseShow.config(
 	trackKey: string,
 	duration: number?,
 	baseline: BaselineSource,
-	warn: (message: string) -> ()
+	warn: (message: string) -> (),
+	scene: SceneId?
 ): Outcome<ShowConfig>
 	local show = kit.ClubLife.Show
 	local logged = tracks[trackKey]
@@ -308,7 +347,8 @@ function EclipseShow.config(
 	if not BeatMap.fromAnalysis(analysis).ok then
 		return fail(if analysis.reason ~= nil then analysis.reason else ShowNames.Reason.InvalidInput)
 	end
-	local scenes, fits = scenesOf(show)
+	-- a track with no logged analysis plays BASELINE alone: its interim energy is a guess, and an unknown stays calm
+	local scenes, fits = scenesOf(show, if scene == nil and logged == nil then ShowNames.SceneId.Baseline else scene)
 	local pit = zoneOf(manifest, Names.Zone.Pit)
 	if scenes == nil or fits == nil or pit == nil then
 		return fail(ShowNames.Reason.InvalidInput)
@@ -322,7 +362,7 @@ function EclipseShow.config(
 			seed = KeyedRandom.hash({ trackKey }),
 			scenes = scenes,
 			fits = fits,
-			baselineScan = baselineScan(kit, manifest),
+			baselineScan = EclipseShow.baselineScan(kit, manifest),
 			baselineSource = baseline,
 			orbit = {
 				zoneId = pit.id,
@@ -345,19 +385,21 @@ function EclipseShow.config(
 	}
 end
 
--- compiles one track: its Show, beat map and intents table, or the reason it is refused (warned once)
-local function compile(deps: Deps, manifest: ManifestT, trackKey: string, duration: number): Entry
+-- compiles one track (with scene, that scene alone): its Show, beat map and intents table, or the reason it is
+-- refused (warned once)
+local function compile(deps: Deps, manifest: ManifestT, trackKey: string, duration: number, scene: SceneId?): Entry
 	local entry: Entry = {
 		source = EclipseShow.sourceOf(deps.tracks, trackKey),
 		duration = duration,
 		out = table.create(#manifest.fixtures),
 	}
 	local config =
-		EclipseShow.config(manifest, deps.kit, deps.tracks, trackKey, duration, deps.baselineSource, deps.warn)
+		EclipseShow.config(manifest, deps.kit, deps.tracks, trackKey, duration, deps.baselineSource, deps.warn, scene)
 	local built: Outcome<Show> = if config.ok then ShowCore.new(config.value) else fail(config.reason)
 	if not built.ok then
 		entry.reason = built.reason
-		deps.warn(MODULE .. ": " .. trackKey .. " has no show (" .. built.reason .. "); today's rig keeps its heads")
+		local what = if scene ~= nil then trackKey .. " forced to " .. scene else trackKey
+		deps.warn(MODULE .. ": " .. what .. " has no show (" .. built.reason .. "); today's rig keeps its heads")
 		return entry
 	end
 	entry.show = built.value
@@ -380,27 +422,28 @@ function EclipseShow.new(deps: Deps): Outcome<Adapter>
 	local throw = deps.kit.ClubLife.Show.Throw
 	local cache: { [string]: Entry } = {}
 
-	-- the track's cached entry, compiled when missing or (interim) its duration changed; nil while an interim track's
-	-- length isn't known
-	local function entryOf(trackKey: string, duration: number?): Entry?
+	-- the track's cached entry (the forced scene's with scene), compiled when missing or (interim) its duration
+	-- changed; nil while an interim track's length isn't known
+	local function entryOf(trackKey: string, duration: number?, scene: SceneId?): Entry?
 		local logged = deps.tracks[trackKey]
 		local length = if logged ~= nil then logged.duration else duration
-		local entry = cache[trackKey]
+		local key = if scene ~= nil then trackKey .. KEY_SEPARATOR .. scene else trackKey
+		local entry = cache[key]
 		if entry ~= nil and (logged ~= nil or entry.duration == length) then
 			return entry
 		end
 		if length == nil or not (length > 0) then
 			return nil
 		end
-		local made = compile(deps, manifest, trackKey, length)
-		cache[trackKey] = made
+		local made = compile(deps, manifest, trackKey, length, scene)
+		cache[key] = made
 		return made
 	end
 
 	local adapter: Adapter = {
 		manifest = manifest,
-		prepare = function(_self: Adapter, trackKey: string, duration: number?): Outcome<Show>
-			local entry = entryOf(trackKey, duration)
+		prepare = function(_self: Adapter, trackKey: string, duration: number?, scene: SceneId?): Outcome<Show>
+			local entry = entryOf(trackKey, duration, scene)
 			if entry == nil then
 				return fail(ShowNames.Reason.Unknown)
 			end
@@ -410,8 +453,15 @@ function EclipseShow.new(deps: Deps): Outcome<Adapter>
 			end
 			return { ok = true, value = show }
 		end,
-		step = function(_self: Adapter, trackKey: string, songTime: number, duration: number?, comfort: ComfortPolicy)
-			local entry = entryOf(trackKey, duration)
+		step = function(
+			_self: Adapter,
+			trackKey: string,
+			songTime: number,
+			duration: number?,
+			comfort: ComfortPolicy,
+			scene: SceneId?
+		)
+			local entry = entryOf(trackKey, duration, scene)
 			if entry == nil then
 				return NONE, 0, ShowNames.Reason.Unknown
 			end
@@ -432,8 +482,8 @@ function EclipseShow.new(deps: Deps): Outcome<Adapter>
 			end
 			return Aim.worldPoint(fixture, pan, tilt, throw)
 		end,
-		sceneAt = function(_self: Adapter, trackKey: string, songTime: number): SceneId?
-			local entry = cache[trackKey]
+		sceneAt = function(_self: Adapter, trackKey: string, songTime: number, scene: SceneId?): SceneId?
+			local entry = cache[if scene ~= nil then trackKey .. KEY_SEPARATOR .. scene else trackKey]
 			local show = if entry ~= nil then entry.show else nil
 			local beats = if entry ~= nil then entry.beats else nil
 			local beat = if beats ~= nil then BeatMap.beatAt(beats, songTime) else nil

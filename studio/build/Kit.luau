@@ -7185,16 +7185,20 @@ Kit.ClubLife.Show = table.freeze({
 	-- the share of each HEAD_VIP_PERIOD the VIP heads sweep the VIP ledge (the rest the pit), as ClubRig's VIP heads do
 	AlternateDuty = 0.5,
 	-- the show adapter (studio/club/client/EclipseShow.luau): the scenes the core may pick per phrase, by their
-	-- Show/ShowNames.SceneId field names; Baseline alone carries today's look (brief 41 items 12 and 13), and item 14
-	-- adds Orbit and Hammer
-	Scenes = table.freeze({ "Baseline" }),
-	-- each scene's fit for the per-phrase planner, by ShowNames.SceneId field name: Energy and Fluidity 0..1 (the
-	-- archive's presets.json feature centres for Orbit and Hammer; Baseline, today's scan, sits mid on both so the
-	-- planner falls back to it between the two), Rare limited by the plan's rare budget
+	-- Show/ShowNames.SceneId field names (brief 41 item 14): Baseline carries today's look, Orbit and Hammer the two
+	-- new ones
+	Scenes = table.freeze({ "Baseline", "Orbit", "Hammer" }),
+	-- each scene's fit for the per-phrase planner, by ShowNames.SceneId field name (Show/ScenePlan: a phrase scores
+	-- -(2 (Energy - E)^2 + (Fluidity - F)^2), E the phrase's mean energy, F unmeasured and read as the planner's
+	-- default). Fluidity and Rare are the archive's presets.json values for Orbit and Hammer (docs/12). Energy is on
+	-- ECLIPSE's own phrase scale: the logged tracks' phrase means run about 0.25 (breaks, p10) to 0.58 (drops, p90), never
+	-- the archive's 0.9, so the archive's centres would leave Hammer off almost every track. Orbit sits at the breaks,
+	-- Hammer at the drops and Baseline, today's scan, between them; with MaxRepeat every track then plays all three
+	-- (docs/detail-notes/show-control/tools/scene_plan.py prints each track's plan)
 	Fits = table.freeze({
-		Baseline = table.freeze({ Energy = 0.6, Fluidity = 0.6, Rare = false }),
-		Orbit = table.freeze({ Energy = 0.4, Fluidity = 0.95, Rare = false }),
-		Hammer = table.freeze({ Energy = 0.9, Fluidity = 0.12, Rare = false }),
+		Baseline = table.freeze({ Energy = 0.5, Fluidity = 0.6, Rare = false }),
+		Orbit = table.freeze({ Energy = 0.3, Fluidity = 0.95, Rare = false }),
+		Hammer = table.freeze({ Energy = 0.6, Fluidity = 0.12, Rare = false }),
 	}),
 	-- ORBIT over the pit (the archive's docs/12 "ORBIT"): one circle every PeriodBeats, RadiusShare of the pit's
 	-- half size, the light breathing between Floor and Peak once every BreathBeats
@@ -7216,7 +7220,7 @@ Kit.ClubLife.Show = table.freeze({
 	-- the per-phrase planner's policy (the archive's planner.py reference values): at most RareBudget rare scenes per
 	-- track, no scene more than MaxRepeat phrases running, RepetitionPenalty off a phrase's score for repeating the
 	-- scene before it; PresetRevision identifies the scene values above in a score, one more on each change to them
-	Planner = table.freeze({ RareBudget = 1, MaxRepeat = 2, RepetitionPenalty = 0.15, PresetRevision = 1 }),
+	Planner = table.freeze({ RareBudget = 1, MaxRepeat = 2, RepetitionPenalty = 0.15, PresetRevision = 2 }),
 	-- the share of the heads' rate caps the core moves at under the player's reduce motion
 	CalmShare = 0.25,
 	-- every intensity the core asks for is at most this
@@ -7244,6 +7248,10 @@ Kit.ClubLife.Show = table.freeze({
 		-- seconds a burst keeps from its drop's start and from the previous burst: the cue reader's peak window
 		BurstGap = Kit.ClubLife.Client.CuePeakWindow,
 	}),
+	-- the player attribute that forces the heads' scene (brief 41 item 16, for the look round): set on the LocalPlayer
+	-- to a Show/ShowNames.SceneId value, the heads run that scene alone on every track, within the heads' limits and the
+	-- comfort filter; unset, the per-phrase plan. Only the show adapter reads it (studio/club/client/RaveShow.luau)
+	ForceScene = "ShowScene",
 	-- BASELINE's rate check (Show/BaselineScan's limitSpread): false keeps today's spread exactly, and ClubRig's caps
 	-- carry the path; the user is deciding
 	LimitSpread = false,
