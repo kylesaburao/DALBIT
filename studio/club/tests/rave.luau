@@ -24,6 +24,7 @@ local SoundNames = require("../../sound/client/SoundNames")
 local ClubNames = require("../client/ClubNames")
 local ClubWarn = require("../client/ClubWarn")
 local RaveShow = require("../client/RaveShow")
+local RaveHeadCues = require("../client/RaveHeadCues")
 local EclipseManifest = require("../client/EclipseManifest")
 local TrackData = require("../client/Show/TrackData")
 local BuildNames = require("../../build/BuildNames")
@@ -1902,6 +1903,7 @@ local function world(opts)
 		ClubNames = ClubNames,
 		ClubWarn = ClubWarn,
 		RaveShow = RaveShow,
+		RaveHeadCues = RaveHeadCues,
 		EclipseManifest = EclipseManifest,
 	} do
 		local ms = new("ModuleScript", name, club)
