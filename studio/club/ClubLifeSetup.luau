@@ -242,7 +242,9 @@ function ClubLifeSetup.startDance(S: S)
 			facing = NpcBody.facing,
 		},
 		clubState = S.clubState,
-		dalbit = S.dalbit,
+		player = function(): Instance?
+			return Music.player(S)
+		end,
 		rng = S.rng,
 		owner = S.script,
 		beatSource = S.beatSource,

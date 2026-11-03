@@ -1,17 +1,19 @@
 --!strict
 -- A synthetic stadium venue for the club's offline tests (brief 42 answer 39 item 8), in the venue fields' agreed
--- shapes: `venue`, shaped as a Kit.ShowVenues entry (Id, Zone, Lists, Crowd, Djs, Beat), and `plan`, shaped as the
--- venue's plan (Counters, Approach, Floor, Entrances, Exits, Zone). Every value is the fixture's own test value (the
--- stadium's shape, not Kit's or SeoulPlan's numbers), so the expectations of the tests that read it don't move when
--- Kit or the plan is tuned. Points are plan points { x, y, z }: x and y horizontal, z the height.
+-- shapes: `venue`, shaped as a Kit.ShowVenues entry (Id, Zone, Lists, Names, Crowd, Djs, Geometry, Beat), and
+-- `plan`, shaped as the venue's plan geometry (Counters, Approach, Floor, Entrances, Exits, Zone). Every value is the
+-- fixture's own test value (the stadium's shape, not Kit's or SeoulPlan's numbers), so the expectations of the tests
+-- that read it don't move when Kit or the plan is tuned. Points are plan points { x, y, z }: x and y horizontal, z the
+-- height.
 --   StadiumFixture.venue      the Kit.ShowVenues-shaped entry, id "hanmadang"
 --   StadiumFixture.plan       the plan-shaped geometry
+--   StadiumFixture.planRoot   a plan module's table holding plan at venue.Geometry.Path
+--   StadiumFixture.sound      a Kit.Sound-shaped table: the zone's playlist (its player) and the Lists' playlist
+--   StadiumFixture.ROTATION   the rotation names (Kit.ShowVenueRotation's shape) the venue's Djs.Rotation uses
 --   StadiumFixture.TRACKS     the two ECLIPSE track keys its Lists play, both with Show/TrackData analyses
---   StadiumFixture.LIST       the Lists key that holds them
+--   StadiumFixture.LIST       the Kit.Sound.Playlists key that holds them (its Lists.Club)
 -- Not a suite: the tests that require it name their own run commands.
-local DjRotation = require("../DjRotation")
 local TrackData = require("../client/Show/TrackData")
-local VenueDjs = require("../VenueDjs")
 
 export type Point = { x: number, y: number, z: number }
 export type Box = { min: Point, max: Point }
@@ -20,6 +22,8 @@ export type Floor = { Centre: Point, InnerR: number, OuterR: number, Z: number, 
 export type Counts = { Low: number, Night: number, Full: number }
 export type Shake = { Club: number, Pit: number, Rim: number }
 export type Crowd = {
+	Runner: boolean,
+	Looks: string,
 	Counts: Counts,
 	ArriveRate: number,
 	LeaveRate: number,
@@ -28,7 +32,18 @@ export type Crowd = {
 }
 export type Cast = { Headliner: string, Hype: { string } }
 export type Rotation = { Kind: string, Every: number | string }
-export type Djs = { Cast: Cast, Rotation: Rotation, Lane: number, Step: number }
+export type Djs = {
+	Cast: Cast,
+	Rotation: Rotation,
+	Lane: number,
+	Step: number,
+	DropMove: string,
+	Runner: boolean,
+	Looks: string,
+}
+export type EventNames = { folder: string, event: string, count: string }
+export type Names = { Crowd: string, Event: EventNames, InVenue: string, Config: string }
+export type Geometry = { Plan: string, Path: { string } }
 export type Beat = {
 	Shake: boolean,
 	Djs: boolean,
@@ -40,9 +55,11 @@ export type Beat = {
 export type Venue = {
 	Id: string,
 	Zone: string,
-	Lists: { [string]: { string } },
+	Lists: { Club: string, Hard: string? },
+	Names: Names,
 	Crowd: Crowd,
 	Djs: Djs,
+	Geometry: Geometry,
 	Beat: Beat,
 }
 export type Plan = {
@@ -58,7 +75,11 @@ local MODULE = "StadiumFixture"
 
 local ID = "hanmadang"
 local ZONE = "Hanmadang"
-local LIST = "Club"
+local LIST = "HanmadangClub"
+local PLAYER = "MusicHanmadang" -- the zone's player, its playlist's first key
+local ROTATION = table.freeze({ Handover = "handover", Counter = "counter", Track = "track" })
+-- the plan module and the path to the crowd geometry in it
+local PLAN_MODULE, PLAN_PATH = "StadiumPlan", table.freeze({ "Production", "Spots" })
 local TRACKS = table.freeze({ "EclipseDarkTechno", "EclipseTechnoPulse" })
 for _, key in TRACKS do
 	assert(TrackData[key] ~= nil, MODULE .. ": no TrackData for " .. key)
@@ -156,8 +177,16 @@ local plan: Plan = table.freeze({
 local venue: Venue = table.freeze({
 	Id = ID,
 	Zone = ZONE,
-	Lists = table.freeze({ [LIST] = TRACKS }),
+	Lists = table.freeze({ Club = LIST }),
+	Names = table.freeze({
+		Crowd = "HanmadangCrowd",
+		Event = table.freeze({ folder = "HanmadangShow", event = "Event", count = "EventDancers" }),
+		InVenue = "InHanmadang",
+		Config = "HanmadangLife",
+	}),
 	Crowd = table.freeze({
+		Runner = true,
+		Looks = "StadiumLooks",
 		Counts = table.freeze({ Low = 60, Night = 90, Full = 120 }),
 		ArriveRate = 4,
 		LeaveRate = 6,
@@ -169,10 +198,14 @@ local venue: Venue = table.freeze({
 			Headliner = "Headliner",
 			Hype = table.freeze({ "HypeA", "HypeB", "HypeC", "HypeD", "HypeE", "HypeF" }),
 		}),
-		Rotation = table.freeze({ Kind = DjRotation.KIND.COUNTER, Every = VenueDjs.EVERY.TRACK }),
+		Rotation = table.freeze({ Kind = ROTATION.Counter, Every = ROTATION.Track }),
 		Lane = -3,
 		Step = 2,
+		DropMove = "Jump",
+		Runner = true,
+		Looks = "StadiumLooks",
 	}),
+	Geometry = table.freeze({ Plan = PLAN_MODULE, Path = PLAN_PATH }),
 	-- the six beat keys, every consumer's switch on for the tests
 	Beat = table.freeze({
 		Shake = true,
@@ -184,9 +217,19 @@ local venue: Venue = table.freeze({
 	}),
 })
 
+local planRoot = table.freeze({ [PLAN_PATH[1]] = table.freeze({ [PLAN_PATH[2]] = plan }) })
+
+local sound = table.freeze({
+	Playlists = table.freeze({ [ZONE] = table.freeze({ PLAYER }), [LIST] = TRACKS }),
+	Party = table.freeze({}),
+})
+
 return table.freeze({
 	venue = venue,
 	plan = plan,
+	planRoot = planRoot,
+	sound = sound,
+	ROTATION = ROTATION,
 	TRACKS = TRACKS,
 	LIST = LIST,
 })

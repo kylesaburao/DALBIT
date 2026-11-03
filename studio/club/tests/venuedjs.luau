@@ -51,6 +51,8 @@ local RADIUS = 20
 local HEIGHT = 8
 local CENTRE: Point = { x = 40, y = -12, z = HEIGHT }
 local DROP = "TestDrop"
+-- the rotation's names (Kit.ShowVenueRotation's shape; the test's own values)
+local ROTATION: VenueDjs.RotationNames = { Handover = "handover", Counter = "counter", Track = "track" }
 local TRACKS = 12
 local LISTS = { { "a1", "a2", "a3" }, { "b1", "b2" } }
 
@@ -172,11 +174,12 @@ local function opts(f: Fake, id: string, track: VenueDjs.TrackId?): VenueDjs.Opt
 		id = id,
 		counters = counters,
 		centre = CENTRE,
-		djs = djs(DjRotation.KIND.COUNTER, VenueDjs.EVERY.TRACK),
+		djs = djs(ROTATION.Counter, ROTATION.Track),
 		lists = LISTS,
 		dropMove = DROP,
 		track = track,
 		keyed = KeyedRandom,
+		rotation = ROTATION,
 		adapters = f.adapters,
 	}
 end
@@ -389,17 +392,17 @@ end)
 test("rejects: the handover kind, an unknown kind, a cadence other than track, too few counters", function()
 	local f = fake()
 	local o = opts(f, "eclipse")
-	o.djs = djs(DjRotation.KIND.HANDOVER, VenueDjs.EVERY.TRACK)
+	o.djs = djs(ROTATION.Handover, ROTATION.Track)
 	local r, why = VenueDjs.new(o)
 	eq(r, nil, "handover: no runner")
 	eq(why, VenueDjs.REASON.HANDOVER_KIND, "handover's reason")
-	o.djs = djs("other", VenueDjs.EVERY.TRACK)
+	o.djs = djs("other", ROTATION.Track)
 	r, why = VenueDjs.new(o)
 	eq(why, VenueDjs.REASON.UNKNOWN_KIND, "unknown kind")
-	o.djs = djs(DjRotation.KIND.COUNTER, "phrase")
+	o.djs = djs(ROTATION.Counter, "phrase")
 	r, why = VenueDjs.new(o)
 	eq(why, VenueDjs.REASON.UNKNOWN_EVERY, "unknown cadence")
-	o.djs = djs(DjRotation.KIND.COUNTER, VenueDjs.EVERY.TRACK)
+	o.djs = djs(ROTATION.Counter, ROTATION.Track)
 	o.counters = { counters[1] }
 	r, why = VenueDjs.new(o)
 	eq(r, nil, "one counter: no runner")

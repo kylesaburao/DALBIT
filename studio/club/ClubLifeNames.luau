@@ -11,9 +11,9 @@
 --                             -- (ClubMin, ClubMax, VestibuleMin, VestibuleMax, PitCenter, PitRadii) and AnimPrefix, the
 --                             -- prefix of one Anim_<Name> per Kit.ClubLife.Anim id; and the shared beat's live switches
 --                             -- (ShowBeatShake, ShowBeatDjs, ShowBeatDancers, ShowBeatNpcs: Kit.ClubLife.Client entries)
---   ClubLifeNames.Music.<a>   -- the ECLIPSE player's attributes (studio/sound Playlists'): Track, TrackStart, PausedAt,
---                             -- NextStart; ZonePrefix, the prefix of a zone's folder in the Building's Sound
---                             -- (Sound_<zone>)
+--   ClubLifeNames.Music.<a>   -- a zone player's attributes (studio/sound Playlists'): Track, TrackStart, PausedAt,
+--                             -- NextStart, Zone (its zone, SoundNames.Attr.Zone); ZonePrefix, the prefix of a zone's
+--                             -- folder in the Building's Sound (Sound_<zone>)
 --   ClubLifeNames.Sky.<a>     -- ReplicatedStorage.SkySync's attributes the night clock reads (studio/sky Sky's):
 --                             -- CycleStart, HoldAt, Cue
 --   ClubLifeNames.Inst.<i>    -- instances found or made by name: the client values' Configuration (ClubLife), the
@@ -67,6 +67,7 @@ ClubLifeNames.Music = table.freeze({
 	TrackStart = "TrackStart",
 	PausedAt = "PausedAt",
 	NextStart = "NextStart",
+	Zone = "Zone",
 	ZonePrefix = "Sound_",
 })
 ClubLifeNames.Sky = keyed({ "CycleStart", "HoldAt", "Cue" })

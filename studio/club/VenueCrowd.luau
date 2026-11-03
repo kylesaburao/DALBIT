@@ -6,10 +6,11 @@
 -- state. The caller injects the level reader and its changed signal, the switch, the tick source, the body adapter and
 -- the warner, so the offline test (studio/club/tests/venuecrowd.luau) drives it with fakes; two runners share nothing.
 --
---   VenueCrowd.castCounts(fixed, event) -> Counts
---       -- ECLIPSE's counts (answer 50) from its fixed cast and its event dancers (Kit.ClubLife.Dancers and
---       -- EventDancers, passed in): Low the fixed cast, Night the fixed cast plus half the event dancers rounded
---       -- down (math.floor(event / 2)), Full the fixed cast plus every event dancer. Off is always 0 (CrowdLevel).
+--   VenueCrowd.castCounts(fixed, event, share) -> Counts
+--       -- ECLIPSE's counts (answer 50) from its fixed cast, its event dancers and the Night share of them
+--       -- (Kit.ClubLife.Dancers, EventDancers and NightShare, passed in): Low the fixed cast, Night the fixed cast plus
+--       -- that share of the event dancers rounded down, Full the fixed cast plus every event dancer. Off is always 0
+--       -- (CrowdLevel). Kit.ShowVenues.eclipse.Crowd.Counts is the same rule (the venue test checks the two agree).
 --   VenueCrowd.spots(o, warn) -> { Point }
 --       -- the venue's dancing spots: o.spots (an explicit list, ECLIPSE's ClubSpots pit spots) when given, else
 --       -- FloorSpots.ring(o.floor, o.spacing, o.inset); empty, with a warning, when it has neither or the ring is empty
@@ -24,10 +25,14 @@
 -- Opts:
 --   id        -- the venue's Kit.ShowVenues key (each warning's detail)
 --   levels    -- the level's value table { Off, Low, Night, Full } (Kit.ShowCrowd.Level)
---   counts    -- the venue's Counts { Low, Night, Full } (Kit.ShowVenues[id].Crowd.Counts, or castCounts for ECLIPSE)
+--   counts    -- the venue's Counts { Low, Night, Full } (Kit.ShowVenues[id].Crowd.Counts; ECLIPSE's runner holds its
+--             -- extras alone, VenueRun.extraCounts)
 --   flow      -- CrowdFlow's params { ArriveRate, LeaveRate } (the venue's Crowd values)
 --   spots, entrances, exits -- plan points { x, y, z }: the venue's spots (VenueCrowd.spots), Entrances and Exits
---   seed      -- the venue's key seed: arrival i takes CrowdFlow.pickEntrance(entrances, i, seed, keyed)
+--   seed      -- the venue's key seed (VenueRun.crowdSeed of its id): arrival i takes CrowdFlow.pickEntrance(entrances,
+--             -- i, seed, keyed)
+--   free      -- optional (spot) -> boolean: whether a spot no body of this runner holds is free of others too (ECLIPSE's
+--             -- pit spots, which the fixed cast and the house's guests claim in Claims); nil: every such spot is free
 --   keyed     -- KeyedRandom.unit
 --   level     -- () -> string?: the venue's resolved level (unset reads as Low); the runtime reads the attribute
 --             -- VenueCrowdRules.levelAttribute(Kit.ShowCrowd, id) on ReplicatedStorage.<folder>.<name> (Kit.ShowCrowd)
@@ -79,6 +84,7 @@ export type Opts = {
 	tick: (callback: (now: number) -> ()) -> Disconnect,
 	adapter: Adapter,
 	warn: Warner,
+	free: ((spot: number) -> boolean)?,
 }
 
 VenueCrowd.Reason = table.freeze({
@@ -97,9 +103,6 @@ local STATE = table.freeze({
 	Dancing = "Dancing",
 	Leaving = "Leaving",
 })
-
--- half the event dancers join at Night
-local NIGHT_SHARE = 2
 
 type Entry = { body: Body, spot: number, state: string }
 
@@ -122,10 +125,10 @@ export type Runner = {
 	bodies: (self: Runner) -> number,
 }
 
-function VenueCrowd.castCounts(fixed: number, event: number): Counts
+function VenueCrowd.castCounts(fixed: number, event: number, share: number): Counts
 	return table.freeze({
 		Low = fixed,
-		Night = fixed + math.floor(event / NIGHT_SHARE),
+		Night = fixed + math.floor(event * share),
 		Full = fixed + event,
 	})
 end
@@ -152,8 +155,9 @@ local function readTarget(d: RunnerData)
 end
 
 local function freeSpot(d: RunnerData): number?
+	local free = d.o.free
 	for i = 1, #d.o.spots do
-		if d.taken[i] == nil then
+		if d.taken[i] == nil and (free == nil or free(i)) then
 			return i
 		end
 	end

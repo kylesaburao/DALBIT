@@ -32,6 +32,7 @@ local RoomTypes = require("../client/Show/RoomTypes")
 local TrackData = require("../client/Show/TrackData")
 local VenueCrowd = require("../VenueCrowd")
 local VenueDjs = require("../VenueDjs")
+local VenueRun = require("../VenueRun")
 
 type Point = Fixture.Point
 type Track = ClubBeat.Track
@@ -72,7 +73,6 @@ local BAR_BEATS = 4
 local DROP_MOVE = "DropMove" -- the test's drop move name
 local SETTLE = 60 -- seconds the night runs past a level change for the count to settle (a ramp is under 30)
 local PLAYS = 5 -- tracks the night plays: the fixture's two in turn, so four track changes
-local STADIUM_SEED, ECLIPSE_SEED = 42, 7
 local KEYED: DjRotation.Keyed = { unit = KeyedRandom.unit, fromInt = KeyedRandom.fromInt }
 
 assert(Kit.ShowCrowd ~= nil, "stadium_e2e: Kit.ShowCrowd (b3's 3ca18a4c) is not on this branch")
@@ -83,6 +83,8 @@ local VENUE, PLAN = Fixture.venue, Fixture.plan
 -- ECLIPSE's shape (test values): a one-counter booth (the handover kind), an oval of pit spots, both the entrance and
 -- the exit the lift front, 16 fixed dancers and 16 event dancers
 local ECLIPSE_ID = "eclipse"
+-- each venue's crowd seed from its id (VenueRun.crowdSeed, the one seed rule)
+local STADIUM_SEED, ECLIPSE_SEED = VenueRun.crowdSeed(VENUE.Id, KeyedRandom), VenueRun.crowdSeed(ECLIPSE_ID, KeyedRandom)
 local ECLIPSE_FIXED, ECLIPSE_EVENT = 16, 16
 local ECLIPSE_LIFT: Point = { x = -300, y = 80, z = 40 }
 local ECLIPSE_OVAL = { cx = -320, cy = 60, rx = 14, ry = 9, n = 40, z = 40 }
@@ -320,10 +322,11 @@ local function djOpts(
 		counters = counters,
 		centre = centre,
 		djs = djs,
-		lists = { VENUE.Lists[Fixture.LIST] },
+		lists = { Fixture.TRACKS },
 		dropMove = DROP_MOVE,
 		track = nil,
 		keyed = KEYED,
+		rotation = Fixture.ROTATION,
 		adapters = djAdapters(f),
 	}
 end
@@ -370,7 +373,7 @@ end)
 local ECLIPSE_SPOTS = VenueCrowd.spots({ spots = eclipseSpots(), spacing = SPACING, inset = INSET }, function(r, d)
 	table.insert(stadiumWarnings, r .. " " .. tostring(d))
 end)
-local ECLIPSE_COUNTS = VenueCrowd.castCounts(ECLIPSE_FIXED, ECLIPSE_EVENT)
+local ECLIPSE_COUNTS = VenueCrowd.castCounts(ECLIPSE_FIXED, ECLIPSE_EVENT, Kit.ClubLife.NightShare)
 
 local stadiumCrowd = fakeCrowd(VENUE.Id, LEVEL.Low)
 local eclipseCrowd = fakeCrowd(ECLIPSE_ID, LEVEL.Night)
@@ -396,7 +399,7 @@ local djRunner, djReason = VenueDjs.new(djOpts(stadiumDjs, VENUE.Id, VENUE.Djs, 
 local eclipseBooth: { VenueDjs.Counter } = { { Station = "Booth", Stand = ECLIPSE_LIFT, Facing = 0 } }
 local eclipseDjSet: VenueDjs.Djs<string> = {
 	Cast = { Headliner = "Hina", Hype = { "Yena", "Riku" } },
-	Rotation = { Kind = DjRotation.KIND.HANDOVER, Every = 2 },
+	Rotation = { Kind = Fixture.ROTATION.Handover, Every = 2 },
 	Lane = VENUE.Djs.Lane,
 	Step = VENUE.Djs.Step,
 }

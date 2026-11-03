@@ -44,6 +44,7 @@ end
 
 local N = 10
 local CAST = 7
+local COUNTER_KIND = "counter" -- the assignment's kind label (the test's own value)
 local RADIUS = 39 / 2
 local HEIGHT = 8.3
 local CENTRE: Point = { x = 40, y = -12, z = HEIGHT }
@@ -107,10 +108,10 @@ local function run(): { Assignment }
 end
 
 test("assign: seven DJs on seven different counters, hype spread round the ring", function()
-	local a, reason = DjRotation.assign(stations, CAST)
+	local a, reason = DjRotation.assign(stations, CAST, COUNTER_KIND)
 	assert(a ~= nil, "assigned")
 	eq(reason, nil, "no fallback")
-	eq(a.kind, DjRotation.KIND.COUNTER, "kind")
+	eq(a.kind, COUNTER_KIND, "kind")
 	eq(a.track, 1, "the first track's")
 	distinctSeats(a, "start")
 	local expected = { "C1", "C2", "C4", "C6", "C7", "C9" } -- floor((j - 1) * 10 / 6) + 1
