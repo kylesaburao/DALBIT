@@ -311,8 +311,8 @@ filter rejected "TipsySway" (the user uploaded it as "CannotWalk"), so:
   repeats this rule.
 - **The part cap:** total parts in the whole place (`Workspace.Dalbit`,
   `Workspace.DalbitContext` with the Sky Garden, and `Workspace.DalbitDistrict`)
-  at most about 250,000, with streaming (the user, 2026-10-30; brief 15 section
-  1, DECISIONS 5o-1).
+  at most about 500,000, with streaming (the user, 2026-11-02: "I am raising the build limit to 500k";
+  brief 15 section 1, DECISIONS 5o-1).
 
 ## Screen UI
 
