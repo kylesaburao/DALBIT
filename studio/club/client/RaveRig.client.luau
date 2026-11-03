@@ -54,6 +54,11 @@
 -- map. A frame the core gives a reason for keeps this script's own cone maths, warned once per reason and track. At
 -- start it compiles every Show/TrackData track's show, one a frame, off its frame handler. Off, the heads run today's
 -- code.
+-- The lasers and the loop on the room generators (brief 41 item 20): with Kit.ClubLife.Show.Families.Lasers or .Loop
+-- on, in every scene the heads' plan picks but BASELINE (answer 19), at Club, Rave and Event, RaveRigRoom gives the
+-- room's frames (RoomLights) and RaveRigLasers and RaveRigLoop write them in place of ClubRave.lasers and HaloShow;
+-- at Club this script asks Rave_OwnAll while the room drives the lasers (with no beat flashes: Club has no level
+-- values). Under BASELINE, a switch off or at Normal, today's code.
 -- Values: the rave's from ReplicatedStorage.ClubLife (Kit.ClubLife.Rave), the rig's from ClubRig's own build
 -- attributes. Names: RaveNames' (through ClubRave), the music player's SoundNames', the rest RaveRigNames'. A rig part
 -- it can't read (a laser with no lens, a head with no pivot, a wash with no haze) is left out with one warning.
@@ -64,6 +69,7 @@
 --   RaveRigCones   the cones on the bus, the heads through the show core (RaveShow, RaveHeadCues) with the flag on
 --   RaveRigLasers  the lasers' colours, beams and lenses
 --   RaveRigLoop    the overhead loop's glow and colour
+--   RaveRigRoom    the lasers' and the loop's room frames (RoomLights) and the scope they need at Club
 --   RaveRigHaze    the haze machines' puffs on a drop
 --   RaveRigDj      the DJ front light
 -- Nothing it sets replicates. Script (RunContext Client) at ReplicatedStorage.DalbitClub.RaveRig. Mirror of
@@ -85,6 +91,10 @@ local RaveRigLasers = require("./RaveRigLasers")
 local RaveRigLoop = require("./RaveRigLoop")
 local RaveRigHaze = require("./RaveRigHaze")
 local RaveRigDj = require("./RaveRigDj")
+local RaveRigRoom = require("./RaveRigRoom")
+local ClubWarn = require("./ClubWarn")
+local Kit = require("../DalbitShared/Kit")
+local Plan = require("../DalbitShared/Plan")
 -- the sound system's names, once its folder has replicated
 ReplicatedStorage:WaitForChild(N.Module.SoundFolder):WaitForChild(N.Module.SoundNames)
 local SoundNames = require("../DalbitSound/SoundNames")
@@ -110,6 +120,14 @@ local beat = RaveRigBeat.new()
 local haze = RaveRigHaze.new()
 local beams = RaveRigLasers.new(script)
 local djLight = RaveRigDj.new()
+-- ECLIPSE's lasers and loop on the room generators: the venue's values (Kit.ClubLife.Show is Kit.Venues.eclipse.Show)
+local room = RaveRigRoom.new({
+	show = Kit.ClubLife.Show,
+	mounts = Plan.CLUB_LASERS,
+	centre = Plan.HALO_OUTER,
+	rays = Kit.Detail.LASER_BEAMS,
+	ovals = { Plan.HALO_OUTER, Plan.HALO_INNER, Plan.CORONA },
+}, ClubWarn.new("RaveRigRoom", warn))
 
 -- the rig's cache (RigCache), with the lasers' rays (characters and the lasers excluded)
 local function build(m: Model, cs: Instance): Cache
@@ -234,13 +252,19 @@ local function write()
 		r:SetAttribute(params.AccentLensAttr, if wash ~= nil then ctx.accentLens[wash] else nil)
 		accent = nil
 	end
-	RaveRigLoop.write(ctx, c, params, halo, accent, fixtures.Halo == true)
+	RaveRigLoop.write(ctx, c, params, halo, accent, fixtures.Halo == true, RaveRigRoom.loopOf(room))
 	if not writeAll then
 		RaveRigLasers.writeClub(beams, ctx, c, params, accent)
 		return
 	end
 	ctx.ownedLasers, ctx.overLasers = true, writeOver
-	RaveRigLasers.write(beams, ctx, c, params, accent)
+	if room.lasersOn then
+		RaveRigLasers.writeRoom(beams, ctx, c, params, accent, room.beams)
+	elseif state.L ~= nil then
+		RaveRigLasers.write(beams, ctx, c, params, accent)
+	else
+		warnOnce("roomLasers", "the room's lasers have no frame at Club this frame; the beams hold")
+	end
 end
 
 -- ClubLife, its values read again when they change
@@ -293,7 +317,14 @@ local function musicOf(c: Cache): AudioPlayer?
 end
 
 -- the level and the scope asked for it, and how to write given ClubRig's answer; hands back what is no longer kept
-local function ask(r: Model, lf: Instance, params: ClubRave.Params, track: string?, dt: number): (string?, string)
+local function ask(
+	r: Model,
+	lf: Instance,
+	params: ClubRave.Params,
+	track: string?,
+	dt: number,
+	scene: string?
+): (string?, string)
 	local sky = ReplicatedStorage:FindFirstChild(N.Sky.Sync)
 	local eventName = lf:GetAttribute(N.Life.EventAttribute)
 	local event = sky ~= nil and type(eventName) == "string" and sky:GetAttribute(eventName) == true
@@ -304,7 +335,9 @@ local function ask(r: Model, lf: Instance, params: ClubRave.Params, track: strin
 	local sweep = player:GetAttribute(LightsNames.Player.Sweep) == true
 	ctx.state.unison = sweep
 	ctx.level = ClubRave.level(track, params.hard, event, r:GetAttribute(N.Live.Cue) :: string?, calm, sweep)
+	local c = ctx.cache
 	local scope = ClubRave.scope(ctx.level, params)
+	scope = if c ~= nil then RaveRigRoom.scope(room, c, ctx.level, scope, params, scene) else scope
 	if scope ~= asking then
 		asking, asked = scope, 0
 		r:SetAttribute(params.Own, if scope ~= nil then scope else false)
@@ -344,7 +377,8 @@ local function onRender(dt: number)
 	end
 	local value = music:GetAttribute(SoundNames.Attr.Track)
 	local track = if type(value) == "string" then value else nil
-	local scope, mode = ask(r, lf, params, track, dt)
+	local scene = RaveRigRoom.scene(room, coneBus.show, track, music.TimePosition)
+	local scope, mode = ask(r, lf, params, track, dt, scene)
 	local pos = music.TimePosition
 	local clockNow, b, beatLen, base, phraseBase, bpm = RaveRigBeat.tick(beat, ctx, c, r, lf, params, track, pos)
 	-- a seek (the set's TimePosition jumping more than a beat off its run): the onset clock starts a phrase there (the
@@ -376,6 +410,7 @@ local function onRender(dt: number)
 	local swell = r:GetAttribute(N.Live.Swell) :: number?
 	local breath = c.glowMin + (1 - c.glowMin) * (if swell ~= nil then swell else 0)
 	ClubRave.frame(ctx.state, params, ctx.level, b, beatLen, sec, breath, base, phraseBase, ctx.lsec)
+	RaveRigRoom.step(room, ctx, c, scene, pos, dt, track, coneBus.comfort.reduceMotion)
 	local hf = coneBus.headCues.frame
 	hf.level, hf.b, hf.beatLen, hf.pos, hf.breath, hf.base, hf.phraseBase =
 		ctx.level, b, beatLen, pos, breath, base, phraseBase
@@ -386,7 +421,7 @@ local function onRender(dt: number)
 	-- the cones, through ClubRig's hook (a ClubRig without it never reads them)
 	cones(mode == ClubRave.DRIVE.OWN, music, track)
 	if mode == ClubRave.DRIVE.OWN then
-		if writeAll then
+		if writeAll and ctx.state.L ~= nil then
 			flash(c, r, params)
 		end
 		write()
