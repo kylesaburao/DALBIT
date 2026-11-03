@@ -174,8 +174,25 @@ other = [o for o in ov if o not in courses]
 check("no two solid parts overlap (but proud board courses)", not other,
       [(i, j, round(x, 3), rows[i - 1][0], records_of(rows[i - 1][13]), records_of(rows[j - 1][13]))
        for i, j, x in other[:8]])
-print("INFO %d contacts where a proud board course (RECESS %.2f) meets a butting wall or slab: kit.wall's bands as "
-      "built; flush once they become tones" % (len(courses), H["RECESS"]))
+
+
+def group(i):
+    """A part's space: its record, or the well's or the vestibule fit's own model."""
+    name = w.model_rows[w.top(rows[i - 1][13]) - 1][0]
+    rec = sc.model_record(name)
+    return rec if rec in chords else name
+
+
+pairs = {}
+for i, j, _ in courses:
+    pairs.setdefault(tuple(sorted((group(i), group(j)))), []).append((i, j))
+arcs = {n for n in chords if n.startswith("Arc")}
+within = [k for k in pairs if k[0] == k[1] or (k[0] in arcs and k[1] in arcs)]
+check("proud-course contacts only where two spaces butt (none within a space, none across a mitre)", not within,
+      within)
+print("INFO %d contacts where a proud board course (RECESS %.2f) meets a butting wall or slab, excluded from the "
+      "overlap check (kit.wall's bands as built, flush once they become tones): %s"
+      % (len(courses), H["RECESS"], ", ".join("%s/%s %d" % (k[0], k[1], len(v)) for k, v in sorted(pairs.items()))))
 
 # ---------------------------------------------------------------------------------------------------- envelopes
 outside = []
@@ -314,6 +331,8 @@ cor_lights = sum(1 for p, _ in w.light_rows if records_of(part_model[p]) in chor
 print("corridors: %.0f studs, %d parts, %d lights: %.0f parts and %.1f lights per 100 studs (%.2f and %.3f a stud)"
       % (length, cor_parts, cor_lights, 100 * cor_parts / length, 100 * cor_lights / length, cor_parts / length,
          cor_lights / length))
+M = ctx.M_PER_STUD
+print("corridors per metre: %.1f parts and %.3f lights" % (cor_parts / (length * M), cor_lights / (length * M)))
 print("riser T03 (well, vestibule, fit): %d parts, %d lights"
       % (len(by_record[vest["name"]]), sum(1 for p, _ in w.light_rows if records_of(part_model[p]) == vest["name"])))
 print("wall zone %.2f studs; all: %d parts, %d lights, %d signs, %d models" % (d.wall_zone, N, len(w.light_rows),

@@ -609,6 +609,8 @@ def _cuts(ch, d):
             _warn("%s: no free cut near u %.1f; one longer model there" % (ch.name, k * ch.L / n))
             continue
         cuts.append(x)
+    cuts = sorted(set(cuts))  # dense openings can move a cut past the next one's target
+    cuts = [c for k, c in enumerate(cuts) if k == 0 or c - cuts[k - 1] > JOIN_TOL]
     cuts.append(ch.L)
     return cuts
 
@@ -869,6 +871,11 @@ def _blade(r, u, sgn, text):
     ch, d = r.ch, r.d
     z0, z1 = ch.z + d.door_open_h + d.casing_w, ch.z + ch.h - SERVICES_DEPTH
     proj = d.sign_w + 2 * d.sign_margin
+    v_lo, v_hi = (ch.W / 2 - d.fit_off - proj, ch.W / 2) if sgn > 0 else (-ch.W / 2, -ch.W / 2 + d.fit_off + proj)
+    lo, hi = span(ch, v_lo, v_hi, True, d)
+    if u - BLADE_T / 2 < lo or u + BLADE_T / 2 > hi:
+        _warn("%s: a blade sign at u %.1f would stand past the corridor's end; none there" % (ch.name, u))
+        return
     height = _pair_h(d) + 2 * d.sign_margin
     if z1 - z0 < height:
         _warn("%s: no room for a blade sign at u %.1f" % (ch.name, u))
