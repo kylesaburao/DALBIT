@@ -9,7 +9,8 @@ archive is copied to `docs/detail-notes/seoul/archive/`. d2 coordinates and neve
 design question (AskUserQuestion, recommended option first, plain words) and records each answer in brief 42 before
 relaying it. Rebase right before adding an answer: the main director numbers answers in the same list.
 
-**Last updated:** 2026-11-02, before compaction, after answers 1 to 91 (brief 42).
+**Last updated:** 2026-11-02, before compaction, after answers 1 to 91 (brief 42). Main 711dfd35; `seoul` 92ed1ed0;
+TestPlace5 at 81f6bd4a, TestPlace6 at b1a3e0fb, TestPlace7 at c335db96.
 
 ## Places (d2's only)
 
@@ -52,7 +53,8 @@ new id.
   full suite.
 - **s2** (agent id `a82f3e0c38b6f1254`; TestPlace7; file main 0f1f1a82): the stadium shell, 9,344 parts on `seoul`.
   In progress: answer 80 (d), the glass wall opening round the three concourse stair heads, with a walkability check
-  over all six heads; the arrival lobby's walnut slat ceiling; then the tower joints (answers 88 to 91: openings
+  over all six heads (implementer running); the arrival lobby's walnut slat ceiling (seoul_stadium_lobby.py on
+  seoul-s2-lobby, implementer running); then the tower joints (answers 88 to 91: openings
   spanning to the exits' outer edges, about ±17 degrees, about 147 studs, fins carried over, the rig's columns free
   inside), waiting on s4's centres.
 - **s3** (agent id `a00a0c8adb6e42d6d`; no place; file main dfc5f563): production and the show data, 9,986 parts on
