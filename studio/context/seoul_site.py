@@ -68,7 +68,7 @@ APPROVED_EXTENSION = 440      # answer 39 item 5's "about 440 studs east from Sa
 APPROVED_TOLERANCE = 2        # an input
 DISTRICT_KEY = "District"     # SeoulPlan.Site's key of this block's values
 
-# ==================================================================================== the site's design (seoul_landscape)
+# ====================================================================== the site's design (seoul_landscape)
 LANDSCAPE = "seoul_landscape.py"
 LANDSCAPE_CACHE = "_seoul_landscape"   # the ctx attribute holding the design generated for that ctx
 # s5's openings the site builds round, until seoul_below.py is on this branch (s5's figures, 1 stud clear of every
@@ -77,10 +77,12 @@ S5_OPENINGS_FALLBACK = (
     dict(x0=1991.7, y0=-245.3, x1=2025.7, y1=-230.3, name="GoodsLiftPlaza"),
     dict(x0=2011.5, y0=-170.6, x1=2044.5, y1=-148.6, name="North-east service stair"),
 )
-OPENING_DOORS = {"GoodsLiftPlaza": "E"}   # s5's heads whose door opens onto the site, and the face it is on
 YARD_STAIR = "Yard service stair"        # s5's stair beside the yard the yard's service head stands over
-YARD_STAIR_SIZE = (20, 8)                # until s5 has one: a stair this long (plan x) and wide east of the yard,
-YARD_STAIR_GAP = 9                       # this far off the yard's east edge, on the yard's middle line
+# the doors onto the site, by opening name, and the face each is on: the goods lift's head (s5's) and the yard's
+# service head (mine, over s5's stair)
+OPENING_DOORS = {"GoodsLiftPlaza": "E", YARD_STAIR: "N"}
+YARD_STAIR_SIZE = (8, 20)                # until s5's is present: a stair this wide (plan x) and long (plan y) north of
+                                         # the yard's north-west corner, by the ramp's head (s5's figures)
 HEADS = ("North-east service stair", YARD_STAIR)   # s5's stairs the site builds a service head over
 
 
@@ -145,10 +147,8 @@ def district(ctx, profile):
 
 
 def yard_stair(yd):
-    """The stand-in for s5's stair beside the yard (YARD_STAIR)."""
-    x0, cy = yd[2] + YARD_STAIR_GAP, (yd[1] + yd[3]) / 2
-    return dict(x0=x0, y0=cy - YARD_STAIR_SIZE[1] / 2, x1=x0 + YARD_STAIR_SIZE[0], y1=cy + YARD_STAIR_SIZE[1] / 2,
-                name=YARD_STAIR)
+    """The stand-in for s5's stair beside the yard (YARD_STAIR): north of the yard's north-west corner."""
+    return dict(x0=yd[0], y0=yd[3], x1=yd[0] + YARD_STAIR_SIZE[0], y1=yd[3] + YARD_STAIR_SIZE[1], name=YARD_STAIR)
 
 
 def landscape_district(ctx, v):

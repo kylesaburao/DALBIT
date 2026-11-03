@@ -13,7 +13,7 @@ from seoul_landscape_base import (  # noqa: E402
     SITE_SHARE, STREET, SURF_LAWN, SURF_OVER, TREE, door_point, L, L_FRAME, S5,
 )
 from seoul_landscape_geom import (  # noqa: E402
-    Index, convex_hull, dist_pt_poly, frange, in_poly, overlap, poly_center,
+    Index, box_poly, convex_hull, dist_pt_poly, frange, grow_box, in_poly, overlap, poly_center,
 )
 
 
@@ -199,14 +199,15 @@ def check_walk(s, o):
             targets.append((f"tower {fi + 1} side {i + 1}", (m[0] + (m[0] - c[0]) / ln * off * math.sqrt(2),
                                                             m[1] + (m[1] - c[1]) / ln * off * math.sqrt(2))))
     targets.append(("the yard", ((s.yard[0] + s.yard[2]) / 2, (s.yard[1] + s.yard[3]) / 2)))
-    for b in s.head_boxes:
-        targets.append(("a service head's door", (b[0] - D["path"] / 2, (b[1] + b[3]) / 2)))
+    for h in s.heads:
+        targets.append((f"{h['name']}'s door", door_point(h["box"], h["door"], D["frame"] / 2)))
     for box, name, face in s.doors:
         targets.append((f"{name}'s door", door_point(box, face, D["frame"] + D["walk_step"])))
     missed = [name for name, p in targets
               if not any((cell(p)[0] + a, cell(p)[1] + b) in seen for a in (-1, 0, 1) for b in (-1, 0, 1))]
     out = [(not missed, f"walkable over paving from the entry plaza to {len(targets) - len(missed)} of {len(targets)} "
-                        f"targets (12 exits, each tower's 4 sides, the yard, the service heads, the doors of s5's heads)"
+                        f"targets (12 exits, each tower's 4 sides, the yard, the service heads, the doors of s5's "
+                        f"heads)"
             + (f"; missed {missed}" if missed else ""))]
     for box, name, face in s.doors:   # a primary route's width paved before each door
         w = D["primary"]
@@ -228,11 +229,11 @@ def check_frames(s, o):
     boxes = {S5 + "ramp": s.ramp, **{S5 + n: b for b, n in s.shafts}, **{h["name"]: h["box"] for h in s.heads}}
     owners = [p for _, p in s.owners()]
 
-    def inside(name, side):   # the side's kerb would lie inside another owner (s5's opening overlaps it)
+    def inside(name, side):   # the side's kerb would lie inside another owner or the ramp's kerb
         x0, y0, x1, y1 = boxes[name]
         f = D["frame"] / 2
         p = ((x0 - f, (y0 + y1) / 2), ((x0 + x1) / 2, y0 - f), (x1 + f, (y0 + y1) / 2), ((x0 + x1) / 2, y1 + f))[side]
-        return any(in_poly(p, q) for q in owners)
+        return any(in_poly(p, q) for q in owners + [box_poly(grow_box(s.ramp, D["frame"]))])
     inner = [w for w in want if w not in have and inside(*w)]
     missed = [w for w in want if w not in have and w not in inner]
     return [(not missed, f"kerbs round the ramp's trench, s5's {len(s.shafts) - len(s.heads)} openings and the "
