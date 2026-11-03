@@ -5,8 +5,9 @@
 -- motion and the calm share or flagged Downgraded; the march holds between steps, each move a tail of its step landing
 -- on the step's beat; the targets inside the spread, mirror partners reflected, a small set of poses and every step a
 -- real step; a move the caps can't fit downgraded to holding, never squeezed; any cue span (4 beats, the whole track);
--- and every Aim head aimed whatever the count. Prints an INFO line with ECLIPSE's longest move in beats. Run from the
--- repo root:
+-- every Aim head aimed whatever the count; and through ShowCore on ECLIPSE, no head above floor while its joints move
+-- and the alternating light unchanged between moves. Prints an INFO line with ECLIPSE's longest move in beats. Run
+-- from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/march.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
 -- Kit behind those stubs and gives back studio/build/Plan.luau. It prints one line per test and ends with the totals;
@@ -16,6 +17,13 @@ local ShowNames = require("../../client/Show/ShowNames")
 local SceneTypes = require("../../client/Show/SceneTypes")
 local Aim = require("../../client/Show/Aim")
 local MechanicalMarchFamily = require("../../client/Show/MechanicalMarchFamily")
+local BeatMap = require("../../client/Show/BeatMap")
+local ShowCore = require("../../client/Show/ShowCore")
+local ScenePlan = require("../../client/Show/ScenePlan")
+local Envelopes = require("../../client/Show/Envelopes")
+local Groupings = require("../../client/Show/Groupings")
+local Compositor = require("../../client/Show/Compositor")
+local CueFrame = require("../../client/Show/CueFrame")
 local Ctx = require("./scenectx")
 local Specs = require("./specs")
 local Rig = require("./rig")
@@ -28,6 +36,9 @@ type SceneContext = SceneTypes.SceneContext
 type CompiledCue = SceneTypes.CompiledCue
 type Venue = Ctx.Venue
 type Frame = Ctx.Frame
+type ShowConfig = ShowTypes.ShowConfig
+type ComfortPolicy = ShowTypes.ComfortPolicy
+type FixtureIntent = ShowTypes.FixtureIntent
 
 local SCENE = ShowNames.SceneId
 local REASON = ShowNames.Reason
@@ -44,6 +55,14 @@ local TOL = 1e-6
 local SLOW_SHARE = 0.001
 -- the synthetic rig's head counts
 local COUNTS = { 1, 2, 5 }
+-- MACHINE's fit when Kit lists none (the catalogue's feature centre)
+local MACHINE_FIT = table.freeze({ energy = 0.78, fluidity = 0.25, rare = false })
+-- the full-path run's span: two phrases from the track's start, in beats
+local SHOW_BEATS = 2 * PHRASE
+-- no light composition layers
+local NO_LAYERS = table.freeze({})
+-- the compositor's accessibility ceiling the core passes
+local INTENSITY_MAX = 1
 
 local passed, failed = 0, {}
 
@@ -309,6 +328,87 @@ test("a fixture without Aim gets no pose and MissingCapability", function()
 	local pan1 = c.aim(1, 0, START, 1)
 	assert(pan1 ~= nil, "the other head aims")
 end)
+
+-- ECLIPSE's config playing MACHINE from its spec
+local function machineConfig(): (ShowConfig, ShowTypes.SceneSpec)
+	local base = eclipse.config
+	assert(base ~= nil, "ECLIPSE config")
+	local config = table.clone(base)
+	local spec = Specs.spec(MACHINE, eclipse.zoneId, eclipse.mirror)
+	config.specs = { [MACHINE] = spec }
+	config.scenes = table.clone(base.scenes)
+	if table.find(config.scenes, MACHINE) == nil then
+		table.insert(config.scenes, MACHINE)
+	end
+	config.fits = table.clone(base.fits)
+	if config.fits[MACHINE] == nil then
+		config.fits[MACHINE] = MACHINE_FIT
+	end
+	config.transitionBeats = 0
+	return config, spec
+end
+
+test(
+	"through ShowCore, no ECLIPSE head is above floor while its joints move, and the light is unchanged between",
+	function()
+		local config, spec = machineConfig()
+		local made = ShowCore.new(config)
+		assert(made.ok, "ShowCore.new")
+		local show = made.value
+		local map = eclipse.map
+		local cue = ScenePlan.forcedCue(config, MACHINE, map)
+		local envelope = Envelopes.compile(spec, cue, config.eventBeats)
+		local grouped = Groupings.form(
+			config.manifest.fixtures,
+			spec.grouping,
+			eclipse.zones[spec.zoneId],
+			spec.groups,
+			spec.mirror
+		)
+		local lit = Groupings.lit(config.manifest.fixtures, grouped, spec.activeShare, cue.variationKey)
+		local t0 = BeatMap.timeAt(map, map.firstBeat)
+		local t1 = BeatMap.timeAt(map, map.firstBeat + SHOW_BEATS)
+		assert(t0 ~= nil and t1 ~= nil, "times")
+		local comforts: { ComfortPolicy } = {
+			{ flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = false },
+			{ flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = true },
+		}
+		for _, comfort in comforts do
+			local before: { FixtureIntent }, now: { FixtureIntent }, after: { FixtureIntent } = {}, {}, {}
+			local moving, still = 0, 0
+			local t = t0 + Ctx.FRAME
+			while t < t1 do
+				show.evaluateForced(MACHINE, t - Ctx.FRAME, comfort, before)
+				local n = show.evaluateForced(MACHINE, t, comfort, now)
+				show.evaluateForced(MACHINE, t + Ctx.FRAME, comfort, after)
+				local beat = BeatMap.beatAt(map, t)
+				assert(beat ~= nil, "beat")
+				local every = Envelopes.every(spec, CueFrame.beatSeconds(map, beat), comfort)
+				for i = 1, n do
+					local a, b, c = before[i], now[i], after[i]
+					local into = a.pan ~= b.pan or a.tilt ~= b.tilt
+					local onward = b.pan ~= c.pan or b.tilt ~= c.tilt
+					if into and onward then
+						moving += 1
+						if b.intensity > spec.floor + TOL then
+							error(string.format("head %d lit %.3f while moving at %.4f", i, b.intensity, t))
+						end
+					elseif not into and not onward then
+						still += 1
+						assert(lit[i], "MACHINE lights every head")
+						local light = Envelopes.light(envelope, grouped.slots[i], beat, every)
+						local want = Compositor.composeScalar(light, NO_LAYERS, config.hardMax, INTENSITY_MAX)
+						if math.abs(b.intensity - want) > TOL then
+							error(string.format("head %d at %.4f: light %.4f, envelope %.4f", i, t, b.intensity, want))
+						end
+					end
+				end
+				t += Ctx.FRAME
+			end
+			assert(moving > 0 and still > 0, "the run saw both moves and holds")
+		end
+	end
+)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
