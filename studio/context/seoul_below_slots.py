@@ -157,7 +157,7 @@ def _plan(L, key, g, s0, s_face, blk, keep):
         s_end = max([f[0] for f in fr] + [st["s_near"] + L.WT])
         t0 = min([f[1] for f in fr] + [-wall_t])
         t1 = max([f[1] for f in fr] + [wall_t])
-        slot = frame_rect(g, s_face, s_end, t0, t1)
+        slot = frame_rect(g, _band_entry(g, tw["poly"], s_face, t0, t1), s_end, t0, t1)
         why = []
         far = [q for q in slot if project(q, g["o"], g["yaw"])[0] > s_face + 1e-6]
         if not inside(far, tw["poly"]):
@@ -173,6 +173,15 @@ def _plan(L, key, g, s0, s_face, blk, keep):
         if not why:
             return dict(side=side, s0=s0, stair=st, lift=lift, slot=slot, s_end=s_end), why
     return None, why
+
+
+def _band_entry(g, poly, s_face, t0, t1):
+    """Where the slot's band (t0..t1 across g's axis) first meets the tower's footprint: the least entry along the
+    band's parallel lines a stud apart (a footprint cut along the drum's round face dips toward the stadium off the
+    axis), never past the axis's own entry s_face."""
+    ts = [t0 + k * (t1 - t0) / max(1, math.ceil(t1 - t0)) for k in range(max(1, math.ceil(t1 - t0)) + 1)]
+    hits = [axis_entry(poly, at(g["o"], g["yaw"], 0, t), g["yaw"]) for t in ts]
+    return min([s_face] + [h for h in hits if h is not None])
 
 
 def tower_slots(L, s_min=None):

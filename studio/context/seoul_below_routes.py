@@ -439,18 +439,24 @@ def _place_room(L, key, k, row):
 
 
 def _room_spot(L, g, side, s0, length, depth):
-    """(side, s0) where a room of length x depth stands beside g clear of every block, the L1<->L2 stairs' envelopes
-    and the towers' footprints (its preferred spot first), or None."""
+    """(side, s0) where a room of length x depth stands beside g short of its raft slot, clear of every block, the
+    L1<->L2 stairs' envelopes and the towers' footprints, and its walls clear of every space's clear floor (its
+    preferred spot first), or None."""
     blk = [b for b in blocks(L, g["level"], skip=(g["name"],)) + l12_reserve(L)]
+    floors = [(r["name"], rpoly(r)) for r in L.rooms if r["level"] == g["level"]]
+    floors += [(c["name"], cpoly(c)) for c in L.corridors if c["level"] == g["level"] and c is not g]
     t_face = g["width"] / 2 + L.WT
-    reach = math.dist(g["o"], g["b"])
+    slot = getattr(L, "slots", {}).get(g.get("key"))
+    reach = (min(project(q, g["o"], g["yaw"])[0] for q in slot["poly"]) if slot is not None
+             else math.dist(g["o"], g["b"]))
 
     def fits(sd, s):
         if s < AISLE or s + length + L.RWT > reach:
             return False
         c = at(g["o"], g["yaw"], s + length / 2, sd * (t_face + depth / 2))
         poly = rect_poly(c, g["yaw"], length, depth)
-        return towers_clear(L, grow(poly, L.RWT), 0.0) and not clear(poly, blk)
+        walls = grow(poly, L.RWT)
+        return towers_clear(L, walls, 0.0) and not clear(poly, blk) and not clear(walls, floors)
 
     if fits(side, s0):
         return (side, s0)
