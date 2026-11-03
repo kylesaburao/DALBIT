@@ -552,9 +552,13 @@ Across the wrap, from (3.0, 0.2) towards (−3.0, 0.25) with dt 1/60 and speed 1
 
 ## Item 14: ORBIT and HAMMER on the heads (brief 41 item 14)
 
-- **The scenes.** `Kit.ClubLife.Show.Scenes` lists Baseline, Orbit and Hammer, so the core's planner (Show/ScenePlan)
-  picks one per 32-beat phrase of each track's logged analysis, fixed per track (I05). `EclipseShow` maps any
-  `ShowNames.SceneId` field name, so a new scene plugs in with its Kit values alone.
+- **The scenes.** `Kit.ClubLife.Show.Scenes` lists all 17 of the catalogue's scenes, Baseline first: Baseline, Rest,
+  Nocturne, Orbit, Tidal, Hypnosis, Machine, Hammer, Fracture, Convergence, Void, Bloom, Ignition, Supernova,
+  Afterglow, Counterpoint and Finale. The core's planner (Show/ScenePlan) picks one per 32-beat phrase of each track's
+  logged analysis, fixed per track (I05). Every scene but Baseline plays its `Kit.ClubLife.Show.Specs` row (the
+  catalogue's heads row with ECLIPSE's knobs and the family's extras), and each cue boundary blends over
+  `TransitionBeats` (half a bar). `EclipseShow` maps any `ShowNames.SceneId` field name, so a new scene plugs in with
+  its Kit values alone.
 - **The values** (`Kit.ClubLife.Show`), against docs/12:
   - ORBIT: one circle every 32 beats (`Orbit.PeriodBeats`), 0.6 of the pit's half size, breathing 0.3 to 0.5 over 16
     beats. As docs/12.
@@ -562,11 +566,14 @@ Across the wrap, from (3.0, 0.2) towards (−3.0, 0.25) with dt 1/60 and speed 1
     a beat wide, 0.12 to 0.95, mirror pairs across the pit's middle line along its length. As docs/12.
   - Both use white and the room's own colour as BASELINE does (an ORBIT or HAMMER intent has no colour, so each head
     keeps the white or accent RaveRig gives it). No colour changes.
-  - Fits: Fluidity and Rare are the archive's (Orbit 0.95, Hammer 0.12; Baseline 0.6). Energy is on ECLIPSE's own
-    phrase scale, since the logged phrase means run about 0.25 (p10, breaks) to 0.58 (p90, drops) and top out at
-    0.69, never the archive's 0.9: Orbit 0.3, Baseline 0.5, Hammer 0.6. With the archive's centres HAMMER played on 2
-    of 10 tracks. `Planner.PresetRevision` is 2. The planner's MaxRepeat 2 and RepetitionPenalty 0.15 stay the
-    archive's, so BASELINE, today's look, plays about every other phrase.
+  - Fits: every scene's Energy and Fluidity are the catalogue's feature centres and Rare its rarity, as
+    `studio/club/tests/show/scenerules.luau`'s `FITS` table has them (answer 25): Orbit 0.4 and 0.95, Hammer 0.9 and
+    0.12, Bloom 0.92 and 0.85, Supernova the one rare scene; Baseline sits mid on both (0.5). Drop phrases are
+    rescaled per track onto the drop set's Energy range (Show/SceneRules, answer 24), so each track's hardest
+    remaining drops take HAMMER on a hard-set track (`Kit.Sound.Party.Eclipse`) and BLOOM on a club-set one, whatever
+    the track's own level. Breaks and the other phrases read the phrase's absolute energy (answer 25): most breaks go
+    to NOCTURNE, and REST or VOID play only in the quietest, so REST stays rare. `Planner.PresetRevision` is 3. The
+    planner's MaxRepeat 2 and RepetitionPenalty 0.15 stay the archive's.
   - A track with no logged analysis (the interim one) plays BASELINE alone: its energy isn't measured (I08).
 - **The flash cap.** HAMMER's pulse subdivision is slowed by `Comfort.subdivision` so the pair never flashes faster
   than the policy's `flashMaxRate` (RaveRig passes the rig's own fastest rate; `FLASH_MAX_RATE` is 3/s). Under reduce

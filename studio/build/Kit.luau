@@ -7471,7 +7471,8 @@ Kit.ClubLife.Show = table.freeze({
 			PulseEvery = SHOW_HAMMER.Every,
 			Extras = SHOW_SHAPES.Crown,
 		}),
-		-- the widest fan, every head thrown out on the drop; a quarter-beat decay, sharp on each beat
+		-- the widest fan every rim head's beam still lands on the pit floor within Throw (0.95 meets no floor), every
+		-- head thrown out on the drop; a quarter-beat decay, sharp on each beat
 		Ignition = table.freeze({
 			Pattern = "HoldFan",
 			Grouping = "All",
@@ -7483,12 +7484,13 @@ Kit.ClubLife.Show = table.freeze({
 			Entry = "BlackoutReveal",
 			Exit = "Crossfade",
 			DurationBeats = 4,
-			SpreadShare = 1,
+			SpreadShare = 0.9,
 			Groups = 1,
 			PulseWidth = 0.25,
 			PulseEvery = SHOW_HAMMER.Every,
 		}),
-		-- the crown at the rim over four sectors of 3; a longer decay than IGNITION's, bright between hits
+		-- the widest crown every rim head's beam still lands on the pit floor within Throw as it turns (0.9 meets no
+		-- floor), over four sectors of 3; a longer decay than IGNITION's, bright between hits
 		Supernova = table.freeze({
 			Pattern = "RadialCrown",
 			Grouping = "RadialSectors",
@@ -7500,7 +7502,7 @@ Kit.ClubLife.Show = table.freeze({
 			Entry = "BlackoutReveal",
 			Exit = "LayerRemoval",
 			DurationBeats = 8,
-			SpreadShare = 1,
+			SpreadShare = 0.85,
 			Groups = 4,
 			PulseWidth = 0.35,
 			PulseEvery = SHOW_HAMMER.Every,
