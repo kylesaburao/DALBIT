@@ -3,31 +3,30 @@
 -- studio/context/seoul_towers.py and its modules), derives every tower's facade from the compact Facade table
 -- (SeoulTowersFacade, the pure rule), tags the Tower white show lines, and hands the whole row set to s1's shared row
 -- builder in one call.
---   SeoulTowers.build(parent, plan, kit): SeoulBuild's constructor (SeoulParts.Constructor): buildWith with deps().
---   SeoulTowers.buildWith(parent, plan, kit, deps): read(plan.Towers), SeoulTowersFacade.facadeRows(facade),
---     merge(...), then deps.rows(parent, tables, plan, kit) (SeoulRows.build) once with the merged set.
---   SeoulTowers.deps() -> Deps: the runtime's: SeoulRows.build (the sibling row builder) and the show venues' names
---     (ReplicatedStorage.DalbitClub.VenueNames; a warning when it is missing, and the lines then build untagged).
+--   SeoulTowers.build(parent, plan, kit): SeoulBuild's constructor (SeoulParts.Constructor): SeoulRows.build(parent,
+--     tables(plan, kit), plan, kit), once with the whole set.
+--   SeoulTowers.tables(plan, kit) -> Tables: read(plan.Towers), SeoulTowersFacade.facadeRows(facade), merge, then the
+--     show lines marked through SeoulShow's row form: each line's part a fixture run (SeoulShow partRun: the run id,
+--     the section's ShowVenue) with kit.VenueNames' names. With show lines but no ShowVenue or no kit.VenueNames it
+--     warns once and the lines build unmarked (their show data still set).
 --   SeoulTowers.read(section) -> Section: the section table checked and typed: its encoded row lists and Strings
 --     (docs/detail-notes/seoul/rows.md "Encoding"; each row list a list of number lists), the Facade with each
 --     tower's Meta group (its Models row's SemanticGroup attribute, from ModelAttrs), and the frame's show lines
 --     (ShowLines, {part, run, sample} records) and venue id (ShowVenue). It errors, naming SeoulTowers and the field,
 --     on a value of the wrong type.
---   SeoulTowers.merge(section, rows, show) -> Tables: the section's encoded set with the facade rows appended (their
---     model, meta and part indices offset past the section's own, their strings added to Strings: chunk models stream
---     Persistent, as the tower's model) and, for each show line, the part's VenueNames.Tag.Fixture tag and
---     its VenueNames.Attr.Run (the run id), VenueNames.Attr.Venue (ShowVenue), SeoulNames.Attr.ShowDomain (the run
---     id) and SeoulNames.Attr.ShowSample attributes as PartTags and PartAttrs rows, which the row builder sets as it
---     builds the parts. With show lines but no names or no venue it warns and the lines build untagged.
---   SeoulTowers.facadeRows: SeoulTowersFacade.facadeRows. SeoulTowers.Names: the section keys and VenueNames' path.
--- Types: Row, Tables, ShowLine, Section, RowBuilder, ShowNames, Deps.
+--   SeoulTowers.merge(section, rows) -> Tables: a new encoded set (the plan's tables are never written): the
+--     section's rows with the facade rows appended (their model, meta and part indices offset past the section's own,
+--     their strings added to Strings; chunk models stream Persistent, as the tower's model) and each show line's
+--     part's show data (SeoulNames.Attr.ShowDomain, the run id, and ShowSample) as PartAttrs rows.
+--   SeoulTowers.facadeRows: SeoulTowersFacade.facadeRows. SeoulTowers.Names: the section's keys this module reads.
+-- Types: Row, Tables, ShowLine, Section.
 -- Test: python3 studio/context/tests/seoul_towers_build.py (seoul_towers_build.luau on seoul_mock).
 -- ModuleScript at ServerStorage.DalbitContext.SeoulTowers. Mirror of studio/context/SeoulTowers.luau in the project
 -- folder.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SeoulNames = require("./SeoulNames")
 local SeoulParts = require("./SeoulParts")
 local SeoulRows = require("./SeoulRows")
+local SeoulShow = require("./SeoulShow")
 local SeoulTowersFacade = require("./SeoulTowersFacade")
 
 type SeoulPlan = SeoulParts.SeoulPlan
@@ -42,8 +41,6 @@ type MetaRec = SeoulTowersFacade.MetaRec
 type ModelRec = SeoulTowersFacade.ModelRec
 type PartRec = SeoulTowersFacade.PartRec
 type NameRec = SeoulTowersFacade.NameRec
--- the show venues' names, from their fixed path (a type only, never run here)
-type VenueNames = typeof(require(ReplicatedStorage.DalbitClub.VenueNames))
 
 local R = SeoulNames.Rows
 local KEY = R.Key
@@ -54,9 +51,6 @@ local NAMES = table.freeze({
 	Facade = "Facade",
 	ShowLines = "ShowLines",
 	ShowVenue = "ShowVenue",
-	-- the folder and module of the show venues' names (ReplicatedStorage.DalbitClub.VenueNames)
-	ClubFolder = "DalbitClub",
-	VenueModule = "VenueNames",
 })
 
 export type ShowLine = { part: number, run: string, sample: number }
@@ -69,9 +63,6 @@ export type Section = {
 	showLines: { ShowLine }?,
 	venue: string?,
 }
-export type RowBuilder = typeof(SeoulRows.build)
-export type ShowNames = VenueNames
-export type Deps = { rows: RowBuilder, show: ShowNames? }
 
 local SeoulTowers = {}
 
@@ -272,22 +263,16 @@ local function partAttr(e: Enc, part: number, name: string, kind: number, value:
 	append(e, KEY.PartAttrs, row)
 end
 
--- each show line's part: the Fixture tag, Run and ShowDomain (its run id), Venue and ShowSample
-local function appendShow(e: Enc, lines: { ShowLine }, venue: string, show: ShowNames)
-	local C, S, A = COL.PartTags, R.AttrKind.String, SeoulNames.Attr
+-- each show line's part: its show data, SeoulNames.Attr.ShowDomain (the run id) and ShowSample
+local function appendShowData(e: Enc, lines: { ShowLine })
+	local A = SeoulNames.Attr
 	for _, l in lines do
-		local tag = blank(C)
-		tag[C.part], tag[C.tag] = l.part, intern(e, show.Tag.Fixture)
-		append(e, KEY.PartTags, tag)
-		local run = intern(e, l.run)
-		partAttr(e, l.part, show.Attr.Run, S, run)
-		partAttr(e, l.part, show.Attr.Venue, S, intern(e, venue))
-		partAttr(e, l.part, A.ShowDomain, S, run)
+		partAttr(e, l.part, A.ShowDomain, R.AttrKind.String, intern(e, l.run))
 		partAttr(e, l.part, A.ShowSample, R.AttrKind.Number, l.sample)
 	end
 end
 
-function SeoulTowers.merge(section: Section, rows: FacadeRows, show: ShowNames?): Tables
+function SeoulTowers.merge(section: Section, rows: FacadeRows): Tables
 	local e: Enc = { lists = {}, strings = table.clone(section.strings), index = {} }
 	for key, list in section.lists do
 		e.lists[key] = table.clone(list)
@@ -302,41 +287,42 @@ function SeoulTowers.merge(section: Section, rows: FacadeRows, show: ShowNames?)
 	appendModels(e, rows.models)
 	appendParts(e, rows.parts, metaBase, modelBase)
 	appendNames(e, rows.names, partBase)
-	local lines, venue = section.showLines, section.venue
-	if lines ~= nil and #lines > 0 then
-		if show == nil or venue == nil then
-			warn(`SeoulTowers: {#lines} show lines build untagged: no VenueNames or no {NAMES.ShowVenue}`)
-		else
-			appendShow(e, lines, venue, show)
-		end
+	local lines = section.showLines
+	if lines ~= nil then
+		appendShowData(e, lines)
 	end
 	local out: Tables = table.clone(e.lists)
 	out[KEY.Strings] = e.strings
 	return out
 end
 
--- ---------------------------------------------------------------------------------------------------- building
-function SeoulTowers.deps(): Deps
-	local club = ReplicatedStorage:FindFirstChild(NAMES.ClubFolder)
-	local venue = if club ~= nil then club:FindFirstChild(NAMES.VenueModule) else nil
-	local show: ShowNames? = nil
-	if venue ~= nil and venue:IsA("ModuleScript") then
-		show = require(venue) :: ShowNames
-	else
-		warn(`SeoulTowers: no {NAMES.ClubFolder}.{NAMES.VenueModule}, so the towers' show lines build untagged`)
+-- each show line's part marked a fixture run of the section's venue (SeoulShow's row form, on the merged set)
+local function markShow(tables: Tables, section: Section, kit: SeoulKit)
+	local lines, venue = section.showLines, section.venue
+	if lines == nil or #lines == 0 then
+		return
 	end
-	return { rows = SeoulRows.build, show = show }
+	if venue == nil or kit.VenueNames == nil then
+		warn(`SeoulTowers: {#lines} show lines build unmarked: no {NAMES.ShowVenue} or no kit.VenueNames`)
+		return
+	end
+	local marks = SeoulShow.of(kit).rows(tables)
+	for _, l in lines do
+		marks.partRun(l.part, l.run, venue)
+	end
 end
 
-function SeoulTowers.buildWith(parent: Model, plan: SeoulPlan, kit: SeoulKit, deps: Deps)
+-- ---------------------------------------------------------------------------------------------------- building
+function SeoulTowers.tables(plan: SeoulPlan, kit: SeoulKit): Tables
 	local raw: unknown = plan.Towers
 	local section = SeoulTowers.read(raw)
-	local rows = SeoulTowersFacade.facadeRows(section.facade)
-	deps.rows(parent, SeoulTowers.merge(section, rows, deps.show), plan, kit)
+	local tables = SeoulTowers.merge(section, SeoulTowersFacade.facadeRows(section.facade))
+	markShow(tables, section, kit)
+	return tables
 end
 
 function SeoulTowers.build(parent: Model, plan: SeoulPlan, kit: SeoulKit)
-	SeoulTowers.buildWith(parent, plan, kit, SeoulTowers.deps())
+	SeoulRows.build(parent, SeoulTowers.tables(plan, kit), plan, kit)
 end
 
 SeoulTowers.facadeRows = SeoulTowersFacade.facadeRows

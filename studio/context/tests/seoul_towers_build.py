@@ -6,8 +6,8 @@ ShowLines, ShowVenue and the rest), FacadeCount and the rule's count per family 
 a clear band (its Facade table, count, families and clear glass); reference rows of seoul_towers_rows.triangle and
 member; and reference values of seoul_towers.mix. The data chunk goes to a temporary file outside the repo (removed on
 exit), passed to the test through studio/gates/luau_bundle.py after Kit, SeoulParts, SeoulRowsRead, SeoulRows,
-SeoulTowersFacade and SeoulTowers. Prints the section's own part count (the frame and the rest, counted apart from the
-facade), then the test's PASS and FAIL lines. Run from the repo root:
+SeoulShow, SeoulTowersFacade and SeoulTowers. Prints the section's own part count (the frame and the rest, counted
+apart from the facade), then the test's PASS and FAIL lines. Run from the repo root:
     python3 studio/context/tests/seoul_towers_build.py
 """
 import math
@@ -31,7 +31,7 @@ TOWERS = runpy.run_path(str(CONTEXT / "seoul_towers.py"), run_name="notmain")
 TEST = "studio/context/tests/seoul_towers_build.luau"
 KIT_SOURCE = "kit"   # luau_bundle's token for Kit's source
 MODULES = ("studio/context/SeoulParts.luau", "studio/context/SeoulRowsRead.luau", "studio/context/SeoulRows.luau",
-           "studio/context/SeoulTowersFacade.luau", "studio/context/SeoulTowers.luau")
+           "studio/context/SeoulShow.luau", "studio/context/SeoulTowersFacade.luau", "studio/context/SeoulTowers.luau")
 TEMP_PREFIX = "seoul_towers_build-"
 TEMP_SUFFIX = ".luau"
 
