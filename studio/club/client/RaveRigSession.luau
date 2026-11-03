@@ -200,6 +200,15 @@ function RaveRigSession.start(deps: Deps): Session
 		accent = false,
 	}
 
+	-- the beat flash off (the rig attribute Rave_Flash names false) and its window ended, so ClubRig stops flashing at
+	-- the cap and nothing resumes it
+	local function flashOff(rig: Model?, P: ClubRave.Params?)
+		if flashing ~= false and rig ~= nil and P ~= nil then
+			rig:SetAttribute(P.Flash, false)
+		end
+		flashing, flashUntil = false, -math.huge
+	end
+
 	-- hands back what this session no longer keeps (loop, lasers: whether it may go on writing each): the loop's built
 	-- colours, the beams' built widths (and, after "over", the club show's beam transparency), the beat flash, and the
 	-- wash's own colours back to ClubRig
@@ -210,10 +219,7 @@ function RaveRigSession.start(deps: Deps): Session
 		end
 		if not lasers then
 			ctx.ownedLasers, ctx.overLasers = false, false
-			if flashing ~= false and rig ~= nil and P ~= nil then
-				rig:SetAttribute(P.Flash, false)
-			end
-			flashing = false
+			flashOff(rig, P)
 		end
 		if cache ~= nil and ctx.ownedLoop and not loop then
 			RaveRigLoop.handBack(cache)
@@ -523,6 +529,11 @@ function RaveRigSession.start(deps: Deps): Session
 			VenueStep.haze(frame, hazeFrame)
 		end
 		hazeStep(mode, newDrop)
+		if writeAll and ctx.state.L == nil then
+			-- the lasers held at a level with no beat flashes (Club, the room's scene): a flash on when the level
+			-- dropped never ends through flash(), so it ends here
+			flashOff(r, params)
+		end
 		if mode == ClubRave.DRIVE.OWN then
 			if writeAll and ctx.state.L ~= nil then
 				flash(c, r, params)

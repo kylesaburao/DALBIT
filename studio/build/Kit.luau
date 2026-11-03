@@ -7833,7 +7833,8 @@ Kit.ClubLife.Show = table.freeze({
 	}),
 	-- the player attribute that forces the heads' scene (brief 41 item 16, for the look round): set on the LocalPlayer
 	-- to a Show/ShowNames.SceneId value, the heads run that scene alone on every track, within the heads' limits and the
-	-- comfort filter; unset, the per-phrase plan. Only the show adapter reads it (studio/club/client/RaveShow.luau)
+	-- comfort filter; unset, the per-phrase plan. RaveRigCones reads it (studio/club/client/RaveRigCones.luau) and passes
+	-- it to RaveShow as deps.forced
 	ForceScene = "ShowScene",
 	-- BASELINE's rate check (Show/BaselineScan's limitSpread): false keeps today's spread exactly, and ClubRig's caps
 	-- carry the path; the user is deciding
