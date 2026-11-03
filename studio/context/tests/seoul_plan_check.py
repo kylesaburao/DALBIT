@@ -2,11 +2,13 @@
 """The Seoul 2100 plan's suite (brief 42): seoul_plan.py's checks pass, and the committed generated modules are what
 it writes now. Run from the repo root:
     python3 studio/context/tests/seoul_plan_check.py
-It runs `seoul_plan.py --check` (every core and section check; a GATED line doesn't fail it), compares the committed
-SeoulPlan.luau and SeoulShowPlan.luau with the generator's output (a stale export is a FAIL: re-run seoul_plan.py),
-checks that SeoulShowPlan's Root agrees with SeoulPlan's on every field it carries (version included), and checks
-that SeoulShowPlan exports its type (`export type SeoulShowPlan = `) and returns the local typed with it. Prints PASS or
-FAIL per check, then "ALL PASS" or the failure count; exits 1 on a failure.
+It runs `seoul_plan.py --check` (every core and section check; a GATED line doesn't fail it), compares every committed
+module the generator writes (SeoulPlan.luau, each SeoulPlan<Section>.luau and its pages, any unused one, and
+SeoulShowPlan.luau) with its output (a stale or missing export is a FAIL: re-run seoul_plan.py), checks that every
+`require("./X")` in a generated module names a module the generator writes, beside it, checks that SeoulShowPlan's
+Root agrees with SeoulPlan's on every field it carries (version included), and checks that SeoulShowPlan exports its
+type (`export type SeoulShowPlan = `) and returns the local typed with it. Prints PASS or FAIL per check, then "ALL PASS"
+or the failure count; exits 1 on a failure.
 """
 import re
 import runpy
@@ -18,6 +20,7 @@ HERE = Path(__file__).resolve().parent
 GENERATOR = HERE.parent / "seoul_plan.py"
 TAIL = 5
 ROOT_BLOCK = re.compile(r"^\tRoot = \{\n(.*?)^\t\},$", re.M | re.S)
+REQUIRE = re.compile(r'require\("\./([A-Za-z_][A-Za-z0-9_]*)"\)')
 FIELD = re.compile(r"^\t\t([A-Za-z_][A-Za-z0-9_]*) = (.*),$", re.M)
 
 
@@ -50,6 +53,13 @@ def main():
         name = path.relative_to(plan["REPO"])
         committed = path.read_text(encoding="utf-8") if path.exists() else None
         check(committed == text, f"{name} is current" + ("" if committed == text else " (stale: run seoul_plan.py)"))
+
+    written = set(texts)
+    required = [(path, path.parent / (name + plan["MODULE_EXT"])) for path, text in texts.items()
+                for name in REQUIRE.findall(text)]
+    missing = [f"{a.name} -> {b.name}" for a, b in required if b not in written or not b.exists()]
+    check(len(required) > 0 and not missing, f"{len(required)} requires in the generated modules name modules it writes"
+          + (f" (missing: {', '.join(missing)})" if missing else ""))
 
     plan_root = root_fields(texts[plan["PLAN_OUT"]])
     show_root = root_fields(texts[plan["SHOW_OUT"]])
