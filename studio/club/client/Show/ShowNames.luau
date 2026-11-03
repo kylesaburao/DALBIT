@@ -1,6 +1,6 @@
 --!strict
 -- The show core's names (brief 41 item 1): every family, capability, topology, section label, curve, scene, recovery
--- policy, layer operation and outcome reason the core compares, in frozen tables, with a string-union type beside each
+-- policy, layer operation, outcome reason and cue kind the core compares, in frozen tables, with a string-union type beside each
 -- table. Each table is typed by its union, so a value outside the union fails the type check, and a caller that
 -- writes ShowNames.Capability.Aim gets the singleton type, not a bare string. ShowTypes re-exports the unions.
 -- Values are the portable contract's own strings (the archive's schemas, docs/detail-notes/show-control/archive/), so a
@@ -144,6 +144,18 @@ local REASON: {
 		WriterConflict = "writer_conflict",
 	}
 ShowNames.Reason = table.freeze(REASON)
+
+-- a track cue's kind (TrackCues): Drop starts a drop, Burst an extra rise inside one, Break ends a running drop and
+-- Build marks a rise before one. The values are the venue cue maps' kind words, so an adapter passes a cue on unchanged
+-- (studio/club/tests/show/trackcues.luau checks them against the venue reader's)
+export type CueKind = "drop" | "burst" | "break" | "build"
+local CUE_KIND: { Drop: CueKind, Burst: CueKind, Break: CueKind, Build: CueKind } = {
+	Drop = "drop",
+	Burst = "burst",
+	Break = "break",
+	Build = "build",
+}
+ShowNames.CueKind = table.freeze(CUE_KIND)
 
 -- the contract's schema version: a Manifest's schemaVersion must equal it (docs/02: a breaking change raises it)
 ShowNames.SchemaVersion = 1
