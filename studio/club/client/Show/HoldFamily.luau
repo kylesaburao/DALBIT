@@ -4,8 +4,8 @@
 -- the whole-track forced cue):
 --   - the target is the zone's floor centre (c.x, c.y - h.y, c.z) plus spreadShare (h.x (2 kx - 1), 0, h.z (2 kz - 1)),
 --     where kx and kz are KeyedRandom.unit over (the cue's variationKey, the fixture's id, the axis name): keyed per
---     fixture and cue, so the heads spread over the zone for any fixture count and any grouping (under `all` every
---     slot's u is the same, so the slot can't spread them), and the pose is fixed per cue;
+--     fixture and cue, so the heads spread over the zone for any fixture count and any grouping, whatever its slots,
+--     and the pose is fixed per cue;
 --   - the pose is Aim.aimAt's nearest the fixture's rest, solved once at compile; an unreachable target gives pan and
 --     tilt nil with its reason (I12), never a clamped pose;
 --   - the cue's entry is followed at the renderer's caps (the scene plans no entry move); the held pose turns no joint,
