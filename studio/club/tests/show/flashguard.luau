@@ -2,7 +2,8 @@
 -- Offline tests for the room's aggregate flash guard (studio/club/client/Show/FlashGuard.luau): the cap holds in
 -- every window over many keyed random multi-family streams, a higher-ranked family displaces a lower one, onsets
 -- within the cluster window count as one flash, one rank and one priority equal RoomMath.flashSchedule, reduced
--- motion accepts nothing, compiles are deterministic and order-free, the gate's tolerance edges, and invalid input.
+-- motion accepts nothing, compiles are deterministic and order-free, the gate's tolerance edges, two plans queried
+-- interleaved answer independently (no module-level state), and invalid input.
 -- Run from the repo root:
 --     luau studio/club/tests/show/flashguard.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -267,6 +268,23 @@ test("the gate holds at its tolerance edges", function()
 	end
 	check(not FlashGuard.allowedAt(plan, Family.Lasers, 2, tolerance), "another family allowed")
 	check(not FlashGuard.allowedAt(plan, Family.Heads, 2.1, 0), "zero tolerance allowed off the onset")
+end)
+
+test("two plans from different requests answer independently when queried interleaved", function()
+	local tolerance = 0.25
+	local first = compiled({ request("a", 1, Family.Heads, 0) }, params(0), false)
+	local second = compiled({ request("b", 3, Family.Heads, 0), request("c", 5, Family.Lasers, 0) }, params(0), false)
+	local firstGate = FlashGuard.gate(first, Family.Heads, tolerance)
+	local secondGate = FlashGuard.gate(second, Family.Heads, tolerance)
+	for _ = 1, 3 do
+		check(firstGate(1) and not secondGate(1), "first's onset leaked")
+		check(secondGate(3) and not firstGate(3), "second's onset leaked")
+		check(FlashGuard.accepted(first, "a") and not FlashGuard.accepted(second, "a"), "first's id leaked")
+		check(FlashGuard.accepted(second, "c") and not FlashGuard.accepted(first, "c"), "second's id leaked")
+		check(FlashGuard.count(first, -INF, INF) == 1 and FlashGuard.count(second, -INF, INF) == 2, "counts mixed")
+		check(not FlashGuard.allowedAt(first, Family.Lasers, 5, tolerance), "second's laser leaked")
+		check(FlashGuard.allowedAt(second, Family.Lasers, 5, tolerance), "second's laser lost")
+	end
 end)
 
 test("invalid input is rejected", function()
