@@ -1,0 +1,439 @@
+--!strict
+-- Offline tests for the venue contract's foundations (docs/detail-notes/show-control/venues.md): Kit.ShowVenues'
+-- ECLIPSE entry (its id VenueNames.Default's, its Show and Rave the very tables Kit.ClubLife.Show and Kit.ClubLife.Rave,
+-- its zone and lists Kit.Sound keys, its manifest builder a module whose manifest validates); RaveBuses (the default
+-- venue's bus the very table RaveBus and ClubRave.bus are, any other venue's a bus of its own at the same defaults);
+-- VenueRigs (a rig with no venue attribute is ECLIPSE's, an unknown or non-string one runs nothing and warns once, a
+-- rig's session starts once and stops on removal); and the two-venue proof: two synthetic venues (their own manifests
+-- through Show/Manifest.validate, their own Show/TrackData tracks and scene lists) as two EclipseShow adapters stepped
+-- interleaved, each one's intents exactly its own solo run's and each venue's bus holding only its own. Run from the
+-- repo root:
+--     python3 studio/gates/luau_bundle.py studio/club/tests/show/venues.luau kit studio/npc/tests/kit.luau
+-- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
+-- Kit behind those stubs and gives back studio/build/Plan.luau. It prints one line per test and ends with the totals;
+-- it exits with an error when a test fails.
+local VenueNames = require("../../client/VenueNames")
+local VenueRigs = require("../../client/VenueRigs")
+local RaveBuses = require("../../client/RaveBuses")
+local RaveBus = require("../../client/RaveBus")
+local ClubRave = require("../../client/ClubRave")
+local EclipseShow = require("../../client/EclipseShow")
+local EclipseManifest = require("../../client/EclipseManifest")
+local EclipseShowNames = require("../../client/EclipseShowNames")
+local Manifest = require("../../client/Show/Manifest")
+local ShowTypes = require("../../client/Show/ShowTypes")
+local ShowNames = require("../../client/Show/ShowNames")
+local TrackData = require("../../client/Show/TrackData")
+local kitSrc, stubsHostSrc = ...
+local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
+
+type Mat3 = ShowTypes.Mat3
+type Fixture = ShowTypes.Fixture
+type ManifestT = ShowTypes.Manifest
+type FixtureIntent = ShowTypes.FixtureIntent
+type BaselineLight = ShowTypes.BaselineLight
+type ComfortPolicy = ShowTypes.ComfortPolicy
+type TrackAnalysis = ShowTypes.TrackAnalysis
+type Adapter = EclipseShow.Adapter
+type Snapshot = { { [string]: any } }
+
+-- each venue's manifest builder module by the name Kit.ShowVenues gives it
+local MANIFESTS: { [string]: { build: (plan: any, kit: any) -> ManifestT } } = {
+	EclipseManifest = EclipseManifest,
+}
+-- the synthetic venues' ids, and a venue id no venue has
+local VENUE_A = "venue_a"
+local VENUE_B = "venue_b"
+local UNKNOWN = "venue_none"
+-- seconds between the runs' frames, and how far they run
+local FRAME = 1 / 30
+local RUN = 24
+local TOL = 1e-12
+local SHOW = Kit.ClubLife.Show
+local comfort: ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = false }
+
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(function(): unknown
+		fn()
+		return nil
+	end)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(a: unknown, b: unknown, what: string)
+	if a ~= b then
+		error(string.format("%s: expected %s, got %s", what, tostring(b), tostring(a)), 2)
+	end
+end
+
+test("Kit.ShowVenues' ECLIPSE entry is VenueNames.Default's, its Show and Rave Kit.ClubLife's own tables", function()
+	local venue = Kit.ShowVenues[VenueNames.Default]
+	assert(venue ~= nil, "no Kit.ShowVenues entry for VenueNames.Default")
+	eq(VenueNames.Default, EclipseShowNames.Venue, "VenueNames.Default")
+	assert(rawequal(venue.Show, Kit.ClubLife.Show), "Show is not Kit.ClubLife.Show")
+	assert(rawequal(venue.Rave, Kit.ClubLife.Rave), "Rave is not Kit.ClubLife.Rave")
+end)
+
+test(
+	"every venue names itself, plays in a Kit.Sound zone and lists, and any manifest builder it names validates",
+	function()
+		local n = 0
+		for id, venue in Kit.ShowVenues do
+			n += 1
+			eq(venue.Id, id, id .. ".Id")
+			eq(string.lower(id), id, id .. ": not lower case")
+			assert(
+				Kit.Sound.Zones[venue.Zone] ~= nil or Kit.Sound.Placed[venue.Zone] ~= nil,
+				id .. ".Zone: not a Kit.Sound.Zones or Kit.Sound.Placed key"
+			)
+			assert(Kit.Sound.Playlists[venue.Zone] ~= nil, id .. ".Zone: not a Kit.Sound.Playlists zone")
+			assert(Kit.Sound.Playlists[venue.Lists.Club] ~= nil, id .. ".Lists.Club: not a Kit.Sound.Playlists key")
+			if venue.Lists.Hard ~= nil then
+				assert(Kit.Sound.Party[venue.Lists.Hard] ~= nil, id .. ".Lists.Hard: not a Kit.Sound.Party key")
+			end
+			-- a dormant venue (venues.md's "A dormant venue") names no manifest builder yet; the default venue always does
+			assert(venue.Manifest ~= nil or id ~= VenueNames.Default, id .. ".Manifest: the default venue names none")
+			if venue.Manifest ~= nil then
+				local builder = MANIFESTS[venue.Manifest]
+				assert(builder ~= nil, id .. ".Manifest: no such builder module " .. tostring(venue.Manifest))
+				local built = builder.build(Plan, Kit)
+				assert(Manifest.validate(built).ok, id .. ": its manifest fails Manifest.validate")
+				eq(built.venueId, id, id .. ": its manifest's venueId")
+			end
+		end
+		assert(n > 0, "Kit.ShowVenues is empty")
+	end
+)
+
+test(
+	"the default venue's bus is RaveBus's and ClubRave.bus; another venue's is its own at the same defaults",
+	function()
+		local default = RaveBuses.of(VenueNames.Default)
+		assert(rawequal(default, RaveBus), "RaveBuses.of(Default) is not RaveBus's table")
+		assert(rawequal(default, ClubRave.bus), "RaveBuses.of(Default) is not ClubRave.bus")
+		assert(rawequal(RaveBuses.of(VenueNames.Default), default), "a second ask gives another table")
+		local a, b = RaveBuses.of(VenueNames.Default .. "_test_a"), RaveBuses.of(VenueNames.Default .. "_test_b")
+		assert(not rawequal(a, default) and not rawequal(b, default) and not rawequal(a, b), "venues share a bus")
+		assert(rawequal(RaveBuses.of(VenueNames.Default .. "_test_a"), a), "a venue's second ask gives another table")
+		local fresh = RaveBuses.new()
+		for _, bus in { a, b } do
+			eq(bus.active, fresh.active, "active")
+			eq(bus.shaft, fresh.shaft, "shaft")
+			eq(bus.speed, fresh.speed, "speed")
+			eq(bus.open, fresh.open, "open")
+			eq(bus.openRange, fresh.openRange, "openRange")
+			eq(next(bus.heads), nil, "heads")
+			eq(next(bus.aim), nil, "aim")
+		end
+		assert(not rawequal(a.heads, b.heads), "two venues share a heads table")
+		a.active = true
+		a.heads[1] = 0.5
+		eq(b.active, false, "b.active after a's write")
+		eq(b.heads[1], nil, "b.heads[1] after a's write")
+		a.active = false
+		a.heads[1] = nil
+	end
+)
+
+test(
+	"VenueRigs.resolve: no attribute is the default venue, an unknown or non-string id is none with a reason",
+	function()
+		local venue, reason = VenueRigs.resolve(nil, Kit.ShowVenues, VenueNames)
+		assert(rawequal(venue, Kit.ShowVenues[VenueNames.Default]), "nil did not resolve to the default venue")
+		eq(reason, nil, "nil's reason")
+		venue, reason = VenueRigs.resolve(VenueNames.Default, Kit.ShowVenues, VenueNames)
+		assert(rawequal(venue, Kit.ShowVenues[VenueNames.Default]), "the default id did not resolve")
+		venue, reason = VenueRigs.resolve(UNKNOWN, Kit.ShowVenues, VenueNames)
+		eq(venue, nil, "unknown id's venue")
+		assert(reason ~= nil and string.find(reason, UNKNOWN, 1, true) ~= nil, "unknown id's reason doesn't name it")
+		venue, reason = VenueRigs.resolve(7, Kit.ShowVenues, VenueNames)
+		eq(venue, nil, "a number's venue")
+		assert(reason ~= nil, "a number has no reason")
+	end
+)
+
+test("VenueRigs.registry: a rig starts once, an unknown venue warns once and runs nothing, removal stops it", function()
+	local started, stopped, warnings = 0, 0, {}
+	local registry = VenueRigs.registry({
+		venues = Kit.ShowVenues,
+		names = VenueNames,
+		start = function(rig: string, venue: any): { rig: string, venue: any }
+			started += 1
+			return { rig = rig, venue = venue }
+		end,
+		stop = function(_session: { rig: string, venue: any })
+			stopped += 1
+		end,
+		warn = function(message: string)
+			table.insert(warnings, message)
+		end,
+	})
+	local first = registry:add("rig1", nil)
+	assert(first ~= nil and rawequal(first.venue, Kit.ShowVenues[VenueNames.Default]), "rig1's session")
+	assert(rawequal(registry:add("rig1", nil), first), "rig1 added again made a second session")
+	eq(started, 1, "starts after rig1 twice")
+	eq(registry:add("rig2", UNKNOWN), nil, "an unknown venue's session")
+	eq(registry:add("rig3", UNKNOWN), nil, "a second unknown venue's session")
+	eq(#warnings, 1, "warnings for one unknown venue on two rigs")
+	eq(registry:count(), 1, "count")
+	eq(registry:remove("rig2"), false, "removing a rig with no session")
+	eq(registry:remove("rig1"), true, "removing rig1")
+	eq(stopped, 1, "stops")
+	eq(registry:session("rig1"), nil, "rig1's session after removal")
+	eq(registry:count(), 0, "count after removal")
+	assert(registry:add("rig1", VenueNames.Default) ~= nil, "rig1 back after removal")
+	eq(started, 2, "starts after rig1 came back")
+end)
+
+-- The two-venue proof: two small synthetic venues, each its own manifest, track and scene list
+
+-- a yaw about +Y, as a downward-hung head's plan yaw
+local function yaw(a: number): Mat3
+	local c, s = math.cos(a), math.sin(a)
+	return { r00 = c, r01 = 0, r02 = s, r10 = 0, r11 = 1, r12 = 0, r20 = -s, r21 = 0, r22 = c }
+end
+
+local function head(id: string, x: number, z: number, phase: number): Fixture
+	return {
+		id = id,
+		family = ShowNames.Family.MovingHead,
+		zoneId = EclipseShowNames.Zone.Pit,
+		bindingKey = id,
+		position = { x = x, y = 9, z = z },
+		rotation = yaw(x / 10),
+		capabilities = { ShowNames.Capability.Intensity, ShowNames.Capability.Aim },
+		tags = {},
+		coordinate = { ringPhase = phase },
+		phase = phase,
+		limits = {
+			panMin = -3 * math.pi,
+			panMax = 3 * math.pi,
+			tiltMin = -math.pi / 2,
+			tiltMax = -5 * math.pi / 180,
+			panVelocity = 2,
+			tiltVelocity = 1.5,
+			panAcceleration = 8,
+			tiltAcceleration = 6,
+			jerk = 40,
+		},
+		rest = { pan = 0, tilt = -math.pi / 2 },
+	}
+end
+
+-- a venue's manifest: its heads in mirrored pairs across the pit's long axis, over a pit of the given half size
+local function venueManifest(id: string, pairCount: number, half: number): ManifestT
+	local fixtures: { Fixture } = {}
+	for i = 1, pairCount do
+		local x = (i - (pairCount + 1) / 2) * 4
+		table.insert(fixtures, head(id .. "_" .. (2 * i - 1), x, 3, (2 * i - 2) / (2 * pairCount)))
+		table.insert(fixtures, head(id .. "_" .. (2 * i), x, -3, (2 * i - 1) / (2 * pairCount)))
+	end
+	return {
+		schemaVersion = ShowNames.SchemaVersion,
+		venueId = id,
+		revision = 1,
+		units = { name = EclipseShowNames.Unit, metersPerUnit = SHOW.MetersPerStud },
+		fixtures = fixtures,
+		zones = {
+			{
+				id = EclipseShowNames.Zone.Pit,
+				center = { x = 0, y = 0, z = 0 },
+				halfExtents = { x = half, y = 0, z = half / 2 },
+				topology = ShowNames.Topology.Surface,
+				focusHeight = 0,
+			},
+		},
+	}
+end
+
+-- each scene's name as Kit.ClubLife.Show.Scenes writes it: its ShowNames.SceneId field name
+local ID = ShowNames.SceneId
+local SCENE_NAME: { [ShowTypes.SceneId]: string } = {}
+for name: string, id: ShowTypes.SceneId in pairs(ID) do
+	SCENE_NAME[id] = name
+end
+
+-- a venue's Kit view: Kit's own values with the venue's scene list
+local function venueKit(scenes: { string }): any
+	local show = table.clone(SHOW)
+	show.Scenes = scenes
+	local life = Kit.ClubLife
+	return {
+		Detail = Kit.Detail,
+		ClubLife = { Tempo = life.Tempo, Cues = life.Cues, Rave = life.Rave, Show = show },
+	}
+end
+
+-- the logged tracks in key order: the two venues play the first two
+local trackKeys: { string } = {}
+for key in TrackData do
+	table.insert(trackKeys, key)
+end
+table.sort(trackKeys)
+
+type Venue = { id: string, manifest: ManifestT, kit: any, track: string, tracks: { [string]: TrackAnalysis } }
+
+local function venueOf(id: string, pairCount: number, half: number, scenes: { string }, track: string): Venue
+	return {
+		id = id,
+		manifest = venueManifest(id, pairCount, half),
+		kit = venueKit(scenes),
+		track = track,
+		tracks = { [track] = TrackData[track] },
+	}
+end
+
+local DARK: BaselineLight = table.freeze({ intensity = 0 })
+local function dark(_id: string, _t: number, _b: number): BaselineLight
+	return DARK
+end
+
+local function adapterOf(venue: Venue, warnings: { string }): Adapter
+	local made = EclipseShow.new({
+		manifest = venue.manifest,
+		kit = venue.kit,
+		tracks = venue.tracks,
+		baselineSource = dark,
+		warn = function(message: string)
+			table.insert(warnings, message)
+		end,
+	})
+	assert(made.ok, venue.id .. ": EclipseShow.new failed")
+	return made.value
+end
+
+-- a copy of the intents' fields
+local function snapshot(out: { FixtureIntent }, count: number): Snapshot
+	local copy = {}
+	for i = 1, count do
+		local o = out[i]
+		copy[i] = {
+			fixtureId = o.fixtureId,
+			pan = o.pan,
+			tilt = o.tilt,
+			speed = o.speed,
+			intensity = o.intensity,
+			beamWidth = o.beamWidth,
+			valid = o.valid,
+			reason = o.reason,
+		}
+	end
+	return copy
+end
+
+local function sameIntents(a: Snapshot, b: Snapshot, what: string)
+	eq(#b, #a, what .. " count")
+	for i, x in a do
+		for field, value in x do
+			local other = b[i][field]
+			if type(value) == "number" and type(other) == "number" then
+				assert(math.abs(value - other) <= TOL, string.format("%s: head %d %s differs", what, i, field))
+			else
+				eq(other, value, string.format("%s: head %d %s", what, i, field))
+			end
+		end
+		for field in b[i] do
+			eq(x[field] ~= nil, true, string.format("%s: head %d %s only in one run", what, i, field))
+		end
+	end
+end
+
+-- one step of a venue: its intents snapshot, and its heads' levels written to its own bus as a RaveRig session would
+local function stepOf(adapter: Adapter, venue: Venue, t: number): Snapshot
+	local out, count, reason = adapter:step(venue.track, t, nil, comfort)
+	assert(reason == nil, venue.id .. ": step refused (" .. tostring(reason) .. ")")
+	eq(count, #venue.manifest.fixtures, venue.id .. ": intents")
+	local bus = RaveBuses.of(venue.id)
+	bus.active = true
+	for i = 1, count do
+		bus.heads[i] = out[i].intensity
+	end
+	return snapshot(out, count)
+end
+
+local function soloRun(venue: Venue): { Snapshot }
+	local adapter = adapterOf(venue, {})
+	local frames: { Snapshot } = {}
+	local t = 0
+	while t <= RUN do
+		table.insert(frames, stepOf(adapter, venue, t))
+		t += FRAME
+	end
+	return frames
+end
+
+test("two venues stepped side by side each give exactly their own solo run, each bus only its own heads", function()
+	assert(#trackKeys >= 2, "Show/TrackData holds fewer than two tracks")
+	local a = venueOf(VENUE_A, 2, 10, { SCENE_NAME[ID.Baseline], SCENE_NAME[ID.Orbit] }, trackKeys[1])
+	local b = venueOf(VENUE_B, 3, 14, { SCENE_NAME[ID.Baseline], SCENE_NAME[ID.Hammer] }, trackKeys[2])
+	for _, v in { a, b } do
+		assert(Manifest.validate(v.manifest).ok, v.id .. ": its manifest fails Manifest.validate")
+	end
+	local soloA, soloB = soloRun(a), soloRun(b)
+	local warnings: { string } = {}
+	local adapterA, adapterB = adapterOf(a, warnings), adapterOf(b, warnings)
+	local t, frame = 0, 0
+	while t <= RUN do
+		frame += 1
+		sameIntents(soloA[frame], stepOf(adapterA, a, t), string.format("%s frame %d", a.id, frame))
+		sameIntents(soloB[frame], stepOf(adapterB, b, t), string.format("%s frame %d", b.id, frame))
+		t += FRAME
+	end
+	eq(frame, #soloA, "frames")
+	-- the runs prove something: each venue's heads move over its run, and the two venues' heads aim apart
+	local function moved(run: { Snapshot }): boolean
+		local first, last = run[1][1], run[#run][1]
+		return first.pan ~= last.pan or first.tilt ~= last.tilt
+	end
+	assert(moved(soloA) and moved(soloB), "a venue's head 1 never moved: the comparison proves nothing")
+	local apart = false
+	for i = 1, frame do
+		local x, y = soloA[i][1], soloB[i][1]
+		apart = apart or x.pan ~= y.pan or x.tilt ~= y.tilt
+	end
+	assert(apart, "the two venues' head 1 aim alike every frame")
+	eq(#warnings, 0, "warnings")
+	-- each bus holds its own venue's heads, the last frame's levels
+	local busA, busB = RaveBuses.of(a.id), RaveBuses.of(b.id)
+	assert(not rawequal(busA, busB) and not rawequal(busA, RaveBus), "the venues share a bus")
+	eq(#busA.heads, #a.manifest.fixtures, a.id .. "'s bus heads")
+	eq(#busB.heads, #b.manifest.fixtures, b.id .. "'s bus heads")
+	for i, level in busA.heads do
+		eq(level, soloA[frame][i].intensity, a.id .. "'s bus head " .. i)
+	end
+	for i, level in busB.heads do
+		eq(level, soloB[frame][i].intensity, b.id .. "'s bus head " .. i)
+	end
+	eq(RaveBus.active, false, "ECLIPSE's bus written by a synthetic venue")
+	-- the two venues really differ: their tracks, scene plans and heads
+	assert(a.track ~= b.track, "the venues play one track")
+	-- over each whole track, each venue runs its own second scene and never the other's
+	local function scenesOf(adapter: Adapter, venue: Venue): { [string]: boolean }
+		local seen: { [string]: boolean } = {}
+		for u = 0, venue.tracks[venue.track].duration do
+			local scene = adapter:sceneAt(venue.track, u)
+			if scene ~= nil then
+				seen[scene] = true
+			end
+		end
+		return seen
+	end
+	local seenA, seenB = scenesOf(adapterA, a), scenesOf(adapterB, b)
+	eq(seenA[ID.Orbit], true, a.id .. " ran ORBIT")
+	eq(seenA[ID.Hammer], nil, a.id .. " ran HAMMER, off its scene list")
+	eq(seenB[ID.Hammer], true, b.id .. " ran HAMMER")
+	eq(seenB[ID.Orbit], nil, b.id .. " ran ORBIT, off its scene list")
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("venues: " .. table.concat(failed, ", "))
+end

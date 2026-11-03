@@ -10,9 +10,20 @@
 -- scale: the local player's ClubShakeScale attribute (a number the HUD's shake slider sets; unset, it is
 -- ShakeSliderDefault), and 0 while the player's reduce motion setting is on (the player attribute ClubLife's
 -- ReduceMotion names). The offset is taken back off before the camera's own update and laid on after it, so it
--- never accumulates; outside the club, at a scale of 0, or with no Rig streamed in, it is zero.
--- The primary DJ's drop hands-up: on each Drop, Anim_DjgHandsUp (authored for the deck spot; while its id is 0,
--- Anim_DjHandsUp; skipped while that is 0 too) plays once, locally, on the DJ in
+-- never accumulates; outside the club, at a scale of 0, or with no signal (below) it is zero.
+-- The signal: with ReplicatedStorage.ClubLife's ShowBeatShake attribute true (Kit.ClubLife.ShowBeat.Shake), the
+-- show's shared beat (ECLIPSE's one client source, ClubBeatPlace.source(VenueNames.Default), obtained in a spawned
+-- setup; the song seconds DanceTempo.track's on the ECLIPSE AudioPlayer, DancePlay.musicOf's, on the server clock):
+-- the Beat envelope is ShakeMath.gridBeat over the seconds since the last grid beat, with ClubLife's BeatDecay
+-- (Kit.ClubLife.Client.BeatDecay, the decay ClubRig's own Beat uses); the
+-- swell is the semantic stream's energy (ClubBeat.state); the jolt and the hands-up come on each peak event (a drop
+-- cue, ClubBeat.isPeak) a ClubBeat follower crosses, so a join or seek replays none. That signal needs a playing
+-- track, not the Rig. With the switch false, or no source (its setup failed, warned once), no song position or no
+-- ClubBeat Track for the key (each warned once),
+-- or no AudioPlayer streamed in, the signal is the Rig's: ClubRig's Beat, Swell and Drop on its Rig model, and no
+-- Rig, no shake.
+-- The primary DJ's drop hands-up: on each Drop (or peak event), Anim_DjgHandsUp (authored for the deck spot; while
+-- its id is 0, Anim_DjHandsUp; skipped while that is 0 too) plays once, locally, on the DJ in
 -- Workspace.DalbitCrowd whose DjRole attribute (ClubLife's) is DjPrimary: Hina outside the club event, whoever holds
 -- the deck in its B2B; when DjGear plays that DJ's drop action, the hands-up waits for the action's end (the
 -- DjGearUntil attribute DjGear sets on the model, a server time), so the contact shows first. The hype DJs' drop move
@@ -28,9 +39,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local N = require("./ClubClientNames")
+local ClubNames = require("./ClubNames")
 local ClubZone = require("./ClubZone")
 local ShakeMath = require("./ShakeMath")
 local ClubWarn = require("./ClubWarn")
+local ClubBeat = require("./ClubBeat")
+local ClubBeatPlace = require("./ClubBeatPlace")
+local VenueNames = require("./VenueNames")
+local DanceTempo = require("./DanceTempo")
+local RoomTypes = require("./Show/RoomTypes")
 local C, G, RIG = N.Config, N.Geometry, N.Rig
 local warnOnce = ClubWarn.new(script.Name, warn)
 
@@ -134,6 +151,16 @@ local function djDrop()
 	end
 end
 
+-- the shared beat's pieces, set once DalbitPlayer and DalbitSound have arrived (gridStart); nil until then
+type Grid = {
+	source: ClubBeat.Source,
+	follower: ClubBeat.Follower,
+	music: () -> Instance?,
+	state: RoomTypes.SemanticState,
+	pausedAt: string,
+}
+local grid: Grid? = nil
+
 local jolt, applied = 0, CFrame.identity
 local start = os.clock()
 
@@ -159,6 +186,91 @@ local function readRig(r: Model): (number, number)
 	end
 	local beat, swell = r:GetAttribute(RIG.Beat), r:GetAttribute(RIG.Swell)
 	return if type(beat) == "number" then beat else 0, if type(swell) == "number" then swell else 0
+end
+
+-- keeps the Rig's drop count current while the beat runs off the grid, so a switch back jolts on no old drop
+local function syncDrop(r: Model)
+	local drop = r:GetAttribute(RIG.Drop)
+	if type(drop) == "number" then
+		lastDrop = drop
+	end
+end
+
+-- builds the grid once its folders have arrived (a string require does not wait for replication)
+local function gridStart()
+	ReplicatedStorage:WaitForChild(N.Inst.DalbitPlayer)
+	ReplicatedStorage:WaitForChild(N.Inst.DalbitSound)
+	local DancePlay = require("../DalbitPlayer/DancePlay")
+	local SoundNames = require("../DalbitSound/SoundNames")
+	local ok, made = pcall(ClubBeatPlace.source, VenueNames.Default)
+	if not ok then
+		warnOnce("no shared beat source: the shake stays on the Rig", tostring(made))
+		return
+	end
+	grid = {
+		source = made,
+		follower = ClubBeat.follow(),
+		music = DancePlay.musicOf(),
+		state = ClubBeat.newState(),
+		pausedAt = SoundNames.Attr.PausedAt,
+	}
+end
+task.spawn(gridStart)
+
+-- the grid's beat and swell this frame, and a jolt (and the DJ's hands-up) on a peak event; nil when the grid has no
+-- playing track to follow (warned once, but for no AudioPlayer), so the Rig's signal stands in
+local function readGrid(g: Grid, decay: number, seekJump: number): (number?, number?)
+	local audio = g.music()
+	-- the AudioPlayer streams in with the Rig: without it the Rig's signal is none too, so nothing the player sees
+	-- changes and nothing warns
+	if audio == nil then
+		return nil, nil
+	end
+	local key, seconds = DanceTempo.track(audio)
+	if key == nil or seconds == nil then
+		warnOnce("no song position: the shake stays on the Rig", key)
+		return nil, nil
+	end
+	local track, why = g.source:track(key)
+	if track == nil then
+		warnOnce("no ClubBeat track: the shake stays on the Rig", if why ~= nil then key .. ": " .. why else key)
+		g.follower:step(nil, seconds, workspace:GetServerTimeNow(), false, seekJump)
+		return nil, nil
+	end
+	local paused = type(audio:GetAttribute(g.pausedAt)) == "number"
+	for _, e in g.follower:step(track, seconds, workspace:GetServerTimeNow(), paused, seekJump) do
+		if ClubBeat.isPeak(e) then
+			jolt = 1
+			djDrop()
+			break
+		end
+	end
+	local beats = ClubBeat.beats(track, seconds)
+	local at = if beats ~= nil then ClubBeat.timeAt(track, math.floor(beats)) else nil
+	local beat = if at ~= nil then ShakeMath.gridBeat(seconds - at, decay) else 0
+	local swell = if ClubBeat.state(track, seconds, g.state) then g.state.energy else 0
+	return beat, swell
+end
+
+-- this frame's signal: the grid's while ShowBeatShake is on and it has a track, else the Rig's; live is false with
+-- neither (no shake)
+local function readSignal(r: Model?): (number, number, boolean)
+	local g = grid
+	if a(C.ShowBeatShake) == true and g ~= nil then
+		-- SeekJump is published with the values the apply step waits for (ShakeDropDecay), so it is here
+		local beat, swell = readGrid(g, a(C.BeatDecay), a(ClubNames.Config.SeekJump))
+		if beat ~= nil and swell ~= nil then
+			if r ~= nil then
+				syncDrop(r)
+			end
+			return beat, swell, true
+		end
+	end
+	if r == nil then
+		return 0, 0, false
+	end
+	local beat, swell = readRig(r)
+	return beat, swell, true
 end
 
 -- this frame's offset for the shake at k (strength times pulse times scale)
@@ -197,14 +309,11 @@ RunService:BindToRenderStep(N.Bind.Apply, AFTER_CAMERA, function(dt: number)
 		rig = nil
 	end
 	jolt = ShakeMath.decay(jolt, dt, decay)
-	local beat, swell = 0, 0
-	if r ~= nil then
-		beat, swell = readRig(r)
-	end
+	local beat, swell, live = readSignal(r)
 	local character = player.Character
 	local root = if character ~= nil then character:FindFirstChild(N.Character.RootPart) else nil
 	local scale = playerScale()
-	if camera == nil or r == nil or root == nil or not root:IsA(N.Class.BasePart) or scale <= 0 then
+	if camera == nil or not live or root == nil or not root:IsA(N.Class.BasePart) or scale <= 0 then
 		return
 	end
 	local p = (root :: BasePart).Position

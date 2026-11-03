@@ -1,11 +1,12 @@
 # Adding music
 
 Open when a music track is added to or removed from a zone's playlist (`Kit.Sound.Playlists`: Dj, Dining, Hwa,
-Umbra, Eclipse) or party list (`Kit.Sound.Party`). An ECLIPSE track, on the club's playlist or its party set, also
-gets its analysis in `studio/club/client/Show/TrackData.luau` (beats, phrases, sections, energy) from a band log, by
-one command (section 3). The show runs every ECLIPSE track on that data. A listed track with no data yet still plays,
-on BASELINE, never an error, but the offline tests fail until it has data. A hand cue map (`Kit.ClubLife.Cues`) and a
-hand tempo (`Kit.ClubLife.Tempo`) are optional (section 3, "Optional").
+Umbra, Eclipse, and the placed zone Hanmadang) or party list (`Kit.Sound.Party`). A show venue's track, on one of the
+lists a `Kit.ShowVenues` entry names (ECLIPSE's club playlist and party set; the stadium's, venue `hanmadang`, zone
+Hanmadang), also gets its analysis in `studio/club/client/Show/TrackData.luau` (beats, phrases, sections, energy) from
+a band log, by one command (section 3). The show runs every venue track on that data. A listed track with no data
+yet still plays, on BASELINE, never an error, but the offline tests fail until it has data. A hand cue map
+(`Kit.ClubLife.Cues`) and a hand tempo (`Kit.ClubLife.Tempo`) are optional (section 3, "Optional").
 
 ## 1. Choose the track and check it loads
 
@@ -16,7 +17,7 @@ hand tempo (`Kit.ClubLife.Tempo`) are optional (section 3, "Optional").
   from its zone for the server's life (`studio/sound/Playlists.luau`). Check in TestPlace (never MOONLIGHT;
   [studio-mcp.md](studio-mcp.md)) once its Kit entry and playlist key (section 2) are at TestPlace's commit: run the
   logger of section 3 with `KEYS` set to the track's key and read its "loaded" line (true and a TimeLength); for a
-  non-ECLIPSE track, stop Play there.
+  track on no show venue's list, stop Play there.
 
 ## 2. Kit, the audition list and the user's ear
 
@@ -33,7 +34,11 @@ hand tempo (`Kit.ClubLife.Tempo`) are optional (section 3, "Optional").
 4. **The user's audition, by ear**: the user plays the store link and hears it in Play, and decides. Ask through
    [questions.md](questions.md). A rejected track comes out by section 5.
 
-## 3. ECLIPSE: log it and generate its data
+## 3. Show venues: log it and generate its data
+
+Every show venue's zone is registered the same way: the keys come from each `Kit.ShowVenues` entry's `Lists` (`Club`,
+a `Kit.Sound.Playlists` key; `Hard`, a `Kit.Sound.Party` key), ECLIPSE's first and each key once
+(`studio/club/client/VenueLists.luau`), so a new venue's tracks join by its Kit entry alone.
 
 The path: the asset in `Kit.Sound.Assets` and its key on its list (section 2), then one command on this machine and
 the band logger in TestPlace2. The tools are `docs/detail-notes/show-control/tools/register_songs.py` (the command),
@@ -41,7 +46,7 @@ the band logger in TestPlace2. The tools are `docs/detail-notes/show-control/too
 `log_tracks.client.luau`), each with a header on how it runs.
 
 1. **Check what will be logged**, from the repo root:
-   `python3 -I docs/detail-notes/show-control/tools/register_songs.py --dry-run`. It prints every ECLIPSE key with no
+   `python3 -I docs/detail-notes/show-control/tools/register_songs.py --dry-run`. It prints every show venue key with no
    data in TrackData (the logger's default keys) and the groups of three that makes.
 2. **Start the command**: the same line without `--dry-run`. It runs `recv.py` into a new scratch folder and waits
    for the logger.
@@ -66,7 +71,7 @@ the band logger in TestPlace2. The tools are `docs/detail-notes/show-control/too
    never loaded, is left out with a WARN; run the path again for it.
 5. **Offline tests**, from the repo root, as the command prints them: the trackdata test
    (`python3 studio/gates/luau_bundle.py studio/club/tests/show/trackdata.luau kit studio/npc/tests/kit.luau`, which
-   fails for any ECLIPSE key without data, read from live Kit), the trackcodec test and `stylua --check` on
+   fails for any show venue key without data, read from live Kit), the trackcodec test and `stylua --check` on
    TrackData; then the cues gate (section 4) and `python3 studio/gates/tests/build_mock_test.py` (ALL PASS).
 
 **Optional: a hand cue map and tempo.** The show's heads take the analysis. Lasers and halo use a hand cue map when the
@@ -88,15 +93,15 @@ server or client starts, so there is no Building rebuild unless a zone's first k
 section 0):
 
     python3 studio/gates/luau_bundle.py studio/club/tests/cues.luau kit \
-      docs/detail-notes/eclipse-cues/cues.md ls:docs/detail-notes/eclipse-cues
+      docs/detail-notes/eclipse-cues/cues.md ls:docs/detail-notes/eclipse-cues studio/npc/tests/kit.luau
 
-It must end `ALL PASS`. It fails on a `Kit.ClubLife.Cues` key that is not on ECLIPSE's playlist or party list
-(`Kit.Sound.Playlists.Eclipse`, `Kit.Sound.Party.Eclipse`), a Kit string that is not its cues.md high-confidence
+It must end `ALL PASS`. It fails on a `Kit.ClubLife.Cues` key that is not on any show venue's lists (each
+`Kit.ShowVenues` entry's club and hard sets), a Kit string that is not its cues.md high-confidence
 string, an entry that doesn't read, a count that differs from cues.md's high-confidence rows, a map with no peak or
 over `Kit.ClubLife.CuePeaks` of them (or a peak off a drop), and a given `Kit.ClubLife.Tempo` that is not two decimals
-inside `Kit.ClubLife.B2B.TempoRange` or unlike its cues.md Tempo line. It prints `WARN` for an ECLIPSE track with no
+inside `Kit.ClubLife.B2B.TempoRange` or unlike its cues.md Tempo line. It prints `WARN` for a venue track with no
 map, one with no loudness log in `docs/detail-notes/eclipse-cues/` (a hand map's input), and a cues.md section or log
-of a key off the playlist and party list. Review every warning. Each new track also
+of a key off every venue's lists. Review every warning. Each new track also
 has its audition row and the user's yes.
 
 ## 5. Removing a track
