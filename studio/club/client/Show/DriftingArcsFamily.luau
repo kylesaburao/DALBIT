@@ -3,14 +3,10 @@
 -- arcs"): each head's target drifts in slow arcs over the zone's floor, a sum of low-frequency stateless smooth noise
 -- fields in target coordinates, never an integrated random walk, so every frame is a pure function of the beat (A04,
 -- A11). In a cue, for an Aim fixture, at beat b:
---   - each horizontal axis a (x, z) takes n_a(b) = sum over the octaves k of WEIGHTS[k] (2 noise(key, b, periodBeats /
---     DIVISORS[k]) - 1), in (-1, 1) since the weights sum to 1; each key is fixed per fixture, cue, axis and octave
---     (KeyedRandom.hash over (variationKey, the fixture's id, the axis name, the octave) as decimal text, built at
---     compile), so two heads and two cues drift differently and a head's path is fixed per cue;
---   - noise is Patterns.smoothNoise's C2 value noise (knots every interval, blended by Motion.smooth5) with each knot
---     hashed as KeyedRandom over (the knot index as decimal text, key): the index before the key, so the key's bytes
---     mix it and consecutive knots land apart (FNV-1a mixes a differing last byte by one multiply, and smoothNoise's
---     knots, index last, step about 2^-8 apart);
+--   - each horizontal axis a (x, z) takes n_a(b) = sum over the octaves k of WEIGHTS[k] (2 Patterns.mixedNoise(key,
+--     b, periodBeats / DIVISORS[k]) - 1), in (-1, 1) since the weights sum to 1; each key is fixed per fixture, cue,
+--     axis and octave (KeyedRandom.hash over (variationKey, the fixture's id, the axis name, the octave) as decimal
+--     text, built at compile), so two heads and two cues drift differently and a head's path is fixed per cue;
 --   - the target is the zone's floor centre (c.x, c.y - h.y, c.z) plus f spreadShare (h.x n_x, 0, h.z n_z): inside
 --     spreadShare of the zone for any f <= 1;
 --   - f = min(motionScale, allowed): comfort's motion scale shrinks the drift (never above 1), and allowed is the rate
@@ -25,17 +21,17 @@
 --   - speed is motionScale; pan and tilt are Aim.aimAt's pose nearest the fixture's rest, nil with the reason when
 --     unreachable, never clamped; the cue's entry is followed at the renderer's caps.
 -- The light is never the family's: the core runs Envelopes by spec.envelope.
--- Returns its PatternFamily (SceneTypes), frozen. aim allocates what Aim.aimAt returns and each knot index's decimal
--- text, as smoothNoise does (the target goes in the compiled cue's scratch record, overwritten on every call). Pure: no Roblox API, no Kit; requires ShowTypes, ShowNames,
--- SceneTypes, Aim, KeyedRandom, Motion, PathRate and Vec. ModuleScript at
+-- Returns its PatternFamily (SceneTypes), frozen. aim allocates what Aim.aimAt returns and Patterns.mixedNoise's knot
+-- index text (the target goes in the compiled cue's scratch record, overwritten on every call). Pure: no Roblox API,
+-- no Kit; requires ShowTypes, ShowNames, SceneTypes, Aim, KeyedRandom, PathRate, Patterns and Vec. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.DriftingArcsFamily. Mirror of studio/club/client/Show/DriftingArcsFamily.luau.
 local ShowTypes = require("./ShowTypes")
 local ShowNames = require("./ShowNames")
 local SceneTypes = require("./SceneTypes")
 local Aim = require("./Aim")
 local KeyedRandom = require("./KeyedRandom")
-local Motion = require("./Motion")
 local PathRate = require("./PathRate")
+local Patterns = require("./Patterns")
 local Vec = require("./Vec")
 
 type SceneSpec = ShowTypes.SceneSpec
@@ -63,7 +59,7 @@ local AXIS = table.freeze({ X = "x", Z = "z" })
 -- the octaves: each field's knot interval is periodBeats / DIVISORS[k], weighted WEIGHTS[k] (the weights sum to 1)
 local DIVISORS: { number } = table.freeze({ 1, 2 })
 local WEIGHTS: { number } = table.freeze({ 2 / 3, 1 / 3 })
--- the steepest slope of Motion.smooth5's quintic, 15/8 at u = 1/2 (Motion's header): the noise's blend
+-- the steepest slope of Motion.smooth5's quintic, 15/8 at u = 1/2 (Motion's header): mixedNoise's blend
 local SMOOTH5_SLOPE = 15 / 8
 -- a unit noise value u in [0, 1) maps to the signed 2 u - 1, so its slope doubles
 local SIGNED_SCALE = 2
@@ -143,24 +139,11 @@ local function keysOf(variationKey: string, id: string): Keys
 	return table.freeze({ x = table.freeze(x), z = table.freeze(z) })
 end
 
--- a knot's unit value: the index hashed before the key
-local function knot(key: string, index: number): number
-	local h = KeyedRandom.extend(KeyedRandom.EMPTY, KeyedRandom.fromInt(index))
-	return KeyedRandom.toUnit(KeyedRandom.extend(h, key))
-end
-
--- seekable C2 value noise in [0, 1): knots every interval, blended by the quintic
-local function noise(key: string, time: number, interval: number): number
-	local index = math.floor(time / interval)
-	local a, b = knot(key, index), knot(key, index + 1)
-	return a + (b - a) * Motion.smooth5(time / interval - index)
-end
-
 -- n(beat) on one axis, in (-1, 1)
 local function drift(keys: { string }, beat: number, periodBeats: number): number
 	local n = 0
 	for k, key in keys do
-		local u = noise(key, beat, periodBeats / DIVISORS[k])
+		local u = Patterns.mixedNoise(key, beat, periodBeats / DIVISORS[k])
 		n += WEIGHTS[k] * (SIGNED_SCALE * u - SIGNED_SHIFT)
 	end
 	return n
