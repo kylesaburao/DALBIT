@@ -1,6 +1,6 @@
 -- Offline tests for the street's looks (phases 5o, 5q and brief 34): StreetLookData's 32 pedestrians, 7 shopkeepers and 2 performers, checked
--- against what NpcLooks can wear, the house's looks (HouseLookData) and ECLIPSE's looks (ClubLookData and the
--- experienced clubbers' ClubberLookData). Run from the repo root:
+-- against what NpcLooks can wear, the house's looks (HouseLookData), ECLIPSE's looks (ClubLookData and the
+-- experienced clubbers' ClubberLookData) and the stadium's (SeoulLookData). Run from the repo root:
 --     luau studio/streets/tests/looks.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. NpcLooks touches
 -- Roblox at load, so what this checks against it is typed here as the tests' own, by hand from those files: the kinds
@@ -10,6 +10,7 @@
 local StreetLookData = require("../StreetLookData")
 local ClubLookData = require("../../club/ClubLookData")
 local ClubberLookData = require("../../club/ClubberLookData")
+local SeoulLookData = require("../../club/SeoulLookData")
 local LookRules = require("../../npc/tests/lookrules")
 
 local okHouse, HouseLookData = pcall(function()
@@ -101,9 +102,17 @@ local CITY_WOMEN, CITY_MEN, NIGHT_WOMEN, NIGHT_MEN = 12, 12, 4, 4
 local SAME_FACE_ART = LookRules.SAME_FACE
 
 -- ECLIPSE's looks (ClubLookData: the pit dancers, Hina, the B2B DJs and the event's looks; ClubberLookData: the
--- experienced clubbers): name, face id, hair id, skin
+-- experienced clubbers) and the stadium's (SeoulLookData: its DJs and crowd): name, face id, hair id, skin
 local CLUB = {}
-for _, pool in { ClubLookData.LOOKS, ClubLookData.B2B_LOOKS, ClubLookData.EVENT_LOOKS, ClubberLookData.LOOKS } do
+local CLUB_POOLS = {
+	ClubLookData.LOOKS,
+	ClubLookData.B2B_LOOKS,
+	ClubLookData.EVENT_LOOKS,
+	ClubberLookData.LOOKS,
+	SeoulLookData.DJ_LOOKS,
+	SeoulLookData.CROWD_LOOKS,
+}
+for _, pool in CLUB_POOLS do
 	for _, l in pool do
 		local c = l.skin
 		table.insert(CLUB, {
