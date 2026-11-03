@@ -126,7 +126,12 @@ test("the spiral is deterministic: two compiles, any evaluation order", function
 end)
 
 test("every frame is within the caps times the speed share, on the rig and on ECLIPSE, full and calm", function()
-	for name, v in { rig = RingScenes.rig(), eclipse = RingScenes.eclipse() } do
+	local venues: { { name: string, venue: Venue } } = {
+		{ name = "rig", venue = RingScenes.rig() },
+		{ name = "eclipse", venue = RingScenes.eclipse() },
+	}
+	for _, named in venues do
+		local name, v = named.name, named.venue
 		for _, key in CUE_KEYS do
 			local cue = phraseCue(key)
 			for _, m in { 1, Rig.CALM } do
