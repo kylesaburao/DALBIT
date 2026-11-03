@@ -12,7 +12,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the site's sibling modules
-from seoul_landscape_geom import MIN_PIECE, box_poly, ccw, grow_box  # noqa: E402
+from seoul_landscape_geom import MIN_PIECE, box_poly, ccw, clip_all, cut_round, grow_box, overlap  # noqa: E402
 
 SP = runpy.run_path(str(HERE / "seoul_plan.py"), run_name="notmain")     # the plan core (ctx, CHUNK, the landmarks)
 ROWS = SP["ROWS"]                                                       # seoul_rows (the shared row writer)
@@ -116,12 +116,16 @@ D = dict(
     hole_tol=0.4,         # the coverage check: a gap this near a top is a joint (the polar courses' joints taper open
                           # to about 0.35 where a band's and a course's chords meet; the bed shows through, as grout)
     walk_step=4,          # the walkability flood's cell
+    frame=6,              # the dark-stone kerb round each opening s5 builds a head on, the ramp's trench and the heads
+    approach=16,          # a dark-stone landing this wide and deep before a door s5's head opens onto the site
+    rail_step=4,          # the ramp's guard rail: a post this far apart
+    kerb_step=1,          # where an owner crosses a kerb, the kerb runs in lengths this short, each cut clear of it
 )
 D["lawn_drop"] = D["tile_t"] + SET   # the lawn's top: a step under the paving's bed, so no joint shows grass
 
 # Overlay layers (L(n) tops)
 L_FOOT, L_EXIT, L_EXIT_LINE, L_THRESHOLD, L_THRESHOLD_LINE, L_WALK, L_BORDER = 1, 2, 3, 3, 4, 3, 5
-L_COLLAR, L_PAD, L_AXIS, L_INLAY, L_LETTER, L_MARK, L_BAY = 1, 1, 2, 2, 3, 1, 2
+L_COLLAR, L_PAD, L_AXIS, L_INLAY, L_LETTER, L_MARK, L_BAY, L_FRAME = 1, 1, 2, 2, 3, 1, 2, 4
 
 
 class Site:
@@ -164,12 +168,41 @@ class Site:
         self.cuts = [tuple(c) for c in district["plate_cuts"]]
         self.entry_band = box_poly((self.bounds[0] - MAX_PART, bv[0], self.cx, bv[1]))
         self.district_boxes = [self.boulevard, *self.roads, self.slot]
-        w, dpt, _ = D["pavilion"]
-        hx = self.yard[2] + D["head_gap"] + dpt / 2
-        ym = (self.yard[1] + self.yard[3]) / 2
-        self.heads = [(hx, ym), (hx, 2 * self.cy - ym)]   # the yard's head and its mirror about the axis
-        # each head's walls' outline
-        self.head_boxes = [(x - dpt / 2, y - w / 2, x + dpt / 2, y + w / 2) for x, y in self.heads]
+        # s5's: the truck ramp's open trench (from the road's end north) and the openings it builds heads on
+        self.ramp = tuple(district["ramp"])
+        self.shafts = [((o["x0"], o["y0"], o["x1"], o["y1"]), o["name"]) for o in district["openings"]]
+        # the openings whose head has a door onto the site: (box, name, the face it opens to: W, S, E or N)
+        self.doors = [((o["x0"], o["y0"], o["x1"], o["y1"]), o["name"], o["door"]) for o in district["openings"]
+                      if o.get("door")]
+        t, (w, dpt, _) = D["wall"], D["pavilion"]
+        # the yard's service head east of the yard (its own stair opening), and the north-east one over s5's service
+        # stair (district head_over): walls round the opening on each side no other owner closes
+        hx, ym = self.yard[2] + D["head_gap"] + dpt / 2, (self.yard[1] + self.yard[3]) / 2
+        self.heads = [dict(name="head1", box=(hx - dpt / 2, ym - w / 2, hx + dpt / 2, ym + w / 2), opening=None)]
+        over = next(b for b, n in self.shafts if n == district["head_over"])
+        sides = [k for k in range(4) if not self.closed(over, k)]
+        grow = [t if k in sides else 0.0 for k in range(4)]   # west, south, east, north
+        box = (over[0] - grow[0], over[1] - grow[1], over[2] + grow[2], over[3] + grow[3])
+        # the walls stop a joint short of an owner that closes a side (s5's opening may touch it)
+        cut = clip_all(((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, (box[2] - box[0]) / 2, (box[3] - box[1]) / 2, 0),
+                       self.galleries + self.foundations + self.columns, JOINT)
+        box = (cut[0] - cut[2], cut[1] - cut[3], cut[0] + cut[2], cut[1] + cut[3])
+        self.heads.append(dict(name="head2", box=box, opening=over, walls=sides))
+        self.head_boxes = [h["box"] for h in self.heads]
+        # what my surfaces keep off besides the owners: the ramp's long trench (cut straight along) and the small
+        # boxes, s5's openings and the heads (carved round)
+        self.long_blocks = [box_poly(grow_box(self.ramp, JOINT))]
+        self.small_blocks = [box_poly(grow_box(b, JOINT)) for b in [b for b, _ in self.shafts] + self.head_boxes]
+        self.blocks = self.long_blocks + self.small_blocks
+        self.block_boxes = [self.ramp] + [b for b, _ in self.shafts] + self.head_boxes
+
+    def closed(self, box, side):
+        """Whether another owner's outline (a gallery, foundation or column) closes side (0 west, 1 south, 2 east,
+        3 north) of box within a wall's thickness."""
+        x0, y0, x1, y1 = box
+        t = D["wall"] + JOINT
+        strip = ((x0 - t, y0, x0, y1), (x0, y0 - t, x1, y0), (x1, y0, x1 + t, y1), (x0, y1, x1, y1 + t))[side]
+        return any(overlap(box_poly(strip), p, -JOINT) for p in self.galleries + self.foundations + self.columns)
 
     def at(self, ang, rad):
         return self.cx + rad * math.cos(ang), self.cy + rad * math.sin(ang)
@@ -186,6 +219,7 @@ class Site:
         out += [(f"portal column {i + 1}", p) for i, p in enumerate(self.columns)]
         out += [(f"foundation {i + 1}", p) for i, p in enumerate(self.foundations)]
         out += [(f"district {i + 1}", box_poly(b)) for i, b in enumerate(self.district_boxes)]
+        out += [(S5 + "ramp", box_poly(self.ramp))] + [(S5 + n, box_poly(b)) for b, n in self.shafts]
         return out
 
     def circle_x(self, y, r, west=True):
@@ -194,6 +228,7 @@ class Site:
 
 
 SURF_PAVE, SURF_OVER, SURF_LAWN = "pave", "overlay", "lawn"
+S5 = "s5 "   # the prefix of s5's outlines among the owners (Site.owners)
 
 
 class Out:
@@ -207,6 +242,8 @@ class Out:
         self.pieces = []
         self.openings = []    # (x0, y0, x1, y1, name)
         self.paths = []       # (name, width, class, a, b, top)
+        self.blocks = []      # polygons a path is cut round (Site.blocks)
+        self.frames = []      # (owner name, side, rect): the kerbs round the ramp, s5's openings and the heads
 
     def model(self, family):
         cur = self.models.get(family)
@@ -237,17 +274,22 @@ def house_meta(o, role, placement):
 
 def path(o, name, a, b, width, cls, top=0.0, family="Paths"):
     """A paved path from a to b, `width` wide, its top at `top`: Stone tiles on the 8 grid (at most 8 across) with a
-    Paving band at every second line, on a Concrete bed. Returns its rect."""
-    meta = house_meta(o, "path", name)
+    Paving band at every second line, on a Concrete bed; each piece carved round o.blocks where it meets one (the
+    kerb round the block covers the cut). Returns its rect."""
     ln = math.hypot(b[0] - a[0], b[1] - a[1])
     if ln < D["min_piece"]:
         return None
+    meta = house_meta(o, "path", name)
     ux, uy = (b[0] - a[0]) / ln, (b[1] - a[1]) / ln
     yaw = math.degrees(math.atan2(uy, ux))
     tt = D["tile_t"]
     fam = SURF_PAVE if top == 0 else SURF_OVER
+
+    def lay(r, z0, finish, surface, base=False):
+        for q in cut_round([r], o.blocks, 0.0):
+            o.box(q, z0, top if surface is not None else top - tt, finish, family, meta, surface=surface, base=base)
     rect = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, ln / 2, width / 2, yaw)
-    o.box(rect, ROAD_Z if top == 0 else -tt, top - tt, F_BED, family, meta, base=True)   # an overlay's on the paving
+    lay(rect, ROAD_Z if top == 0 else -tt, F_BED, None, base=True)   # an overlay's bed stands on the paving
     n_across = math.ceil(width / GRID)
     tw = (width - (n_across - 1) * JOINT) / n_across
     k, s0 = 0, 0.0
@@ -260,11 +302,9 @@ def path(o, name, a, b, width, cls, top=0.0, family="Paths"):
             m = (e0 + e1) / 2
             for j in range(n_across):
                 v = -width / 2 + tw / 2 + j * (tw + JOINT)
-                o.box((a[0] + ux * m - uy * v, a[1] + uy * m + ux * v, (e1 - e0) / 2, tw / 2, yaw), top - tt, top,
-                      F_SLAB, family, meta, surface=fam)
+                lay((a[0] + ux * m - uy * v, a[1] + uy * m + ux * v, (e1 - e0) / 2, tw / 2, yaw), top - tt, F_SLAB, fam)
         if is_band:
-            o.box((a[0] + ux * s1, a[1] + uy * s1, BAND / 2, width / 2, yaw), top - tt, top, F_BAND, family, meta,
-                  surface=fam)
+            lay((a[0] + ux * s1, a[1] + uy * s1, BAND / 2, width / 2, yaw), top - tt, F_BAND, fam)
         s0, k = s1, k + 1
     o.paths.append((name, width, cls, a, b, top))
     return rect
@@ -283,8 +323,26 @@ def stand_in():
     return dict(
         boulevard_end_x=1405.0,
         boulevard=(bv["c"] - reach, bv["c"] + reach),
-        service_road=dict(legs=[(1253, -200), (1253, -791), (2050, -791), (2050, -420)], half=ee["half"],
+        service_road=dict(legs=[(1253, -200), (1253, -791), (2010, -791), (2010, -489.6)], half=ee["half"],
                           sidewalk=ee["sw"][0]),
-        yard=(2000, -420, 2100, -330),
+        yard=(2029, -579.6, 2129, -489.6),
         plate_cuts=[(1450, -450, 1950, 50)],
+        ramp=(1998, -489.6, 2022, -297.6),
+        openings=[dict(x0=1991.7, y0=-245.3, x1=2025.7, y1=-230.3, name="GoodsLiftPlaza", door="E"),
+                  dict(x0=2011.5, y0=-171.7, x1=2044.5, y1=-149.7, name="service_stair_ne"),
+                  dict(x0=1547.1, y0=-514.8, x1=1571.1, y1=-495.8, name="service_lift_b"),
+                  dict(x0=1547.1, y0=95.8, x1=1571.1, y1=114.8, name="service_lift_c")],
+        head_over="service_stair_ne",
     )
+
+
+FACE_OUT = {"W": (-1, 0), "S": (0, -1), "E": (1, 0), "N": (0, 1)}   # a face's outward direction in plan
+
+
+def door_point(box, face, out):
+    """The point `out` past the middle of box's face (W, S, E or N)."""
+    x0, y0, x1, y1 = box
+    dx, dy = FACE_OUT[face]
+    cx = x1 + out if dx > 0 else x0 - out if dx < 0 else (x0 + x1) / 2
+    cy = y1 + out if dy > 0 else y0 - out if dy < 0 else (y0 + y1) / 2
+    return cx, cy

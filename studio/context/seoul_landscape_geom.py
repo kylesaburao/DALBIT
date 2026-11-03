@@ -8,6 +8,7 @@ Pure Python 3, stdlib only; no design values but MIN_PIECE.
     edge_hit(poly, x, upper), frange(a, b, step), free_spans(a, b, cuts)
     clip(r, poly, grow) / clip_all(r, polys, grow): r cut back along one of its own axes to clear poly (or None)
     carve(r, poly, grow) / carve_all(rects, polys, grow): r less poly's bounding box in r's axes (up to four rects)
+    cut_round(rects, polys, grow): each rect clipped or carved, whichever fits its size against the polygon's
     Index(rects, cell): .near(p, reach) indices, .covered(p, tol) whether p lies within tol of any rect
 """
 import math
@@ -131,6 +132,23 @@ def carve(r, poly, grow):
 def carve_all(rects, polys, grow):
     for poly in polys:
         rects = [q for r in rects for q in carve(r, poly, grow)]
+    return rects
+
+
+def cut_round(rects, polys, grow):
+    """rects clear of each convex polygon grown by grow: a rect no longer than the polygon is narrow is cut back along
+    one axis (clip: no gap but on the cut side), a longer one carved round it (carve: the polygon may sit inside it)."""
+    for poly in polys:
+        xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+        small = min(max(xs) - min(xs), max(ys) - min(ys))
+        out = []
+        for r in rects:
+            if 2 * max(r[2], r[3]) <= small:
+                q = clip(r, poly, grow)
+                out += [] if q is None else [q]
+            else:
+                out += carve(r, poly, grow)
+        rects = out
     return rects
 
 
