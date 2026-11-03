@@ -1,8 +1,7 @@
 --!strict
 -- The show core's head flash onsets (brief 41 item 15): every pulse start the heads actually flash over one compiled
--- track, for a venue's aggregate flash guard, which ranks them by priority. It compiles the track as ShowCore.new does
--- (ShowCompile.compile, then Transitions.compile) from the config ShowCore.new took, checks the score is the one
--- ShowCore.new returned, and reads the frame's own functions (CueFrame, Transitions.sample):
+-- track, for a venue's aggregate flash guard, which ranks them by priority. It reads the show ShowCore.new compiled
+-- (its Compiled and transition Windows) through the frame's own functions (CueFrame, Transitions.sample):
 --   - a spec cue (CuePlan.spec) lists onsets only when its envelope pulses (Envelopes.pulsing); a HAMMER cue without a
 --     spec lists HAMMER's paired pulse. BASELINE, ORBIT without a spec and every non-pulsing envelope list none;
 --   - the subdivision e is the frame's at each pulse's own beat (CueFrame.every under comfort), so a tempo change
@@ -25,19 +24,18 @@
 --   - only beats the clock can reach are listed: [firstBeat, last knot's beat) of the beat map, inside the cue's
 --     [startBeat, endBeat). time is BeatMap.timeAt of the pulse's beat, in song seconds.
 -- Ids: cue id, tag and index joined by ID.Separator. The index is n on the grid kinds and level ID.Level position
--- (the event's place in its level's fired list) on event_pulse, so the same config and comfort always give the same
--- ids. The list is sorted by time, then id.
+-- (the event's place in its level's fired list) on event_pulse, so the same compiled show and comfort always give the
+-- same ids. The list is sorted by time, then id.
 --
 -- API:
---   HeadOnsets.list(config: ShowConfig, score: ShowScore, comfort: ComfortPolicy) -> Outcome<{ Onset }>
---       config is the one ShowCore.new compiled, score its show.score; the list frozen. A config ShowCore.new refuses
---       fails the same way (the beat map's or compile's reason, InvalidInput for ShowCompile.valid), and a score whose
---       cues differ from the config's compiled score fails InvalidInput.
+--   HeadOnsets.fromCompiled(c: Compiled, windows: Windows, comfort: ComfortPolicy) -> Outcome<{ Onset }>
+--       c is the show ShowCore.new compiled (ShowCompile.compile) and windows its Transitions.compile; the list frozen.
+--       It is always ok: everything that can fail failed at compile. ShowCore's show.onsets calls it.
 --   HeadOnsets.Priority: { [Envelope]: number }   each pulsing envelope's onset priority (HAMMER takes PairedPulse's)
 --   HeadOnsets.Id                                   the id's parts (ID below), so a reader can split an id
--- Compile time only: it allocates freely, and compiles the track a second time (ShowCore keeps its compiled show to
--- itself). Pure: no Roblox API, no Kit, no venue names, no module-level mutable state; requires ShowTypes, ShowNames,
--- BeatMap, Comfort, Compositor, Energy, Envelopes, Groupings, Patterns, ShowCompile, CueFrame and Transitions.
+-- Compile time only: it allocates freely and reads the compiled show without changing it. Pure: no Roblox API, no Kit,
+-- no venue names, no module-level mutable state; requires ShowTypes, ShowNames, BeatMap, Comfort, Compositor, Energy,
+-- Envelopes, Groupings, Patterns, ShowCompile (its types), CueFrame and Transitions.
 -- ModuleScript at ReplicatedStorage.DalbitClub.Show.HeadOnsets. Mirror of studio/club/client/Show/HeadOnsets.luau.
 local ShowTypes = require("./ShowTypes")
 local ShowNames = require("./ShowNames")
@@ -52,14 +50,11 @@ local ShowCompile = require("./ShowCompile")
 local CueFrame = require("./CueFrame")
 local Transitions = require("./Transitions")
 
-type ShowConfig = ShowTypes.ShowConfig
-type ShowScore = ShowTypes.ShowScore
 type ScoreCue = ShowTypes.ScoreCue
 type ComfortPolicy = ShowTypes.ComfortPolicy
 type Envelope = ShowTypes.Envelope
 type Onset = ShowTypes.Onset
 type Layer = ShowTypes.Layer
-type Reason = ShowTypes.Reason
 type Outcome<T> = ShowTypes.Outcome<T>
 type BeatMap = BeatMap.BeatMap
 type Compiled = ShowCompile.Compiled
@@ -85,7 +80,6 @@ type Pulse = { base: number, width: number, rank: number }
 
 local ENVELOPE = ShowNames.Envelope
 local SCENE = ShowNames.SceneId
-local REASON = ShowNames.Reason
 local SIDE = Patterns.PairGroup
 local LAYER_ID = ShowNames.LayerId
 local LAYER_OP = ShowNames.LayerOp
@@ -127,27 +121,6 @@ local NO_LAYERS: { Layer } = table.freeze({})
 local HeadOnsets = {}
 HeadOnsets.Priority = table.freeze(PRIORITY)
 HeadOnsets.Id = ID
-
-local function fail<T>(reason: Reason): Outcome<T>
-	return { ok = false, reason = reason }
-end
-
-local function sameCue(a: ScoreCue, b: ScoreCue): boolean
-	return a.id == b.id and a.sceneId == b.sceneId and a.startBeat == b.startBeat and a.endBeat == b.endBeat
-end
-
--- whether score is the config's compiled score: the same cues in order
-local function sameScore(a: ShowScore, b: ShowScore): boolean
-	if #a.cues ~= #b.cues then
-		return false
-	end
-	for i, cue in a.cues do
-		if not sameCue(cue, b.cues[i]) then
-			return false
-		end
-	end
-	return true
-end
 
 local function finiteNonNegative(x: number): boolean
 	return x >= 0 and x < math.huge
@@ -363,29 +336,13 @@ local function byTimeThenId(a: Onset, b: Onset): boolean
 	return a.id < b.id
 end
 
-function HeadOnsets.list(config: ShowConfig, score: ShowScore, comfort: ComfortPolicy): Outcome<{ Onset }>
-	local map = BeatMap.fromAnalysis(config.analysis)
-	if not map.ok then
-		return fail(map.reason)
-	end
-	local zones = ShowCompile.zonesOf(config)
-	if not ShowCompile.valid(config, zones) then
-		return fail(REASON.InvalidInput)
-	end
-	local compiled = ShowCompile.compile(config, map.value, zones)
-	if not compiled.ok then
-		return fail(compiled.reason)
-	end
-	local c = compiled.value
-	if not sameScore(c.score, score) then
-		return fail(REASON.InvalidInput)
-	end
+function HeadOnsets.fromCompiled(c: Compiled, windows: Windows, comfort: ComfortPolicy): Outcome<{ Onset }>
 	local probe: Probe = {
 		c = c,
-		windows = Transitions.compile(c),
+		windows = windows,
 		comfort = comfort,
 		held = { flashMaxRate = comfort.flashMaxRate, reduceMotion = true },
-		motion = Comfort.motionScale(comfort, config.calmShare),
+		motion = Comfort.motionScale(comfort, c.config.calmShare),
 		layers = { { id = LAYER_ID.SceneCap, priority = CAP_PRIORITY, op = LAYER_OP.Cap, value = INTENSITY_MAX } },
 	}
 	local out: { Onset } = {}

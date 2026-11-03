@@ -398,11 +398,13 @@ export type ShowConfig = {
 
 -- one compiled show: the score is fixed per track (I05); evaluate fills out[i] for the manifest's fixtures in order
 -- at a song time, allocating nothing, and returns how many it wrote. evaluateForced does the same with sceneId played
--- over the whole track (a scene config.scenes lists; any other writes every intent with reason InvalidInput)
+-- over the whole track (a scene config.scenes lists; any other writes every intent with reason InvalidInput). onsets
+-- lists the head flash onsets under a comfort from the show's own compiled state (HeadOnsets)
 export type Show = {
 	score: ShowScore,
 	evaluate: (songTime: number, comfort: ComfortPolicy, out: { FixtureIntent }) -> number,
 	evaluateForced: (sceneId: SceneId, songTime: number, comfort: ComfortPolicy, out: { FixtureIntent }) -> number,
+	onsets: (comfort: ComfortPolicy) -> Outcome<{ Onset }>,
 }
 
 return table.freeze({})
