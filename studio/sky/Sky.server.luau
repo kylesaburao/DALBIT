@@ -80,7 +80,7 @@
 -- (Player:IsInGroupAsync, kept for the session once it answers; a failed call passes no one, asked again Staff.retry
 -- seconds on, at join too), and sets Staff.attribute true on them for their sky panel (DalbitSky.SkyPanel).
 -- Two ways in, both through one `request(player, attribute, value)`: SkySync's RemoteEvent Staff.remote
--- (the panel's ("Cue", a sky cue), ("RainCue", a rain cue), ("Teleport", a floor key of Panel.Teleports) and the rest
+-- (the panel's ("Cue", a sky cue), ("RainCue", a rain cue), ("Teleport", a key of Panel.Teleports) and the rest
 -- below) and the chat commands (TextChatCommands, Staff.commands) "/sky sunrise|noon|golden|sunset|blue|night|cycle",
 -- "/rain auto|on|off|storm" and "/tp g|150|151|181", any case. Its checks, in order, each before any work on the
 -- value: StaffRules.admit (both strings, the attribute a request, the value at most Staff.valueMax bytes, then the
@@ -90,10 +90,11 @@
 -- verb; LIGHTS: FOG and CONFETTI each, the cue kinds together; VISIT: the chip's key; else one setting, not its value)
 -- has its own pace, Staff.gap: a repeat within it waits and is applied when the gap ends (checked again), a newer one
 -- replacing it, so one waits per control at most and only a repeat under requestGap is dropped (StaffRules.press).
--- The teleport (to Kit.Lifts.Floors[key].teleport, on that floor's lift lobby floor just outside the west bank's
--- doors) is refused while the player's Kit.Lifts.PlayerAttribute (LiftCar) is set, while their Humanoid is seated
--- (SeatPart), without a living character, or while their last teleport is still under way. Otherwise the server fires
--- Staff.remote back at the player with ("Fade", "Out"), and their SkyPanel fades the screen to black over
+-- The teleport (to the key's landing: Kit.Lifts.Floors[key].teleport, on that floor's lift lobby floor just outside the
+-- west bank's doors, or a Kit.Lifts.ExtraTeleports entry's, the Seoul towers' and the levels below) is refused while
+-- the player's Kit.Lifts.PlayerAttribute (LiftCar) is set, while their Humanoid is seated (SeatPart), without a living
+-- character, or while their last teleport is still under way. Otherwise the server fires Staff.remote back at the
+-- player with ("Fade", "Out"), and their SkyPanel fades the screen to black over
 -- Panel.TeleportFadeOut; it waits that long, checks again, streams the spot in (RequestStreamAroundAsync), stands
 -- the character's root on it (PivotTo, facing into the lobby), and fires ("Fade", "In") whatever happened, so the
 -- screen comes back over Panel.TeleportFadeIn. A refusal fires nothing.

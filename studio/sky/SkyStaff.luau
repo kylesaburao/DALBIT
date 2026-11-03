@@ -10,14 +10,16 @@
 --       client's sky panel. Yields while the group service answers; nil when it couldn't. Each joining player (and
 --       those already in) is checked at start, again every Staff.retry seconds while the service fails, while they
 --       stay and running() holds.
---     staff.teleport(floor, player): to Kit.Lifts.Floors[floor].teleport, on that floor's lift lobby floor just
---       outside the west bank's doors, facing into the lobby. Refused (nothing fired) while the player's
+--     staff.teleport(key, player): to the target's landing, Kit.Lifts.Floors[key].teleport (that floor's lift lobby
+--       floor just outside the west bank's doors) or the Kit.Lifts.ExtraTeleports entry's teleport by its key, facing
+--       Kit.Lifts.Teleport.toward. A key with no landing warns and is refused. Refused (nothing fired) while the player's
 --       Kit.Lifts.PlayerAttribute (LiftCar) is set, while their Humanoid is seated (SeatPart), without a living
 --       character, or while their last teleport is still under way. Otherwise it fires `remote` back at the player
 --       with (Fade, Out) and their SkyPanel fades the screen to black over Panel.TeleportFadeOut; it waits that long,
 --       checks again, streams the spot in (RequestStreamAroundAsync; a failure warns and goes on), stands the
 --       character's root on it (PivotTo) and fires (Fade, In) whatever happened. Yields.
---     staff.floors: the floor keys a teleport may name (Kit.Atmosphere.Panel.Teleports).
+--     staff.floors: the keys a teleport may name: Kit.Atmosphere.Panel.Teleports' with a landing
+--       (TeleportTargets.landable; one without warns at start and is left out).
 --     staff.stop(): ends its connections.
 -- ModuleScript at ServerScriptService.DalbitSky.SkyStaff. Mirror of studio/sky/SkyStaff.luau in the project folder.
 local GroupService = game:GetService("GroupService")
@@ -26,6 +28,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local N = require(ReplicatedStorage.DalbitSky.SkyNames)
+local TeleportTargets = require(ReplicatedStorage.DalbitSky.TeleportTargets)
 local StaffRules = require("./StaffRules")
 
 -- Kit as passed in, typed from its fixed place (a type only; Sky requires it)
@@ -155,21 +158,38 @@ function SkyStaff.start(Kit: KitApi, remote: RemoteEvent, running: () -> boolean
 		end
 	end
 
-	local function teleport(floor: string, player: Player)
+	-- each target's landing by key: Moonlight's floors and the extra targets Kit placed
+	local spots: { [string]: Vector3 } = {}
+	for key, f in L.Floors do
+		spots[key] = f.teleport
+	end
+	for _, t in L.ExtraTeleports do
+		if t.teleport ~= nil then
+			spots[t.key] = t.teleport
+		end
+	end
+	local floors, unplaced = TeleportTargets.landable(string.split(A.Panel.Teleports, LIST_SEPARATOR), spots)
+	if #unplaced > 0 then
+		warn("DalbitSky: teleports with no landing are refused: " .. table.concat(unplaced, " "))
+	end
+
+	local function teleport(key: string, player: Player)
+		local spot: Vector3? = spots[key]
+		if spot == nil then
+			warn("DalbitSky: no landing for the teleport " .. key .. "; refused")
+			return
+		end
 		if moving[player] ~= nil or free(player, L.PlayerAttribute) == nil then
 			return -- refused: already moving, or not free to move (dead, seated or riding a lift)
 		end
 		moving[player] = true
 		fade(player, N.Fade.Out)
 		task.wait(A.Panel.TeleportFadeOut)
-		local spot: Vector3 = L.Floors[floor].teleport
 		local streamed, why = pcall(function()
 			player:RequestStreamAroundAsync(spot)
 		end)
 		if not streamed then
-			warn(
-				"DalbitSky: streaming in " .. floor .. " for " .. player.Name .. "'s teleport failed: " .. tostring(why)
-			)
+			warn("DalbitSky: streaming in " .. key .. " for " .. player.Name .. "'s teleport failed: " .. tostring(why))
 		end
 		local humanoid, root = free(player, L.PlayerAttribute)
 		local character = player.Character
@@ -192,7 +212,7 @@ function SkyStaff.start(Kit: KitApi, remote: RemoteEvent, running: () -> boolean
 	return {
 		mark = mark,
 		teleport = teleport,
-		floors = string.split(A.Panel.Teleports, LIST_SEPARATOR),
+		floors = floors,
 		stop = stop,
 	}
 end
