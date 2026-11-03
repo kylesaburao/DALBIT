@@ -9855,12 +9855,15 @@ Kit.CityScreen = {
 }
 
 -- ======== brief 42: the Seoul 2100 towers (studio/context's Seoul constructors, Workspace.DalbitSeoul) ========
--- The towers' own finishes, outside the frozen Kit.Palette. TowerWhite lights the towers' megaframe edges only, always
--- on: a Neon cool white, brighter and bluer than Kit.Palette.LedWhite, approved by the user in brief 42 answer 54. Each
--- entry is shaped as a Kit.Palette swatch ({ material, colour }), so a finish resolver applies it as any swatch.
+-- The towers' own finishes, outside the frozen Kit.Palette. TowerWhite lights the towers' megaframe edges only: a Neon
+-- cool white, brighter and bluer than Kit.Palette.LedWhite, approved by the user in brief 42 answer 54; the lines are
+-- show fixtures, steadily lit until the stadium's show drives them (answer 63). LiftDoor names Kit.Finish's lift leaf
+-- finish for the Seoul rows' "K:" finish keys. Each entry is shaped as a Kit.Palette swatch ({ material, colour }), so a
+-- finish resolver applies it as any swatch.
 Kit.SeoulTowers = {
 	Finish = {
 		TowerWhite = { M.Neon, rgb(236, 244, 255) },
+		LiftDoor = Kit.Finish.LiftDoorDark, -- the tower lift lobbies' door leaves: Moonlight's own leaf finish, by name
 	},
 }
 
