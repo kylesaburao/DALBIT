@@ -94,6 +94,8 @@ VALVE = (1.0, 1.0)  # why= a valve body: length along the pipe, size across (ove
 WHEEL = (1.4, 0.15)  # why= a valve's handwheel: diameter, thickness
 GAUGE = (0.6, 0.15)  # why= a pressure gauge's dial: diameter, depth
 STEM = 0.1  # why= a gauge's or bracket's stem section
+EPS = 1e-9  # why= float slack when a piece exactly fills its bay
+HANDLE_IN = 0.6  # why= a door handle's centre in from the door's free edge
 
 # ---------------------------------------------------------------------------------------------------- per room kind
 CAB = (3.0, 3.5, 8.0)  # why= a switchgear cabinet: width along the lineup, depth, height
@@ -104,7 +106,14 @@ PUMPS_MAX = 6  # why= pump sets in one bank
 CAB_SPLIT = 0.45  # why= the instrument door's share of a cabinet's height
 VENT_SLATS = 3  # why= vent slats on a cabinet's lower door and louvres on its busbar chamber
 CHAMBER = (1.2, 0.4)  # why= the busbar chamber along a lineup's top: height, its set-back from the cabinets' faces
-HINGE = (0.15, 0.1, 0.5)  # why= a door hinge: across, proud, tall
+HINGE = (0.15, 0.1, 0.5, 0.5)  # why= a door hinge: across, proud, tall, in from its door's top and bottom
+CAB_LEDS = (-0.3, 1.0, 3)  # why= a cabinet's LED window: off its centre, under its top, LEDs
+CAB_METERS = (-0.6, 0.36, 2.0)  # why= a cabinet's two meters: their middle off its centre, half their pitch, drop
+CAB_BUTTONS = (-0.81, 3.0)  # why= the first push button off a cabinet's centre, the row's drop under its top
+CAB_KEY = (0.39, 1.5)  # why= the key switch off a cabinet's centre, its size against a button's
+CAB_LABEL = (0.5, 1.5, 0.3)  # why= a cabinet's label: drop under its top, width, height
+CAB_SLATS = (-0.5, 1.0, 0.6, 0.4)  # why= the lower door's slats: off centre, width, first over the plinth, pitch
+LOUVRE = (1.8, 0.25, 0.1)  # why= the busbar chamber's louvres: width, pitch (and the first's rise), height
 BUTTONS = 3  # why= push buttons on a cabinet's instrument door
 BUTTON = (0.2, 0.1)  # why= a push button: diameter, proud
 MAT = (2.5, 0.08)  # why= the rubber mat strip in front of a lineup: depth, thickness
@@ -112,6 +121,9 @@ BOARD = (6.0, 0.3, 4.0, 2.0)  # why= the single-line diagram board: width, thick
 BOARD_POST = 0.3  # why= the board's two posts
 BOARD_LINE = 0.12  # why= the diagram's lines
 FEEDERS = 5  # why= feeders drawn on the diagram
+BOARD_BUS = (0.75, 0.8)  # why= the diagram's busbar: its height and width as shares of the board's
+BOARD_FEED = (0.7, 0.5)  # why= the feeders: their spread and their drop as shares of the board's width and height
+BREAKER = 3 * BOARD_LINE  # why= a breaker's square on a feeder, three lines across
 TX = (10.0, 8.0, 9.0)  # why= a transformer enclosure: along the bay, depth, height
 TX_POST = 0.4  # why= the enclosure's corner posts and rails
 MESH_PITCH = 0.8  # why= the enclosure's mesh bars
@@ -120,12 +132,29 @@ COIL = (2.4, 5.0)  # why= a cast-resin coil: diameter, height
 TX_BASE = 0.8  # why= the core's steel base under the bottom yoke
 YOKE = 0.6  # why= the core's yokes' height
 INSULATOR = (0.4, 0.8)  # why= an HV terminal's insulator: diameter, height
+CORE = (3.4, 0.6, 1.2, 1.1)  # why= the core in coil diameters: span, yoke depth, base depth, coil pitch
 FAN = (1.0, 0.6)  # why= a transformer's cooling fan: along the core, across and high
 LV_BAR = (0.1, 0.4)  # why= an LV busbar up from the top yoke: thickness, width
 TRUNK = (1.6, 0.8)  # why= busbar trunking's section
-WARN_PLATE = (2.4, 1.6, 4.0)  # why= the warning plate's backing: width, height, its bottom's height
+WARN_PLATE = (2.4, 1.6, 4.0, 0.75)  # why= the warning plate's backing: width, height, bottom, the sign's share up it
 GEN = (18.0, 7.0)  # why= a generator set's plinth: length, depth
-SKID = (0.6, 1.6)  # why= the set's base rails: section, their offset from its axis
+SKID = (0.6, 1.6, 1.0)  # why= the set's base rails: section, their offset from its axis, shorter than the plinth
+RAD_SET = (0.5, 1.0)  # why= the radiator in from the plinth's end, the gap from it to the engine
+ROCKER = (0.7, 1.1, 0.9, 0.6, 0.5)  # why= rocker covers: first in, pitch, length, share of the engine, height
+TURBO = (0.6, 1.2)  # why= the turbo: out from the engine's side, its size (and its drop under the engine's top)
+TERM_BOX = (2.0, 1.2)  # why= the alternator's terminal box: square, high
+RAD_CORE = (0.5, 1.0, 1.5)  # why= the radiator's core: its bottom's rise, narrower by, shorter by
+FAN_GUARD = (0.2, 0.4, 2.0)  # why= the fan guard: off the radiator, thick, narrower than it by
+GEN_PANEL = (1.0, 0.7, 1.6, 1.4, 4.0, 3.4)  # why= the set's panel: in from its end, inset, width, depth, height, LEDs
+GEN_LEDS = 3  # why= LEDs on the set's panel
+EXHAUST_IN = 1.4  # why= the exhaust's riser in from the engine's alternator end
+BELLOWS_H = 1.0  # why= the exhaust's bellows
+INJECTOR = (0.8, 0.15, 0.4, 0.12)  # why= injector lines: out as a share of the half-width, rise, length share, dia
+MANIFOLD = (0.5, 0.3, 0.6, 1.0, 0.6)  # why= exhaust manifold: off-centre, out, drop, shorter by, diameter
+AIR_FILTER = (0.6, 0.6, 1.0)  # why= the turbo's air filter: out from the engine, half its height, diameter
+OIL_FILTER = (1.5, 0.3, 0.8, 1.0, 0.6)  # why= oil filters: off centre, out, rise, height, diameter
+BELT_GUARD = (0.6, 0.6, 0.6)  # why= the belt guard: rise, width and height as shares of the engine's
+HOSE = (0.3, 0.3, 0.5, 0.4)  # why= coolant hoses: off the axis (share of the width), plus, drop, diameter
 ENGINE = (8.0, 4.0, 4.0)  # why= the engine block
 ROCKERS = 5  # why= rocker covers along the engine
 ALT = (5.0, 4.0)  # why= the alternator: length, diameter
@@ -134,46 +163,83 @@ EXHAUST = (1.5, 2.0)  # why= the exhaust's bellows and its lagging: diameters
 LAG_BAND = (0.2, 2.0)  # why= the lagging's bands: height, pitch
 BATTERY = (5.0, 1.6, 3.4)  # why= the battery rack: length, depth, height
 BATTERY_SHELVES = (0.4, 1.9)  # why= its two shelves' heights
-CELL_SIZE = (0.9, 1.2, 1.1)  # why= a starter battery: along the shelf, across, high
+CELL_SIZE = (0.9, 1.2, 1.1, 0.1)  # why= a starter battery: along the shelf, across, high, the gap between
+TERMINAL = (0.15, 0.1, 0.25)  # why= a battery terminal: diameter, height, off the battery's centre (share)
 DAY_TANK = (4.0, 3.0, 3.5, 1.5)  # why= the fuel day tank: length, depth, height, its legs
-BUND = (0.6, 0.2)  # why= the day tank's bund walls: height, thickness
+BUND = (0.6, 0.2, 1.0)  # why= the day tank's bund walls: height, thickness, larger than the tank by
+LEG = 0.3  # why= the day tank's legs' section
+DAY_GAUGE = (0.6, 0.4, 0.25, 0.2, 0.3)  # why= its level gauge: in from the end, out, dia, brackets out, the low one up
+FILL_CAP = (0.8, 0.3, 0.8)  # why= the fill cap: off centre, high, diameter
 CHILLER = (16.0, 6.0)  # why= a chiller's plinth: length, depth
 SHELL_D = (3.0, 2.6)  # why= the evaporator's and condenser's diameters
 SHELL_B = (1.5, 1.6)  # why= the evaporator's and condenser's offsets from the chiller's axis, front and back
 BOLTS = 8  # why= bolt heads round a water box's or flange's face
 BOLT = (0.15, 0.1)  # why= a bolt head: diameter, proud
-SADDLE = 0.6  # why= the shells' saddles' height
+SADDLE = (0.6, 0.8, 1.0, 3)  # why= the shells' saddles: height, length, narrower than the plinth by, a third out
+CH_RAIL = 0.5  # why= a chiller's frame rails' section
+SHELL_SHORT = 4.0  # why= the shells are this much shorter than the plinth
+COMPRESSOR = (1.5, 4.0, 2.4)  # why= the compressor on the evaporator: off centre, length, diameter
+COMP_MOTOR = (-2.0, 3.0, 2.0)  # why= its motor beside it: off centre, length, diameter
+REFRIG = (5.0, 2.0, 0.3)  # why= refrigerant lines: off centre, rise over the shells, diameter
+CTRL_SET = (0.3, 0.8, 2)  # why= a chiller panel's inset, its LEDs' drop and count
+RISER_VALVE = 2.0  # why= a chiller riser's valve over its water box
 WATER_BOX = (0.8, 0.2)  # why= a water box: length, its rim over its shell's diameter
 CTRL = (1.2, 1.4, 5.0)  # why= a chiller's control panel: width, depth, height
 PUMP = (3.0, 7.0)  # why= a pump set's plinth: width along the bay, depth
 MOTOR_FIN = 0.4  # why= cooling fins along a pump motor
-PUMP_BASE = 0.4  # why= a pump set's steel base
+PUMP_BASE = (0.4, 0.3)  # why= a pump set's steel base: height, in from the plinth's edges
+PUMP_TBOX = (0.8, 0.6)  # why= the motor's terminal box: square, high
+SUCTION = 0.6  # why= the suction stub out of the volute
+BASE_BOLT_IN = 0.5  # why= holding-down bolts in from the plinth's corners
+PUMP_VALVE = 1.6  # why= the discharge valve over the volute
+RISER_FLANGE = 0.3  # why= the discharge flange over the volute
 MOTOR = (2.0, 3.0)  # why= a pump motor: diameter, length
 VOLUTE = (2.0, 1.0)  # why= a pump volute: diameter, width
 GUARD = (1.2, 1.4)  # why= the coupling guard: across, height
 SUMP = (6.0, 6.0, 0.4, 0.4)  # why= the sump pit's kerb: along the bay, depth, height, thickness
+FLOAT_POST = (0.25, 2.0, 0.5)  # why= the float switch's post: in from the corner (kerb share), high, dia (share)
+FLOAT_BOX = (0.6, 0.4, 0.4)  # why= the float switch's head
 PANEL = (3.0, 2.0, 7.0)  # why= a control panel: width, depth, height
+PANEL_LEDS = (-0.5, 1.0, 4)  # why= its LEDs: off centre, drop under its top, count
+DISPLAY = (-0.4, 3.0, 1.2, 0.8)  # why= its display: off centre, drop, width, height
+ISOLATOR = (0.6, 2.6, 0.2, 0.6)  # why= its isolator: off centre, drop, length, diameter
 TANK = (12.0, 8.0, 9.0)  # why= a sectional water tank: along the bay, depth, height (capped by the room)
 TANK_PANEL = 4.0  # why= a sectional tank's panel module
 BOSS_EDGE = 0.4  # why= a pressed panel's boss stops this far in from its module's edges
 BOSS_T = 0.05  # why= a boss's depth proud of the tank
+BOSS_ROW_MIN = 3 * BOSS_EDGE  # why= a top row of panels shorter than this gets no bosses
 TANK_BASE = 0.8  # why= the tank's steel bearers
-LADDER = (1.6, 0.8, 0.2)  # why= a tank ladder: width, its stand-off, rail and rung section
+BEARERS = (1.0, 0.6, 3)  # why= the bearers: first in from the tank's end, width, gaps between them
+FLANGE = 0.2  # why= a tank flange's width
+FLANGE_BOLT = 1.0  # why= bolts up a flange
+TANK_GAUGE = (1.0, 0.4, 0.6, 0.3, 0.2)  # why= the level gauge: in from the end, out, ends in, dia, bracket height
+MANHOLE = (1.5, 0.3, 2.0)  # why= the manhole: off centre, high, diameter
+VENT = (-2.0, 1.2, 0.6)  # why= the vent: off centre, high, diameter
+TANK_INLET = 4.0  # why= the inlet riser off the tank's centre
+LADDER = (1.6, 0.8, 0.2, 2.0, 1.0)  # why= a tank ladder: width, stand-off, section, in from the end, over the top
 RACK = (2.0, 3.5, 7.5)  # why= a server rack: width along its row, depth, height
 RACKS_MAX = 8  # why= racks in one row
 SERVERS = 10  # why= server units stacked in a rack
+SERVER_STEEL = 3  # why= every third server is the Stainless kind
+RACK_FACE = (0.25, 1.0 / 3, 0.3)  # why= server LED and vent off centre (share), vent width (share), handle in
+CONTAIN_HEADER = (0.3, 0.6, 1.0)  # why= the cold aisle's header frame: in from the walkway, thick, high
 RACK_SIDE = 0.1  # why= a rack's side, back panels' thickness
 RACK_FOOT = 0.3  # why= a rack's plinth and top cap
 CONTAIN_LAP = 1.0  # why= the cold aisle's glass roof laps onto the racks' tops
 CYL = (1.2, 5.5, 0.3)  # why= a suppression cylinder: diameter, height, the gap between cylinders
 CYL_N = 4  # why= cylinders in the bank
 CYL_HEAD = (0.4, 0.6)  # why= a cylinder's valve head: diameter, height
+CYL_RAIL = (0.3, 0.6)  # why= the bank's rail: thickness, its height as a share of a cylinder's
+CYL_LABEL = (0.5, 0.8, 0.6)  # why= a cylinder's label: width share, height, height share up it
 STORE_BAY = 6.0  # why= a pallet racking bay along its row
 STORE_D = 3.5  # why= a racking row's depth
 STORE_LEVELS = 3  # why= racking levels
 STORE_FOOT = 0.4  # why= the lowest beam's height
 UPRIGHT = 0.3  # why= racking uprights and beams
-LABEL = (1.0, 0.2)  # why= a beam label: width, height
+LABEL = (1.0, 0.2, 0.2)  # why= a beam label: width, height, its rise as a share of the beam's
+LOADS = 2  # why= stored loads on a deck
+CRATE = (0.55, 0.8, 0.45, 0.1, 0.4)  # why= crate pair: lower share, upper scale, strap rise and height, strap width
+DRUM_LID = 0.9  # why= a drum lid's diameter as a share of its drum's
 LOAD_GAP = 0.6  # why= a stored load's clearance inside its bay, each side
 LOAD_H = (1.2, 2.4)  # why= a load's headroom under the next beam, its tallest
 
@@ -193,7 +259,7 @@ KIND_DEPTH = {  # why= each kind's deepest row piece: the room keeps a row each 
 def frange(a0, a1, step):
     """Points from a0 by step while not past a1."""
     out, a = [], a0
-    while a <= a1 + 1e-9:
+    while a <= a1 + EPS:
         out.append(a)
         a += step
     return out
@@ -222,7 +288,7 @@ class Bay:
         """The centre along a of the next piece `length` long and `depth` deep, AISLE after the last, or None when it
         doesn't fit."""
         start = self.start()
-        if start + length > self.a1 + 1e-9 or FACE_SET + depth > self.depth + 1e-9:
+        if start + length > self.a1 + EPS or FACE_SET + depth > self.depth + EPS:
             return None
         self.cursor = start + length
         return start + length / 2
@@ -368,7 +434,7 @@ class Fit:
     def front_door(self, p, a, bay, z0, width, height, inset=0.0):
         """A door panel proud of a body's face `inset` from the bay's body line, its handle on the right."""
         self.box(p, a, bay.b(inset - PROUD / 2), z0, width - SEAM, PROUD, height - SEAM, "steel")
-        self.box(p, a + width / 2 - 3 * HANDLE[0], bay.b(inset - PROUD - HANDLE[1] / 2),
+        self.box(p, a + width / 2 - HANDLE_IN, bay.b(inset - PROUD - HANDLE[1] / 2),
                  z0 + height / 2 - HANDLE[2] / 2, HANDLE[0], HANDLE[1], HANDLE[2], "hood", DECOR)
 
     def leds(self, p, a, bay, inset, zc, n):
@@ -378,7 +444,7 @@ class Fit:
         self.box(p, a, bay.b(inset - LED_T / 2), zc - LED, span, LED_T, 2 * LED, "black", DECOR)
         for i in range(n):
             ai = a - span / 2 + pitch * (i + 0.5)
-            self.box(p, ai, bay.b(inset - 1.5 * LED_T), zc - LED / 2, LED, LED_T, LED, "led", DECOR)
+            self.box(p, ai, bay.b(inset - LED_T - LED_T / 2), zc - LED / 2, LED, LED_T, LED, "led", DECOR)
 
 
 def fill(fit, bay, make, length, limit):
@@ -432,26 +498,27 @@ def cabinet(fit, p, bay, a, top):
     split = PLINTH_H + (top - PLINTH_H) * (1 - CAB_SPLIT)
     for z0, z1 in ((PLINTH_H, split), (split, top)):
         fit.front_door(p, a, bay, z0, CAB[0], z1 - z0)
-        for zh in (z0 + 0.5, z1 - 0.5 - HINGE[2]):
+        for zh in (z0 + HINGE[3], z1 - HINGE[3] - HINGE[2]):
             fit.box(p, a - CAB[0] / 2 + HINGE[0], bay.b(-PROUD - HINGE[1] / 2), zh, HINGE[0], HINGE[1], HINGE[2],
                     "hood", DECOR)
-    fit.leds(p, a - CAB[0] / 10, bay, -PROUD, top - 1.0, 3)
-    for ak in (a - CAB[0] / 5 - GAUGE[0] * 0.6, a - CAB[0] / 5 + GAUGE[0] * 0.6):
-        fit.hcyl(p, ak, bay.b(-PROUD - GAUGE[1] / 2), top - 2.0, GAUGE[1], GAUGE[0], "hood", DECOR, yaw=90.0)
-        fit.hcyl(p, ak, bay.b(-PROUD - GAUGE[1] - LED_T / 2), top - 2.0, LED_T, GAUGE[0] - 2 * LED_T, "led",
-                 DECOR, yaw=90.0)
+    fit.leds(p, a + CAB_LEDS[0], bay, -PROUD, top - CAB_LEDS[1], CAB_LEDS[2])
+    zm = top - CAB_METERS[2]
+    for ak in (a + CAB_METERS[0] - CAB_METERS[1], a + CAB_METERS[0] + CAB_METERS[1]):
+        fit.hcyl(p, ak, bay.b(-PROUD - GAUGE[1] / 2), zm, GAUGE[1], GAUGE[0], "hood", DECOR, yaw=90.0)
+        fit.hcyl(p, ak, bay.b(-PROUD - GAUGE[1] - LED_T / 2), zm, LED_T, GAUGE[0] - 2 * LED_T, "led", DECOR,
+                 yaw=90.0)
+    zb, face = top - CAB_BUTTONS[1], bay.b(-PROUD - BUTTON[1] / 2)
     for k in range(BUTTONS):
-        fit.hcyl(p, a - CAB[0] * 0.27 + k * 2 * BUTTON[0], bay.b(-PROUD - BUTTON[1] / 2), top - 3.0, BUTTON[1],
-                 BUTTON[0], "black" if k else "steel", DECOR, yaw=90.0)
-    fit.hcyl(p, a + CAB[0] * 0.13, bay.b(-PROUD - BUTTON[1] / 2), top - 3.0, BUTTON[1], 1.5 * BUTTON[0], "hood",
-             DECOR, yaw=90.0)
-    fit.box(p, a, bay.b(-PROUD - LED_T / 2), top - 0.5, CAB[0] / 2, LED_T, 0.3, "steel", DECOR)
+        fit.hcyl(p, a + CAB_BUTTONS[0] + k * 2 * BUTTON[0], face, zb, BUTTON[1], BUTTON[0], "black" if k else "steel",
+                 DECOR, yaw=90.0)
+    fit.hcyl(p, a + CAB_KEY[0], face, zb, BUTTON[1], CAB_KEY[1] * BUTTON[0], "hood", DECOR, yaw=90.0)
+    fit.box(p, a, bay.b(-PROUD - LED_T / 2), top - CAB_LABEL[0], CAB_LABEL[1], LED_T, CAB_LABEL[2], "steel", DECOR)
     for k in range(VENT_SLATS):
-        fit.box(p, a - CAB[0] / 6, bay.b(-PROUD - LED_T / 2), PLINTH_H + 0.6 + 0.4 * k, CAB[0] / 3, LED_T,
-                HANDLE[0], "grate", DECOR)
+        fit.box(p, a + CAB_SLATS[0], bay.b(-PROUD - LED_T / 2), PLINTH_H + CAB_SLATS[2] + CAB_SLATS[3] * k,
+                CAB_SLATS[1], LED_T, HANDLE[0], "grate", DECOR)
     for k in range(VENT_SLATS):
-        fit.box(p, a, bay.b(CHAMBER[1] - LED_T / 2), top + 0.25 + 0.25 * k, CAB[0] * 0.6, LED_T, 0.1, "grate",
-                DECOR)
+        fit.box(p, a, bay.b(CHAMBER[1] - LED_T / 2), top + LOUVRE[1] + LOUVRE[1] * k, LOUVRE[0], LED_T, LOUVRE[2],
+                "grate", DECOR)
 
 
 def diagram_board(fit, bay):
@@ -466,14 +533,15 @@ def diagram_board(fit, bay):
                 BOARD_POST, BOARD[3] + BOARD[2], "steel")
     fit.box(p, a, bay.b(BOARD[1] / 2), BOARD[3], BOARD[0], BOARD[1], BOARD[2], "hood")
     line = bay.b(-BOARD_LINE / 2)
-    top = BOARD[3] + BOARD[2] * 0.75
-    drop = BOARD[2] * 0.5
-    fit.box(p, a, line, top, BOARD[0] * 0.8, BOARD_LINE, BOARD_LINE, "led", DECOR)
+    top = BOARD[3] + BOARD[2] * BOARD_BUS[0]
+    drop = BOARD[2] * BOARD_FEED[1]
+    fit.box(p, a, line, top, BOARD[0] * BOARD_BUS[1], BOARD_LINE, BOARD_LINE, "led", DECOR)
+    spread = BOARD[0] * BOARD_FEED[0]
     for i in range(FEEDERS):
-        ai = a - BOARD[0] * 0.35 + BOARD[0] * 0.7 * i / (FEEDERS - 1)
+        ai = a - spread / 2 + spread * i / (FEEDERS - 1)
         fit.box(p, ai, line, top - drop, BOARD_LINE, BOARD_LINE, drop, "led", DECOR)
-        fit.box(p, ai, bay.b(-1.5 * BOARD_LINE), top - drop / 2, 3 * BOARD_LINE, BOARD_LINE, 3 * BOARD_LINE,
-                "steel", DECOR)
+        fit.box(p, ai, bay.b(-BOARD_LINE - BOARD_LINE / 2), top - drop / 2, BREAKER, BOARD_LINE, BREAKER, "steel",
+                DECOR)
     fit.serve(p, a - BOARD[0] / 2, bay.front, a + BOARD[0] / 2, bay.front, 0, -bay.side)
 
 
@@ -510,7 +578,7 @@ def transformer(fit, bay, n):
     tx_core(fit, p, a, bc, h)
     bar_face = TX_POST / 2 - MESH_BAR / 2  # the front bars' outer face, in from the body line
     fit.box(p, a, bay.b(bar_face - PROUD / 2), WARN_PLATE[2], WARN_PLATE[0], PROUD, WARN_PLATE[1], "steel")
-    fu, fv = bay.b(bar_face - PROUD), WARN_PLATE[2] + WARN_PLATE[1] * 0.75
+    fu, fv = bay.b(bar_face - PROUD), WARN_PLATE[2] + WARN_PLATE[1] * WARN_PLATE[3]
     fit.kit.sign(fit.w, fit.f, a, fu, fv, -90.0 * bay.side, WARNING_SIGN[0], WARNING_SIGN[1], model=fit.model,
                  meta=p.meta)
     tb = bay.b(TX[1] - TX_POST - TRUNK[1] / 2)
@@ -544,18 +612,18 @@ def mesh_faces(fit, p, a, bc, h):
 
 def tx_core(fit, p, a, bc, h):
     """Three cast-resin coils on a steel base between the bottom and top yokes, HV insulators on top."""
-    span, deep = COIL[0] * 3.4, COIL[0] * 0.6
-    fit.box(p, a, bc, 0, span, COIL[0] * 1.2, TX_BASE, "steel")
+    span, deep, pitch = COIL[0] * CORE[0], COIL[0] * CORE[1], COIL[0] * CORE[3]
+    fit.box(p, a, bc, 0, span, COIL[0] * CORE[2], TX_BASE, "steel")
     fit.box(p, a, bc, TX_BASE, span, deep, YOKE, "steel")
     coil_h = min(COIL[1], h - TX_POST - TX_BASE - 2 * YOKE - INSULATOR[1])
     z = TX_BASE + YOKE
     for k in (-1, 0, 1):
-        ak = a + k * COIL[0] * 1.1
+        ak = a + k * pitch
         fit.vcyl(p, ak, bc, z, z + coil_h, COIL[0], "black")
         fit.vcyl(p, ak, bc, z + coil_h + YOKE, z + coil_h + YOKE + INSULATOR[1], INSULATOR[0], "glass")
     fit.box(p, a, bc, z + coil_h, span, deep, YOKE, "steel")
     for k in (-1, 0, 1):
-        ak = a + k * COIL[0] * 1.1
+        ak = a + k * pitch
         for kb in (-1, 1):  # cooling fans on the base either side of the bottom yoke
             fit.box(p, ak, bc + kb * (deep / 2 + FAN[1] / 2), TX_BASE, FAN[0], FAN[1], FAN[1], "hood")
         fit.box(p, ak, bc + deep / 2 + LV_BAR[0] / 2, z + coil_h, LV_BAR[1], LV_BAR[0], h - z - coil_h, "steel",
@@ -582,26 +650,30 @@ def generator(fit, bay):
     s, bc = bay.side, bay.b(GEN[1] / 2)
     fit.box(p, a, bc, 0, GEN[0], GEN[1], PLINTH_H, "wall")
     for kb in (-1, 1):
-        fit.box(p, a, bc + kb * SKID[1], PLINTH_H, GEN[0] - 1, SKID[0], SKID[0], "steel")
+        fit.box(p, a, bc + kb * SKID[1], PLINTH_H, GEN[0] - SKID[2], SKID[0], SKID[0], "steel")
     z = PLINTH_H + SKID[0]
-    a_rad = a - GEN[0] / 2 + 0.5 + RADIATOR[0] / 2
-    a_eng = a_rad + RADIATOR[0] / 2 + 1.0 + ENGINE[0] / 2
+    a_rad = a - GEN[0] / 2 + RAD_SET[0] + RADIATOR[0] / 2
+    a_eng = a_rad + RADIATOR[0] / 2 + RAD_SET[1] + ENGINE[0] / 2
     fit.box(p, a_eng, bc, z, ENGINE[0], ENGINE[1], ENGINE[2], "hood")
     for i in range(ROCKERS):
-        fit.box(p, a_eng - ENGINE[0] / 2 + 0.7 + i * 1.1, bc, z + ENGINE[2], 0.9, ENGINE[1] * 0.6, 0.5, "steel")
-    fit.hcyl(p, a_eng, bc + s * (ENGINE[1] / 2 + 0.6), z + ENGINE[2] - 1.2, 1.2, 1.2, "steel", yaw=90.0)
+        fit.box(p, a_eng - ENGINE[0] / 2 + ROCKER[0] + i * ROCKER[1], bc, z + ENGINE[2], ROCKER[2],
+                ENGINE[1] * ROCKER[3], ROCKER[4], "steel")
+    fit.hcyl(p, a_eng, bc + s * (ENGINE[1] / 2 + TURBO[0]), z + ENGINE[2] - TURBO[1], TURBO[1], TURBO[1], "steel",
+             yaw=90.0)
     a_alt = a_eng + ENGINE[0] / 2 + ALT[0] / 2
     fit.hcyl(p, a_alt, bc, z + ALT[1] / 2, ALT[0], ALT[1], "hood")
-    fit.box(p, a_alt, bc, z + ALT[1], 2.0, 2.0, 1.2, "steel")
+    fit.box(p, a_alt, bc, z + ALT[1], TERM_BOX[0], TERM_BOX[0], TERM_BOX[1], "steel")
     rad_h = min(RADIATOR[2], fit.top - z)
     fit.box(p, a_rad, bc, z, RADIATOR[0], RADIATOR[1], rad_h, "hood")
-    fit.box(p, a_rad - RADIATOR[0] / 2 - PROUD / 2, bc, z + 0.5, PROUD, RADIATOR[1] - 1, rad_h - 1.5, "grate")
-    fit.hcyl(p, a_rad + RADIATOR[0] / 2 + 0.2, bc, z + rad_h / 2, 0.4, RADIATOR[1] - 2, "grate")
-    panel_a = a + GEN[0] / 2 - 1.0
-    fit.box(p, panel_a, bay.b(0.7), z, 1.6, 1.4, 4.0, "steel")
-    fit.leds(p, panel_a, bay, 0.0, z + 3.4, 3)
+    fit.box(p, a_rad - RADIATOR[0] / 2 - PROUD / 2, bc, z + RAD_CORE[0], PROUD, RADIATOR[1] - RAD_CORE[1],
+            rad_h - RAD_CORE[2], "grate")
+    fit.hcyl(p, a_rad + RADIATOR[0] / 2 + FAN_GUARD[0], bc, z + rad_h / 2, FAN_GUARD[1], RADIATOR[1] - FAN_GUARD[2],
+             "grate")
+    panel_a = a + GEN[0] / 2 - GEN_PANEL[0]
+    fit.box(p, panel_a, bay.b(GEN_PANEL[1]), z, GEN_PANEL[2], GEN_PANEL[3], GEN_PANEL[4], "steel")
+    fit.leds(p, panel_a, bay, 0.0, z + GEN_PANEL[5], GEN_LEDS)
     engine_detail(fit, p, a_eng, bc, z, s, a_rad + RADIATOR[0] / 2)
-    exhaust(fit, p, a_eng + ENGINE[0] / 2 - 1.4, bc, z + ENGINE[2])
+    exhaust(fit, p, a_eng + ENGINE[0] / 2 - EXHAUST_IN, bc, z + ENGINE[2])
     fit.serve(p, a - GEN[0] / 2, bay.front, a + GEN[0] / 2, bay.front, 0, -s)
 
 
@@ -610,16 +682,22 @@ def engine_detail(fit, p, a, b, z, s, a_rad):
     filter, oil filters on the walkway side, the belt guard and the coolant hoses from the radiator."""
     ha, hb, top = ENGINE[0] / 2, ENGINE[1] / 2, z + ENGINE[2]
     for i in range(ROCKERS):
-        ai = a - ha + 0.7 + i * 1.1
-        fit.hcyl(p, ai, b - s * (hb * 0.8), top + 0.15, hb * 0.4, 0.12, "steel", DECOR, yaw=90.0)
-    fit.hcyl(p, a - ha / 2 - 0.5, b + s * (hb + 0.3), top - 0.6, ha - 1.0, 0.6, "steel", DECOR)
-    fit.vcyl(p, a, b + s * (hb + 0.6), top - 0.6, top + 0.6, 1.0, "hood", DECOR)
+        ai = a - ha + ROCKER[0] + i * ROCKER[1]
+        fit.hcyl(p, ai, b - s * (hb * INJECTOR[0]), top + INJECTOR[1], hb * INJECTOR[2], INJECTOR[3], "steel", DECOR,
+                 yaw=90.0)
+    fit.hcyl(p, a - ha / 2 - MANIFOLD[0], b + s * (hb + MANIFOLD[1]), top - MANIFOLD[2], ha - MANIFOLD[3],
+             MANIFOLD[4], "steel", DECOR)
+    fit.vcyl(p, a, b + s * (hb + AIR_FILTER[0]), top - AIR_FILTER[1], top + AIR_FILTER[1], AIR_FILTER[2], "hood",
+             DECOR)
     for k in (-1, 1):
-        fit.vcyl(p, a + k * 1.5, b - s * (hb + 0.3), z + 0.8, z + 1.8, 0.6, "steel", DECOR)
+        fit.vcyl(p, a + k * OIL_FILTER[0], b - s * (hb + OIL_FILTER[1]), z + OIL_FILTER[2],
+                 z + OIL_FILTER[2] + OIL_FILTER[3], OIL_FILTER[4], "steel", DECOR)
     gap = a - ha - a_rad
-    fit.box(p, a - ha - gap / 4, b, z + 0.6, gap / 2, ENGINE[1] * 0.6, ENGINE[2] * 0.6, "hood")
+    fit.box(p, a - ha - gap / 4, b, z + BELT_GUARD[0], gap / 2, ENGINE[1] * BELT_GUARD[1], ENGINE[2] * BELT_GUARD[2],
+            "hood")
     for k in (-1, 1):
-        fit.hcyl(p, a - ha - gap / 2, b + k * (ENGINE[1] * 0.3 + 0.3), top - 0.5, gap, 0.4, "black", DECOR)
+        fit.hcyl(p, a - ha - gap / 2, b + k * (ENGINE[1] * HOSE[0] + HOSE[1]), top - HOSE[2], gap, HOSE[3], "black",
+                 DECOR)
 
 
 def battery_rack(fit, bay):
@@ -639,17 +717,18 @@ def battery_rack(fit, bay):
         cells = int((BATTERY[0] - 2 * post) // CELL_SIZE[0])
         for i in range(cells):
             ai = a - (cells - 1) * CELL_SIZE[0] / 2 + i * CELL_SIZE[0]
-            fit.box(p, ai, bc, zs + PROUD, CELL_SIZE[0] - 0.1, CELL_SIZE[1], CELL_SIZE[2], "black")
+            fit.box(p, ai, bc, zs + PROUD, CELL_SIZE[0] - CELL_SIZE[3], CELL_SIZE[1], CELL_SIZE[2], "black")
+            zt = zs + PROUD + CELL_SIZE[2]
             for k in (-1, 1):
-                fit.vcyl(p, ai + k * CELL_SIZE[0] / 4, bc, zs + PROUD + CELL_SIZE[2], zs + PROUD + CELL_SIZE[2] + 0.1,
-                         0.15, "trim" if k > 0 else "steel", DECOR)
+                fit.vcyl(p, ai + k * CELL_SIZE[0] * TERMINAL[2], bc, zt, zt + TERMINAL[1], TERMINAL[0],
+                         "trim" if k > 0 else "steel", DECOR)
     fit.serve(p, a - BATTERY[0] / 2, bay.front, a + BATTERY[0] / 2, bay.front, 0, -bay.side)
 
 
 def exhaust(fit, p, a, b, z0):
     """The exhaust: a bellows off the manifold, the pipe in its lagging with bands, up to a collar under the lining."""
-    fit.vcyl(p, a, b, z0, z0 + 1.0, EXHAUST[0], "steel")
-    zl, top = z0 + 1.0, fit.h - COLLAR_T
+    fit.vcyl(p, a, b, z0, z0 + BELLOWS_H, EXHAUST[0], "steel")
+    zl, top = z0 + BELLOWS_H, fit.h - COLLAR_T
     fit.vcyl(p, a, b, zl, top, EXHAUST[1], "steel")
     for zb in frange(zl + LAG_BAND[1] - LAG_BAND[0] / 2, top - LAG_BAND[1] / 2, LAG_BAND[1]):
         fit.vcyl(p, a, b, zb, zb + LAG_BAND[0], EXHAUST[1] + LAG_BAND[0], "black", DECOR)
@@ -658,7 +737,7 @@ def exhaust(fit, p, a, b, z0):
 
 def day_tank(fit, bay):
     """The fuel day tank on legs in its bund, a level gauge on brackets and a fill cap."""
-    length, depth = DAY_TANK[0] + 1.0, DAY_TANK[1] + 1.0
+    length, depth = DAY_TANK[0] + BUND[2], DAY_TANK[1] + BUND[2]
     a = bay.take(length, depth)
     if a is None:
         return no_room(fit, "the day tank")
@@ -670,16 +749,18 @@ def day_tank(fit, bay):
     for ka in (-1, 1):
         fit.box(p, a + ka * (length / 2 - BUND[1] / 2), bc, PROUD, BUND[1], depth - 2 * BUND[1], BUND[0], "steel")
         for kb in (-1, 1):
-            fit.box(p, a + ka * (DAY_TANK[0] / 2 - 0.3), bc + kb * (DAY_TANK[1] / 2 - 0.3), PROUD, 0.3, 0.3,
+            fit.box(p, a + ka * (DAY_TANK[0] / 2 - LEG), bc + kb * (DAY_TANK[1] / 2 - LEG), PROUD, LEG, LEG,
                     DAY_TANK[3] - PROUD, "hood")
     z = DAY_TANK[3]
     fit.box(p, a, bc, z, DAY_TANK[0], DAY_TANK[1], DAY_TANK[2], "steel")
     face = bay.b(depth / 2 - DAY_TANK[1] / 2)
-    ga, gb = a + DAY_TANK[0] / 2 - 0.6, face - s * 0.4
-    fit.vcyl(p, ga, gb, z + 0.4, z + DAY_TANK[2] - 0.4, 0.25, "glass", DECOR)
-    for zg in (z + 0.3, z + DAY_TANK[2] - 0.4):
-        fit.box(p, ga, face - s * 0.2, zg - 0.05, STEM, 0.4, STEM, "steel", DECOR)
-    fit.vcyl(p, a - 0.8, bc, z + DAY_TANK[2], z + DAY_TANK[2] + 0.3, 0.8, "black")
+    g_in, g_out, g_d, g_br, g_lo = DAY_GAUGE
+    ga, gb = a + DAY_TANK[0] / 2 - g_in, face - s * g_out
+    fit.vcyl(p, ga, gb, z + g_out, z + DAY_TANK[2] - g_out, g_d, "glass", DECOR)
+    for zg in (z + g_lo, z + DAY_TANK[2] - g_out):
+        fit.box(p, ga, face - s * g_br, zg - STEM / 2, STEM, g_out, STEM, "steel", DECOR)
+    top = z + DAY_TANK[2]
+    fit.vcyl(p, a - FILL_CAP[0], bc, top, top + FILL_CAP[1], FILL_CAP[2], "black")
     fit.serve(p, a - length / 2, bay.front, a + length / 2, bay.front, 0, -s)
 
 
@@ -702,12 +783,13 @@ def chiller(fit, bay):
     s, bc = bay.side, bay.b(CHILLER[1] / 2)
     fit.box(p, a, bc, 0, CHILLER[0], CHILLER[1], PLINTH_H, "wall")
     for kb in (-1, 1):
-        fit.box(p, a, bc + kb * (CHILLER[1] / 2 - 0.5), PLINTH_H, CHILLER[0] - 2 * CTRL[0], 0.5, 0.5, "steel")
-    z = PLINTH_H + 0.5
-    shell_l = CHILLER[0] - 4
+        fit.box(p, a, bc + kb * (CHILLER[1] / 2 - CH_RAIL), PLINTH_H, CHILLER[0] - 2 * CTRL[0], CH_RAIL, CH_RAIL,
+                "steel")
+    z = PLINTH_H + CH_RAIL
+    shell_l = CHILLER[0] - SHELL_SHORT
     for ka in (-1, 1):
-        fit.box(p, a + ka * shell_l / 3, bc, z, 0.8, CHILLER[1] - 1, SADDLE, "hood")
-    zs = z + SADDLE
+        fit.box(p, a + ka * shell_l / SADDLE[3], bc, z, SADDLE[1], CHILLER[1] - SADDLE[2], SADDLE[0], "hood")
+    zs = z + SADDLE[0]
     be, bk = bc - s * SHELL_B[0], bc + s * SHELL_B[1]
     fit.hcyl(p, a, be, zs + SHELL_D[0] / 2, shell_l, SHELL_D[0], "hood")
     fit.hcyl(p, a, bk, zs + SHELL_D[1] / 2, shell_l, SHELL_D[1], "steel")
@@ -717,24 +799,27 @@ def chiller(fit, bay):
             fit.hcyl(p, ae, bb, zs + d / 2, WATER_BOX[0], d + WATER_BOX[1], "steel")
             r = (d + WATER_BOX[1]) / 2 - BOLT[0]
             bolt_ring(fit, p, ae + ka * (WATER_BOX[0] / 2 + BOLT[1] / 2), bb, zs + d / 2, r)
-    for ai in frange(a - shell_l / 2 + 1.0, a + shell_l / 2 - 1.0, 2.0):
+    half = LAG_BAND[1] / 2
+    for ai in frange(a - shell_l / 2 + half, a + shell_l / 2 - half, LAG_BAND[1]):
         fit.hcyl(p, ai, be, zs + SHELL_D[0] / 2, LAG_BAND[0], SHELL_D[0] + LAG_BAND[0], "black", DECOR)
     zt = zs + SHELL_D[0]
-    fit.hcyl(p, a + 1.5, be, zt + 1.2, 4.0, 2.4, "hood")
-    fit.hcyl(p, a - 2.0, be, zt + 1.0, 3.0, 2.0, "steel")
+    for (ao, length, d), fin in ((COMPRESSOR, "hood"), (COMP_MOTOR, "steel")):
+        fit.hcyl(p, a + ao, be, zt + d / 2, length, d, fin)
+    inset, led_drop, leds = CTRL_SET
     for ka in (-1, 1):  # the control panel and the starter at the ends
         ac = a + ka * (CHILLER[0] / 2 - CTRL[0] / 2)
-        fit.box(p, ac, bay.b(CTRL[1] / 2 + 0.3), PLINTH_H, CTRL[0], CTRL[1], CTRL[2], "steel")
-        fit.front_door(p, ac, bay, PLINTH_H, CTRL[0], CTRL[2], inset=0.3)
-        fit.leds(p, ac, bay, 0.3 - PROUD, PLINTH_H + CTRL[2] - 0.8, 2)
+        fit.box(p, ac, bay.b(CTRL[1] / 2 + inset), PLINTH_H, CTRL[0], CTRL[1], CTRL[2], "steel")
+        fit.front_door(p, ac, bay, PLINTH_H, CTRL[0], CTRL[2], inset=inset)
+        fit.leds(p, ac, bay, inset - PROUD, PLINTH_H + CTRL[2] - led_drop, leds)
+    zr = zt + REFRIG[1]
     for ka in (-1, 1):  # refrigerant lines from the compressor over to the condenser
-        ar = a + ka * 5.0
-        fit.hcyl(p, ar, (be + bk) / 2, zt + 2.0, abs(bk - be), 0.3, "steel", DECOR, yaw=90.0)
-        fit.vcyl(p, ar, bk, zs + SHELL_D[1], zt + 2.0 + 0.15, 0.3, "steel", DECOR)
-        fit.vcyl(p, ar, be, zt, zt + 2.0 + 0.15, 0.3, "steel", DECOR)
+        ar = a + ka * REFRIG[0]
+        fit.hcyl(p, ar, (be + bk) / 2, zr, abs(bk - be), REFRIG[2], "steel", DECOR, yaw=90.0)
+        fit.vcyl(p, ar, bk, zs + SHELL_D[1], zr + REFRIG[2] / 2, REFRIG[2], "steel", DECOR)
+        fit.vcyl(p, ar, be, zt, zr + REFRIG[2] / 2, REFRIG[2], "steel", DECOR)
     for ae, bb, top in ((ends[0], be, zs + (SHELL_D[0] + WATER_BOX[1]) / 2 + SHELL_D[0] / 2),
                         (ends[1], bk, zs + (SHELL_D[1] + WATER_BOX[1]) / 2 + SHELL_D[1] / 2)):
-        fit.riser(p, ae, bb, top, fit.run_z - HEADER_R, valve_at=top + 2.0, gauge_yaw=-90.0 * s)
+        fit.riser(p, ae, bb, top, fit.run_z - HEADER_R, valve_at=top + RISER_VALVE, gauge_yaw=-90.0 * s)
     fit.serve(p, a - CHILLER[0] / 2, bay.front, a + CHILLER[0] / 2, bay.front, 0, -s)
 
 
@@ -765,7 +850,7 @@ def fit_chiller(fit):
 # ---------------------------------------------------------------------------------------------------- pumps
 def pump_line(bay):
     """b of a pump set's volute and discharge riser."""
-    return bay.b(PUMP[1] - 0.3 - MOTOR[1] - GUARD[0] - VOLUTE[1] / 2)
+    return bay.b(PUMP[1] - PUMP_BASE[1] - MOTOR[1] - GUARD[0] - VOLUTE[1] / 2)
 
 
 def pump_set(fit, bay, n):
@@ -777,26 +862,30 @@ def pump_set(fit, bay, n):
     p = fit.piece("pump_set")
     s = bay.side
     fit.box(p, a, bay.b(PUMP[1] / 2), 0, PUMP[0], PUMP[1], PLINTH_H, "wall")
-    fit.box(p, a, bay.b(PUMP[1] / 2), PLINTH_H, PUMP[0] - 0.6, PUMP[1] - 0.6, PUMP_BASE, "steel")
-    z = PLINTH_H + PUMP_BASE
-    bm = bay.b(PUMP[1] - 0.3 - MOTOR[1] / 2)
+    fit.box(p, a, bay.b(PUMP[1] / 2), PLINTH_H, PUMP[0] - 2 * PUMP_BASE[1], PUMP[1] - 2 * PUMP_BASE[1], PUMP_BASE[0],
+            "steel")
+    z = PLINTH_H + PUMP_BASE[0]
+    bm = bay.b(PUMP[1] - PUMP_BASE[1] - MOTOR[1] / 2)
     fit.hcyl(p, a, bm, z + MOTOR[0] / 2, MOTOR[1], MOTOR[0], "hood", yaw=90.0)
-    for bk in frange(bm - MOTOR[1] / 2 + 0.4, bm + MOTOR[1] / 2 - 0.4, MOTOR_FIN):
+    for bk in frange(bm - MOTOR[1] / 2 + MOTOR_FIN, bm + MOTOR[1] / 2 - MOTOR_FIN, MOTOR_FIN):
         fit.hcyl(p, a, bk, z + MOTOR[0] / 2, LAG_BAND[0], MOTOR[0] + LAG_BAND[0], "black", DECOR, yaw=90.0)
-    fit.box(p, a, bm, z + MOTOR[0], 0.8, 0.8, 0.6, "steel")
+    fit.box(p, a, bm, z + MOTOR[0], PUMP_TBOX[0], PUMP_TBOX[0], PUMP_TBOX[1], "steel")
     bg = bm - s * (MOTOR[1] / 2 + GUARD[0] / 2)
     fit.box(p, a, bg, z, GUARD[0], GUARD[0], GUARD[1], "steel")
     bv = pump_line(bay)
     fit.hcyl(p, a, bv, z + VOLUTE[0] / 2, VOLUTE[1], VOLUTE[0], "hood", yaw=90.0)
-    fit.hcyl(p, a, bv - s * (VOLUTE[1] / 2 + 0.3), z + VOLUTE[0] / 2, 0.6, 2 * PIPE_R, "steel", DECOR, yaw=90.0)
-    bolt_ring(fit, p, a, bv - s * (VOLUTE[1] / 2 + 0.6), z + VOLUTE[0] / 2, PIPE_R + BOLT[0], yaw=90.0)
+    zc = z + VOLUTE[0] / 2
+    fit.hcyl(p, a, bv - s * (VOLUTE[1] / 2 + SUCTION / 2), zc, SUCTION, 2 * PIPE_R, "steel", DECOR, yaw=90.0)
+    bolt_ring(fit, p, a, bv - s * (VOLUTE[1] / 2 + SUCTION), zc, PIPE_R + BOLT[0], yaw=90.0)
+    pc = bay.b(PUMP[1] / 2)
     for ka in (-1, 1):
         for kb in (-1, 1):
-            fit.vcyl(p, a + ka * (PUMP[0] / 2 - 0.5), bay.b(PUMP[1] / 2) + kb * (PUMP[1] / 2 - 0.5), z, z + BOLT[1],
+            fit.vcyl(p, a + ka * (PUMP[0] / 2 - BASE_BOLT_IN), pc + kb * (PUMP[1] / 2 - BASE_BOLT_IN), z, z + BOLT[1],
                      BOLT[0] * 2, "grate", DECOR)
     zr = z + VOLUTE[0]
-    fit.riser(p, a, bv, zr, fit.run_z - HEADER_R, valve_at=zr + 1.6, gauge_yaw=-90.0 * s)
-    fit.vcyl(p, a, bv, zr + 0.3, zr + 0.3 + BOLT[1] * 2, 2 * PIPE_R + 2 * BOLT[0], "steel", DECOR)
+    fit.riser(p, a, bv, zr, fit.run_z - HEADER_R, valve_at=zr + PUMP_VALVE, gauge_yaw=-90.0 * s)
+    zf = zr + RISER_FLANGE
+    fit.vcyl(p, a, bv, zf, zf + BOLT[1] * 2, 2 * PIPE_R + 2 * BOLT[0], "steel", DECOR)
     fit.serve(p, a - PUMP[0] / 2, bay.front, a + PUMP[0] / 2, bay.front, 0, -s)
 
 
@@ -814,9 +903,9 @@ def sump(fit, bay):
     for ka in (-1, 1):
         fit.box(p, a + ka * (SUMP[0] / 2 - k / 2), bc, 0, k, SUMP[1] - 2 * k, SUMP[2], "wall")
     fit.box(p, a, bc, SUMP[2], SUMP[0] - k, SUMP[1] - k, PROUD, "grate")
-    pa, pb = a + SUMP[0] / 2 - k / 4, bc + s * (SUMP[1] / 2 - k / 4)
-    fit.vcyl(p, pa, pb, SUMP[2], SUMP[2] + 2.0, k / 2, "steel")
-    fit.box(p, pa, pb, SUMP[2] + 2.0, 0.6, 0.4, 0.4, "hood")
+    pa, pb = a + SUMP[0] / 2 - k * FLOAT_POST[0], bc + s * (SUMP[1] / 2 - k * FLOAT_POST[0])
+    fit.vcyl(p, pa, pb, SUMP[2], SUMP[2] + FLOAT_POST[1], k * FLOAT_POST[2], "steel")
+    fit.box(p, pa, pb, SUMP[2] + FLOAT_POST[1], FLOAT_BOX[0], FLOAT_BOX[1], FLOAT_BOX[2], "hood")
     fit.serve(p, a - SUMP[0] / 2, bay.front, a + SUMP[0] / 2, bay.front, 0, -s)
 
 
@@ -830,9 +919,10 @@ def control_panel(fit, bay, name):
     fit.box(p, a, bay.b(PANEL[1] / 2 + KICK / 2), 0, PANEL[0], PANEL[1] - KICK, PLINTH_H, "black")
     fit.box(p, a, bay.b(PANEL[1] / 2), PLINTH_H, PANEL[0], PANEL[1], h - PLINTH_H, "steel")
     fit.front_door(p, a, bay, PLINTH_H, PANEL[0], h - PLINTH_H)
-    fit.leds(p, a - 0.5, bay, -PROUD, h - 1.0, 4)
-    fit.box(p, a - 0.4, bay.b(-PROUD - LED_T / 2), h - 3.0, 1.2, LED_T, 0.8, "led", DECOR)
-    fit.hcyl(p, a + 0.6, bay.b(-PROUD - 0.1), h - 2.6, 0.2, 0.6, "hood", DECOR, yaw=90.0)
+    fit.leds(p, a + PANEL_LEDS[0], bay, -PROUD, h - PANEL_LEDS[1], PANEL_LEDS[2])
+    fit.box(p, a + DISPLAY[0], bay.b(-PROUD - LED_T / 2), h - DISPLAY[1], DISPLAY[2], LED_T, DISPLAY[3], "led", DECOR)
+    fit.hcyl(p, a + ISOLATOR[0], bay.b(-PROUD - ISOLATOR[2] / 2), h - ISOLATOR[1], ISOLATOR[2], ISOLATOR[3], "hood",
+             DECOR, yaw=90.0)
     fit.serve(p, a - PANEL[0] / 2, bay.front, a + PANEL[0] / 2, bay.front, 0, -bay.side)
 
 
@@ -867,23 +957,26 @@ def water_tank(fit, bay, n):
     lead = LADDER[1] + 2 * PROUD  # the ladder and the flanges stand in front of the body
     body_d = TANK[1] - lead
     bc = bay.b(lead + body_d / 2)
-    for ai in frange(a - TANK[0] / 2 + 1, a + TANK[0] / 2 - 1, (TANK[0] - 2) / 3):
-        fit.box(p, ai, bc, 0, 0.6, body_d, TANK_BASE, "hood")
+    first = a - TANK[0] / 2 + BEARERS[0]
+    for ai in frange(first, a + TANK[0] / 2 - BEARERS[0], (TANK[0] - 2 * BEARERS[0]) / BEARERS[2]):
+        fit.box(p, ai, bc, 0, BEARERS[1], body_d, TANK_BASE, "hood")
     z = TANK_BASE
     fit.box(p, a, bc, z, TANK[0], body_d, h, "steel")
     for ai in frange(a - TANK[0] / 2 + TANK_PANEL, a + TANK[0] / 2 - TANK_PANEL / 2, TANK_PANEL):
-        fit.box(p, ai, bay.b(lead - PROUD / 2), z, 0.2, PROUD, h, "steel", DECOR)
+        fit.box(p, ai, bay.b(lead - PROUD / 2), z, FLANGE, PROUD, h, "steel", DECOR)
     for zi in frange(z + TANK_PANEL, z + h - TANK_PANEL / 2, TANK_PANEL):
-        fit.box(p, a, bay.b(lead - PROUD), zi - 0.1, TANK[0], 2 * PROUD, 0.2, "steel", DECOR)
+        fit.box(p, a, bay.b(lead - PROUD), zi - FLANGE / 2, TANK[0], 2 * PROUD, FLANGE, "steel", DECOR)
     tank_panels(fit, p, bay, a, bc, lead, body_d, z, h)
-    tank_ladder(fit, p, bay, a - TANK[0] / 2 + 2.0, lead, z + h)
-    ga = a + TANK[0] / 2 - 1.0
-    fit.vcyl(p, ga, bay.b(lead - 2 * PROUD - 0.4), z + 0.6, z + h - 0.6, 0.3, "glass", DECOR)
-    for zg in (z + 0.4, z + h - 0.6):
-        fit.box(p, ga, bay.b(lead - 2 * PROUD - 0.2), zg, STEM, 0.4, 0.2, "steel", DECOR)
-    fit.vcyl(p, a + 1.5, bc, z + h, z + h + 0.3, 2.0, "steel")
-    fit.vcyl(p, a - 2.0, bc, z + h, z + h + 1.2, 0.6, "steel")
-    fit.riser(p, a + 4.0, bc, z + h)
+    tank_ladder(fit, p, bay, a - TANK[0] / 2 + LADDER[3], lead, z + h)
+    g_in, g_out, g_end, g_d, g_br = TANK_GAUGE
+    ga, face = a + TANK[0] / 2 - g_in, lead - 2 * PROUD
+    fit.vcyl(p, ga, bay.b(face - g_out), z + g_end, z + h - g_end, g_d, "glass", DECOR)
+    for zg in (z + g_out, z + h - g_end):
+        fit.box(p, ga, bay.b(face - g_out / 2), zg, STEM, g_out, g_br, "steel", DECOR)
+    top = z + h
+    fit.vcyl(p, a + MANHOLE[0], bc, top, top + MANHOLE[1], MANHOLE[2], "steel")
+    fit.vcyl(p, a + VENT[0], bc, top, top + VENT[1], VENT[2], "steel")
+    fit.riser(p, a + TANK_INLET, bc, top)
     fit.serve(p, a - TANK[0] / 2, bay.front, a + TANK[0] / 2, bay.front, 0, -s)
 
 
@@ -891,7 +984,7 @@ def tank_panels(fit, p, bay, a, bc, lead, body_d, z, h):
     """A sectional tank's pressed panels: a boss in each module on its front, ends and top, and bolts up its front
     flanges."""
     m = TANK_PANEL - 2 * BOSS_EDGE
-    rows = [(zi, min(zi + TANK_PANEL, z + h)) for zi in frange(z, z + h - BOSS_EDGE * 3, TANK_PANEL)]
+    rows = [(zi, min(zi + TANK_PANEL, z + h)) for zi in frange(z, z + h - BOSS_ROW_MIN, TANK_PANEL)]
     cols = frange(a - TANK[0] / 2 + TANK_PANEL / 2, a + TANK[0] / 2, TANK_PANEL)
     for z0, z1 in rows:
         for ai in cols:
@@ -903,10 +996,10 @@ def tank_panels(fit, p, bay, a, bc, lead, body_d, z, h):
                         min(m, body_d - 2 * BOSS_EDGE), z1 - z0 - 2 * BOSS_EDGE, "steel", DECOR)
     for ai in cols:
         for bi in frange(bc - body_d / 2 + TANK_PANEL / 2, bc + body_d / 2, TANK_PANEL):
-            if abs(ai - (a + 1.5)) > TANK_PANEL / 2 and abs(ai - (a + 4.0)) > TANK_PANEL / 2:
+            if abs(ai - (a + MANHOLE[0])) > TANK_PANEL / 2 and abs(ai - (a + TANK_INLET)) > TANK_PANEL / 2:
                 fit.box(p, ai, bi, z + h, m, min(m, body_d - 2 * BOSS_EDGE), BOSS_T, "steel", DECOR)
     for ai in frange(a - TANK[0] / 2 + TANK_PANEL, a + TANK[0] / 2 - TANK_PANEL / 2, TANK_PANEL):
-        for zb in frange(z + 0.5, z + h - 0.5, 1.0):
+        for zb in frange(z + FLANGE_BOLT / 2, z + h - FLANGE_BOLT / 2, FLANGE_BOLT):
             fit.box(p, ai, bay.b(lead - PROUD - BOLT[1] / 2), zb, BOLT[0], BOLT[1], BOLT[0], "grate", DECOR)
 
 
@@ -915,7 +1008,7 @@ def tank_ladder(fit, p, bay, a, lead, top):
     t = LADDER[2]
     b = bay.b(t / 2)
     for k in (-1, 1):
-        fit.box(p, a + k * (LADDER[0] / 2 - t / 2), b, 0, t, t, top + 1.0, "steel")
+        fit.box(p, a + k * (LADDER[0] / 2 - t / 2), b, 0, t, t, top + LADDER[4], "steel")
     rise = fit.house["STAIR_RISER"]
     for zr in frange(rise, top, rise):
         fit.box(p, a, b, zr, LADDER[0] - 2 * t, t, t, "steel")
@@ -937,7 +1030,7 @@ def suppression_bank(fit, bay):
     its riser to a collar."""
     pitch = CYL[0] + CYL[2]
     length = CYL_N * pitch
-    a = bay.take(length, CYL[0] + 0.3)
+    a = bay.take(length, CYL[0] + CYL_RAIL[0])
     if a is None:
         return no_room(fit, "the suppression bank")
     p = fit.piece("suppression_bank")
@@ -946,8 +1039,9 @@ def suppression_bank(fit, bay):
         ai = a - length / 2 + pitch * (i + 0.5)
         fit.vcyl(p, ai, bc, 0, CYL[1], CYL[0], "hood")
         fit.vcyl(p, ai, bc, CYL[1], CYL[1] + CYL_HEAD[1], CYL_HEAD[0], "steel")
-        fit.box(p, ai, bc - s * (CYL[0] / 2 + LED_T / 2), CYL[1] * 0.6, CYL[0] * 0.5, LED_T, 0.8, "steel", DECOR)
-    fit.box(p, a, bc + s * (CYL[0] / 2 + 0.15), 0, length, 0.3, CYL[1] * 0.6, "steel")
+        fit.box(p, ai, bc - s * (CYL[0] / 2 + LED_T / 2), CYL[1] * CYL_LABEL[2], CYL[0] * CYL_LABEL[0], LED_T,
+                CYL_LABEL[1], "steel", DECOR)
+    fit.box(p, a, bc + s * (CYL[0] / 2 + CYL_RAIL[0] / 2), 0, length, CYL_RAIL[0], CYL[1] * CYL_RAIL[1], "steel")
     zm = CYL[1] + CYL_HEAD[1]
     fit.hcyl(p, a, bc, zm + PIPE_R, length, 2 * PIPE_R, "steel")
     fit.riser(p, a + length / 2 - PIPE_R, bc, zm + 2 * PIPE_R)
@@ -970,14 +1064,14 @@ def rack(fit, p, bay, a_face, facing, bi, h):
     unit = (h - 2 * RACK_FOOT) / SERVERS
     for k in range(SERVERS):
         zk = RACK_FOOT + k * unit
-        fit.box(p, am, bi, zk, deep, inner, unit, "hood" if k % 3 else "steel")
-        fit.box(p, a_face + facing * LED_T / 2, bi - s * inner / 4, zk + unit / 2 - LED / 2, LED_T, LED, LED, "led",
-                DECOR)
-        fit.box(p, a_face + facing * LED_T / 2, bi + s * inner / 4, zk + unit / 2 - LED / 4, LED_T, inner / 3,
+        fit.box(p, am, bi, zk, deep, inner, unit, "hood" if k % SERVER_STEEL else "steel")
+        off = inner * RACK_FACE[0]
+        fit.box(p, a_face + facing * LED_T / 2, bi - s * off, zk + unit / 2 - LED / 2, LED_T, LED, LED, "led", DECOR)
+        fit.box(p, a_face + facing * LED_T / 2, bi + s * off, zk + unit / 2 - LED / 4, LED_T, inner * RACK_FACE[1],
                 LED / 2, "grate", DECOR)
     fit.box(p, a_face + facing * (2 * LED_T + PROUD / 2), bi, RACK_FOOT, PROUD, RACK[0] - SEAM, h - 2 * RACK_FOOT,
             "glass", DECOR)
-    fit.box(p, a_face + facing * (2 * LED_T + PROUD + HANDLE[1] / 2), bi + s * (RACK[0] / 2 - 0.3),
+    fit.box(p, a_face + facing * (2 * LED_T + PROUD + HANDLE[1] / 2), bi + s * (RACK[0] / 2 - RACK_FACE[2]),
             h / 2 - HANDLE[2] / 2, HANDLE[1], HANDLE[0], HANDLE[2], "steel", DECOR)
 
 
@@ -1009,7 +1103,8 @@ def data_racks(fit, bay):
         p2, _ = rack_row(fit, bay, hi - RACK[1], -1, count)
         fit.box(p1, a, (bay.b(0) + far) / 2, h, gap + 2 * CONTAIN_LAP, abs(far - bay.b(0)), PROUD, "glass",
                 FLAG_NO_SHADOW)
-        fit.box(p1, a, bay.b(0.3), h - 1.0, gap, 0.6, 1.0, "hood")
+        fit.box(p1, a, bay.b(CONTAIN_HEADER[0]), h - CONTAIN_HEADER[2], gap, CONTAIN_HEADER[1], CONTAIN_HEADER[2],
+                "hood")
         for ar in (lo + RACK[1] / 2, hi - RACK[1] / 2):
             fit.tray(p2, ar, bay.b(0), ar, far)
 
@@ -1046,7 +1141,8 @@ def store_row(fit, bay, a_back, facing, length):
             for k in (-1, 1):
                 fit.box(p, ac + k * (STORE_D / 2 - UPRIGHT / 2), bm, zl, UPRIGHT, span, UPRIGHT, "steel")
             fit.box(p, ac, bm, zl + UPRIGHT, STORE_D, span, PROUD, "grate")
-            fit.box(p, a_front + facing * LED_T / 2, bm, zl + UPRIGHT * 0.2, LED_T, LABEL[0], LABEL[1], "steel", DECOR)
+            fit.box(p, a_front + facing * LED_T / 2, bm, zl + UPRIGHT * LABEL[2], LED_T, LABEL[0], LABEL[1], "steel",
+                    DECOR)
             if lv < STORE_LEVELS - 1 or level_h - UPRIGHT - PROUD > LOAD_H[0]:
                 loads(fit, p, ac, bm, zl + UPRIGHT + PROUD, span, min(level_h - LOAD_H[0], LOAD_H[1]), i + lv)
     fit.serve(p, a_front, bay.b(0), a_front, bay.b(length), facing, 0)
@@ -1054,20 +1150,21 @@ def store_row(fit, bay, a_back, facing, length):
 
 def loads(fit, p, a, b, z0, span, h, k):
     """Two stored loads on a deck, alternating: a pair of stacked crates, or two drums with their lids."""
-    w = (span - 3 * LOAD_GAP) / 2
+    w = (span - (LOADS + 1) * LOAD_GAP) / LOADS
     deep = STORE_D - 2 * LOAD_GAP
+    low_share, upper, strap_z, strap_h, strap_w = CRATE
     for j in (-1, 1):
         bj = b + j * (w / 2 + LOAD_GAP / 2)
         if (k + j) % 2 == 0:
-            low = h * 0.55
+            low = h * low_share
             fit.box(p, a, bj, z0, deep, w, low, "oak")
-            fit.box(p, a, bj, z0 + low, deep * 0.8, w * 0.8, h - low, "oak")
-            fit.box(p, a, bj, z0 + low * 0.45, deep + LED_T * 2, w * 0.4, low * 0.1, "black", DECOR)
+            fit.box(p, a, bj, z0 + low, deep * upper, w * upper, h - low, "oak")
+            fit.box(p, a, bj, z0 + low * strap_z, deep + LED_T * 2, w * strap_w, low * strap_h, "black", DECOR)
         else:
             d = min(w, deep / 2)
-            for e in (-1, 1):
+            for e in (-1, 1):  # two drums, each centred in its half of the depth
                 fit.vcyl(p, a + e * deep / 4, bj, z0, z0 + h, d, "hood")
-                fit.vcyl(p, a + e * deep / 4, bj, z0 + h, z0 + h + LED_T, d * 0.9, "steel", DECOR)
+                fit.vcyl(p, a + e * deep / 4, bj, z0 + h, z0 + h + LED_T, d * DRUM_LID, "steel", DECOR)
 
 
 def storage(fit, bay):
@@ -1106,7 +1203,7 @@ def door_signs(fit):
     p = fit.piece(SIGN_ROLE)
     first = fit.w.count() + 1
     line = H["SIGN_LINE"] * H["SIGN_LEADING"] + H["SIGN_MARGIN"]  # a plate row's height (kit.sign's)
-    zc = H["DOOR_OPENING_H"] + H["CASING_W"] + H["SIGN_OVER_HEAD"] + 1.5 * line
+    zc = H["DOOR_OPENING_H"] + H["CASING_W"] + H["SIGN_OVER_HEAD"] + line + line / 2  # the upper plate's centre
     for door in room["doors"]:
         u, v = door_centre(room, door)
         out = DOOR_OUT[door["side"]]
