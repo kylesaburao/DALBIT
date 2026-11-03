@@ -4,9 +4,9 @@
 -- sectors, three pylons of three heads, non-head rows the manifest skips, the zones, HeadLimits and HeadRest. It checks
 -- that Show/Manifest.validate passes; only heads are emitted; ids, binding keys, zone ids and ring phases are the data's;
 -- positions follow the plan-to-world mapping; every mount is a rotation whose -Z faces the stadium centre; the zones are
--- the referenced rows and their parents, with the plan's height as world Y; the phases; limits and rest; the output is
--- deterministic and independent of the rows' order; a head naming an unknown zone fails validate with Show/Manifest's
--- reason. Run from the repo root:
+-- the referenced rows and their parents, with the plan's height as world Y; the rows' NO_PARENT and FOCUS_AT_CENTRE
+-- sentinels become nil; the phases; limits and rest; the output is deterministic and independent of the rows' order; a
+-- head naming an unknown zone fails validate with Show/Manifest's reason. Run from the repo root:
 --     luau studio/club/tests/show/seoul_manifest.luau
 -- It prints a FAIL line per failing test and ends with one DONE line of totals; it exits with an error when a test
 -- fails. The plan is the test's own, so the expectations don't move when the stadium is tuned.
@@ -62,6 +62,10 @@ local OTHER = {
 	Zone = { Floor = "floor", Ring = "ring", SectorPrefix = "sector.", PylonPrefix = "pylon." },
 }
 -- the core's topologies as the generator writes them: plain strings
+-- the generator's "none" sentinels in a Zones row (seoul_production_client.py's NO_PARENT and FOCUS_AT_CENTRE)
+local NO_PARENT = ""
+local FOCUS_AT_CENTRE = 0
+local PYLON_FOCUS = 4 -- pylon 1's FocusHeight; the other pylons aim at their centre's height
 local SURFACE: string = ShowNames.Topology.Surface
 local RING: string = ShowNames.Topology.Ring
 local VOLUME: string = ShowNames.Topology.Volume
@@ -142,12 +146,16 @@ local function zoneRows(): { ZoneRow }
 			Topology = SURFACE,
 			Center = pv(0, 0, 0),
 			HalfExtents = pv(FLOOR_HALF, FLOOR_HALF, 0),
+			FocusHeight = FOCUS_AT_CENTRE,
+			ParentId = NO_PARENT,
 		},
 		{
 			Id = OTHER.Zone.Ring,
 			Topology = RING,
 			Center = pv(0, 0, RING_Z),
 			HalfExtents = pv(RING_R, RING_R, 0),
+			FocusHeight = FOCUS_AT_CENTRE,
+			ParentId = NO_PARENT,
 		},
 	}
 	for n = 1, SECTORS do
@@ -157,6 +165,7 @@ local function zoneRows(): { ZoneRow }
 			Topology = SURFACE,
 			Center = pv(100 * math.cos(mid), 100 * math.sin(mid), 0),
 			HalfExtents = pv(60, 50, 0),
+			FocusHeight = FOCUS_AT_CENTRE,
 			ParentId = OTHER.Zone.Floor,
 		})
 	end
@@ -167,7 +176,8 @@ local function zoneRows(): { ZoneRow }
 			Topology = VOLUME,
 			Center = pv(160 * c, 160 * s, 6),
 			HalfExtents = pv(20, 12, 8), -- distinct per axis: catches a swapped plan y and z
-			FocusHeight = if i == 1 then 4 else nil,
+			FocusHeight = if i == 1 then PYLON_FOCUS else FOCUS_AT_CENTRE,
+			ParentId = NO_PARENT,
 		})
 	end
 	return rows
@@ -369,11 +379,20 @@ test("zones: the referenced rows and their parents, in world studs", function()
 			local h = row.HalfExtents
 			nearV(z.halfExtents, { x = h.x, y = h.z, z = h.y }, row.Id .. " halfExtents")
 			eq(z.topology, row.Topology, row.Id .. " topology")
-			eq(z.parentId, row.ParentId, row.Id .. " parentId")
-			eq(z.focusHeight, row.FocusHeight, row.Id .. " focusHeight")
+			eq(z.parentId, if row.ParentId == NO_PARENT then nil else row.ParentId, row.Id .. " parentId")
+			eq(z.focusHeight, if row.FocusHeight == FOCUS_AT_CENTRE then nil else row.FocusHeight, row.Id .. " focus")
 		end
 	end
-	eq(zones[pylonZone(1)].focusHeight, 4, "pylon 1 focusHeight")
+end)
+
+test("the sentinels: NO_PARENT and FOCUS_AT_CENTRE become nil", function()
+	local zones = zoneById(manifest)
+	eq(zones[OTHER.Zone.Floor].parentId, nil, "the parentless floor's parentId")
+	eq(zones[OTHER.Zone.Floor].focusHeight, nil, "the floor's focus at its centre")
+	eq(zones[sectorZone(1)].parentId, OTHER.Zone.Floor, "a sector's parentId")
+	eq(zones[pylonZone(1)].focusHeight, PYLON_FOCUS, "pylon 1's focusHeight")
+	eq(zones[pylonZone(2)].focusHeight, nil, "pylon 2's focus at its centre")
+	eq(zones[pylonZone(2)].parentId, nil, "the parentless pylon zone's parentId")
 end)
 
 test("phases: each head's place round its zone by Azimuth, in cycles", function()

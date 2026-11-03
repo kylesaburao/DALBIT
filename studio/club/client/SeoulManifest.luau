@@ -22,10 +22,12 @@
 --       tags        its Group
 --       capabilities intensity, colour, aim and beam width (ShowNames.Capability)
 --     zones: the Production.Zones rows a head names plus their ParentId chains, in the rows' order, in world studs
---     (Center as a position; HalfExtents' plan z is world Y and plan y world Z; FocusHeight unchanged). A head whose
---     Zone names no row is still emitted, so Show/Manifest.validate rejects the manifest (invalid_input).
---     units: ShowNames.Unit at Root.mPerStud metres; venueId Names.Venue; revision
---     Root.version; schemaVersion ShowNames.SchemaVersion.
+--     (Center as a position; HalfExtents' plan z is world Y and plan y world Z; FocusHeight unchanged). The rows carry
+--     sentinels, never nil: ParentId NO_PARENT is no parent and FocusHeight FOCUS_AT_CENTRE is the centre's height, each
+--     emitted as nil. A head whose Zone names no row is still emitted, so Show/Manifest.validate rejects the manifest
+--     (invalid_input).
+--     units: ShowNames.Unit at Root.mPerStud metres; venueId Names.Venue; revision Root.version; schemaVersion
+--     ShowNames.SchemaVersion.
 --   `kit` is the venue contract's second argument; the stadium's manifest reads no Kit value today.
 -- Values: SeoulShowPlan Root (z, mPerStud, version) and Production (Names, Fixtures, Zones, HeadLimits, HeadRest);
 -- names from Show/ShowNames. An unknown zone Topology is an error.
@@ -43,6 +45,11 @@ type Manifest = ShowTypes.Manifest
 
 local MODULE = "SeoulManifest"
 local TURN_DEG = 360 -- degrees in a turn: Azimuth / TURN_DEG is the ring phase in cycles
+-- a Zones row's ParentId when it has no parent; mirrors studio/context/seoul_production_client.py's NO_PARENT
+local NO_PARENT = ""
+-- a Zones row's FocusHeight when its patterns aim at the centre's height; mirrors seoul_production_client.py's
+-- FOCUS_AT_CENTRE
+local FOCUS_AT_CENTRE = 0
 
 -- a plan point or size { x, y, z }: z is the height above the street
 export type PlanVec = { x: number, y: number, z: number }
@@ -59,14 +66,15 @@ export type FixtureRow = {
 	Zone: string,
 }
 
--- one Production.Zones row; Topology is a ShowNames.Topology value
+-- one Production.Zones row; Topology is a ShowNames.Topology value; ParentId NO_PARENT and FocusHeight
+-- FOCUS_AT_CENTRE are the "none" sentinels
 export type ZoneRow = {
 	Id: string,
 	Topology: string,
 	Center: PlanVec,
 	HalfExtents: PlanVec,
-	FocusHeight: number?,
-	ParentId: string?,
+	FocusHeight: number,
+	ParentId: string,
 }
 
 -- Production.Names, the names the manifest reads
@@ -123,15 +131,20 @@ local function topology(row: ZoneRow): ShowTypes.Topology
 	error(string.format("%s: zone %s has an unknown Topology %s", MODULE, row.Id, v))
 end
 
+-- a row's parent zone id, nil for NO_PARENT
+local function parentOf(row: ZoneRow): string?
+	return if row.ParentId == NO_PARENT then nil else row.ParentId
+end
+
 local function zone(plan: PlanInput, row: ZoneRow): Zone
 	local h = row.HalfExtents
 	return {
 		id = row.Id,
-		parentId = row.ParentId,
+		parentId = parentOf(row),
 		center = world(plan, row.Center),
 		halfExtents = { x = h.x, y = h.z, z = h.y },
 		topology = topology(row),
-		focusHeight = row.FocusHeight,
+		focusHeight = if row.FocusHeight == FOCUS_AT_CENTRE then nil else row.FocusHeight,
 	}
 end
 
@@ -221,7 +234,7 @@ local function zones(plan: PlanInput, rows: { FixtureRow }): { Zone }
 		while id ~= nil and wanted[id] == nil do
 			wanted[id] = true
 			local z = byId[id]
-			id = if z ~= nil then z.ParentId else nil
+			id = if z ~= nil then parentOf(z) else nil
 		end
 	end
 	local out: { Zone } = {}
