@@ -88,6 +88,36 @@ export type RoomEvent = {
 	seed: number,
 }
 
+-- one peak of the semantic stream, as the composer passes it to RoomEvents: its song time, beat number, energy in
+-- [0, 1], whether its cue marks it a peak (major), and whether it is the track's one selected peak
+export type PeakMark = { time: number, beat: number, energy: number, major: boolean, selected: boolean }
+
+-- each event family's emitter ids, in the venue's left-to-right order (a family absent or empty has no renderer)
+export type EventEmitters = { [EventFamily]: { string } }
+
+-- how a burst steps over its family's emitters: left to right one at a time, mirrored pairs from both ends inward, or
+-- all at once (the values are RoomEvents.Sequence's)
+export type EventSequence = "left_right" | "mirrored" | "all_at_once"
+
+-- one event family's scarcity and look: cooldown seconds between two of its bursts, cap bursts per song, the
+-- sequences a burst may take (a keyed choice picks one), stagger seconds between a sequence's steps, each event's
+-- duration in seconds, the intensity floor the peak's energy scales up from (to 1), the seconds an event may still
+-- fire late, whether its events are flashes for the aggregate flash guard, and their onsets' priority
+export type EventFamilyParams = {
+	cooldown: number,
+	cap: number,
+	sequences: { EventSequence },
+	stagger: number,
+	duration: number,
+	minIntensity: number,
+	maxLate: number,
+	flash: boolean,
+	priority: number,
+}
+
+-- every event-row family's params (jets, confetti and sparks each need an entry)
+export type EventParams = { [EventFamily]: EventFamilyParams }
+
 -- a family's intended flash onset at a song time, before the flash guard ranks it
 export type Onset = { id: string, time: number, priority: number }
 
