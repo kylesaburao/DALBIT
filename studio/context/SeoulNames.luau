@@ -67,7 +67,12 @@ local Stadium = table.freeze({})
 
 -- ------------------------------------------------------------------ Production (s3's seoul_production; s3 adds its names
 -- here)
-local Production = table.freeze({})
+local Production = table.freeze({
+	-- the stadium's music zone (SeoulProductionSound): the model holding its emitters' carriers and its player
+	Sound = table.freeze({
+		Model = "Sound",
+	}),
+})
 
 -- ------------------------------------------------------------------ Towers (s4's seoul_towers; s4 adds its names here)
 local Towers = table.freeze({})
