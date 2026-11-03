@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+"""Seoul 2100 (brief 42): the production section's checks, s3's.
+
+checks(ctx, tables) -> list of (passed, message): one for one against the archive, the fixture counts, the
+structure's rules (ring sag, ladder pitch, gates, the rig's clearances, the risers) and the spots.
+Loaded by seoul_production.py (its checks(ctx, tables) calls this file's), which it loads by path in turn for the
+names it shares: the archive roles, the table names, the sentinels and the geometry helpers.
+"""
+import math
+import re
+import runpy
+from pathlib import Path
+
+SP = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production.py"), run_name="notmain")
+# the section's shared names
+(Role, PRODUCTION_ROLES, RIGGING_ROLES, EXPERIENCE_ROLES, FAMILY, FINISH, PALETTE, KIT_PALETTE_LUAU,
+ WASH_MOUNT_ID, ARRIVAL_AZIMUTH, SECTOR_COUNT, FIT_TOL, ANGLE_TOL, _tables, _stadium_value,
+ _placeholders_in_use, _plinths, _unit, _local, _angle_gap) = (
+    SP[k] for k in ("Role", "PRODUCTION_ROLES", "RIGGING_ROLES", "EXPERIENCE_ROLES", "FAMILY", "FINISH", "PALETTE",
+                    "KIT_PALETTE_LUAU", "WASH_MOUNT_ID", "ARRIVAL_AZIMUTH", "SECTOR_COUNT", "FIT_TOL",
+                    "ANGLE_TOL", "_tables", "_stadium_value", "_placeholders_in_use", "_plinths", "_unit", "_local",
+                    "_angle_gap"))
+
+# Brief 42's acceptance counts (answers 22 and 24, the contract's Counts).
+FIXTURE_COUNTS = dict(Head=72, Laser=28, LedBar=24, Haze=8, Speaker=124, Wash=24, Reveal=10)
+GROUP_COUNTS = dict(Head={"pylon": 24, "ring": 48}, Laser={"pylon": 16, "ring": 12},
+                    Speaker={"pylon": 64, "ring": 60})
+PYLON_COUNTS = dict(Columns=4, Horizontals=44, Diagonals=20, Stiles=2, Rungs=57, Platforms=2, Guards=2, Modules=8)
+TRUSS_COUNTS = dict(Chords=2, Verticals=10, Diagonals=9)
+PA_MODULES = 6
+SOUND_POINT_COUNT = 18
+# Fixture rows that name a member built elsewhere in the table (a haze cabinet, a speaker module): data references,
+# not a second part.
+REFERENCE_FAMILIES = ("Haze", "Speaker")
+
+
+
+SKIP_WALK = ("Fixtures", "SoundPoints", "Spots", "Detail", "Finish")
+
+
+def _walk_ids(node, out):
+    if isinstance(node, dict):
+        if "Id" in node:
+            out.append(node["Id"])
+        for v in node.values():
+            _walk_ids(v, out)
+    elif isinstance(node, (list, tuple)):
+        for v in node:
+            _walk_ids(v, out)
+
+
+def _built_ids(prod):
+    """Every id the constructor builds a piece for: the members, the counters, and the fixtures that are not
+    references to a member."""
+    out = []
+    for k, v in prod.items():
+        if k == "Compounds":
+            for c in v:  # a compound's own Id is its plinth's, built once as its Plinth
+                _walk_ids([w for kk, w in c.items() if kk != "Id"], out)
+        elif k not in SKIP_WALK:
+            _walk_ids(v, out)
+    out += [c["Id"] for c in prod["Spots"]["Counters"]]
+    out += [f["Id"] for f in prod["Fixtures"] if f["Family"] not in REFERENCE_FAMILIES]
+    return out
+
+
+def _check_one_for_one(ctx, prod):
+    built = _built_ids(prod)
+    counts = {}
+    for i in built:
+        counts[i] = counts.get(i, 0) + 1
+    out = []
+    for role in PRODUCTION_ROLES + RIGGING_ROLES + EXPERIENCE_ROLES:
+        ids = [o["id"] for o in ctx.role(role)]
+        once = all(counts.get(i, 0) == 1 for i in ids)
+        out.append((once, "one for one: %s, %d archive objects, each built once" % (role, len(ids))))
+    dup = sorted(i for i, n in counts.items() if n > 1)
+    out.append((not dup, "every built id once%s" % (": duplicated " + ", ".join(dup[:5]) if dup else "")))
+    return out
+
+
+def _check_fixtures(ctx, prod):
+    fx = prod["Fixtures"]
+    out = []
+    for fam, n in FIXTURE_COUNTS.items():
+        got = sum(1 for f in fx if f["Family"] == fam)
+        out.append((got == n, "fixtures: %d %s (expected %d)" % (got, fam, n)))
+    for fam, groups in GROUP_COUNTS.items():
+        for grp, n in groups.items():
+            got = sum(1 for f in fx if f["Family"] == fam and f["Group"] == grp)
+            out.append((got == n, "fixtures: %d %s %s (expected %d)" % (got, grp, fam, n)))
+    ids = [f["Id"] for f in fx]
+    out.append((len(ids) == len(set(ids)), "fixture ids unique (%d)" % len(ids)))
+    out.append((all(1 <= f["Sector"] <= SECTOR_COUNT for f in fx), "every fixture's Sector in 1..%d" % SECTOR_COUNT))
+    known = set(_built_ids(prod)) | {o["id"] for r in (Role.REVEAL,) for o in ctx.role(r)}
+    known.add(WASH_MOUNT_ID)
+    bad = sorted({f["Mount"] for f in fx if f["Mount"] not in known})
+    out.append((not bad, "every fixture's Mount an existing member%s" % (": " + ", ".join(bad[:5]) if bad else "")))
+    refs = [f["Id"] for f in fx if f["Family"] in REFERENCE_FAMILIES and f["Id"] not in known]
+    out.append((not refs, "every haze and speaker row names a built member"))
+    laser_min = prod["Detail"]["LaserMinZ"]
+    low = [f["Id"] for f in fx if f["Family"] == FAMILY["Laser"] and f["Position"]["z"] < laser_min]
+    out.append((not low, "every laser lens at or above LaserMinZ %.2f%s" % (laser_min, ": " + ", ".join(low) if low
+                                                                               else "")))
+    return out
+
+
+def _check_structure(ctx, prod):
+    out = []
+    sag = prod["Detail"]["RingSag"]
+    for ring in prod["Rig"]["Rings"]:
+        s = ring["OuterR"] * (1 - math.cos(math.pi / ring["Segments"]))
+        out.append((s <= sag, "%s: %d segments sag %.3f (limit %.3f)" % (ring["Id"], ring["Segments"], s, sag)))
+    pitch = prod["Detail"]["ClimbPitch"]
+    comps = prod["Compounds"]
+
+    def worst_pitch(c):
+        zs = sorted(r["A"][2] for r in c["Pylon"]["Ladder"]["Rungs"])
+        return max(b - a for a, b in zip(zs, zs[1:]))
+
+    out.append(_every(comps, lambda c: worst_pitch(c) <= pitch, "every ladder's rung pitch (at most %.2f) within "
+                      "ClimbPitch %.2f" % (max(worst_pitch(c) for c in comps), pitch)))
+    fence_h = {p["metadata"]["tower_index"]: ctx.studs(p["metadata"]["fence_height_m"]) for p in _plinths(ctx)}
+    out.append(_every(comps, lambda c: 0 < c["Gate"]["Width"] <= c["Gate"]["Gap"]
+                      and 0 < c["Gate"]["Height"] <= fence_h[c["Index"]],
+                      "every gate fits its gap (%.2f in %.2f)" % (comps[0]["Gate"]["Width"], comps[0]["Gate"]["Gap"])))
+    for key, n in PYLON_COUNTS.items():
+        out.append(_every(comps, lambda c, key=key, n=n: len(_pylon_list(c["Pylon"], key)) == n,
+                          "every pylon has %d %s" % (n, key)))
+    out += _check_rig(ctx, prod)
+    out += _check_risers(prod)
+    return out
+
+
+def _pylon_list(pylon, key):
+    if key in ("Stiles", "Rungs"):
+        return pylon["Ladder"][key]
+    if key == "Modules":
+        return pylon["Array"]["Modules"]
+    return pylon[key]
+
+
+def _check_rig(ctx, prod):
+    out = []
+    rig = prod["Rig"]
+    top = _stadium_value(ctx, "drumTop")
+    low = min(min(b["A"][2], b["B"][2]) - b["H"] / 2 for t in rig["Trusses"] for b in t["Chords"])
+    out.append((low > top, "radial trusses' lowest chord %.1f clears the drum top %.1f" % (low, top)))
+    fc = prod["Spots"]["Floor"]["Centre"]
+    fin = _stadium_value(ctx, "finR")
+    inner = min(math.dist(c["C"][:2], fc[:2]) - c["S"][0] / 2 for c in rig["Columns"])
+    out.append((inner > fin, "megacolumns' inner faces at r %.1f stand outside the drum's fins %.1f" % (inner, fin)))
+    boundaries = {(ARRIVAL_AZIMUTH + k * 360 / SECTOR_COUNT) % 360 for k in range(SECTOR_COUNT)}
+    on = all(any(_angle_gap(t["Azimuth"], b) < ANGLE_TOL for b in boundaries) for t in rig["Trusses"])
+    out.append((on, "the radial trusses lie on sector boundaries"))
+    for key, n in TRUSS_COUNTS.items():
+        out.append((all(len(t[key]) == n for t in rig["Trusses"]), "every radial truss has %d %s" % (n, key)))
+    out.append((len(rig["Pa"]) == len(ctx.role(Role.PA_HANGER))
+                and all(len(h["Modules"]) == PA_MODULES for h in rig["Pa"]), "central PA: hangs of %d modules"
+                % PA_MODULES))
+    return out
+
+
+def _corners(box):
+    """A box's plan corners."""
+    c, s = box["C"], box["S"]
+    ux, uy = _unit(box["Yaw"])
+    return [(c[0] + a * s[0] / 2 * ux - b * s[1] / 2 * uy, c[1] + a * s[0] / 2 * uy + b * s[1] / 2 * ux)
+            for a, b in ((1, 1), (1, -1), (-1, -1), (-1, 1))]
+
+
+def _inside(points, box, tol=FIT_TOL):
+    return all(abs(a) <= box["S"][0] / 2 + tol and abs(b) <= box["S"][1] / 2 + tol
+               for a, b in (_local(box["C"], box["Yaw"], p) for p in points))
+
+
+def _overlap(a, b, tol=FIT_TOL):
+    """Two plan boxes' footprints overlap (separating axes)."""
+    for box in (a, b):
+        for axis in (box["Yaw"], box["Yaw"] + 90):
+            pa = [_local((0, 0), axis, p)[0] for p in _corners(a)]
+            pb = [_local((0, 0), axis, p)[0] for p in _corners(b)]
+            if max(pa) <= min(pb) + tol or max(pb) <= min(pa) + tol:
+                return False
+    return True
+
+
+def _every(compounds, test, message):
+    """One (passed, message) for a rule every compound keeps, naming the compounds that break it."""
+    bad = [str(c["Index"]) for c in compounds if not test(c)]
+    return not bad, message + (": compounds " + ", ".join(bad) if bad else "")
+
+
+def _aabb_corners(box):
+    xs, ys = zip(*_corners(box))
+    return [(x, y) for x in (min(xs), max(xs)) for y in (min(ys), max(ys))]
+
+
+def _check_risers(prod):
+    comps = prod["Compounds"]
+    fences = prod["Spots"]["Floor"]["Exclusions"]
+    return [
+        _every(comps, lambda c: _inside(_aabb_corners(c["Riser"]), c["Plinth"]),
+               "every riser's plan bounding box inside its plinth"),
+        _every(comps, lambda c: _inside(_corners(c["Riser"]), fences[c["Index"] - 1]),
+               "every riser's hatch inside its fence"),
+        _every(comps, lambda c: not any(_overlap(c["Riser"], cab) for cab in c["Cabinets"]),
+               "every riser's hatch clear of its cabinets"),
+    ]
+
+
+def _check_spots(ctx, prod):
+    out = []
+    spots = prod["Spots"]
+    counters = spots["Counters"]
+    stations = len(ctx.role(Role.DJ))
+    out.append((len(counters) == stations and len(spots["Approach"]) == stations,
+                "spots: %d counters and approaches" % len(counters)))
+    fc = spots["Floor"]["Centre"]
+    angles = [math.degrees(math.atan2(c["Stand"][1] - fc[1], c["Stand"][0] - fc[0])) % 360 for c in counters]
+    out.append((angles == sorted(angles), "spots: counters in plan azimuth order"))
+    out.append((len(prod["SoundPoints"]) == SOUND_POINT_COUNT, "sound points: %d" % len(prod["SoundPoints"])))
+    return out
+
+
+def checks(ctx, tables):
+    prod = _tables(tables)
+    out = []
+    out += _check_one_for_one(ctx, prod)
+    out += _check_fixtures(ctx, prod)
+    out += _check_structure(ctx, prod)
+    out += _check_spots(ctx, prod)
+    missing = sorted({o["material"] for r in PRODUCTION_ROLES + RIGGING_ROLES + EXPERIENCE_ROLES
+                      for o in ctx.role(r)} - set(FINISH))
+    out.append((not missing, "every archive material has a finish%s" % (": " + ", ".join(missing) if missing else "")))
+    palette = set(re.findall(r"^\t([A-Za-z]+) = \{", KIT_PALETTE_LUAU.read_text(), re.M))
+    unknown = sorted(v for v in FINISH.values() if not (v.startswith(PALETTE) and v[len(PALETTE):] in palette))
+    out.append((not unknown, "every finish is a Kit.Palette entry%s" % (": " + ", ".join(unknown) if unknown else "")))
+    held = _placeholders_in_use(ctx)
+    out.append((True, "stadium values: %d placeholders until s2's Stadium table%s"
+                % (len(held), " (" + ", ".join(held) + ")" if held else "")))
+    return out
