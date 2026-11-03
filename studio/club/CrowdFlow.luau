@@ -10,8 +10,8 @@
 --   flow:step(now, present, target) -> Delta
 --       -- this tick's { arrive, leave }: at most the rate's dancers per second (a fractional credit carries between
 --       -- ticks, at most one second's worth, and clears once the count is held), never past target and never below
---       -- 0; present counts every dancer spawned and not yet retired. The first step only starts the clock (both 0);
---       -- now going back counts as no time.
+--       -- 0; present counts the dancers staying (arriving or dancing, not those walking out). The first step only
+--       -- starts the clock (both 0); now going back counts as no time.
 --   CrowdFlow.pickEntrance(entrances, i, seed, keyed) -> (Point?, number?)
 --       -- arrival i's entrance and its index: a stable keyed choice, keyed({ seed, i }) (a unit value in [0, 1) from
 --       -- text fields, the show core's KeyedRandom.unit, passed in since it lives with the clients), so the same
