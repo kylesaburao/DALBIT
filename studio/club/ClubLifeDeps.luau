@@ -10,8 +10,11 @@
 --   ClubLifeDeps.Kit, .Plan                          -- the build's data
 --   ClubLifeDeps.ClubLooks, .EventLooks, .B2B, .CueClock, .EarlyDjs, .GuestSet, .ClubDance, .ClubberLookData
 --                                                    -- ServerScriptService.DalbitClub's
---   ClubLifeDeps.ClubNames, .ClubCues, .DanceTempo, .GlassHold, .DjPlan, .DjGearTimes -- ReplicatedStorage.DalbitClub's
---                                                    -- (ClubNames: the club's shared names)
+--   ClubLifeDeps.ClubNames, .ClubCues, .CueMaps, .DanceTempo, .GlassHold, .DjPlan, .DjGearTimes
+--                                                    -- ReplicatedStorage.DalbitClub's (ClubNames: the club's shared
+--                                                    -- names; CueMaps: each track's published cue map)
+--   ClubLifeDeps.TrackData                           -- ReplicatedStorage.DalbitClub.Show.TrackData, the tracks'
+--                                                    -- analyses (CueMaps' source for a track without a hand map)
 --   ClubLifeDeps.Transport                           -- ReplicatedStorage.DalbitSound.Transport
 --   ClubLifeDeps.NpcBody, .NpcWalk, .Claims, .HouseRules, .ClubSpots, .SeatGroups, .Clubbers
 --                                                    -- ServerScriptService.DalbitNpcs'
@@ -43,6 +46,8 @@ type Kit = typeof(require(ServerStorage.DalbitBuild.Kit))
 type Plan = typeof(require(ServerStorage.DalbitBuild.Plan))
 type ClubNames = typeof(require(ReplicatedStorage.DalbitClub.ClubNames))
 type ClubCues = typeof(require(ReplicatedStorage.DalbitClub.ClubCues))
+type CueMaps = typeof(require(ReplicatedStorage.DalbitClub.CueMaps))
+type TrackData = typeof(require(ReplicatedStorage.DalbitClub.Show.TrackData))
 type Transport = typeof(require(ReplicatedStorage.DalbitSound.Transport))
 type DanceTempo = typeof(require(ReplicatedStorage.DalbitClub.DanceTempo))
 type GlassHold = typeof(require(ReplicatedStorage.DalbitClub.GlassHold))
@@ -70,6 +75,8 @@ local GuestSet = require("./GuestSet")
 local Shared = ReplicatedStorage:WaitForChild(M.DalbitClub)
 local ClubNames = require(Shared:WaitForChild(M.ClubNames)) :: ClubNames
 local ClubCues = require(Shared:WaitForChild(M.ClubCues)) :: ClubCues
+local CueMaps = require(Shared:WaitForChild(M.CueMaps)) :: CueMaps
+local TrackData = require(Shared:WaitForChild(M.Show):WaitForChild(M.TrackData)) :: TrackData
 local Transport = require(ReplicatedStorage:WaitForChild(M.DalbitSound):WaitForChild(M.Transport)) :: Transport
 local ClubDance = require("./ClubDance")
 local DanceTempo = require(Shared:WaitForChild(M.DanceTempo)) :: DanceTempo
@@ -146,6 +153,8 @@ return table.freeze({
 	GuestSet = GuestSet,
 	ClubNames = ClubNames,
 	ClubCues = ClubCues,
+	CueMaps = CueMaps,
+	TrackData = TrackData,
 	Transport = Transport,
 	ClubDance = ClubDance,
 	DanceTempo = DanceTempo,
