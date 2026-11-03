@@ -325,35 +325,29 @@ def tower_link(s, o, name, x, y_from, found, upper):
 
 def tower_edges(poly):
     """Each edge of a CCW footprint, convex or not: (index, start point, unit direction, outward normal, length, the
-    turn in radians at its end vertex onto the next edge, the turn at its start vertex from the last edge); a turn is
-    positive to the left (a convex corner), negative at a reflex one."""
-    out, turns = [], []
+    turn in radians at its end vertex onto the next edge: positive to the left at a convex corner, negative at a
+    reflex one)."""
+    out = []
     n = len(poly)
     for i in range(n):
         p, q, r = poly[i], poly[(i + 1) % n], poly[(i + 2) % n]
         ln = math.hypot(q[0] - p[0], q[1] - p[1])
         u = ((q[0] - p[0]) / ln, (q[1] - p[1]) / ln)
         w = (r[0] - q[0], r[1] - q[1])
-        turns.append(math.atan2(u[0] * w[1] - u[1] * w[0], u[0] * w[0] + u[1] * w[1]))
-        out.append((i, p, u, (u[1], -u[0]), ln))
-    return [(*e, turns[k], turns[k - 1]) for k, e in enumerate(out)]
+        out.append((i, p, u, (u[1], -u[0]), ln, math.atan2(u[0] * w[1] - u[1] * w[0], u[0] * w[0] + u[1] * w[1])))
+    return out
 
 
 def corner_reach(width, turn):
-    """How far a strip `width` out from a joint off an edge runs past the edge's end vertex to cover a convex corner's
-    wedge up to the next edge's strip (all of it at a right angle or sharper), and whether that run stays off the next
-    strip (a right angle or sharper), so it may lie flush with it rather than over it. At a reflex corner it runs on
-    no further (reflex_trim stops it short instead)."""
+    """How a strip `width` out from a joint off an edge meets the next edge's strip at the edge's end vertex: (run,
+    lap, over). At a convex corner it runs `run` past the vertex to cover the corner's wedge up to the next strip (all
+    of it at a right angle or sharper), over the next strip (a layer up) unless that run stays off it (a right angle or
+    sharper); lap 0. At a reflex corner the two strips cross: it runs no further, and its last `lap` (to the corners'
+    bisector at its outer edge) lies over the next strip, a layer up."""
     if turn <= 0:
-        return 0.0, True
+        return 0.0, (JOINT + width) * math.tan(-turn / 2), True
     run = (JOINT + width) * math.sin(min(turn, math.pi / 2))
-    return run, (JOINT + width) * math.cos(turn) <= JOINT
-
-
-def reflex_trim(width, turn):
-    """How far short of a reflex corner (turn < 0) a strip `width` out from a joint off an edge stops, so the two
-    edges' strips meet at the corner's bisector without overlapping; 0 at a convex corner."""
-    return (JOINT + width) * math.tan(-turn / 2) if turn < 0 else 0.0
+    return run, 0.0, (JOINT + width) * math.cos(turn) > JOINT
 
 
 def local_rect(p, u, t0, t1, d0, d1):
@@ -372,19 +366,17 @@ def plaza_span(s, p, u, d0, d1):
 
 def walks(s, o):
     """The walk round each tower's foundation on its free faces (outside the plaza: over the plaza the kerb along its
-    face takes its place), cut where its gallery enters, each running on past its end vertex to cover the corner (over
-    the next face's walk, a layer up, where the corner is blunter than a right angle), with a junction pad where it
+    face takes its place), cut where its gallery enters, each running on past its end vertex to cover a convex corner
+    (over the next face's walk, a layer up, where the corner is blunter than a right angle) and lying over the next
+    face's walk at a reflex corner (corner_reach), with a junction pad where it
     meets the plaza's edge; and the walks along each gallery's flanks from the drum to the foundation (overlays over
     the plaza, the kerb and the foundation's walk)."""
     W, g = D["walk"], JOINT
     for fi, poly in enumerate(s.foundations):
-        for i, p, u, n, ln, turn, turn_in in tower_edges(poly):
-            run, flush = corner_reach(W, turn)
-            t0, t1 = reflex_trim(W, turn_in), ln + run - reflex_trim(W, turn)
-            if t1 - t0 < D["min_piece"]:
-                continue
-            full = [(p[0] + u[0] * t + n[0] * dd, p[1] + u[1] * t + n[1] * dd) for t in (t0, t1) for dd in (g, g + W)]
-            spans = [(t0, t1)]
+        for i, p, u, n, ln, turn in tower_edges(poly):
+            run, lap, over = corner_reach(W, turn)
+            full = [(p[0] + u[0] * t + n[0] * dd, p[1] + u[1] * t + n[1] * dd) for t in (0, ln + run) for dd in (g, g + W)]
+            spans = [(0.0, ln + run)]
             for gal in s.galleries:
                 if overlap(convex_hull(full), gal, 0):
                     proj = [(x - p[0]) * u[0] + (y - p[1]) * u[1] for x, y in gal]
@@ -397,7 +389,7 @@ def walks(s, o):
 
                 def at(t, off=off, p=p, u=u, n=n):
                     return p[0] + u[0] * t + n[0] * off, p[1] + u[1] * t + n[1] * off
-                end = max(a, b if flush else min(b, ln))   # flush to here, then over the next face's walk
+                end = max(a, min(b, ln - lap) if over else b)   # flush to here, then over the next face's walk
                 if end > a:
                     path(o, f"tower{fi + 1}_walk{i + 1}{k + 1}", at(a), at(end), W, "primary")
                 if end < b:
@@ -451,15 +443,15 @@ def face_kerbs(s, o):
     for fi, poly in enumerate(s.foundations):
         others = [q for k, parts in enumerate(s.foundation_parts) if k != fi for q in parts]
         others += s.columns + s.galleries + s.blocks
-        for _, p, u, _, ln, turn, turn_in in tower_edges(poly):
+        for _, p, u, _, ln, turn in tower_edges(poly):
             plaza = plaza_span(s, p, u, g, g + W)
             if plaza is None:
                 continue
-            run, flush = corner_reach(K, turn)
+            run, lap, over = corner_reach(K, turn)
             near = disc_span(centre, drum, p, u, g, K)
-            t0, t1 = reflex_trim(K, turn_in), ln - reflex_trim(K, turn)
-            for a, b, level in ((max(plaza[0], t0), min(plaza[1], t1), L_FACE),
-                                (max(plaza[0], ln), min(plaza[1], ln + run), L_FACE if flush else L_FACE + 1)):
+            split = ln - lap if over else ln + run   # its own layer to here, then over the next face's kerb
+            for a, b, level in ((max(plaza[0], 0.0), min(plaza[1], split), L_FACE),
+                                (max(plaza[0], split), min(plaza[1], ln + run), L_FACE + 1)):
                 for t0, t1, d0, d1 in kerb_pieces(centre, drum, p, u, (a, b), (g, K), near):
                     r = clip_all(local_rect(p, u, t0, t1, d0, d1), others, JOINT)
                     if r is not None:
