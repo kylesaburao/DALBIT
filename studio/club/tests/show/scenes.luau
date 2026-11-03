@@ -95,10 +95,10 @@ test("Energy steps the sections' energies and means them over a span", function(
 	near(Energy.at(track, phrase * 99), 0, "after the track is calm")
 end)
 
-test("Energy reads the rms curve when present: clamped, gaps calm", function()
+test("Energy reads the energy curve when present: clamped, gaps calm", function()
 	local analysis = Rig.analysis(Rig.BPM)
 	analysis.curves = {
-		rms = {
+		energy = {
 			hop = 1,
 			start = 0,
 			values = { 0.2, 0.4, 2, 0.6 },
