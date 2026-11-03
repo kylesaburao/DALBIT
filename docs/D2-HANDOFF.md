@@ -8,7 +8,7 @@ contract. The archive is copied to `docs/detail-notes/seoul/archive/`. d2 coordi
 user every design question (AskUserQuestion, recommended option first) and records each answer in brief 42 before
 acting on it.
 
-**Last updated:** 2026-11-02, after the builders started.
+**Last updated:** 2026-11-02, after answers 41 to 62 (brief 42 main 9b841f75).
 
 ## Places (d2's only)
 
@@ -59,6 +59,19 @@ core sha); the others had not reported yet.
 - b4: the crowd and DJ fields for s3's venue data (7 DJs, the headliner moving round the deck; 60/90/120 dancers).
   b4's Play run passed (the per-venue beat consumers work); it is surveying ClubLife's venue data. b3 and b4 agree in
   principle on one crowd-level attribute per venue (auto/off/low/night/full, unset = auto); b3 confirms the names.
+
+## Since the builders started
+
+- All five have reported. s3 and s5 have implementers running against s1's announced ctx API and a stub; s1's core
+  (seoul_plan.py, the shared rows schema and writer) is still with its implementers; s2 and s4 start implementers on
+  their unambiguous parts.
+- Answers 41 to 62 (the main director's 49 and 50 among them) and d2's settlements are in brief 42.
+- Settled with the main director's builders: b1's venues.md v1.2 (heads-only manifest, Plan and Room fields, dormant
+  entry); b3 adds hanmadang's dormant Kit.ShowVenues entry on b3-42-reg, which s3 extends; b3 writes the sound zone
+  row and binds the three tower banks and six lifts below; b4's Spots shape; s3 writes studio/club/SeoulLookData.luau
+  for b4's review. All of it lands with brief 41's set, after the user's look round.
+- Out to the main director (s4's asks): CityLights over Workspace.DalbitSeoul.Towers; DalbitSeoul in Kit.Seats.Roots;
+  SkyBar keys in Kit.Food.Menu.Places. Owed through d2: s5's per-lift fields and s4's per-tower door counts for b3.
 
 ## Next
 
