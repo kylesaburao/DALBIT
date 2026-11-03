@@ -13,21 +13,23 @@ API:
 - rect(cx, cy, w, h, yaw_deg) -> list[Point]: a w by h rectangle centred on (cx, cy), its w side turned yaw_deg
   CCW from +x, CCW.
 - strip_fill(outer, inner=None, holes=()) -> list[Trapezoid]: the region inside the convex polygon `outer`, outside
-  the optional convex polygon `inner` and outside each convex polygon in `holes`, cut into horizontal strips at
-  every vertex y of every polygon (ys within LENGTH_EPS merged). In a strip each polygon side is one straight edge,
-  so each span between consecutive boundaries is a trapezoid (y0, y1, xl0, xr0, xl1, xr1): the span is xl0..xr0 at
-  y0 and xl1..xr1 at y1, either side possibly slanted. Strips under LENGTH_EPS high and spans under LENGTH_EPS wide
-  at both ends are dropped. A span whose sides lean the same way by more than its narrow width is cut into the
-  fewest equal-height bands that each have a common span, so every returned trapezoid satisfies
-  max(xl0, xl1) <= min(xr0, xr1) within LENGTH_EPS. Raises ValueError when a polygon is not convex, the inner
-  polygon leaves the outer one, a hole leaves the outer polygon or overlaps the inner one, two holes overlap
-  (touching is allowed), or a leaning span narrows to a point (no box and right-triangle tiling exists).
-- trapezoid_pieces(trap) -> list[Piece]: one box over the common span max(xl0, xl1)..min(xr0, xr1) (omitted when
-  it has no width) plus a right triangle on each slanted side; a side within LENGTH_EPS of vertical gives none.
-  The pieces tile the trapezoid exactly. Raises ValueError on a trapezoid with no common span.
-  A box is {"kind": KIND_BOX, "x0", "y0", "x1", "y1"}; a triangle is {"kind": KIND_TRI, "points": (corner,
-  horizontal_end, vertical_end)}: the right-angle corner, the far end of its horizontal leg (along x), the far end
-  of its vertical leg (along y).
+  the optional convex polygon `inner` (inside `outer`) and outside every convex polygon in `holes`, cut into
+  horizontal strips at every vertex y of every polygon and every y where a hole's edge crosses another polygon's
+  edge. Holes may cross the outer or inner boundary, lie partly or wholly outside the region and overlap each
+  other: each strip's spans are the outer span less the union of the inner and hole spans. In a strip no two
+  boundaries cross and each is one straight edge, so each span is a trapezoid (y0, y1, xl0, xr0, xl1, xr1): the
+  span is xl0..xr0 at y0 and xl1..xr1 at y1, either side possibly slanted. Strips under LENGTH_EPS high are dropped
+  (a gap that thin, nothing more), as are spans under LENGTH_EPS wide at both ends. Raises ValueError when a
+  polygon is not convex or the inner polygon leaves the outer one.
+- trapezoid_pieces(trap) -> list[Piece]: right triangles and boxes that tile the trapezoid exactly. With a common
+  span (max(xl0, xl1) <= min(xr0, xr1) within LENGTH_EPS): one box over it (omitted when it has no width) plus a
+  right triangle with legs along x and y on each slanted side (a side within LENGTH_EPS of vertical gives none).
+  Without one (both sides lean the same way past the narrow width, as at a hole edge crossing a ring edge): the
+  trapezoid split along its shorter diagonal, each triangle cut at the altitude onto its longest side into two
+  oblique right triangles (2 to 4 in all).
+  A box is {"kind": KIND_BOX, "x0", "y0", "x1", "y1"}; a triangle is {"kind": KIND_TRI, "points": (corner, end_a,
+  end_b)}: the right-angle corner and the far ends of its two legs. Legs along x and y give end_a on the
+  horizontal leg and end_b on the vertical one.
 - piece_polygon(piece) -> list[Point]: a piece's corners, CCW. pieces_area(pieces) -> float: their total area.
 - ring_trapezoids(cx, cy, r_in, r_out, n, phase_deg, a0_deg=None, a1_deg=None) -> list[RingSegment]: the band
   between the n-gons regular_polygon(cx, cy, r_in, n, phase_deg) and regular_polygon(cx, cy, r_out, n, phase_deg),
@@ -170,11 +172,6 @@ def clip_convex(subject: Sequence[Point], clip: Sequence[Point]) -> list[Point]:
     return result
 
 
-def _overlap_area(a: Sequence[Point], b: Sequence[Point]) -> float:
-    common = clip_convex(a, b)
-    return polygon_area(common) if len(common) >= MIN_POLYGON_SIDES else 0.0
-
-
 # --- validation ---
 
 def _check_inside_outer(outer: list[Point], poly: list[Point], name: str) -> None:
@@ -183,23 +180,40 @@ def _check_inside_outer(outer: list[Point], poly: list[Point], name: str) -> Non
             raise ValueError("seoul_stadium_geom: the %s polygon leaves the outer polygon at %r" % (name, v))
 
 
-def _check_holes(outer: list[Point], inner: Optional[list[Point]], holes: list[list[Point]]) -> None:
-    for i, h in enumerate(holes):
-        _check_inside_outer(outer, h, "hole %d" % i)
-        if inner is not None and _overlap_area(h, inner) > AREA_EPS:
-            raise ValueError("seoul_stadium_geom: hole %d overlaps the inner polygon" % i)
-        for j in range(i + 1, len(holes)):
-            if _overlap_area(h, holes[j]) > AREA_EPS:
-                raise ValueError("seoul_stadium_geom: holes %d and %d overlap" % (i, j))
-
-
 # --- strip fill ---
 
-def _merged_ys(values: list[float]) -> list[float]:
+def _edges(poly: list[Point]) -> list[Bound]:
+    return [(p, poly[(i + 1) % len(poly)]) for i, p in enumerate(poly)]
+
+
+def _crossing_y(e: Bound, f: Bound) -> Optional[float]:
+    """The y where segments e and f cross, or None when they are parallel or apart."""
+    (p, q), (r, t) = e, f
+    d = (q[0] - p[0]) * (t[1] - r[1]) - (q[1] - p[1]) * (t[0] - r[0])
+    if d == 0:
+        return None
+    s = ((r[0] - p[0]) * (t[1] - r[1]) - (r[1] - p[1]) * (t[0] - r[0])) / d
+    u = ((r[0] - p[0]) * (q[1] - p[1]) - (r[1] - p[1]) * (q[0] - p[0])) / d
+    if 0 <= s <= 1 and 0 <= u <= 1:
+        return p[1] + s * (q[1] - p[1])
+    return None
+
+
+def _boxes_apart(e: Bound, f: Bound) -> bool:
+    return (max(e[0][0], e[1][0]) < min(f[0][0], f[1][0]) or max(f[0][0], f[1][0]) < min(e[0][0], e[1][0])
+            or max(e[0][1], e[1][1]) < min(f[0][1], f[1][1]) or max(f[0][1], f[1][1]) < min(e[0][1], e[1][1]))
+
+
+def _crossing_ys(others: list[list[Point]], holes: list[list[Point]]) -> list[float]:
+    """Every y where a hole's edge crosses an edge of another polygon (the outer, the inner or another hole)."""
     ys: list[float] = []
-    for y in sorted(values):
-        if len(ys) == 0 or y - ys[-1] > LENGTH_EPS:
-            ys.append(y)
+    for i, h in enumerate(holes):
+        for poly in others + holes[i + 1:]:
+            for e in _edges(h):
+                for f in _edges(poly):
+                    y = None if _boxes_apart(e, f) else _crossing_y(e, f)
+                    if y is not None:
+                        ys.append(y)
     return ys
 
 
@@ -223,42 +237,49 @@ def _side_edges(poly: list[Point], y: float) -> Optional[tuple[Bound, Bound]]:
     return crossings[0][1], crossings[-1][1]
 
 
+def _cut_union(cutters: list[list[Point]], ym: float) -> list[tuple[Bound, Bound]]:
+    """The union of the cutters' spans at ym, as disjoint spans left to right."""
+    cuts = [s for s in (_side_edges(c, ym) for c in cutters) if s is not None]
+    cuts.sort(key=lambda s: _x_at(s[0], ym))
+    merged: list[tuple[Bound, Bound]] = []
+    for left, right in cuts:
+        if len(merged) > 0 and _x_at(left, ym) <= _x_at(merged[-1][1], ym):
+            if _x_at(right, ym) > _x_at(merged[-1][1], ym):
+                merged[-1] = (merged[-1][0], right)
+        else:
+            merged.append((left, right))
+    return merged
+
+
 def _strip_spans(outer: list[Point], cutters: list[list[Point]], ym: float) -> list[tuple[Bound, Bound]]:
-    """The spans at ym: the outer polygon's span less each cutter's (the inner polygon and the holes), left to
-    right."""
+    """The spans at ym: the outer polygon's span less the union of the cutters' (the inner polygon and the holes),
+    left to right."""
     sides = _side_edges(outer, ym)
     if sides is None:
         return []
-    cuts = [s for s in (_side_edges(c, ym) for c in cutters) if s is not None]
-    cuts.sort(key=lambda s: _x_at(s[0], ym))
     spans: list[tuple[Bound, Bound]] = []
-    left = sides[0]
-    for cut_left, cut_right in cuts:
-        spans.append((left, cut_left))
+    left, end = sides
+    for cut_left, cut_right in _cut_union(cutters, ym):
+        if _x_at(cut_right, ym) <= _x_at(left, ym):
+            continue
+        if _x_at(cut_left, ym) >= _x_at(end, ym):
+            break
+        if _x_at(cut_left, ym) > _x_at(left, ym):
+            spans.append((left, cut_left))
         left = cut_right
-    spans.append((left, sides[1]))
+    if _x_at(left, ym) < _x_at(end, ym):
+        spans.append((left, end))
     return spans
 
 
-def _bands(ya: float, yb: float, left: Bound, right: Bound) -> list[Trapezoid]:
-    """The span as trapezoids: one, or the fewest equal-height bands that each have a common span."""
-    xl0, xl1, xr0, xr1 = _x_at(left, ya), _x_at(left, yb), _x_at(right, ya), _x_at(right, yb)
+def _span_trapezoid(ya: float, yb: float, left: Bound, right: Bound) -> list[Trapezoid]:
+    """The span between two strip boundaries as a trapezoid, or none when it has no width."""
+    xl0, xr0, xl1, xr1 = _x_at(left, ya), _x_at(right, ya), _x_at(left, yb), _x_at(right, yb)
     if xr0 - xl0 < -LENGTH_EPS or xr1 - xl1 < -LENGTH_EPS:
         raise ValueError("seoul_stadium_geom: boundaries cross in the strip y %r..%r" % (ya, yb))
     if xr0 - xl0 < LENGTH_EPS and xr1 - xl1 < LENGTH_EPS:
         return []
-    if max(xl0, xl1) <= min(xr0, xr1) + LENGTH_EPS:
-        return [(ya, yb, xl0, xr0, xl1, xr1)]
-    narrow = min(xr0 - xl0, xr1 - xl1)
-    if narrow < LENGTH_EPS:
-        raise ValueError("seoul_stadium_geom: a leaning span in the strip y %r..%r narrows to a point; it has no box"
-                         " and right-triangle tiling" % (ya, yb))
-    count = math.ceil(max(abs(xl1 - xl0), abs(xr1 - xr0)) / narrow)
-    out: list[Trapezoid] = []
-    for i in range(count):
-        y0, y1 = ya + (yb - ya) * i / count, ya + (yb - ya) * (i + 1) / count
-        out.append((y0, y1, _x_at(left, y0), _x_at(right, y0), _x_at(left, y1), _x_at(right, y1)))
-    return out
+    return [(ya, yb, xl0, xr0, xl1, xr1)]
 
 
 def strip_fill(outer: Sequence[Point], inner: Optional[Sequence[Point]] = None,
@@ -268,13 +289,17 @@ def strip_fill(outer: Sequence[Point], inner: Optional[Sequence[Point]] = None,
     if in_poly is not None:
         _check_inside_outer(out_poly, in_poly, "inner")
     hole_polys = [_convex_ccw(h, "hole %d" % i) for i, h in enumerate(holes)]
-    _check_holes(out_poly, in_poly, hole_polys)
-    cutters = ([in_poly] if in_poly is not None else []) + hole_polys
-    ys = _merged_ys([p[1] for poly in [out_poly] + cutters for p in poly])
+    rings = [out_poly] + ([in_poly] if in_poly is not None else [])
+    cutters = rings[1:] + hole_polys
+    values = [p[1] for poly in rings + hole_polys for p in poly] + _crossing_ys(rings, hole_polys)
+    low, high = min(p[1] for p in out_poly), max(p[1] for p in out_poly)
+    ys = sorted({y for y in values if low <= y <= high})
     traps: list[Trapezoid] = []
     for ya, yb in zip(ys, ys[1:]):
+        if yb - ya < LENGTH_EPS:
+            continue
         for left, right in _strip_spans(out_poly, cutters, (ya + yb) / 2):
-            traps.extend(_bands(ya, yb, left, right))
+            traps.extend(_span_trapezoid(ya, yb, left, right))
     return traps
 
 
@@ -298,12 +323,44 @@ def _side_triangle(y0: float, y1: float, x0: float, x1: float, edge_x: float) ->
     return _tri((x0, y1), (x1, y1), (x0, y0))
 
 
+def _right_split(a: Point, b: Point, c: Point) -> list[Piece]:
+    """A triangle as right triangles: itself when it has a right angle, else the two halves either side of the
+    altitude onto its longest side (whose foot lies inside that side)."""
+    sides = sorted(((math.dist(p, q), p, q, r) for p, q, r in ((a, b, c), (b, c, a), (c, a, b))),
+                   key=lambda t: t[0])
+    _, p, q, r = sides[-1]
+    t = ((r[0] - p[0]) * (q[0] - p[0]) + (r[1] - p[1]) * (q[1] - p[1])) / (sides[-1][0] ** 2)
+    foot = (p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1]))
+    if math.dist(foot, r) < LENGTH_EPS:
+        return [_tri(r, p, q)]
+    out: list[Piece] = []
+    for end in (p, q):
+        if math.dist(foot, end) >= LENGTH_EPS:
+            out.append(_tri(foot, end, r))
+    return out
+
+
+def _oblique_pieces(trap: Trapezoid) -> list[Piece]:
+    """A trapezoid with no common span as oblique right triangles: split along its shorter diagonal (a side of no
+    width gives one triangle), each triangle split by _right_split."""
+    y0, y1, xl0, xr0, xl1, xr1 = trap
+    bl, br, tr, tl = (xl0, y0), (xr0, y0), (xr1, y1), (xl1, y1)
+    if math.dist(bl, tr) <= math.dist(br, tl):
+        halves = ((bl, br, tr), (bl, tr, tl))
+    else:
+        halves = ((bl, br, tl), (br, tr, tl))
+    pieces: list[Piece] = []
+    for tri in halves:
+        if polygon_area(tri) >= AREA_EPS:
+            pieces.extend(_right_split(*tri))
+    return pieces
+
+
 def trapezoid_pieces(trap: Trapezoid) -> list[Piece]:
     y0, y1, xl0, xr0, xl1, xr1 = trap
     a, b = max(xl0, xl1), min(xr0, xr1)
     if b < a - LENGTH_EPS:
-        raise ValueError("seoul_stadium_geom: trapezoid %r has no common span (strip_fill cuts such spans into"
-                         " bands)" % (trap,))
+        return _oblique_pieces(trap)
     pieces: list[Piece] = []
     if b - a >= LENGTH_EPS:
         pieces.append(_box(a, y0, b, y1))
