@@ -10,8 +10,8 @@
 --     the section's ShowVenue) with kit.VenueNames' names. With show lines but no ShowVenue or no kit.VenueNames it
 --     warns once and the lines build unmarked (their show data still set).
 --   SeoulTowers.read(section) -> Section: the section table checked and typed: its encoded row lists and Strings
---     (docs/detail-notes/seoul/rows.md "Encoding"; each row list a list of number lists), the Facade with each
---     tower's Meta group (its Models row's SemanticGroup attribute, from ModelAttrs), and the frame's show lines
+--     (docs/detail-notes/seoul/rows.md "Encoding"; each row list a list of number lists), the Facade (its detail's
+--     group, limits and counts checked), and the frame's show lines
 --     (ShowLines, {part, run, sample} records) and venue id (ShowVenue). It errors, naming SeoulTowers and the field,
 --     on a value of the wrong type.
 --   SeoulTowers.merge(section, rows) -> Tables: a new encoded set (the plan's tables are never written): the
@@ -108,21 +108,6 @@ local function readRows(raw: { [unknown]: unknown }): ({ [string]: { Row } }, { 
 	return lists, table.clone(strings :: { string })
 end
 
--- a model's string attribute from ModelAttrs, or nil
-local function modelAttr(lists: { [string]: { Row } }, strings: { string }, model: number, name: string): string?
-	local attrs = lists[KEY.ModelAttrs]
-	if attrs == nil then
-		return nil
-	end
-	local C = COL.ModelAttrs
-	for _, r in attrs do
-		if r[C.model] == model and strings[r[C.name]] == name and r[C.kind] == R.AttrKind.String then
-			return strings[r[C.value]]
-		end
-	end
-	return nil
-end
-
 local function checkTower(t: RawTower, what: string)
 	for _, v in { t.sides, t.floorStep, t.lobbyTop, t.top, t.seed, t.model } do
 		if not isNumber(v) then
@@ -140,23 +125,35 @@ local function checkTower(t: RawTower, what: string)
 	end
 end
 
-local function readFacade(raw: { [unknown]: unknown }, lists: { [string]: { Row } }, strings: { string }): Facade
+-- the detail's values the code reads besides the finishes and sizes: the Meta group and the geometry's limits
+local function checkDetail(d: Detail)
+	if type(d.group) ~= "string" then
+		fail(NAMES.Facade .. ".detail.group", "is not a string")
+	end
+	for _, v in { d.minLeg, d.unitEps, d.bayTie, d.chunkCap, d.people } do
+		if not isNumber(v) then
+			fail(NAMES.Facade .. ".detail", "has a limit or count that isn't a number")
+		end
+	end
+	if d.minLeg <= 0 or d.unitEps <= 0 or d.bayTie <= 0 then
+		warn(
+			`SeoulTowers: SeoulPlan.Towers {NAMES.Facade}.detail has a limit at 0 (minLeg {d.minLeg}, unitEps `
+				.. `{d.unitEps}, bayTie {d.bayTie}): degenerate parts and the people's bays may differ from the rule's`
+		)
+	end
+end
+
+local function readFacade(raw: { [unknown]: unknown }): Facade
 	local f = asTable(raw[NAMES.Facade], NAMES.Facade)
-	asTable(f.detail, NAMES.Facade .. ".detail")
+	local detail = asTable(f.detail, NAMES.Facade .. ".detail") :: Detail
+	checkDetail(detail)
 	local towers: { FacadeTower } = {}
 	for i, t in asTable(f.towers, NAMES.Facade .. ".towers") do
 		local tower = asTable(t, `{NAMES.Facade}.towers[{i}]`) :: RawTower
 		checkTower(tower, `{NAMES.Facade}.towers[{i}]`)
-		local group = modelAttr(lists, strings, tower.model, SeoulNames.Attr.SemanticGroup)
-		if group == nil then
-			fail(`{NAMES.Facade}.towers[{i}]`, `names model {tower.model}, which has no SemanticGroup attribute`)
-		else
-			local full = table.clone(tower) :: FacadeTower
-			full.group = group
-			table.insert(towers, full)
-		end
+		table.insert(towers, tower)
 	end
-	return { detail = f.detail :: Detail, towers = towers }
+	return { detail = detail, towers = towers }
 end
 
 function SeoulTowers.read(section: unknown): Section
@@ -168,7 +165,7 @@ function SeoulTowers.read(section: unknown): Section
 		fail(NAMES.ShowVenue, "is not a string")
 	end
 	return {
-		facade = readFacade(raw, lists, strings),
+		facade = readFacade(raw),
 		lists = lists,
 		strings = strings,
 		showLines = if lines ~= nil then asTable(lines, NAMES.ShowLines) :: { ShowLine } else nil,

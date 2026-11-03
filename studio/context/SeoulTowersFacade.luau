@@ -1,11 +1,12 @@
 --!strict
--- Seoul 2100's towers: the facade's pure derivation (brief 42, s4), for SeoulTowersFacade. No Roblox API; values passed in.
+-- Seoul 2100's towers: the facade's pure derivation (brief 42, s4), for SeoulTowers. No Roblox API; values passed in.
 --   SeoulTowersFacade.facadeRows(facade) -> FacadeRows: the facade's parts as decoded records, in chunk models under
 --     each tower's model (<key>_Shaft_<n>: glass, facet edges and slab edges; <key>_Detail_<n>: mullions, spandrels,
---     lit panels and people; at most detail.chunkCap parts each). A part whose geometry is degenerate is left out,
---     counted in `skipped` and warned once per tower.
+--     lit panels and people; at most detail.chunkCap parts each), their Meta group detail.group. A part whose
+--     geometry is degenerate is left out, counted in `skipped` and warned once per tower.
 --   SeoulTowersFacade.mix(seed, n, detail) -> number: the facade's integer hash (seoul_towers.py's mix).
---   SeoulTowersFacade.Geometry: triangle, member, angles, axes, ported from seoul_towers_rows.py (the same rows).
+--   SeoulTowersFacade.Geometry: triangle, member, angles, axes, ported from seoul_towers_rows.py (the same rows); the
+--     limits (minLeg, unitEps) are passed in, as Detail carries them.
 --   SeoulTowersFacade.Names: the chunk families (Shaft, Detail) and the parts' Meta components (Component).
 -- THE FACADE follows seoul_towers.py's "THE FACADE RULE" (the contract; FacadeCount is its count), every value from
 -- Facade.detail. Depths are insets from the loft's outline (positive inward), each line a mitred offset of the loft's
@@ -16,10 +17,12 @@
 --   slab edges (2 edge tall) from set into the glass out to slabOut past the outline; spandrels (spandrel tall, their
 --     top set into the slab edge) from set into the glass out spandrelOut;
 --   lit panels and people stand on the glass's outer face, as the context's (Context.luau floorLine: the tower glass
---     is opaque): a panel litT out (set into the glass), its people in front of it out to personD (set into it). Both
---     are upright boxes in the facet's plane (local Y up the facet), so a part's bottom is Position.Y - Size.Y / 2 as
---     CityLights reads it, and a panel and its people share it.
--- Types: Facade, Detail, RawTower, FacadeTower, Ring, Band, Geo, PartRec, ModelRec, MetaRec, NameRec, FacadeRows.
+--     is opaque): a panel litT out (set into the glass), its ends clear of the facet edges (the rule's "Panel ends"),
+--     its people in front of it out to personD (set into it), each in a bay between mullions (the rule's "People").
+--     Both are upright boxes in the facet's plane (local Y up the facet), so a part's bottom is Position.Y - Size.Y
+--     / 2 as CityLights reads it, and a panel and its people share it.
+-- Types: Facade, Detail, Limits, RawTower, FacadeTower, Ring, Band, Geo, PartRec, ModelRec, MetaRec, NameRec,
+-- FacadeRows.
 -- Test: python3 studio/context/tests/seoul_towers_build.py (seoul_towers_build.luau).
 -- ModuleScript at ServerStorage.DalbitContext.SeoulTowersFacade. Mirror of studio/context/SeoulTowersFacade.luau in the
 -- project folder.
@@ -42,11 +45,6 @@ local NAMES = table.freeze({
 		Person = "person",
 	}),
 })
-
--- seoul_towers_rows.py's limits (Python's, mirrored: Luau can't read them): a vector shorter than UNIT_EPS has no
--- direction; a wedge side under MIN_LEG is degenerate
-local UNIT_EPS = 1e-9
-local MIN_LEG = 1e-2
 
 -- ---------------------------------------------------------------------------------------------------- types
 export type Ring = { z: number, v: { number } }
@@ -85,8 +83,15 @@ export type Detail = {
 	keyStep: number,
 	reservedNames: { string },
 	chunkCap: number,
+	group: string,
+	minLeg: number,
+	unitEps: number,
+	bayTie: number,
 }
--- a tower as the Facade table holds it, and with its Meta group
+-- the geometry's limits (Detail's: seoul_towers_rows' MIN_LEG and UNIT_EPS): a vector shorter than unitEps has no
+-- direction; a wedge side under minLeg is degenerate
+export type Limits = { minLeg: number, unitEps: number }
+-- a tower as the Facade table holds it
 export type RawTower = {
 	key: string,
 	sourceId: string,
@@ -99,7 +104,7 @@ export type RawTower = {
 	model: number,
 	clearBands: { Band },
 }
-export type FacadeTower = RawTower & { group: string }
+export type FacadeTower = RawTower
 export type Facade = { detail: Detail, towers: { FacadeTower } }
 -- a part's centre (plan studs, z above the street), size in its own axes and angles (rows.md's transform)
 export type Geo = {
@@ -161,9 +166,9 @@ local function len(a: P3): number
 	return math.sqrt(dot(a, a))
 end
 
-local function unit(a: P3): P3?
+local function unit(a: P3, lim: Limits): P3?
 	local n = len(a)
-	if n < UNIT_EPS then
+	if n < lim.unitEps then
 		return nil
 	end
 	return scale(a, 1 / n)
@@ -195,12 +200,12 @@ local function axes(yaw: number, pitch: number, roll: number): (P3, P3, P3)
 end
 
 -- the angles putting local X along xAxis and local Y along yAxis (made square to xAxis first); nil when degenerate
-local function angles(xAxis: P3, yAxis: P3): Angles?
-	local x = unit(xAxis)
+local function angles(xAxis: P3, yAxis: P3, lim: Limits): Angles?
+	local x = unit(xAxis, lim)
 	if x == nil then
 		return nil
 	end
-	local y = unit(sub(yAxis, scale(x, dot(yAxis, x))))
+	local y = unit(sub(yAxis, scale(x, dot(yAxis, x))), lim)
 	if y == nil then
 		return nil
 	end
@@ -216,13 +221,13 @@ end
 
 -- A box on the line p0-p1 (centred on it): sx its length, sy = w across, sz = d deep, its depth axis (local Y) along
 -- hint taken square to the line; nil when the line or the hint is degenerate.
-local function member(p0: P3, p1: P3, w: number, d: number, hint: P3): Geo?
+local function member(p0: P3, p1: P3, w: number, d: number, hint: P3, lim: Limits): Geo?
 	local along = sub(p1, p0)
-	local x = unit(along)
-	if x == nil or len(sub(hint, scale(x, dot(hint, x)))) < UNIT_EPS then
+	local x = unit(along, lim)
+	if x == nil or len(sub(hint, scale(x, dot(hint, x)))) < lim.unitEps then
 		return nil
 	end
-	local a = angles(x, hint)
+	local a = angles(x, hint, lim)
 	if a == nil then
 		return nil
 	end
@@ -231,8 +236,8 @@ end
 
 -- The triangle abc as two wedges, split at the foot of the altitude onto its longest side (seoul_towers_rows
 -- .triangle). With inside, the slab lies on that side of the triangle's plane with its other face on the plane, else
--- centred on it. nil when a half would have a side under MIN_LEG.
-local function triangle(a: P3, b: P3, c: P3, thickness: number, inside: P3?): { Geo }?
+-- centred on it. nil when a half would have a side under lim.minLeg.
+local function triangle(a: P3, b: P3, c: P3, thickness: number, inside: P3?, lim: Limits): { Geo }?
 	local pts = { a, b, c }
 	local best, longest = 1, -1
 	for i = 1, 3 do
@@ -242,18 +247,18 @@ local function triangle(a: P3, b: P3, c: P3, thickness: number, inside: P3?): { 
 		end
 	end
 	local apex, p, q = pts[best], pts[best % 3 + 1], pts[(best + 1) % 3 + 1]
-	local base = unit(sub(q, p))
+	local base = unit(sub(q, p), lim)
 	if base == nil then
 		return nil
 	end
 	local foot = add(p, scale(base, dot(sub(apex, p), base)))
 	local up = sub(apex, foot)
 	local h = len(up)
-	if h < MIN_LEG then
+	if h < lim.minLeg then
 		return nil
 	end
 	up = scale(up, 1 / h)
-	local normal = unit(cross(base, up))
+	local normal = unit(cross(base, up), lim)
 	if normal == nil then
 		return nil
 	end
@@ -266,13 +271,13 @@ local function triangle(a: P3, b: P3, c: P3, thickness: number, inside: P3?): { 
 	for _, finish in { p, q } do
 		local toFoot = sub(foot, finish)
 		local dz = len(toFoot)
-		if dz < MIN_LEG then
+		if dz < lim.minLeg then
 			return nil
 		end
 		local z = scale(toFoot, 1 / dz)
 		-- the right angle at the foot: local Y up the altitude, local Z from the base's end to the foot, X = Y x Z
 		local centre = add(add(add(foot, scale(up, h / 2)), scale(z, -dz / 2)), shift)
-		local ang = angles(cross(up, z), up)
+		local ang = angles(cross(up, z), up, lim)
 		if ang == nil then
 			return nil
 		end
@@ -351,19 +356,46 @@ local function centroid(poly: Poly): P3
 	return scale(s, 1 / #poly)
 end
 
--- An upright box in facet k's plane between two lines of the same inset: its bottom centre at fraction frac of the
--- facet on lo (at zb), local X along the facet, local Y up the facet towards hi, sz reaching height zEnd, sx = width,
--- sy = depth (local Z, the facet's normal). nil when degenerate.
-local function facetBox(lo: Poly, hi: Poly, k: number, frac: number, zEnd: number, width: number, depth: number): Geo?
+-- Facet k's frame between two lines of the same inset, at fraction frac of the facet: its bottom point on lo, the
+-- angles putting local X along the facet and local Y up the facet towards hi (local Z its normal), and that local Y.
+-- nil when degenerate.
+type FacetFrame = { b: P3, a: Angles, y: P3 }
+
+local function facetFrame(lo: Poly, hi: Poly, k: number, frac: number, lim: Limits): FacetFrame?
 	local k1 = k % #lo + 1
 	local b, t = lerp(lo[k], lo[k1], frac), lerp(hi[k], hi[k1], frac)
-	local a = angles(sub(lo[k1], lo[k]), sub(t, b))
+	local a = angles(sub(lo[k1], lo[k]), sub(t, b), lim)
 	if a == nil then
 		return nil
 	end
 	local _, yAxis = axes(a.yaw, a.pitch, a.roll)
-	local h = (zEnd - b.z) / yAxis.z
-	return geo(add(b, scale(yAxis, h / 2)), width, depth, h, a)
+	return { b = b, a = a, y = yAxis }
+end
+
+-- an upright box on a facet frame: its bottom centre the frame's point, sz = h up the facet, sx = width, sy = depth
+local function frameBox(fr: FacetFrame?, h: number, width: number, depth: number): Geo?
+	if fr == nil then
+		return nil
+	end
+	return geo(add(fr.b, scale(fr.y, h / 2)), width, depth, h, fr.a)
+end
+
+-- an upright box on facet k from its bottom on lo up to height zEnd (sz the length up the facet that rises so far)
+local function facetBox(
+	lo: Poly,
+	hi: Poly,
+	k: number,
+	frac: number,
+	zEnd: number,
+	width: number,
+	depth: number,
+	lim: Limits
+): Geo?
+	local fr = facetFrame(lo, hi, k, frac, lim)
+	if fr == nil then
+		return nil
+	end
+	return frameBox(fr, (zEnd - fr.b.z) / fr.y.z, width, depth)
 end
 
 -- ---------------------------------------------------------------------------------------------------- the rule
@@ -439,6 +471,11 @@ local function floorLines(f: RawTower): { number }
 		z = f.lobbyTop + j * f.floorStep
 	end
 	return out
+end
+
+-- the rule's mullions on a facet chord w long
+local function mullionCount(w: number, d: Detail): number
+	return math.max(0, math.floor(w / d.mullionPitch + 0.5) - 1)
 end
 
 local function isLit(f: RawTower, d: Detail, j: number, z: number): boolean
@@ -519,7 +556,10 @@ local function metaFor(ctx: Ctx, component: string): number
 		return m
 	end
 	local f = ctx.f
-	table.insert(ctx.out.metas, { sourceId = f.sourceId, group = f.group, component = component, placement = f.key })
+	table.insert(
+		ctx.out.metas,
+		{ sourceId = f.sourceId, group = ctx.d.group, component = component, placement = f.key }
+	)
 	ctx.metas[component] = #ctx.out.metas
 	return #ctx.out.metas
 end
@@ -550,7 +590,7 @@ local function putNamed(ctx: Ctx, kind: Kind, g: Geo?, finish: string, name: str
 end
 
 local function glassTriangle(ctx: Ctx, a: P3, b: P3, c: P3, inside: P3, finish: string)
-	local halves = triangle(a, b, c, ctx.d.glassT, inside)
+	local halves = triangle(a, b, c, ctx.d.glassT, inside, ctx.d)
 	if halves == nil then
 		ctx.skipped += 2
 		return
@@ -584,7 +624,7 @@ local function addMembers(ctx: Ctx, z0: number, zHi: number)
 	local edgeIn = d.set + d.finD / 2
 	local lo, hi = inset(loRaw, edgeIn, loNs), inset(hiRaw, edgeIn, hiNs)
 	for k = 1, f.sides do
-		put(ctx, KIND.Edge, member(lo[k], hi[k], d.finW, d.finD, sub(loRaw[k], lo[k])), d.edgeFinish)
+		put(ctx, KIND.Edge, member(lo[k], hi[k], d.finW, d.finD, sub(loRaw[k], lo[k]), d), d.edgeFinish)
 	end
 	local mullionIn = d.glassIn + d.set - d.fin2D / 2
 	local mlo, mhi = inset(loRaw, mullionIn, loNs), inset(hiRaw, mullionIn, hiNs)
@@ -592,10 +632,10 @@ local function addMembers(ctx: Ctx, z0: number, zHi: number)
 		local k1 = k % f.sides + 1
 		local dx, dy = loRaw[k1].x - loRaw[k].x, loRaw[k1].y - loRaw[k].y
 		local w = math.sqrt(dx * dx + dy * dy)
-		local m = math.max(0, math.floor(w / d.mullionPitch + 0.5) - 1)
+		local m = mullionCount(w, d)
 		for q = 1, m do
 			local t = q / (m + 1)
-			local g = member(lerp(mlo[k], mlo[k1], t), lerp(mhi[k], mhi[k1], t), d.fin2W, d.fin2D, loNs[k])
+			local g = member(lerp(mlo[k], mlo[k1], t), lerp(mhi[k], mhi[k1], t), d.fin2W, d.fin2D, loNs[k], d)
 			put(ctx, KIND.Mullion, g, d.edgeFinish)
 		end
 	end
@@ -609,7 +649,7 @@ local function addFloorEdges(ctx: Ctx, z: number)
 	local lo, hi = line(f, z - d.edge, slabIn), line(f, z + d.edge, slabIn)
 	local outer = line(f, z, -d.slabOut)
 	for k = 1, f.sides do
-		put(ctx, KIND.SlabEdge, facetBox(lo, hi, k, 0.5, z + d.edge, chord(outer, k), slabDepth), d.slabFinish)
+		put(ctx, KIND.SlabEdge, facetBox(lo, hi, k, 0.5, z + d.edge, chord(outer, k), slabDepth, d), d.slabFinish)
 	end
 	if inBand(z, f.clearBands) then
 		return
@@ -619,29 +659,161 @@ local function addFloorEdges(ctx: Ctx, z: number)
 	local slo, shi = line(f, zb, spandrelIn), line(f, zt, spandrelIn)
 	local face = line(f, z, d.glassIn - d.spandrelOut)
 	for k = 1, f.sides do
-		local g = facetBox(slo, shi, k, 0.5, zt, chord(face, k), d.set + d.spandrelOut)
+		local g = facetBox(slo, shi, k, 0.5, zt, chord(face, k), d.set + d.spandrelOut, d)
 		put(ctx, KIND.Spandrel, g, d.spandrelFinish)
 	end
+end
+
+-- the lit floor's line insets from the outline (the rule's "Panel ends" and "People"): the panel's and the people's
+-- centre lines, and the margin a person keeps from a member's centre line
+type Insets = { panel: number, person: number, margin: number }
+
+local function insets(d: Detail): Insets
+	local person = d.glassIn + (d.set - d.litT - d.personD) / 2
+	local mullion = d.glassIn + d.set - d.fin2D / 2
+	return {
+		panel = d.glassIn + (d.set - d.litT) / 2,
+		person = person,
+		margin = math.max(d.finW, d.fin2W) / 2 + d.set + math.abs(person - mullion),
+	}
+end
+
+-- a panel's margin at corner v of its line: the facets' normals ns[v - 1] and ns[v] meet at v
+local function cornerMargin(ns: { P3 }, v: number, d: Detail): number
+	local c = dot(ns[(v - 2) % #ns + 1], ns[v])
+	local cosH, tanH = math.sqrt((1 + c) / 2), math.sqrt((1 - c) / (1 + c))
+	return d.finW / cosH + (d.set + d.litT) / 2 * tanH + d.set
+end
+
+-- facet k's lit panel on its lines at zb (lo) and zt (hi): its centre fraction and width
+local function panelSpan(lo: Poly, loNs: { P3 }, hi: Poly, hiNs: { P3 }, k: number, d: Detail): (number, number)
+	local k1 = k % #lo + 1
+	local cl, ch = chord(lo, k), chord(hi, k)
+	local a = math.max(cornerMargin(loNs, k, d) / cl, cornerMargin(hiNs, k, d) / ch)
+	local b = math.min(1 - cornerMargin(loNs, k1, d) / cl, 1 - cornerMargin(hiNs, k1, d) / ch)
+	return (a + b) / 2, (b - a) * math.min(cl, ch)
+end
+
+-- facet k's member fractions over the band zb..zt: 0, 1 and each overlapping section's mullion fractions, sorted, once
+local function personGrid(f: RawTower, d: Detail, k: number, zb: number, zt: number): { number }
+	local fr: { number } = { 0, 1 }
+	local k1 = k % f.sides + 1
+	for _, s in sections(f) do
+		if s[1] < zt and s[2] > zb then
+			local low = envelope(f, s[1])
+			local dx, dy = low[k1].x - low[k].x, low[k1].y - low[k].y
+			local m = mullionCount(math.sqrt(dx * dx + dy * dy), d)
+			for q = 1, m do
+				table.insert(fr, q / (m + 1))
+			end
+		end
+	end
+	table.sort(fr)
+	local out: { number } = {}
+	for _, x in fr do
+		if out[#out] ~= x then
+			table.insert(out, x)
+		end
+	end
+	return out
+end
+
+-- each person's bay: the widest bay no one has taken (within bayTie, the one centred nearest (p - 0.5) / people, then
+-- the lower index); when every bay is taken the taking starts over
+local function personBays(bays: { { number } }, people: number, tie: number): { number }
+	local picks: { number } = {}
+	local taken: { [number]: boolean } = {}
+	for p = 1, people do
+		local free: { number } = {}
+		for b = 1, #bays do
+			if taken[b] == nil then
+				table.insert(free, b)
+			end
+		end
+		if #free == 0 then
+			taken = {}
+			for b = 1, #bays do
+				free[b] = b
+			end
+		end
+		local widest = -math.huge
+		for _, b in free do
+			widest = math.max(widest, bays[b][2] - bays[b][1])
+		end
+		local target = (p - 0.5) / people
+		local best, bestD = 0, math.huge
+		for _, b in free do
+			if bays[b][2] - bays[b][1] >= widest - tie then
+				local dd = math.abs((bays[b][1] + bays[b][2]) / 2 - target)
+				if best == 0 or dd < bestD then
+					best, bestD = b, dd
+				end
+			end
+		end
+		table.insert(picks, best)
+		taken[best] = true
+	end
+	return picks
+end
+
+type Slot = { frac: number, w: number, h: number }
+
+-- the people of floor j on facet k: each in its bay (the c people of a bay split it), its hashed width at most its
+-- part of the bay on the people's line (chordLen long at zb) less the margin at each side, its hashed height (the
+-- part's height up the facet)
+local function personSlots(
+	f: RawTower,
+	d: Detail,
+	j: number,
+	k: number,
+	zb: number,
+	zt: number,
+	chordLen: number
+): { Slot }
+	local grid = personGrid(f, d, k, zb, zt)
+	local bays: { { number } } = {}
+	for i = 1, #grid - 1 do
+		bays[i] = { grid[i], grid[i + 1] }
+	end
+	local picks = personBays(bays, d.people, d.bayTie)
+	local margin = insets(d).margin
+	local w0, w1, h0, h1 = d.personW[1], d.personW[2], d.personH[1], d.personH[2]
+	local out: { Slot } = {}
+	for p = 1, d.people do
+		local bay = bays[picks[p]]
+		local c, i = 0, 0
+		for q = 1, d.people do
+			if picks[q] == picks[p] then
+				c += 1
+				if q == p then
+					i = c
+				end
+			end
+		end
+		local room = (bay[2] - bay[1]) * chordLen / c - 2 * margin
+		local n = 2 * ((j * f.sides + (k - 1)) * d.people + (p - 1))
+		local w = math.min(w0 + (w1 - w0) * SeoulTowersFacade.mix(f.seed, n, d) / d.hashMod, room)
+		local h = h0 + (h1 - h0) * SeoulTowersFacade.mix(f.seed, n + 1, d) / d.hashMod
+		table.insert(out, { frac = bay[1] + (bay[2] - bay[1]) * (i - 0.5) / c, w = w, h = h })
+	end
+	return out
 end
 
 -- a lit floor's panel and people per facet (floor j at z)
 local function addLit(ctx: Ctx, j: number, z: number)
 	local f, d = ctx.f, ctx.d
+	local ins = insets(d)
 	local zb, zt = z + d.edge, z + f.floorStep - d.edge - d.spandrel
-	local panelIn = d.glassIn + (d.set - d.litT) / 2
-	local lo, hi = line(f, zb, panelIn), line(f, zt, panelIn)
-	local personIn = d.glassIn + (d.set - d.litT - d.personD) / 2
-	local plo, phi = line(f, zb, personIn), line(f, zt, personIn)
+	local lo, hi = line(f, zb, ins.panel), line(f, zt, ins.panel)
+	local loNs, hiNs = normals(lo), normals(hi)
+	local plo, phi = line(f, zb, ins.person), line(f, zt, ins.person)
 	local personDepth = d.personD - d.litT + d.set
-	local w0, w1, h0, h1 = d.personW[1], d.personW[2], d.personH[1], d.personH[2]
 	for k = 1, f.sides do
-		local width = chord(lo, k) - 2 * (d.finW / 2 + d.set)
-		putNamed(ctx, KIND.Lit, facetBox(lo, hi, k, 0.5, zt, width, d.set + d.litT), d.litFinish, d.panelName)
-		for p = 1, d.people do
-			local n = 2 * ((j * f.sides + (k - 1)) * d.people + (p - 1))
-			local w = w0 + (w1 - w0) * SeoulTowersFacade.mix(f.seed, n, d) / d.hashMod
-			local h = h0 + (h1 - h0) * SeoulTowersFacade.mix(f.seed, n + 1, d) / d.hashMod
-			local g = facetBox(plo, phi, k, p / (d.people + 1), zb + h, w, personDepth)
+		local frac, width = panelSpan(lo, loNs, hi, hiNs, k, d)
+		local panel = facetBox(lo, hi, k, frac, zt, width, d.set + d.litT, d)
+		putNamed(ctx, KIND.Lit, panel, d.litFinish, d.panelName)
+		for _, s in personSlots(f, d, j, k, zb, zt, chord(plo, k)) do
+			local g = frameBox(facetFrame(plo, phi, k, s.frac, d), s.h, s.w, personDepth)
 			putNamed(ctx, KIND.Person, g, d.personFinish, d.personName)
 		end
 	end
