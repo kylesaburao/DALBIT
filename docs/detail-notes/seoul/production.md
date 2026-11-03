@@ -122,6 +122,21 @@ Kit.Sound.PlacedZoneAttribute is set; the roll-off comes from the Placed row (b3
   in radians, rad/s and rad/s^2 (ShowTypes.Limits), one set for every stadium head; `HeadRest = { Pan, Tilt }`.
 - `Spots`: as above.
 
+### Show and ArchDomains (answer 63; b1's venue contract v1.3)
+
+- `Show = { Venue, Rig, Runs }`: the venue id, the show rig's Models index, and `Runs = { { Model, Run } }`, each LED
+  strip run's Models index and its stable run id. SeoulProduction.luau applies VenueNames' Tag.Rig and Attr.Venue to the
+  rig and Tag.Fixture, Attr.Run and Attr.Venue to each run (SeoulShow's row form); the plan carries no show names.
+- LED white strips (show-driven, steadily lit until the stadium's show runs): one strip per ring piece on each of the
+  three rings' outer faces, 18 runs (one per ring per sector), run id = fixture id `house.rigging.led_strip.NNN` (family
+  LedStrip, by ring then sector), each run a model `LedStripNNN` under the Rig's `led` group; each strip part carries
+  ShowDomain (the run id) and ShowSample (1..n clockwise).
+- `ArchDomains`: 18 rows `{ id, group ("sector.<n>"), topology "path", sampleCount, origin 0, direction 1, radius (ring
+  mid radius over the production ring's) }`, shaped for RoomTypes.ArchDomain; also in SeoulShowPlan.Production. A
+  client maps samples through the ShowDomain/ShowSample attributes (Parts indices are not stable across regenerations).
+- Tower white strips (always lit, architecture): the megacolumns' four corners and a line under each ring piece, broken
+  round hung mounts, finish `K:SeoulTowers.TowerWhite` (s4's Kit.SeoulTowers.Finish).
+
 ## Built tree (`Workspace.DalbitSeoul.Production`)
 
 - `Compounds`: one Atomic model per compound (plinth, fence, gate, cabinets, pylon structure).
