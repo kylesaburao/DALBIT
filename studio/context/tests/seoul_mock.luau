@@ -9,16 +9,29 @@
 --   Mock.seoulKit(kitSrc) -> a SeoulKit record: { Kit = the real Kit, Finish = Context.Finish stand-ins (any key is a
 --     material and a colour) }.
 --   Mock.new(class) -> a stand-in Instance; Mock.game, Mock.workspace, Mock.ServerStorage: the DataModel's;
---   Mock.warnings: every warn's message, in order (cleared by Mock.clearWarnings()).
+--   Mock.warnings: every warn's message, in order (cleared by Mock.clearWarnings()); Mock.waits: the task.wait calls
+--     so far.
 -- A stand-in Instance keeps its properties, children (GetChildren, GetDescendants, FindFirstChild), attributes
--- (SetAttribute, GetAttribute) and ancestry (IsDescendantOf); a CFrame keeps only its position.
+-- (SetAttribute, GetAttribute), tags (AddTag, HasTag; game's CollectionService:AddTag too) and ancestry
+-- (IsDescendantOf). A CFrame keeps its position and its rotation (CFrame.new, CFrame.Angles as Roblox composes it,
+-- products, Inverse, ToObjectSpace, PointToObjectSpace, RightVector, UpVector, LookVector); CFrame.lookAt and
+-- fromMatrix keep only the position. An Enum's FromName(name) answers its item for a capitalised word, else nil.
+-- NumberSequence, ColorSequence, NumberRange, Vector2 and Font.new keep what they are given.
 local Plan = require("../../build/Plan")
 
 local Mock = {}
 
+-- an Enum item's name as Roblox writes them: a capitalised word
+local ENUM_NAME = "^%u%a*$"
+
 local function enumProxy(path: string): any
 	return setmetatable({ Name = path }, {
 		__index = function(t, k)
+			if k == "FromName" then
+				return function(self, name: string)
+					return if string.match(name, ENUM_NAME) ~= nil then self[name] else nil
+				end
+			end
 			local v = enumProxy(path .. "." .. tostring(k))
 			rawset(t, k, v)
 			return v
@@ -29,8 +42,9 @@ local function enumProxy(path: string): any
 	})
 end
 
+type Vec = { X: number, Y: number, Z: number }
 local V3 = {}
-V3.__index = function(v, k)
+V3.__index = function(v: Vec, k: string): (number | Vec)?
 	if k == "Magnitude" then
 		return math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z)
 	elseif k == "Unit" then
@@ -39,40 +53,104 @@ V3.__index = function(v, k)
 	end
 	return nil
 end
-V3.__add = function(a, b)
+V3.__add = function(a: Vec, b: Vec): Vec
 	return V3.new(a.X + b.X, a.Y + b.Y, a.Z + b.Z)
 end
-V3.__sub = function(a, b)
+V3.__sub = function(a: Vec, b: Vec): Vec
 	return V3.new(a.X - b.X, a.Y - b.Y, a.Z - b.Z)
 end
-V3.__mul = function(a, b)
-	if type(a) == "number" then
-		a, b = b, a
-	end
-	return V3.new(a.X * b, a.Y * b, a.Z * b)
+V3.__mul = function(a: Vec | number, b: Vec | number): Vec
+	local v, s = if type(a) == "number" then b :: Vec else a :: Vec, if type(a) == "number" then a else b :: number
+	return V3.new(v.X * s, v.Y * s, v.Z * s)
 end
-V3.__div = function(a, b)
+V3.__div = function(a: Vec, b: number): Vec
 	return V3.new(a.X / b, a.Y / b, a.Z / b)
 end
-function V3.new(x, y, z)
-	local v = setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, V3)
+function V3.new(x: number?, y: number?, z: number?): Vec
+	local v: Vec = { X = x or 0, Y = y or 0, Z = z or 0 }
 	for _, c in { v.X, v.Y, v.Z } do
 		assert(c == c and math.abs(c) < math.huge, "a Vector3 is not finite")
 	end
-	return v
+	local out: Vec = v
+	setmetatable(v, V3)
+	return out
 end
 
--- CFrames carry only their position
-local CF = {}
-CF.__index = CF
-CF.__mul = function(a, b)
-	if getmetatable(b) == CF then
-		return setmetatable({ Position = a.Position + b.Position }, CF)
+-- CFrames carry a position and a rotation R, a row-major 3x3 matrix
+type Mat = { number }
+type Frame = { Position: Vec, R: Mat }
+local IDENTITY: Mat = { 1, 0, 0, 0, 1, 0, 0, 0, 1 }
+local function matMul(a: Mat, b: Mat): Mat
+	local out = {}
+	for i = 0, 2 do
+		for j = 1, 3 do
+			out[i * 3 + j] = a[i * 3 + 1] * b[j] + a[i * 3 + 2] * b[3 + j] + a[i * 3 + 3] * b[6 + j]
+		end
 	end
-	return a.Position + b
+	return out
 end
-local function cf(p)
-	return setmetatable({ Position = p or V3.new(0, 0, 0) }, CF)
+local function transpose(a: Mat): Mat
+	return { a[1], a[4], a[7], a[2], a[5], a[8], a[3], a[6], a[9] }
+end
+local function rotate(r: Mat, v: Vec): Vec
+	local x, y, z = v.X, v.Y, v.Z
+	return V3.new(r[1] * x + r[2] * y + r[3] * z, r[4] * x + r[5] * y + r[6] * z, r[7] * x + r[8] * y + r[9] * z)
+end
+local function shift(a: Vec, b: Vec): Vec
+	return V3.new(a.X + b.X, a.Y + b.Y, a.Z + b.Z)
+end
+local CF = {}
+local function cf(p: Vec?, r: Mat?): Frame
+	local f: Frame = { Position = p or V3.new(0, 0, 0), R = r or IDENTITY }
+	local out: Frame = f
+	setmetatable(f, CF)
+	return out
+end
+local AXES = {
+	RightVector = function(r: Mat): Vec
+		return V3.new(r[1], r[4], r[7])
+	end,
+	UpVector = function(r: Mat): Vec
+		return V3.new(r[2], r[5], r[8])
+	end,
+	LookVector = function(r: Mat): Vec
+		return V3.new(-r[3], -r[6], -r[9])
+	end,
+}
+CF.__index = function(c: Frame, k: string)
+	local axis = AXES[k]
+	if axis ~= nil then
+		return axis(c.R)
+	end
+	return rawget(CF, k)
+end
+CF.__mul = function(a: Frame, b: Frame | Vec): Frame | Vec
+	local f = b :: Frame
+	if f.R ~= nil then
+		return cf(shift(a.Position, rotate(a.R, f.Position)), matMul(a.R, f.R))
+	end
+	return shift(a.Position, rotate(a.R, b :: Vec))
+end
+function CF.Inverse(c: Frame): Frame
+	local t = transpose(c.R)
+	local p = rotate(t, c.Position)
+	return cf(V3.new(-p.X, -p.Y, -p.Z), t)
+end
+function CF.ToObjectSpace(c: Frame, o: Frame): Frame
+	local inv = CF.Inverse(c)
+	return cf(shift(inv.Position, rotate(inv.R, o.Position)), matMul(inv.R, o.R))
+end
+function CF.PointToObjectSpace(c: Frame, v: Vec): Vec
+	local inv = CF.Inverse(c)
+	return shift(inv.Position, rotate(inv.R, v))
+end
+-- Roblox's CFrame.Angles(rx, ry, rz): Rx * Ry * Rz
+local function angles(rx: number, ry: number, rz: number): Frame
+	local cx, sx, cy, sy, cz, sz = math.cos(rx), math.sin(rx), math.cos(ry), math.sin(ry), math.cos(rz), math.sin(rz)
+	local x: Mat = { 1, 0, 0, 0, cx, -sx, 0, sx, cx }
+	local y: Mat = { cy, 0, sy, 0, 1, 0, -sy, 0, cy }
+	local z: Mat = { cz, -sz, 0, sz, cz, 0, 0, 0, 1 }
+	return cf(nil, matMul(matMul(x, y), z))
 end
 
 local PART_CLASSES = { Part = true, WedgePart = true, Seat = true }
@@ -135,6 +213,12 @@ function Inst:IsDescendantOf(ancestor)
 	end
 	return false
 end
+function Inst:AddTag(tag)
+	rawget(self, "_t")[tag] = true
+end
+function Inst:HasTag(tag)
+	return rawget(self, "_t")[tag] == true
+end
 function Inst:SetAttribute(k, v)
 	rawget(self, "_a")[k] = v
 end
@@ -158,7 +242,7 @@ function Inst:GetService(name)
 end
 
 function Mock.new(class: string): any
-	local o = setmetatable({ _p = { ClassName = class, Name = class }, _c = {}, _a = {} }, Inst)
+	local o = setmetatable({ _p = { ClassName = class, Name = class }, _c = {}, _a = {}, _t = {} }, Inst)
 	if PART_CLASSES[class] then
 		o.Anchored = false
 	end
@@ -171,6 +255,13 @@ Mock.workspace = Mock.new("Workspace")
 Mock.workspace.Parent = Mock.game
 Mock.ServerStorage = Mock.new("ServerStorage")
 Mock.ServerStorage.Parent = Mock.game
+-- CollectionService:AddTag(inst, tag) tags inst as inst:AddTag(tag) does
+Mock.CollectionService = Mock.new("CollectionService")
+rawset(Mock.CollectionService, "AddTag", function(_, inst, tag)
+	inst:AddTag(tag)
+end)
+Mock.CollectionService.Parent = Mock.game
+Mock.waits = 0
 
 Mock.warnings = {} :: { string }
 function Mock.clearWarnings()
@@ -183,7 +274,10 @@ local env = setmetatable({
 	Instance = { new = Mock.new },
 	Vector3 = { new = V3.new, xAxis = V3.new(1, 0, 0), yAxis = V3.new(0, 1, 0), zAxis = V3.new(0, 0, 1) },
 	CFrame = {
-		new = function(p)
+		new = function(p, y, z)
+			if type(p) == "number" then
+				return cf(V3.new(p, y, z))
+			end
 			return cf(if type(p) == "table" then p else nil)
 		end,
 		lookAt = function(p)
@@ -192,9 +286,7 @@ local env = setmetatable({
 		fromMatrix = function(p)
 			return cf(p)
 		end,
-		Angles = function()
-			return cf()
-		end,
+		Angles = angles,
 	},
 	Color3 = {
 		fromRGB = function(r, g, b)
@@ -214,11 +306,40 @@ local env = setmetatable({
 	},
 	NumberRange = {
 		new = function(a, b)
-			return { Min = a, Max = b }
+			return { Min = a, Max = if b ~= nil then b else a }
+		end,
+	},
+	NumberSequence = {
+		new = function(v)
+			return { Keypoints = v }
+		end,
+	},
+	NumberSequenceKeypoint = {
+		new = function(t, v)
+			return { Time = t, Value = v }
+		end,
+	},
+	ColorSequence = {
+		new = function(c)
+			return { Color = c }
+		end,
+	},
+	Vector2 = {
+		new = function(x, y)
+			return { X = x, Y = y }
+		end,
+	},
+	Font = {
+		new = function(family, weight)
+			return { Family = family, Weight = weight }
 		end,
 	},
 	Enum = enumProxy("Enum"),
-	task = { wait = function() end },
+	task = {
+		wait = function()
+			Mock.waits += 1
+		end,
+	},
 	warn = function(...)
 		local parts = {}
 		for i = 1, select("#", ...) do
