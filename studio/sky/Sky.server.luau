@@ -91,7 +91,7 @@
 -- has its own pace, Staff.gap: a repeat within it waits and is applied when the gap ends (checked again), a newer one
 -- replacing it, so one waits per control at most and only a repeat under requestGap is dropped (StaffRules.press).
 -- The teleport (to the key's landing: Kit.Lifts.Floors[key].teleport, on that floor's lift lobby floor just outside the
--- west bank's doors, or a Kit.Lifts.ExtraTeleports entry's, the Seoul towers' and the levels below) is refused while
+-- west bank's doors, a Kit.Lifts.ExtraTeleports entry's, or SkyTeleports' Seoul targets) is refused while
 -- the player's Kit.Lifts.PlayerAttribute (LiftCar) is set, while their Humanoid is seated (SeatPart), without a living
 -- character, or while their last teleport is still under way. Otherwise the server fires Staff.remote back at the
 -- player with ("Fade", "Out"), and their SkyPanel fades the screen to black over
@@ -152,7 +152,7 @@
 -- Nothing the client sends is trusted. Setting Cue or RainCue in Studio's server view does the same for tests.
 -- Destroying this script removes SkySync (its RemoteEvent with it), the commands and the players' Staff.attribute.
 -- The checks and derived values are ServerScriptService.DalbitSky.SkyValues', the carriers SkyCarriers', the staff
--- check and the teleport SkyStaff's, and every name SkyNames' (ReplicatedStorage.DalbitSky.SkyNames).
+-- check and the teleport SkyStaff's, the Seoul teleports SkyTeleports', and every name SkyNames'.
 -- Script at ServerScriptService.DalbitSky.Sky. Mirror of studio/sky/Sky.server.luau in the project folder.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
