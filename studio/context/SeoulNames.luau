@@ -216,7 +216,47 @@ local Site = table.freeze({
 })
 
 -- ------------------------------------------------------------------ Stadium (s2's seoul_stadium; s2 adds its names here)
-local Stadium = table.freeze({})
+-- The stadium section's names, the same strings as seoul_stadium*.py's (the section's model is Models.Stadium).
+local Stadium = table.freeze({
+	-- its top-level models (seoul_stadium_floor's, _drum's, _entrances' and _stage's MODEL_*, and seoul_stadium_dims'
+	-- GALLERIES, ARRIVAL and EXITS): a numbered model is <prefix><n in NumberFormat> (Floor01, Counter10)
+	Model = table.freeze({
+		Floor = "Floor",
+		Drum = "Drum",
+		Concourse = "Concourse",
+		InnerWall = "InnerWall",
+		Exit = "Exit",
+		Stage = "Stage",
+		Reveal = "Reveal",
+		Counter = "Counter",
+		Galleries = table.freeze({ "GalleryA", "GalleryB", "GalleryC" }),
+		Arrival = "Arrival",
+	}),
+	NumberFormat = "%02d",
+	-- named parts (seoul_stadium_stage's TASK_LIGHT): a counter's task light is <TaskLight><n in NumberFormat>
+	Part = table.freeze({ TaskLight = "TaskLight" }),
+	-- the attributes its models carry: a station's Counter and Reveal its number and a Counter its facing yaw
+	-- (seoul_stadium_stage's ATTR_*), an exit its archive exit_route id (seoul_stadium_entrances' ATTR_ROUTE_ID)
+	Attr = table.freeze({ Station = "Station", FacingYaw = "FacingYaw", RouteId = "RouteId" }),
+	-- the section table's keys beside the row tables (seoul_stadium's *_KEY, the drum's and the stage's RECORD_KEY)
+	Key = table.freeze({
+		Entrances = "entrances",
+		Interfaces = "interfaces",
+		Omitted = "omitted",
+		Built = "built",
+		DrumRecord = "DrumRecord",
+		StageRecord = "StageRecord",
+	}),
+	-- the fields of StageRecord: its models (name -> Models index) and its stations, each with its number and its
+	-- Counter's and Reveal's names
+	StageRecord = table.freeze({
+		Models = "models",
+		Stations = "stations",
+		Station = "station",
+		Counter = "counter",
+		Reveal = "reveal",
+	}),
+})
 
 -- ------------------------------------------------------------------ Production (s3's seoul_production; s3 adds its names
 -- here)
