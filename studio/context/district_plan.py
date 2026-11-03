@@ -124,13 +124,13 @@ DEAD_END = "dead"         # a street's `ends` entry: its roadway stops at that e
 NO_ENDS = (None, None)    # a cross street at both ends (the default)
 SITE_PROFILE = dict(setback=SETBACK, half=ST["EE"]["half"], sidewalk=ST["EE"]["sw"][1])   # the service road's section
 _SITE = {}
+SEOUL = runpy.run_path(str(HERE / "seoul_plan.py"), run_name="notmain")   # the Seoul plan core (its top level only)
 
 
 def seoul_site():
-    """The site's district-facing values (seoul_site.py's district block, PlateOpenings), loaded once."""
+    """The site's district-facing values (seoul_site.py's district block, PlateOpenings, Footprints), loaded once."""
     if not _SITE:
-        core = runpy.run_path(str(HERE / "seoul_plan.py"), run_name="notmain")
-        _SITE.update(core["district_interface"](SITE_PROFILE))
+        _SITE.update(SEOUL["district_interface"](SITE_PROFILE))
     return _SITE
 
 
@@ -6755,10 +6755,30 @@ def stylua(text, path):
 
 
 # ---- brief 42: the roadways stay clear (the Seoul site's streets and walks among the district's) ----
+FP_NAME, FP_PART, FP_POINTS = SEOUL["FP_NAME"], SEOUL["FP_PART"], SEOUL["FP_POINTS"]   # a footprint's keys
+
+
+def check_footprint_setback(roads):
+    """Every roadway and site walk at least SETBACK off every Seoul footprint polygon (the least printed)."""
+    geom = SEOUL["GEOM"]                  # the Seoul site's plan polygons (seoul_landscape_geom)
+    pieces = list(roads.items()) + [(f"site walk {b['id']}", b["rect"]) for b in SITE_BLOCKS]
+    fps = SITE[SEOUL["FOOTPRINTS_KEY"]]
+    gaps = [(geom["dist_poly_poly"](f[FP_POINTS], geom["box_poly"](r)), k, f"{f[FP_NAME]}'s {f[FP_PART]}")
+            for k, r in pieces for f in fps]
+    near = sorted(g for g in gaps if g[0] < SETBACK)
+    for d, k, what in near[:6]:
+        print(f"    {d:.1f} from {what}: {k}")
+    least = min(gaps) if gaps else None
+    return report(not near and least is not None, f"every roadway and site walk at least {SETBACK} off each of "
+                  f"{len(fps)} Seoul footprints" + ("" if least is None else
+                                                   f" (the least {least[0]:.1f}: {least[1]} to {least[2]})"))
+
+
 def check_roadways(bld):
     """Nothing built or walked on stands on a roadway: no lot, building, sidewalk, edge strip or edge row, and no
     Seoul site walk overlaps any street's roadway (its medians are the roadway's own). No roadway or site walk comes
-    within SETBACK of a tower's slot (the context towers' and Dalbit's), and no sidewalk stands on one."""
+    within SETBACK of a tower's slot (the context towers' and Dalbit's) or of a Seoul footprint (SITE's Footprints:
+    seoul_plan's ctx.footprints(), the Seoul towers' and any other section's), and no sidewalk stands on one."""
     print("\nI. the roadways (brief 42: the boulevard's extension and the service road among the district's streets)")
     roads = roadways()
     pieces = [(f"{b['tag']} lot {b['rect']}", b["rect"]) for b in bld]
@@ -6777,6 +6797,7 @@ def check_roadways(bld):
         print(f"    by tower {n}: {k}")
     ok &= report(not near, f"every roadway and site walk at least {SETBACK} off each of {len(slots)} towers' slots, "
                  "and no sidewalk on one")
+    ok &= check_footprint_setback(roads)
     open_ = site_plate_cuts()
     holed = [(k, c) for k, q in roads.items() for c in open_ if overlaps(q, c)]
     holed += [(f"site walk {b['id']}", c) for b in SITE_BLOCKS for c in open_ if overlaps(b["rect"], c)]
