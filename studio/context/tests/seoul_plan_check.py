@@ -4,8 +4,9 @@ it writes now. Run from the repo root:
     python3 studio/context/tests/seoul_plan_check.py
 It runs `seoul_plan.py --check` (every core and section check; a GATED line doesn't fail it), compares the committed
 SeoulPlan.luau and SeoulShowPlan.luau with the generator's output (a stale export is a FAIL: re-run seoul_plan.py),
-and checks that SeoulShowPlan's Root agrees with SeoulPlan's on every field it carries (version included). Prints
-PASS or FAIL per check, then "ALL PASS" or the failure count; exits 1 on a failure.
+checks that SeoulShowPlan's Root agrees with SeoulPlan's on every field it carries (version included), and checks
+that SeoulShowPlan exports its type (`export type SeoulShowPlan = `) and returns the local typed with it. Prints PASS or
+FAIL per check, then "ALL PASS" or the failure count; exits 1 on a failure.
 """
 import re
 import runpy
@@ -55,6 +56,13 @@ def main():
     fields = plan["SHOW_ROOT_FIELDS"]
     agree = all(k in show_root and show_root[k] == plan_root.get(k) for k in fields) and set(show_root) == set(fields)
     check(agree, f"SeoulShowPlan.Root agrees with SeoulPlan.Root on {', '.join(fields)}")
+
+    show = texts[plan["SHOW_OUT"]]
+    type_name, local = plan["SHOW_PLAN_TYPE"], plan["SHOW_PLAN_LOCAL"]
+    exported = re.search(rf"^export type {type_name} = \S", show, re.M) is not None
+    returned = (re.search(rf"^local {local}: {type_name} = \{{$", show, re.M) is not None
+                and show.rstrip().endswith(f"return {local}"))
+    check(exported and returned, f"{plan['SHOW_PLAN_MODULE']} exports type {type_name} and returns {local}: {type_name}")
 
     print("ALL PASS" if not failures else f"{len(failures)} FAILED")
     return 1 if failures else 0
