@@ -134,7 +134,7 @@ export type Curve = {
 }
 
 -- a track's band-energy curves, each named by ShowNames.Curve; an absent curve has its reason in TrackAnalysis.missing
-export type Curves = { rms: Curve?, bass: Curve?, mid: Curve?, high: Curve? }
+export type Curves = { rms: Curve?, bass: Curve?, mid: Curve?, high: Curve?, energy: Curve? }
 
 -- one track's analysis, keyed by the venue's asset key. beats are the beat knots' song times, strictly increasing,
 -- at least two, and the first knot is beat firstBeat. downbeats and phrases list beat numbers (bar starts and phrase
@@ -165,7 +165,8 @@ export type ScoreCue = {
 }
 
 -- a track's show score, fixed per track (I05) and identified by the analysis, venue, preset and compiler versions
--- plus the seed (I09)
+-- plus the seed (I09). fallback is nil for a planned score; set, every cue is BASELINE because the plan failed for
+-- that reason (A18: the fallback terminates).
 export type ShowScore = {
 	trackKey: string,
 	seed: number,
@@ -174,6 +175,7 @@ export type ShowScore = {
 	presetRevision: number,
 	compilerVersion: number,
 	cues: { ScoreCue },
+	fallback: Reason?,
 }
 
 -- the authoritative transport: song time = songAnchor + (serverTime - serverAnchor) * rate, or songAnchor while
@@ -280,9 +282,20 @@ export type HammerParams = {
 -- limited by the plan's rare budget
 export type SceneFit = { energy: number, fluidity: number, rare: boolean }
 
+-- the per-phrase planner's policy (the archive's planner.py plan_scenes): at most rareBudget rare scenes per track, no
+-- scene more than maxRepeat phrases running, and repetitionPenalty off a phrase's score for repeating the previous
+-- scene. presetRevision identifies the scene parameters in the score (I09).
+export type PlannerParams = {
+	rareBudget: number,
+	maxRepeat: number,
+	repetitionPenalty: number,
+	presetRevision: number,
+}
+
 -- everything one show needs, all passed in by the adapter: the core reads no Kit and no Instance. scenes lists the
 -- scenes the planner may pick per phrase (BASELINE alone carries today's look); calmShare is the club's reduced-motion
--- share of the rate caps; hardMax caps every intensity.
+-- share of the rate caps; hardMax caps every intensity. planner is the planner's policy; nil plays the reference's
+-- defaults (ScenePlan.REFERENCE_POLICY).
 export type ShowConfig = {
 	manifest: Manifest,
 	analysis: TrackAnalysis,
@@ -295,6 +308,7 @@ export type ShowConfig = {
 	hammer: HammerParams,
 	calmShare: number,
 	hardMax: number,
+	planner: PlannerParams?,
 }
 
 -- one compiled show: the score is fixed per track (I05); evaluate fills out[i] for the manifest's fixtures in order
