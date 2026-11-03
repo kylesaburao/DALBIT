@@ -38,8 +38,8 @@ None set. Ask the user.
   - b2 `a4686fa0135080192` (TestPlace2's old owner; ~390k tokens, replace if it passes 400k): idle except a
     read-only review of b1-41-cand. 41-sc at 74b9314e (reach bound), b1-41-fits merged.
   - b3 `aaaeeb973843f1ab7` (took over at 53e39afd): 24 stadium tracks logged (answer 66 keeps the short ones; answer
-    68 drops the silent PeakHourVelocity); b3-42-reg fixing two tests (rave_show limited to ECLIPSE's lists with b1;
-    staff.luau's zones), then the final sha to b1. b3-42 77b48922 green (252/0), held for Seoul's turn. The TestPlace6
+    68 drops the silent PeakHourVelocity); b3-42-reg final at 6b26cb94 (gate down only, 257 passed), sent to b1;
+    four stadium tracks have no detected drop (told d2). b3-42 77b48922 green (252/0), held for Seoul's turn. The TestPlace6
     tower-car Play is running (s4 holds writes until I say it's over); a second Play for the five below-street
     lifts waits for s5's Below built (TestPlace5).
   - b4 `ae630e7efd9202697`: b4-42-venue 006b9152 (per-venue crowd and DJs, ECLIPSE levels Off/Low/Night/Full =
