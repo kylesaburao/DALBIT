@@ -5,9 +5,11 @@
 -- mounts and loop rings, its generators' tuning and its flash gates are passed in, so two venues run side by side
 -- (docs/detail-notes/show-control/venues.md).
 --   RoomLights.rows(rooms, warn) -> { [string]: RoomRows }
---     a venue's Show.Rooms (by scene preset id, Show/ShowNames.SceneId's values: each { laser = LaserRow, arch =
---     ArchRow }, the archive's strings) with each string checked against Show/RoomNames; a row naming a value RoomNames
---     lacks is left out, warned once with its scene. BASELINE has no row (brief 41 answer 19: today's room)
+--     a venue's Show.Rooms (by Show/ShowNames.SceneId field name, as Kit's Show tables key scenes: each { laser =
+--     LaserRow, arch = ArchRow } and any other family's rows, the archive's strings) as rows by scene preset id
+--     (ShowNames.SceneId's values, what step's input.scene carries), each string checked against Show/RoomNames; a
+--     key that is no SceneId field name, or a row naming a value RoomNames lacks, is left out, warned once with its
+--     key. BASELINE has no row (brief 41 answer 19: today's room)
 --   RoomLights.projectors(mounts, centre, rayCount) -> { Projector }
 --     one projector per laser mount ({x, y} in plan, the Plan's order), id Id.Projector .. its place, rayCount rays:
 --     coordinate its place along the line from the first mount to the last (0 to 1; 0.5 for one mount) and side the
@@ -130,6 +132,8 @@ local function setOf(values: { string }): { [string]: boolean }
 	end
 	return table.freeze(set)
 end
+-- a scene's preset id by its ShowNames.SceneId field name (Show.Rooms' keys)
+local SCENE_ID: { [string]: string } = ShowNames.SceneId
 local L, R, F = RoomNames.LaserLook, RoomNames.Relationship, RoomNames.ArchField
 local LOOKS = setOf({
 	L.NegativeSpace,
@@ -165,12 +169,15 @@ local FIELDS = setOf({
 
 function RoomLights.rows(rooms: { [string]: RoomRows }, warn: Warn): { [string]: RoomRows }
 	local out: { [string]: RoomRows } = {}
-	for scene, r in rooms do
+	for name, r in rooms do
+		local scene = SCENE_ID[name]
 		local l, a = r.laser, r.arch
-		if scene == ShowNames.SceneId.Baseline then
-			warn("BASELINE keeps today's room; its row is left out", scene)
+		if scene == nil then
+			warn("a room row's key is no ShowNames.SceneId field name; today's room plays it", name)
+		elseif scene == ShowNames.SceneId.Baseline then
+			warn("BASELINE keeps today's room; its row is left out", name)
 		elseif LOOKS[l.look] == nil or RELATIONSHIPS[l.relationship] == nil or FIELDS[a.field] == nil then
-			warn("a room row names a look, relationship or field Show/RoomNames lacks; today's room plays it", scene)
+			warn("a room row names a look, relationship or field Show/RoomNames lacks; today's room plays it", name)
 		else
 			out[scene] = r
 		end

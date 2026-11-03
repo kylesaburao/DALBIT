@@ -23,6 +23,11 @@ type Room = RoomLights.Room
 type Input = RoomLights.Input
 
 local S = Kit.ClubLife.Show
+-- a scene's ShowNames.SceneId field name by its preset id (Kit's Show.Rooms keys by field name)
+local NAME_OF: { [string]: string } = {}
+for name, id in ShowNames.SceneId do
+	NAME_OF[id] = name
+end
 local D = Kit.Detail
 local DT = 1 / 60 -- a frame's seconds
 local BEAT = 0.5 -- seconds a beat (120 BPM)
@@ -111,8 +116,8 @@ end
 -- every scene with a row
 local function scenes(): { string }
 	local out = {}
-	for scene in S.Rooms do
-		table.insert(out, scene)
+	for name in S.Rooms do
+		table.insert(out, ShowNames.SceneId[name])
 	end
 	table.sort(out)
 	return out
@@ -168,7 +173,7 @@ test("Kit: every catalogue scene's laser and arch rows (b3's fixture), BASELINE 
 	local n = 0
 	for scene, row in specs do
 		n += 1
-		local kit = S.Rooms[scene]
+		local kit = S.Rooms[NAME_OF[scene]]
 		check(kit ~= nil, scene .. " missing from Kit.ClubLife.Show.Rooms")
 		local l, a = row.laser, row.arch
 		check(kit.laser.look == l.look and kit.laser.relationship == l.relationship, scene .. ".laser's look")
@@ -180,27 +185,29 @@ test("Kit: every catalogue scene's laser and arch rows (b3's fixture), BASELINE 
 		check(kit.arch.periodBeats == a.periodBeats, scene .. ".arch's beats")
 	end
 	check(n == 16, "sixteen catalogue scenes")
-	check(S.Rooms[ShowNames.SceneId.Baseline] == nil, "BASELINE has a row")
+	check(S.Rooms.Baseline == nil, "BASELINE has a row")
 	local warn, said = recorder()
 	local rows = RoomLights.rows(S.Rooms, warn)
-	for scene in S.Rooms do
-		check(rows[scene] ~= nil, scene .. " dropped")
+	for name in S.Rooms do
+		check(rows[ShowNames.SceneId[name]] ~= nil, name .. " dropped")
 	end
 	check(#said == 0, "warned: " .. table.concat(said, "; "))
 	check(S.Families.Lasers == true and S.Families.Loop == true, "the switches on")
 end)
 
-test("rows: a BASELINE row and an unknown look are left out, warned", function()
+test("rows: a BASELINE row, an unknown look and a key that is no scene are left out, warned", function()
 	local warn, said = recorder()
 	-- Kit's tables are untyped here (KitShim), as a typo in Kit would be
 	local rooms = table.clone(S.Rooms)
-	rooms[ShowNames.SceneId.Baseline] = S.Rooms.orbit
-	rooms.broken = { laser = table.clone(S.Rooms.orbit.laser), arch = S.Rooms.orbit.arch }
-	rooms.broken.laser.look = "spiral"
+	rooms.Baseline = S.Rooms.Orbit
+	rooms.Hammer = { laser = table.clone(S.Rooms.Orbit.laser), arch = S.Rooms.Orbit.arch }
+	rooms.Hammer.laser.look = "spiral"
+	rooms.orbit = S.Rooms.Orbit
 	local rows = RoomLights.rows(rooms, warn)
-	check(rows.orbit ~= nil, "orbit kept")
-	check(rows[ShowNames.SceneId.Baseline] == nil and rows.broken == nil, "baseline or broken kept")
-	check(#said == 2, "two warnings")
+	check(rows[ShowNames.SceneId.Orbit] ~= nil, "orbit kept")
+	check(rows[ShowNames.SceneId.Baseline] == nil, "baseline kept")
+	check(rows[ShowNames.SceneId.Hammer] == nil, "the unknown look kept")
+	check(#said == 3, "three warnings")
 end)
 
 test("Kit's tuning: ArchFields takes it, and Show/Lasers and ArchFields evaluate every scene's row", function()
@@ -353,7 +360,7 @@ test("two venues step side by side: each its own frames, rows and context", func
 	local a = RoomLights.new({
 		projectors = RoomLights.projectors({ { 0, -10 }, { 0, 10 } }, { 0, 0 }, 5),
 		domains = RoomLights.domains({ { id = "ring", oval = { 0, 0, 10, 10 }, count = 16, origin = 0 } }),
-		rows = RoomLights.rows({ orbit = S.Rooms.orbit }, warnA),
+		rows = RoomLights.rows({ Orbit = S.Rooms.Orbit }, warnA),
 		laserParams = S.Lasers,
 		archParams = S.Arch,
 		gates = {},
@@ -364,7 +371,7 @@ test("two venues step side by side: each its own frames, rows and context", func
 	local b = RoomLights.new({
 		projectors = RoomLights.projectors({ { -5, 0 }, { 0, 0 }, { 5, 0 } }, { 0, 0 }, 9),
 		domains = RoomLights.domains({ { id = "strip", oval = { 0, 0, 4, 2 }, count = 8, origin = 0.5 } }),
-		rows = RoomLights.rows({ hammer = S.Rooms.hammer }, warnB),
+		rows = RoomLights.rows({ Hammer = S.Rooms.Hammer }, warnB),
 		laserParams = S.Lasers,
 		archParams = S.Arch,
 		gates = {},
