@@ -24,16 +24,15 @@
 --     zones: the Production.Zones rows a head names plus their ParentId chains, in the rows' order, in world studs
 --     (Center as a position; HalfExtents' plan z is world Y and plan y world Z; FocusHeight unchanged). A head whose
 --     Zone names no row is still emitted, so Show/Manifest.validate rejects the manifest (invalid_input).
---     units: EclipseShowNames.Unit (the house's stud) at Root.mPerStud metres; venueId Names.Venue; revision
+--     units: ShowNames.Unit at Root.mPerStud metres; venueId Names.Venue; revision
 --     Root.version; schemaVersion ShowNames.SchemaVersion.
 --   `kit` is the venue contract's second argument; the stadium's manifest reads no Kit value today.
 -- Values: SeoulShowPlan Root (z, mPerStud, version) and Production (Names, Fixtures, Zones, HeadLimits, HeadRest);
--- names from Show/ShowNames, the unit's from EclipseShowNames. An unknown zone Topology is an error.
+-- names from Show/ShowNames. An unknown zone Topology is an error.
 -- Test: studio/club/tests/show/seoul_manifest.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.SeoulManifest. Mirror of studio/club/client/SeoulManifest.luau.
 local ShowTypes = require("./Show/ShowTypes")
 local ShowNames = require("./Show/ShowNames")
-local EclipseShowNames = require("./EclipseShowNames")
 
 type Vec3 = ShowTypes.Vec3
 type Mat3 = ShowTypes.Mat3
@@ -246,7 +245,7 @@ function SeoulManifest.build(plan: PlanInput, _kit: unknown): Manifest
 		schemaVersion = ShowNames.SchemaVersion,
 		venueId = plan.Production.Names.Venue,
 		revision = plan.Root.version,
-		units = { name = EclipseShowNames.Unit, metersPerUnit = plan.Root.mPerStud },
+		units = { name = ShowNames.Unit, metersPerUnit = plan.Root.mPerStud },
 		fixtures = fixtures,
 		zones = zones(plan, rows),
 	}

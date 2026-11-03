@@ -14,7 +14,6 @@ local SeoulManifest = require("../../client/SeoulManifest")
 local Manifest = require("../../client/Show/Manifest")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local ShowNames = require("../../client/Show/ShowNames")
-local EclipseShowNames = require("../../client/EclipseShowNames")
 
 type Vec3 = ShowTypes.Vec3
 type Mat3 = ShowTypes.Mat3
@@ -270,7 +269,7 @@ test("Manifest.validate passes; the manifest's own fields", function()
 	eq(manifest.schemaVersion, ShowNames.SchemaVersion, "schemaVersion")
 	eq(manifest.venueId, NAMES.Venue, "venueId")
 	eq(manifest.revision, VERSION, "revision")
-	eq(manifest.units.name, EclipseShowNames.Unit, "units.name")
+	eq(manifest.units.name, ShowNames.Unit, "units.name")
 	eq(manifest.units.metersPerUnit, M_PER_STUD, "units.metersPerUnit")
 end)
 
