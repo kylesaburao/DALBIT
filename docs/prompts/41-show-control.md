@@ -147,6 +147,11 @@ never run code from inside it.
       - A scene break follows TrackCues' rule (the first non-drop section after a drop run), so the heads' breaks
         match the lights'.
 
+25. **Breaks stay on one energy scale; REST stays rare** (the main director's question, the user, 2026-11-02, "No,
+    keep REST rare", over rescaling each track's breaks). Breaks pick on absolute phrase energy, so most go to
+    NOCTURNE and REST or VOID play only in the very quietest. The 17 Fits move onto the catalogue's feature centres
+    (b1's Kit fix, no question needed: answer 24's "the hardest drops get HAMMER" needs it).
+
 ## Decided by the director from answer 7 (2026-11-02)
 
 - **Fast swings near a head's nadir:** option A. The core emits today's scan spread unchanged

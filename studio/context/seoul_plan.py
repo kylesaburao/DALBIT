@@ -45,6 +45,8 @@ The ctx a section receives:
                               section's width and height, all in studs
     ctx.box(obj)              ((x, y, z), (sx, sy, sz), yaw): a box's plan centre, its size in studs (sx along the box's
                               own x, sy its own y, sz vertical) and its plan yaw, for Kit.boxAt
+    ctx.rows()                a new seoul_rows.RowWriter: the shared part-row writer (docs/detail-notes/seoul/rows.md);
+                              a section emits its geometry through it and returns its tables() in its own table
     ctx.section(key)          the table of a section already run ("Site", "Stadium", ...); ctx.tables holds them all
     ctx.root                  Root(x, y, z): the DJ platform's centre and the street's world height (GROUND_Z)
     ctx.M_PER_STUD, ctx.GROUND_Z
@@ -52,9 +54,13 @@ Points are tuples of floats. Tables reach Luau rounded to DIGITS places.
 
 Outputs, never hand-edited: studio/context/SeoulPlan.luau (ServerStorage.DalbitContext.SeoulPlan: Root and one table per
 section) and studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau (the clients' part: Root's x, y, z,
-mPerStud and version, and each section's client table). Both pass through StyLua with the repo's stylua.toml, and both
-carry the same Root.version, a hash of the whole content of both. studio/context/tests/seoul_plan_check.py checks that
-the committed files are what this script writes now.
+mPerStud and version, and each section's client table). SeoulShowPlan also exports `type SeoulShowPlan`, the full type
+of the table it returns, derived from the same data (luau_type): numbers, strings and booleans as themselves, a dict as
+a table type of its fields, a list as `{ T }` over the union of its elements' types, and an empty list as `{ number }`
+(EMPTY_LIST_TYPE: the flat numeric row a section writes), so a consumer reads it as
+`require(...).SeoulShowPlan`. Both pass through StyLua with the repo's stylua.toml, and both carry the same
+Root.version, a hash of the whole content of both. studio/context/tests/seoul_plan_check.py checks that the committed
+files are what this script writes now.
 """
 import collections
 import hashlib
@@ -76,6 +82,7 @@ M_PER_STUD = CP["M_PER_STUD"]
 # value in this file.
 ROOT_XY = (1700, -200)
 
+ROWS = runpy.run_path(str(HERE / "seoul_rows.py"), run_name="notmain")   # the shared part-row writer
 ARCHIVE = REPO / "docs" / "detail-notes" / "seoul" / "archive" / "geometry"
 CHUNKS = ARCHIVE / "chunks"
 CHUNK_GLOB = "*.ndjson"
@@ -86,6 +93,9 @@ PLAN_OUT = HERE / "SeoulPlan.luau"
 # The clients' module. s3's Kit.ShowVenues entry for the stadium names it in its Plan field.
 SHOW_PLAN_MODULE = "SeoulShowPlan"
 SHOW_OUT = REPO / "studio" / "services" / "ReplicatedStorage" / "DalbitShared" / (SHOW_PLAN_MODULE + ".luau")
+# The type SeoulShowPlan exports (the full type of its table) and the local it returns, typed with it.
+SHOW_PLAN_TYPE = SHOW_PLAN_MODULE
+SHOW_PLAN_LOCAL = "plan"
 STYLUA = "stylua"
 STYLUA_CONFIG = REPO / "stylua.toml"
 
@@ -175,6 +185,9 @@ class Ctx:
 
     def group(self, group):
         return list(self._groups.get(group, ()))
+
+    def rows(self):
+        return ROWS["RowWriter"]()
 
     def section(self, key):
         if key not in self.tables:
@@ -447,6 +460,12 @@ RESERVED = frozenset(("and", "break", "do", "else", "elseif", "end", "false", "f
                       "type", "typeof"))
 ESCAPES = {"\\": "\\\\", '"': '\\"', "\n": "\\n", "\r": "\\r", "\t": "\\t"}
 CONTROL = 0x20
+# Luau types of the written values (luau_type). An empty list has no element to type: it is the flat numeric row a
+# section writes (no `any`).
+BOOLEAN_TYPE = "boolean"
+NUMBER_TYPE = "number"
+STRING_TYPE = "string"
+EMPTY_LIST_TYPE = "{ " + NUMBER_TYPE + " }"
 
 
 def normalise(v, path="plan"):
@@ -510,6 +529,25 @@ def lua(v, ind):
     return "{" + ", ".join(lua(x, ind) for x in v) + "}"
 
 
+def luau_type(v):
+    """A normalised value's Luau type, on one line (StyLua then sets the layout): a dict as `{ key: T }` (a key that
+    isn't a plain name as `["key"]: T`), a list as `{ T }` over the union of its elements' distinct types in the order
+    they first appear, an empty list as EMPTY_LIST_TYPE."""
+    if isinstance(v, bool):
+        return BOOLEAN_TYPE
+    if isinstance(v, (int, float)):
+        return NUMBER_TYPE
+    if isinstance(v, str):
+        return STRING_TYPE
+    if isinstance(v, dict):
+        if not v:
+            return "{}"
+        return "{ " + ", ".join(f"{lua_key(k)}: {luau_type(x)}" for k, x in v.items()) + " }"
+    if not v:
+        return EMPTY_LIST_TYPE
+    return "{ " + " | ".join(dict.fromkeys(luau_type(x) for x in v)) + " }"
+
+
 def stylua(text, path):
     """text formatted by StyLua with the repo's config, as the code-quality gate checks it."""
     try:
@@ -539,7 +577,8 @@ SHOW_HEADER = """--!strict
 -- hand-edit: change seoul_plan.py or its section script and re-run it from the repo root.
 -- Root: x, y, z, mPerStud and version, the same as SeoulPlan.Root's (plan studs; z the street's world height). Then
 -- each section's client table (its fixtures, zones and spots, from its script's client()), in plan studs above the
--- street.
+-- street. The exported type SeoulShowPlan is the full type of the returned table, generated from the same data; an
+-- empty list is typed as a row of numbers. A consumer names it as require(...).SeoulShowPlan.
 -- ModuleScript at ReplicatedStorage.DalbitShared.SeoulShowPlan. Mirror of
 -- studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau in the project folder.
 """
@@ -547,6 +586,13 @@ SHOW_HEADER = """--!strict
 
 def module_text(header, data, path):
     return stylua(header + "return " + lua(data, 0) + "\n", path)
+
+
+def typed_module_text(header, data, path, type_name, local):
+    """A module that exports type_name (data's full type) and returns data through a local typed with it."""
+    body = (f"export type {type_name} = {luau_type(data)}\n\n"
+            f"local {local}: {type_name} = {lua(data, 0)}\n\nreturn {local}\n")
+    return stylua(header + body, path)
 
 
 def version_of(plan, show):
@@ -562,7 +608,8 @@ def outputs(root, tables, clients):
     version = version_of(plan, show)
     plan[ROOT_KEY]["version"] = version
     show[ROOT_KEY]["version"] = version
-    return {PLAN_OUT: module_text(PLAN_HEADER, plan, PLAN_OUT), SHOW_OUT: module_text(SHOW_HEADER, show, SHOW_OUT)}
+    return {PLAN_OUT: module_text(PLAN_HEADER, plan, PLAN_OUT),
+            SHOW_OUT: typed_module_text(SHOW_HEADER, show, SHOW_OUT, SHOW_PLAN_TYPE, SHOW_PLAN_LOCAL)}
 
 
 # ---------------------------------------------------------------------------------------------------- the run
