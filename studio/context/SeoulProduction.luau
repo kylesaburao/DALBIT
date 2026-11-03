@@ -15,8 +15,7 @@
 -- A missing input warns once, naming SeoulProduction and the reason, and the rest is built: no Production table builds
 -- nothing; no Show, no venue id or a kit without VenueNames builds the rows with no marks; a Rig index that names no
 -- Models row leaves the rig unmarked; a run whose Model names no Models row or whose Run is empty is left unmarked (one
--- warning listing them). Reads no Kit value; the requires are SeoulNames, SeoulParts (types), SeoulRowsRead (types),
--- SeoulRows and SeoulShow.
+-- warning listing them). Reads no Kit value; the requires are SeoulNames, SeoulParts (types), SeoulRows and SeoulShow.
 -- Test: python3 studio/gates/luau_bundle.py studio/context/tests/seoul_production.luau kit
 --     studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau
 --     studio/context/SeoulShow.luau studio/context/SeoulProduction.luau
@@ -25,12 +24,10 @@
 local SeoulNames = require("./SeoulNames")
 local SeoulParts = require("./SeoulParts")
 local SeoulRows = require("./SeoulRows")
-local SeoulRowsRead = require("./SeoulRowsRead")
 local SeoulShow = require("./SeoulShow")
 
 type SeoulPlan = SeoulParts.SeoulPlan
 type SeoulKit = SeoulParts.SeoulKit
-type Tables = SeoulRowsRead.Tables
 
 -- a fixture run to mark: its Models index and run id
 export type RunMark = { model: number, run: string }
@@ -131,7 +128,7 @@ local function writable(production: Dict): Dict
 end
 
 local function mark(tables: Dict, marks: ShowMarks, kit: SeoulKit)
-	local rows = SeoulShow.of(kit).rows((tables :: unknown) :: Tables)
+	local rows = SeoulShow.of(kit).rows(tables)
 	if marks.rig ~= nil then
 		rows.modelRig(marks.rig, marks.venue)
 	end
