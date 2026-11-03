@@ -7,7 +7,8 @@ It unit-tests seoul_stadium_checks.coplanar() on hand-made rows (an overlapping 
 touching but facing opposite ways, and a Kit.Detail.COPLANAR_SET stand-off, are fine) and solids() (boxes overlapping
 by a quarter of their side, or one turned 30 degrees across another, are offenders; boxes touching face to face or
 overlapping by half the tolerance, and a box above a wedge's slope inside its bounding box, are fine; a cylinder is
-left out and counted), then checks peer_openings(), heads_openings() on a fake seoul_below.stadium_heads record
+left out and counted), then checks peer_openings() (the risers one per seoul_production.riser_boxes record, and an
+ImportError without riser_boxes), heads_openings() on a fake seoul_below.stadium_heads record
 (fake_heads: s5's values today, plan studs; the floor's and the stage's tests build on it too) and step_edge(),
 builds section(ctx) with whichever section modules exist (the others print PENDING), runs checks(ctx, tables), prints
 the parts per model and the totals, and ends `ALL PASS` (exit 0) or lists each FAIL (exit 1). The walkability round
@@ -20,6 +21,7 @@ from __future__ import annotations
 import math
 import os
 import sys
+import types
 from typing import Any
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -27,6 +29,7 @@ CONTEXT = os.path.dirname(HERE)
 sys.path.insert(0, CONTEXT)
 
 import seoul_plan  # noqa: E402
+import seoul_production  # noqa: E402
 import seoul_rows as rows  # noqa: E402
 import seoul_stadium  # noqa: E402
 import seoul_stadium_checks as sc  # noqa: E402
@@ -170,8 +173,9 @@ def test_openings(ctx: Any) -> None:
         polys = openings[key]
         ccw = all(geom._signed_area(p) > 0 for p in polys)
         check(len(polys) > 0 and ccw, "openings: %s has %d CCW polygons" % (key, len(polys)))
-    check(len(openings[seoul_stadium.OPEN_RISERS]) == len(ctx.role(seoul_stadium.SHAFT_ROLE)),
-          "openings: one riser per archive production shaft")
+    boxes = seoul_production.riser_boxes(ctx)
+    check(len(openings[seoul_stadium.OPEN_RISERS]) == len(boxes) > 0,
+          "openings: one riser per seoul_production.riser_boxes record (%d)" % len(boxes))
     check(len(openings[seoul_stadium.OPEN_WELLS]) == len(seoul_stadium.WELL_DEGS), "openings: three stair wells")
     check(len(openings[seoul_stadium.OPEN_DECK]) >= MIN_DECK, "openings: the deck's lift and stair openings")
     steps = [(seoul_stadium.OPEN_WELL_STEPS, seoul_stadium.OPEN_WELLS),
@@ -181,6 +185,21 @@ def test_openings(ctx: Any) -> None:
     if all(present):
         for key, polys in steps:
             check(len(openings[key]) == len(openings[polys]), "openings: a step-off per polygon of %s" % polys)
+
+
+def test_risers_required(ctx: Any) -> None:
+    """Without seoul_production.riser_boxes the openings raise: the slab is never cut at a stand-in."""
+    real = sys.modules[seoul_stadium.PRODUCTION]
+    bare = types.ModuleType(seoul_stadium.PRODUCTION)
+    bare.__spec__ = real.__spec__   # found where the real one is, but without riser_boxes
+    sys.modules[seoul_stadium.PRODUCTION] = bare
+    try:
+        seoul_stadium.peer_openings(ctx, log=lambda _line: None)
+        check(False, "openings: a seoul_production without riser_boxes is refused")
+    except ImportError:
+        check(True, "openings: a seoul_production without riser_boxes is refused")
+    finally:
+        sys.modules[seoul_stadium.PRODUCTION] = real
 
 
 def test_heads(ctx: Any) -> None:
@@ -315,6 +334,7 @@ def main() -> int:
     objects, constants, _ = seoul_plan.load_archive()
     ctx = seoul_plan.Ctx(objects, constants)
     test_openings(ctx)
+    test_risers_required(ctx)
     test_heads(ctx)
     test_step_edge(ctx)
     test_walk_wall(ctx)
