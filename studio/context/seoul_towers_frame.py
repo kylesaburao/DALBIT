@@ -325,7 +325,8 @@ class Frame:
         self.plan.append((a, b, size, comp, run))
 
     def run(self, family, index, topology=TOPOLOGY_PATH):
-        rid = RUN_ID % (self.tower["key"], RUN_LABEL % (family, index % self.n))
+        """A pattern line's run id: a helix's or column's index wraps round the vertices; a girdle's is its ring."""
+        rid = RUN_ID % (self.tower["key"], RUN_LABEL % (family, index if family == GIRDLE else index % self.n))
         self.runs.setdefault(rid, [topology, 0])
         return rid
 
