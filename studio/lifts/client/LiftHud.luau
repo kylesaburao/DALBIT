@@ -5,7 +5,7 @@
 -- HudText.plate's Panel look, inset by the plate's RingWidth line, which is drawn outside it), laid out by
 -- LiftHudLayout (its header has the geometry): the title row (the current floor at TitleTextSize, then the arrow; while
 -- the car's Loading, LoadingText at ControlTextSize in the floor's place); a rule (HudLines.rule); a chip per floor the
--- car serves (HudChips, ChipKind.Footer: its number and English name, centred; its state's Floors, the service car's
+-- car serves (HudChips, ChipKind.Footer: its figure and English name, centred; its state's Floors, the service car's
 -- its own; highest first, re-laid when the player is in a car serving other floors), lit (State.Lit) while it is one of
 -- the car's calls; a rule; and two door discs, door open and door close (HudIcons dooropen and doorclose at
 -- IconSize.Default in the Secondary role, a RingWidth ring in the Rest ring role, ButtonSize across).
