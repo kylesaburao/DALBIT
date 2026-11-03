@@ -23,12 +23,12 @@
 -- leaves these alone (they are character animations). A failed preload, or an upcoming DJ whose DjSlot is no side,
 -- warns once.
 -- The shared beat: with ClubLife's ShowBeatDjs true (Kit.ClubLife.ShowBeat.Djs) and a ClubBeat Track for the playing
--- key (ClubBeat over Show/TrackData, Kit.ClubLife's Tempo, BarBeats and ShowBeat, and the published CueMap_<key>), the
+-- key (ECLIPSE's one client source, ClubBeatPlace.source(VenueNames.Default), obtained before the Heartbeat starts), the
 -- idle chain and the crate dig take their bars from the track's beat map (DjPlan.idleOn and digOn on DjPlan.gridFrom,
 -- song seconds from TrackStart), the loops play at the Track's bpm from DanceTempo.positionAt and are steered by
 -- DanceTempo.steerAt at ClubBeat.beats of the song seconds, and the upcoming DJ's yield counts the Track's bpm. The mix
 -- and the drop actions stay on NextStart and the cue map (the cues the shared beat's peak events come from). With the
--- switch false, or no Track for the key (warned once a key), today's timing: Tempo_<key> and the cue map's first
+-- switch false, no source (warned once) or no Track for the key (warned once a key), today's timing: Tempo_<key> and the cue map's first
 -- downbeat.
 -- Values are ReplicatedStorage.ClubLife's attributes (Kit.ClubLife.Client: the Gear* ones from Kit.ClubLife.Gear), read
 -- by the names in LIFE below (those other club files use too are ClubNames'); the music player's attributes are
@@ -93,9 +93,9 @@ local DanceTempo = require("./DanceTempo")
 local ClubCues = require("./ClubCues")
 local DjPlan = require("./DjPlan")
 local ClubBeat = require("./ClubBeat")
+local ClubBeatPlace = require("./ClubBeatPlace")
+local VenueNames = require("./VenueNames")
 local ClubWarn = require("./ClubWarn")
-local TrackData = require("./Show/TrackData")
-local Kit = require("../DalbitShared/Kit")
 local TIMES: DjPlan.Times = require("./DjGearTimes")
 -- the player system's and the sound system's modules, once their folders have replicated
 local playerFolder = ReplicatedStorage:WaitForChild(PLACE.PlayerFolder)
@@ -296,25 +296,23 @@ local function cuesOf(key: string): { ClubCues.Cue }
 	end
 	return cues
 end
--- the shared beat: ClubBeat over Show/TrackData, Kit.ClubLife's tempos, bar and ShowBeat params, the published cue maps
+-- the shared beat: ECLIPSE's client source (ClubBeatPlace's, shared with the shake, the bounce and players' dances);
+-- it waits only on ReplicatedStorage.ClubLife and the Emotes configuration, both already here
 local warnBeat = ClubWarn.new(script.Name, warn)
-local beatSource = ClubBeat.new({
-	tracks = TrackData,
-	tempo = Kit.ClubLife.Tempo,
-	beatsPerBar = Kit.ClubLife.BarBeats,
-	params = { energyStep = Kit.ClubLife.ShowBeat.EnergyStep, maxLate = Kit.ClubLife.ShowBeat.MaxLate, accent = nil },
-	cuesOf = function(key: string): { ClubBeat.Cue }?
-		local map = a(CUE_PREFIX .. key)
-		return (ClubBeat.parseCues(if type(map) == "string" then map else nil))
-	end,
-})
+local sourceOk, sourceOrError = pcall(ClubBeatPlace.source, VenueNames.Default)
+local beatSource: ClubBeat.Source? = if sourceOk then sourceOrError else nil
+if beatSource == nil then
+	warnBeat("no shared beat source: the DJs keep the cue map's tempo", tostring(sourceOrError))
+end
 local beatless: { [string]: boolean } = {} -- the keys warned of having no Track
--- the key's shared beat while ShowBeatDjs is on; nil (today's timing) when it is off, or with no Track (warned once)
+-- the key's shared beat while ShowBeatDjs is on; nil (today's timing) when it is off, with no source, or with no Track
+-- (warned once)
 local function beatOf(key: string): ClubBeat.Track?
-	if a(LIFE.ShowBeat) ~= true then
+	local source = beatSource
+	if a(LIFE.ShowBeat) ~= true or source == nil then
 		return nil
 	end
-	local track, why = beatSource:track(key)
+	local track, why = source:track(key)
 	if track == nil and not beatless[key] then
 		beatless[key] = true -- said once a key, so a frame allocates nothing
 		warnBeat("no ClubBeat track: the DJs keep the cue map's tempo", if why ~= nil then key .. ": " .. why else key)
