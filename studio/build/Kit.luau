@@ -7376,6 +7376,32 @@ local SHOW_SHAPES = table.freeze({
 	Tide = table.freeze({ TideCycles = 1, TideSwellFloor = 0.5, TideSwellPeriods = 2, TideReversalShare = 1 / 8 }),
 	Crown = table.freeze({ BreathingInnerShare = 0.5 }),
 })
+-- The club's shared beat (brief 41 item 20; studio/club/client/ClubBeat.luau): each switch true hands its consumer's
+-- musical timing to the show's canonical beat and semantic events, false keeps today's timing at once. Shake: the
+-- camera shake (ClubShake). Djs: DjGear and DjPlan on the clients and the DJs' deck dances on the server. Dancers: the
+-- NPC crowd's dance grid (ClubDance, DanceCrowd), DanceBounce and players' own dances (DancePlay). Npcs: the server's
+-- drop signal (the hype DJ's jumps, the moments, the glowstick throws) and the B2B's phrase grid. No Build constructor
+-- reads these.
+Kit.ClubLife.ShowBeat = table.freeze({
+	Shake = true,
+	Djs = true,
+	Dancers = true,
+	Npcs = true,
+	-- the energy change (0..1) that makes a semantic energy event: about a fifth of the scale, so a track's sections
+	-- (a break, the groove, a drop) each land in their own step and a bar's wobble stays inside one
+	EnergyStep = 0.2,
+	-- seconds a semantic event may fire late and still fire: two of the crowd's ticks, so one late server tick still
+	-- fires its drop
+	MaxLate = 2 * Kit.ClubLife.Tick,
+})
+assert(
+	Kit.ClubLife.ShowBeat.EnergyStep > 0 and Kit.ClubLife.ShowBeat.EnergyStep <= 1,
+	"Kit.ClubLife.ShowBeat.EnergyStep: not in (0, 1]"
+)
+assert(
+	Kit.ClubLife.ShowBeat.MaxLate >= Kit.ClubLife.Tick,
+	"Kit.ClubLife.ShowBeat.MaxLate: under one tick, so a tick may skip an event"
+)
 -- The show core's values for ECLIPSE's moving heads: their manifest (brief 41 item 11; studio/club/client/
 -- EclipseManifest.luau builds it from Plan and Kit.Detail), the interim track analysis (item 14,
 -- studio/club/client/EclipseAnalysis.luau) and the scan's alternate blend; the show adapter reads these. No Build
@@ -8086,10 +8112,12 @@ Kit.ClubLife.Show = table.freeze({
 		Rank = table.freeze({ Heads = 4, Architecture = 3, Lasers = 2, Events = 1, Atmosphere = 0 }),
 	}),
 	-- the room's semantic stream (Show/Semantic, studio/club/client/EclipseRoom.luau): the energy change that makes an
-	-- energy event, and the seconds a semantic event may fire late: the values b4's beat consumers take (its ShowBeat
-	-- EnergyStep and MaxLate), so the room and the shake, DJs and dancers bucket a track alike: a fifth of the scale,
-	-- so a break, the groove and a drop each land in their own step; two of the crowd's ticks late
-	Semantic = table.freeze({ EnergyStep = 0.2, MaxLate = 2 * Kit.ClubLife.Tick }),
+	-- energy event, and the seconds a semantic event may fire late, read from Kit.ClubLife.ShowBeat (the one source b4's
+	-- beat consumers take too), so the room and the shake, DJs and dancers bucket a track alike
+	Semantic = table.freeze({
+		EnergyStep = Kit.ClubLife.ShowBeat.EnergyStep,
+		MaxLate = Kit.ClubLife.ShowBeat.MaxLate,
+	}),
 	-- the room's special-effect events (Show/RoomEvents, studio/club/client/EclipseRoom.luau), per event family by
 	-- Show/RoomNames.EventFamily field name: Cooldown seconds between two of its bursts, at most Cap a track, the
 	-- Sequences (Show/RoomNames.EventSequence values) a burst may step its emitters in, Stagger seconds between steps,
@@ -8185,32 +8213,6 @@ for name, energy in Kit.ClubLife.Show.Energy do
 	assert(energy >= 0 and energy <= 1, "Kit.ClubLife.Show.Energy." .. name .. ": not 0..1")
 end
 assert(Kit.ClubLife.Show.Energy.Peak > Kit.ClubLife.Show.Energy.Drop, "Kit.ClubLife.Show.Energy.Peak: not over Drop")
--- The club's shared beat (brief 41 item 20; studio/club/client/ClubBeat.luau): each switch true hands its consumer's
--- musical timing to the show's canonical beat and semantic events, false keeps today's timing at once. Shake: the
--- camera shake (ClubShake). Djs: DjGear and DjPlan on the clients and the DJs' deck dances on the server. Dancers: the
--- NPC crowd's dance grid (ClubDance, DanceCrowd), DanceBounce and players' own dances (DancePlay). Npcs: the server's
--- drop signal (the hype DJ's jumps, the moments, the glowstick throws) and the B2B's phrase grid. No Build constructor
--- reads these.
-Kit.ClubLife.ShowBeat = table.freeze({
-	Shake = true,
-	Djs = true,
-	Dancers = true,
-	Npcs = true,
-	-- the energy change (0..1) that makes a semantic energy event: about a fifth of the scale, so a track's sections
-	-- (a break, the groove, a drop) each land in their own step and a bar's wobble stays inside one
-	EnergyStep = 0.2,
-	-- seconds a semantic event may fire late and still fire: two of the crowd's ticks, so one late server tick still
-	-- fires its drop
-	MaxLate = 2 * Kit.ClubLife.Tick,
-})
-assert(
-	Kit.ClubLife.ShowBeat.EnergyStep > 0 and Kit.ClubLife.ShowBeat.EnergyStep <= 1,
-	"Kit.ClubLife.ShowBeat.EnergyStep: not in (0, 1]"
-)
-assert(
-	Kit.ClubLife.ShowBeat.MaxLate >= Kit.ClubLife.Tick,
-	"Kit.ClubLife.ShowBeat.MaxLate: under one tick, so a tick may skip an event"
-)
 -- the switches for the clients (ClubLife publishes Client's entries as ReplicatedStorage.ClubLife attributes)
 Kit.ClubLife.Client.ShowBeatShake = Kit.ClubLife.ShowBeat.Shake
 Kit.ClubLife.Client.ShowBeatDjs = Kit.ClubLife.ShowBeat.Djs
