@@ -9,8 +9,9 @@
 --     the previous step's, so every step is a real step and the sequence is fixed per cue. A pose is a line of the
 --     fan at bearing turns, its centre shifted by (shiftX, shiftZ): a fan fixture with slot o = 2u - 1 (its
 --     GroupSlot's u) aims at the zone's floor centre plus spreadShare (h.x (m shiftX + (1 - m) o cos a), 0,
---     h.z (m shiftZ + (1 - m) o sin a)), a = 2 pi turns, m = SHIFT_SHARE, so every target stays inside the spread
---     and a lone head (o = 0) steps too.
+--     h.z (m shiftZ + (1 - m) o sin a)), a = 2 pi turns, m the shift share, so every target stays inside the spread
+--     and a lone head (o = 0) steps too. m is the spec's extra march_shift_share (SceneExtras): default SHIFT_SHARE,
+--     in (0, 1), so two poses never share a slot's point and the fan line never collapses; valid checks it.
 --   - Groups: a fixture in group 2 with a partner (mirror_pairs' right side) takes its partner's target reflected
 --     across spec.mirror, as HAMMER's B side does; every other Aim fixture (the left side, the solos, any other
 --     grouping's fixtures) is a fan fixture. Under the alternating envelope the pairs' crossing lines alternate.
@@ -26,16 +27,18 @@
 -- the fixture's own move runs, [moveStart, moveStart + d) in song seconds, and 1 elsewhere, so every move runs at or
 -- below the floor and the envelope plays unchanged between moves (the core applies it as one Cap layer, which only
 -- lowers). cap allocates nothing.
--- Returns its PatternFamily (SceneTypes), frozen. Pure: no Roblox API, no Kit; requires ShowTypes, SceneTypes, Aim,
--- BeatMap, Hammer, KeyedRandom, StepMoves and Vec. ModuleScript at
+-- Returns its PatternFamily (SceneTypes), frozen. Pure: no Roblox API, no Kit; requires ShowTypes, ShowNames,
+-- SceneTypes, Aim, BeatMap, Hammer, KeyedRandom, SceneExtras, StepMoves and Vec. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.MechanicalMarchFamily. Mirror of
 -- studio/club/client/Show/MechanicalMarchFamily.luau.
 local ShowTypes = require("./ShowTypes")
+local ShowNames = require("./ShowNames")
 local SceneTypes = require("./SceneTypes")
 local Aim = require("./Aim")
 local BeatMap = require("./BeatMap")
 local Hammer = require("./Hammer")
 local KeyedRandom = require("./KeyedRandom")
+local SceneExtras = require("./SceneExtras")
 local StepMoves = require("./StepMoves")
 local Vec = require("./Vec")
 
@@ -51,6 +54,7 @@ type PreparedScene = SceneTypes.PreparedScene
 type PatternFamily = SceneTypes.PatternFamily
 type HammerHold = Hammer.HammerHold
 type HammerPlan = Hammer.HammerPlan
+type ExtraDef = SceneExtras.ExtraDef
 
 -- one pose of the march: the fan line's bearing in turns and its centre's shift, as shares of the spread
 export type MarchPose = { turns: number, shiftX: number, shiftZ: number }
@@ -58,14 +62,26 @@ export type MarchPose = { turns: number, shiftX: number, shiftZ: number }
 -- a fixture's part in the march: a fan slot o, or the partner whose target it mirrors
 type Role = { slot: number?, partner: number? }
 
+-- where the march plays: the zone, the spread share, the poses' shift share and the mirror plane
+type Layout = { zone: Zone, spread: number, shift: number, mirror: MirrorPlane? }
+
 local TAU = 2 * math.pi
 -- mirror_pairs' right side, whose fixtures mirror their partner
 local RIGHT_GROUP = 2
 -- shares are in (0, 1]
 local SHARE_MIN = 0
 local SHARE_MAX = 1
--- the share of the spread a pose's centre shift takes; the fan line keeps the rest
+-- the default share of the spread a pose's centre shift takes; the fan line keeps the rest
 local SHIFT_SHARE = 0.35
+local SHIFT_SHARE_DEF = SceneExtras.def(
+	ShowNames.Extra.MarchShiftShare,
+	SHIFT_SHARE,
+	SHARE_MIN,
+	SHARE_MAX,
+	SceneExtras.OPEN,
+	SceneExtras.OPEN
+)
+local EXTRAS: { ExtraDef } = table.freeze({ SHIFT_SHARE_DEF })
 
 -- the march's poses: the two diagonals, the 1/8-turn line shifted to either side along z and the 3/8-turn line to
 -- either side along x. Lines of the two bearings differ only in x for a slot, and their shifts differ in z, so any
@@ -83,6 +99,7 @@ local function valid(spec: SceneSpec, zones: { [string]: Zone }): boolean
 		and spec.periodBeats > 0
 		and spec.spreadShare > SHARE_MIN
 		and spec.spreadShare <= SHARE_MAX
+		and SceneExtras.valid(spec, EXTRAS)
 end
 
 -- step k's pose index: keyed, never the previous step's
@@ -95,10 +112,11 @@ local function poseIndex(variationKey: string, k: number, previous: number?): nu
 end
 
 -- a fan slot's target in a pose
-local function fanPoint(zone: Zone, spread: number, o: number, pose: MarchPose): Vec3
-	local c, h, a = zone.center, zone.halfExtents, TAU * pose.turns
-	local x = SHIFT_SHARE * pose.shiftX + (1 - SHIFT_SHARE) * o * math.cos(a)
-	local z = SHIFT_SHARE * pose.shiftZ + (1 - SHIFT_SHARE) * o * math.sin(a)
+local function fanPoint(layout: Layout, o: number, pose: MarchPose): Vec3
+	local spread, shift = layout.spread, layout.shift
+	local c, h, a = layout.zone.center, layout.zone.halfExtents, TAU * pose.turns
+	local x = shift * pose.shiftX + (1 - shift) * o * math.cos(a)
+	local z = shift * pose.shiftZ + (1 - shift) * o * math.sin(a)
 	return Vec.new(c.x + spread * h.x * x, c.y - h.y, c.z + spread * h.z * z)
 end
 
@@ -120,26 +138,20 @@ local function rolesOf(scene: SceneContext): { [number]: Role }
 end
 
 -- a fixture's target in a pose: its fan point, or its partner's reflected; nil when neither can be formed
-local function target(
-	roles: { [number]: Role },
-	zone: Zone,
-	spread: number,
-	mirror: MirrorPlane?,
-	i: number,
-	pose: MarchPose
-): Vec3?
+local function target(roles: { [number]: Role }, layout: Layout, i: number, pose: MarchPose): Vec3?
 	local role = roles[i]
 	local slot = role.slot
 	if slot ~= nil then
-		return fanPoint(zone, spread, slot, pose)
+		return fanPoint(layout, slot, pose)
 	end
 	local partner = role.partner
 	local partnerRole = if partner ~= nil then roles[partner] else nil
 	local partnerSlot = if partnerRole ~= nil then partnerRole.slot else nil
+	local mirror = layout.mirror
 	if partnerSlot == nil or mirror == nil then
 		return nil
 	end
-	local reflected = Aim.reflect(fanPoint(zone, spread, partnerSlot, pose), mirror.point, mirror.normal)
+	local reflected = Aim.reflect(fanPoint(layout, partnerSlot, pose), mirror.point, mirror.normal)
 	return if reflected.ok then reflected.value else nil
 end
 
@@ -169,7 +181,13 @@ local function compileCue(scene: SceneContext, roles: { [number]: Role }, cue: S
 		local t = maybeTimes[k]
 		times[k] = if t ~= nil then t elseif k > 1 then times[k - 1] else 0
 	end
-	local spread, mirror = scene.spec.spreadShare, scene.spec.mirror
+	local spec = scene.spec
+	local layout: Layout = table.freeze({
+		zone = scene.zone,
+		spread = spec.spreadShare,
+		shift = SceneExtras.value(spec, SHIFT_SHARE_DEF),
+		mirror = spec.mirror,
+	})
 	local perFixture: { { HammerHold } } = {}
 	for i, f in scene.fixtures do
 		local limits = f.limits
@@ -178,7 +196,7 @@ local function compileCue(scene: SceneContext, roles: { [number]: Role }, cue: S
 		else
 			local targets: { Vec3? } = table.create(#starts)
 			for k, pose in poses do
-				targets[k] = if maybeTimes[k] ~= nil then target(roles, scene.zone, spread, mirror, i, pose) else nil
+				targets[k] = if maybeTimes[k] ~= nil then target(roles, layout, i, pose) else nil
 			end
 			perFixture[i] = StepMoves.plan(f, scene.rests[i], targets, times, StepMoves.scaled(limits, scale))
 		end

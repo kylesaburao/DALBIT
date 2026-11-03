@@ -18,9 +18,10 @@
 --     the track's set for the scene rule's drops: ShowNames.SetKind.Hard for a key in Kit.Sound.Party.Eclipse, else Club
 --   EclipseShow.specs(kit, pit) -> { [SceneId]: SceneSpec }?
 --     every Kit.ClubLife.Show.Specs row as a SceneSpec over the pit zone: its ShowNames field names read as their
---     values, spreadShare and groups Kit's SpecKnobs, pulseEvery and pulseWidth HAMMER's pulse (Kit's Hammer.Every and
---     Width, the catalogue's paired pulse), and for a MirrorPairs grouping HAMMER's mirror plane (below); nil when a row
---     or a field names nothing in ShowNames
+--     values (its Extras keys as ShowNames.Extra's), its knobs (SpreadShare, Groups, PulseEvery, PulseWidth) the row's
+--     own, rare the scene's Kit.ClubLife.Show.Fits Rare (false for a scene with no fit, which playable leaves out), and
+--     for a MirrorPairs grouping HAMMER's mirror plane (below); nil when a row, a field or an Extras key names nothing
+--     in ShowNames
 --   EclipseShow.playable(kit, specs) -> ({ SceneId }?, { string })
 --     the scenes Kit.ClubLife.Show.Scenes names that the core can play, in Kit's order: BASELINE, and each other scene
 --     with a Kit fit and either a spec whose pattern Show/Scenes registers a family for, or (without a spec) ORBIT and
@@ -39,7 +40,8 @@
 --     1 / Kit.ClubLife.Rave.Cones.MomentSpeed (BaselineScan.speedScale), each VIP-tagged head alternating with its
 --     ledge zone (EclipseManifest.vipZoneId), ORBIT and HAMMER's own parameters over the pit from Kit.ClubLife.Show
 --     (HAMMER's mirror plane the pit's middle line along its length, its normal the shorter half extent's axis, the
---     pairing's tolerances from metres to studs), CalmShare, HardMax and the planner's policy (Planner).
+--     pairing's tolerances from metres to studs), CalmShare, HardMax, TransitionBeats (each cue boundary's transition
+--     window, ShowConfig.transitionBeats) and the planner's policy (Planner).
 --     A track whose analysis has no beat grid (no tempo, or a tempo or duration that isn't positive) is refused with
 --     the analysis's reason, as ShowCore refuses it; an unknown scene name or spec row is InvalidInput.
 --   adapter:prepare(trackKey, duration?) -> Outcome<Show>
@@ -114,6 +116,7 @@ local PATTERN_BY_NAME: { [string]: ShowTypes.Pattern } = table.freeze(table.clon
 local GROUPING_BY_NAME: { [string]: ShowTypes.Grouping } = table.freeze(table.clone(ShowNames.Grouping))
 local ENVELOPE_BY_NAME: { [string]: ShowTypes.Envelope } = table.freeze(table.clone(ShowNames.Envelope))
 local TRANSITION_BY_NAME: { [string]: ShowTypes.Transition } = table.freeze(table.clone(ShowNames.Transition))
+local EXTRA_BY_NAME: { [string]: ShowNames.Extra } = table.freeze(table.clone(ShowNames.Extra))
 -- the intents a step returns while its track can't compile yet: none, shared and never written
 local NONE: { FixtureIntent } = table.freeze({})
 -- why playable leaves a scene out
@@ -132,7 +135,7 @@ local SOURCE: { TrackData: TrackSource, Interim: TrackSource } = table.freeze({
 export type FitInput = { Energy: number, Fluidity: number, Rare: boolean }
 
 -- a scene's heads row as Kit.ClubLife.Show.Specs writes it: Pattern, Grouping, Envelope, Entry and Exit are field names
--- of ShowNames.Pattern, Grouping, Envelope and Transition
+-- of ShowNames.Pattern, Grouping, Envelope and Transition, and Extras' keys field names of ShowNames.Extra
 export type SpecInput = {
 	Pattern: string,
 	Grouping: string,
@@ -144,7 +147,11 @@ export type SpecInput = {
 	Entry: string,
 	Exit: string,
 	DurationBeats: number,
-	Rare: boolean,
+	SpreadShare: number,
+	Groups: number,
+	PulseEvery: number,
+	PulseWidth: number,
+	Extras: { [string]: number }?,
 }
 
 -- Kit.ClubLife.Show's values the adapter reads (with the manifest's and the analysis's)
@@ -162,7 +169,7 @@ export type ShowKit = {
 	Scenes: { string },
 	Fits: { [string]: FitInput },
 	Specs: { [string]: SpecInput },
-	SpecKnobs: { SpreadShare: number, Groups: number },
+	TransitionBeats: number,
 	Orbit: { PeriodBeats: number, RadiusShare: number, Floor: number, Peak: number, BreathBeats: number },
 	Hammer: {
 		HoldBeats: number,
@@ -291,17 +298,36 @@ local function mirrorOf(show: ShowKit, pit: Zone): MirrorPlane
 	}
 end
 
--- one Kit spec row as a SceneSpec over the pit, or nil when a field names nothing in ShowNames
-local function specOf(show: ShowKit, row: SpecInput, pit: Zone, mirror: MirrorPlane): SceneSpec?
+-- whether every key of a Kit row's Extras names a ShowNames.Extra, and the Extras by their values (nil when the row
+-- has none)
+local function extrasOf(row: SpecInput): (boolean, { [string]: number }?)
+	local extras = row.Extras
+	if extras == nil then
+		return true, nil
+	end
+	local out: { [string]: number } = {}
+	for name, x in extras do
+		local key: ShowNames.Extra? = EXTRA_BY_NAME[name]
+		if key == nil then
+			return false, nil
+		end
+		out[key] = x
+	end
+	return true, out
+end
+
+-- one Kit spec row as a SceneSpec over the pit, rare from the scene's fit, or nil when a field or an Extras key names
+-- nothing in ShowNames
+local function specOf(row: SpecInput, fit: FitInput?, pit: Zone, mirror: MirrorPlane): SceneSpec?
 	local pattern: ShowTypes.Pattern? = PATTERN_BY_NAME[row.Pattern]
 	local grouping: ShowTypes.Grouping? = GROUPING_BY_NAME[row.Grouping]
 	local envelope: ShowTypes.Envelope? = ENVELOPE_BY_NAME[row.Envelope]
 	local entry: ShowTypes.Transition? = TRANSITION_BY_NAME[row.Entry]
 	local exit: ShowTypes.Transition? = TRANSITION_BY_NAME[row.Exit]
-	if pattern == nil or grouping == nil or envelope == nil or entry == nil or exit == nil then
+	local named, extras = extrasOf(row)
+	if pattern == nil or grouping == nil or envelope == nil or entry == nil or exit == nil or not named then
 		return nil
 	end
-	local knobs, hammer = show.SpecKnobs, show.Hammer
 	return {
 		pattern = pattern,
 		grouping = grouping,
@@ -313,13 +339,15 @@ local function specOf(show: ShowKit, row: SpecInput, pit: Zone, mirror: MirrorPl
 		entry = entry,
 		exit = exit,
 		durationBeats = row.DurationBeats,
-		rare = row.Rare,
+		-- a scene with no fit is never played (playable leaves it out, warned), so its rare is never read
+		rare = if fit ~= nil then fit.Rare else false,
 		zoneId = pit.id,
-		spreadShare = knobs.SpreadShare,
-		groups = knobs.Groups,
-		pulseEvery = hammer.Every,
-		pulseWidth = hammer.Width,
+		spreadShare = row.SpreadShare,
+		groups = row.Groups,
+		pulseEvery = row.PulseEvery,
+		pulseWidth = row.PulseWidth,
 		mirror = if grouping == ShowNames.Grouping.MirrorPairs then mirror else nil,
+		extras = extras,
 	}
 end
 
@@ -329,7 +357,7 @@ function EclipseShow.specs(kit: KitInput, pit: Zone): { [SceneId]: SceneSpec }?
 	local out: { [SceneId]: SceneSpec } = {}
 	for name, row in show.Specs do
 		local id: SceneId? = SCENE_BY_NAME[name]
-		local spec = specOf(show, row, pit, mirror)
+		local spec = specOf(row, show.Fits[name], pit, mirror)
 		if id == nil or spec == nil then
 			return nil
 		end
@@ -505,6 +533,7 @@ function EclipseShow.config(
 			hammer = hammerOf(show, pit),
 			calmShare = show.CalmShare,
 			hardMax = show.HardMax,
+			transitionBeats = show.TransitionBeats,
 			planner = {
 				rareBudget = show.Planner.RareBudget,
 				maxRepeat = show.Planner.MaxRepeat,
