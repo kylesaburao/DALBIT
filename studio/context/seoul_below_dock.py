@@ -135,7 +135,7 @@ def _ramp_face(dock, hs):
 
 
 def _platform_rect(dock, hs):
-    """The platform's rect in its own frame, held FIT_OFF off the hall's wall faces (their bands stand proud)."""
+    """The platform's rect in its own frame, held FIT_OFF off the hall's wall faces (clear of their skirting)."""
     pl, hall = dock["platform"], dock["hall"]
     turn = (pl["yaw"] - hall["yaw"]) % 90.0
     if min(turn, 90.0 - turn) > 1e-6:
@@ -225,13 +225,13 @@ def _hall_wall(fit, hall, plan):
     side = plan["face_side"]
     sgn = -1 if side.endswith("-") else 1
     if side[0] == "v":
-        a, b, inset = (-hw - t, sgn * (hd + t / 2)), (hw + t, sgn * (hd + t / 2)), 0.0
+        a, b = (-hw - t, sgn * (hd + t / 2)), (hw + t, sgn * (hd + t / 2))
     else:
-        a, b, inset = (sgn * (hw + t / 2), -hd), (sgn * (hw + t / 2), hd), hs["RECESS"]
+        a, b = (sgn * (hw + t / 2), -hd), (sgn * (hw + t / 2), hd)
     m = fit.sp.piece(ROLES["hall_wall"])
     opening = (plan["opening_s"], plan["opening_w"], ft + plan["open_h"], ft)
     kit.wall(fit.sp.w, fit.f, a[0], a[1], b[0], b[1], -ft, h + 2 * ft, t, finish=kit.FIN["wall_dark"],
-             model=fit.sp.model, openings=(opening,), meta=m, bands=True, inset=inset, face=(ft, h + ft))
+             model=fit.sp.model, openings=(opening,), meta=m, bands=True, face=(ft, h + ft))
 
 
 def _platform(fit, plan):

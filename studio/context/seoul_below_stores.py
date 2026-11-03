@@ -29,7 +29,13 @@ omit}.
 The suite: python3 studio/context/tests/seoul_below_stores_test.py
 """
 import math
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import seoul_below_kit as KIT  # noqa: E402 (the racking's sizes are the kit's; build() is handed the same module)
+
+_KH = KIT.house()
 
 STORE_KINDS = frozenset(("store_equipment", "store_cable", "spares_cage", "deep_storage"))
 SPARES_KIND = "spares_cage"
@@ -51,9 +57,10 @@ CHUNK = dict(parts=900, why="a model stays under the contract's ~1,000 parts wit
 AISLE = dict(main=12, cross=6, door_side=2, door_depth=10,
              why="answer 23's fitted stores: a 12 aisle down the long axis (trolleys, two players abreast), 6 between "
                  "racks (a pallet jack and a player); a door's mouth kept clear 2 either side and 10 deep")
-RACK = dict(depth=4, bay=8, post=0.4, beam_h=0.5, beam_t=0.3, deck_t=0.2, pitch=5, ceiling_clear=2, brace_t=0.15,
-            why="selective pallet racking: 1.2 m frames, 2.4 m beams for two pallets, 12 cm uprights, 15 cm step "
-                "beams, mesh decks, 1.5 m between levels; its goods 0.6 m under the ceiling's services")
+RACK = dict(depth=_KH["RACK_DEPTH"], bay=_KH["RACK_BAY"], post=_KH["RACK_POST"], beam_h=_KH["RACK_BEAM_H"],
+            beam_t=_KH["RACK_BEAM_T"], deck_t=_KH["RACK_DECK_T"], pitch=5, ceiling_clear=2,
+            why="the kit's pallet racking (kit.pallet_rack, its sizes); 1.5 m between levels; its goods 0.6 m under "
+                "the ceiling's services")
 GOODS = dict(
     gap=0.3, head=0.5,
     case=dict(l=3.2, d=2.0, h=2.2, band=0.15, band_proud=0.04, band_at=0.7),
@@ -353,40 +360,18 @@ def _rack_levels(h):
 
 
 def _rack(fit, r, h, mix, index):
-    """One pallet rack: uprights, step beams, mesh decks, end-frame braces, and goods on every level."""
-    k, d, post = fit.fin, RACK["depth"], RACK["post"]
+    """One pallet rack (the kit's pallet_rack: uprights, step beams, mesh decks, end-frame braces) with goods on every
+    level, the floor's included."""
     levels, top = _rack_levels(h)
     if len(levels) == 0:
         raise ValueError("seoul_below_stores: a room %.1f high holds no rack level" % h)
     m = fit.sp.piece(ROLES["rack"])
-    post_h = levels[-1] + RACK["deck_t"] + post
-    ends = [r["v0"] + post / 2 + b * RACK["bay"] for b in range(r["bays"] + 1)]
-    for v in ends:
-        for s in (-1, 1):
-            fit.box(m, r["u"] + s * (d / 2 - post / 2), v, 0, post, post, post_h, k["grate"])
-        _braces(fit, m, r["u"], v, levels[0], post_h)
-    for b in range(r["bays"]):
-        va, vb = ends[b] + post / 2, ends[b + 1] - post / 2
-        for zt in levels:
-            for s in (-1, 1):
-                fit.box(m, r["u"] + s * (d / 2 - RACK["beam_t"] / 2), (va + vb) / 2, zt - RACK["beam_h"],
-                        RACK["beam_t"], vb - va, RACK["beam_h"], k["steel"])
-            fit.box(m, r["u"], (va + vb) / 2, zt, d, vb - va, RACK["deck_t"], k["grate"])
-        floors = [0.0] + [zt + RACK["deck_t"] for zt in levels]
-        roofs = [zt - RACK["beam_h"] for zt in levels] + [top]
-        for lv, (z0, z1) in enumerate(zip(floors, roofs)):
-            kind = mix[(index * 3 + b * 2 + lv) % len(mix)]
-            _goods(fit, kind, r["u"], va, vb, z0, z1 - GOODS["head"], d - 2 * RACK["beam_t"])
-
-
-def _braces(fit, m, u, v, z0, z1):
-    """Two diagonals in an end frame's plane between its uprights (decor: their ends meet the uprights askew)."""
-    span = RACK["depth"] - 2 * RACK["post"]
-    rise = (z1 - z0) / 2
-    ang = math.degrees(math.atan2(rise, span))
-    for k, sgn in ((0, 1), (1, -1)):
-        fit.box(m, u, v, z0 + rise * (k + 0.5) - RACK["brace_t"] / 2, math.hypot(span, rise), RACK["brace_t"],
-                RACK["brace_t"], fit.fin["steel"], flags="d", pitch=sgn * ang)
+    rack = fit.sp.kit.pallet_rack(fit.sp.w, fit.f, r["u"], r["v0"], r["v1"], levels, model=fit.sp.model, top=top,
+                                  meta=m)
+    for sl in rack["slots"]:
+        kind = mix[(index * 3 + sl["bay"] * 2 + sl["level"]) % len(mix)]
+        _goods(fit, kind, r["u"], sl["v0"], sl["v1"], sl["z0"], sl["z1"] - GOODS["head"],
+               RACK["depth"] - 2 * RACK["beam_t"])
 
 
 def _goods(fit, kind, u, va, vb, z0, zmax, depth):
