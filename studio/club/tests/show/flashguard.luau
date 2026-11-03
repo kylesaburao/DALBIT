@@ -19,6 +19,7 @@ type FlashRequest = RoomTypes.FlashRequest
 type FlashParams = RoomTypes.FlashParams
 type FlashPlan = RoomTypes.FlashPlan
 type RoomFamily = RoomTypes.RoomFamily
+type FlashGate = RoomTypes.FlashGate
 
 local Family = RoomNames.RoomFamily
 local NAN = 0 / 0
@@ -257,7 +258,7 @@ end)
 test("the gate holds at its tolerance edges", function()
 	local tolerance = 0.25
 	local plan = compiled({ request("heads", 2, Family.Heads, 0) }, params(0), false)
-	local gate = FlashGuard.gate(plan, Family.Heads, tolerance)
+	local gate: FlashGate = FlashGuard.gate(plan, Family.Heads, tolerance)
 	for _, t in { 2, 2 - tolerance, 2 + tolerance } do
 		check(FlashGuard.allowedAt(plan, Family.Heads, t, tolerance), "edge " .. t .. " refused")
 		check(gate(t), "gate edge " .. t .. " refused")
@@ -274,8 +275,8 @@ test("two plans from different requests answer independently when queried interl
 	local tolerance = 0.25
 	local first = compiled({ request("a", 1, Family.Heads, 0) }, params(0), false)
 	local second = compiled({ request("b", 3, Family.Heads, 0), request("c", 5, Family.Lasers, 0) }, params(0), false)
-	local firstGate = FlashGuard.gate(first, Family.Heads, tolerance)
-	local secondGate = FlashGuard.gate(second, Family.Heads, tolerance)
+	local firstGate: FlashGate = FlashGuard.gate(first, Family.Heads, tolerance)
+	local secondGate: FlashGate = FlashGuard.gate(second, Family.Heads, tolerance)
 	for _ = 1, 3 do
 		check(firstGate(1) and not secondGate(1), "first's onset leaked")
 		check(secondGate(3) and not firstGate(3), "second's onset leaked")
