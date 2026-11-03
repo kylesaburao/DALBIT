@@ -12,7 +12,11 @@
 --     calm share, as HAMMER is; the frame uses the compiled cue for its comfort motion scale;
 --   - per frame, compiled.aim(index, songTime, beat, motionScale) gives manifest fixture index's pan, tilt, speed share
 --     and reason, allocating nothing beyond what Aim.aimAt returns. pan and tilt nil with Unreachable is an
---     unreachable target (I12); a lowered move is Downgraded. The core only calls aim for Aim fixtures.
+--     unreachable target (I12); a lowered move is Downgraded. The core only calls aim for Aim fixtures;
+--   - per frame, compiled.cap(index, songTime, beat), when the family gives one, is fixture index's light ceiling in
+--     [0, 1] (a family's own dark or dim intervals, such as its moves); the core applies it through the compositor as
+--     a Cap layer, so it only ever lowers (I03, I04), and leaves the light alone where cap is nil. A ceiling that
+--     isn't finite and non-negative makes the fixture dark, valid false, reason InvalidInput.
 -- The light is never the family's: the core runs Envelopes by spec.envelope over the lit subset (Groupings.lit).
 -- ModuleScript at ReplicatedStorage.DalbitClub.Show.SceneTypes. Mirror of studio/club/client/Show/SceneTypes.luau.
 local ShowTypes = require("./ShowTypes")
@@ -52,9 +56,10 @@ export type SceneContext = {
 }
 
 -- one cue compiled at one motion scale: the aim of manifest fixture index at (songTime, beat) under the frame's
--- comfort motion scale, as (pan?, tilt?, speed share, reason?)
+-- comfort motion scale, as (pan?, tilt?, speed share, reason?), and optionally its light ceiling in [0, 1]
 export type CompiledCue = {
 	aim: (index: number, songTime: number, beat: number, motionScale: number) -> (number?, number?, number, Reason?),
+	cap: ((index: number, songTime: number, beat: number) -> number)?,
 }
 
 -- a scene prepared once: compile binds one cue at one motion scale (1, or the config's calm share)
