@@ -12,8 +12,9 @@
 --       -- the B2B stay at every level
 --   ClubLifeLevel.extras(S, owner) -- after the cast: the extras' runner, its counts the entry's Counts less the fixed
 --       -- cast (VenueRun.extraCounts: Night NightShare of the event dancers, Full all of them, Low and Off none),
---       -- arriving and leaving at the entry's ArriveRate and LeaveRate through the lift front, on the pit's spots no
---       -- one else holds, in the entry's Crowd.Looks (VenueLooks; EventLooks for ECLIPSE), its bodies ClubLifeExtras';
+--       -- arriving and leaving at the entry's ArriveRate and LeaveRate through the lift front's row (ClubLifeExit.row),
+--       -- on the pit's spots no one else holds, in the entry's Crowd.Looks (VenueLooks; EventLooks for ECLIPSE), its
+--       -- bodies ClubLifeExtras';
 --       -- stopped (every body retired) when owner goes. A missing look list is warned once and runs no extras
 --   ClubLifeLevel.runnerOn(entry) -> boolean   -- whether the entry's Crowd.Runner is on
 -- Warnings go through one ClubWarn warner per venue (each reason and detail once).
@@ -93,7 +94,11 @@ function ClubLifeLevel.extras(S: S, owner: Script)
 		return
 	end
 	local points = Extras.points(S)
-	local front = Extras.point(Exit.front(S))
+	-- the runner's ways in and out: the lift front's row (ClubLifeExit.row), whose clear point each body takes
+	local fronts: { VenueCrowd.Point } = {}
+	for _, v in Exit.row(S) do
+		table.insert(fronts, Extras.point(v))
+	end
 	local data, why = VenueRun.crowd({
 		id = S.venue.id,
 		crowd = {
@@ -102,8 +107,8 @@ function ClubLifeLevel.extras(S: S, owner: Script)
 			LeaveRate = crowd.LeaveRate,
 		},
 		spots = points,
-		entrances = { front },
-		exits = { front },
+		entrances = fronts,
+		exits = fronts,
 		spacing = C.SpotSpacing,
 		inset = C.SpotInset,
 		keyed = KeyedRandom,

@@ -20,8 +20,10 @@
 --       -- VIP key), first (the spot indices taken before the rest, or nil), near (the spots a clubber takes first, or
 --       -- nil): the pit (ClubSpots.spots, near the ClubberBooth share nearest the booth), the VIP floor (the dance
 --       -- inlay's tile centres, VipPreferred first) and the lounge (the VIP floor's spots, no preference)
+--   liftDoor                  -- the lower service lift's door line as a plan rect { x0, y0, x1, y1 } (its width along
+--                             -- the core's north face)
 --   liftFront                 -- the B2B DJs' way in: the plan point in front of the lower service lift's door
---                             -- (HouseRules.post on its north face, Kit.Npc.AisleGap out)
+--                             -- (HouseRules.post on liftDoor's north face, Kit.Npc.AisleGap out)
 --   Route.Vestibule, .Front, .Handover -- route's points: the lounge is reached from the vestibule and left for the
 --       -- DJ's front; the hand-over point (Kit.ClubLife.GuestSet.Front) is the route's last navmesh point
 --   NorthSide, asideWalk      -- B.Wait's north side (by the laptop), and the seconds its step back to the back line
@@ -66,6 +68,7 @@ export type Geo = {
 	pitArea: Area,
 	vipArea: Area,
 	loungeArea: Area,
+	liftDoor: { number },
 	liftFront: { number },
 	Route: { Vestibule: number, Front: number, Handover: number },
 	NorthSide: number,
@@ -161,6 +164,7 @@ function ClubLifeGeo.new(o: Opts): Geo
 		pitArea = pitArea,
 		vipArea = vipArea,
 		loungeArea = area(vipArea.spots, vipArea.key, nil, nil),
+		liftDoor = table.freeze(liftDoor),
 		liftFront = liftFront,
 		Route = routePoints(route),
 		NorthSide = northSide,
