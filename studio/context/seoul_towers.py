@@ -59,9 +59,18 @@ order, so Luau and Python count alike:
   z + floorStep) touches no clear band (z < z1 and z + floorStep > z0). A lit floor gets per facet one panel
   ([litFinish] P:Glow, named [panelName]) and [people] people ([personFinish] P:Hood, named [personName]), both in
   front of the glass line, as Context.luau's floorLine (F:TowerGlass is opaque): the panel [litT] out from [set] into
-  the glass, from zb = z + [edge] to zt = z + floorStep - [edge] - [spandrel], along the chord less [finW] / 2 + [set]
-  at each end; its people in front of it out to [personD] (from [set] into it), standing on zb. Both are built at
+  the glass, from zb = z + [edge] to zt = z + floorStep - [edge] - [spandrel], its ends clear of the facet edges (Panel
+  ends, below); its people in front of it out to [personD] (from [set] into it), standing on zb. Both are built at
   their finish's own Transparency and Color, the lit look CityLights keeps.
+- Panel ends (no effect on the count). The panel's lines lie panelIn = [glassIn] + ([set] - [litT]) / 2 inside the
+  outline at zb and at zt. On each line L, a corner v's margin is e = [finW] / cos(h) + ([set] + [litT]) / 2
+  * tan(h) + [set], h half the line's turn at v (c = the dot of v's two facet normals, cos(h) = sqrt((1 + c) / 2),
+  tan(h) = sqrt((1 - c) / (1 + c))): a mitred edge member's half width along the facet, as much again for its
+  drift off the line's corner where the facets turn between rings (GUST's twist: the member runs straight between
+  the rings' mitred corners), its slant across the panel's depth, and a coplanar step. For facet k:
+  a_L = e(k) / chord_L, b_L = 1 - e(k + 1) / chord_L; a = max over both lines, b = min; the panel is centred at
+  fraction (a + b) / 2 of the facet on both lines and is (b - a) * min(chord at zb, chord at zt) wide, so neither end
+  meets an edge member (check_panels).
 - People (where they stand; no effect on the count). Insets from the outline: the people's centre line
   personIn = [glassIn] + ([set] - [litT] - [personD]) / 2, the mullions' mullionIn = [glassIn] + [set] - [fin2D] / 2;
   margin = max([finW], [fin2W]) / 2 + [set] + |personIn - mullionIn|. For facet k: the grid is 0, 1 and every
@@ -363,7 +372,24 @@ def depths():
     mullion = TIER["glass_in"] + SET - TIER["fin2_d"] / 2
     edge = SET + TIER["fin_d"] / 2
     margin = max(TIER["fin_w"], TIER["fin2_w"]) / 2 + SET + abs(person - mullion)
-    return dict(person=person, mullion=mullion, edge=edge, margin=margin)
+    panel = TIER["glass_in"] + (SET - L["lit_t"]) / 2
+    return dict(person=person, mullion=mullion, edge=edge, margin=margin, panel=panel, panel_t=SET + L["lit_t"])
+
+
+def corner_margin(poly, v):
+    """A lit panel's margin at corner v of its line (the rule's "Panel ends")."""
+    ns = _normals(poly)
+    c = ns[v - 1][0] * ns[v][0] + ns[v - 1][1] * ns[v][1]
+    cos_h, tan_h = math.sqrt((1 + c) / 2), math.sqrt((1 - c) / (1 + c))
+    return TIER["fin_w"] / cos_h + depths()["panel_t"] / 2 * tan_h + SET
+
+
+def panel_span(lo, hi, k):
+    """Facet k's (0-based) lit panel on its lines at zb (lo) and zt (hi): (centre fraction, width)."""
+    k1 = (k + 1) % len(lo)
+    a = max(corner_margin(L, k) / _chord(L, k) for L in (lo, hi))
+    b = min(1 - corner_margin(L, k1) / _chord(L, k) for L in (lo, hi))
+    return (a + b) / 2, (b - a) * min(_chord(lo, k), _chord(hi, k))
 
 
 def lit_band(z):
@@ -951,10 +977,65 @@ def check_people(towers, tables):
     return out
 
 
+def _edge_at(record, k, zz, line):
+    """Facet edge member k at height zz: its centre-line point and its outward bisector (unit, plan)."""
+    for z0, z_hi, _ in facade_sections(record):
+        if z0 <= zz <= z_hi:
+            break
+    lo = line(z0)
+    a, b = inset(lo, depths()["edge"]), inset(line(z_hi), depths()["edge"])
+    e = _lerp2(a[k], b[k], (zz - z0) / (z_hi - z0))
+    bx, by = lo[k][0] - a[k][0], lo[k][1] - a[k][1]
+    ln = math.sqrt(bx * bx + by * by)
+    return e, (bx / ln, by / ln)
+
+
+def check_panels(towers, tables):
+    """No lit panel's corner lies in a facet edge member's footprint (at zb and zt), and none is degenerate."""
+    out = []
+    dp = depths()
+    for t, f in zip(towers, tables["Facade"]["towers"]):
+        n, hits, least, panels = t["sides"], 0, math.inf, 0
+        cache = {}
+
+        def line(z, t=t, cache=cache):
+            if z not in cache:
+                cache[z] = envelope(t, z)
+            return cache[z]
+
+        for j, z in floor_lines(t):
+            if not is_lit(t, j, z, f["clearBands"]):
+                continue
+            zb, zt = lit_band(z)
+            lo, hi = inset(line(zb), dp["panel"]), inset(line(zt), dp["panel"])
+            for k in range(n):
+                k1 = (k + 1) % n
+                frac, w = panel_span(lo, hi, k)
+                panels += 1
+                least = min(least, w)
+                for L, zz in ((lo, zb), (hi, zt)):
+                    dx, dy = L[k1][0] - L[k][0], L[k1][1] - L[k][1]
+                    ln = math.sqrt(dx * dx + dy * dy)
+                    d, nrm = (dx / ln, dy / ln), _normals(L)[k]
+                    c = _lerp2(L[k], L[k1], frac)
+                    for v in (k, k1):
+                        e, bis = _edge_at(t, v, zz, line)
+                        for sa in (-1, 1):
+                            for sn in (-1, 1):
+                                px = c[0] + d[0] * sa * w / 2 + nrm[0] * sn * dp["panel_t"] / 2 - e[0]
+                                py = c[1] + d[1] * sa * w / 2 + nrm[1] * sn * dp["panel_t"] / 2 - e[1]
+                                hits += (abs(px * -bis[1] + py * bis[0]) < TIER["fin_w"] / 2
+                                         and abs(px * bis[0] + py * bis[1]) < TIER["fin_d"] / 2)
+        out.append((hits == 0 and least >= TR.MIN_LEG,
+                    f"{t['key']} lit panels: {panels}, no corner in a facet edge's footprint ({hits} in one), "
+                    f"narrowest {least:.2f}"))
+    return out
+
+
 def checks(ctx, tables):
     towers = tower_records(ctx)
     out = check_ids(ctx) + check_lofts(ctx, towers) + check_rows(tables) + check_galleries(ctx, tables)
-    out += check_facade(towers, tables) + check_people(towers, tables)
+    out += check_facade(towers, tables) + check_people(towers, tables) + check_panels(towers, tables)
     for stem, mod in load_modules(note=False):
         if "checks" in mod:
             out += list(mod["checks"](ctx, tables))
