@@ -16,6 +16,8 @@ in the loft's order:
 
 API
     levels(record, spec) -> [z, ...]
+    steps(z0, z1, step) -> [z0, ..., z1]: z0 to z1 divided evenly into the fewest sections no taller than step (a
+        step's levels, and any line's own levels between two heights)
     level_polygon(record, z) -> [(x, y), ...]: the loft's polygon at z: a ring's own vertices when z is a ring's z,
         else seoul_towers.envelope(record, z) (the archive's stitching between the rings round z)
     polygons(record, zs) -> [level_polygon(record, z) for z in zs]
@@ -61,9 +63,12 @@ def levels(record, spec):
         return [z for z, _ in rings]
     if isinstance(choice, bool) or not isinstance(choice, (int, float)) or not choice > 0:
         _fail("%s's %s is %r: %r or a step in studs above 0" % (record["key"], LEVELS, choice, RINGS))
-    z0, top = rings[0][0], rings[-1][0]
-    n = max(1, math.ceil((top - z0) / choice))
-    return [z0] + [z0 + (top - z0) * j / n for j in range(1, n)] + [top]
+    return steps(rings[0][0], rings[-1][0], choice)
+
+
+def steps(z0, z1, step):
+    n = max(1, math.ceil((z1 - z0) / step))
+    return [z0] + [z0 + (z1 - z0) * j / n for j in range(1, n)] + [z1]
 
 
 def level_polygon(record, z):

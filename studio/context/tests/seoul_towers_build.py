@@ -6,10 +6,13 @@ ShowLines, ShowVenue and the rest), FacadeCount and the rule's count per family 
 a clear band (its Facade table, count, families and clear glass); each lit panel's and person's width, height and
 bottom centre by seoul_towers' panel_span and person_slots (taken in the same run as the section, so the two agree);
 reference rows of seoul_towers_rows.triangle and member; reference values of seoul_towers.mix; and the facade's
-limits as the rule holds them (minLeg, unitEps, bayTie, before the export rounds them). The data chunk goes to a
-temporary file outside the repo (removed on exit), passed to the test through studio/gates/luau_bundle.py after Kit,
-SeoulParts, SeoulRowsRead, SeoulRows, SeoulShow, SeoulTowersFacade and SeoulTowers. Prints the section's own part
-count (the frame and the rest, counted apart from the facade), then the test's PASS and FAIL lines. Run from the repo root:
+limits as the rule holds them (minLeg, unitEps, bayTie, before the export rounds them); and a design set (every
+tower switched to its design loft in this driver only): the tower models and seoul_towers_lines' runs (their rows,
+ArchDomains and Show), with the fixture tower as its Facade, so the test builds a set with Show.Runs. The data chunk
+goes to a temporary file outside the repo (removed on exit), passed to the test through studio/gates/luau_bundle.py
+after Kit, SeoulParts, SeoulRowsRead, SeoulRows, SeoulShow, SeoulTowersFacade and SeoulTowers. Prints the section's
+own part count (the frame and the rest, counted apart from the facade) and the design set's, then the test's PASS and
+FAIL lines. Run from the repo root:
     python3 studio/context/tests/seoul_towers_build.py
 """
 import math
@@ -25,10 +28,12 @@ sys.path.insert(0, str(CONTEXT))
 sys.path.insert(0, str(GATES))
 import luau_bundle  # noqa: E402
 import seoul_rows as SR  # noqa: E402
+import seoul_towers_loft as TL  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 
 PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
 TOWERS = runpy.run_path(str(CONTEXT / "seoul_towers.py"), run_name="notmain")
+LINES = runpy.run_path(str(CONTEXT / "seoul_towers_lines.py"), run_name="notmain")
 
 TEST = "studio/context/tests/seoul_towers_build.luau"
 KIT_SOURCE = "kit"   # luau_bundle's token for Kit's source
@@ -36,6 +41,7 @@ MODULES = ("studio/context/SeoulParts.luau", "studio/context/SeoulRowsRead.luau"
            "studio/context/SeoulShow.luau", "studio/context/SeoulTowersFacade.luau", "studio/context/SeoulTowers.luau")
 TEMP_PREFIX = "seoul_towers_build-"
 TEMP_SUFFIX = ".luau"
+FACADE_KEY = "Facade"   # the section's Facade table (SeoulTowers.Names.Facade)
 
 # The fixture: an octagonal loft that narrows and turns as it rises, with a clear band that cuts a section and spans
 # floor lines (its spandrels and lit floors suppressed), on the section's second model.
@@ -163,12 +169,24 @@ def lua(v, ind=0):
     return "{" + ", ".join(lua(x, ind) for x in v) + "}"
 
 
+def design_set(ctx, detail):
+    """The design towers' lines as a section: the tower models and the lines' rows and tables, the fixture tower as
+    its Facade (on the tower models' second)."""
+    rows = ctx.rows()
+    towers = TOWERS["tower_records"](ctx, rows, sources={key: TL.DESIGN for key in TL.SOURCE})
+    out = LINES["add"](ctx, rows, towers)
+    out.update(rows.tables())
+    out[FACADE_KEY] = dict(
+        detail=detail, towers=[TOWERS["facade_table"](fixture_record(), [dict(b) for b in FIXTURE_BANDS])])
+    return PLAN["normalise"](out)
+
+
 def data():
     objects, constants, _ = PLAN["load_archive"]()
     ctx = PLAN["Ctx"](objects, constants)
     section = TOWERS["section"](ctx)
     families, lit = {}, {}
-    for record, f in zip(TOWERS["tower_records"](ctx), section["Facade"]["towers"]):
+    for record, f in zip(TOWERS["tower_records"](ctx), section[FACADE_KEY]["towers"]):
         families[record["key"]] = TOWERS["facade_count"](record, f["clearBands"])[1]
         lit[record["key"]] = lit_expect(record, f["clearBands"])
     print(f"NOTE the Towers section's own rows (foundations, galleries, frame and the rest, apart from the facade): "
@@ -179,8 +197,11 @@ def data():
     fixture = dict(tower=PLAN["normalise"](TOWERS["facade_table"](record, bands)), count=count, families=fam,
                    clearGlass=clear_glass(record, bands))
     mixes = [dict(seed=s, n=n, value=TOWERS["mix"](s, n)) for s, n in MIX_SAMPLES]
+    design = design_set(ctx, section[FACADE_KEY]["detail"])
+    print(f"NOTE the design set: {len(design[LINES['SHOW_KEY']][LINES['SHOW_RUNS']])} runs, "
+          f"{len(design[SR.KEY_PARTS])} parts")
     return dict(section=PLAN["normalise"](section), counts=section["FacadeCount"], families=families, fixture=fixture,
-                geometry=geometry(), mixes=mixes, lit=lit, limits=limits())
+                geometry=geometry(), mixes=mixes, lit=lit, limits=limits(), design=design)
 
 
 def main():
