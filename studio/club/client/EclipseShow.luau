@@ -55,6 +55,9 @@
 --   adapter:sceneAt(trackKey, songTime, scene?) -> SceneId?
 --     the scene of the compiled score's cue at songTime's beat (the forced show's with scene); nil when that show isn't
 --     compiled or no cue covers it (the core then plays BASELINE)
+--   adapter:scoreOf(trackKey, scene?) -> (ShowScore?, BeatMap?)
+--     the compiled show's score and its beat map (the forced show's with scene); nil for either before the show is
+--     compiled or where the track was refused (the room families build their spans from them, brief 41 item 20)
 --   adapter.manifest: the validated manifest
 -- Errors are Outcomes or returned reasons, never thrown. Names from EclipseShowNames and Show/ShowNames.
 -- Test: studio/club/tests/show/eclipse_show.luau.
@@ -199,6 +202,7 @@ export type Adapter = {
 	sourceOf: (self: Adapter, trackKey: string) -> TrackSource,
 	worldAim: (self: Adapter, i: number, intent: FixtureIntent) -> Vec3?,
 	sceneAt: (self: Adapter, trackKey: string, songTime: number, scene: SceneId?) -> SceneId?,
+	scoreOf: (self: Adapter, trackKey: string, scene: SceneId?) -> (ShowTypes.ShowScore?, BeatMap.BeatMap?),
 }
 
 local EclipseShow = {}
@@ -496,6 +500,14 @@ function EclipseShow.new(deps: Deps): Outcome<Adapter>
 				end
 			end
 			return nil
+		end,
+		scoreOf = function(_self: Adapter, trackKey: string, scene: SceneId?): (ShowTypes.ShowScore?, BeatMap.BeatMap?)
+			local entry = cache[if scene ~= nil then trackKey .. KEY_SEPARATOR .. scene else trackKey]
+			local show = if entry ~= nil then entry.show else nil
+			if entry == nil or show == nil then
+				return nil, nil
+			end
+			return show.score, entry.beats
 		end,
 	}
 	return { ok = true, value = adapter }
