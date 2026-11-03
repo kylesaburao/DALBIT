@@ -33,6 +33,7 @@ local RaveRigRoom = require("../client/RaveRigRoom")
 local RoomLights = require("../client/RoomLights")
 local RoomNames = require("../client/Show/RoomNames")
 local ShowNames = require("../client/Show/ShowNames")
+local RoomHaze = require("../client/RoomHaze")
 local BuildNames = require("../../build/BuildNames")
 
 -- prevSrc: ClubRig at rave.sh's PREV, the hook before the bus's headDown (the headDown tests run it beside today's)
@@ -2055,6 +2056,7 @@ local function world(opts)
 		RaveRigRoom = roomModule(opts.frames),
 		RoomLights = RoomLights,
 		RaveNames = RaveNames,
+		RoomHaze = RoomHaze,
 	} do
 		local ms = new("ModuleScript", name, club)
 		data[ms].module = m

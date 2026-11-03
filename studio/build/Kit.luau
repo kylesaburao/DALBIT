@@ -7513,17 +7513,21 @@ Kit.ClubLife.Show = table.freeze({
 	-- BASELINE's rate check (Show/BaselineScan's limitSpread): false keeps today's spread exactly, and ClubRig's caps
 	-- carry the path; the user is deciding
 	LimitSpread = false,
-	-- the room's families on the show's room generators (brief 41 item 20; studio/club/client/RoomLights.luau, wired by
-	-- RaveRig): each true drives that family from its scene's room row below in every scene but BASELINE (answer 19:
-	-- today's room), at Club, Rave and Event; false hands it back to today's code at once. Lasers: both laser units'
-	-- beams; Loop: the halo's two glow lines and the corona (glow parts and lights). The heads' scene plan picks the
-	-- scene, so both need Heads on
-	Families = table.freeze({ Lasers = true, Loop = true }),
-	-- each scene's laser and architecture rows by scene preset id (Show/ShowNames.SceneId's values), the archive's
-	-- strings (Show/RoomNames' values): the catalogue's rows (archive docs/12, b3's
-	-- studio/club/tests/show/fixtures/roomspecs.luau). BASELINE has none
+	-- each room family's switch (brief 41 item 20): true runs the family on the show's scenes through RaveRig, from its
+	-- scene's room row below in every scene but BASELINE (answer 19: today's room), at Club, Rave and Event; false hands
+	-- it back to today's code at once. Lasers: both laser units' beams (studio/club/client/RoomLights.luau); Loop: the
+	-- halo's two glow lines and the corona (glow parts and lights); the heads' scene plan picks the scene, so both need
+	-- Heads on. Haze: the haze and mist (studio/club/client/RoomHaze.luau), off until the venue session feeds it its
+	-- RoomShow (with it on and no room show, the drop's own puffs stand down while the live ClubRig ignores the field)
+	Families = table.freeze({ Lasers = true, Loop = true, Haze = false }),
+	-- each scene's room rows by Show/ShowNames.SceneId field name, from the archive's catalogue (docs/12; b3's
+	-- studio/club/tests/show/fixtures/roomspecs.luau, as docs/detail-notes/show-control/tools/room_specs.py reads it),
+	-- the archive's strings (Show/RoomNames' values): laser and arch the lasers' and the loop's rows; atmosphere a
+	-- Show/RoomTypes.AtmosphereRow, its preset a Show/RoomNames.AtmospherePreset value, its multiplier the density on
+	-- the venue's calibration (Atmosphere below), responseSeconds its response target. BASELINE has none: it keeps
+	-- today's room and haze (brief 41 answer 19)
 	Rooms = table.freeze({
-		rest = table.freeze({
+		Rest = table.freeze({
 			laser = table.freeze({
 				look = "negative_space",
 				relationship = "identical",
@@ -7531,8 +7535,9 @@ Kit.ClubLife.Show = table.freeze({
 				activeShare = 0,
 			}),
 			arch = table.freeze({ field = "breathing_halo", intensity = 0.15, periodBeats = 64 }),
+			atmosphere = table.freeze({ preset = "clear", multiplier = 0.5, responseSeconds = 8 }),
 		}),
-		nocturne = table.freeze({
+		Nocturne = table.freeze({
 			laser = table.freeze({
 				look = "negative_space",
 				relationship = "independent",
@@ -7540,8 +7545,9 @@ Kit.ClubLife.Show = table.freeze({
 				activeShare = 0.08,
 			}),
 			arch = table.freeze({ field = "lunar_drift", intensity = 0.22, periodBeats = 64 }),
+			atmosphere = table.freeze({ preset = "velvet", multiplier = 0.8, responseSeconds = 12 }),
 		}),
-		orbit = table.freeze({
+		Orbit = table.freeze({
 			laser = table.freeze({
 				look = "curtain",
 				relationship = "counterphase",
@@ -7549,8 +7555,9 @@ Kit.ClubLife.Show = table.freeze({
 				activeShare = 0.25,
 			}),
 			arch = table.freeze({ field = "counter_rotation", intensity = 0.4, periodBeats = 32 }),
+			atmosphere = table.freeze({ preset = "veil", multiplier = 0.95, responseSeconds = 8 }),
 		}),
-		tidal = table.freeze({
+		Tidal = table.freeze({
 			laser = table.freeze({
 				look = "pendulum",
 				relationship = "counterphase",
@@ -7558,8 +7565,9 @@ Kit.ClubLife.Show = table.freeze({
 				activeShare = 0.3,
 			}),
 			arch = table.freeze({ field = "aurora", intensity = 0.45, periodBeats = 32 }),
+			atmosphere = table.freeze({ preset = "velvet", multiplier = 1, responseSeconds = 10 }),
 		}),
-		hypnosis = table.freeze({
+		Hypnosis = table.freeze({
 			laser = table.freeze({
 				look = "counter_sweep",
 				relationship = "counterphase",
@@ -7567,12 +7575,14 @@ Kit.ClubLife.Show = table.freeze({
 				activeShare = 0.35,
 			}),
 			arch = table.freeze({ field = "counter_rotation", intensity = 0.4, periodBeats = 16 }),
+			atmosphere = table.freeze({ preset = "veil", multiplier = 0.95, responseSeconds = 8 }),
 		}),
-		machine = table.freeze({
+		Machine = table.freeze({
 			laser = table.freeze({ look = "lattice", relationship = "inverted", periodBeats = 8, activeShare = 0.45 }),
 			arch = table.freeze({ field = "clockwork", intensity = 0.55, periodBeats = 8 }),
+			atmosphere = table.freeze({ preset = "veil", multiplier = 1, responseSeconds = 6 }),
 		}),
-		hammer = table.freeze({
+		Hammer = table.freeze({
 			laser = table.freeze({
 				look = "scissors",
 				relationship = "counterphase",
@@ -7580,8 +7590,9 @@ Kit.ClubLife.Show = table.freeze({
 				activeShare = 0.4,
 			}),
 			arch = table.freeze({ field = "alternate", intensity = 0.6, periodBeats = 8 }),
+			atmosphere = table.freeze({ preset = "veil", multiplier = 1, responseSeconds = 6 }),
 		}),
-		fracture = table.freeze({
+		Fracture = table.freeze({
 			laser = table.freeze({
 				look = "fragmented_chase",
 				relationship = "independent",
@@ -7589,8 +7600,9 @@ Kit.ClubLife.Show = table.freeze({
 				activeShare = 0.35,
 			}),
 			arch = table.freeze({ field = "broken_orbit", intensity = 0.5, periodBeats = 8 }),
+			atmosphere = table.freeze({ preset = "pulse_clouds", multiplier = 0.95, responseSeconds = 7 }),
 		}),
-		convergence = table.freeze({
+		Convergence = table.freeze({
 			laser = table.freeze({
 				look = "progressive_stack",
 				relationship = "mirrored",
@@ -7598,8 +7610,9 @@ Kit.ClubLife.Show = table.freeze({
 				activeShare = 0.5,
 			}),
 			arch = table.freeze({ field = "barfill", intensity = 0.65, periodBeats = 16 }),
+			atmosphere = table.freeze({ preset = "pressure", multiplier = 1.15, responseSeconds = 10 }),
 		}),
-		void = table.freeze({
+		Void = table.freeze({
 			laser = table.freeze({
 				look = "negative_space",
 				relationship = "identical",
@@ -7607,8 +7620,9 @@ Kit.ClubLife.Show = table.freeze({
 				activeShare = 0.05,
 			}),
 			arch = table.freeze({ field = "eclipse", intensity = 0.08, periodBeats = 16 }),
+			atmosphere = table.freeze({ preset = "residual", multiplier = 1, responseSeconds = 12 }),
 		}),
-		bloom = table.freeze({
+		Bloom = table.freeze({
 			laser = table.freeze({
 				look = "collapse_bloom",
 				relationship = "mirrored",
@@ -7616,16 +7630,19 @@ Kit.ClubLife.Show = table.freeze({
 				activeShare = 0.6,
 			}),
 			arch = table.freeze({ field = "radial_ripple", intensity = 0.8, periodBeats = 16 }),
+			atmosphere = table.freeze({ preset = "veil", multiplier = 1.1, responseSeconds = 8 }),
 		}),
-		ignition = table.freeze({
+		Ignition = table.freeze({
 			laser = table.freeze({ look = "fan", relationship = "mirrored", periodBeats = 4, activeShare = 0.65 }),
 			arch = table.freeze({ field = "concentric_impact", intensity = 0.9, periodBeats = 4 }),
+			atmosphere = table.freeze({ preset = "impact_plume", multiplier = 1.1, responseSeconds = 6 }),
 		}),
-		supernova = table.freeze({
+		Supernova = table.freeze({
 			laser = table.freeze({ look = "tunnel", relationship = "mirrored", periodBeats = 8, activeShare = 0.75 }),
 			arch = table.freeze({ field = "concentric_impact", intensity = 1, periodBeats = 4 }),
+			atmosphere = table.freeze({ preset = "impact_plume", multiplier = 1.15, responseSeconds = 8 }),
 		}),
-		afterglow = table.freeze({
+		Afterglow = table.freeze({
 			laser = table.freeze({
 				look = "curtain",
 				relationship = "independent",
@@ -7633,8 +7650,9 @@ Kit.ClubLife.Show = table.freeze({
 				activeShare = 0.15,
 			}),
 			arch = table.freeze({ field = "falling_embers", intensity = 0.35, periodBeats = 32 }),
+			atmosphere = table.freeze({ preset = "residual", multiplier = 0.9, responseSeconds = 12 }),
 		}),
-		counterpoint = table.freeze({
+		Counterpoint = table.freeze({
 			laser = table.freeze({
 				look = "rhythmic_gate",
 				relationship = "independent",
@@ -7642,8 +7660,9 @@ Kit.ClubLife.Show = table.freeze({
 				activeShare = 0.3,
 			}),
 			arch = table.freeze({ field = "phase_lock", intensity = 0.4, periodBeats = 32 }),
+			atmosphere = table.freeze({ preset = "veil", multiplier = 0.95, responseSeconds = 8 }),
 		}),
-		finale = table.freeze({
+		Finale = table.freeze({
 			laser = table.freeze({
 				look = "progressive_stack",
 				relationship = "mirrored",
@@ -7651,6 +7670,7 @@ Kit.ClubLife.Show = table.freeze({
 				activeShare = 0.35,
 			}),
 			arch = table.freeze({ field = "hold_release", intensity = 0.5, periodBeats = 32 }),
+			atmosphere = table.freeze({ preset = "fade_out", multiplier = 0.7, responseSeconds = 14 }),
 		}),
 	}),
 	-- the lasers' tuning for Show/Lasers (Show/RoomTypes.LaserParams gives each field and its range): ECLIPSE's first
@@ -7752,7 +7772,54 @@ Kit.ClubLife.Show = table.freeze({
 	-- the lasers at Club on the room generators (RaveRigLasers: Rave and Event take their level's values): the club
 	-- show's own beam transparency, its full brightness and built width, and its sweep either way of the aim
 	RoomClub = table.freeze({ LaserT = Kit.Detail.LASER_T, LaserBrightness = 1, LaserWidth = 1, SweepScale = 1 }),
+	-- the atmosphere's calibration for ECLIPSE (Show/Atmosphere's AtmosphereParams, studio/club/client/RoomHaze.luau):
+	-- a density of 1 is today's haze (Rave.Haze's Density of the pit's build rate, Base of it in the pit and the rest
+	-- in the field), so a preset's Target 1 at multiplier 1 is today's look.
+	Atmosphere = table.freeze({
+		-- per preset (a RoomNames.AtmospherePreset value): Target the density it settles on, Drift its patch phase in
+		-- cycles a second, Lift the burst's lift it holds (0..1, ClubRig's burst opening), MistShare the white mist's
+		-- share of Rave.Haze.MistShare; SourceScale (absent: 1) the share of the steady source it feeds
+		Presets = table.freeze({
+			clear = table.freeze({ Target = 0.4, Drift = 0.01, Lift = 0, MistShare = 0.6 }),
+			velvet = table.freeze({ Target = 1, Drift = 0.005, Lift = 0, MistShare = 1 }),
+			veil = table.freeze({ Target = 1, Drift = 0.02, Lift = 0.1, MistShare = 1 }),
+			pressure = table.freeze({ Target = 1.2, Drift = 0.02, Lift = 0.2, MistShare = 1 }),
+			pulse_clouds = table.freeze({ Target = 1, Drift = 0.04, Lift = 0.2, MistShare = 1 }),
+			residual = table.freeze({ Target = 0.8, Drift = 0.005, Lift = 0, MistShare = 0.8 }),
+			impact_plume = table.freeze({ Target = 1.2, Drift = 0.04, Lift = 0.4, MistShare = 1 }),
+			fade_out = table.freeze({ Target = 0.6, Drift = 0.005, Lift = 0, MistShare = 0.6 }),
+		}),
+		SourceCap = 2, -- the most source any preset feeds, density a second
+		InitialDensity = 1, -- the density at song time 0: today's haze fills the room as a set starts
+		BaselineResponseSeconds = 12, -- the decay outside every scene (BASELINE, a gap)
+		FadeSteps = 8, -- fade_out's constant-source steps
+		TransitionSeconds = 2, -- the seconds lift and mist cross over between two scenes
+		NoiseInterval = 4, -- the patch noise's knot spacing, seconds
+		NoiseDepth = 0.2, -- the patch noise's depth, cycles
+		-- the puffs: Share the chance an eligible pulse_clouds bar start puffs, at most MaxPerSong a track, Cooldown
+		-- seconds apart, each fired at most MaxLate seconds late and lifting the haze over Duration seconds; Pulse and
+		-- Impact the intensities of a pulse cloud's and an impact plume's puff. A puff at least PeakPuff intense blows
+		-- the machines' peak puff (Rave.Haze.PeakBurst times Burst), a weaker one the plain Burst. Emitter the one id
+		-- every haze machine puffs as (they puff together, as today)
+		Puffs = table.freeze({
+			Enabled = true,
+			Share = 0.5,
+			MaxPerSong = 8,
+			Cooldown = 8,
+			MaxLate = 0.25,
+			Duration = 2,
+			Pulse = 0.5,
+			Impact = 1,
+			PeakPuff = 0.75,
+			Emitter = "HazeMachines",
+		}),
+	}),
 })
+for scene, rows in Kit.ClubLife.Show.Rooms do
+	local row, what = rows.atmosphere, "Kit.ClubLife.Show.Rooms." .. scene
+	assert(Kit.ClubLife.Show.Atmosphere.Presets[row.preset] ~= nil, what .. ": no preset")
+	assert(row.multiplier > 0 and row.responseSeconds > 0, what .. ": not positive")
+end
 for name, energy in Kit.ClubLife.Show.Energy do
 	assert(energy >= 0 and energy <= 1, "Kit.ClubLife.Show.Energy." .. name .. ": not 0..1")
 end
