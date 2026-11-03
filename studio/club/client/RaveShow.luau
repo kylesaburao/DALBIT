@@ -40,8 +40,10 @@
 --     on, the pit's floor blended to its ledge zone's floor by Show/BaselineScan.alternateWeight (so its ledge floor
 --     through its ledge half), and so the core's own target. The beam is Show/Aim.worldPointInto's point at
 --     Kit.ClubLife.Show.Throw (the heads' Range), into one record per fixture; a beam that meets no floor within
---     Throw (level or rising, or the floor beyond it) keeps that Throw point, counted (show.fallbacks) and warned once
---     per fixture. A floor point is within Range of the head, so ClubRig's HeadRange floor approach never moves it.
+--     Throw keeps that Throw point, counted (show.fallbacks) and warned once per fixture and case, the warning
+--     RaveShow.MissWarning[case] for RaveShow.ontoFloor's case (Miss.Rising, Miss.Above or Miss.Beyond; Beyond is a
+--     scan target beyond Range of the head). Either way the point is at most Range from the head, so ClubRig's
+--     HeadRange floor approach never moves it, and a Beyond point lies on the core's own beam short of its floor.
 --     target.heads[N] = the intent's intensity and target.headWhite[N] = whether its colour is WHITE (the reader's own
 --     choice where the intent's colour is nil, the venue's own). Then target.blend = 1, target.speed = the largest
 --     speed share any intent asks for (the bus carries one speed for every head, so the fastest head's share caps them
@@ -54,7 +56,12 @@
 --     refused returns its reason, and one with no intents Reason.Unknown (EclipseShow's step returns its errors,
 --     never throws). On any reason the target is left untouched, so RaveRig keeps its own cone maths for that frame.
 --   show.fallbacks() -> number
---     the aim points fill has kept at Throw because the beam met no floor, since new
+--     the aim points fill has kept at Throw because the beam met no floor within Throw, since new
+--   RaveShow.ontoFloor(origin, p, floorY) -> Miss?
+--     moves p (the beam's point at Throw from origin) along the beam onto the plane y = floorY and gives nil; or leaves
+--     p and gives the case: Miss.Rising when the beam is level or rising, Miss.Above when it falls but the plane is at
+--     or above origin, Miss.Beyond when it meets the plane past p
+--   RaveShow.Miss, RaveShow.MissWarning: the cases ontoFloor gives, and the warning reason fill says for each
 -- Allocation per fill: the core's (ShowCore's header) and deps.point's result (a Vector3 value at runtime).
 -- Names from EclipseShowNames and Show/ShowNames. Test: studio/club/tests/show/rave_show.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.RaveShow. Mirror of studio/club/client/RaveShow.luau.
@@ -85,9 +92,8 @@ local PREPARE_FAILED = "a track's show failed to compile; RaveRig keeps its own 
 -- the warn keys of a track's cue report: no cue list (the heads keep the Kit cue map), no bursts looked for
 local NO_CUES = "a track's analysis made no head cues; the heads keep the Kit cue map"
 local NO_BURSTS = "a track's analysis gave no bursts; the heads take its drops, breaks and builds alone"
--- the warn keys of a forced scene that names none, and of a beam that meets no floor within Throw
+-- the warn key of a forced scene that names none
 local NO_SCENE = "the forced scene attribute names no scene; the heads keep the plan"
-local NO_FLOOR = "a head's beam meets no floor within Throw; its aim point stays at Throw"
 -- the full blend: every head's aim is the bus's
 local FULL_BLEND = 1
 -- white light, in the core's linear RGB: a BASELINE head RaveRig lights white
@@ -149,6 +155,20 @@ export type RaveShow<V> = {
 
 local RaveShow = {}
 
+-- why a beam meets no floor within Throw: it is level or rising, its floor is at or above the head, or it meets its
+-- floor past Throw
+export type Miss = "Rising" | "Above" | "Beyond"
+local MISS: { Rising: Miss, Above: Miss, Beyond: Miss } = { Rising = "Rising", Above = "Above", Beyond = "Beyond" }
+-- the warn key of each case: the aim point stays at Throw
+local MISS_WARNING: { [Miss]: string } = {
+	[MISS.Rising] = "a head's beam is level or rising, so it meets no floor; its aim point stays at Throw",
+	[MISS.Above] = "a head's target floor is at or above the head; its aim point stays at Throw",
+	[MISS.Beyond] = "a head's beam meets its floor past Throw (its scan target lies beyond Range); "
+		.. "its aim point stays at Throw",
+}
+RaveShow.Miss = table.freeze(MISS)
+RaveShow.MissWarning = table.freeze(MISS_WARNING)
+
 -- each fixture's head number from its bindingKey, or the first key that names none
 local function headsOf(manifest: Manifest): ({ number }, { [string]: number }, string?)
 	local prefix = Names.HeadPrefix
@@ -169,21 +189,22 @@ local function floorOf(zone: Zone): number
 	return zone.center.y - zone.halfExtents.y
 end
 
--- moves p (the beam's point at Throw from origin) along the beam onto the plane y = floorY; false, p unchanged, when
--- the beam is level or rising or meets the plane beyond p
-local function ontoFloor(origin: Vec3, p: Vec3, floorY: number): boolean
+function RaveShow.ontoFloor(origin: Vec3, p: Vec3, floorY: number): Miss?
 	local dy = p.y - origin.y
 	if not (dy < 0) then
-		return false
+		return MISS.Rising
 	end
 	local s = (floorY - origin.y) / dy
-	if not (s > 0 and s <= 1) then
-		return false
+	if not (s > 0) then
+		return MISS.Above
+	end
+	if not (s <= 1) then
+		return MISS.Beyond
 	end
 	p.x = origin.x + (p.x - origin.x) * s
 	p.y = floorY
 	p.z = origin.z + (p.z - origin.z) * s
-	return true
+	return nil
 end
 
 -- each fixture's ledge floor (nil when it has no alternate zone) and the pit's floor
@@ -285,13 +306,14 @@ function RaveShow.new<V>(deps: Deps<V>): Outcome<RaveShow<V>>
 		return pit + (ledge - pit) * BaselineScan.alternateWeight(scan, songTime)
 	end
 
-	-- fixture i's aim point on its floor, else at Throw (counted, warned once per fixture)
+	-- fixture i's aim point on its floor, else at Throw (counted, warned once per fixture and case)
 	local function aimPoint(i: number, pan: number, tilt: number, baseline: boolean, songTime: number): Vec3
 		local fixture = fixtures[i]
 		local p = Aim.worldPointInto(fixture, pan, tilt, throw, points[i])
-		if not ontoFloor(fixture.position, p, floorAt(i, baseline, songTime)) then
+		local miss: Miss? = RaveShow.ontoFloor(fixture.position, p, floorAt(i, baseline, songTime))
+		if miss ~= nil then
 			fallbacks += 1
-			warnOnce(NO_FLOOR, fixture.id)
+			warnOnce(MISS_WARNING[miss], fixture.id)
 		end
 		return p
 	end
