@@ -75,6 +75,10 @@ function Compositor.composeScalar(base: number, layers: { Layer }, hardMax: numb
 		fail("composeScalar", "base and caps must be finite and non-negative")
 	end
 	local cap = math.min(hardMax, accessibilityMax)
+	if #layers == 0 then
+		-- no layers: the same clamp without the ordered copy, so a per-frame caller allocates nothing
+		return math.min(base, cap)
+	end
 	local value = base
 	for _, layer in ordered(layers) do
 		local op = layer.op
