@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """Plan geometry for the stadium's site (seoul_landscape): oriented rects (cx, cy, hu, hv, yaw in degrees, CCW from
-plan +x), convex polygons (lists of plan points), their overlaps (SAT), cuts and distances, and a grid index of rects.
-Pure Python 3, stdlib only; no design values but MIN_PIECE.
+plan +x), polygons (lists of plan points), their overlaps, cuts and distances, and a grid index of rects. Pure Python 3,
+stdlib only; no design values but MIN_PIECE.
 
+Polygons: in_poly, dist_pt_poly, dist_poly_poly, band_xrange, band_yrange, edge_hit, clip_half (a convex window) and
+strip_reach take any simple polygon, convex or concave (a tower's footprint clipped to the drum's line is concave);
+overlap, clip, carve, cut_round and clip_fit take convex ones only (SAT): split a concave one with convex_parts first.
+
+    convex_parts(poly), is_simple(poly), is_convex(poly)
     rect_pts(r), ccw(pts), convex_hull(pts), edges(poly), overlap(a, b, grow), in_poly(p, poly), box_poly(box),
     grow_box(box, g), poly_center(poly), dist_pt_rect(p, r), dist_pt_poly(p, poly), dist_poly_poly(a, b),
     band_xrange(poly, y0, y1), band_yrange(poly, x0, x1), edge_hit(poly, x, upper), frange(a, b, step),
@@ -256,8 +261,25 @@ def dist_pt_rect(p, r):
     return math.hypot(max(abs(u) - hu, 0.0), max(abs(v) - hv, 0.0))
 
 
+def on_segment(p, a, b, eps=1e-9):
+    """Whether p lies on the segment a-b (within eps)."""
+    if not (min(a[0], b[0]) - eps <= p[0] <= max(a[0], b[0]) + eps
+            and min(a[1], b[1]) - eps <= p[1] <= max(a[1], b[1]) + eps):
+        return False
+    return abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) <= eps * max(1.0, math.dist(a, b))
+
+
 def in_poly(p, poly):
-    return all(n[0] * p[0] + n[1] * p[1] <= c for n, c in edges(ccw(poly)))
+    """Whether p lies inside a simple polygon (either winding, convex or not) or on its boundary: a crossing count
+    along a ray to +x."""
+    inside = False
+    for i in range(len(poly)):
+        a, b = poly[i - 1], poly[i]
+        if on_segment(p, a, b):
+            return True
+        if (a[1] > p[1]) != (b[1] > p[1]) and p[0] < a[0] + (p[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1]):
+            inside = not inside
+    return inside
 
 
 def dist_pt_poly(p, poly):
@@ -272,11 +294,122 @@ def dist_pt_poly(p, poly):
     return best
 
 
+def segments_meet(a, b, c, d):
+    """Whether the segments a-b and c-d touch or cross."""
+    def side(p, q, r):
+        v = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+        return 0 if abs(v) <= 1e-12 else (1 if v > 0 else -1)
+    s1, s2, s3, s4 = side(a, b, c), side(a, b, d), side(c, d, a), side(c, d, b)
+    if s1 != s2 and s3 != s4 and 0 not in (s1, s2, s3, s4):
+        return True
+    return on_segment(c, a, b) or on_segment(d, a, b) or on_segment(a, c, d) or on_segment(b, c, d)
+
+
+def polys_meet(a, b):
+    """Whether two simple polygons (or a polygon and a segment, two points) touch or overlap."""
+    if any(segments_meet(a[i - 1], a[i], b[j - 1], b[j]) for i in range(len(a)) for j in range(len(b))):
+        return True
+    return in_poly(a[0], b) or in_poly(b[0], a)
+
+
 def dist_poly_poly(a, b):
-    """The least distance between convex polygons a and b (0 where they meet): a vertex of one against the other."""
-    if overlap(a, b):
+    """The least distance between simple polygons a and b, convex or not (0 where they meet): a vertex of one against
+    the other's edges."""
+    if polys_meet(a, b):
         return 0.0
     return min(min(dist_pt_poly(p, b) for p in a), min(dist_pt_poly(q, a) for q in b))
+
+
+def turn_cross(a, b, c):
+    return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
+
+
+def is_convex(poly, eps=1e-9):
+    """Whether a CCW polygon is convex (no right turn beyond eps)."""
+    return all(turn_cross(poly[i - 2], poly[i - 1], poly[i]) >= -eps for i in range(len(poly)))
+
+
+def is_simple(poly):
+    """Whether a polygon of three or more points has non-zero area and no two of its edges meet but neighbours at
+    their shared vertex."""
+    n = len(poly)
+    area = sum(poly[i - 1][0] * poly[i][1] - poly[i][0] * poly[i - 1][1] for i in range(n)) / 2
+    if n < 3 or abs(area) <= 1e-9:
+        return False
+    for i in range(n):
+        for j in range(i + 1, n):
+            if j == i + 1 or (i == 0 and j == n - 1):
+                continue
+            if segments_meet(poly[i], poly[(i + 1) % n], poly[j], poly[(j + 1) % n]):
+                return False
+    return True
+
+
+def drop_collinear(poly, eps=1e-9):
+    out = list(poly)
+    i = 0
+    while len(out) > 3 and i < len(out):
+        a, b, c = out[i - 1], out[i], out[(i + 1) % len(out)]
+        if abs(turn_cross(a, b, c)) <= eps * max(1.0, math.dist(a, b)):
+            out.pop(i)
+            i = max(0, i - 1)
+        else:
+            i += 1
+    return out
+
+
+def triangulate(poly):
+    """Ear clipping of a simple CCW polygon without collinear vertices: a list of CCW triangles."""
+    rest, out = list(poly), []
+    while len(rest) > 3:
+        for i in range(len(rest)):
+            a, b, c = rest[i - 1], rest[i], rest[(i + 1) % len(rest)]
+            if turn_cross(a, b, c) <= 1e-12:
+                continue
+            tri = [a, b, c]
+            if any(in_poly(q, tri) for q in rest if q not in tri):
+                continue
+            out.append(tri)
+            rest.pop(i)
+            break
+        else:
+            raise ValueError(f"seoul_landscape_geom: no ear in {rest} (not a simple CCW polygon)")
+    return out + [rest]
+
+
+def merged(a, b):
+    """The union of two CCW polygons sharing an edge (u, v in a, v, u in b), or None when they share none."""
+    for i in range(len(a)):
+        u, v = a[i], a[(i + 1) % len(a)]
+        for j in range(len(b)):
+            if b[j] == v and b[(j + 1) % len(b)] == u:
+                ar = a[i + 1:] + a[:i + 1]                  # from v round to u
+                br = b[j + 1:] + b[:j + 1]                  # from u round to v
+                return ar + br[1:-1]
+    return None
+
+
+def convex_parts(poly):
+    """A simple polygon (any winding) as convex CCW pieces whose union it is: itself when convex, else its ear-clipped
+    triangles merged across shared edges while the union stays convex (Hertel-Mehlhorn)."""
+    p = drop_collinear(ccw(list(poly)))
+    if is_convex(p):
+        return [p]
+    parts = triangulate(p)
+    joined = True
+    while joined:
+        joined = False
+        for i in range(len(parts)):
+            for j in range(i + 1, len(parts)):
+                m = merged(parts[i], parts[j])
+                if m is not None and is_convex(m):
+                    parts[i] = drop_collinear(m)
+                    parts.pop(j)
+                    joined = True
+                    break
+            if joined:
+                break
+    return parts
 
 
 def band_xrange(poly, y0, y1):
