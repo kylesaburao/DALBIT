@@ -4,9 +4,15 @@
 -- first in every call.
 --
 --   ClubLifeMusic.player(S) -> Instance?
---       -- the venue's zone player: Workspace.Dalbit.Building.Sound's Sound_<S.venue.zone> folder's player named
---       -- S.venue.player (its playlist's first key), found again after a Building swap; nil while absent. Every
---       -- lookup of the venue's player goes through it
+--       -- the venue's zone player, ClubLifeMusic.playerOf(S.dalbit, S.venue). Every lookup of a venue's player goes
+--       -- through it (ClubDance's too, through its options)
+--   ClubLifeMusic.playerOf(dalbit, venue) -> Instance?
+--       -- a venue's zone player: Workspace.Dalbit.Building.Sound's Sound_<venue.zone> folder's player named
+--       -- venue.player (its playlist's first key), found again after a Building swap; else, for a zone placed outside
+--       -- the Building (a context venue's), the player carrying the music tag (Kit.Sound.Sync.tag) whose Zone
+--       -- attribute is venue.zone and whose name is venue.player (studio/sound's Playlists tags each player and sets
+--       -- its Zone); nil while neither is there
+--   ClubLifeMusic.playingOf(p) -> Playing?   -- where player p's track is (playing's record), nil without a track
 --   ClubLifeMusic.playing(S) -> Playing?
 --       -- the venue's player (ClubLifeMusic.player) and where its track is: key, pos (seconds into it: Transport.at, GetServerTimeNow() -
 --       -- TrackStart, or PausedAt while paused), now (the server time), paused, length (0 until loaded), start
@@ -55,9 +61,12 @@
 --   ClubLifeMusic.PLAYERS                    -- the two players (Kit.ClubLife.Client.DjPlayers): [1] the south's, A;
 --                                            -- [2] the north's, B
 -- Mirror of studio/club/ClubLifeMusic.luau in the project folder.
+local CollectionService = game:GetService("CollectionService")
+
 local D = require("./ClubLifeDeps")
 local N = require("./ClubLifeNames")
 local State = require("./ClubLifeState")
+local Venue = require("./ClubLifeVenue")
 local Rules = require("./ClubLifeRules")
 local Speech = require("./ClubLifeSpeech")
 
@@ -97,11 +106,29 @@ local ClubLifeMusic = {}
 
 ClubLifeMusic.PLAYERS = table.freeze(string.split(CL.DjPlayers, PLAYER_SEPARATOR))
 
-function ClubLifeMusic.player(S: S): Instance?
-	local b = S.dalbit:FindFirstChild(N.Inst.Building)
+-- the zone's player placed outside the Building: the tagged player of that zone and name
+local function placedPlayer(venue: Venue.Venue): Instance?
+	for _, p in CollectionService:GetTagged(Kit.Sound.Sync.tag) do
+		if p.Name == venue.player and p:GetAttribute(N.Music.Zone) == venue.zone then
+			return p
+		end
+	end
+	return nil
+end
+
+function ClubLifeMusic.playerOf(dalbit: Instance, venue: Venue.Venue): Instance?
+	local b = dalbit:FindFirstChild(N.Inst.Building)
 	local sound = if b ~= nil then b:FindFirstChild(N.Inst.Sound) else nil
-	local zone = if sound ~= nil then sound:FindFirstChild(N.Music.ZonePrefix .. S.venue.zone) else nil
-	return if zone ~= nil then zone:FindFirstChild(S.venue.player) else nil
+	local zone = if sound ~= nil then sound:FindFirstChild(N.Music.ZonePrefix .. venue.zone) else nil
+	local found = if zone ~= nil then zone:FindFirstChild(venue.player) else nil
+	if found ~= nil then
+		return found
+	end
+	return placedPlayer(venue)
+end
+
+function ClubLifeMusic.player(S: S): Instance?
+	return ClubLifeMusic.playerOf(S.dalbit, S.venue)
 end
 
 function ClubLifeMusic.playing(S: S): Playing?
@@ -109,6 +136,10 @@ function ClubLifeMusic.playing(S: S): Playing?
 	if p == nil then
 		return nil
 	end
+	return ClubLifeMusic.playingOf(p)
+end
+
+function ClubLifeMusic.playingOf(p: Instance): Playing?
 	local track, trackStart = p:GetAttribute(N.Music.Track), p:GetAttribute(N.Music.TrackStart)
 	if track == nil or trackStart == nil then
 		return nil

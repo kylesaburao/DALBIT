@@ -2,7 +2,8 @@
 -- A venue's DJ counters, the "counter" rotation kind (brief 42 answer 39 item 8: the stadium's 7 DJs): who stands at
 -- which counter, where the headliner goes at each track change, and the way it walks there. Pure Luau, plain numbers,
 -- strings and tables, so the runtime runs it on the server and the offline tests (studio/club/tests/djrotation.luau)
--- drive it. ECLIPSE's one-counter booth is the "handover" kind (B2B.luau), not this one.
+-- drive it. ECLIPSE's one-counter booth is the handover kind (B2B.luau), not this one. The kinds' names are Kit's
+-- (Kit.ShowVenueRotation): the caller passes the counter kind's name, which an assignment carries as its kind.
 --
 -- A venue has N counters, listed IN ORDER ROUND THE RING (the venue data's Counters, Counters[i].Station): assign
 -- spreads the DJs by list index, ringPath walks by angle, and the two agree only in ring order. Its cast is one
@@ -24,11 +25,10 @@
 -- Points are plan { x, y, z }: x and y horizontal, z the height (the venue data's Floor.Z); the runtime converts its
 -- Vector3s. Kit owns cfg's numbers (the wiring reads them from there).
 --
---   DjRotation.KIND                                        -- the rotation kinds' names (Kit's Djs.Rotation.Kind)
 --   DjRotation.REASON                                      -- why a call fell back (below)
---   DjRotation.assign(stations, castSize) -> (Assignment?, reason?)
+--   DjRotation.assign(stations, castSize, kind?) -> (Assignment?, reason?)  -- kind: the assignment's kind label
 --   DjRotation.next(assignment, track, seed, keyed) -> (Assignment, Move?, reason?)
---   DjRotation.at(stations, castSize, track, seed, keyed) -> (Assignment?, Move?, reason?)
+--   DjRotation.at(stations, castSize, track, seed, keyed, kind?) -> (Assignment?, Move?, reason?)
 --   DjRotation.ringPath(counters, centre, from, to, cfg) -> ({ Point }?, reason?)
 -- Fallbacks return a REASON and the runtime warns with it (this module never warns: it is pure):
 --   TOO_FEW_COUNTERS: under two counters (a one-counter booth rotates by handover): assign returns nil;
@@ -51,15 +51,10 @@ export type PathCfg = { Lane: number, Step: number }
 -- KeyedRandom's keyed choice (its unit and fromInt)
 export type Keyed = { unit: (fields: { string }) -> number, fromInt: (n: number) -> string }
 -- the counters (in ring order), the cast's size, and seats[i]: cast member i's station (1 the headliner; nil for a
--- DJ with no counter), for the track `track`
-export type Assignment = { kind: string, stations: { string }, castSize: number, seats: { string }, track: number }
+-- DJ with no counter), for the track `track`; kind the label the caller gave assign (Kit.ShowVenueRotation.Counter)
+export type Assignment = { kind: string?, stations: { string }, castSize: number, seats: { string }, track: number }
 -- the headliner's move at a track change
 export type Move = { from: string, to: string, track: number }
-
-DjRotation.KIND = table.freeze({
-	HANDOVER = "handover",
-	COUNTER = "counter",
-})
 
 DjRotation.REASON = table.freeze({
 	TOO_FEW_COUNTERS = "fewer than two counters (a one-counter booth rotates by handover)",
@@ -110,7 +105,7 @@ local function hasDuplicate(stations: { string }): boolean
 	return false
 end
 
-function DjRotation.assign(stations: { string }, castSize: number): (Assignment?, string?)
+function DjRotation.assign(stations: { string }, castSize: number, kind: string?): (Assignment?, string?)
 	local n = #stations
 	if n < MIN_COUNTERS then
 		return nil, DjRotation.REASON.TOO_FEW_COUNTERS
@@ -131,7 +126,7 @@ function DjRotation.assign(stations: { string }, castSize: number): (Assignment?
 	assert(headliner ~= nil, "DjRotation.assign: hype DJs take at most n - 1 counters")
 	seats[HEADLINER] = stations[headliner]
 	local a: Assignment = {
-		kind = DjRotation.KIND.COUNTER,
+		kind = kind,
 		stations = table.clone(stations),
 		castSize = castSize,
 		seats = seats,
@@ -180,9 +175,10 @@ function DjRotation.at(
 	castSize: number,
 	track: number,
 	seed: string,
-	keyed: Keyed
+	keyed: Keyed,
+	kind: string?
 ): (Assignment?, Move?, string?)
-	local a, reason = DjRotation.assign(stations, castSize)
+	local a, reason = DjRotation.assign(stations, castSize, kind)
 	if a == nil then
 		return nil, nil, reason
 	end

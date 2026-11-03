@@ -3,9 +3,10 @@
 -- crowd moments on a peak; the Jumpstyle pairs; the glowsticks. ClubLife's dancers (the pit's and the VIP floor's) and
 -- the B2B's hype DJs dance through it. Values from Kit.ClubLife.
 --   ClubDance.start(o)        -- in the place: the controller ClubLife plays its dancers through, from
---                             -- o = { Kit, NpcBody, clubState (ServerStorage.<Event.folder>), dalbit (Workspace.Dalbit),
---                             -- rng (a Random), owner (ClubLife's script), beatSource (ClubLifeDeps' ClubBeat source;
---                             -- nil: the cue map's grid, warned while the Dancers switch is on) }. It hears the drop signal
+--                             -- o = { Kit, NpcBody, clubState (ServerStorage.<Event.folder>), player (the venue's zone
+--                             -- player, ClubLifeMusic.player: nil while it is absent), rng (a Random), owner (ClubLife's
+--                             -- script), beatSource (ClubLifeDeps' ClubBeat source; nil: the cue map's grid, warned while
+--                             -- the Dancers switch is on) }. It hears the drop signal
 --                             -- (clubState.<Kit.ClubLife.DropSignal>, whenever that exists) and ticks every Tick while
 --                             -- owner is parented
 --   ClubDance.new(env)        -- the controller itself (DanceCrowd's), pure Luau over env (below), so the offline tests
@@ -77,8 +78,6 @@
 -- the Dancers switch is on; DanceCrowd.Grid), published (key) -> bpm? (ClubLife's published Tempo_<key>). An npc is NpcBody's record (ClubDance.Npc: name,
 -- dances, action, model, role); its state here is npc.club (ClubDance.State).
 --   ClubDance.BUSY            -- what holds a dancer (npc.club.busy): BUSY.Moment, BUSY.Pair
---   ClubDance.NAMES           -- the instances start() finds the ECLIPSE player by: the Building, its Sound folder and
---                             -- a zone's folder prefix (Build's names: Sound_<zone>)
 -- Types: DanceCrowd's (Track, State, Npc, Tempo, Values, Env, Grid, Crowd), and start's Options: o.Kit as PlaceKit (Values and
 -- the place's own Kit.ClubLife values, PlaceValues; Kit.Sound's lists) and o.NpcBody as Body; StickKit, ClubStick's
 -- Kit, for the sticks.
@@ -122,13 +121,6 @@ ClubDance.lag = DanceCrowd.lag
 ClubDance.stickChance = DanceCrowd.stickChance
 ClubDance.stickSwitch = DanceCrowd.stickSwitch
 
-ClubDance.NAMES = table.freeze({
-	Building = "Building", -- Workspace.Dalbit's Building (Build's)
-	Sound = "Sound", -- the Building's sound folder (Build's)
-	ZonePrefix = "Sound_", -- a zone's folder in it, Sound_<zone> (Build's)
-})
-local NAMES = ClubDance.NAMES
-
 -- DanceTempo in the place: the controller's functions, the player's track and the shared beat's grid factory
 type PlaceTempo = Tempo & {
 	track: (Instance) -> (string?, number?),
@@ -164,7 +156,7 @@ export type Options = {
 	Kit: PlaceKit,
 	NpcBody: Body,
 	clubState: Instance,
-	dalbit: Instance,
+	player: () -> Instance?, -- the venue's zone player (ClubLifeMusic.player), nil while it is absent
 	rng: Random,
 	owner: Instance,
 	beatSource: BeatSource?, -- ClubLifeDeps' shared beat (nil: the cue map's grid, warned once while Dancers is on)
@@ -214,15 +206,6 @@ function ClubDance.sticks(character: Model): () -> ()
 end
 
 -- ---------------------------------------------------------------- in the place
--- the ECLIPSE set's player: Sound_<zone>'s AudioPlayer named by its playlist's first key, found again after a Building
--- swap (nil while it is not there)
-local function findPlayer(Kit: PlaceKit, dalbit: Instance, zone: string): Instance?
-	local b = dalbit:FindFirstChild(NAMES.Building)
-	local sound = if b ~= nil then b:FindFirstChild(NAMES.Sound) else nil
-	local z = if sound ~= nil then sound:FindFirstChild(NAMES.ZonePrefix .. zone) else nil
-	return if z ~= nil then z:FindFirstChild(Kit.Sound.Playlists[zone][1]) else nil
-end
-
 -- ReplicatedStorage.ClubLife, the Configuration ClubLife publishes (nil while it is not there)
 local function lifeConfig(): Instance?
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -258,17 +241,11 @@ local function placeEnv(o: Options, DanceTempo: PlaceTempo, drop: string): Env
 		if zone == nil then
 			return nil, nil
 		end
-		local p = findPlayer(Kit, o.dalbit, zone)
+		local p = o.player()
 		if p == nil then
 			if not lost then
 				lost = true
-				warn(
-					WARN_PREFIX
-						.. "no ECLIPSE player in the Building's "
-						.. NAMES.ZonePrefix
-						.. zone
-						.. ": dancers at speed 1"
-				)
+				warn(WARN_PREFIX .. "no player for the " .. zone .. " zone: dancers at speed 1")
 			end
 			return nil, nil
 		end

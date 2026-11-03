@@ -55,6 +55,7 @@ end
 
 local LEVELS = { Off = "off", Low = "low", Night = "night", Full = "full" }
 local STADIUM = { Low = 60, Night = 90, Full = 120 }
+local HALF = 0.5 -- the Night share of the event dancers (Kit.ClubLife.NightShare's shape)
 local FLOW = { ArriveRate = 10, LeaveRate = 10 }
 local SPACING, INSET = 4, 2
 local FLOOR = { Centre = pt(0, 0, 0), InnerR = 25, OuterR = 223, Z = 0, Exclusions = {} }
@@ -156,8 +157,8 @@ end
 type World = typeof(world())
 type Signals = typeof(signals(nil))
 
-local function runner(w: World, s: Signals, counts: VenueCrowd.Counts, id: string, seed: number): VenueCrowd.Runner
-	return VenueCrowd.new({
+local function opts(w: World, s: Signals, counts: VenueCrowd.Counts, id: string, seed: number): VenueCrowd.Opts
+	return {
 		id = id,
 		levels = LEVELS,
 		counts = counts,
@@ -173,7 +174,11 @@ local function runner(w: World, s: Signals, counts: VenueCrowd.Counts, id: strin
 		tick = s.tick,
 		adapter = w.adapter,
 		warn = s.warn,
-	})
+	}
+end
+
+local function runner(w: World, s: Signals, counts: VenueCrowd.Counts, id: string, seed: number): VenueCrowd.Runner
+	return VenueCrowd.new(opts(w, s, counts, id, seed))
 end
 
 -- n ticks of the fake clock, finishing every walk after each
@@ -208,18 +213,18 @@ local function nearest(p: Point, list: { Point }): Point
 end
 
 test("ECLIPSE's counts: the fixed cast, plus half the event dancers rounded down, plus all of them", function()
-	local c = VenueCrowd.castCounts(16, 16)
+	local c = VenueCrowd.castCounts(16, 16, HALF)
 	eq(c.Low, 16, "Low")
 	eq(c.Night, 24, "Night")
 	eq(c.Full, 32, "Full")
-	local odd = VenueCrowd.castCounts(16, 7)
+	local odd = VenueCrowd.castCounts(16, 7, HALF)
 	eq(odd.Night, 19, "Night rounds half down")
 	eq(odd.Full, 23, "Full")
 end)
 
 test("ECLIPSE's levels through a runner: Off 0, Low 16, Night 24, Full 32", function()
 	local w, s = world(), signals(LEVELS.Off)
-	local r = runner(w, s, VenueCrowd.castCounts(16, 16), "Eclipse", 1)
+	local r = runner(w, s, VenueCrowd.castCounts(16, 16, HALF), "Eclipse", 1)
 	r:start()
 	run(w, s, SETTLE)
 	eq(r:count(), 0, "Off")
@@ -232,6 +237,36 @@ test("ECLIPSE's levels through a runner: Off 0, Low 16, Night 24, Full 32", func
 	s.set(LEVELS.Full)
 	run(w, s, SETTLE)
 	eq(r:count(), 32, "Full")
+	r:stop()
+end)
+
+test("free: a spot others hold is never taken, and the runner stops short when none is free", function()
+	local w, s = world(), signals(LEVELS.Low)
+	local o = opts(w, s, STADIUM, "Shared", 3)
+	local held: { [number]: boolean } = {}
+	for i = 1, #o.spots, 2 do
+		held[i] = true -- every other spot is another crowd's
+	end
+	local free = 0
+	for i = 1, #o.spots do
+		if not held[i] then
+			free += 1
+		end
+	end
+	o.free = function(i: number): boolean
+		return held[i] == nil
+	end
+	local r = VenueCrowd.new(o)
+	r:start()
+	run(w, s, SETTLE)
+	eq(r:count(), math.min(free, STADIUM.Low), "only the free spots are danced on")
+	local heldSpots: { Point } = {}
+	for i in held do
+		table.insert(heldSpots, o.spots[i])
+	end
+	for _, b in w.bodies do
+		check(not isOneOf(b.at, heldSpots), "a body stands on another crowd's spot")
+	end
 	r:stop()
 end)
 

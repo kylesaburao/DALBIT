@@ -1,13 +1,12 @@
 --!strict
 -- A show venue's DJs on their counters (brief 42 answer 39 item 8: the stadium's 7 DJs): one runner per venue whose
--- Djs.Rotation.Kind is DjRotation.KIND.COUNTER. It spawns the cast at the counters DjRotation gives, walks the
+-- Djs.Rotation.Kind is the counter kind (o.rotation.Counter, Kit.ShowVenueRotation's). It spawns the cast at the counters DjRotation gives, walks the
 -- headliner round the ring to a new counter at each track change, and plays the hype DJs' drop move on each drop.
 -- Pure Luau: every Roblox call goes through the adapters passed in, so the offline test (studio/club/tests/venuedjs.luau)
 -- drives it with fakes. No module-level state: each runner keeps its own in the closure new returns, and two runners
--- share nothing. ECLIPSE's one-counter booth is the "handover" kind (B2B.luau) and keeps its own runtime: new rejects
+-- share nothing. ECLIPSE's one-counter booth is the handover kind (B2B.luau) and keeps its own runtime: new rejects
 -- it.
 --
---   VenueDjs.EVERY                         -- the rotation's cadence names (Kit's Djs.Rotation.Every); TRACK only
 --   VenueDjs.REASON                        -- why new returned no runner, or why a runner warned (below)
 --   VenueDjs.trackIndex(lists, key) -> number?
 --       -- a track key's stable index: its 1-based position in the venue's lists flattened in order (the club set's
@@ -17,7 +16,7 @@
 --       -- DjRotation.at for a later one, so a restarted server lands on the same counters), each at its counter's
 --       -- Stand facing its Facing, and the track and drop signals connected. With o.adapters.enabled() false at new,
 --       -- nothing is spawned or connected and the runner's stop does nothing. nil and the reason when the venue's
---       -- data can't run (Kind not COUNTER, Every not TRACK, or DjRotation.assign's TOO_FEW_COUNTERS,
+--       -- data can't run (Kind not o.rotation.Counter, Every not o.rotation.Track, or DjRotation.assign's TOO_FEW_COUNTERS,
 --       -- DUPLICATE_STATION, EMPTY_CAST).
 --   Runner.stop()                          -- removes the bodies and disconnects both signals; idempotent
 --   Runner.assignment() -> Assignment      -- the counters the DJs hold now (or are walking to)
@@ -47,14 +46,10 @@ local MODULE = "VenueDjs: "
 local HEADLINER = 1 -- cast index 1, DjRotation's seats[1]
 local FIRST_TRACK = 1
 
-VenueDjs.EVERY = table.freeze({
-	TRACK = "track",
-})
-
 VenueDjs.REASON = table.freeze({
 	HANDOVER_KIND = "the handover kind is B2B's (ECLIPSE's booth), not a counter rotation",
 	UNKNOWN_KIND = "Djs.Rotation.Kind is not a known rotation kind",
-	UNKNOWN_EVERY = "Djs.Rotation.Every is not EVERY.TRACK (the counter rotation moves at each track change)",
+	UNKNOWN_EVERY = "Djs.Rotation.Every is not the track cadence (the counter rotation moves at each track change)",
 	UNSEATED = "a hype DJ has no counter and is not spawned",
 	UNKNOWN_TRACK = "a track change names an unknown key or an index that is not a positive integer",
 	NO_PATH = "no ring path for the headliner's walk: it is placed on its new counter",
@@ -64,6 +59,8 @@ VenueDjs.REASON = table.freeze({
 export type Counter = { Station: string, Stand: Point, Facing: number }
 export type Cast<Look> = { Headliner: Look, Hype: { Look } }
 export type Rotation = { Kind: string, Every: string | number }
+-- the rotation kinds' and cadences' names (Kit.ShowVenueRotation): Handover (ECLIPSE's B2B), Counter, Track
+export type RotationNames = { Handover: string, Counter: string, Track: string }
 -- the venue's Kit.ShowVenues[id].Djs (Lane and Step: DjRotation.PathCfg's)
 export type Djs<Look> = { Cast: Cast<Look>, Rotation: Rotation, Lane: number, Step: number }
 export type TrackId = number | string
@@ -91,6 +88,7 @@ export type Opts<Look, Body> = {
 	dropMove: string,
 	track: TrackId?, -- the show's current track on start (nil: the first)
 	keyed: Keyed, -- KeyedRandom (unit, fromInt)
+	rotation: RotationNames, -- Kit.ShowVenueRotation
 	adapters: Adapters<Look, Body>,
 }
 export type Runner = {
@@ -122,12 +120,12 @@ local function indexOf(lists: { { string } }, track: TrackId): number?
 	return nil
 end
 
-local function checkRotation(rotation: Rotation): string?
-	if rotation.Kind == DjRotation.KIND.HANDOVER then
+local function checkRotation(rotation: Rotation, names: RotationNames): string?
+	if rotation.Kind == names.Handover then
 		return VenueDjs.REASON.HANDOVER_KIND
-	elseif rotation.Kind ~= DjRotation.KIND.COUNTER then
+	elseif rotation.Kind ~= names.Counter then
 		return VenueDjs.REASON.UNKNOWN_KIND
-	elseif rotation.Every ~= VenueDjs.EVERY.TRACK then
+	elseif rotation.Every ~= names.Track then
 		return VenueDjs.REASON.UNKNOWN_EVERY
 	end
 	return nil
@@ -156,7 +154,7 @@ local function startAssignment<Look, Body>(o: Opts<Look, Body>, stations: { stri
 			start = index
 		end
 	end
-	local a, _, reason = DjRotation.at(stations, castSize, start, o.id, o.keyed)
+	local a, _, reason = DjRotation.at(stations, castSize, start, o.id, o.keyed, o.rotation.Counter)
 	return a, reason
 end
 
@@ -171,7 +169,7 @@ local function idleRunner(a: Assignment): Runner
 end
 
 function VenueDjs.new<Look, Body>(o: Opts<Look, Body>): (Runner?, string?)
-	local rejected = checkRotation(o.djs.Rotation)
+	local rejected = checkRotation(o.djs.Rotation, o.rotation)
 	if rejected ~= nil then
 		return nil, rejected
 	end
@@ -257,7 +255,7 @@ function VenueDjs.new<Look, Body>(o: Opts<Look, Body>): (Runner?, string?)
 			local nextA, _, nextWhy = DjRotation.next(current, index, o.id, o.keyed)
 			after, why = nextA, nextWhy
 		else
-			local atA, _, atWhy = DjRotation.at(stations, current.castSize, index, o.id, o.keyed)
+			local atA, _, atWhy = DjRotation.at(stations, current.castSize, index, o.id, o.keyed, current.kind)
 			after, why = atA, atWhy
 		end
 		if why ~= nil then
