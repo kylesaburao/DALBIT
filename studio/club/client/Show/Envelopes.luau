@@ -31,6 +31,9 @@
 --                                                                flash cap's), nil holding at floor
 --   Envelopes.every(spec, beatSeconds, comfort) -> number?      subdivision(spec.pulseEvery, ...)
 --   Envelopes.compile(spec, cue, eventBeats?) -> EnvelopeCue    compile time, frozen
+--   Envelopes.fired(envelope, every) -> { number }              event_pulse's fired events at subdivision every: the
+--                                                                first level whose spacing reaches every, else the
+--                                                                last (empty for the other envelopes); allocates nothing
 --   Envelopes.light(envelope, slot, beat, every) -> number      allocates nothing
 -- Pure: no Roblox API, no Kit; requires ShowTypes, ShowNames, SceneTypes, BeatMap, Comfort, Groupings, Patterns and
 -- Vec. ModuleScript at ReplicatedStorage.DalbitClub.Show.Envelopes. Mirror of studio/club/client/Show/Envelopes.luau.
@@ -68,6 +71,8 @@ local SUBDIVISION_STEP = 2
 local LEVEL_TOLERANCE = 1e-9
 -- an absent event mask's step: every beat
 local BEAT = 1
+-- the fired events of an envelope that fires none
+local NO_EVENTS: { number } = table.freeze({})
 
 local Envelopes = {}
 
@@ -160,15 +165,22 @@ local function progress(envelope: EnvelopeCue, beat: number): number
 	return math.clamp((beat - envelope.startBeat) / span, 0, 1)
 end
 
-local function eventPulse(envelope: EnvelopeCue, beat: number, every: number): number
-	local spec = envelope.spec
+function Envelopes.fired(envelope: EnvelopeCue, every: number): { number }
 	local levels = envelope.fired
-	local level, spacing = 1, spec.pulseEvery
+	if #levels == 0 then
+		return NO_EVENTS
+	end
+	local level, spacing = 1, envelope.spec.pulseEvery
 	while level < #levels and spacing < every * (1 - LEVEL_TOLERANCE) do
 		level += 1
 		spacing *= SUBDIVISION_STEP
 	end
-	local fired = levels[level]
+	return levels[level]
+end
+
+local function eventPulse(envelope: EnvelopeCue, beat: number, every: number): number
+	local spec = envelope.spec
+	local fired = Envelopes.fired(envelope, every)
 	local k = BeatMap.bisectRight(fired, beat)
 	if k == 0 or beat - fired[k] >= spec.pulseWidth then
 		return spec.floor

@@ -5,9 +5,9 @@
 -- venue's bus the very table RaveBus and ClubRave.bus are, any other venue's a bus of its own at the same defaults);
 -- VenueRigs (a rig with no venue attribute is ECLIPSE's, an unknown or non-string one runs nothing and warns once, a
 -- rig's session starts once and stops on removal); and the two-venue proof: two synthetic venues (their own manifests
--- through Show/Manifest.validate, their own Show/TrackData tracks and scene lists) as two EclipseShow adapters stepped
--- interleaved, each one's intents exactly its own solo run's and each venue's bus holding only its own. Run from the
--- repo root:
+-- through Show/Manifest.validate, every scene Kit lists, one on a club-set Show/TrackData track and one on a hard-set
+-- one) as two EclipseShow adapters stepped interleaved, each one's intents, bus writes, scenes over its track and
+-- warnings exactly its own solo run's, and the two venues' scene sequences different. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/venues.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
 -- Kit behind those stubs and gives back studio/build/Plan.luau. It prints one line per test and ends with the totals;
@@ -247,39 +247,42 @@ local function venueManifest(id: string, pairCount: number, half: number): Manif
 	}
 end
 
--- each scene's name as Kit.ClubLife.Show.Scenes writes it: its ShowNames.SceneId field name
-local ID = ShowNames.SceneId
-local SCENE_NAME: { [ShowTypes.SceneId]: string } = {}
-for name: string, id: ShowTypes.SceneId in pairs(ID) do
-	SCENE_NAME[id] = name
-end
-
--- a venue's Kit view: Kit's own values with the venue's scene list
-local function venueKit(scenes: { string }): any
-	local show = table.clone(SHOW)
-	show.Scenes = scenes
+-- a venue's Kit view: Kit's own values, every scene Kit.ClubLife.Show.Scenes lists, so the scene rule never
+-- downgrades a cue
+local function venueKit(): any
 	local life = Kit.ClubLife
 	return {
 		Detail = Kit.Detail,
 		Sound = Kit.Sound,
-		ClubLife = { Tempo = life.Tempo, Cues = life.Cues, Rave = life.Rave, Show = show },
+		ClubLife = { Tempo = life.Tempo, Cues = life.Cues, Rave = life.Rave, Show = SHOW },
 	}
 end
 
--- the logged tracks in key order: the two venues play the first two
+-- the logged tracks in key order
 local trackKeys: { string } = {}
 for key in TrackData do
 	table.insert(trackKeys, key)
 end
 table.sort(trackKeys)
 
+-- the first logged track on the given set (ShowNames.SetKind: Kit.Sound.Party's hard tracks, else the club set)
+local function trackOn(set: ShowTypes.SetKind): string?
+	local kit = venueKit()
+	for _, key in trackKeys do
+		if EclipseShow.setOf(kit, key) == set then
+			return key
+		end
+	end
+	return nil
+end
+
 type Venue = { id: string, manifest: ManifestT, kit: any, track: string, tracks: { [string]: TrackAnalysis } }
 
-local function venueOf(id: string, pairCount: number, half: number, scenes: { string }, track: string): Venue
+local function venueOf(id: string, pairCount: number, half: number, track: string): Venue
 	return {
 		id = id,
 		manifest = venueManifest(id, pairCount, half),
-		kit = venueKit(scenes),
+		kit = venueKit(),
 		track = track,
 		tracks = { [track] = TrackData[track] },
 	}
@@ -353,78 +356,93 @@ local function stepOf(adapter: Adapter, venue: Venue, t: number): Snapshot
 	return snapshot(out, count)
 end
 
-local function soloRun(venue: Venue): { Snapshot }
-	local adapter = adapterOf(venue, {})
-	local frames: { Snapshot } = {}
+-- a venue's run: per frame its intents and its bus's head levels after the step, and its scene each second over the
+-- whole track
+type Run = { frames: { Snapshot }, buses: { { number } }, scenes: { string } }
+
+local function busCopy(venue: Venue): { number }
+	return table.clone(RaveBuses.of(venue.id).heads)
+end
+
+local function scenesOf(adapter: Adapter, venue: Venue): { string }
+	local out: { string } = {}
+	for u = 0, venue.tracks[venue.track].duration do
+		local scene = adapter:sceneAt(venue.track, u)
+		table.insert(out, if scene ~= nil then scene else "")
+	end
+	return out
+end
+
+-- a venue's run alone, its warnings added to warnings
+local function soloRun(venue: Venue, warnings: { string }): Run
+	local adapter = adapterOf(venue, warnings)
+	local run: Run = { frames = {}, buses = {}, scenes = {} }
 	local t = 0
 	while t <= RUN do
-		table.insert(frames, stepOf(adapter, venue, t))
+		table.insert(run.frames, stepOf(adapter, venue, t))
+		table.insert(run.buses, busCopy(venue))
 		t += FRAME
 	end
-	return frames
+	run.scenes = scenesOf(adapter, venue)
+	return run
+end
+
+local function sameList(a: { any }, b: { any }, what: string)
+	eq(#b, #a, what .. " count")
+	for i, v in a do
+		eq(b[i], v, what .. " " .. i)
+	end
 end
 
 test("two venues stepped side by side each give exactly their own solo run, each bus only its own heads", function()
-	assert(#trackKeys >= 2, "Show/TrackData holds fewer than two tracks")
-	local a = venueOf(VENUE_A, 2, 10, { SCENE_NAME[ID.Baseline], SCENE_NAME[ID.Orbit] }, trackKeys[1])
-	local b = venueOf(VENUE_B, 3, 14, { SCENE_NAME[ID.Baseline], SCENE_NAME[ID.Hammer] }, trackKeys[2])
+	local clubTrack, hardTrack = trackOn(ShowNames.SetKind.Club), trackOn(ShowNames.SetKind.Hard)
+	assert(clubTrack ~= nil and hardTrack ~= nil, "Show/TrackData holds no club-set or no hard-set track")
+	local a = venueOf(VENUE_A, 2, 10, clubTrack)
+	local b = venueOf(VENUE_B, 3, 14, hardTrack)
 	for _, v in { a, b } do
 		assert(Manifest.validate(v.manifest).ok, v.id .. ": its manifest fails Manifest.validate")
 	end
-	local soloA, soloB = soloRun(a), soloRun(b)
+	local soloWarnings: { string } = {}
+	local soloA, soloB = soloRun(a, soloWarnings), soloRun(b, soloWarnings)
 	local warnings: { string } = {}
 	local adapterA, adapterB = adapterOf(a, warnings), adapterOf(b, warnings)
 	local t, frame = 0, 0
 	while t <= RUN do
 		frame += 1
-		sameIntents(soloA[frame], stepOf(adapterA, a, t), string.format("%s frame %d", a.id, frame))
-		sameIntents(soloB[frame], stepOf(adapterB, b, t), string.format("%s frame %d", b.id, frame))
+		local what = string.format(" frame %d", frame)
+		sameIntents(soloA.frames[frame], stepOf(adapterA, a, t), a.id .. what)
+		sameIntents(soloB.frames[frame], stepOf(adapterB, b, t), b.id .. what)
+		-- each bus after both steps: its own venue's levels only
+		sameList(soloA.buses[frame], busCopy(a), a.id .. "'s bus" .. what)
+		sameList(soloB.buses[frame], busCopy(b), b.id .. "'s bus" .. what)
 		t += FRAME
 	end
-	eq(frame, #soloA, "frames")
-	-- the runs prove something: each venue's heads move over its run, and the two venues' heads aim apart
+	eq(frame, #soloA.frames, "frames")
+	-- the runs prove something: each venue's heads move over its run
 	local function moved(run: { Snapshot }): boolean
 		local first, last = run[1][1], run[#run][1]
 		return first.pan ~= last.pan or first.tilt ~= last.tilt
 	end
-	assert(moved(soloA) and moved(soloB), "a venue's head 1 never moved: the comparison proves nothing")
+	assert(moved(soloA.frames) and moved(soloB.frames), "a venue's head 1 never moved: the comparison proves nothing")
 	local apart = false
 	for i = 1, frame do
-		local x, y = soloA[i][1], soloB[i][1]
+		local x, y = soloA.frames[i][1], soloB.frames[i][1]
 		apart = apart or x.pan ~= y.pan or x.tilt ~= y.tilt
 	end
 	assert(apart, "the two venues' head 1 aim alike every frame")
-	eq(#warnings, 0, "warnings")
-	-- each bus holds its own venue's heads, the last frame's levels
-	local busA, busB = RaveBuses.of(a.id), RaveBuses.of(b.id)
-	assert(not rawequal(busA, busB) and not rawequal(busA, RaveBus), "the venues share a bus")
-	eq(#busA.heads, #a.manifest.fixtures, a.id .. "'s bus heads")
-	eq(#busB.heads, #b.manifest.fixtures, b.id .. "'s bus heads")
-	for i, level in busA.heads do
-		eq(level, soloA[frame][i].intensity, a.id .. "'s bus head " .. i)
-	end
-	for i, level in busB.heads do
-		eq(level, soloB[frame][i].intensity, b.id .. "'s bus head " .. i)
-	end
+	-- the warnings side by side are the two solo runs' together
+	table.sort(soloWarnings)
+	table.sort(warnings)
+	sameList(soloWarnings, warnings, "the warnings side by side against alone")
+	eq(#RaveBuses.of(a.id).heads, #a.manifest.fixtures, a.id .. "'s bus heads")
+	eq(#RaveBuses.of(b.id).heads, #b.manifest.fixtures, b.id .. "'s bus heads")
 	eq(RaveBus.active, false, "ECLIPSE's bus written by a synthetic venue")
-	-- the two venues really differ: their tracks, scene plans and heads
+	-- each venue's scenes over its whole track side by side are its solo run's, and the two venues' differ
+	local scenesA, scenesB = scenesOf(adapterA, a), scenesOf(adapterB, b)
+	sameList(soloA.scenes, scenesA, a.id .. "'s scenes")
+	sameList(soloB.scenes, scenesB, b.id .. "'s scenes")
 	assert(a.track ~= b.track, "the venues play one track")
-	-- over each whole track, each venue runs its own second scene and never the other's
-	local function scenesOf(adapter: Adapter, venue: Venue): { [string]: boolean }
-		local seen: { [string]: boolean } = {}
-		for u = 0, venue.tracks[venue.track].duration do
-			local scene = adapter:sceneAt(venue.track, u)
-			if scene ~= nil then
-				seen[scene] = true
-			end
-		end
-		return seen
-	end
-	local seenA, seenB = scenesOf(adapterA, a), scenesOf(adapterB, b)
-	eq(seenA[ID.Orbit], true, a.id .. " ran ORBIT")
-	eq(seenA[ID.Hammer], nil, a.id .. " ran HAMMER, off its scene list")
-	eq(seenB[ID.Hammer], true, b.id .. " ran HAMMER")
-	eq(seenB[ID.Orbit], nil, b.id .. " ran ORBIT, off its scene list")
+	assert(table.concat(scenesA, ",") ~= table.concat(scenesB, ","), "the two venues' scene sequences are alike")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
