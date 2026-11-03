@@ -15,12 +15,12 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
-    AISLE, APRON, BAYS, BAY_W, BOH, CHOICES, CHORD_DEG, COL, DOCK_D, DOCK_H, DRAIN_FALL, DRAIN_W, EST, FINISH_T,
-    GRID, IMPLEMENTED, L12_STAIRS, LIFT_DOOR, LOBBY, Layout, M_PER_STUD, NE_SERVICE, PIT_SIDES, PLANT_L2,
-    PODIUM_SIDE, PRIMARY, RAMP_HEAD, RAMP_SLOPE, RAMP_W, SHOW_CONTROL, SLAB_SPAN, SLAB_T, STAIR_RISER, STAIR_TREAD,
-    STOP_NAMES, SUMP, SVC_SHAFT, TELEPORT_STOPS, WIDE, _others, add, angle_gap, at, box_poly, corridor, cpoly, dirv,
-    door_to_corridor, grow, heading, inside_convex, level_table, level_z, open_corridor, patch, project, rect_poly,
-    room, room_on, rpoly, seg_poly, side_point, side_yaw,
+    AISLE, APRON, BAYS, BAY_W, BOH, CEILING_GAP, CHOICES, CHORD_DEG, COL, DOCK_D, DOCK_H, DRAIN_FALL, DRAIN_W, EST,
+    FINISH_T, GALLERY_GAP, GRID, IMPLEMENTED, L12_STAIRS, LIFT_DOOR, LOBBY, M_PER_STUD, NE_SERVICE, PIT_SIDES,
+    PLANT_L2, PODIUM_SIDE, PRIMARY, RAMP_DRAIN_W, RAMP_HEAD, RAMP_SLOPE, RAMP_W, SHOW_CONTROL, SLAB_SPAN, SLAB_T,
+    STAIR_RISER, STAIR_TREAD, STOP_NAMES, SUMP, SVC_SHAFT, TELEPORT_STOPS, WIDE, Layout, add, angle_gap, at,
+    box_poly, corridor, cpoly, dirv, door_to_corridor, grow, heading, inside_convex, level_table, level_z,
+    open_corridor, patch, project, rect_poly, room, room_on, rpoly, seg_poly, side_point, side_yaw, _others,
 )
 from seoul_below_routes import (  # noqa: E402
     add_lift, concourse_stairs, galleries, gallery_rooms, l12_stairs, ring_opening, risers, stage, switchback,
@@ -127,6 +127,7 @@ def service_lift(L, key, g, side, pod):
     front = at(c, door_yaw, od / 2 + LIFT_DOOR, 0)
     add_lift(L, key, c, across, deep, door_yaw, [("SERVICE", H["L1"], lob["name"], False, None),
                                                 ("PODIUM", L.O["street"], None, True, None)])
+    L.lifts[-1]["top_z"] = O["podium_ceiling"][pod["id"]] - CEILING_GAP   # s4: the shaft closes the gallery's envelope
     L.targets.append((f"service lift {key} door", front, "L1", "aisle"))
     landing = rect_poly(lobby_c, 0, oa, ld)
     shaft = rect_poly(c, 0, oa, od)
@@ -167,7 +168,7 @@ def ne_service(L):
     g = L.gallery["A"]
     pod = podium_box(L, "A")
     side = NE_SERVICE["side"]
-    t_in = min(pod["w"], pod["d"]) / 2 + L.RWT
+    t_in = min(pod["w"], pod["d"]) / 2 + GALLERY_GAP + L.RWT     # its wall a kerb's width clear of the gallery
     t_out = t_in + 2 * BOH + L.RWT
     n = math.ceil((0.0 - H["L1"]) / STAIR_RISER - 1e-9)
     land, run1 = BOH, (12 - 1) * STAIR_TREAD
@@ -204,7 +205,9 @@ def dock(L):
     g = L.gallery["A"]
     side = PODIUM_SIDE["A"]
     t0 = g["width"] / 2 + L.WT
-    depth = DOCK_D + APRON
+    # the ramp's level foot: the hall's portal wall and the dock module's drain across it, part of the apron's run
+    flat = L.RWT + RAMP_DRAIN_W
+    depth = DOCK_D + APRON - flat
     near = [grow(box_poly(f), L.WT) for f in O["footings"]
             if abs(angle_gap(heading((0, 0), f["c"]), g["axis"])) < 30 and project(f["c"], g["o"], g["yaw"])[1] * side > 0]
     s_lo = max(max(project(p, g["o"], g["yaw"])[0] for p in poly) for poly in near) + L.WT
@@ -239,12 +242,12 @@ def dock(L):
     L.goods = dict(c=c, door_yaw=door_yaw, across=across, deep=deep)
     # the ramp
     rise = O["street"] - (H["L1"] - DOCK_H)
-    length = rise / RAMP_SLOPE
+    length = rise / RAMP_SLOPE + flat
     s_r = float(round(s_m))          # the hall's middle on a whole stud (s1's road runs on its axis)
     foot = P(s_r, t0 + depth)
     head = P(s_r, t0 + depth + length)
     hall["omit"].append("v+")        # the ramp meets the hall square on that side: its portal
-    ramp = dict(a=head, b=foot, width=RAMP_W, z_top=O["street"], z_bottom=H["L1"] - DOCK_H)
+    ramp = dict(a=head, b=foot, width=RAMP_W, z_top=O["street"], z_bottom=H["L1"] - DOCK_H, drain_w=RAMP_DRAIN_W)
     ramp_poly = seg_poly(foot, head, RAMP_W)
     for sgn in (-1, 1):      # the ramp's width takes in its retaining walls
         L.retaining.append(dict(name=f"Ramp wall {'LR'[(sgn + 1) // 2]}",
@@ -262,8 +265,8 @@ def dock(L):
 
 
 def goods_lift(L):
-    """The goods lift's stops: the yard at the street (a head for s1), the dock at L1, and L2 (a lobby off A's L2
-    corridor by a passage)."""
+    """The goods lift's stops: the plaza beside the dock hall at the street (a head for s1), the dock at L1, and L2 (a
+    lobby off A's L2 corridor by a passage)."""
     H = L.H
     gl, g2 = L.goods, L.l2["A"]
     c, door_yaw, across, deep = gl["c"], gl["door_yaw"], gl["across"], gl["deep"]
@@ -282,17 +285,14 @@ def goods_lift(L):
     open_corridor(g2, a, BOH, pas["name"])
     open_corridor(pas, a, BOH, g2["name"])
     patch(L, a, pas["yaw"], BOH, 2 * L.WT, "L2", g2["name"], pas["name"])
-    side_name = "u-" if side > 0 else "u+"
-    lob["doors"].append(dict(side=side_name if False else ("u+" if project(a, lobby_c, 0)[0] > 0 else "u-"), s=0.0,
-                             width=BOH, to=pas["name"]))
+    lob["doors"].append(dict(side="u+" if project(a, lobby_c, 0)[0] > 0 else "u-", s=0.0, width=BOH, to=pas["name"]))
     open_corridor(pas, b, BOH, lob["name"])
     patch(L, b, pas["yaw"], BOH, 2 * L.WT, "L2", pas["name"], lob["name"])
-    yard_front = at(c, door_yaw, deep / 2 + L.RWT + LOBBY / 2, 0)
     add_lift(L, "goods", c, across, deep, door_yaw, [
         ("PLANT", H["L2"], lob["name"], False, at(c, door_yaw, deep / 2 + L.RWT + LIFT_DOOR, 0)),
-        ("DOCK", H["L1"], None, False, front), ("YARD", L.O["street"], None, True, None)])
+        ("DOCK", H["L1"], None, False, front), ("PLAZA", L.O["street"], None, True, None)])
     L.arrivals.append(("goods lift L2", at(lobby_c, door_yaw, 0, 0), "L2", "aisle"))
-    L.heads.append(dict(name="Goods lift yard landing", owner="s1",
+    L.heads.append(dict(name="Goods lift plaza landing", owner="s1",
                         poly=rect_poly(lobby_c, 0, across, LOBBY), z=L.O["street"], limit="plaza"))
     L.heads.append(dict(name="Goods lift shaft", owner="s1", poly=rect_poly(c, 0, across, deep), z=L.O["street"],
                         limit="plaza"))
@@ -539,9 +539,12 @@ def lift_record(E, L, lf, rooms):
         if key in TELEPORT_STOPS and staff is not None:
             stop["staff"] = E.p(staff) + [z]
         stops.append(stop)
-    return dict(id=lf["id"], shaft=dict(cx=x, cy=y, yaw=door, w=lf["deep"], d=lf["face"]),
-                car=dict(w=lf["car"][0], d=lf["car"][1], h=lf["car"][2]), door_yaw=door,
-                players_only=lf["players_only"], stops=stops)
+    rec = dict(id=lf["id"], shaft=dict(cx=x, cy=y, yaw=door, w=lf["deep"], d=lf["face"]),
+               car=dict(w=lf["car"][0], d=lf["car"][1], h=lf["car"][2]), door_yaw=door,
+               players_only=lf["players_only"], stops=stops)
+    if "top_z" in lf:
+        rec["top_z"] = lf["top_z"]
+    return rec
 
 
 def ring_record(E, ring, sides=PIT_SIDES):

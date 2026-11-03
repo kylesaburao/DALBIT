@@ -44,11 +44,22 @@ from seoul_below_base import (  # noqa: E402
 from seoul_below_routes import (  # noqa: E402
     straight_head,
 )
+import seoul_rows  # noqa: E402
 from seoul_below_checks import layout_checks  # noqa: E402
 from seoul_below_layout import (  # noqa: E402
     Exporter, corridor_record, layout, lift_record, lowest, part_estimate, ring_record, room_record, stair_record,
     zones,
 )
+
+def _fitout():
+    """The fit-out run, imported when a section is built: its modules read district_plan.py at import, and
+    district_plan.py loads this file for plate_openings(ctx), so a top-level import would load it back."""
+    import seoul_below_fitout
+    return seoul_below_fitout
+
+
+LIFT_FIELDS = "LiftFields"     # the Below table's key for b3's lift records (seoul_below_lifts.lift_fields)
+ROW_KEYS = frozenset(seoul_rows.ENCODED_KEYS) | {seoul_rows.KEY_STRINGS}   # the fit-out's row keys in the table
 
 
 def rect_union_outline(rects):
@@ -158,7 +169,32 @@ def plate_openings(ctx):
 
 
 def section(ctx):
-    """The Below table (module docstring), plan studs, z above the street."""
+    """The Below table (module docstring): the layout's records, then every fit-out module's rows on them (the row keys
+    of docs/detail-notes/seoul/rows.md beside the records), LiftFields and StaffSpots. The fit-out's Parts spans are
+    cached on ctx for checks()."""
+    table = layout_table(ctx)
+    fitout = _fitout()
+    fit = fitout.build(ctx, table)
+    rows = fit.w.tables()
+    clash = sorted(set(rows) & set(table))
+    if clash:
+        raise ValueError(f"seoul_below: the row keys {clash} collide with the layout's records")
+    table[LIFT_FIELDS] = fitout.lift_fields(table)
+    table.update(rows)
+    ctx._below_fit = (id(ctx.tables.get("Production")), fit.spans)
+    return table
+
+
+def fit_spans(ctx, table):
+    """The fit-out modules' Parts spans for this table: section()'s, cached on ctx, else a fresh run on its records."""
+    cache = getattr(ctx, "_below_fit", None)
+    if cache is not None and cache[0] == id(ctx.tables.get("Production")):
+        return cache[1]
+    return _fitout().build(ctx, {k: v for k, v in table.items() if k not in ROW_KEYS}).spans
+
+
+def layout_table(ctx):
+    """The layout's records as the Below table's (module docstring), plan studs, z above the street."""
     L = layout(ctx)
     E = Exporter(ctx)
     rooms = {r["name"]: room_record(E, L, r) for r in L.rooms}
@@ -216,7 +252,8 @@ def section(ctx):
                                                               z0=d["platform"]["z0"], z1=d["platform"]["z1"]),
                              bays=[dict(E.box(b["c"], b["yaw"], b["width"], 0), width=b["width"]) for b in d["bays"]],
                              ramp=dict(a=E.p(d["ramp"]["a"]), b=E.p(d["ramp"]["b"]), width=d["ramp"]["width"],
-                                       z_top=d["ramp"]["z_top"], z_bottom=d["ramp"]["z_bottom"]))
+                                       z_top=d["ramp"]["z_top"], z_bottom=d["ramp"]["z_bottom"],
+                                       drain_w=d["ramp"]["drain_w"]))
     for b in table.get("Dock", {}).get("bays", []):
         b.pop("w", None)
         b.pop("d", None)

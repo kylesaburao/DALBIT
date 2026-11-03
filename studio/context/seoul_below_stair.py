@@ -946,6 +946,14 @@ def _in_pit(stair, pit, rg):
     return True
 
 
+def _without_edge_steps(stair):
+    """The stair without its single-riser flights of no run: a step onto the upper floor whose riser is that floor's
+    own edge (the spiral's last step onto s2's deck), so there is nothing of this module's to build there."""
+    flights = [fl for fl in stair["flights"]
+               if not (int(fl["risers"]) == 1 and math.dist(fl["a"], fl["b"]) <= EPS)]
+    return dict(stair, flights=flights)
+
+
 def build(ctx, layout, w, kit):
     """Every Stair record and the Pit record into w: a model per stair (named for its record) and the StagePit."""
     H = _house(kit)
@@ -955,6 +963,7 @@ def build(ctx, layout, w, kit):
     rg = ring(pit) if pit is not None else None
     cores = []
     for stair in layout.get("Stairs", []):
+        stair = _without_edge_steps(stair)
         in_pit = _in_pit(stair, pit, rg)
         _stair(w, kit, H, stair, counter, in_pit, levels)
         if in_pit and stair.get("core") is not None:

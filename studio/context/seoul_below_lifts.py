@@ -4,7 +4,8 @@ record, the shaft and, at each stop, the landing Moonlight's lift runtime (studi
 the bank record b3 reads (LiftFields). Pure Python 3, stdlib only; build emits rows into the section's writer.
 
 What it builds (per Lift record `{id, shaft {cx, cy, yaw, w, d}, car {w, d, h}, door_yaw, stops: [{key, ko, en,
-label, z, lobby: Room or None, head: bool}]}`):
+label, z, lobby: Room or None, head: bool}], top_z (optional)}`; top_z, when given, is the shaft's top: its roof (or
+its head's) rises there, over the car's roof and gap; the void and the stops are unchanged):
 - The shaft (model `<id>_Shaft`): concrete walls WALL_T thick (the kit's back-of-house wall) inside the record's w by
   d (its outer envelope), round a clear void from the pit (the car's floor slab and running gap under the lowest stop)
   to the car's roof and gap over the top stop, a pit slab and a roof slab over the void. One door face: the wall whose
@@ -262,8 +263,13 @@ def check(rec, val):
     head = bands[-1] if bands[-1]["head"] else None
     if bands[-1]["b1"] > z_top - TOL and bands[-1]["stop"].get("lobby") is None:
         _fail(rec, "the top landing's wall reaches the shaft's roof")
-    return {"U": U, "V": V, "T": T, "dh": dh, "void": void, "z_bot": z_bot, "z_top": z_top, "bands": bands,
-            "head": head, "top": head["b0"] if head is not None else z_top + T}
+    roof = z_top  # the roof's underside: over the car's, or the record's top_z less the roof
+    if rec.get("top_z") is not None:
+        if rec["top_z"] - T < z_top - TOL:
+            _fail(rec, "top_z %s is under the car's roof and its gap (%s) and the roof (%s)" % (rec["top_z"], z_top, T))
+        roof = rec["top_z"] - T
+    return {"U": U, "V": V, "T": T, "dh": dh, "void": void, "z_bot": z_bot, "z_top": z_top, "roof": roof,
+            "bands": bands, "head": head, "top": head["b0"] if head is not None else roof + T}
 
 
 def _minus(spans, a, b):
@@ -341,7 +347,7 @@ def _shaft(w, kit, f, rec, g, ids, model, taken):
     su, sv, cu = void[1] - void[0], void[3] - void[2], (void[0] + void[1]) / 2
     f.box(w, cu, 0, z0, su, sv, T, finish=wall, model=model, flags=FLAG_STRUCTURAL, meta=ids("pit_slab", rec["id"]))
     if g["head"] is None:
-        f.box(w, cu, 0, g["z_top"], su, sv, T, finish=wall, model=model, flags=FLAG_STRUCTURAL,
+        f.box(w, cu, 0, g["roof"], su, sv, T, finish=wall, model=model, flags=FLAG_STRUCTURAL,
               meta=ids("roof_slab", rec["id"]))
 
 
@@ -409,7 +415,7 @@ def _head(w, kit, f, rec, g, val, ids, model):
     """The glass head over the deck: corner posts, glass on the closed sides and over the door wall, a ring beam and
     the roof."""
     U, V, T, b = g["U"], g["V"], g["T"], g["head"]
-    z0, z1 = b["b0"], g["z_top"]
+    z0, z1 = b["b0"], g["roof"]
     steel, glass = kit.FIN["steel"], kit.FIN["glass"]
     m, mg = ids("head_frame", rec["id"]), ids("head_glass", rec["id"])
     for su in (1, -1):

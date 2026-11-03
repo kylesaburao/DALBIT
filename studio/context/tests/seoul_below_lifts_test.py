@@ -30,6 +30,7 @@ H = kit.house()
 VAL = lifts.lift_values(H)
 TOL = 1e-3          # why: the kit's overlap tolerance (rows round to 3 decimals in SeoulPlan)
 MODEL_CAP = 1000    # why: the contract's "each at most about 1,000 parts" a model
+TOP_EXTRA = 5.0     # why: a shaft top well over the car's roof, as s4's gallery ceiling is over the podium stop
 with open(os.path.join(CONTEXT, "Context.luau"), encoding="utf-8") as _fh:
     CONTEXT_FINISHES = set(re.findall(r"^\t(\w+) = \{", _fh.read(), re.M))  # Context.Finish's entries
 
@@ -88,7 +89,7 @@ def records():
                  stop("DOCK", "하역장", "DOCK", "B1", L1,
                       room("GoodsDockLobby", gx + goods_u / 2 + 8.0, gy, 0.0, 16.0, 24.0, L1, 12.0, ["u-"],
                            [dict(side="u+", s=0.0, width=12.0, to="DockHall")])),
-                 stop("YARD", "하역 마당", "YARD", "L", 0.0),
+                 stop("PLAZA", "광장", "PLAZA", "L", 0.0),
              ]),
         dict(id="ServiceLiftA", shaft=dict(cx=1500.0, cy=-600.0, yaw=0.0, w=SHAFT, d=SHAFT),
              car=dict(w=8, d=8, h=11), door_yaw=0.0,
@@ -272,6 +273,19 @@ def main():
     # a landing wall facing a lobby is board-formed (toned courses)
     toned = [i for i in range(1, w.count() + 1) if FINISH_TONE_SEP in w.part(i)[10]]
     expect(len(toned) > 0, "no landing wall facing a lobby is board-formed")
+    # an optional shaft top (s4's podium galleries): the head rises to top_z, the void and the stops unchanged
+    tall = records()[3]
+    g0 = lifts.check(tall, VAL)
+    tall["top_z"] = g0["z_top"] + g0["T"] + TOP_EXTRA
+    g1 = lifts.check(tall, VAL)
+    tw = RowWriter()
+    lifts.build(None, {lifts.LAYOUT_KEY: [tall]}, tw, kit)
+    tr = Read(tw)
+    top = max(p[2] for i in range(1, tr.count() + 1) for p in corners(tr.part(i)))
+    expect(abs(top - tall["top_z"]) < TOL and g1["void"] == g0["void"] and g1["bands"] == g0["bands"],
+           "top_z %s: the shaft tops out at %s" % (tall["top_z"], top))
+    tall["top_z"] = g0["z_top"]
+    expect(refused(tall), "a top_z under the car's roof was built")
     # bad records
     bad = records()[3]
     bad["door_yaw"], bad["shaft"]["yaw"] = 90.0, 90.0

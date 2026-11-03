@@ -14,7 +14,8 @@ What it owns
 - The shared emitter (Space, Fit) and record helpers the dock module (seoul_below_dock.py) uses too.
 
 API
-    build(ctx, layout, w, kit) -> None   every store and workshop Room in layout["rooms"] into w
+    build(ctx, layout, w, kit) -> None   every store and workshop Room in layout["Rooms"] into w
+    rooms_of(layout) -> [Room]           the layout's Room records (the one place the layout's key is read)
     store_layout(inside, zones, off) -> dict      a store's racks and aisles (pure; its fit frame)
     workshop_layout(inside, zones, off) -> dict   the workshop's pieces (pure; its fit frame)
     fit_frame(room) -> (yaw_add, long, short); door_points(room) -> [door]; door_zones(room, yaw_add) -> [rect]
@@ -37,6 +38,7 @@ import seoul_below_kit as KIT  # noqa: E402 (the racking's sizes are the kit's; 
 
 _KH = KIT.house()
 
+LAYOUT_ROOMS = "Rooms"  # the layout's list of Room records (the contract's step A key)
 STORE_KINDS = frozenset(("store_equipment", "store_cable", "spares_cage", "deep_storage"))
 SPARES_KIND = "spares_cage"
 WORKSHOP_KIND = "workshop"
@@ -290,12 +292,16 @@ class Fit:
                                 meta=m)
 
 
+def rooms_of(layout):
+    return layout.get(LAYOUT_ROOMS, ())
+
+
 def build(ctx, layout, w, kit):
-    """Every store and the workshop in layout["rooms"], into w."""
+    """Every store and the workshop in layout["Rooms"], into w."""
     hs = kit.house()
     check_fin(OWN_FIN, kit)
     ids = {}
-    for room in layout.get("rooms", ()):
+    for room in rooms_of(layout):
         if room["kind"] in STORE_KINDS:
             _store(w, kit, hs, room, ids)
         elif room["kind"] == WORKSHOP_KIND:
