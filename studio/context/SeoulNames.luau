@@ -242,7 +242,18 @@ local Stadium = table.freeze({
 
 -- ------------------------------------------------------------------ Production (s3's seoul_production; s3 adds its names
 -- here)
-local Production = table.freeze({})
+local Production = table.freeze({
+	-- the show's plain data in SeoulPlan.Production (seoul_production.py's Show), which SeoulProduction marks through
+	-- SeoulShow: Show = { Venue = <venue id>, Rig = <Models index>, Runs = { { Model = <Models index>, Run = <run id> } } }
+	Show = table.freeze({
+		Key = "Show",
+		Venue = "Venue",
+		Rig = "Rig",
+		Runs = "Runs",
+		RunModel = "Model",
+		RunId = "Run",
+	}),
+})
 
 -- ------------------------------------------------------------------ Towers (s4's seoul_towers; s4 adds its names here)
 local Towers = table.freeze({})

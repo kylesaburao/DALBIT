@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Seoul 2100 (brief 42): the production section's client table (SeoulShowPlan.Production), s3's.
 
-client(ctx, tables) -> dict: Names, Fixtures rows, Zones, HeadLimits, HeadRest, SoundPoints and Spots. Every
-point and size here is an {x, y, z} dict (the manifest's PlanVec); the server-side tables keep tuples.
+client(ctx, tables) -> dict: Names, Fixtures rows, Zones, HeadLimits, HeadRest, SoundPoints, Spots and ArchDomains
+(the LED strip runs as the Room module's architecture domains, the Production table's rows as they are). Every point
+and size here is an {x, y, z} dict (the manifest's PlanVec); the server-side tables keep tuples. A strip part finds its
+domain and sample by its ShowDomain and ShowSample attributes, not by a Parts index: SeoulPlan is server-only and a
+built part carries no row index.
 Loaded by seoul_production.py (its client(ctx, tables) calls this file's), which it loads by path in turn for the
 names it shares: the archive roles, the table names, the sentinels and the geometry helpers.
 """
@@ -126,4 +129,4 @@ def client(ctx, tables):
                         PanAcceleration=math.radians(ACCEL_DEG), TiltAcceleration=math.radians(ACCEL_DEG)),
         HeadRest=dict(Pan=0, Tilt=-quarter),
         SoundPoints=[dict(p, Position=_xyz(p["Position"])) for p in prod["SoundPoints"]],
-        Spots=_client_spots(prod["Spots"]))
+        Spots=_client_spots(prod["Spots"]), ArchDomains=prod["ArchDomains"])
