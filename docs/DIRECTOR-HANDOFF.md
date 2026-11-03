@@ -25,12 +25,10 @@ None set. Ask the user.
   TestPlace6 (d2's only, d1810dcc and 1738abb5). TestPlace6's worktree and untracked testplace.project.json were made
   this session.
 - **Builders (agent ids; message by id, names don't resolve):**
-  - b1 old `ad2c467fe777dabc2`, winding down near 400k: four implementers finishing (ClubRig split on b1-hook,
-    scenes/leases on b1-41-scenes, lasers on b1-41-lasers, haze on b1-41-haze); then its final b1.md sha.
-  - b1 new `a9d018a2706ba73dc`: ramped up (read only), waiting for the director's take-over message after the old
-    b1's final report. Next: the integration branch, the per-venue session, the client runner, item 18 part 2, the
-    full suite, a Play run, then the ClubRig build-turn request (expected diff from
-    `git log b6f4d2de..main -- studio/build studio/context`), then the look round.
+  - b1 `a9d018a2706ba73dc` (took over from the old b1 `ad2c467fe777dabc2`, whose hand-off is on main at 1fcbcf1c):
+    venues.md v1.2 on b1-venue 3dc202e8; verifying b1-hook and b1-41-lasers, then the integration branch, the Fits
+    Kit fix (answer 25), the per-venue session, the client runner, item 18 part 2, the suite, a Play run, the ClubRig
+    build-turn request (expected diff from `git log b6f4d2de..main -- studio/build studio/context`), the look round.
   - b2 `a4686fa0135080192` (TestPlace2): 41-sc with all 16 scenes and answer 24 (26b20b92); transitions, MACHINE dim
     and head onsets running; then the full suite and gate, then the sha to b1. Held off main.
   - b3 `aef29e7fed06db084` (TestPlace3): item 19 room generators done (b3-41 6a52caa0, DECISIONS 5b261b7a); now
