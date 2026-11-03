@@ -84,6 +84,14 @@ never run code from inside it.
     - otherwise BASELINE or HYPNOSIS.
 
     No scene repeats back to back.
+13. **Songs can be added continuously** (the user, 2026-11-02: "Design the system and music registration such that
+    we can continuously add new songs in"). The user chose "analysis only" over keeping cue maps required:
+    - A new club song needs only its asset in Kit (`Kit.Sound.Assets` and its playlist), then one command that logs
+      it in Studio (three at a time) and regenerates the track data.
+    - The heads use that data.
+    - Lasers and halo use the hand cue map if the track has one, else the analysis's cues (TrackCues).
+    - A listed song with no data yet still plays, on BASELINE, never an error.
+    - The offline tests fail if any listed song lacks data.
 
 ## Decided by the director from answer 7 (2026-11-02)
 
@@ -227,6 +235,21 @@ never run code from inside it.
     - Then one look round with the user, covering all sixteen scenes together (this replaces item 14's separate
       round).
     - Merge to main only after the user's yes.
+
+### Adding songs (answer 13)
+
+17. **b2: one registration path.**
+    - The logger takes the keys to log (only songs without data, by default), in groups of three.
+    - `track_analysis.py` regenerates `TrackData` for every listed key, and the existing tracks' output stays
+      byte-identical.
+    - Write one command that runs both, with recv.py.
+    - Rewrite `docs/ops/adding-music.md` as that short path. Tempo and the cue map become optional: when a track has
+      no `Kit.ClubLife.Tempo` value, the analysis's own tempo is used, and Kit's assert allows that.
+    - The offline test checks every ECLIPSE list key against TrackData, from live Kit.
+18. **b1: the fallbacks.**
+    - ClubCues and the laser and halo paths take TrackCues when a track has no hand cue map.
+    - Any listed track without TrackData runs BASELINE on the default energy, with a single warning.
+    - Show it with a Play run on one track temporarily given no data.
 
 ## Rules for this brief
 
