@@ -3,13 +3,17 @@ stands against the drum, one opening in the glazing line from the exit before it
 head at dims.JOINT_HEAD. The drum, the entrances and the floor cut and build from this module's geometry; the towers'
 side of each joint comes from seoul_stadium.tower_joint (s4's joint() or its stand-in).
 
-What a joint is, in archive metres and degrees (dims.GALLERIES: key, bearing, route id, tower):
+What a joint is, in archive metres and degrees (dims.GALLERIES: key, bearing, route id; the tower standing there
+from seoul_stadium.joints_at, by the towers' data):
 - its wedge (region): the forward side of the stadium's centre between the outer edges of its two exits' spans (each
   exit at dims.JOINT_EXIT_OFFSET from the bearing, its span dims.EXIT_CLEAR / 2 + dims.OPENING_FRAME either side of
-  its axis, square to it), so the joint's edges are exactly where those exits' frames ended; its clear (clear_region)
-  is the same between the exits' clear edges (dims.EXIT_CLEAR / 2). Inside the wedge the glazing, its members, the
-  foot band and the fins below the head go, and the concourse slab stops at the seam (the glazing's outer face, the
-  dims.RING_FACETS-gon at vertex dims.FIN_R0), from which s4's lobby floor runs on at z 0.
+  its axis, square to it), so the joint's edges in the glazing line are exactly where those exits' frames ended; its
+  clear (clear_region) is the same between the exits' clear edges (dims.EXIT_CLEAR / 2). Inside the wedge the
+  glazing and its members go. Outside the glazing line the joint is its arc (outside_region: the rays at
+  dims.JOINT_HALF_DEG either side of the bearing, which bound s4's crescent): there the foot band goes, the fins
+  start at the tower's ring top, and the concourse slab stops at the seam (the glazing's outer face, the
+  dims.RING_FACETS-gon at vertex dims.FIN_R0), from which s4's lobby floor runs on at z 0. Beyond the glazing's outer
+  face the exits' edge lines lie inside those rays, so the two regions never leave a part in between.
 - the exits inside it (exits_of, host): their records and signs stay, carried in the joint's head.
 - the arch's springs (arch_springs): the two arch towers' arch_spring points, as archive angles.
 - the end screens (screens, answer 106 and Q-T4): each terrace end's arc between its inner and outer points, grown
@@ -17,19 +21,22 @@ What a joint is, in archive metres and degrees (dims.GALLERIES: key, bearing, ro
   the glazing line behind the fins. The drum builds them.
 
 API
-- region(deg) -> Region and clear_region(deg) -> Region: half-planes (a, b, c), the points with a x + b y + c >= 0.
+- region(deg), clear_region(deg) and outside_region(deg) -> Region: half-planes (a, b, c), the points with
+  a x + b y + c >= 0.
 - exits_of(deg) -> list of dims.EXITS rows; host(exit_deg) -> the joint key holding that exit, or None.
 - seam_cut(k) -> list[Point] and seam_keep(k) -> list[list[Point]] or None: facet k's band from the seam to
-  dims.SLAB_R inside a joint's wedge (empty when outside), and the band less every wedge (None when no wedge reaches
-  it), archive points; the floor tiles the kept pieces and records the cuts as openings.
+  dims.SLAB_R inside a joint's arc (empty when outside), and the band less every arc (None when no arc reaches it),
+  archive points; the floor tiles the kept pieces and records the cuts as openings.
 - arch_springs(ctx) -> dict[key, degrees]: the arch_spring of each joint that has one.
 - screens(ctx) -> list[Screen]: the end screens, numbered from 1 in dims.GALLERIES' and the ends' order.
+- fin_bases(ctx) -> dict[key, metres]: where the fins over each joint start, its tower's ring top (answer 89's wrap:
+  the crescent below is s4's double-height lobby).
 - checks(ctx, read, decoded) -> list[(bool, str)]: on every part of the section (seoul_rows.reader's): per joint its
   half-angle against s4's and its record's fields, its arc clear from the concourse to the seam between the slab and
   Plan.DOOR_H but for the free-standing jambs and columns, and a LANE_W lane on its bearing from inside the inner wall
   to the tower's face; per exit inside a joint, a LANE_W lane on its axis the same way; per tower, no part but the
-  jambs (which stand in its lobby) in its foot ring's outline (which holds its base) or its footprint
-  (ctx.footprints() when the ctx has it).
+  jambs (which stand in its lobby) in its ring's outline (the base and the foot ring) or its crescent (the lobby
+  between the seam and its face) below the ring's top.
 
 Units: archive metres and degrees here; plan studs only through ctx and the joint records (which are plan studs).
 """
@@ -65,8 +72,6 @@ MAX_LISTED = 5
 # the section's names this module reads
 SOURCE_ID = "source_id"                                   # seoul_rows.reader's meta field
 PLAN_DOOR_H = "DOOR_H"                                    # Plan.DOOR_H, the house's door height (studs)
-FOOTPRINTS = "footprints"                                 # ctx.footprints(), on cores that have it
-FP_NAME, FP_PART, FP_POINTS, PART_TOWER = "FP_NAME", "FP_PART", "FP_POINTS", "PART_TOWER"   # ctx's names for them
 
 
 class Screen(NamedTuple):
@@ -93,12 +98,18 @@ def clear_region(deg: float) -> Region:
     return _exit_sides(deg, dims.EXIT_CLEAR / 2)
 
 
+def outside_region(deg: float) -> Region:
+    lo, hi = math.radians(deg - dims.JOINT_HALF_DEG), math.radians(deg + dims.JOINT_HALF_DEG)
+    a = math.radians(deg)
+    return [(math.sin(hi), -math.cos(hi), 0.0), (-math.sin(lo), math.cos(lo), 0.0), (math.cos(a), math.sin(a), 0.0)]
+
+
 def exits_of(deg: float) -> list[tuple[str, float, str]]:
     return [e for e in dims.EXITS if abs(facade.wrap(e[1] - deg)) <= dims.JOINT_EXIT_OFFSET + ANGLE_EPS]
 
 
 def host(exit_deg: float) -> Optional[str]:
-    for key, deg, _, _ in dims.GALLERIES:
+    for key, deg, _ in dims.GALLERIES:
         if abs(facade.wrap(exit_deg - deg)) <= dims.JOINT_EXIT_OFFSET + ANGLE_EPS:
             return key
     return None
@@ -140,11 +151,11 @@ def _band(k: int, r0: float, r1: float) -> list[Point]:
     return [_polar(r0, _bay(k)), _polar(r0, _bay(k + 1)), _polar(r1, _bay(k + 1)), _polar(r1, _bay(k))]
 
 
-# --- the seam: the concourse slab inside a wedge stops at the glazing's outer face ----------------------------------
+# --- the seam: the concourse slab inside a joint's arc stops at the glazing's outer face -----------------------------
 def seam_cut(k: int) -> list[Point]:
     band = _band(k, dims.FIN_R0, dims.SLAB_R)
-    for _, deg, _, _ in dims.GALLERIES:
-        cut = clip(band, region(deg))
+    for _, deg, _ in dims.GALLERIES:
+        cut = clip(band, outside_region(deg))
         if _area(cut) > AREA_EPS:
             return cut
     return []
@@ -152,8 +163,8 @@ def seam_cut(k: int) -> list[Point]:
 
 def seam_keep(k: int) -> Optional[list[list[Point]]]:
     band = _band(k, dims.FIN_R0, dims.SLAB_R)
-    for _, deg, _, _ in dims.GALLERIES:
-        wedge = region(deg)
+    for _, deg, _ in dims.GALLERIES:
+        wedge = outside_region(deg)
         if _area(clip(band, wedge)) <= AREA_EPS:
             continue
         pieces = [clip(band, [(-a, -b, -c)]) for a, b, c in wedge[:2]]
@@ -164,17 +175,21 @@ def seam_keep(k: int) -> Optional[list[list[Point]]]:
 # --- the arch's springs and the end screens -------------------------------------------------------------------------
 def arch_springs(ctx: Any) -> dict[str, float]:
     out = {}
-    for key, _, _, name in dims.GALLERIES:
-        spring = facade.tower_joint(ctx, name)[facade.J_ARCH]
+    for j in facade.joints_at(ctx):
+        spring = j.record[facade.J_ARCH]
         if spring is not None:
-            out[key] = facade.archive_angle(ctx, spring)
+            out[j.key] = facade.archive_angle(ctx, spring)
     return out
+
+
+def fin_bases(ctx: Any) -> dict[str, float]:
+    return {j.key: j.record[facade.J_RING][facade.R_TOP] / ctx.studs(1.0) for j in facade.joints_at(ctx)}
 
 
 def screens(ctx: Any) -> list[Screen]:
     out: list[Screen] = []
-    for key, deg, _, name in dims.GALLERIES:
-        terrace = facade.tower_joint(ctx, name)[facade.J_TERRACE]
+    for key, deg, _, record in facade.joints_at(ctx):
+        terrace = record[facade.J_TERRACE]
         z0 = terrace[facade.T_Z] / ctx.studs(1.0)
         for end in terrace[facade.T_ENDS]:
             offs = [facade.wrap(facade.archive_angle(ctx, end[f]) - deg) for f in (facade.E_INNER, facade.E_OUTER)]
@@ -305,25 +320,16 @@ def _check_record(key: str, deg: float, name: str, joint: dict[str, Any]) -> Che
                 key, name, deg, dims.JOINT_HALF_DEG, theirs, opening[facade.O_WIDTH], gaps))
 
 
-def _footprints(ctx: Any, name: str) -> Optional[list[list[Point]]]:
-    if not hasattr(ctx, FOOTPRINTS):
-        return None
-    fp_name, fp_part, fp_points = (getattr(ctx, n) for n in (FP_NAME, FP_PART, FP_POINTS))
-    tower = getattr(ctx, PART_TOWER)
-    return [f[fp_points] for f in getattr(ctx, FOOTPRINTS)() if f[fp_name] == name and f[fp_part] == tower]
-
-
-def _check_tower(ctx: Any, solids: Sequence[Solid], name: str, joint: dict[str, Any], jambs: str) -> Check:
+def _check_tower(solids: Sequence[Solid], j: facade.Joint, jambs: str) -> Check:
+    """No part but the jambs in the tower's ring outline (its base and foot ring) or its crescent below the ring's
+    top."""
     fixed = [s for s in solids if not s.source.startswith(jambs)]
-    in_ring = _hits(fixed, [joint[facade.J_RING][facade.R_OUTLINE]], -math.inf, math.inf)
-    feet = _footprints(ctx, name)
-    if feet is None:
-        foot_text, in_foot = "%s (the core has no ctx.%s yet)" % (facade.PENDING, FOOTPRINTS), []
-    else:
-        in_foot = _hits(fixed, feet, -math.inf, math.inf)
-        foot_text = "%d footprint polygons: %s" % (len(feet), _listed(in_foot))
-    return (len(in_ring) == 0 and len(in_foot) == 0, "%s: no stadium part but the jambs (in its lobby) in its foot "
-            "ring and base (%s) or footprint, %s" % (name, _listed(in_ring), foot_text))
+    top = j.record[facade.J_RING][facade.R_TOP] - sc.COPLANAR_TOL
+    in_ring = _hits(fixed, [j.record[facade.J_RING][facade.R_OUTLINE]], -math.inf, top)
+    in_crescent = _hits(fixed, [j.record[facade.J_CRESCENT]], -math.inf, top)
+    return (len(in_ring) == 0 and len(in_crescent) == 0, "%s (at %s): no stadium part but the jambs below its ring's "
+            "top (%.1f studs) in its ring outline (%s) or its crescent, the lobby between the seam and its face (%s)"
+            % (j.name, j.key, top, _listed(in_ring), _listed(in_crescent)))
 
 
 def _free_standing() -> tuple[str, str]:
@@ -340,15 +346,14 @@ def checks(ctx: Any, read: Any, d: dict[str, list[Any]]) -> list[Check]:
     free = _free_standing()
     fixed = [s for s in solids if not s.source.startswith(free)]
     out: list[Check] = []
-    for key, deg, _, name in dims.GALLERIES:
-        joint = facade.tower_joint(ctx, name)
-        out.append(_check_record(key, deg, name, joint))
-        if any(f not in joint for f in facade.JOINT_FIELDS):
+    for j in facade.joints_at(ctx):
+        out.append(_check_record(j.key, j.deg, j.name, j.record))
+        if any(f not in j.record for f in facade.JOINT_FIELDS):
             continue
-        found = _hits(fixed, _arc_pieces(ctx, deg), walk.z0, walk.z1)
+        found = _hits(fixed, _arc_pieces(ctx, j.deg), walk.z0, walk.z1)
         out.append((len(found) == 0, "%s: its arc clear from the concourse to the seam up to %.1f studs, but for the "
-                    "free-standing jambs and columns (in it: %s)" % (key, walk.z1, _listed(found))))
-        out.append(_lane(ctx, solids, walk, joint, "%s's middle" % key, deg))
-        out += [_lane(ctx, solids, walk, joint, "%s (in %s)" % (e[0], key), e[1]) for e in exits_of(deg)]
-        out.append(_check_tower(ctx, solids, name, joint, free[0]))
+                    "free-standing jambs and columns (in it: %s)" % (j.key, walk.z1, _listed(found))))
+        out.append(_lane(ctx, solids, walk, j.record, "%s's middle" % j.key, j.deg))
+        out += [_lane(ctx, solids, walk, j.record, "%s (in %s)" % (e[0], j.key), e[1]) for e in exits_of(j.deg)]
+        out.append(_check_tower(solids, j, free[0]))
     return out

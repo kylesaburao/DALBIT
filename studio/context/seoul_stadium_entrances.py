@@ -323,7 +323,7 @@ def specs(ctx: Any, openings: dict[str, list[Polygon]]) -> list[Spec]:
         return Spec(key, deg, sid, kind, clear, head, lo, hi, sp[drum.SPAN_HALF], top)
 
     path = dims.ENTRY_PATH_W / 2
-    out = [_joint_spec(spans[k], sid, -path, path) for k, _, sid, _ in dims.GALLERIES]
+    out = [_joint_spec(spans[k], sid, -path, path) for k, _, sid in dims.GALLERIES]
     key, deg, sid = dims.ARRIVAL
     lo, hi = arrival_path(ctx, openings)
     out.append(spec(key, deg, sid, KIND_GRAND, dims.GRAND_CLEAR, DOOR_HEAD_HOUSE, lo, hi))

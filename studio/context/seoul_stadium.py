@@ -29,9 +29,10 @@ API (seoul_plan's section contract):
 - heads_openings(heads) -> Openings: the wells', arrival's and deck's keys above from a stadium_heads record (s5's
   contract: "concourse" and "arrival" records {name, poly, step_off {x, y, yaw}}, "deck_lift" {name, poly},
   "deck_spiral" {name, poly, step_off, pieces}; the deck is cut by the spiral's pieces, never its non-convex poly).
-- tower_joint(ctx, name, log=None) -> dict: the joint record of the tower `name` (dims.GALLERIES' fourth field) with
+- tower_joint(ctx, name, log=None) -> dict: the joint record of the tower `name` (one of TOWER_NAMES, s4's keys) with
   the drum, plan studs: s4's seoul_towers.joint(ctx, name) when that module has it, else the PROVISIONAL stand-in
-  (_provisional_joint: s4's values on s4-loft 507b7968, printing a PROVISIONAL line through `log`). Its fields (J_*,
+  (_provisional_joint: s4's values on s4-loft 507b7968 mirrored across the arrival axis by answer 109, printing a
+  PROVISIONAL line through `log`). Its fields (J_*,
   s4's names): centre; face (the tower's drum-side face, points CCW about the stadium's centre); opening {halfDeg,
   edges (its two edge points on the seam, CCW), width (their distance)}; seam (the glazing's outer face, the
   dims.RING_FACETS-gon at vertex dims.FIN_R0); crescent (between the seam and the face over the opening); gaps (the
@@ -41,6 +42,9 @@ API (seoul_plan's section contract):
   other). The stand-in's ring outline is an arc about the centre through the terrace ends' outer points, closed by
   the line between their inner points (s4's follows the tower's base), its face the face's two end points; the rest
   is s4's.
+- joints_at(ctx, log=None) -> list[Joint]: per dims.GALLERIES row, in its order, Joint(key, deg, name, record): the
+  tower standing there and its record. Which tower stands at which bearing follows the data: towers_by_gallery(ctx,
+  records) puts each tower at the joint bearing nearest its record's centre (a ValueError unless each joint gets one).
 - radial_rect(ctx, deg, r0, r1, across) -> plan polygon: the rectangle r0..r1 out along archive angle deg, `across`
   wide (archive metres).
 - step_edge(ctx, edges, step) -> int: the index of the edge (a pair of plan points) nearest a step-off point; a
@@ -147,17 +151,28 @@ O_HALF, O_EDGES, O_WIDTH = "halfDeg", "edges", "width"
 R_OUTLINE, R_TOP = "outline", "topZ"
 T_Z, T_ENDS, E_INNER, E_OUTER = "z", "ends", "inner", "outer"
 JOINT_FIELDS = (J_CENTRE, J_FACE, J_OPENING, J_SEAM, J_CRESCENT, J_GAPS, J_RING, J_TERRACE, J_ARCH)
+TOWER_NAMES = ("NEEDLE", "GUST", "SKY GATE")   # the towers (seoul_plan.TOWER_NAMES' names), the keys of joint()
+
+
+class Joint(NamedTuple):
+    """A joint: its dims.GALLERIES key and bearing, the tower standing there and that tower's joint record."""
+    key: str
+    deg: float
+    name: str
+    record: dict[str, Any]
+
 
 # --- the joints' stand-in (PROVISIONAL until s4's joint() is here): s4's values from seoul_towers.joint on s4-loft
-# 507b7968 (plan studs) that the stand-in cannot derive; the rest it derives from dims ----------------------------
-S4_SOURCE = "s4-loft 507b7968"
-JOINT_CENTRE = {"NEEDLE": (2096.34, -200.0), "GUST": (1507.03, -534.24), "SKY GATE": (1497.0, 151.61)}
+# 507b7968 (plan studs) that the stand-in cannot derive, GUST's and SKY GATE's mirrored across the arrival axis (plan
+# y -200) as answer 109 swaps their sides; the rest it derives from dims ------------------------------------------
+S4_SOURCE = "s4-loft 507b7968, GUST and SKY GATE mirrored by answer 109"
+JOINT_CENTRE = {"NEEDLE": (2096.34, -200.0), "GUST": (1507.03, 134.24), "SKY GATE": (1497.0, -551.61)}
 JOINT_FACE = {"NEEDLE": ((1974.2, -284.62), (1974.2, -115.38)),        # the face's end points, CCW
-              "GUST": ((1505.56, -380.37), (1641.02, -458.58)),
-              "SKY GATE": ((1634.49, 87.17), (1484.05, 0.32))}
+              "GUST": ((1641.02, 58.58), (1505.56, -19.63)),
+              "SKY GATE": ((1484.05, -400.32), (1634.49, -487.17))}
 JOINT_ENDS = {"NEEDLE": (((1955.8, -224.13), (1945.06, -277.22)), ((1955.8, -175.87), (1945.06, -122.78))),
-              "GUST": (((1535.41, -397.27), (1485.69, -341.73)), ((1611.45, -441.17), (1684.41, -456.47))),
-              "SKY GATE": (((1591.33, 32.79), (1640.4, 49.89)), ((1552.73, 10.51), (1513.39, -23.44)))}
+              "GUST": (((1611.45, 41.17), (1684.41, 56.47)), ((1535.41, -2.73), (1485.69, -58.27))),
+              "SKY GATE": (((1552.73, -410.51), (1513.39, -376.56)), ((1591.33, -432.79), (1640.4, -449.89)))}
 # each terrace end's (inner, outer) points, CCW about the stadium's centre
 JOINT_TOP = 40.0          # studs: the foot ring's top and the terrace floor (s4's TERRACE_Z, the lobby's top)
 RING_ARC_STEP = 10.0      # degrees: the stand-in ring's arcs about the tower's centre, a point at least this often
@@ -226,7 +241,7 @@ def _joint_fascias(ctx: Any) -> list[str]:
     out = []
     for obj in ctx.role(ROLE_FASCIA):
         a0 = obj["geometry"][FASCIA_START]
-        for _, deg, _, _ in dims.GALLERIES:
+        for _, deg, _ in dims.GALLERIES:
             off = (a0 - deg + HALF_TURN) % FULL_TURN - HALF_TURN
             if off < dims.JOINT_HALF_DEG and off + dims.BAY_DEG > -dims.JOINT_HALF_DEG:
                 out.append(obj["id"])
@@ -267,8 +282,7 @@ def interfaces(ctx: Any) -> dict[str, float]:
 def section(ctx: Any) -> dict[str, Any]:
     w = ctx.rows()
     openings = peer_openings(ctx)
-    for _, _, _, name in dims.GALLERIES:
-        tower_joint(ctx, name, log=print)
+    joints_at(ctx, log=print)
     extras: dict[str, Any] = {OMITTED_KEY: omitted(ctx)}
     built: list[dict[str, Any]] = []
     for name in SIBLINGS:
@@ -415,11 +429,33 @@ def _plan_polar(ctx: Any, r: float, deg: float) -> geom.Point:
     return ctx.xy(r * math.cos(a), r * math.sin(a))
 
 
-def _joint_bearing(name: str) -> float:
-    for _, deg, _, tower in dims.GALLERIES:
-        if tower == name:
-            return deg
-    raise ValueError("seoul_stadium: no joint stands against a tower named %r" % name)
+def nearest_gallery(ctx: Any, p: Sequence[float]) -> tuple[str, float]:
+    """The dims.GALLERIES key and bearing nearest a plan point's archive angle."""
+    a = archive_angle(ctx, p)
+    key, deg, _ = min(dims.GALLERIES, key=lambda g: abs(wrap(a - g[1])))
+    return key, deg
+
+
+def towers_by_gallery(ctx: Any, records: dict[str, dict[str, Any]]) -> dict[str, str]:
+    """Each joint's key -> the tower whose record's centre is nearest its bearing; a ValueError unless each joint gets
+    exactly one tower."""
+    out: dict[str, str] = {}
+    for name, record in records.items():
+        key, _ = nearest_gallery(ctx, record[J_CENTRE])
+        if key in out:
+            raise ValueError("seoul_stadium: %s and %s both stand nearest joint %s" % (out[key], name, key))
+        out[key] = name
+    missing = [g[0] for g in dims.GALLERIES if g[0] not in out]
+    if len(missing) > 0:
+        raise ValueError("seoul_stadium: no tower stands at joint %s" % ", ".join(missing))
+    return out
+
+
+def joints_at(ctx: Any, log: Optional[Log] = None) -> list[Joint]:
+    """Per dims.GALLERIES row, the tower standing there and its joint record (module docstring)."""
+    records = {name: tower_joint(ctx, name, log) for name in TOWER_NAMES}
+    at = towers_by_gallery(ctx, records)
+    return [Joint(key, deg, at[key], records[at[key]]) for key, deg, _ in dims.GALLERIES]
 
 
 def _stand_in_ring(ctx: Any, name: str, ends: list[dict[str, Any]]) -> list[geom.Point]:
@@ -447,36 +483,30 @@ def _stand_in_ring(ctx: Any, name: str, ends: list[dict[str, Any]]) -> list[geom
 
 
 def _provisional_joint(ctx: Any, name: str) -> dict[str, Any]:
-    """The stand-in joint record in s4's shape (tower_joint): s4's centre, face ends and terrace ends, the rest
-    derived from dims as s4's joint() derives it."""
+    """The stand-in joint record in s4's shape (tower_joint): s4's centre, face ends (set on the end rays at their
+    distances, as s4's are the rays' crossings) and terrace ends, the rest derived from dims as s4's joint() derives
+    it."""
     import seoul_stadium_drum as drum  # the arch's two joints; loaded here, as the drum imports this module
 
-    bearing = _joint_bearing(name)
+    key, bearing = nearest_gallery(ctx, JOINT_CENTRE[name])
     rays = [bearing + side * dims.JOINT_HALF_DEG for side in (-1.0, 1.0)]
     edges = [_plan_polar(ctx, ngon_reach(dims.FIN_R0, a), a) for a in rays]
-    face = [tuple(p) for p in JOINT_FACE[name]]
+    root = ctx.xy(0.0, 0.0)
+    face = [_plan_polar(ctx, math.dist(root, p) / ctx.studs(1.0), a) for p, a in zip(JOINT_FACE[name], rays)]
     seam = [_plan_polar(ctx, dims.FIN_R0, dims.RING_PHASE + k * dims.BAY_DEG) for k in range(dims.RING_FACETS)]
     inside = sorted((wrap(archive_angle(ctx, p) - bearing), p) for p in seam
                     if abs(wrap(archive_angle(ctx, p) - bearing)) < dims.JOINT_HALF_DEG)
     plinth = dims.outer_apothem() / math.cos(math.radians(dims.BAY_DEG / 2))
-    root = ctx.xy(0.0, 0.0)
     gaps = [math.dist(root, p) - ctx.studs(ngon_reach(plinth, a)) for p, a in zip(face, rays)]
     ends = [{E_INNER: tuple(i), E_OUTER: tuple(o)} for i, o in JOINT_ENDS[name]]
     arch = None
-    if _joint_key(name) in (drum.ARCH_FROM, drum.ARCH_TO):
+    if key in (drum.ARCH_FROM, drum.ARCH_TO):
         arch = min((e[E_OUTER] for e in ends), key=lambda p: abs(wrap(archive_angle(ctx, p) - dims.ARRIVAL[1])))
     return {J_CENTRE: JOINT_CENTRE[name], J_FACE: face,
             J_OPENING: {O_HALF: dims.JOINT_HALF_DEG, O_EDGES: edges, O_WIDTH: math.dist(*edges)},
             J_SEAM: seam, J_CRESCENT: edges[:1] + [p for _, p in inside] + edges[1:] + face[::-1], J_GAPS: gaps,
             J_RING: {R_OUTLINE: _stand_in_ring(ctx, name, ends), R_TOP: JOINT_TOP},
             J_TERRACE: {T_Z: JOINT_TOP, T_ENDS: ends}, J_ARCH: arch}
-
-
-def _joint_key(name: str) -> str:
-    for key, _, _, tower in dims.GALLERIES:
-        if tower == name:
-            return key
-    raise ValueError("seoul_stadium: no joint stands against a tower named %r" % name)
 
 
 def _segment_distance(a: geom.Point, b: geom.Point, p: geom.Point) -> float:

@@ -61,11 +61,11 @@ def outer_apothem():
     return FIN_R1 + FOOT_GLOW_W + FOOT_LIP_W
 
 
-# The three joints (answers 88 and 89): key (s3 reads these entrance keys), bearing, the archive's route id there, and
-# the tower standing against the drum on it (seoul_plan.TOWER_NAMES' names, the keys of seoul_towers.joint).
-GALLERIES = (("GalleryA", 90.0, "operations.public_entry_route.001", "NEEDLE"),
-             ("GalleryB", 330.0, "operations.public_entry_route.002", "GUST"),
-             ("GalleryC", 210.0, "operations.public_entry_route.003", "SKY GATE"))
+# The three joints (answers 88 and 89): key (s3 reads these entrance keys), bearing and the archive's route id there.
+# Which tower stands at each follows the towers' data (seoul_stadium.joints_at: each tower's centre, nearest bearing).
+GALLERIES = (("GalleryA", 90.0, "operations.public_entry_route.001"),
+             ("GalleryB", 330.0, "operations.public_entry_route.002"),
+             ("GalleryC", 210.0, "operations.public_entry_route.003"))
 ARRIVAL = ("Arrival", 270.0, "house.stadium.arrival_portal.001")
 EXITS = tuple(("Exit%02d" % n, exit_deg(n), "operations.exit_threshold.%03d" % n) for n in range(1, 13))
 # A joint's exits stand half the exits' pitch either side of its bearing (answer 91); its half-angle on the glazing

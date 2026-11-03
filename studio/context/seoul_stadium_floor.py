@@ -11,7 +11,7 @@ What it owns
     span (the drainage channel's grate, site.drainage_channel.001; the brass edge line; the concourse's Stone,
     site.concourse_slab.001) and the facet's two side triangles in the concourse's Stone (narrower than a hair where
     they pass the channel and the edge line); a facet an opening or the runner touches is strip-filled per zone in its
-    own frame instead; inside a joint's wedge (seoul_stadium_joints) the concourse stops at the seam, the glazing's
+    own frame instead; inside a joint's arc (seoul_stadium_joints) the concourse stops at the seam, the glazing's
     outer face (the RING_FACETS-gon at dims.FIN_R0), and s4's lobby floor runs on from it;
   - the arrival runner on the arrival axis: BlackStone edged in Brass, from the slab's edge in to dims.CONCOURSE_R0,
     either side of the arrival well (Moonlight's G hall runner).
