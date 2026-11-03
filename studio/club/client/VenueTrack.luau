@@ -9,7 +9,9 @@
 --         venue's own values in a copy: set Hard for a key in deps.hardTracks, else Club; eventBeats
 --         deps.show.EventBeats[trackKey] and transitionBeats deps.show.TransitionBeats where present (absent: the
 --         core's own). The heads' Show is ShowCore.new of it; it also gives the score the room plays, so it compiles
---         even with deps.show.Heads off;
+--         even with deps.show.Heads off. With it the track records the scenes its config lists (track.scenes) and
+--         the heads' beat map (track.beats, BeatMap.fromAnalysis of the config's analysis; nil when it fails) with its
+--         first and last beat, so the heads' scene at a song time needs no room;
 --       - the room, compileRoom below.
 --   VenueTrack.compileRoom(deps, track, comfort, warnOnce)
 --     (re)compiles the track's room under comfort, dropping any room it held first; nothing without deps.room or the
@@ -29,6 +31,7 @@
 -- Compile time only: it allocates freely. Test: studio/club/tests/show/venue_show.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.VenueTrack. Mirror of studio/club/client/VenueTrack.luau.
 local Beat = require("./Show/Beat")
+local BeatMap = require("./Show/BeatMap")
 local EventCursor = require("./Show/EventCursor")
 local RoomEvents = require("./Show/RoomEvents")
 local RoomNames = require("./Show/RoomNames")
@@ -108,6 +111,10 @@ export type Track = {
 	logged: boolean,
 	config: ShowConfig?,
 	heads: Show?,
+	scenes: { [SceneId]: boolean },
+	beats: BeatMap.BeatMap?,
+	firstBeat: number,
+	lastBeat: number,
 	out: { FixtureIntent },
 	held: { FixtureIntent },
 	onsetTimes: { number },
@@ -265,6 +272,9 @@ local function newTrack(deps: Deps, trackKey: string, duration: number, comfort:
 		key = trackKey,
 		duration = duration,
 		logged = deps.tracks[trackKey] ~= nil,
+		scenes = {},
+		firstBeat = 0,
+		lastBeat = 0,
 		out = table.create(#deps.manifest.fixtures),
 		held = table.create(#deps.manifest.fixtures),
 		onsetTimes = {},
@@ -318,6 +328,14 @@ function VenueTrack.compile(
 	end
 	local show: Show = built.value
 	t.config, t.heads = config.value, show
+	for _, id: SceneId in config.value.scenes do
+		t.scenes[id] = true
+	end
+	local beats = BeatMap.fromAnalysis(config.value.analysis)
+	if beats.ok then
+		t.beats, t.firstBeat = beats.value, beats.value.firstBeat
+		t.lastBeat = beats.value.firstBeat + #beats.value.times - 1
+	end
 	VenueTrack.compileRoom(deps, t, comfort, warnOnce)
 	return t
 end
