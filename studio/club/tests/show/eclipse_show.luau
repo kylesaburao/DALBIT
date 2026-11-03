@@ -10,7 +10,8 @@
 -- map calm (no aim or BASELINE's light only), a track with no tempo refused with one warning, a track before its length
 -- is known waiting with none, an unknown scene name refused, HAMMER's mirror plane along the pit's length, the scene
 -- set from Kit (every scene, each with a fit, the core playing them all), Kit's spec rows the catalogue's
--- (fixtures/scenespecs) with the venue's knobs and HAMMER's plane, every track's Show built with every spec and its set
+-- (fixtures/scenespecs) with each row's knobs and family extras (ShowNames.Extra values), HAMMER's plane and Kit's
+-- transition window, every track's Show built with every spec and its set
 -- (hard for Kit.Sound.Party.Eclipse), and no new table per step after a track's first; and (items 14 to 16) every
 -- track's plan playing only the scenes the core can with no fallback (a SCENES line per track), its intents within the
 -- manifest's limits and the same after a seek, HAMMER's pulses never closer than 1 / flashMaxRate at FLASH_MAX_RATE
@@ -252,10 +253,15 @@ test("Kit's scene set is every ShowNames scene, each with a fit, and the core pl
 	end
 end)
 
-test("Kit's spec rows are the catalogue's (fixtures/scenespecs), with the venue's knobs and HAMMER's plane", function()
+test("Kit's spec rows are the catalogue's (fixtures/scenespecs), their knobs and extras, HAMMER's plane", function()
 	local cfg = EclipseShow.config(manifest, Kit, TrackData, tracks[1], nil, dark, function() end)
 	assert(cfg.ok, "config failed")
+	eq(cfg.value.transitionBeats, SHOW.TransitionBeats, "transitionBeats")
 	local h = cfg.value.hammer
+	local kitRows: { [string]: EclipseShow.SpecInput } = {}
+	for name, kitRow in SHOW.Specs do
+		kitRows[SCENE_BY_NAME[name]] = kitRow
+	end
 	local count = 0
 	for _ in SHOW.Specs do
 		count += 1
@@ -268,10 +274,26 @@ test("Kit's spec rows are the catalogue's (fixtures/scenespecs), with the venue'
 			eq((spec :: any)[field], (row :: any)[field], row.sceneId .. "." .. field)
 		end
 		eq(spec.zoneId, PIT.id, row.sceneId .. ".zoneId")
-		eq(spec.spreadShare, SHOW.SpecKnobs.SpreadShare, row.sceneId .. ".spreadShare")
-		eq(spec.groups, SHOW.SpecKnobs.Groups, row.sceneId .. ".groups")
-		eq(spec.pulseEvery, SHOW.Hammer.Every, row.sceneId .. ".pulseEvery")
-		eq(spec.pulseWidth, SHOW.Hammer.Width, row.sceneId .. ".pulseWidth")
+		local kitRow = kitRows[row.sceneId]
+		eq(spec.spreadShare, kitRow.SpreadShare, row.sceneId .. ".spreadShare")
+		eq(spec.groups, kitRow.Groups, row.sceneId .. ".groups")
+		eq(spec.pulseEvery, kitRow.PulseEvery, row.sceneId .. ".pulseEvery")
+		eq(spec.pulseWidth, kitRow.PulseWidth, row.sceneId .. ".pulseWidth")
+		local kitExtras, extras = kitRow.Extras, spec.extras
+		if kitExtras == nil then
+			eq(extras, nil, row.sceneId .. ": extras without Kit's")
+		else
+			assert(extras ~= nil, row.sceneId .. ": no extras")
+			local unmatched = 0
+			for name, x in kitExtras do
+				eq(extras[ShowNames.Extra[name]], x, row.sceneId .. ".extras " .. name)
+				unmatched += 1
+			end
+			for _ in extras do
+				unmatched -= 1
+			end
+			eq(unmatched, 0, row.sceneId .. ": extras Kit doesn't name")
+		end
 		local mirror = spec.mirror
 		if spec.grouping == ShowNames.Grouping.MirrorPairs then
 			assert(mirror ~= nil, row.sceneId .. ": no mirror plane")
