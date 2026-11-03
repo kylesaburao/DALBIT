@@ -25,7 +25,7 @@ H = crew._house(kit)
 TOL = 1e-6
 GRID = 0.5            # why: the flood fill's cell, the house's walk-check grid (README section 4)
 AVATAR_HALF = 1.0     # why: half an R15's shoulders, the last steps' clearance into a seat
-REACH = AVATAR_HALF + H["BACK_T"] + GRID  # why: an avatar steps over a seat's back rail or arm into it, a cell's rounding
+REACH = AVATAR_HALF + H["BACK_T"] + GRID  # why: an avatar steps over a seat's back or arm into it, a cell's rounding
 STEP_MAX = H["STAIR_RISER"] + TOL  # why: a part no taller than one riser is a step, not an obstacle
 MODEL_MAX = 1000      # rows.md: a model is a chunk of at most about 1,000 parts
 results = []
@@ -271,7 +271,8 @@ crew.build(None, {crew.LAYOUT_ROOMS: ROOMS + [other]}, w, kit)
 names = [name for name, parent in w.model_rows.values() if parent == 0]
 check("layout: one model per crew room, other kinds skipped", names == [r["name"] for r in ROOMS], names)
 ids = Counter(v for v in w.meta_ids.values() if ".crew_" in v)
-check("layout: every crew Meta id unique across rooms", max(ids.values()) == 1, [k for k, v in ids.items() if v > 1][:4])
+check("layout: every crew Meta id unique across rooms", max(ids.values()) == 1,
+      [k for k, v in ids.items() if v > 1][:4])
 print("rooms %d, parts %d, lights %d" % (len(ROOMS), totals["parts"], totals["lights"]))
 print("ALL PASS" if all(results) else "FAILED %d of %d" % (results.count(False), len(results)))
 sys.exit(0 if all(results) else 1)
