@@ -7,6 +7,8 @@
 --                               -- lens colour (ctx.accentLens) by HaloShow's share in params.ColorSteps steps, each
 --                               -- colour made once, written only on a step change (no accent where the halo takes none)
 --   RaveRigLoop.handBack(c)     -- the loop's and the corona lights' built colours, on the frame RaveRig stops writing
+--   RaveRigLoop.dark(c)         -- the loop dark in its built colours, as ClubRig's Off cue leaves it: each Glow part at
+--                               -- the rig's Dim, each corona light at 0 (the Off lease, RaveLevel)
 -- No state of its own: the colours made are kept on each cache entry (its ramp, step and accent).
 -- ModuleScript at ReplicatedStorage.DalbitClub.RaveRigLoop. Mirror of studio/club/client/RaveRigLoop.luau in the
 -- project folder.
@@ -88,6 +90,17 @@ function RaveRigLoop.handBack(c: Cache)
 			e.light.Color = e.built
 			e.step, e.accent = nil, nil
 		end
+	end
+end
+
+-- the loop dark, in its built colours
+function RaveRigLoop.dark(c: Cache)
+	RaveRigLoop.handBack(c)
+	for _, e in c.loop do
+		e.part.Transparency = c.dim
+	end
+	for _, e in c.lights do
+		e.light.Brightness = 0
 	end
 end
 

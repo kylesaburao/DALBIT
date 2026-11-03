@@ -3,9 +3,14 @@
 -- night) it runs HaloShow's calm patterns on the overhead loop (the halo's two glow lines and the corona); at Rave and
 -- Event it also drives every laser beam on its own (its on and off, angle, sweep direction and speed), wider and faster
 -- than the club show, and flashes the heads and strobes on the beat through ClubRig. At Normal (a staff cue other than
--- Music, or the player's reduce motion on) it writes nothing and ClubRig's show runs as it is. The pure half (the
--- levels, the clock, the sections, the laser patterns) is ClubRave's; the loop's patterns and colour are HaloShow's; its
--- cache of the rig's parts and values RigCache's (the cones' places round the rig ConePlaces').
+-- Music that is not a lease, or the player's reduce motion on) it writes nothing and ClubRig's show runs as it is.
+-- Staff cues as leases (brief 41 item 20, RaveLevel's header): with any show family switch on (ClubRave.SHOW_SWITCHES
+-- in Kit.ClubLife.Show, read once at start), the cues Off and Strobe keep the level and run as scoped overrides. Under
+-- Off it asks the loop alone, writes the loop dark, puts the heads' and pars' levels at 0 on the bus (the heads' aims
+-- going on), puffs no haze and hands the DJ front light back; under Strobe ClubRig's own Strobe flashes the heads and
+-- strobes. With every switch off, every cue other than Music is Normal.
+-- The pure half (the levels, the clock, the sections, the laser patterns) is ClubRave's; the loop's patterns and colour
+-- are HaloShow's; its cache of the rig's parts and values RigCache's (the cones' places round the rig ConePlaces').
 -- The level: Event while ReplicatedStorage.SkySync's event flag (ClubLife's EventAttribute names it) is on (the staff's
 -- event mode), Rave while the club set's Track is one of the hard tracks (ClubLife's Rave_Hard) or while the local
 -- player's ClubLightsNames.Player.Sweep is true (the staff's LASER SWEEP, which ClubLightsRig sets: every laser group
@@ -85,6 +90,7 @@ local RaveRigLasers = require("./RaveRigLasers")
 local RaveRigLoop = require("./RaveRigLoop")
 local RaveRigHaze = require("./RaveRigHaze")
 local RaveRigDj = require("./RaveRigDj")
+local Kit = require("../DalbitShared/Kit")
 -- the sound system's names, once its folder has replicated
 ReplicatedStorage:WaitForChild(N.Module.SoundFolder):WaitForChild(N.Module.SoundNames)
 local SoundNames = require("../DalbitSound/SoundNames")
@@ -147,6 +153,18 @@ local washAccent: string? = nil
 
 -- the cones' bus, and the heads' show core with Kit.ClubLife.Show.Heads on (RaveRigCones builds it once, here)
 local coneBus = RaveRigCones.new(warnOnce)
+-- whether any show family switch is on (read once): the staff's Off and Strobe then run as leases (RaveLevel)
+local shows = ClubRave.showOn(Kit.ClubLife.Show, ClubRave.SHOW_SWITCHES)
+
+-- the Off lease on the bus: every head's and par's level 0, the aims kept
+local function blackout(bus: ClubRave.Bus)
+	for n in bus.heads do
+		bus.heads[n] = 0
+	end
+	for lens in bus.pars do
+		bus.pars[lens] = 0
+	end
+end
 
 -- hands back what this script no longer keeps (loop, lasers: whether it may go on writing each): the loop's built
 -- colours, the beams' built widths (and, after "over", the club show's beam transparency), the beat flash, and the
@@ -177,17 +195,21 @@ local function handBack(loop: boolean, lasers: boolean)
 	end
 end
 
--- the cones (RaveRigCones: the heads and pars, only while Kit's Cones.Enabled) and the DJ front light (RaveRigDj,
--- whenever on) this frame, or handed back
+-- the cones (RaveRigCones: the heads and pars, only while Kit's Cones.Enabled; dark under the Off lease) and the DJ
+-- front light (RaveRigDj, whenever on but under the Off lease) this frame, or handed back
 local function cones(on: boolean, music: AudioPlayer?, track: string?)
 	local cache, params = ctx.cache, ctx.params
 	local C = if params ~= nil then params.cones else nil
+	local off = ctx.lease == ClubRave.LEASE.OFF
 	if on and cache ~= nil and params ~= nil and C ~= nil and C.Enabled then
 		RaveRigCones.write(coneBus, ctx, cache, params, C, music, track)
+		if off then
+			blackout(coneBus.bus)
+		end
 	elseif coneBus.bus.active then
 		RaveRigCones.off(coneBus)
 	end
-	if on and cache ~= nil and params ~= nil and C ~= nil then
+	if on and not off and cache ~= nil and params ~= nil and C ~= nil then
 		RaveRigDj.drive(djLight, ctx, cache, params, C)
 	else
 		RaveRigDj.back(djLight)
@@ -234,7 +256,11 @@ local function write()
 		r:SetAttribute(params.AccentLensAttr, if wash ~= nil then ctx.accentLens[wash] else nil)
 		accent = nil
 	end
-	RaveRigLoop.write(ctx, c, params, halo, accent, fixtures.Halo == true)
+	if ctx.lease == ClubRave.LEASE.OFF then
+		RaveRigLoop.dark(c)
+	else
+		RaveRigLoop.write(ctx, c, params, halo, accent, fixtures.Halo == true)
+	end
 	if not writeAll then
 		RaveRigLasers.writeClub(beams, ctx, c, params, accent)
 		return
@@ -303,8 +329,10 @@ local function ask(r: Model, lf: Instance, params: ClubRave.Params, track: strin
 	-- the staff's LASER SWEEP (ClubLightsRig sets the flag on this client): Rave at least, every laser group in unison
 	local sweep = player:GetAttribute(LightsNames.Player.Sweep) == true
 	ctx.state.unison = sweep
-	ctx.level = ClubRave.level(track, params.hard, event, r:GetAttribute(N.Live.Cue) :: string?, calm, sweep)
-	local scope = ClubRave.scope(ctx.level, params)
+	local cue = r:GetAttribute(N.Live.Cue) :: string?
+	ctx.level = ClubRave.level(track, params.hard, event, cue, calm, sweep, shows)
+	ctx.lease = ClubRave.lease(cue, calm, shows)
+	local scope = ClubRave.scope(ctx.level, params, ctx.lease)
 	if scope ~= asking then
 		asking, asked = scope, 0
 		r:SetAttribute(params.Own, if scope ~= nil then scope else false)
@@ -379,7 +407,7 @@ local function onRender(dt: number)
 	local hf = coneBus.headCues.frame
 	hf.level, hf.b, hf.beatLen, hf.pos, hf.breath, hf.base, hf.phraseBase =
 		ctx.level, b, beatLen, pos, breath, base, phraseBase
-	if newDrop then
+	if newDrop and ctx.lease ~= ClubRave.LEASE.OFF then
 		RaveRigHaze.puff(haze, ctx, sec.peak)
 	end
 	writeAll, writeOver = scope == params.OwnAll, mode == ClubRave.DRIVE.OVER
