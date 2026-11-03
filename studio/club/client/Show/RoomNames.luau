@@ -1,8 +1,8 @@
 --!strict
 -- The room generators' names (brief 41 item 19): every laser look, bank relationship, architecture field, atmosphere
--- preset, event permission and family, colour role, room accent, flash-guard family, semantic event kind and architecture domain
--- topology the room generators compare, in frozen tables, with a string-union type beside each table. Each table is
--- typed by its union, so a value outside the union fails the type check, and a caller that writes
+-- preset, event permission, family and sequence, colour role, room accent, flash-guard family, semantic event kind and
+-- architecture domain topology the room generators compare, in frozen tables, with a string-union type beside each
+-- table. Each table is typed by its union, so a value outside the union fails the type check, and a caller that writes
 -- RoomNames.LaserLook.Curtain gets the singleton type, not a bare string. RoomTypes re-exports the unions.
 -- Values are the archive's own strings (docs/detail-notes/show-control/archive/docs/08, 09, 10 and 12), so a preset
 -- written for the reference reads unchanged. No Roblox API, no Kit and no ECLIPSE names; requires nothing.
@@ -172,6 +172,16 @@ local EVENT_FAMILY: { Jets: EventFamily, Confetti: EventFamily, Sparks: EventFam
 	Puffs = "puffs",
 }
 RoomNames.EventFamily = table.freeze(EVENT_FAMILY)
+
+-- how an event burst steps over its family's emitters: left to right one at a time, mirrored pairs from both ends
+-- inward, or all at once
+export type EventSequence = "left_right" | "mirrored" | "all_at_once"
+local EVENT_SEQUENCE: { LeftRight: EventSequence, Mirrored: EventSequence, AllAtOnce: EventSequence } = {
+	LeftRight = "left_right",
+	Mirrored = "mirrored",
+	AllAtOnce = "all_at_once",
+}
+RoomNames.EventSequence = table.freeze(EVENT_SEQUENCE)
 
 -- a palette role a generator asks for; the venue's palette maps each role to a colour (archive COMPLETE_PROPOSAL
 -- "palette"). Accent is the room's one active accent, which the semantic stream picks from Accent, so a generator

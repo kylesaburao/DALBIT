@@ -10,8 +10,9 @@
 --     rayCount an integer >= 0, every coordinate in [0, 1] and every side -1 or +1. The rig orders its projectors by
 --     coordinate then id and allocates one LaserFrame per projector, one LaserRay per ray, once;
 --   Lasers.frames(rig) -> { LaserFrame }: the rig's frames, in its order (the same tables every frame);
---   Lasers.evaluate(rig, row, ctx, params, gate?) -> boolean: fills every frame in place for this frame and allocates
---     nothing. false, with every frame dark and every ray invalid, on an invalid row, context or params;
+--   Lasers.evaluate(rig, row, ctx, params, gate: RoomTypes.FlashGate?) -> boolean: fills every frame in place for this
+--     frame and allocates nothing. false, with every frame dark and every ray invalid, on an invalid row, context or
+--     params;
 --   Lasers.onsets(row, params, startBeat, endBeat, beatTime, out) -> number: appends to out, in time order, an Onset for
 --     every intended flash onset of the row's look over the cue [startBeat, endBeat) and returns how many; smooth
 --     looks append none, and an invalid row or params or an empty cue appends none. Each id is the look and the onset's
@@ -60,6 +61,7 @@ type LaserRow = RoomTypes.LaserRow
 type LaserParams = RoomTypes.LaserParams
 type RoomContext = RoomTypes.RoomContext
 type Onset = RoomTypes.Onset
+type FlashGate = RoomTypes.FlashGate
 type ColourRole = RoomTypes.ColourRole
 type Relationship = RoomTypes.Relationship
 type Outcome<T> = ShowTypes.Outcome<T>
@@ -440,7 +442,7 @@ local function fillState(
 	row: LaserRow,
 	ctx: RoomContext,
 	p: LaserParams,
-	gate: ((time: number) -> boolean)?
+	gate: FlashGate?
 )
 	local st = rig.state
 	local span = ctx.cueEndBeat - ctx.cueStartBeat
@@ -544,13 +546,7 @@ local function fillProjector(rig: LaserRig, j: number, spec: LookSpec, row: Lase
 	end
 end
 
-function Lasers.evaluate(
-	rig: LaserRig,
-	row: LaserRow,
-	ctx: RoomContext,
-	params: LaserParams,
-	gate: ((time: number) -> boolean)?
-): boolean
+function Lasers.evaluate(rig: LaserRig, row: LaserRow, ctx: RoomContext, params: LaserParams, gate: FlashGate?): boolean
 	local spec = validLook(row, params)
 	if spec == nil or not validContext(ctx) then
 		darkAll(rig)
