@@ -17,9 +17,10 @@ through this contract.
 | `Manifest` | the name of the venue's pure manifest builder module (`build(Plan, Kit) -> ShowTypes.Manifest`, I02: from Plan/Kit build data, never from loaded Instances). ECLIPSE: `EclipseManifest` |
 | `Show` | the venue's show values: the shape of today's `Kit.ClubLife.Show` (Heads and Families switches, Scenes, Rooms rows, Cues, scan values, ForceScene, ...) |
 | `Rave` | the venue's rig values: the shape of today's `Kit.ClubLife.Rave` |
+| `Beat` | the venue's beat-consumer switches and values (b4's): the shape of `Kit.ClubLife.ShowBeat` (Shake, Djs, Dancers, Npcs, EnergyStep, MaxLate) |
 
 ECLIPSE is `Kit.Venues.eclipse`, whose `Show` and `Rave` are the same tables as `Kit.ClubLife.Show` and
-`Kit.ClubLife.Rave` (one table, two names), so every existing reader keeps working. `Kit.Venues` is additive and no
+`Kit.ClubLife.Rave` (and `Beat` the same table as `Kit.ClubLife.ShowBeat`) (one table, two names), so every existing reader keeps working. `Kit.Venues` is additive and no
 Build constructor reads its show values. A venue's family switches are its own `Show.Heads` and `Show.Families.*`:
 turning one off hands that family back to today's code in that venue only.
 
