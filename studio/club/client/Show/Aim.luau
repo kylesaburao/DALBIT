@@ -1,0 +1,213 @@
+--!strict
+-- The show core's moving-head aim (brief 41 item 4): the forward direction of a pan and tilt, the mount transforms,
+-- and the inverse aim that picks the nearest reachable pan and tilt for a target, a port of the archive's
+-- reference/psc/geometry.py (docs/07-moving-head-solvers.md "Optical direction and inverse aim").
+--
+-- Conventions (ShowTypes): mount-local neutral beam -Z, pan positive toward +X about local Y, tilt positive up;
+-- direction(pan, tilt) = (sin pan cos tilt, sin tilt, -cos pan cos tilt); v_world = R * v_local, so a world target
+-- P seen from a fixture at L has the local direction normalize(R^T (P - L)). Fixture.position is the aim origin.
+--
+-- API:
+--   Aim.direction(pan, tilt) -> Vec3                       mount-local unit direction
+--   Aim.toLocal(rotation, v) -> Vec3 / Aim.toWorld(rotation, v) -> Vec3   R^T v and R v
+--   Aim.localTarget(fixture, worldPoint) -> Outcome<Vec3>   the local unit direction; UndefinedDirection when the
+--                                                           point is at the fixture, InvalidInput when non-finite
+--   Aim.inverse(localDir, previous, limits) -> Outcome<RestPose>
+--       every equivalent branch (pan, tilt) and (pan + pi, pi - tilt), each wrapped by 2 pi inside the limits with a
+--       WRAP_SLACK margin, then the one nearest previous by (dpan^2 + dtilt^2), ties to the smaller (pan, tilt).
+--       Within SINGULAR_HORIZONTAL of straight up or down the pan stays at previous pan clipped to the pan range.
+--       No branch inside the limits is Unreachable: the pose is never clamped to point somewhere else (I12).
+--   Aim.aimAt(fixture, worldPoint, previous) -> Outcome<RestPose>   localTarget then inverse with the fixture's
+--                                                           limits; MissingCapability without Aim or limits
+--   Aim.worldPoint(fixture, pan, tilt, throw) -> Vec3       the point throw units along the beam from the fixture
+--   Aim.reflect(point, planePoint, normal) -> Outcome<Vec3> the mirror image across a plane; InvalidInput for a
+--                                                           zero or non-finite normal
+-- Pure: no Roblox API, no Kit; requires ShowTypes, ShowNames and Vec.
+-- ModuleScript at ReplicatedStorage.DalbitClub.Show.Aim. Mirror of studio/club/client/Show/Aim.luau.
+local ShowTypes = require("./ShowTypes")
+local ShowNames = require("./ShowNames")
+local Vec = require("./Vec")
+
+type Vec3 = ShowTypes.Vec3
+type Mat3 = ShowTypes.Mat3
+type Fixture = ShowTypes.Fixture
+type Limits = ShowTypes.Limits
+type RestPose = ShowTypes.RestPose
+type Outcome<T> = ShowTypes.Outcome<T>
+
+local REASON = ShowNames.Reason
+local TAU = 2 * math.pi
+
+local Aim = {}
+
+-- the margin a wrapped angle may sit outside a limit and still count as inside it, in radians
+Aim.WRAP_SLACK = 1e-12
+-- the horizontal length of a unit direction below which it is straight up or down (the pan is then free)
+Aim.SINGULAR_HORIZONTAL = 1e-10
+-- the most 2 pi wraps one axis range may hold; a broader range is invalid input
+Aim.MAX_WRAPS = 10000
+
+function Aim.direction(pan: number, tilt: number): Vec3
+	return Vec.new(math.sin(pan) * math.cos(tilt), math.sin(tilt), -math.cos(pan) * math.cos(tilt))
+end
+
+-- R^T v: a world vector in the mount's local frame
+function Aim.toLocal(r: Mat3, v: Vec3): Vec3
+	return Vec.new(
+		r.r00 * v.x + r.r10 * v.y + r.r20 * v.z,
+		r.r01 * v.x + r.r11 * v.y + r.r21 * v.z,
+		r.r02 * v.x + r.r12 * v.y + r.r22 * v.z
+	)
+end
+
+-- R v: a mount-local vector in world
+function Aim.toWorld(r: Mat3, v: Vec3): Vec3
+	return Vec.new(
+		r.r00 * v.x + r.r01 * v.y + r.r02 * v.z,
+		r.r10 * v.x + r.r11 * v.y + r.r12 * v.z,
+		r.r20 * v.x + r.r21 * v.y + r.r22 * v.z
+	)
+end
+
+function Aim.localTarget(fixture: Fixture, worldPoint: Vec3): Outcome<Vec3>
+	local offset = Vec.sub(worldPoint, fixture.position)
+	if not Vec.isFinite(offset) then
+		return { ok = false, reason = REASON.InvalidInput }
+	end
+	local dir = Vec.unit(Aim.toLocal(fixture.rotation, offset))
+	if dir == nil then
+		return { ok = false, reason = REASON.UndefinedDirection }
+	end
+	return { ok = true, value = dir }
+end
+
+-- the first and last 2 pi wrap counts k with lo <= angle + k tau <= hi (within WRAP_SLACK); nil for a range too broad.
+-- The caller has checked the angle and limits are finite and ordered. k0 > k1 means no wrap is inside.
+local function wrapRange(angle: number, lo: number, hi: number): (number?, number)
+	local k0 = math.ceil((lo - angle - Aim.WRAP_SLACK) / TAU)
+	local k1 = math.floor((hi - angle + Aim.WRAP_SLACK) / TAU)
+	if k1 - k0 > Aim.MAX_WRAPS then
+		return nil, 0
+	end
+	return k0, k1
+end
+
+-- whether candidate (pan, tilt) beats the best so far: nearer previous, then the smaller pan, then the smaller tilt
+local function better(pan: number, tilt: number, cost: number, best: RestPose?, bestCost: number): boolean
+	if best == nil or cost < bestCost then
+		return true
+	end
+	if cost > bestCost then
+		return false
+	end
+	return pan < best.pan or (pan == best.pan and tilt < best.tilt)
+end
+
+local function limitsValid(l: Limits): boolean
+	return Vec.finite(l.panMin)
+		and Vec.finite(l.panMax)
+		and Vec.finite(l.tiltMin)
+		and Vec.finite(l.tiltMax)
+		and l.panMin <= l.panMax
+		and l.tiltMin <= l.tiltMax
+end
+
+-- the nearest of the candidates (pan + kp tau, tilt + kt tau) for kp in [p0, p1], kt in [t0, t1], against best so far
+local function scan(
+	pan: number,
+	p0: number,
+	p1: number,
+	tilt: number,
+	t0: number,
+	t1: number,
+	previous: RestPose,
+	best: RestPose?,
+	bestCost: number
+): (RestPose?, number)
+	for kp = p0, p1 do
+		local candidatePan = pan + kp * TAU
+		for kt = t0, t1 do
+			local candidateTilt = tilt + kt * TAU
+			local dp, dt = candidatePan - previous.pan, candidateTilt - previous.tilt
+			local cost = dp * dp + dt * dt
+			if better(candidatePan, candidateTilt, cost, best, bestCost) then
+				best, bestCost = { pan = candidatePan, tilt = candidateTilt }, cost
+			end
+		end
+	end
+	return best, bestCost
+end
+
+-- the nearest reachable pose: at the singularity the clipped previous pan with every tilt wrap of straight up or down,
+-- elsewhere both branches with every wrap of each axis; nil best when none is inside, false when a range is too broad
+local function nearest(d: Vec3, previous: RestPose, limits: Limits): (boolean, RestPose?)
+	local horizontal = math.sqrt(d.x * d.x + d.z * d.z)
+	if horizontal < Aim.SINGULAR_HORIZONTAL then
+		local pan = math.clamp(previous.pan, limits.panMin, limits.panMax)
+		local tilt = if d.y < 0 then -math.pi / 2 else math.pi / 2
+		local t0, t1 = wrapRange(tilt, limits.tiltMin, limits.tiltMax)
+		if t0 == nil then
+			return false, nil
+		end
+		local best = scan(pan, 0, 0, tilt, t0, t1, previous, nil, math.huge)
+		return true, best
+	end
+	local pan, tilt = math.atan2(d.x, -d.z), math.atan2(d.y, horizontal)
+	local best: RestPose?, bestCost = nil, math.huge
+	for _, branch in { { pan, tilt }, { pan + math.pi, math.pi - tilt } } do
+		local p0, p1 = wrapRange(branch[1], limits.panMin, limits.panMax)
+		local t0, t1 = wrapRange(branch[2], limits.tiltMin, limits.tiltMax)
+		if p0 == nil or t0 == nil then
+			return false, nil
+		end
+		best, bestCost = scan(branch[1], p0, p1, branch[2], t0, t1, previous, best, bestCost)
+	end
+	return true, best
+end
+
+function Aim.inverse(localDir: Vec3, previous: RestPose, limits: Limits): Outcome<RestPose>
+	if not Vec.isFinite(localDir) or not Vec.finite(previous.pan) or not Vec.finite(previous.tilt) then
+		return { ok = false, reason = REASON.InvalidInput }
+	end
+	if not limitsValid(limits) then
+		return { ok = false, reason = REASON.InvalidInput }
+	end
+	local d = Vec.unit(localDir)
+	if d == nil then
+		return { ok = false, reason = REASON.UndefinedDirection }
+	end
+	local searched, best = nearest(d, previous, limits)
+	if not searched then
+		return { ok = false, reason = REASON.InvalidInput }
+	end
+	if best == nil then
+		return { ok = false, reason = REASON.Unreachable }
+	end
+	return { ok = true, value = best }
+end
+
+function Aim.aimAt(fixture: Fixture, worldPoint: Vec3, previous: RestPose): Outcome<RestPose>
+	local limits = fixture.limits
+	if limits == nil or table.find(fixture.capabilities, ShowNames.Capability.Aim) == nil then
+		return { ok = false, reason = REASON.MissingCapability }
+	end
+	local dir = Aim.localTarget(fixture, worldPoint)
+	if not dir.ok then
+		return { ok = false, reason = dir.reason }
+	end
+	return Aim.inverse(dir.value, previous, limits)
+end
+
+function Aim.worldPoint(fixture: Fixture, pan: number, tilt: number, throw: number): Vec3
+	return Vec.add(fixture.position, Vec.scale(Aim.toWorld(fixture.rotation, Aim.direction(pan, tilt)), throw))
+end
+
+function Aim.reflect(point: Vec3, planePoint: Vec3, normal: Vec3): Outcome<Vec3>
+	local n = Vec.unit(normal)
+	if n == nil or not Vec.isFinite(point) or not Vec.isFinite(planePoint) then
+		return { ok = false, reason = REASON.InvalidInput }
+	end
+	return { ok = true, value = Vec.sub(point, Vec.scale(n, 2 * Vec.dot(Vec.sub(point, planePoint), n))) }
+end
+
+return table.freeze(Aim)
