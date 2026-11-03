@@ -90,7 +90,7 @@ local Key = LiftTowerRows.Key
 local ROOT = Key.Workspace .. PATH_DOT
 
 -- the fields an s4 row carries, by their types, and its points' fields
-local ROW_FIELDS = table.freeze({
+local ROW_FIELDS: { [string]: string } = table.freeze({
 	z = NUMBER,
 	path = STRING,
 	faceX = NUMBER,
@@ -102,8 +102,8 @@ local ROW_FIELDS = table.freeze({
 	directory = TABLE,
 	teleport = TABLE,
 })
-local POINTS = table.freeze({ "callPanel", "directory", "teleport" })
-local POINT_FIELDS = table.freeze({ "x", "y", "z" })
+local POINTS: { string } = table.freeze({ "callPanel", "directory", "teleport" })
+local POINT_FIELDS: { string } = table.freeze({ "x", "y", "z" })
 
 -- t's field key, or nil when t is not a table
 local function field(t: unknown, key: string): unknown
@@ -313,10 +313,14 @@ local function bankOf(
 	if sky == nil then
 		return nil, "has no " .. Key.SkyFloor .. " row yet: no bank"
 	end
-	for _, pair in { { Key.Lobby, lobby, false }, { Key.SkyFloor, sky, true } } do
-		local why = rowRefusal(pair[2], pair[3] :: boolean, cfg)
+	local checks: { { key: string, row: unknown, sky: boolean } } = {
+		{ key = Key.Lobby, row = lobby, sky = false },
+		{ key = Key.SkyFloor, row = sky, sky = true },
+	}
+	for _, check in checks do
+		local why = rowRefusal(check.row, check.sky, cfg)
 		if why ~= nil then
-			return nil, "its " .. (pair[1] :: string) .. " row: " .. why .. ": no bank"
+			return nil, "its " .. check.key .. " row: " .. why .. ": no bank"
 		end
 	end
 	if not sameWall(lobby :: Row, sky :: Row) then
