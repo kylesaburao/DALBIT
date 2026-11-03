@@ -18,7 +18,7 @@ background with a log (docs/BUILDER.md):
 --only and --skip match a name or part of it (run.luau matches every run.luau).
 
 Suites run in parallel, each suite process holding one slot of FULL_RUN_LOCK, the machine-wide pool of thread slots
-(machine_lock.py: the CPU cores minus machine_lock.ANALYZE_FREE_CORES, shared with every worktree's runs and gates,
+(machine_lock.py: machine_lock.SLOTS_PER_CORE times the CPU cores minus machine_lock.ANALYZE_FREE_CORES, shared with every worktree's runs and gates,
 taken with fcntl.flock so a killed run frees its slots), with up to the pool's size running at once; --only runs use
 the pool too. Every suite builds its own inputs (its own Kit and Plan, any temp files in its own temp dir), so none
 depends on another having run. The PASS/FAIL lines print in discovery order whatever order the suites finish in. When no slot is free the run prints
