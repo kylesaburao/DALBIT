@@ -6,9 +6,8 @@
 --   SeoulTowers.build(parent, plan, kit): SeoulBuild's constructor (SeoulParts.Constructor): buildWith with deps().
 --   SeoulTowers.buildWith(parent, plan, kit, deps): read(plan.Towers), SeoulTowersFacade.facadeRows(facade),
 --     merge(...), then deps.rows(parent, tables, plan, kit) (SeoulRows.build) once with the merged set.
---   SeoulTowers.deps() -> Deps: the runtime's row builder (the sibling SeoulRows module's build; an error when it is
---     missing, since nothing of the towers exists without it) and the show venues' names (ReplicatedStorage
---     .DalbitClub.VenueNames; a warning when it is missing, and the lines then build untagged).
+--   SeoulTowers.deps() -> Deps: the runtime's: SeoulRows.build (the sibling row builder) and the show venues' names
+--     (ReplicatedStorage.DalbitClub.VenueNames; a warning when it is missing, and the lines then build untagged).
 --   SeoulTowers.read(section) -> Section: the section table checked and typed: its encoded row lists and Strings
 --     (docs/detail-notes/seoul/rows.md "Encoding"; each row list a list of number lists), the Facade with each
 --     tower's Meta group (its Models row's SemanticGroup attribute, from ModelAttrs), and the frame's show lines
@@ -20,7 +19,7 @@
 --     its VenueNames.Attr.Run (the run id), VenueNames.Attr.Venue (ShowVenue), SeoulNames.Attr.ShowDomain (the run
 --     id) and SeoulNames.Attr.ShowSample attributes as PartTags and PartAttrs rows, which the row builder sets as it
 --     builds the parts. With show lines but no names or no venue it warns and the lines build untagged.
---   SeoulTowers.facadeRows: SeoulTowersFacade.facadeRows. SeoulTowers.Names: the section keys and the modules it finds.
+--   SeoulTowers.facadeRows: SeoulTowersFacade.facadeRows. SeoulTowers.Names: the section keys and VenueNames' path.
 -- Types: Row, Tables, ShowLine, Section, RowBuilder, ShowNames, Deps.
 -- Test: python3 studio/context/tests/seoul_towers_build.py (seoul_towers_build.luau on seoul_mock).
 -- ModuleScript at ServerStorage.DalbitContext.SeoulTowers. Mirror of studio/context/SeoulTowers.luau in the project
@@ -28,6 +27,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SeoulNames = require("./SeoulNames")
 local SeoulParts = require("./SeoulParts")
+local SeoulRows = require("./SeoulRows")
 local SeoulTowersFacade = require("./SeoulTowersFacade")
 
 type SeoulPlan = SeoulParts.SeoulPlan
@@ -54,8 +54,7 @@ local NAMES = table.freeze({
 	Facade = "Facade",
 	ShowLines = "ShowLines",
 	ShowVenue = "ShowVenue",
-	-- s1's shared row builder, a sibling ModuleScript; the folder and module of the show venues' names
-	RowsModule = "SeoulRows",
+	-- the folder and module of the show venues' names (ReplicatedStorage.DalbitClub.VenueNames)
 	ClubFolder = "DalbitClub",
 	VenueModule = "VenueNames",
 })
@@ -70,10 +69,9 @@ export type Section = {
 	showLines: { ShowLine }?,
 	venue: string?,
 }
-export type RowBuilder = (sectionModel: Model, tables: Tables, plan: SeoulPlan, kit: SeoulKit) -> ...unknown
+export type RowBuilder = typeof(SeoulRows.build)
 export type ShowNames = VenueNames
 export type Deps = { rows: RowBuilder, show: ShowNames? }
-type RowsModule = { build: RowBuilder }
 
 local SeoulTowers = {}
 
@@ -319,12 +317,6 @@ end
 
 -- ---------------------------------------------------------------------------------------------------- building
 function SeoulTowers.deps(): Deps
-	local here = script.Parent
-	assert(here ~= nil, "SeoulTowers: the module has no parent folder")
-	local rows = here:FindFirstChild(NAMES.RowsModule)
-	if rows == nil or not rows:IsA("ModuleScript") then
-		error(`SeoulTowers: no {NAMES.RowsModule} ModuleScript beside it, so the towers can't build`)
-	end
 	local club = ReplicatedStorage:FindFirstChild(NAMES.ClubFolder)
 	local venue = if club ~= nil then club:FindFirstChild(NAMES.VenueModule) else nil
 	local show: ShowNames? = nil
@@ -333,7 +325,7 @@ function SeoulTowers.deps(): Deps
 	else
 		warn(`SeoulTowers: no {NAMES.ClubFolder}.{NAMES.VenueModule}, so the towers' show lines build untagged`)
 	end
-	return { rows = (require(rows) :: RowsModule).build, show = show }
+	return { rows = SeoulRows.build, show = show }
 end
 
 function SeoulTowers.buildWith(parent: Model, plan: SeoulPlan, kit: SeoulKit, deps: Deps)

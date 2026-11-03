@@ -48,6 +48,7 @@ local Facade = Mock.load(facadeSrc, "SeoulTowersFacade", { SeoulNames = SeoulNam
 local Towers = Mock.load(towersSrc, "SeoulTowers", {
 	SeoulNames = SeoulNames,
 	SeoulParts = SeoulParts,
+	SeoulRows = SeoulRows,
 	SeoulTowersFacade = Facade,
 })
 local data = (assert(loadstring(dataSrc)) :: () -> any)()
