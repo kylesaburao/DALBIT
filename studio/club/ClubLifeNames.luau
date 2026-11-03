@@ -89,6 +89,7 @@ ClubLifeNames.Module = keyed({
 	"CueMaps",
 	"Show",
 	"TrackData",
+	"BeatMap",
 	"ClubBeat",
 	"DanceTempo",
 	"GlassHold",

@@ -10,8 +10,9 @@
 --       accent events) and cuesOf (a track's cues, ClubBeat.parseCues of its published CueMap_<key>; nil: no peaks)
 --   source:track(key: string?) -> (Track?, string?)
 --       the key's Track, built once and kept (a failure is kept too, so it is built once): nil plus a reason
---       (ClubBeat.Reason) when the key is nil, has no TrackData, or its beat clock, semantic stream or event cursor
---       fails to build. The caller warns once and falls back to today's timing
+--       (ClubBeat.Reason) when the key is nil, has no TrackData, has no tempo (none in Kit and BeatMap.meanBpm nil),
+--       or its beat clock, semantic stream or event cursor fails to build. A Track's bpm is Kit.ClubLife.Tempo[key]
+--       when set, else BeatMap.meanBpm of its analysis. The caller warns once and falls back to today's timing
 --   ClubBeat.beats(track, seconds) -> number?   beats since the grid's zero (the first downbeat) at song seconds;
 --                                               nil when seconds is non-finite. `% 1` is the beat's phase
 --   ClubBeat.timeAt(track, beats) -> number?    the song seconds of a grid beat (the inverse of beats inside the map)
@@ -61,7 +62,7 @@ export type Cue = TrackCues.Cue
 
 export type Track = {
 	key: string,
-	-- the track's nominal tempo: Kit.ClubLife.Tempo[key] when set, else the analysis's own (its knots' mean rate)
+	-- the track's nominal tempo: Kit.ClubLife.Tempo[key] when set, else the analysis's own (BeatMap.meanBpm)
 	bpm: number,
 	clock: BeatClock,
 	stream: SemanticStream,
@@ -92,14 +93,13 @@ export type Follower = {
 	) -> { SemanticEvent },
 }
 
-local SECONDS_PER_MINUTE = 60
-
 local REASON = table.freeze({
 	NoKey = "no track key",
 	NoData = "no TrackData for the key",
 	BeatFailed = "the beat clock failed to build",
 	SemanticFailed = "the semantic stream failed to build",
 	CursorFailed = "the event cursor failed to build",
+	NoTempo = "no Kit tempo and no tempo from the beat knots",
 })
 
 local NONE: { SemanticEvent } = table.freeze({})
@@ -122,12 +122,6 @@ end
 
 local ClubBeat = {}
 ClubBeat.Reason = REASON
-
--- the analysis's own tempo: its knots' mean rate in beats per minute
-local function ownBpm(analysis: ShowTypes.TrackAnalysis): number
-	local times = analysis.beats
-	return SECONDS_PER_MINUTE * (#times - 1) / (times[#times] - times[1])
-end
 
 -- the song seconds of each phrase start (beat numbers in the clock), frozen
 local function phraseTimes(clock: BeatClock): { number }
@@ -165,9 +159,13 @@ local function build(deps: Deps, key: string): (Track?, string?)
 	end
 	local downbeats = clock.value.downbeats
 	local tempo = deps.tempo[key]
+	local bpm = if tempo ~= nil then tempo else BeatMap.meanBpm(analysis)
+	if bpm == nil then
+		return nil, REASON.NoTempo
+	end
 	local track: Track = table.freeze({
 		key = key,
-		bpm = if tempo ~= nil then tempo else ownBpm(analysis),
+		bpm = bpm,
 		clock = clock.value,
 		stream = stream.value,
 		zero = if #downbeats > 0 then downbeats[1] else clock.value.map.firstBeat,
@@ -280,9 +278,12 @@ function ClubBeat.follow(): Follower
 		if fired == nil or #fired == 0 then
 			return NONE
 		end
-		local out = table.create(#fired)
-		for i, event in fired do
-			out[i] = track.stream.byId[event.id]
+		local out: { SemanticEvent } = table.create(#fired)
+		for _, event in fired do
+			local semantic = Semantic.byId(track.stream, event.id)
+			if semantic ~= nil then
+				table.insert(out, semantic)
+			end
 		end
 		return out
 	end

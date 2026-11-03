@@ -15,6 +15,13 @@
 --                                                    -- names; CueMaps: each track's published cue map)
 --   ClubLifeDeps.TrackData                           -- ReplicatedStorage.DalbitClub.Show.TrackData, the tracks'
 --                                                    -- analyses (CueMaps' source for a track without a hand map)
+--   ClubLifeDeps.ClubBeat, .BeatMap                  -- ReplicatedStorage.DalbitClub.ClubBeat (the club's shared beat)
+--                                                    -- and Show.BeatMap (BeatMap.meanBpm: a track's own tempo)
+--   ClubLifeDeps.beatSource                          -- the server's ClubBeat source: ClubBeat.new over TrackData,
+--       -- Kit.ClubLife.Tempo, BarBeats and Kit.ClubLife.ShowBeat's EnergyStep and MaxLate (no accent policy), its
+--       -- cuesOf ClubBeat.parseCues of the track's published CueMap_<key> on ReplicatedStorage.ClubLife (ClubLifeSetup's),
+--       -- read when the source first builds that track: with ReplicatedStorage.ClubLife absent it warns and the track
+--       -- has no peaks; a map's unreadable entries are warned
 --   ClubLifeDeps.Transport                           -- ReplicatedStorage.DalbitSound.Transport
 --   ClubLifeDeps.NpcBody, .NpcWalk, .Claims, .HouseRules, .ClubSpots, .SeatGroups, .Clubbers
 --                                                    -- ServerScriptService.DalbitNpcs'
@@ -24,7 +31,7 @@
 --       -- for good once its require fails (warned once here, with the error, and not retried). Its first require waits
 --       -- on the folders the house life's LifeDeps waits on
 -- State: the staff speech's lookup (the module once found, whether its require failed); only staffSpeech reads or
--- writes it.
+-- writes it. beatSource keeps its own built tracks inside itself (ClubBeat.new's).
 -- Types:
 --   ClubLifeDeps.ClubCfg     -- Kit.ClubLife's
 --   ClubLifeDeps.Clock       -- CueClock.Clock, a cue clock
@@ -33,6 +40,7 @@
 --   ClubLifeDeps.Cues        -- a track's parsed cues (ClubCues.parse's)
 --   ClubLifeDeps.Leg, .Point -- B2B.Leg (a leg under way) and B2B.Point (a route's point)
 --   ClubLifeDeps.DjPlanCfg   -- DjPlan.Cfg's shape
+--   ClubLifeDeps.BeatSource, .BeatTrack -- ClubBeat.Source and ClubBeat.Track (by typeof: the cast require hides them)
 -- Mirror of studio/club/ClubLifeDeps.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -48,6 +56,8 @@ type ClubNames = typeof(require(ReplicatedStorage.DalbitClub.ClubNames))
 type ClubCues = typeof(require(ReplicatedStorage.DalbitClub.ClubCues))
 type CueMaps = typeof(require(ReplicatedStorage.DalbitClub.CueMaps))
 type TrackData = typeof(require(ReplicatedStorage.DalbitClub.Show.TrackData))
+type ClubBeat = typeof(require(ReplicatedStorage.DalbitClub.ClubBeat))
+type BeatMap = typeof(require(ReplicatedStorage.DalbitClub.Show.BeatMap))
 type Transport = typeof(require(ReplicatedStorage.DalbitSound.Transport))
 type DanceTempo = typeof(require(ReplicatedStorage.DalbitClub.DanceTempo))
 type GlassHold = typeof(require(ReplicatedStorage.DalbitClub.GlassHold))
@@ -76,7 +86,10 @@ local Shared = ReplicatedStorage:WaitForChild(M.DalbitClub)
 local ClubNames = require(Shared:WaitForChild(M.ClubNames)) :: ClubNames
 local ClubCues = require(Shared:WaitForChild(M.ClubCues)) :: ClubCues
 local CueMaps = require(Shared:WaitForChild(M.CueMaps)) :: CueMaps
-local TrackData = require(Shared:WaitForChild(M.Show):WaitForChild(M.TrackData)) :: TrackData
+local ShowFolder = Shared:WaitForChild(M.Show)
+local TrackData = require(ShowFolder:WaitForChild(M.TrackData)) :: TrackData
+local BeatMap = require(ShowFolder:WaitForChild(M.BeatMap)) :: BeatMap
+local ClubBeat = require(Shared:WaitForChild(M.ClubBeat)) :: ClubBeat
 local Transport = require(ReplicatedStorage:WaitForChild(M.DalbitSound):WaitForChild(M.Transport)) :: Transport
 local ClubDance = require("./ClubDance")
 local DanceTempo = require(Shared:WaitForChild(M.DanceTempo)) :: DanceTempo
@@ -117,6 +130,31 @@ local function staffSpeech(): StaffSpeech?
 	return speechFound
 end
 
+-- a track's drop cues for the beat source: its published map on ReplicatedStorage.ClubLife, parsed by ClubBeat
+type BeatCues = typeof((ClubBeat.parseCues(nil)))
+
+local function beatCuesOf(key: string): BeatCues?
+	local config = ReplicatedStorage:FindFirstChild(ClubNames.Inst.ClubLife)
+	if config == nil then
+		warn("ClubLifeDeps: no ReplicatedStorage.ClubLife yet, so the shared beat has no peaks for " .. key)
+		return nil
+	end
+	local map = config:GetAttribute(Kit.ClubLife.CueMapAttribute .. key)
+	local cues, bad = ClubBeat.parseCues(if type(map) == "string" then map else nil)
+	for _, entry in bad do
+		warn("ClubLifeDeps: " .. key .. " cue entry '" .. entry .. "' skipped by the shared beat")
+	end
+	return cues
+end
+
+local beatSource = ClubBeat.new({
+	tracks = TrackData,
+	tempo = Kit.ClubLife.Tempo,
+	beatsPerBar = Kit.ClubLife.BarBeats,
+	params = { energyStep = Kit.ClubLife.ShowBeat.EnergyStep, maxLate = Kit.ClubLife.ShowBeat.MaxLate, accent = nil },
+	cuesOf = beatCuesOf,
+})
+
 export type ClubCfg = typeof(Kit.ClubLife)
 export type Clock = CueClock.Clock
 export type EarlyState = EarlyDjs.State
@@ -124,6 +162,9 @@ export type EarlyRng = EarlyDjs.Rng
 export type Request = GuestSet.Request
 -- a track's parsed cues, as ClubCues.parse returns them (its types are not reachable through the cast require)
 export type Cues = typeof((ClubCues.parse()))
+export type BeatSource = typeof(beatSource)
+-- (a type only: typeof never runs the call)
+export type BeatTrack = typeof(assert((beatSource:track(nil)), "a track"))
 export type Leg = B2B.Leg
 export type Point = B2B.Point
 -- DjPlan.Cfg's shape (its types are not reachable through the cast require): DjPlan.aside checks it at each call
@@ -155,6 +196,9 @@ return table.freeze({
 	ClubCues = ClubCues,
 	CueMaps = CueMaps,
 	TrackData = TrackData,
+	BeatMap = BeatMap,
+	ClubBeat = ClubBeat,
+	beatSource = beatSource,
 	Transport = Transport,
 	ClubDance = ClubDance,
 	DanceTempo = DanceTempo,
