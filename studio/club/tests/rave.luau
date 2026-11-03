@@ -27,6 +27,8 @@ local ClubWarn = require("../client/ClubWarn")
 local RaveShow = require("../client/RaveShow")
 local RaveHeadCues = require("../client/RaveHeadCues")
 local EclipseManifest = require("../client/EclipseManifest")
+local EclipseShow = require("../client/EclipseShow")
+local EclipseShowNames = require("../client/EclipseShowNames")
 local TrackData = require("../client/Show/TrackData")
 local RoomTypes = require("../client/Show/RoomTypes")
 local RaveRigRoom = require("../client/RaveRigRoom")
@@ -2061,6 +2063,8 @@ local function world(opts)
 		RaveShow = sceneShow(opts.scene),
 		RaveHeadCues = RaveHeadCues,
 		EclipseManifest = EclipseManifest,
+		EclipseShow = EclipseShow,
+		EclipseShowNames = EclipseShowNames,
 		RaveRigRoom = roomModule(opts.frames),
 		RoomLights = RoomLights,
 		RaveNames = RaveNames,
