@@ -7188,24 +7188,283 @@ Kit.ClubLife.Show = table.freeze({
 	-- the share of each HEAD_VIP_PERIOD the VIP heads sweep the VIP ledge (the rest the pit), as ClubRig's VIP heads do
 	AlternateDuty = 0.5,
 	-- the show adapter (studio/club/client/EclipseShow.luau): the scenes the core may pick per phrase, by their
-	-- Show/ShowNames.SceneId field names; Baseline alone carries today's look (brief 41 items 12 and 13), and item 14
-	-- adds Orbit and Hammer
-	Scenes = table.freeze({ "Baseline" }),
-	-- each scene's fit for the per-phrase planner, by ShowNames.SceneId field name: Energy and Fluidity 0..1 (the
-	-- archive's presets.json feature centres for Orbit and Hammer; Baseline, today's scan, sits mid on both so the
-	-- planner falls back to it between the two), Rare limited by the plan's rare budget
-	Fits = table.freeze({
-		Baseline = table.freeze({ Energy = 0.6, Fluidity = 0.6, Rare = false }),
-		Orbit = table.freeze({ Energy = 0.4, Fluidity = 0.95, Rare = false }),
-		Hammer = table.freeze({ Energy = 0.9, Fluidity = 0.12, Rare = false }),
+	-- Show/ShowNames.SceneId field names (brief 41 items 14 to 16): every scene, so the core's scene rule (Show/SceneRules,
+	-- answer 12) chooses among them by section and set. The adapter passes on the ones the core can play (EclipseShow's
+	-- header) and warns once naming the rest
+	Scenes = table.freeze({
+		"Baseline",
+		"Rest",
+		"Nocturne",
+		"Orbit",
+		"Tidal",
+		"Hypnosis",
+		"Machine",
+		"Hammer",
+		"Fracture",
+		"Convergence",
+		"Void",
+		"Bloom",
+		"Ignition",
+		"Supernova",
+		"Afterglow",
+		"Counterpoint",
+		"Finale",
 	}),
-	-- ORBIT over the pit (the archive's docs/12 "ORBIT"): one circle every PeriodBeats, RadiusShare of the pit's
-	-- half size, the light breathing between Floor and Peak once every BreathBeats
+	-- each scene's fit for the scene rule's choice inside a phrase's set, by ShowNames.SceneId field name (Show/ScenePlan:
+	-- a phrase scores -(2 (Energy - E)^2 + (Fluidity - F)^2), E the phrase's mean energy, F unmeasured and read as the
+	-- planner's default). Baseline, Orbit and Hammer: Fluidity and Rare are the archive's presets.json values (docs/12)
+	-- and Energy is on ECLIPSE's own phrase scale (the logged tracks' phrase means run about 0.25, breaks, p10, to 0.58,
+	-- drops, p90): Orbit at the breaks, Hammer at the drops, Baseline between. Every other scene: the archive's
+	-- presets.json feature centre as it stands, on the archive's scale
+	-- (docs/detail-notes/show-control/tools/scene_plan.py prints each track's plan)
+	Fits = table.freeze({
+		Baseline = table.freeze({ Energy = 0.5, Fluidity = 0.6, Rare = false }),
+		Orbit = table.freeze({ Energy = 0.3, Fluidity = 0.95, Rare = false }),
+		Hammer = table.freeze({ Energy = 0.6, Fluidity = 0.12, Rare = false }),
+		Rest = table.freeze({ Energy = 0.08, Fluidity = 0.9, Rare = false }),
+		Nocturne = table.freeze({ Energy = 0.18, Fluidity = 0.95, Rare = false }),
+		Tidal = table.freeze({ Energy = 0.5, Fluidity = 0.9, Rare = false }),
+		Hypnosis = table.freeze({ Energy = 0.55, Fluidity = 0.65, Rare = false }),
+		Machine = table.freeze({ Energy = 0.78, Fluidity = 0.25, Rare = false }),
+		Fracture = table.freeze({ Energy = 0.8, Fluidity = 0.3, Rare = false }),
+		Convergence = table.freeze({ Energy = 0.65, Fluidity = 0.45, Rare = false }),
+		Void = table.freeze({ Energy = 0.08, Fluidity = 0.7, Rare = false }),
+		Bloom = table.freeze({ Energy = 0.92, Fluidity = 0.85, Rare = false }),
+		Ignition = table.freeze({ Energy = 0.98, Fluidity = 0.35, Rare = false }),
+		Supernova = table.freeze({ Energy = 1, Fluidity = 0.5, Rare = true }),
+		Afterglow = table.freeze({ Energy = 0.35, Fluidity = 0.95, Rare = false }),
+		Counterpoint = table.freeze({ Energy = 0.65, Fluidity = 0.7, Rare = false }),
+		Finale = table.freeze({ Energy = 0.55, Fluidity = 0.8, Rare = false }),
+	}),
+	-- each scene's heads row (the scene catalogue, archive docs/12 and examples/presets.json "heads", with the preset's
+	-- entry, exit, duration and rarity), by ShowNames.SceneId field name, each value a field name of its ShowNames
+	-- table (Pattern, Grouping, Envelope, Transition); Floor is the catalogue's base and Envelope its intensity mode.
+	-- ActiveShare is the catalogue's for Rest, Nocturne and Void and 1 for every other scene (answer 17). The adapter
+	-- makes each a Show/ShowTypes SceneSpec over the pit with SpecKnobs, HAMMER's pulse (Hammer's Every and Width) and,
+	-- for a MirrorPairs grouping, HAMMER's mirror plane. studio/club/tests/show/eclipse_show.luau checks the rows
+	-- against the catalogue's (studio/club/tests/show/fixtures/scenespecs.luau)
+	Specs = table.freeze({
+		Rest = table.freeze({
+			Pattern = "Hold",
+			Grouping = "All",
+			PeriodBeats = 64,
+			Envelope = "Steady",
+			Floor = 0.12,
+			Peak = 0.2,
+			ActiveShare = 0.25,
+			Entry = "Crossfade",
+			Exit = "Crossfade",
+			DurationBeats = 32,
+			Rare = false,
+		}),
+		Nocturne = table.freeze({
+			Pattern = "DriftingArcs",
+			Grouping = "Distributed",
+			PeriodBeats = 64,
+			Envelope = "Steady",
+			Floor = 0.1,
+			Peak = 0.25,
+			ActiveShare = 0.4,
+			Entry = "Crossfade",
+			Exit = "Morph",
+			DurationBeats = 32,
+			Rare = false,
+		}),
+		Orbit = table.freeze({
+			Pattern = "Orbit",
+			Grouping = "Distributed",
+			PeriodBeats = 32,
+			Envelope = "Breathing",
+			Floor = 0.3,
+			Peak = 0.5,
+			ActiveShare = 1,
+			Entry = "Morph",
+			Exit = "Morph",
+			DurationBeats = 32,
+			Rare = false,
+		}),
+		Tidal = table.freeze({
+			Pattern = "Tidal",
+			Grouping = "SpatialBanks",
+			PeriodBeats = 32,
+			Envelope = "Breathing",
+			Floor = 0.35,
+			Peak = 0.6,
+			ActiveShare = 1,
+			Entry = "Morph",
+			Exit = "Collapse",
+			DurationBeats = 32,
+			Rare = false,
+		}),
+		Hypnosis = table.freeze({
+			Pattern = "Pendulum",
+			Grouping = "SpatialBanks",
+			PeriodBeats = 16,
+			Envelope = "SoftPulse",
+			Floor = 0.3,
+			Peak = 0.55,
+			ActiveShare = 1,
+			Entry = "Morph",
+			Exit = "Crossfade",
+			DurationBeats = 32,
+			Rare = false,
+		}),
+		Machine = table.freeze({
+			Pattern = "MechanicalMarch",
+			Grouping = "MirrorPairs",
+			PeriodBeats = 8,
+			Envelope = "Alternating",
+			Floor = 0.12,
+			Peak = 0.75,
+			ActiveShare = 1,
+			Entry = "DarkTravel",
+			Exit = "Freeze",
+			DurationBeats = 32,
+			Rare = false,
+		}),
+		Hammer = table.freeze({
+			Pattern = "HoldFan",
+			Grouping = "MirrorPairs",
+			PeriodBeats = 8,
+			Envelope = "PairedPulse",
+			Floor = 0.12,
+			Peak = 0.95,
+			ActiveShare = 1,
+			Entry = "DarkTravel",
+			Exit = "Morph",
+			DurationBeats = 32,
+			Rare = false,
+		}),
+		Fracture = table.freeze({
+			Pattern = "HoldFan",
+			Grouping = "NeighborGroups",
+			PeriodBeats = 8,
+			Envelope = "EventPulse",
+			Floor = 0.1,
+			Peak = 0.8,
+			ActiveShare = 1,
+			Entry = "Crossfade",
+			Exit = "Crossfade",
+			DurationBeats = 32,
+			Rare = false,
+		}),
+		Convergence = table.freeze({
+			Pattern = "ConvergingSpiral",
+			Grouping = "Distributed",
+			PeriodBeats = 16,
+			Envelope = "Rising",
+			Floor = 0.2,
+			Peak = 0.75,
+			ActiveShare = 1,
+			Entry = "Collapse",
+			Exit = "DarkTravel",
+			DurationBeats = 32,
+			Rare = false,
+		}),
+		Void = table.freeze({
+			Pattern = "Hold",
+			Grouping = "All",
+			PeriodBeats = 16,
+			Envelope = "Steady",
+			Floor = 0,
+			Peak = 0.06,
+			ActiveShare = 0.1,
+			Entry = "LayerRemoval",
+			Exit = "BlackoutReveal",
+			DurationBeats = 8,
+			Rare = false,
+		}),
+		Bloom = table.freeze({
+			Pattern = "BreathingCrown",
+			Grouping = "RadialSectors",
+			PeriodBeats = 16,
+			Envelope = "SoftPulse",
+			Floor = 0.65,
+			Peak = 0.95,
+			ActiveShare = 1,
+			Entry = "Expansion",
+			Exit = "Morph",
+			DurationBeats = 32,
+			Rare = false,
+		}),
+		Ignition = table.freeze({
+			Pattern = "HoldFan",
+			Grouping = "All",
+			PeriodBeats = 4,
+			Envelope = "Impact",
+			Floor = 0.3,
+			Peak = 1,
+			ActiveShare = 1,
+			Entry = "BlackoutReveal",
+			Exit = "Crossfade",
+			DurationBeats = 4,
+			Rare = false,
+		}),
+		Supernova = table.freeze({
+			Pattern = "RadialCrown",
+			Grouping = "RadialSectors",
+			PeriodBeats = 4,
+			Envelope = "Impact",
+			Floor = 0.65,
+			Peak = 1,
+			ActiveShare = 1,
+			Entry = "BlackoutReveal",
+			Exit = "LayerRemoval",
+			DurationBeats = 8,
+			Rare = true,
+		}),
+		Afterglow = table.freeze({
+			Pattern = "Tidal",
+			Grouping = "Distributed",
+			PeriodBeats = 32,
+			Envelope = "Steady",
+			Floor = 0.25,
+			Peak = 0.45,
+			ActiveShare = 1,
+			Entry = "Morph",
+			Exit = "Crossfade",
+			DurationBeats = 32,
+			Rare = false,
+		}),
+		Counterpoint = table.freeze({
+			Pattern = "Orbit",
+			Grouping = "Distributed",
+			PeriodBeats = 32,
+			Envelope = "Steady",
+			Floor = 0.25,
+			Peak = 0.6,
+			ActiveShare = 1,
+			Entry = "Crossfade",
+			Exit = "Crossfade",
+			DurationBeats = 32,
+			Rare = false,
+		}),
+		Finale = table.freeze({
+			Pattern = "BreathingCrown",
+			Grouping = "RadialSectors",
+			PeriodBeats = 32,
+			Envelope = "Falling",
+			Floor = 0.2,
+			Peak = 0.8,
+			ActiveShare = 1,
+			Entry = "Expansion",
+			Exit = "LayerRemoval",
+			DurationBeats = 32,
+			Rare = false,
+		}),
+	}),
+	-- the scene knobs the catalogue leaves to the venue: the share of the pit's half extents a pattern spans, and the
+	-- groups the neighbour, bank and sector groupings form
+	SpecKnobs = table.freeze({ SpreadShare = 0.7, Groups = 4 }),
+	-- ORBIT's own parameters (the archive's docs/12 "ORBIT"), the core's for ORBIT without a spec: one circle every
+	-- PeriodBeats, RadiusShare of the pit's half size, the light breathing between Floor and Peak once every
+	-- BreathBeats. With Specs.Orbit (as now) ORBIT plays its spec row and these stay unread
 	Orbit = table.freeze({ PeriodBeats = 32, RadiusShare = 0.6, Floor = 0.3, Peak = 0.5, BreathBeats = 16 }),
-	-- HAMMER over the pit (docs/12 "HAMMER"): mirror pairs across the pit's middle line along its length hold a fan
-	-- SpreadShare of the pit's half size for HoldBeats; paired pulses Every beats, Width beats wide, between Floor and
-	-- Peak. The pairing's tolerances are in metres (the archive's topology.py defaults), the adapter turns them into
-	-- studs by MetersPerStud
+	-- HAMMER's own parameters (docs/12 "HAMMER"), the core's for HAMMER without a spec: mirror pairs across the pit's
+	-- middle line along its length hold a fan SpreadShare of the pit's half size for HoldBeats; paired pulses Every
+	-- beats, Width beats wide, between Floor and Peak. With Specs.Hammer (as now) HAMMER plays its spec row; every
+	-- spec still takes its pulse from Every and Width and a MirrorPairs spec its plane's tolerances, in metres here
+	-- (the archive's topology.py defaults), turned into studs by MetersPerStud
 	Hammer = table.freeze({
 		HoldBeats = 8,
 		SpreadShare = 0.8,
@@ -7219,7 +7478,7 @@ Kit.ClubLife.Show = table.freeze({
 	-- the per-phrase planner's policy (the archive's planner.py reference values): at most RareBudget rare scenes per
 	-- track, no scene more than MaxRepeat phrases running, RepetitionPenalty off a phrase's score for repeating the
 	-- scene before it; PresetRevision identifies the scene values above in a score, one more on each change to them
-	Planner = table.freeze({ RareBudget = 1, MaxRepeat = 2, RepetitionPenalty = 0.15, PresetRevision = 1 }),
+	Planner = table.freeze({ RareBudget = 1, MaxRepeat = 2, RepetitionPenalty = 0.15, PresetRevision = 2 }),
 	-- the share of the heads' rate caps the core moves at under the player's reduce motion
 	CalmShare = 0.25,
 	-- every intensity the core asks for is at most this
@@ -7247,6 +7506,10 @@ Kit.ClubLife.Show = table.freeze({
 		-- seconds a burst keeps from its drop's start and from the previous burst: the cue reader's peak window
 		BurstGap = Kit.ClubLife.Client.CuePeakWindow,
 	}),
+	-- the player attribute that forces the heads' scene (brief 41 item 16, for the look round): set on the LocalPlayer
+	-- to a Show/ShowNames.SceneId value, the heads run that scene alone on every track, within the heads' limits and the
+	-- comfort filter; unset, the per-phrase plan. Only the show adapter reads it (studio/club/client/RaveShow.luau)
+	ForceScene = "ShowScene",
 	-- BASELINE's rate check (Show/BaselineScan's limitSpread): false keeps today's spread exactly, and ClubRig's caps
 	-- carry the path; the user is deciding
 	LimitSpread = false,
