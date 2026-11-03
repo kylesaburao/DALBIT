@@ -35,8 +35,9 @@ local GROUP_SIZE = 3 -- tracks sampled at once (the user, 2026-11-02): ten at on
 local BATCH = 180 -- rows a post: about 3 s at Heartbeat's rate, so each post is small
 local POST_GAP = 0.5 -- seconds: the least time between two posts from this logger, so the relay's queue stays short
 local LOAD_WAIT = 30 -- seconds to wait for a group's tracks to load
--- seconds without an answer from the relay before a group's unanswered batches count as lost: longer than one batch's
--- worst case at the relay (every try timing out, plus its retry gaps)
+-- seconds without an answer from the relay before a group's unanswered batches count as lost: a refused post fails at
+-- once, so this covers the relay's retry gaps many times over; a request that hangs to HttpService's own timeout on
+-- every try can outlast it, and then a batch that still lands is counted lost
 local ACK_IDLE = 120
 local POLL = 0.2 -- seconds between checks while waiting for a load, a group's end or the relay's answers
 local BIN = 0.05 -- seconds: pick.py's bin (its BIN), the analysis' resolution
