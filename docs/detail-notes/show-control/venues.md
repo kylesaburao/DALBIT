@@ -1,7 +1,8 @@
 # The venue contract (brief 41 item 21, answer 23)
 
 b1's contract for running the show rig in more than one venue (ECLIPSE first, d2's Seoul 2100 stadium later) with no
-copied scripts. Version 1, 2026-11-02. Owners: b1 the runner, the venue table and the rig scripts; b2 venue types in
+copied scripts. Version 1.2, 2026-11-02 (1.2 adds the optional `Plan` and `Room` fields, an optional `Rave` and the
+dormant venue). Owners: b1 the runner, the venue table and the rig scripts; b2 venue types in
 ShowTypes; b3 the room generators (venue-neutral already); b4 the per-venue server consumers; d2 registers its venue
 through this contract.
 
@@ -16,15 +17,29 @@ through this contract.
 | `Id` | the key again, so an entry passed alone names itself |
 | `Zone` | the venue's music zone: the `Kit.Sound` zone key its playlists play in (ECLIPSE: its existing zone key) |
 | `Lists` | `{ Club = <Kit.Sound.Playlists key>, Hard = <Kit.Sound.Party key>? }`: the club and hard sets, for the scene plan's `set` |
-| `Manifest` | the name of the venue's pure manifest builder module (`build(Plan, Kit) -> ShowTypes.Manifest`, I02: from Plan/Kit build data, never from loaded Instances). ECLIPSE: `EclipseManifest` |
+| `Manifest` | the name of the venue's pure manifest builder module (`build(plan, Kit) -> ShowTypes.Manifest`, I02: from Plan/Kit build data, never from loaded Instances). ECLIPSE: `EclipseManifest`. The manifest holds the moving heads only (`ShowNames.Family`); every other family reaches the core through `Room` |
+| `Plan` | optional: the name of a generated client data module in `ReplicatedStorage.DalbitShared` that the runner passes to `Manifest.build` and `Room.build` as `plan`, in place of the house Plan. Absent: the house Plan (ECLIPSE). The module is generated from the venue's own plan source, never hand-edited, and an offline test checks the two agree |
+| `Room` | optional: the name of the venue's pure room builder module, `build(plan, Kit) -> RoomVenue`, the venue values RoomShow's config takes (laser projectors, architecture domains, atmosphere zones, event emitters and each family's params, flash ranks, cluster window and tolerance). Absent: the venue has no room families (every `Show.Families` switch reads off) |
 | `Show` | the venue's show values: the shape of today's `Kit.ClubLife.Show` (Heads and Families switches, Scenes, Rooms rows, Cues, scan values, ForceScene, ...) |
-| `Rave` | the venue's rig values: the shape of today's `Kit.ClubLife.Rave` |
+| `Rave` | optional: the venue's rig values, the shape of today's `Kit.ClubLife.Rave` (RaveParams needs every listed key, so a venue gives all of them or none). Absent: no RaveRig session (a dormant venue, below) |
 | `Beat` | the venue's beat-consumer switches and values (b4's): the shape of `Kit.ClubLife.ShowBeat` (Shake, Djs, Dancers, Npcs, EnergyStep, MaxLate) |
 
 ECLIPSE is `Kit.ShowVenues.eclipse`, whose `Show` and `Rave` are the same tables as `Kit.ClubLife.Show` and
 `Kit.ClubLife.Rave` (and `Beat` the same table as `Kit.ClubLife.ShowBeat`) (one table, two names), so every existing reader keeps working. `Kit.ShowVenues` is additive and no
 Build constructor reads its show values. A venue's family switches are its own `Show.Heads` and `Show.Families.*`:
 turning one off hands that family back to today's code in that venue only.
+
+### A dormant venue (a venue whose show isn't designed yet)
+
+The smallest entry: `Id`, `Zone`, `Lists`, `Manifest`, `Plan` if it has one, and
+- `Show = { Heads = false, Families = {} }`: an empty or absent `Families` reads as every family off;
+- `Beat` with all six keys: `Shake`, `Djs`, `Dancers` and `Npcs` false, and `EnergyStep` and `MaxLate` taken by
+  reference from `Kit.ClubLife.ShowBeat` (b4: its consumers read those two even when every switch is off);
+- no `Rave` and no `Room`.
+
+A venue with `Show.Heads` off, every family off and no `Rave` is dormant: the runner starts no RaveRig session for its
+rigs and warns once per venue that no show family is on, so nothing fails silently. Its heads join when `Show.Heads`
+turns on with a designed `Show` and a full `Rave`.
 
 ## 2. A rig carries its venue id
 
@@ -47,7 +62,9 @@ across the place; a rig whose venue id has no `Kit.ShowVenues` entry warns once 
 ## 4. Per venue, per rig
 
 Each rig session holds its own:
-- **manifest:** the venue's `Manifest` builder, validated by `Show/Manifest.validate`;
+- **plan:** the venue's `Plan` data module when it names one, else the house Plan;
+- **manifest:** the venue's `Manifest` builder over that plan, validated by `Show/Manifest.validate`;
+- **room:** the venue's `Room` builder over that plan, when it names one (RoomShow's per-venue values);
 - **bus:** `RaveBuses.of(venueId)`, one bus table per venue. `RaveBuses.of(VenueNames.Default)` is the same table as
   today's `ClubRave.bus`, so a ClubRig built before the build turn keeps reading ECLIPSE's bus;
 - **show adapter:** the venue's ShowCore per track (TrackData by `Kit.Sound.Assets` key, the venue's `Lists` as the
