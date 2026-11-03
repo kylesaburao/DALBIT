@@ -9,7 +9,7 @@ archive is copied to `docs/detail-notes/seoul/archive/`. d2 coordinates and neve
 design question (AskUserQuestion, recommended option first, plain words) and records each answer in brief 42 before
 relaying it. Rebase right before adding an answer: the main director numbers answers in the same list.
 
-**Last updated:** 2026-11-02, before compaction, after answers 1 to 91 (brief 42). Main 711dfd35; `seoul` 92ed1ed0;
+**Last updated:** 2026-11-02, before compaction, after answers 1 to 92 (brief 42). Main 711dfd35; `seoul` 92ed1ed0;
 TestPlace5 at 81f6bd4a, TestPlace6 at b1a3e0fb, TestPlace7 at c335db96.
 
 ## Places (d2's only)
@@ -35,7 +35,8 @@ changes HttpEnabled, never saves. Every Play run is a new Sonnet `playtest`.
   the Play is over (the main director tells d2). The main director's b1 is now a third b1.
 - s2's TestPlace7 playtest: gates 8/8, riser well and the stadium's music PASS; the pylon ladder FAILS (the climb
   stops under the rest platform or at its guard bar, the top rung ends 6 studs under the cap landing, and the way down
-  drops into the open riser well). s3 has the fixes. TestPlace7's fall height gets set from ContextPlan.FALL_Z by
+  drops into the open riser well). s3's ladder fix is on seoul-s3-ladder; answer 92 adds a low guard rail round each
+  riser well; then one climb-only re-trial in TestPlace7 from c335db96. TestPlace7's fall height gets set from ContextPlan.FALL_Z by
   name in s2's next build (it was the default -500).
 
 ## Builders (d2's subagents; the replaced ones are addressed by agent id)
