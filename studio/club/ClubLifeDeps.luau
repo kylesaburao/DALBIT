@@ -22,8 +22,9 @@
 --       -- ClubBeat.parseCues of the track's published <cueMapAttribute><key> on ReplicatedStorage.<config>, read when
 --       -- the source first builds that track: with that Configuration absent it warns and the track has no peaks; a
 --       -- map's unreadable entries are warned
---   ClubLifeDeps.beatSource                          -- ECLIPSE's source (sourceFor): venue Kit.ClubLife.SoundZone,
---       -- TrackData, Kit.ClubLife.Tempo, BarBeats, Kit.ClubLife.ShowBeat's EnergyStep and MaxLate, its maps the
+--   ClubLifeDeps.beatSource                          -- ECLIPSE's source (sourceFor): venue VenueNames.Default
+--       -- (ReplicatedStorage.DalbitClub.VenueNames), TrackData, Kit.ClubLife.Tempo, BarBeats, the venue's Beat values
+--       -- (Kit.ShowVenues[VenueNames.Default].Beat: Kit.ClubLife.ShowBeat) EnergyStep and MaxLate, its maps the
 --       -- CueMap_<key> on ReplicatedStorage.ClubLife (ClubLifeSetup's)
 --   ClubLifeDeps.Transport                           -- ReplicatedStorage.DalbitSound.Transport
 --   ClubLifeDeps.NpcBody, .NpcWalk, .Claims, .HouseRules, .ClubSpots, .SeatGroups, .Clubbers
@@ -61,6 +62,7 @@ type ClubCues = typeof(require(ReplicatedStorage.DalbitClub.ClubCues))
 type CueMaps = typeof(require(ReplicatedStorage.DalbitClub.CueMaps))
 type TrackData = typeof(require(ReplicatedStorage.DalbitClub.Show.TrackData))
 type ClubBeat = typeof(require(ReplicatedStorage.DalbitClub.ClubBeat))
+type VenueNames = typeof(require(ReplicatedStorage.DalbitClub.VenueNames))
 type BeatMap = typeof(require(ReplicatedStorage.DalbitClub.Show.BeatMap))
 type Transport = typeof(require(ReplicatedStorage.DalbitSound.Transport))
 type DanceTempo = typeof(require(ReplicatedStorage.DalbitClub.DanceTempo))
@@ -94,6 +96,7 @@ local ShowFolder = Shared:WaitForChild(M.Show)
 local TrackData = require(ShowFolder:WaitForChild(M.TrackData)) :: TrackData
 local BeatMap = require(ShowFolder:WaitForChild(M.BeatMap)) :: BeatMap
 local ClubBeat = require(Shared:WaitForChild(M.ClubBeat)) :: ClubBeat
+local VenueNames = require(Shared:WaitForChild(M.VenueNames)) :: VenueNames
 local Transport = require(ReplicatedStorage:WaitForChild(M.DalbitSound):WaitForChild(M.Transport)) :: Transport
 local ClubDance = require("./ClubDance")
 local DanceTempo = require(Shared:WaitForChild(M.DanceTempo)) :: DanceTempo
@@ -189,13 +192,14 @@ local function sourceFor(venue: BeatVenue)
 end
 
 -- ECLIPSE's beat source
+local eclipseBeat = Kit.ShowVenues[VenueNames.Default].Beat
 local beatSource = sourceFor({
-	name = Kit.ClubLife.SoundZone,
+	name = VenueNames.Default,
 	tracks = TrackData,
 	tempo = Kit.ClubLife.Tempo,
 	beatsPerBar = Kit.ClubLife.BarBeats,
-	energyStep = Kit.ClubLife.ShowBeat.EnergyStep,
-	maxLate = Kit.ClubLife.ShowBeat.MaxLate,
+	energyStep = eclipseBeat.EnergyStep,
+	maxLate = eclipseBeat.MaxLate,
 	config = ClubNames.Inst.ClubLife,
 	cueMapAttribute = Kit.ClubLife.CueMapAttribute,
 })
