@@ -883,6 +883,10 @@ return {
 					width = 8,
 					height = 15.8,
 					to = "Branch T02 leg 3",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "R",
@@ -890,6 +894,10 @@ return {
 					width = 8,
 					height = 15.8,
 					to = "Branch T03 leg 2",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "L",
@@ -897,6 +905,10 @@ return {
 					width = 8,
 					height = 15.8,
 					to = "Branch T04 leg 2",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "L",
@@ -915,6 +927,10 @@ return {
 					width = 8,
 					height = 10,
 					to = "DJ green room",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "R",
@@ -944,6 +960,10 @@ return {
 					width = 12.833,
 					height = 15.8,
 					to = "Arc A chord 5",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "R",
@@ -951,6 +971,10 @@ return {
 					width = 8.375,
 					height = 10,
 					to = "Podium stair A",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "L",
@@ -958,6 +982,10 @@ return {
 					width = 8,
 					height = 10,
 					to = "Service lift lobby A",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "L",
@@ -965,6 +993,10 @@ return {
 					width = 8,
 					height = 10,
 					to = "Show control",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "L",
@@ -972,6 +1004,10 @@ return {
 					width = 8,
 					height = 10,
 					to = "North-east service passage",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "R",
@@ -979,6 +1015,10 @@ return {
 					width = 12,
 					height = 10,
 					to = "Dock hall",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "L",
@@ -986,6 +1026,10 @@ return {
 					width = 12,
 					height = 10,
 					to = "Stair L1-L2 A",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "primary",
@@ -1017,6 +1061,10 @@ return {
 					width = 8,
 					height = 15.8,
 					to = "Branch T01 leg 2",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "R",
@@ -1024,6 +1072,10 @@ return {
 					width = 8,
 					height = 15.8,
 					to = "Branch T08 leg 2",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "L",
@@ -1031,6 +1083,10 @@ return {
 					width = 8,
 					height = 10,
 					to = "Staff lounge",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "L",
@@ -1082,6 +1138,10 @@ return {
 					width = 8,
 					height = 10,
 					to = "Crew offices",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "R",
@@ -1100,6 +1160,10 @@ return {
 					width = 12.833,
 					height = 15.8,
 					to = "Arc B chord 5",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "R",
@@ -1107,6 +1171,10 @@ return {
 					width = 8.375,
 					height = 10,
 					to = "Podium stair B",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "L",
@@ -1114,6 +1182,10 @@ return {
 					width = 9.238,
 					height = 10,
 					to = "Service lift passage B",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "primary",
@@ -1145,6 +1217,10 @@ return {
 					width = 8,
 					height = 15.8,
 					to = "Branch T05 leg 2",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "R",
@@ -1152,6 +1228,10 @@ return {
 					width = 8,
 					height = 15.8,
 					to = "Branch T06 leg 2",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "L",
@@ -1159,6 +1239,10 @@ return {
 					width = 8,
 					height = 15.8,
 					to = "Branch T07 leg 2",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "R",
@@ -1166,6 +1250,10 @@ return {
 					width = 12,
 					height = 10,
 					to = "Equipment store 1",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "R",
@@ -1173,6 +1261,10 @@ return {
 					width = 12,
 					height = 10,
 					to = "Equipment store 2",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "R",
@@ -1180,6 +1272,10 @@ return {
 					width = 12,
 					height = 10,
 					to = "Equipment store 3",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "L",
@@ -1187,6 +1283,10 @@ return {
 					width = 12,
 					height = 10,
 					to = "Cable and rigging store",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "L",
@@ -1205,6 +1305,10 @@ return {
 					width = 12,
 					height = 10,
 					to = "Workshop",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "L",
@@ -1234,6 +1338,10 @@ return {
 					width = 12.833,
 					height = 15.8,
 					to = "Arc C chord 5",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "L",
@@ -1241,6 +1349,10 @@ return {
 					width = 8.375,
 					height = 10,
 					to = "Podium stair C",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "R",
@@ -1248,6 +1360,10 @@ return {
 					width = 9.238,
 					height = 10,
 					to = "Service lift passage C",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "L",
@@ -1255,6 +1371,10 @@ return {
 					width = 12,
 					height = 10,
 					to = "Stair L1-L2 C",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "primary",
@@ -1286,6 +1406,10 @@ return {
 					width = 12.833,
 					height = 15.8,
 					to = "Arrival stair D",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "primary",
@@ -1306,6 +1430,10 @@ return {
 					width = 8,
 					height = 10,
 					to = "Riser vestibule T01",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "aisle",
@@ -1326,6 +1454,10 @@ return {
 					width = 8,
 					height = 15.8,
 					to = "Gallery B",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "aisle",
@@ -1346,6 +1478,10 @@ return {
 					width = 8,
 					height = 10,
 					to = "Riser vestibule T02",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "aisle",
@@ -1378,6 +1514,10 @@ return {
 					width = 8,
 					height = 15.8,
 					to = "Gallery A",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "aisle",
@@ -1398,6 +1538,10 @@ return {
 					width = 8,
 					height = 10,
 					to = "Riser vestibule T03",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "aisle",
@@ -1418,6 +1562,10 @@ return {
 					width = 8,
 					height = 15.8,
 					to = "Gallery A",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "aisle",
@@ -1438,6 +1586,10 @@ return {
 					width = 8,
 					height = 10,
 					to = "Riser vestibule T04",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "aisle",
@@ -1458,6 +1610,10 @@ return {
 					width = 8,
 					height = 15.8,
 					to = "Gallery A",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "aisle",
@@ -1478,6 +1634,10 @@ return {
 					width = 8,
 					height = 10,
 					to = "Riser vestibule T05",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "aisle",
@@ -1498,6 +1658,10 @@ return {
 					width = 8,
 					height = 15.8,
 					to = "Gallery C",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "aisle",
@@ -1518,6 +1682,10 @@ return {
 					width = 8,
 					height = 10,
 					to = "Riser vestibule T06",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "aisle",
@@ -1538,6 +1706,10 @@ return {
 					width = 8,
 					height = 15.8,
 					to = "Gallery C",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "aisle",
@@ -1558,6 +1730,10 @@ return {
 					width = 8,
 					height = 10,
 					to = "Riser vestibule T07",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "aisle",
@@ -1578,6 +1754,10 @@ return {
 					width = 8,
 					height = 15.8,
 					to = "Gallery C",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "aisle",
@@ -1598,6 +1778,10 @@ return {
 					width = 8,
 					height = 10,
 					to = "Riser vestibule T08",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "aisle",
@@ -1618,6 +1802,10 @@ return {
 					width = 8,
 					height = 15.8,
 					to = "Gallery B",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "aisle",
@@ -1638,6 +1826,10 @@ return {
 					width = 12.833,
 					height = 15.8,
 					to = "Concourse stair A",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "primary",
@@ -1706,6 +1898,10 @@ return {
 					width = 12.833,
 					height = 15.8,
 					to = "Concourse stair C",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "primary",
@@ -1774,6 +1970,10 @@ return {
 					width = 12.833,
 					height = 15.8,
 					to = "Concourse stair B",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "primary",
@@ -1842,6 +2042,10 @@ return {
 					width = 8,
 					height = 10,
 					to = "Service lift lobby B",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "B",
@@ -1849,6 +2053,10 @@ return {
 					width = 8,
 					height = 10,
 					to = "Gallery B",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "aisle",
@@ -1869,6 +2077,10 @@ return {
 					width = 8,
 					height = 10,
 					to = "Service lift lobby C",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "B",
@@ -1876,6 +2088,10 @@ return {
 					width = 8,
 					height = 10,
 					to = "Gallery C",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "aisle",
@@ -1896,6 +2112,10 @@ return {
 					width = 8,
 					height = 10,
 					to = "Gallery A",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "B",
@@ -1903,6 +2123,10 @@ return {
 					width = 8,
 					height = 10,
 					to = "North-east service stair",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "aisle",
@@ -1967,6 +2191,10 @@ return {
 					width = 12,
 					height = 10,
 					to = "Stair L1-L2 A",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "R",
@@ -1974,6 +2202,10 @@ return {
 					width = 8,
 					height = 10,
 					to = "Goods lift passage L2",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "primary",
@@ -2016,6 +2248,10 @@ return {
 					width = 12,
 					height = 10,
 					to = "Chiller plant",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "L",
@@ -2091,6 +2327,10 @@ return {
 					width = 12,
 					height = 10,
 					to = "Stair L1-L2 C",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "primary",
@@ -2111,6 +2351,10 @@ return {
 					width = 8,
 					height = 10,
 					to = "Level 2 A",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 				{
 					side = "B",
@@ -2118,6 +2362,10 @@ return {
 					width = 8,
 					height = 10,
 					to = "Goods lift lobby L2",
+					sign = {
+						ko = "",
+						en = "",
+					},
 				},
 			},
 			class = "aisle",
