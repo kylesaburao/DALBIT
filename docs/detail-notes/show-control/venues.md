@@ -1,7 +1,7 @@
 # The venue contract (brief 41 item 21, answer 23)
 
 b1's contract for running the show rig in more than one venue (ECLIPSE first, d2's Seoul 2100 stadium later) with no
-copied scripts. Version 1.2, 2026-11-02 (1.2 adds the optional `Plan` and `Room` fields, an optional `Rave` and the
+copied scripts. Version 1.2.1, 2026-11-02 (1.2.1: a dormant venue's Manifest and Plan are optional; Beat stays required; 1.2 adds the optional `Plan` and `Room` fields, an optional `Rave` and the
 dormant venue). Owners: b1 the runner, the venue table and the rig scripts; b2 venue types in
 ShowTypes; b3 the room generators (venue-neutral already); b4 the per-venue server consumers; d2 registers its venue
 through this contract.
@@ -23,6 +23,13 @@ through this contract.
 | `Show` | the venue's show values: the shape of today's `Kit.ClubLife.Show` (Heads and Families switches, Scenes, Rooms rows, Cues, scan values, ForceScene, ...) |
 | `Rave` | optional: the venue's rig values, the shape of today's `Kit.ClubLife.Rave` (RaveParams needs every listed key, so a venue gives all of them or none). Absent: no RaveRig session (a dormant venue, below) |
 | `Beat` | the venue's beat-consumer switches and values (b4's): the shape of `Kit.ClubLife.ShowBeat` (Shake, Djs, Dancers, Npcs, EnergyStep, MaxLate) |
+| `Crowd` | optional, b4's: the venue's club-NPC crowd, `{ Counts = { Low, Night, Full }, StartDancing, Shake = { Club, Pit, Rim }, ArriveRate, LeaveRate, Looks, Runner }` (`Looks` the name of the venue's look-data module, `Runner` a boolean). Absent: the venue runs no crowd |
+| `Djs` | optional, b4's: the venue's DJs, `{ Cast = { Headliner, Hype = { ... } }, Rotation = { Kind, Every }, Lane, Step, DropMove, Runner }` (Cast's values look names, Rotation's Kind a `Kit.ShowVenueRotation` value). Absent: the venue runs no DJs |
+
+ECLIPSE's `Crowd` and `Djs` reference Kit.ClubLife's values (its Rotation Kind is handover, and its `Djs.Runner` is false
+because it keeps B2B), and only ECLIPSE carries `Vip`, `GuestSet` and `Names` (its crowd folder, event folder, in-venue
+attribute and config). A venue's crowd and DJ geometry (Counters in ring order, Approach, Floor, Entrances, Exits, Zone)
+lives in the venue's plan, which the entry references. The exact Kit names are b4's (ClubLifeVenues).
 
 ECLIPSE is `Kit.ShowVenues.eclipse`, whose `Show` and `Rave` are the same tables as `Kit.ClubLife.Show` and
 `Kit.ClubLife.Rave` (and `Beat` the same table as `Kit.ClubLife.ShowBeat`) (one table, two names), so every existing reader keeps working. `Kit.ShowVenues` is additive and no
@@ -31,9 +38,11 @@ turning one off hands that family back to today's code in that venue only.
 
 ### A dormant venue (a venue whose show isn't designed yet)
 
-The smallest entry: `Id`, `Zone`, `Lists`, `Manifest`, `Plan` if it has one, and
+The smallest entry: `Id`, `Zone`, `Lists`, and `Manifest` and `Plan` once the venue has them (both optional while the
+venue is dormant: the runner never builds a dormant venue's manifest), and
 - `Show = { Heads = false, Families = {} }`: an empty or absent `Families` reads as every family off;
-- `Beat` with all six keys: `Shake`, `Djs`, `Dancers` and `Npcs` false, and `EnergyStep` and `MaxLate` taken by
+- `Beat`, required, with all six keys (b4's per-venue consumers build every venue's beat source at server start,
+  whatever its switches, and read EnergyStep and MaxLate): `Shake`, `Djs`, `Dancers` and `Npcs` false, and `EnergyStep` and `MaxLate` taken by
   reference from `Kit.ClubLife.ShowBeat` (b4: its consumers read those two even when every switch is off);
 - no `Rave` and no `Room`.
 
@@ -87,3 +96,14 @@ map and the shared beat (b4's design).
 - Offline: two synthetic venues at once (different manifests, tracks, scenes and buses) step side by side with no
   shared state: each bus holds only its venue's intents.
 - Play: ECLIPSE runs unchanged as venue one.
+
+## v1.3 items (open)
+
+- **Fixtures outside the rig model.** The core makes no spatial assumption: architecture domains are abstract (a sample's
+  u along its run, a radius share), with no position, bounds, distance or culling, and the session gates nothing by
+  distance or by the music Zone (the show runs on the music's song time wherever the player stands). The renderers do
+  assume containment: a rig session finds its fixtures among the rig model's descendants (RigCache, ClubRig) and its
+  haze machines among the rig's parent's. A venue whose lit runs stand outside both (d2's stadium towers, about 450
+  studs from its centre, brief 42 answer 63) needs v1.3: each such run carries the venue's `ShowVenue` attribute and a
+  fixture tag from VenueNames, and the rig session takes them by tag as they stream in and drops them on removal (no
+  WaitForChild, no position test), keyed by the domain and sample ids the venue's `Room` builder gives.
