@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""Offline checks of studio/context/seoul_production_rig.py on a mock rig (2 footings and columns, a collecting beam, 1
+radial truss, a primary hanger, the 3 rings, a few cross members and a PA hang, in plan studs), run with and without
+the lit key: one own part per archive member and one Meta per member, ring piece ends meeting and Segments pieces per
+ring, chunks at or under CHUNK_MAX, chunks splitting under a small limit, the flags, a tilted member's ends and the base stiffeners' tall faces. Prints a
+FAIL line per failed check and one DONE line (with the truss's lowest chord z), and exits nonzero on a failure.
+Run from the repo root: python3 studio/context/tests/seoul_production_rig_test.py
+"""
+import math
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import seoul_rows as sr  # noqa: E402
+import seoul_production_rig as rig  # noqa: E402
+
+TOL = 1e-6
+failures = []
+P = sr.FINISH_PALETTE
+
+FINISH = {rig.MATERIAL_CONCRETE: P + "Concrete", rig.MATERIAL_STEEL_LIGHT: P + "Stainless",
+          rig.MATERIAL_STRUCTURAL: P + "Fin"}
+LIT = P + "LedWhite"
+
+
+def check(label, ok, detail=""):
+    if not ok:
+        failures.append(label)
+        print("FAIL %s%s" % (label, ": " + detail if detail else ""))
+
+
+def beam(i, a, b, w, h):
+    return {"Id": i, "A": list(a), "B": list(b), "W": w, "H": h}
+
+
+def box(i, c, s, yaw):
+    return {"Id": i, "C": list(c), "S": list(s), "Yaw": yaw}
+
+
+def mock_rig():
+    """A small rig in the archive's proportions (studs: the archive's metres / 0.3), the truss along plan -x."""
+    top, chord_lo, chord_hi = 121.7, 117.7, 129.7
+    columns = [box("rigging.portal_column.%03d" % k, (x, 0, 58.3), (10.7, 10.7, 126.7), 0) for k, x in ((1, 272), (2, 272))]
+    columns[1]["C"][1] = 100.0
+    truss = {"Azimuth": 0,
+             "Chords": [beam("rigging.radial_truss_chord.001", (270, 50, chord_lo), (93, 50, chord_lo), 2.8, 3.2),
+                        beam("rigging.radial_truss_chord.002", (270, 50, chord_hi), (93, 50, chord_hi), 2.8, 3.2)],
+             "Verticals": [beam("rigging.radial_truss_vertical.%03d" % (k + 1), (270 - 59 * k, 50, chord_lo),
+                                (270 - 59 * k, 50, chord_hi), 0.8, 0.8) for k in range(4)],
+             "Diagonals": [beam("rigging.radial_truss_diagonal.%03d" % (k + 1), (270 - 59 * k, 50, chord_lo),
+                                (211 - 59 * k, 50, chord_hi), 0.6, 0.6) for k in range(3)]}
+    rings = [{"Id": "rigging.%s_annulus.001" % role, "Role": role, "Centre": [0, 0, 0], "InnerR": ri, "OuterR": ro,
+              "ZMin": z0, "ZMax": z1, "Segments": n}
+             for role, ri, ro, z0, z1, n in (("production", 87.5, 93.3, 105.0, 109.3, 48),
+                                            ("secondary", 65.3, 68.0, 105.7, 107.8, 40),
+                                            ("tertiary", 50.3, 52.3, 106.7, 108.5, 32))]
+    cross = [beam("rigging.cross_member.%03d" % (k + 1), (67.3 * math.cos(t), 67.3 * math.sin(t), 107.3),
+                  (90.3 * math.cos(t), 90.3 * math.sin(t), 107.3), 0.6, 0.7)
+             for k, t in enumerate((0.0, 1.0, 2.0))]
+    return {
+        "Footings": [box("rigging.portal_footing.%03d" % k, (c["C"][0], c["C"][1], -19), (29.3, 29.3, 28.7), 0)
+                     for k, c in ((1, columns[0]), (2, columns[1]))],
+        "Columns": columns,
+        "Beams": [beam("rigging.portal_collecting_beam.001", (272, 0, top), (272, 100, top), 8.3, 9.3)],
+        "Trusses": [truss],
+        "Hangers": [beam("rigging.primary_hanger.001", (93, 50, chord_lo), (93, 50, 109.0), 1.2, 1.2)],
+        "Rings": rings,
+        "CrossMembers": cross,
+        "Pa": [{"Carrier": beam("rigging.central_pa_carrier.001", (66.7, 0, 106.3), (72.3, 0, 106.3), 1.0, 1.1),
+                "Hanger": beam("rigging.central_pa_hanger.001", (72.3, 0, 106.3), (72.3, 0, 88.0), 0.4, 0.4),
+                "Modules": []}],
+    }
+
+
+def archive_ids(r):
+    ids = [row["Id"] for key in ("Footings", "Columns", "Beams", "Hangers", "Rings", "CrossMembers") for row in r[key]]
+    for t in r["Trusses"]:
+        ids += [row["Id"] for key in ("Chords", "Verticals", "Diagonals") for row in t[key]]
+    for hang in r["Pa"]:
+        ids += [hang["Carrier"]["Id"], hang["Hanger"]["Id"]]
+    return ids
+
+
+def run(lit):
+    finish = dict(FINISH)
+    if lit:
+        finish[rig.FINISH_LIT] = LIT
+    tables = {"Rig": mock_rig(), "Finish": finish}
+    rs = sr.RowWriter()
+    report = rig.rows(rs, tables)
+    return rs, tables, report
+
+
+def check_members(rs, tables, report, tag):
+    out = rs.tables()
+    meta, parts = out[sr.KEY_META], out[sr.KEY_PARTS]
+    ids = archive_ids(tables["Rig"])
+    rings = {r["Id"]: r for r in tables["Rig"]["Rings"]}
+    check(tag + " ids unique in the mock", len(set(ids)) == len(ids))
+    plain = [i for i in ids if i not in rings]
+    check(tag + " one own part per member", sorted(report["members"]) == sorted(plain),
+          "%d of %d" % (len(report["members"]), len(plain)))
+    for i, p in report["members"].items():
+        check(tag + " member part carries its id " + i, meta[parts[p - 1][11] - 1][0] == i)
+    check(tag + " one Meta per member", sorted(m[0] for m in meta) == sorted(ids),
+          "%d Meta rows, %d members" % (len(meta), len(ids)))
+    check(tag + " every part has a Meta", all(p[11] > 0 for p in parts))
+    for rid, ring in rings.items():
+        bands = report["rings"].get(rid, [])
+        check(tag + " ring pieces = Segments " + rid, len(bands) == ring["Segments"], "%d" % len(bands))
+        check(tag + " ring bands carry its id " + rid, all(meta[parts[p - 1][11] - 1][0] == rid for p in bands))
+
+
+def check_rings(tables, report, tag):
+    for ring in tables["Rig"]["Rings"]:
+        pieces = report["pieces"][ring["Id"]]
+        check(tag + " piece list = Segments " + ring["Id"], len(pieces) == ring["Segments"])
+        worst = max(math.dist(pieces[k][1], pieces[(k + 1) % len(pieces)][0]) for k in range(len(pieces)))
+        check(tag + " ring ends meet " + ring["Id"], worst <= rig.RING_JOIN_TOL, "worst %.3g" % worst)
+        mid = (ring["InnerR"] + ring["OuterR"]) / 2
+        far = max(abs(math.hypot(a[0] - ring["Centre"][0], a[1] - ring["Centre"][1]) - mid) for a, _ in pieces)
+        check(tag + " ring corners on the mid radius " + ring["Id"], far <= TOL)
+
+
+def check_chunks_and_flags(rs, report, tag):
+    parts = rs.tables()[sr.KEY_PARTS]
+    counts = {}
+    for p in parts:
+        counts[p[13]] = counts.get(p[13], 0) + 1
+    for model, name, n in report["chunks"]:
+        check(tag + " chunk tally " + name, counts.get(model, 0) == n, "%d vs %d" % (counts.get(model, 0), n))
+        check(tag + " chunk at most CHUNK_MAX " + name, n <= rig.CHUNK_MAX, str(n))
+    models = rs.tables()[sr.KEY_MODELS]
+    frame = [i + 1 for i, m in enumerate(models) if m[0] == rig.PLACEMENT and m[1] == 0]
+    check(tag + " one Frame model", len(frame) == 1)
+    check(tag + " chunks atomic under Frame",
+          all(models[m - 1][1] == frame[0] and models[m - 1][2] == sr.STREAM_ATOMIC for m, _, _ in report["chunks"]))
+    check(tag + " no part outside a chunk", all(p[13] in counts and p[13] != frame[0] for p in parts))
+    for p in parts:
+        f = p[12]
+        ok = f == rig.FLAGS_STEEL or (sr.FLAG_STRUCTURAL not in f and sr.FLAG_DECOR in f)
+        if not ok:
+            check(tag + " flags steel or lit", False, repr(f))
+            break
+    lit = [p for p in parts if sr.FLAG_DECOR in p[12]]
+    return len(lit), parts
+
+
+def check_geometry(rs, tables, report):
+    """A tilted member's end faces sit at its ends; each base stiffener's tall face is against its column."""
+    diag = tables["Rig"]["Trusses"][0]["Diagonals"][0]
+    corners = rs.corners(report["members"][diag["Id"]])
+    for end in (diag["A"], diag["B"]):
+        near = sorted(corners, key=lambda q: math.dist(q, end))[:4]
+        centre = tuple(sum(q[i] for q in near) / 4 for i in range(3))
+        check("member end face at its end", math.dist(centre, end) <= TOL, "%s vs %s" % (centre, end))
+    column = tables["Rig"]["Columns"][0]
+    first = report["members"][column["Id"]]
+    parts = rs.tables()[sr.KEY_PARTS]
+    wedges = [i + 1 for i, p in enumerate(parts) if p[0] == sr.SHAPE_WEDGE and p[11] == parts[first - 1][11]]
+    check("eight stiffeners", len(wedges) == 8, str(len(wedges)))
+    half = column["S"][0] / 2
+    for w in wedges:
+        cs = rs.corners(w)
+        top = max(q[2] for q in cs)
+        tall = [q for q in cs if abs(q[2] - top) <= TOL]
+        reach = [max(abs(q[0] - column["C"][0]), abs(q[1] - column["C"][1])) for q in tall]
+        check("stiffener tall face on the column", all(abs(r - half) <= TOL for r in reach), repr(reach))
+
+
+def check_split():
+    """With a small chunk limit, a group goes on in numbered chunks, each within the limit and none splitting a member."""
+    keep = rig.CHUNK_MAX
+    rig.CHUNK_MAX = SPLIT_MAX
+    try:
+        rs, _, report = run(lit=True)
+    finally:
+        rig.CHUNK_MAX = keep
+    names = [name for _, name, _ in report["chunks"]]
+    check("split chunks named apart", len(set(names)) == len(names), repr(names))
+    check("split chunks within the limit", all(n <= SPLIT_MAX for _, _, n in report["chunks"]))
+    check("a group split into numbered chunks", rig.CHUNK_COLUMNS + rig.CHUNK_SEP + "2" in names, repr(names))
+
+
+SPLIT_MAX = 100  # under one mock column pair's parts, over one column's
+
+
+def main():
+    rs, tables, report = run(lit=True)
+    check_members(rs, tables, report, "lit")
+    check_rings(tables, report, "lit")
+    lit_count, parts = check_chunks_and_flags(rs, report, "lit")
+    check("lit strips with the lit key", lit_count > 0)
+    check_geometry(rs, tables, report)
+    check_split()
+    rs0, tables0, report0 = run(lit=False)
+    check_members(rs0, tables0, report0, "unlit")
+    dark_count, _ = check_chunks_and_flags(rs0, report0, "unlit")
+    check("no lit strips without the lit key", dark_count == 0, str(dark_count))
+    chords = tables["Rig"]["Trusses"][0]["Chords"]
+    want = min(min(c["A"][2], c["B"][2]) for c in chords)
+    check("lowest chord z", abs(report["lowestChordZ"] - want) <= TOL, str(report["lowestChordZ"]))
+    print("DONE seoul_production_rig: %d failed; %d parts in %d chunks; truss lowest chord z %.3f (underside %.3f)" % (
+        len(failures), len(parts), len(report["chunks"]), report["lowestChordZ"], report["lowestChordUnder"]))
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
