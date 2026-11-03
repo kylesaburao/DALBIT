@@ -97,6 +97,8 @@ SPIRAL_SIDE = 3.6                 # its square opening
 # --- the omitted list's settled ids and the section's own share of the archive -------------------------------------
 S2_PREFIXES = ("stadium.", "stage.", "operations.exit_threshold.")
 S2_IDS = ("site.grade_slab.001", "site.concourse_slab.001", "site.drainage_channel.001")
+# stage.* objects below the deck are s5's (the working lift and the pit, docs/builders/s2.md)
+S5_STAGE_IDS = (STAGE_LIFT_ID, "stage.stage_service_pit.001")
 
 # --- answer 39 item 6's part budgets: (label, parts, the modules charged) -----------------------------------------
 BUDGETS = (("drum, concourse and entrances", 6500, (DRUM, ENTRANCES)),
@@ -243,7 +245,7 @@ def _check_metas(tables: dict[str, Any]) -> list[Check]:
 
 
 def _s2_ids(ctx: Any) -> set[str]:
-    return {k for k in ctx.objects if k.startswith(S2_PREFIXES) or k in S2_IDS}
+    return {k for k in ctx.objects if (k.startswith(S2_PREFIXES) or k in S2_IDS) and k not in S5_STAGE_IDS}
 
 
 def _check_coverage(ctx: Any, tables: dict[str, Any], complete: bool) -> list[Check]:
