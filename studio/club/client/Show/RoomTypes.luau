@@ -75,6 +75,47 @@ export type AtmosphereZone = { id: string, weight: number, bias: number }
 export type AtmosphereSample =
 	{ density: number, lift: number, patchPhase: number, mistShare: number, role: ColourRole }
 
+-- one atmosphere preset's venue calibration: target the density (a multiple of the venue's rate) the row's multiplier
+-- scales, drift the patch phase's rate in cycles a second, lift and mistShare the sample's, and sourceScale (nil: 1)
+-- the share of the steady source a steady preset feeds (0 lets the density decay)
+export type PresetShape = { target: number, drift: number, lift: number, mistShare: number, sourceScale: number? }
+
+-- the puff bursts' policy: enabled (false: no puffs), share the chance an eligible pulse_clouds time puffs, the
+-- per-song cap and the cooldown in seconds between any two puffs, each puff's maxLate and duration in seconds, the
+-- pulse and impact intensities (the burst's share of the venue's calibrated burst), the emitters and the seed key
+export type PuffParams = {
+	enabled: boolean,
+	share: number,
+	maxPerSong: number,
+	cooldown: number,
+	maxLate: number,
+	duration: number,
+	pulseIntensity: number,
+	impactIntensity: number,
+	emitterIds: { string },
+	seedKey: string,
+}
+
+-- the atmosphere's venue calibration: each preset's shape, the source cap, the density at song time 0, the response
+-- in seconds outside every scene (a BASELINE span, a gap, after the last span), fade_out's constant-source steps, the
+-- seconds lift and mistShare take to cross between scenes, the patch noise's knot interval in seconds and its depth
+-- in cycles, and the puffs
+export type AtmosphereParams = {
+	presets: { [AtmospherePreset]: PresetShape },
+	sourceCap: number,
+	initialDensity: number,
+	baselineResponseSeconds: number,
+	fadeSteps: number,
+	transitionSeconds: number,
+	noiseInterval: number,
+	noiseDepth: number,
+	puffs: PuffParams,
+}
+
+-- one stretch of the track under one scene: row nil is the BASELINE scene, and puffTimes the song times in the span a
+-- pulse_clouds puff may land on (phrase or bar starts the caller takes from its beat clock; nil: none)
+export type AtmosphereSpan = { startTime: number, endTime: number, row: AtmosphereRow?, puffTimes: { number }? }
+
 -- one special-effect event: a ShowEvent with its family, emitters, duration in seconds, intensity and its own seed
 export type RoomEvent = {
 	id: string,
@@ -99,6 +140,15 @@ export type FlashRank = { [RoomFamily]: number }
 
 -- the flash guard's policy: maxRate flashes a second over window seconds; onsets within clusterWindow count as one
 export type FlashParams = { maxRate: number, window: number, clusterWindow: number, rank: FlashRank }
+
+-- a track's compiled flash plan, built only by FlashGuard.compile: acceptedIds the accepted requests' ids,
+-- familyTimes[family] that family's accepted onset times ascending (nil: the family has no accepted onset), and
+-- starts the accepted clusters' start times ascending
+export type FlashPlan = {
+	acceptedIds: { [string]: boolean },
+	familyTimes: { [RoomFamily]: { number } },
+	starts: { number },
+}
 
 -- the per-frame inputs every family generator reads, filled in place once per frame by the composer
 export type RoomContext = {
@@ -137,24 +187,28 @@ export type BeatSample = {
 	phrase: number,
 }
 
--- the room's accent policy (provisional: it follows b1's ECLIPSE palette rule, one accent at a time room-wide).
--- alternate, when set, steps the accent through its list one phrase each, and drops don't change it; otherwise the
--- accent is base, or drop (when set) from a drop until the first phrase start at least dropMinBeats beats after it.
--- peakAllBeats (nil: never) puts the whole room in accent B, impact white included, through a selected peak drop's
--- first peakAllBeats beats
+-- the room's accent policy (provisional: it follows b1's ECLIPSE palette rule, one accent at a time room-wide,
+-- changing only at a phrase start or a drop). alternate, when set, steps the accent through its list one phrase each
+-- (the first entry before the first phrase), and drops don't change it; otherwise the accent is base, or drop (when
+-- set) from each drop until the first phrase start at least dropMinBeats beats after it. peakAllBeats (nil: never) puts
+-- the whole room in one accent, impact white included, through each major drop's first peakAllBeats beats: the accent
+-- peakAll, or with peakAll nil the accent current just after that drop
 export type AccentPolicy = {
 	alternate: { RoomAccent }?,
 	base: RoomAccent,
 	drop: RoomAccent?,
 	dropMinBeats: number,
 	peakAllBeats: number?,
+	peakAll: RoomAccent?,
 }
 
 -- the semantic stream's policy: the energy change that makes an Energy event, each event's maxLate in seconds, and
--- the accent policy
-export type SemanticParams = { energyStep: number, maxLate: number, accent: AccentPolicy }
+-- the accent policy (nil: the stream has no accent events and its state's accent is nil)
+export type SemanticParams = { energyStep: number, maxLate: number, accent: AccentPolicy? }
 
--- one semantic event: a ShowEvent with its kind, beat number and the fields its kind sets (nil: not this kind's)
+-- one semantic event: a ShowEvent with its kind, beat number and the fields its kind sets (nil: not this kind's).
+-- A peak event is a drop cue: peak its energy, major true when the cue's peak flag is set, selected true on the one
+-- selected peak
 export type SemanticEvent = {
 	id: string,
 	time: number,
@@ -166,20 +220,22 @@ export type SemanticEvent = {
 	section: ShowTypes.SectionLabel?,
 	scene: ShowTypes.SceneId?,
 	peak: number?,
+	major: boolean?,
 	selected: boolean?,
 	energy: number?,
 	accent: RoomAccent?,
 	allAccent: boolean?,
 }
 
--- the room's semantic state at a song time: its section, phrase, energy, scene and accent, whether the whole room is
--- in the accent (impact white included), and the last peak's time and the seconds since it (nil: no peak yet)
+-- the room's semantic state at a song time: its section, phrase, energy, scene and accent (nil: no accent policy),
+-- whether the whole room is in the accent (impact white included), and the last peak's time and the seconds since it
+-- (nil: no peak yet)
 export type SemanticState = {
 	section: ShowTypes.SectionLabel?,
 	phrase: number?,
 	energy: number,
 	scene: ShowTypes.SceneId?,
-	accent: RoomAccent,
+	accent: RoomAccent?,
 	allAccent: boolean,
 	lastPeakTime: number?,
 	sinceLastPeak: number?,
@@ -187,13 +243,49 @@ export type SemanticState = {
 
 -- a track's semantic stream, built only by Semantic.build: events in time order with times[i] = events[i].time, and
 -- states[i] the state just after events[i] (initial the state before the first), so a query bisects times and reads
--- states without walking the events
+-- states without walking the events. cursorEvents[i] is events[i] as a plain ShowEvent (same id, time, maxLate and
+-- recovery) for EventCursor.new, and byId maps an id back to its event
 export type SemanticStream = {
 	events: { SemanticEvent },
 	times: { number },
 	states: { SemanticState },
 	initial: SemanticState,
 	clock: BeatClock,
+	cursorEvents: { ShowTypes.ShowEvent },
+	byId: { [string]: SemanticEvent },
 }
+
+-- The composer's records (RoomCue, RoomShow).
+
+-- the per-frame inputs the venue adapter hands the composer: the beat and its period in seconds, the room's accent and
+-- whether the whole room is in it, the energy, the player's reduce-motion setting and the flash guard's rate cap
+export type RoomInputs = {
+	beat: number,
+	beatSeconds: number,
+	accent: RoomAccent,
+	allAccent: boolean,
+	energy: number,
+	reduceMotion: boolean,
+	flashMaxRate: number,
+}
+
+-- one score cue as the room reads it: its beats [startBeat, endBeat), the same span in song seconds, its scene and
+-- variation, and the scene's room row (nil: BASELINE or a scene with no row, so the room has no intent and the venue's
+-- own look runs)
+export type RoomCueEntry = {
+	id: string,
+	startBeat: number,
+	endBeat: number,
+	startTime: number,
+	endTime: number,
+	sceneId: ShowTypes.SceneId,
+	variation: number,
+	row: RoomRow?,
+}
+
+-- a track's cues as the room reads them, built only by RoomCue.new: entries in score order, startTimes[i] =
+-- entries[i].startTime for the search, and missing the scenes other than BASELINE that had no row, each once, in first
+-- appearance order, so the adapter can warn
+export type RoomCues = { entries: { RoomCueEntry }, startTimes: { number }, missing: { ShowTypes.SceneId } }
 
 return table.freeze({})
