@@ -346,6 +346,10 @@ local CUE_KIND: { Drop: CueKind, Burst: CueKind, Break: CueKind, Build: CueKind 
 }
 ShowNames.CueKind = table.freeze(CUE_KIND)
 
+-- the length unit's name a Roblox venue's manifest states (Manifest.unit): the stud, whose size in metres the venue
+-- gives; shared so every venue's manifest builder names it from here, not from another venue's names
+ShowNames.Unit = "stud"
+
 -- the contract's schema version: a Manifest's schemaVersion must equal it (docs/02: a breaking change raises it)
 ShowNames.SchemaVersion = 1
 

@@ -46,6 +46,9 @@
 --       call for a scene compiles its cue (both motion scales) and keeps it in this Show's own state; a scene that
 --       config.scenes doesn't list (InvalidInput) or whose preparation fails (Hammer.groups' reason) writes every
 --       intent dark, valid false, with that reason, and keeps answering so without retrying.
+--   show.onsets(comfort: ComfortPolicy) -> Outcome<{ Onset }>
+--       every pulse start the heads flash over the track under comfort, for a venue's flash guard:
+--       HeadOnsets.fromCompiled over this Show's own compiled show and transition windows, both compiled once in new.
 --       Determinism: an intent is a pure function of (songTime, comfort) and the compiled show, so evaluation order, a
 --       seek and a late join all agree (A04, A11).
 --       Allocation per frame: none in the core itself. The calls it makes allocate: Aim.aimAt's result records (every
@@ -53,8 +56,8 @@
 --       layer copy and id set (every capped fixture; the cap layer itself is the Show's own, reused), whatever a
 --       family's aim and cap allocate, and whatever config.baselineSource returns (BASELINE). HAMMER's aim and light
 --       and Envelopes.light allocate nothing.
--- Requires ShowTypes, ShowNames, BeatMap, Comfort, Compositor, Energy, Manifest, ShowCompile, CueFrame, Transitions
--- and Vec. ModuleScript at ReplicatedStorage.DalbitClub.Show.ShowCore. Mirror of
+-- Requires ShowTypes, ShowNames, BeatMap, Comfort, Compositor, Energy, Manifest, ShowCompile, CueFrame, Transitions,
+-- HeadOnsets and Vec. ModuleScript at ReplicatedStorage.DalbitClub.Show.ShowCore. Mirror of
 -- studio/club/client/Show/ShowCore.luau.
 local ShowTypes = require("./ShowTypes")
 local ShowNames = require("./ShowNames")
@@ -66,6 +69,7 @@ local Manifest = require("./Manifest")
 local ShowCompile = require("./ShowCompile")
 local CueFrame = require("./CueFrame")
 local Transitions = require("./Transitions")
+local HeadOnsets = require("./HeadOnsets")
 local Vec = require("./Vec")
 
 type ShowConfig = ShowTypes.ShowConfig
@@ -74,7 +78,7 @@ type SceneId = ShowTypes.SceneId
 type Fixture = ShowTypes.Fixture
 type FixtureIntent = ShowTypes.FixtureIntent
 type ComfortPolicy = ShowTypes.ComfortPolicy
-type Zone = ShowTypes.Zone
+type Onset = ShowTypes.Onset
 type Reason = ShowTypes.Reason
 type Vec3 = ShowTypes.Vec3
 type Layer = ShowTypes.Layer
@@ -100,14 +104,6 @@ local ShowCore = {}
 
 local function fail<T>(reason: Reason): Outcome<T>
 	return { ok = false, reason = reason }
-end
-
-local function zonesOf(config: ShowConfig): { [string]: Zone }
-	local zones: { [string]: Zone } = {}
-	for _, zone in config.manifest.zones do
-		zones[zone.id] = zone
-	end
-	return zones
 end
 
 local function write(
@@ -249,7 +245,7 @@ function ShowCore.new(config: ShowConfig): Outcome<Show>
 	if not map.ok then
 		return fail(map.reason)
 	end
-	local zones = zonesOf(config)
+	local zones = ShowCompile.zonesOf(config)
 	if not ShowCompile.valid(config, zones) then
 		return fail(REASON.InvalidInput)
 	end
@@ -259,8 +255,14 @@ function ShowCore.new(config: ShowConfig): Outcome<Show>
 	end
 	local c = compiled.value
 	local windows = Transitions.compile(c)
-	local show: Show =
-		table.freeze({ score = c.score, evaluate = evaluator(c, windows), evaluateForced = forcedEvaluator(c) })
+	local show: Show = table.freeze({
+		score = c.score,
+		evaluate = evaluator(c, windows),
+		evaluateForced = forcedEvaluator(c),
+		onsets = function(comfort: ComfortPolicy): Outcome<{ Onset }>
+			return HeadOnsets.fromCompiled(c, windows, comfort)
+		end,
+	})
 	return { ok = true, value = show }
 end
 
