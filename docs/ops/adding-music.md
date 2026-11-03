@@ -38,12 +38,25 @@ detector"). The cues test warns about every unmapped track; mapping it is the no
 The data and its format are in `docs/detail-notes/eclipse-cues/` (README.md; cues.md, "How it was measured" and
 "Kinds and confidence"). The tools are in its `tools/` folder, each with a header on how to run it.
 
-1. **Log it.** A Sonnet subagent in TestPlace, with TestPlace's worktree checked out at your commit
-   ([studio-mcp.md](studio-mcp.md), "The test places"). On this machine: `recv.py` into an empty scratch folder.
-   Start Play; run `log_relay.server.luau` (Server; it must return "true 200"), then `log_tracks.client.luau`
-   (Client) with `KEYS` set to the new keys. It returns at once and the tracks play in parallel, so the run takes the
-   longest track's TimeLength plus the load; poll `get_console_output` for "ALL DONE" with short calls, then stop
-   Play. Note each TimeLength from the "loaded" lines. Copy each `<key>.csv` into `docs/detail-notes/eclipse-cues/`.
+1. **Log it.** A Sonnet subagent in TestPlace2, with TestPlace2's worktree checked out at your commit
+   ([studio-mcp.md](studio-mcp.md), "The test places"). The relay posts to this machine, so HTTP requests must be
+   allowed in TestPlace2's Game Settings; only the user changes that setting (no code turns `HttpEnabled` on, and
+   nothing is loaded over HTTP). On this machine: `recv.py` into an empty scratch folder. Start Play; run
+   `log_relay.server.luau` (Server; it must return "true 200"), then `log_tracks.client.luau` (Client) with `KEYS` set
+   to the new keys (empty, it logs every track ECLIPSE plays; to re-log one track on its own, set `KEYS` to that key).
+   The logger samples three tracks at a time, never all ten (the user, 2026-11-02, after a ten-track run overloaded
+   Studio and lost posts): ten tracks run as groups of 3, 3, 3 and 1, and a group starts only after the relay has
+   answered every batch of the one before. Rows go in small numbered batches, spaced, and the relay posts them one at
+   a time, retrying a failed post with growing gaps. It returns at once; the run takes the sum of each group's longest
+   TimeLength plus the loads. Poll `get_console_output` for "ALL DONE" with short calls, and stop Play only after it
+   (stopping earlier drops the relay's queued batches). Note each TimeLength from the "loaded" lines and each "bins"
+   line (the spectrum's bin count and width, and each band's bins). Each track's "done" line ends with its count of
+   lost batches, and a "lost <key> <seq>" line names each; re-log a track with any lost batch on its own, into an
+   empty folder. Each `<key>.csv` has the columns `t,rms,peak,bass,mid,high,wall`: the
+   TimePosition, the analyzer's RmsLevel and PeakLevel, the bass (20 to 250 Hz), mid (250 to 4,000 Hz) and high
+   (4,000 to 16,000 Hz) band levels, and the seconds since its group started playing; a row with no spectrum leaves the band fields
+   empty. The tools read the columns by name, so logs without the band columns read the same. Copy each `<key>.csv`
+   into `docs/detail-notes/eclipse-cues/`.
 2. **Pick the cues**: `python3 docs/detail-notes/eclipse-cues/tools/pick.py docs/detail-notes/eclipse-cues/<key>.csv
    --title "<name>" --length <TimeLength>` prints the track's cues.md section: the table and both strings. It is a
    draft: drops at the first loud kick, breaks just after the last, builds always low confidence.

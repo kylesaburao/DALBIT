@@ -2,8 +2,9 @@
 
 Run on this machine before the relay starts (docs/ops/adding-music.md, "Log it"):
     python3 -I docs/detail-notes/eclipse-cues/tools/recv.py <out_dir> [port]
-Input: POSTs from log_relay.server.luau (one per batch of rows, the URL path being "<key>.csv"). Output: one CSV per
-track in out_dir (use an empty scratch folder: a rerun appends). The port defaults to PORT; pass another if it is
+Input: POSTs from log_relay.server.luau (one per batch of rows, one at a time, the URL path being "<key>.csv"). Output: one CSV per
+track in out_dir, the bodies appended as they come, whatever their columns (log_tracks.client.luau's header row comes
+first; use an empty scratch folder: a rerun appends). The port defaults to PORT; pass another if it is
 taken, and the same one to the relay.
 """
 import http.server
@@ -29,4 +30,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
 
 
-http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+class Server(http.server.ThreadingHTTPServer):
+    # headroom over the default listen backlog (5); the relay posts one batch at a time
+    request_queue_size = 64
+
+
+Server(("127.0.0.1", port), Handler).serve_forever()
