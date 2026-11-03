@@ -3,7 +3,7 @@
 
 `build(ctx, layout)` makes one row writer (ctx.rows()) and calls every fit-out module's `build(ctx, layout, w, kit)` in
 MODULES order on the Below table's layout records (the contract's keys: Rooms, Corridors, Stairs, Lifts, Pit, Hub,
-Risers, Dock), with the kit module (seoul_below_kit) as `kit`. It returns a Fit: the writer and each module's span of
+Risers, Dock, Drainage), with the kit module (seoul_below_kit) as `kit`. It returns a Fit: the writer and each module's span of
 Parts indices (first, last; 1-based, inclusive; first > last when the module wrote none), so the checks can charge
 every part and light to the module that made it. `claims(layout)` names, for every Room record, the modules that build
 it (the room coverage check). `lift_fields(layout)` is the lifts module's LiftFields over the same records.
@@ -18,14 +18,17 @@ import seoul_below_crew as crew  # noqa: E402
 import seoul_below_dock as dock  # noqa: E402
 import seoul_below_kit as kit  # noqa: E402
 import seoul_below_lifts as lifts  # noqa: E402
+import seoul_below_pit as pit  # noqa: E402
 import seoul_below_plant as plant  # noqa: E402
 import seoul_below_stair as stair  # noqa: E402
 import seoul_below_stores as stores  # noqa: E402
+import seoul_rows  # noqa: E402
 
 # The fit-out modules in build order: (the key the checks print, the module).
 MODULES = (
     ("corridor", corridor),
     ("stair", stair),
+    ("pit", pit),
     ("lifts", lifts),
     ("crew", crew),
     ("stores", stores),
@@ -34,6 +37,7 @@ MODULES = (
 )
 # The layout's keys (the contract's step A tables) this module reads to know who builds a room.
 ROOMS, LIFTS, RISERS, DOCK = "Rooms", "Lifts", "Risers", "Dock"
+ROW_KEYS = frozenset(seoul_rows.ENCODED_KEYS) | {seoul_rows.KEY_STRINGS}   # the writer's keys in the Below table
 
 
 class Fit:
@@ -68,7 +72,7 @@ def lift_fields(layout):
 
 
 def _plant_fits(room):
-    return room["kind"] in plant.KINDS and room["level"] == plant.LEVEL
+    return room["kind"] in plant.KINDS and room["level"] == plant.KIND_LEVEL[room["kind"]]
 
 
 def claims(layout):

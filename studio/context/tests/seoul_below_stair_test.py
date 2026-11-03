@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Offline checks of studio/context/seoul_below_stair.py (brief 42, s5's stairs and stage pit) on synthetic records: a
+"""Offline checks of studio/context/seoul_below_stair.py and seoul_below_pit.py (brief 42, s5's stairs, the stage pit and
+the hub) on synthetic records: a
 square spiral round an 8.7 x 9 stud lift shaft from L1 (-20) to under the DJ deck (its well to the deck's underside,
 7.33), 8 wide flights with corner landings, inside a 60-gon pit wall of r 26.7 with four gallery openings; a
 20-riser switchback 12 wide (L2 to L1) round a one-stud eye; a straight 20-riser concourse stair 12 wide (L1 to the
@@ -7,8 +8,8 @@ concourse at 0). Built into the shared RowWriter (seoul_rows.py) through the kit
 every finish a basement Palette entry and every flag known, every part with a Meta, no two solid parts overlapping
 (kit.overlaps), each tread exactly a house riser above the last, DOOR_H clear over every tread and landing, every
 open edge over a drop guarded, the sloped guards inside their plumb-ended bands, the pit wall between its two
-inscribed 60-gons with its outer vertices on r + t/2, nothing but the top treads over a well's head, and part counts
-per model; it prints the parts and lights per stair. Exits nonzero on a failure. Run from the repo root:
+inscribed 60-gons with its outer vertices on r + t/2, a threshold wedge at the opening onto a lower gallery, the
+hub's roof, ceiling and sump cover, nothing but the top treads over a well's head, and part counts per model; it prints the parts and lights per stair. Exits nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_below_stair_test.py
 """
 import math
@@ -18,6 +19,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import seoul_below_kit as kit  # noqa: E402
+import seoul_below_pit as pit  # noqa: E402
 import seoul_below_stair as stair  # noqa: E402
 import seoul_rows as sr  # noqa: E402
 import seoul_plan  # noqa: E402
@@ -101,7 +103,7 @@ def straight():
 
 
 PIT = dict(cx=PIT_C[0], cy=PIT_C[1], r=8.0 / M, t=0.5 / M, z0=Z_L1, z1=-0.5 / M, sides=60, vertex_yaw=0.0,
-           openings=[dict(yaw=0.0, width=12.0, height=12.0), dict(yaw=90.0, width=8.0, height=DOOR_H),
+           openings=[dict(yaw=0.0, width=12.0, height=12.0, to="GalleryEast"), dict(yaw=90.0, width=8.0, height=DOOR_H),
                      dict(yaw=200.0, width=8.0, height=DOOR_H), dict(yaw=287.0, width=12.0, height=12.0)])
 LIFTS = [dict(id="Stage", stops=[dict(key="L1", ko="지하 1층", en="LEVEL B1", z=Z_L1),
                                  dict(key="Deck", ko="무대", en="STAGE", z=2.5 / M)]),
@@ -109,12 +111,23 @@ LIFTS = [dict(id="Stage", stops=[dict(key="L1", ko="지하 1층", en="LEVEL B1",
                                  dict(key="L1", ko="지하 1층", en="LEVEL B1", z=Z_L1),
                                  dict(key="Street", ko="광장", en="PLAZA", z=0.0)])]
 STAIRS = [spiral(), switchback(), straight()]
-LAYOUT = dict(Stairs=STAIRS, Pit=PIT, Lifts=LIFTS)
+# the gallery east of the pit, its floor a third of a riser under the pit's (as the real pit over L1)
+STEP = H["STAIR_RISER"] / 3
+CORRIDORS = [dict(name="GalleryEast", z=Z_L1 - STEP), dict(name="HubEast", z=Z_L2)]
+# the hub: Pit-shaped at L2 far from the rest, its roof's top under L1, one opening level with its corridor (no
+# threshold), a sump at its middle
+HUB_C = (100.0, 400.0)
+HUB_TOP = Z_L1 - 1.7  # why: the real hub's roof top, L1's lowest slab underside
+HUB = dict(PIT, cx=HUB_C[0], cy=HUB_C[1], z0=Z_L2, z1=HUB_TOP,
+           openings=[dict(yaw=0.0, width=12.0, height=DOOR_H, to="HubEast")])
+SUMP = dict(name="HubSump", cx=HUB_C[0], cy=HUB_C[1], yaw=0.0, w=6.0, d=6.0, z0=Z_L2 - 5.7, z1=Z_L2)
+LAYOUT = dict(Stairs=STAIRS, Pit=PIT, Hub=HUB, Lifts=LIFTS, Corridors=CORRIDORS, Drainage=dict(Sumps=[SUMP]))
 
 # ---------------------------------------------------------------- build
 
 w = sr.RowWriter()
 stair.build(None, LAYOUT, w, K)
+pit.build(None, LAYOUT, w, K)
 N = w.count()
 RD = sr.reader(w.tables())  # every row read back through the reader, never tables() cells
 tabs = RD.decoded()
@@ -122,7 +135,7 @@ rows = tabs[sr.KEY_PARTS]
 P = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
 models = tabs[sr.KEY_MODELS]
 lights = tabs[sr.KEY_LIGHTS]
-check("one model a stair and the pit", len(models) == len(STAIRS) + 1, len(models))
+check("one model a stair, the pit and the hub", len(models) == len(STAIRS) + 2, len(models))
 
 # ---------------------------------------------------------------- column geometry (independent of the module)
 
@@ -404,7 +417,7 @@ lit = {}
 for lt in lights:
     m = rows[lt[0] - 1][P["model"]]
     lit[m] = lit.get(m, 0) + 1
-names = [st["name"] for st in STAIRS] + [stair.PIT_MODEL]
+names = [st["name"] for st in STAIRS] + [pit.PIT_MODEL, pit.HUB_MODEL]
 for k, nm in enumerate(names):
     print("  %-14s parts %5d  lights %3d" % (nm, counts.get(k + 1, 0), lit.get(k + 1, 0)))
 print("  %-14s parts %5d  lights %3d" % ("total", N, len(lights)))
@@ -413,6 +426,31 @@ check("every model at most %d parts" % MODEL_CAP, not big, big)
 signs = tabs[sr.KEY_SIGNS]
 check("no middle dot in any sign", all(sr.MIDDLE_DOT not in s[2] for s in signs), "")
 check("exit and level signs placed", len(signs) >= 2 * (len(STAIRS) + len(PIT["openings"])), len(signs))
+
+# the thresholds: one wedge at the opening onto the lower gallery, from the wall's outer face, rising the step
+pit_wedges = [r for r in rows if r[P["model"]] == pit_model and r[0] == "wedge" and fin(r) == kit.FIN["floor"]]
+check("one threshold wedge, at the opening onto the lower gallery", len(pit_wedges) == 1, len(pit_wedges))
+if len(pit_wedges) == 1:
+    zs = [p[2] for p in sr.corners(pit_wedges[0])]
+    near = min(p[0] - PIT["cx"] for p in sr.corners(pit_wedges[0]))  # along the opening's radial line (yaw 0)
+    high = [p for p in sr.corners(pit_wedges[0]) if abs(p[2] - Z_L1) < TOL]
+    check("the threshold's high edge is against the pit", all(abs(p[0] - PIT["cx"] - near) < TOL for p in high),
+          [round(p[0] - PIT["cx"], 2) for p in high])
+    check("the threshold rises from the gallery's floor to the pit's, from the outer face",
+          abs(min(zs) - (Z_L1 - STEP)) < TOL and abs(max(zs) - Z_L1) < TOL
+          and abs(near - pit.outer_reach(PIT, rg, 0.0)) < TOL,
+          (round(min(zs), 3), round(max(zs), 3), round(near, 3)))
+# the hub: its walls under its roof, the roof slab's top at z1, the sump's cover flush with the floor, no threshold
+hub_model = len(STAIRS) + 2
+hub_rows = [r for r in rows if r[P["model"]] == hub_model]
+tops = [max(p[2] for p in sr.corners(r)) for r in hub_rows]
+check("the hub's roof tops out at its z1", abs(max(tops) - HUB_TOP) < TOL, round(max(tops), 3))
+covers = [r for r in hub_rows if fin(r) == kit.FIN["grate"]]
+check("the hub's sump has a grate cover flush with the floor", len(covers) == 1 and
+      abs(max(p[2] for p in sr.corners(covers[0])) - Z_L2) < TOL, len(covers))
+check("the hub has a ceiling", any(fin(r) == kit.FIN["ceiling"] for r in hub_rows), "")
+check("no threshold at the hub's level opening", not any(r[0] == "wedge" and fin(r) == kit.FIN["floor"]
+                                                         for r in hub_rows), "")
 
 ok = all(results)
 print("seoul_below_stair: %s (%d checks)" % ("PASS" if ok else "FAIL", len(results)))

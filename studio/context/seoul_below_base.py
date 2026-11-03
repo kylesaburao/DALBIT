@@ -130,7 +130,7 @@ ROOMS = dict(   # the fit-out modules' kinds and least clear sizes (crew, stores
        ("Equipment store 3", "store_equipment", -1, 92, 26, 24, WIDE),
        ("Cable and rigging store", "store_cable", 1, 40, 24, 24, WIDE),
        ("Fixture spares cage", "spares_cage", 1, 220, 30, 30, WIDE), ("Workshop", "workshop", 1, 184, 30, 22, WIDE),
-       ("Electrical substation", "substation", 1, 256, 30, 18, WIDE), ("Comms room", "comms", -1, 256, 20, 16, BOH)],
+       ("Electrical substation", "substation", 1, 256, 36, 23, WIDE), ("Comms room", "comms", -1, 291, 24, 28, BOH)],
 )
 PLANT_L2 = [   # (name, kind, L2 corridor, side, s0, length, depth): the plant module's kinds and least sizes
     ("HV switch room", "hv_switch", "A", 1, 32, 50, 36), ("Transformer room 1", "transformer", "A", -1, 32, 44, 30),
