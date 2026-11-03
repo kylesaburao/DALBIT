@@ -35,7 +35,7 @@ None set. Ask the user.
     seoul-s3-kit (VenueNames = main's superset), Show.Semantic -> ShowBeat, main; full suite + gate. Ready files in the
     session scratchpad: lookround.md (TestPlace, 17 Client command-bar lines, Seek_Eclipse 12/92), buildturn.md (b2:
     121-commit expected diff, the rig attribute/tag hand check), playchecklist.md. b4's 8a98181d to fold.
-  - b2 `a4686fa0135080192` RETIRED past 400k; b2.md current at df7790c7 (build-turn draft committed as docs/detail-notes/show-control/clubrig-buildturn-draft.md). Start a fresh b2 from b2.md at the user's look-round yes, for the ClubRig build turn. Old notes: idle except a
+  - b2 fresh `a4afff713ff058f6b` (started early to prep the build-turn request offline; old b2 `a4686fa0135080192` retired past 400k); b2.md current at df7790c7 (build-turn draft committed as docs/detail-notes/show-control/clubrig-buildturn-draft.md). Start a fresh b2 from b2.md at the user's look-round yes, for the ClubRig build turn. Old notes: idle except a
     read-only review of b1-41-cand. 41-sc at 74b9314e (reach bound), b1-41-fits merged.
   - b3 `aaaeeb973843f1ab7` (took over at 53e39afd): 24 stadium tracks logged (answer 66 keeps the short ones; answer
     68 drops the silent PeakHourVelocity); b3-42-reg final at 6b26cb94 (gate down only, 257 passed), sent to b1;
