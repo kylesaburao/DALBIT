@@ -7503,8 +7503,8 @@ Kit.ShowVenues = table.freeze({
 	-- Crowd: Counts, the dancers at each crowd level (the user's answers 32 and 36); StartDancing and Shake (the camera
 	-- shake's Club and Pit strengths and Rim falloff) ECLIPSE's. Djs: Cast, the headliner and the six hype DJs by their
 	-- look names in studio/club/SeoulLookData.luau's DJ_LOOKS, placeholder until b4 wires the stadium's cast; Rotation,
-	-- the "counter" kind (DjRotation.KIND.COUNTER) with the headliner moving every track ("track", b4's rotation's
-	-- Track); DropMove, the hype DJs' move on each drop, ECLIPSE's.
+	-- the "counter" kind (b4's DjRotation.KIND.COUNTER) with the headliner moving every track ("track", b4's
+	-- Kit.ShowVenueRotation.Track); DropMove, the hype DJs' move on each drop, ECLIPSE's.
 	hanmadang = table.freeze({
 		Id = "hanmadang",
 		Zone = "Hanmadang",
