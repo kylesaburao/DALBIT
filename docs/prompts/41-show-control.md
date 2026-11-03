@@ -68,6 +68,23 @@ never run code from inside it.
     the character's own `RightGripAttachment` (`LeftGripAttachment` when left-handed), as the director handoff
     proposes, and Play-check it in TestPlace2.
 
+11. **Build every head scene, in parallel** (the user, 2026-11-02: "Begin building ALL of them in parallel"). That
+    means the proposal's other thirteen scenes, for the heads: REST, NOCTURNE, VOID, AFTERGLOW, TIDAL, HYPNOSIS,
+    COUNTERPOINT, MACHINE, FRACTURE, CONVERGENCE, IGNITION, BLOOM, SUPERNOVA and FINALE. Each one's heads row in the
+    catalogue (`archive/docs/12-presets-and-configuration.md`) is its spec. The lasers, halo and haze rows stay out
+    of scope.
+12. **Scene picks by section and set** (the user, 2026-11-02, over "by energy only"). Per phrase, fixed per track:
+    - breaks: REST, NOCTURNE or VOID;
+    - builds: CONVERGENCE;
+    - a drop's first 4 beats: IGNITION;
+    - drops on the hard set (`Kit.Sound.Party.Eclipse`): HAMMER, MACHINE or FRACTURE, by energy;
+    - drops on the club set: ORBIT, TIDAL, BLOOM or COUNTERPOINT, by energy;
+    - the track's biggest peak: SUPERNOVA, once per track, then AFTERGLOW after it;
+    - the track's last phrase: FINALE;
+    - otherwise BASELINE or HYPNOSIS.
+
+    No scene repeats back to back.
+
 ## Decided by the director from answer 7 (2026-11-02)
 
 - **Fast swings near a head's nadir:** option A. The core emits today's scan spread unchanged
@@ -174,6 +191,41 @@ never run code from inside it.
 14. **ORBIT and HAMMER.** Put the two scenes on the heads, chosen per phrase from the track analysis (b2's item 9).
     - Before the analysis lands, use today's cue maps and tempo through the same contract.
     - One look round: the director asks the user to look in TestPlace in Play.
+    - Merge to main only after the user's yes.
+
+### Every head scene (answers 11 and 12)
+
+15. **b2: the scenes in the core.** Build the thirteen head scenes in `Show/` from the shared motion patterns in the
+    catalogue:
+    - hold;
+    - drifting arcs;
+    - tidal waves;
+    - pendulum;
+    - mechanical march;
+    - hold fan (HAMMER's);
+    - converging spiral;
+    - breathing and radial crowns.
+
+    Build them from the shared illumination envelopes too: steady, breathing, soft pulse, alternating, paired pulse,
+    event pulse, rising, impact and falling.
+
+    Groupings come from the manifest (mirror pairs, neighbour groups, spatial banks, radial sectors), with an explicit
+    fallback when a group can't be formed (I12). Each scene's entry and exit (crossfade, morph, dark travel,
+    collapse, blackout reveal, layer removal, expansion) fit inside the heads' limits, or downgrade.
+
+    Then extend ScenePlan to answer 12's rule. The comfort filter still caps IGNITION and SUPERNOVA's impacts at
+    `FlashMaxRate`, and under reduce motion only lowers them. Offline tests for each scene:
+    - deterministic;
+    - within the manifest's limits;
+    - the plan for every ECLIPSE track follows answer 12.
+
+    Use implementers in parallel, one per pattern family.
+16. **b1: wire them in and one look round.** The adapter runs every scene through RaveRig, as for ORBIT and HAMMER.
+    - Add a scene-forcing attribute that only the adapter reads (named in Kit), so the look round can show each scene
+      on demand. The director gives the user the one command-bar line that sets it.
+    - One Play run on a new `playtest`.
+    - Then one look round with the user, covering all sixteen scenes together (this replaces item 14's separate
+      round).
     - Merge to main only after the user's yes.
 
 ## Rules for this brief
