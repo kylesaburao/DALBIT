@@ -39,7 +39,18 @@
 --                                  -- each beat of the grid, eased in over BounceAttack of the beat before and out
 --                                  -- over the beat after at BounceDecay; 0 for an airborne move, a BounceSkip one (the
 --                                  -- DJs' deck loops), no dance or no bpm
---   DanceTempo.track(player)       -- the playing track's key (the AudioPlayer's Track) and its seconds (Transport.at:
+-- The beat domain (brief 41 item 20, the show's shared beat behind Kit.ClubLife.ShowBeat.Dancers): the same rules with
+-- the grid given as beats since its zero (ClubBeat.beats: the first downbeat), not song seconds and a downbeat, so a
+-- tempo that drifts or changes at a knot moves the loops with it. The rate stays on the nominal bpm (ClubBeat's
+-- Track.bpm). On a constant tempo, beats = (seconds - downbeat) * bpm / 60, each equals its seconds sibling.
+--   DanceTempo.gridSeconds(bpm, beats) -- the seconds beats last at a constant bpm: position(..., gridSeconds(bpm,
+--                                  -- beats), 0, ...) is positionAt(..., beats, ...)
+--   DanceTempo.positionAt(name, bpm, beats, hyped, scale?) -- position() at `beats` on the grid; nil for no dance or
+--                                  -- no bpm
+--   DanceTempo.steerAt(track, name, bpm, beats?, hyped, scale?) -- steer() toward positionAt (rate() alone when beats
+--                                  -- or bpm is nil)
+--   DanceTempo.dipAt(name, beats)  -- dip() at `beats` on the grid; 0 for an airborne, BounceSkip or no dance
+--   DanceTempo.track(player)      -- the playing track's key (the AudioPlayer's Track) and its seconds (Transport.at:
 --                                  -- from TrackStart on the server clock, or PausedAt); nil with no track, the key
 --                                  -- alone with no start. The attributes' names are SoundNames.Attr's (Deps.music);
 --                                  -- player is the AudioPlayer, or offline an Attributed stand-in
@@ -330,13 +341,8 @@ function DanceTempo.steer(
 	end
 end
 
-function DanceTempo.dip(name: string, bpm: number?, seconds: number, downbeat: number): number
-	local d = get()
-	local b = d.beats[name]
-	if b == nil or bpm == nil or b.airborne or table.find(d.bounce.skip, name) ~= nil then
-		return 0
-	end
-	local x = ((seconds - downbeat) * bpm / SECONDS_A_MINUTE) % 1 -- the share of a beat since the last one
+-- the bounce's dip at x, the share of a beat since the last one
+local function dipOf(d: Deps, x: number): number
 	local bounce = d.bounce
 	local rise = 1 - bounce.attack -- where the ease in toward the next beat starts
 	if x >= rise then
@@ -345,6 +351,52 @@ function DanceTempo.dip(name: string, bpm: number?, seconds: number, downbeat: n
 	end
 	local floor = math.exp(-bounce.decay * rise)
 	return bounce.depth * (math.exp(-bounce.decay * x) - floor) / (1 - floor)
+end
+
+-- whether name bounces: a dance, not airborne, not a BounceSkip move
+local function bounces(d: Deps, name: string): boolean
+	local b = d.beats[name]
+	return b ~= nil and not b.airborne and table.find(d.bounce.skip, name) == nil
+end
+
+function DanceTempo.dip(name: string, bpm: number?, seconds: number, downbeat: number): number
+	local d = get()
+	if bpm == nil or not bounces(d, name) then
+		return 0
+	end
+	return dipOf(d, ((seconds - downbeat) * bpm / SECONDS_A_MINUTE) % 1)
+end
+
+-- ---------------------------------------------------------------- the beat domain (the show's shared beat)
+function DanceTempo.gridSeconds(bpm: number, beats: number): number
+	return beats * SECONDS_A_MINUTE / bpm
+end
+
+function DanceTempo.positionAt(name: string, bpm: number?, beats: number, hyped: boolean, scale: number?): number?
+	if bpm == nil then
+		return nil
+	end
+	return DanceTempo.position(name, bpm, DanceTempo.gridSeconds(bpm, beats), 0, hyped, scale)
+end
+
+function DanceTempo.steerAt(
+	track: AnimationTrack, -- a stand-in table offline (the tests), as steer's
+	name: string,
+	bpm: number?,
+	beats: number?,
+	hyped: boolean,
+	scale: number?
+)
+	local seconds = if bpm ~= nil and beats ~= nil then DanceTempo.gridSeconds(bpm, beats) else nil
+	DanceTempo.steer(track, name, bpm, seconds, 0, hyped, scale)
+end
+
+function DanceTempo.dipAt(name: string, beats: number): number
+	local d = get()
+	if not bounces(d, name) then
+		return 0
+	end
+	return dipOf(d, beats % 1)
 end
 
 -- What track reads from the AudioPlayer: its attributes (an offline test's stand-in has only GetAttribute).

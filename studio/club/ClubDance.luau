@@ -46,7 +46,10 @@
 -- Tempo: every move, a hype DJ's too, plays at DanceTempo.rate for the track's tempo (Kit.ClubLife.Tempo; none, speed
 -- 1): the track's tempo on a normal night's club track, whole beat cycles (Kit.ClubLife.HardCycle) on a hard track or
 -- in the event (DanceTempo.hyped), from DanceTempo.position, so its beat 0 lands on the track's beat grid, counted from
--- its cue map's first cue. Every LockTick lock() sets each playing move's speed again (an event or track change takes
+-- its cue map's first cue. With the Dancers switch on (Kit.ClubLife.ShowBeat.Dancers) and the track's shared beat at
+-- hand (ClubLifeDeps' ClubBeat Source), the grid is that beat instead (DanceTempo.positionAt and steerAt at the
+-- Track's nominal bpm), so a tempo that drifts moves the loops with it; off, or no Track (warned once per track), the
+-- cue map's grid. Every LockTick lock() sets each playing move's speed again (an event or track change takes
 -- at once) and, while hyped, nudges it back onto the grid (DanceTempo.steer), never jumping its TimePosition.
 -- Moments: on a peak, in the event always, else at MomentChance: every free clubber and a share drawn in MomentShare
 -- of the other free dancers (free: not hype DJs, dancing their move, in no moment or pair) play the kind of track's
@@ -67,12 +70,13 @@
 -- load (npc, name) -> track? (a move ClubLife's loadDances does not load: the pair's partner), flat (npc) -> (x, z),
 -- moving (npc) -> boolean, facing (npc) -> rotation, setFacing (npc, rotation), toward (npc, other) -> rotation, sticks
 -- (npc) -> remover, random (seed) -> a Random (ClubDance.lag's; Random.new when nil), drop (a drop cue's kind,
--- ClubCues.KIND.drop), warn (message) (Roblox's warn in the place). An npc is NpcBody's record (ClubDance.Npc: name,
+-- ClubCues.KIND.drop), warn (message) (Roblox's warn in the place), grid (key) -> Grid? (the track's shared beat while
+-- the Dancers switch is on; DanceCrowd.Grid), published (key) -> bpm? (ClubLife's published Tempo_<key>). An npc is NpcBody's record (ClubDance.Npc: name,
 -- dances, action, model, role); its state here is npc.club (ClubDance.State).
 --   ClubDance.BUSY            -- what holds a dancer (npc.club.busy): BUSY.Moment, BUSY.Pair
 --   ClubDance.NAMES           -- the instances start() finds the ECLIPSE player by: the Building, its Sound folder and
 --                             -- a zone's folder prefix (Build's names: Sound_<zone>)
--- Types: DanceCrowd's (Track, State, Npc, Tempo, Values, Env, Crowd), and start's Options: o.Kit as PlaceKit (Values and
+-- Types: DanceCrowd's (Track, State, Npc, Tempo, Values, Env, Grid, Crowd), and start's Options: o.Kit as PlaceKit (Values and
 -- the place's own Kit.ClubLife values, PlaceValues; Kit.Sound's lists) and o.NpcBody as Body; StickKit, ClubStick's
 -- Kit, for the sticks.
 -- Warnings, each reason once per controller: a dancer with no loaded move for its kind of track (it stands), a moment
@@ -97,6 +101,7 @@ export type Npc = DanceCrowd.Npc
 export type Tempo = DanceCrowd.Tempo
 export type Values = DanceCrowd.Values
 export type Env = DanceCrowd.Env
+export type Grid = DanceCrowd.Grid
 export type Crowd = DanceCrowd.Crowd
 
 ClubDance.BUSY = DanceCrowd.BUSY
