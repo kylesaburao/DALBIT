@@ -14,12 +14,12 @@
 -- The signal: with ReplicatedStorage.ClubLife's ShowBeatShake attribute true (Kit.ClubLife.ShowBeat.Shake), the
 -- show's shared beat (ClubBeat over Show/TrackData, Kit.ClubLife's Tempo, BarBeats and ShowBeat, and ClubLife's
 -- published CueMap_<key>; the song seconds DanceTempo.track's on the ECLIPSE AudioPlayer, DancePlay.musicOf's, on the
--- server clock): the Beat envelope is ShakeMath.gridBeat over the seconds since the last grid beat, with the BeatDecay
--- ClubRig's own Beat uses; the swell is the semantic stream's energy (ClubBeat.state); the jolt and the hands-up
--- come on each peak event (a drop cue, ClubBeat.isPeak) a ClubBeat follower crosses, so a join or seek replays none.
--- That signal needs a playing track, not the Rig. With the switch false, or no track, song position or ClubBeat
--- Track for the key (each warned once), the signal is the Rig's: ClubRig's Beat, Swell and Drop on its Rig model,
--- and no Rig, no shake.
+-- server clock): the Beat envelope is ShakeMath.gridBeat over the seconds since the last grid beat, with
+-- Kit.ClubLife.Client.BeatDecay, the decay ClubRig's own Beat uses (published to it as ClubLife's BeatDecay); the
+-- swell is the semantic stream's energy (ClubBeat.state); the jolt and the hands-up come on each peak event (a drop
+-- cue, ClubBeat.isPeak) a ClubBeat follower crosses, so a join or seek replays none. That signal needs a playing
+-- track, not the Rig. With the switch false, or no track, song position or ClubBeat Track for the key (each warned
+-- once), the signal is the Rig's: ClubRig's Beat, Swell and Drop on its Rig model, and no Rig, no shake.
 -- The primary DJ's drop hands-up: on each Drop (or peak event), Anim_DjgHandsUp (authored for the deck spot; while
 -- its id is 0, Anim_DjHandsUp; skipped while that is 0 too) plays once, locally, on the DJ in
 -- Workspace.DalbitCrowd whose DjRole attribute (ClubLife's) is DjPrimary: Hina outside the club event, whoever holds
@@ -269,7 +269,7 @@ end
 local function readSignal(r: Model?): (number, number, boolean)
 	local g = grid
 	if a(C.ShowBeatShake) == true and g ~= nil then
-		local beat, swell = readGrid(g, a(C.BeatDecay), a(ClubNames.Config.SeekJump))
+		local beat, swell = readGrid(g, Kit.ClubLife.Client.BeatDecay, a(ClubNames.Config.SeekJump))
 		if beat ~= nil and swell ~= nil then
 			if r ~= nil then
 				syncDrop(r)
