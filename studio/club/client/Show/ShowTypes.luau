@@ -165,8 +165,9 @@ export type ScoreCue = {
 }
 
 -- a track's show score, fixed per track (I05) and identified by the analysis, venue, preset and compiler versions
--- plus the seed (I09). fallback is nil for a planned score; set, every cue is BASELINE because the plan failed for
--- that reason (A18: the fallback terminates).
+-- plus the seed (I09). Its cues cover the track's beats from the first knot to the last, in order, with no gap or
+-- overlap (ScenePlan.compile). fallback is nil for a planned score; set, every cue is BASELINE because the plan failed
+-- for that reason (A18: the fallback terminates).
 export type ShowScore = {
 	trackKey: string,
 	seed: number,

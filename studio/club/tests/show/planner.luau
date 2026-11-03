@@ -2,7 +2,8 @@
 -- Offline tests for the show core's scene planner (studio/club/client/Show/ScenePlan.luau): every golden row of
 -- fixtures/planner.luau (the reference's plan_scenes, its exact float ties and the infeasible case as an explicit
 -- Infeasible failure), the invalid policies, and the score compiler's binding (one cue per phrase, BASELINE alone,
--- the fallback with its reason, keyed variations). Run from the repo root:
+-- the fallback with its reason, keyed variations, the cues covering the track with BASELINE before the first phrase,
+-- found by ShowCore's lookup). Run from the repo root:
 --     luau studio/club/tests/show/planner.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The compiler cases
 -- use the tests' own small track, so the expectations don't move when a scene is tuned.
@@ -11,6 +12,7 @@ local ShowNames = require("../../client/Show/ShowNames")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local BeatMap = require("../../client/Show/BeatMap")
 local Energy = require("../../client/Show/Energy")
+local KeyedRandom = require("../../client/Show/KeyedRandom")
 local fixtures = require("./fixtures/planner")
 local Rig = require("./rig")
 
@@ -20,6 +22,8 @@ type PlanTransition = ScenePlan.PlanTransition
 
 -- the golden tolerance for a replayed score (archive docs/18-validation-and-acceptance.md)
 local TOLERANCE = 1e-9
+-- a song time just after the track's start, before its first phrase in the coverage test
+local JUST_AFTER_START = 0.01
 
 local passed, failed = 0, {}
 
@@ -125,6 +129,24 @@ test("invalid policies fail with InvalidInput", function()
 	eq(twice.ok, false, "duplicate ids")
 end)
 
+-- every beat of the track is in exactly one cue: the cues run from the first knot to the last, each starting where the
+-- previous ends, none empty, their ids distinct
+local function covers(score: ShowTypes.ShowScore, analysis: ShowTypes.TrackAnalysis)
+	local cues = score.cues
+	assert(#cues > 0, "some cue")
+	eq(cues[1].startBeat, analysis.firstBeat, "the first cue starts at the first knot")
+	eq(cues[#cues].endBeat, analysis.firstBeat + #analysis.beats - 1, "the last cue ends at the last knot")
+	local ids: { [string]: boolean } = {}
+	for i, c in cues do
+		assert(c.endBeat > c.startBeat, "cue " .. i .. " not empty")
+		assert(ids[c.id] == nil, "cue id " .. c.id .. " distinct")
+		ids[c.id] = true
+		if i > 1 then
+			eq(c.startBeat, cues[i - 1].endBeat, "cue " .. i .. " starts where the previous ends")
+		end
+	end
+end
+
 local function compiled(config: ShowTypes.ShowConfig)
 	local map = BeatMap.fromAnalysis(config.analysis)
 	assert(map.ok, "beat map")
@@ -193,7 +215,49 @@ test("a plan failure falls back to all-BASELINE with its reason", function()
 	phraseless.analysis.phrases = {}
 	local none = compiled(phraseless)
 	eq(none.fallback, ShowNames.Reason.Unknown, "no phrases")
-	eq(#none.cues, 0, "no cues")
+	eq(#none.cues, 1, "one cue")
+	eq(none.cues[1].sceneId, ShowNames.SceneId.Baseline, "the whole track on BASELINE")
+	covers(none, phraseless.analysis)
+end)
+
+test("the cues cover the track, BASELINE before the first phrase, and the cue lookup finds each", function()
+	local config = Rig.config({ ShowNames.SceneId.Baseline, ShowNames.SceneId.Orbit, ShowNames.SceneId.Hammer })
+	local planned = compiled(config)
+	covers(planned, config.analysis)
+	local late = table.clone(config)
+	late.analysis = table.clone(config.analysis)
+	local phrases = table.clone(config.analysis.phrases)
+	table.remove(phrases, 1)
+	late.analysis.phrases = phrases
+	local score = compiled(late)
+	covers(score, late.analysis)
+	local lead = score.cues[1]
+	eq(lead.sceneId, ShowNames.SceneId.Baseline, "the lead cue plays BASELINE")
+	eq(lead.id, KeyedRandom.fromInt(ScenePlan.LEAD_INDEX), "the lead cue's id")
+	eq(lead.endBeat, phrases[1], "the lead cue ends at the first phrase")
+	eq(#score.cues, #phrases + 1, "one cue per phrase and the lead")
+	for i = 2, #score.cues do
+		eq(score.cues[i].id, KeyedRandom.fromInt(i - 1), "phrase cue id " .. i)
+	end
+	local map = BeatMap.fromAnalysis(late.analysis)
+	assert(map.ok, "beat map")
+	-- ShowCore's lookup: the last cue starting at or before the beat, when the beat is before its end
+	local starts = {}
+	for i, c in score.cues do
+		starts[i] = c.startBeat
+	end
+	local function cueAt(beat: number): ShowTypes.ScoreCue?
+		local k = BeatMap.bisectRight(starts, beat)
+		return if k > 0 and beat < score.cues[k].endBeat then score.cues[k] else nil
+	end
+	local early = cueAt(BeatMap.beatAt(map.value, JUST_AFTER_START) :: number)
+	assert(early ~= nil and early.id == lead.id, "just after 0 the lead cue plays")
+	eq(early.sceneId, ShowNames.SceneId.Baseline, "just after 0 resolves to BASELINE")
+	local first = cueAt(phrases[1])
+	assert(first ~= nil and first.id == score.cues[2].id, "the first phrase's own cue at its start")
+	for _, c in score.cues do
+		eq(cueAt(c.startBeat), c, "each cue found at its start")
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
