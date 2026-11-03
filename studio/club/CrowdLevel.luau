@@ -7,9 +7,9 @@
 --
 --   CrowdLevel.target(level, counts, levels) -> (number, Reason?)
 --       -- the dancers wanted: levels.Off 0, levels.Low counts.Low, levels.Night counts.Night, levels.Full
---       -- counts.Full. A nil level (the attribute unset) is Low with Reason.Unset; any other value is Low with
---       -- Reason.Unknown. The caller warns once per reason it gets back (a level read every tick would repeat it).
---   CrowdLevel.Reason.<r>  -- target's reasons: Unset, Unknown
+--       -- counts.Full. A nil level (the attribute unset) is Low; any other value is Low with Reason.Unknown, which
+--       -- the caller warns once (a level read every tick would repeat it).
+--   CrowdLevel.Reason.<r>  -- target's reasons: Unknown
 -- Mirror of studio/club/CrowdLevel.luau in the project folder.
 
 local CrowdLevel = {}
@@ -21,14 +21,13 @@ export type Counts = { Low: number, Night: number, Full: number }
 export type Reason = string
 
 CrowdLevel.Reason = table.freeze({
-	Unset = "Unset",
 	Unknown = "Unknown",
 })
 local REASON = CrowdLevel.Reason
 
 function CrowdLevel.target(level: string?, counts: Counts, levels: Levels): (number, Reason?)
 	if level == nil then
-		return counts.Low, REASON.Unset
+		return counts.Low, nil
 	elseif level == levels.Off then
 		return 0, nil
 	elseif level == levels.Low then
