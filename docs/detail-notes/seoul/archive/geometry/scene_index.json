@@ -1,0 +1,220 @@
+{
+  "schema": "seoul2100.scene_index.v1",
+  "units": "metres",
+  "coordinate_frame": {
+    "units": "metres",
+    "handedness": "right-handed",
+    "origin": [
+      0,
+      0,
+      0
+    ],
+    "x_axis": "east",
+    "y_axis": "north",
+    "z_axis": "vertical up",
+    "ground_level_z_m": 0,
+    "projected_drawing_north_axis": "up = +Y",
+    "angles": "degrees counterclockwise measured from +X (east) in XY plane",
+    "mesh_faces": "0-based vertex indices in exported geometry; object IDs conserved in OBJ"
+  },
+  "ground_z_m": 0.0,
+  "object_count": 1806,
+  "groups": [
+    {
+      "id": "site",
+      "label": "Ground plane and foundation",
+      "description": "Independent ground-supported stadium and site interfaces",
+      "path": "geometry/chunks/site.ndjson",
+      "object_count": 4,
+      "kind_counts": {
+        "annulus": 3,
+        "cylinder": 1
+      },
+      "role_counts": {
+        "concourse_slab": 1,
+        "drainage_channel": 1,
+        "grade_slab": 1,
+        "perimeter_footing": 1
+      }
+    },
+    {
+      "id": "stadium",
+      "label": "Stadium architecture",
+      "description": "Ground-level circular venue, concourse, portals and egress",
+      "path": "geometry/chunks/stadium.ndjson",
+      "object_count": 105,
+      "kind_counts": {
+        "arc_wall": 78,
+        "box": 27
+      },
+      "role_counts": {
+        "perimeter_column": 21,
+        "perimeter_fascia": 78,
+        "portal_jamb": 6
+      }
+    },
+    {
+      "id": "stage",
+      "label": "DJ performance platform",
+      "description": "One central permanent stage with ten radially oriented workstations",
+      "path": "geometry/chunks/stage.ndjson",
+      "object_count": 25,
+      "kind_counts": {
+        "annular_sector": 10,
+        "annulus": 1,
+        "arc_wall": 1,
+        "box": 12,
+        "cylinder": 1
+      },
+      "role_counts": {
+        "access_lift": 1,
+        "dj_console": 10,
+        "dj_counter": 10,
+        "lighting_reveal": 1,
+        "parapet": 1,
+        "stage_base": 1,
+        "stage_service_pit": 1
+      }
+    },
+    {
+      "id": "production",
+      "label": "Permanent production compounds",
+      "description": "Eight independently founded equipment pylons and compounds",
+      "path": "geometry/chunks/production.ndjson",
+      "object_count": 1264,
+      "kind_counts": {
+        "beam": 1088,
+        "box": 176
+      },
+      "role_counts": {
+        "array_hanger": 8,
+        "array_suspension": 8,
+        "compound_plinth": 8,
+        "distribution_cabinet": 8,
+        "fence_panel": 40,
+        "haze_cabinet": 8,
+        "independent_foundation": 8,
+        "ladder_rung": 456,
+        "ladder_stile": 16,
+        "laser_projector": 16,
+        "line_array_module": 64,
+        "moving_head": 24,
+        "network_cabinet": 8,
+        "pylon_cap": 8,
+        "pylon_column": 32,
+        "pylon_diagonal": 160,
+        "pylon_horizontal": 352,
+        "safety_guard": 16,
+        "service_platform": 16,
+        "vertical_cable_tray": 8
+      }
+    },
+    {
+      "id": "rigging",
+      "label": "Overhead entertainment rig",
+      "description": "Three radial megatrusses, six founded megacolumns, 56 m annular show assembly",
+      "path": "geometry/chunks/rigging.ndjson",
+      "object_count": 284,
+      "kind_counts": {
+        "annulus": 3,
+        "beam": 125,
+        "box": 156
+      },
+      "role_counts": {
+        "central_pa_carrier": 10,
+        "central_pa_hanger": 10,
+        "cross_member": 36,
+        "led_bar": 24,
+        "main_array_module": 60,
+        "portal_collecting_beam": 3,
+        "portal_column": 6,
+        "portal_footing": 6,
+        "primary_hanger": 3,
+        "production_annulus": 1,
+        "radial_truss_chord": 6,
+        "radial_truss_diagonal": 27,
+        "radial_truss_vertical": 30,
+        "ring_laser": 12,
+        "ring_moving_light": 48,
+        "secondary_annulus": 1,
+        "tertiary_annulus": 1
+      }
+    },
+    {
+      "id": "basement",
+      "label": "Below-grade technical infrastructure",
+      "description": "Local excavated service tunnels, equipment pits and drainage",
+      "path": "geometry/chunks/basement.ndjson",
+      "object_count": 30,
+      "kind_counts": {
+        "arc_wall": 1,
+        "beam": 9,
+        "box": 8,
+        "cylinder": 1,
+        "polyline": 11
+      },
+      "role_counts": {
+        "buried_cable_route": 8,
+        "production_shaft": 8,
+        "service_tunnel_floor": 3,
+        "service_tunnel_wall": 6,
+        "stage_pit_floor": 1,
+        "stage_pit_retaining": 1,
+        "underground_route": 3
+      }
+    },
+    {
+      "id": "skyscrapers",
+      "label": "Three independent supertalls",
+      "description": "Distinct 1000/900/800 m towers and architecturally joined podiums",
+      "path": "geometry/chunks/skyscrapers.ndjson",
+      "object_count": 12,
+      "kind_counts": {
+        "box": 9,
+        "loft": 3
+      },
+      "role_counts": {
+        "aperture_lintel": 1,
+        "aperture_post": 2,
+        "podium_gallery": 3,
+        "tower_foundation": 3,
+        "tower_mass_A": 1,
+        "tower_mass_B": 1,
+        "tower_mass_C": 1
+      }
+    },
+    {
+      "id": "operations",
+      "label": "Circulation and management",
+      "description": "Conceptual public and technical routes; unverified capacity and code",
+      "path": "geometry/chunks/operations.ndjson",
+      "object_count": 36,
+      "kind_counts": {
+        "point": 13,
+        "polyline": 23
+      },
+      "role_counts": {
+        "compound_service_access": 8,
+        "exit_route": 12,
+        "exit_threshold": 12,
+        "public_entry_route": 3,
+        "show_control_center": 1
+      }
+    },
+    {
+      "id": "experience",
+      "label": "Human scale and environment",
+      "description": "Location markers and light emitters for design visualization",
+      "path": "geometry/chunks/experience.ndjson",
+      "object_count": 46,
+      "kind_counts": {
+        "point": 46
+      },
+      "role_counts": {
+        "dj_location": 10,
+        "perimeter_monitor": 24,
+        "rig_sensor": 12
+      }
+    }
+  ]
+}
