@@ -8,9 +8,9 @@
 --       -- other (the guest set may hold one), none free while the guest has the booth: it stays out for the set. The
 --       -- guest set steps (ClubLifeGuest.step). While the event is on the primary follows B2B's schedule for the
 --       -- playing track (ClubLifeMusic.trackHandovers: the show's phrase starts with the Npcs switch on, else its cue
---       -- map's drops, or NominalBpm from its start): a new track is mixed in by the DJ at the
---       -- decks, who hands over (to the next DJ in turn) at the first phrase mark after the mix completes
---       -- (Gear.MixPhrases phrases from its start, ClubLifeMusic.swapAt), and then every HandoverPhrases phrases,
+--       -- map's drops, or NominalBpm from its start): a new track is mixed in by the DJ at the decks, who hands over
+--       -- (to the next DJ in turn) at the first phrase mark after the mix completes (Gear.MixPhrases phrases from its
+--       -- start, ClubLifeMusic.swapAt), and then every HandoverPhrases phrases,
 --       -- counted from where the track was when its schedule was made; the next swap's server time is published as
 --       -- DjHandoverAt, and the upcoming DJ carries DjNext (markNext). While a guest has the booth the rotation holds
 --       -- (its schedule made again from the primary after the set). Off the event: Hina takes the deck back (but from a
