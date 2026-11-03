@@ -6607,4 +6607,90 @@ Files          Generators: seoul_plan.py, seoul_rows.py, seoul_site.py (and
                SeoulParts, SeoulNames, SeoulRows, SeoulRowsRead, SeoulShow;
                suites in studio/context/tests/ (seoul_core, seoul_plan_check,
                seoul_rows_test, seoul_show).
+
+33.2 STADIUM
+------------
+Workspace.DalbitSeoul.Stadium, round the DJ platform at the root. Archive
+metres (plan studs = m / 0.3) and degrees (CCW from archive east) here.
+Built          9,344 parts (6,040 structural and locked), 61 models, 25
+               SurfaceLights, 31 signs, as built in TestPlace7 and TestPlace5.
+               The lit lines are Glow strips; real lights only in the
+               concourse's coves and the lobby.
+Floor          Floor01..06 (60-degree sectors): the slab, top 0 and underside
+               -0.5, from the stage pit's edge (r 8.25) to the drum (r 75.0).
+               The audience floor (answer 58) is BlackStone to r 66.6 in
+               concentric rings with radial joints and a pale Stone band
+               every 7.0; then a Grate channel, the concourse's Stone with a
+               Brass line every 15 degrees, the arrival runner (BlackStone in
+               Brass). Each stair well head: a brass nosing, a glass guard on
+               all but its step-off side, a 계단 STAIRS sign.
+Drum           Drum01..06 (answers 15, 57): the glazing line at r 74.6, a bay
+               every 3 degrees, 0 to 8.0; 480 pale Stainless fins (four a
+               bay, r 74.81 to 75.6) from the lit foot band (a Glow strip
+               behind a stone lip, washing the fins) to the cornice at 20.1
+               (67 studs), a Stainless ring with a Glow line, full round. The
+               arch (answer 55), a lit band, springs at 6.2 at GalleryC's and
+               GalleryB's glazing edges and crowns at 13.5 over the arrival.
+Concourse      Concourse01..06 (answer 18): the roof, 8.0 clear to its top at
+               9.0, from the inner fascia (r 67.0) to the glazing: a Charcoal
+               soffit with a recessed Glow cove and a Kit.Light.Soffit every
+               fifth bay (24); the fascia clear of trim from 8.0 to 9.0 (s3's
+               washes); the 8 surviving perimeter columns in board-formed
+               Concrete. InnerWall01..06 (answer 56): the glazed inner wall
+               just outside r 67.0, slab to soffit, cut on every entrance's
+               path and round every stair well head, each cut framed by Fin
+               posts. Answer 80: at each concourse well (60, 180, 300) it
+               opens over the well head's arc plus a 12-stud lane at each
+               end (from the head's guard to the wall), so the head stands
+               across the wall's line with open floor on both sides; the
+               arrival's cut is its path widened to its well's head plus a
+               12-stud lane each side.
+Entrances      Four grand entrances (answers 14, 55), 14.7 (49 studs) clear,
+               glazed sliding pairs parked open: GalleryA (90), GalleryB (330)
+               and GalleryC (210), the tower galleries' ends on the archive's
+               bronze portal jambs, open to 5.6 (s4 builds each gallery);
+               Arrival (270), the double-height portal under the arch with a
+               canopy signed 한마당 CONVERGENCE toward the boulevard and the
+               lit lobby (a Kit.Light.LobbyCeiling, totems 무대 STAGE and
+               출구 EXITS).
+Exits          Exit01..12 (answer 64) at 15 + 30(n - 1) degrees: one clear
+               5 m (16.67-stud) opening each, no middle column, glazed sliding
+               pairs parked open (always walkable), the door head 3.6, a dark
+               panel signed 출구 EXIT n on both faces; attribute RouteId.
+DJ platform    Stage (r 12.0): a faceted BlackStone base, the PolishedBlack
+               deck (2.2 to 2.5) and the parapet with a Brass cap line. Two
+               deck openings inside r 7.0 (s5's lift head and spiral stair),
+               trimmed in brass; a glass guard round the stair's on every side
+               but the step-off. Reveal01..10: the lighting reveal, a recessed
+               Glow strip in the parapet's face, six facets a station.
+               Counter01..10, 36 degrees apart from 90: Fin bronze edged in
+               Brass, a Glow task strip (parts TaskLightNN), a console with
+               LED white screens. Both carry Station; counters FacingYaw.
+Sources        studio/context/seoul_stadium.py (the facade) over
+               seoul_stadium_floor, _drum (+ _drum_checks), _entrances and
+               _stage, with _dims (shared values), _geom, _parts and _checks;
+               generated into SeoulPlan.Stadium (SeoulPlanStadium and its
+               pages, never hand-edited); built by SeoulStadium.luau through
+               SeoulRows.build; names in SeoulNames.Stadium.
+Interfaces     Stadium.interfaces (plan studs): washR, washZ0, washZ1 (s3's
+               washes), drumTop, finR, glazingR, slabBottom, deckTop,
+               deckBottom, deckOpeningR. Stadium.entrances: GalleryA, B, C,
+               Arrival, Exit01..12. Stadium.omitted: column .017 and fascia
+               .059 to .062 (the arrival portal), the 12 exit-axis columns.
+               Openings cut from peers: s3's seoul_production.riser_boxes
+               (required: without it the section stops with an error), and
+               s5's seoul_below.stadium_heads, used when present on the
+               branch, else provisional values printing PROVISIONAL lines.
+Checks         seoul_plan.py prints: every s2 archive id built or omitted, the
+               part budgets, no coplanar overlap, no interpenetration, the
+               lanes round the well heads, the deck's openings inside r 7.0,
+               and a walkability line per stair or lift head (the concourse
+               wells, the arrival well, the deck's lift and spiral stair; one
+               head where the two touch) with its least clearance: nothing
+               standing from the floor to the door height (10 studs) within
+               12 studs of a well head's guard (6, the aisle, on the deck),
+               the step-off side clear 12 studs out, and the ring round it
+               clear of every part and other opening.
+               Tests: studio/context/tests/seoul_stadium*_test.py and
+               tests/seoul_stadium.luau (a mock build).
 ]==]
