@@ -970,7 +970,7 @@ def straight_head(L, st, slab_under):
             if slab_under - (f["z0"] + (k + 1) * riser) < DOOR_H:
                 pts.append(add(f["a"], d, k * STAIR_TREAD))
         if pts:
-            pts.append(at(f["b"], heading(f["a"], f["b"]), STAIR_TREAD, 0) if f is st["flights"][-1] else f["b"])
+            pts.append(f["b"])           # the last riser line: past it the concourse floor
     first, last = pts[0], pts[-1]
     yaw = heading(first, last)
     first = at(first, yaw, -GUARD_T, 0)
@@ -1024,6 +1024,7 @@ def concourse_stairs(L):
         L.floors.append((f"{name} foot", rect_poly(at(foot, down, -width / 2, 0), down, width, width), "L1",
                          "primary"))
         st["arc"] = [a["name"] for a in arc]
+        st["angle"] = ang
 
 
 # ---- the podium stairs, service lifts, show control and the north-east service entrance ----------------------------
@@ -1581,6 +1582,95 @@ def lowest(L):
     return min(zs)
 
 
+def rect_union_outline(rects):
+    """The outline of a union of axis-aligned rects (x0, y0, x1, y1) as one counter-clockwise vertex loop (the
+    union is one simply connected piece), collinear vertices dropped."""
+    def coords(vals):
+        out = []
+        for v in sorted(vals):
+            if not out or v - out[-1] > 1e-6:      # the same line met by two rects within rounding
+                out.append(v)
+        return out
+
+    xs = coords(v for r in rects for v in (r[0], r[2]))
+    ys = coords(v for r in rects for v in (r[1], r[3]))
+
+    def filled(i, j):
+        if not (0 <= i < len(xs) - 1 and 0 <= j < len(ys) - 1):
+            return False
+        cx, cy = (xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2
+        return any(r[0] <= cx <= r[2] and r[1] <= cy <= r[3] for r in rects)
+
+    nxt = {}
+    for i in range(len(xs) - 1):
+        for j in range(len(ys) - 1):
+            if not filled(i, j):
+                continue
+            # boundary edges with the filled cell on their left (counter-clockwise)
+            if not filled(i, j - 1):
+                nxt[(i, j)] = (i + 1, j)
+            if not filled(i + 1, j):
+                nxt[(i + 1, j)] = (i + 1, j + 1)
+            if not filled(i, j + 1):
+                nxt[(i + 1, j + 1)] = (i, j + 1)
+            if not filled(i - 1, j):
+                nxt[(i, j + 1)] = (i, j)
+    start = min(nxt)
+    loop, k = [start], nxt[start]
+    while k != start:
+        loop.append(k)
+        k = nxt[k]
+    pts = [(xs[i], ys[j]) for i, j in loop]
+    out = []
+    for n, q in enumerate(pts):
+        a, b = pts[n - 1], pts[(n + 1) % len(pts)]
+        if abs((q[0] - a[0]) * (b[1] - q[1]) - (q[1] - a[1]) * (b[0] - q[0])) > 1e-9:
+            out.append(q)
+    return out
+
+
+def ccw(points):
+    n = len(points)
+    area = sum(points[i][0] * points[(i + 1) % n][1] - points[(i + 1) % n][0] * points[i][1] for i in range(n))
+    return points if area > 0 else points[::-1]
+
+
+def step_off(E, f):
+    """Where people step onto a flight from the floor above: the middle of its last riser line, facing down it."""
+    x, y = E.p(f["b"])
+    return dict(x=x, y=y, yaw=E.y(heading(f["b"], f["a"])))
+
+
+def stadium_heads(ctx):
+    """s2's slab cuts, the one source of the Heads s2 owns (it reads no section table): each straight stair's cut
+    over its treads lacking DOOR_H under the slab plus the guard line, the spiral's opening over its pieces lacking
+    DOOR_H under the deck, the stage lift's footprint at the deck. Plan studs, counter-clockwise vertices."""
+    L = layout(ctx)
+    E = Exporter(ctx)
+    O = L.O
+    out = dict(concourse=[])
+    for st in L.stairs:
+        if "angle" in st or st["name"].startswith("Arrival"):
+            rec = dict(poly=ccw(E.poly(straight_head(L, st, O["slab_under"]))), step_off=step_off(E, st["flights"][-1]))
+            if "angle" in st:
+                rec["name"] = f"Concourse{round(st['angle']) % 360:03d}"
+                out["concourse"].append(rec)
+            else:
+                rec["name"] = f"Arrival{round(L.gallery['D']['axis']) % 360:03d}"
+                out["arrival"] = rec
+    out["concourse"].sort(key=lambda r: r["name"])
+    rects = []
+    for p in L.spiral["pieces"]:
+        if O["deck_under"] - p[4] < DOOR_H and p[4] < O["deck_top"] - 1e-6:
+            xs, ys = [q[0] for q in p[2]], [q[1] for q in p[2]]
+            rects.append((min(xs), min(ys), max(xs), max(ys)))
+    last = [p[5] for p in L.spiral["pieces"] if p[0] == "flight"][-1]
+    out["deck_spiral"] = dict(name="DeckSpiral", poly=ccw(E.poly(rect_union_outline(rects))), step_off=step_off(E, last))
+    lift, core = O["lift"], L.spiral["core"]
+    out["deck_lift"] = dict(name="DeckLift", poly=ccw(E.poly(rect_poly(lift["c"], 0, *core))))
+    return out
+
+
 def plate_openings(ctx):
     """Everything of mine piercing the district plate outside s1's cut under the stadium: each head (with my walls
     round it) that isn't wholly inside S1_PLATE_CUT, as a plan rect {x0, y0, x1, y1, name}. Reads no section table, so
@@ -1603,9 +1693,14 @@ def section(ctx):
     rooms = {r["name"]: room_record(E, L, r) for r in L.rooms}
     vest = {rz["vestibule"]["name"] for rz in L.risers}
     hall = L.dock["hall"]["name"] if L.dock is not None else None
-    heads = []
+    sh = stadium_heads(ctx)
+    heads = [dict(name=h["name"], owner="s2", points=h["poly"], z=L.O["concourse_top"])
+             for h in sh["concourse"] + [sh["arrival"]]]
+    heads += [dict(name=sh[k]["name"], owner="s2", points=sh[k]["poly"], z=L.O["deck_top"])
+              for k in ("deck_spiral", "deck_lift")]
     for h in L.heads:
-        heads.append(dict(name=h["name"], owner=h["owner"], points=E.poly(h["poly"]), z=h["z"]))
+        if h["owner"] != "s2":
+            heads.append(dict(name=h["name"], owner=h["owner"], points=E.poly(h["poly"]), z=h["z"]))
     plate = plate_openings(ctx)
     f = L.O["perim"]
     table = dict(
