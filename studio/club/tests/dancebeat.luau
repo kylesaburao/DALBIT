@@ -217,6 +217,57 @@ test("grids: off, no key or no Track give nil (no Track warned once); on, each t
 	truthy(grid(key) == nil, "off: nil")
 end)
 
+test("grid: the deps' lookup, nil without one", function()
+	local only: DanceTempo.Grid = { bpm = NOMINAL, at = changing }
+	useTempo()
+	truthy(DanceTempo.grid("Any") == nil, "no lookup: nil")
+	DanceTempo.use({
+		beats = DanceBeats,
+		cues = { parse = ClubCues.parse },
+		transport = Transport,
+		music = SoundNames.Attr,
+		fold = CL.TempoFold,
+		hard = {},
+		cycles = CL.HardCycle,
+		maxRate = CL.MaxRate,
+		bar = CL.BarBeats,
+		steps = CL.SliderSteps,
+		double = CL.DoubleStep,
+		gain = CL.LockGain,
+		clamp = CL.LockClamp,
+		tolerance = CL.LockTolerance,
+		bounce = { depth = CL.BounceDepth, attack = CL.BounceAttack, decay = CL.BounceDecay, skip = CL.BounceSkip },
+		now = function()
+			return 0
+		end,
+		grid = function(key: string?): DanceTempo.Grid?
+			return if key == "One" then only else nil
+		end,
+	})
+	truthy(DanceTempo.grid("One") == only, "the lookup's grid")
+	truthy(DanceTempo.grid("Other") == nil, "another key: nil")
+	useTempo()
+end)
+
+test("grids: a key with no Track is warned once and not asked again", function()
+	local asked, warned = 0, 0
+	local source: ClubBeat.Source = {
+		track = function(_self: ClubBeat.Source, _key: string?): (ClubBeat.Track?, string?)
+			asked += 1
+			return nil, ClubBeat.Reason.NoData
+		end,
+	}
+	local grid = DanceTempo.grids(source, function()
+		return true
+	end, function(_reason: string, _detail: string?)
+		warned += 1
+	end)
+	for _ = 1, 3 do
+		truthy(grid("Missing") == nil, "nil")
+	end
+	truthy(asked == 1 and warned == 1, "asked and warned once")
+end)
+
 -- ---------------------------------------------------------------- DanceCrowd's grid path
 local KEY = Kit.Sound.Party[CL.SoundZone][1]
 local MOVE = CL.Moves.Hard[1]
