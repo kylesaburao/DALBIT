@@ -23,6 +23,7 @@ local HoldFamily = require("./HoldFamily")
 local DriftingArcsFamily = require("./DriftingArcsFamily")
 local TidalFamily = require("./TidalFamily")
 local PendulumFamily = require("./PendulumFamily")
+local MechanicalMarchFamily = require("./MechanicalMarchFamily")
 local ConvergingSpiralFamily = require("./ConvergingSpiralFamily")
 local BreathingCrownFamily = require("./BreathingCrownFamily")
 local RadialCrownFamily = require("./RadialCrownFamily")
@@ -46,7 +47,7 @@ local function registry(): { [string]: PatternFamily }
 	families[PATTERN.DriftingArcs] = DriftingArcsFamily
 	families[PATTERN.Tidal] = TidalFamily
 	families[PATTERN.Pendulum] = PendulumFamily
-	-- REGISTER mechanical_march: families[PATTERN.MechanicalMarch] = MechanicalMarchFamily
+	families[PATTERN.MechanicalMarch] = MechanicalMarchFamily
 	families[PATTERN.ConvergingSpiral] = ConvergingSpiralFamily
 	families[PATTERN.BreathingCrown] = BreathingCrownFamily
 	families[PATTERN.RadialCrown] = RadialCrownFamily
