@@ -55,6 +55,10 @@ never run code from inside it.
      frame. The user chose this knowing it would only look roughly like today.
    - If ClubRig's bus hook must change to take a continuous aim, that ClubRig change is in scope. It goes through a
      released MOONLIGHT build turn (b1 reports before it).
+8. **Band logging: one track at a time, with retries** (the user, 2026-11-02): "The music samplers are likely
+   overloading studio and causing dropped data transmission. Ensure retry and no overload testing is used."
+   Background: the first run sampled all ten tracks at once, and about 40 posts failed. The logger now samples one
+   track at a time, keeps its retries, and re-logs any track with gaps on its own.
 
 ## Decided by the director (binding)
 
