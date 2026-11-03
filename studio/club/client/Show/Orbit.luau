@@ -4,9 +4,14 @@
 --   - the target is Patterns.orbit round the zone's floor center (c.x, c.y - h.y, c.z), radii h.x and h.z times
 --     radiusShare times the radius factor f, at phase direction * (beat - b0) / periodBeats + Fixture.phase, where
 --     direction (+1 or -1) is the cue's keyed variation (KeyedRandom over the cue's variationKey), fixed per cue;
---   - f = motionScale * min(1, headroom): the comfort motion scale shrinks the circle (Comfort.motionScale, never
---     above 1), and headroom is the rate check: PathRate over ORBIT_SAMPLES points of the full circle at the beat
---     map's shortest beat, so a circle the caps can't follow is shrunk with reason Downgraded (I12), never asked for;
+--   - f = min(motionScale, allowed): the comfort motion scale shrinks the circle (Comfort.motionScale, never above 1),
+--     and allowed is the rate check. At prepare the circle is measured at LEVELS radius factors k / LEVELS, each over
+--     SAMPLES points with the path's analytic velocity at the beat map's shortest beat (PathRate.instantRates;
+--     samples inside PathRate.SINGULAR_COSINE's cone round the pan axis and unreachable samples are skipped, those
+--     passes left to the renderer's caps), keeping the worst share of the caps per level, nondecreasing
+--     (PathRate.levelShares). Per frame allowed is PathRate.allowedScale at speed motionScale: the largest factor
+--     whose share is at most the speed. Reason Downgraded means exactly that allowed is below motionScale, so a
+--     circle the caps can't follow is shrunk explicitly (I12), never asked for;
 --   - speed is motionScale, the share of the caps the renderer may use;
 --   - pan and tilt are Aim.aimAt's pose nearest the fixture's rest: Unreachable gives nil with the reason, never a
 --     clamped pose (I12);
@@ -14,10 +19,12 @@
 --   - the cue's entry is followed at the renderer's caps (the scene plans no entry move).
 --
 -- API:
---   Orbit.SAMPLES                                               the rate check's points round the circle
+--   Orbit.SAMPLES, Orbit.LEVELS                                 the rate check's points round the circle, its radius levels
 --   Orbit.valid(params, zones) -> boolean
 --   Orbit.prepare(fixture, rest, params, zone, shortestBeat) -> OrbitFixture
 --   Orbit.direction(variationKey) -> number                     +1 or -1
+--   Orbit.radiusFactor(prepared, motionScale) -> (number, boolean)
+--       f and whether it is lowered below motionScale by the rate check (allocates nothing)
 --   Orbit.aim(prepared, params, startBeat, direction, beat, motionScale) -> (pan?, tilt?, speed, reason?)
 --   Orbit.light(params, startBeat, beat) -> number
 -- aim allocates Patterns.orbit's records and what Aim.aimAt returns; light allocates nothing. Pure: no Roblox API, no
@@ -38,13 +45,15 @@ type RestPose = ShowTypes.RestPose
 type Reason = ShowTypes.Reason
 type Vec3 = ShowTypes.Vec3
 
+-- one fixture's orbit constants: its circle at full radius and its worst share of the caps per radius level
+-- (shares[k + 1] at factor k / LEVELS, shares[1] = 0 for a still target; empty without limits)
 export type OrbitFixture = {
 	fixture: Fixture,
 	rest: RestPose,
 	center: Vec3,
 	radiusX: number,
 	radiusZ: number,
-	headroom: number,
+	shares: { number },
 }
 
 local REASON = ShowNames.Reason
@@ -57,7 +66,8 @@ local DIRECTION_SPLIT = 0.5
 
 local Orbit = {}
 
-Orbit.SAMPLES = 48
+Orbit.SAMPLES = 192
+Orbit.LEVELS = 64
 
 local function positive(x: number): boolean
 	return Vec.finite(x) and x > 0
@@ -74,23 +84,25 @@ function Orbit.valid(params: OrbitParams, zones: { [string]: Zone }): boolean
 		and params.peak <= SHARE_MAX
 end
 
-local function headroomOf(prepared: OrbitFixture, periodSeconds: number): number
+-- the worst share of the caps round the circle at radius factor f, the circle taking periodSeconds
+local function shareAt(prepared: OrbitFixture, periodSeconds: number, f: number): number
 	local limits = prepared.fixture.limits
 	if limits == nil then
-		return math.huge
+		return 0
 	end
-	local panMax, tiltMax = 0, 0
+	local worst = 0
 	local w = TAU / periodSeconds
+	local rx, rz = prepared.radiusX * f, prepared.radiusZ * f
 	for i = 0, Orbit.SAMPLES - 1 do
 		local a = TAU * i / Orbit.SAMPLES
-		local point = Patterns.orbit(prepared.center, prepared.radiusX, prepared.radiusZ, i / Orbit.SAMPLES, 0)
-		local velocity = Vec.new(-prepared.radiusX * w * math.sin(a), 0, prepared.radiusZ * w * math.cos(a))
-		local pan, tilt = PathRate.rates(prepared.fixture, prepared.rest, point, velocity)
-		if pan ~= nil and tilt ~= nil then
-			panMax, tiltMax = math.max(panMax, pan), math.max(tiltMax, tilt)
+		local point = Patterns.orbit(prepared.center, rx, rz, i / Orbit.SAMPLES, 0)
+		local velocity = Vec.new(-rx * w * math.sin(a), 0, rz * w * math.cos(a))
+		local pan, tilt, cosTilt = PathRate.instantRates(prepared.fixture, point, velocity)
+		if pan ~= nil and tilt ~= nil and cosTilt >= PathRate.SINGULAR_COSINE then
+			worst = math.max(worst, PathRate.ratio(limits, pan, tilt))
 		end
 	end
-	return PathRate.headroom(limits, panMax, tiltMax)
+	return worst
 end
 
 function Orbit.prepare(
@@ -107,14 +119,24 @@ function Orbit.prepare(
 		center = Vec.new(c.x, c.y - h.y, c.z),
 		radiusX = h.x * params.radiusShare,
 		radiusZ = h.z * params.radiusShare,
-		headroom = math.huge,
+		shares = table.freeze({}),
 	}
-	prepared.headroom = headroomOf(prepared, params.periodBeats * shortestBeat)
+	if fixture.limits ~= nil then
+		local period = params.periodBeats * shortestBeat
+		prepared.shares = PathRate.levelShares(Orbit.LEVELS, function(f: number): number
+			return shareAt(prepared, period, f)
+		end)
+	end
 	return table.freeze(prepared)
 end
 
 function Orbit.direction(variationKey: string): number
 	return if KeyedRandom.unit({ variationKey }) < DIRECTION_SPLIT then 1 else -1
+end
+
+function Orbit.radiusFactor(prepared: OrbitFixture, motionScale: number): (number, boolean)
+	local f = math.min(motionScale, PathRate.allowedScale(prepared.shares, motionScale, motionScale))
+	return f, f < motionScale
 end
 
 function Orbit.aim(
@@ -125,9 +147,8 @@ function Orbit.aim(
 	beat: number,
 	motionScale: number
 ): (number?, number?, number, Reason?)
-	local room = math.min(SHARE_MAX, prepared.headroom)
-	local reason: Reason? = if room < SHARE_MAX then REASON.Downgraded else nil
-	local f = motionScale * room
+	local f, lowered = Orbit.radiusFactor(prepared, motionScale)
+	local reason: Reason? = if lowered then REASON.Downgraded else nil
 	local phase = direction * (beat - startBeat) / params.periodBeats + prepared.fixture.phase
 	local target = Patterns.orbit(prepared.center, prepared.radiusX * f, prepared.radiusZ * f, phase, 0)
 	local pose = Aim.aimAt(prepared.fixture, target, prepared.rest)

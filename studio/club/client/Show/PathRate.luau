@@ -28,7 +28,14 @@
 --   PathRate.headroom(limits, panRate, tiltRate) -> number
 --       min(panVelocity / panRate, tiltVelocity / tiltRate), math.huge for a still path: a path scaled by s turns
 --       about s times as fast, so a scale up to headroom * speed share fits the caps the renderer may use (the linear
---       approximation is exact for small paths and documented, not a guarantee near the foot point)
+--       approximation is exact for small paths and documented, not a guarantee near the foot point, where a smaller
+--       path can turn faster; the scenes measure per level instead, below)
+--   PathRate.levelShares(levels, shareAt) -> { number }
+--       a path's worst share of the caps per size level, measured: shares[1] = 0 (a still target) and shares[k + 1] =
+--       the max of shares[k] and shareAt(k / levels), so the table is nondecreasing in the size (a smaller path's
+--       targets lie inside a larger one's and its velocities are smaller, so its true worst share is no larger); frozen
+--   PathRate.allowedScale(shares, wanted, speed) -> number
+--       the largest size up to wanted whose share (linear between levels) is at most speed; wanted for an empty table
 -- exactRates and rates allocate what Aim.aimAt returns. Pure: no Roblox API, no Kit; requires ShowTypes, Aim and Vec.
 -- ModuleScript at ReplicatedStorage.DalbitClub.Show.PathRate. Mirror of studio/club/client/Show/PathRate.luau.
 local ShowTypes = require("./ShowTypes")
@@ -118,6 +125,30 @@ function PathRate.headroom(limits: Limits, panRate: number, tiltRate: number): n
 		room = math.min(room, limits.tiltVelocity / tiltRate)
 	end
 	return room
+end
+
+function PathRate.levelShares(levels: number, shareAt: (scale: number) -> number): { number }
+	local shares: { number } = { 0 }
+	for k = 1, levels do
+		shares[k + 1] = math.max(shares[k], shareAt(k / levels))
+	end
+	return table.freeze(shares)
+end
+
+function PathRate.allowedScale(shares: { number }, wanted: number, speed: number): number
+	local levels = #shares - 1
+	if levels < 1 then
+		return wanted
+	end
+	for k = levels, 1, -1 do
+		local lo, hi = shares[k], shares[k + 1]
+		local s0 = (k - 1) / levels
+		if s0 < wanted and lo <= speed then
+			local top = if hi > lo then s0 + (math.min(speed, hi) - lo) / (hi - lo) / levels else k / levels
+			return math.min(wanted, top)
+		end
+	end
+	return 0
 end
 
 return table.freeze(PathRate)
