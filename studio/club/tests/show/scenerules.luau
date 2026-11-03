@@ -1,9 +1,11 @@
 --!strict
 -- Offline tests for the show core's scene rule (studio/club/client/Show/SceneRules.luau, through ScenePlan.compile):
--- on synthetic tracks each clause (breaks, builds, drops by set, IGNITION on the first phrase of each drop run only,
--- SUPERNOVA on the peak with its tie and no-drop rules, AFTERGLOW after it unless that is the last phrase, FINALE last,
--- otherwise BASELINE or HYPNOSIS), no scene back to back, the empty-set and unplayable fallbacks with their notes, a
--- missing set read as the club set with a note, IGNITION's cue ids, determinism and BASELINE alone; then every ECLIPSE
+-- on synthetic tracks each clause (TrackCues' breaks and their hold to the next drop, builds, drops by set and mapped
+-- onto the set's fit range, a short trailing phrase joining FINALE's, IGNITION on the first phrase of each drop run
+-- only, SUPERNOVA on the peak with its tie and no-drop rules, AFTERGLOW after it unless that is the last phrase,
+-- FINALE last, otherwise BASELINE or HYPNOSIS), no scene back to back, the empty-set and unplayable fallbacks with
+-- their notes, a missing set read as the club set with a note, IGNITION's cue ids, determinism and BASELINE alone; then
+-- every ECLIPSE
 -- track of Show/TrackData with its set (Kit.Sound.Party.Eclipse the hard set, Kit.Sound.Playlists.Eclipse the club set)
 -- follows the rule, printed as one TRACK line per track with its scene sequence. The fits are the tests' own, the
 -- scene catalogue's feature centres (archive examples/presets.json), as Kit has none yet. Run from the repo root:
@@ -128,9 +130,10 @@ local function ignitionSpec(): ShowTypes.SceneSpec
 end
 
 -- a synthetic track: one section and one phrase per label, each at its energy; lead beats before the first phrase
-local function analysis(labels: { SectionLabel }, energies: { number }, lead: number): TrackAnalysis
+local function analysis(labels: { SectionLabel }, energies: { number }, lead: number, tail: number?): TrackAnalysis
 	local beat = 60 / BPM
-	local count = lead + #labels * PHRASE
+	local extra = if tail ~= nil then tail else 0
+	local count = lead + #labels * PHRASE + extra
 	local beats, phrases, downbeats, sections = {}, {}, {}, {} :: { Section }
 	for i = 0, count do
 		table.insert(beats, i * beat)
@@ -148,6 +151,11 @@ local function analysis(labels: { SectionLabel }, energies: { number }, lead: nu
 			sections,
 			{ startBeat = start, endBeat = start + PHRASE, label = label, energy = energies[k], confidence = 1 }
 		)
+	end
+	if extra > 0 then
+		local start = lead + #labels * PHRASE
+		table.insert(phrases, start)
+		table.insert(sections, { startBeat = start, endBeat = count, label = LABEL.Outro, energy = 0, confidence = 1 })
 	end
 	local a = Rig.analysis(BPM)
 	a.duration, a.beats, a.downbeats, a.phrases, a.sections = count * beat, beats, downbeats, phrases, sections
@@ -175,16 +183,12 @@ local function spansOf(c: ShowConfig): ({ { number } }, { number })
 	assert(mapped.ok, "beat map")
 	local map = mapped.value
 	local energy = Energy.build(c.analysis, map)
-	local last = map.firstBeat + #map.times - 1
-	local spans, energies = {}, {}
-	for k, start in c.analysis.phrases do
-		local finish = math.min(if k < #c.analysis.phrases then c.analysis.phrases[k + 1] else last, last)
-		local from = math.max(start, map.firstBeat)
-		if finish > from then
-			table.insert(spans, { from, finish })
-			local t0, t1 = BeatMap.timeAt(map, from), BeatMap.timeAt(map, finish)
-			table.insert(energies, if t0 ~= nil and t1 ~= nil then Energy.mean(energy, t0, t1) else 0)
-		end
+	local spans = ScenePlan.phraseSpans(c.analysis.phrases, map.firstBeat, map.firstBeat + #map.times - 1)
+	assert(spans ~= nil, "spans")
+	local energies = {}
+	for _, span in spans do
+		local t0, t1 = BeatMap.timeAt(map, span[1]), BeatMap.timeAt(map, span[2])
+		table.insert(energies, if t0 ~= nil and t1 ~= nil then Energy.mean(energy, t0, t1) else 0)
 	end
 	return spans, energies
 end
@@ -239,11 +243,9 @@ local function follows(c: ShowConfig, score: ShowScore, set: SetKind)
 		check(b.endBeat > b.startBeat, "cue " .. i .. " empty")
 		check(a.sceneId ~= b.sceneId or noteOn(score, b.id), "cue " .. i .. " repeats " .. b.sceneId)
 	end
-	local isDrop: { boolean }, labels: { [number]: SectionLabel? } = {}, {}
-	for k, span in spans do
-		labels[k] = SceneRules.labelAt(c.analysis.sections, span[1])
-		isDrop[k] = labels[k] == D
-	end
+	local mapped = BeatMap.fromAnalysis(c.analysis)
+	assert(mapped.ok, "beat map")
+	local labelled, isDrop = SceneRules.labelSets(c.analysis, spans, mapped.value, set)
 	local anyDrop, peak = false, nil :: number?
 	for k = 1, n - 1 do
 		anyDrop = anyDrop or isDrop[k]
@@ -278,14 +280,8 @@ local function follows(c: ShowConfig, score: ShowScore, set: SetKind)
 			want = { SCENE.Supernova }
 		elseif peak ~= nil and k == peak + 1 then
 			want = { SCENE.Afterglow }
-		elseif labels[k] == K then
-			want = SceneRules.BREAKS
-		elseif labels[k] == B then
-			want = SceneRules.BUILDS
-		elseif labels[k] == D then
-			want = SceneRules.DROPS[set]
 		else
-			want = SceneRules.OTHERS
+			want = labelled[k]
 		end
 		check(
 			inSet(scene, want) or (scene == SCENE.Baseline and noteOn(score, id)),
@@ -303,21 +299,24 @@ local function line(score: ShowScore): string
 	return (string.gsub(table.concat(parts), "%+ ", "+"))
 end
 
-test("each label plays its set: breaks, builds, hard and club drops, otherwise BASELINE or HYPNOSIS", function()
-	local labels = { M, K, B, D, D, D, K, M }
-	local energies = { 0.5, 0.1, 0.6, 0.9, 0.8, 0.8, 0.1, 0.4 }
+test("each section plays its set: TrackCues' breaks and their hold, builds, drops by set, otherwise", function()
+	local labels = { M, K, B, D, D, D, K, M, D, B, M }
+	local energies = { 0.5, 0.1, 0.6, 0.9, 0.8, 0.8, 0.1, 0.3, 0.8, 0.6, 0.4 }
 	for _, set: SetKind in SETS do
 		local c = config(analysis(labels, energies, 0), set)
 		local score = compile(c)
 		follows(c, score, set)
 		local scenes = scenesOf(score, #labels)
-		check(inSet(scenes[2], SceneRules.BREAKS) and inSet(scenes[7], SceneRules.BREAKS), "breaks")
+		check(inSet(scenes[2], SceneRules.OTHERS), "a breakdown before any drop is no break")
+		check(inSet(scenes[7], SceneRules.BREAKS), "the first section after a drop run breaks")
+		check(inSet(scenes[8], SceneRules.BREAKS) and scenes[8] ~= scenes[7], "the break holds to the next drop")
+		eq(scenes[10], SCENE.Convergence, "a build after a drop run is a build")
 		eq(scenes[3], SCENE.Convergence, "build")
 		eq(scenes[4], SCENE.Supernova, "the peak drop")
 		eq(scenes[5], SCENE.Afterglow, "after the peak")
 		check(inSet(scenes[6], SceneRules.DROPS[set]), set .. " drop")
 		check(inSet(scenes[1], SceneRules.OTHERS), "otherwise")
-		eq(scenes[8], SCENE.Finale, "the last phrase")
+		eq(scenes[11], SCENE.Finale, "the last phrase")
 		eq(score.notes ~= nil and #score.notes, 0, "no notes")
 	end
 end)
@@ -380,17 +379,17 @@ end)
 
 test("an empty set falls back to BASELINE with a note; unplayable forced scenes give way to the label set", function()
 	local scenes = { SCENE.Baseline, SCENE.Hypnosis, SCENE.Hammer, SCENE.Machine }
-	local c = config(analysis({ M, K, D, D, M }, { 0.4, 0.1, 1, 0.8, 0.4 }, 0), SET.Hard, scenes)
+	local c = config(analysis({ M, D, D, K, M }, { 0.4, 1, 0.8, 0.1, 0.4 }, 0), SET.Hard, scenes)
 	local score = compile(c)
 	local got = scenesOf(score, 5)
-	eq(got[2], SCENE.Baseline, "no break scene plays: BASELINE")
-	check(noteOn(score, KeyedRandom.fromInt(2)), "the break's note")
-	check(inSet(got[3], SceneRules.DROPS[SET.Hard]), "SUPERNOVA unplayable: the drop set")
-	check(noteOn(score, KeyedRandom.fromInt(3)), "the peak's note (and IGNITION's)")
-	check(inSet(got[4], SceneRules.DROPS[SET.Hard]) and got[4] ~= got[3], "no AFTERGLOW without SUPERNOVA")
+	check(inSet(got[2], SceneRules.DROPS[SET.Hard]), "SUPERNOVA unplayable: the drop set")
+	check(noteOn(score, KeyedRandom.fromInt(2)), "the peak's note (and IGNITION's)")
+	check(inSet(got[3], SceneRules.DROPS[SET.Hard]) and got[3] ~= got[2], "no AFTERGLOW without SUPERNOVA")
+	eq(got[4], SCENE.Baseline, "no break scene plays: BASELINE")
+	check(noteOn(score, KeyedRandom.fromInt(4)), "the break's note")
 	check(inSet(got[5], SceneRules.OTHERS), "FINALE unplayable: the label set")
 	check(noteOn(score, KeyedRandom.fromInt(5)), "the last phrase's note")
-	eq(byId(score)[KeyedRandom.fromInt(ScenePlan.ignitionIndex(3))], nil, "no IGNITION cue without IGNITION")
+	eq(byId(score)[KeyedRandom.fromInt(ScenePlan.ignitionIndex(2))], nil, "no IGNITION cue without IGNITION")
 	for _, n in score.notes :: { ShowTypes.ScoreNote } do
 		eq(n.reason, REASON.Downgraded, "note reason")
 	end
@@ -464,6 +463,36 @@ test("BASELINE alone stays all BASELINE with no notes", function()
 		eq(cue.sceneId, SCENE.Baseline, "cue " .. i)
 	end
 	eq(score.notes ~= nil and #score.notes, 0, "no notes")
+end)
+
+test("the drop phrases map onto the set's fit range: the hardest to HAMMER, the softest to MACHINE", function()
+	local c = config(analysis({ M, D, M, D, D, M, M }, { 0.3, 0.6, 0.3, 0.5, 0.55, 0.3, 0.3 }, 0), SET.Hard)
+	local score = compile(c)
+	follows(c, score, SET.Hard)
+	local scenes = scenesOf(score, 7)
+	eq(scenes[2], SCENE.Supernova, "the peak")
+	eq(scenes[3], SCENE.Afterglow, "after it")
+	eq(scenes[4], SCENE.Machine, "the softest drop left takes the range's bottom")
+	eq(scenes[5], SCENE.Hammer, "the hardest drop left takes the range's top")
+	local club = config(analysis({ M, D, M, D, D, M, M }, { 0.3, 0.6, 0.3, 0.5, 0.55, 0.3, 0.3 }, 0), SET.Club)
+	local clubScenes = scenesOf(compile(club), 7)
+	eq(clubScenes[5], SCENE.Bloom, "the club set's top")
+	eq(clubScenes[4], SCENE.Orbit, "the club set's bottom")
+end)
+
+test("a trailing phrase shorter than half a phrase joins the one before, so FINALE takes the tail", function()
+	local short = config(analysis({ M, D, D, M }, { 0.3, 0.9, 0.7, 0.4 }, 0, PHRASE / 2 - 1), SET.Hard)
+	local score = compile(short)
+	follows(short, score, SET.Hard)
+	local last = score.cues[#score.cues]
+	eq(last.sceneId, SCENE.Finale, "FINALE last")
+	eq(last.startBeat, 3 * PHRASE, "on the last full phrase")
+	eq(last.endBeat, 4 * PHRASE + PHRASE / 2 - 1, "through the tail")
+	eq(byId(score)[KeyedRandom.fromInt(5)], nil, "no fragment cue")
+	local half = config(analysis({ M, D, D, M }, { 0.3, 0.9, 0.7, 0.4 }, 0, PHRASE / 2), SET.Hard)
+	local kept = compile(half)
+	follows(half, kept, SET.Hard)
+	eq(kept.cues[#kept.cues].startBeat, 4 * PHRASE, "half a phrase keeps its own cue")
 end)
 
 test("every ECLIPSE track follows the rule with its set", function()
