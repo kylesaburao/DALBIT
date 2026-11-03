@@ -3,11 +3,13 @@
 seoul_towers.py. It runs the Towers section on the plan core's real ctx (seoul_plan.py's archive and Ctx) and hands the
 Luau test, as one data chunk: the whole section table (normalised as SeoulPlan writes it: its encoded rows, Facade,
 ShowLines, ShowVenue and the rest), FacadeCount and the rule's count per family per tower; a small fixture tower with
-a clear band (its Facade table, count, families and clear glass); reference rows of seoul_towers_rows.triangle and
-member; and reference values of seoul_towers.mix. The data chunk goes to a temporary file outside the repo (removed on
-exit), passed to the test through studio/gates/luau_bundle.py after Kit, SeoulParts, SeoulRowsRead, SeoulRows,
-SeoulShow, SeoulTowersFacade and SeoulTowers. Prints the section's own part count (the frame and the rest, counted
-apart from the facade), then the test's PASS and FAIL lines. Run from the repo root:
+a clear band (its Facade table, count, families and clear glass); each lit panel's and person's width, height and
+bottom centre by seoul_towers' panel_span and person_slots (taken in the same run as the section, so the two agree);
+reference rows of seoul_towers_rows.triangle and member; reference values of seoul_towers.mix; and the facade's
+limits as the rule holds them (minLeg, unitEps, bayTie, before the export rounds them). The data chunk goes to a
+temporary file outside the repo (removed on exit), passed to the test through studio/gates/luau_bundle.py after Kit,
+SeoulParts, SeoulRowsRead, SeoulRows, SeoulShow, SeoulTowersFacade and SeoulTowers. Prints the section's own part
+count (the frame and the rest, counted apart from the facade), then the test's PASS and FAIL lines. Run from the repo root:
     python3 studio/context/tests/seoul_towers_build.py
 """
 import math
@@ -59,6 +61,7 @@ MEMBERS = (
     ((3, 4, 5), (9, -2, 30), 0.5, 1.5, (0.6, 0.8, 0)),
     ((10, 10, 0), (14, 13, 2), 2.0, 0.4, (0, 0, 1)),
 )
+LIMIT_KEYS = ("minLeg", "unitEps", "bayTie")   # Facade.detail's limits, which the test checks the export keeps
 MIX_SAMPLES = ((20261029, 0), (20261030, 17), (20261031, 123456), (20261038, 999999))
 
 
@@ -115,6 +118,38 @@ def geometry():
     return dict(triangles=tris, members=members)
 
 
+def _at(line, k, frac):
+    a, b = line[k], line[(k + 1) % len(line)]
+    return a[0] + (b[0] - a[0]) * frac, a[1] + (b[1] - a[1]) * frac
+
+
+def lit_expect(record, bands):
+    """Per lit floor and facet, in build order: the panel (width, bottom centre x, y) and each person (width, height,
+    bottom centre x, y), by seoul_towers' panel_span and person_slots on the lines at zb; flat, LIT_PANEL then
+    LIT_PERSON numbers per part."""
+    depth = TOWERS["depths"]()
+    out = []
+    for j, z in TOWERS["floor_lines"](record):
+        if not TOWERS["is_lit"](record, j, z, bands):
+            continue
+        zb, zt = TOWERS["lit_band"](z)
+        lo = TOWERS["inset"](TOWERS["envelope"](record, zb), depth["panel"])
+        hi = TOWERS["inset"](TOWERS["envelope"](record, zt), depth["panel"])
+        people = TOWERS["inset"](TOWERS["envelope"](record, zb), depth["person"])
+        for k in range(record["sides"]):
+            frac, width = TOWERS["panel_span"](lo, hi, k)
+            out += [width, *_at(lo, k, frac)]
+            for f, w, h in TOWERS["person_slots"](record, j, z, k):
+                out += [w, h, *_at(people, k, f)]
+    return out
+
+
+def limits():
+    """The facade's limits as the rule holds them (facade_detail, before the export's rounding)."""
+    d = TOWERS["facade_detail"]()
+    return {k: d[k] for k in LIMIT_KEYS}
+
+
 def lua(v, ind=0):
     """A value as Luau: floats at full precision (repr), strings as SeoulPlan writes them."""
     if isinstance(v, bool):
@@ -132,9 +167,10 @@ def data():
     objects, constants, _ = PLAN["load_archive"]()
     ctx = PLAN["Ctx"](objects, constants)
     section = TOWERS["section"](ctx)
-    families = {}
+    families, lit = {}, {}
     for record, f in zip(TOWERS["tower_records"](ctx), section["Facade"]["towers"]):
         families[record["key"]] = TOWERS["facade_count"](record, f["clearBands"])[1]
+        lit[record["key"]] = lit_expect(record, f["clearBands"])
     print(f"NOTE the Towers section's own rows (foundations, galleries, frame and the rest, apart from the facade): "
           f"{len(section.get(SR.KEY_PARTS, []))} parts")
     record = fixture_record()
@@ -144,7 +180,7 @@ def data():
                    clearGlass=clear_glass(record, bands))
     mixes = [dict(seed=s, n=n, value=TOWERS["mix"](s, n)) for s, n in MIX_SAMPLES]
     return dict(section=PLAN["normalise"](section), counts=section["FacadeCount"], families=families, fixture=fixture,
-                geometry=geometry(), mixes=mixes)
+                geometry=geometry(), mixes=mixes, lit=lit, limits=limits())
 
 
 def main():

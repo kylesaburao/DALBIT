@@ -1,11 +1,15 @@
 --!strict
 -- Offline test of the Seoul 2100 towers' constructor (brief 42, s4): SeoulTowers and SeoulTowersFacade on seoul_mock
 -- with the real Kit, SeoulRowsRead and SeoulRows, against seoul_towers.py through its driver's data chunk.
+-- - The export: Facade.detail's limits (minLeg, unitEps, bayTie) are above 0 as exported; every check after uses the
+--   rule's own (the driver's, unrounded).
 -- - Geometry: SeoulTowersFacade.Geometry's triangle and member give seoul_towers_rows.py's rows (centre, size,
 --   angles); mix gives seoul_towers.py's values.
 -- - The real section: SeoulTowers.tables on the whole Towers section (its encoded rows, Facade, ShowLines and
---   ShowVenue) built by SeoulRows.build. Per tower the facade parts (the chunk models' parts) equal FacadeCount, and each
---   family (by Meta component) the rule's count; no part is left out; every chunk is within detail.chunkCap; every
+--   ShowVenue) built by SeoulRows.build. Per tower the facade parts (the chunk models' parts) equal FacadeCount, and
+--   each family (by Meta component) the rule's count; each lit panel's width and bottom centre and each person's width,
+--   height and bottom centre equal seoul_towers' panel_span and person_slots (the rule's "Panel ends" and "People");
+--   no part is left out; every chunk is within detail.chunkCap; every
 --   facade part's size is in (0, 2048]; the Lit and Person parts carry exactly the CITY names, a person's bottom
 --   (Position.Y - Size.Y / 2, as CityLights reads it) is within keyStep of a panel's; no part takes a reserved name;
 --   every show line's part has the Fixture tag and its Run, Venue, ShowDomain and ShowSample attributes; the section's
@@ -13,7 +17,8 @@
 -- - The fixture: a small tower with a clear band, on the section's second model: its count and families, and its clear
 --   glass (detail.clearFinish) as the rule counts it.
 -- - Reading and merging: a bad section errors naming SeoulTowers; with no kit.VenueNames the lines warn and build
---   unmarked, their show data still set. SeoulTowers.build itself builds the fixture.
+--   unmarked, their show data still set; a detail without its group errors. SeoulTowers.build itself builds the
+--   fixture.
 -- Run from the repo root:
 --     python3 studio/context/tests/seoul_towers_build.py
 -- (the driver bundles Kit, SeoulParts, SeoulRowsRead, SeoulRows, SeoulShow, SeoulTowersFacade, SeoulTowers and its data
@@ -63,6 +68,11 @@ local kit = Mock.seoulKit(kitSrc)
 kit.VenueNames = VenueNames -- as SeoulBuild.deps injects it
 local section = data.section
 local detail = section[Towers.Names.Facade].detail
+-- the export's limits, then the rule's own (seoul_towers' facade_detail, unrounded) for every check below
+local exported = { minLeg = detail.minLeg, unitEps = detail.unitEps, bayTie = detail.bayTie }
+for k, v in data.limits do
+	detail[k] = v
+end
 local A = SeoulNames.Attr
 local EPS = 1e-6
 local MAX_SIZE = 2048 -- Roblox's largest part size on any axis
@@ -79,6 +89,12 @@ local FAMILY: { [string]: string } = {
 	lit = Comp.Lit,
 	people = Comp.Person,
 }
+
+check(
+	exported.minLeg > 0 and exported.unitEps > 0 and exported.bayTie > 0,
+	`the exported Facade.detail keeps its limits above 0 (minLeg {exported.minLeg}, unitEps {exported.unitEps}, `
+		.. `bayTie {exported.bayTie}; the rule's {data.limits.minLeg}, {data.limits.unitEps}, {data.limits.bayTie})`
+)
 
 -- ---------------------------------------------------------------------------------------------------- geometry
 local function p3(t: { number })
@@ -100,7 +116,7 @@ local function rowClose(g: any, r: any): boolean
 end
 
 for i, t in data.geometry.triangles do
-	local got = Facade.Geometry.triangle(p3(t.a), p3(t.b), p3(t.c), t.t, p3(t.inside))
+	local got = Facade.Geometry.triangle(p3(t.a), p3(t.b), p3(t.c), t.t, p3(t.inside), detail)
 	local ok = got ~= nil and #got == #t.rows
 	if ok then
 		for j, r in t.rows do
@@ -110,7 +126,7 @@ for i, t in data.geometry.triangles do
 	check(ok, `triangle {i}: two wedges as seoul_towers_rows.triangle's`)
 end
 for i, m in data.geometry.members do
-	local got = Facade.Geometry.member(p3(m.p0), p3(m.p1), m.w, m.d, p3(m.up))
+	local got = Facade.Geometry.member(p3(m.p0), p3(m.p1), m.w, m.d, p3(m.up), detail)
 	check(got ~= nil and rowClose(got, m.row), `member {i}: as seoul_towers_rows.member's`)
 end
 for _, s in data.mixes do
@@ -181,6 +197,44 @@ for key, want in data.counts do
 	check(n == want, `{key}: {n} facade parts, FacadeCount {want}`)
 	local ok, text = familiesMatch(byTower[key], data.families[key])
 	check(ok, `{key} families: {text}`)
+end
+
+-- the lit panels' and people's widths, heights and bottom centres against seoul_towers' panel_span and person_slots
+local function bottomOf(g: any): (number, number)
+	local _, y = Facade.Geometry.axes(g.yaw, g.pitch, g.roll)
+	return g.cx - y.x * g.sz / 2, g.cy - y.y * g.sz / 2
+end
+
+local function litMatches(key: string, want: { number }): (number, number)
+	local names: { [number]: string } = {}
+	for _, n in rows.names do
+		names[n.part] = n.name
+	end
+	local at, bad, seen = 1, 0, 0
+	for i, p in rows.parts do
+		local name = names[i]
+		if name ~= nil and rows.metas[p.meta].placement == key then
+			local g = p.geo
+			local bx, by = bottomOf(g)
+			local got: { number } = if name == detail.panelName then { g.sx, bx, by } else { g.sx, g.sz, bx, by }
+			for _, v in got do
+				if want[at] == nil or math.abs(v - want[at]) > EPS then
+					bad += 1
+				end
+				at += 1
+			end
+			seen += 1
+		end
+	end
+	if at - 1 ~= #want then
+		bad += 1
+	end
+	return seen, bad
+end
+
+for key, want in data.lit do
+	local seen, bad = litMatches(key, want)
+	check(bad == 0, `{key}: {seen} lit panels and people placed as seoul_towers' rule ({bad} values differ)`)
 end
 
 -- ---------------------------------------------------------------------------------------------------- the real build
@@ -324,12 +378,12 @@ check(
 	`no kit.VenueNames: one warning, the lines unmarked, their show data set ({withData})`
 )
 check(not pcall(Towers.read, 5), "a section that isn't a table errors")
-local orphan = table.clone(fixture.tower)
-orphan.model = #section.Models + 1
+local noGroup = table.clone(detail)
+noGroup.group = nil
 local bad = table.clone(section)
-bad[Towers.Names.Facade] = { detail = detail, towers = { orphan } }
+bad[Towers.Names.Facade] = { detail = noGroup, towers = { fixture.tower } }
 local ok, err = pcall(Towers.read, bad)
-check(not ok and string.find(tostring(err), "SeoulTowers", 1, true) ~= nil, "a tower's model without a group errors")
+check(not ok and string.find(tostring(err), "SeoulTowers", 1, true) ~= nil, "a detail without its group errors")
 
 if failures > 0 then
 	error(`{failures} check(s) failed`)
