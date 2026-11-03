@@ -20,12 +20,12 @@ large"). The director doesn't replace builders on its own initiative, except und
 2. Start a new `builder` subagent with the same name, area and test place, pointed at that file and the brief.
 3. Tell the other builders the new builder's id if it changed. The old one is never resumed.
 
-### Trial: overlapped replacement at 400k tokens (the user, 2026-10-31)
+### Trial: overlapped replacement at 500k tokens (the user, 2026-10-31; raised from 400k on 2026-11-02)
 
 The user: "when a builder reaches 400k tokens, it should start to wind down its tasks. In parallel, its replacement
 to begin to ramp up. Once the prior version of the builder is complete, the handoff to the replacement completes."
 While this trial runs, the director starts it on its own, without asking:
-- **Trigger:** a builder's completion notification shows `subagent_tokens` of 400,000 or more. That field is the
+- **Trigger:** a builder's completion notification shows `subagent_tokens` of 500,000 or more (the user, 2026-11-02: "I am raising the build limit to 500k"). That field is the
   only figure the director sees; whether it is the live context or a running total is unverified.
 - **Not near close-out** (the user, 2026-11-01: "Please document a rule to not do the subagent ramp up procedure when
   close to closeout - it's wasteful."): when the session's scope is nearly done (the builder's queue is down to work
