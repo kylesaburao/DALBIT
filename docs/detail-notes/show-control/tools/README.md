@@ -30,10 +30,13 @@ After regenerating, check the fixtures from the repo root:
 
 ## track_analysis.py
 
-Derives each ECLIPSE track's analysis (brief 41 item 9: beats, downbeats, 32-beat phrases, sections, band energy and
+Derives each listed track's analysis (brief 41 item 9: beats, downbeats, 32-beat phrases, sections, band energy and
 confidence) from its band log and writes `studio/club/client/Show/TrackData.luau`, decoded by
-`studio/club/client/Show/TrackCodec.luau`, with an analysis for every key on ECLIPSE's two lists that has a log. It is
-generated, never hand-edited. The input is a folder of band logs, one `<key>.csv` per track
+`studio/club/client/Show/TrackCodec.luau`, with an analysis for every listed key that has a log. The listed keys are
+every show venue's lists (Kit.ShowVenues[*].Lists, ordered by `studio/club/client/VenueLists.luau`: the default venue
+first, then the others by id). It reads the keys by evaluating Kit through `studio/club/tests/show/venuekeys.luau`
+(luau_bundle), because some lists (Playlists.Hanmadang) are built in code. TrackData is generated, never hand-edited.
+The input is a folder of band logs, one `<key>.csv` per track
 (`docs/detail-notes/eclipse-cues/tools/recv.py`'s output from the band logger).
 The committed TrackData comes from the committed logs in `docs/detail-notes/eclipse-cues/bands`, and its header
 records the folder and command of the run that wrote it. Run from the repo root in Python's isolated mode (standard
@@ -61,10 +64,11 @@ repo root before the relay starts in TestPlace2:
 
     python3 -I docs/detail-notes/show-control/tools/register_songs.py [--port N] [--dry-run]
 
-It prints the keys the band logger logs by default (the ECLIPSE keys with no analysis in TrackData), runs `recv.py`
-into a new scratch folder until the logger's summary arrives, copies each log with no lost batch into
-`docs/detail-notes/eclipse-cues/bands` and runs `track_analysis.py` on that folder. A track with lost batches after the
-logger's re-logs is left out with a WARN and selected again next time. `--dry-run` prints the selection and stops.
+It prints the keys the band logger logs by default (the keys on every show venue's lists, in VenueLists' order, with no
+analysis in TrackData), runs `recv.py` into a new scratch folder until the logger's summary arrives, copies each log
+with no lost batch into `docs/detail-notes/eclipse-cues/bands` and runs `track_analysis.py` on that folder. A track with
+lost batches after the logger's re-logs is left out with a WARN and selected again next time. `--dry-run` prints the
+selection and stops.
 
 ## scene_specs.py
 
