@@ -46,8 +46,26 @@ never run code from inside it.
    - HAMMER: paired punches on the beat.
 
    The user judges both in one look round in Play.
+7. **Head aim goes through the new system too** (the user, 2026-11-02, choosing it over "flashes only; aim stays").
+   The background, from b1's item 10: today the heads' aim and scan come from ClubRig's own live AudioAnalyzer on
+   each client, and RaveBus carries only flash levels, white or accent, and the shaft. The answer means:
+   - BASELINE also drives every head's aim through the bus: a deterministic scan from song time that is the same
+     for every player.
+   - The scan keeps today's speed and spread caps, so it should look like today's scan. It can't match it frame for
+     frame. The user chose this knowing it would only look roughly like today.
+   - If ClubRig's bus hook must change to take a continuous aim, that ClubRig change is in scope. It goes through a
+     released MOONLIGHT build turn (b1 reports before it).
+8. **Band logging: one track at a time, with retries** (the user, 2026-11-02): "The music samplers are likely
+   overloading studio and causing dropped data transmission. Ensure retry and no overload testing is used."
+   Background: the first run sampled all ten tracks at once, and about 40 posts failed. The logger now samples one
+   track at a time, keeps its retries, and re-logs any track with gaps on its own.
+   Amended by the user the same day: "Parallelize on batch size 3". Tracks are logged in groups of three. The next
+   group starts only after every batch from the current group is acknowledged.
 
 ## Decided by the director (binding)
+
+- **The bus's writer** (b1's Q2, 2026-11-02): RaveRig stays RaveBus's only writer. With the Kit flag on, it takes
+  the core's intent in place of its own cone maths. No new script writes the bus.
 
 - **Where the core lives:** `studio/club/client/Show/` (ReplicatedStorage.DalbitClub.Show). A subfolder of a mapped
   folder needs no `default.project.json` change, so no serve restart and no reconnect. Offline tests go in
