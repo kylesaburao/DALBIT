@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Offline checks of studio/context/seoul_rows.py (docs/detail-notes/seoul/rows.md): Meta de-duplication, index and
-value validation, tables()' column order for every key, finish keys, and corners() against hand-worked transforms
-(unrotated, yaw 90, pitch 90, roll 90, yaw with pitch, a wedge's tall face). Prints PASS or FAIL per check and a final
+value validation, finish keys (with a tone step), tables()' encoding (all-number rows in COLUMNS order, Strings,
+ModelAttrs, ModelTags, 0/1 booleans), reader() round-tripping it and refusing bad cells, and corners() against
+hand-worked transforms (unrotated, yaw 90, pitch 90, roll 90, yaw with pitch, a wedge's tall face). Prints PASS or FAIL per check and a final
 line, and exits nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_rows_test.py
 """
@@ -120,6 +121,10 @@ def test_validation():
     check("accepts K: finish", r.box(0, 0, 0, 1, 1, 1, finish=sr.FINISH_KIT + "SeoulTowers.TowerWhite", model=0) == 3)
     check("accepts F: finish", r.box(0, 0, 0, 1, 1, 1, finish=sr.FINISH_CONTEXT + "Glass", model=0) == 4)
     check("count", r.count() == 4, str(r.count()))
+    for key in ("P:Concrete@5", "P:Concrete@-5", "K:SeoulTowers.TowerWhite@2"):
+        check("accepts toned finish " + key, sr.is_finish(key))
+    for key in ("P:Concrete@", "P:Concrete@x", "P:Concrete@1.5", "P:@3"):
+        check("rejects toned finish " + key, not sr.is_finish(key))
 
 
 def build_all():
@@ -148,36 +153,81 @@ def build_all():
 
 def test_tables():
     t = build_all().tables()
+    strings = t.get(sr.KEY_STRINGS, [])
+
+    def ix(text):
+        return strings.index(text) + 1
+
     want = {
-        "Models": [["Chunk", 0, "persistent", {"Kind": "deck"}, ["SeoulDeck"], "Pivot", [1, 2, 3, 90, 0, 0]]],
-        "Parts": [["box", 1, 2, 3, 4, 5, 6, 7, 8, 9, "P:Steel", 1, "ds", 1],
-                  ["wedge", 0, 0, 0, 1, 1, 1, 0, 0, 0, "P:Steel", 0, "S", 0],
-                  ["cyl", 0, 0, 0, 2, 1, 1, 0, 0, 0, "P:Steel", 0, "", 0],
-                  ["ball", 0, 0, 0, 1, 1, 1, 0, 0, 0, "P:Steel", 0, "", 0]],
-        "Meta": [["house.deck.slab.001", "deck", "slab", "deck"]],
-        "PartNames": [[1, "Slab"]],
-        "PartTags": [[1, "Deck"]],
-        "PartAttrs": [[1, "Level", 3]],
-        "Lights": [[1, "spot", "Bottom", 12, 60, 2, "P:Steel", False, True]],
-        "Attachments": [[1, "A0", 0, 1, 0], [2, "A1", 0, -1, 0]],
-        "Beams": [[1, 1, 2, 2, 0.2, 0.4, 1, 8, True, False, "P:Steel"]],
-        "Gates": [[1, 1, 2, 0, 4, 3, 2, 90, 1, "Flush"]],
-        "Emitters": [[1, "haze", False]],
-        "Signs": [[1, "Front", "EXIT", "Gotham", "P:Steel", "exit"]],
-        "Interiors": [[1, "Lounge"]],
-        "TabletPlaces": [[1, "bar", "bar1", "BAR", False]],
-        "TabletSeats": [[1, 2, "1"]],
+        "Models": [[ix("Chunk"), 0, ix("persistent"), ix("Pivot"), 1, 2, 3, 90, 0, 0]],
+        "ModelAttrs": [[1, ix("Kind"), sr.ATTR_STRING, ix("deck")]],
+        "ModelTags": [[1, ix("SeoulDeck")]],
+        "Parts": [[ix("box"), 1, 2, 3, 4, 5, 6, 7, 8, 9, ix("P:Steel"), 1, ix("ds"), 1],
+                  [ix("wedge"), 0, 0, 0, 1, 1, 1, 0, 0, 0, ix("P:Steel"), 0, ix("S"), 0],
+                  [ix("cyl"), 0, 0, 0, 2, 1, 1, 0, 0, 0, ix("P:Steel"), 0, sr.NO_STRING, 0],
+                  [ix("ball"), 0, 0, 0, 1, 1, 1, 0, 0, 0, ix("P:Steel"), 0, sr.NO_STRING, 0]],
+        "Meta": [[ix("house.deck.slab.001"), ix("deck"), ix("slab"), ix("deck")]],
+        "PartNames": [[1, ix("Slab")]],
+        "PartTags": [[1, ix("Deck")]],
+        "PartAttrs": [[1, ix("Level"), sr.ATTR_NUMBER, 3]],
+        "Lights": [[1, ix("spot"), ix("Bottom"), 12, 60, 2, ix("P:Steel"), sr.BOOL_FALSE, sr.BOOL_TRUE]],
+        "Attachments": [[1, ix("A0"), 0, 1, 0], [2, ix("A1"), 0, -1, 0]],
+        "Beams": [[1, 1, 2, 2, 0.2, 0.4, 1, 8, sr.BOOL_TRUE, sr.BOOL_FALSE, ix("P:Steel")]],
+        "Gates": [[1, 1, 2, 0, 4, 3, 2, 90, 1, ix("Flush")]],
+        "Emitters": [[1, ix("haze"), sr.BOOL_FALSE]],
+        "Signs": [[1, ix("Front"), ix("EXIT"), ix("Gotham"), ix("P:Steel"), ix("exit")]],
+        "Interiors": [[1, ix("Lounge")]],
+        "TabletPlaces": [[1, ix("bar"), ix("bar1"), ix("BAR"), sr.BOOL_FALSE]],
+        "TabletSeats": [[1, 2, ix("1")]],
     }
-    check("tables has every key once", sorted(t) == sorted(want), repr(sorted(t)))
+    check("tables has every key once, and Strings", sorted(t) == sorted(list(want) + [sr.KEY_STRINGS]),
+          repr(sorted(t)))
+    check("Strings unique and non-empty", len(set(strings)) == len(strings) and "" not in strings, repr(strings))
     for k, rows in want.items():
         check("tables column order " + k, t.get(k) == rows, repr(t.get(k)))
-        check("COLUMNS width " + k, all(len(row) == len(sr.COLUMNS[k]) for row in rows))
+        check("COLUMNS width " + k, all(len(row) == len(sr.COLUMNS[k]) for row in t.get(k, [])))
+        check("every cell a number " + k, all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                                               for row in t.get(k, []) for v in row))
     model = sr.Rows().model("Bare")
     check("Models row defaults", sr.Rows().tables() == {} and model == 1)
     r = sr.Rows()
     r.model("Bare")
-    check("Models empty pivot and tags", r.tables() == {"Models": [["Bare", 0, "atomic", {}, [], "", []]]},
+    check("Models empty pivot and tags",
+          r.tables() == {"Models": [[1, 0, 2, sr.NO_STRING, 0, 0, 0, 0, 0, 0]], "Strings": ["Bare", "atomic"]},
           repr(r.tables()))
+
+
+def test_reader():
+    w = build_all()
+    w.attr(1, "Open", True)
+    w.attr(1, "Label", "")
+    w.model("Inner", 1, sr.STREAM_DEFAULT, {"On": False, "N": 2.5, "S": "x"}, ["A", "B"])
+    r = sr.reader(w.tables())
+    check("reader round-trips every key", r.decoded() == w.decoded(), repr(r.decoded()))
+    check("reader count", r.count() == w.count())
+    check("reader part", all(r.part(i) == w.part(i) for i in range(1, w.count() + 1)))
+    check("reader corners", all(r.corners(i) == w.corners(i) for i in range(1, w.count() + 1)))
+    check("reader bounds", r.bounds() == w.bounds())
+    check("reader meta", r.meta(1) == {"source_id": "house.deck.slab.001", "group": "deck", "component": "slab",
+                                       "placement": "deck"}, repr(r.meta(1)))
+    check("reader model attrs and tags reassembled",
+          r.model(2) == {"name": "Inner", "parent": 1, "stream": sr.STREAM_DEFAULT,
+                         "attrs": {"On": False, "N": 2.5, "S": "x"}, "tags": ["A", "B"], "pivot_attr": "",
+                         "pivot": []}, repr(r.model(2)))
+    check("reader model pivot", r.model(1)["pivot"] == [1, 2, 3, 90, 0, 0] and r.model(1)["pivot_attr"] == "Pivot")
+    t = w.tables()
+    bad = {
+        "a string index past Strings": {**t, "PartNames": [[1, len(t["Strings"]) + 1]]},
+        "a required string left 0": {**t, "PartNames": [[1, sr.NO_STRING]]},
+        "a boolean of 2": {**t, "Emitters": [[1, 1, 2]]},
+        "a non-number cell": {**t, "PartTags": [[1, "Deck"]]},
+        "a short row": {**t, "PartTags": [[1]]},
+        "an unknown attribute kind": {**t, "PartAttrs": [[1, 1, 9, 0]]},
+        "a ModelTags row on no model": {**t, "ModelTags": [[9, 1]]},
+    }
+    for label, tables in bad.items():
+        check("reader rejects " + label, raises(lambda tables=tables: sr.reader(tables)))
+    check("reader part out of range", raises(lambda: r.part(99)))
 
 
 def test_corners():
@@ -248,6 +298,7 @@ def main():
     test_meta()
     test_validation()
     test_tables()
+    test_reader()
     test_corners()
     test_wedge()
     test_bounds()
