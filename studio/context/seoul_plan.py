@@ -2,7 +2,8 @@
 """The Seoul 2100 development's plan core (brief 42, answer 39): the source of truth for Workspace.DalbitSeoul.
 
 Usage, from the repo root:
-    python3 studio/context/seoul_plan.py            prints every check and writes SeoulPlan.luau and SeoulShowPlan.luau
+    python3 studio/context/seoul_plan.py            prints every check and writes SeoulPlan.luau, its section
+                                                    modules and SeoulShowPlan.luau ("Outputs" below)
     python3 studio/context/seoul_plan.py --check    prints every check and writes nothing
 Exit status 1 on any FAIL. A GATED line (the fall limit) and an INFO line never fail the run.
 
@@ -51,6 +52,8 @@ The ctx a section receives:
     ctx.rows()                a new seoul_rows.RowWriter: the shared part-row writer (docs/detail-notes/seoul/rows.md);
                               a section emits its geometry through it and returns its tables() in its own table
     ctx.section(key)          the table of a section already run ("Site", "Stadium", ...); ctx.tables holds them all
+    ctx.plate_openings()      every section's plate_openings(ctx) in SECTIONS order (rects {x0, y0, x1, y1, name}),
+                              gathered once per ctx; seoul_site reads s5's truck ramp from it
     ctx.district()            district_plan.py's namespace (its STREETS, ST, roadways(), SITE_PROFILE and the rest),
                               loaded once per ctx; check 3 reads it too
     ctx.root                  Root(x, y, z): the DJ platform's centre and the street's world height (GROUND_Z)
@@ -59,20 +62,29 @@ Points are tuples of floats. Tables reach Luau rounded to DIGITS places.
 
 The district's side. district_interface(profile) (no side effects, cached per profile) gives district_plan.py the
 Site's district-facing values (seoul_site.district(ctx, profile): Boulevard, ServiceRoad, Yard, PlateCuts) and
-PlateOpenings, every section's plate_openings(ctx) in SECTIONS order. It runs only load_archive, Ctx, seoul_site.district
-and the plate_openings functions, never a section's section() or check 3, so district_plan.py, which calls it while it
-builds its STREETS, never loads itself back: this module loads district_plan.py only at a run (ctx.district()), never at
-its top level, so the chain ends there, and both run on their own.
+PlateOpenings (ctx.plate_openings()). It runs only load_archive, Ctx, seoul_site.district and the plate_openings
+functions, never a section's section() or check 3, so district_plan.py, which calls it while it builds its STREETS,
+never loads itself back: this module loads district_plan.py only at a run (ctx.district()), never at its top level, so
+the chain ends there, and both run on their own.
 
-Outputs, never hand-edited: studio/context/SeoulPlan.luau (ServerStorage.DalbitContext.SeoulPlan: Root and one table per
-section) and studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau (the clients' part: Root's x, y, z,
-mPerStud and version, and each section's client table). SeoulShowPlan also exports `type SeoulShowPlan`, the full type
-of the table it returns, derived from the same data (luau_type): numbers, strings and booleans as themselves, a dict as
-a table type of its fields, a list as `{ T }` over the union of its elements' types, and an empty list as `{ number }`
-(EMPTY_LIST_TYPE: the flat numeric row a section writes), so a consumer reads it as
-`require(...).SeoulShowPlan`. Both pass through StyLua with the repo's stylua.toml, and both carry the same
-Root.version, a hash of the whole content of both. studio/context/tests/seoul_plan_check.py checks that the committed
-files are what this script writes now.
+Outputs, never hand-edited: studio/context/SeoulPlan.luau (ServerStorage.DalbitContext.SeoulPlan: Root and one
+table per section), each non-empty section's own module beside it, SeoulPlan<Section>.luau (SeoulPlanSite,
+SeoulPlanStadium, SeoulPlanProduction, SeoulPlanTowers, SeoulPlanBelow), which SeoulPlan requires as
+`<Section> = require("./SeoulPlan<Section>")` (an empty section is an inline {}), and
+studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau (the clients' part: Root's x, y, z, mPerStud and
+version, and each section's client table). Every module stays under MODULE_CAP bytes: a section whose module would pass
+it moves its largest row lists (top-level lists of flat numeric rows: Parts first) to numbered page modules
+(SeoulPlan<Section>1, SeoulPlan<Section>2, ...), each packed under the cap, and the section module joins each list back
+in page order, so `require(SeoulPlan)` returns the same table (plan.Production.Parts is one list, every row at its
+index); Strings and the other lists stay in the section module. The run prints each module's size, with a WARN line
+above the cap. A section or page module an earlier run wrote that this run doesn't need is never deleted (a delete under
+a Rojo-watched path crashes the serve): it is written as an empty table that nothing requires. SeoulShowPlan also
+exports `type SeoulShowPlan`, the full type of the table it returns, derived from the same data (luau_type): numbers,
+strings and booleans as themselves, a dict as a table type of its fields, a list as `{ T }` over the union of its
+elements' types, and an empty list as `{ number }` (EMPTY_LIST_TYPE: the flat numeric row a section writes), so a
+consumer reads it as `require(...).SeoulShowPlan`. All pass through StyLua with the repo's stylua.toml, and SeoulPlan
+and SeoulShowPlan carry the same Root.version, a hash of the whole content of both (every section, paged or not).
+studio/context/tests/seoul_plan_check.py checks that the committed files are what this script writes now.
 """
 import collections
 import copy
@@ -102,7 +114,23 @@ CHUNK_GLOB = "*.ndjson"
 SCENE = ARCHIVE / "scene.json"
 SCENE_INDEX = ARCHIVE / "scene_index.json"
 
-PLAN_OUT = HERE / "SeoulPlan.luau"
+MODULE_EXT = ".luau"
+PLAN_MODULE = "SeoulPlan"
+PLAN_OUT = HERE / (PLAN_MODULE + MODULE_EXT)
+# The most a generated plan module may hold, in bytes after StyLua: DistrictPlan's 657 KB is proven through Rojo and
+# Studio, so every SeoulPlan module stays under this. A module above it prints a WARN line.
+MODULE_CAP = 700_000
+# Pages are packed to this share of the cap by a per-row estimate, then measured after StyLua; a page that still comes
+# out above the cap repacks at PAGE_FILL_STEP times the fill, at most PACK_TRIES times.
+PAGE_FILL = 0.9
+PAGE_FILL_STEP = 0.85
+PACK_TRIES = 4
+# The estimate's per-row overhead over lua(row): the row's two leading tabs, its ",\n" and StyLua's spaces inside "{ }".
+ROW_OVERHEAD = 6
+ROW_DEPTH = 2         # a paged row's indent depth in a page module (return { Key = { row } })
+REQUIRE_PREFIX = "./"
+PAGE_LOCAL = "Page"   # a section module's local for its page n is PAGE_LOCAL .. n
+JOIN_FN = "join"
 # The clients' module. s3's Kit.ShowVenues entry for the stadium names it in its Plan field.
 SHOW_PLAN_MODULE = "SeoulShowPlan"
 SHOW_OUT = REPO / "studio" / "services" / "ReplicatedStorage" / "DalbitShared" / (SHOW_PLAN_MODULE + ".luau")
@@ -193,6 +221,7 @@ class Ctx:
         self.GROUND_Z = GROUND_Z
         self.tables = {}
         self._district = None
+        self._openings = None
         self._roles = collections.defaultdict(list)
         self._groups = collections.defaultdict(list)
         for o in objects.values():
@@ -212,6 +241,15 @@ class Ctx:
         if self._district is None:
             self._district = runpy.run_path(str(DISTRICT_PLAN), run_name="notmain")
         return self._district
+
+    def plate_openings(self):
+        if self._openings is None:
+            self._openings = []
+            for _, stem in SECTIONS:
+                mod = load_section(stem, lambda _: None)
+                if mod is not None and OPENINGS_FN in mod:
+                    self._openings += [dict(o) for o in mod[OPENINGS_FN](self)]
+        return [dict(o) for o in self._openings]
 
     def section(self, key):
         if key not in self.tables:
@@ -471,12 +509,7 @@ def district_interface(profile):
         if site is None:
             raise FileNotFoundError(f"seoul_plan: {stems[SITE_KEY]}.py is missing; the district reads its values")
         values = site[DISTRICT_FN](ctx, dict(profile))
-        openings = []
-        for _, stem in SECTIONS:
-            mod = site if stem == stems[SITE_KEY] else load_section(stem, lambda _: None)
-            if mod is not None and OPENINGS_FN in mod:
-                openings += list(mod[OPENINGS_FN](ctx))
-        _INTERFACE[key] = dict(values, **{OPENINGS_KEY: openings})
+        _INTERFACE[key] = dict(values, **{OPENINGS_KEY: ctx.plate_openings()})
     return copy.deepcopy(_INTERFACE[key])
 
 
@@ -559,8 +592,14 @@ def lua_key(k):
     return k if IDENT.fullmatch(k) and k not in RESERVED else f"[{lua_string(k)}]"
 
 
+class Expr(str):
+    """Luau source the writer emits as is (a section's require, a page join), never as a string literal."""
+
+
 def lua(v, ind):
     """A normalised value as Luau; StyLua then sets the layout (a dict or a list of tables one entry a line)."""
+    if isinstance(v, Expr):
+        return str(v)
     if isinstance(v, bool):
         return "true" if v else "false"
     if isinstance(v, (int, float)):
@@ -617,8 +656,37 @@ PLAN_HEADER = """--!strict
 -- chunk the parts a chunk model holds at most; bounds x0, y0, x1, y1 over every archive object; landmarks {x, y}: the
 -- grand entrance (the south axis's facade column), GUST (B), SKY GATE (C) and NEEDLE (A); version a hash of the whole
 -- plan (the root's BuildVersion attribute). Then one table per section, from its script: Site, Stadium, Production,
--- Towers, Below; a section's Lowest is its lowest built z.
+-- Towers, Below; a section's Lowest is its lowest built z. A non-empty section's table is its own generated module,
+-- SeoulPlan<Section> beside this one (each under seoul_plan.py's MODULE_CAP bytes); an empty section is {} here.
 -- ModuleScript at ServerStorage.DalbitContext.SeoulPlan. Mirror of studio/context/SeoulPlan.luau in the project folder.
+"""
+
+# A section's module, its pages and a module nothing requires; formatted with the section key, the module names and the
+# paging line (wrapped to the header's width).
+GENERATED_BY = "-- Generated by studio/context/seoul_plan.py (brief 42, Seoul 2100): "
+HAND_EDIT = ("Never hand-edit: change seoul_plan.py or its section script (seoul_<section>.py) and re-run it from the "
+             "repo root.")
+MIRROR = "ModuleScript at ServerStorage.DalbitContext.{name}. Mirror of studio/context/{name}.luau in the project folder."
+SECTION_SUMMARY = "SeoulPlan.{key}, the {key} section's plan table (SeoulPlan's header gives its units). "
+SECTION_PAGED = ("Its row lists ({lists}) are paged across {first} to {last}, each under MODULE_CAP bytes; join puts each "
+                 "list back together in page order, so every row keeps its index. ")
+PAGE_SUMMARY = "page {n} of SeoulPlan.{key}'s row lists, which {section} joins back in page order: {ranges}. "
+PAGE_RANGE = "{list} rows {first} to {last}"
+UNUSED_SUMMARY = ("nothing requires this module now: SeoulPlan.{key} needs no module of this name, so it returns an "
+                  "empty table. It stays because deleting a file under a Rojo-watched path crashes the serve. ")
+HEADER_WIDTH = 120
+COMMENT = "-- "
+STRICT_LINE = "--!strict\n"
+
+# The section module's helper when it has pages (every paged list is a list of flat numeric rows).
+JOIN_SOURCE = """-- The pages' slices of one row list, in page order, as one list (each row keeps its index).
+local function join(slices: { { { number } } }): { { number } }
+\tlocal out: { { number } } = {}
+\tfor _, slice in slices do
+\t\ttable.move(slice, 1, #slice, #out + 1, out)
+\tend
+\treturn out
+end
 """
 
 SHOW_HEADER = """--!strict
@@ -649,16 +717,171 @@ def version_of(plan, show):
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:VERSION_LEN]
 
 
-def outputs(root, tables, clients):
-    """{path: text} for both generated modules, sharing one version."""
+# ---------------------------------------------------------------------------------------------------- the modules
+def section_module(key):
+    return PLAN_MODULE + key
+
+
+def page_module(key, n):
+    return PLAN_MODULE + key + str(n)
+
+
+def module_path(out_dir, name):
+    return out_dir / (name + MODULE_EXT)
+
+
+def require_expr(name):
+    return Expr(f'require("{REQUIRE_PREFIX}{name}")')
+
+
+def byte_size(text):
+    return len(text.encode("utf-8"))
+
+
+def wrapped(first, text):
+    """text as comment lines of at most HEADER_WIDTH, the first starting with first."""
+    lines, line = [], first.rstrip()
+    for w in text.split():
+        if len(line) + 1 + len(w) > HEADER_WIDTH:
+            lines.append(line)
+            line = COMMENT + w
+        else:
+            line += " " + w
+    return lines + [line]
+
+
+def generated_header(summary, name):
+    """--!strict and the comment block: summary and the hand-edit line, then the mirror line, wrapped to HEADER_WIDTH."""
+    lines = wrapped(GENERATED_BY, summary + HAND_EDIT) + wrapped(COMMENT, MIRROR.format(name=name))
+    return STRICT_LINE + "\n".join(lines) + "\n"
+
+
+def is_row(v):
+    return isinstance(v, list) and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v)
+
+
+def row_lists(table):
+    """A section's pageable keys: its top-level non-empty lists whose every entry is a flat numeric row."""
+    return [k for k, v in table.items() if isinstance(v, list) and v and all(is_row(r) for r in v)]
+
+
+def pack(table, budget):
+    """(moved keys in the table's order, pages): the largest row lists move out until the rest's estimate fits budget
+    bytes; their rows fill pages ({key: rows}) in order, each up to budget bytes by estimate."""
+    sizes = {k: len(lua(v, 1)) for k, v in table.items()}
+    rest = sum(sizes.values())
+    moved = set()
+    for k in sorted(row_lists(table), key=lambda k: -sizes[k]):
+        if rest <= budget:
+            break
+        moved.add(k)
+        rest -= sizes[k]
+    pages, page, used = [], {}, 0
+    for k in (k for k in table if k in moved):
+        for row in table[k]:
+            size = len(lua(row, ROW_DEPTH)) + ROW_OVERHEAD
+            if page and used + size > budget:
+                pages.append(page)
+                page, used = {}, 0
+            page.setdefault(k, []).append(row)
+            used += size
+    if page:
+        pages.append(page)
+    return [k for k in table if k in moved], pages
+
+
+def page_ranges(pages):
+    """Per page, its lists' 1-based row ranges in the joined list: [[(key, first, last)]]."""
+    seen, out = collections.Counter(), []
+    for page in pages:
+        out.append([(k, seen[k] + 1, seen[k] + len(rows)) for k, rows in page.items()])
+        for k, rows in page.items():
+            seen[k] += len(rows)
+    return out
+
+
+def paged_texts(key, table, out_dir, fill):
+    """{path: text}: the section module, which requires its pages and joins each moved list, then the pages."""
+    moved, pages = pack(table, MODULE_CAP * fill)
+    name = section_module(key)
+    out = {}
+    for n, (page, ranges) in enumerate(zip(pages, page_ranges(pages)), 1):
+        pname = page_module(key, n)
+        listed = "; ".join(PAGE_RANGE.format(list=k, first=f"{a:,}", last=f"{b:,}") for k, a, b in ranges)
+        summary = PAGE_SUMMARY.format(n=n, key=key, section=name, ranges=listed)
+        out[module_path(out_dir, pname)] = module_text(generated_header(summary, pname), page,
+                                                       module_path(out_dir, pname))
+    joined = dict(table)
+    for k in moved:
+        slices = ", ".join(f"{PAGE_LOCAL}{n}.{k}" for n, page in enumerate(pages, 1) if k in page)
+        joined[k] = Expr(f"{JOIN_FN}({{ {slices} }})")
+    requires = "".join(f"local {PAGE_LOCAL}{n} = {require_expr(page_module(key, n))}\n"
+                       for n in range(1, len(pages) + 1))
+    summary = (SECTION_SUMMARY.format(key=key)
+               + SECTION_PAGED.format(lists=", ".join(moved), first=page_module(key, 1),
+                                      last=page_module(key, len(pages))))
+    path = module_path(out_dir, name)
+    body = requires + "\n" + JOIN_SOURCE + "\nreturn " + lua(joined, 0) + "\n"
+    return {path: stylua(generated_header(summary, name) + body, path), **out}
+
+
+def section_texts(key, table, out_dir):
+    """{path: text} for a non-empty section: its module alone when that fits MODULE_CAP, else the module and its pages,
+    repacked at a smaller fill while a page comes out above the cap (PACK_TRIES at most)."""
+    name = section_module(key)
+    path = module_path(out_dir, name)
+    whole = module_text(generated_header(SECTION_SUMMARY.format(key=key), name), table, path)
+    if byte_size(whole) <= MODULE_CAP:
+        return {path: whole}
+    fill = PAGE_FILL
+    for _ in range(PACK_TRIES):
+        texts = paged_texts(key, table, out_dir, fill)
+        if all(byte_size(t) <= MODULE_CAP for t in texts.values()):
+            break
+        fill *= PAGE_FILL_STEP
+    return texts
+
+
+def unused_texts(out_dir, written):
+    """{path: text} for every earlier-written section or page module in out_dir that this run doesn't write: an empty
+    table, since a file under a Rojo-watched path is never deleted."""
+    keys = "|".join(re.escape(k) for k, _ in SECTIONS)
+    pattern = re.compile(rf"^{re.escape(PLAN_MODULE)}({keys})\d*{re.escape(MODULE_EXT)}$")
+    out = {}
+    for path in sorted(out_dir.glob(PLAN_MODULE + "*" + MODULE_EXT)):
+        m = pattern.match(path.name)
+        if m is not None and path not in written:
+            out[path] = module_text(generated_header(UNUSED_SUMMARY.format(key=m.group(1)), path.stem), {}, path)
+    return out
+
+
+def outputs(root, tables, clients, log=print, out_dir=HERE, show_out=SHOW_OUT):
+    """{path: text} for every generated module, sharing one version (a hash of the whole plan and show content):
+    SeoulPlan (Root, one require per non-empty section), each section's module and pages, any unused module, and
+    SeoulShowPlan. Logs each module's size, with a WARN above MODULE_CAP."""
     plan = normalise({ROOT_KEY: root, **{k: tables[k] for k, _ in SECTIONS}})
     show = normalise({ROOT_KEY: {k: root[k] for k in SHOW_ROOT_FIELDS if k in root},
                       **{k: clients[k] for k, _ in SECTIONS if k in clients}})
     version = version_of(plan, show)
     plan[ROOT_KEY]["version"] = version
     show[ROOT_KEY]["version"] = version
-    return {PLAN_OUT: module_text(PLAN_HEADER, plan, PLAN_OUT),
-            SHOW_OUT: typed_module_text(SHOW_HEADER, show, SHOW_OUT, SHOW_PLAN_TYPE, SHOW_PLAN_LOCAL)}
+    top, sections = {ROOT_KEY: plan[ROOT_KEY]}, {}
+    for key, _ in SECTIONS:
+        if plan[key]:
+            top[key] = require_expr(section_module(key))
+            sections.update(section_texts(key, plan[key], out_dir))
+        else:
+            top[key] = {}
+    plan_out = module_path(out_dir, PLAN_MODULE)
+    texts = {plan_out: module_text(PLAN_HEADER, top, plan_out), **sections}
+    texts.update(unused_texts(out_dir, texts))
+    texts[show_out] = typed_module_text(SHOW_HEADER, show, show_out, SHOW_PLAN_TYPE, SHOW_PLAN_LOCAL)
+    for path, text in texts.items():
+        size = byte_size(text)
+        word = "WARN" if size > MODULE_CAP else "SIZE"
+        above = f", above MODULE_CAP {MODULE_CAP:,}" if size > MODULE_CAP else ""
+        log(f"{word} {path.name} {size:,} bytes{above}")
+    return texts
 
 
 # ---------------------------------------------------------------------------------------------------- the run
@@ -689,7 +912,7 @@ def generate(log=print):
         ok &= passed
         log(f"{'PASS' if passed else 'FAIL'} {key}: {msg}")
     log(f"client tables: {len(clients)} sections")
-    return ok, outputs(root_table(ctx, points), tables, clients)
+    return ok, outputs(root_table(ctx, points), tables, clients, log)
 
 
 def main(argv):
