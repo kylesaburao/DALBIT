@@ -16,8 +16,14 @@ None set. Ask the user.
   ECLIPSE heads. The source archive is in `docs/detail-notes/show-control/archive/`.
 - **Rojo:** 34872 (main, MOONLIGHT), 34874 (TestPlace) and 34873 (TestPlace2) served, with the auto-pull on; all
   three connected (the user). Both test checkouts are detached at 8927ccc4.
-- **Builders:** b1 (TestPlace) the club and sound; b2 (TestPlace2) the portable core, the music logging and every
-  other area.
+- **Builders:** per brief 41's file-owner table ("Maximum practical parallelization"):
+  - b1 (TestPlace): the ECLIPSE lights wiring, the ClubRig set and the look round;
+  - b2 (TestPlace2): the head scenes, ScenePlan, the shared types, song registration and every other area (a
+    fresh b2; the first stopped past 400k);
+  - b3 (offline): the core effect generators;
+  - b4 (offline): the shake, DJs, dancers and NPCs on the shared beat.
+- **Live:** the heads run on the new core in MOONLIGHT (main b0f7a11c, `Kit.ClubLife.Show.Heads`); the grip fix
+  (4d3013da). The band-logger playtest may toggle HTTP in TestPlace2 (the user).
 
 ## Live state (2026-11-02, end of the brief 40 session): read this first
 

@@ -33,7 +33,7 @@ You coordinate; you never build. Read `docs/DIRECTOR.md`, then `docs/DIRECTOR-HA
 - A builder keeps its area until the user asks to replace it (a subagent can't be compacted). Then: it reaches a safe point, updates `docs/builders/<name>.md` and reports; you start a new `builder` with the same name and area from that file (`docs/builders/README.md` "Replacing a builder").
 - Keep every builder busy (the user: "continuous work pipelining"). Never let one wait on another's subagent: give it offline work against agreed names.
 - When a doc rule forces a builder into a costly workaround, put the rule to the user.
-- Every brief that touches Studio says: never change `HttpEnabled`, never load code over HTTP.
+- Every brief that touches Studio says: never change `HttpEnabled`, never load code over HTTP. Exception (the user, 2026-11-02): the band-logger playtest in TestPlace2 may turn it on for its run and must turn it off before its report.
 - Rule changes go into the docs (`docs/ops/rules.md`, `docs/BUILDER.md`, `CLAUDE.md`). Message the builders the change affects.
 
 **The place**
