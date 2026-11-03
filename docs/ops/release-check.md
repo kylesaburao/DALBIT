@@ -36,7 +36,8 @@ steps and its lean Play run are in b1's `docs/detail-notes/5o/place-runbook.md` 
        python3 studio/gates/luau_bundle.py studio/club/tests/cues.luau kit \
          docs/detail-notes/eclipse-cues/cues.md ls:docs/detail-notes/eclipse-cues studio/npc/tests/kit.luau
 
-   It checks every show venue's lists (Kit.ShowVenues, through VenueLists), not only ECLIPSE's.
+   It checks every show venue's lists (Kit.ShowVenues, through VenueLists) for logs and cues.md sections; a hand cue
+   map or tempo belongs on ECLIPSE's tracks only, and one on another venue's key fails.
    A failure: stop and report (the save waits for the fix). Report each `WARN` line for the user: an ECLIPSE track with
    no cue map ships on the light rig's loudness detector, so it ships only by the user's choice.
 
