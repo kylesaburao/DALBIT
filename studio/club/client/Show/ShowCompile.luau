@@ -2,6 +2,8 @@
 -- The show core's compile step (brief 41 items 5, 6 and 15): everything ShowCore.new does once per track, so ShowCore
 -- holds only the frame. Compile time only: it allocates freely. Pure: no Roblox API, no Kit, no venue names.
 --
+--   ShowCompile.zonesOf(config) -> { [string]: Zone }
+--       the manifest's zones by id, the zones valid and compile take
 --   ShowCompile.valid(config, zones) -> boolean
 --       an integer seed, calmShare in (0, 1], a finite non-negative hardMax, BASELINE's scan, eventBeats (when given)
 --       finite and strictly increasing, transitionBeats (when given) finite and non-negative, and every scene
@@ -178,6 +180,14 @@ local function sceneValid(config: ShowConfig, zones: { [string]: Zone }, scene: 
 		return Hammer.valid(config.hammer, zones)
 	end
 	return false
+end
+
+function ShowCompile.zonesOf(config: ShowConfig): { [string]: Zone }
+	local zones: { [string]: Zone } = {}
+	for _, zone in config.manifest.zones do
+		zones[zone.id] = zone
+	end
+	return zones
 end
 
 function ShowCompile.valid(config: ShowConfig, zones: { [string]: Zone }): boolean
