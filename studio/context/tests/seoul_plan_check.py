@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""The Seoul 2100 plan's suite (brief 42): seoul_plan.py's checks pass, and the committed generated modules are what
+it writes now. Run from the repo root:
+    python3 studio/context/tests/seoul_plan_check.py
+It runs `seoul_plan.py --check` (every core and section check; a GATED line doesn't fail it), compares the committed
+SeoulPlan.luau and SeoulShowPlan.luau with the generator's output (a stale export is a FAIL: re-run seoul_plan.py),
+and checks that SeoulShowPlan's Root agrees with SeoulPlan's on every field it carries (version included). Prints
+PASS or FAIL per check, then "ALL PASS" or the failure count; exits 1 on a failure.
+"""
+import re
+import runpy
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+GENERATOR = HERE.parent / "seoul_plan.py"
+TAIL = 5
+ROOT_BLOCK = re.compile(r"^\tRoot = \{\n(.*?)^\t\},$", re.M | re.S)
+FIELD = re.compile(r"^\t\t([A-Za-z_][A-Za-z0-9_]*) = (.*),$", re.M)
+
+
+def root_fields(text):
+    """Root's scalar fields (one line each) in a generated module's text."""
+    m = ROOT_BLOCK.search(text)
+    return dict(FIELD.findall(m.group(1))) if m else {}
+
+
+def main():
+    failures = []
+
+    def check(ok, what):
+        print(("PASS " if ok else "FAIL ") + what)
+        if not ok:
+            failures.append(what)
+
+    done = subprocess.run([sys.executable, str(GENERATOR), "--check"], capture_output=True, text=True, check=False)
+    lines = done.stdout.splitlines()
+    for line in lines:
+        if line.startswith("FAIL"):
+            print(line)
+    check(done.returncode == 0, "seoul_plan.py --check: " + (lines[-1] if lines else done.stderr.strip()[-200:]))
+    if done.returncode != 0 and done.stderr:
+        print("\n".join(done.stderr.splitlines()[-TAIL:]))
+
+    plan = runpy.run_path(str(GENERATOR), run_name="notmain")
+    _, texts = plan["generate"](lambda *_: None)
+    for path, text in texts.items():
+        name = path.relative_to(plan["REPO"])
+        committed = path.read_text(encoding="utf-8") if path.exists() else None
+        check(committed == text, f"{name} is current" + ("" if committed == text else " (stale: run seoul_plan.py)"))
+
+    plan_root = root_fields(texts[plan["PLAN_OUT"]])
+    show_root = root_fields(texts[plan["SHOW_OUT"]])
+    fields = plan["SHOW_ROOT_FIELDS"]
+    agree = all(k in show_root and show_root[k] == plan_root.get(k) for k in fields) and set(show_root) == set(fields)
+    check(agree, f"SeoulShowPlan.Root agrees with SeoulPlan.Root on {', '.join(fields)}")
+
+    print("ALL PASS" if not failures else f"{len(failures)} FAILED")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
