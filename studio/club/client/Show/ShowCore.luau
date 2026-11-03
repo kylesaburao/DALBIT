@@ -2,15 +2,16 @@
 -- The show core's entry point (brief 41 items 5, 6 and 15): ShowCore.new compiles one track's show from the
 -- ShowConfig an adapter fills, and the Show it returns fills one FixtureIntent per manifest fixture each frame. Pure:
 -- no Roblox API, no Kit, no venue names, and no module-level state: everything a Show reads is in what new returns,
--- so any number of Shows (venues) run side by side.
+-- so any number of Shows (venues) run side by side (evaluateForced's cache is the Show's own).
 --
 --   ShowCore.new(config: ShowConfig) -> Outcome<Show>
 --       validates the manifest (Manifest.validate; its schemaVersion must be ShowNames.SchemaVersion) and the config
 --       (ShowCompile.valid: the seed, calmShare, hardMax, BASELINE's scan, eventBeats and every listed scene's spec
 --       or parameters; a listed scene with no registered family or no spec is invalid), each failure InvalidInput (or
 --       the manifest check's own reason); builds the BeatMap from the analysis (its failure passes through), then
---       ShowCompile.compile: the Energy signal, the score, every fixture's constants, HAMMER's mirror groups, each spec
---       scene's grouping and prepared family, and every cue's plan, all once.
+--       ShowCompile.compile: the Energy signal, the score, and for the scenes the score plays every fixture's
+--       constants, HAMMER's mirror groups, each spec scene's grouping and prepared family, and every cue's plan, all
+--       once. A listed scene the score never plays can't fail new.
 --   show.score: ShowScore
 --   show.evaluate(songTime: number, comfort: ComfortPolicy, out: { FixtureIntent }) -> number
 --       fills out[i] for manifest.fixtures[i] and returns the fixture count. It reuses out's records, creating one only
@@ -33,8 +34,10 @@
 --         - a fixture without Aim gets pan, tilt and speed nil with reason MissingCapability; an unreachable target
 --           gives pan and tilt nil with reason Unreachable (valid stays true, I12); a lowered path gives Downgraded.
 --   show.evaluateForced(sceneId: SceneId, songTime: number, comfort: ComfortPolicy, out: { FixtureIntent }) -> number
---       the same frame with sceneId's whole-track forced cue (ScenePlan.forcedCue, compiled at new for every listed
---       scene) in place of the score's; an unlisted scene writes every intent dark, valid false, reason InvalidInput.
+--       the same frame with sceneId's whole-track forced cue (ShowCompile.forced) in place of the score's. The first
+--       call for a scene compiles its cue (both motion scales) and keeps it in this Show's own state; a scene that
+--       config.scenes doesn't list (InvalidInput) or whose preparation fails (Hammer.groups' reason) writes every
+--       intent dark, valid false, with that reason, and keeps answering so without retrying.
 --       Determinism: an intent is a pure function of (songTime, comfort) and the compiled show, so evaluation order, a
 --       seek and a late join all agree (A04, A11).
 --       Allocation per frame: none in the core itself. The calls it makes allocate: Aim.aimAt's result records (every
@@ -216,9 +219,12 @@ local function everyOf(c: Compiled, cue: CuePlan?, beat: number, comfort: Comfor
 	return nil
 end
 
-local function darkAll(c: Compiled, out: { FixtureIntent }): number
+-- every intent dark and invalid, with reason
+local function darkAll(c: Compiled, out: { FixtureIntent }, reason: Reason): number
 	for i, plan in c.fixtures do
-		write(intentAt(out, i, plan.fixture), nil, nil, nil, DARK, nil, REASON.InvalidInput)
+		local intent = intentAt(out, i, plan.fixture)
+		write(intent, nil, nil, nil, DARK, nil, reason)
+		intent.valid = false
 	end
 	return #c.fixtures
 end
@@ -253,7 +259,7 @@ local function evaluator(c: Compiled): (number, ComfortPolicy, { FixtureIntent }
 	return function(songTime: number, comfort: ComfortPolicy, out: { FixtureIntent }): number
 		local beat = BeatMap.beatAt(c.map, songTime)
 		if beat == nil then
-			return darkAll(c, out)
+			return darkAll(c, out, REASON.InvalidInput)
 		end
 		local k = BeatMap.bisectRight(c.starts, beat)
 		local cue = if k > 0 and beat < c.cues[k].cue.endBeat then c.cues[k] else nil
@@ -261,14 +267,25 @@ local function evaluator(c: Compiled): (number, ComfortPolicy, { FixtureIntent }
 	end
 end
 
+-- evaluateForced: each scene's forced cue compiled on its first ask and kept in this Show's own table, a failure
+-- kept too, so a scene compiles once and answers the same ever after
 local function forcedEvaluator(c: Compiled): (SceneId, number, ComfortPolicy, { FixtureIntent }) -> number
+	local forced: { [string]: Outcome<Compiled> } = {}
 	return function(sceneId: SceneId, songTime: number, comfort: ComfortPolicy, out: { FixtureIntent }): number
-		local beat = BeatMap.beatAt(c.map, songTime)
-		local cue = c.forced[sceneId]
-		if beat == nil or cue == nil then
-			return darkAll(c, out)
+		local made = forced[sceneId]
+		if made == nil then
+			made = ShowCompile.forced(c, sceneId)
+			forced[sceneId] = made
 		end
-		return frame(c, cue, songTime, beat, comfort, out)
+		local beat = BeatMap.beatAt(c.map, songTime)
+		if not made.ok then
+			return darkAll(c, out, made.reason)
+		end
+		local f = made.value
+		if beat == nil then
+			return darkAll(f, out, REASON.InvalidInput)
+		end
+		return frame(f, f.cues[1], songTime, beat, comfort, out)
 	end
 end
 
