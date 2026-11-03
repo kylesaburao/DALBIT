@@ -11,6 +11,7 @@ local ShowNames = require("../../client/Show/ShowNames")
 local rows = require("./fixtures/roomspecs")
 
 type RoomRow = RoomTypes.RoomRow
+type SceneId = ShowNames.SceneId
 
 local passed, failed = 0, {}
 
@@ -30,7 +31,7 @@ end
 
 -- the prose catalogue's scenes (archive docs/12 "Complete scene catalogue"), written out here so a changed fixture
 -- fails
-local CATALOGUE = {
+local CATALOGUE: { SceneId } = {
 	"rest",
 	"nocturne",
 	"orbit",
@@ -97,16 +98,17 @@ local function countKeys(t: { [string]: unknown }): number
 end
 
 test("the fixture holds exactly the catalogue's scenes, and BASELINE has none", function()
-	for _, id in CATALOGUE do
+	for _, id: SceneId in CATALOGUE do
 		assert(rows[id] ~= nil, "no row for " .. id)
 	end
-	assert(countKeys(rows) == #CATALOGUE, "the fixture has " .. countKeys(rows) .. " rows")
+	local count = countKeys((rows :: unknown) :: { [string]: unknown })
+	assert(count == #CATALOGUE, "the fixture has " .. count .. " rows")
 	assert(rows[ShowNames.SceneId.Baseline] == nil, "BASELINE has a row")
 	assert(table.isfrozen(rows), "the fixture isn't frozen")
 end)
 
 test("every scene but BASELINE has a row", function()
-	for _, id in (ShowNames.SceneId :: unknown) :: { [string]: string } do
+	for _, id: SceneId in (ShowNames.SceneId :: unknown) :: { [string]: SceneId } do
 		if id ~= ShowNames.SceneId.Baseline then
 			assert(rows[id] ~= nil, "no row for scene " .. id)
 		end

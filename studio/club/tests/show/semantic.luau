@@ -3,7 +3,8 @@
 -- (non-uniform knots, downbeats every 4 beats, phrases at 8 and 40, three sections, a four-cue score and two drop
 -- cues): event order, kinds and ids stable across two builds, window boundaries (from, to], at() before, between
 -- and after the events, score nil and cues nil, energy buckets, the accent policies (alternate, base with a drop
--- hold, peakAll), no accent policy, and seek safety through the real EventCursor. Run from the repo root:
+-- hold, peakAll), no accent policy, the selected peak inside a supernova cue and its fallback, and seek safety through
+-- the real EventCursor. Run from the repo root:
 --     luau studio/club/tests/show/semantic.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The track and the
 -- params are the tests' own small values, so the expectations don't move when a venue is tuned.
@@ -223,6 +224,76 @@ test("every drop cue is a peak event; the largest major drop is selected", funct
 	equal(peaks[2].selected, false, "second not selected")
 	near(peaks[1].peak, 0.9, "peak energy")
 	near(peaks[2].beat, 20, "peak beat")
+end)
+
+-- a build with the given score and two major drops: beat 20 inside the high-energy drop section, beat 48 in the
+-- lower-energy main section
+local function buildTwoMajors(withScore: ShowScore?): SemanticStream
+	local a = analysis()
+	local clockOutcome = Beat.build(a, PER_BAR)
+	if not clockOutcome.ok then
+		error("clock failed")
+	end
+	local outcome = Semantic.build({
+		analysis = a,
+		clock = clockOutcome.value,
+		score = withScore,
+		cues = {
+			{ t = timeOfBeat(20), kind = ShowNames.CueKind.Drop, peak = true },
+			{ t = timeOfBeat(48), kind = ShowNames.CueKind.Drop, peak = true },
+		},
+		params = { energyStep = STEP, maxLate = MAX_LATE },
+	})
+	if not outcome.ok then
+		error("build failed: " .. outcome.reason)
+	end
+	return outcome.value
+end
+
+-- the beat of the one selected peak, erroring unless exactly one is selected
+local function selectedBeat(stream: SemanticStream): number
+	local found: number? = nil
+	for _, e in ofKind(stream, Kind.Peak) do
+		if e.selected == true then
+			if found ~= nil then
+				error("more than one selected peak")
+			end
+			found = e.beat
+		end
+	end
+	if found == nil then
+		error("no selected peak")
+	end
+	return found
+end
+
+-- the test score with its cues replaced
+local function scoreWith(list: { ShowTypes.ScoreCue }): ShowScore
+	local s = score()
+	s.cues = list
+	return s
+end
+
+test("the selected peak is the major drop inside the supernova cue, over a larger one outside", function()
+	local supernova = scoreWith({
+		scoreCue(1, Scene.Baseline, 0, 8),
+		scoreCue(2, Scene.Orbit, 8, 40),
+		scoreCue(3, Scene.Supernova, 40, 64),
+	})
+	near(selectedBeat(buildTwoMajors(supernova)), 48, "the drop inside supernova")
+	local wide = scoreWith({ scoreCue(1, Scene.Baseline, 0, 8), scoreCue(2, Scene.Supernova, 8, 64) })
+	near(selectedBeat(buildTwoMajors(wide)), 20, "the larger of two drops inside supernova")
+end)
+
+test("with no score, no supernova cue or none holding a major drop, the largest major drop is selected", function()
+	near(selectedBeat(buildTwoMajors(nil)), 20, "no score")
+	near(selectedBeat(buildTwoMajors(score())), 20, "no supernova cue")
+	local empty = scoreWith({
+		scoreCue(1, Scene.Supernova, 0, 8),
+		scoreCue(2, Scene.Orbit, 8, 40),
+		scoreCue(3, Scene.Hammer, 40, 64),
+	})
+	near(selectedBeat(buildTwoMajors(empty)), 20, "a supernova cue with no major drop")
 end)
 
 test("energy steps emit on a bucket change only", function()

@@ -24,7 +24,7 @@ type EventCue = RoomEvents.EventCue
 
 local Family = RoomNames.EventFamily
 local Permission = RoomNames.EventPermission
-local Sequence = RoomEvents.Sequence
+local Sequence = RoomNames.EventSequence
 
 local passed, failed = 0, {}
 

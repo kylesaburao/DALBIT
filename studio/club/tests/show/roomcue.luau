@@ -84,7 +84,7 @@ local SCORE = score({
 	cue(4, SCENE.Orbit, 32, 48),
 })
 
-local function build(s: ShowScore, r: { [string]: RoomRow }): RoomCues
+local function build(s: ShowScore, r: { [SceneId]: RoomRow }): RoomCues
 	local made = RoomCue.new(s, MAP, r)
 	assert(made.ok, "RoomCue.new failed")
 	return made.value
@@ -186,7 +186,7 @@ test("fill outside the track gives nil and leaves the context untouched", functi
 end)
 
 test("a scene with no row gives no intent and is listed once in missing", function()
-	local only: { [string]: RoomRow } = { [SCENE.Orbit] = rows[SCENE.Orbit] }
+	local only: { [SceneId]: RoomRow } = { [SCENE.Orbit] = rows[SCENE.Orbit] }
 	local cues = build(SCORE, only)
 	assert(cues.entries[3].row == nil, "hammer row")
 	assert(#cues.missing == 1 and cues.missing[1] == SCENE.Hammer, "missing")

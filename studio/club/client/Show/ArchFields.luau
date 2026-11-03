@@ -15,20 +15,21 @@
 --   checkParams(params: ArchParams) -> Outcome<ArchParams>: InvalidInput when a param is out of its range
 --     (RoomTypes.ArchParams). The adapter checks its params once; evaluate, wash, strobe and onsets take checked params;
 --   frames(rig) -> { ArchFrame }: the rig's frames, one per domain in declaration order; the same tables every frame;
---   evaluate(rig, row: ArchRow, ctx: RoomContext, params, gate: Gate?) -> boolean: fills every frame's levels and
+--   evaluate(rig, row: ArchRow, ctx: RoomContext, params, gate: FlashGate?) -> boolean: fills every frame's levels and
 --     accentShares for ctx.beat. False (frames at 0) for a row with an unknown field, a periodBeats not finite and
 --     positive or an intensity outside [0, 1]; the caller warns;
 --   wash(row, ctx, params, out: WashSample) -> boolean: the wash's role and mix (below); false for an invalid row;
---   strobe(row, ctx, params, gate: Gate?) -> number: the strobes' strength this frame (below);
+--   strobe(row, ctx, params, gate: FlashGate?) -> number: the strobes' strength this frame (below);
 --   onsets(row, params, startBeat, endBeat, beatTime: (beat: number) -> number, out: { Onset }) -> number: appends the
 --     field's intended flash onsets in [startBeat, endBeat), the cue's own start and end beats, and returns how many.
 --     Ids are the field and the onset beat (ONSET_ID), so the same cue gives the same ids; priority is the row's
 --     intensity. Onsets are concentric_impact's impacts, alternate's bank switches when params.alternateFlashes, and
 --     clockwork's steps when params.strobe and params.clockworkStrobe;
---   Gate = (time: number, beat: number) -> boolean: whether the room's aggregate flash guard accepted the onset at that
---     beat. evaluate and strobe pass the onset's beat and its time ctx.songTime + (beat - ctx.beat) * ctx.beatSeconds,
---     linear in the frame's local beat period, so a guard matching the onsets list should match by beat. A nil gate
---     accepts every onset.
+--   gate: a RoomTypes.FlashGate, (time: number) -> boolean, whether the room's aggregate flash guard accepted the
+--     onset at that song time (FlashGuard.gate). evaluate and strobe ask it about the onset beat's time
+--     ctx.songTime + (beat - ctx.beat) * ctx.beatSeconds, linear in the frame's local beat period: exact under the
+--     current tempo, and within one beat's tempo drift of beatTime(beat) otherwise, which the guard's tolerance
+--     absorbs. A nil gate accepts every onset.
 --
 -- Levels: a sample's level is floor + (intensity - floor) * shape * ramp, with floor = min(params.floor,
 -- row.intensity), the look's shape in [0, 1] (ArchLooks) and ramp the cue-edge fade, smooth5 of the beats to the
@@ -75,7 +76,7 @@ type DomainSlot = ArchLooks.DomainSlot
 type DomainTopology = RoomTypes.DomainTopology
 type FieldState = ArchLooks.FieldState
 
-export type Gate = (time: number, beat: number) -> boolean
+type FlashGate = RoomTypes.FlashGate
 
 -- a rig: its domain layouts, their frames, the frame's shared state and the keyed slot memos (the slot index each
 -- text was built for)
@@ -309,13 +310,13 @@ local function onsetTime(ctx: RoomContext, beat: number): number
 end
 
 -- whether the guard accepted the onset at beat; an onset at or past the cue's end isn't the cue's, so it never fires
-local function accepts(gate: Gate?, ctx: RoomContext, beat: number): boolean
+local function accepts(gate: FlashGate?, ctx: RoomContext, beat: number): boolean
 	if beat >= ctx.cueEndBeat then
 		return false
 	elseif gate == nil then
 		return true
 	end
-	return gate(onsetTime(ctx, beat), beat)
+	return gate(onsetTime(ctx, beat))
 end
 
 -- the beats between the field's flash onsets, or nil when it has none
@@ -330,7 +331,7 @@ local function flashEvery(row: ArchRow, params: ArchParams): number?
 	return nil
 end
 
-local function fillImpacts(rig: ArchRig, row: ArchRow, ctx: RoomContext, params: ArchParams, gate: Gate?)
+local function fillImpacts(rig: ArchRig, row: ArchRow, ctx: RoomContext, params: ArchParams, gate: FlashGate?)
 	local state = rig.state
 	local interval = row.periodBeats * params.impactPeriods
 	state.impactInterval = interval
@@ -344,7 +345,7 @@ local function fillImpacts(rig: ArchRig, row: ArchRow, ctx: RoomContext, params:
 	state.impactGatePrev = index > 0 and accepts(gate, ctx, ctx.cueStartBeat + (index - 1) * interval)
 end
 
-local function fillAlternate(rig: ArchRig, row: ArchRow, ctx: RoomContext, params: ArchParams, gate: Gate?)
+local function fillAlternate(rig: ArchRig, row: ArchRow, ctx: RoomContext, params: ArchParams, gate: FlashGate?)
 	local state = rig.state
 	local index = math.floor(state.sinceCue / params.alternateEvery)
 	state.alternateIndex = index
@@ -386,7 +387,7 @@ local function heldBeats(sinceCue: number, params: ArchParams): number
 	return sinceCue - params.holdBeats
 end
 
-local function fillState(rig: ArchRig, row: ArchRow, ctx: RoomContext, params: ArchParams, gate: Gate?)
+local function fillState(rig: ArchRig, row: ArchRow, ctx: RoomContext, params: ArchParams, gate: FlashGate?)
 	local state = rig.state
 	local period = row.periodBeats
 	local sinceCue = ctx.beat - ctx.cueStartBeat
@@ -434,7 +435,13 @@ local function clear(rig: ArchRig)
 	end
 end
 
-function ArchFields.evaluate(rig: ArchRig, row: ArchRow, ctx: RoomContext, params: ArchParams, gate: Gate?): boolean
+function ArchFields.evaluate(
+	rig: ArchRig,
+	row: ArchRow,
+	ctx: RoomContext,
+	params: ArchParams,
+	gate: FlashGate?
+): boolean
 	local look = ArchLooks.Looks[row.field]
 	if look == nil or not validRow(row) then
 		clear(rig)
@@ -483,7 +490,7 @@ function ArchFields.wash(row: ArchRow, ctx: RoomContext, params: ArchParams, out
 	return true
 end
 
-function ArchFields.strobe(row: ArchRow, ctx: RoomContext, params: ArchParams, gate: Gate?): number
+function ArchFields.strobe(row: ArchRow, ctx: RoomContext, params: ArchParams, gate: FlashGate?): number
 	if not (params.strobe and Comfort.allowsPulse(ctx) and validRow(row)) then
 		return 0
 	end
