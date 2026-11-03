@@ -9,9 +9,10 @@ own, the rungs stand at the archive's pitch up to the cap's top, and the stiles 
 riser well (answer 108): the access side (the riser box's -u wall) faces the pad's centre and stays clear, every
 other side is closed (fence, plinth edge, the propped hatch, or a guard and the cabinets beside it), and the guard
 stands the house guard height with nothing across below its top rail, clear of the fence, the gate, the cabinets and
-the climbing line. Parts are read through RowWriter.part and corners, the Meta, Models
-and Gates rows as the writer was given them (tables()' encoding is the builder's). Prints each failure and one DONE
-line; exits nonzero on a failure. Run from the repo root:
+the climbing line; nothing but the propped hatch and the fence line's reach stands in the well's opening, up to a
+standing avatar over the plinth. Parts are read through RowWriter.part and corners, the Meta, Models and Gates rows as
+the writer was given them (tables()' encoding is the builder's). Prints each failure and one DONE line; exits nonzero
+on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_production_compounds_test.py
 """
 import math
@@ -592,6 +593,36 @@ def test_well_guard(c, t, label):
           len(flat) == 0, repr(sorted(set(flat))))
 
 
+WELL_OVER = ("riser_hatch", "riser_hatch.knuckle", "riser_hatch.handle")  # the propped hatch stands over the opening
+FENCE_LINE = ("fence_panel", "compound_gate")  # the fence line and its gate's leaf: the well stands against (and, where
+#                                                a column's base plate pushes it, just under) the line's thickness
+
+
+def test_well_clear(c, t, label):
+    """Nothing stands in the riser well's opening, from the riser's foot to a standing avatar over the plinth's top (in
+    plan, within the table's rounding), but the propped hatch (it stands over the opening's edge) and the fence line
+    with its gate (its posts' feet reach over the edge where the well stands against the line, and where a column's base
+    plate pushes the well out, the line's thickness stands just over it): no pylon member at grade, base plate, cable
+    tray, cabinet or its base, and no pad or plinth piece."""
+    r, pl = c["Riser"], c["Plinth"]
+    row = [sr.SHAPE_BOX, *r["C"], r["S"][0], r["S"][1], r["S"][2], r["Yaw"], 0, 0, "", 0, "", 0]
+    hole = local_aabb(row, pl)
+    z0, z1 = r["C"][2] - r["S"][2] / 2, pl["C"][2] + pl["S"][2] / 2 + spc.AVATAR_H
+    hit = []
+    for q in own_parts(t, c):
+        comp = meta_of(t, q)[ME["component"]]
+        if comp in WELL_OVER or comp.split(spc.DETAIL_SEP)[0] in FENCE_LINE:
+            continue
+        b = local_aabb(q, pl)
+        zs = [p[2] for p in sr.corners(q)]
+        inside = (b[0] < hole[1] - ROUND_TOL and hole[0] < b[1] - ROUND_TOL and b[2] < hole[3] - ROUND_TOL
+                  and hole[2] < b[3] - ROUND_TOL)
+        if inside and min(zs) < z1 - TOL and z0 < max(zs) - TOL:
+            hit.append(meta_of(t, q)[ME["sourceId"]] + ":" + comp)
+    check("%s: nothing stands in the riser well's opening but the hatch and the fence line's reach" % label,
+          len(hit) == 0, repr(sorted(set(hit))[:6]))
+
+
 def test_real_data():
     """The real Production table, once seoul_production.py is on the branch: every gate opens a quarter turn,
     outward, and every model stays within the chunk limit."""
@@ -625,6 +656,7 @@ def test_real_data():
         label = "real data: compound %d" % comp["Index"]
         test_climb(comp, t, label)
         test_well_guard(comp, t, label)
+        test_well_clear(comp, t, label)
     print("NOTE real data: %d compound parts" % rs.count())
 
 
@@ -639,6 +671,7 @@ def main():
     test_openings(prod, t)
     test_climb(prod["Compounds"][0], t, "mock")
     test_well_guard(prod["Compounds"][0], t, "mock")
+    test_well_clear(prod["Compounds"][0], t, "mock")
     test_real_data()
     wrapped = sr.Rows()
     spc.rows(wrapped, dict(Production=dict(Compounds=[mock_compound()], Finish=FINISH,

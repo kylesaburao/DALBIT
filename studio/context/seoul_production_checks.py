@@ -24,6 +24,7 @@ SP = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production.py")
                     "FIT_TOL", "ANGLE_TOL", "_tables", "_stadium_value", "_placeholders_in_use", "_plinths", "_unit",
                     "_local", "_angle_gap"))
 AVATAR_H = SP["AVATAR_H"]
+QUARTER_TURN, PRECISION = SP["QUARTER_TURN"], SP["PRECISION"]
 RW = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_rows.py"), run_name="notmain")
 sr, fx, rig = RW["sr"], RW["fixtures"], RW["rig"]
 
@@ -201,17 +202,15 @@ def _every(compounds, test, message):
     return not bad, message + (": compounds " + ", ".join(bad) if bad else "")
 
 
-def _aabb_corners(box):
-    xs, ys = zip(*_corners(box))
-    return [(x, y) for x in (min(xs), max(xs)) for y in (min(ys), max(ys))]
-
-
 def _check_risers(prod):
     comps = prod["Compounds"]
     fences = prod["Spots"]["Floor"]["Exclusions"]
     return [
-        _every(comps, lambda c: _inside(_aabb_corners(c["Riser"]), c["Plinth"]),
-               "every riser's plan bounding box inside its plinth"),
+        _every(comps, lambda c: _square(c["Riser"]["Yaw"], c["Plinth"]["Yaw"]), "every riser square to its compound"),
+        _every(comps, lambda c: _inside(_corners(c["Riser"]), c["Plinth"]),
+               "every riser inside its plinth, in the compound's frame"),
+        _every(comps, lambda c: _inside([f[k][:2] for f in c["Fences"] for k in ("A", "B")], c["Plinth"]),
+               "every fence line stands on its plinth, within its edge"),
         _every(comps, lambda c: _inside(_corners(c["Riser"]), fences[c["Index"] - 1]),
                "every riser's hatch inside its fence"),
         _every(comps, lambda c: not any(_overlap(c["Riser"], cab) for cab in c["Cabinets"]),
@@ -222,6 +221,12 @@ def _check_risers(prod):
                and not any(_overlap(a, b) for i, a in enumerate(c["Cabinets"]) for b in c["Cabinets"][i + 1:]),
                "every cabinet inside its fence and clear of the others"),
     ]
+
+
+def _square(a, b):
+    """Two plan yaws a whole number of quarter turns apart, within the table's rounding (PRECISION)."""
+    off = (a - b) % QUARTER_TURN
+    return min(off, QUARTER_TURN - off) <= 10 ** -PRECISION
 
 
 def _access_faces_centre(c):
