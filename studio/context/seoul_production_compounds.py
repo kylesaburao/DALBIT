@@ -14,9 +14,19 @@ through s1's row writer (seoul_rows.RowWriter, docs/detail-notes/seoul/rows.md) 
   brass lines, the cable tray with clamps, the array hanger and suspension (the line-array modules are fixtures), the
   two service landings (walkable decks round the ladder's opening, grating and kick plates) and their guards (the top
   rail, a mid rail and posts);
-- Ladder: two stiles and one rung part per archive rung (climbable: rungs collide; no TrussPart).
-Every archive member is exactly one part whose Meta names its id and its role as the component; detail parts carry
-their member's id with the component "<role>.<detail>". Players may climb anything: nothing here stops them.
+- Ladder: two stiles and one rung part per archive rung (climbable: rungs collide; no TrussPart), carried up to the
+  cap's top by house rungs at the archive's pitch, and house stile extensions standing LADDER_HANDHOLD above it;
+- Riser guard: a low guard (top rail, mid rail, posts) on the riser well's open sides, just outside the hatch lip; the
+  hatch's side stays open for s5's well ladder, and a side the fence closes needs none.
+The climbing line: the ladder stands on the inner face of its pylon face's horizontals, which stand proud of the rungs
+on the outside, so it is climbed from the pylon's inside (toward the cap's centre). The line is the ladder's width
+(each stile's outer face) by CLIMB_ROOM inward from its inner face, from the plinth to the cap's top, the topmost
+surface the ladder serves (the archive's stiles run well past the upper landing toward the cap's underside).
+Every landing it passes, and the cap, opens round it; nothing collidable stands in it.
+Every archive member is exactly one part whose Meta names its id and its role as the component (a landing or the cap
+cut round the climbing line keeps its largest piece as that part); detail parts carry their member's id with the
+component "<role>.<detail>". House parts carry "house.<group>.<role>.<nnn>" ids and their parent's group and role.
+Players may climb anything: nothing here stops them.
 
 API
     rows(rs, tables) -> list of Models indices, one compound model per compound in table order
@@ -27,6 +37,9 @@ API
         cylinder rung_d across. meta is one Meta index for every part, or a list of 2 + len(rungs) (stiles, then
         rungs). Every part collides; flags apply to all.
     STRUCTURAL_COMPONENTS: the components written with FLAG_STRUCTURAL (for checks).
+    CLIMB_ROOM, LADDER_HANDHOLD: the climbing line's depth inward from the ladder's inner face, and the stiles' reach
+        above the top surface, in studs (for checks).
+    WELL_GUARD_ID: the riser guard's house id pattern, by compound index (for checks).
 
 Units: plan studs, z above the street; yaw in plan degrees (Kit.yaw). Every detail size below is studs.
 The suite: python3 studio/context/tests/seoul_production_compounds_test.py
@@ -34,6 +47,7 @@ The suite: python3 studio/context/tests/seoul_production_compounds_test.py
 import math
 from collections import namedtuple
 
+import context_plan
 from seoul_rows import (FINISH_CONTEXT, FINISH_PALETTE, FLAG_DECOR, FLAG_STRUCTURAL, SHAPE_BOX, SHAPE_CYL,
                         STREAM_ATOMIC, STREAM_DEFAULT, is_finish)
 
@@ -85,11 +99,24 @@ TRAY_CLAMP = (0.08, 0.25, 6.0)  # a cable tray clamp: proud each side, height, t
 SHACKLE_D = 0.5             # the shackle ball where the suspension meets the hanger
 GRATING = (0.1, 0.5, 0.04)  # landing grating bars: width, pitch, proud of the deck
 KICK = (0.1, 0.5)           # a landing kick plate: thickness, height
-LADDER_HOLE = (0.1, 0.5, 3.0)  # the landing's opening at the ladder: clear of each stile's outer face, past the
-#                               rungs inward, the climber's room outward (a standing avatar's depth with margin)
 GUARD_POST = (0.25, 4.0)    # a guard post: square section, the most apart
 GUARD_MID_AT = 0.5          # the guard's mid rail as a share of the top rail's height above the deck
 LADDER_RUNG_D = 0.27        # ladder_rows' default rung diameter
+
+# The climbing line (a standing avatar's height, Plan.AVATAR_H, as seoul_production reads it)
+AVATAR_H = context_plan.P["AVATAR_H"]
+LADDER_CLEAR = 0.1          # an opening's clearance past each stile's outer face, the ladder's back and the climber
+CLIMB_ROOM_SHARE = 0.5      # the climbing line's depth as a share of a standing avatar: an R15's body (about a stud
+#                             deep) with its knees and elbows bent to the rungs, and the head's margin at a landing
+CLIMB_ROOM = AVATAR_H * CLIMB_ROOM_SHARE
+LADDER_HANDHOLD_SHARE = 0.65  # the stiles' reach above the top surface as a share of a standing avatar: the fixed-
+#                               ladder rule's 1.07 m on a 1.65 m figure, at hand height for the step off
+LADDER_HANDHOLD = AVATAR_H * LADDER_HANDHOLD_SHARE
+
+# Riser guard (the well's low guard, in the landing guards' vocabulary: GUARD_POST, GUARD_MID_AT, their rail section)
+WELL_GUARD_SHARE = 0.4      # its top rail's top above the plinth as a share of a standing avatar: about an R15's hip,
+#                             a kerb rail that stops a walker at the well without walling it in
+WELL_GUARD_H = AVATAR_H * WELL_GUARD_SHARE
 
 # ---- rows ----------------------------------------------------------------------------------------------------------
 CHUNK_LIMIT = 1000          # the most parts in one model (rows.md: a model is a chunk)
@@ -97,10 +124,14 @@ COMPOUND_NAME = "Compound%02d"
 SUB = dict(Ground="Ground", Fence="Fence", Gate="Gate", Cabinets="Cabinets", Pylon="Pylon", Ladder="Ladder")
 PLACEMENT = "compound.%02d"  # every compound part's PlacementGroup
 HATCH_ID = "house.production.riser_hatch.%03d"
+WELL_GUARD_ID = "house.production.riser_guard.%03d"
 ID_SEP = "."
 HOUSE = "house"             # a house-added object's id prefix: house.<group>.<role>.<nnn>
+HOUSE_NUMBER = "%03d"       # a house id's <nnn>
 DETAIL_SEP = "."
 EPS = 1e-6
+ALIGN_TOL = 1e-2            # studs: a fence panel's ends this close across a well side run along it (the table keeps
+#                             thousandths, which the compound's yaw turns into a slant this small)
 QUARTER = 90.0              # degrees: a quarter turn (a frame's v axis; a plumb cylinder's pitch)
 
 # Archive materials (the Finish table's keys)
@@ -117,7 +148,8 @@ D = dict(piece="piece", brass="brass", knuckle="knuckle", handle="handle", post=
 STRUCTURAL_COMPONENTS = frozenset((
     "independent_foundation", "independent_foundation.piece", "compound_plinth", "compound_plinth.piece",
     "fence_panel.post", "pylon_column", "pylon_column.plate", "pylon_horizontal", "pylon_diagonal", "pylon_cap",
-    "array_hanger", "service_platform", "service_platform.piece", "safety_guard.post", "ladder_stile", "ladder_rung"))
+    "pylon_cap.piece", "array_hanger", "service_platform", "service_platform.piece", "safety_guard.post",
+    "riser_guard.post", "ladder_stile", "ladder_rung"))
 
 # ---- the adapter: the only reader of the Production table's shapes -------------------------------------------------
 Beam = namedtuple("Beam", "id a b w h")
@@ -127,6 +159,11 @@ Gate = namedtuple("Gate", "id hinge width height closed_yaw open_yaw clearance")
 Riser = namedtuple("Riser", "index id box")
 Pylon = namedtuple("Pylon", "columns horizontals diagonals cap stiles rungs platforms guards tray hanger suspension")
 Compound = namedtuple("Compound", "index id centre yaw pad plinth fences gate cabinets riser pylon")
+# The climbing line in plan: mid the ladder's centre-line point between its stiles, across its unit width (stile 0 to
+# 1), inward its unit normal into the pylon (the climbing side); half to each stile's outer face, face to its inner
+# and back faces; z0 the plinth top, top the top surface (the cap's), reach the stiles' top; pitch the archive's rung
+# pitch; rungs the house rungs' (a, b) ends above the archive's top rung.
+Climb = namedtuple("Climb", "mid across inward half face z0 top reach pitch rungs")
 
 FINISH_TABLE = {"Palette": FINISH_PALETTE, "Context": FINISH_CONTEXT}  # A's (table, key) pairs -> finish prefixes
 
@@ -271,8 +308,16 @@ def _is_plumb(beam):
 class _Writer:
     """One compound's emission context: the row writer, its finishes, its placement and the Meta for each id."""
 
-    def __init__(self, rs, finishes, placement):
-        self.rs, self.fin, self.placement = rs, finishes, placement
+    def __init__(self, rs, finishes, placement, serial):
+        self.rs, self.fin, self.placement, self.serial = rs, finishes, placement, serial
+
+    def house_id(self, parent_id):
+        """The next house id for a part added to parent_id's group and role: house.<group>.<role>.<nnn>, numbered
+        through the section (serial is shared by every compound's writer)."""
+        group, role = _component(parent_id)
+        key = (group, role)
+        self.serial[key] = self.serial.get(key, 0) + 1
+        return ID_SEP.join((HOUSE, group, role, HOUSE_NUMBER % self.serial[key]))
 
     def meta(self, source_id, detail=None):
         group, component = _component(source_id, detail)
@@ -346,6 +391,17 @@ def _ground(w, c, model):
     _edge_lines(w, c.plinth, hole, c.plinth.id, D["brass"], MAT["bronze"], model, PLINTH_BRASS, _top(c.plinth), 0.0)
     if hole is not None:
         _hatch(w, c, hole, model)
+        _well_guard(w, c, hole, model)
+
+
+def _hatch_side(hole):
+    """The hole's side the hatch stands beside, (along_u, sign): its longer side (along u when along_u) nearest the
+    plinth's centre, on the hole's sign side of its middle (+1 the u1 or v1 side, -1 the u0 or v0 side)."""
+    u0, u1, v0, v1 = hole
+    cu, cv = (u0 + u1) / 2, (v0 + v1) / 2
+    along_u = u1 - u0 >= v1 - v0
+    sign = (-1 if cv > 0 else 1) if along_u else (-1 if cu > 0 else 1)  # toward the plinth's centre
+    return along_u, sign
 
 
 def _hatch(w, c, hole, model):
@@ -357,9 +413,8 @@ def _hatch(w, c, hole, model):
     _lip(w, c.plinth, hole, hid, model)
     u0, u1, v0, v1 = hole
     cu, cv = (u0 + u1) / 2, (v0 + v1) / 2
-    along_u = u1 - u0 >= v1 - v0
+    along_u, sign = _hatch_side(hole)
     length, depth = (u1 - u0, v1 - v0) if along_u else (v1 - v0, u1 - u0)
-    sign = (-1 if cv > 0 else 1) if along_u else (-1 if cu > 0 else 1)  # toward the plinth's centre
     hinge = _to_plan(f, cu, cv + sign * depth / 2) if along_u else _to_plan(f, cu + sign * depth / 2, cv)
     edge = (hinge[0], hinge[1], f[2] + (0.0 if along_u else QUARTER))
     out = sign if along_u else -sign  # the edge frame's v toward the plinth's centre, away from the opening
@@ -393,6 +448,89 @@ def _lip(w, box, hole, source_id, model):
             w.local(source_id, D["kick"], MAT["steel"], model, _frame(box), mid, off, z, size)
         else:
             w.local(source_id, D["kick"], MAT["steel"], model, _frame(box), off, mid, z, size, yaw_off=QUARTER)
+
+
+def _hole_sides(hole):
+    """The hole's four sides as (along_u, sign, at, lo, hi): along_u when the side runs along u, sign its outward
+    normal's sign, at its coordinate across, (lo, hi) its span along."""
+    u0, u1, v0, v1 = hole
+    return [(True, -1, v0, u0, u1), (True, 1, v1, u0, u1), (False, -1, u0, v0, v1), (False, 1, u1, v0, v1)]
+
+
+def _fence_reach(c, side):
+    """Where the fence reaches toward the hole (in the plinth's frame, across the side: its posts' and foot plates'
+    inner faces, ALIGN_TOL clear) when a fence panel parallel to the side leaves no room for a guard between its inner
+    face and the hole's edge (a kick plate and a post); None if none does."""
+    along_u, sign, at, lo, hi = side
+    f = _frame(c.plinth)
+    for fb in c.fences:
+        a, b = _to_local(f, fb.a), _to_local(f, fb.b)
+        k = 1 if along_u else 0  # the coordinate across the side
+        if abs(a[k] - b[k]) > ALIGN_TOL:
+            continue  # not parallel to the side
+        s0, s1 = sorted((a[1 - k], b[1 - k]))
+        if s1 <= lo + EPS or hi - EPS <= s0:
+            continue  # beside the side, not across from it
+        line = (a[k] + b[k]) / 2
+        face = line - sign * fb.w / 2
+        if sign * (line - at) > 0 and sign * (face - at) < KICK[0] + GUARD_POST[0]:
+            # the panel's centre line lies outside the edge, its inner face too close for a guard
+            return line - sign * (max(fb.w, FENCE_POST_W, FENCE_FOOT[0]) / 2 + ALIGN_TOL)
+    return None
+
+
+def _well_guard_runs(c, hole):
+    """The riser guard's runs, [(along_u, at, lo, hi)] in the plinth's frame: one per open side (not the hatch's, not at
+    the plinth's edge, not closed by the fence), standing just outside the lip, its ends wrapping the lip's corners or
+    stopping short of the fence (_fence_reach) or at the plinth's edge."""
+    hu, hv = c.plinth.s[0] / 2, c.plinth.s[1] / 2
+    hatch = _hatch_side(hole)
+    off = KICK[0] + GUARD_POST[0] / 2  # the post's centre outside the hole's edge, against the lip
+    stop = {}  # (along_u, sign) -> where a run along the other axis ends at that side
+    open_sides = []
+    for side in _hole_sides(hole):
+        along_u, sign, at = side[:3]
+        edge = hv if along_u else hu
+        reach = _fence_reach(c, side)
+        if abs(abs(at) - edge) <= EPS:
+            stop[(along_u, sign)] = sign * edge - sign * GUARD_POST[0] / 2
+        elif reach is not None:
+            stop[(along_u, sign)] = reach - sign * GUARD_POST[0] / 2
+        else:
+            stop[(along_u, sign)] = at + sign * off
+            if (along_u, sign) != hatch:
+                open_sides.append(side)
+    return [(along_u, at + sign * off, stop[(not along_u, -1)], stop[(not along_u, 1)])
+            for along_u, sign, at, _, _ in open_sides]
+
+
+def _well_guard(w, c, hole, model):
+    """The riser well's low guard on _well_guard_runs: posts at most GUARD_POST apart (a corner's post shared), a top
+    rail along each run at WELL_GUARD_H and a mid rail between neighbouring posts, in the landing guards' section."""
+    if len(c.pylon.guards) == 0:
+        raise ValueError("seoul_production_compounds: compound %d has no landing guard to take the riser guard's "
+                         "rail section from" % c.index)
+    gid, f, ptop = WELL_GUARD_ID % c.index, _frame(c.plinth), _top(c.plinth)
+    g = c.pylon.guards[0]
+    rail = ptop + WELL_GUARD_H - g.h / 2
+    post_w = GUARD_POST[0]
+    mid_z = ptop + (rail - g.h / 2 - ptop) * GUARD_MID_AT
+    placed = []
+    for along_u, at, lo, hi in _well_guard_runs(c, hole):
+        def plan(s, z, along_u=along_u, at=at):
+            x, y = _to_plan(f, s, at) if along_u else _to_plan(f, at, s)
+            return x, y, z
+        posts = _stations(lo, hi, GUARD_POST[1])
+        for s in posts:
+            p = plan(s, 0.0)
+            if any(math.dist(p[:2], q) <= post_w / 2 for q in placed):
+                continue  # a corner's post is the neighbouring run's
+            placed.append(p[:2])
+            w.box(gid, D["post"], MAT["fence"], model, (p[0], p[1], (ptop + rail - g.h / 2) / 2),
+                  (post_w, post_w, rail - g.h / 2 - ptop), f[2])
+        w.member(gid, None, MAT["fence"], model, plan(lo, rail), plan(hi, rail), g.w, g.h)
+        for a, b in zip(posts, posts[1:]):
+            w.member(gid, D["rail"], MAT["fence"], model, plan(a, mid_z), plan(b, mid_z), g.w, g.h)
 
 
 # ---- fence ---------------------------------------------------------------------------------------------------------
@@ -525,14 +663,16 @@ def _pylon(w, c, model):
         _column(w, c, col, floor, model)
     for m in p.horizontals + p.diagonals:
         w.member(m.id, None, MAT["structural"], model, m.a, m.b, m.w, m.h)
-    w.box(p.cap.id, None, MAT["steel"], model, p.cap.c, p.cap.s, p.cap.yaw)
-    _edge_lines(w, p.cap, None, p.cap.id, D["brass"], MAT["bronze"], model, CAP_BRASS, _top(p.cap), 0.0)
+    climb = _climb(c)
+    cap_hole = _ladder_hole(climb, p.cap)
+    _pieces(w, p.cap, cap_hole, MAT["steel"], model)
+    _edge_lines(w, p.cap, cap_hole, p.cap.id, D["brass"], MAT["bronze"], model, CAP_BRASS, _top(p.cap), 0.0)
     _tray(w, p.tray, model)
     w.beam(p.hanger, None, MAT["structural"], model, c.yaw)
     w.beam(p.suspension, None, MAT["steel"], model, c.yaw)
     top = max(p.suspension.a, p.suspension.b, key=lambda q: q[2])
     w.box(p.suspension.id, D["shackle"], MAT["steel"], model, top, (SHACKLE_D, SHACKLE_D, SHACKLE_D), decor=True)
-    holes = [_ladder_hole(c, deck) for deck in p.platforms]
+    holes = [_ladder_hole(climb, deck) for deck in p.platforms]
     for deck, hole in zip(p.platforms, holes):
         _landing(w, deck, hole, model)
     for g in p.guards:
@@ -571,25 +711,43 @@ def _tray(w, tray, model):
                 (tray.s[0] + 2 * TRAY_CLAMP[0], tray.s[1] + 2 * TRAY_CLAMP[0], TRAY_CLAMP[1]), decor=True)
 
 
-def _ladder_hole(c, deck):
-    """The deck's local opening where the ladder passes: past each stile, past the rungs inward and the climber's room
-    outward (away from the pylon's centre); None when the ladder misses the deck."""
-    a, b = c.pylon.stiles[0], c.pylon.stiles[1]
-    z_lo, z_hi = min(a.a[2], a.b[2]), max(a.a[2], a.b[2])
-    if not z_lo < deck.c[2] < z_hi:
-        return None
+def _climb(c):
+    """The compound's Climb (the namedtuple's comment): the archive ladder's line, its climbing side into the pylon
+    (toward the cap's centre), and its house rungs at the archive's pitch up to the cap's top."""
+    p = c.pylon
+    if len(p.stiles) != 2 or len(p.rungs) < 2:
+        raise ValueError("seoul_production_compounds: compound %d's ladder needs 2 stiles and 2 rungs, has %d and %d"
+                         % (c.index, len(p.stiles), len(p.rungs)))
+    a, b = p.stiles
     wx, wy = b.a[0] - a.a[0], b.a[1] - a.a[1]
     wl = math.hypot(wx, wy)
     wx, wy = wx / wl, wy / wl
-    nx, ny = -wy, wx
     mid = ((a.a[0] + b.a[0]) / 2, (a.a[1] + b.a[1]) / 2)
-    if nx * (mid[0] - c.pylon.cap.c[0]) + ny * (mid[1] - c.pylon.cap.c[1]) < 0:
-        nx, ny = -nx, -ny  # n points out, away from the pylon's centre
-    clear, inside, outside = LADDER_HOLE
+    nx, ny = -wy, wx
+    if nx * (p.cap.c[0] - mid[0]) + ny * (p.cap.c[1] - mid[1]) < 0:
+        nx, ny = -nx, -ny  # inward, toward the pylon's centre
+    rungs = sorted(p.rungs, key=lambda r: r.a[2])
+    pitch = (rungs[-1].a[2] - rungs[0].a[2]) / (len(rungs) - 1)
+    top, last = _top(p.cap), rungs[-1]
+    count = math.floor((top - last.a[2]) / pitch + EPS)
+    extra = [((last.a[0], last.a[1], last.a[2] + k * pitch), (last.b[0], last.b[1], last.b[2] + k * pitch))
+             for k in range(1, count + 1)]
+    return Climb(mid=mid, across=(wx, wy), inward=(nx, ny), half=wl / 2 + max(a.w, b.w) / 2,
+                 face=max(a.h / 2, b.h / 2, rungs[0].w / 2), z0=_top(c.plinth), top=top,
+                 reach=top + LADDER_HANDHOLD, pitch=pitch, rungs=extra)
+
+
+def _ladder_hole(climb, deck):
+    """The deck's local opening round the climbing line: LADDER_CLEAR past each stile's outer face and the ladder's
+    back, CLIMB_ROOM and LADDER_CLEAR inward from its inner face; None when the ladder misses the deck."""
+    if not climb.z0 < deck.c[2] < climb.reach:
+        return None
+    (wx, wy), (nx, ny) = climb.across, climb.inward
+    side = climb.half + LADDER_CLEAR
     pts = []
-    for p, s in ((a.a, -(a.w / 2 + clear)), (b.a, b.w / 2 + clear)):
-        for n in (-inside, outside):
-            pts.append((p[0] + wx * s + nx * n, p[1] + wy * s + ny * n))
+    for s in (-side, side):
+        for n in (-(climb.face + LADDER_CLEAR), climb.face + CLIMB_ROOM + LADDER_CLEAR):
+            pts.append((climb.mid[0] + wx * s + nx * n, climb.mid[1] + wy * s + ny * n))
     return _hole_in(deck, pts)
 
 
@@ -625,9 +783,9 @@ def _in_opening(deck, hole, u, v, half):
 
 
 def _guard(w, g, deck, hole, model):
-    """The archive's top rail, posts where the deck is under them and a mid rail between neighbouring posts. On the
-    archive's landings the ladder's opening spans nearly the whole guard, so a guard there keeps its rail and two end
-    posts only: a middle post or a mid rail would stand in the climb (s3's decision)."""
+    """The archive's top rail, posts where the deck is under them and clear of the ladder's opening, and a mid rail
+    between neighbouring posts. The archive's guards stand on the landings' outer edges, behind the ladder from the
+    climbing side, so the climbing line passes none of them."""
     top = _top(deck)
     w.member(g.id, None, MAT["fence"], model, g.a, g.b, g.w, g.h)
     length = math.dist(g.a[:2], g.b[:2])
@@ -673,16 +831,33 @@ def ladder_rows(rows, stile_a, stile_b, rungs, *, finish, meta, model, rung_d=LA
 
 
 def _ladder(w, c, model):
+    """The archive's ladder one for one, then its extension (_ladder_extension)."""
     p = c.pylon
     stiles = [(s.a, s.b, s.w, s.h) for s in p.stiles]
     metas = [w.meta(s.id) for s in p.stiles] + [w.meta(r.id) for r in p.rungs]
+    rung_d = p.rungs[0].w if p.rungs else LADDER_RUNG_D
     ladder_rows(w.rs, stiles[0], stiles[1], [(r.a, r.b) for r in p.rungs], finish=w.fin[MAT["steel"]], meta=metas,
-                model=model, rung_d=p.rungs[0].w if p.rungs else LADDER_RUNG_D)
+                model=model, rung_d=rung_d)
+    _ladder_extension(w, c, _climb(c), rung_d, model)
+
+
+def _ladder_extension(w, c, climb, rung_d, model):
+    """House stiles from each archive stile's top to climb.reach and house rungs at climb.rungs, through ladder_rows,
+    each with its own house id in its parent's group and role."""
+    p = c.pylon
+    tops = [max(s.a, s.b, key=lambda q: q[2]) for s in p.stiles]
+    if max(q[2] for q in tops) >= climb.reach - EPS:
+        raise ValueError("seoul_production_compounds: compound %d's stiles already stand past their reach %.3f: the "
+                         "extension expects them short of the cap's top" % (c.index, climb.reach))
+    stiles = [(q, (q[0], q[1], climb.reach), s.w, s.h) for q, s in zip(tops, p.stiles)]
+    metas = [w.meta(w.house_id(s.id)) for s in p.stiles] + [w.meta(w.house_id(p.rungs[0].id)) for _ in climb.rungs]
+    ladder_rows(w.rs, stiles[0], stiles[1], climb.rungs, finish=w.fin[MAT["steel"]], meta=metas, model=model,
+                rung_d=rung_d)
 
 
 # ---- compounds -----------------------------------------------------------------------------------------------------
-def _one(rs, c, finishes):
-    w = _Writer(rs, finishes, PLACEMENT % c.index)
+def _one(rs, c, finishes, serial):
+    w = _Writer(rs, finishes, PLACEMENT % c.index, serial)
     top = rs.model(COMPOUND_NAME % c.index, stream=STREAM_ATOMIC)
     models = [top]
     for key, build in (("Ground", _ground), ("Fence", _fence), ("Cabinets", _cabinets), ("Pylon", _pylon),
@@ -702,4 +877,5 @@ def _one(rs, c, finishes):
 def rows(rs, tables):
     """The compounds' rows into rs (module docstring); returns their models."""
     compounds, finishes = _read(tables)
-    return [_one(rs, c, finishes) for c in compounds]
+    serial = {}  # house ids' running numbers through the section, by (group, role)
+    return [_one(rs, c, finishes, serial) for c in compounds]
