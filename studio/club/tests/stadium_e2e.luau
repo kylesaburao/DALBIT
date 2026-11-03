@@ -84,7 +84,8 @@ local VENUE, PLAN = Fixture.venue, Fixture.plan
 -- the exit the lift front, 16 fixed dancers and 16 event dancers
 local ECLIPSE_ID = "eclipse"
 -- each venue's crowd seed from its id (VenueRun.crowdSeed, the one seed rule)
-local STADIUM_SEED, ECLIPSE_SEED = VenueRun.crowdSeed(VENUE.Id, KeyedRandom), VenueRun.crowdSeed(ECLIPSE_ID, KeyedRandom)
+local STADIUM_SEED, ECLIPSE_SEED =
+	VenueRun.crowdSeed(VENUE.Id, KeyedRandom), VenueRun.crowdSeed(ECLIPSE_ID, KeyedRandom)
 local ECLIPSE_FIXED, ECLIPSE_EVENT = 16, 16
 local ECLIPSE_LIFT: Point = { x = -300, y = 80, z = 40 }
 local ECLIPSE_OVAL = { cx = -320, cy = 60, rx = 14, ry = 9, n = 40, z = 40 }

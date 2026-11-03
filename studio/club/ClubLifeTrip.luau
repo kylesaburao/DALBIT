@@ -4,7 +4,7 @@
 -- walk to the club's flush door, through the vestibule and across the club on the navmesh to the front of the booth's
 -- entry end, then sidestep through the gap there onto the plinth and on to their waiting spot (scripted: the booth is
 -- closed to guests; B2B.route), and leave the same way, removed in front of the service lift. They appear and go only
--- while no player sees that spot (unseen). State in the venue's ClubLifeState, S first in every call (S.trips, S.bodies, S.tripSide, S.kinds, S.benched,
+-- while no player sees that spot (ClubLifeSight.unseen). State in the venue's ClubLifeState, S first in every call (S.trips, S.bodies, S.tripSide, S.kinds, S.benched,
 -- S.gapLegs, S.early, S.lounging).
 --
 --   ClubLifeTrip.wantedFor(S, key) -> Want
@@ -23,9 +23,6 @@
 --       -- gone from under it (the house removed a lent one) leaves the booth too, and when it held the deck Hina
 --       -- takes it (ClubLifeBooth.leave)
 -- Mirror of studio/club/ClubLifeTrip.luau in the project folder.
-local CollectionService = game:GetService("CollectionService")
-local Players = game:GetService("Players")
-
 local D = require("./ClubLifeDeps")
 local N = require("./ClubLifeNames")
 local State = require("./ClubLifeState")
@@ -34,6 +31,7 @@ local Spots = require("./ClubLifeSpots")
 local Dj = require("./ClubLifeDj")
 local Booth = require("./ClubLifeBooth")
 local Cast = require("./ClubLifeCast")
+local Sight = require("./ClubLifeSight")
 
 local Kit, NpcBody, NpcWalk, Claims, B2B, EarlyDjs, GuestSet =
 	D.Kit, D.NpcBody, D.NpcWalk, D.Claims, D.B2B, D.EarlyDjs, D.GuestSet
@@ -42,6 +40,7 @@ local CL = C.Client
 local B = C.B2B
 local WANT, PHASE, ACTION = N.Want, N.Phase, Rules.Action
 local HYPE, LEAVING, DECK = CL.DjHype, CL.DjLeaving, CL.DjDeck
+local unseen = Sight.unseen
 -- an early DJ's lounge (the venue's S.geo.loungeArea: the VIP floor's spots, capped at VipMax, facing the pit at
 -- S.geo.pitCenter), with its gestures and their gap
 local LOUNGE = table.freeze({ moves = B.LoungeMoves, gap = B.LoungeGap })
@@ -71,30 +70,6 @@ function ClubLifeTrip.wantedFor(S: S, key: State.TripKey): string
 	return Rules.wanted(S.kinds[key] ~= nil, guestInBooth, S.benched[key] == true, S.eventOn, S.early[key] == true)
 end
 local wantedFor = ClubLifeTrip.wantedFor
-
--- no player's head has a clear line to a body standing at feet (the characters, the NPCs and the lift doors don't
--- block it: every lift door leaf, a landing's or a car's, moves only on the clients, so the server's stay shut while
--- a player may see through them open, as from the service car standing open at the lower floor)
-local function unseen(S: S, feet: Vector3): boolean
-	local chest = feet + Vector3.new(0, C.AgentHeight / 2, 0)
-	local ignore = table.clone(S.cfg.FloorExclude) -- the crowd and the house's NPCs
-	for _, leaf in CollectionService:GetTagged(Kit.Lifts.LeafTag) do
-		table.insert(ignore, leaf)
-	end
-	for _, plr in Players:GetPlayers() do
-		if plr.Character ~= nil then
-			table.insert(ignore, plr.Character)
-		end
-	end
-	S.sight.FilterDescendantsInstances = ignore
-	for _, plr in Players:GetPlayers() do
-		local head = if plr.Character ~= nil then plr.Character:FindFirstChild(N.Inst.Head) :: BasePart? else nil
-		if head ~= nil and workspace:Raycast(head.Position, chest - head.Position, S.sight) == nil then
-			return false
-		end
-	end
-	return true
-end
 
 -- a walked leg to goal on the navmesh (set onto it only when truly stuck, the reason warned)
 local function walkLeg(npc: State.Npc, goal: Vector3)

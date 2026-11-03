@@ -39,10 +39,9 @@ export type Djs = {
 	Step: number,
 	DropMove: string,
 	Runner: boolean,
-	Looks: string,
 }
 export type EventNames = { folder: string, event: string, count: string }
-export type Names = { Crowd: string, Event: EventNames, InVenue: string, Config: string }
+export type Names = { Crowd: string, Event: EventNames, InVenue: string, Config: string? }
 export type Geometry = { Plan: string, Path: { string } }
 export type Beat = {
 	Shake: boolean,
@@ -203,7 +202,6 @@ local venue: Venue = table.freeze({
 		Step = 2,
 		DropMove = "Jump",
 		Runner = true,
-		Looks = "StadiumLooks",
 	}),
 	Geometry = table.freeze({ Plan = PLAN_MODULE, Path = PLAN_PATH }),
 	-- the six beat keys, every consumer's switch on for the tests
@@ -219,7 +217,7 @@ local venue: Venue = table.freeze({
 
 local planRoot = table.freeze({ [PLAN_PATH[1]] = table.freeze({ [PLAN_PATH[2]] = plan }) })
 
-local sound = table.freeze({
+local sound: { Playlists: { [string]: { string } }, Party: { [string]: { string } } } = table.freeze({
 	Playlists = table.freeze({ [ZONE] = table.freeze({ PLAYER }), [LIST] = TRACKS }),
 	Party = table.freeze({}),
 })

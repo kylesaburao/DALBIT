@@ -23,6 +23,10 @@
 --       -- the source first builds that track: with that Configuration absent it warns and the track has no peaks; a
 --       -- map's unreadable entries are warned
 --   ClubLifeDeps.VenueNames                          -- ReplicatedStorage.DalbitClub.VenueNames (the show venues' names)
+--   ClubLifeDeps.KeyedRandom, .ClubWarn              -- ReplicatedStorage.DalbitClub.Show.KeyedRandom (the keyed
+--                                                    -- variation) and ClubWarn (a warning said once)
+--   ClubLifeDeps.VenueCrowdRules                     -- ReplicatedStorage.DalbitSky.VenueCrowdRules (the venues'
+--                                                    -- crowd level attributes)
 --   ClubLifeDeps.Transport                           -- ReplicatedStorage.DalbitSound.Transport
 --   ClubLifeDeps.NpcBody, .NpcWalk, .Claims, .HouseRules, .ClubSpots, .SeatGroups, .Clubbers
 --                                                    -- ServerScriptService.DalbitNpcs'
@@ -61,6 +65,9 @@ type CueMaps = typeof(require(ReplicatedStorage.DalbitClub.CueMaps))
 type TrackData = typeof(require(ReplicatedStorage.DalbitClub.Show.TrackData))
 type ClubBeat = typeof(require(ReplicatedStorage.DalbitClub.ClubBeat))
 type VenueNames = typeof(require(ReplicatedStorage.DalbitClub.VenueNames))
+type KeyedRandom = typeof(require(ReplicatedStorage.DalbitClub.Show.KeyedRandom))
+type ClubWarn = typeof(require(ReplicatedStorage.DalbitClub.ClubWarn))
+type VenueCrowdRules = typeof(require(ReplicatedStorage.DalbitSky.VenueCrowdRules))
 type BeatMap = typeof(require(ReplicatedStorage.DalbitClub.Show.BeatMap))
 type Transport = typeof(require(ReplicatedStorage.DalbitSound.Transport))
 type DanceTempo = typeof(require(ReplicatedStorage.DalbitClub.DanceTempo))
@@ -95,6 +102,10 @@ local TrackData = require(ShowFolder:WaitForChild(M.TrackData)) :: TrackData
 local BeatMap = require(ShowFolder:WaitForChild(M.BeatMap)) :: BeatMap
 local ClubBeat = require(Shared:WaitForChild(M.ClubBeat)) :: ClubBeat
 local VenueNames = require(Shared:WaitForChild(M.VenueNames)) :: VenueNames
+local KeyedRandom = require(ShowFolder:WaitForChild(M.KeyedRandom)) :: KeyedRandom
+local ClubWarn = require(Shared:WaitForChild(M.ClubWarn)) :: ClubWarn
+local VenueCrowdRules =
+	require(ReplicatedStorage:WaitForChild(Names.Inst.DalbitSky):WaitForChild(M.VenueCrowdRules)) :: VenueCrowdRules
 local Transport = require(ReplicatedStorage:WaitForChild(M.DalbitSound):WaitForChild(M.Transport)) :: Transport
 local ClubDance = require("./ClubDance")
 local DanceTempo = require(Shared:WaitForChild(M.DanceTempo)) :: DanceTempo
@@ -233,6 +244,9 @@ return table.freeze({
 	ClubBeat = ClubBeat,
 	sourceFor = sourceFor,
 	VenueNames = VenueNames,
+	KeyedRandom = KeyedRandom,
+	ClubWarn = ClubWarn,
+	VenueCrowdRules = VenueCrowdRules,
 	Transport = Transport,
 	ClubDance = ClubDance,
 	DanceTempo = DanceTempo,

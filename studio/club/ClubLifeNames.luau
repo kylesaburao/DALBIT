@@ -36,6 +36,9 @@
 --   ClubLifeNames.Base.Idle   -- NpcBody's idle base animation (a Kit.ClubLife.Default key)
 --   ClubLifeNames.Side.North  -- HouseRules.post's north side
 --   ClubLifeNames.Warn.<w>    -- the reasons of warnings said once (ClubLifeRules.firstTime)
+--   ClubLifeNames.CastKind.<k> -- the fixed cast's kinds (an NPC's castKind): Pit, Vip
+--   ClubLifeNames.Looks.<m>   -- the look data modules a venue's Crowd.Looks may name (siblings in DalbitClub)
+--   ClubLifeNames.LookList.<l> -- a look data module's lists a venue reads: Crowd (CROWD_LOOKS), Djs (DJ_LOOKS)
 -- Mirror of studio/club/ClubLifeNames.luau in the project folder.
 
 local ClubLifeNames = {}
@@ -122,6 +125,12 @@ ClubLifeNames.Module = keyed({
 	"LifeNames",
 	-- the sky's, found on first use
 	"NightCount",
+	-- the sky's crowd level rules (ReplicatedStorage.DalbitSky), the show core's keyed variation (Show), the club's
+	-- one-time warner, and the context plans' folder (ServerStorage.DalbitContext)
+	"VenueCrowdRules",
+	"KeyedRandom",
+	"ClubWarn",
+	"DalbitContext",
 })
 ClubLifeNames.Phase = table.freeze({ Wait = "wait", In = "in", Deck = "deck", Out = "out" })
 ClubLifeNames.Want = table.freeze({ Booth = "booth", Lounge = "lounge", Gone = "gone" })
@@ -132,6 +141,9 @@ ClubLifeNames.Change = table.freeze({ New = "new" })
 ClubLifeNames.Cue = table.freeze({ Drop = "drop" })
 ClubLifeNames.Base = keyed({ "Idle" })
 ClubLifeNames.Side = table.freeze({ North = "N" })
+ClubLifeNames.CastKind = table.freeze({ Pit = "pit", Vip = "vip" })
+ClubLifeNames.Looks = keyed({ "EventLooks", "SeoulLookData" })
+ClubLifeNames.LookList = table.freeze({ Crowd = "CROWD_LOOKS", Djs = "DJ_LOOKS" })
 ClubLifeNames.Warn = keyed({ "DropPayload", "NightClock", "StaffSpeech", "NoDeckHolder", "IncomingGone", "B2BTick" })
 
 return table.freeze(ClubLifeNames)

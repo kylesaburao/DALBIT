@@ -45,8 +45,10 @@
 -- and its attributes made here when missing), every dancer dances: a sitter stands and walks to a free spot, a stint
 -- is held till the event ends, and nobody goes to sit; then the cycle resumes, each stint running on part-way through
 -- a new one. The event's extra dancers are the Life script's (by lift, as the club's
--- customers come), which writes their count, EventDancers, on the same folder; this script's dancers are a fixed cast at
--- every crowd level.
+-- customers come), which writes their count, EventDancers, on the same folder; while Kit.ShowVenues.eclipse.Crowd.Runner
+-- is on they are this script's instead, by ECLIPSE's crowd level (ClubLifeLevel: Off sends the fixed cast out, Low is
+-- the fixed cast, Night and Full add NightShare and all of the EventDancers by the lift front), and with it off this
+-- script's dancers are a fixed cast at every crowd level.
 --
 -- The B2B (brief 18 item 14; values Kit.ClubLife.B2B, the schedule ClubLife's B2B module): when the event starts, the
 -- two B2B DJs (ClubLooks.B2B) walk in from the service lift to the booth's waiting spots (trip, below), shoulder to
@@ -108,7 +110,10 @@
 --   ClubLifeVenue      a venue's names, music lists and Claims keys, from its Kit.ShowVenues entry (pure)
 --   ClubLifeState      a venue's shared state, owned by these modules, handed to every call (S)
 --   ClubLifeGeo        a venue's geometry in world space, the dancing areas and the B2B route's points
---   ClubLifeVenues     one state per venue with crowd data, each started in the order below
+--   ClubLifeVenues     one state per venue with crowd data, each started in the order below; VenueStage any other
+--                      venue's crowd and DJs (VenueRun, VenueCrowd, VenueDjs, VenueSignals, VenueLooks)
+--   ClubLifeLevel      ECLIPSE's crowd level: the fixed cast in or out, and the extras' runner (ClubLifeExtras)
+--   ClubLifeExit       the lift front's way in and out; ClubLifeSight whether a player sees a spot
 --   ClubLifeRules      the decisions as pure functions (spots, the DJ's loop, a trip's wants and moves, the schedule)
 --   ClubLifeStint      a dancer's stint, one Tick at a time (pure)
 --   ClubLifeCast       the fixed cast's looks (pure)
