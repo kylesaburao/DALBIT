@@ -16,7 +16,7 @@ TestPlace5 at 81f6bd4a, TestPlace6 at b1a3e0fb, TestPlace7 at c335db96.
 
 | Place | placeId | Rojo | Checkout (detached at) | Builder | Built there |
 |---|---|---|---|---|---|
-| TestPlace2 | 72231162201649 | 34873 | ../k-bbq-roblox-testplace2 (23f8246b, b3's old music logging; HttpEnabled false, no exception) | s5 | nothing yet; Below trials, then b3's below-street lift Play. First candidate merges 23f8246b (not an ancestor of seoul) |
+| TestPlace2 | 72231162201649 | 34873 | ../k-bbq-roblox-testplace2 (seoul-s5-trial 06bf26d2; HttpEnabled false, no exception) | s5 | Below trials (building), then b3's below-street lift Play |
 | TestPlace4 | 132261704591630 | 34876 | ../k-bbq-roblox-testplace4 (seoul-s3-tp4 e2406753) | s3 | production trials; the ladder and well-guard re-trial |
 | TestPlace8 | 101926913549033 | 34880 | ../k-bbq-roblox-testplace8 (main cabe4e5c; testplace.project.json) | s4 | nothing yet; towers v2 lobbies, terraces and sky floors |
 | TestPlace3 | 115358272845375 | 34875 | ../k-bbq-roblox-testplace3 (e0ea379d, b3's old lifts work) | s4 | nothing yet; towers v2 trials (the user: "Use the new testplace handed to you for expediting tower v2") |
