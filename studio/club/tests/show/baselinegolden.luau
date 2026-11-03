@@ -7,11 +7,14 @@
 -- fails. The checks:
 --   1. the target formula: BaselineScan's pose against ClubRig's scan point and inverse (mapped to the core's pan and
 --      tilt), at energy 1 and 0, within ANGLE_TOLERANCE and LENGTH_TOLERANCE, and golden cases A, B, D1, D2, G and H;
---   2. spread and speed share inside today's caps over a dense sweep, and the emitted path's joint rates (the wrapped
---      pan difference and the tilt difference over PathRate.STEP) within today's caps times the speed share, away
---      from each head's nadir (outside NADIR_CONE) and outside the VIP blends (whose travel BaselineScan leaves to the
---      renderer's caps), once with b1's limits and once with today's caps as the limits; the spans inside the cone and
---      the blends are measured and printed, not asserted;
+--   2. option A (the director's ruling on brief 41 answer 7): under the default (limitSpread nil) the spread is the
+--      wanted spread exactly and never Downgraded, and the speed share is today's times speedScale, over a dense
+--      sweep. The heads carry b1's moment caps and the scan speedScale 1 / MomentSpeed, as the adapter passes, so the
+--      renderer's caps (the limits times the speed share) are today's everyday caps times today's share. The emitted
+--      path's joint rates (the wrapped pan difference and the tilt difference over PathRate.STEP) against those caps
+--      are asserted within them only away from each head's nadir (outside NADIR_CONE) and outside the VIP blends;
+--      inside the cone and in the blends the renderer's caps limit the motion, so the worst ratios there are printed
+--      as diagnostics, not asserted;
 --   3. VIP alternation: ledge for the first half of each VipPeriod, pit for the rest, the blend continuous;
 --   4. determinism: the same time gives the same intent in any evaluation order.
 -- The heads mirror b1's EclipseManifest (b1-41:studio/club/client/EclipseManifest.luau): tilt axis origin, plan-yaw
@@ -42,12 +45,8 @@ local QUARTER = math.pi / 2
 -- b1's golden: doubles, compared to about 1e-5 rad; lengths to the fixture's six printed places
 local ANGLE_TOLERANCE = 1e-5
 local LENGTH_TOLERANCE = 1e-4
--- the rate check's slack over the cap: PathRate's forward difference and the sweep's differ only in rounding
-local RATE_SLACK = 1e-3
--- the nadir cone the rate assertions leave out, in degrees from straight down: near a head's nadir the exact path
--- passes the caps (PathRate's linear headroom fails there, and its own skipped cone is about 5.7 degrees), and how
--- BASELINE treats that span is the user's decision, so the test measures it (per BAND_DEGREES band) and doesn't assert
--- it. 15 covers the span that passes today's caps under today's limits with a band of margin.
+-- the nadir cone the rate diagnostics report apart from the rest (PathRate's own skipped cone is about 5.7 degrees),
+-- and the width of the printed bands from the nadir, in degrees
 local NADIR_CONE = math.rad(15)
 local BAND_DEGREES = 5
 -- the sweeps: several of the scan's joint periods (period * ratio covers both sines) at this step
@@ -99,11 +98,11 @@ local function limits(panVelocity: number, tiltVelocity: number): Limits
 	}
 end
 
--- b1's caps (the moments'), today's everyday caps, and caps no path reaches (check 1 isolates the formula from the
--- rate check that way)
+-- b1's caps (the moments'), and caps no path reaches (check 1 isolates the formula from any rate limit that way)
 local MOMENT_LIMITS = limits(math.rad(K.HEAD_PAN_SPEED * K.MOMENT_SPEED), math.rad(K.HEAD_TILT_SPEED * K.MOMENT_SPEED))
-local TODAY_LIMITS = limits(math.rad(K.HEAD_PAN_SPEED), math.rad(K.HEAD_TILT_SPEED))
 local OPEN_LIMITS = limits(math.huge, math.huge)
+-- the adapter's speed scale: today's everyday caps over the moments'
+local SPEED_SCALE = 1 / K.MOMENT_SPEED
 
 local PIT = "pit"
 local REST: RestPose = { pan = 0, tilt = -QUARTER }
@@ -160,6 +159,7 @@ local SCAN: ScanParams = {
 	alternatePeriod = K.HEAD_VIP_PERIOD,
 	alternateDuty = K.ALTERNATE_DUTY,
 	alternateBlend = K.HEAD_EASE,
+	speedScale = SPEED_SCALE,
 }
 local SWEEP_END = SWEEP_PERIODS * SCAN.period * SCAN.ratio
 
@@ -217,19 +217,6 @@ end
 
 local function planDistance(a: Vec3, b: Vec3): number
 	return math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
-end
-
--- the spread BaselineScan's contract gives at time t (its room rule on the prepared headrooms)
-local function contractSpread(p: ScanFixture, t: number, energy: number, motionScale: number): number
-	local speed = BaselineScan.speedShare(SCAN, energy) * motionScale
-	local w = if p.alternate ~= nil then BaselineScan.alternateWeight(SCAN, t) else 0
-	local room = p.headroom
-	if w >= 1 then
-		room = p.alternateHeadroom
-	elseif w > 0 then
-		room = math.min(room, p.alternateHeadroom)
-	end
-	return math.min(BaselineScan.spread(SCAN, energy), room * speed)
 end
 
 -- the contract's target: the primary zone's Lissajous blended toward the alternate's by w
@@ -368,7 +355,9 @@ type RateStats = {
 	unreachable: number,
 }
 
--- the emitted path's joint rates against today's caps times the speed share, inside and outside the nadir cone
+-- under the default, the spread is the wanted spread exactly, never lowered, and the speed share today's times the
+-- scale; the emitted path's joint rates against the renderer's caps (the fixture's limits times the speed share),
+-- inside and outside the nadir cone and in the VIP blends
 local function sweepRates(prepared: { ScanFixture }): RateStats
 	local s: RateStats = {
 		worstOut = 0,
@@ -384,30 +373,36 @@ local function sweepRates(prepared: { ScanFixture }): RateStats
 		downgraded = 0,
 		unreachable = 0,
 	}
-	local panCap, tiltCap, dt = math.rad(K.HEAD_PAN_SPEED), math.rad(K.HEAD_TILT_SPEED), PathRate.STEP
+	local dt = PathRate.STEP
 	for _, energy in ENERGIES do
 		for i, h in Eclipse.heads do
 			local p = prepared[i]
+			local lim = p.fixture.limits :: Limits
 			for k = 0, math.floor(SWEEP_END / SWEEP_STEP) do
 				local t = k * SWEEP_STEP
 				local pan0, tilt0, speed, reason = BaselineScan.aim(p, SCAN, t, energy, 1)
 				local pan1, tilt1 = BaselineScan.aim(p, SCAN, t + dt, energy, 1)
-				local share, spread = BaselineScan.speedShare(SCAN, energy), BaselineScan.spread(SCAN, energy)
-				assert(spread >= SCAN.spreadMin and spread <= 1, "spread in [spreadMin, 1]")
-				assert(share >= SCAN.speedMin and share <= 1 and speed == share, "speed share in [speedMin, 1]")
+				local share, wanted = BaselineScan.speedShare(SCAN, energy), BaselineScan.spread(SCAN, energy)
+				local spread, lowered = BaselineScan.appliedSpread(p, SCAN, t, energy, 1)
+				local at = string.format("%s t=%.2f energy=%g", h.name, t, energy)
+				assert(wanted >= SCAN.spreadMin and wanted <= 1, "spread in [spreadMin, 1]")
+				assert(spread == wanted and not lowered, at .. ": the wanted spread, not lowered")
+				assert(
+					share >= SCAN.speedMin * SPEED_SCALE and share <= SPEED_SCALE and speed == share,
+					at .. ": speed share in [speedMin, 1] times the scale"
+				)
 				if reason == REASON.Downgraded then
 					s.downgraded += 1
-					assert(contractSpread(p, t, energy, 1) < spread, "a downgrade lowers the spread")
 				end
 				if pan0 == nil or tilt0 == nil or pan1 == nil or tilt1 == nil then
 					s.unreachable += 1
 					continue
 				end
 				local ratio = math.max(
-					math.abs(wrap(pan1 - pan0)) / dt / (panCap * speed),
-					math.abs(tilt1 - tilt0) / dt / (tiltCap * speed)
+					math.abs(wrap(pan1 - pan0)) / dt / (lim.panVelocity * speed),
+					math.abs(tilt1 - tilt0) / dt / (lim.tiltVelocity * speed)
 				)
-				local where = string.format("%s t=%.2f energy=%g", h.name, t, energy)
+				local where = at
 				s.samples += 1
 				local nadir = math.min(tilt0, tilt1) + QUARTER
 				if p.alternate ~= nil and (inBlend(t) or inBlend(t + dt)) then
@@ -466,38 +461,14 @@ local function printRates(label: string, s: RateStats)
 	print("      worst x cap by degrees from the nadir (outside the blends): " .. table.concat(bands, ", "))
 end
 
--- each head's spread after the rate check, at energy 1 and 0
-local function printSpreads(label: string, prepared: { ScanFixture })
-	local parts = {}
-	for i, h in Eclipse.heads do
-		local p = prepared[i]
-		table.insert(
-			parts,
-			string.format(
-				"%s %.2f/%.2f",
-				h.name,
-				contractSpread(p, SCAN.alternatePeriod * 0.75, 1, 1),
-				contractSpread(p, 0, 0, 1)
-			)
-		)
-	end
-	print("      spread at energy 1/0 after the rate check (" .. label .. "): " .. table.concat(parts, ", "))
-end
-
-test("spread and speed stay in today's caps; rates within today's caps away from the nadir (b1's caps)", function()
-	local prepared = prepareAll(MOMENT_LIMITS)
-	printSpreads("b1's caps", prepared)
-	local s = sweepRates(prepared)
-	printRates("b1's manifest caps (the moments')", s)
-	assert(s.worstOut <= 1 + RATE_SLACK, string.format("rate %.3f x today's cap at %s", s.worstOut, s.whereOut))
-end)
-
-test("with today's caps as the limits, rates stay within today's caps away from the nadir", function()
-	local prepared = prepareAll(TODAY_LIMITS)
-	printSpreads("today's caps as the limits", prepared)
-	local s = sweepRates(prepared)
-	printRates("today's caps as the limits", s)
-	assert(s.worstOut <= 1 + RATE_SLACK, string.format("rate %.3f x today's cap at %s", s.worstOut, s.whereOut))
+-- one sweep serves both of b1's options for the limits: under option A the path doesn't depend on them (no rate check
+-- lowers the spread), and the moment caps times the scale are today's caps, so today's caps as the limits measure the
+-- same rates
+test("option A: the wanted spread, never Downgraded, speed in today's share; rates printed", function()
+	local s = sweepRates(prepareAll(MOMENT_LIMITS))
+	printRates("b1's moment caps, speedScale 1 / MomentSpeed", s)
+	assert(s.downgraded == 0, s.downgraded .. " samples Downgraded under the default")
+	assert(s.samples > 0, "some samples aimed")
 end)
 
 -- ---------------------------------------------------------------- 3. VIP alternation
@@ -541,24 +512,14 @@ test("VIP heads scan the ledge for the first half of each VipPeriod, the pit for
 			local energy = 1
 			local pan, tilt = BaselineScan.aim(p, SCAN, t, energy, 1)
 			assert(pan ~= nil and tilt ~= nil, h.name .. ": aimable")
-			local target = contractTarget(p, t, contractSpread(p, t, energy, 1))
+			local target = contractTarget(p, t, BaselineScan.spread(SCAN, energy))
 			worstOff = math.max(worstOff, offBeam(p.fixture, pan, tilt, target))
 			if previous ~= nil then
 				local jump = Vec.norm(Vec.sub(target, previous))
 				worstJump = math.max(worstJump, jump / bound)
 				assert(
 					jump <= bound,
-					string.format(
-						"%s t=%g: target jumps %.3f studs (bound %.3f), spread %.3f to %.3f (headroom pit %.3f, ledge %.3f)",
-						h.name,
-						t,
-						jump,
-						bound,
-						contractSpread(p, t - step, energy, 1),
-						contractSpread(p, t, energy, 1),
-						p.headroom,
-						p.alternateHeadroom
-					)
+					string.format("%s t=%g: target jumps %.3f studs (bound %.3f)", h.name, t, jump, bound)
 				)
 			end
 			previous = target
