@@ -6302,8 +6302,9 @@ end
 -- ECLIPSE's tempos: per track ECLIPSE plays (both lists, as Cues), the BPM of its main section (its top peak drop's),
 -- measured from its loudness log's kick period, two decimals (docs/detail-notes/eclipse-cues/cues.md, each section's
 -- Tempo line, from tools/tempo.py; studio/club/tests/cues.luau checks them against it). Each is published as the client
--- attribute <TempoAttribute><key> beside CueMap_<key>; the B2B phrases the track at it. Every track on both lists has
--- one, in B2B.TempoRange
+-- attribute <TempoAttribute><key> beside CueMap_<key>; the B2B phrases the track at it. A tempo is optional: a track
+-- with none runs on its analysis's own tempo (Show/TrackData, docs/ops/adding-music.md), and every tempo given is in
+-- B2B.TempoRange
 Kit.ClubLife.Tempo = {
 	MusicEclipse = 120.00,
 	EclipseDarkTechno = 122.00,
@@ -6323,9 +6324,11 @@ end
 for _, list in { Kit.Sound.Playlists.Eclipse, Kit.Sound.Party.Eclipse } do
 	for _, key in list do
 		local bpm = Kit.ClubLife.Tempo[key]
-		assert(bpm and bpm >= Kit.ClubLife.B2B.TempoRange[1] and bpm < Kit.ClubLife.B2B.TempoRange[2],
-			"Kit.ClubLife.Tempo." .. key .. ": missing, or not in Kit.ClubLife.B2B.TempoRange")
-		Kit.ClubLife.Client[Kit.ClubLife.TempoAttribute .. key] = bpm
+		if bpm ~= nil then
+			assert(bpm >= Kit.ClubLife.B2B.TempoRange[1] and bpm < Kit.ClubLife.B2B.TempoRange[2],
+				"Kit.ClubLife.Tempo." .. key .. ": not in Kit.ClubLife.B2B.TempoRange")
+			Kit.ClubLife.Client[Kit.ClubLife.TempoAttribute .. key] = bpm
+		end
 	end
 end
 -- the DJs' roles, for the clients (ClubShake: the primary's drop hands-up): each DJ model's attribute DjRole is
