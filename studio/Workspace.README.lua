@@ -3470,7 +3470,9 @@ SEOUL TOWERS, BELOW), each group's actions two to a row in an equal grid:
 MOONLIGHT's lift floors lowest first, G STREET 150 LOWER over 151
 MOONLIGHT 181 SKY GARDEN (from Kit.Lifts.Floors' keys and English names,
 as the lift HUD shows each floor), then the Seoul towers' floors and the
-stadium's levels below, from Kit.Lifts.ExtraTeleports (none yet), in its
+stadium's levels below (Kit.Lifts.ExtraTeleports, then the Seoul banks'
+teleport points that SkyTeleports adds at server start from the Seoul
+plan, studio/sky/SkyTeleports), in that
 order (the Panel's Teleports, TeleportLabels and TeleportGroupOf, one per
 chip, and TeleportGroupIds and TeleportGroupLabels, one per group). A
 group with no chips draws nothing, and each group's sub-heading stands
@@ -5093,10 +5095,15 @@ Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
                 rackFree, call): a tray welded to a rack slot rides under the
                 car; load calls the car to its floor when it is not open there.
 Tower banks     Lift banks in other towers and below the street, declared
-                by data: Kit.Lifts.Towers, a list of Tower records
-                (ServerScriptService.DalbitLifts.LiftTowers, pure Luau:
-                its header and types give the shape; the Seoul plan
-                supplies the entries, none yet). Each bank has floors of
+                by data: Tower records (ServerScriptService.DalbitLifts.
+                LiftTowers, pure Luau: its header and types give the
+                shape), from Kit.Lifts.Towers (static, empty today) and,
+                at server start, from the Seoul plan when
+                ServerStorage.DalbitContext holds it (SeoulBanks): the
+                three towers' banks from SeoulPlan.Towers.Lifts
+                (LiftTowerRows; L LOBBY and the sky deck's storey, names
+                in Kit.Lifts.TowerFloors) and the five lifts below the
+                street from SeoulPlan.Below.LiftFields (LiftFields). Each bank has floors of
                 its own (each its level, lobby path, Korean and English
                 names, the figure its displays, panels and HUD show, its
                 counter number, framed doors or not, and a staff teleport
