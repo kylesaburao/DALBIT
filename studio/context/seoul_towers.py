@@ -51,10 +51,11 @@ order, so Luau and Python count alike:
   facet, each straight from the lower polygon's point to the upper ring's point at that fraction: [edgeFinish],
   [fin2W] wide, [fin2D] deep from [set] into the glass outward (TIER fin2_w, fin2_d; the pitch is context_plan
   PLAIN_MULLION).
-- Floor lines: z = lobbyTop + j * floorStep for j = 0, 1, ... while z < top. Per facet of envelope(z): one slab-edge
-  chord ([slabFinish] F:SlabEdge, 2 * [edge] tall centred on z, from [set] into the glass out to [slabOut] past
-  the outline) and, unless z0 < z < z1 for some clear band, one spandrel ([spandrelFinish] P:Fin, [spandrel] tall
-  under the slab edge, its top set [set] into the slab edge, from [set] into the glass out [spandrelOut]).
+- Floor lines: z = lobbyTop + j * floorStep for j = 0, 1, ... while z < top. A floor line inside a clear band
+  (z0 < z < z1 for some band: a double-height sky floor's view) gets nothing. Every other floor line gets, per facet
+  of envelope(z), one slab-edge chord ([slabFinish] F:SlabEdge, 2 * [edge] tall centred on z, from [set] into the
+  glass out to [slabOut] past the outline) and one spandrel ([spandrelFinish] P:Fin, [spandrel] tall under the slab
+  edge, its top set [set] into the slab edge, from [set] into the glass out [spandrelOut]).
 - Lit floors: floor j is lit when mix(seed, j) < [lit] * [hashMod], z + floorStep < top, and the floor (z to
   z + floorStep) touches no clear band (z < z1 and z + floorStep > z0). A lit floor gets per facet one panel
   ([litFinish] P:Glow, named [panelName]) and [people] people ([personFinish] P:Hood, named [personName]), both in
@@ -89,8 +90,8 @@ order, so Luau and Python count alike:
   [reservedNames] (CITY features, which CityLights switches too).
 - mix(seed, n): x = (seed + n * [hashStride]) % [hashMod]; x = (x * [hashMul]) % [hashMod]; twice; returns x.
   Integers below 2^53 throughout, so Luau's float % is exact. seed = context_plan SEED + the tower's ordinal (1, 2, 3).
-- Count per tower = glass 4 a piece + sides a section + mullions + floor lines (sides, + sides without spandrels'
-  exceptions) + lit floors * sides * (1 + people).
+- Count per tower = glass 4 a piece + sides a section + mullions + 2 * sides a floor line outside the clear bands
+  + lit floors * sides * (1 + people).
 
 The galleries (bespoke rows; answer 6): a walkable glazed gallery from the drum to each tower on the gallery's axis
 (the archive box's yaw). The drum end: s2's glazing is a regular DRUM_SIDES-gon with a vertex on each gallery axis,
@@ -128,9 +129,11 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "gates"))
 import seoul_rows as SR  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
+import seoul_towers_heads as TH  # noqa: E402
 from kit_source import kit_text  # noqa: E402
 
 CP = runpy.run_path(str(HERE / "context_plan.py"), run_name="notmain")
+SG = runpy.run_path(str(HERE / "skygarden_plan.py"), run_name="notmain")   # the house guard (the Sky Garden's)
 TIER, DETAIL, CITY = CP["TIER"], CP["DETAIL"], CP["CITY"]
 
 # ---------------------------------------------------------------------------------------------------- house values
@@ -197,8 +200,8 @@ SNAP = 10 ** -FACADE_DIGITS  # gallery cut points closer than the tables' places
 HASH_MOD = 2147483647        # mix(): the Park-Miller modulus (2^31 - 1), integers stay below 2^53 in Luau
 HASH_MUL = 48271             # mix(): the Park-Miller multiplier
 HASH_STRIDE = 7919           # mix(): spreads consecutive n before the two rounds (a prime)
-BAY_TIE = 1e-9               # person_bays: bay widths (facet fractions) this close are equal (an even grid's
-                             # q / (m + 1) steps differ in their last bits)
+BAY_TIE = 1e-3               # person_bays: bay widths (facet fractions) this close are equal (an even grid's
+                             # q / (m + 1) steps differ in their last bits); 1e-3 survives the export's 3-place rounding
 ARCHIVE_ORIGIN_M = (0.0, 0.0)   # the archive's origin, the audience floor's centre: the galleries' radial axis
 GALLERY_START_M = 74.81      # s2's drum glazing: its outer face at the polygon's vertices (seoul-s2 58db2a2b)
 DRUM_SIDES = 120             # s2's drum glazing: a 120-gon on the 3-degree grid, a vertex on each gallery axis
@@ -208,7 +211,10 @@ ROOF_SLAB_T = 2              # s4's decision: the gallery roof slab, its top at 
 JOINT_STRIP_W = BRASS_LINE   # the movement joint's width across the floor: the house's brass line height
 MIN_BAY = 2 * MULLION_W      # a wall run shorter than its two end posts gets no glass (a check fails instead)
 GALLERY_COMPONENT = dict(floor="floor_slab", roof="roof_slab", glass="glazing", mullion="mullion")
-HOUSE_ROLE = dict(brass="gallery_brass_line", cove="gallery_cove", joint="gallery_movement_joint")
+HOUSE_ROLE = dict(brass="gallery_brass_line", cove="gallery_cove", joint="gallery_movement_joint",
+                  guard="gallery_stair_guard")
+CLEAR_PRIMARY = CP["P"]["CLEAR_PRIMARY"]   # the house's primary route width, kept along each gallery past s5's heads
+GUARD_NAMES = dict(n_shoe="GuardShoe", n_guard="GuardGlass", n_rail="GuardRail", n_trim="LandingTrim")
 COVE_NAMES = ("CoveLedge", "CoveLip", "CoveGlow")   # Fitout.cove's part names
 
 # Answer 39 item 2 (the approved landmarks) and the brief's loft tops, quoted for the checks only.
@@ -322,8 +328,8 @@ def facade_count(record, bands):
             dx, dy = b[0] - a[0], b[1] - a[1]
             fam["mullions"] += mullions(math.sqrt(dx * dx + dy * dy))
     for j, z in floor_lines(record):
-        fam["slabs"] += n
         if not _in_band(z, bands):
+            fam["slabs"] += n
             fam["spandrels"] += n
         if is_lit(record, j, z, bands):
             fam["lit"] += n
@@ -631,12 +637,14 @@ def gallery_wall(rows, frame, side, u1, g, obstacles, metas):
     outer = side * g["half"]
     v_mid = side * (g["half"] - GALLERY_GLASS_T / 2)
     face = side * (g["half"] - GALLERY_GLASS_T / 2 - MULLION_D / 2)  # the mullions' inner face: the cove's wall
-    span = sorted((outer, face))
+    span = sorted((outer + side * (MULLION_D - GALLERY_GLASS_T) / 2, face))   # the mullions' depth, both faces
     cove = sorted((face, face - side * COVE_D))
     ok = True
-    for a, b in free_runs(drum_start(g, *cove), u1, cove[0], cove[1], obstacles):
+    cove_obs = obstacles + TH.band_rects(g["shafts"], cove[0], cove[1], SET)
+    for a, b in free_runs(drum_start(g, *cove), u1, cove[0], cove[1], cove_obs):
         gallery_cove(rows, frame, side, face, a, b, g, metas["cove"])
-    for a, b in free_runs(drum_start(g, *span), u1, span[0], span[1], obstacles):
+    wall_obs = obstacles + TH.band_rects(g["shafts"], span[0], span[1], SET)
+    for a, b in free_runs(drum_start(g, *span), u1, span[0], span[1], wall_obs):
         if b - a < MIN_BAY:
             ok = False
             continue
@@ -698,8 +706,13 @@ def add_gallery(ctx, rows, ids, record, gid, gkey):
         metas[k] = rows.meta(ids.next(role), GROUP, role, gkey)
     u0, far, half = g["u0"], g["far"], g["half"]
     obstacles = jamb_rects(ctx, frame, u0, far, half)
+    heads = TH.heads_uv(frame, record["letter"], half)
+    g["shafts"] = [heads["shaft"]]
     floor = dict(finish=FIN_STONE, meta=metas["floor"], flags=SR.FLAG_STRUCTURAL, model=g["model"])
-    frame.box(rows, u0, far, -half, half, g["bottom"], g["floor"], **floor)
+    TH.slab_minus(rows, frame, u0, far, -half, half, g["bottom"], g["floor"],
+                  [TH.rect_poly(heads["cut"]), heads["shaft"]], **floor)
+    TH.stair_guard(rows, frame, heads, g["floor"], guard_spec(g),
+                   dict(meta=metas["guard"], flags=SR.FLAG_STRUCTURAL, model=g["model"]))
     drum_fill(rows, frame, g, -half, half, g["bottom"], g["floor"], u0, **floor)
     roof = dict(finish=FIN_CONCRETE, meta=metas["roof"], flags=SR.FLAG_STRUCTURAL, model=g["model"])
     drum_fill(rows, frame, g, -half, half, g["ceiling"], g["roof_top"], u0, **roof)
@@ -723,6 +736,14 @@ def add_gallery(ctx, rows, ids, record, gid, gkey):
                 uWallStart=dict(left=starts[1], right=starts[-1]), drum=dict(sides=DRUM_SIDES, vertexR=g["drum_r"]),
                 halfWidth=half, floorTop=g["floor"], ceiling=g["ceiling"], roofTop=g["roof_top"],
                 axisDeg=g["axis_deg"], jambs=len(obstacles), wallsOk=ok)
+
+
+def guard_spec(g):
+    """The house guard and the landing trim for TH.stair_guard (the Sky Garden's guard, as the sky floors')."""
+    return dict(shoe=SG["GUARD"], shoe_h=SG["DECK_RISE"], glass=SG["GUARD_GLASS"], rail=SG["GUARD_RAIL"],
+                rail_h=SG["GUARD_RAIL_H"], guard_h=SG["GUARD_H"], trim_w=BRASS_LINE, trim_t=BRASS_LINE_D, set=SET,
+                wall_face=g["half"] - GALLERY_GLASS_T / 2 - MULLION_D / 2, stone=FIN_STONE, fin_glass=FIN_CLEAR,
+                brass=FIN_BRASS, **GUARD_NAMES)
 
 
 def gallery_joint(rows, frame, g, meta):
@@ -875,7 +896,24 @@ def check_galleries(ctx, tables):
                     f"(s2's face + {SET}) to {gal['uFar']:.2f}, walls to {gal['uWall']['left']:.2f} / "
                     f"{gal['uWall']['right']:.2f}, round {gal['jambs']} jambs, {inside} corners inside the drum, "
                     f"widest square-end gap {gap:.3f}"))
+        out.append(check_heads(frame, g, gal, [r for r in decoded[SR.KEY_PARTS] if r[_col("model")] == mi],
+                               decoded[SR.KEY_META], ctx, towers[gal["tower"]]))
     return out
+
+
+def check_heads(frame, g, gal, parts, metas, ctx, record):
+    """s5's heads in one gallery (seoul_towers_heads.check_gallery): nothing in the stair's cut or opening, the shaft
+    or the landing; the floor exactly the drum-to-tower region less the cuts; the primary route kept past them."""
+    h = TH.heads_uv(frame, record["letter"], g["half"])
+    floor = [r for r in parts if metas[r[_col("meta")] - 1][2] == GALLERY_COMPONENT["floor"]]
+    region = ([(drum_u(g, v), v) for v in drum_breaks(g, -g["half"], g["half"])]
+              + [(g["far"], g["half"]), (g["far"], -g["half"])])
+    face = g["half"] - GALLERY_GLASS_T / 2 - MULLION_D / 2
+    jambs = [TH.rect_poly(r) for r in jamb_rects(ctx, frame, g["u0"], g["far"], g["half"])]
+    blocks = [TH.rect_poly(h["cut"]), h["shaft"]] + jambs
+    spaces = TH.prisms(frame, h, g["floor"], g["ceiling"], g["bottom"])
+    return TH.check_gallery(frame, gal["key"], h, parts, SR.corners, floor, region, spaces,
+                            (g["u0"], g["far"], TH.ROUTE_STEP, face, blocks), CLEAR_PRIMARY)
 
 
 def check_facade(towers, tables):
