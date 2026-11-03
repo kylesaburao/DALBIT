@@ -9854,6 +9854,16 @@ Kit.CityScreen = {
 	Inset = 0.25,
 }
 
+-- ======== brief 42: the Seoul 2100 towers (studio/context's Seoul constructors, Workspace.DalbitSeoul) ========
+-- The towers' own finishes, outside the frozen Kit.Palette. TowerWhite lights the towers' megaframe edges only, always
+-- on: a Neon cool white, brighter and bluer than Kit.Palette.LedWhite, approved by the user in brief 42 answer 54. Each
+-- entry is shaped as a Kit.Palette swatch ({ material, colour }), so a finish resolver applies it as any swatch.
+Kit.SeoulTowers = {
+	Finish = {
+		TowerWhite = { M.Neon, rgb(236, 244, 255) },
+	},
+}
+
 -- The food loop's grills (phase 6b1, brief 22 item 7; docs/detail-notes/6b/interfaces.md): the names the Build gives a
 -- grill Part and the food runtime (ServerScriptService.DalbitFood: Tables, Setting) reads. A grill is a Part tagged Tag,
 -- its top face the cooking plane; the Build makes the communal trench's sections such Parts (Zones.Lower.Communal).
@@ -9875,9 +9885,11 @@ Kit.Grills = {
 -- of six shows one "Sit", on the seat the player is nearest.
 Kit.Seats = {
 	-- the Workspace paths whose Seats get a prompt: the Building, the ground district and the Sky Garden (the paths the
-	-- lift floors' lobbies resolve under, Kit.Lifts.Floors); the rest of DalbitContext (the towers, the air taxis,
-	-- whose "Seat" parts are plain Parts) has no Seat
-	Roots = { "Dalbit.Building", "DalbitDistrict", "DalbitContext.SkyGarden" },
+	-- lift floors' lobbies resolve under, Kit.Lifts.Floors), and the Seoul development (brief 42: its sky bars' stools
+	-- and lounge seats), which only some places build: SeatPrompts looks each root up every Tick, so a root a place
+	-- lacks gets prompts once it appears; the rest of DalbitContext (the towers, the air taxis, whose "Seat" parts are
+	-- plain Parts) has no Seat
+	Roots = { "Dalbit.Building", "DalbitDistrict", "DalbitContext.SkyGarden", "DalbitSeoul" },
 	Name = "SitPrompt",         -- the prompt's name in its seat, and its CollectionService tag (the clients find the
 	                            -- prompts by it: SeatClient)
 	-- unread: SeatPrompts and SeatClient take this attribute's name from NpcNames.Attr.SitPromptName
