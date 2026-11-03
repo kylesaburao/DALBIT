@@ -23,9 +23,11 @@ line from the plaza, where a dark carrier would read as a shadow beside it, and 
 
 What it builds now:
 - NEEDLE (answers 82, 95, 102): house.Needle.ribbon.001-004, two bands of RIBBON_W winding each way from the foot
-  (LOBBY_TOP) to the 800 m sky deck (seoul_towers_sky.level). Rising counter-clockwise (hand R) and clockwise (hand
-  L), each hand two bands half a turn apart, each band one full turn, all four starting from the loft's parameter
-  point t0 facing ctx.root (the stadium and the boulevard beyond) and its opposite. So the hands meet at the foot
+  (LOBBY_TOP) to the 800 m sky deck (deck_z: the finished floor of the crown's room, seoul_towers_crown.needle_room;
+  the loft ends at its slab's underside and the room's walls stand straight up from its top ring, with_room).
+  Rising counter-clockwise (hand R) and clockwise (hand L), each hand two bands half a turn apart, each band one
+  full turn, all four starting from the loft's parameter point t0 facing ctx.root (the stadium and the boulevard
+  beyond) and its opposite. So the hands meet at the foot
   (a Λ), cross at a quarter, a half and three quarters of the turn, and meet again at the deck in a V, on the root
   side and the far side. The levels divide each quarter evenly into sections no taller than the loft's mean ring
   step, so every meeting is a shared node. Where two bands meet, one node plate (crossing()) stands PLATE_PROUD past
@@ -37,24 +39,30 @@ What it builds now:
   face, from the face's left end at the foot to its right end at the loft's top as seen from outside (with the
   twist: every GUST line spirals the same way and no two cross), DIAG_INSET along the face short of its corners. Their
   levels are the loft's rings above LOBBY_TOP, so each segment lies on the loft's own section.
-- SKY GATE's lines (answer 103: the frame's outline, the long curved leg, the far edge down the sail) and GUST's top
-  outline are the crown step's: the API below takes them.
+- SKY GATE's lines (answers 103 and 110: the frame's outline round each mouth, the long curved leg, the far edge down
+  the sail) and GUST's top outline are the crown step's (seoul_towers_crown), through the Runs API below: the section
+  (seoul_towers.merge_module) puts every run of both modules in one ArchDomains list and one Show.Runs list, and
+  EXPECTED lists them all.
 
 API (for this module and the crown steps)
     add(ctx, rows, towers) -> {} when no tower is DESIGN; else {Lines, ArchDomains, Show}:
         Lines: [per design tower {key, source, offsets [{role, studs}] (one record per role, in the order built: one
             shape for every tower, so the exported table type-checks), runs, parts}]
         ArchDomains: the runs' domains (above); Show: {Venue: seoul_rows.VENUE_ID, Runs: [{Model, Run}]}
-    checks(ctx, tables) -> [(passed, message)]: per Lines entry (its records rebuilt from its source) the runs by role
-        (EXPECTED), each run's model, domain and Show.Runs row one for one, every part of it Tower white and carrying
+    checks(ctx, tables) -> [(passed, message)]: per Lines entry (its records rebuilt from its source) the section's runs
+        by role (EXPECTED: this module's and the crown step's), this module's count against the entry's, each run's
+        model, domain and Show.Runs row one for one, every part of it Tower white and carrying
         its run's ShowDomain with samples 1..sampleCount, ids unique and in the house form, every part within MAX_SIZE
         and clear of the facade's outer line by LINE_CLEAR (sampled on the envelope), the venue; then parts per tower
     Runs(rows, ids, tower): a tower's runs. Its tables go into add's output by the caller (domains, show).
-        path(role, nodes, width, trims=None, plates=None) -> run id: one band segment between each pair of
-            consecutive nodes [(point, normal)] (plan studs, normal a unit vector out of the surface); trims {node
-            index: studs} shortens the segments meeting that node (crossing()'s trim); plates {node index: plate}
-            writes that plate (crossing()'s) in sample order at that node
-        ring(role, nodes, width) -> run id: as path, closed (the last node back to the first)
+        path(role, nodes, width, trims=None, plates=None, gaps=None) -> run id: one band segment between each pair
+            of consecutive nodes [(point, normal)] (plan studs, normal a unit vector out of the surface; the segment
+            stands along the mean of its two nodes' normals); trims {node index: studs} shortens the segments meeting
+            that node (crossing()'s trim); plates {node index: plate} writes that plate (crossing()'s) in sample order
+            at that node; gaps {node index} builds no segment from that node to the next (a run of separate strips,
+            as GUST's outline round its step). Consecutive nodes must be apart: a segment shorter than its trims
+            raises
+        ring(role, nodes, width, gaps=None) -> run id: as path, closed (the last node back to the first)
         .domains, .show (Show.Runs rows), .parts
     offset(entry, role) -> studs: a Lines entry's offset for role
     surface(record, z, t) -> ((x, y, z), normal): the loft's point at height z and parameter t (a fractional vertex
@@ -74,7 +82,6 @@ A crown's line hands path() its own nodes (a point above the loft with its outwa
 lift() put nodes on the loft. The suite: python3 studio/context/tests/seoul_towers_lines_test.py
 """
 import math
-import runpy
 import sys
 from pathlib import Path
 
@@ -91,20 +98,23 @@ import seoul_towers_rows as TR  # noqa: E402
 # ---------------------------------------------------------------------------------------------------- names
 LINES_KEY = "Lines"                       # the per-tower summary table add() returns
 OFFSET_ROLE, OFFSET_STUDS = "role", "studs"   # a Lines entry's offsets record
-DOMAINS_KEY = FR.DOMAINS_KEY              # the section's ArchDomains (shared with the archive frame's)
-SHOW_KEY, SHOW_VENUE, SHOW_RUNS = "Show", "Venue", "Runs"   # SeoulPlan.Towers.Show = {Venue, Runs}
+DOMAINS_KEY = ST.ARCH_DOMAINS             # the section's ArchDomains (seoul_towers merges every module's rows)
+SHOW_KEY, SHOW_VENUE, SHOW_RUNS = ST.SHOW, ST.SHOW_VENUE, ST.SHOW_RUNS   # SeoulPlan.Towers.Show = {Venue, Runs}
 RUN_MODEL, RUN_ID = "Model", "Run"        # a Show.Runs row's fields (as SeoulNames.Production.Show's)
 RUN_FORM = "%s.%s.%s.%0*d"                # house.<TowerKey>.<role>.NNN
 ROLE_PREFIX = "lines_"                    # Meta's house role: keeps this module's ids apart from the others'
 RIBBON, CORNER, DIAGONAL = "ribbon", "corner_line", "diagonal_line"
+OUTLINE, FRAME_EDGE, CURVE_LINE = "outline", "frame_edge", "curve_line"   # the crown step's roles (seoul_towers_crown)
+CROWN_ROLES = (OUTLINE, FRAME_EDGE, CURVE_LINE)
 PLATE = "node_plate"                      # a crossing's plate: its Meta component (its run's role is the model's)
 NEEDLE, GUST, SKY_GATE = FR.NEEDLE, FR.GUST, FR.SKY_GATE
 WHITE, LIT = FR.WHITE, FR.LIT             # answer 54's Tower white; decor, no shadow
 TOPOLOGY_PATH, TOPOLOGY_RING = FR.TOPOLOGY_PATH, FR.TOPOLOGY_RING
-SKY_STEM = FR.SKY_STEM                    # seoul_towers_sky: level(ctx, key) -> (deck z, storey)
-# the runs built here per tower: answer 82's two bands each way; answer 86's four corners and one diagonal per broad
-# face; SKY GATE's are the crown step's
-EXPECTED = {NEEDLE: {RIBBON: 4}, GUST: {CORNER: 4, DIAGONAL: 4}, SKY_GATE: {}}
+# every run of the Towers section per tower, by role (this module's and the crown step's, CROWN_ROLES): answer 82's
+# two bands each way; answer 86's four corners and one diagonal per broad face; answer 81's outline round GUST's
+# stepped top; answers 103 and 110's frame outline round each of SKY GATE's mouths and its two curved lines
+EXPECTED = {NEEDLE: {RIBBON: 4}, GUST: {CORNER: 4, DIAGONAL: 4, OUTLINE: 1},
+            SKY_GATE: {FRAME_EDGE: 2, CURVE_LINE: 2}}
 HAND_R, HAND_L = 1, -1                    # rising counter-clockwise, rising clockwise
 
 # ---------------------------------------------------------------------------------------------------- decisions
@@ -302,14 +312,16 @@ class Runs:
         return self.rows.box(c[0], c[1], c[2], su, sv, BAND_D, yaw, pitch, roll, finish=WHITE, meta=meta, flags=LIT,
                              model=model)
 
-    def _write(self, role, nodes, width, topology, trims, plates):
+    def _write(self, role, nodes, width, topology, trims, plates, gaps):
         rid, model, meta = self._open(role)
-        trims, plates = trims or {}, plates or {}
+        trims, plates, gaps = trims or {}, plates or {}, gaps or set()
         pairs = list(zip(range(len(nodes)), range(1, len(nodes))))
         if topology == TOPOLOGY_RING:
             pairs.append((len(nodes) - 1, 0))
         sample = 0
         for i, j in pairs:
+            if i in gaps:
+                continue
             if i in plates:
                 sample += 1
                 self._mark(self._plate(plates[i], model), rid, sample)
@@ -325,21 +337,31 @@ class Runs:
         self.show.append({RUN_MODEL: model, RUN_ID: rid})
         return rid
 
-    def path(self, role, nodes, width, trims=None, plates=None):
-        return self._write(role, nodes, width, TOPOLOGY_PATH, trims, plates)
+    def path(self, role, nodes, width, trims=None, plates=None, gaps=None):
+        return self._write(role, nodes, width, TOPOLOGY_PATH, trims, plates, gaps)
 
-    def ring(self, role, nodes, width):
-        return self._write(role, nodes, width, TOPOLOGY_RING, None, None)
+    def ring(self, role, nodes, width, gaps=None):
+        return self._write(role, nodes, width, TOPOLOGY_RING, None, None, gaps)
 
 
 # ---------------------------------------------------------------------------------------------------- NEEDLE
 def deck_z(ctx, record):
-    """The sky deck's z (seoul_towers_sky.level), which must lie within the loft."""
-    z = runpy.run_path(str(HERE / (SKY_STEM + ".py")), run_name="notmain")["level"](ctx, record["key"])[0]
-    if not ST.LOBBY_TOP < z <= record["top"]:
-        raise ValueError("seoul_towers_lines: %s's sky deck at %s isn't within its loft (%s to %s)"
-                         % (record["key"], z, ST.LOBBY_TOP, record["top"]))
+    """The sky deck's z: the finished floor of the crown's room (seoul_towers_crown.needle_room's level), above the
+    loft's top by the floor slab and at most the room's height over it."""
+    import seoul_towers_crown as CR   # lazily: the crown module imports this one at its top level
+    room = CR.needle_room(ctx, record)
+    z = room["level"]
+    if not record["top"] <= z <= room["z1"]:
+        raise ValueError("seoul_towers_lines: %s's sky deck at %s isn't in its crown's room (%s to %s)"
+                         % (record["key"], z, record["top"], room["z1"]))
     return z
+
+
+def with_room(record, z):
+    """The record with its loft carried straight up to z (the crown's room walls stand on the loft's top ring)."""
+    if z <= record["top"]:
+        return record
+    return dict(record, rings=record["rings"] + [(z, record["rings"][-1][1])], top=z)
 
 
 def root_t(ctx, record, z):
@@ -372,13 +394,14 @@ def ribbon_bands(ctx, record):
     """([(foot t, hand, surface nodes)] in run order, levels a quarter, last node index): NEEDLE's four bands."""
     z0, z1 = ST.LOBBY_TOP, deck_z(ctx, record)
     zs, per = ribbon_levels(record, z0, z1)
+    room = with_room(record, z1)
     sides = record["sides"]
-    t0 = root_t(ctx, record, z1)
+    t0 = root_t(ctx, room, z1)
     last = len(zs) - 1
     bands = []
     for start in (t0, t0 + sides / 2):
         for hand in (HAND_R, HAND_L):
-            bands.append((start % sides, hand, [surface(record, z, start + hand * sides * i / last)
+            bands.append((start % sides, hand, [surface(room, z, start + hand * sides * i / last)
                                                 for i, z in enumerate(zs)]))
     bands.sort(key=lambda band: (band[0], -band[1]))
     return bands, per, last
@@ -561,18 +584,21 @@ def checks(ctx, tables):
         want = EXPECTED[record["letter"]]
         mine = [r for r in runs if r[RUN_ID].startswith("%s.%s." % (TR.HOUSE_PREFIX, key))]
         roles = {role: sum(1 for r in mine if run_form(r[RUN_ID], key, role)) for role in want}
-        out.append((roles == want and len(mine) == sum(want.values()) == entry["runs"],
-                    "%s lines: runs by role %s (expected %s)" % (key, roles, want)))
+        here = sum(n for role, n in roles.items() if role not in CROWN_ROLES)
+        out.append((roles == want and len(mine) == sum(want.values()) and here == entry["runs"],
+                    "%s lines: the section's runs by role %s (expected %s), %d of them this module's (table %d)"
+                    % (key, roles, want, here, entry["runs"])))
         problems, clear, size, count = [], math.inf, 0.0, 0
         for row in mine:
             bad, c, s = _check_run(record, row, domains.get(row[RUN_ID]), parts, attrs, dec[SR.KEY_MODELS])
             problems += ["%s: %s" % (row[RUN_ID], b) for b in bad]
             clear, size = min(clear, c), max(size, s)
-            count += len(parts.get(row[RUN_MODEL], []))
+            if not any(run_form(row[RUN_ID], key, role) for role in CROWN_ROLES):
+                count += len(parts.get(row[RUN_MODEL], []))
         out.append((not problems, "%s lines: every run a named model with its domain, Tower white, samples "
                     "1..sampleCount (%d problems %s)" % (key, len(problems), problems[:3])))
         out.append((clear >= LINE_CLEAR - FR.NODE_TOL, "%s lines: least clearance past the facade's outer line %.2f "
                     "(at least %s)" % (key, clear, LINE_CLEAR)))
-        out.append((size <= ST.MAX_SIZE and count == entry["parts"], "%s lines: %d parts (table %d), the largest %.1f "
-                    "(at most %s)" % (key, count, entry["parts"], size, ST.MAX_SIZE)))
+        out.append((size <= ST.MAX_SIZE and count == entry["parts"], "%s lines: %d parts here (table %d), the "
+                    "largest %.1f (at most %s)" % (key, count, entry["parts"], size, ST.MAX_SIZE)))
     return out

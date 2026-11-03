@@ -3,16 +3,16 @@
 towers among `towers` and the section's tables (the encoded rows and the crown's own tables). Pure Python.
 
     checks(ctx, tables, towers) -> [(passed, message)]:
-    - INFO per tower: whether the loft already ends at the crown's foot (until s4-loft trims it the facade runs on past)
+    - per tower: the loft ends at the crown's foot (its top within HEIGHT_TOL of crown_foot)
     - heights: NEEDLE's point's apex at the archive's top, at least MIN_POINT over its top tier, and the mast's lamp's
       top at NEEDLE_TOP; GUST's high roof's top at the archive's top; SKY GATE's beam at BEAM_M and its roof's top at
       TOP_M (all within HEIGHT_TOL)
     - every crown part's sides within [MIN_SIZE, MAX_SIZE]
-    - the runs: each CrownDomains row well formed (the RoomTypes.ArchDomain fields, origin 0, direction 1, radius 1,
-      topology ring or path, its group the tower), ids unique and of the house.<Key>.<kind>.<nnn> form and apart from
-      the section's ArchDomains, each a CrownShow.Runs row whose model sits under its tower and holds exactly its
-      strips, each strip named STRIP_NAME and Tower white, with ShowDomain its run and ShowSample 1..sampleCount once
-      each
+    - the runs (the Crowns entries' run ids, in the section's shared ArchDomains and Show): each id one ArchDomains row
+      well formed (the RoomTypes.ArchDomain fields, origin 0, direction 1, radius 1, topology ring or path, its group
+      the tower) and of the house.<Key>.<role>.<nnn> form, unique, and one Show.Runs row whose model sits under its
+      tower and holds exactly its strips, each Tower white, with ShowDomain its run and ShowSample 1..sampleCount once
+      each (seoul_towers_lines' checks count them by role with its own, EXPECTED)
     - SKY GATE's pod: its corners inside the opening's deck, across it clear of the far face (at the pod's top and
       foot) and the post, its top under the soffit's ribs, and no crown part (the deck under it apart) inside its box
     - no crown part's face coplanar with, and overlapping, a face of the facade's top section (the rule's glass, facet
@@ -33,6 +33,7 @@ sys.path.insert(0, str(HERE))
 import seoul_rows as SR  # noqa: E402
 import seoul_stadium_checks as SC  # noqa: E402
 import seoul_towers as ST  # noqa: E402
+import seoul_towers_frame as FR  # noqa: E402
 import seoul_towers_layout as LY  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 
@@ -92,16 +93,13 @@ def checks(ctx, tables, towers):
     if len(design) == 0:
         return [(True, INFO + "seoul_towers_crown: no tower's loft is the design source; no crowns to check")]
     view = View(tables)
-    show = tables.get(CR["SHOW_KEY"], {})
-    runs = show.get(CR["SHOW_RUNS"], [])
-    run_models = {r[CR["RUN_MODEL_KEY"]] for r in runs}
+    run_models = {r[CR["RUN_MODEL_KEY"]] for r in crown_runs(tables)}
     out = []
     for t in design:
         idx = view.parts_in(view.crown_models(t["key"], run_models))
         foot = CR["crown_foot"](ctx, t)
-        out.append((True, INFO + "%s loft: top %.3f, crown foot %.3f (%s)" % (
-            t["key"], t["top"], foot, "ends there" if abs(t["top"] - foot) <= HEIGHT_TOL
-            else "pending s4-loft's trim: the facade runs on past the foot")))
+        out.append((abs(t["top"] - foot) <= HEIGHT_TOL, "%s loft: top %.3f ends at the crown's foot %.3f"
+                     % (t["key"], t["top"], foot)))
         out += heights(ctx, view, t, idx)
         out += sizes(view, t, idx)
         out += chunks(view, t, idx, run_models)
@@ -111,9 +109,10 @@ def checks(ctx, tables, towers):
             out += pod(ctx, view, t, idx)
     out += show_runs(tables, view, design)
     for c in tables.get(CR["CROWNS_KEY"], []):
+        names = {f[CR["FIGURE_NAME"]] for f in c[CR["FIGURES_KEY"]]}
+        core = ["coreOffset" + CR["FIGURE_JOIN"] + k for k in ("x", "y", "have", "need")]
         extra = (", core offset (%.1f, %.1f): the hall keeps %.1f of the %.1f lobby strip without it"
-                 % (c["coreOffset"]["x"], c["coreOffset"]["y"], c["coreOffset"]["have"], c["coreOffset"]["need"])
-                 if "coreOffset" in c else "")
+                 % tuple(CR["figure"](c, n) for n in core) if all(n in names for n in core) else "")
         out.append((True, INFO + "%s crown: %d parts in %d chunks, runs %s%s" % (c["key"], c["parts"], c["chunks"],
                                                                                  c["runs"], extra)))
     return out
@@ -178,43 +177,55 @@ def reserved(view, t, idx):
 
 
 # ---------------------------------------------------------------------------------------------------- the runs
-def show_runs(tables, view, design):
-    domains = tables.get(CR["DOMAINS_KEY"], [])
-    runs = tables.get(CR["SHOW_KEY"], {}).get(CR["SHOW_RUNS"], [])
-    keys = {t["key"] for t in design}
-    ids = [d["id"] for d in domains]
-    others = {d["id"] for d in tables.get("ArchDomains", [])}
-    bad = []
-    for d in domains:
-        m = RUN_ID_FORM.match(d["id"])
-        if (any(not isinstance(d.get(f), str) for f in FIELD_STR) or m is None or m.group(1) != d["group"]
+def crown_ids(tables):
+    """The crowns' run ids, in the Crowns table's order."""
+    return [rid for c in tables.get(CR["CROWNS_KEY"], []) for rid in c["runs"]]
+
+
+def crown_runs(tables):
+    """The section's Show.Runs rows of the crowns' runs."""
+    ids = set(crown_ids(tables))
+    return [r for r in tables.get(CR["SHOW_KEY"], {}).get(CR["SHOW_RUNS"], []) if r[CR["RUN_ID_KEY"]] in ids]
+
+
+def _domain_ok(d, keys):
+    m = RUN_ID_FORM.match(d["id"])
+    return not (any(not isinstance(d.get(f), str) for f in FIELD_STR) or m is None or m.group(1) != d["group"]
                 or d["group"] not in keys or d["topology"] not in (CR["TOPOLOGY_PATH"], CR["TOPOLOGY_RING"])
-                or d.get("origin") != CR["DOMAIN_ORIGIN"] or d.get("direction") != CR["DOMAIN_DIRECTION"]
-                or d.get("radius") != CR["DOMAIN_RADIUS"] or not isinstance(d.get("sampleCount"), int)
-                or d["sampleCount"] < 1):
-            bad.append(d["id"])
-    out = [(len(bad) == 0 and len(set(ids)) == len(ids) and not (set(ids) & others) and len(ids) > 0,
-            "crown runs: %d ArchDomains rows well formed (%s), ids unique and apart from the frame's"
-            % (len(ids), bad))]
+                or d.get("origin") != FR.DOMAIN_ORIGIN or d.get("direction") != FR.DOMAIN_DIRECTION
+                or d.get("radius") != FR.DOMAIN_RADIUS or not isinstance(d.get("sampleCount"), int)
+                or d["sampleCount"] < 1)
+
+
+def show_runs(tables, view, design):
+    ids = crown_ids(tables)
+    keys = {t["key"] for t in design}
+    rows = {}
+    for d in tables.get(CR["DOMAINS_KEY"], []):
+        rows.setdefault(d["id"], []).append(d)
+    bad = [rid for rid in ids if len(rows.get(rid, [])) != 1 or not _domain_ok(rows[rid][0], keys)]
+    out = [(len(bad) == 0 and len(set(ids)) == len(ids) and len(ids) > 0,
+            "crown runs: %d ids, unique, each one well formed row in the section's ArchDomains (%s)" % (len(ids), bad))]
+    runs = crown_runs(tables)
     by_run = {r[CR["RUN_ID_KEY"]]: r[CR["RUN_MODEL_KEY"]] for r in runs}
     strips = {}
     for i, a in view.attrs.items():
         if SR.ATTR_SHOW_DOMAIN in a and a[SR.ATTR_SHOW_DOMAIN] in by_run:
             strips.setdefault(a[SR.ATTR_SHOW_DOMAIN], []).append(i)
     wrong = []
-    for d in domains:
-        mine = strips.get(d["id"], [])
+    for rid in ids:
+        d = rows.get(rid, [{}])[0]
+        mine = strips.get(rid, [])
         samples = sorted(view.attrs[i].get(SR.ATTR_SHOW_SAMPLE) for i in mine)
-        model = by_run.get(d["id"], 0)
+        model = by_run.get(rid, 0)
         held = {i for i, r in enumerate(view.parts, start=1) if r[COL["model"]] == model}
-        if (samples != list(range(1, d["sampleCount"] + 1)) or held != set(mine)
-                or view.models[model - 1][MCOL["parent"]] != view.tower_model(d["group"])
-                or any(view.names.get(i) != CR["STRIP_NAME"] or view.parts[i - 1][COL["finish"]] != CR["WHITE"]
-                       for i in mine)):
-            wrong.append(d["id"])
-    out.append((len(wrong) == 0 and set(by_run) == set(ids),
-                "crown runs: each a Show.Runs row whose model under its tower holds exactly its Tower white %s strips, "
-                "samples 1..sampleCount once each (%s wrong)" % (CR["STRIP_NAME"], wrong)))
+        if (model == 0 or samples != list(range(1, d.get("sampleCount", 0) + 1)) or held != set(mine)
+                or view.models[model - 1][MCOL["parent"]] != view.tower_model(d.get("group"))
+                or any(view.parts[i - 1][COL["finish"]] != CR["WHITE"] for i in mine)):
+            wrong.append(rid)
+    out.append((len(wrong) == 0 and len(runs) == len(ids),
+                "crown runs: each one section Show.Runs row whose model under its tower holds exactly its Tower white "
+                "strips, samples 1..sampleCount once each (%s wrong)" % wrong))
     return out
 
 

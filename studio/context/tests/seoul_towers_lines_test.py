@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """The design towers' lit lines (studio/context/seoul_towers_lines.py) on the plan core's real ctx, every tower switched
-to its design loft in this test only (seoul_towers.tower_records(..., sources)): every module check passes; 12 runs
-(NEEDLE's 4 ribbons, GUST's 4 corner and 4 diagonal lines; SKY GATE's come with the crowns), each its own Persistent
-model under its tower's model, with one ArchDomains row and one Show.Runs row, every part carrying its run's
-ShowDomain and ShowSample 1..sampleCount, ids unique and in the house form; every part clear of the facade's outer
-line (sampled densely on the envelope); NEEDLE's ribbons meet at the foot, cross three times and meet in a V at the
-sky deck on the side facing ctx.root, one node plate at each meeting on the rising-counter-clockwise band's run, and
+to its design loft in this test only (seoul_towers.tower_records(..., sources)), built with the crowns
+(seoul_towers_crown, whose runs go through this module's Runs API) and merged as the section merges them
+(seoul_towers.merge_module): every module check passes; 17 runs (NEEDLE's 4 ribbons, GUST's 4 corner and 4 diagonal
+lines and its crown's outline, SKY GATE's 2 frame edges and 2 curved lines), each its own Persistent model under its
+tower's model, with one ArchDomains row and one Show.Runs row, every part carrying its run's ShowDomain and ShowSample
+1..sampleCount, ids unique and in the house form; every part clear of the facade's outer line (sampled densely on the
+envelope); NEEDLE's ribbons meet at the foot, cross three times and meet in a V at the sky deck (the crown room's
+floor) on the side facing ctx.root, one node plate at each meeting on the rising-counter-clockwise band's run, and
 no two ribbon parts overlap; GUST's corner lines start and end on their chamfers' mid lines, its diagonals run from
 each face's left end at the foot to its right end at the top (with the twist), no two GUST lines come within
 LINE_GAP, and LINE_W fits the narrowest chamfer; archive records build nothing; the checks catch a part pushed into
@@ -28,11 +30,13 @@ import seoul_towers_loft as TL  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 
 L = runpy.run_path(str(CONTEXT / "seoul_towers_lines.py"), run_name="notmain")
+CROWN = runpy.run_path(str(CONTEXT / "seoul_towers_crown.py"), run_name="notmain")
 FL = L["FL"]
 COLS = SR.COLUMNS[SR.KEY_PARTS]
 DESIGN = {key: TL.DESIGN for key in TL.SOURCE}
 ARCHIVE = {key: TL.ARCHIVE for key in TL.SOURCE}
-RUNS_HERE = 12            # 4 ribbons, 4 corner lines, 4 diagonals (the crowns add SKY GATE's and GUST's top)
+RUNS = 17                 # 4 ribbons, 4 corner lines, 4 diagonals here; GUST's outline, SKY GATE's 2 frame edges
+                          # and 2 curved lines the crowns'
 GRID_ALONG, GRID_ACROSS = 33, 5   # the dense clearance grid on each part's inner face
 INTERIOR_CROSSINGS = 3    # per ribbon, between the foot and the deck
 END_TOL = 0.05            # studs: a line's end against its loft point pushed out by the offset
@@ -52,9 +56,12 @@ def make_ctx():
 
 
 def build(ctx, sources):
+    """The crowns' and the lines' tables on one writer, merged in MODULES order as the section merges them."""
     rows = ctx.rows()
     towers = ST.tower_records(ctx, rows, sources=sources)
-    got = L["add"](ctx, rows, towers)
+    got, bands = {}, {t["key"]: [] for t in towers}
+    for stem, mod in (("seoul_towers_crown", CROWN), ("seoul_towers_lines", L)):
+        ST.merge_module(got, bands, stem, mod["add"](ctx, rows, towers))
     tables = rows.tables()
     tables.update(got)
     return towers, got, tables
@@ -126,8 +133,8 @@ def check_runs(ctx, got, tables, dec, parts):
     runs = got[L["SHOW_KEY"]][L["SHOW_RUNS"]]
     domains = {d["id"]: d for d in got[L["DOMAINS_KEY"]]}
     ids = [r[L["RUN_ID"]] for r in runs]
-    check(len(runs) == RUNS_HERE == len(domains) and sorted(ids) == sorted(domains),
-          "%d runs, %d domains, one for one (expected %d)" % (len(runs), len(domains), RUNS_HERE))
+    check(len(runs) == RUNS == len(domains) and sorted(ids) == sorted(domains),
+          "%d runs, %d domains, one for one (expected %d)" % (len(runs), len(domains), RUNS))
     towers = {t["model"]: t for t in ST.tower_records(ctx, ctx.rows(), sources=DESIGN)}
     bad = []
     for r in runs:
@@ -154,8 +161,6 @@ def check_runs(ctx, got, tables, dec, parts):
 def check_clear(towers, parts, model_tower):
     """Each tower's line parts against its own envelope, on a grid denser than the module's check."""
     for t in towers:
-        if t["letter"] == L["SKY_GATE"]:
-            continue
         worst = min(L["clearance"](t, face_grid(p, -1)) for model, ps in parts.items() for p in ps
                     if model_tower.get(model) == t["key"])
         check(worst >= L["LINE_CLEAR"] - END_TOL, "%s: densely sampled, every line part stands %.2f past the facade's "
@@ -205,7 +210,8 @@ def check_needle(ctx, record, got, parts):
 def check_gust(record, got, parts):
     period, face, chamfer = L["gust_layout"](record)
     entry = next(e for e in got[L["LINES_KEY"]] if e["key"] == record["key"])
-    runs = [r for r in got[L["SHOW_KEY"]][L["SHOW_RUNS"]] if r[L["RUN_ID"]].startswith("house.%s." % record["key"])]
+    runs = [r for r in got[L["SHOW_KEY"]][L["SHOW_RUNS"]]
+            if any(L["run_form"](r[L["RUN_ID"]], record["key"], role) for role in (L["CORNER"], L["DIAGONAL"]))]
     lines = {}
     for r in runs:
         segs = sorted(parts[r[L["RUN_MODEL"]]], key=lambda p: p["cz"])
@@ -261,7 +267,8 @@ def tamper_fails(ctx, tables, change, words):
 
 def push_in(tables, record):
     """Moves the first part of NEEDLE's first run PUSH of the way to the tower's axis."""
-    model = tables[L["SHOW_KEY"]][L["SHOW_RUNS"]][0][L["RUN_MODEL"]]
+    model = next(r[L["RUN_MODEL"]] for r in tables[L["SHOW_KEY"]][L["SHOW_RUNS"]]
+                 if r[L["RUN_ID"]].startswith("house.%s." % record["key"]))
     cx, cy, mi = COLS.index("cx"), COLS.index("cy"), COLS.index("model")
     row = next(r for r in tables[SR.KEY_PARTS] if r[mi] == model)
     row[cx] += (record["centre"][0] - row[cx]) * PUSH
