@@ -138,6 +138,14 @@ never run code from inside it.
 23. **More than one venue** (the user, 2026-11-02, choosing "yes, add it now" over later or no): the club rig
     runs independently in more than one place, for example ECLIPSE and d2's Seoul 2100 stadium. Each venue has its
     own rig, music zone, scene plan and off switches, with no copied scripts. ECLIPSE is the first venue.
+24. **Drop scenes picked relative to each track** (the user, 2026-11-02, over absolute energy). Within each
+    track, its drop phrases' energies are rescaled onto the drop set's catalogue range. The hardest drops get
+    HAMMER (hard set) or BLOOM (club set), and the softer ones MACHINE, FRACTURE, ORBIT or TIDAL.
+    - Decided by the director:
+      - A trailing phrase shorter than 16 beats joins the previous phrase's cue, so FINALE covers the last full
+        phrase plus the tail.
+      - A scene break follows TrackCues' rule (the first non-drop section after a drop run), so the heads' breaks
+        match the lights'.
 
 ## Decided by the director from answer 7 (2026-11-02)
 
