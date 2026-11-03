@@ -28,7 +28,9 @@
 --     one Show/EventCursor per track (skip_on_seek): a seek either way, a late join, a track change or the music
 --     streaming back in resets it at the frame's time, so no old event fires (I06). The cursor advances on every frame
 --     of a track with events, Today frames included, whose crossings are dropped, so a scene or comfort change never
---     fires an earlier event late. The generator runs once per track key; its list (or none) is kept.
+--     fires an earlier event late. The generator runs once per track key and its list (an empty one, or none after
+--     a raise or a list that makes no cursor) is kept; a nil answer (the source has no events for the track yet, as a
+--     venue session before it compiles the track) is asked again on each frame of that track until it gives a list.
 -- Reduce motion: nothing flashes here, so jets never fire on the show path; the frame is Mode.Today, today's path,
 -- whose jets and confetti run at ClubBlastsConfig.ReduceShare of their rates (and the jets' speed), no flash.
 -- Confetti's two gates: today's event-night gate (frame.eventNight, here) and the scene's confetti permission (its
@@ -164,15 +166,18 @@ type Track = { cursor: EventCursor.EventCursor?, byId: { [string]: RoomEvent } }
 local NO_EVENTS: Track = table.freeze({ cursor = nil, byId = table.freeze({}) })
 
 -- the generator's events for a track as a Track, the generator in pcall: one that raises, or events that make no
--- cursor, give none (warned once per track)
-local function trackOf(source: Source, trackKey: string, rows: EventRows, warnOnce: ClubWarn.Warner): Track
+-- cursor, give none (warned once per track); nil when the source has none for the track yet (asked again)
+local function trackOf(source: Source, trackKey: string, rows: EventRows, warnOnce: ClubWarn.Warner): Track?
 	local ok, result = pcall(source.events, trackKey, rows)
 	if not ok then
 		warnOnce("the event generator raised, today's peaks on this track", trackKey .. ": " .. tostring(result))
 		return NO_EVENTS
 	end
 	local events: { RoomEvent }? = result
-	if events == nil or #events == 0 then
+	if events == nil then
+		return nil
+	end
+	if #events == 0 then
 		return NO_EVENTS
 	end
 	local made = EventCursor.new(RoomEvents.cursorEvents(events))
@@ -217,22 +222,30 @@ function RoomBlasts.new(deps: Deps): RoomBlasts
 	local current: Track = NO_EVENTS
 	local epoch = 0
 
-	-- the playing track's events; a change of track (or its return) starts a new epoch, so its cursor resets
+	-- the playing track's events; a change of track (or its return) starts a new epoch, so its cursor resets. A track
+	-- whose source has no events yet is asked again each frame (pending), its cursor starting once they come
+	local pending = false
 	local function follow(src: Source, key: string?)
-		if key == trackKey then
+		if key == trackKey and not pending then
 			return
 		end
-		trackKey, current = key, NO_EVENTS
+		if key ~= trackKey then
+			trackKey, current = key, NO_EVENTS
+			epoch += 1
+		end
+		pending = false
 		if key == nil then
 			return
 		end
-		epoch += 1
-		local t = tracks[key]
+		local t: Track? = tracks[key]
 		if t == nil then
 			t = trackOf(src, key, rows, warnOnce)
-			tracks[key] = t
+			if t ~= nil then
+				tracks[key] = t
+			end
 		end
-		current = t
+		pending = t == nil
+		current = if t ~= nil then t else NO_EVENTS
 	end
 
 	local function step(frame: Frame): Mode
