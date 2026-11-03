@@ -45,6 +45,8 @@ The ctx a section receives:
                               section's width and height, all in studs
     ctx.box(obj)              ((x, y, z), (sx, sy, sz), yaw): a box's plan centre, its size in studs (sx along the box's
                               own x, sy its own y, sz vertical) and its plan yaw, for Kit.boxAt
+    ctx.rows()                a new seoul_rows.RowWriter: the shared part-row writer (docs/detail-notes/seoul/rows.md);
+                              a section emits its geometry through it and returns its tables() in its own table
     ctx.section(key)          the table of a section already run ("Site", "Stadium", ...); ctx.tables holds them all
     ctx.root                  Root(x, y, z): the DJ platform's centre and the street's world height (GROUND_Z)
     ctx.M_PER_STUD, ctx.GROUND_Z
@@ -76,6 +78,7 @@ M_PER_STUD = CP["M_PER_STUD"]
 # value in this file.
 ROOT_XY = (1700, -200)
 
+ROWS = runpy.run_path(str(HERE / "seoul_rows.py"), run_name="notmain")   # the shared part-row writer
 ARCHIVE = REPO / "docs" / "detail-notes" / "seoul" / "archive" / "geometry"
 CHUNKS = ARCHIVE / "chunks"
 CHUNK_GLOB = "*.ndjson"
@@ -175,6 +178,9 @@ class Ctx:
 
     def group(self, group):
         return list(self._groups.get(group, ()))
+
+    def rows(self):
+        return ROWS["RowWriter"]()
 
     def section(self, key):
         if key not in self.tables:
