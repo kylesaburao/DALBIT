@@ -11,7 +11,8 @@ relaying it. Rebase right before adding an answer: the main director numbers ans
 
 **Last updated:** 2026-11-02, at the close-out (the user: "Please start to close up and let work up right now run to
 natural completion. The next director will pick up"). Brief 42 runs to answer 111 (main d897483c); `seoul` 3a8ba67c.
-No question waits on the user. The builders are finishing their running implementers and writing their area files
+**The main director absorbs this work** (the user, 2026-11-02, asked whether "the next director" meant the main director:
+"absorb"); no new d2 is started. No question waits on the user. The builders are finishing their running implementers and writing their area files
 (`docs/builders/s1.md` to `s5.md`); read those for the latest branches, shas and candidates.
 
 ## Places (d2's only)
@@ -127,9 +128,9 @@ not done. A sync Play with music follows both.
   Kit.Bars.Places entry per bar (post, pickup, groups) and bartenders in Kit.Npc.Staff.
 - SeoulManifest goes into venues.luau's MANIFESTS map before hanmadang goes live.
 
-## Next (for the next director)
+## Next (for the main director, who absorbs d2's work)
 
-1. Read the five area files and start builders by area (one per test place; d2 had seven places, TestPlace2 to 8).
+1. Read the five area files and start builders by area for these places (TestPlace2 to 8), alongside your own.
 2. Check and move each candidate the area files list: s4's trial 3 to TestPlace3 (then the capture set against the
    reference for the user), s3's answer 111 re-trial to TestPlace4, s2's joint trial to TestPlace6, s1's site to
    TestPlace5, s4's lobby strand to TestPlace8, s5's next Below to TestPlace2.
