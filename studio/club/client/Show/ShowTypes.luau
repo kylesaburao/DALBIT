@@ -247,4 +247,61 @@ export type Layer = { id: string, priority: number, op: LayerOp, value: number }
 -- a result that is either a value or an explicit failure with its reason
 export type Outcome<T> = { ok: true, value: T } | { ok: false, reason: Reason }
 
+-- ORBIT: flowing circles over a zone's floor box (docs/12 "ORBIT"): each fixture's target goes round an ellipse of
+-- radiusShare times the box's half size once every periodBeats, phase-staggered by Fixture.phase; the light breathes
+-- between floor and peak over breathBeats.
+export type OrbitParams = {
+	zoneId: string,
+	periodBeats: number,
+	radiusShare: number,
+	floor: number,
+	peak: number,
+	breathBeats: number,
+}
+
+-- HAMMER: paired punches on the beat (docs/12 "HAMMER"): mirror pairs across the plane (planePoint, planeNormal)
+-- hold a fan pose over a zone's floor box for holdBeats, then move to the next; group A pulses on even subdivisions
+-- of every beats and group B on odd, width beats wide, between floor and peak, the subdivision slowed by comfort.
+export type HammerParams = {
+	zoneId: string,
+	holdBeats: number,
+	spreadShare: number,
+	planePoint: Vec3,
+	planeNormal: Vec3,
+	centerTolerance: number,
+	maximumMismatch: number,
+	floor: number,
+	peak: number,
+	every: number,
+	width: number,
+}
+
+-- a scene's fit for the per-phrase planner (the archive's planner.py): energy and fluidity in [0, 1], rare scenes
+-- limited by the plan's rare budget
+export type SceneFit = { energy: number, fluidity: number, rare: boolean }
+
+-- everything one show needs, all passed in by the adapter: the core reads no Kit and no Instance. scenes lists the
+-- scenes the planner may pick per phrase (BASELINE alone carries today's look); calmShare is the club's reduced-motion
+-- share of the rate caps; hardMax caps every intensity.
+export type ShowConfig = {
+	manifest: Manifest,
+	analysis: TrackAnalysis,
+	seed: number,
+	scenes: { SceneId },
+	fits: { [SceneId]: SceneFit },
+	baselineScan: BaselineScan,
+	baselineSource: BaselineSource,
+	orbit: OrbitParams,
+	hammer: HammerParams,
+	calmShare: number,
+	hardMax: number,
+}
+
+-- one compiled show: the score is fixed per track (I05); evaluate fills out[i] for the manifest's fixtures in order
+-- at a song time, allocating nothing, and returns how many it wrote
+export type Show = {
+	score: ShowScore,
+	evaluate: (songTime: number, comfort: ComfortPolicy, out: { FixtureIntent }) -> number,
+}
+
 return table.freeze({})
