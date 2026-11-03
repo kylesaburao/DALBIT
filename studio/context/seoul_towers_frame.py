@@ -5,26 +5,31 @@ loads it with runpy and calls `add(ctx, rows, towers)` then `checks(ctx, tables)
 What it builds, all in each tower's Frame chunk models (<Key>_Frame_<n>, Persistent, under the tower's model):
 - The megaframe of each tower (answer 16): expressed P:Stainless members standing proud of the glass, each lit along
   its two outer edges by a slim Tower white strip (K:SeoulTowers.TowerWhite, decor, no shadow, always on). Members
-  run between nodes: ring vertices of the archive's loft pushed straight out from the tower's axis by the tower's
-  offset (clear of the facade's outer line, the slab edges at TIER slab_out past the outline, by FRAME_CLEAR), so
-  every member meeting at a node shares that point exactly. Each node carries a P:Stainless collar (a short cylinder
-  on the node's outward normal) and every member ends flush on its node's centre.
-  - NEEDLE (16 sides): a diamond diagrid. For each pair of facets (k even) and every two ring sections, the crossing
-    diagonals vertex k ring 2j to vertex k + 2 ring 2j + 2 and back, each in two members meeting at the shared
-    crossing node, vertex k + 1 of ring 2j + 1.
+  run between nodes: the frame's vertices on its levels (seoul_towers_frame_levels: each tower's SPEC levels and
+  vertices, apart from the loft's rings), each a vertex of the loft's polygon at its level's z pushed straight out
+  from the tower's axis by the tower's offset (clear of the facade's outer line, the slab edges at TIER slab_out past
+  the outline, by FRAME_CLEAR), so every member meeting at a node shares that point exactly. Each node carries a
+  P:Stainless collar (a short cylinder on the node's outward normal) and every member ends flush on its node's
+  centre. Vertex k and level i below are the frame's (k round its vertices, i up its levels); with SPEC's levels
+  RINGS and every vertex they are the loft's rings and vertices.
+  - NEEDLE (16 sides): a diamond diagrid. For each pair of facets (k even) and every two level sections, the crossing
+    diagonals vertex k level 2j to vertex k + 2 level 2j + 2 and back, each in two members meeting at the shared
+    crossing node, vertex k + 1 of level 2j + 1.
   - GUST (32 sides, the vertex phase turning 110 degrees): 8 helical megacolumns on every 4th vertex line, one member
-    per ring section (the archive's stitched edges), and between neighbouring columns a counter-helix brace every two
-    sections, column k + 4 ring 2j through vertex k + 2 ring 2j + 1 to column k ring 2j + 2.
+    per level section (on the rings, the archive's stitched edges), and between neighbouring columns a counter-helix
+    brace every two sections, column k + 4 level 2j through vertex k + 2 level 2j + 1 to column k level 2j + 2.
   - SKY GATE (8 sides): a megacolumn on each vertex line and an X-brace across each face every two sections, its two
     diagonals meeting at the face's crossing node (the mean of its four corner nodes), to the shaft's top.
-  - At ring FOOT_RING and the top ring a girdle of members round the tower. Below FOOT_RING (the lobby's band) the
+  - At the foot level and the top level a girdle of members round the tower. The foot level is the first level at a
+    multiple of BRACE_SECTIONS above the lobby (seoul_towers LOBBY_TOP) and the gallery's roof, so the diagrid's
+    diamonds and the braces start whole (on the rings, ring 2). Below it (the lobby's band) the
     frame lands on the foundation by inclined legs (the board's panel 10), from each foot node down and out to a
     P:Stainless shoe on the street over the tower's raft; a leg whose footprint, widened by FOOT_CLEAR, meets the
     podium gallery's archive box or a lobby opening is left out (the girdle carries its node) and counted.
 - NEEDLE's point and mast (answer 51): the loft's flat top closes in a short faceted point, its apex POINT_H over
   the loft: 16 F:TowerGlass facets (two triangles each, seoul_towers_rows.triangle) from the top ring to the crown's
   foot, CROWN_AT of the way up; P:Stainless ridge members on the diagrid's 8 rising lines (k even), with Tower white
-  strips, from the top ring's nodes to that foot, clear of the glass and of each other; the crown, a P:Stainless cap
+  strips, from the top level's nodes to that foot, clear of the glass and of each other; the crown, a P:Stainless cap
   from its foot to the apex that the ridges end on; and a slim mast in diminishing sections to NEEDLE_TOP.
 - SKY GATE's aperture frame (answer 53): the archive's aperture_post.001/.002 and aperture_lintel.001 at their
   archive size and place (SourceObjectId on each; the posts' faces across plan x set COPLANAR_SET inside the
@@ -40,8 +45,9 @@ LintelTopR), stable across regenerations. Its samples are its members from the b
 0); a member's two edge strips share its sample. Each strip part is named <run>_<sample>_<edge> (edge L or R).
 
 API
-    add(ctx, rows, towers) -> {Frame, ArchDomains, ShowLines, ShowVenue} (rows: the section's seoul_rows.RowWriter;
-        towers: seoul_towers.tower_records(ctx, rows)):
+    add(ctx, rows, towers, specs=SPEC) -> {Frame, ArchDomains, ShowLines, ShowVenue} (rows: the section's
+        seoul_rows.RowWriter; towers: seoul_towers.tower_records(ctx, rows); specs: the per-tower spec by letter,
+        SPEC's shape):
         Frame: [per tower {key, offset, members, nodes, legs, legsLeft, parts, chunks, top}]
         ArchDomains: [{id, group (the tower key), topology "path" | "ring", sampleCount, origin 0, direction 1,
             radius 1}]
@@ -53,6 +59,10 @@ API
         the archive within APERTURE_TOL, the sky pod's slot clear, the chunks within the cap; the show lines (one
         ShowLines row and one unique name per strip, every domain's samples 1..sampleCount, ids unique); then the part
         counts per tower.
+    Frame(ctx, rows, ids, tower, spec): one tower's frame; .levels (the levels' z), .polys (the loft's polygon at
+        each), .verts (the frame's loft vertex indices), .foot (the foot level), .off (the offset), .nodes
+        ({key: (point, outward normal)}, a vertex node's key (level, frame vertex)); build(keep_off) plans and
+        writes it.
 Lobby openings: seoul_towers_lobby's `openings(ctx, record)` (plan polygons [(x, y), ...]: the street entrance with
 its canopy, the gallery junction); the legs keep FOOT_CLEAR off them. Without that module a NOTE line says the legs
 clear the galleries only.
@@ -68,6 +78,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
+import seoul_towers_frame_levels as FL  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 
 # ---------------------------------------------------------------------------------------------------- names
@@ -123,20 +134,27 @@ STRIP = 1.0              # a Tower white strip's square section, centred on a me
                          # members yet a lit line from Moonlight's plaza
 COLLAR_SPAN = 1.5        # a node collar's diameter, in the widest member meeting there: past every end's corners
 COLLAR_PROUD = STRIP     # a collar's faces stand this far past the deepest member's: the strips end against it
-FOOT_RING = 2            # the frame's lowest ring of nodes: the first even ring, above the lobby (seoul_towers
-                         # LOBBY_TOP) and the gallery's roof, so the diagrid's diamonds and the braces start whole
-BRACE_SECTIONS = 2       # GUST's braces and SKY GATE's X-braces, and NEEDLE's diamonds, span two ring sections
+BRACE_SECTIONS = 2       # GUST's braces and SKY GATE's X-braces, and NEEDLE's diamonds, span two level sections;
+                         # the foot level is the first multiple of it above the lobby and the gallery's roof
 FOOT_SPLAY = 16.0        # a leg's foot stands this much further out than its node (the board's leaning rakers),
                          # less where the raft's edge comes first
 SHOE_SPAN = 2.0          # a leg's shoe, square, in leg widths
 SHOE_H = 3.0             # the shoe's height above the street; it sinks SET into the plaza
 FOOT_CLEAR = 6.0         # a leg and its shoe keep an aisle (README section 4: aisles at least 6) off the gallery
                          # and the lobby's openings
-# Per tower (letter): the pattern's member sizes, the girdle's vertex step and which ring vertices carry legs.
+# Per tower (letter): the frame's levels and vertices (seoul_towers_frame_levels: LEVELS RINGS or a step in studs;
+# VERTICES a stride or a tuple of loft vertex indices), the pattern's member sizes (SIZE_KEYS, (w, d)), and in the
+# frame's vertices the girdle's step, the columns' step and which vertices carry legs. Every tower keeps the
+# archive's lofts' frame: a level on every ring and a line on every vertex.
+LEVELS, VERTICES = FL.LEVELS, FL.VERTICES
+SIZE_KEYS = ("diag", "column", "brace", "girdle")   # a spec's member sizes; the offset clears the largest
 SPEC = {
-    NEEDLE: dict(diag=(5.0, 4.0), girdle=(4.0, 4.0), girdle_step=1, leg_step=2),
-    GUST: dict(column=(8.0, 5.0), brace=(5.0, 4.0), girdle=(4.0, 4.0), girdle_step=2, leg_step=4, column_step=4),
-    SKY_GATE: dict(column=(9.0, 6.0), brace=(5.0, 4.0), girdle=(4.0, 4.0), girdle_step=1, leg_step=1, column_step=1),
+    NEEDLE: {LEVELS: FL.RINGS, VERTICES: FL.EVERY_VERTEX, "diag": (5.0, 4.0), "girdle": (4.0, 4.0), "girdle_step": 1,
+             "leg_step": 2},
+    GUST: {LEVELS: FL.RINGS, VERTICES: FL.EVERY_VERTEX, "column": (8.0, 5.0), "brace": (5.0, 4.0),
+           "girdle": (4.0, 4.0), "girdle_step": 2, "leg_step": 4, "column_step": 4},
+    SKY_GATE: {LEVELS: FL.RINGS, VERTICES: FL.EVERY_VERTEX, "column": (9.0, 6.0), "brace": (5.0, 4.0),
+               "girdle": (4.0, 4.0), "girdle_step": 1, "leg_step": 1, "column_step": 1},
 }
 
 # NEEDLE's top (answer 51, d2's reading: "a short faceted point and a slim mast; the tower ends a little over
@@ -186,16 +204,13 @@ def _radial(centre, p):
     return _flat_unit((p[0] - centre[0], p[1] - centre[1]))
 
 
-def _ring(tower, i):
-    z, pts = tower["rings"][i]
-    return z, pts
-
-
-def _facet_angle(tower):
-    """The largest angle between a vertex's radial and either facet beside it, over every ring (radians)."""
-    worst, c, n = 0.0, tower["centre"], tower["sides"]
-    for _, pts in tower["rings"]:
-        for k in range(n):
+def _facet_angle(centre, polys, verts):
+    """The largest angle between a frame vertex's radial and either loft facet beside it, over every level's
+    polygon (radians)."""
+    worst, c = 0.0, centre
+    for pts in polys:
+        n = len(pts)
+        for k in verts:
             r = _radial(c, pts[k])
             for a, b in ((pts[k - 1], pts[k]), (pts[k], pts[(k + 1) % n])):
                 e = _flat_unit((b[0] - a[0], b[1] - a[1]))
@@ -206,14 +221,15 @@ def _facet_angle(tower):
     return worst
 
 
-def _offset(tower, spec, span):
+def _offset(tower, spec, polys, verts, span):
     """The tower's node offset from the loft: the deepest collar and widest member clear the facade's outer line by
-    FRAME_CLEAR at the steepest facet, plus the sag of a straight member over `span` facets."""
-    sizes = [v for v in spec.values() if isinstance(v, tuple)]
+    FRAME_CLEAR at the steepest facet of the levels' polygons, plus the sag of a straight member over `span` loft
+    facets (round the first level's widest radius)."""
+    sizes = [spec[k] for k in SIZE_KEYS if k in spec]
     w = COLLAR_SPAN * max(s[0] for s in sizes)
     half_d = max(s[1] for s in sizes) / 2 + COLLAR_PROUD
-    theta = _facet_angle(tower)
-    r = max(math.hypot(p[0] - tower["centre"][0], p[1] - tower["centre"][1]) for p in tower["rings"][0][1])
+    theta = _facet_angle(tower["centre"], polys, verts)
+    r = max(math.hypot(p[0] - tower["centre"][0], p[1] - tower["centre"][1]) for p in polys[0])
     sag = r * (1 - math.cos(math.pi * span / tower["sides"])) if span > 1 else 0.0
     return (FACADE_OUT + FRAME_CLEAR + half_d) / math.cos(theta) + w / 2 * math.tan(theta) + sag
 
@@ -294,15 +310,22 @@ class Chunks:
 class Frame:
     """One tower's frame: nodes (key -> point, outward normal), members planned between node keys, then written."""
 
-    def __init__(self, ctx, rows, ids, tower):
+    def __init__(self, ctx, rows, ids, tower, spec=None):
         self.ctx, self.rows, self.ids, self.tower = ctx, rows, ids, tower
-        self.spec = SPEC[tower["letter"]]
+        self.spec = SPEC[tower["letter"]] if spec is None else spec
         self.centre = tower["centre"]
-        self.n = tower["sides"]
-        self.last = len(tower["rings"]) - 1
-        # GUST's brace halves run column_step / 2 facets (through the mid vertex); every other member one facet
+        self.levels = FL.levels(tower, self.spec)
+        self.polys = FL.polygons(tower, self.levels)
+        self.verts = FL.frame_vertices(tower, self.spec)
+        self.n = len(self.verts)
+        self.last = len(self.levels) - 1
+        self.foot = FL.foot_level(self.levels, _foot_clear(ctx, tower), BRACE_SECTIONS)
+        # GUST's brace halves run column_step / 2 frame facets (through the mid vertex); every other member one
         span = self.spec["column_step"] // 2 if tower["letter"] == GUST else 1
-        self.off = _offset(tower, self.spec, max(span, self.spec["girdle_step"]))
+        base = _offset(tower, self.spec, self.polys, self.verts,
+                       FL.loft_span(self.verts, tower["sides"], max(span, self.spec["girdle_step"])))
+        # between levels off the rings, far enough out that each vertex line's chord clears the loft's rings
+        self.off = FL.chord_offset(base, FL.chord_bulges(tower, self.levels, self.polys, self.verts))
         self.nodes = {}          # key -> (point, normal)
         self.plan = []           # (key0, key1, (w, d), component)
         self.chunks = Chunks(rows, tower)
@@ -316,8 +339,8 @@ class Frame:
     def vertex(self, i, k):
         key = (i, k % self.n)
         if key not in self.nodes:
-            z, pts = _ring(self.tower, i)
-            p = pts[k % self.n]
+            z, pts = self.levels[i], self.polys[i]
+            p = pts[self.verts[k % self.n]]
             r = _radial(self.centre, p)
             self.nodes[key] = ((p[0] + r[0] * self.off, p[1] + r[1] * self.off, z), r)
         return key
@@ -332,14 +355,14 @@ class Frame:
         self.plan.append((a, b, size, comp, run))
 
     def run(self, family, index, topology=TOPOLOGY_PATH):
-        """A pattern line's run id: a helix's or column's index wraps round the vertices; a girdle's is its ring."""
+        """A pattern line's run id: a helix's or column's index wraps round the vertices; a girdle's is its level."""
         rid = RUN_ID % (self.tower["key"], RUN_LABEL % (family, index if family == GIRDLE else index % self.n))
         self.runs.setdefault(rid, [topology, 0])
         return rid
 
     # patterns
     def needle(self):
-        for s in range(FOOT_RING, self.last - BRACE_SECTIONS + 1, BRACE_SECTIONS):
+        for s in range(self.foot, self.last - BRACE_SECTIONS + 1, BRACE_SECTIONS):
             for k in range(0, self.n, 2):
                 mid = self.vertex(s + 1, k + 1)
                 rise = self.run(RISE, (k - s) % self.n // 2)
@@ -349,14 +372,14 @@ class Frame:
                     self.bar(mid, self.vertex(s + 2, b), self.spec["diag"], run)
 
     def columns(self):
-        for i in range(FOOT_RING, self.last):
+        for i in range(self.foot, self.last):
             for k in range(0, self.n, self.spec["column_step"]):
                 run = self.run(COLUMN, k // self.spec["column_step"])
                 self.bar(self.vertex(i, k), self.vertex(i + 1, k), self.spec["column"], run)
 
     def gust_braces(self):
         step = self.spec["column_step"]
-        for s in range(FOOT_RING, self.last - BRACE_SECTIONS + 1, BRACE_SECTIONS):
+        for s in range(self.foot, self.last - BRACE_SECTIONS + 1, BRACE_SECTIONS):
             for k in range(0, self.n, step):
                 mid = self.vertex(s + 1, k + step // 2)
                 run = self.run(BRACE, (k + step + step // 2 * s) % self.n // step)   # constant along the brace line
@@ -364,7 +387,7 @@ class Frame:
                 self.bar(mid, self.vertex(s + 2, k), self.spec["brace"], run)
 
     def x_braces(self):
-        for s in range(FOOT_RING, self.last - BRACE_SECTIONS + 1, BRACE_SECTIONS):
+        for s in range(self.foot, self.last - BRACE_SECTIONS + 1, BRACE_SECTIONS):
             for k in range(self.n):
                 corners = [self.vertex(s, k), self.vertex(s, k + 1), self.vertex(s + 2, k), self.vertex(s + 2, k + 1)]
                 x = self.mean(("x", s, k), corners)
@@ -390,12 +413,13 @@ class Frame:
         size = self.spec.get("column", self.spec.get("diag"))
         shoe = SHOE_SPAN * size[0]
         reach = max(size[0] / 2, shoe / math.sqrt(2)) + FOOT_CLEAR
-        _, base = _ring(self.tower, 0)
+        base = self.polys[0]
         for k in range(0, self.n, self.spec["leg_step"]):
-            top = self.vertex(FOOT_RING, k)
-            r = _radial(self.centre, base[k])
-            t = self._foot_reach(base[k], r, (fx, fy), u, v, fsx / 2, fsy / 2)
-            foot = (base[k][0] + r[0] * t, base[k][1] + r[1] * t, SHOE_H)
+            top = self.vertex(self.foot, k)
+            b = base[self.verts[k]]
+            r = _radial(self.centre, b)
+            t = self._foot_reach(b, r, (fx, fy), u, v, fsx / 2, fsy / 2)
+            foot = (b[0] + r[0] * t, b[1] + r[1] * t, SHOE_H)
             if any(_seg_poly_dist(self.nodes[top][0], foot, poly) < reach for poly in keep_off):
                 self.legs_left += 1
                 continue
@@ -406,7 +430,7 @@ class Frame:
     def foot_run(self, k):
         """The line a leg at vertex k starts: NEEDLE's rising diagonal from its foot node, else the column."""
         if self.tower["letter"] == NEEDLE:
-            return self.run(RISE, (k - FOOT_RING) % self.n // 2)
+            return self.run(RISE, (k - self.foot) % self.n // 2)
         return self.run(COLUMN, k // self.spec["column_step"])
 
     def _foot_reach(self, p, r, c, u, v, hu, hv):
@@ -514,7 +538,7 @@ class Frame:
                 self.gust_braces()
             else:
                 self.x_braces()
-        self.girdle(FOOT_RING)
+        self.girdle(self.foot)
         self.girdle(self.last)
         self.legs_down(keep_off)
         sizes = self.node_sizes()
@@ -529,6 +553,13 @@ def _tower_ids(tower):
         if row[0] == tower["key"]:
             return row[5], row[6]
     raise ValueError("seoul_towers_frame: %s isn't one of seoul_towers.TOWERS" % tower["key"])
+
+
+def _foot_clear(ctx, tower):
+    """The height the foot level stands above: the lobby's top (seoul_towers LOBBY_TOP) or the podium gallery's roof
+    (its archive box's top), the higher."""
+    (_, _, gz), (_, _, gsz), _ = ST.box_parts(ctx, ctx.objects[_tower_ids(tower)[1]])
+    return max(ST.LOBBY_TOP, gz + gsz / 2)
 
 
 def _keep_off(ctx, tower, lobby):
@@ -569,11 +600,12 @@ def needle_top(frame, sizes):
     t, rows = frame.tower, frame.rows
     apex_z, crown_z, mast_top = point_heights(t)
     apex = (t["centre"][0], t["centre"][1], apex_z)
-    z, pts = _ring(t, frame.last)
+    z, pts = frame.levels[frame.last], frame.polys[frame.last]   # the loft's top ring
+    sides = len(pts)
     meta = rows.meta(frame.ids.next(ROLE_PREFIX + C_POINT), ST.GROUP, C_POINT, t["key"])
     inside = (t["centre"][0], t["centre"][1], z)
-    for k in range(frame.n):
-        a, b = (*pts[k], z), (*pts[(k + 1) % frame.n], z)
+    for k in range(sides):
+        a, b = (*pts[k], z), (*pts[(k + 1) % sides], z)
         a1, b1 = _toward(a, apex, CROWN_AT), _toward(b, apex, CROWN_AT)
         for tri in ((a, b, b1), (a, b1, a1)):
             TR.triangle(rows, *tri, POINT_GLASS_T, finish=GLASS, meta=meta, flags=STRUCT, model=frame.chunks.take(2),
@@ -741,12 +773,12 @@ def post_detail(frame, post, u, v, heights, lc, detail):
 
 
 # ---------------------------------------------------------------------------------------------------- add
-def add(ctx, rows, towers):
+def add(ctx, rows, towers, specs=SPEC):
     ids = TR.HouseIds()
     lobby = _lobby_openings()
     out, domains, lines = [], [], []
     for tower in towers:
-        frame = Frame(ctx, rows, ids, tower)
+        frame = Frame(ctx, rows, ids, tower, specs[tower["letter"]])
         sizes = frame.build(_keep_off(ctx, tower, lobby))
         top = tower["top"]
         if tower["letter"] == NEEDLE:
@@ -978,7 +1010,8 @@ def _ridge_clearance(record, parts):
     """(the ridges' least clearance outside the point's glass below the crown, the least gap between neighbouring
     ridges with their strips at the crown's foot)."""
     apex_z, crown_z, _ = point_heights(record)
-    top, ring = record["rings"][-1]
+    top = record["top"]
+    ring = FL.level_polygon(record, top)
     c = record["centre"]
     ridges = [p for p in parts if p["component"] == C_RIDGE and p["finish"] == STEEL]
     glass = math.inf
