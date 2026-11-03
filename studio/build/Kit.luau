@@ -7255,6 +7255,25 @@ for name, energy in Kit.ClubLife.Show.Energy do
 	assert(energy >= 0 and energy <= 1, "Kit.ClubLife.Show.Energy." .. name .. ": not 0..1")
 end
 assert(Kit.ClubLife.Show.Energy.Peak > Kit.ClubLife.Show.Energy.Drop, "Kit.ClubLife.Show.Energy.Peak: not over Drop")
+-- The show venues (brief 41 item 21, docs/detail-notes/show-control/venues.md section 1): every venue the show rig runs
+-- in, by venue id (lower case, stable for the venue's life). Each entry: Id (the key again), Zone (its music zone, a
+-- Kit.Sound.Zones and Kit.Sound.Playlists key), Lists (its club set's Kit.Sound.Playlists key and its hard set's
+-- Kit.Sound.Party key), Manifest (the name of its pure manifest builder module in ReplicatedStorage.DalbitClub), Show
+-- and Rave (its show and rig values). ECLIPSE's Show and Rave are the tables Kit.ClubLife.Show and Kit.ClubLife.Rave
+-- (one table, two names), so every reader of those keeps working. Each venue's id is written here once, its single
+-- definition in Kit: Kit can't require studio/club/client/VenueNames.luau, and the venues test
+-- (studio/club/tests/show/venues.luau) checks that VenueNames.Default is ECLIPSE's key. The beat consumers' values
+-- (Beat, the shape of Kit.ClubLife.ShowBeat) join each entry with b4's ShowBeat. No Build constructor reads this table.
+Kit.ShowVenues = table.freeze({
+	eclipse = table.freeze({
+		Id = "eclipse",
+		Zone = Kit.ClubLife.SoundZone,
+		Lists = table.freeze({ Club = Kit.ClubLife.SoundZone, Hard = Kit.ClubLife.SoundZone }),
+		Manifest = "EclipseManifest",
+		Show = Kit.ClubLife.Show,
+		Rave = Kit.ClubLife.Rave,
+	}),
+})
 
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
 -- lobbies' doors, one dispatch per bank (studio/lifts/Dispatch.luau), run by ServerScriptService.DalbitLifts (Lifts,
