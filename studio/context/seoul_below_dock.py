@@ -69,7 +69,7 @@ ROLES = dict(
     head_wall="ramp_head_wall",
 )
 ROLES_SET = frozenset(ROLES.values())
-# Components whose tops a player walks on (floors, not obstacles): the tests' flood fill reads this.
+# Components whose tops a player walks on (floors, not obstacles).
 WALKABLE = frozenset((ROLES["road"], ROLES["footpath"], ROLES["platform"], ROLES["leveller"], ROLES["steps"],
                       ROLES["trolley_ramp"], ROLES["drain"], ROLES["guide"], ROLES["wheel_stop"]))
 SIGNS = dict(dock=("하역장", "DOCK"), bay=("%d번", "BAY %d"), height=("높이 제한 %.1fM", "HEIGHT LIMIT %.1f M"))
@@ -477,7 +477,7 @@ def _ramp(fit, ramp, plan):
                              road[1], -D, RAMP["drain_w"], model=fit.sp.model, meta=md)
     _markings(fit, cr, D, s_slope)
     for key in ("wall_l", "wall_r"):
-        _retaining(fit, cr[key], D, s_end, ft + slab, key == "wall_l")
+        _retaining(fit, cr[key], D, s_end, s_slope, ft + slab, key == "wall_l")
     _head_wall(fit, cr, D, s_end, plan)
     _height_bar(fit, cr)
 
@@ -527,7 +527,7 @@ def _markings(fit, cr, D, s_slope):
         _on_slope(fit, m, D, s_slope, p, p + RAMP["dash"], (r0 + r1) / 2, lw, OWN_FIN["paint"])
 
 
-def _retaining(fit, strip, D, s_end, below, left):
+def _retaining(fit, strip, D, s_end, s_slope, below, left):
     """A retaining wall over (v0, v1) from the head to the hall: concrete up to the street, a stone coping overhanging
     the ramp, a steel guard on it from behind the height bar's post, wall lights on its ramp face."""
     k = fit.fin
@@ -543,7 +543,7 @@ def _retaining(fit, strip, D, s_end, below, left):
     fit.box(fit.sp.piece(ROLES["coping"]), s_end / 2, cv, top, s_end, v1 - v0 + over, RAMP["coping_t"],
             OWN_FIN["stone"], "s")
     _guard(fit, RAMP["bar_set"] + RAMP["bar_post"], s_end, vc, KERB_H)
-    _wall_lights(fit, face, inward, D, s_end, left)
+    _wall_lights(fit, face, inward, D, s_end, s_slope, left)
 
 
 def _guard(fit, u0, u1, v, z):
@@ -562,13 +562,12 @@ def _guard(fit, u0, u1, v, z):
         fit.box(m, (a + b) / 2, v, z + ph * RAMP["mid_at"], b - a - gp, gp / 2, RAMP["rail_h"], k["steel"])
 
 
-def _wall_lights(fit, face, inward, D, s_end, left):
+def _wall_lights(fit, face, inward, D, s_end, s_slope, left):
     """Wall lights every light_step on the ramp face, light_z over the road or footpath, where the wall rises above."""
     ll, lp, lh = RAMP["light"]
     ground = KERB_H if left else 0.0
     m = fit.sp.piece(ROLES["wall_light"])
     u = RAMP["light_step"]
-    s_slope = s_end - RAMP["drain_w"]
     while u < s_end - ll:
         z = _slope_z(D, s_slope, u) + ground + RAMP["light_z"]
         if z + lh <= KERB_H - RAMP["coping_t"]:
