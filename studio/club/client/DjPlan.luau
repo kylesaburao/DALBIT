@@ -41,6 +41,16 @@
 --                                       -- middle where the load lies after the mix completes, before the next mix's
 --                                       -- first step, outside every build and cfg.dropClear beats off every drop; nil
 --                                       -- when none fits. s as idle's
+--   DjPlan.gridFrom(trackStart, beatsOf, timeOf) -- a Grid ({ beatsAt, timeAt }, in server time) over a beat map's
+--                                       -- song-second functions (ClubBeat.beats and ClubBeat.timeAt of a track: beats
+--                                       -- from the grid's zero, the first downbeat), the song's second 0 at trackStart
+--   DjPlan.digOn(s, grid) / DjPlan.idleOn(s, grid) -- dig and idle on a Grid (the show's shared beat): their bars
+--                                       -- are the grid's (bar k starts at beat k * cfg.barBeats), and every beat count
+--                                       -- (the mix's phrases, DropClear, an idle slot's length) is counted on it, so
+--                                       -- s.bpm and s.downbeat are unused; every other rule is theirs, and on a constant
+--                                       -- tempo they plan what dig and idle plan (studio/club/tests/djbeat.luau). Only
+--                                       -- the bars inside the beat map count (it holds at its ends); a slot the grid
+--                                       -- gives no later bar line for runs to nextStart; no grid answer, no dig
 --   DjPlan.deck(s)                      -- every step of the deck DJ's plan, from s: nextStart, trackStart, mixEnd,
 --                                       -- (a drop action reaching the next mix's CUE or PLAY is cut at it: a skip's
 --                                       -- PLAY always plays, on time)
@@ -563,6 +573,226 @@ function DjPlan.idle(s: IdleState): { Step }
 			control = control,
 			entry = name,
 		})
+		last, t = name, e
+	end
+	return out
+end
+
+-- The beat-grid siblings: dig and idle with their bars from a Grid (the show's beat map) in place of 60 / bpm from the
+-- first downbeat; every other rule is theirs. On a constant tempo they plan what dig and idle plan.
+export type Grid = { beatsAt: (number) -> number?, timeAt: (number) -> number? }
+
+function DjPlan.gridFrom(trackStart: number, beatsOf: (number) -> number?, timeOf: (number) -> number?): Grid
+	return {
+		beatsAt = function(t: number): number?
+			return beatsOf(t - trackStart)
+		end,
+		timeAt = function(b: number): number?
+			local song = timeOf(b)
+			return if song ~= nil then trackStart + song else nil
+		end,
+	}
+end
+
+local TIE = 1e-9 -- a beat count this close over a whole bar is on it (float rounding through the beat map)
+
+-- the server time `n` beats after t on the grid
+local function beatsAfter(grid: Grid, t: number, n: number): number?
+	local b = grid.beatsAt(t)
+	return if b ~= nil then grid.timeAt(b + n) else nil
+end
+
+-- the bar line at or after t
+local function barUp(grid: Grid, t: number, barBeats: number): number?
+	local b = grid.beatsAt(t)
+	return if b ~= nil then grid.timeAt(math.ceil(b / barBeats - TIE) * barBeats) else nil
+end
+
+-- the windows the dig keeps off: cfg.dropClear beats round each drop, and each build's filter
+local function digBlocked(s: IdleState, grid: Grid, trackStart: number): { { number } }?
+	local blocked: { { number } } = {}
+	for _, c in s.cues do
+		if c.kind == CUE_KIND.drop then
+			local lo = beatsAfter(grid, trackStart + c.t, -s.cfg.dropClear)
+			local hi = beatsAfter(grid, trackStart + c.t, s.cfg.dropClear)
+			if lo == nil or hi == nil then
+				return nil
+			end
+			table.insert(blocked, { lo, hi })
+		end
+	end
+	for _, b in DjPlan.builds(s.cues, trackStart, s.times) do
+		table.insert(blocked, { b.start, b.start + b.length })
+	end
+	return blocked
+end
+
+function DjPlan.digOn(s: IdleState, grid: Grid): Step?
+	local cfg = s.cfg
+	local trackStart, nextStart = s.trackStart, s.nextStart
+	if s.company or trackStart == nil or nextStart == nil then
+		return nil
+	end
+	local load = step(s.times, DIG, nil, nil, DjPlan.PRIO.dig, DjPlan.LAPTOP)
+	local from = if s.mixEnd ~= nil then s.mixEnd else beatsAfter(grid, trackStart, cfg.mixPhrases * cfg.phraseBeats)
+	local blocked = digBlocked(s, grid, trackStart)
+	local first, last, middle =
+		grid.beatsAt(trackStart), grid.beatsAt(nextStart), grid.beatsAt((trackStart + nextStart) / 2)
+	if load == nil or from == nil or blocked == nil or first == nil or last == nil or middle == nil then
+		return nil
+	end
+	local to = nextStart
+	local mix = DjPlan.mix(nextStart, DjPlan.other(s.players, s.onAir), s.times, cfg)
+	if mix[1] ~= nil then
+		to = mix[1].start
+	end
+	local function fits(at: number): boolean
+		if at < from or at + load.length > to then
+			return false
+		end
+		for _, w in blocked do
+			if at < w[2] and at + load.length > w[1] then
+				return false
+			end
+		end
+		return true
+	end
+	local bar = cfg.barBeats
+	local mid = math.floor(middle / bar + 0.5)
+	-- the bars inside the track: the beat map holds at its ends, so a bar past one is no bar line
+	local lo, hi = math.ceil(first / bar - TIE), math.floor(last / bar + TIE)
+	for d = 0, hi - lo do
+		local bars: { number } = if d == 0 then { mid } else { mid - d, mid + d }
+		for _, k in bars do
+			local at = if k >= lo and k <= hi then grid.timeAt(k * bar) else nil
+			if at ~= nil and fits(at) then
+				load.start = at
+				load.entry = DIG
+				return load
+			end
+		end
+	end
+	return nil
+end
+
+-- idle's entry pool for s: the entries with a weight now, the free deck's prep only when it can play
+local function idleNames(s: IdleState, free: string): { string }
+	local names: { string } = {}
+	for name, e in s.cfg.idle do
+		local listed = true
+		if name == DjPlan.FREE_DECK then
+			listed = not s.company
+			for _, n in FREE_STEPS do
+				listed = listed and DjPlan.variant(s.times, n, free) ~= nil
+			end
+		end
+		if (if s.hyped then e.hyped else e.club) > 0 and listed then
+			table.insert(names, name)
+		end
+	end
+	table.sort(names) -- the same order on every client
+	return names
+end
+
+-- idle's draw: the entry for a slot at t, never `last` (unless it is the only one) nor `skip`
+local function idleDraw(s: IdleState, key: string, names: { string }, t: number, last: string?, skip: string?): string?
+	local cfg = s.cfg
+	local pick: { string }, total = {}, 0
+	for _, name in names do
+		if (name ~= last or #names == 1) and name ~= skip then
+			local e = cfg.idle[name]
+			table.insert(pick, name)
+			total += if s.hyped then e.hyped else e.club
+		end
+	end
+	local u = hash(key .. DRAW_SEPARATOR .. stamp(t)) / TWO_32 * total
+	for _, name in pick do
+		local e = cfg.idle[name]
+		u -= if s.hyped then e.hyped else e.club
+		if u < 0 then
+			return name
+		end
+	end
+	return pick[#pick]
+end
+
+-- a grid slot's end: its drawn length in whole bars, on the next bar line; nextStart when the grid gives no later one
+local function gridEnding(s: IdleState, grid: Grid, key: string, t: number, name: string, nextStart: number): number
+	local cfg = s.cfg
+	local lo, hi = cfg.idle[name].beats[1], cfg.idle[name].beats[2]
+	local bars = math.floor(hash(key .. LENGTH_SEPARATOR .. stamp(t)) / TWO_32 * ((hi - lo) / cfg.barBeats + 1))
+	local want = beatsAfter(grid, t, lo + bars * cfg.barBeats)
+	local e = if want ~= nil then barUp(grid, want, cfg.barBeats) else nil
+	return if e ~= nil and e > t then math.min(e, nextStart) else nextStart
+end
+
+-- the free deck's prep from t to e: JogFind and CUE in turn on the free player, as many as fit (fewer than a pair: none)
+local function freeSteps(s: IdleState, free: string, t: number, e: number): ({ Step }?, number)
+	local steps: { Step }, at, i = {}, t, 0
+	while true do
+		local x = step(s.times, FREE_STEPS[i % #FREE_STEPS + 1], free, at, DjPlan.PRIO.idle, free)
+		if x == nil or at + x.length > e then
+			break
+		end
+		x.entry = DjPlan.FREE_DECK
+		table.insert(steps, x)
+		at += x.length + s.cfg.stepGap
+		i += 1
+	end
+	return if #steps < #FREE_STEPS then nil else steps, at
+end
+
+-- an idle slot of one entry, from t to e
+local function idleSlot(s: IdleState, name: string, t: number, e: number): Step
+	local times = s.times[name]
+	return {
+		name = name,
+		start = t,
+		length = e - t,
+		loop = true, -- a gear loop, or a dance off the gear (no DjGearTimes entry)
+		prio = DjPlan.PRIO.idle,
+		control = if name == ANIM.phonesUp then DjPlan.PHONES elseif times ~= nil then DjPlan.MIXER else nil,
+		entry = name,
+	}
+end
+
+function DjPlan.idleOn(s: IdleState, grid: Grid): { Step }
+	local out: { Step } = {}
+	local trackStart, nextStart, key = s.trackStart, s.nextStart, s.key
+	if trackStart == nil or nextStart == nil or key == nil then
+		return out
+	end
+	local free = DjPlan.other(s.players, s.onAir)
+	local names = idleNames(s, free)
+	if #names == 0 then
+		return out
+	end
+	local dig = DjPlan.digOn(s, grid)
+	local t: number, last: string? = trackStart, nil
+	while t < nextStart do
+		if dig ~= nil and t >= dig.start then
+			table.insert(out, dig)
+			t = dig.start + dig.length
+			dig = nil
+			continue
+		end
+		local name = idleDraw(s, key, names, t, last)
+		if name == nil then
+			break
+		end
+		local cut = if dig ~= nil then dig.start else nextStart
+		local e = math.min(gridEnding(s, grid, key, t, name, nextStart), cut)
+		if name == DjPlan.FREE_DECK then
+			local steps, at = freeSteps(s, free, t, e)
+			if steps ~= nil then
+				table.move(steps, 1, #steps, #out + 1, out)
+				last, t = name, at
+				continue
+			end
+			name = idleDraw(s, key, names, t, last, DjPlan.FREE_DECK) :: string
+			e = math.min(gridEnding(s, grid, key, t, name, nextStart), cut)
+		end
+		table.insert(out, idleSlot(s, name, t, e))
 		last, t = name, e
 	end
 	return out
