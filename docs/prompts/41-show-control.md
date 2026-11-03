@@ -112,6 +112,19 @@ never run code from inside it.
     no step that copies today's look. Each family still has its own Kit off switch, which hands it back to today's
     code. All of it goes into the one look round.
 
+17. **Scene-pick details** (the user, 2026-11-02, from b2's questions on answer 12):
+    - IGNITION fires only when a drop begins: the first phrase of each drop run. Later phrases of that drop go
+      straight to its scene.
+    - SUPERNOVA holds the whole phrase around the track's biggest peak, after IGNITION's 4 beats if that phrase
+      starts a drop. AFTERGLOW takes the next phrase, unless that is the last, which stays FINALE.
+    - Lit heads: REST, NOCTURNE and VOID light only their catalogue share of the heads (a stable subset by grouping).
+      Every other scene lights all twelve.
+    - Decided by the director: within each candidate set, the per-phrase planner picks by the phrase's energy
+      against each scene's catalogue energy, with no back-to-back repeat as a constraint. Every scene spans its
+      phrase; the catalogue's nominal lengths are ignored, except as above.
+18. **TestPlace3 and TestPlace4 added** (the user, 2026-11-02). b3 holds TestPlace3 (34875) and b4 holds TestPlace4
+    (34876).
+
 ## Decided by the director from answer 7 (2026-11-02)
 
 - **Fast swings near a head's nadir:** option A. The core emits today's scan spread unchanged
@@ -310,8 +323,8 @@ Play at a time per place, booked through the director. MOONLIGHT writes stay ser
 |---|---|---|---|
 | b1 | TestPlace | 13, 14, 16, 18, 20 (lights) | the adapter (`Eclipse*`), `RaveRig*`, `RaveShow`, `RaveHeadCues`, `RaveHaze`, `ClubBlasts*`, `ClubLights*`, `ClubCues`, ClubRig's hook and the build turn, the look round |
 | b2 | TestPlace2 | 15, 17 | the head scenes and `ScenePlan` in `Show/`, the logger and `track_analysis.py`, `docs/ops/adding-music.md` |
-| b3 | offline | 19 (core generators) | new `Show/` modules for lasers, architecture, atmosphere, events and the semantic stream |
-| b4 | offline | 20 (shake, DJs, dancers, NPCs) | `ClubShake`, `ShakeMath`, `ClubLife*`, `DanceBeats`, `DanceTempo`, `DanceBounce`, `DjGear*`, `DjPlan`, `B2B`, `CueClock` |
+| b3 | TestPlace3 | 19 (core generators) | new `Show/` modules for lasers, architecture, atmosphere, events and the semantic stream |
+| b4 | TestPlace4 | 20 (shake, DJs, dancers, NPCs) | `ClubShake`, `ShakeMath`, `ClubLife*`, `DanceBeats`, `DanceTempo`, `DanceBounce`, `DjGear*`, `DjPlan`, `B2B`, `CueClock` |
 
 Shared core types (`ShowTypes`, `ShowNames`) stay b2's: others ask b2 for changes.
 
