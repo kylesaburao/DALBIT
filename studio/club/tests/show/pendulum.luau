@@ -5,8 +5,8 @@
 -- order; the swing fits docs/07's periodic bounds (Motion.sinusoidPeriod) and the emitted pan rate and acceleration
 -- stay within the caps times the speed share, a slow head's swing shrunk and flagged Downgraded exactly when lowered;
 -- the pendulum's own properties (p = p0 + A sin(psi + phi) about the centre aim on the floor centre, tilt held at a
--- reachable pose, opposed banks swinging +sin and -sin, a smooth reversal at rest, comfort scaling the swing); and every
--- Aim head aimed whatever the count. Run from the repo root:
+-- reachable pose, opposed banks swinging +sin and -sin, a smooth reversal at rest, comfort scaling the swing); and
+-- every Aim head aimed whatever the count. Run from the repo root:
 --     luau studio/club/tests/show/pendulum.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local ShowTypes = require("../../client/Show/ShowTypes")

@@ -18,11 +18,11 @@
 --   - f = min(motionScale, allowed) shrinks the wave's amplitude, never the slots' spread or the phase, so a comfort
 --     change keeps the phase (Comfort.motionScale never exceeds 1). allowed is the rate check: at prepare each
 --     fixture's wave segment (its slot's place, the across offset over [-f b, f b] at SAMPLES + 1 even points) is
---     measured at LEVELS factors f = k / LEVELS with the speed bound f b (2 pi / P + (1 - SWELL_FLOOR) pi / (SWELL_PERIODS P)) per
---     beat at the beat map's shortest beat, along e2 (PathRate.instantRates, singular and unreachable samples skipped
---     as Orbit's, PathRate.levelShares). Per frame allowed is PathRate.allowedScale at speed motionScale; reason
---     Downgraded means exactly that allowed is below motionScale, so a wave the caps can't follow is shrunk
---     explicitly (I12);
+--     measured at LEVELS factors f = k / LEVELS with the speed bound f b (2 pi / P + (1 - SWELL_FLOOR) pi /
+--     (SWELL_PERIODS P)) per beat at the beat map's shortest beat, along e2 (PathRate.instantRates, singular and
+--     unreachable samples skipped as Orbit's, PathRate.levelShares). Per frame allowed is PathRate.allowedScale at
+--     speed motionScale; reason Downgraded means exactly that allowed is below motionScale, so a wave the caps can't
+--     follow is shrunk explicitly (I12);
 --   - speed is motionScale; pan and tilt are Aim.aimAt's pose nearest the fixture's rest, Unreachable nil (I12).
 --
 -- API:
