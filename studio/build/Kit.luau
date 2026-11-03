@@ -7503,6 +7503,14 @@ Kit.ShowVenues = table.freeze({
 		Zone = "Hanmadang",
 		Lists = table.freeze({ Club = "Hanmadang", Hard = "Hanmadang" }),
 		Show = table.freeze({ Heads = false, Families = table.freeze({}) }),
+		Beat = table.freeze({
+			Shake = false,
+			Djs = false,
+			Dancers = false,
+			Npcs = false,
+			EnergyStep = Kit.ClubLife.ShowBeat.EnergyStep,
+			MaxLate = Kit.ClubLife.ShowBeat.MaxLate,
+		}),
 	}),
 })
 
