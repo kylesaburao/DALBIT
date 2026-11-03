@@ -1,7 +1,8 @@
 --!strict
 -- The names of the Seoul 2100 development (brief 42): its Workspace root, the five section models and their
--- constructor modules, the keys of the generated SeoulPlan, the attributes every built object carries, the tags and
--- the backup's suffix. Names only, no logic; every Seoul module reads its names here instead of writing a literal.
+-- constructor modules, the keys of the generated SeoulPlan, the attributes every built object carries, the tags, the
+-- backup's suffix and the part rows' names (Rows: keys, columns, shapes, flags, streams, finish prefixes, kinds). Names
+-- only, no logic; every Seoul module reads its names here instead of writing a literal.
 -- The core block is s1's. Each section's own names go in that section's block below (its owner adds them there), so
 -- the five builders never edit the same lines.
 -- ModuleScript at ServerStorage.DalbitContext.SeoulNames. Mirror of studio/context/SeoulNames.luau in the project
@@ -63,6 +64,136 @@ local BACKUP_SUFFIX = "_PreSeoul"
 -- the chunk models' names: <prefix><ChunkSeparator><n>
 local CHUNK_SEPARATOR = "_"
 
+-- The part rows' names (docs/detail-notes/seoul/rows.md, SeoulRows), the same strings and numbers as seoul_rows.py's
+-- KEY_*, COLUMNS, SHAPE_*, FLAG_*, STREAM_*, FINISH_*, LIGHT_*, EMITTER_*, SIGN_*, ATTR_*, BOOL_* and NO_STRING
+-- constants. Columns gives each encoded key's column positions in a row (1-based, COLUMNS' order): every cell is a
+-- number, a string cell an index into the table set's Strings (NoString for an empty optional one), a boolean 0 or 1.
+local Rows = table.freeze({
+	Key = table.freeze({
+		Models = "Models",
+		Parts = "Parts",
+		Meta = "Meta",
+		PartNames = "PartNames",
+		PartTags = "PartTags",
+		PartAttrs = "PartAttrs",
+		Lights = "Lights",
+		Attachments = "Attachments",
+		Beams = "Beams",
+		Gates = "Gates",
+		Emitters = "Emitters",
+		Signs = "Signs",
+		Interiors = "Interiors",
+		TabletPlaces = "TabletPlaces",
+		TabletSeats = "TabletSeats",
+		ModelAttrs = "ModelAttrs",
+		ModelTags = "ModelTags",
+		Strings = "Strings",
+	}),
+	Columns = table.freeze({
+		Models = table.freeze({
+			name = 1,
+			parent = 2,
+			stream = 3,
+			pivotAttr = 4,
+			px = 5,
+			py = 6,
+			pz = 7,
+			pyaw = 8,
+			ppitch = 9,
+			proll = 10,
+		}),
+		ModelAttrs = table.freeze({ model = 1, name = 2, kind = 3, value = 4 }),
+		ModelTags = table.freeze({ model = 1, tag = 2 }),
+		Parts = table.freeze({
+			shape = 1,
+			cx = 2,
+			cy = 3,
+			cz = 4,
+			sx = 5,
+			sy = 6,
+			sz = 7,
+			yaw = 8,
+			pitch = 9,
+			roll = 10,
+			finish = 11,
+			meta = 12,
+			flags = 13,
+			model = 14,
+		}),
+		Meta = table.freeze({ sourceId = 1, group = 2, component = 3, placement = 4 }),
+		PartNames = table.freeze({ part = 1, name = 2 }),
+		PartTags = table.freeze({ part = 1, tag = 2 }),
+		PartAttrs = table.freeze({ part = 1, name = 2, kind = 3, value = 4 }),
+		Lights = table.freeze({
+			part = 1,
+			class = 2,
+			face = 3,
+			range = 4,
+			angle = 5,
+			brightness = 6,
+			colour = 7,
+			shadows = 8,
+			enabled = 9,
+		}),
+		Attachments = table.freeze({ part = 1, name = 2, ox = 3, oy = 4, oz = 5 }),
+		Beams = table.freeze({
+			part0 = 1,
+			att0 = 2,
+			part1 = 3,
+			att1 = 4,
+			width0 = 5,
+			width1 = 6,
+			emission = 7,
+			segments = 8,
+			faceCamera = 9,
+			enabled = 10,
+			colour = 11,
+			transparency = 12,
+		}),
+		Gates = table.freeze({
+			model = 1,
+			hx = 2,
+			hy = 3,
+			hz = 4,
+			width = 5,
+			cx = 6,
+			cy = 7,
+			openYaw = 8,
+			carrier = 9,
+			sound = 10,
+		}),
+		Emitters = table.freeze({ part = 1, kind = 2, enabled = 3 }),
+		Signs = table.freeze({ part = 1, face = 2, text = 3, font = 4, colour = 5, style = 6 }),
+		Interiors = table.freeze({ part = 1, entry = 2 }),
+		TabletPlaces = table.freeze({ part = 1, place = 2, key = 3, name = 4, tablet = 5 }),
+		TabletSeats = table.freeze({ list = 1, seat = 2, name = 3 }),
+	}),
+	Shape = table.freeze({ Box = "box", Wedge = "wedge", Cyl = "cyl", Ball = "ball" }),
+	-- a part's flag letters: decor (no collide, no touch), structural (Kit.structural), no shadow, a Seat
+	Flag = table.freeze({ Decor = "d", Structural = "s", NoShadow = "n", Seat = "S" }),
+	Stream = table.freeze({ Atomic = "atomic", Persistent = "persistent", Default = "default" }),
+	-- a finish key's prefixes: a Kit.Palette entry, a Context.Finish entry, "<Kit table><KitSeparator><entry>" (that
+	-- Kit table's Finish entry)
+	Finish = table.freeze({ Palette = "P:", Context = "F:", Kit = "K:", KitSeparator = "." }),
+	-- a finish key's optional tone: <key><ToneSeparator><signed integer>, its colour toned by Kit.tone that many steps
+	ToneSeparator = "@",
+	-- the field of a Kit table that holds its finishes (a K: key's Kit[table].Finish)
+	FinishTable = "Finish",
+	-- a light row's classes, and the prefix of a Kit.Light kind
+	Light = table.freeze({ Spot = "spot", Surface = "surface", Point = "point", Kit = "kit:" }),
+	Emitter = table.freeze({ Haze = "haze" }),
+	Sign = table.freeze({ Plate = "plate", Exit = "exit" }),
+	-- a haze emitter's name, as ECLIPSE's wash haze (Club.hazeBox) names its emitters
+	HazeEmitter = "Haze",
+	-- the pivot's length: {x, y, z, yaw, pitch, roll}
+	PivotLength = 6,
+	-- the Strings index of an empty optional string, and a boolean's two numbers
+	NoString = 0,
+	Bool = table.freeze({ False = 0, True = 1 }),
+	-- an attribute row's kind: its value a number, a Strings index, or a boolean's number
+	AttrKind = table.freeze({ Number = 1, String = 2, Boolean = 3 }),
+})
+
 -- ------------------------------------------------------------------ Site (s1's seoul_site; s1 adds its names here)
 local Site = table.freeze({})
 
@@ -88,6 +219,7 @@ return table.freeze({
 	Tag = Tag,
 	BackupSuffix = BACKUP_SUFFIX,
 	ChunkSeparator = CHUNK_SEPARATOR,
+	Rows = Rows,
 	Site = Site,
 	Stadium = Stadium,
 	Production = Production,
