@@ -222,7 +222,8 @@ export type BaselineSource = (fixtureId: string, songTime: number, beat: number)
 -- [0, 1] comes from the track analysis (its band curve, else its sections' energy); unknown energy is 0, calm (I08).
 -- energySmooth (seconds) smooths the energy so spread and speed never jump. A fixture listed in alternates scans
 -- that zone instead for the first alternateDuty share of each alternatePeriod (seconds), the switch blended over
--- alternateBlend seconds.
+-- alternateBlend seconds. limitSpread (nil means true) lowers the spread, with reason Downgraded, where the path would
+-- pass the head's rate caps at the speed share; false never lowers it and leaves the whole path to the renderer's caps.
 export type BaselineScan = {
 	zoneId: string,
 	period: number,
@@ -234,6 +235,7 @@ export type BaselineScan = {
 	alternatePeriod: number,
 	alternateDuty: number,
 	alternateBlend: number,
+	limitSpread: boolean?,
 }
 
 -- a one-shot event at a song time: it fires on a forward crossing (previous, current] no later than maxLate seconds
