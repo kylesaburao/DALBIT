@@ -46,8 +46,8 @@ LintelTopR), stable across regenerations. Its samples are its members from the b
 
 API
     add(ctx, rows, towers, specs=SPEC) -> {Frame, ArchDomains, ShowLines, ShowVenue} (rows: the section's
-        seoul_rows.RowWriter; towers: seoul_towers.tower_records(ctx, rows); specs: the per-tower spec by letter,
-        SPEC's shape):
+        seoul_rows.RowWriter; towers: seoul_towers.tower_records(ctx, rows), framed if ARCHIVE-source (a design
+        tower's lines are seoul_towers_lines'); specs: SPEC's shape by letter); no archive tower: {Frame: []}:
         Frame: [per tower {key, offset, members, nodes, legs, legsLeft, parts, chunks, top}]
         ArchDomains: [{id, group (the tower key), topology "path" | "ring", sampleCount, origin 0, direction 1,
             radius 1}]
@@ -777,7 +777,7 @@ def add(ctx, rows, towers, specs=SPEC):
     ids = TR.HouseIds()
     lobby = _lobby_openings()
     out, domains, lines = [], [], []
-    for tower in towers:
+    for tower in (t for t in towers if t["source"] == ST.TL.ARCHIVE):
         frame = Frame(ctx, rows, ids, tower, specs[tower["letter"]])
         sizes = frame.build(_keep_off(ctx, tower, lobby))
         top = tower["top"]
@@ -791,7 +791,7 @@ def add(ctx, rows, towers, specs=SPEC):
                         chunks=len(frame.chunks.models), top=round(top, ROUND)))
         domains += frame.domains()
         lines += frame.lines
-    return {FRAME_KEY: out, DOMAINS_KEY: domains, LINES_KEY: lines, VENUE_KEY: VENUE_ID}
+    return {FRAME_KEY: out, DOMAINS_KEY: domains, LINES_KEY: lines, VENUE_KEY: VENUE_ID} if out else {FRAME_KEY: out}
 
 
 # ---------------------------------------------------------------------------------------------------- checks
@@ -911,9 +911,9 @@ def _pod_hits(pod, parts):
 def checks(ctx, tables):
     out = []
     frames = {f["key"]: f for f in tables.get(FRAME_KEY, [])}
-    dec = SR.reader(tables).decoded()
-    total = 0
-    for record in ST.tower_records(ctx):
+    dec, total = SR.reader(tables).decoded(), 0
+    archive = [r for r in ST.tower_records(ctx) if r["source"] == ST.TL.ARCHIVE]
+    for record in archive:
         key, f = record["key"], frames.get(record["key"])
         if f is None:
             out.append((False, "%s frame: no %s entry" % (key, FRAME_KEY)))
@@ -943,19 +943,19 @@ def checks(ctx, tables):
         out += _tower_checks(ctx, record, f, parts)
         out.append((True, "%s frame: %d parts, %d members, %d nodes, %d legs (%d left out for the gallery or an "
                     "opening)" % (key, len(parts), f["members"], f["nodes"], f["legs"], f["legsLeft"])))
-    out += _check_show(dec, tables)
-    out.append((True, "frames: %d parts over the three towers" % total))
+    out += _check_show(dec, tables, [r["key"] for r in archive]) if archive else []
+    out.append((True, "frames: %d parts over the %d archive towers" % (total, len(archive))))
     return out
 
 
-def _check_show(dec, tables):
-    """Every strip part is named once and on one ShowLines row; every domain's samples run 1..sampleCount; ids
-    unique. dec: the decoded rows; tables: the section's own tables (ArchDomains, ShowLines, ShowVenue)."""
-    domains = tables.get(DOMAINS_KEY, [])
+def _check_show(dec, tables, keys):
+    """Every frame strip of towers keys is named once and on one ShowLines row; every frame domain's samples run
+    1..sampleCount; ids unique. dec: the decoded rows; tables: the section's (design runs: seoul_towers_lines')."""
+    domains = [d for d in tables.get(DOMAINS_KEY, []) if d["id"].startswith(tuple(RUN_ID % (k, "") for k in keys))]
     lines = tables.get(LINES_KEY, [])
-    ids = [d["id"] for d in domains]
-    count = {d["id"]: d["sampleCount"] for d in domains}
-    strips = {i + 1 for i, r in enumerate(dec[SR.KEY_PARTS]) if r[_col("finish")] == WHITE}
+    ids, count = [d["id"] for d in domains], {d["id"]: d["sampleCount"] for d in domains}
+    models, fin, mod = set().union(*(_frame_parts(dec, k)[1] for k in keys)), _col("finish"), _col("model")
+    strips = {i + 1 for i, r in enumerate(dec[SR.KEY_PARTS]) if r[fin] == WHITE and r[mod] in models}
     names = {}
     for part, name in dec[SR.KEY_PART_NAMES]:
         if part in strips:

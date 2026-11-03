@@ -84,7 +84,7 @@ from seoul_towers_gallery import (  # noqa: E402,F401
     drum_start, drum_u, entry_u, free_runs, free_spans, gallery_brass, gallery_cove, gallery_geometry, gallery_joint,
     gallery_wall, guard_spec, jamb_rects)
 
-MODULES = ("seoul_towers_frame", "seoul_towers_lobby", "seoul_towers_sky")   # the towers' modules, run in this order
+MODULES = ("seoul_towers_frame", "seoul_towers_lobby", "seoul_towers_sky", "seoul_towers_lines")   # in this order
 CLEAR_BANDS = "ClearBands"                                                   # a module's clear bands table key
 NESTED_TABLES = ("Lifts",)   # tables the modules share as {towerKey: {floorKey: row}}, merged a floor at a time
 
