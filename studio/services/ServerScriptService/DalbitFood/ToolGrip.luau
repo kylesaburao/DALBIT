@@ -14,6 +14,17 @@
 --                                          (its id neither nil nor 0)
 --   ToolGrip.seat(rule, item, body) -> Frame   the copy's pivot (pos) and axes (right, up, back) in the hand's axes
 --                                          (x right, y up the forearm, z back)
+--   ToolGrip.offset(grip, by) -> Vec       a hand hold's pivot (EatHeldModel's hold and holdFood, the bars' coupe) in
+--                                          the hand's axes: by from the fist (grip, the grip attachment's position),
+--                                          else by itself (from the hand's centre)
+-- The fist is the hand's grip attachment (Kit.Food.Eat.GripAttachment, GripAttachmentLeft), where each avatar's body
+-- puts its grip: a Roblox Tool's Handle sits at Hand.CFrame * attachment.CFrame * Tool.Grip:Inverse() (the RightGrip
+-- weld's C0 is the attachment's CFrame), so a held copy's grip point is the attachment's position, as a Tool handle's
+-- is. Its axes are not taken: they run the handle along the hand's front, flat ahead with the arm hanging, so the copy
+-- keeps the turn below. A hand part's box can be far larger than the visible fist (a custom avatar's mesh), so with an
+-- attachment no box pushes the copy: body.grip set, an upright copy stands with the fist at rule.hold of its grip
+-- box's height and the box's back rule.gap straight ahead of the fist; a utensil's foot is at the fist, pushed along
+-- it only while its food is nearer the fist than rule.gap. Without one (body.grip nil) the seat clears the boxes below.
 -- In the character's frame (x right, y up, z back: the character faces -z) the copy is turned by the rule's yaw about
 -- the vertical after its pitch about x (Kit.Food.Tools.Grip by kind). Upright: its grip box (the box round its parts in
 -- its pivot's axes) stands with the hand's centre at rule.hold of the box's height from its foot, then is pushed
@@ -36,8 +47,9 @@ export type Rule = { yaw: number, pitch: number, hold: number, gap: number }
 export type Pose = { hand: Vec, wrist: number }
 -- the copy: its form and its grip box's centre and size in its pivot's axes
 export type Item = { form: Form, centre: Vec, size: Vec }
--- the hand's size, the forearm's (nil without one: R6's arm) and the hold pose the hand is in (nil: the arm hanging)
-export type Body = { hand: Vec, forearm: Vec?, pose: Pose? }
+-- the hand's size, the forearm's (nil without one: R6's arm), the hold pose the hand is in (nil: the arm hanging) and
+-- the fist (the grip attachment's position in the hand's axes; nil: the hand has none)
+export type Body = { hand: Vec, forearm: Vec?, pose: Pose?, grip: Vec? }
 
 ToolGrip.FORM = table.freeze({
 	Upright = "Upright" :: Form,
@@ -201,19 +213,33 @@ local function push(box: Box, dir: Vec, boxes: { Box }, gap: number): number
 	return high
 end
 
+-- how far along dir (unit) the box goes from where it stands so its back is gap clear of the fist: exactly that for an
+-- upright copy, at least that (else none) for food on its utensil
+local function fromFist(box: Box, dir: Vec, fist: Vec, gap: number, exact: boolean): number
+	local by = gap + reach(box, dir) - dot(plus(box.centre, fist, -1), dir)
+	return if exact then by else math.max(0, by)
+end
+
 function ToolGrip.seat(rule: Rule, item: Item, body: Body): Frame
-	local pose = body.pose
+	local pose, grip = body.pose, body.grip
 	local hand = if pose ~= nil then angles(pose.hand) else IDENTITY
 	local turn = times(ry(rule.yaw), rx(rule.pitch)) -- the copy in the character's frame
 	local half = plus(ORIGIN, item.size, 0.5)
+	local utensil = item.form == ToolGrip.FORM.Utensil
 	local start, dir
-	if item.form == ToolGrip.FORM.Utensil then
+	if utensil then
 		start, dir = apply(turn, item.centre), plus(ORIGIN, column(turn, 3), -1)
 	else
 		start, dir = apply(turn, { 0, (0.5 - rule.hold) * item.size[2], 0 }), AHEAD
 	end
-	local box = { centre = start, turn = turn, half = half }
-	local by = push(box, dir, arm(body, hand), rule.gap)
+	local by
+	if grip ~= nil then
+		local fist = apply(hand, grip) -- from the hand's centre, in the character's frame
+		start = plus(fist, start, 1)
+		by = fromFist({ centre = start, turn = turn, half = half }, dir, fist, rule.gap, not utensil)
+	else
+		by = push({ centre = start, turn = turn, half = half }, dir, arm(body, hand), rule.gap)
+	end
 	local pivot = plus(plus(start, dir, by), apply(turn, item.centre), -1)
 	local back = transpose(hand) -- the character's frame to the hand's
 	local inHand = times(back, turn)
@@ -223,6 +249,10 @@ function ToolGrip.seat(rule: Rule, item: Item, body: Body): Frame
 		up = column(inHand, 2),
 		back = column(inHand, 3),
 	}
+end
+
+function ToolGrip.offset(grip: Vec?, by: Vec): Vec
+	return if grip ~= nil then plus(grip, by, 1) else by
 end
 
 return table.freeze(ToolGrip)

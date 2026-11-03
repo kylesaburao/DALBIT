@@ -11113,12 +11113,18 @@ Kit.Food = {
 		ClinkMode = Kit.Sound.Sizzle.mode.Name, ClinkNear = Kit.Sound.Sizzle.near, ClinkFar = Kit.Sound.Sizzle.far,
 		ClinkCarrier = Kit.Detail.CARRIER_T, -- the clink's hidden carrier part: the house's sound carriers' size
 		-- the held item in the hand: the hand part (R15, and R6's arm), the item's pivot this fraction of its height
-		-- under the hand's centre (a glass held round its middle) and this many studs ahead of it along the hand's look;
-		-- tuned in Play. GripPartLeft and GripPartLeftR6: the LEFT-HANDED hand a food or drink Tool's copy is held in
-		-- (Kit.Food.Hand.LeftHandedAttr; EatHeldModel.gripModel)
+		-- under the hand's fist (its grip attachment, below; the hand's centre without one: a glass held round its
+		-- middle) and this many studs ahead of it along the hand's look; tuned in Play. GripPartLeft and GripPartLeftR6:
+		-- the LEFT-HANDED hand a food or drink is held in (Kit.Food.Hand.LeftHandedAttr; EatHeldModel's gripModel, hold
+		-- and holdFood)
 		GripPart = "RightHand", GripPartR6 = "Right Arm",
 		GripPartLeft = "LeftHand", GripPartLeftR6 = "Left Arm",
 		GripDown = 0.5, GripOut = 0.15,
+		-- the grip attachment in each hand part (Roblox's names, R15's hand and R6's arm alike): where the avatar's own
+		-- body puts its fist, the point a held item is gripped at (ServerScriptService.DalbitFood.ToolGrip); a hand with
+		-- none grips at its centre
+		GripAttachment = "RightGripAttachment",
+		GripAttachmentLeft = "LeftGripAttachment",
 		-- the chopsticks and the morsel they hold (a held Food): stainless Korean chopsticks, a pair Gap apart; the morsel
 		-- takes its colour from the dish
 		Chopsticks = { L = 0.75, W = 0.03, Gap = 0.05, Finish = Kit.Palette.Stainless },
@@ -12055,10 +12061,11 @@ Kit.Food.Tools = table.freeze({
 	HeldScale = 1.5,
 	-- how a Tool's copy sits in the hand by its Hand.ITEM kind (brief 40 answer 1; ServerScriptService.DalbitFood
 	-- .ToolGrip): turned yaw degrees about the vertical after pitch degrees about the character's x (positive tips its
-	-- front up), in the character's frame. A copy with no utensil stands upright with the hand's centre hold of its
-	-- height up from its foot; one on a utensil points it ahead of the hand with the food level at the tips. Either is
-	-- pushed out only as far as it must go to stand gap studs clear of the hand and the forearm (a finger pad's
-	-- thickness). A bottle's yaw turns its label's name strip (on its pivot's +x, FoodDrinks) to face ahead, away from
+	-- front up), in the character's frame. A copy with no utensil stands upright with the hand's fist (its grip
+	-- attachment, Kit.Food.Eat.GripAttachment) hold of its height up from its foot, its back gap studs straight ahead of
+	-- the fist (a finger pad's thickness); one on a utensil has its foot at the fist, pointing ahead, the food level at
+	-- the tips and at least gap from the fist. A hand with no grip attachment holds from its centre instead, the copy
+	-- pushed out only as far as it must go to stand gap studs clear of the hand and the forearm. A bottle's yaw turns its label's name strip (on its pivot's +x, FoodDrinks) to face ahead, away from
 	-- the player; a glass and a cup are round. A whole food (a rice bowl) stands as a vessel does
 	Grip = table.freeze({
 		Glass = table.freeze({ yaw = 0, pitch = 0, hold = 0.4, gap = 0.05 }),

@@ -48,6 +48,12 @@ local L, TW = B.Lay, B.Tower
 local A = Kit.Food.Detail.Attr
 
 local foodFolder = ServerScriptService:WaitForChild(E.ServerFolder)
+-- the food system's names table and the hand's grip (ToolGrip), typed from their fixed places (types only, never run)
+type EatNamesT = typeof(require(ServerScriptService.DalbitFood.EatNames))
+type ToolGripT = typeof(require(ServerScriptService.DalbitFood.ToolGrip))
+local EAT_NAMES = "EatNames" -- the food system's names table, the one of its names that table can't give
+local EatNames = require(foodFolder:WaitForChild(EAT_NAMES)) :: EatNamesT
+local ToolGrip = require(foodFolder:WaitForChild(EatNames.MODULE.ToolGrip)) :: ToolGripT
 local Tables = require(foodFolder:WaitForChild("Tables"))
 local FoodRules = require(foodFolder:WaitForChild("FoodRules"))
 local MenuServer = require(foodFolder:WaitForChild("MenuServer"))
@@ -68,12 +74,21 @@ local function food(name: string)
 end
 
 -- ---------------------------------------------------------------- the coupe in the hand
+-- Roblox's class names the coupe's grip checks
+local CLASS = table.freeze({ Part = "BasePart", Attachment = "Attachment" })
+
+-- the NPC's coupe welded in its right hand, at the hanging-arm offset (Kit.Food.Eat GripDown, GripOut) from the hand's
+-- fist: its grip attachment (Kit.Food.Eat.GripAttachment), else its centre (ToolGrip.offset); false, warned, with no hand
 local function attach(character: Model, coupe: Model): boolean
 	local hand = character:FindFirstChild(E.GripPart) or character:FindFirstChild(E.GripPartR6)
-	if not (hand and hand:IsA("BasePart")) then
+	if hand == nil or not hand:IsA(CLASS.Part) then
+		warn("Bars: " .. character.Name .. " has no right hand to hold a coupe")
 		return false
 	end
-	coupe:PivotTo(hand.CFrame * CFrame.new(0, -E.GripDown * BarModels.height(), -E.GripOut))
+	local at = hand:FindFirstChild(E.GripAttachment)
+	local fist = if at ~= nil and at:IsA(CLASS.Attachment) then { at.Position.X, at.Position.Y, at.Position.Z } else nil
+	local by = ToolGrip.offset(fist, { 0, -E.GripDown * BarModels.height(), -E.GripOut })
+	coupe:PivotTo((hand :: BasePart).CFrame * CFrame.new(by[1], by[2], by[3]))
 	for _, p in coupe:GetDescendants() do
 		if p:IsA("BasePart") then
 			p.Anchored, p.Massless, p.CanCollide, p.CanQuery = false, true, false, false

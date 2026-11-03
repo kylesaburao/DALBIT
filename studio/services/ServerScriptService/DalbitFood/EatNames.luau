@@ -124,6 +124,7 @@ EatNames.MODULE = table.freeze({
 	ToolNames = "ToolNames",
 	Scope = "Scope",
 	EatHandWorld = "EatHandWorld",
+	ToolGrip = "ToolGrip", -- the one owner of where a held item sits on a hand (the bars' coupe finds it too)
 	DropRules = "DropRules",
 	Shared = "DalbitShared", -- ReplicatedStorage.DalbitShared, which holds Limiter and SayOnce
 	Limiter = "Limiter",
