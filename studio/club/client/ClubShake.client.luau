@@ -19,7 +19,8 @@
 -- swell is the semantic stream's energy (ClubBeat.state); the jolt and the hands-up come on each peak event (a drop
 -- cue, ClubBeat.isPeak) a ClubBeat follower crosses, so a join or seek replays none. That signal needs a playing
 -- track, not the Rig. With the switch false, or no song position or ClubBeat Track for the key (each warned once),
--- or no AudioPlayer streamed in, the signal is the Rig's: ClubRig's Beat, Swell and Drop on its Rig model, and no Rig, no shake.
+-- or no AudioPlayer streamed in, the signal is the Rig's: ClubRig's Beat, Swell and Drop on its Rig model, and no
+-- Rig, no shake.
 -- The primary DJ's drop hands-up: on each Drop (or peak event), Anim_DjgHandsUp (authored for the deck spot; while
 -- its id is 0, Anim_DjHandsUp; skipped while that is 0 too) plays once, locally, on the DJ in
 -- Workspace.DalbitCrowd whose DjRole attribute (ClubLife's) is DjPrimary: Hina outside the club event, whoever holds
