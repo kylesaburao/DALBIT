@@ -16,10 +16,19 @@ API (seoul_plan's section contract):
     built       [{module, parts}]: the modules that ran, in order, and the Parts rows each added (rows are appended
                 in that order, so module k owns the rows after the first k - 1 modules' counts)
   A module whose file is not yet written prints `PENDING <module>` and is skipped.
-- peer_openings(ctx, log=print) -> dict: plan-stud convex polygons (CCW vertex lists), a list per key: OPEN_RISERS
-  (s3's eight service risers), OPEN_WELLS (s5's three concourse stair wells), OPEN_ARRIVAL (s5's arrival stair well),
-  OPEN_DECK (the deck's two openings: the stage lift's, then the spiral stair's). Every value not yet sent by its owner
-  is a named PROVISIONAL constant here and prints a PROVISIONAL line through `log`.
+- peer_openings(ctx, log=print) -> Openings: plan-stud convex polygons (CCW vertex lists), a list per POLYGON_KEYS
+  key: OPEN_RISERS (s3's eight service risers), OPEN_WELLS (s5's three concourse stair wells, in its records' name
+  order), OPEN_ARRIVAL (s5's arrival stair well), OPEN_DECK (the deck's openings: the stage lift head's footprint
+  first, then the spiral stair's opening as convex pieces whose union is the opening, none overlapping). With s5's
+  seoul_below.stadium_heads (heads_openings) it also carries the step-offs, each list parallel to its polygons:
+  OPEN_WELL_STEPS, OPEN_ARRIVAL_STEPS and OPEN_DECK_STEPS (the spiral's one), as StepOff records; without it those
+  keys are absent, and the wells, the arrival well and the deck are the named PROVISIONAL constants here, each
+  printing a PROVISIONAL line through `log` (risers likewise until seoul_production.riser_boxes is here).
+- heads_openings(heads) -> Openings: the wells', arrival's and deck's keys above from a stadium_heads record (s5's
+  contract: "concourse" and "arrival" records {name, poly, step_off {x, y, yaw}}, "deck_lift" {name, poly},
+  "deck_spiral" {name, poly, step_off, pieces}; the deck is cut by the spiral's pieces, never its non-convex poly).
+- step_edge(ctx, edges, step) -> int: the index of the edge (a pair of plan points) nearest a step-off point; a
+  ValueError when none lies within STEP_OFF_TOL of it (the floor's and the stage's open side).
 - checks(ctx, tables) -> list[(bool, str)]: each module's checks(ctx, tables), then the section's (_section_checks:
   metas, coverage, models, budgets, signs, no coplanar overlap, no two parts interpenetrating, the deck's openings),
   which read the encoded row tables only through seoul_rows.reader(tables).
@@ -35,7 +44,7 @@ import math
 import os
 import sys
 from types import ModuleType
-from typing import Any, Callable, Optional
+from typing import Any, Callable, NamedTuple, Optional, Sequence, Union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -65,8 +74,21 @@ BUILT_KEY = "built"
 BUILT_MODULE, BUILT_PARTS = "module", "parts"
 OMITTED_ID, OMITTED_REASON = "id", "reason"
 
-# peer_openings' keys.
+# peer_openings' keys: the polygon lists, then the step-off lists parallel to them (present with s5's heads).
 OPEN_RISERS, OPEN_WELLS, OPEN_ARRIVAL, OPEN_DECK = "risers", "wells", "arrival", "deck"
+POLYGON_KEYS = (OPEN_RISERS, OPEN_WELLS, OPEN_ARRIVAL, OPEN_DECK)
+OPEN_WELL_STEPS, OPEN_ARRIVAL_STEPS, OPEN_DECK_STEPS = "wellSteps", "arrivalSteps", "deckSteps"
+STEP_OFF_TOL = 0.01   # metres: a step-off this close to an edge of its opening stands on it
+
+
+class StepOff(NamedTuple):
+    """Where people step off the floor onto a stair: plan studs, and the plan yaw of the way down (s5's step_off)."""
+    x: float
+    y: float
+    yaw: float
+
+
+Openings = dict[str, Union[list[Polygon], list[StepOff]]]
 
 FULL_TURN, HALF_TURN = 360.0, 180.0
 AXIS_TOL_DEG = 0.5    # a column within this of an exit's axis stands on it (columns sit on the 15-degree grid)
@@ -88,17 +110,24 @@ RISER_BOXES = "riser_boxes"
 RISER_CENTRE, RISER_SIZE, RISER_YAW = "C", "S", "Yaw"  # riser_boxes' record fields: plan studs and plan degrees
 SHAFT_ROLE = "production_shaft"  # basement.production_shaft.00n: the archive's eight risers, the provisional boxes
 
-# --- s5's concourse stair wells (PROVISIONAL: s2's ask to s5, docs/builders/s2.md) --------------------------------
+# --- s5's stair heads: seoul_below.stadium_heads(ctx) when that file has it (docs/builders/s2.md "Interfaces") ------
+BELOW = "seoul_below"
+STADIUM_HEADS = "stadium_heads"
+HEADS_CONCOURSE, HEADS_ARRIVAL, HEADS_DECK_LIFT, HEADS_DECK_SPIRAL = "concourse", "arrival", "deck_lift", "deck_spiral"
+HEAD_NAME, HEAD_POLY, HEAD_STEP_OFF, HEAD_PIECES = "name", "poly", "step_off", "pieces"
+STEP_X, STEP_Y, STEP_YAW = "x", "y", "yaw"
+
+# --- s5's concourse stair wells (PROVISIONAL until stadium_heads is here) -------------------------------------------
 WELL_DEGS = (60.0, 180.0, 300.0)  # three straight tangential wells, centred on these archive angles
 WELL_R0, WELL_R1 = 64.7, 69.0     # their radial band, clear of the perimeter columns' inner faces (73.05)
 WELL_LEN = 19.8                   # 66 studs: 20 risers of tread 3 studs plus a 6-stud landing
 
-# --- s5's arrival stair well (PROVISIONAL: answer 46, s5 sends the rect) ------------------------------------------
+# --- s5's arrival stair well (PROVISIONAL until stadium_heads is here; answer 46) ---------------------------------
 ARRIVAL_DEG = dims.ARRIVAL[1]     # on the arrival axis
 ARRIVAL_R0, ARRIVAL_R1 = 56.0, 74.0   # from the drum's inner side in toward corridor D (answer 46)
 ARRIVAL_WELL_W = 4.3              # 12 studs clear plus two 0.35 m walls
 
-# --- the deck's two openings (PROVISIONAL: s5 sends the rects) -----------------------------------------------------
+# --- the deck's two openings (PROVISIONAL until stadium_heads is here) ----------------------------------------------
 STAGE_LIFT_ID = "stage.access_lift.001"  # the archive's lift footprint
 SPIRAL_CENTRE = (-2.6, -1.0)      # the spiral stair's opening, beside the lift (answer 45), inside OPENINGS_INSIDE_R
 SPIRAL_SIDE = 3.6                 # its square opening
@@ -229,11 +258,11 @@ def _deck(ctx: Any) -> list[Polygon]:
     return [geom.rect(lx, ly, sx, sy, yaw), geom.rect(sx_, sy_, side, side, ctx.yaw(0.0))]
 
 
-def peer_openings(ctx: Any, log: Log = print) -> dict[str, list[Polygon]]:
-    out = {OPEN_RISERS: _risers(ctx, log)}
+def _provisional(ctx: Any, log: Log) -> Openings:
+    """The wells', arrival's and deck's PROVISIONAL openings (no step-offs: each consumer's own rule stands in)."""
     log("%s wells: s5's concourse stairs at archive %s deg, r %.1f to %.1f m, %.1f m long" % (
         PROVISIONAL, "/".join("%g" % d for d in WELL_DEGS), WELL_R0, WELL_R1, WELL_LEN))
-    out[OPEN_WELLS] = [_radial_rect(ctx, d, WELL_R0, WELL_R1, WELL_LEN) for d in WELL_DEGS]
+    out: Openings = {OPEN_WELLS: [_radial_rect(ctx, d, WELL_R0, WELL_R1, WELL_LEN) for d in WELL_DEGS]}
     log("%s arrival: s5's arrival stair on archive %g deg, r %.1f to %.1f m, %.2f m wide" % (
         PROVISIONAL, ARRIVAL_DEG, ARRIVAL_R0, ARRIVAL_R1, ARRIVAL_WELL_W))
     out[OPEN_ARRIVAL] = [_radial_rect(ctx, ARRIVAL_DEG, ARRIVAL_R0, ARRIVAL_R1, ARRIVAL_WELL_W)]
@@ -241,6 +270,63 @@ def peer_openings(ctx: Any, log: Log = print) -> dict[str, list[Polygon]]:
         PROVISIONAL, STAGE_LIFT_ID, SPIRAL_SIDE, SPIRAL_CENTRE))
     out[OPEN_DECK] = _deck(ctx)
     return out
+
+
+def _polygon(points: Sequence[Sequence[float]], name: str) -> Polygon:
+    """A stadium_heads polygon as plan points; a ValueError unless it is counter-clockwise, as the contract has it."""
+    poly = [(float(p[0]), float(p[1])) for p in points]
+    if len(poly) < geom.MIN_POLYGON_SIDES or geom.polygon_area(poly) <= geom.AREA_EPS or not _is_ccw(poly):
+        raise ValueError("seoul_stadium: %s.%s's %s is not a counter-clockwise polygon" % (BELOW, STADIUM_HEADS, name))
+    return poly
+
+
+def _is_ccw(poly: Sequence[geom.Point]) -> bool:
+    return sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(poly, list(poly[1:]) + [poly[0]])) > 0
+
+
+def _step_off(record: dict[str, Any]) -> StepOff:
+    s = record[HEAD_STEP_OFF]
+    return StepOff(float(s[STEP_X]), float(s[STEP_Y]), float(s[STEP_YAW]))
+
+
+def heads_openings(heads: dict[str, Any]) -> Openings:
+    """The wells', arrival's and deck's openings and step-offs from s5's stadium_heads record (module docstring)."""
+    wells = sorted(heads[HEADS_CONCOURSE], key=lambda r: r[HEAD_NAME])
+    arrival, lift, spiral = heads[HEADS_ARRIVAL], heads[HEADS_DECK_LIFT], heads[HEADS_DECK_SPIRAL]
+    pieces = [_polygon(p, "%s piece %d" % (spiral[HEAD_NAME], n)) for n, p in enumerate(spiral[HEAD_PIECES], start=1)]
+    return {OPEN_WELLS: [_polygon(r[HEAD_POLY], r[HEAD_NAME]) for r in wells],
+            OPEN_WELL_STEPS: [_step_off(r) for r in wells],
+            OPEN_ARRIVAL: [_polygon(arrival[HEAD_POLY], arrival[HEAD_NAME])],
+            OPEN_ARRIVAL_STEPS: [_step_off(arrival)],
+            OPEN_DECK: [_polygon(lift[HEAD_POLY], lift[HEAD_NAME])] + pieces,
+            OPEN_DECK_STEPS: [_step_off(spiral)]}
+
+
+def peer_openings(ctx: Any, log: Log = print) -> Openings:
+    out: Openings = {OPEN_RISERS: _risers(ctx, log)}
+    below = sibling(BELOW, log=None)
+    if below is not None and hasattr(below, STADIUM_HEADS):
+        out.update(heads_openings(getattr(below, STADIUM_HEADS)(ctx)))
+    else:
+        out.update(_provisional(ctx, log))
+    return out
+
+
+def _segment_distance(a: geom.Point, b: geom.Point, p: geom.Point) -> float:
+    d = (b[0] - a[0], b[1] - a[1])
+    t = ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / (d[0] * d[0] + d[1] * d[1])
+    t = min(1.0, max(0.0, t))
+    return math.dist(p, (a[0] + t * d[0], a[1] + t * d[1]))
+
+
+def step_edge(ctx: Any, edges: Sequence[tuple[geom.Point, geom.Point]], step: geom.Point) -> int:
+    """The index of the edge nearest the step-off point; a ValueError when none is within STEP_OFF_TOL of it."""
+    dists = [_segment_distance(a, b, step) for a, b in edges]
+    k = min(range(len(dists)), key=lambda i: dists[i])
+    if dists[k] > ctx.studs(STEP_OFF_TOL):
+        raise ValueError("seoul_stadium: the step-off %s is %.3f studs from its opening's nearest edge (at most %.3f)"
+                         % (step, dists[k], ctx.studs(STEP_OFF_TOL)))
+    return k
 
 
 # --- checks --------------------------------------------------------------------------------------------------------
@@ -382,9 +468,14 @@ def _check_deck_openings(ctx: Any) -> list[Check]:
     limit = ctx.studs(dims.OPENINGS_INSIDE_R)
     deck = peer_openings(ctx, log=lambda _line: None)[OPEN_DECK]
     reach = max(math.dist(centre, p) for poly in deck for p in poly)
-    apart = all(len(geom.clip_convex(a, b)) < geom.MIN_POLYGON_SIDES for a, b in zip(deck, deck[1:]))
-    return [(reach <= limit and apart, "the deck's openings apart and inside r %.1f studs (reach %.1f)" % (
-        limit, reach))]
+    apart = all(_overlap_area(a, b) <= geom.AREA_EPS for i, a in enumerate(deck) for b in deck[i + 1:])
+    return [(reach <= limit and apart, "the deck's %d openings apart and inside r %.1f studs (reach %.1f)" % (
+        len(deck), limit, reach))]
+
+
+def _overlap_area(a: Polygon, b: Polygon) -> float:
+    clip = geom.clip_convex(a, b)
+    return geom.polygon_area(clip) if len(clip) >= geom.MIN_POLYGON_SIDES else 0.0
 
 
 def _section_checks(ctx: Any, tables: dict[str, Any], complete: bool) -> list[Check]:

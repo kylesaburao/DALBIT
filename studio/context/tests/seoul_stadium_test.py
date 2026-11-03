@@ -7,12 +7,14 @@ It unit-tests seoul_stadium_checks.coplanar() on hand-made rows (an overlapping 
 touching but facing opposite ways, and a Kit.Detail.COPLANAR_SET stand-off, are fine) and solids() (boxes overlapping
 by a quarter of their side, or one turned 30 degrees across another, are offenders; boxes touching face to face or
 overlapping by half the tolerance, and a box above a wedge's slope inside its bounding box, are fine; a cylinder is
-left out and counted), then checks peer_openings(),
+left out and counted), then checks peer_openings(), heads_openings() on a fake seoul_below.stadium_heads record
+(fake_heads: s5's values today, plan studs; the floor's and the stage's tests build on it too) and step_edge(),
 builds section(ctx) with whichever section modules exist (the others print PENDING), runs checks(ctx, tables), prints
 the parts per model and the totals, and ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
 """
 from __future__ import annotations
 
+import math
 import os
 import sys
 from typing import Any
@@ -30,9 +32,23 @@ import seoul_stadium_geom as geom  # noqa: E402
 FINISH = rows.FINISH_PALETTE + "Concrete"  # any finish key; the check reads geometry only
 UNIT = 4.0                                 # the hand-made boxes' size, studs
 STAND_OFF = sc.kit_detail("COPLANAR_SET")  # the house's one offset that keeps two faces out of one plane
-EXPECTED_DECK = 2                          # the lift's and the spiral's openings
+MIN_DECK = 2                               # the lift's opening and at least one piece of the spiral's
 DEEP = UNIT / 4                            # the offending boxes' overlap, studs: far past the tolerance
 TURN = 30.0                                # the crossing box's yaw, degrees: off every axis of the other
+
+# s5's stadium_heads today (plan studs and plan degrees), for fake_heads: the deck's spiral U and the lift head round
+# which it wraps, on the grid SPIRAL_XS by SPIRAL_YS; the arrival well; the 180-degree concourse well (the other two
+# are it turned about the stadium's centre)
+SPIRAL_XS = (1683.2, 1690.2, 1703.2, 1710.2)
+SPIRAL_YS = (-218.8, -211.7, -199.0, -191.8)
+SPIRAL_PIECES = ((1, 0, 2, 1), (2, 0, 3, 1), (2, 1, 3, 2), (2, 2, 3, 3), (1, 2, 2, 3), (0, 2, 1, 3))  # grid x0 y0 x1 y1
+SPIRAL_OUTLINE = ((0, 3), (0, 2), (2, 2), (2, 1), (1, 1), (1, 0), (3, 0), (3, 3))                   # the U, CCW
+LIFT_CELL = (1, 1, 2, 2)
+SPIRAL_STEP = (1686.7, -199.0, -90.0)
+ARRIVAL_BOX, ARRIVAL_STEP = (1456.6, -200.0, 1490.1, -188.0), (1456.6, -194.0, 0.0)
+CONCOURSE_BOX, CONCOURSE_STEP = (1690.5, 13.6, 1733.0, 25.6), (1733.0, 19.6, 180.0)
+CONCOURSE_TURNS = (("Concourse180", 0.0), ("Concourse060", -120.0), ("Concourse300", 120.0))  # plan degrees, unsorted
+FAR = 10.0                                 # studs: a step-off this far from every edge stands on none
 
 results: list[tuple[bool, str]] = []
 
@@ -98,15 +114,94 @@ def test_solids() -> None:
           "solids: a cylinder through two boxes is left out and counted")
 
 
+def _corners(x0: float, y0: float, x1: float, y1: float) -> list[list[float]]:
+    return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+
+
+def _cell(c: tuple[int, int, int, int]) -> list[list[float]]:
+    return _corners(SPIRAL_XS[c[0]], SPIRAL_YS[c[1]], SPIRAL_XS[c[2]], SPIRAL_YS[c[3]])
+
+
+def _turned(ctx: Any, p: tuple[float, ...], deg: float) -> list[float]:
+    cx, cy = ctx.xy(0.0, 0.0)
+    a = math.radians(deg)
+    x, y = p[0] - cx, p[1] - cy
+    return [cx + x * math.cos(a) - y * math.sin(a), cy + x * math.sin(a) + y * math.cos(a)]
+
+
+def _step(x: float, y: float, yaw: float) -> dict[str, float]:
+    return {seoul_stadium.STEP_X: x, seoul_stadium.STEP_Y: y, seoul_stadium.STEP_YAW: yaw}
+
+
+def fake_heads(ctx: Any) -> dict[str, Any]:
+    """A seoul_below.stadium_heads(ctx) record as s5's contract has it, with today's values."""
+    h = seoul_stadium
+    concourse = []
+    for name, deg in CONCOURSE_TURNS:
+        step = _turned(ctx, CONCOURSE_STEP, deg)
+        poly = [_turned(ctx, tuple(p), deg) for p in _corners(*CONCOURSE_BOX)]
+        concourse.append({h.HEAD_NAME: name, h.HEAD_POLY: poly,
+                          h.HEAD_STEP_OFF: _step(step[0], step[1], CONCOURSE_STEP[2] + deg)})
+    return {
+        h.HEADS_CONCOURSE: concourse,
+        h.HEADS_ARRIVAL: {h.HEAD_NAME: "Arrival270", h.HEAD_POLY: _corners(*ARRIVAL_BOX),
+                          h.HEAD_STEP_OFF: _step(*ARRIVAL_STEP)},
+        h.HEADS_DECK_LIFT: {h.HEAD_NAME: "DeckLift", h.HEAD_POLY: _cell(LIFT_CELL)},
+        h.HEADS_DECK_SPIRAL: {h.HEAD_NAME: "DeckSpiral", h.HEAD_POLY: [[SPIRAL_XS[i], SPIRAL_YS[j]] for i, j in
+                                                                        SPIRAL_OUTLINE],
+                              h.HEAD_STEP_OFF: _step(*SPIRAL_STEP), h.HEAD_PIECES: [_cell(c) for c in SPIRAL_PIECES]},
+    }
+
+
 def test_openings(ctx: Any) -> None:
     openings = seoul_stadium.peer_openings(ctx)
-    for key, polys in sorted(openings.items()):
+    for key in seoul_stadium.POLYGON_KEYS:
+        polys = openings[key]
         ccw = all(geom._signed_area(p) > 0 for p in polys)
         check(len(polys) > 0 and ccw, "openings: %s has %d CCW polygons" % (key, len(polys)))
     check(len(openings[seoul_stadium.OPEN_RISERS]) == len(ctx.role(seoul_stadium.SHAFT_ROLE)),
           "openings: one riser per archive production shaft")
     check(len(openings[seoul_stadium.OPEN_WELLS]) == len(seoul_stadium.WELL_DEGS), "openings: three stair wells")
-    check(len(openings[seoul_stadium.OPEN_DECK]) == EXPECTED_DECK, "openings: the deck's two openings")
+    check(len(openings[seoul_stadium.OPEN_DECK]) >= MIN_DECK, "openings: the deck's lift and stair openings")
+    steps = [(seoul_stadium.OPEN_WELL_STEPS, seoul_stadium.OPEN_WELLS),
+             (seoul_stadium.OPEN_ARRIVAL_STEPS, seoul_stadium.OPEN_ARRIVAL)]
+    present = [key in openings for key, _ in steps] + [seoul_stadium.OPEN_DECK_STEPS in openings]
+    check(all(present) or not any(present), "openings: the step-offs all sent or all PROVISIONAL (%s)" % present)
+    if all(present):
+        for key, polys in steps:
+            check(len(openings[key]) == len(openings[polys]), "openings: a step-off per polygon of %s" % polys)
+
+
+def test_heads(ctx: Any) -> None:
+    ops = seoul_stadium.heads_openings(fake_heads(ctx))
+    yaws = [s.yaw for s in ops[seoul_stadium.OPEN_WELL_STEPS]]
+    check(yaws == sorted(yaws) and len(ops[seoul_stadium.OPEN_WELLS]) == len(CONCOURSE_TURNS),
+          "heads: the concourse wells in their names' order (step-off yaws %s)" % yaws)
+    deck = ops[seoul_stadium.OPEN_DECK]
+    check(len(deck) == 1 + len(SPIRAL_PIECES) and deck[0] == [tuple(p) for p in _cell(LIFT_CELL)],
+          "heads: the deck's openings are the lift's, then the spiral's %d pieces" % len(SPIRAL_PIECES))
+    check(ops[seoul_stadium.OPEN_DECK_STEPS] == [seoul_stadium.StepOff(*SPIRAL_STEP)]
+          and ops[seoul_stadium.OPEN_ARRIVAL_STEPS] == [seoul_stadium.StepOff(*ARRIVAL_STEP)],
+          "heads: the spiral's and the arrival's step-offs carried through")
+    check(all(geom._signed_area(p) > 0 for key in seoul_stadium.POLYGON_KEYS[1:] for p in ops[key]),
+          "heads: every polygon CCW")
+    flipped = fake_heads(ctx)
+    flipped[seoul_stadium.HEADS_DECK_LIFT][seoul_stadium.HEAD_POLY].reverse()
+    try:
+        seoul_stadium.heads_openings(flipped)
+        check(False, "heads: a clockwise polygon is refused")
+    except ValueError:
+        check(True, "heads: a clockwise polygon is refused")
+
+
+def test_step_edge(ctx: Any) -> None:
+    edges = [((0.0, 0.0), (UNIT, 0.0)), ((UNIT, 0.0), (UNIT, UNIT))]
+    check(seoul_stadium.step_edge(ctx, edges, (UNIT, UNIT / 2)) == 1, "step_edge: the edge the step-off stands on")
+    try:
+        seoul_stadium.step_edge(ctx, edges, (-FAR, -FAR))
+        check(False, "step_edge: a step-off on no edge is refused")
+    except ValueError:
+        check(True, "step_edge: a step-off on no edge is refused")
 
 
 def _print_counts(tables: dict[str, Any]) -> None:
@@ -144,6 +239,8 @@ def main() -> int:
     objects, constants, _ = seoul_plan.load_archive()
     ctx = seoul_plan.Ctx(objects, constants)
     test_openings(ctx)
+    test_heads(ctx)
+    test_step_edge(ctx)
     test_section(ctx)
     failed = [msg for passed, msg in results if not passed]
     if len(failed) > 0:
