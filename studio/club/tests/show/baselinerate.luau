@@ -273,6 +273,20 @@ test("Aim.worldPointInto writes worldPoint's values into the given table and ret
 	end
 end)
 
+test("speedScale scales the speed share and must sit in (0, 1]", function()
+	local config = Rig.config({ ShowNames.SceneId.Baseline })
+	local scan = table.clone(config.baselineScan)
+	local SCALE = 1 / 3 -- ECLIPSE's today-over-moment cap ratio, the adapter's value
+	local base = BaselineScan.speedShare(scan, 0.5)
+	scan.speedScale = SCALE
+	near(BaselineScan.speedShare(scan, 0.5), base * SCALE, "scaled share")
+	assert(BaselineScan.valid(scan, zones()), "a scale in (0, 1] is valid")
+	for _, bad in { 0, -0.5, 1.5 } do
+		scan.speedScale = bad
+		assert(not BaselineScan.valid(scan, zones()), "speedScale " .. tostring(bad) .. " is refused")
+	end
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("baselinerate tests failed: " .. table.concat(failed, ", "))

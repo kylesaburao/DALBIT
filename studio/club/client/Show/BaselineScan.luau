@@ -1,7 +1,8 @@
 --!strict
 -- The show core's BASELINE aim (brief 41 item 5, answer 7): today's ClubRig scan as a pure function of song time, the
 -- same on every client, as ShowTypes.BaselineScan defines it. At song time t, with E the smoothed energy:
---   - spread = spreadMin + (1 - spreadMin) E and speed share = speedMin + (1 - speedMin) E;
+--   - spread = spreadMin + (1 - spreadMin) E and speed share = (speedMin + (1 - speedMin) E) * speedScale (nil: 1),
+--     a share of the fixture's own limits;
 --   - a zone's target is (c.x + h.x spread sin(2 pi t / period + phi), c.y - h.y, c.z + h.z spread
 --     sin(2 pi t / (period ratio) + phi)), at the zone's floor, phi = 2 pi Fixture.phase;
 --   - a fixture listed in alternates blends toward its alternate zone's target by the weight w(t): with u = t mod
@@ -89,6 +90,7 @@ function BaselineScan.valid(scan: ScanParams, zones: { [string]: Zone }): boolea
 		and positive(scan.ratio)
 		and inShare(scan.spreadMin)
 		and inShare(scan.speedMin)
+		and (scan.speedScale == nil or (positive(scan.speedScale) and scan.speedScale <= 1))
 		and Vec.finite(scan.energySmooth)
 		and scan.energySmooth >= 0
 		and positive(scan.alternatePeriod)
@@ -189,7 +191,8 @@ function BaselineScan.spread(scan: ScanParams, energy: number): number
 end
 
 function BaselineScan.speedShare(scan: ScanParams, energy: number): number
-	return scan.speedMin + (1 - scan.speedMin) * energy
+	local scale = scan.speedScale
+	return (scan.speedMin + (1 - scan.speedMin) * energy) * (if scale == nil then 1 else scale)
 end
 
 function BaselineScan.alternateWeight(scan: ScanParams, time: number): number
