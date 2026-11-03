@@ -124,6 +124,11 @@ never run code from inside it.
       phrase; the catalogue's nominal lengths are ignored, except as above.
 18. **TestPlace3 and TestPlace4 added** (the user, 2026-11-02). b3 holds TestPlace3 (34875) and b4 holds TestPlace4
     (34876).
+19. **BASELINE keeps today's room** (the user, 2026-11-02): during BASELINE phrases the lasers, halo, haze and jets
+    run today's code (the core gives them no intent). Every other scene drives them from its catalogue row.
+20. **Flash priority under the room cap** (the user, 2026-11-02): when the room would pass `FlashMaxRate`, flashes
+    are kept in this order: heads, then strobes and halo impacts, then lasers, then jets. Flashes within one short
+    window count as one. With reduce motion on, nothing flashes.
 
 ## Decided by the director from answer 7 (2026-11-02)
 
