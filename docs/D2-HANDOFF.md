@@ -69,7 +69,7 @@ core sha); the others had not reported yet.
 - Answers 41 to 62 (the main director's 49 and 50 among them) and d2's settlements are in brief 42.
 - Settled with the main director's builders: b1's venues.md v1.2 (heads-only manifest, Plan and Room fields, dormant
   entry); b3 adds hanmadang's dormant Kit.ShowVenues entry on b3-42-reg, which s3 extends; b3 writes the sound zone
-  row and binds the three tower banks and six lifts below; b4's Spots shape; s3 writes studio/club/SeoulLookData.luau
+  row and binds the three tower banks and five lifts below; b4's Spots shape; s3 writes studio/club/SeoulLookData.luau
   for b4's review. All of it lands with brief 41's set, after the user's look round.
 - Out to the main director (s4's asks): CityLights over Workspace.DalbitSeoul.Towers; DalbitSeoul in Kit.Seats.Roots;
   SkyBar keys in Kit.Food.Menu.Places. Owed through d2: s5's per-lift fields and s4's per-tower door counts for b3.
