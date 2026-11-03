@@ -11,16 +11,22 @@ API (for the towers' modules: seoul_towers_frame, seoul_towers_lobby, seoul_towe
                                (OWN lobby_floors floors over the street), studs
     tower_records(ctx, rows=None, sources=None) -> [record]: per tower, in TOWERS order, {key, letter, nameKo,
         nameEn, sourceId, source, centre (x, y), sides, rings [(z, [(x, y), ...]), ...], top, reach, seed, model}: the
-        loft's rings in plan studs from seoul_towers_loft.loft_rings (its SOURCE per tower, or sources {key: source}
+        loft's rings in plan studs from seoul_towers_loft.loft (its SOURCE per tower, or sources {key: source}
         given: the archive's vertices through ctx or the tower's design spec, rounded to FACADE_DIGITS as the
-        generated table holds them); centre the archive base's (answer 39's spot) whatever the source; reach the
-        widest plan radius of the shaft above the lobby; model the tower's Models index when a writer is given (each
-        tower's Persistent model), else 0
-    footprints(ctx, sources=None) -> [{name, part, points}]: per tower (name its nameEn), part "tower" (the convex
-        hull of the foundation raft, the lobby's base envelope and the entrance canopy's box) and part "gallery" (the
-        podium gallery's plan rectangle), points the CCW plan polygon in studs. From the archive and the lofts alone:
-        it never runs section(), ctx.section() or ctx.district(), so s1's district_plan can read it while it builds
-        its streets
+        generated table holds them); centre the archive base's (answer 39's spot) for an archive loft, the placed
+        centre against the drum for a design loft (answer 88), which everything downstream follows; reach the widest
+        plan radius of the shaft above the lobby; model the tower's Models index when a writer is given (each tower's
+        Persistent model), else 0
+    footprints(ctx, sources=None) -> [{name, part, points}]: the iteration 2 footprint, published ahead of the build
+        (answers 88-89): every tower from FOOTPRINT_SOURCE (DESIGN) unless sources {key: source} says otherwise, while
+        SOURCE still builds the archive. Per tower (name its nameEn), points the CCW plan polygon in studs. A design
+        tower gives one part "tower": the convex hull of its raft, its base ring and its foot ring's horseshoe
+        (seoul_towers_joint.foot_ring: the terrace out TERRACE_OUT, answers 105-106); no gallery (answer 88), and no
+        canopy (the lobby step places it). An archive tower gives part "tower" (the hull of the raft, the lobby's base
+        envelope and the entrance canopy's box) and part "gallery" (the podium gallery's plan rectangle). From the
+        archive and the lofts alone: it never runs section(), ctx.section(), ctx.district() or ctx.plate_openings(),
+        so s1's district_plan can read it while it builds its streets
+    joint(ctx, name) -> dict: a design tower's joint with the drum (seoul_towers_joint's, re-exported)
     reach(ctx, sources=None) -> {nameEn: studs}: each tower's widest plan radius above the lobby
     box_parts(ctx, obj)         an archive box in plan studs (seoul_towers_loft's)
     envelope(record, z) -> [(x, y), ...]: the loft's polygon at z (each vertex a + (b - a) * t between the rings round
@@ -33,9 +39,13 @@ API (for the towers' modules: seoul_towers_frame, seoul_towers_lobby, seoul_towe
         tower and floor at a time ({towerKey: {floorKey: row}}); the same tower and floor from two modules raises
     checks(ctx, tables) -> [(passed, message)], each module's `checks(ctx, tables)` after the section's own
     check_lofts(ctx, towers) -> [(passed, message)]: per tower, for either source: every ring the same sides, level,
-        strictly rising, strictly convex and CCW; the top within TOP_TOL of the brief's (EXPECTED_TOPS); the centre
-        within CENTRE_TOL of answer 39's; no section twisting more than MAX_TWIST_STEP; and an INFO line (source,
-        base extents, reach, sections) that never fails
+        strictly rising, strictly convex and CCW; the top within TOP_TOL of the brief's (EXPECTED_TOPS; a design loft's
+        top_m through ctx.z, or top_share of it); no section twisting more than MAX_TWIST_STEP; and an INFO line
+        (source, base extents, reach, sections) that never fails. An archive tower's centre within CENTRE_TOL of
+        answer 39's (APPROVED_CENTRES); a design tower's (answer 88) on the archive centre's bearing within CENTRE_TOL,
+        its base ring clearing the drum's outer line by SET within TOUCH_TOL, its envelope never nearer the drum than
+        that at DRUM_STEP steps up to the drum's top (dims.DRUM_TOP), and an INFO line with the centre and its distance
+        from the root
 
 Models: one Persistent model per tower (Needle, Gust, SkyGate; parent 0), holding its foundation and, built by
 SeoulTowers.luau, its facade chunk models (<key>_Shaft_<n>: glass, facet edges and slab edges; <key>_Detail_<n>:
@@ -47,8 +57,11 @@ seoul_towers_gallery.py's (s5's heads in them seoul_towers_heads.py's), the shar
 towers seoul_towers_values.py's. This module re-exports every name of those three that the towers' modules and tests
 read (ST.<name>, or a runpy namespace's keys), so they reach all of them here.
 
+The galleries are archive towers' only: section() builds none for a design tower (answer 88).
+
 The foundations (P:Concrete, structural): seoul_towers_loft.foundation_box (the archive's raft at its size, footprint
-and yaw; a design loft's raft at the archive's yaw and margin round its base), sunk so its top meets the ground slab's
+and yaw; a design loft's raft on its axes, the archive raft's margin round its base on the three outer sides and
+none on the drum side), sunk so its top meets the ground slab's
 bottom (foundation_top, a deviation: the gallery floor and the lobby floors sit on it with no coplanar face; the
 archive puts its top at the street).
 """
@@ -60,8 +73,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import seoul_rows as SR  # noqa: E402
+import seoul_stadium_dims as SDIM  # noqa: E402
+import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_heads as TH  # noqa: E402,F401  (re-exported: ST.TH)
+import seoul_towers_joint as TJ  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
+from seoul_towers_joint import joint  # noqa: E402,F401  (re-exported: ST.joint)
 import seoul_towers_rows as TR  # noqa: E402
 from seoul_towers_loft import box_parts  # noqa: E402,F401  (re-exported: ST.box_parts)
 # re-exported for the towers' modules and tests (noqa F401: not all are used here)
@@ -94,6 +111,10 @@ CENTRE_TOL = 1
 EXPECTED_TOPS = dict(Needle=3333.3, Gust=3000.0, SkyGate=2333.3)
 SKY_GATE_FRAME_TOP = 2671.7
 TOP_TOL = 0.5
+TOUCH_TOL = 2 * 10 ** -FACADE_DIGITS   # studs: a design base's clearance off the drum against SET, after the centre's
+                                       # and every vertex's rounding to the tables' places
+DRUM_STEP = FLOOR      # studs: the design envelope is checked against the drum once a house storey up to its top
+FOOTPRINT_SOURCE = TL.DESIGN   # footprints() publishes iteration 2 ahead of the build (answers 88-89)
 MAX_TWIST_STEP = 5.0   # degrees a section may turn at most (s4's decision): GUST's facets stay near-planar quads
 FOOTPRINT_TOWER, FOOTPRINT_GALLERY = "tower", "gallery"   # footprints' parts
 
@@ -103,8 +124,7 @@ def tower_records(ctx, rows=None, sources=None):
     out = []
     for ordinal, (key, letter, ko, en, mass, _, _, _) in enumerate(TOWERS, start=1):
         source = TL.SOURCE[key] if sources is None or key not in sources else sources[key]
-        rings = TL.loft_rings(ctx, key, source)
-        centre = TL.archive_centre(TL.archive_rings(ctx, mass))
+        centre, rings = TL.loft(ctx, key, source)
         model = 0
         if rows is not None:
             model = rows.model(key, 0, SR.STREAM_PERSISTENT, attrs={
@@ -138,8 +158,15 @@ def raft_corners(ctx, record):
 # ---------------------------------------------------------------------------------------------------- footprints
 def footprints(ctx, sources=None):
     import seoul_towers_layout as TLY   # lazily: it imports this module at its top level
+    chosen = {key: FOOTPRINT_SOURCE for key in TL.SOURCE}
+    chosen.update(sources or {})
     out = []
-    for record in tower_records(ctx, sources=sources):
+    for record in tower_records(ctx, sources=chosen):
+        if record["source"] == TL.DESIGN:
+            outline, _ = TJ.foot_ring(ctx, record["rings"][0][1])
+            tower = TLY.hull(raft_corners(ctx, record) + record["rings"][0][1] + outline)
+            out.append(dict(name=record["nameEn"], part=FOOTPRINT_TOWER, points=TLY.ccw(tower)))
+            continue
         plan = TLY.lobby_plan(ctx, record)
         frame, g = plan["frame"], plan["g"]
         u0, u1, half = TLY.canopy_box(plan)
@@ -186,7 +213,8 @@ def section(ctx):
     galleries = []
     for record, (_, _, _, _, _, fid, gid, gkey) in zip(towers, TOWERS):
         add_foundation(ctx, rows, record, fid)
-        galleries.append(add_gallery(ctx, rows, ids, record, gid, gkey))
+        if record["source"] == TL.ARCHIVE:     # answer 88: the galleries go for design towers
+            galleries.append(add_gallery(ctx, rows, ids, record, gid, gkey))
     extra = {}
     bands = {t["key"]: [] for t in towers}
     for stem, mod in load_modules():
@@ -225,21 +253,62 @@ def _level(ctx, t):
                for ring in ctx.objects[t["sourceId"]]["geometry"]["rings_m"])
 
 
+def expected_top(ctx, t):
+    """The brief's top for the tower's loft: EXPECTED_TOPS, or a design spec's top_m (through ctx.z) or top_share of
+    it."""
+    if t["source"] == TL.ARCHIVE:
+        return EXPECTED_TOPS[t["key"]]
+    spec = TL.DESIGN_SPECS[t["key"]]
+    if spec.get("top_m") is not None:
+        return ctx.z(spec["top_m"])
+    return EXPECTED_TOPS[t["key"]] * spec.get("top_share", 1.0)
+
+
+def check_placed(ctx, t):
+    """Answer 88: a design tower on its archive bearing, its base against the drum's outer line, clear of it to the
+    drum's top."""
+    root = (ctx.root.x, ctx.root.y)
+    ax, ay = TL.archive_centre(TL.archive_rings(ctx, t["sourceId"]))
+    far = math.hypot(ax - root[0], ay - root[1])
+    cx, cy = t["centre"][0] - root[0], t["centre"][1] - root[1]
+    off = abs(cx * (ay - root[1]) - cy * (ax - root[0])) / far
+    ahead = cx * (ax - root[0]) + cy * (ay - root[1]) > 0
+    drum = DL.outer_line(ctx)
+    base_gap = DL.clearance(t["rings"][0][1], drum)
+    drum_top = ctx.z(SDIM.DRUM_TOP)
+    zs = sorted({z for z, _ in t["rings"] if z <= drum_top}
+                | {min(drum_top, k * DRUM_STEP) for k in range(int(drum_top // DRUM_STEP) + 2)})
+    least = min(DL.clearance(envelope(t, z), drum) for z in zs)
+    dist = math.hypot(cx, cy)
+    return [(off <= CENTRE_TOL and ahead, f"{t['key']} centre {t['centre']} is {off:.3f} off the archive centre's "
+                                         f"bearing from the root"),
+            (abs(base_gap - SET) <= TOUCH_TOL, f"{t['key']} base clears the drum's outer line by {base_gap:.4f} "
+                                               f"(SET {SET}, TOUCH_TOL {TOUCH_TOL})"),
+            (least >= SET - TOUCH_TOL, f"{t['key']} envelope at least {least:.4f} off the drum's outer line at "
+                                       f"{len(zs)} heights to the drum's top z {drum_top:.1f}"),
+            (True, f"INFO {t['key']} placed: centre ({t['centre'][0]:.3f}, {t['centre'][1]:.3f}), {dist:.3f} from "
+                   f"the root (the archive's {far:.3f})")]
+
+
 def check_loft(ctx, t):
     sides = {len(pts) for _, pts in t["rings"]}
     zs = [z for z, _ in t["rings"]]
     rising = all(b > a for a, b in zip(zs, zs[1:]))
     bad = [i for i, (_, pts) in enumerate(t["rings"]) if not TL.convex_ccw(pts)]
     twist = max(TL.ring_twists(t["rings"]))
-    out = [(len(sides) == 1 and _level(ctx, t) and rising and abs(t["top"] - EXPECTED_TOPS[t["key"]]) <= TOP_TOL,
+    want = expected_top(ctx, t)
+    out = [(len(sides) == 1 and _level(ctx, t) and rising and abs(t["top"] - want) <= TOP_TOL,
             f"{t['key']} loft ({t['source']}): {len(zs)} rings of {sorted(sides)} sides, level and rising, top "
-            f"{t['top']} (brief {EXPECTED_TOPS[t['key']]})"),
+            f"{t['top']} (brief {want:.1f})"),
            (len(bad) == 0, f"{t['key']} loft: every ring strictly convex and CCW ({len(bad)} not: {bad[:5]})"),
            (twist <= MAX_TWIST_STEP, f"{t['key']} loft: the most a section turns is {twist:.2f} degrees "
                                      f"(MAX_TWIST_STEP {MAX_TWIST_STEP})")]
-    cx, cy = APPROVED_CENTRES[t["key"]]
-    d = math.hypot(t["centre"][0] - cx, t["centre"][1] - cy)
-    out.append((d <= CENTRE_TOL, f"{t['key']} centre {t['centre']} is {d:.2f} from answer 39's ({cx}, {cy})"))
+    if t["source"] == TL.ARCHIVE:
+        cx, cy = APPROVED_CENTRES[t["key"]]
+        d = math.hypot(t["centre"][0] - cx, t["centre"][1] - cy)
+        out.append((d <= CENTRE_TOL, f"{t['key']} centre {t['centre']} is {d:.2f} from answer 39's ({cx}, {cy})"))
+    else:
+        out += check_placed(ctx, t)
     base = t["rings"][0][1]
     out.append((True, f"INFO {t['key']} loft: source {t['source']}, base plan x {min(p[0] for p in base):.1f} to "
                       f"{max(p[0] for p in base):.1f}, y {min(p[1] for p in base):.1f} to "
@@ -276,7 +345,12 @@ def check_rows(tables):
 
 def checks(ctx, tables):
     towers = tower_records(ctx)
-    out = check_ids(ctx) + check_lofts(ctx, towers) + check_rows(tables) + check_galleries(ctx, tables, towers)
+    out = check_ids(ctx) + check_lofts(ctx, towers) + check_rows(tables)
+    if all(t["source"] == TL.ARCHIVE for t in towers):
+        out += check_galleries(ctx, tables, towers)
+    else:   # check_galleries pairs Galleries with TOWERS by position; a design tower has no gallery (answer 88)
+        out.append((False, "check_galleries reads Galleries by TOWERS position: with a design tower it needs "
+                           "seoul_towers_gallery to pair them by tower key"))
     out += check_facade(towers, tables) + check_people(towers, tables) + check_panels(towers, tables)
     for stem, mod in load_modules(note=False):
         if "checks" in mod:

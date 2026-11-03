@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """The towers' lofts (studio/context/seoul_towers_loft.py) and seoul_towers' footprints on the plan core's real ctx:
 the archive source gives today's rings and rafts exactly; every design spec, switched on in this test only, passes
-check_lofts and the lobby's inset; GUST's top turns its spec's twist against its base; footprints gives each tower's
-two CCW plan polygons without section(), ctx.section() or ctx.district(). Run from the repo root:
+check_lofts and the lobby's inset; GUST's top turns its spec's twist against its base and stops at its share of the
+archive top; each design tower sits on its bearing touching the drum's outer line (answer 88); NEEDLE's width law
+(answer 95) and SKY GATE's foot, waist and crown (answer 94); footprints gives the design towers' CCW plan polygons
+(no gallery) without section(), ctx.section(), ctx.district() or ctx.plate_openings(); joint() gives the opening, face,
+gaps, foot ring and arch spring on the same ctx. Run from the repo root:
     python3 studio/context/tests/seoul_towers_loft_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -14,14 +17,28 @@ from pathlib import Path
 CONTEXT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CONTEXT))
 PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
+import seoul_stadium_dims as SDIM  # noqa: E402
 import seoul_towers as ST  # noqa: E402
+import seoul_towers_drum_line as DL  # noqa: E402
+import seoul_towers_joint as TJ  # noqa: E402
 import seoul_towers_layout as TLY  # noqa: E402
+import seoul_towers_lift as TLIFT  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
 
 TURN_TOL = 0.5          # degrees: GUST's top against its base after FACADE_DIGITS rounding
 FOOTPRINT_PARTS = (ST.FOOTPRINT_TOWER, ST.FOOTPRINT_GALLERY)
 INFO = "INFO"
-GUST = "Gust"
+GUST, NEEDLE, SKY_GATE = "Gust", "Needle", "SkyGate"
+LAW_TOL = 1e-3          # NEEDLE's ring widths against the law, after FACADE_DIGITS rounding (a share of the foot)
+HALF_LAW_TOL = 0.01     # the half height's width read off the linear envelope between two rings (a share of the foot)
+WIDTH_TOL = 0.01        # studs: SKY GATE's widths against answer 94's after rounding
+OPENING_W = 147.0       # studs: answer 91's opening at the seam, as the brief estimates it
+OPENING_TOL = 1.0       # studs: that estimate's rounding
+SLOT = (10.0, 15.0)     # answer 91: a flat face leaves a 10 to 15 stud slot to the drum at the exits
+HULL_TOL = 1e-5         # studs: a point on a footprint's edge, after the hull's rounding to six places
+PROFILE_EPS = 1e-12     # a profile's sample against its control values: float rounding only
+TERRACE_STOREY = 3      # answer 104: the terrace stop reads 3층 TERRACE
+ON_LINE_TOL = 1e-6      # studs: a terrace end point on the end line
 
 
 def make_ctx():
@@ -86,32 +103,137 @@ def check_design(ctx, report):
                                          f"(spec {want})")
 
 
+def _design_towers(ctx):
+    return {t["key"]: t for t in ST.tower_records(ctx, sources={k: TL.DESIGN for k in TL.SOURCE})}
+
+
+def _width(poly, yaw, centre):
+    u0, u1, v0, v1 = TL._extent(poly, yaw, centre)
+    return u1 - u0, v1 - v0, (u0, u1)
+
+
+def check_placed(ctx, report):
+    """Each design tower's base meets the drum's outer line SET out along its bearing (the drum's vertex there)."""
+    vertex_r = ctx.studs(DL.outer_apothem_m() / math.cos(math.pi / SDIM.RING_FACETS))
+    root = (ctx.root.x, ctx.root.y)
+    for t in _design_towers(ctx).values():
+        bearing = DL.angle_of(ctx, t["centre"])
+        near = DL.ray_hits(t["rings"][0][1], root, bearing)[0]
+        report(abs(near - vertex_r - ST.SET) <= ST.TOUCH_TOL,
+               f"{t['key']} design: the base meets the bearing {near - vertex_r:.4f} past the drum's outer vertex "
+               f"(SET {ST.SET})")
+
+
+def check_shapes(ctx, report):
+    towers = _design_towers(ctx)
+    needle, spec = towers[NEEDLE], TL.DESIGN_SPECS[NEEDLE]
+    yaw = TL.design_axes(ctx, TL.record_base(ctx, NEEDLE), spec)
+    z800 = ctx.z(TL.NEEDLE_SKY_M)
+    foot = _width(needle["rings"][0][1], yaw, needle["centre"])[1]
+
+    def law(z):
+        return 1 - TL.NEEDLE_DROP * (z / z800) ** TL.NEEDLE_POWER
+
+    worst = max(abs(_width(pts, yaw, needle["centre"])[1] / foot - law(z)) for z, pts in needle["rings"])
+    report(worst <= LAW_TOL and needle["top"] == round(z800, ST.FACADE_DIGITS),
+           f"Needle design: every ring's width on the law within {worst:.5f}, top z {needle['top']} (z800)")
+    half = _width(ST.envelope(needle, z800 / 2), yaw, needle["centre"])[1] / foot
+    report(abs(half - law(z800 / 2)) <= HALF_LAW_TOL and abs(law(0) - 1) < LAW_TOL,
+           f"Needle design: width 1.0 at z 0, {half:.3f} at z800 / 2 (the law {law(z800 / 2):.3f}), "
+           f"{law(z800):.3f} at z800")
+    sky = towers[SKY_GATE]
+    yaw = TL.design_axes(ctx, TL.record_base(ctx, SKY_GATE), TL.DESIGN_SPECS[SKY_GATE])
+    rings = dict(sky["rings"])
+    z_waist = round(sky["top"] * TL.SKY_GATE_WAIST_H, ST.FACADE_DIGITS)
+    got = [_width(rings[z], yaw, sky["centre"]) for z in (0.0, z_waist, sky["top"])]
+    want = (TL.SKY_GATE_FOOT, TL.SKY_GATE_WAIST, TL.SKY_GATE_CROWN)
+    report(all(abs(g[0] - w) <= WIDTH_TOL and abs(g[1] - w) <= WIDTH_TOL for g, w in zip(got, want)),
+           f"SkyGate design: depth and width {[(round(g[0], 2), round(g[1], 2)) for g in got]} at the foot, two "
+           f"thirds and crown (answer 94: {want})")
+    (u0f, u1f), (u0w, u1w) = got[0][2], got[1][2]
+    report(u1f - u1w > u0w - u0f > 0, f"SkyGate design: the stadium face (+u) recedes {u1f - u1w:.1f} to the waist, "
+                                      f"the far face {u0w - u0f:.1f}")
+    gust = towers[GUST]
+    archive_top = TL.record_base(ctx, GUST)["rings"][-1][0]
+    report(abs(gust["top"] - archive_top * TL.GUST_TOP_SHARE) <= ST.TOP_TOL,
+           f"Gust design: top {gust['top']}, {gust['top'] / archive_top:.3f} of the archive's {archive_top}")
+
+
+def _line_dist(poly, p):
+    n = len(poly)
+    best = math.inf
+    for k in range(n):
+        a, b = poly[k], poly[(k + 1) % n]
+        ex, ey = b[0] - a[0], b[1] - a[1]
+        t = max(0.0, min(1.0, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / (ex * ex + ey * ey)))
+        best = min(best, math.hypot(p[0] - a[0] - t * ex, p[1] - a[1] - t * ey))
+    return best
+
+
+def check_joint(report):
+    ctx = refusing_ctx()
+    end_line = DL.offset(DL.outer_line(ctx), TJ.PLANTER_W)
+    for _, _, _, name, _, _, _, gallery in ST.TOWERS:
+        j = ST.joint(ctx, name)
+        op = j[TJ.J_OPENING]
+        gaps = j[TJ.J_GAPS]
+        report(abs(op[TJ.O_WIDTH] - OPENING_W) <= OPENING_TOL and abs(gaps[0] - gaps[1]) <= ST.TOUCH_TOL
+               and min(gaps) > 0, f"{name} joint: opening {op[TJ.O_WIDTH]:.2f} at the seam (half {op[TJ.O_HALF]:.3f} "
+                                  f"degrees), end gaps {gaps[0]:.2f} and {gaps[1]:.2f}")
+        report(TL.area(j[TJ.J_CRESCENT]) > 0 and TL.area(j[TJ.J_RING][TJ.R_OUTLINE]) > 0
+               and j[TJ.J_CENTRE] == _design_towers(ctx)[j[TJ.J_KEY]]["centre"],
+               f"{name} joint: crescent and foot ring CCW, the placed centre {j[TJ.J_CENTRE]}")
+        ends = j[TJ.J_TERRACE][TJ.T_ENDS]
+        off = max(_line_dist(end_line, e[k]) for e in ends for k in (TJ.E_INNER, TJ.E_OUTER))
+        report(len(ends) == 2 and off <= ON_LINE_TOL and j[TJ.J_RING][TJ.R_TOP] == TJ.TERRACE_Z,
+               f"{name} joint: both terrace ends on the end line (within {off:.2e}), top z {TJ.TERRACE_Z}")
+        arch = j[TJ.J_ARCH]
+        wants_arch = gallery in TJ.ARCH_GALLERIES
+        report((arch is not None) == wants_arch, f"{name} joint: arch spring {arch}")
+    report(TLIFT.storey(TJ.TERRACE_Z) == TERRACE_STOREY, f"the terrace's z {TJ.TERRACE_Z} is storey "
+                                                         f"{TLIFT.storey(TJ.TERRACE_Z)} (answer 104: 3)")
+    gust = ST.joint(ctx, ST.TOWERS[1][3])[TJ.J_GAPS]
+    report(SLOT[0] <= min(gust) <= SLOT[1], f"GUST joint: its flat face leaves {min(gust):.2f} at the exits "
+                                            f"(answer 91: {SLOT[0]:g} to {SLOT[1]:g})")
+
+
 def check_profiles(report):
     hollow = TL.DESIGN_SPECS["SkyGate"]["faces"][TL.PU]
     lo, hi = min(v for _, v in hollow), max(v for _, v in hollow)
     samples = [TL.monotone(hollow, i / 100) for i in range(101)]
-    report(all(lo <= v <= hi for v in samples), f"monotone: SKY GATE's hollow face stays within {lo} to {hi}")
+    report(all(lo - PROFILE_EPS <= v <= hi + PROFILE_EPS for v in samples),
+           f"monotone: SKY GATE's hollow face stays within {lo} to {hi}")
     sides = 12
     regular = [(math.cos(2 * math.pi * k / sides), math.sin(2 * math.pi * k / sides)) for k in range(sides)]
     report(TL.principal_yaw(regular) is None, "principal_yaw: a regular polygon has no long axis")
 
 
-def check_footprints(report):
+def refusing_ctx():
     ctx = make_ctx()
 
     def refuse(*_):
-        raise RuntimeError("footprints called a section-time ctx method")
+        raise RuntimeError("a section-time ctx method was called")
 
     ctx.section = ctx.district = ctx.plate_openings = refuse
+    return ctx
+
+
+def check_footprints(report):
+    ctx = refusing_ctx()
     got = ST.footprints(ctx)
     names = [t[3] for t in ST.TOWERS]
-    report(len(got) == len(names) * len(FOOTPRINT_PARTS)
-           and sorted((f["name"], f["part"]) for f in got) == sorted((n, p) for n in names for p in FOOTPRINT_PARTS),
-           f"footprints: {len(got)} polygons, a tower and a gallery per tower, without section()")
-    report(all(TL.area(f["points"]) > 0 for f in got), "footprints: every polygon CCW")
-    for t in ST.tower_records(ctx):
-        poly = next(f["points"] for f in got if f["name"] == t["nameEn"] and f["part"] == ST.FOOTPRINT_TOWER)
-        report(all(TLY.inside(poly, p) for p in t["rings"][0][1]), f"{t['nameEn']}: the tower polygon holds the base")
+    report(ST.FOOTPRINT_SOURCE == TL.DESIGN and sorted((f["name"], f["part"]) for f in got)
+           == sorted((n, ST.FOOTPRINT_TOWER) for n in names),
+           f"footprints: {len(got)} polygons, one design tower part per tower and no gallery, without section()")
+    report(all(TL.convex_ccw(f["points"]) for f in got), "footprints: every polygon convex and CCW")
+    for t in _design_towers(ctx).values():
+        poly = next(f["points"] for f in got if f["name"] == t["nameEn"])
+        ring = TJ.foot_ring(ctx, t["rings"][0][1])[0]
+        report(all(TLY.inside(poly, p) or _line_dist(poly, p) <= HULL_TOL for p in t["rings"][0][1] + ring),
+               f"{t['nameEn']}: the tower polygon holds the base and the foot ring")
+    archive = ST.footprints(ctx, sources={k: TL.ARCHIVE for k in TL.SOURCE})
+    report(sorted((f["name"], f["part"]) for f in archive) == sorted((n, p) for n in names for p in FOOTPRINT_PARTS),
+           f"footprints (archive sources): {len(archive)} polygons, a tower and a gallery per tower")
     reach = ST.reach(ctx)
     report(sorted(reach) == sorted(names) and all(v > 0 for v in reach.values()), f"reach: {reach}")
 
@@ -127,8 +249,11 @@ def main():
     ctx = make_ctx()
     check_archive(ctx, report)
     check_design(ctx, report)
+    check_placed(ctx, report)
+    check_shapes(ctx, report)
     check_profiles(report)
     check_footprints(report)
+    check_joint(report)
     print("ALL PASS" if not fails else f"{len(fails)} FAILED")
     return 1 if fails else 0
 
