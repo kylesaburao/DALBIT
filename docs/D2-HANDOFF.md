@@ -127,6 +127,9 @@ Also from the analyst: the trial checks (12, in the file) and an estimate of abo
 
 ## Open items for later briefs
 
+- **For the user's one look round** (batched nits, no change until then): between each concourse well's glass-wall
+  opening (answer 80 (d)) and the next exit about 0.97 m of wall remains: two posts and a 0.73 m sliver of glass (s2).
+
 - **The stadium show's drop cues** (b3's analysis, via the main director): StadiumCelestialDance, StadiumLegendaryHardstyle,
   StadiumRave and StadiumUndergroundRave have no detected drop section; a stadium show needs a fallback cue for them
   (or a check of the analysis's drop threshold).
