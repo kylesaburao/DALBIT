@@ -1,0 +1,531 @@
+--!strict
+-- Offline test of the Seoul 2100 part rows' builder (brief 42): SeoulRows and SeoulRowsRead on seoul_mock with the
+-- real Kit, building a hand-made encoded table set (docs/detail-notes/seoul/rows.md "Encoding": all-number rows, a
+-- Strings list) with a row of every key. It checks the instance classes and sizes; the yawed, pitched, rolled and
+-- upright parts' CFrames against an independent mirror of seoul_rows.py's composition (roll about X, then pitch about
+-- Z, then yaw about Y); the wedge's class; Meta's attributes, tags and attributes on parts and models; the model
+-- pivot; the structural lock only on "s"; P:, F:, K: and toned finishes; lights, attachments, beams, the gate (through
+-- a stand-in Walls), the haze, both sign styles, the interior and the tablet place and seat; the parenting; the yields
+-- (one per Root.chunk writes, counted across models, against a small chunk); and that bad rows (an index, a shape, a
+-- finish, a tone, a Strings index, a boolean, a face, a beam's attachment or transparency, a gate with no Walls) error
+-- naming SeoulRows and the row, building nothing.
+-- Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_rows.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau
+-- Prints PASS or FAIL per check, then "ALL PASS" or the failures; errors on a failure.
+local kitSrc, partsSrc, readSrc, rowsSrc = ...
+assert(
+	kitSrc and partsSrc and readSrc and rowsSrc,
+	"pass Kit, SeoulParts, SeoulRowsRead and SeoulRows (see the header)"
+)
+local Mock = require("./seoul_mock")
+local SeoulNames = require("../SeoulNames")
+local SeoulPlan = require("../SeoulPlan")
+
+local failures = 0
+local function check(ok: boolean, what: string)
+	print((if ok then "PASS " else "FAIL ") .. what)
+	if not ok then
+		failures += 1
+	end
+end
+
+local SeoulParts = Mock.load(partsSrc, "SeoulParts", { SeoulNames = SeoulNames, SeoulPlan = SeoulPlan })
+local SeoulRowsRead =
+	Mock.load(readSrc, "SeoulRowsRead", { SeoulNames = SeoulNames, SeoulParts = SeoulParts, SeoulPlan = SeoulPlan })
+local SeoulRows = Mock.load(rowsSrc, "SeoulRows", {
+	SeoulNames = SeoulNames,
+	SeoulParts = SeoulParts,
+	SeoulRowsRead = SeoulRowsRead,
+	SeoulPlan = SeoulPlan,
+})
+local kit = Mock.seoulKit(kitSrc)
+local Kit = kit.Kit
+local R = SeoulNames.Rows
+local K, C, A, B = R.Key, R.Columns, R.AttrKind, R.Bool
+local Z = SeoulPlan.Root.z
+local EPS = 1e-6
+
+-- a Kit table with finishes, as a section's Kit block (Kit.SeoulTowers) will have
+local PROBE_TABLE, PROBE_ENTRY = "SeoulRowsProbe", "Probe"
+Kit[PROBE_TABLE] = { [R.FinishTable] = { [PROBE_ENTRY] = Kit.Palette.Brass } }
+
+-- Walls' stand-in: records its calls
+local wallCalls = 0
+local parked: { target: unknown, yaw: number }? = nil
+local swung: { target: unknown, z: number, carrierParent: unknown, sound: string }? = nil
+kit.Walls = {
+	park = function(target, _hx: number, _hy: number, yaw: number)
+		wallCalls += 1
+		parked = { target = target, yaw = yaw }
+	end,
+	swing = function(
+		target,
+		_hx: number,
+		_hy: number,
+		z: number,
+		_w: number,
+		_yaw: number,
+		_centre,
+		carrier,
+		sound: string
+	)
+		wallCalls += 1
+		swung = { target = target, z = z, carrierParent = carrier.Parent, sound = sound }
+	end,
+}
+
+-- ---------------------------------------------------------------- the encoded table set
+local strings: { string } = {}
+local function s(text: string): number
+	for i, v in strings do
+		if v == text then
+			return i
+		end
+	end
+	table.insert(strings, text)
+	return #strings
+end
+
+-- a row of key from its fields by name (SeoulNames.Rows.Columns); a field left out is 0
+local function row(key: string, fields: { [string]: number }): { number }
+	local cols = C[key]
+	local width = 0
+	for _, pos in cols do
+		width = math.max(width, pos)
+	end
+	local out = table.create(width, 0)
+	for name, v in fields do
+		assert(cols[name] ~= nil, `seoul_rows test: {key} has no column {name}`)
+		out[cols[name]] = v
+	end
+	return out
+end
+
+local function part(shape: string, fields: { [string]: number }, finish: string, flags: string): { number }
+	fields.shape, fields.finish = s(shape), s(finish)
+	fields.flags = if flags == "" then R.NoString else s(flags)
+	return row(K.Parts, fields)
+end
+
+local P, ST, F = R.Shape, R.Stream, R.Finish
+local STONE = F.Palette .. "Stone"
+local LED = F.Palette .. "LedWhite"
+local CERAMIC = F.Palette .. "Ceramic"
+local TONE = 5
+-- a table set: row lists, Strings and a section-level key
+type Set = { [string]: { { number } } | { string } | number }
+local function base(): Set
+	local t: Set = {}
+	t[K.Models] = {
+		row(K.Models, {
+			name = s("Deck"),
+			stream = s(ST.Persistent),
+			pivotAttr = s("Origin"),
+			px = 10,
+			py = 20,
+			pz = 3,
+			pyaw = 90,
+		}),
+		row(K.Models, { name = s("Gate"), parent = 1, stream = s(ST.Atomic) }),
+	}
+	t[K.ModelAttrs] = {
+		row(K.ModelAttrs, { model = 1, name = s("Level"), kind = A.Number, value = 2 }),
+		row(K.ModelAttrs, { model = 1, name = s("Open"), kind = A.Boolean, value = B.True }),
+		row(K.ModelAttrs, { model = 1, name = s("Kind"), kind = A.String, value = s("deck") }),
+	}
+	t[K.ModelTags] = { row(K.ModelTags, { model = 1, tag = s("SeoulDeck") }) }
+	t[K.Meta] = {
+		row(K.Meta, {
+			sourceId = s("house.deck.slab.001"),
+			group = s("deck"),
+			component = s("slab"),
+			placement = s("deck"),
+		}),
+	}
+	t[K.Parts] = {
+		part(P.Box, { cx = 10, cy = 20, cz = 3, sx = 4, sy = 2, sz = 1, yaw = 90, meta = 1, model = 1 }, STONE, "s"),
+		part(
+			P.Box,
+			{ cz = 10, sx = 4, sy = 2, sz = 1, yaw = 45, pitch = 30, roll = 20, model = 1 },
+			`K:{PROBE_TABLE}.{PROBE_ENTRY}`,
+			""
+		),
+		part(P.Wedge, { sx = 2, sy = 2, sz = 2, model = 1 }, F.Context .. "Glass", "dn"),
+		part(P.Cyl, { sx = 6, sy = 2, sz = 3, model = 1 }, `{STONE}{R.ToneSeparator}{TONE}`, R.Flag.Seat),
+		part(P.Ball, { sx = 2, sy = 1, sz = 1 }, STONE, ""),
+		part(P.Box, { sx = 4, sy = 0.2, sz = 8, model = 2 }, STONE, ""),
+		part(P.Box, { sx = 4, sy = 0.2, sz = 1, model = 1 }, STONE, ""),
+		part(P.Box, { sx = 10, sy = 10, sz = 4, model = 1 }, STONE, ""),
+		part(P.Box, { sx = 1, sy = 1, sz = 1, model = 1 }, STONE, ""),
+		part(P.Box, { cx = 5, cy = 5, sx = 2, sy = 1, sz = 1, yaw = 90, pitch = 90 }, STONE, ""),
+		part(P.Box, { sx = 4, sy = 0.2, sz = 1, model = 1 }, STONE, ""),
+	}
+	t[K.PartNames] = { row(K.PartNames, { part = 1, name = s("Slab") }) }
+	t[K.PartTags] = { row(K.PartTags, { part = 1, tag = s("SeoulSlab") }) }
+	t[K.PartAttrs] = {
+		row(K.PartAttrs, { part = 1, name = s("Load"), kind = A.Number, value = 5 }),
+		row(K.PartAttrs, { part = 1, name = s("Label"), kind = A.String, value = s("deck") }),
+		row(K.PartAttrs, { part = 1, name = s("Lit"), kind = A.Boolean, value = B.False }),
+	}
+	t[K.Lights] = {
+		row(K.Lights, {
+			part = 2,
+			class = s(R.Light.Spot),
+			face = s("Bottom"),
+			range = 12,
+			angle = 60,
+			brightness = 2,
+			colour = s(LED),
+			enabled = B.True,
+		}),
+		row(K.Lights, { part = 5, class = s(R.Light.Kit .. "Soffit"), shadows = B.True, enabled = B.False }),
+		row(
+			K.Lights,
+			{ part = 5, class = s(R.Light.Point), range = 8, brightness = 1, colour = s(LED), enabled = B.True }
+		),
+	}
+	t[K.Attachments] = {
+		row(K.Attachments, { part = 2, name = s("A0"), ox = 1, oy = 2, oz = 3 }),
+		row(K.Attachments, { part = 5, name = s("A1") }),
+	}
+	t[K.Beams] = {
+		row(K.Beams, {
+			part0 = 2,
+			att0 = 1,
+			part1 = 5,
+			att1 = 2,
+			width0 = 0.2,
+			width1 = 0.4,
+			emission = 1,
+			segments = 8,
+			faceCamera = B.True,
+			enabled = B.False,
+			colour = s(LED),
+			transparency = Kit.Detail.BEAM_T,
+		}),
+	}
+	t[K.Gates] = {
+		row(K.Gates, { model = 2, width = 4, cx = 2, openYaw = 90, carrier = 6, sound = s("Flush") }),
+	}
+	t[K.Emitters] = { row(K.Emitters, { part = 5, kind = s(R.Emitter.Haze), enabled = B.False }) }
+	t[K.Signs] = {
+		row(K.Signs, {
+			part = 7,
+			face = s("Front"),
+			text = s("EXIT"),
+			font = s("LabelFont"),
+			colour = s(CERAMIC),
+			style = s(R.Sign.Exit),
+		}),
+		row(K.Signs, {
+			part = 11,
+			face = s("Front"),
+			text = s("BAR"),
+			font = s("Gotham"),
+			colour = s(CERAMIC),
+			style = s(R.Sign.Plate),
+		}),
+	}
+	t[K.Interiors] = { row(K.Interiors, { part = 8, entry = s("LiftHall") }) }
+	t[K.TabletPlaces] = {
+		row(K.TabletPlaces, { part = 9, place = s("bar"), key = s("seoul.bar.1"), name = s("BAR"), tablet = B.True }),
+	}
+	t[K.TabletSeats] = { row(K.TabletSeats, { list = 1, seat = 4, name = s("1") }) }
+	t[K.Strings] = strings
+	t.Lowest = 0 -- a section-level key, left alone
+	return t
+end
+
+-- ---------------------------------------------------------------- building
+local section = Mock.new("Model")
+Mock.waits = 0
+local counts = SeoulRows.build(section, base(), SeoulPlan, kit)
+check(
+	counts.parts == 11 and counts.lights == 3 and counts.models == 2,
+	`counts {counts.parts}, {counts.lights}, {counts.models}`
+)
+check(Mock.waits == 1, `under Root.chunk writes it yields once, at the end ({Mock.waits} waits)`)
+
+local deck = section:FindFirstChild("Deck")
+local gate = deck ~= nil and deck:FindFirstChild("Gate") or nil
+check(deck ~= nil and deck.Parent == section, "a top model goes into the section")
+check(gate ~= nil and gate.Parent == deck, "a nested model goes into its parent model")
+local parts = {}
+for _, d in section:GetDescendants() do
+	if d:IsA("BasePart") then
+		table.insert(parts, d)
+	end
+end
+check(#parts == 11, `every part built ({#parts})`)
+-- the parts by their row: find each by an identifying property
+local slab = deck:FindFirstChild("Slab")
+check(slab ~= nil and slab.ClassName == "Part", "a part named by PartNames, a Part")
+
+local function near(a: number, b: number): boolean
+	return math.abs(a - b) < EPS
+end
+local function vnear(v, x: number, y: number, z: number): boolean
+	return near(v.X, x) and near(v.Y, y) and near(v.Z, z)
+end
+
+-- rows.md's composition as seoul_rows.py writes it: roll about X, then pitch about Z, then yaw about Y
+local function rot(v: { number }, yaw: number, pitch: number, roll: number): { number }
+	local function rx(p: { number }, d: number)
+		local c, sn = math.cos(math.rad(d)), math.sin(math.rad(d))
+		return { p[1], p[2] * c - p[3] * sn, p[2] * sn + p[3] * c }
+	end
+	local function ry(p: { number }, d: number)
+		local c, sn = math.cos(math.rad(d)), math.sin(math.rad(d))
+		return { p[1] * c + p[3] * sn, p[2], -p[1] * sn + p[3] * c }
+	end
+	local function rz(p: { number }, d: number)
+		local c, sn = math.cos(math.rad(d)), math.sin(math.rad(d))
+		return { p[1] * c - p[2] * sn, p[1] * sn + p[2] * c, p[3] }
+	end
+	return ry(rz(rx(v, roll), pitch), yaw)
+end
+local function axesMatch(cf, yaw: number, pitch: number, roll: number): boolean
+	local x, y, z =
+		rot({ 1, 0, 0 }, yaw, pitch, roll), rot({ 0, 1, 0 }, yaw, pitch, roll), rot({ 0, 0, 1 }, yaw, pitch, roll)
+	return vnear(cf.RightVector, x[1], x[2], x[3])
+		and vnear(cf.UpVector, y[1], y[2], y[3])
+		and vnear(cf.LookVector, -z[1], -z[2], -z[3])
+end
+
+-- sizes and transforms
+check(vnear(slab.Size, 4, 1, 2), "Size is (sx, sz, sy)")
+check(vnear(slab.CFrame.Position, 10, Z + 3, -20), "the centre is Kit.world(cx, cy, Root.z + cz)")
+check(vnear(slab.CFrame.RightVector, 0, 0, -1), "yaw 90 sends local +X to plan +y (world -Z)")
+local byClass: { [string]: typeof(parts) } = {}
+for _, p in parts do
+	byClass[p.ClassName] = byClass[p.ClassName] or {}
+	table.insert(byClass[p.ClassName], p)
+end
+local tilted, upright
+for _, p in parts do
+	if near(p.CFrame.Position.Y, Z + 10) then
+		tilted = p
+	elseif near(p.CFrame.Position.X, 5) and near(p.CFrame.Position.Z, -5) then
+		upright = p
+	end
+end
+check(
+	tilted ~= nil and axesMatch(tilted.CFrame, 45, 30, 20),
+	"a yawed, pitched and rolled part's axes match the composition"
+)
+check(
+	upright ~= nil and vnear(upright.CFrame.RightVector, 0, 1, 0),
+	"yaw 90 then pitch 90 stands the box up (sx vertical)"
+)
+check(upright ~= nil and axesMatch(upright.CFrame, 90, 90, 0), "the upright part's axes match the composition")
+
+-- classes and shapes
+local wedge = byClass.WedgePart and byClass.WedgePart[1]
+check(wedge ~= nil and #byClass.WedgePart == 1, "a wedge is a WedgePart")
+local seat = byClass.Seat and byClass.Seat[1]
+check(seat ~= nil and tostring(seat.Shape) == "Enum.PartType.Cylinder", "an S cyl is a Seat, Shape Cylinder")
+check(seat ~= nil and vnear(seat.Size, 6, 2, 2), "a cyl's size is (sx, d, d), d = min(sy, sz)")
+local ball
+for _, p in parts do
+	if tostring(p.Shape) == "Enum.PartType.Ball" then
+		ball = p
+	end
+end
+check(
+	ball ~= nil and vnear(ball.Size, 2, 2, 2) and ball.Parent == section,
+	"a ball is sx across, in the section (model 0)"
+)
+
+-- flags and finishes
+check(wedge ~= nil and wedge.CanCollide == false and wedge.CanTouch == false, "d: no collide, no touch")
+check(wedge ~= nil and wedge.CastShadow == false, "n: no shadow")
+check(slab.Locked == true and slab:GetAttribute(Kit.STRUCTURAL) == true, "s: structural and locked")
+local lockedOthers = 0
+for _, p in parts do
+	if p ~= slab and p.Locked == true then
+		lockedOthers += 1
+	end
+end
+check(lockedOthers == 0, "nothing but s is locked")
+check(
+	tilted ~= nil and tilted.Color == Kit.Palette.Brass[2],
+	"a K:<table>.<entry> finish resolves to Kit[table].Finish[entry]"
+)
+check(slab.Color == Kit.Palette.Stone[2] and slab.Material == Kit.Palette.Stone[1], "a P: finish is Kit.Palette's")
+local toned = Kit.tone(Kit.Palette.Stone[2], TONE)
+check(seat ~= nil and near(seat.Color.R, toned.R) and seat.Material == Kit.Palette.Stone[1], "an @step finish is toned")
+check(wedge ~= nil and wedge.Material ~= nil, "an F: finish is Context.Finish's")
+
+-- attributes and tags
+local AT = SeoulNames.Attr
+check(
+	slab:GetAttribute(AT.SourceObjectId) == "house.deck.slab.001" and slab:GetAttribute(AT.PlacementGroup) == "deck",
+	"Meta's attributes"
+)
+check(slab:HasTag("SeoulSlab"), "PartTags")
+check(
+	slab:GetAttribute("Load") == 5 and slab:GetAttribute("Label") == "deck" and slab:GetAttribute("Lit") == false,
+	"PartAttrs by kind"
+)
+check(deck:HasTag("SeoulDeck"), "ModelTags")
+check(
+	deck:GetAttribute("Level") == 2 and deck:GetAttribute("Open") == true and deck:GetAttribute("Kind") == "deck",
+	"ModelAttrs by kind"
+)
+check(tostring(deck.ModelStreamingMode) == "Enum.ModelStreamingMode.Persistent", "a persistent model's streaming")
+local pivot = deck:GetAttribute("Origin")
+check(
+	pivot ~= nil and vnear(pivot.Position, 10, Z + 3, -20) and vnear(pivot.RightVector, 0, 0, -1),
+	"the pivot attribute's CFrame"
+)
+
+-- lights, attachments, beams
+local spot = tilted ~= nil and tilted:FindFirstChild("SpotLight") or nil
+check(
+	spot ~= nil and spot.Range == 12 and spot.Angle == 60 and tostring(spot.Face) == "Enum.NormalId.Bottom",
+	"a spot light"
+)
+local soffit = ball ~= nil and ball:FindFirstChild("Soffit") or nil
+check(
+	soffit ~= nil and soffit.Enabled == false and soffit.Shadows == true,
+	"a kit: light through Kit.light, Enabled and Shadows as the row"
+)
+local point = ball ~= nil and ball:FindFirstChild("PointLight") or nil
+check(point ~= nil and point.Range == 8 and point.Color == Kit.Palette.LedWhite[2], "a point light")
+local a0 = tilted ~= nil and tilted:FindFirstChild("A0") or nil
+check(a0 ~= nil and vnear(a0.Position, 1, 3, -2), "an attachment's offset (ox, oy, oz) is Position (ox, oz, -oy)")
+local beam = tilted ~= nil and tilted:FindFirstChild("Beam") or nil
+check(beam ~= nil and beam.Attachment0 == a0 and beam.LightInfluence == 0 and beam.Segments == 8, "a beam on part0")
+check(beam ~= nil and beam.Transparency.Keypoints == Kit.Detail.BEAM_T, "a beam's transparency is the row's")
+
+-- gate, haze, signs, interior, tablet
+check(
+	wallCalls == 2 and parked ~= nil and parked.target == gate and parked.yaw == 90,
+	"a gate parks its leaf model open"
+)
+check(
+	swung ~= nil and swung.target == gate and swung.z == Z and swung.carrierParent == gate and swung.sound == "Flush",
+	"then swings it at Root.z + hz on its carrier"
+)
+local haze = ball ~= nil and ball:FindFirstChild(R.HazeEmitter) or nil
+check(
+	haze ~= nil and haze.Enabled == false and near(haze.Rate, Kit.Detail.HAZE_WASH_DENSITY * 4),
+	"a haze emitter, rate by plan area"
+)
+local exitGui, plateGui
+for _, p in parts do
+	local g = p:FindFirstChild("SurfaceGui")
+	if g ~= nil then
+		local label = g:FindFirstChild("TextLabel")
+		if label.Text == "EXIT" then
+			exitGui = g
+		elseif label.Text == "BAR" then
+			plateGui = g
+		end
+	end
+end
+check(exitGui ~= nil and exitGui.LightInfluence == 0, "an exit sign is self-lit")
+check(
+	exitGui ~= nil and exitGui:FindFirstChild("TextLabel").FontFace.Family == Kit.Display.LabelFont,
+	"a Kit.Display font family"
+)
+check(plateGui ~= nil and plateGui.LightInfluence == Kit.Detail.WORDMARK_LIGHT, "a plate sign is lit as the wordmark")
+check(plateGui ~= nil and tostring(plateGui:FindFirstChild("TextLabel").Font) == "Enum.Font.Gotham", "an Enum.Font")
+local I = Kit.Atmosphere.Interiors
+local zone
+for _, p in parts do
+	if p:GetAttribute(I.Attribute) ~= nil then
+		zone = p
+	end
+end
+check(zone ~= nil and zone:GetAttribute(I.Attribute) == "LiftHall" and zone:HasTag(I.Tag), "an interior zone")
+check(
+	zone ~= nil and zone.Transparency == Kit.Palette.Invisible.Transparency and zone.CanCollide == false,
+	"decor and invisible"
+)
+local TP = Kit.Food.Table
+local place
+for _, p in parts do
+	if p:FindFirstChild(TP.TabletPlaceName) ~= nil then
+		place = p:FindFirstChild(TP.TabletPlaceName)
+	end
+end
+check(place ~= nil and place:GetAttribute(TP.TabletPlaceAttribute) == "bar", "a tablet place")
+local list = place ~= nil and place:FindFirstChild(Kit.Grills.SeatList) or nil
+local ref = list ~= nil and list:FindFirstChild("1") or nil
+check(ref ~= nil and ref.Value == seat, "a tablet seat names its Seat")
+-- the section holds Deck and the two model-0 parts, nothing from its section-level key (Lowest)
+check(#section:GetChildren() == 3, `the section holds its model and model-0 parts only ({#section:GetChildren()})`)
+
+-- the yields under a small chunk: one per `cap` writes, counted across models and passes, then the parts under each
+-- top model as it goes into the section, then one at the end for any left
+local CAP = 5
+do
+	local t = base()
+	local writes = 0
+	for _, key in { K.Models, K.Parts, K.Lights, K.Attachments, K.Beams, K.Emitters, K.Signs, K.Interiors } do
+		writes += #(t[key] :: { { number } })
+	end
+	for _, key in { K.TabletPlaces, K.TabletSeats, K.Gates } do
+		writes += #(t[key] :: { { number } })
+	end
+	local under = 0
+	for _, r in t[K.Parts] :: { { number } } do
+		if r[C.Parts.model] ~= 0 then
+			under += 1
+		end
+	end
+	local n, want = 0, 0
+	for _ = 1, writes do
+		n += 1
+		if n >= CAP then
+			n, want = 0, want + 1
+		end
+	end
+	n += under
+	if n >= CAP then
+		n, want = 0, want + 1
+	end
+	if n > 0 then
+		want += 1
+	end
+	local small = table.clone(SeoulPlan)
+	small.Root = table.clone(SeoulPlan.Root)
+	small.Root.chunk = CAP
+	Mock.waits = 0
+	SeoulRows.build(Mock.new("Model"), t, small, kit)
+	check(Mock.waits == want, `one yield per {CAP} writes across models: {Mock.waits} waits, want {want}`)
+end
+
+-- ---------------------------------------------------------------- bad rows
+-- a base set with one cell changed (key's first row, column col), or none
+local function fails(what: string, key: string?, col: number?, value: number?)
+	local t = base()
+	if key ~= nil and col ~= nil and value ~= nil then
+		local rows = t[key] :: { { number } }
+		rows[1][col] = value
+	end
+	local target = Mock.new("Model")
+	local ok, err = pcall(SeoulRows.build, target, t, SeoulPlan, kit)
+	local named = not ok and string.find(tostring(err), "SeoulRows", 1, true) ~= nil
+	check(named and #target:GetChildren() == 0, `{what} errors naming SeoulRows, building nothing: {tostring(err)}`)
+end
+local PC = C.Parts
+fails("a Parts meta index past Meta", K.Parts, PC.meta, 5)
+fails("an unknown shape", K.Parts, PC.shape, s("hexagon"))
+fails("an unknown finish key", K.Parts, PC.finish, s(F.Palette .. "NoSuchSwatch"))
+fails("a bad tone step", K.Parts, PC.finish, s(`{STONE}{R.ToneSeparator}up`))
+fails("a Strings index past Strings", K.PartNames, C.PartNames.name, #strings + 50)
+fails("a boolean of 2", K.Emitters, C.Emitters.enabled, 2)
+fails("a face that isn't an Enum.NormalId", K.Signs, C.Signs.face, s("front"))
+fails("a beam attachment on another part", K.Beams, C.Beams.att0, 2)
+fails("a beam transparency past 1", K.Beams, C.Beams.transparency, 2)
+local walls = kit.Walls
+kit.Walls = nil
+fails("a gate with no Walls", nil, nil, nil)
+kit.Walls = walls
+
+if failures > 0 then
+	error(`{failures} checks failed`)
+end
+print("ALL PASS")
