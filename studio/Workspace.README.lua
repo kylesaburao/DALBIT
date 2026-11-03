@@ -6641,4 +6641,69 @@ Files          Generators: seoul_plan.py, seoul_rows.py, seoul_site.py (and
                SeoulParts, SeoulNames, SeoulRows, SeoulRowsRead, SeoulShow;
                suites in studio/context/tests/ (seoul_core, seoul_plan_check,
                seoul_rows_test, seoul_show).
+
+33.3 PRODUCTION (s3)
+--------------------
+The eight production compounds with their 25 m pylons, the overhead rig and
+every show fixture as data, one for one from the archive. The contract is
+docs/detail-notes/seoul/production.md.
+Files          studio/context/seoul_production.py (section, checks, client,
+               riser_boxes for s2's slab, sector_of) with
+               seoul_production_checks, _client, _rows (the write order),
+               _compounds (ladder_rows, shared with s5's riser well), _rig,
+               _fixtures and _strips (.py). Generated: SeoulPlanProduction
+               (pages SeoulPlanProduction1 and 2) and DalbitShared/
+               SeoulShowPlan. Constructor: SeoulProduction.luau. Tests in
+               studio/context/tests/: seoul_production_plan.py,
+               seoul_production_<compounds, fixtures, rig, strips>_test.py,
+               seoul_production.luau, seoul_production_real.luau; and
+               studio/club/tests/show/seoul_manifest.luau.
+Tree           Workspace.DalbitSeoul.Production, 9,986 parts:
+                 Compound01..08  Atomic: Ground (pad, plinth, riser hatch),
+                                 Fence, Cabinets, Pylon, Ladder, Gate
+                 Frame           Atomic Footings, Columns, Beams, Trusses,
+                                 Hangers, Rings, RingLines, CrossMembers,
+                                 PaSteel
+                 Rig             the Atomic show rig: group models ring,
+                                 pylon, drum and led, each holding one model
+                                 per fixture named by its BindingKey
+                                 (Head001, Wash001, LedStrip001)
+                 Sensors         a model per rig_sensor (12) and
+                                 perimeter_monitor (24), tagged SeoulNonShow
+Players        Each compound's gate is a working swing gate any player opens
+               (the house's Walls.swing, sound Flush). Each pylon's ladder is
+               climbable (a part per rung, 57 rungs, no TrussPart) to two
+               walkable landings. The riser hatch stands propped open inside
+               the fence over the well down to s5's L1 technical level.
+Fixtures       308 rows: 72 heads (24 pylon, 48 ring), 28 lasers, 24 LED
+               bars, 8 haze, 124 speaker modules, 24 drum washes, 10 platform
+               reveal ids (s2 builds them) and 18 LED strip runs. Each has a
+               stable Id, a Group (ring, pylon, drum, platform) and a Sector
+               1..6: 60-degree arcs clockwise from the grand entrance, bounded
+               by the three radial trusses and their mid-lines. Lights, beams
+               and emitters are built dark until the show runs, except the
+               LED strips (steadily lit) and the Tower white strips on the
+               megacolumns and ring undersides (always lit). Fixture models
+               carry FixtureId, FixtureFamily, FixtureGroup and FixtureSector;
+               strip parts ShowDomain and ShowSample. SeoulProduction.luau
+               marks the rig (VenueNames Tag.Rig, Attr.Venue) and each LED run
+               (Tag.Fixture, Attr.Run) through SeoulShow.
+Show data      SeoulShowPlan.Production: Fixtures, Zones (floor, sector.1..6,
+               pylon.1..8), HeadLimits, HeadRest, Spots, SoundPoints and
+               ArchDomains (the 18 LED runs). The manifest builder
+               SeoulManifest (studio/club/client) emits the 72 heads only. The
+               venue id is hanmadang; its Kit.ShowVenues entry is on
+               seoul-s3-kit until b1's venue contract is on main.
+Spots          Counters (10, in plan azimuth order: Station, Stand) and
+               Approach (from the deck's centre opening to each Stand) for
+               the DJs; Floor for the crowd (an annulus round the root, InnerR
+               40 to OuterR 221.333, less 32 exclusions: the eight fenced
+               compounds and 24 monitor masts); Entrances and Exits (s2's
+               keys); Zone (the venue's box). SoundPoints: 18, Pylon01..08
+               and Pa01..10, each hang's centre and aim. The stadium's
+               AudioPlayer (SeoulProductionSound, on seoul-s3-lua) joins when
+               b3's Kit.Sound.Placed is on main.
+Values         Plan studs from the archive through s1's ctx (answer 39's
+               transform); finishes Kit.Palette keys and
+               K:SeoulTowers.TowerWhite only.
 ]==]
