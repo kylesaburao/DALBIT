@@ -20,6 +20,7 @@ type Relationship = RoomTypes.Relationship
 type RoomContext = RoomTypes.RoomContext
 type Projector = RoomTypes.Projector
 type Onset = RoomTypes.Onset
+type FlashGate = RoomTypes.FlashGate
 
 local LOOK = RoomNames.LaserLook
 local REL = RoomNames.Relationship
@@ -225,7 +226,7 @@ local function litCount(r: LaserRig): number
 	return n
 end
 
-local function evaluate(r: LaserRig, lr: LaserRow, ctx: RoomContext, p: LaserParams, gate: ((number) -> boolean)?)
+local function evaluate(r: LaserRig, lr: LaserRow, ctx: RoomContext, p: LaserParams, gate: FlashGate?)
 	check(Lasers.evaluate(r, lr, ctx, p, gate), "evaluate failed")
 end
 

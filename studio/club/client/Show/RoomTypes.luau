@@ -26,6 +26,7 @@ export type RoomAccent = RoomNames.RoomAccent
 export type RoomFamily = RoomNames.RoomFamily
 export type SemanticKind = RoomNames.SemanticKind
 export type DomainTopology = RoomNames.DomainTopology
+export type EventSequence = RoomNames.EventSequence
 
 -- a scene's laser row: its look, how the banks relate, the look's period in beats and the share of rays lit
 export type LaserRow = { look: LaserLook, relationship: Relationship, periodBeats: number, activeShare: number }
@@ -257,10 +258,6 @@ export type PeakMark = { time: number, beat: number, energy: number, major: bool
 -- each event family's emitter ids, in the venue's left-to-right order (a family absent or empty has no renderer)
 export type EventEmitters = { [EventFamily]: { string } }
 
--- how a burst steps over its family's emitters: left to right one at a time, mirrored pairs from both ends inward, or
--- all at once (the values are RoomEvents.Sequence's)
-export type EventSequence = "left_right" | "mirrored" | "all_at_once"
-
 -- one event family's scarcity and look: cooldown seconds between two of its bursts, cap bursts per song, the
 -- sequences a burst may take (a keyed choice picks one), stagger seconds between a sequence's steps, each event's
 -- duration in seconds, the intensity floor the peak's energy scales up from (to 1), the seconds an event may still
@@ -280,8 +277,8 @@ export type EventFamilyParams = {
 -- every event-row family's params (jets, confetti and sparks each need an entry)
 export type EventParams = { [EventFamily]: EventFamilyParams }
 
--- a family's intended flash onset at a song time, before the flash guard ranks it
-export type Onset = { id: string, time: number, priority: number }
+-- a family's intended flash onset at a song time, before the flash guard ranks it (ShowTypes defines it)
+export type Onset = ShowTypes.Onset
 
 -- a flash the guard ranks across families: higher priority wins, ties by id
 export type FlashRequest = { time: number, family: RoomFamily, priority: number, id: string }
@@ -291,6 +288,10 @@ export type FlashRank = { [RoomFamily]: number }
 
 -- the flash guard's policy: maxRate flashes a second over window seconds; onsets within clusterWindow count as one
 export type FlashParams = { maxRate: number, window: number, clusterWindow: number, rank: FlashRank }
+
+-- a family's flash gate: whether the flash guard accepted the family's flash onset at a song time (FlashGuard.gate
+-- builds one; Lasers.evaluate, ArchFields.evaluate and ArchFields.strobe take one)
+export type FlashGate = (time: number) -> boolean
 
 -- a track's compiled flash plan, built only by FlashGuard.compile: acceptedIds the accepted requests' ids,
 -- familyTimes[family] that family's accepted onset times ascending (nil: the family has no accepted onset), and
@@ -325,8 +326,9 @@ export type BeatClock = {
 	beatsPerBar: number,
 }
 
--- the clock at one song time: beat number, its integer index and phase in [0, 1), bar number, beat in bar and bar
--- phase, the local beat period in seconds and the phrase start (a beat number) the time falls in
+-- the clock at one song time (Beat.sample): beat number, its integer index and phase in [0, 1), bar (how many
+-- downbeats are <= beat: the 1-based bar number, 0 before the first downbeat), beat in bar and bar phase, the local beat
+-- period in seconds, and phrase (how many phrase starts are <= beat: the 1-based phrase number, 0 before the first)
 export type BeatSample = {
 	beat: number,
 	beatIndex: number,

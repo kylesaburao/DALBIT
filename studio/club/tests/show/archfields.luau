@@ -470,19 +470,18 @@ test("reduce motion: no impact above the floor and no strobe", function()
 	end
 end)
 
-test("a rejected onset holds the impact at the floor; the gate sees the onsets' beats", function()
+test("a rejected onset holds the impact at the floor; the gate sees the onsets' times", function()
 	local p = params()
 	for _, field: ArchField in { FIELD.ConcentricImpact, FIELD.Alternate } do
 		local list: { Onset } = {}
 		ArchFields.onsets(row(field), p, CUE_START, CUE_END, beatTime, list)
-		local known: { [number]: boolean } = {}
-		for _, onset in list do
-			known[onset.time] = true
-		end
 		local r, ctx, ro = rig(), context(), row(field)
-		local function reject(time: number, beat: number): boolean
-			check(known[beatTime(beat)] == true, field .. " asked about a beat not in its onsets: " .. beat)
-			check(math.abs(time - beatTime(beat)) < EPS, field .. " gate time off its beat")
+		local function reject(time: number): boolean
+			local known = false
+			for _, onset in list do
+				known = known or math.abs(time - onset.time) < EPS
+			end
+			check(known, field .. " asked about a time not in its onsets: " .. time)
 			return false
 		end
 		for _, beat in SAMPLE_BEATS do
