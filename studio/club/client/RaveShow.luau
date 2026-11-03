@@ -10,6 +10,9 @@
 --     white (WHITE) or the venue's own colour (nil). The source fills one record, reused on every call (ShowCore copies
 --     its fields at once). A fixture whose bindingKey names no head number fails with Reason.InvalidInput, warned once.
 --   show.keys: every logged track's key (deps.tracks), sorted: the tracks to warm
+--   show.cuesOf(trackKey) -> { ClubRave.Cue }?
+--     the heads' cue list for a logged track, deps.cues of its analysis, made once per track; nil for a track
+--     deps.tracks lacks or with no deps.cues, where the heads keep the Kit cue map (brief 41 answer 9)
 --   show.warm(trackKey) -> boolean
 --     compiles the track's Show ahead of the frames (EclipseShow's prepare, in pcall); true once it is prepared or
 --     refused (the refusal cached), false when prepare raised (warned once). RaveRig runs it for every Show/TrackData
@@ -34,6 +37,7 @@ local ShowNames = require("./Show/ShowNames")
 local EclipseShow = require("./EclipseShow")
 local ClubWarn = require("./ClubWarn")
 local Aim = require("./Show/Aim")
+local ClubRave = require("./ClubRave")
 local Names = require("./EclipseShowNames")
 
 type Vec3 = ShowTypes.Vec3
@@ -75,12 +79,15 @@ export type Deps<V> = {
 	point: (x: number, y: number, z: number) -> V,
 	-- the manifest's rate caps as a share of the renderer's own (ClubRig's): Kit.ClubLife.Rave.Cones.MomentSpeed
 	capShare: number,
+	-- the heads' cue list from a logged analysis (Show/TrackCues); nil: the heads keep the Kit cue map
+	cues: ((analysis: TrackAnalysis) -> { ClubRave.Cue })?,
 	-- prints one warning line (Roblox's warn at runtime)
 	warn: (message: string) -> (),
 }
 
 export type RaveShow<V> = {
 	keys: { string },
+	cuesOf: (trackKey: string) -> { ClubRave.Cue }?,
 	warm: (trackKey: string) -> boolean,
 	fill: (
 		target: Target<V>,
@@ -212,7 +219,17 @@ function RaveShow.new<V>(deps: Deps<V>): Outcome<RaveShow<V>>
 		table.insert(keys, key)
 	end
 	table.sort(keys)
-	return { ok = true, value = { keys = keys, warm = warm, fill = fill } }
+	local cueLists: { [string]: { ClubRave.Cue } } = {}
+	local function cuesOf(trackKey: string): { ClubRave.Cue }?
+		local made = cueLists[trackKey]
+		local analysis, build = deps.tracks[trackKey], deps.cues
+		if made == nil and analysis ~= nil and build ~= nil then
+			made = build(analysis)
+			cueLists[trackKey] = made
+		end
+		return made
+	end
+	return { ok = true, value = { keys = keys, cuesOf = cuesOf, warm = warm, fill = fill } }
 end
 
 return table.freeze(RaveShow)

@@ -5,7 +5,8 @@
 -- source's (the reader's) and its white the reader's, blend 1, accel nil and speed the largest share any intent asks
 -- for times Kit.ClubLife.Rave.Cones.MomentSpeed (the manifest's caps over ClubRig's own); a head the reader doesn't know is left alone; a track not yet warmed, a refused track (no tempo) and an interim
 -- track whose length isn't known each return a reason and leave the bus untouched; a fixture key that names no head
--- fails new with one warning. Run from the repo root:
+-- fails new with one warning; a logged track's heads' cue list is its builder's, made once, and none without it. Run
+-- from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/rave_show.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
 -- Kit behind those stubs and gives back studio/build/Plan.luau. It prints one line per test and ends with the totals;
@@ -17,6 +18,8 @@ local Names = require("../../client/EclipseShowNames")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local ShowNames = require("../../client/Show/ShowNames")
 local TrackData = require("../../client/Show/TrackData")
+local ClubRave = require("../../client/ClubRave")
+local ClubCues = require("../../client/ClubCues")
 local kitSrc, stubsHostSrc = ...
 local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
 
@@ -255,6 +258,38 @@ test("new: a fixture key that names no head fails with one warning", function()
 	eq(made.reason, ShowNames.Reason.InvalidInput, "reason")
 	eq(#warnings, 1, "warnings")
 end)
+
+test(
+	"cuesOf: a logged track's cue list made once from its analysis; none without the builder or the analysis",
+	function()
+		local bus = prefilled()
+		local plain = showOf(bus)
+		eq(plain.cuesOf(keys[1]), nil, "a list with no builder")
+		local calls = 0
+		local list: { ClubRave.Cue } = { { t = 0, kind = ClubCues.KIND.drop } }
+		local made = RaveShow.new({
+			manifest = manifest,
+			kit = Kit,
+			tracks = TrackData,
+			levels = function(_n: number): (number?, boolean)
+				return nil, false
+			end,
+			point = point,
+			capShare = Kit.ClubLife.Rave.Cones.MomentSpeed,
+			cues = function(analysis: TrackAnalysis): { ClubRave.Cue }
+				calls += 1
+				eq(analysis, TrackData[keys[1]], "the analysis passed")
+				return list
+			end,
+			warn = function(_message: string) end,
+		})
+		assert(made.ok, "RaveShow.new failed")
+		eq(made.value.cuesOf(keys[1]), list, "the logged track's list")
+		eq(made.value.cuesOf(keys[1]), list, "the list again")
+		eq(calls, 1, "the builder's calls")
+		eq(made.value.cuesOf(NO_TEMPO_KEY), nil, "a list for a track with no analysis")
+	end
+)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
