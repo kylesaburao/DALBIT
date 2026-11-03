@@ -13,8 +13,10 @@ ImportError without riser_boxes), heads_openings() on a fake seoul_below.stadium
 builds section(ctx) with whichever section modules exist (the others print PENDING), runs checks(ctx, tables), prints
 the parts per model and the totals, and ends `ALL PASS` (exit 0) or lists each FAIL (exit 1). The walkability round
 the stair and lift heads (seoul_stadium_checks.walk_round) is tested on hand-made rows (a box inside the walkway, in
-the step-off lane or another opening fails; flush, overhead and the head's own parts don't count) and on the section's
-parts with the inner wall's glass laid back across a concourse well's head, the layout before answer 80, which fails.
+the step-off lane or another opening fails; flush, overhead and the head's own parts don't count, and another
+section's part on the guard band is never the head's own), on other sections' tables in ctx.tables (a section's part
+rows counted, each other section named in the note whether counted or not) and on the section's parts with the inner
+wall's glass laid back across a concourse well's head, the layout before answer 80, which fails.
 """
 from __future__ import annotations
 
@@ -272,6 +274,31 @@ def test_walk_round() -> None:
     check(not in_lane.ok and len(in_lane.lane_hits) == 1, "walk: a box in the step-off lane fails")
     hole = sc.walk_round(head, [sc.opening(geom.rect(half + NEAR + UNIT / 2, 0, UNIT, UNIT, 0.0))])
     check(not hole.ok, "walk: another opening inside the walkway fails")
+    peer = sc.walk_round(head, sc.blockers([guard], rows.corners, owner=_peer_keys()[0]))
+    check(not peer.ok and peer.nearest is not None and peer.nearest.owner == _peer_keys()[0],
+          "walk: another section's part on the head's guard band is never its own and fails")
+
+
+def _peer_keys() -> list[str]:
+    """The other sections' SeoulPlan keys, in their run order."""
+    return [key for key, stem in seoul_plan.SECTIONS if stem != seoul_stadium.OWN_STEM]
+
+
+def test_peer_blockers(ctx: Any) -> None:
+    """Another section's part rows count once its table is in ctx.tables; a section not yet run, not yet written or
+    without part rows is named in the note, never left out silently."""
+    keys = _peer_keys()
+    w = ctx.rows()
+    w.box(0.0, 0.0, UNIT / 2, UNIT, UNIT, UNIT, finish=FINISH, model=0)
+    held = ctx.tables
+    ctx.tables = {keys[0]: {}, keys[1]: w.tables(), keys[2]: {rows.KEY_STRINGS: []}}   # the last key not run
+    try:
+        found, readers, note = seoul_stadium._peer_blockers(ctx)
+    finally:
+        ctx.tables = held
+    check(len(found) == 1 and found[0].owner == keys[1] and found[0].row == 1 and keys[1] in readers,
+          "peers: %s's one part row counted as a blocker it owns" % keys[1])
+    check(all(key in note for key in keys), "peers: every other section named in the note (%s)" % note)
 
 
 def test_walk_wall(ctx: Any) -> None:
@@ -337,6 +364,7 @@ def main() -> int:
     test_risers_required(ctx)
     test_heads(ctx)
     test_step_edge(ctx)
+    test_peer_blockers(ctx)
     test_walk_wall(ctx)
     test_section(ctx)
     failed = [msg for passed, msg in results if not passed]

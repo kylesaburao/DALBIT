@@ -39,7 +39,11 @@ API (seoul_plan's section contract):
   step-off lane LANE_W deep off the floor's step-off side; the floor's top to Plan.luau's DOOR_H), and the deck's lift
   and spiral stair (grown by the stage's trim, and trim and shoe; walkway Plan.luau's CLEAR_AISLE; the spiral's lane
   off the edge the stage's step-off stands on; one head when the two touch, as s5's spiral wraps the lift). Every
-  other opening on the same floor blocks walking.
+  other opening on the same floor blocks walking, and so does every part row standing at walking height: the
+  section's own, and each other section's in seoul_plan.SECTIONS whose table ctx.tables holds when these checks run
+  (Production's compound fences, say), decoded through seoul_rows.reader; another section's part is never a head's
+  own. Each line names the other sections counted and those not (not run before these checks, not yet written, or
+  without part rows).
 
 Units: archive metres and degrees in the constants (seoul_stadium_dims for shared ones); plan studs only through
 ctx.xy, ctx.z, ctx.studs and ctx.yaw.
@@ -160,6 +164,7 @@ WELL_HEAD_NAME = "concourse well at archive %03.0f deg"
 ARRIVAL_HEAD_NAME = "arrival well"
 DECK_LIFT_NAME, DECK_SPIRAL_NAME = "deck lift", "deck spiral stair"
 DECK_JOINT_NAME = "deck lift and spiral stair (one opening)"
+OWN_STEM = os.path.splitext(os.path.basename(__file__))[0]   # this section's script stem in seoul_plan.SECTIONS
 
 
 # --- the section modules -------------------------------------------------------------------------------------------
@@ -558,10 +563,48 @@ def _deck_heads(ctx: Any, openings: Openings, tables: dict[str, Any]) -> list[Wa
             (sc.WalkHead(DECK_SPIRAL_NAME, list(deck[1:]), stair, lane=lane, **kw), [deck[0]])]
 
 
+def _peer_blockers(ctx: Any) -> tuple[list[sc.Blocker], dict[str, Any], str]:
+    """Every other section's part rows as Blockers (owner its SeoulPlan key), from the tables ctx holds when these
+    checks run; a reader per section counted; and a note naming each other section, counted or not and why."""
+    import seoul_plan  # the sections' keys and order; loaded here so the section's import stays light
+
+    found: list[sc.Blocker] = []
+    readers: dict[str, Any] = {}
+    notes: list[str] = []
+    for key, stem in seoul_plan.SECTIONS:
+        if stem == OWN_STEM:
+            continue
+        table = ctx.tables.get(key)
+        if table is None:
+            notes.append("%s not run before these checks, not counted" % key)
+        elif rows.KEY_PARTS not in table:
+            notes.append("%s %s, nothing counted" % (key, "not yet written" if len(table) == 0 else "has no part rows"))
+        else:
+            read = rows.reader(table)
+            readers[key] = read
+            found += sc.blockers(read.decoded()[rows.KEY_PARTS], rows.corners, owner=key)
+            notes.append("%s's %d parts counted" % (key, read.count()))
+    return found, readers, "; ".join(notes)
+
+
+def _blocker_name(readers: dict[str, Any], b: Optional[sc.Blocker]) -> str:
+    """A blocker for a walk line: an opening, the section's own row described, or another section's likewise."""
+    if b is None or b.row == 0:
+        return "an opening"
+    described = _describe(readers[b.owner], b.row)
+    return described if b.owner == sc.OWN_SECTION else "%s %s" % (b.owner, described)
+
+
+def _blocker_row(b: sc.Blocker) -> str:
+    return "row %d" % b.row if b.owner == sc.OWN_SECTION else "%s row %d" % (b.owner, b.row)
+
+
 def _check_walk(ctx: Any, tables: dict[str, Any], read: Any, d: Decoded) -> list[Check]:
     """The walkability round every stair and lift head (seoul_stadium_checks.walk_round), a line per head."""
     openings = peer_openings(ctx, log=lambda _line: None)
-    parts = sc.blockers(d[rows.KEY_PARTS], rows.corners)
+    peers, readers, note = _peer_blockers(ctx)
+    readers[sc.OWN_SECTION] = read
+    parts = sc.blockers(d[rows.KEY_PARTS], rows.corners) + peers
     out: list[Check] = []
     deck = _deck_heads(ctx, openings, tables)
     if len(deck) == 0:
@@ -569,13 +612,12 @@ def _check_walk(ctx: Any, tables: dict[str, Any], read: Any, d: Decoded) -> list
                     "written), skipped" % PENDING))
     for head, holes in _floor_heads(ctx, openings) + deck:
         r = sc.walk_round(head, parts + [sc.opening(p) for p in holes])
-        nearest = "an opening" if r.nearest == 0 else _describe(read, r.nearest)
+        lane = ("none" if head.lane is None else "clear" if len(r.lane_hits) == 0
+                else "blocked by %s" % ", ".join(_blocker_row(b) for b in r.lane_hits[:MAX_LISTED]))
         out.append((r.ok, "walkable round the %s: clearance %.2f studs (at least %g; nearest %s), step-off lane %s, "
-                    "ring of %d samples %s" % (
-                        head.name, r.clearance, head.walk, nearest,
-                        "none" if head.lane is None else "clear" if len(r.lane_hits) == 0
-                        else "blocked by rows %s" % r.lane_hits[:MAX_LISTED],
-                        r.samples, "clear" if r.ring_hits == 0 else "%d on a blocker" % r.ring_hits)))
+                    "ring of %d samples %s; other sections: %s" % (
+                        head.name, r.clearance, head.walk, _blocker_name(readers, r.nearest), lane, r.samples,
+                        "clear" if r.ring_hits == 0 else "%d on a blocker" % r.ring_hits, note)))
     return out
 
 
