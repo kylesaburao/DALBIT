@@ -59,6 +59,8 @@ never run code from inside it.
    overloading studio and causing dropped data transmission. Ensure retry and no overload testing is used."
    Background: the first run sampled all ten tracks at once, and about 40 posts failed. The logger now samples one
    track at a time, keeps its retries, and re-logs any track with gaps on its own.
+   Amended by the user the same day: "Parallelize on batch size 3". Tracks are logged in groups of three. The next
+   group starts only after every batch from the current group is acknowledged.
 
 ## Decided by the director (binding)
 
