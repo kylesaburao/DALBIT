@@ -240,6 +240,9 @@ export type BaselineSource = (fixtureId: string, songTime: number, beat: number)
 -- share.
 -- speedScale (nil means 1) in (0, 1] scales the speed share, a share of the fixture's Limits, when the venue's everyday
 -- scan caps sit below those limits (ECLIPSE: today's head caps over its moment caps).
+-- reach (nil means no bound), a positive length in manifest units, is the farthest beam length the venue's renderer
+-- draws: a target farther than reach from the fixture comes in along the floor, toward the fixture's floor point in the
+-- target's plan direction, until it is reach away (BaselineScan's header gives the rule).
 export type BaselineScan = {
 	zoneId: string,
 	period: number,
@@ -253,6 +256,7 @@ export type BaselineScan = {
 	alternateBlend: number,
 	limitSpread: boolean?,
 	speedScale: number?,
+	reach: number?,
 }
 
 -- a one-shot event at a song time: it fires on a forward crossing (previous, current] no later than maxLate seconds
