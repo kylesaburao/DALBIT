@@ -35,8 +35,10 @@ Tone         Quiet future. Technology is invisible; the future shows through
              no sci-fi surfaces. One exception (phase 5g, the user): the
              Sky Garden's lit ceiling art, a mosaic in many colours, matte
              by day and Neon at night only (section 27), for that ceiling
-             only.
-Identity     Korean identity is subtle and abstracted: proportion, materials,
+             only. One exception (brief 42 answer 54, the user): the Seoul
+             towers' megaframe edges, Neon in Tower white and always on
+             (sections 7 and 9), for those edges only.
+Identity    Korean identity is subtle and abstracted: proportion, materials,
              rhythm. No literal motifs.
 Brand        MOONLIGHT (달빛, "moonlight"): one house, three venues, one evening
              (docs/BRAND.md in the repo). HWA (화, fire): the Korean BBQ,
@@ -1093,6 +1095,11 @@ user's approval; built-in Material, Color3 RGB):
                                                 vases and small ceramics
   Seal red           SmoothPlastic  178, 40, 30  the calligraphy scrolls'
                                                 seals (낙관) only
+  Tower white        Neon           236,244,255  the Seoul towers' megaframe
+                                                edges only, always on; outside
+                                                the frozen Kit.Palette, in
+                                                Kit.SeoulTowers.Finish (the
+                                                user, brief 42 answer 54)
 Kit.Finish names the entry each piece uses: grill rims Brass; lift lobby
 LiftHallStone (BlackStone) wainscot under LiftHallWalnut slats on the walls and
 the ceiling, graphite lift doors, a LiftHallFloor floor (the Stone colour in
@@ -1310,7 +1317,9 @@ Neon              The only self-lit material. Use it only recessed and at low
                   Neon at night only (section 27), and the moons
                   (Build/Moon, section 5: the hall's, G's and the lift
                   halls'), Neon at a calibrated scale of their tones
-                  (Kit.Moon), a steady soft glow. The stair's
+                  (Kit.Moon), a steady soft glow, and the Seoul towers'
+                  megaframe edges in Tower white, always on (section 7). The
+                  stair's
                   Glow nosings, under each tread's nosing, are lit parts
                   without lights.
 Fixtures          Every light is built by Kit.light from its fixture type's
@@ -3008,8 +3017,10 @@ like ECLIPSE LIFE's, not building geometry.
         posts and lift doors from Plan.
   Sit on any seat (phase 5q)   SeatPrompts puts a "Sit" ProximityPrompt
         (SitPrompt, the house look of section 29, a press) in every Seat of the
-        Building, the ground district and the Sky Garden (Kit.Seats.Roots;
-        650, 78 and 16 seats by the last counts), at runtime only, so the
+        Building, the ground district, the Sky Garden and the Seoul
+        development (Kit.Seats.Roots; 650, 78 and 16 seats by the last
+        counts for the first three; a root not built in a place is skipped
+        until it appears), at runtime only, so the
         snapshots are unchanged. A prompt shows only while its seat is free:
         no Occupant, not Disabled, not reserved in Claims (an NPC party's
         table, a dancer's seat; a player hold, a table the host desk holds

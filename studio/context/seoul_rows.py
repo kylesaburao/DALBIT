@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Seoul part rows, the Python side: the writer every Seoul section generator (seoul_<area>.py) uses to emit its
 geometry as the shared row tables (docs/detail-notes/seoul/rows.md, the schema), and the transform that tells a
-section exactly where the Luau builder (SeoulParts.rows) puts each part. Pure Python 3, stdlib only.
+section exactly where the Luau builder (SeoulRows.build) puts each part. Pure Python 3, stdlib only.
 
 What it owns
-- The key names (KEY_*), their column order (COLUMNS), the shape names (SHAPE_*), the part flag letters (FLAG_*),
-  the stream modes (STREAM_*), the finish prefixes (FINISH_*) and the light, sign and emitter kinds: one definition
-  each, imported by the core and the sections.
+- The key names (KEY_*), the encoded column order (COLUMNS) and the decoded one (FIELDS), the shape names (SHAPE_*),
+  the part flag letters (FLAG_*), the stream modes (STREAM_*), the finish prefixes (FINISH_*), the light, sign and
+  emitter kinds, the attribute kinds (ATTR_KIND_*) and the show's attribute names and venue id (ATTR_SHOW_DOMAIN,
+  ATTR_SHOW_SAMPLE, ATTR_VENUE, VENUE_ID, mirrors of their Luau sources): one definition each, imported by the core and
+  the sections.
 - `is_finish(key)`: whether a string is a finish key (FINISH_*).
 - `RowWriter` (alias `Rows`), the writer. The plan core hands one out as `ctx.rows()`; it needs no ctx. Every index
   it returns is 1-based into its own key's list; 0 means none (a part's model or a model's parent 0 is the section's
@@ -14,26 +16,54 @@ What it owns
   already written and raises ValueError otherwise.
 - `corners(row)` and `bounds(rows)`: plan-space geometry by the builder's own composition (a cyl or ball by the
   corners of its bounding box).
+- `reader(tables)` -> `RowReader`: the decoder of tables()' output, for a section's checks, which receive only the
+  encoded tables.
+
+The encoding (tables()' output, rows.md "Encoding"): every row of every key is a flat list of numbers, so the generated
+SeoulPlan's literals type as { { number } } under luau-lsp. Each string cell is a 1-based index into the table set's
+one `Strings` list (de-duplicated, in first-use order; 0 is the empty string: an optional face, colour, flags or
+pivotAttr left out); each boolean is 0 or 1 (BOOL_FALSE, BOOL_TRUE). A Models row is {name, parent, stream, pivotAttr,
+then the pivot's x, y, z, yaw, pitch, roll} (zeros with pivotAttr 0); its attrs go to `ModelAttrs` {model, name, kind,
+value} and its tags to `ModelTags` {model, tag}; `PartAttrs` is {part, name, kind, value} likewise, kind
+ATTR_KIND_NUMBER (value the number), ATTR_KIND_STRING (value a Strings index) or ATTR_KIND_BOOLEAN (value 0 or 1).
+STRING_COLUMNS and BOOL_COLUMNS name the string and boolean columns of each key; OPTIONAL_STRING_COLUMNS those string
+columns that may be NO_STRING.
 
 API (RowWriter)
     model(name, parent=0, stream=STREAM_ATOMIC, attrs=None, tags=None, pivot_attr="", pivot=None) -> Models index
     meta(source_id, group, component, placement) -> Meta index (the same tuple returns the same index)
     box / wedge / cyl / ball(cx, cy, cz, sx, sy, sz, yaw=0.0, pitch=0.0, roll=0.0, *, finish, meta=0, flags="", model)
         -> Parts index; sizes positive and finite, finish "P:<Kit.Palette entry>", "F:<Context.Finish entry>" or
-        "K:<Kit table>.<entry>" (Kit[table].Finish[entry]), flags letters from FLAGS (no repeats)
+        "K:<Kit table>.<entry>" (Kit[table].Finish[entry]), any of them optionally "@<signed integer>" (the colour
+        toned by Kit.tone that many steps), flags letters from FLAGS (no repeats)
+    member(ax, ay, az, bx, by, bz, w, h, *, shape=SHAPE_BOX, finish, meta=0, flags="", model) -> Parts index: a part
+        from plan point a to b, |b - a| long on local +X, w across (sy), h up (sz), yaw and pitch from a -> b, roll 0
+        (a plumb member yaw 0, pitch +-90); a zero length raises ValueError
     name(part, name); tag(part, tag); attr(part, name, value) -> their row index
     light(part, cls, face, rng, angle, brightness, colour, shadows=False, enabled=True)
         (a "kit:<Kit.Light kind>" class may give colour "")
     attach(part, name, ox, oy, oz) -> Attachments index (Beams name it)
-    beam(part0, att0, part1, att1, width0, width1, emission, segments, face_camera, enabled, colour)
+    beam(part0, att0, part1, att1, width0, width1, emission, segments, face_camera, enabled, colour, transparency)
+        (transparency 0..1, required: Python can't read Kit, so a section passes Kit.Detail's BEAM_T as Club's head
+        beams use it, or its own beam's value)
     gate(model, hx, hy, hz, width, cx, cy, open_yaw, carrier, sound)
     emitter(part, kind=EMITTER_HAZE, enabled=True)
     sign(part, face, text, font, colour, style=SIGN_PLATE) (no middle dot in text)
     interior(part, entry); tablet_place(part, place, key, name, tablet=True) -> TabletPlaces index;
     tablet_seat(list_, seat, name) (seat a Parts index flagged FLAG_SEAT)
-    count() -> parts written; part(index) -> its Parts row; corners(index); bounds()
-    tables() -> {key: [row, ...]} with only the non-empty keys, each row a flat list in COLUMNS[key] order (a Models
-        row's attrs a dict, tags a list, pivot a 6-list or [])
+    count() -> parts written; parts_in(model) -> parts written into that Models index itself (its chunk);
+    part(index) -> its Parts row (decoded: shape, finish and flags as strings); corners(index); bounds()
+    decoded() -> {key: [row, ...]} every key's rows as written, in FIELDS[key] order (a Models row's attrs a dict,
+        tags a list, pivot a 6-list or [])
+    tables() -> the encoded table set: {key: [row, ...]} with only the non-empty keys, each row a flat list of numbers
+        in COLUMNS[key] order, and Strings (when any string is used)
+
+API (RowReader, from reader(tables))
+    count(); part(index); corners(index); bounds(); decoded(): as RowWriter's, decoded from the tables
+    meta(index) -> {source_id, group, component, placement}
+    model(index) -> {name, parent, stream, attrs, tags, pivot_attr, pivot} (attrs and tags reassembled)
+    It raises ValueError on a cell that isn't a number, a string index that names no string, a boolean that isn't 0 or
+    1, an attribute kind that isn't ATTR_KIND_*, or a ModelAttrs or ModelTags row whose model names no Models row.
 
 The exact transform (rows.md "The exact transform"; Luau and Python alike)
     Size = Vector3.new(sx, sz, sy); CFrame = CFrame.new(Kit.world(cx, cy, Root.z + cz)) * Kit.yaw(yaw)
@@ -61,6 +91,7 @@ Example (a section)
 The suite: python3 studio/context/tests/seoul_rows_test.py
 """
 import math
+import re
 
 # The table keys, as the Luau builder reads them.
 KEY_MODELS = "Models"
@@ -78,9 +109,12 @@ KEY_SIGNS = "Signs"
 KEY_INTERIORS = "Interiors"
 KEY_TABLET_PLACES = "TabletPlaces"
 KEY_TABLET_SEATS = "TabletSeats"
+KEY_MODEL_ATTRS = "ModelAttrs"  # encoded only: a Models row's attrs
+KEY_MODEL_TAGS = "ModelTags"  # encoded only: a Models row's tags
+KEY_STRINGS = "Strings"  # encoded only: the table set's strings
 
-# Each key's columns, in the order a row lists them (the schema's field lists).
-COLUMNS = {
+# Each key's fields as the writer holds them (decoded), in the order a row lists them (the schema's field lists).
+FIELDS = {
     KEY_MODELS: ("name", "parent", "stream", "attrs", "tags", "pivotAttr", "pivot"),
     KEY_PARTS: ("shape", "cx", "cy", "cz", "sx", "sy", "sz", "yaw", "pitch", "roll", "finish", "meta", "flags",
                 "model"),
@@ -91,7 +125,7 @@ COLUMNS = {
     KEY_LIGHTS: ("part", "class", "face", "range", "angle", "brightness", "colour", "shadows", "enabled"),
     KEY_ATTACHMENTS: ("part", "name", "ox", "oy", "oz"),
     KEY_BEAMS: ("part0", "att0", "part1", "att1", "width0", "width1", "emission", "segments", "faceCamera",
-                "enabled", "colour"),
+                "enabled", "colour", "transparency"),
     KEY_GATES: ("model", "hx", "hy", "hz", "width", "cx", "cy", "openYaw", "carrier", "sound"),
     KEY_EMITTERS: ("part", "kind", "enabled"),
     KEY_SIGNS: ("part", "face", "text", "font", "colour", "style"),
@@ -99,7 +133,63 @@ COLUMNS = {
     KEY_TABLET_PLACES: ("part", "place", "key", "name", "tablet"),
     KEY_TABLET_SEATS: ("list", "seat", "name"),
 }
-KEYS = tuple(COLUMNS)
+KEYS = tuple(FIELDS)
+
+# Each key's columns in tables()' output (encoded): every cell a number.
+COLUMNS = dict(FIELDS)
+COLUMNS[KEY_MODELS] = ("name", "parent", "stream", "pivotAttr", "px", "py", "pz", "pyaw", "ppitch", "proll")
+COLUMNS[KEY_MODEL_ATTRS] = ("model", "name", "kind", "value")
+COLUMNS[KEY_MODEL_TAGS] = ("model", "tag")
+COLUMNS[KEY_PART_ATTRS] = ("part", "name", "kind", "value")
+# The encoded keys in the order tables() writes them (Strings apart).
+ENCODED_KEYS = (KEY_MODELS, KEY_MODEL_ATTRS, KEY_MODEL_TAGS) + KEYS[1:]
+# The columns holding a Strings index, and those holding a 0/1 boolean, per encoded key (an attribute's value is either
+# by its kind).
+STRING_COLUMNS = {
+    KEY_MODELS: ("name", "stream", "pivotAttr"),
+    KEY_MODEL_ATTRS: ("name",),
+    KEY_MODEL_TAGS: ("tag",),
+    KEY_PARTS: ("shape", "finish", "flags"),
+    KEY_META: ("sourceId", "group", "component", "placement"),
+    KEY_PART_NAMES: ("name",),
+    KEY_PART_TAGS: ("tag",),
+    KEY_PART_ATTRS: ("name",),
+    KEY_LIGHTS: ("class", "face", "colour"),
+    KEY_ATTACHMENTS: ("name",),
+    KEY_BEAMS: ("colour",),
+    KEY_GATES: ("sound",),
+    KEY_EMITTERS: ("kind",),
+    KEY_SIGNS: ("face", "text", "font", "colour", "style"),
+    KEY_INTERIORS: ("entry",),
+    KEY_TABLET_PLACES: ("place", "key", "name"),
+    KEY_TABLET_SEATS: ("name",),
+}
+# The string columns that may be empty (NO_STRING): a model without a pivot, a part without flags, a light without a
+# face, a kit light's colour; every other string column must name a string.
+OPTIONAL_STRING_COLUMNS = {
+    KEY_MODELS: ("pivotAttr",),
+    KEY_PARTS: ("flags",),
+    KEY_LIGHTS: ("face", "colour"),
+}
+BOOL_COLUMNS = {
+    KEY_LIGHTS: ("shadows", "enabled"),
+    KEY_BEAMS: ("faceCamera", "enabled"),
+    KEY_EMITTERS: ("enabled",),
+    KEY_TABLET_PLACES: ("tablet",),
+}
+NO_STRING = 0  # the Strings index of the empty string
+BOOL_FALSE = 0
+BOOL_TRUE = 1
+ATTR_KIND_NUMBER = 1  # an attribute's kind: its value the number
+ATTR_KIND_STRING = 2  # its value a Strings index
+ATTR_KIND_BOOLEAN = 3  # its value 0 or 1
+ATTR_KINDS = (ATTR_KIND_NUMBER, ATTR_KIND_STRING, ATTR_KIND_BOOLEAN)
+
+# The show's names a section's PartAttrs and rows use (answer 63). Python can't import Luau, so each mirrors its source:
+ATTR_SHOW_DOMAIN = "ShowDomain"  # mirrors SeoulNames.Attr.ShowDomain (a lit strip's show domain)
+ATTR_SHOW_SAMPLE = "ShowSample"  # mirrors SeoulNames.Attr.ShowSample (a lit strip's sample)
+ATTR_VENUE = "ShowVenue"  # mirrors VenueNames.Attr.Venue (b1's venues.md v1.3)
+VENUE_ID = "hanmadang"  # mirrors the stadium's Kit.ShowVenues id (s3's entry)
 
 SHAPE_BOX = "box"
 SHAPE_WEDGE = "wedge"
@@ -123,6 +213,10 @@ FINISH_CONTEXT = "F:"  # + a Context.Finish entry
 FINISH_KIT = "K:"  # + "<Kit table>.<entry>", resolved as Kit[table].Finish[entry]
 FINISH_KIT_SEP = "."
 FINISH_PREFIXES = (FINISH_PALETTE, FINISH_CONTEXT, FINISH_KIT)
+# a finish key may end in TONE_SEP and a signed integer step ("P:Concrete@5", "P:Concrete@-5"): the builder tones the
+# swatch's colour by Kit.tone(colour, step), the house's board-forming helper (Kit.bands' steps); the material stays
+FINISH_TONE_SEP = "@"
+_TONE_STEP = re.compile(r"-?[0-9]+")
 
 LIGHT_SPOT = "spot"
 LIGHT_SURFACE = "surface"
@@ -141,8 +235,9 @@ MIDDLE_DOT = "\u00b7"  # never in game text (docs/ops/rules.md)
 
 PIVOT_LEN = 6  # {x, y, z, yaw, pitch, roll}
 
-# Parts row positions, from COLUMNS (one definition).
-_P = {c: i for i, c in enumerate(COLUMNS[KEY_PARTS])}
+# Parts row positions, from FIELDS (one definition; the encoded Parts columns are in the same order).
+_P = {c: i for i, c in enumerate(FIELDS[KEY_PARTS])}
+assert COLUMNS[KEY_PARTS] == FIELDS[KEY_PARTS]
 
 
 def _fail(what, why):
@@ -165,8 +260,12 @@ def _flag(what, field, v):
 
 
 def is_finish(v):
-    """True when v is a finish key: P:<Kit.Palette entry>, F:<Context.Finish entry> or K:<Kit table>.<entry>."""
+    """True when v is a finish key: P:<Kit.Palette entry>, F:<Context.Finish entry> or K:<Kit table>.<entry>, each
+    optionally followed by FINISH_TONE_SEP and a signed integer tone step."""
     if not isinstance(v, str):
+        return False
+    v, sep, step = v.partition(FINISH_TONE_SEP)
+    if sep == FINISH_TONE_SEP and _TONE_STEP.fullmatch(step) is None:
         return False
     for p in FINISH_PREFIXES:
         if v.startswith(p):
@@ -249,7 +348,7 @@ class RowWriter:
 
     # Indices
     def _add(self, key, row):
-        assert len(row) == len(COLUMNS[key]), key
+        assert len(row) == len(FIELDS[key]), key
         self._t[key].append(row)
         return len(self._t[key])
 
@@ -324,6 +423,25 @@ class RowWriter:
     def ball(self, cx, cy, cz, sx, sy, sz, yaw=0.0, pitch=0.0, roll=0.0, *, finish, meta=0, flags="", model):
         return self._part(SHAPE_BALL, cx, cy, cz, sx, sy, sz, yaw, pitch, roll, finish, meta, flags, model)
 
+    def member(self, ax, ay, az, bx, by, bz, w, h, *, shape=SHAPE_BOX, finish, meta=0, flags="", model):
+        """A part from plan point a to plan point b: length |b - a| along local +X (sx), w across (sy), h up (sz),
+        centred on the midpoint, roll 0. Yaw and pitch come from a -> b by the exact transform: yaw the plan angle
+        of b - a, pitch its rise (positive lifts the +X end, b's); a plumb member takes yaw 0 and pitch +-90."""
+        what = "member"
+        for field, v in (("ax", ax), ("ay", ay), ("az", az), ("bx", bx), ("by", by), ("bz", bz)):
+            _number(what, field, v)
+        if shape not in SHAPES:
+            _fail(what, "shape must be one of %s, got %r" % (SHAPES, shape))
+        dx, dy, dz = bx - ax, by - ay, bz - az
+        run = math.hypot(dx, dy)
+        length = math.hypot(run, dz)
+        if length <= 0:
+            _fail(what, "a and b are the same point %r" % ((ax, ay, az),))
+        yaw = math.degrees(math.atan2(dy, dx)) if run > 0 else 0.0
+        pitch = math.degrees(math.atan2(dz, run))
+        return self._part(shape, (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, length, w, h, yaw, pitch, 0.0, finish,
+                          meta, flags, model)
+
     # Per-part rows
     def name(self, part, name):
         self._ref("name", KEY_PARTS, part)
@@ -366,7 +484,8 @@ class RowWriter:
             _number(what, field, v)
         return self._add(KEY_ATTACHMENTS, [part, name, ox, oy, oz])
 
-    def beam(self, part0, att0, part1, att1, width0, width1, emission, segments, face_camera, enabled, colour):
+    def beam(self, part0, att0, part1, att1, width0, width1, emission, segments, face_camera, enabled, colour,
+             transparency):
         what = "beam"
         atts = self._t[KEY_ATTACHMENTS]
         for pf, part, af, att in (("part0", part0, "att0", att0), ("part1", part1, "att1", att1)):
@@ -381,8 +500,11 @@ class RowWriter:
         _flag(what, "face_camera", face_camera)
         _flag(what, "enabled", enabled)
         _finish(what, "colour", colour)
+        _number(what, "transparency", transparency)
+        if not 0 <= transparency <= 1:
+            _fail(what, "transparency must be from 0 to 1, got %r" % (transparency,))
         return self._add(KEY_BEAMS, [part0, att0, part1, att1, width0, width1, emission, segments, face_camera,
-                                     enabled, colour])
+                                     enabled, colour, transparency])
 
     def gate(self, model, hx, hy, hz, width, cx, cy, open_yaw, carrier, sound):
         what = "gate"
@@ -448,19 +570,24 @@ class RowWriter:
         self._ref("part", KEY_PARTS, index)
         return list(self._t[KEY_PARTS][index - 1])
 
+    def parts_in(self, model):
+        """The parts written into Models index model itself (0 the section's model), not its sub-models': the size of
+        the chunk the builder yields after."""
+        self._ref("parts_in", KEY_MODELS, model, allow_none=True)
+        col = _P["model"]
+        return sum(1 for row in self._t[KEY_PARTS] if row[col] == model)
+
     def corners(self, index):
         return corners(self.part(index))
 
     def bounds(self):
         return bounds(self._t[KEY_PARTS])
 
+    def decoded(self):
+        return {k: [_copy_row(r) for r in self._t[k]] for k in KEYS}
+
     def tables(self):
-        out = {}
-        for k in KEYS:
-            rows = self._t[k]
-            if len(rows) > 0:
-                out[k] = [_copy_row(r) for r in rows]
-        return out
+        return _encode(self._t)
 
 
 Rows = RowWriter
@@ -468,3 +595,182 @@ Rows = RowWriter
 
 def _copy_row(row):
     return [dict(v) if isinstance(v, dict) else list(v) if isinstance(v, list) else v for v in row]
+
+
+# ---------------------------------------------------------------------------------------------------- the encoding
+class _Strings:
+    """The table set's Strings list: each string once, 1-based, in first-use order; "" is NO_STRING."""
+
+    def __init__(self):
+        self.list = []
+        self._index = {}
+
+    def put(self, s):
+        if s == "":
+            return NO_STRING
+        found = self._index.get(s)
+        if found is None:
+            self.list.append(s)
+            found = len(self.list)
+            self._index[s] = found
+        return found
+
+
+def _attr_cells(strings, value):
+    """(kind, value) of an attribute value as two numbers."""
+    if isinstance(value, bool):
+        return ATTR_KIND_BOOLEAN, BOOL_TRUE if value else BOOL_FALSE
+    if isinstance(value, str):
+        return ATTR_KIND_STRING, strings.put(value)
+    return ATTR_KIND_NUMBER, value
+
+
+def _encode_row(strings, key, row):
+    cols = COLUMNS[key]
+    texts, flags = STRING_COLUMNS.get(key, ()), BOOL_COLUMNS.get(key, ())
+    out = []
+    for c, v in zip(cols, row):
+        if c in texts:
+            out.append(strings.put(v))
+        elif c in flags:
+            out.append(BOOL_TRUE if v else BOOL_FALSE)
+        else:
+            out.append(v)
+    return out
+
+
+def _encode(t):
+    """The decoded rows t ({key: rows in FIELDS order}) as the encoded table set (the module's "The encoding")."""
+    strings = _Strings()
+    out = {k: [] for k in ENCODED_KEYS}
+    for i, (name, parent, stream, attrs, tags, pivot_attr, pivot) in enumerate(t[KEY_MODELS], 1):
+        place = list(pivot) if pivot else [0] * PIVOT_LEN
+        out[KEY_MODELS].append([strings.put(name), parent, strings.put(stream), strings.put(pivot_attr)] + place)
+        for k, v in attrs.items():
+            out[KEY_MODEL_ATTRS].append([i, strings.put(k)] + list(_attr_cells(strings, v)))
+        for tag in tags:
+            out[KEY_MODEL_TAGS].append([i, strings.put(tag)])
+    for key in KEYS[1:]:
+        for row in t[key]:
+            if key == KEY_PART_ATTRS:
+                part, name, value = row
+                out[key].append([part, strings.put(name)] + list(_attr_cells(strings, value)))
+            else:
+                out[key].append(_encode_row(strings, key, row))
+    result = {k: rows for k, rows in out.items() if len(rows) > 0}
+    if len(strings.list) > 0:
+        result[KEY_STRINGS] = list(strings.list)
+    return result
+
+
+def _bad(why):
+    _fail("reader", why)
+
+
+class RowReader:
+    """The decoder of an encoded table set (the module's docstring, "API (RowReader)")."""
+
+    def __init__(self, tables):
+        self._strings = list(tables.get(KEY_STRINGS, []))
+        for s in self._strings:
+            if not isinstance(s, str) or s == "":
+                _bad("Strings holds %r, not a non-empty string" % (s,))
+        self._t = {k: [] for k in KEYS}
+        for i, row in enumerate(tables.get(KEY_MODELS, []), 1):
+            self._t[KEY_MODELS].append(self._model_row(row))
+        for kind_key, slot in ((KEY_MODEL_ATTRS, 3), (KEY_MODEL_TAGS, 4)):
+            for row in tables.get(kind_key, []):
+                cells = self._numbers(kind_key, row)
+                m = cells[0]
+                if not isinstance(m, int) or not 1 <= m <= len(self._t[KEY_MODELS]):
+                    _bad("%s row %r names no Models row" % (kind_key, row))
+                target = self._t[KEY_MODELS][m - 1][slot]
+                if kind_key == KEY_MODEL_ATTRS:
+                    target[self._string(cells[1], False)] = self._attr(cells[2], cells[3])
+                else:
+                    target.append(self._string(cells[1], False))
+        for key in KEYS[1:]:
+            for row in tables.get(key, []):
+                self._t[key].append(self._row(key, row))
+
+    def _numbers(self, key, row):
+        if not isinstance(row, list) or len(row) != len(COLUMNS[key]):
+            _bad("a %s row must be %d numbers, got %r" % (key, len(COLUMNS[key]), row))
+        for v in row:
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                _bad("a %s row holds %r, not a number" % (key, v))
+        return row
+
+    def _string(self, i, optional):
+        if i == NO_STRING and optional:
+            return ""
+        if not isinstance(i, int) or not 1 <= i <= len(self._strings):
+            _bad("%r isn't a Strings index (1..%d)" % (i, len(self._strings)))
+        return self._strings[i - 1]
+
+    def _bool(self, v):
+        if v not in (BOOL_FALSE, BOOL_TRUE):
+            _bad("a boolean must be %d or %d, got %r" % (BOOL_FALSE, BOOL_TRUE, v))
+        return v == BOOL_TRUE
+
+    def _attr(self, kind, value):
+        if kind == ATTR_KIND_NUMBER:
+            return value
+        if kind == ATTR_KIND_STRING:
+            return self._string(value, True)
+        if kind == ATTR_KIND_BOOLEAN:
+            return self._bool(value)
+        _bad("an attribute kind must be one of %s, got %r" % (ATTR_KINDS, kind))
+
+    def _model_row(self, row):
+        name, parent, stream, pivot_attr, *pivot = self._numbers(KEY_MODELS, row)
+        pa = self._string(pivot_attr, True)
+        return [self._string(name, False), parent, self._string(stream, False), {}, [], pa,
+                list(pivot) if pa != "" else []]
+
+    def _row(self, key, row):
+        cells = self._numbers(key, row)
+        if key == KEY_PART_ATTRS:
+            return [cells[0], self._string(cells[1], False), self._attr(cells[2], cells[3])]
+        texts, flags = STRING_COLUMNS.get(key, ()), BOOL_COLUMNS.get(key, ())
+        optional = OPTIONAL_STRING_COLUMNS.get(key, ())
+        out = []
+        for c, v in zip(COLUMNS[key], cells):
+            out.append(self._string(v, c in optional) if c in texts else self._bool(v) if c in flags else v)
+        return out
+
+    def _ref(self, key, index):
+        if isinstance(index, bool) or not isinstance(index, int) or not 1 <= index <= len(self._t[key]):
+            _fail("reader", "%r isn't a %s index (1..%d)" % (index, key, len(self._t[key])))
+
+    def count(self):
+        return len(self._t[KEY_PARTS])
+
+    def part(self, index):
+        self._ref(KEY_PARTS, index)
+        return list(self._t[KEY_PARTS][index - 1])
+
+    def corners(self, index):
+        return corners(self.part(index))
+
+    def bounds(self):
+        return bounds(self._t[KEY_PARTS])
+
+    def meta(self, index):
+        self._ref(KEY_META, index)
+        source_id, group, component, placement = self._t[KEY_META][index - 1]
+        return {"source_id": source_id, "group": group, "component": component, "placement": placement}
+
+    def model(self, index):
+        self._ref(KEY_MODELS, index)
+        name, parent, stream, attrs, tags, pivot_attr, pivot = self._t[KEY_MODELS][index - 1]
+        return {"name": name, "parent": parent, "stream": stream, "attrs": dict(attrs), "tags": list(tags),
+                "pivot_attr": pivot_attr, "pivot": list(pivot)}
+
+    def decoded(self):
+        return {k: [_copy_row(r) for r in self._t[k]] for k in KEYS}
+
+
+def reader(tables):
+    """A RowReader over an encoded table set (RowWriter.tables()' output, or a SeoulPlan section's)."""
+    return RowReader(tables)
