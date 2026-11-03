@@ -30,6 +30,7 @@ export type SceneId = ShowNames.SceneId
 export type Recovery = ShowNames.Recovery
 export type LayerOp = ShowNames.LayerOp
 export type Reason = ShowNames.Reason
+export type CueKind = ShowNames.CueKind
 
 -- a point or direction in the manifest's frame, or a linear RGB colour in [0, 1] per channel
 export type Vec3 = { x: number, y: number, z: number }
