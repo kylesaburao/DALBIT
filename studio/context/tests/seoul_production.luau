@@ -5,7 +5,7 @@
 -- (docs/detail-notes/seoul/rows.md "Encoding"): a rig model holding one fixture model with a part, a gate's leaf model
 -- with its part and carrier, and Show = { Venue, Rig, Runs } (SeoulNames.Production.Show), with a recording stand-in
 -- SeoulProductionSound (its own suite, seoul_production_sound, tests it). It checks that the tree is built (the gate
--- through Walls); that the sound is built once after the rows, in the section, from the plan and the raw Kit; that the rig carries VenueNames.Tag.Rig and VenueNames.Attr.Venue and the run's
+-- through Walls); that the sound is built once after the rows, in the section, from the plan and the kit record; that the rig carries VenueNames.Tag.Rig and VenueNames.Attr.Venue and the run's
 -- model VenueNames.Tag.Fixture, VenueNames.Attr.Run and VenueNames.Attr.Venue; that SeoulPlan's table is left as
 -- generated; that an absent Runs marks the rig alone, silently; and that each missing input (no Production, no Show,
 -- no venue id, a Rig index naming no model, a kit without VenueNames, bad runs) warns once naming SeoulProduction,
@@ -221,9 +221,9 @@ check(
 	#soundCalls == 1
 		and sound.parent == section
 		and sound.plan == lastPlan
-		and sound.kit == Kit
+		and sound.kit == kit
 		and sound.children == #section:GetChildren(),
-	"the sound is built once after the rows, in the section, from the plan and the raw Kit"
+	"the sound is built once after the rows, in the section, from the plan and the kit record"
 )
 check(
 	#whole[K.Strings] == stringsBefore and whole[K.ModelTags] == nil and whole[K.ModelAttrs] == nil,

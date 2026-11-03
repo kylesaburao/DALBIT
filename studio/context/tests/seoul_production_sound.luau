@@ -1,9 +1,11 @@
 -- Offline test of the Seoul 2100 stadium's music zone (brief 42, studio/context/SeoulProductionSound.luau) on
--- seoul_mock with the real Kit's audio helpers and names. The kit it passes is the real Kit's Audio, PlacedTag and
--- PlacedZoneAttribute with a mock Kit.ShowVenues entry (until b3's lands). It builds 18 sound points (8 pylons, 10 PA
--- hangs) twice, with a mock Kit.Sound.Placed row (the real sound, the test's own roll-off) and with the real Kit's row,
--- and checks the named emitters at their world positions with the row's roll-off, the one player wired to all of
--- them, its zone attribute and tag; then the missing inputs: each warns once naming the module and builds nothing.
+-- seoul_mock with the real Kit's audio helpers and names. The kit it passes is a SeoulKit record ({ Kit, Finish }, as
+-- SeoulBuild hands every constructor): first one whose Kit is the real Kit's Audio, PlacedTag and PlacedZoneAttribute
+-- with the test's own Kit.ShowVenues and Kit.Sound.Placed, then the real Kit itself (Kit.ShowVenues.hanmadang and
+-- Kit.Sound.Placed.Hanmadang). It builds 18 sound points (8 pylons, 10 PA hangs) with a mock Placed row (the real
+-- sound, the test's own roll-off), with the real row, and with the real Kit, and checks the named emitters at their
+-- world positions with the row's roll-off, the one player wired to all of them, its zone attribute and tag; then the
+-- missing inputs: each warns once naming the module and builds nothing.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_production_sound.luau kit studio/context/SeoulParts.luau studio/context/SeoulProductionSound.luau
 -- Prints FAIL per failing check and one DONE line; errors on a failure.
@@ -38,8 +40,8 @@ local SeoulParts = Mock.load(partsSrc, "SeoulParts", { SeoulNames = SeoulNames, 
 local Sound = Mock.load(soundSrc, "SeoulProductionSound", { SeoulNames = SeoulNames, SeoulParts = SeoulParts })
 
 -- the test's own inputs
-local VENUE = "hanmadang"
-local ZONE = next(S.Placed) -- the real Kit's placed zone (the stadium's)
+local VENUE = "hanmadang" -- the real plan's Production.Names.Venue
+local ZONE = Kit.ShowVenues[VENUE].Zone -- the real Kit's placed zone (the stadium's)
 local MODE = { Name = "Enum.DistanceAttenuationMode.Mock" }
 local NEAR, FAR = 17, 333
 local PYLONS, PAS = 8, 10
@@ -60,11 +62,19 @@ for i = 1, PAS do
 end
 local plan = { Root = SeoulPlan.Root, Production = { SoundPoints = points, Names = { Venue = VENUE } } }
 
+local realKit = Mock.seoulKit(kitSrc)
 local function kitWith(row, venues)
 	return {
-		ShowVenues = venues,
-		Sound = { Placed = { [ZONE] = row }, PlacedTag = S.PlacedTag, PlacedZoneAttribute = S.PlacedZoneAttribute },
-		Audio = Kit.Audio,
+		Kit = {
+			ShowVenues = venues,
+			Sound = {
+				Placed = { [ZONE] = row },
+				PlacedTag = S.PlacedTag,
+				PlacedZoneAttribute = S.PlacedZoneAttribute,
+			},
+			Audio = Kit.Audio,
+		},
+		Finish = realKit.Finish,
 	}
 end
 local realRow = S.Placed[ZONE]
@@ -75,13 +85,13 @@ mockRow.mode, mockRow.near, mockRow.far = MODE, NEAR, FAR
 local bare = { sounds = realRow.sounds }
 local venues = { [VENUE] = { Zone = ZONE } }
 
--- a build with `row` as the zone's Kit.Sound.Placed row: the model, its named emitters at their world positions with
--- the row's roll-off, and the one player wired to them all, carrying its zone and then its tag
-local function checkBuild(label: string, row)
+-- a build with `kit` (`row` its zone's Kit.Sound.Placed row): the model, its named emitters at their world positions
+-- with the row's roll-off, and the one player wired to them all, carrying its zone and then its tag
+local function checkBuild(label: string, row, kit)
 	Mock.clearWarnings()
 	table.clear(tagged)
 	local parent = Mock.new("Model")
-	local m = Sound.build(parent, plan, kitWith(row, venues))
+	local m = Sound.build(parent, plan, kit)
 	check(m ~= nil, label .. ": build returns the model")
 	check(#Mock.warnings == 0, "the build warns nothing: " .. table.concat(Mock.warnings, " | "))
 	assert(m ~= nil, label .. ": no model built")
@@ -168,14 +178,25 @@ refuses(
 	{ Root = SeoulPlan.Root, Production = { SoundPoints = {}, Names = { Venue = VENUE } } },
 	kitWith(mockRow, venues)
 )
+refuses(
+	"no venue id",
+	{ Root = SeoulPlan.Root, Production = { SoundPoints = points, Names = {} } },
+	kitWith(mockRow, venues)
+)
+refuses(
+	"a point without a position",
+	{ Root = SeoulPlan.Root, Production = { SoundPoints = { { Name = "Pa01" } }, Names = { Venue = VENUE } } },
+	kitWith(mockRow, venues)
+)
 refuses("an unknown venue", plan, kitWith(mockRow, {}))
 refuses("no Kit.ShowVenues", plan, kitWith(mockRow, nil))
 refuses("an unknown zone", plan, kitWith(mockRow, { [VENUE] = { Zone = ZONE .. "Unknown" } }))
 refuses("a placed row without roll-off", plan, kitWith(bare, venues))
 
-checkBuild("a mock row", mockRow)
+checkBuild("a mock row", mockRow, kitWith(mockRow, venues))
 check(realRow.mode ~= nil and realRow.near ~= nil and realRow.far ~= nil, "Kit's placed row has its roll-off")
-checkBuild("Kit's row", realRow)
+checkBuild("Kit's row", realRow, kitWith(realRow, venues))
+checkBuild("the real Kit", realKit.Kit.Sound.Placed[ZONE], realKit)
 
 print(`DONE {checks - failures} passed, {failures} failed`)
 if failures > 0 then
