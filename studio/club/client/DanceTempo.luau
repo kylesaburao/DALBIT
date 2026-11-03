@@ -39,7 +39,25 @@
 --                                  -- each beat of the grid, eased in over BounceAttack of the beat before and out
 --                                  -- over the beat after at BounceDecay; 0 for an airborne move, a BounceSkip one (the
 --                                  -- DJs' deck loops), no dance or no bpm
---   DanceTempo.track(player)       -- the playing track's key (the AudioPlayer's Track) and its seconds (Transport.at:
+-- The beat domain (brief 41 item 20, the show's shared beat behind Kit.ClubLife.ShowBeat.Dancers): the same rules with
+-- the grid given as beats since its zero (ClubBeat.beats: the first downbeat), not song seconds and a downbeat, so a
+-- tempo that drifts or changes at a knot moves the loops with it. The rate stays on the nominal bpm (ClubBeat's
+-- Track.bpm). On a constant tempo, beats = (seconds - downbeat) * bpm / 60, each equals its seconds sibling.
+--   DanceTempo.gridSeconds(bpm, beats) -- the seconds beats last at a constant bpm: position(..., gridSeconds(bpm,
+--                                  -- beats), 0, ...) is positionAt(..., beats, ...)
+--   DanceTempo.positionAt(name, bpm, beats, hyped, scale?) -- position() at `beats` on the grid; nil for no dance or
+--                                  -- no bpm
+--   DanceTempo.steerAt(track, name, bpm, beats?, hyped, scale?) -- steer() toward positionAt (rate() alone when beats
+--                                  -- or bpm is nil)
+--   DanceTempo.dipAt(name, beats)  -- dip() at `beats` on the grid; 0 for an airborne, BounceSkip or no dance
+--   DanceTempo.Grid                -- a track's shared beat: { bpm (Track.bpm), at (seconds) -> beats? (ClubBeat.beats) }
+--   DanceTempo.grids(source, isOn, warnOnce) -- (key?) -> Grid?: a ClubBeat Source's tracks as Grids, one kept per
+--                                  -- Track; nil for no key or while isOn() is false; nil for a key with no Track,
+--                                  -- warned once (warnOnce, a ClubWarn) and not asked again. ClubDance builds the
+--                                  -- crowd's over ClubLifeDeps' source
+--   DanceTempo.grid(key?)          -- the place's Grid for the clients' dances (DanceBounce, DancePlay): Deps.grid,
+--                                  -- nil when Deps has none (offline)
+--   DanceTempo.track(player)      -- the playing track's key (the AudioPlayer's Track) and its seconds (Transport.at:
 --                                  -- from TrackStart on the server clock, or PausedAt); nil with no track, the key
 --                                  -- alone with no start. The attributes' names are SoundNames.Attr's (Deps.music);
 --                                  -- player is the AudioPlayer, or offline an Attributed stand-in
@@ -47,19 +65,26 @@
 --                                  -- track's start) for an empty map
 --   DanceTempo.hyped(eventOn, key) -- whether the club is at its hype: the event on, or track key in the club's hard
 --                                  -- set (the rate's rule, the lock's, the bounce's and the drop lift's)
---   DanceTempo.use(deps)           -- offline only (the tests): Deps below, from Kit.ClubLife and DanceBeats
+--   DanceTempo.use(deps)           -- offline only (the tests): Deps below, from Kit.ClubLife and DanceBeats (grid
+--                                  -- optional: a test's own Grid lookup)
 -- In the place its values come from the modules beside it (DanceBeats, ClubCues), ReplicatedStorage.DalbitSound's
 -- Transport and SoundNames, and ReplicatedStorage.ClubLife's attributes (Kit.ClubLife.Client, published by ClubLife,
 -- read on first use): TempoFoldMin, TempoFoldMax, HardTracks, HardCycle (name=beats, comma-joined), MaxRate, BarBeats,
 -- SliderSteps (comma-joined), DoubleStep, LockGain, LockClamp, LockTolerance, BounceDepth, BounceAttack, BounceDecay
--- and BounceSkip (comma-joined). Every name it reads is ClubClientNames'.
+-- and BounceSkip (comma-joined). Every name it reads is ClubClientNames'. Its grid is built on first use: a ClubBeat
+-- Source over Show/TrackData, Kit.ClubLife's Tempo, BarBeats and ShowBeat EnergyStep and MaxLate
+-- (ReplicatedStorage.DalbitShared.Kit; the semantic params are not published) and each track's published CueMap_<key>,
+-- on while ReplicatedStorage.ClubLife's ShowBeatDancers is true.
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceTempo. Mirror of studio/club/client/DanceTempo.luau in the project
 -- folder.
 local N = require("./ClubClientNames")
 local ClubCues = require("./ClubCues")
+local ClubBeat = require("./ClubBeat")
+local ClubWarn = require("./ClubWarn")
 
 local DanceTempo = {}
 
+local MODULE = "DanceTempo"
 local SECONDS_A_MINUTE = 60 -- a BPM's minute
 local TIE = 1e-9 -- two values this close are equal (float rounding): a tie between steps, a whole number of beats
 
@@ -81,7 +106,13 @@ export type Deps = {
 	tolerance: number,
 	bounce: { depth: number, attack: number, decay: number, skip: { string } },
 	now: () -> number,
+	-- the playing track's shared beat (grid's); nil offline unless a test gives one: no shared beat
+	grid: ((key: string?) -> Grid?)?,
 }
+
+-- a track's shared beat: its nominal bpm (ClubBeat's Track.bpm) and the beats since the grid's zero at song seconds
+-- (ClubBeat.beats; nil when not finite)
+export type Grid = { bpm: number, at: (seconds: number) -> number? }
 
 -- the module's one piece of state: its values, set by use() offline or read from the place on first use (get)
 local deps: Deps? = nil
@@ -112,6 +143,61 @@ local function listOf(joined: string?): { string }
 	return string.split(if joined ~= nil then joined else "", N.ListSep)
 end
 
+function DanceTempo.grids(
+	source: ClubBeat.Source,
+	isOn: () -> boolean,
+	warnOnce: ClubWarn.Warner
+): (key: string?) -> Grid?
+	local made: { [ClubBeat.Track]: Grid } = {}
+	local failed: { [string]: boolean } = {} -- the keys with no Track, warned once (a per-frame caller allocates nothing)
+	return function(key: string?): Grid?
+		if key == nil or not isOn() or failed[key] ~= nil then
+			return nil
+		end
+		local track, why = source:track(key)
+		if track == nil then
+			failed[key] = true
+			warnOnce("no shared beat for the track, so its dances keep the cue map's grid: " .. tostring(why), key)
+			return nil
+		end
+		local known = made[track]
+		if known == nil then
+			local t: ClubBeat.Track = track
+			known = table.freeze({
+				bpm = t.bpm,
+				at = function(seconds: number): number?
+					return ClubBeat.beats(t, seconds)
+				end,
+			})
+			made[track] = known
+		end
+		return known
+	end
+end
+
+-- the place's shared beat for the clients' dances: ClubBeat over Show/TrackData, Kit's tempos, bar and ShowBeat
+-- values (ReplicatedStorage.DalbitShared.Kit) and the published cue maps, on while ReplicatedStorage.ClubLife's
+-- ShowBeatDancers is true
+local function placeGrid(life: Instance): (key: string?) -> Grid?
+	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+	local Kit = require(ReplicatedStorage.DalbitShared.Kit)
+	local C = Kit.ClubLife
+	local cuePrefix = Kit.Emotes.CueMapPrefix
+	local source = ClubBeat.new({
+		tracks = require("./Show/TrackData"),
+		tempo = if C.Tempo ~= nil then C.Tempo else {},
+		beatsPerBar = C.BarBeats,
+		params = { energyStep = C.ShowBeat.EnergyStep, maxLate = C.ShowBeat.MaxLate },
+		cuesOf = function(key: string): { ClubBeat.Cue }?
+			local map = life:GetAttribute(cuePrefix .. key)
+			return if type(map) == "string" then (ClubBeat.parseCues(map)) else nil
+		end,
+	})
+	return DanceTempo.grids(source, function()
+		return life:GetAttribute(N.Config.ShowBeatDancers) == true
+	end, ClubWarn.new(MODULE, warn))
+end
+
 -- the values from the place: the modules beside it and DalbitSound's, and ReplicatedStorage.ClubLife's attributes
 local function fromPlace(): Deps
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -125,6 +211,7 @@ local function fromPlace(): Deps
 	end
 	-- the generated beats table (studio/anim/build_anims.py), typed as this module reads it
 	local beats: { [string]: Beat } = require("./DanceBeats")
+	local made: ((key: string?) -> Grid?)? = nil
 	return {
 		beats = beats,
 		cues = ClubCues,
@@ -148,6 +235,16 @@ local function fromPlace(): Deps
 		},
 		now = function()
 			return workspace:GetServerTimeNow()
+		end,
+		-- the shared beat, built on its first use (the clients' dances: DanceBounce, DancePlay)
+		grid = function(key: string?): Grid?
+			local known = made
+			if known ~= nil then
+				return known(key)
+			end
+			local g = placeGrid(life)
+			made = g
+			return g(key)
 		end,
 	}
 end
@@ -330,13 +427,8 @@ function DanceTempo.steer(
 	end
 end
 
-function DanceTempo.dip(name: string, bpm: number?, seconds: number, downbeat: number): number
-	local d = get()
-	local b = d.beats[name]
-	if b == nil or bpm == nil or b.airborne or table.find(d.bounce.skip, name) ~= nil then
-		return 0
-	end
-	local x = ((seconds - downbeat) * bpm / SECONDS_A_MINUTE) % 1 -- the share of a beat since the last one
+-- the bounce's dip at x, the share of a beat since the last one
+local function dipOf(d: Deps, x: number): number
 	local bounce = d.bounce
 	local rise = 1 - bounce.attack -- where the ease in toward the next beat starts
 	if x >= rise then
@@ -345,6 +437,57 @@ function DanceTempo.dip(name: string, bpm: number?, seconds: number, downbeat: n
 	end
 	local floor = math.exp(-bounce.decay * rise)
 	return bounce.depth * (math.exp(-bounce.decay * x) - floor) / (1 - floor)
+end
+
+-- whether name bounces: a dance, not airborne, not a BounceSkip move
+local function bounces(d: Deps, name: string): boolean
+	local b = d.beats[name]
+	return b ~= nil and not b.airborne and table.find(d.bounce.skip, name) == nil
+end
+
+function DanceTempo.dip(name: string, bpm: number?, seconds: number, downbeat: number): number
+	local d = get()
+	if bpm == nil or not bounces(d, name) then
+		return 0
+	end
+	return dipOf(d, ((seconds - downbeat) * bpm / SECONDS_A_MINUTE) % 1)
+end
+
+-- ---------------------------------------------------------------- the beat domain (the show's shared beat)
+function DanceTempo.gridSeconds(bpm: number, beats: number): number
+	return beats * SECONDS_A_MINUTE / bpm
+end
+
+function DanceTempo.positionAt(name: string, bpm: number?, beats: number, hyped: boolean, scale: number?): number?
+	if bpm == nil then
+		return nil
+	end
+	return DanceTempo.position(name, bpm, DanceTempo.gridSeconds(bpm, beats), 0, hyped, scale)
+end
+
+function DanceTempo.steerAt(
+	track: AnimationTrack, -- a stand-in table offline (the tests), as steer's
+	name: string,
+	bpm: number?,
+	beats: number?,
+	hyped: boolean,
+	scale: number?
+)
+	local seconds = if bpm ~= nil and beats ~= nil then DanceTempo.gridSeconds(bpm, beats) else nil
+	DanceTempo.steer(track, name, bpm, seconds, 0, hyped, scale)
+end
+
+function DanceTempo.dipAt(name: string, beats: number): number
+	local d = get()
+	if not bounces(d, name) then
+		return 0
+	end
+	return dipOf(d, beats % 1)
+end
+
+function DanceTempo.grid(key: string?): Grid?
+	local g = get().grid
+	return if g ~= nil then g(key) else nil
 end
 
 -- What track reads from the AudioPlayer: its attributes (an offline test's stand-in has only GetAttribute).
