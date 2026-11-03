@@ -41,6 +41,9 @@ local CALM: ComfortPolicy = { flashMaxRate = 3, reduceMotion = true }
 local STEP = 1 / 120
 -- how far a frame-difference rate may pass the cap: the fit check samples the path more coarsely than these frames
 local RATE_SLACK = 0.1
+-- a frame just after a boundary, in seconds, and how far a pose may move in it (the incoming cue's own motion)
+local SEAM = 1e-3
+local POSE_SLACK = 1e-2
 -- a stub family's light ceiling
 local STUB_CAP = 0.05
 -- the window length the clipping test asks for, longer than half IGNITION's 4-beat cue
@@ -325,6 +328,41 @@ test("reduced motion never raises an intensity or a speed inside a window; a cal
 	assert(cuts > 0, "the calm caps cut some windows, reason Downgraded")
 end)
 
+test("reduced motion: a dark word that can't fit prepositions dark and reveals on the incoming pose", function()
+	local prepositioned = 0
+	for _, word in { WORD.DarkTravel, WORD.BlackoutReveal } do
+		local config = wordConfig(word, ShowNames.SetKind.Hard)
+		local show = build(config)
+		for _, s in spans(config, show) do
+			local last = snapshot(show, s.t1 - STEP, CALM)
+			local after = snapshot(show, s.t1 + SEAM, CALM)
+			local t = s.t0 + STEP
+			while t < s.t1 do
+				for i, intent in snapshot(show, t, CALM) do
+					local what = string.format("%s %s->%s t %.3f fixture %d", word, s.from, s.to, t, i)
+					eq(intent.intensity, 0, what .. " dark under reduced motion")
+					if intent.reason == REASON.Downgraded then
+						prepositioned += 1
+						eq(intent.pan, last[i].pan, what .. " held on the incoming pose")
+						eq(intent.tilt, last[i].tilt, what .. " held tilt")
+					end
+				end
+				t += STEP * 6
+			end
+			for i, intent in after do
+				local p0, p1, t0, t1 = last[i].pan, intent.pan, last[i].tilt, intent.tilt
+				if last[i].reason == REASON.Downgraded and p0 ~= nil and p1 ~= nil and t0 ~= nil and t1 ~= nil then
+					assert(
+						math.abs(p1 - p0) <= POSE_SLACK and math.abs(t1 - t0) <= POSE_SLACK,
+						word .. " no swing at B " .. i
+					)
+				end
+			end
+		end
+	end
+	assert(prepositioned > 0, "the calm caps preposition some dark windows")
+end)
+
 test("the window is clipped to half IGNITION's 4-beat cue", function()
 	local config = wordConfig(WORD.DarkTravel, ShowNames.SetKind.Hard)
 	config.transitionBeats = CLIP_ASK
@@ -447,7 +485,7 @@ test("a stub family's ceiling caps its cue's light, an uncapped cue unchanged", 
 			local _, _, _, _, light = Transitions.sample(capped, window, i, plan, t, beat, 0, NORMAL, 1)
 			local outCap = if cues[k] ~= c.cues[k] then STUB_CAP else math.huge
 			local intoCap = if cues[k + 1] ~= c.cues[k + 1] then STUB_CAP else math.huge
-			if window.light == WORD.Crossfade then
+			if window.full.light == WORD.Crossfade then
 				local bound = (1 - u) * math.min(1, outCap) + u * math.min(1, intoCap)
 				assert(light <= bound + 1e-12, "a capped side never passes its ceiling")
 				checked += 1

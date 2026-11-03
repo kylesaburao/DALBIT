@@ -33,20 +33,22 @@
 --     tolerance);
 --   - layer_removal: aim out, a = 1 - 2u for u < 1/2; then aim into, b = 2u - 1 (out fades to dark, into rises);
 --   - freeze: aim hold and light hold through the window, a = 1 (the outgoing cue's last look held).
--- Comfort: the light weights follow the full-motion plan's word under either motion scale, and each side's light
--- under reduced motion is at most its full-motion light (pulses at floor), so reduced motion never raises an
--- intensity; the incoming cue's pulses hold at floor inside the window, so a window never pulses faster than the
--- outgoing cue alone, and the dark words' one reveal at B is the cue change's own.
+-- Comfort: the light weights follow the full-motion plan's word under either motion scale (or are dark, below), and
+-- each side's light under reduced motion is at most its full-motion light (pulses at floor), so reduced motion never
+-- raises an intensity; the incoming cue's pulses hold at floor inside the window, so a window never pulses faster than
+-- the outgoing cue alone, and the dark words' one reveal at B is the cue change's own.
 -- Each side's light is held under its family's ceiling (CueFrame.cap) before the mix, and the window's darkness is a
 -- ceiling too: sample returns it, and ShowCore applies it as the compositor's Cap layer, so it only lowers (I03); a
 -- side's ceiling that isn't finite and non-negative is returned instead, so ShowCore reports it InvalidInput.
 -- Colour is the colour of the side with the larger weight (ties to into; nil where neither side is lit): scenes give
 -- nil (the venue's own), BASELINE its source's.
 -- Limits (I12): each window is compiled twice, at full motion and at the calm share s (velocity times s, acceleration
--- s^2, jerk s^3, as HAMMER), and the frame uses the one for its motion scale. A word that can't fit is downgraded to
--- crossfade, and a crossfade that can't fit to a cut (the outgoing cue plays to B, as with no window), each with reason
--- Downgraded on every intent of the window that carries no reason of its own; nothing is squeezed. Fit, per aiming
--- fixture whose ends are known:
+-- s^2, jerk s^3: Motion.scaledLimits), and the frame uses the one for its motion scale. A word that can't fit is
+-- downgraded to crossfade, and a crossfade that can't fit to a cut (the outgoing cue plays to B, as with no window),
+-- each with reason Downgraded on every intent of the window that carries no reason of its own; nothing is squeezed.
+-- Under reduced motion a dark_travel or blackout_reveal whose planned move can't fit prepositions dark instead:
+-- blackout_reveal's aim (into from the window's start, at the renderer's caps) and its dark light, revealed at B,
+-- reason Downgraded, so no head swings lit after B. Fit, per aiming fixture whose ends are known:
 --   - morph, collapse, expansion: the played path sampled at SAMPLES + 1 points across the window keeps every joint
 --     velocity and acceleration (finite differences) within the scaled caps, and collapse and expansion's centre is
 --     reachable (Aim.aimAt);
@@ -83,7 +85,6 @@ type Word = ShowTypes.Transition
 type Reason = ShowTypes.Reason
 type Vec3 = ShowTypes.Vec3
 type Zone = ShowTypes.Zone
-type Limits = ShowTypes.Limits
 type RestPose = ShowTypes.RestPose
 type ComfortPolicy = ShowTypes.ComfortPolicy
 type Compiled = ShowCompile.Compiled
@@ -122,12 +123,12 @@ export type FixtureEnds = {
 	moveFits: boolean,
 }
 
--- one motion scale's plan: the word its aim plays (nil: a cut), Downgraded when it isn't the word asked, and each
--- manifest fixture's ends in order
-export type Leg = { word: Word?, reason: Reason?, ends: { FixtureEnds } }
+-- one motion scale's plan: the word its aim plays (nil: a cut), Downgraded when it isn't the word asked, the word its
+-- light plays, and each manifest fixture's ends in order
+export type Leg = { word: Word?, reason: Reason?, light: Word?, ends: { FixtureEnds } }
 
--- one window: its span, its plans at full motion and at the calm share, and the word its light plays (the full plan's)
-export type Window = { span: Span, full: Leg, calm: Leg, light: Word? }
+-- one window: its span and its plans at full motion and at the calm share
+export type Window = { span: Span, full: Leg, calm: Leg }
 
 -- the track's windows, keyed by the index of the cue each one ends
 export type Windows = { [number]: Window }
@@ -176,20 +177,6 @@ function Transitions.resolve(exit: Word, entry: Word): Word
 		end
 	end
 	return DEFAULT_WORD
-end
-
-local function scaled(l: Limits, s: number): Limits
-	return {
-		panMin = l.panMin,
-		panMax = l.panMax,
-		tiltMin = l.tiltMin,
-		tiltMax = l.tiltMax,
-		panVelocity = l.panVelocity * s,
-		tiltVelocity = l.tiltVelocity * s,
-		panAcceleration = l.panAcceleration * s * s,
-		tiltAcceleration = l.tiltAcceleration * s * s,
-		jerk = if l.jerk ~= nil then l.jerk * s * s * s else nil,
-	}
 end
 
 local function pose(pan: number?, tilt: number?): RestPose?
@@ -258,7 +245,7 @@ local function fixtureEnds(
 	local limits = plan.fixture.limits
 	local moveStart, moveDuration, moveFits = span.startTime, 0, true
 	if hold ~= nil and into ~= nil and limits ~= nil then
-		local move = Motion.planMove(hold, into, scaled(limits, motion), span.endTime - span.startTime)
+		local move = Motion.planMove(hold, into, Motion.scaledLimits(limits, motion), span.endTime - span.startTime)
 		moveFits = move.ok
 		if move.ok then
 			moveDuration = move.value.duration
@@ -399,7 +386,7 @@ local function pathFits(c: Compiled, span: Span, ends: { FixtureEnds }, word: Wo
 				pans[k] = if pan ~= nil then pan else UNKNOWN
 				tilts[k] = if tilt ~= nil then tilt else UNKNOWN
 			end
-			local caps = scaled(limits, motion)
+			local caps = Motion.scaledLimits(limits, motion)
 			local panOk = axisFits(pans, times, caps.panVelocity, caps.panAcceleration)
 			if not panOk or not axisFits(tilts, times, caps.tiltVelocity, caps.tiltAcceleration) then
 				return false
@@ -428,7 +415,7 @@ local function movesFit(
 		end
 		local into = pose(e.intoPan, e.intoTilt)
 		if plan.aims and limits ~= nil and from ~= nil and into ~= nil then
-			if not Motion.planMove(from, into, scaled(limits, motion), span.endTime - fromTime).ok then
+			if not Motion.planMove(from, into, Motion.scaledLimits(limits, motion), span.endTime - fromTime).ok then
 				return false
 			end
 		end
@@ -436,10 +423,15 @@ local function movesFit(
 	return true
 end
 
+-- whether word plays dark through its window
+local function isDark(word: Word): boolean
+	return word == WORD.DarkTravel or word == WORD.BlackoutReveal
+end
+
 local function fits(c: Compiled, span: Span, ends: { FixtureEnds }, word: Word, motion: number): boolean
 	if word == WORD.Freeze then
 		return true
-	elseif word == WORD.DarkTravel or word == WORD.BlackoutReveal then
+	elseif isDark(word) then
 		for i, plan in c.fixtures do
 			if plan.aims and not ends[i].moveFits then
 				return false
@@ -454,22 +446,36 @@ local function fits(c: Compiled, span: Span, ends: { FixtureEnds }, word: Word, 
 	return pathFits(c, span, ends, word, motion)
 end
 
--- one motion scale's plan: the asked word, downgraded to crossfade and then to a cut until it fits
-local function planLeg(c: Compiled, span: Span, motion: number): Leg
+-- one motion scale's plan: the asked word, downgraded to crossfade and then to a cut until it fits; under reduced
+-- motion a dark word that can't fit prepositions dark instead (blackout_reveal's aim and light, Downgraded). light is
+-- the full plan's light word (nil: this is the full plan)
+local function planLeg(c: Compiled, span: Span, motion: number, light: Word?): Leg
 	local zone = centreZone(c, span)
 	local ends: { FixtureEnds } = {}
 	for i, plan in c.fixtures do
 		ends[i] = fixtureEnds(c, span, i, plan, motion, zone)
 	end
-	local word: Word? = span.asked
+	local asked = span.asked
+	local calm = motion < FULL_MOTION
+	local word: Word? = asked
 	local reason: Reason? = nil
-	while word ~= nil and not fits(c, span, ends, word, motion) do
-		word = if word == WORD.Crossfade then nil else WORD.Crossfade
+	local prepositioned = false
+	if not fits(c, span, ends, asked, motion) then
 		reason = REASON.Downgraded
+		if calm and isDark(asked) then
+			word, prepositioned = WORD.BlackoutReveal, true
+		else
+			word = if asked == WORD.Crossfade then nil else WORD.Crossfade
+			if word ~= nil and not fits(c, span, ends, word, motion) then
+				word = nil
+			end
+		end
 	end
+	local lightWord = if prepositioned then word elseif calm then light else word
 	return table.freeze({
 		word = word,
 		reason = reason,
+		light = lightWord,
 		ends = table.freeze(ends),
 	})
 end
@@ -506,9 +512,9 @@ function Transitions.compile(c: Compiled): Windows
 		local out, into = c.cues[k], c.cues[k + 1]
 		local span = if isBaseline(out) and isBaseline(into) then nil else spanOf(c, out, into, beats)
 		if span ~= nil then
-			local full = planLeg(c, span, FULL_MOTION)
+			local full = planLeg(c, span, FULL_MOTION, nil)
 			windows[k] =
-				table.freeze({ span = span, full = full, calm = planLeg(c, span, config.calmShare), light = full.word })
+				table.freeze({ span = span, full = full, calm = planLeg(c, span, config.calmShare, full.light) })
 		end
 	end
 	return table.freeze(windows)
@@ -526,7 +532,7 @@ end
 local function weights(word: Word?, u: number): (number, number)
 	if word == nil or word == WORD.Freeze then
 		return 1, 0
-	elseif word == WORD.DarkTravel or word == WORD.BlackoutReveal then
+	elseif isDark(word) then
 		return 0, 1
 	elseif word == WORD.LayerRemoval then
 		if u < HALF then
@@ -554,7 +560,8 @@ end
 -- family's ceiling; the dark words' ceiling is DARK
 local function lightOf(
 	c: Compiled,
-	window: Window,
+	span: Span,
+	leg: Leg,
 	i: number,
 	plan: FixturePlan,
 	songTime: number,
@@ -563,8 +570,7 @@ local function lightOf(
 	motion: number,
 	u: number
 ): (number, Vec3?, number?)
-	local span = window.span
-	local word: Word? = window.light
+	local word: Word? = leg.light
 	local a, b = weights(word, u)
 	local outLight, outColour: Vec3?, outBad: number? = 0, nil, nil
 	if a > 0 then
@@ -580,7 +586,7 @@ local function lightOf(
 		intoLight, intoColour = CueFrame.light(c, i, plan, span.into, songTime, beat, nil)
 		intoLight, intoBad = capped(intoLight, CueFrame.cap(i, span.into, songTime, beat, motion))
 	end
-	local cap: number? = if word == WORD.DarkTravel or word == WORD.BlackoutReveal then DARK else nil
+	local cap: number? = if word ~= nil and isDark(word) then DARK else nil
 	if outBad ~= nil or intoBad ~= nil then
 		cap = if outBad ~= nil then outBad else intoBad
 	end
@@ -608,7 +614,7 @@ function Transitions.sample(
 	if reason == nil then
 		reason = leg.reason
 	end
-	local light, colour, cap = lightOf(c, window, i, plan, songTime, beat, comfort, motion, u)
+	local light, colour, cap = lightOf(c, span, leg, i, plan, songTime, beat, comfort, motion, u)
 	return pan, tilt, speed, reason, light, colour, cap
 end
 
