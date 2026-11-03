@@ -54,8 +54,17 @@ local ALL_RELATIONSHIPS: { Relationship } =
 	{ REL.Identical, REL.Mirrored, REL.Inverted, REL.Counterphase, REL.Independent }
 local PULSED: { LaserLook } = { LOOK.Lattice, LOOK.FragmentedChase, LOOK.Fan, LOOK.Tunnel, LOOK.RhythmicGate }
 -- looks whose geometry depends only on the phase (not on progress), for the counterphase check
-local PHASE_ONLY: { LaserLook } =
-	{ LOOK.NegativeSpace, LOOK.Curtain, LOOK.Pendulum, LOOK.CounterSweep, LOOK.Scissors, LOOK.RhythmicGate }
+local PHASE_ONLY: { LaserLook } = {
+	LOOK.NegativeSpace,
+	LOOK.Curtain,
+	LOOK.Pendulum,
+	LOOK.CounterSweep,
+	LOOK.Lattice,
+	LOOK.Scissors,
+	LOOK.Fan,
+	LOOK.Tunnel,
+	LOOK.RhythmicGate,
+}
 
 local passed, failed = 0, {}
 
