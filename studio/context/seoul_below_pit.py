@@ -22,8 +22,9 @@ and the lintel (over the opening to z1), as boxes and right wedges, so the corri
   outer face (the portal's line when it has one), the opening's width, rising the step over THRESHOLD_RUN times its
   height.
 - The hub (model Hub): z1 is its roof's top: the wall stops under the roof, a LANDING_SLAB slab with the ceiling's
-  FINISH_T lining under it spans the ring, the slab cut round the pit's cores reaching down into it; the floor is cut round each Drainage sump inside the ring, and each such
-  sump is built: its bottom slab, CORE_WALL walls up to the floor's finish and a Grate cover flush with the floor.
+  FINISH_T lining under it spans the ring (the slab cut round the pit's cores reaching down into it); the floor is cut
+  round each Drainage sump inside the ring, and each such sump is built: its bottom slab, CORE_WALL walls up to the
+  floor's finish and a Grate cover flush with the floor.
 Lights: a HwaWalkDown wash under the wall's head on every PIT_WASH_EVERY-th whole facet.
 
 The suite: python3 studio/context/tests/seoul_below_stair_test.py

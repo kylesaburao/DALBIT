@@ -13,11 +13,11 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
-    AISLE, BOH, BRANCH_LEGS, CHOICES, DOOR_H, GRID, GUARD_T, HEAD_MARGIN, JUNCTIONS, L12_STAIRS, LEAD_IN, LEG1,
-    LEG1_MAX, LIFT_IDS, LIFT_VALUES, PIT_SIDES, PRIMARY, ROOMS, SPIRAL_PER_SIDE, STAIR_RISER, STAIR_T, STAIR_TREAD,
-    SUMP, TURN_MAX, TURN_STEP, VEST, add, angle_gap, at, box_poly, chord_corridors, corridor, cpoly, dirv, grow,
-    heading, inside_convex, level_z, ngon, open_corridor, patch, project, rect_poly, ring_reach, room, room_on, rpoly,
-    sat_depth, seg_poly, side_point, side_yaw,
+    DOOR_OFF, RING_SIGNS, AISLE, BOH, BRANCH_LEGS, CHOICES, DOOR_H, GRID, GUARD_T, HEAD_MARGIN, JUNCTIONS, L12_STAIRS,
+    LEAD_IN, LEG1, LEG1_MAX, LIFT_IDS, LIFT_VALUES, PIT_SIDES, PRIMARY, ROOMS, SPIRAL_PER_SIDE, STAIR_RISER, STAIR_T,
+    STAIR_TREAD, SUMP, TURN_MAX, TURN_STEP, VEST, add, angle_gap, at, box_poly, chord_corridors, corridor, cpoly, dirv,
+    grow, heading, inside_convex, level_z, ngon, open_corridor, patch, project, rect_poly, ring_reach, room, room_on,
+    rpoly, sat_depth, seg_poly, side_point, side_yaw,
 )
 
 # ---- the stage pit, its square spiral, the stage lift and the hub --------------------------------------------------
@@ -235,7 +235,7 @@ def ring_opening(L, ring, cor, ring_name):
     zb, zt = level_z(L, cor["level"])[:2]
     ring["openings"].append(dict(yaw=yaw, width=cor["width"], height=DOOR_H, to=cor["name"], c=cor["a"], offset=off,
                                  portal=dict(reach=reach, half=cor["width"] / 2 + L.WT, z0=zb, z1=zt)))
-    open_corridor(cor, cor["a"], cor["width"], ring_name)
+    open_corridor(cor, cor["a"], cor["width"], ring_name, sign=RING_SIGNS[ring_name])
     depth = 2 * L.WT + cor["width"] / 4
     L.patches.append((rect_poly(at(cor["a"], yaw, -depth / 2, 0), yaw, depth + 2 * GRID, cor["width"]),
                       cor["level"], cor["name"], ring_name, cor["cls"]))
@@ -408,7 +408,9 @@ def gallery_rooms(L):
     for key, rows in ROOMS.items():
         g = L.gallery[key]
         for name, kind, side, s0, length, depth, door_w in rows:
-            room_on(L, g, side, s0, length, depth, name, kind, door_w=door_w)
+            off = DOOR_OFF.get(name)
+            room_on(L, g, side, s0, length, depth, name, kind, door_w=door_w,
+                    door_s=None if off is None else s0 + length / 2 + off)
 
 
 def room_door(L, r, side, s, width, other, other_side, other_s):

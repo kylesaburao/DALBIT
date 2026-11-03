@@ -77,6 +77,7 @@ STAIRS = "Stairs"
 LIFTS = "Lifts"
 DOCK = "Dock"
 SIDE_L, SIDE_R, END_A, END_B = "L", "R", "A", "B"
+OPENING_SIGN, SIGN_KO, SIGN_EN = "sign", "ko", "en"   # an opening's optional plate text {ko, en}
 ROOM_SIDES = ("u-", "u+", "v-", "v+")
 
 # ---------------------------------------------------------------------------------------------------- archive roles
@@ -823,12 +824,20 @@ def _band(r, o):
     return ch.z + top, ch.z + ch.h - SERVICES_DEPTH
 
 
+def _text(r, o):
+    """(ko, en) for the plate at an opening: its record's `sign` when it has one, else the layout's names."""
+    sign = o.get(OPENING_SIGN)
+    if sign is not None:
+        return (sign[SIGN_KO], sign[SIGN_EN])
+    return r.names.sign_for(o["to"], r.ch.name)
+
+
 def _signs(r):
     """A plate over every opening (the exit sign over a stair's), a blade beside every junction."""
     ch, d = r.ch, r.d
     for side, sgn in ((SIDE_L, 1), (SIDE_R, -1)):
         for o in ch.side_openings(side):
-            text, kind = r.names.sign_for(o["to"], ch.name), r.names.kind(o["to"])
+            text, kind = _text(r, o), r.names.kind(o["to"])
             _opening_sign(r, o, o["s"], sgn * ch.W / 2, -90.0 * sgn, text, kind)
             if kind in JUNCTION_KINDS and text is not None:
                 _blade(r, o["s"] - o["width"] / 2 - BLADE_JAMB - BLADE_T / 2, sgn, text)
@@ -836,7 +845,7 @@ def _signs(r):
         o = ch.end_opening[end]
         if o is None:
             continue
-        text, kind = r.names.sign_for(o["to"], ch.name), r.names.kind(o["to"])
+        text, kind = _text(r, o), r.names.kind(o["to"])
         if ch.end[end] == END_WALL:
             u = d.t if end == END_A else ch.L - d.t
             _opening_sign(r, o, u, 0.0, 0.0 if end == END_A else 180.0, text, kind)
