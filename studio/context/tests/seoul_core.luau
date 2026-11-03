@@ -1,0 +1,124 @@
+--!strict
+-- Offline test of the Seoul 2100 core (brief 42) on seoul_mock: SeoulNames, SeoulParts, SeoulBuild and the generated
+-- SeoulPlan, with the real Kit. It runs SeoulBuild.buildWith with no section modules (every section skipped, each with
+-- a warning) and with one stand-in section, whose build stamps a part and fills two chunks through SeoulParts; then
+-- SeoulBuild.swap twice into the mock Workspace (the second keeps the first as the backup) and a third, refused.
+-- Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_core.luau kit studio/context/SeoulParts.luau studio/context/SeoulBuild.luau
+-- Prints PASS or FAIL per check, then "ALL PASS" or the failures; errors on a failure.
+local kitSrc, partsSrc, buildSrc = ...
+assert(kitSrc and partsSrc and buildSrc, "pass Kit, SeoulParts.luau and SeoulBuild.luau as sources (see the header)")
+local Mock = require("./seoul_mock")
+local SeoulNames = require("../SeoulNames")
+local SeoulPlan = require("../SeoulPlan")
+
+local failures = 0
+local function check(ok: boolean, what: string)
+	print((if ok then "PASS " else "FAIL ") .. what)
+	if not ok then
+		failures += 1
+	end
+end
+
+local SeoulParts = Mock.load(partsSrc, "SeoulParts", { SeoulNames = SeoulNames, SeoulPlan = SeoulPlan })
+local SeoulBuild = Mock.load(
+	buildSrc,
+	"SeoulBuild",
+	{ SeoulNames = SeoulNames, SeoulParts = SeoulParts, SeoulPlan = SeoulPlan }
+)
+local kit = Mock.seoulKit(kitSrc)
+local M = SeoulNames.Models
+local ORDER = { M.Site, M.Stadium, M.Production, M.Towers, M.Below }
+
+-- the core alone: every section skipped
+local folder = Mock.new("Folder")
+local root = SeoulBuild.buildWith(folder, { plan = SeoulPlan, kit = kit, sections = {} })
+check(root.Name == SeoulNames.Root, "the root is named " .. SeoulNames.Root)
+check(root.Parent == folder, "the root is parented into the folder it was given")
+local kids = root:GetChildren()
+local names = {}
+for i, c in kids do
+	names[i] = c.Name
+end
+check(table.concat(names, ",") == table.concat(ORDER, ","), "the five section models in order: " .. table.concat(names, ","))
+check(root:GetAttribute(SeoulNames.Attr.BuildVersion) == SeoulPlan.Root.version, "BuildVersion is Root.version")
+check(#Mock.warnings == #ORDER, `each skipped section warns once ({#Mock.warnings} warnings)`)
+for i, w in Mock.warnings do
+	local module = SeoulNames.Modules[ORDER[i]]
+	check(string.find(w, module, 1, true) ~= nil, "the warning names " .. module)
+end
+
+-- one stand-in section: Site's table non-empty, its build stamps a part and fills two chunks
+local Z = 5
+local plan = table.clone(SeoulPlan)
+plan.Site = { Lowest = 0 }
+local seen = {}
+local site = {
+	build = function(parent, p, k)
+		seen.plan, seen.kit = p, k
+		local W = SeoulParts.parts(k, p)
+		local chunks = SeoulParts.chunker(k, p, parent, M.Site, false)
+		local half = p.Root.chunk / 2 + 1
+		local first = W.boxAt(chunks.take(half), "Probe", p.Root.x, p.Root.y, Z, 1, 1, 1, 0, k.Kit.Palette.Stone)
+		seen.part = SeoulParts.stamp(first, "site.grade_slab.001", "site", "slab", M.Site)
+		chunks.take(half)
+		chunks.finish()
+	end,
+}
+Mock.clearWarnings()
+local built = SeoulBuild.buildWith(Mock.new("Folder"), {
+	plan = plan,
+	kit = kit,
+	sections = { [SeoulNames.Modules.Site] = site },
+})
+check(seen.plan == plan and seen.kit == kit, "the section's build gets the whole plan and the kit")
+check(#Mock.warnings == #ORDER - 1, "the four empty sections still warn")
+local A = SeoulNames.Attr
+local part = seen.part
+local stamped = part ~= nil
+for _, a in { A.SourceObjectId, A.SemanticGroup, A.ComponentType, A.PlacementGroup } do
+	stamped = stamped and part:GetAttribute(a) ~= nil
+end
+check(stamped, "a stamped part carries SourceObjectId, SemanticGroup, ComponentType and PlacementGroup")
+check(part.CFrame.Position.Y == SeoulPlan.Root.z + Z, "a part's z is above the street (world Root.z + z)")
+local siteModel = built:FindFirstChild(M.Site)
+local chunkNames = {}
+for _, c in siteModel:GetChildren() do
+	table.insert(chunkNames, c.Name)
+end
+local sep = SeoulNames.ChunkSeparator
+check(
+	table.concat(chunkNames, ",") == M.Site .. sep .. 1 .. "," .. M.Site .. sep .. 2,
+	"two chunks past Root.chunk: " .. table.concat(chunkNames, ",")
+)
+check(tostring(siteModel:GetChildren()[1].ModelStreamingMode) == "Enum.ModelStreamingMode.Atomic", "chunks are Atomic")
+check(
+	tostring(SeoulParts.model(nil, M.Towers, true).ModelStreamingMode) == "Enum.ModelStreamingMode.Persistent",
+	"a persistent model is Persistent"
+)
+
+-- the swap: a first root, a second (the first becomes the backup), a third refused while the backup stands
+local backup = SeoulNames.Root .. SeoulNames.BackupSuffix
+local first = SeoulBuild.swap(root)
+check(first.Parent == Mock.workspace and first.Name == SeoulNames.Root, "a first swap puts the root in Workspace")
+local second = SeoulBuild.swap(built)
+local kept = Mock.ServerStorage:FindFirstChild(backup)
+check(second.Parent == Mock.workspace and kept == first, "a second swap keeps the live root as " .. backup)
+local roots = 0
+for _, c in Mock.workspace:GetChildren() do
+	if c.Name == SeoulNames.Root then
+		roots += 1
+	end
+end
+check(roots == 1, "one root in Workspace after the swaps")
+local refused = not pcall(SeoulBuild.swap, SeoulBuild.buildWith(Mock.new("Folder"), {
+	plan = SeoulPlan,
+	kit = kit,
+	sections = {},
+}))
+check(refused, "a swap with the backup standing is refused")
+
+if failures > 0 then
+	error(`{failures} checks failed`)
+end
+print("ALL PASS")
