@@ -25,8 +25,8 @@ None set. Ask the user.
   seoul-s3-looks (the hanmadang entry must land with Kit.ShowVenues). b3-42 (lifts, sound zone, CityLights, STAFF
   rows, FALL_Z, Kit) is held for Seoul's MOONLIGHT turn.
 - **Rojo (all connected, moves by the four checks):** 34872 MOONLIGHT main + auto-pull; 34874 TestPlace (b1, 9dce09b1,
-  next move = b1-41-cand); 34873 TestPlace2 (b3, 23f8246b, the logging place); 34875 TestPlace3 (b3, e0ea379d);
-  34876 TestPlace4 (b4, 006b9152); d2's only: 34877 TestPlace5 (s1, 81f6bd4a: seoul towers iteration 1 + s1 SeoulShow), 34878 TestPlace6 (s4, b1a3e0fb),
+  next move = b1-41-cand); 34873 TestPlace2 (b3, 23f8246b, the logging place); 34875 TestPlace3 (handed to d2 by the user's ask 2026-11-03, e0ea379d, d2's only now);
+  34876 TestPlace4 (b4, 006b9152); d2's only: 34877 TestPlace5 (s1, 81f6bd4a: seoul towers iteration 1 + s1 SeoulShow), 34878 TestPlace6 (s4, 5a91395b = b1a3e0fb + b3's 61e52998),
   34879 TestPlace7 (s2, c335db96; worktree ../k-bbq-roblox-testplace7 made this session, placeId 111075347620240).
 - **Builders (message by id):**
   - b1 `a389c446c53e42e2f` (third b1, took over from b1.md at cfa05c57 after the second passed 400k; the old b1's implementers a6d2f054 (cand) and abf1e549 (full) report to it): b1-41-cand (room 666a94e1, nodata, wire-throw, forced scene reaching the room 1728bcfd) is
@@ -35,7 +35,7 @@ None set. Ask the user.
     seoul-s3-kit (VenueNames = main's superset), Show.Semantic -> ShowBeat, main; full suite + gate. Ready files in the
     session scratchpad: lookround.md (TestPlace, 17 Client command-bar lines, Seek_Eclipse 12/92), buildturn.md (b2:
     121-commit expected diff, the rig attribute/tag hand check), playchecklist.md. b4's 8a98181d to fold.
-  - b2 `a4686fa0135080192` (TestPlace2's old owner; ~390k tokens, replace if it passes 400k): idle except a
+  - b2 `a4686fa0135080192` RETIRED past 400k; b2.md current at df7790c7 (build-turn draft committed as docs/detail-notes/show-control/clubrig-buildturn-draft.md). Start a fresh b2 from b2.md at the user's look-round yes, for the ClubRig build turn. Old notes: idle except a
     read-only review of b1-41-cand. 41-sc at 74b9314e (reach bound), b1-41-fits merged.
   - b3 `aaaeeb973843f1ab7` (took over at 53e39afd): 24 stadium tracks logged (answer 66 keeps the short ones; answer
     68 drops the silent PeakHourVelocity); b3-42-reg final at 6b26cb94 (gate down only, 257 passed), sent to b1;
