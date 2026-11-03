@@ -1,0 +1,401 @@
+--!strict
+-- The Seoul 2100 part rows' builder (brief 42): the one place a section's plan rows become instances, so every
+-- section constructor (SeoulSite, SeoulStadium, SeoulProduction, SeoulTowers, SeoulBelow) builds its geometry the same
+-- way. The schema is docs/detail-notes/seoul/rows.md; the Python writer is studio/context/seoul_rows.py; the names
+-- (keys, column positions, shapes, flags, streams, finish prefixes, kinds) are SeoulNames.Rows.
+--   SeoulRows.build(sectionModel, tables, plan, kit) -> Counts { parts, lights, models }: builds every row key of
+--     `tables` (a SeoulPlan section table, or one a constructor built in memory: the same shape, each key a list of
+--     rows, each row a flat list in its key's column order) into sectionModel. Other keys (Lowest, PlateOpenings, a
+--     section's own data) are left alone.
+-- First SeoulRowsRead.read checks every row (its header lists each error), so a bad set errors whole, naming
+-- SeoulRows, the key and the row, before anything is built; nothing is skipped. Then, in order:
+--   Models: a Model each, ModelStreamingMode from its stream (Atomic, Persistent, Default), its attrs as attributes,
+--     its tags (Instance:AddTag), and pivotAttr (when not "") set to the CFrame of pivot {x, y, z, yaw, pitch, roll} by
+--     the parts' composition. A model with parent 0 stays outside the DataModel until the end; a nested one goes into
+--     its parent model at once (a parent is always an earlier row).
+--   Parts, in row order, into their model (0: sectionModel): a Part, a WedgePart for "wedge", a Seat when flagged
+--     "S" (a cyl or ball sets its Shape to Cylinder or Ball). Size is SeoulRowsRead.sizeOf's; CFrame =
+--     CFrame.new(Kit.world(cx, cy, Root.z + cz)) * Kit.yaw(yaw) * CFrame.Angles(0, 0, rad(pitch))
+--     * CFrame.Angles(rad(roll), 0, 0) (rows.md "The exact transform"); finish through Kit.finish ("d" decor, "n"
+--     CastShadow false); "s" Kit.structural after (nothing else is locked); meta through SeoulParts.stamp. It yields
+--     (task.wait) after each model's run of parts, and after every Root.chunk parts or other instances, whichever
+--     comes first, so no Studio call runs long.
+--   PartNames, PartTags, PartAttrs; Lights (spot, surface, point: Brightness, Range, Color from the colour finish,
+--     Shadows, Enabled, and a spot's or surface's Angle and Face; "kit:<kind>" through Kit.light with the face, then
+--     Enabled and Shadows as the row says); Attachments (offsets in the part's own plan axes: ox along sx, oy along
+--     sy, oz up, so Position = (ox, oz, -oy) as Size is (sx, sz, sy)); Beams (Attachment0 and 1, widths,
+--     LightEmission, Segments, FaceCamera, Enabled, Color and Transparency from the colour finish (opaque when it
+--     carries none), unlit by the scene, parented to part0, as Club's head beams); Emitters ("haze": a
+--     ParticleEmitter named SeoulNames.Rows.HazeEmitter filling the part's box as ECLIPSE's wash haze does
+--     (Club.hazeBox's shape, Kit.Detail's HAZE_* values, in LightColorUv; its rate HAZE_WASH_DENSITY times the part's
+--     plan area), Enabled as given); Signs (a SurfaceGui on the face, PixelsPerStud WORDMARK_PPS, one TextLabel fitted
+--     by Kit.fitLine at SeoulRowsRead.signLine's height: "plate" lit as the wordmark (WORDMARK_LIGHT), "exit" self-lit
+--     as Circulation's exit signs; the font a Kit.Display key naming a family (LabelFont, at LabelFontWeight) or an
+--     Enum.Font name); Interiors (the part made Kit.Palette.Invisible and decor, then Kit.interior with the
+--     Kit.Atmosphere.Interiors entry of that name); TabletPlaces (Kit.tabletPlace on the part, at the part's own
+--     CFrame: the row's part is the tablet's anchor) and TabletSeats (Kit.tabletSeat into that place's seat Folder);
+--     Gates (kit.Walls.park(leaf model, hx, hy, openYaw), then kit.Walls.swing(leaf, hx, hy, Root.z + hz, width,
+--     openYaw, {cx, cy}, carrier part, sound)).
+--   Last, each model with parent 0 goes into sectionModel, a write and a yield each.
+-- Types: Counts; the row records and Tables are SeoulRowsRead's.
+-- ModuleScript at ServerStorage.DalbitContext.SeoulRows. Mirror of studio/context/SeoulRows.luau in the project folder.
+local SeoulNames = require("./SeoulNames")
+local SeoulParts = require("./SeoulParts")
+local SeoulRowsRead = require("./SeoulRowsRead")
+
+type SeoulPlan = SeoulParts.SeoulPlan
+type SeoulKit = SeoulParts.SeoulKit
+type PartOpts = SeoulParts.PartOpts
+type Set = SeoulRowsRead.Set
+type PartRow = SeoulRowsRead.PartRow
+type LightRow = SeoulRowsRead.LightRow
+type SignRow = SeoulRowsRead.SignRow
+
+export type Counts = { parts: number, lights: number, models: number }
+
+local R = SeoulNames.Rows
+local S, F, L = R.Shape, R.Flag, R.Light
+local hasFlag, fail = SeoulRowsRead.hasFlag, SeoulRowsRead.fail
+local TURN = 2 * math.pi -- a full turn, in radians
+-- The engine's ends of a 0..1 range, not tuned values: LightInfluence 0 is unlit by the scene (self-lit, as Club's
+-- beams and Circulation's exit signs), LightEmission 1 full additive glow (as Club.hazeBox's puffs), Transparency 0
+-- opaque; a sequence runs from time 0 to 1.
+local ENGINE = table.freeze({ Unlit = 0, FullEmission = 1, Opaque = 0, SequenceStart = 0, SequenceEnd = 1 })
+
+local STREAMING = table.freeze({
+	[R.Stream.Atomic] = Enum.ModelStreamingMode.Atomic,
+	[R.Stream.Persistent] = Enum.ModelStreamingMode.Persistent,
+	[R.Stream.Default] = Enum.ModelStreamingMode.Default,
+})
+
+local SeoulRows = {}
+
+-- the rows' one composition (rows.md "The exact transform"), z above the street
+local function frame(kit: SeoulKit, plan: SeoulPlan, p: { number }): CFrame
+	local Kt = kit.Kit
+	return CFrame.new(Kt.world(p[1], p[2], plan.Root.z + p[3]))
+		* Kt.yaw(p[4])
+		* CFrame.Angles(0, 0, math.rad(p[5]))
+		* CFrame.Angles(math.rad(p[6]), 0, 0)
+end
+
+-- yields after every `cap` writes, and on flush() when any are pending
+type Pacer = { tick: () -> (), flush: () -> () }
+local function pacer(cap: number): Pacer
+	local n = 0
+	local function flush()
+		if n > 0 then
+			n = 0
+			task.wait()
+		end
+	end
+	return {
+		tick = function()
+			n += 1
+			if n >= cap then
+				flush()
+			end
+		end,
+		flush = flush,
+	}
+end
+
+local function buildModels(set: Set, kit: SeoulKit, plan: SeoulPlan, pace: Pacer): { Model }
+	local out: { Model } = {}
+	for i, row in set.models do
+		local m = Instance.new("Model")
+		m.Name = row.name
+		m.ModelStreamingMode = STREAMING[row.stream]
+		for k, v in row.attrs do
+			m:SetAttribute(k, v)
+		end
+		for _, t in row.tags do
+			m:AddTag(t)
+		end
+		if row.pivotAttr ~= "" then
+			m:SetAttribute(row.pivotAttr, frame(kit, plan, row.pivot))
+		end
+		if row.parent ~= 0 then
+			m.Parent = out[row.parent]
+		end
+		out[i] = m
+		pace.tick()
+	end
+	return out
+end
+
+local function newPart(row: PartRow): BasePart
+	if row.shape == S.Wedge then
+		return Instance.new("WedgePart")
+	end
+	local p: Part = if hasFlag(row.flags, F.Seat) then Instance.new("Seat") else Instance.new("Part")
+	if row.shape == S.Cyl then
+		p.Shape = Enum.PartType.Cylinder
+	elseif row.shape == S.Ball then
+		p.Shape = Enum.PartType.Ball
+	end
+	return p
+end
+
+local function buildParts(set: Set, kit: SeoulKit, plan: SeoulPlan, into: { Model }, section: Model, pace: Pacer)
+	local out: { BasePart } = {}
+	for i, row in set.parts do
+		if i > 1 and set.parts[i - 1].model ~= row.model then
+			pace.flush()
+		end
+		local p = newPart(row)
+		p.Size = SeoulRowsRead.sizeOf(row)
+		p.CFrame = frame(kit, plan, { row.cx, row.cy, row.cz, row.yaw, row.pitch, row.roll })
+		local opts: PartOpts = { decor = hasFlag(row.flags, F.Decor) }
+		if hasFlag(row.flags, F.NoShadow) then
+			opts.CastShadow = false
+		end
+		kit.Kit.finish(p, set.swatches[row.finish], opts)
+		if hasFlag(row.flags, F.Structural) then
+			kit.Kit.structural(p)
+		end
+		if row.meta ~= 0 then
+			local m = set.meta[row.meta]
+			SeoulParts.stamp(p, m.sourceId, m.group, m.component, m.placement)
+		end
+		p.Parent = if row.model == 0 then section else into[row.model]
+		out[i] = p
+		pace.tick()
+	end
+	pace.flush()
+	return out
+end
+
+local function colourOf(set: Set, key: string): Color3
+	-- a swatch is { material, colour, ... } (SeoulParts.Swatch)
+	return set.swatches[key][2] :: Color3
+end
+
+local function buildLight(set: Set, kit: SeoulKit, row: LightRow, part: BasePart): Light
+	local f = if row.face == "" then nil else set.faces[row.face]
+	if string.sub(row.class, 1, #L.Kit) == L.Kit then
+		local l = kit.Kit.light(part, string.sub(row.class, #L.Kit + 1), f)
+		l.Enabled = row.enabled
+		l.Shadows = row.shadows
+		return l
+	end
+	local l: Light
+	if row.class == L.Spot then
+		local spot = Instance.new("SpotLight")
+		spot.Range, spot.Angle = row.range, row.angle
+		if f ~= nil then
+			spot.Face = f
+		end
+		l = spot
+	elseif row.class == L.Surface then
+		local surface = Instance.new("SurfaceLight")
+		surface.Range, surface.Angle = row.range, row.angle
+		if f ~= nil then
+			surface.Face = f
+		end
+		l = surface
+	else
+		local point = Instance.new("PointLight")
+		point.Range = row.range
+		l = point
+	end
+	l.Brightness = row.brightness
+	l.Color = colourOf(set, row.colour)
+	l.Shadows = row.shadows
+	l.Enabled = row.enabled
+	l.Parent = part
+	return l
+end
+
+local function buildPartRows(set: Set, kit: SeoulKit, parts: { BasePart }, pace: Pacer)
+	for _, row in set.names do
+		parts[row.part].Name = row.name
+	end
+	for _, row in set.tags do
+		parts[row.part]:AddTag(row.tag)
+	end
+	for _, row in set.attrs do
+		parts[row.part]:SetAttribute(row.name, row.value)
+	end
+	for _, row in set.lights do
+		buildLight(set, kit, row, parts[row.part])
+		pace.tick()
+	end
+	local atts: { Attachment } = {}
+	for i, row in set.attachments do
+		local a = Instance.new("Attachment")
+		a.Name = row.name
+		a.Position = Vector3.new(row.ox, row.oz, -row.oy)
+		a.Parent = parts[row.part]
+		atts[i] = a
+		pace.tick()
+	end
+	for _, row in set.beams do
+		local b = Instance.new("Beam")
+		b.Attachment0, b.Attachment1 = atts[row.att0], atts[row.att1]
+		b.Width0, b.Width1 = row.width0, row.width1
+		b.LightEmission = row.emission
+		b.LightInfluence = ENGINE.Unlit
+		b.Segments = row.segments
+		b.FaceCamera = row.faceCamera
+		b.Color = ColorSequence.new(colourOf(set, row.colour))
+		local t = set.swatches[row.colour].Transparency
+		b.Transparency = NumberSequence.new(if t ~= nil then t else ENGINE.Opaque)
+		b.Enabled = row.enabled
+		b.Parent = parts[row.part0]
+		pace.tick()
+	end
+end
+
+-- ECLIPSE's wash haze (Club.hazeBox) filling part's box, its rate by the part's plan area
+local function haze(kit: SeoulKit, part: BasePart, enabled: boolean): ParticleEmitter
+	local D = kit.Kit.Detail
+	local e = Instance.new("ParticleEmitter")
+	e.Name = R.HazeEmitter
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	e.Rate = D.HAZE_WASH_DENSITY * part.Size.X * part.Size.Z
+	e.Lifetime = NumberRange.new(D.HAZE_LIFE / 2, D.HAZE_LIFE)
+	e.Speed = NumberRange.new(0, D.HAZE_WASH_DRIFT)
+	-- any direction: the puffs wander, they don't stream
+	e.SpreadAngle = Vector2.new(math.deg(TURN / 2), math.deg(TURN / 2))
+	e.Size = NumberSequence.new(D.HAZE_SIZE)
+	e.Rotation = NumberRange.new(0, math.deg(TURN))
+	e.RotSpeed = NumberRange.new(-D.HAZE_WASH_SPIN, D.HAZE_WASH_SPIN)
+	local f, t, clear = D.HAZE_WASH_FADE, D.HAZE_WASH_T, kit.Kit.Palette.Invisible.Transparency
+	e.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(ENGINE.SequenceStart, clear),
+		NumberSequenceKeypoint.new(f, t),
+		NumberSequenceKeypoint.new(ENGINE.SequenceEnd - f, t),
+		NumberSequenceKeypoint.new(ENGINE.SequenceEnd, clear),
+	})
+	e.Color = ColorSequence.new(kit.Kit.LightColorUv)
+	e.LightEmission = ENGINE.FullEmission
+	e.LightInfluence = ENGINE.Unlit
+	e.Brightness = D.HAZE_WASH_BRIGHTNESS
+	e.Texture = D.HAZE_TEXTURE
+	e.Enabled = enabled
+	e.Parent = part
+	return e
+end
+
+-- the label's font: a Kit.Display family (at LabelFontWeight) or an Enum.Font (SeoulRowsRead checked it is one)
+local function setFont(kit: SeoulKit, label: TextLabel, font: string)
+	local Disp = kit.Kit.Display
+	local family = ((Disp :: unknown) :: { [string]: unknown })[font]
+	if type(family) == "string" then
+		local weight = Enum.FontWeight:FromName(Disp.LabelFontWeight)
+		if weight ~= nil then
+			label.FontFace = Font.new(family, weight)
+		else
+			fail(font, `Kit.Display.LabelFontWeight {Disp.LabelFontWeight} isn't an Enum.FontWeight`)
+		end
+		return
+	end
+	local item = Enum.Font:FromName(font)
+	if item ~= nil then
+		label.Font = item
+	else
+		fail(font, "isn't an Enum.Font")
+	end
+end
+
+local function sign(set: Set, kit: SeoulKit, row: SignRow, part: BasePart): SurfaceGui
+	local D = kit.Kit.Detail
+	local f = set.faces[row.face]
+	local _, h = SeoulRowsRead.faceSize(part.Size, f)
+	local pps = D.WORDMARK_PPS
+	local g = Instance.new("SurfaceGui")
+	g.Face = f
+	g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	g.PixelsPerStud = pps
+	g.LightInfluence = if row.style == R.Sign.Exit then ENGINE.Unlit else D.WORDMARK_LIGHT
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = kit.Kit.Palette.Invisible.Transparency
+	label.Text = row.text
+	setFont(kit, label, row.font)
+	label.TextColor3 = colourOf(set, row.colour)
+	kit.Kit.fitLine(label, SeoulRowsRead.signLine(kit, row.style, h) * pps, h * pps)
+	label.Parent = g
+	g.Parent = part
+	return g
+end
+
+local function buildFixtures(set: Set, kit: SeoulKit, parts: { BasePart }, pace: Pacer)
+	for _, row in set.emitters do
+		haze(kit, parts[row.part], row.enabled)
+		pace.tick()
+	end
+	for _, row in set.signs do
+		sign(set, kit, row, parts[row.part])
+		pace.tick()
+	end
+	local entries = kit.Kit.Atmosphere.Interiors.Entries
+	for _, row in set.interiors do
+		local part = parts[row.part]
+		kit.Kit.finish(part, kit.Kit.Palette.Invisible, { decor = true })
+		kit.Kit.interior(part, entries[row.entry])
+		pace.tick()
+	end
+	local lists: { Folder } = {}
+	for i, row in set.tabletPlaces do
+		local part = parts[row.part]
+		local _, list = kit.Kit.tabletPlace(part, part.CFrame, row.place, row.key, row.name, row.tablet)
+		lists[i] = list
+		pace.tick()
+	end
+	for _, row in set.tabletSeats do
+		kit.Kit.tabletSeat(lists[row.list], parts[row.seat], row.name)
+		pace.tick()
+	end
+end
+
+local function buildGates(set: Set, kit: SeoulKit, plan: SeoulPlan, models: { Model }, parts: { BasePart }, pace: Pacer)
+	local W = kit.Walls
+	if W == nil then
+		if #set.gates > 0 then
+			fail(R.Key.Gates, "the kit has no Walls (Build.Walls), which a gate needs")
+		end
+		return
+	end
+	for _, row in set.gates do
+		local leaf = models[row.model]
+		W.park(leaf, row.hx, row.hy, row.openYaw)
+		local centre = { row.cx, row.cy }
+		W.swing(
+			leaf,
+			row.hx,
+			row.hy,
+			plan.Root.z + row.hz,
+			row.width,
+			row.openYaw,
+			centre,
+			parts[row.carrier],
+			row.sound
+		)
+		pace.tick()
+	end
+end
+
+function SeoulRows.build(sectionModel: Model, tables: unknown, plan: SeoulPlan, kit: SeoulKit): Counts
+	if type(tables) ~= "table" then
+		return fail(sectionModel.Name, "the table set must be a table")
+	end
+	local set = SeoulRowsRead.read(tables :: { [string]: unknown }, kit)
+	local pace = pacer(plan.Root.chunk)
+	local models = buildModels(set, kit, plan, pace)
+	local parts = buildParts(set, kit, plan, models, sectionModel, pace)
+	buildPartRows(set, kit, parts, pace)
+	buildFixtures(set, kit, parts, pace)
+	buildGates(set, kit, plan, models, parts, pace)
+	pace.flush()
+	for i, row in set.models do
+		if row.parent == 0 then
+			models[i].Parent = sectionModel
+			task.wait()
+		end
+	end
+	return { parts = #set.parts, lights = #set.lights, models = #set.models }
+end
+
+return table.freeze(SeoulRows)
