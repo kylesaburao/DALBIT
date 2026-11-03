@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Seoul part rows, the Python side: the writer every Seoul section generator (seoul_<area>.py) uses to emit its
 geometry as the shared row tables (docs/detail-notes/seoul/rows.md, the schema), and the transform that tells a
-section exactly where the Luau builder (SeoulParts.rows) puts each part. Pure Python 3, stdlib only.
+section exactly where the Luau builder (SeoulRows.build) puts each part. Pure Python 3, stdlib only.
 
 What it owns
 - The key names (KEY_*), the encoded column order (COLUMNS) and the decoded one (FIELDS), the shape names (SHAPE_*),
   the part flag letters (FLAG_*), the stream modes (STREAM_*), the finish prefixes (FINISH_*), the light, sign and
-  emitter kinds and the attribute kinds (ATTR_*): one definition each, imported by the core and the sections.
+  emitter kinds, the attribute kinds (ATTR_KIND_*) and the show's attribute names and venue id (ATTR_SHOW_DOMAIN,
+  ATTR_SHOW_SAMPLE, ATTR_VENUE, VENUE_ID, mirrors of their Luau sources): one definition each, imported by the core and
+  the sections.
 - `is_finish(key)`: whether a string is a finish key (FINISH_*).
 - `RowWriter` (alias `Rows`), the writer. The plan core hands one out as `ctx.rows()`; it needs no ctx. Every index
   it returns is 1-based into its own key's list; 0 means none (a part's model or a model's parent 0 is the section's
@@ -22,10 +24,10 @@ SeoulPlan's literals type as { { number } } under luau-lsp. Each string cell is 
 one `Strings` list (de-duplicated, in first-use order; 0 is the empty string: an optional face, colour, flags or
 pivotAttr left out); each boolean is 0 or 1 (BOOL_FALSE, BOOL_TRUE). A Models row is {name, parent, stream, pivotAttr,
 then the pivot's x, y, z, yaw, pitch, roll} (zeros with pivotAttr 0); its attrs go to `ModelAttrs` {model, name, kind,
-value} and its tags to `ModelTags` {model, tag}; `PartAttrs` is {part, name, kind, value} likewise, kind ATTR_NUMBER
-(value the number), ATTR_STRING (value a Strings index) or ATTR_BOOLEAN (value 0 or 1). STRING_COLUMNS and
-BOOL_COLUMNS name the string and boolean columns of each key; OPTIONAL_STRING_COLUMNS those string columns that may be
-NO_STRING.
+value} and its tags to `ModelTags` {model, tag}; `PartAttrs` is {part, name, kind, value} likewise, kind
+ATTR_KIND_NUMBER (value the number), ATTR_KIND_STRING (value a Strings index) or ATTR_KIND_BOOLEAN (value 0 or 1).
+STRING_COLUMNS and BOOL_COLUMNS name the string and boolean columns of each key; OPTIONAL_STRING_COLUMNS those string
+columns that may be NO_STRING.
 
 API (RowWriter)
     model(name, parent=0, stream=STREAM_ATOMIC, attrs=None, tags=None, pivot_attr="", pivot=None) -> Models index
@@ -59,7 +61,7 @@ API (RowReader, from reader(tables))
     meta(index) -> {source_id, group, component, placement}
     model(index) -> {name, parent, stream, attrs, tags, pivot_attr, pivot} (attrs and tags reassembled)
     It raises ValueError on a cell that isn't a number, a string index that names no string, a boolean that isn't 0 or
-    1, an attribute kind that isn't ATTR_*, or a ModelAttrs or ModelTags row whose model names no Models row.
+    1, an attribute kind that isn't ATTR_KIND_*, or a ModelAttrs or ModelTags row whose model names no Models row.
 
 The exact transform (rows.md "The exact transform"; Luau and Python alike)
     Size = Vector3.new(sx, sz, sy); CFrame = CFrame.new(Kit.world(cx, cy, Root.z + cz)) * Kit.yaw(yaw)
@@ -176,10 +178,16 @@ BOOL_COLUMNS = {
 NO_STRING = 0  # the Strings index of the empty string
 BOOL_FALSE = 0
 BOOL_TRUE = 1
-ATTR_NUMBER = 1  # an attribute's kind: its value the number
-ATTR_STRING = 2  # its value a Strings index
-ATTR_BOOLEAN = 3  # its value 0 or 1
-ATTR_KINDS = (ATTR_NUMBER, ATTR_STRING, ATTR_BOOLEAN)
+ATTR_KIND_NUMBER = 1  # an attribute's kind: its value the number
+ATTR_KIND_STRING = 2  # its value a Strings index
+ATTR_KIND_BOOLEAN = 3  # its value 0 or 1
+ATTR_KINDS = (ATTR_KIND_NUMBER, ATTR_KIND_STRING, ATTR_KIND_BOOLEAN)
+
+# The show's names a section's PartAttrs and rows use (answer 63). Python can't import Luau, so each mirrors its source:
+ATTR_SHOW_DOMAIN = "ShowDomain"  # mirrors SeoulNames.Attr.ShowDomain (a lit strip's show domain)
+ATTR_SHOW_SAMPLE = "ShowSample"  # mirrors SeoulNames.Attr.ShowSample (a lit strip's sample)
+ATTR_VENUE = "ShowVenue"  # mirrors VenueNames.Attr.Venue (b1's venues.md v1.3)
+VENUE_ID = "hanmadang"  # mirrors the stadium's Kit.ShowVenues id (s3's entry)
 
 SHAPE_BOX = "box"
 SHAPE_WEDGE = "wedge"
@@ -605,10 +613,10 @@ class _Strings:
 def _attr_cells(strings, value):
     """(kind, value) of an attribute value as two numbers."""
     if isinstance(value, bool):
-        return ATTR_BOOLEAN, BOOL_TRUE if value else BOOL_FALSE
+        return ATTR_KIND_BOOLEAN, BOOL_TRUE if value else BOOL_FALSE
     if isinstance(value, str):
-        return ATTR_STRING, strings.put(value)
-    return ATTR_NUMBER, value
+        return ATTR_KIND_STRING, strings.put(value)
+    return ATTR_KIND_NUMBER, value
 
 
 def _encode_row(strings, key, row):
@@ -700,11 +708,11 @@ class RowReader:
         return v == BOOL_TRUE
 
     def _attr(self, kind, value):
-        if kind == ATTR_NUMBER:
+        if kind == ATTR_KIND_NUMBER:
             return value
-        if kind == ATTR_STRING:
+        if kind == ATTR_KIND_STRING:
             return self._string(value, True)
-        if kind == ATTR_BOOLEAN:
+        if kind == ATTR_KIND_BOOLEAN:
             return self._bool(value)
         _bad("an attribute kind must be one of %s, got %r" % (ATTR_KINDS, kind))
 
