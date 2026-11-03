@@ -5,9 +5,10 @@
 -- (SkySync's event flag, through DancePlay.eventOf) the confetti falls over the pit too, a frame later, so it takes the
 -- wash ClubRig turns red on a red peak. A track with no map has no peaks here (the loudness detector's are ClubRig's
 -- alone). The show path (Kit.ClubLife.Show.Families.Blasts on, RoomBlasts): outside BASELINE phrases and with the
--- player's reduce motion off, the room's events replace those peak triggers, RoomBlasts firing ClubBlasts.co2 and
--- ClubBlasts.confetti (deferred a frame, as today) itself; every other frame takes today's path exactly. ClubPeaks
--- steps on every frame either way, so today's path never fires a peak it passed while the show drove the blasts. The
+-- player's reduce motion off, the room's events replace those peak triggers, RoomBlasts firing
+-- ClubBlasts.co2Nozzles and ClubBlasts.confetti (deferred a frame, as today) itself; every other frame takes today's
+-- path exactly. ClubPeaks steps on every frame either way, so today's path never fires a peak it passed while the show
+-- drove the blasts. The
 -- room's event source (b3's event generator, its scene source and the room flash guard) plugs in at `source` below;
 -- with none wired every frame takes today's path. The set's player is DancePlay.musicOf's (ClubRig's Music value);
 -- while it is not streamed in nothing fires, and the frame after it returns starts afresh (a cue or event it passed
@@ -44,13 +45,14 @@ local eventOn = DancePlay.eventOf(life)
 ClubBlasts.start()
 
 local Kit = require(ReplicatedStorage.DalbitShared.Kit)
--- the room's event source (brief 41 item 19's event generator, scene source and flash guard); none is wired yet
+-- the room's event source (brief 41 item 19's event generator, scene source and flash guard); none is wired yet. Its
+-- jets' emitters are ClubBlastsLayout.nozzleIds(ClubBlastsNames.Made.NozzlePrefix, ClubBlastsConfig.Co2)
 local source: RoomBlasts.Source? = nil
 local blasts = RoomBlasts.new({
 	show = Kit.ClubLife.Show, -- ECLIPSE's venue Show values (Kit.Venues.eclipse.Show, docs/detail-notes/show-control/venues.md)
 	source = source,
 	fire = {
-		co2 = ClubBlasts.co2,
+		co2Nozzles = ClubBlasts.co2Nozzles,
 		confetti = function()
 			task.defer(ClubBlasts.confetti)
 		end,

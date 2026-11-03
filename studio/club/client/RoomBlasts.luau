@@ -17,21 +17,25 @@
 --     ran (ran the playback the frame should have advanced, 0 while paused): ClubCues' own seek rule
 --   RoomBlasts.new(deps) -> RoomBlasts
 --     deps.show is the venue's Show table (its Families.Blasts switch and its Rooms rows); deps.source the room's events (Source, below; nil while no
---     generator is wired: every frame is Mode.Today, warned once when enabled); deps.fire ClubBlasts' existing API
+--     generator is wired: every frame is Mode.Today, warned once when enabled); deps.fire ClubBlasts' API (Fire)
 --   blasts.step(frame) -> Mode
 --     Mode.Today with the switch off, no source, no track, a track the generator gives no events for, a BASELINE
 --     phrase (or a time no scene covers), or the player's reduce motion on. Otherwise Mode.Show, and each event the
---     frame crosses fires once: jets as fire.co2() when source.accept takes its flash (family RoomFamily.Events, the
---     guard's lowest tier, answer 20), confetti as fire.confetti() on an event night only (today's rule). Sparks and
---     puffs have no renderer here and are skipped (warned once per family). The track's events run through one
---     Show/EventCursor per track (skip_on_seek): a seek either way, a late join, a track change or the music
+--     frame crosses fires once: jets as fire.co2Nozzles(event.emitterIds) when source.accept takes its flash (family
+--     RoomFamily.Events, the guard's lowest tier, answer 20), so each step of a left_right or mirrored sequence blasts
+--     its own nozzles (an all_at_once step names them all); confetti as fire.confetti() under two gates, below.
+--     Sparks and puffs have no renderer here and are skipped (warned once per family). The track's events run through
+--     one Show/EventCursor per track (skip_on_seek): a seek either way, a late join, a track change or the music
 --     streaming back in resets it at the frame's time, so no old event fires (I06). The cursor advances on every frame
 --     of a track with events, Today frames included, whose crossings are dropped, so a scene or comfort change never
 --     fires an earlier event late. The generator runs once per track key; its list (or none) is kept.
 -- Reduce motion: nothing flashes here, so jets never fire on the show path; the frame is Mode.Today, today's path,
 -- whose jets and confetti run at ClubBlastsConfig.ReduceShare of their rates (and the jets' speed), no flash.
--- The RoomEvent fields ClubBlasts' API can't take (intensity, emitterIds, duration, seed) are not used, except the
--- intensity as the jet's flash priority within its family.
+-- Confetti's two gates: today's event-night gate (frame.eventNight, here) and the scene's confetti permission (its
+-- event row, which RoomEvents applies when it compiles: event_peak, selected_peak or off). Both must pass; the
+-- permission only narrows the event-night rule, never fires confetti on a night without an event.
+-- The RoomEvent fields ClubBlasts' API doesn't take (duration, seed) are not used; the intensity is the jet's flash
+-- priority within its family, and the emitterIds are the nozzle ids (ClubBlastsLayout.nozzleIds) the jets blast.
 -- State: each object's own (its track, cursor, events cache), none at module level.
 -- Test: studio/club/tests/blasts_room.luau. ModuleScript at ReplicatedStorage.DalbitClub.RoomBlasts. Mirror of
 -- studio/club/client/RoomBlasts.luau.
@@ -59,8 +63,8 @@ export type Source = {
 	accept: (request: FlashRequest) -> boolean,
 }
 
--- ClubBlasts' existing API: one jet blast, one confetti fall
-export type Fire = { co2: () -> (), confetti: () -> () }
+-- ClubBlasts' API: one jet blast from the named nozzles, one confetti fall
+export type Fire = { co2Nozzles: (ids: { string }) -> (), confetti: () -> () }
 
 export type Deps = {
 	show: unknown,
@@ -189,7 +193,7 @@ local function fireEvent(event: RoomEvent, frame: Frame, source: Source, fire: F
 			id = event.id,
 		}
 		if source.accept(request) then
-			fire.co2()
+			fire.co2Nozzles(event.emitterIds)
 		end
 	elseif event.family == RoomNames.EventFamily.Confetti then
 		if frame.eventNight then
