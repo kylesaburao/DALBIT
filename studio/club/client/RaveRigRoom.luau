@@ -15,8 +15,9 @@
 --     the heads' scene at the set's position (RaveShow's sceneAt; nil with no heads' show or no track: BASELINE)
 --   RaveRigRoom.scope(h, c, level, scope, params, scene) -> string?
 --     the scope to ask: Rave_OwnAll at Club while the room drives the lasers in scene (Families.Lasers on, a row for
---     the scene, the lasers' rig built), so ClubRig leaves the fan to RaveRig; else scope as given (BASELINE at Club
---     stays Rave_OwnLoop, ClubRig's fan, today's code)
+--     the scene, the lasers' rig built and, with venue.fromSession, the session's last frame fed laser frames: h.lasersOn,
+--     so a track still compiling or a frame with no room intent keeps ClubRig's fan), so ClubRig leaves the fan to
+--     RaveRig; else scope as given (BASELINE at Club stays Rave_OwnLoop, ClubRig's fan, today's code)
 --   RaveRigRoom.step(h, ctx, c, scene, pos, dt, track, reduceMotion, frame?)
 --     this frame's room, after ClubRave.frame, its frames fed (feed below), one path a venue: with venue.fromSession,
 --     the venue session's frame (VenueShow.Frame: frame.room's laser and arch frames where frame.row gives intent,
@@ -187,7 +188,8 @@ function RaveRigRoom.scene(_h: RoomRig, show: SceneSource?, track: string?, pos:
 	return show.sceneAt(track, pos)
 end
 
--- the room drives the lasers in scene: the switch, a row, and every unit's frame
+-- the room drives the lasers in scene: the switch, a row, every unit's frame and, from the session, its last frame's
+-- laser frames
 local function drivesLasers(h: RoomRig, c: Cache, scene: string?): boolean
 	if h.cache ~= c then
 		build(h, c)
@@ -197,6 +199,7 @@ local function drivesLasers(h: RoomRig, c: Cache, scene: string?): boolean
 		and h.rows[scene] ~= nil
 		and h.room ~= nil
 		and #h.room.lasers == #c.lasers
+		and (not h.venue.fromSession or h.lasersOn)
 end
 
 -- the frame with projector id in frames, or nil

@@ -18,19 +18,24 @@
 --         track (or one not compilable yet) gives an empty frame: headCount 0, room nil, no events. A comfort other
 --         than the one its room was compiled under (the player's flash rate or reduce motion) recompiles the room
 --         (VenueTrack.compileRoom: the heads' onsets under it), a frame that allocates, and resets the cursors;
---       - the heads, with deps.show.Heads on and a compiled Show: show.evaluate (or evaluateForced with input.scene,
---         when the track's config lists it; an unlisted forced scene keeps the plan, warned once per track and scene)
+--       - the forced scene: input.scene when the track's config lists it (an unlisted one keeps the plan for the heads
+--         and the room, warned once per track and scene), else nil, the plan;
+--       - the heads, with deps.show.Heads on and a compiled Show: show.evaluate (or evaluateForced with the forced scene)
 --         into the track's intents, frame.heads and frame.headCount. Through the room's headsGate: the last heads' onset
 --         at or before songTime whose flash the guard refused (read once at compile) holds the pulse at its floor until
 --         the next onset, the frame evaluated under the held comfort (reduceMotion true, comfort's flashMaxRate) into a
 --         second intents table, frame.headsHeld true. Not under reduced motion (nothing pulses) or a forced scene;
---       - the room, with a compiled RoomShow: Beat.sample and Semantic.at at songTime give the inputs (the beat, its
+--       - the room, with a compiled RoomShow: the track's (the plan's), or under a forced scene its forced room
+--         (VenueTrack.forcedRoom: the scene's row over the whole track, compiled on the scene's first frame, a frame
+--         that allocates, then cached; none for a forced BASELINE or a forced room that failed, so the room has no
+--         intent and today's code runs). Beat.sample and Semantic.at at songTime give the inputs (the beat, its
 --         period, the semantic accent, allAccent and energy; the accent RoomShow's starting one where the policy has
 --         none) and RoomShow.evaluate fills frame.room (show.output) and frame.row; frame.accent, allAccent and energy
 --         are the semantic state's. A row with a has* flag false is warned once per track and flag (hasAtmosphere only
 --         for a venue with zones). frame.roomShow is the compiled RoomShow (RoomHaze's frame.puffs is its puffs);
---       - the events: room.events (room.calmEvents under input.comfort.reduceMotion) and room.puffs, each through its
---         own EventCursor (skip_on_seek): a track change, a switch between the two lists and input.jumped reset them,
+--       - the events: the frame's room's events (calmEvents under input.comfort.reduceMotion) and puffs, each through
+--         its own EventCursor (skip_on_seek): a track change, a forced scene's change (the plan's room and a forced
+--         one, or two forced ones), a switch between the two lists and input.jumped reset them,
 --         so a seek or a join never replays a burst (I06). frame.events and frame.puffs are the RoomEvents fired this
 --         frame (RoomBlasts' and RoomHaze's), in (time, id) order, buffers reused every frame.
 --   session.sceneAt(trackKey, songTime, scene?) -> SceneId?
@@ -38,7 +43,8 @@
 --     lists, that scene within the track's beats (the forced cue spans them); else the score cue's at songTime's beat.
 --     nil before the track is compiled, outside its beats or where no cue covers the beat (BASELINE). Allocates nothing
 --   session.blastsSource() -> RoomBlasts.Source
---     the compiled tracks as RoomBlasts' event source: events a prepared track's room.events (nil: not compiled or
+--     the compiled tracks as RoomBlasts' event source, always the plan's (RoomBlasts keeps one list per track, so a
+--     forced scene doesn't reach the blasts): events a prepared track's room.events (nil: not compiled or
 --     no room), sceneAt the session's sceneAt with no forced scene (nil: none, BASELINE), accept the room's flash plan's
 --     verdict (FlashGuard.accepted of RoomShow.requestId(request.family, request.id))
 --   session.trackOf(trackKey) -> VenueTrack.Track?   the compiled track, for tests and diagnostics
@@ -118,6 +124,8 @@ type State = {
 	epoch: number,
 	trackKey: string?,
 	calm: boolean?,
+	-- the last frame's forced scene (nil: the plan), so a change resets the cursors
+	scene: SceneId?,
 }
 
 -- the events a cursor fires this frame, as RoomEvents into out (cleared first)
@@ -163,13 +171,12 @@ local function forcedOn(t: Track, scene: SceneId?, warnOnce: ClubWarn.Warner): S
 	return nil
 end
 
-local function stepHeads(deps: Deps, s: State, t: Track, input: Input, warnOnce: ClubWarn.Warner)
+local function stepHeads(deps: Deps, s: State, t: Track, input: Input, scene: SceneId?)
 	local frame, show = s.frame, t.heads
 	if not deps.show.Heads or show == nil then
 		return
 	end
 	local comfort = input.comfort
-	local scene: SceneId? = forcedOn(t, input.scene, warnOnce)
 	if scene ~= nil then
 		frame.heads, frame.headCount = t.out, show.evaluateForced(scene, input.songTime, comfort, t.out)
 	elseif not comfort.reduceMotion and refusedAt(t, input.songTime) then
@@ -192,8 +199,8 @@ local function checkFlag(t: Track, on: boolean, flag: string, warnOnce: ClubWarn
 	end
 end
 
-local function stepRoom(t: Track, frame: Frame, input: Input, warnOnce: ClubWarn.Warner)
-	local room, clock = t.room, t.clock
+local function stepRoom(t: Track, room: RoomShow.RoomShow?, frame: Frame, input: Input, warnOnce: ClubWarn.Warner)
+	local clock = t.clock
 	if room == nil or clock == nil then
 		return
 	end
@@ -217,15 +224,20 @@ local function stepRoom(t: Track, frame: Frame, input: Input, warnOnce: ClubWarn
 	end
 end
 
-local function stepEvents(s: State, t: Track, input: Input)
+-- the frame's event lists: the plan's, a forced room's, or none (a forced scene with no room)
+type Lists = { events: Cursor, calmEvents: Cursor, puffs: Cursor }
+local NO_CURSOR = VenueTrack.NoCursor
+local NO_LISTS: Lists = table.freeze({ events = NO_CURSOR, calmEvents = NO_CURSOR, puffs = NO_CURSOR })
+
+local function stepEvents(s: State, lists: Lists, scene: SceneId?, input: Input)
 	local frame = s.frame
 	local calm = input.comfort.reduceMotion
 	local jumped = input.jumped
-	if calm ~= s.calm then
-		s.calm, s.epoch, jumped = calm, s.epoch + 1, true
+	if calm ~= s.calm or scene ~= s.scene then
+		s.calm, s.scene, s.epoch, jumped = calm, scene, s.epoch + 1, true
 	end
-	fire(if calm then t.calmEvents else t.events, s.epoch, input.songTime, jumped, frame.events)
-	fire(t.puffs, s.epoch, input.songTime, jumped, frame.puffs)
+	fire(if calm then lists.calmEvents else lists.events, s.epoch, input.songTime, jumped, frame.events)
+	fire(lists.puffs, s.epoch, input.songTime, jumped, frame.puffs)
 end
 
 -- the heads' scene at songTime: a listed forced scene within the track's beats, else the score cue's at its beat
@@ -276,7 +288,10 @@ function VenueShow.new(deps: Deps): Session
 			return nil
 		end
 		if logged == nil then
-			warnOnce("the track has no Show/TrackData analysis; its heads play BASELINE alone at the default energy", trackKey)
+			warnOnce(
+				"the track has no Show/TrackData analysis; its heads play BASELINE alone at the default energy",
+				trackKey
+			)
 		end
 		local made = VenueTrack.compile(deps, trackKey, length, comfort, warnOnce)
 		tracks[trackKey] = made
@@ -297,9 +312,18 @@ function VenueShow.new(deps: Deps): Session
 			VenueTrack.compileRoom(deps, t, input.comfort, warnOnce)
 			s.epoch += 1
 		end
-		stepHeads(deps, s, t, input, warnOnce)
-		stepRoom(t, frame, input, warnOnce)
-		stepEvents(s, t, input)
+		local scene: SceneId? = forcedOn(t, input.scene, warnOnce)
+		local forced = if scene ~= nil then VenueTrack.forcedRoom(deps, t, scene, warnOnce) else nil
+		stepHeads(deps, s, t, input, scene)
+		if scene == nil then
+			stepRoom(t, t.room, frame, input, warnOnce)
+			stepEvents(s, t, nil, input)
+		elseif forced ~= nil then
+			stepRoom(t, forced.room, frame, input, warnOnce)
+			stepEvents(s, forced, scene, input)
+		else
+			stepEvents(s, NO_LISTS, scene, input)
+		end
 		return frame
 	end
 

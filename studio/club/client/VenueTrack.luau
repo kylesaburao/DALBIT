@@ -23,7 +23,17 @@
 --         room.headsGate at its time (track.refused[i], track.onsetTimes[i]);
 --       - the event cursors: one per list (room.events, room.calmEvents, room.puffs) over RoomEvents.cursorEvents,
 --         with RoomEvents.byId, so a frame maps a fired ShowEvent back to its RoomEvent.
---     It records comfort's flashMaxRate and reduceMotion on the track.
+--     It records comfort's flashMaxRate and reduceMotion on the track, and drops the forced rooms (forcedRoom).
+--   VenueTrack.forcedRoom(deps, track, scene, warnOnce) -> Forced?
+--     the room a forced scene plays (Kit.ClubLife.Show.ForceScene, as the heads' evaluateForced): a RoomShow compiled
+--     as compileRoom's over a one-cue score, the heads' score with its cues replaced by scene's whole-track forced cue
+--     (Show/ScenePlan.forcedCue over the track's config and beat map, the cue the heads' evaluateForced plays), so the
+--     scene's row spans the track, under the comfort the track's room was compiled under, with its own event cursors.
+--     Its flash plan is the guard's for that score (lasers, architecture and events; no heads' onsets, as the heads
+--     under a forced scene are never gated). Compiled on the first ask for the scene and cached on the track, a failure
+--     too (warned once, nil ever after), until compileRoom drops them. nil for BASELINE (today's room: no row), with
+--     no deps.room, heads' Show, beat map or compiled room, and for a scene the track's config doesn't list.
+--   VenueTrack.NoCursor: the cursor of a list with no events (frozen; fires nothing)
 --   VenueTrack.comfortChanged(track, comfort) -> boolean
 --     whether comfort differs from the one the track's room was compiled under (VenueShow recompiles the room then)
 --   VenueTrack.lastAtOrBefore(times, t) -> number
@@ -37,6 +47,7 @@ local RoomEvents = require("./Show/RoomEvents")
 local RoomNames = require("./Show/RoomNames")
 local RoomShow = require("./Show/RoomShow")
 local RoomTypes = require("./Show/RoomTypes")
+local ScenePlan = require("./Show/ScenePlan")
 local Semantic = require("./Show/Semantic")
 local ShowCore = require("./Show/ShowCore")
 local ShowNames = require("./Show/ShowNames")
@@ -105,6 +116,9 @@ export type Deps = {
 -- one list's cursor (nil when its events make none) and its events by id
 export type Cursor = { cursor: EventCursor.EventCursor?, byId: { [string]: RoomEvent } }
 
+-- a forced scene's room (forcedRoom) and its event cursors
+export type Forced = { room: RoomShow.RoomShow, events: Cursor, calmEvents: Cursor, puffs: Cursor }
+
 export type Track = {
 	key: string,
 	duration: number,
@@ -124,6 +138,8 @@ export type Track = {
 	events: Cursor,
 	calmEvents: Cursor,
 	puffs: Cursor,
+	-- the forced scenes' rooms by scene, false for one that failed (forcedRoom)
+	forced: { [SceneId]: Forced | false },
 	sample: RoomTypes.BeatSample,
 	state: RoomTypes.SemanticState,
 	inputs: RoomTypes.RoomInputs,
@@ -135,6 +151,8 @@ export type Track = {
 local NO_CURSOR: Cursor = table.freeze({ cursor = nil, byId = table.freeze({}) })
 
 local VenueTrack = {}
+
+VenueTrack.NoCursor = NO_CURSOR
 
 function VenueTrack.lastAtOrBefore(times: { number }, t: number): number
 	local lo, hi = 1, #times
@@ -207,6 +225,52 @@ local function clearRoom(t: Track)
 	table.clear(t.onsetTimes)
 	table.clear(t.refused)
 	t.events, t.calmEvents, t.puffs = NO_CURSOR, NO_CURSOR, NO_CURSOR
+	table.clear(t.forced)
+end
+
+-- the venue's RoomShow over score with the heads' onsets, or nil (warned once, detail what)
+local function roomOf(
+	deps: Deps,
+	t: Track,
+	score: ShowTypes.ShowScore,
+	clock: RoomTypes.BeatClock,
+	headOnsets: { Onset },
+	what: string,
+	warnOnce: ClubWarn.Warner
+): RoomShow.RoomShow?
+	local room, config = deps.room :: RoomVenue, t.config :: ShowConfig
+	local key = t.key
+	local cuesOf = deps.trackCues
+	local ok, result = pcall(RoomShow.compile, {
+		trackKey = key,
+		analysis = config.analysis,
+		clock = clock,
+		score = score,
+		trackCues = if cuesOf ~= nil then cuesOf(key, config.analysis) else nil,
+		rows = room.rows,
+		semantic = room.semantic,
+		lasers = room.lasers,
+		arch = room.arch,
+		atmosphere = room.atmosphere(key, clock),
+		events = room.events,
+		flash = room.flash,
+		flashTolerance = room.flashTolerance,
+		headOnsets = headOnsets,
+	})
+	if not ok then
+		warnOnce("the room's compile raised; the room keeps today's code", what .. ": " .. tostring(result))
+		return nil
+	end
+	local made: Outcome<RoomShow.RoomShow> = result
+	if not made.ok then
+		warnOnce("the room doesn't compile; the room keeps today's code", what .. ": " .. made.reason)
+		return nil
+	end
+	local r: RoomShow.RoomShow = made.value
+	if #r.cues.missing > 0 then
+		warnOnce("scenes with no room row keep today's room", what .. ": " .. table.concat(r.cues.missing, ", "))
+	end
+	return r
 end
 
 function VenueTrack.compileRoom(deps: Deps, t: Track, comfort: ComfortPolicy, warnOnce: ClubWarn.Warner)
@@ -223,37 +287,11 @@ function VenueTrack.compileRoom(deps: Deps, t: Track, comfort: ComfortPolicy, wa
 		return
 	end
 	local headOnsets = onsetsOf(show, comfort, warnOnce)
-	local cuesOf = deps.trackCues
-	local ok, result = pcall(RoomShow.compile, {
-		trackKey = key,
-		analysis = config.analysis,
-		clock = clock.value,
-		score = show.score,
-		trackCues = if cuesOf ~= nil then cuesOf(key, config.analysis) else nil,
-		rows = room.rows,
-		semantic = room.semantic,
-		lasers = room.lasers,
-		arch = room.arch,
-		atmosphere = room.atmosphere(key, clock.value),
-		events = room.events,
-		flash = room.flash,
-		flashTolerance = room.flashTolerance,
-		headOnsets = headOnsets,
-	})
-	if not ok then
-		warnOnce("the room's compile raised; the room keeps today's code", key .. ": " .. tostring(result))
+	local r = roomOf(deps, t, show.score, clock.value, headOnsets, key, warnOnce)
+	if r == nil then
 		return
 	end
-	local made: Outcome<RoomShow.RoomShow> = result
-	if not made.ok then
-		warnOnce("the room doesn't compile; the room keeps today's code", key .. ": " .. made.reason)
-		return
-	end
-	local r: RoomShow.RoomShow = made.value
 	t.room, t.clock = r, clock.value
-	if #r.cues.missing > 0 then
-		warnOnce("scenes with no room row keep today's room", key .. ": " .. table.concat(r.cues.missing, ", "))
-	end
 	for i, onset in headOnsets do
 		t.onsetTimes[i] = onset.time
 		t.refused[i] = not r.headsGate(onset.time)
@@ -261,6 +299,44 @@ function VenueTrack.compileRoom(deps: Deps, t: Track, comfort: ComfortPolicy, wa
 	t.events = cursorOf(r.events, "the room's events", key, warnOnce)
 	t.calmEvents = cursorOf(r.calmEvents, "the room's calm events", key, warnOnce)
 	t.puffs = cursorOf(r.puffs, "the atmosphere's puffs", key, warnOnce)
+end
+
+-- the forced scene's room, compiled (no cache read; the track's room compiled, so its clock is set): nil, warned once,
+-- when it fails
+local function compileForced(deps: Deps, t: Track, scene: SceneId, warnOnce: ClubWarn.Warner): Forced?
+	local config, show, beats = t.config :: ShowConfig, t.heads :: Show, t.beats :: BeatMap.BeatMap
+	local clock = t.clock :: RoomTypes.BeatClock
+	local what = t.key .. " " .. scene
+	local score = table.clone(show.score)
+	score.cues = { ScenePlan.forcedCue(config, scene, beats) }
+	score.notes = nil
+	score.fallback = nil
+	local r = roomOf(deps, t, table.freeze(score), clock, {}, what, warnOnce)
+	if r == nil then
+		return nil
+	end
+	return {
+		room = r,
+		events = cursorOf(r.events, "the forced room's events", what, warnOnce),
+		calmEvents = cursorOf(r.calmEvents, "the forced room's calm events", what, warnOnce),
+		puffs = cursorOf(r.puffs, "the forced room's puffs", what, warnOnce),
+	}
+end
+
+function VenueTrack.forcedRoom(deps: Deps, t: Track, scene: SceneId, warnOnce: ClubWarn.Warner): Forced?
+	if scene == ShowNames.SceneId.Baseline or t.scenes[scene] ~= true then
+		return nil
+	end
+	if deps.room == nil or t.config == nil or t.heads == nil or t.beats == nil or t.room == nil then
+		return nil
+	end
+	local cached = t.forced[scene]
+	if cached == nil then
+		local made = compileForced(deps, t, scene, warnOnce)
+		t.forced[scene] = if made ~= nil then made else false
+		return made
+	end
+	return if cached == false then nil else cached :: Forced
 end
 
 function VenueTrack.comfortChanged(t: Track, comfort: ComfortPolicy): boolean
@@ -282,6 +358,7 @@ local function newTrack(deps: Deps, trackKey: string, duration: number, comfort:
 		events = NO_CURSOR,
 		calmEvents = NO_CURSOR,
 		puffs = NO_CURSOR,
+		forced = {},
 		sample = Beat.newSample(),
 		state = Semantic.newState(),
 		inputs = {
