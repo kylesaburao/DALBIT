@@ -12,8 +12,7 @@
 --     downgraded: the fixture holds the previous pose through the step, reason Downgraded, and is never squeezed.
 --
 -- API:
---   StepMoves.scaled(limits, s) -> Limits     the caps at motion scale s: velocity times s, acceleration times s^2,
---                                             jerk times s^3, so a move takes 1/s as long; the ranges unchanged
+--   StepMoves.scaled(limits, s) -> Limits     Motion.scaledLimits, re-exported for the families that read it here
 --   StepMoves.plan(fixture, rest, targets, times, limits) -> { HammerHold }   compile time, frozen
 -- Pure: no Roblox API, no Kit; requires ShowTypes, ShowNames, Aim, Hammer and Motion. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.StepMoves. Mirror of studio/club/client/Show/StepMoves.luau.
@@ -34,19 +33,7 @@ local REASON = ShowNames.Reason
 
 local StepMoves = {}
 
-function StepMoves.scaled(l: Limits, s: number): Limits
-	return {
-		panMin = l.panMin,
-		panMax = l.panMax,
-		tiltMin = l.tiltMin,
-		tiltMax = l.tiltMax,
-		panVelocity = l.panVelocity * s,
-		tiltVelocity = l.tiltVelocity * s,
-		panAcceleration = l.panAcceleration * s * s,
-		tiltAcceleration = l.tiltAcceleration * s * s,
-		jerk = if l.jerk ~= nil then l.jerk * s * s * s else nil,
-	}
-end
+StepMoves.scaled = Motion.scaledLimits
 
 -- a step with no planned move
 local function still(pan: number?, tilt: number?, reason: Reason?, rest: RestPose): HammerHold
