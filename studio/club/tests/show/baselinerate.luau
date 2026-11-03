@@ -5,7 +5,9 @@
 -- the analytic rate against the difference measure, the default and limitSpread false (the wanted spread, never
 -- lowered), the opt-in limitSpread true (the Downgraded flag set exactly where the spread is lowered, the lowered path
 -- within the caps, the spread continuous through the alternate blend), and Aim.worldPointInto (no allocation, the same
--- values as worldPoint). Run from the repo root:
+-- values as worldPoint), and the reach bound (scan.reach) under both: a reach that bounds part of the path keeps the
+-- stock heads within the caps with the check off, and with it on flags Downgraded exactly where the spread is lowered
+-- and keeps the lowered path within the caps; reach nil or positive. Run from the repo root:
 --     luau studio/club/tests/show/baselinerate.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local ShowTypes = require("../../client/Show/ShowTypes")
@@ -40,6 +42,16 @@ local SLOW_SHARE = 0.3
 local BLEND_SHARE = 0.1
 local BLEND_GAP = 0.05
 local TOLERANCE = 1e-12
+-- a reach that bounds part of every head's pit scan: past the rig's nearest floor point (Rig.HEIGHT below the heads)
+-- and short of its farthest pit corner
+local BITING_REACH = Rig.HEIGHT + 4
+
+-- the scan with the reach bound set
+local function reaching(scan: BaselineScanParams, reach: number): BaselineScanParams
+	local copy = table.clone(scan)
+	copy.reach = reach
+	return copy
+end
 
 local passed, failed = 0, {}
 
@@ -70,6 +82,21 @@ local function zones(): { [string]: Zone }
 		out[z.id] = z
 	end
 	return out
+end
+
+-- how many of a fixture's frames the reach bound moves (the bounded and unbounded poses differ)
+local function boundedFrames(f: Fixture, scan: BaselineScanParams, reach: number): number
+	local open = BaselineScan.prepare(f, f.rest :: RestPose, scan, zones())
+	local bound = reaching(scan, reach)
+	local held = BaselineScan.prepare(f, f.rest :: RestPose, bound, zones())
+	local count = 0
+	for i = 0, math.floor(PERIODS * scan.period / FRAME) do
+		local t = i * FRAME
+		local p0, t0 = BaselineScan.aim(open, scan, t, 1, 1)
+		local p1, t1 = BaselineScan.aim(held, bound, t, 1, 1)
+		count += if p0 ~= p1 or t0 ~= t1 then 1 else 0
+	end
+	return count
 end
 
 local function slowed(f: Fixture, share: number): Fixture
@@ -306,6 +333,59 @@ test("speedScale scales the speed share and must sit in (0, 1]", function()
 	for _, bad in { 0, -0.5, 1.5 } do
 		scan.speedScale = bad
 		assert(not BaselineScan.valid(scan, zones()), "speedScale " .. tostring(bad) .. " is refused")
+	end
+end)
+
+test("reach: with the check off, a reach that bounds the path keeps the stock heads within the caps", function()
+	local config = Rig.config({ ShowNames.SceneId.Baseline })
+	local scan = reaching(config.baselineScan, BITING_REACH)
+	local moved = 0
+	for _, f in config.manifest.fixtures do
+		local m = measure(f, scan)
+		moved += boundedFrames(f, config.baselineScan, BITING_REACH)
+		print("      reach " .. report(f.id, m))
+		assert(m.flaggedFrames == 0, f.id .. " flagged with the check off")
+		assert(m.overFlagged == 0 and m.overUnflagged == 0, f.id .. " passes the caps: " .. report(f.id, m))
+	end
+	print(string.format("      %d frames bounded", moved))
+	assert(moved > 0, "the reach bounds some frames")
+end)
+
+test("reach: limitSpread true flags Downgraded exactly where lowered and the lowered path fits the caps", function()
+	local config = Rig.config({ ShowNames.SceneId.Baseline })
+	local scan = reaching(limited(config.baselineScan), BITING_REACH)
+	local lowered, moved = 0, 0
+	for _, f in config.manifest.fixtures do
+		local slow = slowed(f, SLOW_SHARE)
+		local m = measure(slow, scan)
+		print("      reach " .. report(f.id, m))
+		lowered += m.flaggedFrames
+		moved += boundedFrames(slow, limited(config.baselineScan), BITING_REACH)
+		assert(m.overFlagged == 0, f.id .. " flagged yet over the caps: " .. report(f.id, m))
+		assert(m.overUnflagged == 0, f.id .. " over the caps unflagged: " .. report(f.id, m))
+		local prepared = BaselineScan.prepare(slow, slow.rest :: RestPose, scan, zones())
+		for t = 0, 3 * scan.period, 0.25 do
+			local _, _, _, reason = BaselineScan.aim(prepared, scan, t, 1, 1)
+			local _, flag = BaselineScan.appliedSpread(prepared, scan, t, 1, 1)
+			if reason ~= REASON.Unreachable then
+				assert((reason == REASON.Downgraded) == flag, string.format("%s t=%g: Downgraded iff lowered", f.id, t))
+			end
+		end
+	end
+	print(string.format("      %d frames bounded", moved))
+	assert(lowered > 0, "some spread lowered")
+	assert(moved > 0, "the reach bounds some frames")
+end)
+
+test("reach must be nil or positive and finite", function()
+	local config = Rig.config({ ShowNames.SceneId.Baseline })
+	local scan = table.clone(config.baselineScan)
+	assert(BaselineScan.valid(scan, zones()), "nil is valid")
+	scan.reach = BITING_REACH
+	assert(BaselineScan.valid(scan, zones()), "a positive reach is valid")
+	for _, bad in { 0, -1, math.huge, 0 / 0 } do
+		scan.reach = bad
+		assert(not BaselineScan.valid(scan, zones()), "reach " .. tostring(bad) .. " is refused")
 	end
 end)
 
