@@ -8,6 +8,8 @@
 -- totals, and exits with an error when one fails.
 local kitSrc, stubsHostSrc = ...
 local Kit = require("./KitShim")(kitSrc, stubsHostSrc)
+local Layout = require("../client/ClubBlastsLayout")
+local Config = require("../client/ClubBlastsConfig")
 local RoomBlasts = require("../client/RoomBlasts")
 local RoomNames = require("../client/Show/RoomNames")
 local RoomTypes = require("../client/Show/RoomTypes")
@@ -42,14 +44,14 @@ local SCENE = ShowNames.SceneId
 local FAMILY = RoomNames.EventFamily
 local OFF = RoomNames.EventPermission.Off
 
-local function event(id: string, time: number, family: RoomTypes.EventFamily): RoomEvent
+local function event(id: string, time: number, family: RoomTypes.EventFamily, emitterIds: { string }?): RoomEvent
 	return {
 		id = id,
 		time = time,
 		maxLate = MAX_LATE,
 		recovery = ShowNames.Recovery.SkipOnSeek,
 		family = family,
-		emitterIds = {},
+		emitterIds = if emitterIds ~= nil then emitterIds else {},
 		duration = 1,
 		intensity = 1,
 		seed = 0,
@@ -63,6 +65,7 @@ local EVENTS =
 type Rig = {
 	blasts: RoomBlasts.RoomBlasts,
 	fired: { string },
+	nozzles: { string }, -- each jet's emitter ids, joined
 	requests: { FlashRequest },
 	warnings: { string },
 	generated: { string },
@@ -72,10 +75,11 @@ type Rig = {
 }
 
 -- an adapter over a fake source: the scene is rig.scene.value, the guard rig.guard.accept, and fired records each
--- fire as "<tag>:co2" or "<tag>:confetti"
+-- fire as "<tag>:co2" or "<tag>:confetti", and nozzles each jet's emitter ids
 local function rig(tag: string, events: { RoomEvent }?, show: unknown?, noSource: boolean?): Rig
 	local r: Rig = {
 		fired = {},
+		nozzles = {},
 		requests = {},
 		warnings = {},
 		generated = {},
@@ -105,8 +109,9 @@ local function rig(tag: string, events: { RoomEvent }?, show: unknown?, noSource
 		show = if show ~= nil then show else { Families = { Blasts = true }, Rooms = Kit.ClubLife.Show.Rooms },
 		source = if noSource == true then nil else source,
 		fire = {
-			co2 = function()
+			co2Nozzles = function(ids: { string })
 				table.insert(r.fired, tag .. ":co2")
+				table.insert(r.nozzles, table.concat(ids, " "))
 			end,
 			confetti = function()
 				table.insert(r.fired, tag .. ":confetti")
@@ -320,7 +325,7 @@ test("a raising generator: today's path, warned once", function()
 			end,
 		},
 		fire = {
-			co2 = function()
+			co2Nozzles = function(_: { string })
 				table.insert(r.fired, "co2")
 			end,
 			confetti = function() end,
@@ -359,6 +364,23 @@ test("two venues side by side fire independently, with no cross-talk in their cu
 	at(one, 5)
 	eq(list(one.fired), "[one:co2]", "venue one's jet, on its own time")
 	assert(one.blasts.rows[SCENE.Orbit].jets == OFF, "venue one's rows are its own")
+end)
+
+test("a left_right sequence's staggered steps blast their own nozzles, left to right, in order", function()
+	local ids = Layout.nozzleIds("N", Config.Co2)
+	local steps: { RoomEvent } = {}
+	for k, id in ids do
+		table.insert(steps, event("jet:10:" .. k, 10 + (k - 1) * FRAME, FAMILY.Jets, { id }))
+	end
+	local r = rig("a", steps)
+	play(r, 0, 10 + #ids * FRAME)
+	eq(#r.nozzles, #ids, "one blast a step")
+	for k, id in ids do
+		eq(r.nozzles[k], id, "step " .. k)
+	end
+	local both = rig("b", { event("jet:10:1", 10, FAMILY.Jets, { ids[1], ids[#ids] }) })
+	play(both, 0, 11)
+	eq(list(both.nozzles), "[" .. ids[1] .. " " .. ids[#ids] .. "]", "a mirrored step blasts its pair")
 end)
 
 test("jumped: ClubCues' seek rule", function()
