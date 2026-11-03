@@ -2541,11 +2541,20 @@ test("cones on: ClubRig's pars take the bus's levels and colours, the mirrored p
 	end
 end)
 
+-- Kit with Kit.ClubLife.Show.Heads set to on (true: the heads through the show core, RaveShow; false: RaveRig's own
+-- cone maths), every other value the repo's
+local function withHeads(on)
+	local show = setmetatable({ Heads = on }, { __index = Kit.ClubLife.Show })
+	local life = setmetatable({ Show = show }, { __index = Kit.ClubLife })
+	return setmetatable({ ClubLife = life }, { __index = Kit })
+end
+
 test("cones: RaveRig mirrors the heads and runs them by place round the rig; VipJoin off keeps the VIP ledge sweep", function()
 	-- heads in mirrored pairs about the middle line (z 0), one on it, the first pair VIP
 	local places = { { 10, 0 }, { 8, -10 }, { 8, 10 }, { 0, -14 }, { 0, 14 }, { -8, -10 }, { -8, 10 } }
 	for _, vipJoin in { true, false } do
-		local w = world({ track = TRACK_HARD, tempo = 120 })
+		-- RaveRig's own cone maths: the show core's heads have their own tests
+		local w = world({ track = TRACK_HARD, tempo = 120, kit = withHeads(false) })
 		data[w.life].attrs[ClubRave.CONE_PREFIX .. "VipJoin"] = vipJoin
 		data[w.life].attrs[ClubRave.CONE_PREFIX .. "Aim"] = true -- the looks' aims (Kit's Aim off leaves them ClubRig's)
 		data[w.life].attrs[ClubRave.CONE_PREFIX .. "Mirror"] = true -- the mirrored pairs (Kit's Mirror off runs each alone)
@@ -2591,17 +2600,10 @@ test("cones: RaveRig mirrors the heads and runs them by place round the rig; Vip
 	end
 end)
 
--- Kit with Kit.ClubLife.Show.Heads on (the heads through the show core, RaveShow), every other value the repo's
-local function withHeads()
-	local show = setmetatable({ Heads = true }, { __index = Kit.ClubLife.Show })
-	local life = setmetatable({ Show = show }, { __index = Kit.ClubLife })
-	return setmetatable({ ClubLife = life }, { __index = Kit })
-end
-
 test("cones: Show.Heads aims every head through the core outside a moment; off, Kit's Aim off leaves them ClubRig's", function()
 	local places = { { 10, 0 }, { 8, -10 }, { 8, 10 }, { 0, -14 }, { 0, 14 }, { -8, -10 }, { -8, 10 } }
 	for _, heads in { false, true } do
-		local w = world({ track = TRACK_HARD, tempo = 120, kit = if heads then withHeads() else nil })
+		local w = world({ track = TRACK_HARD, tempo = 120, kit = withHeads(heads) })
 		put(w.music, "TimeLength", FRAMES * DT)
 		for i, q in places do
 			local tilt = new("Model", "Tilt", new("Model", "Pan", new("Model", "Head_" .. i, w.rig.Heads)))
@@ -2665,7 +2667,8 @@ test("moments on the mock rig: the halo's heads move through a moment, never one
 	-- the halo's heads (Plan's ovals, as the moments' own tests lay them out) 14 studs over the mock pit's floor; a map
 	-- with a peak drop and a plain one, at Event (so the plain one may start a moment too)
 	local map = "2 drop peak, 26 drop, 34 break"
-	local w = world({ track = TRACK_HARD, tempo = 120, event = true })
+	-- RaveRig's own cone maths outside the moments: the show core's heads have their own tests
+	local w = world({ track = TRACK_HARD, tempo = 120, event = true, kit = withHeads(false) })
 	data[w.life].attrs["CueMap_" .. TRACK_HARD] = map
 	local mid = (RIG_ATTRS.PitMin + RIG_ATTRS.PitMax) / 2
 	for i, h in HEADS do
