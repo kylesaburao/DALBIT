@@ -6615,12 +6615,13 @@ DJ platform    Stage (r 12.0): a faceted BlackStone base, the PolishedBlack
                Brass, a Glow task strip (parts TaskLightNN), a console with
                LED white screens. Both carry Station; counters FacingYaw.
 Sources        studio/context/seoul_stadium.py (the facade) over
-               seoul_stadium_floor, _drum (+ _drum_checks), _entrances,
-               _lobby and _stage, with _dims (shared values), _joints (the
-               joints' geometry and checks), _geom, _parts and _checks (which
-               reads Kit's values: kit_number, kit_detail); generated into
-               SeoulPlan.Stadium (SeoulPlanStadium and its pages, never
-               hand-edited); built by SeoulStadium.luau through
+               seoul_stadium_floor, _drum (+ _drum_checks), _entrances
+               (+ _entrances_checks), _lobby and _stage, with _dims (shared
+               values), _joints (the joints' geometry and checks), _geom,
+               _parts and _checks (which reads Kit's values: kit_number,
+               kit_detail); generated into SeoulPlan.Stadium
+               (SeoulPlanStadium and its pages, never hand-edited); built by
+               SeoulStadium.luau through
                SeoulRows.build; names in SeoulNames.Stadium.
 Interfaces     Stadium.interfaces (plan studs): washR, washZ0, washZ1 (s3's
                washes), drumTop, finR, glazingR, slabBottom, deckTop,

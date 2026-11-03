@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Offline test of studio/context/seoul_stadium_entrances.py on the real plan core (seoul_plan.Ctx over the archive) and
-rows writer, with the brief's fake stair wells: three tangential rects at archive 60, 180 and 300 degrees (r 64.7 to
-69.0 m, 19.8 m long) and the arrival well on 270 degrees (r 56.0 to 74.0 m, 4.3 m wide).
+"""Offline test of studio/context/seoul_stadium_entrances.py and its checks (seoul_stadium_entrances_checks.py) on the
+real plan core (seoul_plan.Ctx over the archive) and rows writer, with the brief's fake stair wells: three tangential
+rects at archive 60, 180 and 300 degrees (r 64.7 to 69.0 m, 19.8 m long) and the arrival well on 270 degrees (r 56.0
+to 74.0 m, 4.3 m wide).
 
 It builds the entrances, runs the module's checks, then checks what those can't see from inside: the archive jambs
 stand on their archive boxes, the signs face the way they read (by seoul_rows.corners), each record's yaw and inward
@@ -30,6 +31,7 @@ import seoul_stadium as facade  # noqa: E402
 import seoul_stadium_checks as sc  # noqa: E402
 import seoul_stadium_dims as dims  # noqa: E402
 import seoul_stadium_entrances as ent  # noqa: E402
+import seoul_stadium_entrances_checks as entc  # noqa: E402
 import seoul_stadium_floor as fl  # noqa: E402
 import seoul_stadium_geom as geom  # noqa: E402
 import seoul_stadium_test as facade_test  # noqa: E402  (fake_heads)
@@ -148,8 +150,9 @@ def test_heads(ctx: Any) -> None:
     lanes, and no coplanar overlap or interpenetration among the entrances' parts."""
     openings = dict(facade.heads_openings(facade_test.fake_heads(ctx)))
     o, _, _ = ent._build(ctx, ctx.rows(), openings)
-    for ok, msg in ent._check_wells(ctx, o, openings) + ent._check_well_lanes(ctx, o, openings) + ent._check_counts(
-            ctx, o):
+    found = (entc._check_wells(ctx, o, openings) + entc._check_well_lanes(ctx, o, openings)
+             + entc._check_counts(ctx, o))
+    for ok, msg in found:
         check(ok, "fake_heads: " + msg)
     test_well_cuts(ctx, o, openings, "fake_heads")
 
@@ -161,7 +164,7 @@ def test_negatives(ctx: Any, openings: dict[str, Any], tables: dict[str, Any]) -
     mid = (dims.INNER_FASCIA_R + dims.GLAZING_R) / 2
     o.box(s.theta, -ent.TOTEM_W / 2, ent.TOTEM_W / 2, mid, mid + ent.TOTEM_D, dims.SLAB_TOP, ent.TOTEM_H,
           ent.DARK_STONE, ent.SOLID)
-    failed = [m for ok, m in ent._check_paths(ctx, o, spec_list) if not ok]
+    failed = [m for ok, m in entc._check_paths(ctx, o, spec_list) if not ok]
     check(len(failed) == 1 and failed[0].startswith(s.key), "a part dropped in %s's path fails its walk check" % s.key)
     no_records = {k: v for k, v in tables.items() if k != ent.ENTRANCES_KEY}
     check(not all(ok for ok, _ in ent.checks(ctx, no_records, openings)), "a section without the records fails")
