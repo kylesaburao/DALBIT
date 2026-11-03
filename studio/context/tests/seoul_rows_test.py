@@ -162,7 +162,7 @@ def test_tables():
 
     want = {
         "Models": [[ix("Chunk"), 0, ix("persistent"), ix("Pivot"), 1, 2, 3, 90, 0, 0]],
-        "ModelAttrs": [[1, ix("Kind"), sr.ATTR_STRING, ix("deck")]],
+        "ModelAttrs": [[1, ix("Kind"), sr.ATTR_KIND_STRING, ix("deck")]],
         "ModelTags": [[1, ix("SeoulDeck")]],
         "Parts": [[ix("box"), 1, 2, 3, 4, 5, 6, 7, 8, 9, ix("P:Steel"), 1, ix("ds"), 1],
                   [ix("wedge"), 0, 0, 0, 1, 1, 1, 0, 0, 0, ix("P:Steel"), 0, ix("S"), 0],
@@ -171,7 +171,7 @@ def test_tables():
         "Meta": [[ix("house.deck.slab.001"), ix("deck"), ix("slab"), ix("deck")]],
         "PartNames": [[1, ix("Slab")]],
         "PartTags": [[1, ix("Deck")]],
-        "PartAttrs": [[1, ix("Level"), sr.ATTR_NUMBER, 3]],
+        "PartAttrs": [[1, ix("Level"), sr.ATTR_KIND_NUMBER, 3]],
         "Lights": [[1, ix("spot"), ix("Bottom"), 12, 60, 2, ix("P:Steel"), sr.BOOL_FALSE, sr.BOOL_TRUE]],
         "Attachments": [[1, ix("A0"), 0, 1, 0], [2, ix("A1"), 0, -1, 0]],
         "Beams": [[1, 1, 2, 2, 0.2, 0.4, 1, 8, sr.BOOL_TRUE, sr.BOOL_FALSE, ix("P:Steel")]],
