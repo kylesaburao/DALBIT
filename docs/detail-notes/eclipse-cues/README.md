@@ -10,7 +10,10 @@ chosen fix (per-track cue maps, approved for after the publish). Run the tools f
 - `tools/analyze.py <log.csv>`: drops in a logged run.
 - `tools/recv.py`, `tools/log_relay.server.luau`, `tools/log_tracks.client.luau`: the loudness and band logger (a
   receiver on this machine, then a Server and a Client call in TestPlace2's Play, with HTTP requests allowed in
-  TestPlace2's Game Settings by the user), writing `<key>.csv` with the columns `t,rms,peak,bass,mid,high,wall`: the
+  TestPlace2's Game Settings by the user). It samples three tracks at a time, never all ten (the user, 2026-11-02,
+  after a ten-track run overloaded Studio and lost posts); the relay posts one batch at a time with a bounded retry
+  and answers each, and the logger prints a `lost` line for any batch that failed (re-log one track by setting `KEYS`
+  to its key). It writes `<key>.csv` with the columns `t,rms,peak,bass,mid,high,wall`: the
   bands are the AudioAnalyzer spectrum's bass (20 to 250 Hz), mid (250 to 4,000 Hz) and high (4,000 to 16,000 Hz), each
   the root of the sum of squares of its bins, and empty in a row whose spectrum is empty. The logs in this folder have
   no band columns (`t,rms,peak,wall`); every tool reads the columns by name, so both formats read the same.
