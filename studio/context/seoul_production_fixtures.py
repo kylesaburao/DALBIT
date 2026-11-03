@@ -4,13 +4,15 @@ docs/detail-notes/seoul/production.md, the row schema docs/detail-notes/seoul/ro
 s3's seoul_production.py calls it with its own tables.
 
 API
-    rows(rs, tables) -> {"Rig": Models index, "Sensors": Models index, "PartsByFamily": {family: [parts per unit]},
-                         "Scale": {binding key: the share of its row's Size a fixture is built at, where under 1}}
+    rows(rs, tables) -> {"Rig": Models index, "Sensors": Models index, "PartsByFamily": {family: [parts per unit]}}
         rs a seoul_rows.RowWriter; tables the section's Production tables, read only through the adapter below
         (Fixtures, Sensors, Monitors, Names, Detail.LaserMinZ, Finish, Spots.Floor and Mounts). Raises ValueError on
         a row it can't build (an unknown family, a head or LED bar not at rest straight down, a laser below
-        LaserMinZ, a monitor under the floor, a repeated binding key, a mount it has no surface for or can't reach)
-        or on a model whose own parts (rs.parts_in) pass MODEL_PART_CAP.
+        LaserMinZ, a monitor under the floor, a repeated binding key, a mount it has no surface for, can't reach or
+        has no room under) or on a model whose own parts (rs.parts_in) pass MODEL_PART_CAP.
+    hang_reach(family_key, size, tilt) -> how far a hung unit (a "Head" or "Laser", by Names.Family key) of that Size
+        (x, y, z) and Tilt reaches above its Position at least: the data side sets a ring unit's Position this far
+        under its band's underside, so the unit meets it at its archive size.
     Mounts (in tables): {mount id: surface}, the surface each fixture's Mount offers, built by the caller from what
         the section builds before the fixtures: {"Kind": MOUNT_UNDERSIDE, "Z": z} (a ring band's underside),
         {"Kind": MOUNT_BOX, "Corners": the member part's 8 plan corners} (a column, a hanger, a cabinet) or
@@ -29,8 +31,8 @@ What it builds
 - Every part carries Meta: the fixture's SourceObjectId (its Id for a house fixture without one), the family, the
   part's role and the fixture's group. Fixtures are unlocked; lights, beams and emitters are built dark.
 - Every fixture meets its Mount (MOUNT_PART names the part that does): a hung unit under a ring band reaches its
-  underside (a head's clamp, a ring laser's base, an LED bar's hangers), built at a smaller share of its Size where its
-  model is taller than the room under the band (at least FIT_MIN); a pylon unit carries a wall plate on its column's
+  underside (a head's clamp, a ring laser's base, an LED bar's hangers) at its row's Size, the clamp or the arms taking
+  up any room past hang_reach; a pylon unit carries a wall plate on its column's
   nearest face and an arm to it; a wash's bracket runs out to the fascia; a haze flange sits on its cabinet; a speaker
   module's cabinet holds its hanger.
 - Head: a clamp to its ring (or a column bracket for a pylon head), base, pan bearing; model PAN_MODEL (yoke,
@@ -168,7 +170,6 @@ BRACKET = dict(ARM_W=0.3, PLATE_T=0.15, PLATE_S=1.2, BOLT_R=0.08, BOLT_L=0.1)
 MOUNT_UNDERSIDE = "underside"
 MOUNT_BOX = "box"
 MOUNT_FASCIA = "fascia"
-FIT_MIN = 0.75  # the least share of its row's Size a hung unit is built at to fit under its band; less raises
 # The part that meets each family's mount, by (Names.Family key, mount kind): the check's reading of "touches".
 MOUNT_PART = {
     ("Head", MOUNT_UNDERSIDE): PART["CLAMP"], ("Head", MOUNT_BOX): PART["WALL_PLATE"],
@@ -418,7 +419,6 @@ class _Unit:
 
     def __init__(self, rs, data, source, group, placement):
         self.rs, self.data, self.source, self.group, self.placement = rs, data, source, group, placement
-        self.scale = 1.0  # the share of its row's Size the unit is built at (a hung unit fitted under its band)
 
     def put(self, shape, role, model, pos, size, angles, finish, flags=""):
         meta = self.rs.meta(self.source, self.group, role, self.placement)
@@ -467,20 +467,11 @@ def _surface(row, kinds):
     return s
 
 
-def _fit(row, room, need):
-    """The share of its Size a hung unit is built at so that `need` (its reach above its origin at full size) fits
-    the `room` under its band: 1 when it fits, never under FIT_MIN."""
-    if need <= room:
-        return 1.0
-    k = room / need
-    if k < FIT_MIN:
-        raise ValueError("seoul_production_fixtures: %s needs %.3f under its mount %s and has %.3f (under %.2f of its "
-                         "size)" % (row.id, need, row.mount, room, FIT_MIN))
-    return k
-
-
-def _scaled(size, k):
-    return tuple(k * v for v in size)
+def _room(row, room, need):
+    """Raises unless a hung unit's `need` (its hang_reach) fits the `room` between its origin and its band."""
+    if need > room:
+        raise ValueError("seoul_production_fixtures: %s needs %.3f under its mount %s and has %.3f: its Position sits "
+                         "too high" % (row.id, need, row.mount, room))
 
 
 def _clamp(v, lim):
@@ -515,6 +506,20 @@ def _wall_bracket(u, m, start, surface):
 
 
 # ---------------------------------------------------------------- families
+HUNG_HEAD, HUNG_LASER = "Head", "Laser"  # the Names.Family keys hang_reach knows
+
+
+def hang_reach(family_key, size, tilt):
+    """The module docstring's hang_reach: a head's base top plus its least clamp; a laser's body centre plus its
+    arms' least reach and its base."""
+    if family_key == HUNG_HEAD:
+        return _head_heights(*size)[3] + HEAD["CLAMP_H"] * size[2]
+    if family_key == HUNG_LASER:
+        lt, bl, swing, bt = _laser_sizes(size)
+        return _Frame((0.0, 0.0, 0.0), 0.0, tilt).point(-lt - bl / 2, 0, 0)[2] + swing + bt
+    raise ValueError("seoul_production_fixtures: hang_reach knows %s, not %r" % ((HUNG_HEAD, HUNG_LASER), family_key))
+
+
 def _head_beams(rs, lens, lt, lens_r, kit, colour):
     angle, reach, _ = kit["head"]
     origin = rs.attach(lens, ATT_ORIGIN, lt / 2, 0, 0)
@@ -546,8 +551,8 @@ def _head(u, m, row, kit):
     hung = surface["Kind"] == MOUNT_UNDERSIDE
     room = surface["Z"] - row.position[2] if hung else 0.0
     if hung:
-        u.scale = _fit(row, room, _head_heights(*row.size)[3] + h["CLAMP_H"] * row.size[2])
-    sx, sy, sz = _scaled(row.size, u.scale)
+        _room(row, room, hang_reach(HUNG_HEAD, row.size, row.tilt))
+    sx, sy, sz = row.size
     f = _Frame(row.position, row.yaw)
     aw, yt = h["ARM_W"] * sy, h["YOKE_T"] * sz
     z_arm, z_pan, z_base, z_top = _head_heights(sx, sy, sz)
@@ -651,9 +656,8 @@ def _laser(u, m, row):
     surface = _surface(row, (MOUNT_UNDERSIDE, MOUNT_BOX))
     hung = surface["Kind"] == MOUNT_UNDERSIDE
     if hung:
-        _, _, swing, bt = _laser_sizes(row.size)
-        u.scale = _fit(row, surface["Z"] - _laser_centre(row, row.size)[2], swing + bt)
-    size = _scaled(row.size, u.scale)
+        _room(row, surface["Z"] - row.position[2], hang_reach(HUNG_LASER, row.size, row.tilt))
+    size = row.size
     sx, sy, sz = size
     lt, bl, swing, bt = _laser_sizes(size)
     f = _Frame(row.position, row.yaw, row.tilt)
@@ -847,23 +851,23 @@ def _kit():
 
 
 def _fixture(rs, data, groups, row, kit):
-    """The fixture's model and parts: (its models, the share of its Size it is built at)."""
+    """The fixture's model and parts; returns its models."""
     fam = data.family
     m = rs.model(row.key, parent=groups[row.group], stream=sr.STREAM_DEFAULT, attrs={
         ATTR_ID: row.id, ATTR_FAMILY: row.family, ATTR_GROUP: row.group, ATTR_SECTOR: row.sector})
     u = _Unit(rs, data, row.source, row.family, row.group)
     if row.family == fam["Head"]:
-        return _head(u, m, row, kit), u.scale
+        return _head(u, m, row, kit)
     if row.family == fam["Laser"]:
-        return _laser(u, m, row), u.scale
+        return _laser(u, m, row)
     if row.family == fam["LedBar"]:
-        return _ledbar(u, m, row), u.scale
+        return _ledbar(u, m, row)
     if row.family == fam["Haze"]:
-        return _haze(u, m, row), u.scale
+        return _haze(u, m, row)
     if row.family == fam["Speaker"]:
-        return _speaker(u, m, row), u.scale
+        return _speaker(u, m, row)
     if row.family == fam["Wash"]:
-        return _wash(u, m, row), u.scale
+        return _wash(u, m, row)
     raise ValueError("seoul_production_fixtures: fixture %s has family %r, which builds outside the rig"
                      % (row.id, row.family))
 
@@ -890,16 +894,13 @@ def rows(rs, tables):
         if any(r.group == name for r in built):
             groups[name] = rs.model(name, parent=rig, stream=sr.STREAM_DEFAULT)
     models = [rig] + list(groups.values())
-    by_family, scale = {}, {}
+    by_family = {}
     for row in built:
         if row.group not in groups:
             raise ValueError("seoul_production_fixtures: fixture %s has group %r, not one of %s"
                              % (row.id, row.group, sorted(groups)))
         before = rs.count()
-        built_models, k = _fixture(rs, data, groups, row, kit)
-        models += built_models
-        if k < 1:
-            scale[row.key] = k
+        models += _fixture(rs, data, groups, row, kit)
         by_family.setdefault(row.family, []).append(rs.count() - before)
     sensors = rs.model(SENSORS_MODEL, stream=sr.STREAM_DEFAULT)
     models.append(sensors)
@@ -911,4 +912,4 @@ def rows(rs, tables):
             by_family.setdefault(group, []).append(rs.count() - before)
             models.append(m)
     _check_cap(rs, models)
-    return {"Rig": rig, "Sensors": sensors, "PartsByFamily": by_family, "Scale": scale}
+    return {"Rig": rig, "Sensors": sensors, "PartsByFamily": by_family}

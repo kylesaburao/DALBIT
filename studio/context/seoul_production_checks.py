@@ -22,6 +22,7 @@ SP = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production.py")
                     "KIT_PALETTE_LUAU", "WASH_MOUNT_ID", "ARRIVAL_AZIMUTH", "SECTOR_COUNT", "FIT_TOL",
                     "ANGLE_TOL", "_tables", "_stadium_value", "_placeholders_in_use", "_plinths", "_unit", "_local",
                     "_angle_gap"))
+AVATAR_H = SP["AVATAR_H"]
 RW = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_rows.py"), run_name="notmain")
 sr, fx = RW["sr"], RW["fixtures"]
 
@@ -34,6 +35,7 @@ TRUSS_COUNTS = dict(Chords=2, Verticals=10, Diagonals=9)
 PA_MODULES = 6
 GATE_COUNT = 8      # one working gate per compound
 MOUNT_TOL = 0.01    # studs: a fixture's mount part this close to its mount's surface touches it
+POINT_KIND = "point"  # an archive object's kind when it is a point (a spot or a small unit)
 SOUND_POINT_COUNT = 18
 # Fixture rows that name a member built elsewhere in the table (a haze cabinet, a speaker module): data references,
 # not a second part.
@@ -258,11 +260,14 @@ def _check_parts(ctx, prod, t):
     worst = max(per_model.values())
     out = [(worst <= RW["PART_CAP"], "rows: every model at or under %d parts (the most %d)" % (RW["PART_CAP"], worst))]
     sources = {t[sr.KEY_META][row[P["meta"]] - 1][0] for row in parts if row[P["meta"]] > 0}
+    spots = {c["Id"] for c in prod["Spots"]["Counters"]}  # point objects that are spots, not geometry (dj_location)
     roles = PRODUCTION_ROLES + RIGGING_ROLES + EXPERIENCE_ROLES
-    ids = [o["id"] for r in roles for o in ctx.role(r)]
-    missing = [i for i in ids if i not in sources]
-    out.append((not missing, "rows: every archive object of the %d roles (%d) carries its id in Meta%s"
-                % (len(roles), len(ids), ": missing " + ", ".join(missing[:5]) if missing else "")))
+    objs = [o for r in roles for o in ctx.role(r)]
+    as_spot = [o["id"] for o in objs if o["id"] not in sources and o["kind"] == POINT_KIND and o["id"] in spots]
+    missing = [o["id"] for o in objs if o["id"] not in sources and o["id"] not in as_spot]
+    out.append((not missing, "rows: every archive object of the %d roles (%d) carries its id in Meta, or as a spot in "
+                "Spots.Counters (%d point objects, not geometry)%s"
+                % (len(roles), len(objs), len(as_spot), ": missing " + ", ".join(missing[:5]) if missing else "")))
     top, _ = _subtrees(models)
     compounds = {RW["COMPOUND_NAME"] % c["Index"] for c in prod["Compounds"]}
     groups = {}
@@ -326,9 +331,23 @@ def _check_mounts(ctx, prod, t):
     return out
 
 
+def _check_ring_clearance(prod, t):
+    """The ring fixtures' lowest part against the floor: far more than a standing avatar above it."""
+    P = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
+    by_name, kids = _fixture_models(prod, t)
+    ring = prod["Names"]["Group"]["Ring"]
+    keys = {f["BindingKey"] for f in prod["Fixtures"] if f["Group"] == ring}
+    models = {m for k in keys for m in _under(kids, by_name[k])}
+    low = min(c[2] for row in t[sr.KEY_PARTS] if row[P["model"]] in models for c in sr.corners(row))
+    clear = low - prod["Spots"]["Floor"]["Z"]
+    return [(clear > AVATAR_H, "rows: the ring fixtures' lowest part %.1f above the floor (a standing avatar %.1f)"
+             % (clear, AVATAR_H))]
+
+
 def _check_rows(ctx, prod):
     t = sr.reader(prod).decoded()
-    return _check_parts(ctx, prod, t) + _check_dark(t) + _check_mounts(ctx, prod, t)
+    return (_check_parts(ctx, prod, t) + _check_dark(t) + _check_mounts(ctx, prod, t)
+            + _check_ring_clearance(prod, t))
 
 
 def checks(ctx, tables):

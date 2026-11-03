@@ -4,8 +4,8 @@ each family, a pylon head beside the ring head, a platform row, a sensor and a m
 the Rig model (no show names: the Luau side applies them), the group models, each fixture model's name and attributes,
 the heads' Pan and Tilt pivots, every light, beam and emitter dark, the beams' Kit transparencies, the lasers' beams
 never under LaserMinZ (by seoul_rows' own transform), the haze emitter, the non-show tags, every part's Meta and the
-per-model part cap, every fixture's mount part touching its mount (a ring head fitted under its band), and the rows it
-refuses. Prints FAIL per failed check and one
+per-model part cap, every fixture's mount part touching its mount (a hung unit at its full size, its clamp or arms
+taking up the room past hang_reach), and the rows it refuses. Prints FAIL per failed check and one
 DONE line with the parts per family; exits nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_production_fixtures_test.py
 """
@@ -22,7 +22,9 @@ import seoul_production_fixtures as spf  # noqa: E402
 TOL = 1e-6
 LASER_MIN_Z = 30
 FLOOR_Z = 2
-RING_HEAD_UNDERSIDE = 92  # 2 studs over Head1's tilt axis: less than its model's full height, so it is fitted
+HEAD1_Z = 90
+HEAD1_SIZE = (2.8, 2.7, 3.0)
+HANG_SPARE = 0.3  # studs of room past Head1's hang_reach: its clamp takes them up
 LASER_UNDERSIDE = 43  # room for the laser's full height
 WASH_R, WASH_AZ = 220, 1.5  # the wash mid-facet on the fascia's 3-degree facets, as the real washes are
 LEDBAR_UNDERSIDE = 97
@@ -65,7 +67,8 @@ def box_corners(c, s, yaw=0.0):
 
 def mounts():
     return {
-        "mock.mount.001": {"Kind": spf.MOUNT_UNDERSIDE, "Z": RING_HEAD_UNDERSIDE},
+        "mock.mount.001": {"Kind": spf.MOUNT_UNDERSIDE,
+                           "Z": HEAD1_Z + spf.hang_reach(spf.HUNG_HEAD, HEAD1_SIZE, -90) + HANG_SPARE},
         "mock.mount.002": {"Kind": spf.MOUNT_BOX, "Corners": box_corners((0.5, 154, 40), (1.6, 1.6, 80))},
         "mock.mount.003": {"Kind": spf.MOUNT_UNDERSIDE, "Z": LASER_UNDERSIDE},
         "mock.mount.004": {"Kind": spf.MOUNT_UNDERSIDE, "Z": LEDBAR_UNDERSIDE},
@@ -84,7 +87,7 @@ def mock():
         "Spots": {"Floor": {"Centre": (0, 0, FLOOR_Z), "Z": FLOOR_Z}},
         "Mounts": mounts(),
         "Fixtures": [
-            fixture(1, "Head", "ring", (100, 0, 90), 90, -90, (2.8, 2.7, 3.0), "Head1"),
+            fixture(1, "Head", "ring", (100, 0, HEAD1_Z), 90, -90, HEAD1_SIZE, "Head1"),
             fixture(2, "Head", "pylon", (0, 150, 60), 180, -90, (2.8, 2.7, 3.0), "Head2"),
             # aimed down past the rise, so its low beams clip at LaserMinZ
             fixture(3, "Laser", "ring", (-100, 0, 40), 0, -20, (2.4, 2.9, 1.5), "Laser1"),
@@ -260,9 +263,20 @@ def test_mounts(t, out, tables):
                  if r[col(sr.KEY_PARTS, "model")] in sub and names.get(i) == role]
         gaps = [spf.mount_gap(r, surface) for r in parts]
         check("%s's %s touches its mount" % (f["BindingKey"], role), len(parts) > 0 and max(gaps) < TOL, repr(gaps))
-    k = out["Scale"].get("Head1", 1.0)
-    check("the ring head is fitted under its band", spf.FIT_MIN <= k < 1, repr(out["Scale"]))
-    check("only the ring head is fitted", set(out["Scale"]) == {"Head1"}, repr(out["Scale"]))
+    head = models_named(t, "Head1")[0]
+    sizes = [r for i, r in enumerate(t[sr.KEY_PARTS], 1)
+             if r[col(sr.KEY_PARTS, "model")] in subtree(t, head) and names.get(i) == spf.PART["BASE"]]
+    check("the ring head is built at its full size", len(sizes) == 1 and abs(
+        sizes[0][col(sr.KEY_PARTS, "sx")] - spf.HEAD["BASE_L"] * HEAD1_SIZE[0]) < TOL)
+    check("hang_reach knows heads and lasers only", raises_value(lambda: spf.hang_reach("Wash", HEAD1_SIZE, 0)))
+
+
+def raises_value(fn):
+    try:
+        fn()
+    except ValueError:
+        return True
+    return False
 
 
 def test_mount_refusals():
@@ -270,7 +284,7 @@ def test_mount_refusals():
     del lost["Mounts"]["mock.mount.001"]
     check("a fixture whose Mount has no surface is refused", raises(lost))
     low = mock()
-    low["Mounts"]["mock.mount.001"]["Z"] = tables_position(low, 0)[2] + 0.5
+    low["Mounts"]["mock.mount.001"]["Z"] = HEAD1_Z + spf.hang_reach(spf.HUNG_HEAD, HEAD1_SIZE, -90) - HANG_SPARE
     check("a head with too little room under its band is refused", raises(low))
     bar = mock()
     bar["Mounts"]["mock.mount.004"]["Z"] = tables_position(bar, 3)[2]

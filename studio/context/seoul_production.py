@@ -638,25 +638,39 @@ def _pylon_fixtures(ctx):
     return out
 
 
+def _hang(ctx, fixtures, row, ring, family_key):
+    """A hung ring unit's row with its Position lowered so its model, at its archive size, meets the ring band's
+    underside: the fixtures module's hang_reach under the ring's z_min, floored to PRECISION so it never rises past."""
+    reach = fixtures.hang_reach(family_key, _tuple(row["Size"]), row["Tilt"])
+    scale = 10 ** PRECISION
+    row["Position"]["z"] = math.floor((ctx.z(ring["geometry"]["z_min"]) - reach) * scale) / scale
+    return row
+
+
 def _ring_fixtures(ctx):
     rings = [_one(ctx, r) for r in RING_ROLES]
+    fixtures = _part("seoul_production_rows")["fixtures"]  # the fixture models' heights (hang_reach)
 
     def ring_of(p):
         r = _radius(ctx, p)
-        g = min(rings, key=lambda o: abs((o["geometry"]["inner_radius_m"] + o["geometry"]["outer_radius_m"]) / 2 - r))
-        return g["id"]
+        return min(rings, key=lambda o: abs((o["geometry"]["inner_radius_m"] + o["geometry"]["outer_radius_m"]) / 2
+                                            - r))
 
     out = []
     for o in ctx.role(Role.RING_HEAD):
         p = tuple(o["geometry"]["center"])
-        out.append(_fixture(ctx, o, FAMILY["Head"], GROUP["Ring"], p, _head_yaw(ctx, p), -90, ring_of(p)))
+        ring = ring_of(p)
+        row = _fixture(ctx, o, FAMILY["Head"], GROUP["Ring"], p, _head_yaw(ctx, p), -90, ring["id"])
+        out.append(_hang(ctx, fixtures, row, ring, "Head"))
     for o in ctx.role(Role.LED_BAR):
         p = tuple(o["geometry"]["center"])
         out.append(_fixture(ctx, o, FAMILY["LedBar"], GROUP["Ring"], p, o["geometry"]["rotation_z_deg"], -90,
-                            ring_of(p)))
+                            ring_of(p)["id"]))
     for o in ctx.role(Role.RING_LASER):
         rot = o["geometry"]["rotation_z_deg"]
-        out.append(_fixture(ctx, o, FAMILY["Laser"], GROUP["Ring"], _face(o, rot), rot, 0, ring_of(_mid(o))))
+        ring = ring_of(_mid(o))
+        row = _fixture(ctx, o, FAMILY["Laser"], GROUP["Ring"], _face(o, rot), rot, 0, ring["id"])
+        out.append(_hang(ctx, fixtures, row, ring, "Laser"))
     for hang in _pa_hangs(ctx):
         for row in hang["Modules"]:
             o = next(m for m in ctx.role(Role.PA_MODULE) if m["id"] == row["Id"])
