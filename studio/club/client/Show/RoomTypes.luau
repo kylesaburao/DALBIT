@@ -196,4 +196,37 @@ export type SemanticStream = {
 	clock: BeatClock,
 }
 
+-- The composer's records (RoomCue, RoomShow).
+
+-- the per-frame inputs the venue adapter hands the composer: the beat and its period in seconds, the room's accent and
+-- whether the whole room is in it, the energy, the player's reduce-motion setting and the flash guard's rate cap
+export type RoomInputs = {
+	beat: number,
+	beatSeconds: number,
+	accent: RoomAccent,
+	allAccent: boolean,
+	energy: number,
+	reduceMotion: boolean,
+	flashMaxRate: number,
+}
+
+-- one score cue as the room reads it: its beats [startBeat, endBeat), the same span in song seconds, its scene and
+-- variation, and the scene's room row (nil: BASELINE or a scene with no row, so the room has no intent and the venue's
+-- own look runs)
+export type RoomCueEntry = {
+	id: string,
+	startBeat: number,
+	endBeat: number,
+	startTime: number,
+	endTime: number,
+	sceneId: ShowTypes.SceneId,
+	variation: number,
+	row: RoomRow?,
+}
+
+-- a track's cues as the room reads them, built only by RoomCue.new: entries in score order, startTimes[i] =
+-- entries[i].startTime for the search, and missing the scenes other than BASELINE that had no row, each once, in first
+-- appearance order, so the adapter can warn
+export type RoomCues = { entries: { RoomCueEntry }, startTimes: { number }, missing: { ShowTypes.SceneId } }
+
 return table.freeze({})
