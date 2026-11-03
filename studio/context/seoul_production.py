@@ -8,8 +8,8 @@ for construction, read as data through s1's ctx.
 
 API (s1's seoul_plan.py loads this file with runpy and calls these with its ctx):
     section(ctx) -> dict            the Production table
-    checks(ctx, tables) -> list     (passed, message) pairs
-    client(ctx, tables) -> dict     SeoulShowPlan.Production
+    checks(ctx, tables) -> list     (passed, message) pairs, from seoul_production_checks.py
+    client(ctx, tables) -> dict     SeoulShowPlan.Production, from seoul_production_client.py
     riser_boxes(ctx) -> list        the eight service riser boxes (s2 cuts its slab at their plan bounding boxes)
 
 ctx gives role(name) (archive objects with that role), xy(x_m, y_m) and z(m) (plan studs), studs(m), yaw(deg) (an
@@ -17,9 +17,10 @@ archive angle to a plan yaw, Kit.yaw's convention), beam(obj) and box(obj). Only
 those two return, and only _stadium knows how the Stadium table is reached.
 
 Shapes: a point is (x, y, z) in plan studs, z above the street; a size is (x, y, z) in studs in the piece's own
-axes, x along its Yaw; a beam is {Id, A, B, W, H}; a box is {Id, C, S, Yaw}. Fixture rows and the client's zone rows
-carry their points and sizes as {x, y, z} (the manifest's PlanVec). Every yaw is a plan yaw in degrees. No field
-is ever None (the core's writer takes none): rows in one list share one shape, with the NO_* sentinels below.
+axes, x along its Yaw; a beam is {Id, A, B, W, H}; a box is {Id, C, S, Yaw}. Fixture rows carry their Position and
+Size as {x, y, z} (the manifest's PlanVec), and so does every point of the client table. Every yaw is a plan yaw in
+degrees. No field is ever None (the core's writer takes none): rows in one list share one shape, with the NO_*
+sentinels.
 Angles named azimuth without "plan" are the archive's (degrees counter-clockwise from archive +x about the stage
 centre); the client's Azimuth is the plan angle.
 """
@@ -102,19 +103,13 @@ FAMILY = dict(Head="Head", Laser="Laser", LedBar="LedBar", Haze="Haze", Speaker=
 GROUP = dict(Ring="ring", Pylon="pylon", Drum="drum", Platform="platform")
 ZONE = dict(Floor="floor", SectorPrefix="sector.", PylonPrefix="pylon.")
 NAMES = dict(Venue="hanmadang", Family=FAMILY, Group=GROUP, Zone=ZONE)
-TOPOLOGY = dict(Surface="surface", Volume="volume")  # ShowNames.Topology's values used here
 CABINET_KIND = {Role.DISTRIBUTION: "Distribution", Role.NETWORK: "Network", Role.HAZE: "Haze"}
 FAMILY_ORDER = ("Head", "Laser", "LedBar", "Haze", "Speaker", "Wash", "Reveal")
-# Fixture rows that name a member built elsewhere in the table (a haze cabinet, a speaker module): data references,
-# not a second part.
-REFERENCE_FAMILIES = ("Haze", "Speaker")
 # Sentinels: rows in one list share one shape and the core's writer takes no None, so a field that doesn't apply
 # holds one of these.
 NO_STATION = 0      # a fixture's Station when it isn't a platform fixture (stations are 1..10)
 NO_PYLON = 0        # a fixture's Pylon when it isn't a pylon fixture (pylons are 1..8)
 NO_SOURCE = ""      # a fixture's SourceObjectId when it has no archive object (the drum washes)
-NO_PARENT = ""      # a zone's ParentId when it has no parent
-FOCUS_AT_CENTRE = 0  # a zone's FocusHeight (studs above its Center) when its patterns aim at the centre's height
 SOUND_PREFIX = dict(Pylon="Pylon", Pa="Pa")  # SoundPoints names: Pylon01..Pylon08, Pa01..Pa10
 
 # New ids (no archive object): "house.<archive group>.<role>.<nnn>", s1's form.
@@ -123,17 +118,9 @@ REVEAL_ID = "house.stage.platform_reveal.%02d"
 GATE_ID = "house.production.compound_gate.%03d"
 RISER_ID = "house.production.service_riser.%03d"
 
-# Brief 42's acceptance counts (answers 22 and 24, the contract's Counts).
-FIXTURE_COUNTS = dict(Head=72, Laser=28, LedBar=24, Haze=8, Speaker=124, Wash=24, Reveal=10)
-GROUP_COUNTS = dict(Head={"pylon": 24, "ring": 48}, Laser={"pylon": 16, "ring": 12},
-                    Speaker={"pylon": 64, "ring": 60})
-PYLON_COUNTS = dict(Columns=4, Horizontals=44, Diagonals=20, Stiles=2, Rungs=57, Platforms=2, Guards=2, Modules=8)
-TRUSS_COUNTS = dict(Chords=2, Verticals=10, Diagonals=9)
-PA_MODULES = 6
 COMPOUND_COUNT = 8
 SECTOR_COUNT = 6
 WASH_COUNT = 24
-SOUND_POINT_COUNT = 18
 
 # The sectors: SECTOR_COUNT equal arcs numbered clockwise from the grand entrance on the arrival axis (answers 13,
 # 14: the archive's south faces the city), so their boundaries fall on the three radial trusses and their mid-lines.
@@ -168,23 +155,30 @@ CLIMB_PITCH_SHARE = 1 / 3  # ladder rungs at most a third of a standing avatar a
 GATE_CLEARANCE = 0.1      # studs each side between the gate leaf and its posts: the leaf swings free
 FLOOR_EDGE_MARGIN = 2     # studs the dance floor stops short of the drum's inside face: no one stands on the wall
 MONITOR_CLEAR = 2         # studs: the side of the square kept clear round a perimeter monitor's mast
-HEAD_TILT_MAX_DEG = 30    # the stadium heads tilt up to this far above level (+pi/6), past ECLIPSE's halo limit
-PYLON_ZONE_SPREAD = 1     # a pylon zone's half width per stud of its heads' height: a 45 degree cone's footprint
 
-# s2's provisional stadium values (archive metres and degrees), each a placeholder until s2's Stadium table, read
-# through _stadium_value.
-STADIUM_PLACEHOLDER = dict(
-    inner_face_r=67.0,                        # the concourse roof's inner fascia: the washes' plane, the floor's edge
-    wash_band=(8.0, 9.0),                     # the washes' mount band on that fascia, z
-    inner_face_openings=(),                   # (start, sweep) arcs: the inner fascia is continuous
-    inner_face_id="house.stadium.inner_fascia.001",  # the washes' Mount
-    drum_top=20.1,                            # the finned drum's top (answer 15)
-    fin_r=75.6,                               # the fins' outer reach
-    deck_opening_r=4.0,                       # the deck's centre opening (the stair's head; answers 44, 45)
-    reveal_keys=tuple("Reveal%02d" % n for n in range(1, 11)),  # s2's reveal models, by station
-    entrances=("GalleryA", "GalleryB", "GalleryC", "Arrival"),  # s2's grand entrance keys
-    exits=tuple("Exit%02d" % n for n in range(1, 13)),          # s2's exit keys
+# s2's Stadium table: SeoulPlan.Stadium.interfaces (plan studs, radii from the stadium centre) and .entrances
+# (records with a key and a kind). Until it lands on seoul, each interface value is a placeholder here in archive
+# metres (s2's provisional values), which _stadium_value converts to studs.
+STADIUM_KEY = "Stadium"
+INTERFACES_KEY = "interfaces"
+ENTRANCES_KEY = "entrances"
+RECORD = dict(Key="key", Kind="kind")              # an entrance record's fields
+ENTRANCE_KIND = dict(Grand="grand", Exit="exit")   # its kinds
+STADIUM_PLACEHOLDER_M = dict(
+    washR=67.0,         # the concourse roof's inner fascia: the washes' plane, the floor's edge
+    washZ0=8.0,         # the washes' mount band on that fascia: its foot
+    washZ1=9.0,         # and its head
+    drumTop=20.1,       # the finned drum's top (answer 15)
+    finR=75.6,          # the fins' outer reach
+    deckOpeningR=7.0,   # the deck's centre opening (the stair's head; answers 44, 45)
 )
+STADIUM_HEIGHTS = ("washZ0", "washZ1", "drumTop")  # the placeholders that are heights (ctx.z); the rest are lengths
+ENTRANCES_PLACEHOLDER = ("GalleryA", "GalleryB", "GalleryC", "Arrival")  # s2's grand entrance keys
+EXITS_PLACEHOLDER = tuple("Exit%02d" % n for n in range(1, 13))          # s2's exit keys
+REVEAL_MODEL = "Reveal%02d"   # s2's reveal Models under its Stage, by station: the reveal rows' BindingKey
+WASH_MOUNT_ID = "house.stadium.inner_fascia.001"  # the washes' Mount: s2's inner fascia, a placeholder id
+DECK_TOP_KEY = "deckTop"      # s2's deck top; until it lands, the archive's stage top
+L1_FLOOR_M = -6.0             # s5's L1 finished floor (the archive's -6 m level): every riser's foot
 
 
 def _kit_number(name):
@@ -197,32 +191,51 @@ def _kit_number(name):
 
 AVATAR_H = CP["P"]["AVATAR_H"]
 LASER_HEAD_CLEAR = _kit_number("LASER_HEAD_CLEAR")
-# ECLIPSE's head limits (EclipseManifest.limits: pan +-PanHalfTurns half turns, the Rave cones' moment speeds and
-# acceleration); the stadium's heads share them until its Kit.ShowVenues entry names its own.
-PAN_HALF_TURNS = _kit_number("PanHalfTurns")
-PAN_SPEED_DEG = _kit_number("MomentPanSpeed")
-TILT_SPEED_DEG = _kit_number("MomentTiltSpeed")
-ACCEL_DEG = _kit_number("MomentAccel")
 
 
 # ---- the core's seams ----------------------------------------------------------------------------------------------
 
 def _stadium(ctx):
     """s2's Stadium table (it runs before this section), or None while seoul_stadium.py isn't written."""
-    stadium = ctx.tables.get("Stadium") if hasattr(ctx, "tables") else None
+    stadium = ctx.tables.get(STADIUM_KEY) if hasattr(ctx, "tables") else None
     return stadium if stadium else None
 
 
-def _placeholders_in_use(ctx):
+def _interfaces(ctx):
     stadium = _stadium(ctx)
-    return [k for k in STADIUM_PLACEHOLDER if stadium is None or k not in stadium]
+    return stadium.get(INTERFACES_KEY, {}) if stadium is not None else {}
 
 
 def _stadium_value(ctx, key):
+    """s2's interface value in plan studs, or its placeholder converted to studs."""
+    have = _interfaces(ctx)
+    if key in have:
+        return have[key]
+    m = STADIUM_PLACEHOLDER_M[key]
+    return ctx.z(m) if key in STADIUM_HEIGHTS else ctx.studs(m)
+
+
+def _entrance_keys(ctx, kind, placeholder):
+    """The keys of s2's entrance records of kind, or the placeholder keys while its table hasn't landed."""
     stadium = _stadium(ctx)
-    if stadium is not None and key in stadium:
-        return stadium[key]
-    return STADIUM_PLACEHOLDER[key]
+    records = stadium.get(ENTRANCES_KEY, []) if stadium is not None else []
+    if isinstance(records, dict):
+        records = list(records.values())
+    keys = [r[RECORD["Key"]] for r in records if r[RECORD["Kind"]] == kind]
+    return keys if keys else list(placeholder)
+
+
+def _placeholders_in_use(ctx):
+    have = _interfaces(ctx)
+    held = [k for k in STADIUM_PLACEHOLDER_M if k not in have]
+    if _entrance_keys(ctx, ENTRANCE_KIND["Grand"], ()) == []:
+        held.append(ENTRANCES_KEY)
+    return held
+
+
+def _metres(ctx, studs):
+    """A length or height in studs back in archive metres, for geometry built in the archive frame."""
+    return studs / ctx.studs(1)
 
 
 def _tables(tables):
@@ -427,9 +440,10 @@ def _riser(ctx, index, plinth, fences, cabinets):
     s_t = _riser_across(blocked, min(plinth_half[1] - ext_t, fence_half[1] - fence_t / 2 - across / 2))
     if s_t is None:
         raise ValueError("seoul_production: %s has no clear place for its riser on its route face" % plinth["id"])
-    c = _world(centre, normal, s_n, s_t, sg["center"][2])
+    street = _one(ctx, Role.STAGE)["geometry"]["z_min"]  # the riser runs from the street down to s5's L1 floor
+    c = _world(centre, normal, s_n, s_t, (street + L1_FLOOR_M) / 2)
     return dict(Index=index, Id=RISER_ID % index, SourceObjectId=shaft["id"], C=_pt(ctx, c),
-                S=_size(ctx, (depth, across, sg["size"][2])), Yaw=_r(ctx.yaw(normal)))
+                S=_size(ctx, (depth, across, street - L1_FLOOR_M)), Yaw=_r(ctx.yaw(normal)))
 
 
 def riser_boxes(ctx):
@@ -655,9 +669,8 @@ def _drum_washes(ctx):
     the counters and the PA hangs. Each aims in and
     down at the floor midway between the compounds and the face. Its body is a ring head's size until a wash model
     is designed."""
-    face_r = _stadium_value(ctx, "inner_face_r")
-    band = _stadium_value(ctx, "wash_band")
-    mount_z = (band[0] + band[1]) / 2
+    face_r = _metres(ctx, _stadium_value(ctx, "washR"))
+    mount_z = _metres(ctx, (_stadium_value(ctx, "washZ0") + _stadium_value(ctx, "washZ1")) / 2)
     head = ctx.role(Role.RING_HEAD)[0]["geometry"]["size"]
     floor_z = _one(ctx, Role.STAGE)["geometry"]["z_min"]
     target_r = (_compound_radius(ctx) + face_r) / 2
@@ -671,7 +684,7 @@ def _drum_washes(ctx):
     for n, a in enumerate(azimuths, 1):
         ux, uy = _unit(a)
         row = _fixture(ctx, None, FAMILY["Wash"], GROUP["Drum"], (cx + r * ux, cy + r * uy, mount_z), a + 180, tilt,
-                       _stadium_value(ctx, "inner_face_id"), size=_size(ctx, head))
+                       WASH_MOUNT_ID, size=_size(ctx, head))
         row.update(Id=WASH_ID % n)
         out.append(row)
     return out
@@ -693,13 +706,12 @@ def _reveals(ctx):
     size = _size(ctx, (2 * math.pi * mid_r / len(stations), g["outer_radius_m"] - g["inner_radius_m"],
                        g["z_max"] - g["z_min"]))
     cx, cy = g["center_xy"]
-    keys = _stadium_value(ctx, "reveal_keys")
     out = []
     for station, a, _ in stations:
         ux, uy = _unit(a)
         row = _fixture(ctx, None, FAMILY["Reveal"], GROUP["Platform"], (cx + mid_r * ux, cy + mid_r * uy, z),
                        a, 0, reveal["id"], station=station, size=size)
-        row.update(Id=REVEAL_ID % station, SourceObjectId=reveal["id"], BindingKey=keys[station - 1])
+        row.update(Id=REVEAL_ID % station, SourceObjectId=reveal["id"], BindingKey=REVEAL_MODEL % station)
         out.append(row)
     return out
 
@@ -759,7 +771,7 @@ def _floor(ctx):
         exclusions.append(dict(Id=o["id"], C=_v((p[0], p[1], (z + p[2]) / 2)),
                                S=_v((MONITOR_CLEAR, MONITOR_CLEAR, p[2] - z)), Yaw=0))
     return dict(Centre=_v((cx, cy, z)), InnerR=_r(ctx.studs(stage["radius_m"])),
-                OuterR=_r(ctx.studs(_stadium_value(ctx, "inner_face_r")) - FLOOR_EDGE_MARGIN), Z=_r(z),
+                OuterR=_r(_stadium_value(ctx, "washR") - FLOOR_EDGE_MARGIN), Z=_r(z),
                 Exclusions=exclusions)
 
 
@@ -768,8 +780,9 @@ def _spots(ctx):
     each Approach runs from the deck's centre opening (the stair's head) across the deck to its Stand."""
     stage = _one(ctx, Role.STAGE)["geometry"]
     cx, cy = stage["center_xy"]
-    deck = stage["z_max"]
-    opening = _stadium_value(ctx, "deck_opening_r")
+    have = _interfaces(ctx)
+    deck = _metres(ctx, have[DECK_TOP_KEY]) if DECK_TOP_KEY in have else stage["z_max"]
+    opening = _metres(ctx, _stadium_value(ctx, "deckOpeningR"))
     rows = []
     for station, a, o in _stations(ctx):
         ux, uy = _unit(a)
@@ -780,11 +793,12 @@ def _spots(ctx):
     counters = [dict(Id=i, Station=s, Stand=stand) for _, s, i, stand, _ in rows]  # no Wait or Gear (b4: absent)
     approach = [dict(Station=s, Points=[rim, stand]) for _, s, _, stand, rim in rows]
     floor = _floor(ctx)
-    face = ctx.studs(_stadium_value(ctx, "inner_face_r"))
-    top = ctx.z(_stadium_value(ctx, "drum_top"))
+    face = _stadium_value(ctx, "washR")
+    top = _stadium_value(ctx, "drumTop")
     fc = floor["Centre"]
     return dict(Counters=counters, Approach=approach, Floor=floor,
-                Entrances=list(_stadium_value(ctx, "entrances")), Exits=list(_stadium_value(ctx, "exits")),
+                Entrances=_entrance_keys(ctx, ENTRANCE_KIND["Grand"], ENTRANCES_PLACEHOLDER),
+                Exits=_entrance_keys(ctx, ENTRANCE_KIND["Exit"], EXITS_PLACEHOLDER),
                 Zone=dict(Min=_v((fc[0] - face, fc[1] - face, fc[2])), Max=_v((fc[0] + face, fc[1] + face, top))))
 
 
@@ -816,303 +830,22 @@ def section(ctx):
         Detail=_detail(ctx), Finish=dict(FINISH))
 
 
-# ---- checks --------------------------------------------------------------------------------------------------------
-
-SKIP_WALK = ("Fixtures", "SoundPoints", "Spots", "Detail", "Finish")
-
-
-def _walk_ids(node, out):
-    if isinstance(node, dict):
-        if "Id" in node:
-            out.append(node["Id"])
-        for v in node.values():
-            _walk_ids(v, out)
-    elif isinstance(node, (list, tuple)):
-        for v in node:
-            _walk_ids(v, out)
-
-
-def _built_ids(prod):
-    """Every id the constructor builds a piece for: the members, the counters, and the fixtures that are not
-    references to a member."""
-    out = []
-    for k, v in prod.items():
-        if k == "Compounds":
-            for c in v:  # a compound's own Id is its plinth's, built once as its Plinth
-                _walk_ids([w for kk, w in c.items() if kk != "Id"], out)
-        elif k not in SKIP_WALK:
-            _walk_ids(v, out)
-    out += [c["Id"] for c in prod["Spots"]["Counters"]]
-    out += [f["Id"] for f in prod["Fixtures"] if f["Family"] not in REFERENCE_FAMILIES]
-    return out
-
-
-def _check_one_for_one(ctx, prod):
-    built = _built_ids(prod)
-    counts = {}
-    for i in built:
-        counts[i] = counts.get(i, 0) + 1
-    out = []
-    for role in PRODUCTION_ROLES + RIGGING_ROLES + EXPERIENCE_ROLES:
-        ids = [o["id"] for o in ctx.role(role)]
-        once = all(counts.get(i, 0) == 1 for i in ids)
-        out.append((once, "one for one: %s, %d archive objects, each built once" % (role, len(ids))))
-    dup = sorted(i for i, n in counts.items() if n > 1)
-    out.append((not dup, "every built id once%s" % (": duplicated " + ", ".join(dup[:5]) if dup else "")))
-    return out
-
-
-def _check_fixtures(ctx, prod):
-    fx = prod["Fixtures"]
-    out = []
-    for fam, n in FIXTURE_COUNTS.items():
-        got = sum(1 for f in fx if f["Family"] == fam)
-        out.append((got == n, "fixtures: %d %s (expected %d)" % (got, fam, n)))
-    for fam, groups in GROUP_COUNTS.items():
-        for grp, n in groups.items():
-            got = sum(1 for f in fx if f["Family"] == fam and f["Group"] == grp)
-            out.append((got == n, "fixtures: %d %s %s (expected %d)" % (got, grp, fam, n)))
-    ids = [f["Id"] for f in fx]
-    out.append((len(ids) == len(set(ids)), "fixture ids unique (%d)" % len(ids)))
-    out.append((all(1 <= f["Sector"] <= SECTOR_COUNT for f in fx), "every fixture's Sector in 1..%d" % SECTOR_COUNT))
-    known = set(_built_ids(prod)) | {o["id"] for r in (Role.REVEAL,) for o in ctx.role(r)}
-    known.add(_stadium_value(ctx, "inner_face_id"))
-    bad = sorted({f["Mount"] for f in fx if f["Mount"] not in known})
-    out.append((not bad, "every fixture's Mount an existing member%s" % (": " + ", ".join(bad[:5]) if bad else "")))
-    refs = [f["Id"] for f in fx if f["Family"] in REFERENCE_FAMILIES and f["Id"] not in known]
-    out.append((not refs, "every haze and speaker row names a built member"))
-    laser_min = prod["Detail"]["LaserMinZ"]
-    low = [f["Id"] for f in fx if f["Family"] == FAMILY["Laser"] and f["Position"]["z"] < laser_min]
-    out.append((not low, "every laser lens at or above LaserMinZ %.2f%s" % (laser_min, ": " + ", ".join(low) if low
-                                                                               else "")))
-    return out
-
-
-def _check_structure(ctx, prod):
-    out = []
-    sag = prod["Detail"]["RingSag"]
-    for ring in prod["Rig"]["Rings"]:
-        s = ring["OuterR"] * (1 - math.cos(math.pi / ring["Segments"]))
-        out.append((s <= sag, "%s: %d segments sag %.3f (limit %.3f)" % (ring["Id"], ring["Segments"], s, sag)))
-    pitch = prod["Detail"]["ClimbPitch"]
-    comps = prod["Compounds"]
-
-    def worst_pitch(c):
-        zs = sorted(r["A"][2] for r in c["Pylon"]["Ladder"]["Rungs"])
-        return max(b - a for a, b in zip(zs, zs[1:]))
-
-    out.append(_every(comps, lambda c: worst_pitch(c) <= pitch, "every ladder's rung pitch (at most %.2f) within "
-                      "ClimbPitch %.2f" % (max(worst_pitch(c) for c in comps), pitch)))
-    fence_h = {p["metadata"]["tower_index"]: ctx.studs(p["metadata"]["fence_height_m"]) for p in _plinths(ctx)}
-    out.append(_every(comps, lambda c: 0 < c["Gate"]["Width"] <= c["Gate"]["Gap"]
-                      and 0 < c["Gate"]["Height"] <= fence_h[c["Index"]],
-                      "every gate fits its gap (%.2f in %.2f)" % (comps[0]["Gate"]["Width"], comps[0]["Gate"]["Gap"])))
-    for key, n in PYLON_COUNTS.items():
-        out.append(_every(comps, lambda c, key=key, n=n: len(_pylon_list(c["Pylon"], key)) == n,
-                          "every pylon has %d %s" % (n, key)))
-    out += _check_rig(ctx, prod)
-    out += _check_risers(prod)
-    return out
-
-
-def _pylon_list(pylon, key):
-    if key in ("Stiles", "Rungs"):
-        return pylon["Ladder"][key]
-    if key == "Modules":
-        return pylon["Array"]["Modules"]
-    return pylon[key]
-
-
-def _check_rig(ctx, prod):
-    out = []
-    rig = prod["Rig"]
-    top = ctx.z(_stadium_value(ctx, "drum_top"))
-    low = min(min(b["A"][2], b["B"][2]) - b["H"] / 2 for t in rig["Trusses"] for b in t["Chords"])
-    out.append((low > top, "radial trusses' lowest chord %.1f clears the drum top %.1f" % (low, top)))
-    fc = prod["Spots"]["Floor"]["Centre"]
-    fin = ctx.studs(_stadium_value(ctx, "fin_r"))
-    inner = min(math.dist(c["C"][:2], fc[:2]) - c["S"][0] / 2 for c in rig["Columns"])
-    out.append((inner > fin, "megacolumns' inner faces at r %.1f stand outside the drum's fins %.1f" % (inner, fin)))
-    boundaries = {(ARRIVAL_AZIMUTH + k * 360 / SECTOR_COUNT) % 360 for k in range(SECTOR_COUNT)}
-    on = all(any(_angle_gap(t["Azimuth"], b) < ANGLE_TOL for b in boundaries) for t in rig["Trusses"])
-    out.append((on, "the radial trusses lie on sector boundaries"))
-    for key, n in TRUSS_COUNTS.items():
-        out.append((all(len(t[key]) == n for t in rig["Trusses"]), "every radial truss has %d %s" % (n, key)))
-    out.append((len(rig["Pa"]) == len(ctx.role(Role.PA_HANGER))
-                and all(len(h["Modules"]) == PA_MODULES for h in rig["Pa"]), "central PA: hangs of %d modules"
-                % PA_MODULES))
-    return out
-
-
-def _corners(box):
-    """A box's plan corners."""
-    c, s = box["C"], box["S"]
-    ux, uy = _unit(box["Yaw"])
-    return [(c[0] + a * s[0] / 2 * ux - b * s[1] / 2 * uy, c[1] + a * s[0] / 2 * uy + b * s[1] / 2 * ux)
-            for a, b in ((1, 1), (1, -1), (-1, -1), (-1, 1))]
-
-
-def _inside(points, box, tol=FIT_TOL):
-    return all(abs(a) <= box["S"][0] / 2 + tol and abs(b) <= box["S"][1] / 2 + tol
-               for a, b in (_local(box["C"], box["Yaw"], p) for p in points))
-
-
-def _overlap(a, b, tol=FIT_TOL):
-    """Two plan boxes' footprints overlap (separating axes)."""
-    for box in (a, b):
-        for axis in (box["Yaw"], box["Yaw"] + 90):
-            pa = [_local((0, 0), axis, p)[0] for p in _corners(a)]
-            pb = [_local((0, 0), axis, p)[0] for p in _corners(b)]
-            if max(pa) <= min(pb) + tol or max(pb) <= min(pa) + tol:
-                return False
-    return True
-
-
-def _every(compounds, test, message):
-    """One (passed, message) for a rule every compound keeps, naming the compounds that break it."""
-    bad = [str(c["Index"]) for c in compounds if not test(c)]
-    return not bad, message + (": compounds " + ", ".join(bad) if bad else "")
-
-
-def _aabb_corners(box):
-    xs, ys = zip(*_corners(box))
-    return [(x, y) for x in (min(xs), max(xs)) for y in (min(ys), max(ys))]
-
-
-def _check_risers(prod):
-    comps = prod["Compounds"]
-    fences = prod["Spots"]["Floor"]["Exclusions"]
-    return [
-        _every(comps, lambda c: _inside(_aabb_corners(c["Riser"]), c["Plinth"]),
-               "every riser's plan bounding box inside its plinth"),
-        _every(comps, lambda c: _inside(_corners(c["Riser"]), fences[c["Index"] - 1]),
-               "every riser's hatch inside its fence"),
-        _every(comps, lambda c: not any(_overlap(c["Riser"], cab) for cab in c["Cabinets"]),
-               "every riser's hatch clear of its cabinets"),
-    ]
-
-
-def _check_spots(ctx, prod):
-    out = []
-    spots = prod["Spots"]
-    counters = spots["Counters"]
-    stations = len(ctx.role(Role.DJ))
-    out.append((len(counters) == stations and len(spots["Approach"]) == stations,
-                "spots: %d counters and approaches" % len(counters)))
-    fc = spots["Floor"]["Centre"]
-    angles = [math.degrees(math.atan2(c["Stand"][1] - fc[1], c["Stand"][0] - fc[0])) % 360 for c in counters]
-    out.append((angles == sorted(angles), "spots: counters in plan azimuth order"))
-    out.append((len(prod["SoundPoints"]) == SOUND_POINT_COUNT, "sound points: %d" % len(prod["SoundPoints"])))
-    openings = _stadium_value(ctx, "inner_face_openings")
-    washes = [f for f in prod["Fixtures"] if f["Family"] == FAMILY["Wash"]]
-    hit = [w["Id"] for w in washes for start, sweep in openings
-           if (_plan_azimuth(_tuple(w["Position"]), fc) - ctx.yaw(0) - start) % 360 <= sweep]
-    out.append((not hit, "drum washes clear of the inside face's openings"))
-    return out
-
-
 def _plan_azimuth(p, centre):
     return math.degrees(math.atan2(p[1] - centre[1], p[0] - centre[0])) % 360
 
 
+# ---- the checks and the client table (sibling scripts) -------------------------------------------------------------
+
+def _part(stem):
+    """A sibling script's namespace, loaded by path when called (it loads this file in turn)."""
+    return runpy.run_path(str(HERE / (stem + ".py")), run_name="notmain")
+
+
 def checks(ctx, tables):
-    prod = _tables(tables)
-    out = []
-    out += _check_one_for_one(ctx, prod)
-    out += _check_fixtures(ctx, prod)
-    out += _check_structure(ctx, prod)
-    out += _check_spots(ctx, prod)
-    missing = sorted({o["material"] for r in PRODUCTION_ROLES + RIGGING_ROLES + EXPERIENCE_ROLES
-                      for o in ctx.role(r)} - set(FINISH))
-    out.append((not missing, "every archive material has a finish%s" % (": " + ", ".join(missing) if missing else "")))
-    palette = set(re.findall(r"^\t([A-Za-z]+) = \{", KIT_PALETTE_LUAU.read_text(), re.M))
-    unknown = sorted(v for v in FINISH.values() if not (v.startswith(PALETTE) and v[len(PALETTE):] in palette))
-    out.append((not unknown, "every finish is a Kit.Palette entry%s" % (": " + ", ".join(unknown) if unknown else "")))
-    held = _placeholders_in_use(ctx)
-    out.append((True, "stadium values: %d of %d placeholders until s2's Stadium table%s"
-                % (len(held), len(STADIUM_PLACEHOLDER), " (" + ", ".join(held) + ")" if held else "")))
-    return out
-
-
-# ---- client data (SeoulShowPlan.Production) ------------------------------------------------------------------------
-
-def _zone_of(f):
-    if f["Group"] == GROUP["Pylon"]:
-        return "%s%d" % (ZONE["PylonPrefix"], f["Pylon"])
-    return "%s%d" % (ZONE["SectorPrefix"], f["Sector"])
-
-
-def _client_fixtures(prod):
-    fc = prod["Spots"]["Floor"]["Centre"]
-    counts = {}
-    rows = []
-    for f in prod["Fixtures"]:
-        counts[f["Family"]] = counts.get(f["Family"], 0) + 1
-        key = f["BindingKey"] if "BindingKey" in f else "%s%03d" % (f["Family"], counts[f["Family"]])
-        rows.append(dict(Id=f["Id"], Family=f["Family"], Group=f["Group"], Sector=f["Sector"],
-                         Station=f["Station"], Pylon=f["Pylon"], Position=f["Position"], Yaw=_r(f["Yaw"] % 360),
-                         Tilt=f["Tilt"], Azimuth=_r(_plan_azimuth(_tuple(f["Position"]), fc)), Mount=f["Mount"],
-                         BindingKey=key, Zone=_zone_of(f)))
-    return rows
-
-
-def _sector_box(floor, ctx, n):
-    """Sector n's floor annulus as a plan box: its corners and every axis crossing inside its arc."""
-    width = 360 / SECTOR_COUNT
-    hi = ARRIVAL_AZIMUTH - width * (n - 1)
-    lo = hi - width
-    a0, a1 = ctx.yaw(lo), ctx.yaw(hi)
-    angles = [a0, a1] + [q for q in range(-360, 720, 90) if a0 < q < a1]
-    c = floor["Centre"]
-    pts = [(c[0] + r * math.cos(math.radians(a)), c[1] + r * math.sin(math.radians(a)))
-           for a in angles for r in (floor["InnerR"], floor["OuterR"])]
-    xs, ys = zip(*pts)
-    return (_r((min(xs) + max(xs)) / 2), _r((min(ys) + max(ys)) / 2), c[2]), (_r((max(xs) - min(xs)) / 2),
-                                                                              _r((max(ys) - min(ys)) / 2), 0)
-
-
-def _zones(ctx, prod, rows):
-    floor = prod["Spots"]["Floor"]
-    c = floor["Centre"]
-    out = [dict(Id=ZONE["Floor"], Topology=TOPOLOGY["Surface"], Center=_xyz(c),
-                HalfExtents=_xyz((floor["OuterR"], floor["OuterR"], 0)), FocusHeight=FOCUS_AT_CENTRE,
-                ParentId=NO_PARENT)]
-    for n in range(1, SECTOR_COUNT + 1):
-        centre, half = _sector_box(floor, ctx, n)
-        out.append(dict(Id="%s%d" % (ZONE["SectorPrefix"], n), Topology=TOPOLOGY["Surface"], Center=_xyz(centre),
-                        HalfExtents=_xyz(half), FocusHeight=FOCUS_AT_CENTRE, ParentId=ZONE["Floor"]))
-    for comp in prod["Compounds"]:
-        out.append(_pylon_zone(comp["Index"], rows, c))
-    return out
-
-
-def _pylon_zone(index, rows, centre):
-    """Pylon n's zone: the floor in front of it (toward the stage) that its heads light, up to their height."""
-    zone = "%s%d" % (ZONE["PylonPrefix"], index)
-    heads = [f for f in rows if f["Zone"] == zone and f["Family"] == FAMILY["Head"]]
-    hx, hy, hz = _mean([_tuple(f["Position"]) for f in heads])
-    rise = hz - centre[2]
-    half = rise * PYLON_ZONE_SPREAD
-    d = math.hypot(hx - centre[0], hy - centre[1])
-    ix, iy = (centre[0] - hx) / d, (centre[1] - hy) / d
-    mid_z = centre[2] + rise / 2
-    return dict(Id=zone, Topology=TOPOLOGY["Volume"], Center=_xyz(_v((hx + ix * half, hy + iy * half, mid_z))),
-                HalfExtents=_xyz(_v((half, half, rise / 2))), FocusHeight=_r(centre[2] + AVATAR_H - mid_z),
-                ParentId=NO_PARENT)
+    """The section's checks: seoul_production_checks.py."""
+    return _part("seoul_production_checks")["checks"](ctx, tables)
 
 
 def client(ctx, tables):
-    """SeoulShowPlan.Production. Every head's Yaw is its mount yaw in Kit.yaw's convention: mount-local -Z faces
-    the stadium centre, so Yaw = Azimuth + 90 (Azimuth the plan angle about the centre, [0, 360)); its rest aim is
-    HeadRest and its Tilt (-90 straight down). Ring heads' ringPhase is Azimuth / 360."""
-    prod = _tables(tables)
-    rows = _client_fixtures(prod)
-    pan = PAN_HALF_TURNS * math.pi
-    quarter = math.pi / 2
-    return dict(
-        Names=NAMES, Fixtures=rows, Zones=_zones(ctx, prod, rows),
-        HeadLimits=dict(PanMin=-pan, PanMax=pan, TiltMin=-quarter, TiltMax=math.radians(HEAD_TILT_MAX_DEG),
-                        PanVelocity=math.radians(PAN_SPEED_DEG), TiltVelocity=math.radians(TILT_SPEED_DEG),
-                        PanAcceleration=math.radians(ACCEL_DEG), TiltAcceleration=math.radians(ACCEL_DEG)),
-        HeadRest=dict(Pan=0, Tilt=-quarter),
-        SoundPoints=prod["SoundPoints"], Spots=prod["Spots"])
+    """SeoulShowPlan.Production: seoul_production_client.py."""
+    return _part("seoul_production_client")["client"](ctx, tables)

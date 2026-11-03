@@ -70,7 +70,12 @@ def test_tables(ctx, prod):
     expect(len(prod["Spots"]["Floor"]["Exclusions"]) == 32, "32 floor exclusions (8 compounds, 24 masts)")
     names = [p["Name"] for p in prod["SoundPoints"]]
     expect(names[:2] == ["Pylon01", "Pylon02"] and names[8] == "Pa01" and names[-1] == "Pa10", "sound point names")
-    expect(len(sp.riser_boxes(ctx)) == sp.COMPOUND_COUNT, "riser_boxes gives 8")
+    risers = sp.riser_boxes(ctx)
+    expect(len(risers) == sp.COMPOUND_COUNT, "riser_boxes gives 8")
+    foot = ctx.z(sp.L1_FLOOR_M)
+    expect(all(abs(r["C"][2] - r["S"][2] / 2 - foot) < 1e-6 and abs(r["C"][2] + r["S"][2] / 2) < 1e-6 for r in risers),
+           "every riser runs from the street down to s5's L1 floor")
+    expect(isinstance(prod["SoundPoints"][0]["Position"], tuple), "server-side points stay tuples")
     washes = [f for f in prod["Fixtures"] if f["Family"] == "Wash"]
     expect(washes[0]["Id"] == sp.WASH_ID % 1, "wash ids start at 001")
 
@@ -88,6 +93,11 @@ def test_client(data):
     zone_keys = {"Id", "Topology", "Center", "HalfExtents", "FocusHeight", "ParentId"}
     expect(all(set(z) == zone_keys for z in data["Zones"]), "zone rows share one shape")
     expect(not has_none(data), "no None in the client table")
+    spots = data["Spots"]
+    points = [c["Stand"] for c in spots["Counters"]] + [p for a in spots["Approach"] for p in a["Points"]] + [
+        spots["Floor"]["Centre"], spots["Zone"]["Min"], spots["Zone"]["Max"]] + [
+        b[k] for b in spots["Floor"]["Exclusions"] for k in ("C", "S")] + [p["Position"] for p in data["SoundPoints"]]
+    expect(all(isinstance(p, dict) and set(p) == {"x", "y", "z"} for p in points), "every client point is {x, y, z}")
     keys = [r["BindingKey"] for r in data["Fixtures"]]
     expect(len(keys) == len(set(keys)), "binding keys unique")
     zone_ids = {z["Id"] for z in data["Zones"]}
