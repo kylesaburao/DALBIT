@@ -89,3 +89,14 @@ map and the shared beat (b4's design).
 - Offline: two synthetic venues at once (different manifests, tracks, scenes and buses) step side by side with no
   shared state: each bus holds only its venue's intents.
 - Play: ECLIPSE runs unchanged as venue one.
+
+## v1.3 items (open)
+
+- **Fixtures outside the rig model.** The core makes no spatial assumption: architecture domains are abstract (a sample's
+  u along its run, a radius share), with no position, bounds, distance or culling, and the session gates nothing by
+  distance or by the music Zone (the show runs on the music's song time wherever the player stands). The renderers do
+  assume containment: a rig session finds its fixtures among the rig model's descendants (RigCache, ClubRig) and its
+  haze machines among the rig's parent's. A venue whose lit runs stand outside both (d2's stadium towers, about 450
+  studs from its centre, brief 42 answer 63) needs v1.3: each such run carries the venue's `ShowVenue` attribute and a
+  fixture tag from VenueNames, and the rig session takes them by tag as they stream in and drops them on removal (no
+  WaitForChild, no position test), keyed by the domain and sample ids the venue's `Room` builder gives.
