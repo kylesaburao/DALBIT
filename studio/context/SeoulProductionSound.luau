@@ -42,12 +42,12 @@ export type Roll = {
 	far: number,
 }
 
--- a Kit.Sound.Placed row; near, far and mode are a placeholder until b3's Kit.Sound.Placed carries the roll-off
+-- a Kit.Sound.Placed row: its player's sound key first, and its emitters' roll-off
 export type PlacedRow = {
 	sounds: { string },
-	near: number?,
-	far: number?,
-	mode: Enum.DistanceAttenuationMode?,
+	mode: Enum.DistanceAttenuationMode,
+	near: number,
+	far: number,
 }
 
 export type KitInput = {
@@ -76,26 +76,24 @@ export type Spec = {
 	zone: string,
 	key: string,
 	row: PlacedRow,
-	roll: Roll,
 	carriers: { Carrier },
 }
 
 local SeoulProductionSound = {}
 
--- the zone's key and roll-off from Kit.Sound.Placed, or nil and the reason
-local function placed(kit: KitInput, zone: string): (PlacedRow?, Roll?, string?)
+-- the zone's Kit.Sound.Placed row, or nil and the reason; Kit is untyped data, so each field is checked here
+local function placed(kit: KitInput, zone: string): (PlacedRow?, string?)
 	local row = kit.Sound.Placed[zone]
 	if row == nil then
-		return nil, nil, `zone {zone} is not in Kit.Sound.Placed`
+		return nil, `zone {zone} is not in Kit.Sound.Placed`
 	end
 	if row.sounds[1] == nil then
-		return nil, nil, `Kit.Sound.Placed.{zone} has no sound`
+		return nil, `Kit.Sound.Placed.{zone} has no sound`
 	end
-	local mode, near, far = row.mode, row.near, row.far
-	if mode == nil or near == nil or far == nil then
-		return nil, nil, `Kit.Sound.Placed.{zone} has no roll-off (near, far, mode)`
+	if row.mode == nil or row.near == nil or row.far == nil then
+		return nil, `Kit.Sound.Placed.{zone} has no roll-off (near, far, mode)`
 	end
-	return row, { mode = mode, near = near, far = far }, nil
+	return row, nil
 end
 
 function SeoulProductionSound.resolve(plan: PlanInput, kit: KitInput): (Spec?, string?)
@@ -113,8 +111,8 @@ function SeoulProductionSound.resolve(plan: PlanInput, kit: KitInput): (Spec?, s
 	if venue == nil then
 		return nil, `venue {names.Venue} is not in Kit.ShowVenues`
 	end
-	local row, roll, reason = placed(kit, venue.Zone)
-	if row == nil or roll == nil then
+	local row, reason = placed(kit, venue.Zone)
+	if row == nil then
 		return nil, reason
 	end
 	local carriers = {}
@@ -122,7 +120,7 @@ function SeoulProductionSound.resolve(plan: PlanInput, kit: KitInput): (Spec?, s
 		local pos = point.Position
 		table.insert(carriers, { name = point.Name, p = { pos[1], pos[2] }, z = plan.Root.z + pos[3] })
 	end
-	return { zone = venue.Zone, key = row.sounds[1], row = row, roll = roll, carriers = carriers }, nil
+	return { zone = venue.Zone, key = row.sounds[1], row = row, carriers = carriers }, nil
 end
 
 function SeoulProductionSound.build(parent: Instance, plan: PlanInput, kit: KitInput): Model?
@@ -134,7 +132,7 @@ function SeoulProductionSound.build(parent: Instance, plan: PlanInput, kit: KitI
 	local m = SeoulParts.model(nil, SeoulNames.Production.Sound.Model, false)
 	local player, out = kit.Audio.chain(m, spec.key, spec.row)
 	for _, c in spec.carriers do
-		local _, emitter = kit.Audio.carrier(m, c.name, c.p, c.z, spec.roll)
+		local _, emitter = kit.Audio.carrier(m, c.name, c.p, c.z, spec.row)
 		emitter.Name = c.name
 		kit.Audio.wire(m, out, emitter)
 	end
