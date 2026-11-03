@@ -7,9 +7,9 @@
 -- screen-space flash evaluator and makes no accessibility-compliance claim (archive docs/16): luminance, red flash,
 -- area and moving beams are outside it.
 --
--- The user's ruling: heads first; then strobes, halo impacts and the dance-floor inlay as one tier (the
--- architecture family); then laser stabs; then jets (events). params.rank holds that order; onsets within
--- params.clusterWindow of a cluster's start count as one flash; under reduced motion nothing flashes.
+-- The family order is params.rank, which the venue adapter fills from Kit with the user's ruling (heads, then the
+-- architecture tier, then lasers, then events); onsets within params.clusterWindow of a cluster's start count as one
+-- flash; under reduced motion nothing flashes. No Kit and no venue names: every value arrives in params.
 --
 -- Algorithm (deterministic, compiled once per track over every family's onsets, so a seek or a join gets the same
 -- answer, I05 and I06):
