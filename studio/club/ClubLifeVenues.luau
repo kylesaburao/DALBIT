@@ -3,8 +3,9 @@
 -- ClubLifeState per Kit.ShowVenues entry with crowd data (Crowd), each made from its entry (ClubLifeVenue.new) and its
 -- geometry (ClubLifeGeo.new), and each started in its own thread in ClubLife's order, so one venue's waits never hold
 -- another's. ECLIPSE (VenueNames.Default) is the one venue whose crowd runs today: its geometry from Plan and Kit, its
--- seats under Building.Lower.Eclipse, its client values on ClubNames.Inst.ClubLife, every value as before. A venue
--- with crowd data whose crowd values are not wired yet (any other venue) is warned and runs nothing.
+-- seats under Building.Lower.Eclipse, its client values on ClubNames.Inst.ClubLife, every value as before; with its
+-- Crowd.Runner on, its crowd level sets the fixed cast in or out and brings its event dancers (ClubLifeLevel). Any
+-- other venue with crowd data runs its crowd and DJs through VenueStage (its own geometry, looks and music).
 --
 --   ClubLifeVenues.start(owner)   -- every venue's crowd started for the ClubLife Script owner; each one's teardown on
 --                                 -- owner's Destroying (ClubLifeSetup.teardown)
@@ -12,8 +13,9 @@
 -- The startup order, per venue: the client values published and the crowd folder made (ClubLifeSetup.publish); the
 -- floor raycast's exclusions (floorExclude); the event's folder, its change and its signals (event); the teardown on
 -- the Script's Destroying; the wait for the venue's seat zone (findBuilding: the clients see the values before it);
--- ClubDance (startDance); the drop listener (listenDrops); then the cast (its looks drawn, Hina and the B2B's
--- controller, the drop signal's loop, the pit's dancers, the VIP floor's).
+-- ClubDance (startDance); the drop listener (listenDrops); the crowd level (ClubLifeLevel.bind); then the cast (its
+-- looks drawn, Hina and the B2B's controller, the drop signal's loop, the pit's dancers, the VIP floor's) and the
+-- level's extras (ClubLifeLevel.extras).
 -- Owns no state: each venue's is its ClubLifeState.
 -- Mirror of studio/club/ClubLifeVenues.luau in the project folder.
 local D = require("./ClubLifeDeps")
@@ -24,6 +26,8 @@ local Geo = require("./ClubLifeGeo")
 local Setup = require("./ClubLifeSetup")
 local Music = require("./ClubLifeMusic")
 local Spawn = require("./ClubLifeSpawn")
+local Level = require("./ClubLifeLevel")
+local VenueStage = require("./VenueStage")
 
 local Kit, ClubSpots, VenueNames = D.Kit, D.ClubSpots, D.VenueNames
 
@@ -75,11 +79,13 @@ local function run(S: S, owner: Script)
 	Setup.findBuilding(S)
 	Setup.startDance(S)
 	Setup.listenDrops(S)
+	Level.bind(S)
 	local dancerLooks, hinaLook = Spawn.cast(S)
 	Spawn.hina(S, hinaLook)
 	task.spawn(Music.dropLoop, S)
 	Spawn.dancers(S, dancerLooks)
 	Spawn.vip(S)
+	Level.extras(S, owner)
 end
 
 -- the venue ids with crowd data, in order
@@ -97,7 +103,7 @@ end
 function ClubLifeVenues.start(owner: Script)
 	for _, id in crowdVenues() do
 		if id ~= VenueNames.Default then
-			warn("ClubLifeVenues: " .. id .. " has crowd data but no crowd values wired yet: no crowd runs there")
+			task.spawn(VenueStage.start, owner, Kit.ShowVenues[id] :: VenueStage.Entry)
 			continue
 		end
 		local S, why = ClubLifeVenues.eclipse()

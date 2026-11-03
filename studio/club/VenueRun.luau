@@ -11,14 +11,19 @@
 --   VenueRun.extraCounts(counts, fixed) -> Counts
 --       -- counts with the fixed cast taken out at each level (at least 0): what a crowd runner adds to a fixed cast
 --       -- (ECLIPSE's 16 stay its own; the runner holds the event dancers at Night and Full)
+--   VenueRun.castOn(runnerOn, level, off) -> boolean
+--       -- whether a fixed cast is in the club: always while the venue's Crowd.Runner is off (today's cast at every
+--       -- level); with it on, at every level but off (Kit.ShowCrowd.Level.Off; an unset level is Low)
 --   VenueRun.find(root, path) -> unknown
 --       -- the value at path (a list of keys) in root, or nil where a key is missing or a step is not a table
 --   VenueRun.geometry(raw, base) -> (Geometry?, string?)
 --       -- the venue's crowd geometry read from the plan's table raw (the venue fields' shape: Counters, Approach, Floor,
 --       -- Entrances, Exits, Zone; a point is { x = , y = , z = } or a list of three numbers), every z raised by base (the
 --       -- plan's own height, 0 when its z are absolute); nil and the reason when a field is missing or malformed
---   VenueRun.cast(looks) -> (Cast?, string?)
---       -- the DJs' cast from a look list (the look data module's, headliner first): Headliner looks[1], Hype the rest
+--   VenueRun.cast(names, looks, nameOf) -> (Cast?, { string })
+--       -- the DJs' cast from the entry's Djs.Cast of look names ({ Headliner, Hype }) resolved in looks (the venue's
+--       -- look data module's DJ_LOOKS) by nameOf(look); the names not found (each to warn once); nil with no headliner
+--       -- (a hype DJ not found is left out)
 --   VenueRun.crowd(o) -> (CrowdData?, string?)
 --       -- VenueCrowd.new's venue data: id, counts (the entry's Crowd.Counts), flow (its ArriveRate and LeaveRate),
 --       -- spots (VenueCrowd.spots over the geometry's Floor, or o.spots when given), entrances, exits and seed
@@ -27,7 +32,7 @@
 --       -- VenueDjs.new's venue data: id, counters (the geometry's, in ring order), centre (its Floor.Centre), djs (the
 --       -- entry's Djs with the cast), lists, dropMove (Djs.DropMove), rotation (Kit.ShowVenueRotation); nil and the
 --       -- reason when the entry's Djs lack Lane, Step or DropMove
---   VenueRun.Reason.<r>   -- the reasons: NoGeometry, BadField (with the field's name), NoLooks, NoSpots, NoEntrance,
+--   VenueRun.Reason.<r>   -- the reasons: NoGeometry, BadField (with the field's name), NoSpots, NoEntrance,
 --                         -- NoExit, NoDjValues
 -- Mirror of studio/club/VenueRun.luau in the project folder.
 
@@ -50,6 +55,8 @@ export type Geometry = {
 	Zone: Box,
 }
 export type Cast<Look> = VenueDjs.Cast<Look>
+-- the entry's cast: look names, the headliner first
+export type CastNames = { Headliner: string, Hype: { string } }
 -- the parts of a Kit.ShowVenues entry the runners read
 export type CrowdEntry = {
 	Counts: Counts,
@@ -105,7 +112,6 @@ export type DjData<Look> = {
 VenueRun.Reason = table.freeze({
 	NoGeometry = "the venue's plan has no crowd geometry at the entry's path",
 	BadField = "a crowd geometry field is missing or malformed",
-	NoLooks = "the look list is empty",
 	NoSpots = "no dancing spots",
 	NoEntrance = "no entrances",
 	NoExit = "no exits",
@@ -138,6 +144,10 @@ function VenueRun.extraCounts(counts: Counts, fixed: number): Counts
 		Night = math.max(0, counts.Night - fixed),
 		Full = math.max(0, counts.Full - fixed),
 	})
+end
+
+function VenueRun.castOn(runnerOn: boolean, level: string?, off: string): boolean
+	return not runnerOn or level ~= off
 end
 
 function VenueRun.find(root: unknown, path: { string }): unknown
@@ -302,11 +312,29 @@ function VenueRun.geometry(raw: unknown, base: number): (Geometry?, string?)
 		nil
 end
 
-function VenueRun.cast<Look>(looks: { Look }): (Cast<Look>?, string?)
-	if #looks == 0 then
-		return nil, REASON.NoLooks
+function VenueRun.cast<Look>(names: CastNames, looks: { Look }, nameOf: (Look) -> string): (Cast<Look>?, { string })
+	local byName: { [string]: Look } = {}
+	for _, look in looks do
+		byName[nameOf(look)] = look
 	end
-	return table.freeze({ Headliner = looks[1], Hype = table.freeze(table.move(looks, 2, #looks, 1, {})) }), nil
+	local missing: { string } = {}
+	local headliner = byName[names.Headliner]
+	if headliner == nil then
+		table.insert(missing, names.Headliner)
+	end
+	local hype: { Look } = {}
+	for _, name in names.Hype do
+		local look = byName[name]
+		if look == nil then
+			table.insert(missing, name)
+		else
+			table.insert(hype, look)
+		end
+	end
+	if headliner == nil then
+		return nil, missing
+	end
+	return table.freeze({ Headliner = headliner, Hype = table.freeze(hype) }), missing
 end
 
 function VenueRun.crowd(o: CrowdOpts): (CrowdData?, string?)

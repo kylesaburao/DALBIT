@@ -43,6 +43,13 @@
 --   early                    -- look -> true while EarlyDjs wants it in the club before the event
 --   vipDancing, lounging     -- the VIP dancers on the inlay and the early DJs lounging there (EarlyDjs.mayLounge)
 --   djDownbeats, cues        -- a track key's first downbeat (DanceTempo.downbeat) and its parsed cues (ClubCues.parse)
+--   castOn                   -- the crowd level wants the fixed cast in the club (not Off; always while the venue's
+--                            -- Crowd.Runner is off): ClubLifeLevel's
+--   crowdLevel, crowdWarn    -- the crowd level's reader (VenueSignals.level's: read, changed) and the venue's level
+--                            -- warner (a ClubWarn), while its Crowd.Runner is on (ClubLifeLevel.bind's), else nil
+--   castLooks, vipLooks      -- the fixed cast as drawn at start: the pit's entries and the VIP floor's looks
+--   castBodies               -- castKind -> slot -> the fixed cast's body in the club for that slot (ClubLifeSpawn's;
+--                            -- cleared as one is removed), so a cast that left at Off comes back slot for slot
 --   connections              -- the connections ClubLife made, disconnected when its Script goes
 --   warned                   -- reasons warned once (ClubLifeRules.firstTime)
 -- Mirror of studio/club/ClubLifeState.luau in the project folder.
@@ -60,7 +67,8 @@ type StaffSpeech = typeof(require(game:GetService("ServerScriptService").DalbitN
 
 -- An NPC: NpcBody's record (model, root, humanoid, animator, align, name, cfg, baseTracks...) with the club's fields:
 -- group, area, spot, seat, approach, clubber, dances, glass, dropTrack, role, slot, moving, aside, walkId, tween,
--- djStop, look. A table keyed by name, its values any: a typed record (NpcBody's fields and these) would check every
+-- djStop, look, castKind and castSlot (the fixed cast's: ClubLifeNames.CastKind, and its place in castLooks or
+-- vipLooks), leaving (an extra dancer on its way out). A table keyed by name, its values any: a typed record (NpcBody's fields and these) would check every
 -- read, and ClubLifeDancer reads area, spot and glass with no nil check and hands the record to ClubDance as its Npc.
 export type Npc = { [string]: any }
 -- a trip's key: a B2B DJ's look, or the guest's star key
@@ -90,6 +98,11 @@ export type Cues = typeof((require(game:GetService("ReplicatedStorage").DalbitCl
 export type BeatSource = ClubDance.BeatSource
 -- the staff speech's lookup (ClubLifeDeps.staffSpeech)
 export type SpeechLookup = { found: StaffSpeech?, failed: boolean }
+
+-- an event look (EventLooks.LOOKS'; a type only, never run, so this module loads offline)
+export type EventLook = typeof(require("./EventLooks").LOOKS[1])
+-- a venue's crowd level reader (VenueSignals.Level's shape)
+export type CrowdLevel = { read: () -> string?, changed: (callback: () -> ()) -> () -> () }
 
 export type State = {
 	venue: Venue.Venue,
@@ -128,6 +141,12 @@ export type State = {
 	lounging: number,
 	djDownbeats: { [string]: number },
 	cues: { [string]: Cues },
+	castOn: boolean,
+	crowdLevel: CrowdLevel?,
+	crowdWarn: ((reason: string, detail: string?) -> ())?,
+	castLooks: { Cast.Entry },
+	vipLooks: { EventLook },
+	castBodies: { [string]: { [number]: Npc } },
 	connections: { RBXScriptConnection },
 	warned: { [string]: boolean },
 }
@@ -164,6 +183,12 @@ local function new(venue: Venue.Venue, geo: Geo.Geo, rng: Random, sight: Raycast
 		lounging = 0,
 		djDownbeats = {},
 		cues = {},
+		castOn = true,
+		crowdLevel = nil,
+		crowdWarn = nil,
+		castLooks = {},
+		vipLooks = {},
+		castBodies = {},
 		connections = {},
 		warned = {},
 	} :: State

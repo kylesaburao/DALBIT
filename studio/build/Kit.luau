@@ -7308,18 +7308,20 @@ Kit.ClubLife.Client.ShowBeatMaxLate = Kit.ClubLife.ShowBeat.MaxLate
 --   Crowd    -- Runner (true: the venue's crowd follows its level, Kit.ShowCrowd's Level_<id>, through a VenueCrowd
 --            -- runner; false: ECLIPSE's fixed cast at every level), Counts { Low, Night, Full } (the dancers at each
 --            -- level; Off is none), ArriveRate and LeaveRate (dancers a second through its entrances and exits), Looks
---            -- (the name of the look data module its dancers wear, ClubLifeNames.Looks), StartDancing (the share
---            -- dancing at start), Shake { Club, Pit, Rim } (the camera shake's strengths and falloff)
+--            -- (its look data module's name, a ClubLifeNames.Looks entry: the dancers wear its CROWD_LOOKS),
+--            -- StartDancing (the share dancing at start), Shake { Club, Pit, Rim } (the camera shake's strengths and
+--            -- falloff)
 --   Djs      -- Count (the booth's DJs in the event), Rotation { Kind (ShowVenueRotation), Every (phrases, or
 --            -- ShowVenueRotation.Track) }, DropMove (the hype DJs' move on each drop, one of Kit.ClubLife.Dances),
 --            -- Runner (true: a VenueDjs runner for the counter kind; false: ECLIPSE's B2B), and for the counter kind
 --            -- Lane and Step (DjRotation's walk round the ring: the lane's offset from the stands' radius, negative
---            -- toward the centre, and the longest step, studs) and Looks (the look data module of its DJs, the
---            -- headliner first). ECLIPSE's cast is ClubLooks' (its Dj look and ClubLooks.B2B), which Kit can't
---            -- hold, so its entry has no Cast
+--            -- toward the centre, and the longest step, studs) and Cast { Headliner, Hype } (look names in its
+--            -- Crowd.Looks module's DJ_LOOKS). ECLIPSE's cast is ClubLooks' (its Dj look and ClubLooks.B2B), so its
+--            -- entry has no Cast
 --   Geometry -- for a venue other than ECLIPSE: its plan's module in ServerStorage.DalbitContext (Plan) and the
---            -- path to its crowd geometry in it (Path: Counters, Approach, Floor, Entrances, Exits, Zone); ECLIPSE's
---            -- comes from Plan and Kit.ClubLife (ClubLifeGeo)
+--            -- path to its crowd geometry in it (Path: Counters, Approach, Floor, Entrances, Exits, Zone), and Base
+--            -- (optional: the path to the plan's own height, added to every z; absent when its z are Kit.world's);
+--            -- ECLIPSE's comes from Plan and Kit.ClubLife (ClubLifeGeo)
 --   Vip      -- the VIP floor (optional): Dancers, Max, EventDancers, Preferred
 --   GuestSet -- the visiting DJ's set (optional): Kit.ClubLife.GuestSet
 -- ECLIPSE's levels (the user's answer 50): Off empties the club's dancers, Low is the fixed cast (Dancers), Night the

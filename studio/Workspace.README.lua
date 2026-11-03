@@ -2408,6 +2408,20 @@ does not build them, so the Building snapshot is unchanged.
         (Buddy's Black Cap) on 4, longHair (very long black hair) on 3
         of the 10 women; every hair is black (no brown or auburn).
         Kit.ClubLife.ClubberShare is their share of the ECLIPSE crowd.
+        The show venues' crowds (brief 42 answer 39 item 8): ClubLifeVenue
+        (a venue's names, lists and Claims keys from its Kit.ShowVenues
+        entry) and ClubLifeVenues (one crowd per venue: ECLIPSE's
+        ClubLife; any other through VenueStage, from its plan's geometry,
+        its look data module and its zone player); VenueCrowd (a venue's
+        dancers held at its crowd level, over CrowdLevel, CrowdFlow and
+        FloorSpots), VenueDjs (a counter venue's DJs, over DjRotation) and
+        VenueRun (their data from the entry and the plan), all pure, with
+        offline tests studio/club/tests/crowdflow.luau, venuecrowd.luau,
+        djrotation.luau, venuedjs.luau, venuerun.luau and stadium_e2e.luau;
+        VenueSignals (the level attribute and the clock), VenueLooks (a
+        venue's look list by name), ClubLifeLevel and ClubLifeExtras
+        (ECLIPSE's level and its extras), ClubLifeExit (the lift front's
+        way in and out) and ClubLifeSight (whether a player sees a spot).
         The looks split in two (Clubbers.partition): ClubLife's clubber
         dancers wear the first Kit.ClubLife.ClubberDancerLooks (one per
         clubber slot, each gender its share), Life's clubber guests and
@@ -2484,7 +2498,18 @@ does not build them, so the Building snapshot is unchanged.
         (Primary, Hype, or Leaving for a B2B DJ on its way out), DjSlot
         (deck, the waiting spot's side 1 or 2, or walking) and DjNext
         (the upcoming B2B DJ).
-        The dancers are a fixed cast at every crowd level.
+        The crowd level (brief 42 answer 50): with Kit.ShowVenues
+        .eclipse.Crowd.Runner on, ClubLife follows ECLIPSE's Level_eclipse
+        on ReplicatedStorage.DalbitShow.VenueCrowd (Kit.ShowCrowd, the
+        sky's; unset reads Low). Off sends the fixed cast (the pit's
+        Dancers and the VIP floor's) out to the lift front, removed
+        unseen; Low is the fixed cast; Night adds Kit.ClubLife.NightShare
+        of the EventDancers and Full all of them, in EventLooks' looks,
+        appearing unseen at the lift front and walking to free pit spots
+        (a VenueCrowd runner, ClubLifeLevel and ClubLifeExtras), and the
+        Life script brings no pit event dancers (Kit.Npc.EventDancers 0).
+        Hina and the B2B DJs stay at every level. With Crowd.Runner off
+        the fixed cast dances at every level.
   Clubbers     the experienced clubbers (brief 18 item 25): dark
         underground looks (ClubberLookData, built by ClubLooks), about
         Kit.ClubLife.ClubberShare (a third) of the crowd, mixed with the
@@ -2729,7 +2754,7 @@ does not build them, so the Building snapshot is unchanged.
         and its party staying at its table or in the club, Life walks
         its members on the navmesh, while the club has HEXA, to
         claimed rail spots (Kit.ClubLife.GuestSet.Rail, Claims
-        "Rail:<i>", Kit.Celeb.GuestSet): one between each pair of the
+        "eclipse:Rail:<i>", Kit.Celeb.GuestSet): one between each pair of the
         rail tables' stools, a body's room behind their approaches (y
         116.4; x 170, 174, 178, 182 and 200.5), facing the deck,
         playing FanCheer or StarWave (RailMoves) every LoungeGap

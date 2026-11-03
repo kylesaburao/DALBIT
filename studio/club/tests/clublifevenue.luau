@@ -14,6 +14,7 @@ local ClubNames = require("../client/ClubNames")
 local VenueNames = require("../client/VenueNames")
 local ClubLifeNames = require("../ClubLifeNames")
 local ClubSpots = require("../../npc/ClubSpots")
+local VenueCrowd = require("../VenueCrowd")
 
 local passed, failed = 0, {}
 
@@ -110,8 +111,20 @@ test("ECLIPSE's crowd fields are references to Kit.ClubLife's values", function(
 	local e = Kit.ShowVenues[VenueNames.Default]
 	local CL = Kit.ClubLife
 	eq(e.Crowd.Counts.Low, CL.Dancers, "Counts.Low")
-	eq(e.Crowd.Counts.Night, CL.Dancers, "Counts.Night")
+	eq(e.Crowd.Counts.Night, CL.Dancers + math.floor(CL.EventDancers * CL.NightShare), "Counts.Night")
 	eq(e.Crowd.Counts.Full, CL.Dancers + CL.EventDancers, "Counts.Full")
+	local cast = VenueCrowd.castCounts(CL.Dancers, CL.EventDancers, CL.NightShare)
+	for _, level in { "Low", "Night", "Full" } do
+		eq(e.Crowd.Counts[level], cast[level], "Counts." .. level .. " is VenueCrowd.castCounts'")
+	end
+	eq(e.Djs.DropMove, CL.B2B.DropMove, "Djs.DropMove")
+	eq(e.Djs.Runner, false, "ECLIPSE keeps the B2B")
+	eq(
+		Kit.Npc.EventDancers,
+		if e.Crowd.Runner then 0 else CL.EventDancers,
+		"the house brings no pit extras under the runner"
+	)
+	eq(Kit.Celeb.ClubStands.key, Kit.ClubLife.Venue .. ":VipStand:", "the VIP stands' key carries the venue")
 	eq(e.Crowd.StartDancing, CL.StartDancing, "StartDancing")
 	eq(e.Crowd.Shake.Pit, CL.Client.ShakePit, "Shake.Pit")
 	eq(e.Djs.Count, CL.B2B.Djs, "Djs.Count")

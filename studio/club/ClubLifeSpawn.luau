@@ -4,8 +4,7 @@
 -- draw is S.rng's, in ClubLife's order.
 --
 --   ClubLifeSpawn.cast(S) -> (dancerLooks, hinaLook?)
---       -- the dancers' looks (ClubLifeCast.dancers: clubbers within the fixed cast, so the club's dancer count is the
---       -- same at every crowd level) and Hina's
+--       -- the dancers' looks (ClubLifeCast.dancers: clubbers within the fixed cast, not extra) and Hina's
 --   ClubLifeSpawn.hina(S, hinaLook?)     -- Hina at the deck, the primary, her act (ClubLifeDj.djLoop), and the B2B's
 --                                     -- controller (ClubLifeB2BLoop.run on ClubLooks.B2B)
 --   ClubLifeSpawn.dancers(S, dancerLooks) -- the slots shuffled so who starts dancing differs each server; StartDancing of
@@ -17,6 +16,13 @@
 --       -- each look once before any twice, women and men keeping the pool's share), each on a free VIP spot
 --       -- (VipPreferred first), carrying its look's place in EventLooks.LOOKS (Kit.ClubLife.VipLookAttribute) for
 --       -- Life's event dancers
+--   ClubLifeSpawn.returning(S)          -- the fixed cast back after Off: each slot of S.castLooks and S.vipLooks with no
+--       -- body in the club (S.castBodies) spawned again in its look, appearing unseen at the lift front and walking in
+--       -- (ClubLifeExit.appear; the pit's to a free spot, ClubLifeDancer.walkIn; the VIP floor's to a free VIP spot);
+--       -- one whose level turns Off again before it appears is dropped
+-- At Off when they start (S.castOn false, ClubLifeLevel.bind) dancers and vip draw the looks and spawn no body.
+-- Each cast body carries castKind (ClubLifeNames.CastKind) and castSlot, and stands in S.castBodies while it is in
+-- the club, so the level's Off sends it out (ClubLifeDancer.staying).
 -- Mirror of studio/club/ClubLifeSpawn.luau in the project folder.
 local D = require("./ClubLifeDeps")
 local State = require("./ClubLifeState")
@@ -25,6 +31,8 @@ local Spots = require("./ClubLifeSpots")
 local Dancer = require("./ClubLifeDancer")
 local Dj = require("./ClubLifeDj")
 local B2BLoop = require("./ClubLifeB2BLoop")
+local Exit = require("./ClubLifeExit")
+local N = require("./ClubLifeNames")
 
 local Kit, NpcBody, NpcWalk, Claims, HouseRules, Clubbers, ClubLooks, EventLooks, ClubberLookData =
 	D.Kit, D.NpcBody, D.NpcWalk, D.Claims, D.HouseRules, D.Clubbers, D.ClubLooks, D.EventLooks, D.ClubberLookData
@@ -32,6 +40,7 @@ local C = Kit.ClubLife
 local CL = C.Client
 
 type S = State.State
+local KIND = N.CastKind
 
 local ClubLifeSpawn = {}
 
@@ -80,13 +89,34 @@ local function seatAt(S: S, npc: State.Npc, list: { Seat }): number
 end
 
 -- one pit dancer, k-th of the shuffled cast (dancingCount of them start dancing)
-local function dancerAt(S: S, entry: Cast.Entry, k: number, dancingCount: number)
+-- npc as the fixed cast's slot of kind, in the club
+local function castBody(S: S, npc: State.Npc, kind: string, slot: number)
+	npc.castKind, npc.castSlot = kind, slot
+	local bodies = S.castBodies[kind]
+	if bodies == nil then
+		bodies = {}
+		S.castBodies[kind] = bodies
+	end
+	bodies[slot] = npc
+end
+
+-- a pit dancer's body for its entry, set to its area (nil when it could not be built, warned by ClubLifeSpots)
+local function pitBody(S: S, entry: Cast.Entry, slot: number): State.Npc?
 	local npc = Spots.spawnNpc(S, entry.look)
 	if npc == nil then
-		return
+		return nil
 	end
 	npc.area = S.geo.pitArea
 	npc.clubber = entry.clubber
+	castBody(S, npc, KIND.Pit, slot)
+	return npc
+end
+
+local function dancerAt(S: S, entry: Cast.Entry, k: number, dancingCount: number)
+	local npc = pitBody(S, entry, table.find(S.castLooks, entry) :: number)
+	if npc == nil then
+		return
+	end
 	local spot = if k <= dancingCount then Spots.freeSpot(S, npc) else nil
 	local list = if spot ~= nil then {} else Spots.freeSeats(S)
 	if #list == 0 and spot == nil then
@@ -112,6 +142,10 @@ function ClubLifeSpawn.dancers(S: S, dancerLooks: { Cast.Entry })
 	Cast.shuffle(dancerLooks, function(lo: number, hi: number): number
 		return draw(S, lo, hi)
 	end)
+	S.castLooks = dancerLooks
+	if not S.castOn then
+		return -- the level is Off: the cast comes in by the lift front when it changes (returning)
+	end
 	local dancingCount = Cast.dancingCount(#dancerLooks, C.StartDancing)
 	for k, entry in dancerLooks do
 		dancerAt(S, entry, k, dancingCount)
@@ -122,10 +156,15 @@ function ClubLifeSpawn.vip(S: S)
 	local vipLooks: typeof(EventLooks.LOOKS) = if #EventLooks.LOOKS > 0
 		then HouseRules.roster(EventLooks.LOOKS, C.VipDancers, Cast.presentation, S.rng)
 		else {}
-	for _, look in vipLooks do
+	S.vipLooks = vipLooks
+	if not S.castOn then
+		return
+	end
+	for slot, look in vipLooks do
 		local npc = Spots.spawnNpc(S, look)
 		if npc ~= nil then
 			npc.area = S.geo.vipArea
+			castBody(S, npc, KIND.Vip, slot)
 			local spot = Spots.freeSpot(S, npc)
 			if spot == nil then
 				warn("ClubLifeSpawn: skipping " .. tostring(npc.name) .. ": no free VIP spot")
@@ -138,6 +177,64 @@ function ClubLifeSpawn.vip(S: S)
 			Spots.loadDances(npc)
 			S.vipDancing += 1
 			task.spawn(Dancer.vipLoop, S, npc)
+		end
+	end
+end
+
+-- the VIP floor's look of slot spawned again, its VIP look attribute set (nil when it could not be built)
+local function vipBody(S: S, slot: number): State.Npc?
+	local look = S.vipLooks[slot]
+	local npc = Spots.spawnNpc(S, look)
+	if npc == nil then
+		return nil
+	end
+	npc.area = S.geo.vipArea
+	castBody(S, npc, KIND.Vip, slot)
+	npc.model:SetAttribute(C.VipLookAttribute, table.find(EventLooks.LOOKS, look))
+	return npc
+end
+
+-- a returning body in: unseen at the lift front, then its loop; dropped if the level turns Off before it appears
+local function walkIn(S: S, npc: State.Npc, kind: string)
+	local function back(): boolean
+		return not S.castOn
+	end
+	if not Exit.appear(S, npc, back) then
+		return
+	end
+	Spots.loadDances(npc)
+	if kind == KIND.Pit then
+		Dancer.walkIn(S, npc)
+		return
+	end
+	S.vipDancing += 1
+	Dancer.vipLoop(S, npc)
+end
+
+-- the slots of one kind with no body in the books (one on its way in or out still counts: ClubLifeExit.remove drops it)
+local function missing(S: S, kind: string, count: number): { number }
+	local bodies = S.castBodies[kind]
+	local out = {}
+	for slot = 1, count do
+		local npc = if bodies ~= nil then bodies[slot] else nil
+		if npc == nil or table.find(S.npcs, npc) == nil then
+			table.insert(out, slot)
+		end
+	end
+	return out
+end
+
+function ClubLifeSpawn.returning(S: S)
+	for _, slot in missing(S, KIND.Pit, #S.castLooks) do
+		local npc = pitBody(S, S.castLooks[slot], slot)
+		if npc ~= nil then
+			task.spawn(walkIn, S, npc, KIND.Pit)
+		end
+	end
+	for _, slot in missing(S, KIND.Vip, #S.vipLooks) do
+		local npc = vipBody(S, slot)
+		if npc ~= nil then
+			task.spawn(walkIn, S, npc, KIND.Vip)
 		end
 	end
 end
