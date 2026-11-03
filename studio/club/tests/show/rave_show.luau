@@ -5,8 +5,10 @@
 -- source's (the reader's) and its white the reader's, blend 1, accel nil and speed the largest share any intent asks
 -- for times Kit.ClubLife.Rave.Cones.MomentSpeed (the manifest's caps over ClubRig's own); a head the reader doesn't know is left alone; a track not yet warmed, a refused track (no tempo) and an interim
 -- track whose length isn't known each return a reason and leave the bus untouched; a fixture key that names no head
--- fails new with one warning; a logged track's heads' cue list is its builder's, made once, and none without it. Run
--- from the repo root:
+-- fails new with one warning; a logged track's heads' cue list is its builder's, made once (a nil answer too), and none
+-- without it; through RaveShow.trackCues with Kit.ClubLife.Show.Cues (RaveRig's wiring) every logged track gets a list
+-- with drops and at least one peak (one line per track gives its drop, peak, break, build and burst counts), and a
+-- report with a reason gives nil (the Kit cue map) with one warning naming RaveShow. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/rave_show.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
 -- Kit behind those stubs and gives back studio/build/Plan.luau. It prints one line per test and ends with the totals;
@@ -20,6 +22,7 @@ local ShowNames = require("../../client/Show/ShowNames")
 local TrackData = require("../../client/Show/TrackData")
 local ClubRave = require("../../client/ClubRave")
 local ClubCues = require("../../client/ClubCues")
+local ClubWarn = require("../../client/ClubWarn")
 local kitSrc, stubsHostSrc = ...
 local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
 
@@ -265,7 +268,7 @@ test(
 		local bus = prefilled()
 		local plain = showOf(bus)
 		eq(plain.cuesOf(keys[1]), nil, "a list with no builder")
-		local calls = 0
+		local calls, emptyCalls = 0, 0
 		local list: { ClubRave.Cue } = { { t = 0, kind = ClubCues.KIND.drop } }
 		local made = RaveShow.new({
 			manifest = manifest,
@@ -276,9 +279,13 @@ test(
 			end,
 			point = point,
 			capShare = Kit.ClubLife.Rave.Cones.MomentSpeed,
-			cues = function(analysis: TrackAnalysis): { ClubRave.Cue }
+			cues = function(trackKey: string, analysis: TrackAnalysis): { ClubRave.Cue }?
+				eq(analysis, TrackData[trackKey], "the analysis passed")
+				if trackKey ~= keys[1] then
+					emptyCalls += 1
+					return nil
+				end
 				calls += 1
-				eq(analysis, TrackData[keys[1]], "the analysis passed")
 				return list
 			end,
 			warn = function(_message: string) end,
@@ -288,8 +295,85 @@ test(
 		eq(made.value.cuesOf(keys[1]), list, "the list again")
 		eq(calls, 1, "the builder's calls")
 		eq(made.value.cuesOf(NO_TEMPO_KEY), nil, "a list for a track with no analysis")
+		if #keys > 1 then
+			eq(made.value.cuesOf(keys[2]), nil, "a nil answer's list")
+			eq(made.value.cuesOf(keys[2]), nil, "a nil answer's list again")
+			eq(emptyCalls, 1, "the builder's calls for a nil answer")
+		end
 	end
 )
+
+-- a RaveShow with RaveRig's cue wiring (RaveShow.trackCues over cueKit), its warnings collected
+local function wiredOf(cueKit: RaveShow.CueKit): (RaveShow.RaveShow<Vec3>, { string })
+	local warnings: { string } = {}
+	local function emit(message: string)
+		table.insert(warnings, message)
+	end
+	local made = RaveShow.new({
+		manifest = manifest,
+		kit = Kit,
+		tracks = TrackData,
+		levels = function(_n: number): (number?, boolean)
+			return nil, false
+		end,
+		point = point,
+		capShare = Kit.ClubLife.Rave.Cones.MomentSpeed,
+		cues = RaveShow.trackCues(cueKit, ClubWarn.new("RaveShow", emit)),
+		warn = emit,
+	})
+	assert(made.ok, "RaveShow.new failed")
+	return made.value, warnings
+end
+
+test("trackCues: every logged track's heads' list through RaveRig's wiring has drops and a peak", function()
+	local show = wiredOf(SHOW.Cues)
+	for _, key in keys do
+		local list = show.cuesOf(key)
+		assert(list ~= nil, key .. ": no list")
+		local count: { [string]: number } = {}
+		for kind in ClubCues.KINDS do
+			count[kind] = 0
+		end
+		local peaks, last = 0, -math.huge
+		for _, cue in list do
+			assert(ClubCues.KINDS[cue.kind] ~= nil, key .. ": a cue of kind " .. tostring(cue.kind))
+			assert(cue.t >= last, key .. ": cues out of order")
+			last = cue.t
+			count[cue.kind] += 1
+			if cue.peak == true then
+				eq(cue.kind, ClubCues.KIND.drop, key .. ": a peak's kind")
+				peaks += 1
+			end
+		end
+		local K = ClubCues.KIND
+		assert(count[K.drop] > 0, key .. ": no drop")
+		assert(peaks >= 1 and peaks <= Kit.ClubLife.CuePeaks, key .. ": peaks " .. peaks)
+		eq(show.cuesOf(key), list, key .. ": the list again")
+		print(
+			string.format(
+				"      %s: %d drops, %d peaks, %d breaks, %d builds, %d bursts",
+				key,
+				count[K.drop],
+				peaks,
+				count[K["break"]],
+				count[K.build],
+				count[K.burst]
+			)
+		)
+	end
+end)
+
+test("trackCues: a report with a reason gives nil (the Kit cue map), warned once naming RaveShow", function()
+	local spoiled = table.clone(SHOW.Cues)
+	spoiled.BurstWindow = 0
+	local show, warnings = wiredOf(spoiled)
+	eq(show.cuesOf(keys[1]), nil, "a list from a failing report")
+	eq(show.cuesOf(keys[1]), nil, "a list again")
+	eq(#warnings, 1, "warnings")
+	eq(string.sub(warnings[1], 1, #"RaveShow: "), "RaveShow: ", "the warning's module")
+	assert(string.find(warnings[1], keys[1], 1, true) ~= nil, "the warning names no track")
+	assert(string.find(warnings[1], ShowNames.Reason.InvalidInput, 1, true) ~= nil, "the warning names no reason")
+end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
