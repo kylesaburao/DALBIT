@@ -32,7 +32,10 @@ AREA_TOL = 1e-3         # a plate's area error, a share: levels and pieces close
 CASES = 40              # random convex polygons for the plate
 SEED = 7                # the test's own random cases, fixed
 SKY_Z = 2500            # a sky floor's height for the stacking case (any z above the lobby)
-FIELDS = {"z", "path", "faceX", "inward", "door1Y", "pitch", "doors", "callPanel", "directory", "teleport"}
+FIELDS = {"z", "storey", "path", "faceX", "inward", "door1Y", "pitch", "doors", "depth", "framed", "bayWidth", "panelD",
+          "callPanel", "directory", "teleport"}
+# answer 67's storey figures at the sky floors' finished floors (z: storey), and the street lobby's
+STOREYS = {2660: 200, 2840: 213, 2500: 188, 0: 1}
 FINISH = SR.FINISH_PALETTE + "Stone"
 results = []
 
@@ -97,8 +100,13 @@ def lifts_cases(ctx, tables):
     lifts = tables[LY["KEY_LIFTS"]]
     for tower in ST.tower_records(ctx):
         row = lifts[tower["key"]][LY["FLOOR_LOBBY"]]
-        check(set(row) == FIELDS and row["inward"] in (-1, 1) and row["doors"] == LF["LIFTS"],
-              f"{tower['key']} Lifts.Lobby: {sorted(row)}; z {row['z']}, faceX {row['faceX']:.3f}, inward "
+        void = LF["shaft_voids"](LF["lift_layout"](ctx, tower), row["z"])[0]["rect"]
+        check(set(row) == FIELDS and row["inward"] in (-1, 1) and row["doors"] == LF["LIFTS"]
+              and row["storey"] == STOREYS[0] and abs(row["depth"] - (void[2] - void[0])) <= LF["TOL"]
+              and row["framed"] is False and row["bayWidth"] > 0 and row["panelD"] > 0,
+              f"{tower['key']} Lifts.Lobby: {sorted(row)}; z {row['z']}, storey {row['storey']}, depth "
+              f"{row['depth']}, framed {row['framed']}, bayWidth {row['bayWidth']:.3f}, panelD {row['panelD']}, "
+              f"faceX {row['faceX']:.3f}, inward "
               f"{row['inward']}, door1Y {row['door1Y']:.3f}, pitch {row['pitch']}, call panel "
               f"{tuple(round(v, 3) for v in row['callPanel'].values())}, directory "
               f"{tuple(round(v, 3) for v in row['directory'].values())}, teleport "
@@ -156,6 +164,8 @@ def main():
     plate_cases()
     lifts_cases(ctx, tables)
     negative_cases(ctx)
+    got = {z: LF["storey"](z) for z in STOREYS}
+    check(got == STOREYS, f"storey (answer 67): {got}")
     again = ST.section(make_ctx())
     check(again[SR.KEY_PARTS] == tables[SR.KEY_PARTS] and again[LY["KEY_LIFTS"]] == tables[LY["KEY_LIFTS"]],
           f"stable: {len(tables[SR.KEY_PARTS])} section rows and the same Lifts on both runs")
