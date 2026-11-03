@@ -4433,7 +4433,7 @@ test("venues: two rigs of two venues run two sessions on two buses; unknown and 
 			data[cs].attrs[k] = v
 		end
 		new("ObjectValue", "Music", cs, { Value = w.music })
-		new("SpotLight", "SpotLight", new("Part", "Lens", new("Model", "Par_1", new("Model", "Pars", rig))))
+		new("SpotLight", "SpotLight", new("Part", "Lens", new("Model", "Par_1", new("Model", "Pars", rig)), { Position = v3(0, 12, 0) }))
 		return rig
 	end
 	local rigB, rigNone, rigD = rigIn("Second", VENUE_B), rigIn("Third", VENUE_NONE), rigIn("Fourth", VENUE_D)
