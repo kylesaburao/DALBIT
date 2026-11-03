@@ -44,8 +44,11 @@ The values (district(ctx, profile)):
                 NEEDLE's footprint (tower NEEDLE_ID): where its place doesn't, it moves south a stud at a time while its
                 south edge stays north of the east leg's north sidewalk, then east up to YARD_EAST_REACH; where no place
                 fits it stays put, warns and a check fails
-    PlateCuts   [{x0, y0, x1, y1}]: the ground plate's cut under the stadium: the drum's bounding square about the root
-                (the site paves between the cut and the drum)
+    PlateCuts   [{x0, y0, x1, y1}]: the ground plate's cuts round the stadium, as axis-aligned rects for district_plan's
+                subtract: the drum's bounding square about the root, and, when seoul_towers gives the footprints (its
+                towers build their own floors and rafts at grade), each tower's PART_TOWER footprint's bounding rect;
+                the site paves and closes from below all of the cuts but the drum's disc and the footprints. Under the
+                archive's footprints the towers' foundations sit under the plate, which stays there
 The south leg's x is rounded to a whole stud and the east leg's y rounded down (further from the foundation); the
 ramp's figures are s5's as they come.
 """
@@ -56,6 +59,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 CP = runpy.run_path(str(HERE / "context_plan.py"), run_name="notmain")
 GEOM = runpy.run_path(str(HERE / "seoul_landscape_geom.py"), run_name="notmain")   # plan polygons (pure)
+SP = runpy.run_path(str(HERE / "seoul_plan.py"), run_name="notmain")   # the plan core's names (its top level only)
 
 # ==================================================================================== the district-facing block
 ENTRY_PLAZA_DEPTH = 45        # from the boulevard's paving end to the drum's west face: the extension about 440 east of
@@ -167,8 +171,17 @@ def service_road(ctx, profile, bv, opening):
 
 
 def plate_cuts(ctx):
+    """The drum's bounding square, then each tower's bounding rect when its footprint is seoul_towers' (the docstring's
+    PlateCuts)."""
     r = drum_radius(ctx)
-    return [dict(x0=ctx.root.x - r, y0=ctx.root.y - r, x1=ctx.root.x + r, y1=ctx.root.y + r)]
+    out = [dict(x0=ctx.root.x - r, y0=ctx.root.y - r, x1=ctx.root.x + r, y1=ctx.root.y + r)]
+    if ctx.footprint_source() != SP["TOWERS_SOURCE"]:
+        return out
+    for f in ctx.footprints():
+        if f[ctx.FP_PART] == ctx.PART_TOWER:
+            xs, ys = [p[0] for p in f[ctx.FP_POINTS]], [p[1] for p in f[ctx.FP_POINTS]]
+            out.append(dict(x0=min(xs), y0=min(ys), x1=max(xs), y1=max(ys)))
+    return out
 
 
 def district(ctx, profile):
