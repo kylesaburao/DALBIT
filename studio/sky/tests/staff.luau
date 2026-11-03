@@ -3,7 +3,8 @@
 -- request's front checks before the staff check: StaffRules.admit, the shared Limiter, the group check's retry;
 -- the VISIT row's looks, studio/sky/client/VisitRow.luau; the LIGHTS row's lit chip and momentary windows, studio/sky/client/LightsRow.luau) and the values Kit publishes for them (Kit.Sound.Staff, Party, PartyShare and
 -- Rotation, with ECLIPSE's mix drawn by studio/sound/Shuffle.luau; Kit.Atmosphere.Event, Banner and the Panel's tool
--- entries; SkyNames' SkySync attributes, requests and commands against Kit's). Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
+-- entries; SkyNames' SkySync attributes, requests and commands against Kit's; the show venues' Kit.ShowCrowd, their
+-- party lists apart from the house's, their CROWD rows' fit in the panel and a non-staff venue request). Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
 -- studio/lifts/tests/hud.luau's). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/sky/tests/staff.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The rules' tests use
@@ -20,6 +21,11 @@ local WeatherConfig = require("../client/WeatherConfig")
 local Shuffle = require("../../sound/Shuffle")
 local Limiter = require("../../services/ReplicatedStorage/DalbitShared/Limiter")
 local SayOnce = require("../../services/ReplicatedStorage/DalbitShared/SayOnce")
+local VenueCrowdRules = require("../client/VenueCrowdRules")
+local VenueCrowdRow = require("../client/VenueCrowdRow")
+local PanelLayout = require("../client/PanelLayout")
+local HudLayout = require("../../player/client/HudLayout")
+local TextWidth = require("../../player/tests/text_width")
 
 local planSrc, kitSrc = ...
 assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
@@ -272,12 +278,13 @@ test(
 )
 
 -- ---------------------------------------------------------------- Kit's values for the tools
-test("Kit: the staff zones are the hall, HWA and ECLIPSE, each labelled", function()
+test("Kit: the staff zones start with the hall, HWA and ECLIPSE, each labelled and published", function()
 	local S = Kit.Sound.Staff
-	eq(table.concat(S.zones, ","), "Dj,Hwa,Eclipse", "the zones (brief 18 §5 item 5)")
-	eq(Kit.Atmosphere.Panel.MusicZones, "Dj,Hwa,Eclipse", "published")
+	eq(table.concat({ S.zones[1], S.zones[2], S.zones[3] }, ","), "Dj,Hwa,Eclipse", "the house's zones (brief 18 §5 item 5)")
+	eq(Kit.Atmosphere.Panel.MusicZones, table.concat(S.zones, ","), "published in Kit.Sound.Staff.zones' order")
 	for _, zone in S.zones do
 		assert(Kit.Sound.Playlists[zone], zone .. ": no playlist")
+		assert(type(S.labels[zone]) == "string" and S.labels[zone] ~= "", zone .. ": no label")
 	end
 	eq(Kit.Atmosphere.Panel.MusicPick, S.verbs.pick, "the pick verb published")
 end)
@@ -777,6 +784,121 @@ test("the group check: a failed one is asked again only after Staff.retry", func
 	eq(StaffRules.checkDue(100, 100 + retry / 2, retry), false, "inside the interval")
 	eq(StaffRules.checkDue(100, 100 + retry, retry), true, "at the interval")
 	eq(StaffRules.checkDue(100, 100 + 2 * retry, retry), true, "after it")
+end)
+
+-- ---------------------------------------------------------------- the show venues' CROWD rows (Kit.ShowCrowd)
+test("Kit: the show venues' crowd names, settings, levels, clock and venues", function()
+	local C = Kit.ShowCrowd
+	for _, name in { C.folder, C.name, C.settingPrefix, C.levelPrefix, C.eventPrefix } do
+		assert(type(name) == "string" and name ~= "", "a name")
+	end
+	for key, value in C.Setting do
+		eq(value, key, "Setting." .. key .. " keyed by itself")
+	end
+	for key, value in C.Level do
+		eq(value, key, "Level." .. key .. " keyed by itself")
+	end
+	eq(#C.order, 5, "five tabs")
+	local seen = {}
+	for _, setting in C.order do
+		eq(C.Setting[setting], setting, setting .. " is a setting")
+		eq(seen[setting], nil, setting .. " once")
+		seen[setting] = true
+	end
+	eq(C.order[1], C.Setting.Auto, "AUTO first")
+	eq(C.default, C.Setting.Auto, "AUTO by default")
+	for _, setting in C.Setting do
+		if setting ~= C.Setting.Auto then
+			eq(C.Level[C.Holds[setting]], C.Holds[setting], setting .. " holds a level")
+		end
+	end
+	eq(C.Holds[C.Setting.Auto], nil, "AUTO holds none")
+	eq(C.Clock.day, C.Level.Low, "by day LOW (60, answer 36)")
+	eq(C.Clock.night, C.Level.Night, "at night NIGHT (90)")
+	eq(C.Clock.event, C.Level.Full, "on events FULL (120)")
+	local ids, own = {}, {}
+	for _, venue in C.Venues do
+		table.insert(ids, venue.id)
+		own[venue.id] = venue.ownEvent
+		eq(venue.label, string.upper(venue.label), venue.id .. "'s label in capitals")
+		assert(not string.find(venue.label, "[\128-\255]"), venue.id .. ": English ASCII (no middle dot)")
+		assert(Kit.Sound.Playlists[venue.zone], venue.id .. "'s zone is a playlist zone")
+	end
+	eq(table.concat(ids, ","), "eclipse,hanmadang", "ECLIPSE and the stadium")
+	eq(own.eclipse, false, "ECLIPSE follows the house's event")
+	eq(own.hanmadang, true, "the stadium has its own")
+	assert(table.find(Kit.Sound.Staff.zones, C.Venues[1].zone), "ECLIPSE's MUSIC section is a staff zone")
+end)
+
+test("Kit: a venue with its own event has a party list and a normal list; the house's party leaves it alone", function()
+	local C = Kit.ShowCrowd
+	local house = VenueCrowdRules.houseParty(Kit.Sound.Party, C.Venues)
+	for _, venue in C.Venues do
+		if venue.ownEvent then
+			assert(Kit.Sound.Party[venue.zone], venue.id .. ": a party list to switch to")
+			assert(Kit.Sound.Rotation[venue.zone], venue.id .. ": a normal list to switch back to")
+			eq(house[venue.zone], nil, venue.id .. ": never switched by the house's event")
+		end
+	end
+	for zone, list in Kit.Sound.Party do
+		local owned = false
+		for _, venue in C.Venues do
+			owned = owned or (venue.ownEvent and venue.zone == zone)
+		end
+		if not owned then
+			eq(house[zone], list, zone .. ": the house's event switches it")
+		end
+	end
+	assert(house.Eclipse and house.Dj, "ECLIPSE and the hall still party with the house")
+end)
+
+test("the restaurant's CROWD row stays: LOW NORMAL BUSY and EVENT, its own Configuration", function()
+	local P = Kit.Atmosphere.Panel
+	eq(P.CrowdLevels, "Low,Normal,Busy", "its levels")
+	eq(P.CrowdFolder, Kit.Npc.Crowd.folder, "its folder")
+	eq(P.CrowdName, Kit.Npc.Crowd.name, "its Configuration")
+	assert(P.CrowdFolder ~= Kit.ShowCrowd.folder or P.CrowdName ~= Kit.ShowCrowd.name, "apart from the venues'")
+	eq(table.find(Kit.Atmosphere.EventNights.Locks, SkyNames.Request.VenueCrowd), nil, "the venues' rows never locked")
+	eq(table.find(Kit.Atmosphere.EventNights.Locks, SkyNames.Request.VenueEvent), nil, "nor the stadium's event")
+end)
+
+test("a venue's five tabs fit one row of the panel, the heading and its state each in its half", function()
+	local D, P, C = Kit.Display, Kit.Atmosphere.Panel, Kit.ShowCrowd
+	local contentW = PanelLayout.contentWidth(P.Width, D.PanelPadding, D.RingWidth, P.ScrollPadding)
+	local cell = HudLayout.tabCell(contentW, #C.order, D.RingWidth, D.TrackPadding, D.TrackPadding)
+	for _, setting in C.order do
+		local w = TextWidth.width(setting, D.LabelTextSize) + 2 * D.ChipPaddingX
+		assert(w <= cell, string.format("%s: %.1f px with its padding in a %.1f px tab", setting, w, cell))
+	end
+	local half = contentW / 2
+	for _, venue in C.Venues do
+		local heading = "Crowd " .. venue.label
+		assert(TextWidth.width(heading, D.LabelTextSize) <= half, heading .. ": past its half")
+	end
+	for _, level in C.Level do
+		local text = VenueCrowdRow.state(C.order, C.Setting.Auto, level, C.Setting.Auto, C.autoFormat).text
+		assert(TextWidth.width(text, D.LabelTextSize) <= half, text .. ": past its half")
+		assert(not string.find(text, "[\128-\255]"), text .. ": no middle dot")
+	end
+end)
+
+test("a venue request from a non-staff sender is limited and never parsed", function()
+	local REQ = SkyNames.Request
+	local known = { [REQ.VenueCrowd] = true, [REQ.VenueEvent] = true }
+	local limiter = Limiter.new(StaffRules.requestGaps(known, 1), SayOnce.new(function() end))
+	local parses = 0
+	local function parse(v)
+		parses += 1
+		return v
+	end
+	local function notStaff()
+		return false
+	end
+	local value = VenueCrowdRules.value(Kit.ShowCrowd.Venues[1].id, Kit.ShowCrowd.Setting.Full)
+	eq(select(1, front(limiter, known, 100, notStaff, parse, "p", REQ.VenueCrowd, value, 0)), nil, "refused")
+	eq(select(2, front(limiter, known, 100, notStaff, parse, "p", REQ.VenueCrowd, value, 0.5)), StaffRules.Refusal.Limited, "limited")
+	eq(parses, 0, "never parsed")
+	eq(select(2, front(limiter, known, 100, notStaff, parse, "p", "VenueLevel", value, 0)), StaffRules.Refusal.Unknown, "an unknown request")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
