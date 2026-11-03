@@ -15,6 +15,8 @@ local DanceBeats: { [string]: DanceTempo.Beat } = require("../client/DanceBeats"
 local ClubCues = require("../client/ClubCues")
 local Transport = require("../../sound/client/Transport")
 local SoundNames = require("../../sound/client/SoundNames")
+local ClubBeat = require("../client/ClubBeat")
+local TrackData = require("../client/Show/TrackData")
 
 local CL = Kit.ClubLife
 local SECONDS_A_MINUTE = 60 -- a BPM's minute
@@ -181,6 +183,38 @@ test("on a tempo that changes, every loop still starts on a grid beat past the k
 			end
 		end
 	end
+end)
+
+test("grids: off, no key or no Track give nil (no Track warned once); on, each track's beats at its bpm", function()
+	local source = ClubBeat.new({
+		tracks = TrackData,
+		tempo = if CL.Tempo ~= nil then CL.Tempo else {},
+		beatsPerBar = CL.BarBeats,
+		params = { energyStep = CL.ShowBeat.EnergyStep, maxLate = CL.ShowBeat.MaxLate },
+		cuesOf = function(_key: string): { ClubBeat.Cue }?
+			return nil
+		end,
+	})
+	local on, warned = true, 0
+	local grid = DanceTempo.grids(source, function()
+		return on
+	end, function(_reason: string, _detail: string?)
+		warned += 1
+	end)
+	local key = next(TrackData) :: string
+	local track = assert((source:track(key)), "the first TrackData key builds")
+	local g = assert(grid(key), "on: a grid")
+	truthy(grid(key) == g, "kept per track")
+	truthy(g.bpm == track.bpm, "the Track's nominal bpm")
+	for _, t in TIMES do
+		local want = ClubBeat.beats(track, t)
+		local got = g.at(t)
+		truthy(want ~= nil and got ~= nil and math.abs(got - want) < CLOSE, "beats at " .. t .. " s")
+	end
+	truthy(grid(nil) == nil, "no key")
+	truthy(grid("NoSuchTrack") == nil and warned == 1, "no Track: nil, warned")
+	on = false
+	truthy(grid(key) == nil, "off: nil")
 end)
 
 -- ---------------------------------------------------------------- DanceCrowd's grid path
