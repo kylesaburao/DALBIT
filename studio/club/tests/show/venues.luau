@@ -83,24 +83,31 @@ test("Kit.ShowVenues' ECLIPSE entry is VenueNames.Default's, its Show and Rave K
 end)
 
 test(
-	"every venue names itself, plays in a Kit.Sound zone and lists, and has a manifest builder that validates",
+	"every venue names itself, plays in a Kit.Sound zone and lists, and any manifest builder it names validates",
 	function()
 		local n = 0
 		for id, venue in Kit.ShowVenues do
 			n += 1
 			eq(venue.Id, id, id .. ".Id")
 			eq(string.lower(id), id, id .. ": not lower case")
-			assert(Kit.Sound.Zones[venue.Zone] ~= nil, id .. ".Zone: not a Kit.Sound.Zones key")
+			assert(
+				Kit.Sound.Zones[venue.Zone] ~= nil or Kit.Sound.Placed[venue.Zone] ~= nil,
+				id .. ".Zone: not a Kit.Sound.Zones or Kit.Sound.Placed key"
+			)
 			assert(Kit.Sound.Playlists[venue.Zone] ~= nil, id .. ".Zone: not a Kit.Sound.Playlists zone")
 			assert(Kit.Sound.Playlists[venue.Lists.Club] ~= nil, id .. ".Lists.Club: not a Kit.Sound.Playlists key")
 			if venue.Lists.Hard ~= nil then
 				assert(Kit.Sound.Party[venue.Lists.Hard] ~= nil, id .. ".Lists.Hard: not a Kit.Sound.Party key")
 			end
-			local builder = MANIFESTS[venue.Manifest]
-			assert(builder ~= nil, id .. ".Manifest: no such builder module " .. tostring(venue.Manifest))
-			local built = builder.build(Plan, Kit)
-			assert(Manifest.validate(built).ok, id .. ": its manifest fails Manifest.validate")
-			eq(built.venueId, id, id .. ": its manifest's venueId")
+			-- a dormant venue (venues.md's "A dormant venue") names no manifest builder yet; the default venue always does
+			assert(venue.Manifest ~= nil or id ~= VenueNames.Default, id .. ".Manifest: the default venue names none")
+			if venue.Manifest ~= nil then
+				local builder = MANIFESTS[venue.Manifest]
+				assert(builder ~= nil, id .. ".Manifest: no such builder module " .. tostring(venue.Manifest))
+				local built = builder.build(Plan, Kit)
+				assert(Manifest.validate(built).ok, id .. ": its manifest fails Manifest.validate")
+				eq(built.venueId, id, id .. ": its manifest's venueId")
+			end
 		end
 		assert(n > 0, "Kit.ShowVenues is empty")
 	end
