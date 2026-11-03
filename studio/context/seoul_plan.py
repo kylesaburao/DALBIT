@@ -51,6 +51,8 @@ The ctx a section receives:
     ctx.rows()                a new seoul_rows.RowWriter: the shared part-row writer (docs/detail-notes/seoul/rows.md);
                               a section emits its geometry through it and returns its tables() in its own table
     ctx.section(key)          the table of a section already run ("Site", "Stadium", ...); ctx.tables holds them all
+    ctx.plate_openings()      every section's plate_openings(ctx) in SECTIONS order (rects {x0, y0, x1, y1, name}),
+                              gathered once per ctx; seoul_site reads s5's truck ramp from it
     ctx.district()            district_plan.py's namespace (its STREETS, ST, roadways(), SITE_PROFILE and the rest),
                               loaded once per ctx; check 3 reads it too
     ctx.root                  Root(x, y, z): the DJ platform's centre and the street's world height (GROUND_Z)
@@ -59,10 +61,10 @@ Points are tuples of floats. Tables reach Luau rounded to DIGITS places.
 
 The district's side. district_interface(profile) (no side effects, cached per profile) gives district_plan.py the
 Site's district-facing values (seoul_site.district(ctx, profile): Boulevard, ServiceRoad, Yard, PlateCuts) and
-PlateOpenings, every section's plate_openings(ctx) in SECTIONS order. It runs only load_archive, Ctx, seoul_site.district
-and the plate_openings functions, never a section's section() or check 3, so district_plan.py, which calls it while it
-builds its STREETS, never loads itself back: this module loads district_plan.py only at a run (ctx.district()), never at
-its top level, so the chain ends there, and both run on their own.
+PlateOpenings (ctx.plate_openings()). It runs only load_archive, Ctx, seoul_site.district and the plate_openings
+functions, never a section's section() or check 3, so district_plan.py, which calls it while it builds its STREETS,
+never loads itself back: this module loads district_plan.py only at a run (ctx.district()), never at its top level, so
+the chain ends there, and both run on their own.
 
 Outputs, never hand-edited: studio/context/SeoulPlan.luau (ServerStorage.DalbitContext.SeoulPlan: Root and one table per
 section) and studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau (the clients' part: Root's x, y, z,
@@ -193,6 +195,7 @@ class Ctx:
         self.GROUND_Z = GROUND_Z
         self.tables = {}
         self._district = None
+        self._openings = None
         self._roles = collections.defaultdict(list)
         self._groups = collections.defaultdict(list)
         for o in objects.values():
@@ -212,6 +215,15 @@ class Ctx:
         if self._district is None:
             self._district = runpy.run_path(str(DISTRICT_PLAN), run_name="notmain")
         return self._district
+
+    def plate_openings(self):
+        if self._openings is None:
+            self._openings = []
+            for _, stem in SECTIONS:
+                mod = load_section(stem, lambda _: None)
+                if mod is not None and OPENINGS_FN in mod:
+                    self._openings += [dict(o) for o in mod[OPENINGS_FN](self)]
+        return [dict(o) for o in self._openings]
 
     def section(self, key):
         if key not in self.tables:
@@ -471,12 +483,7 @@ def district_interface(profile):
         if site is None:
             raise FileNotFoundError(f"seoul_plan: {stems[SITE_KEY]}.py is missing; the district reads its values")
         values = site[DISTRICT_FN](ctx, dict(profile))
-        openings = []
-        for _, stem in SECTIONS:
-            mod = site if stem == stems[SITE_KEY] else load_section(stem, lambda _: None)
-            if mod is not None and OPENINGS_FN in mod:
-                openings += list(mod[OPENINGS_FN](ctx))
-        _INTERFACE[key] = dict(values, **{OPENINGS_KEY: openings})
+        _INTERFACE[key] = dict(values, **{OPENINGS_KEY: ctx.plate_openings()})
     return copy.deepcopy(_INTERFACE[key])
 
 
