@@ -1,0 +1,290 @@
+#!/usr/bin/env python3
+"""The stadium site's shared frame (seoul_landscape): the district's and the house's values it reads, the design
+values (D), the finishes, layers and piece kinds, the Site (the archive's outlines and the district-facing values),
+the Out writer (chunked part rows, the tops and solids the checks read, the pieces, openings and paths), and the
+shared path and pad builders. Pure Python 3. The design and its levels are seoul_landscape.py's docstring.
+"""
+import math
+import re
+import runpy
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))   # the site's sibling modules
+from seoul_landscape_geom import MIN_PIECE, box_poly, ccw, grow_box  # noqa: E402
+
+SP = runpy.run_path(str(HERE / "seoul_plan.py"), run_name="notmain")     # the plan core (ctx, CHUNK, the landmarks)
+ROWS = SP["ROWS"]                                                       # seoul_rows (the shared row writer)
+DP = runpy.run_path(str(HERE / "district_plan.py"), run_name="notmain")  # the district: levels, paving, street pieces
+
+G = DP["G"]
+DPL = DP["DETAIL_PLACES"]
+STREET = DP["STREET"]
+ROAD_Z = G["road_z"]
+MAX_PART = G["max_part"]
+JOINT = DPL["joint_w"]               # a paving joint (the house's 0.1 between 8 x 8 tiles)
+GRID = DPL["joint_step"]             # the house's 8-stud tile grid
+BAND = DPL["band_w"]                 # a band of the darker paving
+BAND_EVERY = DPL["band_every"]       # every second grid line a band
+CHUNK = SP["CHUNK"]
+KIT_NUMBER = re.compile(r"[\d.eE+\-*/() ]+")
+
+
+def kit_detail(name, seen=()):
+    """A Kit.Detail number from Kit's text: a plain `NAME = n,` entry or `Kit.Detail.NAME = <arithmetic on others>`."""
+    text = DP["kit_text"]()
+    m = re.search(r"^\t" + name + r" = (-?[\d.]+),", text, re.M)
+    if m:
+        return float(m.group(1))
+    m = re.search(r"^Kit\.Detail\." + name + r" = ([^\n]+?)\s*(?:--.*)?$", text, re.M)
+    if m is None or name in seen:
+        raise ValueError(f"seoul_landscape: Kit.Detail.{name} isn't a number Kit's text gives")
+    expr = re.sub(r"Kit\.Detail\.(\w+)", lambda k: repr(kit_detail(k.group(1), seen + (name,))), m.group(1))
+    if not KIT_NUMBER.fullmatch(expr):
+        raise ValueError(f"seoul_landscape: Kit.Detail.{name} = {expr} isn't arithmetic")
+    return float(eval(expr))   # numbers and operators only (checked above)
+
+
+SET = kit_detail("COPLANAR_SET")     # an overlay's step over what it covers
+BRASS_W = kit_detail("BRASS_LINE")   # a brass line's width in the paving (the district's axis line)
+DOOR_H = DP["plan_scalar"]("DOOR_H")
+
+
+def L(n):
+    """The top of overlay layer n: n coplanar steps over the paving."""
+    return n * SET
+
+
+# Finishes (answer 20: existing swatches only; the district's paving: Stone slabs, Paving bands, Concrete joints)
+P = ROWS["FINISH_PALETTE"]
+F_SLAB, F_BAND, F_BED, F_DARK = P + "Stone", P + "Paving", P + "Concrete", P + "BlackStone"
+F_BRASS, F_LAWN, F_YARD, F_YARD_BED = P + "Brass", P + "Lawn", P + "Concrete", P + "Charcoal"
+F_MARK, F_GLASS, F_BRONZE, F_GLOW, F_INK = P + "Ceramic", P + "Glass", P + "Fin", P + "Glow", P + "Hood"
+FLAG_S, FLAG_D, FLAG_N = ROWS["FLAG_STRUCTURAL"], ROWS["FLAG_DECOR"], ROWS["FLAG_NO_SHADOW"]
+SIGN_FONT = "LabelFont"              # Kit.Display's in-world display face
+FACE_RIGHT, FACE_LEFT, FACE_FRONT = "Right", "Left", "Front"   # Enum.NormalId: local +X, -X, -Z (plan yaw + 90)
+DOOR_SOUND = "Flush"                 # Kit.Sound.Doors key
+PAVILION_LIGHT = ROWS["LIGHT_KIT"] + "ShopDown"   # Kit.Light.ShopDown: the pavilion's ceiling light
+
+# Piece kinds (StreetKit's constructors; SeoulNames.Site.Pieces' values, in this order)
+TREE, GRATE, LAMP, BENCH, BOLLARD, BIN, PLANTER = "tree", "grate", "lamp", "bench", "bollard", "bin", "planter"
+PIECE_KINDS = (TREE, GRATE, LAMP, BENCH, BOLLARD, BIN, PLANTER)
+# about the parts each piece builds, for the printed estimate only (the offline Luau test counts the real ones)
+PIECE_PARTS = {TREE: 60, GRATE: 5, LAMP: 11, BENCH: 15, BOLLARD: 3, BIN: 4, PLANTER: 12}
+KEY_PIECES, KEY_KINDS, KEY_LOWEST = "Pieces", "PieceKinds", "Lowest"
+SITE_SHARE = (12000, 25000)          # the site's aimed share of answer 39 item 6's 15,000 to 35,000 (the district
+BUDGET_TOP = 35000                   # side adds the boulevard)
+
+# The design, in studs (s1's proposal, the approved scope)
+D = dict(
+    plaza_r=340,          # the ring plaza's outer edge (the foundations' nearest faces stand at about 393)
+    foot=4,               # the dark-stone foot course at the drum's foot, the brass line on its outer edge
+    kerb=2,               # the dark-stone kerb ring at the plaza's edge
+    kerb_arc=2 * GRID, foot_arc=GRID, band_arc=2 * GRID,   # their pieces' arcs at most
+    bed_ring=30, bed_arc=30,                               # the plaza's joint bed: rings this deep, pieces this long
+    tile_t=0.3,           # a slab's thickness: 9 cm stone on its bed
+    min_piece=MIN_PIECE,  # a cut piece narrower than this is left out (the overlay over the cut covers it)
+    border=3,             # the entry plaza's dark-stone borders, over the ring's cut courses
+    collar=4,             # the dark-stone collar round each portal column
+    walk=12,              # the walks along each gallery's flanks and round each tower's foundation
+    primary=12, path=8,   # path widths: primary routes, other footpaths
+    pad=2,                # a junction pad's reach past the paths it joins
+    link=76,              # the boulevard's links run this far (a boulevard's width) off its sidewalks
+    link_in=18,           # the links' legs this far in from the service road's walk
+    lawn_strip=GRID,      # the lawn's tiles run east-west in strips this deep (stepped edges under the walks)
+    lawn_ring=12,         # a polar ring of lawn this far past the plaza's edge, under the strips' stepped ends
+    tree_r=325, tree_arc=40,   # the ring of trees in grates and its pitch along the arc
+    tree_clear=12,        # a grove tree's trunk this far from any path, building or foundation at least
+    tree_pitch=18,        # grove trees this far apart at least
+    groves=12, grove_r=55, seed=4207,   # grove centres, their reach and the draw
+    lamp_step=40, lamp_off=1.5,   # lamps along the grounds' paths and walks: this far apart, this far off the edge
+    exit_band_out=2,      # each exit's threshold slab this much wider than its route each side
+    threshold=6,          # the threshold slab's depth out from the drum
+    bollard_off=1.5,      # an exit's bollards stand this far outside its band, near the plaza's edge
+    entry_bollard=6,      # bollards across the boulevard's end, this far apart
+    yard_panel=20,        # the yard's concrete pour panels
+    mark=0.5, mark_in=2, bay=14, bay_d=40, bays=3,   # yard markings: line width, inset, truck bays
+    booth=(8, 8, 9, 1),   # the guard booth: width, depth, height, base
+    pavilion=(14, 32, 14),   # a service head: width across its door, depth, height
+    wall=1, roof=1, door=6, opening=(8, 20),   # its walls, roof, door width and the stair opening
+    head_gap=8,           # a service head stands this far east of the yard
+    rail_h=3.5, post=0.3,   # the rail round the stair opening
+    totem=(3, 1, 12, 0.6, 0.4),   # the wayfinding totem: width, depth, height, base, cap
+    sign_h=0.8, sign_t=0.1, sign_gap=0.3,   # a lettered plate's height, its proud depth, the gap between rows
+    glyph=1.25, stroke=0.75,   # the wordmark inlay: a glyph unit and its stroke width
+    hole_tol=0.4,         # the coverage check: a gap this near a top is a joint (the polar courses' joints taper open
+                          # to about 0.35 where a band's and a course's chords meet; the bed shows through, as grout)
+    walk_step=4,          # the walkability flood's cell
+)
+D["lawn_drop"] = D["tile_t"] + SET   # the lawn's top: a step under the paving's bed, so no joint shows grass
+
+# Overlay layers (L(n) tops)
+L_FOOT, L_EXIT, L_EXIT_LINE, L_THRESHOLD, L_THRESHOLD_LINE, L_WALK, L_BORDER = 1, 2, 3, 3, 4, 3, 5
+L_COLLAR, L_PAD, L_AXIS, L_INLAY, L_LETTER, L_MARK, L_BAY = 1, 1, 2, 2, 3, 1, 2
+
+
+class Site:
+    """What the tables and the checks read: the archive's outlines, the district's values and the site's frame."""
+
+    def __init__(self, ctx, district):
+        self.ctx, self.d = ctx, district
+        self.cx, self.cy = ctx.root.x, ctx.root.y
+        self.drum = ctx.studs(ctx.constants["stadium_outer_radius"])
+        role = ctx.role
+        self.galleries = [ccw(ctx.outline(o)) for o in role("podium_gallery")]
+        self.columns = [ccw(ctx.outline(o)) for o in role("portal_column")]
+        self.foundations = [ccw(ctx.outline(o)) for o in role("tower_foundation")]
+        self.footings = [ctx.box(o) for o in role("portal_footing")]
+        self.exits = list(zip(role("exit_threshold"), role("exit_route")))
+        self.entries = role("public_entry_route")
+        edge = DP["g_district_bounds"]()
+        bv, sr = district["boulevard"], district["service_road"]
+        self.reach = sr["half"] + sr["sidewalk"]
+        self.legs = [tuple(p) for p in sr["legs"]]
+        south = min(y for _, y in self.legs) - self.reach
+        self.bounds = (edge[2], south, edge[2] + G["reach"], 2 * self.cy - south)
+        self.walk_w = (bv[1] - bv[0]) / 2 - DP["ST"]["BV"]["half"]   # the boulevard's sidewalk
+        self.end_x = district["boulevard_end_x"]
+        self.boulevard = (self.bounds[0], bv[0], self.end_x, bv[1])
+        self.roads = []
+        last = len(self.legs) - 2
+        for i, (a, b) in enumerate(zip(self.legs, self.legs[1:])):
+            x0, y0, x1, y1 = min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])
+            along_x = y0 == y1
+            # a leg grows across by its reach; along only at a corner it shares with the next or last leg
+            lo, hi = self.reach if i > 0 else 0, self.reach if i < last else 0
+            ga, gb = (lo, hi) if (b[0] - a[0] if along_x else b[1] - a[1]) > 0 else (hi, lo)
+            if along_x:
+                self.roads.append((x0 - ga, y0 - self.reach, x1 + gb, y1 + self.reach))
+            else:
+                self.roads.append((x0 - self.reach, y0 - ga, x1 + self.reach, y1 + gb))
+        self.slot = grow_box(SP["tower_slot"](SP["BAMBOO_PRISM"]), DP["SETBACK"])
+        self.yard = tuple(district["yard"])
+        self.cuts = [tuple(c) for c in district["plate_cuts"]]
+        self.entry_band = box_poly((self.bounds[0] - MAX_PART, bv[0], self.cx, bv[1]))
+        self.district_boxes = [self.boulevard, *self.roads, self.slot]
+        w, dpt, _ = D["pavilion"]
+        hx = self.yard[2] + D["head_gap"] + dpt / 2
+        ym = (self.yard[1] + self.yard[3]) / 2
+        self.heads = [(hx, ym), (hx, 2 * self.cy - ym)]   # the yard's head and its mirror about the axis
+        # each head's walls' outline
+        self.head_boxes = [(x - dpt / 2, y - w / 2, x + dpt / 2, y + w / 2) for x, y in self.heads]
+
+    def at(self, ang, rad):
+        return self.cx + rad * math.cos(ang), self.cy + rad * math.sin(ang)
+
+    def angle(self, x, y):
+        return math.atan2(y - self.cy, x - self.cx)
+
+    def exit_angle(self, thr):
+        return self.angle(*self.ctx.outline(thr)[0])
+
+    def owners(self):
+        """Every other owner's outline at grade: (name, polygon)."""
+        out = [(f"gallery {i + 1}", p) for i, p in enumerate(self.galleries)]
+        out += [(f"portal column {i + 1}", p) for i, p in enumerate(self.columns)]
+        out += [(f"foundation {i + 1}", p) for i, p in enumerate(self.foundations)]
+        out += [(f"district {i + 1}", box_poly(b)) for i, b in enumerate(self.district_boxes)]
+        return out
+
+    def circle_x(self, y, r, west=True):
+        dy = y - self.cy
+        return self.cx + (-1 if west else 1) * math.sqrt(max(0.0, r * r - dy * dy))
+
+
+SURF_PAVE, SURF_OVER, SURF_LAWN = "pave", "overlay", "lawn"
+
+
+class Out:
+    """The row writer with chunk models by family, and what the checks read: the tops, pieces, openings and paths."""
+
+    def __init__(self, ctx):
+        self.w = ctx.rows()
+        self.models = {}
+        self.surfaces = []    # (rect, family): every walkable or planted top
+        self.bases = []       # rects of the solid pieces that close the site from below (beds, lawn, solid overlays)
+        self.pieces = []
+        self.openings = []    # (x0, y0, x1, y1, name)
+        self.paths = []       # (name, width, class, a, b, top)
+
+    def model(self, family):
+        cur = self.models.get(family)
+        if cur is None or cur[1] >= CHUNK:
+            n = 1 if cur is None else cur[2] + 1
+            cur = [self.w.model(f"{family}{n}"), 0, n]
+            self.models[family] = cur
+        cur[1] += 1
+        return cur[0]
+
+    def box(self, r, z0, z1, finish, family, meta, flags=FLAG_S, surface=None, base=False):
+        cx, cy, hu, hv, yaw = r
+        i = self.w.box(cx, cy, (z0 + z1) / 2, 2 * hu, 2 * hv, z1 - z0, yaw, finish=finish, meta=meta, flags=flags,
+                       model=self.model(family))
+        if surface is not None:
+            self.surfaces.append((r, surface))
+        if base:
+            self.bases.append(r)
+        return i
+
+    def piece(self, kind, x, y, z, yaw, seed=0):
+        self.pieces.append([PIECE_KINDS.index(kind) + 1, x, y, z, yaw, seed])
+
+
+def house_meta(o, role, placement):
+    return o.w.meta(f"house.site.{role}.001", "site", role, placement)
+
+
+def path(o, name, a, b, width, cls, top=0.0, family="Paths"):
+    """A paved path from a to b, `width` wide, its top at `top`: Stone tiles on the 8 grid (at most 8 across) with a
+    Paving band at every second line, on a Concrete bed. Returns its rect."""
+    meta = house_meta(o, "path", name)
+    ln = math.hypot(b[0] - a[0], b[1] - a[1])
+    if ln < D["min_piece"]:
+        return None
+    ux, uy = (b[0] - a[0]) / ln, (b[1] - a[1]) / ln
+    yaw = math.degrees(math.atan2(uy, ux))
+    tt = D["tile_t"]
+    fam = SURF_PAVE if top == 0 else SURF_OVER
+    rect = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, ln / 2, width / 2, yaw)
+    o.box(rect, ROAD_Z if top == 0 else -tt, top - tt, F_BED, family, meta, base=True)   # an overlay's on the paving
+    n_across = math.ceil(width / GRID)
+    tw = (width - (n_across - 1) * JOINT) / n_across
+    k, s0 = 0, 0.0
+    while s0 < ln - JOINT:
+        s1 = min(ln, (k + 1) * GRID)
+        is_band = (k + 1) % BAND_EVERY == 0 and s1 < ln
+        e0 = s0 if k == 0 else s0 + (BAND / 2 if k % BAND_EVERY == 0 else JOINT / 2)
+        e1 = s1 if s1 >= ln else s1 - (BAND / 2 if is_band else JOINT / 2)
+        if e1 - e0 >= D["min_piece"]:
+            m = (e0 + e1) / 2
+            for j in range(n_across):
+                v = -width / 2 + tw / 2 + j * (tw + JOINT)
+                o.box((a[0] + ux * m - uy * v, a[1] + uy * m + ux * v, (e1 - e0) / 2, tw / 2, yaw), top - tt, top,
+                      F_SLAB, family, meta, surface=fam)
+        if is_band:
+            o.box((a[0] + ux * s1, a[1] + uy * s1, BAND / 2, width / 2, yaw), top - tt, top, F_BAND, family, meta,
+                  surface=fam)
+        s0, k = s1, k + 1
+    o.paths.append((name, width, cls, a, b, top))
+    return rect
+
+
+def pad(o, x, y, along, across, yaw, name):
+    """A dark-stone junction pad over where paths meet (an overlay)."""
+    o.box((x, y, along / 2, across / 2, yaw), -D["tile_t"], L(L_PAD), F_DARK, "Paths", house_meta(o, "path_pad", name),
+          surface=SURF_OVER)
+
+
+def stand_in():
+    """The district side's values until its real ones arrive (s1's stand-in, answer 62's service road)."""
+    bv, ee = DP["ST"]["BV"], DP["ST"]["EE"]
+    reach = bv["half"] + bv["sw"][0]
+    return dict(
+        boulevard_end_x=1405.0,
+        boulevard=(bv["c"] - reach, bv["c"] + reach),
+        service_road=dict(legs=[(1253, -200), (1253, -791), (2050, -791), (2050, -420)], half=ee["half"],
+                          sidewalk=ee["sw"][0]),
+        yard=(2000, -420, 2100, -330),
+        plate_cuts=[(1450, -450, 1950, 50)],
+    )
