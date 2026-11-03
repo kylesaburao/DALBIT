@@ -5,8 +5,12 @@ Pure Python 3, stdlib only; no design values but MIN_PIECE.
 
     rect_pts(r), ccw(pts), convex_hull(pts), edges(poly), overlap(a, b, grow), in_poly(p, poly), box_poly(box),
     grow_box(box, g), poly_center(poly), dist_pt_rect(p, r), dist_pt_poly(p, poly), dist_poly_poly(a, b),
-    band_xrange(poly, y0, y1), edge_hit(poly, x, upper), frange(a, b, step), free_spans(a, b, cuts)
+    band_xrange(poly, y0, y1), band_yrange(poly, x0, x1), edge_hit(poly, x, upper), frange(a, b, step),
+    free_spans(a, b, cuts), clip_half(poly, n, c), strip_reach(poly, origin, u, half)
     clip(r, poly, grow) / clip_all(r, polys, grow): r cut back along one of its own axes to clear poly (or None)
+    clip_fit(r, polys, grow, tol): as clip_all, halving r where a cut would leave more than tol open beside poly
+    disc_span(centre, radius, p, u, d0, d1) / disc_clear(centre, radius, p, u, t0, t1, d0, d1): a strip along a line
+    against a disc (where it meets it, and what of a length of it stays clear)
     carve(r, poly, grow) / carve_all(rects, polys, grow): r less poly's bounding box in r's axes (up to four rects)
     cut_round(rects, polys, grow): each rect clipped or carved, whichever fits its size against the polygon's
     Index(rects, cell): .near(p, reach) indices, .covered(p, tol) whether p lies within tol of any rect
@@ -160,6 +164,90 @@ def clip_all(r, polys, grow):
     return r
 
 
+def removed_part(r, q):
+    """The corners of what clip took off r to leave q (q None: all of r): clip cuts one end off along one axis."""
+    if q is None:
+        return rect_pts(r)
+    cx, cy, hu, hv, yaw = r
+    a = math.radians(yaw)
+    u, v = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+    du = (q[0] - cx) * u[0] + (q[1] - cy) * u[1]
+    dv = (q[0] - cx) * v[0] + (q[1] - cy) * v[1]
+    if q[2] < hu - 1e-9:
+        lo, hi = (-hu, du - q[2]) if du - q[2] > -hu + 1e-9 else (du + q[2], hu)
+        m, h = (lo + hi) / 2, (hi - lo) / 2
+        return rect_pts((cx + u[0] * m, cy + u[1] * m, h, hv, yaw))
+    if q[3] < hv - 1e-9:
+        lo, hi = (-hv, dv - q[3]) if dv - q[3] > -hv + 1e-9 else (dv + q[3], hv)
+        m, h = (lo + hi) / 2, (hi - lo) / 2
+        return rect_pts((cx + v[0] * m, cy + v[1] * m, hu, h, yaw))
+    return []
+
+
+def halves(r):
+    """r halved across its longer side."""
+    cx, cy, hu, hv, yaw = r
+    a = math.radians(yaw)
+    if hu >= hv:
+        dx, dy = math.cos(a) * hu / 2, math.sin(a) * hu / 2
+        return [(cx - dx, cy - dy, hu / 2, hv, yaw), (cx + dx, cy + dy, hu / 2, hv, yaw)]
+    dx, dy = -math.sin(a) * hv / 2, math.cos(a) * hv / 2
+    return [(cx - dx, cy - dy, hu, hv / 2, yaw), (cx + dx, cy + dy, hu, hv / 2, yaw)]
+
+
+def clip_fit(r, polys, grow, tol):
+    """r clear of each convex polygon grown by grow, as clip_all, except that where a cut would leave more than tol
+    open between what it keeps and the polygon (a cut across r at a slant to the polygon's edge), r is halved across
+    its longer side and each half fitted again, down to halves MIN_PIECE long: a list of rects whose cut ends all lie
+    within tol of the polygons, so an overlay tol wide along their edges covers every cut."""
+    out, todo = [], [r]
+    while todo:
+        cur = todo.pop()
+        for poly in polys:
+            q = clip(cur, poly, grow)
+            if q is cur:
+                continue
+            gap = max((dist_pt_poly(p, poly) for p in removed_part(cur, q)), default=0.0)
+            if gap > tol and max(cur[2], cur[3]) > MIN_PIECE:
+                todo += halves(cur)
+                cur = None
+                break
+            cur = q
+            if cur is None:
+                break
+        if cur is not None:
+            out.append(cur)
+    return out
+
+
+def disc_span(centre, radius, p, u, d0, d1):
+    """The (t0, t1) along the line p + u t (u a unit vector) where a strip on it, d0 <= d <= d1 along n = (u.y, -u.x)
+    (u turned right), meets the disc (centre, radius), or None."""
+    n = (u[1], -u[0])
+    fx, fy = centre[0] - p[0], centre[1] - p[1]
+    tc, dc = fx * u[0] + fy * u[1], fx * n[0] + fy * n[1]
+    m = min(max(dc, d0), d1)
+    h2 = radius * radius - (dc - m) ** 2
+    if h2 <= 0:
+        return None
+    h = math.sqrt(h2)
+    return tc - h, tc + h
+
+
+def disc_clear(centre, radius, p, u, t0, t1, d0, d1):
+    """What of the strip length t0..t1, d0..d1 (as disc_span's) stays clear of the disc: a list of (d0, d1) ranges
+    across it, each at least MIN_PIECE."""
+    n = (u[1], -u[0])
+    fx, fy = centre[0] - p[0], centre[1] - p[1]
+    tc, dc = fx * u[0] + fy * u[1], fx * n[0] + fy * n[1]
+    near = min(max(tc, t0), t1) - tc
+    if near * near >= radius * radius:
+        return [(d0, d1)]
+    w = math.sqrt(radius * radius - near * near)
+    keep = [(d0, min(d1, dc - w)), (max(d0, dc + w), d1)]
+    return [(a, b) for a, b in keep if b - a >= MIN_PIECE]
+
+
 def dist_pt_rect(p, r):
     cx, cy, hu, hv, yaw = r
     a = math.radians(yaw)
@@ -204,6 +292,35 @@ def band_xrange(poly, y0, y1):
             if (a[1] - y) * (b[1] - y) < 0 and y0 - e < y < y1 + e:
                 xs.append(a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0]))
     return (min(xs), max(xs)) if xs else None
+
+
+def band_yrange(poly, x0, x1):
+    """The y extent of a convex polygon within the band x0..x1, or None."""
+    return band_xrange([(y, x) for x, y in poly], x0, x1)
+
+
+def clip_half(poly, n, c):
+    """The convex polygon poly cut to the half-plane n.p <= c (Sutherland-Hodgman), possibly empty."""
+    out = []
+    for i in range(len(poly)):
+        a, b = poly[i - 1], poly[i]
+        sa, sb = n[0] * a[0] + n[1] * a[1] - c, n[0] * b[0] + n[1] * b[1] - c
+        if sa <= 0:
+            out.append(a)
+        if sa * sb < 0:
+            t = sa / (sa - sb)
+            out.append((a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])))
+    return out
+
+
+def strip_reach(poly, origin, u, half):
+    """The least t >= 0 at which the strip origin + u t, half wide either side, meets the convex polygon, or None."""
+    n = (-u[1], u[0])
+    c = n[0] * origin[0] + n[1] * origin[1]
+    part = clip_half(clip_half(poly, n, c + half), (-n[0], -n[1]), half - c)
+    ts = [(x - origin[0]) * u[0] + (y - origin[1]) * u[1] for x, y in part]
+    ts = [t for t in ts if t >= 0]
+    return min(ts) if ts else None
 
 
 def box_poly(b):
