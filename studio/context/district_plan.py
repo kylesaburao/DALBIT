@@ -460,8 +460,10 @@ EDGE_SIDEWALK = 8
 # and the service road, each region (its id, one streaming model Block_<id>) a union of rects laid out so its outline
 # has a curb exactly where it meets a roadway. A sidewalk is as wide as its street's; at each node corner its curb
 # turns on a pad FILLET square, so the corner's fillet lies on its slab; the boulevard's end is a sidewalk across it,
-# as deep as the boulevard's. The boulevard's south walk starts at BVxEE's box (the T's far kerb runs across it); its
-# north walk at the east edge frontage row's back (the edge row carries it from Saebyeok-gil). The regions (a
+# as deep as the boulevard's. The service road's last leg runs on into s5's truck ramp with no kerb across its end
+# (seoul_site), its east walk stopping at the loading yard, whose whole frontage is a driveway. The boulevard's south
+# walk starts at BVxEE's box (the T's far kerb runs across it); its north walk at the east edge frontage row's back
+# (the edge row carries it from Saebyeok-gil). The regions (a
 # block-sized model each) meet only at the middles of the service road's straight runs, never at a fillet's end, so
 # each region's curb runs on past its fillets. Rows: (region, rect, sidewalks by side, streets by side).
 def site_walks():
@@ -495,7 +497,7 @@ def site_walks():
         row("HG_W", (hg[0], he[1] - w, mid, he[1]), N="HE"),
         row("HE_S", (mid, he[1] - w, hy[2], he[1]), N="HE"),
         row("HE_S", (hy[2], he[1] - w, hy[2] + w, he[1])),
-        row("HE_S", (hy[2], he[1], hy[2] + w, hy[3]), W="HY"),
+        row("HE_S", (hy[2], he[1], hy[2] + w, SITE["Yard"]["y0"]), W="HY"),   # to the yard's driveway
         row("HG_E", (hg[2], he[3] + F, hg[2] + w, mid_y), W="HG"),
         row("HG_E", (hg[2], he[3], hg[2] + F, he[3] + F), W="HG", S="HE"),
         row("HG_E", (hg[2] + F, he[3], mid, he[3] + w), S="HE"),
@@ -6775,6 +6777,13 @@ def check_roadways(bld):
         print(f"    by tower {n}: {k}")
     ok &= report(not near, f"every roadway and site walk at least {SETBACK} off each of {len(slots)} towers' slots, "
                  "and no sidewalk on one")
+    open_ = site_plate_cuts()
+    holed = [(k, c) for k, q in roads.items() for c in open_ if overlaps(q, c)]
+    holed += [(f"site walk {b['id']}", c) for b in SITE_BLOCKS for c in open_ if overlaps(b["rect"], c)]
+    for k, c in holed[:6]:
+        print(f"    over the plate's opening {c}: {k}")
+    ok &= report(not holed, f"every roadway and site walk on the plate, off the Seoul site's {len(open_)} cuts and "
+                 "openings")
     return ok
 # ---- end brief 42 ----
 

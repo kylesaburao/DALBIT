@@ -42,7 +42,8 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
      merge is clean and where main changed no line or entry the candidate itself changed (for example other entries
      in Kit.luau) counts as not shared (the user, 2026-11-01: "Yes, relax it"). A full heavy run again only when the
      merge had conflicts, or main changed a line or entry the candidate also changed.
-- **One machine-wide pool of cores minus 2 slots** (the user, 2026-11-01: "What I intended was MAX_CPU_CORES - 2
+- **One machine-wide pool of 2 x (cores minus 2) slots** (doubled by the user, 2026-11-02: "Increase the builder
+  lock limit to 2x what it is now", the luau checkers; the user, 2026-11-01: "What I intended was MAX_CPU_CORES - 2
   parallel "threads" could be happening at the same time, instead of an insane 1 thread at a given time"): every
   gate luau-lsp worker and every suite process takes one slot from `studio/gates/machine_lock.py`'s pool, shared by
   all worktrees; full runs run their suites in parallel. A branch uses the pool only once it holds main at or after
